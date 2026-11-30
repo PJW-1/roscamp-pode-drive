@@ -1,16 +1,39 @@
 #!/usr/bin/env python3
-"""rounds.txt에서 갈래 × 조건 CPU 평균 ± SE와, main 대비 바퀴별 차이(평균 ± SE)를 낸다."""
+"""rounds.txt에서 갈래 × 조건 CPU 평균 ± SE와, main 대비 바퀴별 차이(평균 ± SE)를 낸다.
+
+주행 조건(drive*) 판은 끝 상태 MOVING, move_to 1개, follow_path 1개, 끝난 move_to 0개일 때만 센다."""
 import collections
 import math
+import os
 import re
 import sys
 
 pat = re.compile(r"^r(\d+)_(\w+?)_(main|p1|p2|p12): pode_fsm CPU ([\d.]+) %")
+check = re.compile(r"^(r\d+_\w+?_(?:main|p1|p2|p12)) (state|move_to sent|follow_path goals"
+                   r"|move_to ended): (\S+)")
 vals = collections.defaultdict(dict)
-for line in open(sys.argv[1], encoding="utf-8"):
+facts = collections.defaultdict(dict)
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+for line in lines:
+    m = check.match(line.strip())
+    if m:
+        facts[m.group(1)][m.group(2)] = m.group(3)
+# 끝난 move_to 수는 판마다 남은 재현 로그에서 센다(rounds.txt 옆)
+here = os.path.dirname(os.path.abspath(sys.argv[1]))
+for key in list(facts):
+    log = os.path.join(here, f"{key}.replay.log")
+    if os.path.exists(log):
+        with open(log, encoding="utf-8") as f:
+            facts[key]["move_to ended"] = str(sum(x.startswith("move_to ended") for x in f))
+GOOD = {"state": "MOVING", "move_to sent": "1", "follow_path goals": "1", "move_to ended": "0"}
+for line in lines:
     m = pat.match(line.strip())
     if m:
         r, cond, label, cpu = m.groups()
+        key = f"r{r}_{cond}_{label}"
+        if cond.startswith("drive") and any(facts[key].get(k) != v for k, v in GOOD.items()):
+            print(f"빼는 판 {key}: {facts[key]}")
+            continue
         vals[(cond, label)][int(r)] = float(cpu)
 
 
@@ -27,6 +50,9 @@ for (cond, label), byr in sorted(vals.items()):
     base = vals.get((cond, "main"), {})
     if label != "main" and base:
         d = [base[r] - byr[r] for r in byr if r in base]
+        if not d:
+            print(line + "   (main과 짝인 바퀴 없음)")
+            continue
         dm, ds = mse(d)
         verdict = "2SE 넘게 줄었다" if dm > 2 * ds else "2SE 안 된다"
         line += f"   main-후보 {dm:+5.1f} ± {ds:.1f} %p ({verdict})"
