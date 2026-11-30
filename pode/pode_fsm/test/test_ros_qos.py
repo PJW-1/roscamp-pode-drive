@@ -4,6 +4,8 @@ rclpy는 발행자 · 구독마다 QoS가 맞지 않을 때 경고하는 처리�
 wait set에 들어가 주 실행기가 깨어날 때마다 비용이 든다. 그래서 주 노드에서는 끄고, 그 경고 대신
 실물 launch처럼 띄운 노드의 토픽마다 실물 상대의 QoS로 (1) 호환 판정과 (2) 실제 연결을 본다.
 새 토픽을 더하면 PEERS에 상대 QoS를 적어야 이 시험이 통과한다."""
+import time
+
 import pytest
 
 pytest.importorskip("rclpy")
@@ -97,8 +99,8 @@ def test_every_main_node_topic_is_qos_compatible_with_its_real_peer(rclpy_sessio
 
 def test_every_main_node_topic_connects_to_a_peer_with_the_real_qos(harness):
     # 판정만이 아니라 DDS가 실제로 잇는지 본다(경고 처리기가 하던 일)
+    # 상대를 먼저 띄워 아무와도 이어지지 않은 것을 본 뒤 FSM을 띄운다(이어진 상대가 FSM임을 보장)
     from rclpy.node import Node
-    fsm = harness.add(_launch_like_node())
     peer = harness.add(Node("qos_peer"))
     ends = {}
     for topic, (side, kind, qos) in PEERS.items():
@@ -117,5 +119,21 @@ def test_every_main_node_topic_connects_to_a_peer_with_the_real_qos(harness):
             if n < 1:
                 out.append(topic)
         return out
+    time.sleep(1.0)
+    assert sorted(unmatched()) == sorted(ends), "nothing but pode_fsm may match the peers"
+    fsm = harness.add(_launch_like_node())
     assert wait_until(lambda: not unmatched(), 10.0), unmatched()
     assert fsm.get_name() == "pode_fsm"
+
+
+def test_a_peer_with_a_mismatched_qos_is_caught(harness):
+    # 대조군: 상태(best_effort)를 reliable로 구독하는 상대는 이어지지 않아야 시험이 뜻이 있다
+    from fleet_interfaces.msg import RobotState
+    from rclpy.node import Node
+    harness.add(_launch_like_node())
+    peer = harness.add(Node("qos_bad_peer"))
+    sub = peer.create_subscription(RobotState, f"/{NS}/state", lambda _m: None, RELIABLE_10)
+    time.sleep(2.0)
+    assert sub.get_publisher_count() == 0
+    ok = qos_check_compatible(to_ros_qos(C.qos("robot_state")), RELIABLE_10)[0]
+    assert ok == QoSCompatibility.ERROR
