@@ -350,7 +350,6 @@ tools/test/test_real_pode.py
 - 줄 데이터(`coverage_v7.yaml`, `coverage_d2.yaml`)는 main과 같고 edges만 더해졌다.
 - `tools/cleaner_defer_sweep.py`의 `no_edge`, `d2_no_edge` 조건은 이제 `default`와 같다(가장자리를 켠 조건이 없다).
 
-<<<<<<< HEAD
 ## 11. 12-01 2단계: 고친 것과 Gazebo 판정 (브랜치 `feat/cleaner-follow-wall-fix-2026-12-01`, main에 넣지 않음)
 
 실물 줄자 확인 전이라 이 브랜치는 main에 넣지 않는다(사용자 결정). 기본값은 1단계와 같이 끔이다.
