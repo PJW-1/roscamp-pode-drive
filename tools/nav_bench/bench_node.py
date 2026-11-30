@@ -45,11 +45,16 @@ def yaw_of(q):
 
 
 def find_pid(name: str, ns: str):
+    # 같은 namespace로 Gazebo 두 판이 동시에 돌 수 있어 run_bench.sh의 BENCH_RUN이 같은 프로세스만 본다
+    run = os.environ.get("BENCH_RUN")
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
             continue
         try:
             argv = Path(f"/proc/{entry}/cmdline").read_bytes().split(b"\0")
+            if run and f"BENCH_RUN={run}".encode() not in Path(
+                    f"/proc/{entry}/environ").read_bytes().split(b"\0"):
+                continue
         except OSError:
             continue
         if argv and argv[0].endswith(name.encode()) and any(ns.encode() in a for a in argv):
@@ -98,6 +103,7 @@ class Bench(Node):
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
+        self.get_logger().info(f"controller_server pid {self.ctl_pid}")
 
     def _park(self, i):
         return (self.cfg["park"]["x"] + 0.5 * i, self.cfg["park"]["y"], 0.0)
@@ -220,7 +226,7 @@ class Bench(Node):
         self.place(True)
         self.wait(0.5)
         self.rec = self.new_rec()
-        cpu0, wall0 = cpu_seconds(self.ctl_pid), time.monotonic()
+        cpu0, wall0, clock0 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
         status, t0, t1 = self.go(cfg["goal"], cfg["leg_timeout_s"])
         retried = False
         if status == "ABORTED" and t1 - t0 < cfg["flake_s"] and not self._moved(self.rec):
@@ -228,9 +234,9 @@ class Bench(Node):
             self.rec = self.new_rec()
             self.place(True)
             self.wait(0.5)
-            cpu0, wall0 = cpu_seconds(self.ctl_pid), time.monotonic()
+            cpu0, wall0, clock0 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
             status, t0, t1 = self.go(cfg["goal"], cfg["leg_timeout_s"])
-        cpu1, wall1 = cpu_seconds(self.ctl_pid), time.monotonic()
+        cpu1, wall1, clock1 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
         rec, self.rec = self.rec, None
         self.place(False)
         static = [m.name for m in self.active if m.speed == 0.0]
@@ -242,7 +248,8 @@ class Bench(Node):
                     "replaced": replaced, "start_ok": start_ok,
                     "movers_names": [m.name for m in self.active],
                     "cpu_s": None if cpu0 is None or cpu1 is None else cpu1 - cpu0,
-                    "wall_s": wall1 - wall0})
+                    "wall_s": wall1 - wall0, "wall_t0": clock0, "wall_t1": clock1,
+                    "ctl_pid": self.ctl_pid})
         name = f"{self.scenario}_{controller}_{repeat}.json"
         (self.out / name).write_text(json.dumps(rec), encoding="utf-8")
         self.get_logger().info(f"leg {name}: {status} {t1 - t0:.1f} s")
@@ -273,9 +280,10 @@ class Bench(Node):
     def back(self):
         self.select(self.cfg["controllers"][0])
         for _ in range(3):
-            status, _, _ = self.go(self.cfg["start"], self.cfg["leg_timeout_s"])
+            status, t0, t1 = self.go(self.cfg["start"], self.cfg["leg_timeout_s"])
             if status == "SUCCEEDED":
                 return True
+            self.get_logger().warn(f"back to the start: {status} after {t1 - t0:.1f} s")
         return self.teleport_to_start()
 
     def teleport_to_start(self):

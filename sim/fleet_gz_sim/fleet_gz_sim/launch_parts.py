@@ -174,9 +174,11 @@ def avoidance_file(package: str = AVOIDANCE_PACKAGE) -> Path:
 
 def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
                    max_speed: float | None = None, overrides: dict | None = None,
-                   fixed_line_check: bool = True, avoidance: Path | None = None) -> Path:
+                   fixed_line_check: bool = True, avoidance: Path | None = None,
+                   auto_mppi: bool = True) -> Path:
     """base(실물 Nav2 설정)에 시뮬 값을 덮어 out에 쓴다. base는 바꾸지 않는다.
     덮는 것: FollowPathGoal(회피 파일), AMCL(SIM_AMCL), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
+    auto_mppi: 거짓이면 FollowPathMPPI를 목록에 저절로 더하지 않는다(10 Hz MPPI 단계 묶음).
     """
     data = yaml.safe_load(base.read_text(encoding="utf-8"))
     if GOAL_CONTROLLER not in data["controller_server"]["ros__parameters"] and avoidance:
@@ -189,7 +191,8 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
                          + ", ".join(replaced))
     merge(data, copy.deepcopy(overrides or {}))
     controllers = data["controller_server"]["ros__parameters"]
-    if MPPI_CONTROLLER in controllers and MPPI_CONTROLLER not in controllers["controller_plugins"]:
+    if (auto_mppi and MPPI_CONTROLLER in controllers
+            and MPPI_CONTROLLER not in controllers["controller_plugins"]):
         controllers["controller_plugins"] = [*controllers["controller_plugins"], MPPI_CONTROLLER]
     missing = [name for name in CONTROLLERS if name not in controllers]
     if missing:
@@ -260,7 +263,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           wall_band_m: float = 0.05, peer_layer: bool = False,
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
-          navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE) -> list:
+          navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
+          auto_mppi: bool = True) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -268,7 +272,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     plan_keep: 참(기본)이면 Nav2 goal을 다시 계획할 때 비슷한 다른 길로 바꾸지 않는다(pode_plan_keep). plan_keep_node가 거짓이면 그 노드를 sim_stand_in이 낸다.
     bt_xml: navigate_to_pose 행동 트리 파일, 비면 nav2.launch.py가 plan_keep에 따라 고른다.
     navigation_delay_s: 시험용, 0보다 크면 주행 쪽 서버만 이만큼 늦게 켠다.
-    wheel_shape: 바퀴 충돌 모양(model()).
+    wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -296,7 +300,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                     Path(tempfile.gettempdir()) / f"nav2_params_sim_{ns}_{os.getpid()}.yaml",
                     max_speed=nav_max_speed, overrides=nav_overrides,
                     fixed_line_check=fixed_line_check,
-                    avoidance=avoidance_file(avoidance_package))),
+                    avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi)),
             }.items()),
     ]
     if fsm:

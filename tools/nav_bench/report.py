@@ -1,6 +1,8 @@
 import argparse
 import csv
 import json
+import math
+import statistics
 import sys
 from pathlib import Path
 
@@ -14,7 +16,8 @@ DIGITS = {"doridori": 0, "cpu_pct": 0, "time_s": 1, "cmd_dt_p95_ms": 1}
 SPLIT = ("wait_s", "turn_s", "stop_s", "drive_s", "drive_vx")
 LABELS = {"FollowPathGoal": "RPP", "FollowPathMPPI": "MPPI", "FollowPathRL": "RL",
           "FollowPathRLShim": "RL+shim", "FollowPathRLAlone": "RL alone",
-          "FollowPathRLShimC": "RL+shim c", "FollowPathRLShimACD": "RL+shim acd"}
+          "FollowPathRLShimC": "RL+shim c", "FollowPathRLShimACD": "RL+shim acd",
+          **{f"FollowPathMPPI_L{i}": f"MPPI L{i}" for i in range(5)}}
 DIFFS = (("time_s", "시간 s"), ("path_m", "달린 길 m"), ("body_min_m", "몸 최소 거리 m"),
          ("doridori_per_min", "도리도리 /분"), ("drive_vx", "주행 vx m/s"))
 
@@ -120,6 +123,78 @@ def fairness_table(rows, cfg):
     return "\n".join(lines)
 
 
+# ---- 전체 판 집계: 성공 · 접촉 · BLOCKED는 통로 밖 판까지 센다 ----
+def se_cell(values, digits=1):
+    vals = [v for v in values if v is not None]
+    if not vals:
+        return "-"
+    m = statistics.fmean(vals)
+    se = statistics.stdev(vals) / math.sqrt(len(vals)) if len(vals) > 1 else 0.0
+    return f"{m:.{digits}f} ± {se:.{digits}f}"
+
+
+def mean_cell(values, digits):
+    vals = [v for v in values if v is not None]
+    return f"{statistics.fmean(vals):.{digits}f}" if vals else "-"
+
+
+def totals_table(rows, cfg):
+    lines = ["| 시나리오 | 컨트롤러 | 판 | 성공 | 시간 s (성공 판, 평균 ± SE) | 몸 여유 최소 m"
+             " | 접촉 판 | BLOCKED | w 바뀜/분 | 각저크 RMS rad/s³ | 경로 오차 평균 m"
+             " | 경로 오차 p95 m | CPU % | 주기 놓침 | 통로 밖 판 |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for scenario in cfg["scenarios"]:
+        for ctl in cfg["controllers"]:
+            legs = [r for r in rows if r["scenario"] == scenario and r["controller"] == ctl]
+            if not legs:
+                continue
+            ok = [r for r in legs if r["ok"]]
+            mins = [r["body_min_m"] for r in legs if r.get("body_min_m") is not None]
+            minutes = sum(r["time_s"] for r in legs) / 60.0
+            missed = [r.get("missed_loops") for r in legs]
+            cells = [scenario, label(ctl), str(len(legs)), f"{len(ok)}/{len(legs)}",
+                     se_cell([r["time_s"] for r in ok]),
+                     f"{min(mins):.3f}" if mins else "-",
+                     str(sum(r["collisions"] > 0 for r in legs)),
+                     str(sum(r["blocked"] for r in legs)),
+                     f"{sum(r['doridori'] for r in legs) / minutes:.1f}" if minutes > 0 else "-",
+                     mean_cell([r.get("w_jerk_rms") for r in legs], 1),
+                     mean_cell([r.get("path_err_mean_m") for r in legs], 3),
+                     mean_cell([r.get("path_err_p95_m") for r in legs], 3),
+                     mean_cell([r.get("cpu_pct") for r in legs], 0),
+                     "-" if None in missed else str(sum(missed)),
+                     str(sum(band(r) == "밖" for r in legs))]
+            lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def paired(rows, scenario, a, b, col):
+    """같은 반복 번호끼리 b - a 차이 -> (평균, SE, 짝 수). 둘 다 성공한 판만(시간)."""
+    def by(ctl):
+        return {r["repeat"]: r for r in rows if r["scenario"] == scenario and r["controller"] == ctl
+                and (r["ok"] or col != "time_s") and r.get(col) is not None}
+    ra, rb = by(a), by(b)
+    d = [rb[k][col] - ra[k][col] for k in sorted(set(ra) & set(rb))]
+    if not d:
+        return None, None, 0
+    se = statistics.stdev(d) / math.sqrt(len(d)) if len(d) > 1 else None
+    return statistics.fmean(d), se, len(d)
+
+
+def paired_table(rows, cfg, base):
+    lines = ["| 시나리오 | 차이(짝, 같은 반복 번호) | 시간 s 평균 ± SE | 짝 수 |", "|---|---|---|---|"]
+    for scenario in cfg["scenarios"]:
+        for ctl in cfg["controllers"]:
+            if ctl == base:
+                continue
+            diff, se, n = paired(rows, scenario, base, ctl, "time_s")
+            if n:
+                sec = "-" if se is None else f"{se:.2f}"
+                lines.append(f"| {scenario} | {label(ctl)} - {label(base)} | {diff:.2f} ± {sec}"
+                             f" | {n} |")
+    return "\n".join(lines)
+
+
 def diff_value(row, col):
     if col == "doridori_per_min":
         return row["doridori"] / (row["time_s"] / 60.0) if row["time_s"] > 0 else None
@@ -212,12 +287,19 @@ def main(argv=None):
     ap.add_argument("--config", required=True)
     ap.add_argument("--legs", required=True, nargs="+", help="folders with leg json files")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--logs", nargs="*", help="launch logs to count missed control loops in")
+    ap.add_argument("--cmd-period", type=float, default=0.05, help="command period s (1/Hz)")
+    ap.add_argument("--base", help="controller for the paired table (default: second in list)")
     args = ap.parse_args(argv)
-    cfg = mv.load(args.config)
+    cfg = {**mv.load(args.config), "cmd_period_s": args.cmd_period}
     body, statics = mt.footprint(), mt.arena_rects()
     raw = [json.loads(p.read_text(encoding="utf-8"))
            for d in args.legs for p in sorted(Path(d).glob("*.json"))]
-    rows = [mt.leg_metrics(rec, cfg, body, statics) for rec in raw]
+    missed = None
+    if args.logs is not None:
+        missed = mt.missed_loop_times(line for f in args.logs
+                                      for line in Path(f).read_text(errors="replace").splitlines())
+    rows = [mt.leg_metrics(rec, cfg, body, statics, missed=missed) for rec in raw]
     cfg = with_controllers(cfg, rows)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -225,8 +307,10 @@ def main(argv=None):
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    text = "\n\n".join([table(rows, cfg), split_table(rows, cfg), fairness_table(rows, cfg),
-                         diff_table(rows, cfg)])
+    base = args.base or cfg["controllers"][min(1, len(cfg["controllers"]) - 1)]
+    text = "\n\n".join([totals_table(rows, cfg), table(rows, cfg), split_table(rows, cfg),
+                         fairness_table(rows, cfg), diff_table(rows, cfg),
+                         paired_table(rows, cfg, base)])
     (out / "table.md").write_text(text + "\n", encoding="utf-8")
     figure(rows, cfg, out / "compare.png")
     tracks(raw, cfg, out / "tracks.png")
