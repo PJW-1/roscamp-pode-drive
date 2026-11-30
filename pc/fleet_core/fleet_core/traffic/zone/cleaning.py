@@ -529,7 +529,8 @@ class Cleaning:
         i = min(range(len(trail) - 1), key=lambda j: point_segment_distance(here, trail[j],
                                                                             trail[j + 1]))
         leg = self._leg(EDGE_BACK, "clean_edge_back", [here, *trail[i::-1]], None)
-        refusal = self._clean_take(m, leg)
+        refusal = (None if self._clean_plan.edge_clear(leg.points)
+                   else "the way back does not pass the sweep") or self._clean_take(m, leg)
         if refusal:
             m.retry_at = now + self.params.clean_retry_s
             job.stuck_count += 1
@@ -1343,7 +1344,8 @@ class Cleaning:
             return
         elif leg.kind == BACK and self._clean_plan.in_edge is not None:
             job.stage = BAY_IN
-        elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps):
+        elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps
+                             or (self._edge_due(job) and (job.edge_queue or job.edge_waiting))):
             self._clean_refuge(m, job)
         else:
             job.homing = False
@@ -1449,6 +1451,13 @@ class Cleaning:
             # 가장자리에서는 우회하지 않는다: 미루고 지나온 선을 따라 물러난다
             job.leg = None
             self._edge_defer(m, job, leg.line, why)
+        elif leg.kind == EDGE_BACK:
+            job.leg = None
+            job.stuck_count += 1
+            m.retry_at = now + self.params.clean_retry_s
+            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({why}), stands still "
+                        f"and tries again in {self.params.clean_retry_s:.0f} s "
+                        f"({job.stuck_count} times)", m.name)
         else:
             job.back_nav = leg.kind in (BACK, BACK_NAV)
             m.retry_at = now + self.params.move_retry_wait_s

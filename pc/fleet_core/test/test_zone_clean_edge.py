@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from fleet_core.common.commands import CancelCmd, RetreatCmd
 from fleet_core.common.params import load_params
-from fleet_core.traffic.zone.cleaning import BACK, EDGE, EDGE_BACK, LINES
+from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, EDGE, EDGE_BACK, LINES
 from test_zone_cleaning import CLEANER_NAME, World
 
 
@@ -230,6 +230,42 @@ def test_going_home_from_the_edge_backs_off_first():
     w.out += w.t.take_output()
     w.step()
     assert job.leg.kind == BACK
+
+
+def test_reaching_home_from_the_edge_with_edge_legs_left_keeps_the_lap():
+    w = World()
+    job, cmd, pts = _on_the_edge(w)
+    m = w.t._robots[CLEANER_NAME]
+    assert w.t._clean_go_home(m, job, "test")
+    w.out += w.t.take_output()
+    job.edge_trail = None  # 물러나기는 끝난 것으로 둔다
+    job.leg, job.goal_id, job.stage, job.homing = None, None, BAY_IN, True
+    w.t._clean_leg_done(m, job, w.t._leg(BAY_IN, "home", [pts[0], pts[0]], None))
+    w.out += w.t.take_output()
+    assert not w.events("CLEAN_LAP_DONE") and w.events("CLEAN_AT_HOME")
+    assert job.edge_queue or job.edge_waiting
+
+
+def test_a_way_back_that_fails_the_sweep_stands_still_as_stuck(monkeypatch):
+    w = World()
+    job, cmd, pts = _on_the_edge(w)
+    monkeypatch.setattr(w.t._clean_plan, "edge_clear", lambda pts: False)
+    w.finish(cmd.goal_id, False, "NAV_ABORTED")
+    w.step()
+    assert not _retreats(w)
+    assert any("back off the edge" in e.detail for e in w.events("CLEAN_STUCK"))
+
+
+def test_a_blocked_back_off_is_reported_stuck():
+    w = World()
+    job, cmd, pts = _on_the_edge(w)
+    w.finish(cmd.goal_id, False, "NAV_ABORTED")
+    w.step()
+    assert job.leg.kind == EDGE_BACK
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):
+        w.step()
+    assert any("back off the edge" in e.detail for e in w.events("CLEAN_STUCK"))
 
 
 def test_a_failed_back_off_is_reported_stuck_and_tried_again():

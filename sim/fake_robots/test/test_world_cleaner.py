@@ -96,9 +96,10 @@ def test_alone_every_edge_leg_is_done():
     w = ZoneWorld(layout="v7", seed=1, robots={CLEANER: "P-1"}, cleaners=(CLEANER,), orders=[])
     w.run_until(lambda: _laps(w, 1), 600)
     assert not w.violations
-    n = len(w.traffic._clean_plan.edges)
-    legs = [e for e in _edge_codes(w, "CLEAN_LAP_DONE") if e.code == "CLEAN_EDGE_LEG_DONE"]
-    assert n and len(legs) == n
+    edges = _edge_codes(w, "CLEAN_LAP_DONE")
+    legs = [e for e in edges if e.code == "CLEAN_EDGE_LEG_DONE"]
+    n = len(legs)
+    assert n and edges[-1].detail.startswith(f"lap 1: {n}/{n} edge legs, skipped []")
 
 
 # ---- 바닥의 물체: 기다림 → 우회 → 빈틈, 우회 못 하면 미룸 ----
