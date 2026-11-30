@@ -445,3 +445,38 @@ def test_the_scene_files_start_and_end_off_the_v7_shelves(name):
         p = cfg[key]
         shape = mv.to_world(body, p["x"], p["y"], math.radians(p["yaw_deg"]))
         assert min(mv.poly_dist(shape, r) for r in statics) > 0.02, (name, key)
+
+
+def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_levels(
+        tmp_path, capsys, monkeypatch):
+    import csv
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("verdict", LIGHT / "verdict.py")
+    vd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vd)
+    cols = ["scenario", "controller", "ok", "time_s", "collisions", "in_corridor",
+            "truth_in_band", "rtf"]
+    rows = []
+    # L0 세 판은 계획 · 궤적 모두 띠 안, L1 세 판은 궤적만 띠 안(계획이 잠깐 벗어남)
+    for t in (10.0, 11.0, 12.0):
+        rows.append(["s", "FollowPathMPPI_L0", "True", t, 0, "True", "True", 1.0])
+        rows.append(["s", "FollowPathMPPI_L1", "True", t + 0.5, 0, "False", "True", 0.5])
+    a = tmp_path / "a.csv"
+    with open(a, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        w.writerows(rows)
+
+    def run(*flags):
+        monkeypatch.setattr(vd.sys, "argv", ["verdict.py", *flags, str(a), "--"])
+        vd.main()
+        out = capsys.readouterr().out
+        # 돌지 않은 단계는 표에 없다
+        assert "L2" not in out and "L4" not in out and "FollowPathGoal" not in out
+        return next(ln for ln in out.splitlines() if "FollowPathMPPI_L1 -" in ln), out
+
+    both, _ = run()
+    assert "- (0/3판, 통로 판)" in both and both.endswith("| 3 vs 0 | 판정 불가 |")
+    truth, out = run("--truth-band")
+    assert "+0.50 ± 0.82 (3/3판, 실제 궤적 통로 판)" in truth and truth.endswith("| 같다 |")
+    assert "모든 장면에서 L0와 같다: FollowPathMPPI_L1" in out
