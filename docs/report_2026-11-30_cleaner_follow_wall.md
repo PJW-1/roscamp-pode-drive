@@ -196,3 +196,105 @@ tools/test/test_real_pode.py
 
 - overlay를 source하지 않으면 `pode_nav_config`에서 71개가 실패하고 `test_launch_wiring.py`는 건너뛴다. 이 시험들은 설치된 패키지를 찾기 때문이다.
 - `test_real_pode.py`는 에이전트 실행에서 166 passed였다. 이번에 건너뛴 2개(`test_real_pode.py:429`)는 `ROS_DOMAIN_ID`와 `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`를 설정하지 않아서 건너뛴 ROS 시험이다. 에이전트는 도메인을 설정하고 돌렸다.
+
+## 10. Gazebo 확인 결과 (11-30 밤, 집 PC)
+
+집 PC(WSL2 Ubuntu, Jazzy)에서 이 브랜치 `26436707`을 새로 받아 빌드했다(`~/gg_build/cleaner_fw_1130`, 18 packages, `pode_follow_wall` 포함). 7절의 명령을 다음만 바꿔 두 판을 차례로 돌렸다.
+- 도메인 57, LOCALHOST. 무인이라 `gui:=false rviz:=none`.
+- `fleet_record:=true`를 더했다.
+- 결과 폴더는 `/home/pjw/gz_runs/cleaner_fw_1130/{on,off}`, 판마다 25분 상한.
+- 켠 판에만 `ros2 param get`과 bag(`on/bag`, 512 MB, costmap·scan·tf 제외)을 남겼다.
+
+실행 스크립트와 판정 스크립트, 작은 표는 `results/2026-11-30/cleaner_fw_gz/`에 있다(`run_all.sh`, `analyze.py`, `on_legs.csv`, `leg_durations.csv`, `ships.csv`, `clean_events.csv`, `on_param_get.txt`). bag과 launch 로그는 WSL에만 있다.
+
+### 판의 끝 상태
+
+| 판 | 걸린 시간 | 끝 | 출고 | 마지막 ORDER_SHIPPED(관제 기록) |
+|---|---|---|---|---|
+| on(FollowWall 켬) | 1514 s | 25분 상한(timeout 124) | 4/8 | 251.6 s |
+| off(`cleaner_follow_wall:=false`) | 1516 s | 25분 상한(timeout 124) | 8/8 | 281.3 s |
+
+- **두 판 모두 시나리오 모니터가 끝나지 않아 `events.csv`가 없다.**
+  - 모니터는 주문이 모두 끝나고 **모든 로봇이 주차해야** 끝난다(`outcome._complete`).
+  - 청소 로봇은 바퀴를 계속 돌아서 주차하지 않는다. 그래서 판은 시나리오 `timeout_s` 1800 s까지 간다. 25분(1500 s) 상한이 그보다 먼저 왔다.
+  - 그래서 판정은 `fleet_record.jsonl`(관제 입출력, 시각은 Gazebo 초), launch 로그, bag으로 했다.
+  - 7절의 "판이 끝나면 launch도 끝난다"는 청소 로봇이 있는 판에서는 맞지 않는다. 상한을 1800 s보다 길게 두거나, 판 끝 조건에서 청소 로봇을 빼야 한다.
+- **on 판에서는 운반 로봇 pode2가 t = 24.8 s부터 판 끝(1491 s)까지 LOCALIZING에 머물렀다.**
+  - 관제는 `WAIT_LOCALIZING`을 냈고, pode2에는 주문이 가지 않았다.
+  - bag에는 `/pode2/amcl_pose`가 0개다.
+  - pode2에는 FollowWall이 없다(1번). 원인은 확인하지 않았다.
+  - 그래서 on 판의 운반 지표는 off 판과 비교할 수 없다.
+- **on 판은 t ≈ 283 s부터 상한까지 멈춰 있었다.**
+  - pode3는 pode1에게 양보하려고 가장자리에서 후진했다. 11 s 뒤 `CLEAN_HOME`, 5 s 뒤 `CLEAN_STUCK cannot go home to P-1`(두 번째)을 내고 (1.50, 0.12)에 섰다.
+  - pode1은 P-3에서 Q2를 기다리다 끝났다(`ZONE_WAIT has waited 60 s for Q2`).
+  - pode2가 LOCALIZING인 상태와 겹쳐 생긴 멈춤이라, FollowWall이 원인인지는 이 판으로 가를 수 없다.
+- gz sim 메모리: off 판 23:16 경과 때 `gz sim` RSS가 14.4 GB였다(WSL 15.9 GB 중 남은 것 96 MB). 판이 끝나자 15.3 GB가 비었다. 시간에 따른 RSS는 적지 않았고, on 판의 RSS는 재지 않았다. 다음 판은 gz sim RSS를 주기적으로 적어야 한다. 25분 넘게 돌리면 메모리가 모자랄 수 있다.
+- 끝난 뒤 남은 gz, ros2 launch, bag 프로세스는 없었다(`ps`로 확인).
+
+### 볼 것 1~8 판정
+
+1. **pode3에만 FollowWall controller가 있다: 통과.**
+   - `/pode3/controller_server controller_plugins` = `[FollowPath, FollowPathThrough, FollowPathReverse, FollowPathGoal, FollowPathMPPI, FollowWall]`.
+   - pode1과 pode2는 FollowWall이 빠진 다섯 개다(`on_param_get.txt`).
+   - 상태 토픽은 `/pode3/FollowWall/state`다.
+2. **벽 틈 3 ± 1 cm: 범위 안이지만 목표보다 벽 쪽으로 붙는다.**
+   - 기준은 Gazebo 참 자세(`/pode3/sim/truth`)와 몸 발자국으로 잰 실제 틈이다. 월드 벽 안쪽 면은 `site.bounds()`와 같다(0, 1.98 / 0, 0.98). truth와 AMCL의 차이는 중앙값 15 mm다.
+   - 벽과 나란히(15° 안), 몸 중심이 벽에서 0.12 m 안인 표본만 셌다:
+
+     | 가장자리 다리 | 표본 | 최소 | 중앙값 | 최대 | 2~4 cm 비율 |
+     |---|---|---|---|---|---|
+     | edge 0 | 51 | 25.5 mm | 26.1 mm | 32.5 mm | 100% |
+     | edge 1 | 52 | 21.6 mm | 22.8 mm | 34.0 mm | 100% |
+     | edge 2 | 61 | 23.0 mm | 24.2 mm | 31.7 mm | 100% |
+
+   - `wall_seen`은 가장자리 다리의 84~99%에서 참이었다.
+   - `error`(잰 거리 − 지도 기대 거리) 중앙값은 +16.0, +12.7, +9.5 mm였다. 라이다가 벽을 지도보다 멀게 봤다는 뜻이다.
+   - 그래서 `applied_shift`가 중앙값 +15.1, +11.6, +8.1 mm(최대 18 mm)로 벽 쪽에 걸렸다. 실제 틈은 목표 30 mm보다 4~7 mm 작아졌다.
+   - 시뮬레이션에서도 e가 한쪽(+)으로 치우친다. 실물 bag의 +6~+21 mm 치우침(8절)과 같은 방향이다. 끈 판에는 bag이 없어 보정 없이 실제 틈이 얼마인지는 재지 않았다.
+3. **dip 구간 제자리 돌기·흔들림: 한 번 있었다(edge 0).**
+   - edge 0 끝의 재연결 점으로 빠지는 자리 (0.727, 0.112), yaw 약 137°에서 생겼다. v = 0인 채로 w가 −0.27~+0.14 rad/s로 바뀌며 약 10 s 섰다(`is_rotating_to_heading` 참 10.9 s).
+   - 그동안 FollowWall은 `applied_shift` 17 mm를 계속 걸고 있었다.
+   - Nav2 `Failed to make progress`로 follow_path가 중단됐고(pode_fsm `aborted: 105`), 자가 복구 뒤 다시 보내 끝냈다.
+   - 그래서 edge 0은 18.5 s 걸렸다(off 판 lap 1의 edge 0은 5.7 s).
+   - edge 1(9.6 s, off 7.7~9.0 s)은 제자리 돌기 1.75 s, w 부호 바뀜 2번이었다. edge 2는 제자리 돌기 0 s였다.
+   - 원인(dip에서 경로를 옮긴 것과 회전 맞추기가 겹친 것인지)은 확인하지 않았다.
+4. **줄 다리: 시간은 RPP(off)와 같지만, 보정이 0은 아니다.**
+   - lap 1 줄 다리 시간은 on과 off가 0.5 s 안에서 같다(예: line 1 7.0/7.2 s, line 8 4.5/4.4 s, line 13 8.3/8.2 s). line 9는 16.5 s(off 16.4~16.9 s)다.
+   - 그러나 몸 중심이 바깥 벽에서 0.2 m 이상인 줄에서도 `applied_shift`가 0이 아니었다:
+
+     | 줄 | 0이 아닌 비율 | 최대 |
+     |---|---|---|
+     | line 2 | 39% | 20 mm |
+     | line 4 | 67% | 20 mm |
+     | line 7 | 88% | 10 mm |
+     | line 8 | 66% | 14 mm |
+
+   - 창(60~120°, 0.3 m) 안의 진열대 면도 "벽"으로 보는 것으로 보인다(지도 점유 칸 기준). "벽에서 먼 줄은 보정 0"은 맞지 않는다.
+5. **가장자리 후진: 일부만 확인했다.**
+   - `CLEAN_EDGE_BACK` 사건은 두 판 모두 없었다.
+   - on 판에서 양보로 가장자리에서 물러나는 같은 EDGE_BACK 다리(`CLEAN_YIELD backs off the edge to (1.488, 0.138)`)가 한 번 있었다. 그동안:
+     - FollowWall 상태 메시지는 0개였다. FollowWall을 쓰지 않았다는 뜻이다.
+     - cmd_vel의 97.7%가 후진이었고 최저 −0.05 m/s였다.
+     - 실제 틈은 최소 13.4 mm였다.
+     - 끝 자세 (1.497, 0.122)는 목표점에서 1.8 cm였다.
+   - FollowPathReverse가 맞는지는 controller id를 녹화하지 않아 직접 확인하지 못했다. 후진 속도와 FollowWall 메시지가 없다는 것으로 미루어 본 것이다.
+6. **운반 지표(마지막 ORDER_SHIPPED): on 판은 비교할 수 없다.**
+   - off 판은 8/8, 마지막 출고 281.3 s다.
+   - on 판은 pode2가 LOCALIZING이라 pode1 혼자 4건(59.7, 121.3, 182.7, 251.6 s)을 냈고, 그 뒤 멈춤에 걸렸다.
+   - pode1이 낸 출고 시각만 보면 off 판의 pode1(59.7, 120.0, 179.9, 261.2 s)과 비슷하다.
+7. **주차 자리 옆 가장자리 다리가 미뤄지다 포기된다: off 판에서 재현됐다.**
+   - lap 2와 3에서 edge 0이 `P-3 is held by pode2`로 세 번 미뤄진 뒤 `CLEAN_LINE_SKIPPED`가 됐다(`CLEAN_EDGE_DONE 3/4 edge legs, skipped [0]`). lap 4도 같은 흐름이었다.
+   - lap 1은 운반이 끝나기 전이라 4/4였다.
+   - on 판은 lap 1의 edge 2에서 멈춤에 걸려 이 장면까지 가지 않았다.
+8. **CLEAN_STUCK·벽 접촉·O_IN 근처 멈춤:**
+   - **CLEAN_STUCK:** on 판 2번(203.4 s, 283.1 s, 둘 다 `cannot go home to P-1`), off 판 0번.
+   - **벽 접촉:** 없음. on 판 pode3의 몸–벽 최소 틈은 판 전체에서 13.4 mm(가장자리 후진 중)였다. off 판은 bag이 없어 재지 않았다.
+   - **로봇 간 최소 거리(fleet_check):** on 0.141 m, off 0.156 m.
+   - **O_IN 0.15 m 안에서 10 s 넘게 선 것:** on 판 pode3이 67.2 s부터 13.6 s(관제가 받은 상태는 MOVING), off 판 없음.
+
+### 남은 것(이번 판에서 새로 나온 것)
+
+- 청소 로봇이 있는 판은 모니터가 1800 s까지 끝나지 않는다. 판정용 판은 상한을 늘리거나 판 끝 조건을 바꿔야 한다.
+- edge 0의 dip에서 10 s 멈춘 것과 진열대 옆 줄 다리의 보정은 고칠 거리인지 보아야 한다. 이번에는 코드를 고치지 않았다.
+- 시뮬레이션 e가 +10~16 mm로 치우쳐 실제 틈이 목표보다 작다. 지도(1 cm `map_fine`)의 벽 칸 경계와 라이다 잡음 중 어디서 오는지 확인해야 한다.
+- on 판의 pode2 LOCALIZING과 그 뒤의 멈춤은 원인을 보지 않았다. on 판을 다시 돌려 재현되는지 봐야 한다(이번에는 메모리 때문에 다시 돌리지 않았다).

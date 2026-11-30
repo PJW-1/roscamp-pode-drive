@@ -1,0 +1,63 @@
+run,t_s,code,detail
+on,160.1,CLEAN_SENT,"edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']"
+on,178.608,CLEAN_EDGE_LEG_DONE,edge 0 (1/4)
+on,178.608,CLEAN_SENT,"edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']"
+on,188.204,CLEAN_EDGE_LEG_DONE,edge 1 (2/4)
+on,246.7,CLEAN_SENT,"edge 2 to clean_edge_2, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1', 'E-2']"
+on,267.1,CLEAN_YIELD,"backs off the edge to (1.488, 0.138) for pode1: pode1 waits for ['Q2'] it holds"
+on,267.1,CLEAN_SENT,"edge_back to clean_edge_back, holds ['Q1', 'Q2']"
+on,203.404,CLEAN_STUCK,"cannot go home to P-1 for 5 s, stands still (1 times)"
+on,283.1,CLEAN_STUCK,"cannot go home to P-1 for 5 s, stands still (2 times)"
+off,272.812,CLEAN_SENT,"edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']"
+off,278.504,CLEAN_EDGE_LEG_DONE,edge 0 (1/4)
+off,278.504,CLEAN_SENT,"edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']"
+off,287.5,CLEAN_EDGE_LEG_DONE,edge 1 (2/4)
+off,287.5,CLEAN_SENT,"edge 2 to clean_edge_2, holds ['Q1', 'Q2']"
+off,296.208,CLEAN_EDGE_LEG_DONE,edge 2 (3/4)
+off,296.208,CLEAN_SENT,"edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"
+off,321.4,CLEAN_EDGE_LEG_DONE,edge 3 (4/4)
+off,321.4,CLEAN_EDGE_DONE,"lap 1: 4/4 edge legs, skipped []"
+off,329.808,CLEAN_LAP_DONE,"lap 1 in 323.4 s: 14/14 lines, 2 deferrals, skipped [], 0 gaps, covered 0.920 of the clean grid, at "
+off,593.4,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,613.7,CLEAN_LINE_DEFERRED,edge 0 (1): P-3 is held by pode2
+off,613.7,CLEAN_SENT,"edge 1 to clean_edge_1, holds ['GAP_S', 'Q2']"
+off,621.612,CLEAN_EDGE_LEG_DONE,edge 1 (1/4)
+off,621.612,CLEAN_SENT,"edge 2 to clean_edge_2, holds ['Q1', 'Q2']"
+off,630.204,CLEAN_EDGE_LEG_DONE,edge 2 (2/4)
+off,630.204,CLEAN_SENT,"edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"
+off,654.904,CLEAN_EDGE_LEG_DONE,edge 3 (3/4)
+off,654.904,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,675.3,CLEAN_LINE_DEFERRED,edge 0 (2): P-3 is held by pode2
+off,680.3,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,700.7,CLEAN_LINE_DEFERRED,edge 0 (3): P-3 is held by pode2
+off,705.7,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,726.2,CLEAN_LINE_SKIPPED,edge 0 gives up this lap after 3 deferrals: P-3 is held by pode2
+off,726.2,CLEAN_EDGE_DONE,"lap 2: 3/4 edge legs, skipped [0]"
+off,726.2,CLEAN_LAP_DONE,"lap 2 in 396.4 s: 12/14 lines, 8 deferrals, skipped [12, 13], 0 gaps, covered 0.841 of the clean gri"
+off,984.008,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,1004.9,CLEAN_LINE_DEFERRED,edge 0 (1): P-3 is held by pode2
+off,1004.9,CLEAN_SENT,"edge 1 to clean_edge_1, holds ['GAP_S', 'Q2']"
+off,1012.6,CLEAN_EDGE_LEG_DONE,edge 1 (1/4)
+off,1012.6,CLEAN_SENT,"edge 2 to clean_edge_2, holds ['Q1', 'Q2']"
+off,1021.708,CLEAN_EDGE_LEG_DONE,edge 2 (2/4)
+off,1021.708,CLEAN_SENT,"edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"
+off,1046.6,CLEAN_EDGE_LEG_DONE,edge 3 (3/4)
+off,1046.6,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,1067.0,CLEAN_LINE_DEFERRED,edge 0 (2): P-3 is held by pode2
+off,1072.004,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,1092.6,CLEAN_LINE_DEFERRED,edge 0 (3): P-3 is held by pode2
+off,1097.608,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,1118.204,CLEAN_LINE_SKIPPED,edge 0 gives up this lap after 3 deferrals: P-3 is held by pode2
+off,1118.204,CLEAN_EDGE_DONE,"lap 3: 3/4 edge legs, skipped [0]"
+off,1118.204,CLEAN_LAP_DONE,"lap 3 in 392.0 s: 12/14 lines, 8 deferrals, skipped [12, 13], 0 gaps, covered 0.841 of the clean gri"
+off,1376.1,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,1396.704,CLEAN_LINE_DEFERRED,edge 0 (1): P-3 is held by pode2
+off,1396.704,CLEAN_SENT,"edge 1 to clean_edge_1, holds ['GAP_S', 'Q2']"
+off,1412.004,CLEAN_EDGE_LEG_DONE,edge 1 (1/4)
+off,1412.004,CLEAN_SENT,"edge 2 to clean_edge_2, holds ['Q1', 'Q2']"
+off,1421.004,CLEAN_EDGE_LEG_DONE,edge 2 (2/4)
+off,1421.004,CLEAN_SENT,"edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"
+off,1446.0,CLEAN_EDGE_LEG_DONE,edge 3 (3/4)
+off,1446.0,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2
+off,1466.3,CLEAN_LINE_DEFERRED,edge 0 (2): P-3 is held by pode2
+off,1471.3,CLEAN_LINE_WAIT,edge 0: P-3 is held by pode2

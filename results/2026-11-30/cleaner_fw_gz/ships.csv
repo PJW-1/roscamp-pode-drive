@@ -1,0 +1,13 @@
+run,t_s,order_id,robot
+on,59.7,R-001,pode1
+on,121.3,R-002,pode1
+on,182.7,R-003,pode1
+on,251.6,R-004,pode1
+off,59.7,R-001,pode1
+off,80.0,R-002,pode2
+off,120.004,R-003,pode1
+off,139.7,R-004,pode2
+off,179.9,R-005,pode1
+off,200.0,R-006,pode2
+off,261.204,R-007,pode1
+off,281.3,R-008,pode2
