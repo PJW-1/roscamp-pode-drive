@@ -103,6 +103,7 @@ def _lap_end(w, skipped):
     job.queue, job.waiting = [], []
     job.skipped = list(skipped)
     job.done = [k for k in range(len(job.segs)) if k not in skipped]
+    job.edge_lap = job.lap  # 가장자리는 이 바퀴에 이미 돌았다
 
 
 def test_a_lap_with_skipped_lines_starts_the_next_lap_from_them():
@@ -230,7 +231,7 @@ def test_refuge_with_only_skipped_lines_left_keeps_them_first():
 
 
 def test_a_zero_defer_limit_does_not_spin(monkeypatch):
-    params = replace(load_params(), clean_defer_limit=0)
+    params = replace(load_params(), clean_defer_limit=0, clean_edge_every=0)
     w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, params=params)
     w.step()
     out = w.moves()[-1]

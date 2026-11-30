@@ -5,7 +5,7 @@ import argparse
 import heapq
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
 
@@ -33,6 +33,19 @@ HOME = "P-1"
 FLOOR_ZONE = "HALL"
 _SAME_M = 1e-6
 _EPS = 1e-9
+# ---- 가장자리 한 바퀴(계획 6-1) ----
+# Nav2 local costmap 발자국(pode_nav_config nav2_params.yaml, base_footprint 틀)
+FOOTPRINT = ((0.040, 0.021), (0.036, 0.031), (0.029, 0.056), (-0.029, 0.056), (-0.049, 0.049),
+             (-0.071, 0.042), (-0.076, 0.037), (-0.076, -0.037), (-0.071, -0.042),
+             (-0.049, -0.049), (-0.029, -0.056), (0.029, -0.056), (0.036, -0.031),
+             (0.040, -0.021))
+EDGE_GAP_M = 0.03  # 몸 옆과 벽 사이 목표 틈 g(FollowWall target_gap)
+EDGE_CORRECTION_M = 0.02  # 쓸어 볼 때 양옆으로 넓히는 폭(FollowWall max_correction)
+EDGE_MAX_M = 0.60  # 벽 한 면을 이 길이 이하의 goal로 나눈다
+EDGE_DIP_M = 0.08  # 재연결 점에서 가장자리 선까지 비스듬히 드나드는 길이(줄 방향, 약 33도)
+MIN_EDGE_M = 0.20  # 이보다 짧은 가장자리 다리는 만들지 않는다
+EDGE_JOIN_M = 0.06  # 재연결 점(청소 격자 빈칸)은 가장자리 선 점에서 이 안
+SWEEP_STEP_M = 0.005  # 다각형 쓸기 간격
 
 Point = tuple[float, float]
 Cell = tuple[int, int]  # (i, j) = (x 칸, y 칸)
@@ -52,6 +65,12 @@ class Params:
     turn_radius_m: float = TURN_RADIUS_M
     speed_mps: float = SPEED_MPS
     region_width_m: float = REGION_M
+    edge_gap_m: float = EDGE_GAP_M
+    edge_correction_m: float = EDGE_CORRECTION_M
+    edge_shelves: bool = False  # 진열대 둘레도 따라간다(운반 통로를 더 막아 기본 끔)
+    edge_max_m: float = EDGE_MAX_M
+    edge_dip_m: float = EDGE_DIP_M
+    min_edge_m: float = MIN_EDGE_M
 
     def __post_init__(self):
         if self.line_spacing_m < self.grid_m:
@@ -562,6 +581,262 @@ def needed_lines(grid: CleanGrid, free: np.ndarray, params: Params, todo: list) 
     return out
 
 
+# ---- 가장자리 검사: 벽(과 따라가는 진열대)은 넓힌 다각형을 쓸어 보고, 나머지는 원 검사 ----
+def body_half_width() -> float:
+    return max(abs(y) for _, y in FOOTPRINT)
+
+
+def _widened(correction: float) -> list[Point]:
+    return [(x, y + math.copysign(correction, y)) for x, y in FOOTPRINT]
+
+
+def _poses_along(pts: Sequence[Point], step: float):
+    for a, b in pairwise(pts):
+        span = math.dist(a, b)
+        yaw = math.atan2(b[1] - a[1], b[0] - a[0])
+        n = max(1, math.ceil(span / step))
+        for i in range(n + 1):
+            t = i / n
+            yield a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), yaw
+
+
+def _in_convex(p: Point, poly: Sequence[Point]) -> bool:
+    signs = {math.copysign(1.0, (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
+             for a, b in zip(poly, [*poly[1:], poly[0]], strict=True)}
+    return len(signs) == 1
+
+
+def _poly_hits_rect(poly: Sequence[Point], rect) -> bool:
+    if any(_segment_hits_rect(a, b, rect) for a, b in zip(poly, [*poly[1:], poly[0]], strict=True)):
+        return True
+    return _in_convex((rect[0], rect[1]), poly)
+
+
+def edge_clear(grid: CleanGrid, points: Sequence[Point], params: Params, followed=()) -> bool:
+    """둥글게 바꾼 경로가 HALL 안이고, 벽과 followed 진열대에는 양옆으로 edge_correction_m 넓힌
+    발자국이 닿지 않고, 그 밖의 막힌 것에서는 원 검사 거리 이상 떨어지는가."""
+    pts = rounded(_dedup(points), params.turn_radius_m)
+    if len(pts) == 1:
+        pts = [pts[0], pts[0]]
+    followed = tuple(tuple(r) for r in followed)
+    circles = [(rect, need) for rect, need in grid.blocked if tuple(rect) not in followed]
+    for a, b in pairwise(pts):
+        if not _on_hall(grid, a, b):
+            return False
+        if any(_segment_rect(a, b, rect) < need - _EPS for rect, need in circles):
+            return False
+    poly = _widened(params.edge_correction_m)
+    for x, y, yaw in _poses_along(pts, SWEEP_STEP_M):
+        c, s = math.cos(yaw), math.sin(yaw)
+        body = [(x + c * px - s * py, y + s * px + c * py) for px, py in poly]
+        if min(_wall(grid.box, q) for q in body) < -_EPS:
+            return False
+        if any(_poly_hits_rect(body, rect) for rect in followed):
+            return False
+    return True
+
+
+# ---- 가장자리 선: 벽(과 진열대) 면에서 몸 반폭 + g 떨어진 선 위 쓸 수 있는 구간 ----
+def _edge_point_ok(grid: CleanGrid, p: Point, offset: float, followed, circles) -> bool:
+    if not any(_inside(rect, p[0], p[1]) for rect in grid.hall_rects):
+        return False
+    if _wall(grid.box, p) < offset - _EPS:
+        return False
+    if any(_point_rect(p, rect) < offset - _EPS for rect in followed):
+        return False
+    return all(_point_rect(p, rect) >= need - _EPS for rect, need in circles)
+
+
+def _edge_runs(grid: CleanGrid, a: Point, b: Point, ok) -> list[tuple[Point, Point]]:
+    """선분 a→b 위에서 ok인 이어진 구간들(끝은 이분법으로 다듬는다)."""
+    span = math.dist(a, b)
+    n = max(1, math.ceil(span / SWEEP_STEP_M))
+
+    def at(t):
+        return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+    def edge(lo, hi):
+        # lo는 ok, hi는 아님(또는 반대): 경계를 좁힌다
+        good = ok(at(lo))
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if ok(at(mid)) == good:
+                lo = mid
+            else:
+                hi = mid
+        return lo
+
+    flags = [ok(at(i / n)) for i in range(n + 1)]
+    runs, start = [], None
+    for i, flag in enumerate(flags):
+        if flag and start is None:
+            start = 0.0 if i == 0 else edge(i / n, (i - 1) / n)
+        if not flag and start is not None:
+            runs.append((start, edge((i - 1) / n, i / n)))
+            start = None
+    if start is not None:
+        runs.append((start, 1.0))
+    return [(at(t0), at(t1)) for t0, t1 in runs if (t1 - t0) * span > _SAME_M]
+
+
+def _chains(runs: list[tuple[Point, Point]], join: float = 1e-3) -> list[list[Point]]:
+    """끝이 맞닿은 구간(안쪽 모서리)을 이어 꺾은선으로."""
+    left = [tuple(r) for r in runs]
+    chains = []
+    while left:
+        chain = list(left.pop(0))
+        grown = True
+        while grown:
+            grown = False
+            for k, (p, q) in enumerate(left):
+                if math.dist(chain[-1], p) <= join:
+                    chain.append(q)
+                elif math.dist(chain[-1], q) <= join:
+                    chain.append(p)
+                elif math.dist(chain[0], q) <= join:
+                    chain.insert(0, p)
+                elif math.dist(chain[0], p) <= join:
+                    chain.insert(0, q)
+                else:
+                    continue
+                left.pop(k)
+                grown = True
+                break
+        chains.append(chain)
+    return chains
+
+
+def edge_lines(grid: CleanGrid, params: Params, shelves=()) -> list[list[Point]]:
+    """벽 둘레(와 진열대 둘레) 가장자리 선 꺾은선들."""
+    offset = body_half_width() + params.edge_gap_m
+    followed = tuple(tuple(r) for r in shelves) if params.edge_shelves else ()
+    circles = [(rect, need) for rect, need in grid.blocked if tuple(rect) not in followed]
+
+    def ok(p):
+        return _edge_point_ok(grid, p, offset, followed, circles)
+
+    x0, y0, x1, y1 = grid.box
+    sides = [((x0, y0 + offset), (x1, y0 + offset)), ((x1 - offset, y0), (x1 - offset, y1)),
+             ((x1, y1 - offset), (x0, y1 - offset)), ((x0 + offset, y1), (x0 + offset, y0))]
+    runs = [run for a, b in sides for run in _edge_runs(grid, a, b, ok)]
+    chains = _chains(runs)
+    for r0, s0, r1, s1 in followed:
+        for a, b in (((r0, s0 - offset), (r1, s0 - offset)),
+                     ((r1 + offset, s0), (r1 + offset, s1)),
+                     ((r1, s1 + offset), (r0, s1 + offset)),
+                     ((r0 - offset, s1), (r0 - offset, s0))):
+            chains += [list(run) for run in _edge_runs(grid, a, b, ok)]
+    return chains
+
+
+# ---- 가장자리 다리: 재연결 점(빈칸) → 비스듬히 선으로 → 선을 따라 → 비스듬히 다음 재연결 점 ----
+def _cumulative(chain: list[Point]) -> list[float]:
+    out = [0.0]
+    for p, q in pairwise(chain):
+        out.append(out[-1] + math.dist(p, q))
+    return out
+
+
+def _point_at(chain: list[Point], cum: list[float], s: float) -> Point:
+    s = min(max(s, 0.0), cum[-1])
+    for (p, q), c0, c1 in zip(pairwise(chain), cum, cum[1:], strict=False):
+        if s <= c1 + _EPS:
+            t = 0.0 if c1 - c0 <= _EPS else (s - c0) / (c1 - c0)
+            return (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
+    return chain[-1]
+
+
+def _joins(grid: CleanGrid, free: np.ndarray, chain, cum, step: float) -> dict[float, Point]:
+    """가장자리 선 위 위치마다 EDGE_JOIN_M 안의 가장 가까운 빈칸 중심."""
+    js, iz = np.nonzero(free)
+    xs, ys = grid.xs[iz], grid.ys[js]
+    out = {}
+    n = max(1, math.floor(cum[-1] / step + _EPS))
+    for k in range(n + 1):
+        s = min(k * step, cum[-1])
+        p = _point_at(chain, cum, s)
+        gaps = np.hypot(xs - p[0], ys - p[1])
+        best = int(np.argmin(gaps))
+        if gaps[best] <= EDGE_JOIN_M + _EPS:
+            out[s] = (float(xs[best]), float(ys[best]))
+    return out
+
+
+def _splits(cum: list[float], lo: float, hi: float, params: Params) -> list[float]:
+    """꺾은선의 곧은 부분마다 edge_max_m 이하로 고르게 나눈 위치(lo~hi 안)."""
+    out = [lo]
+    for c0, c1 in pairwise(cum):
+        a, b = max(c0, lo), min(c1, hi)
+        if b - a <= _EPS or params.edge_max_m <= 0:
+            continue
+        count = math.ceil((b - a) / params.edge_max_m - _EPS)
+        out += [a + (b - a) * k / count for k in range(1, count)]
+    out.append(hi)
+    return sorted(set(out))
+
+
+def edge_legs(grid: CleanGrid, free: np.ndarray, params: Params, shelves=()) -> tuple[list, list]:
+    """(검사를 통과한 다리 [(점들, 거꾸로도 되는가)], 버린 것 [까닭])."""
+    followed = tuple(tuple(r) for r in shelves) if params.edge_shelves else ()
+    legs, dropped = [], []
+    step = grid.res / 2
+    for chain in edge_lines(grid, params, shelves):
+        cum = _cumulative(chain)
+        joins = _joins(grid, free, chain, cum, step)
+        if not joins:
+            dropped.append(f"no free cell near the edge {chain[0]}-{chain[-1]}")
+            continue
+        spots = sorted(joins)
+        cuts = [min(spots, key=lambda s, c=c: abs(s - c))
+                for c in _splits(cum, spots[0], spots[-1], params)]
+        cuts = sorted(set(cuts))
+        # 짧은 조각이 생기는 자름 자리는 빼서 이웃과 합친다
+        kept = [cuts[0]]
+        for c in cuts[1:-1]:
+            if c - kept[-1] >= params.min_edge_m and cuts[-1] - c >= params.min_edge_m:
+                kept.append(c)
+        kept.append(cuts[-1])
+        for a, b in pairwise(kept):
+            if b - a < max(params.min_edge_m, 2 * params.edge_dip_m) - _EPS:
+                dropped.append(f"edge piece {a:.3f}-{b:.3f} m is too short")
+                continue
+            inner = [p for p, c in zip(chain, cum, strict=True)
+                     if a + params.edge_dip_m < c < b - params.edge_dip_m]
+            pts = _dedup([joins[a], _point_at(chain, cum, a + params.edge_dip_m), *inner,
+                          _point_at(chain, cum, b - params.edge_dip_m), joins[b]])
+            if not edge_clear(grid, pts, params, followed):
+                dropped.append(f"edge leg {pts[0]}-{pts[-1]} fails the sweep")
+                continue
+            legs.append((pts, edge_clear(grid, pts[::-1], params, followed)))
+    return legs, dropped
+
+
+def _order_edges(grid: CleanGrid, free: np.ndarray, legs, here: Point,
+                 radius: float) -> tuple[list, list]:
+    """here에서 시작해 가장 가까운 다리 끝부터(거꾸로도 되면 양 끝 중) 차례로. (다리, 이동 구간)."""
+    left = list(range(len(legs)))
+    edges, transits = [], []
+    name = "lines"
+    while left:
+        dist = distances(free, grid.cell(here))
+        best = None
+        for k in left:
+            pts, both = legs[k]
+            for flip in ((False, True) if both else (False,)):
+                start = pts[-1] if flip else pts[0]
+                c = grid.cell(start)
+                key = (round(float(dist[c[1], c[0]]), 6), k, flip)
+                if best is None or key < best:
+                    best = key
+        _, k, flip = best
+        left.remove(k)
+        pts = legs[k][0][::-1] if flip else list(legs[k][0])
+        transits.append((name, f"edge {len(edges)}", transit(grid, free, here, pts[0], radius)))
+        edges.append(pts)
+        here, name = pts[-1], f"edge {len(edges) - 1}"
+    return edges, transits
+
+
 # ---- 계획: 영역 순서, 줄 순서와 방향, 이동 구간, 집 자리 왕복 ----
 @dataclass
 class Plan:
@@ -574,6 +849,10 @@ class Plan:
     cells: list[dict]
     lines: list[tuple[Point, Point, int]]
     transits: list[tuple[str, str, list[Point]]]
+    # 가장자리 한 바퀴: 줄 다음에 차례로 도는 다리, 그 사이 이동(마지막은 집으로), 버린 것
+    edges: list[list[Point]] = field(default_factory=list)
+    edge_transits: list[tuple[str, str, list[Point]]] = field(default_factory=list)
+    edge_dropped: list[str] = field(default_factory=list)
 
     def paths(self) -> list[list[Point]]:
         """로봇이 차례로 따라가는 경로(줄과 이동 구간)."""
@@ -581,6 +860,17 @@ class Plan:
         for k, (a, b, _) in enumerate(self.lines):
             out.append([a, b])
             out.append(self.transits[k + 1][2])
+        return out
+
+    def edge_paths(self) -> list[list[Point]]:
+        """가장자리 한 바퀴를 넣은 바퀴: 줄 뒤 집으로 가지 않고 가장자리 다리를 돈 뒤 집으로."""
+        if not self.edges:
+            return self.paths()
+        out = self.paths()[:-1]
+        for k, pts in enumerate(self.edges):
+            out.append(self.edge_transits[k][2])
+            out.append(pts)
+        out.append(self.edge_transits[-1][2])
         return out
 
 
@@ -642,17 +932,35 @@ def make_plan(site, params: Params = Params()) -> Plan:
         lines.append((a, b, numbers[index]))
         here, here_name = b, name
     transits.append((here_name, "home", transit(grid, free, here, start, radius)))
-    return Plan(params, grid, home, start, moved, unreachable, cells, lines, transits)
+    shelves = list(dict.fromkeys((*site.shelves, *site.sim_shelves)))
+    legs, dropped = edge_legs(grid, free, params, shelves)
+    edges, edge_moves = _order_edges(grid, free, legs, here, radius)
+    if edges:
+        edge_moves.append((f"edge {len(edges) - 1}", "home",
+                           transit(grid, free, edges[-1][-1], start, radius)))
+    return Plan(params, grid, home, start, moved, unreachable, cells, lines, transits, edges,
+                edge_moves, dropped)
 
 
 # ---- 둥글게 바꾼 경로 검사와 커버율 ----
 def rounded_problems(plan: Plan) -> list[str]:
-    """둥글게 바꾼 뒤 빈칸을 벗어나는 경로. 비면 통과."""
+    """둥글게 바꾼 뒤 빈칸을 벗어나는 경로. 가장자리 다리는 다각형 쓸기 검사. 비면 통과."""
     bad = []
-    for k, path in enumerate(plan.paths()):
+    for k, path in enumerate([*plan.paths(), *(pts for _, _, pts in plan.edge_transits)]):
         if not path_clear(plan.grid, rounded(path, plan.params.turn_radius_m)):
             bad.append(f"path {k} comes too close or leaves HALL after rounding: {path}")
+    followed = plan_followed(plan)
+    for k, path in enumerate(plan.edges):
+        if not edge_clear(plan.grid, path, plan.params, followed):
+            bad.append(f"edge {k} fails the footprint sweep: {path}")
     return bad
+
+
+def plan_followed(plan: Plan) -> tuple:
+    """가장자리 다리가 다각형으로 보는 진열대(edge_shelves일 때만)."""
+    if not plan.params.edge_shelves:
+        return ()
+    return tuple(rect for rect, need in plan.grid.blocked if need == plan.grid.solid_reach)
 
 
 def covered(plan: Plan) -> np.ndarray:
@@ -685,6 +993,12 @@ def coverage(plan: Plan) -> tuple[float, float]:
             float((hit & grid.free).sum() / grid.free.sum()))
 
 
+def edge_coverage(plan: Plan) -> float:
+    """가장자리 한 바퀴를 넣은 바퀴의 HALL 바닥 기준 커버율."""
+    hit = covered_by(plan.grid, plan.params, plan.edge_paths())
+    return float((hit & plan.grid.floor).sum() / plan.grid.floor.sum())
+
+
 # ---- 결과 파일 내용 ----
 def _mm(v: float) -> float:
     return round(float(v), 3) + 0.0
@@ -704,6 +1018,10 @@ def summary(plan: Plan) -> dict:
     line_m = sum(math.dist(a, b) for a, b, _ in plan.lines)
     move_m = sum(path_length(rounded(pts, radius)) for _, _, pts in plan.transits)
     floor_ratio, free_ratio = coverage(plan)
+    edge_m = sum(path_length(rounded(pts, radius)) for pts in plan.edges)
+    edge_move_m = sum(path_length(rounded(pts, radius)) for _, _, pts in plan.edge_transits)
+    home_m = path_length(rounded(plan.transits[-1][2], radius))
+    edge_lap = line_m + move_m - home_m + edge_m + edge_move_m if plan.edges else line_m + move_m
     return {
         "regions": len({c["region"] for c in plan.cells}),
         "cells": len(plan.cells),
@@ -714,6 +1032,11 @@ def summary(plan: Plan) -> dict:
         "coverage_hall_floor": round(floor_ratio, 4),
         "coverage_clean_grid": round(free_ratio, 4),
         "unreachable_free_cells": plan.unreachable_cells,
+        "edge_legs": len(plan.edges),
+        "edge_length_m": _mm(edge_m),
+        "edge_transit_length_m": _mm(edge_move_m),
+        "lap_time_with_edge_s": round(edge_lap / plan.params.speed_mps, 1),
+        "coverage_hall_floor_with_edge": round(edge_coverage(plan), 4),
     }
 
 
@@ -730,6 +1053,9 @@ def to_data(plan: Plan, layout: str) -> dict:
             "turn_radius_m": p.turn_radius_m, "speed_mps": p.speed_mps,
             "region_width_m": p.region_width_m,
             "line_direction": "x",
+            "edge_gap_m": p.edge_gap_m, "edge_correction_m": p.edge_correction_m,
+            "edge_shelves": p.edge_shelves, "edge_max_m": p.edge_max_m,
+            "edge_dip_m": p.edge_dip_m, "min_edge_m": p.min_edge_m,
         },
         "home": {"node": HOME, "pose": _pt(plan.home), "start": _pt(plan.start),
                  "moved_to_nearest_free": plan.home_moved},
@@ -740,6 +1066,12 @@ def to_data(plan: Plan, layout: str) -> dict:
         "lines": [{"cell": cell, "start": _pt(a), "end": _pt(b)} for a, b, cell in plan.lines],
         "transits": [{"from": a, "to": b, "points": [_pt(q) for q in pts],
                       "length_m": _mm(path_length(pts))} for a, b, pts in plan.transits],
+        "edges": [{"points": [_pt(q) for q in pts], "length_m": _mm(path_length(pts))}
+                  for pts in plan.edges],
+        "edge_transits": [{"from": a, "to": b, "points": [_pt(q) for q in pts],
+                           "length_m": _mm(path_length(pts))}
+                          for a, b, pts in plan.edge_transits],
+        "edge_dropped": list(plan.edge_dropped),
     }
 
 

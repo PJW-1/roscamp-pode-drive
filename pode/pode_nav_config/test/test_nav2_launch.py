@@ -718,6 +718,36 @@ def test_a_given_tree_wins_over_the_plan_keep_choice():
     assert _bt_xml(found) == "/trees/mine.xml"
 
 
+# ---- 청소 로봇: FollowWall(follow_wall) ----
+def _controllers(found):
+    node = [n for n, _ in found][NAMES.index("controller_server")]
+    return _param_files(node)["pode1"]["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_follow_wall_the_four_controllers_stay(value):
+    more = {} if value is None else {"follow_wall": value}
+    server = _controllers(_expand("false", **more)[1])
+    assert "FollowWall" not in server["controller_plugins"] and "FollowWall" not in server
+
+
+def test_follow_wall_adds_the_fifth_controller_with_followpath_s_rpp():
+    server = _controllers(_expand("false", follow_wall="true")[1])
+    assert server["controller_plugins"] == ["FollowPath", "FollowPathThrough",
+                                            "FollowPathReverse", "FollowPathGoal", "FollowWall"]
+    assert server["FollowWall"]["plugin"] == "pode_follow_wall::FollowWall"
+    path = {k: v for k, v in server["FollowPath"].items() if k != "plugin"}
+    assert server["FollowWall"]["rpp"] == path
+
+
+def test_the_composed_controller_server_gets_follow_wall_too():
+    _, [(_, requests)] = _expand("true", follow_wall="true")
+    server = {r.node_name: _params(r) for r in requests}["controller_server"]
+    assert server["controller_plugins"][-1] == "FollowWall"
+    assert server["FollowWall.plugin"] == "pode_follow_wall::FollowWall"
+    assert server["FollowWall.rpp.desired_linear_vel"] == server["FollowPath.desired_linear_vel"]
+
+
 @pytest.mark.parametrize("name", ["plan_keep", "plan_keep_node"])
 def test_a_plan_keep_switch_that_is_not_true_or_false_stops_the_launch(name):
     from launch.substitutions.substitution_failure import SubstitutionFailure

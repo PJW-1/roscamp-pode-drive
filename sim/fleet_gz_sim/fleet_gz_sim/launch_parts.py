@@ -23,13 +23,14 @@ from launch.actions import (
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command
-from launch_ros.actions import Node, SetRemap
+from launch_ros.actions import Node, SetParameter, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
 
 from fleet_gz_sim import pode_model
 from fleet_gz_sim.arena import WORLD
 
 TF_REMAPS = [("/tf", "tf"), ("/tf_static", "tf_static")]
+FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
 
 
 def share(package: str) -> Path:
@@ -264,7 +265,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
-          auto_mppi: bool = True) -> list:
+          auto_mppi: bool = True, follow_wall: bool = False) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -273,6 +274,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     bt_xml: navigate_to_pose 행동 트리 파일, 비면 nav2.launch.py가 plan_keep에 따라 고른다.
     navigation_delay_s: 시험용, 0보다 크면 주행 쪽 서버만 이만큼 늦게 켠다.
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
+    follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -293,6 +295,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "plan_keep": "true" if plan_keep else "false",
                 "plan_keep_node": "true" if plan_keep_node else "false",
                 "bt_xml": bt_xml,
+                "follow_wall": "true" if follow_wall else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "params_file": str(sim_nav_params(
@@ -306,7 +309,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     if fsm:
         fsm_args = {"namespace": ns, "use_sim_time": "true",
                     "heartbeat_timeout_s": str(heartbeat_timeout_s),
-                    "through_controller_id": through_controller_id,
+                    # 청소 로봇은 through를 비워 앞 경로가 모두 controller_id(FollowWall)
+                    "through_controller_id": "" if follow_wall else through_controller_id,
                     "horizon_cap_mps": str(nav_max_speed)}
         if battery_topic:
             fsm_args["battery_topic"] = battery_topic
@@ -314,8 +318,10 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
             PythonLaunchDescriptionSource(str(share("pode_fsm") / "launch" /
                                               "pode_fsm.launch.py")),
             launch_arguments=fsm_args.items())
-        actions.append(GroupAction([SetRemap(f"/{ns}/dock", f"/{ns}/dock_fsm"), include])
-                       if dock_aside else include)
+        scoped = [SetRemap(f"/{ns}/dock", f"/{ns}/dock_fsm")] if dock_aside else []
+        if follow_wall:  # pode_fsm.launch.py에 인자가 없어 이 무리에서만 바꾼다
+            scoped.append(SetParameter("controller_id", FOLLOW_WALL))
+        actions.append(GroupAction([*scoped, include]) if scoped else include)
     if rviz:
         actions.append(Node(package="rviz2", executable="rviz2", namespace=ns, output="log",
                             arguments=["-d", _rviz_config(ns)], remappings=TF_REMAPS,

@@ -1,0 +1,35 @@
+run,leg,durations_s
+on,line 0,8.0
+on,line 1,7.0
+on,line 2,7.2
+on,line 3,7.5
+on,line 4,1.1
+on,line 5,5.2
+on,line 6,4.3
+on,line 7,3.4
+on,line 8,4.5
+on,line 9,16.5
+on,line 10,4.9
+on,line 11,3.1
+on,line 12,7.1
+on,line 13,8.3
+on,edge 0,18.5
+on,edge 1,9.6
+off,line 0,7.8 5.1 4.7 4.5
+off,line 1,7.2 7.3 7.2 7.2
+off,line 2,3.4 7.1 7.1 7.2
+off,line 3,6.7 7.3 7.3 7.3
+off,line 4,3.0 6.8 7.0 6.9
+off,line 5,5.0 5.1 5.0 5.2
+off,line 6,2.2 4.4 4.3 4.3
+off,line 7,7.6 7.5 7.5 7.7
+off,line 8,4.4 4.5 4.4 4.3
+off,line 10,19.4 4.7 4.6 4.4
+off,line 12,15.1
+off,line 13,8.2
+off,line 9,5.1 16.7 16.4 16.9
+off,line 11,7.3 7.3 7.3 7.0
+off,edge 0,5.7
+off,edge 1,9.0 7.9 7.7 15.3
+off,edge 2,8.7 8.6 9.1 9.0
+off,edge 3,25.2 24.7 24.9 25.0

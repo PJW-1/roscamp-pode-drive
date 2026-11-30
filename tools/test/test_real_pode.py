@@ -215,7 +215,7 @@ def _need_launch():
         pytest.importorskip(name)
 
 
-def _fsm_actions(dock_aside):
+def _fsm_actions(dock_aside, follow_wall="false"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -229,7 +229,8 @@ def _fsm_actions(dock_aside):
     ctx = LaunchContext()
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
-        horizon_cap_mps="", battery_topic="", params_file="x", dock_aside=dock_aside)
+        horizon_cap_mps="", battery_topic="", params_file="x", dock_aside=dock_aside,
+        follow_wall=follow_wall)
     return mod._fsm(ctx), ctx
 
 
@@ -366,7 +367,8 @@ spec.loader.exec_module(mod)
 def generate_launch_description():
     d = {{"namespace": "pode1", "use_sim_time": "false", "heartbeat_timeout_s": "0",
          "horizon_cap_mps": "0.1", "battery_topic": "", "params_file": {params!r},
-         "dock_aside": "false", "through_controller_id": "FollowPathThrough"}}
+         "dock_aside": "false", "through_controller_id": "FollowPathThrough",
+         "follow_wall": "false"}}
     return LaunchDescription([DeclareLaunchArgument(k, default_value=v) for k, v in d.items()]
                              + [OpaqueFunction(function=mod._fsm)])
 """
@@ -1317,3 +1319,63 @@ def test_stop_stops_a_no_motion_group(tmp_path):
     finally:
         if _alive(pid):
             os.kill(pid, 9)
+
+
+# ---- 청소 로봇: follow_wall(CLEANER=1) ----
+def _given_fsm(acts):
+    from launch.actions import GroupAction, IncludeLaunchDescription
+    inner = [x for a in acts for x in (a.get_sub_entities() if isinstance(a, GroupAction) else [a])]
+    [include] = [a for a in inner if isinstance(a, IncludeLaunchDescription)]
+    return dict(include.launch_arguments), inner
+
+
+def test_launch_declares_follow_wall_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch4", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "follow_wall"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "follow_wall" in _constant("NAV2_ARGS")
+
+
+def test_a_transport_robot_keeps_the_through_controller_and_no_set_parameter():
+    _need_launch()
+    from launch_ros.actions import SetParameter
+    acts, _ = _fsm_actions("false")
+    given, inner = _given_fsm(acts)
+    assert given["through_controller_id"] == "FollowPathThrough"  # FIXED 그대로
+    assert not [a for a in inner if isinstance(a, SetParameter)]
+
+
+@pytest.mark.parametrize("dock_aside", ["false", "true"])
+def test_the_cleaner_s_fsm_drives_every_forward_path_with_follow_wall(dock_aside):
+    _need_launch()
+    from launch.actions import GroupAction
+    from launch_ros.actions import SetParameter, SetRemap
+    acts, ctx = _fsm_actions(dock_aside, follow_wall="true")
+    given, inner = _given_fsm(acts)
+    assert given["through_controller_id"] == ""
+    [group] = [a for a in acts if isinstance(a, GroupAction)]
+    [setter] = [a for a in group.get_sub_entities() if isinstance(a, SetParameter)]
+    setter.execute(ctx)
+    assert ctx.launch_configurations["global_params"] == [("controller_id", "FollowWall")]
+    assert bool([a for a in inner if isinstance(a, SetRemap)]) is (dock_aside == "true")
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"CLEANER": "0"}, []),
+                                         ({"CLEANER": "1"}, ["follow_wall:=true"])])
+def test_start_cleaner(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("follow_wall:=")] == want
+
+
+def test_start_refuses_bad_cleaner(tmp_path):
+    run, args = _start_args(tmp_path, {"CLEANER": "yes"})
+    assert run.returncode == 2 and "bad CLEANER" in run.stdout and args is None

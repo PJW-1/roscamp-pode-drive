@@ -12,7 +12,7 @@ COMM_LOSS_POLICIES = ("stop", "base_end")
 # 청소 로봇 겹침 검사 대상: 전부, 가까운 앞쪽만, 끔
 CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
-OPTIONAL = frozenset({"zone_clear_m"})
+OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -140,6 +140,7 @@ class FleetParams:
     clean_tuck_clear_m: float = 0.03
     clean_tuck_wait_s: float = 30.0
     clean_tuck_lane_m: float = 0.30
+    clean_edge_every: int = 0  # 이 바퀴 수마다 줄 뒤 가장자리 한 바퀴(계획 6-1). 0이면 끔(기본, 키 없는 옛 파일도)
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
@@ -151,6 +152,8 @@ class FleetParams:
         if self.comm_loss_policy not in COMM_LOSS_POLICIES:
             raise ValueError(f"comm_loss_policy must be one of {COMM_LOSS_POLICIES}, "
                              f"got {self.comm_loss_policy!r}")
+        if isinstance(self.clean_edge_every, int) and self.clean_edge_every < 0:
+            raise ValueError(f"clean_edge_every must be 0 (off) or more, got {self.clean_edge_every}")
         for name in ("clean_hold_check", "clean_base_check"):
             if getattr(self, name) not in CLEAN_CHECK_MODES:
                 raise ValueError(f"{name} must be one of {CLEAN_CHECK_MODES}, "
