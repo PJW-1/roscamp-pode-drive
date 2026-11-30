@@ -28,13 +28,13 @@
   - 새 단계 `EDGE`(가장자리 다리)와 `EDGE_BACK`(가장자리 후진).
   - `on_edge`, `_edge_due`, `_clean_edge`, `_edge_leg`, `_edge_defer`, `_clean_edge_off`.
   - 피난 뒤 남은 가장자리 처리는 `_clean_leg_done`의 집 분기, EDGE_BACK의 BLOCKED 처리는 blocked 분기에 있다.
-- 파라미터: `clean_edge_every`(`common/params.py`, `data/fleet_params.yaml`, 기본 1, 0이면 끔).
+- 파라미터: `clean_edge_every`(`common/params.py`, `data/fleet_params.yaml`, 0이면 끔). 11-30에는 기본 1, 12-01부터 기본 0(아래 "12-01 1단계" 절).
 - Nav2
   - `pode/pode_nav_config/launch/pode_nav_params.py`의 `with_follow_wall()`.
   - `nav2.launch.py`의 인자 `follow_wall`(기본 false).
   - `params/cleaner_follow_wall.yaml`.
 - 시뮬레이션
-  - `sim/fleet_gz_sim/launch/gz.launch.py`의 인자 `cleaner_follow_wall`(기본 true). 켜도 `cleaners`에 든 로봇만 바뀐다.
+  - `sim/fleet_gz_sim/launch/gz.launch.py`의 인자 `cleaner_follow_wall`(11-30에는 기본 true, 12-01부터 기본 false). 켜도 `cleaners`에 든 로봇만 바뀐다.
   - 실제 연결은 `launch_parts.py`에 있다.
 - 실물
   - `tools/real_pode/real_pode.launch.py`의 인자 `follow_wall`.
@@ -151,6 +151,8 @@ cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_
 ```
 
 `monitor:=false`로 띄우면 `events.csv`가 생기지 않는다(파일은 시나리오 모니터가 끝날 때 쓴다).
+
+12-01부터 두 기본값이 끔이다. 위 명령을 다시 쓰려면 켠 판에 `cleaner_follow_wall:=true`를, 두 판 모두 `clean_edge_every: 1`인 설정 파일(`fleet_params_file:=...`)을 더한다.
 
 다른 PC에서 돌릴 때: `sim/fleet_gz_sim/README.md`의 설치 순서를 따른다. apt 패키지를 깔고, 제조사 `pinky_description`을 따로 빌드해 source한 셸에서 이 브랜치(`git fetch origin feat/cleaner-follow-wall-2026-11-30`)를 `colcon build --symlink-install --packages-up-to fleet_gz_sim`으로 빌드한다(`pode_follow_wall`도 같이 빌드된다). 위 환경 줄의 `~/pinky_pro`, `~/ros2_ws`, `install_fw` 경로는 이 PC 기준이므로 그 PC의 경로로 바꾼다.
 
@@ -302,3 +304,48 @@ tools/test/test_real_pode.py
 - edge 0의 dip에서 10 s 멈춘 것과 진열대 옆 줄 다리의 보정은 고칠 거리인지 보아야 한다. 이번에는 코드를 고치지 않았다.
 - 시뮬레이션 e가 +10~16 mm로 치우쳐 실제 틈이 목표보다 작다. 지도(1 cm `map_fine`)의 벽 칸 경계와 라이다 잡음 중 어디서 오는지 확인해야 한다.
 - on 판의 pode2 LOCALIZING과 그 뒤의 멈춤은 원인을 보지 않았다. on 판을 다시 돌려 재현되는지 봐야 한다(이번에는 메모리 때문에 다시 돌리지 않았다).
+
+## 12-01 1단계: 기본값 끔
+
+브랜치 `feat/cleaner-follow-wall-off-2026-12-01`(이 브랜치 `1c91b63e`에 origin/main `148a51cf`를 merge). main에 넣을 브랜치다.
+
+### 바꾼 것
+
+- `pc/fleet_core/fleet_core/data/fleet_params.yaml`의 `clean_edge_every`를 1에서 0으로, `FleetParams` 코드 기본값도 0으로 바꿨다.
+- `clean_edge_every`를 `OPTIONAL`에 넣었다. 이 키가 없는 옛 설정 파일은 0(끔)으로 읽는다. 음수는 그대로 거절한다.
+- `sim/fleet_gz_sim/launch/gz.launch.py`의 `cleaner_follow_wall` 기본값을 "false"로 바꾸고 설명을 고쳤다. 실물 launch(`real_pode.launch.py`, `nav2.launch.py`의 `follow_wall`)는 이미 false라 그대로 두었다. `start.sh`는 `CLEANER=1`일 때만 켠다.
+- `pode_follow_wall/params/cleaner_follow_wall.yaml`의 켜는 방법 주석을 고쳤다(값은 그대로).
+
+계약: 기본값 그대로면 시뮬레이션과 실물 모두 관제가 가장자리 다리를 보내지 않고, pode3에 FollowWall이 실리지 않아, 주행이 main과 같다. 켜려면 설정 파일에 `clean_edge_every: 1`, 시뮬레이션은 `cleaner_follow_wall:=true`, 실물은 `CLEANER=1 start.sh`다.
+
+### 시험
+
+- 기본값이 켜져 있다고 가정한 시험을 고쳤다.
+  - `test_zone_clean_edge.py`: 가장자리 시험은 `clean_edge_every=1`을 넣은 세계로 돈다.
+  - `test_world_cleaner.py`: 혼자 판은 켜서 돌고, 운반 셋 판은 기본 끔에서 가장자리 다리가 없음을 본다.
+  - `test_launch_wiring.py`: 켠 판은 `cleaner_follow_wall:=true`를 준다.
+  - `test_params_validate.py`: OPTIONAL 집합.
+- 새 시험: 키 없는 설정 파일 → 0, 기본 yaml과 코드 기본값 → 0, 음수 거절, 2 허용, 시뮬레이션 기본 launch(`cleaners:=pode3`만)에서 어느 로봇에도 FollowWall이 없음, 기본 끔이면 줄 뒤 바로 집으로.
+
+결과(12-01 01:00~02:07, WSL). 브랜치는 `~/gg_build/cleaner_off_1201`(`9ac2d5f3`), 견줄 main은 `~/gg_build/main_444928d6`(가져올 때 origin/main이 이미 `4ecdf59f`로 나아가 있어 그것을 시험)에 각각 `colcon build --base-paths src`로 빌드하고 source했다. 도메인 58, LOCALHOST. 시험은 패키지마다 `python3 -m pytest -q -p no:cacheprovider <폴더>`, fake_robots의 `test_ros_*.py`는 한 파일씩 돌렸다.
+
+| 대상 | 브랜치 `9ac2d5f3` | main `4ecdf59f` |
+|---|---|---|
+| colcon build | 18 packages finished, exit 0 (63 s) | 18 packages finished, exit 0 (62 s) |
+| pc/fleet_core 전체 | 1909 passed, 7 xfailed | 1863 passed, 7 xfailed |
+| sim/fake_robots(`test_ros_*` 밖) | 1251 passed, 1 skipped, 30 xfailed | 1249 passed, 1 skipped, 30 xfailed |
+| sim/fake_robots `test_ros_*.py` 11파일 | 모두 passed(arm 18, central 25, check_interfaces 3, dock_wait 13, fake_admin 3, monitor 9, pode 62, pode_order 18, pode_realism 7, workcell 31, workcell_rules 21) | 같은 수, 모두 passed |
+| sim/fleet_gz_sim(`test_launch_wiring.py` 포함) | 654 passed | 651 passed |
+| pode/pode_nav_config | 143 passed | 135 passed |
+| tools/test | 368 passed, 2 skipped | 376 passed, 2 skipped |
+
+- 실패는 두 쪽 모두 없다. 수가 다른 것은 브랜치에 더한 시험(가장자리·FollowWall·기본 끔)과, main에 이 브랜치 뒤에 들어온 시험(MPPI, CPU 줄이기 등) 때문이다.
+- tools의 2 skipped는 두 쪽 같다.
+
+### 남는 차이(main과 다르지만 기본값에서 주행을 바꾸지 않는 것)
+
+- `CleanPlan`은 늘 `make_plan()`으로 가장자리 경로를 계산한다(끔이어도 계산은 한다).
+- 관제 상태 조회에 `edges`, `edges_done`이 더해진다.
+- `fleet_gz_sim/package.xml`에 `pode_follow_wall` exec_depend가 있다.
+- 줄 데이터(`coverage_v7.yaml`, `coverage_d2.yaml`)는 main과 같고 edges만 더해졌다.
+- `tools/cleaner_defer_sweep.py`의 `no_edge`, `d2_no_edge` 조건은 이제 `default`와 같다(가장자리를 켠 조건이 없다).
