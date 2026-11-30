@@ -209,11 +209,18 @@ bool isOuterWall(
   const double gy = (-std::sin(oyaw) * rx + std::cos(oyaw) * ry) / res;
   const double dx = std::cos(theta - oyaw);
   const double dy = std::sin(theta - oyaw);
-  // 반 칸씩 걸으며 점유 → 비점유 → 다시 점유(안쪽 벽)인지 본다. 미지 칸은 비점유로 본다
+  // 광선이 지나는 칸을 하나씩(DDA) 보며 점유 → 비점유 → 다시 점유(안쪽 벽)인지 본다. 미지 칸은 비점유로 본다
+  int ix = static_cast<int>(std::floor(gx));
+  int iy = static_cast<int>(std::floor(gy));
+  const double inf = std::numeric_limits<double>::infinity();
+  const int sx = dx > 0.0 ? 1 : -1;
+  const int sy = dy > 0.0 ? 1 : -1;
+  double tmax_x = std::abs(dx) < 1e-12 ? inf : ((ix + (dx > 0.0 ? 1 : 0)) - gx) / dx;
+  double tmax_y = std::abs(dy) < 1e-12 ? inf : ((iy + (dy > 0.0 ? 1 : 0)) - gy) / dy;
+  const double tdx = std::abs(dx) < 1e-12 ? inf : 1.0 / std::abs(dx);
+  const double tdy = std::abs(dy) < 1e-12 ? inf : 1.0 / std::abs(dy);
   int phase = 0;  // 0 벽 앞, 1 벽 안, 2 벽 뒤
-  for (double t = 0.0;; t += 0.5) {
-    const int ix = static_cast<int>(std::floor(gx + t * dx));
-    const int iy = static_cast<int>(std::floor(gy + t * dy));
+  while (true) {
     if (ix < 0 || iy < 0 || ix >= w || iy >= h) {
       return phase > 0;
     }
@@ -224,6 +231,13 @@ bool isOuterWall(
       phase = 2;
     } else if (phase == 2 && occupied) {
       return false;
+    }
+    if (tmax_x < tmax_y) {
+      tmax_x += tdx;
+      ix += sx;
+    } else {
+      tmax_y += tdy;
+      iy += sy;
     }
   }
 }

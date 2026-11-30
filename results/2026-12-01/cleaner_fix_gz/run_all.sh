@@ -73,7 +73,7 @@ one() {  # $1 = 번호, $2 = on|off
 n=0
 for mode in on off off on on off; do
   n=$(( n + 1 ))
-  if [ "$(date +%H%M)" -ge 0630 ] && [ "$(date +%H%M)" -lt 1200 ]; then
+  if [ "$(date +%H%M)" -ge 0630 ]; then
     echo "skip $n $mode: past 06:30 $(date -Is)"
     continue
   fi

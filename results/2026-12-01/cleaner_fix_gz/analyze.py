@@ -15,6 +15,8 @@ site = load_fleet_map("v7")
 X0, Y0, X1, Y1 = site.bounds()
 SHELVES = [tuple(r) for r in site.sim_shelves] if getattr(site, "sim_shelves", None) else []
 ROBOTS = ("pode1", "pode2", "pode3")
+# 다리 끝: 다음 다리를 보냈거나, 줄·가장자리 다리·바퀴가 끝남(양보 같은 중간 사건은 다리를 끊지 않는다)
+LEG_ENDS = {"CLEAN_SENT", "CLEAN_LINE_DONE", "CLEAN_EDGE_LEG_DONE", "CLEAN_EDGE_DONE", "CLEAN_LAP_DONE"}
 
 
 def read_bag(path, topics):
@@ -38,7 +40,7 @@ def yaw_of(q):
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
-def body_pts(x, y, yaw, step=0.005):
+def body_pts(x, y, yaw, step=0.001):
     """몸 발자국 둘레를 step 간격으로."""
     c, s = math.cos(yaw), math.sin(yaw)
     poly = [(x + c * px - s * py, y + s * px + c * py) for px, py in FOOTPRINT]
@@ -59,15 +61,26 @@ def wall_gap(x, y, yaw):
 
 
 def rect_gap(pts, r):
-    """점들과 사각형 [x0, y0, x1, y1]의 최소 거리(안이면 음수)."""
+    """점들(N x 2)과 사각형 [x0, y0, x1, y1]의 최소 거리(점이 안이면 0 이하)."""
     x0, y0, x1, y1 = r
-    best = math.inf
-    for px, py in pts:
-        dx = max(x0 - px, 0.0, px - x1)
-        dy = max(y0 - py, 0.0, py - y1)
-        d = math.hypot(dx, dy) if (dx or dy) else -min(px - x0, x1 - px, py - y0, y1 - py)
-        best = min(best, d)
-    return best
+    dx = np.maximum(np.maximum(x0 - pts[:, 0], 0.0), pts[:, 0] - x1)
+    dy = np.maximum(np.maximum(y0 - pts[:, 1], 0.0), pts[:, 1] - y1)
+    inside = -np.minimum.reduce([pts[:, 0] - x0, x1 - pts[:, 0], pts[:, 1] - y0, y1 - pts[:, 1]])
+    d = np.where((dx > 0) | (dy > 0), np.hypot(dx, dy), inside)
+    return float(d.min())
+
+
+def corner_inside(poly, r):
+    """사각형 꼭짓점이 몸 다각형 안에 있으면 참(둘레 점 사이로 파고든 접촉)."""
+    x0, y0, x1, y1 = r
+    for cx, cy in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)):
+        inside = False
+        for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+            if (ay > cy) != (by > cy) and cx < ax + (cy - ay) * (bx - ax) / (by - ay):
+                inside = not inside
+        if inside:
+            return True
+    return False
 
 
 def centre_wall(x, y):
@@ -78,12 +91,12 @@ def within(seq, t0, t1):
     return [(t, m) for t, m in seq if t0 <= t <= t1]
 
 
-def spin_time(cv):
-    """|v| < 0.01이고 |w| > 0.01인 cmd_vel 시간(다음 메시지까지, 한 간격 0.2 s 상한)."""
+def spin_time(cv, t_end):
+    """|v| < 0.01이고 |w| > 0.01인 cmd_vel 시간: 그 명령은 다음 메시지(마지막은 다리 끝)까지 이어진다고 본다."""
     total = 0.0
-    for (t, m), (t2, _) in zip(cv, cv[1:]):
+    for (t, m), t2 in zip(cv, [t for t, _ in cv[1:]] + [t_end]):
         if abs(m.linear.x) < 0.01 and abs(m.angular.z) > 0.01:
-            total += min(t2 - t, 0.2)
+            total += t2 - t
     return total
 
 
@@ -105,13 +118,21 @@ def analyze(run: Path) -> dict:
     bag = read_bag(run / "bag", topics)
     res["bag_counts"] = {t: len(v) for t, v in bag.items()}
     ev = bag["/central/events"]
-    codes = {}
-    for _, m in ev:
-        codes[m.code] = codes.get(m.code, 0) + 1
-    res["clean_stuck"] = codes.get("CLEAN_STUCK", 0)
-    res["shipped"] = codes.get("ORDER_SHIPPED", 0)
-    res["laps_done"] = codes.get("CLEAN_LAP_DONE", 0)
-    res["clean_stuck_detail"] = [m.detail[:90] for _, m in ev if m.code == "CLEAN_STUCK"]
+    # 1, 6: 관제 기록(fleet_record.jsonl)의 사건과 출고 보고
+    rec = []
+    with open(run / "fleet_record.jsonl", encoding="utf-8") as f:
+        for line in f:
+            try:
+                rec.append(json.loads(line))
+            except ValueError:
+                pass
+    out_ev = [r for r in rec if r.get("out") == "EventOut"]
+    res["clean_stuck"] = sum(r["code"] == "CLEAN_STUCK" for r in out_ev)
+    res["clean_stuck_detail"] = [r["detail"][:90] for r in out_ev if r["code"] == "CLEAN_STUCK"]
+    res["laps_done"] = sum(r["code"] == "CLEAN_LAP_DONE" for r in out_ev)
+    res["shipped"] = len({r.get("order_id") for r in rec
+                          if r.get("out") == "ReportOrderCmd" and r.get("status") == "SHIPPED"})
+    res["bag_shipped_events"] = sum(m.code == "ORDER_SHIPPED" for _, m in ev)
     # LOCALIZING이 30 s 넘게 이어진 로봇
     loc = {}
     for r in ROBOTS:
@@ -129,13 +150,20 @@ def analyze(run: Path) -> dict:
 
     truth = [(t, m.pose.pose.position.x, m.pose.pose.position.y, yaw_of(m.pose.pose.orientation))
              for t, m in bag["/pode3/sim/truth"]]
-    # 5: 접촉(바깥 벽, 진열대), 1/4 표본으로 충분(약 7 Hz)
+    # 5: 접촉(바깥 벽, 진열대): 참 자세 표본 모두, 둘레 1 mm 간격, 진열대 꼭짓점이 몸 안인지도
     wmin, smin = math.inf, math.inf
-    for _, x, y, yaw in truth[::4]:
-        wmin = min(wmin, wall_gap(x, y, yaw)[0])
-        pts = body_pts(x, y, yaw)
+    for _, x, y, yaw in truth:
+        pts = np.array(body_pts(x, y, yaw))
+        wmin = min(wmin, float(min((pts[:, 1] - Y0).min(), (Y1 - pts[:, 1]).min(),
+                                   (pts[:, 0] - X0).min(), (X1 - pts[:, 0]).min())))
+        c, s = math.cos(yaw), math.sin(yaw)
+        poly = [(x + c * px - s * py, y + s * px + c * py) for px, py in FOOTPRINT]
         for r in SHELVES:
+            if math.dist((x, y), ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)) > 0.6:
+                continue  # 멀리 있는 진열대(가장 긴 것의 반 길이 0.46 m + 몸 0.08 m 밖)는 건너뛴다
             smin = min(smin, rect_gap(pts, r))
+            if corner_inside(poly, r):
+                smin = min(smin, 0.0)
     res["min_gap_outer_wall_mm"] = round(wmin * 1000, 1) if truth else None
     res["min_gap_shelf_mm"] = round(smin * 1000, 1) if truth and SHELVES else None
 
@@ -144,7 +172,7 @@ def analyze(run: Path) -> dict:
     for i, (t, m) in enumerate(clean):
         if m.code != "CLEAN_SENT":
             continue
-        end = next((t2 for t2, m2 in clean[i + 1:] if m2.code != "CLEAN_LINE_DEFERRED"), t + 600)
+        end = next((t2 for t2, m2 in clean[i + 1:] if m2.code in LEG_ENDS), t + 600)
         legs.append((m.detail.split(" ")[0], " ".join(m.detail.split(" ")[:2]), t, end))
     edge_rows, line_far_n, line_far_nz, follow = [], 0, 0, []
     tt = np.array([a[0] for a in truth])
@@ -165,7 +193,7 @@ def analyze(run: Path) -> dict:
                 if centre_wall(x, y) < 0.12 and abs(math.sin(along)) < math.sin(math.radians(15)):
                     follow.append(gap)
             edge_rows.append({"leg": name, "dur_s": round(b - a, 1),
-                              "spin_s": round(spin_time(within(bag["/pode3/cmd_vel"], a, b)), 2)})
+                              "spin_s": round(spin_time(within(bag["/pode3/cmd_vel"], a, b), b), 2)})
     res["edge_legs"] = edge_rows
     res["edge_spin_max_s"] = max((r["spin_s"] for r in edge_rows), default=None)
     res["edge_follow_n"] = len(follow)
