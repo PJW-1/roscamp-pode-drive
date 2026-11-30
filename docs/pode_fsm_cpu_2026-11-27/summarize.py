@@ -18,11 +18,11 @@ for line in lines:
     m = check.match(line.strip())
     if m:
         facts[m.group(1)][m.group(2)] = m.group(3)
-# 끝난 move_to 수는 판마다 남은 재현 로그에서 센다(rounds.txt 옆)
+# 끝난 move_to 수: measure.sh가 측정 끝에 적은 값을 쓰고, 없을 때(옛 판)만 재현 로그에서 센다
 here = os.path.dirname(os.path.abspath(sys.argv[1]))
 for key in list(facts):
     log = os.path.join(here, f"{key}.replay.log")
-    if os.path.exists(log):
+    if "move_to ended" not in facts[key] and os.path.exists(log):
         with open(log, encoding="utf-8") as f:
             facts[key]["move_to ended"] = str(sum(x.startswith("move_to ended") for x in f))
 GOOD = {"state": "MOVING", "move_to sent": "1", "follow_path goals": "1", "move_to ended": "0"}
