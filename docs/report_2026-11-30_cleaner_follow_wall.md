@@ -195,4 +195,4 @@ tools/test/test_real_pode.py
 | tools/test/test_real_pode.py | 164 passed, 2 skipped |
 
 - overlay를 source하지 않으면 `pode_nav_config`에서 71개가 실패하고 `test_launch_wiring.py`는 건너뛴다. 이 시험들은 설치된 패키지를 찾기 때문이다.
-- `test_real_pode.py`는 에이전트 실행에서 166 passed였다. 이번에 건너뛴 2개는 환경에 따른 것으로 보인다 [추측].
+- `test_real_pode.py`는 에이전트 실행에서 166 passed였다. 이번에 건너뛴 2개(`test_real_pode.py:429`)는 `ROS_DOMAIN_ID`와 `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`를 설정하지 않아서 건너뛴 ROS 시험이다. 에이전트는 도메인을 설정하고 돌렸다.
