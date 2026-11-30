@@ -94,7 +94,9 @@ def within(seq, t0, t1):
 def spin_time(cv, t_end):
     """|v| < 0.01이고 |w| > 0.01인 cmd_vel 시간: 그 명령은 다음 메시지(마지막은 다리 끝)까지 이어진다고 본다."""
     total = 0.0
-    for (t, m), t2 in zip(cv, [t for t, _ in cv[1:]] + [t_end]):
+    # 마지막 명령은 다리 끝까지, 다만 0.5 s(제어 주기 20 Hz의 10배)까지만 본다(기록 끝 뒤를 세지 않게)
+    last = [min(t_end, cv[-1][0] + 0.5)] if cv else []
+    for (t, m), t2 in zip(cv, [t for t, _ in cv[1:]] + last):
         if abs(m.linear.x) < 0.01 and abs(m.angular.z) > 0.01:
             total += t2 - t
     return total
