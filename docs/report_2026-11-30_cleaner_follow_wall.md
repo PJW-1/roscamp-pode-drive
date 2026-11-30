@@ -118,7 +118,7 @@
     - 피난 뒤 남은 가장자리가 사라졌다.
   - `on_edge`의 0.01 m 틈(그 사이에서 `way()`의 첫 구간이 검사되지 않는다)은 고치지 않았다.
     - 줄 다리에도 똑같이 있는 기존 동작이다(`way()`는 지금 자리 → 가장 가까운 빈칸 구간을 보낼 경로에 넣지만 검사 경로에서는 뺀다).
-    - 검사된 구간에서 1 cm 안쪽이라 동작을 깨지 않는다고 판단했다. 남은 것(8절)에 적었다.
+    - 에이전트는 동작을 깨지 않는다고 보고 고치지 않았다. 그러나 이 판단은 확인되지 않았다. `on_edge`의 0.01 m는 몸이 원 검사 여유를 얼마나 침범했는지일 뿐이고, 검사에서 빠지는 구간(지금 자리 → 가장 가까운 빈칸 중심)의 길이나 안전을 1 cm로 묶지 않는다. 남은 것(8절)에 적었다.
 - **2차**(고친 것 검토): 세 수정은 맞다는 답이었다. 새로 `fleet_gz_sim`에 `pode_follow_wall` 의존이 빠졌다는 지적 [확정]이 나와 `bb46a3ba`에서 고쳤다.
 - **3차**(`bb46a3ba`): 결함 없음.
 
@@ -126,7 +126,8 @@
 
 - 브랜치 커밋 5개와 Codex 세 번의 답을 `~/codex-review.md`에서 확인했다.
 - 시험을 다시 돌렸다(결과는 9절).
-- `on_edge`와 `way()` 코드를 읽어 0.01 m 틈이 줄 다리에도 있는 기존 동작임을 확인했다.
+- `on_edge`와 `way()` 코드를 읽어, 검사하지 않는 첫 구간이 줄 다리에도 있는 기존 동작임을 확인했다(안전 여부는 확인하지 않음).
+- Codex 보고서 검토 [확정] 3건을 고쳤다: Gazebo 명령에서 `monitor:=false`를 빼고 판마다 결과 폴더를 따로 둠(`events.csv`는 모니터가 씀), 위 첫 구간의 안전 판단을 "확인 안 됨"으로 고침, 다른 PC 빌드 안내에 `pinky_description` 준비를 넣음.
 
 ## 7. Gazebo 확인 (3단계, 사용자가 돌림)
 
@@ -141,12 +142,17 @@ source ~/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a2
 export ROS_DOMAIN_ID=57 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS
-# FollowWall 켠 판(운반 pode1·pode2 + 청소 pode3)
-cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 monitor:=false rviz:=fleet
-# 비교 판: 같은 명령 끝에 cleaner_follow_wall:=false
+# FollowWall 켠 판(운반 pode1·pode2 + 청소 pode3). 시나리오 모니터(기본 켬)가 결과 폴더에 events.csv를 쓰고, 판이 끝나면 launch도 끝난다
+cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 rviz:=fleet \
+    result_dir:=/tmp/gz_fw_on
+# 비교 판: 결과 폴더를 따로 두고 FollowWall만 끈다
+cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 rviz:=fleet \
+    result_dir:=/tmp/gz_fw_off cleaner_follow_wall:=false
 ```
 
-다른 PC에서 돌릴 때: `git fetch origin feat/cleaner-follow-wall-2026-11-30`으로 받아 체크아웃하고, `colcon build --symlink-install --packages-up-to fleet_gz_sim`으로 빌드한다(`pode_follow_wall`도 같이 빌드된다). 그 뒤 위 명령에서 overlay 줄만 그 install로 바꾼다.
+`monitor:=false`로 띄우면 `events.csv`가 생기지 않는다(파일은 시나리오 모니터가 끝날 때 쓴다).
+
+다른 PC에서 돌릴 때: `sim/fleet_gz_sim/README.md`의 설치 순서를 따른다. apt 패키지를 깔고, 제조사 `pinky_description`을 따로 빌드해 source한 셸에서 이 브랜치(`git fetch origin feat/cleaner-follow-wall-2026-11-30`)를 `colcon build --symlink-install --packages-up-to fleet_gz_sim`으로 빌드한다(`pode_follow_wall`도 같이 빌드된다). 위 환경 줄의 `~/pinky_pro`, `~/ros2_ws`, `install_fw` 경로는 이 PC 기준이므로 그 PC의 경로로 바꾼다.
 
 볼 것:
 1. pode3에만 FollowWall controller가 있는지: `ros2 param get /pode3/controller_server controller_plugins`, 그리고 `/pode1/controller_server`에서는 없어야 한다.
@@ -164,7 +170,7 @@ cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_
   - `deploy.sh`는 `pode_follow_wall`을 복사하지 않고, `pode_nav_config/package.xml`에도 의존을 넣지 않았다(Pi마다 C++ 빌드가 늘어나기 때문이다).
   - 그래서 실물에서 `CLEANER=1`을 쓰기 전에 이 패키지를 깔아야 한다. 없으면 launch가 패키지를 찾지 못해 멈춘다.
 - **lidar 치우침:** 11-26 bag 확인(`feat/follow-wall-lidar-check-2026-11-30`, `docs/report_2026-11-30_follow_wall_lidar_check.md`)에서 플러그인 e 중앙값이 +6~+21 mm로 한쪽에 치우쳐 있었다. 실물에 붙이기 전에 줄자 확인과 처리 방법(지도 벽선 수정 또는 e 오프셋)을 정해야 한다.
-- **0.01 m 틈:** `on_edge` 틈에서 `way()` 첫 구간을 검사하지 않는 것은 줄 다리와 같은 기존 동작이다. 고치려면 `way()`가 지금 자리 → 첫 빈칸 구간도 검사하게 바꾼다(줄 다리 동작도 함께 바뀐다).
+- **검사하지 않는 첫 구간:** `way()`는 지금 자리가 빈칸 밖이면 지금 자리 → 가장 가까운 빈칸 중심 구간을 보내는 경로에는 넣고 검사 경로에서는 뺀다. 줄 다리에도 있는 기존 동작이고, 가장자리에서는 `on_edge`가 거짓인 자리(원 검사 여유 침범 0.01 m 이하)에서 이 길로 간다. 이 구간이 안전한지는 확인하지 않았다. 고치려면 `way()`가 이 구간도 검사하게 바꾼다(줄 다리 동작도 함께 바뀐다). Gazebo에서 가장자리 뒤 다시 잇는 자리를 함께 본다.
 - **제안:**
   - 주차 자리 옆 가장자리 다리의 순서나 자르기를 바꾼다.
   - 진열대 가장자리와 구역 경계 띠는 이번 범위 밖이다.
