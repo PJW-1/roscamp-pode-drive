@@ -224,3 +224,12 @@ bag 녹화 비용(같은 시각, 도메인 85, `quiet_2026-11-30/bag_cost/bag_co
 - 예비값 표는 원본 `rounds.txt`를 `summarize.py`로 다시 돌려 같은 값을 얻었다. bag 표는 `bag_cost.txt`와 같다.
 - 시험 다시 돌림(머리 e4d0393b, `nice -n 19`, 도메인 88, Gazebo 2개가 도는 중): `541 passed, 6 skipped in 161.32s`. 건너뛴 6개는 `test_ros_matches_fake_pode.py`(구역 지도로 아직 안 고침, main과 같음)다.
 - 그 판 끝에도 `The following exception was never retrieved: cannot use Destroyable because destruction was requested`가 한 번 나왔다. P1이 들어간 갈래에서 지금까지 약 8판 중 2판이다. main에서 나오는지는 보지 않았다(가끔 나오는 경고라 한두 판으로는 가를 수 없음). 보조 실행기를 멈추는 순서와 관계있을 수 있다는 추측만 있다. **채택 전에 확인할 것**: main과 p12를 각각 10판 이상 돌려 나오는 비율을 비교한다. → 조용한 PC 재측정 36판(갈래마다 9판, 고치기 전 코드)에서 이 경고는 0회였고, 대신 보조 스레드 `RCLError`가 p2 · p12에서 나와 고쳤다("조용한 PC 재측정" 절). 10판 이상 비교는 고친 코드로 아직 해야 한다.
+
+## 확인 (부모 세션, 12-01 병합 전)
+
+- 요약 `night_2026-12-01/summary.txt`는 `lat_rounds.txt`의 판별 평균과 맞는다(main 61.42 ± 4.99 ms, p12 58.80 ± 4.61 ms, 차이 −2.62 ms, 2 SE 13.58 ms).
+- Codex가 짚은 측정 허점(자세 조회가 실패하거나 tf가 1 s보다 오래되면 pode_fsm이 자세 없이 MOVING을 내고 stamp를 발행 시각으로 찍어, 지연이 0 가까이로 잡힘)이 이번 판정을 흔드는지 따로 쟀다.
+  - 방법: `lat_rounds.sh`에서 `pose_latency.py`만 `presence_check/pose_latency_chk.py`로 바꿔 3바퀴(main · p12 번갈아, 도메인 87 · 88, 같은 bag과 같은 빌드, 01:04~01:09)를 돌렸다. 이 판들은 판정에 쓰지 않는다.
+  - 결과(`presence_check/lat_rounds.txt`, 판마다 RAW 표본 포함): MOVING 메시지 900개(판마다 150개) 가운데 자세가 빠진 메시지는 0개였다. 5 ms 미만 표본은 r3_main의 3개뿐이고 모두 자세가 있었다.
+  - p12의 평균이 낮게 나온 판(r2 37.7 ms, r3 35.5 ms)도 자세가 모두 있었다. 그래서 낮은 판은 자세 없는 표본 때문이 아니라 판마다 크게 흔들리는 지연 분포 때문이다.
+- 병합한 트리(main 444928d6 + 이 가지)에서 `pode/pode_fsm/test`와 `tools/test/test_pode_fsm_cpu_summarize.py`: `547 passed, 6 skipped in 161.35s`(도메인 86, `nice -n 15`).
