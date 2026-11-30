@@ -454,6 +454,7 @@ class Cleaning:
     def _edge_reset(self, job) -> None:
         job.edge_queue = list(range(len(self._clean_plan.edges)))
         job.edge_waiting, job.edge_deferrals, job.edge_done, job.edge_skipped = [], {}, [], []
+        job.edge_end = None
 
     def _edge_due(self, job) -> bool:
         every = self.params.clean_edge_every
@@ -524,6 +525,9 @@ class Cleaning:
             return False
         if not self._clean_plan.on_edge(here):
             job.edge_trail = None
+            if job.edge_end is not None and job.goal_id is None:
+                # 마치는 다리를 보내기 전에 이미 선 밖: 다리를 끝낸 것으로 센다
+                self._edge_leg_done(m, job, job.edge_end)
             return False
         if (job.edge_end is not None and not why and job.goal_id is None
                 and self._clean_edge_finish(m, job, trail)):
@@ -1359,11 +1363,16 @@ class Cleaning:
         elif leg.kind == DETOUR:
             self._clean_rejoin(m, job, leg)
         elif leg.kind == EDGE:
-            if leg.target != EDGE_END and self._clean_plan.on_edge((m.x, m.y)):
+            on_edge = self._clean_plan.on_edge((m.x, m.y))
+            if leg.target == EDGE_END and on_edge:
+                # 마치는 다리도 선 위에서 끝남: 한 번만 세고 다음 tick에 선을 거꾸로 물러난다
+                self._edge_end_dropped(m, job, "stopped on the edge line")
+            elif on_edge:
                 # 벽 쪽(가장자리 선 위)에서 끝남: 다음 tick에 끝 재연결 점까지 마친다(계획 6-1)
                 job.edge_end = leg.line
                 return
-            self._edge_leg_done(m, job, leg.line)
+            else:
+                self._edge_leg_done(m, job, leg.line)
         elif leg.kind == EDGE_BACK:
             job.edge_trail = None
             if job.edge_end is not None:
@@ -1385,7 +1394,8 @@ class Cleaning:
             self._clean_lap_done(m, job)
 
     def _edge_leg_done(self, m, job, k: int) -> None:
-        job.edge_done.append(k)
+        if k not in job.edge_done:
+            job.edge_done.append(k)
         job.edge_trail, job.edge_end = None, None
         self._event("INFO", "CLEAN_EDGE_LEG_DONE", f"edge {k} ({len(job.edge_done)}/"
                     f"{len(self._clean_plan.edges)})", m.name)
@@ -1395,7 +1405,8 @@ class Cleaning:
         다음 tick에 가장자리 선 위면 지나온 선을 거꾸로 물러난다."""
         k = job.edge_end
         job.edge_end = None
-        job.edge_done.append(k)
+        if k not in job.edge_done:
+            job.edge_done.append(k)
         self._event("WARN", "CLEAN_EDGE_LEG_DONE", f"edge {k} ({len(job.edge_done)}/"
                     f"{len(self._clean_plan.edges)}), join point not reached: {why}", m.name)
 
@@ -1498,7 +1509,10 @@ class Cleaning:
         elif leg.kind == EDGE:
             # 가장자리에서는 우회하지 않는다: 미루고 지나온 선을 따라 물러난다
             job.leg = None
-            self._edge_defer(m, job, leg.line, why)
+            if leg.target == EDGE_END:
+                self._edge_end_dropped(m, job, why)  # 쓸기는 끝났다: 미루지 않는다
+            else:
+                self._edge_defer(m, job, leg.line, why)
         elif leg.kind == EDGE_BACK:
             job.leg = None
             job.stuck_count += 1

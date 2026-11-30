@@ -392,3 +392,38 @@ def test_a_failed_finishing_leg_counts_the_edge_once_and_backs_off():
     w.step()
     back = _retreats(w)
     assert back and job.leg.kind == EDGE_BACK
+
+
+def test_a_finishing_leg_that_still_stops_on_the_edge_counts_once_and_backs_off():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.step()
+    end = w.moves()[-1]
+    w.finish(end.goal_id)  # 성공했지만 아직 가장자리 선 위(stop)
+    assert job.edge_done.count(0) == 1 and job.edge_trail is not None
+    w.step()
+    assert _retreats(w) and job.leg.kind == EDGE_BACK
+
+
+def test_a_blocked_finishing_leg_is_not_deferred_again():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.step()
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):
+        w.step()
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    assert job.edge_done.count(0) == 1 and 0 not in job.edge_waiting + job.edge_queue
+    assert job.edge_end is None and _retreats(w) and job.leg.kind == EDGE_BACK
+
+
+def test_off_the_edge_before_the_finishing_leg_counts_the_edge():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.pos[CLEANER_NAME] = pts[-1]  # 다음 보고가 이미 재연결 점
+    w.step()
+    assert job.edge_done.count(0) == 1 and job.edge_end is None
+    # 같은 tick에 다음 다리가 나가고, 지나온 선은 그 다리의 것이다
+    assert job.leg.kind == EDGE and job.leg.line == 1
+    assert job.edge_trail == tuple(w.t._clean_plan.edges[1])
