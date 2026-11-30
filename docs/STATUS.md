@@ -9,7 +9,7 @@
 
 | 날짜 | 병합한 브랜치 | 보고서 | 결과 폴더 | 한 줄 결론 |
 |---|---|---|---|---|
-| 12-01 | `perf/pode-fsm-drive-cpu-2026-11-27` | [report_2026-11-27_pode_fsm_drive_cpu.md](report_2026-11-27_pode_fsm_drive_cpu.md) ("12-01 새벽 남은 측정" 절) | `docs/pode_fsm_cpu_2026-11-27/`, 12-01 측정은 `night_2026-12-01/` | P1(보조 노드) + P2(rclpy 기본 QoS 이벤트 콜백 끔)로 조용한 PC에서 주행 CPU −23 %, 정지 −19 %. 병합 조건 둘을 채웠다: 자세 지연 p12 − main = −2.6 ms(2 SE 13.6 ms 안, 각 12판), 종료 경고 main 1/12 대 p12 0/12. Pi 4에서는 아직 재지 않았다 |
+| 12-01 | `perf/pode-fsm-drive-cpu-2026-11-27` | [report_2026-11-27_pode_fsm_drive_cpu.md](report_2026-11-27_pode_fsm_drive_cpu.md) ("12-01 새벽 남은 측정" 절) | `docs/pode_fsm_cpu_2026-11-27/`, 12-01 측정은 `night_2026-12-01/` | P1(보조 노드) + P2(rclpy 기본 QoS 이벤트 콜백 끔)로 조용한 PC에서 주행 CPU −23 %, 정지 −19 %. 병합 조건 둘을 채웠다: 자세 지연 p12 − main = −2.6 ms(2 SE 13.6 ms 안, 각 12판), 종료 경고 main 1/12 대 p12 0/12. 한계: 판정에 쓴 24판은 자세 유무를 적지 않아, 자세 없이 낸 메시지(지연이 0 가까이로 잡힘)가 섞였는지는 그 판들로 입증하지 못한다. 같은 조건으로 따로 돌린 6판(900개)에서는 0개였다(보고서 끝 절). Pi 4에서는 아직 재지 않았다 |
 | 12-01 | `feat/mppi-light-2026-11-27` + `feat/mppi-light-r2-2026-11-30` | [report_2026-11-27_mppi_light.md](report_2026-11-27_mppi_light.md) (6절이 2차) | `results/2026-11-30/mppi_light/`, `results/2026-11-30/mppi_light_r2/` | 세 장면 규칙을 모두 채운 단계는 없다. 잠정 후보는 L1(500 × 56, 20 Hz). L2는 c_moving에서 두 번 연속 떨어졌다. 판정과 관계없이 기록으로 합쳤다(사용자 결정 12-01) |
 | 11-30 | `feat/follow-wall-lidar-check-2026-11-30` | [report_2026-11-30_follow_wall_lidar_check.md](report_2026-11-30_follow_wall_lidar_check.md) | 보고서 안 | 11-26 bag로 lidar 반복성 기준 통과(0.3~0.4 mm). 지도 대비 치우침 +6~+21 mm라 실물 전에 줄자 확인이 필요하다 |
 | 11-30 | `feat/cleaner-region-wait-2026-11-25` | [report_2026-11-25_cleaner_region_wait.md](report_2026-11-25_cleaner_region_wait.md) | 보고서 안 | 청소 로봇 영역별 청소, 줄 앞 기다리기, 비키기 |
