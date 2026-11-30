@@ -1116,7 +1116,7 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_follow_wall")
 
 
 def _fake_repo(tmp_path):
