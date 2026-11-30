@@ -8,7 +8,7 @@ Jira TT-56. 계획: Drive `Pi4_CPU_여유_만들기_계획_2026-11-27.md` 10절.
 **조용한 PC 재측정(11-30 19:37~19:54, gz 없음, 1분 load 0.3~0.9)에서 p12(P1+P2)가 세 조건 모두 2 SE 넘게 줄였다: 주행 9.7 → 7.5 %(−23 %), 정지 7.9 → 6.4 %(−19 %).**
 P1만은 주행 −9 %, P2만은 주행 −10 %다. 채택 조건 1(2 SE, 짝 바퀴 3개)과 2(`pode/pode_fsm/test` 전체 통과)는 채웠다.
 재측정 중 보조 노드 스레드의 종료 예외(`RCLError: failed to initialize wait set`)가 p2 · p12에서 9판 중 1 · 2판 나와 고쳤다(아래 "조용한 PC 재측정" 절).
-남은 것: 동작이 같다는 확인 중 자세 지연(아직 재지 않음), **P2에 대한 사용자 결정**(런타임 QoS 불일치 · 타입 불일치 경고를 끈다, 아래 "느슨해진 기준"), Pi 4 실측(실물 날).
+남은 것: 동작이 같다는 확인 중 자세 지연(아직 재지 않음), 종료 경고 비율 비교(고친 코드로 main과 p12 각 10판 이상. 이번 재측정은 고치기 전 코드로 각 9판이라 조건을 채우지 못함), **P2에 대한 사용자 결정**(런타임 QoS 불일치 · 타입 불일치 경고를 끈다, 아래 "느슨해진 기준"), Pi 4 실측(실물 날).
 아래 "결과" 절의 표는 Gazebo 2개가 돌던 때의 예비값이다.
 
 ## 브랜치
@@ -98,7 +98,7 @@ P1만은 주행 −9 %, P2만은 주행 −10 %다. 채택 조건 1(2 SE, 짝 �
 | drive | 9.7 ± 0.1 | 8.8 ± 0.1 (0.9 ± 0.2) | 8.7 ± 0.1 (1.0 ± 0.2) | 7.5 ± 0.1 (2.2 ± 0.1) |
 | drive_nofb | 8.1 ± 0.1 | 8.1 ± 0.1 (−0.1 ± 0.1, 2 SE 안 됨) | 7.1 ± 0.1 (1.0 ± 0.1) | 6.9 ± 0.0 (1.1 ± 0.1) |
 
-- 괄호 안 값은 p1 drive_nofb 하나만 빼고 모두 2 SE를 넘었다. p1은 피드백이 있는 주행에서만 효과가 있다(예비값과 같은 모양).
+- 괄호 안 값은 p1 drive_nofb 하나만 빼고 모두 2 SE를 넘었다. p1의 감소는 drive(0.9 %p)와 stop(0.3 %p)에서 보였고, 피드백을 뺀 drive_nofb에서는 보이지 않았다.
 - main의 정지 → 주행 증가는 +1.8 %p(+23 %), 그 가운데 피드백 몫(drive − drive_nofb)은 1.6 %p다(관측 차이).
 - 부하 중 예비값보다 모든 값이 낮고(main 주행 11.1 → 9.7), 줄어든 비율은 비슷하다(p12 주행 −22 % → −23 %).
 
@@ -117,7 +117,7 @@ bag 녹화 비용(같은 시각, 도메인 85, `quiet_2026-11-30/bag_cost/bag_co
 - 원인: SIGINT가 오면 rclpy가 context를 먼저 닫는다. 그 사이 보조 실행기가 다음 wait set을 만들면 `ExternalShutdownException`이 아니라 `RCLError`가 난다. `SideNode._spin`은 `ExternalShutdownException`만 받았다.
 - main의 `FrequentInputs` 스레드에도 같은 코드가 있어(main `node.py` 562행) main에서도 날 수 있다. 이번에 main에서 0회였던 것은 보조 스레드가 하나뿐이라 드물어서로 본다 [추측].
 - 고침: `SideNode._spin`이 `RCLError`를 받으면 context가 닫혔을 때만 조용히 끝내고, 열려 있으면 다시 던진다(주 실행기의 `main()`과 같은 방식).
-  - 시험 `pode/pode_fsm/test/test_ros_side_node.py` 2개를 먼저 써서 실패를 확인했다(1 failed, 1 passed).
+  - 시험 `pode/pode_fsm/test/test_ros_side_node.py` 2개를 먼저 써서 실패를 확인했다(1 failed, 1 passed). 이 시험은 실행기 spin을 바꿔 그 예외를 바로 내게 하므로 두 분기만 보고, 실제 SIGINT 경합은 재현하지 않는다.
   - 고친 뒤 2 passed. `pode/pode_fsm/test` 전체는 543 passed, 6 skipped(도메인 86, `sim/fake_robots`와 `pc/fleet_core`를 PYTHONPATH에 넣음. 넣지 않으면 `test_ros_no_motion.py`의 모듈 수준 importorskip 때문에 하나도 모이지 않는다).
   - CPU 측정은 고치기 전 코드로 했다. 고친 곳은 종료 경로뿐이라 측정 값에는 영향이 없다.
 
@@ -156,4 +156,4 @@ bag 녹화 비용(같은 시각, 도메인 85, `quiet_2026-11-30/bag_cost/bag_co
 
 - 예비값 표는 원본 `rounds.txt`를 `summarize.py`로 다시 돌려 같은 값을 얻었다. bag 표는 `bag_cost.txt`와 같다.
 - 시험 다시 돌림(머리 e4d0393b, `nice -n 19`, 도메인 88, Gazebo 2개가 도는 중): `541 passed, 6 skipped in 161.32s`. 건너뛴 6개는 `test_ros_matches_fake_pode.py`(구역 지도로 아직 안 고침, main과 같음)다.
-- 그 판 끝에도 `The following exception was never retrieved: cannot use Destroyable because destruction was requested`가 한 번 나왔다. P1이 들어간 갈래에서 지금까지 약 8판 중 2판이다. main에서 나오는지는 보지 않았다(가끔 나오는 경고라 한두 판으로는 가를 수 없음). 보조 실행기를 멈추는 순서와 관계있을 수 있다는 추측만 있다. **채택 전에 확인할 것**: main과 p12를 각각 10판 이상 돌려 나오는 비율을 비교한다. → 조용한 PC 재측정 36판에서 이 경고는 0회였고, 대신 보조 스레드 `RCLError`가 p2 · p12에서 나와 고쳤다("조용한 PC 재측정" 절).
+- 그 판 끝에도 `The following exception was never retrieved: cannot use Destroyable because destruction was requested`가 한 번 나왔다. P1이 들어간 갈래에서 지금까지 약 8판 중 2판이다. main에서 나오는지는 보지 않았다(가끔 나오는 경고라 한두 판으로는 가를 수 없음). 보조 실행기를 멈추는 순서와 관계있을 수 있다는 추측만 있다. **채택 전에 확인할 것**: main과 p12를 각각 10판 이상 돌려 나오는 비율을 비교한다. → 조용한 PC 재측정 36판(갈래마다 9판, 고치기 전 코드)에서 이 경고는 0회였고, 대신 보조 스레드 `RCLError`가 p2 · p12에서 나와 고쳤다("조용한 PC 재측정" 절). 10판 이상 비교는 고친 코드로 아직 해야 한다.

@@ -1,4 +1,6 @@
-"""보조 노드 스레드: 신호로 context가 먼저 닫혀 wait set을 못 만들면 조용히 끝난다."""
+"""보조 노드 스레드: 신호로 context가 먼저 닫혀 wait set을 못 만들면 조용히 끝난다.
+
+실행기 spin을 바꿔 그 예외를 바로 내게 한다(실제 SIGINT 경합은 재현하지 않는다)."""
 import threading
 
 import pytest
@@ -32,6 +34,7 @@ def _run_side(monkeypatch, shut_first: bool):
     monkeypatch.setattr(side._executor, "spin", spin)
     side.start()
     side._thread.join(2.0)
+    assert not side._thread.is_alive()
     if ctx.ok():
         side.destroy()
         owner.destroy_node()
