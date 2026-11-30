@@ -305,3 +305,14 @@ def test_the_settle_time_of_a_timeout_is_no_shorter_than_a_plain_cancel_wait():
     params = load_params()
     assert params.robot_timeout_settle_s == 30.0
     assert params.robot_timeout_settle_s >= params.arm_cancel_wait_s
+
+
+def test_report_retry_defaults_follow_ir40():
+    params = load_params(None)
+    assert params.report_retry_s == 1.0
+    assert params.report_retry_max_s == 10.0
+
+
+def test_report_retry_max_is_not_below_the_first(tmp_path):
+    with pytest.raises(ValueError, match="report_retry_max_s"):
+        load_params(write(tmp_path, {**SHIPPED, "report_retry_s": 4.0, "report_retry_max_s": 2.0}))

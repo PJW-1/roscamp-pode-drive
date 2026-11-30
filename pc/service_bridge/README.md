@@ -1,6 +1,6 @@
 # service_bridge
 
-주문 흐름의 서비스 브리지. fleet의 `Hello`와 `ReportTrip` 서버(보고를 DB 주문 상태에 반영)이고 `/system/mode`를 발행합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
+주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에 반영)이고 `/system/mode`를 발행합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
 
 - `service_bridge/core/`: ROS 없는 판단 코드(DB 트랜잭션, 상태 전이, 재시도). `pytest`만으로 시험합니다.
 - `service_bridge/ros/`: rclpy 노드와 어댑터.
@@ -13,17 +13,21 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 
 ## 실행 · 시험
 
-환경 준비(가상환경, `source` 순서, 도메인)와 명령은 [`docs/개발_규칙.md`](../../docs/개발_규칙.md)의 "주문 처리(브리지) 개발 환경"을 따릅니다. 여기에는 옮겨 적지 않습니다.
+웹 · 브리지 · central을 함께 띄우는 순서와 주의 사항은 [1차 연동 실행 안내](../../docs/1차_연동_실행_안내.html)(HTML 한 장, 명령의 원본은 이 README와 개발 규칙)에 모았습니다.
+
+환경 준비(가상환경, `source` 순서, 도메인)와 명령은 [`docs/개발_규칙.md`](../../docs/개발_규칙.md)의 "주문 처리(브리지) 개발 환경"을 따릅니다. 여기에는 옮겨 적지 않습니다. 이 패키지의 실행은 `ros2 run` 대신 가상환경을 켠 터미널에서 `python -m`으로 합니다(`ros2 run`으로는 psycopg를 못 찾음, 까닭은 같은 절).
+
+브리지 · central을 띄우는 터미널마다 먼저 `tools/net/net_ds.sh`를 `source`합니다(실물 망은 `iponic_real`, 혼자 시험은 `iponic_local`). 브리지는 `python -m`으로 띄우므로 가상환경을 켠 뒤 같은 터미널에서 합니다. 운영 구성에서 브리지를 컨테이너에 넣을 때는 host 망을 씁니다([디스커버리 서버 안내](../../docs/설계/디스커버리_서버_안내.md) 4절 9항).
 
 | 하는 일 | 명령 |
 |---|---|
-| 브리지(웹 포함) | `ros2 run service_bridge bridge --ros-args -p mode:=NORMAL` (`TEST`면 주문 503 `MAINTENANCE`) |
-| central | `ros2 run central central` |
-| 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `ros2 run service_bridge setup_db` |
-| 주문 보내기 | `ros2 run service_bridge order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
-| WS 보기 | `ros2 run service_bridge ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
-| 운반 건 직접 넘기기 | `ros2 run service_bridge submit_trip --items mentos:1,mygummy:1` (central만 손으로 볼 때. 2단계부터는 브리지가 직접 넘기므로 브리지와 같이 쓰면 같은 건을 두고 겹칠 수 있음) |
-| fleet 대역 | `ros2 run service_bridge fake_fleet` |
+| 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL` (`TEST`면 주문 503 `MAINTENANCE`) |
+| central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지 · fleet과 같은 도메인에서 띄우지 말 것) |
+| 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `python -m service_bridge.tools.setup_db` |
+| 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
+| WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
+| 운반 건 직접 넘기기 | `python -m service_bridge.tools.submit_trip --items mentos:1,mygummy:1` (central만 손으로 볼 때는 `board_trips_stub`과 함께: `python -m service_bridge.tools.board_trips_stub [--trips FILE.json]`. 2단계부터는 브리지가 직접 넘기므로 브리지와 같이 쓰면 같은 건을 두고 겹칠 수 있음) |
+| fleet 대역 | `python -m service_bridge.tools.fake_fleet` |
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
 
