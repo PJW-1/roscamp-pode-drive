@@ -351,6 +351,9 @@ def test_a_leg_reports_path_error_w_rates_and_missed_loops():
     assert row["w_acc_rms"] == pytest.approx(2.0)
     assert row["w_jerk_rms"] == pytest.approx(0.0)
     assert row["missed_loops"] == 1
+    # 시뮬 시간 / 벽시계 시간: 1보다 많이 작으면 PC가 밀린 판이다
+    assert mt.leg_metrics(dict(rec, wall_s=20.0), cfg, mt.footprint(),
+                          mt.arena_rects())["rtf"] == pytest.approx(0.5)
     # 로그를 주지 않거나 벽시계가 없는 옛 기록이면 None
     assert mt.leg_metrics(rec, cfg, mt.footprint(), mt.arena_rects())["missed_loops"] is None
     old = {k: v for k, v in rec.items() if not k.startswith("wall_t")}
@@ -366,9 +369,9 @@ def test_the_totals_count_success_and_contact_over_every_leg_inside_and_outside_
             "collisions": 0, "blocked": 0, "cpu_pct": 10.0, "cmd_dt_p95_ms": 52.0,
             "plan_in_band": True, "truth_in_band": True, "in_corridor": True,
             "status": "SUCCEEDED", "w_jerk_rms": 4.0, "path_err_mean_m": 0.01,
-            "path_err_p95_m": 0.02, "missed_loops": 0}
+            "path_err_p95_m": 0.02, "missed_loops": 0, "rtf": 1.0}
     rows = [base, dict(base, in_corridor=False, ok=False, collisions=2, body_min_m=0.0,
-                       status="ABORTED", blocked=1, missed_loops=3),
+                       status="ABORTED", blocked=1, missed_loops=3, rtf=0.4),
             dict(base, time_s=32.0)]
     text = report.totals_table(rows, cfg)
     line = next(ln for ln in text.splitlines() if ln.startswith("| e_corridor | RPP |"))
@@ -378,8 +381,9 @@ def test_the_totals_count_success_and_contact_over_every_leg_inside_and_outside_
     assert cells[4] == "31.0 ± 1.0"  # 성공 판 시간 평균 ± SE
     assert cells[5] == "0.000"  # 몸 여유 최솟값
     assert cells[6] == "1" and cells[7] == "1"  # 접촉 판, BLOCKED
-    assert cells[-1] == "1"  # 통로 밖 판
-    assert cells[-2] == "3"  # 주기 놓침 합
+    assert cells[-2] == "1"  # 통로 밖 판
+    assert cells[-3] == "3"  # 주기 놓침 합
+    assert cells[-1] == "1"  # 실시간 비 0.9 미만 판
     solo = [dict(base, controller="FollowPathMPPI_L0")]
     one = report.totals_table(solo, report.with_controllers(cfg, solo))
     assert "| 30.0 ± - |" in one and "| MPPI L0 |" in one  # 한 판이면 SE 없음

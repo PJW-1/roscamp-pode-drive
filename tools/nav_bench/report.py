@@ -143,8 +143,8 @@ def mean_cell(values, digits):
 def totals_table(rows, cfg):
     lines = ["| 시나리오 | 컨트롤러 | 판 | 성공 | 시간 s (성공 판, 평균 ± SE) | 몸 여유 최소 m"
              " | 접촉 판 | BLOCKED | w 바뀜/분 | 각저크 RMS rad/s³ | 경로 오차 평균 m"
-             " | 경로 오차 p95 m | CPU % | 주기 놓침 | 통로 밖 판 |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             " | 경로 오차 p95 m | CPU % | 주기 놓침 | 통로 밖 판 | 실시간 비 0.9 미만 판 |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for scenario in cfg["scenarios"]:
         for ctl in cfg["controllers"]:
             legs = [r for r in rows if r["scenario"] == scenario and r["controller"] == ctl]
@@ -165,7 +165,8 @@ def totals_table(rows, cfg):
                      mean_cell([r.get("path_err_p95_m") for r in legs], 3),
                      mean_cell([r.get("cpu_pct") for r in legs], 0),
                      "-" if None in missed else str(sum(missed)),
-                     str(sum(band(r) == "밖" for r in legs))]
+                     str(sum(band(r) == "밖" for r in legs)),
+                     str(sum((r.get("rtf") or 1.0) < 0.9 for r in legs))]
             lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 

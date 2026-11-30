@@ -260,6 +260,7 @@ def leg_metrics(rec, cfg, body, statics, missed=None):
         "w_acc_rms": acc, "w_jerk_rms": jerk,
         "missed_loops": None if missed is None or None in walls else
         count_between(missed, *walls),
+        "rtf": (t1 - t0) / rec["wall_s"] if rec.get("wall_s") else None,
     }
 
 
