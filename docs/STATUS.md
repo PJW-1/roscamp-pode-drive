@@ -1,0 +1,40 @@
+# pode-drive 지금 상태
+
+마지막 갱신: 2026-12-01 (MPPI 경량화 병합)
+
+이 문서는 `main`에 병합할 때마다 같은 push에서 고친다. 저장소를 처음 읽는 사람이나 AI는 이 문서부터 읽는다.
+대화에만 남은 결과는 기록으로 치지 않는다. 결과 표와 보고서는 병합과 함께 저장소에 들어 있다.
+
+## 최근 병합 (새것이 위)
+
+| 날짜 | 병합한 브랜치 | 보고서 | 결과 폴더 | 한 줄 결론 |
+|---|---|---|---|---|
+| 12-01 | `feat/mppi-light-2026-11-27` + `feat/mppi-light-r2-2026-11-30` | [report_2026-11-27_mppi_light.md](report_2026-11-27_mppi_light.md) (6절이 2차) | `results/2026-11-30/mppi_light/`, `results/2026-11-30/mppi_light_r2/` | 세 장면 규칙을 모두 채운 단계는 없다. 잠정 후보는 L1(500 × 56, 20 Hz). L2는 c_moving에서 두 번 연속 떨어졌다. 판정과 관계없이 기록으로 합쳤다(사용자 결정 12-01) |
+| 11-30 | `feat/follow-wall-lidar-check-2026-11-30` | [report_2026-11-30_follow_wall_lidar_check.md](report_2026-11-30_follow_wall_lidar_check.md) | 보고서 안 | 11-26 bag로 lidar 반복성 기준 통과(0.3~0.4 mm). 지도 대비 치우침 +6~+21 mm라 실물 전에 줄자 확인이 필요하다 |
+| 11-30 | `feat/cleaner-region-wait-2026-11-25` | [report_2026-11-25_cleaner_region_wait.md](report_2026-11-25_cleaner_region_wait.md) | 보고서 안 | 청소 로봇 영역별 청소, 줄 앞 기다리기, 비키기 |
+| 11-27 | 실물 측정 기록 11-23 · 11-24 · 11-26, 팔 관제 합의 1~14(contract 1.0) | [report_2026-11-27_arm_fleet_rules.md](report_2026-11-27_arm_fleet_rules.md) | `data/` | 팔 관제 합의와 실측 기록 |
+
+그보다 앞의 기록은 `git log --first-parent --merges main`과 `docs/report_*`에 있다.
+
+## 미병합 브랜치
+
+| 브랜치 | 상태 | 병합 조건 |
+|---|---|---|
+| `perf/pode-fsm-drive-cpu-2026-11-27` | P1 SideNode + P2 기본 이벤트 콜백 끔. 조용한 PC에서 p12 주행 CPU −23 %. 12-01 밤에 자세 지연과 종료 경고를 main과 번갈아 재는 중 | 자세 지연이 main보다 2 SE 넘게 나쁘지 않고 종료 경고가 main보다 늘지 않으면 병합(사용자 결정 12-01) |
+| `feat/cleaner-follow-wall-off-2026-12-01` | 청소 1단계: 가장자리 한 바퀴와 FollowWall 기본값을 끔으로 | 시험 통과 시 병합(사용자 결정 12-01) |
+| `feat/cleaner-follow-wall-fix-2026-12-01` | 청소 2단계: FollowWall을 고친 뒤 켜기 | 브랜치에만 둔다. 실물 줄자 확인 뒤 사용자가 정한다 |
+| `feat/cleaner-follow-wall-2026-11-30` | 1단계와 2단계의 바탕. Gazebo 켬 · 끔 두 판 기록 | 1단계 병합에 포함된다 |
+| `feat/rl-tracks-2026-11-26` | RL 통합 브랜치(9070fb95). main과 맞춰 둠 | 사용자 지시 "잠깐 기다려": 빌드 · 시험 · 병합 보류 |
+
+## 사용자가 정할 것
+
+- MPPI: f_cart의 통로 판 규칙(계획 경로도 띠 안)을 실제 궤적 기준으로 바꿀지. L0도 10판 중 1판만 채워 이 장면의 시간 비교가 거의 막힌다.
+- MPPI 다음 단계: Pi 4에서 L1과 batch만 줄인 단계의 계산 시간 측정, noise 폭(`vx_std`) 조정. 계획은 Drive 문서에 있다.
+- CPU 브랜치의 P2(QoS · 타입 불일치 경고 끔)를 받을지. 11-30에 (가) 그대로 받기 쪽으로 기울었다.
+- 청소 2단계를 켤지: 실물 줄자 확인 뒤.
+- lidar 치우침 +6~+21 mm: 실물 줄자 확인.
+
+## 실물 쪽 주의
+
+- 실물 Nav2의 `controller_plugins`에는 MPPI가 없다. Pi에 `nav2_mppi_controller`가 없어서 뺐다([report_2026-11-22_night.md](report_2026-11-22_night.md) 1.2절). MPPI를 실물에서 쓰려면 Pi에 패키지를 먼저 깔아야 한다.
+- 지난 인수인계 문서: [worklog_drive_handoff_2026-11-17.md](worklog_drive_handoff_2026-11-17.md) (11-17 기준, 그 뒤 상태는 이 문서와 보고서를 본다).
