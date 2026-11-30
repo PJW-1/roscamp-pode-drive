@@ -140,6 +140,11 @@ def mean_cell(values, digits):
     return f"{statistics.fmean(vals):.{digits}f}" if vals else "-"
 
 
+def slow_cell(rtfs):
+    # 실시간 비를 모르는 판이 있으면 셀 수 없다
+    return "-" if None in rtfs else str(sum(v < 0.9 for v in rtfs))
+
+
 def totals_table(rows, cfg):
     lines = ["| 시나리오 | 컨트롤러 | 판 | 성공 | 시간 s (성공 판, 평균 ± SE) | 몸 여유 최소 m"
              " | 접촉 판 | BLOCKED | w 바뀜/분 | 각저크 RMS rad/s³ | 경로 오차 평균 m"
@@ -166,7 +171,7 @@ def totals_table(rows, cfg):
                      mean_cell([r.get("cpu_pct") for r in legs], 0),
                      "-" if None in missed else str(sum(missed)),
                      str(sum(band(r) == "밖" for r in legs)),
-                     str(sum((r.get("rtf") or 1.0) < 0.9 for r in legs))]
+                     slow_cell([r.get("rtf") for r in legs])]
             lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 

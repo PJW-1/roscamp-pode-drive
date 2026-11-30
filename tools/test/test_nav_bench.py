@@ -384,6 +384,11 @@ def test_the_totals_count_success_and_contact_over_every_leg_inside_and_outside_
     assert cells[-2] == "1"  # 통로 밖 판
     assert cells[-3] == "3"  # 주기 놓침 합
     assert cells[-1] == "1"  # 실시간 비 0.9 미만 판
+    # 실시간 비가 0이면 밀린 판으로 세고, 모르는 판이 있으면 '-'
+    zero = report.totals_table([dict(base, rtf=0.0)], cfg).splitlines()[-1]
+    assert zero.rstrip(" |").endswith("| 1")
+    unknown = report.totals_table([dict(base, rtf=None)], cfg).splitlines()[-1]
+    assert unknown.rstrip(" |").endswith("| -")
     solo = [dict(base, controller="FollowPathMPPI_L0")]
     one = report.totals_table(solo, report.with_controllers(cfg, solo))
     assert "| 30.0 ± - |" in one and "| MPPI L0 |" in one  # 한 판이면 SE 없음
