@@ -121,6 +121,44 @@ bag 녹화 비용(같은 시각, 도메인 85, `quiet_2026-11-30/bag_cost/bag_co
   - 고친 뒤 2 passed. `pode/pode_fsm/test` 전체는 543 passed, 6 skipped(도메인 86, `sim/fake_robots`와 `pc/fleet_core`를 PYTHONPATH에 넣음. 넣지 않으면 `test_ros_no_motion.py`의 모듈 수준 importorskip 때문에 하나도 모이지 않는다).
   - CPU 측정은 고치기 전 코드로 했다. 고친 곳은 종료 경로뿐이라 측정 값에는 영향이 없다.
 
+## 12-01 새벽 남은 측정
+
+남은 채택 조건 둘(자세 지연, 종료 경고)을 잰다. 아래 방법과 기준은 재기 전에 커밋하고, 결과를 본 뒤 바꾸지 않는다.
+
+비교 갈래:
+- main = origin/main 148a51cf.
+- p12 = 이 가지에 main 148a51cf를 merge한 머리(P1 + P2 + 보조 스레드 `RCLError` 고침).
+- 둘 다 이 PC의 WSL에서 `~/gg_build/cpu1201/<라벨>`에 `colcon build --packages-up-to pode_fsm`으로 빌드한다(의존 `~/ros2_deps_ws`, `~/pinky_deps_ws`).
+
+판 하나(`docs/pode_fsm_cpu_2026-11-27/lat_rounds.sh`):
+- 입력은 CPU 측정과 같은 drive 재현이다: 11-26 pode2 bag 820~910 s, 가짜 follow_path, 피드백 20 Hz.
+- 재현기를 띄우고 6 s 뒤 pode_fsm `/pode2`를 띄운다. 13 s 워밍업 뒤 `pose_latency.py`가 30 s 동안 상태 토픽을 듣는다(같은 30 s의 pode_fsm CPU도 참고로 적는다).
+- 판 끝에 끝 상태와 goal 수를 본다. 그다음 pode_fsm에 SIGINT를 보내고 10 s까지 끝나기를 기다린다. 그래도 살아 있으면 TERM을 보내고 그렇게 적는다. 재현기는 pode_fsm이 끝난 뒤에 끈다.
+- 갈래마다 도메인을 따로 쓴다(main 81, p12 84). 판은 한 번에 하나만 돈다.
+- 12바퀴를 돈다. 홀수 바퀴는 main → p12, 짝수 바퀴는 p12 → main 순서다. 갈래마다 12판이다.
+- 판을 시작하기 전에 `gz sim`이 없고 1분 load가 3 미만인지 본다. 아니면 15 s씩 최대 5분 기다린다. 시작 때의 load와 gz 수를 판마다 적는다.
+- 03:30을 넘기면 새 판을 시작하지 않는다.
+
+자세 지연의 정의:
+- pode_fsm이 자세를 내보내는 곳은 상태 토픽 `/pode2/state`(RobotState, 5 Hz) 하나다. `_publish_state`가 `_pose()`를 부르고, `_pose()`는 `lookup_transform(map, base_footprint, 최신)`으로 자세를 얻는다. 그 변환의 시각을 `RobotState.stamp`에, 자세를 `pose`에 넣는다.
+- odom은 속도(`_speed`)에만 쓰고 자세에는 쓰지 않는다. 그래서 출발점은 odom이 아니라 자세를 담은 tf의 시각으로 잡는다.
+- 재현기는 tf를 낼 때마다 header.stamp를 그때 시각으로 찍는다. 따라서 **지연 = 듣는 노드가 상태 메시지를 받은 시스템 시각 − `RobotState.stamp`**이다(같은 PC라 시계가 같다).
+- 이 값에는 pode_fsm이 tf를 받아 버퍼에 넣기까지, 5 Hz 발행 시점까지 쌓인 나이, 발행과 전달이 모두 들어간다. tf 사이 간격 몫은 두 갈래가 같은 입력이라 같다.
+- STATE가 MOVING인 메시지만 센다. 자세가 없는 발행은 stamp가 발행 시각이라 지연이 0에 가깝게 나오므로 뺀다.
+- 판 값은 30 s 동안 받은 메시지 지연의 평균이다(중앙값 · p95 · 최대도 적는다).
+
+기준(`docs/pode_fsm_cpu_2026-11-27/lat_summarize.py`가 판정한다):
+- 판 시작 때 gz가 돌았거나 1분 load가 3 이상이면 그 판은 두 기준 모두에서 뺀다.
+- **자세 지연**:
+  - 끝 상태 MOVING, move_to 1 · follow_path 1 · 끝난 move_to 0이고 지연 표본이 있는 판만 센다.
+  - 갈래마다 판 평균들의 평균을 낸다. p12 − main ≤ 2 × Welch SE(√(SE_main² + SE_p12²), 판 평균 기준)이면 통과다.
+  - 센 판이 갈래마다 3판 미만이면 판정 불가다.
+- **종료 경고**:
+  - pode_fsm 로그(`.fsm.log`, 재현기 로그는 세지 않음)에 `RCLError`, `exception was never retrieved`, `Destroyable`, `Traceback` 가운데 하나라도 나온 판을 센다.
+  - p12의 그런 판 수가 main 이하이고, p12에서 `RCLError`가 나온 판이 0이면 통과다.
+  - 센 판이 갈래마다 10판 미만이면 판정 불가다.
+- 결과 원본은 `docs/pode_fsm_cpu_2026-11-27/night_2026-12-01/`에 둔다.
+
 ## 시험
 
 - 새 `pode/pode_fsm/test/test_ros_action_node.py`(6개): 클라이언트가 보조 노드에 있음, 이름공간 + `follow_path:=controller/follow_path` remap, 수락 전 취소, 실패(abort), 주행 중 취소(결과 · 취소가 보조 스레드에서 FSM에 닿음), 초기화 실패 때 보조 스레드 없음. main에서는 클라이언트 위치 · 스레드 이름 단언이 실패하고 동작 단언은 통과했다(동작이 같다는 근거).
