@@ -689,6 +689,9 @@ def main():
 
     grid = load_map(a.map)
     scans, odom, m2o, static = read_bag(a.bag, a.ns)
+    if not scans:
+        print(json.dumps({"segments": [], "scans": 0, "note": "scan 없음"}))
+        return
     frame = scans[0]["frame"]
     base_scan = static_base_to(static, frame)
     times = [s["stamp"] for s in scans]
@@ -702,18 +705,25 @@ def main():
     t_st = np.array(times)
     for i0, i1 in segs:
         seg_rows = []
+        n_rows = 0
         for i in range(i0, i1 + 1):
             if poses[i] is None:
+                # 자세 없는 scan에서 끊어 연속 차이가 그 scan을 건너뛰지 않게 한다
+                if seg_rows:
+                    rows_by_seg.append(seg_rows)
+                    seg_rows = []
                 continue
             r = analyse_scan(scans[i], base_scan, grid, poses[i], tuple(a.scale))
             r.update({"seg": len(meta), "stamp": times[i], "rx": scans[i]["rx"],
                       "x": poses[i][0], "y": poses[i][1], "yaw_deg": math.degrees(poses[i][2])})
             seg_rows.append(r)
-        rows_by_seg.append(seg_rows)
+            n_rows += 1
+        if seg_rows:
+            rows_by_seg.append(seg_rows)
         _, ages = tick_ages(t_st, t_rx, times[i0], times[i1])
         ages_by_seg.append(ages)
         meta.append({"t0": times[i0], "t1": times[i1], "dur": times[i1] - times[i0],
-                     "x0": poses[i0][0], "x1": poses[i1][0], "scans": len(seg_rows)})
+                     "x0": poses[i0][0], "x1": poses[i1][0], "scans": n_rows})
     summary = summarise(rows_by_seg, ages_by_seg, scans, meta)
     summary.update({"ns": a.ns, "bag": str(a.bag), "scale": a.scale, "base_scan": base_scan,
                     "bag_scans": len(scans)})
