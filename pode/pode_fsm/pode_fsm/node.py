@@ -14,6 +14,7 @@ from geometry_msgs.msg import Pose2D
 from nav2_msgs.msg import SpeedLimit
 from nav2_msgs.srv import ClearEntireCostmap
 from nav_msgs.msg import OccupancyGrid, Odometry
+from rclpy._rclpy_pybind11 import RCLError
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rclpy.event_handler import PublisherEventCallbacks, SubscriptionEventCallbacks
@@ -589,6 +590,10 @@ class SideNode:
             self._executor.spin()
         except ExternalShutdownException:
             pass
+        except RCLError:
+            # 신호로 context가 먼저 닫히면 wait set을 못 만든다: 종료 중이면 조용히 끝낸다
+            if self.node.context.ok():
+                raise
 
     def shutdown(self) -> None:
         self._executor.shutdown()
