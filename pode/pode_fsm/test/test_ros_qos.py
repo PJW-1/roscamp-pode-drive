@@ -132,8 +132,12 @@ def test_a_peer_with_a_mismatched_qos_is_caught(harness):
     from rclpy.node import Node
     harness.add(_launch_like_node())
     peer = harness.add(Node("qos_bad_peer"))
+    good = peer.create_subscription(RobotState, f"/{NS}/state", lambda _m: None,
+                                    to_ros_qos(C.qos("robot_state")))
     sub = peer.create_subscription(RobotState, f"/{NS}/state", lambda _m: None, RELIABLE_10)
-    time.sleep(2.0)
+    # 맞는 QoS의 구독이 이어진 뒤에도(탐색은 끝났다) 틀린 QoS의 구독은 0이어야 한다
+    assert wait_until(lambda: good.get_publisher_count() >= 1, 10.0)
+    time.sleep(0.5)
     assert sub.get_publisher_count() == 0
     ok = qos_check_compatible(to_ros_qos(C.qos("robot_state")), RELIABLE_10)[0]
     assert ok == QoSCompatibility.ERROR
