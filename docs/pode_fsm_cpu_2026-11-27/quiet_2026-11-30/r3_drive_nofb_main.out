@@ -1,0 +1,5 @@
+r3_drive_nofb_main: pode_fsm CPU 8.2 % over 60 s
+r3_drive_nofb_main state: MOVING
+r3_drive_nofb_main move_to sent: 1
+r3_drive_nofb_main follow_path goals: 1
+r3_drive_nofb_main move_to ended: 0

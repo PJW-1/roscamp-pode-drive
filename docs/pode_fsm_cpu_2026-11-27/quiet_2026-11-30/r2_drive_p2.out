@@ -1,0 +1,5 @@
+r2_drive_p2: pode_fsm CPU 8.9 % over 60 s
+r2_drive_p2 state: MOVING
+r2_drive_p2 move_to sent: 1
+r2_drive_p2 follow_path goals: 1
+r2_drive_p2 move_to ended: 0

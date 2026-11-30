@@ -1,0 +1,13 @@
+loaded 8703 messages over 90.0 s, condition drive_nofb
+move_to 1 sent from (1.00, 1.00)
+follow_path goal 1 (1789 poses)
+Traceback (most recent call last):
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a6997c858336cbad6/docs/pode_fsm_cpu_2026-11-25/replay_inputs.py", line 337, in <module>
+    main()
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a6997c858336cbad6/docs/pode_fsm_cpu_2026-11-25/replay_inputs.py", line 326, in main
+    nodes[0].run(rclpy.ok)
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a6997c858336cbad6/docs/pode_fsm_cpu_2026-11-25/replay_inputs.py", line 227, in run
+    self.tf.publish(m)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 70, in publish
+    self.__publisher.publish(msg)
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423

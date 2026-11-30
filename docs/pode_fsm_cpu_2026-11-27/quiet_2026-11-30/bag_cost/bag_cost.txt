@@ -1,0 +1,21 @@
+== r1 19:50:11 load 0.88 0.93 2.47 gz 0
+r1 now: recorder CPU 2.5 % over 60 s
+r1 no_particle: recorder CPU 2.5 % over 60 s
+r1 no_scan: recorder CPU 2.3 % over 60 s
+r1 now: Bag size: 9.4 MiB Messages: 8857
+r1 no_particle: Bag size: 6.8 MiB Messages: 8781
+r1 no_scan: Bag size: 5.4 MiB Messages: 8132
+== r2 19:51:25 load 0.78 0.88 2.33 gz 0
+r2 now: recorder CPU 2.5 % over 60 s
+r2 no_particle: recorder CPU 2.4 % over 60 s
+r2 no_scan: recorder CPU 2.2 % over 60 s
+r2 now: Bag size: 9.4 MiB Messages: 8858
+r2 no_particle: Bag size: 6.8 MiB Messages: 8783
+r2 no_scan: Bag size: 5.4 MiB Messages: 8133
+== r3 19:52:39 load 0.49 0.76 2.17 gz 0
+r3 now: recorder CPU 2.5 % over 60 s
+r3 no_particle: recorder CPU 2.4 % over 60 s
+r3 no_scan: recorder CPU 2.3 % over 60 s
+r3 now: Bag size: 9.5 MiB Messages: 8865
+r3 no_particle: Bag size: 6.8 MiB Messages: 8778
+r3 no_scan: Bag size: 5.4 MiB Messages: 8129

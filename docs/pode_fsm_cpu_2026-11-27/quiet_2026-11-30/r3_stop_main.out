@@ -1,0 +1,5 @@
+r3_stop_main: pode_fsm CPU 8.0 % over 60 s
+r3_stop_main state: IDLE
+r3_stop_main move_to sent: 0
+r3_stop_main follow_path goals: 0
+r3_stop_main move_to ended: 0

@@ -1,0 +1,5 @@
+r1_drive_nofb_p12: pode_fsm CPU 6.9 % over 60 s
+r1_drive_nofb_p12 state: MOVING
+r1_drive_nofb_p12 move_to sent: 1
+r1_drive_nofb_p12 follow_path goals: 1
+r1_drive_nofb_p12 move_to ended: 0
