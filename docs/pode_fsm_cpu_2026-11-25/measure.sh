@@ -50,7 +50,7 @@ cpu = (int(b) - int(a)) / int(hz) / (float(t1) - float(t0)) * 100
 print(f"{label}: pode_fsm CPU {cpu:.1f} % over {float(t1) - float(t0):.0f} s")
 EOF
 # 상태가 실물처럼 자세를 갖는지(정지는 IDLE, 주행은 MOVING) 한 번 본다
-timeout 5 ros2 topic echo --once /pode2/state fleet_interfaces/msg/RobotState --field state 2>/dev/null | head -1 | sed "s/^/$LABEL state: /"
+timeout -k 2 5 ros2 topic echo --once /pode2/state fleet_interfaces/msg/RobotState --field state 2>/dev/null | head -1 | sed "s/^/$LABEL state: /"
 # 주행 조건이면 goal 수를 본다(한 판에 move_to 1개, follow_path 1개가 정상)
 grep -c "^move_to .* sent" "$OUT.replay.log" | sed "s/^/$LABEL move_to sent: /"
 grep -c "^follow_path goal" "$OUT.replay.log" | sed "s/^/$LABEL follow_path goals: /"
