@@ -54,6 +54,7 @@ timeout 5 ros2 topic echo --once /pode2/state fleet_interfaces/msg/RobotState --
 # 주행 조건이면 goal 수를 본다(한 판에 move_to 1개, follow_path 1개가 정상)
 grep -c "^move_to .* sent" "$OUT.replay.log" | sed "s/^/$LABEL move_to sent: /"
 grep -c "^follow_path goal" "$OUT.replay.log" | sed "s/^/$LABEL follow_path goals: /"
+grep -c "^move_to ended" "$OUT.replay.log" | sed "s/^/$LABEL move_to ended: /"
 kill -INT $FSM; sleep 2; kill -0 $FSM 2>/dev/null && kill -TERM $FSM
 kill -INT $REPLAY; sleep 1; kill -0 $REPLAY 2>/dev/null && kill -TERM $REPLAY
 [ -n "$SPY" ] && wait $SPYPID 2>/dev/null
