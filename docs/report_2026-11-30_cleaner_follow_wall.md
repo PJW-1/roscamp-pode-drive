@@ -349,3 +349,23 @@ tools/test/test_real_pode.py
 - `fleet_gz_sim/package.xml`에 `pode_follow_wall` exec_depend가 있다.
 - 줄 데이터(`coverage_v7.yaml`, `coverage_d2.yaml`)는 main과 같고 edges만 더해졌다.
 - `tools/cleaner_defer_sweep.py`의 `no_edge`, `d2_no_edge` 조건은 이제 `default`와 같다(가장자리를 켠 조건이 없다).
+
+## 확인 (부모 세션, 12-01 병합)
+
+- 기본값을 끈 곳을 diff로 직접 봤다: `params.py`의 `clean_edge_every: int = 0`과 `OPTIONAL`, `fleet_params.yaml`의 `clean_edge_every: 0`, `gz.launch.py`의 `cleaner_follow_wall` 기본 "false". 실물 `real_pode.launch.py`의 `follow_wall` 기본값도 "false"이고, `start.sh`는 `CLEANER=1`일 때만 켠다.
+- main(`4ecdf59f`)에 `--no-ff`로 병합할 때 충돌이 하나 났다. `sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py`의 `pode()` 인자 자리에서, MPPI 병합이 더한 `auto_mppi`와 이 브랜치의 `follow_wall`이 겹쳤다. 둘 다 두었다(`auto_mppi: bool = True, follow_wall: bool = False`). 본문은 두 인자를 따로 쓰므로 자동 병합 그대로다.
+- 병합 트리 `fac12b88`를 WSL에서 새로 받아 위와 같은 방법(`colcon build --base-paths src`, 도메인 87, LOCALHOST, `nice -n 15`)으로 빌드하고 시험했다(12-01 02:10~02:48).
+
+| 대상 | 병합 트리 `fac12b88` |
+|---|---|
+| colcon build | 18 packages finished, exit 0 (63 s) |
+| pc/fleet_core 전체 | 1909 passed, 7 xfailed |
+| sim/fake_robots(`test_ros_*` 밖) | 1251 passed, 1 skipped, 30 xfailed |
+| sim/fake_robots `test_ros_*.py` 11파일 | 모두 passed(arm 18, central 25, check_interfaces 3, dock_wait 13, fake_admin 3, monitor 9, pode 62, pode_order 18, pode_realism 7, workcell 31, workcell_rules 21) |
+| sim/fleet_gz_sim | 656 passed |
+| pode/pode_nav_config | 143 passed |
+| tools/test | 386 passed, 1 warning |
+
+- 실패는 없다. 건너뛴 것은 fake_robots의 1개뿐이고 브랜치 · main과 같다. tools에서는 `test_real_pode.py`의 ROS 시험 2개도 돌았다. 이 시험은 도메인 50~59에서 건너뛰므로(`test_real_pode.py:429`), 위 브랜치 · main 시험(도메인 58)의 2 skipped가 이것이다.
+- `pode_follow_wall` gtest는 이번에 돌리지 않았다. 이 병합은 그 패키지의 C++ 코드를 바꾸지 않는다(`params/cleaner_follow_wall.yaml` 주석만).
+- 청소 2단계(`feat/cleaner-follow-wall-fix-2026-12-01`)는 사용자 결정대로 브랜치에만 둔다.

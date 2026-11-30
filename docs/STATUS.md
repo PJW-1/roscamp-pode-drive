@@ -1,6 +1,6 @@
 # pode-drive 지금 상태
 
-마지막 갱신: 2026-12-01 (pode_fsm CPU 줄이기 병합)
+마지막 갱신: 2026-12-01 (청소 1단계 병합)
 
 이 문서는 `main`에 병합할 때마다 같은 push에서 고친다. 저장소를 처음 읽는 사람이나 AI는 이 문서부터 읽는다.
 대화에만 남은 결과는 기록으로 치지 않는다. 결과 표와 보고서는 병합과 함께 저장소에 들어 있다.
@@ -9,6 +9,7 @@
 
 | 날짜 | 병합한 브랜치 | 보고서 | 결과 폴더 | 한 줄 결론 |
 |---|---|---|---|---|
+| 12-01 | `feat/cleaner-follow-wall-off-2026-12-01`(바탕 `feat/cleaner-follow-wall-2026-11-30` 포함) | [report_2026-11-30_cleaner_follow_wall.md](report_2026-11-30_cleaner_follow_wall.md) ("12-01 1단계: 기본값 끔" 절, Gazebo 두 판은 10절) | `results/2026-11-30/cleaner_fw_gz/` | 청소 로봇의 가장자리 한 바퀴(관제)와 FollowWall controller(청소 로봇에만)를 들였다. **기본값은 끔**이라 주행은 main과 같다: `clean_edge_every: 0`(키 없는 옛 파일도 0), 시뮬 `cleaner_follow_wall:=false`, 실물은 `CLEANER=1 start.sh`일 때만 켠다. 11-30 Gazebo 켬 판은 운반 로봇 pode2가 LOCALIZING에 머물러 운반 비교를 못 했고, 벽 틈은 범위(3 ± 1 cm) 안이지만 목표보다 4~7 mm 벽 쪽이었다. 병합 트리 `fac12b88` 시험은 모두 통과했다(빌드 18 패키지, fleet_core 1909, fake_robots 1251 + ROS 11파일, fleet_gz_sim 656, pode_nav_config 143, tools 386, 보고서 끝 절). 청소 2단계는 브랜치에만 둔다 |
 | 12-01 | `perf/pode-fsm-drive-cpu-2026-11-27` | [report_2026-11-27_pode_fsm_drive_cpu.md](report_2026-11-27_pode_fsm_drive_cpu.md) ("12-01 새벽 남은 측정" 절) | `docs/pode_fsm_cpu_2026-11-27/`, 12-01 측정은 `night_2026-12-01/` | P1(보조 노드) + P2(rclpy 기본 QoS 이벤트 콜백 끔)로 조용한 PC에서 주행 CPU −23 %, 정지 −19 %. 병합 조건 둘을 채웠다: 자세 지연 p12 − main = −2.6 ms(2 SE 13.6 ms 안, 각 12판), 종료 경고 main 1/12 대 p12 0/12. 한계: 판정에 쓴 24판은 자세 유무를 적지 않아, 자세 없이 낸 메시지(지연이 0 가까이로 잡힘)가 섞였는지는 그 판들로 입증하지 못한다. 같은 조건으로 따로 돌린 6판(900개)에서는 0개였다(보고서 끝 절). Pi 4에서는 아직 재지 않았다 |
 | 12-01 | `feat/mppi-light-2026-11-27` + `feat/mppi-light-r2-2026-11-30` | [report_2026-11-27_mppi_light.md](report_2026-11-27_mppi_light.md) (6절이 2차) | `results/2026-11-30/mppi_light/`, `results/2026-11-30/mppi_light_r2/` | 세 장면 규칙을 모두 채운 단계는 없다. 잠정 후보는 L1(500 × 56, 20 Hz). L2는 c_moving에서 두 번 연속 떨어졌다. 판정과 관계없이 기록으로 합쳤다(사용자 결정 12-01) |
 | 11-30 | `feat/follow-wall-lidar-check-2026-11-30` | [report_2026-11-30_follow_wall_lidar_check.md](report_2026-11-30_follow_wall_lidar_check.md) | 보고서 안 | 11-26 bag로 lidar 반복성 기준 통과(0.3~0.4 mm). 지도 대비 치우침 +6~+21 mm라 실물 전에 줄자 확인이 필요하다 |
@@ -21,9 +22,7 @@
 
 | 브랜치 | 상태 | 병합 조건 |
 |---|---|---|
-| `feat/cleaner-follow-wall-off-2026-12-01` | 청소 1단계: 가장자리 한 바퀴와 FollowWall 기본값을 끔으로 | 시험 통과 시 병합(사용자 결정 12-01) |
-| `feat/cleaner-follow-wall-fix-2026-12-01` | 청소 2단계: FollowWall을 고친 뒤 켜기 | 브랜치에만 둔다. 실물 줄자 확인 뒤 사용자가 정한다 |
-| `feat/cleaner-follow-wall-2026-11-30` | 1단계와 2단계의 바탕. Gazebo 켬 · 끔 두 판 기록 | 1단계 병합에 포함된다 |
+| `feat/cleaner-follow-wall-fix-2026-12-01` | 청소 2단계: FollowWall을 고친 뒤 켜기 | 브랜치에만 둔다(사용자 결정 12-01). 실물 줄자 확인 뒤 사용자가 정한다 |
 | `feat/rl-tracks-2026-11-26` | RL 통합 브랜치(9070fb95). main과 맞춰 둠 | 사용자 지시 "잠깐 기다려": 빌드 · 시험 · 병합 보류 |
 
 ## 사용자가 정할 것
@@ -36,5 +35,6 @@
 ## 실물 쪽 주의
 
 - 실물 Nav2의 `controller_plugins`에는 MPPI가 없다. Pi에 `nav2_mppi_controller`가 없어서 뺐다([report_2026-11-22_night.md](report_2026-11-22_night.md) 1.2절). MPPI를 실물에서 쓰려면 Pi에 패키지를 먼저 깔아야 한다.
+- 청소 1단계(12-01 병합) 뒤에도 실물 청소 로봇은 `CLEANER=1 start.sh`일 때만 FollowWall을 쓴다. 켜려면 Pi에 `pode_follow_wall`이 깔려 있어야 하고, 그 전에 lidar 치우침(+6~+21 mm)을 줄자로 확인한다. 관제의 가장자리 한 바퀴는 설정 파일에 `clean_edge_every: 1`을 넣어야 돈다.
 - pode_fsm CPU 줄이기(12-01 병합)는 로봇에 아직 배포하지 않았다. P2로 rclpy 기본 QoS · 타입 불일치 경고가 pode_fsm 쪽에서는 꺼지므로, 그런 불일치는 PC 쪽 로그나 `ros2 topic info -v`로 확인한다. Pi 4 CPU는 실물 날 배포한 뒤 다시 잰다.
 - 지난 인수인계 문서: [worklog_drive_handoff_2026-11-17.md](worklog_drive_handoff_2026-11-17.md) (11-17 기준, 그 뒤 상태는 이 문서와 보고서를 본다).
