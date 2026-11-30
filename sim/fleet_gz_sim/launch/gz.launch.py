@@ -50,9 +50,10 @@ ARGS = {
                                 " RPP(FollowPathThrough)로. false면 모두 FollowPath(둘 다 뜬다)"),
     "scenario_seed": ("", "시나리오 random 블록을 풀 seed(정수). 비면 파일의 seed"),
     "cleaners": ("", "청소 로봇 이름(띄어 씀, 예: pode3). 비면 모두 운반 로봇"),
-    "cleaner_follow_wall": ("true", "true면 청소 로봇(cleaners)의 Nav2에 다섯째 controller"
-                                    " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
-                                    " 모두 그것으로(through 비움). false면 청소 로봇도 RPP만(비교용)"),
+    "cleaner_follow_wall": ("false", "true면 청소 로봇(cleaners)의 Nav2에 다섯째 controller"
+                                     " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
+                                     " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
+                                     "(main과 같음, 실물 확인 전)"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"

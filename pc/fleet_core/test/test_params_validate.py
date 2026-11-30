@@ -36,8 +36,28 @@ def test_the_shipped_file_loads():
 
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
-    assert OPTIONAL == frozenset({"zone_clear_m"})
-    assert set(FIELDS) - set(SHIPPED) == OPTIONAL
+    assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every"})
+    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
+
+
+# ---- clean_edge_every: 가장자리 한 바퀴(FollowWall)는 기본 끔 ----
+def test_the_shipped_file_turns_the_edge_lap_off():
+    assert SHIPPED["clean_edge_every"] == 0
+    assert load_params().clean_edge_every == 0
+    assert FIELDS["clean_edge_every"].default == 0
+
+
+def test_an_old_file_without_clean_edge_every_reads_as_off(tmp_path):
+    assert load_params(write(tmp_path, without("clean_edge_every"))).clean_edge_every == 0
+
+
+def test_clean_edge_every_may_be_turned_on(tmp_path):
+    assert load_params(write(tmp_path, {**SHIPPED, "clean_edge_every": 2})).clean_edge_every == 2
+
+
+def test_a_negative_clean_edge_every_is_an_error(tmp_path):
+    with pytest.raises(ValueError, match="clean_edge_every"):
+        load_params(write(tmp_path, {**SHIPPED, "clean_edge_every": -1}))
 
 
 def test_optional_keys_have_a_code_default():

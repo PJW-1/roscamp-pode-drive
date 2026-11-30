@@ -13,6 +13,11 @@ from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, EDGE, EDGE_BACK, LINE
 from test_zone_cleaning import CLEANER_NAME, World
 
 
+def _world(starts=None):
+    """가장자리 한 바퀴를 켠 세계(기본 파일은 clean_edge_every 0 = 끔)."""
+    return World(starts, params=replace(load_params(), clean_edge_every=1))
+
+
 def _lines_done(w):
     """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
     w.step()
@@ -66,7 +71,7 @@ def _walk(w, path, stop):
 
 # ---- 줄을 다 쓰면 가장자리 다리를 차례로 보내고 끝나면 집으로 ----
 def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
-    w = World()
+    w = _world()
     job = _lines_done(w)
     plan = w.t._clean_plan
     assert plan.edges
@@ -87,7 +92,7 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
 
 # ---- 못 한 줄이 남은 바퀴도 가장자리를 돈 뒤 다음 바퀴를 그 줄부터 ----
 def test_a_lap_with_skipped_lines_follows_the_walls_before_the_next_lap():
-    w = World()
+    w = _world()
     job = _lines_done(w)
     job.done, job.skipped = job.done[1:], [0]
     plan = w.t._clean_plan
@@ -119,13 +124,20 @@ def test_edge_every_two_skips_the_first_lap():
     assert not w.t._edge_due(job)
 
 
-def test_the_default_is_every_lap():
-    assert load_params().clean_edge_every == 1
+def test_the_default_is_off():
+    assert load_params().clean_edge_every == 0
+
+
+def test_by_default_the_lap_goes_home_after_the_lines():
+    w = World()
+    job = _lines_done(w)
+    w.step()
+    assert job.stage == BACK and not _edge_sent(w) and not w.events("CLEAN_EDGE_DONE")
 
 
 # ---- 다리는 줄과 같이 지나는 지점을 쥔다 ----
 def test_an_edge_leg_holds_the_nodes_it_passes():
-    w = World()
+    w = _world()
     _lines_done(w)
     w.step()
     leg = w.job.leg
@@ -136,7 +148,7 @@ def test_an_edge_leg_holds_the_nodes_it_passes():
 
 # ---- 운반 로봇과 겹치면 줄처럼 기다렸다가 미룬다 ----
 def test_an_edge_leg_waits_for_a_transport_standing_near_then_defers():
-    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
     job = _lines_done(w)
     first = w.t._clean_plan.edges[0]
     w.pos["pode1"] = _mid_edge(first)
@@ -162,7 +174,7 @@ def _on_the_edge(w):
 
 
 def test_blocked_on_the_edge_backs_off_along_the_edge_then_tries_again():
-    w = World()
+    w = _world()
     job, cmd, pts = _on_the_edge(w)
     w.state[CLEANER_NAME] = "BLOCKED"
     for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):
@@ -185,7 +197,7 @@ def test_blocked_on_the_edge_backs_off_along_the_edge_then_tries_again():
 
 
 def test_a_transport_meeting_it_on_the_edge_makes_it_back_off_first():
-    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
     job, cmd, pts = _on_the_edge(w)
     m, other = w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
     assert w.t._clean_make_way(m, other, "test")
@@ -204,7 +216,7 @@ def test_a_transport_meeting_it_on_the_edge_makes_it_back_off_first():
 
 
 def test_a_transport_right_beside_it_on_the_edge_gets_the_back_off_not_a_tuck():
-    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
     job, cmd, pts = _on_the_edge(w)
     m, other = w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
     x, y = w.pos[CLEANER_NAME]
@@ -218,7 +230,7 @@ def test_a_transport_right_beside_it_on_the_edge_gets_the_back_off_not_a_tuck():
 
 
 def test_going_home_from_the_edge_backs_off_first():
-    w = World()
+    w = _world()
     job, cmd, pts = _on_the_edge(w)
     m = w.t._robots[CLEANER_NAME]
     assert w.t._clean_go_home(m, job, "test")
@@ -233,7 +245,7 @@ def test_going_home_from_the_edge_backs_off_first():
 
 
 def test_reaching_home_from_the_edge_with_edge_legs_left_keeps_the_lap():
-    w = World()
+    w = _world()
     job, cmd, pts = _on_the_edge(w)
     m = w.t._robots[CLEANER_NAME]
     assert w.t._clean_go_home(m, job, "test")
@@ -247,7 +259,7 @@ def test_reaching_home_from_the_edge_with_edge_legs_left_keeps_the_lap():
 
 
 def test_a_way_back_that_fails_the_sweep_stands_still_as_stuck(monkeypatch):
-    w = World()
+    w = _world()
     job, cmd, pts = _on_the_edge(w)
     monkeypatch.setattr(w.t._clean_plan, "edge_clear", lambda pts: False)
     w.finish(cmd.goal_id, False, "NAV_ABORTED")
@@ -257,7 +269,7 @@ def test_a_way_back_that_fails_the_sweep_stands_still_as_stuck(monkeypatch):
 
 
 def test_a_blocked_back_off_is_reported_stuck():
-    w = World()
+    w = _world()
     job, cmd, pts = _on_the_edge(w)
     w.finish(cmd.goal_id, False, "NAV_ABORTED")
     w.step()
@@ -269,7 +281,7 @@ def test_a_blocked_back_off_is_reported_stuck():
 
 
 def test_a_failed_back_off_is_reported_stuck_and_tried_again():
-    w = World()
+    w = _world()
     job, cmd, pts = _on_the_edge(w)
     w.finish(cmd.goal_id, False, "NAV_ABORTED")
     w.step()
@@ -284,7 +296,7 @@ def test_a_failed_back_off_is_reported_stuck_and_tried_again():
 
 
 def test_stopped_at_the_join_point_needs_no_back_off():
-    w = World()
+    w = _world()
     job = _lines_done(w)
     w.step()
     cmd = w.moves()[-1]

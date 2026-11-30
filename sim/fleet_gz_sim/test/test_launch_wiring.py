@@ -703,8 +703,8 @@ def _fsm_scope(actions):
     return out
 
 
-def test_only_the_cleaner_gets_follow_wall_by_default(made):
-    actions = run(made, layout="d2", cleaners="pode3")
+def test_only_the_cleaner_gets_follow_wall_when_switched_on(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true")
     navs = {launch_args(i)["namespace"]: launch_args(i)["follow_wall"]
             for i in includes(actions, "nav2.launch.py")}
     assert navs == {"pode1": "false", "pode2": "false", "pode3": "true"}
@@ -716,7 +716,9 @@ def test_only_the_cleaner_gets_follow_wall_by_default(made):
         assert args["through_controller_id"] == "FollowPathThrough" and sets == []
 
 
-@pytest.mark.parametrize("over", [{}, {"cleaners": "pode3", "cleaner_follow_wall": "false"}])
+@pytest.mark.parametrize("over", [{}, {"cleaners": "pode3"},
+                                  {"cleaners": "pode3", "cleaner_follow_wall": "false"}],
+                         ids=["no_cleaner", "cleaner_default", "cleaner_off"])
 def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made, over):
     actions = run(made, layout="d2", **over)
     assert {launch_args(i)["follow_wall"] for i in includes(actions, "nav2.launch.py")} == {"false"}

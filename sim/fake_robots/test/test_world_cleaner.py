@@ -85,15 +85,14 @@ def _edge_codes(w, until):
     return [e for _, e in w.events[:end] if e.robot == CLEANER and e.code.startswith("CLEAN_EDGE")]
 
 
-def test_the_lap_follows_the_walls_before_going_home(fleet):
+def test_by_default_the_lap_goes_home_without_the_walls(fleet):
     w, _ = fleet
-    edges = _edge_codes(w, "CLEAN_LAP_DONE")
-    assert edges[-1].code == "CLEAN_EDGE_DONE"
-    assert [e for e in edges if e.code == "CLEAN_EDGE_LEG_DONE"]
+    assert not _edge_codes(w, "CLEAN_LAP_DONE")
 
 
 def test_alone_every_edge_leg_is_done():
-    w = ZoneWorld(layout="v7", seed=1, robots={CLEANER: "P-1"}, cleaners=(CLEANER,), orders=[])
+    w = ZoneWorld(layout="v7", seed=1, robots={CLEANER: "P-1"}, cleaners=(CLEANER,), orders=[],
+                  overrides={"clean_edge_every": 1})
     w.run_until(lambda: _laps(w, 1), 600)
     assert not w.violations
     edges = _edge_codes(w, "CLEAN_LAP_DONE")

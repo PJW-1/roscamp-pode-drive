@@ -4,7 +4,7 @@
 # (make_params.py·시뮬 속도 상한이 따라온다). pode_fsm에는 controller_id=FollowWall,
 # through_controller_id=빈 값을 준다(계획 6-1). 다른 넷(FollowPath, FollowPathThrough,
 # FollowPathReverse, FollowPathGoal)은 그대로 둔다.
-# 켜기: 시뮬 gz.launch.py cleaners:=pode3(cleaner_follow_wall 기본 true), 실물 CLEANER=1 start.sh.
+# 켜기: 시뮬 gz.launch.py cleaners:=pode3 cleaner_follow_wall:=true(기본 false), 실물 CLEANER=1 start.sh.
 
 controller_server:
   ros__parameters:
