@@ -369,3 +369,6 @@ tools/test/test_real_pode.py
 - 실패는 없다. 건너뛴 것은 fake_robots의 1개뿐이고 브랜치 · main과 같다. tools에서는 `test_real_pode.py`의 ROS 시험 2개도 돌았다. 이 시험은 도메인 50~59에서 건너뛰므로(`test_real_pode.py:429`), 위 브랜치 · main 시험(도메인 58)의 2 skipped가 이것이다.
 - `pode_follow_wall` gtest는 이번에 돌리지 않았다. 이 병합은 그 패키지의 C++ 코드를 바꾸지 않는다(`params/cleaner_follow_wall.yaml` 주석만).
 - 청소 2단계(`feat/cleaner-follow-wall-fix-2026-12-01`)는 사용자 결정대로 브랜치에만 둔다.
+- 병합 뒤 Codex 검토(범위 `4ecdf59f..23a6cb16`)에서 두 가지가 나왔다. 둘 다 켰을 때만 해당하고, 기본값(끔)에서는 그 경로를 타지 않는다.
+  - 결함: 가장자리 다리가 끝 재연결 점보다 벽 쪽에서 성공으로 끝나면(Nav2 도착 허용치 0.05 m, `EDGE_OFF_M` 0.01 m) `_clean_leg_done`이 `edge_trail`을 지워(`cleaning.py:1332-1334`) 다음 tick의 후진이 빠진다. 그래서 main에서는 켜지 않는다. 고친 판은 2단계 브랜치 `feat/cleaner-follow-wall-fix-2026-12-01`의 `5e6a378f` · `0cc6de96`이다(그 브랜치 보고서 11.4절).
+  - 시험 빈틈: 시뮬에서 `auto_mppi`와 `follow_wall`을 함께 켰을 때의 최종 `controller_plugins`를 고정한 시험이 없었다. 동작 결함은 아니다(11-30 켬 판의 `on_param_get.txt`에 FollowPathMPPI와 FollowWall이 함께 있다). 2단계 브랜치에 시험을 더했다.
