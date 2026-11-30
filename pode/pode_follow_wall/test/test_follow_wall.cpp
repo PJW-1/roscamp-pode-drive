@@ -533,6 +533,37 @@ TEST_F(FollowWallTest, UnknownBeforeWallSameAsRpp)
   }
 }
 
+TEST_F(FollowWallTest, ShelfFaceSameAsRpp)
+{
+  // 지도 벽 면 0.08 m 뒤로 통로를 지나 또 벽(바깥 벽): 앞 벽은 진열대 면이라 보정하지 않는다
+  auto g = makeMap(kPathY + 0.08);
+  const int row = static_cast<int>(std::lround((kPathY + 0.50) / 0.01));
+  for (int r = row; r < row + 3; ++r) {
+    for (int c = 0; c < 500; ++c) {
+      g.data[r * 500 + c] = 100;
+    }
+  }
+  fw_->feedMap(g);
+  for (double x = 1.05; x < 2.0; x += 0.006) {
+    const auto c = step({x, kPathY, 0.0}, {x, kPathY - 0.02, 0.0}, kPathY + 0.08);
+    ASSERT_DOUBLE_EQ(c.fw.linear.x, c.rpp.linear.x) << x;
+    ASSERT_DOUBLE_EQ(c.fw.angular.z, c.rpp.angular.z) << x;
+    EXPECT_FALSE(fw_->shifted());
+  }
+}
+
+TEST_F(FollowWallTest, FarWallSameAsRpp)
+{
+  // 지도 벽 면이 0.2 m(창 0.3 m 안, max_expected_dist 0.15 밖): 줄 다리라 보정하지 않는다
+  fw_->feedMap(makeMap(kPathY + 0.20));
+  for (double x = 1.05; x < 2.0; x += 0.006) {
+    const auto c = step({x, kPathY, 0.0}, {x, kPathY - 0.02, 0.0}, kPathY + 0.20);
+    ASSERT_DOUBLE_EQ(c.fw.linear.x, c.rpp.linear.x) << x;
+    ASSERT_DOUBLE_EQ(c.fw.angular.z, c.rpp.angular.z) << x;
+    EXPECT_FALSE(fw_->shifted());
+  }
+}
+
 TEST_F(FollowWallTest, WallLostNearUTurnSameAsRpp)
 {
   const auto u = makeUPath();

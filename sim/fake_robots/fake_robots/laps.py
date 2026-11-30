@@ -53,7 +53,7 @@ class Laps:
 
     def _all_parked(self) -> bool:
         for robot in self.scenario.robots:
-            if robot in self.scenario.gone_robots:
+            if robot in self.scenario.gone_robots or robot in self.lap_cleaners:
                 continue
             pose = self.poses.get(robot)
             if pose is None or pose[2] != "IDLE":

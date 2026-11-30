@@ -56,6 +56,10 @@ struct WallParams
   double max_angle_diff{0.15};  // 잰 벽과 지도 벽의 방향 차 상한
   double max_error{0.06};  // 이보다 큰 e는 벽이 아닌 물체로 본다
   int occupied_threshold{65};
+  // 바깥 벽만: 지도에서 그 벽 뒤(로봇 반대쪽)로 지도 끝까지 다른 점유 칸이 없을 때만 믿는다(진열대 면 제외)
+  bool outer_only{false};
+  // 지도 기대 거리가 이보다 먼 벽은 믿지 않는다(가장자리 다리만 보정, 0이면 끔)
+  double max_expected_dist{0.0};
 };
 
 // 한쪽 벽 판정 결과
@@ -89,6 +93,11 @@ double raycast(
   const nav_msgs::msg::OccupancyGrid & grid, double x0, double y0, double theta,
   double max_range, int occupied_threshold);
 
+// 광선이 처음 만나는 점유 칸 뒤로 지도 끝까지 다른 점유 칸이 없으면 참(바깥 벽). 점유 칸을 못 만나면 거짓
+bool isOuterWall(
+  const nav_msgs::msg::OccupancyGrid & grid, double x0, double y0, double theta,
+  int occupied_threshold);
+
 // 같은 자세에서 지도로 만든 가상 점(몸 기준), 잰 점들과 같은 방향으로 쏜다
 std::vector<Point2> expectedPoints(
   const nav_msgs::msg::OccupancyGrid & grid, const Pose2 & pose,
@@ -111,7 +120,8 @@ double shapeCorrection(double filtered_error, double deadband, double max_correc
 std::size_t rppClosestIndex(
   const nav_msgs::msg::Path & path, std::size_t start, double x, double y, double search_dist);
 
-// start부터의 경로를 옮긴다: nearest 뒤 full_length까지 모두, taper_length 동안 줄여 0
+// start부터의 경로를 옮긴다: nearest 뒤 full_length까지 모두, taper_length 동안 줄여 0.
+// 경로 끝도 taper_length 앞부터 줄여 끝점은 옮기지 않는다(goal checker와 RPP가 같은 끝을 보게)
 nav_msgs::msg::Path shiftPath(
   const nav_msgs::msg::Path & path, std::size_t start, std::size_t nearest,
   double offset_x, double offset_y, double full_length, double taper_length);

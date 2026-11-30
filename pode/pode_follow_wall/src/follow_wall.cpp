@@ -62,6 +62,8 @@ void FollowWall::configure(
   declare("max_angle_diff", ParameterValue(0.15));
   declare("max_error", ParameterValue(0.06));
   declare("occupied_threshold", ParameterValue(65));
+  declare("outer_wall_only", ParameterValue(true));
+  declare("max_expected_dist", ParameterValue(0.15));
   declare("shift_full_length", ParameterValue(0.30));
   declare("shift_taper_length", ParameterValue(0.20));
   declare("scan_timeout", ParameterValue(0.3));
@@ -86,6 +88,8 @@ void FollowWall::configure(
   wall_params_.max_angle_diff = get_d("max_angle_diff");
   wall_params_.max_error = get_d("max_error");
   wall_params_.occupied_threshold = get_i("occupied_threshold");
+  wall_params_.outer_only = node->get_parameter(name + ".outer_wall_only").as_bool();
+  wall_params_.max_expected_dist = get_d("max_expected_dist");
   shift_full_length_ = get_d("shift_full_length");
   shift_taper_length_ = get_d("shift_taper_length");
   scan_timeout_ = get_d("scan_timeout");

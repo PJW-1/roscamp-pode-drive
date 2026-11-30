@@ -726,6 +726,29 @@ def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made
                for args, sets in _fsm_scope(actions).values())
 
 
+# ---- 판 끝 조건(opt-in): 모니터가 청소 로봇의 바퀴 수를 기다린다 ----
+def _monitor(made, **over):
+    [monitor] = nodes(after_wait(run(made, layout="v7", scenario=scenario("gz_v7"), **over)),
+                      "scenario_monitor_node")
+    return params(monitor)
+
+
+def test_by_default_the_monitor_waits_for_every_robot_to_park(made):
+    p = _monitor(made, cleaners="pode3")
+    assert "end_after_clean_laps" not in p and "cleaners" not in p
+
+
+def test_end_after_clean_laps_goes_to_the_monitor_with_the_cleaners(made):
+    p = _monitor(made, cleaners="pode3", end_after_clean_laps="1")
+    assert p["end_after_clean_laps"] == 1 and p["cleaners"] == "pode3"
+
+
+@pytest.mark.parametrize("bad", ["-1", "one", "1.5"])
+def test_a_bad_end_after_clean_laps_stops_the_launch(made, bad):
+    with pytest.raises(ValueError, match="end_after_clean_laps"):
+        run(made, cleaners="pode3", end_after_clean_laps=bad)
+
+
 def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
     with pytest.raises(ValueError, match="cleaner_follow_wall"):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")

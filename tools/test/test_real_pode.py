@@ -285,6 +285,7 @@ def test_deploy_copies_every_repo_dependency():
     repo = _repo_packages()
     deployed = _deploy_packages()
     assert "pode/pode_plan_keep" in deployed
+    assert "pode/pode_follow_wall" in deployed  # CLEANER=1 start.sh의 FollowWall controller
     for rel in deployed:
         xml = (ROOT / rel / "package.xml").read_text("utf-8")
         for dep in re.findall(r"<(?:exec_depend|depend|build_depend)>([^<]+)<", xml):

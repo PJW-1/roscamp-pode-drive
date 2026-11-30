@@ -302,3 +302,38 @@ tools/test/test_real_pode.py
 - edge 0의 dip에서 10 s 멈춘 것과 진열대 옆 줄 다리의 보정은 고칠 거리인지 보아야 한다. 이번에는 코드를 고치지 않았다.
 - 시뮬레이션 e가 +10~16 mm로 치우쳐 실제 틈이 목표보다 작다. 지도(1 cm `map_fine`)의 벽 칸 경계와 라이다 잡음 중 어디서 오는지 확인해야 한다.
 - on 판의 pode2 LOCALIZING과 그 뒤의 멈춤은 원인을 보지 않았다. on 판을 다시 돌려 재현되는지 봐야 한다(이번에는 메모리 때문에 다시 돌리지 않았다).
+
+## 11. 12-01 2단계: 고친 것과 Gazebo 판정 (브랜치 `feat/cleaner-follow-wall-fix-2026-12-01`, main에 넣지 않음)
+
+실물 줄자 확인 전이라 이 브랜치는 main에 넣지 않는다(사용자 결정). 기본값은 1단계와 같이 끔이다.
+
+### 11.1 고친 것
+
+- **판 끝 조건(opt-in):** `gz.launch.py`에 `end_after_clean_laps`(기본 0)를 더했다. 0보다 크면 시나리오 모니터가 청소 로봇(`cleaners`)의 주차 대신 그 로봇의 `CLEAN_LAP_DONE` 수를 기다린다. 주문이 모두 끝나고 운반 로봇이 주차해야 하는 것은 그대로다. 0이면 지금과 같다(`judge.py`, `laps.py`, `outcome.py`, `scenario_monitor_node.py`).
+- **줄 구간 보정:** FollowWall이 믿는 벽을 둘로 좁혔다(`wall_geometry.cpp`의 `measureSide`, `isOuterWall`).
+  - `outer_wall_only: true`: 지도에서 그 벽 뒤(로봇 반대쪽)로 지도 끝까지 다른 점유 칸이 없는 벽만 믿는다. 진열대 면은 뒤에 통로와 바깥 벽이 있어 빠진다.
+  - `max_expected_dist: 0.15`: 지도 기대 거리가 0.15 m보다 먼 벽은 믿지 않는다. 가장자리 다리의 기대 거리는 약 0.10 m(11-30 bag 중앙값 0.096~0.107 m)이고, 바깥 벽에서 0.2 m 넘게 떨어진 줄은 0.15 m 밖이다.
+  - 고른 까닭: 11-30 bag에서 줄 다리가 본 벽의 기대 거리(0.08~0.24 m)와 가장자리 다리의 기대 거리(0.07~0.14 m)가 겹쳐서, 거리만으로는 진열대 면을 가를 수 없었다. "가장자리 다리에서만 FollowWall"은 관제가 다리마다 controller를 고르게 해야 해서 MoveTo 액션(계약)을 바꿔야 한다. 지도만 보는 두 조건은 플러그인 안에서 끝나고 파라미터로 끌 수 있다.
+- **dip 제자리 돌기:** 원인을 11-30 켠 판 bag으로 찾았다.
+  - edge 0 끝에서 AMCL 자세와 원래 경로 끝의 거리는 0.053 m였다. controller_server의 goal checker(xy 0.05 m)는 도착으로 보지 않았다.
+  - 그런데 FollowWall이 경로 끝까지 옮긴(17 mm) 경로에서, 품은 RPP가 본 끝은 몸 앞 0.040 m였다. RPP는 끝이 `goal_dist_tol`(0.05 m) 안이라 제자리에서 끝 방향 맞추기만 했다(v = 0, `is_rotating_to_heading` 참).
+  - 그래서 앞으로 가지 않고 끝 방향 근처에서 w 부호만 바꾸다 10 s 뒤 `Failed to make progress`가 났다.
+  - 고친 것: `shiftPath`가 경로 끝 앞 `shift_taper_length`(0.2 m) 동안 옮김을 줄여 끝점은 옮기지 않는다. RPP와 goal checker가 같은 끝을 본다.
+- **deploy.sh:** `pode/pode_follow_wall`도 복사한다(실행하지 않았다).
+
+### 11.2 판정 기준 (판을 돌리기 전에 적음, 결과를 본 뒤 바꾸지 않음)
+
+판: v7, `scenario:=gz_v7`, `cleaners:=pode3`, headless, `end_after_clean_laps:=1`. 설정 파일은 기본 파일에서 `clean_edge_every: 1`만 바꾼 사본이다. 켬은 `cleaner_follow_wall:=true`, 끔은 `cleaner_follow_wall:=false`(가장자리 바퀴는 같고 FollowWall만 다름). 짝 3개를 켬, 끔, 끔, 켬, 켬, 끔 순서로 돈다. 모든 판에 bag을 남긴다.
+
+| # | 기준 | 잴 것 |
+|---|---|---|
+| 1 | CLEAN_STUCK 합계: 켬 ≤ 끔 | 세 판 합계, `fleet_record.jsonl`의 사건 |
+| 2 | 가장자리 다리 몸–벽 틈 2~4 cm 비율 ≥ 90 % (켬 판) | 참 자세(`/pode3/sim/truth`)와 몸 발자국, 벽과 15° 안으로 나란하고 몸 중심이 벽에서 0.12 m 안인 표본 |
+| 3 | 바깥 벽에서 0.2 m 넘게 떨어진 줄에서 `applied_shift ≠ 0` 표본 ≤ 5 % (켬 판) | 줄 다리 동안의 `/pode3/FollowWall/state`, 몸 중심(참 자세)–바깥 벽 > 0.2 m |
+| 4 | 가장자리 다리마다 제자리 돌기 ≤ 3 s (켬 판) | `/pode3/cmd_vel`에서 \|v\| < 0.01 m/s이고 \|w\| > 0.01 rad/s인 시간 |
+| 5 | 바깥 벽·진열대와 접촉 없음 (모든 판) | 참 자세 몸 발자국과 바깥 벽, `sim_shelves` 사각형의 최소 틈 > 0 mm |
+| 6 | 짝마다 출고 수: 켬 ≥ 끔 − 1 | `ORDER_SHIPPED` 수 |
+
+- 4번의 w 문턱은 제안(analyze.py의 0.3 rad/s)보다 낮췄다. 11-30 dip의 제자리 돌기는 w가 −0.27~+0.14 rad/s라 0.3 문턱으로는 잡히지 않는다. 문턱을 낮추면 더 많이 세므로 기준은 엄격해진다.
+- 판마다 끝 방식(모니터 끝, 시간 상한, 메모리 멈춤), LOCALIZING이 30 s 넘게 간 로봇, gz sim RSS 최대를 적는다.
+- 판 상한은 15분이다. 메모리(MemAvailable)가 1500 MB 밑이면 그 판을 멈추고 적는다. 06:30 뒤에는 새 판을 시작하지 않는다.

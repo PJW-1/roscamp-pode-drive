@@ -13,7 +13,12 @@ class Outcome:
         return self.final.get(order) or ("HELD" if order in self.held else None)
 
     def _complete(self) -> bool:
-        return self.all_final and self._all_parked()
+        return self.all_final and self._all_parked() and self._cleaners_lapped()
+
+    def _cleaners_lapped(self) -> bool:
+        """end_after_clean_laps가 0이면 늘 참(청소 로봇도 주차해야 끝난다)."""
+        return all(self.clean_laps_done.get(robot, 0) >= self.end_after_clean_laps
+                   for robot in self.lap_cleaners)
 
     def finished(self, t: float) -> bool:
         return t >= self.scenario.timeout_s or self._complete()

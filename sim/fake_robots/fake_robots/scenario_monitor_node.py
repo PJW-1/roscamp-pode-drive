@@ -52,6 +52,9 @@ class ScenarioMonitorNode(Node):
         self.declare_parameter("result_dir", "sim_result")
         self.declare_parameter("margin_m", -1.0)
         self.declare_parameter("grace_s", 2.0)
+        # 판 끝 조건(opt-in): 0보다 크면 cleaners(띄어 쓴 이름)는 주차 대신 이 바퀴 수를 채우면 끝
+        self.declare_parameter("cleaners", "")
+        self.declare_parameter("end_after_clean_laps", 0)
         contract = load_contract_param(self)
         site = load_site_param(self)
         scenario = load_scenario_param(self, site)
@@ -62,7 +65,9 @@ class ScenarioMonitorNode(Node):
             site, scenario,
             margin_m=margin if margin >= 0 else radius + float(params["release_margin_extra_m"]),
             grace_s=float(self.get_parameter("grace_s").value),
-            radius_m=radius)
+            radius_m=radius,
+            cleaners=str(self.get_parameter("cleaners").value).split(),
+            end_after_clean_laps=int(self.get_parameter("end_after_clean_laps").value))
         self.safety = SafetyMeter(site, radius,
                                   on_course=lambda robot: not self.judge.off_course(robot))
         self._sc = ScenarioClock(self)

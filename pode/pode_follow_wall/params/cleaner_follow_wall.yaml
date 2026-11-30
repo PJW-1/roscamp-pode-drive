@@ -35,6 +35,11 @@ controller_server:
       max_angle_diff: 0.15  # 잰 벽과 지도 벽의 방향 차(rad)
       max_error: 0.06  # 이보다 큰 e는 벽 앞의 물체로 본다
       occupied_threshold: 65
+      # 바깥 벽만(지도에서 그 벽 뒤로 지도 끝까지 다른 점유 칸이 없는 벽). 진열대 면은 보지 않는다
+      outer_wall_only: true
+      # 지도 기대 거리가 이보다 먼 벽은 보지 않는다: 가장자리 다리(벽 틈 3 cm, 기대 거리 약 0.10 m)만
+      # 보정하고, 바깥 벽에서 0.2 m 넘게 떨어진 줄은 보정하지 않는다. 0이면 끔
+      max_expected_dist: 0.15
       # 경로 옮기기: 로봇 앞 0.3 m까지 모두, 다음 0.2 m 동안 줄여 0
       shift_full_length: 0.30
       shift_taper_length: 0.20

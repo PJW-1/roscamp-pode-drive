@@ -50,6 +50,8 @@ ARGS = {
                                 " RPP(FollowPathThrough)로. false면 모두 FollowPath(둘 다 뜬다)"),
     "scenario_seed": ("", "시나리오 random 블록을 풀 seed(정수). 비면 파일의 seed"),
     "cleaners": ("", "청소 로봇 이름(띄어 씀, 예: pode3). 비면 모두 운반 로봇"),
+    "end_after_clean_laps": ("0", "판 끝 조건(판정용 판). 0보다 크면 모니터가 청소 로봇(cleaners)의"
+                                  " 주차 대신 이 바퀴 수(CLEAN_LAP_DONE)를 기다린다. 0이면 모두 주차해야 끝"),
     "cleaner_follow_wall": ("false", "true면 청소 로봇(cleaners)의 Nav2에 다섯째 controller"
                                      " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
                                      " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
@@ -258,10 +260,11 @@ def params_for(params_file: str, result_dir: str, battery_low_pct: str = "") -> 
 def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
           layout: str, params_file: str = "", obstacles_file: str = "", check: bool = True,
           scenario_seed: int | None = None, use_order_model: bool | None = None,
-          record: str = "", cleaners: str = "") -> list:
+          record: str = "", cleaners: str = "", clean_laps: int = 0) -> list:
     """진짜 관제와 가짜 작업셀, 출고 팔, central, 모니터, 장애물(있으면). 모두 Gazebo 시계.
     record: 관제 기록 파일(비면 안 남김). layout: map_file(배치 이름). scenario_seed, use_order_model: None이면 넘기지 않는다.
     cleaners: 관제 노드 파라미터 cleaners(청소 로봇 이름). 비면 넘기지 않는다.
+    clean_laps: 0보다 크면 모니터가 청소 로봇의 주차 대신 이 바퀴 수를 기다려 판을 끝낸다.
     """
     from fake_robots.common import split_fake_arms
     from fleet_core.fleet_map import load_fleet_map
@@ -305,7 +308,9 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
     if monitor:
         node = Node(package="fake_robots", executable="scenario_monitor_node",
                     name="scenario_monitor", output="screen",
-                    parameters=[{**common, "result_dir": result_dir, "params_file": params_file}],
+                    parameters=[{**common, "result_dir": result_dir, "params_file": params_file,
+                                 **({"cleaners": cleaners, "end_after_clean_laps": clean_laps}
+                                    if clean_laps > 0 else {})}],
                     on_exit=Shutdown())
         actions.append(node)
     return actions
@@ -436,13 +441,17 @@ def _start(context):
               if flag(value("fleet_record"), "fleet_record") else "")
     order = (None if not value("use_order_model").strip()
              else flag(value("use_order_model"), "use_order_model"))
+    laps_text = value("end_after_clean_laps").strip()
+    if not laps_text.isdigit():
+        raise ValueError(f"end_after_clean_laps must be a whole number >= 0, got {laps_text!r}")
+    clean_laps = int(laps_text)
 
     def after_wait(event, _context):
         if event.returncode != 0:
             return [LogInfo(msg="fleet_gz_sim: 로봇이 IDLE이 되지 않아 끝낸다"), Shutdown()]
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
                      params_file, obstacles_file, check, scenario_seed, order, record,
-                     LaunchConfiguration("cleaners", default="").perform(context))
+                     LaunchConfiguration("cleaners", default="").perform(context), clean_laps)
 
     actions += [wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
     return actions
