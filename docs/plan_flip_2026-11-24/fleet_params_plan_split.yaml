@@ -95,3 +95,26 @@ check_interval_s: 5.0         # 한 표시에 이만큼마다 한 번을 넘게 
 clear_confirm: 2              # clear 답이 이만큼 이어지면 표시를 지운다(BLOCK_CLEARED)
 blocked_retry_max_s: 300.0    # 다시 막히면 다음 지우기까지 시간을 두 배로, 이 값까지
 plan_split: true              # 해결안 B: 켜면 지도 splits의 출발 자리에서 가는 Nav2 goal을 중간 지점을 거쳐 둘로 나눈다. 기본 끔
+# 청소 로봇(cleaners). 모두 제안값이다
+clean_reach_m: 0.18           # 청소 경로에서 이 안의 지도 지점을 다리에 넣어 쥐고 구역 검사를 하며, 몸이 이 밖으로 나간 지점은 놓는다(몸 지름 + 여유). 다른 로봇 검사는 clean_conflict_reach_m
+clean_blocked_s: 2.0          # 청소 로봇이 줄에서 BLOCKED로 이만큼 서 있으면 우회하거나 미룬다
+clean_retry_s: 5.0            # 미룬 줄은 마지막으로 미룬 뒤 이만큼 지나 다시 본다
+clean_defer_limit: 3          # 한 바퀴에서 이만큼 넘게 미뤄진 줄은 그 바퀴에서 포기한다
+clean_detour_margin_m: 0.20   # 우회 여유: 복귀점은 장애물 자리에서 몸 반지름 + 이만큼 앞, 점유 띠 폭은 몸 지름 + 이만큼
+clean_block_look_m: 0.5       # 장애물 좌표가 없을 때 진행점에서 이만큼 앞을 장애물 자리로 본다(Pode block_lookahead_m)
+clean_conflict_reach_m: 0.18  # 청소 경로가 다른 로봇의 지금 자리나 쥔 base에서 이 안을 지나면 겹친다. 지도 지점 고르기는 clean_reach_m
+clean_hold_check: all         # 남이 쥔 지점 보기: all(전부) / ahead(그 로봇에서 clean_conflict_ahead_m 안만) / off. 안 보는 지점은 쥐지 않는다
+clean_base_check: all         # 남의 쥔 base 보기: all(전부) / ahead(지금 위치부터 base를 따라 clean_conflict_ahead_m까지) / off
+clean_conflict_ahead_m: 1.0   # ahead일 때 보는 앞 거리. 비킬 길은 운반 로봇 길의 첫 구간과 이 거리 안을 가로지르지 않는다
+clean_yield_band_m: 0.30      # 만남 띠 폭(몸 지름 + 여유): 선 청소 로봇이 운반 로봇 띠 중심선에서 반폭 + 몸 반지름 안이면 만나고, 비킬 점은 그 밖에서 고른다. 달리는 다리는 clean_conflict_reach_m으로 본다
+clean_yield_margin_m: 0.05    # 비킬 점은 띠에서 반폭 + 몸 반지름보다 이만큼 더 떨어진 곳(Nav2 xy_goal_tolerance와 같게): 덜 가서 멈춰도 띠 밖
+clean_yield_near_m: 0.30      # 청소 로봇이 움직이는 중 운반 로봇과 거리가 이 안에서 줄어들면 만난다(near_m과 같게)
+clean_yield_wait_s: 10.0      # 같은 운반 로봇과 처음 만난 뒤 이만큼 지나도 아직 만나면 집 자리로 간다(운반 로봇 막힘 표시 blocked_mark_s와 같게)
+clean_stuck_s: 5.0            # 집 자리로 가는 다리를 이만큼 못 보내면 CLEAN_STUCK 경고를 낸다(미룬 줄 다시 보기 clean_retry_s와 같게)
+clean_wait_max_s: 20.0       # 다음 줄이 운반 로봇과 겹치면 다른 줄로 건너뛰지 않고 이만큼까지 기다린 뒤 미룬다
+clean_wait_check_s: 1.0      # 기다리는 동안 다음 줄을 이 간격으로 다시 본다
+clean_backup_max_m: 0.30     # 운반 로봇 길을 막으면 먼저 몸 방향 그대로 이만큼 안에서 후진해 띠 밖으로 빠진다. 안 되면 비킬 점으로 간다
+clean_tuck_rows: 3            # 좁은 통로에서 운반 로봇 길을 막으면 좌표가 큰 쪽 면으로 붙어 선다: 옆에 운반 로봇 Nav2 계획이 지날 칸(2.5 cm)이 이만큼 남을 때만. 0이면 붙지 않는다
+clean_tuck_clear_m: 0.03      # 붙어 설 때 몸 옆면과 벽·진열대 면 사이 틈
+clean_tuck_wait_s: 30.0       # 붙어 선 뒤에도 같은 운반 로봇과 처음 만난 때부터 이만큼 지나도록 만나면 집 자리로 간다
+clean_tuck_lane_m: 0.30       # 선 청소 로봇에서 운반 로봇 쪽으로 costmap에 늘여 찍히는 띠 길이(gz.launch peer_lane_m과 같게). 띠가 운반 로봇이 갈 지점을 덮는 자리에는 붙지 않는다

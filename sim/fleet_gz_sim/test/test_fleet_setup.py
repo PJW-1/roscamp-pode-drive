@@ -196,3 +196,60 @@ def test_narrow_strips_add_a_box_around_each_shelf_end_face():
     # 세로 진열대는 위아래 끝면에 더한다.
     assert fleet_setup.shelf_end_boxes([(1.0, 0.2, 1.02, 0.6)], 0.05) == [
         (0.95, 0.15, 1.07, 0.25), (0.95, 0.55, 1.07, 0.65)]
+
+
+# ---- 통로 띠: 진열대 긴 면과 마주 보는 벽·진열대 사이가 좁은 곳 ----
+def test_aisle_strips_cover_the_two_aisles_beside_the_v7_shelves():
+    site = load_fleet_map("v7")
+    strips = fleet_setup.aisle_strips(site.sim_shelves, site.bounds(), band=0.05)
+    shelf_a, west, east = site.sim_shelves[:3]
+    # 남쪽 통로: 남쪽 벽 너머 5 cm부터 남쪽 진열대 면 안쪽 5 cm까지, 두 진열대와 그 사이 틈을 잇는다
+    assert (west[0], -0.05, east[2], round(west[1] + 0.05, 6)) in strips
+    # 가운데 통로: 남쪽 진열대 윗면에서 긴 진열대 아랫면까지, 남쪽 진열대가 마주 보는 길이만
+    assert (west[0], round(west[3] - 0.05, 6), east[2], round(shelf_a[1] + 0.05, 6)) in strips
+    # 충전 칸 사이 칸막이(길이 0.1 m)는 통로가 아니다
+    assert not [r for r in strips if r[2] <= 0.6 and r[3] <= 0.2]
+
+
+def test_a_shelf_far_from_anything_makes_no_aisle_strip():
+    assert fleet_setup.aisle_strips([(1.0, 1.0, 2.0, 1.04)], (0.0, 0.0, 3.0, 2.04), band=0.05) == []
+    # 벽에서 0.45 m 안이면 그쪽만 통로다
+    assert fleet_setup.aisle_strips([(1.0, 0.4, 2.0, 0.44)], (0.0, 0.0, 3.0, 2.04), band=0.05) == [
+        (1.0, -0.05, 2.0, 0.45)]
+
+
+def test_an_aisle_is_only_as_long_as_the_two_faces_look_at_each_other():
+    # 긴 진열대(x 1~3) 아래 0.3 m에 짧은 진열대(x 1~1.3)가 있다. 나머지 길이는 벽까지 멀어 통로가 아니다
+    long, short = (1.0, 1.0, 3.0, 1.04), (1.0, 0.66, 1.3, 0.70)
+    strips = fleet_setup.aisle_strips([long, short], (0.0, 0.0, 4.0, 2.5), band=0.05)
+    assert strips == [(1.0, 0.65, 1.3, 1.05)]
+    # 세로로 긴 진열대도 같다
+    turned = [(y0, x0, y1, x1) for x0, y0, x1, y1 in (long, short)]
+    assert fleet_setup.aisle_strips(turned, (0.0, 0.0, 2.5, 4.0), band=0.05) == [(0.65, 1.0, 1.05, 1.3)]
+    # 가까운 면이 일부만 가려도 나머지 길이의 벽 통로는 남는다
+    by_wall = fleet_setup.aisle_strips([(1.0, 0.4, 3.0, 0.44), (1.0, 0.1, 1.3, 0.14)],
+                                       (0.0, 0.0, 4.0, 2.5), band=0.05)
+    assert (1.3, -0.05, 3.0, 0.45) in by_wall and (1.0, 0.09, 1.3, 0.45) in by_wall
+
+
+def test_aisle_pieces_do_not_join_across_a_shelf_that_stands_between():
+    # 긴 진열대와 벽 사이 가운데에 다른 진열대가 서 있으면 그 자리를 넘어 잇지 않는다
+    long, block = (1.0, 0.4, 3.0, 0.44), (1.5, 0.1, 1.8, 0.14)
+    strips = fleet_setup.aisle_strips([long, block], (0.0, 0.0, 4.0, 2.5), band=0.05)
+    assert (1.0, -0.05, 1.5, 0.45) in strips and (1.8, -0.05, 3.0, 0.45) in strips
+    assert not [r for r in strips if r[0] < 1.5 and r[2] > 1.8 and r[1] < 0.0]
+
+
+def test_an_aisle_exactly_as_wide_as_the_limit_counts():
+    assert 0.8 - 0.35 > 0.45  # 부동소수 오차가 나는 값
+    assert fleet_setup.aisle_strips([(1.0, 0.8, 2.0, 0.84), (1.0, 0.31, 2.0, 0.35)],
+                                    (0.0, -1.0, 3.0, 3.0), band=0.05) == [(1.0, 0.3, 2.0, 0.85)]
+
+
+def test_narrow_strips_add_the_aisles_only_when_asked():
+    site = load_fleet_map("v7")
+    plain = fleet_setup.narrow_strips(site).split("; ")
+    more = fleet_setup.narrow_strips(site, aisles=True).split("; ")
+    west, east = site.sim_shelves[1:3]
+    south = ",".join(f"{v:g}" for v in (west[0], -0.05, east[2], west[1] + 0.05))
+    assert more[:len(plain)] == plain and south in more[len(plain):]

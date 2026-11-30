@@ -178,9 +178,67 @@ def shelf_end_boxes(shelves, band: float) -> list[tuple[float, float, float, flo
     return boxes
 
 
-def narrow_strips(site, band: float = 0.05) -> str:
+AISLE_MAX_M = 0.45  # 마주 보는 두 면 사이가 이 이하면 통로로 본다(fleet_core.tuck과 같다)
+AISLE_MIN_LEN_M = 0.25  # 이보다 짧은 면(충전 칸 칸막이)은 통로를 만들지 않는다
+
+
+def aisle_strips(shelves, bounds, band: float, max_gap: float = AISLE_MAX_M,
+                 min_len: float = AISLE_MIN_LEN_M) -> list[tuple[float, float, float, float]]:
+    """진열대 긴 면과 그 면이 마주 보는 벽·진열대 사이가 max_gap 이하인 통로 사각형들.
+    두 면이 마주 보는 길이만 잡고, 두 면을 band만큼 넘긴다.
+    같은 폭으로 이어지는 통로는 진열대 사이 틈(max_gap 이하)을 넘어 하나로 잇는다. 그 틈에 다른 진열대가 서 있으면 잇지 않는다.
+    진열대끼리 겹친 지도는 다루지 않는다."""
+    bx0, by0, bx1, by1 = bounds
+    rects = []
+    for i, (x0, y0, x1, y1) in enumerate(shelves):
+        along_x = x1 - x0 >= y1 - y0
+        # 긴 축을 a, 통로 폭 축을 c로 본다
+        a0, a1, c0, c1 = (x0, x1, y0, y1) if along_x else (y0, y1, x0, x1)
+        if a1 - a0 < min_len:
+            continue
+        wall_lo, wall_hi = (by0, by1) if along_x else (bx0, bx1)
+        others = [(o[0], o[2], o[1], o[3]) if along_x else (o[1], o[3], o[0], o[2])
+                  for j, o in enumerate(shelves) if j != i]
+        # 마주 보는 면이 바뀌는 자리에서 긴 축을 나눈다
+        cuts = sorted({a0, a1, *(v for o0, o1, _, _ in others for v in (o0, o1) if a0 < v < a1)})
+        for s0, s1 in zip(cuts, cuts[1:]):
+            facing = [(p0, p1) for o0, o1, p0, p1 in others if o0 < s1 and o1 > s0]
+            below = max([wall_lo, *(p1 for _, p1 in facing if p1 <= c0)])
+            above = min([wall_hi, *(p0 for p0, _ in facing if p0 >= c1)])
+            for lo, hi in ((below, c0), (c1, above)):
+                if 1e-9 < hi - lo <= max_gap + 1e-9:
+                    rects.append((along_x, s0, s1, lo - band, hi + band))
+
+    def open_between(along_x, lo, hi, g0, g1) -> bool:
+        """긴 축 g0~g1, 폭 lo~hi 안쪽에 선 진열대가 없는가."""
+        for x0, y0, x1, y1 in shelves:
+            o0, o1, p0, p1 = (x0, x1, y0, y1) if along_x else (y0, y1, x0, x1)
+            if o0 < g1 and o1 > g0 and p0 < hi - band - 1e-9 and p1 > lo + band + 1e-9:
+                return False
+        return True
+
+    # 같은 폭의 통로끼리 긴 축 순서로 잇는다
+    merged = []
+    for along_x, lo, hi, a0, a1 in sorted((r[0], round(r[3], 6), round(r[4], 6), r[1], r[2])
+                                          for r in rects):
+        last = merged[-1] if merged else None
+        if (last is not None and last[:3] == (along_x, lo, hi) and a0 - last[4] <= max_gap + 1e-9
+                and (a0 <= last[4] or open_between(along_x, lo, hi, last[4], a0))):
+            merged[-1] = (along_x, lo, hi, last[3], max(last[4], a1))
+        else:
+            merged.append((along_x, lo, hi, a0, a1))
+    out = [tuple(round(v, 6) for v in ((a0, lo, a1, hi) if along_x else (lo, a0, hi, a1)))
+           for along_x, lo, hi, a0, a1 in merged]
+    # 다른 띠 안에 든 띠는 뺀다
+    return sorted(r for r in out
+                  if not any(o != r and o[0] <= r[0] and o[1] <= r[1] and o[2] >= r[2] and o[3] >= r[3]
+                             for o in out))
+
+
+def narrow_strips(site, band: float = 0.05, aisles: bool = False) -> str:
     """스캔 거르개의 좁은 띠를 "x0,y0,x1,y1; ..." 글로 만든다.
     넓은 구역이 아닌 구역 사각형 뒤에 진열대 끝면 상자를 붙이고, 벽에 닿는 변은 band만큼 벽 너머로 넓힌다.
+    aisles면 진열대 옆 좁은 통로(aisle_strips)도 붙인다.
     """
     bx0, by0, bx1, by1 = site.bounds()
 
@@ -193,6 +251,8 @@ def narrow_strips(site, band: float = 0.05) -> str:
     rects = sorted(past_walls(rect) for zone in site.zones.values() if zone.kind != SHARED
                    for rect in zone.rects)
     rects += shelf_end_boxes(site.sim_shelves, band)
+    if aisles:
+        rects += aisle_strips(site.sim_shelves, site.bounds(), band)
     return "; ".join(",".join(f"{v:g}" for v in rect) for rect in rects)
 
 

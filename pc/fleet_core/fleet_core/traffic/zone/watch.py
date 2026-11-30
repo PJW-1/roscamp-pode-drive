@@ -28,7 +28,8 @@ class Watch:
         # 서비스 정지(PAUSE)에도 운반은 이어지므로 멈춤 감시는 계속 (팔 관제 합의 ⑦)
         if (m.goal is None or self._run_mode not in (RUN, PAUSE) or m.arrival_by is not None
                 or waiting
-                or (rests and m.goal.kind != DOCK) or m.report.robot_state == LOCALIZING):
+                or (rests and m.goal.kind != DOCK) or m.report.robot_state == LOCALIZING
+                or self._clean_waits_arrival(m)):
             self._reset_stall(m)
             return
         here, ep = (m.x, m.y), m.watch.stall
@@ -105,6 +106,25 @@ class Watch:
                     self._cancel_goal(low)
                     self._stand_aside(low, other, now)
                     del self._near[key]
+        # 청소 로봇 곁에서 못 나아가는 운반 로봇: 청소 쪽이 비킨다(4-6)
+        for c in self._robots.values():
+            if c.name not in self._cleaners or not c.available or not c.placed:
+                continue
+            for a in moving:
+                spots = ((a.x, a.y), (c.x, c.y))
+                if math.dist(*spots) > p.near_m:
+                    continue
+                key = (a.name, c.name)
+                seen.add(key)
+                since, before = self._near.get(key, (now, spots))
+                if any(math.dist(old, new) >= p.stall_move_m
+                       for old, new in zip(before, spots, strict=True)):
+                    since, before = now, spots
+                self._near[key] = (since, before)
+                if now - since >= p.near_stuck_s:
+                    self._clean_make_way(c, a, f"{a.name} has not moved near it for "
+                                         f"{now - since:.0f} s")
+                    del self._near[key]
         for key in [key for key in self._near if key not in seen]:
             del self._near[key]
 
@@ -124,12 +144,13 @@ class Watch:
         return self._to_parking(m, "WARN", "DEADLOCK_SEEN", f"{m.name} gives way to")
 
     def _to_parking(self, m, level: str, code: str, why: str, clear_of=None) -> bool:
-        # step을 거치지 않는 길이라 LOCALIZING 로봇에는 보내지 않는다
-        if m.goal is not None or self._localizing(m):
+        # step을 거치지 않는 길이라 LOCALIZING 로봇과 청소 로봇에는 보내지 않는다
+        if m.goal is not None or self._localizing(m) or m.name in self._cleaners:
             return False
         waited = self.grants.waiting().get(m.name)
+        reserved = self._reserved(m)
         free = [spot for spot in self.site.parking
-                if self.grants.node_holder(spot) in ("", m.name)
+                if self.grants.node_holder(spot) in ("", m.name) and spot not in reserved
                 and (clear_of is None or self._gap(m, spot) < self._gap(clear_of, spot))]
         for spot in sorted(free, key=lambda spot: (self._gap(m, spot), spot)):
             edges = self._way(m, spot)
