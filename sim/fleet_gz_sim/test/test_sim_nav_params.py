@@ -280,6 +280,42 @@ def test_mppi_is_loaded_only_in_the_sim(tmp_path):
         *base["controller_plugins"], "FollowPathMPPI"]
 
 
+def test_the_mppi_auto_entry_can_be_turned_off_for_the_10hz_levels(tmp_path):
+    """10 Hz 단계 묶음은 dt 0.05인 FollowPathMPPI를 목록에 더하지 않는다. 목록과 주기는 overrides대로."""
+    path = REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_10hz.yaml"
+    overrides = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sim = yaml.safe_load(_sim(NAV, tmp_path / "m.yaml", overrides=overrides, max_speed=0.12,
+                              auto_mppi=False).read_text(encoding="utf-8"))
+    server = sim["controller_server"]["ros__parameters"]
+    assert server["controller_plugins"] == [*_base()["controller_server"]["ros__parameters"][
+        "controller_plugins"], "FollowPathMPPI_L3", "FollowPathMPPI_L4"]
+    assert server["controller_frequency"] == 10.0
+    assert server["FollowPathMPPI_L3"]["model_dt"] == 0.1
+    assert server["FollowPathMPPI_L3"]["vx_max"] == 0.12
+    on = yaml.safe_load(_sim(NAV, tmp_path / "n.yaml", overrides=overrides)
+                        .read_text(encoding="utf-8"))
+    assert on["controller_server"]["ros__parameters"]["controller_plugins"][-1] == "FollowPathMPPI"
+
+
+def test_pode_passes_the_mppi_auto_switch(tmp_path, monkeypatch):
+    _need("fleet_gz_sim", "pode_nav_config")
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    monkeypatch.setattr(launch_parts.tempfile, "gettempdir", lambda: str(tmp_path))
+    context = launch.LaunchContext()
+
+    def text(value):
+        return perform_substitutions(context, normalize_to_list_of_substitutions(value))
+
+    includes = [a for a in launch_parts.pode("pode1", 0.5, 0.5, 0.0, fsm=False, auto_mppi=False,
+                                              **MAPS)
+                if isinstance(a, IncludeLaunchDescription)]
+    args = [{text(k): text(v) for k, v in a.launch_arguments} for a in includes]
+    nav = next(a for a in args if "map_fine" in a)
+    sim = yaml.safe_load(Path(nav["params_file"]).read_text(encoding="utf-8"))
+    assert "FollowPathMPPI" not in sim["controller_server"]["ros__parameters"]["controller_plugins"]
+
+
 def test_the_launch_speed_default_is_the_one_source():
     assert launch_parts.speed_of("") == launch_parts.nav_speed_mps(SPEED_FILE)
 

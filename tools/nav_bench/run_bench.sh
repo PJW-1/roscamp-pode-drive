@@ -7,6 +7,8 @@
 #   BENCH_LOCK     같이 쓰는 무거운 작업 잠금 폴더(기본 /mnt/c/Users/pjw/ros2camp/.heavy_run.lock). 비우면 잠그지 않는다
 #   BENCH_REPEATS  시나리오마다 컨트롤러마다 판 수(기본은 scenarios.yaml의 repeats)
 #   BENCH_OVERRIDES  nav_overrides yaml(비교용 값 덮기). 비면 없음
+#   BENCH_LAUNCH_ARGS  one_pode.launch.py에 더 줄 인자(예: plan_keep:=true). 비면 없음
+#   BENCH_LIDAR_NOISE  라이다 거리 잡음(m, 기본 0.003 = 학습·실물 맞춤 값). 비우면 모델 기본값 0.02
 #   BENCH_LOCK_GAP_S 잠금을 놓은 뒤 다음 시나리오 전에 쉬는 초(180 이상만 받는다. 기다리는 다른 작업이 잡게)
 # 시나리오마다 잠금을 잡고 놓는다(다른 작업이 오래 굶지 않게). 판마다의 기록은 OUT_DIR/legs/*.json이다.
 # 어느 시나리오든 bench_node가 실패하거나 Nav2가 뜨지 않으면 끝에 1로 끝난다.
@@ -16,7 +18,9 @@ OUT=$1; shift
 LOCKD=${BENCH_LOCK-/mnt/c/Users/pjw/ros2camp/.heavy_run.lock}
 GAP=${BENCH_LOCK_GAP_S:-180}; [ "$GAP" -lt 180 ] && GAP=180
 export ROS_DOMAIN_ID=${BENCH_DOMAIN:-61} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-export GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}
+# d3d12는 WSL에서만 있다
+grep -qi microsoft /proc/version 2>/dev/null && export GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}
+NOISE=${BENCH_LIDAR_NOISE-0.003}
 mkdir -p "$OUT/legs"
 HAVE_LOCK=0
 FAILED=0
@@ -44,12 +48,13 @@ for scenario in "$@"; do
   avail=$(free -m | awk '/Mem:/{print $7}')
   if [ "$avail" -lt 3072 ]; then echo "$scenario: only $avail MB free, stop"; exit 4; fi
   R=$OUT/$scenario; mkdir -p "$R"
-  echo "$scenario start $(date -Is) avail ${avail}MB domain $ROS_DOMAIN_ID" | tee -a "$OUT/runs.txt"
   ovr=""; [ -n "${BENCH_OVERRIDES:-}" ] && ovr="nav_overrides:=$BENCH_OVERRIDES"
+  [ -n "$NOISE" ] && ovr="$ovr lidar_noise:=$NOISE"
+  echo "$scenario start $(date -Is) avail ${avail}MB domain $ROS_DOMAIN_ID args ${BENCH_LAUNCH_ARGS:-} $ovr" | tee -a "$OUT/runs.txt"
   ok=0
   for try in 1 2; do
     ( cd "$R" && BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario ros2 launch fleet_gz_sim one_pode.launch.py \
-        gui:=false rviz:=false fsm:=false start:=O_IN $ovr > "launch_$try.out" 2>&1 ) &
+        gui:=false rviz:=false fsm:=false start:=O_IN $ovr ${BENCH_LAUNCH_ARGS:-} > "launch_$try.out" 2>&1 ) &
     up=$!
     for i in $(seq 90); do
       kill -0 "$up" 2>/dev/null || break
