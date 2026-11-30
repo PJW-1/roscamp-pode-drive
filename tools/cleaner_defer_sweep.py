@@ -39,6 +39,7 @@ CONDITIONS = [
     ("no_cleaner", "v7", NO_CLEANER, {}),
     ("alone", "v7", ALONE, {}),
     ("default", "v7", FLEET, {}),
+    ("no_edge", "v7", FLEET, {"clean_edge_every": 0}),
     ("no_tuck", "v7", FLEET, {"clean_tuck_rows": 0}),
     ("reach015", "v7", FLEET, {"clean_conflict_reach_m": 0.15}),
     ("r2_off", "v7", FLEET, {"clean_hold_check": "off"}),
@@ -52,6 +53,7 @@ CONDITIONS = [
     ("d2_no_cleaner", "d2", NO_CLEANER, {}),
     ("d2_alone", "d2", ALONE, {}),
     ("d2_default", "d2", FLEET, {}),
+    ("d2_no_edge", "d2", FLEET, {"clean_edge_every": 0}),
     ("d2_no_tuck", "d2", FLEET, {"clean_tuck_rows": 0}),
     ("d2_reach015", "d2", FLEET, {"clean_conflict_reach_m": 0.15}),
     ("d2_r3_only", "d2", FLEET, R3_ONLY),
@@ -107,6 +109,8 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
     orders_end = None if transports else 0.0
     lap_done = not cleaning
     min_gap, trails, trail = math.inf, [], []
+    # 가장자리 한 바퀴: 받은 위치 자취(줄·우회·가장자리)와 가장자리 다리 동안 참 위치의 벽 거리
+    floor_trails, floor_trail, edge_wall = [], [], math.inf
     seen = 0
     was_blocked = dict.fromkeys(transports, False)
     blocked_onsets = Counter()
@@ -140,6 +144,17 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
             elif trail:
                 trails.append(trail)
                 trail = []
+            sweeping = (job.lap == 1 and job.goal_id is not None and job.leg is not None
+                        and job.leg.kind in ("line", "detour", "edge"))
+            if sweeping:
+                if not floor_trail or math.dist(floor_trail[-1], (got.x, got.y)) >= TRAIL_STEP_M:
+                    floor_trail.append((got.x, got.y))
+                if job.leg.kind == "edge":
+                    x0, y0, x1, y1 = w.traffic._clean_plan.grid.box
+                    edge_wall = min(edge_wall, c.x - x0, x1 - c.x, c.y - y0, y1 - c.y)
+            elif floor_trail:
+                floor_trails.append(floor_trail)
+                floor_trail = []
         for n in transports:
             run = w.robots[n].run
             now_blocked = run is not None and getattr(run, "blocked", False)
@@ -150,6 +165,8 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
             break
     if trail:
         trails.append(trail)
+    if floor_trail:
+        floor_trails.append(floor_trail)
 
     out = {"condition": name, "layout": layout, "kind": kind, "seed": seed, "overrides": extra,
            "t_end": w.t, "orders_end": orders_end, "guard_stops": w.guard_stops,
@@ -182,7 +199,7 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
         if e.code in ("CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED"):
             reason = cause(e.detail)
             causes[reason] += 1
-            lines[(int(e.detail.split()[1]), reason)] += 1
+            lines[(" ".join(e.detail.split()[:2]), reason)] += 1
     out["defer_causes"] = {c: causes[c] for c in CAUSE_NAMES}
     out["deferrals"] = sum(causes.values())
     out["defer_lines"] = {f"{k}:{r}": v for (k, r), v in sorted(lines.items())}
@@ -191,6 +208,13 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
     hit = covered_by(plan.grid, plan.params, trails) if trails else None
     out["covered_received"] = (round(float((hit & plan.free).sum() / plan.free.sum()), 4)
                                if hit is not None else 0.0)
+    floor = covered_by(plan.grid, plan.params, floor_trails) if floor_trails else None
+    out["floor_received"] = (round(float((floor & plan.grid.floor).sum()
+                                         / plan.grid.floor.sum()), 4)
+                             if floor is not None else 0.0)
+    out["edges_total"] = len(plan.edges)
+    out["edges_done"] = sum(e.code == "CLEAN_EDGE_LEG_DONE" for _, e in lap)
+    out["edge_min_wall"] = round(edge_wall, 4) if math.isfinite(edge_wall) else None
     if done:
         m = LAP.search(done[1].detail)
         out.update(lap_s=float(m[1]), lines_done=int(m[2]), lines_total=int(m[3]),
@@ -244,6 +268,11 @@ def summarize(runs: list[dict]) -> list[dict]:
             row["skipped"] = [len(r["skipped"]) for r in rs]
             row["covered_received"] = mean(r["covered_received"] for r in rs)
             row["covered_planned"] = mean(r["covered_planned"] for r in rs)
+            row["floor_received"] = mean(r["floor_received"] for r in rs)
+            row["edges_done"] = [r["edges_done"] for r in rs]
+            row["edges_total"] = rs[0]["edges_total"]
+            walls = [r["edge_min_wall"] for r in rs if r["edge_min_wall"] is not None]
+            row["edge_min_wall"] = min(walls) if walls else None
             row["lap_s"] = mean(r["lap_s"] for r in rs)
             row["laps_unfinished"] = sum(r["lap_s"] is None for r in rs)
             gaps = [r.get("min_gap") for r in rs]
@@ -267,8 +296,9 @@ def markdown(rows: list[dict]) -> str:
              "| wait | 기타 "
              "| 포기 줄 | 덮은 비율(받은 위치) | 첫 바퀴 s | 주문 끝 s | 지연 평균/최대 s "
              "| 최소 거리 m | 위반(청소) | I5 | 운반 BLOCKED 사건/멈춤 | 운반 양보·기다림 "
-             "| 비키기/후진/집/STUCK/기다림 |",
-             "|" + "---|" * 25]
+             "| 비키기/후진/집/STUCK/기다림 | 가장자리 다리 | HALL 바닥(받은 위치) "
+             "| 가장자리 벽 최소 m |",
+             "|" + "---|" * 28]
     for r in rows:
         changed = ", ".join(f"{k.replace('clean_', '')}={v}" for k, v in r["overrides"].items())
         changed = changed or "-"
@@ -280,7 +310,7 @@ def markdown(rows: list[dict]) -> str:
             lines.append(f"| {r['condition']} | {changed} |" + " - |" * 15 + tail[1:]
                          + f"| - | {r['violations']}(-) | {r['i5_standing']} "
                          f"| {r['transport_blocked_events']}/{r['transport_blocked_onsets']} "
-                         f"| {r['transport_yield_events']} | - |")
+                         f"| {r['transport_yield_events']} | - | - | - | - |")
             continue
         c = r["causes"]
         lines.append(
@@ -291,7 +321,9 @@ def markdown(rows: list[dict]) -> str:
             + f" {tail}| {_f(r['min_gap'], 3)} | {r['violations']}({r['violations_cleaner']}) "
             f"| {r['i5_standing']} | {r['transport_blocked_events']}/"
             f"{r['transport_blocked_onsets']} | {r['transport_yield_events']} "
-            f"| {'/'.join(str(v) for v in r['clean_yield_events'].values())} |")
+            f"| {'/'.join(str(v) for v in r['clean_yield_events'].values())} "
+            f"| {_span(r['edges_done'])}/{r['edges_total']} | {_f(r['floor_received'], 3)} "
+            f"| {_f(r['edge_min_wall'], 3)} |")
     return "\n".join(lines)
 
 

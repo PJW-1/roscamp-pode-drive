@@ -444,6 +444,7 @@ def _leg_of(w, kind):
         w.state[CLEANER_NAME] = "MOVING"
         return nav.goal_id, (nav.x, nav.y), w.finish
     w.job.queue, w.job.waiting = [], []
+    w.job.edge_lap = w.job.lap  # 가장자리는 이미 돌았다
     w.job.back_nav = kind == "back_nav"
     w.pos[CLEANER_NAME] = b
     w.finish(line.goal_id)
