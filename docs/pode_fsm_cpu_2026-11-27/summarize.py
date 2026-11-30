@@ -25,6 +25,7 @@ for key in list(facts):
     if "move_to ended" not in facts[key] and os.path.exists(log):
         with open(log, encoding="utf-8") as f:
             facts[key]["move_to ended"] = str(sum(x.startswith("move_to ended") for x in f))
+MIN_PAIRS = 3
 GOOD = {"state": "MOVING", "move_to sent": "1", "follow_path goals": "1", "move_to ended": "0"}
 for line in lines:
     m = pat.match(line.strip())
@@ -54,6 +55,10 @@ for (cond, label), byr in sorted(vals.items()):
             print(line + "   (main과 짝인 바퀴 없음)")
             continue
         dm, ds = mse(d)
-        verdict = "2SE 넘게 줄었다" if dm > 2 * ds else "2SE 안 된다"
+        # 채택 조건은 짝 바퀴 3개 이상
+        if len(d) < MIN_PAIRS:
+            verdict = f"판정 불가: 짝 {len(d)}개 < {MIN_PAIRS}"
+        else:
+            verdict = "2SE 넘게 줄었다" if dm > 2 * ds else "2SE 안 된다"
         line += f"   main-후보 {dm:+5.1f} ± {ds:.1f} %p ({verdict})"
     print(line)
