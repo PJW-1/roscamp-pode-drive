@@ -246,4 +246,5 @@ def test_bag_without_tf_reports_instead_of_crashing(tmp_path):
                           "--scale", "1", "0", "--out", str(tmp_path / "o")],
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr[-500:]
-    assert json.loads(out.stdout.strip().splitlines()[-1])["segments"] == []
+    res = json.loads(out.stdout.strip().splitlines()[-1])
+    assert res == {"segments": [], "scans": 1, "note": "tf 없음"}
