@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # cleaner FollowWall Gazebo 두 판(켬, 끔)을 차례로. 끝나면(성공이든 실패든) done 파일을 남긴다
+# 11-30에 돌린 그대로의 기록이다. 그때 기본값은 cleaner_follow_wall true, clean_edge_every 1이었다.
+# 12-01부터 둘 다 기본 끔이라, 다시 돌리려면 on에 cleaner_follow_wall:=true를 주고 두 판 모두
+# clean_edge_every: 1인 설정 파일(fleet_params_file:=...)을 줘야 한다(results/2026-12-01/cleaner_fix_gz/run_all.sh).
 trap 'touch /home/pjw/gz_runs/cleaner_fw_1130.done' EXIT
 cd "$HOME" || exit 1
 B=$HOME/gg_build/cleaner_fw_1130
