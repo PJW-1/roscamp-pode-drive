@@ -9,6 +9,8 @@ import yaml
 
 DEFAULT_PARAMS = Path(__file__).parents[1] / "data" / "fleet_params.yaml"
 COMM_LOSS_POLICIES = ("stop", "base_end")
+# 청소 로봇 겹침 검사 대상: 전부, 가까운 앞쪽만, 끔
+CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
@@ -116,6 +118,28 @@ class FleetParams:
     blocked_retry_max_s: float = 300.0
     plan_split: bool = False  # 해결안 B: 지도 splits대로 Nav2 goal을 둘로 나눈다. 기록 호환: 끔
     report_max_in_flight: int = 4
+    clean_reach_m: float = 0.18
+    clean_blocked_s: float = 2.0
+    clean_retry_s: float = 5.0
+    clean_defer_limit: int = 3
+    clean_detour_margin_m: float = 0.20
+    clean_block_look_m: float = 0.5
+    clean_conflict_reach_m: float = 0.18
+    clean_hold_check: str = "all"
+    clean_base_check: str = "all"
+    clean_conflict_ahead_m: float = 1.0
+    clean_yield_band_m: float = 0.30
+    clean_yield_margin_m: float = 0.05
+    clean_yield_near_m: float = 0.30
+    clean_yield_wait_s: float = 10.0
+    clean_stuck_s: float = 5.0
+    clean_wait_max_s: float = 20.0
+    clean_wait_check_s: float = 1.0
+    clean_backup_max_m: float = 0.30
+    clean_tuck_rows: int = 3
+    clean_tuck_clear_m: float = 0.03
+    clean_tuck_wait_s: float = 30.0
+    clean_tuck_lane_m: float = 0.30
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
@@ -127,6 +151,10 @@ class FleetParams:
         if self.comm_loss_policy not in COMM_LOSS_POLICIES:
             raise ValueError(f"comm_loss_policy must be one of {COMM_LOSS_POLICIES}, "
                              f"got {self.comm_loss_policy!r}")
+        for name in ("clean_hold_check", "clean_base_check"):
+            if getattr(self, name) not in CLEAN_CHECK_MODES:
+                raise ValueError(f"{name} must be one of {CLEAN_CHECK_MODES}, "
+                                 f"got {getattr(self, name)!r}")
         ratio = self.nav_eta_speed_ratio
         if (isinstance(ratio, bool) or not isinstance(ratio, (int, float))
                 or not _finite(ratio) or not 0.0 < ratio <= 1.0):

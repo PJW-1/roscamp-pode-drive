@@ -49,6 +49,7 @@ ARGS = {
     "nav_pass_through": ("true", "잠금 경계에서 끝나는 이동(final_goal 거짓)을 접근 감속 없는 둘째"
                                 " RPP(FollowPathThrough)로. false면 모두 FollowPath(둘 다 뜬다)"),
     "scenario_seed": ("", "시나리오 random 블록을 풀 seed(정수). 비면 파일의 seed"),
+    "cleaners": ("", "청소 로봇 이름(띄어 씀, 예: pode3). 비면 모두 운반 로봇"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
@@ -89,8 +90,30 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    "peer_standing_shape": ("", "선(IDLE) 로봇을 costmap에 찍는 모양: disc는 달릴 때와 같은 원(반지름"
+                                  " 0.075 m), footprint는 몸 발자국(반폭 0.058 m)."
+                                  " 비면 cleaners가 있을 때 footprint, 없으면 disc"),
+    "peer_lane_m": ("", "선 청소 로봇(cleaners)의 몸에서 보는 로봇 쪽으로 global costmap에만 늘여 찍는 띠 길이(m)."
+                        " 계획이 옆줄로 일찍 옮겨 몸 옆을 통로와 나란히 지난다. 0이면 없음."
+                        " 비면 cleaners가 있을 때 0.30, 없으면 0"),
+    "wheel_shape": ("", "바퀴 충돌 모양: sphere는 제조사 모델(반지름 0.028 m 구라 몸 옆으로 2 cm 넓다),"
+                        " disc는 구동 바퀴 간격 자리의 얇은 원판(몸 안쪽). 비면 cleaners가 있을 때 disc, 없으면 sphere"),
+    "lidar_noise": ("", "라이다 거리 잡음 표준편차(m). 실물(서 있는 pode2의 scan)에서 잰 값은 0.001~0.002."
+                        " 비면 cleaners가 있을 때 0.003, 없으면 모델 기본값 0.02"),
+    "scan_filter_aisles": ("", "true면 스캔 거르개의 띠에 진열대 옆 좁은 통로(폭 0.45 m 이하)도 넣는다:"
+                               " 통로의 벽·진열대 면에 붙은 라이다 점이 costmap에서 빠진다."
+                               " 비면 cleaners가 있을 때 true, 없으면 false"),
 }
+# 청소 로봇이 있으면 운반 로봇이 붙어 선 청소 로봇 옆을 나란히 지난다: 인자가 비었을 때 (그때 값, 아닐 때 값)
+PASS_DEFAULTS = {"peer_standing_shape": ("footprint", "disc"), "peer_lane_m": ("0.30", "0.0"),
+                 "wheel_shape": ("disc", "sphere"), "lidar_noise": ("0.003", "0.02"),
+                 "scan_filter_aisles": ("true", "false")}
 ARMS = "arm_left arm_right arm_ship"
+
+
+def pass_value(name: str, text: str, cleaners: str) -> str:
+    """나란히 지나기에 쓰는 인자 값. 비었으면 청소 로봇이 있는지에 따라 PASS_DEFAULTS에서 고른다."""
+    return text.strip() or PASS_DEFAULTS[name][0 if cleaners.strip() else 1]
 
 
 def flag(text: str, name: str) -> bool:
@@ -239,9 +262,10 @@ def params_for(params_file: str, result_dir: str, battery_low_pct: str = "") -> 
 def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
           layout: str, params_file: str = "", obstacles_file: str = "", check: bool = True,
           scenario_seed: int | None = None, use_order_model: bool | None = None,
-          record: str = "") -> list:
+          record: str = "", cleaners: str = "") -> list:
     """진짜 관제와 가짜 작업셀, 출고 팔, central, 모니터, 장애물(있으면). 모두 Gazebo 시계.
     record: 관제 기록 파일(비면 안 남김). layout: map_file(배치 이름). scenario_seed, use_order_model: None이면 넘기지 않는다.
+    cleaners: 관제 노드 파라미터 cleaners(청소 로봇 이름). 비면 넘기지 않는다.
     """
     from fake_robots.common import split_fake_arms
     from fleet_core.fleet_map import load_fleet_map
@@ -258,7 +282,8 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
                     parameters=[{"use_sim_time": True, "robots": robots,
                                  "params_file": params_file, **map_file,
                                  **({} if use_order_model is None
-                                    else {"use_order_model": use_order_model})}])]
+                                    else {"use_order_model": use_order_model}),
+                                 **({"cleaners": cleaners} if cleaners else {})}])]
     workcell, _, swap_arms = split_fake_arms(ARMS, load_fleet_map(layout))
     if workcell:
         actions.append(fake("fake_workcell_node", "fake_workcell"))
@@ -321,6 +346,9 @@ def _start(context):
     def value(name):
         return LaunchConfiguration(name).perform(context)
 
+    def passing(name):
+        return pass_value(name, value(name), value("cleaners"))
+
     layout = layout_of(value("layout"))
     gz_share, fake_share = launch_parts.share("fleet_gz_sim"), launch_parts.share("fake_robots")
     scenario_file = str(scenario_path(value("scenario") or f"gz_{layout}", gz_share, fake_share))
@@ -340,7 +368,8 @@ def _start(context):
     through = flag(value("nav_pass_through"), "nav_pass_through")
     keepout = flag(value("keepout"), "keepout")
     fixed_check = flag(value("fixed_line_collision_check"), "fixed_line_collision_check")
-    strips = (narrow_strips(site, float(value("wall_band_m")))
+    strips = (narrow_strips(site, float(value("wall_band_m")),
+                            aisles=flag(passing("scan_filter_aisles"), "scan_filter_aisles"))
               if flag(value("scan_filter"), "scan_filter") else "")
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
@@ -383,6 +412,8 @@ def _start(context):
                                       vision_stand_in=stand_in,
                                       plan_keep=keep, plan_keep_node=False, bt_xml=bt_xml,
                                       navigation_delay_s=late.get(robot, 0.0),
+                                      wheel_shape=passing("wheel_shape"),
+                                      lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""))
     if value("rviz") == "fleet":
@@ -392,6 +423,9 @@ def _start(context):
                         parameters=[{"use_sim_time": True, "robots": robots,
                                      "scenario_file": scenario_file, "dock_stub": stub,
                                      "peer_obstacles": peers,
+                                     "peer_standing_shape": passing("peer_standing_shape"),
+                                     "peer_lane_robots": ",".join(value("cleaners").split()),
+                                     "peer_lane_m": float(passing("peer_lane_m")),
                                      "plan_keep_nodes": keep,
                                      "map_file": layout,
                                      **({} if scenario_seed is None
@@ -408,7 +442,8 @@ def _start(context):
         if event.returncode != 0:
             return [LogInfo(msg="fleet_gz_sim: 로봇이 IDLE이 되지 않아 끝낸다"), Shutdown()]
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
-                     params_file, obstacles_file, check, scenario_seed, order, record)
+                     params_file, obstacles_file, check, scenario_seed, order, record,
+                     LaunchConfiguration("cleaners", default="").perform(context))
 
     actions += [wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
     return actions
