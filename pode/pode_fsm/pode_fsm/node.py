@@ -16,6 +16,7 @@ from nav2_msgs.srv import ClearEntireCostmap
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
+from rclpy.event_handler import PublisherEventCallbacks, SubscriptionEventCallbacks
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor, SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -190,6 +191,18 @@ class PodeFsmNode(Node):
             self._actions.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
         self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode}")
+
+    # ---- QoS 이벤트 처리기 끄기: 깨어날 때마다 wait set에 들어가는 실체를 줄인다 ----
+    # QoS가 맞는지는 시험(test_ros_qos.py)이 실물 상대 QoS로 대신 본다
+    def create_publisher(self, *args, event_callbacks=None, **kwargs):
+        if event_callbacks is None:
+            event_callbacks = PublisherEventCallbacks(use_default_callbacks=False)
+        return super().create_publisher(*args, event_callbacks=event_callbacks, **kwargs)
+
+    def create_subscription(self, *args, event_callbacks=None, **kwargs):
+        if event_callbacks is None:
+            event_callbacks = SubscriptionEventCallbacks(use_default_callbacks=False)
+        return super().create_subscription(*args, event_callbacks=event_callbacks, **kwargs)
 
     def _start_runners(self, group) -> None:
         # 액션 클라이언트는 보조 노드에 둔다: 주행 중 FollowPath 피드백(20 Hz)이 주 실행기를 깨우지 않게
