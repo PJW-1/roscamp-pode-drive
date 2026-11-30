@@ -14,8 +14,10 @@ from geometry_msgs.msg import Pose2D
 from nav2_msgs.msg import SpeedLimit
 from nav2_msgs.srv import ClearEntireCostmap
 from nav_msgs.msg import OccupancyGrid, Odometry
+from rclpy._rclpy_pybind11 import RCLError
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
+from rclpy.event_handler import PublisherEventCallbacks, SubscriptionEventCallbacks
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor, SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -156,6 +158,7 @@ class PodeFsmNode(Node):
                                      self._on_battery, qos_profile_sensor_data)
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
         self._nm: NoMotion | None = None
+        self._actions: SideNode | None = None
         if no_motion:
             self._start_no_motion()
         else:
@@ -183,23 +186,45 @@ class PodeFsmNode(Node):
                           callback_group=group, clock=steady)
         self.create_timer(MARKER_PERIOD_S, self._publish_markers, callback_group=group,
                           clock=steady)
-        # 입력 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
+        # 보조 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
         self._inputs = FrequentInputs(self, self._tf, get("odom_topic").value, self._on_odom)
+        if self._actions is not None:
+            self._actions.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
         self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode}")
 
+    # ---- QoS 이벤트 처리기 끄기: 깨어날 때마다 wait set에 들어가는 실체를 줄인다 ----
+    # QoS가 맞는지는 시험(test_ros_qos.py)이 실물 상대 QoS로 대신 본다
+    def create_publisher(self, *args, event_callbacks=None, **kwargs):
+        if event_callbacks is None:
+            event_callbacks = PublisherEventCallbacks(use_default_callbacks=False)
+        return super().create_publisher(*args, event_callbacks=event_callbacks, **kwargs)
+
+    def create_subscription(self, *args, event_callbacks=None, **kwargs):
+        if event_callbacks is None:
+            event_callbacks = SubscriptionEventCallbacks(use_default_callbacks=False)
+        return super().create_subscription(*args, event_callbacks=event_callbacks, **kwargs)
+
     def _start_runners(self, group) -> None:
+        # 액션 클라이언트는 보조 노드에 둔다: 주행 중 FollowPath 피드백(20 Hz)이 주 실행기를 깨우지 않게
+        # 결과 콜백은 보조 스레드에서 돌고 self._lock을 잡고 FSM에 알린다
         get = self.get_parameter
+        self._actions = SideNode(self, "actions")
+        side = self._actions.node
+
+        def name(key):
+            # 주 노드가 푼 이름(이름공간, 다시 잇기 포함) 그대로 쓴다
+            return self.resolve_topic_name(get(key).value)
         self._follow = FollowPathRunner(
-            self, get("follow_path_action").value, self._map_frame, self._nav_ids,
+            self, name("follow_path_action"), self._map_frame, self._nav_ids,
             self._through_id, self._reverse_id, get("free_heading_goal_checker_id").value,
             self._on_follow_rejected,
-            self._on_follow_result, self._on_follow_cancel, callback_group=group)
-        self._backup = BackUpRunner(self, get("backup_action").value, self._on_backup_result,
-                                    callback_group=group)
-        self._goals = NavGoalRunner(self, get("navigate_to_pose_action").value, self._map_frame,
+            self._on_follow_result, self._on_follow_cancel, client_node=side)
+        self._backup = BackUpRunner(self, name("backup_action"), self._on_backup_result,
+                                    client_node=side)
+        self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
                                     self._on_goal_feedback, self._on_goal_result,
-                                    self._on_goal_cancel, callback_group=group)
+                                    self._on_goal_cancel, client_node=side)
 
     # ---- 동작 없음 대역 만들기 ----
     # TODO(no-motion): 실주행으로 돌아가면 지운다
@@ -249,9 +274,14 @@ class PodeFsmNode(Node):
         self.stop()
         self._inputs.destroy()
         self._servers.destroy()
+        # 보조 실행기를 먼저 멈춘 뒤 클라이언트를 없앤다
+        if self._actions is not None:
+            self._actions.shutdown()
         self._follow.destroy()
         self._backup.destroy()
         self._goals.destroy()
+        if self._actions is not None:
+            self._actions.destroy()
         return super().destroy_node()
 
     # ---- 하트비트, 상대 로봇, 속도, 코스트맵, 배터리 구독 콜백 ----
@@ -537,26 +567,22 @@ class PodeFsmNode(Node):
         self._state_pub.publish(msg)
 
 
-# ---- 자주 오는 입력(TF, odom)을 받는 작은 노드와 그 실행기 스레드 ----
-class FrequentInputs:
+# ---- 실체가 적은 보조 노드와 그 전용 실행기 스레드 ----
+class SideNode:
     """주 노드는 실체가 많아 깨어날 때마다 wait set을 다시 만드는 비용이 크다.
-    가장 자주 오는 /tf, odom을 따로 받아 주 실행기를 덜 깨운다."""
+    자주 깨우는 것을 이 노드로 옮겨 주 실행기를 덜 깨운다. 이름은 <주 노드>_<suffix>."""
 
-    def __init__(self, owner: Node, buffer: Buffer, odom_topic: str, on_odom):
-        # 주 노드가 쓰던 이름(이름공간, 다시 잇기 포함) 그대로 받는다
-        tf_name = owner.resolve_topic_name("/tf")
-        static_name = owner.resolve_topic_name("/tf_static")
+    def __init__(self, owner: Node, suffix: str, cli_args=None):
         self.node = Node(
-            f"{owner.get_name()}_inputs", namespace=owner.get_namespace(),
-            context=owner.context, use_global_arguments=False,
-            cli_args=["--ros-args", "-r", f"/tf:={tf_name}", "-r", f"/tf_static:={static_name}"],
+            f"{owner.get_name()}_{suffix}", namespace=owner.get_namespace(),
+            context=owner.context, use_global_arguments=False, cli_args=cli_args,
             enable_rosout=False, start_parameter_services=False)
-        self._listener = TransformListener(buffer, self.node)
-        self.node.create_subscription(Odometry, owner.resolve_topic_name(odom_topic), on_odom,
-                                      qos_profile_sensor_data)
         self._executor = SingleThreadedExecutor(context=owner.context)
         self._executor.add_node(self.node)
-        self._thread = threading.Thread(target=self._spin, daemon=True)
+        self._thread = threading.Thread(target=self._spin, daemon=True,
+                                        name=f"{self.node.get_name()} (_spin)")
+
+    def start(self) -> None:
         self._thread.start()
 
     def _spin(self) -> None:
@@ -564,12 +590,41 @@ class FrequentInputs:
             self._executor.spin()
         except ExternalShutdownException:
             pass
+        except RCLError:
+            # 신호로 context가 먼저 닫히면 wait set을 못 만든다: 종료 중이면 조용히 끝낸다
+            if self.node.context.ok():
+                raise
+
+    def shutdown(self) -> None:
+        self._executor.shutdown()
+        if self._thread.ident is not None:
+            self._thread.join(2.0)
 
     def destroy(self) -> None:
-        self._executor.shutdown()
-        self._thread.join(2.0)
-        self._listener.unregister()
+        self.shutdown()
         self.node.destroy_node()
+
+
+# ---- 자주 오는 입력(TF, odom)을 받는 보조 노드 ----
+class FrequentInputs:
+    """가장 자주 오는 /tf, odom을 보조 노드가 받는다."""
+
+    def __init__(self, owner: Node, buffer: Buffer, odom_topic: str, on_odom):
+        # 주 노드가 쓰던 이름(이름공간, 다시 잇기 포함) 그대로 받는다
+        tf_name = owner.resolve_topic_name("/tf")
+        static_name = owner.resolve_topic_name("/tf_static")
+        self._side = SideNode(owner, "inputs", cli_args=[
+            "--ros-args", "-r", f"/tf:={tf_name}", "-r", f"/tf_static:={static_name}"])
+        self.node = self._side.node
+        self._listener = TransformListener(buffer, self.node)
+        self.node.create_subscription(Odometry, owner.resolve_topic_name(odom_topic), on_odom,
+                                      qos_profile_sensor_data)
+        self._side.start()
+
+    def destroy(self) -> None:
+        self._side.shutdown()
+        self._listener.unregister()
+        self._side.destroy()
 
 
 # ---- 관리 명령 공통 응답 채우기 ----

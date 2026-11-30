@@ -1,0 +1,5 @@
+r3_drive_p12: pode_fsm CPU 7.6 % over 60 s
+r3_drive_p12 state: MOVING
+r3_drive_p12 move_to sent: 1
+r3_drive_p12 follow_path goals: 1
+r3_drive_p12 move_to ended: 0

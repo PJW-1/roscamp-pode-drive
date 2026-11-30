@@ -1,0 +1,5 @@
+r1_drive_main: pode_fsm CPU 9.6 % over 60 s
+r1_drive_main state: MOVING
+r1_drive_main move_to sent: 1
+r1_drive_main follow_path goals: 1
+r1_drive_main move_to ended: 0

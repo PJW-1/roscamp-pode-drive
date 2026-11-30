@@ -8,13 +8,20 @@ import collections
 import sys
 
 WAITS = ("Executor._wait_for_ready_callbacks (rclpy/executors.py:781)",
-         "_worker (concurrent/futures/thread.py:89)")
+         "_worker (concurrent/futures/thread.py:89)",
+         # 11-27: 주행 중 MoveTo 실행 콜백이 goal 끝을 기다리는 Event.wait
+         "Condition.wait (threading.py:359)")
 
 
 def group_of(frames):
     s = ";".join(frames)
     if "FrequentInputs._spin" in s:
         return "입력 노드 스레드(TF, odom)"
+    # 11-27 갈래: 입력 · 액션 보조 노드가 SideNode._spin을 함께 쓴다. 액션 프레임이 있으면 액션 쪽으로 센다
+    if "SideNode._spin" in s:
+        if "rclpy/action/" in s or "action_client.py" in s or "follow_ros.py" in s:
+            return "보조 노드 스레드: 액션 콜백"
+        return "보조 노드 스레드: 입력과 wait set"
     if "Task.__call__" in s or "_WorkItem.run" in s:
         return "콜백(타이머, 구독, 서비스)"
     if "_wait_for_ready_callbacks" in s or "_spin_once_impl" in s:

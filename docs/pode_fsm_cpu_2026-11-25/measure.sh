@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # pode_fsm 한 판: 입력 재현을 띄우고 pode_fsm을 띄워 워밍업 뒤 CPU를 잰다.
-# 사용: BAG=<bag 디렉터리> OUT_DIR=<결과 폴더> measure.sh <install_dir> <label> [측정초] [py-spy 출력] [taskset 코어]
+# 사용: BAG=<bag 디렉터리> OUT_DIR=<결과 폴더> [CONDITION=stop|drive|drive_nofb] [START_S=60] measure.sh <install_dir> <label> [측정초] [py-spy 출력] [taskset 코어]
 # py-spy는 PYSPY(기본 py-spy)로 찾는다. ROS_DOMAIN_ID는 겹치지 않게 주고 부른다.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -9,12 +9,15 @@ BAG=${BAG:?bag 디렉터리를 BAG로 준다}
 PYSPY=${PYSPY:-py-spy}
 OUT_DIR=${OUT_DIR:-$PWD/runs}
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-44}
-[ "$ROS_DOMAIN_ID" = 6 ] && { echo "domain 6 is the real network" >&2; exit 1; }
+# 6은 실물 망, 57·61·71·72는 다른 세션 도메인이다
+case $ROS_DOMAIN_ID in 6|57|61|71|72) echo "domain $ROS_DOMAIN_ID is taken" >&2; exit 1;; esac
+unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 set +u; source /opt/ros/jazzy/setup.bash; source "$INSTALL/setup.bash"; set -u
 mkdir -p "$OUT_DIR"
 OUT="$OUT_DIR/$LABEL"
-python3 "$HERE/replay_inputs.py" "$BAG" --ns pode2 > "$OUT.replay.log" 2>&1 &
+python3 "$HERE/replay_inputs.py" "$BAG" --ns pode2 --condition "${CONDITION:-legacy}" \
+  --start-s "${START_S:-60}" > "$OUT.replay.log" 2>&1 &
 REPLAY=$!
 sleep 6
 EXE="$INSTALL/pode_fsm/lib/pode_fsm/pode_fsm_node"
@@ -46,8 +49,12 @@ a, b, t0, t1, hz, label = sys.argv[1:]
 cpu = (int(b) - int(a)) / int(hz) / (float(t1) - float(t0)) * 100
 print(f"{label}: pode_fsm CPU {cpu:.1f} % over {float(t1) - float(t0):.0f} s")
 EOF
-# 상태가 실물처럼 자세를 갖는지 한 번 본다
-timeout 5 ros2 topic echo --once /pode2/state fleet_interfaces/msg/RobotState --field state 2>/dev/null | head -1 | sed "s/^/$LABEL state: /"
+# 상태가 실물처럼 자세를 갖는지(정지는 IDLE, 주행은 MOVING) 한 번 본다
+timeout -k 2 5 ros2 topic echo --once /pode2/state fleet_interfaces/msg/RobotState --field state 2>/dev/null | head -1 | sed "s/^/$LABEL state: /"
+# 주행 조건이면 goal 수를 본다(한 판에 move_to 1개, follow_path 1개가 정상)
+grep -c "^move_to .* sent" "$OUT.replay.log" | sed "s/^/$LABEL move_to sent: /"
+grep -c "^follow_path goal" "$OUT.replay.log" | sed "s/^/$LABEL follow_path goals: /"
+grep -c "^move_to ended" "$OUT.replay.log" | sed "s/^/$LABEL move_to ended: /"
 kill -INT $FSM; sleep 2; kill -0 $FSM 2>/dev/null && kill -TERM $FSM
 kill -INT $REPLAY; sleep 1; kill -0 $REPLAY 2>/dev/null && kill -TERM $REPLAY
 [ -n "$SPY" ] && wait $SPYPID 2>/dev/null
