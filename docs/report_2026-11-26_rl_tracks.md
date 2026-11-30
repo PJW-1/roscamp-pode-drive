@@ -13,7 +13,7 @@
 - 컨트롤러: RPP(Regulated Pure Pursuit, Nav2의 기존 경로 추종 controller), MPPI(Model Predictive Path Integral controller),
   acd3(지금까지의 RL 정책 `store_arena_acd3`).
 - Isaac 학습(모두 acd3에서 300번, 2절, 8절, 12절): t_ctrl(설정을 바꾸지 않은 대조), t_std(행동 표준편차 std를 0.3으로 되돌려 시작),
-  t_demo(시연 조건을 절반 섞음), t_demo_std(t_demo + std 0.3), t_demo_hist(t_demo_std + 라이다 이력 두 프레임, 관측 44 → 116칸).
+  t_demo(시연 조건을 절반 섞음: 상자 배치의 절반을 시연 규칙으로 두고, 사람의 틈 건너기와 청소 로봇은 각각 0.5 확률로 따로 뽑는다), t_demo_std(t_demo + std 0.3), t_demo_hist(t_demo_std + 라이다 이력 두 프레임, 관측 44 → 116칸).
 - Isaac 평가 칸(8절): rand(무작위), head(마주 오는 로봇), aisle(통로 상자 하나만), demo1·demo2(통로 상자 1·2개 + 틈을 건너는
   사람 + 운반 로봇 1 + 청소 로봇 1). SE는 표준오차이고, 같은 에피소드끼리의 짝 차이가 2 SE를 넘어야 차이로 친다.
 - Gazebo 시나리오(8a, 8b, 8d, 13, 13b, 13c): b_static·e_corridor(통로 상자, 0.19 m·0.30 m 남음), f_cart(통로 카트 하나, 0.24 m
