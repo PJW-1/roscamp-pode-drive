@@ -49,10 +49,10 @@ for (cond, label), byr in sorted(vals.items()):
     mean, se = mse(list(byr.values()))
     line = f"{cond:11s} {label:5s} n={len(byr)} {mean:5.1f} ± {se:.1f} %"
     base = vals.get((cond, "main"), {})
-    if label != "main" and base:
+    if label != "main":
         d = [base[r] - byr[r] for r in byr if r in base]
         if not d:
-            print(line + "   (main과 짝인 바퀴 없음)")
+            print(line + f"   (판정 불가: main과 짝인 바퀴 0개 < {MIN_PAIRS})")
             continue
         dm, ds = mse(d)
         # 채택 조건은 짝 바퀴 3개 이상

@@ -32,6 +32,19 @@ def test_two_pairs_give_no_verdict(tmp_path):
     assert "2SE 넘게" not in line
 
 
+def test_no_main_gives_no_verdict(tmp_path):
+    path = _rounds(tmp_path, [(1, "p12", 8.0), (2, "p12", 8.1), (3, "p12", 8.2)])
+    line = next(x for x in _run(path).splitlines() if " p12 " in x)
+    assert "판정 불가" in line
+
+
+def test_no_common_round_gives_no_verdict(tmp_path):
+    path = _rounds(tmp_path, [(1, "main", 10.0), (2, "main", 10.2),
+                              (3, "p12", 8.0), (4, "p12", 8.1)])
+    line = next(x for x in _run(path).splitlines() if " p12 " in x)
+    assert "판정 불가" in line
+
+
 def test_three_pairs_give_a_verdict(tmp_path):
     path = _rounds(tmp_path, [(1, "main", 10.0), (2, "main", 10.2), (3, "main", 9.9),
                               (1, "p12", 8.0), (2, "p12", 8.1), (3, "p12", 8.2)])
