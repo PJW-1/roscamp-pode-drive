@@ -190,3 +190,21 @@ def test_raycast_uses_map_origin_yaw():
     grid.data[:, 15] = 100  # 칸 x 0.15 = map y 0.15
     d = fw.raycast(grid, -0.045, 0.105, math.pi / 2, 1.0, 65)
     assert abs(d - 0.045) < 1e-9
+
+
+def test_bag_without_scan_topic_reads_as_empty(tmp_path):
+    import pytest
+    rosbag2_py = pytest.importorskip("rosbag2_py")
+    from rclpy.serialization import serialize_message
+    from std_msgs.msg import String
+
+    uri = str(tmp_path / "other_bag")
+    writer = rosbag2_py.SequentialWriter()
+    writer.open(rosbag2_py.StorageOptions(uri=uri, storage_id="mcap"),
+                rosbag2_py.ConverterOptions("", ""))
+    writer.create_topic(rosbag2_py.TopicMetadata(
+        id=0, name="/other/chatter", type="std_msgs/msg/String", serialization_format="cdr"))
+    writer.write("/other/chatter", serialize_message(String(data="x")), 1)
+    del writer
+    scans, odom, m2o, static = fw.read_bag(uri, "pode2")
+    assert scans == [] and len(odom) == 0 and len(m2o) == 0 and static == {}

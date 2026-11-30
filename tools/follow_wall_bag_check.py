@@ -422,6 +422,10 @@ def read_bag(uri, ns):
                 rosbag2_py.ConverterOptions("", ""))
     types = {t.name: t.type for t in reader.get_all_topics_and_types()}
     want = [f"/{ns}/scan", f"/{ns}/tf", f"/{ns}/tf_static"]
+    # 토픽이 없는 bag(이름공간 다름 포함)은 빈 결과로 알린다
+    if want[0] not in types:
+        return [], np.asarray([]), np.asarray([]), {}
+    want = [k for k in want if k in types]
     reader.set_filter(rosbag2_py.StorageFilter(topics=want))
     cls = {k: get_message(types[k]) for k in want}
     scans, odom, m2o, static = [], [], [], {}
