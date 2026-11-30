@@ -480,3 +480,19 @@ def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_l
     truth, out = run("--truth-band")
     assert "+0.50 ± 0.82 (3/3판, 실제 궤적 통로 판)" in truth and truth.endswith("| 같다 |")
     assert "모든 장면에서 L0와 같다: FollowPathMPPI_L1" in out
+
+    # 돈 단계의 판이 한 장면에서 빠지면 그 장면은 판정 불가이고 후보가 되지 않는다
+    with open(a, "a", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerow(["t", "FollowPathMPPI_L0", "True", 10.0, 0, "True", "True", 1.0])
+    _, out = run("--truth-band")
+    lost = next(ln for ln in out.splitlines() if ln.startswith("| t | FollowPathMPPI_L1 -"))
+    assert lost.endswith("| 판정 불가 |") and "모든 장면에서 L0와 같다: 없음" in out
+
+    # 실제 궤적을 모르는 판이 있으면 실제 궤적 기준 시간은 판정 불가
+    rows[0][6] = ""
+    with open(a, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        w.writerows(rows)
+    unknown, _ = run("--truth-band")
+    assert unknown.endswith("| 판정 불가 |")
