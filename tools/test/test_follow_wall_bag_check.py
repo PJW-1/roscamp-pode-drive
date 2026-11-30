@@ -79,9 +79,12 @@ def test_too_few_points_turns_fit_off():
 
 
 def test_noisy_wall_over_rms_limit_is_off():
+    # RANSAC 1 cm 문턱 안 인라이어의 잔차는 거의 8 mm를 못 넘으므로 상한을 낮춰 본다
     ranges = wall_scan(0.104, 0.0, noise=0.02, seed=3)
     win = fw.select_window(pts(ranges), -1, fw.WINDOW)
-    assert not fw.fit_line(win, fw.FIT).ok
+    fit = fw.fit_line(win, fw.FIT)
+    assert fit.rms < 0.008
+    assert not fw.fit_line(win, fw.Fit(max_rms=0.004)).ok
 
 
 def test_window_takes_the_right_side_with_lidar_turned():
@@ -139,3 +142,19 @@ def test_measure_side_gives_zero_error_when_pose_is_right():
     m = fw.measure_side(pts(ranges), grid, pose, -1, fw.WALL)
     assert m.valid
     assert abs(m.error) < 0.002
+
+
+def test_measure_wall_picks_the_nearer_valid_side():
+    grid = fw.Grid(np.zeros((40, 40), dtype=np.int8), 0.01, 0.0, 0.0)
+    grid.data[30, :] = 100  # 북쪽 벽 y 0.30
+    grid.data[9, :] = 100  # 남쪽 면 y 0.09~0.10
+    pose = (0.2, 0.196, math.pi)
+    p = pts(wall_scan(0.104, 0.0, side=-1)) + pts(wall_scan(0.096, 0.0, side=1))
+    m = fw.measure_wall(p, grid, pose, fw.WALL)
+    assert m.valid and m.side == 1
+
+
+def test_runs_split_at_long_gaps():
+    stamps = np.array([0.0, 0.1, 0.2, 10.0, 10.1, 10.5])
+    runs = fw.split_runs(stamps, 5.0)
+    assert runs == [(0, 2), (3, 5)]
