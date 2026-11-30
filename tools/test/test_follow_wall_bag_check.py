@@ -208,3 +208,42 @@ def test_bag_without_scan_topic_reads_as_empty(tmp_path):
     del writer
     scans, odom, m2o, static = fw.read_bag(uri, "pode2")
     assert scans == [] and len(odom) == 0 and len(m2o) == 0 and static == {}
+
+
+def test_bag_without_tf_reports_instead_of_crashing(tmp_path):
+    import json
+    import subprocess
+    import pytest
+    rosbag2_py = pytest.importorskip("rosbag2_py")
+    from geometry_msgs.msg import TransformStamped
+    from rclpy.serialization import serialize_message
+    from sensor_msgs.msg import LaserScan
+    from tf2_msgs.msg import TFMessage
+
+    uri = str(tmp_path / "scan_only")
+    writer = rosbag2_py.SequentialWriter()
+    writer.open(rosbag2_py.StorageOptions(uri=uri, storage_id="mcap"),
+                rosbag2_py.ConverterOptions("", ""))
+    for i, (name, typ) in enumerate([("/pode2/scan", "sensor_msgs/msg/LaserScan"),
+                                     ("/pode2/tf_static", "tf2_msgs/msg/TFMessage")]):
+        writer.create_topic(rosbag2_py.TopicMetadata(
+            id=i, name=name, type=typ, serialization_format="cdr"))
+    tf = TransformStamped()
+    tf.header.frame_id = "base_footprint"
+    tf.child_frame_id = "rplidar_link"
+    tf.transform.rotation.w = 1.0
+    writer.write("/pode2/tf_static", serialize_message(TFMessage(transforms=[tf])), 1)
+    scan = LaserScan()
+    scan.header.frame_id = "rplidar_link"
+    scan.header.stamp.sec = 1
+    scan.angle_increment = 0.01
+    scan.range_min, scan.range_max = 0.05, 12.0
+    scan.ranges = [0.1] * 10
+    writer.write("/pode2/scan", serialize_message(scan), 2)
+    del writer
+    script = Path(__file__).resolve().parents[1] / "follow_wall_bag_check.py"
+    out = subprocess.run([sys.executable, str(script), "--bag", uri, "--ns", "pode2",
+                          "--scale", "1", "0", "--out", str(tmp_path / "o")],
+                         capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr[-500:]
+    assert json.loads(out.stdout.strip().splitlines()[-1])["segments"] == []

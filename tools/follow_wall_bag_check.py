@@ -696,6 +696,10 @@ def main():
     if not scans:
         print(json.dumps({"segments": [], "scans": 0, "note": "scan 없음"}))
         return
+    # 위치를 못 붙이면 구간도 없다
+    if len(odom) == 0 or len(m2o) == 0:
+        print(json.dumps({"segments": [], "scans": len(scans), "note": "tf 없음"}))
+        return
     frame = scans[0]["frame"]
     base_scan = static_base_to(static, frame)
     times = [s["stamp"] for s in scans]
