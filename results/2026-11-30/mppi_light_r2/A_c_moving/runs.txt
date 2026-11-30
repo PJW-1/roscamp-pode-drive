@@ -1,0 +1,3 @@
+c_moving start 2026-11-30T23:43:18+09:00 avail 14570MB domain 72 args  nav_overrides:=/home/pjw/gg_build/mppi_r2_1130/src/roscamp-pode-drive/sim/fleet_gz_sim/nav_overrides/mppi_levels_20hz.yaml lidar_noise:=0.003
+c_moving: exit 0, bench c_moving: 10/10 repeats, 40 resets
+c_moving end 2026-12-01T00:33:53+09:00
