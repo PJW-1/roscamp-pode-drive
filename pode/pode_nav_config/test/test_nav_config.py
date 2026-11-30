@@ -771,3 +771,42 @@ def test_every_copy_of_the_top_speed_is_the_one_source():
     assert robots
     assert {name: raw for name, raw in robots.items()
             if "speed_mps" in raw or not 0 < raw.get("speed_scale", 1.0) <= 1.0} == {}
+
+
+# ---- 청소 로봇: FollowWall(계획 6-1, D4) ----
+WALL_FILE = REPO / "pode" / "pode_follow_wall" / "params" / "cleaner_follow_wall.yaml"
+WALL = yaml.safe_load(WALL_FILE.read_text(encoding="utf-8"))
+
+
+def _cleaner(data=None):
+    return owners.with_follow_wall(copy.deepcopy(data or PARAMS), WALL)
+
+
+def test_follow_wall_is_the_fifth_controller_and_the_other_four_stay():
+    before = params("controller_server")
+    after = _cleaner()["controller_server"]["ros__parameters"]
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowWall"]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", "FollowWall")} \
+        == {k: v for k, v in before.items() if k != "controller_plugins"}
+    assert after["FollowWall"]["plugin"] == "pode_follow_wall::FollowWall"
+
+
+def test_the_wrapped_rpp_drives_exactly_like_followpath():
+    after = _cleaner()["controller_server"]["ros__parameters"]
+    path = {k: v for k, v in after["FollowPath"].items() if k != "plugin"}
+    assert after["FollowWall"]["rpp"] == path
+    assert after["FollowWall"]["rpp"]["desired_linear_vel"] == NAV_SPEED
+
+
+def test_a_changed_followpath_speed_and_collision_check_carry_over():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"].update(
+        desired_linear_vel=0.08, use_collision_detection=False)
+    rpp = _cleaner(data)["controller_server"]["ros__parameters"]["FollowWall"]["rpp"]
+    assert rpp["desired_linear_vel"] == 0.08 and rpp["use_collision_detection"] is False
+
+
+def test_adding_follow_wall_twice_lists_it_once():
+    data = _cleaner()
+    again = owners.with_follow_wall(data, WALL)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowWall") == 1

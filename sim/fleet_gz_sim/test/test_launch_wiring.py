@@ -78,7 +78,7 @@ def test_the_launch_takes_a_layout_and_no_site_argument(gz):
 # -- 배선: launch 동작 대신 만든 인자를 기록해 본다 --
 
 KINDS = ("Node", "IncludeLaunchDescription", "PythonLaunchDescriptionSource", "ExecuteProcess",
-         "GroupAction", "SetRemap", "RegisterEventHandler", "OnProcessExit")
+         "GroupAction", "SetRemap", "SetParameter", "RegisterEventHandler", "OnProcessExit")
 
 
 class Made:
@@ -688,3 +688,42 @@ def test_nav_rl_does_not_let_a_users_plugin_swap_through(made, tmp_path):
     extra.write_text(yaml.safe_dump(SWAP), encoding="utf-8")
     with pytest.raises(ValueError, match="nav_overrides"):
         run(made, nav_rl="rl_shim", nav_overrides=str(extra))
+
+
+# ---- 청소 로봇: FollowWall(cleaners, cleaner_follow_wall) ----
+def _fsm_scope(actions):
+    """로봇마다 (pode_fsm 인자, 그 include를 감싼 무리 안의 SetParameter 인자들)."""
+    out = {}
+    groups = [a for a in flat(actions) if isinstance(a, Made) and a.kind == "GroupAction"]
+    for include in includes(actions, "pode_fsm.launch.py"):
+        args = launch_args(include)
+        sets = [c.args for g in groups if include in g.args[0] for c in g.args[0]
+                if isinstance(c, Made) and c.kind == "SetParameter"]
+        out[args["namespace"]] = (args, sets)
+    return out
+
+
+def test_only_the_cleaner_gets_follow_wall_by_default(made):
+    actions = run(made, layout="d2", cleaners="pode3")
+    navs = {launch_args(i)["namespace"]: launch_args(i)["follow_wall"]
+            for i in includes(actions, "nav2.launch.py")}
+    assert navs == {"pode1": "false", "pode2": "false", "pode3": "true"}
+    fsm = _fsm_scope(actions)
+    assert fsm["pode3"] == ({**fsm["pode3"][0], "through_controller_id": ""},
+                            [("controller_id", "FollowWall")])
+    for robot in ("pode1", "pode2"):
+        args, sets = fsm[robot]
+        assert args["through_controller_id"] == "FollowPathThrough" and sets == []
+
+
+@pytest.mark.parametrize("over", [{}, {"cleaners": "pode3", "cleaner_follow_wall": "false"}])
+def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made, over):
+    actions = run(made, layout="d2", **over)
+    assert {launch_args(i)["follow_wall"] for i in includes(actions, "nav2.launch.py")} == {"false"}
+    assert all(sets == [] and args["through_controller_id"] == "FollowPathThrough"
+               for args, sets in _fsm_scope(actions).values())
+
+
+def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
+    with pytest.raises(ValueError, match="cleaner_follow_wall"):
+        run(made, cleaners="pode3", cleaner_follow_wall="ture")
