@@ -380,6 +380,9 @@ def test_the_totals_count_success_and_contact_over_every_leg_inside_and_outside_
     assert cells[6] == "1" and cells[7] == "1"  # 접촉 판, BLOCKED
     assert cells[-1] == "1"  # 통로 밖 판
     assert cells[-2] == "3"  # 주기 놓침 합
+    solo = [dict(base, controller="FollowPathMPPI_L0")]
+    one = report.totals_table(solo, report.with_controllers(cfg, solo))
+    assert "| 30.0 ± - |" in one and "| MPPI L0 |" in one  # 한 판이면 SE 없음
 
 
 def test_paired_differences_match_the_same_repeat_number():

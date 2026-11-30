@@ -129,7 +129,9 @@ def se_cell(values, digits=1):
     if not vals:
         return "-"
     m = statistics.fmean(vals)
-    se = statistics.stdev(vals) / math.sqrt(len(vals)) if len(vals) > 1 else 0.0
+    if len(vals) < 2:  # 한 판으로는 SE를 낼 수 없다
+        return f"{m:.{digits}f} ± -"
+    se = statistics.stdev(vals) / math.sqrt(len(vals))
     return f"{m:.{digits}f} ± {se:.{digits}f}"
 
 
