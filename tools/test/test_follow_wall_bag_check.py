@@ -158,3 +158,35 @@ def test_runs_split_at_long_gaps():
     stamps = np.array([0.0, 0.1, 0.2, 10.0, 10.1, 10.5])
     runs = fw.split_runs(stamps, 5.0)
     assert runs == [(0, 2), (3, 5)]
+
+
+def test_tick_age_uses_the_last_received_scan_like_the_plugin():
+    # 늦게 받은 옛 scan이 새 scan을 덮어쓴다
+    stamps = np.array([0.0, 0.1, 0.05])
+    rx = np.array([0.01, 0.11, 0.12])
+    ticks, ages = fw.tick_ages(stamps, rx, 0.0, 0.2, 20.0)
+    k = np.argmin(np.abs(ticks - 0.15))
+    assert abs(ages[k] - 0.10) < 1e-9
+
+
+def test_diffs_skip_pairs_across_a_failed_scan():
+    s = fw.pooled_diff_stats([[0.10, 0.10, None, 0.20, 0.20, 0.20]])
+    # 0.10 → 0.20 차이는 실패 scan을 사이에 두므로 넣지 않는다
+    assert s["diff_p95_abs"] < 1e-12
+
+
+def test_segments_split_at_a_scan_outside_the_lane():
+    times = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    lane = (1.0, 0.882, math.pi)
+    off = (1.0, 0.70, math.pi)
+    poses = [lane] * 3 + [off] + [lane] * 2
+    segs = fw.find_segments(times, poses, min_len=0.0)
+    assert segs == [(0, 2), (4, 5)]
+
+
+def test_raycast_uses_map_origin_yaw():
+    # 90° 돌린 지도: 칸 x축이 map y축
+    grid = fw.Grid(np.zeros((20, 20), dtype=np.int8), 0.01, 0.0, 0.0, math.pi / 2)
+    grid.data[:, 15] = 100  # 칸 x 0.15 = map y 0.15
+    d = fw.raycast(grid, -0.045, 0.105, math.pi / 2, 1.0, 65)
+    assert abs(d - 0.045) < 1e-9

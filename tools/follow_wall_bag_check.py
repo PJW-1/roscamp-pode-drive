@@ -225,6 +225,7 @@ class Grid:
     resolution: float
     ox: float
     oy: float
+    oyaw: float = 0.0
 
 
 def load_map(yaml_path):
@@ -241,15 +242,19 @@ def load_map(yaml_path):
     data[occ > meta["occupied_thresh"]] = 100
     data[occ < meta["free_thresh"]] = 0
     data = np.flipud(data).copy()  # 맨 윗줄이 y 최대
-    return Grid(data, float(meta["resolution"]), float(meta["origin"][0]), float(meta["origin"][1]))
+    o = meta["origin"]
+    return Grid(data, float(meta["resolution"]), float(o[0]), float(o[1]), float(o[2]))
 
 
 def raycast(grid, x0, y0, theta, max_range, occupied_threshold):
     res = grid.resolution
     h, w = grid.data.shape
-    gx = (x0 - grid.ox) / res
-    gy = (y0 - grid.oy) / res
-    dx, dy = math.cos(theta), math.sin(theta)
+    # 지도 칸 좌표로 바꾼다
+    c, s = math.cos(grid.oyaw), math.sin(grid.oyaw)
+    rx, ry = x0 - grid.ox, y0 - grid.oy
+    gx = (c * rx + s * ry) / res
+    gy = (-s * rx + c * ry) / res
+    dx, dy = math.cos(theta - grid.oyaw), math.sin(theta - grid.oyaw)
     ix, iy = int(math.floor(gx)), int(math.floor(gy))
 
     def cell(cx, cy):
@@ -340,18 +345,19 @@ def measure_wall(scan_pts, grid, pose, params=WALL):
 
 
 def tick_ages(stamps, rx, t0, t1, hz=CONTROL_HZ):
-    """hz 주기마다 받은(rx ≤ 주기) 가장 새 scan의 나이(주기 − stamp). 받은 것이 없으면 nan."""
+    """hz 주기마다 마지막으로 받은(rx ≤ 주기) scan의 나이(주기 − stamp). 받은 것이 없으면 nan.
+
+    플러그인 콜백처럼 늦게 받은 옛 scan도 덮어쓴다.
+    """
     stamps = np.asarray(stamps, dtype=float)
     rx = np.asarray(rx, dtype=float)
     order = np.argsort(rx, kind="stable")
     rx_s, st_s = rx[order], stamps[order]
-    # 받은 것 가운데 stamp가 가장 새 것
-    st_best = np.maximum.accumulate(st_s)
     ticks = np.arange(t0, t1, 1.0 / hz)
     k = np.searchsorted(rx_s, ticks, side="right") - 1
     ages = np.full(len(ticks), np.nan)
     ok = k >= 0
-    ages[ok] = ticks[ok] - st_best[k[ok]]
+    ages[ok] = ticks[ok] - st_s[k[ok]]
     return ticks, ages
 
 
@@ -374,11 +380,12 @@ def split_runs(stamps, gap):
 def pooled_diff_stats(segments):
     """구간마다 연속 차이를 구해 모은다(구간 사이 차이는 넣지 않음)."""
     diffs, vals = [], []
-    for v in segments:
-        v = np.asarray([x for x in v if x is not None and math.isfinite(x)], dtype=float)
-        vals.extend(v.tolist())
-        if len(v) >= 2:
-            diffs.extend(np.diff(v).tolist())
+    for seg in segments:
+        v = np.asarray([x if x is not None else np.nan for x in seg], dtype=float)
+        vals.extend(v[np.isfinite(v)].tolist())
+        # 바로 이웃한 두 scan이 모두 값이 있을 때만(실패 scan을 건너뛰지 않는다)
+        d = np.diff(v)
+        diffs.extend(d[np.isfinite(d)].tolist())
     if len(diffs) < 3:
         return {"n": len(vals)}
     d = np.asarray(diffs)
@@ -493,21 +500,23 @@ EXPRESS_Y = (0.85, 0.92)
 
 
 def find_segments(times, poses, min_len=2.0, gap=0.5):
-    """서쪽으로 급행 줄 위를 달린 연속 구간(시작, 끝 번호)."""
-    inside = []
+    """서쪽으로 급행 줄 위를 달린 연속 구간(시작, 끝 번호). 줄 밖 자세가 하나라도 끼면 나눈다."""
+    segs = []
+    open_seg = False
     for i, p in enumerate(poses):
         if p is None:
-            continue
+            continue  # 자세 없는 scan은 건너뛰고 분석에서도 뺀다
         x, y, yaw = p
-        if (EXPRESS_X[0] <= x <= EXPRESS_X[1] and EXPRESS_Y[0] <= y <= EXPRESS_Y[1]
-                and abs(math.remainder(yaw - math.pi, math.tau)) < math.radians(20)):
-            inside.append(i)
-    segs = []
-    for i in inside:
-        if segs and times[i] - times[segs[-1][1]] <= gap:
+        inside = (EXPRESS_X[0] <= x <= EXPRESS_X[1] and EXPRESS_Y[0] <= y <= EXPRESS_Y[1]
+                  and abs(math.remainder(yaw - math.pi, math.tau)) < math.radians(20))
+        if not inside:
+            open_seg = False
+            continue
+        if open_seg and times[i] - times[segs[-1][1]] <= gap:
             segs[-1][1] = i
         else:
             segs.append([i, i])
+            open_seg = True
     return [(a, b) for a, b in segs if times[b] - times[a] >= min_len]
 
 
@@ -685,6 +694,9 @@ def main():
     times = [s["stamp"] for s in scans]
     poses = [pose_at(t, odom, m2o) for t in times]
     segs = find_segments(times, poses)
+    if not segs:
+        print(json.dumps({"segments": [], "scans": 0, "note": "급행 줄 구간 없음"}))
+        return
     rows_by_seg, ages_by_seg, meta = [], [], []
     t_rx = np.array([s["rx"] for s in scans])
     t_st = np.array(times)
