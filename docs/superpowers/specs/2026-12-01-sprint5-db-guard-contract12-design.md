@@ -1,6 +1,6 @@
 # 스프린트 5 첫 묶음 설계: DB 노출 막기(G1) · contract 1.2 · ReportOrder NOT_READY 다시 보내기(F-1)
 
-- 작성 2026-12-01 · 상태: 승인됨 (사용자, 2026-12-01)
+- 작성 2026-12-01 · 상태: 구현됨 (2026-12-01)
 - 브랜치: `feat/sprint5-db-guard-contract12` (`docs/sprint5-roadmap`의 `10c7bca`에서 나눔. 로드맵 커밋 두 개가 이 PR에 함께 실림)
 - 묶음: [로드맵](../../../reports/스프린트_5회차/로드맵.md) "구현 가이드" 3장의 PR #1 · #2 · #3을 PR 하나로 (사용자 결정 2026-12-01)
 - 담는 결정: G 1단계(Q-25, Q25-1), D-01 (나), D-05 · D-05c 중 contract 부분
@@ -71,7 +71,7 @@
   - 저장소에 `.gitleaks.toml`(기본 규칙 + `ifp_test` 비밀번호 같은 DSN 비밀번호 규칙)과 사용 안내를 둡니다.
   - 커밋 전 검사는 git 훅 예시(`tools/git-hooks/pre-commit`)와 설치 한 줄로 둡니다. `pre-commit` 프레임워크는 이 PC에 없어 들이지 않습니다.
   - 이력 검사(`gitleaks git`)는 사용자가 gitleaks를 설치한 뒤 한 번 돌리고, 결과는 PR 설명에 적습니다. 이력 정리 여부는 6회차(Q25-1).
-- **고칠 안내 문서:** `docs/개발_규칙.md`, `design/db/README.md`, `pc/service_bridge/README.md`의 DB 준비 절차
+- **고칠 안내 문서:** `docs/개발_규칙.md`, `design/db/README.md`, `pc/service_bridge/README.md`의 DB 준비 절차, `docs/1차_연동_실행_안내.html`(마지막 점검에서 찾아 함께 고침)
 - **새 안내 문서 (사용자 요청 2026-12-01):** `design/db/DB_접속_안내.md`. 개발 초급자 대상으로 `.pgpass`, 계정 준비, 비밀번호 등록 · 변경, DBeaver 연결을 다룹니다.
   - 같은 PC의 DBeaver는 이전처럼 비밀번호 입력 방식이므로 한 줄로 안내합니다.
   - 다른 PC의 DBeaver는 포트가 `127.0.0.1`에만 열려 바로 붙지 않으므로, SSH 터널 설정을 따로 설명합니다.
@@ -126,3 +126,10 @@
 - 설치 스크립트의 세부(옵션 이름, 이미 있는 파일 처리 문구)
 - `.gitleaks.toml` 규칙의 정규식
 - 커밋 나누기. 다만 인터페이스 변경(4.2)은 contract · 명세 · 통신 규칙을 한 커밋에 담습니다(IR-90).
+
+## 7. 구현 중 바뀐 점
+
+- conftest는 `pytest.exit` 대신 `SystemExit(2)`와 stderr 안내로 멈춥니다(가져오는 중의 `pytest.exit`는 종료 코드 4가 됨).
+- `fake_central`은 모르는 id를 `NOT_FOUND`로 거절합니다.
+- gitleaks 허용 목록에 시험 코드의 한 글자 가짜 DSN 비밀번호를 넣었습니다.
+- `real_*` 시나리오는 가짜 실행에서 뺍니다.
