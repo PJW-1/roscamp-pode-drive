@@ -50,7 +50,9 @@
 
 - 주행: 관제에서 HALL 마당 구간을 Nav2 goal(move_to nav_goal)로 가는 일을 보낸다. 같은 구간을 적어도 5번 오간다. 처음 한 번은 워밍업이다.
 - 워밍업이 끝나면 계산 시간 bag을 켠다(bag_record.sh 목록에 없다). 판정은 이 bag으로 하므로 워밍업은 들어가지 않는다:
-  `cd ~/nav2fleet_real && source env.sh && ros2 bag record -s mcap -o bags/<판 이름>_mppi /pode1/FollowPathMPPI/compute_ms &`
+  - 환경은 앞에서 읽는다. 디스커버리 서버(기본)를 쓰면 `SUPER=1`이 있어야 이 터미널이 전체 그래프를 보고 토픽을 찾는다(`bag_record.sh`와 같다): `cd ~/nav2fleet_real && SUPER=1 source env.sh`
+  - 녹화기만 뒤로 보내고 번호를 적어 둔다: `ros2 bag record -s mcap -o bags/<판 이름>_mppi /pode1/FollowPathMPPI/compute_ms & MPPI_BAG=$!`
+  - 몇 초 뒤 녹화기 출력에 `Subscribed to topic '/pode1/FollowPathMPPI/compute_ms'`가 보이는지 확인한다. 안 보이면 SUPER와 디스커버리 서버를 먼저 본다.
 - 대조: 같은 날 같은 구간을 `MPPI` 없이(RPP FollowPathGoal) 같은 횟수 돈다. CPU · 품질 비교의 기준이다.
 - 판마다 남길 것:
   - `bags/<판 이름>_mppi`(compute_ms, 워밍업 뒤. 판정에 쓴다)
@@ -58,7 +60,7 @@
   - `logs/cpu_<판 이름>.csv`(Nav2 컨테이너 프로세스 · 스레드 CPU, 보드 CPU, `vcgencmd measure_temp`, `vcgencmd get_throttled`)
   - 판 bag(`bags/<판 이름>`, 경로 오차 · 여유 · 접촉을 볼 scan, odom, cmd_vel, amcl_pose, plan)
   - 시작 · 끝 시각, 배터리, 주위 온도 메모
-- 끝나면 `stop.sh` → 두 bag을 SIGINT로 멈춤(`bag_record.sh stop`, 따로 켠 `ros2 bag record`는 `kill -INT`, 스크립트 안에서 `&`로 켜 INT가 무시되면 `kill -TERM`) → cpu_log를 Ctrl+C(또는 `kill -INT`).
+- 끝나면 `stop.sh` → 두 bag을 SIGINT로 멈춤(`bag_record.sh stop`, 따로 켠 녹화기는 같은 터미널에서 `kill -INT $MPPI_BAG; wait $MPPI_BAG`. 스크립트 안에서 `&`로 켜 INT가 무시되면 `kill -TERM $MPPI_BAG; wait $MPPI_BAG`. 끝나면 `bags/<판 이름>_mppi/metadata.yaml`이 생겼는지 본다) → cpu_log를 Ctrl+C(또는 `kill -INT`).
 - 판정(PC, 로봇에서 가져온 bag으로): `python3 tools/mppi_timing/timing_report.py --bag <bags/<판 이름>_mppi> --controller FollowPathMPPI --max-p95 <기준> --max-ms <기준> --max-over-slow <기준>`. 종료 코드 0은 통과, 1은 기준 미달, 2는 자료 없음이다. bag 값은 그대로 견준다(`exact=yes`). 기준 값은 4절에서 정한다.
 - 로그(`--log <launch_*.log>`)는 bag이 없을 때만 대신 쓴다. 로그의 누적 요약에는 워밍업이 들어가고, 값은 찍힌 자리수의 반 단위를 더해 보수적으로 견주므로(`exact=no`) 기준과 같은 값도 미달로 나올 수 있다. `--log`와 `--bag`을 한 명령에 함께 주면 둘 중 하나만 미달이어도 미달이 되므로, 판정에는 함께 주지 않는다.
 - `get_throttled`가 0x0이 아니면 그 판은 쓰로틀이 끼었다고 적는다(비트 0 저전압, 1 클럭 제한, 2 쓰로틀, 3 온도 한계. 16~19는 부팅 뒤 한 번이라도 있었음).
