@@ -1,7 +1,7 @@
 # 스프린트 5 첫 묶음 설계: DB 노출 막기(G1) · contract 1.3 · ReportOrder NOT_READY 다시 보내기(F-1)
 
 - 작성 2026-12-01 · 상태: 구현됨 (2026-12-01)
-- 브랜치: `feat/sprint5-db-guard-contract12` (`docs/sprint5-roadmap`의 `10c7bca`에서 나눔. 로드맵 커밋 두 개가 이 PR에 함께 실림)
+- 브랜치: `feat/sprint5-db-guard-contract13` (처음 이름 `feat/sprint5-db-guard-contract12`, contract 번호가 1.3이 되어 바꿈. 처음에는 `docs/sprint5-roadmap`의 `10c7bca`에서 나눴고, GitHub PR #26 병합 뒤 dev 위로 다시 올림. 로드맵 커밋은 PR #26으로 들어가 이 PR에는 없음)
 - 묶음: [로드맵](../../../reports/스프린트_5회차/주문-운영-로드맵.md) "구현 가이드" 3장의 PR #1 · #2 · #3을 PR 하나로 (사용자 결정 2026-12-01)
 - 담는 결정: G 1단계(Q-25, Q25-1), D-01 (나), D-05 · D-05c 중 contract 부분
 - 합의: D-01 (나)의 fleet `report_queue.py` 변경은 주문·운영 관제 담당(사용자) 승인으로 합의됨 (가이드 2장 2번. Pode(AMR) 주행 관제와는 다른 담당)

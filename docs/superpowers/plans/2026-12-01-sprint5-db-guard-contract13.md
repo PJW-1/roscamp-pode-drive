@@ -8,13 +8,13 @@
 
 **Tech Stack:** Docker Compose(postgres:16), psycopg 3.3(libpq 18), ROS 2 Jazzy(rclpy, rosidl), pytest, bash, gitleaks(선택 설치)
 
-**Spec:** `docs/superpowers/specs/2026-12-01-sprint5-db-guard-contract12-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-01-sprint5-db-guard-contract13-design.md`
 
 > **contract 번호 (실행 뒤 정정):** 본문의 "contract 1.2"는 계획 당시 표기입니다. GitHub PR #25(stand_box)가 1.2를 먼저 써서, dev 위로 다시 올리며 **1.3**으로 바꿨습니다.
 
 ## Global Constraints
 
-- 브랜치 `feat/sprint5-db-guard-contract12`. `tools/net/net_ds.sh`의 커밋 안 된 IP 변경은 **커밋에 넣지 않습니다**(`git add`는 파일을 하나씩 지정).
+- 브랜치 `feat/sprint5-db-guard-contract13`. `tools/net/net_ds.sh`의 커밋 안 된 IP 변경은 **커밋에 넣지 않습니다**(`git add`는 파일을 하나씩 지정).
 - compose 서비스 이름은 `pg` 그대로입니다. 컨테이너 이름 `db-pg-1`을 유지합니다.
 - 포트 `"127.0.0.1:55432:5432"`, 비밀번호 파일 `design/db/secrets/postgres_password`(git 제외)
 - 서비스 섹션: `[ifp_test]`(dbname=ifp_test, 브리지), `[ifp_test_admin]`(dbname=postgres, 시험 틀). 둘 다 `host=127.0.0.1 port=55432 user=postgres`
@@ -354,7 +354,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 ### Task 9: 전체 확인과 PR 준비
 
 **Files:**
-- Modify: `docs/superpowers/specs/2026-12-01-sprint5-db-guard-contract12-design.md` (상태 "구현됨", 구현 중 바뀐 점이 있으면 한 줄)
+- Modify: `docs/superpowers/specs/2026-12-01-sprint5-db-guard-contract13-design.md` (상태 "구현됨", 구현 중 바뀐 점이 있으면 한 줄)
 
 - [ ] **Step 1: 전체 `pytest`.** Task 0의 여섯 폴더가 새 DSN(`IFP_PG_DSN=service=ifp_test_admin`)으로 기준 이상 통과해야 합니다.
 - [ ] **Step 2: 가짜 로봇 시나리오 12개.** Task 0과 같은 방법으로 돌려, 기준에서 PASS였던 것이 모두 PASS여야 합니다.
