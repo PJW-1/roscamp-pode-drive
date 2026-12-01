@@ -2,6 +2,12 @@
 
 새 항목은 위에 추가합니다. 형식: `## 날짜` 아래에 `- 문서 버전: 바뀐 내용`.
 
+## 2026-12-01
+
+- 인터페이스 명세 그림 v0.3: contract 1.1(`v0.4.0-rc.1`) 끝 상태로 맞춤. 2-1 구간 B에 `/central/state`(CentralState, LATCHED, central → 브리지) · `/bridge/list_board_trips`(ListOpenTrips, central이 부름)와 central 단계 메모, 1번 구성도 구간 B 줄 고침. 2-2 `resume_arm` = [복구]. 2-3 "팔 멈춤 · 이어서 신호 (추후 확정)" → `/{arm}/set_pause`(SetPause, arm_left · arm_right, contract 1.0). 3번 FillBasket phase `PAUSED_DISTANCE` · `PAUSED_SERVICE` → 5개 값, 사유에 `NOT_READY` · `UNKNOWN_TARGET`. 4-2에 central 재시작 복구 시퀀스 추가(활성 막대, 시작 메시지, `/system/mode`, `list_board_trips` loop 단편, get_close_state 생략 메모, 재시작 중 fleet `ReportOrder` 메모). 3번에 `CentralState` · `SetPause` 상자, phase 이름 `PHASE_*`. 2-2 [복구]에 팔 재시작 뒤 새 FillBasket
+- 비상정지_순서도 v1.4: 팔 `PAUSED` · [복구](Q-05 · Q-21) 반영. 3번 탭에 "팔 PAUSED · [복구]" 흐름(거리 정지 한도 초과 · 스스로 멈춤 · 락 해제 → ArmState PAUSED → [복구] → 두 팔 `set_pause(false)`), 시작 · 끝 타원, 판단 "두 팔 락 잠김?"(아니오 → LOCK_RELEASED) · "담기 목표가 살아 있나?"(아니오 → 남은 상품으로 새 FillBasket). 2번 탭에 평소 Phody 락 해제 메모. 비상정지 해제 뒤 PAUSED 팔 처리는 미정으로 표시
+- IFP_다이어그램 v2.7: 0. 상태표에 central 운영 단계 표(CONNECTING · SYNCING · RUNNING, 화면용 LOST), 곁에 central 단계 상태도, 1. 순서도에 central 재시작 메모(주문 접수에 연결). "팔 재개" 7건 → [복구]. contract 1.0대로 팔 멈춤(거리 정지 한도 초과 · 스스로 멈춤 · 락 해제 → PAUSED → [복구])과 담기 실패(인식 오류 · 집기 실패 → FILLING_PAUSE → [담기 재개] · [보충 불가])를 나눔: 1. 순서도 판단 둘로, 4. Phody 전이 · 메모, 6-1-2 메모
+
 ## 2026-11-24
 
 - IFP_다이어그램 v2.6: 비상정지 시나리오(제안 v3, P-01 ~ P-14)를 채택해 넣음 (사용자 결정)
