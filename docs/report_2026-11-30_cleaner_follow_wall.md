@@ -600,3 +600,4 @@ tools/test/test_real_pode.py
 - `extract.py`: `cause.py`의 다리·표본 고르기를 그대로 쓰고, 표본 수가 `cause.c3`와 같은지 함께 낸다.
 - `summarize.py`: 11.6.1 판정 셈. `summary.json`(자세 셋 × 줄·가장자리 × 묶음), `rows_line.csv`(줄 표본마다 한 줄).
 - `run_repro.sh`: 돌린 명령. 빌드와 중간 파일은 WSL `~/gg_build/cleaner_c3`.
+- Codex 검토: 처음 `summarize.py`는 기대 직선 가운데에서 "가장 가까운 지형"이 진열대·칸막이일 때만 R에 넣어, 11.6.1 정의(진열대·칸막이에서 3 cm 안)보다 좁았다. 정의대로 고쳐 다시 셌다. 위 표의 수는 바뀌지 않았다(바뀐 것은 AMCL 자세의 검증 안 한 표본까지 센 참고 수 552 → 554뿐).

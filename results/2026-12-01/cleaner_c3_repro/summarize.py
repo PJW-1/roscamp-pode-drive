@@ -88,8 +88,11 @@ def main():
         row["feature_dist"] = round(fd, 3)
         row["feature_kind"] = ("outer" if feat in ("S", "N", "W", "E") else
                                "stub" if feat.startswith("stub") else "shelf")
-        row["beside_end"] = (row["outer"] and row["hit"] == "outer" and row["feature_kind"] in ("shelf", "stub")
-                             and abs(fd) <= FEAT_TOL)
+        # 11.6.1: 가장 가까운 지형과 상관없이 진열대·칸막이 사각형 어느 하나에서 FEAT_TOL 안
+        import numpy as np
+        mid = np.array([[x + c * mx - s * my, y + s * mx + c * my]])
+        row["shelf_dist"] = round(min(abs(A.rect_gap(mid, r)) for r in A.SHELVES), 3)
+        row["beside_end"] = row["outer"] and row["hit"] == "outer" and row["shelf_dist"] <= FEAT_TOL
 
     res = {"criteria": {"valid_mm": VALID_MM, "outer_tol": OUTER_TOL, "feat_tol": FEAT_TOL, "shelf_tol": SHELF_TOL}}
     for var in ("ctrl", "amcl", "truth"):
@@ -134,7 +137,7 @@ def main():
                 res[f"{var}|{kind}|{batch}"] = d
     (out / "summary.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     cols = ["key", "var", "batch", "run", "leg", "t", "truth_x", "truth_y", "side", "rec_exp", "rep_exp", "n_dirs",
-            "exp_ok", "valid", "outer", "hit", "hit_dist", "feature", "feature_dist", "beside_end",
+            "exp_ok", "valid", "outer", "hit", "hit_dist", "feature", "feature_dist", "shelf_dist", "beside_end",
             "cand_ends_dir", "cand_all_dirs", "cand_parallel_ends"]
     with open(out / "rows_line.csv", "w", newline="") as f:
         w = csv.DictWriter(f, cols, extrasaction="ignore")
