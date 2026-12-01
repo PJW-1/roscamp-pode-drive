@@ -199,7 +199,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 6. **DBeaver 연결:**
    - **DB가 있는 그 PC에서 (한 줄):** 새 연결 PostgreSQL, Host `127.0.0.1`, Port `55432`, Database `postgres`, Username `postgres`, Password는 비밀번호 파일 내용. 이전과 같은 비밀번호 입력 방식입니다.
    - **다른 PC에서 (새 방식이라 설명):** 포트가 `127.0.0.1`에만 열려 다른 PC에서는 이전처럼 바로 붙지 않습니다. DBeaver의 SSH 터널을 씁니다.
-     - 준비: DB PC에 SSH 서버가 켜져 있어야 합니다(`sudo systemctl enable --now ssh`). 이 PC(개발 PC)는 2026-12-01 확인 당시 `ssh`가 꺼져 있었습니다.
+     - 준비: DB PC에 SSH 서버가 켜져 있어야 합니다(`sudo systemctl enable --now ssh`, 확인 `systemctl is-active ssh`). 이 PC는 2026-12-01 사용자가 켜서 22번 포트로 접속됩니다.
      - 연결 설정의 SSH 탭: Use SSH Tunnel 체크, Host = DB PC의 IP, Port 22, User = DB PC의 리눅스 계정, 인증은 비밀번호 또는 키
      - Main 탭: Host `127.0.0.1`(DB PC 쪽에서 본 주소), Port `55432`, 나머지는 위와 같음
      - "Test Connection"으로 확인합니다. 화면 이름은 DBeaver 버전마다 조금 다를 수 있다고 적습니다.
@@ -214,8 +214,17 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 
 - [ ] **Step 1: 문서 쓰기.** Task 1 · 2의 실제 명령 · 출력을 복사해 씁니다. 비밀번호 값은 예시로도 쓰지 않습니다(`<비밀번호>`).
 - [ ] **Step 2: 따라 해 보기.** 새 셸에서 문서 4절의 명령을 차례로 붙여 넣어 `1`이 나오는지 봅니다. 5절의 변경 순서도 한 번 해 보고, 끝나면 `setup_db`와 시험이 다시 통과하는지 확인합니다. DBeaver 화면 단계는 이 세션에서 확인할 수 없으므로, PR 설명에 "사용자 확인 필요"라고 적습니다.
-- [ ] **Step 3: 링크 · 안내판.** README · 개발 규칙 링크와 `CLAUDE.md` · `AGENTS.md`의 같은 줄을 넣습니다.
-- [ ] **Step 4: 커밋.** `git add design/db/DB_접속_안내.md design/db/README.md docs/개발_규칙.md CLAUDE.md AGENTS.md`, 메시지 `docs(db): DB 접속 안내 — .pgpass · 계정 준비 · 비밀번호 변경 · DBeaver (G 1단계)`
+- [ ] **Step 3: 검토자 의견 받기 (사용자 요청 2026-12-01).** 새 에이전트 두 명에게 문서와 Task 1 · 2의 스크립트 · 코드만 주고 따로 읽게 합니다(파일은 읽기만).
+  - **검토자 1 (초급 개발자 관점):** PostgreSQL · 리눅스 권한을 처음 다루는 사람이 순서대로 따라 할 수 있는지 봅니다. 모르는 용어, 빠진 단계, 결과를 확인할 수 없는 단계, 다른 PC DBeaver 절에서 막힐 곳을 적습니다.
+  - **검토자 2 (정확성 관점):** 문서의 명령 · 경로 · 파일 권한 · 섹션 이름 · 환경 변수가 실제 스크립트 · 코드와 같은지 봅니다. 비밀번호 변경 순서가 실제로 맞는지(tmpfs, `--force-recreate`, `setup_db`)와 비밀번호가 새는 안내가 없는지도 봅니다.
+  - 각 의견은 "위치 · 문제 · 고칠 안"으로 받습니다.
+- [ ] **Step 4: 의견 반영과 기록.**
+  - 의견마다 반영 · 반영 안 함(까닭)을 정해 문서를 고칩니다.
+  - 문서 끝 "검토 의견 확인" 절에 날짜, 검토자 관점, 의견 요약, 처리 결과를 표로 남깁니다(로드맵의 검토 의견 절과 같은 모양).
+  - 문서가 다룰 범위를 바꾸는 의견(예: 개인 계정 절차를 지금 넣자)은 반영하지 않고, 사용자에게 물을 것으로 PR 설명에 적습니다.
+  - 고친 명령은 Step 2처럼 다시 따라 해 봅니다.
+- [ ] **Step 5: 링크 · 안내판.** README · 개발 규칙 링크와 `CLAUDE.md` · `AGENTS.md`의 같은 줄을 넣습니다.
+- [ ] **Step 6: 커밋.** `git add design/db/DB_접속_안내.md design/db/README.md docs/개발_규칙.md CLAUDE.md AGENTS.md`, 메시지 `docs(db): DB 접속 안내 — .pgpass · 계정 준비 · 비밀번호 변경 · DBeaver (G 1단계)`
 
 ### Task 5: gitleaks 설정과 커밋 전 검사 (G1)
 
