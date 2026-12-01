@@ -188,15 +188,17 @@ void FollowPathRL::configure(
       vision_ = VisionTracker(frame, parse_vision_stamp_mode(mode), delay);
       vision_wrong_frame_ = 0;
       vision_malformed_ = 0;
+      vision_bad_stamp_ = 0;
     }
     vision_sub_ = node->create_subscription<vision_msgs::msg::Detection3DArray>(
       vision_topic_, rclcpp::SensorDataQoS(),
       [this](vision_msgs::msg::Detection3DArray::SharedPtr msg) {
-        const double receipt = clock_->now().seconds();
+        const int64_t receipt = clock_->now().nanoseconds();
         std::lock_guard<std::mutex> lock(vision_mutex_);
         const VisionMsgResult r = vision_.receive(*msg, receipt);
         vision_wrong_frame_ += r == VisionMsgResult::wrong_frame ? 1 : 0;
         vision_malformed_ += r == VisionMsgResult::malformed ? 1 : 0;
+        vision_bad_stamp_ += r == VisionMsgResult::bad_stamp ? 1 : 0;
       });
     char delay_note[64] = "";
     if (mode == "receipt") {
@@ -451,7 +453,7 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
       HeldTarget seen{};
       if (spec_.has_block("vision")) {
         std::lock_guard<std::mutex> lock(vision_mutex_);
-        seen = vision_.held(now.seconds());
+        seen = vision_.held(now.nanoseconds());
       }
       vision_note = seen;
       const auto extra = memory_.blocks(sectors, speed_cap_, seen);
@@ -515,23 +517,35 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
     if (spec_.has_block("vision")) {
       int wrong_frame = 0;
       int malformed = 0;
+      int bad_stamp = 0;
+      std::string frame;
       {
         std::lock_guard<std::mutex> lock(vision_mutex_);
         wrong_frame = vision_wrong_frame_;
         malformed = vision_malformed_;
+        bad_stamp = vision_bad_stamp_;
         vision_wrong_frame_ = 0;
         vision_malformed_ = 0;
+        vision_bad_stamp_ = 0;
+        frame = vision_.frame();
       }
-      char buf[160];
+      char buf[192];
       std::snprintf(
         buf, sizeof(buf), " | vision has %d dist %.2f m bearing %.2f rad age %.2f s, dropped "
-        "wrong frame %d malformed %d", vision_note.has ? 1 : 0, vision_note.distance_m,
-        vision_note.bearing_rad, vision_note.age_s, wrong_frame, malformed);
+        "wrong frame %d malformed %d future stamp %d", vision_note.has ? 1 : 0,
+        vision_note.distance_m, vision_note.bearing_rad, vision_note.age_s, wrong_frame, malformed,
+        bad_stamp);
       vision_text = buf;
       if (wrong_frame > 0) {
         RCLCPP_ERROR(
           logger_, "FollowPathRL %s: %d vision message(s) on %s were not in frame %s and were "
-          "ignored", name_.c_str(), wrong_frame, vision_topic_.c_str(), vision_.frame().c_str());
+          "ignored", name_.c_str(), wrong_frame, vision_topic_.c_str(), frame.c_str());
+      }
+      if (bad_stamp > 0) {
+        RCLCPP_ERROR(
+          logger_, "FollowPathRL %s: %d vision target(s) on %s had a header stamp ahead of the "
+          "time received (another clock?) and were ignored", name_.c_str(), bad_stamp,
+          vision_topic_.c_str());
       }
     }
     RCLCPP_INFO(

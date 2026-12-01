@@ -37,6 +37,11 @@ HeldTarget held_of(const YAML::Node & c)
   return t;
 }
 
+int64_t ns(double s)
+{
+  return static_cast<int64_t>(std::llround(s * 1e9));
+}
+
 builtin_interfaces::msg::Time stamp(double s)
 {
   builtin_interfaces::msg::Time t;
@@ -133,16 +138,16 @@ TEST(VisionAdapter, ParametersAreChecked)
 TEST(VisionAdapter, NothingReceivedHasNoTarget)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  EXPECT_FALSE(v.held(10.0).has);
-  EXPECT_EQ(pode_rl_controller::vision_block(v.held(10.0)), kZero);
+  EXPECT_FALSE(v.held(ns(10.0)).has);
+  EXPECT_EQ(pode_rl_controller::vision_block(v.held(ns(10.0))), kZero);
 }
 
 TEST(VisionAdapter, TargetSetsKindDistanceBearingAndReceiptAge)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
   // header stamp는 receipt 방식에서 쓰지 않는다
-  EXPECT_EQ(v.receive(msg("person", 0.6, 0.8, 3.0), 10.0), VisionMsgResult::target);
-  const HeldTarget t = v.held(10.1);
+  EXPECT_EQ(v.receive(msg("person", 0.6, 0.8, 3.0), ns(10.0)), VisionMsgResult::target);
+  const HeldTarget t = v.held(ns(10.1));
   EXPECT_TRUE(t.has);
   EXPECT_EQ(t.kind, VisionKind::person);
   EXPECT_DOUBLE_EQ(t.distance_m, 1.0);
@@ -153,36 +158,77 @@ TEST(VisionAdapter, TargetSetsKindDistanceBearingAndReceiptAge)
 TEST(VisionAdapter, BearingIsLeftPositive)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  v.receive(msg("cart", 0.0, -0.5), 1.0);
-  EXPECT_DOUBLE_EQ(v.held(1.0).bearing_rad, -M_PI / 2);
-  EXPECT_EQ(v.held(1.0).kind, VisionKind::cart);
-  v.receive(msg("amr_pode", -1.0, 0.0), 1.0);
-  EXPECT_DOUBLE_EQ(v.held(1.0).bearing_rad, M_PI);
-  EXPECT_EQ(v.held(1.0).kind, VisionKind::robot);
+  v.receive(msg("cart", 0.0, -0.5), ns(1.0));
+  EXPECT_DOUBLE_EQ(v.held(ns(1.0)).bearing_rad, -M_PI / 2);
+  EXPECT_EQ(v.held(ns(1.0)).kind, VisionKind::cart);
+  v.receive(msg("amr_pode", -1.0, 0.0), ns(1.0));
+  EXPECT_DOUBLE_EQ(v.held(ns(1.0)).bearing_rad, M_PI);
+  EXPECT_EQ(v.held(ns(1.0)).kind, VisionKind::robot);
 }
 
 TEST(VisionAdapter, HeaderModeAgesFromTheStamp)
 {
   VisionTracker v("base_link", VisionStampMode::header, 0.2);
-  v.receive(msg("person", 1.0, 0.0, 9.75), 10.0);
-  EXPECT_NEAR(v.held(10.0).age_s, 0.25, 1e-9);
-  EXPECT_NEAR(v.held(10.25).age_s, 0.5, 1e-9);
+  v.receive(msg("person", 1.0, 0.0, 9.75), ns(10.0));
+  EXPECT_NEAR(v.held(ns(10.0)).age_s, 0.25, 1e-9);
+  EXPECT_NEAR(v.held(ns(10.25)).age_s, 0.5, 1e-9);
 }
 
-TEST(VisionAdapter, AStampAheadOfNowReadsAgeZero)
+// 다른 시계로 찍힌 미래 stamp는 나이가 줄지 않아 만료되지 않으므로 받지 않는다
+TEST(VisionAdapter, HeaderStampAheadOfReceiptIsRejected)
 {
   VisionTracker v("base_link", VisionStampMode::header, 0.2);
-  v.receive(msg("person", 1.0, 0.0, 10.3), 10.0);
-  EXPECT_DOUBLE_EQ(v.held(10.0).age_s, 0.0);
+  EXPECT_EQ(v.receive(msg("person", 1.0, 0.0, 10.3), ns(10.0)), VisionMsgResult::bad_stamp);
+  EXPECT_FALSE(v.held(ns(10.0)).has);
+  v.receive(msg("cart", 0.5, 0.0, 9.9), ns(10.0));
+  EXPECT_EQ(v.receive(msg("person", 1.0, 0.0, 1e6), ns(10.0)), VisionMsgResult::bad_stamp);
+  const HeldTarget t = v.held(ns(10.0));
+  EXPECT_EQ(t.kind, VisionKind::cart);
+  EXPECT_NEAR(t.age_s, 0.1, 1e-9);
+  // stamp가 받은 시각과 같으면 받는다
+  EXPECT_EQ(v.receive(msg("person", 1.0, 0.0, 10.5), ns(10.5)), VisionMsgResult::target);
+  // 받은 뒤 0.5 s가 지나면 만료된다
+  EXPECT_EQ(pode_rl_controller::vision_block(v.held(ns(11.01))), kZero);
+}
+
+// 주기가 시각을 먼저 읽고 그 뒤에 메시지가 들어오면 지금 < 받은 시각이다. 경과는 0으로 본다
+TEST(VisionAdapter, NowBeforeReceiptCountsAsNoTimePassed)
+{
+  VisionTracker r("base_link", VisionStampMode::receipt, 0.2);
+  r.receive(msg("person", 1.0, 0.0), ns(10.004));
+  EXPECT_DOUBLE_EQ(r.held(ns(10.0)).age_s, 0.2);
+  VisionTracker h("base_link", VisionStampMode::header, 0.2);
+  h.receive(msg("person", 1.0, 0.0, 10.002), ns(10.004));
+  EXPECT_DOUBLE_EQ(h.held(ns(10.0)).age_s, 0.0);
+}
+
+// 실제 시각(약 1.7e9 s)에서도 나이 0.5 s는 유효하다(초를 double로 빼면 1e-7 s 단위로 어긋난다)
+TEST(VisionAdapter, TheHalfSecondLimitHoldsAtWallClockTimes)
+{
+  const int64_t t0 = 1700000000LL * 1000000000LL;
+  VisionTracker r("base_link", VisionStampMode::receipt, 0.2);
+  for (int64_t i = 0; i < 1000; ++i) {
+    const int64_t at = t0 + i * 1000000;
+    r.receive(msg("person", 1.0, 0.0), at);
+    ASSERT_FLOAT_EQ(pode_rl_controller::vision_block(r.held(at + 300000000))[0], 1.0f) << i;
+    ASSERT_EQ(pode_rl_controller::vision_block(r.held(at + 300000001)), kZero) << i;
+  }
+  VisionTracker h("base_link", VisionStampMode::header, 0.2);
+  Detection3DArray m = msg("person", 1.0, 0.0);
+  m.header.stamp.sec = 1700000000;
+  m.header.stamp.nanosec = 100000000;
+  h.receive(m, t0 + 100000000);
+  EXPECT_FLOAT_EQ(pode_rl_controller::vision_block(h.held(t0 + 600000000))[0], 1.0f);
+  EXPECT_EQ(pode_rl_controller::vision_block(h.held(t0 + 600000001)), kZero);
 }
 
 TEST(VisionAdapter, NoneDropsTheTarget)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  v.receive(msg("person", 1.0, 0.0), 10.0);
-  EXPECT_EQ(v.receive(empty_msg(), 10.05), VisionMsgResult::none);
-  EXPECT_FALSE(v.held(10.05).has);
-  EXPECT_EQ(pode_rl_controller::vision_block(v.held(10.05)), kZero);
+  v.receive(msg("person", 1.0, 0.0), ns(10.0));
+  EXPECT_EQ(v.receive(empty_msg(), ns(10.05)), VisionMsgResult::none);
+  EXPECT_FALSE(v.held(ns(10.05)).has);
+  EXPECT_EQ(pode_rl_controller::vision_block(v.held(ns(10.05))), kZero);
 }
 
 TEST(VisionAdapter, UnknownAndCameraLostKeepTheTargetAndItAges)
@@ -190,50 +236,50 @@ TEST(VisionAdapter, UnknownAndCameraLostKeepTheTargetAndItAges)
   for (const char * id : {"unknown", "camera_lost"}) {
     // 고정 지연 0.25 s: 경계의 나이가 이진수로 정확히 0.5가 되게 고른 값
     VisionTracker v("base_link", VisionStampMode::receipt, 0.25);
-    v.receive(msg("cart", 0.5, 0.0), 10.0);
-    EXPECT_EQ(v.receive(msg(id, 0.0, 0.0), 10.125), VisionMsgResult::kept) << id;
-    const HeldTarget t = v.held(10.125);
+    v.receive(msg("cart", 0.5, 0.0), ns(10.0));
+    EXPECT_EQ(v.receive(msg(id, 0.0, 0.0), ns(10.125)), VisionMsgResult::kept) << id;
+    const HeldTarget t = v.held(ns(10.125));
     EXPECT_TRUE(t.has) << id;
     EXPECT_EQ(t.kind, VisionKind::cart) << id;
     EXPECT_DOUBLE_EQ(t.distance_m, 0.5) << id;
     EXPECT_DOUBLE_EQ(t.age_s, 0.375) << id;
     // 받은 뒤 0.25 s = 나이 0.5 s는 아직 유효, 그 뒤는 8칸 모두 0
-    EXPECT_FLOAT_EQ(pode_rl_controller::vision_block(v.held(10.25))[0], 1.0f) << id;
-    EXPECT_FLOAT_EQ(pode_rl_controller::vision_block(v.held(10.25))[7], 1.0f) << id;
-    EXPECT_EQ(pode_rl_controller::vision_block(v.held(10.26)), kZero) << id;
+    EXPECT_FLOAT_EQ(pode_rl_controller::vision_block(v.held(ns(10.25)))[0], 1.0f) << id;
+    EXPECT_FLOAT_EQ(pode_rl_controller::vision_block(v.held(ns(10.25)))[7], 1.0f) << id;
+    EXPECT_EQ(pode_rl_controller::vision_block(v.held(ns(10.26))), kZero) << id;
   }
 }
 
 TEST(VisionAdapter, AnotherFrameIsIgnored)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  v.receive(msg("cart", 0.5, 0.0), 10.0);
-  EXPECT_EQ(v.receive(msg("person", 1.0, 1.0, 0.0, "camera_link"), 10.1),
+  v.receive(msg("cart", 0.5, 0.0), ns(10.0));
+  EXPECT_EQ(v.receive(msg("person", 1.0, 1.0, 0.0, "camera_link"), ns(10.1)),
     VisionMsgResult::wrong_frame);
-  EXPECT_EQ(v.receive(empty_msg("pode1/base_link"), 10.1), VisionMsgResult::wrong_frame);
-  EXPECT_EQ(v.receive(empty_msg(""), 10.1), VisionMsgResult::wrong_frame);
-  const HeldTarget t = v.held(10.1);
+  EXPECT_EQ(v.receive(empty_msg("pode1/base_link"), ns(10.1)), VisionMsgResult::wrong_frame);
+  EXPECT_EQ(v.receive(empty_msg(""), ns(10.1)), VisionMsgResult::wrong_frame);
+  const HeldTarget t = v.held(ns(10.1));
   EXPECT_TRUE(t.has);
   EXPECT_EQ(t.kind, VisionKind::cart);
   EXPECT_NEAR(t.age_s, 0.3, 1e-9);
   VisionTracker none_yet("base_link", VisionStampMode::receipt, 0.2);
-  none_yet.receive(msg("person", 1.0, 0.0, 0.0, "map"), 1.0);
-  EXPECT_FALSE(none_yet.held(1.0).has);
+  none_yet.receive(msg("person", 1.0, 0.0, 0.0, "map"), ns(1.0));
+  EXPECT_FALSE(none_yet.held(ns(1.0)).has);
 }
 
 TEST(VisionAdapter, MalformedMessagesAreIgnored)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  v.receive(msg("cart", 0.5, 0.0), 10.0);
+  v.receive(msg("cart", 0.5, 0.0), ns(10.0));
   Detection3DArray no_result = msg("person", 1.0, 0.0);
   no_result.detections[0].results.clear();
-  EXPECT_EQ(v.receive(no_result, 10.1), VisionMsgResult::malformed);
-  EXPECT_EQ(v.receive(msg("dog", 1.0, 0.0), 10.1), VisionMsgResult::malformed);
-  EXPECT_EQ(v.receive(msg("person", std::nan(""), 0.0), 10.1), VisionMsgResult::malformed);
+  EXPECT_EQ(v.receive(no_result, ns(10.1)), VisionMsgResult::malformed);
+  EXPECT_EQ(v.receive(msg("dog", 1.0, 0.0), ns(10.1)), VisionMsgResult::malformed);
+  EXPECT_EQ(v.receive(msg("person", std::nan(""), 0.0), ns(10.1)), VisionMsgResult::malformed);
   EXPECT_EQ(
-    v.receive(msg("person", 1.0, std::numeric_limits<double>::infinity()), 10.1),
+    v.receive(msg("person", 1.0, std::numeric_limits<double>::infinity()), ns(10.1)),
     VisionMsgResult::malformed);
-  const HeldTarget t = v.held(10.1);
+  const HeldTarget t = v.held(ns(10.1));
   EXPECT_TRUE(t.has);
   EXPECT_EQ(t.kind, VisionKind::cart);
 }
@@ -241,23 +287,23 @@ TEST(VisionAdapter, MalformedMessagesAreIgnored)
 TEST(VisionAdapter, ClearForgetsTheTarget)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  v.receive(msg("cart", 0.5, 0.0), 10.0);
+  v.receive(msg("cart", 0.5, 0.0), ns(10.0));
   v.clear();
-  EXPECT_FALSE(v.held(10.0).has);
+  EXPECT_FALSE(v.held(ns(10.0)).has);
 }
 
 // ---- 붙잡은 목표 -> 관측의 V 칸: 있음, 없음(NONE), 만료 ----
 TEST(VisionAdapter, TrackerToBlockEndToEnd)
 {
   VisionTracker v("base_link", VisionStampMode::receipt, 0.2);
-  v.receive(msg("person", 0.4, 0.0), 10.0);
-  const std::vector<float> have = pode_rl_controller::vision_block(v.held(10.1));
+  v.receive(msg("person", 0.4, 0.0), ns(10.0));
+  const std::vector<float> have = pode_rl_controller::vision_block(v.held(ns(10.1)));
   const std::vector<float> want{1.0f, 1.0f, 0.0f, 0.0f, 0.2f, 0.0f, 1.0f, 0.6f};
   ASSERT_EQ(have.size(), want.size());
   for (size_t i = 0; i < want.size(); ++i) {
     EXPECT_NEAR(have[i], want[i], 1e-6) << i;
   }
-  EXPECT_EQ(pode_rl_controller::vision_block(v.held(10.35)), kZero);
-  v.receive(empty_msg(), 10.36);
-  EXPECT_EQ(pode_rl_controller::vision_block(v.held(10.36)), kZero);
+  EXPECT_EQ(pode_rl_controller::vision_block(v.held(ns(10.35))), kZero);
+  v.receive(empty_msg(), ns(10.36));
+  EXPECT_EQ(pode_rl_controller::vision_block(v.held(ns(10.36))), kZero);
 }

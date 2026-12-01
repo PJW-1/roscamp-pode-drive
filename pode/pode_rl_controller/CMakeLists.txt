@@ -61,9 +61,8 @@ if(BUILD_TESTING)
   set(parity_policies store_arena_4b store_arena_c store_arena_acd store_arena_acd2
     store_arena_acd3 store_arena_demohist store_arena_std store_arena_demohist2
     store_arena_demohistsym)
-  # 비전 정책은 정책 폴더와 사례 폴더가 들어온 뒤에만 등록한다
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/policies/store_arena_vision_widened" AND
-    EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/store_arena_vision_widened")
+  # 비전 정책은 정책 폴더가 들어온 뒤에만 등록한다(사례 폴더가 없으면 다른 정책처럼 시험이 실패한다)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/policies/store_arena_vision_widened")
     list(APPEND parity_policies store_arena_vision_widened)
   endif()
   foreach(policy ${parity_policies})

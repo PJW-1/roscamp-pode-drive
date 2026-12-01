@@ -31,8 +31,12 @@ subscribes to the target topic; any other policy runs as before. The held target
 message: empty `detections` drops it, `class_id` `unknown` or `camera_lost` keeps it and only its age grows.
 A message whose `header.frame_id` is not `vision_frame`, or that is malformed (no result, another
 `class_id`, a non-finite position), is ignored like `unknown` (the target is kept and ages), counted in the
-periodic log, and a wrong frame logs an ERROR there. The target is not reset with the episode memory (it
-describes the world, not the episode); cleanup forgets it. An age below 0 (a stamp ahead of now) reads 0.
+periodic log, and a wrong frame logs an ERROR there. In `header` mode a target whose stamp is ahead of
+the time it was received (a stamp from another clock would never expire) is ignored the same way and
+logged as an ERROR. Times are kept in integer nanoseconds of the node clock so the 0.5 s limit holds at
+wall-clock times; a control step that read its time just before a message arrived counts no time passed.
+The target is not reset with the episode memory (it describes the world, not the episode); cleanup
+forgets it.
 
 | parameter | default | meaning |
 |---|---|---|
@@ -181,8 +185,8 @@ To drive another policy in the sim, pass its overrides file: `nav_overrides:=<sh
 runs `store_arena_acd3` under both RL controller names. A new policy needs its folder here (spec + onnx), its
 fixtures under `test/fixtures/<name>`, its name in the parity list in `CMakeLists.txt`, and, to be selectable in the
 sim, a `follow_path_rl_<suffix>.yaml` that differs from `follow_path_rl.yaml` only in `policy`.
-`store_arena_vision_widened` is added to the parity list only once both its policy and fixture folders
-exist. For a policy with a vision block every case in its `obs_cases.json` needs a `vision` key
+`store_arena_vision_widened` is added to the parity list only once its policy folder exists (then a
+missing fixture folder fails its parity test like any other policy's). For a policy with a vision block every case in its `obs_cases.json` needs a `vision` key
 (`has_target`, `kind`, `distance_m`, `bearing_rad`, `age_s`, as in `vision_cases.json`); a case without it
 fails the test.
 

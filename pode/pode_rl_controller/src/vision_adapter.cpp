@@ -39,7 +39,7 @@ VisionTracker::VisionTracker(
 }
 
 VisionMsgResult VisionTracker::receive(
-  const vision_msgs::msg::Detection3DArray & msg, double receipt_s)
+  const vision_msgs::msg::Detection3DArray & msg, int64_t receipt_ns)
 {
   if (msg.header.frame_id != frame_) {
     return VisionMsgResult::wrong_frame;
@@ -62,19 +62,25 @@ VisionMsgResult VisionTracker::receive(
   if (!vision_kind(id, kind) || !std::isfinite(x) || !std::isfinite(y)) {
     return VisionMsgResult::malformed;
   }
+  int64_t time_ns = receipt_ns;
+  if (mode_ == VisionStampMode::header) {
+    time_ns = static_cast<int64_t>(msg.header.stamp.sec) * 1000000000LL +
+      static_cast<int64_t>(msg.header.stamp.nanosec);
+    if (time_ns > receipt_ns) {
+      return VisionMsgResult::bad_stamp;
+    }
+  }
   target_ = HeldTarget{true, kind, std::hypot(x, y), std::atan2(y, x), 0.0};
-  time_s_ = mode_ == VisionStampMode::receipt ? receipt_s :
-    msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9;
+  time_ns_ = time_ns;
   return VisionMsgResult::target;
 }
 
-HeldTarget VisionTracker::held(double now_s) const
+HeldTarget VisionTracker::held(int64_t now_ns) const
 {
   HeldTarget t = target_;
   if (t.has) {
-    const double age = mode_ == VisionStampMode::receipt ?
-      (now_s - time_s_) + fixed_delay_s_ : now_s - time_s_;
-    t.age_s = std::max(age, 0.0);
+    const double passed = static_cast<double>(std::max<int64_t>(now_ns - time_ns_, 0)) * 1e-9;
+    t.age_s = mode_ == VisionStampMode::receipt ? passed + fixed_delay_s_ : passed;
   }
   return t;
 }
