@@ -229,6 +229,32 @@ class StoreArenaEnv(GoalReachEnv):
         shelf_rects = [(b.x0, b.y0, b.x1, b.y1) for b in self.boxes if b.kind == "shelf"]
         self.mover_openings = ms.find_openings(shelf_rects, self.routes_bounds).to(dev)
         self.last_ep_cross = torch.zeros(n, 2, dtype=torch.bool, device=dev)
+        # 로봇에 맞춘 건넘 S+ (mover_splus_prob): 경로별 자리, env 별 켬 / 출발 거리 d / 아직 기다림
+        if a.mover_splus_only and (a.mover_splus_prob != 1.0 or a.robot_scenario or a.ghost_pairs):
+            raise ValueError("mover_splus_only needs mover_splus_prob=1, no robot_scenario, no ghost")
+        if a.mover_splus_only and not ms.kind_on(a, ms.MOVERS[0]):
+            raise ValueError("mover_splus_only needs the person in mover_kinds")
+        self.splus = None
+        if a.mover_splus_prob > 0:
+            sizes = torch.tensor(r.obstacle_sizes, **f32)
+            half = 0.5 * sizes[None, :, None]
+            rects = torch.cat(
+                (
+                    self.static_rects.expand(r.count, -1, -1),
+                    torch.cat((self.r_obstacle - half, self.r_obstacle + half), -1),
+                ),
+                1,
+            )
+            self.splus = ms.splus_routes(
+                self.r_path, self.r_cum, self.r_npts, self.mover_openings, rects,
+                tuple(float(v) for v in self.routes_bounds), self.r_start, self.r_goal,
+                ms.MOVERS[0].radius, a,
+            )
+            print(f"[ARENA] S+ routes {int(self.splus['ok'].sum())} of {r.count}")
+        self.splus_on = torch.zeros(n, dtype=torch.bool, device=dev)
+        self.splus_wait = torch.zeros(n, dtype=torch.bool, device=dev)
+        self.splus_d = torch.zeros(n, **f32)
+        self._new_splus_d = None
         self.mover_park = torch.tensor([mover_park_xy(i) for i in range(len(ms.MOVERS))], **f32)
         self.mover_t = torch.zeros(len(ms.MOVERS), n, **f32)  # mover 별 시계
         self.mover_held = torch.zeros(len(ms.MOVERS), n, dtype=torch.bool, device=dev)  # 대기 중
@@ -392,6 +418,18 @@ class StoreArenaEnv(GoalReachEnv):
             yaw = torch.where(ho, ho_yaw, yaw)
             self._new_handover = ho
             self._new_w0 = torch.where(ho, w0, 0.0)
+        self._new_splus_d = None
+        if self.arena.mover_splus_only:  # x_cross: d 를 먼저 뽑고 틈 앞 경로가 d 이상인 경로를 고름
+            lo, hi = ms.SPLUS_TRIGGER_M
+            d = lo + torch.rand(n, device=self.device) * (hi - lo)
+            self._new_route = ms.splus_pick(
+                self.splus["ok"], self.splus["s_gap"], d, torch.rand(n, device=self.device)
+            )
+            self._new_splus_d = d
+            yaw = arena.path_heading(self.r_path[self._new_route])
+            self._new_corner = torch.zeros_like(self._new_corner)
+            self._new_handover = torch.zeros_like(self._new_handover)
+            self._new_w0 = torch.zeros_like(self._new_w0)
         self._new_scen = torch.full((n,), -1, dtype=torch.long, device=self.device)
         self._new_gkind = torch.full((n,), -1, dtype=torch.long, device=self.device)
         self._new_gprio = torch.zeros(n, dtype=torch.bool, device=self.device)
@@ -523,6 +561,8 @@ class StoreArenaEnv(GoalReachEnv):
         elif a.mover_noyield_prob > 0:  # 아니면 난수를 안 뽑아 4b/4c 와 같게 유지
             noyield = torch.rand(len(env_ids), device=self.device) < a.mover_noyield_prob
             self.mover_yield[:, env_ids] = torch.where(noyield, 0.0, a.mover_yield_m)
+        if self.splus is not None:
+            self._apply_splus(env_ids, r)
         self._write_movers(env_ids)
         self.mover_gap[env_ids] = self.mover_gaps(self.start_xy[env_ids], env_ids)  # t = 0
         self._sample_robots(env_ids, r)
@@ -829,6 +869,39 @@ class StoreArenaEnv(GoalReachEnv):
                 for k, v in new.items():
                     legs[k][ids] = v
 
+    def _apply_splus(self, env_ids, r) -> None:
+        """S+ 에피소드의 사람 구간: 틈 중심에서 경로 통로 너머로, 시계 0 에서 출발 직전, 양보 없음.
+        x_cross (mover_splus_only) 는 모든 에피소드, 아니면 S+ 경로의 mover_splus_prob 비율."""
+        a, dev, n_ = self.arena, self.device, len(env_ids)
+        sp = self.splus
+        if self._new_splus_d is not None:
+            d = self._new_splus_d
+            on = torch.ones(n_, dtype=torch.bool, device=dev)
+        else:
+            lo, hi = ms.SPLUS_TRIGGER_M
+            d = lo + torch.rand(n_, device=dev) * (hi - lo)
+            on = torch.rand(n_, device=dev) < a.mover_splus_prob
+            on &= sp["ok"][r] & (sp["s_gap"][r] >= d) & ms.kind_on(a, ms.MOVERS[0])
+        legs = self.mover_legs[0]  # 사람
+        speed = ms.splus_speed(n_, lambda m: torch.rand(m, device=dev))
+        pa, pb = sp["a"][r], sp["b"][r]
+        phase = ms.splus_phase(pa, pb, speed, legs["pause"][env_ids])
+        for key, v in (("a", pa), ("b", pb)):
+            legs[key][env_ids] = torch.where(on[:, None], v, legs[key][env_ids])
+        for key, v in (("speed", speed), ("phase", phase)):
+            legs[key][env_ids] = torch.where(on, v, legs[key][env_ids])
+        for key in ("active", "cross", "cross_path"):
+            legs[key][env_ids] = legs[key][env_ids] | on
+        self.mover_yield[0, env_ids] = torch.where(on, 0.0, self.mover_yield[0, env_ids])
+        self.splus_on[env_ids] = on
+        self.splus_wait[env_ids] = on
+        self.splus_d[env_ids] = d
+
+    def splus_remaining(self) -> torch.Tensor:
+        """(n,) 로봇의 경로상 진행점에서 S+ 틈 점까지 남은 호장 (S+ 아니면 의미 없음)."""
+        rows = torch.arange(self.num_envs, device=self.device)
+        return self.splus["s_gap"][self.route] - self.r_cum[self.route, self.prog[rows]]
+
     def mover_state(self, ids=None):
         """mover 별 위치, yaw, 속도, 활성 (env 프레임)."""
         ids = slice(None) if ids is None else ids
@@ -902,6 +975,10 @@ class StoreArenaEnv(GoalReachEnv):
                     self.mover_wait[i],
                     self.arena.mover_wait_s * self.wait_scale(),
                 )
+                if i == 0 and self.splus is not None:  # S+ 사람은 로봇이 d 안에 올 때까지 틈에서 기다림
+                    t, self.splus_wait = ms.splus_clock(
+                        t, self.splus_wait, self.splus_remaining(), self.splus_d
+                    )
                 self.mover_held[i] = t == self.mover_t[i]
                 self.mover_t[i] = t
             all_ids = torch.arange(self.num_envs, device=self.device)

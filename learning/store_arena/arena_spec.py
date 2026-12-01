@@ -96,6 +96,12 @@ class ArenaSpec:
     mover_cross_prob: float = 0.0
     # 나오는 mover ("" = 모두, 쉼표 목록 예 "person" = 그것만): 난수 순서는 그대로 두고 나머지를 끔
     mover_kinds: str = ""
+    # 로봇에 맞춘 건넘 S+ (mover_spec.splus_*): 경로가 틈 옆 통로를 지나는 에피소드의 이 비율에서 사람이
+    # 틈에 서 있다가 로봇의 경로상 남은 거리가 U(0.4, 1.0) m 가 되면 U(0.05, 0.12) m/s 로 통로를 건넘
+    # (양보하지 않음). 0 이면 뽑지 않음
+    mover_splus_prob: float = 0.0
+    # 1: 평가 칸 x_cross, S+ 를 쓸 수 있는 경로만 고르고 모든 에피소드가 S+ (mover_splus_prob 1 필요)
+    mover_splus_only: int = 0
     # ---- 벽 스침: 0 이면 끔. 접촉력 임계값이 못 잡는 mm 단위 스침을 막는다 ----
     # 우리 로봇 몸체 (base_link 기준)
     footprint_x: tuple[float, float] = (-0.0745, 0.0387)

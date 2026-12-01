@@ -322,6 +322,83 @@ def _segments_cross(a, b, p, q):
     return (side(a, b, p) * side(a, b, q) < 0) & (side(p, q, a) * side(p, q, b) < 0)
 
 
+# ---- 로봇에 맞춘 건넘 S+ (mover_splus_prob): 로봇이 틈까지 경로상 d 남았을 때 사람이 틈에서 통로를 건넘 ----
+SPLUS_TRIGGER_M = (0.4, 1.0)  # d 균등 범위 [m]
+SPLUS_SPEED_MPS = (0.05, 0.12)  # 사람 속도 균등 범위
+
+
+def splus_routes(path, cum, npts, openings, rects, bounds, start, goal, r: float, spec) -> dict:
+    """경로별 S+ 자리 (R,): ok, s_gap, k_gap, a, b.
+
+    경로가 틈 폭 [g0, g1] 안에서 틈 옆 통로를 지나고 틈 띠는 지나지 않으면 후보다. 그 통로 안 경로점
+    가운데 틈 중심선에 가장 가까운 점이 k_gap, 그 호장이 s_gap 이다. a 는 틈 중심 (띠 가운데),
+    b 는 경로가 지나는 통로의 먼 쪽 면에서 r + 2 * LEG_CHECK_MARGIN_M 떨어진 점이다.
+    구간 a-b 가 leg_valid (박스 포함 rects (R, B, 4)) 를 통과해야 ok. 틈이 여럿이면 s_gap 이 작은 것."""
+    n, dev = path.shape[0], path.device
+    on = torch.arange(path.shape[1], device=dev)[None] < npts[:, None]
+    out = {
+        "ok": torch.zeros(n, dtype=torch.bool, device=dev),
+        "s_gap": torch.full((n,), float("inf"), device=dev),
+        "k_gap": torch.zeros(n, dtype=torch.long, device=dev),
+        "a": torch.zeros(n, 2, device=dev),
+        "b": torch.zeros(n, 2, device=dev),
+    }
+    e = r + 2 * LEG_CHECK_MARGIN_M
+    for o in openings.tolist():
+        axis, g0, g1, far_lo, b0, b1, far_hi = o
+        u, v = (path[..., 0], path[..., 1]) if axis == 0 else (path[..., 1], path[..., 0])
+        inu = on & (u >= g0) & (u <= g1)
+        through = (inu & (v >= b0) & (v <= b1)).any(-1)
+        zone = inu & (((v > b1) & (v < far_hi)) | ((v < b0) & (v > far_lo)))
+        uc = 0.5 * (g0 + g1)
+        k = torch.where(zone, (u - uc).abs(), torch.full_like(u, float("inf"))).argmin(-1)
+        rows = torch.arange(n, device=dev)
+        vk = v[rows, k]
+        far = torch.where(vk > b1, torch.full_like(vk, far_hi - e), torch.full_like(vk, far_lo + e))
+        ua = torch.full_like(vk, uc)
+        va = torch.full_like(vk, 0.5 * (b0 + b1))
+        a = torch.stack((ua, va), -1) if axis == 0 else torch.stack((va, ua), -1)
+        b = torch.stack((ua, far), -1) if axis == 0 else torch.stack((far, ua), -1)
+        ok = zone.any(-1) & ~through
+        ok &= leg_valid(a[:, None], b[:, None], rects, bounds, path, npts, start, goal, r, spec)[:, 0]
+        s = cum[rows, k]
+        better = ok & (s < out["s_gap"])
+        out["ok"] |= better
+        out["s_gap"] = torch.where(better, s, out["s_gap"])
+        out["k_gap"] = torch.where(better, k, out["k_gap"])
+        out["a"] = torch.where(better[:, None], a, out["a"])
+        out["b"] = torch.where(better[:, None], b, out["b"])
+    return out
+
+
+def splus_pick(ok, s_gap, d, u) -> torch.Tensor:
+    """(n,) 경로: ok 이고 s_gap >= d 인 경로 가운데 [0, 1) 값 u 로 고르게 고름. 없으면 ValueError."""
+    elig = ok[None] & (s_gap[None] >= d[:, None])  # (n, R)
+    count = elig.sum(-1)
+    if bool((count == 0).any()):
+        raise ValueError(f"S+: no route has {float(d.max()):.2f} m of path before the gap")
+    k = (u * count).long().clamp(max=count - 1)
+    return (elig.cumsum(-1) > k[:, None]).float().argmax(-1)
+
+
+def splus_speed(n: int, rand) -> torch.Tensor:
+    lo, hi = SPLUS_SPEED_MPS
+    return lo + rand(n) * (hi - lo)
+
+
+def splus_phase(a, b, speed, pause) -> torch.Tensor:
+    """mover_pose 의 시작 위상: 시계 0 에서 a 를 막 떠나려는 자리 (a 의 정지가 끝난 때)."""
+    t_leg = (b - a).norm(dim=-1).clamp(min=1e-9) / speed.clamp(min=1e-9)
+    return pause / (2 * (t_leg + pause))
+
+
+def splus_clock(t, wait, remaining, d):
+    """S+ 사람 시계: 기다리는 env 는 로봇의 경로상 남은 거리가 d 이하가 되면 출발하고, 아니면 시계 0.
+    t 는 이번 스텝에 옮긴 시계, 반환 (t, 아직 기다림)."""
+    wait = wait & (remaining > d)
+    return torch.where(wait, torch.zeros_like(t), t), wait
+
+
 def kind_on(spec, shape: MoverShape) -> bool:
     """mover_kinds ("" = 모두, 쉼표 목록 = 그 mover 만) 에 shape 가 드는지."""
     names = [s.strip() for s in spec.mover_kinds.split(",") if s.strip()]
