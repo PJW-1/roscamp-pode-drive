@@ -120,6 +120,12 @@ class ArenaSpec:
     block_m: float = 0.0
     w_block: float = 0.0
     block_v_mps: float = 0.02
+    # 사람 항 (계획 3-2 R2, social_reward.person_terms): 0 이면 끔. 시뮬 참값 클래스를 쓴다
+    # 사람 충돌 (충돌 순간 가장 가까운 것이 사람) 의 충돌 벌점을 w_collision 대신 이 값으로
+    w_person_collision: float = 0.0
+    # 사람 근접: 몸체-사람 간격이 person_near_m 미만이면 스텝당 w_person_near * (1 - 간격 / person_near_m)
+    person_near_m: float = 0.0
+    w_person_near: float = 0.0
     # 시작 노드가 벽/선반 면에서 corner_start_m 이내인 경로로 시작하는 에피소드 비율
     # 로봇은 경로 반대쪽(± corner_yaw_jitter rad)을 봄
     corner_start_prob: float = 0.25

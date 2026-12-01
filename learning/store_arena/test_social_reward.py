@@ -103,3 +103,36 @@ def test_terms_do_not_see_episode_outcomes():
         names = set(inspect.signature(fn).parameters)
         assert not names & {"success", "collided", "terminal", "done"}
     assert dataclasses.is_dataclass(A.ARENA)
+
+
+# ---- 사람 충돌 · 사람 근접 (계획 3-2 R2): 참값 클래스, 기본값이면 꺼짐 ----
+def test_person_terms_are_off_by_default():
+    a = A.ARENA
+    assert a.w_person_collision == 0.0 and a.person_near_m == 0.0 and a.w_person_near == 0.0
+    hit = torch.tensor([True, False])
+    assert S.person_terms(hit, torch.tensor([0.0, 0.05]), -10.0, a) == {}
+
+
+def r2():
+    _, arena = A.split_overrides(["w_person_collision=-300", "person_near_m=0.10", "w_person_near=-2.0"])
+    return dataclasses.replace(A.ARENA, **arena)
+
+
+def test_person_collision_replaces_the_collision_penalty():
+    hit = torch.tensor([True, False, False])
+    t = S.person_terms(hit, torch.full((3,), INF), -100.0, r2())
+    # 충돌 항 (w_collision, 모든 충돌) 과 더해 사람 충돌은 모두 -300
+    assert (t["person_collision"] + torch.tensor([-100.0, -100.0, 0.0])).tolist() == [-300.0, -100.0, 0.0]
+
+
+def test_person_near_penalty_is_linear_inside_ten_centimetres():
+    gap = torch.tensor([0.0, 0.05, 0.10, 0.2, INF, -0.01])
+    t = S.person_terms(torch.zeros(6, dtype=torch.bool), gap, -100.0, r2())
+    assert t["person_near"].tolist() == pytest.approx([-2.0, -1.0, 0.0, 0.0, 0.0, -2.2])
+
+
+def test_person_hit_needs_a_collision_nearest_a_mover_that_is_the_person():
+    collided = torch.tensor([True, True, True, False])
+    mover_nearest = torch.tensor([True, True, False, True])
+    gaps = torch.tensor([[0.0, 0.3], [0.3, 0.0], [0.0, 0.3], [0.0, 0.3]])  # (사람, 카트)
+    assert S.person_hit(collided, mover_nearest, gaps).tolist() == [True, False, False, False]

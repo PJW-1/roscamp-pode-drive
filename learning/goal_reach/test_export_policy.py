@@ -126,3 +126,71 @@ def test_a_resume_from_a_mid_chunk_checkpoint_counts_only_up_to_it(tmp_path):
     _write(c2, "run.json", {"max_iterations": 100, "seed": 1, "resume": str(c1 / "model_150.pt")})
     out = ep.run_provenance(str(c2 / "model_249.pt"), 249)
     assert out["iterations_this_run"] == 151 + 100 and out["parent_checkpoint"] == ""
+
+
+# ---- 비전 블록 V: policy_spec 항목과 obs_cases 의 "vision" 키 (C++ parity 가 읽음) ----
+def vision_spec():
+    return ts.make_spec(dict(prev_action_obs=1, lidar_frames=3, speed_cap_obs=1,
+                             speed_cap_range=(0.08, 0.16), vision_obs=1))
+
+
+def test_vision_block_has_its_spec_entry():
+    out = ep.make_spec({}, GOAL, vision_spec())
+    assert out["format"] == 3
+    assert out["obs_blocks"] == ["prev_action", "lidar_history", "speed_cap", "vision"]
+    assert out["vision"] == {
+        "dim": 8,
+        "names": list(ts.VISION_NAMES),
+        "kinds": ["person", "cart", "amr_pode"],
+        "dist_scale_m": 2.0,
+        "max_age_s": 0.5,
+    }
+    assert out["obs_layout"][-8:] == list(ts.VISION_NAMES)
+    assert len(out["obs_layout"]) == out["obs_dim"] == 116 + 8
+
+
+def test_obs_cases_carry_the_vision_input_and_its_expected_entries():
+    import numpy as np
+    import torch
+
+    spec = vision_spec()
+    cases = ep.obs_cases(np.random.default_rng(7), spec)
+    keys = {"has_target", "kind", "distance_m", "bearing_rad", "age_s"}
+    seen = set()
+    for c in cases:
+        v = c["vision"]
+        assert set(v) == keys
+        kind = ts.VISION_KINDS.index(v["kind"]) if v["kind"] is not None else 0
+        want = ts.vision_block(
+            torch.tensor([v["has_target"]]), torch.tensor([kind]),
+            torch.tensor([v["distance_m"]], dtype=torch.float64),
+            torch.tensor([v["bearing_rad"]], dtype=torch.float64),
+            torch.tensor([v["age_s"]], dtype=torch.float64),
+        )[0]
+        assert c["obs"][-8:] == pytest.approx(want.tolist(), abs=1e-6)
+        assert len(c["obs"]) == ts.obs_dim(spec)
+        if not v["has_target"]:
+            seen.add("none")
+        elif v["age_s"] > ts.VISION_MAX_AGE_S:
+            seen.add("expired")
+        else:
+            seen.add("target")
+            assert c["obs"][-8] == 1.0
+    assert seen == {"target", "none", "expired"}
+
+
+def test_obs_cases_without_vision_have_no_vision_key():
+    import numpy as np
+
+    spec = ts.make_spec(dict(prev_action_obs=1, lidar_frames=3))
+    assert all("vision" not in c for c in ep.obs_cases(np.random.default_rng(7), spec))
+
+
+def test_inference_obs_fills_the_vision_columns():
+    import numpy as np
+
+    spec = vision_spec()
+    obs = ep.inference_obs(np.random.default_rng(7), 32, spec)
+    assert obs.shape == (32, ts.obs_dim(spec))
+    v = obs[:-4, -8:]
+    assert set(np.unique(v[:, 0])) <= {0.0, 1.0} and (v[:, 0] == 1.0).any() and (v[:, 0] == 0.0).any()

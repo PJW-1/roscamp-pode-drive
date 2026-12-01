@@ -6,7 +6,8 @@
 
 Isaac 불필요:
   python learning/store_arena/widen_checkpoint.py <model.pt> <out.pt> --set prev_action_obs=1 ...
-이미 넓힌 배치로 학습한 체크포인트에 라이다 이력만 더할 때는 --add_lidar_history (전체 배치를 --set 으로 준다).
+이미 넓힌 배치로 학습한 체크포인트에 라이다 이력만 더할 때는 --add_lidar_history, 비전 블록만 더할 때는
+--add_vision (둘 다 전체 배치를 --set 으로 준다).
 """
 
 import argparse
@@ -102,9 +103,31 @@ def add_lidar_history(ck: dict, spec) -> dict:
     return out
 
 
+def vision_stats() -> tuple[torch.Tensor, torch.Tensor]:
+    """비전 블록 V 8칸의 정규화 통계: 평균 0, 분산 1 (첫 층 가중치가 0 이라 값은 출력에 안 들어감)."""
+    return torch.zeros(ts.VISION_DIM), torch.ones(ts.VISION_DIM)
+
+
+def add_vision(ck: dict, spec) -> dict:
+    """vision 블록 없이 학습한 ck 에 비전 블록 V 를 더함 (계획 6-4).
+    actor 입력 끝, critic 특권 항목 앞에 첫 층 가중치 0 으로 넣어 두 출력이 그대로."""
+    if not spec.vision_obs:
+        raise ValueError("spec has no vision block")
+    base = dataclasses.replace(spec, vision_obs=0)
+    at = ts.obs_dim(base)
+    actor, critic = ck["actor_state_dict"], ck["critic_state_dict"]
+    if actor["mlp.0.weight"].shape[1] != at:
+        raise ValueError(f"checkpoint actor takes {actor['mlp.0.weight'].shape[1]}, not {at}")
+    m, v = vision_stats()
+    out = {k: x for k, x in ck.items() if k != "optimizer_state_dict"}
+    out["actor_state_dict"] = insert_state(actor, at, m, v)
+    out["critic_state_dict"] = insert_state(critic, at, m, v)
+    return out
+
+
 def block_stats(sd: dict, spec) -> tuple[torch.Tensor, torch.Tensor]:
     """spec 의 선택 actor 블록 (intent 제외) 정규화 평균·분산: 따라 하는 기본 항목 값, 속도 상한은
-    speed_cap_range 균등."""
+    speed_cap_range 균등, 비전은 평균 0 · 분산 1."""
     mean, var = sd["obs_normalizer._mean"][0], sd["obs_normalizer._var"][0]
     lid = slice(0, ts.OBS_LIDAR)
     ms, vs = [], []
@@ -120,6 +143,10 @@ def block_stats(sd: dict, spec) -> tuple[torch.Tensor, torch.Tensor]:
         vs.append(mean.new_tensor([max((hi - lo) ** 2 / 12, 1e-4)]))
     if spec.intent_robots:
         raise ValueError("widening for the intent block is not supported")
+    if spec.vision_obs:
+        vm, vv = vision_stats()
+        ms.append(vm.to(mean.dtype))
+        vs.append(vv.to(var.dtype))
     if not ms:
         return mean.new_zeros(0), var.new_zeros(0)
     return torch.cat(ms), torch.cat(vs)
@@ -172,12 +199,20 @@ def main():
         help="the checkpoint already has the --set layout with lidar_frames=1 (acd3 and later): "
         "only insert the earlier-frame block",
     )
+    p.add_argument(
+        "--add_vision",
+        action="store_true",
+        help="the checkpoint already has the --set layout without vision_obs (demohistsym and "
+        "later): only insert the vision block",
+    )
     args = p.parse_args()
-    if args.add_intent and args.add_lidar_history:
-        raise SystemExit("--add_intent and --add_lidar_history cannot be combined")
+    if args.add_intent + args.add_lidar_history + args.add_vision > 1:
+        raise SystemExit("--add_intent, --add_lidar_history and --add_vision cannot be combined")
     spec = ts.make_spec(ts.parse_overrides(args.set))
     ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
-    if args.add_intent:
+    if args.add_vision:
+        out = add_vision(ck, spec)
+    elif args.add_intent:
         out = add_intent(ck, spec)
     elif args.add_lidar_history:
         out = add_lidar_history(ck, spec)

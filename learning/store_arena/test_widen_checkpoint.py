@@ -2,6 +2,7 @@
 
 import dataclasses
 import os
+import subprocess
 import sys
 
 import pytest
@@ -192,3 +193,102 @@ def test_adding_lidar_history_refuses_a_checkpoint_of_another_layout():
         wc.add_lidar_history(fake_checkpoint(), spec)  # 기본 배치(41칸)는 직전 행동·속도 상한 칸이 없다
     with pytest.raises(ValueError, match="no lidar history"):
         wc.add_lidar_history(fake_checkpoint(), ts.SPEC)
+
+
+# ---- 비전 블록 V (계획 6-4): actor 끝, critic 특권 항목 앞 ----
+DEMOHISTSYM = os.path.join(HERE, "checkpoints", "store_arena_demohistsym", "model_2044.pt")
+RECIPE = {
+    "prev_action_obs": 1,
+    "lidar_frames": 3,
+    "speed_cap_obs": 1,
+    "speed_cap_range": (0.08, 0.16),
+    "critic_privileged": 1,
+}
+
+
+def trained_recipe_checkpoint():
+    spec0 = dataclasses.replace(ts.SPEC, **RECIPE)
+    ck = wc.widen_checkpoint(fake_checkpoint(), spec0, wc.N_MOVERS + 2)
+    g0 = torch.Generator().manual_seed(5)
+    for key in ("actor_state_dict", "critic_state_dict"):  # 학습됨: 모든 열이 0 아님
+        w = ck[key]["mlp.0.weight"]
+        ck[key]["mlp.0.weight"] = torch.randn(w.shape, generator=g0) * 0.3
+    return ck, spec0
+
+
+def check_vision_keeps_outputs(ck: dict, spec0):
+    spec = dataclasses.replace(spec0, vision_obs=1)
+    new = wc.add_vision(ck, spec)
+    at, a_dim = ts.obs_dim(spec0), ts.obs_dim(spec)
+    n_priv = ck["critic_state_dict"]["mlp.0.weight"].shape[1] - at
+    assert a_dim - at == ts.VISION_DIM == 8
+    assert new["actor_state_dict"]["mlp.0.weight"].shape[1] == a_dim
+    assert new["critic_state_dict"]["mlp.0.weight"].shape[1] == a_dim + n_priv
+    assert "optimizer_state_dict" not in new
+    for key in ("actor_state_dict", "critic_state_dict"):
+        sd = new[key]
+        assert torch.equal(sd["mlp.0.weight"][:, at:a_dim], torch.zeros_like(sd["mlp.0.weight"][:, at:a_dim]))
+        assert torch.equal(sd["obs_normalizer._mean"][0, at:a_dim], torch.zeros(8))
+        assert torch.equal(sd["obs_normalizer._var"][0, at:a_dim], torch.ones(8))
+        assert torch.equal(sd["obs_normalizer._std"][0, at:a_dim], torch.ones(8))
+    g = torch.Generator().manual_seed(2)
+    x = torch.rand(2048, a_dim + n_priv, generator=g, dtype=torch.float64) * 4 - 2
+    keep = torch.cat((torch.arange(at), torch.arange(a_dim, a_dim + n_priv)))
+    old_a = forward(ck["actor_state_dict"], x[:, :at])
+    old_c = forward(ck["critic_state_dict"], x[:, keep])
+    assert torch.equal(forward(new["actor_state_dict"], x[:, :a_dim]), old_a)
+    assert torch.equal(forward(new["critic_state_dict"], x), old_c)
+    # V 입력을 바꿔도 행동이 같다 (실제 V 값 범위와 그 밖)
+    for v in (torch.zeros(8), torch.ones(8), torch.tensor([1, 0, 1, 0, 0.3, -0.5, 0.8, 0.9]) * 7):
+        y = x.clone()
+        y[:, at:a_dim] = v.double()
+        assert torch.equal(forward(new["actor_state_dict"], y[:, :a_dim]), old_a)
+    return new
+
+
+def test_adding_vision_to_a_recipe_checkpoint_keeps_the_outputs():
+    check_vision_keeps_outputs(*trained_recipe_checkpoint())
+
+
+def test_adding_vision_to_demohistsym_keeps_the_actions():
+    ck = torch.load(DEMOHISTSYM, map_location="cpu", weights_only=False)
+    spec0 = dataclasses.replace(ts.SPEC, **RECIPE)
+    assert ck["actor_state_dict"]["mlp.0.weight"].shape[1] == ts.obs_dim(spec0) == 116
+    new = check_vision_keeps_outputs(ck, spec0)
+    assert new["critic_state_dict"]["mlp.0.weight"].shape[1] == 124 + 20
+
+
+def test_adding_vision_refuses_a_checkpoint_of_another_layout():
+    spec = dataclasses.replace(ts.SPEC, **RECIPE, vision_obs=1)
+    with pytest.raises(ValueError, match="takes 41"):
+        wc.add_vision(fake_checkpoint(), spec)
+    with pytest.raises(ValueError, match="no vision"):
+        wc.add_vision(fake_checkpoint(), ts.SPEC)
+
+
+def test_full_widening_gives_vision_the_neutral_stats():
+    """기본 41칸에서 한 번에 넓힐 때도 V 칸은 평균 0, 분산 1 이고 출력이 그대로."""
+    over = dict(RECIPE, vision_obs=1)
+    check_same_outputs(fake_checkpoint(), over)
+    spec = dataclasses.replace(ts.SPEC, **over)
+    sd = wc.widen_checkpoint(fake_checkpoint(), spec, wc.N_MOVERS + 2)["actor_state_dict"]
+    a_dim = ts.obs_dim(spec)
+    assert torch.equal(sd["obs_normalizer._mean"][0, a_dim - 8 : a_dim], torch.zeros(8))
+    assert torch.equal(sd["obs_normalizer._var"][0, a_dim - 8 : a_dim], torch.ones(8))
+
+
+def test_the_command_line_adds_vision(tmp_path):
+    ck, _ = trained_recipe_checkpoint()
+    src, out = tmp_path / "in.pt", tmp_path / "out.pt"
+    torch.save(ck, src)
+    sets = ["prev_action_obs=1", "lidar_frames=3", "speed_cap_obs=1", "speed_cap_range=0.08,0.16",
+            "critic_privileged=1", "vision_obs=1"]
+    args = [sys.executable, os.path.join(HERE, "widen_checkpoint.py"), str(src), str(out), "--add_vision"]
+    for s in sets:
+        args += ["--set", s]
+    subprocess.run(args, check=True, capture_output=True)
+    new = torch.load(out, map_location="cpu", weights_only=False)
+    assert new["actor_state_dict"]["mlp.0.weight"].shape[1] == 124
+    assert new["widened_spec"]["vision_obs"] == 1
+    bad = subprocess.run(args[:-12] + ["--add_vision", "--add_intent"] + args[-12:], capture_output=True)
+    assert bad.returncode != 0

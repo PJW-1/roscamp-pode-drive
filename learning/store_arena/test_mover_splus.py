@@ -139,3 +139,24 @@ def test_person_waits_in_the_gap_until_the_robot_is_d_away_then_crosses(site_rou
     # 출발할 때 남은 거리는 d 이하이고 직전 스텝에는 d 보다 컸음
     assert torch.all(started_at <= d + 1e-6)
     assert torch.all(started_at > d - 0.12 * DT - 1e-6)
+
+
+# ---- 학습 섞기 (D단계 기준 문서 3절): 쓸 수 있는 에피소드의 정확히 prob 비율, d 는 [0.4, min(1, s_gap)] ----
+def test_mix_turns_on_the_given_share_of_usable_episodes_only():
+    n = 40000
+    g = torch.Generator().manual_seed(0)
+    ok = torch.rand(n, generator=g) < 0.6
+    s_gap = torch.rand(n, generator=g) * 2.0  # 0~2 m: 일부는 0.4 m 보다 짧음
+    on, d = M.splus_mix(ok, s_gap, torch.rand(n, generator=g), torch.rand(n, generator=g), 0.3)
+    usable = ok & (s_gap >= M.SPLUS_TRIGGER_M[0])
+    assert not (on & ~usable).any()
+    assert on[usable].float().mean().item() == pytest.approx(0.3, abs=0.01)
+    assert (d[on] >= 0.4 - 1e-6).all() and (d[on] <= torch.clamp(s_gap[on], max=1.0) + 1e-6).all()
+    long_gap = on & (s_gap >= 1.0)  # 틈 앞 경로가 1 m 이상이면 d 는 U(0.4, 1.0) 그대로
+    assert d[long_gap].mean().item() == pytest.approx(0.7, abs=0.01)
+
+
+def test_mix_off_turns_nothing_on():
+    n = 100
+    on, _ = M.splus_mix(torch.ones(n, dtype=torch.bool), torch.ones(n), torch.rand(n), torch.rand(n), 0.0)
+    assert not on.any()

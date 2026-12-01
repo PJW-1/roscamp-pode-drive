@@ -68,3 +68,22 @@ def block_penalty(
         return out
     stuck = (gap < block_m) & (v_robots < v_still) & (v_ours < v_still)[:, None]
     return torch.where(stuck.any(-1), out + weight, out)
+
+
+def person_hit(collided: torch.Tensor, mover_nearest: torch.Tensor, gaps: torch.Tensor) -> torch.Tensor:
+    """(n,) 사람 충돌: 충돌했고 충돌 순간 가장 가까운 것이 mover 이며, 그 mover 들 가운데 가장 가까운 것이
+    사람 (gaps (n, M) 의 0 번 칸, mover_spec.MOVERS 순서) 이다. 시뮬의 참값 클래스를 쓴다."""
+    return collided & mover_nearest & (gaps.argmin(-1) == 0)
+
+
+def person_terms(hit: torch.Tensor, gap: torch.Tensor, w_collision: float, spec) -> dict:
+    """사람 항 (계획 3-2 R2). 켠 것만 dict 에 넣는다 (기본값이면 빈 dict: 이전과 같은 보상).
+    person_collision: 사람 충돌 hit (n,) 에 (w_person_collision - w_collision), 충돌 항과 합치면
+    w_person_collision. person_near: 몸체-사람 간격 gap (n,) 이 person_near_m 미만이면
+    w_person_near * (1 - gap / person_near_m)."""
+    out = {}
+    if spec.w_person_collision:
+        out["person_collision"] = (spec.w_person_collision - w_collision) * hit.float()
+    if spec.person_near_m > 0 and spec.w_person_near:
+        out["person_near"] = near_dyn_penalty(gap, spec.person_near_m, spec.w_person_near)
+    return out

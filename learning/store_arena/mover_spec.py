@@ -437,3 +437,13 @@ def finish_legs(out, shows, ctx, shape, spec, rand, candidates: int, openings) -
     if not kind_on(spec, shape):
         out["active"] = torch.zeros_like(out["active"])
     return out
+
+
+def splus_mix(ok, s_gap, u_on, u_d, prob: float):
+    """학습 섞기 (D단계 기준 문서 3절): S+ 를 쓸 수 있는 에피소드 = 경로가 틈 옆을 지나고 (ok) 틈 앞 경로
+    s_gap 이 SPLUS_TRIGGER_M 의 아래 끝 이상. 그 가운데 u_on < prob 인 것을 켜고, 출발 거리 d 는
+    U(0.4, min(1.0, s_gap)) (u_d 로). 반환 (켬 (n,), d (n,))."""
+    lo, hi = SPLUS_TRIGGER_M
+    usable = ok & (s_gap >= lo)
+    top = s_gap.clamp(min=lo, max=hi)
+    return usable & (u_on < prob), lo + u_d * (top - lo)

@@ -27,6 +27,7 @@ BLOCK_VALUES = {
     "intent_robots": (0, 2),
     "intent_priority": (0, 1),
     "intent_points": (3, 2),
+    "vision_obs": (0, 1),
 }
 
 
@@ -60,7 +61,7 @@ def test_table_covers_layout_and_is_an_involution(spec):
     assert torch.equal(sym.mirror_obs(sym.mirror_obs(x, spec), spec), x)
     # 이름으로 본 규칙: 섹터 k <-> 35-k, 옆 방향 항목만 부호 반전
     S = spec.lidar_sectors
-    flipped = {"goal_sin", "w", "prev_w"}
+    flipped = {"goal_sin", "w", "prev_w", "vision_sin"}
     for i, nm in enumerate(names):
         if "sector_" in nm:
             head, k = nm.rsplit("_", 1)

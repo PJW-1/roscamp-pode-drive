@@ -110,6 +110,9 @@ class TaskSpec:
     # critic_privileged 1: 크리틱(액터 아님)이 움직이는 물체와 스크립트 로봇의 실제 위치, 속도도
     # 받음
     critic_privileged: int = 0
+    # vision_obs 1: 비전 목표 블록 V (8칸, vision_block) 를 intent 뒤에. Isaac 은 잡음 모델
+    # (store_arena/vision_sim.py) 로 채움. docs/rl_vision_detection_format_2026-12-02.md 3절
+    vision_obs: int = 0
     # ---- 충돌: COLLISION_BODIES 의 최대 접촉력이 이를 넘으면 종료 ----
     collision_force: float = 1.0  # N; 로봇 무게 15 N, 벽 밀기 5-11 N
     # ---- 보상 가중치 (20 Hz 스텝당) ----
@@ -161,6 +164,7 @@ OVERRIDABLE = (
     "speed_cap_obs",
     "speed_cap_range",
     "critic_privileged",
+    "vision_obs",
     "w_action_rate",
     "w_w_flip",
     "flip_deadband",
@@ -235,6 +239,49 @@ OBS_LIDAR = SPEC.lidar_sectors
 
 BASE_DIM = OBS_LIDAR + 3 + 2  # 라이다 섹터, 목표 (거리, sin, cos), (v, w): ppo_k 배치
 
+# ---- 비전 목표 블록 V (docs/rl_vision_detection_format_2026-12-02.md 3절) ----
+VISION_KINDS = ("person", "cart", "amr_pode")  # one-hot 순서 (amr_pode = 로봇)
+VISION_NAMES = (
+    "vision_has",
+    "vision_person",
+    "vision_cart",
+    "vision_robot",
+    "vision_dist",
+    "vision_sin",
+    "vision_cos",
+    "vision_age",
+)
+VISION_DIM = len(VISION_NAMES)
+VISION_DIST_SCALE_M = 2.0
+VISION_MAX_AGE_S = 0.5
+
+
+def vision_block(
+    has: torch.Tensor,
+    kind: torch.Tensor,
+    dist: torch.Tensor,
+    bearing: torch.Tensor,
+    age: torch.Tensor,
+) -> torch.Tensor:
+    """붙잡은 목표 (N,) 들을 V 블록 (N, 8) 로: [있음, 사람, 카트, 로봇, 거리 / 2 m ([0, 1]),
+    sin(방위), cos(방위), 나이 / 0.5 s]. kind 는 VISION_KINDS 번호, 방위는 왼쪽 +.
+    목표가 없거나 나이가 VISION_MAX_AGE_S 보다 크면 (같으면 유효) 8칸 모두 0."""
+    dt = dist.dtype if dist.is_floating_point() else torch.float32
+    valid = (has.bool() & (age <= VISION_MAX_AGE_S)).to(dt)[:, None]
+    onehot = torch.nn.functional.one_hot(kind.long().clamp(0, 2), len(VISION_KINDS)).to(dt)
+    out = torch.cat(
+        (
+            torch.ones_like(dist)[:, None],
+            onehot,
+            (dist / VISION_DIST_SCALE_M).clamp(0.0, 1.0)[:, None],
+            torch.sin(bearing)[:, None],
+            torch.cos(bearing)[:, None],
+            (age / VISION_MAX_AGE_S)[:, None],
+        ),
+        -1,
+    )
+    return out * valid
+
 
 def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
     """기본 항목 뒤에 있는 선택 블록 이름 (정해진 순서)."""
@@ -247,12 +294,14 @@ def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
         out.append("speed_cap")
     if spec.intent_robots:
         out.append("intent")
+    if spec.vision_obs:
+        out.append("vision")
     return out
 
 
 def obs_dim(spec: TaskSpec = SPEC) -> int:
     """기본 항목, 이어서 prev_action (2), lidar_history (섹터 x (frames - 1)), speed_cap (1),
-    intent 로봇마다 마스크, 우선순위 플래그(선택), 경로점."""
+    intent 로봇마다 마스크, 우선순위 플래그(선택), 경로점, vision (8)."""
     per = 1 + int(spec.intent_priority > 0) + 2 * spec.intent_points
     return (
         BASE_DIM
@@ -260,6 +309,7 @@ def obs_dim(spec: TaskSpec = SPEC) -> int:
         + spec.lidar_sectors * max(spec.lidar_frames - 1, 0)
         + int(spec.speed_cap_obs > 0)
         + spec.intent_robots * per
+        + VISION_DIM * int(spec.vision_obs > 0)
     )
 
 
@@ -279,6 +329,8 @@ def obs_names(spec: TaskSpec = SPEC) -> list[str]:
             names.append(f"robot{r}_priority")
         for k in range(spec.intent_points):
             names += [f"robot{r}_p{k + 1}_x", f"robot{r}_p{k + 1}_y"]
+    if spec.vision_obs:
+        names += list(VISION_NAMES)
     return names
 
 
@@ -820,6 +872,7 @@ def build_observation(
     prev_target: torch.Tensor | None = None,
     lidar_history: torch.Tensor | None = None,
     speed_cap: torch.Tensor | None = None,
+    vision: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """관측 벡터, 각 항목 대략 [-1, 1]:
     [라이다 섹터 / lidar_obs_max (36), 목표 거리 / goal_obs_max, sin, cos, v / v_max, w / w_max],
@@ -827,7 +880,8 @@ def build_observation(
     없는 로봇과 intent 없는 env 는 모두 0.
     선택 블록(obs_blocks)은 (v, w) 와 intent 사이: prev_target (N, 2) m/s·rad/s, lidar_history
     (N, frames - 1, sectors) 현재 섹터와 같은 배율·최신 먼저, speed_cap (N,) m/s.
-    입력이 없으면 각각 0, 현재 프레임, v_max 로 채움."""
+    입력이 없으면 각각 0, 현재 프레임, v_max 로 채움.
+    vision_obs 면 intent 뒤에 vision (N, 8) (vision_block 결과), 없으면 0."""
     lid = lidar_sectors(lidar_ranges, spec) / spec.lidar_obs_max
     g = torch.stack(
         (
@@ -863,6 +917,8 @@ def build_observation(
             prio = torch.zeros_like(m) if intent_priority is None else intent_priority.float()
             head.append((prio[:, : spec.intent_robots] * m)[..., None])
         parts.append(torch.cat((*head, p), -1).flatten(1))
+    if spec.vision_obs:
+        parts.append(lid.new_zeros(n, VISION_DIM) if vision is None else vision.to(lid.dtype))
     return torch.cat(parts, dim=-1)
 
 
