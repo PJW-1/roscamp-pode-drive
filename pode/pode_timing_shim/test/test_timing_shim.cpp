@@ -416,8 +416,9 @@ TEST_F(TimingShimTest, NoPublishWhenInactive)
   ASSERT_TRUE(listener.waitFor([this]() {call();}));
   shim_->deactivate();
   listener.count = 0;
+  const auto before = shim_->totalSummary().n;
   EXPECT_FALSE(listener.waitFor([this]() {call();}, 0.5));
-  EXPECT_GT(shim_->totalSummary().n, 0u);  // 재기는 계속
+  EXPECT_GT(shim_->totalSummary().n, before);  // 비활성 동안의 호출도 잰다
 }
 
 TEST(Configure, MissingTimedControllerThrows)

@@ -147,6 +147,13 @@ def test_only_truncated_lines_is_no_data(tmp_path, capsys):
     assert "incomplete" in out and "RESULT PASS" not in out
 
 
+def test_line_cut_right_after_name_is_incomplete(tmp_path):
+    log = write(tmp_path, [total(400, 12.6, 22.0, 40.0), f"{HEAD}timing Other: "])
+    _, incomplete, no_data = tr.summarize_logs([log.read_text().splitlines()])
+    assert incomplete == {"Other": 1} and no_data == ["Other"]
+    assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
+
+
 def test_zero_call_total_is_no_data(tmp_path):
     log = write(tmp_path, [total(0, 0.0, 0.0, 0.0)])
     assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
@@ -239,3 +246,35 @@ def test_bag_compute_ms_topic(tmp_path):
     s = tr.summarize_samples("t", samples["/FollowPathMPPI/compute_ms"], 50.0)
     assert (s.n, s.p50, s.p95, s.max, s.over_slow) == (21, 11.0, 20.0, 70.0, 1)
     assert s.exact
+
+
+def _bag(path, topics):
+    """{토픽: [값]}로 mcap bag을 쓴다(빈 목록이면 토픽만)."""
+    rosbag2_py = pytest.importorskip("rosbag2_py")
+    from rclpy.serialization import serialize_message
+    from std_msgs.msg import Float32
+
+    writer = rosbag2_py.SequentialWriter()
+    writer.open(rosbag2_py.StorageOptions(uri=str(path), storage_id="mcap"),
+                rosbag2_py.ConverterOptions("", ""))
+    for i, topic in enumerate(topics):
+        writer.create_topic(rosbag2_py.TopicMetadata(
+            id=i, name=topic, type="std_msgs/msg/Float32", serialization_format="cdr"))
+    for topic, values in topics.items():
+        for k, v in enumerate(values):
+            writer.write(topic, serialize_message(Float32(data=v)), (k + 1) * 50_000_000)
+    del writer
+    return path
+
+
+def test_empty_bag_topic_is_no_data(tmp_path):
+    uri = _bag(tmp_path / "bag", {"/FollowPath/compute_ms": [1.0, 2.0],
+                                  "/FollowPathMPPI/compute_ms": []})
+    assert tr.main(["--bag", str(uri), "--max-p95", "25"]) == 2
+    assert tr.main(["--bag", str(uri), "--controller", "FollowPath", "--max-p95", "25"]) == 0
+
+
+def test_bag_data_clears_log_no_data(tmp_path):
+    log = write(tmp_path, [f"{HEAD}timing_total FollowPathMPPI: n=100"])
+    uri = _bag(tmp_path / "bag", {"/FollowPathMPPI/compute_ms": [1.0, 2.0]})
+    assert tr.main(["--log", str(log), "--bag", str(uri), "--max-p95", "25"]) == 0
