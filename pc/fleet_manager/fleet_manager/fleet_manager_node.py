@@ -777,6 +777,7 @@ class FleetManagerNode(Node):
         self._pending.pop(send.key, None)
         now = self._now()
         epoch = 0
+        reason = ""
         try:
             response = future.result()
             if send.kind == HELLO:
@@ -784,20 +785,21 @@ class FleetManagerNode(Node):
             elif send.kind == TRIP:
                 accepted = adapters.report_trip_accepted(response)
             else:
-                accepted = adapters.report_accepted(response)
+                accepted, reason = adapters.report_answer(response)
         except Exception as exc:
             self.get_logger().warning(f"{send.kind} report {send.key} got no reply: {exc}")
             self._reports.answer(send.key, now, None)
             return
         first = self._reports.epoch is None  # 처음 epoch를 받은 때만 INFO 한 줄
-        refused = self._reports.answer(send.key, now, accepted, epoch)
+        refused = self._reports.answer(send.key, now, accepted, epoch, reason)
         if first and self._reports.epoch is not None:
             self.get_logger().info(
                 f"bridge epoch {self._reports.epoch} (boot_id {self._fleet_boot_id})")
         if refused is not None:
             self._dispatch(EventOut("ERROR", "ORDER_REPORT_REFUSED",
-                                    f"{refused.order_id} {refused.status} refused by central, "
-                                    "nobody will work or report it now", refused.robot), now)
+                                    f"{refused.order_id} {refused.status} refused by central "
+                                    f"(reason={reason}), nobody will work or report it now",
+                                    refused.robot), now)
 
     def _publish_snapshots(self, now: float) -> None:
         zones = self.core.zones_view()
