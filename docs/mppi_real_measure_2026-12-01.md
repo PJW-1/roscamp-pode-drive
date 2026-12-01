@@ -24,7 +24,7 @@
 
 1. Pi에 MPPI 패키지를 설치한다(사용자나 팀이 한다. 이 작업은 설치하지 않는다):
    `sudo apt install ros-jazzy-nav2-mppi-controller`
-2. `pode/pode_timing_shim`은 이 측정 묶음과 같은 브랜치(`feat/mppi-real-prep-2026-12-01`)에 들어 있다. `deploy.sh` 목록에 있으므로 배포하는 커밋에 이 패키지가 없으면 deploy가 멈춘다. main에 들어오기 전에는 이 브랜치를 배포한다(병합은 사용자가 정한다).
+2. `pode/pode_timing_shim`과 이 측정 묶음은 12-01 main에 병합되었다(`9268313c`). main을 배포하면 된다. `deploy.sh` 목록에 있으므로 배포하는 커밋에 이 패키지가 없으면 deploy가 멈춘다.
 3. 배포와 빌드: PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>`, 로봇에서 `cd ~/nav2fleet_ws && colcon build`.
 4. 설치 확인(로봇, `source ~/nav2fleet_real/env.sh` 뒤):
    - `ros2 pkg prefix nav2_mppi_controller`

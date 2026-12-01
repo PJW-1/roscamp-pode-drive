@@ -1,6 +1,6 @@
 # pode-drive 지금 상태
 
-마지막 갱신: 2026-12-01 (청소 1단계 병합, 2단계 브랜치 결과)
+마지막 갱신: 2026-12-01 (MPPI 실물 측정 준비 병합, 청소 2단계 브랜치 재확인)
 
 이 문서는 `main`에 병합할 때마다 같은 push에서 고친다. 저장소를 처음 읽는 사람이나 AI는 이 문서부터 읽는다.
 대화에만 남은 결과는 기록으로 치지 않는다. 결과 표와 보고서는 병합과 함께 저장소에 들어 있다.
@@ -9,6 +9,7 @@
 
 | 날짜 | 병합한 브랜치 | 보고서 | 결과 폴더 | 한 줄 결론 |
 |---|---|---|---|---|
+| 12-01 | `feat/mppi-real-prep-2026-12-01` | [report_2026-11-27_mppi_light.md](report_2026-11-27_mppi_light.md) (7절), 측정 순서는 [mppi_real_measure_2026-12-01.md](mppi_real_measure_2026-12-01.md) | `results/2026-12-01/mppi_prep_smoke/` | MPPI 단계 1(Gazebo 추가 판)은 하지 않고 잠정 후보 L1을 실물에서 재기로 했다(사용자 결정 12-01). 그 준비를 들였다: 계산 시간을 재는 controller plugin `pode_timing_shim`(RotationShim → TimingShim → MPPI, `<이름>/compute_ms`), `MPPI=1 start.sh`(Nav2 goal의 기본 controller만 FollowPathMPPI L1로 바꾼 측정 판), `cpu_log.py`, `timing_report.py`, deploy가 `pode_timing_shim`을 복사. **기본값은 그대로다:** `mppi_timed` 기본 false라 MPPI 없이 띄우면 controller 목록 · 트리 · 주행은 병합 전과 같다. PC 스모크는 7개 확인 모두 통과(PC compute_ms p95 2.26 ms, Pi 4 값 아님). 병합 트리 `9268313c` 시험은 모두 통과했다(빌드 19 패키지, fleet_core 1909, fake_robots 1251 + ROS 11파일, fleet_gz_sim 656, pode_nav_config 161, tools 434, TimingShim gtest 22, 보고서 7.3절). Pi 4에서는 아직 재지 않았다 |
 | 12-01 | `feat/cleaner-follow-wall-off-2026-12-01`(바탕 `feat/cleaner-follow-wall-2026-11-30` 포함) | [report_2026-11-30_cleaner_follow_wall.md](report_2026-11-30_cleaner_follow_wall.md) ("12-01 1단계: 기본값 끔" 절, Gazebo 두 판은 10절) | `results/2026-11-30/cleaner_fw_gz/` | 청소 로봇의 가장자리 한 바퀴(관제)와 FollowWall controller(청소 로봇에만)를 들였다. **기본값은 끔**이라 주행은 main과 같다: `clean_edge_every: 0`(키 없는 옛 파일도 0), 시뮬 `cleaner_follow_wall:=false`, 실물은 `CLEANER=1 start.sh`일 때만 켠다. 11-30 Gazebo 켬 판은 운반 로봇 pode2가 LOCALIZING에 머물러 운반 비교를 못 했고, 벽 틈은 범위(3 ± 1 cm) 안이지만 목표보다 4~7 mm 벽 쪽이었다. 병합 트리 `fac12b88` 시험은 모두 통과했다(빌드 18 패키지, fleet_core 1909, fake_robots 1251 + ROS 11파일, fleet_gz_sim 656, pode_nav_config 143, tools 386, 보고서 끝 절). 청소 2단계는 브랜치에만 둔다 |
 | 12-01 | `perf/pode-fsm-drive-cpu-2026-11-27` | [report_2026-11-27_pode_fsm_drive_cpu.md](report_2026-11-27_pode_fsm_drive_cpu.md) ("12-01 새벽 남은 측정" 절) | `docs/pode_fsm_cpu_2026-11-27/`, 12-01 측정은 `night_2026-12-01/` | P1(보조 노드) + P2(rclpy 기본 QoS 이벤트 콜백 끔)로 조용한 PC에서 주행 CPU −23 %, 정지 −19 %. 병합 조건 둘을 채웠다: 자세 지연 p12 − main = −2.6 ms(2 SE 13.6 ms 안, 각 12판), 종료 경고 main 1/12 대 p12 0/12. 한계: 판정에 쓴 24판은 자세 유무를 적지 않아, 자세 없이 낸 메시지(지연이 0 가까이로 잡힘)가 섞였는지는 그 판들로 입증하지 못한다. 같은 조건으로 따로 돌린 6판(900개)에서는 0개였다(보고서 끝 절). Pi 4에서는 아직 재지 않았다 |
 | 12-01 | `feat/mppi-light-2026-11-27` + `feat/mppi-light-r2-2026-11-30` | [report_2026-11-27_mppi_light.md](report_2026-11-27_mppi_light.md) (6절이 2차) | `results/2026-11-30/mppi_light/`, `results/2026-11-30/mppi_light_r2/` | 세 장면 규칙을 모두 채운 단계는 없다. 잠정 후보는 L1(500 × 56, 20 Hz). L2는 c_moving에서 두 번 연속 떨어졌다. 판정과 관계없이 기록으로 합쳤다(사용자 결정 12-01) |
@@ -22,19 +23,21 @@
 
 | 브랜치 | 상태 | 병합 조건 |
 |---|---|---|
-| `feat/cleaner-follow-wall-fix-2026-12-01` | 청소 2단계(`816ae729`): FollowWall을 고친 뒤 켜기. 바깥 벽만 보고 dip 끝으로 보정을 줄인다. 판 끝 조건 `end_after_clean_laps`, deploy가 `pode_follow_wall`을 복사한다. 벽 쪽에서 끝난 가장자리 다리를 앞으로 마치게 했다(아래 실물 쪽 주의의 결함 고침). Gazebo 켬 · 끔 짝 3개(`e14aa846`)는 모두 출고 8/8, `CLEAN_STUCK` 0이다. 미리 정한 기준 6개 중 둘을 채우지 못했다: 켬 판 가장자리 틈 2~4 cm 비율 85.6 %(기준 90 %, 끔 판은 40~69 %), 벽에서 먼 줄의 보정 비율 5.48 · 5.15 %(기준 5 %). 그 뒤 고친 `5e6a378f` · `0cc6de96`은 Gazebo로 보지 않았다. 보고서 11절(그 브랜치) | 브랜치에만 둔다(사용자 결정 12-01). 실물 줄자 확인 뒤 사용자가 정한다 |
+| `feat/cleaner-follow-wall-fix-2026-12-01` | 청소 2단계(코드 `816ae729`, 브랜치 끝 `6da5609d`): FollowWall을 고친 뒤 켜기. 바깥 벽만 보고, 경로 끝 앞 0.2 m 동안 보정을 줄여 끝점을 옮기지 않는다. 판 끝 조건 `end_after_clean_laps`, deploy가 `pode_follow_wall`을 복사한다. 벽 쪽에서 끝난 가장자리 다리를 앞으로 마치게 했다(아래 실물 쪽 주의의 결함 고침). Gazebo 켬 · 끔 짝 3개(`e14aa846`)는 모두 출고 8/8, `CLEAN_STUCK` 0이다. 미리 정한 기준 6개 중 둘을 채우지 못했다: 켬 판 가장자리 틈 2~4 cm 비율 85.6 %(기준 90 %, 끔 판은 40~69 %), 벽에서 먼 줄의 보정 비율 5.48 · 5.15 %(기준 5 %). 12-01 낮에 `5e6a378f` · `0cc6de96`까지 넣은 `816ae729`로 짝 3개를 다시 돌렸다(`332d01b9`): 출고 8/8, `CLEAN_STUCK` 0, 기준 2는 통과했지만 기준 3(먼 줄 보정 6.11 · 5.22 · 4.44 %)과 기준 5(접촉 없음)를 채우지 못했다. 5는 새로 생겼다: v7 edge 2를 앞으로 마치기가 거절되어 물러나기를 쓰다가 남동 모퉁이 옆 남쪽 벽에 닿았다(6판 중 5판, 최소 −4.1 mm, 켬 · 끔 모두라 `5e6a378f` 탓). 3의 먼 줄 보정은 모두 진열대 · 칸막이 면을 바깥 벽으로 잘못 믿어서 생겼고(수로 확인), 원인이 `isOuterWall`의 광선 하나라는 것은 추측이다. 보고서 11.5절(그 브랜치) | 브랜치에만 둔다(사용자 결정 12-01). 기준 3 · 5를 고치고 Gazebo로 다시 확인하기 전에는 켜지 않는다. 고칠지는 사용자가 정한다 |
 | `feat/rl-tracks-2026-11-26` | RL 통합 브랜치(9070fb95). main과 맞춰 둠 | 사용자 지시 "잠깐 기다려": 빌드 · 시험 · 병합 보류 |
 
 ## 사용자가 정할 것
 
 - MPPI: f_cart의 통로 판 규칙(계획 경로도 띠 안)을 실제 궤적 기준으로 바꿀지. L0도 10판 중 1판만 채워 이 장면의 시간 비교가 거의 막힌다.
-- MPPI 다음 단계: Pi 4에서 L1과 batch만 줄인 단계의 계산 시간 측정, noise 폭(`vx_std`) 조정. 계획은 Drive 문서에 있다.
-- 청소 2단계를 켤지: 실물 줄자 확인 뒤.
+- MPPI 다음 단계: Pi 4에서 L1 계산 시간 측정(준비는 main, 순서는 `docs/mppi_real_measure_2026-12-01.md`). 측정 전에 Pi 4 계산 시간 기준을 정한다. 미달이면 시뮬 단계 1a(56단계 · 20 Hz는 두고 batch만 300 · 200 · 100). 기본 controller를 MPPI로 바꾸는 것은 Pi 계산 시간과 품질 비교를 모두 통과한 뒤에 정한다. noise 폭(`vx_std`) 조정. 계획은 Drive 문서에 있다.
+- 청소 2단계: 기준 3 · 5를 고칠지. 고친 뒤 Gazebo 재확인과 실물 줄자 확인을 거쳐 켤지 정한다.
+- 팔 관제(`pc/fleet_core/fleet_core/arm/jobs.py`, 팀 dev와 같음): 담기가 없는 작업대의 팔이 `PAUSED`여도 새 담기를 보낸다(11-30 실물 시험 3회차). 작업대 막힘은 `ERROR`와 상태 모름만 센다(팔 관제 합의 그대로). 고칠지, 팀과 정할지.
 - lidar 치우침 +6~+21 mm: 실물 줄자 확인.
 
 ## 실물 쪽 주의
 
-- 실물 Nav2의 `controller_plugins`에는 MPPI가 없다. Pi에 `nav2_mppi_controller`가 없어서 뺐다([report_2026-11-22_night.md](report_2026-11-22_night.md) 1.2절). MPPI를 실물에서 쓰려면 Pi에 패키지를 먼저 깔아야 한다.
+- 실물 Nav2의 기본 `controller_plugins`에는 MPPI가 없다. Pi에 `nav2_mppi_controller`가 없어서 뺐다([report_2026-11-22_night.md](report_2026-11-22_night.md) 1.2절). `MPPI=1 start.sh`(12-01 병합)는 FollowPathMPPI(L1)와 TimingShim을 더해 측정 판을 돈다. 그 전에 Pi에 `ros-jazzy-nav2-mppi-controller`를 깔고, 체크리스트 1절의 설치 확인 셋을 통과해야 한다.
+- 12-01 병합 뒤 `deploy.sh`는 `pode_timing_shim`도 복사한다. 로봇의 `colcon build`가 처음으로 C++ 패키지를 빌드하므로 시간이 더 걸린다. 빌드에는 Nav2 헤더(`nav2_core`, `nav2_costmap_2d`, `nav2_util`)가 필요하고, 시험을 켠 기본 빌드는 `ament_cmake_gtest` · `tf2_ros`도 찾는다. 시험 쪽에서 막히면 `colcon build --cmake-args -DBUILD_TESTING=OFF`로 빌드한다. MPPI 없이 띄우는 판은 이 패키지를 불러오지 않는다.
 - 청소 1단계(12-01 병합) 뒤에도 실물 청소 로봇은 `CLEANER=1 start.sh`일 때만 FollowWall을 쓴다. 켜려면 Pi에 `pode_follow_wall`이 깔려 있어야 하고, 그 전에 lidar 치우침(+6~+21 mm)을 줄자로 확인한다. 관제의 가장자리 한 바퀴는 설정 파일에 `clean_edge_every: 1`을 넣어야 돈다. **main에서는 켜지 않는다:** 12-01 병합 검토(Codex)에서 켰을 때만 생기는 결함을 찾았다. 가장자리 다리가 재연결 점보다 벽 쪽에서 성공으로 끝나면 후진 없이 다음 다리로 간다(`cleaning.py:1332`). 고친 판은 2단계 브랜치(`5e6a378f`, `0cc6de96`)에만 있다.
 - pode_fsm CPU 줄이기(12-01 병합)는 로봇에 아직 배포하지 않았다. P2로 rclpy 기본 QoS · 타입 불일치 경고가 pode_fsm 쪽에서는 꺼지므로, 그런 불일치는 PC 쪽 로그나 `ros2 topic info -v`로 확인한다. Pi 4 CPU는 실물 날 배포한 뒤 다시 잰다.
 - 지난 인수인계 문서: [worklog_drive_handoff_2026-11-17.md](worklog_drive_handoff_2026-11-17.md) (11-17 기준, 그 뒤 상태는 이 문서와 보고서를 본다).

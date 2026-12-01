@@ -235,3 +235,34 @@ Pode 한 대 Gazebo 판의 바퀴 모양 기본값은 그대로다).
 
 - PC가 다르다(학원 12코어 → 집 16 스레드). 집 PC에서는 0.9 미만 판이 A c_moving 넷뿐이었고(같은 칸에 0.94~0.98 판 다섯), 다른 세 칸은 모두 0.99 이상이었다. 1차의 c_moving 첫 칸 · 다시 돈 칸에는 0.9 미만 판이 각각 셋 · 다섯이었다.
 - 1차와 2차를 합치지 않았다(계획 3절). 방향만 보면 L1 = L0, L2는 c_moving에서 나쁨이 두 번 되풀이되었고, L4는 1차 다시 돈 칸(접촉 4 vs 3)과 2차(0 vs 6)가 반대다.
+
+## 7. 실물 측정 준비 (12-01 낮, main 병합)
+
+사용자 결정(12-01): 단계 1(Gazebo 추가 판)은 하지 않는다. 잠정 후보 L1을 도출된 값으로 보고, Pi 4 실물에서 계산 시간과 주행을 잰다. 그 준비를 `feat/mppi-real-prep-2026-12-01`(끝 `6728e37f`)에서 하고, 사용자 지시("괜찮으면 병합")로 main에 병합했다(병합 커밋 `9268313c`).
+
+### 7.1 들어간 것
+
+- `pode/pode_timing_shim`: Nav2 controller plugin이다. RotationShim → TimingShim → MPPI 순서로 끼워, MPPI의 `computeVelocityCommands` 한 번에 걸린 시간을 `<controller 이름>/compute_ms`(Float32)로 낸다. 일정 간격마다 창 요약 줄(`timing <이름>: n=.. p50=.. p95=.. max=.. over_slow=..`)을, 끝낼 때 누적 줄(`timing_total ...`)을 로그에 남긴다. 실물 launch 로그 수준이 warn이라 `summary_level`을 warn으로 둔다.
+- `MPPI=1 start.sh`: `real_pode.launch.py`에 `mppi_timed:=true`를 넘긴다. `nav2.launch.py`는 실물 `controller_plugins` 끝에 FollowPathMPPI(L1: batch 500, 56단계, 0.05 s, vx_max = FollowPath 속도)를 더하고, 행동 트리 사본에서 Nav2 goal의 기본 controller(`FollowPathGoal`)만 FollowPathMPPI로 바꾼다. 고정 경로 controller는 pode_fsm이 id를 직접 주므로 그대로다.
+- `tools/real_pode/cpu_log.py`: Pi에서 Nav2 컨테이너의 프로세스 · 스레드별 CPU와 온도 · 쓰로틀을 CSV로 남긴다.
+- `tools/mppi_timing/timing_report.py`: bag(정확값) 또는 로그(인쇄 단위 절반을 더한 보수값)에서 p50 · p95 · 최대 · 기준 초과를 내고 판정한다(종료 코드 0 통과, 1 미달, 2 자료 없음). 판정은 워밍업 뒤에 켠 bag으로 한다.
+- `deploy.sh`가 `pode/pode_timing_shim`을 복사한다. 측정 순서는 `docs/mppi_real_measure_2026-12-01.md`에 있다.
+
+### 7.2 기본값
+
+- `mppi_timed`의 기본값은 false다. MPPI 없이 띄우면 controller 목록, 행동 트리, 주행은 병합 전과 같다(스모크 대조 판 `ctrl/`, `test_nav2_launch.py`).
+- 실물 MPPI 판의 선행 조건은 Pi에 `ros-jazzy-nav2-mppi-controller`를 설치하는 것이다. 12-01 기준으로 아직 설치하지 않았다.
+- 이 병합 뒤 로봇의 `colcon build`는 처음으로 C++ 패키지(`pode_timing_shim`)를 빌드한다. 시험 쪽 의존성에서 막히면 `--cmake-args -DBUILD_TESTING=OFF`로 빌드한다(STATUS 실물 쪽 주의).
+
+### 7.3 확인한 것
+
+- PC 스모크(`results/2026-12-01/mppi_prep_smoke/README.md`): 실물 Nav2 launch를 `real_pode.launch.py`와 같은 인자로 PC(WSL)에서 띄워 7개 확인을 모두 통과했다. PC의 compute_ms는 p95 2.26 ms, 최대 9.21 ms였다(Pi 4 값이 아니다).
+- Codex 검토: TimingShim 세 차례, 실물 설정과 `cpu_log.py`, 체크리스트, 계획 문서. 고치지 않은 지적은 셋이다: `cpu_log.py`의 PID 재사용(드묾), 시험 범위, TimingShim 비활성화와 호출의 경쟁.
+- 병합 트리 `9268313c` 시험(WSL `~/gg_build/merge_mppi_1201`, 12-01 15:34~16:08): 빌드 19 패키지 실패 0. fleet_core 1909 통과(xfail 7), fake_robots 1251 통과(건너뜀 1, xfail 30) + ROS 11파일 210 통과, fleet_gz_sim 656, pode_nav_config 161, tools 434, `pode_timing_shim` gtest 22개 모두 통과. 실패는 없다.
+
+### 7.4 남은 것
+
+- Pi 4 계산 시간 기준을 측정 전에 정한다(사용자).
+- Pi에 MPPI 패키지를 설치하고, main을 배포 · 빌드한 뒤 체크리스트 1절의 설치 확인 셋을 통과한다.
+- Pi에서 기준에 못 미치면 시뮬 단계 1a를 한다: 56단계 · 20 Hz는 그대로 두고 batch만 300 · 200 · 100으로 줄인다.
+- 기본 controller를 MPPI로 바꾸는 것은 Pi 계산 시간과 품질 비교를 모두 통과한 뒤에 정한다.
