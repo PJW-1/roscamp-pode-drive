@@ -73,6 +73,7 @@ def test_an_unanswered_question_is_dropped_and_asked_again_after_the_timeout():
     check = ActiveCheck(client, object(), period_s=0.5, timeout_s=2.0)
     check.poll(0.0)
     assert check.poll(1.9) is False and len(client.calls) == 1, "still waiting"
+    assert client.dropped == [], "does not drop before the timeout"
     assert check.poll(2.0) is False
     assert client.dropped == [client.calls[0]] and len(client.calls) == 2
     client.calls[1].answer(True)
