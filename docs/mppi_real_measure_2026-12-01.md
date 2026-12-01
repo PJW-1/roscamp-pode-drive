@@ -24,7 +24,7 @@
 
 1. Pi에 MPPI 패키지를 설치한다(사용자나 팀이 한다. 이 작업은 설치하지 않는다):
    `sudo apt install ros-jazzy-nav2-mppi-controller`
-2. `pode/pode_timing_shim`이 main에 들어와 있어야 한다(다른 갈래에서 만든다). 없으면 `deploy.sh`가 "HEAD에 없어 건너뜀: pode/pode_timing_shim"이라고 알리고 나머지만 복사한다. 이 경우 `MPPI=1`은 controller_server가 뜨지 못한다.
+2. `pode/pode_timing_shim`은 이 측정 묶음과 같은 브랜치(`feat/mppi-real-prep-2026-12-01`)에 들어 있다. `deploy.sh` 목록에 있으므로 배포하는 커밋에 이 패키지가 없으면 deploy가 멈춘다. main에 들어오기 전에는 이 브랜치를 배포한다(병합은 사용자가 정한다).
 3. 배포와 빌드: PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>`, 로봇에서 `cd ~/nav2fleet_ws && colcon build`.
 4. 설치 확인(로봇, `source ~/nav2fleet_real/env.sh` 뒤):
    - `ros2 pkg prefix nav2_mppi_controller`
@@ -35,8 +35,7 @@
 ## 2. 시작과 선택 확인
 
 1. 판 bag을 먼저 켠다: `~/nav2fleet_real/bag_record.sh start pode1 <판 이름>`.
-2. 계산 시간 bag을 따로 켠다(bag_record.sh 목록에 없다):
-   `cd ~/nav2fleet_real && source env.sh && ros2 bag record -s mcap -o bags/<판 이름>_mppi /pode1/FollowPathMPPI/compute_ms &`
+2. 계산 시간 bag은 여기서 켜지 않는다. 워밍업 주행이 끝난 뒤 켠다(3절).
    토픽 이름은 TimingShim 약속(`<controller 이름>/compute_ms`, Float32)을 따른다. TimingShim 문서와 다르면 그쪽을 따른다.
 3. CPU · 온도 기록을 켠다: `python3 ~/nav2fleet_real/cpu_log.py --out ~/nav2fleet_real/logs/cpu_<판 이름>.csv --interval 1 &`
    (기본으로 명령줄에 `component_container`가 든 프로세스, 곧 Nav2 컨테이너를 본다. pode_fsm도 보려면 `--match component_container --match pode_fsm`.)
@@ -45,20 +44,23 @@
    - 시작 기록(`logs/launch_*.log`)에 `real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)` 줄이 있다. "Failed to load"나 active가 되지 못한 노드가 없다.
    - 트리: `ros2 param get /pode1/bt_navigator default_nav_to_pose_bt_xml`가 `/tmp/nav2_tree_mppi_*.xml`을 가리키고, 그 파일에 `default_controller="FollowPathMPPI"`가 있다(`grep default_controller <그 파일>`).
    - 실제 계산: Nav2 goal 구간을 달리는 동안 `ros2 topic hz /pode1/FollowPathMPPI/compute_ms`가 약 20 Hz다. 고정 경로 구간에서는 멈춘다. 이 토픽이 안 나오면 MPPI가 쓰이지 않은 것이다.
-   - TimingShim 요약 줄 `timing FollowPathMPPI: n=.. p50=.. p95=.. max=.. over_slow=..`의 n이 늘어난다. 실물 launch의 로그 수준이 warn이라 요약 줄도 `summary_level: warn`으로 낸다. 줄이 보이지 않으면 `compute_ms` bag에서 같은 값을 낸다.
+   - TimingShim 요약 줄 `timing FollowPathMPPI: n=.. p50=.. p95=.. max=.. over_slow=..`에서 `total_n`이 늘어난다(`n`은 창 하나의 호출 수라 창마다 새로 센다). 실물 launch의 로그 수준이 warn이라 요약 줄도 `summary_level: warn`으로 낸다. 줄이 보이지 않으면 `compute_ms` bag에서 같은 값을 낸다.
 
 ## 3. 돌릴 주행과 기록할 것
 
-- 주행: 관제에서 HALL 마당 구간을 Nav2 goal(move_to nav_goal)로 가는 일을 보낸다. 같은 구간을 적어도 5번 오간다. 처음 한 번은 워밍업으로 빼고 센다.
+- 주행: 관제에서 HALL 마당 구간을 Nav2 goal(move_to nav_goal)로 가는 일을 보낸다. 같은 구간을 적어도 5번 오간다. 처음 한 번은 워밍업이다.
+- 워밍업이 끝나면 계산 시간 bag을 켠다(bag_record.sh 목록에 없다). 판정은 이 bag으로 하므로 워밍업은 들어가지 않는다:
+  `cd ~/nav2fleet_real && source env.sh && ros2 bag record -s mcap -o bags/<판 이름>_mppi /pode1/FollowPathMPPI/compute_ms &`
 - 대조: 같은 날 같은 구간을 `MPPI` 없이(RPP FollowPathGoal) 같은 횟수 돈다. CPU · 품질 비교의 기준이다.
 - 판마다 남길 것:
-  - TimingShim 요약 줄(`logs/launch_*.log`에서 `grep "timing FollowPathMPPI"`)
-  - `bags/<판 이름>_mppi`(compute_ms)
+  - `bags/<판 이름>_mppi`(compute_ms, 워밍업 뒤. 판정에 쓴다)
+  - TimingShim 요약 줄(`logs/launch_*.log`에서 `grep "timing FollowPathMPPI"`, 워밍업 포함. 대조용)
   - `logs/cpu_<판 이름>.csv`(Nav2 컨테이너 프로세스 · 스레드 CPU, 보드 CPU, `vcgencmd measure_temp`, `vcgencmd get_throttled`)
   - 판 bag(`bags/<판 이름>`, 경로 오차 · 여유 · 접촉을 볼 scan, odom, cmd_vel, amcl_pose, plan)
   - 시작 · 끝 시각, 배터리, 주위 온도 메모
 - 끝나면 `stop.sh` → 두 bag을 SIGINT로 멈춤(`bag_record.sh stop`, 따로 켠 `ros2 bag record`는 `kill -INT`) → cpu_log를 Ctrl+C(또는 `kill -INT`).
-- 분석(PC, 로봇에서 가져온 파일로): `python3 tools/mppi_timing/timing_report.py --log <launch_*.log> --bag <bags/<판 이름>_mppi> --controller FollowPathMPPI --max-p95 <기준> --max-ms <기준> --max-over-slow <기준>`. 종료 코드 0은 통과, 1은 기준 미달, 2는 자료 없음이다. 로그 값은 찍힌 자리수의 반 단위를 더해 보수적으로 견주고(`exact=no`), bag 값은 그대로 견준다(`exact=yes`). 기준 값은 4절에서 정한다.
+- 판정(PC, 로봇에서 가져온 bag으로): `python3 tools/mppi_timing/timing_report.py --bag <bags/<판 이름>_mppi> --controller FollowPathMPPI --max-p95 <기준> --max-ms <기준> --max-over-slow <기준>`. 종료 코드 0은 통과, 1은 기준 미달, 2는 자료 없음이다. bag 값은 그대로 견준다(`exact=yes`). 기준 값은 4절에서 정한다.
+- 로그(`--log <launch_*.log>`)는 bag이 없을 때만 대신 쓴다. 로그의 누적 요약에는 워밍업이 들어가고, 값은 찍힌 자리수의 반 단위를 더해 보수적으로 견주므로(`exact=no`) 기준과 같은 값도 미달로 나올 수 있다. `--log`와 `--bag`을 한 명령에 함께 주면 둘 중 하나만 미달이어도 미달이 되므로, 판정에는 함께 주지 않는다.
 - `get_throttled`가 0x0이 아니면 그 판은 쓰로틀이 끼었다고 적는다(비트 0 저전압, 1 클럭 제한, 2 쓰로틀, 3 온도 한계. 16~19는 부팅 뒤 한 번이라도 있었음).
 
 ## 4. 판정 기준 (자리만, 기준은 사용자가 정한다)
