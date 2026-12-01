@@ -40,7 +40,7 @@
 3. CPU · 온도 기록을 켠다: `python3 ~/nav2fleet_real/cpu_log.py --out ~/nav2fleet_real/logs/cpu_<판 이름>.csv --interval 1 &`
    (기본으로 명령줄에 `component_container`가 든 프로세스, 곧 Nav2 컨테이너를 본다. pode_fsm도 보려면 `--match component_container --match pode_fsm`.)
 4. `MPPI=1 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708`.
-5. 실제로 선택된 controller를 확인한다. 셋 다 맞아야 MPPI로 잰 판이다.
+5. 실제로 선택된 controller를 확인한다. 아래가 모두 맞아야 MPPI로 잰 판이다. `ros2` 확인 명령은 로봇의 다른 터미널에서 `cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤에 친다(디스커버리 서버를 쓰면 SUPER 없이는 노드와 토픽을 못 찾을 수 있다).
    - 시작 기록(`logs/launch_*.log`)에 `real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)` 줄이 있다. "Failed to load"나 active가 되지 못한 노드가 없다.
    - 트리: `ros2 param get /pode1/bt_navigator default_nav_to_pose_bt_xml`가 `/tmp/nav2_tree_mppi_*.xml`을 가리키고, 그 파일에 `default_controller="FollowPathMPPI"`가 있다(`grep default_controller <그 파일>`).
    - 실제 계산: Nav2 goal 구간을 달리는 동안 `ros2 topic hz /pode1/FollowPathMPPI/compute_ms`가 약 20 Hz다. 고정 경로 구간과 RotationShim이 제자리에서 도는 동안에는 나오지 않는다. 이 토픽이 안 나오면 MPPI가 쓰이지 않은 것이다.
