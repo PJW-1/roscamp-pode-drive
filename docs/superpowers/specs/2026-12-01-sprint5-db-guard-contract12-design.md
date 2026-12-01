@@ -133,3 +133,6 @@
 - `fake_central`은 모르는 id를 `NOT_FOUND`로 거절합니다.
 - gitleaks 허용 목록에 시험 코드의 한 글자 가짜 DSN 비밀번호를 넣었습니다.
 - `real_*` 시나리오는 가짜 실행에서 뺍니다.
+- 4.3의 연결 시험은 `pc/fleet_manager/test/test_report_not_ready_connected.py`로 넣었습니다. 진짜 `CentralNode`가 RUNNING 전에 `NOT_READY`로 답하고, `ReportQueue`가 간격 뒤 다시 보내며, RUNNING 뒤 `accepted=True`로 주문판에서 빠집니다(10회 반복 통과).
+- 5의 "시나리오 12개 이전처럼 통과"는 "이 브랜치 전과 같다"는 뜻으로만 성립합니다. 가짜 로봇 시나리오는 이 브랜치 전에도 후에도 모두 실패합니다(전체 가짜 launch에 `/bridge/hello`가 없음). `real_*` 시나리오는 제외했습니다.
+- fleet은 `NOT_READY`를 받은 `ReportOrder`마다 처음 한 번만 INFO를 남기고, 거절 사건 글에서 사유가 비면 ` reason=`을 뺍니다.
