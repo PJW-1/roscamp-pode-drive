@@ -91,8 +91,9 @@ def main():
         # 11.6.1: 가장 가까운 지형과 상관없이 진열대·칸막이 사각형 어느 하나에서 FEAT_TOL 안
         import numpy as np
         mid = np.array([[x + c * mx - s * my, y + s * mx + c * my]])
-        row["shelf_dist"] = round(min(abs(A.rect_gap(mid, r)) for r in A.SHELVES), 3)
-        row["beside_end"] = row["outer"] and row["hit"] == "outer" and row["shelf_dist"] <= FEAT_TOL
+        shelf_dist = min(abs(A.rect_gap(mid, r)) for r in A.SHELVES)
+        row["shelf_dist"] = round(shelf_dist, 3)
+        row["beside_end"] = row["outer"] and row["hit"] == "outer" and shelf_dist <= FEAT_TOL
 
     res = {"criteria": {"valid_mm": VALID_MM, "outer_tol": OUTER_TOL, "feat_tol": FEAT_TOL, "shelf_tol": SHELF_TOL}}
     for var in ("ctrl", "amcl", "truth"):
