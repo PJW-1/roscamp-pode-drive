@@ -48,7 +48,7 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보�
 | 이동 중 1 s 서 있고 경로 앞 0.5 m 안에 물체 | `BLOCKED`. Nav2가 물체 때문에 멈춰도 바로 끝내지 않고, 물체가 1 s 안 보이면 끄고 남은 경로를 다시 보낸다. 막힌 채 `block_timeout_s`(90 s, 제안)가 지나면 `TIMEOUT`(Nav2가 goal을 쥐고 있으면 세운다). 관제가 막힘 10 s(`blocked_mark_s`)에 goal을 먼저 취소하므로 관제가 취소하지 못했을 때의 마지막 안전장치다. 취소된 뒤에도 물체가 있으면 `BLOCKED` | 계약 4절, R9 |
 | 목표 실행 중 heartbeat·목표 수락이 1.5 s 없음 | 끊긴 지 1.5 s에 FollowPath를 취소해 정지 명령을 내고(제동 거리는 별도) `HEARTBEAT_LOST`로 끝낸다. 벽시계로 잰다 | R10, 계약 3절 5번 |
 | 위치를 모름 | `LOCALIZING`. 이때 온 목표는 `NAV_ABORTED`. 실행 중에 위치를 잃으면 FollowPath를 취소해 세우고 `NAV_ABORTED` | 계약 3절 6번 |
-| 시작 뒤 Nav2 `follow_path`·`navigate_to_pose` 서버가 아직 안 보임 | `LOCALIZING`. 이때 온 목표는 `NAV_UNAVAILABLE`. 둘 다 한 번 보이면 다시 보지 않는다 | 계약 3절 6번 |
+| 시작 뒤 Nav2 `follow_path`·`navigate_to_pose` 서버가 아직 안 보이거나, 보여도 Nav2가 아직 active가 아님(`lifecycle_manager_navigation/is_active`, 파라미터 `nav_active_service`. configure만 끝난 서버는 goal을 거절한다) | `LOCALIZING`. 이때 온 목표는 `NAV_UNAVAILABLE`. 한 번 준비되면 다시 보지 않는다 | 계약 3절 6번 |
 | 보낼 때 서버가 없음(FollowPath, NavigateToPose, 물러나기의 BackUp) | 세우고 `NAV_UNAVAILABLE`. 관제는 시도로 세지 않고 다시 보낸다 | 계약 3절 6번 |
 | `retreat`(제안) | 이동을 먼저 끝내고(`CANCELED`) FollowPath 결과가 오고 로봇이 선 뒤 물러난다. path가 비면 Nav2 BackUp으로 곧게, 있으면 그 경로를 후진 controller `reverse_controller_id`(기본 `FollowPathReverse`)로 따른다. 결과 reason은 `backup.reason_of` | Pode 계약 3절 10번 |
 | `move_to`, mode `nav_goal`(제안) | `target_pose`로 NavigateToPose를 보낸다. `path`, `final_goal`은 쓰지 않는다. feedback은 Nav2의 `distance_remaining`(첫 경로 전에는 곧은 거리). 성공은 0.15 m 안일 때만이고, 실패는 `NAV_ABORTED`. 모르는 mode는 `NAV_ABORTED` | 계약 2절(0.11-draft) |

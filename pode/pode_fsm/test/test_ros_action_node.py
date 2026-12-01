@@ -109,6 +109,27 @@ def test_the_action_names_follow_the_namespace_and_remaps(rclpy_session):
         node.destroy_node()
 
 
+def test_the_nav_active_service_follows_the_namespace_and_service_remaps_only(rclpy_session):
+    # is_active는 서비스다: 이름공간과 서비스 remap은 따르고,
+    # 토픽 전용 remap(rostopic://)은 따르지 않는다
+    from pode_fsm.node import PodeFsmNode
+    from rclpy.parameter import Parameter
+
+    def made(*remaps):
+        node = PodeFsmNode(namespace="pode9", cli_args=["--ros-args", *remaps],
+                           parameter_overrides=[Parameter("contract_file", value=str(CONTRACT))])
+        try:
+            return node._active._client.service_name
+        finally:
+            node.stop()
+            node.destroy_node()
+    assert made() == "/pode9/lifecycle_manager_navigation/is_active"
+    assert made("-r", "rostopic://lifecycle_manager_navigation/is_active:=wrong") == (
+        "/pode9/lifecycle_manager_navigation/is_active")
+    assert made("-r", "lifecycle_manager_navigation/is_active:=nav/is_active") == (
+        "/pode9/nav/is_active")
+
+
 def test_a_cancel_before_the_follow_path_is_accepted_cancels_it_once_accepted(harness):
     slow = harness.add(SlowFollow(accept_after_s=0.8))
     _, probe = start(harness, follow_path_action=SLOW)

@@ -38,6 +38,33 @@ def test_reports_localizing_without_a_pose(harness):
     assert s.state == RobotState.STATE_LOCALIZING and s.robot_id == "pode1"
 
 
+def test_visible_but_inactive_nav2_keeps_localizing_until_it_is_active(harness):
+    """TT-54: configure만 끝난 Nav2 서버는 보이지만 goal을 거절한다. active가 된 뒤에만 IDLE."""
+    from pode_fsm.node import PodeFsmNode
+    fake = harness.add(FakeNav(active=False))
+    harness.add(PodeFsmNode(parameter_overrides=harness.params(
+        robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
+        local_yield=False)))
+    probe = harness.add(Probe())
+    assert probe.ready()
+    fsm = harness.nodes[1]
+    assert wait_until(lambda: fsm._follow.ready() and fsm._goals.ready(), 10.0)
+    t0 = time.monotonic()
+    time.sleep(2.0)
+    seen = probe.states_since(t0)
+    assert len(seen) >= 8 and set(seen) == {RobotState.STATE_LOCALIZING}
+    res = probe.result(probe.send(lane_goal(["P-3", "P-4"])), timeout=5.0)
+    assert (res.result.success, res.result.reason) == (False, MoveTo.Result.REASON_NAV_UNAVAILABLE)
+    assert fake.goals == []
+    fake.active = True
+    assert wait_until(lambda: probe.last_state().state == RobotState.STATE_IDLE, 3.0)
+    # 한 번 준비되면 그대로 둔다
+    fake.active = False
+    t1 = time.monotonic()
+    time.sleep(1.5)
+    assert set(probe.states_since(t1)) == {RobotState.STATE_IDLE}
+
+
 def test_state_is_published_at_five_hertz_with_the_map_pose(harness):
     _, probe = start(harness)
     t0 = time.monotonic()

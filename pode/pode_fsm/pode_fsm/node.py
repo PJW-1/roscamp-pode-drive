@@ -24,6 +24,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import Header
+from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from pode_fsm.admin import AdminState
@@ -45,6 +46,7 @@ from pode_fsm.no_motion import (
     NoMotion,
     NoMotionParams,
 )
+from pode_fsm.nav_active import ActiveCheck
 from pode_fsm.nav_goal import CancelNavGoal, SendNavGoal
 from pode_fsm.nav_goal_ros import NavGoalRunner
 from pode_fsm.obstacle_report import CLEAR, UNKNOWN, clear_answer, nearest_ahead
@@ -82,6 +84,7 @@ class PodeFsmNode(Node):
         declare("follow_path_action", "follow_path")
         declare("backup_action", "backup")
         declare("navigate_to_pose_action", "navigate_to_pose")
+        declare("nav_active_service", "lifecycle_manager_navigation/is_active")
         declare("clear_costmap_service", "local_costmap/clear_entirely_local_costmap")
         declare("controller_id", "FollowPath")
         declare("through_controller_id", "")
@@ -159,6 +162,7 @@ class PodeFsmNode(Node):
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
         self._nm: NoMotion | None = None
         self._actions: SideNode | None = None
+        self._active: ActiveCheck | None = None
         if no_motion:
             self._start_no_motion()
         else:
@@ -225,6 +229,9 @@ class PodeFsmNode(Node):
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
                                     self._on_goal_feedback, self._on_goal_result,
                                     self._on_goal_cancel, client_node=side)
+        # 서비스라 create_client가 이름을 푼다(토픽 전용 remap은 따르지 않는다)
+        self._active = ActiveCheck(self.create_client(Trigger, get("nav_active_service").value,
+                                                      callback_group=group), Trigger.Request())
 
     # ---- 동작 없음 대역 만들기 ----
     # TODO(no-motion): 실주행으로 돌아가면 지운다
@@ -492,13 +499,16 @@ class PodeFsmNode(Node):
         with self._lock:
             self._run(self._fsm.nav_cancel_accepted(seq, time.monotonic()))
 
-    # ---- Nav2 서버 준비: 둘 다 보이기 전에는 LOCALIZING으로 보고한다 ----
+    # ---- Nav2 서버 준비: 둘 다 보이고 Nav2가 active가 되기 전에는 LOCALIZING으로 보고한다 ----
+    # configure만 끝난 서버는 보여도 goal을 거절한다. 대역(동작 없음)은 물을 곳이 없다(_active None)
     def _note_nav_ready(self) -> None:
         if self._nav_ready:
             return
-        if self._follow.ready() and self._goals.ready():
+        if (self._follow.ready() and self._goals.ready()
+                and (self._active is None or self._active.poll(time.monotonic()))):
             self._nav_ready = True
-            self.get_logger().info("follow_path and navigate_to_pose servers are ready")
+            self.get_logger().info("follow_path and navigate_to_pose servers are ready"
+                                   " and Nav2 is active")
         self._fsm.set_nav_ready(self._nav_ready)
 
     # ---- 제어 주기: 미뤄 둔 결과 처리 후 tick ----
