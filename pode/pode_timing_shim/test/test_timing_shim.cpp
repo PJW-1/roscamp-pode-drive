@@ -414,11 +414,15 @@ TEST_F(TimingShimTest, NoPublishWhenInactive)
   ComputeListener listener(std::string("/") + kName + "/compute_ms");
   // 먼저 활성 상태에서 받아 연결이 섰음을 확인한다(아니면 아래 확인이 헛돈다)
   ASSERT_TRUE(listener.waitFor([this]() {call();}));
+  // 누적 수는 deactivate 앞의 수 + 비활성 동안 부른 수와 같아야 한다
+  // (deactivate가 수를 지우거나 비활성 호출을 빼면 잡힌다)
+  const auto before = shim_->totalSummary().n;
   shim_->deactivate();
   listener.count = 0;
-  const auto before = shim_->totalSummary().n;
-  EXPECT_FALSE(listener.waitFor([this]() {call();}, 0.5));
-  EXPECT_GT(shim_->totalSummary().n, before);  // 비활성 동안의 호출도 잰다
+  std::size_t inactive_calls = 0;
+  EXPECT_FALSE(listener.waitFor([&]() {call(); ++inactive_calls;}, 0.5));
+  ASSERT_GT(inactive_calls, 0u);
+  EXPECT_EQ(shim_->totalSummary().n, before + inactive_calls);
 }
 
 TEST(Configure, MissingTimedControllerThrows)

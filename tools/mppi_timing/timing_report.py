@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # "timing FollowPathMPPI: n=200 p50=12.30 ..." (앞에 ROS 로그 머리가 붙어도 됨)
-LINE_RE = re.compile(r"\b(timing|timing_total) (\S+): (.*)$")
+LINE_RE = re.compile(r"\b(timing|timing_total) (\S+):(.*)$")  # 콜론 바로 뒤에서 잘려도 잡는다
 KV_RE = re.compile(r"(\w+)=([-+0-9.eE]+)")
 COMMON_KEYS = ("n", "p50", "p95", "max", "over_slow", "slow_ms")
 REQUIRED = {"timing": COMMON_KEYS + ("total_n",), "timing_total": COMMON_KEYS}
@@ -256,9 +256,10 @@ def main(argv=None):
                 summaries.append(s)
             else:
                 no_data.append(topic)  # 토픽은 있는데 값이 없다
-    # 다른 입력(같은 토픽의 다른 bag, 로그 이름에 맞는 bag 토픽)에 자료가 있으면 자료 없음이 아니다
+    # 다른 입력(같은 토픽의 다른 bag, 로그 이름과 bag 토픽이 서로 맞는 것)에 자료가 있으면
+    # 자료 없음이 아니다
     no_data = sorted({n for n in no_data
-                      if not any(s.name == n or matches(s.name, n) for s in summaries)})
+                      if not any(matches(s.name, n) or matches(n, s.name) for s in summaries)})
 
     if args.controller:
         c = args.controller

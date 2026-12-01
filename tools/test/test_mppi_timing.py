@@ -147,8 +147,9 @@ def test_only_truncated_lines_is_no_data(tmp_path, capsys):
     assert "incomplete" in out and "RESULT PASS" not in out
 
 
-def test_line_cut_right_after_name_is_incomplete(tmp_path):
-    log = write(tmp_path, [total(400, 12.6, 22.0, 40.0), f"{HEAD}timing Other: "])
+@pytest.mark.parametrize("cut", [f"{HEAD}timing Other: ", f"{HEAD}timing Other:"])
+def test_line_cut_right_after_name_is_incomplete(tmp_path, cut):
+    log = write(tmp_path, [total(400, 12.6, 22.0, 40.0), cut])
     _, incomplete, no_data = tr.summarize_logs([log.read_text().splitlines()])
     assert incomplete == {"Other": 1} and no_data == ["Other"]
     assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
@@ -277,4 +278,10 @@ def test_empty_bag_topic_is_no_data(tmp_path):
 def test_bag_data_clears_log_no_data(tmp_path):
     log = write(tmp_path, [f"{HEAD}timing_total FollowPathMPPI: n=100"])
     uri = _bag(tmp_path / "bag", {"/FollowPathMPPI/compute_ms": [1.0, 2.0]})
+    assert tr.main(["--log", str(log), "--bag", str(uri), "--max-p95", "25"]) == 0
+
+
+def test_log_data_clears_empty_bag_topic(tmp_path):
+    log = write(tmp_path, [total(400, 12.6, 22.0, 40.0, name="FollowPath")])
+    uri = _bag(tmp_path / "bag", {"/FollowPath/compute_ms": []})
     assert tr.main(["--log", str(log), "--bag", str(uri), "--max-p95", "25"]) == 0
