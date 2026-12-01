@@ -3,17 +3,24 @@
 
 입력은 둘 중 하나 이상:
   --log  launch 로그. TimingShim이 남긴 줄을 읽는다.
-         "timing_total <이름>: ..."(deactivate 때 누적)이 있으면 그것을 쓰고,
-         없으면 "timing <이름>: ..."(창마다) 줄을 모은다.
+           "timing <이름>: n= p50= p95= max= over_slow= window_s= slow_ms= total_n="(창마다)
+           "timing_total <이름>: n= p50= p95= max= over_slow= span_s= slow_ms="(deactivate 때 누적)
   --bag  rosbag2 폴더나 .mcap. "<이름>/compute_ms"(std_msgs/Float32) 토픽의 호출별 값을 읽는다.
 
-백분위는 nearest-rank(정렬해 ceil(p*n)번째)로 플러그인과 같다.
-bag은 호출별 값이라 정확하다. 누적 줄 하나는 플러그인의 0.1 ms 칸 히스토그램 값이다.
-창 줄이나 누적 구간이 여럿이면 각 부분 요약만 남아 있으므로 p50 · p95는 부분 값의 최대
-(전체 값의 위 끝)를 내고 exact=no로 적는다. n과 over_slow는 합, max는 최대라 정확하다.
+로그는 파일마다, 그 안에서는 줄 순서대로 실행(configure 한 번)을 나눈다. total_n과 누적 줄의
+n은 configure 이후 누적 호출 수다. 창 줄의 시작 호출 수(total_n - n)나 누적 줄의 n이 그
+실행에서 앞서 본 누적 수보다 작으면 새 실행으로 친다. 실행마다 누적 줄이 있으면 마지막 누적
+줄과 그 뒤의 창 줄(다시 activate한 뒤 누적 줄 없이 끊긴 몫)을 쓰고, 없으면 창 줄을 쓴다.
+필수 키가 빠진 줄(잘린 줄, total_n이 없는 옛 창 줄)은 쓰지 않고 incomplete로 센다.
 
-기준(--max-p50, --max-p95, --max-ms, --max-over-slow)은 사용자가 정해 준다. 하나라도 주면
-controller마다 PASS/FAIL을 찍고, 모두 통과면 0, 하나라도 미달이면 1, 읽은 값이 없으면 2로 끝난다.
+백분위는 nearest-rank(정렬해 ceil(p*n)번째)로 플러그인과 같다. bag의 호출별 값만 exact=yes다.
+로그 값은 exact=no다: 누적 줄은 0.1 ms 칸의 위 끝값이고, 값은 찍힌 자릿수로 반올림돼 있으며,
+부분(창, 실행)이 여럿이면 p50 · p95는 부분 값의 최대(전체 값의 위 끝)다. n과 over_slow는 합,
+max는 최대다. 로그 값을 기준과 견줄 때는 반올림 반 단위(pad, 소수 둘째 자리면 0.005)를 더한
+위쪽 값으로 판정한다.
+
+기준(--max-p50, --max-p95, --max-ms, --max-over-slow)은 사용자가 정해 준다. 끝 코드:
+기준 미달이 하나라도 있으면 1, 아니고 자료가 없는 controller가 있으면 2, 그 밖에는 0.
 
 예:
   python3 tools/mppi_timing/timing_report.py --log ~/.ros/log/latest/launch.log \
@@ -27,9 +34,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# "timing FollowPathMPPI: n=200 p50=12.30 ... slow_ms=50.0" (앞에 ROS 로그 머리가 붙어도 됨)
-LINE_RE = re.compile(r"\b(timing|timing_total) (\S+): (n=\d+(?: \w+=[-+0-9.eE]+)*)")
+# "timing FollowPathMPPI: n=200 p50=12.30 ..." (앞에 ROS 로그 머리가 붙어도 됨)
+LINE_RE = re.compile(r"\b(timing|timing_total) (\S+): (n=.*)$")
 KV_RE = re.compile(r"(\w+)=([-+0-9.eE]+)")
+COMMON_KEYS = ("n", "p50", "p95", "max", "over_slow", "slow_ms")
+REQUIRED = {"timing": COMMON_KEYS + ("total_n",), "timing_total": COMMON_KEYS}
+MS_KEYS = ("p50", "p95", "max")
 
 
 @dataclass
@@ -44,6 +54,7 @@ class Summary:
     slow_ms: float
     exact: bool = True
     parts: int = 1
+    pad: float = 0.0  # 반올림 반 단위: 기준 비교 때 ms 값에 더한다
 
 
 def nearest_rank(p, n):
@@ -64,55 +75,107 @@ def summarize_samples(name, values, slow_ms, source="bag"):
                    vals[-1], sum(1 for v in vals if v > slow_ms), slow_ms)
 
 
-def combine(name, source, parts):
-    """부분 요약 여럿을 합친다. 하나면 그대로, 여럿이면 p50 · p95는 위 끝."""
-    if not parts:
+def half_unit(text):
+    """찍힌 수의 반올림 반 단위: "12.30" → 0.005, "12" → 0.5."""
+    decimals = len(text.split(".", 1)[1]) if "." in text else 0
+    return 0.5 * 10.0 ** -decimals
+
+
+def parse_line(line):
+    """(tag, 이름, 기록) 또는 (tag, 이름, None: 필수 키 빠짐) 또는 None(TimingShim 줄 아님)."""
+    m = LINE_RE.search(line)
+    if not m:
         return None
-    if len(parts) == 1:
-        p = parts[0]
-        return Summary(name, source, p["n"], p["p50"], p["p95"], p["max"], p["over_slow"],
-                       p["slow_ms"])
-    return Summary(name, source, sum(p["n"] for p in parts),
-                   max(p["p50"] for p in parts), max(p["p95"] for p in parts),
-                   max(p["max"] for p in parts), sum(p["over_slow"] for p in parts),
-                   parts[-1]["slow_ms"], exact=False, parts=len(parts))
+    tag, name, body = m.groups()
+    raw = dict(KV_RE.findall(body))
+    if any(k not in raw for k in REQUIRED[tag]):
+        return tag, name, None
+    try:
+        rec = {k: float(raw[k]) for k in REQUIRED[tag]}
+    except ValueError:
+        return tag, name, None
+    for k in ("n", "over_slow", "total_n"):
+        if k in rec:
+            rec[k] = int(rec[k])
+    rec["pad"] = max(half_unit(raw[k]) for k in MS_KEYS)
+    return tag, name, rec
 
 
-def parse_log_lines(lines):
-    """로그 줄에서 {이름: {"timing": [...], "timing_total": [...]}}."""
-    out = {}
+def split_runs(lines):
+    """한 파일의 줄에서 {이름: [실행 부분 목록]}, {이름: 빠진 줄 수}, 본 이름 집합."""
+    runs = {}   # 이름 → 끝난 실행들의 부분 목록
+    cur = {}    # 이름 → {"total": rec|None, "after": [창], "windows": [창], "cum": int}
+    incomplete = {}
+    seen = set()
+
+    def close(name):
+        r = cur.pop(name, None)
+        if r is None:
+            return
+        parts = ([r["total"]] + r["after"]) if r["total"] else r["windows"]
+        parts = [p for p in parts if p["n"] > 0]  # 호출 없는 누적 줄은 자료가 아니다
+        if parts:
+            runs.setdefault(name, []).extend((("total" if r["total"] else "window"), p)
+                                             for p in parts)
+
     for line in lines:
-        m = LINE_RE.search(line)
-        if not m:
+        parsed = parse_line(line)
+        if parsed is None:
             continue
-        tag, name, body = m.groups()
-        kv = {k: float(v) for k, v in KV_RE.findall(body)}
-        if "n" not in kv:
+        tag, name, rec = parsed
+        seen.add(name)
+        if rec is None:
+            incomplete[name] = incomplete.get(name, 0) + 1
             continue
-        rec = {"n": int(kv["n"]), "p50": kv.get("p50", 0.0), "p95": kv.get("p95", 0.0),
-               "max": kv.get("max", 0.0), "over_slow": int(kv.get("over_slow", 0)),
-               "slow_ms": kv.get("slow_ms", float("nan"))}
-        out.setdefault(name, {"timing": [], "timing_total": []})[tag].append(rec)
-    return out
+        start = rec["total_n"] - rec["n"] if tag == "timing" else rec["n"]
+        r = cur.get(name)
+        if r is not None and start < r["cum"]:
+            close(name)
+            r = None
+        if r is None:
+            r = cur[name] = {"total": None, "after": [], "windows": [], "cum": 0}
+        if tag == "timing":
+            r["windows"].append(rec)
+            if r["total"] is not None:
+                r["after"].append(rec)
+            r["cum"] = rec["total_n"]
+        else:
+            # 누적 줄은 그때까지의 창을 모두 덮는다
+            r["total"] = rec
+            r["after"] = []
+            r["cum"] = rec["n"]
+    for name in list(cur):
+        close(name)
+    return runs, incomplete, seen
 
 
-def summarize_log(parsed):
-    """이름마다 요약. 누적 줄이 있으면 누적, 없으면 창 줄."""
-    result = []
-    for name, recs in parsed.items():
-        totals = [r for r in recs["timing_total"] if r["n"] > 0]
-        if totals:
-            # 누적은 configure 이후 계속 늘어난다. n이 줄면 다시 시작한 것이므로 앞 구간을 끝낸다
-            segments = []
-            for r in totals:
-                if segments and r["n"] >= segments[-1]["n"]:
-                    segments[-1] = r
-                else:
-                    segments.append(r)
-            result.append(combine(name, "total", segments))
-        elif recs["timing"]:
-            result.append(combine(name, "window", recs["timing"]))
-    return result
+def combine(name, parts):
+    """(source, 부분) 목록을 합친다. 로그 값이라 exact=no."""
+    recs = [p for _, p in parts]
+    sources = {s for s, _ in parts}
+    return Summary(name, sources.pop() if len(sources) == 1 else "mixed",
+                   sum(p["n"] for p in recs),
+                   max(p["p50"] for p in recs), max(p["p95"] for p in recs),
+                   max(p["max"] for p in recs), sum(p["over_slow"] for p in recs),
+                   recs[-1]["slow_ms"], exact=False, parts=len(recs),
+                   pad=max(p["pad"] for p in recs))
+
+
+def summarize_logs(files):
+    """파일별 줄 목록에서 (요약 목록, {이름: 빠진 줄 수}, 자료 없는 이름 목록)."""
+    parts = {}
+    incomplete = {}
+    seen = set()
+    for lines in files:
+        runs, inc, names = split_runs(lines)
+        for name, p in runs.items():
+            parts.setdefault(name, []).extend(p)
+        for name, k in inc.items():
+            incomplete[name] = incomplete.get(name, 0) + k
+        seen |= names
+    summaries = [combine(name, p) for name, p in parts.items()]
+    no_data = sorted(seen - set(parts))
+    return summaries, incomplete, no_data
 
 
 def read_bag_samples(bag, topic=None):
@@ -140,11 +203,11 @@ def read_bag_samples(bag, topic=None):
 
 
 def check(summary, args):
-    """기준마다 (이름, 값, 기준, 통과)."""
+    """기준마다 (이름, 견준 값, 기준, 통과). ms 값은 pad를 더한 위쪽 값으로 견준다."""
     rows = []
-    for label, value, limit in (("p50", summary.p50, args.max_p50),
-                                ("p95", summary.p95, args.max_p95),
-                                ("max", summary.max, args.max_ms),
+    for label, value, limit in (("p50", summary.p50 + summary.pad, args.max_p50),
+                                ("p95", summary.p95 + summary.pad, args.max_p95),
+                                ("max", summary.max + summary.pad, args.max_ms),
                                 ("over_slow", summary.over_slow, args.max_over_slow)):
         if limit is not None:
             rows.append((label, value, limit, value <= limit))
@@ -155,6 +218,11 @@ def format_summary(s):
     return (f"{s.name} source={s.source} n={s.n} p50={s.p50:.2f} p95={s.p95:.2f} "
             f"max={s.max:.2f} over_slow={s.over_slow} slow_ms={s.slow_ms:.1f} "
             f"exact={'yes' if s.exact else 'no'} parts={s.parts}")
+
+
+def matches(name, controller):
+    return (name == controller or name == f"{controller}/compute_ms"
+            or name.endswith(f"/{controller}/compute_ms"))
 
 
 def build_parser():
@@ -177,12 +245,10 @@ def main(argv=None):
     if not args.log and not args.bag:
         build_parser().error("--log 또는 --bag이 필요하다")
 
-    summaries = []
+    summaries, incomplete, no_data = [], {}, []
     if args.log:
-        lines = []
-        for path in args.log:
-            lines.extend(path.read_text(encoding="utf-8", errors="replace").splitlines())
-        summaries.extend(summarize_log(parse_log_lines(lines)))
+        files = [p.read_text(encoding="utf-8", errors="replace").splitlines() for p in args.log]
+        summaries, incomplete, no_data = summarize_logs(files)
     for bag in args.bag:
         for topic, values in read_bag_samples(bag, args.topic).items():
             s = summarize_samples(topic, values, args.slow_ms)
@@ -191,9 +257,13 @@ def main(argv=None):
 
     if args.controller:
         c = args.controller
-        summaries = [s for s in summaries
-                     if s.name == c or s.name.rstrip("/").endswith(f"/{c}/compute_ms")
-                     or s.name == f"{c}/compute_ms"]
+        summaries = [s for s in summaries if matches(s.name, c)]
+        incomplete = {k: v for k, v in incomplete.items() if matches(k, c)}
+        no_data = [k for k in no_data if matches(k, c)]
+    for name, k in sorted(incomplete.items()):
+        print(f"warning: {name}: {k} incomplete line(s) skipped")
+    for name in no_data:
+        print(f"{name}: no timing data")
     if not summaries:
         print("no timing data")
         return 2
@@ -206,9 +276,14 @@ def main(argv=None):
             any_check = True
             all_pass &= ok
             print(f"  check {label}<={limit:g}: {value:g} {'PASS' if ok else 'FAIL'}")
+    if any_check and not all_pass:
+        print("RESULT FAIL")
+        return 1
+    if no_data:
+        print("RESULT NO_DATA")
+        return 2
     if any_check:
-        print(f"RESULT {'PASS' if all_pass else 'FAIL'}")
-        return 0 if all_pass else 1
+        print("RESULT PASS")
     return 0
 
 

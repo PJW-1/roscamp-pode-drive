@@ -172,8 +172,9 @@ void TimingShim::record(Clock::time_point start, Clock::time_point end)
   // 타이머 없이 호출 때 창이 찼는지 본다
   const double window_s = seconds(end - window_start_);
   if (window_s >= summary_period_s_) {
+    // total_n(configure 이후 누적 호출 수)으로 분석이 실행 경계를 잡는다
     last_window_line_ = formatSummary("timing", plugin_name_, window_.summarize(), "window_s",
-        window_s, slow_ms_);
+        window_s, slow_ms_) + " total_n=" + std::to_string(total_.count());
     RCLCPP_INFO(logger_, "%s", last_window_line_.c_str());
     window_.clear();
     window_start_ = end;

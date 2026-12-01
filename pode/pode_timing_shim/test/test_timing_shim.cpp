@@ -371,10 +371,14 @@ TEST_F(TimingShimTest, WindowAndTotalLines)
   call();
   const std::regex window(
     R"(^timing FollowPathMPPI: n=1 p50=(\d+\.\d\d) p95=\1 max=\1 over_slow=0 )"
-    R"(window_s=\d+\.\d slow_ms=50\.0$)");
+    R"(window_s=\d+\.\d slow_ms=50\.0 total_n=1$)");
   EXPECT_TRUE(std::regex_match(shim_->lastWindowLine(), window)) << shim_->lastWindowLine();
   call();
   EXPECT_EQ(shim_->windowSummary().n, 0u);  // 줄을 남기면 창을 비운다
+  // total_n은 configure 이후 누적 호출 수: 분석에서 실행 경계를 잡는다
+  EXPECT_NE(shim_->lastWindowLine().find(" n=1 "), std::string::npos);
+  EXPECT_NE(shim_->lastWindowLine().find(" total_n=2"), std::string::npos)
+    << shim_->lastWindowLine();
   shim_->deactivate();
   const std::regex total(
     R"(^timing_total FollowPathMPPI: n=2 p50=\d+\.\d\d p95=\d+\.\d\d max=\d+\.\d\d )"
@@ -407,8 +411,11 @@ TEST_F(TimingShimTest, PublishesComputeMs)
 TEST_F(TimingShimTest, NoPublishWhenInactive)
 {
   make(1000.0);
-  shim_->deactivate();
   ComputeListener listener(std::string("/") + kName + "/compute_ms");
+  // 먼저 활성 상태에서 받아 연결이 섰음을 확인한다(아니면 아래 확인이 헛돈다)
+  ASSERT_TRUE(listener.waitFor([this]() {call();}));
+  shim_->deactivate();
+  listener.count = 0;
   EXPECT_FALSE(listener.waitFor([this]() {call();}, 0.5));
   EXPECT_GT(shim_->totalSummary().n, 0u);  // 재기는 계속
 }

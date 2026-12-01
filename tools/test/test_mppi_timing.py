@@ -13,9 +13,10 @@ import timing_report as tr  # noqa: E402
 HEAD = "[controller_server-6] [INFO] [1764570000.123456789] [controller_server]: "
 
 
-def win(n, p50, p95, mx, over=0, name="FollowPathMPPI", window_s=10.0):
+def win(n, p50, p95, mx, total_n, over=0, name="FollowPathMPPI", window_s=10.0):
+    """창 줄. total_n은 configure 이후 누적 호출 수."""
     return (f"{HEAD}timing {name}: n={n} p50={p50:.2f} p95={p95:.2f} max={mx:.2f} "
-            f"over_slow={over} window_s={window_s:.1f} slow_ms=50.0")
+            f"over_slow={over} window_s={window_s:.1f} slow_ms=50.0 total_n={total_n}")
 
 
 def total(n, p50, p95, mx, over=0, name="FollowPathMPPI"):
@@ -29,6 +30,13 @@ def write(tmp_path, lines, name="launch.log"):
     return p
 
 
+def one(*files):
+    """파일(줄 목록)들에서 controller 하나의 요약."""
+    summaries, incomplete, no_data = tr.summarize_logs(list(files))
+    assert len(summaries) == 1, (summaries, incomplete, no_data)
+    return summaries[0]
+
+
 def test_nearest_rank_matches_plugin():
     assert tr.nearest_rank(0.95, 20) == 19
     assert tr.nearest_rank(0.50, 20) == 10
@@ -40,49 +48,144 @@ def test_nearest_rank_matches_plugin():
 def test_samples_exact_percentiles():
     s = tr.summarize_samples("/FollowPathMPPI/compute_ms", list(range(20, 0, -1)), 15.0)
     assert (s.n, s.p50, s.p95, s.max, s.over_slow) == (20, 10, 19, 20, 5)
-    assert s.exact
+    assert s.exact and s.pad == 0.0
     assert tr.summarize_samples("x", [], 50.0) is None
 
 
-def test_single_total_line_is_used_over_windows(tmp_path):
-    log = write(tmp_path, [
-        "noise line",
-        win(200, 12.3, 20.1, 31.0),
-        win(200, 13.0, 25.0, 40.0, over=0),
-        total(400, 12.6, 22.0, 40.0),
-    ])
-    [s] = tr.summarize_log(tr.parse_log_lines(log.read_text().splitlines()))
-    assert s.source == "total" and s.exact
+def test_single_total_line_is_used_over_windows_and_is_not_exact():
+    s = one(["noise line",
+             win(200, 12.3, 20.1, 31.0, total_n=200),
+             win(200, 13.0, 25.0, 40.0, total_n=400),
+             total(400, 12.6, 22.0, 40.0)])
+    assert s.source == "total"
+    assert not s.exact  # 히스토그램 근삿값과 소수 둘째 자리 반올림
+    assert s.parts == 1
     assert (s.n, s.p50, s.p95, s.max, s.over_slow, s.slow_ms) == (400, 12.6, 22.0, 40.0, 0, 50.0)
 
 
 def test_later_total_supersedes_earlier_in_same_run():
-    lines = [total(100, 10.0, 15.0, 20.0), total(300, 11.0, 18.0, 30.0, over=1)]
-    [s] = tr.summarize_log(tr.parse_log_lines(lines))
-    assert (s.n, s.p95, s.over_slow, s.parts) == (300, 18.0, 1, 1)
+    # deactivate → activate → deactivate: 같은 configure 안의 누적
+    s = one([win(100, 10.0, 15.0, 20.0, total_n=100), total(120, 10.0, 15.0, 20.0),
+             win(30, 11.0, 18.0, 30.0, total_n=150, over=0), total(150, 11.0, 18.0, 30.0)])
+    assert (s.n, s.p95, s.parts) == (150, 18.0, 1)
 
 
 def test_total_reset_combines_segments_as_upper_bound():
-    # n이 줄면 다시 configure된 것: 두 구간을 합친다
-    lines = [total(300, 11.0, 18.0, 30.0, over=1), total(50, 14.0, 21.0, 60.0, over=2)]
-    [s] = tr.summarize_log(tr.parse_log_lines(lines))
+    # n이 줄면 다시 configure된 것: 두 실행을 합친다
+    s = one([total(300, 11.0, 18.0, 30.0, over=1), total(50, 14.0, 21.0, 60.0, over=2)])
     assert not s.exact and s.parts == 2
     assert (s.n, s.p50, s.p95, s.max, s.over_slow) == (350, 14.0, 21.0, 60.0, 3)
 
 
 def test_windows_only_gives_upper_bound():
-    lines = [win(200, 12.0, 20.0, 31.0), win(150, 15.0, 28.0, 55.0, over=2),
-             win(10, 11.0, 12.0, 13.0)]
-    [s] = tr.summarize_log(tr.parse_log_lines(lines))
+    s = one([win(200, 12.0, 20.0, 31.0, total_n=200), win(150, 15.0, 28.0, 55.0, 350, over=2),
+             win(10, 11.0, 12.0, 13.0, total_n=360)])
     assert s.source == "window" and not s.exact and s.parts == 3
     assert (s.n, s.p50, s.p95, s.max, s.over_slow) == (360, 15.0, 28.0, 55.0, 2)
 
 
+# ---- 지적 1: 파일마다 실행을 나눈다 ----
+
+def test_two_files_each_ending_with_total_are_both_counted():
+    s = one([total(100, 10.0, 15.0, 70.0, over=1)], [total(200, 11.0, 16.0, 30.0, over=0)])
+    assert (s.n, s.over_slow, s.max, s.parts) == (300, 1, 70.0, 2)
+
+
+def test_two_files_via_main(tmp_path, capsys):
+    a = write(tmp_path, [total(100, 10.0, 15.0, 70.0, over=1)], "a.log")
+    b = write(tmp_path, [total(200, 11.0, 16.0, 30.0, over=0)], "b.log")
+    assert tr.main(["--log", str(a), str(b), "--max-over-slow", "0"]) == 1
+    assert "n=300" in capsys.readouterr().out
+
+
+# ---- 지적 2: 누적 줄 없이 끊긴 실행의 창 줄도 쓴다 ----
+
+def test_run_without_total_after_clean_run_is_kept():
+    s = one([win(100, 10.0, 15.0, 20.0, total_n=100), total(100, 10.0, 15.0, 20.0),
+             # 다시 configure된 실행: 누적 줄 없이 끊김
+             win(50, 30.0, 80.0, 90.0, total_n=50, over=3)])
+    assert (s.n, s.over_slow, s.max, s.p95, s.parts) == (150, 3, 90.0, 80.0, 2)
+
+
+def test_new_run_detected_even_when_total_n_grows():
+    # 새 실행의 첫 창은 total_n - n = 0: 앞 누적(200)보다 작으니 새 실행
+    s = one([win(100, 10.0, 15.0, 20.0, total_n=100), win(100, 10.0, 15.0, 20.0, total_n=200),
+             win(250, 12.0, 16.0, 25.0, total_n=250)])
+    assert (s.n, s.parts) == (450, 3)
+
+
+def test_windows_after_last_total_in_same_run_are_added():
+    # 다시 activate한 뒤 누적 줄 없이 끊김: 누적 줄 + 그 뒤 창
+    s = one([win(100, 10.0, 15.0, 20.0, total_n=100), total(120, 10.0, 15.0, 20.0),
+             win(30, 11.0, 18.0, 95.0, total_n=150, over=2)])
+    assert (s.n, s.over_slow, s.max, s.parts) == (150, 2, 95.0, 2)
+
+
+def test_old_window_line_without_total_n_is_incomplete():
+    old = (f"{HEAD}timing FollowPathMPPI: n=200 p50=12.30 p95=20.10 max=31.00 "
+           "over_slow=0 window_s=10.0 slow_ms=50.0")
+    summaries, incomplete, no_data = tr.summarize_logs([[old]])
+    assert summaries == [] and incomplete == {"FollowPathMPPI": 1}
+    assert no_data == ["FollowPathMPPI"]
+
+
+# ---- 지적 3: 잘린 줄은 쓰지 않는다 ----
+
+def test_truncated_lines_are_skipped_and_counted():
+    cut = f"{HEAD}timing_total FollowPathMPPI: n=100"
+    summaries, incomplete, no_data = tr.summarize_logs(
+        [[cut, total(50, 10.0, 15.0, 20.0)], [f"{HEAD}timing Other: n=5 p50=1.00"]])
+    assert [s.n for s in summaries] == [50]
+    assert incomplete == {"FollowPathMPPI": 1, "Other": 1}
+    assert no_data == ["Other"]
+
+
+def test_only_truncated_lines_is_no_data(tmp_path, capsys):
+    log = write(tmp_path, [f"{HEAD}timing_total FollowPathMPPI: n=100"])
+    assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
+    out = capsys.readouterr().out
+    assert "incomplete" in out and "RESULT PASS" not in out
+
+
+def test_zero_call_total_is_no_data(tmp_path):
+    log = write(tmp_path, [total(0, 0.0, 0.0, 0.0)])
+    assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
+
+
+def test_controller_without_data_makes_exit_2_unless_filtered_out(tmp_path):
+    log = write(tmp_path, [total(400, 12.6, 22.0, 40.0), f"{HEAD}timing Other: n=5"])
+    assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
+    assert tr.main(["--log", str(log), "--controller", "FollowPathMPPI", "--max-p95", "25"]) == 0
+
+
+# ---- 지적 4: 로그 값은 반올림 반 단위를 더해 판정한다 ----
+
+def test_log_values_checked_with_rounding_pad(tmp_path, capsys):
+    log = write(tmp_path, [total(400, 12.6, 22.0, 40.0)])
+    assert tr.main(["--log", str(log), "--max-ms", "40"]) == 1  # 40.00은 40.005까지일 수 있다
+    assert "check max<=40: 40.005 FAIL" in capsys.readouterr().out
+    assert tr.main(["--log", str(log), "--max-ms", "40.01", "--max-p95", "22.005"]) == 0
+
+
+def test_rounding_pad_follows_printed_decimals():
+    line = f"{HEAD}timing_total X: n=10 p50=1.2 p95=3.4 max=5.6 over_slow=0 span_s=1.0 slow_ms=50.0"
+    s = one([line])
+    assert s.pad == pytest.approx(0.05)
+
+
+def test_bag_values_are_checked_without_pad():
+    s = tr.summarize_samples("t", [40.0], 50.0)
+    args = tr.build_parser().parse_args(["--bag", "x", "--max-ms", "40"])
+    assert tr.check(s, args) == [("max", 40.0, 40.0, True)]
+
+
+# ---- 출력과 종료 코드 ----
+
 def test_controllers_kept_apart_and_filtered(tmp_path):
-    log = write(tmp_path, [win(10, 1.0, 2.0, 3.0, name="FollowPath"),
-                           win(20, 10.0, 20.0, 30.0, name="FollowPathMPPI")])
-    parsed = tr.summarize_log(tr.parse_log_lines(log.read_text().splitlines()))
-    assert {s.name for s in parsed} == {"FollowPath", "FollowPathMPPI"}
+    log = write(tmp_path, [win(10, 1.0, 2.0, 3.0, total_n=10, name="FollowPath"),
+                           win(20, 10.0, 20.0, 30.0, total_n=20, name="FollowPathMPPI")])
+    summaries, _, _ = tr.summarize_logs([log.read_text().splitlines()])
+    assert {s.name for s in summaries} == {"FollowPath", "FollowPathMPPI"}
     assert tr.main(["--log", str(log), "--controller", "FollowPath", "--max-p95", "2.5"]) == 0
 
 
@@ -90,11 +193,12 @@ def test_main_pass_fail_and_no_data(tmp_path, capsys):
     log = write(tmp_path, [total(400, 12.6, 22.0, 40.0, over=0)])
     assert tr.main(["--log", str(log), "--max-p95", "25", "--max-over-slow", "0"]) == 0
     out = capsys.readouterr().out
-    assert "check p95<=25: 22 PASS" in out and "RESULT PASS" in out
+    assert "check p95<=25: 22.005 PASS" in out and "RESULT PASS" in out
+    assert "exact=no" in out
 
     assert tr.main(["--log", str(log), "--max-p95", "20", "--max-ms", "50"]) == 1
     out = capsys.readouterr().out
-    assert "check p95<=20: 22 FAIL" in out and "check max<=50: 40 PASS" in out
+    assert "check p95<=20: 22.005 FAIL" in out and "check max<=50: 40.005 PASS" in out
     assert "RESULT FAIL" in out
 
     # 기준이 없으면 요약만
@@ -134,3 +238,4 @@ def test_bag_compute_ms_topic(tmp_path):
                     "--max-p95", "20", "--max-over-slow", "0"]) == 1
     s = tr.summarize_samples("t", samples["/FollowPathMPPI/compute_ms"], 50.0)
     assert (s.n, s.p50, s.p95, s.max, s.over_slow) == (21, 11.0, 20.0, 70.0, 1)
+    assert s.exact

@@ -63,6 +63,7 @@ private:
 
 // 기계가 읽는 요약 줄
 // 예: "timing FollowPathMPPI: n=200 p50=12.30 p95=20.10 max=31.00 over_slow=0 window_s=10.0 slow_ms=50.0"
+// (창 줄에는 플러그인이 끝에 " total_n=<configure 이후 누적 호출 수>"를 더한다)
 std::string formatSummary(
   const std::string & tag, const std::string & name, const Summary & s,
   const std::string & span_key, double span_s, double slow_ms);
