@@ -32,7 +32,7 @@ pode-drive의 두 브랜치는 각각 main에 충돌 없이 들어간다. 둘을
 - [확정] 원인: `tools/real_pode/real_pode.launch.py`의 `battery_topic` 기본값이 빈 값이었다. 그래서 pode_fsm이 배터리를 구독하지 않고 `UNKNOWN_BATTERY = -1.0`을 보냈다. 11-16 기록(`docs/worklog_real_pinky_kit_2026-11-16.md`)에도 토픽 이름을 확인하지 못해 비워 두었다고 적혀 있다.
 - [확정] 핑키 프로 bringup의 `battery_publisher`(pinklab-art/pinky_pro b1600c30)는 `battery/percent`와 `battery/voltage`를 `std_msgs/Float32`로 5 s마다 낸다. 실물 묶음이 bringup을 로봇 namespace로 감싸므로 실제 이름은 `/<ns>/battery/percent`다.
 - 고침: pode_fsm에 `battery_type`(`BatteryState` 기본, `Float32`)을 더했다. Float32 값은 0~100으로 자르고 NaN과 inf는 버린다. 실물 묶음의 기본값은 `battery_topic=battery/percent`, `battery_type=Float32`다.
-- [추측] 단위가 0~100이라는 것은 이름과 같은 회사의 이전 로봇에서 추정했다. 처음 실물에서 `ros2 topic echo /pode1/battery/percent --once`로 확인한다. 0~1이면 곱하기를 더해야 한다.
+- [추측] 단위가 0~100이라는 것은 이름과 같은 회사의 이전 로봇에서 추정했다. 처음 실물에서 `ros2 topic echo /pode1/battery/percent --once`로 확인한다. 값이 1보다 크면 0~100이다. 1 이하이면 한 번 읽은 값으로는 가를 수 없으니 같은 때의 `battery/voltage`나 알려진 충전 상태와 대조한다(12-01 병합 검토 지적). 0~1이면 곱하기를 더해야 한다.
 - 팀 몫: 팔 줄은 `battery=-1.0`으로 가고(`pc/fleet_manager/fleet_manager/adapters.py`의 `arm_status`), 웹이 팔 카드에도 −1을 그린다. 웹이 음수를 "-"로 그리거나 팔 카드에서 배터리를 빼야 한다.
 
 ## 3. O-04 pode1이 P-1이 아니라 P-3으로 감
