@@ -29,6 +29,8 @@ _CANCELLED = "CANCELLED"  # 브리지 ReportTrip 철자 (주문판은 CANCELED)
 # 하나도 못 담아 취소된 건의 사유. adapters.trip_status와 같은 규칙(설계 5장).
 # adapters를 import하면 ROS 의존이 들어와 이 모듈은 ROS 없이 import되지 않으므로 값만 둠.
 NOTHING_TO_FILL = "NOTHING_TO_FILL"
+# central가 ReportOrder를 거절하며 돌려주는 사유 중 다시 보낼 것 (ReportOrder.REASON_NOT_READY와 같은 값)
+NOT_READY = "NOT_READY"
 
 
 @dataclass(frozen=True)
@@ -137,18 +139,20 @@ class ReportQueue:
         return late
 
     def answer(self, key: int, now: float, accepted: bool | None,
-               epoch: int = 0) -> ReportOrderCmd | None:
+               epoch: int = 0, reason: str = "") -> ReportOrderCmd | None:
         """요청 key의 답을 넣는다. accepted None은 답 없음 · 예외, epoch는 Hello 답일 때만 씀.
 
         ReportTrip · Hello의 accepted=false는 실패로 보고 다시 보낸다(브리지 DB 쓰기 실패).
-        ReportOrder의 accepted=false는 다시 보내지 않고 그 명령을 돌려준다
-        (노드가 ORDER_REPORT_REFUSED를 냄). 그 밖에는 None."""
+        ReportOrder의 accepted=false는 reason이 NOT_READY일 때만 다시 보내고(central가 아직 준비 안 됨),
+        그 밖의 거절은 다시 보내지 않고 그 명령을 돌려준다(노드가 ORDER_REPORT_REFUSED를 냄).
+        그 밖에는 None."""
         request = self._requests.pop(key, None)
         if request is None:
             return None  # 한도를 넘겨 버린 요청이거나 모르는 key
         slot_id = request.slot_id
         kind = slot_id[0]
-        if accepted is None or (accepted is False and kind != ORDER):
+        if (accepted is None or (accepted is False and kind != ORDER)
+                or (accepted is False and reason == NOT_READY)):
             self._fail(request, now)
             return None
         slot = self._slots[slot_id]

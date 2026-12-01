@@ -349,9 +349,11 @@ def test_confirm_clear_for_an_unknown_robot_is_refused():
     assert response.accepted is False and list(response.released_zones) == []
 
 
-@pytest.mark.parametrize("accepted", [True, False])
-def test_the_reply_to_a_report_is_read_here_too(accepted):
-    assert adapters.report_accepted(ReportOrder.Response(accepted=accepted)) is accepted
+@pytest.mark.parametrize("accepted, reason",
+                         [(True, ""), (False, "NOT_READY"), (False, "ORDER_STATE")])
+def test_the_reply_to_a_report_is_read_here_too(accepted, reason):
+    assert adapters.report_answer(ReportOrder.Response(accepted=accepted, reason=reason)) \
+        == (accepted, reason)
 
 
 def _finished(action, status, **fields):

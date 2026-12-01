@@ -4,6 +4,7 @@
 #   tools/run/stop_1cha.sh iponic-real
 # fleet(관제)은 관제 담당이 자기 PC에서 띄운다(docs/관제_통합_시험_실행_안내.html). fake_fleet · board_trips_stub은 이 망에서 띄우지 않는다.
 # 필요: IPONIC_WS export, DB 컨테이너, 디스커버리 서버(0번)가 켜져 있을 것.
+# DB 준비: bash tools/db/setup_db_secrets.sh 를 한 번 돌리고 ~/.bashrc에 export IPONIC_DB_DSN=service=ifp_test (design/db/DB_접속_안내.md).
 # 설명: docs/1차_연동_실행_안내.html "원격 PC에서 tmux로 띄우기"
 session_name: iponic-real
 start_directory: ../..   # 저장소 뿌리 (tmuxp는 설정 파일 위치를 기준으로 봄)

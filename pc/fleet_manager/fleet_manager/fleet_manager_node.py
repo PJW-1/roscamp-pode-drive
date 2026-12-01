@@ -81,7 +81,7 @@ from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
 from fleet_manager.mode_sync import ModeSync
 from fleet_manager.order_goals import apply_overrides
-from fleet_manager.report_queue import HELLO, ORDER, TRIP, ReportQueue, Send
+from fleet_manager.report_queue import HELLO, NOT_READY, ORDER, TRIP, ReportQueue, Send
 from fleet_manager.robot_calls import (
     ACCEPTED,
     REJECTED,
@@ -168,6 +168,7 @@ class FleetManagerNode(Node):
                                     params.report_retry_max_s, REPORT_REPLY_LIMIT_S,
                                     params.report_max_in_flight)
         self._pending = {}  # 요청 번호 → (종류, 답을 기다리는 future)
+        self._not_ready_logged = set()  # central가 NOT_READY로 답한 ReportOrder의 order_id (INFO는 처음 한 번만)
         self._reached = set()
         self._last_zones = None
         self._last_assignments = None
@@ -777,6 +778,7 @@ class FleetManagerNode(Node):
         self._pending.pop(send.key, None)
         now = self._now()
         epoch = 0
+        reason = ""
         try:
             response = future.result()
             if send.kind == HELLO:
@@ -784,20 +786,30 @@ class FleetManagerNode(Node):
             elif send.kind == TRIP:
                 accepted = adapters.report_trip_accepted(response)
             else:
-                accepted = adapters.report_accepted(response)
+                accepted, reason = adapters.report_answer(response)
         except Exception as exc:
             self.get_logger().warning(f"{send.kind} report {send.key} got no reply: {exc}")
             self._reports.answer(send.key, now, None)
             return
+        if send.kind == ORDER:
+            order_id = send.payload.order_id
+            if accepted:
+                self._not_ready_logged.discard(order_id)
+            elif reason == NOT_READY and order_id not in self._not_ready_logged:
+                self._not_ready_logged.add(order_id)
+                self.get_logger().info(
+                    f"ReportOrder {order_id} answered NOT_READY: central is not running yet, will send again")
         first = self._reports.epoch is None  # 처음 epoch를 받은 때만 INFO 한 줄
-        refused = self._reports.answer(send.key, now, accepted, epoch)
+        refused = self._reports.answer(send.key, now, accepted, epoch, reason)
         if first and self._reports.epoch is not None:
             self.get_logger().info(
                 f"bridge epoch {self._reports.epoch} (boot_id {self._fleet_boot_id})")
         if refused is not None:
             self._dispatch(EventOut("ERROR", "ORDER_REPORT_REFUSED",
-                                    f"{refused.order_id} {refused.status} refused by central, "
-                                    "nobody will work or report it now", refused.robot), now)
+                                    f"{refused.order_id} {refused.status} refused by central "
+                                    f"{f'(reason={reason}) ' if reason else ''}"
+                                    f"nobody will work or report it now",
+                                    refused.robot), now)
 
     def _publish_snapshots(self, now: float) -> None:
         zones = self.core.zones_view()

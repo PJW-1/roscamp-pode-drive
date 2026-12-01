@@ -18,6 +18,7 @@
 | 서비스 브리지 코드 · 시험 도구 (실행 · 시험 명령) | `pc/service_bridge/README.md` |
 | 화면 · 다이어그램 · 스토리보드 | `design/README.md` |
 | 주문 DB | `docs/superpowers/specs/2026-11-18-order-db-design.md`, `design/db/README.md` |
+| DB 접속 · 비밀번호 · DBeaver | `design/db/DB_접속_안내.md` |
 
 공통:
 - 인터페이스를 바꾸면 `contract.yaml` · 명세 · (필요하면) 통신 규칙을 같은 커밋에서 고칩니다.

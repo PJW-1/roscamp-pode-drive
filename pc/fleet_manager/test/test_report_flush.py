@@ -40,11 +40,12 @@ class _ReportClient:
 
 def report_node(limit=4):
     events = []
-    logs = SimpleNamespace(warning=print, info=print)
+    infos = []
+    logs = SimpleNamespace(warning=print, info=infos.append)
     node = SimpleNamespace(
         _reports=ReportQueue("boot-1", 1.0, 10.0, 3.0, limit, rand=lambda: 0.5),
         _report_clients={HELLO: _ReportClient(), TRIP: _ReportClient(), ORDER: _ReportClient()},
-        _pending={}, _fleet_boot_id="boot-1",
+        _pending={}, _not_ready_logged=set(), infos=infos, _fleet_boot_id="boot-1",
         get_logger=lambda: logs,
         _now=lambda: node.now, now=0.0,
         _dispatch=lambda command, now: events.append(command.code), events=events,
@@ -102,10 +103,59 @@ def test_a_refused_order_report_raises_the_event():
     FleetManagerNode._flush_reports(node, 0.1)
     answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
     FleetManagerNode._flush_reports(node, 0.2)
-    answer(node._report_clients[ORDER].sent[0], ReportOrder.Response(accepted=False))
+    answer(node._report_clients[ORDER].sent[0], ReportOrder.Response(accepted=False, reason="ORDER_STATE"))
     assert node.events == ["ORDER_REPORT_REFUSED"]
     FleetManagerNode._flush_reports(node, 20.0)
     assert len(node._report_clients[ORDER].sent) == 1, "a refused report is not sent again"
+
+
+def test_a_not_ready_order_report_is_sent_again_without_an_event():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 0.2)
+    answer(node._report_clients[ORDER].sent[0],
+           ReportOrder.Response(accepted=False, reason="NOT_READY"))
+    assert node.events == []
+    FleetManagerNode._flush_reports(node, 1.3)
+    assert len(node._report_clients[ORDER].requests) == 2
+    answer(node._report_clients[ORDER].sent[1], ReportOrder.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 20.0)
+    assert node.events == [] and node._pending == {}
+    assert len(node._report_clients[ORDER].requests) == 2
+
+
+def test_not_ready_is_logged_once_per_order_not_every_retry():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    now = 0.2
+    for i in range(3):  # 세 번 NOT_READY
+        FleetManagerNode._flush_reports(node, now)
+        answer(node._report_clients[ORDER].sent[i],
+               ReportOrder.Response(accepted=False, reason="NOT_READY"))
+        now += 20.0
+    assert len([m for m in node.infos if "NOT_READY" in m]) == 1
+    assert node.events == []
+
+
+def test_the_refused_event_text_omits_an_empty_reason():
+    details = []
+    node = report_node()
+    node._dispatch = lambda command, now: details.append(command.detail)
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.0)
+    node._reports.add(shipped())
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 0.2)
+    answer(node._report_clients[ORDER].sent[0], ReportOrder.Response(accepted=False))
+    assert len(details) == 1 and "reason=" not in details[0]
+
 
 
 def test_a_request_past_the_reply_limit_is_removed_from_its_client():

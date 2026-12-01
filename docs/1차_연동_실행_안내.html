@@ -249,10 +249,13 @@ export IPONIC_REPO="$IPONIC_WS/src/roscamp-repo-2"   # 저장소를 받은 곳</
 python3 -m venv --system-site-packages ~/venv/iponic
 ~/venv/iponic/bin/pip install -r pc/requirements.txt</code></pre></div>
 <ol class="steps" start="5">
-  <li>DB 컨테이너(<code>design/db/compose.yaml</code>, PostgreSQL 16, 포트 55432)를 띄웁니다. 데이터는 tmpfs라 컨테이너를 내리면 사라집니다. 띄우는 것은 5절 1번 터미널에서 해도 됩니다.</li>
+  <li>DB 컨테이너(<code>design/db/compose.yaml</code>, PostgreSQL 16, 포트 55432)를 띄웁니다. 시험 DB는 내 PC(127.0.0.1)에서만 열리고, 비밀번호는 저장소 밖 파일로 따로 만듭니다. <strong>처음 한 번(PC마다)</strong> 비밀번호와 접속 설정을 만든 뒤 컨테이너를 띄우고, 접속 주소를 환경 변수로 줍니다. 데이터는 tmpfs라 컨테이너를 내리면 사라집니다. 띄우는 것은 5절 1번 터미널에서 해도 됩니다. 단계별 설명과 확인 방법은 <a href="../design/db/DB_접속_안내.md">design/db/DB_접속_안내.md</a>의 4절입니다.</li>
 </ol>
 <div class="cmd"><pre><code>cd "$IPONIC_REPO"
-docker compose -f design/db/compose.yaml up -d</code></pre></div>
+bash tools/db/setup_db_secrets.sh                              # 처음 한 번: 비밀번호 · ~/.pgpass · ~/.pg_service.conf 만듦
+docker compose -f design/db/compose.yaml up -d --force-recreate
+export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin</code></pre></div>
+<p>두 번째부터는 <code>setup_db_secrets.sh</code>를 건너뛰어도 됩니다. <code>export</code> 줄은 <code>~/.bashrc</code>에 넣어 두면 터미널마다 다시 치지 않아도 됩니다(안내 문서 4절 4단계).</p>
 
 <!-- ================= 3 ================= -->
 <h2 id="s3">3. 빌드</h2>
@@ -328,7 +331,7 @@ iponic_local</code></pre></div>
 source /opt/ros/jazzy/setup.bash && source "$IPONIC_WS/install/setup.bash"
 source ~/venv/iponic/bin/activate
 iponic_local                                   # 개인 도메인 + LOCALHOST</code></pre></div>
-<p>시험 DB를 만듭니다. <code>IPONIC_DB_DSN</code>의 DB(기본 <code>ifp_test</code>)를 <strong>지우고</strong> 다시 만들며, 이름이 <code>_test</code>로 끝날 때만 돕니다. 출력의 계정 id(<code>tester</code>)와 상품 id를 적어 둡니다.</p>
+<p>시험 DB를 만듭니다. <code>IPONIC_DB_DSN</code>의 DB를 <strong>지우고</strong> 다시 만들며(<code>IPONIC_DB_DSN</code>에는 기본값이 없으므로 꼭 줍니다. 위 준비 5번의 <code>service=ifp_test</code>), 이름이 <code>_test</code>로 끝날 때만 돕니다. 출력의 계정 id(<code>tester</code>)와 상품 id를 적어 둡니다.</p>
 <div class="cmd"><pre><code>docker compose -f design/db/compose.yaml up -d && python -m service_bridge.tools.setup_db   # IPONIC_DB_DSN의 *_test DB를 지우고 다시 만듦</code></pre></div>
 <p>브리지(웹 포함)를 띄웁니다. <code>mode:=</code>는 꼭 줍니다. 고객 주문을 받으려면 <code>NORMAL</code>입니다(<code>TEST</code>면 주문이 503 <code>MAINTENANCE</code>).</p>
 <div class="cmd"><pre><code>python -m service_bridge.main --ros-args -p mode:=NORMAL</code></pre></div>
@@ -386,7 +389,7 @@ ros2 launch iponic_bringup pc.launch.py use_fake:=true fake_central:=false use_s
 <ul>
   <li><strong>끄기:</strong> 각 터미널에서 Ctrl+C 한 번. 브리지는 신호를 받고 웹을 닫은 뒤 노드 · DB 풀을 차례로 닫습니다.</li>
   <li><strong>central만 다시 켤 때:</strong> central 터미널에서 Ctrl+C 뒤 다시 <code>ros2 run central central</code>. 관리자 화면에는 central이 꺼진 동안 "연결 안 됨"(3초 넘게 <code>/central/state</code>를 못 받음), 다시 켜지면 "연결 중" → "주문판 갱신 중" → "실행 중"이 보입니다(브리지가 이미 돌고 있으면 앞의 둘은 1초쯤 스쳐 지나가거나 "실행 중"만 보일 수 있습니다). central은 새 <code>boot_id</code>로 브리지에서 끝나지 않은 건 목록을 받아 주문판을 접수 순서대로 다시 세운 뒤에야 주문판을 냅니다. DB <code>alert</code> 표에는 안내 알림 <code>CENTRAL_RESTART</code>(INFO, "central이 다시 켜져 주문판을 다시 세웁니다")가 한 건 남습니다. <strong>관리자가 할 조치는 없습니다.</strong> 이 알림은 지금 관리자 화면 · <code>/api/snapshot</code>에는 보이지 않고(알림을 화면에 보내는 방법은 Q-07에서 정함) DB에서만 확인합니다. 아래 줄의 컨테이너 이름 <code>db-pg-1</code>과 DB 이름 <code>ifp_test</code>는 기본값이며, 다르면 자기 것으로 바꿉니다.
-<div class="cmd"><pre><code>docker exec -e PGPASSWORD=ifp_test db-pg-1 psql -U postgres -d ifp_test -Atc "select created_at, level, message from alert where code='CENTRAL_RESTART'"</code></pre></div></li>
+<div class="cmd"><pre><code>docker exec db-pg-1 psql -U postgres -d ifp_test -Atc "select created_at, level, message from alert where code='CENTRAL_RESTART'"</code></pre></div></li>
   <li><strong>브리지를 다시 켤 때:</strong> Ctrl+C 뒤 같은 명령(<code>mode:=</code> 포함)으로. central은 실행 중이면 그대로 실행 중입니다. 브리지가 꺼져 있는 동안 central이 다시 켜졌다면 <code>CENTRAL_RESTART</code> 알림은 남지 않습니다(브리지가 알아챌 수 없음).</li>
   <li><strong>DB를 다시 켤 때:</strong> 컨테이너를 내리면(<code>docker compose -f design/db/compose.yaml down</code>) 데이터가 사라지므로 다시 띄운 뒤 <code>setup_db</code>를 다시 합니다. 주문판이 DB와 어긋나지 않게 브리지 · central · fleet도 다시 켜는 것을 권합니다.</li>
 </ul>
@@ -399,7 +402,7 @@ ros2 launch iponic_bringup pc.launch.py use_fake:=true fake_central:=false use_s
   <li><strong>ROS와 <code>install/setup.bash</code>를 source한 뒤에</strong> 가상환경을 켭니다(모듈은 <code>install</code>에서 찾음).</li>
   <li><strong>브리지는 <code>ros2 run</code>이 아니라 <code>python -m</code></strong>으로 띄웁니다(<code>ros2 run</code>으로는 가상환경의 psycopg를 못 찾음).</li>
   <li><strong><code>mode:=</code>는 꼭 줍니다</strong>(<code>NORMAL</code> 또는 <code>TEST</code>). <code>TEST</code>면 고객 주문이 503 <code>MAINTENANCE</code>입니다.</li>
-  <li><strong><code>setup_db</code>는 <code>_test</code> DB를 지우고</strong> 다시 만듭니다. 남길 데이터가 있는 DB에 부르지 않습니다. DB 컨테이너를 다른 사람 · 다른 시험과 함께 쓴다면 <code>IPONIC_DB_DSN</code>의 DB 이름을 내 것(<code>…_test</code>로 끝남)으로 바꾼 뒤 부릅니다.</li>
+  <li><strong><code>setup_db</code>는 <code>_test</code> DB를 지우고</strong> 다시 만듭니다. 남길 데이터가 있는 DB에 부르지 않습니다. DB 컨테이너를 다른 사람 · 다른 시험과 함께 쓴다면 <code>IPONIC_DB_DSN</code>의 DB 이름을 내 것(<code>…_test</code>로 끝남)으로 바꾼 뒤 부릅니다. 서비스 이름을 쓰는 예: <code>IPONIC_DB_DSN="service=ifp_test dbname=&lt;내이름&gt;_test"</code>.</li>
   <li><strong><code>fake_fleet</code>과 진짜 fleet(<code>fleet_manager_node</code>)을 같이 켜지 않습니다.</strong> <code>fake_fleet</code>이 fleet을 대신합니다.</li>
   <li><strong><code>pc.launch.py</code>의 <code>fake_central</code> 기본값은 <code>true</code></strong>입니다. 진짜 central(<code>ros2 run central central</code>)을 쓸 때는 <code>fake_central:=false</code>를 붙입니다. 같은 launch의 <code>use_sim_clock</code>(기본 <code>true</code>, 시뮬 시계라 벽시계인 central과 섞임)과 <code>monitor</code>(기본 <code>true</code>, 시나리오가 끝나거나 시간 한도가 지나면 launch 전체가 꺼짐)도 <code>false</code>로 둡니다. <code>use_fake:=true</code>면 가짜 로봇 · 팔도 함께 뜹니다(5절 터미널 3).</li>
   <li><strong>docker</strong>로 브리지를 띄우는 운영 구성에서는 host 망을 씁니다(<code>network_mode: host</code> · <code>ipc: host</code>, 디스커버리 서버 안내 4절 9항 · 5절).</li>
@@ -423,7 +426,8 @@ ros2 launch iponic_bringup pc.launch.py use_fake:=true fake_central:=false use_s
 <tr><td>주문이 <code>접수됨</code>에서 안 넘어감</td><td>central이 실행 중이 아님(브리지는 central이 <code>RUNNING</code>일 때만 넘김), 또는 fleet이 없음</td><td><code>ros2 topic echo --once /central/state</code>로 단계를 봄. <code>fake_fleet</code>이나 fleet을 띄움</td></tr>
 <tr><td>노드가 서로 안 보임 (<code>ros2 topic list</code>가 비어 있음 등)</td><td>터미널마다 도메인 · 서버 설정이 다름, daemon이 옛 설정, 실물 망에서 super client가 아님</td><td>모든 터미널을 같은 함수로 맞춤, <code>ros2 daemon stop; ros2 daemon start</code>, 실물 망이면 <code>iponic_super</code>. 차례는 <a href="#s11">11절</a>, 자세히는 디스커버리 서버 안내 7절</td></tr>
 <tr><td><code>net_ds.sh: …(설정 안 바꿈)</code></td><td>잘못된 조합(도메인 6에 <code>FLEET_LOCAL=1</code>, 개인 도메인에 서버 목록 없음 등)</td><td>메시지대로 고친 뒤 다시 source. 의심되면 <code>unset FLEET_DOMAIN_ID FLEET_LOCAL FLEET_DS SUPER</code> 뒤 다시</td></tr>
-<tr><td><code>setup_db</code>가 거절함</td><td><code>IPONIC_DB_DSN</code>의 DB 이름이 <code>_test</code>로 끝나지 않음</td><td>시험 DB 주소로 바꿈(기본값은 <code>ifp_test</code>)</td></tr>
+<tr><td><code>setup_db</code>가 거절함</td><td><code>IPONIC_DB_DSN</code>이 가리키는 DB 이름이 <code>_test</code>로 끝나지 않음</td><td><code>export IPONIC_DB_DSN=service=ifp_test</code>처럼 시험 DB를 가리키게 바꿈(기본값은 없음)</td></tr>
+<tr><td><code>IPONIC_DB_DSN이 없습니다</code></td><td>환경 변수가 없음(코드에 기본 주소가 없음), 또는 처음 한 번 준비를 안 함</td><td><code>bash tools/db/setup_db_secrets.sh</code> 뒤 <code>export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin</code>(준비 5번)</td></tr>
 <tr><td>DB에 연결하지 못함</td><td>DB 컨테이너가 안 떠 있음</td><td><code>docker compose -f design/db/compose.yaml up -d</code></td></tr>
 <tr><td>브리지가 포트 8000을 열지 못함</td><td>다른 프로그램이 8000을 씀</td><td>그 프로그램을 끄거나 <code>IPONIC_WEB_PORT</code>를 바꿈(<code>order</code> · <code>ws_watch</code>에도 <code>--url</code>로 같은 주소)</td></tr>
 </tbody></table></div>
@@ -435,7 +439,7 @@ ros2 launch iponic_bringup pc.launch.py use_fake:=true fake_central:=false use_s
 
 <h3>처음 한 번</h3>
 <div class="cmd"><pre><code>sudo apt install tmux tmuxp</code></pre></div>
-<p><code>~/.bashrc</code>에 4절의 <code>IPONIC_WS</code> · <code>IPONIC_REPO</code> · <code>IPONIC_MY_DOMAIN</code>이 있어야 합니다(tmux 창도 <code>.bashrc</code>를 읽음). 가상환경 <code>~/venv/iponic</code>과 빌드(3절)도 되어 있어야 합니다.</p>
+<p><code>~/.bashrc</code>에 4절의 <code>IPONIC_WS</code> · <code>IPONIC_REPO</code> · <code>IPONIC_MY_DOMAIN</code>이 있어야 합니다(tmux 창도 <code>.bashrc</code>를 읽음). 가상환경 <code>~/venv/iponic</code>과 빌드(3절)도 되어 있어야 합니다. DB 준비로 <code>bash tools/db/setup_db_secrets.sh</code>를 한 번 돌리고, <code>~/.bashrc</code>에 <code>export IPONIC_DB_DSN=service=ifp_test</code>를 더합니다(<code>design/db/DB_접속_안내.md</code>).</p>
 
 <h3>파일</h3>
 <div class="tbl"><table>

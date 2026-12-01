@@ -155,6 +155,63 @@ def test_central_refusal_is_returned_and_not_retried():
     assert q.due(now + 60, READY) == []
 
 
+def _order_in_flight(q, cmd):
+    q.add(cmd)
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, True)
+    [o] = q.due(1.0, READY)
+    return o
+
+
+def test_central_not_ready_is_retried_like_no_answer():
+    q = ready_queue()
+    cmd = ReportOrderCmd("T-1", "pode1", SHIPPED, {"A": 1}, {}, "")
+    o = _order_in_flight(q, cmd)
+    assert q.answer(o.key, 1.5, False, reason="NOT_READY") is None
+    assert q.due(2.4, READY) == []  # 첫 간격 1 s (rand 0.5 -> 배수 1.0)
+    [again] = q.due(2.5, READY)
+    assert (again.kind, again.payload) == (ORDER, cmd)
+
+
+def test_not_ready_backs_off_to_the_cap():
+    q = ready_queue()
+    cmd = ReportOrderCmd("T-1", "pode1", SHIPPED, {"A": 1}, {}, "")
+    o = _order_in_flight(q, cmd)
+    now = 1.5
+    gaps = []
+    for _ in range(5):
+        assert q.answer(o.key, now, False, reason="NOT_READY") is None
+        t = now
+        while not (sends := q.due(t, READY)):
+            t = round(t + 0.1, 6)
+        gaps.append(round(t - now, 1))
+        [o] = sends
+        now = t
+    assert gaps == [1.0, 2.0, 4.0, 8.0, 10.0]
+
+
+def test_a_newer_report_replaces_one_waiting_after_not_ready():
+    q = ready_queue()
+    held = ReportOrderCmd("T-1", "pode1", HELD, {}, {"A": 1}, "", HOLD_ROBOT_FAULT)
+    shipped = ReportOrderCmd("T-1", "pode1", SHIPPED, {"A": 1}, {}, "")
+    o = _order_in_flight(q, held)
+    assert q.answer(o.key, 1.5, False, reason="NOT_READY") is None  # HELD가 기다림
+    q.add(shipped)
+    [t2] = q.due(1.6, READY)
+    assert t2.kind == TRIP and t2.payload.status == SHIPPED
+    q.answer(t2.key, 1.7, True)
+    [o2] = q.due(2.5, READY)
+    assert (o2.kind, o2.payload) == (ORDER, shipped)
+
+
+def test_other_central_refusals_are_still_returned():
+    q = ready_queue()
+    cmd = ReportOrderCmd("T-1", "pode1", SHIPPED, {"A": 1}, {}, "")
+    o = _order_in_flight(q, cmd)
+    assert q.answer(o.key, 1.5, False, reason="ORDER_STATE") == cmd
+    assert q.due(60.0, READY) == []
+
+
 def test_central_acceptance_returns_nothing():
     q = ready_queue()
     q.add(ReportOrderCmd("T-1", "pode1", SHIPPED, {}, {}, ""))

@@ -2,7 +2,8 @@
 #   cd "$IPONIC_REPO" && tmuxp load -d tools/run/tmuxp_1cha_local.yaml   (-d: 띄우고 붙지 않음, 원격에서)
 #   tmux attach -t iponic-local                                         (붙기, 떼기는 Ctrl+b d)
 #   tools/run/stop_1cha.sh iponic-local                                 (끄기: Ctrl+C를 보낸 뒤 세션 닫음)
-# 필요: IPONIC_WS · IPONIC_MY_DOMAIN export, DB 컨테이너. 시험 DB 만들기(setup_db)는 데이터를 지우므로 자동으로 하지 않는다.
+# 필요: IPONIC_WS · IPONIC_MY_DOMAIN export, DB 컨테이너.
+# DB 준비: bash tools/db/setup_db_secrets.sh 를 한 번 돌리고 ~/.bashrc에 export IPONIC_DB_DSN=service=ifp_test (design/db/DB_접속_안내.md). 시험 DB 만들기(setup_db)는 데이터를 지우므로 자동으로 하지 않는다.
 # 설명: docs/1차_연동_실행_안내.html "원격 PC에서 tmux로 띄우기"
 session_name: iponic-local
 start_directory: ../..   # 저장소 뿌리 (tmuxp는 설정 파일 위치를 기준으로 봄)

@@ -305,8 +305,8 @@ def swap_goal(cmd) -> SwapBasket.Goal:
 
 
 # ---- 주문 보고 서비스 변환 ----
-def report_accepted(response) -> bool:
-    return response.accepted
+def report_answer(response) -> tuple[bool, str]:
+    return response.accepted, response.reason
 
 
 def report_request(cmd) -> ReportOrder.Request:

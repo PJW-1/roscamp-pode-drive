@@ -2,9 +2,10 @@
 # central 재시작 · 디스커버리 서버 연결 시험 (설계 docs/superpowers/specs/2026-11-28-central-restart-design.md 7절).
 # 한 PC에서 디스커버리 서버 두 대(127.0.0.1에서만 듣는다)와 시험 DB · 브리지 · central을 띄워 S1 ~ S4를 차례로 본다.
 #   포트 11931(서버 0) · 11932(서버 1), 도메인 91 ~ 94(시나리오마다 하나, 6은 실물 망이라 쓰지 않음).
-#   DB: 평소 시험 DB(ifp_test)를 지우지 않게 같은 서버의 iponic_restart_test를 쓴다(이름이 _test로 끝나야 setup_db가 지움).
+#   DB: 평소 시험 DB(ifp_test)를 지우지 않게 같은 서버의 iponic_restart_test를 쓴다(pg_service ifp_test_admin 접속, 뒤의 dbname이 이김. 이름이 _test로 끝나야 setup_db가 지움).
 #   웹 포트 8090. fleet은 띄우지 않으므로 넘긴 건은 끝나지 않고 남는다.
-# 사전 조건: docker compose -f design/db/compose.yaml up -d (DB 컨테이너), iponic_ws 빌드 완료.
+# 사전 조건: bash tools/db/setup_db_secrets.sh 로 ~/.pg_service.conf(ifp_test_admin) · ~/.pgpass를 만들고(design/db/DB_접속_안내.md),
+#   docker compose -f design/db/compose.yaml up -d --force-recreate (DB 컨테이너), iponic_ws 빌드 완료.
 # 실행: tools/net/test_central_restart.sh [결과 폴더, 기본 ./out_central_restart]  (약 3~4분, 하나라도 실패면 종료 코드 1)
 set +u
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -12,8 +13,8 @@ OUT=$(mkdir -p "${1:-./out_central_restart}" && cd "${1:-./out_central_restart}"
 P0=11931; P1=11932
 LIST="127.0.0.1:$P0;127.0.0.1:$P1"      # 순서 = 서버 번호
 WEB_PORT=8090
-DB_BASE=${IPONIC_TEST_DB_BASE:-postgresql://postgres:ifp_test@localhost:55432}
-TEST_DSN="$DB_BASE/iponic_restart_test"
+DB_BASE=${IPONIC_TEST_DB_BASE:-service=ifp_test_admin}   # IPONIC_TEST_DB_BASE는 URL이 아니라 libpq 접속 문자열(예: service=…)
+TEST_DSN="$DB_BASE dbname=iponic_restart_test"   # 공백이 있으니 항상 한 덩어리로 따옴표 안에
 FAILED=0
 PGIDS=()                                # 띄운 프로세스 그룹. EXIT에서 전부 끈다
 
@@ -58,7 +59,7 @@ wait_state() { # 기대값 최대횟수 -> 0이면 도달 (1초 간격)
 }
 
 # ---- DB ----
-db_scalar() { timeout 10 docker exec -e PGPASSWORD=ifp_test db-pg-1 psql -U postgres -d iponic_restart_test -Atc "$1" 2>/dev/null; }
+db_scalar() { timeout 10 docker exec db-pg-1 psql -U postgres -d iponic_restart_test -Atc "$1" 2>/dev/null; }
 wait_db() { # SQL(숫자 1 이상이면 통과) 최대횟수
   local n=$2 v
   while [ "$n" -gt 0 ]; do v=$(db_scalar "$1"); [ "${v:-0}" -ge 1 ] 2>/dev/null && return 0; n=$((n-1)); sleep 1; done
@@ -86,7 +87,7 @@ begin() { # 이름 도메인
 ports_free() { ! ss -uln | grep -qE ":($P0|$P1)\b"; }
 ports_free || { echo "포트 $P0/$P1 사용 중, 중단"; exit 1; }
 ss -ltn | grep -qE ":$WEB_PORT\b" && { echo "웹 포트 $WEB_PORT 사용 중, 중단"; exit 1; }
-docker exec -e PGPASSWORD=ifp_test db-pg-1 psql -U postgres -Atc 'select 1' >/dev/null 2>&1 \
+docker exec db-pg-1 psql -U postgres -Atc 'select 1' >/dev/null 2>&1 \
   || { echo "DB 컨테이너가 없습니다: docker compose -f design/db/compose.yaml up -d"; exit 1; }
 cd "$REPO" || exit 1
 

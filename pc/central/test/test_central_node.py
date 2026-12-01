@@ -105,7 +105,8 @@ def test_submit_sums_same_kind_and_report_removes():
         assert [(i.kind, i.count) for i in last.orders[0].items] == [("A", 3)]
         assert last.orders[0].created_at.sec == 77
         done = ReportOrder.Request(order_id="t1", status=ReportOrder.Request.STATUS_SHIPPED)
-        assert _call(ex, report, done).accepted is True
+        answer = _call(ex, report, done)
+        assert (answer.accepted, answer.reason) == (True, "")
         deadline = time.monotonic() + 3
         while boards[-1].orders and time.monotonic() < deadline:
             ex.spin_once(timeout_sec=0.1)
@@ -139,7 +140,8 @@ def test_report_with_non_final_status_is_rejected_and_warned():
         report = peer.create_client(ReportOrder, "/central/report_order")
         assert report.wait_for_service(timeout_sec=5)
         bad = ReportOrder.Request(order_id="t9", status="CANCELLED")  # 철자 오류(CANCELED가 맞음)
-        assert _call(ex, report, bad).accepted is False
+        answer = _call(ex, report, bad)
+        assert (answer.accepted, answer.reason) == (False, "ORDER_STATE")
         assert len(warns) == 1
         assert "t9" in warns[0] and "CANCELLED" in warns[0] and "CANCELED" in warns[0]
         assert not any("모르는 order_id" in w for w in warns)
@@ -283,7 +285,8 @@ def test_submit_before_running_is_not_ready():
         answer = _call(ex, submit, request)
         assert (answer.accepted, answer.reason) == (False, "NOT_READY")
         done = ReportOrder.Request(order_id="t1", status=ReportOrder.Request.STATUS_SHIPPED)
-        assert _call(ex, report, done).accepted is False
+        answer = _call(ex, report, done)
+        assert (answer.accepted, answer.reason) == (False, "NOT_READY")
         assert node._board.entries() == []
         node.destroy_node()
         peer.destroy_node()

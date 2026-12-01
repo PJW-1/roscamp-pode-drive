@@ -76,7 +76,8 @@ class CentralNode(Node):
 
     def _report(self, request, response):
         if not self._life.accepts_work():
-            response.accepted = False  # fleet이 다시 보낸다
+            # fleet이 다시 보낸다
+            response.accepted, response.reason = False, ReportOrder.Response.REASON_NOT_READY
             return response
         # 끝 상태도 HELD도 아니면 WARN 뒤 accepted=false. 이미 뺐거나 모르는 건도 accepted=true(F-10)
         # HELD는 주문판에 남기고 관리자 조치 대기로 표시한다
@@ -97,6 +98,8 @@ class CentralNode(Node):
             self.get_logger().warn(f"모르는 order_id 보고: {request.order_id}")
         before = len(self._board.entries())
         response.accepted = self._board.report(request.order_id, request.status)
+        if not response.accepted:
+            response.reason = ReportOrder.Response.REASON_ORDER_STATE
         if len(self._board.entries()) != before:
             self._publish()
         return response
