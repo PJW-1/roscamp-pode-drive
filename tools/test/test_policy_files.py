@@ -39,7 +39,11 @@ def test_every_policy_onnx_is_tracked_by_git():
 def test_the_parity_list_names_every_policy_folder():
     """CMake의 parity 목록이 정책 폴더와 같아야 정책마다 C++ 추론 비교가 돈다."""
     text = (REPO / "pode" / "pode_rl_controller" / "CMakeLists.txt").read_text(encoding="utf-8")
-    listed = re.search(r"foreach\(policy ([^)]*)\)", text).group(1).split()
+    assert re.search(r"foreach\(policy \$\{parity_policies\}\)", text)
+    listed = re.search(r"set\(parity_policies ([^)]*)\)", text).group(1).split()
+    # 폴더가 들어온 뒤에만 등록하는 정책(if(EXISTS ...) 안의 list(APPEND ...))은 폴더가 있으면 센다
+    later = re.findall(r"list\(APPEND parity_policies (\w+)\)", text)
+    listed += [name for name in later if (POLICIES / name).is_dir()]
     assert sorted(listed) == _names()
     assert "set(onnx_required 1)" in text
 

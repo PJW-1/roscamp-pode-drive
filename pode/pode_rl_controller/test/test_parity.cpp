@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <vector>
@@ -48,6 +49,28 @@ double case_cap(const PolicySpec & s, const YAML::Node & c)
   return c["speed_cap"] ? c["speed_cap"].as<double>() : s.action.v_max;
 }
 
+// 사례의 "vision" 키(vision_cases.json과 같은 키) -> 붙잡은 목표
+pode_rl_controller::HeldTarget case_vision(const PolicySpec & s, const YAML::Node & c)
+{
+  pode_rl_controller::HeldTarget t;
+  if (!s.has_block("vision")) {
+    return t;
+  }
+  const YAML::Node v = c["vision"];
+  if (!v) {
+    ADD_FAILURE() << "the policy has a vision block but a case has no \"vision\" key";
+    return t;
+  }
+  t.has = v["has_target"].as<bool>();
+  if (t.has && !pode_rl_controller::vision_kind(v["kind"].as<std::string>(), t.kind)) {
+    ADD_FAILURE() << "unknown vision kind " << v["kind"].as<std::string>();
+  }
+  t.distance_m = v["distance_m"].as<double>();
+  t.bearing_rad = v["bearing_rad"].as<double>();
+  t.age_s = v["age_s"].as<double>();
+  return t;
+}
+
 std::vector<float> with_blocks(const PolicySpec & s, std::vector<float> obs, const YAML::Node & c)
 {
   if (s.obs_blocks.empty()) {
@@ -69,9 +92,34 @@ std::vector<float> with_blocks(const PolicySpec & s, std::vector<float> obs, con
   } else {
     memory.step(sectors, prev);
   }
-  const auto extra = memory.blocks(sectors, case_cap(s, c));
+  const auto extra = memory.blocks(sectors, case_cap(s, c), case_vision(s, c));
   obs.insert(obs.end(), extra.begin(), extra.end());
   return obs;
+}
+
+// 이 정책 명세 끝에 vision 블록을 붙인 작은 명세(정책 폴더에 vision 정책이 들어오기 전에 V 경로를 본다)
+PolicySpec spec_with_vision()
+{
+  YAML::Node s = YAML::LoadFile(std::string(POLICY_DIR) + "/policy_spec.json");
+  if (s["format"].as<int>() == 2) {
+    s["format"] = 3;
+    s["obs_blocks"] = std::vector<std::string>{};
+  }
+  auto blocks = s["obs_blocks"].as<std::vector<std::string>>();
+  auto layout = s["obs_layout"].as<std::vector<std::string>>();
+  if (std::find(blocks.begin(), blocks.end(), "vision") == blocks.end()) {
+    blocks.push_back("vision");
+    for (const auto & n : pode_rl_controller::vision_names()) {
+      layout.push_back(n);
+    }
+  }
+  s["obs_blocks"] = blocks;
+  s["obs_layout"] = layout;
+  s["obs_dim"] = static_cast<int>(layout.size());
+  const std::string path = ::testing::TempDir() + "/parity_vision_" +
+    std::filesystem::path(POLICY_DIR).filename().string() + ".json";
+  std::ofstream(path) << YAML::Dump(s);
+  return pode_rl_controller::load_policy_spec(path);
 }
 }  // namespace
 
@@ -122,6 +170,49 @@ TEST(Observation, MatchesTaskSpec)
   std::printf("[parity] rays max |diff| %.3g, obs max |diff| %.3g\n", worst_rays, worst_obs);
   EXPECT_LE(worst_rays, kObsTol);
   EXPECT_LE(worst_obs, kObsTol);
+}
+
+// ---- vision 블록: 사례의 "vision" 키가 관측 끝 8칸이 된다(목표 있음, 없음, 만료) ----
+TEST(Observation, VisionKeyFillsTheLastEightEntries)
+{
+  const PolicySpec sv = spec_with_vision();
+  ASSERT_TRUE(sv.has_block("vision"));
+  const YAML::Node vf = YAML::LoadFile(std::string(VISION_FIXTURE));
+  std::vector<YAML::Node> picks;
+  for (const auto & v : vf["cases"]) {
+    const std::string name = v["name"].as<std::string>();
+    if (name == "person_left" || name == "no_target" || name == "person_expired") {
+      picks.push_back(v);
+    }
+  }
+  ASSERT_EQ(picks.size(), 3u);
+  const double tol = vf["tolerance"].as<double>();
+  int checked = 0;
+  for (const auto & c : fixture("obs_cases.json")) {
+    pode_rl_controller::Scan scan{c["angle_min"].as<double>(), c["angle_increment"].as<double>(),
+      c["range_min"].as<double>(), c["range_max"].as<double>(), vec<float>(c["ranges"])};
+    const auto rays = pode_rl_controller::scan_to_rays(scan, c["lidar_yaw"].as<double>(), sv);
+    const auto want_obs = vec<double>(c["obs"]);
+    for (const auto & v : picks) {
+      YAML::Node cv = YAML::Clone(c);
+      cv["vision"] = v;
+      const auto obs = with_blocks(sv, pode_rl_controller::build_observation(
+          rays, c["goal_dist"].as<double>(), c["goal_angle"].as<double>(), c["v"].as<double>(),
+          c["w"].as<double>(), sv), cv);
+      ASSERT_EQ(obs.size(), static_cast<size_t>(sv.obs_dim));
+      const size_t base = obs.size() - 8;
+      ASSERT_GE(want_obs.size(), base);
+      for (size_t k = 0; k < base; ++k) {
+        EXPECT_LE(gap(obs[k], want_obs[k]), kObsTol) << "entry " << k;
+      }
+      const auto want_v = vec<double>(v["expected"]);
+      for (size_t k = 0; k < 8; ++k) {
+        EXPECT_LE(gap(obs[base + k], want_v[k]), tol) << v["name"].as<std::string>() << " " << k;
+      }
+      ++checked;
+    }
+  }
+  EXPECT_GT(checked, 0);
 }
 
 TEST(Observation, NoReturnBecomesObsMax)

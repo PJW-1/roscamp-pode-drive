@@ -13,9 +13,11 @@
 #include "pode_rl_controller/observation.hpp"
 #include "pode_rl_controller/onnx_policy.hpp"
 #include "pode_rl_controller/policy_spec.hpp"
+#include "pode_rl_controller/vision_adapter.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "vision_msgs/msg/detection3_d_array.hpp"
 
 namespace pode_rl_controller
 {
@@ -57,6 +59,14 @@ private:
   std::mutex scan_mutex_;
   sensor_msgs::msg::LaserScan::SharedPtr scan_;
   std::string scan_topic_;
+  // 비전 구독은 정책 명세에 vision 블록이 있을 때만 만든다. vision_mutex_가 아래 넷을 지킨다
+  rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr vision_sub_;
+  std::mutex vision_mutex_;
+  VisionTracker vision_;
+  int vision_wrong_frame_{0};
+  int vision_malformed_{0};
+  int vision_bad_stamp_{0};
+  std::string vision_topic_;
   std::string lidar_frame_;
   double lidar_yaw_{0.0};
   nav_msgs::msg::Path plan_;

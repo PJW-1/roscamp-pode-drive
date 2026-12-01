@@ -58,13 +58,37 @@ Twist2 block_reverse(
   const PolicySpec & spec);
 Twist2 rate_limit(const Twist2 & cmd, const Twist2 & target, double dt, const ActionSpec & lim);
 
-// ---- format 3 관측 블록(prev_action, lidar_history, speed_cap)과 에피소드 기억 ----
+// ---- 비전 블록 V 8칸(docs/rl_vision_detection_format_2026-12-02.md 3절) ----
+constexpr int kVisionDim = 8;
+constexpr double kVisionDistScale = 2.0;
+constexpr double kVisionMaxAge = 0.5;
+
+enum class VisionKind { person, cart, robot };
+
+// 붙잡은 목표. age_s = 지금 - 촬영 시각
+struct HeldTarget
+{
+  bool has{false};
+  VisionKind kind{VisionKind::person};
+  double distance_m{0.0};
+  double bearing_rad{0.0};
+  double age_s{0.0};
+};
+
+// class_id person, cart, amr_pode -> 종류. 그 밖이면 false
+bool vision_kind(const std::string & class_id, VisionKind & kind);
+// 목표가 없거나 나이가 kVisionMaxAge보다 크면(같으면 유효) 8칸 모두 0
+std::vector<float> vision_block(const HeldTarget & target);
+
+// ---- format 3 관측 블록(prev_action, lidar_history, speed_cap, vision)과 에피소드 기억 ----
 class ObsMemory
 {
 public:
   explicit ObsMemory(const PolicySpec & spec = PolicySpec{});
   void reset();
-  std::vector<float> blocks(const std::vector<float> & sectors, double speed_cap) const;
+  std::vector<float> blocks(
+    const std::vector<float> & sectors, double speed_cap,
+    const HeldTarget & vision = HeldTarget{}) const;
   void step(const std::vector<float> & sectors, const Twist2 & policy_target);
 
 private:

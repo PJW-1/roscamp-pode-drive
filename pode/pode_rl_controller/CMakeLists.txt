@@ -21,6 +21,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(vision_msgs REQUIRED)
 find_package(yaml_cpp_vendor REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
@@ -34,15 +35,20 @@ target_include_directories(pode_rl_core PUBLIC
   $<INSTALL_INTERFACE:include>)
 target_link_libraries(pode_rl_core PUBLIC onnxruntime::onnxruntime yaml-cpp::yaml-cpp)
 
+# 비전 어댑터(Detection3DArray -> 붙잡은 목표). ROS 노드 없이 시험한다
+add_library(pode_rl_vision SHARED src/vision_adapter.cpp)
+target_link_libraries(pode_rl_vision PUBLIC pode_rl_core)
+ament_target_dependencies(pode_rl_vision PUBLIC vision_msgs)
+
 add_library(${PROJECT_NAME} SHARED src/follow_path_rl.cpp)
-target_link_libraries(${PROJECT_NAME} pode_rl_core)
+target_link_libraries(${PROJECT_NAME} pode_rl_core pode_rl_vision)
 ament_target_dependencies(${PROJECT_NAME}
   ament_index_cpp geometry_msgs nav2_core nav2_costmap_2d nav2_util nav_msgs pluginlib rclcpp
-  rclcpp_lifecycle sensor_msgs tf2 tf2_geometry_msgs tf2_ros)
+  rclcpp_lifecycle sensor_msgs tf2 tf2_geometry_msgs tf2_ros vision_msgs)
 
 pluginlib_export_plugin_description_file(nav2_core follow_path_rl.xml)
 
-install(TARGETS pode_rl_core ${PROJECT_NAME}
+install(TARGETS pode_rl_core pode_rl_vision ${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin)
@@ -52,9 +58,14 @@ install(DIRECTORY policies DESTINATION share/${PROJECT_NAME})
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   # 정책마다 parity 시험. 정책 폴더의 policy.onnx는 모두 저장소에 있으므로 없으면 추론 비교가 실패한다
-  foreach(policy store_arena_4b store_arena_c store_arena_acd store_arena_acd2 store_arena_acd3
-    store_arena_demohist store_arena_std store_arena_demohist2
+  set(parity_policies store_arena_4b store_arena_c store_arena_acd store_arena_acd2
+    store_arena_acd3 store_arena_demohist store_arena_std store_arena_demohist2
     store_arena_demohistsym)
+  # 비전 정책은 정책 폴더가 들어온 뒤에만 등록한다(사례 폴더가 없으면 다른 정책처럼 시험이 실패한다)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/policies/store_arena_vision_widened")
+    list(APPEND parity_policies store_arena_vision_widened)
+  endif()
+  foreach(policy ${parity_policies})
     set(onnx_required 1)
     ament_add_gtest(test_parity_${policy} test/test_parity.cpp)
     target_link_libraries(test_parity_${policy} pode_rl_core)
@@ -62,8 +73,13 @@ if(BUILD_TESTING)
       ONNX_REQUIRED=${onnx_required}
       FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/${policy}"
       POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/policies/${policy}"
+      VISION_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/vision/vision_cases.json"
       NAV_SPEED_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../pode_nav_config/params/nav_speed.yaml")
   endforeach()
+  ament_add_gtest(test_vision test/test_vision.cpp)
+  target_link_libraries(test_vision pode_rl_vision)
+  target_compile_definitions(test_vision PRIVATE
+    VISION_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/vision/vision_cases.json")
   ament_add_gtest(test_observation test/test_observation.cpp)
   target_link_libraries(test_observation pode_rl_core)
   target_compile_definitions(test_observation PRIVATE
@@ -85,6 +101,6 @@ if(BUILD_TESTING)
 endif()
 
 ament_export_include_directories(include)
-ament_export_libraries(pode_rl_core ${PROJECT_NAME})
-ament_export_dependencies(onnxruntime_vendor yaml_cpp_vendor)
+ament_export_libraries(pode_rl_core pode_rl_vision ${PROJECT_NAME})
+ament_export_dependencies(onnxruntime_vendor vision_msgs yaml_cpp_vendor)
 ament_package()

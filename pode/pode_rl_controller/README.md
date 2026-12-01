@@ -6,15 +6,17 @@ Runtime CPU) trained in `learning/goal_reach` or `learning/store_arena`. Design,
 
 | file | what it does |
 |---|---|
-| `src/policy_spec.cpp` | reads `policy_spec.json` (written by `learning/goal_reach/export_policy.py` from `task_spec.py`), format 2 or 3, and refuses an observation layout it does not build (format 3 adds `obs_blocks`: `prev_action`, `lidar_history`, `speed_cap`; `intent` is refused) |
+| `src/policy_spec.cpp` | reads `policy_spec.json` (written by `learning/goal_reach/export_policy.py` from `task_spec.py`), format 2 or 3, and refuses an observation layout it does not build (format 3 adds `obs_blocks`: `prev_action`, `lidar_history`, `speed_cap`, `vision`; `intent` is refused) |
 | `src/observation.cpp` | LaserScan -> the 360 training rays, the 41-dim observation, action -> (v, w), rate limit; path progress and lookahead point (`route_spec.follow`) |
 | `src/closing_guard.cpp` | closing stop (`ClosingGuard`, no ROS): the forward-only stop for something that comes closer, the C++ port of `task_spec.ClosingGuard` (see the option below) |
+| `src/vision_adapter.cpp` | vision adapter (`VisionTracker`, no ROS node): `vision_msgs/Detection3DArray` -> the held target the vision block reads (see "Vision block" below) |
 | `src/onnx_policy.cpp` | ONNX Runtime session (CPU, 1 thread, sequential, no spinning) |
 | `src/follow_path_rl.cpp` | the plugin: scan subscription, goal point from the plan (the spec's goal rule), policy call, speed cap `max_linear_vel` (0 = the policy's v_max; the sim launch sets it to `nav_max_speed` like RPP and MPPI; never above `pode_nav_config/params/nav_speed.yaml`, and a policy whose v_max differs from that file logs an ERROR at configure and every 10 s while driving), reverse guard (no backing up while a lidar ray within `rear_half_width_deg` of straight back is under `rear_stop_range`, default off (0); a candidate value is 0.12 m / 30 deg), turn in place inside the goal checker's xy tolerance, timing log |
 | `policies/<name>/` | `policy.onnx` + `policy_spec.json` (goal rule, lookahead, origin); parameter `policy` picks one, default `store_arena_4b`. Every policy folder's onnx is committed, so a fresh clone can run each policy in the sim and on the robot (`tools/test/test_policy_files.py` keeps it so); `goal_reach_base_4096` keeps only its spec, under `test/fixtures` |
 | `test/test_parity.cpp` | gtest against `test/fixtures/<policy>` (made by `export_policy.py --fixtures`), built once per policy |
 | `test/test_observation.cpp` | gtest: lookahead point and progress against `route_spec.follow`, goal and velocity terms against `task_spec`, lidar with the yaw-pi mount, reverse guard |
 | `test/test_closing_guard.cpp` | gtest: the closing stop on the same scenes as `test_closing_guard_*` and `test_static_ranges_*` in `learning/goal_reach/test_task_spec.py`, reference picking by time (10 Hz scans at 20 Hz control, uneven gaps, a scan gap, the clock going back), parameter checks, and decision parity against `test/fixtures/closing/closing_cases.json` (made by `learning/goal_reach/make_closing_cases.py` from `task_spec.ClosingGuard`) |
+| `test/test_vision.cpp` | gtest: the vision block against `test/fixtures/vision/vision_cases.json` (`expected` only; `expected_mirrored` is for training) and the adapter (target, none, unknown / camera_lost, wrong frame, malformed, both stamp modes, the 0.5 s limit) |
 | `test/test_format3.cpp` | gtest: format 3 spec loading and refusals, `ObsMemory` (prev_action, lidar history, speed_cap), the cap-aware action mapping, when the memory resets, and observation parity against `test/fixtures/format3/format3_cases.json` (made by `tools/rl_fixtures/make_format3_cases.py` from the recipe's `task_spec.py` and `store_arena_env.lidar_history`) |
 
 Format 3 memory (`ObsMemory`): prev_action is the policy's mapped target before the guard, the speed limit
@@ -22,6 +24,26 @@ and the rate limit; the lidar history holds earlier sector vectors, newest first
 start (prev_action 0, every history slot = the current frame) on activate, `reset()`, a plan whose last pose
 moved more than 1 mm, and whenever the policy did not run in the previous control step (more than 2 control
 periods since its last call: the RotationShim rotated or the plugin turned in place at the goal).
+
+Vision block (format 3 `vision`, 8 entries at the end of the actor observation; the rules are in
+`docs/rl_vision_detection_format_2026-12-02.md` sections 2 to 4). Only a policy whose spec lists `vision`
+subscribes to the target topic; any other policy runs as before. The held target is the last `TARGET`
+message: empty `detections` drops it, `class_id` `unknown` or `camera_lost` keeps it and only its age grows.
+A message whose `header.frame_id` is not `vision_frame`, or that is malformed (no result, another
+`class_id`, a non-finite position), is ignored like `unknown` (the target is kept and ages), counted in the
+periodic log, and a wrong frame logs an ERROR there. In `header` mode a target whose stamp is ahead of
+the time it was received (a stamp from another clock would never expire) is ignored the same way and
+logged as an ERROR. Times are kept in integer nanoseconds of the node clock so the 0.5 s limit holds at
+wall-clock times; a control step that read its time just before a message arrived counts no time passed.
+The target is not reset with the episode memory (it describes the world, not the episode); cleanup
+forgets it.
+
+| parameter | default | meaning |
+|---|---|---|
+| `vision_topic` | `vision/target` | `vision_msgs/Detection3DArray`, relative to the controller's namespace |
+| `vision_frame` | `base_link` | the frame the target position must be in (frames carry no namespace prefix here, R17) |
+| `vision_stamp_mode` | `receipt` | `receipt`: age = (now - time received) + `vision_fixed_delay_s`; `header`: age = now - `header.stamp` (use once the publisher stamps the capture time) |
+| `vision_fixed_delay_s` | 0.2 | s, [0, 10], `receipt` mode only |
 
 Deployment options, all off by default (off leaves the command bit-identical, `test_parity` checks it):
 - `ema_alpha_v`, `ema_alpha_w` (default 1.0 = off, allowed (0, 1], anything else stops configure): low-pass
@@ -163,6 +185,10 @@ To drive another policy in the sim, pass its overrides file: `nav_overrides:=<sh
 runs `store_arena_acd3` under both RL controller names. A new policy needs its folder here (spec + onnx), its
 fixtures under `test/fixtures/<name>`, its name in the parity list in `CMakeLists.txt`, and, to be selectable in the
 sim, a `follow_path_rl_<suffix>.yaml` that differs from `follow_path_rl.yaml` only in `policy`.
+`store_arena_vision_widened` is added to the parity list only once its policy folder exists (then a
+missing fixture folder fails its parity test like any other policy's). For a policy with a vision block every case in its `obs_cases.json` needs a `vision` key
+(`has_target`, `kind`, `distance_m`, `bearing_rad`, `age_s`, as in `vision_cases.json`); a case without it
+fails the test.
 
 Build needs `onnxruntime_vendor` (apt `ros-jazzy-onnxruntime-vendor`, ORT 1.24.3; amd64 and arm64).
 Without sudo, unpack the .deb with `dpkg -x` and put `<dir>/opt/ros/jazzy` on `CMAKE_PREFIX_PATH`;
