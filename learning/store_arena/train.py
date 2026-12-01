@@ -211,6 +211,8 @@ def main():
             "env_steps": steps,
             "env_steps_per_s_incl_update": round(steps / t_learn, 0),
             "cuda_max_mem_alloc_MB": round(torch.cuda.max_memory_allocated() / 2**20, 1),
+            # S+ 학습 섞기 (mover_splus_prob): [S+ 자리 있는 리셋, 쓸 수 있는 리셋, 켠 리셋, 모든 리셋]
+            "splus_counts": env.unwrapped.splus_counts.tolist(),
         }
         with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
             json.dump(info, f, indent=1)

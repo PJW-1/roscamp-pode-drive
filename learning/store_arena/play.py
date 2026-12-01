@@ -5,6 +5,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -229,6 +230,9 @@ def main():
                 torch.arange(len(raw.scen_names), device=raw.device), raw.scen["count"]
             )
         obs = env.get_observations()
+        # env 마다 첫 에피소드의 초기 장면 해시 (계획 7-1: 같으면 에피소드 짝 비교)
+        scene_hash = raw.scene_hashes()
+        splus_eps = []  # 센 에피소드별 S+ 여부
         route = raw.route.clone()
         step = 0
         dump_obs, dump_act = [], []  # --dump_obs: 앞쪽 스텝의 액터 관측과 결정적 행동
@@ -273,6 +277,7 @@ def main():
                 scen_ids += pick.tolist()
                 ghost_kinds += raw.last_ep_ghost_kind[counted].tolist()
                 crosses += raw.last_ep_cross[counted].tolist()
+                splus_eps += raw.last_ep_splus[counted].tolist()
                 box_gaps += route_gap[route[counted].cpu().numpy()].tolist()
                 ep_env += counted.nonzero()[:, 0].tolist()
                 flips += raw.last_ep_cmd_flips[counted].tolist()
@@ -387,6 +392,11 @@ def main():
             **{k: stop_report(k) for k in stops},
             "spec_overrides": task_over,
             "arena_overrides": arena_over,
+            # env 마다 첫 에피소드 초기 장면 해시를 env 순서로 이은 것의 sha256 (episodes.npz env_scene_hash)
+            "scene_hash_all": hashlib.sha256("".join(scene_hash).encode()).hexdigest(),
+            "splus_rate": round(float(np.mean(splus_eps)), 4) if splus_eps else None,
+            # S+ 학습 섞기 리셋 집계 (store_arena_env.splus_counts, 센 에피소드 뒤의 리셋도 포함)
+            "splus_counts": raw.splus_counts.tolist(),
         }
         tz = {k: np.stack(v) for k, v in traj.items()}
         tz.update(dt=raw.step_dt, node_xy=raw.graph.xy, node_names=np.array(raw.graph.names))
@@ -435,6 +445,8 @@ def main():
             cross_path=crosses[:, 1],
             **{f"enc_{k_}": np.array(v) for k_, v in enc_eps.items()},
             box_gap_m=np.array(box_gaps, dtype=float),
+            splus=np.array(splus_eps, dtype=bool),
+            env_scene_hash=np.array(scene_hash),  # env 번호 순서, 첫 에피소드의 것
         )
         np.savez_compressed(
             os.path.join(args_cli.out, "rollouts.npz"),

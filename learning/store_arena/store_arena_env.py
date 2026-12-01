@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 
@@ -32,6 +33,7 @@ import scenario_spec as scn  # noqa: E402
 import social_reward as sr  # noqa: E402
 import task_spec as ts  # noqa: E402
 import torch  # noqa: E402
+import vision_sim as vsim  # noqa: E402
 from goal_reach_env import GoalReachEnv, GoalReachEnvCfg  # noqa: E402
 
 COLORS = {
@@ -384,6 +386,21 @@ class StoreArenaEnv(GoalReachEnv):
         self.our_last_xy = torch.zeros(n, 2, **f32)
         self.our_step_prev = torch.zeros(n, 2, **f32)
         self.our_speed = torch.zeros(n, **f32)
+        # 사람 항 (arena w_person_collision, person_near_m): 몸체-사람 간격
+        self.person_clear = torch.full((n,), float("inf"), **f32)
+        # S+ 학습 섞기 집계: [S+ 경로 자리가 있는 리셋, 쓸 수 있는 리셋, 켠 리셋, 모든 리셋] (run.json)
+        self.splus_counts = torch.zeros(4, dtype=torch.long, device=dev)
+        self.last_ep_splus = torch.zeros(n, dtype=torch.bool, device=dev)
+        # 비전 목표 블록 V (vision_obs): 자기 난수 생성기를 쓰는 잡음 모델이라 전역 난수 (장면) 가 그대로
+        self.r_obstacle_on = torch.as_tensor(~np.isnan(r.obstacle_xy[..., 0]), device=dev)
+        self.vision = None
+        if s.vision_obs:
+            k = len(ms.MOVERS) + nk + len(r.obstacle_sizes)
+            seed = int(self.cfg.seed or 0) + vsim.SEED_OFFSET
+            self.vision = vsim.VisionModel(n, k, self.step_dt, dev, seed)
+            self.vision.reset(torch.arange(n, device=dev))
+            self.vision_out = torch.zeros(n, ts.VISION_DIM, **f32)
+        self._vision_due = True
         self._routes_ready = True
 
     def sample_start(self, n: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -505,6 +522,7 @@ class StoreArenaEnv(GoalReachEnv):
             self.last_ep_scen[env_ids] = self.scen_pick[env_ids]
             self.last_ep_ghost_kind[env_ids] = self.ghost_kind[env_ids]
             self.last_ep_cross[env_ids] = cev.episode_flags(self.mover_legs, env_ids)
+            self.last_ep_splus[env_ids] = self.splus_on[env_ids]
             for k_, v in enc.snapshot(self.enc, env_ids).items():
                 self.last_ep_enc[k_][env_ids] = v
             self._reset_ids = env_ids  # sample_start 의 짝 뽑기용
@@ -580,6 +598,9 @@ class StoreArenaEnv(GoalReachEnv):
             self.robot_last_xy[env_ids, k] = pos
         self.robot_speed[env_ids] = 0.0
         self.our_last_xy[env_ids] = self.start_xy[env_ids]
+        if self.vision is not None:
+            self.vision.reset(env_ids)
+        self._vision_due = True
 
     def _spin_up(self, env_ids, w0) -> None:
         """env_ids 를 w0 (n,) rad/s 로 제자리 회전하며 시작: 몸 yaw 속도, 바퀴 속도, 변화율 제한
@@ -877,11 +898,15 @@ class StoreArenaEnv(GoalReachEnv):
         if self._new_splus_d is not None:
             d = self._new_splus_d
             on = torch.ones(n_, dtype=torch.bool, device=dev)
-        else:
-            lo, hi = ms.SPLUS_TRIGGER_M
-            d = lo + torch.rand(n_, device=dev) * (hi - lo)
-            on = torch.rand(n_, device=dev) < a.mover_splus_prob
-            on &= sp["ok"][r] & (sp["s_gap"][r] >= d) & ms.kind_on(a, ms.MOVERS[0])
+        else:  # 학습 섞기: 쓸 수 있는 에피소드의 mover_splus_prob 비율 (mover_spec.splus_mix)
+            u_d = torch.rand(n_, device=dev)
+            u_on = torch.rand(n_, device=dev)
+            ok = sp["ok"][r] & ms.kind_on(a, ms.MOVERS[0])
+            on, d = ms.splus_mix(ok, sp["s_gap"][r], u_on, u_d, a.mover_splus_prob)
+            usable = ok & (sp["s_gap"][r] >= ms.SPLUS_TRIGGER_M[0])
+            self.splus_counts += torch.stack(
+                (ok.sum(), usable.sum(), on.sum(), torch.tensor(n_, device=dev))
+            )
         legs = self.mover_legs[0]  # 사람
         speed = ms.splus_speed(n_, lambda m: torch.rand(m, device=dev))
         pa, pb = sp["a"][r], sp["b"][r]
@@ -955,6 +980,7 @@ class StoreArenaEnv(GoalReachEnv):
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
         if self._routes_ready:
             self.prev_target = self.target.clone()
+            self._vision_due = True  # 이 스텝 뒤의 관측에서 비전 모델을 한 번 돌림
         super()._pre_physics_step(actions)
         if self._routes_ready:
             s = self.spec
@@ -1084,6 +1110,8 @@ class StoreArenaEnv(GoalReachEnv):
             else:
                 hm = (0.5 * shape.size[0], 0.5 * shape.size[1])
                 c = arena.box_clearance(xy, yaw, h, pos, myaw, hm)
+            if shape is ms.MOVERS[0]:  # 사람 (사람 근접 항)
+                self.person_clear = torch.where(act, c, inf)
             dyn = torch.minimum(dyn, torch.where(act, c, inf))
         hr = (0.5 * rbs.ROBOT.size[0], 0.5 * rbs.ROBOT.size[1])
         for k, (pos, ryaw, act) in enumerate(self.robot_state()):
@@ -1119,6 +1147,15 @@ class StoreArenaEnv(GoalReachEnv):
                 self.robot_clear, self.our_speed, self.robot_speed, a.block_m,
                 a.block_v_mps, a.w_block,
             )
+        if a.w_person_collision or (a.person_near_m > 0 and a.w_person_near):
+            xy, _ = self.robot_pose()
+            gaps = torch.stack(
+                [torch.where(act, ms.surface_gap(shape, xy, pos, myaw), torch.full_like(xy[:, 0], float("inf")))
+                 for shape, (pos, myaw, _, act) in zip(ms.MOVERS, self.mover_state(), strict=True)],
+                -1,
+            )
+            hit = sr.person_hit(self.collided, self.hit_kind == HIT_KINDS.index("mover"), gaps)
+            terms.update(sr.person_terms(hit, self.person_clear, s.w_collision, a))
         for k, v in terms.items():
             self.ep_reward_terms.setdefault(k, torch.zeros_like(v))
             self.ep_reward_terms[k] += v
@@ -1136,6 +1173,71 @@ class StoreArenaEnv(GoalReachEnv):
         self.lid_buf = torch.where(fresh, cur[:, None].expand_as(buf), buf)
         self.lid_fresh[:] = False
         return self.lid_buf[:, s.lidar_stride_steps :: s.lidar_stride_steps]
+
+    def vision_objects(self):
+        """비전 후보 물체 (n, K): 중심, yaw, 반 크기, 반지름, 활성, 참 종류 (task_spec.VISION_KINDS 번호).
+        사람과 카트 mover, 스크립트 로봇, 경로의 정적 상자 (종류는 카트) 순서."""
+        n, dev = self.num_envs, self.device
+        cen, oy, half, rad, act, kind = [], [], [], [], [], []
+        zero2 = torch.zeros(n, 2, device=dev)
+        for shape, (pos, myaw, _, a_) in zip(ms.MOVERS, self.mover_state(), strict=True):
+            cen.append(pos)
+            oy.append(myaw)
+            if shape.kind == "cylinder":
+                half.append(zero2)
+                rad.append(torch.full((n,), shape.size[0], device=dev))
+            else:
+                half.append(torch.tensor((0.5 * shape.size[0], 0.5 * shape.size[1]), device=dev).expand(n, 2))
+                rad.append(torch.zeros(n, device=dev))
+            act.append(a_)
+            kind.append(vsim.PERSON if shape is ms.MOVERS[0] else vsim.CART)
+        hr = torch.tensor((0.5 * rbs.ROBOT.size[0], 0.5 * rbs.ROBOT.size[1]), device=dev)
+        for pos, ryaw, a_ in self.robot_state():
+            cen.append(pos)
+            oy.append(ryaw)
+            half.append(hr.expand(n, 2))
+            rad.append(torch.zeros(n, device=dev))
+            act.append(a_)
+            kind.append(vsim.ROBOT)
+        sizes = self.routes.obstacle_sizes
+        bxy, bon = self.r_obstacle[self.route], self.r_obstacle_on[self.route]
+        for k_, side in enumerate(sizes):
+            cen.append(bxy[:, k_])
+            oy.append(torch.zeros(n, device=dev))
+            half.append(torch.full((n, 2), 0.5 * side, device=dev))
+            rad.append(torch.zeros(n, device=dev))
+            act.append(bon[:, k_])
+            kind.append(vsim.CART)
+        kinds = torch.tensor(kind, device=dev).expand(n, -1)
+        return (torch.stack(cen, 1), torch.stack(oy, 1), torch.stack(half, 1), torch.stack(rad, 1),
+                torch.stack(act, 1), kinds)
+
+    def vision_block(self, xy, yaw) -> torch.Tensor:
+        """비전 블록 V (n, 8). 제어 스텝마다 한 번 잡음 모델을 돌리고, 같은 스텝에 다시 부르면 그 값을 씀."""
+        if self._vision_due:
+            cen, oy, half, rad, act, kind = self.vision_objects()
+            dist, bearing, vis = vsim.candidate_truth(
+                xy, yaw, cen, oy, half, rad, act, self.lidar_ranges(), self.vision.fov_half
+            )
+            has, k_, d, b, age = self.vision.step(self.episode_length_buf, dist, bearing, vis, kind)
+            self.vision_out = ts.vision_block(has, k_, d, b, age)
+            self._vision_due = False
+        return self.vision_out
+
+    def scene_hashes(self) -> list[str]:
+        """env 마다 지금 에피소드 초기 장면 (경로, 출발 · 목표, 상한, mover · 로봇 · S+ 설정) 의 sha256.
+        play.py 가 첫 스텝 전에 불러 같은 평가 seed 의 실행끼리 첫 에피소드가 같은지 본다 (계획 7-1)."""
+        n = self.num_envs
+        parts = [self.route, self.start_xy, self.start_yaw, self.goal_xy, self.v_cap, self.ep_limit,
+                 self.splus_on, self.splus_d, self.cleaner_on, self.scen_pick, self.ghost_kind,
+                 self.robot_t.T, self.robot_active.T, self.robot_priority.T, self.mover_yield.T,
+                 self.mover_t.T, self.lidar_scale]
+        for legs in self.mover_legs:
+            parts += [legs[k_] for k_ in sorted(legs)]
+        for route in self.robot_routes:
+            parts += [route[k_] for k_ in sorted(route)]
+        rows = torch.cat([p.reshape(n, -1).double() for p in parts], 1).cpu().numpy()
+        return [hashlib.sha256(row.tobytes()).hexdigest() for row in rows]
 
     def privileged_states(self, xy, yaw) -> torch.Tensor:
         """크리틱 전용 항목: 움직이는 물체와 로봇의 실제 위치, 속도."""
@@ -1176,6 +1278,7 @@ class StoreArenaEnv(GoalReachEnv):
             prev_target=self.target,
             lidar_history=self.lidar_history(ranges),
             speed_cap=self.v_cap,
+            vision=self.vision_block(xy, yaw) if self.vision is not None else None,
         )
         out = {"policy": obs}
         if self.cfg.state_space:
