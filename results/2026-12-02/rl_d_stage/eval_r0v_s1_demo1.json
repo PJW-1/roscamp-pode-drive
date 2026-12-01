@@ -1,0 +1,301 @@
+{
+ "checkpoint": "D:/isaac/runs/store_arena/d12/t_r0v_s1/model_2343.pt",
+ "num_envs": 4096,
+ "episodes": 4096,
+ "rates": {
+  "success": 0.606,
+  "collision": 0.3762,
+  "oob": 0.0,
+  "timeout": 0.0178
+ },
+ "by_boxes_on_route": {
+  "0": {
+   "success": 35,
+   "collision": 17,
+   "oob": 0,
+   "timeout": 0,
+   "success_rate": 0.6731
+  },
+  "1": {
+   "success": 2447,
+   "collision": 1524,
+   "oob": 0,
+   "timeout": 73,
+   "success_rate": 0.6051
+  }
+ },
+ "by_mover_gap": {
+  "no mover": {
+   "success": 504,
+   "collision": 308,
+   "oob": 0,
+   "timeout": 22,
+   "success_rate": 0.6043
+  },
+  "gap -inf-0.10 m": {
+   "success": 166,
+   "collision": 479,
+   "oob": 0,
+   "timeout": 8,
+   "success_rate": 0.2542
+  },
+  "gap 0.10-0.25 m": {
+   "success": 604,
+   "collision": 288,
+   "oob": 0,
+   "timeout": 23,
+   "success_rate": 0.6601
+  },
+  "gap 0.25-0.50 m": {
+   "success": 516,
+   "collision": 307,
+   "oob": 0,
+   "timeout": 20,
+   "success_rate": 0.6121
+  },
+  "gap 0.50-inf m": {
+   "success": 692,
+   "collision": 159,
+   "oob": 0,
+   "timeout": 0,
+   "success_rate": 0.8132
+  }
+ },
+ "by_robot_gap": {
+  "no robot": {
+   "success": 0,
+   "collision": 0,
+   "oob": 0,
+   "timeout": 0,
+   "success_rate": 0.0
+  },
+  "gap -inf-0.10 m": {
+   "success": 412,
+   "collision": 679,
+   "oob": 0,
+   "timeout": 10,
+   "success_rate": 0.3742
+  },
+  "gap 0.10-0.25 m": {
+   "success": 1214,
+   "collision": 462,
+   "oob": 0,
+   "timeout": 51,
+   "success_rate": 0.703
+  },
+  "gap 0.25-0.50 m": {
+   "success": 609,
+   "collision": 284,
+   "oob": 0,
+   "timeout": 10,
+   "success_rate": 0.6744
+  },
+  "gap 0.50-inf m": {
+   "success": 247,
+   "collision": 116,
+   "oob": 0,
+   "timeout": 2,
+   "success_rate": 0.6767
+  }
+ },
+ "collisions_by_nearest": {
+  "wall_shelf": 225,
+  "box": 530,
+  "mover": 328,
+  "robot": 458
+ },
+ "collisions_graze_only": 1462,
+ "by_start": {
+  "corner": {
+   "episodes": 1053,
+   "success": 0.5916,
+   "collision": 0.3894,
+   "oob": 0.0,
+   "timeout": 0.019
+  },
+  "handover": {
+   "episodes": 0,
+   "success": 0.0,
+   "collision": 0.0,
+   "oob": 0.0,
+   "timeout": 0.0
+  },
+  "other": {
+   "episodes": 3043,
+   "success": 0.6109,
+   "collision": 0.3717,
+   "oob": 0.0,
+   "timeout": 0.0174
+  }
+ },
+ "success_time_s_mean": 10.8,
+ "success_time_s_p90": 18.1,
+ "success_time_over_path_at_vmax_mean": 1.255,
+ "lidar_min_m": 0.05,
+ "w_flips_per_min": 31.63,
+ "w_flips_per_min_success": 35.33,
+ "still": false,
+ "capped": false,
+ "front_stop": null,
+ "closing_stop": null,
+ "person_stop": null,
+ "spec_overrides": {
+  "prev_action_obs": 1,
+  "critic_privileged": 1,
+  "speed_cap_obs": 1,
+  "lidar_frames": 3,
+  "lidar_stride_steps": 4,
+  "speed_cap_range": [
+   0.12,
+   0.12
+  ],
+  "vision_obs": 1
+ },
+ "arena_overrides": {
+  "robot_max": 2,
+  "robot_min": 2,
+  "robot_cleaner_prob": 1.0,
+  "robot_priority_prob": 0.5,
+  "mover_kinds": "person",
+  "mover_prob": 1.0,
+  "mover_cross_prob": 1.0,
+  "obstacle_demo_share": 1.0,
+  "obstacle_demo_aisle_prob": 1.0,
+  "obstacle_demo_counts": [
+   1,
+   1
+  ]
+ },
+ "scene_hash_all": "2a041b20f1632b135f781b6f94be55e8806d0329b3d33e8762f857bd43576a30",
+ "splus_rate": 0.0,
+ "splus_counts": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "robot_encounter": {
+  "thresholds": {
+   "encounter_m": 0.15,
+   "still_mps": 0.02,
+   "deadlock_s": 5.0
+  },
+  "min_robot_gap_m": {
+   "episodes_with_robot": 4096,
+   "mean": 0.1721,
+   "p10": 0.0048,
+   "p50": 0.1151,
+   "p90": 0.3931,
+   "min": 0.0,
+   "share_touching": 0.01,
+   "share_under_encounter": 0.5991
+  },
+  "encounter_s": {
+   "episodes": 2454,
+   "mean": 3.115,
+   "p50": 2.45,
+   "p90": 6.05
+  },
+  "deadlocks": 17,
+  "deadlock_rate": 0.0042
+ },
+ "by_scenario": {},
+ "by_crossing": {
+  "cross_on_path": {
+   "episodes": 2122,
+   "success": 0.4524,
+   "collision": 0.5236,
+   "oob": 0.0,
+   "timeout": 0.024
+  },
+  "cross_off_path": {
+   "episodes": 1140,
+   "success": 0.893,
+   "collision": 0.107,
+   "oob": 0.0,
+   "timeout": 0.0
+  },
+  "no_cross": {
+   "episodes": 834,
+   "success": 0.6043,
+   "collision": 0.3693,
+   "oob": 0.0,
+   "timeout": 0.0264
+  }
+ },
+ "by_gap": {
+  "no aisle box": {
+   "episodes": 1304,
+   "success": 0.8804,
+   "collision": 0.1196,
+   "oob": 0.0,
+   "timeout": 0.0
+  },
+  "< 0.13": {
+   "episodes": 0,
+   "success": 0.0,
+   "collision": 0.0,
+   "oob": 0.0,
+   "timeout": 0.0
+  },
+  "0.13-0.16": {
+   "episodes": 691,
+   "success": 0.0767,
+   "collision": 0.822,
+   "oob": 0.0,
+   "timeout": 0.1013
+  },
+  "0.16-0.19": {
+   "episodes": 757,
+   "success": 0.5456,
+   "collision": 0.4531,
+   "oob": 0.0,
+   "timeout": 0.0013
+  },
+  "0.19-0.22": {
+   "episodes": 751,
+   "success": 0.6551,
+   "collision": 0.3435,
+   "oob": 0.0,
+   "timeout": 0.0013
+  },
+  "0.22-0.25": {
+   "episodes": 593,
+   "success": 0.6341,
+   "collision": 0.3642,
+   "oob": 0.0,
+   "timeout": 0.0017
+  },
+  ">= 0.25": {
+   "episodes": 0,
+   "success": 0.0,
+   "collision": 0.0,
+   "oob": 0.0,
+   "timeout": 0.0
+  }
+ },
+ "in_aisle_pass": {
+  "episodes": 2792,
+  "success": 1334,
+  "rate": 0.4778
+ },
+ "timeouts_tracked": {
+  "robot_still": 0,
+  "robot_moving": 0,
+  "mover": 0,
+  "alone": 0
+ },
+ "alone_timeouts": {
+  "tracked_episodes": 16,
+  "timeouts": 0,
+  "count": 0,
+  "per_4096": 0.0,
+  "by_motion": {
+   "stopped": 0,
+   "dithering": 0,
+   "facing_wall": 0,
+   "moving": 0
+  },
+  "by_place": {}
+ }
+}
