@@ -1,0 +1,27 @@
+== timing_report.py --log launch.log --bag bag_compute_ms
+FollowPathMPPI source=total n=804 p50=1.00 p95=2.30 max=9.21 over_slow=0 slow_ms=50.0 exact=no parts=1
+  check p95<=1000: 2.305 PASS
+  check max<=1000: 9.215 PASS
+  check over_slow<=100000: 0 PASS
+/pode1/FollowPathMPPI/compute_ms source=bag n=804 p50=0.99 p95=2.26 max=9.21 over_slow=0 slow_ms=50.0 exact=yes parts=1
+  check p95<=1000: 2.2581 PASS
+  check max<=1000: 9.2136 PASS
+  check over_slow<=100000: 0 PASS
+RESULT PASS
+exit 0
+== timing_report.py --log launch.log
+FollowPathMPPI source=total n=804 p50=1.00 p95=2.30 max=9.21 over_slow=0 slow_ms=50.0 exact=no parts=1
+  check p95<=1000: 2.305 PASS
+  check max<=1000: 9.215 PASS
+  check over_slow<=100000: 0 PASS
+RESULT PASS
+exit 0
+== timing_report.py --bag bag_compute_ms
+/pode1/FollowPathMPPI/compute_ms source=bag n=804 p50=0.99 p95=2.26 max=9.21 over_slow=0 slow_ms=50.0 exact=yes parts=1
+  check p95<=1000: 2.2581 PASS
+  check max<=1000: 9.2136 PASS
+  check over_slow<=100000: 0 PASS
+RESULT PASS
+exit 0
+== echo.txt stats
+n=372 p50=0.98 p95=3.16 max=6.98

@@ -97,6 +97,41 @@ def with_follow_wall(data: dict, overlay: dict) -> dict:
     return data
 
 
+# ---- 실물 MPPI 측정(MPPI=1): FollowPathMPPI를 L1 값과 시간 재기 shim으로 ----
+MPPI = "FollowPathMPPI"
+MPPI_PLUGIN = "nav2_mppi_controller::MPPIController"
+TIMING_SHIM = "pode_timing_shim::TimingShim"
+# 경량화 단계 L1. tools/nav_bench/mppi_levels.py의 LEVELS["L1"]과 같아야 한다
+# (시험이 시뮬 L1 블록과 견준다)
+MPPI_L1 = {"batch_size": 500, "time_steps": 56, "model_dt": 0.05}
+# 요약 줄 주기(s)와 느린 호출 기준(ms, 20 Hz 한 주기)
+# 실물 launch 로그 수준이 warn이라 요약 줄도 warn으로 내야 기록에 남는다
+TIMING = {"summary_period_s": 10.0, "slow_ms": 50.0, "summary_level": "warn"}
+GOAL_SELECTOR = 'default_controller="FollowPathGoal"'
+
+
+def with_mppi_timed(data: dict) -> dict:
+    """FollowPathMPPI(RotationShim + MPPI)를 L1 값으로 바꾸고 RotationShim과 MPPI 사이에
+    TimingShim을 끼워 controller 목록 끝에 더한다. vx_max는 이 data의 FollowPath 속도다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    block = copy.deepcopy(controllers[MPPI])
+    if block.get("timed_controller", block["primary_controller"]) != MPPI_PLUGIN:
+        raise ValueError(f"{MPPI} must wrap {MPPI_PLUGIN}, got {block['primary_controller']}")
+    block.update(MPPI_L1, primary_controller=TIMING_SHIM, timed_controller=MPPI_PLUGIN,
+                 vx_max=controllers[FOLLOW_PATH]["desired_linear_vel"], **TIMING)
+    controllers[MPPI] = block
+    if MPPI not in controllers["controller_plugins"]:
+        controllers["controller_plugins"] = [*controllers["controller_plugins"], MPPI]
+    return data
+
+
+def tree_with_goal_controller(text: str, controller: str) -> str:
+    """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
+    if text.count(GOAL_SELECTOR) != 1:
+        raise ValueError(f"the tree must have exactly one {GOAL_SELECTOR}")
+    return text.replace(GOAL_SELECTOR, f'default_controller="{controller}"')
+
+
 def _obstacle_layer(data: dict, costmap: str) -> dict:
     node = data.get(costmap, {}).get(costmap, {})
     return node.get("ros__parameters", {}).get("obstacle_layer", {})
