@@ -10,3 +10,9 @@ id = "postgres-dsn-password"
 description = "postgres DSN 안에 적힌 비밀번호"
 regex = '''postgres(ql)?://[^:/\s]+:[^@\s]+@'''
 keywords = ["postgres"]
+
+# 시험 코드의 한 글자 가짜 비밀번호(x, p)는 예외. 진짜 비밀번호는 계속 잡음.
+[[rules.allowlists]]
+description = "한 글자 가짜 비밀번호 (시험용)"
+regexTarget = "match"
+regexes = ['''://[^:/\s]+:[xp]@''']
