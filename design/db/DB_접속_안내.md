@@ -5,6 +5,8 @@
 
 차례: 1 무엇이 바뀌었나 · 2 용어 · 3 `.pgpass` · 4 계정 준비 · 5 비밀번호 보기와 변경 · 6 DBeaver · 7 문제 해결
 
+처음 준비만 하려면 4절부터 따라 하면 됩니다.
+
 `<비밀번호>`처럼 꺾쇠로 쓴 것은 자리 표시입니다. 실제 비밀번호는 이 문서에 쓰지 않습니다.
 
 ## 1. 무엇이 바뀌었나
@@ -266,6 +268,8 @@ DB가 비밀번호를 정하는 때는 컨테이너를 처음 만들 때뿐입�
    rm ~/.pgpass.bak
    ```
 
+중간에 멈췄다면 `~/.pgpass.bak`부터 지웁니다(옛 비밀번호가 들어 있습니다).
+
 끝났는지는 4절 5단계의 `select 1`이 `1`을 내는 것으로 확인합니다.
 
 6회차 운영 DB는 디스크(영속 볼륨)에 저장되므로 이 방법이 아니라 DB 안에서 `ALTER ROLE`로 바꿉니다. 그때 이 절을 고칩니다.
@@ -276,7 +280,7 @@ DBeaver는 DB를 화면으로 보는 프로그램입니다. 아래 화면 이름
 
 ### DB가 있는 그 PC에서
 
-새 연결에서 PostgreSQL을 고르고 Host `127.0.0.1`, Port `55432`, Database `postgres`, Username `postgres`를 넣습니다. Password 칸에는 5절 "보기"로 본 비밀번호 32자를 붙여 넣습니다. 주문 표를 보려면 Database를 `ifp_test`로 하거나, 연결 편집의 PostgreSQL 탭에서 모든 DB 보기(Show all databases)를 켭니다. `ifp_test`는 4절 6단계 뒤에 생깁니다. Test Connection이 Connected로 나오면 됩니다.
+새 연결 PostgreSQL: Host `127.0.0.1`, Port `55432`, Database · Username `postgres`, Password는 비밀번호 파일 내용(주문 표는 Database를 `ifp_test`로).
 
 ### 다른 PC에서
 
@@ -298,7 +302,7 @@ DB 포트가 `127.0.0.1`에만 열려 있어서 다른 PC에서는 바로 붙지
    sudo systemctl enable --now ssh
    ```
 
-   (작성 시점에 이 문서를 쓴 PC는 켜져 있었습니다.) 다른 PC에서는 아래로 확인합니다. `<IP>`는 2번에서 알아낸 DB PC의 주소입니다.
+   다른 PC에서는 아래로 확인합니다. `<IP>`는 2번에서 알아낸 DB PC의 주소입니다.
 
    ```bash
    nc -vz <IP> 22
