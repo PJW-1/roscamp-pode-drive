@@ -56,9 +56,16 @@ void TimingShim::configure(
   declare_parameter_if_not_declared(node, name + ".timed_controller", ParameterValue(std::string("")));
   declare_parameter_if_not_declared(node, name + ".summary_period_s", ParameterValue(10.0));
   declare_parameter_if_not_declared(node, name + ".slow_ms", ParameterValue(50.0));
+  declare_parameter_if_not_declared(node, name + ".summary_level", ParameterValue(std::string("info")));
   const std::string timed_type = node->get_parameter(name + ".timed_controller").as_string();
   summary_period_s_ = node->get_parameter(name + ".summary_period_s").as_double();
   slow_ms_ = node->get_parameter(name + ".slow_ms").as_double();
+  const std::string level = node->get_parameter(name + ".summary_level").as_string();
+  if (level != "info" && level != "warn") {
+    throw std::runtime_error("TimingShim " + name + ": summary_level must be info or warn, got " +
+            level);
+  }
+  summary_warn_ = level == "warn";
   if (timed_type.empty()) {
     throw std::runtime_error("TimingShim " + name + ": parameter timed_controller is required");
   }
@@ -78,8 +85,8 @@ void TimingShim::configure(
   }
   compute_pub_ = node->create_publisher<std_msgs::msg::Float32>(name + "/compute_ms", 10);
 
-  RCLCPP_INFO(logger_, "%s: timing %s (summary every %.1f s, slow %.1f ms)",
-    name.c_str(), timed_type.c_str(), summary_period_s_, slow_ms_);
+  RCLCPP_INFO(logger_, "%s: timing %s (summary every %.1f s at %s, slow %.1f ms)",
+    name.c_str(), timed_type.c_str(), summary_period_s_, level.c_str(), slow_ms_);
 }
 
 void TimingShim::cleanup()
@@ -108,7 +115,7 @@ void TimingShim::deactivate()
   const double span = total_.count() > 0 ? seconds(last_call_ - first_call_) : 0.0;
   last_total_line_ = formatSummary("timing_total", plugin_name_, total_.summarize(), "span_s",
       span, slow_ms_);
-  RCLCPP_INFO(logger_, "%s", last_total_line_.c_str());
+  logSummary(last_total_line_);
 }
 
 // ---- 넘기기 ----
@@ -175,9 +182,18 @@ void TimingShim::record(Clock::time_point start, Clock::time_point end)
     // total_n(configure 이후 누적 호출 수)으로 분석이 실행 경계를 잡는다
     last_window_line_ = formatSummary("timing", plugin_name_, window_.summarize(), "window_s",
         window_s, slow_ms_) + " total_n=" + std::to_string(total_.count());
-    RCLCPP_INFO(logger_, "%s", last_window_line_.c_str());
+    logSummary(last_window_line_);
     window_.clear();
     window_start_ = end;
+  }
+}
+
+void TimingShim::logSummary(const std::string & line)
+{
+  if (summary_warn_) {
+    RCLCPP_WARN(logger_, "%s", line.c_str());
+  } else {
+    RCLCPP_INFO(logger_, "%s", line.c_str());
   }
 }
 

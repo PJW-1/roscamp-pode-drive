@@ -155,6 +155,19 @@ def test_line_cut_right_after_name_is_incomplete(tmp_path, cut):
     assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2
 
 
+def test_lines_read_at_warn_level(tmp_path):
+    # 실물 launch는 log_level warn: summary_level warn이면 줄 머리가 [WARN]
+    warn = HEAD.replace("[INFO]", "[WARN]")
+    lines = [win(100, 10.0, 15.0, 20.0, total_n=100).replace(HEAD, warn),
+             total(130, 10.0, 16.0, 25.0).replace(HEAD, warn),
+             win(40, 11.0, 17.0, 90.0, total_n=40, over=2).replace(HEAD, warn)]
+    assert all("[WARN]" in line for line in lines)
+    log = write(tmp_path, lines)
+    s = one(log.read_text().splitlines())
+    assert (s.n, s.over_slow, s.max, s.parts) == (170, 2, 90.0, 2)
+    assert tr.main(["--log", str(log), "--max-over-slow", "2"]) == 0
+
+
 def test_zero_call_total_is_no_data(tmp_path):
     log = write(tmp_path, [total(0, 0.0, 0.0, 0.0)])
     assert tr.main(["--log", str(log), "--max-p95", "25"]) == 2

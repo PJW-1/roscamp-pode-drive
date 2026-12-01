@@ -3,6 +3,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdarg>
+#include <cstdio>
 #include <deque>
 #include <memory>
 #include <regex>
@@ -17,6 +19,7 @@
 #include "pode_timing_shim/timing_stats.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "rcutils/logging.h"
 #include "std_msgs/msg/float32.hpp"
 #include "tf2_ros/buffer.h"
 
@@ -255,14 +258,18 @@ TEST(Stats, SummaryLineFormat)
 class TimingShimTest : public ::testing::Test
 {
 protected:
-  void make(double period_s, double slow_ms = 50.0)
+  void make(double period_s, double slow_ms = 50.0, const std::string & level = "")
   {
     rclcpp::NodeOptions opts;
-    opts.parameter_overrides({
+    std::vector<rclcpp::Parameter> params{
       {std::string(kName) + ".timed_controller", std::string("fake::Controller")},
       {std::string(kName) + ".summary_period_s", period_s},
       {std::string(kName) + ".slow_ms", slow_ms},
-    });
+    };
+    if (!level.empty()) {
+      params.emplace_back(std::string(kName) + ".summary_level", level);
+    }
+    opts.parameter_overrides(params);
     node_ = std::make_shared<rclcpp_lifecycle::LifecycleNode>("timing_test", opts);
     tf_ = std::make_shared<tf2_ros::Buffer>(node_->get_clock());
     shim_ = std::make_shared<TimingShimProbe>();
@@ -432,6 +439,74 @@ TEST(Configure, MissingTimedControllerThrows)
   pode_timing_shim::TimingShim shim;
   EXPECT_THROW(shim.configure(node, "X", tf, nullptr), std::runtime_error);
 }
+
+TEST(Configure, UnknownSummaryLevelThrows)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+    {"X.timed_controller", std::string("fake::Controller")},
+    {"X.summary_level", std::string("debug")},
+  });
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("timing_level", opts);
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  TimingShimProbe shim;
+  EXPECT_THROW(shim.configure(node, "X", tf, nullptr), std::runtime_error);
+  EXPECT_EQ(shim.fake->configures, 0);  // 감쌀 controller를 띄우기 전에 거절
+}
+
+// 요약 줄이 실제로 어느 수준으로 나가는지 rcutils 출력 처리기로 잡는다
+namespace
+{
+std::vector<std::pair<int, std::string>> g_logged;
+rcutils_logging_output_handler_t g_prev_handler = nullptr;
+
+void captureHandler(
+  const rcutils_log_location_t * location, int severity, const char * name,
+  rcutils_time_point_value_t timestamp, const char * format, va_list * args)
+{
+  va_list copy;
+  va_copy(copy, *args);
+  char buf[512];
+  std::vsnprintf(buf, sizeof(buf), format, copy);
+  va_end(copy);
+  if (std::string(buf).rfind("timing", 0) == 0) {
+    g_logged.emplace_back(severity, buf);
+  }
+  if (g_prev_handler) {
+    g_prev_handler(location, severity, name, timestamp, format, args);
+  }
+}
+}  // namespace
+
+class SummaryLevelTest : public TimingShimTest, public ::testing::WithParamInterface<std::string>
+{
+protected:
+  void SetUp() override
+  {
+    g_logged.clear();
+    g_prev_handler = rcutils_logging_get_output_handler();
+    rcutils_logging_set_output_handler(captureHandler);
+  }
+  void TearDown() override {rcutils_logging_set_output_handler(g_prev_handler);}
+};
+
+TEST_P(SummaryLevelTest, WindowAndTotalLinesAtLevel)
+{
+  const std::string level = GetParam();
+  make(0.0, 50.0, level);  // 창 0 s: 호출마다 창 줄
+  call();
+  shim_->deactivate();
+  const int want = level == "warn" ? RCUTILS_LOG_SEVERITY_WARN : RCUTILS_LOG_SEVERITY_INFO;
+  ASSERT_EQ(g_logged.size(), 2u);
+  EXPECT_EQ(g_logged[0].second.rfind("timing FollowPathMPPI: ", 0), 0u);
+  EXPECT_EQ(g_logged[1].second.rfind("timing_total FollowPathMPPI: ", 0), 0u);
+  for (const auto & [severity, text] : g_logged) {
+    EXPECT_EQ(severity, want) << text;
+  }
+}
+
+// ""는 파라미터를 주지 않은 경우(기본 info)
+INSTANTIATE_TEST_SUITE_P(Levels, SummaryLevelTest, ::testing::Values("", "info", "warn"));
 
 TEST(Configure, SelfAsTimedControllerThrows)
 {

@@ -45,6 +45,8 @@ protected:
   virtual nav2_core::Controller::Ptr createTimed(const std::string & type);
   // 한 호출을 기록하고, 창이 찼으면 요약 줄을 남긴다
   void record(Clock::time_point start, Clock::time_point end);
+  // 요약 줄을 summary_level 수준으로 남긴다
+  void logSummary(const std::string & line);
 
   std::string plugin_name_;
   rclcpp::Logger logger_{rclcpp::get_logger("TimingShim")};
@@ -55,6 +57,7 @@ protected:
   // 파라미터
   double summary_period_s_{10.0};
   double slow_ms_{50.0};
+  bool summary_warn_{false};  // summary_level "warn": 실물 launch의 log_level warn에서도 남게
 
   // 통계(compute와 deactivate가 다른 스레드일 수 있어 잠근다)
   std::mutex stats_mutex_;
