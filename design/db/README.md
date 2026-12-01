@@ -27,6 +27,8 @@ bash design/db/tools/gen_sql.sh
 
 ## 시험
 
+접속 · 비밀번호 · DBeaver 설명은 [DB_접속_안내.md](DB_접속_안내.md)에 있습니다.
+
 DB는 처음 한 번 비밀번호 파일과 접속 설정을 만든 뒤 띄웁니다.
 
 1. `bash tools/db/setup_db_secrets.sh` (`design/db/secrets/`, `~/.pgpass`, `~/.pg_service.conf`를 만듦. 이미 있으면 건너뜀)
