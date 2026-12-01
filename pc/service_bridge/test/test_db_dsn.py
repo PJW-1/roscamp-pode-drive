@@ -29,5 +29,5 @@ def test_service_dsn_names_its_db_from_the_service_file(tmp_path, monkeypatch):
 
 def test_unknown_service_stops(tmp_path, monkeypatch):
     monkeypatch.setenv("PGSERVICEFILE", str(tmp_path / "none.conf"))
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match=r"\[nope\] 섹션이 없어"):
         require_test_db("service=nope")
