@@ -27,6 +27,16 @@ bash design/db/tools/gen_sql.sh
 
 ## 시험
 
+DB는 처음 한 번 비밀번호 파일과 접속 설정을 만든 뒤 띄웁니다.
+
+1. `bash tools/db/setup_db_secrets.sh` (`design/db/secrets/`, `~/.pgpass`, `~/.pg_service.conf`를 만듦. 이미 있으면 건너뜀)
+2. `docker compose -f design/db/compose.yaml up -d --force-recreate`
+3. `export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin`
+
+`IFP_PG_DSN`은 기본값이 없습니다. 위처럼 `service=ifp_test_admin`을 주거나 다른 PostgreSQL의 접속 문자열을 줍니다. 예시 파일은 `pg_service.conf.example` · `pgpass.example`입니다.
+
+이후에는 아래 명령을 씁니다.
+
 ```bash
 docker compose -f design/db/compose.yaml up -d
 ```
@@ -38,14 +48,6 @@ uv run --with pytest --with 'psycopg[binary]' pytest design/db/tests -q
 ```bash
 docker compose -f design/db/compose.yaml down
 ```
-
-DB는 처음 한 번 비밀번호 파일과 접속 설정을 만든 뒤 띄웁니다.
-
-1. `bash tools/db/setup_db_secrets.sh` (`design/db/secrets/`, `~/.pgpass`, `~/.pg_service.conf`를 만듦. 이미 있으면 건너뜀)
-2. `docker compose -f design/db/compose.yaml up -d --force-recreate`
-3. `export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin`
-
-`IFP_PG_DSN`은 기본값이 없습니다. 위처럼 `service=ifp_test_admin`을 주거나 다른 PostgreSQL의 접속 문자열을 줍니다. 예시 파일은 `pg_service.conf.example` · `pgpass.example`입니다.
 
 ## ERD 그림 (제출용)
 

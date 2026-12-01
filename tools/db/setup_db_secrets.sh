@@ -7,6 +7,7 @@
 # 비밀번호를 바꾸려면 비밀번호 파일과 ~/.pgpass의 127.0.0.1:55432 줄을 지우고 다시 돌린 뒤,
 # 컨테이너를 --force-recreate로 다시 띄운다. (~/.pg_service.conf 섹션은 그대로 둬도 된다.)
 set -euo pipefail
+umask 077  # ~/.pgpass 등이 만들어지는 순간에도 다른 사용자가 읽지 못하게 한다
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SECRET_DIR="$ROOT/design/db/secrets"
@@ -19,13 +20,13 @@ chmod 700 "$SECRET_DIR"
 
 if [ -s "$SECRET_FILE" ]; then
   echo "건너뜀: $SECRET_FILE 이미 있음 (그 값을 씀)"
-  PASSWORD="$(cat "$SECRET_FILE")"
+  PASSWORD="$(tr -d '\r\n' < "$SECRET_FILE")"
 else
   PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32)"
-  [ "${#PASSWORD}" -eq 32 ] || { echo "비밀번호 생성 실패" >&2; exit 1; }
   printf '%s' "$PASSWORD" > "$SECRET_FILE"
   echo "만듦: $SECRET_FILE"
 fi
+[[ "$PASSWORD" =~ ^[A-Za-z0-9]{32}$ ]] || { echo "비밀번호가 영숫자 32자가 아님: $SECRET_FILE 을 지우고 다시 돌리세요" >&2; exit 1; }
 chmod 644 "$SECRET_FILE"
 
 if [ -f "$PGPASS" ] && grep -q '^127\.0\.0\.1:55432:' "$PGPASS"; then
@@ -54,6 +55,6 @@ chmod 600 "$SERVICE"
 cat <<MSG
 
 다음에 할 일:
-  docker compose -f design/db/compose.yaml up -d --force-recreate
+  docker compose -f $ROOT/design/db/compose.yaml up -d --force-recreate
   export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin
 MSG
