@@ -3,7 +3,9 @@
 #   design/db/secrets/postgres_password  (폴더 700, 파일 644: 컨테이너 postgres 사용자가 읽어야 함)
 #   ~/.pgpass                            (600)
 #   ~/.pg_service.conf                   ([ifp_test], [ifp_test_admin]. 600)
-# 이미 있는 것은 덮지 않고 건너뛴다. 비밀번호 파일이 있으면 그 값을 ~/.pgpass에 쓴다.
+# 이미 있는 것은 덮지 않고 건너뛴다. 비밀번호 파일이 있으면 그 값을 ~/.pgpass에 쓰고,
+# 파일이 없는데 ~/.pgpass 줄이 있으면(같은 PC의 다른 저장소 복사본) 그 줄의 값으로 파일을 만든다.
+# 둘이 있는데 값이 다르면 값을 보여 주지 않고 멈춘다.
 # 비밀번호를 바꾸려면 비밀번호 파일과 ~/.pgpass의 127.0.0.1:55432 줄을 지우고 다시 돌린 뒤,
 # 컨테이너를 --force-recreate로 다시 띄운다. (~/.pg_service.conf 섹션은 그대로 둬도 된다.)
 set -euo pipefail
@@ -18,18 +20,39 @@ SERVICE="$HOME/.pg_service.conf"
 mkdir -p "$SECRET_DIR"
 chmod 700 "$SECRET_DIR"
 
+PGPASS_LINE=""
+if [ -f "$PGPASS" ]; then
+  PGPASS_LINE="$(grep -m1 '^127\.0\.0\.1:55432:' "$PGPASS" || true)"
+fi
+PGPASS_PW=""
+[ -z "$PGPASS_LINE" ] || PGPASS_PW="$(printf '%s' "$PGPASS_LINE" | cut -d: -f5)"
+
+valid_pw() { [[ "$1" =~ ^[A-Za-z0-9]{32}$ ]]; }
+
 if [ -s "$SECRET_FILE" ]; then
-  echo "건너뜀: $SECRET_FILE 이미 있음 (그 값을 씀)"
   PASSWORD="$(tr -d '\r\n' < "$SECRET_FILE")"
+  valid_pw "$PASSWORD" || { echo "비밀번호가 영숫자 32자가 아님: $SECRET_FILE 을 지우고 다시 돌리세요" >&2; exit 1; }
+  if [ -n "$PGPASS_PW" ] && [ "$PGPASS_PW" != "$PASSWORD" ]; then
+    echo "오류: $SECRET_FILE 과 $PGPASS 의 127.0.0.1:55432 줄의 비밀번호가 서로 다릅니다(값은 보여 주지 않음)." >&2
+    echo "어느 쪽이 맞는지 정한 뒤 design/db/DB_접속_안내.md 5절(비밀번호 변경)대로 둘을 같게 맞추세요." >&2
+    exit 1
+  fi
+  echo "건너뜀: $SECRET_FILE 이미 있음 (그 값을 씀)"
+elif [ -n "$PGPASS_LINE" ]; then
+  # 같은 PC의 다른 저장소 복사본(worktree · 새 clone · git clean 뒤): 이미 DB가 쓰는 값을 따른다
+  valid_pw "$PGPASS_PW" || { echo "$PGPASS 의 127.0.0.1:55432 줄 비밀번호가 영숫자 32자가 아님: 그 줄을 지우고 다시 돌리세요" >&2; exit 1; }
+  PASSWORD="$PGPASS_PW"
+  printf '%s' "$PASSWORD" > "$SECRET_FILE"
+  echo "만듦: $SECRET_FILE ($PGPASS 의 127.0.0.1:55432 줄 비밀번호를 가져옴)"
 else
   PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32)"
+  valid_pw "$PASSWORD" || { echo "비밀번호 생성 실패(openssl 확인)" >&2; exit 1; }
   printf '%s' "$PASSWORD" > "$SECRET_FILE"
   echo "만듦: $SECRET_FILE"
 fi
-[[ "$PASSWORD" =~ ^[A-Za-z0-9]{32}$ ]] || { echo "비밀번호가 영숫자 32자가 아님: $SECRET_FILE 을 지우고 다시 돌리세요" >&2; exit 1; }
 chmod 644 "$SECRET_FILE"
 
-if [ -f "$PGPASS" ] && grep -q '^127\.0\.0\.1:55432:' "$PGPASS"; then
+if [ -n "$PGPASS_LINE" ]; then
   echo "건너뜀: $PGPASS 에 127.0.0.1:55432 줄이 이미 있음"
 else
   [ ! -f "$PGPASS" ] || [ -z "$(tail -c1 "$PGPASS")" ] || echo >> "$PGPASS"

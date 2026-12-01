@@ -138,7 +138,7 @@ bash tools/db/setup_db_secrets.sh
 
 "다음에 할 일" 두 줄은 아래 3, 4단계에서 하므로 지금 치지 않아도 됩니다. 3단계 명령은 같은 명령을 짧은 경로로 쓴 것입니다.
 
-이미 있는 파일은 덮지 않고 `건너뜀: ...`이라고 알려 줍니다(정상입니다). 여러 번 돌려도 안전하지만, 비밀번호 파일이 있으면 그 값을 그대로 씁니다. 비밀번호를 바꾸는 방법은 5절입니다.
+이미 있는 파일은 덮지 않고 `건너뜀: ...`이라고 알려 줍니다(정상입니다). 여러 번 돌려도 안전하지만, 비밀번호 파일이 있으면 그 값을 그대로 씁니다. 같은 PC에 저장소 복사본이 둘이면(worktree · 새로 받은 clone · `git clean -fdx` 뒤) 비밀번호 파일만 없고 `~/.pgpass`에 줄이 있을 수 있습니다. 이때는 새 비밀번호를 만들지 않고 `~/.pgpass`의 값으로 파일을 만듭니다(`만듦: ... 가져옴`). 둘 다 있는데 값이 다르면 값을 보여 주지 않고 오류로 멈춥니다. 비밀번호를 바꾸는 방법은 5절입니다.
 
 **3) DB를 켭니다.**
 
@@ -351,6 +351,7 @@ DB 포트가 `127.0.0.1`에만 열려 있어서 다른 PC에서는 바로 붙지
 |---|---|---|
 | `fe_sendauth: no password supplied`, `WARNING: password file ... has group or world access`, 또는 (psql · DBeaver에서) 비밀번호를 물음 | `.pgpass`가 쓰이지 않습니다. 권한이 넓거나, 줄이 없거나, 호스트 표기가 다릅니다. | `ls -l ~/.pgpass`가 `-rw-------`인지, `cut -d: -f1-4 ~/.pgpass`가 `127.0.0.1:55432:*:postgres`인지 봅니다(3절). |
 | `password authentication failed for user "postgres"` | `.pgpass`의 비밀번호와 DB가 아는 비밀번호가 다릅니다. 비밀번호를 바꾼 뒤 `down` 없이 `up`만 한 경우나, 5절 2단계의 `sed`를 빠뜨린 경우입니다. | 5절을 합니다(시험 데이터가 지워집니다). DBeaver에서만 나면 DBeaver에 저장한 비밀번호부터 새 값으로 바꿉니다. |
+| `비밀번호가 서로 다릅니다` (`setup_db_secrets.sh`) | 비밀번호 파일과 `~/.pgpass`의 `127.0.0.1:55432` 줄 값이 다릅니다. 보통 한쪽만 바꾼 경우입니다. | 어느 쪽이 DB가 쓰는 값인지 정한 뒤 5절대로 둘을 같게 맞춥니다. 값은 화면에 나오지 않습니다. |
 | `definition of service "ifp_test" not found` | `~/.pg_service.conf`에 `[ifp_test]`가 없습니다. | `bash tools/db/setup_db_secrets.sh`를 다시 돌립니다. |
 | `IPONIC_DB_DSN이 없습니다` (브리지 · `setup_db`) | 환경 변수가 없습니다. | 4절 4단계의 `export` 줄을 넣고 새 터미널을 엽니다. |
 | `IFP_PG_DSN이 없습니다` (pytest) | 환경 변수가 없습니다. | 같은 줄에 `IFP_PG_DSN=service=ifp_test_admin`이 있는지 봅니다. |
