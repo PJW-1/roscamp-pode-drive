@@ -4,9 +4,10 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: 1.2
+version: 1.3
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.3 (2026-12-01): ReportOrder 응답 reason(NOT_READY · ORDER_STATE, D-01), FillBasket 사유 OPERATOR_ABORT(D-05 · D-05c) — central · fleet · Phody 다시 빌드
 # 1.2 (2026-12-01): 로봇 ↔ fleet — /arm_ship/stand_box(StandBox) 추가.
 # 1.1 (2026-11-28): central 운영 단계 /central/state(CentralState), central 주문판 복구 /bridge/list_board_trips(ListOpenTrips) — 브리지 · central만 씀, fleet 변경 없음
 # 1.0 (2026-11-27): 팔 관제 합의 반영(로봇 ↔ fleet). /{arm}/set_pause(SetPause, arm_left · arm_right, 이름은 임시),
@@ -44,6 +45,7 @@ reason_codes:
   admin: [FORCED_SHIP, FORCED_PARTIAL, RETURNED_TO_SHELF, REASSIGN]
   report: [APPLIED, DUPLICATE, LATE_REPORT]
   move: [NAV_UNAVAILABLE]
+  operator_abort: [OPERATOR_ABORT]  # FillBasket 결과 · PARTIAL · CANCELLED 보고 사유(개발자 강제 종료)
   robot_state: [HEARTBEAT_LOST]  # 로봇 상태 detail: 관제 heartbeat가 끊겨도 작업은 계속
 
 # ---- 토픽 ----
