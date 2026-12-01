@@ -1,0 +1,12 @@
+# gitleaks 설정: 기본 규칙에 DSN 비밀번호 규칙 하나를 더함.
+# docs/superpowers/ · reports/ 의 지난 기록은 일부러 예외로 두지 않음(이력 검사에서 보이는 것이 맞음).
+title = "roscamp-repo-2 gitleaks"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-dsn-password"
+description = "postgres DSN 안에 적힌 비밀번호"
+regex = '''postgres(ql)?://[^:/\s]+:[^@\s]+@'''
+keywords = ["postgres"]
