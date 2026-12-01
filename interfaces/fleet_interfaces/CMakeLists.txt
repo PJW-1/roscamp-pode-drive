@@ -28,6 +28,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
       "action/Dock.action"
       "action/FillBasket.action"
       "action/SwapBasket.action"
+      "action/StandBox.action"
       "action/Retreat.action"
       "srv/ReportOrder.srv"
       "srv/ConfirmClear.srv"
