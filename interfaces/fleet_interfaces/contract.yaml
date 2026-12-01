@@ -4,9 +4,10 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: 1.1
+version: 1.2
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.2 (2026-12-01): 로봇 ↔ fleet — /arm_ship/stand_box(StandBox) 추가.
 # 1.1 (2026-11-28): central 운영 단계 /central/state(CentralState), central 주문판 복구 /bridge/list_board_trips(ListOpenTrips) — 브리지 · central만 씀, fleet 변경 없음
 # 1.0 (2026-11-27): 팔 관제 합의 반영(로봇 ↔ fleet). /{arm}/set_pause(SetPause, arm_left · arm_right, 이름은 임시),
 #   FillBasket 사유 NOT_READY · UNKNOWN_TARGET와 진행 단계 5개, 사유 코드 HEARTBEAT_LOST(ArmState.detail),
@@ -71,6 +72,7 @@ actions:
   - {key: dock, name: "/{pode}/dock", type: fleet_interfaces/action/Dock}
   - {key: fill_basket, name: "/workcell/fill_basket", type: fleet_interfaces/action/FillBasket}
   - {key: swap_basket, name: "/{arm}/swap_basket", type: fleet_interfaces/action/SwapBasket, instances: {arm: [arm_ship]}}
+  - {key: stand_box, name: "/{arm}/stand_box", type: fleet_interfaces/action/StandBox, instances: {arm: [arm_ship]}, not_in_fake: true}
   - {key: navigate_to_pose, name: "/{pode}/navigate_to_pose", type: nav2_msgs/action/NavigateToPose, real_only: true}
   - {key: follow_path, name: "/{pode}/follow_path", type: nav2_msgs/action/FollowPath, real_only: true}
   - {key: retreat, name: "/{pode}/retreat", type: fleet_interfaces/action/Retreat}
