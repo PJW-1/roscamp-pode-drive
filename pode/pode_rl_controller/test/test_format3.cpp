@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>
 
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -53,6 +54,13 @@ YAML::Node format3(const std::vector<std::string> & blocks, int frames = 3, int 
     } else if (b == "intent") {
       layout.push_back("intent");
       dim += 1;
+    } else if (b == "vision") {
+      for (const char * n : {"vision_has", "vision_person", "vision_cart", "vision_robot",
+          "vision_dist", "vision_sin", "vision_cos", "vision_age"})
+      {
+        layout.push_back(n);
+      }
+      dim += 8;
     }
   }
   s["obs_layout"] = layout;
@@ -132,11 +140,67 @@ TEST(Format3Spec, RefusesWhatThePluginCannotBuild)
         return s;}},
     {"format2_blocks", [] {auto s = format3({"speed_cap"}); s["format"] = 2; return s;}},
     {"format4", [] {auto s = format3(kAll); s["format"] = 4; return s;}},
+    {"vision_first", [] {return format3({"vision", "speed_cap"});}},
+    {"vision_twice", [] {return format3({"vision", "vision"});}},
+    {"vision_intent", [] {return format3({"intent", "vision"});}},
+    {"vision_dim", [] {auto s = format3({"vision"}); s["obs_dim"] = 48; return s;}},
+    {"vision_short", [] {auto s = format3({"vision"});
+        auto layout = s["obs_layout"].as<std::vector<std::string>>();
+        layout.pop_back();
+        s["obs_layout"] = layout;
+        s["obs_dim"] = 48;
+        return s;}},
+    {"vision_name", [] {auto s = format3({"vision"}); s["obs_layout"][43] = "vision_robot";
+        s["obs_layout"][44] = "vision_cart"; return s;}},
+    {"vision_block_name", [] {auto s = format3({"vision"}); s["obs_layout"][41] = "vision";
+        return s;}},
   };
   for (const auto & [name, make] : cases) {
     EXPECT_NE(refusal(make(), name), "") << name;
   }
   EXPECT_NE(refusal(format3({"intent"}), "intent_only").find("intent"), std::string::npos);
+}
+
+TEST(Format3Spec, ReadsTheVisionBlockLastWithEightEntries)
+{
+  const std::vector<std::string> blocks{"prev_action", "lidar_history", "speed_cap", "vision"};
+  const PolicySpec s = load(format3(blocks), "vision_all");
+  EXPECT_EQ(s.obs_blocks, blocks);
+  EXPECT_TRUE(s.has_block("vision"));
+  EXPECT_EQ(s.obs_dim, 41 + 2 + 72 + 1 + 8);
+  const auto layout = pode_rl_controller::expected_obs_layout(s);
+  ASSERT_EQ(layout.size(), 124u);
+  EXPECT_EQ(layout[116], "vision_has");
+  EXPECT_EQ(layout[123], "vision_age");
+  EXPECT_EQ(load(format3({"vision"}), "vision_only").obs_dim, 49);
+}
+
+TEST(ObsMemory, VisionEntriesComeLastFromTheHeldTarget)
+{
+  using pode_rl_controller::HeldTarget;
+  using pode_rl_controller::VisionKind;
+  const PolicySpec s = load(format3({"prev_action", "speed_cap", "vision"}), "vision_mem");
+  ObsMemory mem(s);
+  mem.step(frame(1.0f), {0.06, -0.5});
+  // 목표 있음: 사람, 0.8 m, 왼쪽 0.5 rad, 나이 0.1 s
+  const auto have = mem.blocks(frame(1.0f), 0.12, HeldTarget{true, VisionKind::person, 0.8, 0.5,
+    0.1});
+  ASSERT_EQ(have.size(), 2u + 1u + 8u);
+  EXPECT_FLOAT_EQ(have[0], 0.5f);
+  EXPECT_FLOAT_EQ(have[1], -0.5f);
+  EXPECT_FLOAT_EQ(have[2], 1.0f);
+  const std::vector<float> want{1.0f, 1.0f, 0.0f, 0.0f, 0.4f,
+    static_cast<float>(std::sin(0.5)), static_cast<float>(std::cos(0.5)), 0.2f};
+  for (size_t i = 0; i < 8; ++i) {
+    EXPECT_FLOAT_EQ(have[3 + i], want[i]) << i;
+  }
+  // 목표 없음과 만료: 8칸 모두 0
+  const std::vector<float> zero(8, 0.0f);
+  const auto none = mem.blocks(frame(1.0f), 0.12, HeldTarget{});
+  EXPECT_EQ(std::vector<float>(none.begin() + 3, none.end()), zero);
+  const auto old = mem.blocks(frame(1.0f), 0.12, HeldTarget{true, VisionKind::cart, 0.8, 0.5,
+    0.51});
+  EXPECT_EQ(std::vector<float>(old.begin() + 3, old.end()), zero);
 }
 
 TEST(ObsMemory, EpisodeStartHasZeroPrevActionAndTheCurrentFrameEverywhere)

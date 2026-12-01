@@ -71,6 +71,8 @@ struct PolicySpec
   bool has_block(const std::string & name) const;
 };
 
+// vision 블록 8칸의 이름(docs/rl_vision_detection_format_2026-12-02.md 3절)
+const std::vector<std::string> & vision_names();
 std::vector<std::string> expected_obs_layout(int sectors);
 std::vector<std::string> expected_obs_layout(const PolicySpec & spec);
 PolicySpec load_policy_spec(const std::string & path);

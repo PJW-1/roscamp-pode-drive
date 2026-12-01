@@ -202,7 +202,39 @@ void ObsMemory::reset()
   frames_.clear();
 }
 
-std::vector<float> ObsMemory::blocks(const std::vector<float> & sectors, double speed_cap) const
+bool vision_kind(const std::string & class_id, VisionKind & kind)
+{
+  if (class_id == "person") {
+    kind = VisionKind::person;
+  } else if (class_id == "cart") {
+    kind = VisionKind::cart;
+  } else if (class_id == "amr_pode") {
+    kind = VisionKind::robot;
+  } else {
+    return false;
+  }
+  return true;
+}
+
+std::vector<float> vision_block(const HeldTarget & t)
+{
+  std::vector<float> out(kVisionDim, 0.0f);
+  if (!t.has || !std::isfinite(t.age_s) || t.age_s > kVisionMaxAge) {
+    return out;
+  }
+  out[0] = 1.0f;
+  out[1] = t.kind == VisionKind::person ? 1.0f : 0.0f;
+  out[2] = t.kind == VisionKind::cart ? 1.0f : 0.0f;
+  out[3] = t.kind == VisionKind::robot ? 1.0f : 0.0f;
+  out[4] = static_cast<float>(std::clamp(t.distance_m / kVisionDistScale, 0.0, 1.0));
+  out[5] = static_cast<float>(std::sin(t.bearing_rad));
+  out[6] = static_cast<float>(std::cos(t.bearing_rad));
+  out[7] = static_cast<float>(t.age_s / kVisionMaxAge);
+  return out;
+}
+
+std::vector<float> ObsMemory::blocks(
+  const std::vector<float> & sectors, double speed_cap, const HeldTarget & vision) const
 {
   std::vector<float> out;
   for (const auto & block : spec_.obs_blocks) {
@@ -219,6 +251,9 @@ std::vector<float> ObsMemory::blocks(const std::vector<float> & sectors, double 
       }
     } else if (block == "speed_cap") {
       out.push_back(static_cast<float>(speed_cap / spec_.speed_cap.obs_scale));
+    } else if (block == "vision") {
+      const auto v = vision_block(vision);
+      out.insert(out.end(), v.begin(), v.end());
     }
   }
   return out;

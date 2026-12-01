@@ -12,7 +12,8 @@ namespace pode_rl_controller
 
 namespace
 {
-const std::vector<std::string> kBlockOrder{"prev_action", "lidar_history", "speed_cap", "intent"};
+const std::vector<std::string> kBlockOrder{
+  "prev_action", "lidar_history", "speed_cap", "intent", "vision"};
 
 int block_dim(const std::string & name, const PolicySpec & s)
 {
@@ -21,6 +22,9 @@ int block_dim(const std::string & name, const PolicySpec & s)
   }
   if (name == "lidar_history") {
     return s.lidar.sectors * (s.lidar_history.frames - 1);
+  }
+  if (name == "vision") {
+    return static_cast<int>(vision_names().size());
   }
   return 1;
 }
@@ -33,8 +37,8 @@ void read_blocks(const YAML::Node & root, const std::string & path, PolicySpec &
     const auto it = std::find(kBlockOrder.begin() + at, kBlockOrder.end(), name);
     if (it == kBlockOrder.end()) {
       throw std::runtime_error(
-        path + ": obs_blocks must be a subset of prev_action, lidar_history, speed_cap, intent "
-        "in that order without repeats (got " + name + ")");
+        path + ": obs_blocks must be a subset of prev_action, lidar_history, speed_cap, intent, "
+        "vision in that order without repeats (got " + name + ")");
     }
     at = static_cast<size_t>(it - kBlockOrder.begin()) + 1;
   }
@@ -74,6 +78,13 @@ void read_blocks(const YAML::Node & root, const std::string & path, PolicySpec &
 }
 }  // namespace
 
+const std::vector<std::string> & vision_names()
+{
+  static const std::vector<std::string> names{"vision_has", "vision_person", "vision_cart",
+    "vision_robot", "vision_dist", "vision_sin", "vision_cos", "vision_age"};
+  return names;
+}
+
 bool PolicySpec::has_block(const std::string & name) const
 {
   return std::find(obs_blocks.begin(), obs_blocks.end(), name) != obs_blocks.end();
@@ -104,6 +115,8 @@ std::vector<std::string> expected_obs_layout(const PolicySpec & spec)
           names.push_back("lidar_hist" + std::to_string(f) + "_sector_" + std::to_string(i));
         }
       }
+    } else if (block == "vision") {
+      names.insert(names.end(), vision_names().begin(), vision_names().end());
     } else {
       names.push_back(block);
     }

@@ -60,6 +60,10 @@ void FollowPathRL::configure(
   declare_parameter_if_not_declared(
     node, name_ + ".scan_mask_deg", ParameterValue(std::vector<double>{}));
   declare_parameter_if_not_declared(node, name_ + ".scan_mask_fill", ParameterValue(false));
+  declare_parameter_if_not_declared(node, name_ + ".vision_topic", ParameterValue("vision/target"));
+  declare_parameter_if_not_declared(node, name_ + ".vision_stamp_mode", ParameterValue("receipt"));
+  declare_parameter_if_not_declared(node, name_ + ".vision_fixed_delay_s", ParameterValue(0.2));
+  declare_parameter_if_not_declared(node, name_ + ".vision_frame", ParameterValue("base_link"));
   const ClosingParams closing_default{};
   declare_parameter_if_not_declared(node, name_ + ".closing_stop_range", ParameterValue(0.0));
   declare_parameter_if_not_declared(
@@ -174,6 +178,34 @@ void FollowPathRL::configure(
       std::lock_guard<std::mutex> lock(scan_mutex_);
       scan_ = msg;
     });
+  if (spec_.has_block("vision")) {
+    vision_topic_ = node->get_parameter(name_ + ".vision_topic").as_string();
+    const std::string mode = node->get_parameter(name_ + ".vision_stamp_mode").as_string();
+    const double delay = node->get_parameter(name_ + ".vision_fixed_delay_s").as_double();
+    const std::string frame = node->get_parameter(name_ + ".vision_frame").as_string();
+    {
+      std::lock_guard<std::mutex> lock(vision_mutex_);
+      vision_ = VisionTracker(frame, parse_vision_stamp_mode(mode), delay);
+      vision_wrong_frame_ = 0;
+      vision_malformed_ = 0;
+    }
+    vision_sub_ = node->create_subscription<vision_msgs::msg::Detection3DArray>(
+      vision_topic_, rclcpp::SensorDataQoS(),
+      [this](vision_msgs::msg::Detection3DArray::SharedPtr msg) {
+        const double receipt = clock_->now().seconds();
+        std::lock_guard<std::mutex> lock(vision_mutex_);
+        const VisionMsgResult r = vision_.receive(*msg, receipt);
+        vision_wrong_frame_ += r == VisionMsgResult::wrong_frame ? 1 : 0;
+        vision_malformed_ += r == VisionMsgResult::malformed ? 1 : 0;
+      });
+    char delay_note[64] = "";
+    if (mode == "receipt") {
+      std::snprintf(delay_note, sizeof(delay_note), ", fixed delay %.3f s", delay);
+    }
+    RCLCPP_INFO(
+      logger_, "FollowPathRL %s: vision block on: target from %s (frame %s), stamp mode %s%s",
+      name_.c_str(), vision_sub_->get_topic_name(), frame.c_str(), mode.c_str(), delay_note);
+  }
   std::string blocks;
   for (const auto & b : spec_.obs_blocks) {
     blocks += (blocks.empty() ? "" : ", ") + b;
@@ -225,6 +257,11 @@ void FollowPathRL::configure(
 void FollowPathRL::cleanup()
 {
   scan_sub_.reset();
+  vision_sub_.reset();
+  {
+    std::lock_guard<std::mutex> lock(vision_mutex_);
+    vision_.clear();
+  }
   policy_.reset();
   closing_.reset();
   have_closing_stamp_ = false;
@@ -384,6 +421,7 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
   double turn_radius = spec_.success_radius;
   geometry_msgs::msg::Pose pose_tol;
   geometry_msgs::msg::Twist vel_tol;
+  HeldTarget vision_note{};
   if (goal_checker && goal_checker->getTolerances(pose_tol, vel_tol)) {
     turn_radius = pose_tol.position.x;
   }
@@ -410,7 +448,13 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
       smoother_.reset();
     }
     if (!spec_.obs_blocks.empty()) {
-      const auto extra = memory_.blocks(sectors, speed_cap_);
+      HeldTarget seen{};
+      if (spec_.has_block("vision")) {
+        std::lock_guard<std::mutex> lock(vision_mutex_);
+        seen = vision_.held(now.seconds());
+      }
+      vision_note = seen;
+      const auto extra = memory_.blocks(sectors, speed_cap_, seen);
       obs.insert(obs.end(), extra.begin(), extra.end());
     }
     const auto t_infer = std::chrono::steady_clock::now();
@@ -466,12 +510,36 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
         closing_tf_misses_);
       closing_note = buf;
     }
+    // vision 블록이 있을 때만: 이 주기에 정책에 넣은 목표(제자리 회전이면 비어 있음)와 버린 메시지 수
+    std::string vision_text;
+    if (spec_.has_block("vision")) {
+      int wrong_frame = 0;
+      int malformed = 0;
+      {
+        std::lock_guard<std::mutex> lock(vision_mutex_);
+        wrong_frame = vision_wrong_frame_;
+        malformed = vision_malformed_;
+        vision_wrong_frame_ = 0;
+        vision_malformed_ = 0;
+      }
+      char buf[160];
+      std::snprintf(
+        buf, sizeof(buf), " | vision has %d dist %.2f m bearing %.2f rad age %.2f s, dropped "
+        "wrong frame %d malformed %d", vision_note.has ? 1 : 0, vision_note.distance_m,
+        vision_note.bearing_rad, vision_note.age_s, wrong_frame, malformed);
+      vision_text = buf;
+      if (wrong_frame > 0) {
+        RCLCPP_ERROR(
+          logger_, "FollowPathRL %s: %d vision message(s) on %s were not in frame %s and were "
+          "ignored", name_.c_str(), wrong_frame, vision_topic_.c_str(), vision_.frame().c_str());
+      }
+    }
     RCLCPP_INFO(
       logger_, "FollowPathRL: %d calls, infer mean %.0f max %.0f us, call mean %.0f max %.0f us | "
-      "%s goal %.3f m at %.2f rad, end %.3f m | act (%.2f, %.2f) cmd v %.3f w %.3f | rear blocks %d | scan age %.2f s%s",
+      "%s goal %.3f m at %.2f rad, end %.3f m | act (%.2f, %.2f) cmd v %.3f w %.3f | rear blocks %d | scan age %.2f s%s%s",
       calls_, infer_sum_us_ / calls_, infer_max_us_, call_sum_us_ / calls_, call_max_us_,
       rotating ? "rotate" : "policy", goal.dist, goal.angle, end.dist, act[0],
-      act[1], cmd_.v, cmd_.w, rear_blocks_, scan_age, closing_note.c_str());
+      act[1], cmd_.v, cmd_.w, rear_blocks_, scan_age, closing_note.c_str(), vision_text.c_str());
     last_log_ = now;
     calls_ = 0;
     rear_blocks_ = 0;
