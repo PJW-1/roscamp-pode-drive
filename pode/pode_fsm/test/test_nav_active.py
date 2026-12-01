@@ -68,15 +68,33 @@ def test_an_active_answer_is_active():
     assert check.poll(0.05) is True
 
 
-def test_an_unanswered_question_is_dropped_and_asked_again():
+def test_an_unanswered_question_is_dropped_and_asked_again_after_the_timeout():
+    client = Client()
+    check = ActiveCheck(client, object(), period_s=0.5, timeout_s=2.0)
+    check.poll(0.0)
+    assert check.poll(1.9) is False and len(client.calls) == 1, "still waiting"
+    assert check.poll(2.0) is False
+    assert client.dropped == [client.calls[0]] and len(client.calls) == 2
+    client.calls[1].answer(True)
+    assert check.poll(2.05) is True
+
+
+def test_the_timeout_is_not_shorter_than_the_period():
+    import pytest
+    with pytest.raises(ValueError):
+        ActiveCheck(Client(), object(), period_s=0.5, timeout_s=0.4)
+
+
+def test_an_answer_slower_than_the_period_still_counts():
+    # 답이 매번 period보다 늦게 와도(예: 0.6 s) 그 답을 기다려 읽어야 한다. 0.5 s마다 지우고
+    # 다시 물으면 답을 한 번도 읽지 못해 Nav2가 active여도 LOCALIZING에 머문다(12-01 Codex)
     client = Client()
     check = ActiveCheck(client, object(), period_s=0.5)
     check.poll(0.0)
-    assert check.poll(0.3) is False and len(client.calls) == 1, "still waiting"
-    assert check.poll(0.6) is False
-    assert client.dropped == [client.calls[0]] and len(client.calls) == 2
-    client.calls[1].answer(True)
-    assert check.poll(0.65) is True
+    assert check.poll(0.55) is False
+    assert client.dropped == [] and len(client.calls) == 1, "keeps waiting for the pending answer"
+    client.calls[0].answer(True)
+    assert check.poll(0.6) is True
 
 
 def test_a_failed_call_is_not_active():
