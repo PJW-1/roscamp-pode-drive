@@ -23,7 +23,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import BatteryState
-from std_msgs.msg import Header
+from std_msgs.msg import Float32, Header
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
@@ -97,6 +97,7 @@ class PodeFsmNode(Node):
         declare("costmap_topic", "local_costmap/costmap")
         declare("speed_limit_topic", "speed_limit")
         declare("battery_topic", "")
+        declare("battery_type", "BatteryState")
         declare("state_rate_hz", 5.0)
         declare("control_rate_hz", 20.0)
         declare("pose_timeout_s", 1.0)
@@ -157,8 +158,14 @@ class PodeFsmNode(Node):
             OccupancyGrid, get("costmap_topic").value, self._on_costmap,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE), callback_group=group)
         if get("battery_topic").value:
-            self.create_subscription(BatteryState, get("battery_topic").value,
-                                     self._on_battery, qos_profile_sensor_data)
+            kinds = {"BatteryState": (BatteryState, self._on_battery),
+                     "Float32": (Float32, self._on_battery_percent)}
+            kind = get("battery_type").value
+            if kind not in kinds:
+                raise ValueError(f"battery_type must be one of {sorted(kinds)}, got {kind!r}")
+            msg_type, callback = kinds[kind]
+            self.create_subscription(msg_type, get("battery_topic").value, callback,
+                                     qos_profile_sensor_data)
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
         self._nm: NoMotion | None = None
         self._actions: SideNode | None = None
@@ -316,6 +323,11 @@ class PodeFsmNode(Node):
     def _on_battery(self, msg: BatteryState) -> None:
         if not math.isnan(msg.percentage):
             self._battery = float(msg.percentage) * 100.0
+
+    def _on_battery_percent(self, msg: Float32) -> None:
+        # 핑키 프로 battery_publisher: 0~100 퍼센트
+        if math.isfinite(msg.data):
+            self._battery = min(max(float(msg.data), 0.0), 100.0)
 
     # ---- TF로 로봇 위치와 코스트맵 변환 얻기 ----
     def _pose(self):

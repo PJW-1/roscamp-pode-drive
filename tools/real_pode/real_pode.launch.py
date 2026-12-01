@@ -40,7 +40,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "follow_wall", "mppi_timed")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
-            "horizon_cap_mps", "battery_topic")
+            "horizon_cap_mps", "battery_topic", "battery_type")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
@@ -107,8 +107,12 @@ def generate_launch_description():
                               description="비면 params_file의 FollowPath 속도"),
         DeclareLaunchArgument("heartbeat_timeout_s", default_value="1.5",
                               description="0이면 관제 heartbeat가 끊겨도 서지 않는다"),
-        DeclareLaunchArgument("battery_topic", default_value="",
-                              description="BatteryState 토픽. 비면 배터리를 모름으로 알린다"),
+        # 핑키 프로 bringup의 battery_publisher가 /<ns>/battery/percent(Float32, 0~100)를 낸다
+        DeclareLaunchArgument("battery_topic", default_value="battery/percent",
+                              description="배터리 토픽(/<namespace> 안). 비면 배터리를 모름으로 알린다"),
+        DeclareLaunchArgument("battery_type", default_value="Float32",
+                              description="battery_topic의 메시지 형: Float32(퍼센트 0~100)"
+                                          " 또는 BatteryState(percentage 0~1)"),
         DeclareLaunchArgument("dock_aside", default_value="false",
                               description="true면 pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다"),
         DeclareLaunchArgument("plan_keep", default_value="true",

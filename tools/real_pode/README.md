@@ -91,7 +91,10 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
   goal을 받는 서버가 없다. 안 주거나 `0`이면 아래 "도킹 없음"과 같다. 다른 값은 start.sh가 거절한다(종료 2).
 - 도킹 없음(DOCK_STUB 없이): `pode_fsm` dock()은 DOCK_UNAVAILABLE을 돌려준다. 관제는 도킹을 3번 다시 시도한 뒤 WORK
   도크 구역을 쥔 채로 로봇을 격리한다. 시험은 거기서 멈춘다.
-- 배터리 토픽 비움(`battery_topic`): 배터리를 모름(-1)으로 알린다.
+- 배터리: 기본으로 `/<ns>/battery/percent`(핑키 프로 battery_publisher, Float32 0~100, 5초마다)를 `pode_fsm`에
+  넘긴다(`battery_topic:=battery/percent battery_type:=Float32`). `battery_topic:=''`로 비우면 배터리를
+  모름(-1)으로 알린다. 값의 단위(0~100)는 벤더 소스만 보고 정했으니 처음 실물에서 `ros2 topic echo
+  /<ns>/battery/percent --once`로 확인한다.
 - 동작 없음(설계 4.5): `NO_MOTION=1 ./start.sh pode2`는 bringup과 Nav2 없이 `pode_fsm`만 `no_motion:=true`로
   띄운다. 바퀴는 돌지 않고, 목표는 정해진 시간 뒤 성공한다. 자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓰고,
   `NO_MOTION=1 ./start.sh pode2 X Y YAW`로 바꿀 수 있다. `PEER_ROBOTS`, `DOCK_STUB`, `FIXED_LINE_CHECK`, `PLAN_KEEP`과 함께
