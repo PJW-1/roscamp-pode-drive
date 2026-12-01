@@ -43,7 +43,7 @@ forgets it.
 | `vision_topic` | `vision/target` | `vision_msgs/Detection3DArray`, relative to the controller's namespace |
 | `vision_frame` | `base_link` | the frame the target position must be in (frames carry no namespace prefix here, R17) |
 | `vision_stamp_mode` | `receipt` | `receipt`: age = (now - time received) + `vision_fixed_delay_s`; `header`: age = now - `header.stamp` (use once the publisher stamps the capture time) |
-| `vision_fixed_delay_s` | 0.2 | s, >= 0, `receipt` mode only |
+| `vision_fixed_delay_s` | 0.2 | s, [0, 10], `receipt` mode only |
 
 Deployment options, all off by default (off leaves the command bit-identical, `test_parity` checks it):
 - `ema_alpha_v`, `ema_alpha_w` (default 1.0 = off, allowed (0, 1], anything else stops configure): low-pass

@@ -129,6 +129,9 @@ TEST(VisionAdapter, ParametersAreChecked)
   EXPECT_DOUBLE_EQ(pode_rl_controller::check_vision_fixed_delay(0.2), 0.2);
   EXPECT_DOUBLE_EQ(pode_rl_controller::check_vision_fixed_delay(0.0), 0.0);
   EXPECT_THROW(pode_rl_controller::check_vision_fixed_delay(-0.01), std::runtime_error);
+  EXPECT_DOUBLE_EQ(pode_rl_controller::check_vision_fixed_delay(10.0), 10.0);
+  EXPECT_THROW(pode_rl_controller::check_vision_fixed_delay(10.01), std::runtime_error);
+  EXPECT_THROW(VisionTracker("base_link", VisionStampMode::receipt, 1e300), std::runtime_error);
   EXPECT_THROW(
     pode_rl_controller::check_vision_fixed_delay(std::numeric_limits<double>::infinity()),
     std::runtime_error);
@@ -213,6 +216,11 @@ TEST(VisionAdapter, TheHalfSecondLimitHoldsAtWallClockTimes)
     ASSERT_FLOAT_EQ(pode_rl_controller::vision_block(r.held(at + 300000000))[0], 1.0f) << i;
     ASSERT_EQ(pode_rl_controller::vision_block(r.held(at + 300000001)), kZero) << i;
   }
+  // 고정 지연이 이진수로 딱 떨어지지 않아도 경과 + 지연 = 0.5 s는 유효하다
+  VisionTracker odd("base_link", VisionStampMode::receipt, 0.000025);
+  odd.receive(msg("person", 1.0, 0.0), t0);
+  EXPECT_FLOAT_EQ(pode_rl_controller::vision_block(odd.held(t0 + 499975000))[0], 1.0f);
+  EXPECT_EQ(pode_rl_controller::vision_block(odd.held(t0 + 499975001)), kZero);
   VisionTracker h("base_link", VisionStampMode::header, 0.2);
   Detection3DArray m = msg("person", 1.0, 0.0);
   m.header.stamp.sec = 1700000000;

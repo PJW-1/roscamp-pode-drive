@@ -37,7 +37,7 @@ public:
 private:
   std::string frame_;
   VisionStampMode mode_;
-  double fixed_delay_s_;
+  int64_t fixed_delay_ns_;
   HeldTarget target_{};
   // receipt 방식이면 받은 시각, header 방식이면 header.stamp(나노초)
   int64_t time_ns_{0};

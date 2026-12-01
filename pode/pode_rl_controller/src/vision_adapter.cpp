@@ -21,9 +21,10 @@ VisionStampMode parse_vision_stamp_mode(const std::string & mode)
 
 double check_vision_fixed_delay(double delay_s)
 {
-  if (!std::isfinite(delay_s) || delay_s < 0.0) {
+  // 10 s 위는 뜻이 없다(0.5 s 넘으면 V는 늘 0). 나노초 정수로 바꿀 때 넘치지 않게 막는다
+  if (!std::isfinite(delay_s) || delay_s < 0.0 || delay_s > 10.0) {
     throw std::runtime_error(
-      "FollowPathRL: vision_fixed_delay_s must be finite and >= 0, got " +
+      "FollowPathRL: vision_fixed_delay_s must be in [0, 10] s, got " +
       std::to_string(delay_s));
   }
   return delay_s;
@@ -31,7 +32,8 @@ double check_vision_fixed_delay(double delay_s)
 
 VisionTracker::VisionTracker(
   const std::string & frame, VisionStampMode mode, double fixed_delay_s)
-: frame_(frame), mode_(mode), fixed_delay_s_(check_vision_fixed_delay(fixed_delay_s))
+: frame_(frame), mode_(mode),
+  fixed_delay_ns_(std::llround(check_vision_fixed_delay(fixed_delay_s) * 1e9))
 {
   if (frame_.empty()) {
     throw std::runtime_error("FollowPathRL: vision_frame must not be empty");
@@ -79,8 +81,12 @@ HeldTarget VisionTracker::held(int64_t now_ns) const
 {
   HeldTarget t = target_;
   if (t.has) {
-    const double passed = static_cast<double>(std::max<int64_t>(now_ns - time_ns_, 0)) * 1e-9;
-    t.age_s = mode_ == VisionStampMode::receipt ? passed + fixed_delay_s_ : passed;
+    // 나노초 정수로 더한 뒤 한 번만 나눈다(나눗셈은 바르게 반올림되어 0.5 s 경계가 맞는다)
+    int64_t age_ns = std::max<int64_t>(now_ns - time_ns_, 0);
+    if (mode_ == VisionStampMode::receipt) {
+      age_ns += fixed_delay_ns_;
+    }
+    t.age_s = static_cast<double>(age_ns) / 1e9;
   }
   return t;
 }
