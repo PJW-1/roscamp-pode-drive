@@ -162,8 +162,8 @@ def run_one_scan(batch, run: Path, sw, mw):
     bag = A.read_bag(run / "bag", topics)
     fw = bag[f"{ns}/FollowWall/state"]
     scans = bag[f"{ns}/scan"]
-    if not fw or not scans:
-        return {"batch": batch, "run": run.name, "fw": len(fw), "scan": len(scans)}
+    if not fw:
+        return {"batch": batch, "run": run.name, "fw": 0, "scan": len(scans)}
     buf = tf_buffer(bag, ns)
     tmsg = bag[f"{ns}/sim/truth"]
     truth = [(t, m.pose.pose.position.x, m.pose.pose.position.y, A.yaw_of(m.pose.pose.orientation)) for t, m in tmsg]
@@ -178,9 +178,9 @@ def run_one_scan(batch, run: Path, sw, mw):
         legs.append((m.detail.split(" ")[0], " ".join(m.detail.split(" ")[:2]), t, end))
     ref = C.c3(legs, truth, fw, bag[f"{ns}/amcl_pose"])
     base = fw[0][1].header.frame_id
-    laser = scans[0][1].header.frame_id
-    lx, ly, lyaw = tf2d(buf.lookup_transform_core(base, laser, rclpy.time.Time()))
-    count = {"line": 0, "edge": 0, "c3": 0, "no_tf": 0}
+    laser = scans[0][1].header.frame_id if scans else None
+    lx, ly, lyaw = tf2d(buf.lookup_transform_core(base, laser, rclpy.time.Time())) if scans else (0, 0, 0)
+    count = {"line": 0, "edge": 0, "c3": 0, "no_scan": 0, "no_tf": 0}
     for kind, name, a, b in legs:
         if kind not in ("line", "edge"):
             continue
@@ -201,7 +201,8 @@ def run_one_scan(batch, run: Path, sw, mw):
             c3 = far and abs(m.applied_shift) > 1e-6
             count[kind] += 1
             count["c3"] += c3
-            count["no_tf"] += pose is None
+            count["no_scan"] += j < 0
+            count["no_tf"] += j >= 0 and pose is None
             key = f"{batch}|{run.name}|{kind}|{count[kind] - 1}"
             mw.writerow({"key": key, "batch": batch, "run": run.name, "kind": kind, "leg": name,
                          "t": round(t - truth[0][0], 3), "scan_age": round(t - st[j], 3) if j >= 0 else None,
