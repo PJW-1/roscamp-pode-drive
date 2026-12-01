@@ -52,6 +52,8 @@ def summarize(run: str) -> dict:
         "encounter_rate": round(float(enc.mean()), 4),
         "encounter_def": "min footprint-person gap < 0.15 m over recorded steps, or a person collision",
         "triggered_rate": round(float(went.mean()), 4),
+        # 출발 기록이 없는 에피소드의 결과 (출발과 끝이 같은 스텝이면 기록에서 빠짐: xcross_run.py)
+        "untriggered_by_outcome": {k: int(((code == i) & ~went).sum()) for i, k in enumerate(keys)},
         "trigger_rem_minus_d": X.quartiles(rem[went] - d[went]),
         "trigger_rem_minus_d_max": round(float((rem[went] - d[went]).max()), 5) if went.any() else None,
         "d": X.quartiles(d),
@@ -99,10 +101,13 @@ def summarize(run: str) -> dict:
         "share_v_last_below_0_02": round(float((vw[:, -1] < 0.02).mean()), 4) if len(vw) else None,
     }
     # 갈림길 (계획 5절, 실행 전에 보고서에 고정한 읽기)
-    r_med = out["c_r_hat"]["R_hat"].get("p50")
-    caught_mean = out["b_caught"]["ratio_per_episode"].get("mean")
+    # 판정은 반올림 전 원값으로
+    r_med = float(np.median(r[has])) if has.any() else None
+    caught_mean = float(np.nanmean(ratio)) if len(ratio) else None
+    out["branches_raw"] = {"r_hat_median": r_med, "caught_mean": caught_mean,
+                           "person_collision_rate": float(person_hit.mean())}
     out["branches"] = {
-        "1_person_collision_lt_5pct": bool(out["person_collision_rate"] < 0.05),
+        "1_person_collision_lt_5pct": bool(person_hit.mean() < 0.05),
         "2_caught_mean_lt_half": None if caught_mean is None else bool(caught_mean < 0.5),
         "3_r_hat_median_off_by_2x": None if r_med is None
         else bool(r_med < PLAN_R / 2 or r_med > PLAN_R * 2),
