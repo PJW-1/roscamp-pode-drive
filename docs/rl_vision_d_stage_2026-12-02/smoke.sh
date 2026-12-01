@@ -41,7 +41,7 @@ rc1=$?
 echo "splus_novis exit=$rc1"
 # shellcheck disable=SC2086
 "$PY" "$P/play.py" --out "$OUT/splus_vis" --viz none --checkpoint "$OUT/init_demohistsym_vision_${SHA:0:12}.pt" \
-  --num_envs 64 --episodes 10 --seed 7 $TRAIN_SCENE --set vision_obs=1 < /dev/null > "$OUT/splus_vis.log" 2>&1
+  --num_envs 64 --episodes 10 --seed 7 $TRAIN_SCENE --set vision_obs=1 --dump_obs 200 < /dev/null > "$OUT/splus_vis.log" 2>&1
 rc2=$?
 echo "splus_vis exit=$rc2"
 "$PY" - "$OUT" <<'EOF'
@@ -64,6 +64,14 @@ for d in ("splus_novis", "splus_vis"):
                   "episodes": j.get("episodes")}
     except Exception as e:  # noqa: BLE001
         res[d] = f"error {e}"
+# V 가 실제로 채워지는지: 앞 200 스텝 관측의 마지막 8칸 (vision_has 비율, 칸별 평균)
+try:
+    o = np.load(f"{out}/splus_vis/obs_dump.npz")["obs"][..., -8:]
+    res["vision_dump"] = {"has_frac": float((o[..., 0] > 0.5).mean()),
+                          "col_mean": [round(float(x), 4) for x in o.reshape(-1, 8).mean(0)]}
+    res["vision_seen"] = res["vision_dump"]["has_frac"] > 0
+except Exception as e:  # noqa: BLE001
+    res["vision_seen"] = f"error {e}"
 json.dump(res, open(f"{out}/smoke_checks.json", "w", encoding="utf-8"), indent=1)
 print(json.dumps(res, indent=1))
 bad = [k for k, v in res.items() if v is not True and not (isinstance(v, dict) and None not in v.values())]
