@@ -18,6 +18,7 @@ from launch.actions import (
     SetLaunchConfiguration,
     Shutdown,
 )
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import (
     AnyLaunchDescriptionSource,
@@ -36,7 +37,7 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall")
+             "follow_wall", "mppi_timed")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic")
@@ -115,6 +116,10 @@ def generate_launch_description():
         DeclareLaunchArgument("follow_wall", default_value="false",
                               description="true면 청소 로봇: Nav2에 FollowWall을 더하고 pode_fsm의"
                                           " 앞 경로를 모두 그것으로(pode_follow_wall이 깔려 있어야)"),
+        DeclareLaunchArgument("mppi_timed", default_value="false",
+                              description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
+                                          " TimingShim)로(nav2_mppi_controller와"
+                                          " pode_timing_shim이 깔려 있어야)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([
@@ -134,6 +139,8 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),
             launch_arguments=nav2_given.items()),
+        LogInfo(msg="real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)",
+                condition=IfCondition(arg("mppi_timed"))),
         # ---- pode_fsm ----
         OpaqueFunction(function=_fsm),
         # ---- 하나라도 끝나면 모두 내린다 ----

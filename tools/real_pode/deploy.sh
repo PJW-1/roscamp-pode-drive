@@ -8,8 +8,15 @@ host=$1
 repo=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
 packages=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config
   pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock
-  pode/pode_plan_keep)
+  pode/pode_plan_keep pode/pode_timing_shim)
 kit=tools/real_pode
+# HEAD에 아직 없는 패키지는 알리고 건너뛴다(pode_timing_shim은 MPPI=1 측정에만 쓴다)
+present=()
+for pkg in "${packages[@]}"; do
+  if [ -n "$(git -C "$repo" ls-tree HEAD -- "$pkg")" ]; then present+=("$pkg")
+  else echo "HEAD에 없어 건너뜀: $pkg"; fi
+done
+packages=("${present[@]}")
 
 # ---- 커밋된 내용만 꺼낸다 ----
 tmp=$(mktemp -d)

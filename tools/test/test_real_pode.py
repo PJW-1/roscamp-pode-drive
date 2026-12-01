@@ -286,6 +286,8 @@ def test_deploy_copies_every_repo_dependency():
     deployed = _deploy_packages()
     assert "pode/pode_plan_keep" in deployed
     for rel in deployed:
+        if rel == "pode/pode_timing_shim" and not (ROOT / rel).is_dir():
+            continue  # 다른 갈래에서 온다. deploy.sh는 HEAD에 없으면 건너뛴다
         xml = (ROOT / rel / "package.xml").read_text("utf-8")
         for dep in re.findall(r"<(?:exec_depend|depend|build_depend)>([^<]+)<", xml):
             if dep in repo:
@@ -1118,9 +1120,9 @@ PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_confi
             "pode/pode_dock", "pode/pode_plan_keep")
 
 
-def _fake_repo(tmp_path):
+def _fake_repo(tmp_path, extra=()):
     repo = tmp_path / "repo"
-    for pkg in PACKAGES:
+    for pkg in (*PACKAGES, *extra):
         (repo / pkg).mkdir(parents=True)
         (repo / pkg / "package.xml").write_text(pkg)
     (repo / "pode" / "other_pkg").mkdir()
@@ -1379,3 +1381,139 @@ def test_start_cleaner(tmp_path, extra, want):
 def test_start_refuses_bad_cleaner(tmp_path):
     run, args = _start_args(tmp_path, {"CLEANER": "yes"})
     assert run.returncode == 2 and "bad CLEANER" in run.stdout and args is None
+
+
+# ---- 실물 MPPI 측정: MPPI=1 -> mppi_timed:=true (FollowPathMPPI L1 + TimingShim) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"MPPI": ""}, []), ({"MPPI": "0"}, []),
+                                         ({"MPPI": "1"}, ["mppi_timed:=true"])])
+def test_start_mppi(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_timed:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI": value})
+    assert run.returncode == 2 and "bad MPPI" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_start_refuses_mppi_with_the_cleaner(tmp_path):
+    # 청소 로봇은 Nav2 goal을 쓰지 않아 MPPI를 잴 수 없다: 함께 켜면 거절한다
+    run, args = _start_args(tmp_path, {"MPPI": "1", "CLEANER": "1"})
+    assert run.returncode == 2 and "MPPI=1" in run.stdout and "CLEANER" in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_mppi(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch5", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_timed"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_timed" in _constant("NAV2_ARGS")
+
+
+def test_deploy_copies_the_timing_shim_package():
+    assert "pode/pode_timing_shim" in _deploy_packages()
+
+
+@pytest.mark.parametrize("shim", [True, False])
+def test_deploy_copies_the_timing_shim_only_when_head_has_it(tmp_path, shim):
+    # HEAD에 없는 목록 패키지(다른 갈래에서 오는 pode_timing_shim)는 알리고 건너뛴다
+    repo = _fake_repo(tmp_path, extra=("pode/pode_timing_shim",) if shim else ())
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "calls.log"
+    for tool in ("ssh", "rsync"):
+        (fake / tool).write_text(f'#!/bin/bash\necho "{tool} $*" >> "{log}"\n')
+        (fake / tool).chmod(0o755)
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}")
+    run = subprocess.run(["bash", str(repo / "tools" / "real_pode" / "deploy.sh"),
+                          "pinky@robot"], capture_output=True, text=True, env=env, timeout=60)
+    assert run.returncode == 0, run.stdout + run.stderr
+    dests = [c.split()[-1] for c in log.read_text().splitlines() if c.startswith("rsync")]
+    assert ("pinky@robot:~/nav2fleet_ws/src/pode/pode_timing_shim/" in dests) is shim
+    assert ("건너뜀: pode/pode_timing_shim" in run.stdout) is not shim
+    for pkg in PACKAGES:
+        assert f"pinky@robot:~/nav2fleet_ws/src/{pkg}/" in dests
+
+
+# ---- cpu_log.py: Nav2 컨테이너 프로세스 · 스레드 CPU와 온도 · 쓰로틀 ----
+def _fake_proc(root, ticks):
+    """ticks: {(pid, tid): (이름, utime+stime), "board": (바쁜, 쉰)}.
+    pid 같은 tid가 프로세스 전체."""
+    root.mkdir(exist_ok=True)
+    busy, idle = ticks.get("board", (0, 1000))
+    (root / "stat").write_text(f"cpu  {busy} 0 0 {idle} 0 0 0 0 0 0\n")
+    cmds = {100: "/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated\0--ros-args",
+            200: "python3\0other"}
+    for (pid, tid), (name, used) in ((k, v) for k, v in ticks.items() if k != "board"):
+        line = f"{tid} ({name}) S 1 1 1 0 -1 0 0 0 0 0 {used} 0 0 0 20 0 1 0 0\n"
+        base = root / str(pid)
+        (base / "task" / str(tid)).mkdir(parents=True, exist_ok=True)
+        (base / "cmdline").write_text(cmds[pid])
+        (base / "task" / str(tid) / "stat").write_text(line)
+        if pid == tid:
+            (base / "stat").write_text(line)
+
+
+def test_cpu_log_writes_process_thread_and_board_rows(tmp_path, monkeypatch):
+    import cpu_log
+    proc = tmp_path / "proc"
+    hz = os.sysconf("SC_CLK_TCK")
+    _fake_proc(proc, {(100, 100): ("component_conta", 0), (100, 101): ("component_conta", 0),
+                      (200, 200): ("python3", 0), "board": (0, 1000)})
+    before = cpu_log.snapshot(proc, cpu_log.DEFAULT_MATCH)
+    _fake_proc(proc, {(100, 100): ("component_conta", hz), (100, 101): ("component_conta", hz // 2),
+                      (200, 200): ("python3", hz), "board": (500, 2000)})
+    after = cpu_log.snapshot(proc, cpu_log.DEFAULT_MATCH)
+    monkeypatch.setattr(cpu_log, "_vcgencmd", lambda *a: {
+        ("measure_temp",): "temp=61.3'C", ("get_throttled",): "throttled=0x50000"}[a])
+    out = cpu_log.rows(2.0, before, after, 1.0, hz)
+    got = {(r["kind"], r["pid"], r["tid"]): r for r in out}
+    assert set(got) == {("proc", 100, 100), ("thread", 100, 100), ("thread", 100, 101),
+                        ("board", "", "")}  # 다른 프로세스(200)는 빠진다
+    assert got[("proc", 100, 100)]["cpu_pct"] == "100.0"
+    assert got[("thread", 100, 101)]["cpu_pct"] == f"{100.0 * (hz // 2) / hz:.1f}"
+    board = got[("board", "", "")]
+    assert board["temp_c"] == "61.3" and board["throttled"] == "0x50000"
+    assert board["cpu_pct"] == f"{100 * 500 / 1500:.1f}"
+
+
+def test_cpu_log_without_vcgencmd_leaves_the_board_fields_empty(tmp_path):
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 5)})
+    out = tmp_path / "cpu.csv"
+    env = dict(os.environ, PATH="/usr/bin:/bin")  # vcgencmd 없음
+    run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out", str(out),
+                          "--interval", "0.05", "--duration", "0.12", "--proc", str(proc)],
+                         capture_output=True, text=True, env=env, timeout=30)
+    assert run.returncode == 0, run.stderr
+    import csv
+    with out.open(encoding="utf-8") as f:
+        table = list(csv.DictReader(f))
+    assert table and set(table[0]) == {"t_s", "kind", "pid", "tid", "name", "cpu_pct", "temp_c",
+                                       "throttled"}
+    assert {r["kind"] for r in table} == {"proc", "thread", "board"}
+    assert all(r["temp_c"] == "" and r["throttled"] == "" for r in table if r["kind"] == "board")
+
+
+@pytest.mark.parametrize("bad", [["--interval", "0"], ["--duration", "-1"]])
+def test_cpu_log_refuses_bad_timing(tmp_path, bad):
+    run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out",
+                          str(tmp_path / "x.csv"), *bad], capture_output=True, text=True)
+    assert run.returncode == 2
