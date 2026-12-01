@@ -8,7 +8,7 @@
 - `MPPI=1 start.sh ...`를 줄 때만 켜진다. 주지 않으면 실물 controller 목록·행동 트리·인자는 전과 같다(`start.sh`가 `mppi_timed:=true`를 넘기지 않는다).
 - 켜면 `nav2.launch.py`의 `mppi_timed:=true`가 셋을 한다.
   1. 실물 `controller_plugins` 끝에 `FollowPathMPPI`를 더한다.
-  2. 그 블록은 `nav2_params.yaml`의 `FollowPathMPPI`(RotationShim + MPPI)에 L1 값(`batch_size` 500, `time_steps` 56, `model_dt` 0.05)을 넣고, RotationShim과 MPPI 사이에 TimingShim을 끼운 것이다: `primary_controller: pode_timing_shim::TimingShim`, `timed_controller: nav2_mppi_controller::MPPIController`, `summary_period_s` 10, `slow_ms` 50. `vx_max`는 그 판의 FollowPath 속도(start.sh SPEED, 기본 0.12)다. 함수는 `pode/pode_nav_config/launch/pode_nav_params.py`의 `with_mppi_timed`다.
+  2. 그 블록은 `nav2_params.yaml`의 `FollowPathMPPI`(RotationShim + MPPI)에 L1 값(`batch_size` 500, `time_steps` 56, `model_dt` 0.05)을 넣고, RotationShim과 MPPI 사이에 TimingShim을 끼운 것이다: `primary_controller: pode_timing_shim::TimingShim`, `timed_controller: nav2_mppi_controller::MPPIController`, `summary_period_s` 10, `slow_ms` 50, `summary_level` warn. `vx_max`는 그 판의 FollowPath 속도(start.sh SPEED, 기본 0.12)다. 함수는 `pode/pode_nav_config/launch/pode_nav_params.py`의 `with_mppi_timed`다.
   3. 행동 트리(기본 또는 길 유지 `_goal_keep`)의 사본을 만들어 `ControllerSelector`의 `default_controller`만 `FollowPathGoal`에서 `FollowPathMPPI`로 바꾸고, bt_navigator가 그 사본을 읽게 한다.
 - 실물 L1 값은 시뮬 `sim/fleet_gz_sim/nav_overrides/mppi_levels_20hz.yaml`의 `FollowPathMPPI_L1`과 같다. TimingShim 키 넷만 다르다. 시험 `pode/pode_nav_config/test/test_nav_config.py::test_the_real_mppi_is_the_sim_l1_block_with_the_timing_shim_between`이 이것을 지킨다(SPEED 0.12 기준).
 - `CLEANER=1`과 함께 주면 `start.sh`가 거절한다. 청소 로봇은 Nav2 goal로 달리지 않아 잴 것이 없다. `NO_MOTION=1`과 함께 주어도 거절한다.
@@ -45,19 +45,20 @@
    - 시작 기록(`logs/launch_*.log`)에 `real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)` 줄이 있다. "Failed to load"나 active가 되지 못한 노드가 없다.
    - 트리: `ros2 param get /pode1/bt_navigator default_nav_to_pose_bt_xml`가 `/tmp/nav2_tree_mppi_*.xml`을 가리키고, 그 파일에 `default_controller="FollowPathMPPI"`가 있다(`grep default_controller <그 파일>`).
    - 실제 계산: Nav2 goal 구간을 달리는 동안 `ros2 topic hz /pode1/FollowPathMPPI/compute_ms`가 약 20 Hz다. 고정 경로 구간에서는 멈춘다. 이 토픽이 안 나오면 MPPI가 쓰이지 않은 것이다.
-   - TimingShim 요약 줄 `timing FollowPathMPPI: n=.. p50=.. p95=.. max=.. over_slow=..`의 n이 늘어난다. 실물 launch의 로그 수준은 warn이라, TimingShim이 이 줄을 info로 내면 기록에 보이지 않는다. 그때는 `compute_ms` bag에서 같은 값을 낸다.
+   - TimingShim 요약 줄 `timing FollowPathMPPI: n=.. p50=.. p95=.. max=.. over_slow=..`의 n이 늘어난다. 실물 launch의 로그 수준이 warn이라 요약 줄도 `summary_level: warn`으로 낸다. 줄이 보이지 않으면 `compute_ms` bag에서 같은 값을 낸다.
 
 ## 3. 돌릴 주행과 기록할 것
 
 - 주행: 관제에서 HALL 마당 구간을 Nav2 goal(move_to nav_goal)로 가는 일을 보낸다. 같은 구간을 적어도 5번 오간다. 처음 한 번은 워밍업으로 빼고 센다.
 - 대조: 같은 날 같은 구간을 `MPPI` 없이(RPP FollowPathGoal) 같은 횟수 돈다. CPU · 품질 비교의 기준이다.
 - 판마다 남길 것:
-  - TimingShim 요약 줄(보이면 `logs/launch_*.log`에서 `grep "timing FollowPathMPPI"`)
+  - TimingShim 요약 줄(`logs/launch_*.log`에서 `grep "timing FollowPathMPPI"`)
   - `bags/<판 이름>_mppi`(compute_ms)
   - `logs/cpu_<판 이름>.csv`(Nav2 컨테이너 프로세스 · 스레드 CPU, 보드 CPU, `vcgencmd measure_temp`, `vcgencmd get_throttled`)
   - 판 bag(`bags/<판 이름>`, 경로 오차 · 여유 · 접촉을 볼 scan, odom, cmd_vel, amcl_pose, plan)
   - 시작 · 끝 시각, 배터리, 주위 온도 메모
 - 끝나면 `stop.sh` → 두 bag을 SIGINT로 멈춤(`bag_record.sh stop`, 따로 켠 `ros2 bag record`는 `kill -INT`) → cpu_log를 Ctrl+C(또는 `kill -INT`).
+- 분석(PC, 로봇에서 가져온 파일로): `python3 tools/mppi_timing/timing_report.py --log <launch_*.log> --bag <bags/<판 이름>_mppi> --controller FollowPathMPPI --max-p95 <기준> --max-ms <기준> --max-over-slow <기준>`. 종료 코드 0은 통과, 1은 기준 미달, 2는 자료 없음이다. 로그 값은 찍힌 자리수의 반 단위를 더해 보수적으로 견주고(`exact=no`), bag 값은 그대로 견준다(`exact=yes`). 기준 값은 4절에서 정한다.
 - `get_throttled`가 0x0이 아니면 그 판은 쓰로틀이 끼었다고 적는다(비트 0 저전압, 1 클럭 제한, 2 쓰로틀, 3 온도 한계. 16~19는 부팅 뒤 한 번이라도 있었음).
 
 ## 4. 판정 기준 (자리만, 기준은 사용자가 정한다)

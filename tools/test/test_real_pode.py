@@ -286,8 +286,6 @@ def test_deploy_copies_every_repo_dependency():
     deployed = _deploy_packages()
     assert "pode/pode_plan_keep" in deployed
     for rel in deployed:
-        if rel == "pode/pode_timing_shim" and not (ROOT / rel).is_dir():
-            continue  # 다른 갈래에서 온다. deploy.sh는 HEAD에 없으면 건너뛴다
         xml = (ROOT / rel / "package.xml").read_text("utf-8")
         for dep in re.findall(r"<(?:exec_depend|depend|build_depend)>([^<]+)<", xml):
             if dep in repo:
@@ -1117,7 +1115,7 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1431,10 +1429,12 @@ def test_deploy_copies_the_timing_shim_package():
     assert "pode/pode_timing_shim" in _deploy_packages()
 
 
-@pytest.mark.parametrize("shim", [True, False])
-def test_deploy_copies_the_timing_shim_only_when_head_has_it(tmp_path, shim):
-    # HEAD에 없는 목록 패키지(다른 갈래에서 오는 pode_timing_shim)는 알리고 건너뛴다
-    repo = _fake_repo(tmp_path, extra=("pode/pode_timing_shim",) if shim else ())
+def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
+    # 목록 패키지가 HEAD에 없으면 건너뛰지 않고 멈춘다(로봇에 옛 사본이 남아 섞이지 않게)
+    repo = _fake_repo(tmp_path)
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(git + ["rm", "-rq", "pode/pode_timing_shim"], check=True)
+    subprocess.run(git + ["commit", "-qm", "drop"], check=True)
     fake = tmp_path / "bin"
     fake.mkdir()
     log = tmp_path / "calls.log"
@@ -1444,12 +1444,8 @@ def test_deploy_copies_the_timing_shim_only_when_head_has_it(tmp_path, shim):
     env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}")
     run = subprocess.run(["bash", str(repo / "tools" / "real_pode" / "deploy.sh"),
                           "pinky@robot"], capture_output=True, text=True, env=env, timeout=60)
-    assert run.returncode == 0, run.stdout + run.stderr
-    dests = [c.split()[-1] for c in log.read_text().splitlines() if c.startswith("rsync")]
-    assert ("pinky@robot:~/nav2fleet_ws/src/pode/pode_timing_shim/" in dests) is shim
-    assert ("건너뜀: pode/pode_timing_shim" in run.stdout) is not shim
-    for pkg in PACKAGES:
-        assert f"pinky@robot:~/nav2fleet_ws/src/{pkg}/" in dests
+    assert run.returncode != 0
+    assert not log.exists() or "rsync" not in log.read_text()
 
 
 # ---- cpu_log.py: Nav2 컨테이너 프로세스 · 스레드 CPU와 온도 · 쓰로틀 ----

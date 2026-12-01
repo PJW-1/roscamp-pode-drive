@@ -105,7 +105,8 @@ TIMING_SHIM = "pode_timing_shim::TimingShim"
 # (시험이 시뮬 L1 블록과 견준다)
 MPPI_L1 = {"batch_size": 500, "time_steps": 56, "model_dt": 0.05}
 # 요약 줄 주기(s)와 느린 호출 기준(ms, 20 Hz 한 주기)
-TIMING = {"summary_period_s": 10.0, "slow_ms": 50.0}
+# 실물 launch 로그 수준이 warn이라 요약 줄도 warn으로 내야 기록에 남는다
+TIMING = {"summary_period_s": 10.0, "slow_ms": 50.0, "summary_level": "warn"}
 GOAL_SELECTOR = 'default_controller="FollowPathGoal"'
 
 

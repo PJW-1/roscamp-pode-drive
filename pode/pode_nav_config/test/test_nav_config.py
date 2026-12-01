@@ -816,7 +816,8 @@ def test_adding_follow_wall_twice_lists_it_once():
 SIM_L1 = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_20hz.yaml")
                         .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][
     "FollowPathMPPI_L1"]
-SHIM_KEYS = ("primary_controller", "timed_controller", "summary_period_s", "slow_ms")
+SHIM_KEYS = ("primary_controller", "timed_controller", "summary_period_s", "slow_ms",
+             "summary_level")
 
 
 def _timed(data=None):
@@ -847,6 +848,7 @@ def test_the_real_mppi_is_the_sim_l1_block_with_the_timing_shim_between():
     assert block["primary_controller"] == "pode_timing_shim::TimingShim"
     assert block["timed_controller"] == "nav2_mppi_controller::MPPIController"
     assert block["slow_ms"] == 50.0 and block["summary_period_s"] > 0
+    assert block["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
     assert (block["batch_size"], block["time_steps"], block["model_dt"]) == (500, 56, 0.05)
     same = {k: v for k, v in block.items() if k not in SHIM_KEYS}
     assert same == {k: v for k, v in SIM_L1.items() if k != "primary_controller"}
