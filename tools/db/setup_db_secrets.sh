@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# 시험 DB(design/db/compose.yaml)의 비밀번호와 접속 설정을 만든다.
+#   design/db/secrets/postgres_password  (폴더 700, 파일 644: 컨테이너 postgres 사용자가 읽어야 함)
+#   ~/.pgpass                            (600)
+#   ~/.pg_service.conf                   ([ifp_test], [ifp_test_admin]. 600)
+# 이미 있는 것은 덮지 않고 건너뛴다. 비밀번호 파일이 있으면 그 값을 ~/.pgpass에 쓴다.
+# 비밀번호를 바꾸려면 비밀번호 파일과 ~/.pgpass의 127.0.0.1:55432 줄을 지우고 다시 돌린 뒤,
+# 컨테이너를 --force-recreate로 다시 띄운다. (~/.pg_service.conf 섹션은 그대로 둬도 된다.)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SECRET_DIR="$ROOT/design/db/secrets"
+SECRET_FILE="$SECRET_DIR/postgres_password"
+PGPASS="$HOME/.pgpass"
+SERVICE="$HOME/.pg_service.conf"
+
+mkdir -p "$SECRET_DIR"
+chmod 700 "$SECRET_DIR"
+
+if [ -s "$SECRET_FILE" ]; then
+  echo "건너뜀: $SECRET_FILE 이미 있음 (그 값을 씀)"
+  PASSWORD="$(cat "$SECRET_FILE")"
+else
+  PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32)"
+  [ "${#PASSWORD}" -eq 32 ] || { echo "비밀번호 생성 실패" >&2; exit 1; }
+  printf '%s' "$PASSWORD" > "$SECRET_FILE"
+  echo "만듦: $SECRET_FILE"
+fi
+chmod 644 "$SECRET_FILE"
+
+if [ -f "$PGPASS" ] && grep -q '^127\.0\.0\.1:55432:' "$PGPASS"; then
+  echo "건너뜀: $PGPASS 에 127.0.0.1:55432 줄이 이미 있음"
+else
+  [ ! -f "$PGPASS" ] || [ -z "$(tail -c1 "$PGPASS")" ] || echo >> "$PGPASS"
+  echo "127.0.0.1:55432:*:postgres:$PASSWORD" >> "$PGPASS"
+  chmod 600 "$PGPASS"
+  echo "더함: $PGPASS"
+fi
+
+add_section() {
+  local name="$1" dbname="$2"
+  if [ -f "$SERVICE" ] && grep -q "^\[$name\]" "$SERVICE"; then
+    echo "건너뜀: $SERVICE 에 [$name] 이미 있음"
+    return
+  fi
+  [ ! -s "$SERVICE" ] || [ -z "$(tail -c1 "$SERVICE")" ] || echo >> "$SERVICE"
+  printf '[%s]\nhost=127.0.0.1\nport=55432\ndbname=%s\nuser=postgres\n\n' "$name" "$dbname" >> "$SERVICE"
+  echo "더함: $SERVICE [$name]"
+}
+add_section ifp_test ifp_test
+add_section ifp_test_admin postgres
+chmod 600 "$SERVICE"
+
+cat <<MSG
+
+다음에 할 일:
+  docker compose -f design/db/compose.yaml up -d --force-recreate
+  export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin
+MSG

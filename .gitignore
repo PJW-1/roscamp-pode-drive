@@ -14,3 +14,5 @@ __pycache__/
 
 bags/
 참고사항/
+
+design/db/secrets/
