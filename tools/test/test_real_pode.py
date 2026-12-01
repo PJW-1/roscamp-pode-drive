@@ -215,7 +215,7 @@ def _need_launch():
         pytest.importorskip(name)
 
 
-def _fsm_actions(dock_aside, follow_wall="false"):
+def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -229,8 +229,8 @@ def _fsm_actions(dock_aside, follow_wall="false"):
     ctx = LaunchContext()
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
-        horizon_cap_mps="", battery_topic="", params_file="x", dock_aside=dock_aside,
-        follow_wall=follow_wall)
+        horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
+        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall)
     return mod._fsm(ctx), ctx
 
 
@@ -341,6 +341,37 @@ def test_launch_default_does_not_wrap_fsm():
     assert not any(isinstance(a, GroupAction) for a in acts)
 
 
+def _declared_default(name):
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch3", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == name]
+    assert len(decl) == 1
+    return "".join(t.text for t in decl[0].default_value)
+
+
+def test_launch_reads_the_pinky_battery_topic_by_default():
+    # 핑키 프로 battery_publisher: /<ns>/battery/percent(Float32, 0~100). 이름공간은 pode_fsm이 붙인다
+    assert _declared_default("battery_topic") == "battery/percent"
+    assert _declared_default("battery_type") == "Float32"
+
+
+def test_launch_hands_the_battery_topic_and_type_to_pode_fsm():
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", battery_topic="battery/percent", battery_type="Float32")
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert (given["battery_topic"], given["battery_type"]) == ("battery/percent", "Float32")
+
+
 def test_launch_dock_aside_wraps_fsm_with_remap():
     _need_launch()
     from launch.actions import GroupAction, IncludeLaunchDescription
@@ -366,7 +397,8 @@ spec.loader.exec_module(mod)
 
 def generate_launch_description():
     d = {{"namespace": "pode1", "use_sim_time": "false", "heartbeat_timeout_s": "0",
-         "horizon_cap_mps": "0.1", "battery_topic": "", "params_file": {params!r},
+         "horizon_cap_mps": "0.1", "battery_topic": "", "battery_type": "BatteryState",
+         "params_file": {params!r},
          "dock_aside": "false", "through_controller_id": "FollowPathThrough",
          "follow_wall": "false"}}
     return LaunchDescription([DeclareLaunchArgument(k, default_value=v) for k, v in d.items()]
