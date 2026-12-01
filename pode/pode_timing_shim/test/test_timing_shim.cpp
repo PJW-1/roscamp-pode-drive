@@ -451,7 +451,9 @@ TEST(Configure, UnknownSummaryLevelThrows)
   auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
   TimingShimProbe shim;
   EXPECT_THROW(shim.configure(node, "X", tf, nullptr), std::runtime_error);
-  EXPECT_EQ(shim.fake->configures, 0);  // 감쌀 controller를 띄우기 전에 거절
+  // 감쌀 controller를 만들기 전에 거절
+  EXPECT_TRUE(shim.requested_type.empty()) << shim.requested_type;
+  EXPECT_EQ(shim.fake->configures, 0);
 }
 
 // 요약 줄이 실제로 어느 수준으로 나가는지 rcutils 출력 처리기로 잡는다
