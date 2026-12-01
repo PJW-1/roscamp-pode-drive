@@ -60,6 +60,12 @@ YAML::Node format3(const std::vector<std::string> & blocks, int frames = 3, int 
       {
         layout.push_back(n);
       }
+      s["vision"]["dim"] = 8;
+      s["vision"]["names"] = std::vector<std::string>{"vision_has", "vision_person", "vision_cart",
+        "vision_robot", "vision_dist", "vision_sin", "vision_cos", "vision_age"};
+      s["vision"]["kinds"] = std::vector<std::string>{"person", "cart", "amr_pode"};
+      s["vision"]["dist_scale_m"] = 2.0;
+      s["vision"]["max_age_s"] = 0.5;
       dim += 8;
     }
   }
@@ -153,6 +159,17 @@ TEST(Format3Spec, RefusesWhatThePluginCannotBuild)
     {"vision_name", [] {auto s = format3({"vision"}); s["obs_layout"][43] = "vision_robot";
         s["obs_layout"][44] = "vision_cart"; return s;}},
     {"vision_block_name", [] {auto s = format3({"vision"}); s["obs_layout"][41] = "vision";
+        return s;}},
+    {"vision_entry_missing", [] {auto s = format3({"vision"}); s.remove("vision"); return s;}},
+    {"vision_entry_dim", [] {auto s = format3({"vision"}); s["vision"]["dim"] = 7; return s;}},
+    {"vision_entry_names", [] {auto s = format3({"vision"});
+        s["vision"]["names"][2] = "vision_robot"; s["vision"]["names"][3] = "vision_cart";
+        return s;}},
+    {"vision_entry_kinds", [] {auto s = format3({"vision"});
+        s["vision"]["kinds"] = std::vector<std::string>{"cart", "person", "amr_pode"}; return s;}},
+    {"vision_entry_scale", [] {auto s = format3({"vision"}); s["vision"]["dist_scale_m"] = 4.0;
+        return s;}},
+    {"vision_entry_age", [] {auto s = format3({"vision"}); s["vision"]["max_age_s"] = 1.0;
         return s;}},
   };
   for (const auto & [name, make] : cases) {

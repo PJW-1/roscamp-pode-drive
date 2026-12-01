@@ -112,6 +112,12 @@ PolicySpec spec_with_vision()
     for (const auto & n : pode_rl_controller::vision_names()) {
       layout.push_back(n);
     }
+    // 내보내기(export_policy.py)가 vision 블록과 함께 적는 항목
+    s["vision"]["dim"] = 8;
+    s["vision"]["names"] = pode_rl_controller::vision_names();
+    s["vision"]["kinds"] = std::vector<std::string>{"person", "cart", "amr_pode"};
+    s["vision"]["dist_scale_m"] = 2.0;
+    s["vision"]["max_age_s"] = 0.5;
   }
   s["obs_blocks"] = blocks;
   s["obs_layout"] = layout;

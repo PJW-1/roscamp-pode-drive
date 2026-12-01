@@ -1,5 +1,7 @@
 #include "pode_rl_controller/policy_spec.hpp"
 
+#include "pode_rl_controller/observation.hpp"
+
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
@@ -62,6 +64,27 @@ void read_blocks(const YAML::Node & root, const std::string & path, PolicySpec &
     s.lidar_history = {b["frames"].as<int>(), b["stride_steps"].as<int>()};
     if (s.lidar_history.frames < 2 || s.lidar_history.stride_steps < 1) {
       throw std::runtime_error(path + ": lidar_history needs frames >= 2 and stride_steps >= 1");
+    }
+  }
+  if (s.has_block("vision")) {
+    // 학습 쪽(export_policy.py)이 적은 V 규칙이 이 플러그인의 상수와 같아야 한다.
+    // 다르면 같은 입력에서 다른 8칸을 만들므로 거부한다.
+    const YAML::Node b = root["vision"];
+    if (!b) {
+      throw std::runtime_error(
+        path + ": the vision block needs the vision entry (dim, names, kinds, dist_scale_m, "
+        "max_age_s)");
+    }
+    const std::vector<std::string> kinds{"person", "cart", "amr_pode"};
+    if (b["dim"].as<int>() != kVisionDim ||
+      b["names"].as<std::vector<std::string>>() != vision_names() ||
+      b["kinds"].as<std::vector<std::string>>() != kinds ||
+      std::abs(b["dist_scale_m"].as<double>() - kVisionDistScale) > 1e-9 ||
+      std::abs(b["max_age_s"].as<double>() - kVisionMaxAge) > 1e-9)
+    {
+      throw std::runtime_error(
+        path + ": the vision entry must be dim 8, the eight vision_* names in order, kinds "
+        "person, cart, amr_pode, dist_scale_m 2.0 and max_age_s 0.5 (what this plugin builds)");
     }
   }
   if (s.has_block("speed_cap")) {
