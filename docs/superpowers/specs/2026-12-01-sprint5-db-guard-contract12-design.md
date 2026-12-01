@@ -72,6 +72,10 @@
   - 커밋 전 검사는 git 훅 예시(`tools/git-hooks/pre-commit`)와 설치 한 줄로 둡니다. `pre-commit` 프레임워크는 이 PC에 없어 들이지 않습니다.
   - 이력 검사(`gitleaks git`)는 사용자가 gitleaks를 설치한 뒤 한 번 돌리고, 결과는 PR 설명에 적습니다. 이력 정리 여부는 6회차(Q25-1).
 - **고칠 안내 문서:** `docs/개발_규칙.md`, `design/db/README.md`, `pc/service_bridge/README.md`의 DB 준비 절차
+- **새 안내 문서 (사용자 요청 2026-12-01):** `design/db/DB_접속_안내.md`. 개발 초급자 대상으로 `.pgpass`, 계정 준비, 비밀번호 등록 · 변경, DBeaver 연결을 다룹니다.
+  - 같은 PC의 DBeaver는 이전처럼 비밀번호 입력 방식이므로 한 줄로 안내합니다.
+  - 다른 PC의 DBeaver는 포트가 `127.0.0.1`에만 열려 바로 붙지 않으므로, SSH 터널 설정을 따로 설명합니다.
+  - 안내판(`CLAUDE.md` · `AGENTS.md`)에 한 줄을 더합니다.
 
 ### 4.2 contract 1.2
 

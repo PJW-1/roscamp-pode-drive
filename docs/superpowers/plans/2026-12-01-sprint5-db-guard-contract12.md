@@ -16,7 +16,7 @@
 - compose 서비스 이름은 `pg` 그대로입니다. 컨테이너 이름 `db-pg-1`을 유지합니다.
 - 포트 `"127.0.0.1:55432:5432"`, 비밀번호 파일 `design/db/secrets/postgres_password`(git 제외)
 - 서비스 섹션: `[ifp_test]`(dbname=ifp_test, 브리지), `[ifp_test_admin]`(dbname=postgres, 시험 틀). 둘 다 `host=127.0.0.1 port=55432 user=postgres`
-- 인터페이스 변경(Task 5)은 `contract.yaml` · 명세 · 통신 규칙을 **한 커밋**에 담습니다(IR-90). 커밋 메시지에 바꾼 인터페이스 이름을 적습니다.
+- 인터페이스 변경(Task 6)은 `contract.yaml` · 명세 · 통신 규칙을 **한 커밋**에 담습니다(IR-90). 커밋 메시지에 바꾼 인터페이스 이름을 적습니다.
 - 사유 문자열: `NOT_READY`, `ORDER_STATE`, `OPERATOR_ABORT` (철자 그대로)
 - 문서 · 주석 · 커밋 메시지는 한국어로 씁니다. 담당은 "주문·운영 관제"와 "Pode(AMR) 주행 관제"로 구분해 적습니다.
 - 커밋 끝줄: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
@@ -27,8 +27,8 @@
 1. **비밀번호 파일을 컨테이너의 postgres 사용자(uid 999)가 못 읽음:** 파일이 600이면 DB가 뜨지 않습니다. 폴더 700 + 파일 644로 두고, Task 1의 확인 단계에서 실제로 띄워 접속합니다.
 2. **`service=` DSN에서 `setup_db`의 `_test` 검사:** 문자열에 `dbname`이 없어도 서비스 파일에서 이름을 찾아 검사해야 합니다. `service=ifp_admin`처럼 `_test`가 아닌 DB를 가리키면 여전히 멈춰야 합니다(Task 2 시험).
 3. **DSN이 없거나 서비스 섹션이 없을 때:** 브리지 · 시험이 비밀번호를 묻거나 기본 DB로 붙지 않습니다. 설치 스크립트 이름을 담은 안내와 함께 바로 끝나야 합니다(Task 2 시험).
-4. **central이 오래 SYNCING에 머묾:** `NOT_READY` 다시 보내기는 IR-40 간격(1 s → 10 s 상한)을 따르고 ERROR를 내지 않아야 합니다(Task 7 시험).
-5. **다시 보내기를 기다리는 동안 더 새 보고가 옴(HELD → SHIPPED):** 기다리던 보고가 새 보고로 바뀌어야 합니다(IR-23). Task 7 시험.
+4. **central이 오래 SYNCING에 머묾:** `NOT_READY` 다시 보내기는 IR-40 간격(1 s → 10 s 상한)을 따르고 ERROR를 내지 않아야 합니다(Task 8 시험).
+5. **다시 보내기를 기다리는 동안 더 새 보고가 옴(HELD → SHIPPED):** 기다리던 보고가 새 보고로 바뀌어야 합니다(IR-23). Task 8 시험.
 
 ---
 
@@ -154,7 +154,70 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
   - 기대: Task 0과 같은 S줄이 통과
 - [ ] **Step 3: 커밋.** 메시지 `fix(tools): central 재시작 시험이 pg_service DSN을 쓰고 비밀번호를 넘기지 않음 (G 1단계)`
 
-### Task 4: gitleaks 설정과 커밋 전 검사 (G1)
+### Task 4: DB 접속 안내 문서 (G1, 개발 초급자 대상)
+
+사용자 요청(2026-12-01): `.pgpass` 설명, 계정 준비, 비밀번호 등록 · 변경, DBeaver 연결 방법을 개발 초급자가 따라 할 수 있게 씁니다.
+
+**Files:**
+- Create: `design/db/DB_접속_안내.md`
+- Modify: `design/db/README.md` ("시험" 절 위에 링크 한 줄), `docs/개발_규칙.md` (DB 준비 줄 옆 링크)
+- Modify: `CLAUDE.md` · `AGENTS.md` 안내판 표에 같은 줄 하나: `| DB 접속 · 비밀번호 · DBeaver | design/db/DB_접속_안내.md |` (두 파일을 같이 고침)
+
+**Interfaces:**
+- Consumes: Task 1의 스크립트 이름 · 출력 · 파일 위치, Task 2의 환경 변수(`IPONIC_DB_DSN=service=ifp_test`, `IFP_PG_DSN=service=ifp_test_admin`). 문서의 명령은 실제 스크립트와 글자 하나까지 같아야 합니다.
+
+**문서 차례와 담을 내용** (용어는 처음 나올 때 한 줄로 풀어 씁니다. 명령은 복사해 붙일 수 있는 블록으로, 기대 출력도 함께 적습니다):
+
+1. **무엇이 바뀌었나 (3줄):**
+   - 비밀번호가 저장소에서 빠졌습니다.
+   - DB는 그 PC 안에서만 접속됩니다.
+   - 프로그램은 비밀번호 대신 서비스 이름(`service=ifp_test`)으로 접속합니다.
+2. **용어:**
+   - 서비스 파일(`~/.pg_service.conf`): 접속 주소에 이름을 붙인 것
+   - `.pgpass`: 비밀번호를 적어 두는 파일. 그 PC의 내 계정만 읽음
+   - 비밀번호 파일(`design/db/secrets/postgres_password`): DB 컨테이너가 처음 켜질 때 읽음
+   - 세 파일의 관계를 그림 한 장(텍스트)으로 보여 줍니다: 프로그램 → 서비스 파일(주소) → `.pgpass`(비밀번호) → DB
+3. **`.pgpass` 설명:**
+   - 줄 형식 `호스트:포트:DB:사용자:비밀번호`와 우리 줄(`127.0.0.1:55432:*:postgres:…`)의 칸별 뜻. `*`는 모든 DB
+   - 권한이 600이 아니면 libpq가 **조용히 무시**합니다. 그래서 비밀번호를 묻는다면 `ls -l ~/.pgpass`부터 봅니다.
+   - 호스트를 `localhost`가 아니라 `127.0.0.1`로 맞춘 까닭(서비스 파일과 같은 표기여야 찾음)
+4. **계정 준비 (처음 한 번, PC마다):**
+   - 5회차 DB 계정은 `postgres` 하나입니다. 개인 · 서비스 계정은 G 2단계(#13)에서 생기며, 생기면 이 문서에 더한다고 적습니다.
+   - 순서: 저장소 받기 → `bash tools/db/setup_db_secrets.sh` → DB 켜기 → `export` 두 줄을 `~/.bashrc`에 넣기 → 접속 확인 명령(Task 1 Step 3의 `select 1`)
+   - 비밀번호는 PC마다 따로 만듭니다. 다른 사람에게 보내지 않습니다. 채팅 · 커밋에 붙이지 않습니다.
+5. **비밀번호 보기 · 변경:**
+   - 보기: `cat design/db/secrets/postgres_password` (DBeaver에 넣을 때)
+   - 변경 순서:
+     1. DB를 내립니다(`docker compose … down`).
+     2. 비밀번호 파일과 `~/.pgpass`의 `127.0.0.1:55432:` 줄을 지웁니다.
+     3. 스크립트를 다시 돌립니다.
+     4. DB를 `--force-recreate`로 켭니다.
+     5. `setup_db`로 시험 DB를 다시 만듭니다.
+     6. DBeaver에 저장한 비밀번호를 바꿉니다.
+   - 시험 DB는 tmpfs라 내리면 데이터가 사라진다는 경고를 둡니다.
+   - 6회차 운영 DB(영속 볼륨)는 방법이 다르다(`ALTER ROLE`)는 한 줄을 적고, 그때 이 절을 고친다고 적습니다.
+6. **DBeaver 연결:**
+   - **DB가 있는 그 PC에서 (한 줄):** 새 연결 PostgreSQL, Host `127.0.0.1`, Port `55432`, Database `postgres`, Username `postgres`, Password는 비밀번호 파일 내용. 이전과 같은 비밀번호 입력 방식입니다.
+   - **다른 PC에서 (새 방식이라 설명):** 포트가 `127.0.0.1`에만 열려 다른 PC에서는 이전처럼 바로 붙지 않습니다. DBeaver의 SSH 터널을 씁니다.
+     - 준비: DB PC에 SSH 서버가 켜져 있어야 합니다(`sudo systemctl enable --now ssh`). 이 PC(개발 PC)는 2026-12-01 확인 당시 `ssh`가 꺼져 있었습니다.
+     - 연결 설정의 SSH 탭: Use SSH Tunnel 체크, Host = DB PC의 IP, Port 22, User = DB PC의 리눅스 계정, 인증은 비밀번호 또는 키
+     - Main 탭: Host `127.0.0.1`(DB PC 쪽에서 본 주소), Port `55432`, 나머지는 위와 같음
+     - "Test Connection"으로 확인합니다. 화면 이름은 DBeaver 버전마다 조금 다를 수 있다고 적습니다.
+   - 저장한 비밀번호는 DBeaver 설정 폴더에 남으므로 공용 PC에서는 "Save password"를 끄라고 적습니다.
+7. **문제 해결 표 (증상 → 볼 곳):**
+   - `password authentication failed` → `.pgpass` 비밀번호와 비밀번호 파일이 다름, 또는 비밀번호를 바꾼 뒤 DB를 `--force-recreate` 하지 않음
+   - 비밀번호를 물음 → `.pgpass` 권한 600, 호스트 표기
+   - `definition of service "ifp_test" not found` → 서비스 파일 없음, 스크립트를 다시 돌림
+   - `IPONIC_DB_DSN이 없습니다` → `export` 줄
+   - 컨테이너가 바로 꺼짐 → `docker logs db-pg-1`. 비밀번호 파일 권한(644)과 폴더(700)
+   - 다른 PC DBeaver `Connection refused` → SSH 터널 설정
+
+- [ ] **Step 1: 문서 쓰기.** Task 1 · 2의 실제 명령 · 출력을 복사해 씁니다. 비밀번호 값은 예시로도 쓰지 않습니다(`<비밀번호>`).
+- [ ] **Step 2: 따라 해 보기.** 새 셸에서 문서 4절의 명령을 차례로 붙여 넣어 `1`이 나오는지 봅니다. 5절의 변경 순서도 한 번 해 보고, 끝나면 `setup_db`와 시험이 다시 통과하는지 확인합니다. DBeaver 화면 단계는 이 세션에서 확인할 수 없으므로, PR 설명에 "사용자 확인 필요"라고 적습니다.
+- [ ] **Step 3: 링크 · 안내판.** README · 개발 규칙 링크와 `CLAUDE.md` · `AGENTS.md`의 같은 줄을 넣습니다.
+- [ ] **Step 4: 커밋.** `git add design/db/DB_접속_안내.md design/db/README.md docs/개발_규칙.md CLAUDE.md AGENTS.md`, 메시지 `docs(db): DB 접속 안내 — .pgpass · 계정 준비 · 비밀번호 변경 · DBeaver (G 1단계)`
+
+### Task 5: gitleaks 설정과 커밋 전 검사 (G1)
 
 **Files:**
 - Create: `.gitleaks.toml` (`[extend] useDefault = true` + 규칙 하나: `postgres(ql)?://[^:/\s]+:[^@\s]+@` DSN 안 비밀번호)
@@ -167,7 +230,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
   - gitleaks가 없으면: 훅이 경고를 내고 0으로 끝나는 것만 확인하고, PR 설명에 "이력 검사는 사용자 설치 뒤"라고 적습니다.
 - [ ] **Step 3: 커밋.** 메시지 `chore(security): gitleaks 설정과 커밋 전 검사 훅 (G 1단계)`
 
-### Task 5: contract 1.2 (`ReportOrder.reason`, `OPERATOR_ABORT`)
+### Task 6: contract 1.2 (`ReportOrder.reason`, `OPERATOR_ABORT`)
 
 **Files:**
 - Modify: `interfaces/fleet_interfaces/srv/ReportOrder.srv` (응답)
@@ -206,7 +269,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
   - 통과해야 할 것: `test_contract.py`, `python scripts/check_interfaces.py --mode fake`
 - [ ] **Step 5: 커밋 (한 커밋, IR-90).** 메시지 `feat(interfaces): contract 1.2 — ReportOrder 응답 reason, FillBasket OPERATOR_ABORT`. 본문에 바꾼 인터페이스 이름 `/central/report_order(ReportOrder)` · `FillBasket`을 적습니다.
 
-### Task 6: central과 가짜 central이 거절 사유를 답함 (F-1)
+### Task 7: central과 가짜 central이 거절 사유를 답함 (F-1)
 
 **Files:**
 - Modify: `pc/central/central/central_node.py:76-100` (`_report`)
@@ -214,7 +277,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 - Test: `pc/central/test/test_central_node.py:270-291,119-149`, `sim/fake_robots/test/test_ros_central.py`
 
 **Interfaces:**
-- Consumes: Task 5의 `ReportOrder.Response.REASON_*`
+- Consumes: Task 6의 `ReportOrder.Response.REASON_*`
 
 - [ ] **Step 1: 시험 고치기.**
   - `test_submit_before_running_is_not_ready`: `ReportOrder` 답이 `(False, "NOT_READY")`
@@ -226,7 +289,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 - [ ] **Step 4: 통과 확인.** 같은 명령이 모두 통과해야 합니다.
 - [ ] **Step 5: 커밋.** 메시지 `feat(central): ReportOrder 거절에 사유 NOT_READY · ORDER_STATE (D-01)`
 
-### Task 7: fleet이 NOT_READY만 다시 보냄 (F-1)
+### Task 8: fleet이 NOT_READY만 다시 보냄 (F-1)
 
 **Files:**
 - Modify: `pc/fleet_manager/fleet_manager/report_queue.py:27-31,139-166`
@@ -236,7 +299,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 - Test: `pc/fleet_manager/test/test_report_queue.py`, `test_report_flush.py`, `test_adapters.py:354`
 
 **Interfaces:**
-- Consumes: Task 5 · 6
+- Consumes: Task 6 · 7
 - Produces:
   - `ReportQueue.answer(key: int, now: float, accepted: bool | None, epoch: int = 0, reason: str = "") -> ReportOrderCmd | None`
   - `report_queue.NOT_READY = "NOT_READY"` (값만. ROS를 import하지 않는 원칙)
@@ -277,7 +340,7 @@ def test_unknown_service_stops(tmp_path, monkeypatch):
 - [ ] **Step 4: 통과 확인.** `python -m pytest pc/fleet_manager/test -q`가 Task 0 기준 + 새 시험으로 모두 통과해야 합니다.
 - [ ] **Step 5: 커밋.** 메시지 `feat(fleet): central이 ReportOrder를 NOT_READY로 거절하면 다시 보냄, 그 밖의 거절은 지금처럼 ERROR (D-01)`
 
-### Task 8: 전체 확인과 PR 준비
+### Task 9: 전체 확인과 PR 준비
 
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-01-sprint5-db-guard-contract12-design.md` (상태 "구현됨", 구현 중 바뀐 점이 있으면 한 줄)
