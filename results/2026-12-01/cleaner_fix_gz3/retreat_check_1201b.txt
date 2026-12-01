@@ -1,0 +1,221 @@
+== 1_on retreat path [(1.89, 0.252), (1.894, 0.212), (1.894, 0.086), (1.568, 0.086), (1.488, 0.138)] leg 12.9s
+t   0.0 truth (1.875,0.271, 117.9) gap   34.5E dev_truth  -24.2 amcl-truth ( 16.5,-14.7) dev_amcl    4.4 v nan w nan
+t   0.4 truth (1.882,0.256, 110.4) gap   33.8E dev_truth   -8.9 amcl-truth (  5.2,  4.4) dev_amcl   -8.5 v -0.050 w -0.378
+t   0.7 truth (1.887,0.238, 103.1) gap   31.6E dev_truth   -4.3 amcl-truth (  1.0, 20.7) dev_amcl   -7.4 v -0.050 w -0.348
+t   1.1 truth (1.890,0.221,  96.1) gap   31.0E dev_truth   -3.0 amcl-truth (  3.0, 30.4) dev_amcl    2.9 v -0.050 w -0.308
+t   1.5 truth (1.891,0.203,  90.9) gap   32.2E dev_truth   -2.7 amcl-truth (  8.1, 44.6) dev_amcl    8.7 v -0.050 w -0.182
+t   1.8 truth (1.891,0.185,  87.8) gap   31.9E dev_truth   -2.9 amcl-truth ( 10.6, 35.0) dev_amcl    8.3 v -0.050 w -0.137
+t   2.2 truth (1.890,0.167,  84.6) gap   31.6E dev_truth   -4.1 amcl-truth ( 12.4, 25.7) dev_amcl    8.3 v -0.050 w -0.156
+t   2.6 truth (1.888,0.149,  81.3) gap   32.5E dev_truth   -6.2 amcl-truth ( 13.0, 18.3) dev_amcl    6.7 v -0.050 w -0.192
+t   2.9 truth (1.884,0.131,  73.3) gap   34.1E dev_truth   -7.0 amcl-truth ( 14.4, 15.4) dev_amcl    4.5 v -0.050 w -0.475
+t   3.3 truth (1.877,0.114,  62.1) gap   30.0S dev_truth   -5.1 amcl-truth ( 21.2, 32.1) dev_amcl    4.6 v -0.050 w -0.569
+t   3.6 truth (1.867,0.099,  50.0) gap   17.4S dev_truth   -1.4 amcl-truth ( 27.1, 21.0) dev_amcl    6.8 v -0.050 w -0.578
+t   4.0 truth (1.854,0.087,  38.3) gap    9.8S dev_truth    3.7 amcl-truth ( 28.8,  6.4) dev_amcl   13.7 v -0.050 w -0.470
+t   4.4 truth (1.840,0.077,  30.2) gap    4.7S dev_truth   10.0 amcl-truth ( 40.1, 11.2) dev_amcl   15.3 v -0.050 w -0.384
+t   4.7 truth (1.823,0.069,  21.6) gap    3.6S dev_truth   17.2 amcl-truth ( 45.8,  6.8) dev_amcl   19.8 v -0.050 w -0.419
+t   5.1 truth (1.806,0.063,  13.0) gap    2.3S dev_truth   22.6 amcl-truth ( 52.2,  1.1) dev_amcl   25.9 v -0.050 w -0.404
+t   5.4 truth (1.789,0.061,   5.9) gap    1.8S dev_truth   25.5 amcl-truth ( 63.3,  0.7) dev_amcl   27.5 v -0.050 w -0.295
+t   5.8 truth (1.771,0.060,   0.2) gap    3.4S dev_truth   26.5 amcl-truth ( 72.1, -8.5) dev_amcl   35.8 v -0.050 w -0.276
+t   6.2 truth (1.753,0.060,  -4.5) gap    2.1S dev_truth   25.8 amcl-truth ( 86.5,-11.5) dev_amcl   37.8 v -0.050 w -0.185
+t   6.5 truth (1.735,0.062,  -7.8) gap    2.8S dev_truth   23.8 amcl-truth ( 77.9,-13.4) dev_amcl   37.2 v -0.050 w -0.141
+t   6.9 truth (1.717,0.065, -10.7) gap    4.7S dev_truth   20.9 amcl-truth ( 69.6,-14.2) dev_amcl   35.2 v -0.050 w -0.138
+t   7.3 truth (1.699,0.069, -13.1) gap    7.7S dev_truth   17.2 amcl-truth ( 59.6,-14.7) dev_amcl   31.9 v -0.050 w -0.093
+t   7.6 truth (1.682,0.073, -14.3) gap   11.7S dev_truth   12.9 amcl-truth ( 77.1,-19.0) dev_amcl   31.9 v -0.050 w -0.024
+t   8.0 truth (1.664,0.078, -14.4) gap   16.1S dev_truth    8.4 amcl-truth ( 94.6,-23.5) dev_amcl   31.9 v -0.050 w 0.025
+t   8.3 truth (1.647,0.082, -13.4) gap   20.7S dev_truth    4.1 amcl-truth ( 52.9,-18.1) dev_amcl   22.1 v -0.050 w 0.061
+t   8.7 truth (1.629,0.086, -12.1) gap   25.1S dev_truth    0.1 amcl-truth ( 70.5,-22.0) dev_amcl   22.1 v -0.050 w 0.065
+t   9.1 truth (1.612,0.089, -11.0) gap   29.0S dev_truth   -3.5 amcl-truth ( 88.1,-25.6) dev_amcl   22.1 v -0.050 w 0.037
+t   9.4 truth (1.594,0.093, -11.9) gap   32.2S dev_truth   -6.8 amcl-truth ( 65.4,-18.1) dev_amcl   11.1 v -0.050 w -0.082
+t   9.8 truth (1.577,0.097, -13.8) gap   35.7S dev_truth   -8.5 amcl-truth ( 82.9,-22.1) dev_amcl   11.1 v -0.050 w -0.112
+t  10.1 truth (1.559,0.102, -16.0) gap   39.8S dev_truth   -7.3 amcl-truth ( 43.6,-19.5) dev_amcl    3.9 v -0.050 w -0.085
+t  10.5 truth (1.542,0.107, -18.0) gap   44.7S dev_truth   -3.5 amcl-truth ( 30.2,-17.8) dev_amcl    0.2 v -0.050 w -0.102
+t  10.9 truth (1.525,0.113, -20.3) gap   50.2S dev_truth    0.7 amcl-truth ( 47.2,-23.6) dev_amcl    0.2 v -0.050 w -0.270
+t  11.2 truth (1.508,0.120, -25.8) gap   56.7S dev_truth    3.8 amcl-truth ( 39.4,-27.5) dev_amcl    6.1 v -0.050 w -0.276
+t  11.6 truth (1.492,0.128, -31.6) gap   65.4S dev_truth    5.1 amcl-truth ( 51.9,-35.9) dev_amcl    7.7 v -0.050 w -0.285
+t  12.0 truth (1.478,0.138, -36.3) gap   76.1S dev_truth   10.0 amcl-truth ( 59.9,-47.6) dev_amcl   12.4 v -0.050 w -0.000
+t  12.3 truth (1.463,0.149, -36.3) gap   86.8S dev_truth   27.1 amcl-truth ( 74.4,-58.3) dev_amcl   12.4 v -0.050 w -0.000
+t  12.7 truth (1.449,0.160, -36.3) gap   97.5S dev_truth   44.9 amcl-truth ( 88.9,-69.0) dev_amcl   12.4 v -0.050 w -0.000
+t   5.3 truth (1.794,0.061,   7.8) gap    1.7S dev_truth   24.8 amcl-truth ( 61.6,  1.1) dev_amcl   27.3 v -0.050 w -0.320 <worst
+== 2_off retreat path [(1.893, 0.257), (1.894, 0.212), (1.894, 0.086), (1.568, 0.086), (1.488, 0.138)] leg 12.1s
+t   0.0 truth (1.875,0.270, 115.7) gap   36.2E dev_truth  -22.5 amcl-truth ( 19.1, -8.1) dev_amcl    5.2 v -0.050 w -0.431
+t   0.4 truth (1.881,0.253, 105.3) gap   37.1E dev_truth  -12.2 amcl-truth ( 12.4,  5.3) dev_amcl    1.7 v -0.050 w -0.310
+t   0.8 truth (1.885,0.236,  99.5) gap   34.9E dev_truth   -8.6 amcl-truth (  5.3, 30.9) dev_amcl  -10.1 v -0.050 w -0.275
+t   1.1 truth (1.887,0.218,  93.6) gap   35.2E dev_truth   -6.8 amcl-truth (  5.6, 45.4) dev_amcl   -6.3 v -0.050 w -0.240
+t   1.5 truth (1.887,0.200,  89.2) gap   36.1E dev_truth   -6.5 amcl-truth (  5.7, 67.6) dev_amcl   10.5 v -0.050 w -0.126
+t   1.8 truth (1.887,0.182,  87.6) gap   35.9E dev_truth   -7.1 amcl-truth (  7.5, 58.5) dev_amcl    0.9 v -0.050 w -0.045
+t   2.2 truth (1.886,0.164,  86.5) gap   36.3E dev_truth   -8.0 amcl-truth (  8.5, 76.4) dev_amcl    0.9 v -0.050 w -0.025
+t   2.6 truth (1.885,0.146,  85.2) gap   37.0E dev_truth   -8.9 amcl-truth (  9.7, 38.3) dev_amcl    0.5 v -0.050 w -0.245
+t   2.9 truth (1.882,0.128,  79.0) gap   37.1E dev_truth   -7.3 amcl-truth ( 10.4, 35.5) dev_amcl   -1.2 v -0.050 w -0.377
+t   3.3 truth (1.878,0.111,  70.2) gap   26.8S dev_truth   -2.4 amcl-truth ( 19.1, 52.9) dev_amcl    2.8 v -0.050 w -0.479
+t   3.7 truth (1.870,0.095,  58.8) gap   10.4S dev_truth    4.2 amcl-truth ( 26.5, 60.3) dev_amcl    2.6 v -0.050 w -0.581
+t   4.0 truth (1.859,0.080,  46.8) gap   -0.6S dev_truth   11.7 amcl-truth ( 32.8, 21.2) dev_amcl   14.7 v -0.050 w -0.518
+t   4.4 truth (1.846,0.075,  37.9) gap   -1.8S dev_truth   12.8 amcl-truth ( 43.1, 11.8) dev_amcl   22.4 v -0.050 w -0.333
+t   4.7 truth (1.831,0.070,  30.7) gap   -2.0S dev_truth   15.7 amcl-truth ( 55.1,  9.6) dev_amcl   25.6 v -0.050 w -0.548
+t   5.1 truth (1.815,0.063,  18.9) gap    0.1S dev_truth   23.2 amcl-truth ( 54.2, -1.0) dev_amcl   32.3 v -0.050 w -0.568
+t   5.5 truth (1.797,0.059,   8.5) gap   -1.1S dev_truth   27.4 amcl-truth ( 53.7, -6.5) dev_amcl   36.1 v -0.050 w -0.425
+t   5.8 truth (1.779,0.057,   1.0) gap    0.7S dev_truth   28.8 amcl-truth ( 67.7, -7.9) dev_amcl   38.0 v -0.050 w -0.274
+t   6.2 truth (1.761,0.058,  -4.8) gap   -0.5S dev_truth   28.2 amcl-truth ( 71.8,-13.2) dev_amcl   41.5 v -0.050 w -0.297
+t   6.5 truth (1.743,0.060, -10.1) gap   -0.1S dev_truth   25.8 amcl-truth ( 90.4,-17.4) dev_amcl   43.3 v -0.050 w -0.196
+t   6.9 truth (1.726,0.064, -13.2) gap    2.7S dev_truth   22.2 amcl-truth ( 84.7,-20.4) dev_amcl   42.5 v -0.050 w -0.118
+t   7.3 truth (1.708,0.068, -15.1) gap    6.6S dev_truth   17.8 amcl-truth ( 74.0,-20.7) dev_amcl   38.5 v -0.050 w -0.070
+t   7.7 truth (1.691,0.073, -16.2) gap   11.3S dev_truth   12.9 amcl-truth ( 91.3,-25.6) dev_amcl   38.5 v -0.050 w -0.034
+t   8.0 truth (1.674,0.078, -16.4) gap   16.3S dev_truth    7.8 amcl-truth (108.6,-30.6) dev_amcl   38.5 v -0.050 w 0.019
+t   8.4 truth (1.656,0.083, -15.6) gap   21.4S dev_truth    2.8 amcl-truth ( 74.5,-21.1) dev_amcl   24.0 v -0.050 w 0.055
+t   8.8 truth (1.639,0.088, -14.2) gap   26.4S dev_truth   -1.8 amcl-truth ( 91.9,-25.8) dev_amcl   24.0 v -0.050 w 0.080
+t   9.1 truth (1.621,0.092, -12.5) gap   31.0S dev_truth   -6.0 amcl-truth ( 64.2,-19.9) dev_amcl   14.0 v -0.050 w 0.081
+t   9.5 truth (1.604,0.096, -11.0) gap   35.1S dev_truth   -9.6 amcl-truth ( 81.9,-23.6) dev_amcl   14.0 v -0.050 w 0.056
+t   9.8 truth (1.586,0.099, -10.4) gap   38.6S dev_truth  -12.1 amcl-truth ( 99.6,-26.9) dev_amcl   14.0 v -0.050 w 0.009
+t  10.2 truth (1.568,0.102, -11.4) gap   41.6S dev_truth  -11.3 amcl-truth ( 52.7,-17.8) dev_amcl    1.5 v -0.050 w -0.094
+t  10.6 truth (1.551,0.106, -13.7) gap   44.9S dev_truth   -7.5 amcl-truth ( 70.3,-21.7) dev_amcl    1.5 v -0.050 w -0.125
+t  10.9 truth (1.533,0.111, -16.6) gap   48.9S dev_truth   -2.3 amcl-truth ( 53.6,-16.7) dev_amcl   -7.5 v -0.050 w -0.217
+t  11.3 truth (1.516,0.117, -21.1) gap   54.0S dev_truth    2.1 amcl-truth ( 41.2,-15.9) dev_amcl   -5.8 v -0.050 w -0.217
+t  11.6 truth (1.500,0.124, -25.2) gap   60.7S dev_truth    5.0 amcl-truth ( 28.2,-11.0) dev_amcl   -0.9 v -0.050 w -0.124
+t  12.0 truth (1.484,0.132, -28.0) gap   68.7S dev_truth    7.0 amcl-truth ( 44.3,-19.0) dev_amcl   -0.9 v -0.050 w -0.353
+t   4.8 truth (1.828,0.069,  28.4) gap   -2.1S dev_truth   17.4 amcl-truth ( 59.6,  9.5) dev_amcl   27.8 v -0.050 w -0.557 <worst
+== 3_off retreat path [(1.898, 0.255), (1.894, 0.212), (1.894, 0.086), (1.568, 0.086), (1.488, 0.138)] leg 12.1s
+t   0.0 truth (1.881,0.267, 114.3) gap   31.3E dev_truth  -20.5 amcl-truth ( 15.7, -8.9) dev_amcl   -3.1 v -0.050 w -0.454
+t   0.4 truth (1.887,0.250, 105.1) gap   31.3E dev_truth  -10.3 amcl-truth (  8.3,  8.3) dev_amcl   -4.1 v -0.050 w -0.359
+t   0.8 truth (1.891,0.232,  98.2) gap   29.8E dev_truth   -5.1 amcl-truth (  4.6, 29.4) dev_amcl   -7.3 v -0.050 w -0.318
+t   1.1 truth (1.892,0.214,  92.2) gap   30.6E dev_truth   -1.9 amcl-truth (  7.3, 45.1) dev_amcl    4.9 v -0.050 w -0.271
+t   1.5 truth (1.892,0.196,  87.6) gap   30.6E dev_truth   -1.8 amcl-truth ( 10.6, 57.3) dev_amcl    5.0 v -0.050 w -0.149
+t   1.8 truth (1.891,0.178,  85.1) gap   30.7E dev_truth   -3.0 amcl-truth ( 13.1, 53.5) dev_amcl    8.3 v -0.050 w -0.102
+t   2.2 truth (1.889,0.161,  83.0) gap   31.7E dev_truth   -4.8 amcl-truth ( 13.5, 40.4) dev_amcl    8.7 v -0.050 w -0.127
+t   2.6 truth (1.887,0.143,  79.2) gap   33.1E dev_truth   -7.0 amcl-truth ( 12.8, 26.2) dev_amcl    5.3 v -0.050 w -0.296
+t   2.9 truth (1.882,0.125,  72.1) gap   35.7E dev_truth   -6.4 amcl-truth ( 18.0, 44.2) dev_amcl    6.1 v -0.050 w -0.426
+t   3.3 truth (1.875,0.109,  61.9) gap   24.2S dev_truth   -2.9 amcl-truth ( 27.3, 52.6) dev_amcl    8.5 v -0.050 w -0.518
+t   3.6 truth (1.865,0.094,  50.8) gap   11.3S dev_truth    2.5 amcl-truth ( 34.1, 29.4) dev_amcl   10.5 v -0.050 w -0.542
+t   4.0 truth (1.853,0.081,  41.8) gap    1.9S dev_truth    8.9 amcl-truth ( 40.9, 19.1) dev_amcl   17.0 v -0.050 w -0.364
+t   4.4 truth (1.839,0.073,  34.7) gap   -1.9S dev_truth   13.6 amcl-truth ( 46.8, 12.8) dev_amcl   20.8 v -0.050 w -0.414
+t   4.7 truth (1.823,0.066,  24.6) gap   -2.0S dev_truth   20.3 amcl-truth ( 60.0, 16.8) dev_amcl   21.7 v -0.050 w -0.547
+t   5.1 truth (1.806,0.060,  14.2) gap   -1.6S dev_truth   26.2 amcl-truth ( 59.4,  3.6) dev_amcl   29.6 v -0.050 w -0.436
+t   5.4 truth (1.788,0.057,   6.0) gap   -2.1S dev_truth   29.4 amcl-truth ( 75.5,  0.4) dev_amcl   34.8 v -0.050 w -0.352
+t   5.8 truth (1.770,0.056,  -0.2) gap   -0.4S dev_truth   30.3 amcl-truth ( 80.8, -7.2) dev_amcl   39.7 v -0.050 w -0.296
+t   6.2 truth (1.752,0.057,  -5.9) gap   -2.0S dev_truth   29.3 amcl-truth ( 87.6,-14.1) dev_amcl   43.9 v -0.050 w -0.228
+t   6.5 truth (1.735,0.059,  -9.7) gap   -0.9S dev_truth   26.8 amcl-truth ( 80.4,-17.9) dev_amcl   44.8 v -0.050 w -0.181
+t   6.9 truth (1.717,0.063, -13.0) gap    1.6S dev_truth   23.3 amcl-truth ( 76.8,-18.4) dev_amcl   41.7 v -0.050 w -0.137
+t   7.2 truth (1.700,0.067, -15.4) gap    5.5S dev_truth   18.8 amcl-truth ( 61.8,-19.1) dev_amcl   38.0 v -0.050 w -0.094
+t   7.6 truth (1.682,0.072, -17.1) gap   10.2S dev_truth   13.8 amcl-truth ( 79.1,-24.2) dev_amcl   38.0 v -0.050 w -0.059
+t   8.0 truth (1.665,0.078, -17.4) gap   15.5S dev_truth    8.4 amcl-truth ( 57.2,-22.2) dev_amcl   30.6 v -0.050 w 0.013
+t   8.3 truth (1.648,0.083, -16.5) gap   20.9S dev_truth    3.1 amcl-truth ( 74.4,-27.5) dev_amcl   30.6 v -0.050 w 0.065
+t   8.7 truth (1.631,0.088, -15.0) gap   26.2S dev_truth   -1.8 amcl-truth ( 91.7,-32.4) dev_amcl   30.6 v -0.050 w 0.078
+t   9.0 truth (1.613,0.092, -13.7) gap   30.9S dev_truth   -6.2 amcl-truth ( 51.3,-18.4) dev_amcl   12.2 v -0.050 w 0.048
+t   9.4 truth (1.596,0.096, -13.2) gap   35.2S dev_truth  -10.3 amcl-truth ( 68.8,-22.5) dev_amcl   12.2 v -0.050 w -0.005
+t   9.8 truth (1.578,0.101, -13.9) gap   39.2S dev_truth  -12.4 amcl-truth ( 86.3,-26.7) dev_amcl   12.2 v -0.050 w -0.077
+t  10.1 truth (1.561,0.105, -16.0) gap   43.4S dev_truth  -11.2 amcl-truth ( 45.9,-20.1) dev_amcl    0.9 v -0.050 w -0.114
+t  10.5 truth (1.543,0.111, -18.4) gap   48.2S dev_truth   -7.4 amcl-truth ( 38.0,-16.7) dev_amcl   -6.4 v -0.050 w -0.123
+t  10.8 truth (1.527,0.117, -20.9) gap   53.9S dev_truth   -3.4 amcl-truth ( 54.9,-22.7) dev_amcl   -6.4 v -0.050 w -0.132
+t  11.2 truth (1.510,0.123, -24.3) gap   60.5S dev_truth   -0.2 amcl-truth ( 43.8,-20.5) dev_amcl   -6.2 v -0.050 w -0.169
+t  11.6 truth (1.494,0.131, -26.9) gap   68.2S dev_truth    2.0 amcl-truth ( 47.3,-22.8) dev_amcl   -4.3 v -0.050 w -0.084
+t  11.9 truth (1.478,0.140, -28.5) gap   76.6S dev_truth   10.0 amcl-truth ( 40.6,-22.8) dev_amcl    0.8 v -0.050 w -0.000
+t   5.3 truth (1.796,0.058,   9.1) gap   -2.3S dev_truth   28.4 amcl-truth ( 67.5,  2.6) dev_amcl   31.6 v -0.050 w -0.391 <worst
+== 4_on retreat path [(1.895, 0.237), (1.894, 0.212), (1.894, 0.086), (1.568, 0.086), (1.488, 0.138)] leg 13.0s
+t   0.0 truth (1.882,0.266, 118.6) gap   27.6E dev_truth  -31.6 amcl-truth ( 14.7,-24.8) dev_amcl    4.0 v -0.050 w -0.415
+t   0.4 truth (1.890,0.251, 119.1) gap   18.4E dev_truth  -14.1 amcl-truth ( -1.7,  8.3) dev_amcl  -22.6 v -0.050 w -0.539
+t   0.7 truth (1.898,0.234, 109.0) gap   19.4E dev_truth    2.9 amcl-truth (  1.2,  3.8) dev_amcl    4.0 v -0.050 w -0.488
+t   1.1 truth (1.902,0.217,  99.5) gap   17.8E dev_truth    8.0 amcl-truth ( -4.5, 23.3) dev_amcl    4.0 v -0.050 w -0.447
+t   1.5 truth (1.904,0.199,  91.8) gap   19.1E dev_truth   10.0 amcl-truth ( -0.8, 38.4) dev_amcl    8.2 v -0.050 w -0.360
+t   1.8 truth (1.903,0.181,  84.4) gap   18.1E dev_truth    9.4 amcl-truth (  5.0, 47.4) dev_amcl   13.6 v -0.050 w -0.336
+t   2.2 truth (1.901,0.163,  79.0) gap   18.8E dev_truth    6.7 amcl-truth (  8.3, 63.2) dev_amcl   14.4 v -0.050 w -0.268
+t   2.5 truth (1.897,0.146,  74.8) gap   21.7E dev_truth    2.9 amcl-truth (  8.3, 29.4) dev_amcl   10.9 v -0.050 w -0.192
+t   2.9 truth (1.891,0.129,  70.6) gap   26.3E dev_truth    0.8 amcl-truth (  9.8, 22.1) dev_amcl    7.1 v -0.050 w -0.180
+t   3.3 truth (1.885,0.112,  65.2) gap   27.3S dev_truth    2.5 amcl-truth ( 12.2, 18.5) dev_amcl    5.7 v -0.050 w -0.440
+t   3.6 truth (1.876,0.096,  54.9) gap   12.7S dev_truth    6.6 amcl-truth ( 20.8, 33.1) dev_amcl    5.7 v -0.050 w -0.566
+t   4.0 truth (1.864,0.082,  42.8) gap    3.4S dev_truth   11.4 amcl-truth ( 23.2, 20.7) dev_amcl    9.9 v -0.050 w -0.586
+t   4.3 truth (1.850,0.072,  31.0) gap   -1.0S dev_truth   16.9 amcl-truth ( 24.1,  8.8) dev_amcl   18.2 v -0.050 w -0.444
+t   4.7 truth (1.834,0.064,  22.4) gap   -2.2S dev_truth   22.5 amcl-truth ( 40.0, 17.2) dev_amcl   17.7 v -0.050 w -0.413
+t   5.1 truth (1.817,0.058,  14.1) gap   -3.3S dev_truth   28.0 amcl-truth ( 46.2, 14.5) dev_amcl   20.1 v -0.050 w -0.392
+t   5.4 truth (1.799,0.055,   6.1) gap   -3.9S dev_truth   31.1 amcl-truth ( 45.6,  1.4) dev_amcl   30.7 v -0.050 w -0.338
+t   5.8 truth (1.781,0.054,   0.7) gap   -2.5S dev_truth   32.1 amcl-truth ( 57.5, -7.8) dev_amcl   40.4 v -0.050 w -0.208
+t   6.1 truth (1.763,0.054,  -3.3) gap   -3.3S dev_truth   31.7 amcl-truth ( 49.7,-12.7) dev_amcl   44.4 v -0.050 w -0.214
+t   6.5 truth (1.745,0.056,  -7.3) gap   -3.3S dev_truth   30.0 amcl-truth ( 48.2,-13.5) dev_amcl   43.5 v -0.050 w -0.186
+t   6.9 truth (1.727,0.059, -10.7) gap   -1.6S dev_truth   27.2 amcl-truth ( 43.2,-15.8) dev_amcl   43.0 v -0.050 w -0.140
+t   7.2 truth (1.710,0.063, -13.1) gap    1.4S dev_truth   23.5 amcl-truth ( 36.2,-15.4) dev_amcl   38.9 v -0.050 w -0.086
+t   7.6 truth (1.692,0.067, -14.3) gap    5.4S dev_truth   19.2 amcl-truth ( 53.7,-19.7) dev_amcl   38.9 v -0.050 w -0.034
+t   7.9 truth (1.675,0.071, -14.5) gap    9.8S dev_truth   14.7 amcl-truth ( 33.1,-14.6) dev_amcl   29.3 v -0.050 w 0.017
+t   8.3 truth (1.657,0.076, -13.7) gap   14.4S dev_truth   10.3 amcl-truth ( 50.5,-19.0) dev_amcl   29.3 v -0.050 w 0.050
+t   8.7 truth (1.640,0.080, -12.7) gap   18.8S dev_truth    6.2 amcl-truth ( 68.1,-23.1) dev_amcl   29.3 v -0.050 w 0.046
+t   9.0 truth (1.622,0.084, -12.3) gap   22.8S dev_truth    2.3 amcl-truth ( 40.6,-12.5) dev_amcl   14.8 v -0.050 w -0.002
+t   9.4 truth (1.604,0.088, -12.8) gap   26.5S dev_truth   -1.6 amcl-truth ( 58.2,-16.3) dev_amcl   14.8 v -0.050 w -0.048
+t   9.7 truth (1.587,0.092, -14.1) gap   30.3S dev_truth   -5.1 amcl-truth ( 75.7,-20.5) dev_amcl   14.8 v -0.050 w -0.080
+t  10.1 truth (1.570,0.096, -16.0) gap   34.5S dev_truth   -6.1 amcl-truth ( 39.7,-11.6) dev_amcl    1.2 v -0.050 w -0.103
+t  10.5 truth (1.552,0.102, -18.2) gap   39.4S dev_truth   -4.4 amcl-truth ( 38.1,-15.4) dev_amcl    0.1 v -0.050 w -0.111
+t  10.8 truth (1.535,0.108, -20.5) gap   45.0S dev_truth   -0.6 amcl-truth ( 55.1,-21.4) dev_amcl    0.1 v -0.050 w -0.098
+t  11.2 truth (1.519,0.114, -21.5) gap   51.3S dev_truth    3.0 amcl-truth ( 41.9,-17.4) dev_amcl   -3.4 v -0.050 w -0.040
+t  11.5 truth (1.502,0.121, -24.3) gap   57.9S dev_truth    6.2 amcl-truth ( 58.5,-24.2) dev_amcl   -3.4 v -0.050 w -0.299
+t  11.9 truth (1.486,0.129, -30.6) gap   66.2S dev_truth    7.9 amcl-truth ( 42.3,-21.0) dev_amcl    2.8 v -0.050 w -0.386
+t  12.3 truth (1.471,0.139, -34.7) gap   76.5S dev_truth   16.7 amcl-truth ( 61.4,-31.5) dev_amcl    1.0 v -0.050 w -0.000
+t  12.6 truth (1.456,0.149, -34.7) gap   86.8S dev_truth   33.5 amcl-truth ( 76.2,-41.7) dev_amcl    1.0 v 0.050 w 0.000
+t  13.0 truth (1.452,0.152, -34.7) gap   89.8S dev_truth   38.8 amcl-truth ( 80.6,-44.8) dev_amcl    1.0 v 0.000 w 0.000
+t   5.3 truth (1.804,0.056,   8.4) gap   -4.1S dev_truth   30.4 amcl-truth ( 47.9,  7.7) dev_amcl   25.5 v -0.050 w -0.386 <worst
+== 5_on retreat path [(1.899, 0.247), (1.894, 0.212), (1.894, 0.086), (1.568, 0.086), (1.488, 0.138)] leg 12.5s
+t   0.0 truth (1.880,0.259, 120.2) gap   27.7E dev_truth  -21.9 amcl-truth ( 18.0,  0.4) dev_amcl  -12.5 v -0.050 w -0.523
+t   0.4 truth (1.890,0.244, 121.3) gap   17.4E dev_truth   -8.3 amcl-truth (  6.0, 18.6) dev_amcl  -15.7 v -0.050 w -0.642
+t   0.8 truth (1.898,0.228, 110.1) gap   18.4E dev_truth    1.7 amcl-truth ( 10.0, 11.2) dev_amcl   10.2 v -0.050 w -0.589
+t   1.2 truth (1.902,0.211,  98.7) gap   18.0E dev_truth    8.1 amcl-truth ( 10.4, 21.3) dev_amcl   15.9 v -0.050 w -0.521
+t   1.5 truth (1.904,0.193,  90.1) gap   20.4E dev_truth    9.5 amcl-truth ( 13.2, 34.1) dev_amcl   20.7 v -0.050 w -0.404
+t   1.9 truth (1.902,0.175,  82.4) gap   18.3E dev_truth    8.3 amcl-truth ( 15.9, 42.5) dev_amcl   23.4 v -0.050 w -0.327
+t   2.2 truth (1.899,0.157,  75.7) gap   19.6E dev_truth    4.9 amcl-truth ( 21.9, 62.9) dev_amcl   25.7 v -0.050 w -0.339
+t   2.6 truth (1.894,0.140,  69.5) gap   23.9E dev_truth    0.2 amcl-truth ( 30.0, 79.8) dev_amcl   28.3 v -0.050 w -0.255
+t   3.0 truth (1.887,0.123,  64.6) gap   30.5E dev_truth   -1.6 amcl-truth ( 38.9, 89.7) dev_amcl   31.0 v -0.050 w -0.258
+t   3.3 truth (1.878,0.107,  61.2) gap   22.8S dev_truth    0.3 amcl-truth ( 30.9, 44.5) dev_amcl   15.2 v -0.050 w -0.088
+t   3.7 truth (1.869,0.092,  58.9) gap    7.4S dev_truth    6.2 amcl-truth ( 39.9, 60.2) dev_amcl   15.2 v -0.050 w -0.151
+t   4.0 truth (1.860,0.081,  53.9) gap   -2.0S dev_truth   10.9 amcl-truth ( 34.6, 33.2) dev_amcl    9.2 v -0.050 w -0.458
+t   4.4 truth (1.848,0.078,  43.0) gap   -1.6S dev_truth   10.6 amcl-truth ( 32.6,  1.5) dev_amcl   22.7 v -0.050 w -0.585
+t   4.8 truth (1.833,0.071,  31.4) gap   -2.1S dev_truth   15.4 amcl-truth ( 43.2, -2.9) dev_amcl   30.3 v -0.050 w -0.632
+t   5.1 truth (1.817,0.063,  18.8) gap    0.5S dev_truth   22.9 amcl-truth ( 48.2, -8.4) dev_amcl   37.5 v -0.050 w -0.597
+t   5.5 truth (1.800,0.059,   7.8) gap   -0.3S dev_truth   26.9 amcl-truth ( 48.3,-14.3) dev_amcl   42.7 v -0.050 w -0.479
+t   5.8 truth (1.782,0.058,  -1.2) gap    1.5S dev_truth   27.9 amcl-truth ( 69.0,-12.1) dev_amcl   42.0 v -0.050 w -0.353
+t   6.2 truth (1.764,0.059,  -7.7) gap    0.1S dev_truth   26.5 amcl-truth ( 83.3,-15.7) dev_amcl   43.5 v -0.050 w -0.274
+t   6.6 truth (1.746,0.063, -12.8) gap    1.7S dev_truth   23.3 amcl-truth ( 94.2,-23.2) dev_amcl   47.1 v -0.050 w -0.208
+t   7.1 truth (1.729,0.067, -15.7) gap    5.4S dev_truth   18.8 amcl-truth ( 83.8,-26.1) dev_amcl   45.0 v -0.050 w -0.095
+t   7.4 truth (1.711,0.072, -16.9) gap   10.2S dev_truth   13.7 amcl-truth (101.1,-31.2) dev_amcl   45.0 v -0.050 w -0.051
+t   7.8 truth (1.694,0.078, -17.7) gap   15.5S dev_truth    8.4 amcl-truth ( 68.9,-23.8) dev_amcl   32.2 v -0.050 w -0.019
+t   8.2 truth (1.677,0.083, -17.6) gap   20.9S dev_truth    2.9 amcl-truth ( 86.1,-29.3) dev_amcl   32.2 v -0.050 w 0.029
+t   8.5 truth (1.660,0.088, -16.6) gap   26.5S dev_truth   -2.4 amcl-truth (103.3,-34.6) dev_amcl   32.2 v -0.050 w 0.066
+t   8.9 truth (1.642,0.093, -14.8) gap   31.8S dev_truth   -7.3 amcl-truth ( 57.5,-23.2) dev_amcl   15.9 v -0.050 w 0.105
+t   9.2 truth (1.625,0.098, -12.7) gap   36.6S dev_truth  -11.6 amcl-truth ( 74.9,-27.5) dev_amcl   15.9 v -0.050 w 0.108
+t   9.6 truth (1.607,0.101, -10.7) gap   40.8S dev_truth  -15.2 amcl-truth ( 57.9,-24.2) dev_amcl    9.0 v -0.050 w 0.080
+t  10.0 truth (1.590,0.104, -10.1) gap   44.2S dev_truth  -18.0 amcl-truth ( 75.6,-27.4) dev_amcl    9.0 v -0.050 w -0.047
+t  10.3 truth (1.572,0.108, -11.6) gap   47.1S dev_truth  -17.7 amcl-truth ( 93.3,-30.7) dev_amcl    9.0 v -0.050 w -0.112
+t  10.7 truth (1.554,0.112, -14.2) gap   50.3S dev_truth  -14.2 amcl-truth ( 44.7,-26.4) dev_amcl    0.7 v -0.050 w -0.136
+t  11.1 truth (1.537,0.117, -17.0) gap   54.5S dev_truth   -9.1 amcl-truth ( 43.0,-25.6) dev_amcl   -3.4 v -0.050 w -0.142
+t  11.4 truth (1.520,0.122, -20.0) gap   59.7S dev_truth   -4.7 amcl-truth ( 28.3,-24.1) dev_amcl    0.6 v -0.050 w -0.224
+t  11.8 truth (1.503,0.129, -25.1) gap   66.1S dev_truth   -1.5 amcl-truth ( 35.5,-27.1) dev_amcl    2.2 v -0.050 w -0.251
+t  12.1 truth (1.487,0.137, -29.9) gap   74.4S dev_truth    0.2 amcl-truth ( 32.6,-27.2) dev_amcl    5.5 v -0.050 w -0.230
+t   3.9 truth (1.863,0.082,  56.3) gap   -2.1S dev_truth   11.6 amcl-truth ( 31.5, 32.7) dev_amcl    9.2 v -0.050 w -0.369 <worst
+== 6_off retreat path [(1.899, 0.253), (1.894, 0.212), (1.894, 0.086), (1.568, 0.086), (1.488, 0.138)] leg 12.2s
+t   0.0 truth (1.884,0.264, 113.9) gap   29.1E dev_truth  -18.6 amcl-truth ( 20.2,-12.1) dev_amcl    5.1 v -0.050 w -0.454
+t   0.4 truth (1.890,0.247, 105.3) gap   28.7E dev_truth   -8.5 amcl-truth ( 12.7,  9.9) dev_amcl    4.9 v -0.050 w -0.379
+t   0.7 truth (1.893,0.229,  98.1) gap   27.2E dev_truth   -2.7 amcl-truth (  9.7, 32.3) dev_amcl    9.2 v -0.050 w -0.337
+t   1.1 truth (1.895,0.211,  90.6) gap   29.0E dev_truth    0.5 amcl-truth ( 11.6, 54.2) dev_amcl   14.3 v -0.050 w -0.373
+t   1.5 truth (1.894,0.193,  84.5) gap   27.7E dev_truth   -0.2 amcl-truth ( 15.0, 69.0) dev_amcl   13.4 v -0.050 w -0.160
+t   1.8 truth (1.892,0.175,  82.2) gap   28.9E dev_truth   -2.3 amcl-truth ( 15.2, 64.1) dev_amcl    9.5 v -0.050 w -0.085
+t   2.2 truth (1.889,0.158,  81.1) gap   31.1E dev_truth   -4.9 amcl-truth ( 17.9, 81.9) dev_amcl    9.5 v -0.050 w -0.035
+t   2.5 truth (1.886,0.140,  79.9) gap   33.7E dev_truth   -7.0 amcl-truth ( 15.0, 46.4) dev_amcl    7.1 v -0.050 w -0.105
+t   2.9 truth (1.882,0.122,  75.7) gap   36.1E dev_truth   -4.9 amcl-truth ( 15.1, 36.9) dev_amcl    3.5 v -0.050 w -0.266
+t   3.3 truth (1.877,0.105,  68.8) gap   20.9S dev_truth    0.8 amcl-truth ( 21.7, 48.9) dev_amcl    4.7 v -0.050 w -0.403
+t   3.6 truth (1.869,0.089,  58.2) gap    4.8S dev_truth    8.4 amcl-truth ( 23.6, 46.1) dev_amcl    0.5 v -0.050 w -0.563
+t   4.0 truth (1.858,0.079,  46.4) gap   -1.6S dev_truth   12.4 amcl-truth ( 20.1, 15.4) dev_amcl    9.6 v -0.050 w -0.547
+t   4.3 truth (1.845,0.074,  36.5) gap   -1.9S dev_truth   13.3 amcl-truth ( 31.2, 11.2) dev_amcl   15.1 v -0.050 w -0.410
+t   4.7 truth (1.829,0.068,  27.6) gap   -2.1S dev_truth   18.0 amcl-truth ( 35.2, -0.4) dev_amcl   25.3 v -0.050 w -0.476
+t   5.1 truth (1.813,0.061,  16.6) gap   -0.8S dev_truth   24.8 amcl-truth ( 45.8, -2.6) dev_amcl   31.6 v -0.050 w -0.506
+t   5.4 truth (1.795,0.057,   7.4) gap   -1.8S dev_truth   28.6 amcl-truth ( 58.3, -8.3) dev_amcl   39.6 v -0.050 w -0.387
+t   5.8 truth (1.777,0.056,  -0.1) gap    0.3S dev_truth   29.7 amcl-truth ( 75.5,-12.7) dev_amcl   44.8 v -0.050 w -0.334
+t   6.1 truth (1.759,0.057,  -6.3) gap   -1.5S dev_truth   28.7 amcl-truth ( 84.9,-19.3) dev_amcl   48.9 v -0.050 w -0.317
+t   6.5 truth (1.741,0.060, -11.8) gap   -0.5S dev_truth   25.8 amcl-truth ( 96.2,-23.7) dev_amcl   49.9 v -0.050 w -0.217
+t   6.9 truth (1.724,0.064, -15.0) gap    2.8S dev_truth   21.6 amcl-truth ( 82.6,-25.0) dev_amcl   46.6 v -0.050 w -0.112
+t   7.2 truth (1.706,0.069, -17.0) gap    7.4S dev_truth   16.6 amcl-truth ( 69.8,-25.0) dev_amcl   41.6 v -0.050 w -0.073
+t   7.6 truth (1.689,0.075, -18.1) gap   12.6S dev_truth   11.2 amcl-truth ( 87.0,-30.4) dev_amcl   41.6 v -0.050 w -0.012
+t   7.9 truth (1.672,0.080, -17.7) gap   18.2S dev_truth    5.6 amcl-truth (104.1,-36.0) dev_amcl   41.6 v -0.050 w 0.043
+t   8.3 truth (1.655,0.086, -16.4) gap   23.8S dev_truth    0.3 amcl-truth ( 63.3,-23.5) dev_amcl   23.8 v -0.050 w 0.079
+t   8.7 truth (1.638,0.091, -14.5) gap   29.0S dev_truth   -4.5 amcl-truth ( 80.7,-28.3) dev_amcl   23.8 v -0.050 w 0.101
+t   9.0 truth (1.620,0.095, -12.5) gap   33.8S dev_truth   -8.7 amcl-truth ( 63.2,-24.3) dev_amcl   15.5 v -0.050 w 0.091
+t   9.4 truth (1.602,0.098, -11.3) gap   37.8S dev_truth  -12.4 amcl-truth ( 48.6,-21.7) dev_amcl    9.3 v -0.050 w 0.032
+t   9.8 truth (1.585,0.102, -11.4) gap   41.3S dev_truth  -14.9 amcl-truth ( 66.3,-25.2) dev_amcl    9.3 v -0.050 w -0.061
+t  10.1 truth (1.567,0.106, -13.1) gap   44.6S dev_truth  -14.2 amcl-truth ( 83.8,-29.1) dev_amcl    9.3 v -0.050 w -0.103
+t  10.5 truth (1.550,0.110, -15.8) gap   48.4S dev_truth  -10.5 amcl-truth ( 32.7,-15.8) dev_amcl   -7.1 v -0.050 w -0.154
+t  10.8 truth (1.533,0.116, -18.9) gap   53.2S dev_truth   -5.8 amcl-truth ( 29.2,-16.9) dev_amcl   -5.8 v -0.050 w -0.150
+t  11.2 truth (1.516,0.122, -22.0) gap   59.1S dev_truth   -2.0 amcl-truth ( 46.1,-23.1) dev_amcl   -5.8 v -0.050 w -0.150
+t  11.6 truth (1.499,0.129, -25.2) gap   66.0S dev_truth    0.8 amcl-truth ( 45.5,-26.2) dev_amcl   -1.5 v -0.050 w -0.166
+t  11.9 truth (1.483,0.137, -29.7) gap   74.2S dev_truth    4.4 amcl-truth ( 33.0,-24.0) dev_amcl    5.0 v -0.050 w -0.000
+t   4.8 truth (1.826,0.066,  25.5) gap   -2.2S dev_truth   19.6 amcl-truth ( 38.4,  1.2) dev_amcl   25.3 v -0.050 w -0.503 <worst
