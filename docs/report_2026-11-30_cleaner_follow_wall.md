@@ -531,3 +531,16 @@ tools/test/test_real_pode.py
 - 3은 12-01과 같이 먼 줄 shift가 모두 진열대·칸막이 면에서 생긴다(수로 확인). 그 면을 통과시키는 것은 `isOuterWall`의 광선 하나로 본다(추측, 흉내로 뒷받침).
 - 5는 `5e6a378f`의 대신 쓰는 물러나기가 v7 edge 2에서 늘 쓰이면서 새로 생겼다. 앞으로 마치기가 거절되는 것은 `edge_clear`가 2점 지름길의 첫 자세를 선분 방향으로 돌린 넓힌 발자국으로 검사하기 때문이다.
 - 결과 파일(`results/2026-12-01/cleaner_fix_gz2/`): `run_all.sh`, `analysis.jsonl`, `cause.py`, `cause_1201.jsonl`(12-01 판), `cause_1201b.jsonl`(이번 판), `edge2_finish_check.py`, `edge2_finish_check.txt`.
+
+### 11.6 기준 3 원인 재현(실제 isOuterWall)
+
+11.5.4의 추측을 실제 C++ 함수(`wall_geometry.cpp`의 `expectedPoints`·`fitLine`·`isOuterWall`·`raycast`를 그대로 함께 컴파일)와 실제 `map_fine`(`sim/fleet_gz_sim/maps/arena_v7_fine.yaml`, `nav2_map_server`의 `loadMapFromYaml`로 읽음)으로 재현한다. 플러그인 코드는 바꾸지 않는다. 도구는 `results/2026-12-01/cleaner_c3_repro/`.
+
+#### 11.6.1 재현 기준 (도구를 돌리기 전에 적음, 결과를 본 뒤 바꾸지 않음)
+
+- 표본: `cause.py`의 `c3`가 고른 것(줄 다리, 참 자세 몸 중심–바깥 벽 > 0.2 m, `applied_shift ≠ 0`). 12-01 켬 판 셋(280)과 이번 켬 판 셋(304). 끔 판은 FollowWall이 없어 표본이 없다.
+- 자세: 플러그인은 bag에 없는 TF 자세(AMCL map→odom + odom)를 쓴다. 그래서 그 표본 시각 바로 앞의 `/pode3/amcl_pose`에, 그 AMCL 시각부터 표본 시각까지 참 자세가 움직인 양을 더한 자세를 쓴다(header 시각 기준).
+- 기대 법선: bag에 scan이 없다. 그래서 방향은 Gazebo 라이다(640빔, −π~π) 빔 가운데 기록된 잰 직선(`line_start`–`line_end`, 몸 기준)을 비추는 방향으로 하고, 플러그인과 같은 파라미터(`params/cleaner_follow_wall.yaml`)로 `expectedPoints` → `fitLine`을 불러 기대 직선을 구한다. 법선은 플러그인처럼 `yaw + atan2(ny, nx)`.
+- 재현 검증: 재현한 기대 직선이 맞춰지고(`ok`) 기대 거리가 기록된 `expected_dist`와 5 mm 안인 표본을 "검증된 표본"이라 한다. 묶음마다 검증된 표본이 80 % 밑이면 재현이 모자란 것으로 보고 판정하지 않는다.
+- 판정 비율 R(묶음마다, 검증된 표본 중): 실제 `isOuterWall`이 참이고, 같은 자세·방향의 `raycast`가 처음 닿는 점유 칸이 바깥 벽(`site.bounds()` 밖 또는 2 cm 안)이며, 재현 기대 직선 가운데가 진열대·칸막이(`sim_shelves`)에서 3 cm 안인 표본의 비율.
+- 판정: 두 묶음 모두 R ≥ 80 %면 "원인 확인", 한 묶음이라도 R < 50 %면 "원인 아님", 그 밖은 "일부만 설명"(남는 표본을 따로 나눈다).
