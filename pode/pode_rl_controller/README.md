@@ -41,7 +41,7 @@ forgets it.
 | parameter | default | meaning |
 |---|---|---|
 | `vision_topic` | `vision/target` | `vision_msgs/Detection3DArray`, relative to the controller's namespace |
-| `vision_frame` | `base_link` | the frame the target position must be in (frames carry no namespace prefix here, R17) |
+| `vision_frame` | `base_footprint` | the frame the target position must be in; same as the Nav2 `robot_base_frame` (frames carry no namespace prefix here, R17) |
 | `vision_stamp_mode` | `receipt` | `receipt`: age = (now - time received) + `vision_fixed_delay_s`; `header`: age = now - `header.stamp` (use once the publisher stamps the capture time) |
 | `vision_fixed_delay_s` | 0.2 | s, [0, 10], `receipt` mode only |
 

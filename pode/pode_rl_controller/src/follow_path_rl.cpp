@@ -63,7 +63,7 @@ void FollowPathRL::configure(
   declare_parameter_if_not_declared(node, name_ + ".vision_topic", ParameterValue("vision/target"));
   declare_parameter_if_not_declared(node, name_ + ".vision_stamp_mode", ParameterValue("receipt"));
   declare_parameter_if_not_declared(node, name_ + ".vision_fixed_delay_s", ParameterValue(0.2));
-  declare_parameter_if_not_declared(node, name_ + ".vision_frame", ParameterValue("base_link"));
+  declare_parameter_if_not_declared(node, name_ + ".vision_frame", ParameterValue("base_footprint"));
   const ClosingParams closing_default{};
   declare_parameter_if_not_declared(node, name_ + ".closing_stop_range", ParameterValue(0.0));
   declare_parameter_if_not_declared(
