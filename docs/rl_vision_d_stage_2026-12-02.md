@@ -194,7 +194,7 @@ R2가 아래를 모두 채우면 "통과"이고 고른 보상은 R2, 아니면 R
 
 - C++ 트랙(`feat/rl-vision-cpp-2026-12-02`, `e4447311` · `1796c352` · `41065881`)을 합쳤다(`4b033bdc`). 플러그인이 정책 명세의 `vision` 블록을 받아 `vision_msgs/Detection3DArray`를 구독하고, 형식 문서 3 · 4절 규칙으로 V 8칸을 만든다. vision 블록이 없는 정책은 구독하지 않고 동작이 같다.
 - 형식 문서 고침(`99a7297d`, 합침 `65068283`): 기준 좌표계는 namespace 접두어 없는 `base_footprint`, 놓침에는 `NONE`을 내지 않음, `receipt` 방식의 받은 시각은 붙잡은 `TARGET`을 받은 시각. 플러그인 `vision_frame` 기본값도 `base_footprint`로 맞췄다(`69b8d716`).
-- 합침 검토(Codex)에서 나온 지적 하나를 고쳤다(`8ae57733`): 플러그인이 명세의 `vision` 항목(dim, names, kinds, dist_scale_m, max_age_s)을 읽지 않아, 학습 쪽 규칙이 바뀌어도 옛 상수로 다른 8칸을 만들 수 있었다. 이제 항목이 없거나 값이 다르면 로드를 거부한다. 거부 사례 6개를 먼저 넣어 실패를 봤다.
+- 합침 검토(Codex)에서 나온 지적 하나를 고쳤다(`8ae57733`): 플러그인이 명세의 `vision` 항목(dim, names, kinds, dist_scale_m, max_age_s)을 읽지 않아, 학습 쪽 규칙이 바뀌어도 옛 상수로 다른 8칸을 만들 수 있었다. 이제 항목이 없거나 값이 다르면 로드를 거부한다. 거부 사례 6개를 먼저 넣어 실패를 봤다. 재검토 지적(NaN이 비교를 통과함)도 사례 둘을 먼저 넣고 고쳤다(`6747d49e`).
 - 합친 트리 확인(WSL 새 빌드 `~/gg_build/verify_rlv_1202`): 빌드 7 패키지, `pode_rl_controller` 시험 182개 실패 0(정책 10개의 parity, `store_arena_vision_widened` parity 9개 포함), `tools/test/test_policy_files.py` 4 통과 · 1 건너뜀(onnx 모듈 없음, 원래부터), learning pytest 496 통과 · 11 건너뜀.
 - 남은 것
   - 비전이 없는 정책만 써도 `pode_rl_controller`를 빌드하려면 `vision_msgs`가 있어야 한다. 실물 Pi에 `ros-jazzy-vision-msgs`가 있는지 확인하지 않았다. RL 실물 배포는 보류 중이라 배포를 정할 때 확인한다.
