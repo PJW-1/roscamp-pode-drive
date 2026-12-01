@@ -1,11 +1,11 @@
 # 통합 테스트 전 확인 넷 (12-01 저녁)
 
-11-30 실물 시험(팀 보고서 `reports/스프린트_4회차/2026-11-30_양팔_담기_연동_시험_보고.md`)에서 나온 항목 넷을 확인하고 고쳤다. 네 갈래는 각자 worktree에서 OpenCode로 돌렸고, 결과는 직접 다시 확인했다. 모두 브랜치에만 있고 main에는 넣지 않았다. 병합과 팀 PR은 사용자가 정한다.
+11-30 실물 시험(팀 보고서 `reports/스프린트_4회차/2026-11-30_양팔_담기_연동_시험_보고.md`)에서 나온 항목 넷을 확인하고 고쳤다. 네 갈래는 각자 worktree에서 OpenCode로 돌렸고, 결과는 직접 다시 확인했다. 병합과 팀 PR은 사용자가 정한다. **12-01 저녁 사용자 결정으로 pode-drive의 두 브랜치(TT-54, 배터리)는 main에 넣었다(7절).** 개인 포크의 두 브랜치(O-04, B-01)는 그대로 브랜치에만 있다.
 
 | 항목 | 결론 | 브랜치 (저장소) | 커밋 |
 |---|---|---|---|
-| TT-54 남은 틈 | Nav2 서버가 보여도 activate 전에는 goal을 거절한다. 이제 Nav2가 active가 된 뒤에 IDLE을 보고한다 | `fix/nav2-active-before-idle-2026-12-01` (pode-drive) | `51d2d39d`, `a39c981a` |
-| O-03 배터리 −1 | 관제는 정상이다. 실물 묶음이 배터리 토픽을 비워 두어 pode_fsm이 −1을 보냈다 | `fix/real-battery-topic-2026-12-01` (pode-drive) | `caaccf91` |
+| TT-54 남은 틈 | Nav2 서버가 보여도 activate 전에는 goal을 거절한다. 이제 Nav2가 active가 된 뒤에 IDLE을 보고한다 | `fix/nav2-active-before-idle-2026-12-01` (pode-drive, main 병합) | `51d2d39d`, `a39c981a`, 고침 `87662e7e` · `47e20c93` |
+| O-03 배터리 −1 | 관제는 정상이다. 실물 묶음이 배터리 토픽을 비워 두어 pode_fsm이 −1을 보냈다 | `fix/real-battery-topic-2026-12-01` (pode-drive, main 병합) | `caaccf91` |
 | O-04 pode1이 P-3으로 감 | 관제 결함은 찾지 못했다. 지금 동작을 고정하는 시험만 더했다 | `fix/parking-choice-2026-12-01` (개인 포크 `PJW-1/roscamp-repo-2`) | `bc722ac`, `bbae49f` |
 | B-01 팔 PAUSED | 최신 팀 dev에서도 담기 없는 PAUSED 작업대로 담기를 보낸다. 고쳤다 | `fix/arm-paused-block-2026-12-01` (개인 포크 `PJW-1/roscamp-repo-2`) | `07ce7a9` |
 
@@ -17,7 +17,7 @@ pode-drive의 두 브랜치는 각각 main에 충돌 없이 들어간다. 둘을
 - [확정] Nav2 Jazzy의 controller_server와 bt_navigator는 configure만 끝난(inactive) 상태에서도 `server_is_ready()`가 참이다. 그런데 goal은 거절한다(`Action server is inactive. Rejecting the goal.`). WSL에서 실제 lifecycle_manager로 띄워 보니, 두 서버가 다 보인 때부터 `Managed nodes are active`까지 약 1.8 s였다. 그동안 옛 코드는 IDLE을 보고한다.
 - 고침: 두 서버가 보이는 것에 더해, 같은 namespace의 `lifecycle_manager_navigation/is_active`(std_srvs/Trigger)가 참을 답해야 LOCALIZING을 벗어난다.
   - 새 파라미터는 `nav_active_service`이고, 기본값은 `lifecycle_manager_navigation/is_active`다. 실물 키트와 Gazebo가 쓰는 `pode_nav_config/launch/nav2.launch.py`가 이 이름으로 띄운다.
-  - 물음은 제어 주기에서 비동기로 보낸다. 0.5 s마다 많아야 하나이고, 답이 없으면 버리고 다시 묻는다(`pode/pode_fsm/pode_fsm/nav_active.py`).
+  - 물음은 제어 주기에서 비동기로 보낸다(`pode/pode_fsm/pode_fsm/nav_active.py`). 물음은 한 번에 하나이고, 답을 기다리는 동안에는 다시 묻지 않는다. 2 s(`timeout_s`) 안에 답이 없을 때만 버리고 다시 묻는다. 답이 비활성이면 0.5 s 뒤에 다시 묻는다. 처음에는 0.5 s마다 버리고 다시 물었는데, 병합 검토에서 결함이 나와 고쳤다(7절).
   - 서비스 이름은 `create_client`가 푼다. 그래서 토픽 전용 remap(`rostopic://`)은 따르지 않는다(Codex 첫 검토 지적을 시험으로 고정).
   - 기존 규칙은 그대로다. 한 번 준비되면 그대로 두고, 준비 전 goal은 NAV_UNAVAILABLE이다. 동작 없음 대역(`NO_MOTION`)은 물을 곳이 없어 처음부터 준비로 본다.
 - 실험: 고친 pode_fsm을 실제 Nav2(autostart)와 함께 띄우니 IDLE은 `Managed nodes are active`보다 0.26 s 뒤, 두 서버가 다 보인 때보다 2.1 s 뒤에 나왔다.
@@ -70,3 +70,23 @@ pode-drive의 두 브랜치는 각각 main에 충돌 없이 들어간다. 둘을
 - 로봇 키트는 pode2가 11-25 20:30(c80b7594, 지도 md5 확인), pode1이 11-26 19:33(3ccf2a3f)에 배포됐다. 둘 다 최신 지도를 담고 있다. 11-30 당일의 배포 판은 기록이 없다.
 - 팀 관제 지도 `fleet_map_v7.yaml`은 cd6420b(11-26 18:39)에 급행 줄 y 0.882로 바뀌었다. 사용자는 11-30 관제가 0.882였다고 기억한다.
 - 다음 실물 시험부터는 보고서에 관제 빌드 커밋과 로봇의 `~/nav2fleet_ws/src/SOURCE_COMMIT`을 함께 적는다.
+
+## 7. 12-01 저녁: TT-54 · 배터리 main 병합
+
+사용자 결정(12-01 저녁)으로 pode-drive의 두 브랜치를 main에 넣었다. 미리 시험 브랜치 `merge/nav-active-battery-2026-12-01`에서 합치고 시험한 뒤, main을 그 끝(`c0fcb9e9`)으로 빨리 감기했다.
+
+- 합친 순서: `fix/nav2-active-before-idle-2026-12-01`(`72145a44`), 그다음 `fix/real-battery-topic-2026-12-01`(`4da19dc1`). `node.py` import 충돌은 위에 적은 대로 두 줄을 모두 남겼다.
+- [확정] 병합 검토(Codex)에서 결함 하나가 나왔다. `is_active` 답이 늘 0.5 s보다 늦게 오면, 0.5 s마다 기다리던 요청을 지우고 다시 물어서 답을 한 번도 읽지 못한다. 그러면 Nav2가 active여도 LOCALIZING에 머문다.
+  - 고침(`87662e7e`): 답을 기다리는 동안에는 다시 묻지 않는다. `timeout_s`(기본 2.0 s) 안에 답이 없을 때만 지우고 다시 묻는다. `timeout_s < period_s`는 거절한다.
+  - 시험 먼저: 0.55 s에 지우지 않고 0.6 s에 온 답을 읽는 시험을 쓰고, 고치기 전에 실패하는 것을 봤다. 시간 초과 전에는 지우지 않는다는 확인도 더했다(`47e20c93`, 재검토 지적). 재검토는 결함 없음이었다.
+  - **느슨해진 기준:** 답이 없는 요청을 지우는 시각이 0.5 s에서 2.0 s로 늘었다. 요청을 잃어버린 드문 경우에는 IDLE 보고가 최대 2 s 늦어질 수 있다. 대신 답이 늘 느린 경우에 영영 준비가 안 되는 일을 막는다.
+- [추측, 검토 지적] 배터리 단위가 0~1이면 관제가 실제의 100분의 1로 본다. pode-drive 관제에서 배터리가 동작을 바꾸는 곳은 `battery_low_pct`(기본 0, 꺼짐)뿐이라 기본 설정의 주행에는 영향이 없다. 단위는 그대로 처음 실물에서 확인한다.
+- 병합 트리 시험(WSL 새 빌드, 둘 다 실패 0):
+
+| 트리 | colcon | fleet_core | fake_robots | fleet_gz_sim | pode_nav_config | tools | pode_fsm |
+|---|---|---|---|---|---|---|---|
+| `4da19dc1`(고치기 전) | 19 패키지 | 1909 통과 · 7 xfailed | 1251 통과 · 1 건너뜀 · 30 xfailed | 656 | 161 | 436 | 553 통과 · 6 건너뜀 |
+| `c0fcb9e9`(main) | 19 패키지 | 1909 통과 · 7 xfailed | 1251 통과 · 1 건너뜀 · 30 xfailed | 656 | 161 | 436 | 555 통과 · 6 건너뜀 |
+
+- pode_fsm의 2개 증가는 7절의 새 시험이다. 건너뜀 6은 원래부터 있던 `test_ros_matches_fake_pode.py`다.
+- 실물에 반영하려면 로봇에 다시 배포하고 `colcon build`를 해야 한다(배포는 사용자). 반영 뒤 바뀌는 것: IDLE 보고가 Nav2 lifecycle이 active가 된 뒤로 늦어진다(WSL 실측 약 2 s). 실물 `start.sh`에서 배터리 값이 관제로 간다(`NO_MOTION=1`은 그대로 −1).
