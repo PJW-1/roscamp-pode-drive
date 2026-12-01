@@ -18,7 +18,11 @@ sys.path.insert(0, str(ROOT))
 from service_bridge.core.db import make_pool  # noqa: E402
 from service_bridge.tools.seed import seed  # noqa: E402
 
-DSN = os.environ.get("IFP_PG_DSN", "postgresql://postgres:ifp_test@localhost:55432/postgres")
+DSN = os.environ.get("IFP_PG_DSN")
+if not DSN:
+    # conftest를 읽는 중이라 pytest.exit는 종료 코드 4가 됨. 안내만 찍고 코드 2로 끝낸다
+    sys.stderr.write("IFP_PG_DSN이 없습니다. tools/db/setup_db_secrets.sh 뒤 IFP_PG_DSN=service=ifp_test_admin\n")
+    raise SystemExit(2)
 TEMPLATE = "sb_tmpl"
 
 

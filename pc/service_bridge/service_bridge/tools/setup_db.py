@@ -1,5 +1,6 @@
 # ---- 시험 DB 준비: IPONIC_DB_DSN의 DB를 지우고 다시 만든 뒤 두 SQL과 seed 적용 ----
 import argparse
+import configparser
 import os
 import pathlib
 import sys
@@ -13,13 +14,33 @@ SQL_FILES = ("order_db.sql", "order_db_extra.sql")
 MAINTENANCE_DB = "postgres"
 
 
+# ---- pg_service 파일에서 DB 이름 찾기 (libpq와 같은 차례) ----
+def _service_dbname(service: str) -> str:
+    files = [os.environ.get("PGSERVICEFILE") or os.path.expanduser("~/.pg_service.conf")]
+    sysconf = os.environ.get("PGSYSCONFDIR")
+    if sysconf:
+        files.append(os.path.join(sysconf, "pg_service.conf"))
+    for f in files:
+        cp = configparser.ConfigParser(interpolation=None)
+        try:
+            cp.read(f, encoding="utf-8")
+        except configparser.Error:
+            continue
+        if cp.has_section(service):
+            return cp.get(service, "dbname", fallback="")
+    raise SystemExit(f"setup_db: pg_service에 [{service}] 섹션이 없어 멈춤")
+
+
 # ---- 지워도 되는 DB인지 확인 ----
 def require_test_db(dsn: str) -> str:
     """DSN의 DB 이름. `_test`로 끝나지 않으면 SystemExit.
 
     DB를 통째로 지우는 명령이라, DSN을 잘못 줘도 운영 DB를 지우지 않게 이름으로 막는다.
     """
-    name = psycopg.conninfo.conninfo_to_dict(dsn).get("dbname") or ""
+    info = psycopg.conninfo.conninfo_to_dict(dsn)
+    name = info.get("dbname") or ""
+    if not name and info.get("service"):  # 문자열에 dbname이 있으면 그쪽이 이긴다
+        name = _service_dbname(info["service"])
     if not name.endswith("_test"):
         raise SystemExit(f"setup_db: DB 이름이 _test로 끝나지 않아 멈춤 (지우는 명령): {name!r}")
     return name
