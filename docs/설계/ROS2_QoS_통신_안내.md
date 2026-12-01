@@ -1,6 +1,6 @@
 # ROS 2 QoS 호환과 통신 안내
 
-- 버전 v2.1 (2026-11-24) · 대상: ROS 2를 처음 쓰는 개발자 · ROS 2 Jazzy, rclpy 기준 (프로젝트는 Jazzy, IR-80. Humble은 다른 곳만 표시)
+- 버전 v2.2 (2026-12-01) · 대상: ROS 2를 처음 쓰는 개발자 · ROS 2 Jazzy, rclpy 기준 (프로젝트는 Jazzy, IR-80. Humble은 다른 곳만 표시)
 - **원본은 이 파일입니다.** Confluence "ROS2 QoS 호환과 통신 안내"(https://iphonic.atlassian.net/wiki/x/EwBV)는 이 파일을 옮긴 것입니다. 고칠 때는 이 파일을 고치고 맨 아래 변경 이력에 적은 뒤 Confluence에 다시 옮깁니다.
 - 이 문서는 ROS 2 통신의 개념과 사례를 설명하는 **해설서**입니다. 우리 프로젝트의 규칙은 [통신 규칙](통신_규칙.md)(`IR-nn`)이 정하고, 이름 · 타입 · QoS의 원본은 `interfaces/fleet_interfaces/contract.yaml`입니다. **두 문서가 다르면 통신 규칙을 따릅니다.**
 - v2.0부터 본문의 바른 예 · 기억할 규칙을 통신 규칙에 맞췄습니다. 일반론과 프로젝트 방식이 다른 곳에는 "이 프로젝트에서는"을 적었습니다.
@@ -13,7 +13,7 @@
 - 예제는 핵심 패턴을 보여 주는 코드 조각입니다. 그대로는 실행되지 않습니다.
   - `self.outbox` · `self.db` · `contract.qos()` · `contract.topic()` 같은 도우미는 설명용 이름입니다. contract를 읽는 실제 코드는 예를 들어 `pode/pode_fsm/pode_fsm/contract.py`를 봅니다.
   - `/robot1/...` · `/scan` · `/stop_robot`처럼 우리 인터페이스가 아닌 이름도 설명용입니다. 실제 이름 · 타입은 [인터페이스 명세](인터페이스_명세.md)와 contract를 봅니다.
-  - `ReportEvent` · `ReportTrip` · `ReportCommand` · `SetLock`은 인터페이스 명세의 **신규** 정의입니다. contract 0.6에는 아직 없고, 넣는 일정은 명세와 주문 흐름 1차 계획을 따릅니다.
+  - `ReportEvent` · `ReportTrip` · `ReportCommand` · `SetLock`은 인터페이스 명세가 새로 정의한 타입입니다. contract 0.7 ~ 0.9(2026-11-24 ~ 26)에 모두 들어갔습니다(지금 기준은 명세 머리의 contract 버전).
 - 이 문서에서 **관제**는 fleet, **서비스 브리지**(줄여서 브리지)는 웹과 ROS를 잇는 우리 노드, **웹 브리지**는 rosbridge 같은 일반 도구를 뜻합니다.
 - 모르는 용어는 4부 용어집을 보세요.
 
@@ -1088,6 +1088,7 @@ localhost 제한은 "한 PC 안에서만 주고받는 것이 확실한 실행"�
 
 | 날짜 | 버전 | 내용 |
 |---|---|---|
+| 2026-12-01 | v2.2 | 16행: `ReportEvent` · `ReportTrip` · `ReportCommand` · `SetLock`이 contract 0.7 ~ 0.9에 들어갔음을 반영 |
 | 2026-11-24 | v2.1 | 디스커버리 서버 반영(IR-81 · IR-82): 항목 10(실물 망 서버, 같은 서버면 도메인으로 갈라지지 않음, 연동 시험 예외를 Q-18로) · 기억할 규칙 · 체크리스트(서버 설정 · 서버 목록 순서 · 서버 켜짐 · super client) · 기술 상세 G-3(도메인 ID 설명 정정) · G-4(이 프로젝트 기본은 서버, CLI super client, 여러 서버 순서) · G-8(서버 섞임 · docker) · G-8에 `LOCALHOST`라도 서버 값이 남으면 다른 PC에 보임 · docker `ipc: host` · 요약 줄 수(11줄) · 항목 10 예제를 `net_ds.sh` 호출로(검토 의견: 운영 다음 시험 설정을 같은 셸에서 하면 서버 값이 남음) · 용어집(ROS_DOMAIN_ID 정정, 디스커버리 서버 · super client 추가). 디스커버리 서버 안내 링크 |
 | 2026-11-24 | v2.0 | **저장소로 옮김** (원본을 이 파일로, Confluence는 옮긴 판). 통신 규칙(IR)에 맞춰 본문 정정: 항목 1을 "토픽 + ACK"에서 `Report*` 서비스 + 같은 번호로 다시 보내기로 · 항목 2를 위치 / 작업 상태 토픽 둘에서 STATE 주기 상태 + `Report*` 진행 보고로, 하트비트 타입을 contract의 `std_msgs/Header`로 · 항목 4의 다시 보내기를 "상태 조회 뒤"에서 "같은 `request_id`로 그대로"로, 끝내 응답이 없으면 "결과 모름"(IR-62) · 항목 5 · 6 예제를 프로젝트 토픽 · contract 읽기로 · 항목 8 서버 중복 확인을 0.6 `order_id` · `order_update_id` 기준으로(같은 번호는 거절하지 않고 같은 결과) · 항목 10 도메인 6과 시험 도메인, 비상정지(estop 노드) · 항목 3 서비스 QoS를 contract 서비스 줄과, 항목 7 영상 경로를 IR-10과 맞춤 · 체크리스트 · 기술 상세 A · C · F · G-3 · G-5 · G-7 · 용어집을 같은 기준으로. 하트비트 메시지 타입을 contract에 맞춤(`Empty` → `std_msgs/Header`). 검수 3명(ROS 2 기술 · 프로젝트 규칙 대조 · 처음 읽는 사람) 의견 반영: 예제 재시도 코드(동시 요청 · 간격 늘리기 · Lock), `Duration` 비교, 느린 구독자와 RELIABLE의 관계, executor 처리 순서, 호환 표의 deadline · liveliness, IP 단편화, 목차 · 읽는 법 · 용어집, 용어 통일 |
 | 2026-11-23 | v1.1 | (Confluence 판 4) 통신 규칙 게시에 맞춰 "이 프로젝트에 적용할 때" · "이 프로젝트에서는" 안내 상자 추가: 맨 앞, 항목 1 · 2 · 4 · 6 · 10, 체크리스트, 기술 상세 G-5 |
