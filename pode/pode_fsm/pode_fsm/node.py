@@ -229,7 +229,8 @@ class PodeFsmNode(Node):
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
                                     self._on_goal_feedback, self._on_goal_result,
                                     self._on_goal_cancel, client_node=side)
-        self._active = ActiveCheck(self.create_client(Trigger, name("nav_active_service"),
+        # 서비스라 create_client가 이름을 푼다(토픽 전용 remap은 따르지 않는다)
+        self._active = ActiveCheck(self.create_client(Trigger, get("nav_active_service").value,
                                                       callback_group=group), Trigger.Request())
 
     # ---- 동작 없음 대역 만들기 ----
