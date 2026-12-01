@@ -1,6 +1,7 @@
 // 계산부 단위 시험: 직선 맞추기, 기대 거리, 오차 부호, 보정 상한, 경로 옮기기
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <vector>
@@ -377,6 +378,65 @@ TEST(MeasureWall, OuterOnlyIgnoresAShelfFace)
   const auto m = pode_follow_wall::measureWall(scanHorizontalWall(near_truth, 1.5), g, near_outer, wp);
   ASSERT_TRUE(m.valid);
   EXPECT_NEAR(m.error, 0.02, 1e-6);
+}
+
+// 지도에서 참 자세로 쏜 라이다 점(몸 기준)
+std::vector<Point2> scanOfGrid(const nav_msgs::msg::OccupancyGrid & g, const Pose2 & truth)
+{
+  std::vector<Point2> pts;
+  for (double a = -M_PI; a < M_PI; a += kStep) {
+    const double d = pode_follow_wall::raycast(g, truth.x, truth.y, truth.yaw + a, 2.0, 65);
+    if (d > 0.0) {
+      pts.push_back({d * std::cos(a), d * std::sin(a)});
+    }
+  }
+  return pts;
+}
+
+// 진열대 둘(칸 줄 100~102, 면 y = 1.00, x < 1.00과 x >= 1.30) 사이 틈, 뒤에 바깥 벽(칸 줄 150~152)
+nav_msgs::msg::OccupancyGrid twoShelvesWithAGap()
+{
+  auto g = emptyGrid();
+  addRow(g, 100);
+  for (int r = 100; r < 103; ++r) {
+    for (int c = 100; c < 130; ++c) {
+      g.data[r * g.info.width + c] = 0;
+    }
+  }
+  addRow(g, 150);
+  return g;
+}
+
+TEST(MeasureWall, OuterOnlyIgnoresAShelfEndSeenFromAGap)
+{
+  // 12-01 기준 3: 몸 중심이 두 진열대 사이 틈 위에 있고 옆 창은 서쪽 진열대 끝을 본다.
+  // 몸 중심에서 법선 쪽 광선 하나는 틈으로 빠져 바깥 벽에 닿지만, 기대 직선은 진열대 면이다
+  const auto g = twoShelvesWithAGap();
+  WallParams wp;
+  wp.outer_only = true;
+  const Pose2 pose{1.02, 0.90, 0.0};
+  ASSERT_TRUE(pode_follow_wall::isOuterWall(g, pose.x, pose.y, M_PI / 2, 65));
+  const auto m = pode_follow_wall::measureSide(scanOfGrid(g, pose), g, pose, 1, wp);
+  ASSERT_TRUE(m.expected.ok);
+  EXPECT_NEAR(m.expected.dist, 0.10, 0.01);  // 진열대 끝면 점 몇 개가 섞인다
+  EXPECT_LT(std::max(m.expected.start.x, m.expected.end.x), 1.00 - pose.x + 1e-3);  // 진열대 면 위
+  EXPECT_LT(m.angle_diff, wp.max_angle_diff);
+  EXPECT_FALSE(m.valid);
+}
+
+TEST(MeasureWall, OuterOnlyKeepsTheOuterWallBesideTheShelves)
+{
+  // 같은 지도에서 바깥 벽을 따라가면(틈 위든 진열대 위든) 세 광선 모두 바깥 벽에 닿는다
+  const auto g = twoShelvesWithAGap();
+  WallParams wp;
+  wp.outer_only = true;
+  for (double x : {0.50, 1.02, 1.15, 1.60}) {
+    const Pose2 estimate{x, 1.42, 0.0};
+    const Pose2 truth{x, 1.40, 0.0};
+    const auto m = pode_follow_wall::measureSide(scanOfGrid(g, truth), g, estimate, 1, wp);
+    ASSERT_TRUE(m.valid) << x;
+    EXPECT_NEAR(m.error, 0.02, 1e-6) << x;
+  }
 }
 
 TEST(MeasureWall, MaxExpectedDistDropsAFarWall)

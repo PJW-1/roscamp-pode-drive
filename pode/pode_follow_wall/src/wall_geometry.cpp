@@ -285,9 +285,14 @@ WallMeasurement measureSide(
     m.valid = false;
   }
   if (m.valid && params.outer_only) {
-    // 지도 벽 쪽 법선(몸 기준)을 지도 방향으로 바꿔 그 벽 뒤를 본다
+    // 지도 벽 쪽 법선(몸 기준)을 지도 방향으로 바꿔 그 벽 뒤를 본다. 법선 광선은 진열대 끝 옆
+    // 틈으로 빠질 수 있어, 기대 직선 양 끝 쪽 광선도 모두 바깥 벽이어야 믿는다
     const double normal = pose.yaw + std::atan2(m.expected.ny, m.expected.nx);
-    m.valid = isOuterWall(grid, pose.x, pose.y, normal, params.occupied_threshold);
+    const double to_start = pose.yaw + std::atan2(m.expected.start.y, m.expected.start.x);
+    const double to_end = pose.yaw + std::atan2(m.expected.end.y, m.expected.end.x);
+    m.valid = isOuterWall(grid, pose.x, pose.y, normal, params.occupied_threshold) &&
+      isOuterWall(grid, pose.x, pose.y, to_start, params.occupied_threshold) &&
+      isOuterWall(grid, pose.x, pose.y, to_end, params.occupied_threshold);
   }
   return m;
 }
