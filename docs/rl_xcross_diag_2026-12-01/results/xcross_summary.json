@@ -1,0 +1,230 @@
+{
+ "episodes": 4096,
+ "finished": 4096,
+ "meta": {
+  "checkpoint": "D:/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt",
+  "num_envs": 4096,
+  "seed": 7,
+  "critic_pad": 10,
+  "gamma": 0.99,
+  "steps": 1250,
+  "step_dt": 0.05,
+  "spec_overrides": {
+   "prev_action_obs": 1,
+   "critic_privileged": 1,
+   "speed_cap_obs": 1,
+   "speed_cap_range": [
+    0.12,
+    0.12
+   ],
+   "lidar_frames": 3,
+   "lidar_stride_steps": 4
+  },
+  "arena_overrides": {
+   "robot_max": 0,
+   "mover_kinds": "person",
+   "mover_splus_prob": 1.0,
+   "mover_splus_only": 1
+  },
+  "w_collision": -10.0,
+  "w_time": -0.05
+ },
+ "rates": {
+  "success": 0.2463,
+  "collision": 0.7534,
+  "oob": 0.0,
+  "timeout": 0.0002
+ },
+ "person_collision_rate": 0.7258,
+ "collisions_by_nearest": {
+  "wall_shelf": 92,
+  "box": 21,
+  "mover": 2973,
+  "robot": 0
+ },
+ "reward_terms_mean": {
+  "all": {
+   "progress": 181.842,
+   "time": -10.065,
+   "arrival": 2.463,
+   "collision": -7.534,
+   "near_wall": -0.136
+  },
+  "person_collision": {
+   "progress": 145.61,
+   "time": -8.419,
+   "arrival": 0.0,
+   "collision": -10.0,
+   "near_wall": -0.096
+  },
+  "success": {
+   "progress": 296.09,
+   "time": -15.069,
+   "arrival": 10.0,
+   "collision": 0.0,
+   "near_wall": -0.067
+  },
+  "timeout": {
+   "progress": 82.382,
+   "time": -62.499,
+   "arrival": 0.0,
+   "collision": 0.0,
+   "near_wall": -77.182
+  }
+ },
+ "stage_a": {
+  "splus_episodes": 4096,
+  "encounter_rate": 0.99,
+  "encounter_def": "min footprint-person gap < 0.15 m over recorded steps, or a person collision",
+  "triggered_rate": 0.998,
+  "untriggered_by_outcome": {
+   "success": 0,
+   "collision": 8,
+   "oob": 0,
+   "timeout": 0
+  },
+  "trigger_rem_minus_d": {
+   "n": 4088,
+   "mean": -0.0168,
+   "p10": -0.0317,
+   "p25": -0.0233,
+   "p50": -0.0158,
+   "p75": -0.0078,
+   "p90": -0.003
+  },
+  "trigger_rem_minus_d_max": -1e-05,
+  "d": {
+   "n": 4096,
+   "mean": 0.6976,
+   "p10": 0.4596,
+   "p25": 0.5484,
+   "p50": 0.6994,
+   "p75": 0.8435,
+   "p90": 0.9392
+  },
+  "min_gap_p50": 0.0071
+ },
+ "b_caught": {
+  "person_collisions": 2973,
+  "ratio_per_episode": {
+   "n": 2973,
+   "mean": 1.0,
+   "p10": 1.0,
+   "p25": 1.0,
+   "p50": 1.0,
+   "p75": 1.0,
+   "p90": 1.0
+  },
+  "share_episodes_ratio_ge_half": 1.0,
+  "pooled_ratio": 1.0,
+  "lidar_consistency_mean": 0.9973
+ },
+ "c_r_hat": {
+  "choice": "last recorded step before the footprint-person gap first drops below 0.15 m",
+  "episodes": 4055,
+  "V": {
+   "n": 4055,
+   "mean": 46.8436,
+   "p10": 32.2819,
+   "p25": 36.8914,
+   "p50": 44.3737,
+   "p75": 57.5676,
+   "p90": 64.8672
+  },
+  "R_hat": {
+   "n": 4055,
+   "mean": 5.9905,
+   "p10": 5.8436,
+   "p25": 5.8843,
+   "p50": 5.9882,
+   "p75": 6.0759,
+   "p90": 6.1471
+  },
+  "R_hat_person_collision": {
+   "n": 2973,
+   "mean": 5.96,
+   "p10": 5.8374,
+   "p25": 5.8655,
+   "p50": 5.9383,
+   "p75": 6.0406,
+   "p90": 6.1104
+  },
+  "R_hat_no_person_collision": {
+   "n": 1082,
+   "mean": 6.0743,
+   "p10": 5.9464,
+   "p25": 6.0151,
+   "p50": 6.0761,
+   "p75": 6.1356,
+   "p90": 6.1926
+  },
+  "V_at_trigger": {
+   "n": 4088,
+   "mean": 75.9184,
+   "p10": 66.9592,
+   "p25": 72.0913,
+   "p50": 76.9736,
+   "p75": 81.0683,
+   "p90": 83.5549
+  }
+ },
+ "d_motion": {
+  "v_at_minus_1s": {
+   "n": 2973,
+   "mean": 0.0864,
+   "p10": -0.0468,
+   "p25": 0.0897,
+   "p50": 0.1193,
+   "p75": 0.1193,
+   "p90": 0.1194
+  },
+  "v_at_minus_0_5s": {
+   "n": 2973,
+   "mean": 0.0712,
+   "p10": -0.0502,
+   "p25": 0.009,
+   "p50": 0.1193,
+   "p75": 0.1193,
+   "p90": 0.1194
+  },
+  "v_last": {
+   "n": 2973,
+   "mean": 0.0218,
+   "p10": -0.0666,
+   "p25": -0.0502,
+   "p50": -0.0087,
+   "p75": 0.1191,
+   "p90": 0.1194
+  },
+  "cmd_v_last": {
+   "n": 2973,
+   "mean": 0.0418,
+   "p10": -0.05,
+   "p25": -0.029,
+   "p50": 0.0262,
+   "p75": 0.12,
+   "p90": 0.12
+  },
+  "abs_w_mean_last_1s": {
+   "n": 2973,
+   "mean": 0.4934,
+   "p10": 0.2754,
+   "p25": 0.3403,
+   "p50": 0.4267,
+   "p75": 0.5517,
+   "p90": 0.9749
+  },
+  "share_v_last_below_half_of_minus_1s": 0.5947,
+  "share_v_last_below_0_02": 0.5725
+ },
+ "branches_raw": {
+  "r_hat_median": 5.988198322954823,
+  "caught_mean": 1.0,
+  "person_collision_rate": 0.725830078125
+ },
+ "branches": {
+  "1_person_collision_lt_5pct": false,
+  "2_caught_mean_lt_half": false,
+  "3_r_hat_median_off_by_2x": false
+ }
+}

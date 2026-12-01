@@ -1,0 +1,67 @@
+{
+ "person_collisions": 2973,
+ "caught_ratio_1_to_2s_before": {
+  "n": 2973,
+  "mean": 1.0,
+  "p10": 1.0,
+  "p25": 1.0,
+  "p50": 1.0,
+  "p75": 1.0,
+  "p90": 1.0
+ },
+ "caught_ratio_2_to_3s_before": {
+  "n": 2973,
+  "mean": 1.0,
+  "p10": 1.0,
+  "p25": 1.0,
+  "p50": 1.0,
+  "p75": 1.0,
+  "p90": 1.0
+ },
+ "caught_ratio_3_to_5s_before": {
+  "n": 2973,
+  "mean": 0.9266,
+  "p10": 0.725,
+  "p25": 0.9,
+  "p50": 1.0,
+  "p75": 1.0,
+  "p90": 1.0
+ },
+ "trigger_to_collision_s": {
+  "n": 2973,
+  "mean": 6.3337,
+  "p10": 4.2,
+  "p25": 4.8,
+  "p50": 5.95,
+  "p75": 7.4,
+  "p90": 8.7
+ },
+ "caught_ratio_trigger_to_collision": {
+  "n": 2973,
+  "mean": 0.9413,
+  "p10": 0.8532,
+  "p25": 0.9081,
+  "p50": 0.9561,
+  "p75": 0.9905,
+  "p90": 1.0
+ },
+ "continuous_caught_until_collision_s": {
+  "n": 2973,
+  "mean": 5.8251,
+  "p10": 4.1,
+  "p25": 4.6,
+  "p50": 5.4,
+  "p75": 6.65,
+  "p90": 7.8
+ },
+ "first_v_below_0_06_s_before_collision_within_3s": {
+  "n": 2218,
+  "mean": 1.306,
+  "p10": 0.1,
+  "p25": 0.2,
+  "p50": 0.75,
+  "p75": 2.75,
+  "p90": 3.0
+ },
+ "share_v_never_below_0_06_in_last_3s": 0.254
+}
