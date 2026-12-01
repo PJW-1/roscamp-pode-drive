@@ -62,9 +62,18 @@ def main():
     flips = defaultdict(Counter)
     for key, m in meta.items():
         r = rep.get(key)
-        if r is None:
-            continue
         run, kind = m["run"], m["kind"]
+        if r is None:
+            # 재현하지 못한 표본(TF·scan 없음): 판정 표본이면 검증 안 된 것으로 센다
+            if m["c3"] == "1":
+                c3rows.append({"key": key, "batch": m["batch"], "run": run, "leg": m["leg"], "t": m["t"],
+                               "side": int(m["side"]), "rec_exp": round(float(m["rec_exp"]), 4),
+                               "exp_ok": False, "valid": False, "outer": False, "ray_s": False, "ray_e": False,
+                               "beside_end": False, "no_repro": True})
+            if m["wall_seen"] == "1":
+                group = "line_far" if m["far"] == "1" else kind
+                verify[f"{run}|{group}"]["n"] += 1
+            continue
         sides = {1: side_info(r, "L", m), -1: side_info(r, "R", m)}
         # 재현이 맞는지: 기록이 wall_seen 참인 표본에서 이 빌드의 measureWall이 같은 쪽·같은 거리(5 mm)인가
         if m["wall_seen"] == "1":
@@ -95,7 +104,7 @@ def main():
         if m["c3"] == "1":
             s = int(m["side"])
             d = sides.get(s)
-            row = {"key": key, "run": run, "leg": m["leg"], "t": m["t"], "truth_x": round(float(m["truth_x"]), 3),
+            row = {"key": key, "batch": m["batch"], "run": run, "leg": m["leg"], "t": m["t"], "truth_x": round(float(m["truth_x"]), 3),
                    "truth_y": round(float(m["truth_y"]), 3), "side": s, "rec_exp": round(float(m["rec_exp"]), 4)}
             if d is None:
                 row.update(exp_ok=False, valid=False)
@@ -106,15 +115,21 @@ def main():
                 row["valid"] = d["exp_ok"] and abs(d["exp"] - float(m["rec_exp"])) * 1000 <= VALID_MM
                 row["beside_end"] = d["rn"] and d["hit"] == "outer" and d.get("shelf_dist", 9) <= FEAT_TOL
             c3rows.append(row)
-    v = [r for r in c3rows if r["valid"]]
-    res["c3"] = {"n": len(c3rows), "valid": len(v), "valid_frac": round(len(v) / len(c3rows), 4) if c3rows else None,
-                 "outer_true_valid": sum(r["outer"] for r in v),
-                 "beside_end_valid": sum(r["beside_end"] for r in v),
-                 "R": round(sum(r["beside_end"] for r in v) / len(v), 4) if v else None,
-                 "per_run": dict(Counter(r["run"] for r in c3rows)),
-                 "feature_valid": dict(Counter(r.get("feature") for r in v)),
-                 "hit_valid": dict(Counter(r.get("hit") for r in v)),
-                 "rays_valid": dict(Counter(f"n{int(r['outer'])}s{int(r['ray_s'])}e{int(r['ray_e'])}" for r in v))}
+    # 11.6.1 판정은 묶음마다 따로 낸다
+    res["c3"] = {}
+    for batch in sorted({r["batch"] for r in c3rows}):
+        b = [r for r in c3rows if r["batch"] == batch]
+        v = [r for r in b if r["valid"]]
+        res["c3"][batch] = {
+            "n": len(b), "no_repro": sum(r.get("no_repro", False) for r in b), "valid": len(v),
+            "valid_frac": round(len(v) / len(b), 4) if b else None,
+            "outer_true_valid": sum(r["outer"] for r in v),
+            "beside_end_valid": sum(r["beside_end"] for r in v),
+            "R": round(sum(r["beside_end"] for r in v) / len(v), 4) if v else None,
+            "per_run": dict(Counter(r["run"] for r in b)),
+            "feature_valid": dict(Counter(r.get("feature") for r in v)),
+            "hit_valid": dict(Counter(r.get("hit") for r in v)),
+            "rays_valid": dict(Counter(f"n{int(r['outer'])}s{int(r['ray_s'])}e{int(r['ray_e'])}" for r in v))}
     res["verify_wall_seen"] = {k: {**c, "frac": round(c["match"] / c["n"], 4) if c["n"] else None}
                                for k, c in sorted(verify.items())}
     tot = Counter()
@@ -127,8 +142,8 @@ def main():
         allf.update(c)
     res["far_line_flips_all"] = dict(allf)
     (out / "scan_summary.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    cols = ["key", "run", "leg", "t", "truth_x", "truth_y", "side", "rec_exp", "rep_exp", "exp_ok", "valid", "outer",
-            "ray_s", "ray_e", "hit", "shelf_dist", "feature", "beside_end"]
+    cols = ["key", "batch", "run", "leg", "t", "truth_x", "truth_y", "side", "rec_exp", "rep_exp", "exp_ok", "valid", "outer",
+            "ray_s", "ray_e", "hit", "shelf_dist", "feature", "beside_end", "no_repro"]
     with open(out / "scan_rows_c3.csv", "w", newline="") as f:
         w = csv.DictWriter(f, cols, extrasaction="ignore")
         w.writeheader()

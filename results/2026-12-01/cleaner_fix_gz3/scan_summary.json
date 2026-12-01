@@ -1,0 +1,61 @@
+{
+ "criteria": {
+  "valid_mm": 5.0,
+  "feat_tol": 0.03,
+  "outer_tol": 0.02
+ },
+ "runs": {},
+ "c3": {},
+ "verify_wall_seen": {
+  "1_on|edge": {
+   "n": 592,
+   "match": 577,
+   "frac": 0.9747
+  },
+  "1_on|line": {
+   "n": 225,
+   "match": 225,
+   "frac": 1.0
+  },
+  "1_on|line_far": {
+   "n": 6,
+   "match": 5,
+   "frac": 0.8333
+  }
+ },
+ "verify_wall_seen_all": {
+  "n": 823,
+  "match": 807,
+  "frac": 0.9806
+ },
+ "far_line_flips": {
+  "1_on": {
+   "far": 1890,
+   "old_valid": 222,
+   "new_valid": 5,
+   "blocked": 217,
+   "blocked_by_start": 8,
+   "blocked_shelf_within_3cm": 227,
+   "blocked_x x<0.704 (진열대 서쪽 끝 바깥)": 64,
+   "blocked_by_end": 11,
+   "blocked_by_start+end": 208,
+   "blocked_x x>1.574 (진열대 동쪽 끝 바깥)": 53,
+   "blocked_x 1.014~1.264 (두 진열대 사이 틈)": 109,
+   "blocked_x 0.704~1.014 (서쪽 진열대 옆)": 1
+  }
+ },
+ "far_line_flips_all": {
+  "far": 1890,
+  "old_valid": 222,
+  "new_valid": 5,
+  "blocked": 217,
+  "blocked_by_start": 8,
+  "blocked_shelf_within_3cm": 227,
+  "blocked_x x<0.704 (진열대 서쪽 끝 바깥)": 64,
+  "blocked_by_end": 11,
+  "blocked_by_start+end": 208,
+  "blocked_x x>1.574 (진열대 동쪽 끝 바깥)": 53,
+  "blocked_x 1.014~1.264 (두 진열대 사이 틈)": 109,
+  "blocked_x 0.704~1.014 (서쪽 진열대 옆)": 1
+ }
+}

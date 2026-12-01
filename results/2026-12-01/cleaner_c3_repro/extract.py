@@ -186,17 +186,32 @@ def run_one_scan(batch, run: Path, sw, mw):
             continue
         for t, m in A.within(fw, a, b):
             k = int(np.searchsorted(tt, t)) - 1
-            j = int(np.searchsorted(st, t, side="right")) - 1
-            if k < 0 or j < 0:
+            if k < 0:
                 continue
+            j = int(np.searchsorted(st, t, side="right")) - 1
             _, x, y, yaw = truth[k]
             far = kind == "line" and A.centre_wall(x, y) > 0.2
-            try:
-                pose = tf2d(buf.lookup_transform_core("map", base, rclpy.time.Time(
-                    seconds=m.header.stamp.sec, nanoseconds=m.header.stamp.nanosec)))
-            except Exception:  # noqa: BLE001  (시각 밖이면 그 표본은 센다)
-                count["no_tf"] += 1
-                continue
+            pose = None
+            if j >= 0:
+                try:
+                    pose = tf2d(buf.lookup_transform_core("map", base, rclpy.time.Time(
+                        seconds=m.header.stamp.sec, nanoseconds=m.header.stamp.nanosec)))
+                except Exception:  # noqa: BLE001  (시각 밖: 재현하지 않은 표본으로 meta에만 남긴다)
+                    pose = None
+            c3 = far and abs(m.applied_shift) > 1e-6
+            count[kind] += 1
+            count["c3"] += c3
+            count["no_tf"] += pose is None
+            key = f"{batch}|{run.name}|{kind}|{count[kind] - 1}"
+            mw.writerow({"key": key, "batch": batch, "run": run.name, "kind": kind, "leg": name,
+                         "t": round(t - truth[0][0], 3), "scan_age": round(t - st[j], 3) if j >= 0 else None,
+                         "truth_x": x, "truth_y": y, "truth_yaw": yaw, "centre_wall": A.centre_wall(x, y),
+                         "far": int(far), "c3": int(c3), "wall_seen": int(m.wall_seen), "side": m.side,
+                         "rec_exp": m.expected_dist, "rec_meas": m.measured_dist, "rec_err": m.error,
+                         "shift": m.applied_shift, "tf_x": None if pose is None else pose[0],
+                         "tf_y": None if pose is None else pose[1], "tf_yaw": None if pose is None else pose[2]})
+            if pose is None:
+                continue  # 재현 결과가 없어 summarize_scan.py가 검증 안 된 표본으로 센다
             sc = scans[j][1]
             pts = []
             for i, r in enumerate(sc.ranges):
@@ -206,16 +221,6 @@ def run_one_scan(batch, run: Path, sw, mw):
                 px, py = lx + r * math.cos(ang), ly + r * math.sin(ang)
                 if math.hypot(px, py) <= WIN_R:
                     pts.append((px, py))
-            c3 = far and abs(m.applied_shift) > 1e-6
-            count[kind] += 1
-            count["c3"] += c3
-            key = f"{batch}|{run.name}|{kind}|{count[kind] - 1}"
-            mw.writerow({"key": key, "batch": batch, "run": run.name, "kind": kind, "leg": name,
-                         "t": round(t - truth[0][0], 3), "scan_age": round(t - st[j], 3),
-                         "truth_x": x, "truth_y": y, "truth_yaw": yaw, "centre_wall": A.centre_wall(x, y),
-                         "far": int(far), "c3": int(c3), "wall_seen": int(m.wall_seen), "side": m.side,
-                         "rec_exp": m.expected_dist, "rec_meas": m.measured_dist, "rec_err": m.error,
-                         "shift": m.applied_shift, "tf_x": pose[0], "tf_y": pose[1], "tf_yaw": pose[2]})
             sw.writerow([key, pose[0], pose[1], pose[2], len(pts), *[v for p in pts for v in p]])
     return {"batch": batch, "run": run.name, "fw": len(fw), "scan": len(scans), "base": base, "laser": laser,
             "lidar_in_base": [round(lx, 4), round(ly, 4), round(lyaw, 4)], **count,
