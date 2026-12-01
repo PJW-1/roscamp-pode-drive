@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | `r0_s1`, `r0_s2` | R0 | 없음 | 1, 2 | `n26/t_demo_hist_sym/model_2044.pt` (demohistsym) |
 | `r2_s1`, `r2_s2` | R2 | 없음 | 1, 2 | 같음 |
-| `r0v_s1`, `r0v_s2` | R0 | 있음 | 1, 2 | `d12/init_demohistsym_vision.pt` = demohistsym에 `widen_checkpoint.py --add_vision` |
+| `r0v_s1`, `r0v_s2` | R0 | 있음 | 1, 2 | `d12/init_demohistsym_vision_<sha12>.pt` = 고정 사본의 코드로 demohistsym에 `widen_checkpoint.py --add_vision` |
 | `r2v_s1`, `r2v_s2` | R2 | 있음 | 1, 2 | 같음 |
 
 - 모두 300번 이어 학습, 4096 env, `--init_std 0.3`, `--symmetry aug`. 순서: seed 1의 R0, R2, R0+V, R2+V, 그다음 seed 2를 같은 순서로.
@@ -34,7 +34,7 @@ demohistsym(`n26/t_demo_hist_sym/run_config.json`)의 `--set` 16개, `--init_std
 | 키 | demohistsym | R0 | R2 | V 있음 (R0+V, R2+V) |
 |---|---|---|---|---|
 | `seed` | 3 | 1 / 2 | 1 / 2 | 1 / 2 |
-| `init` | `n26/init_acd3_hist3.pt` | demohistsym `model_2044.pt` | 같음 | `d12/init_demohistsym_vision.pt` |
+| `init` | `n26/init_acd3_hist3.pt` | demohistsym `model_2044.pt` | 같음 | `d12/init_demohistsym_vision_<sha12>.pt` |
 | arena `mover_splus_prob` (S+ 섞기, 4절) | 0 | **0.3** | **0.3** | **0.3** |
 | task `w_time` | −0.05 | −0.05 | **−0.1** | 보상에 따름 |
 | task `w_arrival` | 10 | 10 | **100** | 보상에 따름 |
@@ -80,7 +80,7 @@ play.py --out d12/e_<판>_<칸> --viz none --checkpoint <t_<판>의 마지막 mo
 
 큐는 판마다 무거운 작업 잠금(`C:/Users/pjw/ros2camp/.heavy_run.lock`, 소유자 `rl-d12 <판> …`)을 잡고 학습과 평가 3칸을
 마친 뒤 푼다. `.heavy_run.queue/`에 파일이 있거나 잠금이 잡혀 있으면 30 s마다 다시 본다. 끝나면
-`d_stage_judge.py judge`가 `d12/judge/d_stage_judge.{json,md}`를 쓴다. 판정 결과로 이 문서를 고치지 않는다.
+`d_stage_judge.py judge`가 `d12/judge/d_stage_judge.{json,md}`를 쓴다. 큐는 같은 고정 사본(`src=<SHA>` 기록)에서 끝난 작업만 건너뛴다. 판정 결과로 이 문서를 고치지 않는다.
 
 ## 3. 판정 기준 (계획 7절 그대로, 숫자 문턱은 바꾸지 않음)
 
@@ -122,7 +122,7 @@ R2가 아래를 모두 채우면 "통과"이고 고른 보상은 R2, 아니면 R
 
 | 무엇 | 정한 것 | 이유 |
 |---|---|---|
-| T = 0이고 Δ = 0 | "나빠지지 않음" 조건(2~4)은 채운 것으로 본다. 조건 1은 엄격한 부등호 그대로(채우지 못함) | 두 판이 똑같은 값(예: 두 판 모두 시간 초과 0건)이면 SE와 S가 0이라 문자 그대로는 "Δ < 0"이 되어 같은 값도 실패한다. 문턱을 넓히는 것이 아니라 똑같은 경우만 다룬다. **사용자 확인 필요** |
+| T = 0이고 Δ = 0 | 계획의 엄격한 부등호 그대로 둔다: 어느 조건도 채우지 못한다. 판정 md의 메모에 그런 줄을 따로 적는다 | 두 판이 똑같은 값(예: 두 판 모두 시간 초과 0건)이면 SE와 S가 0이라 "나빠지지 않음"(2~4)도 실패한다. 예외를 두면 기준을 느슨하게 하는 것이라 넣지 않았다. **사용자 확인 필요**(이런 줄이 나오면 사용자가 정한다) |
 | 4번의 칸 | 세 칸 모두 | 계획이 칸을 정하지 않았다 |
 | 사람 충돌의 정의 | 위 3-2 | B단계 진단과 같게 |
 | `--init_std` | 0.3 | demohistsym 실행과 같은 값 |

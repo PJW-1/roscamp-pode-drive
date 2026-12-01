@@ -48,7 +48,7 @@ CELL_aisle="$OBS --set speed_cap_range=0.12,0.12 --set robot_max=0 --set mover_p
 --set obstacle_demo_aisle_prob=1 --set obstacle_demo_counts=1,1"
 
 # V 있음 판의 시작점: demohistsym 에 V 8칸을 끼운 것 (widen_checkpoint.py --add_vision, 첫 층 가중치 0)
-INIT_V=$R/init_demohistsym_vision.pt
+INIT_V=$R/init_demohistsym_vision_${SHA:0:12}.pt  # 사본마다 따로 (그 사본의 widen 으로 만든 것만 씀)
 make_init_v() {
   [ -f "$INIT_V" ] && return 0
   # shellcheck disable=SC2086
@@ -56,7 +56,11 @@ make_init_v() {
     $VIS || return 1
 }
 
-ok_mark() { awk -v t="$1" '$1 == t { s = $2 } END { exit !(s == "exit=0") }' "$R/queue_status.txt" 2>/dev/null; }
+# 끝난 작업 = 그 작업의 마지막 기록이 exit=0 이고 같은 고정 사본 (src=<SHA>) 에서 돈 것
+ok_mark() {
+  awk -v t="$1" -v src="src=$SHA" '$1 == t { s = $2; c = $NF } END { exit !(s == "exit=0" && c == src) }' \
+    "$R/queue_status.txt" 2>/dev/null
+}
 step() {  # 작업 이름, 결과 파일, 명령...
   local tag=$1 out=$2
   shift 2

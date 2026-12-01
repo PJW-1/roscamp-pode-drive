@@ -15,8 +15,10 @@ QNAME=rl-d12-smoke
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
 [ -e "$OUT" ] && { echo "$OUT exists: use a new folder"; exit 2; }
 mkdir -p "$OUT"
+SHA=$(cat "$SRC/SOURCE_SHA")
 R=$OUT QNAME=$QNAME ITERS=3 NUM_ENVS=64 EVAL_ENVS=64 CELLS=xcross PAUSE_S=0 \
-  bash "$HERE/queue.sh" "$SRC" r0_s1 r2_s1 r0v_s1 r2v_s1 || { echo "smoke queue failed"; exit 1; }
+  bash "$SRC/docs/rl_vision_d_stage_2026-12-02/queue.sh" "$SRC" r0_s1 r2_s1 r0v_s1 r2v_s1 \
+  || { echo "smoke queue failed"; exit 1; }
 
 # ---- 2. S+ 비율과 V 켬/끔 초기 장면 해시 ----
 OBS="--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 --set lidar_stride_steps=4"
@@ -35,11 +37,13 @@ P=$SRC/learning/store_arena
 # shellcheck disable=SC2086
 "$PY" "$P/play.py" --out "$OUT/splus_novis" --viz none --checkpoint /d/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt \
   --num_envs 64 --episodes 10 --seed 7 $TRAIN_SCENE < /dev/null > "$OUT/splus_novis.log" 2>&1
-echo "splus_novis exit=$?"
+rc1=$?
+echo "splus_novis exit=$rc1"
 # shellcheck disable=SC2086
-"$PY" "$P/play.py" --out "$OUT/splus_vis" --viz none --checkpoint "$OUT/init_demohistsym_vision.pt" \
+"$PY" "$P/play.py" --out "$OUT/splus_vis" --viz none --checkpoint "$OUT/init_demohistsym_vision_${SHA:0:12}.pt" \
   --num_envs 64 --episodes 10 --seed 7 $TRAIN_SCENE --set vision_obs=1 < /dev/null > "$OUT/splus_vis.log" 2>&1
-echo "splus_vis exit=$?"
+rc2=$?
+echo "splus_vis exit=$rc2"
 "$PY" - "$OUT" <<'EOF'
 import json, sys
 import numpy as np
@@ -62,4 +66,9 @@ for d in ("splus_novis", "splus_vis"):
         res[d] = f"error {e}"
 json.dump(res, open(f"{out}/smoke_checks.json", "w", encoding="utf-8"), indent=1)
 print(json.dumps(res, indent=1))
+bad = [k for k, v in res.items() if v is not True and not isinstance(v, dict)]
+sys.exit(1 if bad else 0)
 EOF
+rc3=$?
+[ $rc1 -eq 0 ] && [ $rc2 -eq 0 ] && [ $rc3 -eq 0 ] || { echo "smoke checks failed ($rc1 $rc2 $rc3)"; exit 1; }
+echo "smoke ok"

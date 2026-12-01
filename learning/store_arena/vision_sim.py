@@ -114,7 +114,9 @@ class VisionModel:
         self.has = torch.zeros(n, dtype=torch.bool, device=device)
         self.held = torch.zeros(n, dtype=torch.long, device=device)
         self.kind = torch.zeros(n, dtype=torch.long, device=device)
-        self.dist, self.bearing, self.stamp = z.clone(), z.clone(), z.clone()
+        self.dist, self.bearing = z.clone(), z.clone()
+        # 촬영 시각은 에피소드 스텝 번호로 (나이 = 스텝 차이 × dt: float32 오차로 0.5 s 를 넘지 않게)
+        self.stamp_step = torch.zeros(n, dtype=torch.long, device=device)
 
     def _rand(self, *shape) -> torch.Tensor:
         return torch.rand(shape, generator=self.gen, device=self.device)
@@ -150,7 +152,6 @@ class VisionModel:
         n, dev = self.n, self.device
         rows = torch.arange(n, device=dev)
         ep_step = ep_step.long()
-        now = ep_step.float() * self.dt
         self.acc = self.acc + self.rate * self.dt
         cap = self.acc >= 1.0 - 1e-6
         self.acc = torch.where(cap, self.acc - 1.0, self.acc)
@@ -187,9 +188,10 @@ class VisionModel:
         self.kind = torch.where(det, obs_kind, self.kind)
         self.dist = torch.where(det, d_obs, self.dist)
         self.bearing = torch.where(det, b_obs, self.bearing)
-        self.stamp = torch.where(det, src.float() * self.dt, self.stamp)
+        self.stamp_step = torch.where(det, src, self.stamp_step)
         self.has = self.has | det
-        age = torch.where(self.has, now - self.stamp, torch.zeros_like(now))
+        steps = (ep_step - self.stamp_step).to(torch.float64)
+        age = torch.where(self.has, steps * self.dt, torch.zeros_like(steps)).float()
         return self.has.clone(), self.kind.clone(), self.dist.clone(), self.bearing.clone(), age
 
     def _misclassify(self, kind: torch.Tensor, u: torch.Tensor) -> torch.Tensor:

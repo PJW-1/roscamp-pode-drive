@@ -51,8 +51,9 @@ def make_root(tmp_path, person=None, success=None, flips=None, unpaired=()):
             for k in J.SEEDS:
                 run = J.run_name(r, v, k)
                 for c in J.CELLS:
-                    # 같은 seed 의 짝 판은 같은 난수에서 시작하고 바뀐 확률만 다르게
-                    rng = np.random.default_rng(100 * k + J.CELLS.index(c))
+                    # 판마다 다른 난수 (같은 분포): 실제 판처럼 SE 와 S 가 0 이 아니다
+                    idx = 2 * J.REWARDS.index(r) + int(v)
+                    rng = np.random.default_rng(1000 * k + 10 * J.CELLS.index(c) + idx)
                     pp = person.get((r, v, k), 0.7) if c == "xcross" else 0.0
                     ps = success.get((r, v, k, c), 0.25 if c == "xcross" else 0.6)
                     code, hit = outcomes(rng, pp, ps)
@@ -71,7 +72,7 @@ def test_all_equal_runs_fail_condition_1_and_keep_r0(tmp_path):
     assert len(rows) == 2 * len(J.CONDITIONS)
     assert all(r["paired"] for r in rows)
     one = [r for r in rows if r["cond"] == 1]
-    assert all(r["delta"] == 0 and not r["met"] for r in one)
+    assert all(abs(r["delta"]) < 0.05 and not r["met"] for r in one)
 
 
 def test_r2_passes_when_person_collisions_drop_on_both_seeds(tmp_path):
@@ -143,9 +144,9 @@ def test_paired_se_is_the_se_of_episode_differences():
     assert d == pytest.approx(0.25) and se == pytest.approx(np.std(diff, ddof=1) / 2)
 
 
-def test_identical_values_with_zero_threshold():
-    """두 판이 똑같고 T 가 0 이면 '나빠지지 않음' 은 채우고, 조건 1 (줄어듦) 은 못 채운다."""
-    assert J.met(0.0, 0.0, "lt_pos") and J.met(0.0, 0.0, "gt_neg")
+def test_identical_values_with_zero_threshold_meet_nothing():
+    """계획의 엄격한 부등호 그대로: Δ = 0, T = 0 이면 어느 조건도 못 채운다 (사용자 확인 사항)."""
+    assert not J.met(0.0, 0.0, "lt_pos") and not J.met(0.0, 0.0, "gt_neg")
     assert not J.met(0.0, 0.0, "lt_neg")
     assert not J.met(1e-9, 0.0, "lt_pos") and not J.met(-1e-9, 0.0, "gt_neg")
     assert J.met(0.01, 0.02, "lt_pos") and not J.met(0.02, 0.02, "lt_pos")

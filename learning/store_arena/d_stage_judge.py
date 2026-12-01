@@ -108,12 +108,10 @@ CONDITIONS = (
 
 
 def met(delta: float, t: float, kind: str) -> bool:
-    """조건 하나. "나빠지지 않음" (2~4) 에서 두 판이 똑같아 Δ = 0 이고 T = 0 (SE 0, S 0) 이면 채운 것으로
-    본다 (예: 두 판 모두 시간 초과 0 건. 기준 문서 3-4절). 조건 1 은 엄격한 부등호 그대로."""
+    """조건 하나, 계획의 엄격한 부등호 그대로. 두 판이 똑같아 Δ = 0, T = 0 이면 "나빠지지 않음" 도 못
+    채운다 (기준 문서 3-4절: 사용자에게 물을 것. 판정 md 가 그런 줄을 따로 적는다)."""
     if kind == "lt_neg":
         return delta < -t
-    if delta == 0.0 and t == 0.0:
-        return True
     if kind == "gt_neg":
         return delta > -t
     return delta < t
@@ -179,6 +177,12 @@ def judge(root: str) -> dict:
                      "(이 큐에는 없음). 실패하면 고른 것을 취소한다")
     if vision["seed3_allowed"]:
         notes.append("비전: 한 seed 만 1번을 채움 -> '도움이 된다' 아님")
+    for name, part in (("보상", reward), ("비전", vision)):
+        ties = [r for r in part["rows"] if r["cond"] > 1 and r["delta"] == 0.0 and r["T"] == 0.0]
+        if ties:
+            where = ", ".join(f"{r['metric']}/{r['cell']}/seed {r['seed']}" for r in ties)
+            notes.append(f"{name}: 두 판이 똑같아 Δ = 0, T = 0 인 줄이 있어 엄격한 부등호로 '채우지 못함' 이 됐다 "
+                         f"({where}). 기준 문서 3-4절의 사용자 확인 사항")
     return {
         "complete": True,
         "reward": {"verdict": "R2 통과" if reward["pass"] else "R2 통과 아님", **reward},

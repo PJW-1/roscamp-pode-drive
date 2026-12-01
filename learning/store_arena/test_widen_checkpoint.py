@@ -292,3 +292,11 @@ def test_the_command_line_adds_vision(tmp_path):
     assert new["widened_spec"]["vision_obs"] == 1
     bad = subprocess.run(args[:-12] + ["--add_vision", "--add_intent"] + args[-12:], capture_output=True)
     assert bad.returncode != 0
+
+
+def test_adding_intent_to_a_vision_checkpoint_is_refused():
+    """V 는 intent 뒤라 V 가 있는 체크포인트 끝에 intent 를 붙이면 순서가 어긋난다."""
+    spec = dataclasses.replace(ts.SPEC, **RECIPE, intent_robots=2, vision_obs=1)
+    ck, _ = trained_recipe_checkpoint()
+    with pytest.raises(ValueError, match="vision"):
+        wc.add_intent(ck, spec)

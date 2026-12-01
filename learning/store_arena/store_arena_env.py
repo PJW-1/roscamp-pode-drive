@@ -1231,7 +1231,8 @@ class StoreArenaEnv(GoalReachEnv):
         parts = [self.route, self.start_xy, self.start_yaw, self.goal_xy, self.v_cap, self.ep_limit,
                  self.splus_on, self.splus_d, self.cleaner_on, self.scen_pick, self.ghost_kind,
                  self.robot_t.T, self.robot_active.T, self.robot_priority.T, self.mover_yield.T,
-                 self.mover_t.T, self.lidar_scale]
+                 self.mover_t.T, self.lidar_scale, self.handover_start, self.corner_start,
+                 self.cmd]  # cmd: 인계 출발의 초기 (0, w0) (_spin_up)
         for legs in self.mover_legs:
             parts += [legs[k_] for k_ in sorted(legs)]
         for route in self.robot_routes:

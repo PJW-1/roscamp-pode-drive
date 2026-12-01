@@ -68,6 +68,8 @@ def add_intent(ck: dict, spec) -> dict:
     actor 입력 끝, critic 특권 항목 앞에 첫 층 가중치 0 으로 넣어 두 출력이 그대로."""
     if not spec.intent_robots:
         raise ValueError("spec has no intent block")
+    if spec.vision_obs:  # V 는 intent 뒤: actor 끝에 끼우면 순서가 어긋남
+        raise ValueError("adding intent to a layout with the vision block is not supported")
     base = dataclasses.replace(spec, intent_robots=0, intent_priority=0)
     at = ts.obs_dim(base)
     actor, critic = ck["actor_state_dict"], ck["critic_state_dict"]

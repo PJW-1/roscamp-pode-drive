@@ -300,3 +300,17 @@ def test_same_seed_same_outputs():
         return torch.stack(res)
 
     assert torch.equal(go(5), go(5)) and not torch.equal(go(5), go(6))
+
+
+def test_an_age_of_exactly_ten_steps_is_still_valid():
+    """나이는 스텝 차이 × dt 로 센다: 스텝 21 에 스텝 11 촬영분은 정확히 0.5 s 라 유효 (float32 오차로 만료 안 됨)."""
+    m = model()
+    fix(m, delay_steps=2)
+    run(m, [ONE] * 14)  # 스텝 13 에 스텝 11 촬영분 도착
+    m.miss[:] = 1.0
+    out = run_from(m, 14, [ONE] * 8)  # 스텝 14..21
+    has, kind, dist, bearing, age = out[-1]
+    assert age == 0.5
+    v = ts.vision_block(torch.tensor([has]), torch.tensor([kind]), torch.tensor([dist]),
+                        torch.tensor([bearing]), torch.tensor([age], dtype=torch.float32))
+    assert v[0, 0] == 1.0 and v[0, 7] == 1.0
