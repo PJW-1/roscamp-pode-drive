@@ -1,0 +1,66 @@
+== make_params (speed 0.12)
+make_params: speed 0.12 m/s -> /home/pjw/gg_build/mppi_prep/params_ctrl/nav2_params.yaml, /home/pjw/gg_build/mppi_prep/params_ctrl/avoidance.yaml
+make_params: fixed-line check off
+== ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 use_sim_time:=false map:=/mnt/c/Users/pjw/ros2camp/pd-mppi-prep/tools/real_pode/maps/arena_v7_a.yaml map_fine:=/mnt/c/Users/pjw/ros2camp/pd-mppi-prep/tools/real_pode/maps/arena_v7_fine.yaml keepout_mask:=/mnt/c/Users/pjw/ros2camp/pd-mppi-prep/tools/real_pode/maps/arena_v7_keepout.yaml params_file:=/home/pjw/gg_build/mppi_prep/params_ctrl/nav2_params.yaml avoidance_params_file:=/home/pjw/gg_build/mppi_prep/params_ctrl/avoidance.yaml initial_x:=0.5 initial_y:=0.57 initial_yaw:=0.0 peer_obstacles:=false log_level:=warn use_composition:=true plan_keep:=true follow_wall:=false mppi_timed:=false
+launch pid 24224, helpers 24221 24222 24223
+== lifecycle (all active: 1 after ~2 s)
+map_server: active [3]
+map_server_fine: active [3]
+amcl: active [3]
+controller_server: active [3]
+planner_server: active [3]
+behavior_server: active [3]
+bt_navigator: active [3]
+keepout_mask_server: active [3]
+costmap_filter_info_server: active [3]
+== node list
+/launch_ros_24224
+/pode1/amcl
+/pode1/behavior_server
+/pode1/bt_navigator
+/pode1/bt_navigator_navigate_to_pose_rclcpp_node
+/pode1/controller_server
+/pode1/costmap_filter_info_server
+/pode1/global_costmap/global_costmap
+/pode1/keepout_mask_server
+/pode1/lifecycle_manager_keepout
+/pode1/lifecycle_manager_localization
+/pode1/lifecycle_manager_navigation
+/pode1/local_costmap/local_costmap
+/pode1/map_server
+/pode1/map_server_fine
+/pode1/nav2_container
+/pode1/plan_keep
+/pode1/planner_server
+/pode1/transform_listener_impl_71a8ac00b3f0
+/pode1/transform_listener_impl_71a8b00020b0
+/static_transform_publisher_rEx0BZ0cPEC03DAu
+/static_transform_publisher_ueHFzR7BknqVJHVD
+== controller_plugins
+String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal']
+== FollowPathMPPI params (dump)
+FollowPathMPPI.plugin: Parameter not set
+FollowPathMPPI.primary_controller: Parameter not set
+FollowPathMPPI.timed_controller: Parameter not set
+FollowPathMPPI.batch_size: Parameter not set
+FollowPathMPPI.time_steps: Parameter not set
+FollowPathMPPI.model_dt: Parameter not set
+FollowPathMPPI.vx_max: Parameter not set
+FollowPathMPPI.summary_period_s: Parameter not set
+FollowPathMPPI.slow_ms: Parameter not set
+FollowPathMPPI.summary_level: Parameter not set
+FollowPathMPPI.angular_dist_threshold: Parameter not set
+== bt xml
+String value is: /home/pjw/gg_build/mppi_prep/install/pode_nav_config/share/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml
+12:  - ControllerSelector의 default_controller가 FollowPath가 아니라 FollowPathGoal이다(goal용
+30:        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPathGoal" topic_name="controller_selector"/>
+== stopping launch (SIGINT)
+launch still alive after 30 s, TERM
+/tmp/nav2_tree_mppi_scpzpxof.xml
+/tmp/nav2_tree_mppi_u6xt37px.xml
+/tmp/nav2_tree_mppi_wsu7fsmd.xml
+/tmp/nav2_tree_mppi_z0her1yh.xml
+/tmp/nav2_tree_mppi_zswfceda.xml
+== leftovers
+  22612 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 44 --rmw-implementation rmw_fastrtps_cpp
+done

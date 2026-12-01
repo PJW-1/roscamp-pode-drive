@@ -43,8 +43,8 @@
 5. 실제로 선택된 controller를 확인한다. 셋 다 맞아야 MPPI로 잰 판이다.
    - 시작 기록(`logs/launch_*.log`)에 `real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)` 줄이 있다. "Failed to load"나 active가 되지 못한 노드가 없다.
    - 트리: `ros2 param get /pode1/bt_navigator default_nav_to_pose_bt_xml`가 `/tmp/nav2_tree_mppi_*.xml`을 가리키고, 그 파일에 `default_controller="FollowPathMPPI"`가 있다(`grep default_controller <그 파일>`).
-   - 실제 계산: Nav2 goal 구간을 달리는 동안 `ros2 topic hz /pode1/FollowPathMPPI/compute_ms`가 약 20 Hz다. 고정 경로 구간에서는 멈춘다. 이 토픽이 안 나오면 MPPI가 쓰이지 않은 것이다.
-   - TimingShim 요약 줄 `timing FollowPathMPPI: n=.. p50=.. p95=.. max=.. over_slow=..`에서 `total_n`이 늘어난다(`n`은 창 하나의 호출 수라 창마다 새로 센다). 실물 launch의 로그 수준이 warn이라 요약 줄도 `summary_level: warn`으로 낸다. 줄이 보이지 않으면 `compute_ms` bag에서 같은 값을 낸다.
+   - 실제 계산: Nav2 goal 구간을 달리는 동안 `ros2 topic hz /pode1/FollowPathMPPI/compute_ms`가 약 20 Hz다. 고정 경로 구간과 RotationShim이 제자리에서 도는 동안에는 나오지 않는다. 이 토픽이 안 나오면 MPPI가 쓰이지 않은 것이다.
+   - TimingShim 요약 줄 `timing FollowPathMPPI: n=.. p50=.. p95=.. max=.. over_slow=..`에서 `total_n`이 늘어난다(`n`은 창 하나의 호출 수라 창마다 새로 센다). 실물 launch의 로그 수준이 warn이라 요약 줄도 `summary_level: warn`으로 낸다. 줄이 보이지 않으면 `compute_ms` bag에서 같은 값을 낸다. 첫 창 줄은 activate부터 첫 호출까지라 `n=1`에 `window_s`가 길게 나올 수 있다.
 
 ## 3. 돌릴 주행과 기록할 것
 
@@ -58,7 +58,7 @@
   - `logs/cpu_<판 이름>.csv`(Nav2 컨테이너 프로세스 · 스레드 CPU, 보드 CPU, `vcgencmd measure_temp`, `vcgencmd get_throttled`)
   - 판 bag(`bags/<판 이름>`, 경로 오차 · 여유 · 접촉을 볼 scan, odom, cmd_vel, amcl_pose, plan)
   - 시작 · 끝 시각, 배터리, 주위 온도 메모
-- 끝나면 `stop.sh` → 두 bag을 SIGINT로 멈춤(`bag_record.sh stop`, 따로 켠 `ros2 bag record`는 `kill -INT`) → cpu_log를 Ctrl+C(또는 `kill -INT`).
+- 끝나면 `stop.sh` → 두 bag을 SIGINT로 멈춤(`bag_record.sh stop`, 따로 켠 `ros2 bag record`는 `kill -INT`, 스크립트 안에서 `&`로 켜 INT가 무시되면 `kill -TERM`) → cpu_log를 Ctrl+C(또는 `kill -INT`).
 - 판정(PC, 로봇에서 가져온 bag으로): `python3 tools/mppi_timing/timing_report.py --bag <bags/<판 이름>_mppi> --controller FollowPathMPPI --max-p95 <기준> --max-ms <기준> --max-over-slow <기준>`. 종료 코드 0은 통과, 1은 기준 미달, 2는 자료 없음이다. bag 값은 그대로 견준다(`exact=yes`). 기준 값은 4절에서 정한다.
 - 로그(`--log <launch_*.log>`)는 bag이 없을 때만 대신 쓴다. 로그의 누적 요약에는 워밍업이 들어가고, 값은 찍힌 자리수의 반 단위를 더해 보수적으로 견주므로(`exact=no`) 기준과 같은 값도 미달로 나올 수 있다. `--log`와 `--bag`을 한 명령에 함께 주면 둘 중 하나만 미달이어도 미달이 되므로, 판정에는 함께 주지 않는다.
 - `get_throttled`가 0x0이 아니면 그 판은 쓰로틀이 끼었다고 적는다(비트 0 저전압, 1 클럭 제한, 2 쓰로틀, 3 온도 한계. 16~19는 부팅 뒤 한 번이라도 있었음).
@@ -89,4 +89,5 @@
 - 실물 선속도 응답 지연은 0.055~0.084 s로 Gazebo(0.019~0.048 s)보다 길다(`docs/report_2026-11-26_rl_sysid.md` 1절, RL 갈래 문서라 이 main에는 없다). 시뮬에서 맞춘 MPPI 값이 실물에서 같은 품질을 낸다고 보지 않는다.
 - `vx_max`는 FollowPath 속도를 따르므로, SPEED를 0.12보다 낮게 주면 시뮬 L1과 그 값 하나가 다르다.
 - `cpu_log.py`의 스레드 이름은 커널이 15자로 자른 이름이라 컨테이너 스레드는 모두 `component_conta...`로 보일 수 있다. 스레드는 tid로 가른다.
-- 이 묶음은 PC 시험(대역 /proc, 대역 ros2)으로만 확인했다. 로봇에서 돌린 적은 없다.
+- 이 묶음은 PC에서만 확인했다. 단위 시험에 더해, 실물 `nav2.launch.py`를 같은 인자로 PC(WSL)에서 띄워 plugin 로딩, 트리 선택, compute_ms 20 Hz, warn 요약 줄, `timing_report.py`를 확인했다(`results/2026-12-01/mppi_prep_smoke/README.md`). `real_pode.launch.py` 자체와 로봇에서는 돌린 적이 없다.
+- 끝낼 때 Nav2 컨테이너가 SIGSEGV로 죽는 것은 MPPI 없이도 같다(위 스모크). `timing_total` 줄은 그 전에 남는다.
