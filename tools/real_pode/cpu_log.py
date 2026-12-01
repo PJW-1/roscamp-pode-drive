@@ -62,8 +62,11 @@ def snapshot(proc: Path, patterns) -> dict:
         if text is None:
             continue
         seen[("proc", pid, pid)] = _ticks(text)
-        task = proc / str(pid) / "task"
-        for tid_dir in (task.iterdir() if task.is_dir() else ()):
+        try:
+            tids = list((proc / str(pid) / "task").iterdir())
+        except OSError:  # 그사이 끝난 프로세스: 스레드는 다음 간격에 새 pid로 잰다
+            tids = []
+        for tid_dir in tids:
             text = _read(tid_dir / "stat")
             if text is not None and tid_dir.name.isdigit():
                 seen[("thread", pid, int(tid_dir.name))] = _ticks(text)

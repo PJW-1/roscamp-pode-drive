@@ -1494,6 +1494,26 @@ def test_cpu_log_writes_process_thread_and_board_rows(tmp_path, monkeypatch):
     assert board["cpu_pct"] == f"{100 * 500 / 1500:.1f}"
 
 
+def test_cpu_log_survives_a_container_that_exits_while_its_threads_are_listed(tmp_path,
+                                                                             monkeypatch):
+    # is_dir() 뒤, task 폴더를 여는 사이에 컨테이너가 끝나면 그 프로세스만 빼고 계속 잰다
+    import cpu_log
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 5), (100, 101): ("component_conta", 5)})
+    gone = proc / "100" / "task"
+    real_iterdir = cpu_log.Path.iterdir
+
+    def iterdir(self):
+        if self == gone:
+            raise FileNotFoundError(str(self))
+        return real_iterdir(self)
+
+    monkeypatch.setattr(cpu_log.Path, "iterdir", iterdir)
+    snap = cpu_log.snapshot(proc, cpu_log.DEFAULT_MATCH)
+    assert ("proc", 100, 100) in snap["tasks"]
+    assert not any(kind == "thread" for kind, _, _ in snap["tasks"])
+
+
 def test_cpu_log_without_vcgencmd_leaves_the_board_fields_empty(tmp_path):
     proc = tmp_path / "proc"
     _fake_proc(proc, {(100, 100): ("component_conta", 5)})
