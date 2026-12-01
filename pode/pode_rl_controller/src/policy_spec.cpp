@@ -68,7 +68,7 @@ void read_blocks(const YAML::Node & root, const std::string & path, PolicySpec &
   }
   if (s.has_block("vision")) {
     // 학습 쪽(export_policy.py)이 적은 V 규칙이 이 플러그인의 상수와 같아야 한다.
-    // 다르면 같은 입력에서 다른 8칸을 만들므로 거부한다.
+    // 다르면 같은 입력에서 다른 8칸을 만들므로 거부한다. NaN도 거부하도록 <=를 부정해 비교한다.
     const YAML::Node b = root["vision"];
     if (!b) {
       throw std::runtime_error(
@@ -79,8 +79,8 @@ void read_blocks(const YAML::Node & root, const std::string & path, PolicySpec &
     if (b["dim"].as<int>() != kVisionDim ||
       b["names"].as<std::vector<std::string>>() != vision_names() ||
       b["kinds"].as<std::vector<std::string>>() != kinds ||
-      std::abs(b["dist_scale_m"].as<double>() - kVisionDistScale) > 1e-9 ||
-      std::abs(b["max_age_s"].as<double>() - kVisionMaxAge) > 1e-9)
+      !(std::abs(b["dist_scale_m"].as<double>() - kVisionDistScale) <= 1e-9) ||
+      !(std::abs(b["max_age_s"].as<double>() - kVisionMaxAge) <= 1e-9))
     {
       throw std::runtime_error(
         path + ": the vision entry must be dim 8, the eight vision_* names in order, kinds "

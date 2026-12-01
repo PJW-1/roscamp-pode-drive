@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -171,6 +172,10 @@ TEST(Format3Spec, RefusesWhatThePluginCannotBuild)
         return s;}},
     {"vision_entry_age", [] {auto s = format3({"vision"}); s["vision"]["max_age_s"] = 1.0;
         return s;}},
+    {"vision_entry_scale_nan", [] {auto s = format3({"vision"});
+        s["vision"]["dist_scale_m"] = std::numeric_limits<double>::quiet_NaN(); return s;}},
+    {"vision_entry_age_nan", [] {auto s = format3({"vision"});
+        s["vision"]["max_age_s"] = std::numeric_limits<double>::quiet_NaN(); return s;}},
   };
   for (const auto & [name, make] : cases) {
     EXPECT_NE(refusal(make(), name), "") << name;
