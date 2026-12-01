@@ -164,6 +164,23 @@ class CleanPlan:
     def edge_clear(self, pts) -> bool:
         return self.cov.edge_clear(self.grid, pts, self.params, self.followed)
 
+    def off_walls(self, pts) -> list:
+        """바깥 벽에서 원 검사 거리(solid_reach)보다 가까운 점을 그 거리까지 벽에서 뗀다."""
+        x0, y0, x1, y1 = self.grid.box
+        r = self.grid.solid_reach
+        return [(min(max(p[0], x0 + r), x1 - r), min(max(p[1], y0 + r), y1 - r)) for p in pts]
+
+    def back_path(self, here, back) -> list:
+        """지나온 선(back: 지금 자리 뒤 꼭짓점부터 다리 시작까지)을 거꾸로 물러나는 길.
+        물러나기는 쓸지 않으므로 꼭짓점을 벽에서 원 검사 거리까지 떼어 따른다: 후진은 가장자리 선
+        (벽 틈 3 cm) 위 모퉁이를 돌며 벽 쪽으로 약 3 cm 넘어갔다(보고서 11.7.2). 다 뗀 길, 바로 뒤
+        꼭짓점만 그대로 둔 길, 지나온 선 그대로 가운데 쓸기 검사를 먼저 지나는 것을 쓴다."""
+        back = list(back)
+        for pts in ([here, *self.off_walls(back)], [here, back[0], *self.off_walls(back[1:])]):
+            if self.edge_clear(pts):
+                return pts
+        return [here, *back]
+
     def on_edge(self, here) -> bool:
         """원 검사 거리보다 EDGE_OFF_M 넘게 벽 쪽에 있다: 그 자리에서 돌거나 다시 잇지 않는다."""
         return self.cov.segment_slack(self.grid, here, here) < -EDGE_OFF_M
@@ -537,7 +554,8 @@ class Cleaning:
         self._clean_requeue(m, job)
         i = min(range(len(trail) - 1), key=lambda j: point_segment_distance(here, trail[j],
                                                                             trail[j + 1]))
-        leg = self._leg(EDGE_BACK, "clean_edge_back", [here, *trail[i::-1]], None)
+        leg = self._leg(EDGE_BACK, "clean_edge_back", self._clean_plan.back_path(here, trail[i::-1]),
+                        None)
         refusal = (None if self._clean_plan.edge_clear(leg.points)
                    else "the way back does not pass the sweep") or self._clean_take(m, leg)
         if refusal:

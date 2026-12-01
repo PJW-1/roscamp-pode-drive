@@ -362,6 +362,41 @@ def test_right_at_the_corner_it_backs_off_along_the_edge_and_counts_the_leg():
     assert 0 in job.edge_done and job.edge_trail is None and job.edge_end is None
 
 
+def test_the_back_off_keeps_the_wall_clearance_of_a_move_not_the_edge_line():
+    """물러나기는 쓸지 않는다: 지나온 꼭짓점을 벽에서 원 검사 거리(몸 반지름 + 벽 여유)까지 떼어 따른다.
+    12-01 Gazebo 판에서 후진 RPP가 가장자리 선(벽 틈 3 cm) 위 90도 모퉁이를 돌며 벽 쪽으로 약 3 cm
+    넘어가 남쪽 벽에 닿았다(보고서 11.5.2, 11.7.2)."""
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.005)
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+    plan = w.t._clean_plan
+    path = [p[:2] for p in back[-1].path]
+    assert math.dist(path[0], stop) < 1e-9 and math.dist(path[-1], pts[0]) < 1e-9
+    reach = plan.grid.solid_reach
+    assert all(plan.cov._wall(plan.grid.box, p) >= reach - 1e-9 for p in path[1:])
+    # 지나온 선의 꼭짓점 차례는 그대로다(모퉁이를 거꾸로 돈다)
+    assert len(path) == len([stop, *pts[-3::-1]])
+    assert plan.edge_clear(path)
+
+
+def test_the_v7_edge_2_back_offs_of_the_gazebo_runs_clear_the_south_corner():
+    """11.5 판 여섯에서 edge 2가 멈춘 자리(동쪽 벽 dip, 관제가 본 자세)에서 물러나는 길: 남동 모퉁이와
+    남쪽 벽 꼭짓점은 벽에서 원 검사 거리 이상 떨어지고, 쓸기 검사를 지난다."""
+    w = _world()
+    plan = w.t._clean_plan
+    trail = plan.edges[2]
+    reach = plan.grid.solid_reach
+    for here in ((1.8903, 0.2519), (1.8933, 0.2571), (1.8979, 0.2550), (1.8950, 0.2374),
+                 (1.8985, 0.2472), (1.8990, 0.2533)):
+        assert plan.on_edge(here)
+        path = plan.back_path(here, trail[-2::-1])
+        assert plan.edge_clear(path), here
+        assert math.dist(path[-1], trail[0]) < 1e-9
+        assert all(plan.cov._wall(plan.grid.box, p) >= reach - 1e-9 for p in path[2:]), (here, path)
+
+
 def test_a_finishing_leg_given_up_for_a_transport_counts_the_edge_once_and_backs_off():
     """마치는 다리 중에 비켜 주면 다리를 다시 돌지 않는다: 한 번만 세고 선을 거꾸로 물러난다."""
     w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
