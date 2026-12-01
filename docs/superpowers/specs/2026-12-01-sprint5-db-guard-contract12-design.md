@@ -1,15 +1,15 @@
-# 스프린트 5 첫 묶음 설계: DB 노출 막기(G1) · contract 1.2 · ReportOrder NOT_READY 다시 보내기(F-1)
+# 스프린트 5 첫 묶음 설계: DB 노출 막기(G1) · contract 1.3 · ReportOrder NOT_READY 다시 보내기(F-1)
 
 - 작성 2026-12-01 · 상태: 구현됨 (2026-12-01)
 - 브랜치: `feat/sprint5-db-guard-contract12` (`docs/sprint5-roadmap`의 `10c7bca`에서 나눔. 로드맵 커밋 두 개가 이 PR에 함께 실림)
-- 묶음: [로드맵](../../../reports/스프린트_5회차/로드맵.md) "구현 가이드" 3장의 PR #1 · #2 · #3을 PR 하나로 (사용자 결정 2026-12-01)
+- 묶음: [로드맵](../../../reports/스프린트_5회차/주문-운영-로드맵.md) "구현 가이드" 3장의 PR #1 · #2 · #3을 PR 하나로 (사용자 결정 2026-12-01)
 - 담는 결정: G 1단계(Q-25, Q25-1), D-01 (나), D-05 · D-05c 중 contract 부분
 - 합의: D-01 (나)의 fleet `report_queue.py` 변경은 주문·운영 관제 담당(사용자) 승인으로 합의됨 (가이드 2장 2번. Pode(AMR) 주행 관제와는 다른 담당)
 
 ## 1. 목적과 까닭
 
 - **G1:** 시험 DB가 superuser 비밀번호 `ifp_test`를 저장소에 공개한 채 모든 주소(`55432`)에 열려 있습니다. 같은 망의 누구나 superuser로 들어올 수 있습니다(토의 기록 ⑤ · ⑥, 5 : 0). 시험 1차 · 2차 때 실제로 망에 연결됐습니다(Q25-1).
-- **contract 1.2:** B(개발자 강제 종료)와 F-1이 모두 인터페이스를 바꿉니다. 한 번에 올려 모두 다시 빌드하는 일을 한 번으로 줄입니다(D-01 조건).
+- **contract 1.3:** B(개발자 강제 종료)와 F-1이 모두 인터페이스를 바꿉니다. 한 번에 올려 모두 다시 빌드하는 일을 한 번으로 줄입니다(D-01 조건).
 - **F-1:** 명세 147행 · IR-70은 central이 준비 중이면 `ReportOrder`를 `NOT_READY`로 거절한다고 적었습니다. 하지만 응답에 `reason` 칸이 없고, fleet은 거절을 다시 보내지 않습니다. 그래서 SYNCING 중 끝 상태 보고가 사라지면, fleet이 다시 켜질 때 같은 건을 두 번 출고할 수 있습니다(로드맵 F-1 "피해").
 
 ## 2. 목표 · 비목표 · 반목표
@@ -36,7 +36,7 @@
 
 | 항목 | 고른 안 | 버린 안 · 까닭 |
 |---|---|---|
-| F-1 | (나) 명세대로: 응답에 `reason`, fleet은 `NOT_READY`만 다시 보냄 (D-01) | (가) central만 고치기: contract 1.2를 B가 어차피 올리므로 (나)의 비용이 줄었음 |
+| F-1 | (나) 명세대로: 응답에 `reason`, fleet은 `NOT_READY`만 다시 보냄 (D-01) | (가) central만 고치기: contract 1.3을 B가 어차피 올리므로 (나)의 비용이 줄었음 |
 | 비밀번호 전달 | compose secrets + `.pgpass` + `pg_service.conf` (조사 문서 권장 1단계) | 환경 변수 비밀번호: `ps` · 로그에 보이기 쉬움 |
 | PR 나누기 | #1 ~ #3을 PR 하나로 (사용자 결정) | 가이드대로 PR 셋: 셋 다 S 크기이고 #2 · #3은 붙어 있음 |
 
@@ -77,7 +77,7 @@
   - 다른 PC의 DBeaver는 포트가 `127.0.0.1`에만 열려 바로 붙지 않으므로, SSH 터널 설정을 따로 설명합니다.
   - 안내판(`CLAUDE.md` · `AGENTS.md`)에 한 줄을 더합니다.
 
-### 4.2 contract 1.2
+### 4.2 contract 1.3
 
 - **`ReportOrder.srv` 응답:**
   ```
@@ -87,7 +87,7 @@
   상수 `REASON_NOT_READY` · `REASON_ORDER_STATE`를 응답 쪽에 둡니다.
 - **`FillBasket.action` 결과:** `string REASON_OPERATOR_ABORT="OPERATOR_ABORT"`와 뜻 주석(D-05, 개발자 강제 종료. 담은 것 ≥ 1이면 일부 출고, 0이면 취소. 처리는 #4).
 - **`contract.yaml`:**
-  - `version: 1.2`와 변경 이력 한 줄
+  - `version: 1.3`와 변경 이력 한 줄
   - 사유 코드 표에 새 묶음 `operator_abort: [OPERATOR_ABORT]`. `FillBasket` 결과 사유이자 PARTIAL · CANCELLED 보고 사유(D-05c)라 `cancel` · `admin` 어느 쪽에도 맞지 않습니다.
 - **명세 · 통신 규칙 (같은 커밋, IR-90):**
   - `인터페이스_명세.md`: 머리 기준 버전, 사유 표(81 · 91행 근처)에 `OPERATOR_ABORT`, `ReportOrder` 응답 칸, 147행은 문구가 맞게 되므로 응답 칸 언급만 더함, `FillBasket` 사유 목록(559행 근처), 변경 이력
@@ -136,3 +136,4 @@
 - 4.3의 연결 시험은 `pc/fleet_manager/test/test_report_not_ready_connected.py`로 넣었습니다. 진짜 `CentralNode`가 RUNNING 전에 `NOT_READY`로 답하고, `ReportQueue`가 간격 뒤 다시 보내며, RUNNING 뒤 `accepted=True`로 주문판에서 빠집니다(10회 반복 통과).
 - 5의 "시나리오 12개 이전처럼 통과"는 "이 브랜치 전과 같다"는 뜻으로만 성립합니다. 가짜 로봇 시나리오는 이 브랜치 전에도 후에도 모두 실패합니다(전체 가짜 launch에 `/bridge/hello`가 없음). `real_*` 시나리오는 제외했습니다.
 - fleet은 `NOT_READY`를 받은 `ReportOrder`마다 처음 한 번만 INFO를 남기고, 거절 사건 글에서 사유가 비면 ` reason=`을 뺍니다.
+- contract 번호: 1.2는 GitHub PR #25(`/arm_ship/stand_box`)가 먼저 써서, 이 브랜치를 dev(PR #26 포함) 위로 다시 올리며 **1.3**으로 바꿨습니다. 명세는 v0.4, 통신 규칙은 v1.6이 되었습니다.

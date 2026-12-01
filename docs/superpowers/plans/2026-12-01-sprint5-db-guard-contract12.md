@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-01-sprint5-db-guard-contract12-design.md`
 
+> **contract 번호 (실행 뒤 정정):** 본문의 "contract 1.2"는 계획 당시 표기입니다. GitHub PR #25(stand_box)가 1.2를 먼저 써서, dev 위로 다시 올리며 **1.3**으로 바꿨습니다.
+
 ## Global Constraints
 
 - 브랜치 `feat/sprint5-db-guard-contract12`. `tools/net/net_ds.sh`의 커밋 안 된 IP 변경은 **커밋에 넣지 않습니다**(`git add`는 파일을 하나씩 지정).
