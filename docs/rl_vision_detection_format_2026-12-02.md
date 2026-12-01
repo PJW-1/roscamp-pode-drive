@@ -19,8 +19,8 @@
 | `status` | `TARGET`(목표 있음), `NONE`(화각 안에 물체 없음), `UNCLASSIFIED`(라이다 물체는 있는데 종류를 못 붙임), `CAMERA_LOST`(카메라 영상이 끊김) | 넷 중 하나 |
 | `kind` | `person`, `cart`, `amr_pode` | `status = TARGET`일 때만 뜻이 있다 |
 | `score` | 종류의 신뢰도 | 0~1. RL 관측에는 넣지 않고 기록용이다 |
-| `distance_m` | 로봇 `base_link` 원점에서 목표의 가장 가까운 표면 점까지 수평 거리 | m, 0 이상 |
-| `bearing_rad` | 로봇 `base_link` 기준 목표 방향. 앞이 0, **왼쪽이 +**(REP-103) | rad, (−π, π] |
+| `distance_m` | 로봇 기준 좌표계(`base_footprint`) 원점에서 목표의 가장 가까운 표면 점까지 수평 거리 | m, 0 이상 |
+| `bearing_rad` | 로봇 기준 좌표계(`base_footprint`)에서 목표 방향. 앞이 0, **왼쪽이 +**(REP-103) | rad, (−π, π] |
 | `stamp` | **촬영 시각**(카메라 프레임을 찍은 시각). 발행 시각이 아니다 | ROS 시각 |
 
 - 목표 고르기 규칙은 팀 노드 규칙을 따른다: 화각 안에서 가장 가까운 물체를 고르고, 새 물체가 0.07 m 넘게 가깝지 않으면 이전 목표를 유지한다.
@@ -34,12 +34,12 @@
 | 논리 필드 | 메시지 자리 |
 |---|---|
 | `stamp` | `header.stamp` (촬영 시각) |
-| 기준 좌표계 | `header.frame_id` = `<ns>/base_link` |
+| 기준 좌표계 | `header.frame_id` = `base_footprint`. namespace 접두어를 붙이지 않는다. 로봇별 TF는 namespace가 붙은 `/tf` 토픽으로 나뉘고, 프레임 이름은 Nav2의 `robot_base_frame`과 같다 |
 | `status = NONE` | `detections`가 비어 있다 |
 | `status = TARGET` | `detections[0].results[0].hypothesis.class_id` ∈ {`person`, `cart`, `amr_pode`}, `score`는 같은 자리의 `score` |
 | `status = UNCLASSIFIED` | `class_id` = `unknown` |
 | `status = CAMERA_LOST` | `class_id` = `camera_lost`, 위치는 0 |
-| `distance_m`, `bearing_rad` | `detections[0].bbox.center.position`(목표의 가장 가까운 표면 점, `base_link` 좌표). 거리 = hypot(x, y), 방위 = atan2(y, x) |
+| `distance_m`, `bearing_rad` | `detections[0].bbox.center.position`(목표의 가장 가까운 표면 점, `base_footprint` 좌표). 거리 = hypot(x, y), 방위 = atan2(y, x) |
 
 - 토픽 이름은 가칭 `/<ns>/vision/target`이다. 받는 쪽은 파라미터로 바꿀 수 있게 한다.
 - 실물 Pi에 `ros-jazzy-vision-msgs`가 깔려 있는지는 확인하지 않았다. RL 실물 배포는 보류 중이라 지금 확인할 일은 아니다.
@@ -60,6 +60,7 @@ Isaac 관측 조립과 C++ 플러그인이 같은 규칙을 쓴다. 블록 이�
   - `TARGET`: 붙잡은 목표를 바꾼다.
   - `NONE`: 붙잡은 목표를 버린다. 8칸 모두 0이다.
   - `UNCLASSIFIED`, `CAMERA_LOST`, 메시지 없음: 붙잡은 목표를 그대로 두고 나이만 늘어난다. Isaac의 "놓침"(물체는 있는데 그 프레임에 탐지 못 함)과 같은 뜻이다.
+- `NONE`은 화각 · 거리 범위 안에 가려지지 않은 물체가 하나도 없을 때만 낸다. 놓침에는 `NONE`을 내지 않는다. 놓친 프레임에는 아무것도 내지 않거나 `UNCLASSIFIED`를 낸다.
 - 나이가 0.5 s보다 크면(같으면 아직 유효) 8칸 모두 0이다.
 - 거울(좌우 대칭 증강)에서는 `vision_sin`만 부호를 바꾸고 나머지 일곱 칸은 그대로 둔다.
 - 순서: actor 관측의 끝(`intent` 블록 뒤), critic 특권 관측의 앞이다. C++ `kBlockOrder`는 `prev_action`, `lidar_history`, `speed_cap`, `intent`, `vision`이 된다.
@@ -69,14 +70,15 @@ Isaac 관측 조립과 C++ 플러그인이 같은 규칙을 쓴다. 블록 이�
 - Isaac: 참값을 지연 버퍼에 쌓고 env마다 뽑은 지연(계획 6-3절 U(0.1, 0.4) s)만큼 늦게 꺼낸다. 꺼낸 탐지의 `stamp`는 그 참값의 시각이다. 그래서 나이는 지연을 포함한다.
 - C++ 플러그인: 파라미터로 두 방식을 고른다.
   - `header`: 나이 = 지금 − `header.stamp`. N-1의 촬영 시각 stamp가 들어온 뒤에 쓴다.
-  - `receipt`(기본값): 나이 = (지금 − 받은 시각) + 고정 지연 0.2 s. 지금 팀 노드의 stamp는 발행 시각이라 `header` 방식이면 나이를 짧게 잡는다.
+  - `receipt`(기본값): 나이 = (지금 − 받은 시각) + 고정 지연 0.2 s. 받은 시각은 **지금 붙잡고 있는 `TARGET` 메시지를 받은 시각**이다. `UNCLASSIFIED` · `CAMERA_LOST` 메시지를 받아도 바뀌지 않는다(그래야 오래된 목표가 0.5 s 뒤에 만료된다). 지금 팀 노드의 stamp는 발행 시각이라 `header` 방식이면 나이를 짧게 잡는다.
+  - `header` 방식의 나이도 붙잡은 `TARGET`의 `header.stamp`로 잰다.
 - 지금 시각과 받은 시각은 같은 시계(노드 시계, 시뮬에서는 `use_sim_time`)를 쓴다.
 
 ## 5. 내는 쪽별 할 일
 
 | 내는 곳 | 할 일 | 언제 |
 |---|---|---|
-| Isaac | 계획 6-3절 잡음 모델(화각, 거리 범위, 가림, 지연, 탐지 주기, 놓침, 오분류, 방위 · 거리 잡음)로 위 논리 형식을 만든다. 놓침은 그 프레임에 `TARGET`을 내지 않는 것이다. 비전 난수는 따로 된 생성기를 쓴다 | D단계 |
+| Isaac | 계획 6-3절 잡음 모델(화각, 거리 범위, 가림, 지연, 탐지 주기, 놓침, 오분류, 방위 · 거리 잡음)로 위 논리 형식을 만든다. 놓침은 그 프레임에 아무것도 내지 않는 것이다(`NONE` 아님, 3절). 비전 난수는 따로 된 생성기를 쓴다 | D단계 |
 | Gazebo 대역 (TT-55) | 참값 위치와 종류로 같은 잡음 모델을 돌려 `Detection3DArray`를 내는 새 노드. `pode_avoidance`는 바꾸지 않는다 | E단계(D단계 판정이 "도움이 된다"일 때만) |
 | 실물 | 비전 담당의 N-1 변경 | 비전 담당 일정 |
 
