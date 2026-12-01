@@ -28,6 +28,10 @@ PARENT=${PARENT:-/d/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt}
 RUNS=${*:-r0_s1 r2_s1 r0v_s1 r2v_s1 r0_s2 r2_s2 r0v_s2 r2v_s2}
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
 mkdir -p "$R"
+# 결과 폴더 하나에는 고정 사본 하나: 다른 사본의 기록이 있으면 섞지 않게 멈춘다 (판정은 폴더 안 평가를 모두 읽음)
+if [ -f "$R/queue_status.txt" ] && grep -v " src=$SHA\$" "$R/queue_status.txt" | grep -q .; then
+  echo "$R has runs from another source copy: use a new result folder (R=...)"; exit 2
+fi
 
 # demohistsym (n26/t_demo_hist_sym/run_config.json) 의 관측 · 보상 · 장면 설정 그대로
 OBS="--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 --set lidar_stride_steps=4"
@@ -61,10 +65,11 @@ ok_mark() {
   awk -v t="$1" -v src="src=$SHA" '$1 == t { s = $2; c = $NF } END { exit !(s == "exit=0" && c == src) }' \
     "$R/queue_status.txt" 2>/dev/null
 }
-step() {  # 작업 이름, 결과 파일, 명령...
+step() {  # 작업 이름, 결과 파일, 명령... (FORCE=1 이면 끝났어도 다시)
   local tag=$1 out=$2
   shift 2
-  if [ -f "$out" ] && ok_mark "$tag"; then echo "$tag skip (done)"; return 0; fi
+  if [ "${FORCE:-0}" != 1 ] && [ -f "$out" ] && ok_mark "$tag"; then echo "$tag skip (done)"; return 0; fi
+  ran=1
   mkdir -p "$R/$tag"
   local start rc
   start=$(date +%s)
@@ -105,16 +110,18 @@ for run in $RUNS; do
 {"run": "$run", "source_sha": "$SHA", "source_dir": "$SRC", "init": "$init", "seed": $seed,
  "iterations": $ITERS, "num_envs": $NUM_ENVS, "sets": "$sets", "started": "$(date -Iseconds)"}
 EOF
+  ran=0
   # shellcheck disable=SC2086
   step "t_$run" "$R/t_$run/run.json" "$PY" "$HERE/train.py" --out "$R/t_$run" --viz none \
     --num_envs "$NUM_ENVS" --max_iterations "$ITERS" --seed "$seed" --init "$init" --init_std 0.3 \
     --symmetry aug $sets || { echo "t_$run failed; stopping"; exit 1; }
   "$PY" "$HERE/d_stage_judge.py" first50 "$R/t_$run" || echo "t_$run: first50 failed (continuing)"
   ck=$(ls -1v "$R/t_$run"/model_*.pt | tail -1)
+  force=$ran  # 학습을 이번에 다시 했으면 그 평가도 모두 다시
   for cell in $CELLS; do
     eval "cargs=\$CELL_$cell"
     # shellcheck disable=SC2086
-    step "e_${run}_$cell" "$R/e_${run}_$cell/eval.json" "$PY" "$HERE/play.py" --out "$R/e_${run}_$cell" \
+    FORCE=$force step "e_${run}_$cell" "$R/e_${run}_$cell/eval.json" "$PY" "$HERE/play.py" --out "$R/e_${run}_$cell" \
       --viz none --checkpoint "$ck" --num_envs "$EVAL_ENVS" --episodes 1 --seed 7 $cargs $evx \
       || { echo "e_${run}_$cell failed; stopping"; exit 1; }
   done
@@ -123,4 +130,4 @@ EOF
 done
 mkdir -p "$R/judge"
 "$PY" "$HERE/d_stage_judge.py" judge "$R" "$R/judge/d_stage_judge.json" "$R/judge/d_stage_judge.md"
-exit 0
+exit $?

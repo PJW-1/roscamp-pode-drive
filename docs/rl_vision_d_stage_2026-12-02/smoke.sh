@@ -66,7 +66,7 @@ for d in ("splus_novis", "splus_vis"):
         res[d] = f"error {e}"
 json.dump(res, open(f"{out}/smoke_checks.json", "w", encoding="utf-8"), indent=1)
 print(json.dumps(res, indent=1))
-bad = [k for k, v in res.items() if v is not True and not isinstance(v, dict)]
+bad = [k for k, v in res.items() if v is not True and not (isinstance(v, dict) and None not in v.values())]
 sys.exit(1 if bad else 0)
 EOF
 rc3=$?
