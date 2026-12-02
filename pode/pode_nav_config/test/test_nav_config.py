@@ -585,8 +585,8 @@ def _costmap(data, costmap):
 def _peer_layer(overlay: dict, costmap: str) -> dict:
     """costmap에 들어갈 peer_layer: 선 로봇의 띠(lane) 관측원은 global costmap에만 남는다."""
     layer = copy.deepcopy(overlay["peer_layer"])
-    lane = layer.pop("lane")
-    if costmap == "global_costmap":
+    lane = layer.pop("lane", None)  # 회피 담당 파일에 띠 관측원이 없으면 어느 costmap에도 없다
+    if lane is not None and costmap == "global_costmap":
         layer["lane"] = lane
         layer["observation_sources"] = layer["observation_sources"] + " lane"
     return layer
@@ -663,6 +663,8 @@ def test_recovery_clear_nodes_have_their_own_longer_server_timeout():
 # ---- 비교용 MPPI(FollowPathMPPI) ----
 TASK_SPEC = PKG.parents[1] / "learning" / "goal_reach" / "task_spec.py"
 SIM_URDF = PKG.parents[1] / "sim" / "fleet_gz_sim" / "urdf" / "pode_sim.urdf.xacro"
+# 개인 레포에만 있는 학습 · 시뮬 파일과의 비교는 팀 레포에서 건너뛴다
+NO_PERSONAL_FILES = "개인 레포의 learning/ · sim/fleet_gz_sim이 없음"
 
 
 def _action_limits():
@@ -686,6 +688,7 @@ def test_the_mppi_block_is_there_but_the_real_robot_does_not_load_it():
         assert mppi[critic]["enabled"] is True, critic
 
 
+@pytest.mark.skipif(not (TASK_SPEC.exists() and SIM_URDF.exists()), reason=NO_PERSONAL_FILES)
 def test_the_mppi_limits_match_the_goal_controller_isaac_and_gazebo():
     import re
     mppi = params("controller_server")["FollowPathMPPI"]
@@ -741,8 +744,7 @@ def test_every_copy_of_the_top_speed_is_the_one_source():
     fleet_file = REPO / "pc" / "fleet_core" / "fleet_core" / "data" / "fleet_params.yaml"
     fleet = yaml.safe_load(fleet_file.read_text(encoding="utf-8"))
     params_py = REPO / "pc" / "fleet_core" / "fleet_core" / "common" / "params.py"
-    bench = yaml.safe_load((REPO / "tools" / "nav_bench" / "scenarios.yaml")
-                           .read_text(encoding="utf-8"))
+    bench_file = REPO / "tools" / "nav_bench" / "scenarios.yaml"
     import re
     start = (REPO / "tools" / "real_pode" / "start.sh").read_text(encoding="utf-8")
     copies = {
@@ -755,13 +757,15 @@ def test_every_copy_of_the_top_speed_is_the_one_source():
         "params.py nav_speed_mps": _literal_default(params_py, "FleetParams", "nav_speed_mps"),
         "params.py follow_speed_mps": _literal_default(params_py, "FleetParams",
                                                        "follow_speed_mps"),
-        "nav_bench robot mover": bench["movers"]["robot"]["speed"],
         "pode_fsm horizon_cap_mps": _literal_default(
             REPO / "pode" / "pode_fsm" / "pode_fsm" / "params.py", "FsmParams", "horizon_cap_mps"),
         "start.sh speed": float(re.search(r"^speed=\$\{5:-([0-9.]+)\}$", start, re.M).group(1)),
         "fake_robots nav_speed_mps()": _module(
             "fake_nav_speed", FAKES / "fake_robots" / "nav_speed.py").nav_speed_mps(),
     }
+    if bench_file.exists():  # 팀 레포에는 nav_bench가 없다
+        bench = yaml.safe_load(bench_file.read_text(encoding="utf-8"))
+        copies["nav_bench robot mover"] = bench["movers"]["robot"]["speed"]
     assert {name: value for name, value in copies.items() if value != NAV_SPEED} == {}
     files = [*(FAKES / "scenarios").glob("*.yaml"),
              *(REPO / "pc" / "fleet_manager" / "test").glob("*.yaml")]
@@ -813,9 +817,7 @@ def test_adding_follow_wall_twice_lists_it_once():
 
 
 # ---- 실물 MPPI 측정(MPPI=1): FollowPathMPPI를 L1 + TimingShim으로 ----
-SIM_L1 = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_20hz.yaml")
-                        .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][
-    "FollowPathMPPI_L1"]
+SIM_L1_FILE = REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_20hz.yaml"
 SHIM_KEYS = ("primary_controller", "timed_controller", "summary_period_s", "slow_ms",
              "summary_level")
 
@@ -850,9 +852,16 @@ def test_the_real_mppi_is_the_sim_l1_block_with_the_timing_shim_between():
     assert block["slow_ms"] == 50.0 and block["summary_period_s"] > 0
     assert block["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
     assert (block["batch_size"], block["time_steps"], block["model_dt"]) == (500, 56, 0.05)
+
+
+@pytest.mark.skipif(not SIM_L1_FILE.exists(), reason=NO_PERSONAL_FILES)
+def test_the_real_mppi_values_are_the_sim_l1_block():
+    sim_l1 = yaml.safe_load(SIM_L1_FILE.read_text(encoding="utf-8"))["controller_server"][
+        "ros__parameters"]["FollowPathMPPI_L1"]
+    block = _timed()["FollowPathMPPI"]
     same = {k: v for k, v in block.items() if k not in SHIM_KEYS}
-    assert same == {k: v for k, v in SIM_L1.items() if k != "primary_controller"}
-    assert SIM_L1["primary_controller"] == block["timed_controller"]
+    assert same == {k: v for k, v in sim_l1.items() if k != "primary_controller"}
+    assert sim_l1["primary_controller"] == block["timed_controller"]
 
 
 def test_the_real_mppi_follows_a_lower_followpath_speed():

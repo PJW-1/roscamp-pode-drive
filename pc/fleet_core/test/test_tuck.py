@@ -142,7 +142,7 @@ def test_the_grid_values_match_the_nav2_maps_and_parameters():
     import yaml
 
     root = Path(__file__).resolve().parents[3]
-    arena = yaml.safe_load((root / "sim/fleet_gz_sim/maps/arena_v7_a.yaml").read_text())
+    arena = yaml.safe_load((root / "tools/real_pode/maps/arena_v7_a.yaml").read_text())
     assert arena["resolution"] == tuck.NAV_GRID_M and arena["origin"][:2] == [tuck.NAV_ORIGIN_M] * 2
     nav = (root / "pode/pode_nav_config/params/nav2_params.yaml").read_text(encoding="utf-8")
     assert 'footprint: "[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]"' in nav
