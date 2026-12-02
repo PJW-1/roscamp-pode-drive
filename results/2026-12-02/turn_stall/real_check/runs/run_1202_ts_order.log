@@ -1,0 +1,21 @@
+18:59:34 == 1202_ts_order 올림: pode2 RPP DOCK=1 시작 자세 (0.12 0.10 1.5708) (키트 b74b9911)
+18:59:35 throttle 시작: throttled=0x0 temp=64.7'C 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1202_ts_order (pid 19284), log logs/bag_1202_ts_order.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 19557), log /home/pinky/nav2fleet_real/logs/launch_185946.log
+18:59:46 Nav2가 뜨기를 기다린다(최대 180 s)
+19:00:16 배터리: 94.13999938964844
+19:00:16 == 올림 끝. 주행 전이다
+19:00:28 == 1202_ts_order 관제 시작: real_one_order_pode2.yaml
+19:02:26 == 내리는 중
+still alive after 20 s: 19658 joint_state_pub 
+19:02:54 stop.sh가 실패했다. 한 번 더 내린다
+group 19557 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+19:02:56 !!! 로봇에 launch 프로세스가 남았을 수 있다. ssh로 확인한다 !!!
+stopped; bag at /home/pinky/nav2fleet_real/bags/1202_ts_order
+19:02:59 throttle 끝: throttled=0x0 temp=71.1'C 
+19:03:00 남은 프로세스: 0
+19:03:06 가져온 곳: /home/ane/ros2camp/wt/turn-stall-check/results/2026-12-02/turn_stall/real_check/robot/pode2 (launch_185946.log)
+19:03:06 주기 놓침 경고: 0번
+19:03:06 !!! 빠진 것이 있다. 위 줄을 본다 !!!

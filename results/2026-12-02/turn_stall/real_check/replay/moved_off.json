@@ -1,0 +1,272 @@
+{
+ "label": "off",
+ "params": {
+  "nav_turn_one_way": false
+ },
+ "runs": [
+  {
+   "file": "2026-12-02_1202_rpp_pode2.json.gz",
+   "run": "1202_rpp",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 0,
+     "target_id": "lap1_A",
+     "mode": "nav2_direct",
+     "t0": 1796179445.96,
+     "t1": 1796179452.0,
+     "span": "legs",
+     "ticks": 121,
+     "replay": [
+      [
+       1796179447.0,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 1,
+     "target_id": "lap1_B",
+     "mode": "nav2_direct",
+     "t0": 1796179455.99,
+     "t1": 1796179466.0,
+     "span": "legs",
+     "ticks": 201,
+     "replay": [
+      [
+       1796179457.0,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796179459.0,
+       "BLOCKED"
+      ],
+      [
+       1796179465.5,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 2,
+     "target_id": "lap2_A",
+     "mode": "nav2_direct",
+     "t0": 1796179469.93,
+     "t1": 1796179479.0,
+     "span": "legs",
+     "ticks": 182,
+     "replay": [
+      [
+       1796179470.95,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796179472.95,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 3,
+     "target_id": "lap2_B",
+     "mode": "nav2_direct",
+     "t0": 1796179483.39,
+     "t1": 1796179495.0,
+     "span": "legs",
+     "ticks": 233,
+     "replay": [
+      [
+       1796179484.4,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796179486.4,
+       "BLOCKED"
+      ],
+      [
+       1796179494.05,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 4,
+     "target_id": "lap3_A",
+     "mode": "nav2_direct",
+     "t0": 1796179498.42,
+     "t1": 1796179508.0,
+     "span": "legs",
+     "ticks": 192,
+     "replay": [
+      [
+       1796179499.45,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796179501.45,
+       "BLOCKED"
+      ],
+      [
+       1796179507.8,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 5,
+     "target_id": "lap3_B",
+     "mode": "nav2_direct",
+     "t0": 1796179511.48,
+     "t1": 1796179521.0,
+     "span": "legs",
+     "ticks": 191,
+     "replay": [
+      [
+       1796179512.5,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796179514.5,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": null
+    }
+   ]
+  },
+  {
+   "file": "2026-12-02_1202_ts_rpp_pode2.json.gz",
+   "run": "1202_ts_rpp",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 0,
+     "target_id": "lap1_A",
+     "mode": "nav2_direct",
+     "t0": 1796205367.08,
+     "t1": 1796205374.0,
+     "span": "legs",
+     "ticks": 139,
+     "replay": [
+      [
+       1796205368.1,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 1,
+     "target_id": "lap1_B",
+     "mode": "nav2_direct",
+     "t0": 1796205378.08,
+     "t1": 1796205388.0,
+     "span": "legs",
+     "ticks": 199,
+     "replay": [
+      [
+       1796205379.1,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796205381.1,
+       "BLOCKED"
+      ],
+      [
+       1796205387.55,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 2,
+     "target_id": "lap2_A",
+     "mode": "nav2_direct",
+     "t0": 1796205393.46,
+     "t1": 1796205403.0,
+     "span": "legs",
+     "ticks": 191,
+     "replay": [
+      [
+       1796205394.5,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796205396.5,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 3,
+     "target_id": "lap2_B",
+     "mode": "nav2_direct",
+     "t0": 1796205408.21,
+     "t1": 1796205420.0,
+     "span": "legs",
+     "ticks": 236,
+     "replay": [
+      [
+       1796205409.25,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796205411.25,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 4,
+     "target_id": "lap3_A",
+     "mode": "nav2_direct",
+     "t0": 1796205424.73,
+     "t1": 1796205434.0,
+     "span": "legs",
+     "ticks": 186,
+     "replay": [
+      [
+       1796205425.75,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796205427.75,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": null
+    },
+    {
+     "k": 5,
+     "target_id": "lap3_B",
+     "mode": "nav2_direct",
+     "t0": 1796205439.08,
+     "t1": 1796205450.0,
+     "span": "legs",
+     "ticks": 219,
+     "replay": [
+      [
+       1796205440.1,
+       "LOCAL_YIELD"
+      ],
+      [
+       1796205442.1,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": null
+    }
+   ]
+  }
+ ],
+ "tick_us": 4.21,
+ "ticks": 2290
+}
