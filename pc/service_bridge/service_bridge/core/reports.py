@@ -8,6 +8,7 @@ from psycopg_pool import ConnectionPool
 
 from service_bridge.core.order_sync import recompute_order_summary
 from service_bridge.core.retry import run_tx_guarded
+from service_bridge.core.stock import ship_stock
 from service_bridge.core.transitions import (
     STATUSES,
     TERMINAL,
@@ -18,7 +19,7 @@ from service_bridge.core.types import ReportIn, ReportOut
 
 log = logging.getLogger(__name__)
 
-# 원장 잠금 키. 이번 단계는 원장에 쓰지 않지만 출고 차감이 들어와도 순서가 같게 처음부터 잡는다
+# 원장 잠금 키. 출고 차감(ship_stock)의 원장 트리거도 같은 공유 잠금을 잡으므로 처음부터 잡아 순서를 맞춘다
 LOCK_LEDGER = 7001
 INT_MIN, INT_MAX = -(2**31), 2**31 - 1
 
@@ -109,6 +110,11 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
         (order_id, rep.trip_id, cur, rep.status, reason, robot_id, detail))
 
     recompute_order_summary(conn, order_id, order_cur)
+
+    # 출고 · 일부 출고로 바뀐 때만 재고를 뺀다(로드맵 #6). 같은 상태 보고는 위에서 끝나 빼지 않는다(E9).
+    # 잠금 순서: 위의 7001 · orders · trip 뒤에 상품을 product_id 순서로
+    if rep.status in ("SHIPPED", "PARTIAL"):
+        ship_stock(conn, rep.trip_id, order_id, status=rep.status, epoch=rep.epoch, n=rep.n)
     return ReportOut(True, "APPLIED")
 
 
