@@ -1608,3 +1608,90 @@ def test_cpu_log_refuses_bad_timing(tmp_path, bad):
     run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out",
                           str(tmp_path / "x.csv"), *bad], capture_output=True, text=True)
     assert run.returncode == 2
+
+
+# ---- MPPI visualize 진단 판: MPPI_VISUALIZE=1 -> make_params --mppi-visualize ----
+VIZ_PATH = ("controller_server", "ros__parameters", "FollowPathMPPI", "visualize")
+
+
+def _walk(data, path):
+    for key in path:
+        data = data[key]
+    return data
+
+
+def test_make_params_default_keeps_mppi_visualize_false(tmp_path):
+    mp = _make_params()
+    nav2, _ = mp.write_params(0.12, tmp_path)
+    assert _walk(_load(nav2), VIZ_PATH) is False
+    assert _walk(_load(NAV2_SRC), VIZ_PATH) is False
+    assert "--mppi-visualize" not in nav2.read_text(encoding="utf-8")
+
+
+def test_make_params_mppi_visualize_changes_only_that_value(tmp_path):
+    mp = _make_params()
+    base, _ = mp.write_params(0.12, tmp_path / "a")
+    viz, _ = mp.write_params(0.12, tmp_path / "b", mppi_visualize=True)
+    a = base.read_text(encoding="utf-8").splitlines()
+    b = viz.read_text(encoding="utf-8").splitlines()
+    assert len(a) == len(b)
+    diff = [i for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y]
+    assert len(diff) == 1 and b[diff[0]].strip().startswith("visualize: true")
+    assert _walk(_load(viz), VIZ_PATH) is True
+
+
+def test_make_params_cli_mppi_visualize(tmp_path):
+    run = subprocess.run([sys.executable, str(KIT / "make_params.py"), "--speed", "0.12", "--out",
+                          str(tmp_path), "--mppi-visualize"], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert _walk(_load(tmp_path / "nav2_params.yaml"), VIZ_PATH) is True
+
+
+def _start_with_make_params_log(tmp_path, extra):
+    """start.sh가 make_params.py에 넘긴 인자와 launch 로그 줄을 돌려준다."""
+    kit = tmp_path / "kit"
+    kit.mkdir()
+    for name in ("start.sh", "env.sh", "net.sh"):
+        shutil.copy(KIT / name, kit)
+    (kit / "make_params.py").write_text(
+        "import sys\nopen(sys.argv[0] + '.args', 'w').write(' '.join(sys.argv[1:]))\n")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "ros2").write_text('#!/bin/bash\necho launched\n')
+    (fake / "ros2").chmod(0o755)
+    env = {"PATH": f"{fake}:/usr/bin:/bin", **_robot_home(tmp_path), **extra}
+    run = subprocess.run(["bash", str(kit / "start.sh"), "pode1", "0.12", "0.10", "1.5708"],
+                         env=env, capture_output=True, text=True, timeout=30)
+    time.sleep(0.5)
+    logs = sorted((kit / "logs").glob("launch_*.log"))
+    args = kit / "make_params.py.args"
+    return (run, args.read_text() if args.exists() else None,
+            logs[0].read_text().splitlines() if logs else [])
+
+
+@pytest.mark.parametrize("extra", [{}, {"MPPI": "1"}, {"MPPI": "1", "MPPI_VISUALIZE": "0"},
+                                   {"MPPI": "1", "MPPI_VISUALIZE": ""}])
+def test_start_without_mppi_visualize_changes_nothing(tmp_path, extra):
+    run, args, log = _start_with_make_params_log(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "--mppi-visualize" not in args and "mppi_visualize" not in " ".join(log)
+
+
+def test_start_mppi_visualize_passes_the_flag_and_marks_the_log(tmp_path):
+    run, args, log = _start_with_make_params_log(tmp_path, {"MPPI": "1", "MPPI_VISUALIZE": "1"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "--mppi-visualize" in args
+    assert log[0] == "real_pode: mppi_visualize on" and "launched" in log
+
+
+@pytest.mark.parametrize("extra, text", [({"MPPI_VISUALIZE": "1"}, "needs MPPI=1"),
+                                         ({"MPPI": "1", "MPPI_VISUALIZE": "yes"},
+                                          "bad MPPI_VISUALIZE")])
+def test_start_refuses_bad_mppi_visualize(tmp_path, extra, text):
+    run, args, _ = _start_with_make_params_log(tmp_path, extra)
+    assert run.returncode == 2 and text in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_mppi_visualize(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_VISUALIZE="1")
+    assert run.returncode == 2 and argv == []

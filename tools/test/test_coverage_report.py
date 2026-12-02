@@ -295,7 +295,7 @@ def test_help_runs_from_checkout():
 # ---- 시뮬 녹화 명령 ----
 def test_sim_record_adds_truth_and_clock_to_the_real_topics(tmp_path):
     real = (TOOLS / "real_pode" / "bag_record.sh").read_text(encoding="utf-8")
-    real_topics = re.search(r'"\^/\$1/\(([^)]*)\)\$"', real).group(1).split("|")
+    real_topics = re.search(r"topics='([^']*)'", real).group(1).split("|")
     fake = tmp_path / "bin"
     fake.mkdir()
     (fake / "ros2").write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$FAKE_DIR/ros2.args"\n')

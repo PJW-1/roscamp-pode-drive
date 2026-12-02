@@ -19,6 +19,11 @@ n은 configure 이후 누적 호출 수다. 창 줄의 시작 호출 수(total_n
 max는 최대다. 로그 값을 기준과 견줄 때는 반올림 반 단위(pad, 소수 둘째 자리면 0.005)를 더한
 위쪽 값으로 판정한다.
 
+visualize 진단 판은 판정에서 뺀다: start.sh의 MPPI_VISUALIZE=1이 launch 로그에 남기는 줄
+"real_pode: mppi_visualize on"이 있는 로그, 또는 visualize가 켜져야 나오는 transformed_global_plan ·
+optimal_trajectory 토픽에 메시지가 있는 bag은 visualize=yes로 따로 보고하고 기준에 견주지 않는다
+(visualize가 계산 시간을 늘리므로 판정용 판과 섞지 않는다).
+
 기준(--max-p50, --max-p95, --max-ms, --max-over-slow)은 사용자가 정해 준다. 끝 코드:
 기준 미달이 하나라도 있으면 1, 아니고 자료가 없는 controller가 있으면 2, 그 밖에는 0.
 
@@ -40,6 +45,8 @@ KV_RE = re.compile(r"(\w+)=([-+0-9.eE]+)")
 COMMON_KEYS = ("n", "p50", "p95", "max", "over_slow", "slow_ms")
 REQUIRED = {"timing": COMMON_KEYS + ("total_n",), "timing_total": COMMON_KEYS}
 MS_KEYS = ("p50", "p95", "max")
+VIZ_MARK = "mppi_visualize on"  # start.sh가 진단 판의 launch 로그에 남기는 표시
+VIZ_TOPICS = ("transformed_global_plan", "optimal_trajectory")  # visualize 켠 판에서만 나온다
 
 
 @dataclass
@@ -55,6 +62,7 @@ class Summary:
     exact: bool = True
     parts: int = 1
     pad: float = 0.0  # 반올림 반 단위: 기준 비교 때 ms 값에 더한다
+    visualize: bool = False  # 진단 판(visualize 켬): 판정에서 뺀다
 
 
 def nearest_rank(p, n):
@@ -202,6 +210,18 @@ def read_bag_samples(bag, topic=None):
     return out
 
 
+def bag_visualize(bag):
+    """bag에 visualize 때만 나오는 토픽의 메시지가 있으면 True."""
+    import rosbag2_py
+
+    reader = rosbag2_py.SequentialReader()
+    storage = "mcap" if str(bag).endswith(".mcap") else ""
+    reader.open(rosbag2_py.StorageOptions(uri=str(bag), storage_id=storage),
+                rosbag2_py.ConverterOptions("", ""))
+    return any(t.message_count > 0 and t.topic_metadata.name.endswith(VIZ_TOPICS)
+               for t in reader.get_metadata().topics_with_message_count)
+
+
 def check(summary, args):
     """기준마다 (이름, 견준 값, 기준, 통과). ms 값은 pad를 더한 위쪽 값으로 견준다."""
     rows = []
@@ -215,9 +235,10 @@ def check(summary, args):
 
 
 def format_summary(s):
-    return (f"{s.name} source={s.source} n={s.n} p50={s.p50:.2f} p95={s.p95:.2f} "
+    text = (f"{s.name} source={s.source} n={s.n} p50={s.p50:.2f} p95={s.p95:.2f} "
             f"max={s.max:.2f} over_slow={s.over_slow} slow_ms={s.slow_ms:.1f} "
             f"exact={'yes' if s.exact else 'no'} parts={s.parts}")
+    return text + " visualize=yes" if s.visualize else text
 
 
 def matches(name, controller):
@@ -248,11 +269,24 @@ def main(argv=None):
     summaries, incomplete, no_data = [], {}, []
     if args.log:
         files = [p.read_text(encoding="utf-8", errors="replace").splitlines() for p in args.log]
-        summaries, incomplete, no_data = summarize_logs(files)
+        # visualize 표시가 있는 로그는 따로 모아 판정용 로그와 섞지 않는다
+        for viz in (False, True):
+            group = [f for f in files if any(VIZ_MARK in line for line in f) == viz]
+            if not group:
+                continue
+            part, inc, miss = summarize_logs(group)
+            for s in part:
+                s.visualize = viz
+            summaries += part
+            no_data += miss
+            for k, v in inc.items():
+                incomplete[k] = incomplete.get(k, 0) + v
     for bag in args.bag:
+        viz = bag_visualize(bag)
         for topic, values in read_bag_samples(bag, args.topic).items():
             s = summarize_samples(topic, values, args.slow_ms)
             if s:
+                s.visualize = viz
                 summaries.append(s)
             else:
                 no_data.append(topic)  # 토픽은 있는데 값이 없다
@@ -274,10 +308,15 @@ def main(argv=None):
         print("no timing data")
         return 2
 
+    wanted = any(v is not None for v in (args.max_p50, args.max_p95, args.max_ms,
+                                          args.max_over_slow))
     any_check = False
     all_pass = True
     for s in summaries:
         print(format_summary(s))
+        if s.visualize:
+            print("  diagnostic run (visualize on): not checked")
+            continue
         for label, value, limit, ok in check(s, args):
             any_check = True
             all_pass &= ok
@@ -285,7 +324,7 @@ def main(argv=None):
     if any_check and not all_pass:
         print("RESULT FAIL")
         return 1
-    if no_data:
+    if no_data or (wanted and not any_check):
         print("RESULT NO_DATA")
         return 2
     if any_check:

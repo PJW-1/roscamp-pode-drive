@@ -298,3 +298,71 @@ def test_log_data_clears_empty_bag_topic(tmp_path):
     log = write(tmp_path, [total(400, 12.6, 22.0, 40.0, name="FollowPath")])
     uri = _bag(tmp_path / "bag", {"/FollowPath/compute_ms": []})
     assert tr.main(["--log", str(log), "--bag", str(uri), "--max-p95", "25"]) == 0
+
+
+# ---- visualize 진단 판은 따로 보고하고 판정에서 뺀다 ----
+VIZ_LINE = "real_pode: mppi_visualize on"
+
+
+def test_visualize_log_is_reported_apart_and_not_checked(tmp_path, capsys):
+    good = write(tmp_path, [total(100, 10.0, 20.0, 30.0)], "good.log")
+    viz = write(tmp_path, [VIZ_LINE, total(100, 60.0, 90.0, 120.0)], "viz.log")
+    assert tr.main(["--log", str(good), str(viz), "--max-p95", "40"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("visualize=yes") == 1 and "not checked" in out
+    assert "PASS" in out and "RESULT PASS" in out and "FAIL" not in out
+
+
+def test_visualize_log_does_not_mix_into_the_checked_run(tmp_path, capsys):
+    good = write(tmp_path, [total(100, 10.0, 20.0, 30.0)], "good.log")
+    viz = write(tmp_path, [VIZ_LINE, total(100, 60.0, 90.0, 120.0)], "viz.log")
+    tr.main(["--log", str(good), str(viz)])
+    lines = [x for x in capsys.readouterr().out.splitlines() if x.startswith("FollowPathMPPI")]
+    assert len(lines) == 2 and "n=100 p50=10.00" in lines[0] and "n=100 p50=60.00" in lines[1]
+
+
+def test_only_visualize_log_gives_no_verdict(tmp_path, capsys):
+    viz = write(tmp_path, [VIZ_LINE, total(100, 60.0, 90.0, 120.0)], "viz.log")
+    assert tr.main(["--log", str(viz), "--max-p95", "40"]) == 2
+    assert "RESULT NO_DATA" in capsys.readouterr().out
+
+
+def test_log_without_the_mark_is_checked_as_before(tmp_path, capsys):
+    p = write(tmp_path, [total(100, 60.0, 90.0, 120.0)])
+    assert tr.main(["--log", str(p), "--max-p95", "40"]) == 1
+    assert "visualize" not in capsys.readouterr().out
+
+
+def _write_bag(tmp_path, topics):
+    rosbag2_py = pytest.importorskip("rosbag2_py")
+    from nav_msgs.msg import Path as PathMsg
+    from rclpy.serialization import serialize_message
+    from std_msgs.msg import Float32
+
+    uri = tmp_path / "bag"
+    writer = rosbag2_py.SequentialWriter()
+    writer.open(rosbag2_py.StorageOptions(uri=str(uri), storage_id="mcap"),
+                rosbag2_py.ConverterOptions("", ""))
+    kinds = {"std_msgs/msg/Float32": Float32(data=5.0), "nav_msgs/msg/Path": PathMsg()}
+    for i, (topic, kind) in enumerate(topics):
+        writer.create_topic(rosbag2_py.TopicMetadata(
+            id=i, name=topic, type=kind, serialization_format="cdr"))
+        writer.write(topic, serialize_message(kinds[kind]), 1)
+    del writer
+    return uri
+
+
+def test_bag_with_visualize_topics_is_diagnostic(tmp_path, capsys):
+    uri = _write_bag(tmp_path, [("/pode1/FollowPathMPPI/compute_ms", "std_msgs/msg/Float32"),
+                                ("/pode1/transformed_global_plan", "nav_msgs/msg/Path")])
+    assert tr.bag_visualize(uri)
+    assert tr.main(["--bag", str(uri), "--max-p95", "1"]) == 2
+    out = capsys.readouterr().out
+    assert "visualize=yes" in out and "FAIL" not in out
+
+
+def test_bag_without_visualize_topics_is_checked(tmp_path, capsys):
+    uri = _write_bag(tmp_path, [("/pode1/FollowPathMPPI/compute_ms", "std_msgs/msg/Float32")])
+    assert not tr.bag_visualize(uri)
+    assert tr.main(["--bag", str(uri), "--max-p95", "1"]) == 1
+    assert "visualize" not in capsys.readouterr().out

@@ -29,6 +29,7 @@ COLLISION_TARGETS = tuple(("controller_server", "ros__parameters", name, "use_co
                           for name in ("FollowPath", "FollowPathThrough", "FollowPathReverse"))
 AVOID_TARGETS = (("follow_path_goal", "desired_linear_vel"),)
 FORWARD = ("FollowPath", "FollowPathThrough")
+VISUALIZE_TARGET = (("controller_server", "ros__parameters", "FollowPathMPPI", "visualize"),)
 
 
 def find_source(rel: Path, given=None) -> Path:
@@ -103,9 +104,12 @@ def _set(data: dict, path, value) -> None:
     data[path[-1]] = value
 
 
-def _converted(src: Path, targets, value: float, collision=(), collision_on=False) -> str:
+def _converted(src: Path, targets, value: float, collision=(), collision_on=False,
+               visualize=False) -> str:
     text = src.read_text(encoding="utf-8")
     out = replace_values(text, targets, value)
+    if visualize:
+        out = replace_values(out, VISUALIZE_TARGET, True, "make_params.py --mppi-visualize 진단 판")
     if collision:
         out = replace_values(out, collision, collision_on,
                              f"make_params.py 고정 경로 충돌 검사 {'켬' if collision_on else '끔'}")
@@ -114,16 +118,19 @@ def _converted(src: Path, targets, value: float, collision=(), collision_on=Fals
         _set(want, path, value)
     for path in collision:
         _set(want, path, collision_on)
+    if visualize:
+        _set(want, VISUALIZE_TARGET[0], True)
     if yaml.safe_load(out) != want:
         raise RuntimeError(f"{src}: the copy differs from the source beyond the changed values")
     return out
 
 
-def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check=False) -> tuple:
+def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check=False,
+                 mppi_visualize=False) -> tuple:
     """두 사본을 out_dir에 쓴다. 확인을 모두 통과해야 쓴다."""
     value = checked_speed(speed)
     nav2 = _converted(find_source(NAV2_REL, nav2_src), NAV2_TARGETS, value, COLLISION_TARGETS,
-                      bool(fixed_line_check))
+                      bool(fixed_line_check), bool(mppi_visualize))
     avoid = _converted(find_source(AVOID_REL, avoid_src), AVOID_TARGETS, value)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -169,15 +176,19 @@ def main(argv=None) -> int:
     parser.add_argument("--avoidance-src", help="원본 avoidance.yaml(기본: 같은 곳)")
     parser.add_argument("--fixed-line-check", action="store_true",
                         help="고정 경로 충돌 검사를 켜 둔다(기본: 끔)")
+    parser.add_argument("--mppi-visualize", action="store_true",
+                        help="FollowPathMPPI의 visualize만 true로(진단 판, 기본: 원본 그대로)")
     args = parser.parse_args(argv)
     try:
         nav2, avoid = write_params(args.speed, args.out, args.nav2_src, args.avoidance_src,
-                                  args.fixed_line_check)
+                                  args.fixed_line_check, args.mppi_visualize)
     except (ValueError, FileNotFoundError, RuntimeError) as problem:
         print(f"make_params: {problem}", file=sys.stderr)
         return 2
     print(f"make_params: speed {_text(checked_speed(args.speed))} m/s -> {nav2}, {avoid}")
     print(f"make_params: fixed-line check {'on' if args.fixed_line_check else 'off'}")
+    if args.mppi_visualize:
+        print("make_params: MPPI visualize on (diagnostic run)")
     return 0
 
 

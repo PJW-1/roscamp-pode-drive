@@ -3,6 +3,8 @@
 #   bag_record.sh start pode1 1124_run1   # bags/<판 이름>에 쓴다
 #   bag_record.sh stop
 # 담는 토픽(모두 /<ns>/ 아래): scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state
+# BAG_MPPI_DIAG=1이면 MPPI 진단 토픽을 더한다(기본 끔): local_costmap/costmap, local_costmap/published_footprint,
+#   FollowPathMPPI/compute_ms, transformed_global_plan, optimal_trajectory (뒤 둘은 MPPI visualize가 켜져야 나온다)
 # 새 토픽을 잡는 데 몇 초 걸리므로 start.sh보다 먼저 켠다. 디스커버리 서버를 쓰면 SUPER=1로 전체 그래프를 본다
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 mkdir -p logs bags || exit 1
@@ -44,17 +46,21 @@ case $1 in
     [[ $name =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad NAME: $name"; exit 2; }
     timeout_s=${BAG_START_TIMEOUT_S:-20}
     [[ $timeout_s =~ ^[1-9][0-9]*$ ]] || { echo "bad BAG_START_TIMEOUT_S: $timeout_s"; exit 2; }
+    diag=${BAG_MPPI_DIAG:-0}
+    case $diag in 0|1) ;; *) echo "bad BAG_MPPI_DIAG: use 1 (or unset/0)"; exit 2 ;; esac
     lock
     if cur=$(ours); then
       echo "already recording (pid ${cur% *}, bags/${cur#* }); run bag_record.sh stop first"; exit 1
     fi
     [ -e "bags/$name" ] && { echo "bags/$name exists; use another NAME"; exit 1; }
     SUPER=1 source env.sh || exit 1
+    topics='scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state'
+    [ "$diag" = 1 ] && topics+='|local_costmap/costmap|local_costmap/published_footprint|FollowPathMPPI/compute_ms|transformed_global_plan|optimal_trajectory'
     # 새 세션으로 띄운다. 작업 제어 없이 뒤에서 도는 명령은 SIGINT를 무시하므로 env로 되돌린다
     # (stop이 SIGINT로 bag을 마무리한다). 잠금 fd는 넘기지 않는다
     setsid env --default-signal=INT bash -c \
-      'exec ros2 bag record -o "$2" -s mcap -e "^/$1/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state)$"' \
-      _ "$ns" "bags/$name" > "logs/bag_$name.log" 2>&1 < /dev/null 9>&- &
+      'exec ros2 bag record -o "$2" -s mcap -e "^/$1/($3)$"' \
+      _ "$ns" "bags/$name" "$topics" > "logs/bag_$name.log" 2>&1 < /dev/null 9>&- &
     pid=$!
     if ! echo "$pid $name" > logs/bag.pid; then
       echo "cannot write logs/bag.pid; stopping recorder $pid"

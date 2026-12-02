@@ -22,6 +22,18 @@
 | `deploy.sh ROBOT_HOST` | PC에서: 커밋된 HEAD의 패키지를 `ROBOT:~/nav2fleet_ws/src/<저장소 경로>/`에, 이 폴더(지도 포함)를 `ROBOT:~/nav2fleet_real/`에 복사한다. 빌드와 실행은 하지 않는다 |
 | `maps/` | AMCL(`map_fine`)의 기본은 도면 1 cm 지도 `arena_v7_fine`이다(2026-11-25부터, 시뮬과 같다. 근거 `docs/report_2026-11-25_amcl_map_replay.md`). `arena_real_slam`은 옛 실물 SLAM 지도(0.5 cm, 2026-11-17)로, 되돌릴 때 `map_fine:=`로 준다. 나머지는 실측 진열대로 그린 v7 지도다(`python3 -m fleet_gz_sim.arena --layout v7 --real --out /tmp/real_v7`로 만들고 `/tmp/real_v7/maps/`의 지도를 복사한다): `arena_v7_a`(전역 costmap 2.5 cm, 2026-11-17 결정), `arena_v7_keepout`, `arena_v7_fine`(1 cm 도면 지도, AMCL 기본), `arena_v7_a1`(1 cm costmap 후보, `arena_v7_a`와 같은 칠하기 규칙이라 그림은 `arena_v7_fine`과 같다. 2026-11-24 추가, launch 기본값은 그대로). `arena_v7`(5 cm)은 비교용으로 남긴다. 진열대는 2026-11-25 줄자 값으로 그렸다: 좌표는 벽 아래 단차 면 기준이고, lidar 높이 벽 면에서 잰 값에서 단차 0.006을 뺐다. A x 0.654~1.574, y 0.754~0.794, 남쪽 둘 x 0.704~1.014와 1.264~1.574, y 0.364~0.404(두께 모두 4 cm). 급행 줄은 y 0.882다(`docs/report_2026-11-25_arena_step_tape.md`) |
 
+## MPPI 진단 판 선택 옵션 (모두 기본 꺼짐)
+
+판정용 판은 MPPI `visualize`를 끈 채로 돌리고, 진단용으로 한 판만 켠다. 켜면 계산 시간(`compute_ms`)이 길어지므로 판정용 판과 섞지 않는다.
+
+| 옵션 | 켜는 예 | 하는 일 |
+|---|---|---|
+| `BAG_MPPI_DIAG=1` | `BAG_MPPI_DIAG=1 ./bag_record.sh start pode1 <판 이름>` | bag에 `/NS/local_costmap/costmap`, `/NS/local_costmap/published_footprint`, `/NS/FollowPathMPPI/compute_ms`(TimingShim), `/NS/transformed_global_plan` · `/NS/optimal_trajectory`(MPPI `visualize: true`일 때만 나옴)를 더한다. `/trajectories`(MarkerArray)는 넣지 않는다 |
+| `MPPI_VISUALIZE=1` | `MPPI=1 MPPI_VISUALIZE=1 ./start.sh pode1 0.12 0.10 1.5708` | 사본 `params/nav2_params.yaml`의 `FollowPathMPPI.visualize`만 true로 쓴다(`make_params.py --mppi-visualize`). `MPPI=1`이 아니면 거절. launch 로그 맨 앞에 `real_pode: mppi_visualize on`이 남는다 |
+| `RVIZ_MPPI=1` | `RVIZ_MPPI=1 tools/real_pode/rviz_pc.sh pode1` | 전체 창에 `/NS/plan_kept`(controller가 받는 경로)와 `/NS/transformed_global_plan`(visualize 켠 판에서만 나옴)을 더한다. 끄면 RPP 판의 표시 그대로 |
+
+진단 판의 계산 시간은 `tools/mppi_timing/timing_report.py`가 따로 보고한다. 위 로그 표시가 있는 `--log`, 또는 `transformed_global_plan` · `optimal_trajectory`에 메시지가 있는 `--bag`은 `visualize=yes`로 찍고 기준(`--max-*`)에 견주지 않는다. 진단 판만 주고 기준을 걸면 `RESULT NO_DATA`(끝 코드 2)다. 판정용 판의 bag은 `BAG_MPPI_DIAG`를 켜도 visualize를 끄면 그 두 토픽에 메시지가 없어 그대로 판정된다.
+
 ## 왜 속도 사본이 따로 있나
 
 Gazebo는 `nav_max_speed`로 컨트롤러 속도를 낮추지만 실물 launch에는 그런 상한이 없다. 그리고 넓은 구역

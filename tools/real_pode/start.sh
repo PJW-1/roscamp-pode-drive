@@ -8,6 +8,8 @@
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
+# MPPI visualize 진단 판은 MPPI=1 MPPI_VISUALIZE=1 start.sh ...  (visualize만 true. 계산 시간이 길어지므로
+#   판정용 판에는 쓰지 않는다. launch 로그에 표시가 남아 timing_report.py가 따로 보고한다)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -23,7 +25,7 @@ if [ -n "$nomo" ]; then
   [ $# -eq 1 ] || [ $# -eq 4 ] || { echo "usage: NO_MOTION=1 start.sh NAMESPACE [X Y YAW]"; exit 2; }
   # 실주행 선택은 함께 받지 않는다(PEER_ROBOTS는 비어야, 나머지는 비었거나 0이어야 한다)
   [ -z "${PEER_ROBOTS:-}" ] || { echo "NO_MOTION=1 does not take PEER_ROBOTS (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP CLEANER MPPI; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP CLEANER MPPI MPPI_VISUALIZE; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -88,6 +90,16 @@ esac
 if [ -n "$mppi" ] && [ -n "$wall" ]; then
   echo "MPPI=1 does not take CLEANER=1 (the cleaner drives no Nav2 goal)"; exit 2
 fi
+# MPPI_VISUALIZE는 1이면 MPPI 진단 판(visualize true), 비었거나 0이면 끈다. MPPI=1이어야 한다
+viz=${MPPI_VISUALIZE:-0}
+case $viz in
+  0) viz= ;;
+  1) ;;
+  *) echo "bad MPPI_VISUALIZE: use 1 (or unset/0)"; exit 2 ;;
+esac
+if [ -n "$viz" ] && [ -z "$mppi" ]; then
+  echo "MPPI_VISUALIZE=1 needs MPPI=1"; exit 2
+fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -96,10 +108,12 @@ if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "already running (group $(cat logs/launch.pid)); run stop.sh first"; exit 1
 fi
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
-[ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed || exit 1
+[ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed ${viz:+--mppi-visualize} || exit 1
 source env.sh || exit 1
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
+# 진단 판 표시를 로그 맨 앞에 남긴다(timing_report.py가 읽는다)
+[ -z "$viz" ] || echo "real_pode: mppi_visualize on" > "$log"
 # launch에는 잠금 fd를 넘기지 않는다
 setsid bash -c 'echo $$ > logs/launch.pid
   if [ -n "$7" ]; then
@@ -114,7 +128,7 @@ setsid bash -c 'echo $$ > logs/launch.pid
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
   _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" \
-  > "$log" 2>&1 < /dev/null 9>&- &
+  >> "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
 if [ ! -s logs/launch.pid ]; then

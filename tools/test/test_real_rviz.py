@@ -33,6 +33,34 @@ def test_overview_map_is_transient_local():
     assert "/pode3/amcl_pose" not in _topics(cfg)
 
 
+def test_overview_default_has_no_mppi_paths():
+    # 기본(RPP 판)은 그대로: received_global_plan만 켜고 plan은 끈다
+    text = rviz_config.overview(ROBOTS)
+    assert "plan_kept" not in text and "transformed_global_plan" not in text
+    displays = yaml.safe_load(text)["Visualization Manager"]["Displays"]
+    shown = {d["Name"]: d["Enabled"] for d in displays if d["Class"].endswith("/Path")}
+    assert shown["pode1 received_global_plan"] and not shown["pode1 plan"]
+
+
+def test_overview_mppi_adds_the_controller_paths_only():
+    base = yaml.safe_load(rviz_config.overview(ROBOTS))["Visualization Manager"]["Displays"]
+    cfg = yaml.safe_load(rviz_config.overview(ROBOTS, mppi=True))
+    topics = _topics(cfg)
+    for ns in ROBOTS:
+        assert f"/{ns}/plan_kept" in topics and f"/{ns}/transformed_global_plan" in topics
+    names = {d["Name"] for d in base}
+    shown = cfg["Visualization Manager"]["Displays"]
+    extra = [d for d in shown if d["Name"] not in names]
+    assert len(extra) == 2 * len(ROBOTS) and all(d["Enabled"] for d in extra)
+    assert [d for d in shown if d["Name"] in names] == base
+
+
+def test_overview_cli_mppi_flag():
+    out = subprocess.run([sys.executable, str(KIT / "rviz_config.py"), "overview", "--mppi", "pode1"],
+                         capture_output=True, text=True, check=True).stdout
+    assert "/pode1/plan_kept" in _topics(yaml.safe_load(out))
+
+
 @pytest.mark.parametrize("ns", ROBOTS)
 def test_per_robot_config(ns):
     text = rviz_config.per_robot(ns)
