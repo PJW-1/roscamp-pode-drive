@@ -103,7 +103,7 @@ def run(mode, out):
             self.log.flush()
 
         def _on_truth(self, r, m):
-            self.robots[r] = (m.pose.pose.position.x, m.pose.pose.position.y)
+            self.robots[r] = (m.pose.pose.position.x, m.pose.pose.position.y, self.now())
 
         def _on_event(self, m):
             if self.state == "wait_event" and m.code == "CLEAN_SENT" and m.detail.startswith(cfg["trigger"]):
@@ -111,7 +111,11 @@ def run(mode, out):
                 self.rec(ev="trigger", code=m.code, detail=m.detail)
 
         def _min_dist(self, p):
-            return min((math.hypot(x - p[0], y - p[1]) for x, y in self.robots.values()), default=math.inf)
+            # 1 s 안에 위치를 받지 못한 로봇이 하나라도 있으면 가깝다고 본다(놓지 않고 움직이지 않음)
+            t = self.now()
+            if any(r not in self.robots or t - self.robots[r][2] > 1.0 for r in ROBOTS):
+                return 0.0
+            return min(math.hypot(x - p[0], y - p[1]) for x, y, _ in self.robots.values())
 
         def _call(self, svc, req, rtype):
             ok, rep = self.gz.request(f"/world/{WORLD}/{svc}", req, rtype, Boolean, 5000)

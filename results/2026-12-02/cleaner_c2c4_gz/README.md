@@ -6,7 +6,7 @@
 - `build.sh`: 위 작업 폴더를 `~/gg_build/fw-c2c4`에 빌드(`nice -n 5`, `fleet_gz_sim`까지, learning 제외). 로그 `~/gg_build/fw-c2c4/build.log`.
 - `run_all.sh [번호...]`: 인자 없으면 12판 전부. 판정 10판 `1_on 2_off 3_off 4_on 5_on 6_off 7_off 8_on 9_on 10_off`, 기준 2판 `11_ref_box 12_ref_person`(FollowWall 켬, 판정 아님). 도메인 77, headless.
   시작 때 `~/ros2camp/.heavy_run.lock`(디렉터리)을 잡고, 이미 있으면 주인(`owner`)을 보이고 1로 끝난다. `gz sim`이 돌고 있어도 풀고 1로 끝난다. 끝나면 잠금을 풀고 `~/gz_runs/fw_c2c4.done`을 남긴다.
-- `ref_mover.py`: 기준 판에서 장애물을 Gazebo에 둔다. 둘 다 edge 1 CLEAN_SENT 뒤에 시작하고, 놓기 전에 모든 로봇 중심이 0.35 m 밖이어야 한다(아니면 20 Hz로 기다리며 `wait_spawn` 기록). 기록 `<판>/ref_mover.jsonl`(place, remove, pose, hold, skipped). `--dry-run`으로 계획만 본다.
+- `ref_mover.py`: 기준 판에서 장애물을 Gazebo에 둔다. 둘 다 edge 1 CLEAN_SENT 뒤에 시작하고, 놓기 전에 모든 로봇(pode1~3) 중심이 0.35 m 밖이어야 한다. 1 s 안에 참 위치를 받지 못한 로봇이 있으면 가깝다고 보고 놓지 않는다(아니면 20 Hz로 기다리며 `wait_spawn` 기록). 기록 `<판>/ref_mover.jsonl`(place, remove, pose, hold, skipped). `--dry-run`으로 계획만 본다.
   - 11_ref_box: 상자 0.12x0.12x0.25 m를 (1.30, 0.086)에. pode3 x < 1.20이면 바로 놓고 60 s 뒤 치운다. 그 전에 x >= 1.20이면 놓지 않고 `skipped`.
   - 12_ref_person: pode3 x >= 1.00이 되면 원기둥 r 0.05 m, h 0.30 m를 (1.45, 0.29)에 두고 (1.45, 0.15)로 0.15 m/s로 걷는다. 12 s 서 있다가 돌아와 치운다. 어떤 로봇이든 중심이 0.183 m 안이면 멈춘다(`hold`).
 - `analysis.sh`: 배치 뒤 분석(analyze, spin_check, cause, ref_check). 결과는 이 폴더에 쓴다.
