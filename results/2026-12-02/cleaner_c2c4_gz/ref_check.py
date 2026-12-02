@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-W = Path("/home/ane/ros2camp/wt/fw-c2c4")
+W = Path(__file__).resolve().parents[3]  # 작업 폴더(이 파일은 results/2026-12-02/cleaner_c2c4_gz/에 있다)
 sys.path.insert(0, str(W / "results/2026-12-01/cleaner_fix_gz"))
 import analyze as A  # noqa: E402
 
