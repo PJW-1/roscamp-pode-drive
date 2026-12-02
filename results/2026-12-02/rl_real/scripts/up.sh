@@ -6,7 +6,6 @@ set -uo pipefail
 TAG=${TAG:?TAG가 필요하다}
 DOCK=${DOCK:-0}
 source "$(dirname "$(readlink -f "$0")")/common.sh"
-[[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || die "bad TAG: $TAG"
 [[ $DOCK == 0 || $DOCK == 1 ]] || die "bad DOCK: $DOCK"
 
 # ---- 시작 전 확인 ----
@@ -20,6 +19,12 @@ say "== $TAG 올림: $NS 정책 $POLICY DOCK=$DOCK (키트 $(rs 'cat ~/nav2fleet
 say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
 
 # ---- 기록 켜기 ----
+# 여기부터 실패하면 기록기나 로봇 묶음이 남을 수 있다: 무엇이 남았는지 알리고 down.sh를 가리킨다
+die() {
+  say "멈춤: $*"
+  say "!!! 로봇에 판 bag · CPU 기록 · launch가 남았을 수 있다. TAG=$TAG down.sh로 내린다 !!!"
+  exit 1
+}
 rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 rs "./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"
 [ "${PIPESTATUS[0]}" = 0 ] || die "판 bag을 켜지 못했다"
@@ -45,11 +50,15 @@ done
 [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
 say "RL 로드 줄:"
 rs 'grep -E "FollowPathRL[A-Za-z]* .*policy" "$(ls -t logs/launch_*.log | head -1)" | tail -4' 2>&1 | tee -a "$runs/run_$TAG.log"
-n=$(rs 'grep -c -E "FollowPathRL[A-Za-z]* .*policy" "$(ls -t logs/launch_*.log | head -1)"')
-[ "${n:-0}" -ge 2 ] || die "RL controller 둘의 로드 줄이 없다(${n:-0}줄)"
+# controller 이름별로 센다(FollowPathRL, FollowPathRLAlone)
+n=$(rs "grep -o -E 'FollowPathRL [A-Za-z]+: policy $POLICY \\(obs' \"\$(ls -t logs/launch_*.log | head -1)\" | sort -u | wc -l")
+[ "${n:-0}" -ge 2 ] || die "RL controller 둘의 로드 줄이 없다(이름 ${n:-0}개)"
 
 # ---- RL로 바꾸기 ----
 timeout 20 ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_local --qos-reliability reliable \
-  "/$NS/controller_selector" std_msgs/msg/String "{data: FollowPathRL}" 2>&1 | tail -2 | tee -a "$runs/run_$TAG.log"
+  "/$NS/controller_selector" std_msgs/msg/String "{data: FollowPathRL}" > "$runs/selector_$TAG.txt" 2>&1
+prc=$?
+tail -2 "$runs/selector_$TAG.txt" | tee -a "$runs/run_$TAG.log"
+[ $prc = 0 ] && grep -q 'publishing #3' "$runs/selector_$TAG.txt" || die "controller_selector 발행이 끝나지 않았다(종료 코드 $prc). goal은 RPP로 간다"
 say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
 say "== 올림 끝. 주행 전이다"

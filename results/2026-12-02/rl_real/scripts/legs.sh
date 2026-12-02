@@ -6,6 +6,8 @@
 set -o pipefail
 TAG=${TAG:?TAG가 필요하다}
 mode=${1:?usage: legs.sh first | rest LAPS}; laps=${2:-3}
+[[ $mode == first || $mode == rest ]] || { echo "usage: legs.sh first | rest LAPS"; exit 2; }
+[[ $laps =~ ^[1-9][0-9]*$ ]] || { echo "bad LAPS: $laps"; exit 2; }
 source "$(dirname "$(readlink -f "$0")")/common.sh"
 ax=0.18; ay=0.62; bx=0.64; by=0.24; sx=0.12; sy=0.10
 log="$runs/legs_$TAG.txt"
@@ -29,7 +31,6 @@ if [ "$mode" = first ]; then
   leg "lap1 A" "$sx" "$sy" "$ax" "$ay" || { echo "멈춤: lap1 A" | tee -a "$log"; exit 1; }
   exit 0
 fi
-[ "$mode" = rest ] || { echo "usage: legs.sh first | rest LAPS"; exit 2; }
 leg "lap1 B" "$ax" "$ay" "$bx" "$by" || { echo "멈춤: lap1 B" | tee -a "$log"; exit 1; }
 sleep 2
 for i in $(seq 2 "$laps"); do
