@@ -227,3 +227,30 @@ def test_the_first_wait_comes_within_six_seconds_of_the_last_move():
     waited = first(states, RECOVERING)
     assert waited is not None and waited - 5.1 <= 6.0 + 0.1 + 1e-9, states
     assert waited - 5.1 > 5.0, "창이 첫 회전부터라 예전 상한 5 s를 넘을 수 있다"
+
+
+def growing_shake_poses():
+    """5.1 s부터 1 rad/s로 +0.1 → −0.2 → +0.3 → … 처럼 흔들 때마다 진폭이 커진다."""
+    out = [(t, (START[0] + 0.12 * t, 0.30, 0.0)) for t in times(0.1, 5.0)]
+    here = (START[0] + 0.12 * 5.0 + 0.06, 0.30)
+    yaw, t, k = 0.0, 5.1, 0
+    out.append((t, (*here, yaw)))
+    while t < 12.0:
+        peak = (-1) ** k * 0.1 * (k + 1)
+        step = 0.01 if peak > yaw else -0.01
+        while abs(peak - yaw) > 1e-9 and t < 12.0:
+            yaw, t = round(yaw + step, 6), round(t + 0.01, 6)
+            if abs(t * 10 - round(t * 10)) < 1e-6:
+                out.append((t, (*here, yaw)))
+        k += 1
+    return out
+
+
+def test_a_shake_that_grows_each_swing_is_caught_within_the_window():
+    """진폭이 커지는 흔들기는 흔들 때마다 순회전 최대를 늘려 진행으로 세인다(되돌림을 끝으로 보면 실물의 "돌고 조금 되돌고 다시 돌아 출발"을 막힘으로 잡는다).
+    그래도 창(첫 회전 5.15 s부터 4 s) 뒤 1 s 안에 대기하고, 예전 규칙보다 늦지 않다."""
+    new = play(ready(), (1.58, 0.30, 0.0), growing_shake_poses())
+    old = play(ready(**OLD), (1.58, 0.30, 0.0), growing_shake_poses())
+    assert first(new, RECOVERING) <= 5.15 + 4.0 + 1.0 + 0.1 + 1e-9, new
+    assert first(new, RECOVERING) <= first(old, RECOVERING), (old, new)
+    assert BLOCKED in new.values(), new
