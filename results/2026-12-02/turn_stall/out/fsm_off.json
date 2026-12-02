@@ -1,0 +1,559 @@
+{
+ "label": "off",
+ "params": {
+  "nav_turn_one_way": false
+ },
+ "runs": [
+  {
+   "file": "2026-11-23_1123_ds_off2_pode1.json.gz",
+   "run": "1123_ds_off2",
+   "robot": "pode1",
+   "legs": [
+    {
+     "k": 1,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795420884.12,
+     "t1": 1795420884.22,
+     "span": "state",
+     "ticks": 2,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 2,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795420886.65,
+     "t1": 1795420887.22,
+     "span": "state",
+     "ticks": 9,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 3,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795420890.12,
+     "t1": 1795420902.72,
+     "span": "state",
+     "ticks": 127,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 9,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795420954.42,
+     "t1": 1795420975.42,
+     "span": "state",
+     "ticks": 210,
+     "replay": [
+      [
+       1795420958.55,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": [
+      [
+       1795420958.55,
+       "LOCAL_YIELD"
+      ]
+     ]
+    },
+    {
+     "k": 15,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795421023.62,
+     "t1": 1795421038.02,
+     "span": "state",
+     "ticks": 145,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 21,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795421086.62,
+     "t1": 1795421111.52,
+     "span": "state",
+     "ticks": 249,
+     "replay": [
+      [
+       1795421090.52,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": [
+      [
+       1795421094.42,
+       "LOCAL_YIELD"
+      ]
+     ]
+    },
+    {
+     "k": 27,
+     "target_id": "E-1",
+     "mode": "nav_goal",
+     "t0": 1795421158.02,
+     "t1": 1795421169.92,
+     "span": "state",
+     "ticks": 119,
+     "replay": [
+      [
+       1795421159.22,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795421165.12,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795421167.22,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": [
+      [
+       1795421159.05,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795421164.65,
+       "LOCAL_YIELD"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "file": "2026-11-26_1126_express_pode2.json.gz",
+   "run": "1126_express",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 1,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795688107.43,
+     "t1": 1795688122.43,
+     "span": "state",
+     "ticks": 75,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 7,
+     "target_id": "E-1",
+     "mode": "nav_goal",
+     "t0": 1795688172.23,
+     "t1": 1795688181.23,
+     "span": "state",
+     "ticks": 45,
+     "replay": [],
+     "recorded": [
+      [
+       1795688178.2,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795688180.23,
+       "BLOCKED"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "file": "2026-11-26_1126_run1_pode1.json.gz",
+   "run": "1126_run1",
+   "robot": "pode1",
+   "legs": [
+    {
+     "k": 1,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691277.33,
+     "t1": 1795691292.13,
+     "span": "state",
+     "ticks": 75,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 7,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691340.93,
+     "t1": 1795691357.73,
+     "span": "state",
+     "ticks": 84,
+     "replay": [
+      [
+       1795691345.13,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": [
+      [
+       1795691344.76,
+       "LOCAL_YIELD"
+      ]
+     ]
+    },
+    {
+     "k": 13,
+     "target_id": "E-2",
+     "mode": "nav_goal",
+     "t0": 1795691405.33,
+     "t1": 1795691419.73,
+     "span": "state",
+     "ticks": 73,
+     "replay": [
+      [
+       1795691413.93,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795691416.13,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": [
+      [
+       1795691414.73,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795691416.76,
+       "BLOCKED"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "file": "2026-11-26_1126_run1_pode2.json.gz",
+   "run": "1126_run1",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 1,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691257.48,
+     "t1": 1795691269.88,
+     "span": "state",
+     "ticks": 61,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 7,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691320.08,
+     "t1": 1795691333.71,
+     "span": "state",
+     "ticks": 67,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 13,
+     "target_id": "E-1",
+     "mode": "nav_goal",
+     "t0": 1795691382.48,
+     "t1": 1795691391.08,
+     "span": "state",
+     "ticks": 43,
+     "replay": [],
+     "recorded": []
+    }
+   ]
+  },
+  {
+   "file": "2026-11-26_1126_run2_pode1.json.gz",
+   "run": "1126_run2",
+   "robot": "pode1",
+   "legs": [
+    {
+     "k": 1,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691638.27,
+     "t1": 1795691650.87,
+     "span": "state",
+     "ticks": 63,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 7,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691701.07,
+     "t1": 1795691714.87,
+     "span": "state",
+     "ticks": 69,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 13,
+     "target_id": "E-1",
+     "mode": "nav_goal",
+     "t0": 1795691764.66,
+     "t1": 1795691773.46,
+     "span": "state",
+     "ticks": 44,
+     "replay": [],
+     "recorded": []
+    }
+   ]
+  },
+  {
+   "file": "2026-11-26_1126_run2_pode2.json.gz",
+   "run": "1126_run2",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 1,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691658.4,
+     "t1": 1795691673.0,
+     "span": "state",
+     "ticks": 73,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 7,
+     "target_id": "Q2",
+     "mode": "nav_goal",
+     "t0": 1795691720.8,
+     "t1": 1795691735.6,
+     "span": "state",
+     "ticks": 74,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 13,
+     "target_id": "E-2",
+     "mode": "nav_goal",
+     "t0": 1795691785.4,
+     "t1": 1795691793.0,
+     "span": "state",
+     "ticks": 38,
+     "replay": [
+      [
+       1795691790.4,
+       "LOCAL_YIELD"
+      ],
+      [
+       1795691792.4,
+       "BLOCKED"
+      ]
+     ],
+     "recorded": []
+    }
+   ]
+  },
+  {
+   "file": "2026-12-02_1202_cpu_nop12_pode2.json.gz",
+   "run": "1202_cpu_nop12",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 0,
+     "target_id": "TT56_A",
+     "mode": "nav_goal",
+     "t0": 1796181590.58,
+     "t1": 1796181599.18,
+     "span": "state",
+     "ticks": 44,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 1,
+     "target_id": "TT56_B",
+     "mode": "nav_goal",
+     "t0": 1796181601.18,
+     "t1": 1796181612.17,
+     "span": "state",
+     "ticks": 55,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 2,
+     "target_id": "TT56_A",
+     "mode": "nav_goal",
+     "t0": 1796181614.18,
+     "t1": 1796181623.38,
+     "span": "state",
+     "ticks": 45,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 3,
+     "target_id": "TT56_B",
+     "mode": "nav_goal",
+     "t0": 1796181625.38,
+     "t1": 1796181637.78,
+     "span": "state",
+     "ticks": 61,
+     "replay": [],
+     "recorded": [
+      [
+       1796181636.78,
+       "LOCAL_YIELD"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "file": "2026-12-02_1202_cpu_p12_1_pode2.json.gz",
+   "run": "1202_cpu_p12_1",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 0,
+     "target_id": "TT56_A",
+     "mode": "nav_goal",
+     "t0": 1796181307.44,
+     "t1": 1796181312.23,
+     "span": "state",
+     "ticks": 24,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 1,
+     "target_id": "TT56_B",
+     "mode": "nav_goal",
+     "t0": 1796181314.43,
+     "t1": 1796181324.23,
+     "span": "state",
+     "ticks": 49,
+     "replay": [],
+     "recorded": [
+      [
+       1796181323.61,
+       "LOCAL_YIELD"
+      ]
+     ]
+    },
+    {
+     "k": 2,
+     "target_id": "TT56_A",
+     "mode": "nav_goal",
+     "t0": 1796181326.2,
+     "t1": 1796181335.04,
+     "span": "state",
+     "ticks": 45,
+     "replay": [
+      [
+       1796181334.83,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": []
+    },
+    {
+     "k": 3,
+     "target_id": "TT56_B",
+     "mode": "nav_goal",
+     "t0": 1796181337.04,
+     "t1": 1796181347.23,
+     "span": "state",
+     "ticks": 51,
+     "replay": [],
+     "recorded": []
+    }
+   ]
+  },
+  {
+   "file": "2026-12-02_1202_cpu_p12_2_pode2.json.gz",
+   "run": "1202_cpu_p12_2",
+   "robot": "pode2",
+   "legs": [
+    {
+     "k": 0,
+     "target_id": "TT56_A",
+     "mode": "nav_goal",
+     "t0": 1796181984.3,
+     "t1": 1796181993.5,
+     "span": "state",
+     "ticks": 45,
+     "replay": [
+      [
+       1796181993.33,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": [
+      [
+       1796181993.1,
+       "LOCAL_YIELD"
+      ]
+     ]
+    },
+    {
+     "k": 1,
+     "target_id": "TT56_B",
+     "mode": "nav_goal",
+     "t0": 1796181995.53,
+     "t1": 1796182006.5,
+     "span": "state",
+     "ticks": 54,
+     "replay": [
+      [
+       1796182005.73,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": []
+    },
+    {
+     "k": 2,
+     "target_id": "TT56_A",
+     "mode": "nav_goal",
+     "t0": 1796182008.7,
+     "t1": 1796182017.5,
+     "span": "state",
+     "ticks": 45,
+     "replay": [],
+     "recorded": []
+    },
+    {
+     "k": 3,
+     "target_id": "TT56_B",
+     "mode": "nav_goal",
+     "t0": 1796182019.5,
+     "t1": 1796182029.9,
+     "span": "state",
+     "ticks": 52,
+     "replay": [
+      [
+       1796182029.33,
+       "LOCAL_YIELD"
+      ]
+     ],
+     "recorded": []
+    }
+   ]
+  }
+ ],
+ "tick_us": 10.7,
+ "ticks": 2315
+}
