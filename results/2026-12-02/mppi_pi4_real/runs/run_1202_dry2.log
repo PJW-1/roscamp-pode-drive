@@ -1,0 +1,20 @@
+11:17:29 == 1202_dry2 시작: pode2 MPPI=1 LAPS=3 (c9a33ecd)
+11:17:30 throttle 시작: throttled=0x0 temp=75.0'C 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1202_dry2 (pid 7821), log logs/bag_1202_dry2.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 8038), log /home/pinky/nav2fleet_real/logs/launch_111738.log
+11:17:40 Nav2가 뜨기를 기다린다(최대 180 s)
+11:18:13 트리: String value is: /tmp/nav2_tree_mppi_vz816lcp.xml
+11:18:15 배터리: 100.0
+11:18:15 DRY: 주행 없이 내린다
+11:18:27 == 내리는 중
+still alive after 20 s: 8226 joint_state_pub 
+stopped; bag at /home/pinky/nav2fleet_real/bags/1202_dry2
+11:19:01 throttle 끝: throttled=0x80000 temp=80.3'C 
+11:19:05 가져온 곳: /home/ane/ros2camp/podedrive_ws/mppi_pi4_2026-12-02/robot (launch_111738.log)
+11:19:05 == 판정 (p95 25 ms 이하, 50 ms 초과 0번)
+[WARN] [1796177945.611195062] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+/pode2/FollowPathMPPI/compute_ms: no timing data
+no timing data
+11:19:05 판정 종료 코드 2 (0 통과, 1 미달, 2 자료 없음)

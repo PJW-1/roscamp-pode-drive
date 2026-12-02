@@ -1,0 +1,8 @@
+2026-12-02 11:44:04 pode2 1202_rpp laps=3 A=(0.18, 0.62) B=(0.64, 0.24)
+11:44:12 1202_rpp lap1 A -> (0.18, 0.62) 8.3 s SUCCEEDED
+11:44:26 1202_rpp lap1 B -> (0.64, 0.24) 11.7 s SUCCEEDED
+11:44:39 1202_rpp lap2 A -> (0.18, 0.62) 11.4 s SUCCEEDED
+11:44:55 1202_rpp lap2 B -> (0.64, 0.24) 13.5 s SUCCEEDED
+11:45:08 1202_rpp lap3 A -> (0.18, 0.62) 11.0 s SUCCEEDED
+11:45:21 1202_rpp lap3 B -> (0.64, 0.24) 11.6 s SUCCEEDED
+11:45:23 1202_rpp 끝: 3바퀴

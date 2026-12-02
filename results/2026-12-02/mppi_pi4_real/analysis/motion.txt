@@ -1,0 +1,5 @@
+1202_l1: span 93.6 s, odom cells (s) {'forward': 35.0, 'rotate': 29.5, 'slow': 7.0, 'stop': 22.5}, cmd forward mean 0.105 m/s
+  MPPI pieces 18, piece ends within 0.08 s after a /plan: 12/17
+1202_rpp: span 75.1 s, odom cells (s) {'forward': 32.5, 'rotate': 22.0, 'slow': 0.5, 'stop': 20.5}, cmd forward mean 0.101 m/s
+1202_l1_once: span 154.3 s, odom cells (s) {'forward': 26.0, 'rotate': 15.0, 'slow': 23.0, 'stop': 90.5}, cmd forward mean 0.090 m/s
+  MPPI pieces 7, piece ends within 0.08 s after a /plan: 0/6
