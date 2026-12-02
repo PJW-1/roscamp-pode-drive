@@ -207,3 +207,110 @@ def test_tune_report_table_shows_path_deviation_mean_and_max():
     assert head.count("|") == line.count("|")
     cells = [c.strip() for c in line.split("|")]
     assert cells[[h.strip() for h in head.split("|")].index("경로 이탈 m (평균, 최대)")] == "0.020, 0.090"
+
+
+# ---- 후보 고르기 ----
+def _leg(ctl, leg, rep, scen="oe3", **kw):
+    row = {"scenario": scen, "leg": leg, "controller": ctl, "repeat": rep, "ok": True, "time_s": 10.0,
+           "turn_s": 3.0, "stop_s": 0.5, "drive_s": 6.0, "drive_vx": 0.1, "path_m": 0.6, "body_min_m": 0.05,
+           "end_err_m": 0.03, "end_yaw_err_rad": 0.05, "mid_reint_cmd_s": 1.0, "stall_far_s": 0.0,
+           "blocked": 0, "path_err_mean_m": 0.01, "path_err_max_m": 0.04,
+           "plan_in_band": False, "truth_in_band": False, "in_corridor": False}
+    row.update(kw)
+    return row
+
+
+def _s_rows(cand_kw=None, legs=("to_e3", "to_oout"), reps=10):
+    import tune_pick as tp
+    rows = []
+    for rep in range(10):
+        for i, leg in enumerate(("to_e3", "to_oout")):
+            rows.append(_leg(tp.RPP, leg, rep, time_s=10.0 + 0.1 * (rep % 2)))
+            rows.append(_leg(tp.L1, leg, rep, mid_reint_cmd_s=4.0))
+    for rep in range(reps):
+        for leg in legs:
+            rows.append(_leg("FollowPathMPPI_S_050", leg, rep,
+                             **{"time_s": 10.0 + 0.1 * (rep % 2), **(cand_kw or {})}))
+    return rows
+
+
+def test_pick_s_passes_a_complete_candidate_and_rejects_a_missing_direction():
+    import tune_pick as tp
+    assert tp.s_table(_s_rows())["FollowPathMPPI_S_050"]["pass"]
+    assert not tp.s_table(_s_rows(legs=("to_e3",)))["FollowPathMPPI_S_050"]["pass"]
+    assert not tp.s_table(_s_rows(reps=9))["FollowPathMPPI_S_050"]["pass"]
+    assert not tp.s_table(_s_rows({"mid_reint_cmd_s": 2.1}))["FollowPathMPPI_S_050"]["pass"]
+    assert not tp.s_table(_s_rows({"turn_s": 3.6}))["FollowPathMPPI_S_050"]["pass"]
+    assert not tp.s_table(_s_rows({"time_s": 11.0}))["FollowPathMPPI_S_050"]["pass"]
+
+
+def test_pick_s_counts_contacts_per_repeat():
+    import tune_pick as tp
+    rows = _s_rows()
+    # L1: 한 판의 두 구간에서 접촉(1판). 후보: 서로 다른 두 판에서 한 번씩(2판) → 늘었다
+    for r in rows:
+        if r["controller"] == tp.L1 and r["repeat"] == 0:
+            r["body_min_m"] = 0.0
+        if r["controller"] == "FollowPathMPPI_S_050" and (r["repeat"], r["leg"]) in ((1, "to_e3"), (2, "to_oout")):
+            r["body_min_m"] = 0.004
+    res = tp.s_table(rows)
+    assert res[tp.L1]["contact_reps"] == 1 and res["FollowPathMPPI_S_050"]["contact_reps"] == 2
+    assert not res["FollowPathMPPI_S_050"]["pass"]
+
+
+def _g_rows(ctl, reps=10, legs=("side5", "side7", "side9"), **kw):
+    return [_leg(ctl, leg, rep, scen="e3_side", **kw) for rep in range(reps) for leg in legs]
+
+
+def test_pick_g_needs_all_three_starts_ten_times_in_both_modes_and_every_yaw():
+    import tune_pick as tp
+    base, once = "FollowPathMPPI_G_noangle", "FollowPathMPPI_G_noangle_S_once"
+    assert tp.g_table(_g_rows(base) + _g_rows(once))["pairs"][base]["pass"]
+    assert not tp.g_table(_g_rows(base) + _g_rows(once, legs=("side5", "side7")))["pairs"][base]["pass"]
+    assert not tp.g_table(_g_rows(base) + _g_rows(once, reps=9))["pairs"][base]["pass"]
+    assert base not in tp.g_table(_g_rows(base))["pairs"]  # once 짝이 없으면 판정 대상이 아니다
+    for bad in ({"end_yaw_err_rad": None}, {"end_yaw_err_rad": -0.13}, {"end_err_m": 0.051},
+                {"stall_far_s": 10.5}, {"blocked": 1}, {"ok": False}):
+        rows = _g_rows(base) + _g_rows(once)
+        rows[-1].update(bad)
+        assert not tp.g_table(rows)["pairs"][base]["pass"], bad
+    # L1의 once 짝은 S_once
+    assert tp.g_table(_g_rows(tp.L1) + _g_rows("FollowPathMPPI_S_once"))["pairs"][tp.L1]["pass"]
+
+
+def test_pick_g_prefers_the_smaller_end_yaw_error_then_time():
+    import tune_pick as tp
+    rows = (_g_rows("FollowPathMPPI_G_noangle", end_yaw_err_rad=0.10) + _g_rows("FollowPathMPPI_G_noangle_S_once")
+            + _g_rows("FollowPathMPPI_G_angle1", end_yaw_err_rad=0.02) + _g_rows("FollowPathMPPI_G_angle1_S_once"))
+    assert tp.g_table(rows)["pick"] == "FollowPathMPPI_G_angle1"
+
+
+def test_pick_same_uses_the_scene_rule_for_time_runs():
+    import tune_pick as tp
+    # oe3는 통로 장면이 아니라 전체 판, c_moving은 옛 기준(계획 · 실제 모두 띠 안), f_cart는 실제 궤적 기준
+    assert tp.time_runs("oe3")(_leg("x", "to_e3", 0))
+    in_plan_only = _leg("x", "", 0, scen="c_moving", plan_in_band=True, truth_in_band=False, in_corridor=False)
+    truth_only = _leg("x", "", 0, scen="f_cart", plan_in_band=False, truth_in_band=True, in_corridor=False)
+    assert not tp.time_runs("c_moving")(in_plan_only)
+    assert tp.time_runs("c_moving")(_leg("x", "", 0, scen="c_moving", in_corridor=True))
+    assert tp.time_runs("f_cart")(truth_only) and not tp.time_runs("c_moving")(truth_only)
+    assert not tp.time_runs("oe3")(_leg("x", "to_e3", 0, ok=False))
+
+
+def test_pick_same_flags_short_cells_and_success_and_contact():
+    import tune_pick as tp
+    base = [_leg(tp.L1, "to_e3", r, time_s=10 + 0.1 * (r % 2)) for r in range(10)]
+    cand = [_leg("C", "to_e3", r, time_s=12 + 0.1 * (r % 2)) for r in range(10)]
+    [res] = tp.same_table(base + cand, tp.L1, ["C"])
+    assert res["same"] and not res["time_ok"] and res["complete"]  # 시간은 합격 조건이 아니다(기준 10절)
+    cand[0]["ok"] = cand[1]["ok"] = False
+    assert not tp.same_table(base + cand, tp.L1, ["C"])[0]["same"]
+    cand[1]["ok"] = True
+    cand[2]["body_min_m"] = 0.005
+    assert not tp.same_table(base + cand, tp.L1, ["C"])[0]["same"]
+    cand[2]["body_min_m"] = 0.05
+    assert tp.same_table(base + cand, tp.L1, ["C"])[0]["same"]
+    assert not tp.same_table(base + cand[:9], tp.L1, ["C"])[0]["complete"]
+    assert not tp.same_table(base + cand[:9], tp.L1, ["C"])[0]["same"]
+    # 기준 줄이 없는 구간은 빠뜨리지 않고 판정 불가로 낸다
+    assert tp.same_table(cand, tp.L1, ["C"])[0]["same"] is None
