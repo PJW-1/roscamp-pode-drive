@@ -71,7 +71,9 @@ for scenario in "$@"; do
     sleep 5
     if [ -n "${BENCH_BAG_REGEX:-}" ]; then
       ( BENCH_RUN=$$ ros2 bag record -s mcap --use-sim-time -o "$R/bag" -e "$BENCH_BAG_REGEX" > "$R/bag.out" 2>&1 ) &
+      bagpid=$!
       sleep 3
+      kill -0 "$bagpid" 2>/dev/null || { echo "$scenario: bag record exited early, see $R/bag.out" | tee -a "$OUT/runs.txt"; FAILED=1; }
     fi
     BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario python3 "$HERE/bench_node.py" \
       --config "${BENCH_CONFIG:-$HERE/scenarios.yaml}" --scenario "$scenario" --out "$OUT/legs" \
