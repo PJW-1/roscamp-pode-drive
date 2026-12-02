@@ -79,6 +79,28 @@ def test_no_invariant_breaks_by_the_cleaner(fleet):
     assert not [v for v in w.violations if v.robot == CLEANER or CLEANER in v.detail]
 
 
+# ---- 가장자리 한 바퀴: 줄 뒤, 집에 가기 전 ----
+def _edge_codes(w, until):
+    end = next(i for i, (_, e) in enumerate(w.events) if e.code == until)
+    return [e for _, e in w.events[:end] if e.robot == CLEANER and e.code.startswith("CLEAN_EDGE")]
+
+
+def test_by_default_the_lap_goes_home_without_the_walls(fleet):
+    w, _ = fleet
+    assert not _edge_codes(w, "CLEAN_LAP_DONE")
+
+
+def test_alone_every_edge_leg_is_done():
+    w = ZoneWorld(layout="v7", seed=1, robots={CLEANER: "P-1"}, cleaners=(CLEANER,), orders=[],
+                  overrides={"clean_edge_every": 1})
+    w.run_until(lambda: _laps(w, 1), 600)
+    assert not w.violations
+    edges = _edge_codes(w, "CLEAN_LAP_DONE")
+    legs = [e for e in edges if e.code == "CLEAN_EDGE_LEG_DONE"]
+    n = len(legs)
+    assert n and edges[-1].detail.startswith(f"lap 1: {n}/{n} edge legs, skipped []")
+
+
 # ---- 바닥의 물체: 기다림 → 우회 → 빈틈, 우회 못 하면 미룸 ----
 @pytest.fixture(scope="module")
 def obstacle_run():

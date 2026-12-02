@@ -1,0 +1,309 @@
+"""가장자리 한 바퀴(계획 6-1): 줄을 다 쓴 뒤 벽을 따라가는 다리, 다리 사이 규칙, 가장자리에서 멈추면 후진.
+
+교통 층(ZoneTraffic)만 v7 지도로 세우고 보고와 결과를 손으로 넣는다(test_zone_cleaning의 World).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+from fleet_core.common.commands import CancelCmd, RetreatCmd
+from fleet_core.common.params import load_params
+from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, EDGE, EDGE_BACK, LINES
+from test_zone_cleaning import CLEANER_NAME, World
+
+
+def _world(starts=None):
+    """가장자리 한 바퀴를 켠 세계(기본 파일은 clean_edge_every 0 = 끔)."""
+    return World(starts, params=replace(load_params(), clean_edge_every=1))
+
+
+def _lines_done(w):
+    """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
+    w.step()
+    out = w.moves()[-1]
+    w.pos[CLEANER_NAME] = (out.x, out.y)
+    w.report()
+    w.finish(out.goal_id)
+    job = w.job
+    assert job.stage == LINES
+    job.done, job.queue = list(range(len(job.segs))), []
+    return job
+
+
+def _edge_sent(w):
+    return [e for e in w.events("CLEAN_SENT") if e.detail.startswith("edge ")]
+
+
+def _retreats(w):
+    return [o for o in w.out if isinstance(o, RetreatCmd) and o.robot == CLEANER_NAME]
+
+
+def _drive(w, cmd):
+    """보낸 다리 끝에 서서 성공으로 끝낸다."""
+    w.pos[CLEANER_NAME] = cmd.path[-1][:2] if cmd.path else (cmd.x, cmd.y)
+    w.report()
+    w.finish(cmd.goal_id)
+
+
+def _mid_edge(pts):
+    """가장자리 선 위(재연결 점이 아닌) 가운데 점."""
+    a, b = pts[1], pts[2]
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
+def _walk(w, path, stop):
+    """보낸 경로를 따라 0.01 m씩 걸어 stop에서 선다(자세 튐 경고가 나지 않게)."""
+    w.state[CLEANER_NAME] = "MOVING"
+    pts = [p[:2] for p in path]
+    for a, b in zip(pts, pts[1:], strict=False):
+        n = max(1, math.ceil(math.dist(a, b) / 0.01))
+        for i in range(1, n + 1):
+            q = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+            if math.dist(q, stop) < 0.006:
+                w.pos[CLEANER_NAME] = stop
+                w.step()
+                return
+            w.pos[CLEANER_NAME] = q
+            w.step()
+    raise AssertionError(f"{stop} is not on the path")
+
+
+# ---- 줄을 다 쓰면 가장자리 다리를 차례로 보내고 끝나면 집으로 ----
+def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
+    w = _world()
+    job = _lines_done(w)
+    plan = w.t._clean_plan
+    assert plan.edges
+    for k in range(len(plan.edges)):
+        w.step()
+        assert job.stage == EDGE and job.leg.kind == EDGE and job.leg.line == k
+        cmd = w.moves()[-1]
+        assert cmd.mode == "follow_path"
+        # 보낸 경로의 꼬리는 계획한 가장자리 다리 그대로다
+        tail = [p[:2] for p in cmd.path[-len(plan.edges[k]):]]
+        assert all(math.dist(p, q) < 1e-9 for p, q in zip(tail, plan.edges[k], strict=True))
+        _drive(w, cmd)
+        assert k in job.edge_done
+    w.step()
+    assert w.events("CLEAN_EDGE_DONE") and job.stage == BACK
+    assert len(_edge_sent(w)) == len(plan.edges)
+
+
+# ---- 못 한 줄이 남은 바퀴도 가장자리를 돈 뒤 다음 바퀴를 그 줄부터 ----
+def test_a_lap_with_skipped_lines_follows_the_walls_before_the_next_lap():
+    w = _world()
+    job = _lines_done(w)
+    job.done, job.skipped = job.done[1:], [0]
+    plan = w.t._clean_plan
+    for _ in range(len(plan.edges)):
+        w.step()
+        _drive(w, w.moves()[-1])
+    w.step()
+    assert w.events("CLEAN_EDGE_DONE") and "skipped [0]" in w.events("CLEAN_LAP_DONE")[0].detail
+    assert job.lap == 2 and job.stage == LINES and job.edge_lap == 1
+
+
+# ---- clean_edge_every 0이면 가장자리를 돌지 않는다(지금과 같음) ----
+def test_edge_every_zero_goes_home_after_the_lines():
+    w = World(params=replace(load_params(), clean_edge_every=0))
+    job = _lines_done(w)
+    w.step()
+    assert job.stage == BACK and not _edge_sent(w) and not w.events("CLEAN_EDGE_DONE")
+
+
+def test_edge_every_two_skips_the_first_lap():
+    w = World(params=replace(load_params(), clean_edge_every=2))
+    job = _lines_done(w)
+    assert job.lap == 1
+    w.step()
+    assert job.stage == BACK and not _edge_sent(w)
+    job.lap = 2
+    assert w.t._edge_due(job)
+    job.edge_lap = 2
+    assert not w.t._edge_due(job)
+
+
+def test_the_default_is_off():
+    assert load_params().clean_edge_every == 0
+
+
+def test_by_default_the_lap_goes_home_after_the_lines():
+    w = World()
+    job = _lines_done(w)
+    w.step()
+    assert job.stage == BACK and not _edge_sent(w) and not w.events("CLEAN_EDGE_DONE")
+
+
+# ---- 다리는 줄과 같이 지나는 지점을 쥔다 ----
+def test_an_edge_leg_holds_the_nodes_it_passes():
+    w = _world()
+    _lines_done(w)
+    w.step()
+    leg = w.job.leg
+    assert leg.kind == EDGE
+    held = set(w.t.grants.nodes_of(CLEANER_NAME))
+    assert set(leg.nodes) <= held
+
+
+# ---- 운반 로봇과 겹치면 줄처럼 기다렸다가 미룬다 ----
+def test_an_edge_leg_waits_for_a_transport_standing_near_then_defers():
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    job = _lines_done(w)
+    first = w.t._clean_plan.edges[0]
+    w.pos["pode1"] = _mid_edge(first)
+    for _ in range(30):
+        w.step()
+    waits = w.events("CLEAN_LINE_WAIT")
+    assert waits and waits[0].detail.startswith("edge 0: pode1 stands near")
+    assert not _edge_sent(w) and job.stage == EDGE
+    for _ in range(round(w.params.clean_wait_max_s / 0.1) + 5):
+        w.step()
+    assert [e for e in w.events("CLEAN_LINE_DEFERRED") if e.detail.startswith("edge 0")]
+
+
+# ---- 가장자리 선 위에서 멈추면 지나온 선을 따라 재연결 점까지 후진한 뒤 잇는다 ----
+def _on_the_edge(w):
+    job = _lines_done(w)
+    w.step()
+    cmd = w.moves()[-1]
+    pts = w.t._clean_plan.edges[0]
+    _walk(w, cmd.path, _mid_edge(pts))
+    assert w.t._clean_plan.on_edge(w.pos[CLEANER_NAME]) and job.leg.kind == EDGE
+    return job, cmd, pts
+
+
+def test_blocked_on_the_edge_backs_off_along_the_edge_then_tries_again():
+    w = _world()
+    job, cmd, pts = _on_the_edge(w)
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):
+        w.step()
+    assert [o for o in w.out if isinstance(o, CancelCmd) and o.goal_id == cmd.goal_id]
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+    path = [p[:2] for p in back[-1].path]
+    # 지금 자리에서 지나온 가장자리 선을 거꾸로 따라 재연결 점(다리 시작)까지
+    assert math.dist(path[0], w.pos[CLEANER_NAME]) < 1e-9
+    assert math.dist(path[-1], pts[0]) < 1e-9
+    assert any(e.detail.startswith("edge 0") for e in w.events("CLEAN_LINE_DEFERRED"))
+    w.pos[CLEANER_NAME] = pts[0]
+    w.report()
+    w.t.on_move_result(CLEANER_NAME, back[-1].goal_id, True, "")
+    w.out += w.t.take_output()
+    assert job.edge_trail is None and job.leg is None
+
+
+def test_a_transport_meeting_it_on_the_edge_makes_it_back_off_first():
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    job, cmd, pts = _on_the_edge(w)
+    m, other = w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
+    assert w.t._clean_make_way(m, other, "test")
+    w.out += w.t.take_output()
+    assert [o for o in w.out if isinstance(o, CancelCmd) and o.goal_id == cmd.goal_id]
+    # 비킨 뒤 가장자리 선 위에 선 채 다른 다리를 보내지 않고 먼저 후진한다
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+    assert math.dist(back[-1].path[-1][:2], pts[0]) < 1e-9
+    # 물러나는 동안 다시 만나도 후진을 거두지 않는다
+    assert w.t._clean_make_way(m, other, "again")
+    assert job.leg.kind == EDGE_BACK
+    # 다리는 바퀴 목록 맨 앞으로 돌아간다
+    assert job.edge_queue[0] == 0
+
+
+def test_a_transport_right_beside_it_on_the_edge_gets_the_back_off_not_a_tuck():
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    job, cmd, pts = _on_the_edge(w)
+    m, other = w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
+    x, y = w.pos[CLEANER_NAME]
+    other.x, other.y = x, y + 0.20  # 띠 안(몸 반지름 + 띠 반폭)
+    assert not w.t._clear_of(m, other)
+    assert w.t._clean_make_way(m, other, "test")
+    w.out += w.t.take_output()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK and job.tuck is None
+    assert any("backs off the edge" in e.detail for e in w.events("CLEAN_YIELD"))
+
+
+def test_going_home_from_the_edge_backs_off_first():
+    w = _world()
+    job, cmd, pts = _on_the_edge(w)
+    m = w.t._robots[CLEANER_NAME]
+    assert w.t._clean_go_home(m, job, "test")
+    w.out += w.t.take_output()
+    assert _retreats(w) and job.leg.kind == EDGE_BACK and job.homing
+    w.pos[CLEANER_NAME] = pts[0]
+    w.report()
+    w.t.on_move_result(CLEANER_NAME, _retreats(w)[-1].goal_id, True, "")
+    w.out += w.t.take_output()
+    w.step()
+    assert job.leg.kind == BACK
+
+
+def test_reaching_home_from_the_edge_with_edge_legs_left_keeps_the_lap():
+    w = _world()
+    job, cmd, pts = _on_the_edge(w)
+    m = w.t._robots[CLEANER_NAME]
+    assert w.t._clean_go_home(m, job, "test")
+    w.out += w.t.take_output()
+    job.edge_trail = None  # 물러나기는 끝난 것으로 둔다
+    job.leg, job.goal_id, job.stage, job.homing = None, None, BAY_IN, True
+    w.t._clean_leg_done(m, job, w.t._leg(BAY_IN, "home", [pts[0], pts[0]], None))
+    w.out += w.t.take_output()
+    assert not w.events("CLEAN_LAP_DONE") and w.events("CLEAN_AT_HOME")
+    assert job.edge_queue or job.edge_waiting
+
+
+def test_a_way_back_that_fails_the_sweep_stands_still_as_stuck(monkeypatch):
+    w = _world()
+    job, cmd, pts = _on_the_edge(w)
+    monkeypatch.setattr(w.t._clean_plan, "edge_clear", lambda pts: False)
+    w.finish(cmd.goal_id, False, "NAV_ABORTED")
+    w.step()
+    assert not _retreats(w)
+    assert any("back off the edge" in e.detail for e in w.events("CLEAN_STUCK"))
+
+
+def test_a_blocked_back_off_is_reported_stuck():
+    w = _world()
+    job, cmd, pts = _on_the_edge(w)
+    w.finish(cmd.goal_id, False, "NAV_ABORTED")
+    w.step()
+    assert job.leg.kind == EDGE_BACK
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):
+        w.step()
+    assert any("back off the edge" in e.detail for e in w.events("CLEAN_STUCK"))
+
+
+def test_a_failed_back_off_is_reported_stuck_and_tried_again():
+    w = _world()
+    job, cmd, pts = _on_the_edge(w)
+    w.finish(cmd.goal_id, False, "NAV_ABORTED")
+    w.step()
+    back = _retreats(w)
+    assert back
+    w.t.on_move_result(CLEANER_NAME, back[-1].goal_id, False, "NAV_ABORTED")
+    w.out += w.t.take_output()
+    assert w.events("CLEAN_STUCK") and job.edge_trail is not None
+    for _ in range(round((w.params.clean_retry_s + 0.5) / 0.1)):
+        w.step()
+    assert len(_retreats(w)) == 2
+
+
+def test_stopped_at_the_join_point_needs_no_back_off():
+    w = _world()
+    job = _lines_done(w)
+    w.step()
+    cmd = w.moves()[-1]
+    w.pos[CLEANER_NAME] = w.t._clean_plan.edges[0][0]
+    w.report()
+    w.finish(cmd.goal_id, False, "NAV_ABORTED")
+    w.step()
+    # 후진하지 않고 다음 다리로 간다
+    assert not _retreats(w) and job.leg.kind == EDGE and job.leg.line == 1
+

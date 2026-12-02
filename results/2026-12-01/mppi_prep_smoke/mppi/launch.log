@@ -1,0 +1,81 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-01-09-28-57-937789-DESKTOP-6OULORO-22853
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [component_container_isolated-1]: process started with pid [22916]
+[INFO] [plan_keep-2]: process started with pid [22917]
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[component_container_isolated-1] [WARN] [1796084942.103327588] [pode1.controller_server]: Parameter controller_server.verbose not found
+[component_container_isolated-1] [WARN] [1796085024.855905348] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-1] [WARN] [1796085024.868012550] [pode1.controller_server]: timing FollowPathMPPI: n=1 p50=9.21 p95=9.21 max=9.21 over_slow=0 window_s=82.8 slow_ms=50.0 total_n=1
+[component_container_isolated-1] [ERROR] [1796085034.906829504] [pode1.controller_server]: Failed to make progress
+[component_container_isolated-1] [WARN] [1796085034.907860105] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-1] [WARN] [1796085035.105293446] [pode1.controller_server]: timing FollowPathMPPI: n=201 p50=1.20 p95=1.73 max=7.72 over_slow=0 window_s=10.2 slow_ms=50.0 total_n=202
+[component_container_isolated-1] [WARN] [1796085035.105389946] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.4990 Hz.
+[component_container_isolated-1] [ERROR] [1796085045.105613806] [pode1.controller_server]: Failed to make progress
+[component_container_isolated-1] [WARN] [1796085045.106205606] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-1] [WARN] [1796085045.220654712] [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.0800 Hz
+[component_container_isolated-1] [WARN] [1796085045.268810514] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-1] [WARN] [1796085045.304760416] [pode1.controller_server]: timing FollowPathMPPI: n=201 p50=0.98 p95=2.92 max=6.40 over_slow=0 window_s=10.2 slow_ms=50.0 total_n=403
+[component_container_isolated-1] [WARN] [1796085045.304839516] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2564 Hz.
+[component_container_isolated-1] [ERROR] [1796085055.305055535] [pode1.controller_server]: Failed to make progress
+[component_container_isolated-1] [WARN] [1796085055.305691835] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-1] [WARN] [1796085055.505038946] [pode1.controller_server]: timing FollowPathMPPI: n=201 p50=0.99 p95=1.63 max=6.98 over_slow=0 window_s=10.2 slow_ms=50.0 total_n=604
+[component_container_isolated-1] [WARN] [1796085055.505132446] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.5076 Hz.
+[component_container_isolated-1] [ERROR] [1796085065.505300028] [pode1.controller_server]: Failed to make progress
+[component_container_isolated-1] [WARN] [1796085065.505892628] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-1] [ERROR] [1796085065.923156346] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for wait in node halt!
+[component_container_isolated-1] [WARN] [1796085592.009697593] [pode1.controller_server]: timing_total FollowPathMPPI: n=804 p50=1.00 p95=2.30 max=9.21 over_slow=0 span_s=40.6 slow_ms=50.0
+[component_container_isolated-1] [ERROR] [1796085592.025009998] [pode1.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-1] [WARN] [1796085592.025356598] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.025367198] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.025373398] [pode1.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1796085592.025610299] [pode1.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-1] [WARN] [1796085592.025725399] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.025734899] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.025737599] [pode1.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1796085592.025983399] [pode1.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-1] [WARN] [1796085592.026117999] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.026126299] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.026128699] [pode1.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1796085592.026372899] [pode1.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-1] [WARN] [1796085592.026500699] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.026508799] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.026511499] [pode1.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [WARN] [1796085592.026839099] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.026847199] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.026849599] [pode1.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [WARN] [1796085592.027119299] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.027126499] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.027128799] [pode1.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[INFO] [plan_keep-2]: process has finished cleanly [pid 22917]
+[INFO] [plan_keep-2]: process started with pid [24076]
+[component_container_isolated-1] [ERROR] [1796085592.165760845] [pode1.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-1] [WARN] [1796085592.394375720] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.394411420] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.394415520] [pode1.planner_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1796085592.394667820] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-1] [WARN] [1796085592.394792720] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.394800420] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.394802720] [pode1.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1796085592.394992320] [pode1.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-1] [WARN] [1796085592.395114520] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.395121820] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.395124120] [pode1.bt_navigator]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [WARN] [1796085592.420040228] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.420073328] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.420077728] [pode1.planner_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [WARN] [1796085592.420375828] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1796085592.420384928] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1796085592.420387528] [pode1.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-1]: process has died [pid 22916, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode1 -p use_sim_time:=False --params-file /tmp/launch_params_ctuo01aw -r /tf:=tf -r /tf_static:=tf_static'].

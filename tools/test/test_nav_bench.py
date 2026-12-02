@@ -284,3 +284,215 @@ def test_the_track_plot_draws_a_config_with_one_scenario(tmp_path):
             "truth": [[0.0, 0.2, 0.2, 0.0], [0.1, 0.3, 0.2, 0.0]]}]
     report.tracks(raw, cfg, tmp_path / "tracks.png")
     assert (tmp_path / "tracks.png").stat().st_size > 0
+
+
+# ---- MPPI 경량화 1단계: 경로 추종 오차, 각가속도 · 각저크, 주기 놓침, 전체 판 집계 ----
+def test_the_path_error_is_the_side_distance_to_the_latest_plan():
+    plans = [[0.0, [[0.0, 0.0], [1.0, 0.0]]], [5.0, [[0.0, 0.1], [1.0, 0.1]]]]
+    truth = [[1.0, 0.2, 0.02, 0.0], [2.0, 0.5, -0.04, 0.0], [6.0, 0.5, 0.1, 0.0]]
+    mean, p95, top = mt.path_error(truth, plans)
+    assert mean == pytest.approx(0.02)
+    assert top == pytest.approx(0.04)
+    assert p95 == pytest.approx(0.04)
+    # 계획보다 앞선 점은 세지 않고, 계획이 없으면 None이다
+    assert mt.path_error([[-1.0, 0.0, 0.5, 0.0]], plans) == (None, None, None)
+    assert mt.path_error(truth, []) == (None, None, None)
+
+
+def test_the_path_error_measures_to_the_segment_not_only_the_points():
+    plans = [[0.0, [[0.0, 0.0], [1.0, 1.0]]]]
+    mean, _, _ = mt.path_error([[1.0, 1.0, 0.0, 0.0]], plans)
+    assert mean == pytest.approx(math.sqrt(0.5))
+
+
+def test_w_rates_use_the_command_period_and_cut_at_one_and_a_half_periods():
+    # 20 Hz: w가 0.05마다 0.1씩 늘면 각가속도 2, 각저크 0
+    cmd = [[0.05 * i, 0.1, 0.1 * i] for i in range(5)]
+    acc, jerk = mt.w_rates(cmd, 0.05)
+    assert acc == pytest.approx(2.0) and jerk == pytest.approx(0.0)
+    # 0.075 s를 넘는 틈에서 끊는다: 틈을 넘는 차분은 세지 않는다
+    gap = [[0.0, 0.0, 0.0], [0.05, 0.0, 0.1], [0.20, 0.0, 5.0], [0.25, 0.0, 5.1]]
+    acc, _ = mt.w_rates(gap, 0.05)
+    assert acc == pytest.approx(2.0)
+    # 10 Hz는 0.1이 주기라 0.15 s 이하의 틈은 이어진다
+    slow = [[0.0, 0.0, 0.0], [0.1, 0.0, 0.1], [0.24, 0.0, 0.2]]
+    acc, jerk = mt.w_rates(slow, 0.1)
+    assert acc == pytest.approx(1.0) and jerk == pytest.approx(0.0)
+    assert mt.w_rates([[0.0, 0.0, 0.0]], 0.05) == (None, None)
+
+
+def test_missed_loops_are_counted_between_the_wall_times_of_the_leg():
+    lines = [
+        "[component_container_isolated-5] [WARN] [1764490000.500000000] [pode1.controller_server]:"
+        " Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.1 Hz.",
+        "[controller_server-5] [WARN] [1764490003.000000000] [pode1.controller_server]:"
+        " Control loop missed its desired rate of 10.0000Hz",
+        "[controller_server-5] [WARN] [1764490004.000000000] [pode1.controller_server]: other",
+        "[controller_server-5] [WARN] [1764490009.000000000] [pode1.controller_server]:"
+        " Control loop missed its desired rate of 20.0000 Hz",
+    ]
+    stamps = mt.missed_loop_times(lines)
+    assert stamps == pytest.approx([1764490000.5, 1764490003.0, 1764490009.0])
+    assert mt.count_between(stamps, 1764490000.0, 1764490005.0) == 2
+    assert mt.count_between(stamps, 1764490005.0, 1764490008.0) == 0
+
+
+def test_a_leg_reports_path_error_w_rates_and_missed_loops():
+    cfg = dict(mv.load(CONFIG), cmd_period_s=0.05)
+    rec = {"scenario": "a_hall", "controller": "FollowPathGoal", "repeat": 0, "status": "SUCCEEDED",
+           "t_start": 10.0, "t_end": 20.0, "movers_names": [], "movers": [],
+           "plans": [[10.0, [[0.5, 0.55], [1.645, 0.55]]]],
+           "truth": [[10.0, 0.5, 0.57, 0.0], [20.0, 1.645, 0.55, 0.0]],
+           "cmd": [[10.0 + 0.05 * i, 0.1, 0.1 * i] for i in range(5)], "scan_min": [],
+           "wall_t0": 100.0, "wall_t1": 110.0}
+    row = mt.leg_metrics(rec, cfg, mt.footprint(), mt.arena_rects(), missed=[99.0, 105.0, 111.0])
+    assert row["path_err_mean_m"] == pytest.approx(0.01)
+    assert row["path_err_max_m"] == pytest.approx(0.02)
+    assert row["w_acc_rms"] == pytest.approx(2.0)
+    assert row["w_jerk_rms"] == pytest.approx(0.0)
+    assert row["missed_loops"] == 1
+    # 시뮬 시간 / 벽시계 시간: 1보다 많이 작으면 PC가 밀린 판이다
+    assert mt.leg_metrics(dict(rec, wall_s=20.0), cfg, mt.footprint(),
+                          mt.arena_rects())["rtf"] == pytest.approx(0.5)
+    # 로그를 주지 않거나 벽시계가 없는 옛 기록이면 None
+    assert mt.leg_metrics(rec, cfg, mt.footprint(), mt.arena_rects())["missed_loops"] is None
+    old = {k: v for k, v in rec.items() if not k.startswith("wall_t")}
+    assert mt.leg_metrics(old, cfg, mt.footprint(), mt.arena_rects(),
+                          missed=[105.0])["missed_loops"] is None
+
+
+def test_the_totals_count_success_and_contact_over_every_leg_inside_and_outside_the_corridor():
+    import report
+    cfg = mv.load(CONFIG)
+    base = {"scenario": "e_corridor", "controller": "FollowPathGoal", "ok": True, "time_s": 30.0,
+            "path_m": 1.5, "lidar_min_m": 0.1, "body_min_m": 0.1, "doridori": 6,
+            "collisions": 0, "blocked": 0, "cpu_pct": 10.0, "cmd_dt_p95_ms": 52.0,
+            "plan_in_band": True, "truth_in_band": True, "in_corridor": True,
+            "status": "SUCCEEDED", "w_jerk_rms": 4.0, "path_err_mean_m": 0.01,
+            "path_err_p95_m": 0.02, "missed_loops": 0, "rtf": 1.0}
+    rows = [base, dict(base, in_corridor=False, ok=False, collisions=2, body_min_m=0.0,
+                       status="ABORTED", blocked=1, missed_loops=3, rtf=0.4),
+            dict(base, time_s=32.0)]
+    text = report.totals_table(rows, cfg)
+    line = next(ln for ln in text.splitlines() if ln.startswith("| e_corridor | RPP |"))
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    # 판 수, 성공, 접촉 판, BLOCKED, 통로 밖 판은 세 판 모두에서 센다
+    assert cells[2:4] == ["3", "2/3"]
+    assert cells[4] == "31.0 ± 1.0"  # 성공 판 시간 평균 ± SE
+    assert cells[5] == "0.000"  # 몸 여유 최솟값
+    assert cells[6] == "1" and cells[7] == "1"  # 접촉 판, BLOCKED
+    assert cells[-2] == "1"  # 통로 밖 판
+    assert cells[-3] == "3"  # 주기 놓침 합
+    assert cells[-1] == "1"  # 실시간 비 0.9 미만 판
+    # 실시간 비가 0이면 밀린 판으로 세고, 모르는 판이 있으면 '-'
+    zero = report.totals_table([dict(base, rtf=0.0)], cfg).splitlines()[-1]
+    assert zero.rstrip(" |").endswith("| 1")
+    unknown = report.totals_table([dict(base, rtf=None)], cfg).splitlines()[-1]
+    assert unknown.rstrip(" |").endswith("| -")
+    solo = [dict(base, controller="FollowPathMPPI_L0")]
+    one = report.totals_table(solo, report.with_controllers(cfg, solo))
+    assert "| 30.0 ± - |" in one and "| MPPI L0 |" in one  # 한 판이면 SE 없음
+
+
+def test_paired_differences_match_the_same_repeat_number():
+    import report
+    rows = [{"scenario": "s", "controller": c, "repeat": r, "ok": True, "time_s": t}
+            for c, r, t in (("A", 0, 10.0), ("A", 1, 12.0), ("B", 0, 11.0), ("B", 1, 14.0),
+                            ("B", 2, 99.0))]
+    diff, se, n = report.paired(rows, "s", "A", "B", "time_s")
+    assert n == 2 and diff == pytest.approx(1.5) and se == pytest.approx(0.5)
+
+
+# ---- MPPI 단계 overrides와 장면 파일 ----
+LEVEL_DIR = ROOT / "sim" / "fleet_gz_sim" / "nav_overrides"
+LIGHT = ROOT / "docs" / "mppi_light_2026-11-27"
+
+
+def test_the_mppi_level_files_are_the_generated_copies_of_followpathmppi():
+    import yaml
+
+    import mppi_levels as ml
+    nav = yaml.safe_load((ROOT / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml")
+                         .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+    full = nav["FollowPathMPPI"]
+    for hz, names in ((20, ["L0", "L1", "L2"]), (10, ["L3", "L4"])):
+        path = LEVEL_DIR / f"mppi_levels_{hz}hz.yaml"
+        assert path.read_text(encoding="utf-8") == ml.render(hz), path
+        server = yaml.safe_load(path.read_text(encoding="utf-8"))["controller_server"][
+            "ros__parameters"]
+        ids = [f"FollowPathMPPI_{n}" for n in names]
+        # 자동 등록되는 FollowPathMPPI 없이 목록 전체를 적는다
+        assert server["controller_plugins"] == [*nav["controller_plugins"], *ids]
+        assert server["controller_frequency"] == float(hz)
+        for n, cid in zip(names, ids, strict=True):
+            batch, steps, dt = ml.LEVELS[n]
+            level = server[cid]
+            assert (level["batch_size"], level["time_steps"], level["model_dt"]) == (
+                batch, steps, dt)
+            assert level["vx_max"] == 0.12
+            assert dt == pytest.approx(1.0 / hz)
+            same = {k: v for k, v in level.items() if k not in ml.CHANGED}
+            assert same == {k: v for k, v in full.items() if k not in ml.CHANGED}
+    assert ml.LEVELS == {"L0": (1000, 83, 0.05), "L1": (500, 56, 0.05), "L2": (300, 40, 0.05),
+                         "L3": (200, 20, 0.1), "L4": (100, 15, 0.1)}
+
+
+@pytest.mark.parametrize("name", ["q2e3.yaml", "gz_demo.yaml"])
+def test_the_scene_files_start_and_end_off_the_v7_shelves(name):
+    cfg = mv.load(LIGHT / name)
+    body, statics = mt.footprint(), mt.arena_rects()
+    for key in ("start", "goal"):
+        p = cfg[key]
+        shape = mv.to_world(body, p["x"], p["y"], math.radians(p["yaw_deg"]))
+        assert min(mv.poly_dist(shape, r) for r in statics) > 0.02, (name, key)
+
+
+def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_levels(
+        tmp_path, capsys, monkeypatch):
+    import csv
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("verdict", LIGHT / "verdict.py")
+    vd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vd)
+    cols = ["scenario", "controller", "ok", "time_s", "collisions", "in_corridor",
+            "truth_in_band", "rtf"]
+    rows = []
+    # L0 세 판은 계획 · 궤적 모두 띠 안, L1 세 판은 궤적만 띠 안(계획이 잠깐 벗어남)
+    for t in (10.0, 11.0, 12.0):
+        rows.append(["s", "FollowPathMPPI_L0", "True", t, 0, "True", "True", 1.0])
+        rows.append(["s", "FollowPathMPPI_L1", "True", t + 0.5, 0, "False", "True", 0.5])
+    a = tmp_path / "a.csv"
+    with open(a, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        w.writerows(rows)
+
+    def run(*flags):
+        monkeypatch.setattr(vd.sys, "argv", ["verdict.py", *flags, str(a), "--"])
+        vd.main()
+        out = capsys.readouterr().out
+        # 돌지 않은 단계는 표에 없다
+        assert "L2" not in out and "L4" not in out and "FollowPathGoal" not in out
+        return next(ln for ln in out.splitlines() if "FollowPathMPPI_L1 -" in ln), out
+
+    both, _ = run()
+    assert "- (0/3판, 통로 판)" in both and both.endswith("| 3 vs 0 | 판정 불가 |")
+    truth, out = run("--truth-band")
+    assert "+0.50 ± 0.82 (3/3판, 실제 궤적 통로 판)" in truth and truth.endswith("| 같다 |")
+    assert "모든 장면에서 L0와 같다: FollowPathMPPI_L1" in out
+
+    # 돈 단계의 판이 한 장면에서 빠지면 그 장면은 판정 불가이고 후보가 되지 않는다
+    with open(a, "a", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerow(["t", "FollowPathMPPI_L0", "True", 10.0, 0, "True", "True", 1.0])
+    _, out = run("--truth-band")
+    lost = next(ln for ln in out.splitlines() if ln.startswith("| t | FollowPathMPPI_L1 -"))
+    assert lost.endswith("| 판정 불가 |") and "모든 장면에서 L0와 같다: 없음" in out
+
+    # 실제 궤적을 모르는 판이 있으면 실제 궤적 기준 시간은 판정 불가
+    rows[0][6] = ""
+    with open(a, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        w.writerows(rows)
+    unknown, _ = run("--truth-band")
+    assert unknown.endswith("| 판정 불가 |")

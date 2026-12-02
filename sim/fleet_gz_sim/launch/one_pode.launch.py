@@ -41,6 +41,8 @@ ARGS = {
                              " 못 움직이면 aisle_first 노드가 켜서 돌아가게 한다. false면 main과 같다"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋도 충돌"
                                            " 검사를 켠다. 마당 goal(FollowPathGoal)은 늘 켬"),
+    "mppi_auto": ("true", "false면 비교용 FollowPathMPPI(dt 0.05)를 controller 목록에 저절로"
+                          " 더하지 않는다(10 Hz MPPI 단계 묶음)"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
@@ -82,6 +84,9 @@ def _start(context):
     fixed_check = value("fixed_line_collision_check").strip().lower()
     if fixed_check not in ("true", "false", "1", "0"):  # 오타가 '끔'으로 바뀌지 않게
         raise ValueError(f"fixed_line_collision_check must be true or false, got {fixed_check!r}")
+    auto_mppi = value("mppi_auto").strip().lower()
+    if auto_mppi not in ("true", "false", "1", "0"):
+        raise ValueError(f"mppi_auto must be true or false, got {auto_mppi!r}")
     keep = value("plan_keep").strip().lower()
     if keep not in ("true", "false", "1", "0"):
         raise ValueError(f"plan_keep must be true or false, got {keep!r}")
@@ -124,6 +129,7 @@ def _start(context):
                                    if on["scan_filter"] else "",
                                    wall_band_m=float(value("wall_band_m")),
                                    plan_keep=keep in ("true", "1"),
+                                   auto_mppi=auto_mppi in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

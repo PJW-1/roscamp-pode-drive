@@ -50,6 +50,10 @@ ARGS = {
                                 " RPP(FollowPathThrough)로. false면 모두 FollowPath(둘 다 뜬다)"),
     "scenario_seed": ("", "시나리오 random 블록을 풀 seed(정수). 비면 파일의 seed"),
     "cleaners": ("", "청소 로봇 이름(띄어 씀, 예: pode3). 비면 모두 운반 로봇"),
+    "cleaner_follow_wall": ("false", "true면 청소 로봇(cleaners)의 Nav2에 다섯째 controller"
+                                     " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
+                                     " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
+                                     "(main과 같음, 실물 확인 전)"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
@@ -372,6 +376,8 @@ def _start(context):
                             aisles=flag(passing("scan_filter_aisles"), "scan_filter_aisles"))
               if flag(value("scan_filter"), "scan_filter") else "")
     peers = flag(value("peer_obstacles"), "peer_obstacles")
+    walls = (set(value("cleaners").split())
+             if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -415,7 +421,8 @@ def _start(context):
                                       wheel_shape=passing("wheel_shape"),
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
-                                                     if battery else ""))
+                                                     if battery else ""),
+                                      follow_wall=robot in walls)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",

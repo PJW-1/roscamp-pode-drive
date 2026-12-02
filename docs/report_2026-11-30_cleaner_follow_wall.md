@@ -1,0 +1,374 @@
+# 청소 로봇 FollowWall 연결과 가장자리 한 바퀴 (2026-11-30)
+
+브랜치 `feat/cleaner-follow-wall-2026-11-30`(main `0b68db39`에서). Gazebo와 실물은 돌리지 않았다(Gazebo 확인은 3단계, 아래 7절).
+
+## 결론
+
+- **1단계(Nav2 연결):** 청소 로봇에만 FollowWall controller를 붙였다. 운반 로봇의 Nav2와 pode_fsm은 바뀌지 않는다.
+- **2단계(관제 가장자리 경로):** 관제가 한 바퀴의 줄을 다 돈 뒤, 집에 가기 전에 바깥 벽 가장자리를 한 바퀴 돌게 했다.
+- `clean_edge_every=0`(끔)이면 헤드리스 판마다 main과 같다. 켜도 운반 지표는 main과 판마다 같다.
+- 계획 기준 HALL 바닥 덮은 비율은 v7 0.58 → 0.63, d2 0.74 → 0.82로 오른다. 대신 첫 바퀴 시간이 v7 +31 s, d2 +56 s(청소 로봇 혼자, 실제 판 기준) 늘어난다.
+
+## 1. 바뀐 것
+
+| 커밋 | 내용 |
+|---|---|
+| `a03fb85b` | feat(coverage): 가장자리 한 바퀴 경로와 다각형 쓸기 검사 |
+| `b1e9b811` | feat(cleaning): 줄 뒤 가장자리 한 바퀴와 가장자리 후진 |
+| `19605ddc` | feat(cleaner): 청소 로봇에만 FollowWall controller 연결 |
+| `1ae3d421` | fix(cleaning): 가장자리 후진 쓸기 검사, BLOCKED 보고, 피난 뒤 남은 가장자리 |
+| `bb46a3ba` | build(sim): `fleet_gz_sim`이 `pode_follow_wall`에 기대게(exec_depend) |
+
+핵심 위치:
+- `pc/fleet_core/fleet_core/coverage.py`
+  - `edge_clear`: 둥글린 경로를 HALL 위에서 footprint를 ±0.02 m 넓혀 쓸어 검사한다.
+  - `edge_lines`, `edge_legs`, `_order_edges`: 가장자리 선과 다리를 만들고 순서를 정한다.
+  - `plan_followed`, `edge_coverage`: 계획 기준 덮은 비율을 낸다.
+- `pc/fleet_core/fleet_core/traffic/zone/cleaning.py`
+  - 새 단계 `EDGE`(가장자리 다리)와 `EDGE_BACK`(가장자리 후진).
+  - `on_edge`, `_edge_due`, `_clean_edge`, `_edge_leg`, `_edge_defer`, `_clean_edge_off`.
+  - 피난 뒤 남은 가장자리 처리는 `_clean_leg_done`의 집 분기, EDGE_BACK의 BLOCKED 처리는 blocked 분기에 있다.
+- 파라미터: `clean_edge_every`(`common/params.py`, `data/fleet_params.yaml`, 0이면 끔). 11-30에는 기본 1, 12-01부터 기본 0(아래 "12-01 1단계" 절).
+- Nav2
+  - `pode/pode_nav_config/launch/pode_nav_params.py`의 `with_follow_wall()`.
+  - `nav2.launch.py`의 인자 `follow_wall`(기본 false).
+  - `params/cleaner_follow_wall.yaml`.
+- 시뮬레이션
+  - `sim/fleet_gz_sim/launch/gz.launch.py`의 인자 `cleaner_follow_wall`(11-30에는 기본 true, 12-01부터 기본 false). 켜도 `cleaners`에 든 로봇만 바뀐다.
+  - 실제 연결은 `launch_parts.py`에 있다.
+- 실물
+  - `tools/real_pode/real_pode.launch.py`의 인자 `follow_wall`.
+  - `tools/real_pode/start.sh`의 `CLEANER=1`.
+- `tools/cleaner_defer_sweep.py`
+  - 조건 `no_edge`, `d2_no_edge`를 더했다.
+  - 표에 열 세 개를 더했다: 가장자리 다리 수, HALL 바닥 덮은 비율(받은 위치 기준), 가장자리 벽 최소 거리.
+
+## 2. 정한 값
+
+계획대로 한 것:
+- pode_fsm 코드는 그대로다. 청소 로봇의 pode_fsm launch만 GroupAction으로 감싸서 두 값을 준다.
+  - `SetParameter(controller_id=FollowWall)`
+  - `through_controller_id=""`
+- 세그먼트는 controller id를 싣지 않는다. 그래서 controller는 다리 종류에 따라 정해진다.
+  - 청소 다리는 옛 MoveCmd(final_goal 참)라서, 앞으로 가는 다리는 모두 FollowWall로 간다.
+  - 후진은 FollowPathReverse, 우회 nav_goal은 FollowPathGoal로 간다.
+- FollowWall은 잰 벽 거리와 지도에서 기대한 거리의 차이만 보정한다. 그래서 벽에서 먼 줄 다리에서는 RPP와 같게 움직인다.
+- `FollowWall.rpp`는 FollowPath와 같은 값이다(시험으로 확인했다).
+- `desired_linear_vel`과 `use_collision_detection`은 launch 때 FollowPath에서 복사한다. `make_params.py`는 바꾸지 않았고, FIXED_LINE_CHECK와 시뮬레이션 속도 상한도 그대로 따라온다.
+- 가장자리 선은 몸과 벽 사이 틈 g = 0.03 m로 잡았다(선은 벽에서 0.086 m).
+- 쓸기 검사는 ±0.02 m 넓혀서 한다.
+- 가장자리에서 멈추면 지나온 선으로 후진한다. 후진 경로가 쓸기 검사를 통과하지 못하거나 후진이 BLOCKED로 끝나면 `CLEAN_STUCK`을 낸다.
+
+계획에 정해지지 않아 보수적으로 고른 기본값(모두 파라미터, 바꿀 수 있다):
+- 바깥 벽만 돈다(`edge_shelves` false).
+- 가장자리는 줄 뒤, 집에 가기 전에 돈다.
+- `clean_edge_every` 1.
+- `edge_max_m` 0.60, `edge_dip_m` 0.08(약 33°), `min_edge_m` 0.20.
+
+## 3. 시험 (에이전트가 돌린 실제 출력)
+
+| 대상 | 결과 |
+|---|---|
+| pc/fleet_core 전체 | 1904 passed, 7 xfailed (153.6 s) |
+| pode/pode_nav_config | 143 passed |
+| pode/pode_fsm | 531 passed, 6 skipped |
+| sim/fleet_gz_sim(Gazebo 없음) | 653 passed |
+| tools/test | 349 passed, 2 failed → 고친 뒤 `test_real_pode.py` 166 passed |
+| sim/fake_robots(ROS 아닌 것) | 1251 passed, 1 skipped, 30 xfailed |
+| test_ros_*.py(도메인 92, 한 파일씩) | 11개 모두 exit 0 |
+| colcon build(`build_fw`/`install_fw`) | 18 packages finished, exit 0 |
+
+- tools/test에서 실패한 2개는 `test_launch_dock_aside_moves_real_fsm_server` 둘이다. probe launch에 `follow_wall` 선언이 빠져 있었고, 고친 뒤 `test_real_pode.py`만 다시 돌렸다.
+- test_ros_*.py 통과 수: arm 18, central 25, check_interfaces 3, dock_wait 13, fake_admin 3, monitor 9, pode 62, pode_order 18, pode_realism 7, workcell 31, workcell_rules 21.
+
+## 4. 계획 값과 헤드리스 판
+
+계획 값(HALL 바닥 기준):
+
+| 배치 | 줄만 | 줄 + 가장자리 | 가장자리 다리 | 버린 다리 | 바퀴 예상 시간 |
+|---|---|---|---|---|---|
+| v7 | 0.5815 | 0.6329 | 4 | 0 | 84.2 → 109.5 s |
+| d2 | 0.7397 | 0.8216 | 6 | 0 | 116.8 → 162.9 s |
+
+헤드리스 판(seed 1~5, 운반 2 + 청소 1. "혼자"는 청소 로봇만 돈 판):
+
+| 조건 | 가장자리 다리 | HALL 바닥(받은 위치) | 첫 바퀴 | 가장자리 벽 최소 |
+|---|---|---|---|---|
+| v7 혼자 | 4/4 | 0.627 | 140.9 s (main 110.2) | 0.086 m |
+| v7 기본 | 3/4 | 0.573 (끄면 0.515) | 489 s (끄면 360) | |
+| d2 혼자 | 6/6 | 0.823 | 199.0 s (main 143.0) | |
+| d2 기본 | 3/6 | 0.717 (끄면 0.659) | 815 s (끄면 499) | |
+
+- 위반, 교착, 못 끝낸 주문은 없다.
+- 끄면 main과 같다. main `0b68db39`를 git archive로 꺼내 같은 도구로 돌렸다. 판마다 다음 값이 모두 같았고, 미룸 열쇠 이름 앞에 "line "이 붙은 것만 다르다.
+  - 주문 끝, 판 끝, 최소 거리
+  - 운반 BLOCKED·양보 수
+  - 바퀴, 미룸, 덮은 비율
+- 켜도 운반 지표는 main과 판마다 같다(예: v7 주문 끝 195.1 s, 지연 평균/최대 1.3/5.2 s).
+- 운반 로봇과 가장자리 다리가 실제로 만나는 경우는 단위 시험으로만 확인했다(`test_zone_clean_edge.py` 16개). 헤드리스 판에서는 가장자리를 운반이 끝난 뒤에 돌기 때문이다.
+- 운반 로봇이 주차해 있으면 주차 자리 옆 가장자리 다리가 R2로 미뤄지다가 포기된다(v7은 edge 0, d2는 edge 1·2·4). 그래서 "기본" 판의 가장자리 다리 수가 3/4, 3/6이다.
+- fix 커밋 뒤에 sweep을 다시 돌렸고, 40판 모두 숫자가 같았다.
+
+## 5. Codex 검토
+
+- **1차**(`0b68db39..HEAD`): [확정] 4건.
+  - 세 건을 고쳤다(시험을 먼저 썼다).
+    - 후진 경로에 쓸기 검사가 없었다.
+    - 후진이 BLOCKED면 `CLEAN_STUCK`을 내지 않았다.
+    - 피난 뒤 남은 가장자리가 사라졌다.
+  - `on_edge`의 0.01 m 틈(그 사이에서 `way()`의 첫 구간이 검사되지 않는다)은 고치지 않았다.
+    - 줄 다리에도 똑같이 있는 기존 동작이다(`way()`는 지금 자리 → 가장 가까운 빈칸 구간을 보낼 경로에 넣지만 검사 경로에서는 뺀다).
+    - 에이전트는 동작을 깨지 않는다고 보고 고치지 않았다. 그러나 이 판단은 확인되지 않았다. `on_edge`의 0.01 m는 몸이 원 검사 여유를 얼마나 침범했는지일 뿐이고, 검사에서 빠지는 구간(지금 자리 → 가장 가까운 빈칸 중심)의 길이나 안전을 1 cm로 묶지 않는다. 남은 것(8절)에 적었다.
+- **2차**(고친 것 검토): 세 수정은 맞다는 답이었다. 새로 `fleet_gz_sim`에 `pode_follow_wall` 의존이 빠졌다는 지적 [확정]이 나와 `bb46a3ba`에서 고쳤다.
+- **3차**(`bb46a3ba`): 결함 없음.
+
+## 6. 확인 (부모 세션, 11-30 저녁)
+
+- 브랜치 커밋 5개와 Codex 세 번의 답을 `~/codex-review.md`에서 확인했다.
+- 시험을 다시 돌렸다(결과는 9절).
+- `on_edge`와 `way()` 코드를 읽어, 검사하지 않는 첫 구간이 줄 다리에도 있는 기존 동작임을 확인했다(안전 여부는 확인하지 않음).
+- Codex 보고서 검토 [확정] 3건을 고쳤다: Gazebo 명령에서 `monitor:=false`를 빼고 판마다 결과 폴더를 따로 둠(`events.csv`는 모니터가 씀), 위 첫 구간의 안전 판단을 "확인 안 됨"으로 고침, 다른 PC 빌드 안내에 `pinky_description` 준비를 넣음.
+
+## 7. Gazebo 확인 (3단계, 사용자가 돌림)
+
+이 PC에서 돌릴 때는 에이전트가 빌드한 overlay(`install_fw`, symlink 빌드)를 쓴다. 도메인은 TT-52(71, 72)와 겹치지 않는 57을 쓴다.
+
+```bash
+# 터미널 1: 환경
+source /opt/ros/jazzy/setup.bash
+source ~/pinky_pro/install/local_setup.bash
+source ~/ros2_ws/install/local_setup.bash
+source ~/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a21e3c07a1cba6f88/install_fw/local_setup.bash
+export ROS_DOMAIN_ID=57 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
+      FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS
+# FollowWall 켠 판(운반 pode1·pode2 + 청소 pode3). 시나리오 모니터(기본 켬)가 결과 폴더에 events.csv를 쓰고, 판이 끝나면 launch도 끝난다
+cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 rviz:=fleet \
+    result_dir:=/tmp/gz_fw_on
+# 비교 판: 결과 폴더를 따로 두고 FollowWall만 끈다
+cd /tmp && ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 rviz:=fleet \
+    result_dir:=/tmp/gz_fw_off cleaner_follow_wall:=false
+```
+
+`monitor:=false`로 띄우면 `events.csv`가 생기지 않는다(파일은 시나리오 모니터가 끝날 때 쓴다).
+
+12-01부터 두 기본값이 끔이다. 위 명령을 다시 쓰려면 켠 판에 `cleaner_follow_wall:=true`를, 두 판 모두 `clean_edge_every: 1`인 설정 파일(`fleet_params_file:=...`)을 더한다.
+
+다른 PC에서 돌릴 때: `sim/fleet_gz_sim/README.md`의 설치 순서를 따른다. apt 패키지를 깔고, 제조사 `pinky_description`을 따로 빌드해 source한 셸에서 이 브랜치(`git fetch origin feat/cleaner-follow-wall-2026-11-30`)를 `colcon build --symlink-install --packages-up-to fleet_gz_sim`으로 빌드한다(`pode_follow_wall`도 같이 빌드된다). 위 환경 줄의 `~/pinky_pro`, `~/ros2_ws`, `install_fw` 경로는 이 PC 기준이므로 그 PC의 경로로 바꾼다.
+
+볼 것:
+1. pode3에만 FollowWall controller가 있는지: `ros2 param get /pode3/controller_server controller_plugins`, 그리고 `/pode1/controller_server`에서는 없어야 한다.
+2. 가장자리 다리에서 `ros2 topic echo /pode3/FollowWall/state`의 `wall_seen`, `error`, `applied_shift`를 본다. 몸과 벽의 실제 틈이 3 ± 1 cm인지 본다. 토픽 이름이 다르면 `ros2 topic list | grep -i follow`로 찾는다.
+3. 가장자리가 꺾이는 구간(dip)에서 제자리 돌기나 흔들림이 없는지.
+4. 줄 다리가 RPP와 같게 가는지(벽에서 먼 줄은 보정이 0이어야 한다).
+5. `CLEAN_EDGE_BACK`이 FollowPathReverse로 재연결 점까지 가는지.
+6. 결과 폴더 `events.csv`의 마지막 `ORDER_SHIPPED`가 끈 판과 같은 범위인지(운반 지표).
+7. 주차 자리 옆 가장자리 다리가 Gazebo에서도 미뤄지다 포기되는지.
+8. `CLEAN_STUCK`, 벽 접촉, O_IN 근처 멈춤이 있는지.
+
+## 8. 남은 것
+
+- **실물 배포:**
+  - `deploy.sh`는 `pode_follow_wall`을 복사하지 않고, `pode_nav_config/package.xml`에도 의존을 넣지 않았다(Pi마다 C++ 빌드가 늘어나기 때문이다).
+  - 그래서 실물에서 `CLEANER=1`을 쓰기 전에 이 패키지를 깔아야 한다. 없으면 launch가 패키지를 찾지 못해 멈춘다.
+- **lidar 치우침:** 11-26 bag 확인(`feat/follow-wall-lidar-check-2026-11-30`, `docs/report_2026-11-30_follow_wall_lidar_check.md`)에서 플러그인 e 중앙값이 +6~+21 mm로 한쪽에 치우쳐 있었다. 실물에 붙이기 전에 줄자 확인과 처리 방법(지도 벽선 수정 또는 e 오프셋)을 정해야 한다.
+- **검사하지 않는 첫 구간:** `way()`는 지금 자리가 빈칸 밖이면 지금 자리 → 가장 가까운 빈칸 중심 구간을 보내는 경로에는 넣고 검사 경로에서는 뺀다. 줄 다리에도 있는 기존 동작이고, 가장자리에서는 `on_edge`가 거짓인 자리(원 검사 여유 침범 0.01 m 이하)에서 이 길로 간다. 이 구간이 안전한지는 확인하지 않았다. 고치려면 `way()`가 이 구간도 검사하게 바꾼다(줄 다리 동작도 함께 바뀐다). Gazebo에서 가장자리 뒤 다시 잇는 자리를 함께 본다.
+- **제안:**
+  - 주차 자리 옆 가장자리 다리의 순서나 자르기를 바꾼다.
+  - 진열대 가장자리와 구역 경계 띠는 이번 범위 밖이다.
+  - 바퀴가 자주 돌면 `clean_edge_every` 2를 제안한다(바퀴 시간 v7 +31 s, d2 +56 s).
+
+## 9. 다시 돌린 시험 (부모 세션)
+
+```
+pc/fleet_core: test_zone_clean_edge.py, test_coverage_edge.py, test_zone_cleaning.py, test_zone_clean_wait.py
+pode/pode_nav_config 전체
+sim/fleet_gz_sim/test/test_launch_wiring.py
+tools/test/test_real_pode.py
+```
+
+결과(`install_fw`를 source한 환경):
+
+| 대상 | 결과 |
+|---|---|
+| fleet_core 청소 시험 4파일 | 99 passed |
+| pode/pode_nav_config | 143 passed |
+| sim/fleet_gz_sim/test/test_launch_wiring.py | 92 passed |
+| tools/test/test_real_pode.py | 164 passed, 2 skipped |
+
+- overlay를 source하지 않으면 `pode_nav_config`에서 71개가 실패하고 `test_launch_wiring.py`는 건너뛴다. 이 시험들은 설치된 패키지를 찾기 때문이다.
+- `test_real_pode.py`는 에이전트 실행에서 166 passed였다. 이번에 건너뛴 2개(`test_real_pode.py:429`)는 `ROS_DOMAIN_ID`와 `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`를 설정하지 않아서 건너뛴 ROS 시험이다. 에이전트는 도메인을 설정하고 돌렸다.
+
+## 10. Gazebo 확인 결과 (11-30 밤, 집 PC)
+
+집 PC(WSL2 Ubuntu, Jazzy)에서 이 브랜치 `26436707`을 새로 받아 빌드했다(`~/gg_build/cleaner_fw_1130`, 18 packages, `pode_follow_wall` 포함). 7절의 명령을 다음만 바꿔 두 판을 차례로 돌렸다.
+- 도메인 57, LOCALHOST. 무인이라 `gui:=false rviz:=none`.
+- `fleet_record:=true`를 더했다.
+- 결과 폴더는 `/home/pjw/gz_runs/cleaner_fw_1130/{on,off}`, 판마다 25분 상한.
+- 켠 판에만 `ros2 param get`과 bag(`on/bag`, 512 MB, costmap·scan·tf 제외)을 남겼다.
+
+실행 스크립트와 판정 스크립트, 작은 표는 `results/2026-11-30/cleaner_fw_gz/`에 있다(`run_all.sh`, `analyze.py`, `on_legs.csv`, `leg_durations.csv`, `ships.csv`, `clean_events.csv`, `on_param_get.txt`). bag과 launch 로그는 WSL에만 있다.
+
+### 판의 끝 상태
+
+| 판 | 걸린 시간 | 끝 | 출고 | 마지막 ORDER_SHIPPED(관제 기록) |
+|---|---|---|---|---|
+| on(FollowWall 켬) | 1514 s | 25분 상한(timeout 124) | 4/8 | 251.6 s |
+| off(`cleaner_follow_wall:=false`) | 1516 s | 25분 상한(timeout 124) | 8/8 | 281.3 s |
+
+- **두 판 모두 시나리오 모니터가 끝나지 않아 `events.csv`가 없다.**
+  - 모니터는 주문이 모두 끝나고 **모든 로봇이 주차해야** 끝난다(`outcome._complete`).
+  - 청소 로봇은 바퀴를 계속 돌아서 주차하지 않는다. 그래서 판은 시나리오 `timeout_s` 1800 s까지 간다. 25분(1500 s) 상한이 그보다 먼저 왔다.
+  - 그래서 판정은 `fleet_record.jsonl`(관제 입출력, 시각은 Gazebo 초), launch 로그, bag으로 했다.
+  - 7절의 "판이 끝나면 launch도 끝난다"는 청소 로봇이 있는 판에서는 맞지 않는다. 상한을 1800 s보다 길게 두거나, 판 끝 조건에서 청소 로봇을 빼야 한다.
+- **on 판에서는 운반 로봇 pode2가 t = 24.8 s부터 판 끝(1491 s)까지 LOCALIZING에 머물렀다.**
+  - 관제는 `WAIT_LOCALIZING`을 냈고, pode2에는 주문이 가지 않았다.
+  - bag에는 `/pode2/amcl_pose`가 0개다.
+  - pode2에는 FollowWall이 없다(1번). 원인은 확인하지 않았다.
+  - 그래서 on 판의 운반 지표는 off 판과 비교할 수 없다.
+- **on 판은 t ≈ 283 s부터 상한까지 멈춰 있었다.**
+  - pode3는 pode1에게 양보하려고 가장자리에서 후진했다. 11 s 뒤 `CLEAN_HOME`, 5 s 뒤 `CLEAN_STUCK cannot go home to P-1`(두 번째)을 내고 (1.50, 0.12)에 섰다.
+  - pode1은 P-3에서 Q2를 기다리다 끝났다(`ZONE_WAIT has waited 60 s for Q2`).
+  - pode2가 LOCALIZING인 상태와 겹쳐 생긴 멈춤이라, FollowWall이 원인인지는 이 판으로 가를 수 없다.
+- gz sim 메모리: off 판 23:16 경과 때 `gz sim` RSS가 14.4 GB였다(WSL 15.9 GB 중 남은 것 96 MB). 판이 끝나자 15.3 GB가 비었다. 시간에 따른 RSS는 적지 않았고, on 판의 RSS는 재지 않았다. 다음 판은 gz sim RSS를 주기적으로 적어야 한다. 25분 넘게 돌리면 메모리가 모자랄 수 있다.
+- 끝난 뒤 남은 gz, ros2 launch, bag 프로세스는 없었다(`ps`로 확인).
+
+### 볼 것 1~8 판정
+
+1. **pode3에만 FollowWall controller가 있다: 통과.**
+   - `/pode3/controller_server controller_plugins` = `[FollowPath, FollowPathThrough, FollowPathReverse, FollowPathGoal, FollowPathMPPI, FollowWall]`.
+   - pode1과 pode2는 FollowWall이 빠진 다섯 개다(`on_param_get.txt`).
+   - 상태 토픽은 `/pode3/FollowWall/state`다.
+2. **벽 틈 3 ± 1 cm: 범위 안이지만 목표보다 벽 쪽으로 붙는다.**
+   - 기준은 Gazebo 참 자세(`/pode3/sim/truth`)와 몸 발자국으로 잰 실제 틈이다. 월드 벽 안쪽 면은 `site.bounds()`와 같다(0, 1.98 / 0, 0.98). truth와 AMCL의 차이는 중앙값 15 mm다.
+   - 벽과 나란히(15° 안), 몸 중심이 벽에서 0.12 m 안인 표본만 셌다:
+
+     | 가장자리 다리 | 표본 | 최소 | 중앙값 | 최대 | 2~4 cm 비율 |
+     |---|---|---|---|---|---|
+     | edge 0 | 51 | 25.5 mm | 26.1 mm | 32.5 mm | 100% |
+     | edge 1 | 52 | 21.6 mm | 22.8 mm | 34.0 mm | 100% |
+     | edge 2 | 61 | 23.0 mm | 24.2 mm | 31.7 mm | 100% |
+
+   - `wall_seen`은 가장자리 다리의 84~99%에서 참이었다.
+   - `error`(잰 거리 − 지도 기대 거리) 중앙값은 +16.0, +12.7, +9.5 mm였다. 라이다가 벽을 지도보다 멀게 봤다는 뜻이다.
+   - `applied_shift`는 중앙값 +15.1, +11.6, +8.1 mm(최대 18 mm)로 벽 쪽에 걸렸다. 실제 틈 중앙값은 목표 30 mm보다 4~7 mm 작았다. 보정이 그 원인으로 보이지만, 끈 판의 틈을 재지 않아 확정하지 않았다.
+   - 이 표는 위 조건에 맞는 표본만 센 것이다. edge 2는 양보로 중간에 끊긴 다리다.
+   - 시뮬레이션에서도 e가 한쪽(+)으로 치우친다. 실물 bag의 +6~+21 mm 치우침(8절)과 같은 방향이다. 끈 판에는 bag이 없어 보정 없이 실제 틈이 얼마인지는 재지 않았다.
+3. **dip 구간 제자리 돌기·흔들림: 한 번 있었다(edge 0).**
+   - edge 0 끝의 재연결 점으로 빠지는 자리 (0.727, 0.112), yaw 약 137°에서 생겼다. v = 0인 채로 w가 −0.27~+0.14 rad/s로 바뀌며 약 10 s 섰다(`is_rotating_to_heading` 참 10.9 s).
+   - 그동안 FollowWall은 `applied_shift` 17 mm를 계속 걸고 있었다.
+   - Nav2 `Failed to make progress`로 follow_path가 중단됐고(pode_fsm `aborted: 105`), 자가 복구 뒤 다시 보내 끝냈다.
+   - 그래서 edge 0은 18.5 s 걸렸다(off 판 lap 1의 edge 0은 5.7 s).
+   - edge 1(9.6 s, off 7.7~9.0 s)은 제자리 돌기 1.75 s, w 부호 바뀜 2번이었다. edge 2는 제자리 돌기 0 s였다.
+   - 원인(dip에서 경로를 옮긴 것과 회전 맞추기가 겹친 것인지)은 확인하지 않았다.
+4. **줄 다리: 보정이 0이 아니다. RPP와 같은 길로 가는지는 판정하지 않았다.**
+   - lap 1 줄 다리 시간은 대부분 on과 off가 0.5 s 안에서 같다(예: line 1 7.0/7.2 s, line 8 4.5/4.4 s, line 13 8.3/8.2 s).
+   - 예외가 있다. line 9는 on 16.5 s, off lap 1 5.1 s다(off lap 2~4는 16.4~16.9 s).
+   - 다시 보낸 다리는 마지막으로 보낸 때부터만 쟀다(`analyze.py`). 그래서 이 시간으로 주행이 RPP와 같다고 판정하지는 않는다.
+   - 몸 중심이 바깥 벽에서 약 0.2 m(최소 0.195 m) 이상 떨어진 줄에서도 `applied_shift`가 0이 아니었다:
+
+     | 줄 | 0이 아닌 비율 | 최대 |
+     |---|---|---|
+     | line 2 | 39% | 20 mm |
+     | line 4 | 67% | 20 mm |
+     | line 7 | 88% | 10 mm |
+     | line 8 | 66% | 14 mm |
+
+   - 창(60~120°, 0.3 m) 안의 진열대 면도 "벽"으로 보는 것으로 보인다(지도 점유 칸 기준). "벽에서 먼 줄은 보정 0"은 맞지 않는다.
+5. **가장자리 후진: 일부만 확인했다.**
+   - `CLEAN_EDGE_BACK` 사건은 두 판 모두 없었다.
+   - on 판에서 양보로 가장자리에서 물러나는 같은 EDGE_BACK 다리(`CLEAN_YIELD backs off the edge to (1.488, 0.138)`)가 한 번 있었다. 그동안:
+     - FollowWall 상태 메시지는 0개였다(FollowWall을 쓰지 않았다는 쪽을 가리킨다).
+     - cmd_vel의 97.7%가 후진이었고 최저 −0.05 m/s였다.
+     - 실제 틈은 최소 13.4 mm였다.
+     - 끝 자세 (1.497, 0.122)는 목표점에서 1.8 cm였다.
+   - FollowPathReverse가 맞는지는 controller id를 녹화하지 않아 직접 확인하지 못했다. 후진 속도와 FollowWall 메시지가 없다는 것으로 미루어 본 것이다.
+6. **운반 지표(마지막 ORDER_SHIPPED): on 판은 비교할 수 없다.**
+   - off 판은 8/8, 마지막 출고 281.3 s다.
+   - on 판은 pode2가 LOCALIZING이라 pode1 혼자 4건(59.7, 121.3, 182.7, 251.6 s)을 냈고, 그 뒤 멈춤에 걸렸다.
+   - pode1이 낸 출고 시각만 보면 off 판의 pode1(59.7, 120.0, 179.9, 261.2 s)과 비슷하다.
+7. **주차 자리 옆 가장자리 다리가 미뤄지다 포기된다: off 판에서 재현됐다.**
+   - lap 2와 3에서 edge 0이 `P-3 is held by pode2`로 세 번 미뤄진 뒤 `CLEAN_LINE_SKIPPED`가 됐다(`CLEAN_EDGE_DONE 3/4 edge legs, skipped [0]`). lap 4는 두 번 미뤄진 뒤 상한에 걸려, 포기까지는 보지 못했다.
+   - lap 1은 운반이 끝나기 전이라 4/4였다.
+   - on 판은 lap 1의 edge 2에서 멈춤에 걸려 이 장면까지 가지 않았다.
+8. **CLEAN_STUCK·벽 접촉·O_IN 근처 멈춤:**
+   - **CLEAN_STUCK:** on 판 2번(203.4 s, 283.1 s, 둘 다 `cannot go home to P-1`), off 판 0번.
+   - **벽 접촉:** on 판 pode3와 바깥 벽 사이에서는 보지 못했다. 기록된 truth 표본(약 27 Hz)으로 잰 몸–바깥 벽 최소 틈은 13.4 mm(가장자리 후진 중)였다. 진열대, 다른 로봇, off 판은 재지 않았다.
+   - **로봇 간 최소 거리(fleet_check):** on 0.141 m, off 0.156 m.
+   - **O_IN 0.15 m 안에서 10 s 넘게 선 것:** on 판 pode3이 67.2 s부터 13.6 s(관제가 받은 상태는 MOVING), off 판은 검출 없음.
+     - 관제가 받은 상태 표본 사이에서 5 mm 안으로만 움직였으면 선 것으로 셌다. 그래서 아주 천천히 움직인 구간도 섞일 수 있다.
+
+### 남은 것(이번 판에서 새로 나온 것)
+
+- 청소 로봇이 있는 판은 모니터가 1800 s까지 끝나지 않는다. 판정용 판은 상한을 늘리거나 판 끝 조건을 바꿔야 한다.
+- edge 0의 dip에서 10 s 멈춘 것과 진열대 옆 줄 다리의 보정은 고칠 거리인지 보아야 한다. 이번에는 코드를 고치지 않았다.
+- 시뮬레이션 e가 +10~16 mm로 치우쳐 실제 틈이 목표보다 작다. 지도(1 cm `map_fine`)의 벽 칸 경계와 라이다 잡음 중 어디서 오는지 확인해야 한다.
+- on 판의 pode2 LOCALIZING과 그 뒤의 멈춤은 원인을 보지 않았다. on 판을 다시 돌려 재현되는지 봐야 한다(이번에는 메모리 때문에 다시 돌리지 않았다).
+
+## 12-01 1단계: 기본값 끔
+
+브랜치 `feat/cleaner-follow-wall-off-2026-12-01`(이 브랜치 `1c91b63e`에 origin/main `148a51cf`를 merge). main에 넣을 브랜치다.
+
+### 바꾼 것
+
+- `pc/fleet_core/fleet_core/data/fleet_params.yaml`의 `clean_edge_every`를 1에서 0으로, `FleetParams` 코드 기본값도 0으로 바꿨다.
+- `clean_edge_every`를 `OPTIONAL`에 넣었다. 이 키가 없는 옛 설정 파일은 0(끔)으로 읽는다. 음수는 그대로 거절한다.
+- `sim/fleet_gz_sim/launch/gz.launch.py`의 `cleaner_follow_wall` 기본값을 "false"로 바꾸고 설명을 고쳤다. 실물 launch(`real_pode.launch.py`, `nav2.launch.py`의 `follow_wall`)는 이미 false라 그대로 두었다. `start.sh`는 `CLEANER=1`일 때만 켠다.
+- `pode_follow_wall/params/cleaner_follow_wall.yaml`의 켜는 방법 주석을 고쳤다(값은 그대로).
+
+계약: 기본값 그대로면 시뮬레이션과 실물 모두 관제가 가장자리 다리를 보내지 않고, pode3에 FollowWall이 실리지 않아, 주행이 main과 같다. 켜려면 설정 파일에 `clean_edge_every: 1`, 시뮬레이션은 `cleaner_follow_wall:=true`, 실물은 `CLEANER=1 start.sh`다.
+
+### 시험
+
+- 기본값이 켜져 있다고 가정한 시험을 고쳤다.
+  - `test_zone_clean_edge.py`: 가장자리 시험은 `clean_edge_every=1`을 넣은 세계로 돈다.
+  - `test_world_cleaner.py`: 혼자 판은 켜서 돌고, 운반 셋 판은 기본 끔에서 가장자리 다리가 없음을 본다.
+  - `test_launch_wiring.py`: 켠 판은 `cleaner_follow_wall:=true`를 준다.
+  - `test_params_validate.py`: OPTIONAL 집합.
+- 새 시험: 키 없는 설정 파일 → 0, 기본 yaml과 코드 기본값 → 0, 음수 거절, 2 허용, 시뮬레이션 기본 launch(`cleaners:=pode3`만)에서 어느 로봇에도 FollowWall이 없음, 기본 끔이면 줄 뒤 바로 집으로.
+
+결과(12-01 01:00~02:07, WSL). 브랜치는 `~/gg_build/cleaner_off_1201`(`9ac2d5f3`), 견줄 main은 `~/gg_build/main_444928d6`(가져올 때 origin/main이 이미 `4ecdf59f`로 나아가 있어 그것을 시험)에 각각 `colcon build --base-paths src`로 빌드하고 source했다. 도메인 58, LOCALHOST. 시험은 패키지마다 `python3 -m pytest -q -p no:cacheprovider <폴더>`, fake_robots의 `test_ros_*.py`는 한 파일씩 돌렸다.
+
+| 대상 | 브랜치 `9ac2d5f3` | main `4ecdf59f` |
+|---|---|---|
+| colcon build | 18 packages finished, exit 0 (63 s) | 18 packages finished, exit 0 (62 s) |
+| pc/fleet_core 전체 | 1909 passed, 7 xfailed | 1863 passed, 7 xfailed |
+| sim/fake_robots(`test_ros_*` 밖) | 1251 passed, 1 skipped, 30 xfailed | 1249 passed, 1 skipped, 30 xfailed |
+| sim/fake_robots `test_ros_*.py` 11파일 | 모두 passed(arm 18, central 25, check_interfaces 3, dock_wait 13, fake_admin 3, monitor 9, pode 62, pode_order 18, pode_realism 7, workcell 31, workcell_rules 21) | 같은 수, 모두 passed |
+| sim/fleet_gz_sim(`test_launch_wiring.py` 포함) | 654 passed | 651 passed |
+| pode/pode_nav_config | 143 passed | 135 passed |
+| tools/test | 368 passed, 2 skipped | 376 passed, 2 skipped |
+
+- 실패는 두 쪽 모두 없다. 수가 다른 것은 브랜치에 더한 시험(가장자리·FollowWall·기본 끔)과, main에 이 브랜치 뒤에 들어온 시험(MPPI, CPU 줄이기 등) 때문이다.
+- tools의 2 skipped는 두 쪽 같다.
+
+### 남는 차이(main과 다르지만 기본값에서 주행을 바꾸지 않는 것)
+
+- `CleanPlan`은 늘 `make_plan()`으로 가장자리 경로를 계산한다(끔이어도 계산은 한다).
+- 관제 상태 조회에 `edges`, `edges_done`이 더해진다.
+- `fleet_gz_sim/package.xml`에 `pode_follow_wall` exec_depend가 있다.
+- 줄 데이터(`coverage_v7.yaml`, `coverage_d2.yaml`)는 main과 같고 edges만 더해졌다.
+- `tools/cleaner_defer_sweep.py`의 `no_edge`, `d2_no_edge` 조건은 이제 `default`와 같다(가장자리를 켠 조건이 없다).
+
+## 확인 (부모 세션, 12-01 병합)
+
+- 기본값을 끈 곳을 diff로 직접 봤다: `params.py`의 `clean_edge_every: int = 0`과 `OPTIONAL`, `fleet_params.yaml`의 `clean_edge_every: 0`, `gz.launch.py`의 `cleaner_follow_wall` 기본 "false". 실물 `real_pode.launch.py`의 `follow_wall` 기본값도 "false"이고, `start.sh`는 `CLEANER=1`일 때만 켠다.
+- main(`4ecdf59f`)에 `--no-ff`로 병합할 때 충돌이 하나 났다. `sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py`의 `pode()` 인자 자리에서, MPPI 병합이 더한 `auto_mppi`와 이 브랜치의 `follow_wall`이 겹쳤다. 둘 다 두었다(`auto_mppi: bool = True, follow_wall: bool = False`). 본문은 두 인자를 따로 쓰므로 자동 병합 그대로다.
+- 병합 트리 `fac12b88`를 WSL에서 새로 받아 위와 같은 방법(`colcon build --base-paths src`, 도메인 87, LOCALHOST, `nice -n 15`)으로 빌드하고 시험했다(12-01 02:10~02:48).
+
+| 대상 | 병합 트리 `fac12b88` |
+|---|---|
+| colcon build | 18 packages finished, exit 0 (63 s) |
+| pc/fleet_core 전체 | 1909 passed, 7 xfailed |
+| sim/fake_robots(`test_ros_*` 밖) | 1251 passed, 1 skipped, 30 xfailed |
+| sim/fake_robots `test_ros_*.py` 11파일 | 모두 passed(arm 18, central 25, check_interfaces 3, dock_wait 13, fake_admin 3, monitor 9, pode 62, pode_order 18, pode_realism 7, workcell 31, workcell_rules 21) |
+| sim/fleet_gz_sim | 656 passed |
+| pode/pode_nav_config | 143 passed |
+| tools/test | 386 passed, 1 warning |
+
+- 실패는 없다. 건너뛴 것은 fake_robots의 1개뿐이고 브랜치 · main과 같다. tools에서는 `test_real_pode.py`의 ROS 시험 2개도 돌았다. 이 시험은 도메인 50~59에서 건너뛰므로(`test_real_pode.py:429`), 위 브랜치 · main 시험(도메인 58)의 2 skipped가 이것이다.
+- `pode_follow_wall` gtest는 이번에 돌리지 않았다. 이 병합은 그 패키지의 C++ 코드를 바꾸지 않는다(`params/cleaner_follow_wall.yaml` 주석만).
+- 청소 2단계(`feat/cleaner-follow-wall-fix-2026-12-01`)는 사용자 결정대로 브랜치에만 둔다.
+- 병합 뒤 Codex 검토(범위 `4ecdf59f..23a6cb16`)에서 두 가지가 나왔다. 둘 다 켰을 때만 해당하고, 기본값(끔)에서는 그 경로를 타지 않는다.
+  - 결함: 가장자리 다리가 끝 재연결 점보다 벽 쪽에서 성공으로 끝나면(Nav2 도착 허용치 0.05 m, `EDGE_OFF_M` 0.01 m) `_clean_leg_done`이 `edge_trail`을 지워(`cleaning.py:1332-1334`) 다음 tick의 후진이 빠진다. 그래서 main에서는 켜지 않는다. 고친 판은 2단계 브랜치 `feat/cleaner-follow-wall-fix-2026-12-01`의 `5e6a378f` · `0cc6de96`이다(그 브랜치 보고서 11.4절).
+  - 시험 빈틈: 시뮬에서 `auto_mppi`와 `follow_wall`을 함께 켰을 때의 최종 `controller_plugins`를 고정한 시험이 없었다. 동작 결함은 아니다(11-30 켬 판의 `on_param_get.txt`에 FollowPathMPPI와 FollowWall이 함께 있다). 2단계 브랜치에 시험을 더했다.

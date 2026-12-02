@@ -718,9 +718,96 @@ def test_a_given_tree_wins_over_the_plan_keep_choice():
     assert _bt_xml(found) == "/trees/mine.xml"
 
 
+# ---- 청소 로봇: FollowWall(follow_wall) ----
+def _controllers(found):
+    node = [n for n, _ in found][NAMES.index("controller_server")]
+    return _param_files(node)["pode1"]["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_follow_wall_the_four_controllers_stay(value):
+    more = {} if value is None else {"follow_wall": value}
+    server = _controllers(_expand("false", **more)[1])
+    assert "FollowWall" not in server["controller_plugins"] and "FollowWall" not in server
+
+
+def test_follow_wall_adds_the_fifth_controller_with_followpath_s_rpp():
+    server = _controllers(_expand("false", follow_wall="true")[1])
+    assert server["controller_plugins"] == ["FollowPath", "FollowPathThrough",
+                                            "FollowPathReverse", "FollowPathGoal", "FollowWall"]
+    assert server["FollowWall"]["plugin"] == "pode_follow_wall::FollowWall"
+    path = {k: v for k, v in server["FollowPath"].items() if k != "plugin"}
+    assert server["FollowWall"]["rpp"] == path
+
+
+def test_the_composed_controller_server_gets_follow_wall_too():
+    _, [(_, requests)] = _expand("true", follow_wall="true")
+    server = {r.node_name: _params(r) for r in requests}["controller_server"]
+    assert server["controller_plugins"][-1] == "FollowWall"
+    assert server["FollowWall.plugin"] == "pode_follow_wall::FollowWall"
+    assert server["FollowWall.rpp.desired_linear_vel"] == server["FollowPath.desired_linear_vel"]
+
+
 @pytest.mark.parametrize("name", ["plan_keep", "plan_keep_node"])
 def test_a_plan_keep_switch_that_is_not_true_or_false_stops_the_launch(name):
     from launch.substitutions.substitution_failure import SubstitutionFailure
     more = {"plan_keep": "true"} if name == "plan_keep_node" else {}
     with pytest.raises((ValueError, SubstitutionFailure), match=f"{name} must be true or false"):
         _expand("false", **{**more, name: "ture"})
+
+
+# ---- 실물 MPPI 측정(mppi_timed): FollowPathMPPI(L1 + TimingShim)와 그것을 고르는 트리 ----
+def _selector(tree_path):
+    import xml.etree.ElementTree as ET
+    [sel] = list(ET.parse(tree_path).getroot().iter("ControllerSelector"))
+    return sel.get("default_controller")
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_without_mppi_timed_no_mppi_and_the_tree_is_the_package_file(value, keep):
+    more = {} if value is None else {"mppi_timed": value}
+    _, found = _expand("false", plan_keep=keep, **more)
+    server = _controllers(found)
+    assert not [n for n in server["controller_plugins"] if "MPPI" in n]
+    assert server["FollowPathMPPI"]["primary_controller"] == "nav2_mppi_controller::MPPIController"
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt"  # 패키지의 트리 파일 그대로(사본이 아니다)
+    assert _selector(tree) == "FollowPathGoal"
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_mppi_timed_adds_the_timed_mppi_and_the_goal_tree_drives_with_it(composition, keep):
+    _, found = _expand(composition, plan_keep=keep, mppi_timed="true")
+    tree = _bt_xml(found)
+    assert _selector(tree) == "FollowPathMPPI"
+    # 고른 트리(기본 또는 길 유지)의 사본이다
+    keep_server = 'server_name="compute_path_keep"' in Path(tree).read_text(encoding="utf-8")
+    assert keep_server is (keep == "true")
+    if composition == "false":
+        server = _controllers(found)
+        assert server["controller_plugins"][-1] == "FollowPathMPPI"
+        assert server["FollowPathMPPI"]["primary_controller"] == "pode_timing_shim::TimingShim"
+        assert server["FollowPathMPPI"]["batch_size"] == 500
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        server = {r.node_name: _params(r) for r in requests}["controller_server"]
+        assert server["controller_plugins"][-1] == "FollowPathMPPI"
+        assert server["FollowPathMPPI.primary_controller"] == "pode_timing_shim::TimingShim"
+        assert server["FollowPathMPPI.timed_controller"] == "nav2_mppi_controller::MPPIController"
+
+
+def test_mppi_timed_rewrites_a_given_tree_too(tmp_path):
+    given = tmp_path / "mine.xml"
+    given.write_text((PKG / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml")
+                     .read_text(encoding="utf-8"), encoding="utf-8")
+    _, found = _expand("false", bt_xml=str(given), mppi_timed="true")
+    assert _selector(_bt_xml(found)) == "FollowPathMPPI"
+    assert _selector(given) == "FollowPathGoal"  # 준 파일은 그대로
+
+
+def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
+        _expand("false", mppi_timed="1")

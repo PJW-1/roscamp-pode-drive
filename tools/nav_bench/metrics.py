@@ -91,6 +91,77 @@ def within(rows, t0, t1):
     return [r for r in rows if t0 <= r[0] <= t1]
 
 
+# ---- 경로 추종 오차, 명령 w의 미분, 주기 놓침 ----
+def seg_dist(p, a, b):
+    ax, ay = b[0] - a[0], b[1] - a[1]
+    n = ax * ax + ay * ay
+    k = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / n))
+    return math.hypot(p[0] - a[0] - k * ax, p[1] - a[1] - k * ay)
+
+
+def path_error(truth, plans):
+    """참값 위치와 그때의 최신 전역 계획 사이 옆 거리 -> (평균, p95, 최대). 없으면 None."""
+    times = [p[0] for p in plans]
+    out = []
+    for t, x, y, _ in truth:
+        k = bisect_left(times, t + 1e-9) - 1
+        if k < 0:
+            continue
+        pts = plans[k][1]
+        if len(pts) == 1:
+            out.append(math.dist((x, y), pts[0]))
+        elif pts:
+            out.append(min(seg_dist((x, y), a, b) for a, b in zip(pts, pts[1:], strict=False)))
+    if not out:
+        return None, None, None
+    s = sorted(out)
+    return statistics.fmean(out), s[math.ceil(0.95 * len(s)) - 1], s[-1]
+
+
+def w_rates(cmd, period, gap=1.5):
+    """cmd [(t, v, w)] -> (각가속도 RMS, 각저크 RMS). 간격이 gap * period를 넘으면 끊는다."""
+    segments, cur = [], []
+    for c in cmd:
+        if cur and c[0] - cur[-1][0] > gap * period:
+            segments.append(cur)
+            cur = []
+        cur.append(c)
+    if cur:
+        segments.append(cur)
+    acc_sq, jerk_sq = [], []
+    for seg in segments:
+        acc = [(b[2] - a[2]) / period for a, b in zip(seg, seg[1:], strict=False)]
+        acc_sq += [a * a for a in acc]
+        jerk_sq += [((y - x) / period) ** 2 for x, y in zip(acc, acc[1:], strict=False)]
+
+    def rms(sq):
+        return math.sqrt(statistics.fmean(sq)) if sq else None
+    return rms(acc_sq), rms(jerk_sq)
+
+
+MISSED = "Control loop missed its desired rate"
+
+
+def missed_loop_times(lines):
+    """launch 로그 줄에서 주기 놓침 경고의 벽시계 시각(초) 목록."""
+    out = []
+    for line in lines:
+        if MISSED not in line:
+            continue
+        for part in line.split("[")[1:]:
+            stamp = part.split("]", 1)[0]
+            try:
+                out.append(float(stamp))
+                break
+            except ValueError:
+                continue
+    return out
+
+
+def count_between(stamps, t0, t1):
+    return sum(t0 <= s <= t1 for s in stamps)
+
+
 # ---- 공정성, 통로 띠, 시간 나누기 ----
 def run_order(repeat, controllers):
     n = len(controllers)
@@ -147,7 +218,7 @@ def time_split(cmd, t0, t1, turn_wz):
     return out
 
 
-def leg_metrics(rec, cfg, body, statics):
+def leg_metrics(rec, cfg, body, statics, missed=None):
     movers = [cfg["movers"][n] for n in rec.get("movers_names", [])]
     t0, t1 = rec["t_start"], rec["t_end"]
     truth = within(rec["truth"], t0, t1)
@@ -163,6 +234,9 @@ def leg_metrics(rec, cfg, body, statics):
     plan_ok = in_band(plan_pts, cfg["corridor_band"])
     truth_ok = in_band([p[1:3] for p in truth], cfg["corridor_band"])
     err = start_error(rec["start_pose"], cfg["start"]) if rec.get("start_pose") else (None, None)
+    perr = path_error(truth, within(rec.get("plans", []), t0, t1))
+    acc, jerk = w_rates(cmd, cfg.get("cmd_period_s", 0.05))
+    walls = rec.get("wall_t0"), rec.get("wall_t1")
     return {
         "scenario": rec["scenario"], "controller": rec["controller"], "repeat": rec["repeat"],
         "plan_in_band": plan_ok, "truth_in_band": truth_ok,
@@ -182,6 +256,11 @@ def leg_metrics(rec, cfg, body, statics):
         "cpu_pct": None if not rec.get("cpu_s") or not rec.get("wall_s") else
         100.0 * rec["cpu_s"] / rec["wall_s"],
         "cmd_dt_p95_ms": 1000 * dts[int(0.95 * (len(dts) - 1))] if dts else None,
+        "path_err_mean_m": perr[0], "path_err_p95_m": perr[1], "path_err_max_m": perr[2],
+        "w_acc_rms": acc, "w_jerk_rms": jerk,
+        "missed_loops": None if missed is None or None in walls else
+        count_between(missed, *walls),
+        "rtf": (t1 - t0) / rec["wall_s"] if rec.get("wall_s") else None,
     }
 
 

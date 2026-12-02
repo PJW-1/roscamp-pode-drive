@@ -24,8 +24,8 @@ class FollowPathRunner(GoalRunner):
                  through_id: str, reverse_id: tuple[str, str], free_id: str,
                  on_rejected: OnRejected,
                  on_result: OnResult, on_cancel_accepted: OnCancelAccepted,
-                 callback_group=None):
-        super().__init__(node, FollowPath, action_name, callback_group)
+                 callback_group=None, client_node=None):
+        super().__init__(node, FollowPath, action_name, callback_group, client_node)
         self._frame = frame
         self._nav_ids = nav_ids
         self._through_id = through_id

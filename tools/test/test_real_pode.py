@@ -215,7 +215,7 @@ def _need_launch():
         pytest.importorskip(name)
 
 
-def _fsm_actions(dock_aside):
+def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -229,7 +229,8 @@ def _fsm_actions(dock_aside):
     ctx = LaunchContext()
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
-        horizon_cap_mps="", battery_topic="", params_file="x", dock_aside=dock_aside)
+        horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
+        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall)
     return mod._fsm(ctx), ctx
 
 
@@ -340,6 +341,37 @@ def test_launch_default_does_not_wrap_fsm():
     assert not any(isinstance(a, GroupAction) for a in acts)
 
 
+def _declared_default(name):
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch3", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == name]
+    assert len(decl) == 1
+    return "".join(t.text for t in decl[0].default_value)
+
+
+def test_launch_reads_the_pinky_battery_topic_by_default():
+    # 핑키 프로 battery_publisher: /<ns>/battery/percent(Float32, 0~100). 이름공간은 pode_fsm이 붙인다
+    assert _declared_default("battery_topic") == "battery/percent"
+    assert _declared_default("battery_type") == "Float32"
+
+
+def test_launch_hands_the_battery_topic_and_type_to_pode_fsm():
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", battery_topic="battery/percent", battery_type="Float32")
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert (given["battery_topic"], given["battery_type"]) == ("battery/percent", "Float32")
+
+
 def test_launch_dock_aside_wraps_fsm_with_remap():
     _need_launch()
     from launch.actions import GroupAction, IncludeLaunchDescription
@@ -365,8 +397,10 @@ spec.loader.exec_module(mod)
 
 def generate_launch_description():
     d = {{"namespace": "pode1", "use_sim_time": "false", "heartbeat_timeout_s": "0",
-         "horizon_cap_mps": "0.1", "battery_topic": "", "params_file": {params!r},
-         "dock_aside": "false", "through_controller_id": "FollowPathThrough"}}
+         "horizon_cap_mps": "0.1", "battery_topic": "", "battery_type": "BatteryState",
+         "params_file": {params!r},
+         "dock_aside": "false", "through_controller_id": "FollowPathThrough",
+         "follow_wall": "false"}}
     return LaunchDescription([DeclareLaunchArgument(k, default_value=v) for k, v in d.items()]
                              + [OpaqueFunction(function=mod._fsm)])
 """
@@ -1113,12 +1147,12 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
 
 
-def _fake_repo(tmp_path):
+def _fake_repo(tmp_path, extra=()):
     repo = tmp_path / "repo"
-    for pkg in PACKAGES:
+    for pkg in (*PACKAGES, *extra):
         (repo / pkg).mkdir(parents=True)
         (repo / pkg / "package.xml").write_text(pkg)
     (repo / "pode" / "other_pkg").mkdir()
@@ -1317,3 +1351,217 @@ def test_stop_stops_a_no_motion_group(tmp_path):
     finally:
         if _alive(pid):
             os.kill(pid, 9)
+
+
+# ---- 청소 로봇: follow_wall(CLEANER=1) ----
+def _given_fsm(acts):
+    from launch.actions import GroupAction, IncludeLaunchDescription
+    inner = [x for a in acts for x in (a.get_sub_entities() if isinstance(a, GroupAction) else [a])]
+    [include] = [a for a in inner if isinstance(a, IncludeLaunchDescription)]
+    return dict(include.launch_arguments), inner
+
+
+def test_launch_declares_follow_wall_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch4", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "follow_wall"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "follow_wall" in _constant("NAV2_ARGS")
+
+
+def test_a_transport_robot_keeps_the_through_controller_and_no_set_parameter():
+    _need_launch()
+    from launch_ros.actions import SetParameter
+    acts, _ = _fsm_actions("false")
+    given, inner = _given_fsm(acts)
+    assert given["through_controller_id"] == "FollowPathThrough"  # FIXED 그대로
+    assert not [a for a in inner if isinstance(a, SetParameter)]
+
+
+@pytest.mark.parametrize("dock_aside", ["false", "true"])
+def test_the_cleaner_s_fsm_drives_every_forward_path_with_follow_wall(dock_aside):
+    _need_launch()
+    from launch.actions import GroupAction
+    from launch_ros.actions import SetParameter, SetRemap
+    acts, ctx = _fsm_actions(dock_aside, follow_wall="true")
+    given, inner = _given_fsm(acts)
+    assert given["through_controller_id"] == ""
+    [group] = [a for a in acts if isinstance(a, GroupAction)]
+    [setter] = [a for a in group.get_sub_entities() if isinstance(a, SetParameter)]
+    setter.execute(ctx)
+    assert ctx.launch_configurations["global_params"] == [("controller_id", "FollowWall")]
+    assert bool([a for a in inner if isinstance(a, SetRemap)]) is (dock_aside == "true")
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"CLEANER": "0"}, []),
+                                         ({"CLEANER": "1"}, ["follow_wall:=true"])])
+def test_start_cleaner(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("follow_wall:=")] == want
+
+
+def test_start_refuses_bad_cleaner(tmp_path):
+    run, args = _start_args(tmp_path, {"CLEANER": "yes"})
+    assert run.returncode == 2 and "bad CLEANER" in run.stdout and args is None
+
+
+# ---- 실물 MPPI 측정: MPPI=1 -> mppi_timed:=true (FollowPathMPPI L1 + TimingShim) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"MPPI": ""}, []), ({"MPPI": "0"}, []),
+                                         ({"MPPI": "1"}, ["mppi_timed:=true"])])
+def test_start_mppi(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_timed:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI": value})
+    assert run.returncode == 2 and "bad MPPI" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_start_refuses_mppi_with_the_cleaner(tmp_path):
+    # 청소 로봇은 Nav2 goal을 쓰지 않아 MPPI를 잴 수 없다: 함께 켜면 거절한다
+    run, args = _start_args(tmp_path, {"MPPI": "1", "CLEANER": "1"})
+    assert run.returncode == 2 and "MPPI=1" in run.stdout and "CLEANER" in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_mppi(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch5", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_timed"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_timed" in _constant("NAV2_ARGS")
+
+
+def test_deploy_copies_the_timing_shim_package():
+    assert "pode/pode_timing_shim" in _deploy_packages()
+
+
+def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
+    # 목록 패키지가 HEAD에 없으면 건너뛰지 않고 멈춘다(로봇에 옛 사본이 남아 섞이지 않게)
+    repo = _fake_repo(tmp_path)
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(git + ["rm", "-rq", "pode/pode_timing_shim"], check=True)
+    subprocess.run(git + ["commit", "-qm", "drop"], check=True)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "calls.log"
+    for tool in ("ssh", "rsync"):
+        (fake / tool).write_text(f'#!/bin/bash\necho "{tool} $*" >> "{log}"\n')
+        (fake / tool).chmod(0o755)
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}")
+    run = subprocess.run(["bash", str(repo / "tools" / "real_pode" / "deploy.sh"),
+                          "pinky@robot"], capture_output=True, text=True, env=env, timeout=60)
+    assert run.returncode != 0
+    assert not log.exists() or "rsync" not in log.read_text()
+
+
+# ---- cpu_log.py: Nav2 컨테이너 프로세스 · 스레드 CPU와 온도 · 쓰로틀 ----
+def _fake_proc(root, ticks):
+    """ticks: {(pid, tid): (이름, utime+stime), "board": (바쁜, 쉰)}.
+    pid 같은 tid가 프로세스 전체."""
+    root.mkdir(exist_ok=True)
+    busy, idle = ticks.get("board", (0, 1000))
+    (root / "stat").write_text(f"cpu  {busy} 0 0 {idle} 0 0 0 0 0 0\n")
+    cmds = {100: "/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated\0--ros-args",
+            200: "python3\0other"}
+    for (pid, tid), (name, used) in ((k, v) for k, v in ticks.items() if k != "board"):
+        line = f"{tid} ({name}) S 1 1 1 0 -1 0 0 0 0 0 {used} 0 0 0 20 0 1 0 0\n"
+        base = root / str(pid)
+        (base / "task" / str(tid)).mkdir(parents=True, exist_ok=True)
+        (base / "cmdline").write_text(cmds[pid])
+        (base / "task" / str(tid) / "stat").write_text(line)
+        if pid == tid:
+            (base / "stat").write_text(line)
+
+
+def test_cpu_log_writes_process_thread_and_board_rows(tmp_path, monkeypatch):
+    import cpu_log
+    proc = tmp_path / "proc"
+    hz = os.sysconf("SC_CLK_TCK")
+    _fake_proc(proc, {(100, 100): ("component_conta", 0), (100, 101): ("component_conta", 0),
+                      (200, 200): ("python3", 0), "board": (0, 1000)})
+    before = cpu_log.snapshot(proc, cpu_log.DEFAULT_MATCH)
+    _fake_proc(proc, {(100, 100): ("component_conta", hz), (100, 101): ("component_conta", hz // 2),
+                      (200, 200): ("python3", hz), "board": (500, 2000)})
+    after = cpu_log.snapshot(proc, cpu_log.DEFAULT_MATCH)
+    monkeypatch.setattr(cpu_log, "_vcgencmd", lambda *a: {
+        ("measure_temp",): "temp=61.3'C", ("get_throttled",): "throttled=0x50000"}[a])
+    out = cpu_log.rows(2.0, before, after, 1.0, hz)
+    got = {(r["kind"], r["pid"], r["tid"]): r for r in out}
+    assert set(got) == {("proc", 100, 100), ("thread", 100, 100), ("thread", 100, 101),
+                        ("board", "", "")}  # 다른 프로세스(200)는 빠진다
+    assert got[("proc", 100, 100)]["cpu_pct"] == "100.0"
+    assert got[("thread", 100, 101)]["cpu_pct"] == f"{100.0 * (hz // 2) / hz:.1f}"
+    board = got[("board", "", "")]
+    assert board["temp_c"] == "61.3" and board["throttled"] == "0x50000"
+    assert board["cpu_pct"] == f"{100 * 500 / 1500:.1f}"
+
+
+def test_cpu_log_survives_a_container_that_exits_while_its_threads_are_listed(tmp_path,
+                                                                             monkeypatch):
+    # is_dir() 뒤, task 폴더를 여는 사이에 컨테이너가 끝나면 그 프로세스만 빼고 계속 잰다
+    import cpu_log
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 5), (100, 101): ("component_conta", 5)})
+    gone = proc / "100" / "task"
+    real_iterdir = cpu_log.Path.iterdir
+
+    def iterdir(self):
+        if self == gone:
+            raise FileNotFoundError(str(self))
+        return real_iterdir(self)
+
+    monkeypatch.setattr(cpu_log.Path, "iterdir", iterdir)
+    snap = cpu_log.snapshot(proc, cpu_log.DEFAULT_MATCH)
+    assert ("proc", 100, 100) in snap["tasks"]
+    assert not any(kind == "thread" for kind, _, _ in snap["tasks"])
+
+
+def test_cpu_log_without_vcgencmd_leaves_the_board_fields_empty(tmp_path):
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 5)})
+    out = tmp_path / "cpu.csv"
+    env = dict(os.environ, PATH="/usr/bin:/bin")  # vcgencmd 없음
+    run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out", str(out),
+                          "--interval", "0.05", "--duration", "0.12", "--proc", str(proc)],
+                         capture_output=True, text=True, env=env, timeout=30)
+    assert run.returncode == 0, run.stderr
+    import csv
+    with out.open(encoding="utf-8") as f:
+        table = list(csv.DictReader(f))
+    assert table and set(table[0]) == {"t_s", "kind", "pid", "tid", "name", "cpu_pct", "temp_c",
+                                       "throttled"}
+    assert {r["kind"] for r in table} == {"proc", "thread", "board"}
+    assert all(r["temp_c"] == "" and r["throttled"] == "" for r in table if r["kind"] == "board")
+
+
+@pytest.mark.parametrize("bad", [["--interval", "0"], ["--duration", "-1"]])
+def test_cpu_log_refuses_bad_timing(tmp_path, bad):
+    run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out",
+                          str(tmp_path / "x.csv"), *bad], capture_output=True, text=True)
+    assert run.returncode == 2

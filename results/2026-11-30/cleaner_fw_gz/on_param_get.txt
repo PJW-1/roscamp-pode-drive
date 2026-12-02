@@ -1,0 +1,6 @@
+== /pode1/controller_server controller_plugins
+String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI']
+== /pode2/controller_server controller_plugins
+String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI']
+== /pode3/controller_server controller_plugins
+String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI', 'FollowWall']

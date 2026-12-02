@@ -771,3 +771,116 @@ def test_every_copy_of_the_top_speed_is_the_one_source():
     assert robots
     assert {name: raw for name, raw in robots.items()
             if "speed_mps" in raw or not 0 < raw.get("speed_scale", 1.0) <= 1.0} == {}
+
+
+# ---- 청소 로봇: FollowWall(계획 6-1, D4) ----
+WALL_FILE = REPO / "pode" / "pode_follow_wall" / "params" / "cleaner_follow_wall.yaml"
+WALL = yaml.safe_load(WALL_FILE.read_text(encoding="utf-8"))
+
+
+def _cleaner(data=None):
+    return owners.with_follow_wall(copy.deepcopy(data or PARAMS), WALL)
+
+
+def test_follow_wall_is_the_fifth_controller_and_the_other_four_stay():
+    before = params("controller_server")
+    after = _cleaner()["controller_server"]["ros__parameters"]
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowWall"]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", "FollowWall")} \
+        == {k: v for k, v in before.items() if k != "controller_plugins"}
+    assert after["FollowWall"]["plugin"] == "pode_follow_wall::FollowWall"
+
+
+def test_the_wrapped_rpp_drives_exactly_like_followpath():
+    after = _cleaner()["controller_server"]["ros__parameters"]
+    path = {k: v for k, v in after["FollowPath"].items() if k != "plugin"}
+    assert after["FollowWall"]["rpp"] == path
+    assert after["FollowWall"]["rpp"]["desired_linear_vel"] == NAV_SPEED
+
+
+def test_a_changed_followpath_speed_and_collision_check_carry_over():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"].update(
+        desired_linear_vel=0.08, use_collision_detection=False)
+    rpp = _cleaner(data)["controller_server"]["ros__parameters"]["FollowWall"]["rpp"]
+    assert rpp["desired_linear_vel"] == 0.08 and rpp["use_collision_detection"] is False
+
+
+def test_adding_follow_wall_twice_lists_it_once():
+    data = _cleaner()
+    again = owners.with_follow_wall(data, WALL)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowWall") == 1
+
+
+# ---- 실물 MPPI 측정(MPPI=1): FollowPathMPPI를 L1 + TimingShim으로 ----
+SIM_L1 = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_20hz.yaml")
+                        .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][
+    "FollowPathMPPI_L1"]
+SHIM_KEYS = ("primary_controller", "timed_controller", "summary_period_s", "slow_ms",
+             "summary_level")
+
+
+def _timed(data=None):
+    return owners.with_mppi_timed(copy.deepcopy(data or PARAMS))["controller_server"][
+        "ros__parameters"]
+
+
+def test_the_real_default_lists_no_mppi_and_the_source_block_is_plain_mppi():
+    server = params("controller_server")
+    assert not [n for n in server["controller_plugins"] if "MPPI" in n]
+    # 시뮬이 그대로 쓰는 원본 블록은 TimingShim 없이 MPPI 그대로다
+    block = server["FollowPathMPPI"]
+    assert block["primary_controller"] == "nav2_mppi_controller::MPPIController"
+    assert not set(SHIM_KEYS[1:]) & set(block)
+
+
+def test_mppi_timed_adds_followpathmppi_last_and_leaves_the_other_controllers():
+    before = params("controller_server")
+    after = _timed()
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowPathMPPI"]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", "FollowPathMPPI")} \
+        == {k: v for k, v in before.items() if k not in ("controller_plugins", "FollowPathMPPI")}
+
+
+def test_the_real_mppi_is_the_sim_l1_block_with_the_timing_shim_between():
+    block = _timed()["FollowPathMPPI"]
+    assert block["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
+    assert block["primary_controller"] == "pode_timing_shim::TimingShim"
+    assert block["timed_controller"] == "nav2_mppi_controller::MPPIController"
+    assert block["slow_ms"] == 50.0 and block["summary_period_s"] > 0
+    assert block["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
+    assert (block["batch_size"], block["time_steps"], block["model_dt"]) == (500, 56, 0.05)
+    same = {k: v for k, v in block.items() if k not in SHIM_KEYS}
+    assert same == {k: v for k, v in SIM_L1.items() if k != "primary_controller"}
+    assert SIM_L1["primary_controller"] == block["timed_controller"]
+
+
+def test_the_real_mppi_follows_a_lower_followpath_speed():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"]["desired_linear_vel"] = 0.08
+    assert _timed(data)["FollowPathMPPI"]["vx_max"] == 0.08
+
+
+def test_adding_mppi_timed_twice_lists_it_once_and_keeps_the_base_untouched():
+    data = copy.deepcopy(PARAMS)
+    owners.with_mppi_timed(data)
+    again = owners.with_mppi_timed(data)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowPathMPPI") == 1
+    assert again["FollowPathMPPI"]["timed_controller"] == "nav2_mppi_controller::MPPIController"
+    assert params("controller_server")["FollowPathMPPI"]["batch_size"] == 1000
+
+
+@pytest.mark.parametrize("tree", ["navigate_to_pose_w_replanning_and_recovery_goal.xml",
+                                  "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"])
+def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
+    text = (PKG / "bt" / tree).read_text(encoding="utf-8")
+    out = owners.tree_with_goal_controller(text, "FollowPathMPPI")
+    [sel] = list(ET.fromstring(out).iter("ControllerSelector"))
+    assert sel.get("default_controller") == "FollowPathMPPI"
+    assert out.replace('default_controller="FollowPathMPPI"',
+                       'default_controller="FollowPathGoal"') == text
+
+
+def test_a_tree_without_the_goal_controller_selector_is_refused():
+    with pytest.raises(ValueError, match="FollowPathGoal"):
+        owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")

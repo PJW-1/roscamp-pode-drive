@@ -1,0 +1,58 @@
+== make_params (speed 0.12)
+make_params: speed 0.12 m/s -> /home/pjw/gg_build/mppi_prep/params_mppi/nav2_params.yaml, /home/pjw/gg_build/mppi_prep/params_mppi/avoidance.yaml
+make_params: fixed-line check off
+== ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 use_sim_time:=false map:=/mnt/c/Users/pjw/ros2camp/pd-mppi-prep/tools/real_pode/maps/arena_v7_a.yaml map_fine:=/mnt/c/Users/pjw/ros2camp/pd-mppi-prep/tools/real_pode/maps/arena_v7_fine.yaml keepout_mask:=/mnt/c/Users/pjw/ros2camp/pd-mppi-prep/tools/real_pode/maps/arena_v7_keepout.yaml params_file:=/home/pjw/gg_build/mppi_prep/params_mppi/nav2_params.yaml avoidance_params_file:=/home/pjw/gg_build/mppi_prep/params_mppi/avoidance.yaml initial_x:=0.5 initial_y:=0.57 initial_yaw:=0.0 peer_obstacles:=false log_level:=warn use_composition:=true plan_keep:=true follow_wall:=false mppi_timed:=true
+launch pid 22853, helpers 22850 22851 22852
+== lifecycle (all active: 1 after ~2 s)
+map_server: active [3]
+map_server_fine: active [3]
+amcl: active [3]
+controller_server: active [3]
+planner_server: active [3]
+behavior_server: active [3]
+bt_navigator: active [3]
+keepout_mask_server: active [3]
+costmap_filter_info_server: active [3]
+== node list
+/launch_ros_22853
+/pode1/amcl
+/pode1/behavior_server
+/pode1/bt_navigator
+/pode1/bt_navigator_navigate_to_pose_rclcpp_node
+/pode1/controller_server
+/pode1/costmap_filter_info_server
+/pode1/global_costmap/global_costmap
+/pode1/keepout_mask_server
+/pode1/lifecycle_manager_keepout
+/pode1/lifecycle_manager_localization
+/pode1/lifecycle_manager_navigation
+/pode1/local_costmap/local_costmap
+/pode1/map_server
+/pode1/map_server_fine
+/pode1/nav2_container
+/pode1/plan_keep
+/pode1/planner_server
+/pode1/transform_listener_impl_7a987400b650
+/pode1/transform_listener_impl_7a98780020a0
+/static_transform_publisher_EMX7R1r3csB4N7s1
+/static_transform_publisher_wDJVlV7AKztIOcgO
+== controller_plugins
+String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI']
+== FollowPathMPPI params (dump)
+FollowPathMPPI.plugin: String value is: nav2_rotation_shim_controller::RotationShimController
+FollowPathMPPI.primary_controller: String value is: pode_timing_shim::TimingShim
+FollowPathMPPI.timed_controller: String value is: nav2_mppi_controller::MPPIController
+FollowPathMPPI.batch_size: Integer value is: 500
+FollowPathMPPI.time_steps: Integer value is: 56
+FollowPathMPPI.model_dt: Double value is: 0.05
+FollowPathMPPI.vx_max: Double value is: 0.12
+FollowPathMPPI.summary_period_s: Double value is: 10.0
+FollowPathMPPI.slow_ms: Double value is: 50.0
+FollowPathMPPI.summary_level: String value is: warn
+FollowPathMPPI.angular_dist_threshold: Double value is: 0.25
+== bt xml
+String value is: /tmp/nav2_tree_mppi_ghjgn995.xml
+12:  - ControllerSelector의 default_controller가 FollowPath가 아니라 FollowPathGoal이다(goal용
+30:        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPathMPPI" topic_name="controller_selector"/>
+== goal (1.5, 0.57) from (0.5, 0.57)
+goal exit 124

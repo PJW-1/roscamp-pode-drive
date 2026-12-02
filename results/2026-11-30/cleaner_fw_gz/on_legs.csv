@@ -1,0 +1,32 @@
+kind,detail,dur_s,end,fw_msgs,wall_seen_frac,shift_nonzero_frac,shift_p50_mm,shift_p100_mm,error_p50_mm,truth_gap_follow_n,truth_gap_p0_mm,truth_gap_p50_mm,truth_gap_p100_mm,truth_min_gap_mm,truth_min_centre_wall_m,spin_s,w_flips,rotating_true,v_min,back_frac
+line,"line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']",7.0,CLEAN_LINE_DONE,139,0.158,0.058,0.0,0.0,-8.9469,0,,,,159.1,0.2,1.35,0,29,0.0,0.0
+line,"line 2 to clean_line_2, holds ['O_IN', 'O_OUT']",7.2,CLEAN_LINE_DONE,143,0.462,0.392,0.0,20.0,18.8493,0,,,,137.8,0.2,1.75,0,38,0.0,0.0
+line,"line 3 to clean_line_3, holds ['O_IN', 'O_OUT']",7.5,CLEAN_LINE_DONE,149,0.443,0.034,0.0,5.6477,3.2215,0,,,,155.0,0.195,1.4,0,32,0.0,0.0
+line,"line 4 to clean_line_4, holds ['O_IN', 'O_OUT']",4.5,CLEAN_YIELD,90,0.7,0.667,16.0741,20.0,24.3183,0,,,,132.0,0.195,1.75,0,38,0.0,0.0
+yield,"yield to clean_yield, holds ['O_IN', 'O_OUT']",3.1,CLEAN_YIELD,60,0.0,0.0,0.0,0.0,,0,,,,223.6,0.303,0.7,1,14,0.0,0.0
+yield,"yield to clean_yield, holds ['O_IN']",3.6,CLEAN_LINE_WAIT,70,0.071,0.0,0.0,0.0,7.484,0,,,,277.1,0.334,1.25,1,28,0.0,0.0
+line,"line 4 to clean_line_4, holds ['O_IN', 'O_OUT']",1.1,CLEAN_LINE_DONE,21,0.0,0.0,0.0,0.0,,0,,,,264.9,0.328,0.9,0,18,0.0,0.0
+line,"line 5 to clean_line_5, holds ['O_IN']",5.3,CLEAN_LINE_DONE,103,0.903,0.0,0.0,0.0,0.4857,0,,,,270.1,0.328,0.0,1,0,0.0,0.0
+line,"line 6 to clean_line_6, holds ['M_E']",4.3,CLEAN_LINE_DONE,86,1.0,0.349,0.0,8.5299,5.3198,0,,,,284.1,0.341,0.0,0,0,0.0,0.0
+line,"line 7 to clean_line_7, holds ['M_E']",2.1,CLEAN_YIELD,43,0.721,0.0,0.0,0.0,1.1415,0,,,,255.6,0.34,1.5,0,32,0.0,0.0
+yield,"yield to clean_yield, holds ['M_E']",1.9,CLEAN_SENT,34,1.0,0.0,0.0,0.0,-1.0529,0,,,,281.5,0.353,0.4,0,8,0.0,0.0
+line,"line 7 to clean_line_7, holds ['M_E']",3.4,CLEAN_LINE_DONE,68,1.0,0.882,9.1506,10.1495,9.1644,0,,,,317.7,0.402,0.0,0,2,0.0,0.0
+line,"line 8 to clean_line_8, holds []",4.6,CLEAN_LINE_DONE,89,1.0,0.663,11.2368,13.8189,13.2301,0,,,,380.2,0.437,0.0,1,1,0.0,0.0
+line,"line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']",16.6,CLEAN_LINE_DONE,331,0.934,0.55,0.0,14.8457,5.1029,0,,,,125.7,0.168,2.5,4,53,0.0,0.0
+line,"line 10 to clean_line_10, holds ['Q1', 'Q2']",4.9,CLEAN_LINE_DONE,97,0.794,0.206,0.0,11.4375,4.6388,0,,,,103.9,0.167,2.05,0,44,0.0,0.0
+line,"line 11 to clean_line_11, holds ['Q1', 'Q2']",6.0,CLEAN_SENT,120,0.817,0.55,0.0,15.9526,10.8333,0,,,,69.0,0.126,1.2,1,24,0.0,0.0
+yield,"yield to clean_tuck, holds ['GAP_S']",0.0,CLEAN_YIELD,0,,,,,,,,,,,,,,,,
+line,"line 11 to clean_line_11, holds ['GAP_S']",3.1,CLEAN_LINE_DONE,61,0.77,0.508,0.0,6.9849,-5.8482,0,,,,122.3,0.177,1.25,0,28,0.0,0.0
+line,"line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']",7.1,CLEAN_LINE_DONE,140,0.95,0.764,11.2572,14.3853,11.4028,0,,,,68.0,0.125,1.34,1,34,0.0,0.0
+line,"line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']",8.3,CLEAN_LINE_DONE,164,0.97,0.25,0.0,16.3386,-1.4135,0,,,,57.3,0.139,1.35,0,30,0.0,0.0
+edge,"edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']",18.5,CLEAN_EDGE_LEG_DONE,348,0.991,0.83,15.0766,18.1099,16.0198,51,25.5308,26.1284,32.4524,25.5,0.082,3.34,32,238,0.0,0.0
+edge,"edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']",9.6,CLEAN_EDGE_LEG_DONE,191,0.99,0.916,11.6356,16.2273,12.6979,52,21.6423,22.8195,34.0211,21.6,0.079,1.75,2,44,0.0,0.0
+yield,"yield to clean_yield, holds ['GAP_S']",7.9,CLEAN_YIELD,156,1.0,0.564,0.0,15.0522,5.6361,0,,,,32.3,0.116,1.35,1,30,0.0,0.0
+yield,"yield to clean_yield, holds []",2.3,CLEAN_HOME,44,0.659,0.045,0.0,6.1345,3.7818,0,,,,369.9,0.45,0.75,0,15,0.0,0.0
+yield,"yield to clean_yield, holds []",4.9,CLEAN_STUCK,44,1.0,0.364,0.0,10.4687,7.4752,0,,,,397.6,0.46,0.45,1,14,0.0,0.0
+yield,"yield to clean_yield, holds []",11.3,CLEAN_SENT,202,1.0,0.941,9.733,12.6967,9.8321,0,,,,375.4,0.435,1.43,28,184,0.0,0.0
+back,"back to E-1, holds ['O_IN', 'P-1', 'E-1', 'E-2']",15.8,CLEAN_SENT,313,0.77,0.476,0.0,17.0482,10.5965,0,,,,95.8,0.158,4.2,3,90,0.0,0.0
+bay_in,"bay_in to P-1, holds ['P-1', 'E-1']",3.1,CLEAN_AT_HOME,0,,,,,,0,,,,43.7,0.124,0.0,0,0,-0.05,0.984
+out,"out to clean_start, holds ['P-1', 'E-1']",2.3,CLEAN_SENT,42,1.0,0.667,8.6116,13.3904,12.4652,0,,,,43.4,0.124,0.45,1,17,0.0,0.0
+edge,"edge 2 to clean_edge_2, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', ",20.4,CLEAN_YIELD,408,0.838,0.608,8.1461,14.7659,9.5363,61,22.9645,24.2003,31.6823,23.0,0.08,0.0,3,0,0.05,0.0
+edge_back,"edge_back to clean_edge_back, holds ['Q1', 'Q2']",11.0,CLEAN_HOME,0,,,,,,142,13.4366,18.7878,32.1868,13.4,0.071,0.0,0,0,-0.05,0.977

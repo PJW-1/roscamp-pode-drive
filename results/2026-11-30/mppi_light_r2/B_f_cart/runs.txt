@@ -1,0 +1,3 @@
+f_cart start 2026-12-01T00:12:45+09:00 avail 14060MB domain 71 args mppi_auto:=false nav_overrides:=/home/pjw/gg_build/mppi_r2_1130/src/roscamp-pode-drive/sim/fleet_gz_sim/nav_overrides/mppi_levels_10hz.yaml lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 10/10 repeats, 9 resets
+f_cart end 2026-12-01T00:20:47+09:00

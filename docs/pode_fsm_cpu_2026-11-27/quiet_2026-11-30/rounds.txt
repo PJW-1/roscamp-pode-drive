@@ -1,0 +1,207 @@
+== r1 stop 19:37:14 load 0.29 1.61 4.64
+gz: 0 processes
+r1_stop_main: pode_fsm CPU 7.8 % over 60 s
+r1_stop_main state: IDLE
+r1_stop_main move_to sent: 0
+r1_stop_main follow_path goals: 0
+r1_stop_main move_to ended: 0
+r1_stop_p1: pode_fsm CPU 7.5 % over 60 s
+r1_stop_p1 state: IDLE
+r1_stop_p1 move_to sent: 0
+r1_stop_p1 follow_path goals: 0
+r1_stop_p1 move_to ended: 0
+r1_stop_p12: pode_fsm CPU 6.5 % over 60 s
+r1_stop_p12 state: IDLE
+r1_stop_p12 move_to sent: 0
+r1_stop_p12 follow_path goals: 0
+r1_stop_p12 move_to ended: 0
+r1_stop_p2: pode_fsm CPU 6.8 % over 60 s
+r1_stop_p2 state: IDLE
+r1_stop_p2 move_to sent: 0
+r1_stop_p2 follow_path goals: 0
+r1_stop_p2 move_to ended: 0
+   end 19:38:40 load 0.55 1.43 4.31
+== r1 drive 19:38:40 load 0.55 1.43 4.31
+gz: 0 processes
+r1_drive_main: pode_fsm CPU 9.6 % over 60 s
+r1_drive_main state: MOVING
+r1_drive_main move_to sent: 1
+r1_drive_main follow_path goals: 1
+r1_drive_main move_to ended: 0
+r1_drive_p1: pode_fsm CPU 8.7 % over 60 s
+r1_drive_p1 state: MOVING
+r1_drive_p1 move_to sent: 1
+r1_drive_p1 follow_path goals: 1
+r1_drive_p1 move_to ended: 0
+r1_drive_p12: pode_fsm CPU 7.6 % over 60 s
+r1_drive_p12 state: MOVING
+r1_drive_p12 move_to sent: 1
+r1_drive_p12 follow_path goals: 1
+r1_drive_p12 move_to ended: 0
+r1_drive_p2: pode_fsm CPU 8.6 % over 60 s
+r1_drive_p2 state: MOVING
+r1_drive_p2 move_to sent: 1
+r1_drive_p2 follow_path goals: 1
+r1_drive_p2 move_to ended: 0
+   end 19:40:07 load 0.62 1.22 3.97
+== r1 drive_nofb 19:40:07 load 0.62 1.22 3.97
+gz: 0 processes
+r1_drive_nofb_main: pode_fsm CPU 8.2 % over 60 s
+r1_drive_nofb_main state: MOVING
+r1_drive_nofb_main move_to sent: 1
+r1_drive_nofb_main follow_path goals: 1
+r1_drive_nofb_main move_to ended: 0
+r1_drive_nofb_p1: pode_fsm CPU 8.3 % over 60 s
+r1_drive_nofb_p1 state: MOVING
+r1_drive_nofb_p1 move_to sent: 1
+r1_drive_nofb_p1 follow_path goals: 1
+r1_drive_nofb_p1 move_to ended: 0
+r1_drive_nofb_p12: pode_fsm CPU 6.9 % over 60 s
+r1_drive_nofb_p12 state: MOVING
+r1_drive_nofb_p12 move_to sent: 1
+r1_drive_nofb_p12 follow_path goals: 1
+r1_drive_nofb_p12 move_to ended: 0
+r1_drive_nofb_p2: pode_fsm CPU 7.1 % over 60 s
+r1_drive_nofb_p2 state: MOVING
+r1_drive_nofb_p2 move_to sent: 1
+r1_drive_nofb_p2 follow_path goals: 1
+r1_drive_nofb_p2 move_to ended: 0
+   end 19:41:33 load 0.67 1.07 3.67
+== r2 stop 19:41:33 load 0.67 1.07 3.67
+gz: 0 processes
+r2_stop_main: pode_fsm CPU 7.9 % over 60 s
+r2_stop_main state: IDLE
+r2_stop_main move_to sent: 0
+r2_stop_main follow_path goals: 0
+r2_stop_main move_to ended: 0
+r2_stop_p1: pode_fsm CPU 7.7 % over 60 s
+r2_stop_p1 state: IDLE
+r2_stop_p1 move_to sent: 0
+r2_stop_p1 follow_path goals: 0
+r2_stop_p1 move_to ended: 0
+r2_stop_p12: pode_fsm CPU 6.3 % over 60 s
+r2_stop_p12 state: IDLE
+r2_stop_p12 move_to sent: 0
+r2_stop_p12 follow_path goals: 0
+r2_stop_p12 move_to ended: 0
+r2_stop_p2: pode_fsm CPU 7.0 % over 60 s
+r2_stop_p2 state: IDLE
+r2_stop_p2 move_to sent: 0
+r2_stop_p2 follow_path goals: 0
+r2_stop_p2 move_to ended: 0
+   end 19:42:59 load 0.42 0.92 3.39
+== r2 drive 19:42:59 load 0.42 0.92 3.39
+gz: 0 processes
+r2_drive_main: pode_fsm CPU 9.6 % over 60 s
+r2_drive_main state: MOVING
+r2_drive_main move_to sent: 1
+r2_drive_main follow_path goals: 1
+r2_drive_main move_to ended: 0
+r2_drive_p1: pode_fsm CPU 9.0 % over 60 s
+r2_drive_p1 state: MOVING
+r2_drive_p1 move_to sent: 1
+r2_drive_p1 follow_path goals: 1
+r2_drive_p1 move_to ended: 0
+r2_drive_p12: pode_fsm CPU 7.4 % over 60 s
+r2_drive_p12 state: MOVING
+r2_drive_p12 move_to sent: 1
+r2_drive_p12 follow_path goals: 1
+r2_drive_p12 move_to ended: 0
+r2_drive_p2: pode_fsm CPU 8.9 % over 60 s
+r2_drive_p2 state: MOVING
+r2_drive_p2 move_to sent: 1
+r2_drive_p2 follow_path goals: 1
+r2_drive_p2 move_to ended: 0
+   end 19:44:26 load 0.73 0.94 3.18
+== r2 drive_nofb 19:44:26 load 0.73 0.94 3.18
+gz: 0 processes
+r2_drive_nofb_main: pode_fsm CPU 7.8 % over 60 s
+r2_drive_nofb_main state: MOVING
+r2_drive_nofb_main move_to sent: 1
+r2_drive_nofb_main follow_path goals: 1
+r2_drive_nofb_main move_to ended: 0
+r2_drive_nofb_p1: pode_fsm CPU 8.0 % over 60 s
+r2_drive_nofb_p1 state: MOVING
+r2_drive_nofb_p1 move_to sent: 1
+r2_drive_nofb_p1 follow_path goals: 1
+r2_drive_nofb_p1 move_to ended: 0
+r2_drive_nofb_p12: pode_fsm CPU 6.9 % over 60 s
+r2_drive_nofb_p12 state: MOVING
+r2_drive_nofb_p12 move_to sent: 1
+r2_drive_nofb_p12 follow_path goals: 1
+r2_drive_nofb_p12 move_to ended: 0
+r2_drive_nofb_p2: pode_fsm CPU 7.0 % over 60 s
+r2_drive_nofb_p2 state: MOVING
+r2_drive_nofb_p2 move_to sent: 1
+r2_drive_nofb_p2 follow_path goals: 1
+r2_drive_nofb_p2 move_to ended: 0
+   end 19:45:52 load 0.72 0.89 2.96
+== r3 stop 19:45:52 load 0.72 0.89 2.96
+gz: 0 processes
+r3_stop_main: pode_fsm CPU 8.0 % over 60 s
+r3_stop_main state: IDLE
+r3_stop_main move_to sent: 0
+r3_stop_main follow_path goals: 0
+r3_stop_main move_to ended: 0
+r3_stop_p1: pode_fsm CPU 7.5 % over 60 s
+r3_stop_p1 state: IDLE
+r3_stop_p1 move_to sent: 0
+r3_stop_p1 follow_path goals: 0
+r3_stop_p1 move_to ended: 0
+r3_stop_p12: pode_fsm CPU 6.5 % over 60 s
+r3_stop_p12 state: IDLE
+r3_stop_p12 move_to sent: 0
+r3_stop_p12 follow_path goals: 0
+r3_stop_p12 move_to ended: 0
+r3_stop_p2: pode_fsm CPU 7.0 % over 60 s
+r3_stop_p2 state: IDLE
+r3_stop_p2 move_to sent: 0
+r3_stop_p2 follow_path goals: 0
+r3_stop_p2 move_to ended: 0
+   end 19:47:18 load 0.64 0.84 2.76
+== r3 drive 19:47:18 load 0.64 0.84 2.76
+gz: 0 processes
+r3_drive_main: pode_fsm CPU 10.0 % over 60 s
+r3_drive_main state: MOVING
+r3_drive_main move_to sent: 1
+r3_drive_main follow_path goals: 1
+r3_drive_main move_to ended: 0
+r3_drive_p1: pode_fsm CPU 8.7 % over 60 s
+r3_drive_p1 state: MOVING
+r3_drive_p1 move_to sent: 1
+r3_drive_p1 follow_path goals: 1
+r3_drive_p1 move_to ended: 0
+r3_drive_p12: pode_fsm CPU 7.6 % over 60 s
+r3_drive_p12 state: MOVING
+r3_drive_p12 move_to sent: 1
+r3_drive_p12 follow_path goals: 1
+r3_drive_p12 move_to ended: 0
+r3_drive_p2: pode_fsm CPU 8.6 % over 60 s
+r3_drive_p2 state: MOVING
+r3_drive_p2 move_to sent: 1
+r3_drive_p2 follow_path goals: 1
+r3_drive_p2 move_to ended: 0
+   end 19:48:45 load 0.45 0.76 2.56
+== r3 drive_nofb 19:48:45 load 0.45 0.76 2.56
+gz: 0 processes
+r3_drive_nofb_main: pode_fsm CPU 8.2 % over 60 s
+r3_drive_nofb_main state: MOVING
+r3_drive_nofb_main move_to sent: 1
+r3_drive_nofb_main follow_path goals: 1
+r3_drive_nofb_main move_to ended: 0
+r3_drive_nofb_p1: pode_fsm CPU 8.1 % over 60 s
+r3_drive_nofb_p1 state: MOVING
+r3_drive_nofb_p1 move_to sent: 1
+r3_drive_nofb_p1 follow_path goals: 1
+r3_drive_nofb_p1 move_to ended: 0
+r3_drive_nofb_p12: pode_fsm CPU 7.0 % over 60 s
+r3_drive_nofb_p12 state: MOVING
+r3_drive_nofb_p12 move_to sent: 1
+r3_drive_nofb_p12 follow_path goals: 1
+r3_drive_nofb_p12 move_to ended: 0
+r3_drive_nofb_p2: pode_fsm CPU 7.2 % over 60 s
+r3_drive_nofb_p2 state: MOVING
+r3_drive_nofb_p2 move_to sent: 1
+r3_drive_nofb_p2 follow_path goals: 1
+r3_drive_nofb_p2 move_to ended: 0
+   end 19:50:11 load 0.88 0.93 2.47
