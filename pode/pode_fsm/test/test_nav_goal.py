@@ -226,8 +226,8 @@ def test_slow_steady_driving_is_progress():
 
 
 def test_turning_in_place_is_not_progress():
-    """로봇단 교착 처리를 끄면 BLOCKED 시계는 로봇 중심만 본다(회전은 test_yield_nav.py의 대기 시작에만 센다)."""
-    fsm = ready()
+    """예전 규칙(nav_turn_one_way=False): 로봇단 교착 처리를 끄면 BLOCKED 시계는 로봇 중심만 본다. 새 규칙은 반 바퀴까지의 한쪽 회전도 센다(test_turn_stall.py)."""
+    fsm = ready(nav_turn_one_way=False)
     nav(fsm, "g1", 1.0)
     run(fsm, 1.1, 7.0, pose=lambda t: (*HERE[:2], t), speed=(0.0, 1.0))
     assert fsm.state() == BLOCKED
