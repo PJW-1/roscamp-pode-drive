@@ -1,6 +1,6 @@
 """MPPI 시뮬 튜닝(12-02) 칸 표: 장면 · 구간 · controller마다 기준 문서 4 · 6절 지표를 낸다(읽기만).
   python3 tools/nav_bench/tune_report.py --config docs/mppi_sim_tune_2026-12-02/oe3.yaml \
-      --legs results/2026-12-02/mppi_sim_tune/0b_oe3/legs [--out DIR]
+      --legs results/2026-12-02/mppi_sim_tune/0b_oe3/legs [--out DIR] [--logs launch_1.out ...]
 - 구간 표: 성공, 시간, 제자리 회전, 끝 거리, 끝 방향 오차(도착 yaw − goal yaw, 사용자 답 3), 먼 멈춤,
   중간 재개입(shim 회전 명령 시간), MPPI가 몰 때 shim 각도 > 0.25 비율, 경로 이탈(참값과 최신 /plan의 옆 거리:
   구간 평균의 평균, 구간 최대의 최대), 몸 최소 거리, 출발 자세 벗어남.
@@ -8,6 +8,7 @@
   B = e3_side의 L1 once(S_once) 판(반복) 가운데, goal까지 0.05 m 넘게 떨어진 채 10 s 넘게 멈춘
   구간이 있는 판이 1판 이상(5판 기준). 멈춘 뒤 결국 도착했어도 멈춤은 센다(실물 B는 8 cm 앞 120 s 멈춤).
   다른 controller의 같은 값은 참고로 적는다.
+- --logs를 주면 그 launch 로그의 주기 놓침 경고를 구간 벽시계 구간으로 세어 csv의 missed_loops에 적는다(최종 칸).
 """
 import argparse
 import csv
@@ -101,12 +102,24 @@ def verdicts(rows):
     return "\n".join(lines)
 
 
+def missed_from(logs):
+    """launch 로그들의 주기 놓침 경고 시각. 로그를 안 주면 None(세지 않음)."""
+    if not logs:
+        return None
+    stamps = []
+    for path in logs:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            stamps += mt.missed_loop_times(fh)
+    return stamps
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--legs", required=True, nargs="+")
     ap.add_argument("--out", help="tune_table.md와 tune_legs.csv를 쓸 폴더")
     ap.add_argument("--cmd-period", type=float, default=0.05)
+    ap.add_argument("--logs", nargs="*", help="주기 놓침을 셀 launch 로그(그 칸의 launch_*.out)")
     args = ap.parse_args(argv)
     cfg = {**mv.load(args.config), "cmd_period_s": args.cmd_period}
     body, statics = mt.footprint(), mt.arena_rects()
@@ -115,7 +128,8 @@ def main(argv=None):
     if not raw:
         print("no leg json")
         return 2
-    rows = [mt.leg_metrics(rec, cfg, body, statics) for rec in raw]
+    missed = missed_from(args.logs)
+    rows = [mt.leg_metrics(rec, cfg, body, statics, missed=missed) for rec in raw]
     text = leg_table(rows) + "\n\n" + (verdicts(rows) or "- 재현 판정 대상 없음")
     print(text)
     if args.out:

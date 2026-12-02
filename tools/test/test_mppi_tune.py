@@ -364,3 +364,46 @@ def test_pick_s_can_judge_a_named_final_candidate_without_the_rpp_time_rule():
     # 뺀 것은 시간뿐이다: 멈춤이 있으면 그대로 탈락
     rows[-1]["blocked"] = 1
     assert not tp.s_table(rows, cands=["FollowPathMPPI_final"], rpp_time=False)["FollowPathMPPI_final"]["pass"]
+
+
+def test_pick_loops_compares_missed_control_loops_on_fast_legs_only():
+    import tune_pick as tp
+    rows = [_leg(tp.RPP, "to_e3", r, rtf=1.0, missed_loops=1) for r in range(10)]
+    rows += [_leg("FollowPathMPPI_S_open", "to_e3", r, rtf=1.0, missed_loops=1) for r in range(8)]
+    # 느린 판(rtf < 0.9)의 놓침은 세지 않는다
+    rows += [_leg("FollowPathMPPI_S_open", "to_e3", r, rtf=0.8, missed_loops=50) for r in (8, 9)]
+    res = tp.loops_table(rows, ["FollowPathMPPI_S_open"])[0]
+    assert (res["n"], res["missed"], res["slow"]) == (8, 8, 2)
+    assert (res["base_n"], res["base_missed"]) == (10, 10) and res["ok"] is True
+    rows[10]["missed_loops"] = 4  # 구간당 11/8 > 10/10
+    assert tp.loops_table(rows, ["FollowPathMPPI_S_open"])[0]["ok"] is False
+    # 놓침 수를 모르는 줄이 있으면 판정하지 않는다
+    rows[0]["missed_loops"] = None
+    assert tp.loops_table(rows, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+    # 기준(RPP) 줄이 없는 장면도 판정하지 않는다
+    assert tp.loops_table(rows[10:], ["FollowPathMPPI_S_open"])[0]["ok"] is None
+
+
+def test_pick_load_reads_rtf_and_missed_loops(tmp_path):
+    import csv
+
+    import tune_pick as tp
+    rows = [_leg(tp.RPP, "to_e3", 0, rtf=0.95, missed_loops=3), _leg(tp.RPP, "to_e3", 1, rtf="", missed_loops="")]
+    with open(tmp_path / "a.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    got = tp.load([tmp_path / "a.csv"])
+    assert (got[0]["rtf"], got[0]["missed_loops"]) == (pytest.approx(0.95), 3)
+    assert (got[1]["rtf"], got[1]["missed_loops"]) == (None, None)
+
+
+def test_tune_report_counts_missed_loops_from_launch_logs(tmp_path):
+    import tune_report as tr
+    log = tmp_path / "launch_1.out"
+    log.write_text("[controller_server-9] [WARN] [105.5] [pode1.controller_server]: "
+                   "Control loop missed its desired rate of 20.0000 Hz.\n"
+                   "[controller_server-9] [WARN] [300.0] [pode1.controller_server]: "
+                   "Control loop missed its desired rate of 20.0000 Hz.\n", encoding="utf-8")
+    assert tr.missed_from([str(log)]) == [105.5, 300.0]
+    assert tr.missed_from(None) is None

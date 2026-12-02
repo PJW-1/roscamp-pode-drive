@@ -4,11 +4,14 @@
   python3 tools/nav_bench/tune_pick.py G csv...                  (e3_side 세 출발점 × 10판, 기본 · once 두 모드)
   python3 tools/nav_bench/tune_pick.py SAME BASE CTL... -- csv...  (P · 최종: 11-27 보고서 3절 "같다")
   python3 tools/nav_bench/tune_pick.py PARTS CTL... -- csv...     (구간 시간을 회전 · 정지 · 주행으로 나눔)
+  python3 tools/nav_bench/tune_pick.py LOOPS CTL... -- csv...     (최종: 실시간 비 0.9 이상 구간의 주기 놓침을 RPP와 비교)
 - 판 = 반복 번호 하나. 접촉 판은 그 반복의 구간 가운데 하나라도 몸 여유 ≤ 0.005 m인 판이다.
 - SAME의 시간 차이는 장면 규칙으로 고른 성공 판만 쓴다: f_cart는 실제 궤적이 띠 안(12-02 결정), c_moving은 계획 · 실제 모두
   띠 안(11-27 규칙), 나머지 장면은 가운데 통로를 지나지 않아 전체 판.
 - 기준 10절(사용자 결정): P · 최종에서 RPP 대비 2 SE 시간 규칙만 합격 조건에서 뺀다. SAME은 기준이 RPP일 때만 시간을
   참고로 돌리고, L1 대비 시간 규칙은 그대로 본다. 시간 비교에 쓸 판이 없으면 판정 불가다.
+- LOOPS는 장면마다 구간당 놓침 수(놓침 합 / 실시간 비 0.9 이상 구간 수)가 RPP보다 많지 않은지 본다. 놓침 수가 빈 줄
+  (tune_report를 --logs 없이 돌린 csv)이나 RPP 줄이 없으면 판정 불가다.
 - 같은 (장면, 구간, controller, 반복) 줄이 두 번 들어오면 멈춘다.
 """
 import csv
@@ -29,6 +32,7 @@ S_ORDER = ["FollowPathMPPI_S_dis015", "FollowPathMPPI_S_open", ONCE,
 G_YAW_MAX = 0.12
 G_END_M = 0.05
 STALL_S = 10.0
+RTF_MIN = 0.9
 FLOATS = ("time_s", "turn_s", "stop_s", "drive_s", "drive_vx", "path_m", "body_min_m", "end_err_m",
           "end_yaw_err_rad", "mid_reint_cmd_s", "stall_far_s", "path_err_mean_m", "path_err_max_m")
 BOOLS = ("ok", "plan_in_band", "truth_in_band", "in_corridor")
@@ -44,6 +48,8 @@ def load(paths):
             r[k] = {"True": True, "False": False}.get(r[k])
         for k in FLOATS:
             r[k] = float(r[k]) if r[k] not in ("", "None") else None
+        r["rtf"] = float(r["rtf"]) if r.get("rtf") not in (None, "", "None") else None
+        r["missed_loops"] = int(r["missed_loops"]) if r.get("missed_loops") not in (None, "", "None") else None
         r["blocked"] = int(r["blocked"] or 0)
         r["repeat"] = int(r["repeat"])
     check_unique(rows)
@@ -287,18 +293,49 @@ def parts(rows, ctls):
                       f" | {g(m('path_err_mean_m'), 3)}, {g(px, 3)} |")
 
 
+# ---- 주기 놓침 ----
+def loops_table(rows, ctls, base=RPP):
+    out = []
+    for scen in dict.fromkeys(r["scenario"] for r in rows):
+        def cell(ctl, scen=scen):
+            legs = [r for r in rows if r["scenario"] == scen and r["controller"] == ctl]
+            fast = [r for r in legs if r.get("rtf") is not None and r["rtf"] >= RTF_MIN]
+            known = all(r.get("missed_loops") is not None for r in fast)
+            return len(fast), sum(r["missed_loops"] for r in fast) if known else None, len(legs) - len(fast)
+        bn, bm, bslow = cell(base)
+        for c in ctls:
+            n, m, slow = cell(c)
+            row = {"scenario": scen, "controller": c, "n": n, "missed": m, "slow": slow,
+                   "base_n": bn, "base_missed": bm, "base_slow": bslow}
+            row["ok"] = None if not n or not bn or m is None or bm is None else m / n <= bm / bn
+            out.append(row)
+    return out
+
+
+def loops(rows, ctls):
+    print(f"| 장면 | controller | 놓침 수 / 구간 수 (실시간 비 ≥ {RTF_MIN}) | RPP 놓침 수 / 구간 수 | 느린 구간 (RPP) | RPP보다 많지 않다 |")
+    print("|---|---|---|---|---|---|")
+    g = lambda v: "-" if v is None else str(v)  # noqa: E731
+    for r in loops_table(rows, ctls):
+        word = "판정 불가" if r["ok"] is None else ("O" if r["ok"] else "X")
+        print(f"| {r['scenario']} | {r['controller']} | {g(r['missed'])} / {r['n']} | {g(r['base_missed'])} / {r['base_n']}"
+              f" | {r['slow']} ({r['base_slow']}) | {word} |")
+
+
 def main(argv):
     mode = argv[0] if argv else ""
     if mode == "S":
         pick_s(load(argv[1:]))
     elif mode == "G":
         pick_g(load(argv[1:]))
-    elif mode in ("SAME", "PARTS", "SFINAL") and "--" in argv:
+    elif mode in ("SAME", "PARTS", "SFINAL", "LOOPS") and "--" in argv:
         i = argv.index("--")
         if mode == "SFINAL":
             pick_s(load(argv[i + 1:]), argv[1:i], rpp_time=False)
         elif mode == "SAME":
             same(load(argv[i + 1:]), argv[1], argv[2:i])
+        elif mode == "LOOPS":
+            loops(load(argv[i + 1:]), argv[1:i])
         else:
             parts(load(argv[i + 1:]), argv[1:i])
     else:
