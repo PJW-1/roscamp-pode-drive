@@ -7,7 +7,7 @@ pode_fsm CPU 줄이기(P1 입력 옆 노드 + P2 QoS 이벤트 콜백 끔, main 
 
 - **P1 · P2는 Pi 4에서도 효과가 있다.** pode_fsm 프로세스 CPU(한 코어 기준)는 정지 40 → 34 %(−6 포인트, −15 %), 주행 81 → 60 %(−21 포인트, −26 %)다.
 - 지금 판(p12)을 두 번 재서 0.2 포인트 안으로 같았다. 판 사이 흔들림보다 차이가 훨씬 크다.
-- 보드 전체(4코어 평균)는 주행 82.5 → 77~78 %, 정지 66 → 64 %다. 주기 놓침("Control loop missed") 경고는 세 판 모두 0번이고 쓰로틀도 없었다(`0x0`).
+- 보드 전체(4코어 평균)는 주행 82.5 → 76~78 %, 정지 66 → 64 %다. 주기 놓침("Control loop missed") 경고는 세 판 모두 0번이고 쓰로틀도 없었다(`0x0`).
 
 ## 판
 
@@ -37,6 +37,7 @@ Nav2 goal을 바로 보내면 pode_fsm이 IDLE이라 P1이 줄이는 피드백 �
 | nop12 | 주행 47 s | 81.0 / 86.0 | 117.8 / 119.0 | 11.3 / 11.0 | 82.5 / 84.5 | 70.6~74.0 °C |
 | p12_2 | 주행 45 s | 59.8 / 63.0 | 116.7 / 119.0 | 11.7 / 12.0 | 77.7 / 79.5 | 72.0~75.4 °C |
 
+- 측정 전에는 pode_fsm 값을 cpu_log 프로세스 CPU로 적기로 했지만(prereg), 녹화기 몫도 같은 도구로 보려고 pidstat 값을 표에 썼다. 같은 창의 cpu_log 주행 평균은 59.3 / 81.0 / 59.7 %로 결론이 같다(Codex 검토로 확인).
 - 창: 정지 = "정지 시작" + 5 s ~ "정지 끝", 주행 = 첫 구간 시작 ~ 마지막 구간 끝. 로봇 시계는 PC보다 +0.28 s여서 보정했다(`robot/pode2/logs/clock_*.txt`).
 - 첫 판만 P-1에서 출발해 첫 구간이 다르다. 첫 구간을 빼도(`FROM_LEG=1`) pode_fsm 주행은 60.6 / 81.9 / 60.3 %로 결론이 같다.
 - 온도는 판마다 올라갔지만(첫 판 60 °C대, 뒤 두 판 70 °C대) p12_2가 nop12보다 뜨거운데도 pode_fsm은 p12_1과 같았다.
@@ -61,4 +62,4 @@ Nav2 goal을 바로 보내면 pode_fsm이 IDLE이라 P1이 줄이는 피드백 �
 - `prereg.md` 측정 전 결정, `scripts/` 실행(`run_l1.sh`, `fsm_laps.py`)과 분석(`tt56_report.py`), `runs/` 판 로그와 구간 기록
 - `robot/pode2/<판>` bag(`.mcap.zst`), `robot/pode2/logs/` cpu_log CSV · pidstat · bag 로그 · launch 로그(`.zst`), 시계 차이와 cpu_log 시작 시각
 - 다시 내기: `zstd -d robot/pode2/logs/*.zst` 뒤
-  `TT56_RUNS=runs TT56_ROBOT=robot/pode2/logs python3 scripts/tt56_report.py 1202_cpu_p12_1 1202_cpu_nop12 1202_cpu_p12_2`
+  `TZ=Asia/Seoul TT56_RUNS=runs TT56_ROBOT=robot/pode2/logs python3 scripts/tt56_report.py 1202_cpu_p12_1 1202_cpu_nop12 1202_cpu_p12_2`
