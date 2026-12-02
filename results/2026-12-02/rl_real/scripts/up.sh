@@ -25,6 +25,7 @@ die() {
   say "!!! 로봇에 판 bag · CPU 기록 · launch가 남았을 수 있다. TAG=$TAG down.sh로 내린다 !!!"
   exit 1
 }
+trap 'die "신호로 끊겼다"' INT TERM
 rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 rs "./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"
 [ "${PIPESTATUS[0]}" = 0 ] || die "판 bag을 켜지 못했다"
@@ -49,9 +50,9 @@ while [ $SECONDS -lt $end ]; do
 done
 [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
 say "RL 로드 줄:"
-rs 'grep -E "FollowPathRL[A-Za-z]* .*policy" "$(ls -t logs/launch_*.log | head -1)" | tail -4' 2>&1 | tee -a "$runs/run_$TAG.log"
-# controller 이름별로 센다(FollowPathRL, FollowPathRLAlone)
-n=$(rs "grep -o -E 'FollowPathRL [A-Za-z]+: policy $POLICY \\(obs' \"\$(ls -t logs/launch_*.log | head -1)\" | sort -u | wc -l")
+rs 'grep -o -E "FollowPathRL [A-Za-z]+: policy [^ ]+ \(obs [0-9]+, dt [0-9.]+ s, v [-0-9.]+\.\.[0-9.]+ m/s, w [0-9.]+ rad/s\)" "$(ls -t logs/launch_*.log | head -1)" | tail -4' 2>&1 | tee -a "$runs/run_$TAG.log"
+# controller 이름별로 센다(FollowPathRL, FollowPathRLAlone). 로그의 policy는 정책 폴더의 절대 경로다
+n=$(rs "grep -o -E 'FollowPathRL [A-Za-z]+: policy [^ ]*/$POLICY/? \\(obs' \"\$(ls -t logs/launch_*.log | head -1)\" | sort -u | wc -l")
 [ "${n:-0}" -ge 2 ] || die "RL controller 둘의 로드 줄이 없다(이름 ${n:-0}개)"
 
 # ---- RL로 바꾸기 ----

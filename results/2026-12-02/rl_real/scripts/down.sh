@@ -8,12 +8,12 @@ bad=0
 rs './stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"
 if [ "${PIPESTATUS[0]}" != 0 ]; then
   say "stop.sh가 실패했다. 한 번 더 내린다"; rs './stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"
-  [ "${PIPESTATUS[0]}" = 0 ] || say "!!! 로봇에 launch 프로세스가 남았을 수 있다. ssh로 확인한다 !!!"
+  [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 launch 프로세스가 남았을 수 있다. ssh로 확인한다 !!!"; }
 fi
 # CPU 기록: INT로 마무리, 10 s 안에 안 끝나면 TERM
 # pid 파일의 번호가 우리 cpu_log.py일 때만 신호를 보내고, 끝나면 pid 파일을 지운다
 rs "[ -s logs/cpu_$TAG.pid ] || exit 0; pid=\$(cat logs/cpu_$TAG.pid)
-    tr '\\0' ' ' 2> /dev/null < /proc/\$pid/cmdline | grep -q 'cpu_log.py --out logs/cpu_$TAG.csv' || { rm -f logs/cpu_$TAG.pid; echo 'cpu 기록: 이미 끝남'; exit 0; }
+    tr '\\0' ' ' 2> /dev/null < /proc/\$pid/cmdline | grep -qF -- 'cpu_log.py --out logs/cpu_$TAG.csv --interval ' || { rm -f logs/cpu_$TAG.pid; echo 'cpu 기록: 이미 끝남'; exit 0; }
     kill -INT \$pid 2> /dev/null
     for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || { rm -f logs/cpu_$TAG.pid; exit 0; }; sleep 0.5; done
     echo 'cpu: INT 뒤에도 살아 있어 TERM'; kill -TERM \$pid; sleep 1
