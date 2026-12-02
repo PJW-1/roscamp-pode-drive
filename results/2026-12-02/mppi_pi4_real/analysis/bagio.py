@@ -22,8 +22,19 @@ E3 = (0.64, 0.24)
 
 
 def read(tag: str, want: set[str]) -> dict[str, list]:
+    return read_path(BAGS / tag, want)
+
+
+def topics_of(path: Path) -> set[str]:
     r = rosbag2_py.SequentialReader()
-    r.open(rosbag2_py.StorageOptions(uri=str(BAGS / tag), storage_id="mcap"),
+    r.open(rosbag2_py.StorageOptions(uri=str(path), storage_id="mcap"),
+           rosbag2_py.ConverterOptions("", ""))
+    return {t.name for t in r.get_all_topics_and_types()}
+
+
+def read_path(path: Path, want: set[str]) -> dict[str, list]:
+    r = rosbag2_py.SequentialReader()
+    r.open(rosbag2_py.StorageOptions(uri=str(path), storage_id="mcap"),
            rosbag2_py.ConverterOptions("", ""))
     types = {t.name: t.type for t in r.get_all_topics_and_types()}
     out: dict[str, list] = {k: [] for k in want}
@@ -43,10 +54,13 @@ def wrap(a: float) -> float:
 
 
 class Poses:
-    """map→base_footprint = (tf의 map→odom, 직전 값) ∘ (odom, 선형 보간). 시각은 수신 시각."""
+    """map→base_footprint = (tf의 map→odom, 직전 값) ∘ (odom, 선형 보간). 시각은 수신 시각.
+    source="amcl"이면 map→odom을 amcl_pose 수신 때마다 amcl 자세 ∘ (그 시각 odom 자세)⁻¹로 만든다."""
 
-    def __init__(self, bag: dict[str, list]):
-        odom = bag[f"{NS}/odom"]
+    def __init__(self, bag: dict[str, list], ns: str = NS, tf_topic: str | None = None, source: str = "tf"):
+        odom = bag[f"{ns}/odom"]
+        if not odom:
+            raise ValueError(f"{ns}/odom 메시지가 없다")
         self.ot = np.array([t for t, _ in odom])
         self.ox = np.array([m.pose.pose.position.x for _, m in odom])
         self.oy = np.array([m.pose.pose.position.y for _, m in odom])
@@ -54,11 +68,27 @@ class Poses:
         self.ov = np.array([m.twist.twist.linear.x for _, m in odom])
         self.ow = np.array([m.twist.twist.angular.z for _, m in odom])
         mo = []
-        for t, m in bag[f"{NS}/tf"]:
-            for x in m.transforms:
-                if x.header.frame_id == "map" and x.child_frame_id == "odom":
-                    tr = x.transform
-                    mo.append((t, tr.translation.x, tr.translation.y, yaw_of(tr.rotation)))
+        if source == "tf":
+            tf_topic = tf_topic or f"{ns}/tf"
+            for t, m in bag[tf_topic]:
+                for x in m.transforms:
+                    if x.header.frame_id == "map" and x.child_frame_id == "odom":
+                        tr = x.transform
+                        mo.append((t, tr.translation.x, tr.translation.y, yaw_of(tr.rotation)))
+            if not mo:
+                raise ValueError(f"{tf_topic}에 map→odom 변환이 없다")
+        elif source == "amcl":
+            for t, m in bag[f"{ns}/amcl_pose"]:
+                p = m.pose.pose
+                ax, ay, ayaw = p.position.x, p.position.y, yaw_of(p.orientation)
+                ox, oy, oth = self.odom_pose(t)
+                myaw = ayaw - oth
+                c, s = math.cos(myaw), math.sin(myaw)
+                mo.append((t, ax - (c * ox - s * oy), ay - (s * ox + c * oy), wrap(myaw)))
+            if not mo:
+                raise ValueError(f"{ns}/amcl_pose 메시지가 없다")
+        else:
+            raise ValueError(f"source는 tf 또는 amcl: {source}")
         mo.sort()
         self.mt = [a[0] for a in mo]
         self.mo = mo
