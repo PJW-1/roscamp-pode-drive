@@ -4,6 +4,7 @@
 - DB가 끊기면 꺼낸 묶음을 들고 다시 붙기를 기다린다. 붙으면 그 묶음부터 쓰고 GAP 한 줄을 남긴다.
 - 값 문제로 묶음이 실패하면 한 줄씩 다시 넣고, 실패한 줄은 버리며 BAD_ROW를 남긴다.
 - log_writer는 INSERT만 할 수 있으므로 RETURNING이나 되읽기를 하지 않는다.
+- 끊겨 있는 동안은 still_down_log_s(기본 60초)마다 WARN 한 줄(끊긴 지 얼마 · 들고 있는 줄 · 버린 수).
 - 어떤 예외도 프로세스를 죽이지 않는다.
 """
 import datetime as dt
@@ -24,11 +25,18 @@ RETRY_S = (1.0, 2.0, 5.0)  # 다시 붙기 간격(마지막 값 반복)
 DROP_EVERY_S = 10.0
 ERROR_TEXT_MAX = 200
 UNEXPECTED_LOG_EVERY_S = 10.0
+STILL_DOWN_LOG_S = 60.0  # 끊겨 있는 동안 WARN을 다시 남기는 간격
 # 500줄 묶음 + TimescaleDB 청크 만들기가 5초를 넘을 수 있어 15초(계획의 5000ms에서 올림)
 STATEMENT_TIMEOUT_MS = 15000
 CANCEL_ROW_TRIES = 3  # 한 줄씩 넣을 때 같은 줄이 연속으로 취소되면 이 횟수 뒤 BAD_ROW
 HELD_TRIES = 3  # 같은 묶음을 묶어서 다시 보내는 횟수 한도, 넘으면 한 줄씩
 _LOST_SQLSTATES = ("57P01", "57P02", "57P03", "57P04", "57P05")  # 서버 종료 · 재시작 등
+# 다시 붙기로 풀리지 않는 접속 실패: 사람이 고쳐야 함(멈추지는 않고 계속 다시 시도)
+_CONNECT_CAUSES = {
+    "28P01": ("비밀번호가 틀렸습니다(~/.pgpass · tools/db/setup_logdb_secrets.sh 확인)",
+              "password authentication failed"),
+    "3D000": ("DB가 없습니다(DSN의 dbname · 로그 DB 볼륨 확인)", "does not exist"),
+}
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
@@ -67,6 +75,7 @@ class _Transient(Exception):
 class LogWriter(threading.Thread):
     def __init__(self, dsn: str, buffer: RowBuffer, run_id: uuid.UUID, *, config_summary: dict,
                  flush_s: float = FLUSH_S, batch: int = BATCH, retry_s=RETRY_S,
+                 still_down_log_s: float = STILL_DOWN_LOG_S,
                  log=logging.getLogger("log_recorder")):
         super().__init__(name="log_writer", daemon=True)
         # 잘못된 DSN은 스레드를 띄우기 전에 여기서 알린다(psycopg.ProgrammingError)
@@ -79,6 +88,7 @@ class LogWriter(threading.Thread):
         self._flush_s = flush_s
         self._batch = batch
         self._retry_s = tuple(retry_s) or RETRY_S
+        self._still_down_log_s = still_down_log_s
         self._log = log
 
         self._stop_ev = threading.Event()
@@ -90,8 +100,10 @@ class LogWriter(threading.Thread):
         self._gap_since: dt.datetime | None = None
         self._gap_dropped: dict[str, int] = {}
         self._gap_merged: dict[str, int] = {}
+        self._last_down_log = float("-inf")  # 끊긴 동안 마지막 WARN 시각(monotonic)
         self._drop_acc: dict[str, int] = {}
         self._drop_since: dt.datetime | None = None
+        self._merge_acc: dict[str, int] = {}  # 지난 DROP 줄(또는 시작) 이후 한 칸에 합친 수
         self._last_drop_mono = float("-inf")
         self._retry_i = 0
         self._held_tries = 0
@@ -121,6 +133,7 @@ class LogWriter(threading.Thread):
                 try:
                     if not self.connected:
                         if not self._connect():
+                            self._log_still_down()
                             self._stop_ev.wait(self._next_retry())
                             continue
                     self._cycle()
@@ -191,7 +204,10 @@ class LogWriter(threading.Thread):
             self._conn = None
             if self._gap_since is None:
                 self._gap_since = self._started_at if not self._start_written else _now()
-                self._log.warning("로그 DB에 붙지 못했습니다(다시 시도합니다): %s",
+                self._last_down_log = time.monotonic()
+                cause = self._connect_cause(e)
+                self._log.warning("로그 DB에 붙지 못했습니다(다시 시도합니다)%s: %s",
+                                  f" - {cause}" if cause else "",
                                   str(e).strip()[:ERROR_TEXT_MAX])
             return False
         try:
@@ -226,8 +242,39 @@ class LogWriter(threading.Thread):
             self._gap_since = None
             self._gap_dropped, self._gap_merged = {}, {}
 
+    @staticmethod
+    def _connect_cause(e: BaseException) -> str | None:
+        """접속 실패가 비밀번호(28P01) · DB 없음(3D000)이면 그 이유.
+
+        libpq는 접속 단계 오류에 SQLSTATE를 주지 않는 일이 많아(psycopg 3.3에서 None)
+        SQLSTATE가 없으면 서버 문장으로 가른다.
+        """
+        code = getattr(e, "sqlstate", None)
+        text = str(e)
+        for state, (cause, needle) in _CONNECT_CAUSES.items():
+            if code == state or (code is None and needle in text
+                                 and (state != "3D000" or "database" in text)):
+                return f"{state} {cause}"
+        return None
+
+    def _log_still_down(self) -> None:
+        """끊겨 있는 동안 still_down_log_s마다 WARN 한 줄: 끊긴 지 얼마, 들고 있는 줄, 버린 수."""
+        mono = time.monotonic()
+        if self._gap_since is None or mono - self._last_down_log < self._still_down_log_s:
+            return
+        self._last_down_log = mono
+        dropped, merged = self._buf.take_counts()  # 다시 붙을 때 GAP에 그대로 들어간다
+        _add_counts(self._gap_dropped, dropped)
+        _add_counts(self._gap_merged, merged)
+        down_s = (_now() - self._gap_since).total_seconds()
+        self._log.warning(
+            "로그 DB에 아직 붙지 못했습니다: 끊긴 지 %.0f초, 들고 있는 줄 %d, 그동안 버린 줄 %d",
+            down_s, self._buf.pending() + len(self._held),
+            sum(self._gap_dropped.values()) + sum(self._drop_acc.values()))
+
     def _mark_lost(self) -> None:
         if self._gap_since is None:
+            self._last_down_log = time.monotonic()
             self._gap_since = _now()
             self._log.warning("로그 DB 연결이 끊겼습니다(다시 붙을 때까지 들고 있습니다)")
         self._close()
@@ -363,8 +410,13 @@ class LogWriter(threading.Thread):
             self._log.error("recorder_log %s 기록 실패: %s", kind, str(e).strip()[:ERROR_TEXT_MAX])
 
     def _handle_counts(self, force: bool = False) -> None:
-        """붙어 있는 동안 버린 수: 10초에 한 번 DROP 한 줄 + WARN. 합친 수는 버린다."""
-        dropped, _merged = self._buf.take_counts()
+        """붙어 있는 동안 버린 수: 10초에 한 번 DROP 한 줄 + WARN.
+
+        한 칸에 합친 수(merged, 같은 값의 1초 주기 줄)는 버린 줄이 아니므로 그것만으로는
+        DROP 줄을 만들지 않고, DROP 줄을 쓸 때 detail.merged에 지난 DROP 이후 합계를 함께 넣는다.
+        """
+        dropped, merged = self._buf.take_counts()
+        _add_counts(self._merge_acc, merged)
         if dropped:
             if self._drop_since is None:
                 self._drop_since = _now()
@@ -375,8 +427,9 @@ class LogWriter(threading.Thread):
         if not force and mono - self._last_drop_mono < DROP_EVERY_S:
             return
         total = sum(self._drop_acc.values())
-        self._log.warning("로그 대기열이 넘쳐 %d줄을 버렸습니다: %s", total, self._drop_acc)
+        self._log.warning("로그 대기열이 넘쳐 %d줄을 버렸습니다: %s (합친 줄: %s)",
+                          total, self._drop_acc, self._merge_acc)
         self._insert_recorder("DROP", since=self._drop_since, until=_now(), dropped=total,
-                              detail={"dropped": self._drop_acc})
+                              detail={"dropped": self._drop_acc, "merged": self._merge_acc})
         self._last_drop_mono = mono
-        self._drop_acc, self._drop_since = {}, None
+        self._drop_acc, self._drop_since, self._merge_acc = {}, None, {}

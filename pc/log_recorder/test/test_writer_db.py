@@ -167,7 +167,32 @@ def test_drop_row_written(db, writers):
     (dropped, detail), = db.query("SELECT dropped, detail FROM recorder_log WHERE kind = 'DROP'")
     assert dropped == 3
     assert detail["dropped"] == {"/e": 3}
+    assert detail["merged"] == {}
     assert wait_until(lambda: count(db, "topic_log") == 2, 1.0)
+
+
+def test_drop_row_carries_merged(db, writers):
+    """DROP 줄 detail.merged에 한 칸에 합친 수도 함께 남는다. 합친 것만으로는 DROP을 쓰지 않는다."""
+    buf = RowBuffer(event_cap=1)
+    for i in range(3):
+        buf.put_state(mk("/s", i))  # 2번 합침
+    buf.put_event(mk(n=0))
+    buf.put_event(mk(n=1))  # 1줄 버림
+    start(writers, db.writer_dsn, buf)
+    assert wait_until(lambda: count(db, "recorder_log", "WHERE kind = 'DROP'") == 1, 2.0)
+    (dropped, detail), = db.query("SELECT dropped, detail FROM recorder_log WHERE kind = 'DROP'")
+    assert dropped == 1
+    assert detail == {"dropped": {"/e": 1}, "merged": {"/s": 2}}
+
+
+def test_merged_only_writes_no_drop(db, writers):
+    buf = RowBuffer()
+    for i in range(3):
+        buf.put_state(mk("/s", i))
+    start(writers, db.writer_dsn, buf)
+    assert wait_until(lambda: count(db, "topic_log") == 1, 2.0)
+    time.sleep(0.3)
+    assert count(db, "recorder_log", "WHERE kind = 'DROP'") == 0
 
 
 def test_stop_flushes_and_writes_stop(db, writers):

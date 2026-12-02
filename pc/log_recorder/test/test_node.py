@@ -115,6 +115,19 @@ def test_state_topic_filtered(run):
     assert 1 <= len(rows) <= 2
 
 
+def test_state_quick_changes_all_kept(run):
+    """상태 토픽 값이 0.1초 간격으로 A → B → C로 바뀌면 쓰기 전에도 셋 다 남는다."""
+    spec = _spec("events", state=True)
+    node, buf, pub = run([spec])
+    p = _publisher(pub, spec, FleetEvent)
+    for code in ("A", "B", "C"):
+        p.publish(_event(code))
+        time.sleep(0.1)
+    time.sleep(0.3)  # 쓰기 스레드 없이 대기열에 모두 쌓인 뒤 꺼낸다
+    rows = _collect(buf, 3)
+    assert [r.data["code"] for r in rows] == ["A", "B", "C"]
+
+
 def test_system_mode_applied(run):
     node, buf, pub = run([MODE, EVENTS])
     pe = _publisher(pub, EVENTS, FleetEvent)
@@ -181,6 +194,8 @@ def test_rosout_warn_only(run):
     rows = _collect(buf, 2, timeout=1.5)
     assert [r.data["level"] for r in rows] == [30]
     assert rows[0].key is None
+    # 내용 거르기 구독이 켜졌는지는 미들웨어에 달림(켜지지 않아도 콜백에서 거름)
+    print(f"/rosout is_cft_enabled={node._subs[0].is_cft_enabled}")
 
 
 def _write_cfg(path, n):
