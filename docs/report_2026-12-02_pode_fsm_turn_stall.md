@@ -111,9 +111,9 @@ MPPI를 nav_goal 다리에 쓰면 RotationShim 회전은 nav_goal 감시를 받�
 | `test_a_stop_after_a_turn_ended_the_wait_is_caught_like_a_new_stand` | 회전으로 풀린 대기 뒤 다시 서면 1 s 뒤 대기, 2 s 뒤 BLOCKED |
 | `test_the_long_blocked_clock_ignores_turns_so_the_fleet_stall_watch_stays_later` | 양보를 못 하는 자리(`local_yield` 끔)에서 3 s 섰다가 3 s 돌아도 BLOCKED는 마지막 이동 뒤 10 s(예전과 같음, 관제 12 s 전) |
 | `test_the_first_wait_comes_within_six_seconds_of_the_last_move` | 천천히 도는 한쪽 회전에서도 첫 대기는 이동 뒤 약 6 s 안 |
-| `test_a_shake_that_grows_each_swing_is_caught_within_the_window` | 흔들 때마다 진폭이 커지는 흔들기는 진행으로 세이지만, 창 뒤 1 s 안에 대기하고 예전 규칙(10.0 s)보다 이르다(8.6 s). 10절 참고 |
+| `test_a_shake_that_grows_each_swing_is_caught_within_the_window` | 흔들 때마다 진폭이 커지는 흔들기는 진행으로 세인다(세지 않을 때의 6.1 s보다 늦은 8.6 s에 대기). 그래도 창 뒤 1 s 안이고, 이 입력에서는 예전 규칙(10.0 s)보다 이르다. 10절 참고 |
 
-예전 규칙을 확인하던 `test_yield_nav.py` 시험 셋은 `nav_turn_one_way=False`로 고정했다. `test_nav_goal.py`의 `test_turning_in_place_is_not_progress`(교착 처리를 끄면 긴 BLOCKED 시계는 회전을 세지 않음)는 두 규칙 모두로 돌린다.
+예전 규칙을 확인하던 `test_yield_nav.py` 시험 셋은 `nav_turn_one_way=False`로 고정했다. `test_nav_goal.py`의 `test_turning_in_place_is_not_progress`(교착 처리를 끄면 긴 BLOCKED 시계는 회전을 세지 않음)는 두 규칙 모두로 돌려, BLOCKED 시각(goal 뒤 5 s)과 시각별 상태가 같은지 본다.
 
 결과(`~/gg_build/fsm-turn` 빌드, ROS 시험은 `ROS_DOMAIN_ID=77`, `LOCALHOST`, 파일 하나씩):
 
@@ -244,11 +244,12 @@ on은 main보다 0.2~0.7 µs 더 걸린다. off의 흔들림(5.14~5.73 µs)과 �
 | 4 | 같음 | [확정] 회전 방향이 목표 · 경로 쪽인지 보지 않는다. 진폭이 흔들 때마다 커지는 흔들기는 진행으로 센다 | 방향: pode_fsm은 nav_goal 중 Nav2 경로를 보지 않아 확인할 수 없다. 한쪽으로 꾸준히 도는 것을 controller가 정한 회전의 대리로 쓴다. 커지는 흔들기: "되돌아 돌면 한쪽 회전 끝" 규칙을 시험으로 먼저 만들어 봤지만, 실물 재생 nav_goal 합이 6/2 → 7/3으로 나빠졌다. 11-23 Q2 출발(+28° 돌고 10° 되돌았다가 +35° 돌아 출발)이 출발 직전 BLOCKED가 됐다. 그래서 되돌리고, 창 안에서 잡힌다는 상한 시험(`test_a_shake_that_grows_each_swing_is_caught_within_the_window`)만 남겼다. 10절에 적었다 |
 | 4 | 같음 | [확정] 2.1절에 회전 문턱 완화(쌓은 0.2 rad → 순회전 최대 증가 0.05 rad)가 빠졌다 | 2.1절에 더했다 |
 | 4 | 같음 | [확정] "회전 한 번(4 s 이하)만큼 늦어진다"는 상한이 틀렸다(첫 회전 전 서 있는 시간이 더해짐) | 2.1절 문장을 "서 있기만 한 정지보다 최대 약 5 s, 이동 뒤 약 6 s"로 고쳤다 |
+| 5 | `fcd2efac` (시험 · 보고서, 병합 뒤 도착) | [확정] 커지는 흔들기 시험이 "진행으로 센다"를 확인하지 않고 첫 회전 시각(5.15 s)이 tick과 다르다. `test_turning_in_place_is_not_progress`가 7 s의 상태 하나만 본다. "커지는 흔들기는 예전보다 이르게 잡힌다"는 시험 입력 하나에서만 맞다 | 셋 다 고쳤다(후속 커밋): 세지 않을 때보다 늦게 대기하는지 확인하고 5.2 s로 고침, BLOCKED 시각과 두 규칙의 시각별 상태를 비교, 10절 문장을 그 입력에 한정 |
 
 ## 10. 남은 것
 
 - **Gazebo 확인(다음 단계 제안, 이번에는 돌리지 않음):** v7 급행 판에서 O_OUT→E-1을 여러 번 돌려, 끝 회전 동안 RECOVERING이 없는지 본다. 같은 판을 `nav_turn_one_way:=false`로도 돌려 견준다.
-- **회전 규칙의 한계(Codex 4차):** π를 넘거나 처음 센 때부터 4 s를 넘는 회전은 진행이 아니다. 평균 약 0.8 rad/s보다 느린 반 바퀴 회전은 끝 무렵에 LY가 날 수 있다. 실물 설정(1.0 rad/s)에서는 들어오지만, 실물 회전 속도가 이보다 느리게 재지면 `nav_turn_window_s`를 늘릴지 정해야 한다(늘리면 첫 RECOVERING 상한도 같이 늘어난다). 회전 방향이 목표 · 경로 쪽인지는 보지 않는다. 흔들 때마다 진폭이 커지는 흔들기는 창 안에서 진행으로 세인다(예전 규칙보다는 이르게 잡힌다).
+- **회전 규칙의 한계(Codex 4차):** π를 넘거나 처음 센 때부터 4 s를 넘는 회전은 진행이 아니다. 평균 약 0.8 rad/s보다 느린 반 바퀴 회전은 끝 무렵에 LY가 날 수 있다. 실물 설정(1.0 rad/s)에서는 들어오지만, 실물 회전 속도가 이보다 느리게 재지면 `nav_turn_window_s`를 늘릴지 정해야 한다(늘리면 첫 RECOVERING 상한도 같이 늘어난다). 회전 방향이 목표 · 경로 쪽인지는 보지 않는다. 흔들 때마다 진폭이 커지는 흔들기는 창 안에서 진행으로 세인다. 시험 입력(이동 직후부터 흔듦)에서는 예전 규칙보다 일찍 잡혔지만(8.6 s 대 10.0 s), 흔들기 전에 잠시 서 있었다면 창이 첫 회전부터라 예전보다 늦을 수 있다.
 - **0.05 m/s 접근의 짧은 LY:** RPP 감속 최저 속도가 정체 문턱(1 s에 5 cm)과 같아서, 목표 앞에서 문턱을 아슬아슬하게 넘는다(5.3, TT-56 nop12). 이번 범위가 아니다. 줄이려면 `regulated_linear_scaling_min_speed`를 조금 올리거나 `nav_progress_m`을 조금 낮추는 방법이 있다. 둘 다 따로 재봐야 한다.
 - **사건 2의 뿌리:** 목표 허용 경계에서 RPP가 방향을 바꾸는 것과 pode1 트레이 기둥이 local costmap에 찍히는 것은 이번 범위가 아니다.
 
