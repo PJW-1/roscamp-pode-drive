@@ -1,7 +1,10 @@
-# ---- central 시험용 가짜 브리지: /bridge/list_board_trips에 답하고 /system/mode(TEST)를 한 번 발행 ----
+# ---- 브리지 대역(DB 없음): 브리지 없이 central · fleet · 가짜 시나리오를 돌릴 때 쓴다 ----
 #     python -m service_bridge.tools.board_trips_stub [--trips FILE.json]
-# 주의: 진짜 브리지 · fleet과 같은 도메인에서 띄우지 말 것. central이 이 빈 목록으로 RUNNING이 되어
-#       빈 주문판을 낼 수 있고, /system/mode를 TEST로 덮어쓴다. 브리지 없이 central만 볼 때만 쓴다.
+# 하는 일: /system/mode(TEST) 한 번 발행, /bridge/list_board_trips(FILE.json 또는 빈 목록),
+#          /bridge/hello(epoch는 메모리: 같은 boot_id는 같은 값, 새 boot_id는 하나 큼),
+#          /bridge/report_trip(늘 APPLIED, 한 줄 로그), /bridge/report_command(늘 accepted).
+# 주의: 진짜 브리지와 같은 도메인에서 띄우지 말 것. epoch와 보고를 가로채고 /system/mode를 TEST로
+#       덮어쓴다. psycopg를 부르지 않아 venv 없이(시스템 python3)도 돈다.
 # FILE.json: [{"trip_id": "...", "items": {"mentos": 1}, "status": "RECEIVED",
 #              "submitted_at": "2026-11-28T09:00:00+00:00"}]. 없으면 빈 목록으로 답한다.
 from __future__ import annotations
@@ -12,19 +15,18 @@ import sys
 from datetime import datetime, timezone
 
 import rclpy
+from builtin_interfaces.msg import Time
 from fleet_core.common.contract import to_ros_qos
-from fleet_interfaces.msg import SystemMode
-from fleet_interfaces.srv import ListOpenTrips
+from fleet_interfaces.msg import OpenTrip, OrderItem, SystemMode
+from fleet_interfaces.srv import Hello, ListOpenTrips, ReportCommand, ReportTrip
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 
-from service_bridge.core.board_trips import BoardTrip
-from service_bridge.ros import convert
 from service_bridge.tools.common import load_default_contract
 
 
-# ---- 파일 → 목록 ----
-def load_trips(path: str) -> list[BoardTrip]:
+# ---- 파일 → 목록 (core.board_trips는 psycopg를 부르므로 OpenTrip을 직접 만든다) ----
+def load_trips(path: str) -> list[OpenTrip]:
     """파일 항목마다 trip_id · items · status · submitted_at(ISO)을 읽는다. 나머지 칸은 빈 값."""
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
@@ -33,37 +35,79 @@ def load_trips(path: str) -> list[BoardTrip]:
         at = datetime.fromisoformat(r["submitted_at"])
         if at.tzinfo is None:
             at = at.replace(tzinfo=timezone.utc)
-        trips.append(BoardTrip(
+        at = at.astimezone(timezone.utc)
+        trips.append(OpenTrip(
             trip_id=r["trip_id"], order_id=r.get("order_id", f"STUB-{i}"), trip_index=1,
-            trip_count=1, items={k: int(n) for k, n in r["items"].items()},
-            status=r.get("status", "RECEIVED"), reason="", robot_id="", placed={}, missing={},
-            submitted_at=at, report_epoch=0, report_n=0))
+            trip_count=1, items=[OrderItem(kind=k, count=int(n)) for k, n in r["items"].items()],
+            status=r.get("status", "RECEIVED"), reason="", robot_id="", placed=[], missing=[],
+            submitted_at=Time(sec=int(at.replace(microsecond=0).timestamp()),
+                              nanosec=at.microsecond * 1000),
+            report_epoch=0, report_n=0))
     return trips
+
+
+def _counts(items) -> dict[str, int]:
+    return {i.kind: i.count for i in items}
 
 
 # ---- 노드 ----
 class BoardTripsStub(Node):
-    def __init__(self, trips: list[BoardTrip], **kwargs):
+    def __init__(self, trips: list[OpenTrip], **kwargs):
         super().__init__("board_trips_stub", **kwargs)
         self._trips = trips
+        self._epoch = 0
+        self._boots: dict[str, int] = {}   # boot_id -> epoch (메모리만)
         contract = load_default_contract()
         self._mode_pub = self.create_publisher(
             SystemMode, contract.name("system_mode"), to_ros_qos(contract.qos("system_mode")))
         self._mode_pub.publish(
             SystemMode(mode=SystemMode.MODE_TEST, stamp=self.get_clock().now().to_msg()))
         self.create_service(ListOpenTrips, contract.name("list_board_trips"), self._on_list)
-        self.get_logger().info(f"list_board_trips 서버 열림: {len(trips)}건, mode TEST 발행")
+        self.create_service(Hello, contract.name("hello"), self._on_hello)
+        self.create_service(ReportTrip, contract.name("report_trip"), self._on_report_trip)
+        self.create_service(ReportCommand, contract.name("report_command"),
+                            self._on_report_command)
+        self.get_logger().info(
+            f"브리지 대역(DB 없음): list_board_trips {len(trips)}건 · hello · report_trip · "
+            "report_command 서버 열림, mode TEST 발행. 진짜 브리지와 같은 도메인 금지")
 
     def _on_list(self, request, response):
         response.accepted = True
-        response.trips = [convert.open_trip(t) for t in self._trips]
+        response.trips = list(self._trips)
         response.reason = ""
+        return response
+
+    def _on_hello(self, request, response):
+        epoch = self._boots.get(request.boot_id)
+        if epoch is None:
+            self._epoch += 1
+            epoch = self._boots[request.boot_id] = self._epoch
+        self.get_logger().info(f"hello {request.node} boot_id={request.boot_id} epoch={epoch}")
+        response.accepted = True
+        response.epoch = epoch
+        response.reason = ""
+        return response
+
+    def _on_report_trip(self, request, response):
+        self.get_logger().info(
+            f"report_trip {request.trip_id} {request.status} {request.reason!r} "
+            f"placed={_counts(request.placed)} missing={_counts(request.missing)}")
+        response.accepted = True
+        response.result = "APPLIED"
+        response.reason = ""
+        return response
+
+    def _on_report_command(self, request, response):
+        self.get_logger().info(
+            f"report_command {request.request_id} {request.command} {request.target} "
+            f"{request.result}")
+        response.accepted = True
         return response
 
 
 # ---- 실행 ----
 def main(args=None) -> int:
-    parser = argparse.ArgumentParser(description="central 시험용 가짜 브리지 목록 서버")
+    parser = argparse.ArgumentParser(description="브리지 대역(DB 없음)")
     parser.add_argument("--trips", help="목록으로 돌려줄 운반 건 JSON 파일")
     ros_args = rclpy.utilities.remove_ros_args(args if args is not None else sys.argv)
     opts = parser.parse_args(ros_args[1:])
