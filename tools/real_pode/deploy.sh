@@ -73,8 +73,8 @@ rsync -a "$tmp/$kit/" "$host:~/nav2fleet_real/"
 # ---- RL(선택): 패키지와 설정 파일을 보내고 그 패키지만 빌드한다 ----
 if [ -n "$with_rl" ]; then
   ssh "$host" "mkdir -p ~/nav2fleet_ws/src/$(dirname "$rl_yaml")"
-  rsync -a --delete "$tmp/$rl_pkg/" "$host:~/nav2fleet_ws/src/$rl_pkg/"
-  rsync -a "$tmp/$rl_yaml" "$host:~/nav2fleet_ws/src/$rl_yaml"
+  rsync -a --no-times --checksum --delete "$tmp/$rl_pkg/" "$host:~/nav2fleet_ws/src/$rl_pkg/"
+  rsync -a --no-times --checksum "$tmp/$rl_yaml" "$host:~/nav2fleet_ws/src/$rl_yaml"
   echo "RL: 로봇에서 pode_rl_controller만 빌드한다(gtest 없이, -j1)"
   ssh "$host" 'cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && MAKEFLAGS=-j1 colcon build --packages-select pode_rl_controller --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF'
   echo "RL: 시작은 로봇에서 RL_POLICY=<정책 이름> ~/nav2fleet_real/start.sh ..."

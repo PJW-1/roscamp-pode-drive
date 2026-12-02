@@ -24,7 +24,7 @@ RL_NAMES = ("FollowPathRL", "FollowPathRLAlone")
 # RL 선택 전 deploy.sh가 보내던 패키지(기본 배포 비교의 기준)
 OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
                 "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-                "pode/pode_dock", "pode/pode_plan_keep")
+                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
 
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -478,7 +478,7 @@ def test_deploy_default_touches_no_rl(tmp_path, extra):
     got = [re.sub(r"/tmp/tmp\.[A-Za-z0-9]+/", "TMP/", c) for c in calls]
     want = ["ssh pinky@robot mkdir -p ~/nav2fleet_ws/src/interfaces ~/nav2fleet_ws/src/pode "
             "~/nav2fleet_real"]
-    want += [f"rsync -a --delete TMP/{pkg}/ pinky@robot:~/nav2fleet_ws/src/{pkg}/"
+    want += [f"rsync -a --no-times --checksum --delete TMP/{pkg}/ pinky@robot:~/nav2fleet_ws/src/{pkg}/"
              for pkg in OLD_PACKAGES]
     want.append("rsync -a TMP/tools/real_pode/ pinky@robot:~/nav2fleet_real/")
     assert got == want
