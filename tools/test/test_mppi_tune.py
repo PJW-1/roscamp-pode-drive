@@ -398,12 +398,32 @@ def test_pick_load_reads_rtf_and_missed_loops(tmp_path):
     assert (got[1]["rtf"], got[1]["missed_loops"]) == (None, None)
 
 
-def test_tune_report_counts_missed_loops_from_launch_logs(tmp_path):
+def test_tune_report_counts_missed_loops_from_each_cells_own_logs(tmp_path):
     import tune_report as tr
-    log = tmp_path / "launch_1.out"
-    log.write_text("[controller_server-9] [WARN] [105.5] [pode1.controller_server]: "
-                   "Control loop missed its desired rate of 20.0000 Hz.\n"
-                   "[controller_server-9] [WARN] [300.0] [pode1.controller_server]: "
-                   "Control loop missed its desired rate of 20.0000 Hz.\n", encoding="utf-8")
-    assert tr.missed_from([str(log)]) == [105.5, 300.0]
-    assert tr.missed_from(None) is None
+    warn = "[controller_server-9] [WARN] [{}] [pode1.controller_server]: Control loop missed its desired rate\n"
+    for cell, stamps in (("A", (105.5, 300.0)), ("B", (106.0,))):
+        (tmp_path / cell / "legs").mkdir(parents=True)
+        (tmp_path / cell / "oe3").mkdir()
+        (tmp_path / cell / "oe3" / "launch_1.out").write_text("".join(warn.format(t) for t in stamps), encoding="utf-8")
+    # 같이 돈 옆 칸(B)의 경고는 A 구간에 섞이지 않는다
+    assert tr.cell_missed(tmp_path / "A" / "legs") == [105.5, 300.0]
+    assert tr.cell_missed(tmp_path / "B" / "legs") == [106.0]
+    # 로그가 없는 칸은 0으로 세지 않고 멈춘다
+    (tmp_path / "C" / "legs").mkdir(parents=True)
+    with pytest.raises(FileNotFoundError):
+        tr.cell_missed(tmp_path / "C" / "legs")
+
+
+def test_pick_loops_needs_known_rtf_and_ten_complete_runs():
+    import tune_pick as tp
+    rows = [_leg(c, leg, r, rtf=1.0, missed_loops=0) for c in (tp.RPP, "FollowPathMPPI_S_open")
+            for leg in ("to_e3", "to_oout") for r in range(10)]
+    assert tp.loops_table(rows, ["FollowPathMPPI_S_open"])[0]["ok"] is True
+    # 실시간 비를 모르는 구간이 있으면 판정하지 않는다
+    unknown = [{**r, "rtf": None} if i == 25 else r for i, r in enumerate(rows)]
+    assert tp.loops_table(unknown, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+    # 한 방향이 빠졌거나 10판이 안 되면 판정하지 않는다
+    short = [r for r in rows if not (r["controller"] != tp.RPP and r["leg"] == "to_oout")]
+    assert tp.loops_table(short, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+    few = [r for r in rows if not (r["controller"] != tp.RPP and r["repeat"] >= 5)]
+    assert tp.loops_table(few, ["FollowPathMPPI_S_open"])[0]["ok"] is None

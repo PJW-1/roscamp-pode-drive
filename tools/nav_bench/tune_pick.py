@@ -11,7 +11,8 @@
 - 기준 10절(사용자 결정): P · 최종에서 RPP 대비 2 SE 시간 규칙만 합격 조건에서 뺀다. SAME은 기준이 RPP일 때만 시간을
   참고로 돌리고, L1 대비 시간 규칙은 그대로 본다. 시간 비교에 쓸 판이 없으면 판정 불가다.
 - LOOPS는 장면마다 구간당 놓침 수(놓침 합 / 실시간 비 0.9 이상 구간 수)가 RPP보다 많지 않은지 본다. 놓침 수가 빈 줄
-  (tune_report를 --logs 없이 돌린 csv)이나 RPP 줄이 없으면 판정 불가다.
+  (tune_report를 --missed 없이 돌린 csv), 실시간 비를 모르는 줄, RPP 줄이 없거나 어느 쪽이든 그 장면 구간을 모두 가진
+  판이 10판이 안 되면 판정 불가다.
 - 같은 (장면, 구간, controller, 반복) 줄이 두 번 들어오면 멈춘다.
 """
 import csv
@@ -297,10 +298,14 @@ def parts(rows, ctls):
 def loops_table(rows, ctls, base=RPP):
     out = []
     for scen in dict.fromkeys(r["scenario"] for r in rows):
-        def cell(ctl, scen=scen):
+        names = list(dict.fromkeys(r["leg"] for r in rows if r["scenario"] == scen))
+
+        def cell(ctl, scen=scen, names=names):
             legs = [r for r in rows if r["scenario"] == scen and r["controller"] == ctl]
             fast = [r for r in legs if r.get("rtf") is not None and r["rtf"] >= RTF_MIN]
-            known = all(r.get("missed_loops") is not None for r in fast)
+            # 실시간 비나 놓침 수를 모르는 줄, 모자란 판이 있으면 판정하지 않는다
+            known = (complete(legs, names) and all(r.get("rtf") is not None for r in legs)
+                     and all(r.get("missed_loops") is not None for r in fast))
             return len(fast), sum(r["missed_loops"] for r in fast) if known else None, len(legs) - len(fast)
         bn, bm, bslow = cell(base)
         for c in ctls:
@@ -317,7 +322,7 @@ def loops(rows, ctls):
     print("|---|---|---|---|---|---|")
     g = lambda v: "-" if v is None else str(v)  # noqa: E731
     for r in loops_table(rows, ctls):
-        word = "판정 불가" if r["ok"] is None else ("O" if r["ok"] else "X")
+        word = "판정 불가(모르는 줄 또는 10판 안 됨)" if r["ok"] is None else ("O" if r["ok"] else "X")
         print(f"| {r['scenario']} | {r['controller']} | {g(r['missed'])} / {r['n']} | {g(r['base_missed'])} / {r['base_n']}"
               f" | {r['slow']} ({r['base_slow']}) | {word} |")
 
