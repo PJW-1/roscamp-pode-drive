@@ -116,4 +116,4 @@
 ## 8. 브랜치 · 파일
 
 - 브랜치 `exp/mppi-a4-diag-2026-12-03`: 기준 문서 `b5512cbc` · `67ab748b` · `66120a57` · `8e056b63` · `10180c35`(모두 칸 전) · 이번 커밋(바꾼 기록 3), 분석 스크립트 `0fdbcc75` · `a1bc0d9e` · `d81b1ecf`(Codex 검토 두 번 반영), 실물 분석 브랜치 `exp/mppi-a4-real-2026-12-03`(`9b9efc1b`)을 포함한다.
-- 분석 다시 돌리기(WSL, ROS 환경): `python3 sim/a4_analyze.py --root ~/gz_runs/n3_a4/sim --out results/2026-12-03/mppi_a4/sim`.
+- 분석 다시 돌리기(WSL, ROS 환경, 저장소 루트에서): `python3 results/2026-12-03/mppi_a4/sim/a4_analyze.py --root ~/gz_runs/n3_a4/sim --out results/2026-12-03/mppi_a4/sim`.
