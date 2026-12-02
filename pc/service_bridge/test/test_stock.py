@@ -178,7 +178,7 @@ def test_existing_ship_row_is_skipped(pool, conn, seeded):
 
 
 # ---- 그 밖의 무결성 오류 · 잠금 ----
-def test_other_integrity_error_alerts_and_keeps_the_status(pool, conn, seeded, caplog):
+def test_other_integrity_error_alerts_and_keeps_the_status(pool, conn, seeded, caplog, log_of):
     # 트리거 정책의 RAISE ... USING ERRCODE='check_violation'(제약 이름 없음)을 흉내 낸다.
     # 이름이 'tg_aa'라 원장 트리거(tg_stock_ledger_apply)보다 먼저 돈다
     p = seeded["products"]
@@ -190,7 +190,7 @@ def test_other_integrity_error_alerts_and_keeps_the_status(pool, conn, seeded, c
     conn.execute("create trigger tg_aa_test_block before insert on stock_ledger "
                   "for each row execute function fn_test_block_ship()")
     t = trip_of(seeded, conn, {"mentos": 2, "mygummy": 1})
-    with caplog.at_level(logging.ERROR, logger="service_bridge.core.stock"):
+    with log_of("service_bridge.core.stock", logging.ERROR):
         assert ship(pool, t, "SHIPPED", {"mentos": 2, "mygummy": 1}) == APPLIED
     errs = [r.getMessage() for r in caplog.records
             if r.name == "service_bridge.core.stock" and r.levelno == logging.ERROR]

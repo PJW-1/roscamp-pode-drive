@@ -1,4 +1,6 @@
 """브리지 시험 틀: 틀 DB를 한 번 만들고 시험마다 새 DB를 복사한다 (design/db 시험과 같은 방식)."""
+import contextlib
+import logging
 import os
 import pathlib
 import sys
@@ -68,3 +70,27 @@ def conn(test_db):
 def seeded(conn):
     """USER 계정 하나와 시험 상품 다섯 개(재고 20, seed.PRODUCTS). setup_db와 같은 seed."""
     return seed(conn)
+
+
+@pytest.fixture
+def log_of(caplog):
+    """로거 하나의 기록을 환경과 상관없이 한 번씩 caplog에 모은다.
+
+    ROS를 불러온 환경에서는 service_bridge 로거의 propagate가 꺼져 caplog가 기록을 못 받고,
+    아닌 환경에서 핸들러를 로거에 직접 달면 위로도 전해져 같은 기록이 두 번 잡힌다.
+    그래서 잡는 동안만 핸들러를 직접 달고 propagate를 끈다.
+    """
+    @contextlib.contextmanager
+    def capture(name: str, level: int):
+        log = logging.getLogger(name)
+        old_propagate, old_level = log.propagate, log.level
+        log.addHandler(caplog.handler)
+        log.propagate = False
+        log.setLevel(level)
+        try:
+            yield caplog
+        finally:
+            log.removeHandler(caplog.handler)
+            log.propagate = old_propagate
+            log.setLevel(old_level)
+    return capture
