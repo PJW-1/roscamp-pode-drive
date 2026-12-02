@@ -20,7 +20,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from fleet_core.common.commands import CANCELED, ReportOrderCmd
+from fleet_core.common.commands import CANCELED, HELD, ReportOrderCmd
 
 from fleet_manager.goal_tracker import _factor
 
@@ -181,12 +181,15 @@ class ReportQueue:
             return cmd
         self._n += 1
         if isinstance(cmd, ReportOrderCmd):
-            # ReportTrip 철자로: CANCELED → CANCELLED + 사유 NOTHING_TO_FILL (취소는 hold_reason이 비어 옴).
-            # 그 밖의 상태는 hold_reason을 그대로 사유로 씀
+            # ReportTrip 철자로 (adapters.trip_status와 같은 규칙, 설계 5.3):
+            # CANCELED → CANCELLED + (end_reason 또는 NOTHING_TO_FILL), HELD → hold_reason,
+            # 그 밖의 끝 상태(SHIPPED · PARTIAL)는 end_reason을 사유로 씀
             if cmd.status == CANCELED:
-                status, reason = _CANCELLED, NOTHING_TO_FILL
-            else:
+                status, reason = _CANCELLED, cmd.end_reason or NOTHING_TO_FILL
+            elif cmd.status == HELD:
                 status, reason = cmd.status, cmd.hold_reason
+            else:
+                status, reason = cmd.status, cmd.end_reason
             return TripReport(cmd.order_id, cmd.robot, status, reason,
                               dict(cmd.placed), dict(cmd.missing), self._epoch, self._n, now)
         return TripReport(cmd.trip_id, cmd.robot, cmd.status, cmd.reason,

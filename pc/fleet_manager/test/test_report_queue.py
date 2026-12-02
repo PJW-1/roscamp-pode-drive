@@ -4,6 +4,7 @@ from fleet_core.common.commands import (
     CANCELED,
     HELD,
     HOLD_ROBOT_FAULT,
+    PARTIAL,
     SHIPPED,
     ReportOrderCmd,
     ReportTripCmd,
@@ -130,11 +131,16 @@ def test_final_report_goes_to_central_only_after_the_bridge_accepts():
     assert o.kind == ORDER and o.payload.status == SHIPPED
 
 
-@pytest.mark.parametrize("status, hold, trip_status, reason", [
-    (CANCELED, "", "CANCELLED", "NOTHING_TO_FILL"), (HELD, HOLD_ROBOT_FAULT, HELD, HOLD_ROBOT_FAULT)])
-def test_order_status_is_spelled_for_the_bridge(status, hold, trip_status, reason):
+@pytest.mark.parametrize("status, hold, end, trip_status, reason", [
+    (CANCELED, "", "", "CANCELLED", "NOTHING_TO_FILL"),
+    (CANCELED, "", "OPERATOR_ABORT", "CANCELLED", "OPERATOR_ABORT"),
+    (PARTIAL, "", "OPERATOR_ABORT", "PARTIAL", "OPERATOR_ABORT"),
+    (PARTIAL, "", "", "PARTIAL", ""),
+    (SHIPPED, "", "", "SHIPPED", ""),
+    (HELD, HOLD_ROBOT_FAULT, "", HELD, HOLD_ROBOT_FAULT)])
+def test_order_status_is_spelled_for_the_bridge(status, hold, end, trip_status, reason):
     q = ready_queue()
-    cmd = ReportOrderCmd("T-1", "pode1", status, {}, {"A": 1}, "detail", hold)
+    cmd = ReportOrderCmd("T-1", "pode1", status, {}, {"A": 1}, "detail", hold, end)
     q.add(cmd)
     [t] = q.due(1.0, READY)
     assert (t.payload.status, t.payload.reason) == (trip_status, reason)
