@@ -94,6 +94,22 @@ def test_a_follow_path_leg_is_measured_along_the_edge_polyline():
     assert leg.eta_s == pytest.approx(leg.path_m / eta_speed(w.params, FOLLOW_PATH))
 
 
+def test_a_follow_path_leg_of_two_edges_is_measured_from_the_edge_the_robot_is_on():
+    # route.done은 조각이 끝나야 넘어가므로 둘째 edge 위에 있어도 첫 edge 번호다
+    w = _aisle_meeting()
+    m = w.t._robots["pode1"]
+    first, second = m.route.edges[2], m.route.edges[3]
+    assert first.mode == second.mode == FOLLOW_PATH
+    m.move_order.cuts = [(SEQ, 0, 2), (SEQ + 1, 2, 4)]
+    m.route.done, m.move_order.done_seq, m.route.granted, m.move_order.given = 2, SEQ, 4, 2
+    here = second.points[2]
+    m.x, m.y = here
+    leg = _leg(w)
+    assert (leg.seq, leg.source) == (SEQ + 1, "edge")
+    assert leg.path_m == pytest.approx(_length(second.points[2:]))
+    assert leg.straight_m == pytest.approx(math.dist(here, second.points[-1]))
+
+
 def test_robots_without_a_running_order_leg_and_cleaners_are_not_listed():
     w = _aisle_meeting()
     assert _leg(w, CLEANER_NAME) is None
