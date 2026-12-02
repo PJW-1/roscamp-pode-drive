@@ -216,7 +216,7 @@ def test_a_failed_try_for_waiting_transports_waits_clean_retry_s(monkeypatch):
     asked = []
     monkeypatch.setattr(t, "_clean_yield_leg", lambda m, other: asked.append((w.now, other.name)))
     monkeypatch.setattr(t, "_clean_ready", lambda *args: None)
-    band_try = job.yield_try_at
+    band_try = job.yield_try_at = w.now + 100.0
     start = w.now
     while w.now < start + t.params.clean_retry_s + 1.0:
         t.grants.note_waiting("pode1", ("O_IN",))
@@ -225,7 +225,7 @@ def test_a_failed_try_for_waiting_transports_waits_clean_retry_s(monkeypatch):
     first = asked[0][0]
     assert [name for at, name in asked if at == first] == ["pode1", "pode2"]
     later = sorted({at for at, _ in asked if at > first})
-    assert later and later[0] - first >= t.params.clean_retry_s - 1e-6
+    assert later and abs(later[0] - first - t.params.clean_retry_s) <= 0.1 + 1e-6  # 걸음 0.1 s
     assert [name for at, name in asked if at == later[0]] == ["pode1", "pode2"]
     assert job.yield_try_at == band_try
 
