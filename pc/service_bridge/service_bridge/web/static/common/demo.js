@@ -1,4 +1,4 @@
-// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · reloadSnapshot · close) ----
+// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · getCommand · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
 const realClock = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now() };
@@ -45,6 +45,15 @@ export function createDemo({ view, scene }, clock = realClock) {
       const okBody = body && Number.isInteger(body.account_id) && Array.isArray(body.items) && body.items.length > 0;
       if (!okBody) return { status: 400, body: { code: "BAD_REQUEST", message: "요청 본문이 올바르지 않습니다.", detail: null }, headers: { get: () => null } };
       return def.placeOrder(ctx, body, key);
+    },
+    // 관리 명령: 장면에 맡김. 장면에 없으면 404 UNKNOWN_COMMAND
+    async postCommand(command, body, key) {
+      if (!def.postCommand) return { status: 404, body: { code: "UNKNOWN_COMMAND", message: "열지 않은 명령", detail: null } };
+      return def.postCommand(ctx, command, body, key);
+    },
+    async getCommand(requestId) {
+      if (!def.getCommand) return { status: 404, body: { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null } };
+      return def.getCommand(ctx, requestId);
     },
     async reloadSnapshot() { if (!closed) deliver(snapshot()); },
     close() { closed = true; },

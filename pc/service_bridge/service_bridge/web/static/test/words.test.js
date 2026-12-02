@@ -2,7 +2,7 @@
 import { test, eq, ok } from "./harness.js";
 import {
   PROGRESS_STEPS, progressIndex, adminColumn, adminStatusText,
-  robotWord, productName, rejectMessage, modeText, centralText,
+  robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
 } from "../common/words.js";
 
 test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
@@ -38,4 +38,12 @@ test("words: 고객 말에 내부 말 없음", () => {
 test("words: fault가 없으면 정상으로 본다", () => {
   eq(robotWord({fsm_state: "IDLE"}), {text: "대기", tone: "ok"});
   eq(robotWord({fsm_state: "IDLE", fault: null}), {text: "대기", tone: "ok"});
+});
+
+test("words: 명령 거절 사유 말", () => {
+  eq(commandRejectText(""), "fleet 연결 안 됨");
+  eq(commandRejectText("ORDER_STATE"), "상태가 맞지 않음(ORDER_STATE)");
+  eq(commandRejectText("WHATEVER"), "WHATEVER");
+  eq(commandText({ phase: "error", reason: "BUSY" }), "보내지 못함: BUSY");
+  eq(commandText({ phase: "accepted" }), "fleet이 받음 · 결과 기다림");
 });
