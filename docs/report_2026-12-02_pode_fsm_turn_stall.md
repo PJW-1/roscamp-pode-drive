@@ -111,7 +111,7 @@ MPPI를 nav_goal 다리에 쓰면 RotationShim 회전은 nav_goal 감시를 받�
 | `test_the_long_blocked_clock_ignores_turns_so_the_fleet_stall_watch_stays_later` | 양보를 못 하는 자리(`local_yield` 끔)에서 3 s 섰다가 3 s 돌아도 BLOCKED는 마지막 이동 뒤 10 s(예전과 같음, 관제 12 s 전) |
 | `test_the_first_wait_comes_within_six_seconds_of_the_last_move` | 천천히 도는 한쪽 회전에서도 첫 대기는 이동 뒤 6 s 안 |
 
-예전 규칙을 확인하던 시험 넷은 `nav_turn_one_way=False`로 고정했다(`test_yield_nav.py` 3개, `test_nav_goal.py` 1개).
+예전 규칙을 확인하던 `test_yield_nav.py` 시험 셋은 `nav_turn_one_way=False`로 고정했다. `test_nav_goal.py`의 `test_turning_in_place_is_not_progress`(교착 처리를 끄면 긴 BLOCKED 시계는 회전을 세지 않음)는 두 규칙 모두로 돌린다.
 
 결과(`~/gg_build/fsm-turn` 빌드, ROS 시험은 `ROS_DOMAIN_ID=77`, `LOCALHOST`, 파일 하나씩):
 
@@ -215,7 +215,7 @@ on은 main보다 0.2~0.7 µs 더 걸린다. off의 흔들림(5.14~5.73 µs)과 �
 |---|---|
 | `pode_fsm/` 소스 전체 | 팀 dev는 pode-drive main `5191b286`의 pode_fsm과 같다. 이 브랜치가 바꾼 소스 6개(`params.py`, `params_ros.py`, `nav_goal.py`, `yield_nav.py`, `recovery.py`, `core.py`)는 팀 dev에 없다 |
 | `test/test_turn_stall.py` | 새 파일, 팀 dev에 없음 |
-| `test/test_yield_nav.py`, `test/test_nav_goal.py` | 예전 규칙 시험 넷을 `nav_turn_one_way=False`로 고정한 것이 팀 dev에 없음. 소스만 옮기고 이 둘을 옮기지 않으면 그 넷이 실패한다 |
+| `test/test_yield_nav.py`, `test/test_nav_goal.py` | 예전 규칙 시험 셋을 `nav_turn_one_way=False`로 고정한 것과, 긴 BLOCKED 시계 시험을 두 규칙으로 돌리게 한 것이 팀 dev에 없음. 소스만 옮기고 `test_yield_nav.py`를 옮기지 않으면 그 셋이 실패한다 |
 | `test/conftest.py` | 이번 변경과 상관없이 원래 다름. 팀 판은 `ROS_DISCOVERY_SERVER`가 있으면 ROS 시험을 건너뛴다(IR-81 · IR-82) |
 | `test/test_admin.py` | 이번 변경과 상관없이 원래 다름. 팀 판이 `last_request_id`를 더 확인한다 |
 | `test/test_ros_fsm.py` | 이번 변경과 상관없이 원래 다름. 팀 판에 `set_mode` ROS 시험(contract 이름)이 하나 더 있다 |
