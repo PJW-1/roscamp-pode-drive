@@ -1,0 +1,300 @@
+"""쓰기 스레드: 대기열(RowBuffer)에서 묶음으로 꺼내 topic_log에 쓴다.
+
+- ROS 콜백과는 RowBuffer로만 만난다(IR-31). 이 스레드가 DB를 기다려도 콜백은 막히지 않는다.
+- DB가 끊기면 꺼낸 묶음을 들고 다시 붙기를 기다린다. 붙으면 그 묶음부터 쓰고 GAP 한 줄을 남긴다.
+- 값 문제로 묶음이 실패하면 한 줄씩 다시 넣고, 실패한 줄은 버리며 BAD_ROW를 남긴다.
+- log_writer는 INSERT만 할 수 있으므로 RETURNING이나 되읽기를 하지 않는다.
+- 어떤 예외도 프로세스를 죽이지 않는다.
+"""
+import datetime as dt
+import logging
+import threading
+import time
+import uuid
+
+import psycopg
+from psycopg.conninfo import conninfo_to_dict
+from psycopg.types.json import Jsonb
+
+from .buffer import Row, RowBuffer
+
+FLUSH_S = 0.5
+BATCH = 500
+RETRY_S = (1.0, 2.0, 5.0)  # 다시 붙기 간격(마지막 값 반복)
+DROP_EVERY_S = 10.0
+ERROR_TEXT_MAX = 200
+
+_EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+
+_INSERT_TOPIC = (
+    "INSERT INTO topic_log (ts, ts_source, recv_ts, topic, key, type, system_mode, run_id, data) "
+    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+)
+_INSERT_RECORDER = (
+    "INSERT INTO recorder_log (run_id, kind, since, until, dropped, detail) "
+    "VALUES (%s, %s, %s, %s, %s, %s)"
+)
+
+
+def ns_to_dt(ns: int) -> dt.datetime:
+    """ns → UTC datetime(마이크로초까지, 그 아래는 버림)."""
+    return _EPOCH + dt.timedelta(microseconds=ns // 1000)
+
+
+def _now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def _add_counts(acc: dict[str, int], more: dict[str, int]) -> None:
+    for k, v in more.items():
+        acc[k] = acc.get(k, 0) + v
+
+
+class _Lost(Exception):
+    """연결이 끊겼다(다시 붙어야 함)."""
+
+
+class LogWriter(threading.Thread):
+    def __init__(self, dsn: str, buffer: RowBuffer, run_id: uuid.UUID, *, config_summary: dict,
+                 flush_s: float = FLUSH_S, batch: int = BATCH, retry_s=RETRY_S,
+                 log=logging.getLogger("log_recorder")):
+        super().__init__(name="log_writer", daemon=True)
+        self._dsn = dsn
+        self._buf = buffer
+        self.run_id = run_id
+        self._summary = config_summary
+        self._flush_s = flush_s
+        self._batch = batch
+        self._retry_s = tuple(retry_s) or RETRY_S
+        self._log = log
+
+        self._stop_ev = threading.Event()
+        self._stop_deadline = float("inf")
+        self._conn: psycopg.Connection | None = None
+        self._started_at: dt.datetime | None = None
+        self._start_written = False
+        self._held: list[Row] = []          # 끊김 때문에 아직 못 쓴 묶음
+        self._gap_since: dt.datetime | None = None
+        self._gap_dropped: dict[str, int] = {}
+        self._gap_merged: dict[str, int] = {}
+        self._drop_acc: dict[str, int] = {}
+        self._drop_since: dt.datetime | None = None
+        self._last_drop_mono = float("-inf")
+        self._retry_i = 0
+
+    # ── 밖에서 부르는 것 ──────────────────────────────────────────
+    @property
+    def connected(self) -> bool:
+        c = self._conn
+        return c is not None and not c.closed and not c.broken
+
+    def stop(self, timeout_s: float = 2.0) -> None:
+        """남은 줄을 쓰고 STOP 한 줄을 남긴다. 시간을 넘기면 기다리지 않고 돌아온다."""
+        self._stop_deadline = time.monotonic() + timeout_s
+        self._stop_ev.set()
+        self._buf.wake()
+        if self.is_alive():
+            self.join(timeout_s)
+
+    # ── 스레드 본체 ──────────────────────────────────────────────
+    def run(self) -> None:
+        self._started_at = _now()
+        try:
+            while not self._stop_ev.is_set():
+                try:
+                    if not self.connected:
+                        if not self._connect():
+                            self._stop_ev.wait(self._next_retry())
+                            continue
+                    self._cycle()
+                except _Lost:
+                    self._mark_lost()
+                except Exception:  # 무엇이든 스레드를 죽이지 않는다
+                    self._log.exception("로그 쓰기 중 예상 밖 오류, 연결을 다시 엽니다")
+                    self._mark_lost()
+            self._finish()
+        except Exception:
+            self._log.exception("로그 쓰기 스레드 마무리 중 오류")
+        finally:
+            self._close()
+
+    def _cycle(self) -> None:
+        if self._held:
+            self._write_rows(self._held)
+        self._buf.wait(self._flush_s, self._batch)
+        if self._stop_ev.is_set():
+            return
+        rows = self._buf.take(self._batch)
+        if rows:
+            self._write_rows(rows)
+        self._handle_counts()
+
+    def _finish(self) -> None:
+        """멈출 때: 붙어 있으면 남은 줄을 시간 안에서 쓰고 STOP을 남긴다."""
+        if not self.connected:
+            if self._buf.pending() or self._held:
+                self._log.warning("로그 DB에 닿지 않아 남은 %d줄을 쓰지 못하고 멈춥니다",
+                                  self._buf.pending() + len(self._held))
+            return
+        try:
+            if self._held:
+                self._write_rows(self._held)
+            while time.monotonic() < self._stop_deadline:
+                rows = self._buf.take(self._batch)
+                if not rows:
+                    break
+                self._write_rows(rows)
+            self._handle_counts(force=True)
+            left = self._buf.pending()
+            self._insert_recorder("STOP", since=self._started_at, until=_now(),
+                                  detail={"left": left})
+        except _Lost:
+            self._log.warning("멈추는 중 로그 DB 연결이 끊겨 남은 줄과 STOP을 쓰지 못했습니다")
+
+    # ── 연결 ────────────────────────────────────────────────────
+    def _connect(self) -> bool:
+        opts = conninfo_to_dict(self._dsn).get("options") or ""
+        opts = f"{opts} -c statement_timeout=5000".strip()
+        try:
+            self._conn = psycopg.connect(self._dsn, connect_timeout=2, autocommit=False,
+                                         options=opts)
+        except Exception as e:
+            self._conn = None
+            if self._gap_since is None:
+                self._gap_since = self._started_at if not self._start_written else _now()
+                self._log.warning("로그 DB에 붙지 못했습니다(다시 시도합니다): %s",
+                                  str(e).strip()[:ERROR_TEXT_MAX])
+            return False
+        self._retry_i = 0
+        try:
+            self._on_connected()
+        except _Lost:
+            self._mark_lost()
+            return False
+        return True
+
+    def _on_connected(self) -> None:
+        """붙은 직후: (처음이면) START → 들고 있던 묶음 → (끊겼었다면) GAP."""
+        if not self._start_written:
+            self._insert_recorder("START", detail=self._summary)
+            self._start_written = True
+        if self._held:
+            self._write_rows(self._held)
+        if self._gap_since is not None:
+            until = _now()
+            dropped, merged = self._buf.take_counts()
+            _add_counts(self._gap_dropped, dropped)
+            _add_counts(self._gap_dropped, self._drop_acc)
+            _add_counts(self._gap_merged, merged)
+            total = sum(self._gap_dropped.values())
+            self._insert_recorder(
+                "GAP", since=self._gap_since, until=until, dropped=total,
+                detail={"dropped": self._gap_dropped, "merged": self._gap_merged})
+            self._log.info("로그 DB에 다시 붙었습니다(끊긴 동안 버린 줄 %d)", total)
+            self._gap_since = None
+            self._gap_dropped, self._gap_merged = {}, {}
+            self._drop_acc, self._drop_since = {}, None
+
+    def _mark_lost(self) -> None:
+        if self._gap_since is None:
+            self._gap_since = _now()
+            self._log.warning("로그 DB 연결이 끊겼습니다(다시 붙을 때까지 들고 있습니다)")
+        self._close()
+
+    def _close(self) -> None:
+        c, self._conn = self._conn, None
+        if c is not None:
+            try:
+                c.close()
+            except Exception:
+                pass
+
+    def _next_retry(self) -> float:
+        s = self._retry_s[min(self._retry_i, len(self._retry_s) - 1)]
+        self._retry_i += 1
+        return s
+
+    def _is_lost(self, e: BaseException) -> bool:
+        if isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError)):
+            return True
+        c = self._conn
+        return c is None or c.closed or c.broken
+
+    def _rollback(self) -> None:
+        try:
+            self._conn.rollback()
+        except Exception as e:
+            raise _Lost() from e
+
+    # ── 쓰기 ────────────────────────────────────────────────────
+    def _params(self, r: Row) -> tuple:
+        return (ns_to_dt(r.ts_ns), r.ts_source, ns_to_dt(r.recv_ns), r.topic, r.key, r.type,
+                r.system_mode, self.run_id, Jsonb(r.data))
+
+    def _write_rows(self, rows: list[Row]) -> None:
+        """묶음을 쓴다. 끊기면 _Lost를 내고 못 쓴 줄은 self._held에 남는다."""
+        self._held = rows
+        try:
+            with self._conn.cursor() as cur:
+                cur.executemany(_INSERT_TOPIC, [self._params(r) for r in rows])
+            self._conn.commit()
+            self._held = []
+            return
+        except Exception as e:
+            if self._is_lost(e):
+                raise _Lost() from e
+        # 값 문제: 묶음을 되돌리고 한 줄씩 다시 넣는다(한 번만)
+        self._rollback()
+        rest = list(rows)
+        while rest:
+            r = rest[0]
+            try:
+                self._conn.execute(_INSERT_TOPIC, self._params(r))
+                self._conn.commit()
+            except Exception as e:
+                if self._is_lost(e):
+                    self._held = rest
+                    raise _Lost() from e
+                self._rollback()
+                self._bad_row(r, e)
+            rest.pop(0)
+            self._held = rest
+        self._held = []
+
+    def _bad_row(self, r: Row, e: BaseException) -> None:
+        msg = str(e).strip()[:ERROR_TEXT_MAX]
+        self._log.warning("로그 한 줄을 버립니다(%s): %s", r.topic, msg)
+        self._insert_recorder("BAD_ROW", detail={"topic": r.topic, "error": msg})
+
+    def _insert_recorder(self, kind: str, *, since=None, until=None, dropped: int = 0,
+                         detail=None) -> None:
+        try:
+            self._conn.execute(_INSERT_RECORDER, (
+                self.run_id, kind, since, until, dropped,
+                Jsonb(detail) if detail is not None else None))
+            self._conn.commit()
+        except Exception as e:
+            if self._is_lost(e):
+                raise _Lost() from e
+            # 기록 줄은 놓쳐도 되돌아가며 다시 시도하지 않는다(끝없는 반복 막기)
+            self._rollback()
+            self._log.error("recorder_log %s 기록 실패: %s", kind, str(e).strip()[:ERROR_TEXT_MAX])
+
+    def _handle_counts(self, force: bool = False) -> None:
+        """붙어 있는 동안 버린 수: 10초에 한 번 DROP 한 줄 + WARN. 합친 수는 버린다."""
+        dropped, _merged = self._buf.take_counts()
+        if dropped:
+            if self._drop_since is None:
+                self._drop_since = _now()
+            _add_counts(self._drop_acc, dropped)
+        if not self._drop_acc:
+            return
+        mono = time.monotonic()
+        if not force and mono - self._last_drop_mono < DROP_EVERY_S:
+            return
+        total = sum(self._drop_acc.values())
+        self._log.warning("로그 대기열이 넘쳐 %d줄을 버렸습니다: %s", total, self._drop_acc)
+        self._insert_recorder("DROP", since=self._drop_since, until=_now(), dropped=total,
+                              detail={"dropped": self._drop_acc})
+        self._last_drop_mono = mono
+        self._drop_acc, self._drop_since = {}, None
