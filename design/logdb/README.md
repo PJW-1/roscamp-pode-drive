@@ -20,7 +20,7 @@ export IPONIC_LOGDB_DSN=service=ifp_log IFP_LOGDB_ADMIN_DSN=service=ifp_log_admi
 docker compose -f design/logdb/compose.yaml down   # 끄기: 기록은 남음
 ```
 
-`~/.pg_service.conf`의 `[ifp_log]` · `[ifp_log_reader]` · `[ifp_log_admin]`으로 접속합니다. 비밀번호는 `~/.pgpass`에만 있고 소스 · SQL에는 없습니다.
+`~/.pg_service.conf`의 `[ifp_log]` · `[ifp_log_reader]` · `[ifp_log_admin]`으로 접속합니다. 비밀번호는 `design/logdb/secrets/*_password`(폴더 700, 파일 644, git 제외)와 `~/.pgpass`에만 있고 소스 · SQL에는 없습니다.
 
 ## 경고: 기록을 모두 지우는 명령
 
@@ -28,11 +28,19 @@ docker compose -f design/logdb/compose.yaml down   # 끄기: 기록은 남음
 
 ## 비밀번호 바꾸기
 
-초기화 스크립트(`initdb/20_passwords.sh`)는 볼륨이 빌 때만 돕니다. 그래서 이미 쓰는 DB는 다음 순서로 바꿉니다.
+초기화 스크립트(`initdb/20_passwords.sh`)는 볼륨이 빌 때만 돌므로, 이미 쓰는 DB는 아래 순서로 바꿉니다. 새 값은 **영숫자 32자**여야 합니다(`setup_logdb_secrets.sh`가 다른 형식을 거부함). 아래는 `log_writer` 기준이며 `log_reader` · `postgres`도 같습니다.
 
-1. 관리자로 `ALTER ROLE log_writer PASSWORD '새 값'`을 직접 실행합니다(예: `psql service=ifp_log_admin`).
-2. `design/logdb/secrets/log_writer_password`와 `~/.pgpass`의 `127.0.0.1:55433:*:log_writer:` 줄을 같은 값으로 고칩니다.
-3. `log_reader` · `postgres`도 같은 방식입니다(`postgres`는 `ALTER ROLE postgres`).
+1. 새 값을 만듭니다: `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32`
+2. `design/logdb/secrets/log_writer_password`(줄바꿈 없이)와 `~/.pgpass`의 `127.0.0.1:55433:*:log_writer:` 줄을 같은 값으로 고칩니다.
+3. DB 안의 값을 바꿉니다. 호스트에 psql이 없어도 되는 방법:
+   ```bash
+   docker compose -f design/logdb/compose.yaml exec db psql -U postgres -d ifp_log
+   ifp_log=# \password log_writer      -- 새 값을 두 번 입력(셸 기록 · 서버 로그에 값이 남지 않음)
+   ```
+   호스트에 psql이 있으면 `psql service=ifp_log_admin -d ifp_log`로 접속해 같은 `\password`를 써도 됩니다.
+4. `log_writer`를 바꿨다면 **기록 노드를 다시 시작**합니다(연결이 이미 열려 있어도 다음 재접속부터 새 값이 필요함).
+
+`postgres`를 바꾸면 컨테이너 안의 `POSTGRES_PASSWORD_FILE`은 처음 초기화 때만 쓰이므로 위 1~3으로 충분합니다.
 
 ## 시험
 

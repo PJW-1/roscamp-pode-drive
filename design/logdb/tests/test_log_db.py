@@ -1,9 +1,13 @@
 """로그 DB 스키마 · 권한 시험."""
+import pathlib
 import uuid
 
 import psycopg
 import pytest
 from psycopg import errors
+
+
+SQL_FILE = pathlib.Path(__file__).resolve().parents[1] / "log_db.sql"
 
 
 def q(dsn, sql, params=None):
@@ -65,6 +69,5 @@ def test_checks_reject_bad_values(log_db):
 
 
 def test_sql_is_rerunnable(log_db):
-    from conftest import SQL_FILE
     with psycopg.connect(log_db, autocommit=True) as c:
         c.execute(SQL_FILE.read_text(encoding="utf-8"))
