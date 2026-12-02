@@ -237,6 +237,30 @@ def test_resume_after_a_restart_asks_for_the_rest():
     assert cmds(jobs.take_output(), "FillCmd")[0].items == {"B": 2}
 
 
+def test_resume_after_a_restart_into_paused_lifts_the_pause_in_one_go():
+    jobs, _, goal = filling()
+    jobs.on_fill_feedback(goal.goal_id, "arm_left", "PLACING", 2)
+    jobs.take_output()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b2", True)
+    assert blocks(jobs.take_output()) == [("WORK", True)]
+    assert jobs.on_resume_arm("arm_left") == (RESUME_SET_PAUSE_OFF, "")
+    assert ArmFillResumed("r1") in jobs.take_output()
+    jobs.on_arm_state("arm_left", "IDLE", "", False, "b2", True)
+    assert blocks(jobs.take_output()) == [("WORK", False)]
+    jobs.on_command(ArmFillCmd("r1", "WORK", "O-004", {"B": 2}))
+    assert cmds(jobs.take_output(), "FillCmd")[0].items == {"B": 2}
+
+
+def test_resume_after_a_restart_does_not_count_a_lost_paused_arm():
+    jobs, _, goal = filling()
+    jobs.on_fill_feedback(goal.goal_id, "arm_left", "PLACING", 2)
+    jobs.take_output()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b2", True)
+    jobs.on_arm_state_lost("arm_left")
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_left") == (RESUME_REFILL, "")
+
+
 def test_no_new_goal_goes_out_before_resume():
     jobs, _, _, _ = restarted()
     jobs.on_command(ArmFillCmd("r1", "WORK", "O-004", {"B": 2}))
