@@ -810,6 +810,18 @@ def test_an_operator_abort_after_the_timeout_leaves_the_order_as_before():
     assert core.orders._remaining_of(b.items, b.placed) == {"A": 1}
 
 
+def test_a_swap_fault_after_an_operator_abort_keeps_the_abort_marker():
+    """강제 종료 결과 뒤 출고대 교환이 실패해 SWAP ArmFault가 오면, 강제 종료 표시와 못 담음 값을
+    되돌리지 않는지 지킨다(되돌리는 것은 늦은 결과 바로 뒤의 FILL 고장뿐, 설계 5.1)."""
+    core, fill = aborted_fill()
+    core.on_fill_result(fill.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT", {"A": 1}, {})
+    core.take_output()
+    b = core.orders._robots["r1"].order
+    assert b.aborted is True and b.missing == {"A": 1}
+    core.orders.on_arm_report(ArmFault("r1", "swap", "outbound", "boom"))
+    assert b.aborted is True and b.missing == {"A": 1}
+
+
 def test_other_fill_failures_are_unchanged():
     """강제 종료가 아닌 실패 이유(PICK_FAILED)는 전과 같이 ArmFailedCmd를 내고 끝 보고는 없는지 지킨다."""
     o = bound(make())

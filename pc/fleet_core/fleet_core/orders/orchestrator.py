@@ -357,9 +357,10 @@ class OrderOrchestrator:
                 for item, n in b.progress.items():
                     b.placed[item] = b.placed.get(item, 0) + n
                 b.progress = {}
-                if b.aborted:
-                    # 강제 종료 결과 바로 뒤의 ArmFault(시간 초과 뒤 늦은 결과)는 강제 종료가 아니라
-                    # 보류로 처리한다: 표시와 missing을 되돌린다.
+                if b.aborted and report.kind == FILL:
+                    # 강제 종료 결과 바로 뒤의 FILL ArmFault(시간 초과 뒤 늦은 결과)는 강제 종료가
+                    # 아니라 보류로 처리한다: 표시와 missing을 되돌린다. 출고대 교환(SWAP)의 고장은
+                    # 강제 종료 뒤의 일이라 되돌리지 않는다.
                     b.aborted = False
                     b.missing = b.missing_before_abort or {}
                     b.missing_before_abort = None
