@@ -1,0 +1,20 @@
+{
+ "bag": "1202_rl_b",
+ "topics": [
+  "/pode2/cmd_vel",
+  "/pode2/odom",
+  "/pode2/plan_kept",
+  "/pode2/tf"
+ ],
+ "cells": {
+  "all": {
+   "straight_s": 0.05,
+   "cmd": {
+    "n": 1
+   },
+   "odom": {
+    "n": 1
+   }
+  }
+ }
+}
