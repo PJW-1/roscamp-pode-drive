@@ -38,11 +38,13 @@ class PlanSend:
 
 # ---- 길 줄이기: 양 끝과 꺾인 점만 남긴다(Ramer-Douglas-Peucker) ----
 def _off(p: Point, a: Point, b: Point) -> float:
+    # 선분까지의 거리: 같은 선 위로 나갔다 돌아오는 구간도 남는다
     dx, dy = b[0] - a[0], b[1] - a[1]
-    n = math.hypot(dx, dy)
-    if n == 0.0:
+    span = dx * dx + dy * dy
+    if span == 0.0:
         return math.dist(p, a)
-    return abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / n
+    k = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / span))
+    return math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy)
 
 
 def _rdp(points: list[Point], tol: float) -> list[Point]:
@@ -97,6 +99,15 @@ class PlanReport:
             return []
         out = [PlanSend(self._seg[0], self._seg[1], ())]
         self._seg, self._sent = None, None
+        return out
+
+    def on_tick(self, segment: Segment | None, now: float) -> list[PlanSend]:
+        """주기마다: 구간이 끝났으면 빈 보고, 새 길이 오지 않아도 다시 알릴 때가 되면 마지막 길."""
+        out = self.on_segment(segment)
+        if (self._seg is not None and segment == self._seg
+                and 0.0 < self.p.refresh_s <= now - self._at):
+            self._at = now
+            out.append(PlanSend(segment[0], segment[1], tuple(self._sent.points)))
         return out
 
     def on_path(self, segment: Segment | None, points: Sequence[Point], now: float,

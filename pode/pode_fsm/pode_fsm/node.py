@@ -340,12 +340,18 @@ class PodeFsmNode(Node):
     def _on_plan(self, msg: Path) -> None:
         if msg.header.frame_id and msg.header.frame_id != self._map_frame:
             return
+        with self._lock:
+            segment = self._fsm.nav_goal_segment()
+        if segment is None:
+            return
         p = self._plan.p
         points = reduce_path([(s.pose.position.x, s.pose.position.y) for s in msg.poses],
                              p.tolerance_m, p.max_points)
         with self._lock:
-            self._send_plans(self._plan.on_path(self._fsm.nav_goal_segment(), points,
-                                                time.monotonic(), self._fsm.nav_goal_target()))
+            # 줄이는 사이 구간이 바뀌었으면 앞 구간의 길이다
+            if self._fsm.nav_goal_segment() == segment:
+                self._send_plans(self._plan.on_path(segment, points, time.monotonic(),
+                                                    self._fsm.nav_goal_target()))
 
     def _send_plans(self, sends) -> None:
         for s in sends:
@@ -588,8 +594,9 @@ class PodeFsmNode(Node):
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
                 self._step_no_motion(now)
             if self._plan is not None:
-                # nav_goal 구간이 끝났거나 바뀌면 빈 길을 한 번 알린다
-                self._send_plans(self._plan.on_segment(self._fsm.nav_goal_segment()))
+                # nav_goal 구간이 끝났거나 바뀌면 빈 길을 한 번, 길이 그대로면 간격마다 다시 알린다
+                self._send_plans(self._plan.on_tick(self._fsm.nav_goal_segment(),
+                                                    time.monotonic()))
             self._log_state()
 
     # ---- 복구 상태 변화 로그 ----

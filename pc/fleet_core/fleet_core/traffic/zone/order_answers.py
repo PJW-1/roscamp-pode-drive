@@ -54,7 +54,8 @@ class OrderAnswers:
         if len(points) >= 2:
             m.plan = MovePlan(order_id, seq_id, tuple((float(x), float(y)) for x, y in points),
                               self._clock())
-        elif m.plan is not None and (m.plan.order_id, m.plan.seq) == (order_id, seq_id):
+        elif not points and m.plan is not None and (m.plan.order_id, m.plan.seq) == (order_id,
+                                                                                       seq_id):
             m.plan = None
 
     def _nav_way(self, m):

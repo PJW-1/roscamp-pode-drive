@@ -27,6 +27,14 @@ def _run(on: bool, seconds: float = 60.0):
     return w, calls, seen
 
 
+def test_a_long_way_keeps_its_end_when_capped():
+    from fake_robots.world.link import MOVE_PLAN_POINTS, capped
+    way = [(0.01 * k, 0.0) for k in range(100)]
+    out = capped(way)
+    assert len(out) == MOVE_PLAN_POINTS and out[0] == way[0] and out[-1] == way[-1]
+    assert capped(way[:5]) == way[:5]
+
+
 def test_off_no_plan_is_reported():
     _, calls, _ = _run(False)
     assert calls == []

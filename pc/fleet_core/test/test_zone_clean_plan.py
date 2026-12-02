@@ -127,6 +127,29 @@ def test_the_base_line_follows_the_plan_too():
     assert not t._base_near(pode1, [(0.80, 0.20), (1.00, 0.20)], reach)
 
 
+def test_the_base_ahead_mode_follows_the_plan_too():
+    w = _aisle_meeting(clean_base_check="ahead")
+    t, (c, pode1) = w.t, _robots(w)
+    reach = w.params.clean_conflict_reach_m
+    aisle, south = [(1.20, 0.50), (1.40, 0.50)], [(0.80, 0.20), (1.00, 0.20)]
+    assert not t._base_near(pode1, aisle, reach) and t._base_near(pode1, south, reach)
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
+    assert t._base_near(pode1, aisle, reach) and not t._base_near(pode1, south, reach)
+    # 앞 거리(clean_conflict_ahead_m 1.0 m)는 길을 따라 잰다: (1.66, 0.25)쯤에서 끝나고 Q2(1.66, 0.15)까지는 안 본다
+    far = [(1.50, 0.02), (1.80, 0.02)]
+    assert not t._base_near(pode1, far, reach)
+    w.t.params = replace(w.params, clean_base_check="all")
+    assert t._base_near(pode1, far, reach)
+
+
+def test_a_one_point_plan_stored_by_mistake_neither_sets_nor_clears():
+    w = _aisle_meeting()
+    t, (c, pode1) = w.t, _robots(w)
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN[:1])
+    assert pode1.plan is not None and pode1.plan.points == tuple(AISLE_PLAN)
+
+
 def test_the_switch_off_keeps_the_straight_band():
     w = _aisle_meeting(from_plan=False)
     t, (c, pode1) = w.t, _robots(w)
@@ -239,6 +262,7 @@ def test_the_manager_records_a_plan_and_hands_it_to_the_traffic_core():
     (ORDER_ID, SEQ, [(0.9, 0.578), (math.nan, 0.58)]),
     (ORDER_ID, SEQ, [(0.9, 0.578), (50.0, 0.58)]),
     (ORDER_ID, SEQ, [(0.9, 0.578), (1.6,)]),
+    (ORDER_ID, SEQ, [(0.9, 0.578)]),
     (ORDER_ID, SEQ, [(0.1 + 0.001 * k, 0.5) for k in range(201)]),
     (ORDER_ID, -1, AISLE_PLAN),
     (ORDER_ID, True, AISLE_PLAN),

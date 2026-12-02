@@ -226,6 +226,12 @@ def _foot(q, a, b) -> tuple:
 
 
 # ---- 쥔 base에서 지금 위치에 가장 가까운 첫 구간 위 점부터 limit만큼만 자른 꺾은선 ----
+@dataclass(frozen=True)
+class _Way:
+    """보고받은 실제 경로를 edge 자리에 놓을 때 쓴다(점만 있다)."""
+    points: tuple
+
+
 def _ahead(here, edges, limit: float) -> list:
     if not edges:
         return []
@@ -1237,12 +1243,14 @@ class Cleaning:
         if route is None or len(pts) < 2 or mode == OFF:
             return False
         edges = route.edges[route.done:route.granted]
+        nav = self._nav_plan(other)
         if mode == AHEAD:
             # 지금 위치에서 base를 따라 clean_conflict_ahead_m까지만 본다
+            if nav is not None and nav[0] <= route.granted:
+                edges = [_Way(nav[2]), *edges[nav[0] - route.done:]]
             near = _ahead((other.x, other.y), edges, self.params.clean_conflict_ahead_m)
             return any(_segments_gap(a, b, c, d) <= reach
                        for c, d in pairwise(near) for a, b in pairwise(pts))
-        nav = self._nav_plan(other)
         if nav is not None and nav[0] <= route.granted:
             if any(_segments_gap(a, b, c, d) <= reach
                    for c, d in pairwise(nav[2]) for a, b in pairwise(pts)):

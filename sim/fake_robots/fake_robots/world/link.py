@@ -14,6 +14,11 @@ DOCK_ERROR = (0.4, 0.3, 0.5)  # 성공한 도킹의 오차(cm, cm, deg)
 MOVE_PLAN_POINTS = 40  # 알리는 길의 점 수 상한(Pode의 move_plan_max_points와 같게)
 
 
+def capped(way) -> list:
+    """점이 상한을 넘으면 앞쪽을 남기고 끝점은 지킨다(관제는 길 끝이 조각 끝인지 본다)."""
+    return list(way) if len(way) <= MOVE_PLAN_POINTS else [*way[:MOVE_PLAN_POINTS - 1], way[-1]]
+
+
 class _Delay:
     """넣은 보고가 delay 뒤에 순서대로 나온다. 시각은 가짜 시계의 걸음에 맞춰 반올림한다."""
 
@@ -86,7 +91,7 @@ class Link:
             now = (run.current.seq_id, sub.plans)
             if sub.way and len(sub.way) > 1 and run.plan_told != now:
                 run.plan_told = now
-                way = [(r.x, r.y), *sub.way[1:]][:MOVE_PLAN_POINTS]
+                way = capped([(r.x, r.y), *sub.way[1:]])
                 self.manager.on_move_plan(name, run.order_id, now[0], way)
         elif run.plan_told is not None:
             seq, run.plan_told = run.plan_told[0], None

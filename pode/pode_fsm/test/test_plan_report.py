@@ -150,11 +150,34 @@ def test_an_unchanged_path_is_sent_again_after_the_refresh_period():
     assert len(out) == 1
 
 
+def test_the_last_path_is_sent_again_on_the_tick_when_no_new_path_comes():
+    # 로봇이 서서 기다리면 새 길이 오지 않는다. 그래도 달리는 구간의 길은 관제에서 낡지 않아야 한다
+    r, first = report(L_PATH)
+    assert r.on_tick(SEG, P.refresh_s - 0.1) == []
+    assert r.on_tick(SEG, P.refresh_s) == first
+    assert r.on_tick(SEG, P.refresh_s + 1.0) == []
+    assert r.on_tick(SEG, 2 * P.refresh_s) == first
+    # 구간이 끝나면 빈 보고 한 번이고 그 뒤에는 다시 알리지 않는다
+    assert r.on_tick(None, 2 * P.refresh_s + 1.0) == [PlanSend("o1", 2, ())]
+    assert r.on_tick(None, 5 * P.refresh_s) == []
+
+
+def test_the_tick_sends_nothing_for_a_segment_without_a_path():
+    r = PlanReport(P)
+    assert r.on_tick(SEG, 100.0) == []
+
+
+def test_reduction_keeps_a_stretch_that_goes_out_and_comes_back_on_the_same_line():
+    out = reduce_path(dense([(0.0, 0.0), (2.0, 0.0), (1.0, 0.0)]), P.tolerance_m, P.max_points)
+    assert out == [(0.0, 0.0), (2.0, 0.0), (1.0, 0.0)]
+
+
 def test_a_zero_refresh_period_never_sends_an_unchanged_path_again():
     r = PlanReport(PlanParams(refresh_s=0.0))
     report(L_PATH, r=r)
     _, out = report(L_PATH, now=1000.0, r=r)
     assert out == []
+    assert r.on_tick(SEG, 2000.0) == []
 
 
 @pytest.mark.parametrize("bad", [{"max_points": 1}, {"tolerance_m": 0.0}, {"refresh_s": -1.0},

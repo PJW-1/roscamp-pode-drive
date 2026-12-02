@@ -64,8 +64,8 @@ def plan_problem(order_id, seq_id, points, bounds, margin, limit) -> str:
         return f"order_id {shown(order_id)} is not a string"
     if isinstance(seq_id, bool) or not isinstance(seq_id, int) or seq_id < 0:
         return f"seq_id {shown(seq_id)} is not a count"
-    if not isinstance(points, (list, tuple)) or len(points) > limit:
-        return f"points is not a list of at most {limit} points"
+    if not isinstance(points, (list, tuple)) or len(points) > limit or len(points) == 1:
+        return f"points is not empty or a list of 2 to {limit} points"
     for point in points:
         if (not isinstance(point, (list, tuple)) or len(point) != 2
                 or not all(_number(v) and math.isfinite(v) for v in point)):
