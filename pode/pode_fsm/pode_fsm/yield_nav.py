@@ -40,6 +40,9 @@ class NavYield:
             return self._nav_yield_blocked(g, now, pose)
         if r.wait_until is not None:
             if self._goals.progress_at(g) > r.stood_since:
+                if g.anchor_at <= r.stood_since:
+                    # 회전으로 풀림: 양보 한 번을 쓰지 않은 것으로 돌린다(다시 서면 다시 대기)
+                    self._refund_attempt()
                 self._recovery = None
                 return []
             if now < r.wait_until:

@@ -198,3 +198,16 @@ def test_the_blocked_clock_without_local_yield_counts_a_one_way_turn():
     new = play(ready(local_yield=False, blocked_after_s=5.0), target, poses)
     old = play(ready(local_yield=False, blocked_after_s=5.0, **OLD), target, poses)
     assert near(first(old, BLOCKED), 5.0) and near(first(new, BLOCKED), 9.1), (old, new)
+
+
+def test_a_stop_after_a_turn_ended_the_wait_is_caught_like_a_new_stand():
+    """회전으로 대기가 풀린 뒤 다시 서면, 그 회전 뒤 1 s에 다시 대기하고 2 s 뒤 BLOCKED다(양보 한 번을 회전이 쓰지 않음)."""
+    target = (1.58, 0.30, 0.0)
+    poses = stand_poses()[:61]  # 6.0 s에 대기 시작
+    poses += [(t, (0.95, 0.30, 0.1 * k)) for k, t in enumerate(times(6.2, 6.4), 1)]
+    poses += [(t, (0.95, 0.30, 0.3)) for t in times(6.5, 12.0)]
+    states = play(ready(), target, poses)
+    assert states[6.3] == MOVING, states
+    again = first({t: s for t, s in states.items() if t > 6.3}, RECOVERING)
+    blocked = first(states, BLOCKED)
+    assert near(again, 7.4) and near(blocked, 9.4), states
