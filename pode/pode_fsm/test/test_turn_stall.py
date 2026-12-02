@@ -191,15 +191,6 @@ def test_a_one_way_turn_during_the_wait_ends_it():
     assert states[6.1] == RECOVERING and states[6.8] == MOVING, states
 
 
-def test_the_blocked_clock_without_local_yield_counts_a_one_way_turn():
-    """로봇단 교착 처리를 끄면 blocked_after_s 시계만 남는다. 반 바퀴 회전은 그 시계도 미룬다."""
-    target = (START[0] - 0.6, 0.30, math.pi)
-    poses = [(t, (*START[:2], min(t - 1.0, math.pi) if t > 1.0 else 0.0)) for t in times(0.1, 10.0)]
-    new = play(ready(local_yield=False, blocked_after_s=5.0), target, poses)
-    old = play(ready(local_yield=False, blocked_after_s=5.0, **OLD), target, poses)
-    assert near(first(old, BLOCKED), 5.0) and near(first(new, BLOCKED), 9.1), (old, new)
-
-
 def test_a_stop_after_a_turn_ended_the_wait_is_caught_like_a_new_stand():
     """회전으로 대기가 풀린 뒤 다시 서면, 그 회전 뒤 1 s에 다시 대기하고 2 s 뒤 BLOCKED다(양보 한 번을 회전이 쓰지 않음)."""
     target = (1.58, 0.30, 0.0)
@@ -211,3 +202,28 @@ def test_a_stop_after_a_turn_ended_the_wait_is_caught_like_a_new_stand():
     again = first({t: s for t, s in states.items() if t > 6.3}, RECOVERING)
     blocked = first(states, BLOCKED)
     assert near(again, 7.4) and near(blocked, 9.4), states
+
+
+def test_the_long_blocked_clock_ignores_turns_so_the_fleet_stall_watch_stays_later():
+    """양보를 못 하는 자리(로봇단 교착 처리 끔)에서 3 s 섰다가 3 s 돌아도 BLOCKED는 마지막 이동 뒤 blocked_after_s다.
+    관제 멈춤 감시(stall_s 12 s, blocked_after_s보다 2 s 길게)가 로봇 BLOCKED보다 먼저 goal을 취소하지 않게 한다."""
+    target = (START[0] - 0.6, 0.30, math.pi)
+    poses = [(t, (*START[:2], 0.0)) for t in times(0.1, 3.0)]
+    poses += [(t, (*START[:2], t - 3.0)) for t in times(3.1, 6.0)]
+    poses += [(t, (*START[:2], 3.0)) for t in times(6.1, 13.0)]
+    new = play(ready(local_yield=False), target, poses)
+    old = play(ready(local_yield=False, **OLD), target, poses)
+    assert new == old and near(first(new, BLOCKED), 10.0), (old, new)
+
+
+def test_the_first_wait_comes_within_six_seconds_of_the_last_move():
+    """마지막 이동 뒤 0.8 s 섰다가 0.5 rad/s로 천천히 한쪽으로 돌아도, 첫 대기는 이동 뒤 6 s 안이다(첫 회전 1 s 안 + 창 4 s + 섬 1 s)."""
+    target = (START[0] - 0.6, 0.30, math.pi)
+    poses = [(t, (START[0] + 0.12 * t, 0.30, 0.0)) for t in times(0.1, 5.0)]
+    here = (START[0] + 0.12 * 5.0 + 0.06, 0.30)
+    poses += [(t, (*here, 0.0)) for t in times(5.1, 5.9)]  # 5.1 s에 마지막 이동
+    poses += [(t, (*here, 0.5 * (t - 5.9))) for t in times(6.0, 14.0)]
+    states = play(ready(), target, poses)
+    waited = first(states, RECOVERING)
+    assert waited is not None and waited - 5.1 <= 6.0 + 0.1 + 1e-9, states
+    assert waited - 5.1 > 5.0, "창이 첫 회전부터라 예전 상한 5 s를 넘을 수 있다"

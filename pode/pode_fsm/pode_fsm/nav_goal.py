@@ -113,7 +113,8 @@ class NavGoals:
         if moved:
             return
         self._count_turn(g, now, yaw)
-        if now - self.progress_at(g) >= self.blocked_after_s:
+        # 긴 시계는 이동만 본다: 관제 멈춤 감시(stall_s)보다 먼저 BLOCKED를 내야 한다
+        if now - g.anchor_at >= self.blocked_after_s:
             self.mark_blocked(g, here)
 
     # ---- 마지막 진행 시각: 예전 규칙은 이동만, 한쪽 회전 규칙은 이동과 회전 ----
