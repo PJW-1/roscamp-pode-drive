@@ -6,7 +6,8 @@ import psycopg
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
-from service_bridge.core.types import PlaceError
+from service_bridge.core.commands import write_final
+from service_bridge.core.types import CommandIn, PlaceError
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,12 @@ COMMANDS: dict[str, CommandSpec] = {
 # fleet의 fault_resolved 대상은 arm_left · arm_right뿐이고 arm_ship은 fleet이 거절한다(판단은 fleet 몫, IR-60)
 ARMS = frozenset({"arm_left", "arm_right", "arm_ship"})
 ADMIN_ROLES = frozenset({"ADMIN", "DEV"})
+
+# 보내기 창 (Q-09 임시 값, 설계 4.3)
+SEND_WINDOW_SEC = 15.0
+DETAIL_NO_ANSWER = "fleet 응답 없음 5번"
+DETAIL_NOT_SENT = "fleet 서비스 없음, 보내지 않음"
+DETAIL_RESTART = "브리지 재시작"
 
 _COMMAND_OF_ACTION = {spec.action: name for name, spec in COMMANDS.items()}
 _COLUMNS = ("request_id, action, account_id, trip_id, robot_id, result, result_detail, "
@@ -131,21 +138,113 @@ def _replay_or_conflict(conn: psycopg.Connection,
                        (req.request_id,)).fetchone()
     if row is None:
         return None
-    view, action = _view_of(row, None, True)
+    conflict = PlaceError(409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
+    # 명령 표 밖의 action 행(DB는 다른 action도 허용)은 view를 만들기 전에 충돌로 답한다
+    if row[1] != COMMANDS[req.command].action:
+        return conflict
+    view, _ = _view_of(row, None, True)
     # via · confirm은 비교하지 않는다
-    if (action != COMMANDS[req.command].action or row[2] != req.account_id
-            or view.target != req.target):
-        return PlaceError(409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
+    if row[2] != req.account_id or view.target != req.target:
+        return conflict
     return view
 
 
 def read_command(conn: psycopg.Connection, request_id: str) -> AdminCommandView | None:
     row = conn.execute(f"SELECT {_COLUMNS} FROM admin_action WHERE request_id = %s",
                        (request_id,)).fetchone()
-    if row is None:
+    if row is None or row[1] not in _COMMAND_OF_ACTION:
         return None
     status = None
     if row[3] is not None:
         r = conn.execute("SELECT status FROM trip WHERE trip_id = %s", (row[3],)).fetchone()
         status = r[0] if r else None
     return _view_of(row, status, False)[0]
+
+
+# ---- 보내기 결과 쓰기 (설계 4.2 ②~⑦). 각 함수가 자기 트랜잭션을 연다 ----
+@dataclass(frozen=True)
+class SendItem:
+    request_id: str
+    command: str
+    target: str
+    expired: bool        # created_at <= now() - window
+
+
+def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
+    """아직 보낼 · 답을 기다리는 행(SENT, 끝 상태 없음). 창이 지난 행도 돌려준다(Task 4가 가름)."""
+    rows = conn.execute(
+        "SELECT request_id, action, trip_id, robot_id, created_at <= now() - make_interval(secs => %s) "
+        "FROM admin_action WHERE result = 'SENT' AND final_result IS NULL AND action = ANY(%s) "
+        "ORDER BY created_at, action_id", (window_s, [s.action for s in COMMANDS.values()])
+    ).fetchall()
+    out = []
+    for request_id, action, trip_id, robot_id, expired in rows:
+        command = _COMMAND_OF_ACTION[action]
+        target = trip_id if COMMANDS[command].target_field == "trip_id" else robot_id
+        out.append(SendItem(request_id, command, target, expired))
+    return out
+
+
+def _lock(conn: psycopg.Connection, request_id: str):
+    """행을 잠그고 읽는다 (commands._apply와 같은 순서). 없거나 명령 표 밖이면 None."""
+    row = conn.execute(
+        "SELECT action_id, action, trip_id, robot_id, order_id, result, final_result "
+        "FROM admin_action WHERE request_id = %s FOR UPDATE", (request_id,)).fetchone()
+    if row is None or row[1] not in _COMMAND_OF_ACTION:
+        return None
+    return row
+
+
+def _report(request_id: str, row: tuple, result: str, reason: str, detail: str) -> CommandIn:
+    command = _COMMAND_OF_ACTION[row[1]]
+    target = row[2] if COMMANDS[command].target_field == "trip_id" else row[3]
+    return CommandIn(request_id, command, target, result, reason, detail)
+
+
+def record_reply(conn: psycopg.Connection, request_id: str, accepted: bool,
+                 reason: str, detail: str) -> None:
+    """fleet 접수 응답 ② ③. 접수는 result만, 거절은 끝 상태까지(NULL 또는 UNCONFIRMED일 때)."""
+    with conn.transaction():
+        row = _lock(conn, request_id)
+        if row is None:
+            return
+        action_id, cur_result, cur_final = row[0], row[5], row[6]
+        if accepted:
+            if cur_result == "SENT":
+                conn.execute("UPDATE admin_action SET result = 'ACCEPTED' WHERE action_id = %s",
+                             (action_id,))
+            return
+        if cur_result == "SENT":
+            conn.execute("UPDATE admin_action SET result = 'REJECTED', result_detail = %s "
+                         "WHERE action_id = %s", (reason, action_id))
+        if cur_final is None or cur_final == "UNCONFIRMED":
+            write_final(conn, action_id, _report(request_id, row, "REJECTED", reason, detail))
+
+
+def record_unconfirmed(conn: psycopg.Connection, request_id: str, detail: str) -> bool:
+    """결과 모름 ④ ⑦. 끝 상태가 아직 없을 때만 쓰고 알림 하나를 연다. 썼으면 True."""
+    with conn.transaction():
+        row = _lock(conn, request_id)
+        if row is None or row[6] is not None:
+            return False
+        rep = _report(request_id, row, "UNCONFIRMED", "", detail)
+        write_final(conn, row[0], rep)
+        conn.execute(
+            "INSERT INTO alert (level, code, event_id, source, order_id, trip_id, robot_id, "
+            "message, detail) VALUES ('WARN', 'COMMAND_UNCONFIRMED', %s, 'service_bridge', "
+            "%s, %s, %s, %s, %s) ON CONFLICT (event_id) DO NOTHING",
+            (request_id, row[4], row[2], row[3],
+             f"관리 명령 결과 모름: {rep.command} {rep.target}",
+             Jsonb({"request_id": request_id, "command": rep.command, "target": rep.target,
+                    "why": detail})))
+        return True
+
+
+def record_not_sent(conn: psycopg.Connection, request_id: str) -> bool:
+    """fleet 서비스가 없어 보내지 못함 ⑤. 끝 상태가 아직 없을 때만 REJECTED로 쓴다. 알림 없음."""
+    with conn.transaction():
+        row = _lock(conn, request_id)
+        if row is None or row[6] is not None:
+            return False
+        write_final(conn, row[0], _report(request_id, row, "REJECTED", "", DETAIL_NOT_SENT))
+        return True

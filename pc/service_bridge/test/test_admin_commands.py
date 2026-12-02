@@ -1,5 +1,6 @@
 """관리 명령 접수 · 읽기 core (설계 4.1 · 4.2 ①)."""
 import threading
+import time
 import uuid
 
 import pytest
@@ -7,9 +8,11 @@ import yaml
 
 from service_bridge.core import intake
 from service_bridge.core.admin_commands import (
-    ADMIN_ROLES, ARMS, COMMANDS, AdminCommandIn, AdminCommandView, check_key,
-    place_command, read_command)
-from service_bridge.core.types import OrderLine, OrderRequest, PlaceError
+    ADMIN_ROLES, ARMS, COMMANDS, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
+    AdminCommandIn, AdminCommandView, SendItem, check_key, pending_sends, place_command,
+    read_command, record_not_sent, record_reply, record_unconfirmed)
+from service_bridge.core.commands import apply_command
+from service_bridge.core.types import CommandIn, CommandOut, OrderLine, OrderRequest, PlaceError
 from conftest import REPO
 
 K1 = str(uuid.uuid4())
@@ -163,3 +166,137 @@ def test_account_role(conn, seeded):
     assert intake.account_role(conn, seeded["accounts"]["admin"]) == "ADMIN"
     assert intake.account_role(conn, seeded["accounts"]["tester"]) == "USER"
     assert intake.account_role(conn, 999999) is None
+
+
+# ---- Task 1 리뷰 보완: 명령 표 밖의 action 행 ----
+def test_row_with_other_action_is_conflict_and_unreadable(conn, seeded, admin, held):
+    conn.execute("INSERT INTO admin_action (account_id, action, trip_id, request_id, result) "
+                 "VALUES (%s, 'FORCE_SHIP', %s, %s, 'SENT')", (admin, held.trip_id, K1))
+    out = place_command(conn, AdminCommandIn("force_partial", K1, admin, held.trip_id))
+    assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "IDEMPOTENCY_CONFLICT")
+    assert read_command(conn, K1) is None
+
+
+# ---- 보내기 결과 쓰기 ②~⑦ (설계 4.2) ----
+def D() -> float:
+    return time.monotonic() + 2.5
+
+
+def placed(conn, admin, held, key=K1):
+    place_command(conn, AdminCommandIn("force_partial", key, admin, held.trip_id))
+
+
+def state(conn, key=K1):
+    return conn.execute("SELECT result, result_detail, final_result FROM admin_action "
+                        "WHERE request_id = %s", (key,)).fetchone()
+
+
+def events(conn):
+    return [r[0] for r in conn.execute(
+        "SELECT data FROM ws_event WHERE type = 'command_result' ORDER BY seq").fetchall()]
+
+
+def unconfirmed(conn):
+    return conn.execute(
+        "SELECT event_id, level, source, order_id, trip_id, robot_id, status, message, "
+        "detail FROM alert WHERE code = 'COMMAND_UNCONFIRMED'").fetchall()
+
+
+def ev(held, result, reason="", detail=""):
+    return {"request_id": K1, "command": "force_partial", "target": held.trip_id,
+            "result": result, "reason": reason, "detail": detail}
+
+
+def test_accepted_reply_changes_only_result(conn, seeded, admin, held):
+    placed(conn, admin, held)
+    record_reply(conn, K1, True, "", "")
+    assert state(conn) == ("ACCEPTED", None, None)
+    assert events(conn) == []
+
+
+def test_rejected_reply_writes_final_and_one_event_no_alert(pool, conn, seeded, admin, held):
+    placed(conn, admin, held)
+    record_reply(conn, K1, False, "NOT_IMPLEMENTED", "주문 쪽 미구현")
+    assert state(conn) == ("REJECTED", "NOT_IMPLEMENTED", "REJECTED")
+    assert events(conn) == [ev(held, "REJECTED", "NOT_IMPLEMENTED", "주문 쪽 미구현")]
+    assert unconfirmed(conn) == []
+    rep = CommandIn(K1, "force_partial", held.trip_id, "REJECTED", "NOT_IMPLEMENTED", "")
+    assert apply_command(pool, rep, D()) == CommandOut(True, "DUPLICATE")
+    assert len(events(conn)) == 1
+
+
+def test_report_command_first_then_accepted_reply_keeps_final(pool, conn, seeded, admin, held):
+    placed(conn, admin, held)
+    rep = CommandIn(K1, "force_partial", held.trip_id, "ACCEPTED", "", "")
+    assert apply_command(pool, rep, D()) == CommandOut(True, "APPLIED")
+    record_reply(conn, K1, True, "", "")
+    assert state(conn) == ("ACCEPTED", None, "ACCEPTED")
+    assert len(events(conn)) == 1
+
+
+def test_unconfirmed_once_with_one_alert(conn, seeded, admin, held):
+    placed(conn, admin, held)
+    assert record_unconfirmed(conn, K1, DETAIL_NO_ANSWER) is True
+    assert record_unconfirmed(conn, K1, DETAIL_RESTART) is False
+    assert state(conn)[2] == "UNCONFIRMED"
+    assert events(conn) == [ev(held, "UNCONFIRMED", "", "fleet 응답 없음 5번")]
+    (a,) = unconfirmed(conn)
+    assert a[:7] == (K1, "WARN", "service_bridge", held.order_id, held.trip_id, "pode2", "OPEN")
+    assert a[7] == f"관리 명령 결과 모름: force_partial {held.trip_id}"
+    assert a[8] == {"request_id": K1, "command": "force_partial", "target": held.trip_id,
+                    "why": "fleet 응답 없음 5번"}
+
+
+def test_late_rejection_after_unconfirmed_corrects_once(conn, seeded, admin, held):
+    placed(conn, admin, held)
+    record_unconfirmed(conn, K1, DETAIL_NO_ANSWER)
+    record_reply(conn, K1, False, "ORDER_STATE", "")
+    record_reply(conn, K1, False, "ORDER_STATE", "")
+    assert state(conn) == ("REJECTED", "ORDER_STATE", "REJECTED")
+    assert [e["result"] for e in events(conn)] == ["UNCONFIRMED", "REJECTED"]
+    assert [a[6] for a in unconfirmed(conn)] == ["OPEN"]
+
+
+def test_late_acceptance_after_unconfirmed_keeps_unconfirmed(conn, seeded, admin, held):
+    placed(conn, admin, held)
+    record_unconfirmed(conn, K1, DETAIL_NO_ANSWER)
+    record_reply(conn, K1, True, "", "")
+    assert (state(conn)[0], state(conn)[2]) == ("ACCEPTED", "UNCONFIRMED")
+
+
+def test_unconfirmed_then_report_command_accepted_changes_once(pool, conn, seeded, admin, held):
+    placed(conn, admin, held)
+    record_unconfirmed(conn, K1, DETAIL_NO_ANSWER)
+    acc = CommandIn(K1, "force_partial", held.trip_id, "ACCEPTED", "", "")
+    assert apply_command(pool, acc, D()) == CommandOut(True, "APPLIED")
+    assert state(conn)[2] == "ACCEPTED"
+    rej = CommandIn(K1, "force_partial", held.trip_id, "REJECTED", "X", "")
+    assert apply_command(pool, rej, D()) == CommandOut(True, "LATE", "FINAL_ALREADY")
+    assert state(conn)[2] == "ACCEPTED"
+
+
+def test_not_sent_writes_rejected_without_alert(conn, seeded, admin, held):
+    placed(conn, admin, held)
+    assert record_not_sent(conn, K1) is True
+    assert state(conn)[2] == "REJECTED"
+    assert events(conn)[-1] == ev(held, "REJECTED", "", DETAIL_NOT_SENT)
+    assert unconfirmed(conn) == []
+    before = (state(conn), events(conn))
+    assert record_not_sent(conn, K1) is False
+    assert record_unconfirmed(conn, K1, DETAIL_RESTART) is False
+    assert (state(conn), events(conn)) == before and unconfirmed(conn) == []
+
+
+def test_pending_sends_marks_expired_rows(conn, seeded, admin, held):
+    order_b, trip_b = make_trip(conn, seeded)
+    order_c, trip_c = make_trip(conn, seeded)
+    ka, kb, kc = (str(uuid.uuid4()) for _ in range(3))
+    place_command(conn, AdminCommandIn("force_partial", ka, admin, held.trip_id))
+    place_command(conn, AdminCommandIn("force_partial", kb, admin, trip_b))
+    place_command(conn, AdminCommandIn("force_partial", kc, admin, trip_c))
+    conn.execute("UPDATE admin_action SET created_at = now() - interval '20 seconds' "
+                 "WHERE request_id = %s", (kb,))
+    record_reply(conn, kc, True, "", "")
+    assert pending_sends(conn, 15.0) == [
+        SendItem(kb, "force_partial", trip_b, True),
+        SendItem(ka, "force_partial", held.trip_id, False)]
