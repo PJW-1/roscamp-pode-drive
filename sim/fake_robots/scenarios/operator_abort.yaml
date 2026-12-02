@@ -23,9 +23,11 @@ robots:
 arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
 dock: {duration_s: 1.0, error_cm: 1.0}
 faults:
+  # 어느 주문이 어느 고장을 쓰는지는 시각이 아니라 목록 순서와 after_items로 정해진다.
+  # 1번은 O-001, 2번(after_items 0)은 1개짜리 O-002, 3번(after_items 1)은 1개짜리에는 맞지 않아 O-003이 쓴다.
   - {at_s: 0, arm: arm_left, type: operator_abort, count: 1, after_items: 1}
-  - {at_s: 20, arm: arm_left, type: operator_abort, count: 1, after_items: 0}
-  - {at_s: 40, arm: arm_left, type: operator_abort, count: 1, after_items: 1, holding: true}
+  - {at_s: 0, arm: arm_left, type: operator_abort, count: 1, after_items: 0}
+  - {at_s: 0, arm: arm_left, type: operator_abort, count: 1, after_items: 1, holding: true}
 expect:
   robot_idle: null  # 고장 시나리오는 ROBOT_IDLE을 세지 않는다
   all_orders_finished: true
