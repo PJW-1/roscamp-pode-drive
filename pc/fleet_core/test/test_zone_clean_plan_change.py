@@ -114,8 +114,8 @@ def _stands_in_the_middle_way(**changed):
     return w, move
 
 
-def test_meeting_again_on_a_changed_way_yields_again_instead_of_going_home():
-    w, move = _stands_in_the_middle_way()
+def _met_again_on_the_south_way(**changed):
+    w, move = _stands_in_the_middle_way(**changed)
     first = (move.x, move.y)
     assert _path_gap(first, MIDDLE) > _reach(w) - 1e-9 and _path_gap(first, SOUTH) < w.t._band_reach()
     # 비킨 자리에 닿았을 때는 처음 만난 지 clean_yield_wait_s가 지났고, 그 사이 pode1의 경로가 S로 바뀌었다
@@ -125,11 +125,27 @@ def test_meeting_again_on_a_changed_way_yields_again_instead_of_going_home():
     w.finish(move.goal_id)
     w.t.on_move_plan("pode1", ORDER_ID, SEQ, SOUTH)
     w.step()
+    return w, move
+
+
+def test_meeting_again_on_a_changed_way_yields_again_instead_of_going_home():
+    w, move = _met_again_on_the_south_way()
     assert not w.events("CLEAN_HOME") and not w.job.homing
     again = w.moves()[-1]
-    assert again.goal_id != move.goal_id
-    assert _path_gap((again.x, again.y), SOUTH) > _reach(w) - 1e-9
+    # 좁은 통로라 지금 규칙대로 한쪽 면에 붙어 선다(붙어 서기도 비키기다)
+    assert again.goal_id != move.goal_id and w.job.leg.kind == YIELD
     assert "way changed" in w.events("CLEAN_YIELD")[-1].detail
+    # 시계를 새로 쟀다: 곧바로 집으로 가지 않는다
+    assert w.job.yield_since == w.now
+
+
+def test_the_new_yield_point_is_out_of_the_changed_way():
+    # 붙어 서기를 끄면 새 띠 바깥의 비킬 점으로 간다
+    w, move = _met_again_on_the_south_way(clean_tuck_rows=0)
+    assert not w.events("CLEAN_HOME")
+    again = w.moves()[-1]
+    assert again.goal_id != move.goal_id and again.target_id == "clean_yield"
+    assert _path_gap((again.x, again.y), SOUTH) > _reach(w) - 1e-9
 
 
 def test_still_in_the_same_way_after_the_wait_goes_home_as_before():

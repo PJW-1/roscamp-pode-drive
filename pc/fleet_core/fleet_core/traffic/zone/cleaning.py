@@ -96,6 +96,9 @@ class CleanJob:
     yield_for: str = ""
     escape_from: str = ""  # 비킬 곳이 없어 집으로 갈 때 피하는 운반 로봇
     yield_since: float | None = None
+    # 지금 비키기 다리가 피하는 운반 로봇, 마지막으로 비키기를 정한 때의 (운반 로봇, 띠)
+    away_from: str = ""
+    yield_way: tuple | None = None
     homing: bool = False
     refuge: bool = False
     home_until: float = 0.0
@@ -826,13 +829,20 @@ class Cleaning:
         if job.stage not in (LINES, BACK, EDGE) or job.homing:
             return False
         if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
-            return True
+            changed = self._yield_end_in_the_way(job)
+            if changed is None:
+                return True
+            end = job.leg.points[-1]
+            self._clean_cancel(m, job)
+            self._event("INFO", "CLEAN_YIELD", f"gives up the way to ({end[0]:.3f}, {end[1]:.3f}) "
+                        f"for {changed.name}: its way changed, that point is in it", m.name)
         other, why = self._clean_meeting(m, job)
         if other is None:
             # 비켜 준 로봇의 남은 길에서 벗어났을 때만 만남 시계를 지운다(선 채 만남과 같은 기준)
             last = self._robots.get(job.yield_for)
             if last is None or self._clear_of(m, last):
                 job.yield_for, job.yield_since, job.tuck_for = "", None, ""
+                job.yield_way = None
             return False
         self._clean_make_way(m, other, why)
         return True
@@ -855,9 +865,12 @@ class Cleaning:
             # 붙어 선 동안에는 만나는 로봇이 바뀌어도 시계를 잇는다
             job.yield_for, job.yield_since = other.name, now
         elif now - job.yield_since >= (p.clean_tuck_wait_s if tucked else p.clean_yield_wait_s):
-            return self._clean_go_home(m, job, f"{other.name} still meets it "
-                                       f"{now - job.yield_since:.0f} s after yielding ({why})",
-                                       other.name)
+            if not self._met_on_a_changed_way(m, job, other):
+                return self._clean_go_home(m, job, f"{other.name} still meets it "
+                                           f"{now - job.yield_since:.0f} s after yielding ({why})",
+                                           other.name)
+            # 비킨 길에서는 벗어났고 바뀐 길에서 다시 만났다: 집으로 가지 않고 시계를 새로 잰다
+            job.yield_since, why = now, f"{why}, its way changed"
         if tucked:
             return True
         clear = self._clear_of(m, other)
@@ -868,6 +881,7 @@ class Cleaning:
             self._clean_cancel(m, job)
         self._clean_requeue(m, job)
         job.yields += 1
+        job.yield_way = (other.name, tuple(self._clean_band(other, full=True) or ()))
         if clear:
             self._event("INFO", "CLEAN_YIELD", f"stops for {other.name}: {why}", m.name)
             return True
@@ -892,7 +906,32 @@ class Cleaning:
         self._event("INFO", "CLEAN_YIELD", f"{how} for {other.name} to ({end[0]:.3f}, "
                     f"{end[1]:.3f}): {why}", m.name)
         self._clean_send(m, job, leg)
+        job.away_from = other.name
         return True
+
+    # ---- 경로가 바뀐 만남: 보고받은 경로로 띠를 그릴 때만 본다 ----
+    def _yield_end_in_the_way(self, job):
+        """비키러 가는 끝 자리가 그 운반 로봇의 지금 띠 안이면 그 로봇. 아니면 None(붙어 서기 · 후진 다리는 보지 않는다)."""
+        leg = job.leg
+        if (not self.params.clean_band_from_plan or leg.kind != YIELD
+                or leg.target in (TUCK, BACKUP)):
+            return None
+        other = self._robots.get(job.away_from)
+        band = self._clean_band(other, full=True) if other is not None else None
+        if band is None or _path_gap(leg.points[-1], band) > self._band_reach():
+            return None
+        return other
+
+    def _met_on_a_changed_way(self, m, job, other) -> bool:
+        """마지막으로 비키기를 정한 때의 띠에서는 벗어났는데 지금 띠 안에 서 있는가."""
+        if not self.params.clean_band_from_plan or job.yield_way is None:
+            return False
+        name, old = job.yield_way
+        band = self._clean_band(other, full=True)
+        if name != other.name or not old or band is None:
+            return False
+        here, reach = (m.x, m.y), self._band_reach()
+        return _path_gap(here, old) > reach and _path_gap(here, band) <= reach
 
     # ---- 붙어 서기: 좁은 통로에서 한쪽 면으로 붙어 운반 로봇의 Nav2가 옆으로 지나가게 한다 ----
     def _tucked(self, m, job) -> bool:
@@ -1161,6 +1200,7 @@ class Cleaning:
         self._clean_requeue(m, job)
         job.homing, job.stage, job.back_nav = True, BACK, False
         job.yield_for, job.yield_since, job.tuck_for = "", None, ""
+        job.yield_way = None
         job.escape_from = leaving
         self._event("WARN", "CLEAN_HOME", f"goes home to {job.home}: {why}", m.name)
         if self._clean_edge_off(m, job, self._clock(), " on the way home"):
