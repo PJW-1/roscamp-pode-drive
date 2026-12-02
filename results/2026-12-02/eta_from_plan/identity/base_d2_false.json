@@ -1,0 +1,897 @@
+{
+ "runs": [
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 1,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 244.0,
+   "orders_end": 244.0,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 3,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 2,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 246.5,
+   "orders_end": 246.5,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 4,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 3,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 239.3,
+   "orders_end": 239.3,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 1,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 4,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 240.3,
+   "orders_end": 240.3,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 1,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 5,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 263.1,
+   "orders_end": 263.1,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 1,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 6,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 242.9,
+   "orders_end": 242.9,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 3,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 7,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 242.1,
+   "orders_end": 242.1,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 2,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "seed": 8,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 230.6,
+   "orders_end": 230.6,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": null,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 1,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   }
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 1,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 454.4,
+   "orders_end": 242.3,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.189,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 4,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 52,
+    "BACKUP": 5,
+    "CLEAN_HOME": 0,
+    "CLEAN_STUCK": 0,
+    "CLEAN_LINE_WAIT": 18
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 10,
+    "R3": 0,
+    "R4": 1,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 11,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R2": 1,
+    "line 5:R2": 1,
+    "line 7:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9148,
+   "floor_received": 0.6573,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 454.1,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 11,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.857
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 2,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 537.3,
+   "orders_end": 251.1,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.1901,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 4,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 29,
+    "BACKUP": 2,
+    "CLEAN_HOME": 2,
+    "CLEAN_STUCK": 1,
+    "CLEAN_LINE_WAIT": 19
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 8,
+    "R3": 0,
+    "R4": 2,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 10,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R4": 1,
+    "line 6:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9089,
+   "floor_received": 0.6513,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 537.0,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 10,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.808
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 3,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 517.5,
+   "orders_end": 227.8,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.1637,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 3,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 27,
+    "BACKUP": 3,
+    "CLEAN_HOME": 1,
+    "CLEAN_STUCK": 1,
+    "CLEAN_LINE_WAIT": 19
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 9,
+    "R3": 0,
+    "R4": 2,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 11,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R4": 1,
+    "line 5:R2": 1,
+    "line 7:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9167,
+   "floor_received": 0.6581,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 517.3,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 11,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.866
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 4,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 447.0,
+   "orders_end": 244.6,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.1905,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 3,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 35,
+    "BACKUP": 3,
+    "CLEAN_HOME": 0,
+    "CLEAN_STUCK": 0,
+    "CLEAN_LINE_WAIT": 19
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 10,
+    "R3": 1,
+    "R4": 1,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 12,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R2": 1,
+    "line 6:R2": 1,
+    "line 7:R4": 1,
+    "line 8:R3": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9613,
+   "floor_received": 0.6874,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 446.8,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 12,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.856
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 5,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 551.1,
+   "orders_end": 249.9,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.1643,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 6,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 23,
+    "BACKUP": 4,
+    "CLEAN_HOME": 4,
+    "CLEAN_STUCK": 1,
+    "CLEAN_LINE_WAIT": 16
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 8,
+    "R3": 0,
+    "R4": 1,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 9,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9148,
+   "floor_received": 0.6565,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 550.8,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 9,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.862
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 6,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 332.4,
+   "orders_end": 250.8,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.2122,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 2,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 55,
+    "BACKUP": 4,
+    "CLEAN_HOME": 0,
+    "CLEAN_STUCK": 0,
+    "CLEAN_LINE_WAIT": 12
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 1,
+    "R3": 0,
+    "R4": 4,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 5,
+   "defer_lines": {
+    "line 15:R4": 1,
+    "line 17:R4": 1,
+    "line 4:R4": 1,
+    "line 5:R2": 1,
+    "line 7:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9987,
+   "floor_received": 0.7276,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 332.1,
+   "lines_done": 18,
+   "lines_total": 18,
+   "lap_deferrals": 5,
+   "skipped": [],
+   "covered_planned": 0.828
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 7,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 446.9,
+   "orders_end": 234.7,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.1874,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 3,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 47,
+    "BACKUP": 2,
+    "CLEAN_HOME": 0,
+    "CLEAN_STUCK": 0,
+    "CLEAN_LINE_WAIT": 19
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 9,
+    "R3": 0,
+    "R4": 2,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 11,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R4": 1,
+    "line 5:R2": 1,
+    "line 7:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9161,
+   "floor_received": 0.6541,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 446.7,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 11,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.821
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "seed": 8,
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "t_end": 482.0,
+   "orders_end": 228.2,
+   "guard_stops": 0,
+   "stalled_at": null,
+   "stall_state": null,
+   "min_gap": 0.1635,
+   "violations": [],
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 5,
+   "transport_blocked_onsets": 0,
+   "move_plans": {
+    "sent": 0,
+    "cleared": 0,
+    "points_max": 0,
+    "used": 0
+   },
+   "clean_yield_events": {
+    "CLEAN_YIELD": 34,
+    "BACKUP": 4,
+    "CLEAN_HOME": 1,
+    "CLEAN_STUCK": 1,
+    "CLEAN_LINE_WAIT": 21
+   },
+   "defer_causes": {
+    "R1": 0,
+    "R2": 8,
+    "R3": 1,
+    "R4": 2,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "deferrals": 11,
+   "defer_lines": {
+    "line 12:R2": 4,
+    "line 13:R2": 4,
+    "line 4:R3": 1,
+    "line 6:R4": 1,
+    "line 7:R4": 1
+   },
+   "cleaner_blocked_wait": 0,
+   "covered_received": 0.9141,
+   "floor_received": 0.6533,
+   "edges_total": 6,
+   "edges_done": 0,
+   "edge_min_wall": null,
+   "lap_s": 481.7,
+   "lines_done": 16,
+   "lines_total": 18,
+   "lap_deferrals": 11,
+   "skipped": [
+    12,
+    13
+   ],
+   "covered_planned": 0.822
+  }
+ ],
+ "rows": [
+  {
+   "condition": "d2_no_cleaner",
+   "layout": "d2",
+   "kind": "no_cleaner",
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "orders_end": 243.6,
+   "orders_unfinished": 0,
+   "stalled": [],
+   "delay_mean": null,
+   "delay_max": null,
+   "violations": 0,
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "guard_stops": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 16,
+   "transport_blocked_onsets": 0
+  },
+  {
+   "condition": "d2_default",
+   "layout": "d2",
+   "kind": "fleet",
+   "overrides": {
+    "clean_band_from_plan": false
+   },
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "orders_end": 241.175,
+   "orders_unfinished": 0,
+   "stalled": [],
+   "delay_mean": -2.4250000000000043,
+   "delay_max": 7.900000000000006,
+   "violations": 0,
+   "violations_cleaner": 0,
+   "i5_standing": 0,
+   "guard_stops": 0,
+   "transport_blocked_events": 0,
+   "transport_yield_events": 30,
+   "transport_blocked_onsets": 0,
+   "lines_done": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    18,
+    16,
+    16
+   ],
+   "lines_total": 18,
+   "deferrals": [
+    11,
+    10,
+    11,
+    12,
+    9,
+    5,
+    11,
+    11
+   ],
+   "causes": {
+    "R1": 0,
+    "R2": 63,
+    "R3": 2,
+    "R4": 15,
+    "take": 0,
+    "path": 0,
+    "blocked": 0,
+    "meet": 0,
+    "wait": 0,
+    "other": 0
+   },
+   "skipped": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    0,
+    2,
+    2
+   ],
+   "covered_received": 0.930675,
+   "covered_planned": 0.84,
+   "floor_received": 0.6682,
+   "edges_done": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "edges_total": 6,
+   "edge_min_wall": null,
+   "lap_s": 470.8125,
+   "laps_unfinished": 0,
+   "min_gap": 0.1635,
+   "clean_yield_events": {
+    "CLEAN_YIELD": 302,
+    "BACKUP": 27,
+    "CLEAN_HOME": 8,
+    "CLEAN_STUCK": 4,
+    "CLEAN_LINE_WAIT": 143
+   }
+  }
+ ]
+}
