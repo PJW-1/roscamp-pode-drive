@@ -1,7 +1,7 @@
 # cleaner c2c4 Gazebo 판정 배치 (12-02 준비, 12-03 집 PC에서 돌림)
 
 결과와 판정은 `docs/report_2026-11-30_cleaner_follow_wall.md` 11.8.8에 있다. 12-03 집 PC 실행에서 생긴 파일:
-- `analysis.jsonl`(판정 숫자), `table.md`(11.2 기준 표), `spin_check.txt`, `cause.jsonl`, `ref_check.jsonl`(참고 판, 장애물을 놓지 못해 장애물 틈은 쓰지 않음)
+- `analysis.jsonl`(판정 숫자), `table.md`(11.2 기준 표), `spin_check.txt`, `cause.jsonl`, `ref_check.jsonl`(참고 판, 장애물을 놓지 못해 장애물 틈은 쓰지 않음), 참고 판 다시 돌기(12-03 05:52) `ref_check_rerun.jsonl` · `ref_lap_rerun.txt` · `rtf_refs_rerun.txt` · `ref_stuck_check.txt`(R2에서 pode3이 끼인 것)
 - `rtf_runs.txt`: 판마다 sim 시간 · 실시간 비. 다시 돈 배치(`fw_c2c4_d3d`)와 버린 첫 배치(`fw_c2c4`, d3d12 빠짐, 0.40)
 - `home_pc/`: 학원 PC 경로를 이 PC로 바꾼 사본의 diff(`*_home.diff`), d3d12를 더한 diff(`*_d3d.diff`), 분석 `set -u` 옮김 diff, 배치 · 분석 로그
 
@@ -16,6 +16,7 @@
   - 12_ref_person: pode3 x >= 1.00이 되면 원기둥 r 0.05 m, h 0.30 m를 (1.45, 0.29)에 두고 (1.45, 0.15)로 0.15 m/s로 걷는다. 12 s 서 있다가 돌아와 치운다. 어떤 로봇이든 중심이 0.183 m 안이면 멈춘다(`hold`).
 - `analysis.sh`: 배치 뒤 분석(analyze, spin_check, cause, ref_check). 결과는 이 폴더에 쓴다.
 - `ref_check.py`: 기준 판의 CLEAN 사건 순서, 몸과 장애물 최소 틈, 바깥 벽 최소 틈.
+- `ref_stuck_check.py`: R2 판에서 벽과 겹친 시각 범위, 시각별 참 자세 · AMCL · odom · 명령.
 
 ## 시작 ("Gazebo 시작")
 ```bash

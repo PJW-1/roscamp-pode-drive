@@ -1,0 +1,1 @@
+[fleet_manager_node-20] [INFO] [1796245159.369072355] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 420.4 s: 14/14 lines, 3 deferrals, skipped [], 0 gaps, covered 0.935 of the clean grid, at P-1, edge 3/4

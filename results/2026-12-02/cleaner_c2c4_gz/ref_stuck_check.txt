@@ -1,0 +1,24 @@
+samples 24808 gap<=0 16823
+first (287.46, -0.0003, 'S', 1.38, 0.084, 1.05)
+last (893.12, -0.002, 'S', 1.38, 0.083, 1.09)
+min (595.63, -0.002, 'S', 1.38, 0.083, 1.09)
+span s 287.46 893.12
+final pose 1.38 0.083
+['/pode3/cmd_vel', '/pode3/scan', '/pode3/is_rotating_to_heading', '/pode3/odom', '/pode3/FollowWall/state', '/pode3/tf_static', '/pode3/tf', '/pode3/amcl_pose', '/pode3/sim/truth', '/pode3/state']
+270 truth 1.622 0.132 amcl 1.571 0.123 odom -0.151 -1.069 v 0.12 cmd 0.12 0.009
+280 truth 0.695 0.165 amcl 0.693 0.146 odom 0.606 -0.534 v -0.0 cmd 0.0 -1.0
+284 truth 1.019 0.146 amcl 1.033 0.129 odom 0.335 -0.717 v 0.12 cmd 0.12 -0.236
+286 truth 1.247 0.084 amcl 1.249 0.069 odom 0.118 -0.805 v 0.12 cmd 0.12 0.237
+287 truth 1.368 0.086 amcl 1.338 0.071 odom 0.023 -0.878 v 0.12 cmd 0.12 0.441
+288 truth 1.38 0.083 amcl 1.403 0.096 odom -0.038 -0.975 v 0.12 cmd 0.107 0.324
+290 truth 1.38 0.083 amcl 1.409 0.097 odom -0.074 -1.08 v -0.0 cmd 0.0 0.512
+295 truth 1.38 0.083 amcl 1.622 0.028 odom -0.336 -1.383 v 0.12 cmd 0.12 0.143
+300 truth 1.38 0.083 amcl 1.953 0.153 odom -0.399 -1.715 v 0.06 cmd 0.063 0.48
+305 truth 1.38 0.083 amcl 1.708 0.272 odom -0.09 -1.461 v 0.12 cmd 0.12 0.004
+320 truth 1.38 0.083 amcl 0.791 0.693 odom 0.767 -0.49 v 0.057 cmd 0.06 -0.48
+340 truth 1.38 0.083 amcl 0.192 0.028 odom 0.241 0.101 v -0.0 cmd 0.0 0.0
+400 truth 1.38 0.083 amcl 0.192 0.028 odom 0.241 0.101 v -0.0 cmd 0.0 0.0
+600 truth 1.38 0.083 amcl 0.192 0.028 odom 0.241 0.101 v -0.0 cmd 0.0 0.0
+880 truth 1.38 0.083 amcl 0.192 0.028 odom 0.241 0.101 v 0.0 cmd 0.0 0.0
+    111 CLEAN_EDGE_BACK edge 3 cannot finish forward to its join point (the way to the join point does not pass the sweep), backs off instead
+    111 CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (N times)
