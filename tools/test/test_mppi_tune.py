@@ -302,7 +302,13 @@ def test_pick_same_flags_short_cells_and_success_and_contact():
     base = [_leg(tp.L1, "to_e3", r, time_s=10 + 0.1 * (r % 2)) for r in range(10)]
     cand = [_leg("C", "to_e3", r, time_s=12 + 0.1 * (r % 2)) for r in range(10)]
     [res] = tp.same_table(base + cand, tp.L1, ["C"])
-    assert res["same"] and not res["time_ok"] and res["complete"]  # 시간은 합격 조건이 아니다(기준 10절)
+    # L1 대비 시간 규칙은 남는다. 뺀 것은 RPP 대비 시간뿐이다(기준 10절)
+    assert res["same"] is False and not res["time_ok"] and res["complete"]
+    rpp = [{**r, "controller": tp.RPP} for r in base]
+    assert tp.same_table(rpp + cand, tp.RPP, ["C"])[0]["same"] is True
+    for r in cand:
+        r["time_s"] -= 2.0
+    assert tp.same_table(base + cand, tp.L1, ["C"])[0]["same"] is True
     cand[0]["ok"] = cand[1]["ok"] = False
     assert not tp.same_table(base + cand, tp.L1, ["C"])[0]["same"]
     cand[1]["ok"] = True
@@ -314,3 +320,47 @@ def test_pick_same_flags_short_cells_and_success_and_contact():
     assert not tp.same_table(base + cand[:9], tp.L1, ["C"])[0]["same"]
     # 기준 줄이 없는 구간은 빠뜨리지 않고 판정 불가로 낸다
     assert tp.same_table(cand, tp.L1, ["C"])[0]["same"] is None
+    # 후보 줄이 없는 구간도 줄을 낸다
+    [gone] = tp.same_table(base, tp.L1, ["C"])
+    assert gone["n"] == 0 and gone["same"] is None
+    # 시간 비교에 쓸 판이 없으면(통로 판 없음) L1 대비는 판정 불가
+    cm = [{**r, "scenario": "c_moving", "leg": ""} for r in base + cand]
+    assert tp.same_table(cm, tp.L1, ["C"])[0]["same"] is None
+
+
+def test_pick_same_reports_the_old_band_basis_for_f_cart():
+    import tune_pick as tp
+    rows = []
+    for ctl, t in ((tp.L1, 20.0), ("C", 20.5)):
+        for r in range(10):
+            rows.append(_leg(ctl, "", r, scen="f_cart", time_s=t + 0.1 * (r % 2), truth_in_band=True,
+                             plan_in_band=r < 6, in_corridor=r < 6))
+    [res] = tp.same_table(rows, tp.L1, ["C"])
+    assert res["time_n"] == (10, 10) and res["old_n"] == (6, 6)
+    assert res["old_diff"] == pytest.approx(0.5, abs=0.05)
+
+
+def test_pick_rejects_duplicate_legs_and_split_repeats():
+    import tune_pick as tp
+    rows = _s_rows()
+    with pytest.raises(ValueError, match="중복"):
+        tp.check_unique(rows + rows[:1])
+    # to_e3는 0~9, to_oout은 10~19: 두 방향을 다 가진 판이 없다
+    split = [r for r in _s_rows() if r["controller"] != "FollowPathMPPI_S_050"]
+    split += [_leg("FollowPathMPPI_S_050", "to_e3", r) for r in range(10)]
+    split += [_leg("FollowPathMPPI_S_050", "to_oout", r) for r in range(10, 20)]
+    assert not tp.s_table(split)["FollowPathMPPI_S_050"]["pass"]
+
+
+def test_pick_s_can_judge_a_named_final_candidate_without_the_rpp_time_rule():
+    import tune_pick as tp
+    rows = [{**r, "controller": "FollowPathMPPI_final"} if r["controller"] == "FollowPathMPPI_S_050" else r
+            for r in _s_rows({"time_s": 12.0})]
+    assert "FollowPathMPPI_final" not in tp.s_table(rows)
+    res = tp.s_table(rows, cands=["FollowPathMPPI_final"])
+    assert not res["FollowPathMPPI_final"]["pass"] and not res["FollowPathMPPI_final"]["checks"]["time"]
+    res = tp.s_table(rows, cands=["FollowPathMPPI_final"], rpp_time=False)
+    assert res["FollowPathMPPI_final"]["pass"]
+    # 뺀 것은 시간뿐이다: 멈춤이 있으면 그대로 탈락
+    rows[-1]["blocked"] = 1
+    assert not tp.s_table(rows, cands=["FollowPathMPPI_final"], rpp_time=False)["FollowPathMPPI_final"]["pass"]

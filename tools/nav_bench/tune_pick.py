@@ -1,11 +1,15 @@
 """MPPI 시뮬 튜닝 12-02 후보 고르기(docs/mppi_sim_tune_criteria_2026-12-02.md 6 · 10절). tune_legs.csv를 읽기만 한다.
   python3 tools/nav_bench/tune_pick.py S csv...                  (oe3 두 방향 × 10판)
+  python3 tools/nav_bench/tune_pick.py SFINAL CTL... -- csv...    (최종: 이름 준 후보를 S 규칙으로, RPP 대비 시간은 참고)
   python3 tools/nav_bench/tune_pick.py G csv...                  (e3_side 세 출발점 × 10판, 기본 · once 두 모드)
   python3 tools/nav_bench/tune_pick.py SAME BASE CTL... -- csv...  (P · 최종: 11-27 보고서 3절 "같다")
   python3 tools/nav_bench/tune_pick.py PARTS CTL... -- csv...     (구간 시간을 회전 · 정지 · 주행으로 나눔)
 - 판 = 반복 번호 하나. 접촉 판은 그 반복의 구간 가운데 하나라도 몸 여유 ≤ 0.005 m인 판이다.
 - SAME의 시간 차이는 장면 규칙으로 고른 성공 판만 쓴다: f_cart는 실제 궤적이 띠 안(12-02 결정), c_moving은 계획 · 실제 모두
-  띠 안(11-27 규칙), 나머지 장면은 가운데 통로를 지나지 않아 전체 판. 시간은 숫자로만 내고 합격 조건이 아니다(기준 10절).
+  띠 안(11-27 규칙), 나머지 장면은 가운데 통로를 지나지 않아 전체 판.
+- 기준 10절(사용자 결정): P · 최종에서 RPP 대비 2 SE 시간 규칙만 합격 조건에서 뺀다. SAME은 기준이 RPP일 때만 시간을
+  참고로 돌리고, L1 대비 시간 규칙은 그대로 본다. 시간 비교에 쓸 판이 없으면 판정 불가다.
+- 같은 (장면, 구간, controller, 반복) 줄이 두 번 들어오면 멈춘다.
 """
 import csv
 import math
@@ -42,7 +46,17 @@ def load(paths):
             r[k] = float(r[k]) if r[k] not in ("", "None") else None
         r["blocked"] = int(r["blocked"] or 0)
         r["repeat"] = int(r["repeat"])
+    check_unique(rows)
     return rows
+
+
+def check_unique(rows):
+    seen = set()
+    for r in rows:
+        key = (r["scenario"], r["leg"], r["controller"], r["repeat"])
+        if key in seen:
+            raise ValueError(f"중복 줄: {key}")
+        seen.add(key)
 
 
 def welch(a, b):
@@ -63,19 +77,24 @@ def contact_reps(legs):
 
 
 def complete(legs, names, reps=REPS):
-    """구간 이름마다 서로 다른 반복이 reps개 이상 있는가."""
-    return all(len({r["repeat"] for r in legs if r["leg"] == n}) >= reps for n in names)
+    """names의 구간을 모두 가진 반복(판)이 reps개 이상 있는가."""
+    have = {}
+    for r in legs:
+        have.setdefault(r["repeat"], set()).add(r["leg"])
+    return sum(set(names) <= v for v in have.values()) >= reps
 
 
 # ---- S ----
-def s_table(rows):
+def s_table(rows, cands=None, rpp_time=True):
+    """cands: 볼 후보(기본 S 묶음). rpp_time=False면 RPP 대비 시간은 적기만 한다(기준 10절, 최종 칸)."""
+    cands = S_ORDER if cands is None else cands
     rows = [r for r in rows if r["scenario"] == "oe3"]
     of = lambda c: [r for r in rows if r["controller"] == c]  # noqa: E731
     rpp, l1 = of(RPP), of(L1)
     ref = {"rpp_turn": mean(r["turn_s"] for r in rpp), "l1_reint": mean(r["mid_reint_cmd_s"] for r in l1),
            "l1_contact": contact_reps(l1), "ref_ok": complete(rpp, S_LEGS) and complete(l1, S_LEGS)}
     out = {"_ref": ref}
-    for c in [L1] + S_ORDER:
+    for c in [L1] + list(cands):
         legs = of(c)
         if not legs:
             continue
@@ -101,19 +120,20 @@ def s_table(rows):
         }
         out[c] = {"n": len(legs), "ok": ok, "complete": full, "turn": turn, "times": times, "contact_reps": cont,
                   "blocked": blocked, "reint": reint, "checks": checks,
-                  "pass": c != L1 and ref["ref_ok"] and all(checks.values())}
+                  "pass": c != L1 and ref["ref_ok"] and all(v for k, v in checks.items()
+                                                             if rpp_time or k != "time")}
     return out
 
 
-def pick_s(rows):
-    res = s_table(rows)
+def pick_s(rows, cands=None, rpp_time=True):
+    res = s_table(rows, cands, rpp_time)
     ref = res.pop("_ref")
     y = lambda b: "O" if b else "X"  # noqa: E731
     g = lambda v, d=2: "-" if v is None else f"{v:.{d}f}"  # noqa: E731
     print(f"RPP 회전 {g(ref['rpp_turn'])} s/구간, L1 재개입 {g(ref['l1_reint'])} s/구간, L1 접촉 판 {ref['l1_contact']},"
           f" 기준 줄(RPP · L1) 두 방향 10판 {y(ref['ref_ok'])}")
     print("| 후보 | 성공(두 방향 10판) | 회전 s (≤ RPP+0.5) | 시간 차이 vs RPP s (2 SE) | 접촉 판 (L1 이하) | 10 s 멈춤 구간"
-          " | 재개입 s (≤ L1/2) | 통과 |")
+          f" | 재개입 s (≤ L1/2) | 통과{'' if rpp_time else '(시간 뺌)'} |")
     print("|---|---|---|---|---|---|---|---|")
     for c, v in res.items():
         k = v["checks"]
@@ -122,8 +142,11 @@ def pick_s(rows):
         print(f"| {c} | {v['ok']}/{v['n']} {y(k['success'])} | {g(v['turn'])} {y(k['turn'])} | {ts} {y(k['time'])}"
               f" | {v['contact_reps']} {y(k['contact'])} | {v['blocked']} {y(k['blocked'])}"
               f" | {g(v['reint'])} {y(k['reint'])} | {'(기준)' if c == L1 else y(v['pass'])} |")
-    passed = [c for c in S_ORDER if c in res and res[c]["pass"]]
-    print(f"\n통과(문턱 작은 순): {passed or '없음'} → 고름: {passed[0] if passed else '없음'}")
+    passed = [c for c in (S_ORDER if cands is None else cands) if c in res and res[c]["pass"]]
+    if cands is None:
+        print(f"\n통과(문턱 작은 순): {passed or '없음'} → 고름: {passed[0] if passed else '없음'}")
+    else:
+        print(f"\n통과: {passed or '없음'}")
 
 
 # ---- G ----
@@ -189,15 +212,15 @@ def time_runs(scenario):
 
 def same_table(rows, base, ctls):
     out = []
+    use_time = base != RPP  # 기준 10절: RPP 대비 시간만 합격 조건에서 뺀다
     for scen in dict.fromkeys(r["scenario"] for r in rows):
         keep = time_runs(scen)
+        old = lambda r: bool(r["ok"]) and r["in_corridor"] is True  # noqa: E731
         for leg in dict.fromkeys(r["leg"] for r in rows if r["scenario"] == scen):
             here = [r for r in rows if r["scenario"] == scen and r["leg"] == leg]
             b = [r for r in here if r["controller"] == base]
             for c in ctls:
                 legs = [r for r in here if r["controller"] == c]
-                if not legs:
-                    continue
                 row = {"scenario": scen, "leg": leg, "controller": c, "n": len(legs), "ok": sum(r["ok"] for r in legs),
                        "contact": contact_reps(legs), "blocked": sum(r["blocked"] > 0 for r in legs),
                        "path_mean": mean(r["path_err_mean_m"] for r in legs),
@@ -208,28 +231,40 @@ def same_table(rows, base, ctls):
                 diff, se = welch([r["time_s"] for r in legs if keep(r)], [r["time_s"] for r in b if keep(r)])
                 row["diff"], row["se"] = diff, se
                 row["time_ok"] = diff is not None and diff <= 2 * se
+                if scen == "f_cart":  # 옛 기준(계획 · 실제 모두 띠 안)도 함께 적는다(6절)
+                    row["old_n"] = (sum(old(r) for r in legs), sum(old(r) for r in b))
+                    row["old_diff"], row["old_se"] = welch([r["time_s"] for r in legs if old(r)],
+                                                           [r["time_s"] for r in b if old(r)])
                 row["complete"] = complete(legs, [leg]) and complete(b, [leg])
-                if not b:
-                    row["same"] = None
+                if not b or not legs:
+                    row["same"], row["why"] = None, "기준 없음" if not b else "후보 줄 없음"
+                elif use_time and diff is None:
+                    row["same"], row["why"] = None, "시간 판 부족"
                 else:
                     row["same"] = (row["complete"] and row["ok"] >= row["base_ok"] - 1
-                                   and row["contact"] <= row["base_contact"])
+                                   and row["contact"] <= row["base_contact"]
+                                   and (row["time_ok"] or not use_time))
                 out.append(row)
     return out
 
 
 def same(rows, base, ctls):
-    print("| 장면 | 구간 | controller | 성공 | 접촉 판 | 10 s 멈춤 구간 | 시간 차이 vs 기준 s (2 SE) [쓴 판] | 시간 규칙(참고)"
-          " | 경로 이탈 m (평균, 최대) | 같다(성공 · 접촉, 10판) |")
+    rule = "성공 · 접촉 · 시간, 10판" if base != RPP else "성공 · 접촉, 10판. 시간은 참고"
+    print("| 장면 | 구간 | controller | 성공 | 접촉 판 | 10 s 멈춤 구간 | 시간 차이 vs 기준 s (2 SE) [쓴 판] | 시간 규칙"
+          f" | 경로 이탈 m (평균, 최대) | 같다({rule}) |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for r in same_table(rows, base, ctls):
         ts = "-" if r["diff"] is None else f"{r['diff']:+.1f} ({2 * r['se']:.1f})"
+        ts += f" [{r['time_n'][0]}/{r['time_n'][1]}]"
+        if "old_n" in r:
+            od = "-" if r["old_diff"] is None else f"{r['old_diff']:+.1f} ({2 * r['old_se']:.1f})"
+            ts += f"; 옛 기준 {od} [{r['old_n'][0]}/{r['old_n'][1]}]"
         dev = "-" if r["path_mean"] is None else f"{r['path_mean']:.3f}, {r['path_max']:.3f}"
-        word = "판정 불가(기준 없음)" if r["same"] is None else ("O" if r["same"] else "X")
+        word = f"판정 불가({r['why']})" if r["same"] is None else ("O" if r["same"] else "X")
         if r["same"] is not None and not r["complete"]:
             word += "(10판 안 됨)"
         print(f"| {r['scenario']} | {r['leg'] or '-'} | {r['controller']} | {r['ok']}/{r['n']} (기준 {r['base_ok']}/{r['base_n']})"
-              f" | {r['contact']} (기준 {r['base_contact']}) | {r['blocked']} | {ts} [{r['time_n'][0]}/{r['time_n'][1]}]"
+              f" | {r['contact']} (기준 {r['base_contact']}) | {r['blocked']} | {ts}"
               f" | {'O' if r['time_ok'] else 'X'} | {dev} | {word} |")
 
 
@@ -258,9 +293,11 @@ def main(argv):
         pick_s(load(argv[1:]))
     elif mode == "G":
         pick_g(load(argv[1:]))
-    elif mode in ("SAME", "PARTS") and "--" in argv:
+    elif mode in ("SAME", "PARTS", "SFINAL") and "--" in argv:
         i = argv.index("--")
-        if mode == "SAME":
+        if mode == "SFINAL":
+            pick_s(load(argv[i + 1:]), argv[1:i], rpp_time=False)
+        elif mode == "SAME":
             same(load(argv[i + 1:]), argv[1], argv[2:i])
         else:
             parts(load(argv[i + 1:]), argv[1:i])
