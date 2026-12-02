@@ -100,6 +100,7 @@ class CleanJob:
     refuge: bool = False
     home_until: float = 0.0
     yield_try_at: float = 0.0
+    held_try_at: float = 0.0  # 쥔 지점을 기다리는 경로 없는 로봇에게 비키기를 다시 볼 시각
     stuck_since: float | None = None
     stuck_noted: bool = False
     stuck_count: int = 0
@@ -965,12 +966,13 @@ class Cleaning:
         """가다 만 붙기는 붙어 선 것이 아니다."""
         job.tuck, job.tuck_line, job.tuck_rejoin = None, -1, None
 
-    def _clean_yield_on_the_way_home(self, m, job, other, why: str) -> bool:
+    def _clean_yield_on_the_way_home(self, m, job, other, why: str,
+                                     timer: str = "yield_try_at") -> bool:
         """집으로 가는 길이 막혀 선 동안에도 그 운반 로봇의 길 위면 비킬 점을 clean_retry_s마다 다시 찾는다."""
         now = self._clock()
-        if self._clear_of(m, other) or now < job.yield_try_at:
+        if self._clear_of(m, other) or now < getattr(job, timer):
             return False
-        job.yield_try_at = now + self.params.clean_retry_s
+        setattr(job, timer, now + self.params.clean_retry_s)
         leg = self._clean_yield_leg(m, other)
         if leg is None or self._clean_take(m, leg):
             return False
@@ -994,9 +996,21 @@ class Cleaning:
         if job.stage not in (LINES, BACK, EDGE):
             return
         here, reach = (m.x, m.y), self._band_reach()
-        for other in self._robots.values():
-            if (other is m or other.name in self._cleaners or not other.placed
-                    or other.route is None or other.health.fault == OUT_OF_SERVICE):
+        others = [o for o in self._robots.values()
+                  if o is not m and o.name not in self._cleaners and o.placed
+                  and o.health.fault != OUT_OF_SERVICE]
+        # 집으로 가다 선 채 쥔 지점을, 경로를 아직 못 받은 로봇이 기다리면 그 로봇에게 비킨다(서로 기다림 방지).
+        # 시도 간격은 따로 센다: 여기서 못 비켜도 아래 띠로 보는 시도를 미루지 않는다
+        if job.homing and self.running and m.available and not self._localizing(m):
+            held = set(self.grants.nodes_of(m.name))
+            for other in others:
+                wanted = [n for n in self._wanted(other) if n in held]
+                if wanted and other.route is None and self._clean_yield_on_the_way_home(
+                        m, job, other, f"{other.name} waits for {wanted} it holds",
+                        "held_try_at"):
+                    return
+        for other in others:
+            if other.route is None:
                 continue
             band = self._clean_band(other, full=True)
             if band is not None and _path_gap(here, band) <= reach:
@@ -1023,6 +1037,9 @@ class Cleaning:
         for spot in spots:
             if _path_gap(spot, band) <= reach + p.clean_yield_margin_m or any(
                     math.dist(spot, (o.x, o.y)) <= p.clean_conflict_reach_m for o in rest):
+                continue
+            # 지점을 못 쥐는 거리에서 그 지점의 띠 안에 서면, 그 지점을 쥐고 오는 로봇에게 길이 막힌다
+            if self._beside_unheld_node(spot, reach):
                 continue
             tries += 1
             if tries > YIELD_TRIES:
@@ -1056,6 +1073,13 @@ class Cleaning:
                 continue
             return replace(leg, nodes=tuple(n for n, h in held if h in ("", m.name)))
         return None
+
+    def _beside_unheld_node(self, spot, reach: float) -> bool:
+        """자리가 공유 구역 지점에서 clean_reach_m 밖(쥐지 못함)이면서 띠 반폭 reach 안인가."""
+        site, hold = self.site, self.params.clean_reach_m
+        return any(node.zone is not None and site.zones[node.zone].kind == SHARED
+                   and hold < math.dist(site.node_pose(name), spot) <= reach
+                   for name, node in site.nodes.items())
 
     def _clean_backup_leg(self, m, other):
         """몸 방향 그대로 clean_backup_max_m 안에서 띠 밖(여유 포함)까지 후진하는 다리. 못 하면 None."""
