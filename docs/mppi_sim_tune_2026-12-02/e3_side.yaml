@@ -4,7 +4,7 @@
 world: arena
 robot: pode1
 repeats: 10
-leg_timeout_s: 90.0
+leg_timeout_s: 40.0  # 12-02 G 칸부터(0c는 90). 정상 구간은 5 s 안팎이라 40 s를 넘기면 이미 10 s 넘는 멈춤이다
 flake_s: 3.0
 settle_s: 2.0
 park:
