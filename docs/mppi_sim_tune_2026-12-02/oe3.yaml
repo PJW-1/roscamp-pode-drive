@@ -1,0 +1,115 @@
+# 장면 oe3: O_OUT (0.18, 0.62) → E-3 (0.64, 0.24), 이어서 E-3 → O_OUT(실물 12-02 laps.sh 구간, 도착 방향 = 가는 방향).
+# docs/mppi_light_2026-11-27/q2e3.yaml을 베껴 start · goal 대신 legs를 두었다. 둘째 구간은 첫 구간이 성공하면 그 자리에서 출발한다(chain).
+# 기준 문서 docs/mppi_sim_tune_criteria_2026-12-02.md 4절.
+world: arena
+robot: pode1
+repeats: 10
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+park:
+  x: 5.0
+  y: 5.0
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.1
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band:
+- 0.405
+- 0.77
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+movers:
+  box:
+    shape: box
+    size:
+    - 0.1
+    - 0.1
+    - 0.25
+    path:
+    - - 1.1
+      - 0.66
+    speed: 0.0
+  person:
+    shape: cylinder
+    size:
+    - 0.04
+    - 0.25
+    path:
+    - - 1.12
+      - 0.28
+    - - 1.12
+      - 0.7
+    speed: 0.1
+  cart:
+    shape: box
+    size:
+    - 0.14
+    - 0.09
+    - 0.2
+    path:
+    - - 0.8
+      - 0.68
+    - - 1.45
+      - 0.68
+    speed: 0.06
+  robot:
+    shape: box
+    size:
+    - 0.12
+    - 0.112
+    - 0.2
+    path:
+    - - 1.62
+      - 0.7
+    - - 0.5
+      - 0.7
+    speed: 0.12
+    once: true
+    yield_m: 0.25
+  e_box:
+    shape: box
+    size:
+    - 0.06
+    - 0.06
+    - 0.25
+    path:
+    - - 0.9
+      - 0.735
+    speed: 0.0
+  e_cart:
+    shape: box
+    size:
+    - 0.1
+    - 0.06
+    - 0.2
+    path:
+    - - 1.15
+      - 0.735
+    - - 1.45
+      - 0.735
+    speed: 0.05
+controllers:
+- FollowPathGoal
+- FollowPathMPPI_L1
+back_controller: FollowPathGoal  # 출발점으로 돌아가기(재지 않음)는 늘 RPP
+start: &id001
+  x: 0.18
+  y: 0.62
+  yaw_deg: 140.4403
+goal: &id002
+  x: 0.64
+  y: 0.24
+  yaw_deg: -39.5597
+legs:
+- name: to_e3
+  start: *id001
+  goal: *id002
+- name: to_oout
+  start: *id002
+  goal: *id001
+  chain: true
+scenarios:
+  oe3: []

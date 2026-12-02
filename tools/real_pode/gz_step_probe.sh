@@ -15,7 +15,8 @@ esac
 [ "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" = LOCALHOST ] || {
   echo "need ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST"; exit 2; }
 ros2 pkg prefix fleet_gz_sim > /dev/null 2>&1 || { echo "fleet_gz_sim not found: source the workspace"; exit 2; }
-export GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}
+# d3d12는 WSL에서만 있다
+grep -qi microsoft /proc/version 2>/dev/null && export GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}
 mkdir -p "$out" || exit 1
 started=$(date +%s)
 # ---- Gazebo 띄우기 ----

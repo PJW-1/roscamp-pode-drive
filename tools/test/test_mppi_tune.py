@@ -1,0 +1,156 @@
+import math
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "nav_bench"))
+
+import metrics as mt  # noqa: E402
+import movers as mv  # noqa: E402
+import mppi_tune as tune  # noqa: E402
+import shim_metrics as sm  # noqa: E402
+
+SCENES = ROOT / "docs" / "mppi_sim_tune_2026-12-02"
+
+
+# ---- 장면 ----
+def test_scenes_load_with_their_legs():
+    legs = {p.stem: [leg["name"] for leg in mv.legs_of(mv.load(p))] for p in SCENES.glob("*.yaml")}
+    assert legs == {"oe3": ["to_e3", "to_oout"], "e3_side": ["side5", "side7", "side9"],
+                    "e3_box": ["to_e3", "to_oout"]}
+
+
+def test_e3_side_starts_sit_beside_the_goal_with_the_goal_heading():
+    cfg = mv.load(SCENES / "e3_side.yaml")
+    for leg, side in zip(mv.legs_of(cfg), (0.05, 0.07, 0.09), strict=True):
+        s, g = leg["start"], leg["goal"]
+        assert leg["teleport"] and s["yaw_deg"] == g["yaw_deg"]
+        th = math.radians(g["yaw_deg"])
+        dx, dy = g["x"] - s["x"], g["y"] - s["y"]
+        ahead = dx * math.cos(th) + dy * math.sin(th)
+        left = -dx * math.sin(th) + dy * math.cos(th)
+        assert ahead == pytest.approx(0.20, abs=1e-3)
+        assert left == pytest.approx(side, abs=1e-3)  # goal이 몸 왼쪽
+        assert math.hypot(dx, dy) < 0.25
+
+
+def test_oe3_second_leg_chains_from_the_first_goal():
+    first, second = mv.legs_of(mv.load(SCENES / "oe3.yaml"))
+    assert second["chain"] and second["start"] == first["goal"] and second["goal"] == first["start"]
+
+
+def test_a_config_without_legs_has_one_leg():
+    assert mv.legs_of({"start": {"x": 0}, "goal": {"x": 1}}) == [
+        {"name": "", "start": {"x": 0}, "goal": {"x": 1}}]
+
+
+@pytest.mark.parametrize("legs, word", [
+    ([{"name": "a", "start": {}}], "goal"),
+    ([{"name": "a", "start": {}, "goal": {}, "chain": True}], "first"),
+    ([{"name": "a", "start": {}, "goal": {}},
+      {"name": "a", "start": {}, "goal": {}}], "new identifier"),
+    ([{"name": "a", "start": {}, "goal": {}},
+      {"name": "b", "start": {}, "goal": {}, "chain": True, "teleport": True}], "combined"),
+])
+def test_bad_legs_are_refused(legs, word):
+    with pytest.raises(ValueError, match=word):
+        mv.legs_of({"legs": legs})
+
+
+# ---- 후보 ----
+def test_candidates_copy_l1_with_timing_and_change_only_their_values():
+    data = yaml.safe_load(tune.render(["L1", "S_dis015", "G_noangle+S_once"]))
+    body = data["controller_server"]["ros__parameters"]
+    names = ["FollowPathMPPI_L1", "FollowPathMPPI_S_dis015", "FollowPathMPPI_G_noangle_S_once"]
+    assert body["controller_plugins"][-3:] == names
+    base = body["FollowPathMPPI_L1"]
+    assert (base["batch_size"], base["time_steps"], base["model_dt"]) == (500, 56, 0.05)
+    assert base["primary_controller"] == tune.TIMING_SHIM
+    assert base["timed_controller"] == tune.MPPI_PLUGIN and base["vx_max"] == 0.12
+    dis = body["FollowPathMPPI_S_dis015"]
+    assert dis["angular_disengage_threshold"] == 0.15
+    assert {k: v for k, v in dis.items() if k != "angular_disengage_threshold"} == base
+    combo = body["FollowPathMPPI_G_noangle_S_once"]
+    assert combo["GoalAngleCritic"]["enabled"] is False and combo["rotate_to_heading_once"] is True
+    assert base["GoalAngleCritic"]["enabled"] is True and "rotate_to_heading_once" not in base
+
+
+def test_unknown_candidates_are_refused():
+    with pytest.raises(ValueError, match="unknown candidate"):
+        tune.render(["S_nope"])
+
+
+# ---- shim 지표 ----
+def straight_path(x0, x1, y=0.0, n=40):
+    return [[x0 + (x1 - x0) * k / (n - 1), y] for k in range(n)]
+
+
+def test_shim_angle_measures_the_path_point_0_15_m_ahead_in_the_body_frame():
+    path = straight_path(0.0, 1.0)
+    assert sm.shim_angle(path, (0.0, 0.0, 0.0)) == pytest.approx(0.0)
+    assert sm.shim_angle(path, (0.0, 0.0, 0.5)) == pytest.approx(-0.5, abs=0.02)
+    assert sm.shim_angle(path, (0.0, -0.04, 0.0)) == pytest.approx(math.atan2(0.04, 0.154), abs=0.02)
+
+
+def test_commands_are_split_by_compute_stamps():
+    cmd = [[1.000, 0.1, 0.2], [1.050, 0.0, 0.8], [1.100, 0.0, 0.0], [1.150, 0.05, 0.0]]
+    assert sm.label_cmds(cmd, [0.995, 1.149]) == ["mppi", "rot", "zero", "mppi"]
+
+
+def leg_rec(cmd, compute, kept, truth, ctl="FollowPathMPPI_L1"):
+    return {"controller": ctl, "cmd": cmd, "compute": [[t, ctl, 5.0] for t in compute],
+            "kept": kept, "truth": truth}
+
+
+def test_a_rotation_right_after_a_middle_path_counts_as_a_re_intervention():
+    path = straight_path(0.3, 1.3)  # 경로는 로봇 자리에서 시작한다
+    truth = [[t / 20, 0.3, 0.0, 0.0] for t in range(0, 101)]
+    kept = [[0.0, path], [2.0, path]]
+    # 0~2 s MPPI, 2.1~2.4 s shim 회전 7개, 그 뒤 MPPI. 첫 경로 뒤 회전 1개(0.1 s)
+    cmd, compute = [], []
+    for k in range(101):
+        t = k / 20
+        if 2.1 <= t <= 2.4 + 1e-9:
+            cmd.append([t, 0.0, 0.5])
+        elif abs(t - 0.1) < 1e-9:
+            cmd.append([t, 0.0, 0.3])
+        else:
+            cmd.append([t, 0.1, 0.0])
+            compute.append(t)
+    out = sm.leg_shim(leg_rec(cmd, compute, kept, truth), (1.3, 0.0), 0.0, 5.0)
+    assert out["mid_reint_n"] == 1 and out["mid_reint_cmd_s"] == pytest.approx(0.35)
+    assert out["first_rot_s"] == pytest.approx(0.05) and out["mid_single_n"] == 0
+    assert out["shim_gt025_frac"] == 0.0 and out["mppi_cmd_n"] > 0
+
+
+def test_rpp_legs_without_compute_stamps_have_no_shim_values():
+    out = sm.leg_shim(leg_rec([[0.0, 0.0, 0.5]], [], [], [[0.0, 0, 0, 0]], ctl="FollowPathGoal"),
+                      (1.0, 0.0), 0.0, 1.0)
+    assert set(out.values()) == {None}
+
+
+def test_far_stalls_count_only_away_from_the_goal():
+    still_far = [[t * 0.5, 0.0, 0.0, 0.0] for t in range(30)]  # 15 s, goal 0.08 m
+    assert sm.stall_far(still_far, (0.08, 0.0), 10.0, 0.05) == (1, pytest.approx(14.5))
+    assert sm.stall_far(still_far, (0.04, 0.0), 10.0, 0.05)[0] == 0
+
+
+def test_leg_metrics_use_the_leg_goal_and_report_the_end_yaw_error():
+    cfg = {**mv.load(SCENES / "e3_side.yaml"), "cmd_period_s": 0.05}
+    leg = mv.legs_of(cfg)[1]
+    g = leg["goal"]
+    yaw = math.radians(g["yaw_deg"]) + 0.1
+    rec = {"scenario": "e3_side", "leg": "side7", "controller": "FollowPathMPPI_L1", "repeat": 0,
+           "status": "SUCCEEDED", "t_start": 0.0, "t_end": 5.0, "start_cfg": leg["start"],
+           "goal": g, "start_pose": [leg["start"]["x"], leg["start"]["y"],
+                                     math.radians(leg["start"]["yaw_deg"])],
+           "truth": [[t, g["x"] - 0.01, g["y"], yaw] for t in (0.0, 5.0)],
+           "cmd": [[0.0, 0.0, 0.0]], "scan_min": [], "movers": [], "plans": [], "kept": [],
+           "compute": [], "movers_names": []}
+    row = mt.leg_metrics(rec, cfg, mt.footprint(), mt.arena_rects())
+    assert row["ok"] and row["leg"] == "side7"
+    assert row["end_err_m"] == pytest.approx(0.01) and row["end_yaw_err_rad"] == pytest.approx(0.1)
+    assert row["start_err_m"] == pytest.approx(0.0)
