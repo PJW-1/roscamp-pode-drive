@@ -14,16 +14,16 @@
 
 ## 시작 ("Gazebo 시작")
 ```bash
-bash /home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a5fe42ada522c3521/results/2026-12-02/cleaner_c2c4_gz/build.sh
-setsid bash <같은 폴더>/run_all.sh > ~/gz_runs/fw_c2c4_batch.log 2>&1 &
+D=/home/ane/ros2camp/wt/fw-c2c4/results/2026-12-02/cleaner_c2c4_gz
+bash $D/build.sh   # 다른 세션의 Gazebo가 돌 때는 빌드하지 않는다(실시간 비율)
+mkdir -p ~/gz_runs && setsid bash $D/run_all.sh > ~/gz_runs/fw_c2c4_batch.log 2>&1 &
 # 일부만: run_all.sh 1 2
 ```
-(커밋을 합친 뒤에는 그 경로의 `results/2026-12-02/cleaner_c2c4_gz/`를 쓴다.)
 
 ## 시간과 결과 위치
 12판 x 약 7분, 합쳐 약 1시간 반. 판 폴더 `~/gz_runs/fw_c2c4/<번호>_<이름>/`(bag, launch.log, fleet_record.jsonl, mem.txt, run_meta.txt).
 끝났는지는 `~/gz_runs/fw_c2c4.done` 파일로 안다.
 
 ## 안전하게 멈추기
-지금 도는 판만: `kill -INT -- -<launch의 pgid>`(`ps -eo pid,pgid,args | grep "ros2 launch"`로 확인). `run_all.sh` 전체: 그 쉘 pid에 `kill -INT <pid>`(잠금과 done 파일은 EXIT trap이 정리). 이름 패턴으로 죽이지 않는다.
+지금 도는 판만: `kill -INT -- -<launch의 pgid>`(`ps -eo pid,pgid,args | grep "ros2 launch"`로 확인). `run_all.sh` 전체: 그 쉘 pid에 `kill -INT <pid>`(INT trap이 지금 판의 launch · bag · mover 묶음을 멈추고, 잠금과 done 파일은 EXIT trap이 정리). 이름 패턴으로 죽이지 않는다.
 메모리가 1500 MB 밑이면 스스로 그 판을 멈추고 `MEMSTOP` 파일을 남긴다.

@@ -13,6 +13,13 @@ cleanup() {
   mkdir -p "$(dirname "$R")"; touch "$R.done"
 }
 trap cleanup EXIT
+lpid=""; bpid=""; mpid=""
+# INT/TERM: setsid로 띄운 지금 판(launch, bag, mover)을 먼저 멈춘 뒤 끝낸다(잠금은 EXIT trap이 푼다)
+on_signal() {
+  for g in $mpid $bpid $lpid; do stop_group "$g"; done
+  exit 130
+}
+trap on_signal INT TERM
 cd "$HOME" || exit 1
 
 # 무거운 실행 공유 잠금(디렉터리)
