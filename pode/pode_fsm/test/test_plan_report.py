@@ -162,6 +162,18 @@ def test_the_last_path_is_sent_again_on_the_tick_when_no_new_path_comes():
     assert r.on_tick(None, 5 * P.refresh_s) == []
 
 
+def test_a_changed_path_right_after_a_refresh_is_not_held_back():
+    # 다시 알림은 최소 간격을 새로 세지 않는다: 바로 뒤에 온 바뀐 길이 나간다
+    r, _ = report(L_PATH)
+    assert len(r.on_tick(SEG, P.refresh_s)) == 1
+    moved = dense([(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)])
+    _, out = report(moved, now=P.refresh_s + 0.1, r=r)
+    assert out == [PlanSend("o1", 2, ((0.0, 0.0), (1.0, 1.0)))]
+    # 바뀐 길을 보낸 뒤에는 다시 알림도 그때부터 센다
+    assert r.on_tick(SEG, P.refresh_s + 5.0) == []
+    assert len(r.on_tick(SEG, 2 * P.refresh_s + 0.1)) == 1
+
+
 def test_the_tick_sends_nothing_for_a_segment_without_a_path():
     r = PlanReport(P)
     assert r.on_tick(SEG, 100.0) == []

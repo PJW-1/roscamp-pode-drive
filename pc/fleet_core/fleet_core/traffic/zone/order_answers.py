@@ -51,9 +51,13 @@ class OrderAnswers:
         m = self._robots.get(robot)
         if m is None:
             return
-        if len(points) >= 2:
-            m.plan = MovePlan(order_id, seq_id, tuple((float(x), float(y)) for x, y in points),
-                              self._clock())
+        pts = []
+        for x, y in points:
+            p = (float(x), float(y))
+            if not pts or math.dist(pts[-1], p) > 1e-9:
+                pts.append(p)
+        if len(pts) >= 2:
+            m.plan = MovePlan(order_id, seq_id, tuple(pts), self._clock())
         elif not points and m.plan is not None and (m.plan.order_id, m.plan.seq) == (order_id,
                                                                                        seq_id):
             m.plan = None

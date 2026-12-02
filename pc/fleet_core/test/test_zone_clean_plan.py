@@ -142,6 +142,20 @@ def test_the_base_ahead_mode_follows_the_plan_too():
     assert t._base_near(pode1, far, reach)
 
 
+def test_repeated_points_in_a_plan_are_dropped_when_it_is_stored():
+    w = _aisle_meeting(clean_base_check="ahead")
+    t, (c, pode1) = w.t, _robots(w)
+    doubled = [p for q in AISLE_PLAN for p in (q, q)]
+    t.on_move_plan("pode1", ORDER_ID, SEQ, doubled)
+    assert pode1.plan.points == tuple(AISLE_PLAN)
+    reach = w.params.clean_conflict_reach_m
+    assert t._base_near(pode1, [(1.20, 0.50), (1.40, 0.50)], reach)
+    assert not t._base_near(pode1, [(0.80, 0.20), (1.00, 0.20)], reach)
+    # 같은 점만 되풀이한 길은 길이 아니다: 두지도 지우지도 않는다
+    t.on_move_plan("pode1", ORDER_ID, SEQ, [AISLE_PLAN[0]] * 3)
+    assert pode1.plan.points == tuple(AISLE_PLAN)
+
+
 def test_a_one_point_plan_stored_by_mistake_neither_sets_nor_clears():
     w = _aisle_meeting()
     t, (c, pode1) = w.t, _robots(w)

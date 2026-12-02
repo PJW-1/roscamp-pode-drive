@@ -92,7 +92,8 @@ class PlanReport:
         self.p = params
         self._seg: Segment | None = None  # 길을 보냈고 아직 끝을 알리지 않은 구간
         self._sent: Polyline | None = None
-        self._at = 0.0
+        self._at = 0.0  # 길을 마지막으로 보낸 때(최소 간격)
+        self._told = 0.0  # 길이든 다시 알림이든 마지막으로 보낸 때(다시 알리는 간격)
 
     def on_segment(self, segment: Segment | None) -> list[PlanSend]:
         if self._seg is None or segment == self._seg:
@@ -105,8 +106,8 @@ class PlanReport:
         """주기마다: 구간이 끝났으면 빈 보고, 새 길이 오지 않아도 다시 알릴 때가 되면 마지막 길."""
         out = self.on_segment(segment)
         if (self._seg is not None and segment == self._seg
-                and 0.0 < self.p.refresh_s <= now - self._at):
-            self._at = now
+                and 0.0 < self.p.refresh_s <= now - self._told):
+            self._told = now
             out.append(PlanSend(segment[0], segment[1], tuple(self._sent.points)))
         return out
 
@@ -120,8 +121,8 @@ class PlanReport:
         if segment == self._seg:
             if now - self._at < self.p.min_period_s:
                 return out
-            due = 0.0 < self.p.refresh_s <= now - self._at
+            due = 0.0 < self.p.refresh_s <= now - self._told
             if not due and not _moved(points, self._sent, self.p.change_m):
                 return out
-        self._seg, self._sent, self._at = segment, Polyline(points), now
+        self._seg, self._sent, self._at, self._told = segment, Polyline(points), now, now
         return out + [PlanSend(segment[0], segment[1], tuple(points))]
