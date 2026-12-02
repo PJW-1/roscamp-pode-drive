@@ -4,6 +4,7 @@
     python3 tools/cleaner_defer_sweep.py -c default ahead05 --seeds 1 2 --jobs 4
     python3 tools/cleaner_defer_sweep.py --json out.json --md out.md
     python3 tools/cleaner_defer_sweep.py -c default --trace --json out.json   # STUCK · 긴 대기 기록
+    python3 tools/cleaner_defer_sweep.py -c default --set clean_band_from_plan=true   # 값을 바꿔서
 
 판: 운반 pode1(P-2)·pode2(P-3) + 청소 pode3(P-1), cleaners pode3. 운반 주문이 모두 끝나고 청소
 첫 바퀴가 끝나면(청소 없음 판은 주문만, 청소 혼자 판은 바퀴만) 멈춘다. 상한 900 s.
@@ -314,6 +315,21 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
 
     last_event, stalled = 0.0, None
     tracer = Trace(w, transports, cleaning) if trace else None
+    # 로봇이 알린 길(move_plan)의 수와, 관제가 띠를 그릴 때 그 길을 쓴 횟수
+    plans = Counter()
+    told, nav_way = w.manager.on_move_plan, w.traffic._nav_way
+
+    def on_move_plan(robot, order_id, seq_id, points):
+        plans["sent" if points else "cleared"] += 1
+        plans["points_max"] = max(plans["points_max"], len(points))
+        told(robot, order_id, seq_id, points)
+
+    def used(m):
+        way = nav_way(m)
+        plans["used"] += way is not None
+        return way
+
+    w.manager.on_move_plan, w.traffic._nav_way = on_move_plan, used
     while w.t < LIMIT_S:
         n_events = len(w.events)
         w.step()
@@ -385,6 +401,7 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
     out["transport_blocked_events"] = sum(tev[c] for c in TRANSPORT_BLOCK)
     out["transport_yield_events"] = sum(tev[c] for c in TRANSPORT_YIELD)
     out["transport_blocked_onsets"] = sum(blocked_onsets.values())
+    out["move_plans"] = {k: plans[k] for k in ("sent", "cleared", "points_max", "used")}
     if tracer is not None:
         out["trace"] = tracer.result()
     if not cleaning:
@@ -550,6 +567,8 @@ def main(argv=None) -> int:
     ap.add_argument("--map", action="append", default=[], metavar="LAYOUT=PATH",
                     help="배치 이름 대신 쓸 지도 yaml (예: v7=pc/fleet_core/fleet_core/data/"
                          "fleet_map_v7.yaml). 여러 번 줄 수 있다")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="sets",
+                    help="모든 조건에 더할 관제 파라미터(예: clean_band_from_plan=true). 여러 번 줄 수 있다")
     ap.add_argument("--trace", action="store_true",
                     help="STUCK과 5 s 넘는 청소 대기마다 막은 이유와 운반 로봇 상태를 json에 적는다")
     args = ap.parse_args(argv)
@@ -559,6 +578,9 @@ def main(argv=None) -> int:
         if not any(c[1] == layout and c[2] == NO_CLEANER for c in chosen):
             chosen.insert(0, next(c for c in CONDITIONS if c[1] == layout and c[2] == NO_CLEANER))
     maps = dict(pair.split("=", 1) for pair in args.map)
+    import yaml
+    more = {key: yaml.safe_load(value) for key, value in (pair.split("=", 1) for pair in args.sets)}
+    chosen = [(*c[:3], {**c[3], **more}) for c in chosen]
     tasks = [(*c, seed, maps, args.trace) for c in chosen for seed in args.seeds]
     with ProcessPoolExecutor(max_workers=args.jobs or None) as pool:
         runs = list(pool.map(_run, tasks))

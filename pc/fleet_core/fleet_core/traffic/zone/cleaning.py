@@ -667,13 +667,13 @@ class Cleaning:
                 return f"meets {other.name}'s way"
         return ""
 
-    def _band_ahead(self, band):
-        """운반 로봇이 곧 지날 띠: 첫 구간 전체와, 그 뒤는 로봇에서 clean_conflict_ahead_m 안."""
+    def _band_ahead(self, band, first: int = 1):
+        """운반 로봇이 곧 지날 띠: 첫 구간(band[:first + 1]) 전체와, 그 뒤는 로봇에서 clean_conflict_ahead_m 안."""
         if len(band) < 2:
             return list(band)
-        out = [band[0], band[1]]
-        left = self.params.clean_conflict_ahead_m - math.dist(band[0], band[1])
-        for a, b in pairwise(band[1:]):
+        out = list(band[:first + 1])
+        left = self.params.clean_conflict_ahead_m - sum(math.dist(a, b) for a, b in pairwise(out))
+        for a, b in pairwise(band[first:]):
             if left <= 1e-9:
                 break
             span = math.dist(a, b)
@@ -716,9 +716,18 @@ class Cleaning:
 
     def _clean_band(self, other, full: bool = False):
         """띠의 중심선 점들. full이면 base 대신 남은 route 전체. 가는 곳이 없는 로봇은 None."""
+        way = self._clean_way(other, full)
+        return None if way is None else way[0]
+
+    def _clean_way(self, other, full: bool = False):
+        """(띠의 중심선 점들, 첫 구간이 끝나는 점의 번호). 가는 곳이 없는 로봇은 None.
+
+        첫 구간은 지금 자리에서 지금 다리 끝까지다. 로봇이 보고한 실제 경로를 쓸 수 있으면 그 경로를 따라가고,
+        없으면 곧은 선이다. 그 뒤 다리는 끝점끼리 잇는다.
+        """
         site, route, goal = self.site, other.route, other.goal
         wanted = self._wanted(other)
-        ends, seen = [], set()
+        ends, seen, real = [], set(), []
         if route is not None:
             stop = len(route.edges) if full else route.granted
             edges = list(route.edges[route.done:stop])
@@ -726,6 +735,12 @@ class Cleaning:
                 if getattr(edge, "b", None) not in wanted:
                     break
                 edges.append(edge)
+            nav = self._nav_way(other)
+            if nav is not None and nav[0] - route.done <= len(edges):
+                # 지금 nav_goal 조각의 edge들은 실제 경로로 바꾼다
+                real = nav[1][1:]
+                seen.update(getattr(edge, "b", None) for edge in edges[:nav[0] - route.done])
+                edges = edges[nav[0] - route.done:]
             for edge in edges:
                 ends.append(tuple(edge.points[-1]))
                 seen.add(getattr(edge, "b", None))
@@ -733,13 +748,15 @@ class Cleaning:
             ends.append(site.node_pose(goal.end))
             seen.add(goal.end)
         ends += [site.node_pose(n) for n in wanted if n not in seen]
-        if not ends and goal is None:
+        if not ends and not real and goal is None:
             return None
-        pts = [(other.x, other.y)]
-        for p in ends:
+        pts, first = [(other.x, other.y)], 1
+        for k, p in enumerate([*real, *ends]):
             if math.dist(pts[-1], p) > 1e-9:
                 pts.append(p)
-        return pts
+            if k == len(real) - 1:
+                first = max(1, len(pts) - 1)
+        return pts, first
 
     def _band_reach(self) -> float:
         return self.params.clean_yield_band_m / 2 + self.params.footprint_radius_m
@@ -1033,7 +1050,11 @@ class Cleaning:
         plan, p, site = self._clean_plan, self.params, self.site
         here, pos = (m.x, m.y), (other.x, other.y)
         band = self._clean_band(other, full=True) or [pos]
-        reach, ahead = self._band_reach(), self._band_ahead(band)
+        way = self._clean_way(other, full=True)
+        # 실제 경로로 그린 띠는 첫 구간이 여러 점이다
+        first = way[1] if way is not None and way[0] == band else 1
+        reach = self._band_reach()
+        ahead = self._band_ahead(band) if first == 1 else self._band_ahead(band, first)
         # 가까운 순서는 곧은 거리가 아니라 청소 격자 위로 가는 거리다(진열대 건너편은 멀다)
         steps = plan.steps(here)
         js, iz = plan.free.nonzero()
@@ -1221,6 +1242,12 @@ class Cleaning:
             near = _ahead((other.x, other.y), edges, self.params.clean_conflict_ahead_m)
             return any(_segments_gap(a, b, c, d) <= reach
                        for c, d in pairwise(near) for a, b in pairwise(pts))
+        nav = self._nav_plan(other)
+        if nav is not None and nav[0] <= route.granted:
+            if any(_segments_gap(a, b, c, d) <= reach
+                   for c, d in pairwise(nav[2]) for a, b in pairwise(pts)):
+                return True
+            edges = edges[nav[0] - route.done:]
         for edge in edges:
             for c, d in pairwise(edge.points):
                 if any(_segments_gap(a, b, c, d) <= reach for a, b in pairwise(pts)):
@@ -1233,11 +1260,19 @@ class Cleaning:
         if route is None or self.params.clean_base_check == OFF:
             return []
         pts = []
-        for edge in route.edges[route.done:route.granted]:
-            for q in edge.points:
-                if not pts or math.dist(pts[-1], q) > 1e-9:
-                    pts.append(tuple(q))
+        for q in self._base_points(other):
+            if not pts or math.dist(pts[-1], q) > 1e-9:
+                pts.append(tuple(q))
         return pts
+
+    def _base_points(self, other) -> list:
+        """base의 점들. 지금 nav_goal 조각은 로봇이 보고한 실제 경로로 바꾼다."""
+        route = other.route
+        edges = route.edges[route.done:route.granted]
+        nav = self._nav_plan(other)
+        if nav is None or nav[0] > route.granted:
+            return [q for edge in edges for q in edge.points]
+        return [*nav[2], *(q for edge in edges[nav[0] - route.done:] for q in edge.points)]
 
     def _nears(self, node: str, pts) -> bool:
         """다리가 출발 자리보다 그 지점에 다가가는가."""
