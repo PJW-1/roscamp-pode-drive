@@ -52,6 +52,11 @@ def account_exists(conn: psycopg.Connection, account_id: int) -> bool:
                         (account_id,)).fetchone() is not None
 
 
+def account_role(conn: psycopg.Connection, account_id: int) -> str | None:
+    row = conn.execute("SELECT role FROM account WHERE account_id = %s", (account_id,)).fetchone()
+    return row[0] if row else None
+
+
 # ---- 접수 ----
 class _Rollback(Exception):
     """큰 트랜잭션을 되돌리고 거절 답을 돌려주기 위한 내부 신호."""
