@@ -38,7 +38,7 @@
 ## 12-02 실측 (pode2)
 
 - Pi 4 CPU(TT-56): pode_fsm 주행 81 → 60 %(한 코어 기준, CPU 줄이기 P1 · P2 없음 대 있음, 정지 40 → 34 %), 주기 놓침 0번, 쓰로틀 없음. 판정은 계획의 진짜 기준(주기 놓침 0, 보드 여유 10 % 이상)으로 통과다. pode_fsm 25 % 목표는 후보 효과를 따지지 않고 거꾸로 센 잠정치라 판정에 쓰지 않는다(사용자 결정). P3 · P4는 보류, MPPI나 RL을 실물 기본으로 올려 여유가 모자랄 때 다시 본다. 기록 [`results/2026-12-02/tt56_pi4_cpu/`](../results/2026-12-02/tt56_pi4_cpu/README.md).
-- MPPI L1 실측: 계산 시간 통과(p95 18.09 · 16.95 ms, 50 ms 초과 0) · 주행 품질 미달(RotationShim 재검사로 끊김, `rotate_to_heading_once`로는 E-3 앞 멈춤) → 실물 기본은 RPP 유지, 다음은 시뮬 튜닝(RotationShim은 안전망으로 남김). 기록 [`results/2026-12-02/mppi_pi4_real/`](../results/2026-12-02/mppi_pi4_real/README.md).
+- MPPI L1 실측: 계산 시간 통과(p95 18.09 · 16.95 ms, 50 ms 초과 0) · 주행 품질 미달(끊김은 RotationShim 재검사 때문으로 보이나 bag으로 어느 분기가 명령했는지는 확인하지 못한 추정, `rotate_to_heading_once`로는 E-3 앞 멈춤) → 실물 기본은 RPP 유지, 다음은 시뮬 튜닝(RotationShim은 안전망으로 남김). 기록 [`results/2026-12-02/mppi_pi4_real/`](../results/2026-12-02/mppi_pi4_real/README.md).
 
 ## 12-02 정한 것 (사용자, 제안대로)
 
@@ -55,9 +55,9 @@
 
 ## 실물 쪽 주의
 
-- 실물 Nav2의 기본 `controller_plugins`에는 MPPI가 없다. Pi에 `nav2_mppi_controller`가 없어서 뺐다([report_2026-11-22_night.md](report_2026-11-22_night.md) 1.2절). `MPPI=1 start.sh`(12-01 병합)는 FollowPathMPPI(L1)와 TimingShim을 더해 측정 판을 돈다. 그 전에 Pi에 `ros-jazzy-nav2-mppi-controller`를 깔고, 체크리스트 1절의 설치 확인 셋을 통과해야 한다.
+- 실물 Nav2의 기본 `controller_plugins`에는 MPPI가 없다(12-02 pode2에는 `ros-jazzy-nav2-mppi-controller`를 깔았고 pode1은 아직). 처음에 Pi에 `nav2_mppi_controller`가 없어서 뺐다([report_2026-11-22_night.md](report_2026-11-22_night.md) 1.2절). `MPPI=1 start.sh`(12-01 병합)는 FollowPathMPPI(L1)와 TimingShim을 더해 측정 판을 돈다. 그 전에 Pi에 `ros-jazzy-nav2-mppi-controller`를 깔고, 체크리스트 1절의 설치 확인 셋을 통과해야 한다.
 - 12-01 병합 뒤 `deploy.sh`는 `pode_timing_shim`도 복사한다. 로봇의 `colcon build`가 처음으로 C++ 패키지를 빌드하므로 시간이 더 걸린다. 빌드에는 Nav2 헤더(`nav2_core`, `nav2_costmap_2d`, `nav2_util`)가 필요하고, 시험을 켠 기본 빌드는 `ament_cmake_gtest` · `tf2_ros`도 찾는다. 시험 쪽에서 막히면 `colcon build --cmake-args -DBUILD_TESTING=OFF`로 빌드한다. MPPI 없이 띄우는 판은 이 패키지를 불러오지 않는다.
 - 청소 1단계(12-01 병합) 뒤에도 실물 청소 로봇은 `CLEANER=1 start.sh`일 때만 FollowWall을 쓴다. 켜려면 Pi에 `pode_follow_wall`이 깔려 있어야 하고, 그 전에 lidar 치우침(+6~+21 mm)을 줄자로 확인한다. 관제의 가장자리 한 바퀴는 설정 파일에 `clean_edge_every: 1`을 넣어야 돈다. **main에서는 켜지 않는다:** 12-01 병합 검토(Codex)에서 켰을 때만 생기는 결함을 찾았다. 가장자리 다리가 재연결 점보다 벽 쪽에서 성공으로 끝나면 후진 없이 다음 다리로 간다(`cleaning.py:1332`). 고친 판은 2단계 브랜치(`5e6a378f`, `0cc6de96`)에만 있다.
-- TT-54 남은 틈 · 배터리(12-01 저녁 병합)는 로봇에 아직 배포하지 않았다. 배포 뒤에는 IDLE 보고가 Nav2 lifecycle이 active가 된 뒤로 늦어지고(WSL 실측 약 2 s), 실물 `start.sh`가 `battery/percent`(Float32)를 구독한다. 처음 실물에서 `ros2 topic echo /pode1/battery/percent --once`로 단위가 0~100인지 확인한다. 값이 1보다 크면 0~100이다. 1 이하이면 한 번 읽은 값으로는 가를 수 없으니(0.8은 0.8 %일 수도 80 %일 수도 있다), 같은 때의 `battery/voltage`나 알려진 충전 상태와 대조한다. 0~1이면 관제가 100분의 1로 본다.
-- pode_fsm CPU 줄이기(12-01 병합)는 로봇에 아직 배포하지 않았다. P2로 rclpy 기본 QoS · 타입 불일치 경고가 pode_fsm 쪽에서는 꺼지므로, 그런 불일치는 PC 쪽 로그나 `ros2 topic info -v`로 확인한다. Pi 4 CPU는 실물 날 배포한 뒤 다시 잰다.
+- TT-54 남은 틈 · 배터리(12-01 저녁 병합)는 12-02에 pode2에만 올라갔다(지금 키트 `b107da32`, 배터리 단위 0~100 확인). pode1에는 아직 배포하지 않았다. 배포 뒤에는 IDLE 보고가 Nav2 lifecycle이 active가 된 뒤로 늦어지고(WSL 실측 약 2 s), 실물 `start.sh`가 `battery/percent`(Float32)를 구독한다. 처음 실물에서 `ros2 topic echo /pode1/battery/percent --once`로 단위가 0~100인지 확인한다. 값이 1보다 크면 0~100이다. 1 이하이면 한 번 읽은 값으로는 가를 수 없으니(0.8은 0.8 %일 수도 80 %일 수도 있다), 같은 때의 `battery/voltage`나 알려진 충전 상태와 대조한다. 0~1이면 관제가 100분의 1로 본다.
+- pode_fsm CPU 줄이기(12-01 병합)는 12-02에 pode2에 올려 Pi 4에서 쟀다(위 "12-02 실측"). pode1에는 아직 배포하지 않았다. P2로 rclpy 기본 QoS · 타입 불일치 경고가 pode_fsm 쪽에서는 꺼지므로, 그런 불일치는 PC 쪽 로그나 `ros2 topic info -v`로 확인한다.
 - 지난 인수인계 문서: [worklog_drive_handoff_2026-11-17.md](worklog_drive_handoff_2026-11-17.md) (11-17 기준, 그 뒤 상태는 이 문서와 보고서를 본다).
