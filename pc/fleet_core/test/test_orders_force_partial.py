@@ -8,6 +8,7 @@ from fleet_core.common.commands import (
     ArmFillResult,
     ArmResetCmd,
     ArmStationBlocked,
+    ArmSwapCmd,
     ArmSwapResult,
     DispatchCmd,
     OrderRecord,
@@ -15,7 +16,7 @@ from fleet_core.common.commands import (
     ReportOrderCmd,
     ReportTripCmd,
 )
-from test_orders_fill_ship import filling, make
+from test_orders_fill_ship import at_outbound, filling, make
 
 
 def test_force_partial_on_an_arm_fault_hold_ships_as_forced_partial():
@@ -136,3 +137,28 @@ def test_a_second_force_partial_after_the_first_is_refused():
 def test_other_trip_commands_are_not_implemented():
     assert make().on_trip_command("resume_fill", "T-1", {"A": 1}) == (
         False, "NOT_IMPLEMENTED", "주문 쪽 미구현")
+
+
+def test_force_partial_on_a_swap_hold_resets_the_arm_and_swaps_again():
+    o, _ = at_outbound()
+    o.step("r1")
+    o.take_output()
+    o.on_arm_report(ArmFault("r1", "swap", "arm_ship", "boom"))
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    assert o.take_output() == [ArmResetCmd("r1")]
+    assert "T-1" not in o._holds and o._robots["r1"].held == ""
+    o.step("r1")
+    assert o.take_output() == [ArmSwapCmd("r1", "OUTBOUND", "T-1", True, True)]
+    o.on_arm_report(ArmSwapResult("r1", True, True))
+    assert ReportOrderCmd("T-1", "r1", "PARTIAL", {"A": 1}, {}, "",
+                          end_reason="FORCED_PARTIAL") in o.take_output()
+
+
+def test_force_partial_on_a_hold_in_another_stage_is_refused():
+    o = filling()
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.take_output()
+    o._robots["r1"].stage = "OUTBOUND"
+    assert o.on_trip_command("force_partial", "T-1", {})[:2] == (False, "ORDER_STATE")
+    assert o.take_output() == []

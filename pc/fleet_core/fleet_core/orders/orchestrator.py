@@ -23,19 +23,19 @@ from fleet_core.common.commands import (
     FORCE_NOT_IMPLEMENTED,
     FORCE_ROBOT_FAULT,
     FORCE_UNKNOWN_ORDER,
+    FORCED_PARTIAL,
     HELD,
     HOLD_ARM_FAULT,
     HOLD_ROBOT_FAULT,
     NO_ROBOT,
-    FORCED_PARTIAL,
     OPERATOR_ABORT,
     PARTIAL,
     SHIPPED,
     SWAP,
     TRIP_ASSIGNED,
-    TRIP_RECEIVED,
     TRIP_FILLING,
     TRIP_FILLING_PAUSE,
+    TRIP_RECEIVED,
     TRIP_TRANSPORTING,
     ArmDeclined,
     ArmFailedCmd,
@@ -456,11 +456,19 @@ class OrderOrchestrator:
                       if r.order is not None and r.order.order_id == trip_id), None)
         if robot is None:
             if any(o.order_id == trip_id for o in self._board):
-                return False, FORCE_NOT_HELD, f"{trip_id}: 로봇에 묶이지 않은 대기 주문"
+                return False, FORCE_NOT_HELD, f"{trip_id}: 보류 · 끝난 주문이거나 로봇에 묶이지 않음"
             return False, FORCE_UNKNOWN_ORDER, f"{trip_id}: 모르는 주문"
         rec = self._robots[robot]
         b = rec.order
-        if rec.held == HOLD_ARM_FAULT:
+        if rec.held == HOLD_ARM_FAULT and rec.stage == SWAPPING:
+            # 교환 중 팔 고장: 이미 찬 바구니가 출고대에 있다. 팔만 초기화하고 다음 step이 교환을
+            # 다시 묻는다(on_force_ship과 같다). 끝은 담은 수와 상관없이 FORCED_PARTIAL이다.
+            rec.held = ""
+            self._holds.pop(trip_id, None)
+            b.forced = True
+            self._out.append(ArmResetCmd(robot))
+            return True, "", ""
+        if rec.held == HOLD_ARM_FAULT and rec.stage == FILLING:
             rec.held = ""
             self._holds.pop(trip_id, None)
             if sum(b.placed.values()) >= 1:
