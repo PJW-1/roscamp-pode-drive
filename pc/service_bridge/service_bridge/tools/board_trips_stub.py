@@ -2,7 +2,7 @@
 #     python -m service_bridge.tools.board_trips_stub [--trips FILE.json]
 # 하는 일: /system/mode(TEST) 한 번 발행, /bridge/list_board_trips(FILE.json 또는 빈 목록),
 #          /bridge/hello(epoch는 메모리: 같은 boot_id는 같은 값, 새 boot_id는 하나 큼),
-#          /bridge/report_trip(늘 APPLIED, 한 줄 로그), /bridge/report_command(늘 accepted).
+#          /bridge/report_trip(늘 APPLIED, 한 줄 로그. 진짜 브리지가 거절할 전이면 WARN), /bridge/report_command(늘 accepted).
 # 주의: 진짜 브리지와 같은 도메인에서 띄우지 말 것. epoch와 보고를 가로채고 /system/mode를 TEST로
 #       덮어쓴다. psycopg를 부르지 않아 venv 없이(시스템 python3)도 돈다.
 # FILE.json: [{"trip_id": "...", "items": {"mentos": 1}, "status": "RECEIVED",
@@ -22,6 +22,7 @@ from fleet_interfaces.srv import Hello, ListOpenTrips, ReportCommand, ReportTrip
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 
+from service_bridge.core.transitions import is_allowed
 from service_bridge.tools.common import load_default_contract
 
 
@@ -46,8 +47,19 @@ def load_trips(path: str) -> list[OpenTrip]:
     return trips
 
 
+_KNOWN = frozenset({"RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE", "TRANSPORTING",
+                    "SHIPPED", "PARTIAL", "HELD", "CANCELLED"})
+
+
 def _counts(items) -> dict[str, int]:
     return {i.kind: i.count for i in items}
+
+
+def rejection_note(prev: str, new: str, trip_id: str) -> str:
+    """진짜 브리지가 이 전이를 거절할 때의 경고문. 허용이면 빈 문자열."""
+    if prev not in _KNOWN or new not in _KNOWN or is_allowed(prev, new):
+        return ""
+    return f"진짜 브리지는 거절: {prev}→{new} ({trip_id})"
 
 
 # ---- 노드 ----
@@ -57,6 +69,8 @@ class BoardTripsStub(Node):
         self._trips = trips
         self._epoch = 0
         self._boots: dict[str, int] = {}   # boot_id -> epoch (메모리만)
+        # 건별 마지막 상태(메모리만). 진짜 브리지가 거절할 전이를 WARN으로만 알린다.
+        self._last = {t.trip_id: t.status for t in trips}
         contract = load_default_contract()
         self._mode_pub = self.create_publisher(
             SystemMode, contract.name("system_mode"), to_ros_qos(contract.qos("system_mode")))
@@ -92,6 +106,11 @@ class BoardTripsStub(Node):
         self.get_logger().info(
             f"report_trip {request.trip_id} {request.status} {request.reason!r} "
             f"placed={_counts(request.placed)} missing={_counts(request.missing)}")
+        note = rejection_note(self._last.get(request.trip_id, "RECEIVED"), request.status,
+                              request.trip_id)
+        if note:
+            self.get_logger().warning(note)
+        self._last[request.trip_id] = request.status
         response.accepted = True
         response.result = "APPLIED"
         response.reason = ""

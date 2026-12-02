@@ -27,6 +27,11 @@ else
     n=$(basename "$f" .yaml); [[ $n == real_* ]] || SCS+=("$n")
   done
 fi
+# 93 · 94는 브리지 대역 시험이 쓴다. 시나리오마다 도메인 하나씩 [BASE, BASE+N-1]을 쓴다.
+if [ "$BASE" -le 94 ] && [ $((BASE + ${#SCS[@]} - 1)) -ge 93 ]; then
+  echo "도메인 범위 $BASE..$((BASE + ${#SCS[@]} - 1))이 93 또는 94와 겹칩니다. -d로 시작 도메인을 옮기세요." >&2
+  exit 2
+fi
 rm -f "$OUT"/*/pgids.txt
 
 cleanup() {  # 기록된 모든 프로세스 그룹을 끈다

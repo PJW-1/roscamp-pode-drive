@@ -129,3 +129,21 @@ def test_stub_does_not_import_psycopg():
          "assert 'psycopg' not in sys.modules"],
         timeout=30)
     assert r.returncode == 0
+
+
+def test_rejection_note_warns_on_transitions_the_real_bridge_rejects():
+    from service_bridge.tools.board_trips_stub import rejection_note
+    assert rejection_note("HELD", "CANCELLED", "T-1") == "진짜 브리지는 거절: HELD→CANCELLED (T-1)"
+    assert rejection_note("HELD", "RECEIVED", "T-1") == ""
+    assert rejection_note("RECEIVED", "RECEIVED", "T-1") == ""
+
+
+def test_stub_logs_rejected_transition_but_still_answers_applied(stub_env):
+    c = stub_env()
+    for status in ("ASSIGNED", "HELD"):
+        req = ReportTrip.Request(trip_id="T-9", status=status)
+        r = call(c, ReportTrip, "/bridge/report_trip", req)
+        assert r.accepted and r.result == "APPLIED"
+    req = ReportTrip.Request(trip_id="T-9", status="CANCELLED")
+    r = call(c, ReportTrip, "/bridge/report_trip", req)
+    assert r.accepted and r.result == "APPLIED"
