@@ -66,6 +66,7 @@ main 병합, 팀 레포 push, 로봇 배포는 하지 않았다.
 - Gazebo: `tools/replay.py`로 cleaner_h4 기록 9판을 재생한 출력이 변경 전 코드와 변경 후 코드에서 같다(`diff` 빈 출력).
   끔 3판은 "same as recorded"다. 켬 6판은 두 코드 모두 같은 줄에서 기록과 다른데, 기록 뒤에 들어간 H4 고침(0f43563b) 때문이다. 기록을 만든 코드(93db97b8)에 이 변경을 얹으면 9판 모두 "same as recorded"다.
 - 단위 시험: 합친 코드(8c1b0970)에서 `pc/fleet_core` 전체 1975 passed, 7 xfailed(H4 고침 1962 passed에 새 시험 13건이 늘었고 xfail 수는 같다).
+  ROS를 쓰는 시험(도메인 62, 파일 하나씩, 합친 코드): `pode/pode_fsm` · `sim/fake_robots`의 `test_ros_*` · `test_launch*` 파일 모두 exit 0, `sim/fleet_gz_sim` 656 passed, `pc/fleet_manager` 352 passed.
 
 ## 5. 오차 표
 
