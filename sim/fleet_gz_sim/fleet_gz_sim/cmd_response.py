@@ -38,16 +38,21 @@ class Channel:
         self._held = 0.0
         self._out = 0.0
         self._last: float | None = None
+        self._latest: float | None = None  # push · step에서 본 가장 늦은 시각
 
     def _reset_if_back(self, t: float) -> None:
         # 시계가 뒤로 가면(시뮬 리셋) 처음 상태로
-        if self._last is not None and t < self._last:
+        if self._latest is not None and t < self._latest:
             self._queue.clear()
             self._held = self._out = 0.0
-            self._last = None
+            self._last = self._latest = None
+        self._latest = t if self._latest is None else max(self._latest, t)
 
     def push(self, t: float, value: float) -> None:
         self._reset_if_back(t)
+        # 첫 step 전 입력이면 응답 시간을 이 입력부터 센다
+        if self._last is None:
+            self._last = t
         self._queue.append((t, value))
 
     def _advance(self, t: float) -> None:

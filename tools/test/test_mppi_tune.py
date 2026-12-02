@@ -170,9 +170,12 @@ def test_tune_report_counts_far_stalls_per_repeat_for_b():
         return {"scenario": "e3_side", "leg": leg, "controller": "FollowPathMPPI_S_once",
                 "repeat": rep, "stall_far_s": stall_s, "mid_reint_cmd_s": None,
                 "mppi_cmd_n": None, "shim_gt025_n": None}
-    rows = [row(0, 0.0), row(0, 12.0, "side7"), row(1, 9.0), row(2, 0.0)]
-    assert "1/3판" in tr.verdicts(rows) and "→ 재현" in tr.verdicts(rows)
-    assert "재현 안 됨" in tr.verdicts([row(0, 9.9)])
+    rows = [row(0, 0.0), row(0, 12.0, "side7"), row(1, 9.0), row(2, 0.0), row(3, 0.0), row(4, 0.0)]
+    assert "1/5판" in tr.verdicts(rows) and "→ 재현\n" in tr.verdicts(rows) + "\n"
+    assert "재현 안 됨" in tr.verdicts([row(r, 9.9) for r in range(5)])
+    assert "(판 3 < 5)" in tr.verdicts(rows[:4])
+    other = [{**r, "controller": "FollowPathMPPI_L1"} for r in rows]
+    assert "멈춤 있음(참고)" in tr.verdicts(other) and "재현" not in tr.verdicts(other)
 
 
 def test_tune_report_pools_the_shim_fraction_for_a():
@@ -185,3 +188,6 @@ def test_tune_report_pools_the_shim_fraction_for_a():
     assert "22 %" in text and "재현 안 됨" in text  # 90/400, 0.5 s < 1.7 s
     rows[0]["mid_reint_cmd_s"] = 3.0
     assert "→ 재현" in tr.verdicts(rows)  # 평균 1.75 s
+    # e3_box 자료는 A에 섞지 않는다
+    box = [{**r, "scenario": "e3_box", "mid_reint_cmd_s": 0.0, "shim_gt025_n": 0} for r in rows]
+    assert tr.verdicts(rows + box) == tr.verdicts(rows)

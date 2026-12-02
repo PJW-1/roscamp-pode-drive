@@ -295,7 +295,7 @@ def main(argv=None):
                 no_data.append((topic, viz))  # 토픽은 있는데 값이 없다
     # 같은 종류(판정용/진단) 다른 입력(같은 토픽의 다른 bag, 로그 이름과 bag 토픽이 서로 맞는 것)에
     # 자료가 있으면 자료 없음이 아니다. 진단 판 자료가 판정용 판의 자료 없음을 지우지 않는다
-    no_data = sorted({n for n, viz in no_data
+    missing = sorted({(n, viz) for n, viz in no_data
                       if not any((matches(s.name, n) or matches(n, s.name)) and s.visualize == viz
                                  for s in summaries)})
 
@@ -303,11 +303,13 @@ def main(argv=None):
         c = args.controller
         summaries = [s for s in summaries if matches(s.name, c)]
         incomplete = {k: v for k, v in incomplete.items() if matches(k, c)}
-        no_data = [k for k in no_data if matches(k, c)]
+        missing = [(k, viz) for k, viz in missing if matches(k, c)]
     for name, k in sorted(incomplete.items()):
         print(f"warning: {name}: {k} incomplete line(s) skipped")
-    for name in no_data:
-        print(f"{name}: no timing data")
+    for name, viz in missing:
+        print(f"{name}: no timing data{' (diagnostic run)' if viz else ''}")
+    # 진단 판의 자료 없음은 알리기만 하고 판정에 넣지 않는다
+    no_data = [n for n, viz in missing if not viz]
     if not summaries:
         print("no timing data")
         return 2

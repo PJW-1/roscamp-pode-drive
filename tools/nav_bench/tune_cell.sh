@@ -2,8 +2,8 @@
 # MPPI 시뮬 튜닝(12-02, docs/mppi_sim_tune_criteria_2026-12-02.md 7절) 칸 하나를 run_bench.sh로 돈다.
 #   tune_cell.sh CELL DOMAIN CONFIG SCENARIO "CONTROLLERS" REPEATS [CMD_RESPONSE] [OVERRIDES]
 # 결과: results/2026-12-02/mppi_sim_tune/<CELL>. 먼저 env를 source한다(ROS, ~/pinky_deps_ws, 이 저장소 install).
-# - 이 칸이 아닌 gz sim(다른 세션의 청소 작업 등)이 돌면 끝날 때까지 기다린다(사용자 답 4).
-#   내 것은 환경 변수 MPPI_TUNE=1로 가린다.
+# - 이 튜닝 작업(MPPI_TUNE=1)이 아닌 gz sim(다른 세션의 청소 작업 등)이 돌면 끝날 때까지 기다린다(사용자 답 4).
+#   튜닝 칸끼리는 두 도메인으로 같이 돈다(기준 문서 7절).
 # - ANGULAR_ACCEL(환경 변수)이 있으면 모델 각가속도 한계를 그 값으로(sim_angular_accel, 응답 노드 판).
 # - 잠금(BENCH_LOCK)은 이 PC 경로에 도메인마다 따로 둔다. 이 PC는 두 도메인을 같이 돈다(기준 문서 7절).
 set -u

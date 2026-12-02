@@ -387,3 +387,17 @@ def test_diagnostic_data_does_not_clear_missing_checked_data(tmp_path, capsys, m
         {topic: []} if str(bag) == str(empty) else real(bag, t)))
     assert tr.main(["--bag", str(empty), "--viz-bag", str(viz)]) == 2
     assert "RESULT NO_DATA" in capsys.readouterr().out
+
+
+def test_an_empty_diagnostic_bag_does_not_change_the_checked_result(tmp_path, capsys, monkeypatch):
+    (tmp_path / "judge").mkdir()
+    (tmp_path / "viz").mkdir()
+    topic = "/pode1/FollowPathMPPI/compute_ms"
+    judge = _write_bag(tmp_path / "judge", [(topic, "std_msgs/msg/Float32")])
+    empty_viz = _write_bag(tmp_path / "viz", [(topic, "std_msgs/msg/Float32")])
+    real = tr.read_bag_samples
+    monkeypatch.setattr(tr, "read_bag_samples", lambda bag, t=None: (
+        {topic: []} if str(bag) == str(empty_viz) else real(bag, t)))
+    assert tr.main(["--bag", str(judge), "--viz-bag", str(empty_viz), "--max-p95", "10"]) == 0
+    out = capsys.readouterr().out
+    assert "(diagnostic run)" in out and "RESULT PASS" in out

@@ -76,6 +76,19 @@ def test_a_clock_going_back_resets_the_channel():
     assert ch.step(1.06) == 0.05
 
 
+def test_an_input_before_the_first_step_keeps_its_elapsed_time():
+    ch = Channel(delay=0.05, tau=0.05)
+    ch.push(0.0, 1.0)
+    assert ch.step(0.1) == pytest.approx(1 - math.exp(-0.05 / 0.05))
+
+
+def test_a_clock_going_back_between_pushes_resets_the_channel():
+    ch = Channel(delay=0.05, tau=0.0)
+    ch.push(10.0, 0.2)
+    ch.push(1.0, 0.05)  # step 없이 시계가 뒤로
+    assert ch.step(1.06) == 0.05
+
+
 def test_deadband_zeroes_small_linear_speed_only():
     out = run_logic("v_deadband=0.03", [(0.0, 0.02, 0.02), (0.01, 0.04, 0.02)], [0.0, 0.01])
     assert out == [(0.0, 0.02), (0.04, 0.02)]
