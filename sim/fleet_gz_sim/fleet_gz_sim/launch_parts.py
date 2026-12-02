@@ -245,7 +245,7 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
 
 
 def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
-          wheel_shape: str = pode_model.SPHERE, angular_accel: float | None = None) -> list:
+          wheel_shape: str = pode_model.SPHERE, *, angular_accel: float | None = None) -> list:
     """Pode 모델만(robot_state_publisher와 Gazebo에 놓기). Nav2와 pode_fsm은 없다.
     lidar_noise: 라이다 거리 잡음 표준편차(m). None이면 모델 기본값(0.02).
     wheel_shape: 바퀴 충돌 모양. sphere는 제조사 모델 그대로, disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
@@ -300,7 +300,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
     x, y, yaw = str(x), str(y), str(yaw)
     actions = [
-        *model(ns, x, y, yaw, lidar_noise, wheel_shape, angular_accel),
+        *model(ns, x, y, yaw, lidar_noise, wheel_shape, angular_accel=angular_accel),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),
             launch_arguments={
