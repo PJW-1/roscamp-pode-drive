@@ -1,0 +1,39 @@
+== 꼬리 끔, 벽 쪽 0 cm: 물러나기 사건 1
+  edge 0: 시작 각   0.0° 돌기 0.00 s, 멈춤 (0.724, 0.105) on_edge False
+  edge 1: 시작 각 126.0° 돌기 1.66 s, 멈춤 (1.446, 0.111) on_edge False
+  edge 2: 시작 각  38.8° 돌기 0.00 s, 멈춤 (1.882, 0.242) on_edge True
+  edge 2 마치기: 시작 각   0.0° 돌기 0.00 s, 멈춤 (1.882, 0.242) on_edge True
+  edge_back -1: 시작 각  79.2° 돌기 0.84 s, 멈춤 (1.506, 0.132) on_edge False
+  edge 3: 시작 각 178.6° 돌기 2.57 s, 멈춤 (0.104, 0.324) on_edge False
+== 꼬리 끔, 벽 쪽 1 cm: 물러나기 사건 7
+  edge 0: 시작 각   0.0° 돌기 0.00 s, 멈춤 (0.724, 0.095) on_edge True
+  edge_back -1: 시작 각  45.4° 돌기 0.24 s, 멈춤 (1.068, 0.132) on_edge False
+  edge 1: 시작 각 140.4° 돌기 1.91 s, 멈춤 (1.446, 0.101) on_edge True
+  edge 1 마치기: 시작 각   8.7° 돌기 0.00 s, 멈춤 (1.451, 0.095) on_edge True
+  edge_back -1: 시작 각  52.2° 돌기 0.37 s, 멈춤 (1.106, 0.131) on_edge False
+  edge 2: 시작 각  20.8° 돌기 0.00 s, 멈춤 (1.892, 0.242) on_edge True
+  edge_back -1: 시작 각  34.3° 돌기 0.00 s, 멈춤 (1.506, 0.132) on_edge False
+  edge 3: 시작 각 178.6° 돌기 2.57 s, 멈춤 (0.094, 0.324) on_edge True
+  edge_back -1: 시작 각  37.1° 돌기 0.00 s, 멈춤 (0.131, 0.644) on_edge False
+== 꼬리 끔, 벽 쪽 2 cm: 물러나기 사건 5
+  edge 0: 시작 각   0.0° 돌기 0.00 s, 멈춤 (0.724, 0.085) on_edge True
+  edge_back -1: 시작 각  40.6° 돌기 0.08 s, 멈춤 (1.068, 0.132) on_edge False
+  edge 1: 시작 각 140.5° 돌기 1.91 s, 멈춤 (1.446, 0.091) on_edge True
+  edge_back -1: 시작 각  45.7° 돌기 0.25 s, 멈춤 (1.106, 0.131) on_edge False
+  edge 2: 시작 각  20.8° 돌기 0.00 s, 멈춤 (1.902, 0.242) on_edge True
+  새 명령 없음(단계 edge, 다리 None)
+== 꼬리 켬, 벽 쪽 0 cm: 물러나기 사건 0
+  edge 0: 시작 각   0.0° 돌기 0.00 s, 멈춤 (0.696, 0.139) on_edge False
+  edge 1: 시작 각 116.7° 돌기 1.49 s, 멈춤 (1.475, 0.130) on_edge False
+  edge 2: 시작 각  55.8° 돌기 0.43 s, 멈춤 (1.837, 0.286) on_edge False
+  edge 3: 시작 각  25.3° 돌기 0.00 s, 멈춤 (0.139, 0.299) on_edge False
+== 꼬리 켬, 벽 쪽 1 cm: 물러나기 사건 0
+  edge 0: 시작 각   0.0° 돌기 0.00 s, 멈춤 (0.696, 0.129) on_edge False
+  edge 1: 시작 각 115.3° 돌기 1.47 s, 멈춤 (1.475, 0.120) on_edge False
+  edge 2: 시작 각  50.3° 돌기 0.33 s, 멈춤 (1.847, 0.286) on_edge False
+  edge 3: 시작 각  24.9° 돌기 0.00 s, 멈춤 (0.129, 0.299) on_edge False
+== 꼬리 켬, 벽 쪽 2 cm: 물러나기 사건 0
+  edge 0: 시작 각   0.0° 돌기 0.00 s, 멈춤 (0.696, 0.119) on_edge False
+  edge 1: 시작 각 105.9° 돌기 1.30 s, 멈춤 (1.475, 0.110) on_edge False
+  edge 2: 시작 각  44.8° 돌기 0.23 s, 멈춤 (1.857, 0.286) on_edge False
+  edge 3: 시작 각  24.6° 돌기 0.00 s, 멈춤 (0.119, 0.299) on_edge False
