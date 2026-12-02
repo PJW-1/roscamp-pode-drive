@@ -430,6 +430,8 @@ def test_pick_loops_needs_known_rtf_and_ten_complete_runs():
     # 두 쪽 모두 한 방향이 통째로 빠져도 oe3는 두 방향이 있어야 한다
     one_way = [r for r in rows if r["leg"] == "to_e3"]
     assert tp.loops_table(one_way, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+    box = [{**r, "scenario": "e3_box"} for r in one_way]  # e3_box도 oe3처럼 두 방향이다
+    assert tp.loops_table(box, ["FollowPathMPPI_S_open"])[0]["ok"] is None
     # 느린 구간이라도 놓침 수를 모르면 판정하지 않는다
     slow = [{**r, "rtf": 0.5, "missed_loops": None} if i == 25 else r for i, r in enumerate(rows)]
     assert tp.loops_table(slow, ["FollowPathMPPI_S_open"])[0]["ok"] is None
