@@ -292,6 +292,49 @@ def test_deploy_copies_every_repo_dependency():
                 assert repo[dep] in deployed, f"{rel} needs {dep} ({repo[dep]})"
 
 
+# ---- deploy.sh: 옛 커밋으로 되돌려 배포해도 바뀐 파일은 다시 빌드된다 ----
+# git archive는 모든 파일 시각을 커밋 시각으로 찍는다. 그 시각을 그대로 옮기면 더 새 커밋의
+# 빌드 결과보다 소스가 오래돼 colcon이 새로 복사 · 컴파일하지 않는다(12-02 pode2에서 겪음)
+def _fake_ssh(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ssh = bin_dir / "ssh"
+    ssh.write_text("#!/bin/sh\n"
+                   "while [ $# -gt 0 ]; do case $1 in -l|-p|-o|-i|-e) shift 2;; -*) shift;; *) break;; esac; done\n"
+                   "shift\nexec sh -c \"$*\"\n")
+    ssh.chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir()
+    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(home))
+    return env, home
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="rsync 없음")
+def test_deploy_rollback_marks_changed_files_newer(tmp_path):
+    env, home = _fake_ssh(tmp_path)
+    run = lambda: subprocess.run(["bash", str(KIT / "deploy.sh"), "fakehost"], env=env,
+                                 capture_output=True, text=True, check=True)
+    run()
+    src = home / "nav2fleet_ws" / "src" / "pode" / "pode_fsm"
+    changed = src / "pode_fsm" / "node.py"
+    same = src / "package.xml"
+    assert changed.read_bytes() == (ROOT / "pode/pode_fsm/pode_fsm/node.py").read_bytes()
+    commit = int(subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct"],
+                                capture_output=True, text=True, check=True).stdout)
+    while time.time() - commit < 4:
+        time.sleep(0.5)
+    # 더 새 커밋이 깔려 있던 상태: 내용이 다르고 시각은 HEAD 커밋보다 늦다
+    later = commit + (time.time() - commit) / 2
+    changed.write_text("# 더 새 커밋의 내용\n")
+    os.utime(changed, (later, later))
+    os.utime(same, (later, later))
+    run()
+    assert changed.read_bytes() == (ROOT / "pode/pode_fsm/pode_fsm/node.py").read_bytes()
+    assert changed.stat().st_mtime > later
+    # 내용이 같은 파일은 건드리지 않아 C++ 패키지를 통째로 다시 빌드하지 않는다
+    assert same.stat().st_mtime == pytest.approx(later, abs=1e-3)
+
+
 # ---- start.sh: PLAN_KEEP 기본 켬, 0이면 launch에 plan_keep:=false ----
 def _start_args(tmp_path, extra):
     """start.sh는 진짜, 대역 ros2가 받은 인자를 한 줄에 하나씩 적는다."""
