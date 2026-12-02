@@ -40,6 +40,17 @@
 
 ---
 
+## PR 묶음 (2026-12-02 사용자 결정)
+
+이 계획은 PR 둘로 나눠 낸다. 그 앞의 PR-1은 이 계획 밖이다.
+
+- **PR-1 (이 브랜치 `feat/sprint5-order-manage`)**: 로드맵 #4 + #6(이미 이 브랜치에 있음) + DB 없는 브리지 대역(로드맵 구현 가이드 6장 결정, `pc/service_bridge/service_bridge/tools/board_trips_stub.py`를 키움) + 주문 코어 `on_force_ship`을 `ARM_FAULT` 보류에 한해(v2.4 규칙. `ROBOT_FAULT` 보류를 받는 일은 D-20에 따라 #15에 남음). 목표: `arm_fault`를 포함한 기존 가짜 시나리오가 통과함. 그 뒤 사용자가 GitHub에서 `dev`로 PR을 연다.
+- **PR-2 (#5-1 관리 명령)**: 이 계획의 Task 1 · 2 · 3 · 4 · 5 · 7과 문서 Task 9a. 로드맵 #7(스크립트)은 #5의 POST · GET API만 쓰며, 설계 · 계획은 따로 나중에 쓴다.
+- **PR-3 (#5-2 알림 목록 · 보류 사유)**: Task 6 · 8과 문서 Task 9b. PR-2 위에 쌓는다 — Task 8이 Task 7과 같은 화면 파일을 고치고, Task 6의 `test_unconfirmed_command_alert_reaches_admin_ws`가 Task 2를 필요로 한다.
+- **브랜치**: PR-2는 PR-1의 추가분이 끝난 이 브랜치에서 새 브랜치 `feat/sprint5-admin-commands`를 따서 이어 간다. PR-1이 병합되면 `dev`를 그 브랜치에 병합한다(rebase 아님, merge).
+
+---
+
 ## File Structure
 
 | 파일 | 할 일 | 태스크 |
@@ -55,9 +66,9 @@
 | `pc/fleet_core/fleet_core/common/commands.py`, `orders/orchestrator.py` | `FORCED_PARTIAL` · `TRIP_RECEIVED`, `on_trip_command` | 5 |
 | `pc/service_bridge/service_bridge/web/static/{admin,common,customer,test}/*` | 버튼 · 확인 창 · 결과 · 알림 목록 · 보류 사유 · 장면 · 시험 | 7 · 8 |
 | 시험: `test/test_admin_commands.py`(새), `test/test_command_sender.py`(새), `test_web.py`, `test_snapshot_events.py`, `design/db/tests/test_notify.py`, `pc/fleet_core/test/test_orders_force_partial.py`(새), `test_trip_command.py`, `test_report_trip_cmd.py` | | 1 ~ 8 |
-| 문서 (Task 9) | 설계 8장 중 Task 3 · 4 · 6에 넣지 않은 것 | 9 |
+| 문서 (Task 9a · 9b) | 설계 8장 중 Task 3 · 4 · 6에 넣지 않은 것 | 9a(PR-2) · 9b(PR-3) |
 
-**순서와 독립:** Task 1 → 2 → 3 → 4(브리지 명령 쪽, 차례). Task 5(fleet)와 Task 6(DB · WS)은 1 ~ 4와 서로 독립이라 아무 때나 해도 된다(단 브리지 시험은 동시에 돌리지 않음). Task 7은 Task 3의 응답 모양 뒤, Task 8은 Task 6의 칸 모양과 Task 7 뒤(같은 화면 파일을 고침). Task 9는 마지막.
+**순서와 독립:** Task 1 → 2 → 3 → 4(브리지 명령 쪽, 차례). Task 5(fleet)와 Task 6(DB · WS)은 1 ~ 4와 서로 독립이라 아무 때나 해도 된다(단 브리지 시험은 동시에 돌리지 않음). Task 7은 Task 3의 응답 모양 뒤, Task 8은 Task 6의 칸 모양과 Task 7 뒤(같은 화면 파일을 고침). Task 9는 마지막. PR로는 Task 1 ~ 5 · 7 · 9a가 PR-2, Task 6 · 8 · 9b가 PR-3(PR-2 뒤에 쌓음, 위 "PR 묶음"). 그래서 Task 6은 PR-3에서 하지만 시험 `test_unconfirmed_command_alert_reaches_admin_ws`가 Task 2를 쓰므로 Task 2 뒤여야 한다.
 
 ---
 
@@ -486,7 +497,7 @@ def on_trip_command(self, command, trip_id, mark_missing) -> tuple[bool, str, st
   - 받으면 `(True, "", "")`. 응답은 곧바로, 팔 · Pode 동작을 기다리지 않는다(IR-60).
 - 교환 끝 상태: `PARTIAL if b.missing or b.aborted or b.forced else SHIPPED`. `_report_final`: `end_reason = OPERATOR_ABORT if b.aborted else FORCED_PARTIAL if b.forced else ""`.
 
-**판정 (사용자 확인 필요로 남김):** 설계 4.7은 `FLEET_RESTART` HELD도 받는다고 하지만, 다시 켜진 fleet의 주문 코어는 그 건의 담은 수 · 로봇을 모른다(central 주문판 항목은 `OrderRecord(order_id, items)`뿐이고 HELD 표시는 central 안에만 있음, `central/board.py:41-61`). 그런 건에 무엇을 할지는 Q-04(열림, "관제 재시작 보류 버튼 기준")에 걸리므로 짐작하지 않는다. 이 계획의 처리기는 주문 코어가 아는 HELD(`ARM_FAULT`)만 받고, 모르는 건은 위 규칙대로 `NOT_FOUND` · `ORDER_STATE`로 거절한다. 화면에는 "거절: ..."로 보인다. 끝난 뒤 사용자에게 묻는다(아래 "끝난 뒤").
+**결정 (2026-12-02 사용자):** `force_partial` 처리기는 `HELD(FLEET_RESTART)`를 받지 않는다(설계 4.7 · 7장 Q9). 다시 켜진 fleet은 그 건의 담은 수 · 로봇을 모른다(central 주문판 항목은 `OrderRecord(order_id, items)`뿐이고 HELD 표시는 central 안에만 있음, `central/board.py:41-61`). 그래서 이 계획의 처리기는 주문 코어가 아는 HELD(`ARM_FAULT`)만 받고, 모르는 건은 위 규칙대로 `NOT_FOUND` · `ORDER_STATE`로 거절한다(화면에는 "거절: ..."). 실제 처리는 로드맵 #16 "fleet 재시작 복구"에서 한다: fleet이 켜질 때(Hello 뒤) 브리지의 `list_board_trips`(`ListOpenTrips`)로 HELD(`FLEET_RESTART` · `ARM_FAULT`) 건을 읽어 다시 묶지 않고 보류로 되살린다. Q-04는 열림으로 두고 #16에서 푼다.
 
 - [ ] **Step 1: 시험 쓰기**
 
@@ -777,34 +788,53 @@ git commit -m "feat(service_bridge): 관리자 화면 열린 알림 목록(보�
 
 ---
 
-### Task 9: 문서 맞추기 (설계 8장 나머지)
+### Task 9a: 문서 (PR-2)
 
-명세 3.1은 Task 3 · 4 · 6에서 이미 고쳤다. 남은 것:
+명세 3.1은 Task 3 · 4에서 이미 고쳤다. PR-2에 들어가는 남은 것:
 
 **Files:**
-- Modify: `docs/설계/설계_검토_사항.md` Q-07 — 남은 것 중 alert 칸(`alert_raised` · `alert_resolved`)을 결정(2026-12-02)으로, `customer_notice` `kind`는 남김. 변경 이력 줄.
-- Modify: `reports/스프린트_5회차/주문-운영-로드맵.md` — 순서 #4 · #6 → #5 → #7(3장 #5 · #7 행), B ③ 경로 `/api/admin/commands/{command}`, ⑥에 "fleet `ReportCommand` 송신은 #7(`TODO(TT-27)`), 그때까지 화면은 fleet이 받음까지", 4장 #5 행에 이 설계의 답, 7장 #7 행에 S4가 `fleet_manager_node.py`를 건드림, 8장 L-02 "#5로 풀림", L-01 "강제 처리 뒤에도 생길 수 있음(확인 창 문구로만 알림)", 변경 이력.
+- Modify: `reports/스프린트_5회차/주문-운영-로드맵.md` — 순서 #4 · #6 → #5 → #7(3장 #5 · #7 행), B ③ 경로 `/api/admin/commands/{command}`, ⑥에 "fleet `ReportCommand` 송신은 #7(`TODO(TT-27)`), 그때까지 화면은 fleet이 받음까지", 4장 #5 행에 이 설계의 답, 7장 #7 행에 S4가 `fleet_manager_node.py`를 건드림, 8장 L-01 "강제 처리 뒤에도 생길 수 있음(확인 창 문구로만 알림)", 변경 이력. (L-02는 9b)
 - Modify: `docs/superpowers/specs/2026-12-02-sprint5-operator-abort-ship-stock-design.md` 2장 — "강제 출고 계열의 재고 빼기는 #5가 이 설계의 함수를 다시 쓴다" → "#5는 `ReportTrip` 경로로 같은 함수를 지나므로 따로 부르지 않는다".
 - Modify: `docs/설계/서비스_브리지_기술_조사.md` 7.2 SB-17, `docs/설계/백엔드_검토_목록.md` SB-17 줄 — "제안" → "결정(2026-12-02, Q6)": fleet `RequestCache` 256건 · 600 s + `admin_action.request_id` UNIQUE + 보내기 창 15 s, fleet 재시작 때 캐시가 사라지는 한계.
-- Modify: `docs/superpowers/specs/2026-11-18-order-db-design.md` 4.9 — `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`(③④⑤⑦), 알림 `COMMAND_UNCONFIRMED`, `ws_event.type`에 `alert_raised` · `alert_resolved`.
+- Modify: `docs/superpowers/specs/2026-11-18-order-db-design.md` 4.9 — `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`(③④⑤⑦), 알림 코드 `COMMAND_UNCONFIRMED`. (`ws_event.type`의 `alert_raised` · `alert_resolved`는 9b)
 - Modify: `docs/설계/통신_규칙.md` IR-61 — D-05f-1 예외(팔 상태 모름일 때 로봇의 마지막 판단 없이 `force_partial`을 받음, 안전 확인 입력만)를 IR-93 절차대로 적음.
-- Modify: `pc/service_bridge/README.md` — 관리 명령 경로(POST · GET, `Idempotency-Key`), 보내기 타이머(창 15 s, 같은 `request_id`), 관리자 화면 `?account=<id>`(ADMIN · DEV), 알림 사건 · 데모 장면 `held`.
+- Modify: `pc/service_bridge/README.md` — 관리 명령 경로(POST · GET, `Idempotency-Key`), 보내기 타이머(창 15 s, 같은 `request_id`), 관리자 화면 `?account=<id>`(ADMIN · DEV).
 - Test: 없음.
 
 - [ ] **Step 1: 고치기** — 위 목록. 각 문서의 변경 이력 표에 2026-12-02 줄.
-- [ ] **Step 2: 확인** — Run: `grep -n "COMMAND_UNCONFIRMED\|alert_raised\|SB-17\|/api/admin/commands" docs/설계/*.md docs/superpowers/specs/2026-11-18-order-db-design.md reports/스프린트_5회차/주문-운영-로드맵.md pc/service_bridge/README.md` / Expected: 각 파일에 새 문구가 보이고, 링크한 파일이 모두 있음.
+- [ ] **Step 2: 확인** — Run: `grep -n "COMMAND_UNCONFIRMED\|SB-17\|/api/admin/commands" docs/설계/*.md docs/superpowers/specs/2026-11-18-order-db-design.md reports/스프린트_5회차/주문-운영-로드맵.md pc/service_bridge/README.md` / Expected: 각 파일에 새 문구가 보이고, 링크한 파일이 모두 있음.
 - [ ] **Step 3: 커밋**
 
 ```bash
-git add docs/설계/설계_검토_사항.md reports/스프린트_5회차/주문-운영-로드맵.md docs/superpowers/specs/2026-12-02-sprint5-operator-abort-ship-stock-design.md docs/설계/서비스_브리지_기술_조사.md docs/설계/백엔드_검토_목록.md docs/superpowers/specs/2026-11-18-order-db-design.md docs/설계/통신_규칙.md pc/service_bridge/README.md
-git commit -m "docs: 관리 명령 API · 보내기 · 알림 사건 반영, SB-17 결정, Q-07 alert 칸, 로드맵 순서 #4 · #6 → #5 → #7"
+git add reports/스프린트_5회차/주문-운영-로드맵.md docs/superpowers/specs/2026-12-02-sprint5-operator-abort-ship-stock-design.md docs/설계/서비스_브리지_기술_조사.md docs/설계/백엔드_검토_목록.md docs/superpowers/specs/2026-11-18-order-db-design.md docs/설계/통신_규칙.md pc/service_bridge/README.md
+git commit -m "docs: 관리 명령 API · 보내기 반영, SB-17 결정, IR-61 예외, 로드맵 순서 #4 · #6 → #5 → #7"
+```
+
+### Task 9b: 문서 (PR-3)
+
+PR-2 뒤에 쌓은 PR-3에 들어가는 문서.
+
+**Files:**
+- Modify: `docs/설계/설계_검토_사항.md` Q-07 — 남은 것 중 alert 칸(`alert_raised` · `alert_resolved`)을 결정(2026-12-02)으로, `customer_notice` `kind`는 남김. 변경 이력 줄.
+- Modify: `reports/스프린트_5회차/주문-운영-로드맵.md` — 8장 L-02 "#5로 풀림", 변경 이력.
+- Modify: `docs/superpowers/specs/2026-11-18-order-db-design.md` 4.9 — `ws_event.type`에 `alert_raised` · `alert_resolved`.
+- Modify: `pc/service_bridge/README.md` — 알림 사건, 데모 장면 `held`.
+- 기능 목록(Google 시트) 수정 요청은 아래 "끝난 뒤"에 따라 사용자에게 넘김.
+- Test: 없음.
+
+- [ ] **Step 1: 고치기** — 위 목록.
+- [ ] **Step 2: 확인** — Run: `grep -n "alert_raised\|alert_resolved" docs/설계/*.md docs/superpowers/specs/2026-11-18-order-db-design.md pc/service_bridge/README.md` / Expected: 각 파일에 새 문구가 보임.
+- [ ] **Step 3: 커밋**
+
+```bash
+git add docs/설계/설계_검토_사항.md reports/스프린트_5회차/주문-운영-로드맵.md docs/superpowers/specs/2026-11-18-order-db-design.md pc/service_bridge/README.md
+git commit -m "docs: 알림 사건(alert_raised · alert_resolved) 반영, Q-07 alert 칸, L-02 풀림"
 ```
 
 ---
 
 ## 끝난 뒤 (사용자에게 넘길 것, 실행자가 하지 않음)
 
-- **물을 것 (Task 5 판정):** `FLEET_RESTART` HELD 건에 `force_partial`이 오면 다시 켜진 fleet은 그 건의 담은 수 · 로봇을 몰라 `NOT_FOUND` · `ORDER_STATE`로 거절한다. 설계 4.7 "받는 경우: HELD(`ARM_FAULT` · `FLEET_RESTART`)"와 다르다. Q-04(열림)와 함께 정해 달라고 한다(예: 브리지 DB의 담은 수로 fleet이 끝 보고만 내기, 또는 `requeue_trip`으로 돌리기).
 - 개발 DB는 Task 6의 SQL 함수 변경 때문에 compose를 다시 띄워 새로 만들어야 한다.
 - 끝에서 끝 손 확인(설계 6장 "끝에서 끝"): 브리지 `mode:=NORMAL` + 따로 만든 시험 DB, `pc/central` · fleet + 가짜 로봇(`fake_central:=false`), 가짜 작업대 `arm_fail`로 HELD(`ARM_FAULT`). 관리자 화면 `/admin/?account=<admin id>`. 기대: Task 5 전에는 "거절: 처리 없음(NOT_IMPLEMENTED)", 뒤에는 HELD → 버튼 → PARTIAL(재고 빠짐) · HELD 0개 → 접수됨, 카드는 "fleet이 받음 · 결과 기다림"(30 s 뒤)까지이고 `admin_action.result=ACCEPTED` · `final_result` 비어 있음. fleet 서비스를 멈춰 두면 카드 "결과 모름 (확인 필요)" + 알림 목록 `COMMAND_UNCONFIRMED`. 가짜 시나리오 판정(`use_fake:=true scenario:=...`)은 sim에 `/bridge/hello` · `report_trip` 대역이 없어 TT-27(2026-11-26) 뒤로 원래 판정되지 않는다(2026-12-02 조사). 대역이 생기기 전에는 시나리오 대신 위 손 확인으로 본다.
 - 기능 목록(Google 시트) 수정 요청: 관리자 알림 목록(SCR-08 · 10 범위)이 이번에 보기만 들어감.

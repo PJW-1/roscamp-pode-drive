@@ -1,7 +1,7 @@
 # 스프린트 5 — 관리 명령 API · 브리지 → fleet 호출 · 관리자 버튼 설계 (#5 웹 · 브리지 쪽)
 
 - 날짜: 2026-12-02 · 상태: 사용자 결정 반영 (구현 전)
-- 결정 기록: 2026-12-02 사용자 결정 Q1 ~ Q8 반영 (7장). 범위에 관리자 알림 목록(보기만) · 보류 사유 표시가 더해졌다.
+- 결정 기록: 2026-12-02 사용자 결정 Q1 ~ Q9 반영 (7장). 범위에 관리자 알림 목록(보기만) · 보류 사유 표시가 더해졌다.
 - 작성: 주문·운영 관제 담당 (AI 작성, 사용자 승인 대상)
 - 브랜치: `feat/sprint5-order-manage` (설계만. 코드 · 시험 · SQL은 바꾸지 않음)
 - 근거: [주문·운영 로드맵](../../../reports/스프린트_5회차/주문-운영-로드맵.md) v1.7 — B절 "흐름과 지금 상태" ③ ~ ⑦, D-05b, D-05f · D-05f-1 ~ 5, 구현 가이드 3장 #5 행, 4장 #5 행, 7장, 8장 L-01
@@ -11,7 +11,7 @@
 ## 1. 왜 · 목표 · 하지 않을 것 · 실패로 보는 것
 
 **왜**
-- HELD(`ARM_FAULT` · `FLEET_RESTART`) 운반 건을 끝낼 입력이 없다. 지금은 fleet · DB를 다시 켜야 시험을 이어 간다(로드맵 "B의 목적").
+- HELD(`ARM_FAULT` · `FLEET_RESTART`) 운반 건을 끝낼 입력이 없다(이 중 `FLEET_RESTART`는 이번 범위 밖, 로드맵 #16. 7장 Q9). 지금은 fleet · DB를 다시 켜야 시험을 이어 간다(로드맵 "B의 목적").
 - 설계된 길(웹 → `admin_action` → `/fleet/force_partial` → `ReportCommand`)에서 웹 · 브리지 쪽이 모두 비어 있다.
   - 웹에 `POST /api/admin/commands/{command}`가 없다(`web/app.py`).
   - 브리지에 `TripCommand` · `RobotCommand` 클라이언트가 없다(`ros/bridge_node.py`).
@@ -284,7 +284,7 @@ fleet ─ReportTrip(PARTIAL / CANCELLED / RECEIVED)→ apply_report → trip_cha
 
 - 부르는 길: `TripCommand` → `fleet_manager_node._on_trip_command("force_partial")` → `manager.on_trip_command` → `orchestrator.on_trip_command("force_partial", trip_id, {})` → `(accepted, reason, detail)`. `manager`가 이미 이 이름을 찾는다(`getattr`).
 - 응답은 곧바로(IR-60). 팔 · Pode 동작을 기다리지 않는다.
-- 받는 경우: HELD(`ARM_FAULT` · `FLEET_RESTART`, D-05b), 담는 중이면서 팔 상태 모름(D-05f-1).
+- 받는 경우: HELD(`ARM_FAULT`, D-05b), 담는 중이면서 팔 상태 모름(D-05f-1). (2026-12-02 사용자 결정: `FLEET_RESTART` 보류는 받지 않음, #16. 7장 Q9.)
 - 거절: 모르는 운반 건 `NOT_FOUND`, 그 밖의 상태 `ORDER_STATE`. 두 값 모두 사유 코드 표에 있다.
 - 끝 보고(`ReportTrip`): 담은 수 ≥ 1 → `PARTIAL / FORCED_PARTIAL`(D-05f-4), 0개 · 담는 중 → `CANCELLED / OPERATOR_ABORT`, 0개 · HELD → `RECEIVED`(지금 되돌림 규칙, D-05f-5).
 - `ReportCommand`는 `AdminCommands.local`이 처리 직후 한 번 낸다(이미 있음). 브리지까지 가는 송신은 #7에서 더한다(7장 Q2).
@@ -442,6 +442,11 @@ DB 트리거 `fn_notify_change`(`design/db/order_db_extra.sql` 409-450)를 고�
 **Q8. 작은 확인**
 - 결정(권장대로): `Idempotency-Key`를 그대로 `request_id`로(3.3 A, DDL 없음). 관리자 `?account=` + `ADMIN` · `DEV`만. 보내기 창 15 s · 화면 기다림 30 s(Q-09 임시 값). `GET /api/admin/commands/{request_id}` 추가.
 - 버린 안: `idem_key` 칸 추가(3.3 B) · `payload` 식 인덱스(3.3 C).
+
+**Q9. `FLEET_RESTART` 보류는 #5에서 받지 않음**
+- 결정: `force_partial` 처리기는 `HELD(FLEET_RESTART)`를 받지 않는다. 다시 켜진 fleet은 그 건의 담은 수 · 로봇을 몰라 `ORDER_STATE` · `NOT_FOUND`로 답한다. 실제 처리는 로드맵 #16 "fleet 재시작 복구"에서 한다: fleet이 켜질 때(Hello 뒤) 브리지의 `list_board_trips`(`ListOpenTrips`, `OpenTrip`에 status · reason · robot_id · placed · missing이 이미 있어 메시지 변경은 없을 것으로 봄)로 HELD(`FLEET_RESTART` · `ARM_FAULT`) 건을 읽어 다시 묶지 않고 보류로 되살린다. #15와 함께 설계하고, fleet_manager_node.py에 클라이언트가 필요해 Pode(AMR) 주행 관제 담당(박정욱 님)과 협의한다. Q-04는 열림으로 두고 #16에서 푼다.
+- 까닭: 관리 명령 PR이 contract · 팀원 파일에 걸려 늦어지지 않게 하고, 보류 되살리기는 재시작 복구 한 곳에서 풀기 위해.
+- 버린 안: 브리지가 DB에 담은 수로 직접 끝냄(그 건이 central 주문판에 남아 fleet이 다시 묶어 결과가 갈림). #5에서 보류 되살리기(contract · 팀원 파일을 건드려 #5가 늦어짐).
 
 ## 8. 다른 문서 고칠 것
 
