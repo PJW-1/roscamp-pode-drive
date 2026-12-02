@@ -192,3 +192,18 @@ def test_tune_report_pools_the_shim_fraction_for_a():
     # e3_box 자료는 A에 섞지 않는다
     box = [{**r, "scenario": "e3_box", "mid_reint_cmd_s": 0.0, "shim_gt025_n": 0} for r in rows]
     assert tr.verdicts(rows + box) == tr.verdicts(rows)
+
+
+def test_tune_report_table_shows_path_deviation_mean_and_max():
+    import tune_report as tr
+
+    def row(mean_m, max_m):
+        return {"scenario": "oe3", "leg": "to_oout", "controller": "FollowPathMPPI_L1", "repeat": 0,
+                "ok": True, "time_s": 10.0, "turn_s": 3.0, "end_err_m": 0.03, "end_yaw_err_rad": 0.05,
+                "stall_far": 0, "stall_far_s": 0.0, "mid_reint_cmd_s": 1.0, "mid_reint_n": 2,
+                "mppi_cmd_n": 100, "shim_gt025_n": 30, "body_min_m": 0.05, "start_ok": True,
+                "path_err_mean_m": mean_m, "path_err_max_m": max_m}
+    head, _, line = tr.leg_table([row(0.01, 0.04), row(0.03, 0.09), row(None, None)]).split("\n")
+    assert head.count("|") == line.count("|")
+    cells = [c.strip() for c in line.split("|")]
+    assert cells[[h.strip() for h in head.split("|")].index("경로 이탈 m (평균, 최대)")] == "0.020, 0.090"

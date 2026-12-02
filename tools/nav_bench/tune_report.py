@@ -2,7 +2,8 @@
   python3 tools/nav_bench/tune_report.py --config docs/mppi_sim_tune_2026-12-02/oe3.yaml \
       --legs results/2026-12-02/mppi_sim_tune/0b_oe3/legs [--out DIR]
 - 구간 표: 성공, 시간, 제자리 회전, 끝 거리, 끝 방향 오차(도착 yaw − goal yaw, 사용자 답 3), 먼 멈춤,
-  중간 재개입(shim 회전 명령 시간), MPPI가 몰 때 shim 각도 > 0.25 비율, 몸 최소 거리, 출발 자세 벗어남.
+  중간 재개입(shim 회전 명령 시간), MPPI가 몰 때 shim 각도 > 0.25 비율, 경로 이탈(참값과 최신 /plan의 옆 거리:
+  구간 평균의 평균, 구간 최대의 최대), 몸 최소 거리, 출발 자세 벗어남.
 - 재현 판정(4절): A = oe3의 L1 구간당 중간 재개입 명령 시간 ≥ 1.7 s 또는 shim 각도 비율 ≥ 26 %(oe3만 센다).
   B = e3_side의 L1 once(S_once) 판(반복) 가운데, goal까지 0.05 m 넘게 떨어진 채 10 s 넘게 멈춘
   구간이 있는 판이 1판 이상(5판 기준). 멈춘 뒤 결국 도착했어도 멈춤은 센다(실물 B는 8 cm 앞 120 s 멈춤).
@@ -45,8 +46,9 @@ def pooled_frac(legs):
 def leg_table(rows):
     keys = list(dict.fromkeys((r["scenario"], r["leg"], r["controller"]) for r in rows))
     out = ["| 장면 | 구간 | controller | 성공 | 시간 s | 회전 s | 끝 거리 m (최대) | 끝 yaw 오차 ° (평균, 최대)"
-           " | 먼 멈춤 판 (최장 s) | 중간 재개입 s/구간 (번) | shim > 0.25 | 몸 최소 m | 출발 벗어남 |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           " | 먼 멈춤 판 (최장 s) | 중간 재개입 s/구간 (번) | shim > 0.25 | 경로 이탈 m (평균, 최대)"
+           " | 몸 최소 m | 출발 벗어남 |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for scen, leg, ctl in keys:
         legs = [r for r in rows if (r["scenario"], r["leg"], r["controller"]) == (scen, leg, ctl)]
         ok = sum(bool(r["ok"]) for r in legs)
@@ -58,6 +60,7 @@ def leg_table(rows):
         reint_n = sum(r["mid_reint_n"] or 0 for r in legs)
         frac = pooled_frac(legs)
         bodies = [r["body_min_m"] for r in legs if r["body_min_m"] is not None]
+        path_max = [r["path_err_max_m"] for r in legs if r["path_err_max_m"] is not None]
         out.append(
             f"| {scen} | {leg or '-'} | {ctl} | {ok}/{len(legs)} | {f(mean(r['time_s'] for r in legs), 1)}"
             f" | {f(mean(r['turn_s'] for r in legs), 1)}"
@@ -66,6 +69,7 @@ def leg_table(rows):
             f" | {len(stalled)} ({f(max((r['stall_far_s'] for r in stalled), default=None), 1)})"
             f" | {f(reint)} ({reint_n if reint is not None else '-'})"
             f" | {'-' if frac is None else f'{100 * frac:.0f} %'}"
+            f" | {f(mean(r['path_err_mean_m'] for r in legs), 3)}, {f(max(path_max) if path_max else None, 3)}"
             f" | {f(min(bodies) if bodies else None, 3)}"
             f" | {sum(r['start_ok'] is False for r in legs)} |")
     return "\n".join(out)
