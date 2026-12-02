@@ -10,13 +10,14 @@
 \endif
 
 -- 로봇별 상태(data->>'state')가 바뀐 순서. 앞 줄과 같은 값은 뺀다.
-SELECT ts, topic, prev_state, state
+-- 순서는 받은 시각(recv_ts): 로봇 시계(ts)와 관제 PC 시계가 어긋나도 받은 순서대로 본다.
+SELECT recv_ts, ts, topic, prev_state, state
 FROM (
-  SELECT ts, topic, data->>'state' AS state,
-         lag(data->>'state') OVER (PARTITION BY topic ORDER BY ts) AS prev_state
+  SELECT recv_ts, ts, topic, data->>'state' AS state,
+         lag(data->>'state') OVER (PARTITION BY topic ORDER BY recv_ts) AS prev_state
   FROM topic_log
   WHERE (topic ~ '^/pode[0-9]+/state$' OR topic ~ '^/arm_[^/]+/state$')
     AND ts >= :'from'::timestamptz AND ts < :'to'::timestamptz
 ) t
 WHERE state IS DISTINCT FROM prev_state
-ORDER BY topic, ts;
+ORDER BY topic, recv_ts;

@@ -5,8 +5,8 @@
 | 파일 | 보는 것 |
 |---|---|
 | `01_topic_counts.sql` | 토픽별 행 수 · 처음 · 마지막 시각. 설정에 있는데 행이 없는 토픽은 0 (START의 토픽 목록과 비교) |
-| `02_robot_state_changes.sql` | 로봇별 `state`가 바뀐 순서 (`/pode*/state` · `/arm_*/state`) |
-| `03_events_and_warnings.sql` | `/central/events` 전부 + `/rosout`(level · name · msg) |
+| `02_robot_state_changes.sql` | 로봇별 `state`가 바뀐 순서 (`/pode*/state` · `/arm_*/state`, 받은 시각 `recv_ts` 순) |
+| `03_events_and_warnings.sql` | `/central/events` 전부 + `/rosout`(level을 WARN · ERROR 등 이름으로, name · msg), `recv_ts` 순 |
 | `04_recorder_log.sql` | 기록 노드 자신의 기록: START · GAP · DROP · BAD_ROW · STOP |
 | `05_rate_and_skew.sql` | 토픽별 초당 행 수(C-3), `ts_source`별 `recv_ts - ts` 중앙값 · 최대(C-4) |
 | `06_disk.sql` | `topic_log`와 DB 전체 크기 (구간 무관) |

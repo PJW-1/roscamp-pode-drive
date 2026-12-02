@@ -10,10 +10,17 @@
 \endif
 
 -- /central/events 전부와 /rosout(level, name, msg). 기록 노드가 /rosout은 WARN 이상만 저장한다.
-SELECT ts, topic,
-       data->>'level' AS level, data->>'name' AS name, data->>'msg' AS msg,
+-- level은 사건 쪽과 같은 모양으로: /rosout 숫자 10/20/30/40/50 → DEBUG/INFO/WARN/ERROR/FATAL.
+-- 순서는 받은 시각(recv_ts): 로봇 · 관제 PC 시계가 어긋나도 받은 순서대로 본다.
+SELECT recv_ts, ts, topic,
+       CASE WHEN topic = '/rosout' THEN
+         CASE data->>'level'
+           WHEN '10' THEN 'DEBUG' WHEN '20' THEN 'INFO' WHEN '30' THEN 'WARN'
+           WHEN '40' THEN 'ERROR' WHEN '50' THEN 'FATAL' ELSE data->>'level' END
+         ELSE data->>'level' END AS level,
+       data->>'name' AS name, data->>'msg' AS msg,
        CASE WHEN topic = '/central/events' THEN data::text END AS event_data
 FROM topic_log
 WHERE topic IN ('/central/events', '/rosout')
   AND ts >= :'from'::timestamptz AND ts < :'to'::timestamptz
-ORDER BY ts;
+ORDER BY recv_ts;

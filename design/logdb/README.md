@@ -48,7 +48,7 @@ docker compose -f design/logdb/compose.yaml down   # 끄기: 기록은 남음
 IFP_LOGDB_ADMIN_DSN=service=ifp_log_admin ~/venv/iponic/bin/python -m pytest design/logdb/tests -q
 ```
 
-시험마다 `lr_<무작위>` DB를 만들고 끝나면 지웁니다. `IFP_LOGDB_ADMIN_DSN`이 없으면 안내를 찍고 코드 2로 끝납니다.
+시험마다 `lr_<무작위>` DB를 만들고 끝나면 지웁니다. `IFP_LOGDB_ADMIN_DSN`이 없으면 DB 시험은 모두 건너뜁니다(skip, 이유에 안내 문장).
 
 ## 다른 PC에서 볼 때
 
