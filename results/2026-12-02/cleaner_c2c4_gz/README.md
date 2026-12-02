@@ -1,4 +1,9 @@
-# cleaner c2c4 Gazebo 판정 배치 (12-02 준비, 아직 안 돌렸다)
+# cleaner c2c4 Gazebo 판정 배치 (12-02 준비, 12-03 집 PC에서 돌림)
+
+결과와 판정은 `docs/report_2026-11-30_cleaner_follow_wall.md` 11.8.8에 있다. 12-03 집 PC 실행에서 생긴 파일:
+- `analysis.jsonl`(판정 숫자), `table.md`(11.2 기준 표), `spin_check.txt`, `cause.jsonl`, `ref_check.jsonl`(참고 판, 장애물을 놓지 못해 장애물 틈은 쓰지 않음)
+- `rtf_runs.txt`: 판마다 sim 시간 · 실시간 비. 다시 돈 배치(`fw_c2c4_d3d`)와 버린 첫 배치(`fw_c2c4`, d3d12 빠짐, 0.40)
+- `home_pc/`: 학원 PC 경로를 이 PC로 바꾼 사본의 diff(`*_home.diff`), d3d12를 더한 diff(`*_d3d.diff`), 분석 `set -u` 옮김 diff, 배치 · 분석 로그
 
 코드는 `/home/ane/ros2camp/wt/fw-c2c4`(feat/cleaner-follow-wall-c2c4-2026-12-02)의 최종본을 쓴다.
 

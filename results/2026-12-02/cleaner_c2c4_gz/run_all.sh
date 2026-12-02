@@ -39,6 +39,9 @@ source "$HOME/pinky_pro/install/local_setup.bash"
 source "$HOME/ros2_ws/install/local_setup.bash"
 source "$B/install/local_setup.bash"
 export ROS_DOMAIN_ID=77 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+# launch는 자기 자식에게만 GZ_PARTITION=fleet_gz_<도메인> · GZ_IP를 준다(launch_parts.py). ref_mover.py가 같은
+# Gazebo를 찾도록 여기서 같은 값을 내보낸다(12-03 첫 실행에서 빠져 참고 판 장애물을 놓지 못함)
+export GZ_PARTITION=fleet_gz_77 GZ_IP=127.0.0.1
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS
 

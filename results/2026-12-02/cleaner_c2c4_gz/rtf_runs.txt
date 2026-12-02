@@ -1,0 +1,23 @@
+== /home/pjw/gz_runs/fw_c2c4_d3d
+10_off | sim 317.59 s, rtf 1.0 | exit 1 after 351s 2026-12-03T04:01:42+09:00
+11_ref_box | sim 319.97 s, rtf 1.0 | exit 1 after 360s 2026-12-03T04:08:20+09:00
+12_ref_person | sim 317.38 s, rtf 1.0 | exit 1 after 360s 2026-12-03T04:15:05+09:00
+1_on | sim 306.9 s, rtf 0.997 | exit 1 after 361s 2026-12-03T03:03:24+09:00
+2_off | sim 266.94 s, rtf 1.0 | exit 1 after 340s 2026-12-03T03:09:42+09:00
+3_off | sim 317.52 s, rtf 1.0 | exit 1 after 351s 2026-12-03T03:16:11+09:00
+4_on | sim 308.45 s, rtf 1.001 | exit 1 after 351s 2026-12-03T03:22:40+09:00
+5_on | sim 319.97 s, rtf 1.0 | exit 1 after 350s 2026-12-03T03:29:08+09:00
+6_off | sim 319.93 s, rtf 1.0 | exit 1 after 351s 2026-12-03T03:35:37+09:00
+7_off | sim 319.97 s, rtf 1.0 | exit 1 after 361s 2026-12-03T03:42:16+09:00
+8_on | sim 317.41 s, rtf 1.0 | exit 1 after 350s 2026-12-03T03:48:44+09:00
+9_on | sim 269.14 s, rtf 1.0 | exit 1 after 350s 2026-12-03T03:55:13+09:00
+== /home/pjw/gz_runs/fw_c2c4
+1_on | sim 321.05 s, rtf 0.412 | exit 1 after 811s 2026-12-03T01:00:40+09:00
+2_off | sim 356.94 s, rtf 0.415 | exit 124 after 911s 2026-12-03T01:16:29+09:00
+3_off | sim 367.24 s, rtf 0.422 | exit 124 after 912s 2026-12-03T01:32:19+09:00
+4_on | sim 319.07 s, rtf 0.414 | exit 1 after 801s 2026-12-03T01:46:18+09:00
+5_on | sim 325.15 s, rtf 0.412 | exit 1 after 821s 2026-12-03T02:00:37+09:00
+6_off | sim 318.67 s, rtf 0.414 | exit 1 after 791s 2026-12-03T02:14:26+09:00
+7_off | sim 299.12 s, rtf 0.41 | exit 1 after 801s 2026-12-03T02:28:25+09:00
+8_on | sim 314.86 s, rtf 0.41 | exit 1 after 821s 2026-12-03T02:42:44+09:00
+9_on | sim 321.88 s, rtf 0.402 | 

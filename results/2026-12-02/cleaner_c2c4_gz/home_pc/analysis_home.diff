@@ -1,0 +1,18 @@
+5,6c5,6
+< HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+< W=/home/ane/ros2camp/wt/fw-c2c4
+---
+> HERE=/mnt/c/Users/pjw/ros2camp/wt/fw-c2c4/results/2026-12-02/cleaner_c2c4_gz
+> W=/mnt/c/Users/pjw/ros2camp/wt/fw-c2c4
+8,9c8,9
+< R=/home/ane/gz_runs/fw_c2c4
+< B=/home/ane/gg_build/fw-c2c4
+---
+> R=/home/pjw/gz_runs/fw_c2c4
+> B=/home/pjw/gg_build/n3_fw-c2c4
+11,12c11,12
+< source "$HOME/pinky_pro/install/local_setup.bash"
+< source "$HOME/ros2_ws/install/local_setup.bash"
+---
+> source /mnt/c/Users/pjw/AppData/Local/Temp/claude/95f025f67f393570/ed85ca25-6e98-4e0c-9dea-520ff81b1351/scratchpad/env.sh
+> :

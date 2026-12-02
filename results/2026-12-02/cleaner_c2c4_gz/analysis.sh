@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # 배치가 끝난 뒤 분석(bag은 읽기만 한다). 지금 돌리지 않는다.
 # 사용: analysis.sh   -> 이 폴더에 analysis.jsonl, spin_check.txt, cause.jsonl, ref_check.jsonl
-set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=/home/ane/ros2camp/wt/fw-c2c4
 D=$W/results/2026-12-01
@@ -13,6 +12,8 @@ source "$HOME/ros2_ws/install/local_setup.bash"
 source "$B/install/local_setup.bash"
 export ROS_DOMAIN_ID=77 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 
+# set -u는 ROS 환경 설정 뒤에 켠다(/opt/ros/jazzy/setup.bash가 정의 안 된 변수를 읽어 멈춘다, 12-03 확인)
+set -u
 runs=""; ons=""
 for r in 1_on 2_off 3_off 4_on 5_on 6_off 7_off 8_on 9_on 10_off; do
   [ -d "$R/$r/bag" ] || continue

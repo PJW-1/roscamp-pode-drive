@@ -1,0 +1,6 @@
+8c8
+< R=/home/pjw/gz_runs/fw_c2c4
+---
+> R=/home/pjw/gz_runs/fw_c2c4_d3d
+14a15
+> export GALLIUM_DRIVER=d3d12 WAYLAND_DISPLAY=wayland-0
