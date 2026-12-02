@@ -5,7 +5,14 @@
 
 PC: 이 PC(12코어 · 15 GB), 두 도메인(63, 64) 동시. 시작 전 `pgrep -af "gz sim"`으로 다른 Gazebo가 없음을 봤고(청소 세션은 15:02에 끝남),
 칸 실행기(`tools/nav_bench/tune_cell.sh`)는 이 튜닝이 아닌 `gz sim`이 돌면 기다린다. 잠금은 `/home/ane/ros2camp/.heavy_run.lock.d<도메인>`.
-모든 판의 실시간 비(rtf)는 1.0이었다.
+구간마다 잰 실시간 비(rtf, sim 시간 / 벽시계 시간)는 모두 0.98 이상이었다.
+- 겹친 작업(청소 세션이 17:20에 알려 옴): 16:40~17:07에 그쪽 ROS 단위 시험이 도메인 63에서 돌았고(대부분 `/pode9`),
+  17:03~17:11에는 그쪽 헤드리스 측정과 빌드로 부하가 24~28이었다. 그 시간대 도메인 63 구간(0c 끝, S_a_on 앞)은 rtf 0.983 이상이고,
+  goal 취소 · 재전송 · 자세 오류가 없으며 `/pode1` 명령 간격도 다른 시간대와 같아 그대로 쓴다.
+- 같은 부하 시간대 17:07에 도메인 64의 `G_once_a_on` L1 once side7 0판이 ABORTED(7.4 s)로 끝났다. 원인은 bt_navigator가
+  follow_path goal 응답을 기다리다 시간 초과("Timed out while waiting for action server to acknowledge goal request")로,
+  그때 planner 2.9 Hz · 제어 루프 9.3 Hz였다. 이 응답 시간 초과는 모든 칸을 통틀어 이 한 번뿐이다. 이 구간은 G 후보가 아닌
+  L1 once 기준선 줄이라 고르기에는 쓰지 않고, 표에는 실패로 남긴다.
 
 ## 0a 응답 노드 맞추기
 
