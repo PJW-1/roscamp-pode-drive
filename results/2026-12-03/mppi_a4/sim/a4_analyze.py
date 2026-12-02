@@ -315,7 +315,7 @@ def main(argv=None):
     # 표
     L = ["# A4 시뮬 칸 요약(a4_analyze.py가 만든다)", "",
          "| 칸 | controller | 넘김 | " + " | ".join(KO[k] for k in CLASSES) +
-         " | 창 안 다음 개입 없음만 지나침 | |w|≥0.4 지나침 | |w|<0.4 지나침 | 넘길 때 |odom w| p50 | 넘길 때 |명령 w| p50 | b 흔적 |",
+         " | 창 안 다음 개입 없음만 지나침 | 넘길 때 odom w 절댓값 ≥ 0.4 지나침 | < 0.4 지나침 | 넘길 때 odom w 절댓값 p50 | 넘길 때 명령 w 절댓값 p50 | b 흔적 |",
          "|" + "---|" * (9 + len(CLASSES))]
     for (cell, ctl), h in sorted(H.items()):
         ws = h["w_split"]
