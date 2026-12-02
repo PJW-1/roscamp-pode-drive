@@ -5,7 +5,7 @@ main `b74b9911`(회전 정체 고침 `nav_turn_one_way`, 기본 켬)을 pode2에
 ## 한 줄 결과
 
 - **주문 한 바퀴(실제 pode_fsm이 몬 판): LOCAL_YIELD 0, BLOCKED 0.** 11-26 급행 판과 오늘 고침 전 코드 판에서 RECOVERING 2 s → BLOCKED가 났던 O_OUT → E-1 끝 회전(이번 −148°, 2.9 s)을 그대로 지나 E-1에 도착했다.
-- **RPP 왕복: 6/6 SUCCEEDED**, 구간 10.5~14.9 s(낮 RPP 11.0~13.5 s). 이 판은 pode_fsm이 주행을 맡지 않아 상태 전이가 없다. bag을 정체 감시에 다시 넣은 재생에서 고침 켬은 0/0, 끔은 6/5다(출발 지연을 뺀 재생).
+- **RPP 왕복: 6/6 SUCCEEDED**, 구간 10.5~14.9 s(낮 RPP 11.0~13.5 s). 이 판은 pode_fsm이 주행을 맡지 않아 상태 전이가 없다. bag을 정체 감시에 다시 넣은 재생에서 고침 켬은 0/0, 끔은 6/5다(다리 시작을 첫 움직임 0.5 s 앞으로 옮긴 재생. goal을 받은 시각이 기록에 없어 출발 전 구간은 이 재생으로 다 보지 못한다).
 - 목표 앞 회전 중 RECOVERING · BLOCKED는 없었다. 좌우 흔들기 때문에 새로 생긴 BLOCKED도 없었다(두 판 모두 회전 중 각속도 부호가 바뀌지 않았다).
 
 ## 배포
@@ -38,10 +38,14 @@ main `b74b9911`(회전 정체 고침 `nav_turn_one_way`, 기본 켬)을 pode2에
 | 다리 시작 = 첫 cmd_vel 움직임 0.5 s 앞 | `1202_ts_rpp` | **0/0** | 6/5 |
 | | `1202_rpp` (낮) | **0/0** | 9/5 |
 
-- 첫 방식의 켬 쪽 사건은 모두 다리 시작 +1.0 s(LOCAL_YIELD)와 +3.0 s(BLOCKED)다. `laps.sh`의 다리 시작은 `ros2 action send_goal` CLI를 띄운 때라, 로봇이 goal을 받기 전의 서 있는 시간이 정체로 세진다.
+- 첫 방식의 켬 쪽 사건은 모두 다리 시작 +1.0 s(LOCAL_YIELD)와 +3.0 s(BLOCKED)다. `laps.sh`의 다리 시작은 `ros2 action send_goal` CLI를 띄운 때다.
   첫 cmd_vel 움직임까지 낮에는 1.9~2.8 s, 이번에는 2.9~4.1 s였다(이 PC에서 다른 세션의 Gazebo가 돌아 load average 20을 넘었다. CLI가 늦게 뜬 까닭으로 보이지만 따로 재지 않았다, 추측).
-  3 s를 넘으면 BLOCKED까지 가므로 이번 6/6은 PC 쪽 지연 때문이고 로봇의 움직임과는 관계없다. 실제 pode_fsm은 goal을 받은 때부터 센다.
-- 그 몫을 뺀 둘째 방식([real_check/analysis/moved_start.py](real_check/analysis/moved_start.py))에서 고침 켬은 두 판 모두 0/0이다. 끔 쪽 사건은 출발 직후 제자리 회전(옮긴 다리 시작 1 s 뒤 LOCAL_YIELD, 그 2 s 뒤 BLOCKED)과 목표 앞 회전(도착 0.2~1.0 s 전 LOCAL_YIELD)이다.
+- **goal을 받은 시각은 기록에 없다**(이 키트의 Nav2는 INFO 로그를 찍지 않는다). goal을 받은 뒤 처음 나오는 흔적인 첫 `/plan`은 여섯 다리 모두 첫 움직임 0.04~0.06 s 앞이다([real_check/replay/plan_timing.txt](real_check/replay/plan_timing.txt)).
+  그래서 움직이기 전 2.9~4.1 s는 대부분 로봇이 goal을 받기 전의 시간으로 보인다. 다만 goal을 받고 첫 `/plan`이 나오기까지(경로 계산) 걸린 시간은 재지 못했다(확인 안 됨).
+- 둘째 방식([real_check/analysis/moved_start.py](real_check/analysis/moved_start.py))은 다리 시작을 첫 움직임 0.5 s 앞(첫 `/plan`보다 0.44~0.46 s 앞)으로 옮긴다. 여기서 고침 켬은 두 판 모두 0/0이다.
+  경로 계산이 0.5 s보다 오래 걸렸다면 그 앞의 서 있던 시간이 이 재생에서 빠진다. 그 경우 실제 pode_fsm이 출발 전에 LOCAL_YIELD를 냈을지는 이 재생으로 알 수 없다.
+  실제 pode_fsm이 Nav2 goal 다리를 처음부터 끝까지 감시한 자료는 아래 2절의 주문 판이고, 거기서는 두 다리 모두 0/0이다.
+  끔 쪽 사건은 출발 직후 제자리 회전(옮긴 다리 시작 1 s 뒤 LOCAL_YIELD, 그 2 s 뒤 BLOCKED)과 목표 앞 회전(도착 0.2~1.0 s 전 LOCAL_YIELD)이다.
 - 좌우 흔들기: 여섯 다리의 끝 회전은 0~33°, 0~1.2 s였고 각속도 부호가 바뀐 표본이 없다. 고침 켬 재생에 BLOCKED가 없다.
 
 ## 2. 주문 한 바퀴 (`1202_ts_order`, 18:59~19:03)
