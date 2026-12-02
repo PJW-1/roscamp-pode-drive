@@ -688,23 +688,29 @@ def test_the_mppi_block_is_there_but_the_real_robot_does_not_load_it():
         assert mppi[critic]["enabled"] is True, critic
 
 
-@pytest.mark.skipif(not (TASK_SPEC.exists() and SIM_URDF.exists()), reason=NO_PERSONAL_FILES)
-def test_the_mppi_limits_match_the_goal_controller_isaac_and_gazebo():
-    import re
+def test_the_mppi_limits_match_the_goal_controller():
     mppi = params("controller_server")["FollowPathMPPI"]
     goal = params("controller_server")["FollowPathGoal"]
+    assert mppi["vx_max"] == goal["desired_linear_vel"] == NAV_SPEED
+    assert mppi["wz_max"] == goal["rotate_to_heading_angular_vel"]
+    assert mppi["ax_max"] == -mppi["ax_min"]
+    assert mppi["rotate_to_heading_angular_vel"] == goal["rotate_to_heading_angular_vel"]
+    assert mppi["max_angular_accel"] == mppi["az_max"]
+
+
+@pytest.mark.skipif(not (TASK_SPEC.exists() and SIM_URDF.exists()), reason=NO_PERSONAL_FILES)
+def test_the_mppi_limits_match_isaac_and_gazebo():
+    import re
+    mppi = params("controller_server")["FollowPathMPPI"]
     isaac = _action_limits()
     urdf = SIM_URDF.read_text(encoding="utf-8")
     gz_w = float(re.search(r"<max_velocity>([^<]+)</max_velocity>", urdf).group(1))
     gz_acc = float(re.search(r"<max_acceleration>([^<]+)</max_acceleration>", urdf).group(1))
-    assert mppi["vx_max"] == goal["desired_linear_vel"] == NAV_SPEED
     assert isaac["v_max"] == "NAV_SPEED_MPS"
     assert mppi["vx_min"] == isaac["v_min"]
-    assert mppi["wz_max"] == goal["rotate_to_heading_angular_vel"] == isaac["w_max"] == gz_w
-    assert mppi["ax_max"] == -mppi["ax_min"] == isaac["acc_v"] == gz_acc
+    assert mppi["wz_max"] == isaac["w_max"] == gz_w
+    assert mppi["ax_max"] == isaac["acc_v"] == gz_acc
     assert mppi["az_max"] == isaac["acc_w"] == gz_acc
-    assert mppi["rotate_to_heading_angular_vel"] == goal["rotate_to_heading_angular_vel"]
-    assert mppi["max_angular_accel"] == mppi["az_max"]
 
 
 def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
