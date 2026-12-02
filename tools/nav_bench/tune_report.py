@@ -88,9 +88,8 @@ def verdicts(rows):
         reps = sorted({r["repeat"] for r in legs})
         bad = sorted({r["repeat"] for r in legs if (r["stall_far_s"] or 0) > B_STALL_S})
         if ctl == B_CTL:
-            word = "재현" if bad else "재현 안 됨"
-            if len(reps) < 5:
-                word += f"(판 {len(reps)} < 5)"
+            # 멈춘 판이 있으면 판 수와 관계없이 재현, 없으면 5판을 채워야 재현 안 됨
+            word = "재현" if bad else ("재현 안 됨" if len(reps) >= 5 else f"판정 보류(판 {len(reps)} < 5)")
         else:
             word = ("멈춤 있음" if bad else "멈춤 없음") + "(참고)"
         lines.append(f"- B {ctl}: {len(bad)}/{len(reps)}판에서 goal 0.05 m 밖 {B_STALL_S:.0f} s 넘는 멈춤"

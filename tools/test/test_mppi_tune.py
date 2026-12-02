@@ -173,7 +173,8 @@ def test_tune_report_counts_far_stalls_per_repeat_for_b():
     rows = [row(0, 0.0), row(0, 12.0, "side7"), row(1, 9.0), row(2, 0.0), row(3, 0.0), row(4, 0.0)]
     assert "1/5판" in tr.verdicts(rows) and "→ 재현\n" in tr.verdicts(rows) + "\n"
     assert "재현 안 됨" in tr.verdicts([row(r, 9.9) for r in range(5)])
-    assert "(판 3 < 5)" in tr.verdicts(rows[:4])
+    assert "→ 재현" in tr.verdicts(rows[:4])  # 3판이어도 멈춘 판이 있으면 재현
+    assert "판정 보류(판 2 < 5)" in tr.verdicts([row(0, 0.0), row(1, 0.0)])
     other = [{**r, "controller": "FollowPathMPPI_L1"} for r in rows]
     assert "멈춤 있음(참고)" in tr.verdicts(other) and "재현" not in tr.verdicts(other)
 
