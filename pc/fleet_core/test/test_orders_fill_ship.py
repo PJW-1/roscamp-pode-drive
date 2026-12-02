@@ -1,4 +1,9 @@
+import pytest
 from fleet_core.common.commands import (
+    CANCELED,
+    HELD,
+    RESUME_SET_PAUSE_OFF,
+    TRIP_TRANSPORTING,
     TRIP_ASSIGNED,
     ArmDeclined,
     ArmFailedCmd,
@@ -527,6 +532,33 @@ def test_orders_and_arm_run_one_order_to_shipped():
     assert ReportOrderCmd("T-1", "r1", "SHIPPED", {"A": 1}, {}, "") in core.take_output()
 
 
+def test_one_resume_after_an_arm_restarts_paused_lifts_the_pause_and_asks_the_rest():
+    """재시작한 팔이 PAUSED로 보고해도 [복구] 한 번에 두 팔 멈춤 풀기를 내고, 팔이 IDLE로 돌아와 막힘이
+    풀리면 남은 상품만 다시 묻는지 지킨다(검토의견 F4-R3 ②)."""
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], lambda: 0.0)
+    for a in ("arm_left", "arm_right"):
+        core.on_arm_state(a, "IDLE", "", False, "b1", True)
+    core.on_order_board("RUN", [T2])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.take_output()
+    core.step("r1")
+    fill = next(c for c in core.take_output() if type(c).__name__ == "FillCmd")
+    core.on_fill_feedback(fill.goal_id, "arm_left", "PLACING", 1)
+    core.on_arm_state("arm_left", "PAUSED", "", False, "b2", True)
+    core.take_output()
+
+    def fills():
+        core.step("r1")
+        return [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+
+    assert fills() == []
+    assert core.on_resume_arm("arm_left") == (RESUME_SET_PAUSE_OFF, "")
+    assert fills() == [], "멈춤이 풀릴 때까지 작업대는 막혀 있다"
+    core.on_arm_state("arm_left", "IDLE", "", False, "b2", True)
+    [again] = fills()
+    assert again.items == {"B": 1}
+
+
 # ---- 서비스 정지(설계 4.8, 팔 관제 합의 ⑦, 회의 정리 8번) ----
 def test_service_paused_follows_the_run_mode():
     """service_paused가 마지막 run_mode가 PAUSE일 때만 True인지 지킨다(STOP은 False)."""
@@ -626,6 +658,74 @@ def test_a_fill_declined_because_of_a_block_is_not_asked_again_until_it_clears()
     o.on_arm_report(ArmStationBlocked("WORK", ""))
     o.step("r1")
     assert o.take_output() == [ArmFillCmd("r1", "WORK", "T-1", {"A": 1})]
+
+
+def test_no_fill_is_sent_to_a_paused_arm_and_it_is_asked_once_the_arm_leaves_paused():
+    """담기 없는 작업대 팔이 PAUSED인 동안 FillBasket을 보내지 않고, 풀리면 다시 묻는지 지킨다
+    (2026-11-30 시험 B-01: PAUSED 팔에 보낸 담기를 Phody가 버려 HELD(ARM_FAULT)가 됨)."""
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], lambda: 0.0)
+    core.on_order_board("RUN", [T1])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    for a in ("arm_left", "arm_right"):
+        core.on_arm_state(a, "PAUSED", "", False, "b1", True)
+    core.take_output()
+    core.step("r1")
+    out = core.take_output()
+    assert not [c for c in out if type(c).__name__ == "FillCmd"]
+    assert core.order_of("r1") == "T-1"
+    for a in ("arm_left", "arm_right"):
+        core.on_arm_state(a, "IDLE", "", False, "b1", True)
+    core.take_output()
+    core.step("r1")
+    assert [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+
+
+def test_no_fill_is_sent_while_an_arm_reports_another_mode_and_it_is_asked_once_it_matches():
+    """시스템 모드와 다른 모드를 보고한 팔의 작업대로 담기를 묻지 않고, 모드가 맞으면 다시 묻는지
+    지킨다(D-14 ③)."""
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], lambda: 0.0)
+    core.on_order_board("RUN", [T1])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.on_arm_mode_blocked("arm_left", True, "reports UNKNOWN, system RUN")
+    core.take_output()
+    core.step("r1")
+    assert not [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+    assert core.order_of("r1") == "T-1"
+    core.on_arm_mode_blocked("arm_left", False)
+    core.take_output()
+    core.step("r1")
+    assert [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+
+
+# 주문 코어 OPERATOR_ABORT(TT-60)가 들어오기 전에는 실패하는 것이 맞다. TT-60 위로 옮겨 통과하면 표시를 지운다
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="TT-60 전: 주문 코어가 OPERATOR_ABORT를 몰라 남은 상품으로 다시 묻는다")
+@pytest.mark.parametrize(("placed", "uncertain"), [
+    ({"A": 1}, {}),        # 일부 출고
+    ({"A": 1}, {"A": 1}),  # 쥔 상품은 못 담음으로 보고 일부 출고 (D-05a)
+    ({}, {}),              # 취소
+])
+def test_an_operator_abort_ends_the_fill_without_asking_again(placed, uncertain):
+    """개발자 강제 종료(D-05 · D-07): 담은 것이 있으면 출고로 넘어가고, 0개면 취소로 끝나며, 다시 담지
+    않고 HELD로 보내지 않는지 지킨다. 팔 쪽 처리와 주문 코어(TT-60)가 함께 있어야 통과한다."""
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], lambda: 0.0)
+    core.on_order_board("RUN", [OrderRecord("T-1", {"A": 2})])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.take_output()
+    core.step("r1")
+    [fill] = [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+    core.on_fill_result(fill.goal_id, False, placed, {}, "OPERATOR_ABORT", placed, uncertain)
+    out = core.take_output()
+    core.step("r1")
+    out += core.take_output()
+    assert not [c for c in out if type(c).__name__ == "FillCmd"]
+    finals = [c.status for c in out if type(c).__name__ == "ReportOrderCmd"]
+    trips = [c.status for c in out if type(c).__name__ == "ReportTripCmd"]
+    assert HELD not in finals
+    if placed:
+        assert TRIP_TRANSPORTING in trips and CANCELED not in finals
+    else:
+        assert finals == [CANCELED]
 
 
 def test_a_bound_order_ships_all_the_way_during_a_pause():
