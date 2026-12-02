@@ -196,6 +196,15 @@ def test_negative_side_symmetry():
     assert hc.classify(grid(g), cmds(lambda t: -0.1, g)) == "slow"
 
 
+def test_reference_sign_is_e0_not_first_nonzero():
+    # e(0) = 0이면 "e(0)과 반대 부호"가 성립하지 않는다: 지나침 · 느림 아님
+    f = lambda t: 0.0 if t == 0 else (0.1 if t < 0.5 else -0.3)
+    assert not hc.cond_overshoot(grid(f))
+    assert hc.overshoot_size(grid(f)) == 0.0
+    g = lambda t: 0.0 if t == 0 else 0.4
+    assert not hc.cond_slow(grid(g))
+
+
 def test_overshoot_size():
     f = lambda t: 0.4 - 1.0 * t
     assert hc.overshoot_size(grid(f)) == pytest.approx(1.1)
@@ -226,6 +235,11 @@ def test_verdict_c():
     assert hc.verdict_c([0.5] * 10, [0.2] * 10) == ("지지", "확인")
     assert hc.verdict_c([0.5] * 10, [0.45] * 10) == ("배제", "확인")
     assert hc.verdict_c([0.5] * 6, [0.35] * 6) == ("약함", "추정")
+    # 경계: m ≤ 0.1 배제, 바로 위는 약함; m ≥ 0.2 지지, 바로 아래는 약함
+    assert hc.verdict_c([0.1] * 10, [0.0] * 10)[0] == "배제"
+    assert hc.verdict_c([0.1 + 1e-10] * 10, [0.0] * 10)[0] == "약함"
+    assert hc.verdict_c([0.2] * 10, [0.0] * 10)[0] == "지지"
+    assert hc.verdict_c([0.1999999] * 10, [0.0] * 10)[0] == "약함"
     assert hc.verdict_c([0.5] * 4, [0.2] * 4)[0] == "판정 못 함"
 
 

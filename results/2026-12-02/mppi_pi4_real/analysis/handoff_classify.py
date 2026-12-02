@@ -81,7 +81,8 @@ def sign_changes(vals) -> int:
 
 
 def ref_sign(e: list[float]) -> int:
-    return next((sign(x) for x in e if sign(x) != 0), 0)
+    """기준 부호는 e(0)의 부호. e(0) = 0이면 0(지나침 · 느림 조건이 성립하지 않음)."""
+    return sign(e[0])
 
 
 def cond_attach(e: list[float]) -> bool:
@@ -181,7 +182,7 @@ def verdict_c(cmd_w, odom_w) -> tuple[str, str]:
     if n < 5:
         return UNSURE, "추정"
     m = statistics.median(abs(a - b) for a, b in zip(cmd_w, odom_w))
-    v = "지지" if m >= 0.2 else ("배제" if m <= C_DESIGN + EPS else "약함")
+    v = "지지" if m >= 0.2 else ("배제" if m <= C_DESIGN else "약함")
     return v, ("확인" if n >= 10 and v != "약함" else "추정")
 
 
