@@ -38,7 +38,8 @@ ALTER TABLE status_history
   ADD CONSTRAINT ck_status_history_reason CHECK (reason IN (
     -- contract 사유 코드 표의 이름 (통신 규칙 #37): 인식 오류 RECOGNITION_ERROR, Pode 장애 ROBOT_FAULT, Phody 장애 ARM_FAULT
     'OUT_OF_STOCK', 'PICK_FAILED', 'RECOGNITION_ERROR', 'ROBOT_FAULT', 'ARM_FAULT', 'FLEET_RESTART', 'USER_CANCEL',
-    'NOTHING_TO_FILL', 'STOCK_RECHECK', 'FORCED_SHIP', 'FORCED_PARTIAL', 'REASSIGN', 'RETURNED_TO_SHELF')),
+    'NOTHING_TO_FILL', 'STOCK_RECHECK', 'FORCED_SHIP', 'FORCED_PARTIAL', 'REASSIGN', 'RETURNED_TO_SHELF',
+    'OPERATOR_ABORT')),
   ADD CONSTRAINT ck_status_history_actor CHECK (actor IN ('USER', 'ADMIN', 'SYSTEM'));
 
 ALTER TABLE alert
@@ -97,6 +98,9 @@ ALTER TABLE stock_ledger
 -- 부분 UNIQUE
 CREATE UNIQUE INDEX ux_stock_close_one_open ON stock_close ((true)) WHERE status = 'IN_PROGRESS';
 CREATE UNIQUE INDEX ux_alert_low_stock_open ON alert (code, product_id) WHERE status = 'OPEN' AND code = 'LOW_STOCK';
+
+-- 출고 재고 빼기는 (운반 건, 상품)마다 한 줄 (E9). 같은 끝 보고가 다시 와도 두 번 빼지 않게 DB가 막음
+CREATE UNIQUE INDEX ux_stock_ledger_ship ON stock_ledger (trip_id, product_id) WHERE entry_type = 'SHIP';
 
 -- 넘기는 중인 운반 건 (central 확정 답 전). 넘기기 루프가 접수 순서대로 고른다 (접수 API 설계 8.1).
 CREATE UNIQUE INDEX ux_trip_dispatch_pending ON trip_dispatch (trip_id) WHERE central_acked_at IS NULL;

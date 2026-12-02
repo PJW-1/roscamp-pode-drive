@@ -127,6 +127,18 @@ def test_unknown_reason_applies_and_keeps_value(pool, conn, seeded):
     assert row == (None, "DISTANCE_STOP")
 
 
+def test_operator_abort_is_kept_as_the_history_reason(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    assert apply_report(pool, rep(1, "FILLING"), D()) == ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep(2, "CANCELLED", reason="OPERATOR_ABORT"), D()) == \
+        ReportOut(True, "APPLIED")
+    row = conn.execute(
+        "select reason, detail is null from status_history "
+        "where trip_id = %s and to_status = 'CANCELLED'", (t,)).fetchone()
+    assert row == ("OPERATOR_ABORT", True)
+
+
 def test_db_down_gives_db_error():
     p = make_pool("postgresql://postgres:x@localhost:55999/none", open=True)
     try:

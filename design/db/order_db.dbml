@@ -108,7 +108,7 @@ Table status_history {
   trip_id text [ref: > trip.trip_id, note: 'NULL이면 주문 요약 상태의 변화']
   from_status text [note: 'NULL = 처음 접수']
   to_status text [not null]
-  reason text [note: "contract 사유 코드 표의 이름: OUT_OF_STOCK · PICK_FAILED · RECOGNITION_ERROR · ROBOT_FAULT(Pode 장애) · ARM_FAULT(Phody 장애) · FLEET_RESTART · USER_CANCEL · NOTHING_TO_FILL · STOCK_RECHECK · FORCED_SHIP · FORCED_PARTIAL · REASSIGN · RETURNED_TO_SHELF"]
+  reason text [note: "contract 사유 코드 표의 이름: OUT_OF_STOCK · PICK_FAILED · RECOGNITION_ERROR · ROBOT_FAULT(Pode 장애) · ARM_FAULT(Phody 장애) · FLEET_RESTART · USER_CANCEL · NOTHING_TO_FILL · STOCK_RECHECK · FORCED_SHIP · FORCED_PARTIAL · REASSIGN · RETURNED_TO_SHELF · OPERATOR_ABORT(개발자 강제 종료)"]
   robot_id text
   actor text [not null, note: "CHECK IN ('USER','ADMIN','SYSTEM')"]
   account_id bigint [ref: > account.account_id]
