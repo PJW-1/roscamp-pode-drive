@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <vector>
 
 #include "ament_index_cpp/get_package_share_directory.hpp"
@@ -36,6 +37,7 @@ void FollowPathRL::configure(
   name_ = name;
   tf_ = tf;
   base_frame_ = costmap_ros->getBaseFrameID();
+  global_frame_ = costmap_ros->getGlobalFrameID();
   logger_ = node->get_logger();
   clock_ = node->get_clock();
 
@@ -53,6 +55,25 @@ void FollowPathRL::configure(
   declare_parameter_if_not_declared(node, name_ + ".rear_stop_range", ParameterValue(0.0));
   declare_parameter_if_not_declared(node, name_ + ".rear_half_width_deg", ParameterValue(30.0));
   declare_parameter_if_not_declared(node, name_ + ".max_linear_vel", ParameterValue(0.0));
+  declare_parameter_if_not_declared(node, name_ + ".ema_alpha_v", ParameterValue(1.0));
+  declare_parameter_if_not_declared(node, name_ + ".ema_alpha_w", ParameterValue(1.0));
+  declare_parameter_if_not_declared(
+    node, name_ + ".scan_mask_deg", ParameterValue(std::vector<double>{}));
+  declare_parameter_if_not_declared(node, name_ + ".scan_mask_fill", ParameterValue(false));
+  const ClosingParams closing_default{};
+  declare_parameter_if_not_declared(node, name_ + ".closing_stop_range", ParameterValue(0.0));
+  declare_parameter_if_not_declared(
+    node, name_ + ".closing_half_width_deg", ParameterValue(closing_default.half_width_deg));
+  declare_parameter_if_not_declared(
+    node, name_ + ".closing_lookback_s", ParameterValue(closing_default.lookback_s));
+  declare_parameter_if_not_declared(
+    node, name_ + ".closing_spread_deg", ParameterValue(closing_default.spread_deg));
+  declare_parameter_if_not_declared(
+    node, name_ + ".closing_mps", ParameterValue(closing_default.closing_mps));
+  declare_parameter_if_not_declared(
+    node, name_ + ".closing_hold_s", ParameterValue(closing_default.hold_s));
+  declare_parameter_if_not_declared(
+    node, name_ + ".closing_min_rays", ParameterValue(closing_default.min_rays));
 
   const std::string policy = node->get_parameter(name_ + ".policy").as_string();
   const std::string rule_param = node->get_parameter(name_ + ".goal_rule").as_string();
@@ -66,6 +87,23 @@ void FollowPathRL::configure(
   rear_stop_range_ = node->get_parameter(name_ + ".rear_stop_range").as_double();
   rear_half_width_deg_ = node->get_parameter(name_ + ".rear_half_width_deg").as_double();
   const double max_v_param = node->get_parameter(name_ + ".max_linear_vel").as_double();
+  const double alpha_v = node->get_parameter(name_ + ".ema_alpha_v").as_double();
+  const double alpha_w = node->get_parameter(name_ + ".ema_alpha_w").as_double();
+  smoother_ = TargetSmoother(alpha_v, alpha_w);
+  scan_mask_ = parse_scan_mask(node->get_parameter(name_ + ".scan_mask_deg").as_double_array());
+  scan_mask_fill_ = node->get_parameter(name_ + ".scan_mask_fill").as_bool();
+  check_scan_mask_fill(scan_mask_fill_, scan_mask_);
+  ClosingParams cp;
+  cp.stop_range = node->get_parameter(name_ + ".closing_stop_range").as_double();
+  cp.half_width_deg = node->get_parameter(name_ + ".closing_half_width_deg").as_double();
+  cp.lookback_s = node->get_parameter(name_ + ".closing_lookback_s").as_double();
+  cp.spread_deg = node->get_parameter(name_ + ".closing_spread_deg").as_double();
+  cp.closing_mps = node->get_parameter(name_ + ".closing_mps").as_double();
+  cp.hold_s = node->get_parameter(name_ + ".closing_hold_s").as_double();
+  cp.min_rays = static_cast<int>(node->get_parameter(name_ + ".closing_min_rays").as_int());
+  closing_ = ClosingGuard(cp);
+  have_closing_stamp_ = false;
+  closing_pending_ = false;
   const std::string dir = policy.rfind('/', 0) == 0 ? policy :
     ament_index_cpp::get_package_share_directory("pode_rl_controller") + "/policies/" + policy;
   spec_ = load_policy_spec(dir + "/policy_spec.json");
@@ -74,6 +112,14 @@ void FollowPathRL::configure(
   const double nav_speed = load_nav_speed(
     ament_index_cpp::get_package_share_directory("pode_nav_config") + "/params/nav_speed.yaml");
   memory_ = ObsMemory(spec_);
+  // 다가옴 막기는 레이 i의 방위를 -180도부터 고른 간격으로 읽는다
+  if (closing_.enabled() && (spec_.lidar.first_ray_deg != -180.0 ||
+    std::abs(spec_.lidar.rays * spec_.lidar.ray_step_deg - 360.0) > 1e-6))
+  {
+    throw std::runtime_error(
+      "FollowPathRL: closing_stop_range needs the policy's rays to start at -180 deg and cover 360 "
+      "deg evenly");
+  }
   if (spec_.has_block("speed_cap")) {
     max_v_ = max_v_param > 0.0 ? std::min(max_v_param, nav_speed) : nav_speed;
     const SpeedCapValue cap = speed_cap_value(max_v_, spec_.speed_cap);
@@ -132,20 +178,57 @@ void FollowPathRL::configure(
   for (const auto & b : spec_.obs_blocks) {
     blocks += (blocks.empty() ? "" : ", ") + b;
   }
+  // 다가옴 막기가 켜져 있을 때만 요약 줄 끝에 그 값을 덧붙인다
+  std::string closing_note;
+  if (closing_.enabled()) {
+    char buf[256];
+    std::snprintf(
+      buf, sizeof(buf), ", closing stop %.3f m within %.1f deg (lookback %.3f s, spread %.1f deg, "
+      "closing %.3f m/s, hold %.3f s, min rays %d, tf in %s)", cp.stop_range, cp.half_width_deg,
+      cp.lookback_s, cp.spread_deg, cp.closing_mps, cp.hold_s, cp.min_rays, global_frame_.c_str());
+    closing_note = buf;
+  }
   RCLCPP_INFO(
     logger_, "FollowPathRL %s: policy %s (obs %d, dt %.3f s, v %.2f..%.2f m/s, w %.2f rad/s), "
     "goal_rule %s (lookahead %.2f m, window %d points), scan %s, ORT CPU threads %d, "
-    "max linear vel %.2f m/s, spec format %d, obs blocks [%s], speed_cap %.3f m/s",
+    "max linear vel %.2f m/s, spec format %d, obs blocks [%s], speed_cap %.3f m/s, "
+    "ema alpha v %.3f w %.3f, scan mask %zu ranges%s",
     name_.c_str(), dir.c_str(), spec_.obs_dim, spec_.control_dt, spec_.action.v_min,
     spec_.action.v_max, spec_.action.w_max, rule_.rule.c_str(), rule_.lookahead_m,
     rule_.follow_window, scan_topic_.c_str(), threads, max_v_, spec_.format, blocks.c_str(),
-    speed_cap_);
+    speed_cap_, alpha_v, alpha_w, scan_mask_.size(), closing_note.c_str());
+  for (const auto & m : scan_mask_) {
+    RCLCPP_WARN(
+      logger_, "FollowPathRL %s: scan beams at %.1f..%.1f deg (base frame) are masked as no "
+      "return", name_.c_str(), m.lo_deg, m.hi_deg);
+  }
+  if (scan_mask_fill_) {
+    RCLCPP_INFO(
+      logger_, "FollowPathRL %s: scan mask fill on (a masked sector with no usable ray reads the "
+      "nearer neighbour sector, up to %d sectors away)", name_.c_str(), kFillReach);
+  } else {
+    // 채우기 없이 섹터를 통째로 가리면 정책이 그 섹터를 늘 반환 없음으로 읽는다
+    std::string full;
+    for (const int s : fully_masked_sectors(scan_mask_, spec_)) {
+      full += (full.empty() ? "" : ", ") + std::to_string(s);
+    }
+    if (!full.empty()) {
+      RCLCPP_WARN(
+        logger_, "FollowPathRL %s: the scan mask covers every ray angle of sector(s) %s and "
+        "scan_mask_fill is off, so the policy always reads no return there (judged by the "
+        "policy's ray angles; a scan grid offset from them can differ by one ray at an edge)",
+        name_.c_str(), full.c_str());
+    }
+  }
 }
 
 void FollowPathRL::cleanup()
 {
   scan_sub_.reset();
   policy_.reset();
+  closing_.reset();
+  have_closing_stamp_ = false;
+  closing_pending_ = false;
 }
 
 void FollowPathRL::activate()
@@ -168,6 +251,7 @@ void FollowPathRL::setPlan(const nav_msgs::msg::Path & path)
   if (!path_.empty()) {
     if (new_episode(have_plan_, plan_end_, path_.back())) {
       memory_.reset();
+      smoother_.reset();
       policy_ran_ = false;
     }
     plan_end_ = path_.back();
@@ -181,6 +265,7 @@ void FollowPathRL::reset()
   have_last_call_ = false;
   prog_ = 0;
   memory_.reset();
+  smoother_.reset();
   policy_ran_ = false;
   have_plan_ = false;
 }
@@ -232,6 +317,26 @@ void FollowPathRL::goals(GoalPolar & goal, GoalPolar & end, double & yaw_end)
   const double e = tf2::getYaw(plan_.poses.back().pose.orientation) - yaw;
   yaw_end = std::atan2(std::sin(e), std::cos(e));
   goal = path_goal(path_, prog_, robot, yaw, rule_);
+}
+
+// ---- 다가옴 막기: 스캔 시각의 라이다 자세로 이력에 넣기 ----
+// 넣었으면 true. 스캔 시각의 자세가 TF에 아직 없으면 기다리지 않고 false(제어 주기를 막지 않는다)
+bool FollowPathRL::add_closing_scan(
+  const sensor_msgs::msg::LaserScan & scan, const std::vector<float> & rays, double yaw_l,
+  double now)
+{
+  geometry_msgs::msg::TransformStamped t;
+  try {
+    t = tf_->lookupTransform(
+      global_frame_, scan.header.frame_id, tf2_ros::fromMsg(scan.header.stamp));
+  } catch (const tf2::TransformException &) {
+    return false;
+  }
+  const double yaw = tf2::getYaw(t.transform.rotation) - yaw_l;
+  closing_.add_scan(
+    rays, t.transform.translation.x, t.transform.translation.y, yaw,
+    rclcpp::Time(scan.header.stamp).seconds(), now);
+  return true;
 }
 
 // ---- 한 주기: 관측 -> 정책 -> (v, w) ----
@@ -286,16 +391,25 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
   if (rotating) {
     target.w = std::clamp(rotate_gain_ * yaw_end, -lim.w_max, lim.w_max);
   } else {
-    const Scan s{scan->angle_min, scan->angle_increment, scan->range_min, scan->range_max,
+    Scan s{scan->angle_min, scan->angle_increment, scan->range_min, scan->range_max,
       scan->ranges};
-    const auto rays = scan_to_rays(s, lidar_yaw(scan->header.frame_id), spec_);
+    const double yaw_l = lidar_yaw(scan->header.frame_id);
+    mask_scan(s, yaw_l, scan_mask_);
+    const auto rays = scan_to_rays(s, yaw_l, spec_);
     auto obs = build_observation(
       rays, goal.dist, goal.angle, velocity.linear.x, velocity.angular.z, spec_);
+    // 가림 때문에 빈 섹터를 이웃 섹터 값으로 채운다. 관측과 기억에만 들어가고 rays는 그대로다
+    if (scan_mask_fill_) {
+      // 관측의 섹터 칸은 상한으로 나눈 값이라 상한이 1이다
+      fill_masked_sectors(obs, masked_sectors(s, yaw_l, scan_mask_, spec_), 1.0f);
+    }
     const std::vector<float> sectors(obs.begin(), obs.begin() + spec_.lidar.sectors);
+    // 직전 주기에 정책이 돌지 않았으면 기억과 평활 상태를 에피소드 시작으로 되돌린다
+    if (memory_stale(policy_ran_, (now - last_policy_).seconds(), spec_.control_dt)) {
+      memory_.reset();
+      smoother_.reset();
+    }
     if (!spec_.obs_blocks.empty()) {
-      if (memory_stale(policy_ran_, (now - last_policy_).seconds(), spec_.control_dt)) {
-        memory_.reset();
-      }
       const auto extra = memory_.blocks(sectors, speed_cap_);
       obs.insert(obs.end(), extra.begin(), extra.end());
     }
@@ -306,12 +420,30 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
       throw nav2_core::NoValidControl("FollowPathRL: policy returned a non-finite action");
     }
     target = action_to_target(act[0], act[1], lim, v_top_);
+    // prev_action 기억은 평활 전 정책 목표를 담고, 평활은 후진 막기·속도 상한·가속 제한 앞에 둔다
     memory_.step(sectors, target);
     last_policy_ = now;
     policy_ran_ = true;
+    target = smoother_.step(target, cmd_);
     const double policy_v = target.v;
     target = block_reverse(target, rays, rear_stop_range_, rear_half_width_deg_, spec_);
     rear_blocks_ += target.v != policy_v ? 1 : 0;
+    // 다가옴 막기: 새 스캔을 이력에 넣고, 걸려 있으면 전진 목표만 0으로
+    if (closing_.enabled()) {
+      // 자세를 못 찾은 스캔은 다음 주기에 다시 넣어 보고, 그 전에 새 스캔이 오면 버리고 센다
+      if (!have_closing_stamp_ || scan->header.stamp != closing_stamp_) {
+        closing_tf_misses_ += closing_pending_ ? 1 : 0;
+        closing_stamp_ = scan->header.stamp;
+        have_closing_stamp_ = true;
+        closing_pending_ = true;
+      }
+      if (closing_pending_ && add_closing_scan(*scan, rays, yaw_l, now.seconds())) {
+        closing_pending_ = false;
+      }
+      const double guarded_v = target.v;
+      target = closing_.apply(target, now.seconds());
+      closing_blocks_ += target.v != guarded_v ? 1 : 0;
+    }
   }
   target.v = std::min(target.v, speed_limit_);
   cmd_ = rate_limit(cmd_, target, spec_.control_dt, lim);
@@ -326,15 +458,25 @@ geometry_msgs::msg::TwistStamped FollowPathRL::computeVelocityCommands(
     logger_, "FollowPathRL: goal %.3f m at %.3f rad, prog %zu, act (%.3f, %.3f) cmd (%.3f, %.3f) "
     "infer %.0f us", goal.dist, goal.angle, prog_, act[0], act[1], cmd_.v, cmd_.w, infer_us);
   if ((now - last_log_).seconds() >= log_period_) {
+    std::string closing_note;
+    if (closing_.enabled()) {
+      char buf[64];
+      std::snprintf(
+        buf, sizeof(buf), " | closing blocks %d, tf misses %d", closing_blocks_,
+        closing_tf_misses_);
+      closing_note = buf;
+    }
     RCLCPP_INFO(
       logger_, "FollowPathRL: %d calls, infer mean %.0f max %.0f us, call mean %.0f max %.0f us | "
-      "%s goal %.3f m at %.2f rad, end %.3f m | act (%.2f, %.2f) cmd v %.3f w %.3f | rear blocks %d | scan age %.2f s",
+      "%s goal %.3f m at %.2f rad, end %.3f m | act (%.2f, %.2f) cmd v %.3f w %.3f | rear blocks %d | scan age %.2f s%s",
       calls_, infer_sum_us_ / calls_, infer_max_us_, call_sum_us_ / calls_, call_max_us_,
       rotating ? "rotate" : "policy", goal.dist, goal.angle, end.dist, act[0],
-      act[1], cmd_.v, cmd_.w, rear_blocks_, scan_age);
+      act[1], cmd_.v, cmd_.w, rear_blocks_, scan_age, closing_note.c_str());
     last_log_ = now;
     calls_ = 0;
     rear_blocks_ = 0;
+    closing_blocks_ = 0;
+    closing_tf_misses_ = 0;
     infer_sum_us_ = infer_max_us_ = call_sum_us_ = call_max_us_ = 0.0;
   }
 

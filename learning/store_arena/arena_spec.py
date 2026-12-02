@@ -64,6 +64,16 @@ class ArenaSpec:
     obstacle_lateral_m: float = 0.08  # 경로 위 박스의 옆 이동
     obstacle_node_clear_m: float = 0.25  # 박스 가장자리와 시작/목표 노드 간격
     route_seed: int = 0  # 배치는 env 생성 때 이 시드로 한 번 뽑음
+    # ---- 데모 배치 (demo_layout, region_spec): share 0 이면 위 표본기 그대로 ----
+    obstacle_demo_share: float = 0.0  # 배치 1.. 중 데모 규칙으로 만드는 비율 (1 = 전부)
+    obstacle_demo_counts: tuple[int, int] = (1, 2)  # 데모 배치의 박스 수, 양끝 포함 균등
+    obstacle_demo_aisle_prob: float = 0.7  # 경로가 지나는 통로에 박스 하나를 둘 확률
+    obstacle_demo_aisle_min_m: float = 0.30  # 통로 박스를 두는 통로 안 경로 길이 최소
+    obstacle_demo_gap_m: tuple[float, float] = (0.13, 0.25)  # 통로 박스 옆 지나갈 틈 균등 범위
+    # 1: 통로 박스가 있는 데모 배치는 전역 경로를 다시 계획하지 않고 빈 아레나 경로(박스를 지나는)를 씀
+    # 0: 다시 계획한 경로가 그 통로 안에서 박스 옆을 지날 때만 받음 (대개 다른 통로로 돌아가 다시 뽑힘)
+    # share 0 이면 이 값은 아무 영향 없음
+    obstacle_demo_keep_path: int = 1
     # ---- 이동 장애물 (4b, mover_spec.MOVERS), 리셋마다 뽑음 ----
     mover_prob: float = 0.75  # 각 mover 가 에피소드에 나올 확률
     mover_on_path_prob: float = 0.6  # 왕복 구간을 전역 경로 중심에 둘 확률
@@ -81,6 +91,11 @@ class ArenaSpec:
     mover_noyield_prob: float = 0.0
     # 1: 에피소드마다 양보 비율 U(0, 1) 을 뽑아 mover 가 그 확률로 기다림 (mover_noyield_prob 대체)
     mover_yield_mix: int = 1
+    # 사람 구간이 선반 사이 틈을 지나 옆 통로로 건너는 에피소드 비율 (mover_spec.finish_legs)
+    # 0 이면 뽑지 않음
+    mover_cross_prob: float = 0.0
+    # 나오는 mover ("" = 모두, 쉼표 목록 예 "person" = 그것만): 난수 순서는 그대로 두고 나머지를 끔
+    mover_kinds: str = ""
     # ---- 벽 스침: 0 이면 끔. 접촉력 임계값이 못 잡는 mm 단위 스침을 막는다 ----
     # 우리 로봇 몸체 (base_link 기준)
     footprint_x: tuple[float, float] = (-0.0745, 0.0387)
@@ -88,6 +103,17 @@ class ArenaSpec:
     graze_m: float = 0.005  # 여유가 이 이하면 충돌로 에피소드 종료
     near_wall_m: float = 0.05  # 벽/선반/박스 여유가 이 미만이면 벌점
     w_near_wall: float = -0.1  # 여유 0 에서 스텝당 벌점, near_wall_m 에서 0 까지 선형
+    # ---- 움직이는 것 근처 보상 (social_reward): 가중치 0 이면 꺼짐 ----
+    # 불편 거리: mover/로봇과 몸체 간격이 near_dyn_m 미만이면 스텝당 w_near_dyn * (near_dyn_m - 간격) / near_dyn_m
+    near_dyn_m: float = 0.0
+    w_near_dyn: float = 0.0
+    # 양보: 우선 로봇이 몸체 간격 yield_m 이내로 다가올 때 우리가 간격을 안 줄이면 스텝당 w_yield
+    yield_m: float = 0.0
+    w_yield: float = 0.0
+    # 서로 막힘: 로봇과 몸체 간격 block_m 미만에서 둘 다 block_v_mps 보다 느리면 스텝당 w_block
+    block_m: float = 0.0
+    w_block: float = 0.0
+    block_v_mps: float = 0.02
     # 시작 노드가 벽/선반 면에서 corner_start_m 이내인 경로로 시작하는 에피소드 비율
     # 로봇은 경로 반대쪽(± corner_yaw_jitter rad)을 봄
     corner_start_prob: float = 0.25
@@ -126,6 +152,21 @@ class ArenaSpec:
     robot_priority_prob: float = 0.0
     # 1: 평가용, 로봇 0 이 우리 목표 노드에서 시작 노드로 정면 주행
     robot_headon: int = 0
+    # 평가용 시나리오 (scenario_spec.SCENARIOS 를 쉼표로, "" 은 끔): 모든 env 가 후보 중 하나로 시작
+    # 시나리오는 고르게, 그 안의 후보도 고르게 뽑음. robot_headon 과 같이 못 씀
+    robot_scenario: str = ""
+    # ---- 청소 로봇 칸 (cleaner_spec): 마지막 로봇 칸이 청소 줄 바퀴를 돎 ----
+    # 이 확률의 에피소드에서 켬 (0 이면 뽑지 않음). 바퀴 위 무작위 자리에서 출발,
+    # 우리와 운반 로봇 중 가까운 것에 비킴
+    robot_cleaner_prob: float = 0.0
+    robot_min: int = 0  # 에피소드당 로봇 수 하한: robot_min..robot_max 균등
+    robot_cleaner_yield_m: float = 0.30  # 실제 clean_yield_near_m
+    robot_cleaner_wait_s: float = 10.0  # 실제 clean_yield_wait_s, 이만큼 기다리면 줄을 따라 물러남
+    # ---- 자기 대국 (ghost_spec): 1 = env 2k, 2k+1 짝, 로봇 칸 0 이 짝 env 의 학습 로봇 ----
+    # 짝 에피소드는 박스 없는 배치 0, 같은 속도 상한, 같이 리셋. 짝 종류: 정면, tee/entry 짝 시나리오, 나머지 무작위
+    ghost_pairs: int = 0
+    ghost_headon_prob: float = 0.25
+    ghost_scenario_prob: float = 0.25
     intent_ablate: int = 0  # 1: intent 항목을 0 으로 (로봇이 없는 듯 보임), 평가 전용
 
 

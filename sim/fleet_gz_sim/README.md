@@ -104,7 +104,7 @@ pgrep -af "gz sim|ruby|component_container|pode_fsm_node|fleet_manager_node"   #
 | `wall_band_m` | `0.05` | 거르개가 벽·진열대에서 지우는 띠 폭(m). D2 측정에서 0.04는 도크 진입을 두 번 중 한 번 멈췄고 0.05는 세 번 지나갔다(`results/fixed_line_results.md`) |
 | `peer_obstacles` | `true` | 로봇마다 다른 로봇의 몸을 costmap에 찍는다(`pode_peer_obstacles`, 회피 패키지 `params/avoidance.yaml`의 `peer_layer`, 임시 구현): 다른 로봇이 보고한 자세에 반지름 0.08 m 원을 찍어 Nav2가 피해서 길을 짠다. 노드는 `sim_stand_in` 프로세스 안에서 돈다(프로세스를 늘리지 않는다). `false`면 찍지 않는다(비교용). 기본을 켠 근거는 작업 기록 11절(D2 세 판) |
 | `plan_keep` | `true` | 11-26부터 기본 켬(실물 두 대 판 확인 뒤). `true`면 Nav2 goal을 다시 계획할 때 길이가 비슷한 다른 길로 바꾸지 않고 지금 길을 지킨다(`pode_plan_keep`). 노드는 `sim_stand_in` 프로세스 안에서 로봇마다 하나씩 돈다(프로세스를 늘리지 않는다). `false`면 planner 경로를 그대로 따른다(11-26 전 기본). `one_pode.launch.py`에도 같은 인자가 있고, 거기서는 `nav2.launch.py`가 노드를 띄운다 |
-| `nav_rl` | (빈 값) | 비교용. `rl`이나 `rl_shim`(같은 뜻)이면 로봇마다 RL controller 둘을 더한다: `FollowPathRL`은 RotationShim으로 감싼 정책, `FollowPathRLAlone`은 감싸지 않은 정책(설정은 `nav_overrides/follow_path_rl.yaml`). `nav_overrides`의 plugin 막음은 사용자 파일에만 건다. Nav2 goal에 쓰려면 `/<로봇>/controller_selector`로 고른다 |
+| `nav_rl` | (빈 값) | 비교용. `rl`이나 `rl_shim`(같은 뜻)이면 로봇마다 RL controller 둘을 더한다: `FollowPathRL`은 RotationShim으로 감싼 정책, `FollowPathRLAlone`은 감싸지 않은 정책(설정은 `nav_overrides/follow_path_rl.yaml`, 정책 `store_arena_4b`). `rl_acd3`은 같은 설정에 정책만 `store_arena_acd3`(`follow_path_rl_acd3.yaml`). `rl_demohist`는 같은 설정에 정책만 `store_arena_demohist`(`follow_path_rl_demohist.yaml`). `rl_std`는 같은 설정에 정책만 `store_arena_std`(`follow_path_rl_std.yaml`). `rl_demohist2`는 같은 설정에 정책만 `store_arena_demohist2`(`follow_path_rl_demohist2.yaml`). `rl_demohistsym`은 같은 설정에 정책만 `store_arena_demohistsym`(`follow_path_rl_demohistsym.yaml`). `nav_overrides`의 plugin 막음은 사용자 파일에만 건다. Nav2 goal에 쓰려면 `/<로봇>/controller_selector`로 고른다 |
 | `nav_bt_xml` | (빈 값) | 로봇마다 쓸 navigate_to_pose 행동 트리(`pode_nav_config/bt`의 파일 이름이나 절대 경로, 비교용). 예: `navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml`. 비면 `plan_keep`에 따라 기본 트리나 길 유지 트리 |
 | `nav_composition` | `true` | 로봇마다 Nav2 노드 9개를 프로세스 하나로. `false`면 DDS 참여자가 LOCALHOST 한도(약 32)를 넘어 pode3이 안 보인다 |
 
@@ -178,6 +178,34 @@ ros2 run fleet_gz_sim drive_check                  # 인자 없으면 v7 corrido
 `drive_check`는 관제 없이 로봇에 바로 이동을 보낸다(`fleet_gz_sim/stage2_plan.py`). `stage2`는 고정 선을 한 바퀴 도는 계획이다(추가지시서3 2-1): P-1에서 Nav2 goal로 N_W, `work_in`으로 W, 후진으로 N_W, 급행 동쪽으로 N_E, `out_in`으로 O, 후진으로 N_E, 급행 서쪽으로 N_W, Nav2 goal로 P-1. 고정 선의 꺾는 점도 경로에 넣는다. 결과는 `results/fixed_line_results.md`. 구간마다 결과, 걸린 시간(벽시계, 시뮬), 끝 위치와 방향 오차, 고정 경로에서 벗어난 최대 거리, Nav2 계획이 지난 keepout 구역을 적는다. `/fleet/heartbeat`는 2 Hz로 보낸다.
 
 RViz의 2D Goal Pose로도 보낼 수 있다. 이것은 `bt_navigator`로 가고 `pode_fsm`을 거치지 않는다.
+
+### keepout 마스크 바꿔 끼우기 (`keepout_mask_file`, 시뮬 시험)
+
+`one_pode.launch.py keepout_mask_file:=<마스크.yaml>`이면 경기장의 keepout 마스크 대신 그 마스크를 전역 costmap에 건다
+(map_server 형식, 막힌 칸이 keepout). 전역 계획을 한 통로 안에 가두는 실험에 쓴다. 비면 경기장의 마스크 그대로다.
+`keepout:=false`면 이 값과 상관없이 필터를 띄우지 않는다.
+
+### 통로 먼저 (`aisle_first`, 시뮬 시험)
+
+`aisle_first:=true`면 통로에 선 장애물(카트)을 다른 통로로 돌아가지 않고 그 통로 안에서 지나가 보고, 못 지나갈 때만 돌아간다. 시뮬 전용 시험이고 `one_pode.launch.py`에만 있다. 기본 `false`면 launch와 파라미터가 main과 같다.
+
+- 전역 costmap의 `obstacle_layer.enabled`를 `false`로 덮어 시작한다(`nav_overrides`가 있으면 그 위에 덮는다). 전역 경로는 지도만 보고 통로 안에 남고, 지나가는 일은 controller가 한다.
+- `aisle_first` 노드(로봇 namespace, sim time)가 TF(`map` -> `base_footprint`)로 위치를 보고, `navigate_to_pose` action에 끝나지 않은 goal이 있으면 주행 중으로 본다(행동 트리가 복구 동작을 하느라 경로가 끊긴 동안에도 주행 중이다). action 상태를 받은 적이 없으면 planner가 내는 `plan`을 `plan_timeout_s` 안에 받았는지로 본다.
+- 주행 중에 `stall_s` 동안 기준 위치에서 `progress_m`보다 멀리 못 가면 `global_costmap/global_costmap`의 `obstacle_layer.enabled`를 `true`로 바꾼다. 1 Hz 재계획이 장애물을 보고 돌아가는 길을 낸다. 진척은 위치로만 센다: 제자리에서 돌거나 첫 경로를 기다리는 시간도 `stall_s`를 넘으면 돌아가기가 켜진다.
+- 멈춘 곳에서 `resume_m`보다 멀어지거나, 주행이 끝나거나(goal이 끝남), 새 goal이 오면(action의 goal id가 바뀜. action 상태를 받은 적이 없으면 `plan`의 끝점이 `goal_change_m`보다 멀리 옮겨짐) 층을 다시 끄고 `global_costmap/clear_entirely_global_costmap`을 부른다.
+- 모드가 바뀔 때 INFO 한 줄: `aisle_first: detour on at (x, y) after 5.0 s without progress`, `aisle_first: back to aisle mode (moved 0.41 m | navigation ended | new goal)`.
+
+| 파라미터 | 기본값 | 뜻 |
+|---|---|---|
+| `plan_timeout_s` | 2.5 | action 상태를 받은 적이 없을 때: 이 시간 안에 `plan`을 받았으면 주행 중 |
+| `progress_m` | 0.05 | 이보다 멀리 가면 진척(기준 위치를 옮긴다) |
+| `stall_s` | 5.0 | 이 시간 동안 진척이 없으면 돌아가기를 켠다. controller 진척 검사(10 s)보다 짧아야 한다 |
+| `resume_m` | 0.40 | 멈춘 곳에서 이보다 멀어지면 통로 모드로 돌아간다 |
+| `goal_change_m` | 0.20 | action 상태를 받은 적이 없을 때: `plan`의 끝점이 이보다 멀리 옮겨지면 새 goal로 본다 |
+
+```bash
+ros2 launch fleet_gz_sim one_pode.launch.py aisle_first:=true
+```
 
 ### 구성
 

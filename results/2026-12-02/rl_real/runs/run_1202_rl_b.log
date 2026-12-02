@@ -1,0 +1,24 @@
+18:31:05 == 1202_rl_b 올림: pode2 정책 store_arena_demohistsym DOCK=1 시작 자세 (0.12 0.10 1.5708) (키트 a8b1b65a)
+18:31:06 throttle 시작: throttled=0x0 temp=62.8'C 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1202_rl_b (pid 11743), log logs/bag_1202_rl_b.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: rl controllers FollowPathRL, FollowPathRLAlone with policy store_arena_demohistsym
+started (speed 0.12 m/s, group 12019), log /home/pinky/nav2fleet_real/logs/launch_183117.log
+rl policy store_arena_demohistsym loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)
+18:31:17 Nav2가 뜨기를 기다린다(최대 180 s)
+18:31:47 RL 로드 줄:
+FollowPathRL FollowPathRL: policy /home/pinky/nav2fleet_ws/install/pode_rl_controller/share/pode_rl_controller/policies/store_arena_demohistsym (obs 116, dt 0.050 s, v -0.05..0.12 m/s, w 1.00 rad/s)
+FollowPathRL FollowPathRLAlone: policy /home/pinky/nav2fleet_ws/install/pode_rl_controller/share/pode_rl_controller/policies/store_arena_demohistsym (obs 116, dt 0.050 s, v -0.05..0.12 m/s, w 1.00 rad/s)
+publishing #3: std_msgs.msg.String(data='FollowPathRL')
+
+18:31:58 배터리: 100.0
+18:31:58 == 올림 끝. 주행 전이다
+18:34:31 == 1202_rl_b 관제 시작: real_one_order_pode2.yaml
+18:37:44 == 내리는 중
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1202_rl_b
+18:37:52 throttle 끝: throttled=0x0 temp=73.0'C 
+18:37:53 남은 프로세스: 0
+18:38:01 가져온 곳: /home/ane/ros2camp/wt/rl-real-1202/results/2026-12-02/rl_real/robot/pode2 (launch_183117.log)
+18:38:01 주기 놓침 경고: 0번

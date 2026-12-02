@@ -7,6 +7,8 @@
   obstacle  경로의 장애물 박스로 돌진해 충돌, 박스 고정, 라이다 감지를 확인
   mover     mover 가 구간을 따르는지, 라이다에 보이는지, 충돌이 나는지 확인
   robot     스크립트 로봇이 경로를 따르는지, 라이다/intent 에 잡히는지, 충돌이 나는지 확인
+  ghost     자기 대국 짝: ghost 가 스텝마다 짝 로봇 자세에 있는지, 짝이 같이 끝나는지, 한 env 의 충돌이 짝에도
+            충돌로 보이는지 확인 (ghost_pairs=1, --num_envs 짝수)
 
 contact, crossenv 는 --set obstacle_max=0 으로, scene/contact/crossenv/reset 은 mover 를 치워 둔다.
 <out>/<mode>.json 을 쓴다 (--render 면 scene_topdown.png 도).
@@ -26,7 +28,7 @@ from isaaclab.app import add_launcher_args, launch_simulation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument(
     "--mode",
-    choices=("scene", "contact", "crossenv", "reset", "obstacle", "mover", "robot"),
+    choices=("scene", "contact", "crossenv", "reset", "obstacle", "mover", "robot", "ghost"),
     required=True,
 )
 parser.add_argument("--num_envs", type=int, default=4)
@@ -73,6 +75,10 @@ def main():
     if args_cli.mode == "robot":
         arena_over.setdefault("robot_max", 2)
         task_over.setdefault("intent_robots", 2)
+        arena_over.setdefault("mover_prob", 0.0)
+    if args_cli.mode == "ghost":
+        arena_over.setdefault("ghost_pairs", 1)
+        arena_over.setdefault("robot_max", 1)
         arena_over.setdefault("mover_prob", 0.0)
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
@@ -547,7 +553,7 @@ def main():
             report["mover_pose_err_max_m"] = round(err, 6)
             report["standing_robots_hit_by_movers"] = hit_standing
             ray_ok = True
-            for name, rows_ in seen.items():
+            for shape, (name, rows_) in zip(ms_.MOVERS, seen.items(), strict=True):
                 t_ = torch.cat(rows_)
                 out = (t_[:, 1] - t_[:, 0]).clamp(min=0) + (t_[:, 0] - t_[:, 2]).clamp(min=0)
                 report[f"{name}_rays_compared"] = len(t_)
@@ -556,7 +562,8 @@ def main():
                         "max": round(float(out.max()), 4),
                         "p99": round(float(out.quantile(0.99)), 4),
                     }
-                ray_ok &= len(t_) > 0 and float(out.quantile(0.99)) < 0.01
+                if ms_.kind_on(spec_a, shape):  # mover_kinds로 꺼 둔 종류는 레이가 없어도 된다
+                    ray_ok &= len(t_) > 0 and float(out.quantile(0.99)) < 0.01
             act = [legs["active"].float().mean().item() for legs in env.mover_legs]
             report["mover_active_share"] = dict(
                 zip([m.name for m in ms_.MOVERS], [round(a, 3) for a in act], strict=True)
@@ -624,7 +631,11 @@ def main():
                 and ray_ok
                 and hit_standing == 0
                 and len(ids) >= 0.8 * n_with_mover
-                and min(target.count(0), target.count(1)) > 0
+                and all(  # mover_kinds로 켜 둔 종류마다 하나 이상
+                    target.count(m) > 0
+                    for m, shape in enumerate(ms_.MOVERS)
+                    if ms_.kind_on(spec_a, shape)
+                )
                 and bool(ok.all())
                 and len(g) > 0
                 and float(g.max()) < 0.10
@@ -659,10 +670,17 @@ def main():
                 js = [j for j in range(len(sz)) if used[e, j]]
                 others = [rs_.box_rect(xyn[e, j], sz[j]) for j in js if j != k]
                 world = np.array(list(static) + others)
-                for ang in (0.0, math.pi / 2, math.pi, -math.pi / 2):
+                # 면 가운데로 못 다가가면 박스 모서리 쪽으로 비켜서 본다 (선반에 붙은 통로 박스는 가운데 띠가 선반에 걸림)
+                cands = [
+                    (ang, off)
+                    for off in (0.0, 0.5 * sz[k], -0.5 * sz[k])
+                    for ang in (0.0, math.pi / 2, math.pi, -math.pi / 2)
+                ]
+                for ang, off in cands:
                     u = np.array((math.cos(ang), math.sin(ang)))
-                    p = xyn[e, k] - u * (0.5 * sz[k] + 0.20)
-                    f = xyn[e, k] - u * 0.5 * sz[k]
+                    c = xyn[e, k] + off * np.array((-u[1], u[0]))
+                    p = c - u * (0.5 * sz[k] + 0.20)
+                    f = c - u * 0.5 * sz[k]
                     # 시작에서 박스 면까지 로봇이 쓸고 가는 띠(양옆 STRIP_HALF_M)는 비어야 함
                     a, b = p - u * 0.09, f
                     lo, hi = np.minimum(a, b) - STRIP_HALF_M * np.abs(u[::-1]), np.maximum(a, b)
@@ -677,8 +695,14 @@ def main():
             report["envs_driven"] = len(ids)
             tested = torch.zeros(n, dtype=torch.bool, device=env.device)
             tested[ids] = True
+            route0 = env.route.clone()
             env.reset()
-            # 리셋이 경로를 새로 뽑았으므로 이 검사가 잰 박스를 되돌림
+            # 리셋이 경로를 새로 뽑았으므로 경로 번호와 박스를 이 검사가 잰 것으로 되돌림
+            # 경로 번호를 두면 스침 판정(경로 표의 박스 자리)이 시뮬에 없는 새 박스를 본다
+            env.route[:] = route0
+            # 박스만 보려고 mover를 치운다 (리셋이 새 경로의 박스 배치에 맞춰 뽑아 되돌린 박스와 겹칠 수 있다)
+            for legs in env.mover_legs:
+                legs["active"][:] = False
             for k, obj in enumerate(env.obstacles):
                 pose = obj.data.root_pose_w.torch.clone()
                 pose[:, :2] = xy1[:, k] + env.scene.env_origins[:, :2]
@@ -789,7 +813,7 @@ def main():
             st = env.robot_state()
             report["robot_active_share"] = [round(float(a.float().mean()), 3) for _, _, a in st]
             # 충돌: 로봇을 모두 세우고 우리 로봇을 첫 활성 로봇 면 0.20 m 앞에 띠가 비게 놓아 0.25 m/s 로 주행
-            sae.rbs.robot_step = lambda route, t, wait, back, *a_: (t, wait, back)
+            sae.rbs.robot_step = lambda route, t, wait, back, *a_, **k_: (t, wait, back)
             static = rects.cpu().numpy()
             obst = env.obstacle_xy().cpu().numpy()
             sz = np.array(env.routes.obstacle_sizes)
@@ -871,6 +895,70 @@ def main():
                 and report["collisions_put_down_to_robot"] == len(ids)
                 and len(g) > 0
                 and float(g.max()) < 0.10
+            )
+
+        elif mode == "ghost":
+            import ghost_spec as gh_
+
+            n = env.num_envs
+            all_ids = torch.arange(n, device=env.device)
+            pe = gh_.partner(all_ids)
+            org = env.scene.env_origins[:, :2]
+            # 1) 짝끼리 마주 보고 0.24 m 떨어져 서서 0.10 m/s 로 마주 달림: 둘 다 같은 스텝에 충돌로 끝나야 함
+            even = all_ids[0::2]
+            a_xy = torch.tensor((1.10, 0.56), device=env.device).expand(len(even), 2)
+            place(even, a_xy, torch.zeros(len(even)))
+            place(even + 1, a_xy + torch.tensor((0.24, 0.0), device=env.device),
+                  torch.full((len(even),), math.pi))
+            first = torch.full((n,), -1, dtype=torch.long, device=env.device)
+            coll = torch.zeros(n, dtype=torch.bool, device=env.device)
+            go = action(0.10)
+            for k in range(60):
+                _, _, term, trunc, _ = env.step(go)
+                d = (term | trunc) & (first < 0)
+                first[d] = k + 1
+                coll[d] = env.collided[d]
+            report["pairs"] = len(even)
+            report["pairs_ended_same_step"] = int((first[even] == first[even + 1]).sum())
+            report["pairs_both_collided"] = int((coll[even] & coll[even + 1]).sum())
+            report["envs_never_ended"] = int((first < 0).sum())
+            collide_ok = (
+                report["pairs_ended_same_step"] == len(even)
+                and report["pairs_both_collided"] == len(even)
+                and report["envs_never_ended"] == 0
+            )
+            # 2) 스텝마다 ghost 가 짝 로봇의 스텝 시작 자세 (몸체 박스 중심) 에 있는지, 시뮬 박스도 그 자리인지
+            env.reset()
+            w = torch.where(all_ids % 4 < 2, 0.6, -0.6)
+            acts = action(0.08)
+            acts[:, 1] = w / lim.w_max
+            err_pose, err_sim, lag_max, desync, checked, err_yaw = 0.0, 0.0, 0.0, 0, 0, 0.0
+            for k in range(200):
+                xy0, yaw0 = env.robot_pose()
+                want = env.ghost_pose(xy0[pe], yaw0[pe])
+                _, _, term, trunc, _ = env.step(acts)
+                done = term | trunc
+                desync += int((done != done[pe]).sum())
+                keep = ~done & ~done[pe]
+                checked += int(keep.sum())
+                if keep.any():
+                    err_pose = max(err_pose, float((env.ghost_xy - want).norm(dim=-1)[keep].max()))
+                    dyaw = torch.remainder(env.ghost_yaw - yaw0[pe] + math.pi, 2 * math.pi) - math.pi
+                    err_yaw = max(err_yaw, float(dyaw.abs()[keep].max()))
+                    sim_xy = env.robot_objs[0].data.root_pos_w.torch[:, :2] - org
+                    err_sim = max(err_sim, float((sim_xy - env.ghost_xy).norm(dim=-1)[keep].max()))
+                    xy1, yaw1 = env.robot_pose()
+                    now = env.ghost_pose(xy1[pe], yaw1[pe])
+                    lag_max = max(lag_max, float((env.ghost_xy - now).norm(dim=-1)[keep].max()))
+            report["ghost_steps_checked"] = checked
+            report["ghost_vs_partner_step_start_m"] = round(err_pose, 6)
+            report["ghost_sim_box_vs_ghost_m"] = round(err_sim, 6)
+            report["ghost_yaw_vs_partner_step_start_rad"] = round(err_yaw, 6)
+            report["ghost_lag_vs_partner_now_m"] = round(lag_max, 4)
+            report["pair_done_desync"] = desync
+            report["pass"] = (
+                collide_ok and checked > 0 and err_pose < 1e-4 and err_sim < 1e-3 and err_yaw < 1e-4
+                and lag_max < 0.02 and desync == 0
             )
 
         report["gpu_mib_end"] = gpu_mib()

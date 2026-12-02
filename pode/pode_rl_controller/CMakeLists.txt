@@ -27,6 +27,7 @@ find_package(yaml-cpp REQUIRED)
 add_library(pode_rl_core SHARED
   src/policy_spec.cpp
   src/observation.cpp
+  src/closing_guard.cpp
   src/onnx_policy.cpp)
 target_include_directories(pode_rl_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -50,13 +51,11 @@ install(DIRECTORY policies DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
-  # 후보마다 parity 시험. 저장소에는 4b의 policy.onnx만 있어 4b는 꼭 있어야 하고, 나머지는 없으면 추론 비교만 건너뛴다
-  foreach(policy store_arena_4b store_arena_c store_arena_acd store_arena_acd2)
-    if(policy STREQUAL "store_arena_4b")
-      set(onnx_required 1)
-    else()
-      set(onnx_required 0)
-    endif()
+  # 정책마다 parity 시험. 정책 폴더의 policy.onnx는 모두 저장소에 있으므로 없으면 추론 비교가 실패한다
+  foreach(policy store_arena_4b store_arena_c store_arena_acd store_arena_acd2 store_arena_acd3
+    store_arena_demohist store_arena_std store_arena_demohist2
+    store_arena_demohistsym)
+    set(onnx_required 1)
     ament_add_gtest(test_parity_${policy} test/test_parity.cpp)
     target_link_libraries(test_parity_${policy} pode_rl_core)
     target_compile_definitions(test_parity_${policy} PRIVATE
@@ -71,6 +70,7 @@ if(BUILD_TESTING)
     FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/store_arena_4b"
     POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/policies/store_arena_4b"
     PATH_END_POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/goal_reach_base_4096"
+    MASK_FILL_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/mask_fill/mask_fill_cases.json"
     NAV_SPEED_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../pode_nav_config/params/nav_speed.yaml")
   ament_add_gtest(test_format3 test/test_format3.cpp)
   target_link_libraries(test_format3 pode_rl_core)
@@ -78,6 +78,10 @@ if(BUILD_TESTING)
     POLICY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/policies/store_arena_4b"
     FORMAT3_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/format3/format3_cases.json"
     NAV_SPEED_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../pode_nav_config/params/nav_speed.yaml")
+  ament_add_gtest(test_closing_guard test/test_closing_guard.cpp)
+  target_link_libraries(test_closing_guard pode_rl_core)
+  target_compile_definitions(test_closing_guard PRIVATE
+    CLOSING_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/closing/closing_cases.json")
 endif()
 
 ament_export_include_directories(include)

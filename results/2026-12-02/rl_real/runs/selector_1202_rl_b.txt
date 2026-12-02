@@ -1,0 +1,8 @@
+Waiting for at least 1 matching subscription(s)...
+publisher: beginning loop
+publishing #1: std_msgs.msg.String(data='FollowPathRL')
+
+publishing #2: std_msgs.msg.String(data='FollowPathRL')
+
+publishing #3: std_msgs.msg.String(data='FollowPathRL')
+

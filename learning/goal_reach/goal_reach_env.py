@@ -32,6 +32,7 @@ from pinky_cfg import BODY, make_newton_cfg, make_pinky_cfg  # noqa: E402
 
 PHYSICS_DT = 1.0 / 200.0
 DECIMATION = round(ts.SPEC.control_dt / PHYSICS_DT)  # 10 -> 20 Hz 제어
+LIDAR_POS = (-0.017, 0.0, 0.097)  # m; base_link 에서 본 rplidar_link
 
 
 def lidar_min_range_pattern(cfg, device):
@@ -51,7 +52,7 @@ def make_lidar_cfg(max_range: float) -> NewtonRaycastSensorCfg:
     """rplidar_link 의 라이다, base_link (-0.017, 0, 0.097); 레이 i 는 base 프레임 (-180 + i) deg."""
     return NewtonRaycastSensorCfg(
         prim_path="{ENV_REGEX_NS}/Robot/" + BODY,
-        offset=NewtonRaycastSensorCfg.OffsetCfg(pos=(-0.017, 0.0, 0.097)),
+        offset=NewtonRaycastSensorCfg.OffsetCfg(pos=LIDAR_POS),
         pattern_cfg=MinRangeLidarPatternCfg(
             channels=1,
             vertical_fov_range=(0.0, 0.0),
@@ -123,6 +124,20 @@ class GoalReachEnv(DirectRLEnv):
         )
         n, dev = self.num_envs, self.device
         self.cmd = torch.zeros(n, 2, device=dev)  # 변화율 제한된 (v, w) 명령
+        # 앞 막기 (평가 전용, play.py --front_stop): (거리 m, 반각 deg) 이면 켬. 학습에서는 None
+        self.front_stop = None
+        self.front_blocked = torch.zeros(n, dtype=torch.bool, device=dev)  # 지난 스텝에 막았는지
+        # 움직이는 것 앞에서만 서는 규칙 둘 (평가 전용): play.py --closing_stop 은 ClosingGuard,
+        # --person_stop 은 (거리 m, 반각 deg). 학습에서는 None. 막았는지는 front_blocked 에 적는다
+        self.closing_guard = None
+        self.person_stop = None
+        # 관측 라이다 거리 배율 (lidar_scale_range): 리셋 때 env 별로 뽑음
+        self.lidar_scale = ts.sample_lidar_scale(n, dev, self.spec)
+        # 명령 응답 모델 (cmd_*_range): 끄면 (기본) _pre_physics_step 이 건너뜀
+        self.cmd_response = ts.cmd_response_active(self.spec)
+        self.resp_delay, self.resp_tau, self.resp_gain = ts.sample_cmd_response(n, dev, self.spec)
+        self.resp_buf = torch.zeros(n, ts.cmd_delay_slots(self.spec), 2, device=dev)
+        self.resp_lag = torch.zeros(n, 2, device=dev)
         self.start_xy = torch.zeros(n, 2, device=dev)
         self.goal_xy = torch.zeros(n, 2, device=dev)
         self.d_prev = torch.zeros(n, device=dev)
@@ -177,12 +192,50 @@ class GoalReachEnv(DirectRLEnv):
         """정책 행동의 목표 (v, w) (매장 아레나는 v 를 에피소드별 상한에 맞춤)."""
         return ts.action_to_target(actions)
 
+    def moving_things(self) -> list:
+        """사람 위치를 아는 막기가 보는 mover 별 (위치, 속도, 활성). 이 과제에는 없다."""
+        return []
+
+    def make_closing_guard(
+        self, stop_range: float, half_width_deg: float, **tune
+    ) -> ts.ClosingGuard:
+        """다가옴 막기 (play.py --closing_stop) 를 이 env 의 제어 주기와 라이다 자리로 만든다.
+        tune 은 ClosingGuard 의 조정 인자 (play.py --closing_tune)."""
+        return ts.ClosingGuard(
+            self.step_dt, stop_range, half_width_deg, lidar_x=LIDAR_POS[0], **tune
+        )
+
     def reward_v_cap(self) -> torch.Tensor | None:
         """진행 보상의 env 별 최고속도 (None: ActionLimits.v_max)."""
         return None
 
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
         self.target = target = self.action_target(actions)
+        # 앞 막기는 명령만 바꾼다. 관측의 직전 행동 (self.target) 은 정책 목표 그대로다
+        # (플러그인의 뒤쪽 막기와 같은 자리)
+        if self.front_stop is not None:
+            target, self.front_blocked = ts.block_forward(
+                target, self.lidar_ranges(), *self.front_stop
+            )
+        if self.closing_guard is not None:
+            target, self.front_blocked = self.closing_guard.step(
+                target, self.lidar_ranges(), *self.robot_pose()
+            )
+        if self.person_stop is not None:
+            target, self.front_blocked = ts.block_for_movers(
+                target, *self.robot_pose(), self.moving_things(), *self.person_stop
+            )
+        if self.cmd_response:  # 정책 목표 -> 실물 응답 모델 -> 변화율 제한
+            target, self.resp_buf = ts.cmd_response_step(
+                self.resp_buf,
+                self.resp_lag,
+                target,
+                self.resp_delay,
+                self.resp_tau,
+                self.resp_gain,
+                self.step_dt,
+            )
+            self.resp_lag = target
         self.cmd = ts.rate_limit(self.cmd, target, self.step_dt)
         self._wheel_target = ts.twist_to_wheels(self.cmd)
 
@@ -297,6 +350,8 @@ class GoalReachEnv(DirectRLEnv):
         self.robot.write_joint_position_to_sim_index(position=jp, env_ids=env_ids)
         self.robot.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(jp), env_ids=env_ids)
         self.cmd[env_ids] = 0.0
+        if self.closing_guard is not None:
+            self.closing_guard.reset(env_ids)
         self.start_xy[env_ids] = start
         offset = ts.sample_goal(n, self.device, self.spec)
         self.goal_xy[env_ids] = start + offset
@@ -306,9 +361,28 @@ class GoalReachEnv(DirectRLEnv):
         self.ang_now[env_ids] = torch.atan2(
             torch.sin(self.ang_now[env_ids]), torch.cos(self.ang_now[env_ids])
         )
+        # 리셋하는 env 만 배율을 새로 뽑음 (한 값이면 난수를 안 써 이전 실행과 같음)
+        self.lidar_scale[env_ids] = ts.sample_lidar_scale(n, self.device, self.spec)
+        # 응답 모델 값도 리셋하는 env 만 새로 뽑음 (한 값이면 난수를 안 씀)
+        if self.cmd_response:
+            delay, tau, gain = ts.sample_cmd_response(n, self.device, self.spec)
+            self.resp_delay[env_ids], self.resp_tau[env_ids] = delay, tau
+            self.resp_gain[env_ids] = gain
+        self.reset_cmd_response(env_ids)
+
+    def reset_cmd_response(self, env_ids) -> None:
+        """응답 모델의 지연 버퍼와 1차 지연 상태를 지금 명령 self.cmd 로 채운다 (정지면 0)."""
+        self.resp_buf[env_ids] = self.cmd[env_ids][:, None]
+        self.resp_lag[env_ids] = self.cmd[env_ids]
+
+    def obs_lidar_ranges(self) -> torch.Tensor:
+        """관측용 거리: lidar_ranges 에 에피소드 배율을 곱하고, 몸에 붙은 것의 반환과 가림을 넣음
+        (시뮬 판정은 lidar_ranges 그대로)."""
+        scaled = ts.scale_ranges(self.lidar_ranges(), self.lidar_scale)
+        return ts.own_body_rays(scaled, self.spec)
 
     def _get_observations(self) -> dict:
         obs = ts.build_observation(
-            self.lidar_ranges(), self.d_now, self.ang_now, self.body_velocity(), self.spec
+            self.obs_lidar_ranges(), self.d_now, self.ang_now, self.body_velocity(), self.spec
         )
         return {"policy": obs}

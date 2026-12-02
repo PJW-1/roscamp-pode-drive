@@ -30,7 +30,55 @@ parser.add_argument(
     "or a plain checkpoint for the control run of the same recipe comparison)",
 )
 parser.add_argument(
+    "--init_std",
+    type=str,
+    default="0",
+    help="with --init: set the action std to this value, or to v,w values (exploration reset for "
+    "a converged checkpoint whose std has shrunk); 0 keeps the std of the checkpoint",
+)
+parser.add_argument(
+    "--gamma",
+    type=float,
+    default=0.0,
+    help="PPO discount factor; 0 keeps agent_cfg (0.99, a horizon of 5 s at 20 Hz)",
+)
+parser.add_argument(
+    "--entropy_coef", type=float, default=-1.0, help="PPO entropy bonus; negative keeps agent_cfg"
+)
+parser.add_argument(
     "--set", action="append", default=[], metavar="FIELD=VALUE", help="TaskSpec/ArenaSpec field"
+)
+parser.add_argument(
+    "--symmetry",
+    choices=("off", "aug", "loss", "both"),
+    default="off",
+    help="left-right mirror (goal_reach/symmetry.py) through the rsl_rl symmetry extension: "
+    "aug = mirrored copies in every mini-batch, loss = mirror loss on the action mean, both",
+)
+parser.add_argument(
+    "--mirror_loss_coeff",
+    type=float,
+    default=1.0,
+    help="weight of the mirror loss with --symmetry loss|both (run_config.MIRROR_LOSS_COEFF)",
+)
+parser.add_argument(
+    "--caps_temporal",
+    type=float,
+    default=0.0,
+    help="CAPS temporal loss weight (goal_reach/caps_ppo.py): MSE of the action mean at t and t+1; "
+    "all --caps_* 0 keeps the stock rsl_rl PPO",
+)
+parser.add_argument(
+    "--caps_spatial",
+    type=float,
+    default=0.0,
+    help="CAPS spatial loss weight: MSE of the action mean at obs and at obs + noise",
+)
+parser.add_argument(
+    "--caps_sigma",
+    type=float,
+    default=0.0,
+    help="std of the --caps_spatial noise, in units of the actor's normalised observations",
 )
 add_launcher_args(parser)
 args_cli = parser.parse_args()
@@ -41,8 +89,15 @@ sys.path.insert(0, os.path.join(HERE, "..", "goal_reach"))
 
 def main():
     import arena_spec as arena
+    import run_config
     import store_arena_env as sae
 
+    init_std = run_config.parse_init_std(args_cli.init_std)
+    sym_settings = run_config.symmetry_settings(args_cli.symmetry, args_cli.mirror_loss_coeff)
+    caps = (args_cli.caps_temporal, args_cli.caps_spatial, args_cli.caps_sigma)
+    caps_settings = run_config.caps_settings(*caps)
+    if max(init_std) > 0 and (args_cli.resume or not args_cli.init):
+        raise SystemExit("--init_std needs --init and no --resume (a resumed chunk keeps its std)")
     task_over, arena_over = arena.split_overrides(args_cli.set)
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
@@ -69,10 +124,46 @@ def main():
         agent_cfg.experiment_name = "pode_store_arena"
         agent_cfg.max_iterations = args_cli.max_iterations
         agent_cfg.seed = args_cli.seed
+        if args_cli.gamma > 0:
+            agent_cfg.algorithm.gamma = args_cli.gamma
+        if args_cli.entropy_coef >= 0:
+            agent_cfg.algorithm.entropy_coef = args_cli.entropy_coef
         if arena.ts.make_spec(task_over).critic_privileged:  # env 가 "critic" 그룹을 더함
             agent_cfg.obs_groups = {"actor": ["policy"], "critic": ["policy", "critic"]}
+        if sym_settings:
+            # 좌우 거울: 원본 뒤에 거울 사본 (symmetry.augment 는 env.unwrapped.spec 을 읽음)
+            import symmetry
+            from isaaclab_rl.rsl_rl import RslRlSymmetryCfg
+
+            agent_cfg.algorithm.symmetry_cfg = RslRlSymmetryCfg(
+                data_augmentation_func=symmetry.augment, **sym_settings
+            )
+        if caps_settings:
+            # CAPS: 행동 평균의 매끄러움 손실을 더하는 PPO 하위 클래스 (계수가 0 이면 PPO 그대로)
+            for key, value in caps_settings.items():
+                setattr(agent_cfg.algorithm, key, value)
         agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
         env_cfg.metrics_every = agent_cfg.num_steps_per_env
+        # 설정 스냅샷: 학습 전에 써서 중간에 멈춘 실행도 무엇으로 돌았는지 남는다
+        config = run_config.build(
+            argv=sys.argv,
+            sets=args_cli.set,
+            num_envs=args_cli.num_envs,
+            max_iterations=args_cli.max_iterations,
+            seed=args_cli.seed,
+            init=args_cli.init,
+            resume=args_cli.resume,
+            init_std=args_cli.init_std,
+            symmetry=args_cli.symmetry,
+            mirror_loss_coeff=args_cli.mirror_loss_coeff,
+            caps_temporal=caps[0],
+            caps_spatial=caps[1],
+            caps_sigma=caps[2],
+            task_spec=arena.ts.make_spec(task_over),
+            arena_spec=arena.make_arena_spec(arena_over),
+            agent=agent_cfg.to_dict() if hasattr(agent_cfg, "to_dict") else dict(agent_cfg),
+        )
+        config_sha = run_config.write(os.path.join(out, "run_config.json"), config)
 
         t0 = time.time()
         env = sae.StoreArenaEnv(env_cfg)
@@ -85,6 +176,17 @@ def main():
         elif args_cli.init:
             no_opt = {"actor": True, "critic": True, "optimizer": False, "iteration": True}
             runner.load(args_cli.init, load_cfg=no_opt)
+            if max(init_std) > 0:
+                # 탐색 되살리기: 수렴한 체크포인트의 줄어든 행동 std 를 다시 키운다
+                dist = runner.alg.get_policy().distribution
+                old_std = dist.std_param.detach().cpu().tolist()
+                with torch.no_grad():
+                    for k, value in enumerate(init_std):
+                        if value > 0:
+                            dist.std_param[k] = value
+                print(
+                    f"[ARENA] action std reset {old_std} -> {dist.std_param.detach().cpu().tolist()}"
+                )
         t1 = time.time()
         runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
         torch.cuda.synchronize()
@@ -97,6 +199,10 @@ def main():
             "seed": args_cli.seed,
             "resume": args_cli.resume,
             "init": args_cli.init,
+            "init_std": list(init_std),
+            "symmetry": args_cli.symmetry,
+            "caps": run_config.caps_record(*caps),
+            "run_config_sha256": config_sha,
             "spec_overrides": task_over,
             "arena_overrides": arena_over,
             "routes": routes.count,

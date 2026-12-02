@@ -35,6 +35,49 @@ parser.add_argument(
     help="a policy trained without speed_cap_obs under --set speed_cap_range=c,c: its v target "
     "at the trained top speed, clamped to c (what the plugin does with a format-2 policy)",
 )
+parser.add_argument(
+    "--front_stop",
+    type=str,
+    default="",
+    metavar="RANGE_M,HALF_DEG",
+    help="front stop on top of the policy: while any lidar ray within +-HALF_DEG of straight "
+    "ahead is nearer than RANGE_M (from the lidar centre), a forward v target becomes 0 and w is "
+    "kept (the front twin of the plugin's rear_stop_range; evaluation only)",
+)
+parser.add_argument(
+    "--closing_stop",
+    type=str,
+    default="",
+    metavar="RANGE_M,HALF_DEG",
+    help="closing stop on top of the policy: a forward v target becomes 0 while a lidar ray within "
+    "+-HALF_DEG of straight ahead is nearer than RANGE_M and gets nearer faster than the robot's "
+    "own motion explains (lidar and own pose only; task_spec.ClosingGuard; evaluation only)",
+)
+parser.add_argument(
+    "--closing_tune",
+    type=str,
+    default="",
+    metavar="NAME=VALUE,...",
+    help="fixed values of --closing_stop to change: lookback_s, spread_deg, closing_mps, hold_s, "
+    "noise_m (std of range noise added to the scans the stop sees), min_rays (neighbouring rays "
+    "that must trigger together)",
+)
+parser.add_argument(
+    "--person_stop",
+    type=str,
+    default="",
+    metavar="RANGE_M,HALF_DEG",
+    help="person stop on top of the policy: a forward v target becomes 0 while a moving mover's "
+    "centre is within RANGE_M of the robot centre and +-HALF_DEG of straight ahead (uses the "
+    "simulator's mover state, which a real robot does not have: an upper bound; evaluation only)",
+)
+parser.add_argument(
+    "--dump_obs",
+    type=int,
+    default=0,
+    help="save the actor observations and deterministic actions of the first N control steps of "
+    "every env to <out>/obs_dump.npz (symmetry_check.py); 0 = off",
+)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,10 +87,15 @@ sys.path.insert(0, os.path.join(HERE, "..", "goal_reach"))
 
 def main():
     import arena_spec as arena
+    import crossing_eval
+    import box_gap as bg
+    import encounter as enc
     import store_arena_env as sae
     import timeouts
 
     task_over, arena_over = arena.split_overrides(args_cli.set)
+    if args_cli.dump_obs and (args_cli.still or args_cli.capped):
+        raise SystemExit("--dump_obs records the trained policy's own actions: no --still/--capped")
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
     env_cfg.seed = args_cli.seed
@@ -73,7 +121,8 @@ def main():
         raw = sae.StoreArenaEnv(env_cfg)
         env = RslRlVecEnvWrapper(raw, clip_actions=agent_cfg.clip_actions)
         runner = create_rsl_rl_runner(env, agent_cfg)
-        runner.load(args_cli.checkpoint)
+        # 평가는 액터만 쓴다. critic 관측 크기는 robot_max에 따라 달라서 학습 때와 다른 칸에서는 맞지 않는다
+        runner.load(args_cli.checkpoint, load_cfg={"actor": True, "iteration": True})
         policy = runner.get_inference_policy(device=raw.device)
         if args_cli.still:
 
@@ -88,6 +137,63 @@ def main():
 
             def policy(obs):
                 return arena.ts.capped_action(trained(obs), raw.v_cap)
+
+        # 평가 전용 막기 (셋 가운데 하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
+        stops = {
+            "front_stop": args_cli.front_stop,
+            "closing_stop": args_cli.closing_stop,
+            "person_stop": args_cli.person_stop,
+        }
+        stop_on = [k for k, v in stops.items() if v]
+        if len(stop_on) > 1:
+            raise SystemExit("one of --front_stop, --closing_stop, --person_stop at a time")
+        stop_kind = stop_on[0] if stop_on else None
+        if args_cli.closing_tune and stop_kind != "closing_stop":
+            raise SystemExit("--closing_tune changes --closing_stop: give that too")
+        stop_cfg = None
+        if stop_kind:
+            if args_cli.still:
+                raise SystemExit(f"--{stop_kind} guards the policy's forward target: no --still")
+            try:
+                stop_cfg = arena.ts.parse_front_stop(stops[stop_kind])
+            except ValueError as e:
+                raise SystemExit(f"--{stop_kind}: {e}") from e
+            if stop_kind == "front_stop":
+                raw.front_stop = stop_cfg
+            elif stop_kind == "closing_stop":
+                try:
+                    tune = arena.ts.parse_closing_tune(args_cli.closing_tune)
+                except ValueError as e:
+                    raise SystemExit(f"--closing_tune: {e}") from e
+                raw.closing_guard = raw.make_closing_guard(*stop_cfg, **tune)
+            else:
+                raw.person_stop = stop_cfg
+        # 막기가 걸린 스텝 수와 센 스텝 수 (env 마다 첫 E 개 에피소드의 스텝만)
+        blocked_steps, guarded_steps = 0, 0
+
+        def stop_report(kind):
+            """eval.json 의 막기 칸: 끄면 None. blocked_step_frac 은 센 스텝 가운데 막힌 비율."""
+            if kind != stop_kind:
+                return None
+            out = {
+                "range_m": stop_cfg[0],
+                "half_width_deg": stop_cfg[1],
+                "blocked_step_frac": round(blocked_steps / max(guarded_steps, 1), 5),
+            }
+            if kind == "closing_stop":
+                g = raw.closing_guard
+                out.update(
+                    lookback_steps=g.back,
+                    spread_deg=g.spread_deg,
+                    closing_mps=g.closing_mps,
+                    hold_steps=g.hold_steps,
+                    lidar_x_m=g.lidar_x,
+                    noise_m=g.noise_m,
+                    min_rays=g.min_rays,
+                )
+            if kind == "person_stop":
+                out["min_speed_mps"] = arena.ts.MOVING_MIN_MPS
+            return out
 
         routes = raw.routes
         n_boxes = torch.as_tensor(
@@ -111,13 +217,33 @@ def main():
         # 센 에피소드별: env, 명령 w 부호 반전 수 (nav_bench doridori), 길이
         ep_env, flips, ep_len = [], [], []
         handovers = []  # 센 에피소드별: 인계 시작 여부 (handover_start_prob)
+        # 센 에피소드별 만남 지표 (encounter.py) 와 시나리오 이름 인덱스 (-1: 시나리오 아님)
+        enc_eps = {"min_gap": [], "enc_s": [], "enc_seen": [], "deadlock": []}
+        scen_ids = []
+        ghost_kinds = []  # 센 에피소드별 자기 대국 짝 종류 (ghost_spec.KINDS, -1: 짝 아님)
+        crosses = []  # 센 에피소드별 (건넘 구간, 건넘이 경로를 덮음) (mover_cross_prob)
+        # 센 에피소드별 경로 위 통로 박스의 가장 작은 지나갈 틈 (box_gap, 없으면 NaN)
+        route_gap, box_gaps = bg.route_gaps(routes.obstacle_gap), []
+        if raw.scen is not None:
+            scen_of = torch.repeat_interleave(
+                torch.arange(len(raw.scen_names), device=raw.device), raw.scen["count"]
+            )
         obs = env.get_observations()
         route = raw.route.clone()
         step = 0
+        dump_obs, dump_act = [], []  # --dump_obs: 앞쪽 스텝의 액터 관측과 결정적 행동
         while True:
             with torch.inference_mode():
-                obs, _, dones, _ = env.step(policy(obs))
+                act = policy(obs)
+                if step < args_cli.dump_obs:
+                    dump_obs.append(obs["policy"].cpu().numpy())
+                    dump_act.append(act.cpu().numpy())
+                obs, _, dones, _ = env.step(act)
             step += 1
+            if stop_kind:
+                live = ep_done < E  # 이 스텝이 센 에피소드에 드는 env
+                blocked_steps += int((raw.front_blocked & live).sum())
+                guarded_steps += int(live.sum())
             d = dones.bool()
             lidar_min = min(lidar_min, float(raw.lidar_ranges().min()))
             counted = d & (ep_done < E)
@@ -139,6 +265,15 @@ def main():
                 grazes += raw.graze_only[counted].tolist()
                 corners += raw.last_ep_corner[counted].tolist()
                 handovers += raw.last_ep_handover[counted].tolist()
+                for k_ in enc_eps:
+                    enc_eps[k_] += raw.last_ep_enc[k_][counted].tolist()
+                pick = raw.last_ep_scen[counted]
+                if raw.scen is not None:
+                    pick = torch.where(pick >= 0, scen_of[pick.clamp(min=0)], -1)
+                scen_ids += pick.tolist()
+                ghost_kinds += raw.last_ep_ghost_kind[counted].tolist()
+                crosses += raw.last_ep_cross[counted].tolist()
+                box_gaps += route_gap[route[counted].cpu().numpy()].tolist()
                 ep_env += counted.nonzero()[:, 0].tolist()
                 flips += raw.last_ep_cmd_flips[counted].tolist()
                 ep_len += raw.last_ep_len_s[counted].tolist()
@@ -162,6 +297,8 @@ def main():
             traj["done"].append(d[:K].cpu().numpy())
             traj["route"].append(route[:K].cpu().numpy())
             traj["cmd"].append(raw.cmd[:K].cpu().numpy())
+            if stop_kind:  # 이 스텝에 막기가 전진 목표를 0 으로 했는지
+                traj.setdefault("blocked", []).append(raw.front_blocked[:K].cpu().numpy())
             traj["w_body"].append(raw.body_velocity()[:K, 1].cpu().numpy())
             traj["front_m"].append(raw.lidar_ranges()[:K, front].amin(-1).cpu().numpy())
             ms_state = raw.mover_state()
@@ -246,6 +383,8 @@ def main():
             "w_flips_per_min_success": flips_per_min(codes == 0),
             "still": bool(args_cli.still),
             "capped": bool(args_cli.capped),
+            # 평가 전용 막기 (--front_stop, --closing_stop, --person_stop): 끄면 None
+            **{k: stop_report(k) for k in stops},
             "spec_overrides": task_over,
             "arena_overrides": arena_over,
         }
@@ -254,6 +393,28 @@ def main():
         # env 마다 첫 E 개 에피소드: env 는 모두가 E 개가 될 때까지 계속 돎
         rows = timeouts.classify(tz, raw.max_episode_length * raw.step_dt, max_episodes=E)
         # 추적 env 의 시간초과를 주변 상황별로: alone 은 정책 자체 문제
+        # 플릿 로봇 만남: 최소 몸체 간격 분포, 첫 만남 시간, 교착 (기준은 encounter.py)
+        report["robot_encounter"] = enc.summary(**enc_eps)
+        scen_ids = np.array(scen_ids)
+        report["by_scenario"] = {
+            name: {**rates_of(scen_ids == i),
+                   **enc.summary(**{k_: np.array(v)[scen_ids == i] for k_, v in enc_eps.items()})}
+            for i, name in enumerate(raw.scen_names)
+        }
+        if raw.ghost:
+            import ghost_spec
+
+            gk = np.array(ghost_kinds)
+            report["by_ghost_kind"] = {
+                name: rates_of(gk == i) for i, name in enumerate(ghost_spec.KINDS)
+            }
+        crosses = np.array(crosses, dtype=bool).reshape(-1, 2)
+        report["by_crossing"] = crossing_eval.rates_by_cross(
+            codes, crosses[:, 0], crosses[:, 1], keys
+        )
+        # 경로 위 통로 박스의 지나갈 틈별 결과와 통로 안 통과 비율 (box_gap)
+        report["by_gap"] = bg.by_gap(np.array(box_gaps), codes, keys)
+        report["in_aisle_pass"] = bg.in_aisle_pass(np.array(box_gaps), codes)
         report["timeouts_tracked"] = {k: sum(r["kind"] == k for r in rows) for k in timeouts.KINDS}
         report["alone_timeouts"] = timeouts.alone_summary(tz, rows, max_episodes=E)
         with open(os.path.join(args_cli.out, "eval.json"), "w", encoding="utf-8") as f:
@@ -266,6 +427,14 @@ def main():
             keys=np.array(keys),
             flips=flips,
             length_s=ep_len,
+            hit_kind=hits,
+            hit_kinds=np.array(sae.HIT_KINDS),
+            scenario=scen_ids,
+            scenario_names=np.array(raw.scen_names),
+            cross=crosses[:, 0],
+            cross_path=crosses[:, 1],
+            **{f"enc_{k_}": np.array(v) for k_, v in enc_eps.items()},
+            box_gap_m=np.array(box_gaps, dtype=float),
         )
         np.savez_compressed(
             os.path.join(args_cli.out, "rollouts.npz"),
@@ -277,6 +446,15 @@ def main():
             boxes=np.array([(b.x0, b.y0, b.x1, b.y1) for b in raw.boxes]),
             dt=raw.step_dt,
         )
+        if dump_obs:
+            # (스텝, env, 항목): symmetry_check.py 가 spec_overrides 로 관측 배치를 되살림
+            np.savez_compressed(
+                os.path.join(args_cli.out, "obs_dump.npz"),
+                obs=np.stack(dump_obs),
+                actions=np.stack(dump_act),
+                spec_overrides=json.dumps(task_over),
+                checkpoint=args_cli.checkpoint,
+            )
         print("[PLAY]", json.dumps(report))
         env.close()
 
