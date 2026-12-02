@@ -316,7 +316,7 @@ def test_an_arm_past_its_retries_is_an_arm_fault_and_the_robot_stays_available()
 
 def test_force_ship_goes_to_the_orders_side_and_returns_its_answer():
     core, _ = make({"r1": "P-1"})
-    assert core.force_ship("O-001") == (False, "NOT_IMPLEMENTED")
+    assert core.force_ship("O-001") == (False, "NOT_FOUND")
     refused = [e for e in cmds(core.tick(), "EventOut") if e.code == "INPUT_REJECTED"]
     assert len(refused) == 1 and "O-001" in refused[0].detail
     asked = []

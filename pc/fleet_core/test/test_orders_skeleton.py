@@ -13,7 +13,7 @@ def test_inputs_outside_this_scope_give_no_output():
     orders = make()
     for feed in (lambda: orders.on_arm_report(ArmDeclined("r1")),
                  lambda: orders.on_arm_report(ArmFault("r1", FILL, "workcell", "x")),
-                 lambda: orders.on_robot_removed("r1"),
+                 lambda: orders.on_robot_removed("r1"),  # 묶인 주문이 없으면 낼 것이 없다
                  lambda: orders.on_robot_reinstated("r1", "EMPTY"),
                  lambda: orders.on_robot_isolated("r1", "NAV_ABORTED"),
                  lambda: orders.step("r1")):
@@ -39,7 +39,7 @@ def test_nothing_shipped_and_the_station_phase_names_are_there():
     assert (FILLING, SWAPPING) == ("FILLING", "SWAPPING")
 
 
-def test_force_ship_is_not_implemented_yet():
+def test_force_ship_of_an_unknown_order_is_not_found():
     orders = make()
-    assert orders.on_force_ship("O-001") == (False, "NOT_IMPLEMENTED")
+    assert orders.on_force_ship("O-001") == (False, "NOT_FOUND")
     assert orders.take_output() == []
