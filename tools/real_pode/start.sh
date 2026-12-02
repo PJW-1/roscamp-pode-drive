@@ -113,6 +113,10 @@ esac
 if [ -n "$mppi" ] && [ -n "$wall" ]; then
   echo "MPPI=1 does not take CLEANER=1 (the cleaner drives no Nav2 goal)"; exit 2
 fi
+# MPPI 측정과 RL 시험은 한 번에 하나만: 둘 다 켜면 기본 controller가 MPPI라 RL 시작 메시지와 어긋난다
+if [ -n "$mppi" ] && [ -n "$rlp" ]; then
+  echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
+fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1

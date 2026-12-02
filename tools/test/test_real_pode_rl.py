@@ -570,6 +570,15 @@ def test_start_rl_scan_mask_passes_the_value(tmp_path):
                        "--rl-scan-mask", MASK]
 
 
+# ---- MPPI=1과 RL_POLICY는 함께 받지 않는다: 시작 메시지와 실제 기본 controller가 어긋난다 ----
+@needs_bash
+def test_start_rl_policy_rejects_mppi(tmp_path):
+    run, mp_args, ros_args = _start(tmp_path, RL_POLICY="store_arena_acd3", MPPI="1")
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "MPPI=1 does not take RL_POLICY" in run.stdout
+    assert mp_args is None and ros_args is None
+
+
 @needs_bash
 def test_start_rl_scan_mask_needs_rl_policy(tmp_path):
     run, mp_args, ros_args = _start(tmp_path, RL_SCAN_MASK=MASK)
