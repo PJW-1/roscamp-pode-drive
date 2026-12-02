@@ -11,10 +11,15 @@ import sys
 def runs(path):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    return {(r["condition"], r["seed"]): r for r in data["runs"]}, data["rows"]
+    keys = [(r["condition"], r["seed"]) for r in data["runs"]]
+    if len(set(keys)) != len(keys):
+        sys.exit(f"{path}: 같은 (조건, seed)가 겹친다")
+    return dict(zip(keys, data["runs"])), data["rows"]
 
 
 def main(argv):
+    if not argv or len(argv) % 2:
+        sys.exit("BEFORE AFTER 쌍으로 준다")
     ok = True
     for before, after in zip(argv[::2], argv[1::2]):
         a, rows_a = runs(before)
