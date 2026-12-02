@@ -1,8 +1,10 @@
 """출고 재고 빼기 ship_stock (로드맵 #6, 설계 6.1 ~ 6.3) 시험: 실제 PostgreSQL 시험 DB."""
+import logging
 import threading
 import time
 
 import psycopg
+from service_bridge.core import stock as stock_mod
 from service_bridge.core.reports import apply_report
 from service_bridge.core.types import ReportOut
 from test_reports import D, count, rep_for, trip_of
@@ -40,6 +42,26 @@ def ship_rows(conn, trip):
 
 def trip_status(conn, trip) -> str:
     return conn.execute("select status from trip where trip_id = %s", (trip,)).fetchone()[0]
+
+
+def patch_insert(monkeypatch, plan):
+    """ship_stock의 원장 넣기를 가로챈다. plan은 {몇 번째 부름: 동작}, 부른 change_qty 목록을 돌려준다.
+
+    "short": 다른 출고가 재고를 먼저 가져간 것처럼 진짜 ck_product_stock_qty 위반을 낸다.
+    "zero": 0개를 넣어 재고 부족이 아닌 진짜 위반(ck_stock_ledger_change_qty)을 낸다.
+    시간 맞추기 없이 부족 경로의 갈래를 고른다.
+    """
+    real = stock_mod._insert_ship
+    calls = []
+
+    def fake(conn, trip_id, product_id, change_qty, note=None):
+        calls.append(change_qty)
+        how = plan.get(len(calls))
+        qty = {"short": -10**6, "zero": 0}.get(how, change_qty)
+        real(conn, trip_id, product_id, qty, note)
+
+    monkeypatch.setattr(stock_mod, "_insert_ship", fake)
+    return calls
 
 
 def alerts(conn, code):
@@ -156,7 +178,7 @@ def test_existing_ship_row_is_skipped(pool, conn, seeded):
 
 
 # ---- 그 밖의 무결성 오류 · 잠금 ----
-def test_other_integrity_error_alerts_and_keeps_the_status(pool, conn, seeded):
+def test_other_integrity_error_alerts_and_keeps_the_status(pool, conn, seeded, caplog):
     # 트리거 정책의 RAISE ... USING ERRCODE='check_violation'(제약 이름 없음)을 흉내 낸다.
     # 이름이 'tg_aa'라 원장 트리거(tg_stock_ledger_apply)보다 먼저 돈다
     p = seeded["products"]
@@ -168,7 +190,13 @@ def test_other_integrity_error_alerts_and_keeps_the_status(pool, conn, seeded):
     conn.execute("create trigger tg_aa_test_block before insert on stock_ledger "
                   "for each row execute function fn_test_block_ship()")
     t = trip_of(seeded, conn, {"mentos": 2, "mygummy": 1})
-    assert ship(pool, t, "SHIPPED", {"mentos": 2, "mygummy": 1}) == APPLIED
+    with caplog.at_level(logging.ERROR, logger="service_bridge.core.stock"):
+        assert ship(pool, t, "SHIPPED", {"mentos": 2, "mygummy": 1}) == APPLIED
+    errs = [r.getMessage() for r in caplog.records
+            if r.name == "service_bridge.core.stock" and r.levelno == logging.ERROR]
+    assert len(errs) == 1
+    assert errs[0].startswith(
+        f"출고 재고 빼기 실패: {t} 상품 {p['mentos']} 담은 수 2, 23514 (None): 시험 정책")
     assert trip_status(conn, t) == "SHIPPED"
     assert ship_rows(conn, t) == [(p["mygummy"], -1, 19, None)]
     assert stock(conn, p["mentos"]) == 20
@@ -208,7 +236,7 @@ def test_two_trips_ship_the_last_unit_at_once(pool, conn, seeded):
         rep = rep_for(t)
         for n, st in enumerate(("ASSIGNED", "FILLING", "TRANSPORTING"), 1):
             assert apply_report(pool, rep(n, st, placed={"mentos": 1}), D()) == APPLIED
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(2, timeout=5)
     results = {}
 
     def go(t):
@@ -229,6 +257,53 @@ def test_two_trips_ship_the_last_unit_at_once(pool, conn, seeded):
     rows = alerts(conn, "NEGATIVE_STOCK")
     assert len(rows) == 1
     assert rows[0][6]["deducted"] == 0 and rows[0][6]["short"] == 1
+
+
+# ---- 부족 경로의 갈래 (원장 넣기를 가로채 시간 맞추기 없이) ----
+def test_second_short_violation_gives_db_error_and_keeps_nothing(pool, conn, seeded, monkeypatch):
+    # 다시 읽고 넣을 때마다 다른 출고가 먼저 가져감 → 일시적 충돌로 보고 DB_ERROR, 다 되돌림
+    p = seeded["products"]
+    lower_stock(conn, p["mentos"], 1)
+    t = trip_of(seeded, conn, {"mentos": 2})
+    calls = patch_insert(monkeypatch, {2: "short", 3: "short"})
+    assert ship(pool, t, "SHIPPED", {"mentos": 2}) == ReportOut(False, reason="DB_ERROR")
+    assert calls == [-2, -1, -1]
+    assert trip_status(conn, t) == "TRANSPORTING"
+    assert ship_rows(conn, t) == []
+    assert stock(conn, p["mentos"]) == 1
+    assert count(conn, "alert") == 0
+
+
+def test_reread_without_shortage_deducts_exactly_placed(pool, conn, seeded, monkeypatch):
+    # 첫 넣기는 모자랐지만 다시 읽으니 재고가 충분(그사이 입고) → 담은 수만, note · 알림 없음
+    p = seeded["products"]
+    t = trip_of(seeded, conn, {"mentos": 2})
+    calls = patch_insert(monkeypatch, {1: "short"})
+    assert ship(pool, t, "SHIPPED", {"mentos": 2}) == APPLIED
+    assert calls == [-2, -2]
+    assert ship_rows(conn, t) == [(p["mentos"], -2, 18, None)]
+    assert stock(conn, p["mentos"]) == 18
+    assert count(conn, "alert") == 0
+
+
+def test_other_integrity_error_on_the_retry_alerts_and_keeps_the_status(pool, conn, seeded,
+                                                                         monkeypatch):
+    # 부족으로 다시 넣다가 재고 부족이 아닌 무결성 오류 → STOCK_SHIP_FAILED, 다음 상품 · 상태는 저장
+    p = seeded["products"]
+    lower_stock(conn, p["mentos"], 1)
+    t = trip_of(seeded, conn, {"mentos": 2, "mygummy": 1})
+    calls = patch_insert(monkeypatch, {2: "zero"})
+    assert ship(pool, t, "SHIPPED", {"mentos": 2, "mygummy": 1}) == APPLIED
+    assert calls == [-2, -1, -1]
+    assert trip_status(conn, t) == "SHIPPED"
+    assert ship_rows(conn, t) == [(p["mygummy"], -1, 19, None)]
+    assert stock(conn, p["mentos"]) == 1
+    rows = alerts(conn, "STOCK_SHIP_FAILED")
+    assert len(rows) == 1
+    assert rows[0][6] == {"placed": 2, "sqlstate": "23514",
+                          "constraint": "ck_stock_ledger_change_qty",
+                          "status": "SHIPPED", "epoch": 7, "n": 4}
+    assert alerts(conn, "NEGATIVE_STOCK") == []
 
 
 def test_ship_is_allowed_during_a_close(pool, conn, seeded):

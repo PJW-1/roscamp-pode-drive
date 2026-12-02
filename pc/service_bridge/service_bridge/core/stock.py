@@ -40,14 +40,18 @@ def ship_stock(conn: psycopg.Connection, trip_id: str, order_id: str, *,
         try:
             with conn.transaction():
                 _insert_ship(conn, trip_id, product_id, -placed)
-        except errors.CheckViolation as e:
-            if e.diag.constraint_name in _SHORT_CONSTRAINTS:
+        except errors.IntegrityError as e:
+            if _is_short(e):
                 _ship_short(conn, trip_id, order_id, product_id, placed, stamp)
             else:
+                # 그 밖의 23xxx(UniqueViolation · 이름 없는 23514 포함): 늘 같은 결과라 다시 해도 소용없음
                 _ship_failed(conn, trip_id, order_id, product_id, placed, e, stamp)
-        except errors.IntegrityError as e:
-            # 그 밖의 23xxx(UniqueViolation 포함): 늘 같은 결과라 다시 해도 소용없음
-            _ship_failed(conn, trip_id, order_id, product_id, placed, e, stamp)
+
+
+def _is_short(e: psycopg.Error) -> bool:
+    """재고 부족 위반인지. 트리거 정책의 RAISE(제약 이름 없음)는 아니다."""
+    return (isinstance(e, errors.CheckViolation)
+            and e.diag.constraint_name in _SHORT_CONSTRAINTS)
 
 
 # ---- 원장 SHIP 줄 ----
@@ -66,6 +70,7 @@ def _ship_short(conn: psycopg.Connection, trip_id: str, order_id: str, product_i
     FOR UPDATE로 상품 행을 잠그지 않는다(G2 뒤 브리지 계정에는 그 권한이 없음). 그래서 읽은 뒤
     다른 출고가 재고를 또 줄일 수 있어 한 번 더 읽고 넣는다. 그래도 모자라면 일시적 충돌로 보고 올린다
     (→ DB_ERROR, fleet이 같은 번호로 다시 보내면 처음부터 다시 함).
+    다시 넣을 때 재고 부족이 아닌 무결성 오류가 나면 STOCK_SHIP_FAILED로 돌리고 이 상품은 그만한다.
     """
     for attempt in range(1, _SHORT_TRIES + 1):
         s = conn.execute(
@@ -80,8 +85,11 @@ def _ship_short(conn: psycopg.Connection, trip_id: str, order_id: str, product_i
                 _insert_ship(conn, trip_id, product_id, -deducted,
                              note=f"모자람 {short}" if short else None)
             break
-        except errors.CheckViolation as e:
-            if e.diag.constraint_name not in _SHORT_CONSTRAINTS or attempt == _SHORT_TRIES:
+        except errors.IntegrityError as e:
+            if not _is_short(e):
+                _ship_failed(conn, trip_id, order_id, product_id, placed, e, stamp)
+                return
+            if attempt == _SHORT_TRIES:
                 raise
     if short == 0:
         return  # 다시 읽어 보니 모자라지 않았음
