@@ -66,6 +66,8 @@ def merge_cell(root: Path, cell: str):
     added, short = {}, {}
     for c, k in need.items():
         want = {r["leg"] for r in main if r["controller"] == c}
+        if any(r.get("scenario") == "oe3" for r in main):  # oe3 한 판은 두 방향 모두(원본에 한쪽이 없어도)
+            want |= set(tp.S_LEGS)
         have = collections.defaultdict(set)
         for r in top:
             if r["controller"] == c:
@@ -250,12 +252,14 @@ def finalize_p(passes):
     if P not in passes:
         return
     sub = [passes[P].get(c) for c in ("P_c_moving", "P_e3box")]
-    if "pass" not in passes[P]:
+    if passes[P].get("pass") is False or any(x is not None and not x["ok"] for x in sub):
+        passes[P]["final"] = False  # 하나라도 못 채우면 나머지가 없어도 불통과
+    elif "pass" not in passes[P]:
         passes[P]["final"] = "판정 못 함(D1 칸 없음)"
     elif any(x is None for x in sub):
-        passes[P]["final"] = "판정 못 함(c_moving 또는 e3_box 칸 없음)" if passes[P]["pass"] else False
+        passes[P]["final"] = "판정 못 함(c_moving 또는 e3_box 칸 없음)"
     else:
-        passes[P]["final"] = passes[P]["pass"] and all(x["ok"] for x in sub)
+        passes[P]["final"] = True
 
 
 def pct(x):

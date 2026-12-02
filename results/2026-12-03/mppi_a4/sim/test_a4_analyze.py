@@ -64,3 +64,26 @@ def test_topup_repeat_missing_a_leg_is_not_used(tmp_path):
     assert info["added"][A.L1] == [1] and info["short"][A.L1] == 0
     assert sorted((r["repeat"], r["leg"]) for r, _ in used) == [(0, "to_e3"), (0, "to_oout"), (101, "to_e3"),
                                                                 (101, "to_oout")]
+
+
+def test_p_fails_when_one_extra_scene_fails_even_if_other_is_missing():
+    passes = {A.P: {"pass": True, "P_c_moving": {"ok": False}}}
+    A.finalize_p(passes)
+    assert passes[A.P]["final"] is False
+    passes = {A.P: {"P_e3box": {"ok": False}}}  # D1 칸 없음
+    A.finalize_p(passes)
+    assert passes[A.P]["final"] is False
+
+
+def test_oe3_topup_needs_both_directions_even_if_main_lost_one(tmp_path):
+    def leg(cell, rep, lg, rtf):
+        d = tmp_path / cell / "legs"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{rep}_{lg}.json").write_text(json.dumps(
+            {"scenario": "oe3", "controller": A.L1, "repeat": rep, "leg": lg, "t_start": 0.0, "t_end": 10.0 * rtf,
+             "wall_s": 10.0}))
+    leg("D1", 0, "to_e3", 1.0)
+    leg("D1", 1, "to_e3", 0.5)  # 본 칸에 to_oout 기록이 하나도 없다
+    leg("D1_r1", 0, "to_e3", 1.0)
+    used, info = A.merge_cell(tmp_path, "D1")
+    assert info["added"][A.L1] == [] and info["short"][A.L1] == 1
