@@ -23,6 +23,9 @@ BATCH = 500
 RETRY_S = (1.0, 2.0, 5.0)  # 다시 붙기 간격(마지막 값 반복)
 DROP_EVERY_S = 10.0
 ERROR_TEXT_MAX = 200
+UNEXPECTED_LOG_EVERY_S = 10.0
+HELD_TRIES = 3  # 같은 묶음을 묶어서 다시 보내는 횟수 한도, 넘으면 한 줄씩
+_LOST_SQLSTATES = ("57P01", "57P02", "57P03", "57P04", "57P05")  # 서버 종료 · 재시작 등
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
@@ -59,7 +62,10 @@ class LogWriter(threading.Thread):
                  flush_s: float = FLUSH_S, batch: int = BATCH, retry_s=RETRY_S,
                  log=logging.getLogger("log_recorder")):
         super().__init__(name="log_writer", daemon=True)
+        # 잘못된 DSN은 스레드를 띄우기 전에 여기서 알린다(psycopg.ProgrammingError)
+        opts = conninfo_to_dict(dsn).get("options") or ""
         self._dsn = dsn
+        self._options = f"{opts} -c statement_timeout=5000".strip()
         self._buf = buffer
         self.run_id = run_id
         self._summary = config_summary
@@ -81,6 +87,8 @@ class LogWriter(threading.Thread):
         self._drop_since: dt.datetime | None = None
         self._last_drop_mono = float("-inf")
         self._retry_i = 0
+        self._held_tries = 0
+        self._last_unexpected: tuple[str, float] | None = None
 
     # ── 밖에서 부르는 것 ──────────────────────────────────────────
     @property
@@ -109,14 +117,24 @@ class LogWriter(threading.Thread):
                     self._cycle()
                 except _Lost:
                     self._mark_lost()
-                except Exception:  # 무엇이든 스레드를 죽이지 않는다
-                    self._log.exception("로그 쓰기 중 예상 밖 오류, 연결을 다시 엽니다")
+                except Exception as e:  # 무엇이든 스레드를 죽이지 않는다
+                    self._log_unexpected(e)
                     self._mark_lost()
+                    self._stop_ev.wait(self._next_retry())  # 같은 오류로 헛돌지 않게
             self._finish()
         except Exception:
             self._log.exception("로그 쓰기 스레드 마무리 중 오류")
         finally:
             self._close()
+
+    def _log_unexpected(self, e: BaseException) -> None:
+        """같은 오류는 10초에 한 번만 남긴다."""
+        key = f"{type(e).__name__}: {e}"
+        mono = time.monotonic()
+        last = self._last_unexpected
+        if last is None or last[0] != key or mono - last[1] >= UNEXPECTED_LOG_EVERY_S:
+            self._log.error("로그 쓰기 중 예상 밖 오류, 연결을 다시 엽니다", exc_info=e)
+            self._last_unexpected = (key, mono)
 
     def _cycle(self) -> None:
         if self._held:
@@ -153,11 +171,9 @@ class LogWriter(threading.Thread):
 
     # ── 연결 ────────────────────────────────────────────────────
     def _connect(self) -> bool:
-        opts = conninfo_to_dict(self._dsn).get("options") or ""
-        opts = f"{opts} -c statement_timeout=5000".strip()
         try:
             self._conn = psycopg.connect(self._dsn, connect_timeout=2, autocommit=False,
-                                         options=opts)
+                                         options=self._options)
         except Exception as e:
             self._conn = None
             if self._gap_since is None:
@@ -185,6 +201,7 @@ class LogWriter(threading.Thread):
             dropped, merged = self._buf.take_counts()
             _add_counts(self._gap_dropped, dropped)
             _add_counts(self._gap_dropped, self._drop_acc)
+            self._drop_acc, self._drop_since = {}, None  # 합친 즉시 비워 두 번 세지 않게
             _add_counts(self._gap_merged, merged)
             total = sum(self._gap_dropped.values())
             self._insert_recorder(
@@ -193,7 +210,6 @@ class LogWriter(threading.Thread):
             self._log.info("로그 DB에 다시 붙었습니다(끊긴 동안 버린 줄 %d)", total)
             self._gap_since = None
             self._gap_dropped, self._gap_merged = {}, {}
-            self._drop_acc, self._drop_since = {}, None
 
     def _mark_lost(self) -> None:
         if self._gap_since is None:
@@ -215,10 +231,21 @@ class LogWriter(threading.Thread):
         return s
 
     def _is_lost(self, e: BaseException) -> bool:
-        if isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError)):
-            return True
+        """연결 끊김인가. 아니면 값 문제로 보고 한 줄씩 다시 넣는다.
+
+        psycopg는 QueryCanceled(57014) · ProgramLimitExceeded(54xxx)도 OperationalError로
+        묶으므로 타입만 보지 않고 SQLSTATE를 본다: 08xxx(연결) · 57P0x(서버 종료 등),
+        또는 SQLSTATE 없는 OperationalError/InterfaceError(클라이언트 쪽 연결 오류).
+        """
         c = self._conn
-        return c is None or c.closed or c.broken
+        if c is None or c.closed or c.broken:
+            return True
+        if isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError)):
+            code = e.sqlstate
+            if code is None:
+                return True
+            return code.startswith("08") or code in _LOST_SQLSTATES
+        return False
 
     def _rollback(self) -> None:
         try:
@@ -233,18 +260,25 @@ class LogWriter(threading.Thread):
 
     def _write_rows(self, rows: list[Row]) -> None:
         """묶음을 쓴다. 끊기면 _Lost를 내고 못 쓴 줄은 self._held에 남는다."""
-        self._held = rows
-        try:
-            with self._conn.cursor() as cur:
-                cur.executemany(_INSERT_TOPIC, [self._params(r) for r in rows])
-            self._conn.commit()
-            self._held = []
-            return
-        except Exception as e:
-            if self._is_lost(e):
-                raise _Lost() from e
-        # 값 문제: 묶음을 되돌리고 한 줄씩 다시 넣는다(한 번만)
-        self._rollback()
+        if rows is self._held:
+            self._held_tries += 1
+        else:
+            self._held, self._held_tries = rows, 1
+        if self._held_tries <= HELD_TRIES:
+            try:
+                with self._conn.cursor() as cur:
+                    cur.executemany(_INSERT_TOPIC, [self._params(r) for r in rows])
+                self._conn.commit()
+                self._held, self._held_tries = [], 0
+                return
+            except Exception as e:
+                if self._is_lost(e):
+                    raise _Lost() from e
+            # 값 문제: 묶음을 되돌리고 한 줄씩 다시 넣는다(한 번만)
+            self._rollback()
+        elif self._held_tries == HELD_TRIES + 1:
+            self._log.warning("같은 묶음(%d줄)을 %d번 보내지 못해 한 줄씩 넣습니다",
+                              len(rows), HELD_TRIES)
         rest = list(rows)
         while rest:
             r = rest[0]
@@ -259,7 +293,7 @@ class LogWriter(threading.Thread):
                 self._bad_row(r, e)
             rest.pop(0)
             self._held = rest
-        self._held = []
+        self._held, self._held_tries = [], 0
 
     def _bad_row(self, r: Row, e: BaseException) -> None:
         msg = str(e).strip()[:ERROR_TEXT_MAX]

@@ -180,3 +180,38 @@ def test_stop_flushes_and_writes_stop(db, writers):
     assert not w.is_alive()
     assert count(db, "topic_log") == 7
     assert count(db, "recorder_log", "WHERE kind = 'STOP'") == 1
+
+
+def test_unexpected_error_does_not_spin(db, writers, monkeypatch):
+    calls = []
+
+    def boom(self):
+        calls.append(time.monotonic())
+        raise RuntimeError("예상 밖")
+
+    monkeypatch.setattr(LogWriter, "_cycle", boom)
+    buf = RowBuffer()
+    w = start(writers, db.writer_dsn, buf, retry_s=(0.3,))
+    time.sleep(1.0)
+    assert 1 <= len(calls) <= 5
+    t = time.monotonic()
+    w.stop()
+    assert time.monotonic() - t < 1.0
+    assert not w.is_alive()
+
+
+def test_poison_batch_falls_back_to_rows(db, writers, monkeypatch):
+    """끊김으로 보이는 오류가 같은 묶음에서 되풀이되면 3번 뒤 한 줄씩 넣는다."""
+    import psycopg
+    real = psycopg.Cursor.executemany
+
+    def always_lost(self, *a, **k):
+        raise psycopg.OperationalError("가짜 끊김")
+
+    monkeypatch.setattr(psycopg.Cursor, "executemany", always_lost)
+    buf = RowBuffer()
+    start(writers, db.writer_dsn, buf)
+    for i in range(3):
+        buf.put_event(mk(n=i))
+    assert wait_until(lambda: count(db, "topic_log") == 3, 5.0)
+    monkeypatch.setattr(psycopg.Cursor, "executemany", real)
