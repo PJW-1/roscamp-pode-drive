@@ -6,11 +6,24 @@ from pathlib import Path
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument,
+    ExecuteProcess,
+    GroupAction,
+    IncludeLaunchDescription,
+    OpaqueFunction,
+    TimerAction,
+)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitution import Substitution
-from launch.substitutions import LaunchConfiguration, NotEqualsSubstitution, OrSubstitution
+from launch.substitutions import (
+    AndSubstitution,
+    LaunchConfiguration,
+    NotEqualsSubstitution,
+    OrSubstitution,
+    PythonExpression,
+)
 from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
 from launch_ros.actions import ComposableNodeContainer, Node, PushRosNamespace, SetParameter
 from launch_ros.descriptions import ComposableNode, ParameterFile, ParameterValue
@@ -18,7 +31,15 @@ from launch_ros.substitutions import FindPackageShare
 from nav2_common.launch import ReplaceString, RewrittenYaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pode_nav_params import merge, with_avoidance, with_peers  # noqa: E402
+from pode_nav_params import (  # noqa: E402
+    MPPI,
+    merge,
+    tree_with_goal_controller,
+    with_avoidance,
+    with_follow_wall,
+    with_mppi_timed,
+    with_peers,
+)
 
 # ---- 경로와 노드 그룹 상수 ----
 SHARE = Path(get_package_share_directory("pode_nav_config"))
@@ -29,6 +50,9 @@ TF_REMAPS = [("/tf", "tf"), ("/tf_static", "tf_static")]
 AVOIDANCE_PACKAGE = "pode_avoidance"
 AVOIDANCE_PARAMS = Path("params") / "avoidance.yaml"
 AVOIDANCE_LAUNCH = "/launch/avoidance.launch.py"
+BT_DEFAULT = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml"
+BT_KEEP = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
+FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"  # pode_follow_wall 안
 
 
 # ---- 파라미터 읽기와 launch 치환 클래스 ----
@@ -49,6 +73,28 @@ class Flag(Substitution):
         return text
 
 
+class BtXml(Substitution):
+    """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
+    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다."""
+
+    def __init__(self, given, keep, mppi):
+        super().__init__()
+        self._given = normalize_to_list_of_substitutions(given)
+        self._keep = keep
+        self._mppi = mppi
+
+    def perform(self, context) -> str:
+        given = perform_substitutions(context, self._given).strip()
+        tree = given or str(BT_KEEP if self._keep.perform(context) == "true" else BT_DEFAULT)
+        if self._mppi.perform(context) != "true":
+            return tree
+        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), MPPI)
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_mppi_",
+                                         delete=False, encoding="utf-8") as out:
+            out.write(text)
+        return out.name
+
+
 class AvoidanceFile(Substitution):
     def __init__(self, given, package):
         super().__init__()
@@ -64,7 +110,7 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -72,6 +118,8 @@ class WithOverlays(Substitution):
         self._vision = normalize_to_list_of_substitutions(vision)
         self._strips = normalize_to_list_of_substitutions(strips)
         self._peers = normalize_to_list_of_substitutions(peers)
+        self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
+        self._mppi = normalize_to_list_of_substitutions(mppi)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -84,6 +132,11 @@ class WithOverlays(Substitution):
             merge(data, _read(SHARE / "params" / "scan_filter.yaml"))
         if perform_substitutions(context, self._peers) == "true":
             with_peers(data, avoidance)
+        if perform_substitutions(context, self._follow_wall) == "true":
+            share = Path(get_package_share_directory("pode_follow_wall"))
+            with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
+        if perform_substitutions(context, self._mppi) == "true":
+            with_mppi_timed(data)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -97,21 +150,41 @@ def generate_launch_description():
     keepout = IfCondition(NotEqualsSubstitution(arg("keepout_mask"), ""))
     filtered = IfCondition(NotEqualsSubstitution(arg("narrow_strips"), ""))
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
+    wall_on = Flag("follow_wall", arg("follow_wall"))
+    mppi_on = Flag("mppi_timed", arg("mppi_timed"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
     params = ParameterFile(RewrittenYaml(
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
-                                                           arg("narrow_strips"), peers_on),
+                                                           arg("narrow_strips"), peers_on,
+                                                           wall_on, mppi_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
+    keep = Flag("plan_keep", arg("plan_keep"))
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
-    def manager_params(nodes):
-        return {"autostart": ParameterValue(arg("autostart"), value_type=bool),
+    def manager_params(nodes, autostart=None):
+        return {"autostart": ParameterValue(autostart or arg("autostart"), value_type=bool),
                 "node_names": nodes}
+
+    # ---- 시험용: 주행 쪽만 늦게 켜기(위치는 먼저 뜬다) ----
+    delay = arg("navigation_delay_s")
+    nav_autostart = PythonExpression(["'", arg("autostart"), "'.lower() in ('true', '1') and "
+                                      "float('", delay, "') <= 0"])
+
+    def late_navigation(context):
+        # 지연과 이름은 읽을 때 숫자·글자로 고정한다(include 인자는 밖으로 새어 다음 로봇 값이 된다)
+        seconds = float(perform_substitutions(context, [delay]))
+        if seconds <= 0:
+            return []
+        ns = perform_substitutions(context, [namespace]).strip("/")
+        service = "/" + "/".join(p for p in (ns, "lifecycle_manager_navigation/manage_nodes") if p)
+        return [TimerAction(period=seconds, actions=[ExecuteProcess(output="screen", cmd=[
+            "ros2", "service", "call", service,
+            "nav2_msgs/srv/ManageLifecycleNodes", "{command: 0}"])])]
 
     initial_pose = {
         "set_initial_pose": True,
@@ -133,7 +206,7 @@ def generate_launch_description():
         ("nav2_behaviors", "behavior_server", "behavior_server::BehaviorServer",
          "behavior_server", [], None),
         ("nav2_bt_navigator", "bt_navigator", "nav2_bt_navigator::BtNavigator", "bt_navigator",
-         [{"default_nav_to_pose_bt_xml": arg("bt_xml")}], None),
+         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on)}], None),
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",
@@ -141,9 +214,9 @@ def generate_launch_description():
         ("nav2_map_server", "costmap_filter_info_server",
          "nav2_map_server::CostmapFilterInfoServer", "costmap_filter_info_server", [], keepout),
     ]
-    managers = [("lifecycle_manager_localization", LOCALIZATION, None),
-                ("lifecycle_manager_navigation", NAVIGATION, None)]
-    keepout_manager = [("lifecycle_manager_keepout", KEEPOUT, keepout)]
+    managers = [("lifecycle_manager_localization", LOCALIZATION, None, None),
+                ("lifecycle_manager_navigation", NAVIGATION, None, nav_autostart)]
+    keepout_manager = [("lifecycle_manager_keepout", KEEPOUT, keepout, None)]
 
     # ---- 노드를 프로세스·컴포넌트로 만드는 헬퍼 ----
     def processes(nodes):
@@ -155,8 +228,8 @@ def generate_launch_description():
     def manager_processes(entries):
         return [Node(package="nav2_lifecycle_manager", executable="lifecycle_manager",
                      name=name, output="screen", arguments=log,
-                     parameters=[manager_params(nodes)], condition=cond)
-                for name, nodes, cond in entries]
+                     parameters=[manager_params(nodes, auto)], condition=cond)
+                for name, nodes, cond, auto in entries]
 
     def components(nodes):
         return [ComposableNode(package=package, plugin=plugin, name=name,
@@ -167,8 +240,8 @@ def generate_launch_description():
     def manager_components(entries):
         return [ComposableNode(package="nav2_lifecycle_manager",
                                plugin="nav2_lifecycle_manager::LifecycleManager", name=name,
-                               parameters=[manager_params(nodes)], condition=cond)
-                for name, nodes, cond in entries]
+                               parameters=[manager_params(nodes, auto)], condition=cond)
+                for name, nodes, cond, auto in entries]
 
     # ---- 컴포넌트 컨테이너와 보조 노드 ----
     container = ComposableNodeContainer(
@@ -183,6 +256,11 @@ def generate_launch_description():
         output="screen", arguments=log, remappings=TF_REMAPS, condition=filtered,
         parameters=[{"wall_band_m": ParameterValue(arg("wall_band_m"), value_type=float),
                      "strips": ParameterValue(arg("narrow_strips"), value_type=str)}])
+    plan_keep = Node(
+        package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
+        arguments=log, respawn=True,
+        condition=IfCondition(AndSubstitution(keep, Flag("plan_keep_node",
+                                                         arg("plan_keep_node")))))
     avoidance = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([FindPackageShare(arg("avoidance_package")),
                                        AVOIDANCE_LAUNCH]),
@@ -197,9 +275,10 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("namespace", default_value="pode1"),
         DeclareLaunchArgument("use_sim_time", default_value="false"),
-        DeclareLaunchArgument("map", description="5 cm 지도 yaml(costmap)"),
+        DeclareLaunchArgument("map", description="costmap 지도 yaml(v7 기본 arena_v7_a, 2.5 cm)"),
         DeclareLaunchArgument("map_fine", default_value=arg("map"),
-                              description="1 cm 지도 yaml(AMCL, R15). 없으면 map"),
+                              description="AMCL 지도 yaml(R15. 시뮬 arena_v7_fine 1 cm,"
+                                          " 실물도 arena_v7_fine). 없으면 map"),
         DeclareLaunchArgument("params_file",
                               default_value=str(SHARE / "params" / "nav2_params.yaml"),
                               description="주행 담당의 Nav2 설정"),
@@ -211,9 +290,9 @@ def generate_launch_description():
                               description="회피 담당의 설정(FollowPathGoal 값, 비전 관측원 값,"
                                           " peer 층). 비면 avoidance_package의 것."
                                           " 주행 담당의 키가 들어 있으면 뜨지 않는다"),
-        DeclareLaunchArgument(
-            "bt_xml", default_value=str(
-                SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml")),
+        DeclareLaunchArgument("bt_xml", default_value="",
+                              description="navigate_to_pose 행동 트리 파일. 비면 plan_keep에 따라"
+                                          " bt/의 기본 트리나 길 유지 트리(_keep)"),
         DeclareLaunchArgument("keepout_mask", default_value="",
                               description="급행·도크 구역 keepout 마스크 yaml(map_server 형식)."
                                           " 비면 keepout 필터와 그 서버를 띄우지 않는다"),
@@ -233,16 +312,37 @@ def generate_launch_description():
                               description="true면(임시, 주행 시험용) 다른 로봇의 몸을 두 costmap에"
                                           " 찍는 peer 층(회피 파일의 peer_layer)을 넣고, 회피"
                                           " 패키지가 그 노드를 띄운다"),
+        DeclareLaunchArgument("follow_wall", default_value="false",
+                              description="true면(청소 로봇) controller_server에 다섯째 controller"
+                                          " FollowWall(pode_follow_wall)을 더한다. 품은 RPP의"
+                                          " 속도와 충돌 검사는 FollowPath 값을 쓴다"),
+        DeclareLaunchArgument("mppi_timed", default_value="false",
+                              description="true면(실물 MPPI 측정) FollowPathMPPI를 L1 값과"
+                                          " TimingShim(pode_timing_shim)으로 더하고, Nav2 goal의"
+                                          " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
+                                          " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
+                                          " 깔려 있어야"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),
         DeclareLaunchArgument("peer_robots", default_value="",
                               description="peer_obstacles:=true일 때 로봇 이름들"
                                           "(pode1,pode2,pode3). 나를 뺀 로봇의 몸을 찍는다"),
+        DeclareLaunchArgument("plan_keep", default_value="true",
+                              description="true(기본)면 Nav2 goal을 다시 계획할 때"
+                                          " 길이가 비슷한 다른 길로 바꾸지 않고 지금 길을 지킨다:"
+                                          " 행동 트리가 길 유지 노드(pode_plan_keep)를 거쳐"
+                                          " 계획한다. false면 기본 트리로 계획한다"),
+        DeclareLaunchArgument("plan_keep_node", default_value="true",
+                              description="plan_keep:=true일 때 false면 길 유지 노드를 띄우지"
+                                          " 않는다(다른 프로세스가 compute_path_keep을 낸다)"),
         DeclareLaunchArgument("initial_x", default_value="0.0"),
         DeclareLaunchArgument("initial_y", default_value="0.0"),
         DeclareLaunchArgument("initial_yaw", default_value="0.0"),
         DeclareLaunchArgument("autostart", default_value="true"),
+        DeclareLaunchArgument("navigation_delay_s", default_value="0",
+                              description="시험용: 0보다 크면 controller·planner·behavior·"
+                                          "bt_navigator를 이만큼(초) 늦게 켠다. 위치는 먼저 뜬다"),
         DeclareLaunchArgument("log_level", default_value="info"),
         DeclareLaunchArgument("use_composition", default_value="false",
                               description="true면 노드들을 컨테이너 한 프로세스로 띄운다"),
@@ -261,6 +361,8 @@ def generate_launch_description():
             PushRosNamespace(namespace),
             SetParameter("use_sim_time", arg("use_sim_time")),
             scan_filter,
+            plan_keep,
             avoidance,
         ]),
+        OpaqueFunction(function=late_navigation),
     ])

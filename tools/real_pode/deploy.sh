@@ -7,7 +7,8 @@ set -euo pipefail
 host=$1
 repo=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
 packages=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config
-  pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock)
+  pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock
+  pode/pode_plan_keep pode/pode_timing_shim)
 kit=tools/real_pode
 
 # ---- 커밋된 내용만 꺼낸다 ----
@@ -21,8 +22,9 @@ echo "HEAD $(git -C "$repo" rev-parse --short HEAD) -> $host"
 
 # ---- 복사 ----
 ssh "$host" 'mkdir -p ~/nav2fleet_ws/src/interfaces ~/nav2fleet_ws/src/pode ~/nav2fleet_real'
+# 시각은 옮기지 않고 내용으로 비교한다: 바뀐 파일만 지금 시각이 돼 옛 커밋으로 되돌려도 다시 빌드된다
 for pkg in "${packages[@]}"; do
-  rsync -a --delete "$tmp/$pkg/" "$host:~/nav2fleet_ws/src/$pkg/"
+  rsync -a --no-times --checksum --delete "$tmp/$pkg/" "$host:~/nav2fleet_ws/src/$pkg/"
 done
 rsync -a "$tmp/$kit/" "$host:~/nav2fleet_real/"
 

@@ -17,6 +17,7 @@ from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_srvs.srv import Trigger
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 STEP_HZ = 50.0
@@ -26,7 +27,7 @@ REVERSE_CONTROLLER = "FollowPathReverse"
 
 
 class FakeNav(Node):
-    def __init__(self, start=(0.35, 1.55, math.pi / 2), speed=0.5, publish_tf=True):
+    def __init__(self, start=(0.35, 1.55, math.pi / 2), speed=0.5, publish_tf=True, active=True):
         super().__init__("fake_nav")
         self.pose = list(start)
         self.speed = speed
@@ -88,6 +89,10 @@ class FakeNav(Node):
             handle_accepted_callback=self._accepted_nav_goal, callback_group=group)
         self.create_service(ClearEntireCostmap, "local_costmap/clear_entirely_local_costmap",
                             self._on_clear, callback_group=group)
+        # lifecycle_manager_navigation의 is_active 흉내: 거짓이면 서버는 보여도 아직 켜지는 중
+        self.active = active
+        self.create_service(Trigger, "lifecycle_manager_navigation/is_active",
+                            self._on_is_active, callback_group=group)
         self.create_timer(1.0 / STEP_HZ, self._step, callback_group=group)
         self.create_timer(0.2, self._publish_grid, callback_group=group)
 
@@ -182,6 +187,10 @@ class FakeNav(Node):
     def _on_clear(self, _req, res):
         with self.lock:
             self.clears.append(time.monotonic())
+        return res
+
+    def _on_is_active(self, _req, res):
+        res.success = bool(self.active)
         return res
 
     def _accepted_backup(self, handle):
