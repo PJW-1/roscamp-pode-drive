@@ -9,6 +9,7 @@ from fleet_core.common.commands import (
     FILL,
     ArmDeclined,
     ArmDropCmd,
+    ArmFailedCmd,
     ArmFillCmd,
     ArmFillPlaced,
     ArmFillProgress,
@@ -194,8 +195,25 @@ def test_an_operator_abort_after_a_holding_lock_release_passes_the_result_withou
     jobs.take_output()
     jobs.on_fill_result(goal.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT")
     out = jobs.take_output()
-    assert cmds(out, "ArmFillResult")[0].held
-    assert not faults(out) and codes(out) == ["FILL_ABORTED"]
+    [result] = cmds(out, "ArmFillResult")
+    assert result.held and result.reason == "OPERATOR_ABORT"
+    assert not faults(out) and not cmds(out, "ArmFillPaused") and codes(out) == ["FILL_ABORTED"]
+    jobs.on_command(ArmFailedCmd("r1"))
+    assert jobs.take_output() == [] and jobs.attempts("r1") == 0
+
+
+def test_an_operator_abort_after_the_timeout_is_held_even_after_a_holding_lock_release():
+    jobs, now, goal = filling()
+    jobs.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
+    jobs.on_arm_state("arm_left", "PAUSED", "LOCK_RELEASED", True, "b1", False)
+    jobs.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
+    jobs.take_output()
+    now[0] = jobs.params.fill_timeout_s + 0.5
+    jobs.check_timeouts(now[0])
+    assert "ROBOT_TIMEOUT" in codes(jobs.take_output())
+    jobs.on_fill_result(goal.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT")
+    out = jobs.take_output()
+    assert [f.robot for f in faults(out)] == ["r1"] and "FILL_ABORTED" not in codes(out)
 
 
 def test_a_lock_release_seen_after_the_gripper_opened_counts_within_the_same_goal():
