@@ -17,7 +17,7 @@ SCENARIOS = Path(__file__).parents[1] / "scenarios"
 SIX = {"basic_orders", "order_burst", "shared_lane_failure", "stock_shortage", "stuck_robot",
        "operator_recovery", "blocked_lane", "auto_isolation", "reinstate",
        # real_*: 실물 두/세 대 시험, 가짜 로봇 없이
-       "real_two_orders", "real_three_orders", "arm_fault"}
+       "real_two_orders", "real_three_orders", "arm_fault", "operator_abort"}
 
 
 @pytest.fixture(scope="module")
