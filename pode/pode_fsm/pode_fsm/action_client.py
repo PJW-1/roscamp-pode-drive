@@ -25,9 +25,11 @@ class GoalRunner:
 
     _label = "action"
 
-    def __init__(self, node, action_type, action_name: str, callback_group=None):
+    def __init__(self, node, action_type, action_name: str, callback_group=None,
+                 client_node=None):
+        # client_node: 클라이언트를 둘 보조 노드(없으면 node). 로그와 시계는 node 것을 쓴다
         self._node = node
-        self._client = ActionClient(node, action_type, action_name,
+        self._client = ActionClient(client_node or node, action_type, action_name,
                                     callback_group=callback_group)
         self._lock = threading.Lock()
         self._handles: dict[int, object] = {}

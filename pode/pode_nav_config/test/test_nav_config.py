@@ -25,15 +25,15 @@ AVOIDANCE_FILE = PKG.parent / "pode_avoidance" / "params" / "avoidance.yaml"
 AVOIDANCE = yaml.safe_load(AVOIDANCE_FILE.read_text(encoding="utf-8"))
 # 로봇이 받는 설정: 주행 담당 파일에 회피 담당 파일을 넣은 것(nav2.launch.py가 하는 그대로)
 PARAMS = owners.with_avoidance(copy.deepcopy(USER), AVOIDANCE)
-# 주행 최고 속도의 단일 출처
-NAV_SPEED = yaml.safe_load(
-    (PKG / "params" / "nav_speed.yaml").read_text(encoding="utf-8"))["nav_speed_mps"]
 BT_FILE = PKG / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml"
 BT = ET.parse(BT_FILE)
 # Nav2 Jazzy 자체 트리, BT_FILE의 원본(ROS 2 Jazzy가 설치된 경우만 있다)
 NAV2_BT = Path("/opt/ros/jazzy/share/nav2_bt_navigator/behavior_trees/"
                "navigate_to_pose_w_replanning_and_recovery.xml")
 KEEPOUT = yaml.safe_load((PKG / "params" / "keepout.yaml").read_text(encoding="utf-8"))
+# 주행 최고 속도의 단일 출처
+NAV_SPEED = yaml.safe_load(
+    (PKG / "params" / "nav_speed.yaml").read_text(encoding="utf-8"))["nav_speed_mps"]
 
 
 def params(node, sub=None):
@@ -265,6 +265,12 @@ def test_planner_server_runs_for_compute_path_and_is_path_valid():
     assert params("planner_server")["planner_plugins"] == ["GridBased"]
 
 
+def test_the_planner_does_not_swap_a_blocked_goal_for_a_far_point():
+    """막힌 goal 대신 먼 점으로 경로를 내면 그 점에 서고 가짜 성공이 난다. 대체점을 찾는 사각형 반폭은 도착 판정 허용치를 넘지 않는다."""
+    tolerance = params("planner_server")["GridBased"]["tolerance"]
+    assert tolerance <= params("controller_server")["general_goal_checker"]["xy_goal_tolerance"]
+
+
 def test_amcl_reads_the_fine_map():
     amcl = params("amcl")
     assert amcl["map_topic"] == "map_fine"
@@ -367,6 +373,26 @@ def test_the_tree_is_nav2s_default_tree_with_the_goal_controller_checker_and_no_
 
 def test_the_old_plan_once_tree_is_gone():
     assert not (PKG / "bt" / "plan_once_no_recovery.xml").exists()
+
+
+# ---- 경로 뒤집힘 비교용 갈래 트리: 기본 트리와 한 곳만 다르다 ----
+
+def test_the_keep_tree_differs_from_the_default_tree_only_in_the_planner_server():
+    keep = ET.parse(PKG / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml")
+    [planner] = keep.getroot().iter("ComputePathToPose")
+    assert planner.attrib.pop("server_name") == "compute_path_keep"
+    # 길 유지 노드는 rclpy라 goal 승인이 전역 기본값 20 ms보다 늦을 수 있다
+    assert planner.attrib.pop("server_timeout") == "1000"
+    assert params("bt_navigator")["default_server_timeout"] == 20
+    assert _canon(keep) == _canon(ET.parse(BT_FILE))
+
+
+def test_the_3_s_tree_differs_from_the_default_tree_only_in_the_replanning_rate():
+    slow = ET.parse(PKG / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml")
+    [rate] = slow.getroot().iter("RateController")
+    assert abs(float(rate.get("hz")) - 1 / 3) < 1e-3
+    rate.set("hz", "1.0")
+    assert _canon(slow) == _canon(ET.parse(BT_FILE))
 
 
 # ---- Nav2 goal용 global costmap ------------------------------------------------------
@@ -556,6 +582,16 @@ def _costmap(data, costmap):
     return data[costmap][costmap]["ros__parameters"]
 
 
+def _peer_layer(overlay: dict, costmap: str) -> dict:
+    """costmap에 들어갈 peer_layer: 선 로봇의 띠(lane) 관측원은 global costmap에만 남는다."""
+    layer = copy.deepcopy(overlay["peer_layer"])
+    lane = layer.pop("lane")
+    if costmap == "global_costmap":
+        layer["lane"] = lane
+        layer["observation_sources"] = layer["observation_sources"] + " lane"
+    return layer
+
+
 def test_the_peer_layer_goes_into_both_costmaps_only_when_asked():
     for costmap in ("local_costmap", "global_costmap"):
         assert "peer_layer" not in _costmap(PARAMS, costmap)["plugins"]
@@ -566,13 +602,14 @@ def test_the_peer_layer_goes_into_both_costmaps_only_when_asked():
         at = after["plugins"].index("peer_layer")
         assert after["plugins"][at + 1] == "inflation_layer", "the bodies are inflated too"
         assert [p for p in after["plugins"] if p != "peer_layer"] == before["plugins"]
-        assert after["peer_layer"] == PEERS["peer_layer"]
+        assert after["peer_layer"] == _peer_layer(PEERS, costmap)
         assert after["obstacle_layer"] == before["obstacle_layer"], "the lidar layer is untouched"
 
 
 def test_the_peer_layer_can_be_taken_from_the_whole_avoidance_file():
     seen = owners.with_peers(copy.deepcopy(PARAMS), AVOIDANCE)
-    assert _costmap(seen, "local_costmap")["peer_layer"] == AVOIDANCE["peer_layer"]
+    for costmap in ("local_costmap", "global_costmap"):
+        assert _costmap(seen, costmap)["peer_layer"] == _peer_layer(AVOIDANCE, costmap)
 
 
 def test_the_peer_layer_is_added_once():
@@ -623,11 +660,227 @@ def test_recovery_clear_nodes_have_their_own_longer_server_timeout():
     assert params("bt_navigator")["default_server_timeout"] == 20
 
 
-def test_the_nav2_and_avoidance_speeds_follow_the_one_source():
+# ---- 비교용 MPPI(FollowPathMPPI) ----
+TASK_SPEC = PKG.parents[1] / "learning" / "goal_reach" / "task_spec.py"
+SIM_URDF = PKG.parents[1] / "sim" / "fleet_gz_sim" / "urdf" / "pode_sim.urdf.xacro"
+
+
+def _action_limits():
+    import ast
+    tree = ast.parse(TASK_SPEC.read_text(encoding="utf-8"))
+    [cls] = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ActionLimits"]
+    return {n.target.id: ast.literal_eval(n.value) if not isinstance(n.value, ast.Name)
+            else n.value.id for n in cls.body if isinstance(n, ast.AnnAssign)}
+
+
+def test_the_mppi_block_is_there_but_the_real_robot_does_not_load_it():
     c = params("controller_server")
+    assert "FollowPathMPPI" not in c["controller_plugins"]
+    mppi = c["FollowPathMPPI"]
+    assert mppi["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
+    assert mppi["primary_controller"] == "nav2_mppi_controller::MPPIController"
+    assert mppi["motion_model"] == "DiffDrive"
+    assert mppi["model_dt"] == pytest.approx(1.0 / c["controller_frequency"])
+    assert mppi["time_steps"] * mppi["model_dt"] * mppi["vx_max"] >= 0.50 - 0.01
+    for critic in mppi["critics"]:
+        assert mppi[critic]["enabled"] is True, critic
+
+
+def test_the_mppi_limits_match_the_goal_controller_isaac_and_gazebo():
+    import re
+    mppi = params("controller_server")["FollowPathMPPI"]
+    goal = params("controller_server")["FollowPathGoal"]
+    isaac = _action_limits()
+    urdf = SIM_URDF.read_text(encoding="utf-8")
+    gz_w = float(re.search(r"<max_velocity>([^<]+)</max_velocity>", urdf).group(1))
+    gz_acc = float(re.search(r"<max_acceleration>([^<]+)</max_acceleration>", urdf).group(1))
+    assert mppi["vx_max"] == goal["desired_linear_vel"] == NAV_SPEED
+    assert isaac["v_max"] == "NAV_SPEED_MPS"
+    assert mppi["vx_min"] == isaac["v_min"]
+    assert mppi["wz_max"] == goal["rotate_to_heading_angular_vel"] == isaac["w_max"] == gz_w
+    assert mppi["ax_max"] == -mppi["ax_min"] == isaac["acc_v"] == gz_acc
+    assert mppi["az_max"] == isaac["acc_w"] == gz_acc
+    assert mppi["rotate_to_heading_angular_vel"] == goal["rotate_to_heading_angular_vel"]
+    assert mppi["max_angular_accel"] == mppi["az_max"]
+
+
+def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
+    [controller] = BT.getroot().iter("ControllerSelector")
+    assert controller.get("default_controller") == "FollowPathGoal"
+    assert controller.get("topic_name") == "controller_selector"
+    repo = PKG.parents[1]
+    talkers = [path for top in ("pc", "pode", "sim", "tools")
+               for path in (repo / top).rglob("*.py")
+               if path.resolve() != Path(__file__).resolve()
+               and path.resolve() != (repo / "tools" / "nav_bench" / "bench_node.py").resolve()
+               and "controller_selector" in path.read_text(encoding="utf-8", errors="ignore")]
+    assert talkers == []
+
+
+def test_the_goal_controller_is_still_the_avoidance_block():
+    assert "FollowPathGoal" not in USER["controller_server"]["ros__parameters"]
+    assert params("controller_server")["FollowPathGoal"] == AVOIDANCE["follow_path_goal"]
+
+
+# ---- 주행 최고 속도의 단일 출처 ----
+REPO = PKG.parents[1]
+FAKES = REPO / "sim" / "fake_robots"
+
+
+def _literal_default(path: Path, cls_name: str, field: str):
+    import ast
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    [cls] = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name]
+    [node] = [n for n in cls.body if isinstance(n, ast.AnnAssign) and n.target.id == field]
+    return ast.literal_eval(node.value)
+
+
+def test_every_copy_of_the_top_speed_is_the_one_source():
+    """nav_speed.yaml을 바꾸면 여기의 사본이 틀려 실패한다(그때 맞춘다). 읽어서 따르는 곳은 각자의 시험이 본다."""
+    c = params("controller_server")
+    fleet_file = REPO / "pc" / "fleet_core" / "fleet_core" / "data" / "fleet_params.yaml"
+    fleet = yaml.safe_load(fleet_file.read_text(encoding="utf-8"))
+    params_py = REPO / "pc" / "fleet_core" / "fleet_core" / "common" / "params.py"
+    bench = yaml.safe_load((REPO / "tools" / "nav_bench" / "scenarios.yaml")
+                           .read_text(encoding="utf-8"))
+    import re
+    start = (REPO / "tools" / "real_pode" / "start.sh").read_text(encoding="utf-8")
     copies = {
         "nav2 FollowPath": c["FollowPath"]["desired_linear_vel"],
         "nav2 FollowPathThrough": c["FollowPathThrough"]["desired_linear_vel"],
         "avoidance FollowPathGoal": AVOIDANCE["follow_path_goal"]["desired_linear_vel"],
+        "nav2 FollowPathMPPI vx_max": c["FollowPathMPPI"]["vx_max"],
+        "fleet_params nav_speed_mps": fleet["nav_speed_mps"],
+        "fleet_params follow_speed_mps": fleet["follow_speed_mps"],
+        "params.py nav_speed_mps": _literal_default(params_py, "FleetParams", "nav_speed_mps"),
+        "params.py follow_speed_mps": _literal_default(params_py, "FleetParams",
+                                                       "follow_speed_mps"),
+        "nav_bench robot mover": bench["movers"]["robot"]["speed"],
+        "pode_fsm horizon_cap_mps": _literal_default(
+            REPO / "pode" / "pode_fsm" / "pode_fsm" / "params.py", "FsmParams", "horizon_cap_mps"),
+        "start.sh speed": float(re.search(r"^speed=\$\{5:-([0-9.]+)\}$", start, re.M).group(1)),
+        "fake_robots nav_speed_mps()": _module(
+            "fake_nav_speed", FAKES / "fake_robots" / "nav_speed.py").nav_speed_mps(),
     }
     assert {name: value for name, value in copies.items() if value != NAV_SPEED} == {}
+    files = [*(FAKES / "scenarios").glob("*.yaml"),
+             *(REPO / "pc" / "fleet_manager" / "test").glob("*.yaml")]
+    robots = {f"{path.name} {name}": raw or {} for path in sorted(files)
+              for name, raw in (yaml.safe_load(path.read_text(encoding="utf-8"))
+                                .get("robots") or {}).items()}
+    assert robots
+    assert {name: raw for name, raw in robots.items()
+            if "speed_mps" in raw or not 0 < raw.get("speed_scale", 1.0) <= 1.0} == {}
+
+
+# ---- 청소 로봇: FollowWall(계획 6-1, D4) ----
+WALL_FILE = REPO / "pode" / "pode_follow_wall" / "params" / "cleaner_follow_wall.yaml"
+WALL = yaml.safe_load(WALL_FILE.read_text(encoding="utf-8"))
+
+
+def _cleaner(data=None):
+    return owners.with_follow_wall(copy.deepcopy(data or PARAMS), WALL)
+
+
+def test_follow_wall_is_the_fifth_controller_and_the_other_four_stay():
+    before = params("controller_server")
+    after = _cleaner()["controller_server"]["ros__parameters"]
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowWall"]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", "FollowWall")} \
+        == {k: v for k, v in before.items() if k != "controller_plugins"}
+    assert after["FollowWall"]["plugin"] == "pode_follow_wall::FollowWall"
+
+
+def test_the_wrapped_rpp_drives_exactly_like_followpath():
+    after = _cleaner()["controller_server"]["ros__parameters"]
+    path = {k: v for k, v in after["FollowPath"].items() if k != "plugin"}
+    assert after["FollowWall"]["rpp"] == path
+    assert after["FollowWall"]["rpp"]["desired_linear_vel"] == NAV_SPEED
+
+
+def test_a_changed_followpath_speed_and_collision_check_carry_over():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"].update(
+        desired_linear_vel=0.08, use_collision_detection=False)
+    rpp = _cleaner(data)["controller_server"]["ros__parameters"]["FollowWall"]["rpp"]
+    assert rpp["desired_linear_vel"] == 0.08 and rpp["use_collision_detection"] is False
+
+
+def test_adding_follow_wall_twice_lists_it_once():
+    data = _cleaner()
+    again = owners.with_follow_wall(data, WALL)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowWall") == 1
+
+
+# ---- 실물 MPPI 측정(MPPI=1): FollowPathMPPI를 L1 + TimingShim으로 ----
+SIM_L1 = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_20hz.yaml")
+                        .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][
+    "FollowPathMPPI_L1"]
+SHIM_KEYS = ("primary_controller", "timed_controller", "summary_period_s", "slow_ms",
+             "summary_level")
+
+
+def _timed(data=None):
+    return owners.with_mppi_timed(copy.deepcopy(data or PARAMS))["controller_server"][
+        "ros__parameters"]
+
+
+def test_the_real_default_lists_no_mppi_and_the_source_block_is_plain_mppi():
+    server = params("controller_server")
+    assert not [n for n in server["controller_plugins"] if "MPPI" in n]
+    # 시뮬이 그대로 쓰는 원본 블록은 TimingShim 없이 MPPI 그대로다
+    block = server["FollowPathMPPI"]
+    assert block["primary_controller"] == "nav2_mppi_controller::MPPIController"
+    assert not set(SHIM_KEYS[1:]) & set(block)
+
+
+def test_mppi_timed_adds_followpathmppi_last_and_leaves_the_other_controllers():
+    before = params("controller_server")
+    after = _timed()
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowPathMPPI"]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", "FollowPathMPPI")} \
+        == {k: v for k, v in before.items() if k not in ("controller_plugins", "FollowPathMPPI")}
+
+
+def test_the_real_mppi_is_the_sim_l1_block_with_the_timing_shim_between():
+    block = _timed()["FollowPathMPPI"]
+    assert block["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
+    assert block["primary_controller"] == "pode_timing_shim::TimingShim"
+    assert block["timed_controller"] == "nav2_mppi_controller::MPPIController"
+    assert block["slow_ms"] == 50.0 and block["summary_period_s"] > 0
+    assert block["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
+    assert (block["batch_size"], block["time_steps"], block["model_dt"]) == (500, 56, 0.05)
+    same = {k: v for k, v in block.items() if k not in SHIM_KEYS}
+    assert same == {k: v for k, v in SIM_L1.items() if k != "primary_controller"}
+    assert SIM_L1["primary_controller"] == block["timed_controller"]
+
+
+def test_the_real_mppi_follows_a_lower_followpath_speed():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"]["desired_linear_vel"] = 0.08
+    assert _timed(data)["FollowPathMPPI"]["vx_max"] == 0.08
+
+
+def test_adding_mppi_timed_twice_lists_it_once_and_keeps_the_base_untouched():
+    data = copy.deepcopy(PARAMS)
+    owners.with_mppi_timed(data)
+    again = owners.with_mppi_timed(data)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowPathMPPI") == 1
+    assert again["FollowPathMPPI"]["timed_controller"] == "nav2_mppi_controller::MPPIController"
+    assert params("controller_server")["FollowPathMPPI"]["batch_size"] == 1000
+
+
+@pytest.mark.parametrize("tree", ["navigate_to_pose_w_replanning_and_recovery_goal.xml",
+                                  "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"])
+def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
+    text = (PKG / "bt" / tree).read_text(encoding="utf-8")
+    out = owners.tree_with_goal_controller(text, "FollowPathMPPI")
+    [sel] = list(ET.fromstring(out).iter("ControllerSelector"))
+    assert sel.get("default_controller") == "FollowPathMPPI"
+    assert out.replace('default_controller="FollowPathMPPI"',
+                       'default_controller="FollowPathGoal"') == text
+
+
+def test_a_tree_without_the_goal_controller_selector_is_refused():
+    with pytest.raises(ValueError, match="FollowPathGoal"):
+        owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")

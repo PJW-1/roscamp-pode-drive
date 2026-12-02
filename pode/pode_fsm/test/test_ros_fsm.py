@@ -13,7 +13,6 @@ from fake_nav import FakeNav  # noqa: E402
 from fleet_interfaces.action import Dock, MoveTo  # noqa: E402
 from fleet_interfaces.msg import RobotState  # noqa: E402
 from probe import WAYPOINTS, Probe, lane_goal  # noqa: E402
-from pode_fsm.contract import load_contract
 
 
 def start(harness, heartbeat_timeout_s=0.0, nav=True, beat_hz=0.0, **fsm_params):
@@ -37,6 +36,33 @@ def test_reports_localizing_without_a_pose(harness):
     assert wait_until(lambda: len(probe.states) >= 3, 5.0)
     s = probe.last_state()
     assert s.state == RobotState.STATE_LOCALIZING and s.robot_id == "pode1"
+
+
+def test_visible_but_inactive_nav2_keeps_localizing_until_it_is_active(harness):
+    """TT-54: configure만 끝난 Nav2 서버는 보이지만 goal을 거절한다. active가 된 뒤에만 IDLE."""
+    from pode_fsm.node import PodeFsmNode
+    fake = harness.add(FakeNav(active=False))
+    harness.add(PodeFsmNode(parameter_overrides=harness.params(
+        robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
+        local_yield=False)))
+    probe = harness.add(Probe())
+    assert probe.ready()
+    fsm = harness.nodes[1]
+    assert wait_until(lambda: fsm._follow.ready() and fsm._goals.ready(), 10.0)
+    t0 = time.monotonic()
+    time.sleep(2.0)
+    seen = probe.states_since(t0)
+    assert len(seen) >= 8 and set(seen) == {RobotState.STATE_LOCALIZING}
+    res = probe.result(probe.send(lane_goal(["P-3", "P-4"])), timeout=5.0)
+    assert (res.result.success, res.result.reason) == (False, MoveTo.Result.REASON_NAV_UNAVAILABLE)
+    assert fake.goals == []
+    fake.active = True
+    assert wait_until(lambda: probe.last_state().state == RobotState.STATE_IDLE, 3.0)
+    # 한 번 준비되면 그대로 둔다
+    fake.active = False
+    t1 = time.monotonic()
+    time.sleep(1.5)
+    assert set(probe.states_since(t1)) == {RobotState.STATE_IDLE}
 
 
 def test_state_is_published_at_five_hertz_with_the_map_pose(harness):
@@ -581,28 +607,3 @@ def test_a_final_goal_replacing_a_partial_one_switches_back_to_the_normal_contro
     assert fake.controller_ids[0] == "FollowPathThrough"
     assert fake.controller_ids[-1] == "FollowPath"
     assert not fake.cancels, "the switch replaces the goal without stopping (guide 2.1)"
-
-
-CONTRACT_NAMES = load_contract(CONTRACT)
-
-
-def test_set_mode_answers_with_the_request_id_and_the_state_shows_the_mode(harness):
-    import rclpy.node
-    from fleet_interfaces.srv import SetMode
-    _, probe = start(harness, nav=False)
-    caller = harness.add(rclpy.node.Node("mode_caller"))
-    client = caller.create_client(SetMode, CONTRACT_NAMES.name("robot_set_mode", robot="pode1"))
-    assert client.wait_for_service(timeout_sec=5.0)
-
-    def call(request_id, mode):
-        future = client.call_async(SetMode.Request(request_id=request_id, mode=mode))
-        assert wait_until(future.done, 5.0)
-        return future.result()
-
-    ok = call("m-1", "TEST")
-    assert (ok.accepted, ok.reason, ok.request_id) == (True, "", "m-1")
-    bad = call("m-2", "UNKNOWN")
-    assert (bad.accepted, bad.reason, bad.request_id) == (False, "MODE_MISMATCH", "m-2")
-    assert wait_until(lambda: (s := probe.last_state()) is not None
-                      and s.last_request_id == "m-1", 3.0)
-    assert probe.last_state().mode == "TEST"

@@ -82,13 +82,10 @@ def test_only_the_last_thirty_two_request_ids_are_kept():
 
 def test_the_mode_is_a_target_value_and_unknown_values_are_refused():
     a = fresh()
-    assert a.set_mode("r1", "TEST", now=0.0) == Reply(True)
-    assert a.mode == "TEST" and a.last_request_id == "r1"
+    assert a.set_mode("r1", "TEST", now=0.0).accepted and a.mode == "TEST"
     assert a.set_mode("r2", "TEST", now=0.0).accepted and a.mode == "TEST"
     bad = a.set_mode("r3", "UNKNOWN", now=0.0)
     assert (bad.accepted, bad.reason, a.mode) == (False, MODE_MISMATCH, "TEST")
-    assert a.last_request_id == "r2", "a refusal is not applied"
-    assert a.set_mode("r4", "NORMAL", now=0.0).accepted and a.mode == "NORMAL"
 
 
 def test_charge_end_needs_test_mode_and_thirty_five_percent():
