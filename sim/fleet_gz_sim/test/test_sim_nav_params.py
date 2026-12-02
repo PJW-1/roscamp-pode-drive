@@ -112,6 +112,9 @@ def test_one_pode_sends_lock_boundary_paths_to_the_through_rpp_by_default(tmp_pa
     # 속도 상한은 FSM의 잠금 경계 속도 제한도 자른다: RPP는 그 제한을 desired_linear_vel로 받는다.
     assert fsm_args()["horizon_cap_mps"] == str(launch_parts.nav_speed_mps())
     assert fsm_args(nav_max_speed=0.10)["horizon_cap_mps"] == "0.1"
+    # 길 보고는 길 유지를 끄면 planner의 plan을 읽는다
+    assert fsm_args()["move_plan_source_topic"] == "plan_kept"
+    assert fsm_args(plan_keep=False)["move_plan_source_topic"] == "plan"
 
 
 def _rpp(data: dict, name: str) -> dict:
