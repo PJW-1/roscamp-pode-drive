@@ -40,7 +40,7 @@ mkdir -p "$out"
 BENCH_DOMAIN=$dom BENCH_LOCK=/home/ane/ros2camp/.heavy_run.lock.d$dom BENCH_CONFIG=$cfg \
   BENCH_CONTROLLERS=$ctls BENCH_REPEATS=$reps BENCH_OVERRIDES=$ovr \
   BENCH_LAUNCH_ARGS="mppi_auto:=false${resp:+ cmd_response:=$resp}${ANGULAR_ACCEL:+ sim_angular_accel:=$ANGULAR_ACCEL}" \
-  "$here/run_bench.sh" "$out" "$scen"
+  bash "$here/run_bench.sh" "$out" "$scen"
 }
 # 함수 전체를 먼저 읽으므로 도는 중에 이 파일을 고쳐도 안전하다
 main "$@"
