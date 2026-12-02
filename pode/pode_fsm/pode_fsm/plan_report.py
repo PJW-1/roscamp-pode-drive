@@ -19,12 +19,14 @@ class PlanParams:
     max_points: int = 40
     change_m: float = 0.05
     min_period_s: float = 1.0
+    refresh_s: float = 10.0  # 길이 그대로여도 이 간격으로 다시 알린다. 0이면 끔
 
     def __post_init__(self):
         if self.tolerance_m <= 0.0 or self.max_points < 2:
             raise ValueError("move_plan_tolerance_m must be > 0 and move_plan_max_points >= 2")
-        if self.change_m < 0.0 or self.min_period_s < 0.0:
-            raise ValueError("move_plan_change_m and move_plan_min_period_s must be >= 0")
+        if self.change_m < 0.0 or self.min_period_s < 0.0 or self.refresh_s < 0.0:
+            raise ValueError("move_plan_change_m, move_plan_min_period_s and"
+                             " move_plan_refresh_s must be >= 0")
 
 
 @dataclass(frozen=True)
@@ -82,7 +84,7 @@ def _moved(new: Sequence[Point], old: Polyline, change_m: float) -> bool:
     return any(old.project(p)[1] > change_m for p in marks)
 
 
-# ---- 보낼지 판단: 구간 첫 길, 바뀐 길(최소 간격), 구간 끝의 빈 보고 한 번 ----
+# ---- 보낼지 판단: 구간 첫 길, 바뀐 길(최소 간격), 그대로인 길(다시 알리는 간격), 구간 끝의 빈 보고 한 번 ----
 class PlanReport:
     def __init__(self, params: PlanParams):
         self.p = params
@@ -107,7 +109,8 @@ class PlanReport:
         if segment == self._seg:
             if now - self._at < self.p.min_period_s:
                 return out
-            if not _moved(points, self._sent, self.p.change_m):
+            due = 0.0 < self.p.refresh_s <= now - self._at
+            if not due and not _moved(points, self._sent, self.p.change_m):
                 return out
         self._seg, self._sent, self._at = segment, Polyline(points), now
         return out + [PlanSend(segment[0], segment[1], tuple(points))]

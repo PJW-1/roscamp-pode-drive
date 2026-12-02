@@ -136,7 +136,28 @@ def test_a_path_for_a_segment_that_has_ended_is_not_sent():
     assert out == []
 
 
-@pytest.mark.parametrize("bad", [{"max_points": 1}, {"tolerance_m": 0.0},
+def test_an_unchanged_path_is_sent_again_after_the_refresh_period():
+    # 관제는 오래된 길을 쓰지 않는다. 길이 그대로여도 구간이 길면 남은 길을 다시 알린다
+    r, _ = report(L_PATH)
+    rest = dense([(1.0, 0.3), (1.0, 1.0)])
+    _, out = report(rest, now=P.refresh_s - 0.1, r=r)
+    assert out == []
+    _, out = report(rest, now=P.refresh_s, r=r)
+    assert out == [PlanSend("o1", 2, ((1.0, 0.3), (1.0, 1.0)))]
+    _, out = report(rest, now=P.refresh_s + 1.0, r=r)
+    assert out == []
+    _, out = report(rest, now=2 * P.refresh_s, r=r)
+    assert len(out) == 1
+
+
+def test_a_zero_refresh_period_never_sends_an_unchanged_path_again():
+    r = PlanReport(PlanParams(refresh_s=0.0))
+    report(L_PATH, r=r)
+    _, out = report(L_PATH, now=1000.0, r=r)
+    assert out == []
+
+
+@pytest.mark.parametrize("bad", [{"max_points": 1}, {"tolerance_m": 0.0}, {"refresh_s": -1.0},
                                  {"change_m": -1.0}, {"min_period_s": -0.1}])
 def test_bad_params_are_refused(bad):
     with pytest.raises(ValueError):

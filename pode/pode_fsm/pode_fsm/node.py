@@ -113,6 +113,7 @@ class PodeFsmNode(Node):
         declare("move_plan_max_points", plan_defaults.max_points)
         declare("move_plan_change_m", plan_defaults.change_m)
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
+        declare("move_plan_refresh_s", plan_defaults.refresh_s)
         fsm_params, order_params = declare_fsm_params(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
@@ -166,7 +167,8 @@ class PodeFsmNode(Node):
                 tolerance_m=float(get("move_plan_tolerance_m").value),
                 max_points=int(get("move_plan_max_points").value),
                 change_m=float(get("move_plan_change_m").value),
-                min_period_s=float(get("move_plan_min_period_s").value)))
+                min_period_s=float(get("move_plan_min_period_s").value),
+                refresh_s=float(get("move_plan_refresh_s").value)))
             self._plan_pub = self.create_publisher(
                 MovePlan, contract.name("move_plan", pode=self.robot_id),
                 to_ros_qos(contract.qos("move_plan")))
