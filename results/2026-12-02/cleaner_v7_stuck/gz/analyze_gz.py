@@ -182,8 +182,8 @@ NEAR_GAP_M = 0.02  # 이 틈 아래로 붙은 구간을 만남으로 적는다. 
 def meetings(tr):
     """로봇 둘의 발자국 틈이 NEAR_GAP_M 아래인 구간들: 쌍, 시작 · 끝(시뮬 s), 최소 틈, 그때 중심 거리와 자리.
 
-    touch_s는 그 구간 안에서 발자국 변이 실제로 엇갈린(틈이 정확히 0인) 표본이 이어진 시간의 합,
-    touch_t0는 처음 엇갈린 시각이다. 틈을 반올림하기 전의 값으로 센다.
+    touch_s는 그 구간 안에서 발자국 변이 실제로 엇갈린(틈이 정확히 0인) 표본이 바로 이어진 시간의 합,
+    touch_t0는 처음 엇갈린 시각이다. 틈과 시각 모두 반올림하기 전의 값으로 세고, 적을 때만 반올림한다.
     """
     out = []
     for i, a in enumerate(ROBOTS):
@@ -195,29 +195,28 @@ def meetings(tr):
                 while j + 1 < len(seq) and seq[j + 1][0] <= t:
                     j += 1
                 d = math.dist((x, y), seq[j][1:3])
-                if d >= 0.30:
-                    continue
-                g = poly_gap(body(x, y, yaw), body(*seq[j][1:]))
+                g = poly_gap(body(x, y, yaw), body(*seq[j][1:])) if d < 0.30 else math.inf
+                before, last = last, (t, g)
                 if g > NEAR_GAP_M:
                     continue
-                if cur is not None and t - cur["t1"] < 1.0:
-                    if g <= 0.0 and last[1] <= 0.0:
-                        cur["touch_s"] += t - last[0]
-                    cur["t1"] = round(t, 1)
+                if cur is not None and t - cur["end"] < 1.0:
+                    if g <= 0.0 and before[1] <= 0.0:
+                        cur["touch_s"] += t - before[0]
+                    cur["end"] = t
                     if g < cur["raw"]:
-                        cur.update(raw=g, gap_m=round(g, 4), centre_m=round(d, 3))
+                        cur.update(raw=g, centre_m=round(d, 3))
                 else:
-                    cur = {"pair": f"{a}-{b}", "t0": round(t, 1), "t1": round(t, 1), "raw": g, "gap_m": round(g, 4),
-                           "centre_m": round(d, 3), "touch_s": 0.0, "touch_t0": None, "touch_n": 0,
+                    cur = {"pair": f"{a}-{b}", "start": t, "end": t, "raw": g, "centre_m": round(d, 3),
+                           "touch_s": 0.0, "touch_t0": None, "touch_n": 0,
                            a: (round(x, 2), round(y, 2)), b: tuple(round(v, 2) for v in seq[j][1:3])}
                     out.append(cur)
                 if g <= 0.0:
                     cur["touch_n"] += 1
-                    cur["touch_t0"] = round(t, 1) if cur["touch_t0"] is None else cur["touch_t0"]
-                last = (t, g)
+                    cur["touch_t0"] = t if cur["touch_t0"] is None else cur["touch_t0"]
     for m in out:
-        m["touch_s"] = round(m["touch_s"], 2)
-        del m["raw"]
+        m.update(t0=round(m.pop("start"), 2), t1=round(m.pop("end"), 2), gap_m=round(m.pop("raw"), 4),
+                 touch_s=round(m["touch_s"], 2),
+                 touch_t0=None if m["touch_t0"] is None else round(m["touch_t0"], 3))
     return out
 
 
@@ -254,7 +253,7 @@ def cell(row, until):
     """표 한 줄. 판 길이가 달라서 until(시뮬 s)까지의 수를 내고, 판 전체의 수를 괄호에 적는다."""
     def n(times, need_s=0.0):
         times = list(times)
-        return f"{sum(t + need_s <= until for t in times)} ({len(times)})"
+        return f"{sum(t + need_s < until for t in times)} ({len(times)})"
 
     g, h, meet = row["truth_gaps"], row["h4_nav_goal_off"], row["meetings"] or []
     touch = [m for m in meet if m["touch_n"]]
