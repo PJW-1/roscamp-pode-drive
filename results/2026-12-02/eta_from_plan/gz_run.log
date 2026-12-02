@@ -1,0 +1,9 @@
+1_off {'replay_same': True, 'received_vs_truth_median_m': 0.020266874955948807, 'leg_left_samples': 687, 'record_samples': 631}
+2_on {'replay_same': True, 'received_vs_truth_median_m': 0.021777150676001847, 'leg_left_samples': 722, 'record_samples': 658}
+3_off {'replay_same': True, 'received_vs_truth_median_m': 0.021136719963974666, 'leg_left_samples': 695, 'record_samples': 631}
+4_on {'replay_same': True, 'received_vs_truth_median_m': 0.02288418044901153, 'leg_left_samples': 679, 'record_samples': 623}
+5_off {'replay_same': True, 'received_vs_truth_median_m': 0.020624332205358205, 'leg_left_samples': 712, 'record_samples': 647}
+6_on {'replay_same': True, 'received_vs_truth_median_m': 0.02138552847253431, 'leg_left_samples': 680, 'record_samples': 619}
+8_on {'replay_same': True, 'received_vs_truth_median_m': 0.018848420938703057, 'leg_left_samples': 564, 'record_samples': 510}
+10_on {'replay_same': True, 'received_vs_truth_median_m': 0.02100315737561204, 'leg_left_samples': 569, 'record_samples': 514}
+12_on {'replay_same': True, 'received_vs_truth_median_m': 0.02071158841652598, 'leg_left_samples': 595, 'record_samples': 538}
