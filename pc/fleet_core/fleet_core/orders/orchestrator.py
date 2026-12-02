@@ -1,9 +1,10 @@
 # ---- OrderOrchestrator: 주문판을 받아 로봇에 주문을 묶고 진행하는 자리 ----
 """주문 처리. 주문판 처리, 배정 응답, 채우기 · 출고 · 교환 step, 팔 보고(`on_arm_report`: 결과 ·
 진행 · 일시 중지 · 재시작 · 팔 고장 · 작업대 막힘), 조회(`order_of` · `robot_view`)가 채워져 있다.
-강제 출고(팔 고장 보류만. `on_force_ship`)와 치움(`on_robot_removed`)도 채워져 있다.
-복귀 · 격리(`on_robot_reinstated` · `on_robot_isolated`)는 2차 범위(설계 2절 "범위 밖")라 몸통이
-비어 있다.
+강제 출고(팔 고장 보류만. `on_force_ship`), 치움(`on_robot_removed`), 다시 투입
+(`on_robot_reinstated`)도 채워져 있다.
+격리(`on_robot_isolated`)와 Pode 장애(ROBOT_FAULT) 보류의 강제 출고는 2차 범위(설계 2절
+"범위 밖", 로드맵 #15)라 몸통이 비어 있다.
 서비스 정지(`run_mode == "PAUSE"`, 설계 4.8)에서는 이미 묶인 주문만 끝까지 진행하고
 새 일(작업대 호출 · 묶기 · 빈 바구니 받으러 가기)은 막는다(`service_paused`).
 흐름은 같은 폴더의 pseudocode.md에 있다.
@@ -430,7 +431,17 @@ class OrderOrchestrator:
             return False, FORCE_NOT_HELD
         del self._holds[order_id]
         rec.held = ""
-        if rec.stage == FILLING:
+        if rec.stage == FILLING and sum(rec.order.placed.values()) == 0:
+            # 담은 것이 없으면 접수됨으로 되돌린다. 진짜 브리지에는 HELD -> CANCELLED 전이가 없어
+            # CANCELED를 내면 DB가 HELD에 남는다(Q-03, 명세 5장). v2.4의 CANCELED에서 바꿈.
+            b = rec.order
+            self._out.append(ArmResetCmd(robot))
+            self._out.append(ReportTripCmd(b.order_id, "", TRIP_RECEIVED, {}, {}))
+            self._out.append(ReleaseCmd(robot))
+            rec.order = None
+            rec.stage = ""
+            self._match_calls()
+        elif rec.stage == FILLING:
             self._finish_fill(robot)
         else:
             self._out.append(ArmResetCmd(robot))
@@ -484,6 +495,15 @@ class OrderOrchestrator:
 
         낼 수 있는 출력: ArmResetCmd(forget=True).
         """
+        if robot not in self._robots:
+            return
+        # pseudocode 5장: 기록을 새로 만든다. bound는 이어 가야 치우기 전 묶음의 늦은 결과가
+        # 새 묶음과 헷갈리지 않는다.
+        old = self._robots[robot]
+        rec = _RobotRecord(basket=basket)
+        rec.bound = old.bound
+        self._robots[robot] = rec
+        self._out.append(ArmResetCmd(robot, forget=True))
 
     def on_robot_isolated(self, robot, reason) -> None:
         """교통 층이 로봇을 격리했을 때 불린다. reason은 격리 이유다.

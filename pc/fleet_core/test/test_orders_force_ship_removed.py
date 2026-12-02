@@ -53,16 +53,18 @@ def test_force_ship_on_an_arm_fault_hold_while_filling_ships_what_was_placed():
     assert ReportOrderCmd("T-1", "r1", PARTIAL, {"A": 1}, {"A": 1}, "") in o.take_output()
 
 
-def test_force_ship_with_nothing_placed_cancels_and_releases():
-    """담은 것이 없으면 CANCELED 보고 뒤 놓아 주는지 지킨다."""
+def test_force_ship_with_nothing_placed_returns_order_to_received_and_waits():
+    """담은 것이 없으면 ReportTrip(RECEIVED)로 되돌려 대기 주문으로 두고 최종 보고는 없는지 지킨다
+    (Q-03, 명세 5장. 진짜 브리지에는 HELD -> CANCELLED 전이가 없다)."""
     o = fault_while_filling()
     assert o.on_force_ship("T-1") == (True, "")
     out = o.take_output()
-    assert out[0] == ArmResetCmd("r1")
-    assert ReportOrderCmd("T-1", "r1", CANCELED, {}, {"A": 2},
-                          "nothing could be placed, missing {'A': 2}") in out
-    assert ReleaseCmd("r1") in out
+    assert out[:3] == [ArmResetCmd("r1"), ReportTripCmd("T-1", "", TRIP_RECEIVED, {}, {}),
+                       ReleaseCmd("r1")]
+    assert not any(isinstance(c, ReportOrderCmd) for c in out)
     assert o.order_of("r1") == ""
+    assert o._robots["r1"].stage == "" and o._holds == {}
+    assert "T-1" not in o._final
 
 
 def test_force_ship_on_a_swap_hold_resets_the_arm_and_swaps_again():
@@ -181,9 +183,46 @@ def test_removed_robot_late_fill_result_is_ignored():
 
 def test_late_outbound_dispatch_result_after_removal_is_ignored():
     """치움 뒤 늦게 온 출고 배차 결과가 출력을 내지 않는지 지킨다."""
-    o, _ = at_outbound()
+    # TRANSPORTING 동안(도착 결과 전) 실제 출고 goal id를 잡는다.
+    o = filling(A2)
+    o.on_arm_report(ArmFillResult("r1", True, {"A": 2}, ""))
+    o.take_output()
+    o.step("r1")
     goal = o._robots["r1"].outbound_goal
+    assert goal is not None
     o.on_robot_removed("r1")
     o.take_output()
-    o.on_dispatch_result(goal if goal is not None else 99, True, "r1")
+    o.on_dispatch_result(goal, True, "r1")
     assert [c for c in o.take_output() if not isinstance(c, (DispatchCmd,))] == []
+
+
+# ---- 다시 투입 (pseudocode 5장) ----
+def test_reinstate_with_none_basket_fetches_empty_basket_and_is_not_bindable():
+    """바구니 NONE으로 다시 넣으면 기록이 새로 만들어지고 ArmResetCmd(forget=True)가 나가며,
+    빈 바구니를 받기 전에는 대기 주문에 묶이지 않고 첫 step이 OUTBOUND로 보내는지 지킨다."""
+    o = make(("r1",))
+    o.on_robot_removed("r1")
+    o.take_output()
+    o.on_robot_reinstated("r1", "NONE")
+    assert o.take_output() == [ArmResetCmd("r1", forget=True)]
+    assert o._robots["r1"].basket == "NONE"
+    o.on_order_board("RUN", [A2])
+    o.take_output()
+    o.step("r1")
+    out = o.take_output()
+    disp = [c for c in out if isinstance(c, DispatchCmd)]
+    assert len(disp) == 1 and disp[0].robot_id == "r1" and disp[0].station_id == "OUTBOUND"
+    # 작업대 호출 결과가 와도 NONE 바구니라 묶이지 않는다.
+    assert o.order_of("r1") == ""
+
+
+def test_reinstate_with_empty_basket_is_bindable():
+    """바구니 EMPTY로 다시 넣으면 대기 주문에 묶이는지 지킨다."""
+    o = make(("r1",))
+    o.on_order_board("RUN", [A2])
+    call = [c for c in o.take_output() if isinstance(c, DispatchCmd)][0]
+    o.on_robot_removed("r1")
+    o.on_robot_reinstated("r1", "EMPTY")
+    assert ArmResetCmd("r1", forget=True) in o.take_output()
+    o.on_dispatch_result(call.goal_id, True, "r1")
+    assert o.order_of("r1") == "T-1"
