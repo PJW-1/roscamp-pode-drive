@@ -90,6 +90,7 @@ def _ship_short(conn: psycopg.Connection, trip_id: str, order_id: str, product_i
                 _ship_failed(conn, trip_id, order_id, product_id, placed, e, stamp)
                 return
             if attempt == _SHORT_TRIES:
+                log.warning("출고 재고 차감 재시도 한도 초과(재고 경합): %s 상품 %s", trip_id, product_id)
                 raise
     if short == 0:
         return  # 다시 읽어 보니 모자라지 않았음
