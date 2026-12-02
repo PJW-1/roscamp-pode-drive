@@ -38,6 +38,9 @@ def generate_launch_description():
         DeclareLaunchArgument("battery_topic", default_value="",
                               description="BatteryState 토픽(percentage 0~1). 비면 배터리를"
                                           " 모름(-1)으로 알린다. 시뮬은 시뮬 배터리를 준다"),
+        DeclareLaunchArgument("battery_type", default_value="BatteryState",
+                              description="battery_topic의 메시지 형. BatteryState(percentage"
+                                          " 0~1) 또는 Float32(퍼센트 0~100, 핑키 프로)"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -65,6 +68,8 @@ def generate_launch_description():
                     LaunchConfiguration("horizon_cap_mps"), value_type=float),
                 "battery_topic": ParameterValue(
                     LaunchConfiguration("battery_topic"), value_type=str),
+                "battery_type": ParameterValue(
+                    LaunchConfiguration("battery_type"), value_type=str),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),

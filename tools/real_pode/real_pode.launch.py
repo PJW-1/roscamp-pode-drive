@@ -18,13 +18,14 @@ from launch.actions import (
     SetLaunchConfiguration,
     Shutdown,
 )
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import (
     AnyLaunchDescriptionSource,
     PythonLaunchDescriptionSource,
 )
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import PushRosNamespace, SetRemap
+from launch_ros.actions import PushRosNamespace, SetParameter, SetRemap
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -35,12 +36,14 @@ PARAMS = HERE / "params"
 # nav2.launch.py에 넘기는 인자(이 launch의 같은 이름 인자, 아래 FIXED는 고정값)
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
-             "peer_obstacles", "peer_robots", "log_level", "use_composition")
+             "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
+             "follow_wall", "mppi_timed")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
-            "horizon_cap_mps", "battery_topic")
+            "horizon_cap_mps", "battery_topic", "battery_type")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
+FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
 
 
 def _fsm(context):
@@ -51,19 +54,25 @@ def _fsm(context):
     cap = horizon_cap(value("horizon_cap_mps"), value("params_file"))
     given = {name: FIXED.get(name) or LaunchConfiguration(name) for name in FSM_ARGS}
     given["horizon_cap_mps"] = cap
+    wall = value("follow_wall").strip().lower() == "true"
+    if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
+        given["through_controller_id"] = ""
     fsm = Path(get_package_share_directory("pode_fsm"))
     include = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(fsm / "launch" / "pode_fsm.launch.py")),
         launch_arguments=given.items())
     out = [LogInfo(msg=f"real_pode: pode_fsm horizon_cap_mps {cap}")]
+    scoped = []
     if value("dock_aside") == "true":
         # 서버 이름은 계약의 절대 이름(/<ns>/dock)이라 절대 이름으로 비킨다(시뮬과 같다)
         ns = value("namespace")
-        out += [LogInfo(msg=f"real_pode: dock_aside on, pode_fsm Dock -> /{ns}/dock_fsm"
-                            f" (PC dock stub must serve /{ns}/dock)"),
-                GroupAction([SetRemap(f"/{ns}/dock", f"/{ns}/dock_fsm"), include])]
-    else:
-        out.append(include)
+        out.append(LogInfo(msg=f"real_pode: dock_aside on, pode_fsm Dock -> /{ns}/dock_fsm"
+                               f" (PC dock stub must serve /{ns}/dock)"))
+        scoped.append(SetRemap(f"/{ns}/dock", f"/{ns}/dock_fsm"))
+    if wall:  # pode_fsm.launch.py에 인자가 없어 이 무리에서만 바꾼다
+        out.append(LogInfo(msg=f"real_pode: cleaner, pode_fsm controller_id {FOLLOW_WALL}"))
+        scoped.append(SetParameter("controller_id", FOLLOW_WALL))
+    out.append(GroupAction([*scoped, include]) if scoped else include)
     return out
 
 
@@ -81,8 +90,8 @@ def generate_launch_description():
         DeclareLaunchArgument("initial_yaw", default_value="1.5708"),
         # costmap 지도(2.5 cm)
         DeclareLaunchArgument("map", default_value=str(MAPS / "arena_v7_a.yaml")),
-        # 위치 추정은 실물 SLAM 지도
-        DeclareLaunchArgument("map_fine", default_value=str(MAPS / "arena_real_slam.yaml")),
+        # 위치 추정은 도면 1 cm 지도(시뮬과 같다). 옛 SLAM 지도는 map_fine:=.../arena_real_slam.yaml
+        DeclareLaunchArgument("map_fine", default_value=str(MAPS / "arena_v7_fine.yaml")),
         DeclareLaunchArgument("keepout_mask", default_value=str(MAPS / "arena_v7_keepout.yaml"),
                               description="비우면 keepout을 끈다"),
         DeclareLaunchArgument("params_file", default_value=str(PARAMS / "nav2_params.yaml"),
@@ -98,10 +107,23 @@ def generate_launch_description():
                               description="비면 params_file의 FollowPath 속도"),
         DeclareLaunchArgument("heartbeat_timeout_s", default_value="1.5",
                               description="0이면 관제 heartbeat가 끊겨도 서지 않는다"),
-        DeclareLaunchArgument("battery_topic", default_value="",
-                              description="BatteryState 토픽. 비면 배터리를 모름으로 알린다"),
+        # 핑키 프로 bringup의 battery_publisher가 /<ns>/battery/percent(Float32, 0~100)를 낸다
+        DeclareLaunchArgument("battery_topic", default_value="battery/percent",
+                              description="배터리 토픽(/<namespace> 안). 비면 배터리를 모름으로 알린다"),
+        DeclareLaunchArgument("battery_type", default_value="Float32",
+                              description="battery_topic의 메시지 형: Float32(퍼센트 0~100)"
+                                          " 또는 BatteryState(percentage 0~1)"),
         DeclareLaunchArgument("dock_aside", default_value="false",
                               description="true면 pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다"),
+        DeclareLaunchArgument("plan_keep", default_value="true",
+                              description="true(기본)면 길 유지 노드(pode_plan_keep)와 _goal_keep 행동 트리를 쓴다"),
+        DeclareLaunchArgument("follow_wall", default_value="false",
+                              description="true면 청소 로봇: Nav2에 FollowWall을 더하고 pode_fsm의"
+                                          " 앞 경로를 모두 그것으로(pode_follow_wall이 깔려 있어야)"),
+        DeclareLaunchArgument("mppi_timed", default_value="false",
+                              description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
+                                          " TimingShim)로(nav2_mppi_controller와"
+                                          " pode_timing_shim이 깔려 있어야)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([
@@ -121,6 +143,8 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),
             launch_arguments=nav2_given.items()),
+        LogInfo(msg="real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)",
+                condition=IfCondition(arg("mppi_timed"))),
         # ---- pode_fsm ----
         OpaqueFunction(function=_fsm),
         # ---- 하나라도 끝나면 모두 내린다 ----

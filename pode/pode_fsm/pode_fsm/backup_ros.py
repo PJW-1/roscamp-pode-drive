@@ -20,8 +20,9 @@ class BackUpRunner(GoalRunner):
 
     _label = "backup"
 
-    def __init__(self, node, action_name: str, on_result: OnResult, callback_group=None):
-        super().__init__(node, BackUpAction, action_name, callback_group)
+    def __init__(self, node, action_name: str, on_result: OnResult, callback_group=None,
+                 client_node=None):
+        super().__init__(node, BackUpAction, action_name, callback_group, client_node)
         self._on_result = on_result
         self._travelled: dict[int, float] = {}
         self._lost_seqs: set[int] = set()

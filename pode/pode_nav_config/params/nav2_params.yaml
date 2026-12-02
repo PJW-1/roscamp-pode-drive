@@ -218,6 +218,95 @@ controller_server:
 
     # FollowPathGoal(넓은 구역 Nav2 goal 컨트롤러)의 값은 avoidance.yaml의 follow_path_goal에 있다. 이름만 여기서 고정한다.
 
+    # Nav2 goal용 MPPI(RPP와 비교용). 시뮬에서만 controller_plugins에 더해지고 실물 목록에는 없다.
+    # bt의 ControllerSelector에 이 이름을 보내면 마당 Nav2 goal만 이것으로 간다. 속도와 가속 한계는 Gazebo와 Isaac에 맞췄다.
+    FollowPathMPPI:
+      # 제자리 회전은 RotationShim이 맡고 나머지는 MPPI가 한다(MPPI만으로는 큰 방향 오차에서 거의 돌지 못한다)
+      plugin: "nav2_rotation_shim_controller::RotationShimController"
+      primary_controller: "nav2_mppi_controller::MPPIController"
+      angular_dist_threshold: 0.25  # 경로 방향과 이만큼(rad) 넘게 틀어지면 먼저 제자리에서 돈다
+      forward_sampling_distance: 0.15  # 경로 방향을 재는 앞 점 거리 (m)
+      rotate_to_heading_angular_vel: 1.0
+      max_angular_accel: 2.0
+      simulate_ahead_time: 1.0  # 돌 때 이만큼 앞까지 충돌 검사
+      rotate_to_goal_heading: true  # goal에서 마지막 방향 맞추기도 제자리 회전으로
+      time_steps: 83  # 4.15초 앞(0.12 m/s에서 약 0.5 m)
+      model_dt: 0.05  # controller_frequency 20 Hz와 같게
+      batch_size: 1000  # 실물 Pi4 CPU를 생각해 기본의 반
+      iteration_count: 1
+      temperature: 0.3
+      gamma: 0.015
+      motion_model: "DiffDrive"
+      # vx_std 0.2: 작으면 평균 명령이 속도를 늦게 따라간다
+      vx_std: 0.2
+      wz_std: 0.4
+      vx_max: 0.12  # nav_speed.yaml
+      vx_min: -0.05  # Isaac v_min(실물 후진 0.05 m/s)
+      wz_max: 1.0  # Gazebo DiffDrive, Isaac w_max, FollowPathGoal rotate_to_heading_angular_vel
+      ax_max: 2.0  # Gazebo DiffDrive max_acceleration, Isaac acc_v
+      ax_min: -2.0
+      az_max: 2.0  # Gazebo DiffDrive, Isaac acc_w
+      prune_distance: 1.0
+      transform_tolerance: 0.2
+      enforce_path_inversion: false
+      regenerate_noises: false
+      retry_attempt_limit: 1
+      visualize: false
+      critics: ["ConstraintCritic", "CostCritic", "GoalCritic", "GoalAngleCritic",
+                "PathAlignCritic", "PathFollowCritic", "PathAngleCritic", "PreferForwardCritic"]
+      ConstraintCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+      # 비용 무게를 낮춘다: 기본값에서는 통로 안쪽 띠의 비용 때문에 경로를 못 따르고 앞뒤로 흔들렸다.
+      CostCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 1.0
+        critical_cost: 300.0
+        consider_footprint: true  # 다각형 발자국(local_costmap)으로 본다
+        collision_cost: 1000000.0
+        near_goal_distance: 0.3
+        trajectory_point_step: 2
+      GoalCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.5
+      GoalAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.0
+        threshold_to_consider: 0.25
+      PathAlignCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 14.0
+        max_path_occupancy_ratio: 0.05
+        trajectory_point_step: 4
+        threshold_to_consider: 0.25
+        offset_from_furthest: 20
+        use_path_orientations: false
+      PathFollowCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        offset_from_furthest: 5
+        threshold_to_consider: 0.5
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 2.0
+        offset_from_furthest: 4
+        threshold_to_consider: 0.25
+        max_angle_to_furthest: 1.0
+        mode: 0
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.25
+
 local_costmap:
   local_costmap:
     ros__parameters:
@@ -306,7 +395,8 @@ planner_server:
     planner_plugins: ["GridBased"]
     GridBased:
       plugin: "nav2_navfn_planner::NavfnPlanner"
-      tolerance: 0.5
+      # 막힌 goal의 대체점은 x·y 각 0.05 안(대각선 0.071 m)에서만 고른다. 넓히면 진열대 건너편 점도 잡힌다
+      tolerance: 0.05
       use_astar: false
       allow_unknown: true
 

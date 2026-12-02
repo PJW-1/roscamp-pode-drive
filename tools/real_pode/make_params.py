@@ -15,11 +15,11 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-MAX_SPEED = 0.25  # 속도 상한
 NAV2_NAME = "nav2_params.yaml"
 AVOID_NAME = "avoidance.yaml"
 NAV2_REL = Path("pode") / "pode_nav_config" / "params" / NAV2_NAME
 AVOID_REL = Path("pode") / "pode_avoidance" / "params" / AVOID_NAME
+SPEED_REL = Path("pode") / "pode_nav_config" / "params" / "nav_speed.yaml"
 # 저장소 안(PC)과 로봇(~/nav2fleet_ws/src, deploy.sh가 놓는 곳) 순서로 찾는다
 SOURCE_ROOTS = (HERE.parents[1], Path.home() / "nav2fleet_ws" / "src")
 NAV2_TARGETS = (("controller_server", "ros__parameters", "FollowPath", "desired_linear_vel"),
@@ -29,6 +29,23 @@ COLLISION_TARGETS = tuple(("controller_server", "ros__parameters", name, "use_co
                           for name in ("FollowPath", "FollowPathThrough", "FollowPathReverse"))
 AVOID_TARGETS = (("follow_path_goal", "desired_linear_vel"),)
 FORWARD = ("FollowPath", "FollowPathThrough")
+
+
+def find_source(rel: Path, given=None) -> Path:
+    if given:
+        return Path(given)
+    for root in SOURCE_ROOTS:
+        if (root / rel).is_file():
+            return root / rel
+    raise FileNotFoundError(f"{rel} not found under {', '.join(map(str, SOURCE_ROOTS))}")
+
+
+def repo_speed(path=None) -> float:
+    text = find_source(SPEED_REL, path).read_text(encoding="utf-8")
+    return float(yaml.safe_load(text)["nav_speed_mps"])
+
+
+MAX_SPEED = repo_speed()
 
 
 # ---- 속도 확인 ----
@@ -54,7 +71,7 @@ def _text(value: float) -> str:
 def replace_values(text: str, targets, value, note=None) -> str:
     """targets 경로의 스칼라 값 줄만 바꾼다. 경로마다 정확히 한 번 바뀌어야 한다."""
     if note is None:
-        note = f"make_params.py --speed (상한 {MAX_SPEED})"
+        note = f"make_params.py --speed (저장소 {MAX_SPEED})"
     shown = _text(value) if isinstance(value, float) else str(value).lower()
     lines = text.splitlines(keepends=True)
     stack = []  # (들여쓰기, 키)
@@ -100,15 +117,6 @@ def _converted(src: Path, targets, value: float, collision=(), collision_on=Fals
     if yaml.safe_load(out) != want:
         raise RuntimeError(f"{src}: the copy differs from the source beyond the changed values")
     return out
-
-
-def find_source(rel: Path, given=None) -> Path:
-    if given:
-        return Path(given)
-    for root in SOURCE_ROOTS:
-        if (root / rel).is_file():
-            return root / rel
-    raise FileNotFoundError(f"{rel} not found under {', '.join(map(str, SOURCE_ROOTS))}")
 
 
 def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check=False) -> tuple:
