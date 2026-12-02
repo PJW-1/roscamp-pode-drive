@@ -826,16 +826,21 @@ class Cleaning:
     # ---- 비키기(4-6): 만나면 줄을 거두고 진행점을 남긴 뒤 띠 밖으로 비킨다 ----
     def _clean_watch_meeting(self, m, job, now: float) -> bool:
         """만나서 비키기를 했거나 비키는 중이면 True."""
-        if job.stage not in (LINES, BACK, EDGE) or job.homing:
+        if job.stage not in (LINES, BACK, EDGE):
             return False
-        if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
-            changed = self._yield_end_in_the_way(job)
-            if changed is None:
-                return True
+        going_out = (job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK)
+                     and job.goal_id is not None)
+        changed = self._yield_end_in_the_way(job) if going_out else None
+        if changed is not None:
+            # 집으로 가는 중에 보낸 비키기 다리도 거둔다. 그 뒤는 집으로 가기 쪽이 다시 정한다
             end = job.leg.points[-1]
             self._clean_cancel(m, job)
             self._event("INFO", "CLEAN_YIELD", f"gives up the way to ({end[0]:.3f}, {end[1]:.3f}) "
                         f"for {changed.name}: its way changed, that point is in it", m.name)
+        if job.homing:
+            return False
+        if going_out and changed is None:
+            return True
         other, why = self._clean_meeting(m, job)
         if other is None:
             # 비켜 준 로봇의 남은 길에서 벗어났을 때만 만남 시계를 지운다(선 채 만남과 같은 기준)
@@ -871,6 +876,7 @@ class Cleaning:
                                            other.name)
             # 비킨 길에서는 벗어났고 바뀐 길에서 다시 만났다: 집으로 가지 않고 시계를 새로 잰다
             job.yield_since, why = now, f"{why}, its way changed"
+            job.yield_way = (other.name, tuple(self._clean_band(other, full=True) or ()))
         if tucked:
             return True
         clear = self._clear_of(m, other)
@@ -1048,6 +1054,7 @@ class Cleaning:
         self._event("INFO", "CLEAN_YIELD", f"for {other.name} to ({end[0]:.3f}, {end[1]:.3f}) "
                     f"on the way home: {why}", m.name)
         self._clean_send(m, job, leg)
+        job.away_from = other.name
         return True
 
     def _clear_of(self, m, other) -> bool:

@@ -1,6 +1,6 @@
 """pode1의 Q2 다리에서 keeper가 길을 바꾸거나 붙잡은 판단마다, 그때 로봇들의 참 자세와 막힌 칸까지의 거리를 적는다.
 
-쓰는 법: python3 keeper_changes.py <판 폴더 루트>   (ROS를 source하고 PYTHONPATH=pc/fleet_core)
+쓰는 법: python3 keeper_changes.py <판 폴더 루트> [결과 폴더=이 폴더]   (ROS를 source하고 PYTHONPATH=pc/fleet_core)
 판마다 한 줄씩: 시뮬 시각(Q2 주문 뒤 s), keeper 로그, 새 길 · 붙잡은 길 길이, 막힌 칸, 그 칸에서 청소 로봇 · pode2의
 발자국(참 자세)까지의 거리, 그때 청소 로봇 · pode1의 참 자리. flip/keeper_changes.md와 .json을 쓴다.
 """
@@ -67,11 +67,11 @@ def one(run):
     return {"run": run.name, "order_t": sent["t"], "arrive_after_s": round(done - sent["t"], 1), "rows": rows}
 
 
-def main(root):
+def main(root, out_dir=HERE):
     runs = sorted((p for p in root.iterdir() if p.is_dir() and (p / "fleet_record.jsonl").exists()),
                   key=lambda p: int(p.name.split("_")[0]))
     out = [one(run) for run in runs]
-    (HERE / "keeper_changes.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out_dir / "keeper_changes.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     text = ["| 판 | 주문 뒤 s | keeper | 새 길 m | 붙잡은(남은) 길 m | 이유 | 막힌 칸 | 칸 → 청소 발자국 m | 칸 → pode2 발자국 m "
             "| 청소 참 자리 | pode1 참 자리 |", "|" + "---|" * 11]
     for o in out:
@@ -82,9 +82,9 @@ def main(root):
                         f"| {r.get('cell_to_pode2_m', '')} | ({r['pode3'][0]}, {r['pode3'][1]}) "
                         f"| ({r['pode1'][0]}, {r['pode1'][1]}) |")
         text.append(f"| {o['run']} | {o['arrive_after_s']} | Q2 도착 | | | | | | | | |")
-    (HERE / "keeper_changes.md").write_text("\n".join(text) + "\n", encoding="utf-8")
+    (out_dir / "keeper_changes.md").write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), *(Path(a) for a in sys.argv[2:3]))

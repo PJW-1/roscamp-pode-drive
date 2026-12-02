@@ -1,6 +1,6 @@
 """pode1의 Q2 다리에서 bag의 plan_kept(keeper가 낸 길)가 어느 통로로 가는지 차례로 적고, keeper 로그의 바뀜 횟수와 견준다.
 
-쓰는 법: python3 kept_aisle.py <판 폴더 루트>   (ROS를 source)
+쓰는 법: python3 kept_aisle.py <판 폴더 루트> [결과 폴더=이 폴더]   (ROS를 source)
 길이 x 0.85~1.35 구간에서 y 평균이 0.40보다 크면 가운데 통로(M), 작으면 남쪽 통로(S)다. 그 구간을 지나지 않으면 '-'.
 """
 import json
@@ -13,7 +13,8 @@ from rclpy.serialization import deserialize_message
 
 HERE = Path(__file__).resolve().parent
 root = Path(sys.argv[1])
-logged = {o["run"]: o for o in json.loads((HERE / "keeper_changes.json").read_text(encoding="utf-8"))}
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE
+logged = {o["run"]: o for o in json.loads((OUT / "keeper_changes.json").read_text(encoding="utf-8"))}
 out = []
 for name, o in sorted(logged.items(), key=lambda kv: int(kv[0].split("_")[0])):
     reader = rosbag2_py.SequentialReader()
@@ -36,4 +37,4 @@ for name, o in sorted(logged.items(), key=lambda kv: int(kv[0].split("_")[0])):
     log = sum(r["what"] == "changed" for r in o["rows"])
     out.append({"run": name, "aisles": seq, "bag_flips": flips, "logged_changes": log})
     print(name, seq, "bag", flips, "log", log)
-(HERE / "kept_aisle.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+(OUT / "kept_aisle.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

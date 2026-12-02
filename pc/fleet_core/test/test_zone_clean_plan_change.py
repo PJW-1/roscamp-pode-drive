@@ -174,3 +174,59 @@ def test_without_the_real_path_meeting_again_after_the_wait_goes_home_as_before(
     w.state[CLEANER_NAME] = "IDLE"
     w.step()
     assert w.events("CLEAN_HOME") and w.job.homing
+
+
+def test_giving_up_inside_the_new_way_sends_a_new_yield_leg_at_once():
+    # 거둔 자리가 새 띠 안이면 같은 tick에 새 띠 밖으로 다시 비킨다
+    w = _meeting((1.30, 0.20), SOUTH, clean_tuck_rows=0)
+    leg, goal_id = _on_the_way_out(w)
+    w.pos[CLEANER_NAME] = (1.137, 0.42)
+    w.t.on_move_plan("pode1", ORDER_ID, SEQ, MIDDLE)
+    c, pode1 = _robots(w)
+    w.step()
+    assert not w.t._clear_of(c, pode1)
+    assert _cancels(w, goal_id) and not w.events("CLEAN_HOME")
+    again = w.moves()[-1]
+    assert again.goal_id != goal_id and w.job.goal_id == again.goal_id
+    assert _path_gap(w.job.leg.points[-1], MIDDLE) > _reach(w) - 1e-9
+
+
+def test_a_yield_leg_on_the_way_home_is_given_up_too():
+    from fleet_core.traffic.zone.cleaning import BACK
+    w = _meeting((1.30, 0.20), SOUTH)
+    t, job = w.t, w.job
+    c, pode1 = _robots(w)
+    job.homing, job.stage = True, BACK
+    assert t._clean_yield_home_now(c, job, pode1, "waits on pode1's way to W")
+    w.out += t.take_output()
+    goal_id, end = job.goal_id, job.leg.points[-1]
+    assert _path_gap(end, MIDDLE) < t._band_reach()
+    w.state[CLEANER_NAME] = "MOVING"
+    w.step()
+    assert not _cancels(w, goal_id)
+    w.pos[CLEANER_NAME] = (1.16, 0.29)
+    t.on_move_plan("pode1", ORDER_ID, SEQ, MIDDLE)
+    w.step()
+    assert _cancels(w, goal_id) and job.homing
+
+
+def test_tucked_in_the_changed_way_the_clock_starts_again_only_once():
+    w, move = _met_again_on_the_south_way()
+    t, job = w.t, w.job
+    tuck = w.moves()[-1]
+    assert tuck.target_id == "clean_tuck"
+    w.pos[CLEANER_NAME] = (tuck.x, tuck.y)
+    w.finish(tuck.goal_id)
+    w.step()
+    c, pode1 = _robots(w)
+    assert t._tucked(c, job) and not w.events("CLEAN_HOME")
+    # 마지막으로 정한 띠가 M이었던 것처럼: 붙어 선 자리는 M의 띠 밖이고 지금 띠(S) 안이다
+    job.yield_way = ("pode1", tuple(MIDDLE))
+    w.now = job.yield_since + w.params.clean_tuck_wait_s
+    w.step()
+    assert not w.events("CLEAN_HOME") and job.yield_since == w.now
+    # 그 뒤로 같은 띠에서 다시 clean_tuck_wait_s를 기다리면 집으로 간다
+    w.now += w.params.clean_tuck_wait_s
+    w.step()
+    home = w.events("CLEAN_HOME")
+    assert home and "still meets it" in home[0].detail
