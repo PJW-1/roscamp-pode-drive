@@ -1,0 +1,175 @@
+# ---- 관리 명령 보내기: DB outbox(admin_action SENT)를 읽어 fleet에 같은 request_id로 부름 (설계 4.2 · 4.3) ----
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from fleet_interfaces import srv
+from psycopg_pool import ConnectionPool
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.node import Node
+
+from service_bridge.core.admin_commands import (
+    COMMANDS,
+    DETAIL_NO_ANSWER,
+    DETAIL_RESTART,
+    SEND_WINDOW_SEC,
+    SendItem,
+    pending_sends,
+    record_not_sent,
+    record_reply,
+    record_unconfirmed,
+)
+from service_bridge.core.dispatch import retry_delay
+from service_bridge.ros import convert
+
+TICK_SEC = 1.0           # 가드 조건을 못 받은 경우를 위한 확인 주기
+REPLY_TIMEOUT_SEC = 2.0  # IR-40: 응답 한도
+MAX_TRIES = 5            # IR-40: 한 명령당 보내는 횟수
+MAX_IN_FLIGHT = 4        # 동시에 답을 기다리는 요청 수 (실행기 스레드 · 풀 크기와 맞춤)
+DB_TIMEOUT_SEC = 0.2     # 풀에서 연결을 기다리는 한도
+
+
+@dataclass
+class _Row:
+    item: SendItem
+    inherited: bool        # 켜진 뒤 첫 성공한 읽기에서 본 행(앞 프로세스가 보냈을 수 있음)
+    tries: int = 0
+    due: float = 0.0       # 이 시각(monotonic) 전에는 새로 보내지 않음
+    future: Any = None
+    client: Any = None
+    sent_at: float = field(default=0.0)
+
+
+class CommandSender:
+    """상태(_rows)는 _tick(한 콜백 그룹) 안에서만 바꾼다. done 콜백은 가드 조건만 울린다."""
+
+    def __init__(self, node: Node, pool: ConnectionPool, contract,
+                 window_s: float = SEND_WINDOW_SEC):
+        self._node = node
+        self._pool = pool
+        self._contract = contract
+        self._window_s = window_s
+        self._group = MutuallyExclusiveCallbackGroup()
+        self._clients: dict[str, Any] = {}
+        self._timer = None
+        self._guard = None
+        self._rows: dict[str, _Row] = {}
+        self._read_ok = False  # 첫 읽기가 성공했는가
+
+    def start(self) -> None:
+        """명령마다 클라이언트 하나. 켜질 때 남은 행도 이어서 보내도록 첫 확인을 바로 시킨다."""
+        for name, spec in COMMANDS.items():
+            self._clients[name] = self._node.create_client(
+                getattr(srv, spec.srv), self._contract.name(name), callback_group=self._group)
+        self._guard = self._node.create_guard_condition(self._tick, callback_group=self._group)
+        self._timer = self._node.create_timer(TICK_SEC, self._tick, callback_group=self._group)
+        self._guard.trigger()
+
+    def wake(self) -> None:
+        """어느 스레드에서 불러도 됨."""
+        if self._guard is not None:
+            self._guard.trigger()
+
+    # ---- 한 번 확인 ----
+    def _tick(self) -> None:
+        try:
+            self._collect_replies()
+            items = self._read()
+            if items is None:
+                return
+            self._finish_rows(items)
+            self._send(items)
+        except Exception as e:  # 실행기를 멈추지 않는다. 다음 확인에 다시
+            self._node.get_logger().warning(f"관리 명령 보내기 확인 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+
+    def _collect_replies(self) -> None:
+        now = time.monotonic()
+        for request_id, row in list(self._rows.items()):
+            if row.future is None:
+                continue
+            if row.future.done():  # 응답이 먼저. 시간 초과 판정보다 앞
+                self._handle_reply(request_id, row)
+            elif now - row.sent_at > REPLY_TIMEOUT_SEC:
+                row.client.remove_pending_request(row.future)
+                row.future = None
+                row.due = now + retry_delay(0)
+
+    def _handle_reply(self, request_id: str, row: _Row) -> None:
+        future = row.future
+        row.future = None
+        try:
+            resp = future.result()
+            with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                record_reply(conn, request_id, resp.accepted, resp.reason, resp.detail)
+            del self._rows[request_id]  # DB에 적은 뒤에야 뺀다
+        except Exception as e:
+            # 같은 request_id로 다시 보내도 fleet이 같은 답을 주므로 안전하다
+            self._node.get_logger().warning(f"관리 명령 응답 처리 실패 {request_id}: {e!r}",
+                                            throttle_duration_sec=5.0)
+            row.due = time.monotonic() + retry_delay(0)
+
+    def _read(self) -> list[SendItem] | None:
+        try:
+            with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                items = pending_sends(conn, self._window_s)
+        except Exception as e:
+            self._node.get_logger().warning(f"관리 명령 읽기 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+            return None
+        listed = {i.request_id for i in items}
+        for item in items:
+            row = self._rows.get(item.request_id)
+            if row is None:
+                self._rows[item.request_id] = _Row(item, inherited=not self._read_ok)
+            else:
+                row.item = item
+        self._read_ok = True
+        for request_id in [r for r, row in self._rows.items()
+                           if r not in listed and row.future is None]:
+            del self._rows[request_id]  # ⑥ 등으로 끝남
+        return items
+
+    def _finish_rows(self, items: list[SendItem]) -> None:
+        """기다리는 요청이 없는 행 중 더 보내지 않을 것을 마무리한다 ④ ⑤ ⑦."""
+        for item in items:
+            row = self._rows.get(item.request_id)
+            if row is None or row.future is not None:
+                continue
+            if row.tries >= MAX_TRIES or (item.expired and row.tries > 0):
+                write, args = record_unconfirmed, (DETAIL_NO_ANSWER,)
+            elif item.expired and not row.inherited:
+                write, args = record_not_sent, ()
+            elif item.expired:
+                write, args = record_unconfirmed, (DETAIL_RESTART,)
+            else:
+                continue
+            try:
+                with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                    write(conn, item.request_id, *args)
+                del self._rows[item.request_id]
+            except Exception as e:
+                self._node.get_logger().warning(
+                    f"관리 명령 마무리 실패 {item.request_id}: {e!r}", throttle_duration_sec=5.0)
+
+    def _send(self, items: list[SendItem]) -> None:
+        now = time.monotonic()
+        in_flight = sum(1 for r in self._rows.values() if r.future is not None)
+        for item in items:  # created_at 순
+            row = self._rows.get(item.request_id)
+            if row is None or row.future is not None or now < row.due:
+                continue
+            if in_flight >= MAX_IN_FLIGHT:
+                break
+            client = self._clients[item.command]
+            if not client.service_is_ready():
+                continue  # 세지 않는다
+            row.tries += 1
+            row.client = client
+            row.sent_at = now
+            row.future = client.call_async(
+                convert.command_request(COMMANDS[item.command].srv, item.request_id, item.target))
+            row.future.add_done_callback(lambda _f: self._guard.trigger())
+            in_flight += 1

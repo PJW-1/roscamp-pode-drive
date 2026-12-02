@@ -18,10 +18,12 @@ from rclpy.parameter import Parameter
 
 from service_bridge.core.board_trips import list_board_trips
 from service_bridge.core.central_watch import VIEW_LOST, CentralWatch, record_central_restart
+from service_bridge.core.admin_commands import SEND_WINDOW_SEC
 from service_bridge.core.commands import apply_command
 from service_bridge.core.hello import apply_hello
 from service_bridge.core.reports import apply_report
 from service_bridge.ros import convert
+from service_bridge.ros.command_sender import CommandSender
 from service_bridge.ros.dispatcher import Dispatcher
 
 MODES = (SystemMode.MODE_NORMAL, SystemMode.MODE_TEST)
@@ -37,8 +39,10 @@ CENTRAL_DB_TIMEOUT_SEC = 1.0  # 재시작 기록 한 번: 드문 일이라 넘�
 class BridgeNode(Node):
     def __init__(self, pool: ConnectionPool,
                  on_robots: Callable[[list[dict]], None] | None = None,
-                 on_central: Callable[[str], None] | None = None, **kwargs):
-        """on_central: 보이는 central 상태(CONNECTING · SYNCING · RUNNING · LOST)가 바뀔 때 부름."""
+                 on_central: Callable[[str], None] | None = None,
+                 command_window_s: float = SEND_WINDOW_SEC, **kwargs):
+        """on_central: 보이는 central 상태(CONNECTING · SYNCING · RUNNING · LOST)가 바뀔 때 부름.
+        command_window_s: 관리 명령을 보내 보는 창(초). 시험이 줄여 쓴다."""
         super().__init__("service_bridge", **kwargs)
         self._pool = pool
         self._on_robots = on_robots
@@ -46,6 +50,8 @@ class BridgeNode(Node):
         self._central = CentralWatch()
         self._central_view = VIEW_LOST  # 마지막으로 알린 값 (_central_group 안에서만 바꿈)
         self._dispatcher: Dispatcher | None = None
+        self._command_sender: CommandSender | None = None
+        self._command_window_s = command_window_s
         self._mode = self._read_mode()
         self._contract = load_contract(
             get_package_share_directory("fleet_interfaces") + "/contract.yaml")
@@ -129,10 +135,14 @@ class BridgeNode(Node):
             self, self._pool, self._contract,
             can_dispatch=lambda: self._central.can_dispatch(time.monotonic()))
         self._dispatcher.start()
+        # 6. 관리 명령 보내기: 켜질 때 창 안의 남은 행은 같은 request_id로 이어 보내고 창이 지난 행은 ⑦로 마무리
+        self._command_sender = CommandSender(
+            self, self._pool, self._contract, self._command_window_s)
+        self._command_sender.start()
         self._probe_timer.cancel()
         self.destroy_timer(self._probe_timer)
         self._probe_timer = None
-        self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · list_board_trips 서버 열림")
+        self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · list_board_trips 서버 열림, 운반 건 넘기기 · 관리 명령 보내기 시작")
 
     @property
     def mode(self) -> str:
@@ -142,6 +152,11 @@ class BridgeNode(Node):
         """웹 스레드에서 불러도 됨. 아직 켜지는 중이면 start()가 남은 줄을 보낸다."""
         if self._dispatcher is not None:
             self._dispatcher.wake()
+
+    def wake_commands(self) -> None:
+        """웹 스레드에서 불러도 됨. 아직 켜지는 중이면 start()가 첫 확인에서 읽는다."""
+        if self._command_sender is not None:
+            self._command_sender.wake()
 
     def _on_robots_msg(self, msg: RobotStatusArray) -> None:
         if self._on_robots is None:
