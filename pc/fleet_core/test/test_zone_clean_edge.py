@@ -311,11 +311,12 @@ def test_stopped_at_the_join_point_needs_no_back_off():
 
 # ---- 가장자리 다리가 벽 쪽(선 위)에서 성공으로 끝나면 끝 재연결 점까지 짧게 앞으로 마친다 ----
 def _short_of_the_corner(w, back_m):
-    """다리 0을 보내고, 가장자리 선 끝 모퉁이(pts[-2]) back_m 앞에서 성공으로 끝낸다."""
+    """다리 0을 보내고, 가장자리 선 끝 모퉁이 back_m 앞에서 성공으로 끝낸다. pts는 출구 꼬리 앞까지의 다리."""
     job = _lines_done(w)
     w.step()
     cmd = w.moves()[-1]
-    pts = w.t._clean_plan.edges[0]
+    plan = w.t._clean_plan
+    pts = plan.edges[0][:len(plan.edges[0]) - len(plan.exits[0])]
     a, b = pts[-3], pts[-2]
     t = 1 - back_m / math.dist(a, b)
     stop = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
@@ -338,8 +339,9 @@ def test_an_edge_leg_that_ends_on_the_wall_side_finishes_forward_to_the_join_poi
     assert end.goal_id != cmd.goal_id and end.mode == "follow_path"
     assert job.leg.kind == EDGE and job.leg.line == 0
     path = [p[:2] for p in end.path]
-    assert len(path) == 3
-    assert all(math.dist(p, q) < 1e-9 for p, q in zip(path, [stop, pts[-2], pts[-1]], strict=True))
+    want = [stop, pts[-2], pts[-1], *w.t._clean_plan.exits[0]]
+    assert len(path) == len(want)
+    assert all(math.dist(p, q) < 1e-9 for p, q in zip(path, want, strict=True))
     _drive(w, end)
     assert 0 in job.edge_done and job.edge_trail is None
     assert len([e for e in w.events("CLEAN_EDGE_LEG_DONE") if e.detail.startswith("edge 0")]) == 1
@@ -386,7 +388,7 @@ def test_the_v7_edge_2_back_offs_of_the_gazebo_runs_clear_the_south_corner():
     남쪽 벽 꼭짓점은 벽에서 원 검사 거리 이상 떨어지고, 쓸기 검사를 지난다."""
     w = _world()
     plan = w.t._clean_plan
-    trail = plan.edges[2]
+    trail = plan.edges[2][:len(plan.edges[2]) - len(plan.exits[2])]  # 출구 꼬리 앞까지
     reach = plan.grid.solid_reach
     for here in ((1.8903, 0.2519), (1.8933, 0.2571), (1.8979, 0.2550), (1.8950, 0.2374),
                  (1.8985, 0.2472), (1.8990, 0.2533)):
