@@ -75,3 +75,14 @@ def test_wake_returns_promptly():
     t0 = time.monotonic()
     b.wait(5.0, 1)
     assert time.monotonic() - t0 < 2.0
+
+
+def test_wake_before_wait_is_not_lost_and_is_one_shot():
+    b = RowBuffer()
+    b.wake()
+    t0 = time.monotonic()
+    b.wait(5.0, 1)
+    assert time.monotonic() - t0 < 1.0
+    t0 = time.monotonic()
+    b.wait(0.15, 1)
+    assert time.monotonic() - t0 >= 0.12
