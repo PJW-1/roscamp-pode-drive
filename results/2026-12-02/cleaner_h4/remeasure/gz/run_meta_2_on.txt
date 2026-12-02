@@ -1,0 +1,4 @@
+[2_on] start 2026-12-02T21:13:29+09:00 full
+fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True
+[2_on] stop: ships 8, laps 1
+[2_on] launch exit 1 after 351s 2026-12-02T21:19:20+09:00
