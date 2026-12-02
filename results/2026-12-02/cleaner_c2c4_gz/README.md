@@ -1,0 +1,27 @@
+# cleaner c2c4 Gazebo 판정 배치 (12-02 준비, 아직 안 돌렸다)
+
+코드는 `/home/ane/ros2camp/wt/fw-c2c4`(feat/cleaner-follow-wall-c2c4-2026-12-02)의 최종본을 쓴다.
+
+## 파일
+- `build.sh`: 위 작업 폴더를 `~/gg_build/fw-c2c4`에 빌드(`nice -n 5`, `fleet_gz_sim`까지, learning 제외). 로그 `~/gg_build/fw-c2c4/build.log`.
+- `run_all.sh [번호...]`: 인자 없으면 12판 전부. 판정 10판 `1_on 2_off 3_off 4_on 5_on 6_off 7_off 8_on 9_on 10_off`, 기준 2판 `11_ref_box 12_ref_person`(FollowWall 켬, 판정 아님). 도메인 77, headless.
+  시작 때 `~/ros2camp/.heavy_run.lock`(디렉터리)을 잡고, 이미 있으면 주인(`owner`)을 보이고 1로 끝난다. `gz sim`이 돌고 있어도 풀고 1로 끝난다. 끝나면 잠금을 풀고 `~/gz_runs/fw_c2c4.done`을 남긴다.
+- `ref_mover.py`: 기준 판에서 상자(box)·사람(person) 장애물을 Gazebo에 두고 옮긴다. 기록 `<판>/ref_mover.jsonl`. `--dry-run`으로 계획만 본다.
+- `analysis.sh`: 배치 뒤 분석(analyze, spin_check, cause, ref_check). 결과는 이 폴더에 쓴다.
+- `ref_check.py`: 기준 판의 CLEAN 사건 순서, 몸과 장애물 최소 틈, 바깥 벽 최소 틈.
+
+## 시작 ("Gazebo 시작")
+```bash
+bash /home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a5fe42ada522c3521/results/2026-12-02/cleaner_c2c4_gz/build.sh
+setsid bash <같은 폴더>/run_all.sh > ~/gz_runs/fw_c2c4_batch.log 2>&1 &
+# 일부만: run_all.sh 1 2
+```
+(커밋을 합친 뒤에는 그 경로의 `results/2026-12-02/cleaner_c2c4_gz/`를 쓴다.)
+
+## 시간과 결과 위치
+12판 x 약 7분, 합쳐 약 1시간 반. 판 폴더 `~/gz_runs/fw_c2c4/<번호>_<이름>/`(bag, launch.log, fleet_record.jsonl, mem.txt, run_meta.txt).
+끝났는지는 `~/gz_runs/fw_c2c4.done` 파일로 안다.
+
+## 안전하게 멈추기
+지금 도는 판만: `kill -INT -- -<launch의 pgid>`(`ps -eo pid,pgid,args | grep "ros2 launch"`로 확인). `run_all.sh` 전체: 그 쉘 pid에 `kill -INT <pid>`(잠금과 done 파일은 EXIT trap이 정리). 이름 패턴으로 죽이지 않는다.
+메모리가 1500 MB 밑이면 스스로 그 판을 멈추고 `MEMSTOP` 파일을 남긴다.
