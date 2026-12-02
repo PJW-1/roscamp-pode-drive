@@ -259,6 +259,7 @@ def test_resume_after_a_restart_does_not_count_a_lost_paused_arm():
     jobs.on_arm_state_lost("arm_left")
     jobs.take_output()
     assert jobs.on_resume_arm("arm_left") == (RESUME_REFILL, "")
+    assert ArmFillResumed("r1") in jobs.take_output()
 
 
 def test_no_new_goal_goes_out_before_resume():
