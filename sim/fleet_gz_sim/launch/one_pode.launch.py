@@ -42,6 +42,9 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    "cmd_response": ("", "시뮬 전용. 비면 끔. v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06,"
+                         "v_deadband=0 형식(초, m/s; 적지 않은 키는 0)이면 /<ns>/cmd_vel을"
+                         " 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를 Gazebo에 넘긴다"),
 }
 STILL = "pode_still"
 
@@ -102,8 +105,10 @@ def _start(context):
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
+    response = launch_parts.cmd_response_nodes(ns, value("cmd_response"))
     actions = [*launch_parts.world(on["gui"], arena.world),
-               launch_parts.bridge([ns]),
+               launch_parts.bridge([ns], cmd_response=bool(response)),
+               *response,
                *launch_parts.pode(ns, x, y, yaw, nav_map=arena.nav_map,
                                    nav_map_fine=arena.nav_map_fine,
                                    keepout_mask=arena.keepout_mask if on["keepout"] else "",

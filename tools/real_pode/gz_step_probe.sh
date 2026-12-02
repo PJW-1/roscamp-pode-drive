@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Gazebo Pode 한 대(Nav2 없음)에 cmd_step_probe 모든 묶음을 돌리고 step_report로 보고서를 쓴다.
 # 먼저 ROS, ~/pinky_deps_ws, fleet_gz_sim을 빌드한 작업공간을 source하고 ROS_DOMAIN_ID(43~101)를 정한다.
+# CMD_RESPONSE="v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06"이면 cmd_response 노드를 켠다(비면 끔).
 #   GUI=true SETS="linear arc" PROBE_ARGS="--repeats 1" OUT=dir tools/real_pode/gz_step_probe.sh
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd) || exit 1
 repo=$(cd "$here/../.." && pwd)
@@ -19,6 +20,7 @@ mkdir -p "$out" || exit 1
 started=$(date +%s)
 # ---- Gazebo 띄우기 ----
 setsid ros2 launch "$here/gz_probe.launch.py" namespace:="$ns" gui:="${GUI:-false}" \
+  cmd_response:="${CMD_RESPONSE:-}" \
   > "$out/launch.log" 2>&1 < /dev/null &
 group=$!
 stop_sim() {

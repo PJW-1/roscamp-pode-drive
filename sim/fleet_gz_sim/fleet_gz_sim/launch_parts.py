@@ -38,8 +38,9 @@ def share(package: str) -> Path:
     return Path(get_package_share_directory(package))
 
 
-def bridge_args(ns: str) -> tuple[list[str], list[tuple[str, str]]]:
-    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다)."""
+def bridge_args(ns: str, cmd_response: bool = False) -> tuple[list[str], list[tuple[str, str]]]:
+    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다).
+    cmd_response면 cmd_vel 쌍의 ROS 쪽이 /<ns>/cmd_vel_gz(cmd_response 노드의 출력)가 된다."""
     pairs = [
         ("scan", "scan", "sensor_msgs/msg/LaserScan", "[", "gz.msgs.LaserScan"),
         ("odom", "odom", "nav_msgs/msg/Odometry", "[", "gz.msgs.Odometry"),
@@ -52,6 +53,8 @@ def bridge_args(ns: str) -> tuple[list[str], list[tuple[str, str]]]:
     for gz_name, ros_name, ros_type, direction, gz_type in pairs:
         gz_topic = f"/model/{ns}/{gz_name}"
         args.append(f"{gz_topic}@{ros_type}{direction}{gz_type}")
+        if cmd_response and gz_name == "cmd_vel":
+            ros_name = "cmd_vel_gz"
         remaps.append((gz_topic, f"/{ns}/{ros_name}"))
     return args, remaps
 
@@ -76,11 +79,22 @@ def world(gui: bool, world_file: str) -> list:
     return actions
 
 
-def bridge(robots) -> Node:
+def cmd_response_nodes(ns: str, spec: str) -> list:
+    """spec이 비면 없음. 아니면 cmd_response 노드 하나(형식은 cmd_response.parse_spec)."""
+    if not spec.strip():
+        return []
+    from fleet_gz_sim.cmd_response import parse_spec
+    parse_spec(spec)  # 틀린 값이면 Gazebo를 띄우기 전에 멈춘다
+    return [Node(package="fleet_gz_sim", executable="cmd_response", name="cmd_response",
+                 namespace=ns, output="screen",
+                 parameters=[{"use_sim_time": True, "robot": ns, "spec": spec}])]
+
+
+def bridge(robots, cmd_response: bool = False) -> Node:
     """Gazebo 시계와 모든 로봇의 토픽을 잇는 브리지 프로세스 하나. /clock은 한 번만 넣는다."""
     args, remaps = ["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"], []
     for ns in robots:
-        robot_args, robot_remaps = bridge_args(ns)
+        robot_args, robot_remaps = bridge_args(ns, cmd_response)
         args += robot_args
         remaps += robot_remaps
     return Node(package="ros_gz_bridge", executable="parameter_bridge", name="gz_bridge",
