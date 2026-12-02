@@ -1,7 +1,9 @@
-"""A4 시뮬 칸 분석(docs/mppi_a4_criteria_2026-12-03.md 3~5절). 칸 원본을 읽기만 하고 결과를 --out에 쓴다.
+"""A4 시뮬 칸 분석(docs/mppi_a4_criteria_2026-12-03.md 3~5절). 칸 폴더는 바꾸지 않는다. 합친 구간은
+<root>/_merged/<칸>에, 결과는 --out에 쓴다.
   python3 a4_analyze.py --root /home/pjw/gz_runs/n3_a4/sim --out <저장소>/results/2026-12-03/mppi_a4/sim
 - 칸마다: rtf < 0.9 구간이 하나라도 있는 판(controller, repeat)을 버리고, 보충 칸(<칸>_r1)의 판을 판 번호 순으로
-  모자란 수만큼 붙인다(붙인 판의 repeat는 100 + 원래 번호). 합친 구간으로 tune_report.py 표를 만든다.
+  모자란 수만큼 붙인다(붙인 판의 repeat는 100 + 원래 번호, 본 칸의 그 controller 구간을 모두 가진 판만).
+  합친 구간으로 tune_report.py 표를 만든다.
 - 넘김 꼴: controller마다 쓴 구간의 시작 ~ 끝(sim 초)을 창으로 handoff_classify.py를 칸 bag에 돌린다(--ns /pode1).
 - 판정: 기준 문서 5.1~5.7을 그대로 적용한다. 실물 기준은 results/2026-12-03/mppi_a4/real/handoffs_1202_l1.csv와
   실물 재개입 3.4 s/구간(앞 기준 문서 4절)이다.
@@ -36,6 +38,7 @@ CLASSES = ["attach", "overshoot", "slow", "wrong_way", "wobble", "other"]
 KO = {"attach": "붙음", "overshoot": "지나침", "slow": "느림", "wrong_way": "엉뚱한 방향", "wobble": "출렁임",
       "other": "기타"}
 RTF_MIN, MIN_H, REAL_REINT = 0.9, 20, 3.4
+EPS = 1e-9  # 비율 차이 문턱(0.10)을 부동소수점 오차 없이 비교
 
 
 def rtf(r):
@@ -62,7 +65,12 @@ def merge_cell(root: Path, cell: str):
     top_slow = {(r["controller"], r["repeat"]) for r in top if (x := rtf(r)) is not None and x < RTF_MIN}
     added, short = {}, {}
     for c, k in need.items():
-        reps = sorted({r["repeat"] for r in top if r["controller"] == c and (c, r["repeat"]) not in top_slow})[:k]
+        want = {r["leg"] for r in main if r["controller"] == c}
+        have = collections.defaultdict(set)
+        for r in top:
+            if r["controller"] == c:
+                have[r["repeat"]].add(r["leg"])
+        reps = sorted(n for n, legs in have.items() if want <= legs and (c, n) not in top_slow)[:k]
         for r in top:
             if r["controller"] == c and r["repeat"] in reps:
                 r = dict(r, repeat=100 + r["repeat"])
@@ -172,11 +180,11 @@ def verdicts(H, S):
         m0, m1, m2 = (S[k]["reint_mean"] for k in (k0, k1, k2))
         d, se = welch(S[k2]["reint"], S[k0]["reint"])
         re_thr = d is not None and se is not None and d > 2 * se
-        re_full = re_thr and m0 < m1 < m2
+        re_full = re_thr and None not in (m0, m1, m2) and m0 < m1 < m2
         if min(ns) < MIN_H:
             v["a"] = {"grade": "판정 못 함", "why": f"넘김 수 {ns} 가운데 20 미만", "reint": [m0, m1, m2]}
         else:
-            ov_thr = r2 - r0 >= 0.10
+            ov_thr = r2 - r0 >= 0.10 - EPS
             ov_full = ov_thr and r0 < r1 < r2
             g = "지지" if ov_full and re_full else ("배제" if not ov_thr and not re_thr else "약함")
             v["a"] = {"grade": g, "overshoot": [r0, r1, r2], "reint": [m0, m1, m2], "reint_d2_d0": [d, se],
@@ -190,7 +198,7 @@ def verdicts(H, S):
             return {"grade": "판정 못 함", "n": [H[a]["n"], H[b]["n"]]}
         ra = sum(H[a]["ratio"][k] for k in cls_keys)
         rb = sum(H[b]["ratio"][k] for k in cls_keys)
-        cls_ok = rb - ra >= 0.10
+        cls_ok = rb - ra >= 0.10 - EPS
         re_ok, d, se = lower_by(S[a]["reint"], S[b]["reint"])
         return {"grade": grade(cls_ok, re_ok), "ratio": [ra, rb], "cls_ok": cls_ok, "reint": [S[a]["reint_mean"],
                 S[b]["reint_mean"]], "reint_diff": [d, se], "re_ok": re_ok, "n": [H[a]["n"], H[b]["n"]]}
@@ -204,11 +212,11 @@ def verdicts(H, S):
         else:
             we, wl = H[a]["ratio"]["wobble"], H[b]["ratio"]["wobble"]
             dori_ok, d, se = lower_by(S[a]["dori"], S[b]["dori"])
-            if wl < 0.05:
+            if wl < 0.05 - EPS:
                 g, cls_ok = "배제", False
                 why = "L1 출렁임 비율 < 0.05: 넘김 실패의 주된 꼴이 아님"
             else:
-                cls_ok = we <= 0.5 * wl and wl - we >= 0.05
+                cls_ok = we <= 0.5 * wl + EPS and wl - we >= 0.05 - EPS
                 g, why = grade(cls_ok, dori_ok), ""
             v["e"] = {"grade": g, "why": why, "wobble": [we, wl], "cls_ok": cls_ok, "dori": [S[a]["dori_mean"],
                       S[b]["dori_mean"]], "dori_diff": [d, se], "dori_ok": dori_ok, "n": [H[a]["n"], H[b]["n"]]}
@@ -222,18 +230,32 @@ def b_grade(x):
 
 
 def reproduce(Hs, Ss, real):
-    if Hs is None:
+    if Hs is None or Ss is None:
         return None
+    re = Ss["reint_mean"]
+    c3 = re is not None and 0.5 * REAL_REINT - EPS <= re <= 1.5 * REAL_REINT + EPS
+    if min(Hs["n"], real["n"]) < MIN_H:  # 기준 문서 5절 표기: 넘김 20개 미만인 쪽은 꼴 비율로 판정하지 않는다
+        return {"grade": "판정 못 함(①②), ③ " + ("채움" if c3 else "못 채움"), "n": [Hs["n"], real["n"]],
+                "reint": re, "c": [None, None, c3]}
     top_sim = max(CLASSES, key=lambda k: Hs["ratio"][k])
     top_real = max(CLASSES, key=lambda k: real["ratio"][k])
     tvd = 0.5 * sum(abs(Hs["ratio"][k] - real["ratio"][k]) for k in CLASSES)
-    re = Ss["reint_mean"]
-    c1, c2, c3 = top_sim == top_real, tvd <= 0.25, re is not None and 0.5 * REAL_REINT <= re <= 1.5 * REAL_REINT
-    if real["n"] < MIN_H:
-        g = "판정 못 함(①②), ③ " + ("채움" if c3 else "못 채움")
-    else:
-        g = "재현" if c1 and c2 and c3 else ("부분 재현" if c3 and (c1 or c2) else "재현 안 됨")
+    c1, c2 = top_sim == top_real, tvd <= 0.25 + EPS
+    g = "재현" if c1 and c2 and c3 else ("부분 재현" if c3 and (c1 or c2) else "재현 안 됨")
     return {"grade": g, "top": [top_sim, top_real], "tvd": tvd, "reint": re, "c": [c1, c2, c3]}
+
+
+def finalize_p(passes):
+    """5.7: P는 D1 S 규칙과 c_moving · e3_box 둘 다 채워야 통과. 칸이 없으면 판정 못 함(D1에서 떨어졌으면 False)."""
+    if P not in passes:
+        return
+    sub = [passes[P].get(c) for c in ("P_c_moving", "P_e3box")]
+    if "pass" not in passes[P]:
+        passes[P]["final"] = "판정 못 함(D1 칸 없음)"
+    elif any(x is None for x in sub):
+        passes[P]["final"] = "판정 못 함(c_moving 또는 e3_box 칸 없음)" if passes[P]["pass"] else False
+    else:
+        passes[P]["final"] = passes[P]["pass"] and all(x["ok"] for x in sub)
 
 
 def pct(x):
@@ -262,9 +284,9 @@ def main(argv=None):
         co.mkdir(exist_ok=True)
         used, info = merge_cell(root, cell)
         merge_info[cell] = info
-        md = root / cell / "merged_legs"
+        md = root / "_merged" / cell
         shutil.rmtree(md, ignore_errors=True)
-        md.mkdir()
+        md.mkdir(parents=True)
         for r, _ in used:
             name = f"{r['scenario']}_{r['leg']}_{r['controller']}_{r['repeat']}.json" if r["leg"] else \
                 f"{r['scenario']}_{r['controller']}_{r['repeat']}.json"
@@ -307,6 +329,7 @@ def main(argv=None):
                 "contact_P": S[(cell, P)]["contact_reps"], "contact_L1": S[(cell, L1)]["contact_reps"],
                 "blocked_P": S[(cell, P)]["blocked_legs"],
                 "ok": S[(cell, P)]["contact_reps"] <= S[(cell, L1)]["contact_reps"] and S[(cell, P)]["blocked_legs"] == 0}
+    finalize_p(passes)
     V["pass"] = passes
     dump = {"merge": merge_info, "handoff": {f"{c}|{k}": v for (c, k), v in H.items()},
             "legs": {f"{c}|{k}": {kk: vv for kk, vv in v.items() if kk not in ("reint", "dori")} for (c, k), v in S.items()},
