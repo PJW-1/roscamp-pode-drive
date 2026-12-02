@@ -1,0 +1,3 @@
+cell S_b domain 64 config /home/ane/ros2camp/wt/mppi-sim-tune/docs/mppi_sim_tune_2026-12-02/oe3.yaml scenario oe3 controllers FollowPathMPPI_S_0785 FollowPathMPPI_S_dis015 FollowPathMPPI_S_open repeats 10
+cmd_response off angular_accel model overrides /home/ane/ros2camp/wt/mppi-sim-tune/sim/fleet_gz_sim/nav_overrides/mppi_tune_sg.yaml
+git defa65d3
