@@ -2,7 +2,7 @@
 
 pode1이 Q2로 가는 주문을 받은 뒤 청소 로봇이 가운데 통로 안(y > 0.5)으로 비키라는 명령을 받은 판을 "만남"으로 센다.
 적는 것: 주문 시각, 그 비킴 명령 시각과 자리, 그때 관제가 받은 두 로봇 자리, pode1이 RECOVERING(wait)을 처음 보고한 x,
-참 자세로 잰 pode1-pode3 발자국 최소 틈과 겹친 시간(summary.json의 meetings).
+참 자세로 잰 pode1-pode3 발자국 최소 틈과, 발자국 변이 엇갈린 표본이 이어진 시간의 합(summary.json의 meetings.touch_s).
 """
 import json
 import sys
@@ -28,7 +28,7 @@ for row in SUMMARY:
             pos[a[0]] = (round(a[1], 3), round(a[2], 3))
             if a[0] == "pode1" and aisle and stop is None and a[4] == "RECOVERING":
                 stop = round(a[1], 3)
-        elif r.get("out") == "EventOut" and r["code"] == "ORDER_SENT" and r.get("robot") == "pode1" and sent is None:
+        elif r.get("out") == "EventOut" and r["code"] == "ORDER_SENT" and r.get("robot") == "pode1" and sent is None and "base to Q2" in r["detail"]:
             sent = round(t, 1)
         elif (r.get("out") == "EventOut" and r["code"] == "CLEAN_YIELD" and sent and aisle is None
               and "stands in pode1's way" in r["detail"]):
@@ -37,9 +37,9 @@ for row in SUMMARY:
                 aisle = (round(t, 1), spot, pos.get("pode1"), pos.get("pode3"))
     meet = [m for m in row["meetings"] or [] if m["pair"] == "pode1-pode3" and 195 <= m["t0"] <= 235]
     gap = min((m["gap_m"] for m in meet), default=None)
-    touch = sum(m["t1"] - m["t0"] for m in meet if m["gap_m"] <= 0.0)
+    touch = sum(m["touch_s"] for m in meet)
     if aisle is None:
         print(f"| {row['run']} | {sent} | 없음 | - | - | - | - |")
     else:
         print(f"| {row['run']} | {sent} | {aisle[0]} · {aisle[1]} | {aisle[2]} · {aisle[3]} | {stop} "
-              f"| {'2 cm 넘음' if gap is None else gap} | {round(touch, 1) if touch else 0} |")
+              f"| {'2 cm 넘음' if gap is None else gap} | {round(touch, 2) if touch else 0} |")
