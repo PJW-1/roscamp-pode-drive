@@ -1,0 +1,138 @@
+"""주문 코어 on_trip_command("force_partial") (설계 4.7, D-05f-1 · 2 · 5, Q7 · Q9)."""
+import pytest
+
+from fleet_core.common.commands import (
+    ArmDropCmd,
+    ArmFault,
+    ArmFillProgress,
+    ArmFillResult,
+    ArmResetCmd,
+    ArmStationBlocked,
+    ArmSwapResult,
+    DispatchCmd,
+    OrderRecord,
+    ReleaseCmd,
+    ReportOrderCmd,
+    ReportTripCmd,
+)
+from test_orders_fill_ship import filling, make
+
+
+def test_force_partial_on_an_arm_fault_hold_ships_as_forced_partial():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    goal = o._robots["r1"].outbound_goal
+    assert o.take_output() == [ArmResetCmd("r1"), DispatchCmd(goal, "OUTBOUND", "r1"),
+                               ReportTripCmd("T-1", "r1", "TRANSPORTING", {"A": 1}, {"A": 1})]
+    assert "T-1" not in o._holds and o._robots["r1"].held == ""
+    o.on_dispatch_result(goal, True, "r1")
+    o.step("r1")
+    o.take_output()
+    o.on_arm_report(ArmSwapResult("r1", True, True))
+    assert ReportOrderCmd("T-1", "r1", "PARTIAL", {"A": 1}, {"A": 1}, "",
+                          end_reason="FORCED_PARTIAL") in o.take_output()
+
+
+def test_force_partial_with_everything_placed_is_still_partial():
+    o = filling(OrderRecord("T-1", {"A": 1}))
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    goal = o._robots["r1"].outbound_goal
+    o.take_output()
+    o.on_dispatch_result(goal, True, "r1")
+    o.step("r1")
+    o.take_output()
+    o.on_arm_report(ArmSwapResult("r1", True, True))
+    assert ReportOrderCmd("T-1", "r1", "PARTIAL", {"A": 1}, {}, "",
+                          end_reason="FORCED_PARTIAL") in o.take_output()
+
+
+def test_force_partial_on_a_hold_with_nothing_placed_returns_to_received():
+    o = filling()
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    out = o.take_output()
+    assert out[:3] == [ArmResetCmd("r1"), ReportTripCmd("T-1", "", "RECEIVED", {}, {}),
+                       ReleaseCmd("r1")]
+    assert isinstance(out[3], DispatchCmd) and out[3].station_id == "WORK"
+    assert o.order_of("r1") == "" and "T-1" not in o._holds and "T-1" not in o._final
+    assert not any(isinstance(c, ReportOrderCmd) for c in out)
+
+
+def test_force_partial_while_filling_with_the_arm_unknown_ships_what_progress_said():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmStationBlocked("WORK", "arm_left state unknown"))
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    goal = o._robots["r1"].outbound_goal
+    assert o.take_output() == [ArmDropCmd("r1", order_id="T-1", bound=1), ArmResetCmd("r1"),
+                               DispatchCmd(goal, "OUTBOUND", "r1"),
+                               ReportTripCmd("T-1", "r1", "TRANSPORTING", {"A": 1}, {"A": 1})]
+    o.on_arm_report(ArmFillResult("r1", True, {"A": 2}))
+    assert o.take_output() == [] and o._robots["r1"].order.placed == {"A": 1}
+
+
+def test_force_partial_while_filling_with_the_arm_unknown_and_nothing_placed_cancels():
+    o = filling()
+    o.on_arm_report(ArmStationBlocked("WORK", "arm_left state unknown"))
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    out = o.take_output()
+    assert out[:2] == [ArmDropCmd("r1", order_id="T-1", bound=out[0].bound), ArmResetCmd("r1")]
+    assert out[2] == ReportOrderCmd("T-1", "r1", "CANCELED", {}, {"A": 1},
+                                    "nothing could be placed, missing {'A': 1}",
+                                    end_reason="OPERATOR_ABORT")
+    assert out[3] == ReleaseCmd("r1")
+
+
+@pytest.mark.parametrize("block", ["", "arm_left ERROR"])
+def test_force_partial_while_filling_with_the_arm_seen_is_refused(block):
+    o = filling()
+    if block:
+        o.on_arm_report(ArmStationBlocked("WORK", block))
+    o.take_output()
+    ok, code, _ = o.on_trip_command("force_partial", "T-1", {})
+    assert (ok, code) == (False, "ORDER_STATE")
+    assert o.take_output() == []
+
+
+def test_force_partial_on_a_transporting_order_is_refused():
+    o = filling(OrderRecord("T-1", {"A": 1}))
+    o.on_arm_report(ArmFillResult("r1", True, {"A": 1}))
+    o.step("r1")
+    o.take_output()
+    assert o._robots["r1"].basket == "FULL"
+    ok, code, _ = o.on_trip_command("force_partial", "T-1", {})
+    assert (ok, code) == (False, "ORDER_STATE")
+    assert o.take_output() == []
+
+
+def test_force_partial_on_unknown_or_waiting_orders():
+    o = make()
+    assert o.on_trip_command("force_partial", "T-9", {})[:2] == (False, "NOT_FOUND")
+    o.on_order_board("RUN", [OrderRecord("T-1", {"A": 1})])
+    o.take_output()
+    assert o.on_trip_command("force_partial", "T-1", {})[:2] == (False, "ORDER_STATE")
+
+
+def test_a_second_force_partial_after_the_first_is_refused():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    assert o.on_trip_command("force_partial", "T-1", {})[0] is True
+    o.take_output()
+    ok, code, _ = o.on_trip_command("force_partial", "T-1", {})
+    assert (ok, code) == (False, "ORDER_STATE")
+    assert o.take_output() == []
+
+
+def test_other_trip_commands_are_not_implemented():
+    assert make().on_trip_command("resume_fill", "T-1", {"A": 1}) == (
+        False, "NOT_IMPLEMENTED", "주문 쪽 미구현")

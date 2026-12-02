@@ -146,6 +146,8 @@ class ReportOrderCmd:
 
 # 개발자 강제 종료로 담기가 끝났을 때의 이유(팔 쪽 fill_outcome.ABORT와 같은 값)
 OPERATOR_ABORT = "OPERATOR_ABORT"
+# 관리자 force_partial로 일부만 담고 출고했을 때의 끝 보고 이유 (D-05f-4)
+FORCED_PARTIAL = "FORCED_PARTIAL"
 
 
 # ---- 운반 건 진행 보고: 끝 상태는 ReportOrderCmd가 맡는다 ----
