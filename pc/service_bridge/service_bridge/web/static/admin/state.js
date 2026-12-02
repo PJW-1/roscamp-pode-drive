@@ -54,11 +54,24 @@ export function startCommand(s, key, command, requestId) {
   return { ...s, commands: { ...s.commands, [key]: { requestId, command, phase: "sending", reason: "" } } };
 }
 
-// 202면 waiting(결과 기다림), 그 밖은 error(사유 = 서버 code, 없으면 상태 번호)
+// sending일 때만 바꾼다(결과 사건이 202보다 먼저 왔으면 그 결과를 지킴).
+// 202면 waiting, 그 밖은 error(사유 = 서버 code, 없으면 상태 번호). 망 오류(0) · 503은 같은 키로 다시 보낼 수 있다(retry)
 export function applyCommandReply(s, key, status, body) {
-  if (!s.commands[key]) return s;
-  if (status === 202) return setCommand(s, key, { phase: "waiting", reason: "" });
-  return setCommand(s, key, { phase: "error", reason: String((body && body.code) || status) });
+  const c = s.commands[key];
+  if (!c || c.phase !== "sending") return s;
+  if (status === 202) return setCommand(s, key, { phase: "waiting", reason: "", retry: false });
+  return setCommand(s, key, { phase: "error", reason: String((body && body.code) || status), retry: status === 0 || status === 503 });
+}
+
+// 확인 창을 열어 둔 채 같은 키로 다시 보낼 수 있는가
+export function commandRetry(s, key) {
+  const c = s.commands[key];
+  return !!(c && c.phase === "error" && c.retry);
+}
+
+// 스냅샷(재연결) 뒤 GET으로 확인해야 하는 항목: 타이머가 없는 waiting
+export function commandsToCheck(s) {
+  return Object.entries(s.commands).filter(([, c]) => c.phase === "waiting").map(([key, c]) => ({ key, requestId: c.requestId }));
 }
 
 function finalPhase(result, reason) {
@@ -77,7 +90,8 @@ function applyCommandResult(s, d) {
 // 30초 뒤 GET 결과: 아직 waiting인 항목만 고친다(그 사이 command_result가 왔으면 그대로)
 export function applyCommandCheck(s, key, view) {
   const c = s.commands[key];
-  if (!c || c.phase !== "waiting" || !view) return s;
+  if (!c || c.phase !== "waiting") return s;
+  if (!view) return setCommand(s, key, { phase: "unknown", reason: "" });   // 확인 실패 = 결과 모름
   if (view.request_id && view.request_id !== c.requestId) return s;
   const fin = finalPhase(view.final_result, view.reason);
   if (fin) return setCommand(s, key, fin);

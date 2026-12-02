@@ -2,7 +2,7 @@
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, CONFIRM_TEXT, COMMAND_LABEL } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
-  startCommand, applyCommandReply, applyCommandCheck, commandView, COMMAND_WAIT_MS } from "./state.js";
+  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -60,29 +60,39 @@ function openConfirm(d) {
   $("dlg-check-text").textContent = c.check;
   $("dlg-check").checked = false;
   $("dlg-send").disabled = true;
+  $("dlg-error").hidden = true;
   $("dlg").showModal();
 }
 function closeConfirm() { dlg = null; $("dlg").close(); }
 
+async function checkCommand(key, requestId) {
+  const c = s.commands[key];
+  if (!c || c.phase !== "waiting" || c.requestId !== requestId) return;
+  const g = await source.getCommand(requestId);
+  s = applyCommandCheck(s, key, g.status === 200 ? g.body : null);
+  render();
+}
+
+// 202나 확정 거절(4xx)이면 창을 닫고, 망 오류 · 503이면 창을 열어 둔 채 같은 키로 다시 보내게 함
 async function sendCommand() {
   if (!dlg || !$("dlg-check").checked || !source) return;
   const { key, kind, command, requestId } = dlg;
-  closeConfirm();
   const body = { account_id: accountId, [kind === "trip" ? "trip_id" : "robot_id"]: key, via: "button" };
+  $("dlg-send").disabled = true;
+  $("dlg-error").hidden = true;
   s = startCommand(s, key, command, requestId);
   render();
   const res = await source.postCommand(command, body, requestId);
   s = applyCommandReply(s, key, res.status, res.body);
   render();
-  if (res.status === 202) {
-    setTimeout(async () => {
-      const c = s.commands[key];
-      if (!c || c.phase !== "waiting" || c.requestId !== requestId) return;
-      const g = await source.getCommand(requestId);
-      s = applyCommandCheck(s, key, g.status === 200 ? g.body : null);
-      render();
-    }, COMMAND_WAIT_MS);
+  if (commandRetry(s, key)) {
+    $("dlg-error").textContent = s.commands[key].phase === "error" ? `보내지 못함: ${s.commands[key].reason} (같은 창에서 다시 보내세요)` : "";
+    $("dlg-error").hidden = false;
+    $("dlg-send").disabled = !$("dlg-check").checked;
+    return;
   }
+  closeConfirm();
+  if (res.status === 202) setTimeout(() => checkCommand(key, requestId), COMMAND_WAIT_MS);
 }
 
 // ---- 그리기 ----
@@ -145,6 +155,8 @@ function onMessage(msg) {
   if (msg.type === "snapshot") gotState = true;
   s = applyMessage(s, msg);
   render();
+  // 재연결 스냅샷 뒤: 타이머 없이 기다리던 항목은 바로 GET으로 확인
+  if (msg.type === "snapshot") for (const c of commandsToCheck(s)) checkCommand(c.key, c.requestId);
 }
 function onState(st) {
   if (st === "open") { connText = "연결됨"; connTone = "ok"; }

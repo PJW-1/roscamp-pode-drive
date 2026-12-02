@@ -1,7 +1,7 @@
 // ---- admin/state.js 시험 ----
 import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
-  startCommand, applyCommandReply, applyCommandCheck, commandView } from "../admin/state.js";
+  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck } from "../admin/state.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -192,4 +192,37 @@ test("admin: 팔 ERROR 카드에만 장애 처리 완료", () => {
   eq(v.show, true); eq(v.label, "장애 처리 완료"); eq(v.command, "fault_resolved"); eq(v.text, null);
   eq(commandView(s, "pode1", "robot", "ERROR").show, false);
   eq(commandView(s, "arm_left", "robot", "IDLE").show, false);
+});
+
+test("admin: 결과가 202보다 먼저 와도 결과를 지킴", () => {
+  for (const [res, reason, text] of [["REJECTED", "ORDER_STATE", "거절: 상태가 맞지 않음(ORDER_STATE)"], ["ACCEPTED", "", "처리됨"], ["UNCONFIRMED", "", "결과 모름 (확인 필요)"]]) {
+    let s = applyMessage(startCommand(held(), "T-1", "force_partial", "R-1"), cmsg("R-1", res, reason));
+    s = applyCommandReply(s, "T-1", 202, { request_id: "R-1" });
+    const v = commandView(s, "T-1", "trip", "HELD");
+    eq(v.text, text); eq(v.enabled, true);
+  }
+});
+test("admin: 30초 확인이 실패하면 결과 모름", () => {
+  for (const view of [null, undefined]) {
+    const v = commandView(applyCommandCheck(sent(), "T-1", view), "T-1", "trip", "HELD");
+    eq(v.text, "결과 모름 (확인 필요)"); eq(v.enabled, true);
+  }
+  // 이미 끝난 항목은 실패한 확인으로 덮지 않음
+  const done = applyMessage(sent(), cmsg("R-1", "ACCEPTED"));
+  eq(commandView(applyCommandCheck(done, "T-1", null), "T-1", "trip", "HELD").text, "처리됨");
+});
+test("admin: 망 오류 · 503은 같은 창에서 다시 보내기, 그 밖은 창을 닫음", () => {
+  const f = (status, body) => commandRetry(applyCommandReply(startCommand(held(), "T-1", "force_partial", "R-1"), "T-1", status, body), "T-1");
+  eq(f(0, null), true); eq(f(503, { code: "BUSY" }), true);
+  eq(f(409, { code: "X" }), false); eq(f(403, { code: "FORBIDDEN" }), false); eq(f(404, { code: "NOT_FOUND" }), false);
+  eq(f(202, {}), false);
+  eq(commandRetry(initialState(), "T-1"), false);
+});
+test("admin: 스냅샷 뒤 확인이 필요한 항목은 waiting뿐", () => {
+  let s = startCommand(held(), "T-1", "force_partial", "R-1");
+  eq(commandsToCheck(s), []);
+  s = applyCommandReply(s, "T-1", 202, {});
+  s = applyMessage(s, snap({ trips: [trip("T-1", "O-1", "HELD")] }));
+  eq(commandsToCheck(s), [{ key: "T-1", requestId: "R-1" }]);
+  eq(commandsToCheck(applyCommandCheck(s, "T-1", null)), []);
 });
