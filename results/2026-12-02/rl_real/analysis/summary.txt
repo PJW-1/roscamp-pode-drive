@@ -1,0 +1,41 @@
+== 1202_rl_a
+주행 창 18:24:56.6 ~ 18:27:32.7, 뺀 틈 [('18:25:05.2', '18:26:16.8')]
+  state 18:23:38.7 LOCALIZING 
+  state 18:23:43.1 IDLE 
+  RL 18:24:56.6 ~ 18:25:00.8: 5줄, infer 평균 312 us (줄 최대 5187), call 평균 677 us (줄 최대 10188), scan age 최대 0.19 s
+  RL 18:26:19.6 ~ 18:26:24.7: 6줄, infer 평균 575 us (줄 최대 6096), call 평균 976 us (줄 최대 6772), scan age 최대 0.21 s
+  RL 18:26:34.9 ~ 18:26:39.0: 5줄, infer 평균 347 us (줄 최대 4116), call 평균 704 us (줄 최대 4463), scan age 최대 0.19 s
+  RL 18:26:50.5 ~ 18:26:58.0: 7줄, infer 평균 344 us (줄 최대 4554), call 평균 722 us (줄 최대 4857), scan age 최대 0.20 s
+  RL 18:27:12.7 ~ 18:27:16.8: 5줄, infer 평균 372 us (줄 최대 5607), call 평균 807 us (줄 최대 5989), scan age 최대 0.16 s
+  RL 18:27:26.7 ~ 18:27:30.7: 5줄, infer 평균 368 us (줄 최대 2419), call 평균 736 us (줄 최대 3075), scan age 최대 0.18 s
+  RL 전체(첫 호출 줄 제외): 호출 598번, infer 평균 397 us, 최대 6096 us, call 평균 785 us, 최대 6772 us
+  goal 첫 호출 줄 2개: infer [5187, 281] us, call [10188, 583] us
+  주기 놓침 경고 7번, 그 밖 WARN/ERROR 1줄
+    1x No progress checker was specified in parameter 'current_progress_checker'. Server will use
+  CPU 주행 창: 보드 평균 73 % (최대 87), component_conta 평균 1.14 코어 (최대 1.29), pode_fsm_node 평균 0.48 코어 (최대 0.65), 온도 65.2~72.0 C, throttled ['0x0']
+  CPU 기록 전체: 보드 평균 67 % (최대 100), component_conta 평균 1.05 코어 (최대 1.29), pode_fsm_node 평균 0.41 코어 (최대 0.73), 온도 56.4~73.5 C, throttled ['0x0']
+== 1202_rl_b
+주행 창 18:34:53.9 ~ 18:36:07.6, 뺀 틈 []
+후진 cmd_vel 64표본: 18:36:04.5 ~ 18:36:07.6, 최소 -0.050 m/s
+  state 18:31:35.6 LOCALIZING 
+  state 18:31:40.6 IDLE 
+  state 18:34:54.0 MOVING 
+  state 18:34:56.0 RECOVERING 
+  state 18:34:57.4 MOVING 
+  state 18:35:17.0 IDLE 
+  state 18:35:25.2 MOVING 
+  state 18:35:41.8 IDLE 
+  state 18:35:53.0 MOVING 
+  state 18:36:02.0 RECOVERING 
+  state 18:36:04.0 BLOCKED 
+  state 18:36:04.6 MOVING 
+  state 18:36:07.8 IDLE 
+  RL 18:34:56.9 ~ 18:35:09.2: 13줄, infer 평균 326 us (줄 최대 3558), call 평균 690 us (줄 최대 6814), scan age 최대 0.18 s
+  RL 18:35:57.5 ~ 18:36:00.6: 4줄, infer 평균 435 us (줄 최대 4894), call 평균 846 us (줄 최대 5264), scan age 최대 0.15 s
+  RL 전체(첫 호출 줄 제외): 호출 314번, infer 평균 359 us, 최대 4894 us, call 평균 738 us, 최대 5264 us
+  goal 첫 호출 줄 1개: infer [2111] us, call [6814] us
+  주기 놓침 경고 0번, 그 밖 WARN/ERROR 2줄
+    1x No progress checker was specified in parameter 'current_progress_checker'. Server will use
+    1x Failed to get result for follow_path in node halt!
+  CPU 주행 창: 보드 평균 72 % (최대 84), component_conta 평균 1.15 코어 (최대 1.32), pode_fsm_node 평균 0.45 코어 (최대 0.69), 온도 71.1~74.5 C, throttled ['0x0']
+  CPU 기록 전체: 보드 평균 69 % (최대 100), component_conta 평균 1.09 코어 (최대 1.36), pode_fsm_node 평균 0.38 코어 (최대 0.88), 온도 62.3~75.4 C, throttled ['0x0']

@@ -1,0 +1,53 @@
+18:34:31 == 1202_rl_b 관제 시작: real_one_order_pode2.yaml
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-02-18-34-32-375488-ane-GP75-Leopard-10SEK-503914
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [503991]
+[INFO] [fake_workcell_node-2]: process started with pid [503992]
+[INFO] [fake_arm_node-3]: process started with pid [503993]
+[INFO] [fake_central_node-4]: process started with pid [503994]
+[INFO] [real_dock_wait_node-5]: process started with pid [503995]
+[real_dock_wait_node-5] [WARN] [1796204073.927738240] [real_dock_wait]: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796204093.934241312] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796204093.936022805] [fleet_manager]: ORDER_SENT pode2-1: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796204095.083807748] [fleet_manager]: SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-1
+[fleet_manager_node-1] [INFO] [1796204096.086741020] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1796204097.484645552] [fleet_manager]: LOCAL_YIELD ends MOVING after 1 s
+[fleet_manager_node-1] [INFO] [1796204107.885859292] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796204107.888007200] [fleet_manager]: ORDER_UPDATED pode2-1 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796204109.687616042] [fleet_manager]: SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796204109.688103455] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796204109.688828857] [fleet_manager]: ORDER_UPDATED pode2-1 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796204114.485126507] [fleet_manager]: SEGMENT_DONE pode2-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796204116.986161866] [fleet_manager]: SEGMENT_DONE pode2-1 seq 4 (follow_path) to W
+[real_dock_wait_node-5] [INFO] [1796204120.004240267] [real_dock_wait]: pode2: dock WORK ok (2.0, -3.7) cm
+[fleet_manager_node-1] [INFO] [1796204120.085066248] [fleet_manager]: DOCKED at WORK: x 2.0 cm, y -3.7 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796204120.085742455] [fleet_manager]: ORDER_BOUND R-001
+[fleet_manager_node-1] [INFO] [1796204125.183541622] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796204125.184195817] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796204125.187429685] [fleet_manager]: ORDER_SENT pode2-6: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796204136.284387413] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796204136.285458513] [fleet_manager]: ORDER_UPDATED pode2-6 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796204138.283909482] [fleet_manager]: SEGMENT_DONE pode2-6 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796204141.683836965] [fleet_manager]: SEGMENT_DONE pode2-6 seq 2 (follow_path) to O
+[real_dock_wait_node-5] [INFO] [1796204144.705297967] [real_dock_wait]: pode2: dock OUTBOUND ok (5.0, -0.7) cm
+[fleet_manager_node-1] [INFO] [1796204144.784998947] [fleet_manager]: DOCKED at OUTBOUND: x 5.0 cm, y -0.7 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796204152.884983185] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-1
+[fleet_manager_node-1] [INFO] [1796204152.886637680] [fleet_manager]: ORDER_SENT pode2-10: base to P-1
+[fleet_manager_node-1] [INFO] [1796204157.687873545] [fleet_manager]: SEGMENT_DONE pode2-10 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796204162.083739585] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1796204164.084664956] [fleet_manager]: LOCAL_YIELD ends BLOCKED after 2 s
+[fleet_manager_node-1] [INFO] [1796204164.085338273] [fleet_manager]: BLOCKED_WAIT stands before something on the way to P-1
+[fleet_manager_node-1] [INFO] [1796204164.689114691] [fleet_manager]: SEGMENT_DONE pode2-10 seq 2 (nav_goal) to E-1
+[fleet_manager_node-1] [INFO] [1796204167.784561418] [fleet_manager]: SEGMENT_DONE pode2-10 seq 3 (retreat) to P-1
+[fleet_manager_node-1] [INFO] [1796204167.786068756] [fleet_manager]: RETREAT_DONE stands at P-1
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [real_dock_wait_node-5]: sending signal 'SIGINT' to process[real_dock_wait_node-5]
+[INFO] [fake_central_node-4]: sending signal 'SIGINT' to process[fake_central_node-4]
+[INFO] [fake_arm_node-3]: sending signal 'SIGINT' to process[fake_arm_node-3]
+[INFO] [fake_workcell_node-2]: sending signal 'SIGINT' to process[fake_workcell_node-2]
+[INFO] [fleet_manager_node-1]: sending signal 'SIGINT' to process[fleet_manager_node-1]
+[INFO] [fake_central_node-4]: process has finished cleanly [pid 503994]
+[INFO] [fake_arm_node-3]: process has finished cleanly [pid 503993]
+[INFO] [real_dock_wait_node-5]: process has finished cleanly [pid 503995]
+[INFO] [fake_workcell_node-2]: process has finished cleanly [pid 503992]
+[INFO] [fleet_manager_node-1]: process has finished cleanly [pid 503991]

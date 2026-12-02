@@ -1,0 +1,2 @@
+1202_rl_a: span 84.4 s (기다린 틈 71.6 s 뺌), odom cells (s) {'forward': 31.5, 'rotate': 26.5, 'slow': 4.5, 'stop': 22.5}, cmd forward mean 0.117 m/s, cmd 후진 표본 0, |w| 최대 1.00 rad/s
+1202_rl_b: span 73.7 s (기다린 틈 0.0 s 뺌), odom cells (s) {'forward': 45.5, 'rotate': 5.5, 'slow': 4.0, 'stop': 19.0}, cmd forward mean 0.108 m/s, cmd 후진 표본 64, |w| 최대 1.00 rad/s

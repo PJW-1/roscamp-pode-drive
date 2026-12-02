@@ -1,0 +1,27 @@
+18:23:07 == 1202_rl_a 올림: pode2 정책 store_arena_demohistsym DOCK=0 (키트 a8b1b65a)
+18:23:07 throttle 시작: throttled=0x0 temp=56.9'C 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1202_rl_a (pid 8393), log logs/bag_1202_rl_a.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: rl controllers FollowPathRL, FollowPathRLAlone with policy store_arena_demohistsym
+started (speed 0.12 m/s, group 8680), log /home/pinky/nav2fleet_real/logs/launch_182319.log
+rl policy store_arena_demohistsym loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)
+18:23:19 Nav2가 뜨기를 기다린다(최대 180 s)
+18:23:49 RL 로드 줄:
+FollowPathRL FollowPathRL: policy /home/pinky/nav2fleet_ws/install/pode_rl_controller/share/pode_rl_controller/policies/store_arena_demohistsym (obs 116, dt 0.050 s, v -0.05..0.12 m/s, w 1.00 rad/s)
+FollowPathRL FollowPathRLAlone: policy /home/pinky/nav2fleet_ws/install/pode_rl_controller/share/pode_rl_controller/policies/store_arena_demohistsym (obs 116, dt 0.050 s, v -0.05..0.12 m/s, w 1.00 rad/s)
+publishing #3: std_msgs.msg.String(data='FollowPathRL')
+
+18:24:00 배터리: 100.0
+18:24:00 == 올림 끝. 주행 전이다
+18:28:08 == 내리는 중
+still alive after 20 s: 8779 joint_state_pub 
+18:28:36 stop.sh가 실패했다. 한 번 더 내린다
+group 8680 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+18:28:37 !!! 로봇에 launch 프로세스가 남았을 수 있다. ssh로 확인한다 !!!
+stopped; bag at /home/pinky/nav2fleet_real/bags/1202_rl_a
+18:28:41 throttle 끝: throttled=0x0 temp=70.6'C 
+18:28:42 남은 프로세스: 0
+18:28:49 가져온 곳: /home/ane/ros2camp/wt/rl-real-1202/results/2026-12-02/rl_real/robot/pode2 (launch_182319.log)
+18:28:49 주기 놓침 경고: 7번
+18:28:49 !!! 빠진 것이 있다. 위 줄을 본다 !!!

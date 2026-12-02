@@ -5,8 +5,11 @@
 set -uo pipefail
 TAG=${TAG:?TAG가 필요하다}
 DOCK=${DOCK:-0}
+# 시작 자세(x y yaw). 앞 판이 끝난 자리에서 이어 띄울 때 준다
+START=${START:-0.12 0.10 1.5708}
 source "$(dirname "$(readlink -f "$0")")/common.sh"
 [[ $DOCK == 0 || $DOCK == 1 ]] || die "bad DOCK: $DOCK"
+[[ $START =~ ^-?[0-9.]+\ -?[0-9.]+\ -?[0-9.]+$ ]] || die "bad START: $START"
 
 # ---- 시작 전 확인 ----
 rs true || die "로봇 $R에 ssh가 안 된다"
@@ -15,7 +18,7 @@ rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && 
 rs "[ ! -e bags/$TAG ]" || die "로봇에 bags/$TAG가 이미 있다. TAG를 바꾼다"
 [ ! -e "$out/$TAG" ] || die "PC에 $out/$TAG가 이미 있다. TAG를 바꾼다"
 pcenv || die "pc_env.sh"
-say "== $TAG 올림: $NS 정책 $POLICY DOCK=$DOCK (키트 $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT'))"
+say "== $TAG 올림: $NS 정책 $POLICY DOCK=$DOCK 시작 자세 ($START) (키트 $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT'))"
 say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
 
 # ---- 기록 켜기 ----
@@ -35,7 +38,7 @@ rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv -
 sleep 2; rs "kill -0 \$(cat logs/cpu_$TAG.pid)" || die "CPU 기록이 바로 끝났다(logs/cpu_$TAG.log)"
 
 # ---- 띄우기 (MPPI는 주지 않는다) ----
-rs "DOCK_STUB=$DOCK RL_POLICY=$POLICY ./start.sh $NS 0.12 0.10 1.5708" 2>&1 | tee -a "$runs/run_$TAG.log"
+rs "DOCK_STUB=$DOCK RL_POLICY=$POLICY ./start.sh $NS $START" 2>&1 | tee -a "$runs/run_$TAG.log"
 [ "${PIPESTATUS[0]}" = 0 ] || die "start.sh 실패"
 
 # ---- Nav2 active 뒤 IDLE까지 ----
