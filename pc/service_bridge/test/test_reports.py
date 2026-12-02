@@ -139,6 +139,20 @@ def test_operator_abort_is_kept_as_the_history_reason(pool, conn, seeded):
     assert row == ("OPERATOR_ABORT", True)
 
 
+@pytest.mark.parametrize("placed,missing", [({"mentos": 1}, {"mentos": 1}), ({"mentos": 2}, {})])
+def test_operator_abort_partial_is_applied_with_the_history_reason(pool, conn, seeded, placed, missing):
+    """PARTIAL(담은 것이 있는 강제 종료, 다 담았어도 PARTIAL)이 반영되고 이유가 이력에 남는지 지킨다."""
+    t = trip_of(seeded, conn, {"mentos": 2})
+    rep = rep_for(t)
+    assert apply_report(pool, rep(1, "FILLING"), D()) == ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep(2, "PARTIAL", reason="OPERATOR_ABORT", placed=placed,
+                                  missing=missing), D()) == ReportOut(True, "APPLIED")
+    row = conn.execute(
+        "select reason from status_history where trip_id = %s and to_status = 'PARTIAL'",
+        (t,)).fetchone()
+    assert row == ("OPERATOR_ABORT",)
+
+
 def test_db_down_gives_db_error():
     p = make_pool("postgresql://postgres:x@localhost:55999/none", open=True)
     try:
