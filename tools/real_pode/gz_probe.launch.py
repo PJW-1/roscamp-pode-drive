@@ -15,6 +15,7 @@ ARGS = {
     "cmd_response": ("", "비면 끔. v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06,v_deadband=0"
                          " 형식이면 /<ns>/cmd_vel을 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를"
                          " Gazebo에 넘긴다"),
+    "angular_accel": ("", "비면 모델 기본(각가속도 한계 2.0). rad/s² 값이면 각가속도 한계만 그 값으로"),
 }
 
 
@@ -36,7 +37,9 @@ def _start(context):
     return [*launch_parts.world(value("gui").lower() in ("true", "1"), arena.world),
             launch_parts.bridge([ns], cmd_response=bool(response)),
             *response,
-            *launch_parts.model(ns, float(value("x")), float(value("y")), float(value("yaw")))]
+            *launch_parts.model(ns, float(value("x")), float(value("y")), float(value("yaw")),
+                                angular_accel=(float(value("angular_accel"))
+                                               if value("angular_accel") else None))]
 
 
 def generate_launch_description():

@@ -39,13 +39,19 @@ class Channel:
         self._out = 0.0
         self._last: float | None = None
 
+    def _reset_if_back(self, t: float) -> None:
+        # 시계가 뒤로 가면(시뮬 리셋) 처음 상태로
+        if self._last is not None and t < self._last:
+            self._queue.clear()
+            self._held = self._out = 0.0
+            self._last = None
+
     def push(self, t: float, value: float) -> None:
+        self._reset_if_back(t)
         self._queue.append((t, value))
 
-    def step(self, t: float) -> float:
-        # 지연이 지난 입력 중 가장 최근 것을 잡는다(그 전 입력은 버린다)
-        while self._queue and self._queue[0][0] <= t - self.delay:
-            self._held = self._queue.popleft()[1]
+    def _advance(self, t: float) -> None:
+        """지금 잡은 값을 목표로 t까지 응답을 진행한다."""
         target = 0.0 if abs(self._held) < self.deadband else self._held
         dt = 0.0 if self._last is None else max(t - self._last, 0.0)
         self._last = t
@@ -53,6 +59,17 @@ class Channel:
             self._out = target
         else:
             self._out += (target - self._out) * (1.0 - math.exp(-dt / self.tau))
+
+    def step(self, t: float) -> float:
+        self._reset_if_back(t)
+        # 지연이 끝난 입력마다 그 시각까지는 앞 값으로 진행한 뒤 바꾼다(step 사이에 끝나도 시각을 지킨다)
+        while self._queue and self._queue[0][0] + self.delay <= t:
+            stamp, value = self._queue.popleft()
+            due = stamp + self.delay
+            if self._last is not None and due > self._last:
+                self._advance(due)
+            self._held = value
+        self._advance(t)
         return self._out
 
 

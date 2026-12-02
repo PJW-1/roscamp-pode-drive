@@ -45,6 +45,8 @@ ARGS = {
     "cmd_response": ("", "시뮬 전용. 비면 끔. v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06,"
                          "v_deadband=0 형식(초, m/s; 적지 않은 키는 0)이면 /<ns>/cmd_vel을"
                          " 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를 Gazebo에 넘긴다"),
+    "sim_angular_accel": ("", "시뮬 전용. 비면 모델 기본(DiffDrive 각가속도 한계 = 선가속도 한계 2.0)."
+                              " rad/s² 값이면 각가속도 한계만 그 값으로(응답 노드가 실물 회전 반응을 맡을 때)"),
 }
 STILL = "pode_still"
 
@@ -123,7 +125,9 @@ def _start(context):
                                    plan_keep=keep in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
-                                                if value("lidar_noise") else None))]
+                                                if value("lidar_noise") else None),
+                                   angular_accel=(float(value("sim_angular_accel"))
+                                                  if value("sim_angular_accel") else None))]
     if obstacles_file:
         actions.append(Node(package="fleet_gz_sim", executable="sim_obstacles",
                             name="sim_obstacles", output="screen",

@@ -11,6 +11,9 @@
   <xacro:arg name="name" default="pode1"/>
   <!-- 라이다 거리 잡음 표준편차(m). 비교용(one_pode lidar_noise)으로만 바꾼다 -->
   <xacro:arg name="lidar_noise" default="0.02"/>
+  <!-- 각가속도 한계(rad/s²). 0이면 선속도와 같은 한계(아래 2.0)를 쓴다. 응답 노드 비교용(one_pode sim_angular_accel)으로만 바꾼다 -->
+  <xacro:arg name="angular_accel" default="0"/>
+  <xacro:property name="angular_accel" value="$(arg angular_accel)"/>
   <xacro:property name="gz" value="/model/$(arg name)"/>
   <xacro:include filename="$(find pinky_description)/urdf/pinky.urdf.xacro"/>
   <xacro:insert_robot namespace="" is_sim="false" cam_tilt_deg="8" screen_tilt_deg="-25"/>
@@ -25,6 +28,10 @@
       <max_velocity>1.0</max_velocity>
       <min_acceleration>-2.0</min_acceleration>
       <max_acceleration>2.0</max_acceleration>
+      <xacro:if value="${float(angular_accel) > 0}">
+        <min_angular_acceleration>-${angular_accel}</min_angular_acceleration>
+        <max_angular_acceleration>${angular_accel}</max_angular_acceleration>
+      </xacro:if>
       <topic>${gz}/cmd_vel</topic>
       <odom_topic>${gz}/odom</odom_topic>
       <tf_topic>${gz}/tf</tf_topic>

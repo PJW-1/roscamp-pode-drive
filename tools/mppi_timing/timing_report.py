@@ -22,7 +22,8 @@ max는 최대다. 로그 값을 기준과 견줄 때는 반올림 반 단위(pad
 visualize 진단 판은 판정에서 뺀다: start.sh의 MPPI_VISUALIZE=1이 launch 로그에 남기는 줄
 "real_pode: mppi_visualize on"이 있는 로그, 또는 visualize가 켜져야 나오는 transformed_global_plan ·
 optimal_trajectory 토픽에 메시지가 있는 bag은 visualize=yes로 따로 보고하고 기준에 견주지 않는다
-(visualize가 계산 시간을 늘리므로 판정용 판과 섞지 않는다).
+(visualize가 계산 시간을 늘리므로 판정용 판과 섞지 않는다). 그 두 토픽을 담지 않은 진단 판 bag은
+--viz-bag으로 준다(같이 따로 보고한다).
 
 기준(--max-p50, --max-p95, --max-ms, --max-over-slow)은 사용자가 정해 준다. 끝 코드:
 기준 미달이 하나라도 있으면 1, 아니고 자료가 없는 controller가 있으면 2, 그 밖에는 0.
@@ -250,6 +251,8 @@ def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--log", nargs="+", default=[], type=Path, help="launch 로그 파일")
     ap.add_argument("--bag", nargs="+", default=[], type=Path, help="rosbag2 폴더나 .mcap")
+    ap.add_argument("--viz-bag", nargs="+", default=[], type=Path,
+                    help="visualize 진단 판 bag(시각화 토픽이 없어도 진단 판으로 따로 보고)")
     ap.add_argument("--controller", help="이 이름만(로그의 이름, bag은 <이름>/compute_ms)")
     ap.add_argument("--topic", help="bag에서 읽을 토픽(기본: /compute_ms로 끝나는 모든 토픽)")
     ap.add_argument("--slow-ms", type=float, default=50.0,
@@ -263,8 +266,8 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    if not args.log and not args.bag:
-        build_parser().error("--log 또는 --bag이 필요하다")
+    if not args.log and not args.bag and not args.viz_bag:
+        build_parser().error("--log, --bag 또는 --viz-bag이 필요하다")
 
     summaries, incomplete, no_data = [], {}, []
     if args.log:
@@ -278,22 +281,23 @@ def main(argv=None):
             for s in part:
                 s.visualize = viz
             summaries += part
-            no_data += miss
+            no_data += [(n, viz) for n in miss]
             for k, v in inc.items():
                 incomplete[k] = incomplete.get(k, 0) + v
-    for bag in args.bag:
-        viz = bag_visualize(bag)
+    for bag, declared in [(b, False) for b in args.bag] + [(b, True) for b in args.viz_bag]:
+        viz = declared or bag_visualize(bag)
         for topic, values in read_bag_samples(bag, args.topic).items():
             s = summarize_samples(topic, values, args.slow_ms)
             if s:
                 s.visualize = viz
                 summaries.append(s)
             else:
-                no_data.append(topic)  # 토픽은 있는데 값이 없다
-    # 다른 입력(같은 토픽의 다른 bag, 로그 이름과 bag 토픽이 서로 맞는 것)에 자료가 있으면
-    # 자료 없음이 아니다
-    no_data = sorted({n for n in no_data
-                      if not any(matches(s.name, n) or matches(n, s.name) for s in summaries)})
+                no_data.append((topic, viz))  # 토픽은 있는데 값이 없다
+    # 같은 종류(판정용/진단) 다른 입력(같은 토픽의 다른 bag, 로그 이름과 bag 토픽이 서로 맞는 것)에
+    # 자료가 있으면 자료 없음이 아니다. 진단 판 자료가 판정용 판의 자료 없음을 지우지 않는다
+    no_data = sorted({n for n, viz in no_data
+                      if not any((matches(s.name, n) or matches(n, s.name)) and s.visualize == viz
+                                 for s in summaries)})
 
     if args.controller:
         c = args.controller

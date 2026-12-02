@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from fleet_gz_sim.cmd_response import CmdResponse, parse_spec
+from fleet_gz_sim.cmd_response import Channel, CmdResponse, parse_spec
 
 
 def run_logic(spec, inputs, times):
@@ -47,8 +47,33 @@ def test_first_order_response_follows_the_time_constant():
 def test_delay_and_tau_compose():
     times = [i * 0.01 for i in range(20)]
     out = run_logic("v_delay=0.05,v_tau=0.05", [(0.0, 0.1, 0.0)], times)
-    assert all(v == 0.0 for v, _ in out[:5])
-    assert out[5][0] == pytest.approx(0.1 * (1 - math.exp(-0.01 / 0.05)))
+    # 0.05 s에 지연이 끝나므로 응답은 그 뒤부터 오른다
+    assert all(v == 0.0 for v, _ in out[:6])
+    assert out[6][0] == pytest.approx(0.1 * (1 - math.exp(-0.01 / 0.05)))
+    assert out[15][0] == pytest.approx(0.1 * (1 - math.exp(-0.10 / 0.05)))
+
+
+def test_an_input_due_between_steps_starts_at_its_due_time():
+    # 0.003 s 입력 + 지연 0.05 → 0.053 s부터. 0.06 s step에서는 0.007 s 응답만
+    out = run_logic("v_delay=0.05,v_tau=0.05", [(0.003, 0.1, 0.0)], [0.0, 0.05, 0.06])
+    assert out[1][0] == 0.0
+    assert out[2][0] == pytest.approx(0.1 * (1 - math.exp(-0.007 / 0.05)))
+
+
+def test_short_pulses_between_steps_still_drive_the_output():
+    # step 사이에 들어온 짧은 펄스(0.1 → 0)도 그 길이만큼 응답에 남는다
+    out = run_logic("v_tau=0.05", [(0.0, 0.0, 0.0), (0.002, 0.1, 0.0), (0.006, 0.0, 0.0)],
+                    [0.0, 0.01])
+    assert out[1][0] == pytest.approx(0.1 * (1 - math.exp(-0.004 / 0.05)) * math.exp(-0.004 / 0.05))
+
+
+def test_a_clock_going_back_resets_the_channel():
+    ch = Channel(delay=0.05, tau=0.0)
+    ch.push(10.0, 0.2)
+    assert ch.step(10.1) == 0.2
+    ch.push(1.0, 0.05)
+    assert ch.step(1.0) == 0.0
+    assert ch.step(1.06) == 0.05
 
 
 def test_deadband_zeroes_small_linear_speed_only():
@@ -72,9 +97,15 @@ def test_spec_parsing_fills_missing_keys_with_zero():
 
 
 # ---- launch 배선 ----
-launch_parts = pytest.importorskip("fleet_gz_sim.launch_parts")
+# launch가 없는 환경에서는 배선 시험만 건너뛴다(위 로직 시험은 돈다)
+try:
+    from fleet_gz_sim import launch_parts
+except ImportError:
+    launch_parts = None
+needs_launch = pytest.mark.skipif(launch_parts is None, reason="launch packages not importable")
 
 
+@needs_launch
 def test_bridge_is_unchanged_when_off():
     args, remaps = launch_parts.bridge_args("pode1")
     assert args == launch_parts.bridge_args("pode1", False)[0]
@@ -83,6 +114,7 @@ def test_bridge_is_unchanged_when_off():
     assert not any("cmd_vel_gz" in b for _, b in remaps)
 
 
+@needs_launch
 def test_bridge_remaps_only_cmd_vel_when_on():
     off = launch_parts.bridge_args("pode1")
     on = launch_parts.bridge_args("pode1", True)
@@ -102,12 +134,14 @@ def made(monkeypatch):
     monkeypatch.setattr(launch_parts, "Node", Made)
 
 
+@needs_launch
 def test_bridge_node_follows_the_flag(made):
     assert launch_parts.bridge(["pode1"]).kw["remappings"] == launch_parts.bridge_args("pode1")[1]
     on = launch_parts.bridge(["pode1"], cmd_response=True).kw["remappings"]
     assert ("/model/pode1/cmd_vel", "/pode1/cmd_vel_gz") in on
 
 
+@needs_launch
 def test_node_is_added_only_with_a_spec(made):
     assert launch_parts.cmd_response_nodes("pode1", "") == []
     assert launch_parts.cmd_response_nodes("pode1", "  ") == []
@@ -117,6 +151,24 @@ def test_node_is_added_only_with_a_spec(made):
     assert params == {"use_sim_time": True, "robot": "pode1", "spec": "v_delay=0.03,w_tau=0.06"}
 
 
+@needs_launch
 def test_wrong_spec_stops_before_launch():
     with pytest.raises(ValueError, match="cmd_response"):
         launch_parts.cmd_response_nodes("pode1", "v_delay=oops")
+
+
+def _xacro_args(node):
+    desc = node.kw["parameters"][0]["robot_description"]
+    [command] = desc.value
+    return "".join(getattr(part, "text", str(part)) for part in command.command)
+
+
+@needs_launch
+def test_model_angular_accel_is_passed_only_when_set(made):
+    default = _xacro_args(launch_parts.model("pode1", 0, 0, 0)[0])
+    assert "angular_accel" not in default
+    raised = _xacro_args(launch_parts.model("pode1", 0, 0, 0, angular_accel=20)[0])
+    assert raised == default + " angular_accel:=20.0"
+    for bad in (0, -1, float("nan")):
+        with pytest.raises(ValueError, match="angular_accel"):
+            launch_parts.model("pode1", 0, 0, 0, angular_accel=bad)

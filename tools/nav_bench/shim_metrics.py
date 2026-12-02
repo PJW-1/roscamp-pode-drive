@@ -1,6 +1,8 @@
 """RotationShim 재개입 지표(12-02 단계 0b). 실물 분석 results/2026-12-02/mppi_pi4_real/analysis/rotshim_timeline.py의
 정의를 bench_node 판 기록(JSON)에 옮겼다. 다른 점: 자세는 AMCL 대신 Gazebo 참값(sim/truth)을 쓴다.
-- 명령 가르기: 같은 controller의 compute_ms가 15 ms 안에 있으면 mppi, 아니고 v == 0, w != 0이면 rot(shim 회전).
+- 명령 가르기: 같은 controller의 compute_ms가 명령 15 ms 앞 ~ 5 ms 뒤 안에 있으면 mppi, 아니고 v == 0, w != 0이면
+  rot(shim 회전). 실물 정의는 앞 15 ms만 본다. 시뮬은 두 토픽을 받은 시각(bench_node 콜백)으로 재는데, 같은 대기에서
+  cmd_vel 콜백이 먼저 돌면 compute_ms가 몇 ms 늦게 찍히므로 뒤 5 ms를 둔다. 다음 MPPI 호출은 50 ms 뒤(20 Hz)라 잡히지 않는다.
 - rot 조각: rot 명령이 0.15 s 안 간격으로 이어진 것. 길이 = 마지막 - 첫 + 0.05 s.
   분류: 시작 때 goal 0.05 m 안이면 goal(끝 방향), 아니고 시작 전 0.3 s 안에 경로 도착(plan_kept)이 있으면
   first(구간 첫 경로) / mid(중간 경로), 나머지 other.
@@ -13,6 +15,7 @@ SAMPLE = 0.15
 ENGAGE = 0.25
 XY_TOL = 0.05
 MATCH_S = 0.015
+MATCH_AFTER_S = 0.005
 GAP_S = 0.15
 
 
@@ -39,7 +42,7 @@ def label_cmds(cmd, compute_t) -> list[str]:
     for t, v, w in cmd:
         i = bisect.bisect_left(compute_t, t)
         near = [compute_t[k] for k in (i - 1, i) if 0 <= k < len(compute_t)]
-        if any(abs(t - c) <= MATCH_S for c in near):
+        if any(-MATCH_AFTER_S <= t - c <= MATCH_S for c in near):
             out.append("mppi")
         elif v == 0.0 and w != 0.0:
             out.append("rot")

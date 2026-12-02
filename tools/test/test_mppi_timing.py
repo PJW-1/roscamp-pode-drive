@@ -366,3 +366,24 @@ def test_bag_without_visualize_topics_is_checked(tmp_path, capsys):
     assert not tr.bag_visualize(uri)
     assert tr.main(["--bag", str(uri), "--max-p95", "1"]) == 1
     assert "visualize" not in capsys.readouterr().out
+
+
+def test_a_declared_visualize_bag_is_diagnostic_without_the_topics(tmp_path, capsys):
+    uri = _write_bag(tmp_path, [("/pode1/FollowPathMPPI/compute_ms", "std_msgs/msg/Float32")])
+    assert tr.main(["--viz-bag", str(uri), "--max-p95", "1"]) == 2
+    out = capsys.readouterr().out
+    assert "visualize=yes" in out and "FAIL" not in out
+
+
+def test_diagnostic_data_does_not_clear_missing_checked_data(tmp_path, capsys, monkeypatch):
+    (tmp_path / "judge").mkdir()
+    (tmp_path / "viz").mkdir()
+    topic = "/pode1/FollowPathMPPI/compute_ms"
+    empty = _write_bag(tmp_path / "judge", [(topic, "std_msgs/msg/Float32")])
+    viz = _write_bag(tmp_path / "viz", [(topic, "std_msgs/msg/Float32")])
+    real = tr.read_bag_samples
+    # 판정용 bag은 토픽만 있고 값이 없는 경우
+    monkeypatch.setattr(tr, "read_bag_samples", lambda bag, t=None: (
+        {topic: []} if str(bag) == str(empty) else real(bag, t)))
+    assert tr.main(["--bag", str(empty), "--viz-bag", str(viz)]) == 2
+    assert "RESULT NO_DATA" in capsys.readouterr().out

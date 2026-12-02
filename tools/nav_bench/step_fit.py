@@ -2,8 +2,8 @@
   python3 tools/nav_bench/step_fit.py OUT_DIR/step_linear.csv OUT_DIR/step_angular.csv
 맞춤 식과 격자는 feat/rl-tracks-2026-11-26의 docs/rl_sysid_2026-11-25/fit_response.py와 같다:
 y = A (1 - exp(-(t - d) / tau)), t > d, 계단 시작 뒤 1 s 창, d 0~0.15 s, tau 0.0025~0.2 s(0.0025 간격).
-응답 노드 맞추기 판정(기준 문서 3절): 0.12 m/s 근처 계단(v0.05 · v0.10, w0.50 · w1.00)의 d, tau가
-실물 11-24 범위 ± 0.01 s 안.
+응답 노드 맞추기 판정(기준 문서 3절): 주행 범위(v ≤ 0.12 m/s, w ≤ 1.0 rad/s)의 계단 v0.05 · v0.10 · w0.50 · w1.00
+모두에서 판마다 맞춘 d, tau가 실물 11-24 계단 범위 ± 0.01 s 안. 넷 중 하나라도 없으면 통과가 아니다.
 """
 import math
 import sys
@@ -16,9 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "real_pode"))
 import step_report as sr  # noqa: E402
 
 FIT_WINDOW_S = 1.0
-# 실물 pode2 11-24 계단(report_2026-11-26_rl_sysid): 판정에 쓰는 label의 (d 범위, tau 범위)
-REAL = {"v0.05": ((0.052, 0.058), (0.058, 0.065)), "v0.10": ((0.055, 0.058), (0.065, 0.068)),
-        "w0.50": ((0.040, 0.060), (0.075, 0.085)), "w1.00": ((0.058, 0.058), (0.065, 0.068))}
+# 실물 pode2 11-24 계단 범위(기준 문서 3절): 축마다 (d 범위, tau 범위)
+V_REAL = ((0.055, 0.084), (0.061, 0.077))
+W_REAL = ((0.053, 0.058), (0.067, 0.080))
+REAL = {"v0.05": V_REAL, "v0.10": V_REAL, "w0.50": W_REAL, "w1.00": W_REAL}
 MARGIN = 0.01
 
 
@@ -66,6 +67,10 @@ def main(argv=None):
         rt = f"{real[1][0]:.3f}-{real[1][1]:.3f}" if real else "-"
         print(f"| {label} | {len(ds)} | {np.mean(ds):.3f} ({min(ds):.3f}-{max(ds):.3f}) | "
               f"{np.mean(taus):.3f} ({min(taus):.3f}-{max(taus):.3f}) | {rd} | {rt} | {verdict} |")
+    missing = sorted(set(REAL) - set(res))
+    if missing:
+        ok_all = False
+        print(f"\n판정 label 없음: {', '.join(missing)}")
     print(f"\n판정 label 모두 ± 0.01 안: {'예' if ok_all else '아니오'}")
     return 0 if ok_all else 1
 

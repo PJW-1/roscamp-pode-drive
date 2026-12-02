@@ -100,6 +100,12 @@ def test_commands_are_split_by_compute_stamps():
     assert sm.label_cmds(cmd, [0.995, 1.149]) == ["mppi", "rot", "zero", "mppi"]
 
 
+def test_a_compute_stamp_well_after_a_command_does_not_claim_it():
+    # 15 ms 앞은 짝, 4 ms 뒤(콜백 순서)도 짝, 10 ms 뒤는 짝이 아니다
+    cmd = [[2.000, 0.0, 0.5], [2.100, 0.0, 0.5], [2.200, 0.0, 0.5]]
+    assert sm.label_cmds(cmd, [1.985, 2.104, 2.210]) == ["mppi", "mppi", "rot"]
+
+
 def leg_rec(cmd, compute, kept, truth, ctl="FollowPathMPPI_L1"):
     return {"controller": ctl, "cmd": cmd, "compute": [[t, ctl, 5.0] for t in compute],
             "kept": kept, "truth": truth}
@@ -154,3 +160,28 @@ def test_leg_metrics_use_the_leg_goal_and_report_the_end_yaw_error():
     assert row["ok"] and row["leg"] == "side7"
     assert row["end_err_m"] == pytest.approx(0.01) and row["end_yaw_err_rad"] == pytest.approx(0.1)
     assert row["start_err_m"] == pytest.approx(0.0)
+
+
+# ---- 칸 표 ----
+def test_tune_report_counts_far_stalls_per_repeat_for_b():
+    import tune_report as tr
+
+    def row(rep, stall_s, leg="side5"):
+        return {"scenario": "e3_side", "leg": leg, "controller": "FollowPathMPPI_S_once",
+                "repeat": rep, "stall_far_s": stall_s, "mid_reint_cmd_s": None,
+                "mppi_cmd_n": None, "shim_gt025_n": None}
+    rows = [row(0, 0.0), row(0, 12.0, "side7"), row(1, 9.0), row(2, 0.0)]
+    assert "1/3판" in tr.verdicts(rows) and "→ 재현" in tr.verdicts(rows)
+    assert "재현 안 됨" in tr.verdicts([row(0, 9.9)])
+
+
+def test_tune_report_pools_the_shim_fraction_for_a():
+    import tune_report as tr
+    rows = [{"scenario": "oe3", "leg": "to_e3", "controller": "FollowPathMPPI_L1", "repeat": 0,
+             "mid_reint_cmd_s": 0.5, "mppi_cmd_n": 100, "shim_gt025_n": 30, "stall_far_s": 0},
+            {"scenario": "oe3", "leg": "to_oout", "controller": "FollowPathMPPI_L1", "repeat": 0,
+             "mid_reint_cmd_s": 0.5, "mppi_cmd_n": 300, "shim_gt025_n": 60, "stall_far_s": 0}]
+    text = tr.verdicts(rows)
+    assert "22 %" in text and "재현 안 됨" in text  # 90/400, 0.5 s < 1.7 s
+    rows[0]["mid_reint_cmd_s"] = 3.0
+    assert "→ 재현" in tr.verdicts(rows)  # 평균 1.75 s
