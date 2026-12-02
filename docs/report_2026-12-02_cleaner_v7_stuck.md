@@ -257,11 +257,14 @@ pode1이 Q2로 가는 주문을 받고 가운데 통로(y ≈ 0.58)를 동쪽으
 | `pc/fleet_core` | 1909 passed, 7 xfailed | 1913 passed, 7 xfailed | 새 시험 4개 |
 | `sim/fake_robots` (ROS 안 쓰는 파일) | 1036 passed, 1 skipped, 30 xfailed | 1036 passed, 1 skipped, 30 xfailed | |
 | `tools` | 434 passed, 2 skipped | 433 passed, 2 skipped, 1 failed → 다시 돌려 통과 | 아래 |
-| `sim/fake_robots` (`test_ros_*.py` 11개 + `test_launch_dock_wait.py`) | 돌리는 중(후속 커밋에서 채움) | 12개 파일 모두 exit 0: 18 · 25 · 3 · 13 · 3 · 9 · 62 · 18 · (realism) · 31 · 21 · 5 passed | `test_ros_pode_realism.py`는 통과했지만 마지막 줄이 예외 문구라 수를 못 읽었다. 후속 커밋에서 다시 센다 |
-| `pc/fleet_manager` | 돌리는 중(후속 커밋에서 채움) | 349 passed | |
+| `sim/fake_robots` (`test_ros_*.py` 11개 + `test_launch_dock_wait.py`) | 12개 파일 모두 통과, 215 passed | 12개 파일 모두 통과, 215 passed | 파일별: 18 · 25 · 3 · 13 · 3 · 9 · 62 · 18 · 7 · 31 · 21 · 5 (전 · 후 같음) |
+| `pc/fleet_manager` | 348 passed, 1 failed → 다시 돌려 통과 | 349 passed | 아래 |
 
-- `tools`의 실패 1건은 `test/test_step_probe.py::test_a_second_probe_is_refused`다. 실제 ROS 노드를 띄우는 시험이고, Gazebo가 돌던 때에 같이 돌렸다.
-  Gazebo가 끝난 뒤 고친 쪽에서 그 파일만 3번 다시 돌려 3번 모두 47 passed였다. 추측: 부하 때문에 때를 놓친 것. 청소 코드와는 닿지 않는 시험이다.
+- `tools`의 실패 1건(고친 쪽)은 `test/test_step_probe.py::test_a_second_probe_is_refused`다. 실제 ROS 노드를 띄우는 시험이고, Gazebo가 돌던 때에 같이 돌렸다.
+  Gazebo가 끝난 뒤 그 파일만 고친 쪽 · 고치기 전 쪽에서 3번씩 다시 돌려 모두 47 passed였다.
+- `pc/fleet_manager`의 실패 1건(고치기 전 쪽)은 `test_scenario_integration.py::test_scenario_finishes_and_matches_the_contract[basic_orders]`다.
+  그 묶음이 돌던 때에 Gazebo bag 분석을 같이 돌렸다. 그 시험만 고치기 전 쪽에서 2번 다시 돌려 2번 모두 통과했다.
+- 두 실패 모두 추측으로는 부하 때문에 때를 놓친 것이다. 한쪽 나무에서만 한 번씩 났고, 다시 돌리면 통과한다. 원인을 따로 확인하지는 않았다.
 - skip · xfail 수는 늘지 않았다. 새로 더한 skip · xfail은 없다.
 - 돌리지 않은 것: `pode/*`, `sim/fleet_gz_sim`, `iponic_bringup` 등 이번에 바꾸지 않은 꾸러미의 시험.
 
@@ -337,6 +340,8 @@ pode1이 Q2로 가는 주문을 받고 가운데 통로(y ≈ 0.58)를 동쪽으
 | 3 (재검토) | b6dd846c..a51e2229 | [확정] 2건: 다시 보는 간격의 하한만 봄 / `yield_try_at`을 기본값 0으로만 봄 | 단언을 조임(202bdf91) |
 | 4 (재검토) | a51e2229..202bdf91 | 결함 없음 | |
 | 5 (보고서 · Gazebo 분석) | 202bdf91..fd1c99b0 | [확정] 8건: 접촉을 반올림한 틈으로 셈 / "겹친 시간"이 틈 2 cm 아래 구간의 길이였음 / 다각형이 통째로 들어간 경우를 못 잡음 / "245 s까지"에 그 뒤의 정보가 섞일 수 있음 / 만남 고르기가 Q2 주문인지 안 봄 / 요약의 "12판 모두 출고" / "0.20 m로는 같다" / (나)안의 "v7 수치는 그대로" | 앞의 둘은 반올림 전 값으로 다시 셌다: 접촉 판정은 그대로(후 3판 모두 변이 엇갈림), 겹친 시간은 2.1 · 22 · 1.7 s에서 1.48 · 21.2 · 1.08 s로 고침. 245 s 세기와 Q2 조건을 조였고(표의 수는 같음), 문구 셋을 고침. 통째로 들어간 경우는 고치지 않고 4.3절에 한계로 적음. 문서 검토는 한 번만 받는다 |
+| 6 (재검토) | fd1c99b0..dcee52b3 | [확정] 3건: 겹친 시간에 사이에 떨어진 표본이 끼어도 이어서 더함 / 만남 구간을 반올림한 시각으로 나눔 / 245 s 경계를 반올림한 시각으로 판정 | 셋 다 고침(f7c95ae9). 12판을 다시 분석해 표 두 개가 전과 같음을 확인 |
+| 7 (재검토) | dcee52b3..f7c95ae9 | [확정] 1건: 처음 엇갈린 시각을 소수 셋째 자리로 반올림한 뒤 245 s와 비교 | 고치지 않음. 경계에서 0.5 ms 안의 차이이고, 12판의 처음 엇갈린 시각은 208~210 s다. 같은 변경의 세 번째 재검토라 여기서 멈춤 |
 
 도구를 고치면서 기준 문서의 숫자와 판정은 바뀌지 않았다(STUCK 수 · 영역 × 규칙 표 · ΔT · ΔW 모두 고치기 전 값과 같다).
 
