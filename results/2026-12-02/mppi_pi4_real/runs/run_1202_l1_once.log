@@ -1,0 +1,25 @@
+11:47:11 == 1202_l1_once 시작: pode2 MPPI=1 LAPS=3 (b5b952df)
+11:47:12 throttle 시작: throttled=0x80000 temp=67.6'C 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1202_l1_once (pid 19911), log logs/bag_1202_l1_once.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 20261), log /home/pinky/nav2fleet_real/logs/launch_114723.log
+11:47:28 Nav2가 뜨기를 기다린다(최대 180 s)
+11:47:54 트리: String value is: /tmp/nav2_tree_mppi_yq4o_1nl.xml
+11:47:59 배터리: 94.97000122070312
+11:47:59 == 주행 3바퀴
+11:50:44 laps 종료 코드 1 (0이면 3바퀴 모두 SUCCEEDED)
+11:50:56 == 내리는 중
+still alive after 20 s: 20507 joint_state_pub 
+11:51:24 stop.sh가 실패했다. 한 번 더 내린다
+group 20261 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+11:51:25 !!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+stopped; bag at /home/pinky/nav2fleet_real/bags/1202_l1_once
+11:51:29 throttle 끝: throttled=0x80000 temp=76.4'C 
+11:51:35 가져온 곳: /home/ane/ros2camp/podedrive_ws/mppi_pi4_2026-12-02/robot (launch_114723.log)
+11:51:35 == 판정 (p95 25 ms 이하, 50 ms 초과 0번)
+/pode2/FollowPathMPPI/compute_ms source=bag n=2573 p50=10.31 p95=16.95 max=34.70 over_slow=0 slow_ms=50.0 exact=yes parts=1
+  check p95<=25: 16.9472 PASS
+  check over_slow<=0: 0 PASS
+RESULT PASS
+11:51:35 판정 종료 코드 0 (0 통과, 1 미달, 2 자료 없음)

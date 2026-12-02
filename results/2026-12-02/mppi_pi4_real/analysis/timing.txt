@@ -1,0 +1,8 @@
+/pode2/FollowPathMPPI/compute_ms source=bag n=628 p50=9.14 p95=18.09 max=39.37 over_slow=0 slow_ms=50.0 exact=yes parts=1
+  check p95<=25: 18.0859 PASS
+  check over_slow<=0: 0 PASS
+RESULT PASS
+/pode2/FollowPathMPPI/compute_ms source=bag n=2573 p50=10.31 p95=16.95 max=34.70 over_slow=0 slow_ms=50.0 exact=yes parts=1
+  check p95<=25: 16.9472 PASS
+  check over_slow<=0: 0 PASS
+RESULT PASS
