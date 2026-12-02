@@ -8,7 +8,7 @@ from fleet_core.fleet_map.geometry import point_segment_distance
 from fleet_core.traffic.mission import MOVE
 
 from .robots import ORDER, Goal, LeftReport, LegLeft, MovePlan
-from .routes import (PASS, STOP, _nearest, along, eta_speed, left_s, nav_end_s, nav_stretch,
+from .routes import (PASS, STOP, _nearest, _pieces, eta_speed, left_s, nav_end_s, nav_stretch,
                      travel_s)
 
 REJECTED = "ORDER_UPDATE_REJECTED"
@@ -120,12 +120,14 @@ class OrderAnswers:
             # 지금 ETA(left_s)처럼 가장 가까운 끝점 직선부터
             k, _ = _nearest([(e.points[0], e.points[-1]) for e in edges], m.x, m.y)
         else:
-            k = 0
+            # route.done은 조각이 끝나야 넘어가므로 조각의 모든 edge 꺾은선에 투영한다
+            owner = [j for j, e in enumerate(edges) for _ in _pieces(e)]
+            index, s = _nearest([pc for e in edges for pc in _pieces(e)], m.x, m.y)
+            k = owner[index]
         straight = (math.dist(here, edges[k].points[-1])
                     + sum(math.dist(e.points[0], e.points[-1]) for e in edges[k + 1:]))
         if mode != NAV_GOAL:
-            path, source = (edges[0].length - along(edges[0], m.x, m.y)
-                            + sum(e.length for e in edges[1:])), "edge"
+            path, source = max(0.0, sum(e.length for e in edges) - s), "edge"
         else:
             plan = self._plan_on_leg(m)
             path, source = None, "line"
