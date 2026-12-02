@@ -217,7 +217,7 @@ def test_the_long_blocked_clock_ignores_turns_so_the_fleet_stall_watch_stays_lat
 
 
 def test_the_first_wait_comes_within_six_seconds_of_the_last_move():
-    """마지막 이동 뒤 0.8 s 섰다가 0.5 rad/s로 천천히 한쪽으로 돌아도, 첫 대기는 이동 뒤 6 s 안이다(첫 회전 1 s 안 + 창 4 s + 섬 1 s)."""
+    """마지막 이동 뒤 0.8 s 섰다가 0.5 rad/s로 천천히 한쪽으로 돌아도, 첫 대기는 이동 뒤 약 6 s(tick 한 번 안팎) 안이다(첫 회전 1 s 안 + 창 4 s + 섬 1 s)."""
     target = (START[0] - 0.6, 0.30, math.pi)
     poses = [(t, (START[0] + 0.12 * t, 0.30, 0.0)) for t in times(0.1, 5.0)]
     here = (START[0] + 0.12 * 5.0 + 0.06, 0.30)
