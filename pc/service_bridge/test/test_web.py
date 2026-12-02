@@ -33,9 +33,11 @@ class Wake:
 
 def _make_client(pool, mode):
     wake = Wake()
-    app = create_app(pool, pool.conninfo, mode, wake)
+    wake_cmd = Wake()
+    app = create_app(pool, pool.conninfo, mode, wake, wake_commands=wake_cmd)
     with TestClient(app) as c:
         c.wake = wake
+        c.wake_cmd = wake_cmd
         _wait_listener(app)
         yield c
 
@@ -467,6 +469,127 @@ def test_db_busy_is_503(client, seeded, monkeypatch, make):
     assert r.json()["code"] == "BUSY"
     assert r.headers["Retry-After"] == "1"
     assert client.wake.count == 0
+
+
+# ---- POST · GET /api/admin/commands (설계 4.1) ----
+def _held(client, conn, seeded):
+    """주문을 접수하고 그 운반 건을 HELD로 만들어 trip_id를 돌려준다."""
+    trip = _post(client, _body(seeded)).json()["trip_ids"][0]
+    conn.execute("UPDATE trip SET status='HELD', robot_id='pode2' WHERE trip_id=%s", (trip,))
+    return trip
+
+
+def _cmd(client, seeded, command="force_partial", key=None, **body):
+    payload = {"account_id": seeded["accounts"]["admin"], **body}
+    return client.post(f"/api/admin/commands/{command}", json=payload,
+                       headers={"Idempotency-Key": key or str(uuid.uuid4())})
+
+
+def _admin_actions(conn):
+    return conn.execute("SELECT count(*) FROM admin_action").fetchone()[0]
+
+
+def test_admin_command_202(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    key = str(uuid.uuid4())
+    r = _cmd(client, seeded, key=key, trip_id=trip)
+    assert r.status_code == 202
+    assert r.json() == {"request_id": key, "command": "force_partial", "target": trip,
+                        "result": "SENT", "reason": "", "final_result": None}
+    assert client.wake_cmd.count == 1
+    assert client.wake.count == 1  # 주문 접수 때의 한 번 그대로
+
+
+def test_admin_command_replay_same_answer_wakes_once(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    key = str(uuid.uuid4())
+    first = _cmd(client, seeded, key=key, trip_id=trip)
+    again = _cmd(client, seeded, key=key, trip_id=trip)
+    assert again.status_code == 202
+    assert again.json() == first.json()
+    assert client.wake_cmd.count == 1
+    assert _admin_actions(conn) == 1
+
+
+@pytest.mark.parametrize("case, status, code", [
+    ("no_key", 400, "BAD_REQUEST"), ("not_uuid", 400, "BAD_REQUEST"),
+    ("no_trip_id", 400, "BAD_REQUEST"), ("extra_field", 400, "BAD_REQUEST"),
+    ("unknown_command", 404, "UNKNOWN_COMMAND"),
+    ("unknown_account", 404, "UNKNOWN_ACCOUNT"), ("user_account", 403, "NOT_ADMIN"),
+    ("unknown_trip", 404, "UNKNOWN_TRIP"), ("pode_for_fault_resolved", 404, "UNKNOWN_ROBOT"),
+    ("same_key_other_trip", 409, "IDEMPOTENCY_CONFLICT"),
+])
+def test_admin_command_errors(client, conn, seeded, case, status, code):
+    trip = _held(client, conn, seeded)
+    admin = seeded["accounts"]["admin"]
+    command, key, body = "force_partial", str(uuid.uuid4()), {"account_id": admin,
+                                                              "trip_id": trip}
+    headers = {"Idempotency-Key": key}
+    if case == "no_key":
+        headers = {}
+    elif case == "not_uuid":
+        headers = {"Idempotency-Key": "abc"}
+    elif case == "no_trip_id":
+        body = {"account_id": admin}
+    elif case == "extra_field":
+        body["bogus"] = 1
+    elif case == "unknown_command":
+        command = "resume_arm"
+    elif case == "unknown_account":
+        body["account_id"] = 999999
+    elif case == "user_account":
+        body["account_id"] = seeded["accounts"]["tester"]
+    elif case == "unknown_trip":
+        body["trip_id"] = "T-nope"
+    elif case == "pode_for_fault_resolved":
+        command, body = "fault_resolved", {"account_id": admin, "robot_id": "pode2"}
+    elif case == "same_key_other_trip":
+        assert _cmd(client, seeded, key=key, trip_id=trip).status_code == 202
+        client.wake_cmd.count = 0
+        before = _admin_actions(conn)
+        body["trip_id"] = _post(client, _body(seeded)).json()["trip_ids"][0]
+        r = client.post(f"/api/admin/commands/{command}", json=body, headers=headers)
+        assert (r.status_code, r.json()["code"]) == (status, code)
+        assert _admin_actions(conn) == before
+        assert client.wake_cmd.count == 0
+        return
+    before = _admin_actions(conn)
+    r = client.post(f"/api/admin/commands/{command}", json=body, headers=headers)
+    assert (r.status_code, r.json()["code"]) == (status, code)
+    assert _admin_actions(conn) == before
+    assert client.wake_cmd.count == 0
+
+
+def test_admin_command_in_test_mode_is_accepted(client_test_mode, conn, seeded):
+    # 접수 API는 시험 모드에서 막히므로 운반 건이 필요 없는 로봇 명령으로 본다 (D-05e)
+    r = _cmd(client_test_mode, seeded, command="fault_resolved", robot_id="arm_left")
+    assert r.status_code == 202
+    assert client_test_mode.wake_cmd.count == 1
+
+
+def test_admin_command_busy_is_503(client, conn, seeded, monkeypatch):
+    from service_bridge.web import app as app_mod
+    trip = _held(client, conn, seeded)
+
+    def busy(*_a, **_k):
+        raise __import__("psycopg").errors.LockNotAvailable("lock")
+    monkeypatch.setattr(app_mod, "place_command", busy)
+    r = _cmd(client, seeded, trip_id=trip)
+    assert r.status_code == 503
+    assert r.json()["code"] == "BUSY"
+    assert r.headers["Retry-After"] == "1"
+    assert client.wake_cmd.count == 0
+
+
+def test_get_admin_command(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    key = str(uuid.uuid4())
+    posted = _cmd(client, seeded, key=key, trip_id=trip).json()
+    r = client.get(f"/api/admin/commands/{key}")
+    assert r.status_code == 200
+    assert r.json() == {**posted, "trip_status": "HELD"}
+    r = client.get(f"/api/admin/commands/{uuid.uuid4()}")
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
 
 
 # ---- 화면 파일 (N-07) ----
