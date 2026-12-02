@@ -78,6 +78,21 @@ def test_candidates_copy_l1_with_timing_and_change_only_their_values():
     assert base["GoalAngleCritic"]["enabled"] is True and "rotate_to_heading_once" not in base
 
 
+def test_a4_candidates_change_only_wz_std_or_the_path_angle_critic():
+    # 12-03 A4 원인 가르기(docs/mppi_a4_criteria_2026-12-03.md): E = wz_std 0.2, P = PathAngle 문턱 0.35 · 무게 3
+    body = yaml.safe_load(tune.render(["L1", "E_wz02", "P_a035w3"]))["controller_server"]["ros__parameters"]
+    base, e, p = (body[f"FollowPathMPPI_{s}"] for s in ("L1", "E_wz02", "P_a035w3"))
+    assert base["wz_std"] == 0.4 and e["wz_std"] == 0.2
+    assert {k: v for k, v in e.items() if k != "wz_std"} == {k: v for k, v in base.items() if k != "wz_std"}
+    assert (base["PathAngleCritic"]["max_angle_to_furthest"], base["PathAngleCritic"]["cost_weight"]) == (1.0, 2.0)
+    assert (p["PathAngleCritic"]["max_angle_to_furthest"], p["PathAngleCritic"]["cost_weight"]) == (0.35, 3.0)
+    rest = {k: v for k, v in p["PathAngleCritic"].items() if k not in ("max_angle_to_furthest", "cost_weight")}
+    assert rest == {k: v for k, v in base["PathAngleCritic"].items()
+                    if k not in ("max_angle_to_furthest", "cost_weight")}
+    assert {k: v for k, v in p.items() if k != "PathAngleCritic"} == {
+        k: v for k, v in base.items() if k != "PathAngleCritic"}
+
+
 def test_unknown_candidates_are_refused():
     with pytest.raises(ValueError, match="unknown candidate"):
         tune.render(["S_nope"])

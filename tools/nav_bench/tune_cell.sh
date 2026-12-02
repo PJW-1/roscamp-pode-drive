@@ -6,6 +6,9 @@
 #   튜닝 칸끼리는 두 도메인으로 같이 돈다(기준 문서 7절).
 # - ANGULAR_ACCEL(환경 변수)이 있으면 모델 각가속도 한계를 그 값으로(sim_angular_accel, 응답 노드 판).
 # - 잠금(BENCH_LOCK)은 이 PC 경로에 도메인마다 따로 둔다. 이 PC는 두 도메인을 같이 돈다(기준 문서 7절).
+#   TUNE_LOCK(환경 변수)이 있으면 그 값을 BENCH_LOCK으로 쓴다(빈 값이면 잠그지 않는다: 바깥 대기열이 잠금을 쥘 때).
+# - TUNE_OUT_ROOT(환경 변수)이 있으면 결과를 <TUNE_OUT_ROOT>/<CELL>에 쓴다(12-03 A4 칸: results/2026-12-03/mppi_a4/sim).
+# - BENCH_BAG_REGEX(환경 변수)는 run_bench.sh로 그대로 넘어가 칸 bag을 남긴다.
 set -u
 main() {
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -14,7 +17,7 @@ repo=$(cd "$here/../.." && pwd)
 cell=$1 dom=$2 cfg=$3 scen=$4 ctls=$5 reps=$6 resp=${7:-}
 ovr=${8:-$repo/sim/fleet_gz_sim/nav_overrides/mppi_tune_sg.yaml}
 [[ $cell =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad CELL: $cell"; exit 2; }
-out=$repo/results/2026-12-02/mppi_sim_tune/$cell
+out=${TUNE_OUT_ROOT:-$repo/results/2026-12-02/mppi_sim_tune}/$cell
 [ -e "$out/runs.txt" ] && { echo "$out already has runs.txt; pick another CELL"; exit 2; }
 export MPPI_TUNE=1
 
@@ -36,8 +39,9 @@ done
 mkdir -p "$out"
 { echo "cell $cell domain $dom config $cfg scenario $scen controllers $ctls repeats $reps"
   echo "cmd_response ${resp:-off} angular_accel ${ANGULAR_ACCEL:-model} overrides $ovr"
+  echo "bag ${BENCH_BAG_REGEX:-off} lock ${TUNE_LOCK-/home/ane/ros2camp/.heavy_run.lock.d$dom}"
   echo "git $(git -C "$repo" rev-parse --short HEAD)$(git -C "$repo" diff --quiet HEAD || echo ' (dirty)')"; } > "$out/cell.txt"
-BENCH_DOMAIN=$dom BENCH_LOCK=/home/ane/ros2camp/.heavy_run.lock.d$dom BENCH_CONFIG=$cfg \
+BENCH_DOMAIN=$dom BENCH_LOCK=${TUNE_LOCK-/home/ane/ros2camp/.heavy_run.lock.d$dom} BENCH_CONFIG=$cfg \
   BENCH_CONTROLLERS=$ctls BENCH_REPEATS=$reps BENCH_OVERRIDES=$ovr \
   BENCH_LAUNCH_ARGS="mppi_auto:=false${resp:+ cmd_response:=$resp}${ANGULAR_ACCEL:+ sim_angular_accel:=$ANGULAR_ACCEL}" \
   bash "$here/run_bench.sh" "$out" "$scen"

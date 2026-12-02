@@ -33,6 +33,9 @@ CANDIDATES = {
     "P_align7": {"PathAlignCritic.cost_weight": 7.0},
     "P_angle5": {"PathAngleCritic.cost_weight": 5.0},
     "P_cost2": {"CostCritic.cost_weight": 2.0},
+    # 12-03 A4 원인 가르기(docs/mppi_a4_criteria_2026-12-03.md): e = 회전 noise 폭, d = 14~57°에서 약한 방향 점수
+    "E_wz02": {"wz_std": 0.2},
+    "P_a035w3": {"PathAngleCritic.max_angle_to_furthest": 0.35, "PathAngleCritic.cost_weight": 3.0},
 }
 
 

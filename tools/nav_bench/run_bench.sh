@@ -10,6 +10,8 @@
 #   BENCH_LAUNCH_ARGS  one_pode.launch.py에 더 줄 인자(예: plan_keep:=true). 비면 없음
 #   BENCH_LIDAR_NOISE  라이다 거리 잡음(m, 기본 0.003 = 학습·실물 맞춤 값). 비우면 모델 기본값 0.02
 #   BENCH_LOCK_GAP_S 잠금을 놓은 뒤 다음 시나리오 전에 쉬는 초(180 이상만 받는다. 기다리는 다른 작업이 잡게)
+#   BENCH_BAG_REGEX  비지 않으면 Nav2가 뜬 뒤 이 정규식에 맞는 토픽을 OUT_DIR/<시나리오>/bag에 sim 시각으로 녹화한다
+#                    (구간 기록 legs/*.json의 시각과 같은 시계). 시나리오가 끝날 때 INT로 닫는다
 # 시나리오마다 잠금을 잡고 놓는다(다른 작업이 오래 굶지 않게). 판마다의 기록은 OUT_DIR/legs/*.json이다.
 # 어느 시나리오든 bench_node가 실패하거나 Nav2가 뜨지 않으면 끝에 1로 끝난다.
 set -u
@@ -67,6 +69,10 @@ for scenario in "$@"; do
   done
   if [ $ok = 1 ]; then
     sleep 5
+    if [ -n "${BENCH_BAG_REGEX:-}" ]; then
+      ( BENCH_RUN=$$ ros2 bag record -s mcap --use-sim-time -o "$R/bag" -e "$BENCH_BAG_REGEX" > "$R/bag.out" 2>&1 ) &
+      sleep 3
+    fi
     BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario python3 "$HERE/bench_node.py" \
       --config "${BENCH_CONFIG:-$HERE/scenarios.yaml}" --scenario "$scenario" --out "$OUT/legs" \
       ${BENCH_REPEATS:+--repeats $BENCH_REPEATS} ${BENCH_CONTROLLERS:+--controllers $BENCH_CONTROLLERS} \
