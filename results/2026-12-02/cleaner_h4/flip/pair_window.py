@@ -1,6 +1,6 @@
 """Q2 주문 뒤 30 s 동안 pode1-pode2 발자국 최소 틈을 판마다, 그리고 한 판의 시간순 자리를 찍는다.
 
-쓰는 법: python3 pair_window.py <판 폴더 루트> [자세히 볼 판 이름]   (ROS를 source하고 PYTHONPATH=pc/fleet_core)
+쓰는 법: python3 pair_window.py <판 폴더 루트> [자세히 볼 판 이름 또는 -] [결과 폴더=이 폴더]   (ROS를 source하고 PYTHONPATH=pc/fleet_core)
 """
 import json
 import math
@@ -12,6 +12,7 @@ sys.path.insert(0, str(HERE.parents[1] / "cleaner_v7_stuck" / "gz"))
 import analyze_gz as gz  # noqa: E402
 
 root, detail = Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else ""
+OUT = Path(sys.argv[3]) if len(sys.argv) > 3 else HERE
 out = []
 for run in sorted((p for p in root.iterdir() if p.is_dir() and (p / "bag").exists()), key=lambda p: int(p.name.split("_")[0])):
     rec = [json.loads(line) for line in open(run / "fleet_record.jsonl") if line.startswith("{")]
@@ -43,4 +44,4 @@ for run in sorted((p for p in root.iterdir() if p.is_dir() and (p / "bag").exist
         for r in rec:
             if r.get("out") == "EventOut" and order <= r.get("t", 0) <= order + 30 and r.get("robot") in ("pode1", "pode2"):
                 print(f"  EVENT {r['t']:7.1f} {r['code']} {r['robot']} {r.get('detail', '')[:110]}")
-(HERE / "pair_window.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+(OUT / "pair_window.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
