@@ -31,22 +31,24 @@ bag = A.read_bag(run / "bag", want)
 tr = bag["/pode3/sim/truth"]
 off = statistics.median(t - (m.header.stamp.sec + m.header.stamp.nanosec * 1e-9) for t, m in tr)
 def at(series, ts):
+    """ts 뒤 첫 표본(없으면 마지막 표본)과 그 표본의 시뮬 시각. 시각을 같이 찍어 오래된 표본을 가려 본다."""
     best = None
     for t, m in series:
-        if t - off >= ts: return m
-        best = m
-    return best
-for ts in (270, 280, 284, 286, 287, 288, 290, 295, 300, 305, 320, 340, 400, 600, 880):
+        if t - off >= ts:
+            return round(t - off, 1), m
+        best = (round(t - off, 1), m)
+    return best if best is not None else (None, None)
+for ts in (270, 280, 284, 286, 287, 288, 290, 295, 300, 305, 310, 320, 330, 340, 400, 600, 880):
     row = [ts]
-    m = at(tr, ts); p = m.pose.pose.position; row += ["truth", round(p.x, 3), round(p.y, 3)]
+    tt, m = at(tr, ts); p = m.pose.pose.position; row += ["truth@%s" % tt, round(p.x, 3), round(p.y, 3)]
     if "/pode3/amcl_pose" in bag:
-        m = at(bag["/pode3/amcl_pose"], ts)
-        if m is not None: p = m.pose.pose.position; row += ["amcl", round(p.x, 3), round(p.y, 3)]
+        tt, m = at(bag["/pode3/amcl_pose"], ts)
+        if m is not None: p = m.pose.pose.position; row += ["amcl@%s" % tt, round(p.x, 3), round(p.y, 3)]
     if "/pode3/odom" in bag:
-        m = at(bag["/pode3/odom"], ts)
-        if m is not None: p = m.pose.pose.position; row += ["odom", round(p.x, 3), round(p.y, 3), "v", round(m.twist.twist.linear.x, 3)]
+        tt, m = at(bag["/pode3/odom"], ts)
+        if m is not None: p = m.pose.pose.position; row += ["odom@%s" % tt, round(p.x, 3), round(p.y, 3), "v", round(m.twist.twist.linear.x, 3)]
     if "/pode3/cmd_vel" in bag:
-        m = at(bag["/pode3/cmd_vel"], ts)
+        tt, m = at(bag["/pode3/cmd_vel"], ts)
         if m is not None:
-            tw = getattr(m, "twist", m); row += ["cmd", round(tw.linear.x, 3), round(tw.angular.z, 3)]
+            tw = getattr(m, "twist", m); row += ["cmd@%s" % tt, round(tw.linear.x, 3), round(tw.angular.z, 3)]
     print(*row)
