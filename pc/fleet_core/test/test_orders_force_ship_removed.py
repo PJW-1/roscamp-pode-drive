@@ -3,6 +3,7 @@ from fleet_core.common.commands import (
     CANCELED,
     HELD,
     PARTIAL,
+    TRIP_RECEIVED,
     TRIP_TRANSPORTING,
     ArmDropCmd,
     ArmFault,
@@ -143,6 +144,7 @@ def test_removed_robot_with_nothing_placed_requeues_the_order():
     out = o.take_output()
     assert any(isinstance(c, EventOut) and c.code == "ORDER_REQUEUED" and c.level == "INFO"
                for c in out)
+    assert ReportTripCmd("T-1", "", TRIP_RECEIVED, {}, {}) in out
     assert any(isinstance(c, DispatchCmd) and c.robot_id == "" for c in out)
     assert o.order_of("r1") == ""
 
@@ -175,3 +177,13 @@ def test_removed_robot_late_fill_result_is_ignored():
     o.on_arm_report(ArmFillResult("r1", True, {"A": 2}, ""))
     assert o.take_output() == []
     assert o.robot_view("r2")["placed"] == {}
+
+
+def test_late_outbound_dispatch_result_after_removal_is_ignored():
+    """치움 뒤 늦게 온 출고 배차 결과가 출력을 내지 않는지 지킨다."""
+    o, _ = at_outbound()
+    goal = o._robots["r1"].outbound_goal
+    o.on_robot_removed("r1")
+    o.take_output()
+    o.on_dispatch_result(goal if goal is not None else 99, True, "r1")
+    assert [c for c in o.take_output() if not isinstance(c, (DispatchCmd,))] == []

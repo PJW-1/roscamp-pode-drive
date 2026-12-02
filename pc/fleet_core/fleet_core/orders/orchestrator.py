@@ -31,6 +31,7 @@ from fleet_core.common.commands import (
     SHIPPED,
     SWAP,
     TRIP_ASSIGNED,
+    TRIP_RECEIVED,
     TRIP_FILLING,
     TRIP_FILLING_PAUSE,
     TRIP_TRANSPORTING,
@@ -464,6 +465,8 @@ class OrderOrchestrator:
             else:
                 # 3. 담은 것이 없으면 놓아 대기 주문으로 돌린다.
                 self._holds.pop(b.order_id, None)
+                # 브리지 DB가 치운 로봇의 담는 중에 머물지 않게 RECEIVED로 되돌린다(Q-03).
+                self._out.append(ReportTripCmd(b.order_id, "", TRIP_RECEIVED, {}, {}))
                 self._out.append(EventOut("INFO", "ORDER_REQUEUED",
                                           f"{b.order_id}: {robot} was cleared", robot))
             rec.order = None
