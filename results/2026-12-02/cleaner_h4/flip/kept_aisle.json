@@ -1,0 +1,153 @@
+[
+ {
+  "run": "1_off",
+  "aisles": [
+   [
+    0.8,
+    "S"
+   ],
+   [
+    1.9,
+    "M"
+   ],
+   [
+    11.9,
+    "S"
+   ],
+   [
+    16.3,
+    "M"
+   ],
+   [
+    17.4,
+    "S"
+   ]
+  ],
+  "bag_flips": 4,
+  "logged_changes": 3
+ },
+ {
+  "run": "2_on",
+  "aisles": [
+   [
+    0.9,
+    "S"
+   ],
+   [
+    1.9,
+    "M"
+   ],
+   [
+    7.6,
+    "S"
+   ]
+  ],
+  "bag_flips": 2,
+  "logged_changes": 2
+ },
+ {
+  "run": "3_off",
+  "aisles": [
+   [
+    0.8,
+    "S"
+   ],
+   [
+    1.9,
+    "M"
+   ],
+   [
+    12.9,
+    "S"
+   ]
+  ],
+  "bag_flips": 2,
+  "logged_changes": 3
+ },
+ {
+  "run": "4_on",
+  "aisles": [
+   [
+    0.7,
+    "M"
+   ]
+  ],
+  "bag_flips": 0,
+  "logged_changes": 0
+ },
+ {
+  "run": "5_off",
+  "aisles": [
+   [
+    1.0,
+    "M"
+   ],
+   [
+    11.9,
+    "S"
+   ]
+  ],
+  "bag_flips": 1,
+  "logged_changes": 2
+ },
+ {
+  "run": "6_on",
+  "aisles": [
+   [
+    0.8,
+    "S"
+   ],
+   [
+    3.0,
+    "M"
+   ],
+   [
+    5.2,
+    "S"
+   ]
+  ],
+  "bag_flips": 2,
+  "logged_changes": 2
+ },
+ {
+  "run": "8_on",
+  "aisles": [
+   [
+    1.1,
+    "M"
+   ]
+  ],
+  "bag_flips": 0,
+  "logged_changes": 0
+ },
+ {
+  "run": "10_on",
+  "aisles": [
+   [
+    0.8,
+    "M"
+   ]
+  ],
+  "bag_flips": 0,
+  "logged_changes": 0
+ },
+ {
+  "run": "12_on",
+  "aisles": [
+   [
+    0.8,
+    "S"
+   ],
+   [
+    3.0,
+    "M"
+   ],
+   [
+    5.2,
+    "S"
+   ]
+  ],
+  "bag_flips": 2,
+  "logged_changes": 2
+ }
+]
