@@ -1,16 +1,22 @@
 """팔 관제 합의 (2026-11-27) 중 팔 작업 층(ArmJobs) 몫: 작업대 막힘, 쥔 채 락 해제, 상태 끊김,
 팔 재시작과 [복구], 담기 진행. 주문 쪽이 받는 보고까지만 본다."""
+import pytest
 from core_helpers import cmds, codes
 from fleet_core.arm.jobs import ArmJobs
 from fleet_core.common.commands import (
     RESUME_REFILL,
     RESUME_SET_PAUSE_OFF,
+    FILL,
     ArmDeclined,
+    ArmDropCmd,
     ArmFillCmd,
     ArmFillPlaced,
     ArmFillProgress,
     ArmFillResumed,
+    ArmLate,
+    ArmLost,
     ArmStationBlocked,
+    CancelCmd,
 )
 from fleet_core.common.params import load_params
 from stations import STATIONS
@@ -53,6 +59,98 @@ def test_an_arm_in_error_blocks_its_workcell_until_it_leaves_error():
     assert blocks(jobs.take_output()) == [("WORK", False)]
     jobs.on_command(ASK)
     assert cmds(jobs.take_output(), "FillCmd")
+
+
+#   담기 없는 작업대의 팔이 PAUSED면 새 담기를 받지 못한다(2026-11-30 시험 B-01)
+def test_a_paused_arm_with_no_fill_blocks_its_workcell_until_it_leaves_paused():
+    jobs, _ = arm()
+    jobs.on_arm_state("arm_right", "PAUSED", "", False, "b1", True)
+    assert blocks(jobs.take_output()) == [("WORK", True)]
+    jobs.on_command(ASK)
+    assert jobs.take_output() == [ArmDeclined("r1")]
+    jobs.on_arm_state("arm_right", "IDLE", "", False, "b1", True)
+    assert blocks(jobs.take_output()) == [("WORK", False)]
+    jobs.on_command(ASK)
+    assert cmds(jobs.take_output(), "FillCmd")
+
+
+# ---- D-14 ③ · ④ 시스템 모드와 다른 모드를 보고한 팔은 그 작업대를 막음 ----
+def mode_events(out):
+    return [(e.level, e.code, e.robot) for e in out if type(e).__name__ == "EventOut"
+            and e.code.startswith("ROBOT_MODE_")]
+
+
+def test_an_arm_in_another_mode_blocks_its_workcell_until_it_matches():
+    jobs, _ = arm()
+    jobs.on_arm_mode_blocked("arm_right", True, "reports UNKNOWN, system RUN")
+    out = jobs.take_output()
+    assert blocks(out) == [("WORK", True)]
+    assert [b.reason for b in out if isinstance(b, ArmStationBlocked)] == ["arm_right MODE_MISMATCH"]
+    assert mode_events(out) == [("WARN", "ROBOT_MODE_MISMATCH", "arm_right")]
+    jobs.on_command(ASK)
+    assert jobs.take_output() == [ArmDeclined("r1")]
+    jobs.on_arm_mode_blocked("arm_right", False)
+    out = jobs.take_output()
+    assert blocks(out) == [("WORK", False)]
+    assert mode_events(out) == [("INFO", "ROBOT_MODE_MATCHED", "arm_right")]
+    jobs.on_command(ASK)
+    assert cmds(jobs.take_output(), "FillCmd")
+
+
+def test_the_mode_mismatch_event_keeps_the_pode_wording():
+    jobs, _ = arm()
+    jobs.on_arm_mode_blocked("arm_left", True, "reports UNKNOWN, system RUN")
+    [event] = [e for e in jobs.take_output() if type(e).__name__ == "EventOut"]
+    assert event.detail == "reports UNKNOWN, system RUN; no new trips until it matches"
+
+
+def test_a_mode_block_repeated_or_for_an_unknown_arm_says_nothing():
+    jobs, _ = arm()
+    jobs.on_arm_mode_blocked("arm_left", False)
+    jobs.on_arm_mode_blocked("arm_ship_x", True, "x")
+    assert jobs.take_output() == []
+    jobs.on_arm_mode_blocked("arm_left", True, "x")
+    jobs.take_output()
+    jobs.on_arm_mode_blocked("arm_left", True, "x")
+    assert jobs.take_output() == []
+
+
+def test_a_mode_block_during_a_fill_blocks_new_goals_but_leaves_the_fill_running():
+    jobs, _, goal = filling()
+    jobs.on_arm_mode_blocked("arm_left", True, "reports UNKNOWN, system RUN")
+    out = jobs.take_output()
+    assert blocks(out) == [("WORK", True)]
+    assert not faults(out) and not cmds(out, "ArmLost") and not cmds(out, "CancelCmd")
+    jobs.on_fill_result(goal.goal_id, True, {"A": 2, "B": 2}, {})
+    assert cmds(jobs.take_output(), "ArmFillResult")
+
+
+def test_a_workcell_stays_blocked_while_any_reason_is_left():
+    jobs, _ = arm()
+    jobs.on_arm_mode_blocked("arm_left", True, "x")
+    jobs.on_arm_state("arm_right", "ERROR", "X", False, "b1", True)
+    jobs.take_output()
+    jobs.on_arm_mode_blocked("arm_left", False)
+    out = jobs.take_output()
+    assert [b.reason for b in out if isinstance(b, ArmStationBlocked)] == ["arm_right ERROR"]
+
+
+def test_a_pause_during_a_fill_does_not_block_the_workcell():
+    jobs, _, _ = filling()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b1", True)
+    assert blocks(jobs.take_output()) == []
+
+
+def test_a_fill_ending_while_its_arm_is_paused_blocks_the_workcell_until_it_leaves_paused():
+    jobs, _, goal = filling()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b1", True)
+    jobs.take_output()
+    jobs.on_fill_result(goal.goal_id, True, {"A": 2, "B": 2}, {})
+    assert blocks(jobs.take_output()) == [("WORK", True)]
+    jobs.on_command(ArmFillCmd("r2", "WORK", "O-005", {"A": 1}))
+    assert jobs.take_output() == [ArmDeclined("r2")]
+    jobs.on_arm_state("arm_left", "IDLE", "", False, "b1", True)
+    assert blocks(jobs.take_output()) == [("WORK", False)]
 
 
 def test_an_arm_error_during_a_fill_gives_it_up_as_an_arm_fault():
@@ -172,6 +270,32 @@ def test_resume_refusals():
     assert jobs.on_resume_arm("arm_left") == ("", "ORDER_STATE")
 
 
+#   담기 없는 작업대의 PAUSED 팔도 [복구]로 두 팔에 set_pause(false)를 보낸다 (B-01 1-3 ①)
+def test_resume_on_a_paused_arm_with_no_fill_unpauses_both_arms():
+    jobs, _ = arm()
+    jobs.on_arm_state("arm_right", "PAUSED", "", False, "b1", True)
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_left") == (RESUME_SET_PAUSE_OFF, "")
+    assert codes(jobs.take_output()) == ["ARM_RESUMED"]
+    jobs.on_arm_state("arm_right", "IDLE", "", False, "b1", True)
+    assert blocks(jobs.take_output()) == [("WORK", False)]
+
+
+def test_resume_on_an_arm_whose_state_was_lost_while_paused_is_refused():
+    jobs, _ = arm()
+    jobs.on_arm_state("arm_right", "PAUSED", "", False, "b1", True)
+    jobs.on_arm_state_lost("arm_right")
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_left") == ("", "ORDER_STATE")
+
+
+def test_resume_on_a_paused_swap_arm_is_still_refused():
+    jobs, _ = arm()
+    jobs.on_arm_state("arm_ship", "PAUSED", "", False, "b1", True)
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_ship") == ("", "ORDER_STATE")
+
+
 # ---- ⑫ 담기 진행: 담은 수는 마지막 feedback ----
 def test_feedback_reports_the_placed_items_in_goal_order_and_the_last_count_wins():
     jobs, _, goal = filling()
@@ -217,3 +341,51 @@ def test_the_fill_timer_goes_on_from_the_rest_after_resume():
     out = jobs.take_output()
     assert cmds(out, "CancelCmd")[0].goal_id == goal.goal_id
     assert "ROBOT_TIMEOUT" in codes(out) and not faults(out)
+
+
+# ---- 상태가 끊긴 팔의 담기를 강제 일부 출고로 버림 (D-05f-1 시험, 스프린트 5) ----
+#   주문 쪽 force_partial이 ArmDropCmd를 내면 목표를 취소하고 버리며, 다시 연결된 뒤 그 목표의
+#   늦은 결과는 ArmLate로만 넘긴다(취소 대기 arm_cancel_wait_s가 지난 뒤에도)
+def dropped_while_lost():
+    jobs, now, goal = filling()
+    jobs.on_arm_state_lost("arm_left")
+    jobs.take_output()
+    jobs.on_command(ArmDropCmd("r1", False, "O-004", 1))
+    return jobs, now, goal, jobs.take_output()
+
+
+def test_a_drop_while_the_arm_state_is_lost_cancels_and_clears_the_goal():
+    jobs, _, goal, out = dropped_while_lost()
+    assert out == [CancelCmd("workcell", goal.goal_id),
+                   ArmLost("r1", goal.goal_id, "workcell", FILL, cleared=True,
+                           order_id="O-004", bound=1)]
+    assert not jobs.holds(goal.goal_id)
+    assert jobs._block_of(STATIONS["WORK"]) == "arm_left state unknown"
+
+
+@pytest.mark.parametrize("boot", ["b1", "b2"])  # 같은 프로그램 · 재시작
+@pytest.mark.parametrize("wait", [False, True])
+def test_a_late_result_of_the_dropped_goal_after_the_arm_is_back_is_only_late(boot, wait):
+    jobs, now, goal, _ = dropped_while_lost()
+    if wait:
+        now[0] += jobs.params.arm_cancel_wait_s + 1.0
+        jobs.check_timeouts(now[0])
+    jobs.on_arm_state("arm_left", "IDLE", "", False, boot, True)
+    jobs.take_output()
+    jobs.on_fill_result(goal.goal_id, True, {"A": 2, "B": 2}, {})
+    out = jobs.take_output()
+    assert cmds(out, "ArmLate") == [ArmLate(goal.goal_id, FILL, placed={"A": 2, "B": 2})]
+    assert not cmds(out, "ArmFillResult") and not faults(out)
+
+
+def test_a_late_result_of_the_dropped_goal_leaves_the_next_fill_alone():
+    jobs, now, goal, _ = dropped_while_lost()
+    now[0] += jobs.params.arm_cancel_wait_s + 1.0
+    jobs.on_arm_state("arm_left", "IDLE", "", False, "b1", True)
+    jobs.take_output()
+    jobs.on_command(ArmFillCmd("r2", "WORK", "O-005", {"A": 1}))
+    [nxt] = cmds(jobs.take_output(), "FillCmd")
+    jobs.on_fill_result(goal.goal_id, True, {"A": 2, "B": 2}, {})
+    out = jobs.take_output()
+    assert cmds(out, "ArmLate") and not cmds(out, "ArmFillResult")
+    assert jobs.holds(nxt.goal_id)
