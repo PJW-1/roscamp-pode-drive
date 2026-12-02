@@ -143,7 +143,7 @@ def analyze(run):
 def cell(row):
     enc, win = row["encounter"], row.get("q2_window_gap") or {}
     gaps = row["truth_gaps"] or {}
-    wall = min((v["gap_m"] for k, v in gaps.items() if v["gap_m"] is not None and "pode" not in k.split("-")[-1]),
+    wall = min((gaps[k]["gap_m"] for k in ("wall", "shelf") if k in gaps and gaps[k]["gap_m"] is not None),
                default=None)
     bag = row["move_plan_bag"] if isinstance(row["move_plan_bag"], dict) else {}
     plans = sum(v["plans"] for v in bag.values())
@@ -155,8 +155,8 @@ def cell(row):
 
 
 def main(root):
-    rows = [analyze(run) for run in sorted(root.iterdir(), key=lambda p: int(p.name.split("_")[0]))
-            if run.is_dir() and (run / "fleet_record.jsonl").exists()]
+    runs = [run for run in root.iterdir() if run.is_dir() and (run / "fleet_record.jsonl").exists()]
+    rows = [analyze(run) for run in sorted(runs, key=lambda p: int(p.name.split("_")[0]))]
     (root / "summary_h4.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     head = ("| 판 | 기록 끝 s | 출고 | STUCK | 만남 (Q2 주문 s) | Q2 뒤 35 s pode1-청소 최소 틈 m | 그 구간 엇갈린 표본 "
             "| O_IN 10 s | 벽 · 진열대 최소 틈 m | CLEAN_YIELD (가는 자리 영역별) | 경로 메시지 수 · 최대 크기 |\n"

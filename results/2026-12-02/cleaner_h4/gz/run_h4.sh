@@ -2,6 +2,7 @@
 # H4(청소 비키기 띠를 실제 Nav2 경로로) Gazebo 판: 끔 · 켬을 번갈아, 한 번에 하나, headless.
 #   run_h4.sh full 1 6      # 1~6판(끔, 켬, 끔, 켬, ...)을 끝까지: 출고 8건 + 첫 CLEAN_LAP_DONE 뒤 20 s, 한도 25분
 #   run_h4.sh short 7 10    # 7~10판을 시뮬 245 s에서 끝낸다(만남 구간만)
+#   ONLY=on run_h4.sh short 8 16   # 그 가운데 켬(짝수) 판만. ONLY=off면 끔(홀수) 판만
 # 운반 pode1 · pode2 + 청소 pode3, keeper 기본 켬, FollowWall 끔. 홀수 판 = 끔, 짝수 판 = 켬.
 # 빌드는 하나(W)이고 끔 · 켬은 관제 파라미터 파일(clean_band_from_plan)만 다르다. 로봇은 두 조건 모두 경로를 보고한다.
 KIND=${1:-full}; FIRST=${2:-1}; LAST=${3:-6}
@@ -85,6 +86,8 @@ one() {  # $1 = 번호, $2 = off|on
 }
 
 for n in $(seq "$FIRST" "$LAST"); do
-  if [ $(( n % 2 )) -eq 1 ]; then one "$n" off; else one "$n" on; fi
+  if [ $(( n % 2 )) -eq 1 ]; then c=off; else c=on; fi
+  [ -n "$ONLY" ] && [ "$ONLY" != "$c" ] && continue
+  one "$n" "$c"
 done
 echo "$KIND $FIRST..$LAST done $(date -Is)"
