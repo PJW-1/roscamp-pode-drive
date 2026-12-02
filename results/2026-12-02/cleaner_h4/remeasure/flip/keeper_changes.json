@@ -1,0 +1,711 @@
+[
+ {
+  "run": "1_off",
+  "order_t": 200.916,
+  "arrive_after_s": 23.8,
+  "rows": [
+   {
+    "t": 207.4,
+    "after_order_s": 6.5,
+    "what": "kept",
+    "new_m": 1.66,
+    "old_m": 1.36,
+    "reason": "",
+    "pode1": [
+     0.749,
+     0.578,
+     0.13
+    ],
+    "pode2": [
+     0.191,
+     0.809,
+     -2.03
+    ],
+    "pode3": [
+     1.123,
+     0.455,
+     1.45
+    ]
+   },
+   {
+    "t": 208.5,
+    "after_order_s": 7.6,
+    "what": "kept",
+    "new_m": 1.81,
+    "old_m": 1.21,
+    "reason": "",
+    "pode1": [
+     0.887,
+     0.584,
+     0.0
+    ],
+    "pode2": [
+     0.173,
+     0.701,
+     -1.5
+    ],
+    "pode3": [
+     1.123,
+     0.455,
+     1.45
+    ]
+   },
+   {
+    "t": 211.8,
+    "after_order_s": 10.9,
+    "what": "changed",
+    "new_m": 1.97,
+    "old_m": 1.06,
+    "reason": "the kept route is blocked at (1.08, 0.61) cost 99",
+    "pode1": [
+     1.053,
+     0.588,
+     0.21
+    ],
+    "pode2": [
+     0.316,
+     0.371,
+     -1.04
+    ],
+    "pode3": [
+     1.193,
+     0.544,
+     0.27
+    ],
+    "blocked_cell": [
+     1.08,
+     0.61
+    ],
+    "cell_to_pode2_m": 0.74,
+    "cell_to_pode3_m": 0.056
+   }
+  ]
+ },
+ {
+  "run": "2_on",
+  "order_t": 200.048,
+  "arrive_after_s": 19.3,
+  "rows": [
+   {
+    "t": 202.1,
+    "after_order_s": 2.1,
+    "what": "changed",
+    "new_m": 1.99,
+    "old_m": 1.42,
+    "reason": "the kept route is blocked at (1.15, 0.16) cost 99",
+    "pode1": [
+     0.415,
+     0.215,
+     0.58
+    ],
+    "pode2": [
+     0.28,
+     0.876,
+     -3.08
+    ],
+    "pode3": [
+     1.218,
+     0.246,
+     2.73
+    ],
+    "blocked_cell": [
+     1.15,
+     0.16
+    ],
+    "cell_to_pode2_m": 1.046,
+    "cell_to_pode3_m": 0.05
+   }
+  ]
+ },
+ {
+  "run": "3_off",
+  "order_t": 199.444,
+  "arrive_after_s": 22.1,
+  "rows": [
+   {
+    "t": 204.8,
+    "after_order_s": 5.3,
+    "what": "kept",
+    "new_m": 1.48,
+    "old_m": 1.53,
+    "reason": "",
+    "pode1": [
+     0.638,
+     0.546,
+     0.37
+    ],
+    "pode2": [
+     0.206,
+     0.841,
+     -2.43
+    ],
+    "pode3": [
+     1.126,
+     0.421,
+     1.47
+    ]
+   },
+   {
+    "t": 205.9,
+    "after_order_s": 6.5,
+    "what": "kept",
+    "new_m": 1.65,
+    "old_m": 1.35,
+    "reason": "",
+    "pode1": [
+     0.773,
+     0.577,
+     0.04
+    ],
+    "pode2": [
+     0.168,
+     0.782,
+     -1.85
+    ],
+    "pode3": [
+     1.128,
+     0.45,
+     1.46
+    ]
+   },
+   {
+    "t": 207.2,
+    "after_order_s": 7.7,
+    "what": "kept",
+    "new_m": 1.8,
+    "old_m": 1.23,
+    "reason": "",
+    "pode1": [
+     0.92,
+     0.574,
+     -0.03
+    ],
+    "pode2": [
+     0.173,
+     0.676,
+     -1.28
+    ],
+    "pode3": [
+     1.128,
+     0.45,
+     1.46
+    ]
+   },
+   {
+    "t": 210.5,
+    "after_order_s": 11.1,
+    "what": "kept",
+    "new_m": 1.96,
+    "old_m": 1.06,
+    "reason": "",
+    "pode1": [
+     1.056,
+     0.564,
+     0.37
+    ],
+    "pode2": [
+     0.326,
+     0.348,
+     -1.02
+    ],
+    "pode3": [
+     1.207,
+     0.536,
+     -0.07
+    ]
+   },
+   {
+    "t": 211.8,
+    "after_order_s": 12.3,
+    "what": "changed",
+    "new_m": 0.96,
+    "old_m": 1.04,
+    "reason": "the kept route is blocked at (1.15, 0.62) cost 99",
+    "pode1": [
+     1.105,
+     0.586,
+     0.45
+    ],
+    "pode2": [
+     0.368,
+     0.286,
+     -0.94
+    ],
+    "pode3": [
+     1.287,
+     0.533,
+     0.16
+    ],
+    "blocked_cell": [
+     1.15,
+     0.62
+    ],
+    "cell_to_pode2_m": 0.789,
+    "cell_to_pode3_m": 0.083
+   }
+  ]
+ },
+ {
+  "run": "4_on",
+  "order_t": 200.344,
+  "arrive_after_s": 17.9,
+  "rows": [
+   {
+    "t": 203.4,
+    "after_order_s": 3.1,
+    "what": "kept",
+    "new_m": 1.93,
+    "old_m": 1.34,
+    "reason": "",
+    "pode1": [
+     0.495,
+     0.249,
+     0.13
+    ],
+    "pode2": [
+     0.317,
+     0.874,
+     -3.06
+    ],
+    "pode3": [
+     1.156,
+     0.289,
+     2.24
+    ]
+   },
+   {
+    "t": 204.6,
+    "after_order_s": 4.2,
+    "what": "changed",
+    "new_m": 1.89,
+    "old_m": 1.23,
+    "reason": "the kept route is blocked at (1.08, 0.17) cost 99",
+    "pode1": [
+     0.585,
+     0.23,
+     -0.4
+    ],
+    "pode2": [
+     0.317,
+     0.874,
+     -3.06
+    ],
+    "pode3": [
+     1.124,
+     0.369,
+     1.7
+    ],
+    "blocked_cell": [
+     1.08,
+     0.17
+    ],
+    "cell_to_pode2_m": 0.959,
+    "cell_to_pode3_m": 0.12
+   },
+   {
+    "t": 205.7,
+    "after_order_s": 5.4,
+    "what": "changed",
+    "new_m": 1.16,
+    "old_m": 1.89,
+    "reason": "the new plan is clearly shorter",
+    "pode1": [
+     0.595,
+     0.226,
+     0.39
+    ],
+    "pode2": [
+     0.313,
+     0.874,
+     -3.05
+    ],
+    "pode3": [
+     1.122,
+     0.387,
+     0.78
+    ]
+   },
+   {
+    "t": 206.8,
+    "after_order_s": 6.5,
+    "what": "changed",
+    "new_m": 1.94,
+    "old_m": 1.15,
+    "reason": "the kept route is blocked at (0.76, 0.17) cost 99",
+    "pode1": [
+     0.595,
+     0.226,
+     0.43
+    ],
+    "pode2": [
+     0.233,
+     0.848,
+     -2.54
+    ],
+    "pode3": [
+     1.122,
+     0.386,
+     0.37
+    ],
+    "blocked_cell": [
+     0.76,
+     0.17
+    ],
+    "cell_to_pode2_m": 0.802,
+    "cell_to_pode3_m": 0.341
+   },
+   {
+    "t": 207.9,
+    "after_order_s": 7.6,
+    "what": "changed",
+    "new_m": 1.14,
+    "old_m": 1.91,
+    "reason": "the new plan is clearly shorter",
+    "pode1": [
+     0.595,
+     0.226,
+     0.3
+    ],
+    "pode2": [
+     0.191,
+     0.801,
+     -2.01
+    ],
+    "pode3": [
+     1.122,
+     0.387,
+     -0.34
+    ]
+   }
+  ]
+ },
+ {
+  "run": "5_off",
+  "order_t": 200.52,
+  "arrive_after_s": 33.7,
+  "rows": [
+   {
+    "t": 206.9,
+    "after_order_s": 6.4,
+    "what": "kept",
+    "new_m": 1.63,
+    "old_m": 1.38,
+    "reason": "",
+    "pode1": [
+     0.759,
+     0.575,
+     0.13
+    ],
+    "pode2": [
+     0.183,
+     0.813,
+     -2.04
+    ],
+    "pode3": [
+     1.125,
+     0.451,
+     1.49
+    ]
+   },
+   {
+    "t": 208.1,
+    "after_order_s": 7.5,
+    "what": "kept",
+    "new_m": 1.81,
+    "old_m": 1.23,
+    "reason": "",
+    "pode1": [
+     0.902,
+     0.576,
+     -0.08
+    ],
+    "pode2": [
+     0.17,
+     0.732,
+     -1.47
+    ],
+    "pode3": [
+     1.125,
+     0.451,
+     1.49
+    ]
+   },
+   {
+    "t": 210.3,
+    "after_order_s": 9.8,
+    "what": "changed",
+    "new_m": 1.94,
+    "old_m": 1.09,
+    "reason": "the kept route is blocked at (1.05, 0.60) cost 99",
+    "pode1": [
+     1.019,
+     0.568,
+     0.48
+    ],
+    "pode2": [
+     0.244,
+     0.513,
+     -1.14
+    ],
+    "pode3": [
+     1.163,
+     0.525,
+     0.68
+    ],
+    "blocked_cell": [
+     1.05,
+     0.6
+    ],
+    "cell_to_pode2_m": 0.748,
+    "cell_to_pode3_m": 0.074
+   },
+   {
+    "t": 213.8,
+    "after_order_s": 13.3,
+    "what": "changed",
+    "new_m": 1.01,
+    "old_m": 1.88,
+    "reason": "the new plan is clearly shorter",
+    "pode1": [
+     0.916,
+     0.577,
+     -3.09
+    ],
+    "pode2": [
+     0.378,
+     0.271,
+     -0.79
+    ],
+    "pode3": [
+     1.264,
+     0.534,
+     0.11
+    ]
+   },
+   {
+    "t": 215.0,
+    "after_order_s": 14.5,
+    "what": "kept",
+    "new_m": 1.84,
+    "old_m": 1.01,
+    "reason": "",
+    "pode1": [
+     0.911,
+     0.577,
+     -2.14
+    ],
+    "pode2": [
+     0.377,
+     0.271,
+     0.35
+    ],
+    "pode3": [
+     1.264,
+     0.534,
+     0.11
+    ]
+   },
+   {
+    "t": 216.1,
+    "after_order_s": 15.6,
+    "what": "changed",
+    "new_m": 1.8,
+    "old_m": 1.01,
+    "reason": "the kept route is blocked at (1.05, 0.48) cost 99",
+    "pode1": [
+     0.911,
+     0.578,
+     -1.03
+    ],
+    "pode2": [
+     0.377,
+     0.27,
+     1.46
+    ],
+    "pode3": [
+     1.264,
+     0.534,
+     0.11
+    ],
+    "blocked_cell": [
+     1.05,
+     0.48
+    ],
+    "cell_to_pode2_m": 0.642,
+    "cell_to_pode3_m": 0.143
+   }
+  ]
+ },
+ {
+  "run": "6_on",
+  "order_t": 200.624,
+  "arrive_after_s": 12.7,
+  "rows": []
+ },
+ {
+  "run": "8_on",
+  "order_t": 199.02,
+  "arrive_after_s": 20.3,
+  "rows": [
+   {
+    "t": 200.9,
+    "after_order_s": 1.9,
+    "what": "kept",
+    "new_m": 2.1,
+    "old_m": 1.42,
+    "reason": "",
+    "pode1": [
+     0.395,
+     0.204,
+     0.8
+    ],
+    "pode2": [
+     0.335,
+     0.873,
+     -3.12
+    ],
+    "pode3": [
+     1.22,
+     0.245,
+     2.77
+    ]
+   },
+   {
+    "t": 202.1,
+    "after_order_s": 3.0,
+    "what": "changed",
+    "new_m": 2.05,
+    "old_m": 1.33,
+    "reason": "the kept route is blocked at (1.13, 0.17) cost 99",
+    "pode1": [
+     0.48,
+     0.249,
+     0.18
+    ],
+    "pode2": [
+     0.335,
+     0.873,
+     -3.12
+    ],
+    "pode3": [
+     1.153,
+     0.292,
+     2.24
+    ],
+    "blocked_cell": [
+     1.13,
+     0.17
+    ],
+    "cell_to_pode2_m": 0.981,
+    "cell_to_pode3_m": 0.052
+   }
+  ]
+ },
+ {
+  "run": "10_on",
+  "order_t": 200.116,
+  "arrive_after_s": 15.6,
+  "rows": [
+   {
+    "t": 204.0,
+    "after_order_s": 3.9,
+    "what": "changed",
+    "new_m": 1.9,
+    "old_m": 1.19,
+    "reason": "the kept route is blocked at (1.10, 0.15) cost 99",
+    "pode1": [
+     0.587,
+     0.226,
+     -0.34
+    ],
+    "pode2": [
+     0.327,
+     0.874,
+     -3.1
+    ],
+    "pode3": [
+     1.133,
+     0.324,
+     1.96
+    ],
+    "blocked_cell": [
+     1.1,
+     0.15
+    ],
+    "cell_to_pode2_m": 0.98,
+    "cell_to_pode3_m": 0.094
+   },
+   {
+    "t": 205.1,
+    "after_order_s": 5.0,
+    "what": "changed",
+    "new_m": 1.17,
+    "old_m": 1.9,
+    "reason": "the new plan is clearly shorter",
+    "pode1": [
+     0.598,
+     0.222,
+     0.42
+    ],
+    "pode2": [
+     0.283,
+     0.87,
+     -2.93
+    ],
+    "pode3": [
+     1.141,
+     0.298,
+     1.9
+    ]
+   }
+  ]
+ },
+ {
+  "run": "12_on",
+  "order_t": 200.42,
+  "arrive_after_s": 12.5,
+  "rows": []
+ },
+ {
+  "run": "14_on",
+  "order_t": 199.712,
+  "arrive_after_s": 18.8,
+  "rows": [
+   {
+    "t": 201.6,
+    "after_order_s": 1.9,
+    "what": "changed",
+    "new_m": 1.99,
+    "old_m": 1.43,
+    "reason": "the kept route is blocked at (1.20, 0.14) cost 99",
+    "pode1": [
+     0.415,
+     0.213,
+     0.57
+    ],
+    "pode2": [
+     0.313,
+     0.874,
+     -3.11
+    ],
+    "pode3": [
+     1.244,
+     0.237,
+     2.84
+    ],
+    "blocked_cell": [
+     1.2,
+     0.14
+    ],
+    "cell_to_pode2_m": 1.07,
+    "cell_to_pode3_m": 0.05
+   }
+  ]
+ },
+ {
+  "run": "16_on",
+  "order_t": 199.136,
+  "arrive_after_s": 12.1,
+  "rows": []
+ }
+]

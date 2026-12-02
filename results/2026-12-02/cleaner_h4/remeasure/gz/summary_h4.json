@@ -1,0 +1,3745 @@
+[
+ {
+  "run": "1_off",
+  "meta": [
+   "[1_off] start 2026-12-02T21:07:13+09:00 full",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan False",
+   "[1_off] launch exit 1 after 335s 2026-12-02T21:12:48+09:00"
+  ],
+  "scenario_pass": true,
+  "record_last_t": 316.6,
+  "orders_shipped": 8,
+  "ships": [
+   [
+    64.3,
+    "R-001"
+   ],
+   [
+    84.3,
+    "R-002"
+   ],
+   [
+    124.0,
+    "R-003"
+   ],
+   [
+    144.4,
+    "R-004"
+   ],
+   [
+    184.0,
+    "R-005"
+   ],
+   [
+    204.9,
+    "R-006"
+   ],
+   [
+    265.9,
+    "R-007"
+   ],
+   [
+    286.1,
+    "R-008"
+   ]
+  ],
+  "last_ship_s": 286.1,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    30.6,
+    15.2,
+    "MOVING",
+    0.149
+   ],
+   [
+    "pode3",
+    69.3,
+    14.9,
+    "MOVING",
+    0.115
+   ],
+   [
+    "pode3",
+    91.3,
+    14.4,
+    "MOVING",
+    0.149
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    30.0,
+    15.8,
+    "MOVING",
+    0.152
+   ],
+   [
+    "pode3",
+    69.3,
+    14.9,
+    "MOVING",
+    0.115
+   ],
+   [
+    "pode3",
+    90.1,
+    15.6,
+    "MOVING",
+    0.155
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_DONE": 1,
+   "CLEAN_LAP_START": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 14,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 40,
+   "CLEAN_YIELD": 16
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0007,
+    "t": 210.78,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.0183,
+    "t": 65.63,
+    "who": "pode2"
+   },
+   "shelf": {
+    "gap_m": 0.0246,
+    "t": 184.28,
+    "who": "pode2"
+   }
+  },
+  "meetings": [
+   {
+    "pair": "pode1-pode3",
+    "centre_m": 0.122,
+    "touch_s": 0.0,
+    "touch_t0": null,
+    "touch_n": 0,
+    "pode1": [
+     1.03,
+     0.59
+    ],
+    "pode3": [
+     1.13,
+     0.48
+    ],
+    "t0": 209.88,
+    "t1": 212.04,
+    "gap_m": 0.0005
+   }
+  ],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 12.4,
+    "t1": 22.1,
+    "max_off_m": 0.027
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 270.1,
+    "t1": 276.2,
+    "max_off_m": 0.025
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 278.6,
+    "t1": 279.5,
+    "max_off_m": 0.0
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 68.7,
+    "t1": 82.4,
+    "max_off_m": 0.29
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 128.6,
+    "t1": 142.3,
+    "max_off_m": 0.301
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 188.4,
+    "t1": 195.2,
+    "max_off_m": 0.018
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 202.0,
+    "t1": 224.6,
+    "max_off_m": 0.414
+   },
+   {
+    "robot": "pode2",
+    "end_node": "M_E",
+    "t0": 254.1,
+    "t1": 257.2,
+    "max_off_m": 0.027
+   },
+   {
+    "robot": "pode2",
+    "end_node": "O_IN",
+    "t0": 257.4,
+    "t1": 269.9,
+    "max_off_m": 0.067
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-3",
+    "t0": 290.1,
+    "t1": 299.0,
+    "max_off_m": 0.038
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 88.7,
+    "t1": 102.5,
+    "max_off_m": 0.298
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 148.8,
+    "t1": 163.6,
+    "max_off_m": 0.296
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 30.3,
+    "t1": 42.5,
+    "max_off_m": 0.037
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.2,
+    "t1": 216.4,
+    "max_off_m": 0.02
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 229.3,
+    "t1": 240.9,
+    "max_off_m": 0.054
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.121,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 210.6,
+   "stops": 35,
+   "stops_while_moving": 21,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 25444,
+   "sim_span_s": 307.94,
+   "wall_span_s": 311.32,
+   "real_time_factor": 0.989,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 200.9,
+   "t": 208.9,
+   "pode1": [
+    0.908,
+    0.579
+   ],
+   "cleaner": [
+    1.128,
+    0.447
+   ],
+   "met": true
+  },
+  "q2_window_gap": {
+   "gap_m": 0.0005,
+   "gap_t": 210.8,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0005,
+    "gap_t": 210.8,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1091,
+    "gap_t": 27.6,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.1146,
+    "gap_t": 296.1,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 16,
+   "goes": 11,
+   "goes_by_area": {
+    "west": 4,
+    "middle": 7
+   },
+   "stops": 5,
+   "backs": 0
+  },
+  "o_in_wait": {
+   "cleaner_s": 81.5,
+   "parts": [
+    [
+     30.0,
+     15.8
+    ],
+    [
+     69.3,
+     14.9
+    ],
+    [
+     90.1,
+     15.6
+    ],
+    [
+     144.8,
+     35.2
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 0,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    205.9,
+    1.137,
+    0.488
+   ],
+   [
+    209.3,
+    1.238,
+    0.537
+   ],
+   [
+    212.0,
+    1.338,
+    0.537
+   ],
+   [
+    216.1,
+    1.363,
+    0.537
+   ],
+   [
+    228.3,
+    1.312,
+    0.537
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 27,
+   "clears": 15,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 14,
+    "clears": 7,
+    "points_max": 10,
+    "bytes_sum": 2088,
+    "bytes_max": 168,
+    "plan_kept": 72,
+    "plan_kept_bytes_sum": 335088
+   },
+   "pode2": {
+    "plans": 13,
+    "clears": 8,
+    "points_max": 10,
+    "bytes_sum": 2076,
+    "bytes_max": 168,
+    "plan_kept": 81,
+    "plan_kept_bytes_sum": 342972
+   }
+  }
+ },
+ {
+  "run": "2_on",
+  "meta": [
+   "[2_on] start 2026-12-02T21:13:29+09:00 full",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[2_on] stop: ships 8, laps 1",
+   "[2_on] launch exit 1 after 351s 2026-12-02T21:19:20+09:00"
+  ],
+  "scenario_pass": null,
+  "record_last_t": 332.4,
+  "orders_shipped": 8,
+  "ships": [
+   [
+    61.9,
+    "R-001"
+   ],
+   [
+    81.8,
+    "R-002"
+   ],
+   [
+    121.6,
+    "R-003"
+   ],
+   [
+    141.5,
+    "R-004"
+   ],
+   [
+    181.6,
+    "R-005"
+   ],
+   [
+    201.9,
+    "R-006"
+   ],
+   [
+    262.7,
+    "R-007"
+   ],
+   [
+    284.7,
+    "R-008"
+   ]
+  ],
+  "last_ship_s": 284.7,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    28.0,
+    15.7,
+    "MOVING",
+    0.139
+   ],
+   [
+    "pode3",
+    64.4,
+    18.1,
+    "MOVING",
+    0.11
+   ],
+   [
+    "pode3",
+    89.0,
+    13.2,
+    "MOVING",
+    0.149
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    28.0,
+    15.7,
+    "MOVING",
+    0.139
+   ],
+   [
+    "pode3",
+    64.4,
+    18.1,
+    "MOVING",
+    0.11
+   ],
+   [
+    "pode3",
+    88.3,
+    13.9,
+    "MOVING",
+    0.157
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_DONE": 1,
+   "CLEAN_LAP_START": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 17,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 40,
+   "CLEAN_YIELD": 17
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0822,
+    "t": 293.22,
+    "who": "pode1-pode2"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0276,
+    "t": 186.08,
+    "who": "pode2"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 10.3,
+    "t1": 19.9,
+    "max_off_m": 0.023
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 267.1,
+    "t1": 273.6,
+    "max_off_m": 0.02
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 276.3,
+    "t1": 276.6,
+    "max_off_m": 0.0
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 66.1,
+    "t1": 79.8,
+    "max_off_m": 0.288
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 126.0,
+    "t1": 139.5,
+    "max_off_m": 0.292
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 186.0,
+    "t1": 192.9,
+    "max_off_m": 0.025
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 201.2,
+    "t1": 219.1,
+    "max_off_m": 0.426
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-3",
+    "t0": 288.9,
+    "t1": 297.1,
+    "max_off_m": 0.117
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 86.2,
+    "t1": 99.7,
+    "max_off_m": 0.295
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 145.5,
+    "t1": 160.4,
+    "max_off_m": 0.316
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 28.3,
+    "t1": 40.4,
+    "max_off_m": 0.037
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 210.8,
+    "t1": 217.6,
+    "max_off_m": 0.027
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 225.8,
+    "t1": 242.1,
+    "max_off_m": 0.422
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.19,
+   "min_distance_pair": [
+    "pode1",
+    "pode2"
+   ],
+   "min_distance_at_s": 292.9,
+   "stops": 30,
+   "stops_while_moving": 16,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 26934,
+   "sim_span_s": 324.25,
+   "wall_span_s": 326.36,
+   "real_time_factor": 0.994,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 200.0,
+   "t": 209.6,
+   "pode1": [
+    0.903,
+    0.589
+   ],
+   "cleaner": [
+    1.221,
+    0.245
+   ],
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.1978,
+   "gap_t": 212.0,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.098,
+    "gap_t": 111.8,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.0974,
+    "gap_t": 318.6,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.0822,
+    "gap_t": 293.3,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 17,
+   "goes": 9,
+   "goes_by_area": {
+    "west": 3,
+    "middle": 4,
+    "south": 2
+   },
+   "stops": 7,
+   "backs": 0
+  },
+  "o_in_wait": {
+   "cleaner_s": 88.2,
+   "parts": [
+    [
+     28.0,
+     15.7
+    ],
+    [
+     64.4,
+     18.1
+    ],
+    [
+     88.3,
+     13.9
+    ],
+    [
+     135.4,
+     40.5
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 3,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    202.2,
+    1.137,
+    0.463
+   ],
+   [
+    224.5,
+    1.213,
+    0.238
+   ],
+   [
+    224.6,
+    1.213,
+    0.238
+   ],
+   [
+    224.6,
+    1.137,
+    0.488
+   ],
+   [
+    225.8,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 24,
+   "clears": 13,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 12,
+    "clears": 7,
+    "points_max": 8,
+    "bytes_sum": 1780,
+    "bytes_max": 144,
+    "plan_kept": 67,
+    "plan_kept_bytes_sum": 301468
+   },
+   "pode2": {
+    "plans": 12,
+    "clears": 6,
+    "points_max": 11,
+    "bytes_sum": 1884,
+    "bytes_max": 180,
+    "plan_kept": 70,
+    "plan_kept_bytes_sum": 327328
+   }
+  }
+ },
+ {
+  "run": "3_off",
+  "meta": [
+   "[3_off] start 2026-12-02T21:20:00+09:00 full",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan False",
+   "[3_off] launch exit 1 after 330s 2026-12-02T21:25:30+09:00"
+  ],
+  "scenario_pass": true,
+  "record_last_t": 312.8,
+  "orders_shipped": 8,
+  "ships": [
+   [
+    61.3,
+    "R-001"
+   ],
+   [
+    81.3,
+    "R-002"
+   ],
+   [
+    120.8,
+    "R-003"
+   ],
+   [
+    140.8,
+    "R-004"
+   ],
+   [
+    180.9,
+    "R-005"
+   ],
+   [
+    201.5,
+    "R-006"
+   ],
+   [
+    263.2,
+    "R-007"
+   ],
+   [
+    283.2,
+    "R-008"
+   ]
+  ],
+  "last_ship_s": 283.2,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    65.8,
+    15.8,
+    "MOVING",
+    0.146
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    26.9,
+    14.7,
+    "MOVING",
+    0.153
+   ],
+   [
+    "pode3",
+    65.8,
+    15.8,
+    "MOVING",
+    0.146
+   ],
+   [
+    "pode3",
+    82.4,
+    17.4,
+    "IDLE",
+    0.158
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_DONE": 1,
+   "CLEAN_LAP_START": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 14,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 40,
+   "CLEAN_YIELD": 17
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0,
+    "t": 208.62,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0287,
+    "t": 40.07,
+    "who": "pode1"
+   }
+  },
+  "meetings": [
+   {
+    "pair": "pode1-pode3",
+    "centre_m": 0.11,
+    "touch_s": 1.22,
+    "touch_t0": 208.584,
+    "touch_n": 35,
+    "pode1": [
+     1.04,
+     0.57
+    ],
+    "pode3": [
+     1.13,
+     0.48
+    ],
+    "t0": 208.19,
+    "t1": 210.46,
+    "gap_m": 0.0
+   }
+  ],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 9.7,
+    "t1": 19.3,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 267.4,
+    "t1": 274.3,
+    "max_off_m": 0.027
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 65.5,
+    "t1": 79.1,
+    "max_off_m": 0.294
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 125.2,
+    "t1": 138.7,
+    "max_off_m": 0.296
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 185.1,
+    "t1": 192.1,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 200.3,
+    "t1": 221.3,
+    "max_off_m": 0.415
+   },
+   {
+    "robot": "pode2",
+    "end_node": "M_E",
+    "t0": 250.7,
+    "t1": 253.8,
+    "max_off_m": 0.023
+   },
+   {
+    "robot": "pode2",
+    "end_node": "O_IN",
+    "t0": 254.0,
+    "t1": 265.7,
+    "max_off_m": 0.062
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-3",
+    "t0": 287.4,
+    "t1": 296.3,
+    "max_off_m": 0.042
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 85.7,
+    "t1": 98.8,
+    "max_off_m": 0.282
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 145.1,
+    "t1": 160.1,
+    "max_off_m": 0.288
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 27.4,
+    "t1": 39.1,
+    "max_off_m": 0.037
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 207.6,
+    "t1": 214.6,
+    "max_off_m": 0.026
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 226.1,
+    "t1": 237.6,
+    "max_off_m": 0.051
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.109,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 208.76,
+   "stops": 32,
+   "stops_while_moving": 19,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 25338,
+   "sim_span_s": 304.31,
+   "wall_span_s": 307.18,
+   "real_time_factor": 0.991,
+   "keepout_depth_m": 0.002277,
+   "keepout_zone": "EXPRESS",
+   "keepout_robot": "pode2",
+   "keepout_at_s": 269.53
+  },
+  "encounter": {
+   "order_t": 199.4,
+   "t": 207.4,
+   "pode1": [
+    0.916,
+    0.576
+   ],
+   "cleaner": [
+    1.129,
+    0.438
+   ],
+   "met": true
+  },
+  "q2_window_gap": {
+   "gap_m": 0.0,
+   "gap_t": 208.6,
+   "touch_n": 35,
+   "touch_t0": 208.58
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0,
+    "gap_t": 208.6,
+    "touch_n": 35,
+    "touch_t0": 208.58
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1063,
+    "gap_t": 24.7,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.1057,
+    "gap_t": 293.4,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 17,
+   "goes": 12,
+   "goes_by_area": {
+    "west": 4,
+    "middle": 8
+   },
+   "stops": 5,
+   "backs": 2
+  },
+  "o_in_wait": {
+   "cleaner_s": 86.8,
+   "parts": [
+    [
+     26.9,
+     14.7
+    ],
+    [
+     65.8,
+     15.8
+    ],
+    [
+     82.4,
+     17.4
+    ],
+    [
+     137.1,
+     38.9
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 0,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    204.8,
+    1.137,
+    0.488
+   ],
+   [
+    207.6,
+    1.238,
+    0.537
+   ],
+   [
+    210.3,
+    1.338,
+    0.537
+   ],
+   [
+    212.0,
+    1.363,
+    0.537
+   ],
+   [
+    212.4,
+    1.363,
+    0.537
+   ],
+   [
+    213.9,
+    1.388,
+    0.537
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 23,
+   "clears": 14,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 10,
+    "clears": 6,
+    "points_max": 8,
+    "bytes_sum": 1492,
+    "bytes_max": 144,
+    "plan_kept": 70,
+    "plan_kept_bytes_sum": 317248
+   },
+   "pode2": {
+    "plans": 13,
+    "clears": 8,
+    "points_max": 9,
+    "bytes_sum": 1956,
+    "bytes_max": 156,
+    "plan_kept": 80,
+    "plan_kept_bytes_sum": 331496
+   }
+  }
+ },
+ {
+  "run": "4_on",
+  "meta": [
+   "[4_on] start 2026-12-02T21:26:10+09:00 full",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[4_on] launch exit 1 after 326s 2026-12-02T21:31:36+09:00"
+  ],
+  "scenario_pass": true,
+  "record_last_t": 306.3,
+  "orders_shipped": 8,
+  "ships": [
+   [
+    62.3,
+    "R-001"
+   ],
+   [
+    82.3,
+    "R-002"
+   ],
+   [
+    122.4,
+    "R-003"
+   ],
+   [
+    142.3,
+    "R-004"
+   ],
+   [
+    182.2,
+    "R-005"
+   ],
+   [
+    202.3,
+    "R-006"
+   ],
+   [
+    260.0,
+    "R-007"
+   ],
+   [
+    280.1,
+    "R-008"
+   ]
+  ],
+  "last_ship_s": 280.1,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    64.9,
+    17.9,
+    "MOVING",
+    0.108
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    64.9,
+    17.9,
+    "MOVING",
+    0.108
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_DONE": 1,
+   "CLEAN_LAP_START": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 14,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 36,
+   "CLEAN_YIELD": 17
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0678,
+    "t": 289.19,
+    "who": "pode1-pode2"
+   },
+   "wall": {
+    "gap_m": 0.0197,
+    "t": 123.08,
+    "who": "pode2"
+   },
+   "shelf": {
+    "gap_m": 0.0224,
+    "t": 215.46,
+    "who": "pode3"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 11.1,
+    "t1": 20.4,
+    "max_off_m": 0.029
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 264.3,
+    "t1": 270.9,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 66.4,
+    "t1": 80.5,
+    "max_off_m": 0.299
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 126.8,
+    "t1": 140.3,
+    "max_off_m": 0.294
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 186.6,
+    "t1": 193.6,
+    "max_off_m": 0.025
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 201.3,
+    "t1": 218.0,
+    "max_off_m": 0.062
+   },
+   {
+    "robot": "pode2",
+    "end_node": "M_E",
+    "t0": 247.5,
+    "t1": 250.6,
+    "max_off_m": 0.022
+   },
+   {
+    "robot": "pode2",
+    "end_node": "O_IN",
+    "t0": 250.8,
+    "t1": 262.7,
+    "max_off_m": 0.067
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-3",
+    "t0": 284.5,
+    "t1": 293.6,
+    "max_off_m": 0.192
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 86.4,
+    "t1": 100.1,
+    "max_off_m": 0.289
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 146.4,
+    "t1": 161.3,
+    "max_off_m": 0.302
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 29.3,
+    "t1": 41.0,
+    "max_off_m": 0.052
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 210.0,
+    "t1": 217.0,
+    "max_off_m": 0.023
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 222.9,
+    "t1": 234.3,
+    "max_off_m": 0.06
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.169,
+   "min_distance_pair": [
+    "pode1",
+    "pode2"
+   ],
+   "min_distance_at_s": 289.37,
+   "stops": 32,
+   "stops_while_moving": 12,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 24681,
+   "sim_span_s": 298.62,
+   "wall_span_s": 299.6,
+   "real_time_factor": 0.997,
+   "keepout_depth_m": 0.001808,
+   "keepout_zone": "EXPRESS",
+   "keepout_robot": "pode2",
+   "keepout_at_s": 266.44
+  },
+  "encounter": {
+   "order_t": 200.3,
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.11,
+   "gap_t": 214.6,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0815,
+    "gap_t": 109.9,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1062,
+    "gap_t": 26.1,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.0678,
+    "gap_t": 289.2,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 17,
+   "goes": 12,
+   "goes_by_area": {
+    "west": 4,
+    "middle": 4,
+    "south": 4
+   },
+   "stops": 5,
+   "backs": 0
+  },
+  "o_in_wait": {
+   "cleaner_s": 83.3,
+   "parts": [
+    [
+     28.7,
+     14.8
+    ],
+    [
+     64.9,
+     17.9
+    ],
+    [
+     89.4,
+     9.2
+    ],
+    [
+     136.3,
+     41.4
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 3,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    204.6,
+    1.137,
+    0.463
+   ],
+   [
+    204.6,
+    1.137,
+    0.263
+   ],
+   [
+    205.8,
+    1.137,
+    0.263
+   ],
+   [
+    206.9,
+    1.137,
+    0.263
+   ],
+   [
+    208.0,
+    1.137,
+    0.263
+   ],
+   [
+    214.0,
+    1.137,
+    0.463
+   ],
+   [
+    218.0,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 26,
+   "clears": 14,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 13,
+    "clears": 6,
+    "points_max": 9,
+    "bytes_sum": 2020,
+    "bytes_max": 156,
+    "plan_kept": 65,
+    "plan_kept_bytes_sum": 287588
+   },
+   "pode2": {
+    "plans": 13,
+    "clears": 8,
+    "points_max": 12,
+    "bytes_sum": 2088,
+    "bytes_max": 192,
+    "plan_kept": 80,
+    "plan_kept_bytes_sum": 338336
+   }
+  }
+ },
+ {
+  "run": "5_off",
+  "meta": [
+   "[5_off] start 2026-12-02T21:32:16+09:00 full",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan False",
+   "[5_off] launch exit 1 after 342s 2026-12-02T21:37:58+09:00"
+  ],
+  "scenario_pass": true,
+  "record_last_t": 327.9,
+  "orders_shipped": 8,
+  "ships": [
+   [
+    63.0,
+    "R-001"
+   ],
+   [
+    82.8,
+    "R-002"
+   ],
+   [
+    122.6,
+    "R-003"
+   ],
+   [
+    142.8,
+    "R-004"
+   ],
+   [
+    182.5,
+    "R-005"
+   ],
+   [
+    203.5,
+    "R-006"
+   ],
+   [
+    276.2,
+    "R-007"
+   ],
+   [
+    296.7,
+    "R-008"
+   ]
+  ],
+  "last_ship_s": 296.7,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    88.6,
+    14.6,
+    "MOVING",
+    0.146
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    67.8,
+    16.2,
+    "MOVING",
+    0.154
+   ],
+   [
+    "pode3",
+    88.6,
+    14.6,
+    "MOVING",
+    0.146
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_DONE": 1,
+   "CLEAN_LAP_START": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 14,
+   "CLEAN_LINE_WAIT": 9,
+   "CLEAN_SENT": 39,
+   "CLEAN_YIELD": 17
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0178,
+    "t": 210.42,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0307,
+    "t": 42.3,
+    "who": "pode1"
+   }
+  },
+  "meetings": [
+   {
+    "pair": "pode1-pode3",
+    "centre_m": 0.155,
+    "touch_s": 0.0,
+    "touch_t0": null,
+    "touch_n": 0,
+    "pode1": [
+     1.02,
+     0.57
+    ],
+    "pode3": [
+     1.15,
+     0.51
+    ],
+    "t0": 209.84,
+    "t1": 210.56,
+    "gap_m": 0.0178
+   }
+  ],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 11.1,
+    "t1": 20.7,
+    "max_off_m": 0.029
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 280.4,
+    "t1": 285.9,
+    "max_off_m": 0.026
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 288.5,
+    "t1": 289.8,
+    "max_off_m": 0.001
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 292.2,
+    "t1": 292.6,
+    "max_off_m": 0.0
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 67.2,
+    "t1": 80.9,
+    "max_off_m": 0.295
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 127.0,
+    "t1": 140.4,
+    "max_off_m": 0.289
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 187.0,
+    "t1": 193.8,
+    "max_off_m": 0.024
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 201.4,
+    "t1": 234.1,
+    "max_off_m": 0.564
+   },
+   {
+    "robot": "pode2",
+    "end_node": "M_E",
+    "t0": 264.2,
+    "t1": 267.1,
+    "max_off_m": 0.018
+   },
+   {
+    "robot": "pode2",
+    "end_node": "O_IN",
+    "t0": 267.3,
+    "t1": 279.5,
+    "max_off_m": 0.061
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-3",
+    "t0": 300.7,
+    "t1": 309.6,
+    "max_off_m": 0.038
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 87.3,
+    "t1": 100.9,
+    "max_off_m": 0.29
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 147.4,
+    "t1": 162.4,
+    "max_off_m": 0.297
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 29.0,
+    "t1": 40.5,
+    "max_off_m": 0.05
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.1,
+    "t1": 216.1,
+    "max_off_m": 0.021
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 238.8,
+    "t1": 251.1,
+    "max_off_m": 0.073
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.14,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 209.84,
+   "stops": 35,
+   "stops_while_moving": 19,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 26487,
+   "sim_span_s": 321.48,
+   "wall_span_s": 321.94,
+   "real_time_factor": 0.999,
+   "keepout_depth_m": 0.001588,
+   "keepout_zone": "EXPRESS",
+   "keepout_robot": "pode2",
+   "keepout_at_s": 282.6
+  },
+  "encounter": {
+   "order_t": 200.5,
+   "t": 208.3,
+   "pode1": [
+    0.913,
+    0.573
+   ],
+   "cleaner": [
+    1.129,
+    0.442
+   ],
+   "met": true
+  },
+  "q2_window_gap": {
+   "gap_m": 0.0178,
+   "gap_t": 210.4,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0178,
+    "gap_t": 210.4,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.111,
+    "gap_t": 26.5,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.102,
+    "gap_t": 225.1,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 17,
+   "goes": 9,
+   "goes_by_area": {
+    "west": 3,
+    "middle": 6
+   },
+   "stops": 8,
+   "backs": 1
+  },
+  "o_in_wait": {
+   "cleaner_s": 87.2,
+   "parts": [
+    [
+     28.5,
+     14.2
+    ],
+    [
+     67.8,
+     16.2
+    ],
+    [
+     88.6,
+     14.6
+    ],
+    [
+     136.5,
+     42.2
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 0,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    205.3,
+    1.137,
+    0.488
+   ],
+   [
+    208.5,
+    1.238,
+    0.537
+   ],
+   [
+    211.3,
+    1.312,
+    0.537
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 28,
+   "clears": 16,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 15,
+    "clears": 8,
+    "points_max": 11,
+    "bytes_sum": 2284,
+    "bytes_max": 180,
+    "plan_kept": 81,
+    "plan_kept_bytes_sum": 420516
+   },
+   "pode2": {
+    "plans": 13,
+    "clears": 8,
+    "points_max": 10,
+    "bytes_sum": 2028,
+    "bytes_max": 168,
+    "plan_kept": 81,
+    "plan_kept_bytes_sum": 336420
+   }
+  }
+ },
+ {
+  "run": "6_on",
+  "meta": [
+   "[6_on] start 2026-12-02T21:38:38+09:00 full",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[6_on] launch exit 1 after 314s 2026-12-02T21:43:52+09:00"
+  ],
+  "scenario_pass": true,
+  "record_last_t": 301.4,
+  "orders_shipped": 8,
+  "ships": [
+   [
+    62.6,
+    "R-001"
+   ],
+   [
+    82.5,
+    "R-002"
+   ],
+   [
+    122.3,
+    "R-003"
+   ],
+   [
+    142.3,
+    "R-004"
+   ],
+   [
+    182.3,
+    "R-005"
+   ],
+   [
+    202.7,
+    "R-006"
+   ],
+   [
+    254.5,
+    "R-007"
+   ],
+   [
+    274.5,
+    "R-008"
+   ]
+  ],
+  "last_ship_s": 274.5,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    29.2,
+    14.4,
+    "MOVING",
+    0.148
+   ],
+   [
+    "pode3",
+    65.0,
+    17.8,
+    "MOVING",
+    0.15
+   ],
+   [
+    "pode3",
+    88.4,
+    13.8,
+    "MOVING",
+    0.149
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    28.4,
+    15.2,
+    "MOVING",
+    0.153
+   ],
+   [
+    "pode3",
+    65.0,
+    17.8,
+    "MOVING",
+    0.15
+   ],
+   [
+    "pode3",
+    88.4,
+    13.8,
+    "MOVING",
+    0.149
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_DONE": 1,
+   "CLEAN_LAP_START": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 14,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 33,
+   "CLEAN_YIELD": 11
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0937,
+    "t": 283.5,
+    "who": "pode1-pode2"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0271,
+    "t": 234.04,
+    "who": "pode1"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 11.0,
+    "t1": 20.5,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 258.8,
+    "t1": 265.7,
+    "max_off_m": 0.02
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 66.8,
+    "t1": 80.6,
+    "max_off_m": 0.295
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 126.7,
+    "t1": 140.0,
+    "max_off_m": 0.29
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 186.8,
+    "t1": 193.7,
+    "max_off_m": 0.023
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 201.5,
+    "t1": 213.1,
+    "max_off_m": 0.057
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-3",
+    "t0": 278.8,
+    "t1": 287.6,
+    "max_off_m": 0.139
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 87.1,
+    "t1": 100.7,
+    "max_off_m": 0.296
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 146.6,
+    "t1": 161.6,
+    "max_off_m": 0.323
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 28.7,
+    "t1": 40.7,
+    "max_off_m": 0.038
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.7,
+    "t1": 216.6,
+    "max_off_m": 0.02
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 220.2,
+    "t1": 231.6,
+    "max_off_m": 0.053
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.195,
+   "min_distance_pair": [
+    "pode1",
+    "pode2"
+   ],
+   "min_distance_at_s": 283.07,
+   "stops": 29,
+   "stops_while_moving": 15,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 24291,
+   "sim_span_s": 295.34,
+   "wall_span_s": 295.37,
+   "real_time_factor": 1.0,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 200.6,
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.1424,
+   "gap_t": 209.3,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.1027,
+    "gap_t": 113.4,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1106,
+    "gap_t": 26.0,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.0937,
+    "gap_t": 283.5,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 11,
+   "goes": 6,
+   "goes_by_area": {
+    "west": 4,
+    "middle": 2
+   },
+   "stops": 5,
+   "backs": 1
+  },
+  "o_in_wait": {
+   "cleaner_s": 86.8,
+   "parts": [
+    [
+     28.4,
+     15.2
+    ],
+    [
+     65.0,
+     17.8
+    ],
+    [
+     88.4,
+     13.8
+    ],
+    [
+     137.2,
+     40.0
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 0,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    213.1,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 22,
+   "clears": 12,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 12,
+    "clears": 6,
+    "points_max": 9,
+    "bytes_sum": 1864,
+    "bytes_max": 156,
+    "plan_kept": 63,
+    "plan_kept_bytes_sum": 259020
+   },
+   "pode2": {
+    "plans": 10,
+    "clears": 6,
+    "points_max": 11,
+    "bytes_sum": 1692,
+    "bytes_max": 180,
+    "plan_kept": 67,
+    "plan_kept_bytes_sum": 301108
+   }
+  }
+ },
+ {
+  "run": "8_on",
+  "meta": [
+   "[8_on] start 2026-12-02T21:44:32+09:00 short",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[8_on] stop at sim 245 s",
+   "[8_on] launch exit 1 after 257s 2026-12-02T21:48:49+09:00"
+  ],
+  "scenario_pass": null,
+  "record_last_t": 245.4,
+  "orders_shipped": 6,
+  "ships": [
+   [
+    60.8,
+    "R-001"
+   ],
+   [
+    80.7,
+    "R-002"
+   ],
+   [
+    120.7,
+    "R-003"
+   ],
+   [
+    140.6,
+    "R-004"
+   ],
+   [
+    180.7,
+    "R-005"
+   ],
+   [
+    200.6,
+    "R-006"
+   ]
+  ],
+  "last_ship_s": 200.6,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    65.4,
+    15.6,
+    "MOVING",
+    0.106
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    65.4,
+    15.6,
+    "MOVING",
+    0.106
+   ],
+   [
+    "pode3",
+    87.0,
+    14.2,
+    "MOVING",
+    0.153
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_START": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 10,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 29,
+   "CLEAN_YIELD": 15
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0925,
+    "t": 110.56,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0,
+    "t": 224.96,
+    "who": "pode3"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 9.5,
+    "t1": 18.9,
+    "max_off_m": 0.032
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 65.2,
+    "t1": 78.8,
+    "max_off_m": 0.288
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 125.1,
+    "t1": 138.8,
+    "max_off_m": 0.291
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 185.2,
+    "t1": 192.1,
+    "max_off_m": 0.026
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 199.9,
+    "t1": 219.1,
+    "max_off_m": 0.448
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 85.3,
+    "t1": 98.4,
+    "max_off_m": 0.292
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 145.0,
+    "t1": 159.7,
+    "max_off_m": 0.294
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 27.3,
+    "t1": 39.0,
+    "max_off_m": 0.051
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.4,
+    "t1": 216.5,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 225.5,
+    "t1": 236.8,
+    "max_off_m": 0.063
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.206,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 110.92,
+   "stops": 24,
+   "stops_while_moving": 10,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 19752,
+   "sim_span_s": 240.26,
+   "wall_span_s": 240.28,
+   "real_time_factor": 1.0,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 199.0,
+   "t": 209.7,
+   "pode1": [
+    0.909,
+    0.598
+   ],
+   "cleaner": [
+    1.162,
+    0.289
+   ],
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.1947,
+   "gap_t": 212.6,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0925,
+    "gap_t": 110.6,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1124,
+    "gap_t": 24.8,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.1299,
+    "gap_t": 10.5,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 15,
+   "goes": 8,
+   "goes_by_area": {
+    "west": 3,
+    "middle": 3,
+    "south": 2
+   },
+   "stops": 6,
+   "backs": 0
+  },
+  "o_in_wait": {
+   "cleaner_s": 84.0,
+   "parts": [
+    [
+     28.6,
+     12.8
+    ],
+    [
+     65.4,
+     15.6
+    ],
+    [
+     87.0,
+     14.2
+    ],
+    [
+     134.6,
+     41.4
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 2,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    202.1,
+    1.137,
+    0.463
+   ],
+   [
+    224.5,
+    1.088,
+    0.263
+   ],
+   [
+    224.6,
+    1.088,
+    0.263
+   ],
+   [
+    224.6,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 20,
+   "clears": 10,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 11,
+    "clears": 5,
+    "points_max": 11,
+    "bytes_sum": 1696,
+    "bytes_max": 180,
+    "plan_kept": 63,
+    "plan_kept_bytes_sum": 310068
+   },
+   "pode2": {
+    "plans": 9,
+    "clears": 5,
+    "points_max": 9,
+    "bytes_sum": 1452,
+    "bytes_max": 156,
+    "plan_kept": 58,
+    "plan_kept_bytes_sum": 275944
+   }
+  }
+ },
+ {
+  "run": "10_on",
+  "meta": [
+   "[10_on] start 2026-12-02T21:49:29+09:00 short",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[10_on] stop at sim 245 s",
+   "[10_on] launch exit 1 after 257s 2026-12-02T21:53:46+09:00"
+  ],
+  "scenario_pass": null,
+  "record_last_t": 245.2,
+  "orders_shipped": 6,
+  "ships": [
+   [
+    61.4,
+    "R-001"
+   ],
+   [
+    81.3,
+    "R-002"
+   ],
+   [
+    121.7,
+    "R-003"
+   ],
+   [
+    141.7,
+    "R-004"
+   ],
+   [
+    182.0,
+    "R-005"
+   ],
+   [
+    202.1,
+    "R-006"
+   ]
+  ],
+  "last_ship_s": 202.1,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    64.7,
+    17.0,
+    "IDLE",
+    0.101
+   ],
+   [
+    "pode3",
+    81.9,
+    18.8,
+    "MOVING",
+    0.108
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    64.7,
+    17.0,
+    "IDLE",
+    0.101
+   ],
+   [
+    "pode3",
+    81.9,
+    18.8,
+    "MOVING",
+    0.108
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_START": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 11,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 29,
+   "CLEAN_YIELD": 14
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0769,
+    "t": 211.0,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.0189,
+    "t": 240.66,
+    "who": "pode1"
+   },
+   "shelf": {
+    "gap_m": 0.0271,
+    "t": 102.71,
+    "who": "pode1"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 9.9,
+    "t1": 19.5,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 65.7,
+    "t1": 79.8,
+    "max_off_m": 0.292
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 126.2,
+    "t1": 139.9,
+    "max_off_m": 0.304
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 186.3,
+    "t1": 193.3,
+    "max_off_m": 0.025
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 201.0,
+    "t1": 215.5,
+    "max_off_m": 0.077
+   },
+   {
+    "robot": "pode2",
+    "end_node": "M_E",
+    "t0": 244.6,
+    "t1": 245.2,
+    "max_off_m": 0.0
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 85.7,
+    "t1": 99.0,
+    "max_off_m": 0.292
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 145.9,
+    "t1": 161.0,
+    "max_off_m": 0.312
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 28.0,
+    "t1": 39.7,
+    "max_off_m": 0.055
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.0,
+    "t1": 215.9,
+    "max_off_m": 0.024
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 220.3,
+    "t1": 231.7,
+    "max_off_m": 0.057
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.204,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 114.52,
+   "stops": 23,
+   "stops_while_moving": 11,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 18888,
+   "sim_span_s": 230.0,
+   "wall_span_s": 229.99,
+   "real_time_factor": 1.0,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 200.1,
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.0769,
+   "gap_t": 211.0,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0769,
+    "gap_t": 211.0,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1089,
+    "gap_t": 25.0,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.13,
+    "gap_t": 10.9,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 14,
+   "goes": 8,
+   "goes_by_area": {
+    "west": 2,
+    "middle": 5,
+    "south": 1
+   },
+   "stops": 6,
+   "backs": 1
+  },
+  "o_in_wait": {
+   "cleaner_s": 91.2,
+   "parts": [
+    [
+     27.5,
+     16.4
+    ],
+    [
+     64.7,
+     17.0
+    ],
+    [
+     81.9,
+     18.8
+    ],
+    [
+     138.7,
+     39.0
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 1,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    204.1,
+    1.137,
+    0.463
+   ],
+   [
+    204.3,
+    1.162,
+    0.257
+   ],
+   [
+    205.5,
+    1.137,
+    0.388
+   ],
+   [
+    211.0,
+    1.137,
+    0.463
+   ],
+   [
+    215.5,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 22,
+   "clears": 10,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 12,
+    "clears": 5,
+    "points_max": 10,
+    "bytes_sum": 1924,
+    "bytes_max": 168,
+    "plan_kept": 59,
+    "plan_kept_bytes_sum": 279212
+   },
+   "pode2": {
+    "plans": 10,
+    "clears": 5,
+    "points_max": 11,
+    "bytes_sum": 1740,
+    "bytes_max": 180,
+    "plan_kept": 59,
+    "plan_kept_bytes_sum": 283172
+   }
+  }
+ },
+ {
+  "run": "12_on",
+  "meta": [
+   "[12_on] start 2026-12-02T21:54:26+09:00 short",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[12_on] stop at sim 245 s",
+   "[12_on] launch exit 1 after 258s 2026-12-02T21:58:44+09:00"
+  ],
+  "scenario_pass": null,
+  "record_last_t": 245.7,
+  "orders_shipped": 6,
+  "ships": [
+   [
+    62.9,
+    "R-001"
+   ],
+   [
+    83.1,
+    "R-002"
+   ],
+   [
+    122.6,
+    "R-003"
+   ],
+   [
+    142.6,
+    "R-004"
+   ],
+   [
+    182.1,
+    "R-005"
+   ],
+   [
+    202.6,
+    "R-006"
+   ]
+  ],
+  "last_ship_s": 202.6,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    30.0,
+    14.0,
+    "MOVING",
+    0.149
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    28.8,
+    15.2,
+    "MOVING",
+    0.15
+   ],
+   [
+    "pode3",
+    64.4,
+    18.6,
+    "MOVING",
+    0.155
+   ],
+   [
+    "pode3",
+    84.0,
+    16.8,
+    "IDLE",
+    0.163
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_START": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 11,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 29,
+   "CLEAN_YIELD": 12
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0756,
+    "t": 111.2,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0287,
+    "t": 233.32,
+    "who": "pode1"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 11.4,
+    "t1": 21.0,
+    "max_off_m": 0.028
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 67.4,
+    "t1": 81.0,
+    "max_off_m": 0.3
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 127.0,
+    "t1": 140.4,
+    "max_off_m": 0.296
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 186.6,
+    "t1": 193.4,
+    "max_off_m": 0.02
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 201.5,
+    "t1": 212.7,
+    "max_off_m": 0.059
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 87.3,
+    "t1": 100.3,
+    "max_off_m": 0.29
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 146.8,
+    "t1": 161.7,
+    "max_off_m": 0.286
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 29.1,
+    "t1": 40.7,
+    "max_off_m": 0.037
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.4,
+    "t1": 216.4,
+    "max_off_m": 0.019
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 220.4,
+    "t1": 231.7,
+    "max_off_m": 0.053
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.215,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 111.02,
+   "stops": 23,
+   "stops_while_moving": 14,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 18917,
+   "sim_span_s": 227.74,
+   "wall_span_s": 227.78,
+   "real_time_factor": 1.0,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 200.4,
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.1288,
+   "gap_t": 209.3,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0756,
+    "gap_t": 111.2,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1049,
+    "gap_t": 26.5,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.1299,
+    "gap_t": 12.4,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 12,
+   "goes": 8,
+   "goes_by_area": {
+    "west": 6,
+    "middle": 2
+   },
+   "stops": 4,
+   "backs": 1
+  },
+  "o_in_wait": {
+   "cleaner_s": 88.6,
+   "parts": [
+    [
+     28.8,
+     15.2
+    ],
+    [
+     64.4,
+     18.6
+    ],
+    [
+     84.0,
+     16.8
+    ],
+    [
+     139.4,
+     38.0
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 1,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    212.8,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 19,
+   "clears": 10,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 10,
+    "clears": 5,
+    "points_max": 9,
+    "bytes_sum": 1576,
+    "bytes_max": 156,
+    "plan_kept": 54,
+    "plan_kept_bytes_sum": 246600
+   },
+   "pode2": {
+    "plans": 9,
+    "clears": 5,
+    "points_max": 10,
+    "bytes_sum": 1464,
+    "bytes_max": 168,
+    "plan_kept": 57,
+    "plan_kept_bytes_sum": 274332
+   }
+  }
+ },
+ {
+  "run": "14_on",
+  "meta": [
+   "[14_on] start 2026-12-02T22:00:59+09:00 short",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[14_on] stop at sim 245 s",
+   "[14_on] launch exit 1 after 258s 2026-12-02T22:05:17+09:00"
+  ],
+  "scenario_pass": null,
+  "record_last_t": 245.3,
+  "orders_shipped": 6,
+  "ships": [
+   [
+    60.8,
+    "R-001"
+   ],
+   [
+    81.0,
+    "R-002"
+   ],
+   [
+    121.2,
+    "R-003"
+   ],
+   [
+    141.2,
+    "R-004"
+   ],
+   [
+    181.5,
+    "R-005"
+   ],
+   [
+    201.6,
+    "R-006"
+   ]
+  ],
+  "last_ship_s": 201.6,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    63.2,
+    17.4,
+    "MOVING",
+    0.14
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    26.2,
+    15.4,
+    "MOVING",
+    0.154
+   ],
+   [
+    "pode3",
+    63.2,
+    17.4,
+    "MOVING",
+    0.14
+   ],
+   [
+    "pode3",
+    87.2,
+    13.8,
+    "MOVING",
+    0.163
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_START": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 10,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 30,
+   "CLEAN_YIELD": 15
+  },
+  "warn_error": [
+   [
+    224.1,
+    "pode3",
+    "GOAL_RETRY"
+   ]
+  ],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.0925,
+    "t": 110.56,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.0225,
+    "t": 38.05,
+    "who": "pode1"
+   },
+   "shelf": {
+    "gap_m": 0.0252,
+    "t": 102.28,
+    "who": "pode1"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 9.4,
+    "t1": 19.0,
+    "max_off_m": 0.034
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 65.2,
+    "t1": 79.0,
+    "max_off_m": 0.292
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 125.6,
+    "t1": 139.3,
+    "max_off_m": 0.294
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 186.1,
+    "t1": 192.9,
+    "max_off_m": 0.018
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 200.6,
+    "t1": 218.3,
+    "max_off_m": 0.434
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 85.4,
+    "t1": 99.2,
+    "max_off_m": 0.293
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 145.7,
+    "t1": 160.7,
+    "max_off_m": 0.319
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 26.7,
+    "t1": 38.4,
+    "max_off_m": 0.039
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 209.6,
+    "t1": 216.6,
+    "max_off_m": 0.02
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 224.5,
+    "t1": 240.4,
+    "max_off_m": 0.422
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.206,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 110.63,
+   "stops": 22,
+   "stops_while_moving": 9,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 19749,
+   "sim_span_s": 239.83,
+   "wall_span_s": 239.93,
+   "real_time_factor": 1.0,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 199.7,
+   "t": 208.9,
+   "pode1": [
+    0.91,
+    0.577
+   ],
+   "cleaner": [
+    1.228,
+    0.234
+   ],
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.2137,
+   "gap_t": 211.6,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.0924,
+    "gap_t": 110.6,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1048,
+    "gap_t": 24.3,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.1299,
+    "gap_t": 10.4,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 15,
+   "goes": 6,
+   "goes_by_area": {
+    "west": 3,
+    "middle": 2,
+    "south": 1
+   },
+   "stops": 9,
+   "backs": 1
+  },
+  "o_in_wait": {
+   "cleaner_s": 88.8,
+   "parts": [
+    [
+     26.2,
+     15.4
+    ],
+    [
+     63.2,
+     17.4
+    ],
+    [
+     87.2,
+     13.8
+    ],
+    [
+     134.5,
+     42.2
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 1,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    201.7,
+    1.137,
+    0.463
+   ],
+   [
+    223.5,
+    1.249,
+    0.246
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 20,
+   "clears": 10,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 10,
+    "clears": 5,
+    "points_max": 8,
+    "bytes_sum": 1528,
+    "bytes_max": 144,
+    "plan_kept": 61,
+    "plan_kept_bytes_sum": 299140
+   },
+   "pode2": {
+    "plans": 10,
+    "clears": 5,
+    "points_max": 11,
+    "bytes_sum": 1584,
+    "bytes_max": 180,
+    "plan_kept": 63,
+    "plan_kept_bytes_sum": 320076
+   }
+  }
+ },
+ {
+  "run": "16_on",
+  "meta": [
+   "[16_on] start 2026-12-02T22:05:57+09:00 short",
+   "fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True",
+   "[16_on] stop at sim 246 s",
+   "[16_on] launch exit 1 after 260s 2026-12-02T22:10:17+09:00"
+  ],
+  "scenario_pass": null,
+  "record_last_t": 246.8,
+  "orders_shipped": 6,
+  "ships": [
+   [
+    62.0,
+    "R-001"
+   ],
+   [
+    81.9,
+    "R-002"
+   ],
+   [
+    121.2,
+    "R-003"
+   ],
+   [
+    141.4,
+    "R-004"
+   ],
+   [
+    181.1,
+    "R-005"
+   ],
+   [
+    201.4,
+    "R-006"
+   ]
+  ],
+  "last_ship_s": 201.4,
+  "clean_stuck": [],
+  "clean_home": [],
+  "o_in_stops_over_10s": [
+   [
+    "pode3",
+    84.0,
+    16.5,
+    "MOVING",
+    0.148
+   ]
+  ],
+  "o_in_stops_over_10s_within_0.20": [
+   [
+    "pode3",
+    64.8,
+    16.6,
+    "MOVING",
+    0.159
+   ],
+   [
+    "pode3",
+    83.8,
+    16.7,
+    "MOVING",
+    0.15
+   ]
+  ],
+  "clean_codes": {
+   "CLEAN_LAP_START": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_DONE": 11,
+   "CLEAN_LINE_WAIT": 8,
+   "CLEAN_SENT": 27,
+   "CLEAN_YIELD": 10
+  },
+  "warn_error": [],
+  "truth_gaps": {
+   "robots": {
+    "gap_m": 0.1028,
+    "t": 112.5,
+    "who": "pode1-pode3"
+   },
+   "wall": {
+    "gap_m": 0.024,
+    "t": 1.76,
+    "who": "pode3"
+   },
+   "shelf": {
+    "gap_m": 0.0269,
+    "t": 233.89,
+    "who": "pode3"
+   }
+  },
+  "meetings": [],
+  "h4_nav_goal_off": [
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 10.6,
+    "t1": 20.2,
+    "max_off_m": 0.029
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 66.2,
+    "t1": 79.6,
+    "max_off_m": 0.291
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 125.8,
+    "t1": 139.4,
+    "max_off_m": 0.293
+   },
+   {
+    "robot": "pode1",
+    "end_node": "E-2",
+    "t0": 185.6,
+    "t1": 192.4,
+    "max_off_m": 0.024
+   },
+   {
+    "robot": "pode1",
+    "end_node": "Q2",
+    "t0": 200.0,
+    "t1": 211.0,
+    "max_off_m": 0.052
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 86.3,
+    "t1": 99.7,
+    "max_off_m": 0.29
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 146.0,
+    "t1": 160.6,
+    "max_off_m": 0.32
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 28.3,
+    "t1": 39.9,
+    "max_off_m": 0.047
+   },
+   {
+    "robot": "pode2",
+    "end_node": "E-2",
+    "t0": 208.0,
+    "t1": 214.9,
+    "max_off_m": 0.022
+   },
+   {
+    "robot": "pode2",
+    "end_node": "Q2",
+    "t0": 219.1,
+    "t1": 230.4,
+    "max_off_m": 0.058
+   }
+  ],
+  "fleet_check": {
+   "min_distance_m": 0.216,
+   "min_distance_pair": [
+    "pode1",
+    "pode3"
+   ],
+   "min_distance_at_s": 112.54,
+   "stops": 24,
+   "stops_while_moving": 14,
+   "outside_held_samples": 0,
+   "no_zone_held_samples": 0,
+   "zone_samples": 19782,
+   "sim_span_s": 240.77,
+   "wall_span_s": 240.83,
+   "real_time_factor": 1.0,
+   "keepout_depth_m": 0.0,
+   "keepout_zone": null,
+   "keepout_robot": null,
+   "keepout_at_s": null
+  },
+  "encounter": {
+   "order_t": 199.1,
+   "met": false
+  },
+  "q2_window_gap": {
+   "gap_m": 0.1122,
+   "gap_t": 207.7,
+   "touch_n": 0,
+   "touch_t0": null
+  },
+  "whole_run_touch": {
+   "pode1-pode3": {
+    "gap_m": 0.1028,
+    "gap_t": 112.5,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode2-pode3": {
+    "gap_m": 0.1129,
+    "gap_t": 26.0,
+    "touch_n": 0,
+    "touch_t0": null
+   },
+   "pode1-pode2": {
+    "gap_m": 0.1299,
+    "gap_t": 11.6,
+    "touch_n": 0,
+    "touch_t0": null
+   }
+  },
+  "clean_yield": {
+   "all": 10,
+   "goes": 6,
+   "goes_by_area": {
+    "west": 4,
+    "middle": 2
+   },
+   "stops": 4,
+   "backs": 2
+  },
+  "o_in_wait": {
+   "cleaner_s": 88.1,
+   "parts": [
+    [
+     27.8,
+     14.6
+    ],
+    [
+     64.8,
+     16.6
+    ],
+    [
+     83.8,
+     16.7
+    ],
+    [
+     136.3,
+     40.2
+    ]
+   ],
+   "transport_s": 0.0
+  },
+  "clean_home_why": {
+   "no_place": 0,
+   "still_meets": 0,
+   "other": 0
+  },
+  "way_changed": {
+   "gave_up": 0,
+   "again": 0
+  },
+  "yield_after_q2": [
+   [
+    218.2,
+    1.137,
+    0.488
+   ]
+  ],
+  "move_plan_inputs": {
+   "plans": 19,
+   "clears": 10,
+   "rejected": 0
+  },
+  "move_plan_bag": {
+   "pode1": {
+    "plans": 10,
+    "clears": 5,
+    "points_max": 8,
+    "bytes_sum": 1504,
+    "bytes_max": 144,
+    "plan_kept": 54,
+    "plan_kept_bytes_sum": 246816
+   },
+   "pode2": {
+    "plans": 9,
+    "clears": 5,
+    "points_max": 12,
+    "bytes_sum": 1524,
+    "bytes_max": 192,
+    "plan_kept": 57,
+    "plan_kept_bytes_sum": 272892
+   }
+  }
+ }
+]
