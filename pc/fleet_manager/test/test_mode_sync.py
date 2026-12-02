@@ -146,6 +146,19 @@ def test_an_arm_restarted_as_unknown_is_blocked_until_set_mode_brings_it_back():
     assert s.arm_changes() == [("arm_ship", False, "")]
 
 
+def test_an_arm_restarted_without_a_mode_is_freed_until_it_reports_one():
+    """막힌 팔이 재시작해 아직 모드를 보고하지 않으면 담기 보류만 남는다(모드 보고 전 규칙)."""
+    s = sync()
+    s.on_system_mode("TEST")
+    t = keep_reporting(s, "arm_ship", "UNKNOWN", "a1", 0.0, (TRIES + 1) * RETRY_S)
+    assert [(r, b) for r, b, _ in s.arm_changes()] == [("arm_ship", True)]
+    t = keep_reporting(s, "arm_ship", "", "a2", t, t + (TRIES + 1) * RETRY_S)
+    assert s.arm_changes() == [("arm_ship", False, "")]
+    assert not s.settled("arm_ship")
+    keep_reporting(s, "arm_ship", "UNKNOWN", "a2", t, t + (TRIES + 1) * RETRY_S)
+    assert [(r, b) for r, b, _ in s.arm_changes()] == [("arm_ship", True)]
+
+
 def test_an_arm_without_a_set_mode_server_is_blocked_like_a_pode():
     s = sync()
     s.on_system_mode("TEST")

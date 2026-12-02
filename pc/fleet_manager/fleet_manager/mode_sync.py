@@ -67,6 +67,8 @@ class ModeSync:
             r.notify, r.next_at = True, 0.0
         if rebooted:  # 새 프로그램이면 호출 횟수와 서버 없음을 처음부터 센다
             r.tries, r.block_at, r.no_server_since = 0, None, None
+        if r.arm and not mode:  # 모드를 보고하지 않는 팔은 막지 않고 담기 보류만 (D-14 ③)
+            r.blocked = False
         if self.system_mode is not None and mode == self.system_mode:
             r.tries, r.block_at, r.blocked, r.no_server_since = 0, None, False, None
 
