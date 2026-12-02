@@ -186,13 +186,48 @@ def test_stuck_on_the_way_home_tries_every_transport_waiting_for_its_nodes(monke
 
     monkeypatch.setattr(t, "_clean_yield_leg", leg_for)
     monkeypatch.setattr(t, "_clean_ready", lambda *args: None)
-    for _ in range(2):
+    for _ in range(8):
         t.grants.note_waiting("pode1", ("O_IN",))
         t.grants.note_waiting("pode2", ("O_IN",))
         w.step()
-    assert asked[:2] == ["pode1", "pode2"]
+        if asked:
+            break
+    # 같은 걸음, 같은 시도 안에서 둘 다 본다
+    assert asked == ["pode1", "pode2"]
     yields = [e for e in w.events("CLEAN_YIELD") if "on the way home" in e.detail]
     assert yields and "pode2" in yields[-1].detail and job.leg.kind == YIELD
+
+
+def test_a_failed_try_for_waiting_transports_waits_clean_retry_s(monkeypatch):
+    """기다리는 로봇 모두에게 비킬 자리가 없으면 clean_retry_s 뒤에 다시 모두 본다. 띠로 보는 시도의 간격은 건드리지 않는다."""
+    w = World({"pode1": "M_E", "pode2": "GAP_S", CLEANER_NAME: "P-1"})
+    t, job = w.t, w.job
+    w.pos[CLEANER_NAME] = (0.59, 0.5875)
+    for name in w.starts:
+        w.report(name)
+    job.lap, job.stage, job.queue, job.waiting = 1, BACK, [], []
+    job.segs = list(t._clean_plan.lines)
+    job.homing, job.escape_from = True, "pode1"
+    t._robots[CLEANER_NAME].phase = "CLEANING"
+    for i, (name, node) in enumerate((("pode1", "M_E"), ("pode2", "GAP_S"))):
+        m = t._robots[name]
+        m.goal = Goal("move", 900 + i, 0, node, "nav_goal")
+        m.phase, m.dest, m.dispatch = "TO_WORK", t._work, Dispatch(77 + i, t._work)
+    asked = []
+    monkeypatch.setattr(t, "_clean_yield_leg", lambda m, other: asked.append((w.now, other.name)))
+    monkeypatch.setattr(t, "_clean_ready", lambda *args: None)
+    band_try = job.yield_try_at
+    start = w.now
+    while w.now < start + t.params.clean_retry_s + 1.0:
+        t.grants.note_waiting("pode1", ("O_IN",))
+        t.grants.note_waiting("pode2", ("O_IN",))
+        w.step()
+    first = asked[0][0]
+    assert [name for at, name in asked if at == first] == ["pode1", "pode2"]
+    later = sorted({at for at, _ in asked if at > first})
+    assert later and later[0] - first >= t.params.clean_retry_s - 1e-6
+    assert [name for at, name in asked if at == later[0]] == ["pode1", "pode2"]
+    assert job.yield_try_at == band_try
 
 
 def test_yield_saves_progress_and_resumes_from_it(monkeypatch):
