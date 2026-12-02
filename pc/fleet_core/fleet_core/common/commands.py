@@ -141,6 +141,11 @@ class ReportOrderCmd:
     missing: dict[str, int]
     detail: str
     hold_reason: str = ""  # HELD일 때만 채움
+    end_reason: str = ""  # 끝 보고(SHIPPED · PARTIAL · CANCELED)가 개발자 강제 종료 때문이면 OPERATOR_ABORT
+
+
+# 개발자 강제 종료로 담기가 끝났을 때의 이유(팔 쪽 fill_outcome.ABORT와 같은 값)
+OPERATOR_ABORT = "OPERATOR_ABORT"
 
 
 # ---- 운반 건 진행 보고: 끝 상태는 ReportOrderCmd가 맡는다 ----

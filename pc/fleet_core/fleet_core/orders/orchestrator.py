@@ -22,6 +22,7 @@ from fleet_core.common.commands import (
     HELD,
     HOLD_ARM_FAULT,
     NO_ROBOT,
+    OPERATOR_ABORT,
     PARTIAL,
     SHIPPED,
     SWAP,
@@ -84,6 +85,11 @@ class _Bound:
     # 더하는 것은 결과 없이 HELD가 되는 ArmFault 때뿐이다. 더한 뒤 비우므로 두 번 세지 않는다.
     progress: dict[str, int]
     reported_filling: bool  # 이 주문의 FILLING 보고를 이미 냈는지(주문당 첫 담기 요청에서 한 번만)
+    # 개발자 강제 종료(OPERATOR_ABORT) 결과를 받았는지. 켜지면 끝 보고가 PARTIAL(담은 게 없으면
+    # CANCELED)이고 end_reason에 이유를 싣는다. 시간 초과 뒤 늦게 온 결과로 켜진 뒤 ArmFault가
+    # 따라오면(HELD) 되돌린다.
+    aborted: bool = False
+    missing_before_abort: dict[str, int] | None = None  # 강제 종료 표시 전의 missing(되돌릴 값)
 
 
 @dataclass
@@ -287,6 +293,13 @@ class OrderOrchestrator:
             if report.success:
                 # pseudocode 4단계: 성공이면 못 담은 것을 확정한다(없으면 빈 dict라 전량 출고).
                 b.missing = self._remaining_of(b.items, b.placed)
+            elif report.reason == OPERATOR_ABORT:
+                # 개발자 강제 종료: 다시 담지 않고 담은 것으로 끝낸다. 못 담은 것은 items - placed
+                # (쥔 채 행방을 모르는 상품은 placed에 없으므로 못 담음에 든다). ArmFault가 따라오면
+                # (시간 초과 뒤 늦은 결과) 되돌릴 수 있게 이전 missing을 둔다.
+                b.missing_before_abort = dict(b.missing)
+                b.missing = self._remaining_of(b.items, b.placed)
+                b.aborted = True
             else:
                 # 재시도 여부는 ArmJobs가 정한다(NOT_READY만). 여기서는 알리기만 하고 missing은
                 # 건드리지 않는다.
@@ -344,6 +357,12 @@ class OrderOrchestrator:
                 for item, n in b.progress.items():
                     b.placed[item] = b.placed.get(item, 0) + n
                 b.progress = {}
+                if b.aborted:
+                    # 강제 종료 결과 바로 뒤의 ArmFault(시간 초과 뒤 늦은 결과)는 강제 종료가 아니라
+                    # 보류로 처리한다: 표시와 missing을 되돌린다.
+                    b.aborted = False
+                    b.missing = b.missing_before_abort or {}
+                    b.missing_before_abort = None
                 self._holds[b.order_id] = (report.robot, HOLD_ARM_FAULT)
                 # 못 담은 것은 items - placed(확정 전이라 order.missing이 아님). 강제 출고(2차)가 이
                 # 값으로 끝낸다.
@@ -365,7 +384,7 @@ class OrderOrchestrator:
                 # 주문이 이미 없으면(held 주문이 주문판에서 빠진 경우 등) 보고할 곳이 없어 건너뛴다.
                 if rec.order is not None:
                     b = rec.order
-                    self._report_final(report.robot, PARTIAL if b.missing else SHIPPED)
+                    self._report_final(report.robot, PARTIAL if b.missing or b.aborted else SHIPPED)
             # 격리 로봇의 되돌리기(pseudocode 6단계)는 격리 처리라 설계 2절 범위 밖(2차)이므로
             # 여기서 하지 않는다.
             if report.put_empty_done and rec.basket == NONE:
@@ -551,7 +570,8 @@ class OrderOrchestrator:
         rec = self._robots[robot]
         b = rec.order
         self._out.append(ReportOrderCmd(b.order_id, robot, status, dict(b.placed),
-                                        dict(b.missing), detail))
+                                        dict(b.missing), detail,
+                                        end_reason=OPERATOR_ABORT if b.aborted else ""))
         self._final.add(b.order_id)
         self._holds.pop(b.order_id, None)
         rec.order = None
