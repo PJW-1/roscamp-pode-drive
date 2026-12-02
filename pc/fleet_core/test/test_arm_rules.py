@@ -270,6 +270,24 @@ def test_resume_refusals():
     assert jobs.on_resume_arm("arm_left") == ("", "ORDER_STATE")
 
 
+#   담기 없는 작업대의 PAUSED 팔도 [복구]로 두 팔에 set_pause(false)를 보낸다 (B-01 1-3 ①)
+def test_resume_on_a_paused_arm_with_no_fill_unpauses_both_arms():
+    jobs, _ = arm()
+    jobs.on_arm_state("arm_right", "PAUSED", "", False, "b1", True)
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_left") == (RESUME_SET_PAUSE_OFF, "")
+    assert codes(jobs.take_output()) == ["ARM_RESUMED"]
+    jobs.on_arm_state("arm_right", "IDLE", "", False, "b1", True)
+    assert blocks(jobs.take_output()) == [("WORK", False)]
+
+
+def test_resume_on_a_paused_swap_arm_is_still_refused():
+    jobs, _ = arm()
+    jobs.on_arm_state("arm_ship", "PAUSED", "", False, "b1", True)
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_ship") == ("", "ORDER_STATE")
+
+
 # ---- ⑫ 담기 진행: 담은 수는 마지막 feedback ----
 def test_feedback_reports_the_placed_items_in_goal_order_and_the_last_count_wins():
     jobs, _, goal = filling()
