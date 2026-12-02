@@ -1,0 +1,12 @@
+1202_ts_rpp lap1_A: 시작 +3.58 s
+1202_ts_rpp lap1_B: 시작 +2.38 s
+1202_ts_rpp lap2_A: 시작 +3.06 s
+1202_ts_rpp lap2_B: 시작 +3.12 s
+1202_ts_rpp lap3_A: 시작 +2.73 s
+1202_ts_rpp lap3_B: 시작 +3.48 s
+1202_rpp lap1_A: 시작 +2.26 s
+1202_rpp lap1_B: 시작 +1.69 s
+1202_rpp lap2_A: 시작 +2.33 s
+1202_rpp lap2_B: 시작 +1.89 s
+1202_rpp lap3_A: 시작 +1.42 s
+1202_rpp lap3_B: 시작 +2.08 s

@@ -1,0 +1,49 @@
+19:00:28 == 1202_ts_order 관제 시작: real_one_order_pode2.yaml
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-02-19-00-28-855077-ane-GP75-Leopard-10SEK-521876
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [521948]
+[INFO] [fake_workcell_node-2]: process started with pid [521949]
+[INFO] [fake_arm_node-3]: process started with pid [521950]
+[INFO] [fake_central_node-4]: process started with pid [521951]
+[INFO] [real_dock_wait_node-5]: process started with pid [521952]
+[real_dock_wait_node-5] [WARN] [1796205630.370568685] [real_dock_wait]: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796205650.191223014] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796205650.194135598] [fleet_manager]: ORDER_SENT pode2-1: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796205651.337969641] [fleet_manager]: SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-1
+[fleet_manager_node-1] [INFO] [1796205663.637310712] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796205663.641243368] [fleet_manager]: ORDER_UPDATED pode2-1 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796205665.938335391] [fleet_manager]: SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796205665.939015155] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796205665.942083007] [fleet_manager]: ORDER_UPDATED pode2-1 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796205669.936679043] [fleet_manager]: SEGMENT_DONE pode2-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796205672.838539009] [fleet_manager]: SEGMENT_DONE pode2-1 seq 4 (follow_path) to W
+[real_dock_wait_node-5] [INFO] [1796205675.848570947] [real_dock_wait]: pode2: dock WORK ok (1.3, -3.2) cm
+[fleet_manager_node-1] [INFO] [1796205675.938473632] [fleet_manager]: DOCKED at WORK: x 1.3 cm, y -3.2 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796205675.939068407] [fleet_manager]: ORDER_BOUND R-001
+[fleet_manager_node-1] [INFO] [1796205681.037948385] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796205681.038552914] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796205681.040393673] [fleet_manager]: ORDER_SENT pode2-6: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796205692.638391150] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796205692.643747658] [fleet_manager]: ORDER_UPDATED pode2-6 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796205694.836769802] [fleet_manager]: SEGMENT_DONE pode2-6 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796205698.142420890] [fleet_manager]: SEGMENT_DONE pode2-6 seq 2 (follow_path) to O
+[real_dock_wait_node-5] [INFO] [1796205701.161216946] [real_dock_wait]: pode2: dock OUTBOUND ok (4.7, -0.0) cm
+[fleet_manager_node-1] [INFO] [1796205701.236202149] [fleet_manager]: DOCKED at OUTBOUND: x 4.7 cm, y -0.0 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796205709.347775767] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-1
+[fleet_manager_node-1] [INFO] [1796205709.349183221] [fleet_manager]: ORDER_SENT pode2-10: base to P-1
+[fleet_manager_node-1] [INFO] [1796205714.235441055] [fleet_manager]: SEGMENT_DONE pode2-10 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796205722.037085201] [fleet_manager]: SEGMENT_DONE pode2-10 seq 2 (nav_goal) to E-1
+[fleet_manager_node-1] [INFO] [1796205725.136579124] [fleet_manager]: SEGMENT_DONE pode2-10 seq 3 (retreat) to P-1
+[fleet_manager_node-1] [INFO] [1796205725.137259570] [fleet_manager]: RETREAT_DONE stands at P-1
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [real_dock_wait_node-5]: sending signal 'SIGINT' to process[real_dock_wait_node-5]
+[INFO] [fake_central_node-4]: sending signal 'SIGINT' to process[fake_central_node-4]
+[INFO] [fake_arm_node-3]: sending signal 'SIGINT' to process[fake_arm_node-3]
+[INFO] [fake_workcell_node-2]: sending signal 'SIGINT' to process[fake_workcell_node-2]
+[INFO] [fleet_manager_node-1]: sending signal 'SIGINT' to process[fleet_manager_node-1]
+[fleet_manager_node-1] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [real_dock_wait_node-5]: process has finished cleanly [pid 521952]
+[INFO] [fake_arm_node-3]: process has finished cleanly [pid 521950]
+[INFO] [fake_central_node-4]: process has finished cleanly [pid 521951]
+[INFO] [fake_workcell_node-2]: process has finished cleanly [pid 521949]
+[INFO] [fleet_manager_node-1]: process has finished cleanly [pid 521948]

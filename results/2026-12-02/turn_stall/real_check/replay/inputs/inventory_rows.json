@@ -1,0 +1,90 @@
+[
+ {
+  "file": "2026-12-02_1202_ts_rpp_pode2.json.gz",
+  "date": "2026-12-02",
+  "run": "1202_ts_rpp",
+  "robot": "pode2",
+  "bag": "/home/ane/ros2camp/wt/turn-stall-check/results/2026-12-02/turn_stall/real_check/robot/pode2/1202_ts_rpp",
+  "dur": 121.49853038787842,
+  "fsm": false,
+  "n_nav": 0,
+  "n_follow": 0,
+  "n_direct": 6,
+  "n_other": 0,
+  "ly": 0,
+  "bl": 0,
+  "n_pose": 2380,
+  "n_state": 577,
+  "frames": [
+   [
+    "base_link",
+    "l_wheel"
+   ],
+   [
+    "base_link",
+    "r_wheel"
+   ],
+   [
+    "caster_mount_link",
+    "caster_roate_link"
+   ],
+   [
+    "caster_roate_link",
+    "caster_wheel"
+   ],
+   [
+    "map",
+    "odom"
+   ],
+   [
+    "odom",
+    "base_footprint"
+   ]
+  ],
+  "notes": "회전 정체 고침(main b74b9911) 실물 확인 1. laps.sh가 navigate_to_pose로 직접 보냈다(pode_fsm은 주행을 맡지 않음). controller RPP."
+ },
+ {
+  "file": "2026-12-02_1202_ts_order_pode2.json.gz",
+  "date": "2026-12-02",
+  "run": "1202_ts_order",
+  "robot": "pode2",
+  "bag": "/home/ane/ros2camp/wt/turn-stall-check/results/2026-12-02/turn_stall/real_check/robot/pode2/1202_ts_order",
+  "dur": 150.00638580322266,
+  "fsm": true,
+  "n_nav": 2,
+  "n_follow": 6,
+  "n_direct": 0,
+  "n_other": 1,
+  "ly": 0,
+  "bl": 0,
+  "n_pose": 2923,
+  "n_state": 716,
+  "frames": [
+   [
+    "base_link",
+    "l_wheel"
+   ],
+   [
+    "base_link",
+    "r_wheel"
+   ],
+   [
+    "caster_mount_link",
+    "caster_roate_link"
+   ],
+   [
+    "caster_roate_link",
+    "caster_wheel"
+   ],
+   [
+    "map",
+    "odom"
+   ],
+   [
+    "odom",
+    "base_footprint"
+   ]
+  ],
+  "notes": "회전 정체 고침(main b74b9911) 실물 확인 2. 주문 한 바퀴(DOCK_STUB=1, 관제 real_one_order_pode2). controller RPP. 구간 시각은 관제 PC 시계, pose · state는 로봇 시계(두 시계 차이는 따로 재지 않음)."
+ }
+]
