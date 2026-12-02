@@ -17,7 +17,7 @@ sys.path.insert(0, str(W / "results/2026-12-01/cleaner_fix_gz"))
 import analyze as A  # noqa: E402
 
 BOX_HALF = 0.06
-CYL_R = 0.08
+CYL_R = 0.05
 STRIDE = 5  # truth 표본 간격(틈 계산이 무겁다)
 
 

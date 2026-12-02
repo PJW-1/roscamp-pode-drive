@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """기준 2판의 움직이는 장애물. python3 ref_mover.py --mode box|person --out <판 폴더> [--dry-run]
 
-box: CLEAN_SENT "edge 1" 뒤 3 s에 정지 상자를 두고, 60 s 뒤 치운다.
-person: CLEAN_SENT "edge 2" 뒤 6 s에 원기둥을 두고 (1.78,0.46)->(1.78,0.18)로 0.20 m/s로 한 번 옮긴다.
-        로봇이 중심에서 0.25 m 안이면 멈춰 기다리고, 끝에서 5 s 뒤 치운다. 시간은 모두 시뮬 시간.
+공통: CLEAN_SENT "edge 1" 첫 사건 뒤에 시작. 놓기 전에 모든 로봇 중심이 놓을 점에서 0.35 m 밖이어야 한다.
+box: pode3 x < 1.20이고 놓기 검사를 통과하면 바로 놓고 60 s 뒤 치운다. 그 전에 x >= 1.20이면 놓지 않고 skipped를 적는다.
+person: pode3 x >= 1.00이 되면 (1.45,0.29)에 원기둥을 두고 (1.45,0.15)로 0.15 m/s로 걷고, 12 s 서 있다가
+        돌아와 치운다. 어떤 로봇이든 중심이 0.183 m 안이면 그 동안 멈춘다. 시간은 모두 시뮬 시간.
 """
 import argparse
 import json
@@ -13,11 +14,13 @@ from pathlib import Path
 
 WORLD = "arena"
 HZ = 20.0
-BOX = {"name": "ref_box", "trigger": "edge 1", "delay": 3.0, "hold": 60.0,
+ROBOTS = ("pode1", "pode2", "pode3")
+SPAWN_CLEAR = 0.35
+BOX = {"name": "ref_box", "trigger": "edge 1", "hold": 60.0, "x_max": 1.20,
        "shape": "box", "size": (0.12, 0.12, 0.25), "xy": (1.30, 0.086)}
-PERSON = {"name": "ref_person", "trigger": "edge 2", "delay": 6.0, "end_wait": 5.0,
-          "shape": "cylinder", "size": (0.08, 0.5), "start": (1.78, 0.46), "end": (1.78, 0.18),
-          "speed": 0.20, "yield_r": 0.25}
+PERSON = {"name": "ref_person", "trigger": "edge 1", "x_min": 1.00, "stay": 12.0,
+          "shape": "cylinder", "size": (0.05, 0.30), "start": (1.45, 0.29), "end": (1.45, 0.15),
+          "speed": 0.15, "hold_r": 0.05 + 0.083 + 0.05}
 GZ_PY = ("/opt/ros/jazzy/opt/gz_transport_vendor/lib/python",
          "/opt/ros/jazzy/opt/gz_msgs_vendor/lib/python")
 
@@ -25,15 +28,17 @@ GZ_PY = ("/opt/ros/jazzy/opt/gz_transport_vendor/lib/python",
 def plan(mode):
     if mode == "box":
         c = BOX
-        return [f"CLEAN_SENT detail '{c['trigger']}*' 첫 사건 후 {c['delay']} s",
+        return [f"CLEAN_SENT detail '{c['trigger']}*' 첫 사건 뒤, 모든 로봇 중심이 {c['xy']}에서 {SPAWN_CLEAR} m 밖이고 pode3 x < {c['x_max']}이면 바로 놓음",
+                f"pode3 x >= {c['x_max']}가 먼저면 놓지 않고 skipped 기록",
                 f"{c['name']} 상자 {c['size']} m 생성 xy={c['xy']} yaw 0",
                 f"생성 {c['hold']} s 뒤 제거 (/world/{WORLD}/remove)"]
     c = PERSON
-    return [f"CLEAN_SENT detail '{c['trigger']}*' 첫 사건 후 {c['delay']} s",
+    return [f"CLEAN_SENT detail '{c['trigger']}*' 첫 사건 뒤 pode3 x >= {c['x_min']}까지 기다림",
+            f"모든 로봇 중심이 {c['start']}에서 {SPAWN_CLEAR} m 밖일 때까지 {HZ:.0f} Hz로 검사(wait_spawn 한 번 기록)",
             f"{c['name']} 원기둥 r={c['size'][0]} h={c['size'][1]} m 생성 xy={c['start']}",
             f"{c['start']} -> {c['end']} {c['speed']} m/s, {HZ:.0f} Hz set_pose_vector",
-            f"로봇이 중심 {c['yield_r']} m 안이면 멈춤(양보)",
-            f"끝 도달 {c['end_wait']} s 뒤 제거"]
+            f"{c['stay']} s 서 있다가 {c['end']} -> {c['start']} {c['speed']} m/s로 돌아온 뒤 제거",
+            f"어떤 로봇이든 중심이 원기둥 중심 {c['hold_r']:.3f} m 안이면 멈춤(hold 기록)"]
 
 
 def sdf(c):
@@ -72,18 +77,22 @@ def run(mode, out):
             super().__init__("ref_mover", parameter_overrides=[Parameter("use_sim_time", value=True)])
             self.gz = GzNode()
             self.log = open(Path(out) / "ref_mover.jsonl", "w", encoding="utf-8")
-            self.state = "wait_event"  # wait_event -> wait_place -> active -> done
-            self.t_next = 0.0
+            # wait_event -> wait_x(person) -> wait_spawn -> active -> done
+            self.state = "wait_event"
             self.t_place = 0.0
             self.pos = None
-            self.robot = None
+            self.robots = {}
+            self.leg = "out"  # person: out -> stay -> back
             self.travelled = 0.0
-            self.t_end = None
+            self.t_stay = None
+            self.holding = False
+            self.wait_logged = False
             self.last = None
             self.create_subscription(FleetEvent, "/central/events", self._on_event,
                                      QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE))
-            self.create_subscription(Odometry, "/pode3/sim/truth", self._on_truth,
-                                     qos_profile_sensor_data)
+            for r in ROBOTS:
+                self.create_subscription(Odometry, f"/{r}/sim/truth",
+                                         lambda m, r=r: self._on_truth(r, m), qos_profile_sensor_data)
             self.create_timer(1.0 / HZ, self._tick)
 
         def now(self):
@@ -93,27 +102,29 @@ def run(mode, out):
             self.log.write(json.dumps({"t": round(self.now(), 3), **kw}, ensure_ascii=False) + "\n")
             self.log.flush()
 
-        def _on_truth(self, m):
-            self.robot = (m.pose.pose.position.x, m.pose.pose.position.y)
+        def _on_truth(self, r, m):
+            self.robots[r] = (m.pose.pose.position.x, m.pose.pose.position.y)
 
         def _on_event(self, m):
             if self.state == "wait_event" and m.code == "CLEAN_SENT" and m.detail.startswith(cfg["trigger"]):
-                self.t_next = self.now() + cfg["delay"]
-                self.state = "wait_place"
+                self.state = "wait_spawn" if mode == "box" else "wait_x"
                 self.rec(ev="trigger", code=m.code, detail=m.detail)
+
+        def _min_dist(self, p):
+            return min((math.hypot(x - p[0], y - p[1]) for x, y in self.robots.values()), default=math.inf)
 
         def _call(self, svc, req, rtype):
             ok, rep = self.gz.request(f"/world/{WORLD}/{svc}", req, rtype, Boolean, 5000)
             return bool(ok and rep.data)
 
-        def _place(self):
+        def _place(self, xy):
             req = EntityFactory()
             req.sdf = sdf(cfg)
-            self.pos = cfg["xy"] if mode == "box" else cfg["start"]
-            req.pose.position.x, req.pose.position.y = self.pos
+            self.pos = xy
+            req.pose.position.x, req.pose.position.y = xy
             ok = self._call("create", req, EntityFactory)
             self.t_place = self.now()
-            self.rec(ev="place", name=cfg["name"], ok=ok, x=self.pos[0], y=self.pos[1])
+            self.rec(ev="place", name=cfg["name"], ok=ok, x=xy[0], y=xy[1])
 
         def _remove(self):
             req = Entity()
@@ -134,9 +145,12 @@ def run(mode, out):
             t = self.now()
             dt = 0.0 if self.last is None else max(0.0, t - self.last)
             self.last = t
-            if self.state == "wait_place" and t >= self.t_next:
-                self._place()
-                self.state = "active"
+            p3 = self.robots.get("pode3")
+            if self.state == "wait_x":
+                if p3 is not None and p3[0] >= cfg["x_min"]:
+                    self.state = "wait_spawn"
+            if self.state == "wait_spawn":
+                self._try_spawn(p3)
             elif self.state == "active":
                 if mode == "box":
                     if t - self.t_place >= cfg["hold"]:
@@ -147,21 +161,44 @@ def run(mode, out):
             if self.pos is not None:
                 self.rec(ev="pose", x=round(self.pos[0], 4), y=round(self.pos[1], 4))
 
+        def _try_spawn(self, p3):
+            xy = cfg["xy"] if mode == "box" else cfg["start"]
+            if mode == "box" and p3 is not None and p3[0] >= cfg["x_max"]:
+                self.rec(ev="skipped", reason="pode3 x >= x_max", x=round(p3[0], 3))
+                self.state = "done"
+                return
+            if self._min_dist(xy) > SPAWN_CLEAR:
+                self._place(xy)
+                self.state = "active"
+            elif not self.wait_logged:
+                self.wait_logged = True
+                self.rec(ev="wait_spawn", min_dist=round(self._min_dist(xy), 3))
+
         def _move_person(self, dt, t):
+            hold = self._min_dist(self.pos) <= cfg["hold_r"]
+            if hold != self.holding:
+                self.holding = hold
+                self.rec(ev="hold", on=hold, min_dist=round(self._min_dist(self.pos), 3))
             sx, sy = cfg["start"]
             ex, ey = cfg["end"]
             length = math.hypot(ex - sx, ey - sy)
-            if self.t_end is None:
-                near = (self.robot is not None
-                        and math.hypot(self.robot[0] - self.pos[0], self.robot[1] - self.pos[1]) < cfg["yield_r"])
-                if not near:
-                    self.travelled = min(length, self.travelled + cfg["speed"] * dt)
-                f = self.travelled / length
-                self.pos = (sx + (ex - sx) * f, sy + (ey - sy) * f)
-                self._push()
+            if self.leg == "stay":
+                if t - self.t_stay >= cfg["stay"]:
+                    self.leg = "back"
+                return
+            if hold:
+                return
+            step = cfg["speed"] * dt
+            if self.leg == "out":
+                self.travelled = min(length, self.travelled + step)
                 if self.travelled >= length:
-                    self.t_end = t
-            elif t - self.t_end >= cfg["end_wait"]:
+                    self.leg, self.t_stay = "stay", t
+            else:
+                self.travelled = max(0.0, self.travelled - step)
+            f = self.travelled / length
+            self.pos = (sx + (ex - sx) * f, sy + (ey - sy) * f)
+            self._push()
+            if self.leg == "back" and self.travelled <= 0.0:
                 self._remove()
                 self.state = "done"
 
