@@ -1,0 +1,6 @@
+2026-12-02 12:26:24 pode2 1202_cpu_p12_2 laps=2 A=(0.18, 0.62) B=(0.64, 0.24) via pode_fsm move_to nav_goal
+12:26:33 1202_cpu_p12_2 lap1 A -> (0.18, 0.62) 9.2 s SUCCEEDED
+12:26:46 1202_cpu_p12_2 lap1 B -> (0.64, 0.24) 11.1 s SUCCEEDED
+12:26:57 1202_cpu_p12_2 lap2 A -> (0.18, 0.62) 9.0 s SUCCEEDED
+12:27:09 1202_cpu_p12_2 lap2 B -> (0.64, 0.24) 10.4 s SUCCEEDED
+12:27:11 1202_cpu_p12_2 끝: 2바퀴

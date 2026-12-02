@@ -1,0 +1,20 @@
+12:24:35 == 1202_cpu_p12_2 시작: pode2 MPPI=0 LAPS=2 STILL_S=60 DRIVER=fsm 출발 (0.64, 0.24, -0.690) (b107da32)
+12:24:36 throttle 시작: throttled=0x0 temp=65.2'C 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1202_cpu_p12_2 (pid 12601), log logs/bag_1202_cpu_p12_2.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 12988), log /home/pinky/nav2fleet_real/logs/launch_122449.log
+12:24:49 Nav2가 뜨기를 기다린다(최대 180 s)
+12:25:22 배터리: 98.3499984741211
+12:25:22 정지 시작 (60 s)
+12:26:22 정지 끝
+12:26:22 == 주행 2바퀴
+12:27:12 laps 종료 코드 0 (0이면 2바퀴 모두 SUCCEEDED)
+12:27:24 == 내리는 중
+still alive after 20 s: 13086 joint_state_pub 
+12:27:51 stop.sh가 실패했다. 한 번 더 내린다
+group 12988 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+12:27:52 !!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+stopped; bag at /home/pinky/nav2fleet_real/bags/1202_cpu_p12_2
+12:27:57 throttle 끝: throttled=0x0 temp=73.0'C 
+12:28:02 가져온 곳: /home/ane/ros2camp/podedrive_ws/mppi_pi4_2026-12-02/robot (launch_122449.log)
