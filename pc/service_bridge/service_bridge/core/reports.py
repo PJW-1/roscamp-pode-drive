@@ -75,6 +75,14 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
     if not is_allowed(cur, rep.status):
         return _late(conn, rep, order_id, "NOT_ALLOWED")
 
+    # 5-1. 끝난 건(SHIPPED · PARTIAL)의 같은 상태 보고가 담은 수를 바꾸면 반영하지 않는다.
+    # 재고는 끝날 때 한 번만 빼므로 수량을 고치면 장부와 어긋난다. (CANCELLED는 웹이 먼저
+    # 쓴 뒤 관제가 같은 보고를 보낼 수 있어 지금처럼 수량을 고치고 ACK)
+    if cur in ("SHIPPED", "PARTIAL") and rep.status == cur:
+        by_pid = {pid: placed for pid, placed, _ in new_qty}
+        if any(by_pid[pid] != placed for pid, _, placed, _ in items.values()):
+            return _late(conn, rep, order_id, "NOT_ALLOWED")
+
     # 6. 반영: 수량은 보고에 없는 상품까지 모든 행을 고친다
     for pid, placed, missing in new_qty:
         conn.execute(

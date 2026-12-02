@@ -185,3 +185,42 @@ def test_late_report_detail_has_stamp(pool, conn, seeded):
     detail = conn.execute(
         "select detail from alert where code = 'LATE_REPORT' and trip_id = %s", (t,)).fetchone()[0]
     assert detail["stamp"] == stamp
+
+
+def test_shipped_same_status_with_other_placed_is_late_report(pool, conn, seeded):
+    # 끝난 건의 같은 상태 보고가 담은 수를 바꾸면 반영하지 않고 늦은 보고 (재고 장부와 어긋남 방지)
+    t = trip_of(seeded, conn, {"mentos": 2})
+    rep = rep_for(t)
+    assert apply_report(pool, rep(4, "SHIPPED", placed={"mentos": 2}), D()) == \
+        ReportOut(True, "APPLIED")
+    before = trip_state(conn, t)
+    assert apply_report(pool, rep(5, "SHIPPED", placed={"mentos": 1}), D()) == \
+        ReportOut(True, "LATE_REPORT", "NOT_ALLOWED")
+    assert trip_state(conn, t) == before
+    assert conn.execute(
+        "select ti.qty_placed from trip_item ti join product p using (product_id) "
+        "where ti.trip_id=%s and p.kind='mentos'", (t,)).fetchone()[0] == 2
+    rows = conn.execute(
+        "select code, detail->>'late_reason' from alert where trip_id=%s", (t,)).fetchall()
+    assert rows == [("LATE_REPORT", "NOT_ALLOWED")]
+
+
+def test_shipped_same_status_with_same_placed_is_applied(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 2})
+    rep = rep_for(t)
+    assert apply_report(pool, rep(4, "SHIPPED", placed={"mentos": 2}), D()) == \
+        ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep(5, "SHIPPED", placed={"mentos": 2}), D()) == \
+        ReportOut(True, "APPLIED")
+    assert trip_state(conn, t)[1:3] == (7, 5)
+
+
+def test_cancelled_same_status_with_other_missing_is_applied(pool, conn, seeded):
+    # 취소는 웹이 먼저 쓴 뒤 관제가 같은 CANCELLED를 보낼 수 있어 수량을 고치고 ACK
+    t = trip_of(seeded, conn, {"mentos": 2})
+    rep = rep_for(t)
+    assert apply_report(pool, rep(1, "CANCELLED", missing={"mentos": 1}), D()) == \
+        ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep(2, "CANCELLED", missing={"mentos": 2}), D()) == \
+        ReportOut(True, "APPLIED")
+    assert count(conn, "alert") == 0
