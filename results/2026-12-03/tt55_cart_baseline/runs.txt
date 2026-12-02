@@ -1,0 +1,12 @@
+f_cart start 2026-12-03T00:15:42+09:00 avail 15307MB domain 61 args   lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 10/10 repeats, 9 resets
+f_cart end 2026-12-03T00:24:20+09:00
+h_block start 2026-12-03T00:24:20+09:00 avail 15287MB domain 61 args   lidar_noise:=0.003
+h_block: exit 0, bench h_block: 10/10 repeats, 9 resets
+h_block end 2026-12-03T00:33:14+09:00
+c_moving start 2026-12-03T00:33:14+09:00 avail 15281MB domain 61 args   lidar_noise:=0.003
+c_moving: exit 0, bench c_moving: 10/10 repeats, 10 resets
+c_moving end 2026-12-03T00:46:20+09:00
+c_moving start 2026-12-03T04:15:44+09:00 avail 15279MB domain 61 args   lidar_noise:=0.003
+c_moving: exit 0, bench c_moving: 2/2 repeats, 1 resets
+c_moving end 2026-12-03T04:17:35+09:00
