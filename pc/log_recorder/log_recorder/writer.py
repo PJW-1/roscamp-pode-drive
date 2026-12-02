@@ -24,6 +24,9 @@ RETRY_S = (1.0, 2.0, 5.0)  # 다시 붙기 간격(마지막 값 반복)
 DROP_EVERY_S = 10.0
 ERROR_TEXT_MAX = 200
 UNEXPECTED_LOG_EVERY_S = 10.0
+# 500줄 묶음 + TimescaleDB 청크 만들기가 5초를 넘을 수 있어 15초(계획의 5000ms에서 올림)
+STATEMENT_TIMEOUT_MS = 15000
+CANCEL_ROW_TRIES = 3  # 한 줄씩 넣을 때 같은 줄이 연속으로 취소되면 이 횟수 뒤 BAD_ROW
 HELD_TRIES = 3  # 같은 묶음을 묶어서 다시 보내는 횟수 한도, 넘으면 한 줄씩
 _LOST_SQLSTATES = ("57P01", "57P02", "57P03", "57P04", "57P05")  # 서버 종료 · 재시작 등
 
@@ -57,6 +60,10 @@ class _Lost(Exception):
     """연결이 끊겼다(다시 붙어야 함)."""
 
 
+class _Transient(Exception):
+    """연결은 살아 있으나 잠깐 못 씀(문장 시간 초과 57014). 들고 있다가 기다려 다시 쓴다."""
+
+
 class LogWriter(threading.Thread):
     def __init__(self, dsn: str, buffer: RowBuffer, run_id: uuid.UUID, *, config_summary: dict,
                  flush_s: float = FLUSH_S, batch: int = BATCH, retry_s=RETRY_S,
@@ -65,7 +72,7 @@ class LogWriter(threading.Thread):
         # 잘못된 DSN은 스레드를 띄우기 전에 여기서 알린다(psycopg.ProgrammingError)
         opts = conninfo_to_dict(dsn).get("options") or ""
         self._dsn = dsn
-        self._options = f"{opts} -c statement_timeout=5000".strip()
+        self._options = f"{opts} -c statement_timeout={STATEMENT_TIMEOUT_MS}".strip()
         self._buf = buffer
         self.run_id = run_id
         self._summary = config_summary
@@ -88,6 +95,8 @@ class LogWriter(threading.Thread):
         self._last_drop_mono = float("-inf")
         self._retry_i = 0
         self._held_tries = 0
+        self._cancel_row: Row | None = None
+        self._cancel_n = 0
         self._last_unexpected: tuple[str, float] | None = None
 
     # ── 밖에서 부르는 것 ──────────────────────────────────────────
@@ -117,6 +126,10 @@ class LogWriter(threading.Thread):
                     self._cycle()
                 except _Lost:
                     self._mark_lost()
+                    self._stop_ev.wait(self._next_retry())  # 쓰자마자 끊기는 서버에 헛돌지 않게
+                except _Transient:
+                    self._log_unexpected(RuntimeError("로그 DB 문장 시간 초과, 기다렸다 다시 씁니다"))
+                    self._stop_ev.wait(self._next_retry())
                 except Exception as e:  # 무엇이든 스레드를 죽이지 않는다
                     self._log_unexpected(e)
                     self._mark_lost()
@@ -166,7 +179,7 @@ class LogWriter(threading.Thread):
             left = self._buf.pending()
             self._insert_recorder("STOP", since=self._started_at, until=_now(),
                                   detail={"left": left})
-        except _Lost:
+        except (_Lost, _Transient):
             self._log.warning("멈추는 중 로그 DB 연결이 끊겨 남은 줄과 STOP을 쓰지 못했습니다")
 
     # ── 연결 ────────────────────────────────────────────────────
@@ -181,11 +194,13 @@ class LogWriter(threading.Thread):
                 self._log.warning("로그 DB에 붙지 못했습니다(다시 시도합니다): %s",
                                   str(e).strip()[:ERROR_TEXT_MAX])
             return False
-        self._retry_i = 0
         try:
             self._on_connected()
         except _Lost:
             self._mark_lost()
+            return False
+        except _Transient:
+            self._close()  # 끊긴 구간 · START는 그대로 두고 다시 붙을 때 다시 쓴다
             return False
         return True
 
@@ -247,6 +262,21 @@ class LogWriter(threading.Thread):
             return code.startswith("08") or code in _LOST_SQLSTATES
         return False
 
+    @staticmethod
+    def _is_transient(e: BaseException) -> bool:
+        """문장 시간 초과(57014). 값과 상관없으므로 줄을 버리지 않는다."""
+        return getattr(e, "sqlstate", None) == "57014"
+
+    def _commit(self) -> None:
+        self._conn.commit()
+        self._retry_i = 0  # 실제로 써졌을 때만 다시 붙기 간격을 처음으로
+
+    def _rollback_quiet(self) -> None:
+        try:
+            self._conn.rollback()
+        except Exception:
+            pass
+
     def _rollback(self) -> None:
         try:
             self._conn.rollback()
@@ -268,12 +298,16 @@ class LogWriter(threading.Thread):
             try:
                 with self._conn.cursor() as cur:
                     cur.executemany(_INSERT_TOPIC, [self._params(r) for r in rows])
-                self._conn.commit()
+                self._commit()
                 self._held, self._held_tries = [], 0
                 return
             except Exception as e:
                 if self._is_lost(e):
                     raise _Lost() from e
+                if self._is_transient(e):
+                    self._rollback_quiet()
+                    self._held_tries -= 1  # 취소는 값 문제가 아니므로 한 줄씩 넘어가기에 세지 않음
+                    raise _Transient() from e
             # 값 문제: 묶음을 되돌리고 한 줄씩 다시 넣는다(한 번만)
             self._rollback()
         elif self._held_tries == HELD_TRIES + 1:
@@ -284,12 +318,23 @@ class LogWriter(threading.Thread):
             r = rest[0]
             try:
                 self._conn.execute(_INSERT_TOPIC, self._params(r))
-                self._conn.commit()
+                self._commit()
+                self._cancel_row, self._cancel_n = None, 0
             except Exception as e:
                 if self._is_lost(e):
                     self._held = rest
                     raise _Lost() from e
-                self._rollback()
+                if self._is_transient(e):
+                    self._rollback_quiet()
+                    self._held = rest
+                    self._cancel_n = self._cancel_n + 1 if self._cancel_row is r else 1
+                    self._cancel_row = r
+                    if self._cancel_n < CANCEL_ROW_TRIES:
+                        raise _Transient() from e
+                    # 같은 줄이 계속 취소되면 그 줄 하나가 모두를 막지 않게 버린다
+                    self._cancel_row, self._cancel_n = None, 0
+                else:
+                    self._rollback()
                 self._bad_row(r, e)
             rest.pop(0)
             self._held = rest
@@ -306,10 +351,13 @@ class LogWriter(threading.Thread):
             self._conn.execute(_INSERT_RECORDER, (
                 self.run_id, kind, since, until, dropped,
                 Jsonb(detail) if detail is not None else None))
-            self._conn.commit()
+            self._commit()
         except Exception as e:
             if self._is_lost(e):
                 raise _Lost() from e
+            if self._is_transient(e):
+                self._rollback_quiet()
+                raise _Transient() from e
             # 기록 줄은 놓쳐도 되돌아가며 다시 시도하지 않는다(끝없는 반복 막기)
             self._rollback()
             self._log.error("recorder_log %s 기록 실패: %s", kind, str(e).strip()[:ERROR_TEXT_MAX])

@@ -49,3 +49,9 @@ def test_broken_conn_is_lost():
     w = mk_writer()
     w._conn.broken = True
     assert w._is_lost(E.QueryCanceled())
+
+
+def test_query_canceled_is_transient():
+    assert LogWriter._is_transient(E.QueryCanceled())
+    assert not LogWriter._is_transient(E.ProgramLimitExceeded())
+    assert not LogWriter._is_transient(TypeError("x"))

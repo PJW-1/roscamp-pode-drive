@@ -203,15 +203,65 @@ def test_unexpected_error_does_not_spin(db, writers, monkeypatch):
 def test_poison_batch_falls_back_to_rows(db, writers, monkeypatch):
     """끊김으로 보이는 오류가 같은 묶음에서 되풀이되면 3번 뒤 한 줄씩 넣는다."""
     import psycopg
-    real = psycopg.Cursor.executemany
 
     def always_lost(self, *a, **k):
         raise psycopg.OperationalError("가짜 끊김")
 
     monkeypatch.setattr(psycopg.Cursor, "executemany", always_lost)
     buf = RowBuffer()
-    start(writers, db.writer_dsn, buf)
+    start(writers, db.writer_dsn, buf, retry_s=(0.2,))
     for i in range(3):
         buf.put_event(mk(n=i))
     assert wait_until(lambda: count(db, "topic_log") == 3, 5.0)
-    monkeypatch.setattr(psycopg.Cursor, "executemany", real)
+
+
+def _cancel_patch(monkeypatch, *, batch_value_error=False):
+    """topic_log 쓰기를 켜 둔 동안 QueryCanceled(57014)로 막는다. 끄는 함수를 돌려준다."""
+    import psycopg
+    import psycopg.errors as E
+    on = {"v": True}
+    real_many = psycopg.Cursor.executemany
+    real_ex = psycopg.Connection.execute
+
+    def many(self, query, *a, **k):
+        if batch_value_error:
+            raise E.InvalidTextRepresentation("가짜 값 문제")  # 늘 한 줄씩 넣기로 보냄
+        if on["v"]:
+            raise E.QueryCanceled("가짜 시간 초과")
+        return real_many(self, query, *a, **k)
+
+    def ex(self, query, *a, **k):
+        if on["v"] and "INSERT INTO topic_log" in str(query):
+            raise E.QueryCanceled("가짜 시간 초과")
+        return real_ex(self, query, *a, **k)
+
+    monkeypatch.setattr(psycopg.Cursor, "executemany", many)
+    monkeypatch.setattr(psycopg.Connection, "execute", ex)
+    return lambda: on.update(v=False)
+
+
+def test_query_canceled_keeps_batch(db, writers, monkeypatch):
+    """문장 시간 초과는 값 문제가 아니다: 줄을 버리지 않고 기다렸다 다시 쓴다."""
+    release = _cancel_patch(monkeypatch)
+    buf = RowBuffer()
+    w = start(writers, db.writer_dsn, buf, retry_s=(0.1,))
+    for i in range(3):
+        buf.put_event(mk(n=i))
+    time.sleep(1.0)
+    assert count(db, "topic_log") == 0
+    assert w.connected
+    release()
+    assert wait_until(lambda: count(db, "topic_log") == 3, 2.0)
+    assert count(db, "recorder_log", "WHERE kind IN ('BAD_ROW', 'GAP')") == 0
+
+
+def test_query_canceled_in_row_path_no_bad_row(db, writers, monkeypatch):
+    release = _cancel_patch(monkeypatch, batch_value_error=True)
+    buf = RowBuffer()
+    start(writers, db.writer_dsn, buf, retry_s=(0.2,))
+    for i in range(3):
+        buf.put_event(mk(n=i))
+    time.sleep(0.3)  # CANCEL_ROW_TRIES(3)번에 닿기 전에 풀어 준다
+    release()
+    assert wait_until(lambda: count(db, "topic_log") == 3, 3.0)
+    assert count(db, "recorder_log", "WHERE kind = 'BAD_ROW'") == 0
