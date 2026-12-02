@@ -41,7 +41,7 @@ main `b74b9911`(회전 정체 고침 `nav_turn_one_way`, 기본 켬)을 pode2에
 - 첫 방식의 켬 쪽 사건은 모두 다리 시작 +1.0 s(LOCAL_YIELD)와 +3.0 s(BLOCKED)다. `laps.sh`의 다리 시작은 `ros2 action send_goal` CLI를 띄운 때라, 로봇이 goal을 받기 전의 서 있는 시간이 정체로 세진다.
   첫 cmd_vel 움직임까지 낮에는 1.9~2.8 s, 이번에는 2.9~4.1 s였다(이 PC에서 다른 세션의 Gazebo가 돌아 load average 20을 넘었다. CLI가 늦게 뜬 까닭으로 보이지만 따로 재지 않았다, 추측).
   3 s를 넘으면 BLOCKED까지 가므로 이번 6/6은 PC 쪽 지연 때문이고 로봇의 움직임과는 관계없다. 실제 pode_fsm은 goal을 받은 때부터 센다.
-- 그 몫을 뺀 둘째 방식([real_check/analysis/moved_start.py](real_check/analysis/moved_start.py))에서 고침 켬은 두 판 모두 0/0이다. 끔 쪽 사건은 출발 직후 제자리 회전(다리 시작 1~2 s 뒤 LOCAL_YIELD, 2 s 뒤 BLOCKED)과 목표 앞 회전(도착 0.2~1.0 s 전 LOCAL_YIELD)이다.
+- 그 몫을 뺀 둘째 방식([real_check/analysis/moved_start.py](real_check/analysis/moved_start.py))에서 고침 켬은 두 판 모두 0/0이다. 끔 쪽 사건은 출발 직후 제자리 회전(옮긴 다리 시작 1 s 뒤 LOCAL_YIELD, 그 2 s 뒤 BLOCKED)과 목표 앞 회전(도착 0.2~1.0 s 전 LOCAL_YIELD)이다.
 - 좌우 흔들기: 여섯 다리의 끝 회전은 0~33°, 0~1.2 s였고 각속도 부호가 바뀐 표본이 없다. 고침 켬 재생에 BLOCKED가 없다.
 
 ## 2. 주문 한 바퀴 (`1202_ts_order`, 18:59~19:03)
@@ -88,7 +88,7 @@ LOCAL_YIELD · BLOCKED(관제 로그와 로봇 `/pode2/state` 둘 다 확인):
 - O_OUT → E-1 구간은 7.8 s(11-26 8.9 s)다. BLOCKED가 E-1 도착 1 s 전에 났다가 도착으로 풀리던 장면이라 시간 차이는 작다. 달라진 것은 관제가 BLOCKED_WAIT를 기록하지 않는다는 점이다.
 - 도킹 오차: WORK (1.3, −3.2) cm, OUTBOUND (4.7, 0.0) cm. 도착은 모두 받아들여졌다.
 - 첫 Nav2 goal(E-1 → Q2)에서 오늘 RL 판에 있던 RECOVERING은 이번에 없었다. 그 판은 controller(RL)와 코드(고침 없음)가 함께 달라 어느 쪽 때문인지는 가르지 못한다(확인 안 됨).
-- 경고: `bt_navigator`의 `Failed to get result for follow_path in node halt!` 1번(19:01:05.7, Q2 도착 직후. 오늘 RL 판에도 같은 자리에 있었다), 내린 뒤 `pinky_bringup`의 `Failed to read motor data` 1번(19:02:12.4). 주기 놓침 0번.
+- 경고: `bt_navigator`의 `Failed to get result for follow_path in node halt!` 1번(19:01:05.7, Q2 도착 직후. 오늘 RL 판에도 같은 자리에 있었다), 주차 뒤 서 있을 때 `pinky_bringup`의 `Failed to read motor data` 1번(19:02:12.4). 주기 놓침 0번.
 
 ## 볼 것에 대한 답
 
