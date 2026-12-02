@@ -4,9 +4,11 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: 1.0
+version: 1.1
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.1 (2026-12-02): 로봇 ↔ fleet — /{pode}/move_plan 토픽(MovePlan): nav_goal 구간에서 로봇이 따라가는 길(줄인 점),
+#   구간 시작 · 길이 바뀔 때만, 구간이 끝나면 빈 점. 가짜 로봇은 아직 내지 않는다(not_in_fake)
 # 1.0 (2026-11-27): 팔 관제 합의 반영(로봇 ↔ fleet). /{arm}/set_pause(SetPause, arm_left · arm_right, 이름은 임시),
 #   FillBasket 사유 NOT_READY · UNKNOWN_TARGET와 진행 단계 5개, 사유 코드 HEARTBEAT_LOST(ArmState.detail),
 #   ArmState · FillBasket · SetLock · SetPause 뜻 주석
@@ -48,6 +50,7 @@ reason_codes:
 topics:
   # ---- 로봇 ↔ fleet ----
   - {key: robot_state, name: "/{pode}/state", type: fleet_interfaces/msg/RobotState, qos: STATE}
+  - {key: move_plan, name: "/{pode}/move_plan", type: fleet_interfaces/msg/MovePlan, qos: EVENT, not_in_fake: true}
   - {key: arm_state, name: "/{arm}/state", type: fleet_interfaces/msg/ArmState, qos: STATE}
   - {key: heartbeat, name: "/fleet/heartbeat", type: std_msgs/msg/Header, qos: HEARTBEAT}
   # ---- 브리지 ↔ central ----
