@@ -7,6 +7,7 @@
 - `service_bridge/web/`: FastAPI 앱(REST · WS · LISTEN 사건 전달). ROS를 부르지 않습니다.
 - `service_bridge/web/static/`: 고객 · 관리자 화면 파일. 웹이 `/`에 내줍니다(고객 `/customer/`, 관리자 `/admin/`, 주소에 `?account=<id>`). 화면 시험은 `web/static/test/run_headless.sh`.
 - `service_bridge/main.py`: `bridge` 진입점. 웹(uvicorn)은 메인 스레드, 노드 실행기는 뒷 스레드에서 돕니다.
+- `service_bridge/ros/command_sender.py`: 관리 명령을 fleet(`/fleet/force_partial` · `/fleet/fault_resolved`)으로 보내는 타이머(아래 "관리 명령").
 - `service_bridge/tools/`: 시험 도구(`setup_db`, `submit_trip`, `fake_fleet`, `order`, `ws_watch`).
 
 central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
@@ -39,9 +40,17 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 
 `fake_fleet`은 관제의 `fleet_manager_node`를 대신하므로 진짜 fleet과 같이 켜지 않습니다. `sim/fake_robots` 런치도 `fake_central:=false`로 띄웁니다(central은 `pc/central`의 것을 씀).
 
+## 관리 명령 (로드맵 #5)
+
+- 경로(웹): `POST /api/admin/commands/{command}`(`force_partial` · `fault_resolved`만 열림, 그 밖은 404 `UNKNOWN_COMMAND`)와 `GET /api/admin/commands/{request_id}`. POST는 `Idempotency-Key` 헤더(UUID)가 필수이고 그 값이 그대로 `request_id`다. 본문은 `{account_id, trip_id 또는 robot_id, via(button · script), confirm}`. 같은 키로 다시 보내면 같은 답을 주고 아무것도 다시 쓰지 않는다. 202는 `admin_action` 줄을 `SENT`로 커밋했다는 뜻이고, 결과는 `GET`이나 WS `command_result`로 본다. 요청 · 응답 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
+- 보내기(`ros/command_sender.py`): 1초 타이머 + 웹이 접수 뒤 깨움. 같은 `request_id`로 한 번에 2 s 응답을 기다리고 5번까지 다시 보내며(IR-40), 접수 뒤 15 s(보내기 창) 안에서만 보낸다. 응답이 없으면 결과 모름(`UNCONFIRMED`) + 알림 `COMMAND_UNCONFIRMED`, 서비스가 한 번도 준비되지 않았으면 거절(`REJECTED`). 브리지가 켜질 때 창이 지난 `SENT` 줄은 결과 모름으로 쓸어 내고 창 안의 줄은 이어서 보낸다. fleet의 `ReportCommand` 송신은 로드맵 #7(`TODO(TT-27)`)이라, 그때까지 화면은 "fleet이 받음"(`ACCEPTED`)까지만 보인다.
+- 관리자 화면: 실제 서버에서는 `http://localhost:8000/admin/?account=<account_id>`로 연다. 관리 명령은 `ADMIN` · `DEV` 계정만 보내고(그 밖은 403), 보류(HELD) 운반 건 카드에 [일부 출고 강제 처리], 팔 카드에 [장애 처리 완료] 버튼이 뜬다. 가짜 데이터로는 `/admin/?demo=held`(보류 카드 장면).
+- 한계: fleet이 다시 켜지면 `RequestCache`(256건 · 600 s)가 사라진다(SB-17). `FLEET_RESTART` · `ROBOT_FAULT` 보류는 `force_partial`이 받지 않는다(#16 · #15).
+
 ## 설계 · 계획
 
 - 설계: [`docs/superpowers/specs/2026-11-25-bridge-slice1-design.md`](../../docs/superpowers/specs/2026-11-25-bridge-slice1-design.md)
+- 관리 명령(#5) 설계: [`docs/superpowers/specs/2026-12-02-sprint5-admin-commands-design.md`](../../docs/superpowers/specs/2026-12-02-sprint5-admin-commands-design.md)
 - 계획: [`docs/superpowers/plans/2026-11-25-bridge-slice1.md`](../../docs/superpowers/plans/2026-11-25-bridge-slice1.md)
 - 주문 DB: [`design/db/README.md`](../../design/db/README.md)
 
@@ -66,5 +75,5 @@ python3 -m http.server 8765 -d pc/service_bridge/service_bridge/web/static
   - `run_headless.sh`는 `/snap/bin/chromium`이 있어야 돕니다.
 - 장면 이름 (`?demo=<이름>`): `normal` · `stock` · `busy` · `maintenance` · `reconnect` · `race` · `many`.
   - 고객 화면은 일곱 장면을 모두 씁니다.
-  - 관리자 화면은 `normal` · `maintenance` · `reconnect` · `many`만 씁니다. 나머지는 `normal`로 떨어집니다.
+  - 관리자 화면은 `normal` · `maintenance` · `reconnect` · `many` · `held`(보류 카드 · 관리 명령 버튼 흐름)만 씁니다. 나머지는 `normal`로 떨어집니다.
 - 실제 서버 주소: `http://localhost:8000/customer/?account=<account_id 숫자>` (관리자는 `/admin/`). 브리지의 웹이 `static/`을 `/`에 마운트해 내줍니다(N-07). `/`는 고객 화면으로 넘어갑니다.
