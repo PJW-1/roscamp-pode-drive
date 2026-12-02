@@ -9,6 +9,7 @@ from fleet_core.common.commands import (
     FILL,
     ArmDeclined,
     ArmDropCmd,
+    ArmFailedCmd,
     ArmFillCmd,
     ArmFillPlaced,
     ArmFillProgress,
@@ -72,6 +73,18 @@ def test_a_paused_arm_with_no_fill_blocks_its_workcell_until_it_leaves_paused():
     assert blocks(jobs.take_output()) == [("WORK", False)]
     jobs.on_command(ASK)
     assert cmds(jobs.take_output(), "FillCmd")
+
+
+#   개발자 강제 종료 뒤 팔이 PAUSED로 남으면 작업대는 막힌 채로 둔다 (D-07, B-01)
+def test_an_operator_abort_leaving_its_arm_paused_keeps_the_workcell_blocked():
+    jobs, _, goal = filling()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b1", True)
+    jobs.take_output()
+    jobs.on_fill_result(goal.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT")
+    out = jobs.take_output()
+    assert blocks(out) == [("WORK", True)] and not faults(out)
+    jobs.on_command(ASK)
+    assert jobs.take_output() == [ArmDeclined("r1")]
 
 
 # ---- D-14 ③ · ④ 시스템 모드와 다른 모드를 보고한 팔은 그 작업대를 막음 ----
@@ -174,6 +187,35 @@ def test_a_holding_lock_release_keeps_the_goal_and_holds_it_when_it_ends():
     assert [f.robot for f in faults(out)] == ["r1"]
 
 
+def test_an_operator_abort_after_a_holding_lock_release_passes_the_result_without_a_fault():
+    """강제 종료는 쥔 채 락 해제보다 먼저 본다(쥔 것은 못 담음, D-05a): 보류하지 않는다."""
+    jobs, _, goal = filling()
+    jobs.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
+    jobs.on_arm_state("arm_left", "PAUSED", "LOCK_RELEASED", True, "b1", False)
+    jobs.take_output()
+    jobs.on_fill_result(goal.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT")
+    out = jobs.take_output()
+    [result] = cmds(out, "ArmFillResult")
+    assert result.held and result.reason == "OPERATOR_ABORT"
+    assert not faults(out) and not cmds(out, "ArmFillPaused") and codes(out) == ["FILL_ABORTED"]
+    jobs.on_command(ArmFailedCmd("r1"))
+    assert jobs.take_output() == [] and jobs.attempts("r1") == 0
+
+
+def test_an_operator_abort_after_the_timeout_is_held_even_after_a_holding_lock_release():
+    jobs, now, goal = filling()
+    jobs.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
+    jobs.on_arm_state("arm_left", "PAUSED", "LOCK_RELEASED", True, "b1", False)
+    jobs.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
+    jobs.take_output()
+    now[0] = jobs.params.fill_timeout_s + 0.5
+    jobs.check_timeouts(now[0])
+    assert "ROBOT_TIMEOUT" in codes(jobs.take_output())
+    jobs.on_fill_result(goal.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT")
+    out = jobs.take_output()
+    assert [f.robot for f in faults(out)] == ["r1"] and "FILL_ABORTED" not in codes(out)
+
+
 def test_a_lock_release_seen_after_the_gripper_opened_counts_within_the_same_goal():
     jobs, _, goal = filling()
     jobs.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
@@ -235,6 +277,31 @@ def test_resume_after_a_restart_asks_for_the_rest():
     assert ArmFillResumed("r1") in jobs.take_output()
     jobs.on_command(ArmFillCmd("r1", "WORK", "O-004", {"B": 2}))
     assert cmds(jobs.take_output(), "FillCmd")[0].items == {"B": 2}
+
+
+def test_resume_after_a_restart_into_paused_lifts_the_pause_in_one_go():
+    jobs, _, goal = filling()
+    jobs.on_fill_feedback(goal.goal_id, "arm_left", "PLACING", 2)
+    jobs.take_output()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b2", True)
+    assert blocks(jobs.take_output()) == [("WORK", True)]
+    assert jobs.on_resume_arm("arm_left") == (RESUME_SET_PAUSE_OFF, "")
+    assert ArmFillResumed("r1") in jobs.take_output()
+    jobs.on_arm_state("arm_left", "IDLE", "", False, "b2", True)
+    assert blocks(jobs.take_output()) == [("WORK", False)]
+    jobs.on_command(ArmFillCmd("r1", "WORK", "O-004", {"B": 2}))
+    assert cmds(jobs.take_output(), "FillCmd")[0].items == {"B": 2}
+
+
+def test_resume_after_a_restart_does_not_count_a_lost_paused_arm():
+    jobs, _, goal = filling()
+    jobs.on_fill_feedback(goal.goal_id, "arm_left", "PLACING", 2)
+    jobs.take_output()
+    jobs.on_arm_state("arm_left", "PAUSED", "", False, "b2", True)
+    jobs.on_arm_state_lost("arm_left")
+    jobs.take_output()
+    assert jobs.on_resume_arm("arm_left") == (RESUME_REFILL, "")
+    assert ArmFillResumed("r1") in jobs.take_output()
 
 
 def test_no_new_goal_goes_out_before_resume():

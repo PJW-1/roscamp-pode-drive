@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from fleet_core.arm.fill_outcome import HOLD, PAUSE, RETRY, next_after_fill
+from fleet_core.arm.fill_outcome import ABORT, HOLD, PAUSE, RETRY, next_after_fill
 from fleet_core.common.commands import (
     FILL,
     RESUME_REFILL,
@@ -198,16 +198,17 @@ class ArmJobs:
         if robot is not None:
             # 재시작으로 사라진 목표: 주문 쪽이 남은 상품으로 새 목표를 다시 요청한다
             self._out.append(ArmFillResumed(robot))
+            # 다시 켜진 팔이 PAUSED면 멈춤도 함께 푼다: 안 풀면 새 목표가 막힘(B-01)에 걸린다
+            paused = self._paused_arms(server)
+            note = f", {', '.join(paused)} PAUSED: set_pause(false) to both arms" if paused else ""
             self._event("INFO", "FILL_RESUMED",
-                        f"{server} lost its goal in the restart: sending the rest as a new goal",
+                        f"{server} lost its goal in the restart: sending the rest as a new goal{note}",
                         robot)
-            return RESUME_REFILL, ""
+            return (RESUME_SET_PAUSE_OFF if paused else RESUME_REFILL), ""
         r = self._fill_owner(server)
         if r is None:
             # 담기 없는 채우기 작업대의 PAUSED 팔도 푼다: 풀리면 막힘(B-01)도 풀린다 (1-3 ①)
-            # 상태가 끊긴 팔은 마지막 보고가 PAUSED여도 지금 상태를 모르므로 세지 않는다
-            paused = [a for s in self._stations.values() if s.action == FILL and s.server == server
-                      for a in s.arms if a in self._arm_paused and a not in self._arm_unknown]
+            paused = self._paused_arms(server)
             if not paused:
                 return "", "ORDER_STATE"
             self._event("INFO", "ARM_RESUMED",
@@ -347,6 +348,11 @@ class ArmJobs:
     def _fill_owner(self, server) -> _Robot | None:
         return next((r for r in self._robots.values()
                      if r.job and r.job.kind == FILL and r.job.server == server), None)
+
+    def _paused_arms(self, server) -> list[str]:
+        # 채우기 작업대의 PAUSED 팔. 상태가 끊긴 팔은 마지막 보고가 PAUSED여도 지금 상태를 모르므로 뺀다
+        return [a for s in self._stations.values() if s.action == FILL and s.server == server
+                for a in s.arms if a in self._arm_paused and a not in self._arm_unknown]
 
     # ---- 팔이 ERROR · 상태 모름 · 모드 다름이면 그 작업대 배차 · 새 목표를 막음 (팔 관제 합의 ④ · ⑥, D-14 ③) ----
     # 담기가 없는 작업대의 PAUSED 팔도 막는다: 팔이 새 담기를 버린다. 담는 중 PAUSED는 [복구]를 기다림
@@ -539,9 +545,20 @@ class ArmJobs:
         held = any(count > 0 for count in uncertain.values()) or bool(job.unlocked_holding)
         if reason == CANCELED and job.canceled_at is not None and not job.timed_out and not held:
             return  # 관제가 멈춘 목표
-        then = HOLD if job.unlocked_holding else next_after_fill(reason, uncertain, job.timed_out)
+        then = next_after_fill(reason, uncertain, job.timed_out)
+        # 강제 종료는 쥔 채 락 해제보다도 먼저 본다(쥔 것은 못 담음, D-05a)
+        if job.unlocked_holding and then != ABORT:
+            then = HOLD
         if then == RETRY:
             return  # 주문 쪽 ArmFailedCmd로 센다
+        if then == ABORT:
+            # 결과만 넘긴다. r.last를 비워 주문 쪽 ArmFailedCmd가 재시도로 이어지지 않게 한다
+            r.last = None
+            note = f", uncertain {uncertain}" if any(c > 0 for c in uncertain.values()) else ""
+            if job.unlocked_holding:
+                note += f", {job.unlocked_holding} lock released holding an item"
+            self._event("WARN", "FILL_ABORTED", f"{job.server}: operator abort{note}", r.name)
+            return
         r.last, r.blocked = None, reason or then
         why = "result unknown after the timeout" if job.timed_out else reason or "no reason"
         detail = f"{job.server}: {why}"
