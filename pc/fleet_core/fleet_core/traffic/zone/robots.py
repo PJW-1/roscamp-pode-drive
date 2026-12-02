@@ -58,6 +58,21 @@ class MovePlan:
     at: float
 
 
+# ---- 지금 조각의 남은 거리 기록(결정에 쓰지 않는다) ----
+@dataclass(frozen=True)
+class LegLeft:
+    robot: str
+    order_id: str
+    seq: int
+    mode: str
+    straight_m: float  # 끝점을 잇는 직선(지금 ETA와 같은 거리)
+    path_m: float | None  # 보고받은 경로 또는 edge 꺾은선. 쓸 것이 없으면 None
+    source: str  # path, edge, line
+    left_m: float
+    straight_s: float
+    eta_s: float
+
+
 # ---- 배차 기록 ----
 @dataclass
 class Dispatch:

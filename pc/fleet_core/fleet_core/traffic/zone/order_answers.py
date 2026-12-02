@@ -7,8 +7,9 @@ from fleet_core.fleet_map import NAV_GOAL, RETREAT
 from fleet_core.fleet_map.geometry import point_segment_distance
 from fleet_core.traffic.mission import MOVE
 
-from .robots import ORDER, Goal, LeftReport, MovePlan
-from .routes import PASS, STOP, eta_speed, left_s, nav_end_s, nav_stretch, travel_s
+from .robots import ORDER, Goal, LeftReport, LegLeft, MovePlan
+from .routes import (PASS, STOP, _nearest, along, eta_speed, left_s, nav_end_s, nav_stretch,
+                     travel_s)
 
 REJECTED = "ORDER_UPDATE_REJECTED"
 SUPERSEDED = "SUPERSEDED"
@@ -75,8 +76,14 @@ class OrderAnswers:
 
         같은 주문 · 같은 조각의 경로이고, 오래되지 않았고, 로봇이 그 위에 있고, 끝이 조각 끝 지점일 때만 쓴다.
         """
+        if not self.params.clean_band_from_plan:
+            return None
+        return self._plan_on_leg(m)
+
+    def _plan_on_leg(self, m):
+        """_nav_plan과 같은 검사로 고른 경로. clean_band_from_plan과 상관없다."""
         p, plan, route, mo, goal = self.params, m.plan, m.route, m.move_order, m.goal
-        if (not p.clean_band_from_plan or plan is None or route is None or mo is None
+        if (plan is None or route is None or mo is None
                 or goal is None or goal.mode != ORDER or self._mode(m) != NAV_GOAL):
             return None
         cut = next((c for c in mo.cuts[:mo.given] if c[1] <= route.done < c[2]), None)
@@ -92,6 +99,43 @@ class OrderAnswers:
         if point_segment_distance(here, pts[i], pts[i + 1]) > p.clean_plan_off_m:
             return None
         return cut[2], i, pts
+
+    # ---- 기록용: 운반 로봇마다 지금 조각의 남은 거리(결정에 쓰지 않는다) ----
+    def leg_left(self) -> tuple:
+        legs = (self._leg_left(m) for name, m in self._robots.items()
+                if name not in self._cleaners)
+        return tuple(leg for leg in legs if leg is not None)
+
+    def _leg_left(self, m):
+        p, route, mo, goal = self.params, m.route, m.move_order, m.goal
+        if (route is None or mo is None or goal is None or goal.mode != ORDER
+                or route.done >= len(route.edges)):
+            return None
+        cut = next((c for c in mo.cuts[:mo.given] if c[1] <= route.done < c[2]), None)
+        if cut is None:
+            return None
+        edges, here = route.edges[route.done:cut[2]], (m.x, m.y)
+        mode = edges[0].mode
+        if mode == NAV_GOAL:
+            # 지금 ETA(left_s)처럼 가장 가까운 끝점 직선부터
+            k, _ = _nearest([(e.points[0], e.points[-1]) for e in edges], m.x, m.y)
+        else:
+            k = 0
+        straight = (math.dist(here, edges[k].points[-1])
+                    + sum(math.dist(e.points[0], e.points[-1]) for e in edges[k + 1:]))
+        if mode != NAV_GOAL:
+            path, source = (edges[0].length - along(edges[0], m.x, m.y)
+                            + sum(e.length for e in edges[1:])), "edge"
+        else:
+            plan = self._plan_on_leg(m)
+            path, source = None, "line"
+            if plan is not None:
+                _, i, pts = plan
+                way = [here, *pts[i + 1:]]
+                path, source = sum(math.dist(a, b) for a, b in zip(way, way[1:])), "path"
+        used, speed = straight if path is None else path, eta_speed(p, mode)
+        return LegLeft(m.name, mo.id, cut[0], mode, straight, path, source, used,
+                       straight / speed, used / speed)
 
     # ---- 로봇이 보낸 지금 조각의 남은 거리 ----
     def _note_left(self, mo, done, waiting, distance) -> None:
