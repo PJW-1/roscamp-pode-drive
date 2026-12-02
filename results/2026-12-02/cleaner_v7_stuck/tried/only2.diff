@@ -1,0 +1,13 @@
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+index 2f6a9a49..535bc335 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+@@ -1049,8 +1049,6 @@ class Cleaning:
+                     math.dist(spot, (o.x, o.y)) <= p.clean_conflict_reach_m for o in rest):
+                 continue
+             # 지점을 못 쥐는 거리에서 그 지점의 띠 안에 서면, 그 지점을 쥐고 오는 로봇에게 길이 막힌다
+-            if self._beside_unheld_node(spot, reach):
+-                continue
+             tries += 1
+             if tries > YIELD_TRIES:
+                 return None
