@@ -2,6 +2,7 @@ import pytest
 from fleet_core.common.commands import (
     CANCELED,
     HELD,
+    RESUME_SET_PAUSE_OFF,
     TRIP_TRANSPORTING,
     TRIP_ASSIGNED,
     ArmDeclined,
@@ -529,6 +530,33 @@ def test_orders_and_arm_run_one_order_to_shipped():
     swap = next(c for c in core.take_output() if type(c).__name__ == "SwapCmd")
     core.on_swap_result(swap.goal_id, True, True, True)
     assert ReportOrderCmd("T-1", "r1", "SHIPPED", {"A": 1}, {}, "") in core.take_output()
+
+
+def test_one_resume_after_an_arm_restarts_paused_lifts_the_pause_and_asks_the_rest():
+    """재시작한 팔이 PAUSED로 보고해도 [복구] 한 번에 두 팔 멈춤 풀기를 내고, 팔이 IDLE로 돌아와 막힘이
+    풀리면 남은 상품만 다시 묻는지 지킨다(검토의견 F4-R3 ②)."""
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], lambda: 0.0)
+    for a in ("arm_left", "arm_right"):
+        core.on_arm_state(a, "IDLE", "", False, "b1", True)
+    core.on_order_board("RUN", [T2])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.take_output()
+    core.step("r1")
+    fill = next(c for c in core.take_output() if type(c).__name__ == "FillCmd")
+    core.on_fill_feedback(fill.goal_id, "arm_left", "PLACING", 1)
+    core.on_arm_state("arm_left", "PAUSED", "", False, "b2", True)
+    core.take_output()
+
+    def fills():
+        core.step("r1")
+        return [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+
+    assert fills() == []
+    assert core.on_resume_arm("arm_left") == (RESUME_SET_PAUSE_OFF, "")
+    assert fills() == [], "멈춤이 풀릴 때까지 작업대는 막혀 있다"
+    core.on_arm_state("arm_left", "IDLE", "", False, "b2", True)
+    [again] = fills()
+    assert again.items == {"B": 1}
 
 
 # ---- 서비스 정지(설계 4.8, 팔 관제 합의 ⑦, 회의 정리 8번) ----
