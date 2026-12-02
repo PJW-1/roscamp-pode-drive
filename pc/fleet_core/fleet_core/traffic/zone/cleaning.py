@@ -966,13 +966,18 @@ class Cleaning:
         """가다 만 붙기는 붙어 선 것이 아니다."""
         job.tuck, job.tuck_line, job.tuck_rejoin = None, -1, None
 
-    def _clean_yield_on_the_way_home(self, m, job, other, why: str,
-                                     timer: str = "yield_try_at") -> bool:
+    def _clean_yield_on_the_way_home(self, m, job, other, why: str) -> bool:
         """집으로 가는 길이 막혀 선 동안에도 그 운반 로봇의 길 위면 비킬 점을 clean_retry_s마다 다시 찾는다."""
         now = self._clock()
-        if self._clear_of(m, other) or now < getattr(job, timer):
+        if now < job.yield_try_at or self._clear_of(m, other):
             return False
-        setattr(job, timer, now + self.params.clean_retry_s)
+        job.yield_try_at = now + self.params.clean_retry_s
+        return self._clean_yield_home_now(m, job, other, why)
+
+    def _clean_yield_home_now(self, m, job, other, why: str) -> bool:
+        """집으로 가다 선 자리에서 그 운반 로봇에게 비킬 다리를 찾아 보낸다. 보냈으면 True."""
+        if self._clear_of(m, other):
+            return False
         leg = self._clean_yield_leg(m, other)
         if leg is None or self._clean_take(m, leg):
             return False
@@ -1000,14 +1005,19 @@ class Cleaning:
                   if o is not m and o.name not in self._cleaners and o.placed
                   and o.health.fault != OUT_OF_SERVICE]
         # 집으로 가다 선 채 쥔 지점을, 경로를 아직 못 받은 로봇이 기다리면 그 로봇에게 비킨다(서로 기다림 방지).
-        # 시도 간격은 따로 센다: 여기서 못 비켜도 아래 띠로 보는 시도를 미루지 않는다
-        if job.homing and self.running and m.available and not self._localizing(m):
+        # 시도 간격은 따로 세고(아래 띠로 보는 시도를 미루지 않는다), 한 번에 기다리는 로봇을 모두 본다
+        now = self._clock()
+        if (job.homing and now >= job.held_try_at and self.running and m.available
+                and not self._localizing(m)):
             held = set(self.grants.nodes_of(m.name))
-            for other in others:
-                wanted = [n for n in self._wanted(other) if n in held]
-                if wanted and other.route is None and self._clean_yield_on_the_way_home(
-                        m, job, other, f"{other.name} waits for {wanted} it holds",
-                        "held_try_at"):
+            waiting = [(o, [n for n in self._wanted(o) if n in held]) for o in others
+                       if o.route is None]
+            waiting = [(o, wanted) for o, wanted in waiting if wanted]
+            if waiting:
+                job.held_try_at = now + self.params.clean_retry_s
+            for other, wanted in waiting:
+                if self._clean_yield_home_now(m, job, other,
+                                              f"{other.name} waits for {wanted} it holds"):
                     return
         for other in others:
             if other.route is None:

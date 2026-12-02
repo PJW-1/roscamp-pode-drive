@@ -161,6 +161,40 @@ def test_stuck_on_the_way_home_still_yields_to_a_transport_waiting_for_its_node(
     assert len(w.moves()) == sent + 1 and job.leg.kind == YIELD
 
 
+def test_stuck_on_the_way_home_tries_every_transport_waiting_for_its_nodes(monkeypatch):
+    """쥔 지점을 기다리는 경로 없는 로봇이 둘이면, 앞 로봇에게 비킬 자리가 없어도 뒤 로봇에게 비킨다."""
+    w = World({"pode1": "M_E", "pode2": "GAP_S", CLEANER_NAME: "P-1"})
+    t, job = w.t, w.job
+    w.pos[CLEANER_NAME] = (0.59, 0.5875)
+    for name in w.starts:
+        w.report(name)
+    job.lap, job.stage, job.queue, job.waiting = 1, BACK, [], []
+    job.segs = list(t._clean_plan.lines)
+    job.homing, job.escape_from = True, "pode1"
+    c = t._robots[CLEANER_NAME]
+    c.phase = "CLEANING"
+    for i, (name, node) in enumerate((("pode1", "M_E"), ("pode2", "GAP_S"))):
+        m = t._robots[name]
+        m.goal = Goal("move", 900 + i, 0, node, "nav_goal")
+        m.phase, m.dest, m.dispatch = "TO_WORK", t._work, Dispatch(77 + i, t._work)
+    real = t._clean_yield_leg
+    asked = []
+
+    def leg_for(m, other):
+        asked.append(other.name)
+        return None if other.name == "pode1" else real(m, other)
+
+    monkeypatch.setattr(t, "_clean_yield_leg", leg_for)
+    monkeypatch.setattr(t, "_clean_ready", lambda *args: None)
+    for _ in range(2):
+        t.grants.note_waiting("pode1", ("O_IN",))
+        t.grants.note_waiting("pode2", ("O_IN",))
+        w.step()
+    assert asked[:2] == ["pode1", "pode2"]
+    yields = [e for e in w.events("CLEAN_YIELD") if "on the way home" in e.detail]
+    assert yields and "pode2" in yields[-1].detail and job.leg.kind == YIELD
+
+
 def test_yield_saves_progress_and_resumes_from_it(monkeypatch):
     w = World({"pode1": "P-2", CLEANER_NAME: "P-1"})
     k, a, b, line = w.to_line()

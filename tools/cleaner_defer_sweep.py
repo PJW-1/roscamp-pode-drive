@@ -107,6 +107,7 @@ class Trace:
         self.past = {n: deque(maxlen=round(STAND_S / w.dt) + 1) for n in w.robots}
         self.waits = {n: Counter() for n in transports}
         self.by_node = {n: Counter() for n in transports}
+        self.by_cause = {n: Counter() for n in transports}  # "wait:지점:쥔 로봇", "blocked:영역:가까운 로봇"
         site = w.site
         self.o_in = site.node_pose(O_IN) if O_IN in site.nodes else None
         # 폭 0.2 m 넘는 것만 진열대다(주차 칸 벽은 뺀다). 진열대 A가 가장 북쪽, 나머지는 남쪽 진열대
@@ -143,6 +144,8 @@ class Trace:
                        if node in w.site.nodes}
             if waiting.get(n):
                 self.waits[n]["wait_s"] += w.dt
+            for node, holder in holders.items():
+                self.by_cause[n][f"wait:{node}:{holder or '-'}"] += w.dt
             by_cleaner = [node for node, h in holders.items() if h == CLEANER]
             if by_cleaner:
                 self.waits[n]["wait_on_cleaner_s"] += w.dt
@@ -154,6 +157,8 @@ class Trace:
                 gaps = {o: math.dist((r.x, r.y), (q.x, q.y)) for o, q in w.robots.items()
                         if o != n and not q.removed}
                 who = min(gaps, key=gaps.get, default=None)
+                near = who if who is not None and gaps[who] <= NEAR_ROBOT_M else "-"
+                self.by_cause[n][f"blocked:{self.area(r.x, r.y)}:{near}"] += w.dt
                 if who == CLEANER and gaps[who] <= NEAR_ROBOT_M:
                     self.waits[n]["blocked_by_cleaner_s"] += w.dt
                     self.by_node[n][f"blocked@{self.area(r.x, r.y)}"] += w.dt
@@ -176,13 +181,19 @@ class Trace:
         self.seen = len(w.events)
         if job.lap < 1:
             return
+        if job.stage == "home" and not job.refuge:
+            # 집 자리에서 바퀴 사이에 쉬는 동안은 대기가 아니다: 열린 구간을 닫고 새로 재지 않는다
+            self.close()
+            self.anchor = None
+            return
         here = (c.x, c.y)
         if self.anchor is None or math.dist(here, self.anchor[1]) > WAIT_MOVE_M:
             self.close()
             self.anchor = (w.t, here, len(w.events))
-        elif (self.open is None and w.t - self.anchor[0] > WAIT_S
-              and not (job.stage == "home" and not job.refuge)):
-            self.open = {**self.snapshot(job), "kind": "wait", "t": round(self.anchor[0], 1)}
+        elif self.open is None and w.t - self.anchor[0] > WAIT_S:
+            # t는 구간 시작, 나머지 칸은 WAIT_S가 지난 시각(snap_t)의 상태다
+            snap = self.snapshot(job)
+            self.open = {**snap, "kind": "wait", "t": round(self.anchor[0], 1), "snap_t": snap["t"]}
 
     def close(self) -> None:
         if self.open is None:
@@ -192,6 +203,7 @@ class Trace:
         said = [(e.code, e.detail) for t, e in w.events[max(self.anchor[2] - 3, 0):]
                 if e.robot == CLEANER and e.code in WHY_CODES and t >= self.anchor[0] - 0.5]
         rec["said"] = [f"{code}: {detail}" for code, detail in said[:6]]
+        rec["said_n"] = len(said)
         rec["said_rules"] = dict(Counter(rule(d) if c != "BLOCKED_WAIT" else "blocked"
                                          for c, d in said))
         self.records.append(rec)
@@ -258,7 +270,9 @@ class Trace:
                 "transport_waits": {n: {k: round(v, 1) for k, v in c.items()}
                                     for n, c in self.waits.items()},
                 "transport_waits_by_node": {n: {k: round(v, 1) for k, v in c.items()}
-                                            for n, c in self.by_node.items()}}
+                                            for n, c in self.by_node.items()},
+                "transport_waits_by_cause": {n: {k: round(v, 1) for k, v in c.items()}
+                                             for n, c in self.by_cause.items()}}
 
 
 # ---- 첫 바퀴 사건: 시각이 아니라 사건 순서로 자른다(같은 걸음에 다음 바퀴가 시작될 수 있다) ----
