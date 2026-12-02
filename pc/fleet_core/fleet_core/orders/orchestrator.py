@@ -1,8 +1,9 @@
 # ---- OrderOrchestrator: 주문판을 받아 로봇에 주문을 묶고 진행하는 자리 ----
 """주문 처리. 주문판 처리, 배정 응답, 채우기 · 출고 · 교환 step, 팔 보고(`on_arm_report`: 결과 ·
 진행 · 일시 중지 · 재시작 · 팔 고장 · 작업대 막힘), 조회(`order_of` · `robot_view`)가 채워져 있다.
-치움 · 복귀 · 격리 · 강제 출고(`on_robot_removed` · `on_robot_reinstated` ·
-`on_robot_isolated` · `on_force_ship`)는 2차 범위(설계 2절 "범위 밖")라 몸통이 비어 있다.
+강제 출고(팔 고장 보류만. `on_force_ship`)와 치움(`on_robot_removed`)도 채워져 있다.
+복귀 · 격리(`on_robot_reinstated` · `on_robot_isolated`)는 2차 범위(설계 2절 "범위 밖")라 몸통이
+비어 있다.
 서비스 정지(`run_mode == "PAUSE"`, 설계 4.8)에서는 이미 묶인 주문만 끝까지 진행하고
 새 일(작업대 호출 · 묶기 · 빈 바구니 받으러 가기)은 막는다(`service_paused`).
 흐름은 같은 폴더의 pseudocode.md에 있다.
@@ -18,9 +19,12 @@ from dataclasses import dataclass
 from fleet_core.common.commands import (
     CANCELED,
     FILL,
-    FORCE_NOT_IMPLEMENTED,
+    FORCE_NOT_HELD,
+    FORCE_ROBOT_FAULT,
+    FORCE_UNKNOWN_ORDER,
     HELD,
     HOLD_ARM_FAULT,
+    HOLD_ROBOT_FAULT,
     NO_ROBOT,
     OPERATOR_ABORT,
     PARTIAL,
@@ -41,6 +45,7 @@ from fleet_core.common.commands import (
     ArmFillResumed,
     ArmLate,
     ArmLost,
+    ArmDropCmd,
     ArmResetCmd,
     ArmStationBlocked,
     ArmSwapCmd,
@@ -407,14 +412,69 @@ class OrderOrchestrator:
         돌려주는 값: (받아들였는지, 거절 사유). 거절 사유는 commands의 FORCE_* 가운데 하나.
         낼 수 있는 출력: ReportOrderCmd, DispatchCmd, ArmResetCmd, ReleaseCmd, EventOut.
         """
-        return False, FORCE_NOT_IMPLEMENTED
+        # pseudocode 5장: 보류 목록에 없으면 거절. 주문판이나 로봇에 있으면 NOT_HELD, 없으면 UNKNOWN.
+        hold = self._holds.get(order_id)
+        if hold is None:
+            known = (any(o.order_id == order_id for o in self._board)
+                     or any(r.order is not None and r.order.order_id == order_id
+                            for r in self._robots.values()))
+            return False, FORCE_NOT_HELD if known else FORCE_UNKNOWN_ORDER
+        robot, reason = hold
+        if reason == HOLD_ROBOT_FAULT:
+            return False, FORCE_ROBOT_FAULT
+        rec = self._robots.get(robot)
+        # 격리 검사는 격리 처리(#15)가 들어오면 여기에 더한다(지금 기록에는 격리 표시가 없다).
+        if (rec is None or not rec.held or rec.order is None or rec.order.order_id != order_id
+                or rec.stage not in (FILLING, SWAPPING)):
+            return False, FORCE_NOT_HELD
+        del self._holds[order_id]
+        rec.held = ""
+        if rec.stage == FILLING:
+            self._finish_fill(robot)
+        else:
+            self._out.append(ArmResetCmd(robot))
+        return True, ""
 
     # ---- 고장 입력 ----
     def on_robot_removed(self, robot) -> None:
         """운영자가 로봇을 치웠다고 확인했을 때 불린다. 묶인 주문을 대기로 돌려야 한다.
 
-        낼 수 있는 출력: ArmDropCmd, EventOut(ORDER_REQUEUED), DispatchCmd, CancelDispatchCmd.
+        낼 수 있는 출력: ArmDropCmd, ReportOrderCmd(HELD), EventOut(ORDER_REQUEUED),
+        DispatchCmd, CancelDispatchCmd.
         """
+        rec = self._robots.get(robot)
+        if rec is None:
+            return
+        b = rec.order
+        # 1. 기다리던 팔 작업은 버린다. 버린 작업의 늦은 결과는 asked가 비어 무시된다.
+        if rec.asked:
+            self._out.append(ArmDropCmd(robot, False, b.order_id if b else "", rec.bound))
+            rec.asked = ""
+        if b is not None:
+            # 진행 중이던 것은 결과가 오지 않을 것이라 담은 것으로 센다(ArmFault와 같은 길).
+            for item, n in b.progress.items():
+                b.placed[item] = b.placed.get(item, 0) + n
+            b.progress = {}
+            if sum(b.placed.values()) > 0:
+                # 2. 담은 것이 있으면 보류(ROBOT_FAULT)로 보고하고 주문을 비운다. 다시 배정하지 않는다.
+                self._holds[b.order_id] = (robot, HOLD_ROBOT_FAULT)
+                self._out.append(ReportOrderCmd(
+                    b.order_id, robot, HELD, dict(b.placed),
+                    self._remaining_of(b.items, b.placed), "robot cleared", HOLD_ROBOT_FAULT))
+            else:
+                # 3. 담은 것이 없으면 놓아 대기 주문으로 돌린다.
+                self._holds.pop(b.order_id, None)
+                self._out.append(EventOut("INFO", "ORDER_REQUEUED",
+                                          f"{b.order_id}: {robot} was cleared", robot))
+            rec.order = None
+        # 4. held · stage · OUTBOUND 기록을 지우고 호출을 다시 맞춘다. basket은 그대로.
+        rec.held = ""
+        rec.stage = ""
+        rec.outbound_goal = None
+        rec.dispatch_failures = 0
+        rec.dispatch_retry_at = None
+        rec.dispatch_reason = ""
+        self._match_calls()
 
     def on_robot_reinstated(self, robot, basket) -> None:
         """치웠던 로봇을 다시 넣을 때 불린다. basket은 "EMPTY" 또는 "NONE"이다.

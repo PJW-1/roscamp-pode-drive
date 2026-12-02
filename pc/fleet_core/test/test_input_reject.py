@@ -450,7 +450,7 @@ def test_a_run_with_rejected_inputs_plays_back_the_same(tmp_path):
 
 def test_a_force_ship_input_is_recorded_and_plays_back(tmp_path):
     core, now, lines = _recorded()
-    assert core.force_ship("O-001") == (False, "NOT_IMPLEMENTED")
+    assert core.force_ship("O-001") == (False, "ORDER_STATE")
     assert core.force_ship(None) == (False, "NOT_FOUND")
     now[0] += 0.1
     assert len(rejected(core.tick())) == 2
