@@ -368,10 +368,10 @@ def test_pick_s_can_judge_a_named_final_candidate_without_the_rpp_time_rule():
 
 def test_pick_loops_compares_missed_control_loops_on_fast_legs_only():
     import tune_pick as tp
-    rows = [_leg(tp.RPP, "to_e3", r, rtf=1.0, missed_loops=1) for r in range(10)]
-    rows += [_leg("FollowPathMPPI_S_open", "to_e3", r, rtf=1.0, missed_loops=1) for r in range(8)]
+    rows = [_leg(tp.RPP, "", r, scen="c_moving", rtf=1.0, missed_loops=1) for r in range(10)]
+    rows += [_leg("FollowPathMPPI_S_open", "", r, scen="c_moving", rtf=1.0, missed_loops=1) for r in range(8)]
     # 느린 판(rtf < 0.9)의 놓침은 세지 않는다
-    rows += [_leg("FollowPathMPPI_S_open", "to_e3", r, rtf=0.8, missed_loops=50) for r in (8, 9)]
+    rows += [_leg("FollowPathMPPI_S_open", "", r, scen="c_moving", rtf=0.8, missed_loops=50) for r in (8, 9)]
     res = tp.loops_table(rows, ["FollowPathMPPI_S_open"])[0]
     assert (res["n"], res["missed"], res["slow"]) == (8, 8, 2)
     assert (res["base_n"], res["base_missed"]) == (10, 10) and res["ok"] is True
@@ -427,3 +427,9 @@ def test_pick_loops_needs_known_rtf_and_ten_complete_runs():
     assert tp.loops_table(short, ["FollowPathMPPI_S_open"])[0]["ok"] is None
     few = [r for r in rows if not (r["controller"] != tp.RPP and r["repeat"] >= 5)]
     assert tp.loops_table(few, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+    # 두 쪽 모두 한 방향이 통째로 빠져도 oe3는 두 방향이 있어야 한다
+    one_way = [r for r in rows if r["leg"] == "to_e3"]
+    assert tp.loops_table(one_way, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+    # 느린 구간이라도 놓침 수를 모르면 판정하지 않는다
+    slow = [{**r, "rtf": 0.5, "missed_loops": None} if i == 25 else r for i, r in enumerate(rows)]
+    assert tp.loops_table(slow, ["FollowPathMPPI_S_open"])[0]["ok"] is None

@@ -27,6 +27,7 @@ CONTACT_M = 0.005
 REPS = 10
 S_LEGS = ("to_e3", "to_oout")
 G_LEGS = ("side5", "side7", "side9")
+SCENE_LEGS = {"oe3": S_LEGS, "e3_side": G_LEGS}  # 여기 없는 장면은 구간이 하나다
 # 문턱이 작은(안전망이 많은) 순서. 0.25 그대로인 셋은 매 경로 재개입을 남기는 쪽을 앞에 둔다
 S_ORDER = ["FollowPathMPPI_S_dis015", "FollowPathMPPI_S_open", ONCE,
            "FollowPathMPPI_S_050", "FollowPathMPPI_S_0785"]
@@ -298,14 +299,14 @@ def parts(rows, ctls):
 def loops_table(rows, ctls, base=RPP):
     out = []
     for scen in dict.fromkeys(r["scenario"] for r in rows):
-        names = list(dict.fromkeys(r["leg"] for r in rows if r["scenario"] == scen))
+        names = SCENE_LEGS.get(scen) or list(dict.fromkeys(r["leg"] for r in rows if r["scenario"] == scen))
 
         def cell(ctl, scen=scen, names=names):
             legs = [r for r in rows if r["scenario"] == scen and r["controller"] == ctl]
             fast = [r for r in legs if r.get("rtf") is not None and r["rtf"] >= RTF_MIN]
             # 실시간 비나 놓침 수를 모르는 줄, 모자란 판이 있으면 판정하지 않는다
             known = (complete(legs, names) and all(r.get("rtf") is not None for r in legs)
-                     and all(r.get("missed_loops") is not None for r in fast))
+                     and all(r.get("missed_loops") is not None for r in legs))
             return len(fast), sum(r["missed_loops"] for r in fast) if known else None, len(legs) - len(fast)
         bn, bm, bslow = cell(base)
         for c in ctls:
