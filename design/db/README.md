@@ -75,7 +75,7 @@ docker compose -f design/db/compose.yaml down
 5회차에는 관리자 화면에 알림이 보이지 않으므로(로드맵 8장 L-02) 개발 DB에서 손으로 바로잡습니다. 출고 때 재고가 모자라면 장부는 0까지만 빠지고, 모자란 수는 알림 `detail`에 남습니다. 원장 `SHIP` 줄은 "장부에서 실제로 뺀 수"이고 실제로 나간 수는 `trip_item.qty_placed`입니다.
 
 1. 열린 알림을 봅니다: `SELECT alert_id, product_id, trip_id, detail FROM alert WHERE code = 'NEGATIVE_STOCK' AND status = 'OPEN';`
-2. 재고 실사(수시 조정): `stock_count`에 실제로 센 수(`counted_qty`)와 지금 장부(`book_qty`)를 넣고(`close_id`는 비움), 그 `diff_qty`와 같은 `change_qty`로 `stock_ledger`에 `SPOT_ADJUST` 줄을 넣습니다. 원장 규칙(실사 차이와 같은 수, 실사 하나에 한 번)은 그대로 적용됩니다. 장부를 바로 고치는 `UPDATE product`는 거절됩니다.
+2. 재고 실사(수시 조정): `stock_count`에 실제로 센 수(`counted_qty`)와 지금 장부(`book_qty`)를 넣고(`close_id`는 비움), 그 `diff_qty`와 같은 `change_qty`로 `stock_ledger`에 `SPOT_ADJUST` 줄을 넣습니다. 원장 규칙(실사 차이와 같은 수, 실사 하나에 한 번)은 그대로 적용됩니다. `stock_count.account_id`는 NOT NULL에 기본값이 없어 반드시 넣습니다. `diff_qty`는 `counted_qty - (book_qty - in_transit_qty)`로 자동 계산되므로, `in_transit_qty`에는 진행 중 운반 건이 그 상품을 이미 담은 수를 넣습니다. 원장 `change_qty`는 이 `diff_qty`와 같아야 합니다. `diff_qty`가 0이면 `change_qty <> 0` 검사 때문에 `SPOT_ADJUST` 줄을 넣지 않습니다(실사 행만 남깁니다). 장부를 바로 고치는 `UPDATE product`는 거절됩니다.
 3. 알림을 닫습니다: `UPDATE alert SET status = 'RESOLVED', resolved_at = now() WHERE alert_id = <번호>;`
 
 마감이 진행 중이면 수시 조정을 받지 않으므로 이 절차를 쓸 수 없습니다(L-03). 수시 조정은 그 상품을 담는 진행 중 운반 건의 담은 수를 모를 때도 막힙니다. 알림만 닫고 재고를 맞추지 않으면 안 됩니다.
