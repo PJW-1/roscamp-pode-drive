@@ -11,6 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cleaner_v7_stuck" / "gz"))
 import analyze_gz as gz  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import o_in_wait as o_in  # noqa: E402
 
 AFTER_S, WITHIN_S, GAP_WINDOW_S = 190.0, 25.0, 35.0
 AISLE = (0.90, 1.35, 0.50, math.inf)  # pode1이 들어오는 가운데 통로 상자 (x0, x1, y0, y1)
@@ -125,6 +127,19 @@ def analyze(run):
     row["clean_yield"] = {"all": len(yields), "goes": len(spots), "goes_by_area": by,
                           "stops": sum("stops for" in r["detail"] for r in yields),
                           "backs": sum("backs up" in r["detail"] for r in yields)}
+    # 바꾼 O_IN 항목, 집으로 간 까닭, 경로가 바뀌어 비키기를 다시 정한 횟수
+    timed = [r for r in rec if "t" in r]
+    cleaners = set(rec[0].get("cleaners") or ["pode3"])
+    wait, parts = o_in.cleaner_wait_s(timed, cleaners)
+    row["o_in_wait"] = {"cleaner_s": wait, "parts": parts,
+                        "transport_s": o_in.transport_wait_s(timed, cleaners)}
+    homes = [r["detail"] for r in ev if r["code"] == "CLEAN_HOME"]
+    row["clean_home_why"] = {"no_place": sum("cannot yield" in d for d in homes),
+                             "still_meets": sum("still meets it" in d for d in homes),
+                             "other": sum("cannot yield" not in d and "still meets it" not in d
+                                          for d in homes)}
+    row["way_changed"] = {"gave_up": sum(r["detail"].startswith("gives up the way") for r in yields),
+                          "again": sum(r["detail"].endswith("its way changed") for r in yields)}
     if enc.get("order_t") is not None:
         row["yield_after_q2"] = [(round(t, 1), x, y) for t, x, y in spots
                                  if enc["order_t"] <= t <= enc["order_t"] + GAP_WINDOW_S]
@@ -150,8 +165,12 @@ def cell(row):
     size = max((v["bytes_max"] for v in bag.values()), default=0)
     return (f"| {row['run']} | {row['record_last_t']} | {row['orders_shipped']} | {len(row['clean_stuck'])} "
             f"| {'예' if enc['met'] else '아니오'} ({enc.get('order_t')}) | {win.get('gap_m')} | {win.get('touch_n')} "
+            f"| {row['o_in_wait']['cleaner_s']} · {row['o_in_wait']['transport_s']} "
             f"| {len(row['o_in_stops_over_10s'])} | {wall} | {row['clean_yield']['all']} "
-            f"({row['clean_yield']['goes_by_area']}) | {plans} · {size} B |")
+            f"({row['clean_yield']['goes_by_area']}) "
+            f"| {row['clean_home_why']['no_place']} · {row['clean_home_why']['still_meets']} "
+            f"· {row['clean_home_why']['other']} "
+            f"| {row['way_changed']['gave_up']} · {row['way_changed']['again']} | {plans} · {size} B |")
 
 
 def main(root):
@@ -159,8 +178,10 @@ def main(root):
     rows = [analyze(run) for run in sorted(runs, key=lambda p: int(p.name.split("_")[0]))]
     (root / "summary_h4.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     head = ("| 판 | 기록 끝 s | 출고 | STUCK | 만남 (Q2 주문 s) | Q2 뒤 35 s pode1-청소 최소 틈 m | 그 구간 엇갈린 표본 "
-            "| O_IN 10 s | 벽 · 진열대 최소 틈 m | CLEAN_YIELD (가는 자리 영역별) | 경로 메시지 수 · 최대 크기 |\n"
-            "|---|---|---|---|---|---|---|---|---|---|---|")
+            "| 청소 로봇이 O_IN 앞에 선 초 · 운반이 O_IN을 기다린 초 (245 s까지) | O_IN 10 s(앞 정의) "
+            "| 벽 · 진열대 최소 틈 m | CLEAN_YIELD (가는 자리 영역별) | 집으로: 자리 없음 · 시계 · 기타 "
+            "| 경로 바뀜: 다리 거둠 · 다시 비킴 | 경로 메시지 수 · 최대 크기 |\n"
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     table = "\n".join([head, *(cell(r) for r in rows)])
     (root / "table_h4.md").write_text(table + "\n", encoding="utf-8")
     print(table)

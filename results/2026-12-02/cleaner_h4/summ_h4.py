@@ -1,10 +1,11 @@
-"""헤드리스 H4 끔 / 켬 요약: python3 summ_h4.py  (이 폴더의 off_*.json, on_*.json과 앞 브랜치의 after_*.json을 읽는다)"""
+"""헤드리스 H4 끔 / 켬 요약: python3 summ_h4.py [폴더]  (그 폴더(기본: 이 폴더)의 off_*.json, on_*.json과 앞 브랜치의 after_*.json을 읽는다)"""
 import json
 import statistics as st
+import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-REF = HERE.parent / "cleaner_v7_stuck"
+REF = Path(__file__).resolve().parent.parent / "cleaner_v7_stuck"
+HERE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parent
 SAME = ("orders_end", "t_end", "stalled_at", "violations", "clean_yield_events", "lap_s", "lines_done",
         "covered_received", "min_gap", "deferrals", "skipped")
 
@@ -32,6 +33,9 @@ def row(runs, cond, base):
                covered=round(st.mean(r["covered_received"] for r in rs), 3),
                delay_mean=round(st.mean(dl), 1), delay_median=round(st.median(dl), 1),
                delay_max=round(max(dl), 1), delay_gt20=sum(x > 20 for x in dl), events=ev)
+    for key in ("clean_home_why", "way_changed"):
+        if all(key in r for r in rs):
+            out[key] = {k: sum(r[key][k] for r in rs) for k in rs[0][key]}
     plans = [r.get("move_plans") for r in rs if r.get("move_plans")]
     if plans:
         out["move_plans"] = {k: sum(p[k] for p in plans) if k != "points_max" else max(p[k] for p in plans)

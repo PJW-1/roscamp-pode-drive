@@ -410,6 +410,16 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
     cev["BACKUP"] = sum(e.code == "CLEAN_YIELD" and e.detail.startswith("backs up")
                         for _, e in w.events if e.robot == CLEANER)
     out["clean_yield_events"] = {c: cev[c] for c in CLEAN_YIELD_CODES}
+    # 집으로 간 까닭과 운반 로봇 경로가 바뀌어 비키기를 다시 정한 횟수
+    mine = [e for _, e in w.events if e.robot == CLEANER]
+    homes = [e.detail for e in mine if e.code == "CLEAN_HOME"]
+    out["clean_home_why"] = {"no_place": sum("cannot yield" in d for d in homes),
+                             "still_meets": sum("still meets it" in d for d in homes),
+                             "other": sum("cannot yield" not in d and "still meets it" not in d
+                                          for d in homes)}
+    yields = [e.detail for e in mine if e.code == "CLEAN_YIELD"]
+    out["way_changed"] = {"gave_up": sum(d.startswith("gives up the way") for d in yields),
+                          "again": sum(d.endswith("its way changed") for d in yields)}
 
     # ---- 첫 바퀴: 끝, 미룸 원인, 덮은 비율 ----
     lap, done = first_lap([(t, e) for t, e in w.events if e.robot == CLEANER])
