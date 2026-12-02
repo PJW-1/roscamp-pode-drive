@@ -19,6 +19,7 @@ controller_server:
       max_angular_accel: 2.0
       simulate_ahead_time: 1.0
       rotate_to_goal_heading: true
+      rotate_to_heading_once: true
       time_steps: 20
       model_dt: 0.1
       batch_size: 200
@@ -109,6 +110,7 @@ controller_server:
       max_angular_accel: 2.0
       simulate_ahead_time: 1.0
       rotate_to_goal_heading: true
+      rotate_to_heading_once: true
       time_steps: 15
       model_dt: 0.1
       batch_size: 100

@@ -230,6 +230,7 @@ controller_server:
       max_angular_accel: 2.0
       simulate_ahead_time: 1.0  # 돌 때 이만큼 앞까지 충돌 검사
       rotate_to_goal_heading: true  # goal에서 마지막 방향 맞추기도 제자리 회전으로
+      rotate_to_heading_once: true  # 제자리 회전은 새 goal에서 한 번만. 새 경로마다 다시 돌지 않는다
       time_steps: 83  # 4.15초 앞(0.12 m/s에서 약 0.5 m)
       model_dt: 0.05  # controller_frequency 20 Hz와 같게
       batch_size: 1000  # 실물 Pi4 CPU를 생각해 기본의 반
