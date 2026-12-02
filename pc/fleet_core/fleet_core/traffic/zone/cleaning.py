@@ -125,6 +125,24 @@ class CleanJob:
     edge_end: int | None = None  # 벽 쪽에서 성공으로 끝나 끝 재연결 점까지 마쳐야 하는 다리
 
 
+def first_within(points, centre, radius):
+    """꺾은선을 따라가다 centre에서 radius 안에 처음 드는 점(양 끝이 원 밖인 선분이 가로지르는 것도)."""
+    for a, b in pairwise(points):
+        f = (a[0] - centre[0], a[1] - centre[1])
+        ff = f[0] * f[0] + f[1] * f[1] - radius * radius
+        if ff <= 0.0:
+            return a
+        d = (b[0] - a[0], b[1] - a[1])
+        dd, fd = d[0] * d[0] + d[1] * d[1], f[0] * d[0] + f[1] * d[1]
+        disc = fd * fd - dd * ff
+        if dd <= 0.0 or disc < 0.0:
+            continue
+        t = (-fd - math.sqrt(disc)) / dd  # a가 원 밖이므로 작은 근이 들어가는 점
+        if 0.0 <= t <= 1.0:
+            return (a[0] + t * d[0], a[1] + t * d[1])
+    return points[-1]
+
+
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
 class CleanPlan:
     def __init__(self, site):
@@ -189,17 +207,7 @@ class CleanPlan:
     def stop_point(self, pts):
         """Nav2가 멈추는 자리: 둥글린 경로에서 끝 EDGE_STOP_M 원에 처음 드는 점."""
         r = self.cov.rounded(pts, self.radius)
-        end = r[-1]
-        for a, b in pairwise(r):
-            if math.dist(a, end) <= EDGE_STOP_M:
-                return a
-            if math.dist(b, end) <= EDGE_STOP_M:
-                d, f = (b[0] - a[0], b[1] - a[1]), (a[0] - end[0], a[1] - end[1])
-                dd, fd = d[0] * d[0] + d[1] * d[1], f[0] * d[0] + f[1] * d[1]
-                ff = f[0] * f[0] + f[1] * f[1] - EDGE_STOP_M * EDGE_STOP_M
-                t = (-fd - math.sqrt(max(fd * fd - dd * ff, 0.0))) / dd
-                return (a[0] + t * d[0], a[1] + t * d[1])
-        return end
+        return first_within(r, r[-1], EDGE_STOP_M)
 
     def stops_off(self, pts) -> bool:
         """멈추는 자리가 FollowWall 보정 폭(경로를 벽 쪽으로 옮길 수 있는 만큼)을 더해도 가장자리 선 밖."""

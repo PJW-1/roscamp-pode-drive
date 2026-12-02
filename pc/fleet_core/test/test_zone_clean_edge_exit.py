@@ -127,3 +127,14 @@ def test_the_stop_tolerance_matches_the_nav2_goal_checkers():
     from fleet_core.traffic.zone.cleaning import EDGE_STOP_M
     for name in ("general_goal_checker", "free_heading_goal_checker"):
         assert EDGE_STOP_M == _CTL[name]["xy_goal_tolerance"], name
+
+
+# ---- 멈춤 자리: 양 끝이 원 밖이어도 원을 가로지르는 앞 선분에서 먼저 멈춘다 ----
+def test_the_stop_is_the_first_entry_even_through_an_earlier_segment():
+    from fleet_core.traffic.zone.cleaning import first_within
+    pts = [(-0.1, 0.0), (0.1, 0.0), (0.0, 0.2), (0.0, 0.0)]
+    p = first_within(pts, (0.0, 0.0), 0.05)
+    assert math.dist(p, (-0.05, 0.0)) < 1e-9
+    assert first_within([(0.0, 0.01), (1.0, 0.0)], (0.0, 0.0), 0.05) == (0.0, 0.01)
+    p = first_within([(1.0, 0.0), (1.0, 0.0), (0.0, 0.0)], (0.0, 0.0), 0.05)  # 길이 0 선분
+    assert math.dist(p, (0.05, 0.0)) < 1e-9
