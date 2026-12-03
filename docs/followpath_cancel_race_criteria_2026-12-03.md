@@ -10,7 +10,7 @@
 
 | 이름 | 어디 | 기본 | 켜면 |
 |---|---|---|---|
-| (나) 관제 `skip_cancel_before_move` | `fleet_params.yaml` | 끔 | 같은 tick에 같은 로봇에게 새 이동 명령(`MoveCmd` · `MoveOrderCmd`)을 이어 보낼 때, 그 앞의 `CancelCmd`를 보내지 않는다. 청소 다리와 운반 주문 경로 둘 다. goal 기록 정리(놓기, 번호 지우기)는 그대로 한다 |
+| (나) 관제 `skip_cancel_before_move` | `fleet_params.yaml` | 끔 | 같은 tick에 같은 로봇에게 새 이동 명령(`MoveCmd` · 새 주문 `MoveOrderCmd` update 0)을 이어 보낼 때, 그 앞의 이동 goal(`MoveCmd` · `MoveOrderCmd`로 보낸 goal) `CancelCmd`를 보내지 않는다. 청소 다리와 운반 주문 경로 둘 다. goal 기록 정리(놓기, 번호 지우기)는 그대로 한다. 도킹 · 물러나기 goal 취소와 주문 이어 붙이기(update > 0) 앞 취소는 그대로 보낸다(다른 액션 서버이고, 물러나기는 BackUp이 돌고 있을 수 있다). 12-03 Gazebo 기준 판 6판의 같은 tick 쌍 35개는 모두 이동 goal 취소였다(청소 33, 운반 2) |
 | (나) 로봇 쪽 | `pode_fsm` | (필요할 때만 플래그, 기본 끔) | 새 이동 명령이 지금 FollowPath를 대신할 때 FollowPath 취소를 보내지 않고 새 FollowPath로 덮어쓴다. 지금 코드가 이미 그렇게 하는지 시험으로 먼저 확인하고, 아닌 길에만 플래그를 더한다 |
 | (가) `follow_watch_s` · `follow_resend_max` | `pode_fsm` | 0(끔) · 2 | 새 FollowPath가 수락된 뒤 `follow_watch_s`(켤 때 1.0 s) 안에 피드백도 결과도 없으면 같은 남은 경로를 새 번호로 다시 보낸다. 한 목표에 많아야 `follow_resend_max`번. 넘으면 지금처럼 실패로 관제에 알린다 |
 | 감지 기록 | `pode_fsm` → 관제 | **켬**(기록만) | H1 · H2로 보이는 일을 로봇 로그(WARN)에 남기고 `RobotState.detail`에 사유 코드로 실어 보낸다. 관제는 그 코드를 받으면 `EventOut`(WARN, `NAV_CMD_LOST`)을 남긴다. 주행은 바꾸지 않는다 |
@@ -83,7 +83,7 @@
 ## 3. 헤드리스 회귀 (판정)
 
 - v7 · d2, seed 1~120, 관제 (나) `skip_cancel_before_move` 끔 · 켬(480판). 헤드리스 가짜 로봇은 Nav2와 `pode_fsm`을 돌리지 않으므로 (가)는 여기서 보지 않는다.
-- 재는 값: CLEAN_STUCK 합, CLEAN_HOME 합, 접촉 판(청소 로봇과 운반 로봇 중심 거리 < 0.17 m), 위반 합, 멈춘 판, 주문 못 끝낸 판, 첫 바퀴 시간 평균, `covered_planned` 평균. 같은 로봇에게 `CancelCmd` 뒤 같은 tick에 이동 명령이 간 쌍의 수.
+- 재는 값: CLEAN_STUCK 합, CLEAN_HOME 합, 접촉 판(청소 로봇과 운반 로봇 중심 거리 < 0.17 m), 위반 합, 멈춘 판, 주문 못 끝낸 판, 첫 바퀴 시간 평균, `covered_planned` 평균. 같은 로봇에게 이동 goal `CancelCmd` 뒤 같은 tick에 덮어쓰는 이동 명령이 간 쌍의 수. 도킹 · 물러나기 goal 취소 뒤 쌍은 따로 센다(기록만).
 - 통과 기준(켬을 끔과 견줌, 지도마다):
 
 | 항목 | 기준 |
@@ -95,7 +95,7 @@
 | CLEAN_HOME 합 | 켬 ≤ 끔 × 1.05(올림) |
 | 첫 바퀴 시간 평균 | 켬 ≤ 끔 × 1.02 |
 | `covered_planned` 평균 | 켬 ≥ 끔 − 0.005 |
-| 취소 뒤 같은 tick 이동 쌍 | 켬 0 |
+| 이동 goal 취소 뒤 같은 tick 덮어쓰기 쌍 | 켬 0 |
 
 ## 4. Gazebo pode3 (판정, 차례가 오면)
 
