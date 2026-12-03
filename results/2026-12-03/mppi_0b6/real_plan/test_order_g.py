@@ -224,6 +224,8 @@ def test_pc_bag_and_top_leftovers_are_handled():
     # INT에 안 꺼지면 TERM으로 끈다
     stop = next(l for l in src.splitlines() if 'kill -INT "$pcbag"' in l)
     assert 'kill -TERM "$pcbag"' in stop
+    # TERM 뒤에도 꺼지기를 기다리고, 남아 있으면 알린다
+    assert stop.index('kill -TERM "$pcbag"') < stop.index("PC 쪽 compute_ms 기록이 꺼지지 않았다")
     # 옛 top pid 파일은 기록을 켜기 전에(정리가 읽을 수 있기 전에) 지운다
     assert src.index("rm -f logs/cpu_$TAG.pid logs/top_$TAG.pid") < src.index("started=1")
 

@@ -102,7 +102,7 @@ cleanup() {
   rs "[ -s logs/cpu_$TAG.pid ] || exit 0; pid=\$(cat logs/cpu_$TAG.pid); kill -INT \$pid 2> /dev/null
       for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || exit 0; sleep 0.5; done; kill -TERM \$pid"
   rs "[ -s logs/top_$TAG.pid ] && kill \$(cat logs/top_$TAG.pid) 2> /dev/null"
-  [ -z "$pcbag" ] || { kill -INT "$pcbag" 2> /dev/null; for _ in $(seq 30); do kill -0 "$pcbag" 2> /dev/null || break; sleep 0.1; done; kill -0 "$pcbag" 2> /dev/null && kill -TERM "$pcbag" 2> /dev/null; }
+  [ -z "$pcbag" ] || { kill -INT "$pcbag" 2> /dev/null; for _ in $(seq 30); do kill -0 "$pcbag" 2> /dev/null || break; sleep 0.1; done; if kill -0 "$pcbag" 2> /dev/null; then kill -TERM "$pcbag" 2> /dev/null; for _ in $(seq 30); do kill -0 "$pcbag" 2> /dev/null || break; sleep 0.1; done; kill -0 "$pcbag" 2> /dev/null && say "!!! PC 쪽 compute_ms 기록이 꺼지지 않았다(pid $pcbag). bag이 덜 닫혔을 수 있다 !!!"; fi; }
   [ "$BAG" = 0 ] || rs './bag_record.sh stop'
   say "throttle 끝: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
   local launch=logs/launch_LATEST.log
