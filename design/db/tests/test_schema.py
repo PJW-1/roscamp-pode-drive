@@ -2,7 +2,7 @@
 
 TABLES = {"account", "product", "stock_ledger", "orders", "order_item", "trip", "trip_item",
           "status_history", "alert", "admin_action", "stock_close", "stock_count", "app_setting",
-          "ws_event", "bridge_session", "trip_dispatch"}
+          "ws_event", "bridge_session", "trip_dispatch", "run_state"}
 
 
 def _constraint_cols(conn, kind):
@@ -92,6 +92,7 @@ FKS = {
     ("stock_count", "product_id"): "product",
     ("stock_count", "account_id"): "account",
     ("app_setting", "updated_by"): "account",
+    ("run_state", "updated_by"): "account",
 }
 
 
@@ -123,5 +124,5 @@ def test_defaults(conn):
                 ("product", "stock_qty"), ("product", "low_stock_threshold")]:
         assert d[key] == "0", key
     for t in TABLES - {"order_item", "trip_item", "app_setting", "product", "trip_dispatch"}:
-        col = {"stock_close": "started_at", "bridge_session": "hello_at"}.get(t, "created_at")
+        col = {"stock_close": "started_at", "bridge_session": "hello_at", "run_state": "updated_at"}.get(t, "created_at")
         assert "now()" in d[(t, col)], t

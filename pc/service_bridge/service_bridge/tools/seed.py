@@ -39,4 +39,6 @@ def seed(conn: psycopg.Connection) -> dict:
                 "INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason) "
                 "VALUES (%s, 'INBOUND', %s, 'REGULAR')", (pid, STOCK))
             products[kind] = pid
+        # 시험 DB는 바로 일하는 상태: 처음 값 PAUSE(D-11a)를 RUN으로 (로드맵 #9)
+        conn.execute("UPDATE run_state SET run_mode = 'RUN'")
     return {"account_id": account_id, "accounts": accounts, "products": products}

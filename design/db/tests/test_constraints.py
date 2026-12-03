@@ -218,6 +218,31 @@ def test_app_setting_value_positive(conn):
         conn.execute("insert into app_setting (key, value) values ('basket_capacity', 0)")
 
 
+def test_run_state_starts_paused(conn):
+    """처음 줄은 PAUSE, updated_by는 NULL (D-11a)."""
+    assert conn.execute("select id, run_mode, updated_by from run_state").fetchall() == [(1, "PAUSE", None)]
+
+
+def test_run_state_rejects_stop(conn):
+    with pytest.raises(errors.CheckViolation):
+        conn.execute("update run_state set run_mode = 'STOP'")
+
+
+def test_run_state_has_one_row(conn):
+    with pytest.raises(errors.CheckViolation):
+        conn.execute("insert into run_state (id, run_mode) values (2, 'RUN')")
+    with pytest.raises(errors.UniqueViolation):
+        conn.execute("insert into run_state (id, run_mode) values (1, 'RUN')")
+
+
+def test_run_state_updated_at_moves(conn):
+    before = conn.execute("select updated_at from run_state").fetchone()[0]
+    conn.execute("select pg_sleep(0.01)")
+    conn.execute("update run_state set run_mode = 'RUN'")
+    after = conn.execute("select updated_at from run_state").fetchone()[0]
+    assert after > before
+
+
 @pytest.mark.parametrize("sql", [
     "update product set low_stock_threshold = -1",
     "update trip_item set qty_ordered = 0",

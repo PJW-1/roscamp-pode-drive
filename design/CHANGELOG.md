@@ -2,6 +2,10 @@
 
 새 항목은 위에 추가합니다. 형식: `## 날짜` 아래에 `- 문서 버전: 바뀐 내용`.
 
+## 2026-12-03
+
+- 주문 DB v1.2: 5회차 변경을 묶음. 이력 사유 `OPERATOR_ABORT`(14개)와 원장 SHIP (운반 건, 상품) 부분 고유 제약 `ux_stock_ledger_ship`(로드맵 #4 · #6), 알림 코드 `COMMAND_UNCONFIRMED` · `admin_action.request_id` · `payload` · `final_result` 설명(로드맵 #5), 표 `run_state`(작업 모드 현재 값, 처음 `PAUSE`, 테이블 17개, 로드맵 #9). 시험 131개
+
 ## 2026-12-01
 
 - 인터페이스 명세 그림 v0.3: contract 1.1(`v0.4.0-rc.1`) 끝 상태로 맞춤. 2-1 구간 B에 `/central/state`(CentralState, LATCHED, central → 브리지) · `/bridge/list_board_trips`(ListOpenTrips, central이 부름)와 central 단계 메모, 1번 구성도 구간 B 줄 고침. 2-2 `resume_arm` = [복구]. 2-3 "팔 멈춤 · 이어서 신호 (추후 확정)" → `/{arm}/set_pause`(SetPause, arm_left · arm_right, contract 1.0). 3번 FillBasket phase `PAUSED_DISTANCE` · `PAUSED_SERVICE` → 5개 값, 사유에 `NOT_READY` · `UNKNOWN_TARGET`. 4-2에 central 재시작 복구 시퀀스 추가(활성 막대, 시작 메시지, `/system/mode`, `list_board_trips` loop 단편, get_close_state 생략 메모, 재시작 중 fleet `ReportOrder` 메모). 3번에 `CentralState` · `SetPause` 상자, phase 이름 `PHASE_*`. 2-2 [복구]에 팔 재시작 뒤 새 FillBasket
