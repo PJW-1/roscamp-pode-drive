@@ -851,7 +851,14 @@ R2에서 멈춤 · 미룸이 없었던 까닭(바탕 `bffd0679`):
 - [확정] **시뮬 판에서는 FollowWall 안 RPP의 충돌 검사가 꺼져 있었다.** 시뮬 launch 인자 `fixed_line_collision_check`의 기본이 false다(`sim/fleet_gz_sim/launch/gz.launch.py:61`).
   이 값이면 `sim_nav_params`가 FollowPath · Through · Reverse의 `use_collision_detection`을 false로 덮는다(`sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py:198-204`).
   `with_follow_wall`은 FollowPath의 `use_collision_detection`을 FollowWall의 품은 RPP에 그대로 복사한다(`pode/pode_nav_config/launch/pode_nav_params.py:84`, `:92-93`). 참고 판의 `run_all.sh`는 이 인자를 주지 않았다.
-- [확정] 실물 파라미터는 `use_collision_detection: true`다(`pode/pode_nav_config/params/nav2_params.yaml:128`). 그래서 R2의 "멈추지 않음"은 실물 설정을 시험한 것이 아니다. 실물에서 충돌 검사가 서게 하는지는 시뮬에서도 실물에서도 재지 않았다.
+- [확정] (12-03 낮 바로잡음) **실물 기본 설정에서도 고정 경로와 FollowWall의 충돌 검사는 꺼져 있다. 그래서 R2는 실물 기본과 같은 조건이었다.**
+  - 저장소 원본 `pode/pode_nav_config/params/nav2_params.yaml`의 값은 true다(FollowPath `:128`, FollowPathThrough `:163`, FollowPathReverse `:198`). 하지만 실물은 원본을 그대로 쓰지 않는다.
+  - `tools/real_pode/start.sh`의 `FIXED_LINE_CHECK` 기본이 0이다(이 브랜치 `:6`, `:57-63`, main `0fe2d70a`에서는 `:6`, `:65-70`). 0이면 `make_params.py`를 `--fixed-line-check` 없이 부른다(`start.sh:86`).
+  - `make_params.py`는 그때 FollowPath · FollowPathThrough · FollowPathReverse의 `use_collision_detection`을 false로 쓴 사본을 만든다(`COLLISION_TARGETS` `:28-29`, `write_params` `:122-126`, 인자 `:170-171`).
+  - `real_pode.launch.py`는 그 사본을 기본 `params_file`로 쓴다(`:96`). 청소 로봇(`CLEANER=1`, `follow_wall:=true`)이면 `nav2.launch.py:119-121`의 `with_follow_wall`이 FollowPath의 값을 FollowWall의 품은 RPP에 복사한다(`pode_nav_params.py:84`, `:92-93`). 그래서 실물 청소 로봇의 FollowWall도 기본은 충돌 검사 끔이다.
+  - 마당 goal(FollowPathGoal)은 끄는 대상이 아니다. 실물은 `pode/pode_avoidance/params/avoidance.yaml:19`의 true 그대로이고(`make_params.py`는 이 파일의 속도만 바꾼다, `AVOID_TARGETS` `:30`), 시뮬도 늘 켠다(`launch_parts.py:116`, `:203-204`).
+  - 앞 판(`1a5aa509`)은 이 자리에 '실물 파라미터는 `use_collision_detection: true`라서 R2의 "멈추지 않음"은 실물 설정을 시험한 것이 아니다'라고 적었는데, 원본 파일만 보고 `start.sh` · `make_params.py`가 덮는 것을 놓친 틀린 문장이다.
+  - 실물에서 `FIXED_LINE_CHECK=1`로 충돌 검사를 켰을 때 사람 앞에 서는지는 시뮬에서도 실물에서도 재지 않았다.
 - [확정] `pode_fsm`의 막힘 검사(costmap에서 앞 0.5 m)는 로봇이 1 s 동안 서 있거나(odom 속도 기준), follow_path가 중단돼 기다리는 중이거나, 이미 막힘일 때만 돈다(`pode/pode_fsm/pode_fsm/obstacle_watch.py:20-39`).
   사람 · 물건 앞의 관제 미룸(`BLOCKED_WAIT` → `CLEAN_LINE_DEFERRED`, `cleaning.py:589-599`, `:1569-1580`)은 로봇의 BLOCKED 보고로 시작한다. 관제는 경로 검사 실패(`:562`)와 다리 실패(`:1417`)로도 미루지만, R2의 edge 1 · 2는 성공으로 끝났다.
 - [추측] R2에서는 odom이 명령대로 움직여 "서 있음"이 되지 않았고, 충돌 검사가 꺼져 follow_path도 중단되지 않아 BLOCKED 보고가 나지 않은 것으로 본다. 기록된 odom 표본만으로는 선속도와 회전 속도가 함께 1 s 동안 문턱 밑이었던 적이 없는지, follow_path가 다른 까닭으로 중단되지 않았는지 확정하지 못한다.
@@ -865,5 +872,44 @@ R2에서 멈춤 · 미룸이 없었던 까닭(바탕 `bffd0679`):
 
 다음에 할 것:
 
-- 시뮬 참고 판을 다시 돌린다면 `fixed_line_collision_check:=true`로 돌린다. 그래야 실물과 같은 충돌 검사 설정에서 멈추는지를 잴 수 있다(켠다고 멈춤이 보장되지는 않는다). 위치 요청 응답과 모델 자세도 기록한다.
-- 실물에서 충돌 검사 멈춤은 오늘 실물 판의 범위가 아니다(사람은 앞을 막지 않는다).
+- (12-03 낮 바로잡음) 시뮬 참고 판을 `fixed_line_collision_check:=true`로 다시 돌리면, 기본이 아닌 설정(실물의 `FIXED_LINE_CHECK=1`에 해당)에서 사람 앞에 서는지를 잴 수 있다(켠다고 멈춤이 보장되지는 않는다). 이것은 실물 기본을 재는 판이 아니라 Sprint 6 정지 장치 후보를 보는 참고 판이다(11.8.10). 위치 요청 응답과 모델 자세도 기록한다.
+- 실물 기본 설정에는 가장자리 다리에서 앞을 막은 사람 앞에 서게 하는 controller 충돌 검사가 없다. 오늘 실물 판은 사람이 앞을 막지 않는 조건이라 이것을 재지 않는다.
+
+#### 11.8.10 12-03 낮 학원 PC 판: 충돌 검사를 켠 참고 판과 기준 2 원인 가르기 (방법, 판을 돌리기 전에 적음)
+
+사용자 지시(12-03 낮): 밤에 집 PC에서 하려던 일을 학원 PC에서 당겨서 한다. 11.2 기준과 FollowWall 기본값(꺼짐)은 바꾸지 않는다. 이 절의 판은 모두 판정 밖이고, 11.2 판정은 11.8.8 그대로다. 아래 방법은 결과를 본 뒤 바꾸지 않는다.
+
+공통
+
+- 코드: 패키지 코드는 `4f1af88e`와 같다. 바뀌는 것은 `results/` 아래 스크립트뿐이다. 새 작업 폴더 `wt/fw-c2c4-1203`, 빌드 `~/gg_build/fw-c2c4-1203`, 판 폴더 `~/gz_runs/fw_c2c4_1203/<이름>/`(bag 포함, 저장소에 넣지 않음).
+- 판 설정은 11.8.1과 같다: v7, `scenario:=gz_v7`, `cleaners:=pode3`, headless, `end_after_clean_laps:=1`, `clean_edge_every: 1`만 바꾼 설정 사본, `cleaner_follow_wall:=true`, 판 상한 15분, MemAvailable 1500 MB 밑이면 멈춤. 도메인은 61이다(MPPI 세션 65, 실물 6과 다름, `GZ_PARTITION=fleet_gz_61`). Gazebo는 `~/ros2camp/.heavy_run.lock`을 잡고 하나씩 돈다.
+- 실시간 비: 판마다 bag의 `/pode3/sim/truth`로 (header 시각 구간) / (기록 시각 구간)을 낸다(`results/2026-12-03/cleaner_c2c4_gz/rtf.py`). 0.9 밑이면 그 판을 버리고 같은 이름으로 다시 돈다(두 번까지). 버린 판은 분석하지 않고 `rtf_runs.txt`에 남긴다.
+- 실행 스크립트는 `results/2026-12-03/cleaner_c2c4_gz/run_1203.sh`다. bag 토픽은 11.8.5에 `/pode3/plan`, `/pode3/received_global_plan`을 더했다(내는 노드가 없으면 비어 있다). 충돌 검사를 켠 판에는 `/pode3/local_costmap/costmap`과 `published_footprint`도 더한다.
+
+(A) 충돌 검사를 켠 참고 판 4개 (`fixed_line_collision_check:=true`)
+
+- 목적: 청소 줄 구간에 controller 충돌 검사를 켜는 방법이 Sprint 6 정지 장치 후보가 될 수 있는지 본다. 실물 기본을 재는 판이 아니다(11.8.9 바로잡음).
+- `c1_ref_person_cc`, `c2_ref_person_cc`: 11.8.5의 R2(원기둥)와 같은 장면이다. `ref_mover.py`를 고쳐 위치 요청(`set_pose_vector`)의 응답을 `push`로, Gazebo가 `/world/arena/pose/info`로 알리는 모델의 실제 자세를 `model`로 기록한다. `/pode3/scan`도 bag에 남는다.
+- `c3_lap_cc`, `c4_lap_cc`: 장애물 없이 가장자리 한 바퀴를 포함한 청소 한 바퀴다.
+- 적을 것과 정의(시간은 시뮬 시간):
+  - 원기둥 앞에서 섰는가: 원기둥이 놓인 뒤 치워질 때까지 pode3의 참 속도가 0.01 m/s 밑인 구간이 1 s 넘게 이어졌고, 그동안 몸 발자국과 원기둥(기록된 실제 모델 자세, r 0.05 m)의 틈이 0보다 컸는가. 판 전체의 원기둥 최소 틈과 바깥 벽 최소 틈도 적는다. 틈이 0 이하면 접촉이다.
+  - BLOCKED → 미룸: 그 구간에 `/pode3/state`가 BLOCKED를 보고했는가, 관제 사건에 가장자리 다리의 `CLEAN_LINE_DEFERRED`(또는 `CLEAN_LINE_SKIPPED`)가 있는가, 그 뒤 차례(물러나기, 다음 다리, 바퀴 끝)가 어떻게 이어졌는가.
+  - 헛멈춤: 원기둥이 월드에 없는 동안의 가장자리 다리에서 (가) `launch.log`에 pode3 controller의 충돌 검사 기록(`collision ahead`)이 나온 때, (나) pode3이 BLOCKED를 보고한 때, (다) 다리 도중 명령 속도가 선속도 · 회전 모두 0으로 0.5 s 넘게 이어진 구간이다. 셋을 따로 세고, 구간마다 참 자세와 바깥 벽 틈을 적는다. (다)는 충돌 검사를 끈 (B) 여섯 판에서도 같은 방법으로 세어 견준다.
+  - 기준 2 비율(참고): `analyze.py`의 가장자리 틈 2~4 cm 비율.
+
+(B) 기준 2 원인 가르기 6판 (11.8.6 (다), `b1_on` ~ `b6_on`)
+
+- 11.8.8의 켬 판과 같은 장면 · 설정이다(충돌 검사는 기본 끔). 12-03 밤 집 PC 배치의 bag은 집 PC에만 있어, 같은 설정으로 여섯 판을 새로 돈다. 집 PC bag(9_on 86.0 %) 분석은 밤에 할 일로 남는다.
+- 토막: edge 2 다리의 표본 가운데 `analyze.py`의 가장자리 표본 거르기(몸 중심이 바깥 벽 0.12 m 안, 진행 방향이 벽과 15° 안)를 지나고 가장 가까운 바깥 벽이 동쪽인 표본이다(11.8.8에서 판마다 28~30개였던 자리).
+- 표본마다 동쪽 벽 틈을 아래처럼 나눈다(벽 쪽이 +, mm). 미달 판이 안 나와도 모든 판의 토막에서 낸다.
+  - 틈 = G0 − E − Y
+  - G0(경로가 준 틈): 기준 경로에서 몸 중심에 가장 가까운 점의 벽 거리 − 몸 반폭. 기준 경로는 관제가 보낸 edge 2 경로(`fleet_record.jsonl`의 MoveCmd)를 `pode_fsm`의 둥글리기 함수(`geometry.rounded`, 반지름 `turn_radius_m` 0.10 m)로 둥글린 것이다. `pode_fsm`이 다리 시작에서 지금 자세와 잇는 부분(`rounded_rest`의 이음)은 넣지 않는다(토막은 다리 끝 쪽이다). 곧은 토막에서는 86 − 56 = 30 mm다.
+  - Y(yaw 몫): 참 yaw에서 몸 발자국이 벽 쪽으로 나온 길이 − 몸 반폭.
+  - E(참 자세 대 경로): 참 몸 중심이 기준 경로에서 벽 쪽으로 벗어난 양. E = A + O + S + R로 나눈다.
+  - A(AMCL 오차): 그때 쓰이던 AMCL 갱신의 시각에서 (참 자세 − AMCL 자세)의 벽 쪽 성분.
+  - O(odom 흐름): (참 자세 − 제어기가 쓴 추정 자세)의 벽 쪽 성분에서 A를 뺀 것. 추정 자세는 그 AMCL 갱신이 정한 map→odom에 `/pode3/odom`을 이은 것이다. AMCL 갱신 뒤 odom이 참 움직임과 어긋난 양이다.
+  - S(FollowWall 보정): 그때의 `applied_shift`(+ 벽 쪽).
+  - R(제어 나머지): (추정 자세 − 기준 경로)의 벽 쪽 성분에서 S를 뺀 것. 제어기가 자기가 아는 자세로도 옮긴 경로를 못 따라간 양이다.
+- 사용자 지시의 세 몫과의 관계: 지시는 "AMCL 오차(AMCL 자세 대 참 자세) · odom 흐름 · 경로 추종 오차(참 자세 대 경로)"였다. 참 자세 대 경로는 앞의 둘을 품은 전체(E)라서 셋이 서로 더해지지 않는다. 그래서 E를 전체로 적고, 더해지는 몫으로 A · O에 제어기가 본 추종 오차(S + R)를 따로 낸다.
+- 판마다 토막 표본의 평균과, 틈이 가장 작은 표본에서의 값을 표로 적는다. 미달 꼴(토막 표본 가운데 틈 2 cm 밑이 하나라도 있는 판)의 수와 `analyze.py`의 기준 2 비율도 적는다.
+- 추정 자세를 만든 방법이 맞는지는 bag의 tf(map→odom)와 견줘 확인하고, 차이를 적는다.

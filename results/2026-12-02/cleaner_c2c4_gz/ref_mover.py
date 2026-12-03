@@ -5,6 +5,7 @@
 box: pode3 x < 1.20이고 놓기 검사를 통과하면 바로 놓고 60 s 뒤 치운다. 그 전에 x >= 1.20이면 놓지 않고 skipped를 적는다.
 person: pode3 x >= 1.00이 되면 (1.45,0.29)에 원기둥을 두고 (1.45,0.15)로 0.15 m/s로 걷고, 12 s 서 있다가
         돌아와 치운다. 어떤 로봇이든 중심이 0.183 m 안이면 그 동안 멈춘다. 시간은 모두 시뮬 시간.
+기록(ref_mover.jsonl): pose는 요청한 자리, push는 위치 요청의 응답, model은 Gazebo가 알린 모델의 실제 자세다.
 """
 import argparse
 import json
@@ -88,6 +89,10 @@ def run(mode, out):
             self.holding = False
             self.wait_logged = False
             self.last = None
+            # Gazebo가 알리는 모델 자세(gz 쪽 스레드가 채운다)와 마지막으로 적은 값
+            self.model = None
+            self.model_logged = None
+            self.gz.subscribe(Pose_V, f"/world/{WORLD}/pose/info", self._on_gz_poses)
             self.create_subscription(FleetEvent, "/central/events", self._on_event,
                                      QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE))
             for r in ROBOTS:
@@ -104,6 +109,12 @@ def run(mode, out):
 
         def _on_truth(self, r, m):
             self.robots[r] = (m.pose.pose.position.x, m.pose.pose.position.y, self.now())
+
+        def _on_gz_poses(self, m):
+            for p in m.pose:
+                if p.name == cfg["name"]:
+                    self.model = (p.position.x, p.position.y, p.position.z)
+                    return
 
         def _on_event(self, m):
             if self.state == "wait_event" and m.code == "CLEAN_SENT" and m.detail.startswith(cfg["trigger"]):
@@ -136,6 +147,7 @@ def run(mode, out):
             ok = self._call("remove", req, Entity)
             self.rec(ev="remove", name=cfg["name"], ok=ok)
             self.pos = None
+            self.model = None
 
         def _push(self):
             req = Pose_V()
@@ -143,7 +155,9 @@ def run(mode, out):
             p.name = cfg["name"]
             p.position.x, p.position.y = self.pos
             p.orientation.w = 1.0
-            self.gz.request(f"/world/{WORLD}/set_pose_vector", req, Pose_V, Boolean, 500)
+            ok, rep = self.gz.request(f"/world/{WORLD}/set_pose_vector", req, Pose_V, Boolean, 500)
+            self.rec(ev="push", ok=bool(ok), data=bool(ok and rep.data),
+                     x=round(self.pos[0], 4), y=round(self.pos[1], 4))
 
         def _tick(self):
             t = self.now()
@@ -164,6 +178,13 @@ def run(mode, out):
                     self._move_person(dt, t)
             if self.pos is not None:
                 self.rec(ev="pose", x=round(self.pos[0], 4), y=round(self.pos[1], 4))
+            # 모델의 실제 자세: 바뀌었거나 1 s가 지났으면 적는다
+            got = self.model
+            if got is not None:
+                was = self.model_logged
+                if was is None or t - was[1] >= 1.0 or math.dist(got, was[0]) > 1e-4:
+                    self.model_logged = (got, t)
+                    self.rec(ev="model", x=round(got[0], 4), y=round(got[1], 4), z=round(got[2], 4))
 
         def _try_spawn(self, p3):
             xy = cfg["xy"] if mode == "box" else cfg["start"]
