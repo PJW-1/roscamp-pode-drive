@@ -134,6 +134,26 @@ def test_on_lines_near_a_remembered_obstacle_are_deferred_and_legs_go_around():
     assert _gap(seen, pts) >= SAFE_M
 
 
+# 2회차 검토: 이미 몸 반폭 + 여유 안에 서 있으면 갇혀 모든 다리를 미루지 않고, 지금보다 다가가지 않는 길로 간다
+def test_on_a_leg_starting_inside_the_safe_radius_does_not_come_closer():
+    w = _world()
+    k, a, b, line = w.to_line()
+    seen = w.at(a, b, 0.2)
+    ux, uy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(ux, uy)
+    d0 = 0.05
+    w.pos[CLEANER_NAME] = (seen[0] - d0 * ux / n, seen[1] - d0 * uy / n)
+    before = len(w.moves())
+    _blocked(w, 10.3, obstacle=(*seen, "unknown"))
+    assert len(w.moves()) > before
+    sent = w.moves()[-1]
+    assert sent.goal_id != line.goal_id
+    pts = [p[:2] for p in sent.path]
+    assert math.dist(pts[0], w.pos[CLEANER_NAME]) < 1e-6
+    # 칸 반(0.0125 m) 오차만 허용
+    assert _gap(seen, pts) >= d0 - 0.0125 - 1e-9
+
+
 def test_on_the_remembered_points_are_forgotten_when_deferred_lines_come_back():
     w = _world()
     k, a, b, line = w.to_line()

@@ -1399,7 +1399,7 @@ class Cleaning:
         return None
 
     def _away(self, m, job) -> tuple:
-        """길 찾기가 비켜 갈 (점, 거리).
+        """길 찾기가 비켜 갈 (점, 거리). 이미 그 거리 안에 서 있으면 지금보다 다가가지 않는 거리.
         지금 자리가 둘레 안이면 그 점은 지금 거리보다 두 칸 덜 비킨다(출발 칸이 막히지 않게).
         그래도 몸 반폭 + OBSTACLE_SIDE_M보다 덜 비키지는 않는다(몸이 점을 스치지 않게)."""
         if job is None or not self.params.clean_static_obstacle or not job.obstacles:
@@ -1409,8 +1409,14 @@ class Cleaning:
         safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
         out = []
         for q in job.obstacles:
-            gap = min(reach, max(safe, math.dist((m.x, m.y), q) - 2 * res))
-            if gap > res:
+            d0 = math.dist((m.x, m.y), q)
+            if d0 >= safe:
+                gap = min(reach, max(safe, d0 - 2 * res))
+            else:
+                # 이미 몸 반폭 + 여유 안에 섰다: 갇혀 모든 다리를 미루지 않게, 지금보다 다가가지 않는 길만 찾는다
+                # (칸 반 오차는 허용. 출발 칸 둘레가 막혀 길이 없으면 way()가 ValueError로 미룬다)
+                gap = d0 - res / 2
+            if gap > 0:
                 out.append((q, gap))
         return tuple(out)
 
