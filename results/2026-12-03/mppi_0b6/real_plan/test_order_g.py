@@ -256,7 +256,7 @@ def test_ssh_keeps_one_connection_only_when_asked(tmp_path):
 def test_watch_interval_can_only_be_shortened():
     src = SCRIPT.read_text()
     assert "WATCH_S=${WATCH_S-15}" in src and 'while sleep "$WATCH_S"; do' in _fn(src, "health_watch")
-    for extra in ({"WATCH_S": "16"}, {"WATCH_S": "4"}, {"WATCH_S": "x"}, {"WATCH_S": ""}, {"SSH_MUX": "2"}, {"SSH_MUX": ""}):
+    for extra in ({"WATCH_S": "16"}, {"WATCH_S": "4"}, {"WATCH_S": "x"}, {"WATCH_S": ""}, {"WATCH_S": "18446744073709551621"}, {"WATCH_S": "007"}, {"SSH_MUX": "2"}, {"SSH_MUX": ""}):
         run, _ = _dry(**extra)
         assert run.returncode == 2, extra
     run, lines = _dry(WATCH_S="7", SSH_MUX="1")

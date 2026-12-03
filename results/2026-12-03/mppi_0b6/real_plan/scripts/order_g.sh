@@ -41,7 +41,7 @@ SEL=$G; [ "$CTL" = G ] || SEL=$RPP
 [[ $CTL == G || $CTL == RPP ]] || { echo "bad CTL: $CTL"; exit 2; }
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $SSH_MUX == 0 || $SSH_MUX == 1 ]] || { echo "bad SSH_MUX: $SSH_MUX"; exit 2; }
-[[ $WATCH_S =~ ^[0-9]+$ ]] && (( 10#$WATCH_S >= 5 && 10#$WATCH_S <= 15 )) || { echo "bad WATCH_S: $WATCH_S"; exit 2; }
+[[ $WATCH_S =~ ^([5-9]|1[0-5])$ ]] || { echo "bad WATCH_S: $WATCH_S"; exit 2; }
 [[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 dry() { [ "$DRY" = 1 ]; }
