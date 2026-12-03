@@ -1,5 +1,5 @@
 # ---- 브리지 대역(DB 없음): 브리지 없이 central · fleet · 가짜 시나리오를 돌릴 때 쓴다 ----
-#     python -m service_bridge.tools.board_trips_stub [--trips FILE.json]
+#     python -m service_bridge.tools.board_trips_stub [--trips FILE.json] [--run-mode RUN|PAUSE] [--mode TEST|NORMAL]
 # 하는 일: /system/mode 한 번 발행(기본 TEST, --mode NORMAL),
 #          /bridge/list_board_trips(FILE.json 또는 빈 목록),
 #          /bridge/hello(epoch는 메모리: 같은 boot_id는 같은 값, 새 boot_id는 하나 큼),
