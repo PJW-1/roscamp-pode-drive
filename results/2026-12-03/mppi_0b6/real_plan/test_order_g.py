@@ -215,3 +215,15 @@ def test_cpu_log_takes_all_and_split_only_when_the_robot_has_them():
     line = lines[_at(lines, "cpu_log.py --out")]
     assert "--interval 1 --all --split --match component_container" in line
 
+
+def test_pc_bag_and_top_leftovers_are_handled():
+    src = SCRIPT.read_text()
+    # 같은 TAG의 PC bag 폴더가 있으면 시작하지 않고, 녹화기가 바로 죽으면 멈춘다
+    assert '[ ! -e "$runs/pcbag_$TAG" ]' in src
+    assert 'kill -0 "$pcbag" 2> /dev/null || die "PC 쪽 compute_ms 기록을 켜지 못했다' in src
+    # INT에 안 꺼지면 TERM으로 끈다
+    stop = next(l for l in src.splitlines() if 'kill -INT "$pcbag"' in l)
+    assert 'kill -TERM "$pcbag"' in stop
+    # 옛 top pid 파일은 기록을 켜기 전에(정리가 읽을 수 있기 전에) 지운다
+    assert src.index("rm -f logs/cpu_$TAG.pid logs/top_$TAG.pid") < src.index("started=1")
+

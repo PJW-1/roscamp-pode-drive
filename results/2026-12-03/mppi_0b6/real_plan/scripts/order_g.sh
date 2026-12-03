@@ -63,7 +63,7 @@ if ! dry; then
   ss -lun | grep -q ':11811 ' || die "PC 디스커버리 서버(11811)가 없다. tools/real_pode/discovery_server.sh 먼저"
   rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && die "로봇에서 launch가 이미 돈다(stop.sh 먼저)"
   rs "[ ! -e bags/$TAG ]" || die "로봇에 bags/$TAG가 이미 있다. TAG를 바꾼다"
-  [ ! -e "$out/$TAG" ] && [ ! -e "$runs/fleet_$TAG.jsonl" ] || die "PC에 $out/$TAG 또는 fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"
+  [ ! -e "$out/$TAG" ] && [ ! -e "$runs/fleet_$TAG.jsonl" ] && [ ! -e "$runs/pcbag_$TAG" ] || die "PC에 $out/$TAG, fleet_$TAG.jsonl 또는 pcbag_$TAG가 이미 있다. TAG를 바꾼다"
   SUPER=1 source "$REPO/tools/real_pode/pc_env.sh" || die "pc_env.sh"
 fi
 say "== $TAG 시작: $NS 주문 판(controller $CTL, 로봇 bag $BAG), 시나리오 $(basename "$SC") (DRY=$DRY)"
@@ -94,7 +94,7 @@ cleanup() {
   rs "[ -s logs/cpu_$TAG.pid ] || exit 0; pid=\$(cat logs/cpu_$TAG.pid); kill -INT \$pid 2> /dev/null
       for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || exit 0; sleep 0.5; done; kill -TERM \$pid"
   rs "[ -s logs/top_$TAG.pid ] && kill \$(cat logs/top_$TAG.pid) 2> /dev/null"
-  [ -z "$pcbag" ] || { kill -INT "$pcbag" 2> /dev/null; for _ in $(seq 30); do kill -0 "$pcbag" 2> /dev/null || break; sleep 0.1; done; }
+  [ -z "$pcbag" ] || { kill -INT "$pcbag" 2> /dev/null; for _ in $(seq 30); do kill -0 "$pcbag" 2> /dev/null || break; sleep 0.1; done; kill -0 "$pcbag" 2> /dev/null && kill -TERM "$pcbag" 2> /dev/null; }
   [ "$BAG" = 0 ] || rs './bag_record.sh stop'
   say "throttle 끝: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
   local launch=logs/launch_LATEST.log
@@ -121,7 +121,7 @@ trap cleanup EXIT
 trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 기록 켜기 ----
-rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
+rs "rm -f logs/cpu_$TAG.pid logs/top_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 started=1
 if [ "$BAG" = 1 ]; then
   rs "BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
@@ -135,7 +135,7 @@ if ! dry; then
 fi
 rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 $cpu_flags --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
-rs "rm -f logs/top_$TAG.pid; setsid top -b -d 1 -w 512 > logs/top_$TAG.txt 2>&1 < /dev/null &
+rs "setsid top -b -d 1 -w 512 > logs/top_$TAG.txt 2>&1 < /dev/null &
     echo \$! > logs/top_$TAG.pid" || die "top 기록을 켜지 못했다"
 
 # ---- 띄우기: 도킹은 PC 대역, G를 더하되 트리 기본은 RPP ----
@@ -180,6 +180,8 @@ if dry; then echo "[pc] ros2 bag record -o $runs/pcbag_$TAG /$NS/$G/compute_ms /
 else
   setsid env --default-signal=INT ros2 bag record -o "$runs/pcbag_$TAG" "/$NS/$G/compute_ms" "/$NS/$L1/compute_ms" > "$runs/pcbag_$TAG.log" 2>&1 < /dev/null &
   pcbag=$!
+  sleep 1
+  kill -0 "$pcbag" 2> /dev/null || die "PC 쪽 compute_ms 기록을 켜지 못했다($runs/pcbag_$TAG.log)"
 fi
 say "고름: $SEL"
 quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $SEL}" || die "controller_selector에 $SEL을 보내지 못했다"
