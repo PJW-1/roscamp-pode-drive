@@ -138,6 +138,15 @@ source "$B/install/local_setup.bash" || { echo "no build at $B"; exit 1; }
 export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 # launch는 자기 자식에게만 GZ_PARTITION · GZ_IP를 준다. board_mover.py가 같은 Gazebo를 찾도록 같은 값을 내보낸다
 export GZ_PARTITION=fleet_gz_$DOMAIN GZ_IP=127.0.0.1
+# WSL에서는 GPU로 lidar를 그린다(빠지면 실시간 비가 0.4로 떨어진 일이 있다, 12-03 c2c4 첫 배치). run_bench.sh와 같게
+grep -qi microsoft /proc/version 2>/dev/null && export GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}
+# 무거운 실행 잠금(run_bench.sh와 같은 폴더). 다른 Gazebo 작업과 겹치지 않게 판 묶음 내내 쥔다. RUN_BOARDS_LOCK= 로 끈다
+LOCKD=${RUN_BOARDS_LOCK-/mnt/c/Users/pjw/ros2camp/.heavy_run.lock}
+if [ -n "$LOCKD" ]; then
+  until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
+  echo "run_boards $$ $(date -Is)" > "$LOCKD/owner"
+  trap 'rm -rf "$LOCKD"' EXIT
+fi
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS
 
