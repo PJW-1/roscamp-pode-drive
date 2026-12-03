@@ -1,0 +1,4 @@
+# H1 끔 = main: tools/cleaner_defer_sweep.run_one, seed 1~20, cmp로 결과 JSON 견줌
+main: n4-mainref ae89155d, branch: feat/cleaner-static-obstacle-2026-12-03 (구현 2822b805와 같은 관제 코드)
+default, d2_default: headless compared 40, differ 0
+alone, d2_alone: alone compared 40, differ 0
