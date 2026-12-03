@@ -18,7 +18,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_core.common.commands import EventOut, ReportOrderCmd, RetreatCmd  # noqa: E402
+from fleet_core.common.commands import EventOut, MoveCmd, ReportOrderCmd, RetreatCmd  # noqa: E402
 from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket  # noqa: E402
@@ -550,6 +550,24 @@ def test_a_replacing_move_to_a_server_that_is_not_ready_cancels_the_goals_it_rep
     client = SimpleNamespace(server_is_ready=lambda: False)
     FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
     assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_a_replacing_move_whose_send_raises_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+
+    def broken(goal, **kwargs):
+        raise RuntimeError("client gone")
+    client = SimpleNamespace(server_is_ready=lambda: True, send_goal_async=broken)
+    with pytest.raises(RuntimeError):
+        FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_the_replaced_ids_stay_out_of_the_command_repr():
+    """끄면 replaces가 비고, repr에도 나오지 않아 틱 순서 비교 기록(ZONE_TICK_TRACE)이 그대로다."""
+    plain = MoveCmd("pode1", 2, "N1", 1.0, 1.0, 0.0)
+    assert "replaces" not in repr(plain)
+    assert "replaces" not in repr(dataclasses.replace(plain, replaces=(1,)))
 
 
 def test_an_accepted_replacing_move_cancels_nothing():

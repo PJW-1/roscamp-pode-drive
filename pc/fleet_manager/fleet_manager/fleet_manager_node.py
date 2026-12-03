@@ -1069,8 +1069,12 @@ class FleetManagerNode(Node):
                 on_rejected(key)
             return
         self._goals.sent(key)
-        future = (client.send_goal_async(goal, feedback_callback=feedback) if feedback
-                  else client.send_goal_async(goal))
+        try:
+            future = (client.send_goal_async(goal, feedback_callback=feedback) if feedback
+                      else client.send_goal_async(goal))
+        except Exception:
+            self._cancel_replaced(key)
+            raise
         future.add_done_callback(
             partial(self._post, self._goal_response, key, on_result, on_rejected))
 
