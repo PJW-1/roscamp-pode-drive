@@ -14,7 +14,8 @@ DRY=${DRY:-0}
 RVIZ=${RVIZ:-1}
 WS=${WS:-$HOME/gg_build/real-tc}
 # 1(기본): MPPI 호출이 50 ms를 넘으면 판을 멈춘다. 0: 적기만 하고 계속 간다(12-03 사용자 결정으로 한 판)
-OVER_SLOW_STOP=${OVER_SLOW_STOP:-1}
+OVER_SLOW_STOP=${OVER_SLOW_STOP-1}
+MAIN=$$
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../../.." && pwd)
@@ -74,6 +75,7 @@ cleanup() {
   [ $started = 1 ] || return
   dry || echo "정리 중에는 Ctrl+C가 듣지 않는다"
   for p in "${watch[@]}"; do kill "$p" 2> /dev/null; done
+  rm -f "$runs/.fleet_$TAG.pid"
   say "== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지"
   quiet timeout 10 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
     nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
@@ -143,6 +145,7 @@ else
   grep -q "'$G'" <<<"$plugins" || die "controller 목록에 $G가 없다"
   tree=$(timeout 15 ros2 param get "/$NS/bt_navigator" default_nav_to_pose_bt_xml 2>&1)
   say "트리: $tree"
+  grep -q "String value is:" <<<"$tree" || die "트리 이름을 읽지 못했다"
   grep -q nav2_tree_mppi <<<"$tree" && die "트리가 MPPI 기본 사본이다(MPPI=1이 섞였다)"
   say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
 fi
@@ -152,16 +155,30 @@ say "고름: $G"
 quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $G}" || die "controller_selector에 $G를 보내지 못했다"
 
 # ---- 지켜보기: G가 실제로 도는지(compute_ms 첫 메시지), 쓰로틀 비트와 50 ms 넘는 호출(15 s마다. 켜지면 판을 멈춘다) ----
+# 판을 멈춘다: 관제 launch와 이 스크립트에만 INT를 보낸다
+stop_run() {
+  local f
+  f=$(cat "$runs/.fleet_$TAG.pid" 2> /dev/null)
+  [ -n "$f" ] && kill -INT "$f" 2> /dev/null
+  kill -INT "$MAIN" 2> /dev/null
+}
+# over_slow는 로그의 창 줄로 본다. 구간 끝의 초과는 다음 G 구간이 시작돼야 창 줄이 찍힌다(판 뒤 timing_report가 모두 센다)
 health_watch() {
-  local th over seen=0
+  local th over seen=0 miss=0
   while sleep 15; do
     th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
+    if [ -n "$th" ] && (( (th & 0xF) != 0 )); then say "멈춤: 지금 쓰로틀 비트가 켜졌다($th)"; stop_run; return; fi
     over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
-    if [ -n "$th" ] && (( (th & 0xF) != 0 )); then say "멈춤: 지금 쓰로틀 비트가 켜졌다($th)"; kill -INT 0; return; fi
-    if [ -n "$over" ] && [ "$over" != 0 ] && [ "$over" != "$seen" ]; then
+    if [ -z "$th" ] || [ -z "$over" ]; then
+      miss=$((miss + 1))
+      if [ $miss -ge 3 ]; then say "멈춤: 감시가 로봇 답을 세 번 잇달아 받지 못했다"; stop_run; return; fi
+      continue
+    fi
+    miss=0
+    if [ "$over" != 0 ] && [ "$over" != "$seen" ]; then
       seen=$over
       if [ "$OVER_SLOW_STOP" = 1 ]; then
-        say "멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개)"; kill -INT 0; return
+        say "멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개)"; stop_run; return
       fi
       say "기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개). OVER_SLOW_STOP=0이라 계속 간다"
     fi
@@ -185,11 +202,16 @@ if dry; then
 else
   # 관제는 SUPER 없이 읽는다(pc_env.sh 머리말). 이 셸의 ros2 명령 환경은 그대로 둔다
   ( SUPER=0 NAV2FLEET_WS_SETUP="$WS/install/setup.bash" source "$REPO/tools/real_pode/pc_env.sh" || exit 1
+    echo "$BASHPID" > "$runs/.fleet_$TAG.pid"
     exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false \
       fake_robots:=none robots:="$NS" map_file:=v7 scenario:="$SC" monitor:=false \
       dock_wait_robots:="$NS" record:="$runs/fleet_$TAG.jsonl" result_dir:="$runs/result_$TAG" ) 2>&1 | tee -a "$runs/fleet_$TAG.out"
   frc=${PIPESTATUS[0]}
+  rm -f "$runs/.fleet_$TAG.pid"
   say "관제가 끝났다(종료 코드 $frc)"
-  grep -q "data:" "$runs/gwatch_$TAG.txt" 2> /dev/null || say "!!! G의 compute_ms를 한 번도 보지 못했다(G가 몰지 않았을 수 있다. bag으로 확인한다) !!!"
+  if ! grep -q "data:" "$runs/gwatch_$TAG.txt" 2> /dev/null; then
+    say "!!! G의 compute_ms를 한 번도 보지 못했다(G가 몰지 않았을 수 있다. bag으로 확인한다) !!!"
+    [ "$frc" != 0 ] || frc=4
+  fi
 fi
 exit "$frc"

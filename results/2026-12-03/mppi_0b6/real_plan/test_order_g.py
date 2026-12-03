@@ -1,4 +1,4 @@
-"""scripts/order_g.sh 미리 돌리기(DRY=1) 시험. 로봇 · ROS 없이 명령 순서만 본다.
+"""scripts/order_g.sh 시험. 로봇 · ROS 없이 미리 돌리기(DRY=1)의 명령 순서와, 떼어 낸 감시 함수의 동작을 본다.
   python3 -m pytest -q results/2026-12-03/mppi_0b6/real_plan/test_order_g.py
 """
 import os
@@ -47,15 +47,99 @@ def test_selector_waits_for_the_tree_subscriber():
     assert "--once -w 1" in line and "transient_local" in line
 
 
-def test_health_watch_and_exit_code():
+def _fn(src, name):
+    start = src.index(f"{name}() {{")
+    return src[start:src.index("\n}\n", start) + 3]
+
+
+def _watch(tmp_path, th, over, stop):
+    # health_watch · stop_run을 떼어 가짜 로봇 답으로 돌린다. 답이 떨어지면 빈 답이 이어진다
     src = SCRIPT.read_text()
-    assert "health_watch" in src and "get_throttled" in src and "over_slow=[1-9]" in src
-    assert "kill -INT 0" in src
+    fleet = subprocess.Popen(["sleep", "30"])
+    main = subprocess.Popen(["sleep", "30"])
+    (tmp_path / "th").write_text("".join(f"throttled={v}\n" if v else "\n" for v in th))
+    (tmp_path / "over").write_text("".join(f"{v}\n" for v in over))
+    (tmp_path / "n").write_text("0\n")
+    (tmp_path / ".fleet_t.pid").write_text(f"{fleet.pid}\n")
+    harness = f"""set -u
+runs={tmp_path}; TAG=t; MAIN={main.pid}; OVER_SLOW_STOP={stop}
+say() {{ echo "$*" >> "$runs/say"; }}
+sleep() {{ command sleep 0.02; }}
+rs() {{
+  local k
+  case $1 in
+    *get_throttled*) k=$(( $(cat "$runs/n") + 1 )); echo "$k" > "$runs/n"; sed -n "${{k}}p" "$runs/th" ;;
+    *) sed -n "$(cat "$runs/n")p" "$runs/over" ;;
+  esac
+}}
+{_fn(src, "stop_run")}
+{_fn(src, "health_watch")}
+health_watch
+"""
+    try:
+        run = subprocess.run(["bash", "-c", harness], capture_output=True, text=True, timeout=20)
+        assert run.returncode == 0, run.stderr
+        codes = []
+        for proc in (fleet, main):
+            try:
+                codes.append(proc.wait(timeout=1))
+            except subprocess.TimeoutExpired:
+                codes.append(None)
+    finally:
+        for proc in (fleet, main):
+            proc.kill()
+    said = (tmp_path / "say").read_text().splitlines() if (tmp_path / "say").exists() else []
+    return codes, said, int((tmp_path / "n").read_text())
+
+
+def test_watch_stops_fleet_and_main_on_over_slow(tmp_path):
+    # 관제 launch와 본 스크립트에만 INT를 보낸다(프로세스 그룹 전체가 아니다)
+    codes, said, rounds = _watch(tmp_path, ["0x0", "0x0", "0x0"], [0, 2, 2], stop=1)
+    assert codes == [-2, -2] and rounds == 2
+    assert said == ["멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 2개)"]
+    assert "kill -INT 0" not in SCRIPT.read_text()
+
+
+def test_watch_logs_over_slow_once_and_goes_on_when_turned_off(tmp_path):
+    # OVER_SLOW_STOP=0: 새 수마다 한 번만 적고 계속 간다. 그래도 쓰로틀 비트에는 멈춘다
+    codes, said, rounds = _watch(tmp_path, ["0x0", "0x0", "0x0", "0x0", "0x50004"], [1, 1, 2, 2, 2], stop=0)
+    assert said == ["기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 1개). OVER_SLOW_STOP=0이라 계속 간다",
+                    "기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 2개). OVER_SLOW_STOP=0이라 계속 간다",
+                    "멈춤: 지금 쓰로틀 비트가 켜졌다(0x50004)"]
+    assert codes == [-2, -2] and rounds == 5
+
+
+def test_watch_ignores_past_throttle_bits(tmp_path):
+    # 0x50000은 지난 일 비트다. 지금 비트(0~3)만 멈춘다. 답이 떨어진 뒤 세 번째 빈 답에서 멈춘다
+    codes, said, rounds = _watch(tmp_path, ["0x50000", "0x50000"], [0, 0], stop=1)
+    assert said == ["멈춤: 감시가 로봇 답을 세 번 잇달아 받지 못했다"]
+    assert codes == [-2, -2] and rounds == 5
+
+
+def test_watch_stops_when_the_robot_stops_answering(tmp_path):
+    # 한두 번 빈 답은 넘어가고, 답이 오면 다시 센다
+    codes, said, rounds = _watch(tmp_path, ["", "", "0x0", "", "", ""], ["", "", 0, "", "", ""], stop=1)
+    assert said == ["멈춤: 감시가 로봇 답을 세 번 잇달아 받지 못했다"]
+    assert codes == [-2, -2] and rounds == 6
+
+
+def test_throttle_is_checked_before_the_second_query():
+    watch = _fn(SCRIPT.read_text(), "health_watch")
+    assert watch.index("쓰로틀 비트") < watch.index("over_slow=[1-9]")
+
+
+def test_exit_code_and_g_use_and_tree_are_checked():
+    src = SCRIPT.read_text()
     assert 'exit "$frc"' in src
+    # G의 compute_ms를 한 번도 못 봤으면 관제가 0으로 끝나도 실패로 끝낸다
+    tail = src[src.index("frc=${PIPESTATUS[0]}"):]
+    assert "frc=4" in tail and tail.index("frc=4") < tail.index('exit "$frc"')
+    # 트리 조회가 실패하면(값 줄이 없으면) 진행하지 않는다
+    assert 'grep -q "String value is:" <<<"$tree" || die' in src
 
 
 def test_bad_values_are_refused():
-    for extra in ({"DRY": "2"}, {"TAG": "a b"}, {"NS": "Pode2"}, {"RVIZ": "x"}):
+    for extra in ({"DRY": "2"}, {"TAG": "a b"}, {"NS": "Pode2"}, {"RVIZ": "x"}, {"OVER_SLOW_STOP": ""}):
         run, _ = _dry(**extra)
         assert run.returncode == 2, extra
 
@@ -63,11 +147,11 @@ def test_bad_values_are_refused():
 def test_over_slow_stop_can_be_turned_off_only_by_name():
     # 50 ms 초과에 멈추는 것은 기본이다. OVER_SLOW_STOP=0(사용자 결정)일 때만 적기만 하고 계속 간다. 쓰로틀 비트는 늘 멈춘다
     src = SCRIPT.read_text()
-    assert "OVER_SLOW_STOP=${OVER_SLOW_STOP:-1}" in src
-    watch = src[src.index("health_watch() {"):src.index("\n}\n", src.index("health_watch() {"))]
-    assert 'if [ "$OVER_SLOW_STOP" = 1 ]; then' in watch and "kill -INT 0" in watch
+    assert "OVER_SLOW_STOP=${OVER_SLOW_STOP-1}" in src
+    watch = _fn(src, "health_watch")
+    assert 'if [ "$OVER_SLOW_STOP" = 1 ]; then' in watch
     throttle = next(l for l in watch.splitlines() if "쓰로틀 비트" in l)
-    assert "kill -INT 0" in throttle and "OVER_SLOW_STOP" not in throttle
+    assert "stop_run" in throttle and "OVER_SLOW_STOP" not in throttle
     run, _ = _dry(OVER_SLOW_STOP="2")
     assert run.returncode == 2
     run, lines = _dry(OVER_SLOW_STOP="0")
