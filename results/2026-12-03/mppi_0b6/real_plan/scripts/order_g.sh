@@ -4,8 +4,7 @@
 #   로봇만 실물(DOCK_STUB=1), central · 팔은 가짜, 도킹은 PC 대역. 주문 R-001 한 건(관제를 띄운 20 s 뒤).
 # 다른 점: MPPI_G=1로 띄우고 controller_selector를 FollowPathMPPI_G로 바꾼다.
 #   G가 모는 것은 Nav2 goal 구간뿐이다(고정 경로 · 후진 · 도킹은 pode_fsm이 RPP 계열로 몬다).
-# 아직 돌리지 않았다. 돌리기 전에 고칠 것이 계획서 docs/mppi_delay_comp_real_plan_2026-12-03.md 10절에 있다.
-# 주문이 끝나 로봇이 P-1에 서면 Ctrl+C로 끝낸다. 끝낼 때(실패 포함) RPP로 되돌리고 PAUSE한 뒤 내리고 기록을 가져온다.
+# 주문이 끝나 로봇이 P-1에 서면 Ctrl+C로 끝낸다. 끝낼 때(실패 포함) Nav2 PAUSE 뒤 바로 내리고 기록을 가져온다.
 # 다르게: TAG=.. RVIZ=0 DRY=1(명령만 출력) WS=<PC 관제 작업공간> order_g.sh [시나리오 yaml]
 set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
@@ -63,17 +62,17 @@ say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr 
 
 # ---- 끝낼 때 (Ctrl+C, 실패 포함) ----
 started=0
+watch=()
+frc=0
 cleanup() {
   trap - EXIT
   trap '' INT TERM
   [ $started = 1 ] || return
   dry || echo "정리 중에는 Ctrl+C가 듣지 않는다"
-  say "== 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지"
-  quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local \
-    --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $RPP}"
-  quiet timeout 30 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
+  for p in "${watch[@]}"; do kill "$p" 2> /dev/null; done
+  say "== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지"
+  quiet timeout 10 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
     nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
-  dry || sleep 3
   rs './stop.sh' 2>&1 | { dry && cat || tee -a "$log"; }
   if [ "${PIPESTATUS[0]}" != 0 ]; then
     say "stop.sh가 실패했다. 한 번 더 내린다"; rs './stop.sh' 2>&1 | tee -a "$log"
@@ -123,6 +122,7 @@ if dry; then
   echo "[pc] ros2 topic echo /$NS/state --once (IDLE까지)"
   echo "[robot] grep 'MPPI G on' 최신 launch 로그"
   echo "[pc] ros2 param get /$NS/controller_server controller_plugins ($G 포함)"
+  echo "[pc] ros2 param get /$NS/bt_navigator default_nav_to_pose_bt_xml (nav2_tree_mppi 아님)"
 else
   ok=0; st=
   end=$((SECONDS + 180))
@@ -137,18 +137,35 @@ else
   plugins=$(timeout 15 ros2 param get "/$NS/controller_server" controller_plugins 2>&1)
   say "controller: $plugins"
   grep -q "'$G'" <<<"$plugins" || die "controller 목록에 $G가 없다"
+  tree=$(timeout 15 ros2 param get "/$NS/bt_navigator" default_nav_to_pose_bt_xml 2>&1)
+  say "트리: $tree"
+  grep -q nav2_tree_mppi <<<"$tree" && die "트리가 MPPI 기본 사본이다(MPPI=1이 섞였다)"
   say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
 fi
 
-# ---- G로 바꾸기: 남는 메시지(transient_local)를 행동 트리가 Nav2 goal마다 읽는다 ----
+# ---- G로 바꾸기: 행동 트리의 구독자를 기다려 보낸다. 남는 메시지(transient_local)를 트리가 Nav2 goal마다 읽는다 ----
 say "고름: $G"
+quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $G}" || die "controller_selector에 $G를 보내지 못했다"
+
+# ---- 지켜보기: G가 실제로 도는지(compute_ms 첫 메시지), 쓰로틀 비트와 50 ms 넘는 호출(15 s마다. 켜지면 판을 멈춘다) ----
+health_watch() {
+  local th over
+  while sleep 15; do
+    th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
+    over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
+    if [ -n "$th" ] && (( (th & 0xF) != 0 )); then say "멈춤: 지금 쓰로틀 비트가 켜졌다($th)"; kill -INT 0; return; fi
+    if [ -n "$over" ] && [ "$over" != 0 ]; then say "멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개)"; kill -INT 0; return; fi
+  done
+}
 if dry; then
-  echo "[pc] ros2 topic pub --times 3 --rate 2 ... /$NS/controller_selector std_msgs/msg/String {data: $G}"
+  echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$G/compute_ms (G가 Nav2 goal을 몰면 온다)"
+  echo "[robot] 15 s마다 vcgencmd get_throttled, launch 로그 over_slow"
 else
-  timeout 20 ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_local --qos-reliability reliable \
-    "/$NS/controller_selector" std_msgs/msg/String "{data: $G}" > "$runs/selector_$TAG.txt" 2>&1
-  prc=$?
-  [ $prc = 0 ] && grep -q 'publishing #3' "$runs/selector_$TAG.txt" || die "controller_selector 발행이 끝나지 않았다(종료 코드 $prc)"
+  ( timeout 900 ros2 topic echo --once "/$NS/$G/compute_ms" std_msgs/msg/Float32 > "$runs/gwatch_$TAG.txt" 2>&1
+    grep -q "data:" "$runs/gwatch_$TAG.txt" && say "G 확인: $G/compute_ms가 왔다(G가 Nav2 goal을 몬다)" ) &
+  watch+=($!)
+  health_watch &
+  watch+=($!)
 fi
 
 # ---- 관제: 띄운 20 s 뒤 주문이 들어가 로봇이 움직인다. Ctrl+C로 끝낸다 ----
@@ -161,5 +178,8 @@ else
     exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false \
       fake_robots:=none robots:="$NS" map_file:=v7 scenario:="$SC" monitor:=false \
       dock_wait_robots:="$NS" record:="$runs/fleet_$TAG.jsonl" result_dir:="$runs/result_$TAG" ) 2>&1 | tee -a "$runs/fleet_$TAG.out"
-  say "관제가 끝났다(종료 코드 ${PIPESTATUS[0]})"
+  frc=${PIPESTATUS[0]}
+  say "관제가 끝났다(종료 코드 $frc)"
+  grep -q "data:" "$runs/gwatch_$TAG.txt" 2> /dev/null || say "!!! G의 compute_ms를 한 번도 보지 못했다(G가 몰지 않았을 수 있다. bag으로 확인한다) !!!"
 fi
+exit "$frc"
