@@ -63,6 +63,9 @@ class GoalRunner:
     def _cancel_accepted(self, seq: int) -> None:
         pass
 
+    def _accepted(self, seq: int) -> None:
+        pass
+
     # ---- goal 보내기와 수락 응답 ----
     def _send_goal(self, seq: int, goal, feedback_callback=None) -> bool:
         # 거짓이면 노드가 다음 tick에 거절로 넘긴다(서버가 없을 때와 같은 길)
@@ -98,6 +101,7 @@ class GoalRunner:
         if not accepted:
             self._rejected(seq)
             return
+        self._accepted(seq)
         if cancel:
             self._cancel(seq, handle)
         try:

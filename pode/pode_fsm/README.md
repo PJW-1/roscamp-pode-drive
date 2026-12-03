@@ -27,6 +27,7 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보�
 | `pode_fsm/order_check.py`, `order_markers.py` | horizon 미리 검사(지도 밖, keepout), 표시 선(base 실선, horizon 점선) |
 | `pode_fsm/order_ros.py` | order 칸 바꾸기, 지도·마스크 구독, `order_markers` 발행 |
 | `pode_fsm/node.py` | ROS와 잇기만 한다(액션 서버, FollowPath 클라이언트, TF, 토픽) |
+| `pode_fsm/follow_watch.py` | FollowPath 명령 유실(H1 · H2) 감지. 수락 · 첫 피드백 · 결과 시각만 본다 |
 | `pode_fsm/nav_goal_ros.py` | NavigateToPose 액션 클라이언트(보내기, feedback, 취소, 잃은 결과) |
 | `pode_fsm/geometry.py` | 레인 폴리라인을 0.05 m 간격 경로로 펼치기, 위치 투영, 남은 선 |
 | `pode_fsm/costmap.py` | local costmap에서 경로 앞 물체 찾기 |
@@ -44,6 +45,7 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보�
 | Nav2 성공 | 목표에서 0.15 m 안일 때만 성공. 멀면 남은 경로를 다시 보낸다(3번까지) | R4, 전달사항 6.1 goal_done |
 | 경로 끝 0.15 m 안 | 0.5 s마다 남은 경로를 다시 보낸다 | R13 |
 | Nav2 실패, 앞에 물체 없음 | `NAV_ABORTED` | R8 |
+| FollowPath 명령 유실(2026-12-03) | 수락된 FollowPath가 `follow_lost_detect_s`(1.0 s) 동안 피드백도 결과도 없으면 H2, 로봇이 FollowPath를 취소한 뒤 0.5 s 안에 다음 FollowPath가 피드백 없이 ABORTED면 H1. WARN `FOLLOW_LOST_H1 seq=<n>`·`FOLLOW_LOST_H2 seq=<n>`와 `RobotState.detail` `NAV_CMD_LOST H1 seq=<n>`·`NAV_CMD_LOST H2 seq=<n>`(3 s)로 기록만 한다. `follow_watch_s`(기본 0 = 끔)를 켜면 H2인 지금 goal을 취소 없이 같은 남은 경로로 다시 보내고, 한 목표에 `follow_resend_max`(2)번을 넘으면 실패한 FollowPath와 같은 길로 간다 | `docs/followpath_cancel_race_criteria_2026-12-03.md` 1절 |
 | FollowPath 거절 | 남은 FollowPath를 모두 취소해 세우고 `NAV_ABORTED`. 교체 때 앞 것을 취소하지 않으므로 앞 것이 아직 달릴 수 있다 | 안내 2.1 |
 | 이동 중 1 s 서 있고 경로 앞 0.5 m 안에 물체 | `BLOCKED`. Nav2가 물체 때문에 멈춰도 바로 끝내지 않고, 물체가 1 s 안 보이면 끄고 남은 경로를 다시 보낸다. 막힌 채 `block_timeout_s`(90 s, 제안)가 지나면 `TIMEOUT`(Nav2가 goal을 쥐고 있으면 세운다). 관제가 막힘 10 s(`blocked_mark_s`)에 goal을 먼저 취소하므로 관제가 취소하지 못했을 때의 마지막 안전장치다. 취소된 뒤에도 물체가 있으면 `BLOCKED` | 계약 4절, R9 |
 | 목표 실행 중 heartbeat·목표 수락이 1.5 s 없음 | 끊긴 지 1.5 s에 FollowPath를 취소해 정지 명령을 내고(제동 거리는 별도) `HEARTBEAT_LOST`로 끝낸다. 벽시계로 잰다 | R10, 계약 3절 5번 |
