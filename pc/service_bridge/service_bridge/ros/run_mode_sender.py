@@ -1,0 +1,144 @@
+# ---- 작업 모드 보내기: DB의 run_state 값을 central에 SetRunMode로 맞춤 (로드맵 #9, 설계 (가-2)) ----
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+from typing import Any
+
+from fleet_interfaces.srv import SetRunMode
+from psycopg_pool import ConnectionPool
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.node import Node
+
+from service_bridge.core.central_watch import CentralWatch
+from service_bridge.core.run_mode import RunModeSync, read_run_mode
+
+log = logging.getLogger("service_bridge.run_mode_sender")
+
+TICK_SEC = 1.0           # DB를 읽는 주기
+FAST_SEC = 0.1           # 응답 시간 초과 · 다시 보낼 때를 놓치지 않는 주기. DB는 읽지 않는다
+REPLY_TIMEOUT_SEC = 2.0  # IR-40: 응답 한도
+DB_TIMEOUT_SEC = 0.2     # 풀에서 연결을 기다리는 한도
+
+
+class RunModeSender:
+    """상태는 한 콜백 그룹 안(_tick · _fast)에서만 바꾼다. done 콜백과 wake()는 가드 조건만 울린다."""
+
+    def __init__(self, node: Node, pool: ConnectionPool, contract, watch: CentralWatch,
+                 on_run_mode: Callable[[str, bool], None] | None = None):
+        self._node = node
+        self._pool = pool
+        self._contract = contract
+        self._watch = watch
+        self._on_run_mode = on_run_mode
+        self._group = MutuallyExclusiveCallbackGroup()
+        self._sync = RunModeSync()
+        self._client = None
+        self._guard = None
+        self._timer = None
+        self._fast_timer = None
+        self._want: str | None = None      # 마지막으로 읽은 DB 값 (읽기 실패 때 이 값을 쓴다)
+        self._future: Any = None
+        self._sent: tuple[str, str] | None = None
+        self._sent_at = 0.0
+        self._logged: tuple[str, str] | None = None   # "보냄" 로그를 낸 마지막 목표
+        self._notified: tuple[str, bool] | None = None
+
+    def start(self) -> None:
+        self._client = self._node.create_client(
+            SetRunMode, self._contract.name("set_run_mode"), callback_group=self._group)
+        self._guard = self._node.create_guard_condition(self._tick, callback_group=self._group)
+        self._timer = self._node.create_timer(TICK_SEC, self._tick, callback_group=self._group)
+        self._fast_timer = self._node.create_timer(FAST_SEC, self._fast, callback_group=self._group)
+        self._guard.trigger()
+
+    def wake(self) -> None:
+        """어느 스레드에서 불러도 됨."""
+        if self._guard is not None:
+            self._guard.trigger()
+
+    # ---- 1 s 확인: DB를 읽고 보낼지 정한다 ----
+    def _tick(self) -> None:
+        try:
+            self._collect()
+            try:
+                with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                    self._want = read_run_mode(conn)
+            except Exception as e:  # 지난 값을 그대로 쓴다. 한 번도 못 읽었으면 보내지 않는다
+                self._node.get_logger().warning(f"작업 모드 읽기 실패: {e!r}",
+                                                throttle_duration_sec=5.0)
+            self._send()
+            self._notify()
+        except Exception as e:
+            self._node.get_logger().warning(f"작업 모드 보내기 확인 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+
+    # ---- 0.1 s 확인: DB 없이 답 · 시간 초과 · 다시 보낼 때 ----
+    def _fast(self) -> None:
+        try:
+            self._collect()
+            self._send()
+            self._notify()
+        except Exception as e:
+            self._node.get_logger().warning(f"작업 모드 빠른 확인 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+
+    def _collect(self) -> None:
+        if self._future is None:
+            return
+        now = time.monotonic()
+        if self._future.done():
+            future, sent = self._future, self._sent
+            self._future = None
+            try:
+                resp = future.result()
+                accepted, reason = bool(resp.accepted), resp.reason
+            except Exception as e:
+                self._node.get_logger().warning(f"작업 모드 응답 처리 실패: {e!r}",
+                                                throttle_duration_sec=5.0)
+                accepted, reason = None, ""
+            self._answer(now, sent, accepted, reason)
+        elif now - self._sent_at > REPLY_TIMEOUT_SEC:
+            self._client.remove_pending_request(self._future)
+            sent = self._sent
+            self._future = None
+            self._answer(now, sent, None, "")
+
+    def _answer(self, now: float, sent: tuple[str, str], accepted: bool | None,
+                reason: str) -> None:
+        out = self._sync.on_answer(now, sent, accepted)
+        if out == "slow":
+            log.warning("central이 작업 모드에 답하지 않음 5번: 10초마다 다시 보냄")
+        elif out == "rejected_first":
+            log.error("central이 작업 모드를 거절: mode=%s reason=%s", sent[1], reason)
+
+    def _send(self) -> None:
+        if self._future is not None or self._want is None:
+            return
+        if not self._client.service_is_ready():
+            return  # 보내지도 세지도 않는다
+        now = time.monotonic()
+        boot_id = self._watch.current_boot_id()
+        target = self._sync.next_send(now, boot_id, self._watch.view(now), self._want)
+        if target is None:
+            return
+        self._sent, self._sent_at = target, now
+        self._future = self._client.call_async(SetRunMode.Request(mode=target[1]))
+        self._future.add_done_callback(lambda _f: self._guard.trigger())
+        if target != self._logged:
+            self._logged = target
+            log.info("작업 모드 보냄 boot_id=%s mode=%s", target[0], target[1])
+
+    def _notify(self) -> None:
+        if self._want is None:
+            return
+        state = (self._want, self._sync.is_applied(self._watch.current_boot_id(), self._want))
+        if state == self._notified:
+            return
+        self._notified = state
+        if self._on_run_mode is not None:
+            try:
+                self._on_run_mode(*state)
+            except Exception as e:
+                log.error("on_run_mode 예외: %r", e)

@@ -25,6 +25,7 @@ from service_bridge.core.reports import apply_report
 from service_bridge.ros import convert
 from service_bridge.ros.command_sender import CommandSender
 from service_bridge.ros.dispatcher import Dispatcher
+from service_bridge.ros.run_mode_sender import RunModeSender
 
 MODES = (SystemMode.MODE_NORMAL, SystemMode.MODE_TEST)
 REQUEST_BUDGET_SEC = 2.5   # 요청 마감 = 받은 시각 + 2.5초 (fleet 호출 한도 3초보다 짧게)
@@ -40,13 +41,17 @@ class BridgeNode(Node):
     def __init__(self, pool: ConnectionPool,
                  on_robots: Callable[[list[dict]], None] | None = None,
                  on_central: Callable[[str], None] | None = None,
+                 on_run_mode: Callable[[str, bool], None] | None = None,
                  command_window_s: float = SEND_WINDOW_SEC, **kwargs):
         """on_central: 보이는 central 상태(CONNECTING · SYNCING · RUNNING · LOST)가 바뀔 때 부름.
+        on_run_mode: (DB 작업 모드, central 반영 여부)가 바뀔 때 부름.
         command_window_s: 관리 명령을 보내 보는 창(초). 시험이 줄여 쓴다."""
         super().__init__("service_bridge", **kwargs)
         self._pool = pool
         self._on_robots = on_robots
         self._on_central = on_central
+        self._on_run_mode = on_run_mode
+        self._run_mode_sender: RunModeSender | None = None
         self._central = CentralWatch()
         self._central_view = VIEW_LOST  # 마지막으로 알린 값 (_central_group 안에서만 바꿈)
         self._dispatcher: Dispatcher | None = None
@@ -139,10 +144,14 @@ class BridgeNode(Node):
         self._command_sender = CommandSender(
             self, self._pool, self._contract, self._command_window_s)
         self._command_sender.start()
+        # 7. 작업 모드 보내기: DB의 run_state를 central에 맞춘다
+        self._run_mode_sender = RunModeSender(
+            self, self._pool, self._contract, self._central, self._on_run_mode)
+        self._run_mode_sender.start()
         self._probe_timer.cancel()
         self.destroy_timer(self._probe_timer)
         self._probe_timer = None
-        self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · list_board_trips 서버 열림, 운반 건 넘기기 · 관리 명령 보내기 시작")
+        self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · list_board_trips 서버 열림, 운반 건 넘기기 · 관리 명령 보내기 · 작업 모드 보내기 시작")
 
     @property
     def mode(self) -> str:
@@ -157,6 +166,11 @@ class BridgeNode(Node):
         """웹 스레드에서 불러도 됨. 아직 켜지는 중이면 start()가 첫 확인에서 읽는다."""
         if self._command_sender is not None:
             self._command_sender.wake()
+
+    def wake_run_mode(self) -> None:
+        """웹 스레드에서 불러도 됨. 아직 켜지는 중이면 start()가 첫 확인에서 읽는다."""
+        if self._run_mode_sender is not None:
+            self._run_mode_sender.wake()
 
     def _on_robots_msg(self, msg: RobotStatusArray) -> None:
         if self._on_robots is None:

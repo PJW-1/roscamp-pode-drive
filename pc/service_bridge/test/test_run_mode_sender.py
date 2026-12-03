@@ -1,0 +1,152 @@
+"""작업 모드 보내기: DB run_state를 central의 SetRunMode에 맞춤 (로드맵 #9, 도메인 66)."""
+import logging
+import threading
+import time
+import uuid
+
+import pytest
+
+rclpy = pytest.importorskip("rclpy")
+pytest.importorskip("fleet_interfaces")
+
+from fleet_core.common.contract import to_ros_qos  # noqa: E402
+from fleet_interfaces.msg import CentralState  # noqa: E402
+from fleet_interfaces.srv import SetRunMode  # noqa: E402
+from rclpy.executors import MultiThreadedExecutor  # noqa: E402
+from service_bridge.core import run_mode as run_mode_mod  # noqa: E402
+from service_bridge.core.central_watch import CentralWatch  # noqa: E402
+from service_bridge.core.run_mode import set_run_mode  # noqa: E402
+from service_bridge.ros.run_mode_sender import RunModeSender  # noqa: E402
+from service_bridge.tools.common import load_default_contract  # noqa: E402
+
+DOMAIN = 66
+
+
+class Env:
+    def __init__(self, pool, answer=(True, "")):
+        self.contract = load_default_contract()
+        self.requests: list[str] = []
+        self.calls: list[tuple[str, bool]] = []
+        self.answer = answer
+        self.serve_enabled = True
+        self.watch = CentralWatch()
+        self.peer = rclpy.create_node("run_mode_test_peer")
+        self.peer.create_service(SetRunMode, self.contract.name("set_run_mode"), self._on_set)
+        self.pub = self.peer.create_publisher(
+            CentralState, self.contract.name("central_state"),
+            to_ros_qos(self.contract.qos("central_state")))
+        self.node = rclpy.create_node("run_mode_test_bridge")
+        self.sender = RunModeSender(self.node, pool, self.contract, self.watch,
+                                    lambda w, a: self.calls.append((w, a)))
+        self.sender.start()
+        self.ex = MultiThreadedExecutor(num_threads=3)
+        self.ex.add_node(self.peer)
+        self.ex.add_node(self.node)
+        self.thread = threading.Thread(target=self.ex.spin, daemon=True)
+        self.thread.start()
+
+    def _on_set(self, request, response):
+        self.requests.append(request.mode)
+        response.accepted, response.reason = self.answer
+        return response
+
+    def publish(self, boot_id, seconds):
+        """central 상태를 0.2 s마다 내고 CentralWatch에도 넣는다(브리지 노드가 하는 일)."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.pub.publish(CentralState(boot_id=boot_id, state="SYNCING"))
+            self.watch.on_state(boot_id, "SYNCING", time.monotonic())
+            time.sleep(0.2)
+
+    def wait(self, cond, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not cond():
+            time.sleep(0.05)
+        return cond()
+
+    def close(self):
+        self.ex.shutdown(timeout_sec=2.0)
+        self.thread.join(timeout=3)
+        self.peer.destroy_node()
+        self.node.destroy_node()
+
+
+@pytest.fixture
+def make_env(pool):
+    rclpy.init(domain_id=DOMAIN)
+    made = []
+
+    def make(**kw):
+        env = Env(pool, **kw)
+        made.append(env)
+        return env
+
+    try:
+        yield make
+    finally:
+        for e in made:
+            e.close()
+        rclpy.shutdown()
+
+
+def test_sends_once_per_new_boot_id(make_env, seeded):
+    env = make_env()
+    env.publish("b1", 3.0)
+    assert env.requests == ["RUN"]
+    env.publish("b1", 3.0)
+    assert env.requests == ["RUN"]
+    env.publish("b2", 3.0)
+    assert env.requests == ["RUN", "RUN"]
+
+
+def test_db_change_and_wake_send_again(make_env, seeded, conn):
+    env = make_env()
+    env.publish("b1", 2.0)
+    assert env.requests == ["RUN"]
+    set_run_mode(conn, "PAUSE", seeded["account_id"], str(uuid.uuid4()))
+    env.sender.wake()
+    assert env.wait(lambda: env.requests == ["RUN", "PAUSE"], 1.5)
+
+
+def test_lost_sends_nothing(make_env, seeded):
+    env = make_env()
+    time.sleep(3.0)
+    assert env.requests == []
+
+
+def test_callback_values(make_env, seeded):
+    env = make_env()
+    env.publish("b1", 3.0)
+    assert env.calls == [("RUN", False), ("RUN", True)]
+
+
+def test_rejected_answer_keeps_applied_false(make_env, seeded, caplog, log_of):
+    with log_of("service_bridge.run_mode_sender", logging.INFO):
+        env = make_env(answer=(False, "INVALID_REQUEST"))
+        env.publish("b1", 3.0)
+    assert env.requests == ["RUN"]
+    assert env.calls == [("RUN", False)]
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "mode=RUN reason=INVALID_REQUEST" in errors[0].getMessage()
+
+
+def test_db_read_failure_keeps_last_want(make_env, seeded, monkeypatch):
+    env = make_env()
+    env.publish("b1", 2.0)
+    assert env.requests == ["RUN"]
+
+    def boom(_conn):
+        raise RuntimeError("DB 끊김")
+    monkeypatch.setattr("service_bridge.ros.run_mode_sender.read_run_mode", boom)
+    env.publish("b2", 3.0)
+    assert env.requests == ["RUN", "RUN"]
+
+
+def test_never_read_sends_nothing(make_env, seeded, monkeypatch):
+    def boom(_conn):
+        raise RuntimeError("DB 끊김")
+    monkeypatch.setattr("service_bridge.ros.run_mode_sender.read_run_mode", boom)
+    env = make_env()
+    env.publish("b1", 3.0)
+    assert env.requests == []

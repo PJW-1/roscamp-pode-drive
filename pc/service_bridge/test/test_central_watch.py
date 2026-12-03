@@ -99,3 +99,12 @@ def test_unknown_state_is_lost(state):
     w = CentralWatch()
     w.on_state(A, state, 0.0)
     assert w.view(0.0) == "LOST"
+
+
+def test_current_boot_id_is_the_last_seen():
+    w = CentralWatch()
+    assert w.current_boot_id() is None
+    w.on_state("b1", "SYNCING", 0.0)
+    assert w.current_boot_id() == "b1"
+    w.on_state("b2", "SYNCING", 1.0)
+    assert w.current_boot_id() == "b2"

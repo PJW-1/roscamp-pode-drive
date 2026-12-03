@@ -35,6 +35,11 @@ class CentralWatch:
             self._boot_id, self._state, self._at = boot_id, state, now
         return old if old is not None and old != boot_id else None
 
+    def current_boot_id(self) -> str | None:
+        """마지막으로 받은 boot_id (아직 없으면 None)."""
+        with self._lock:
+            return self._boot_id
+
     def view(self, now: float) -> str:
         with self._lock:
             state, at = self._state, self._at
