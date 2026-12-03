@@ -1,0 +1,45 @@
+{"t": 0.0, "ev": "start", "run": "g5_3", "plan": ["run g5_3: group G5, scene none, clean_edge_every 1, cleaner_static_watch true, clean_static_obstacle True, fleet False", "end 3 s after pode3 CLEAN_LAPS_END, or at sim 900 s"]}
+{"t": 9.172, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+{"t": 9.224, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+{"t": 11.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+{"t": 16.604, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+{"t": 16.604, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+{"t": 24.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+{"t": 24.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+{"t": 31.604, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 2 (3/14)"}
+{"t": 31.608, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']"}
+{"t": 39.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 3 (4/14)"}
+{"t": 39.304, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 46.404, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 4 (5/14)"}
+{"t": 46.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds ['O_IN']"}
+{"t": 51.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 5 (6/14)"}
+{"t": 51.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 6 to clean_line_6, holds ['M_E']"}
+{"t": 56.4, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 6 (7/14)"}
+{"t": 56.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E']"}
+{"t": 64.204, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 64.208, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 69.028, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 69.032, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 86.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (10/14)"}
+{"t": 86.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']"}
+{"t": 91.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (11/14)"}
+{"t": 91.108, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 98.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (12/14)"}
+{"t": 98.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 104.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (13/14)"}
+{"t": 104.308, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 112.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (14/14)"}
+{"t": 112.908, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 131.904, "ev": "event", "code": "CLEAN_EDGE_LEG_DONE", "source": "pode3", "detail": "edge 0 (1/4)"}
+{"t": 131.908, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']"}
+{"t": 141.212, "ev": "event", "code": "CLEAN_EDGE_LEG_DONE", "source": "pode3", "detail": "edge 1 (2/4)"}
+{"t": 141.216, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "edge 2 to clean_edge_2, holds ['Q1', 'Q2']"}
+{"t": 150.448, "ev": "event", "code": "CLEAN_EDGE_LEG_DONE", "source": "pode3", "detail": "edge 2 (3/4)"}
+{"t": 150.448, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"}
+{"t": 177.3, "ev": "event", "code": "CLEAN_EDGE_LEG_DONE", "source": "pode3", "detail": "edge 3 (4/4)"}
+{"t": 177.3, "ev": "event", "code": "CLEAN_EDGE_DONE", "source": "pode3", "detail": "lap 1: 4/4 edge legs, skipped []"}
+{"t": 177.304, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['P-1', 'E-1']"}
+{"t": 182.7, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 185.9, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 176.7 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4"}
+{"t": 185.9, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+{"t": 188.9, "ev": "end", "why": "laps_end", "shipped": 0}

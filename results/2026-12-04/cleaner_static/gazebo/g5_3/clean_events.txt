@@ -1,0 +1,43 @@
+CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+CLEAN_LINE_DONE line 0 (1/14)
+CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+CLEAN_LINE_DONE line 1 (2/14)
+CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+CLEAN_LINE_DONE line 2 (3/14)
+CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+CLEAN_LINE_DONE line 3 (4/14)
+CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+CLEAN_LINE_DONE line 4 (5/14)
+CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+CLEAN_LINE_DONE line 5 (6/14)
+CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+CLEAN_LINE_DONE line 6 (7/14)
+CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+CLEAN_LINE_DONE line 7 (8/14)
+CLEAN_SENT line 8 to clean_line_8, holds []
+CLEAN_LINE_DONE line 8 (9/14)
+CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+CLEAN_LINE_DONE line 9 (10/14)
+CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+CLEAN_LINE_DONE line 10 (11/14)
+CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+CLEAN_LINE_DONE line 11 (12/14)
+CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+CLEAN_LINE_DONE line 12 (13/14)
+CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+CLEAN_LINE_DONE line 13 (14/14)
+CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+CLEAN_EDGE_LEG_DONE edge 1 (2/4)
+CLEAN_SENT edge 2 to clean_edge_2, holds ['Q1', 'Q2']
+CLEAN_EDGE_LEG_DONE edge 2 (3/4)
+CLEAN_SENT edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']
+CLEAN_EDGE_LEG_DONE edge 3 (4/4)
+CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []
+CLEAN_SENT back to E-1, holds ['P-1', 'E-1']
+CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+CLEAN_LAP_DONE lap 1 in 176.7 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4
+CLEAN_LAPS_END 1 laps done, stays at P-1

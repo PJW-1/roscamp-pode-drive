@@ -1,7 +1,13 @@
 # TT-75 청소 로봇 정적 장애물: 헤드리스 회귀와 Gazebo 판 준비 (2026-12-04)
 
 설계 `docs/design_cleaner_static_obstacle_2026-12-03.md`, 판정 기준 `docs/cleaner_static_obstacle_criteria_2026-12-03.md`.
-Gazebo 판은 아직 돌리지 않았다. 이 폴더의 결과는 머리 없는 세계(가짜 로봇)의 결과다.
+1~3절은 머리 없는 세계(가짜 로봇)의 결과, 4절은 Gazebo G5 결과다.
+
+## 0. 요약 (12-04 새벽)
+
+- **Gazebo G5(상자 없음, 가장자리 켬) 3판 모두 불합격 → 기준 4절 5번대로 다음 단계(G1~G4, G7, G8, G6) 판은 돌리지 않았다.** 장애물 감지는 세 판 모두 거짓 감지 0 · 막힘 보고 0 · 접촉 0이었다. 실패는 끼임 판정에서 났다: 끼임 의심이 판마다 1~2번 거짓으로 섰고, g5_1에서는 의심 중에 끝난 가장자리 다리 성공이 `NO_PROGRESS`로 바뀌어 로봇이 운영자를 기다리며 섰다.
+- 내일(12-04) 실물 상자 판에는 **지금 브랜치 그대로는 올리지 않는 것을 제안한다.** 끼임 판정을 끈 "감지만" 구성(FollowWall `static_watch.progress: false`)이 G5에서 거짓 감지 0이었으므로 후보가 될 수 있지만, 실물 `STATIC_WATCH=1`과 시뮬 launch에는 그 구성을 고르는 길이 아직 없고(코드 필요), 상자 판(G1~G4)은 Gazebo에서 돌지 않았다.
+- 구현 검토는 Codex와 세 회차를 돌았고, 남은 결함은 설계 9.2절(사용자 결정)에 있다.
 
 ## 1. H1 끔 = main
 
@@ -33,3 +39,18 @@ bash /mnt/c/Users/pjw/ros2camp/wt/n4-static/results/2026-12-04/cleaner_static/sc
 # 판정만 다시(같은 결과를 run_boards.sh가 끝에 남긴다)
 python3 /mnt/c/Users/pjw/ros2camp/wt/n4-static/results/2026-12-04/cleaner_static/scripts/analyze.py $(ls -d ~/gz_runs/n4_static/*_[0-9]) --json ~/gz_runs/n4_static/analysis.jsonl
 ```
+
+## 4. Gazebo G5 결과 (12-04 01:49~02:14, 집 PC, 도메인 72)
+
+- 빌드: 로봇 · 관제 코드는 `0bfdf343`과 같다(`~/gg_build/n4_static`, 그 뒤 `1587db63`은 판 스크립트에 d3d12 렌더와 무거운 실행 잠금만 더함). 판 원자료의 코드 기록 파일은 WSL git이 Windows 작업 폴더를 읽지 못해 "code unknown"으로 남았다.
+- 실시간 비: 세 판 모두 1.00(버린 판 없음). 판 원자료(bag 포함)는 WSL `~/gz_runs/n4_static/g5_*`, 작은 기록은 `gazebo/`(판정 `analysis_g5.jsonl`, 실시간 비 `rtf_runs.txt`, 판마다 `clean_events.txt` · `board_mover.jsonl` · `run_meta.txt` · `fleet_check.json`).
+
+| 판 | 끝 | 거짓 감지 | 막힘 보고 | 끼임 의심 | `CLEAN_NO_PROGRESS` | 가장자리 다리 | 줄 | 접촉 | 판정(못 채운 항목) |
+|---|---|---|---|---|---|---|---|---|---|
+| g5_1 | 시뮬 900 s 상한 | 0 | 0 | 2 | 1(edge 0, (0.72, 0.10)) | 0/4 | 14/14 | 0 | 불합격(진행 없음 0, 끼임 의심 0, 가장자리 4/4) |
+| g5_2 | `CLEAN_LAPS_END` 224 s | 0 | 0 | 2 | 0 | 4/4 | 14/14 | 0 | 불합격(끼임 의심 0) |
+| g5_3 | `CLEAN_LAPS_END` 186 s | 0 | 0 | 1 | 0 | 4/4 | 14/14 | 0 | 불합격(끼임 의심 0) |
+
+- [확정] g5_1의 `CLEAN_NO_PROGRESS`는 static_watch의 진행 없음 신호(0번)가 아니라, 끼임 의심 중이나 그 뒤 1.0 s 안에 온 FollowPath 성공을 `NO_PROGRESS`로 바꾸는 규칙(설계 3.3절, 성공 미룸)에서 나왔다.
+- [추측] 곧은 벽을 1~3 cm로 나란히 따라가면 앞으로 가도 가까운 scan이 거의 바뀌지 않아, "odom 이동 대비 scan 변화"로 진행을 보는 판정이 가장자리 다리에서 거짓 의심을 낸다. 12-03 R2 끼임도 가장자리 다리에서 났으므로, 끼임 판정은 다른 신호(먼 벽 · 진열대까지 쓰는 scan 맞춤 등)로 다시 정해야 한다(사용자 결정).
+- g1_1은 기준 4절 5번(앞 단계 실패면 다음 판을 돌리지 않음)에 따라 뜨자마자 내렸다(원자료 `~/gz_runs/n4_static/_g1_1_aborted_stage_stop`, 결과에 쓰지 않음).

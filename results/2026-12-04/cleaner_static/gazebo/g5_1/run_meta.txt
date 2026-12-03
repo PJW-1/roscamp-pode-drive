@@ -1,0 +1,2 @@
+[g5_1] start 2026-12-04T01:49:38+09:00 scene=none edge_every=1 static_watch=true manager=true fleet=false domain=72
+[g5_1] end after 911s 2026-12-04T02:04:49+09:00 mover={"t": 900.0, "ev": "end", "why": "limit", "shipped": 0}
