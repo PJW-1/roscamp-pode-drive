@@ -12,7 +12,7 @@ os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
 from central.central_node import CentralNode  # noqa: E402
 from builtin_interfaces.msg import Time  # noqa: E402
 from fleet_interfaces.msg import CentralState, OpenTrip, OrderBoard, OrderItem, SystemMode  # noqa: E402
-from fleet_interfaces.srv import ListOpenTrips, ReportOrder, SubmitTrip  # noqa: E402
+from fleet_interfaces.srv import ListOpenTrips, ReportOrder, SetRunMode, SubmitTrip  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
 
@@ -21,13 +21,19 @@ LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
 
 
 # ---- 시험용 가짜 브리지: board_trips_stub과 같은 방식(목록 서비스 + /system/mode LATCHED 한 번) ----
-def make_stub(trips=(), name="central_test_stub"):
-    """trips: (trip_id, {kind: count}, submitted_at.sec, status)."""
+def make_stub(trips=(), name="central_test_stub", run_mode="RUN"):
+    """trips: (trip_id, {kind: count}, submitted_at.sec, status).
+
+    run_mode가 있으면 0.2초마다 SetRunMode를 accepted=True를 받을 때까지 부른다(진짜 브리지 흉내).
+    None이면 모드를 보내지 않는다. 목록 콜백 횟수는 stub.list_calls."""
     stub = rclpy.create_node(name)
     stub.create_publisher(SystemMode, "/system/mode", LATCHED).publish(
         SystemMode(mode=SystemMode.MODE_TEST))
 
+    stub.list_calls = 0
+
     def on_list(request, response):
+        stub.list_calls += 1
         response.accepted = True
         response.trips = [
             OpenTrip(trip_id=tid, status=status, submitted_at=Time(sec=sec),
@@ -36,6 +42,22 @@ def make_stub(trips=(), name="central_test_stub"):
         return response
 
     stub.create_service(ListOpenTrips, "/bridge/list_board_trips", on_list)
+    if run_mode is not None:
+        client = stub.create_client(SetRunMode, "/central/set_run_mode")
+        state = {"future": None, "done": False}
+
+        def push_mode():
+            if state["done"] or not client.service_is_ready():
+                return
+            future = state["future"]
+            if future is not None and not future.done():
+                return
+            if future is not None and future.result().accepted:
+                state["done"] = True
+                return
+            state["future"] = client.call_async(SetRunMode.Request(mode=run_mode))
+
+        stub.create_timer(0.2, push_mode)
     return stub
 
 
@@ -66,7 +88,7 @@ def test_the_node_opens_latched_board_and_both_services():
         pubs = {p.topic_name: p for p in node.publishers}
         assert pubs["/central/orders"].qos_profile.durability == DurabilityPolicy.TRANSIENT_LOCAL
         services = {name for name, _ in node.get_service_names_and_types()}
-        assert {"/central/submit_trip", "/central/report_order"} <= services
+        assert {"/central/submit_trip", "/central/report_order", "/central/set_run_mode"} <= services
         node.destroy_node()
     finally:
         rclpy.shutdown()
@@ -321,6 +343,119 @@ def test_runs_after_list_and_publishes_listed_board():
         request.items = [OrderItem(kind="C", count=3)]
         assert _call(ex, submit, request).accepted is True
         assert [e.trip_id for e in node._board.entries()] == ["t2", "t1"]
+        for n in (node, stub, peer):
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+# ---- 작업 모드 (로드맵 #9) ----
+def test_starts_paused():
+    rclpy.init(domain_id=63)
+    try:
+        node = CentralNode()
+        assert node._run_mode == "PAUSE"
+        node.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+class _Log:
+    def __init__(self):
+        self.infos, self.warns = [], []
+
+    def info(self, msg):
+        self.infos.append(msg)
+
+    def warn(self, msg):
+        self.warns.append(msg)
+
+
+def test_board_carries_run_mode_and_changes_at_once():
+    rclpy.init(domain_id=63)
+    try:
+        node, stub, peer, ex = start_running()
+        boards = []
+        peer.create_subscription(OrderBoard, "/central/orders", boards.append, LATCHED)
+        client = peer.create_client(SetRunMode, "/central/set_run_mode")
+        assert client.wait_for_service(timeout_sec=5)
+        _spin(ex, 0.3)
+        assert boards[-1].run_mode == "RUN"
+        answer = _call(ex, client, SetRunMode.Request(mode="PAUSE"))
+        assert (answer.accepted, answer.reason) == (True, "")
+        deadline = time.monotonic() + 0.5
+        while boards[-1].run_mode != "PAUSE" and time.monotonic() < deadline:
+            ex.spin_once(timeout_sec=0.05)
+        assert boards[-1].run_mode == "PAUSE"
+        assert _call(ex, client, SetRunMode.Request(mode="PAUSE")).accepted is True
+        for n in (node, stub, peer):
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_invalid_modes_are_rejected_and_kept():
+    rclpy.init(domain_id=63)
+    try:
+        node, stub, peer, ex = start_running()
+        log = _Log()
+        node.get_logger = lambda: log
+        client = peer.create_client(SetRunMode, "/central/set_run_mode")
+        assert client.wait_for_service(timeout_sec=5)
+        for bad in ("STOP", "", "run", "HALT"):
+            answer = _call(ex, client, SetRunMode.Request(mode=bad))
+            assert (answer.accepted, answer.reason) == (False, "INVALID_REQUEST")
+            assert node._run_mode == "RUN"
+        assert len(log.warns) == 4
+        for n in (node, stub, peer):
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_set_run_mode_is_answered_before_running():
+    rclpy.init(domain_id=64)
+    try:
+        node = CentralNode()
+        peer = rclpy.create_node("central_test_peer")
+        ex = SingleThreadedExecutor()
+        ex.add_node(node)
+        ex.add_node(peer)
+        client = peer.create_client(SetRunMode, "/central/set_run_mode")
+        assert client.wait_for_service(timeout_sec=5)
+        answer = _call(ex, client, SetRunMode.Request(mode="PAUSE"))
+        assert answer.accepted is True
+        assert node._life.state == "CONNECTING"
+        node.destroy_node()
+        peer.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_list_only_stays_syncing_until_run_mode():
+    rclpy.init(domain_id=65)
+    try:
+        node = CentralNode()
+        log = _Log()
+        node.get_logger = lambda: log
+        stub = make_stub([("t1", {"A": 1}, 10, "RECEIVED")], run_mode=None)
+        peer = rclpy.create_node("central_test_peer")
+        ex = SingleThreadedExecutor()
+        for n in (node, stub, peer):
+            ex.add_node(n)
+        boards = []
+        peer.create_subscription(OrderBoard, "/central/orders", boards.append, LATCHED)
+        _spin(ex, 3.0)
+        assert node._life.state == "SYNCING"
+        assert boards == []
+        assert any("작업 모드 기다리는 중" in m for m in log.infos)
+        assert stub.list_calls == 1
+        client = peer.create_client(SetRunMode, "/central/set_run_mode")
+        assert client.wait_for_service(timeout_sec=5)
+        assert _call(ex, client, SetRunMode.Request(mode="RUN")).accepted is True
+        _spin(ex, 1.5)
+        assert node._life.state == "RUNNING"
+        assert boards and {b.run_mode for b in boards} == {"RUN"}
         for n in (node, stub, peer):
             n.destroy_node()
     finally:

@@ -23,6 +23,7 @@ def test_starts_connecting_and_needs_both_conditions():
 def test_list_loads_in_order_and_runs():
     board, life = _new()
     life.ready_to_sync(True, True)
+    life.on_run_mode()
     assert life.on_list(True, [("t2", {"A": 1}, T1, "RECEIVED"),
                                ("t1", {"B": 2}, T2, "RECEIVED")]) is True
     assert [(e.trip_id, e.items, e.created_at) for e in board.entries()] == [
@@ -40,6 +41,7 @@ def test_held_status_is_marked():
 def test_empty_list_runs_with_empty_board():
     board, life = _new()
     life.ready_to_sync(True, True)
+    life.on_run_mode()
     assert life.on_list(True, []) is True
     assert life.state == RUNNING and board.entries() == []
 
@@ -81,5 +83,30 @@ def test_not_running_does_not_accept_work():
     assert life.accepts_work() is False
     life.ready_to_sync(True, True)
     assert life.accepts_work() is False
+    life.on_run_mode()
     life.on_list(True, [])
     assert life.accepts_work() is True
+
+
+def test_list_without_run_mode_stays_syncing():
+    board, life = _new()
+    life.ready_to_sync(True, True)
+    assert life.on_list(True, [("t1", {"A": 1}, T1, "RECEIVED")]) is True
+    assert life.state == SYNCING and life.waiting_for_mode is True
+    assert [e.trip_id for e in board.entries()] == ["t1"] and life.accepts_work() is False
+    assert life.on_run_mode() is True and life.state == RUNNING
+    assert life.on_run_mode() is False
+
+
+def test_run_mode_before_list_runs_on_list():
+    _, life = _new()
+    assert life.on_run_mode() is False and life.state == CONNECTING
+    life.ready_to_sync(True, True)
+    assert life.on_list(True, []) is True and life.state == RUNNING
+
+
+def test_rejected_list_then_retry_keeps_the_mode():
+    _, life = _new()
+    life.ready_to_sync(True, True); life.on_run_mode()
+    assert life.on_list(False, []) is False and life.state == SYNCING
+    assert life.on_list(True, []) is True and life.state == RUNNING
