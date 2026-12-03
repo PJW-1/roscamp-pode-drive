@@ -1,0 +1,44 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-12-04-52-109821-ane-GP75-Leopard-10SEK-1000025
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [1000030]
+[INFO] [fake_pode_node-2]: process started with pid [1000031]
+[fleet_manager_node-1] [INFO] [1796267095.083281728] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-1] [INFO] [1796267095.084164089] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [WARN] [1796267095.968806364] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1796267095.969422075] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [INFO] [1796267110.268604434] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1796267111.674916001] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1796267115.571582723] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-1] [INFO] [1796267115.572161048] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1796267125.269936627] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2']
+[fleet_manager_node-1] [INFO] [1796267126.470032346] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-1] [INFO] [1796267126.470684301] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'E-1']
+[fleet_manager_node-1] [INFO] [1796267131.176043951] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-1] [INFO] [1796267131.176829851] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796267136.269910573] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-1] [INFO] [1796267136.270665318] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796267140.772662913] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-1] [INFO] [1796267140.776088371] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1796267145.975565324] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-1] [INFO] [1796267145.978937301] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796267150.270796126] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-1] [INFO] [1796267150.271498868] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796267155.377845083] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-1] [INFO] [1796267155.380827619] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_manager_node-1] [INFO] [1796267159.688938353] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-1] [INFO] [1796267159.689633805] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796267171.869053971] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-1] [INFO] [1796267171.869594837] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796267174.070259262] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-1] [INFO] [1796267174.070826330] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796267181.068783451] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-1] [INFO] [1796267181.069486353] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1796267186.176401854] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-1] [INFO] [1796267186.177027603] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1796267192.195766254] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-1] [INFO] [1796267192.197002974] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']
+[fleet_manager_node-1] [INFO] [1796267204.573658531] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1796267207.469751972] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 112.4 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.965 of the clean grid, at P-1
+[fleet_manager_node-1] [INFO] [1796267207.470086139] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[INFO] [fake_pode_node-2]: process has finished cleanly [pid 1000031]
+[INFO] [fleet_manager_node-1]: process has finished cleanly [pid 1000030]

@@ -1,0 +1,7 @@
+12:04:45.520 run_mode STOP (r = RUN, s = STOP, q = 끝)
+12:05:10.258 run_mode RUN
+12:05:19.259 run_mode STOP
+12:05:25.260 run_mode RUN
+Exception in thread Thread-1 (spin):
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner

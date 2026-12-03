@@ -92,6 +92,7 @@ class CleanJob:
     detour: Detour | None = None
     back_nav: bool = False
     not_home_warned: bool = False
+    laps_end_noted: bool = False
     # 비키기(4-6): 비켜 준 운반 로봇, 처음 만난 시각, 집 자리 피난, 막힘 경고
     yield_for: str = ""
     escape_from: str = ""  # 비킬 곳이 없어 집으로 갈 때 피하는 운반 로봇
@@ -332,8 +333,20 @@ class Cleaning:
         return job is not None and job.arrival_by is not None
 
     # ---- 바퀴 시작: 집 자리에서 나가거나 격자 위에서 바로 줄로 ----
+    def _clean_laps_done(self, job) -> bool:
+        """clean_max_laps 바퀴를 마쳤다(0이면 끝없음)."""
+        limit = self.params.clean_max_laps
+        return limit > 0 and job.lap >= limit
+
     def _clean_start_lap(self, m, job, now: float) -> bool:
         plan = self._clean_plan
+        if self.params.clean_wait_run_mode and not self._run_mode_seen:
+            return False
+        if self._clean_laps_done(job):
+            if not job.laps_end_noted:
+                job.laps_end_noted = True
+                self._event("INFO", "CLEAN_LAPS_END", f"{job.lap} laps done, stays at {job.home}", m.name)
+            return False
         at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
         cell = plan.grid.cell((m.x, m.y))
         on_grid = cell is not None and plan.free[cell[1], cell[0]]
@@ -393,8 +406,9 @@ class Cleaning:
                         job.stage = EDGE
                         return None
                     # 못 한 줄이나 빈틈이 남았으면 집에 가지 않고 그것부터 다음 바퀴를 돈다.
-                    # 한 tick에 한 번만 넘긴다(모든 줄이 바로 포기되면 집으로)
-                    if (job.skipped or job.gaps) and not job.homing and job.lap_since < now:
+                    # 한 tick에 한 번만 넘긴다(모든 줄이 바로 포기되면 집으로). 바퀴 수를 마쳤으면 집으로
+                    if ((job.skipped or job.gaps) and not job.homing and job.lap_since < now
+                            and not self._clean_laps_done(job)):
                         self._clean_carry_lap(m, job, now)
                         continue
                     job.stage = BACK
