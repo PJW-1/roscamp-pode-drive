@@ -42,14 +42,14 @@ def verdict(rows):
     if not rows:
         return "판 없음"
     names = [r["run"] for r in rows]
-    if len(set(names)) != len(names):
-        return f"판정 못 함: 같은 판이 두 번 들어 있다({sorted(n for n in set(names) if names.count(n) > 1)})"
-    ratios = {r["run"]: r.get("edge_follow_in_2_4cm") for r in rows}
-    low = [n for n, v in ratios.items() if v is not None and v < NEED]
-    missing = [n for n, v in ratios.items() if v is None]
+    low = sorted({r["run"] for r in rows
+                  if r.get("edge_follow_in_2_4cm") is not None and r["edge_follow_in_2_4cm"] < NEED})
+    missing = sorted({r["run"] for r in rows if r.get("edge_follow_in_2_4cm") is None})
     if low:
         more = f", 비율 없는 판 {len(missing)}" if missing else ""
-        return f"기준 2 미달: {len(rows)}판 가운데 {len(low)}판이 90 % 밑({', '.join(low)}){more}"
+        return f"기준 2 미달: {len(set(names))}판 가운데 {len(low)}판이 90 % 밑({', '.join(low)}){more}"
+    if len(set(names)) != len(names):
+        return f"판정 못 함: 같은 판이 두 번 들어 있다({sorted(n for n in set(names) if names.count(n) > 1)})"
     if missing:
         return f"판정 못 함: 비율 없는 판 {len(missing)}({', '.join(missing)})"
     if len(rows) != RUNS:
