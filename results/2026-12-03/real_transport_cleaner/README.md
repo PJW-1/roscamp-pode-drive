@@ -91,4 +91,4 @@ move_plan을 켠 Pi 4 CPU(판 구간 18:54:24~18:57:58, 1 s 표본 214개. 세 �
 - 로봇마다 `stop.sh` → bag 멈춤. pode1 · pode2에 `joint_state_publisher`가 남아 정확한 PID로 껐다.
 - `cpu_log.py`는 `kill -INT`로 멈추지 않아서(비대화형 셸에서 띄운 백그라운드 프로세스가 SIGINT 무시를 물려받음) PID와 명령줄을 확인한 뒤 TERM으로 멈췄다.
 - pode3(팀 로봇): main 배포본과 apt 타이머 끔은 지시대로 그대로 둔다. 판 bag · 로그는 로봇에도 남아 있다.
-- 판 뒤 Codex 검토에서 나온 실행 스크립트 결함을 고쳤다: 정지 · 시작 실패를 성공으로 보고함, 시작 중 비상 정지 뒤에도 출발함, cpu_log가 SIGINT로 안 멈춤, cpu.pid가 남의 PID면 신호를 보냄, status의 bag 판정이 남의 명령줄에 걸림, 같은 TAG의 관제 기록을 덮을 수 있음, md5 목록에서 심볼릭 링크가 빠짐. `scripts/test_robots.sh`(가짜 ssh, 8개)로 확인했다. 판은 고치기 전 스크립트로 돌았다.
+- 판 뒤 Codex 검토에서 나온 실행 스크립트 결함을 고쳤다: 정지 · 시작 실패를 성공으로 보고함, 시작 중 비상 정지 뒤에도 출발함, cpu_log가 SIGINT로 안 멈춤, cpu.pid가 남의 PID면 신호를 보냄, status의 bag 판정이 남의 명령줄에 걸림, 같은 TAG의 관제 기록을 덮을 수 있음, md5 목록에서 심볼릭 링크가 빠짐. 재검토 뒤 두 번째로 고쳤다: 시작은 로봇의 시작 잠금을 쥐고 하고 정지는 정지 표시를 남긴 뒤 그 잠금을 기다려서, stop이 돌아오면 그때 로봇에 닿아 있던 시작은 모두 내려가 있다(stop보다 늦게 닿은 start는 새 시작으로 본다). 정지 표시를 못 만들면 실패로 알리고, cpu_log는 이 폴더에서 도는 `python3 cpu_log.py --out logs/cpu_…`에만 TERM을 보내며, md5 검사는 항목 종류와 링크 대상도 비교한다. `scripts/test_robots.sh`(가짜 ssh, 13개)로 확인했다. 판은 고치기 전 스크립트로 돌았다.
