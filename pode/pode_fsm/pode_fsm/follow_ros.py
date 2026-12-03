@@ -16,6 +16,7 @@ OnRejected = Callable[[int], None]
 OnResult = Callable[[int, str, int, bool], None]
 OnCancelAccepted = Callable[[int], None]
 OnSeq = Callable[[int], None]
+FED_KEEP = 16
 
 
 # ---- FollowPath 액션 클라이언트 생성 ----
@@ -28,10 +29,10 @@ class FollowPathRunner(GoalRunner):
                  on_result: OnResult, on_cancel_accepted: OnCancelAccepted,
                  callback_group=None, client_node=None,
                  on_accepted: OnSeq | None = None, on_feedback: OnSeq | None = None):
-        # on_feedback은 seq가 바뀐 첫 피드백에만 부른다(20 Hz 피드백이 잠금을 잡지 않게)
+        # on_feedback은 seq마다 첫 피드백에만 부른다(20 Hz 피드백이 잠금을 잡지 않게)
         super().__init__(node, FollowPath, action_name, callback_group, client_node)
         self._on_accepted, self._on_feedback = on_accepted, on_feedback
-        self._last_fed = 0
+        self._fed: set[int] = set()  # 최근 FED_KEEP개만 둔다
         self._frame = frame
         self._nav_ids = nav_ids
         self._through_id = through_id
@@ -68,9 +69,11 @@ class FollowPathRunner(GoalRunner):
         return self._send_goal(seq, goal, feedback_callback=partial(self._feedback, seq))
 
     def _feedback(self, seq: int, _msg) -> None:
-        if seq == self._last_fed:
+        if seq in self._fed:
             return
-        self._last_fed = seq
+        self._fed.add(seq)
+        if len(self._fed) > FED_KEEP:
+            self._fed.discard(min(self._fed))
         self._on_feedback(seq)
 
     # ---- 공통 실행기 알림을 FSM 콜백으로 ----

@@ -435,3 +435,24 @@ def test_the_follow_runner_without_a_feedback_hook_does_not_subscribe(monkeypatc
     runner = _watched_runner(monkeypatch, events, feedback=False)
     assert runner.send(4, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], True, False)
     assert runner._client.feedback is None
+
+
+def test_interleaved_late_feedback_reports_each_seq_once(monkeypatch):
+    events = []
+    runner = _watched_runner(monkeypatch, events)
+    fbs = []
+    for seq in (4, 5):
+        assert runner.send(seq, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], True, False)
+        fbs.append(runner._client.feedback)
+    for fb in (fbs[0], fbs[1], fbs[0], fbs[1]):
+        fb(object())
+    assert events == [("feedback", 4), ("feedback", 5)]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_cancel_all_names_the_goals_it_cancelled(kind, monkeypatch):
+    rig = Rig(kind, monkeypatch)
+    assert rig.runner.cancel_all() == []
+    rig.accepted(3)
+    rig.send(4)  # 아직 수락 전
+    assert sorted(rig.runner.cancel_all()) == [3, 4]
