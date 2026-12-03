@@ -4,6 +4,7 @@
 #   로봇만 실물(DOCK_STUB=1), central · 팔은 가짜, 도킹은 PC 대역. 주문 R-001 한 건(관제를 띄운 20 s 뒤).
 # 다른 점: MPPI_G=1로 띄우고 controller_selector를 FollowPathMPPI_G로 바꾼다.
 #   G가 모는 것은 Nav2 goal 구간뿐이다(고정 경로 · 후진 · 도킹은 pode_fsm이 RPP 계열로 몬다).
+# 아직 돌리지 않았다. 돌리기 전에 고칠 것이 계획서 docs/mppi_delay_comp_real_plan_2026-12-03.md 10절에 있다.
 # 주문이 끝나 로봇이 P-1에 서면 Ctrl+C로 끝낸다. 끝낼 때(실패 포함) RPP로 되돌리고 PAUSE한 뒤 내리고 기록을 가져온다.
 # 다르게: TAG=.. RVIZ=0 DRY=1(명령만 출력) WS=<PC 관제 작업공간> order_g.sh [시나리오 yaml]
 set -uo pipefail

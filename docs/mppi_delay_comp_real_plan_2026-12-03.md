@@ -193,3 +193,14 @@ PC 저장소 폴더를 `R`이라 한다(이 브랜치를 체크아웃한 곳). `
 - 빌드: 로봇에서 `pode_nav_config`, `pode_delay_comp`(`-DBUILD_TESTING=OFF`, 1분 22초)만. 끝난 뒤 62.8 °C, `throttled=0x0`. `ros2 pkg prefix pode_delay_comp`와 플러그인 `.so`, `with_mppi_g` 설치를 확인했다.
 - md5(PC 묶음 = pode2): `delay_comp_shim.cpp` `7d7cac1d…`, `delay_predictor.cpp` `b5a3bdf1…`, `pode_nav_params.py` `175c78a6…`, `nav2.launch.py` `d106061d…`, `start.sh` `6d8312a5…`, `bag_record.sh` `69672241…`, `real_pode.launch.py` `b14c4bf1…`. `make_params.py`는 main과 같다(`f2a15786…`).
 - 판은 이 브랜치(`exp/mppi-0b6-2026-12-03`)의 `run_g.sh`를 PC에서 돌린다. 로봇이 받는 명령(`MPPI_G=1 start.sh`, `BAG_MPPI_G=1 BAG_MPPI_DIAG=1 bag_record.sh`, `cpu_log.py`, `stop.sh`)은 묶음에 모두 있다.
+
+## 10. `G` 주문 판 스크립트 (12-03 19:27 만듦, 돌리지 않음)
+
+- `results/2026-12-03/mppi_0b6/real_plan/scripts/order_g.sh`: 12-02 RL 주문 판 틀(pode2만 실물, `DOCK_STUB=1`, central · 팔은 PC의 가짜, 주문 R-001 한 건)에 `MPPI_G=1`과 `controller_selector` = `FollowPathMPPI_G`를 끼운 것이다. 사용자가 12-03 19:28에 돌리지 않기로 했다. `DRY=1` 출력만 확인했다.
+- `G`가 모는 것은 Nav2 goal 구간뿐이다(12-02 기록 기준 E-1 → Q2, O_OUT → E-1). 고정 경로 · 후진 · 도킹은 `pode_fsm`이 RPP 계열 controller를 직접 고른다.
+- 돌리기 전에 고칠 것(Codex 검토, 아직 고치지 않음):
+  1. Ctrl+C 뒤 정리가 `stop.sh`에 닿기까지 selector 되돌림(최대 20 s) · PAUSE(최대 30 s)를 먼저 한다. 관제가 꺼진 채 로봇이 그 시간만큼 움직일 수 있으므로 `stop.sh`를 먼저 부르거나 goal 취소를 먼저 보낸다.
+  2. selector 발행 뒤 `G`가 실제로 골라졌는지 확인하지 않는다(`run_g.sh`의 `compute_ms` 확인이 없다).
+  3. 주행 중 쓰로틀 비트 · 50 ms 초과 확인이 없다.
+  4. 시작 전 행동 트리 확인(`nav2_tree_mppi` 아님)이 없다.
+  5. 관제 launch의 실패 종료 코드를 스크립트 종료 코드로 넘기지 않는다.
