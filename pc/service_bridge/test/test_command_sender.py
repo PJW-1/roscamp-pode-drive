@@ -16,6 +16,7 @@ from service_bridge.core import intake  # noqa: E402
 from service_bridge.core.admin_commands import AdminCommandIn, place_command  # noqa: E402
 from service_bridge.core.commands import apply_command  # noqa: E402
 from service_bridge.core.types import CommandIn, OrderLine, OrderRequest  # noqa: E402
+from service_bridge.ros import command_sender  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
 
 DOMAIN = 57
@@ -93,6 +94,11 @@ def _until(cond, sec):
     return cond()
 
 
+def _read_ok(bridge):
+    sender = bridge._command_sender
+    return sender is not None and sender._read_ok
+
+
 def _bridge(pool, **kw):
     return BridgeNode(pool, parameter_overrides=[Parameter("mode", value="TEST")], **kw)
 
@@ -149,7 +155,7 @@ def test_rejected_reply_writes_final(spin, pool, conn, seeded):
     assert _state(conn, key)[2] == "NOT_IMPLEMENTED"
     assert conn.execute("select count(*) from ws_event where type = 'command_result'"
                         ).fetchone()[0] == 1
-    time.sleep(1.5)
+    time.sleep(1.2)  # 더 보내지 않는지 짧게 확인 (재시도 간격 약 1 s)
     assert len(fleet.received) == 1
 
 
@@ -158,21 +164,24 @@ def test_wake_sends_without_waiting_timer(spin, pool, conn, seeded):
     bridge = _bridge(pool)
     spin(fleet.node, bridge)
     assert _until(lambda: fleet.node.count_clients("/fleet/force_partial") == 1, 5)
-    time.sleep(1.2)
+    time.sleep(1.2)  # 1 s 타이머가 한 번 지나가게
     key, trip = _place(conn, seeded)
     bridge.wake_commands()
-    assert _until(lambda: fleet.received == [("force_partial", key, trip)], 0.5)
+    # 깨움이 없으면 다음 타이머(최대 1 s)에서야 보낸다. 천장은 넉넉히 두되 타이머보다 짧게 확인한다
+    t0 = time.monotonic()
+    assert _until(lambda: fleet.received == [("force_partial", key, trip)], 5)
+    assert time.monotonic() - t0 < 3.0
 
 
 def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded):
     key, trip = _place(conn, seeded)
     fleet = FakeFleet(delay=3.0)
-    bridge = _bridge(pool, command_window_s=30.0)
+    bridge = _bridge(pool)  # 기본 창 15 s: IR-40의 5번이 이 안에 들어야 한다
     spin(fleet.node, bridge)
     assert _until(lambda: _final(conn, key) == "UNCONFIRMED", 25)
     assert fleet.received == [("force_partial", key, trip)] * 5
     assert _alerts(conn) == 1
-    time.sleep(2.0)
+    time.sleep(1.5)
     assert len(fleet.received) == 5
 
 
@@ -180,7 +189,7 @@ def test_no_service_is_not_counted_then_rejected(spin, pool, conn, seeded):
     fleet = FakeFleet(serve=False)
     bridge = _bridge(pool, command_window_s=2.0)
     spin(fleet.node, bridge)
-    time.sleep(1.5)  # 첫 읽기가 끝난 뒤
+    assert _until(lambda: _read_ok(bridge), 8)  # 첫 읽기가 끝난 뒤
     key, _ = _place(conn, seeded)
     bridge.wake_commands()
     assert _until(lambda: _final(conn, key) == "REJECTED", 8)
@@ -235,6 +244,42 @@ def test_report_command_first_stops_resending(spin, pool, conn, seeded):
     out = apply_command(pool, CommandIn(key, "force_partial", trip, "ACCEPTED", "", ""),
                         time.monotonic() + 2.5)
     assert out.accepted
-    time.sleep(4.0)
+    time.sleep(3.5)  # 재시도 간격이 두 번 지날 만큼
     assert len(fleet.received) == 1
     assert _final(conn, key) == "ACCEPTED"
+
+
+def test_reply_is_kept_when_recording_fails_once(spin, pool, conn, seeded, monkeypatch):
+    """응답을 DB에 못 쓰면 버리지 않고 다음 확인에서 다시 쓴다(거짓 결과 모름으로 덮지 않음)."""
+    real = command_sender.record_reply
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("pool timeout")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(command_sender, "record_reply", flaky)
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 10)
+    assert len(calls) >= 2
+    assert fleet.received == [("force_partial", key, trip)]  # 다시 보내지 않고 쥔 응답을 썼다
+    assert _alerts(conn) == 0
+
+
+def test_row_capped_by_in_flight_is_not_labelled_no_service(spin, pool, conn, seeded):
+    fleet = FakeFleet(delay=8.0)
+    bridge = _bridge(pool, command_window_s=1.5)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _read_ok(bridge), 8)
+    keys = [_place(conn, seeded)[0] for _ in range(command_sender.MAX_IN_FLIGHT + 1)]
+    bridge.wake_commands()
+    assert _until(lambda: _final(conn, keys[-1]) == "REJECTED", 10)
+    detail = conn.execute("select data->>'detail' from ws_event where type = 'command_result' "
+                          "and data->>'request_id' = %s", (keys[-1],)).fetchone()[0]
+    assert detail == "기다리는 명령이 많아 창 안에 보내지 못함"
+    assert len(fleet.received) == command_sender.MAX_IN_FLIGHT

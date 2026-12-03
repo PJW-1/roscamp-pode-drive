@@ -31,6 +31,7 @@ ADMIN_ROLES = frozenset({"ADMIN", "DEV"})
 SEND_WINDOW_SEC = 15.0
 DETAIL_NO_ANSWER = "fleet 응답 없음 5번"
 DETAIL_NOT_SENT = "fleet 서비스 없음, 보내지 않음"
+DETAIL_NOT_SENT_BUSY = "기다리는 명령이 많아 창 안에 보내지 못함"
 DETAIL_RESTART = "브리지 재시작"
 
 _COMMAND_OF_ACTION = {spec.action: name for name, spec in COMMANDS.items()}
@@ -240,11 +241,12 @@ def record_unconfirmed(conn: psycopg.Connection, request_id: str, detail: str) -
         return True
 
 
-def record_not_sent(conn: psycopg.Connection, request_id: str) -> bool:
-    """fleet 서비스가 없어 보내지 못함 ⑤. 끝 상태가 아직 없을 때만 REJECTED로 쓴다. 알림 없음."""
+def record_not_sent(conn: psycopg.Connection, request_id: str,
+                    detail: str = DETAIL_NOT_SENT) -> bool:
+    """보내지 못함 ⑤(기본은 fleet 서비스가 없어서). 끝 상태가 아직 없을 때만 REJECTED로 쓴다. 알림 없음."""
     with conn.transaction():
         row = _lock(conn, request_id)
         if row is None or row[6] is not None:
             return False
-        write_final(conn, row[0], _report(request_id, row, "REJECTED", "", DETAIL_NOT_SENT))
+        write_final(conn, row[0], _report(request_id, row, "REJECTED", "", detail))
         return True

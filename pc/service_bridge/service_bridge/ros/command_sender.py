@@ -13,6 +13,7 @@ from rclpy.node import Node
 from service_bridge.core.admin_commands import (
     COMMANDS,
     DETAIL_NO_ANSWER,
+    DETAIL_NOT_SENT_BUSY,
     DETAIL_RESTART,
     SEND_WINDOW_SEC,
     SendItem,
@@ -24,7 +25,8 @@ from service_bridge.core.admin_commands import (
 from service_bridge.core.dispatch import retry_delay
 from service_bridge.ros import convert
 
-TICK_SEC = 1.0           # 가드 조건을 못 받은 경우를 위한 확인 주기
+TICK_SEC = 1.0           # DB를 읽는 주기(가드 조건을 못 받은 경우의 확인도 겸함)
+FAST_SEC = 0.1           # 응답 시간 초과 · 다시 보낼 때를 놓치지 않는 주기. DB는 읽지 않는다
 REPLY_TIMEOUT_SEC = 2.0  # IR-40: 응답 한도
 MAX_TRIES = 5            # IR-40: 한 명령당 보내는 횟수
 MAX_IN_FLIGHT = 4        # 동시에 답을 기다리는 요청 수 (실행기 스레드 · 풀 크기와 맞춤)
@@ -40,6 +42,8 @@ class _Row:
     future: Any = None
     client: Any = None
     sent_at: float = field(default=0.0)
+    resp: Any = None       # 받았지만 DB에 아직 못 쓴 응답. 다음 확인에서 먼저 다시 쓴다
+    capped: bool = False   # 동시 요청 수 한도 때문에 보내지 못한 적이 있음
 
 
 class CommandSender:
@@ -54,6 +58,8 @@ class CommandSender:
         self._group = MutuallyExclusiveCallbackGroup()
         self._clients: dict[str, Any] = {}
         self._timer = None
+        self._fast_timer = None
+        self._items: list[SendItem] = []  # 마지막으로 읽은 목록(빠른 확인이 씀)
         self._guard = None
         self._rows: dict[str, _Row] = {}
         self._read_ok = False  # 첫 읽기가 성공했는가
@@ -65,6 +71,7 @@ class CommandSender:
                 getattr(srv, spec.srv), self._contract.name(name), callback_group=self._group)
         self._guard = self._node.create_guard_condition(self._tick, callback_group=self._group)
         self._timer = self._node.create_timer(TICK_SEC, self._tick, callback_group=self._group)
+        self._fast_timer = self._node.create_timer(FAST_SEC, self._fast, callback_group=self._group)
         self._guard.trigger()
 
     def wake(self) -> None:
@@ -85,31 +92,58 @@ class CommandSender:
             self._node.get_logger().warning(f"관리 명령 보내기 확인 실패: {e!r}",
                                             throttle_duration_sec=5.0)
 
+    def _fast(self) -> None:
+        """DB를 읽지 않고, 마지막 목록으로 시간 초과 · 다시 보내기만 처리한다 (IR-40의 2 s · 1 s 간격을 지키려고)."""
+        try:
+            self._collect_replies()
+            if self._read_ok:
+                # 다시 보내기만. 처음 보내는 것은 방금 DB로 창을 확인한 한 번 확인에서만 한다
+                self._send([i for i in self._items if not i.expired
+                            and self._rows.get(i.request_id) is not None
+                            and self._rows[i.request_id].tries > 0])
+            if any(r.future is None and r.tries >= MAX_TRIES for r in self._rows.values()):
+                self._guard.trigger()  # 마지막 시도가 끝났으니 마무리(④)는 한 번 확인에서
+        except Exception as e:
+            self._node.get_logger().warning(f"관리 명령 빠른 확인 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+
     def _collect_replies(self) -> None:
         now = time.monotonic()
         for request_id, row in list(self._rows.items()):
-            if row.future is None:
+            if row.resp is not None:  # 앞에서 DB에 못 쓴 응답이 먼저
+                self._record_resp(request_id, row)
+            elif row.future is None:
                 continue
-            if row.future.done():  # 응답이 먼저. 시간 초과 판정보다 앞
+            elif row.future.done():  # 응답이 먼저. 시간 초과 판정보다 앞
                 self._handle_reply(request_id, row)
             elif now - row.sent_at > REPLY_TIMEOUT_SEC:
                 row.client.remove_pending_request(row.future)
                 row.future = None
-                row.due = now + retry_delay(0)
+                # 간격은 시간 초과 시각부터 센다 (확인이 늦어도 5번이 창 안에 들게)
+                row.due = row.sent_at + REPLY_TIMEOUT_SEC + retry_delay(0)
 
     def _handle_reply(self, request_id: str, row: _Row) -> None:
         future = row.future
         row.future = None
         try:
-            resp = future.result()
+            row.resp = future.result()
+        except Exception as e:
+            self._node.get_logger().warning(f"관리 명령 응답 처리 실패 {request_id}: {e!r}",
+                                            throttle_duration_sec=5.0)
+            row.due = time.monotonic() + retry_delay(0)
+            return
+        self._record_resp(request_id, row)
+
+    def _record_resp(self, request_id: str, row: _Row) -> None:
+        """받은 응답을 DB에 쓴다. 실패하면 응답을 쥐고 있다가 다음 확인에서 다시 쓴다 (진짜 답을 잃지 않게)."""
+        resp = row.resp
+        try:
             with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                 record_reply(conn, request_id, resp.accepted, resp.reason, resp.detail)
             del self._rows[request_id]  # DB에 적은 뒤에야 뺀다
         except Exception as e:
-            # 같은 request_id로 다시 보내도 fleet이 같은 답을 주므로 안전하다
-            self._node.get_logger().warning(f"관리 명령 응답 처리 실패 {request_id}: {e!r}",
+            self._node.get_logger().warning(f"관리 명령 응답 기록 실패 {request_id}: {e!r}",
                                             throttle_duration_sec=5.0)
-            row.due = time.monotonic() + retry_delay(0)
 
     def _read(self) -> list[SendItem] | None:
         try:
@@ -127,6 +161,7 @@ class CommandSender:
             else:
                 row.item = item
         self._read_ok = True
+        self._items = items
         for request_id in [r for r, row in self._rows.items()
                            if r not in listed and row.future is None]:
             del self._rows[request_id]  # ⑥ 등으로 끝남
@@ -136,12 +171,12 @@ class CommandSender:
         """기다리는 요청이 없는 행 중 더 보내지 않을 것을 마무리한다 ④ ⑤ ⑦."""
         for item in items:
             row = self._rows.get(item.request_id)
-            if row is None or row.future is not None:
-                continue
+            if row is None or row.future is not None or row.resp is not None:
+                continue  # 답을 기다리는 중이거나, 받은 답을 아직 못 썼다(거짓 결과 모름으로 덮지 않는다)
             if row.tries >= MAX_TRIES or (item.expired and row.tries > 0):
                 write, args = record_unconfirmed, (DETAIL_NO_ANSWER,)
             elif item.expired and not row.inherited:
-                write, args = record_not_sent, ()
+                write, args = record_not_sent, ((DETAIL_NOT_SENT_BUSY,) if row.capped else ())
             elif item.expired:
                 write, args = record_unconfirmed, (DETAIL_RESTART,)
             else:
@@ -159,10 +194,11 @@ class CommandSender:
         in_flight = sum(1 for r in self._rows.values() if r.future is not None)
         for item in items:  # created_at 순
             row = self._rows.get(item.request_id)
-            if row is None or row.future is not None or now < row.due:
+            if row is None or row.future is not None or row.resp is not None or now < row.due:
                 continue
             if in_flight >= MAX_IN_FLIGHT:
-                break
+                row.capped = True
+                continue
             client = self._clients[item.command]
             if not client.service_is_ready():
                 continue  # 세지 않는다
