@@ -147,6 +147,8 @@
 - 시뮬 인자는 `tune_cell.sh` · `run_bench.sh`와 같다: `mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 lidar_noise:=0.003`.
 - controller는 `make_pc_sim_overrides.py`가 `with_mppi_g` 결과에서 뽑은 nav_overrides로 올린다(이름은 실물과 같은 `FollowPathMPPI` · `FollowPathMPPI_G`). 시뮬 launch에 `mppi_g` 인자를 새로 물리면 `fleet_gz_sim`을 다시 빌드해야 하므로, 이미 빌드된 설치(`~/ros2camp/wt/mppi-0b6-run-ws/install`)를 그대로 쓰는 overrides 방식을 골랐다. 시뮬의 `sim_nav_params`로 합친 결과에서 두 블록이 overrides와 같음을 Gazebo 없이 확인했다.
 - PC bag은 벽시계 수신 시각으로 남기고(launch 로그 시각과 같은 시계), 끝나면 `real_legs.py` · `g_valid.py`를 그 bag과 `launch_sim.out`에 돌려 한 줄 결과를 낸다.
+- 시뮬이 실시간보다 느리면(RTF < 1) `real_legs`의 시간 값(구간 시간, 회전 시간, 10 s 정지 창)이 벽시계로 늘어난다. `g_valid`의 odom 간격은 헤더(시뮬 시각)라 기준이 다르다. PC만 돌리기의 시간 값은 흐름 확인용이고, 판정에 쓰지 않는다.
+- 종료 코드 0은 run_g · real_legs · g_valid가 모두 0이고 요약 줄이 있을 때다. 분석도 10분 제한 안에서 끊는다.
 
 ## 7. 사용자가 칠 명령 (순서대로)
 

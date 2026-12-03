@@ -24,8 +24,8 @@ mkdir -p "$OUT" || exit 1
 log="$OUT/pc_sim_dry.log"
 say() { echo "$(date +%T) $*" | tee -a "$log"; }
 left() { echo $((END - SECONDS)); }
-ros2 pkg prefix pode_delay_comp > /dev/null 2>&1 || { say "pode_delay_comp가 안 깔렸다(install을 source)"; exit 2; }
-ros2 pkg prefix fleet_gz_sim > /dev/null 2>&1 || { say "fleet_gz_sim이 안 깔렸다(install을 source)"; exit 2; }
+timeout 20 ros2 pkg prefix pode_delay_comp > /dev/null 2>&1 || { say "pode_delay_comp가 안 깔렸다(install을 source)"; exit 2; }
+timeout 20 ros2 pkg prefix fleet_gz_sim > /dev/null 2>&1 || { say "fleet_gz_sim이 안 깔렸다(install을 source)"; exit 2; }
 
 LPID=; BPID=
 # 우리 그룹만 INT → (기다림) → TERM → KILL
@@ -88,11 +88,12 @@ sleep 3
 cleanup
 trap - EXIT
 
-# ---- 분석 ----
-python3 "$plan/real_legs.py" --bag "$OUT/bag" --legs "$OUT/legs_pcsim.csv" --ns "/$NS" \
+# ---- 분석: 남은 시간 안에서만 ----
+alim=$(( $(left) > 30 ? $(left) / 2 : 15 ))
+timeout $alim python3 "$plan/real_legs.py" --bag "$OUT/bag" --legs "$OUT/legs_pcsim.csv" --ns "/$NS" \
   --log "$OUT/launch_sim.out" --out-dir "$OUT/analysis" > "$OUT/real_legs.out" 2>&1
 lrc=$?
-python3 "$REPO/results/2026-12-03/mppi_0b6/sim/g_valid.py" --run "$OUT" --ns "/$NS" \
+timeout $(( $(left) > 15 ? $(left) : 15 )) python3 "$REPO/results/2026-12-03/mppi_0b6/sim/g_valid.py" --run "$OUT" --ns "/$NS" \
   --name FollowPathMPPI_G --others FollowPathMPPI > "$OUT/g_valid.json" 2> "$OUT/g_valid.err"
 grc=$?
 line=$(grep -h "delay_comp FollowPathMPPI_G:" "$OUT/launch_sim.out" | tail -1)
@@ -106,4 +107,4 @@ EOF
 say "결과: run_g $rc, real_legs $lrc, g_valid $grc | ${summary:-구간 요약 없음(real_legs.out)} | 요약 줄 $([ -n "$line" ] && echo 있음 || echo 없음)"
 [ -n "$line" ] && say "$line"
 say "기록: $OUT ($((SECONDS)) s)"
-[ "$rc" = 0 ] && [ "$lrc" = 0 ] && [ -n "$line" ]
+[ "$rc" = 0 ] && [ "$lrc" = 0 ] && [ "$grc" = 0 ] && [ -n "$line" ]

@@ -168,3 +168,17 @@ def test_pc_sim_refuses_bad_values(tmp_path):
                                {"DRY": "1"}, {"PC_SIM": "2"})):
         run, _ = _pc_sim(tmp_path / f"c{i}", **extra)
         assert run.returncode == 2, extra
+
+
+def test_watchers_stay_in_run_group():
+    # 바깥 timeout이 run_g.sh 그룹에 보내는 신호가 지켜보기에도 닿아야 한다(--foreground)
+    src = SCRIPT.read_text()
+    assert re.search(r"timeout --foreground -s INT .+? ros2 topic echo --once", src)
+
+
+def test_pc_sim_dry_bounds_analysis_and_counts_g_valid():
+    src = (HERE / "scripts" / "pc_sim_dry.sh").read_text()
+    assert re.search(r"timeout \S+ ros2 pkg prefix pode_delay_comp", src)
+    assert re.search(r"timeout \S+ python3 \"\$plan/real_legs.py\"", src)
+    assert re.search(r"timeout .+? python3 \"\$REPO/results/.*/g_valid.py\"", src)
+    assert '[ "$grc" = 0 ]' in src.splitlines()[-1]

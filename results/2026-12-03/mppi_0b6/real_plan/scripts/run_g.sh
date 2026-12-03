@@ -113,7 +113,8 @@ leg() {  # 묶음 controller 이름 시작x 시작y 끝x 끝y 셈(1/0)
   local tmp; tmp=$(mktemp -d)
   local pids=()
   for c in "${MPPI_CTLS[@]}"; do
-    timeout -s INT $((LEG_TIMEOUT_S + 30)) ros2 topic echo --once "/$NS/$c/compute_ms" std_msgs/msg/Float32 \
+    # --foreground: run_g.sh 그룹에 남아 바깥 신호가 닿게
+    timeout --foreground -s INT $((LEG_TIMEOUT_S + 30)) ros2 topic echo --once "/$NS/$c/compute_ms" std_msgs/msg/Float32 \
       > "$tmp/$c" 2>&1 &
     pids+=($!)
   done
