@@ -380,6 +380,7 @@ ros2 launch iponic_bringup pc.launch.py use_fake:=true fake_central:=false use_s
 <h3>명령으로 한 바퀴</h3>
 <p>브리지(<code>mode:=NORMAL</code>) · central · <code>fake_fleet</code>을 켠 뒤, 터미널 4에서 WS를 지켜봅니다(한 줄에 메시지 하나, JSON).</p>
 <div class="cmd"><pre><code>python -m service_bridge.tools.ws_watch --account 1</code></pre></div>
+<p class="note">seed 없이 만든 DB는 작업 모드가 <code>PAUSE</code>(정지)라 주문이 <code>503 SERVICE_PAUSED</code>로 거절되고 central도 배정을 시작하지 않습니다. 관리자 화면에서 먼저 [작업 시작]을 누릅니다. <code>setup_db</code>로 만든 시험 DB는 seed가 <code>RUN</code>이라 그대로 주문을 넣습니다.</p>
 <p>다른 브리지 환경 터미널에서 주문을 보냅니다(202면 0으로 끝남). <code>--account</code>는 <code>tester</code>의 id, <code>--items</code>는 <code>상품 id:개수</code>를 쉼표로 잇습니다. 아래 예 <code>3:2,5:1</code>은 "상품 id 3을 2개, 5를 1개"입니다. 상품 id는 <code>setup_db</code> 출력의 <code>상품 {…}</code>에서 골라 바꿉니다.</p>
 <div class="cmd"><pre><code>python -m service_bridge.tools.order --account 1 --items 3:2,5:1</code></pre></div>
 <p><code>ws_watch</code>와 고객 화면에 <code>접수됨</code> → <code>준비 중</code> → <code>출고 중</code> → <code>출고 완료</code>가 차례로 보이면 한 바퀴가 돈 것입니다. 관리자 WS는 <code>ws_watch --admin</code>입니다.</p>

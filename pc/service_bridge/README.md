@@ -129,6 +129,15 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
     기대: `final_result=ACCEPTED`, `via=script`, `stage=EXECUTE`, 운반 건 `PARTIAL` 또는 `CANCELLED`.
 11. 정리: 터미널 A · B · C에서 Ctrl+C(브리지 · central · launch). 남은 것은 `ps -eo pid,pgid,args | grep -E "service_bridge|central|fleet_manager|fake_|sim_clock" | grep -v grep`로 찾아 `kill`하고, `rm /tmp/abort_e2e.yaml`.
 
+## 작업 모드 (로드맵 #9)
+
+- 값: `RUN` · `PAUSE`만(`STOP`을 보내는 길은 없음). 원본은 DB `run_state`(한 줄, 처음 `PAUSE`, 줄이 없으면 코드도 `PAUSE`). `setup_db`의 seed는 `RUN`이라 시험 DB는 바로 흐르고, seed 없이 만든 DB는 [작업 시작]을 누르기 전까지 배정 · 주문이 멈춘다.
+- API: `POST /api/admin/run_mode`, 헤더 `Idempotency-Key`(UUID), 본문 `{"account_id": 3, "mode": "PAUSE"}`. `ADMIN` · `DEV`만(403), `mode`가 `RUN` · `PAUSE`가 아니면 400 `BAD_REQUEST`, 키 없음 · UUID 아님 400, 잠금 대기 503 `BUSY`(`Retry-After: 1`). 성공은 202 `{"run_mode", "changed", "applied": false}`. 누를 때마다 `admin_action` 한 줄(`SERVICE_RESUME` · `SERVICE_PAUSE`, `result=LOCAL`, `request_id`=키). 같은 키로 다시 보내면 처음 답, 다른 본문이면 409 `IDEMPOTENCY_CONFLICT`. 시험 모드(`TEST`)에서도 받는다.
+- 정지 중 주문: 503 `SERVICE_PAUSED`("운영 준비 중입니다."). 시험 모드의 `MAINTENANCE`가 먼저. 고객 WS `customer_notice {kind: "SERVICE_PAUSED"}`.
+- 보내기(`ros/run_mode_sender.py`): DB는 1초마다(웹이 깨우면 바로) 읽고(한도 0.2 s), central `boot_id`가 새로 보이거나 값이 바뀌면 `SetRunMode`로 보낸다. 응답 한도 2 s, 1초 간격 5번(IR-40), 다 실패하면 WARN 한 줄 뒤 10초 간격. `accepted=false`면 `(boot_id, want)`마다 ERROR 한 번, 30초 간격. central 보기가 `LOST`면 보내지 않는다.
+- 화면: 관리자 `RUN`이면 [서비스 정지](확인 창), `PAUSE`면 [작업 시작]. 배지 "서비스 정지", central이 아직 못 받았으면 "central 반영 대기". WS `work_state`의 `run_mode` · `run_mode_applied`. `LOST`여도 누를 수 있다.
+- 시험: DB 시험은 `pc/service_bridge/test`(예: `test_run_mode.py` · `test_run_mode_sender.py`), 화면은 `run_headless.sh`, central 재시작 시험은 `tools/net/test_central_restart.sh`의 S5(정지 중 재시작) · S6(브리지 재시작).
+
 ## 설계 · 계획
 
 - 설계: [`docs/superpowers/specs/2026-11-25-bridge-slice1-design.md`](../../docs/superpowers/specs/2026-11-25-bridge-slice1-design.md)
