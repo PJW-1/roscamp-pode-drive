@@ -192,6 +192,10 @@ class CentralNode(Node):
             f"주문판 갱신 끝: {len(self._board.entries())}건 "
             f"(HELD {len(self._board.held())}건) boot_id={self._life.boot_id}")
         if self._life.state == RUNNING:
+            # 작업 모드가 목록보다 먼저 온 경우. 모드가 나중이면 _set_run_mode가 같은 줄을 남긴다
+            self.get_logger().info(
+                f"목록과 작업 모드 확인: RUNNING 주문판 {len(self._board.entries())}건 "
+                f"boot_id={self._life.boot_id}")
             self._publish_state()
             self._publish()
         else:

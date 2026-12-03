@@ -477,3 +477,28 @@ def test_list_only_stays_syncing_until_run_mode():
             n.destroy_node()
     finally:
         rclpy.shutdown()
+
+
+def test_mode_before_list_logs_running():
+    """작업 모드가 목록보다 먼저 와도 RUNNING이 될 때 로그를 남긴다 (S1 ~ S6 확인에서 찾음)."""
+    rclpy.init(domain_id=66)
+    try:
+        node = CentralNode()
+        log = _Log()
+        node.get_logger = lambda: log
+        peer = rclpy.create_node("central_test_peer")
+        ex = SingleThreadedExecutor()
+        ex.add_node(node)
+        ex.add_node(peer)
+        client = peer.create_client(SetRunMode, "/central/set_run_mode")
+        assert client.wait_for_service(timeout_sec=5)
+        assert _call(ex, client, SetRunMode.Request(mode="RUN")).accepted is True
+        assert node._life.state == "CONNECTING"
+        stub = make_stub([("t1", {"A": 1}, 10, "RECEIVED")], run_mode=None)
+        ex.add_node(stub)
+        wait_running(ex, node)
+        assert any("목록과 작업 모드 확인: RUNNING 주문판 1건" in m for m in log.infos)
+        for n in (node, stub, peer):
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
