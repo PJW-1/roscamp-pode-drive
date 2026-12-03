@@ -1,0 +1,2 @@
+2026-12-03T23:43:15+09:00 V2 single N=5 domain 68 fsm_params=/home/pjw/gz_runs/n4_fpcr26/v2_fsm.yaml
+2026-12-03T23:43:57+09:00 trial.py exit 0
