@@ -1,0 +1,95 @@
+{
+ "n_found": 433,
+ "n": 65,
+ "skipped": {
+  "window_short": 0,
+  "no_path": 0,
+  "outside_windows": 368
+ },
+ "class_count": {
+  "attach": 19,
+  "overshoot": 22,
+  "slow": 22,
+  "wrong_way": 0,
+  "wobble": 0,
+  "other": 2
+ },
+ "class_ratio": {
+  "attach": 0.2923076923076923,
+  "overshoot": 0.3384615384615385,
+  "slow": 0.3384615384615385,
+  "wrong_way": 0.0,
+  "wobble": 0.0,
+  "other": 0.03076923076923077
+ },
+ "cond_count": {
+  "attach": 19,
+  "overshoot": 22,
+  "slow": 23,
+  "wrong_way": 1,
+  "wobble": 2
+ },
+ "next_rot_in_window": 39,
+ "signals": {
+  "a": {
+   "n_overshoot": 22,
+   "spearman": -0.01639809385129052,
+   "overshoot_size_p50": 0.7446577846798371,
+   "w_odom_abs_p50_overshoot": 0.9999999999924927,
+   "w_odom_abs_p50_all": 0.3833714199414136,
+   "w_odom_abs_p50_by_class": {
+    "attach": 0.2630399940927568,
+    "overshoot": 0.9999999999924927,
+    "slow": 0.2424399825661921,
+    "wrong_way": null,
+    "wobble": null,
+    "other": 0.52015137409704
+   },
+   "n_overshoot_turned_past": 22
+  },
+  "b": {
+   "d_p50": 0.19786076247692108,
+   "base_p50": 0.3119184710085392,
+   "sign_same": 0.6307692307692307,
+   "n": 65
+  },
+  "c": {
+   "m_p50": 0.05713193623643731,
+   "w_cmd_abs_p50": 0.4417964638256494,
+   "w_odom_abs_p50": 0.3833714199414136,
+   "rot_dur_p50": 0.7200000000000273
+  },
+  "d": {
+   "n_slow_cond": 23,
+   "r_d": 0.35384615384615387,
+   "n_slow_band": 23,
+   "q": 1.0
+  },
+  "e": {
+   "n_wobble_cond": 2,
+   "r_e": 0.03076923076923077
+  }
+ },
+ "verdicts": {
+  "a": [
+   "배제",
+   "추정"
+  ],
+  "b": [
+   "약함",
+   "추정"
+  ],
+  "c": [
+   "배제",
+   "확인"
+  ],
+  "d": [
+   "지지",
+   "추정"
+  ],
+  "e": [
+   "배제",
+   "추정"
+  ]
+ }
+}
