@@ -6,7 +6,7 @@
 - 근거: #5 설계 Q2, 통신 규칙 IR-60(`docs/설계/통신_규칙.md`), `interfaces/fleet_interfaces/srv/ReportCommand.srv`, contract `report_command`(`/bridge/report_command`, `not_in_fake: true`)
 - 브랜치:
   - **작업 브랜치 `feat/sprint5-admin-commands`** (주문·운영 관제 담당). PR-2에 로드맵 #5와 #7을 함께 담습니다.
-  - 구현은 이 브랜치에서 함께 진행하고, **`dev` 병합 전에 박정욱 님 확인**을 받습니다.
+  - 구현은 이 브랜치에서 하고, **`dev` 병합 전에 박정욱 님 확인**을 받습니다. 해당 줄은 이미 고쳐 두었다. 되돌리길 원하면 알려 달라고 요청한다. 박정욱 님 검토는 GitHub PR에서 요청한다(2026-12-03 사용자 결정).
   - 줄 번호는 이 브랜치 `1e994fd` 기준입니다.
 - 인터페이스: 이 문서의 어떤 변경도 contract · `.srv`를 바꾸지 않습니다(IR-90).
 

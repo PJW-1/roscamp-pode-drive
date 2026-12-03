@@ -47,13 +47,13 @@ def report_node(limit=4):
         _reports=ReportQueue("boot-1", 1.0, 10.0, 3.0, limit, rand=lambda: 0.5),
         _report_clients={HELLO: _ReportClient(), TRIP: _ReportClient(), ORDER: _ReportClient(),
                          COMMAND: _ReportClient()},
-        _pending={}, _not_ready_logged=set(), command_reports=deque(), infos=infos, _fleet_boot_id="boot-1",
+        _pending={}, _not_ready_logged=set(), command_reports=deque(), infos=infos,
+        _fleet_boot_id="boot-1",
         get_logger=lambda: logs,
         _now=lambda: node.now, now=0.0,
         _dispatch=lambda command, now: events.append(command.code), events=events,
         _post=lambda handler, *args: handler(*args))  # 받은 편지함을 바로 비운 것과 같다
     node._report_answered = partial(FleetManagerNode._report_answered, node)
-    node.report_command = partial(FleetManagerNode.report_command, node)
     return node
 
 
@@ -216,6 +216,17 @@ def test_command_result_is_sent_again_after_a_false_answer():
     node.now = 1.1
     FleetManagerNode._flush_reports(node, 1.1)
     assert [r.request_id for r in node._report_clients[COMMAND].requests] == ["r-1", "r-1"]
+
+
+def test_command_result_is_not_sent_again_after_an_accepted_answer():
+    node = report_node()
+    FleetManagerNode.report_command(node, "r-1", "force_partial", "T-1", "ACCEPTED")
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[COMMAND].sent[0], ReportCommand.Response(accepted=True))
+    node.now = 5.0
+    FleetManagerNode._flush_reports(node, 5.0)
+    assert len(node._report_clients[COMMAND].requests) == 1
 
 
 def test_command_result_without_request_id_is_kept_locally_only():

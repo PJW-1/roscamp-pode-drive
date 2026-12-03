@@ -223,6 +223,7 @@ class ReportQueue:
     def _fail(self, request: _Request, now: float) -> None:
         # 다음 간격은 실패(답 없음 · 한도 넘김 · 거절)한 뒤부터 셈
         # TODO(Q-09): IR-40 표에 Hello · ReportOrder 줄이 없어 Report* 값을 임시로 씀
+        # (ReportCommand도 같은 값을 씀. IR-40 표에 줄이 있으나 값은 ReportTrip을 따름)
         slot = self._slots[request.slot_id]
         interval = min(self._first_s * 2 ** slot.step, self._max_s)
         slot.key = None

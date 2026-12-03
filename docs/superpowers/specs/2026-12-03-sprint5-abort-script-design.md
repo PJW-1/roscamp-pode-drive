@@ -155,7 +155,7 @@ fleet이 받음 → 처리됨: 일부 출고(PARTIAL). 운반 건 상태 PARTIAL
 
 **`fleet_manager_node.py` · `adapters.py`(박정욱 님 파일, 5장 협의 뒤)**
 - `_report_clients`에 `COMMAND: create_client(ReportCommand, name("report_command"), callback_group=inbox)`를 더한다.
-- `_REQUEST[COMMAND] = adapters.report_command_request`. `adapters.py`에 `CommandReport` → `ReportCommand.Request` 함수 하나를 더한다(`stamp`는 `to_time`).
+- `_REQUEST[COMMAND] = adapters.report_command_request`. `adapters.py`에 함수 둘을 더한다: `report_command_request`(`CommandReport` → `ReportCommand.Request`, `stamp`는 `to_time`)와 `report_command_accepted`(응답의 `accepted` 읽기).
 - `_report_answered`에 `COMMAND` 갈래: `accepted = bool(response.accepted)`. 지금은 TRIP이 아니면 ORDER로 처리하므로 명시해 갈라야 한다.
 - `report_command(...)`의 `TODO(TT-27)`를 `self._reports.add_command(...)`로 바꾼다. `deque`와 로그 한 줄은 그대로 둔다(기존 시험 `test_node_admin.py`가 씀).
 - 바뀌는 줄은 10줄 안팎이다.
@@ -174,7 +174,7 @@ fleet이 받음 → 처리됨: 일부 출고(PARTIAL). 운반 건 상태 PARTIAL
 `fleet_manager_node.py` · `adapters.py`는 박정욱 님 파일이다. 코드보다 먼저 협의 문서를 쓴다(사람용 · AI용 두 가지, 서문에 브랜치 정보).
 - 위치: `reports/스프린트_5회차/협의_fleet_ReportCommand_송신_2026-12-03_사람용.md` · `…_AI용.md`
 - 내용: 바꾸는 줄(4.4), 까닭(#5 설계 Q2 · IR-60), 큐 규칙이 `ReportTrip`과 같다는 것, 시험, 되돌리는 법.
-- 순서: 협의 문서 → 사용자가 전달 → 구현은 이 브랜치에서 함께 진행하고, PR-2를 `dev`에 병합하기 전에 박정욱 님 확인을 받는다. (#5 설계 Q2 "알리고 검토를 받는다"를 이렇게 풀었다. 확인 전에는 코드에 손대지 않기를 원하면 6장 3번에서 알려 주세요.)
+- 순서: 협의 문서 → 구현은 이 브랜치에서 진행 → 박정욱 님 검토는 GitHub PR(PR-2)에서 요청하고, `dev` 병합 전에 확인을 받는다(2026-12-03 사용자 결정, 6장 3번). #5 설계 Q2 "알리고 검토를 받는다"를 이렇게 풀었다.
 
 ## 6. 사용자에게 확인할 것
 
@@ -208,7 +208,7 @@ fleet이 받음 → 처리됨: 일부 출고(PARTIAL). 운반 건 상태 PARTIAL
 
 ### 3. 팀원 파일 순서 (5장)
 
-협의 문서를 먼저 쓰고 코드는 이 브랜치에서 함께 진행해, 병합 전에 확인을 받는 순서로 적었다. 확인을 받은 뒤에만 코드에 손대기를 원하면 알려 주세요.
+**결정(2026-12-03, 사용자):** 협의 문서를 먼저 쓰고 코드는 이 브랜치에서 진행한다. 박정욱 님 검토는 GitHub PR 때 요청한다.
 
 ## 7. 시험
 

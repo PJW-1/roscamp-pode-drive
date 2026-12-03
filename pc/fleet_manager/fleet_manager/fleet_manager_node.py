@@ -274,7 +274,8 @@ class FleetManagerNode(Node):
             HELLO: self.create_client(Hello, name("hello"), callback_group=inbox),
             TRIP: self.create_client(ReportTrip, name("report_trip"), callback_group=inbox),
             ORDER: self.create_client(ReportOrder, name("report_order"), callback_group=inbox),
-            COMMAND: self.create_client(ReportCommand, name("report_command"), callback_group=inbox),
+            COMMAND: self.create_client(
+                ReportCommand, name("report_command"), callback_group=inbox),
         }
         # 운영 모드: 브리지가 내면 로봇마다 set_mode, 받기 전에는 아무것도 하지 않는다 (IR-73)
         arms = list(self.contract.placeholders.get("arm", []))
