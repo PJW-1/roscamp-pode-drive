@@ -203,3 +203,22 @@ def test_32_pairs_take_the_box_cell_only_when_it_is_the_e3_box_scene():
     import pytest
     with pytest.raises(ValueError):
         b6.safe_pairs32(box, {"B": box}, "B", "C")               # 첫 칸은 oe3여야 한다
+
+
+# ---- 5.4절 (민감도) ----
+
+def test_sens_grades_one_cell_without_the_box_cell():
+    m = {"scen": "oe3", "safe": {"C": _safe(), b6.L1: _safe()}, "S": {"C": _s(LOW), b6.L1: _s(HIGH)},
+         "times": {"C": _t(), b6.L1: T_L1}}
+    assert b6.grade_sens(m, "C")["grade"] == "견딤"
+    m["S"]["C"] = _s(HIGH)
+    v = b6.grade_sens(m, "C")
+    assert v["grade"] == "못 견딤" and v["failed"] == ["3"]
+    m["S"]["C"] = _s(LOW)
+    m["safe"]["C"] = _safe(stalled=1)
+    assert b6.grade_sens(m, "C")["failed"] == ["1"]
+    m["safe"]["C"] = _safe(unknown=1)
+    assert b6.grade_sens(m, "C")["grade"].startswith("판정 못 함")
+    import pytest
+    with pytest.raises(ValueError):
+        b6.grade_sens(dict(m, scen="e3_box"), "C")

@@ -475,3 +475,17 @@ def test_pick_loops_needs_known_rtf_and_ten_complete_runs():
     # 느린 구간이라도 놓침 수를 모르면 판정하지 않는다
     slow = [{**r, "rtf": 0.5, "missed_loops": None} if i == 25 else r for i, r in enumerate(rows)]
     assert tp.loops_table(slow, ["FollowPathMPPI_S_open"])[0]["ok"] is None
+
+
+def test_sensitivity_variants_differ_from_g_in_one_key():
+    """민감도 변형은 G와 d 또는 τ 하나만 다르다(docs/mppi_0b6_time_rule_2026-12-03.md 5.4절)."""
+    specs = ["L1", "G", "G+d044", "G+d066", "G+t052", "G+t078"]
+    body = yaml.safe_load(tune.render(specs))["controller_server"]["ros__parameters"]
+    g = body["FollowPathMPPI_G"]
+    want = {"FollowPathMPPI_G_d044": ("delay_comp_delay_s", 0.044), "FollowPathMPPI_G_d066": ("delay_comp_delay_s", 0.066),
+            "FollowPathMPPI_G_t052": ("delay_comp_tau_s", 0.052), "FollowPathMPPI_G_t078": ("delay_comp_tau_s", 0.078)}
+    for name, (key, value) in want.items():
+        v = body[name]
+        assert {k for k in g.keys() | v.keys() if g.get(k, object()) != v.get(k, object())} == {key}, name
+        assert v[key] == value
+    assert set(want) <= set(body["controller_plugins"])

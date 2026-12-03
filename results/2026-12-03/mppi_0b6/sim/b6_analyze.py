@@ -12,6 +12,8 @@
   2 oe3 방향마다 성공 구간 시간 차이(후보 − L1)가 2 SE 이하, 3 oe3 칸 재개입 평균이 L1의 절반 이하(5.3절).
   허용 오차는 없다. 본 실패(구간 모자람 · 실패 · 멈춤 · 늘어난 접촉 · 느림 · 재개입)는 값을 모르는 구간이 있어도 "미달"로 내고,
   실패가 없는데 값을 모르는 구간 · 10판보다 많은 구간 · 모자란 L1 · 없는 e3_box 칸(장면이 e3_box인 칸만 센다)이 있으면 "판정 못 함"이다.
+- 5.4절 민감도: --sens <oe3 칸>의 FollowPathMPPI_G* 마다 그 칸 하나에서 위 세 항목(1번은 그 칸 몫만)을 보고
+  견딤 · 못 견딤 · 판정 못 함으로 낸다. 기준 G와의 재개입 차이(Welch)는 적기만 한다.
 - oe3 칸의 L1 줄마다 A4 5.6 재현 규칙(실물 1202_l1 대비)을 함께 낸다(5.2 맞추기).
 """
 import argparse
@@ -179,6 +181,15 @@ def run_cell(root: Path, cell: str, out: Path):
     return {"scen": scen, "merge": info, "H": H, "S": S, "safe": SAFE, "time": T, "times": TR}
 
 
+def grade_sens(m, cand):
+    """5.4절 민감도 판정: oe3 칸 하나에서 3.2절 세 항목(1번은 이 칸 몫만). 낱말은 견딤 · 못 견딤 · 판정 못 함."""
+    if m.get("scen") != "oe3":
+        raise ValueError("민감도 칸은 oe3 장면이어야 한다")
+    v = grade_32(m["S"][cand], m["S"][L1], m["times"][cand], m["times"][L1], [(m["safe"][cand], m["safe"][L1])])
+    v["grade"] = {"통과": "견딤", "미달": "못 견딤"}.get(v["grade"], v["grade"])
+    return v
+
+
 def pct(x):
     return "-" if x is None else f"{100 * x:.0f} %"
 
@@ -228,6 +239,7 @@ def main(argv=None):
     ap.add_argument("--cands", nargs="*", default=["FollowPathMPPI_N04", "FollowPathMPPI_N06"])
     ap.add_argument("--judge32", nargs="*", default=[], help="3.2절: <oe3 칸>:<e3_box 칸>")
     ap.add_argument("--cands32", nargs="*", default=["FollowPathMPPI_G"])
+    ap.add_argument("--sens", nargs="*", default=[], help="5.4절: 민감도 칸(oe3). L1과 기준 G를 뺀 FollowPathMPPI_G_* 를 본다")
     a = ap.parse_args(argv)
     root, out = Path(a.root).resolve(), Path(a.out).resolve()  # 분류 도구가 다른 폴더에서 돌아도 같은 곳을 쓴다
     out.mkdir(parents=True, exist_ok=True)
@@ -236,7 +248,16 @@ def main(argv=None):
     cells = {c: run_cell(root, c, out) for c in names}
     with open(a4.REAL_CSV, encoding="utf-8") as fh:
         real = a4.hstats(list(csv.DictReader(fh)))
-    V = {"3.1": {}, "3.2": {}, "reproduce": {}}
+    V = {"3.1": {}, "3.2": {}, "sens": {}, "reproduce": {}}
+    for cell in a.sens:
+        m = cells[cell]
+        for cand in sorted(c for c in m["S"] if c.startswith("FollowPathMPPI_G")):
+            v = grade_sens(m, cand)
+            base = m["S"].get("FollowPathMPPI_G")
+            if base is not None and cand != "FollowPathMPPI_G":
+                d, se = tp.welch(m["S"][cand]["reint"], base["reint"])
+                v["vs_g"] = [d, se]
+            V["sens"][f"{cell}|{short(cand)}"] = v
     for spec in a.judge:
         main_cell, _, box = spec.partition(":")
         m = cells[main_cell]
@@ -290,6 +311,19 @@ def main(argv=None):
             L.append(f"| {cell}{' + ' + v['box_cell'] if v['box_cell'] else ''} | {cand} | {y3(v.get('c1'))}"
                      f" | {tt} {y3(v.get('c2'))} | {f2(v['reint'][0])} · {f2(v['reint'][1])} {y3(v.get('c3'))}"
                      f" | **{v['grade']}** |")
+    if V["sens"]:
+        L += ["", "## 5.4절 민감도 (d · τ ±20 %, 같은 칸 L1 기준)", "",
+              "| 칸 | 설정 | 1 성공 · 멈춤 · 접촉 | 2 A↔B 설정 − L1 s (2 SE) | 3 재개입 설정 · L1 (절반 이하) | 재개입 설정 − G (2 SE) | 판정 |",
+              "|" + "---|" * 7]
+        ys = lambda b: "-" if b is None else ("채움" if b else "못 채움")  # noqa: E731
+        for k, v in V["sens"].items():
+            cell, cand = k.split("|")
+            tt = ", ".join(f"{d} {f2(x[0], 1)} ({f2(None if x[1] is None else 2 * x[1], 1)})"
+                           for d, x in v.get("time", {}).items())
+            vg = v.get("vs_g")
+            vs = "-" if not vg else f"{f2(vg[0])} ({f2(None if vg[1] is None else 2 * vg[1])})"
+            L.append(f"| {cell} | {cand} | {ys(v.get('c1'))} | {tt} {ys(v.get('c2'))}"
+                     f" | {f2(v['reint'][0])} · {f2(v['reint'][1])} {ys(v.get('c3'))} | {vs} | **{v['grade']}** |")
     L += ["", "## A4 5.6 재현 규칙 (oe3 칸의 L1 대 실물 1202_l1)", "",
           "| 칸 | ① 가장 많은 꼴 (시뮬 · 실물) | ② 총변동거리 (≤ 0.25) | ③ 재개입 s/구간 (1.7~5.1) | 판정 |", "|---|---|---|---|---|"]
     for cell, r in V["reproduce"].items():

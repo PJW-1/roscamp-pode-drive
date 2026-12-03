@@ -46,6 +46,11 @@ CANDIDATES = {
           "delay_comp_use_stamp_age": True,
           # 시뮬 Nav2 로그 수준이 warn이라 요약 줄이 남게
           "summary_level": "warn"},
+    # G 위에 겹치는 민감도 변형(d · τ ±20 %)
+    "d044": {"delay_comp_delay_s": 0.044},
+    "d066": {"delay_comp_delay_s": 0.066},
+    "t052": {"delay_comp_tau_s": 0.052},
+    "t078": {"delay_comp_tau_s": 0.078},
 }
 
 
