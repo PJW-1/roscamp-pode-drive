@@ -534,3 +534,44 @@ def test_a_stop_just_inside_reach_still_joins_the_next_lines():
         leg = w.t._line_leg(m, job, k)
         assert leg is not None, k
         assert math.dist(leg.points[0], here) < 1e-9
+
+
+# ---- 바퀴 수 끝(clean_max_laps): 0이면 지금처럼 다음 바퀴, 1 이상이면 그만큼 마친 뒤 집에 선다 ----
+def _first_lap_done_at_home(max_laps):
+    from dataclasses import replace
+    w = World(params=replace(load_params(), clean_max_laps=max_laps))
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1
+    out = w.moves()[-1]
+    w.pos[CLEANER_NAME] = (out.x, out.y)
+    w.report()
+    w.finish(out.goal_id)
+    assert w.t._robots[CLEANER_NAME].goal is None
+    w.t._clean_lap_done(w.t._robots[CLEANER_NAME], w.job)
+    w.pos[CLEANER_NAME] = w.site.node_pose("P-1")
+    return w
+
+
+@pytest.mark.parametrize("max_laps", [0, 2])
+def test_the_next_lap_starts_at_home_unless_the_laps_are_done(max_laps):
+    w = _first_lap_done_at_home(max_laps)
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 2 and w.job.lap == 2
+    assert not w.events("CLEAN_LAPS_END")
+
+
+def test_after_clean_max_laps_the_cleaner_stays_home_and_says_so_once():
+    w = _first_lap_done_at_home(1)
+    n = len(w.moves())
+    for _ in range(20):
+        w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and w.job.lap == 1
+    assert len(w.moves()) == n
+    ends = w.events("CLEAN_LAPS_END")
+    assert len(ends) == 1 and "P-1" in ends[0].detail
+
+
+def test_a_negative_clean_max_laps_is_refused():
+    from dataclasses import replace
+    with pytest.raises(ValueError, match="clean_max_laps"):
+        replace(load_params(), clean_max_laps=-1)
