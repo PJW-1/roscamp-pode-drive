@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NAV2 = ROOT / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
 MPPI_PLUGIN = "nav2_mppi_controller::MPPIController"
 TIMING_SHIM = "pode_timing_shim::TimingShim"
+DELAY_COMP = "pode_delay_comp::DelayCompShim"
 L1 = {"batch_size": 500, "time_steps": 56, "model_dt": 0.05}
 VX_MAX = 0.12  # nav_speed.yaml
 TIMING = {"summary_period_s": 10.0, "slow_ms": 50.0, "summary_level": "info"}
@@ -39,6 +40,10 @@ CANDIDATES = {
     # 12-03 0b-6 (나) 회전 늦추기(docs/mppi_0b6_time_rule_2026-12-03.md 5절): RotationShim 제자리 회전 속도
     "N04": {"rotate_to_heading_angular_vel": 0.4},
     "N06": {"rotate_to_heading_angular_vel": 0.6},
+    # 12-03 0b-6 (가) 지연 보상(docs/mppi_delay_comp_design_2026-12-03.md): TimingShim → DelayCompShim → MPPI
+    "G": {"timed_controller": DELAY_COMP, "inner_controller": MPPI_PLUGIN,
+          "delay_comp_enabled": True, "delay_comp_delay_s": 0.055, "delay_comp_tau_s": 0.065,
+          "delay_comp_use_stamp_age": True},
 }
 
 
