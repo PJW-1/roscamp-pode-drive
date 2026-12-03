@@ -31,7 +31,8 @@ from launch_ros.substitutions import FindPackageShare
 from nav2_common.launch import ReplaceString, RewrittenYaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pode_nav_params import merge, with_avoidance, with_follow_wall, with_peers  # noqa: E402
+from pode_nav_params import (merge, with_avoidance, with_follow_wall,  # noqa: E402
+                             with_follow_wall_options, with_peers)
 
 # ---- 경로와 노드 그룹 상수 ----
 SHARE = Path(get_package_share_directory("pode_nav_config"))
@@ -95,7 +96,7 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, wall_options):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -104,6 +105,7 @@ class WithOverlays(Substitution):
         self._strips = normalize_to_list_of_substitutions(strips)
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
+        self._wall_options = normalize_to_list_of_substitutions(wall_options)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -119,6 +121,7 @@ class WithOverlays(Substitution):
         if perform_substitutions(context, self._follow_wall) == "true":
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
+        with_follow_wall_options(data, perform_substitutions(context, self._wall_options))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -140,7 +143,7 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on),
+                                                           wall_on, arg("follow_wall_options")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -297,6 +300,9 @@ def generate_launch_description():
                               description="true면(청소 로봇) controller_server에 다섯째 controller"
                                           " FollowWall(pode_follow_wall)을 더한다. 품은 RPP의"
                                           " 속도와 충돌 검사는 FollowPath 값을 쓴다"),
+        DeclareLaunchArgument("follow_wall_options", default_value="",
+                              description="FollowWall 고쳐 보기 후보(띄어 씀, 기본 빈 값): front, corner"
+                                          "(pode_nav_params.FOLLOW_WALL_OPTIONS). follow_wall이 true여야 한다"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

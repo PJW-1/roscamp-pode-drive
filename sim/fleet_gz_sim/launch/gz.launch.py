@@ -56,6 +56,8 @@ ARGS = {
                                      " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
                                      " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
                                      "(main과 같음, 실물 확인 전)"),
+    "cleaner_follow_wall_options": ("", "FollowWall 고쳐 보기 후보(띄어 씀, 예: front corner). 기본 빈 값."
+                                        " cleaner_follow_wall:=true인 청소 로봇에만 간다"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
@@ -378,6 +380,12 @@ def _start(context):
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
+    wall_options = " ".join(value("cleaner_follow_wall_options").split())
+    if wall_options:
+        unknown = [n for n in wall_options.split() if n not in launch_parts.FOLLOW_WALL_OPTIONS]
+        if unknown or not walls:
+            raise ValueError(f"cleaner_follow_wall_options={wall_options!r}: known "
+                             f"{launch_parts.FOLLOW_WALL_OPTIONS}, needs cleaners and cleaner_follow_wall:=true")
     # 청소 로봇만 고정 경로 충돌 검사를 켠다(시뮬 전용 스위치)
     checked = (set(value("cleaners").split())
                if flag(value("cleaner_collision_check"), "cleaner_collision_check") else set())
@@ -426,7 +434,8 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls)
+                                      follow_wall=robot in walls,
+                                      follow_wall_options=wall_options if robot in walls else "")
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
