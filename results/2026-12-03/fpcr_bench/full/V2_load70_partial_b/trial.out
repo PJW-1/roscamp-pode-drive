@@ -1,0 +1,19 @@
+ready 18:58:02
+g1 50/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 190s
+g1 100/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 370s
+Traceback (most recent call last):
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 491, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 471, in main
+    rec = bench.trial(case, k)
+          ^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 358, in trial
+    time.sleep(0.002)
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 454, in <lambda>
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 454, in <genexpr>
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+KeyboardInterrupt
+terminate called without an active exception

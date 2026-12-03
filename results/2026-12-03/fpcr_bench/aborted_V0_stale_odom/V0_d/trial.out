@@ -1,0 +1,4 @@
+ready 17:33:27
+near 50/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 280s
+near 100/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 6} 550s
+near 150/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 10} 826s

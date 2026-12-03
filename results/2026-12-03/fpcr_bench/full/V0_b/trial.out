@@ -1,0 +1,21 @@
+ready 17:49:37
+g1 50/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 175s
+g1 100/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 350s
+g1 150/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 524s
+g1 200/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 698s
+g1 250/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 872s
+g1 300/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 1045s
+g1 350/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 1219s
+g1 400/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 1393s
+g1 450/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 1566s
+g1 500/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 1739s
+g5 50/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 1913s
+g5 100/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 2087s
+g5 150/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 2261s
+g5 200/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 2441s
+g5 250/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 2627s
+g5 300/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 2808s
+g5 350/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 2989s
+g5 400/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 3193s
+g5 450/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 3385s
+g5 500/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 2} 3581s
