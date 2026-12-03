@@ -100,7 +100,7 @@ SUPER=1 source tools/real_pode/pc_env.sh; ros2 topic echo /pode2/battery/percent
 | RUN 전 출발 | 없음. 관제가 pode2 보고(12:25:36)를 받은 뒤 RUN(12:25:48)까지 goal 0(`clean_wait_run_mode`) |
 | 관제 경고 | `ARM_STATE_LOST` 2개(팔 없는 판이라 나옴, 청소와 무관). 그 밖의 WARN · ERROR 없음 |
 | 배터리 | 판 직전 94.6 %(7.56 V), 판 끝 91.9 %(관제 보고) |
-| 접촉 | 사용자 확인 대기(판 중 보고 없음) |
+| 접촉 | 없음(사용자 눈 확인, 12:38) |
 | 고정 경로 충돌 검사 | 끔(실행 묶음 기본값), 속도 0.12 m/s |
 
 ### 3.2 계획 줄과 실제 궤적 비교 (`path_overlay_r1.txt`)
