@@ -93,6 +93,15 @@ def test_a4_candidates_change_only_wz_std_or_the_path_angle_critic():
         k: v for k, v in base.items() if k != "PathAngleCritic"}
 
 
+def test_0b6_candidates_change_only_the_shim_rotation_speed():
+    """N04 · N06은 RotationShim 제자리 회전 속도만 낮춘다(docs/mppi_0b6_time_rule_2026-12-03.md 5절)."""
+    body = yaml.safe_load(tune.render(["L1", "N04", "N06"]))["controller_server"]["ros__parameters"]
+    base, n04, n06 = (body[f"FollowPathMPPI_{s}"] for s in ("L1", "N04", "N06"))
+    assert base["rotate_to_heading_angular_vel"] == 1.0
+    assert n04 == {**base, "rotate_to_heading_angular_vel": 0.4}
+    assert n06 == {**base, "rotate_to_heading_angular_vel": 0.6}
+
+
 def test_unknown_candidates_are_refused():
     with pytest.raises(ValueError, match="unknown candidate"):
         tune.render(["S_nope"])

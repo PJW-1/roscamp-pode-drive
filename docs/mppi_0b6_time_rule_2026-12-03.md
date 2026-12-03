@@ -53,3 +53,29 @@
 
 - 순서는 Drive 계획 0b-6을 따른다: (나) 회전 늦추기 → 시뮬 지연 크기를 실물에 맞추기 → (가) 지연 보상.
 - 회전 속도 값, 장면, 판 수, 응답 노드 값, DelayCompShim 값은 칸을 만들 때 여기에 적는다.
+
+### 5.1 (나) 회전 늦추기 칸 (12-03 낮, 칸을 돌리기 전에 적음)
+
+사용자 지시(12-03 낮)대로다. 이번에는 (나)와 5.2 맞추기까지 하고, (가) 지연 보상은 하지 않는다.
+
+공통: 학원 PC, 이 브랜치(`aedd5bbb` 위, main을 합치지 않음. A4 `12772a7c`와 같은 주행 코드), 새 빌드 폴더 `~/ros2camp/wt/mppi-0b6-run-ws`. controller마다 10판, 칸 안에서 controller를 번갈아 돈다. Gazebo 각가속도 한계 20, 응답 노드는 실물 값(A4의 D1) `v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072`, 라이다 잡음 0.003, keeper 켬, `mppi_auto:=false`, headless, 도메인 65(실물 청소 판은 도메인 6). 후보 설정은 `tools/nav_bench/mppi_tune.py`가 만든 `sim/fleet_gz_sim/nav_overrides/mppi_0b6.yaml`이고, 그 안의 L1은 A4의 `mppi_a4.yaml` L1과 같다(값 비교로 확인). 잠금은 `~/ros2camp/.heavy_run.lock` 하나로 Gazebo를 하나씩만 돈다. 칸 bag은 A4와 같은 토픽으로 남긴다.
+
+| 칸 | 장면 | controller (각 10판) | 보는 것 |
+|---|---|---|---|
+| `N_oe3` | `oe3` 두 방향(`to_e3` · `to_oout`, `docs/mppi_sim_tune_2026-12-02/oe3.yaml`) | `FollowPathMPPI_L1`(`rotate_to_heading_angular_vel` 1.0), `FollowPathMPPI_N04`(0.4), `FollowPathMPPI_N06`(0.6), `FollowPathGoal`(RPP) | 3.1절 ① · ② · ③, 넘길 때 \|odom w\| |
+| `N_e3box` | `e3_box`(`docs/mppi_sim_tune_2026-12-02/e3_box.yaml`) | `FollowPathMPPI_L1`, `FollowPathMPPI_N04` | 안전 확인: 기둥 옆 제자리 회전의 접촉 |
+
+- 후보 N04 · N06은 L1에서 `rotate_to_heading_angular_vel`만 바꾼다(`tools/test/test_mppi_tune.py`의 시험으로 확인). `max_angular_accel` 2.0, `angular_dist_threshold` 0.25, `closed_loop`는 그대로다.
+- 판정 대상은 N04다(3.1절). N06은 넘김 속도와 지나침이 단계적으로 같이 움직이는지 보는 참고 줄이고, N06에도 3.1절 등급을 같은 방법으로 적는다. 순서(L1 1.0 → N06 0.6 → N04 0.4)대로 지나침 비율이 낮아지는지를 함께 적는다.
+- 3.1절 ③의 접촉은 두 칸을 따로 적는다: `N_oe3`에서 N04의 접촉 판이 L1보다 늘지 않고, `N_e3box`에서도 N04의 접촉 판이 L1보다 늘지 않아야 ③을 채운다. 성공 10/10과 10 s 넘는 멈춤 0도 두 칸 모두에서 본다(`e3_box`의 구간은 그 장면 파일의 두 구간).
+- 넘김 꼴은 A4와 같은 정의 · 도구(`results/2026-12-02/mppi_pi4_real/analysis/handoff_classify.py`)로 나눈다. 구간 표는 `tools/nav_bench/tune_report.py`로 낸다.
+- 실시간 비: 구간의 실시간 비가 0.9 미만인 판(controller, 판 번호)은 버리고, 같은 조건의 보충 칸(`<칸>_r1`)에서 모자란 판만큼 붙인다(A4의 `a4_analyze.py` `merge_cell`과 같은 규칙). 버린 판은 수와 까닭을 적는다.
+- 실물 청소 판(pode2, 도메인 6)이 같은 PC에서 돌 수 있다. 실물 쪽이 느려지거나 끊긴다고 하면 Gazebo를 멈추고, 멈춘 칸은 버린 뒤 처음부터 다시 돈다.
+- 결과: `results/2026-12-03/mppi_0b6/`(표 · 판정 · 칸 설정). 구간 원본 json과 bag은 `~/ros2camp/podedrive_ws/mppi_0b6_2026-12-03/sim/<칸>`에 두고 커밋하지 않는다.
+
+### 5.2 시뮬 지연 크기 맞추기 (바꿀 값은 자료 비교 뒤, 칸을 돌리기 전에 여기에 더한다)
+
+- 목표는 A4 기준 5.6의 재현 규칙이다: ① 가장 많은 꼴이 같다, ② 꼴 분포의 총변동거리 0.25 이하, ③ 재개입이 실물 3.4 s/구간의 0.5~1.5배(1.7~5.1).
+- 먼저 Gazebo 없이 실물 `1202_l1`과 시뮬 D1 L1을 넘김 단위로 견준다. 시뮬 쪽 bag은 A4 D1(집 PC에 있음) 대신 이 PC `N_oe3` 칸의 L1 줄(A4 D1과 같은 설정)을 쓰고, A4 D1의 커밋된 넘김 csv와 숫자가 같은 쪽인지 함께 적는다.
+- 비교 뒤 가장 의심되는 하나와 바꿀 값을 이 절에 적고 push한 다음, 그 하나만 바꾼 L1 칸(oe3 두 방향 10판)을 1~2개 돈다.
+
