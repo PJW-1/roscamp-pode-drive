@@ -4,3 +4,162 @@
 def test_seed_sets_run(conn, seeded):
     """seed는 처음 값 PAUSE를 RUN으로 바꾼다 (시험 DB는 바로 일하는 상태)."""
     assert conn.execute("select run_mode from run_state").fetchone()[0] == "RUN"
+
+
+# ---- 시험 도우미 ----
+import threading
+import uuid
+
+import psycopg
+import pytest
+
+from service_bridge.core.run_mode import (INITIAL_VIEW, RunModeOut, RunModeSync, RunModeView,
+                                           read_run_mode, set_run_mode)
+from service_bridge.core.types import PlaceError
+
+
+def _key() -> str:
+    return str(uuid.uuid4())
+
+
+def _actions(conn):
+    return conn.execute("SELECT action, result, request_id, payload FROM admin_action "
+                        "ORDER BY action_id").fetchall()
+
+
+def test_initial_view():
+    assert INITIAL_VIEW == RunModeView("PAUSE", False)
+
+
+def test_no_row_reads_pause(conn, seeded):
+    conn.execute("delete from run_state")
+    assert read_run_mode(conn) == "PAUSE"
+
+
+def test_change_writes_state_and_action(conn, seeded):
+    admin, key = seeded["accounts"]["admin"], _key()
+    assert set_run_mode(conn, "PAUSE", admin, key) == RunModeOut("PAUSE", True)
+    assert conn.execute("select run_mode, updated_by from run_state").fetchall() == [("PAUSE", admin)]
+    assert _actions(conn) == [("SERVICE_PAUSE", "LOCAL", key,
+                               {"from": "RUN", "to": "PAUSE", "via": "button"})]
+
+
+def test_same_mode_still_records(conn, seeded):
+    admin, key = seeded["accounts"]["admin"], _key()
+    before = conn.execute("select updated_at from run_state").fetchone()[0]
+    assert set_run_mode(conn, "RUN", admin, key) == RunModeOut("RUN", False)
+    rows = _actions(conn)
+    assert len(rows) == 1 and rows[0][0] == "SERVICE_RESUME"
+    assert rows[0][3]["from"] == rows[0][3]["to"] == "RUN"
+    assert conn.execute("select updated_at from run_state").fetchone()[0] == before
+
+
+def test_same_key_replays_even_after_change(conn, seeded):
+    admin, k1, k2 = seeded["accounts"]["admin"], _key(), _key()
+    set_run_mode(conn, "PAUSE", admin, k1)
+    set_run_mode(conn, "RUN", admin, k2)
+    assert set_run_mode(conn, "PAUSE", admin, k1) == RunModeOut("PAUSE", True, replayed=True)
+    assert read_run_mode(conn) == "RUN"
+    assert len(_actions(conn)) == 2
+
+
+def test_same_key_other_body_conflicts(conn, seeded):
+    admin, other, k1 = seeded["accounts"]["admin"], seeded["accounts"]["tester"], _key()
+    set_run_mode(conn, "PAUSE", admin, k1)
+    for res in (set_run_mode(conn, "RUN", admin, k1), set_run_mode(conn, "PAUSE", other, k1)):
+        assert isinstance(res, PlaceError)
+        assert (res.status, res.code) == (409, "IDEMPOTENCY_CONFLICT")
+    assert len(_actions(conn)) == 1
+
+
+def test_key_used_by_other_action_conflicts(conn, seeded):
+    admin, key = seeded["accounts"]["admin"], _key()
+    conn.execute("INSERT INTO admin_action (account_id, action, request_id, result) "
+                 "VALUES (%s, 'FORCE_PARTIAL', %s, 'SENT')", (admin, key))
+    res = set_run_mode(conn, "PAUSE", admin, key)
+    assert isinstance(res, PlaceError) and (res.status, res.code) == (409, "IDEMPOTENCY_CONFLICT")
+    assert read_run_mode(conn) == "RUN"
+
+
+def test_two_keys_same_mode_change_once(conn, seeded, test_db):
+    from conftest import _dsn
+    admin = seeded["accounts"]["admin"]
+    barrier = threading.Barrier(2, timeout=10)
+    out: list = []
+
+    def run(key):
+        with psycopg.connect(_dsn(test_db), autocommit=True) as c:
+            barrier.wait()
+            out.append(set_run_mode(c, "PAUSE", admin, key))
+
+    ts = [threading.Thread(target=run, args=(_key(),)) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(20)
+    assert sorted(o.changed for o in out) == [False, True]
+    assert len(_actions(conn)) == 2
+    assert read_run_mode(conn) == "PAUSE"
+
+
+# ---- RunModeSync (DB 없음) ----
+def test_sends_once_per_target():
+    s = RunModeSync()
+    assert s.next_send(0, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+    assert s.next_send(0, "b1", "SYNCING", "RUN") is None
+    assert s.on_answer(0.1, ("b1", "RUN"), True) == "applied"
+    assert s.next_send(5, "b1", "SYNCING", "RUN") is None
+    assert s.is_applied("b1", "RUN") is True
+
+
+def test_lost_or_unknown_sends_nothing():
+    s = RunModeSync()
+    assert s.next_send(0, "b1", "LOST", "RUN") is None
+    assert s.next_send(0, None, "SYNCING", "RUN") is None
+    assert s.next_send(0, "b1", "SYNCING", None) is None
+
+
+def test_five_misses_then_every_ten_seconds():
+    s = RunModeSync()
+    t = 0.0
+    for i in range(1, 5):
+        assert s.next_send(t, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+        assert s.on_answer(t, ("b1", "RUN"), None) == "retry"
+        assert s.next_send(t + 0.9, "b1", "SYNCING", "RUN") is None
+        t += 1.0
+    assert s.next_send(t, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+    assert s.on_answer(t, ("b1", "RUN"), None) == "slow"
+    assert s.next_send(t + 9.9, "b1", "SYNCING", "RUN") is None
+    assert s.next_send(t + 10.0, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+
+
+def test_rejected_logs_once_and_retries_every_30s():
+    s = RunModeSync()
+    assert s.next_send(0, "b1", "SYNCING", "RUN")
+    assert s.on_answer(0, ("b1", "RUN"), False) == "rejected_first"
+    assert s.next_send(29.9, "b1", "SYNCING", "RUN") is None
+    assert s.next_send(30.0, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+    assert s.on_answer(30.0, ("b1", "RUN"), False) == "rejected"
+    assert s.is_applied("b1", "RUN") is False
+
+
+@pytest.mark.parametrize("change", [("b1", "PAUSE"), ("b2", "RUN")])
+def test_new_boot_or_want_restarts_at_once(change):
+    s = RunModeSync()
+    t = 0.0
+    for _ in range(5):
+        assert s.next_send(t, "b1", "SYNCING", "RUN")
+        s.on_answer(t, ("b1", "RUN"), None)
+        t += 1.0
+    assert s.next_send(t + 1, "b1", "SYNCING", "RUN") is None  # 10 s 대기 중
+    assert s.next_send(t + 1, change[0], "SYNCING", change[1]) == change
+
+
+@pytest.mark.parametrize("new", [("b1", "PAUSE"), ("b2", "RUN")])
+def test_late_answer_for_old_target_does_not_apply_new_one(new):
+    s = RunModeSync()
+    assert s.next_send(0, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+    assert s.next_send(0.5, new[0], "SYNCING", new[1]) is None  # 보내는 중
+    assert s.on_answer(1.0, ("b1", "RUN"), True) == "stale"
+    assert s.is_applied(*new) is False
+    assert s.next_send(1.0, new[0], "SYNCING", new[1]) == new

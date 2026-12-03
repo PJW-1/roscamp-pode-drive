@@ -1,0 +1,158 @@
+# ---- 작업 모드 (로드맵 #9, ROS 의존 없음) ----
+# run_state 한 줄(현재 값)과 admin_action 한 줄(누른 기록, result LOCAL)을 한 트랜잭션에 쓴다.
+# RunModeSync는 central로 보낼 때와 다시 보낼 때를 판단한다(보내기 자체는 브리지 노드 몫).
+from dataclasses import dataclass
+
+import psycopg
+from psycopg.errors import UniqueViolation
+from psycopg.types.json import Jsonb
+
+from service_bridge.core.types import PlaceError
+
+RUN_MODES = ("RUN", "PAUSE")
+ACTIONS = {"RUN": "SERVICE_RESUME", "PAUSE": "SERVICE_PAUSE"}
+_DEFAULT = "PAUSE"  # 줄이 없으면 정지로 본다
+
+
+@dataclass(frozen=True)
+class RunModeOut:
+    run_mode: str
+    changed: bool
+    replayed: bool = False   # 같은 키로 다시 온 요청(아무것도 쓰지 않음)
+
+
+@dataclass(frozen=True)
+class RunModeView:
+    run_mode: str
+    applied: bool            # central이 이 값을 받아 적용했는가
+
+
+INITIAL_VIEW = RunModeView(_DEFAULT, False)
+
+
+class _KeyRace(Exception):
+    """다른 접수가 같은 키를 먼저 커밋했다 (admin_action_request_id_key 충돌)."""
+
+
+def read_run_mode(conn: psycopg.Connection) -> str:
+    row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()
+    return row[0] if row else _DEFAULT
+
+
+def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int,
+                 key: str) -> RunModeOut | PlaceError:
+    """작업 모드를 바꾸고 admin_action 한 줄을 남긴다. 트랜잭션은 여기서 연다.
+
+    잠금 대기 초과 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). mode · 역할은 보지 않는다(웹 몫).
+    같은 값으로 눌러도 기록은 남긴다(changed=False). #12(마감)도 이 함수를 쓴다.
+    """
+    try:
+        with conn.transaction():
+            return _set(conn, mode, account_id, key)
+    except _KeyRace:
+        # 같은 키가 동시에 들어옴: 먼저 커밋된 쪽을 새 트랜잭션에서 읽어 답한다
+        with conn.transaction():
+            found = _replay_or_conflict(conn, mode, account_id, key)
+        return found if found is not None else PlaceError(
+            409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
+
+
+def _set(conn: psycopg.Connection, mode: str, account_id: int,
+         key: str) -> RunModeOut | PlaceError:
+    row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone()
+    found = _replay_or_conflict(conn, mode, account_id, key)
+    if found is not None:
+        return found
+    before = row[0] if row else _DEFAULT
+    changed = before != mode
+    if row is None:
+        conn.execute(
+            "INSERT INTO run_state (id, run_mode, updated_by) VALUES (1, %s, %s) "
+            "ON CONFLICT (id) DO UPDATE SET run_mode = EXCLUDED.run_mode, "
+            "updated_by = EXCLUDED.updated_by", (mode, account_id))
+    elif changed:
+        conn.execute("UPDATE run_state SET run_mode = %s, updated_by = %s WHERE id = 1",
+                     (mode, account_id))
+    try:
+        with conn.transaction():  # SAVEPOINT: 충돌해도 바깥 트랜잭션은 산다
+            conn.execute(
+                "INSERT INTO admin_action (account_id, action, request_id, result, payload) "
+                "VALUES (%s, %s, %s, 'LOCAL', %s)",
+                (account_id, ACTIONS[mode], key,
+                 Jsonb({"from": before, "to": mode, "via": "button"})))
+    except UniqueViolation as e:
+        if e.diag.constraint_name == "admin_action_request_id_key":
+            raise _KeyRace() from e
+        raise
+    return RunModeOut(mode, changed)
+
+
+def _replay_or_conflict(conn: psycopg.Connection, mode: str, account_id: int,
+                        key: str) -> RunModeOut | PlaceError | None:
+    row = conn.execute("SELECT action, account_id, payload FROM admin_action "
+                       "WHERE request_id = %s", (key,)).fetchone()
+    if row is None:
+        return None
+    action, account, payload = row
+    if action != ACTIONS[mode] or account != account_id:
+        return PlaceError(409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
+    # 처음 답을 그대로 낸다(그 뒤 값이 바뀌었어도)
+    return RunModeOut(mode, payload["from"] != payload["to"], True)
+
+
+class RunModeSync:
+    """central에 작업 모드를 보낼 때를 정한다. 시간은 monotonic 초를 받는다(시계를 읽지 않음)."""
+
+    TRIES = 5
+    RETRY_SEC = 1.0
+    SLOW_SEC = 10.0
+    REJECTED_SEC = 30.0
+
+    def __init__(self) -> None:
+        self._cur: tuple[str, str] | None = None   # 지금 목표 (boot_id, want)
+        self._sending = False
+        self._tries = 0
+        self._next_at = 0.0
+        self._rejected_logged = False
+        self._applied: tuple[str, str] | None = None
+
+    def is_applied(self, boot_id: str | None, want: str | None) -> bool:
+        return boot_id is not None and want is not None and self._applied == (boot_id, want)
+
+    def next_send(self, now: float, boot_id: str | None, view: str,
+                  want: str | None) -> tuple[str, str] | None:
+        if boot_id is not None and want is not None and (boot_id, want) != self._cur:
+            # 목표가 바뀜: 횟수를 비우고 바로 보낼 수 있게 한다
+            self._cur = (boot_id, want)
+            self._tries = 0
+            self._next_at = 0.0
+            self._rejected_logged = False
+        if self._sending or view == "LOST" or boot_id is None or want is None:
+            return None
+        if self._applied == self._cur or now < self._next_at:
+            return None
+        self._sending = True
+        return self._cur
+
+    def on_answer(self, now: float, sent: tuple[str, str], accepted: bool | None) -> str:
+        self._sending = False
+        if sent != self._cur:
+            # 늦게 온 옛 목표의 답: 그 목표만 반영으로 적고 새 목표는 바로 보낸다
+            if accepted:
+                self._applied = sent
+            return "stale"
+        if accepted:
+            self._applied = sent
+            return "applied"
+        if accepted is False:
+            self._tries = 0
+            self._next_at = now + self.REJECTED_SEC
+            first = not self._rejected_logged
+            self._rejected_logged = True
+            return "rejected_first" if first else "rejected"
+        self._tries += 1
+        if self._tries < self.TRIES:
+            self._next_at = now + self.RETRY_SEC
+            return "retry"
+        self._next_at = now + self.SLOW_SEC
+        return "slow" if self._tries == self.TRIES else "retry"
