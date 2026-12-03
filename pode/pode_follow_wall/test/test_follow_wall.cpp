@@ -385,9 +385,18 @@ protected:
   }
 
   // 북동 모퉁이 지도: 가로 벽 면 y = wall_y(없으면 NaN), 세로 벽 면 x = kEastWallX
-  nav_msgs::msg::OccupancyGrid makeCornerMap(double wall_y) const
+  nav_msgs::msg::OccupancyGrid makeCornerMap(double wall_y, double south_y = kNoWall) const
   {
     auto g = makeMap(wall_y);
+    if (std::isfinite(south_y)) {
+      // 남쪽 가로 벽: 면 y = south_y, 그 아래 3칸
+      const int row = static_cast<int>(std::lround(south_y / 0.01));
+      for (int r = row - 3; r < row; ++r) {
+        for (int c = 0; c < 500; ++c) {
+          g.data[r * 500 + c] = 100;
+        }
+      }
+    }
     const int col = static_cast<int>(std::lround(kEastWallX / 0.01));
     const int top = std::isfinite(wall_y) ? static_cast<int>(std::lround(wall_y / 0.01)) + 3 : 400;
     for (int r = 0; r < top; ++r) {
@@ -407,7 +416,8 @@ protected:
   }
 
   // 참 자세에서 본 scan(laser 틀): 가로 벽 y = wall_y(없으면 NaN)와 세로 벽 x = kEastWallX
-  sensor_msgs::msg::LaserScan makeCornerScan(const Pose & truth, double wall_y) const
+  sensor_msgs::msg::LaserScan makeCornerScan(
+    const Pose & truth, double wall_y, double south_y = kNoWall) const
   {
     auto s = makeScan(truth, kNoWall);
     const double lx = truth.x + std::cos(truth.yaw) * kLaserX;
@@ -426,6 +436,12 @@ protected:
       if (cs > 1e-9) {
         const double t = (kEastWallX - lx) / cs;
         if (ly + t * sn <= top) {
+          r = std::min(r, t);
+        }
+      }
+      if (std::isfinite(south_y) && sn < -1e-9) {
+        const double t = (south_y - ly) / sn;
+        if (lx + t * cs <= kEastWallX) {
           r = std::min(r, t);
         }
       }
@@ -899,6 +915,61 @@ TEST_F(FollowWallFrontTest, HandedToTheSideFilterAfterTheTurn)
   EXPECT_FALSE(fw_->frontActive());
   EXPECT_NEAR(fw_->filtered(), before, 0.001);
   EXPECT_NEAR(fw_->filtered(), -kLag, 0.002);
+}
+
+TEST_F(FollowWallFrontTest, NewPlanDropsTheFrontValue)
+{
+  // 새 경로를 받으면 앞 벽 값을 버린다(다음 다리에 옆 벽이 없어도 남지 않게)
+  fw_->feedMap(makeCornerMap(kPathY + 0.08));
+  approach(kPathY + 0.08, kLag);
+  ASSERT_TRUE(fw_->frontActive());
+  fw_->setPlan(makeLPath());
+  EXPECT_FALSE(fw_->frontActive());
+}
+
+TEST_F(FollowWallFrontTest, ScanDelayIsTakenOutOfTheFrontError)
+{
+  // 추정 자세는 맞다. scan이 0.1 s 전에 찍혀 앞 벽이 0.12 m/s x 0.1 s = 12 mm 멀게 재진 것은 오차가 아니다
+  fw_->feedMap(makeCornerMap(kPathY + 0.08));
+  for (int k = 0; k < 60; ++k) {
+    const double x = 2.32 + 0.002 * k;
+    auto scan = makeCornerScan({x - 0.012, kPathY, 0.0}, kPathY + 0.08);
+    scan.header.stamp = rclcpp::Time(scan.header.stamp) - rclcpp::Duration::from_seconds(0.1);
+    stepScan({x, kPathY, 0.0}, scan);
+  }
+  EXPECT_TRUE(fw_->frontActive());
+  EXPECT_NEAR(fw_->frontFiltered(), 0.0, 0.002);
+  EXPECT_FALSE(fw_->shifted());
+}
+
+TEST_F(FollowWallFrontTest, AWallSeenFrontAndSideIsCorrectedOnce)
+{
+  // 비스듬히 선 자세(40도): 세로 벽이 앞 창과 오른쪽 옆 창에 함께 잡힌다. 옆 필터만 그 벽을 보정한다
+  fw_->feedMap(makeCornerMap(kPathY + 0.08));
+  approach(kPathY + 0.08, kLag);
+  const double yaw = 40.0 * M_PI / 180.0;
+  for (int k = 0; k < 40; ++k) {
+    stepScan({2.50, 1.80, yaw}, makeCornerScan({2.50 + kLag, 1.80, yaw}, kPathY + 0.08));
+  }
+  EXPECT_FALSE(fw_->frontActive());
+  EXPECT_NEAR(fw_->filtered(), -kLag, 0.002);
+  ASSERT_FALSE(primary_->last_plan.poses.empty());
+  EXPECT_NEAR(primary_->last_plan.poses.front().pose.position.x, kCornerX - kLag, 0.002);
+}
+
+TEST_F(FollowWallFrontTest, HandedOverEvenWhenANewFrontWallShowsUp)
+{
+  // 모퉁이를 돈 바로 그 주기에 앞 창에 다음 벽(남쪽)이 보여도, 옆 필터는 재던 벽의 값에서 이어 간다
+  const double south = 1.53;
+  fw_->feedMap(makeCornerMap(kPathY + 0.08, south));
+  approach(kPathY + 0.08, kLag);
+  ASSERT_TRUE(fw_->frontActive());
+  stepScan({kCornerX - 0.02, 1.80, -M_PI / 2},
+    makeCornerScan({kCornerX - 0.02 + kLag, 1.80, -M_PI / 2}, kPathY + 0.08, south));
+  EXPECT_NEAR(fw_->filtered(), -kLag, 0.002);
+  // 새 앞 벽(남쪽)은 0에서 다시 잰다
+  EXPECT_TRUE(fw_->frontActive());
+  EXPECT_NEAR(fw_->frontFiltered(), 0.0, 0.002);
 }
 
 class FollowWallFrontHoldTest : public FollowWallFrontTest

@@ -803,8 +803,9 @@ def test_no_follow_wall_option_is_given_by_default(made):
     assert set(_wall_options(actions).values()) == {""}
 
 
-@pytest.mark.parametrize("over", [{"cleaners": "pode3"}, {"cleaner_follow_wall": "true"}],
-                         ids=["switch_off", "no_cleaner"])
+@pytest.mark.parametrize("over", [{"cleaners": "pode3"}, {"cleaner_follow_wall": "true"},
+                                  {"cleaners": "pode9", "cleaner_follow_wall": "true"}],
+                         ids=["switch_off", "no_cleaner", "cleaner_not_in_the_layout"])
 def test_follow_wall_options_without_a_follow_wall_cleaner_stop_the_launch(made, over):
     with pytest.raises(ValueError, match="cleaner_follow_wall_options"):
         run(made, layout="d2", cleaner_follow_wall_options="front", **over)
