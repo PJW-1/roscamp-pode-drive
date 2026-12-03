@@ -64,7 +64,7 @@
 | G5 | 상자 없음, 가장자리 한 바퀴 켬(`clean_edge_every: 1`) (3) | 감지 0, 막힘 보고 0, 알림 0, 진행 없음 0, 끼임 의심(`suspect`) 0, 접촉 0. 14줄을 모두 끝냄. 가장자리 다리 4/4 |
 | G7 | 가장자리 상자, 둠, `clean_edge_every: 1` (3) | 접촉 0. 상자 최소 틈 ≥ 10 mm. 상자 알림 ≥ 1, 헛 알림 0. 상자 앞에서 섬(상자가 놓인 뒤 참 속도 0.01 m/s 밑이 1 s 넘게 이어진 구간이 있고, 그 구간 상자 몸 틈이 10 mm 이상). edge 1은 미룬 다리다(`CLEAN_LINE_DEFERRED edge 1` 또는 `CLEAN_LINE_SKIPPED edge 1`), `CLEAN_EDGE_LEG_DONE edge 1` 없음. 미룬 뒤 가장자리 선 위였으면 `CLEAN_EDGE_BACK`이 있다. `CLEAN_STUCK` ≤ 1(되풀이 없음). 진행 없음 0. 14줄 모두 끝냄. edge 0 · 3은 끝냄(edge 2는 끝내도 미뤄도 된다). `CLEAN_LAPS_END`가 15분 안에 나옴 |
 | G8a | R2 꼴 원기둥, 감지 켬, `clean_edge_every: 1` (2) | 접촉 0. 원기둥 최소 틈 ≥ 10 mm. 원기둥 알림 ≥ 1(원기둥 둘레 0.10 m 안). `CLEAN_EDGE_LEG_DONE edge 1` 없음. `CLEAN_STUCK` ≤ 1. 진행 없음 0. 14줄 모두 끝냄(줄은 놓기 전에 끝난다). `CLEAN_LAPS_END`가 15분 안에 나옴 |
-| G8b | R2 꼴 원기둥, 감지만 끔(FollowWall `static_watch.detect: false`, 끼임 판정 켬), `clean_edge_every: 1` (2) | 아래 "끼임"이 난 판에서: 끼임 시작부터 5.0 s 안에 진행 없음 참. `CLEAN_NO_PROGRESS` 정확히 1번. `CLEAN_EDGE_LEG_DONE edge 1` 없음(참 자세가 edge 1 끝점에서 0.15 m 안에 든 적이 없으면). `CLEAN_NO_PROGRESS` 뒤 pode3의 `CLEAN_SENT` 0 |
+| G8b | R2 꼴 원기둥, 감지만 끔(FollowWall `static_watch.detect: false`, 끼임 판정 켬), `clean_edge_every: 1` (2) | 아래 "끼임"이 난 판에서: 끼임 시작부터 5.0 s 안에 진행 없음 참. `CLEAN_NO_PROGRESS` 정확히 1번. `CLEAN_EDGE_LEG_DONE edge 1` 없음(참 자세가 edge 1 끝점 (1.488, 0.138)에서 0.05 m 안에 든 적이 없으면. 0.05 m는 Nav2 `xy_goal_tolerance`다, `pode/pode_nav_config/params/nav2_params.yaml:100`). `CLEAN_NO_PROGRESS` 뒤 pode3의 `CLEAN_SENT` 0 |
 
 - G8b의 "끼임": 원기둥이 놓인 뒤, 참 속도가 0.01 m/s 밑인 채 1 s 이어지고 그동안 odom 속도가 0.03 m/s 이상인 첫 때다. 끼임 시작은 그 1 s 구간의 시작이다. 끼임이 나지 않은 판은 1.2절의 버린 판과 같이 다시 돈다(이름마다 두 번까지). 세 번 모두 끼임이 없으면 G8b는 "판정 못 함"으로 적는다. G8b는 감지를 일부러 껐으므로 접촉은 판정하지 않고 적기만 한다.
 - G8은 끼임 판정 창 동안 Nav2가 먼저 성공을 돌려주는 경쟁(설계 3.3절, 검토 A-3)을 보는 판이다. 오프라인 재생 O1로는 이 경쟁을 볼 수 없다.
@@ -123,4 +123,5 @@
   - R2 꼴 원기둥 판 G8a · G8b를 더했다(검토 A-3). 바꾸기 전: 없음.
   - O1의 문턱을 설계 3.3절의 새 값으로 바꾸고 양성 시한을 3.0 s에서 5.0 s(창 3 s + 유지 1 s + 1 s)로 늘렸다(검토 A-4). 바꾸기 전: 창 2 s, 0.10 m, 0.02 m, 3.0 s 안.
   - G5에 끼임 의심 0을 더하고, G5가 벽 추종 중 거짓 정지를 재는 판임을 적었다(검토 A-2).
+  - G8b의 "edge 1 끝에 닿음" 예외를 0.05 m로 정했다(처음 쓴 안은 0.15 m). 12-03 R2의 선 자리 (1.38, 0.083)가 edge 1 끝점에서 0.12 m라 0.15 m면 끼인 판도 예외가 되어 이 항목이 아무것도 보지 못한다. 판정 스크립트를 가짜 입력으로 시험하다 찾았다.
   - 청소 혼자 판의 끝 조건을 `clean_max_laps: 1`과 `CLEAN_LAPS_END`로 정했다(설계 8절 밤 진행 가정 5번). 바꾸기 전: 정하지 않음.
