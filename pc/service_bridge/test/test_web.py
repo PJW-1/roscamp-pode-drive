@@ -7,6 +7,8 @@ import uuid
 import warnings
 
 import anyio
+import psycopg
+import psycopg_pool
 import pytest
 
 # ---- starlette TestClient가 httpx를 쓸 때 내는 사용 중단 경고는 시험 출력에서 뺀다 ----
@@ -454,9 +456,9 @@ def test_event_read_db_error_resends_snapshot(client, seeded, monkeypatch):
 
 
 @pytest.mark.parametrize("make", [
-    lambda: __import__("psycopg_pool").PoolTimeout("풀 대기 초과"),
-    lambda: __import__("psycopg_pool").TooManyRequests("기다리는 요청이 너무 많음"),
-    lambda: __import__("psycopg").errors.QueryCanceled("statement_timeout"),
+    lambda: psycopg_pool.PoolTimeout("풀 대기 초과"),
+    lambda: psycopg_pool.TooManyRequests("기다리는 요청이 너무 많음"),
+    lambda: psycopg.errors.QueryCanceled("statement_timeout"),
 ])
 def test_db_busy_is_503(client, seeded, monkeypatch, make):
     from service_bridge.web import app as app_mod
@@ -572,7 +574,7 @@ def test_admin_command_busy_is_503(client, conn, seeded, monkeypatch):
     trip = _held(client, conn, seeded)
 
     def busy(*_a, **_k):
-        raise __import__("psycopg").errors.LockNotAvailable("lock")
+        raise psycopg.errors.LockNotAvailable("lock")
     monkeypatch.setattr(app_mod, "place_command", busy)
     r = _cmd(client, seeded, trip_id=trip)
     assert r.status_code == 503

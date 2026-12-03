@@ -6,6 +6,7 @@ import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 import anyio.from_thread
 import psycopg
@@ -17,8 +18,6 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.errors import LockNotAvailable, QueryCanceled
 from psycopg_pool import ConnectionPool, PoolTimeout, TooManyRequests
 from pydantic import BaseModel, ConfigDict
-from typing import Literal
-
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminCommandIn,

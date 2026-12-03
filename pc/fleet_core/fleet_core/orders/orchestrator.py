@@ -398,7 +398,8 @@ class OrderOrchestrator:
                 # 주문이 이미 없으면(held 주문이 주문판에서 빠진 경우 등) 보고할 곳이 없어 건너뛴다.
                 if rec.order is not None:
                     b = rec.order
-                    self._report_final(report.robot, PARTIAL if b.missing or b.aborted or b.forced else SHIPPED)
+                    self._report_final(
+                        report.robot, PARTIAL if b.missing or b.aborted or b.forced else SHIPPED)
             # 격리 로봇의 되돌리기(pseudocode 6단계)는 격리 처리라 설계 2절 범위 밖(2차)이므로
             # 여기서 하지 않는다.
             if report.put_empty_done and rec.basket == NONE:

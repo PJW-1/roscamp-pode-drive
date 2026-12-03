@@ -4,6 +4,7 @@ import { adminStatusText, adminColumn, robotWord, productName, centralText, CENT
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
 export const ARMS = ["arm_left", "arm_right", "arm_ship"];
+export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
 const COMMAND_OF = { trip: "force_partial", robot: "fault_resolved" };
 
 export function initialState() {
@@ -103,7 +104,7 @@ export function applyCommandCheck(s, key, view) {
 // kind "trip"(status = 운반 건 상태) · "robot"(status = fsm_state). text는 show와 무관하게 항목이 있으면 낸다
 export function commandView(s, key, kind, status) {
   const command = COMMAND_OF[kind];
-  const show = kind === "trip" ? status === "HELD" : ARMS.includes(key) && status === "ERROR";
+  const show = kind === "trip" ? status === "HELD" : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR";
   const c = s.commands[key];
   return {
     show, command, label: COMMAND_LABEL[command],

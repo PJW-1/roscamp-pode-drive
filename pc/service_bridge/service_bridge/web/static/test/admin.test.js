@@ -191,6 +191,8 @@ test("admin: 팔 ERROR 카드에만 장애 처리 완료", () => {
   const v = commandView(s, "arm_left", "robot", "ERROR");
   eq(v.show, true); eq(v.label, "장애 처리 완료"); eq(v.command, "fault_resolved"); eq(v.text, null);
   eq(commandView(s, "pode1", "robot", "ERROR").show, false);
+  eq(commandView(s, "arm_right", "robot", "ERROR").show, true);
+  eq(commandView(s, "arm_ship", "robot", "ERROR").show, false); // fleet이 늘 거절하는 대상
   eq(commandView(s, "arm_left", "robot", "IDLE").show, false);
 });
 
