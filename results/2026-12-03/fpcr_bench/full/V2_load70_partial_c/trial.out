@@ -1,0 +1,27 @@
+ready 18:57:59
+g20 50/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 190s
+g20 100/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 371s
+Traceback (most recent call last):
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 491, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 471, in main
+    rec = bench.trial(case, k)
+          ^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 295, in trial
+    ha = self.send_move(ga)
+         ^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 208, in send_move
+    return wait_future(self.n.move.send_goal_async(goal), timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 152, in wait_future
+    time.sleep(0.002)
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 454, in <lambda>
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ad684afe92820d821/tools/fpcr_bench/trial.py", line 454, in <genexpr>
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+KeyboardInterrupt
+Exception in thread Thread-1 (spin):
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner

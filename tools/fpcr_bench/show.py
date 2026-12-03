@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analyze import LOG_RE, TERMINAL, classify  # noqa: E402
+from analyze import LOG_RE, TERMINAL, classify, open_log  # noqa: E402
 
 NAMES = {1: "ACCEPTED", 2: "EXECUTING", 3: "CANCELING", **TERMINAL}
 
@@ -44,7 +44,7 @@ def main():
     run = Path(a.run)
     recs = [json.loads(x) for x in open(run / "trials.jsonl", encoding="utf-8") if x.strip()]
     log_lines = []
-    for line in open(run / "stack.log", encoding="utf-8", errors="replace"):
+    for line in open_log(run) or []:
         m = LOG_RE.search(line.strip())
         if m and ("controller_server" in m.group(3) or "pode_fsm" in m.group(3)):
             log_lines.append((float(m.group(2)), f"{m.group(3)}: {m.group(4)}"))

@@ -6,6 +6,7 @@ RUN_DIR마다 trials.jsonl과 stack.log를 읽는다. 같은 변형의 여러 RU
 `Forgot to handle a preemption` · `NAV_CMD_LOST` 줄은 stack.log의 시각으로 판에 붙인다.
 """
 import argparse
+import gzip
 import json
 import math
 import re
@@ -98,11 +99,21 @@ def classify(rec: dict) -> dict:
     return out
 
 
+# ---- stack.log(커밋할 때 줄인 stack.log.gz도) 열기 ----
+def open_log(run: Path):
+    if (run / "stack.log").exists():
+        return open(run / "stack.log", encoding="utf-8", errors="replace")
+    if (run / "stack.log.gz").exists():
+        return gzip.open(run / "stack.log.gz", "rt", encoding="utf-8", errors="replace")
+    return None
+
+
 # ---- stack.log 줄을 판 시각 창에 붙이기 ----
-def log_hits(log: Path, recs: list) -> None:
+def log_hits(run: Path, recs: list) -> None:
     hits = []
-    if log.exists():
-        with open(log, encoding="utf-8", errors="replace") as f:
+    f = open_log(run)
+    if f is not None:
+        with f:
             for line in f:
                 kind = FORGOT if FORGOT in line else next((v for k, v in KINDS.items()
                                                             if k in line), None)
@@ -228,7 +239,7 @@ def main():
         run = Path(run)
         recs = [json.loads(line) for line in open(run / "trials.jsonl", encoding="utf-8")
                 if line.strip()]
-        log_hits(run / "stack.log", recs)
+        log_hits(run, recs)
         for r in recs:
             r["_cl"] = classify(r) if r["case"] != "single" else {}
             by_var[r["variant"]][r["case"]].append(r)
