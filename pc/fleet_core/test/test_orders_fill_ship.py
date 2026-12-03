@@ -1,6 +1,11 @@
+import pytest
 from fleet_core.common.commands import (
+    CANCELED,
+    HELD,
     RESUME_SET_PAUSE_OFF,
+    TRIP_TRANSPORTING,
     TRIP_ASSIGNED,
+    OPERATOR_ABORT,
     ArmDeclined,
     ArmFailedCmd,
     ArmFault,
@@ -691,6 +696,141 @@ def test_no_fill_is_sent_while_an_arm_reports_another_mode_and_it_is_asked_once_
     core.take_output()
     core.step("r1")
     assert [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+
+
+@pytest.mark.parametrize(("placed", "uncertain"), [
+    ({"A": 1}, {}),        # 일부 출고
+    ({"A": 1}, {"A": 1}),  # 쥔 상품은 못 담음으로 보고 일부 출고 (D-05a)
+    ({}, {}),              # 취소
+])
+def test_an_operator_abort_ends_the_fill_without_asking_again(placed, uncertain):
+    """개발자 강제 종료(D-05 · D-07): 담은 것이 있으면 출고로 넘어가고, 0개면 취소로 끝나며, 다시 담지
+    않고 HELD로 보내지 않는지 지킨다. 팔 쪽 처리와 주문 코어(TT-60)가 함께 있어야 통과한다."""
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], lambda: 0.0)
+    core.on_order_board("RUN", [OrderRecord("T-1", {"A": 2})])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.take_output()
+    core.step("r1")
+    [fill] = [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+    core.on_fill_result(fill.goal_id, False, placed, {}, "OPERATOR_ABORT", placed, uncertain)
+    out = core.take_output()
+    core.step("r1")
+    out += core.take_output()
+    assert not [c for c in out if type(c).__name__ == "FillCmd"]
+    finals = [c.status for c in out if type(c).__name__ == "ReportOrderCmd"]
+    trips = [c.status for c in out if type(c).__name__ == "ReportTripCmd"]
+    assert HELD not in finals
+    if placed:
+        assert TRIP_TRANSPORTING in trips and CANCELED not in finals
+    else:
+        assert finals == [CANCELED]
+
+
+def aborted_fill(now=None):
+    """주문 {"A": 2}를 r1에 묶어 담기를 묻고, 강제 종료 결과를 넣은 합친 코어를 돌려준다(시험 도움 함수)."""
+    clock = (lambda: now[0]) if now else (lambda: 0.0)
+    core = OrdersAndArm(STATIONS, load_params(), ["r1", "r2"], clock)
+    core.on_order_board("RUN", [OrderRecord("T-1", {"A": 2})])
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.take_output()
+    core.step("r1")
+    [fill] = [c for c in core.take_output() if type(c).__name__ == "FillCmd"]
+    return core, fill
+
+
+def abort_to_swap(placed, uncertain=None):
+    """강제 종료 결과 뒤 출고대에 닿아 교환 결과까지 넣고, 그동안의 출력을 돌려준다."""
+    core, fill = aborted_fill()
+    core.on_fill_result(fill.goal_id, False, placed, {}, "OPERATOR_ABORT", placed, uncertain or {})
+    out = core.take_output()
+    core.step("r1")
+    out += core.take_output()
+    core.on_dispatch_result(core.orders._robots["r1"].outbound_goal, True, "r1")
+    core.step("r1")
+    [swap] = [c for c in core.take_output() if type(c).__name__ == "SwapCmd"]
+    core.on_swap_result(swap.goal_id, True, True, True)
+    out += core.take_output()
+    return core, out
+
+
+def reports(out):
+    return [c for c in out if isinstance(c, ReportOrderCmd)]
+
+
+def test_an_operator_abort_with_items_placed_ships_as_partial_with_the_reason():
+    """담은 것이 있으면 출고하고, 끝 보고가 PARTIAL에 강제 종료 이유를 싣는지 지킨다."""
+    core, out = abort_to_swap({"A": 1})
+    assert reports(out) == [ReportOrderCmd("T-1", "r1", "PARTIAL", {"A": 1}, {"A": 1}, "",
+                                           end_reason=OPERATOR_ABORT)]
+    assert not [c for c in out if isinstance(c, ArmFailedCmd)]
+    assert core.orders.shipped == 1
+
+
+def test_an_operator_abort_after_placing_everything_still_ships_as_partial():
+    """다 담았어도 강제 종료로 끝났으면 SHIPPED가 아니라 PARTIAL(missing 없음)로 보고하는지 지킨다."""
+    _, out = abort_to_swap({"A": 2})
+    assert reports(out) == [ReportOrderCmd("T-1", "r1", "PARTIAL", {"A": 2}, {}, "",
+                                           end_reason=OPERATOR_ABORT)]
+
+
+def test_an_operator_abort_with_nothing_placed_cancels_with_the_reason():
+    """하나도 못 담았으면 FillCmd 없이 CANCELED로 끝나고 이유를 싣는지 지킨다."""
+    core, fill = aborted_fill()
+    core.on_fill_result(fill.goal_id, False, {}, {}, "OPERATOR_ABORT", {}, {})
+    out = core.take_output()
+    core.step("r1")
+    out += core.take_output()
+    assert not [c for c in out if type(c).__name__ == "FillCmd"]
+    [rep] = reports(out)
+    assert rep.status == CANCELED and rep.end_reason == OPERATOR_ABORT
+
+
+def test_an_operator_abort_counts_held_items_as_missing():
+    """쥔 채 행방을 모르는 상품(uncertain)은 담은 것이 아니라 못 담음으로 보고하는지 지킨다."""
+    _, out = abort_to_swap({"A": 1}, {"A": 1})
+    [rep] = reports(out)
+    assert rep.status == "PARTIAL" and rep.missing == {"A": 1} and rep.end_reason == OPERATOR_ABORT
+
+
+def test_an_operator_abort_after_the_timeout_leaves_the_order_as_before():
+    """시간 초과 뒤 늦게 온 강제 종료 결과 다음에 ArmFault가 따라오면, 주문은 HELD로 남고 강제 종료
+    표시와 못 담음 값이 되돌려져 남은 것이 그대로인지 지킨다."""
+    now = [0.0]
+    core, fill = aborted_fill(now)
+    now[0] = core.arm.params.fill_timeout_s + 0.5
+    core.check_arm_timeouts(now[0])
+    core.take_output()
+    core.on_fill_result(fill.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT", {"A": 1}, {})
+    out = core.take_output()
+    [rep] = reports(out)
+    assert rep == ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, rep.detail,
+                                 hold_reason="ARM_FAULT", end_reason="")
+    b = core.orders._robots["r1"].order
+    assert b.aborted is False and b.missing == {} and b.missing_before_abort is None
+    assert core.orders._remaining_of(b.items, b.placed) == {"A": 1}
+
+
+def test_a_swap_fault_after_an_operator_abort_keeps_the_abort_marker():
+    """강제 종료 결과 뒤 출고대 교환이 실패해 SWAP ArmFault가 오면, 강제 종료 표시와 못 담음 값을
+    되돌리지 않는지 지킨다(되돌리는 것은 늦은 결과 바로 뒤의 FILL 고장뿐, 설계 5.1)."""
+    core, fill = aborted_fill()
+    core.on_fill_result(fill.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT", {"A": 1}, {})
+    core.take_output()
+    b = core.orders._robots["r1"].order
+    assert b.aborted is True and b.missing == {"A": 1}
+    core.orders.on_arm_report(ArmFault("r1", "swap", "outbound", "boom"))
+    assert b.aborted is True and b.missing == {"A": 1}
+
+
+def test_other_fill_failures_are_unchanged():
+    """강제 종료가 아닌 실패 이유(PICK_FAILED)는 전과 같이 ArmFailedCmd를 내고 끝 보고는 없는지 지킨다."""
+    o = bound(make())
+    o.step("r1")
+    o.take_output()
+    o.on_arm_report(ArmFillResult("r1", False, {}, "PICK_FAILED"))
+    out = o.take_output()
+    assert ArmFailedCmd("r1") in out and not reports(out)
+    assert not o._robots["r1"].order.aborted
 
 
 def test_a_bound_order_ships_all_the_way_during_a_pause():

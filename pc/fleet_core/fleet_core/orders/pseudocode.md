@@ -11,9 +11,9 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 - 주문판에서 빠졌다가 같은 id로 다시 들어오면 보류 기록이 지워진 뒤라 새 주문처럼 배정될 수 있다.
 
 이 문서는 v2.4의 목표 동작이다. 1차는 주문판 처리, 작업대 호출 · 배정, 채우기, 출고 이동, 교환, 끝 상태 · 진행 보고, contract 1.0 팔 보고(일시 중지 · 재시작 · 작업대 막힘 · 늦은 결과 무시), ArmFault 보류(HELD), 서비스 정지를 구현한다.
-2차(설계 2절 범위 밖)는 격리, 치움, 복귀, 늦은 결과의 수량 반영, 이동 명령(trip command), 강제 출고(`force_ship`)로 5장의 해당 부분은 아직 뼈대다.
-- `on_force_ship`은 늘 `(False, NOT_IMPLEMENTED)`를 돌려주고, manager는 그 답을 그대로 넘긴다.
-- `/fleet/force_ship` 서버는 `ForceShip.srv`와 contract의 `force_ship` 항목이 둘 다 있어야 열린다. 지금은 둘 다 없다(주문 담당 몫).
+2026-12-02(PR-1)에 치움(`on_robot_removed`), 다시 투입(`on_robot_reinstated`), 강제 출고(`on_force_ship`, 팔 고장 보류만)를 더했다. 이동 명령(trip command)은 `contract.yaml` 0.9부터 `TripCommand`로 있고 주문 쪽 입력은 아직 받지 않는다.
+아직 뼈대인 2차: 격리(`on_robot_isolated`), 늦은 결과의 수량 반영(ArmLate는 무시), Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고(로드맵 #15, D-20). 5장의 해당 부분이다.
+- `on_force_ship`은 `ARM_FAULT` 보류만 받고, `ROBOT_FAULT` 보류는 `NOT_READY`로 거절한다.
 
 ## 1. 바꾸면 안 되는 접점
 
@@ -162,7 +162,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 사유가 `ROBOT_FAULT`면 `ROBOT_FAULT`로 거절한다.
   - 로봇이 격리됐거나, held가 아니거나, 그 주문이 더는 로봇에 없거나, stage가 FILLING·SWAPPING이 아니면 `NOT_HELD`로 거절한다.
   - 받아들이면 보류 목록에서 빼고 held를 지운다.
-    - FILLING이면 4단계 마무리를 한다. 담은 것이 있으면 출고로 가고(5단계), 없으면 CANCELED 보고 뒤 놓아 준다.
+    - FILLING이면 4단계 마무리를 한다. 담은 것이 있으면 출고로 가고(5단계), 없으면 `ArmResetCmd` · `ReportTrip(RECEIVED)` · `ReleaseCmd` 뒤 주문을 대기로 돌린다. 담은 것이 없으면 접수됨으로 되돌림(ReportTrip RECEIVED, Q-03 · 명세 5장). v2.4의 CANCELED에서 바꿈.
     - SWAPPING이면 `ArmResetCmd(robot)`. 다음 `step`에서 교환을 다시 묻는다.
   - 돌려주는 값은 `(True, "")` 또는 `(False, 사유)`. 사유 상수는 commands의 `FORCE_*`다.
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.

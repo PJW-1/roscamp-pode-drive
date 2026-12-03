@@ -207,6 +207,7 @@ COMMENT ON COLUMN "product"."low_stock_threshold" IS '재고 부족 알림 기�
 
 COMMENT ON TABLE "stock_ledger" IS '재고 변동 기록 (OMS-06 · 08 · 15 · 18, SCR-18 · 19)
 INSERT만 받음 (UPDATE · DELETE 금지). BEFORE INSERT 트리거: 공유 잠금 → 마감 중 막기 → 바로잡기 확인 → product.stock_qty 반영 · qty_after
+부분 UNIQUE (trip_id, product_id) WHERE SHIP (E9)
 ';
 
 COMMENT ON COLUMN "stock_ledger"."entry_type" IS 'CHECK IN (''INBOUND'',''OUTBOUND'',''SHIP'',''CLOSE_ADJUST'',''SPOT_ADJUST'')';
@@ -279,7 +280,7 @@ COMMENT ON COLUMN "status_history"."trip_id" IS 'NULL이면 주문 요약 상태
 
 COMMENT ON COLUMN "status_history"."from_status" IS 'NULL = 처음 접수';
 
-COMMENT ON COLUMN "status_history"."reason" IS 'contract 사유 코드 표의 이름: OUT_OF_STOCK · PICK_FAILED · RECOGNITION_ERROR · ROBOT_FAULT(Pode 장애) · ARM_FAULT(Phody 장애) · FLEET_RESTART · USER_CANCEL · NOTHING_TO_FILL · STOCK_RECHECK · FORCED_SHIP · FORCED_PARTIAL · REASSIGN · RETURNED_TO_SHELF';
+COMMENT ON COLUMN "status_history"."reason" IS 'contract 사유 코드 표의 이름: OUT_OF_STOCK · PICK_FAILED · RECOGNITION_ERROR · ROBOT_FAULT(Pode 장애) · ARM_FAULT(Phody 장애) · FLEET_RESTART · USER_CANCEL · NOTHING_TO_FILL · STOCK_RECHECK · FORCED_SHIP · FORCED_PARTIAL · REASSIGN · RETURNED_TO_SHELF · OPERATOR_ABORT(개발자 강제 종료)';
 
 COMMENT ON COLUMN "status_history"."actor" IS 'CHECK IN (''USER'',''ADMIN'',''SYSTEM'')';
 

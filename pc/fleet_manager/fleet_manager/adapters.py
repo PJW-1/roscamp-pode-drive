@@ -325,12 +325,14 @@ def report_request(cmd) -> ReportOrder.Request:
 NOTHING_TO_FILL = "NOTHING_TO_FILL"
 
 
-def trip_status(status: str, hold_reason: str = "") -> tuple[str, str]:
+def trip_status(status: str, hold_reason: str = "", end_reason: str = "") -> tuple[str, str]:
+    # 설계 5.3: 취소는 끝 사유가 있으면 그것(개발자 강제 종료), 없으면 NOTHING_TO_FILL.
+    # 보류는 hold_reason. 그 밖의 끝 상태(SHIPPED · PARTIAL)는 end_reason을 그대로 사유로 씀
     if status == ReportOrder.Request.STATUS_CANCELED:
-        return ReportTrip.Request.STATUS_CANCELLED, NOTHING_TO_FILL
+        return ReportTrip.Request.STATUS_CANCELLED, end_reason or NOTHING_TO_FILL
     if status == ReportOrder.Request.STATUS_HELD:
         return ReportTrip.Request.STATUS_HELD, hold_reason
-    return status, ""
+    return status, end_reason
 
 
 # ---- 켜질 때 인사와 운반 건 보고 변환 ----

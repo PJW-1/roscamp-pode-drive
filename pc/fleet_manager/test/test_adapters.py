@@ -492,11 +492,13 @@ def test_move_feedback_values_are_the_order_fields_and_the_distance_left():
     assert isinstance(adapters.move_feedback(feedback)[3], float)
 
 
-@pytest.mark.parametrize("status, hold, out", [
-    ("CANCELED", "", ("CANCELLED", "NOTHING_TO_FILL")),
-    ("HELD", "ARM_FAULT", ("HELD", "ARM_FAULT")),
-    ("SHIPPED", "", ("SHIPPED", "")),
-    ("PARTIAL", "", ("PARTIAL", "")),
+@pytest.mark.parametrize("status, hold, end, out", [
+    ("CANCELED", "", "", ("CANCELLED", "NOTHING_TO_FILL")),
+    ("CANCELED", "", "OPERATOR_ABORT", ("CANCELLED", "OPERATOR_ABORT")),
+    ("PARTIAL", "", "OPERATOR_ABORT", ("PARTIAL", "OPERATOR_ABORT")),
+    ("PARTIAL", "", "", ("PARTIAL", "")),
+    ("SHIPPED", "", "", ("SHIPPED", "")),
+    ("HELD", "ARM_FAULT", "", ("HELD", "ARM_FAULT")),
 ])
-def test_a_trip_report_spells_cancelled_with_two_l_outside(status, hold, out):
-    assert adapters.trip_status(status, hold) == out
+def test_a_trip_report_spells_cancelled_with_two_l_outside(status, hold, end, out):
+    assert adapters.trip_status(status, hold, end) == out

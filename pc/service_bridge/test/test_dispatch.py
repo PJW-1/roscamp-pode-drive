@@ -89,18 +89,12 @@ def test_four_failures_no_rest(conn, seeded):
     assert _alerts(conn, t) == []
 
 
-def test_fifth_failure_rests_and_alerts(conn, seeded, caplog):
+def test_fifth_failure_rests_and_alerts(conn, seeded, caplog, log_of):
     res = _place(conn, seeded, [("mentos", 5)], "k1")     # 두 건: 뒤에 한 건
     t = res.trip_ids[0]
     _fail(conn, t, 4)
-    # ROS 환경에서는 이 로거의 propagate가 꺼져 있어 caplog 핸들러를 로거에 직접 단다
-    dispatch_log = logging.getLogger("service_bridge.dispatch")
-    dispatch_log.addHandler(caplog.handler)
-    try:
-        with caplog.at_level(logging.WARNING, logger="service_bridge.dispatch"):
-            assert record_failure(conn, t, "TIMEOUT") == 5
-    finally:
-        dispatch_log.removeHandler(caplog.handler)
+    with log_of("service_bridge.dispatch", logging.WARNING):
+        assert record_failure(conn, t, "TIMEOUT") == 5
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
     _, next_at, unknown, _, _ = _row(conn, t)
     now = conn.execute("SELECT now()").fetchone()[0]

@@ -114,6 +114,19 @@ def test_ledger_ship_needs_trip(conn):
         _raw_ledger(conn, product_id=pid, entry_type="SHIP", change_qty=1, trip_id=trip_id)
 
 
+# E9: 같은 (운반 건, 상품)에 SHIP 줄은 하나. 다른 상품 · 다른 운반 건은 따로 센다
+def test_second_ship_row_for_the_same_trip_and_product_is_refused(conn):
+    acc = make_account(conn)
+    p1 = make_product(conn, "cider", qty=10)
+    p2 = make_product(conn, "cola", qty=10)
+    _, (t1, t2) = make_order(conn, acc, [{p1: 1, p2: 1}, {p1: 1}])
+    ledger(conn, p1, "SHIP", -1, trip_id=t1)
+    ledger(conn, p2, "SHIP", -1, trip_id=t1)  # 다른 상품은 됨
+    ledger(conn, p1, "SHIP", -1, trip_id=t2)  # 다른 운반 건은 됨
+    with pytest.raises(errors.UniqueViolation):
+        ledger(conn, p1, "SHIP", -1, trip_id=t1)
+
+
 def test_ledger_adjust_needs_count(conn):
     _, pid, _, _ = _base(conn)
     with pytest.raises(errors.CheckViolation):
@@ -238,7 +251,7 @@ def test_updated_at_moves_on_update(conn):
 
 
 # 사유 코드는 contract 이름 (통신 규칙 #37): 옛 이름은 거절, 새 이름은 받음
-@pytest.mark.parametrize("reason", ["RECOGNITION_ERROR", "ROBOT_FAULT", "ARM_FAULT", "FLEET_RESTART", "NOTHING_TO_FILL"])
+@pytest.mark.parametrize("reason", ["RECOGNITION_ERROR", "ROBOT_FAULT", "ARM_FAULT", "FLEET_RESTART", "NOTHING_TO_FILL", "OPERATOR_ABORT"])
 def test_history_reason_contract_names(conn, reason):
     _, _, order_id, _ = _base(conn)
     conn.execute("insert into status_history (order_id, to_status, reason, actor) values (%s, 'HELD', %s, 'SYSTEM')",

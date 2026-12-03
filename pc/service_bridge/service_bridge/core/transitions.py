@@ -9,11 +9,11 @@ STATUSES = frozenset({
 ACTIVE = frozenset({"ASSIGNED", "FILLING", "FILLING_PAUSE", "TRANSPORTING"})
 TERMINAL = frozenset({"SHIPPED", "PARTIAL", "CANCELLED"})
 
-# status_history CHECK(ck_status_history_reason)와 같은 13개. 밖의 값은 이력 reason에 못 쓴다
+# status_history CHECK(ck_status_history_reason)와 같은 14개. 밖의 값은 이력 reason에 못 쓴다
 TRIP_REASONS = frozenset({
     "OUT_OF_STOCK", "PICK_FAILED", "RECOGNITION_ERROR", "ROBOT_FAULT", "ARM_FAULT",
     "FLEET_RESTART", "USER_CANCEL", "NOTHING_TO_FILL", "STOCK_RECHECK", "FORCED_SHIP",
-    "FORCED_PARTIAL", "REASSIGN", "RETURNED_TO_SHELF",
+    "FORCED_PARTIAL", "REASSIGN", "RETURNED_TO_SHELF", "OPERATOR_ABORT",
 })
 
 # ---- 허용 전이 표 (SB-03, 주문 DB 설계 5절) ----
