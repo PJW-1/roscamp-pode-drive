@@ -738,3 +738,20 @@ def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made
 def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
     with pytest.raises(ValueError, match="cleaner_follow_wall"):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
+
+
+# ---- 명령 유실 시험용: 관제 없이 띄우기와 pode_fsm (가) 다시 보내기 인자 ----
+def test_the_fleet_starts_by_default_and_can_be_left_off(made):
+    assert made.ARGS["fleet"][0] == "true"
+    assert nodes(after_wait(run(made, layout="d2")), "fleet_manager_node")
+    assert after_wait(run(made, layout="d2", fleet="false")) == []
+
+
+def test_follow_watch_args_reach_every_pode_fsm_only_when_given(made):
+    plain = includes(run(made, layout="d2"), "pode_fsm.launch.py")
+    assert plain and all("follow_watch_s" not in launch_args(i)
+                         and "follow_resend_max" not in launch_args(i) for i in plain)
+    given = includes(run(made, layout="d2", follow_watch_s="1.0", follow_resend_max="2"),
+                     "pode_fsm.launch.py")
+    assert given and all(launch_args(i)["follow_watch_s"] == "1.0"
+                         and launch_args(i)["follow_resend_max"] == "2" for i in given)

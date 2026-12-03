@@ -281,7 +281,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
-          auto_mppi: bool = True, follow_wall: bool = False) -> list:
+          auto_mppi: bool = True, follow_wall: bool = False,
+          fsm_extra: dict | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -332,6 +333,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                     "move_plan_source_topic": "plan_kept" if plan_keep else "plan"}
         if battery_topic:
             fsm_args["battery_topic"] = battery_topic
+        # pode_fsm.launch.py 인자를 그대로 더한다(예: follow_watch_s)
+        fsm_args.update(fsm_extra or {})
         include = IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(share("pode_fsm") / "launch" /
                                               "pode_fsm.launch.py")),
