@@ -131,6 +131,8 @@ class RunModeSync:
             return None
         if self._applied == self._cur or now < self._next_at:
             return None
+        # 다른 값을 실제로 보냄: central이 받았을 수 있으니 옛 반영 표시를 지운다
+        self._applied = None
         self._sending = True
         return self._cur
 

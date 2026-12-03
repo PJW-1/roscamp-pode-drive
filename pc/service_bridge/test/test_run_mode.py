@@ -1,12 +1,4 @@
 """작업 모드 (로드맵 #9): DB 현재 값 run_state."""
-
-
-def test_seed_sets_run(conn, seeded):
-    """seed는 처음 값 PAUSE를 RUN으로 바꾼다 (시험 DB는 바로 일하는 상태)."""
-    assert conn.execute("select run_mode from run_state").fetchone()[0] == "RUN"
-
-
-# ---- 시험 도우미 ----
 import threading
 import uuid
 
@@ -17,6 +9,13 @@ from service_bridge.core.run_mode import (INITIAL_VIEW, RunModeOut, RunModeSync,
                                            read_run_mode, set_run_mode)
 from service_bridge.core.types import PlaceError
 
+
+def test_seed_sets_run(conn, seeded):
+    """seed는 처음 값 PAUSE를 RUN으로 바꾼다 (시험 DB는 바로 일하는 상태)."""
+    assert conn.execute("select run_mode from run_state").fetchone()[0] == "RUN"
+
+
+# ---- 시험 도우미 ----
 
 def _key() -> str:
     return str(uuid.uuid4())
@@ -86,17 +85,23 @@ def test_two_keys_same_mode_change_once(conn, seeded, test_db):
     admin = seeded["accounts"]["admin"]
     barrier = threading.Barrier(2, timeout=10)
     out: list = []
+    errors: list = []
 
     def run(key):
-        with psycopg.connect(_dsn(test_db), autocommit=True) as c:
-            barrier.wait()
-            out.append(set_run_mode(c, "PAUSE", admin, key))
+        try:
+            with psycopg.connect(_dsn(test_db), autocommit=True) as c:
+                barrier.wait()
+                out.append(set_run_mode(c, "PAUSE", admin, key))
+        except Exception as e:  # noqa: BLE001  스레드 예외를 모아 본 스레드에서 실패시킴
+            errors.append(e)
 
     ts = [threading.Thread(target=run, args=(_key(),)) for _ in range(2)]
     for t in ts:
         t.start()
     for t in ts:
         t.join(20)
+        assert not t.is_alive()
+    assert not errors, errors
     assert sorted(o.changed for o in out) == [False, True]
     assert len(_actions(conn)) == 2
     assert read_run_mode(conn) == "PAUSE"
@@ -131,6 +136,9 @@ def test_five_misses_then_every_ten_seconds():
     assert s.on_answer(t, ("b1", "RUN"), None) == "slow"
     assert s.next_send(t + 9.9, "b1", "SYNCING", "RUN") is None
     assert s.next_send(t + 10.0, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+    assert s.on_answer(t + 10.0, ("b1", "RUN"), None) == "retry"  # 여섯 번째는 다시 slow가 아님
+    assert s.next_send(t + 19.9, "b1", "SYNCING", "RUN") is None
+    assert s.next_send(t + 20.0, "b1", "SYNCING", "RUN") == ("b1", "RUN")
 
 
 def test_rejected_logs_once_and_retries_every_30s():
@@ -163,3 +171,24 @@ def test_late_answer_for_old_target_does_not_apply_new_one(new):
     assert s.on_answer(1.0, ("b1", "RUN"), True) == "stale"
     assert s.is_applied(*new) is False
     assert s.next_send(1.0, new[0], "SYNCING", new[1]) == new
+
+
+def test_unanswered_other_value_clears_old_applied():
+    s = RunModeSync()
+    assert s.next_send(0, "b1", "SYNCING", "RUN")
+    assert s.on_answer(0, ("b1", "RUN"), True) == "applied"
+    assert s.next_send(1, "b1", "SYNCING", "PAUSE") == ("b1", "PAUSE")
+    assert s.on_answer(1, ("b1", "PAUSE"), None) == "retry"
+    assert s.next_send(2, "b1", "SYNCING", "RUN") == ("b1", "RUN")  # 되돌린 RUN을 다시 보냄
+    assert s.is_applied("b1", "RUN") is False
+
+
+def test_revert_while_sending_with_no_answer_does_not_stick():
+    s = RunModeSync()
+    assert s.next_send(0, "b1", "SYNCING", "RUN")
+    s.on_answer(0, ("b1", "RUN"), True)
+    assert s.next_send(1, "b1", "SYNCING", "PAUSE") == ("b1", "PAUSE")
+    assert s.next_send(1.5, "b1", "SYNCING", "RUN") is None  # 보내는 중
+    assert s.on_answer(2, ("b1", "PAUSE"), None) == "stale"
+    assert s.is_applied("b1", "RUN") is False
+    assert s.next_send(2, "b1", "SYNCING", "RUN") == ("b1", "RUN")
