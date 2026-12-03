@@ -8,6 +8,10 @@
     벽 쪽 옆이 어느 검사에서 걸렸는지 낸다(min_points, max_fit_rms, map_fit, max_angle_diff, max_error,
     max_expected_dist, outer_wall_only). map_fit은 지도 쪽 가상 점의 직선 맞추기 실패다.
   - 기준 경로에서 벗어난 양(벽이 있는 오른쪽이 +, mm): 참 자세(d_true), 추정 자세(d_est).
+    토막의 "controller가 본 추종 오차"는 d_est - 몸 자리에서 실제로 옮겨진 양(applied_shift x 경로 끝 감쇠 x 벽 법선의
+    벽 쪽 성분, stub_split.shift_to)이다.
+  - 거부 주기는 쓰인 scan을 기록으로 가릴 수 없어(진단 값이 0), 기록 시각으로 가장 새 scan의 사유를 내고, 바로 앞 scan으로
+    계산해도 같은 사유인지 센다(rejected_same_why_with_previous_scan).
 거른 값이 0으로 돌아간 때(벽 맞추기가 끊기거나 고른 옆이 바뀜)를 "초기화"로 센다.
 추정 자세는 controller가 쓴 값이다: 그때까지 받은 마지막 odom -> base와, 그 시각의 map -> odom을 tf2 버퍼처럼 header
 시각으로 끼워 읽은 값(AMCL은 transform_tolerance 1.0 s만큼 앞선 시각으로 내므로 약 1 s 전에 낸 값이 읽힌다).
@@ -179,6 +183,7 @@ class TfPair:
                     rows.append((rx, S.stamp(tr), t.translation.x, t.translation.y, A.yaw_of(t.rotation)))
         self.rows = rows
         self.rx = np.array([r[0] for r in rows])
+        self.outside = 0   # stamp를 사이에 둔 둘이 없어 가까운 값을 쓴 횟수(tf2라면 실패)
 
     def latest(self, rx):
         """rx까지 받은 것 가운데 마지막(받은 시각 기준)."""
@@ -195,8 +200,10 @@ class TfPair:
         st = [r[1] for r in seg]
         i = int(np.searchsorted(st, stamp, side="right"))
         if i == 0:
+            self.outside += 1
             return seg[0][2:]
         if i == len(seg):
+            self.outside += 1
             return seg[-1][2:]
         a, b = seg[i - 1], seg[i]
         f = 0.0 if b[1] <= a[1] else (stamp - a[1]) / (b[1] - a[1])
@@ -294,6 +301,10 @@ def check(run: Path, rows_dir=None):
             scan_age = ts - S.stamp(scans[pick][1])
             w = off[wall_side]
             other = off[-wall_side]
+            # 거부 주기는 어느 scan이 쓰였는지 기록으로 가릴 수 없다: 바로 앞 scan으로도 사유가 같은지 본다
+            why_prev = None
+            if not m.wall_seen and pick - 1 >= 0:
+                why_prev = "+".join(measure_side(scan_pts(pick - 1), grid, est, wall_side)["why"]) or "(valid)"
             i = int(np.searchsorted(rot_t, rx, side="right")) - 1
             j = int(np.searchsorted(cmd_t, rx, side="right")) - 1
             reset = prev is not None and prev["filt"] != 0.0 and (not m.wall_seen or int(m.side) != prev["side"])
@@ -313,10 +324,12 @@ def check(run: Path, rows_dir=None):
                    "est_dx": est[0] - tr[0], "est_dy": est[1] - tr[1],
                    "est_dyaw_deg": math.degrees(math.remainder(est[2] - tr[2], 2 * math.pi)),
                    "new_dx": est_new[0] - tr[0], "new_dy": est_new[1] - tr[1],
-                   "reset": int(reset), "scan_stale": int(scan_age > SCAN_TIMEOUT)}
+                   "reset": int(reset), "scan_stale": int(scan_age > SCAN_TIMEOUT),
+                   "why_prev_scan": why_prev, "shift_eff": S.shift_to(m, est, ref, u)}
             rows.append(row)
             prev = row
         res.update(summarise(rows, s0))
+        res["tf_not_bracketed"] = tf_mo.outside
         if rows_dir:
             write_rows(Path(rows_dir) / f"{run.name}_{leg.replace(' ', '')}.csv", rows)
         out.append(res)
@@ -339,6 +352,8 @@ def summarise(rows, s0):
                 why[k] = why.get(k, 0) + 1
         res[part] = {"n": len(rs), "seen": len(seen), "rejected": len(lost),
                      "rejected_why": {k: v for k, v in why.items() if v},
+                     "rejected_same_why_with_previous_scan": sum(
+                         (r["off_why"] or "(valid)") == r["why_prev_scan"] for r in lost),
                      "rejected_while_rotating_in_place": sum(r["rot"] == 1 for r in lost),
                      "rejected_scan_stale": sum(r["scan_stale"] for r in lost),
                      "resets": [{"t": r["t"], "x": round(r["x"], 3), "y": round(r["y"], 3),
@@ -377,7 +392,8 @@ def summarise(rows, s0):
             "d_est_mm": [mm(first["d_est"]), mm(statistics.fmean(r["d_est"] for r in stub)), mm(last["d_est"])],
             "d_est_newest_amcl_mm": [mm(first["d_est_new"]), mm(statistics.fmean(r["d_est_new"] for r in stub)),
                                      mm(last["d_est_new"])],
-            "track_err_mean_mm": mm(statistics.fmean(r["d_est"] - r["shift"] for r in stub)),
+            "track_err_mean_mm": mm(statistics.fmean(r["d_est"] - r["shift_eff"] for r in stub)),
+            "shift_eff_mean_mm": mm(statistics.fmean(r["shift_eff"] for r in stub)),
             "uncorrected_mean_mm": mm(statistics.fmean(r["e"] - r["shift"] for r in seen)) if seen else None,
             "est_yaw_err_mean_deg": round(statistics.fmean(r["est_dyaw_deg"] for r in stub), 2),
             "v_mean": round(statistics.fmean(r["v"] for r in stub), 3),

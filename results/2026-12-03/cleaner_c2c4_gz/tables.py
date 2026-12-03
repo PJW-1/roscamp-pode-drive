@@ -186,9 +186,13 @@ def fw_corr():
     print()
     ok = [r["offline_check"] for r in rows if "offline_check" in r]
     if ok:
+        rej = sum(r[k]["rejected"] for r in rows if "pre" in r for k in ("pre", "stub"))
+        same = sum(r[k]["rejected_same_why_with_previous_scan"] for r in rows if "pre" in r for k in ("pre", "stub"))
         print(f"다시 계산한 값과 기록의 대조: 판정 일치 {sum(o['verdict_agrees'] for o in ok)} / {sum(o['of'] for o in ok)} 주기, "
-              f"같은 scan을 찾은 주기 {sum(o['seen_with_same_scan'] for o in ok)} / 성공 {sum(o['seen'] for o in ok)}, "
-              f"그 주기들의 e 차 최대 {max(o['e_diff_max_mm'] for o in ok)} mm.\n")
+              f"잰 거리가 기록과 같은 scan을 찾은 주기 {sum(o['seen_with_same_scan'] for o in ok)} / 성공 {sum(o['seen'] for o in ok)}, "
+              f"그 주기들의 e 차 최대 {max(o['e_diff_max_mm'] for o in ok)} mm. "
+              f"거부 {rej} 주기 가운데 바로 앞 scan으로도 사유가 같은 주기 {same}. "
+              f"map → odom을 사이에 두지 못해 가까운 값을 쓴 횟수 {max(r.get('tf_not_bracketed', 0) for r in rows)}.\n")
 
 
 def rtf():
