@@ -4,13 +4,15 @@
 - hes_s: 회전 조각 뒤 첫 명령부터 |v|가 처음 V_MIN 이상이 되는 명령까지의 시간을 구간 안에서 더한 값.
   다음 회전 조각, 구간 끝, 명령이 끊긴 곳(간격 JOIN 이상)에서 끊는다.
 - low_v_s: 구간 안에서 회전 조각이 아닌 명령 가운데 |v| < V_MIN인 시간 전체(참고. 넘긴 직후가 아닌 저속도 든다).
-- 명령 하나가 맡는 시간은 다음 명령까지의 간격이다. 끊긴 곳과 구간의 마지막 명령은 0으로 센다.
+- 명령 하나가 맡는 시간은 다음 명령까지의 간격 가운데 구간 안에 든 몫이다. 끊긴 곳과 bag의 마지막 명령은 0으로 센다.
+  회전 조각의 마지막 명령과 그다음 명령 사이가 끊겼으면 그 조각의 머뭇거림은 0이다.
 - 회전 조각은 handoff_classify.rot_pieces와 같다(v가 정확히 0이고 w가 0이 아닌 명령). MPPI가 그런 명령을 내면 회전 조각으로 센다.
 - 시각은 bag 수신 시각이다.
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
 import json
 import statistics
@@ -21,36 +23,48 @@ HERE = Path(__file__).resolve().parent
 ANALYSIS = HERE.parents[2] / "2026-12-02" / "mppi_pi4_real" / "analysis"
 V_MIN = 0.02
 JOIN = 0.15  # handoff_classify의 잇기 간격과 같다
+PAD = 5.0
 
 sys.path.insert(0, str(ANALYSIS))
 
 
 def leg_hesitation(cmd, t0, t1, v_min=V_MIN):
-    """cmd [(t, v, w)]의 [t0, t1] 구간에서 머뭇거림. 명령이 없으면 None."""
+    """cmd [(t, v, w)]의 [t0, t1] 구간에서 머뭇거림. 구간 안에 명령이 없으면 None."""
     from handoff_classify import rot_pieces
 
-    sub = [c for c in cmd if t0 <= c[0] <= t1]
-    if not sub:
+    ts = [c[0] for c in cmd]
+    if bisect.bisect_left(ts, t0) >= bisect.bisect_right(ts, t1):
         return None
+    # 구간 앞 PAD 초부터 본다: 구간 시작에 걸친 명령과 그 앞 회전 조각을 놓치지 않게
+    lo, hi = bisect.bisect_left(ts, t0 - PAD), min(len(cmd), bisect.bisect_right(ts, t1) + 1)
+    sub = cmd[lo:hi]
     n = len(sub)
-    dt = [0.0] * n
-    for i in range(n - 1):
-        gap = sub[i + 1][0] - sub[i][0]
-        dt[i] = gap if gap < JOIN else 0.0
+
+    def span(i):
+        """명령 i가 맡는 시간 가운데 구간 안의 몫. 다음 명령이 없으면 0, 끊겼으면 None."""
+        if i + 1 >= n:
+            return 0.0
+        if sub[i + 1][0] - sub[i][0] >= JOIN:
+            return None
+        return max(0.0, min(sub[i + 1][0], t1) - max(sub[i][0], t0))
+
     pieces = rot_pieces(sub)
     rot = set()
     for i, j in pieces:
         rot.update(range(i, j + 1))
-    low = sum(dt[i] for i in range(n) if i not in rot and abs(sub[i][1]) < v_min)
+    low = sum(span(i) or 0.0 for i in range(n) if i not in rot and abs(sub[i][1]) < v_min)
     hes = 0.0
     for _, j in pieces:
+        if span(j) is None:
+            continue
         q = j + 1
-        while q < n and q not in rot and abs(sub[q][1]) < v_min:
-            hes += dt[q]
-            if dt[q] == 0.0:
+        while q < n and q not in rot and abs(sub[q][1]) < v_min and sub[q][0] < t1:
+            d = span(q)
+            if d is None:
                 break
+            hes += d
             q += 1
-    return {"hes_s": hes, "low_v_s": low, "rot_pieces": len(pieces)}
+    return {"hes_s": hes, "low_v_s": low, "rot_pieces": sum(t0 <= sub[j][0] <= t1 for _, j in pieces)}
 
 
 def mean_se(xs):

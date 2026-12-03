@@ -62,3 +62,27 @@ def test_summary_reports_unknown_legs_apart():
     s = hz.summarize([{"hes_s": 1.0, "low_v_s": 2.0}, {"hes_s": 3.0, "low_v_s": 2.0}, {"hes_s": None, "low_v_s": None}])
     assert s["legs"] == 3 and s["unknown"] == 1
     assert s["hes_s"]["mean"] == pytest.approx(2.0) and s["hes_s"]["max"] == 3.0
+
+
+def test_a_gap_right_after_the_rotation_piece_counts_nothing():
+    c = [(0.0, 0.0, 0.5), (1.0, 0.0, 0.0), (1.05, 0.0, 0.0), (1.10, 0.1, 0.0)]
+    assert hz.leg_hesitation(c, 0.0, 10.0)["hes_s"] == 0.0
+
+
+def test_the_window_end_cuts_a_command_in_the_middle():
+    c = [(0.0, 0.0, 0.5), (0.05, 0.0, 0.0), (0.10, 0.0, 0.0), (0.15, 0.1, 0.0)]
+    r = hz.leg_hesitation(c, 0.0, 0.12)
+    assert r["hes_s"] == pytest.approx(0.07)
+    assert r["low_v_s"] == pytest.approx(0.07)
+
+
+def test_a_slow_command_held_into_the_window_counts_from_the_window_start():
+    c = [(0.0, 0.1, 0.0), (0.05, 0.0, 0.0), (0.10, 0.0, 0.0), (0.15, 0.1, 0.0), (0.20, 0.1, 0.0)]
+    r = hz.leg_hesitation(c, 0.08, 0.20)
+    assert r["low_v_s"] == pytest.approx(0.07)
+    assert r["hes_s"] == 0.0
+
+
+def test_commands_with_the_same_time_do_not_end_the_count():
+    c = [(0.0, 0.0, 0.5), (0.05, 0.0, 0.0), (0.05, 0.0, 0.0), (0.10, 0.1, 0.0)]
+    assert hz.leg_hesitation(c, 0.0, 10.0)["hes_s"] == pytest.approx(0.05)
