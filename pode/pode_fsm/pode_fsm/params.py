@@ -64,6 +64,10 @@ class FsmParams:
     # FollowWall static_watch(TT-75): 끼임 의심이 풀린 뒤 이 안에 온 FollowPath 성공도 NO_PROGRESS
     suspect_grace_s: float = 1.0
     static_watch_timeout_s: float = 1.5  # 이만큼 새 static_watch가 없으면 쓰지 않는다
+    # static_watch를 받으면(노드가 static_watch_topic으로 켠다) FollowPath 성공을 이만큼 미뤄
+    # 결과보다 늦게 닿은 의심 · 진행 없음도 본다. FollowWall 20 Hz 주기 6번, 발행 즉시성의 여유
+    static_watch: bool = False
+    success_hold_s: float = 0.3
 
     # ---- 통신 끊김 정책 값 검사 ----
     def __post_init__(self):

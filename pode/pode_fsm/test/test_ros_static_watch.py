@@ -23,6 +23,7 @@ def test_by_default_there_is_no_static_watch_subscription(rclpy_session):
     node = _node(rclpy_session)
     try:
         assert node.get_parameter("static_watch_topic").value == ""
+        assert node._fsm.p.static_watch is False
         topics = {s.topic_name for s in node._inputs.node.subscriptions}
         topics |= {s.topic_name for s in node.subscriptions}
         assert not [t for t in topics if t.endswith("static_watch")]
@@ -38,6 +39,8 @@ def test_the_input_node_takes_the_static_watch(harness):
     topic = "/pode8/controller_server/FollowWall/static_watch"
     assert topic in {s.topic_name for s in fsm._inputs.node.subscriptions}
     assert topic not in {s.topic_name for s in fsm.subscriptions}
+    # 감지기를 받으면 성공을 success_hold_s 미뤄 늦게 온 의심도 본다
+    assert fsm._fsm.p.static_watch is True
     pub_node = harness.add(Node("static_watch_pub"))
     pub = pub_node.create_publisher(StaticWatch, topic, 10)
     msg = StaticWatch(obstacle=True, points=12, distance=0.2)

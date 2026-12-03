@@ -150,6 +150,60 @@ def test_a_success_well_after_a_suspicion_is_a_success():
     assert finishes(cmds) == [Finish("g1", True, "")]
 
 
+# ---- 감지기를 켜면 성공을 success_hold_s 미뤄, 결과보다 늦게 온 의심도 본다 ----
+def test_defaults_for_the_success_hold():
+    p = FsmParams()
+    assert p.static_watch is False
+    assert p.success_hold_s == 0.3
+
+
+def _succeed(fsm, send, t):
+    return fsm.nav_result(send.seq, "succeeded", t, (0.80, 2.05, 0.0), no_obstacle)
+
+
+def _tick(fsm, t):
+    fsm.heartbeat(t)
+    return fsm.tick(t, (0.80, 2.05, 0.0), STILL, no_obstacle)
+
+
+def test_a_suspicion_arriving_after_the_success_is_no_progress():
+    fsm = ready(static_watch=True)
+    [send] = sends(move(fsm, "g1", 0.0))
+    assert finishes(_succeed(fsm, send, 2.0)) == []
+    assert fsm.is_running("g1")
+    # FollowWall은 결과 전에 의심을 냈지만, 다른 토픽이라 결과보다 늦게 닿았다
+    watch(fsm, 2.05, suspect=True)
+    cmds = _tick(fsm, 2.1) + _tick(fsm, 2.35)
+    assert finishes(cmds) == [Finish("g1", False, NO_PROGRESS)]
+    assert not fsm.has_goal()
+
+
+def test_a_no_progress_arriving_after_the_success_is_no_progress():
+    fsm = ready(static_watch=True)
+    [send] = sends(move(fsm, "g1", 0.0))
+    assert finishes(_succeed(fsm, send, 2.0)) == []
+    cmds = watch(fsm, 2.05, suspect=True, no_progress=True)
+    assert finishes(cmds) == [Finish("g1", False, NO_PROGRESS)]
+    assert finishes(_tick(fsm, 2.4)) == []
+
+
+def test_with_the_watch_a_clean_success_finishes_after_the_hold():
+    fsm = ready(static_watch=True)
+    [send] = sends(move(fsm, "g1", 0.0))
+    assert finishes(_succeed(fsm, send, 2.0)) == []
+    assert fsm.is_running("g1")
+    assert finishes(_tick(fsm, 2.2)) == []
+    cmds = _tick(fsm, 2.31)
+    assert finishes(cmds) == [Finish("g1", True, "")]
+    assert not fsm.has_goal() and fsm.state() == IDLE
+
+
+def test_without_the_watch_a_success_finishes_at_once():
+    fsm = ready()
+    [send] = sends(move(fsm, "g1", 0.0))
+    assert finishes(_succeed(fsm, send, 2.0)) == [Finish("g1", True, "")]
+
+
 def test_no_progress_without_a_goal_does_nothing():
     fsm = ready()
     assert watch(fsm, 1.0, no_progress=True) == []

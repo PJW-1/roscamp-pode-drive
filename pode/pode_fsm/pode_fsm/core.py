@@ -288,10 +288,11 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
                 # 끼임 의심 중 추정 자세가 목표에 닿은 성공은 믿지 않는다
                 return self._end_active(NO_PROGRESS, stop=True)
             if pose is not None and math.dist(pose[:2], g.target[:2]) <= self.p.arrival_tolerance_m:
-                self._active = None
-                self._rest = IDLE
-                self._attempts, self._attempt_origin = 0, None
-                return [Finish(g.goal_id, True, "")] + self._end_active("", stop=True)
+                if self.p.static_watch:
+                    # 의심 메시지는 다른 토픽이라 결과보다 늦게 닿을 수 있다: tick에서 마저 본다
+                    g.succeeded_at = now
+                    return []
+                return self._succeed(g)
             g.far_successes += 1
             if g.far_successes > self.p.far_success_limit:
                 return self._end_active(NAV_ABORTED, stop=True)
@@ -306,6 +307,21 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
                 g.blocked_since = now
             return []
         return self._end_active(NAV_ABORTED, stop=True)
+
+    def _succeed(self, g: Move) -> list:
+        self._active = None
+        self._rest = IDLE
+        self._attempts, self._attempt_origin = 0, None
+        return [Finish(g.goal_id, True, "")] + self._end_active("", stop=True)
+
+    def _held_success(self, g: Move, now: float) -> list:
+        """미뤄 둔 성공: success_hold_s가 지나면, 결과 앞 suspect_grace_s 창부터 지금까지
+        의심이 있었으면 NO_PROGRESS, 없었으면 성공으로 끝낸다."""
+        if now - g.succeeded_at < self.p.success_hold_s:
+            return []
+        if self._suspect_at >= g.succeeded_at - self.p.suspect_grace_s:
+            return self._end_active(NO_PROGRESS, stop=True)
+        return self._succeed(g)
 
     # ---- 후진(BackUp) 결과 처리 ----
     def backup_result(self, seq: int, outcome: str, now: float,
@@ -338,6 +354,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             self._pose = pose
         cmds: list = []
         g = self._active
+        if isinstance(g, Move) and g.succeeded_at is not None:
+            # Nav2는 끝났다: 미뤄 둔 성공만 마저 본다
+            return self._held_success(g, now) + self._limit_speed()
         if g is not None and self._heartbeat_lost(now) and self._stops_on_heartbeat_loss():
             self._lost_contact = True
             cmds += self._end_active(HEARTBEAT_LOST, stop=True)

@@ -28,6 +28,7 @@ class Move:
     blocked_since: float | None = None
     handover_since: float | None = None
     free_heading: bool = False
+    succeeded_at: float | None = None  # static_watch: 미뤄 둔 FollowPath 성공을 받은 시각
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----
