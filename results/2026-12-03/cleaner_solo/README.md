@@ -81,6 +81,50 @@ SUPER=1 source tools/real_pode/pc_env.sh; ros2 topic echo /pode2/battery/percent
 - 판 1: 관제가 pode2 상태를 받으면 터미널 1에 `r`. 첫 줄(서쪽 넓은 곳 남쪽 가로줄, 동쪽으로)을 달리기 시작하면 `s` → 바퀴가 멈추는지 본다(STOP 시험) → `r`로 이어 간다. 집에 서서 `CLEAN_LAPS_END`가 나오면 끝.
 - 기록: 로봇 bag(scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state), 관제 기록 `runs/fleet_<TAG>.jsonl`(사건 포함), 판 스위치 기록 `runs/board.log`.
 
-## 3. 결과
+## 3. 결과 (판 1, 12-03 12:25~12:28)
 
-(판 뒤에 적는다: 끝난 줄/전체, 포기한 줄, 시간, BLOCKED · 우회 · CLEAN_STUCK 수, 집 복귀, 접촉(사용자 눈), 이상한 점. 정리: `python3 results/2026-12-03/cleaner_solo/summarize.py results/2026-12-03/cleaner_solo/runs/fleet_1203_clean_r1.jsonl`)
+![계획 줄과 실제 궤적](path_overlay_r1.png)
+
+- 그림: 파란 화살표 = 계획 청소 줄 14개(번호, 방향), 회색 점선 = 관제가 보낸 경로 전체(줄 사이 이동 · 돌아오기 · 후진 포함), 빨강 = 로봇이 관제에 보고한 map 자세(AMCL, 약 5 Hz). 다시 그리기: `python3 results/2026-12-03/cleaner_solo/path_overlay.py results/2026-12-03/cleaner_solo/runs/fleet_1203_clean_r1.jsonl out.png`(줄별 수치는 `path_overlay_r1.txt`).
+
+### 3.1 결과 표
+
+| 항목 | 값 |
+|---|---|
+| 끝난 줄 / 전체 | 14 / 14, 포기한 줄 없음, 미룸 0, 빈틈 0 |
+| 덮은 비율(관제 청소 격자) | 0.975(헤드리스 예상 0.986) |
+| 바퀴 시간 | 152.6 s(`CLEAN_LAP_START` → `CLEAN_LAP_DONE`). STOP으로 세운 24.9 s를 빼면 127.7 s로, 헤드리스 예상 98~134 s 안 |
+| BLOCKED · 우회 · 우회 실패 · CLEAN_STUCK · goal 다시 | 0 · 0 · 0 · 0 · 0 |
+| 집 복귀 | P-1에 섬(마지막 보고 (0.118, 0.118), yaw 1.67). `CLEAN_LAPS_END` 뒤 새 goal 0 |
+| STOP 시험 | 첫 줄 위에서 STOP → 관제가 8 ms 뒤 goal 거둠 → 로봇이 0.1 s 뒤 CANCELED 결과, 0.2 s 뒤 IDLE 보고, (0.273, 0.314)에 섬(odom 속도 0) → RUN 뒤 같은 줄을 남은 부분부터 이어 감 |
+| RUN 전 출발 | 없음. 관제가 pode2 보고(12:25:36)를 받은 뒤 RUN(12:25:48)까지 goal 0(`clean_wait_run_mode`) |
+| 관제 경고 | `ARM_STATE_LOST` 2개(팔 없는 판이라 나옴, 청소와 무관). 그 밖의 WARN · ERROR 없음 |
+| 배터리 | 판 직전 94.6 %(7.56 V), 판 끝 91.9 %(관제 보고) |
+| 접촉 | 사용자 확인 대기(판 중 보고 없음) |
+| 고정 경로 충돌 검사 | 끔(실행 묶음 기본값), 속도 0.12 m/s |
+
+### 3.2 계획 줄과 실제 궤적 비교 (`path_overlay_r1.txt`)
+
+- 줄 위(줄 시작점에 닿은 뒤, 줄 길이 10~95 % 구간)에서 계획 줄과의 옆 거리: 줄별 평균 0.3~2.9 cm(줄별 평균의 평균 0.8 cm), 최대 7.0 cm.
+- 가운데 통로(줄 5~8)와 남쪽 통로 긴 줄(9, 12, 13)은 옆 거리 평균 0.3~0.5 cm로 계획 줄을 거의 그대로 탔다.
+- 줄 끝은 모두 4~6 cm 덜 가서 다음 줄로 넘어갔다. 로봇 goal 검사기의 `xy_goal_tolerance: 0.05`(`general_goal_checker` · `free_heading_goal_checker` 모두, `pode/pode_nav_config/params/nav2_params.yaml:100`, `:112`)만큼이다.
+- 남쪽 통로 동쪽 끝(줄 10 → 11)이 가장 크게 어긋났다. 줄 10은 20 cm짜리 짧은 줄인데, 줄 9 끝에서 거의 제자리로 되돌아 들어가야 해서 옆 거리 평균 2.9 cm다. 줄 11은 시작점(1.863, 0.138)으로 가지 않고 모서리를 질러 들어가, 줄 동쪽 19 cm는 줄에서 3 cm 안으로 지나지 않았다.
+- 서쪽 넓은 곳의 줄 바꿈(줄 1~4 시작)도 3~7 cm씩 질러 들어갔다.
+- 덮은 비율이 헤드리스(0.986)보다 0.011 낮은 것은 위의 줄 끝 · 모서리 지르기와 맞는다. 계획 줄 14개가 벽과 선반에서 띄워 둔 띠(가장자리)는 이 판에서 다니지 않았다(아래 3.3).
+
+### 3.3 FollowWall(가장자리 한 바퀴)
+
+- 이 판에는 적용하지 않았다. 관제는 `clean_edge_every: 0`이라 가장자리 다리를 만들지 않았고(관제가 보낸 goal은 `clean_start`, 줄 14개(줄 0은 STOP 뒤 한 번 더), 돌아오기 `E-1`, 후진 1개뿐), 로봇은 `CLEANER=1` 없이 띄워 FollowWall controller를 올리지 않았다(실행 기록에 follow_wall 0줄).
+- 그래서 벽 쪽 띠는 청소하지 않았다. 판 2(줄 위 장애물)와 함께 다음으로 미룬다.
+
+### 3.4 그 밖에 본 것
+
+- 로봇 bag `/pode2/plan`은 0개다. 청소 줄과 돌아오기는 모두 관제가 보낸 경로를 FollowPath로 달려서 planner가 돌지 않는다. 계획 경로는 관제 기록의 `MoveCmd.path`에 있다.
+- 돌아오기는 남쪽 통로 서쪽으로 가지 않고 가운데 통로(y 0.54)를 거쳐 `E-1`(0.12, 0.24)로 간 뒤, 0.05 m/s로 0.14 m 후진해 P-1에 섰다(관제가 보낸 경로 그대로).
+- 로봇 `stop.sh`가 "still alive after 20 s: joint_state_pub"를 냈지만, 곧바로 확인했을 때 로봇에 ROS 프로세스는 남아 있지 않았다.
+
+### 3.5 기록 파일
+
+- 관제: `runs/fleet_1203_clean_r1.jsonl`(사건, 보낸 경로, 로봇 보고), `runs/fleet_1203_clean_r1.console.log`, `runs/fleet_params_1203_clean_r1.yaml`, `runs/run_1203_clean_r1.log`, 정리 `runs/summary_1203_clean_r1.txt`.
+- 판 스위치: `runs/board.log`.
+- 로봇 bag(44 MB, 356 s, scan 3566 · odom 10691 · cmd_vel 2560 · amcl_pose 341): 저장소 밖 `~/ros2camp/podedrive_ws/cleaner_solo_2026-12-03/robot/1203_clean_r1`(로봇 원본 `~/nav2fleet_real/bags/1203_clean_r1`). 로봇 실행 기록 `launch_122124.log`, `bag_1203_clean_r1.log`도 같은 폴더에 있다.
