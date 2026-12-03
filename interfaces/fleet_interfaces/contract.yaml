@@ -4,9 +4,10 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: 1.3
+version: 1.4
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.4 (2026-12-03): 사유 코드 표 request_rejected에 INVALID_REQUEST(요청 값이 틀림: SubmitTrip 품목, SetRunMode의 STOP · 모르는 값. central이 쓰던 값, 로드맵 #9) — 타입 변경 없음, fleet_interfaces만 다시 빌드
 # 1.3 (2026-12-01): ReportOrder 응답 reason(NOT_READY · ORDER_STATE, D-01), FillBasket 사유 OPERATOR_ABORT(D-05 · D-05c) — central · fleet · Phody 다시 빌드
 # 1.2 (2026-12-01): 로봇 ↔ fleet — /arm_ship/stand_box(StandBox) 추가.
 # 1.1 (2026-11-28): central 운영 단계 /central/state(CentralState), central 주문판 복구 /bridge/list_board_trips(ListOpenTrips) — 브리지 · central만 씀, fleet 변경 없음
@@ -37,7 +38,8 @@ qos_profiles:
 # ---- 사유 코드 표 (명세 2.2, IR-05) ----
 reason_codes:
   request_rejected: [NOT_FOUND, ALREADY_ASSIGNED, ORDER_STATE, NOT_STOPPED, LOCK_RELEASED, HOLDING_ITEM,
-                     NOT_TEST_MODE, MODE_MISMATCH, BATTERY_LOW, UNKNOWN_TARGET, NOT_READY, NOT_IMPLEMENTED]
+                     NOT_TEST_MODE, MODE_MISMATCH, BATTERY_LOW, UNKNOWN_TARGET, NOT_READY, NOT_IMPLEMENTED,
+                     INVALID_REQUEST]
   command_result: [ROBOT_REJECTED, ROBOT_TIMEOUT]
   fill_pause: [PICK_FAILED, RECOGNITION_ERROR, OUT_OF_STOCK, DISTANCE_STOP, PAUSE_REQUESTED]
   hold: [ROBOT_FAULT, ARM_FAULT, FLEET_RESTART]
