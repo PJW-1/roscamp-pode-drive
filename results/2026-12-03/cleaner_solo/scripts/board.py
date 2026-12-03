@@ -1,4 +1,5 @@
 """주문 없는 OrderBoard를 1 Hz로 내며 run_mode를 키로 바꾼다 (실물 청소 혼자 판, 가짜 central 대신)."""
+import signal
 import sys
 import threading
 import time
@@ -16,6 +17,9 @@ def main():
     log = open(sys.argv[1], "a", encoding="utf-8")
     # Ctrl+C에도 STOP을 내고 내리도록 rclpy의 신호 처리를 끈다
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    # SIGTERM · SIGHUP(터미널 닫힘)도 Ctrl+C와 같은 길로 끝낸다
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    signal.signal(signal.SIGHUP, signal.default_int_handler)
     node = rclpy.create_node("clean_solo_board")
     qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                      durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -52,15 +56,14 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        # 끝날 때는 STOP을 내고 내린다(관제가 마지막 RUN을 붙잡지 않게)
+        # 타이머를 먼저 멈추고 STOP을 낸 뒤 내린다(관제가 마지막 RUN을 붙잡지 않게)
         mode[0] = OrderBoard.MODE_STOP
+        executor.shutdown()
+        spinner.join(timeout=2.0)
         for _ in range(3):
             publish()
             time.sleep(0.2)
         note(f"run_mode {mode[0]} (판 스위치 끝)")
-    # 도는 실행기를 먼저 멈춘 뒤 노드를 내린다
-    executor.shutdown()
-    spinner.join(timeout=2.0)
     node.destroy_node()
     rclpy.try_shutdown()
 
