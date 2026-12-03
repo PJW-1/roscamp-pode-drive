@@ -67,15 +67,15 @@ def group_a():
     print()
 
 
-def group_b():
-    sp, ana = load("stub_split.jsonl"), by_run(load("analysis_b.jsonl"))
-    zero = by_run(load("zero_b.jsonl"))
+def split_tables(name, title, ana, zero, along):
+    """원인 가르기 표 셋(평균, 최소 표본, 판마다). along: 벽을 따라 잰 좌표 이름(x 또는 y)."""
+    sp = load(name)
     if not sp:
         return
-    print("## (B) 기준 2 원인 가르기: edge 2 동쪽 벽 토막 (mm, 벽 쪽이 +)\n")
+    print(f"## {title} (mm, 벽 쪽이 +)\n")
     print("틈 = G0 − E − Y, E = A + O + S + R\n")
-    for title, key in (("토막 표본 평균", "mean_mm"), ("틈이 가장 작은 표본", "at_min_mm")):
-        print(f"### {title}\n")
+    for sub, key in (("표본 평균", "mean_mm"), ("틈이 가장 작은 표본", "at_min_mm")):
+        print(f"### {sub}\n")
         print("| 판 | 표본 | 틈 | G0 경로가 준 틈 | E 참 자세 대 경로 | A AMCL | O odom | S FollowWall | R 제어 나머지 | Y yaw | (감쇠 전 shift) |")
         print("|---|---|---|---|---|---|---|---|---|---|---|")
         for r in sp:
@@ -89,24 +89,53 @@ def group_b():
             print(f"| {r['run']} | {r['n']} | {v['gap']} | {v['G0']} | {v['E']} | {v['A']} | {v['O']} | {v['S']} | {v['R']} | {v['Y']} | {v['S_raw']} |")
         print()
     print("### 판마다\n")
-    print("| 판 | 기준 2 비율(analyze.py) | 토막 최소 틈 | 토막 2 cm 밑 표본 | 미달 꼴 | 최소 틈 때 (y, yaw) | AMCL 갱신 나이 | 토막 안 AMCL 갱신 수 | tf와 차(x, y) | 가장자리 다리 명령 0 구간 |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+    print(f"| 판 | 기준 2 비율(analyze.py, 판 전체) | 최소 틈 | 2 cm 밑 표본 | 미달 꼴 | 표본 {along} 범위 | 최소 틈 때 ({along}, yaw) | AMCL 갱신 나이 | AMCL 갱신 수 | tf와 차(x, y) | 가장자리 다리 명령 0 구간(판 전체) |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in sp:
         a = ana.get(r["run"], {})
         z = zero.get(r["run"], {})
         if not r.get("n"):
             why = "표본 0" if "n" in r else f"분석 실패: {r.get('error')}"
-            print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | {why} | — | — | — | — | — | — | {len(z.get('zero_cmd', []))} |")
+            print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | {why} | — | — | — | — | — | — | — | {len(z.get('zero_cmd', []))} |")
             continue
         tf = r.get("tf_map_odom_vs_built_max") or {}
         m = r["at_min"]
+        lo, hi = r[f"{along}_range"]
         print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | {r['gap_min_mm']} mm | {r['n_lt_20mm']} / {r['n']} "
-              f"| {'예' if r['n_lt_20mm'] else '아니오'} | ({m['y']}, {m['yaw_deg']}°) | {r['at_min_amcl_age_s']} s "
+              f"| {'예' if r['n_lt_20mm'] else '아니오'} | {lo:.3f}~{hi:.3f} | ({m[along]}, {m['yaw_deg']}°) | {r['at_min_amcl_age_s']} s "
               f"| {r['amcl_updates_in_stub']} | {tf.get('x_mm')}, {tf.get('y_mm')} mm | {len(z.get('zero_cmd', []))} |")
     print()
     worst = max((r.get("identity_err_max_mm", 0) for r in sp), default=0)
     print(f"항등식 확인: |틈 − (G0 − A − O − S − R − Y)| 최대 {worst} mm. "
           f"analyze.py의 틈과 차 최대 {max((r.get('gap_vs_analyze_max_mm', 0) for r in sp), default=0)} mm.\n")
+
+
+def where_out():
+    """2~4 cm 밖 표본이 있는 자리(cause.py c2)."""
+    rows = load("cause_b.jsonl")
+    if not rows:
+        return
+    print("## (B) 2~4 cm 밖 표본의 자리 (cause.py)\n")
+    print("| 판 | 끝낸 가장자리 다리 | 다리 | 구간 | 벽 | 표본 | 2 cm 밑 | 4 cm 넘음 |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        done = "; ".join(r["edge_end"]["edge_done_line"]) or "—"
+        n = 0
+        for k, v in r["c2"]["rows"].items():
+            if v["lt2"] or v["gt4"]:
+                leg, _, seg, wall = k.split("|")
+                n += 1
+                print(f"| {r['run']} | {done} | {leg} | {seg} | {wall} | {v['n']} | {v['lt2']} | {v['gt4']} |")
+        if not n:
+            print(f"| {r['run']} | {done} | 없음 | | | | | |")
+    print()
+
+
+def group_b():
+    ana, zero = by_run(load("analysis_b.jsonl")), by_run(load("zero_b.jsonl"))
+    where_out()
+    split_tables("stub_split.jsonl", "(B) 기준 2 원인 가르기: edge 2 동쪽 벽 토막", ana, zero, "y")
+    split_tables("stub_split_e1s.jsonl", "(B) 덧붙임: edge 1 남쪽 벽 표본(판을 본 뒤 더한 분석)", ana, zero, "x")
 
 
 def rtf():

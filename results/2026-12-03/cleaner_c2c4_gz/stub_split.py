@@ -1,10 +1,11 @@
-"""기준 2 원인 가르기(보고서 11.8.10 (B)). python3 stub_split.py <판 폴더>...
+"""기준 2 원인 가르기(보고서 11.8.10 (B)). python3 stub_split.py [--leg "edge 1" --wall S] <판 폴더>...
 
-판 폴더마다 한 줄 JSON을 낸다. edge 2 다리의 동쪽 벽 토막 표본마다 동쪽 벽 틈을 나눈다(벽 쪽이 +, mm):
+판 폴더마다 한 줄 JSON을 낸다. 기본은 edge 2 다리의 동쪽 벽 토막이고, --leg와 --wall(E, S, N, W)로 다른
+다리 · 벽을 고른다. 표본마다 그 벽 틈을 나눈다(벽 쪽이 +, mm):
   틈 = G0 - E - Y,  E = A + O + S + R
   G0 경로가 준 틈, Y yaw 몫, E 참 자세 대 경로, A AMCL 오차, O odom 흐름, S FollowWall 보정, R 제어 나머지.
-S는 applied_shift x 경로 끝 감쇠 무게 x 잰 벽 법선의 동쪽 성분이다(S_raw는 감쇠 전 applied_shift).
-기준 경로 점은 참 몸 중심에서 가장 가까운 점 하나를 쓰고, 모든 몫을 동쪽(x) 성분으로 낸다.
+S는 applied_shift x 경로 끝 감쇠 무게 x 잰 벽 법선의 벽 쪽 성분이다(S_raw는 감쇠 전 applied_shift).
+기준 경로 점은 참 몸 중심에서 가장 가까운 점 하나를 쓰고, 모든 몫을 벽 쪽 성분으로 낸다.
 시간은 header 시각(시뮬 시간)으로 맞춘다. "그때 쓰이던 AMCL 갱신"만 bag 기록 시각 차례로 고른다.
 """
 import json
@@ -28,6 +29,8 @@ TURN_R = 0.10       # pode_fsm turn_radius_m
 FW_AGE = 0.2        # FollowWall 상태를 쓰는 최대 나이(s)
 TAPER = 0.20        # FollowWall shift_taper_length
 LOW = 0.02
+# 벽 이름: (벽 쪽 단위 벡터, 그 방향으로 잰 벽 좌표)
+WALLS = {"E": ((1.0, 0.0), A.X1), "W": ((-1.0, 0.0), -A.X0), "N": ((0.0, 1.0), A.Y1), "S": ((0.0, -1.0), -A.Y0)}
 
 
 def stamp(m):
@@ -60,10 +63,10 @@ def inverse(a):
     return (-(c * a[0] + s * a[1]), -(-s * a[0] + c * a[1]), -a[2])
 
 
-def ext_east(yaw):
-    """참 yaw에서 몸 발자국이 동쪽으로 나온 길이."""
+def ext_to(yaw, u):
+    """참 yaw에서 몸 발자국이 u 쪽으로 나온 길이."""
     c, s = math.cos(yaw), math.sin(yaw)
-    return max(c * px - s * py for px, py in A.FOOTPRINT)
+    return max((c * px - s * py) * u[0] + (s * px + c * py) * u[1] for px, py in A.FOOTPRINT)
 
 
 def nearest(poly, p):
@@ -81,8 +84,8 @@ def nearest(poly, p):
     return best[1], best[2]
 
 
-def shift_east(m, est, ref):
-    """FollowWall이 몸 자리의 경로를 옮긴 양의 동쪽 성분: applied_shift x 끝 감쇠 무게 x 벽 법선(동쪽)."""
+def shift_to(m, est, ref, to):
+    """FollowWall이 몸 자리의 경로를 옮긴 양의 to 쪽 성분: applied_shift x 끝 감쇠 무게 x 벽 법선(to 쪽)."""
     if m.applied_shift == 0.0:
         return 0.0
     ex, ey = m.line_end.x - m.line_start.x, m.line_end.y - m.line_start.y
@@ -94,9 +97,10 @@ def shift_east(m, est, ref):
     n = math.hypot(fx, fy)
     if n < 1e-9:
         return 0.0
-    east = (math.cos(est[2]) * fx - math.sin(est[2]) * fy) / n
+    c, s = math.cos(est[2]), math.sin(est[2])
+    toward = ((c * fx - s * fy) * to[0] + (s * fx + c * fy) * to[1]) / n
     _, left = nearest(ref, (est[0], est[1]))
-    return m.applied_shift * min(1.0, left / TAPER) * east
+    return m.applied_shift * min(1.0, left / TAPER) * toward
 
 
 def tf_map_odom(bag):
@@ -113,13 +117,15 @@ def tf_map_odom(bag):
     return out
 
 
-def split(run: Path) -> dict:
+def split(run: Path, leg: str = "edge 2", side: str = "E") -> dict:
+    u, wall_at = WALLS[side]
+    proj = lambda p: p[0] * u[0] + p[1] * u[1]  # noqa: E731
     rec = C.records(run)
     topics = ["/central/events", "/pode3/FollowWall/state", "/pode3/sim/truth", "/pode3/amcl_pose",
               "/pode3/odom", "/pode3/tf", "/tf"]
     bag = A.read_bag(run / "bag", topics)
     truth_raw = bag["/pode3/sim/truth"]
-    res = {"run": run.name, "truth_n": len(truth_raw)}
+    res = {"run": run.name, "leg": leg, "wall": side, "truth_n": len(truth_raw)}
     if not truth_raw or not bag["/pode3/odom"] or not bag["/pode3/amcl_pose"]:
         res["error"] = "truth, odom or amcl_pose missing"
         return res
@@ -149,7 +155,7 @@ def split(run: Path) -> dict:
     paths = C.edge_paths(rec)
     rows, tf_diff = [], []
     for i, (_, name, a, b) in enumerate(edge_legs):
-        if name != "edge 2" or i >= len(paths):
+        if name != leg or i >= len(paths):
             continue
         target, path = paths[i]
         ref = rounded(path, TURN_R)
@@ -162,7 +168,7 @@ def split(run: Path) -> dict:
             along = yaw if wall in ("S", "N") else yaw - math.pi / 2
             if not (A.centre_wall(x, y) < 0.12 and abs(math.sin(along)) < math.sin(math.radians(15))):
                 continue
-            if wall != "E":
+            if wall != side:
                 continue
             k = int(np.searchsorted(amcl_rec, t_rec, side="right")) - 1
             if k < 0:
@@ -172,19 +178,19 @@ def split(run: Path) -> dict:
             est = compose(t_mo, odom.at(ts))
             tr_k = truth.at(tk)
             q, _ = nearest(ref, (x, y))
-            ext = ext_east(yaw)
-            g0 = A.X1 - q[0] - HALF
-            e = x - q[0]
-            a_ = tr_k[0] - pa[0]
-            o_ = (x - est[0]) - a_
+            ext = ext_to(yaw, u)
+            g0 = wall_at - proj(q) - HALF
+            e = proj((x, y)) - proj(q)
+            a_ = proj(tr_k) - proj(pa)
+            o_ = (proj((x, y)) - proj(est)) - a_
             j = int(np.searchsorted(fw_t, ts, side="right")) - 1
             fresh = j >= 0 and ts - fw_t[j] < FW_AGE
-            s_ = shift_east(fw[j][1], est, ref) if fresh else 0.0
+            s_ = shift_to(fw[j][1], est, ref, u) if fresh else 0.0
             s_raw = fw[j][1].applied_shift if fresh else 0.0
             seen = bool(fw[j][1].wall_seen) if fresh else None
-            r_ = (est[0] - q[0]) - s_
+            r_ = (proj(est) - proj(q)) - s_
             y_ = ext - HALF
-            gap_e = A.X1 - x - ext
+            gap_e = wall_at - proj((x, y)) - ext
             rows.append({"t": round(ts, 2), "x": round(x, 4), "y": round(y, 4), "yaw_deg": round(math.degrees(yaw), 1),
                          "gap": gap_e, "gap_analyze": gap, "G0": g0, "E": e, "A": a_, "O": o_, "S": s_, "R": r_,
                          "Y": y_, "S_raw": s_raw, "amcl_age": ts - tk, "wall_seen": seen,
@@ -202,6 +208,7 @@ def split(run: Path) -> dict:
     keys = ("gap", "G0", "E", "A", "O", "S", "R", "Y", "S_raw")
     low = min(rows, key=lambda r: r["gap"])
     res.update({
+        "x_range": [min(r["x"] for r in rows), max(r["x"] for r in rows)],
         "y_range": [min(r["y"] for r in rows), max(r["y"] for r in rows)],
         "t_range": [rows[0]["t"], rows[-1]["t"]],
         "n_lt_20mm": sum(r["gap"] < LOW for r in rows),
@@ -209,6 +216,9 @@ def split(run: Path) -> dict:
         "mean_mm": {k: mm(statistics.fmean(r[k] for r in rows)) for k in keys},
         "at_min_mm": {k: mm(low[k]) for k in keys},
         "at_min": {k: low[k] for k in ("t", "x", "y", "yaw_deg", "wall_seen")},
+        "at_low_n": sum(r["gap"] < LOW for r in rows),
+        "low_mean_mm": ({k: mm(statistics.fmean(r[k] for r in rows if r["gap"] < LOW)) for k in keys}
+                        if any(r["gap"] < LOW for r in rows) else None),
         "at_min_amcl_age_s": round(low["amcl_age"], 2),
         "at_min_yaw_true_minus_est_deg": round(low["yaw_true_minus_est_deg"], 2),
         "max_abs_mm": {k: mm(max(abs(r[k]) for r in rows)) for k in ("E", "A", "O", "S", "R", "Y")},
@@ -217,7 +227,7 @@ def split(run: Path) -> dict:
         "amcl_age_s": [round(min(r["amcl_age"] for r in rows), 2), round(max(r["amcl_age"] for r in rows), 2)],
         "amcl_updates_in_stub": len({round(r["t"] - r["amcl_age"], 3) for r in rows}),
         "wall_seen_n": sum(bool(r["wall_seen"]) for r in rows),
-        "samples": [{k: (mm(r[k]) if k in keys else r[k]) for k in ("t", "y", "yaw_deg", *keys)} for r in rows],
+        "samples": [{k: (mm(r[k]) if k in keys else r[k]) for k in ("t", "x", "y", "yaw_deg", *keys)} for r in rows],
     })
     if tf_diff:
         res["tf_map_odom_vs_built_max"] = {"x_mm": mm(max(d[0] for d in tf_diff)), "y_mm": mm(max(d[1] for d in tf_diff)),
@@ -229,5 +239,11 @@ def split(run: Path) -> dict:
 
 
 if __name__ == "__main__":
-    for p in sys.argv[1:]:
-        print(json.dumps(split(Path(p)), ensure_ascii=False))
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--leg", default="edge 2")
+    ap.add_argument("--wall", default="E", choices=sorted(WALLS))
+    ap.add_argument("runs", nargs="+")
+    args = ap.parse_args()
+    for p in args.runs:
+        print(json.dumps(split(Path(p), args.leg, args.wall), ensure_ascii=False))
