@@ -63,5 +63,7 @@ Gazebo main 기준 판(`docs/gz_cleaner_baseline_criteria_2026-12-03.md`)과 같
   ```
 
   - 찾은 줄의 시각(괄호 안 유닉스 초)이 관제 기록의 `NO_START` · `GOAL_STALLED` 몇 s 뒤, 다음 이동 명령 때인지 본다. 그렇다면 같은 명령 유실이다.
-  - 줄이 없는데 장면이 있었으면, 다른 원인(costmap, 막힘, 위치 추정)으로 보고 로봇 bag(`cmd_vel`, `scan`, `amcl_pose`)을 본다.
+  - 줄이 없다고 명령 유실이 아니라고 할 수는 없다. 이 줄은 대기 칸에 goal이 남은 순간이 아니라, 그 뒤 새 goal이 와서 대기 칸을 정리할 때 찍힌다. 그 로봇에게 다음 이동 명령이 가지 않은 채 판이 끝났으면 명령 유실이어도 줄이 없다.
+  - 그래서 줄이 없으면 로봇 bag에서 그 동안 `cmd_vel`이 나왔는지 함께 본다. `MOVING`인데 `cmd_vel`이 하나도 없었으면 명령 유실일 수 있다. `cmd_vel`이 나오는데 안 움직였으면 다른 원인(costmap, 막힘, 위치 추정)으로 보고 `scan` · `amcl_pose`를 본다.
+  - 지금 로봇 bag(`tools/real_pode/bag_record.sh`)에는 `cmd_vel` · `state`가 들어 있다.
 

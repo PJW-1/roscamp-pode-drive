@@ -43,7 +43,9 @@
 - 지금 `FollowPathRunner`(`follow_ros.py`)는 피드백을 받지 않는다. `GoalRunner._send_goal`은 `feedback_callback`을 받을 수 있으므로, seq마다 마지막 피드백 시각을 적게 한다.
 - controller는 goal을 실행하는 동안 매 주기(20 Hz, `nav2_params.yaml` `controller_frequency`) 피드백을 낸다. 따라서 수락된 goal이 N s 동안 피드백도 결과도 없으면 실행되지 않는 것으로 본다.
 - N은 1.0 s를 제안한다. 근거: 20 주기다. costmap을 기다리는 시간(`costmap_update_timeout` 0.30 s)보다 길고, 관제 `NO_START`(5 s)보다 짧다.
-- 그때 같은 남은 경로를 새 seq로 다시 보낸다(`_send_rest`). 지금 goal도 없고 스레드도 끝난 상태이므로, 새 goal이 대기 칸의 묵은 goal을 끝내고("Forgot to handle a preemption") 바로 실행된다. run_5의 goal 84가 그랬다.
+- 그때 같은 남은 경로를 새 seq로 다시 보낸다(`_send_rest`).
+  - H2라면 지금 goal도 없고 스레드도 끝난 상태이므로, 새 goal이 대기 칸의 묵은 goal을 끝내고("Forgot to handle a preemption") 바로 실행된다. run_5의 goal 84가 그랬다.
+  - 피드백이 1 s 없다는 것만으로 H2라고 단정할 수는 없다. 실행이나 피드백 전달이 늦은 경우에도 다시 보내게 된다. 그때는 지금 goal이 살아 있으므로 다시 보낸 goal은 보통의 덮어쓰기(대기 칸 → 다음 주기 `updateGlobalPath`)로 들어가 해가 작다. 다만 지금 goal이 바로 그 순간 스스로 끝나면 H2 구간에 다시 걸릴 수 있다. 다시 보낸 횟수와 그때 피드백이 늦었던 시간을 기록으로 남긴다.
 - 다시 보내기는 goal마다 많아야 2번으로 한다. 그래도 피드백이 없으면 지금처럼 실패로 관제에 알린다.
 - 플래그로 넣고 기본은 끈다(예: `follow_feedback_watch_s`, 0이면 끔).
 - 한계:
@@ -64,7 +66,8 @@
 ### (다) 관제 `GOAL_STALLED` 12 s는 안전망으로 그대로 둔다
 
 - 지금 관제는 goal을 보낸 뒤 5 s(`start_limit_s`) 동안 0.02 m도 안 움직이면 `NO_START`(경고만, `nostart.py`)를 낸다. 12 s(`stall_s`) 동안 움직임이 없으면 `GOAL_STALLED`로 그 goal을 거두고 다시 시도한다.
-- (가) · (나)를 넣어도 이 값은 바꾸지 않는다. 로봇 쪽 감시가 못 잡는 경우(로봇 프로세스가 멈춤, 통신 끊김)의 마지막 그물이다.
+- (가) · (나)를 넣어도 이 값은 바꾸지 않는다. 로봇이 상태는 보내는데 움직이지 않고, 로봇 쪽 감시도 되살리지 못한 경우의 마지막 그물이다(감시가 꺼져 있거나 다시 보내기 상한을 넘은 경우).
+- 통신이 끊긴 경우는 이 그물에 들지 않는다. 멈춤 감시는 관제가 로봇을 쓸 수 있다고 볼 때(`m.available`)만 돈다(`controller.py` 79~81줄). 통신 끊김은 따로 있는 통신 끊김 처리가 맡는다.
 
 ### 권하는 조합
 
@@ -87,21 +90,26 @@
 
 ### 4.2 Nav2만 (Gazebo 없이) 재현 판
 
-- 띄우는 것: `controller_server` 하나(로봇 파라미터 `pode_nav_config/params/nav2_params.yaml`)와 정적 TF(map → odom → base_footprint), 멈춘 odom, 정적 층만 있는 costmap. 로봇이 움직이지 않으므로 goal은 끝나지 않고, 피드백만 계속 나온다.
+- 띄우는 것: `controller_server` 하나(로봇 파라미터 `pode_nav_config/params/nav2_params.yaml`), 정적 층만 있는 costmap, 그리고 `cmd_vel`을 적분해 odom과 TF(map → odom → base_footprint)를 내는 작은 운동학 노드.
+  - 멈춘 odom으로는 안 된다. 목표 도착 순간을 만들 수 없고, 진행 검사(`progress_checker` `movement_time_allowance` 10 s)가 움직임 없는 goal을 10 s 뒤 실패시키기 때문이다.
+  - 운동학 노드로 로봇이 경로를 따라 움직이므로, 진행 검사를 통과하고 목표에 닿을 수도 있다.
 - `nav_log_level:=info`로 띄워 `Cancellation was successful` · `Passing new path to controller` 줄을 남긴다.
 - 재현 스크립트(rclpy, `/<ns>/follow_path` 액션 클라이언트)는 한 번에 이렇게 한다.
   1. 짧은 경로 goal A를 보내고 첫 피드백을 기다린다.
   2. 경우별로 B를 보낸다.
      - 현재 방식: A 취소와 goal B를 사이 없이 보낸다. 사이를 1 · 5 · 20 ms로 둔 경우도 돌린다.
      - (나): 취소 없이 B만 보낸다.
-     - H2 쪽 (나): A가 목표에 닿는 순간과 겹치도록, A를 아주 짧은 경로로 보내 끝나기 직전에 B를 보낸다.
+     - H2 쪽 (나): A가 목표에 닿는 순간과 겹치도록, 운동학 노드로 남은 거리를 보며 A가 끝나기 직전(남은 거리가 goal 허용 오차에 닿을 때)에 B를 보낸다. 보내는 때를 몇 ms씩 옮기며 돌린다.
   3. B가 2 s 안에 피드백도 결과도 없으면 "멈춤"(H2), ABORTED로 끝나면 "같이 끝남"(H1)으로 센다.
 - 경우마다 500번 돌린다. 멈춤 · 같이 끝남 수와 로그의 `Forgot to handle a preemption` 수를 적는다.
-- (가)는 같은 판을 `pode_fsm`을 거쳐 돌린다. 관제처럼 `CancelCmd` + `MoveCmd`를 붙여 보내고, 멈춘 goal이 몇 s 만에 되살아나는지(첫 `cmd_vel`까지) 잰다.
+- (가)는 같은 판을 `pode_fsm`을 거쳐 돌린다. 관제처럼 `CancelCmd` + `MoveCmd`를 붙여 보내고, 멈춘 goal이 몇 s 만에 되살아나는지(첫 `cmd_vel`까지) 잰다. 한 판이 10 s(진행 검사)를 넘지 않게 짧게 끊는다.
 
 ### 4.3 Gazebo 판
 
 - 지도 v7, 청소 로봇 pode3 하나, `nav_log_level:=info`, `~/ros2camp/.heavy_run.lock` 차례대로 돈다.
-- 관제 대신 위 재현 스크립트가 `pode_fsm`에 `CancelCmd` + `MoveCmd` 쌍을 100번 보낸다(쌍 사이에 로봇이 움직이도록 1~2 s).
+- 관제 대신 위 재현 스크립트가 `pode_fsm`에 이동 명령을 100번 바꿔 보낸다(바꾸기 사이에 로봇이 움직이도록 1~2 s). 보내는 방식은 후보에 맞춘다.
+  - 지금 · (가): 관제가 지금 하듯 `CancelCmd` + `MoveCmd`를 붙여 보낸다.
+  - (나) · (나)+(가): (나)를 넣은 관제가 하듯 `CancelCmd` 없이 `MoveCmd`만 보낸다. 같은 스크립트로 취소를 그대로 보내면 (나)의 효과를 볼 수 없다.
+  - 스크립트 대신 (나)를 넣은 관제 코드로 직접 돌려도 된다.
 - 센다: `Forgot to handle a preemption` 수, `SendPath` 뒤 1 s 안에 `cmd_vel`이 없던 수, 되살아나기까지 걸린 시간.
 - 후보마다(지금 / (나) / (가) / (나)+(가)) 같은 수로 돈다. 그 뒤 기준 판(운반 2 + 청소 1, 6판)을 다시 돌려, run_5 같은 멈춤이 없고 나머지 기준이 지켜지는지 본다.
