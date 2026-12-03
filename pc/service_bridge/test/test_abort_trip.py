@@ -31,7 +31,7 @@ def make_snapshot():
         "robots": [
             {"robot_id": "pode_1", "fsm_state": "WAIT_ARM", "fault": "NONE", "trip_id": "T-1"},
             {"robot_id": "arm_left", "fsm_state": "WORKING", "fault": "COMM_LOST", "trip_id": "T-1"},
-            {"robot_id": "arm_right", "fsm_state": "IDLE", "fault": "NONE", "trip_id": None},
+            {"robot_id": "arm_right", "fsm_state": "WORKING", "fault": "NONE", "trip_id": "T-1"},
         ],
     }
 
@@ -131,9 +131,9 @@ def test_candidates_join_arm_and_trip():
     cs = at.candidates(make_snapshot())
     assert [c.trip_id for c in cs] == ["T-1", "T-2"]
     c1, c2 = cs
-    assert (c1.status, c1.pode, c1.arm, c1.arm_fault, c1.placed, c1.ordered) == \
-        ("FILLING", "pode_1", "arm_left", "COMM_LOST", 2, 5)
-    assert (c2.status, c2.arm, c2.arm_fault) == ("HELD", "", "")
+    assert (c1.status, c1.pode, c1.arms, c1.placed, c1.ordered) == \
+        ("FILLING", "pode_1", (("arm_left", "COMM_LOST"), ("arm_right", "NONE")), 2, 5)
+    assert (c2.status, c2.arms) == ("HELD", ())
 
 
 def test_empty_input_sends_nothing(fake_web):
@@ -164,7 +164,9 @@ def test_confirm_fields_and_via(fake_web):
     assert p["body"]["via"] == "script"
     assert p["body"]["account_id"] == 3 and p["body"]["trip_id"] == "T-1"
     assert p["body"]["confirm"] == {"method": "interactive", "stage": "PLAN", "note": "계획 실패함",
-                                    "arm": "arm_left", "statement": STATEMENT}
+                                    "arm": "arm_left,arm_right", "statement": STATEMENT}
+    assert "arm_left(통신 끊김), arm_right(정상)" in out
+    assert "앱이 살아 있으면" not in out
     assert "팔이 멈추고 작업 구역이 빈 것을 눈으로 확인한 뒤에만 계속하세요. (그만두려면 Enter)" in out
     assert "어느 단계에서 멈춘 것으로 추측되나요?" in out
 
@@ -250,7 +252,7 @@ def test_unknown_arm_warning_still_sends(fake_web):
 
 
 def test_normal_arm_advice(fake_web):
-    fake_web.snapshot["robots"][1]["fault"] = "NONE"
+    fake_web.snapshot["robots"][1]["fault"] = "NONE"     # 두 팔 모두 정상일 때만 안내
     code, out, _ = run(fake_web, ["--trip", "T-1", "--stage", "plan", "--note", "계획 실패함"])
     assert "앱이 살아 있으면 앱의 개발자 강제 종료를 쓰세요. fleet이 거절할 수 있습니다." in out
 
@@ -289,3 +291,82 @@ def test_runs_without_service_bridge_imports():
     r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--help"], timeout=10,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_advice_not_shown_when_any_linked_arm_faulted(fake_web):
+    fake_web.snapshot["robots"][1]["fault"] = "NONE"
+    fake_web.snapshot["robots"][2]["fault"] = "ERROR"
+    code, out, _ = run(fake_web, ["--trip", "T-1", "--stage", "plan", "--note", "계획 실패함"])
+    assert "arm_left(정상), arm_right(오류)" in out
+    assert "앱이 살아 있으면" not in out
+
+
+def test_list_shows_every_linked_arm(fake_web):
+    code, out, _ = run(fake_web, [], ["1", ""])
+    assert "arm_left(통신 끊김), arm_right(정상)" in out
+
+
+def test_impact_line_depends_on_status(fake_web):
+    code, out, _ = run(fake_web, [], ["1", ""])
+    assert "(0개면 취소됩니다)" in out
+    code, out, _ = run(fake_web, [], ["2", ""])
+    assert "0개면 접수됨으로 되돌아가 다시 배차됩니다" in out
+    assert "0개면 취소됩니다" not in out
+
+
+def test_eof_at_prompts_is_empty_input(fake_web):
+    def eof(prompt=""):
+        raise EOFError
+
+    for argv in ([],):
+        out = io.StringIO()
+        code = at.main(["--url", fake_web.url, "--account", "3"], input_fn=eof, out=out,
+                       sleep=lambda s: None, clock=Clock())
+        assert code == 1
+    assert fake_web.posts() == []
+    # 단계는 고르고 사유에서 EOF
+    seq = iter(["1", "2"])
+
+    def half(prompt=""):
+        try:
+            return next(seq)
+        except StopIteration:
+            raise EOFError
+
+    code = at.main(["--url", fake_web.url, "--account", "3"], input_fn=half, out=io.StringIO(),
+                   sleep=lambda s: None, clock=Clock())
+    assert code == 1
+    assert fake_web.posts() == []
+
+
+def test_keyboard_interrupt_after_post_prints_status_hint(fake_web, monkeypatch):
+    def boom(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(at, "send", boom)
+    code, out, _ = run(fake_web, ["--trip", "T-1", "--stage", "plan", "--note", "계획 실패함"])
+    assert code == 3
+    assert "--status" in out and "request_id" in out
+
+
+def test_http_error_body_read_failure_keeps_contract(monkeypatch):
+    import http.client
+    import urllib.error
+
+    class Err(urllib.error.HTTPError):
+        def read(self, *a):
+            raise http.client.IncompleteRead(b"")
+
+    def fake_open(req, timeout=None):
+        raise Err("http://x", 503, "busy", {}, None)
+
+    monkeypatch.setattr(at.urllib.request, "urlopen", fake_open)
+    assert at.http_json("GET", "http://x") == (503, None)
+
+
+def test_status_404_ends_at_once(fake_web):
+    fake_web.get_replies = [(404, {"code": "UNKNOWN_REQUEST", "message": "없음", "detail": {}})]
+    code, out, _ = run(fake_web, ["--status", "abc"], account=False)
+    assert code == 1
+    assert "UNKNOWN_REQUEST" in out
+    assert len(fake_web.gets()) == 1

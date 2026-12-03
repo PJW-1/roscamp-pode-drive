@@ -43,8 +43,7 @@ class Candidate:
     trip_id: str
     status: str
     pode: str
-    arm: str
-    arm_fault: str
+    arms: tuple          # ((팔 이름, fault), …) 이 운반 건과 이어진 팔 줄 전부 (WORK 두 팔이 같은 건을 가진다)
     placed: int
     ordered: int
 
@@ -61,7 +60,11 @@ def http_json(method, url, body=None, headers=None, timeout=3.0):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             status, raw = r.status, r.read()
     except urllib.error.HTTPError as e:
-        status, raw = e.code, e.read()
+        try:
+            raw = e.read()
+        except (OSError, http.client.HTTPException):
+            raw = b""
+        status = e.code
     except (OSError, http.client.HTTPException, ValueError):
         return 0, None
     try:
@@ -73,26 +76,33 @@ def http_json(method, url, body=None, headers=None, timeout=3.0):
 # ---- 목록 ----
 def candidates(snapshot):
     """담는 중(FILLING) · 보류(HELD)이거나 팔 줄과 이어진 운반 건."""
-    arms = {r.get("trip_id"): r for r in snapshot.get("robots", [])
-            if r.get("robot_id") in ARMS and r.get("trip_id")}
+    linked = {}
+    for r in snapshot.get("robots", []):
+        if r.get("robot_id") in ARMS and r.get("trip_id"):
+            linked.setdefault(r["trip_id"], []).append((r["robot_id"], r.get("fault") or ""))
     out = []
     for t in snapshot.get("trips", []):
-        arm = arms.get(t.get("trip_id"))
-        if t.get("status") not in ("FILLING", "HELD") and arm is None:
+        arms = tuple(sorted(linked.get(t.get("trip_id"), ()), key=lambda a: ARMS.index(a[0])))
+        if t.get("status") not in ("FILLING", "HELD") and not arms:
             continue
         items = t.get("items") or []
         out.append(Candidate(
             trip_id=t["trip_id"], status=t.get("status", ""), pode=t.get("robot_id") or "",
-            arm=arm["robot_id"] if arm else "", arm_fault=(arm.get("fault") or "") if arm else "",
+            arms=arms,
             placed=sum(i.get("qty_placed", 0) for i in items),
             ordered=sum(i.get("qty_ordered", 0) for i in items)))
     return out
 
 
+def arm_names(c):
+    """confirm.arm에 기록하는 값: 이어진 팔 이름을 쉼표로 이은 문자열. 없으면 빈 문자열."""
+    return ",".join(a for a, _ in c.arms)
+
+
 def arm_text(c):
-    if not c.arm:
+    if not c.arms:
         return "-"
-    return f"{c.arm}({FAULT_WORDS.get(c.arm_fault, c.arm_fault)})"
+    return ", ".join(f"{a}({FAULT_WORDS.get(f, f)})" for a, f in c.arms)
 
 
 def valid_note(text):
@@ -100,23 +110,33 @@ def valid_note(text):
 
 
 # ---- 확인 ----
+def _ask(input_fn, prompt):
+    """입력 끝(EOF, 터미널 없음)은 빈 입력으로 본다."""
+    try:
+        return input_fn(prompt)
+    except EOFError:
+        return ""
+
+
 def _warn(c, out):
-    if c.arm and c.arm_fault == "NONE":
+    if c.arms and all(f == "NONE" for _, f in c.arms):
         print("  앱이 살아 있으면 앱의 개발자 강제 종료를 쓰세요. fleet이 거절할 수 있습니다.", file=out)
-    if not c.arm and c.status == "FILLING":
+    if not c.arms and c.status == "FILLING":
         print("  팔을 알 수 없습니다(fleet 상태가 브리지에 오지 않을 수 있음). 현장의 두 팔을 모두 확인하세요.", file=out)
 
 
 def ask_confirm(c, input_fn, out):
     """안전 확인 · 단계 · 사유를 묻는다. confirm dict, 그만두면 None."""
     print(f"\n{c.trip_id} · {c.pode or '-'} · {arm_text(c)} 을 일부 출고 강제 처리합니다.", file=out)
-    print(f"  담은 것 {c.placed}개는 출고, 남은 {c.ordered - c.placed}개는 못 담음이 됩니다. (0개면 취소됩니다)", file=out)
+    zero = ("0개면 접수됨으로 되돌아가 다시 배차됩니다. 교환 중이던 건은 개수와 상관없이 일부 출고로 끝납니다"
+            if c.status == "HELD" else "0개면 취소됩니다")
+    print(f"  담은 것 {c.placed}개는 출고, 남은 {c.ordered - c.placed}개는 못 담음이 됩니다. ({zero})", file=out)
     _warn(c, out)
     print("  팔이 멈추고 작업 구역이 빈 것을 눈으로 확인한 뒤에만 계속하세요. (그만두려면 Enter)", file=out)
     print("어느 단계에서 멈춘 것으로 추측되나요?", file=out)
     for i in range(0, len(STAGES), 3):
         print("  " + "    ".join(f"{n}) {STAGES[n - 1][1]}" for n in range(i + 1, min(i + 3, len(STAGES)) + 1)), file=out)
-    ans = input_fn("번호: ").strip()
+    ans = _ask(input_fn, "번호: ").strip()
     if not ans:
         print("그만둡니다. 아무것도 보내지 않았습니다.", file=out)
         return None
@@ -125,13 +145,13 @@ def ask_confirm(c, input_fn, out):
         return None
     stage = STAGES[int(ans) - 1][0]
     for _ in range(NOTE_TRIES):
-        note = input_fn("사유나 본 것을 적어 주세요 (5글자 이상): ")
+        note = _ask(input_fn, "사유나 본 것을 적어 주세요 (5글자 이상): ")
         if not note:
             print("그만둡니다. 아무것도 보내지 않았습니다.", file=out)
             return None
         if valid_note(note):
             return {"method": "interactive", "stage": stage, "note": note.strip(),
-                    "arm": c.arm, "statement": STATEMENT}
+                    "arm": arm_names(c), "statement": STATEMENT}
         print("  5글자 이상 적어 주세요.", file=out)
     print("설명이 모자라 아무것도 보내지 않았습니다.", file=out)
     return None
@@ -170,6 +190,9 @@ def wait_result(base, request_id, limit_s=45.0, step_s=1.0, sleep=time.sleep, cl
                 return 1, f"거절: {body.get('reason') or '-'}"
             if final in ("UNCONFIRMED", "TIMEOUT"):
                 return 3, f"결과 모름({final}). request_id {request_id}. {_hint(request_id)}"
+        if status == 404:
+            code = (body or {}).get("code", "UNKNOWN_REQUEST") if isinstance(body, dict) else "UNKNOWN_REQUEST"
+            return 1, f"브리지에 이 request_id가 없습니다({code}). 보내지지 않았습니다. request_id {request_id}"
         if clock() - start >= limit_s:
             break
         sleep(step_s)
@@ -195,9 +218,9 @@ def _pick(cs, input_fn, out):
     for i, c in enumerate(cs, 1):
         print(f"  {i}) {c.trip_id}  {c.status}  {c.pode or '-'}  {arm_text(c)}  담음 {c.placed} / 주문 {c.ordered}", file=out)
     if len(cs) == 1:
-        ans = input_fn("번호를 고르세요 [1-1] (Enter = 1): ").strip() or "1"
+        ans = _ask(input_fn, "번호를 고르세요 [1-1] (Enter = 1): ").strip() or "1"
     else:
-        ans = input_fn(f"번호를 고르세요 [1-{len(cs)}]: ").strip()
+        ans = _ask(input_fn, f"번호를 고르세요 [1-{len(cs)}]: ").strip()
     if ans.isdigit() and 1 <= int(ans) <= len(cs):
         return cs[int(ans) - 1]
     print("번호를 고르지 않아 아무것도 보내지 않았습니다.", file=out)
@@ -252,7 +275,7 @@ def main(argv=None, input_fn=input, out=sys.stdout, sleep=time.sleep, clock=time
             return 1
 
     if flag_mode:
-        confirm = {"method": "flag", "stage": stage, "note": a.note.strip(), "arm": c.arm, "statement": STATEMENT}
+        confirm = {"method": "flag", "stage": stage, "note": a.note.strip(), "arm": arm_names(c), "statement": STATEMENT}
         print(f"{c.trip_id} · {c.pode or '-'} · {arm_text(c)} 을 일부 출고 강제 처리합니다(단계 {stage}).", file=out)
         _warn(c, out)
     else:
@@ -261,6 +284,14 @@ def main(argv=None, input_fn=input, out=sys.stdout, sleep=time.sleep, clock=time
             return 1
 
     key = str(uuid.uuid4())
+    try:
+        return _send_and_wait(base, account, c, confirm, key, a.wait, out, sleep, clock)
+    except KeyboardInterrupt:
+        print(f"\n중단했습니다. 결과 모름: 보냈는지 알 수 없습니다. request_id {key}. {_hint(key)}", file=out)
+        return 3
+
+
+def _send_and_wait(base, account, c, confirm, key, wait_s, out, sleep, clock):
     status, resp = send(base, account, c.trip_id, confirm, key, sleep=sleep)
     if status not in (200, 202):
         if status in (0, 503):
@@ -271,7 +302,7 @@ def main(argv=None, input_fn=input, out=sys.stdout, sleep=time.sleep, clock=time
         return 1
     rid = (resp or {}).get("request_id", key)
     print(f"보냄 (request_id {rid}). 결과를 기다립니다…", file=out)
-    code, line = wait_result(base, rid, a.wait, sleep=sleep, clock=clock)
+    code, line = wait_result(base, rid, wait_s, sleep=sleep, clock=clock)
     print(line, file=out)
     return code
 

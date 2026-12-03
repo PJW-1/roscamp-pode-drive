@@ -60,7 +60,7 @@ grep -n "^from fleet_interfaces.srv\|def report_trip_request\|def report_trip_ac
 큐(`pc/fleet_manager/test/test_report_queue.py`, 7개):
 `test_command_waits_for_epoch`, `test_command_is_resent_after_false_or_no_answer_and_dropped_after_true`, `test_final_after_unconfirmed_is_not_lost`, `test_waiting_unconfirmed_is_replaced_by_final`, `test_command_is_not_counted_in_the_in_flight_limit`, `test_command_does_not_bump_report_n`, `test_empty_request_id_is_not_queued`.
 
-노드(`pc/fleet_manager/test/test_report_flush.py`, 3개): `test_command_result_goes_to_the_bridge_after_hello`, `test_command_result_is_sent_again_after_a_false_answer`, `test_command_result_without_request_id_is_kept_locally_only`. `report_node()`에 `COMMAND: _ReportClient()`와 `command_reports=deque()`를 더한다.
+노드(`pc/fleet_manager/test/test_report_flush.py`, 4개): `test_command_result_goes_to_the_bridge_after_hello`, `test_command_result_is_sent_again_after_a_false_answer`, `test_command_result_without_request_id_is_kept_locally_only`, `test_command_result_is_not_sent_again_after_an_accepted_answer`. `report_node()`에 `COMMAND: _ReportClient()`와 `command_reports=deque()`를 더한다.
 
 요청 칸(`pc/fleet_manager/test/test_order_report_adapters.py`, 1개): `test_report_command_request_fields`(`stamp` 12.5 → sec 12, nanosec 500_000_000).
 

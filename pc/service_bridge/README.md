@@ -71,6 +71,7 @@ Phody 앱이 담다가 죽어 앱의 버튼을 못 쓸 때, 담는 중(FILLING) 
 
 - 종료 코드: 0 처리됨(`final_result=ACCEPTED`), 1 거절 · 보내지 않음 · 입력 오류, 2 사용법 오류(계정 없음 등), 3 결과 모름(`UNCONFIRMED` · `TIMEOUT` · 45 s 안에 안 참 · 보냈는지 못 읽음). 3이면 줄에 나온 `다시 확인: … --status <request_id>`를 씁니다. 망 오류 · 503은 같은 `Idempotency-Key`로 1 s 간격 5번 다시 보내므로 두 번 실행되지 않습니다.
 - 한계: 확인(눈으로 봄 · 단계 · 사유)은 스크립트에만 있습니다. 웹은 `confirm`을 보지 않고 그대로 저장하므로 API를 직접 부르면 확인 없이도 보낼 수 있습니다.
+- 목록 · 확인 줄에는 운반 건과 이어진 팔을 모두 보입니다(WORK 구역의 두 팔 `arm_left` · `arm_right`가 같은 건을 가짐). "앱이 살아 있으면 …" 안내는 이어진 팔이 모두 `정상`일 때만 나옵니다. 기록되는 `confirm.arm`은 이어진 팔 이름을 쉼표로 이은 문자열(예 `arm_left,arm_right`, 없으면 빈 문자열)입니다.
 - 기록 보기(단계별 횟수): `SELECT payload->'confirm'->>'stage', count(*) FROM admin_action WHERE payload->>'via' = 'script' GROUP BY 1;`
 
 #### 끝까지 확인 (손 시험, 로드맵 #7)
@@ -95,9 +96,9 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
    ~/venv/iponic/bin/python -m service_bridge.main --ros-args -p mode:=NORMAL
    ```
 3. central(터미널 B): `ros2 run central central`
-4. fleet + 가짜 로봇(터미널 C). 브리지 대역(`board_trips_stub`)은 띄우지 않습니다(진짜 브리지가 `/bridge/hello` 등에 답함). 주문은 진짜 central이 내므로 `fake_central:=false`, 시나리오가 끝나도 꺼지지 않게 `monitor:=false`입니다. `use_fake:=true`가 `fake_workcell`(두 팔)과 가짜 Pode를 띄웁니다(`fakes.launch.py`). 시나리오 배속이 5라 담기가 짧으므로 배속 1로 복사해 씁니다.
+4. fleet + 가짜 로봇(터미널 C). 브리지 대역(`board_trips_stub`)은 띄우지 않습니다(진짜 브리지가 `/bridge/hello` 등에 답함). 주문은 진짜 central이 내므로 `fake_central:=false`, 시나리오가 끝나도 꺼지지 않게 `monitor:=false`입니다. `use_fake:=true`가 `fake_workcell`(두 팔)과 가짜 Pode를 띄웁니다(`fakes.launch.py`). 시나리오는 두 팔에 실제 상품 코드(`mentos` 등, `seed.py`와 같음)의 재고가 있는 `real_two_orders.yaml`을 씁니다(재고가 없는 상품을 주문하면 담기가 0개로 바로 끝나 멈출 틈이 없음). 이 시나리오의 자체 주문(`orders:`)은 `fake_central`이 넣는데 여기서는 끄므로 쓰이지 않고, 주문은 5번에서 넣습니다. 배속은 1로 맞춰 복사해 씁니다.
    ```bash
-   sed 's/^speed_factor:.*/speed_factor: 1.0/' sim/fake_robots/scenarios/basic_orders.yaml > /tmp/abort_e2e.yaml
+   sed 's/^speed_factor:.*/speed_factor: 1.0/' sim/fake_robots/scenarios/real_two_orders.yaml > /tmp/abort_e2e.yaml
    ros2 launch iponic_bringup pc.launch.py use_fake:=true scenario:=/tmp/abort_e2e.yaml fake_central:=false monitor:=false
    ```
    central이 `RUNNING`이 되고 fleet이 `Hello`를 보낼 때까지 몇십 초 기다립니다.
