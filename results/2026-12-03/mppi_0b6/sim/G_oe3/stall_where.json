@@ -1,0 +1,28 @@
+[
+ {
+  "leg": "to_e3",
+  "controller": "FollowPathMPPI_L1",
+  "repeat": "1",
+  "status": "SUCCEEDED",
+  "time_s": 24.6,
+  "start_s": 13.63,
+  "still_s": 11.02,
+  "left_s": 0.0,
+  "to_end_m": 0.04,
+  "cmd_v_abs": 0.0101,
+  "cmd_w_abs": 0.0443
+ },
+ {
+  "leg": "to_e3",
+  "controller": "FollowPathMPPI_L1",
+  "repeat": "3",
+  "status": "SUCCEEDED",
+  "time_s": 26.3,
+  "start_s": 15.27,
+  "still_s": 11.02,
+  "left_s": 0.0,
+  "to_end_m": 0.049,
+  "cmd_v_abs": 0.0053,
+  "cmd_w_abs": 0.0123
+ }
+]
