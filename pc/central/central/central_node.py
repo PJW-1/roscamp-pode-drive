@@ -1,4 +1,4 @@
-# ---- 간이 central: SubmitTrip 서버 · 주문판 발행 · ReportOrder 서버 (F-04 · F-05 · F-10) ----
+# ---- 간이 central: SubmitTrip 서버 · SetRunMode 서버 · 주문판 발행 · ReportOrder 서버 (F-04 · F-05 · F-10) ----
 from __future__ import annotations
 
 import time

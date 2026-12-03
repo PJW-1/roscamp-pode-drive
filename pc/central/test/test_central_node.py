@@ -1,4 +1,6 @@
 """central 노드: 주문판 발행자 · 서비스가 contract대로 열리고 접수 · 보고가 주문판에 반영된다."""
+from __future__ import annotations
+
 import os
 import time
 
@@ -21,7 +23,7 @@ LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
 
 
 # ---- 시험용 가짜 브리지: board_trips_stub과 같은 방식(목록 서비스 + /system/mode LATCHED 한 번) ----
-def make_stub(trips=(), name="central_test_stub", run_mode="RUN"):
+def make_stub(trips=(), name="central_test_stub", run_mode: str | None = "RUN"):
     """trips: (trip_id, {kind: count}, submitted_at.sec, status).
 
     run_mode가 있으면 0.2초마다 SetRunMode를 accepted=True를 받을 때까지 부른다(진짜 브리지 흉내).
@@ -52,9 +54,13 @@ def make_stub(trips=(), name="central_test_stub", run_mode="RUN"):
             future = state["future"]
             if future is not None and not future.done():
                 return
-            if future is not None and future.result().accepted:
-                state["done"] = True
-                return
+            if future is not None:
+                try:
+                    if future.result().accepted:
+                        state["done"] = True
+                        return
+                except Exception:  # 정리 중 예외는 거절로 보고 다시 부른다
+                    pass
             state["future"] = client.call_async(SetRunMode.Request(mode=run_mode))
 
         stub.create_timer(0.2, push_mode)
@@ -379,14 +385,24 @@ def test_board_carries_run_mode_and_changes_at_once():
         peer.create_subscription(OrderBoard, "/central/orders", boards.append, LATCHED)
         client = peer.create_client(SetRunMode, "/central/set_run_mode")
         assert client.wait_for_service(timeout_sec=5)
-        _spin(ex, 0.3)
+        deadline = time.monotonic() + 5
+        while not boards and time.monotonic() < deadline:
+            ex.spin_once(timeout_sec=0.1)
+        assert boards, "주문판을 5초 안에 못 받음"
         assert boards[-1].run_mode == "RUN"
+        # 1초 주기 발행 직후에 부른다: 다음 주기 전에 PAUSE 판이 오면 바로 발행한 것
+        seen = len(boards)
+        deadline = time.monotonic() + 3
+        while len(boards) == seen and time.monotonic() < deadline:
+            ex.spin_once(timeout_sec=0.02)
+        assert len(boards) > seen, "주기 발행을 못 봄"
+        start = time.monotonic()
         answer = _call(ex, client, SetRunMode.Request(mode="PAUSE"))
         assert (answer.accepted, answer.reason) == (True, "")
-        deadline = time.monotonic() + 0.5
-        while boards[-1].run_mode != "PAUSE" and time.monotonic() < deadline:
-            ex.spin_once(timeout_sec=0.05)
+        while boards[-1].run_mode != "PAUSE" and time.monotonic() - start < 0.5:
+            ex.spin_once(timeout_sec=0.01)
         assert boards[-1].run_mode == "PAUSE"
+        assert time.monotonic() - start < 0.4, "1초 주기보다 먼저 와야 함"
         assert _call(ex, client, SetRunMode.Request(mode="PAUSE")).accepted is True
         for n in (node, stub, peer):
             n.destroy_node()
@@ -423,8 +439,9 @@ def test_set_run_mode_is_answered_before_running():
         ex.add_node(peer)
         client = peer.create_client(SetRunMode, "/central/set_run_mode")
         assert client.wait_for_service(timeout_sec=5)
-        answer = _call(ex, client, SetRunMode.Request(mode="PAUSE"))
+        answer = _call(ex, client, SetRunMode.Request(mode="RUN"))
         assert answer.accepted is True
+        assert node._run_mode == "RUN"
         assert node._life.state == "CONNECTING"
         node.destroy_node()
         peer.destroy_node()
