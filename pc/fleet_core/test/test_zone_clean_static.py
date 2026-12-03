@@ -1,0 +1,218 @@
+"""청소 로봇 정적 장애물 앞 행동(TT-75, 설계 docs/design_cleaner_static_obstacle_2026-12-03.md 3절).
+
+clean_static_obstacle을 켜면: 줄 · 가장자리 다리의 BLOCKED는 우회 없이 clean_obstacle_wait_s 기다린 뒤
+미루고 CLEAN_OBSTACLE을 낸다. 장애물 점을 이번 바퀴 동안 기억해 다음 다리가 둘러 가고, 그 둘레를 지나는
+줄은 보내지 않고 미룬다. NO_PROGRESS로 끝난 다리는 세지 않고 CLEAN_NO_PROGRESS를 낸 뒤 서 있는다.
+끄면(기본) 지금과 같다. 교통 층만 v7 지도로 세운다(test_zone_cleaning의 World).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+from fleet_core.common.commands import CancelCmd
+from fleet_core.common.params import load_params
+from fleet_core.fleet_map.geometry import point_segment_distance
+from fleet_core.traffic.zone.cleaning import EDGE, EDGE_BACK
+from test_zone_clean_edge import _lines_done, _mid_edge, _retreats, _walk
+from test_zone_cleaning import CLEANER_NAME, World, _blocked
+
+
+def _on(**extra):
+    return replace(load_params(), clean_static_obstacle=True, **extra)
+
+
+def _world(starts=None, **extra):
+    return World(starts, params=_on(**extra))
+
+
+def _cancels(w, goal_id):
+    return [o for o in w.out if isinstance(o, CancelCmd) and o.goal_id == goal_id]
+
+
+def _gap(q, pts):
+    return min(point_segment_distance(q, a, b) for a, b in zip(pts, pts[1:], strict=False))
+
+
+# ---- 기본값: 끔, 10 s, 0.15 m ----
+def test_defaults_are_off():
+    p = load_params()
+    assert p.clean_static_obstacle is False
+    assert p.clean_obstacle_wait_s == 10.0
+    assert p.clean_obstacle_reach_m == 0.15
+
+
+# ---- 켬: 줄 다리는 우회 없이 10 s 기다린 뒤 미루고 알린다 ----
+def test_on_a_blocked_line_waits_then_defers_without_a_detour():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    seen = w.at(a, b, 0.2)
+    _blocked(w, 2.3, obstacle=(*seen, "unknown"))
+    assert not _cancels(w, line.goal_id) and not w.events("CLEAN_DETOUR")
+    _blocked(w, 7.5, obstacle=(*seen, "unknown"))
+    assert not _cancels(w, line.goal_id)
+    _blocked(w, 0.5, obstacle=(*seen, "unknown"))
+    assert _cancels(w, line.goal_id)
+    assert not w.moves("nav_goal") and not w.events("CLEAN_DETOUR")
+    assert any(e.detail.startswith(f"line {k} (1)") for e in w.events("CLEAN_LINE_DEFERRED"))
+    [note] = w.events("CLEAN_OBSTACLE")
+    assert note.level == "WARN"
+    assert note.detail == (f"line {k}: obstacle at ({seen[0]:.2f}, {seen[1]:.2f}) for 10 s, "
+                           f"deferred (1)")
+    assert w.job.obstacles == [seen]
+
+
+def test_on_the_wait_ends_when_the_robot_drives_on():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _blocked(w, 6.0, obstacle=(*w.at(a, b, 0.2), "unknown"))
+    w.state[CLEANER_NAME] = "MOVING"
+    for i in range(60):
+        w.pos[CLEANER_NAME] = w.at(a, b, 0.1 + 0.002 * i)
+        w.step()
+    assert not _cancels(w, line.goal_id) and not w.events("CLEAN_OBSTACLE")
+    assert not w.events("CLEAN_LINE_DEFERRED")
+
+
+def test_on_a_transport_in_the_way_keeps_the_two_second_deferral():
+    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, params=_on())
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    w.pos["pode1"] = w.at(a, b, 0.3)
+    w.state["pode1"] = "MOVING"
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.2), "unknown"))
+    assert any(f"line {k} (1): blocked for 2 s by pode1" in e.detail
+               for e in w.events("CLEAN_LINE_DEFERRED"))
+    assert not w.events("CLEAN_OBSTACLE")
+
+
+# ---- 기억한 장애물: 그 둘레를 지나는 줄은 미루고, 다른 다리는 둘러 간다 ----
+def test_on_lines_near_a_remembered_obstacle_are_deferred_and_legs_go_around():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    seen = w.at(a, b, 0.2)
+    _blocked(w, 10.3, obstacle=(*seen, "unknown"))
+    w.state[CLEANER_NAME] = "IDLE"
+    reach = w.params.clean_obstacle_reach_m
+    segs = w.job.segs
+    near = [i for i in w.job.queue if point_segment_distance(seen, *segs[i]) <= reach]
+    w.step()
+    for i in near:
+        assert any(e.detail == f"line {i}: near obstacle at ({seen[0]:.2f}, {seen[1]:.2f}), "
+                   "deferred (1)" for e in w.events("CLEAN_OBSTACLE")), i
+        assert i in w.job.waiting
+    sent = w.moves()[-1]
+    assert sent.goal_id != line.goal_id
+    pts = [p[:2] for p in sent.path]
+    # 지금 자리가 둘레 안이면 첫 걸음만 둘레 안에서 벗어난다
+    assert _gap(seen, pts[1:]) > min(reach, math.dist(seen, w.pos[CLEANER_NAME])) - 0.03
+
+
+def test_on_the_remembered_points_are_forgotten_when_deferred_lines_come_back():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _blocked(w, 10.3, obstacle=(*w.at(a, b, 0.2), "unknown"))
+    job = w.job
+    assert job.obstacles
+    job.queue = []
+    w.state[CLEANER_NAME] = "IDLE"
+    w.now = job.retry_at + 0.01
+    w.step()
+    assert job.obstacles == []
+
+
+def test_on_a_new_lap_forgets_the_points():
+    w = _world()
+    job = w.job
+    job.obstacles = [(1.0, 1.0)]
+    w.step()
+    assert job.lap == 1 and job.obstacles == []
+
+
+# ---- 켬: 가장자리 다리도 10 s 기다린 뒤 미루고 물러난다 ----
+def test_on_a_blocked_edge_waits_then_defers_and_backs_off():
+    w = _world(clean_edge_every=1)
+    job = _lines_done(w)
+    w.step()
+    cmd = w.moves()[-1]
+    pts = w.t._clean_plan.edges[0]
+    _walk(w, cmd.path, _mid_edge(pts))
+    assert job.leg.kind == EDGE
+    here = w.pos[CLEANER_NAME]
+    seen = (here[0] - 0.1, here[1])
+    _blocked(w, 2.5, obstacle=(*seen, "unknown"))
+    assert not _cancels(w, cmd.goal_id)
+    _blocked(w, 8.0, obstacle=(*seen, "unknown"))
+    assert _cancels(w, cmd.goal_id)
+    assert any(e.detail.startswith("edge 0 (1)") for e in w.events("CLEAN_LINE_DEFERRED"))
+    assert any(e.detail.startswith("edge 0: obstacle at") for e in w.events("CLEAN_OBSTACLE"))
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    assert _retreats(w) and job.leg.kind == EDGE_BACK
+    assert not w.events("CLEAN_STUCK")
+
+
+# ---- 진행 없음: 세지 않고 알린 뒤 다리를 보내지 않는다 ----
+def test_on_no_progress_is_not_counted_and_the_cleaner_stands_still():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.2)
+    w.finish(line.goal_id, False, "NO_PROGRESS")
+    [note] = w.events("CLEAN_NO_PROGRESS")
+    assert note.level == "ERROR"
+    assert note.detail.startswith(f"line {k}: ") and "stands still until the operator moves it" \
+        in note.detail
+    assert not w.events("CLEAN_LINE_DONE") and not w.events("CLEAN_LINE_DEFERRED")
+    sent = len(w.moves()) + len(_retreats(w))
+    w.state[CLEANER_NAME] = "IDLE"
+    for _ in range(300):
+        w.step()
+    assert len(w.moves()) + len(_retreats(w)) == sent
+    assert len(w.events("CLEAN_NO_PROGRESS")) == 1
+
+
+def test_on_no_progress_on_the_edge_does_not_back_off():
+    w = _world(clean_edge_every=1)
+    job = _lines_done(w)
+    w.step()
+    cmd = w.moves()[-1]
+    _walk(w, cmd.path, _mid_edge(w.t._clean_plan.edges[0]))
+    w.finish(cmd.goal_id, False, "NO_PROGRESS")
+    w.state[CLEANER_NAME] = "IDLE"
+    for _ in range(100):
+        w.step()
+    assert not _retreats(w) and w.events("CLEAN_NO_PROGRESS")
+    assert 0 not in job.edge_done
+
+
+def test_on_reinstate_after_no_progress_starts_again():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.finish(line.goal_id, False, "NO_PROGRESS")
+    held = list(w.t.grants.held_by(CLEANER_NAME))
+    assert w.t.confirm_clear(CLEANER_NAME, held, "moved by hand") is not None
+    assert w.t.reinstate(CLEANER_NAME)
+    assert not w.job.no_progress
+
+
+# ---- 끔(기본): 지금과 같다 ----
+def test_off_no_progress_is_an_ordinary_failure():
+    w = World()
+    k, a, b, line = w.to_line()
+    w.finish(line.goal_id, False, "NO_PROGRESS")
+    assert any(e.detail.startswith(f"line {k} (1): NO_PROGRESS")
+               for e in w.events("CLEAN_LINE_DEFERRED"))
+    assert not w.events("CLEAN_NO_PROGRESS")
+
+
+def test_off_a_blocked_line_still_detours_after_two_seconds():
+    w = World()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.25), "unknown"))
+    assert _cancels(w, line.goal_id) and w.events("CLEAN_DETOUR")
+    assert not w.events("CLEAN_OBSTACLE")

@@ -1,0 +1,48 @@
+"""static_watch_topic: 비면(기본) 구독하지 않고, 주면 입력 노드가 FollowWall static_watch를 받는다(TT-75)."""
+import time
+
+import pytest
+
+pytest.importorskip("rclpy")
+pytest.importorskip("fleet_interfaces.msg")
+pytest.importorskip("pode_follow_wall.msg")
+
+from conftest import CONTRACT, wait_until  # noqa: E402
+
+
+def _node(rclpy_session, **params):
+    from pode_fsm.node import PodeFsmNode
+    from rclpy.parameter import Parameter
+    overrides = [Parameter("contract_file", value=str(CONTRACT))]
+    overrides += [Parameter(k, value=v) for k, v in params.items()]
+    return PodeFsmNode(namespace="pode8", parameter_overrides=overrides)
+
+
+def test_by_default_there_is_no_static_watch_subscription(rclpy_session):
+    node = _node(rclpy_session)
+    try:
+        assert node.get_parameter("static_watch_topic").value == ""
+        topics = {s.topic_name for s in node._inputs.node.subscriptions}
+        topics |= {s.topic_name for s in node.subscriptions}
+        assert not [t for t in topics if t.endswith("static_watch")]
+    finally:
+        node.stop()
+        node.destroy_node()
+
+
+def test_the_input_node_takes_the_static_watch(harness):
+    from pode_follow_wall.msg import StaticWatch
+    from rclpy.node import Node
+    fsm = harness.add(_node(None, static_watch_topic="controller_server/FollowWall/static_watch"))
+    topic = "/pode8/controller_server/FollowWall/static_watch"
+    assert topic in {s.topic_name for s in fsm._inputs.node.subscriptions}
+    assert topic not in {s.topic_name for s in fsm.subscriptions}
+    pub_node = harness.add(Node("static_watch_pub"))
+    pub = pub_node.create_publisher(StaticWatch, topic, 10)
+    msg = StaticWatch(obstacle=True, points=12, distance=0.2)
+    msg.point.x, msg.point.y = 1.0, 2.0
+
+    def seen():
+        pub.publish(msg)
+        return fsm._fsm.static_point(time.monotonic()) == (1.0, 2.0)
+    assert wait_until(seen, 5.0, step=0.1)

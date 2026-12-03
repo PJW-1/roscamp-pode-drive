@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <random>
 #include <string>
 #include <thread>
 #include <vector>
@@ -76,6 +77,8 @@ public:
   }
   double filtered() const {return filtered_error_;}
   bool shifted() const {return shifted_;}
+  const pode_follow_wall::msg::StaticWatch & watchState() const {return watch_state_;}
+  bool watchEnabled() const {return watch_.enabled;}
 };
 
 // RPP가 허용치를 묻는 goal checker(두 controller에 같은 것)
@@ -149,6 +152,7 @@ protected:
     std::vector<rclcpp::Parameter> params = rppParams("RPP", rpp_tolerance_);
     const auto fw = rppParams("FollowWall.rpp", rpp_tolerance_);
     params.insert(params.end(), fw.begin(), fw.end());
+    params.insert(params.end(), extra_params_.begin(), extra_params_.end());
     rclcpp::NodeOptions opts;
     opts.parameter_overrides(params);
     node_ = std::make_shared<rclcpp_lifecycle::LifecycleNode>("fw_test", opts);
@@ -374,6 +378,7 @@ protected:
 
   double rpp_tolerance_{0.2};
   std::string costmap_frame_{"map"};
+  std::vector<rclcpp::Parameter> extra_params_;
   rclcpp_lifecycle::LifecycleNode::SharedPtr node_;
   std::shared_ptr<tf2_ros::Buffer> tf_;
   std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_;
@@ -623,6 +628,297 @@ TEST_F(FollowWallTest, PassThroughSpeedLimit)
     const auto c = step(p, p, kNone);
     ASSERT_DOUBLE_EQ(c.fw.linear.x, c.rpp.linear.x);
     EXPECT_LE(c.fw.linear.x, 0.06 + 1e-12);
+  }
+}
+
+// ---- static_watch(TT-75): 기본 끔, 켜면 앞 띠의 지도에 없는 점 앞에서 줄여 서고 끼임을 알린다 ----
+
+TEST_F(FollowWallTest, StaticWatchIsOffByDefault)
+{
+  EXPECT_FALSE(fw_->watchEnabled());
+  EXPECT_EQ(node_->count_publishers("FollowWall/static_watch"), 0u);
+}
+
+namespace
+{
+
+struct Seg
+{
+  double x0, y0, x1, y1;
+};
+
+// 0.08 m 상자(중심 cx, cy)의 네 변
+std::vector<Seg> box(double cx, double cy, double half = 0.04)
+{
+  const double a = cx - half, b = cx + half, c = cy - half, d = cy + half;
+  return {{a, c, b, c}, {b, c, b, d}, {b, d, a, d}, {a, d, a, c}};
+}
+
+// 참 자세에서 본 scan(laser 틀, 빔 640개): 선분들, 거리 잡음 sigma
+sensor_msgs::msg::LaserScan segmentScan(
+  const rclcpp::Time & stamp, const Pose & truth, const std::vector<Seg> & segs, double sigma,
+  std::mt19937 & rng)
+{
+  std::normal_distribution<double> noise(0.0, sigma);
+  sensor_msgs::msg::LaserScan s;
+  s.header.frame_id = "laser";
+  s.header.stamp = stamp;
+  s.angle_min = -M_PI;
+  s.angle_increment = 2.0 * M_PI / 640.0;
+  s.angle_max = s.angle_min + 639 * s.angle_increment;
+  s.range_min = 0.05;
+  s.range_max = 12.0;
+  const double lx = truth.x + std::cos(truth.yaw) * kLaserX;
+  const double ly = truth.y + std::sin(truth.yaw) * kLaserX;
+  for (int i = 0; i < 640; ++i) {
+    const double th = truth.yaw + M_PI + s.angle_min + i * s.angle_increment;
+    const double dx = std::cos(th), dy = std::sin(th);
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto & g : segs) {
+      const double ex = g.x1 - g.x0, ey = g.y1 - g.y0;
+      const double den = dx * ey - dy * ex;
+      if (std::abs(den) < 1e-12) {continue;}
+      const double t = ((g.x0 - lx) * ey - (g.y0 - ly) * ex) / den;
+      const double u = ((g.x0 - lx) * dy - (g.y0 - ly) * dx) / den;
+      if (t > 0.0 && u >= 0.0 && u <= 1.0) {best = std::min(best, t);}
+    }
+    s.ranges.push_back(static_cast<float>(std::isfinite(best) ? best + noise(rng) : best));
+  }
+  return s;
+}
+
+}  // namespace
+
+class FollowWallWatchTest : public FollowWallTest
+{
+protected:
+  FollowWallWatchTest()
+  {
+    extra_params_ = {{"FollowWall.static_watch.enabled", true}};
+  }
+
+  // 지도: 가로 벽 면 y = wall_y들(칸 3줄, 벽 면에서 바깥쪽), 세로 벽 면 x = wall_x(동쪽으로 3줄)
+  nav_msgs::msg::OccupancyGrid worldMap(
+    const std::vector<double> & below, const std::vector<double> & above, double wall_x = kNone)
+  {
+    auto g = makeMap(kNone);
+    for (double wy : above) {  // 경로 위쪽 벽: 면 wy, 칸은 위로
+      const int row = static_cast<int>(std::lround(wy / 0.01));
+      for (int r = row; r < row + 3; ++r) {for (int c = 0; c < 500; ++c) {g.data[r * 500 + c] = 100;}}
+    }
+    for (double wy : below) {  // 경로 아래쪽 벽: 면 wy, 칸은 아래로
+      const int row = static_cast<int>(std::lround(wy / 0.01));
+      for (int r = row - 3; r < row; ++r) {for (int c = 0; c < 500; ++c) {g.data[r * 500 + c] = 100;}}
+    }
+    if (std::isfinite(wall_x)) {
+      const int col = static_cast<int>(std::lround(wall_x / 0.01));
+      for (int r = 0; r < 400; ++r) {for (int c = col; c < col + 3; ++c) {g.data[r * 500 + c] = 100;}}
+    }
+    return g;
+  }
+
+  // 한 주기: 참 자세의 scan을 넣고 추정 자세로 두 controller를 부른다
+  Cmds watchStep(const Pose & est, const Pose & truth, const std::vector<Seg> & segs, double sigma,
+    double odom_v = 0.12)
+  {
+    const auto pose = setPose(est);
+    fw_->feedScan(segmentScan(node_->now(), truth, segs, sigma, rng_));
+    geometry_msgs::msg::Twist vel;
+    vel.linear.x = odom_v;
+    Cmds c;
+    c.fw = fw_->computeVelocityCommands(pose, vel, &checker_).twist;
+    c.rpp = rpp_->computeVelocityCommands(pose, vel, &checker_).twist;
+    return c;
+  }
+
+  std::mt19937 rng_{7};
+};
+
+TEST_F(FollowWallWatchTest, SlowsAndStopsBeforeABoxOnThePath)
+{
+  ASSERT_TRUE(fw_->watchEnabled());
+  fw_->feedMap(worldMap({}, {}));
+  const double bx = 1.60;
+  const auto segs = box(bx, kPathY);
+  double x = 1.05;
+  bool scaled = false, seen = false;
+  int still = 0;
+  for (int k = 0; k < 600 && still < 10; ++k) {
+    const Pose p{x, kPathY + 0.01, 0.0};
+    const auto c = watchStep(p, p, segs, 0.005);
+    seen = seen || fw_->watchState().obstacle;
+    if (c.fw.linear.x < c.rpp.linear.x - 1e-6 && c.fw.linear.x > 1e-6 &&
+      std::abs(c.rpp.angular.z) > 1e-3)
+    {
+      // 같은 비율로 줄여 곡률은 그대로
+      EXPECT_NEAR(c.fw.angular.z / c.fw.linear.x, c.rpp.angular.z / c.rpp.linear.x, 1e-6);
+      scaled = true;
+    }
+    still = c.fw.linear.x < 1e-9 ? still + 1 : 0;
+    x += c.fw.linear.x * 0.05;
+  }
+  EXPECT_TRUE(seen);
+  EXPECT_TRUE(scaled);
+  ASSERT_EQ(still, 10);
+  const double gap = (bx - 0.04) - (x + 0.04);
+  EXPECT_GT(gap, 0.03);
+  EXPECT_LT(gap, 0.07);
+  EXPECT_TRUE(fw_->watchState().obstacle);
+  EXPECT_NEAR(fw_->watchState().point.x, bx - 0.04, 0.02);
+}
+
+TEST_F(FollowWallWatchTest, ABoxJustPastThePathEndIsSeen)
+{
+  // 경로 끝 x 3.0, 상자 면 x 3.06: 끝에 선 몸 앞면(3.04)에서 2 cm
+  fw_->feedMap(worldMap({}, {}));
+  const auto segs = box(3.10, kPathY);
+  bool seen = false;
+  for (int k = 0; k < 45; ++k) {
+    const Pose p{std::min(3.0, 2.80 + 0.006 * k), kPathY, 0.0};
+    watchStep(p, p, segs, 0.005);
+    seen = seen || fw_->watchState().obstacle;
+  }
+  EXPECT_TRUE(seen);
+}
+
+TEST_F(FollowWallWatchTest, TheWallAheadOfTheLineEndIsNotAnObstacle)
+{
+  // 줄 끝(3.0)에서 solid_reach 0.113 m 앞 벽, 추정 자세가 3.5 cm 앞
+  const double wall_x = 3.113;
+  fw_->feedMap(worldMap({}, {}, wall_x));
+  const std::vector<Seg> segs{{wall_x, 0.0, wall_x, 4.0}};
+  for (double x = 2.6; x <= 3.0 + 1e-9; x += 0.006) {
+    watchStep({x + 0.035, kPathY, 0.0}, {x, kPathY, 0.0}, segs, 0.005);
+    ASSERT_FALSE(fw_->watchState().obstacle) << x;
+  }
+}
+
+TEST_F(FollowWallWatchTest, AWallOneCentimetreFromTheBodyWithAPoseErrorIsNotAnObstacle)
+{
+  // 벽 면은 경로 왼쪽 0.066 m(몸 옆 틈 1 cm). 추정 자세는 벽에서 5.5 cm 먼 쪽으로 어긋났다:
+  // 고치지 않으면 띠 안 벽 점이 모두 지도 벽에서 5 cm 넘게 떨어진다
+  const double wall = kPathY + 0.066;
+  fw_->feedMap(worldMap({}, {wall}));
+  const std::vector<Seg> segs{{0.0, wall, 5.0, wall}};
+  for (double x = 1.05; x < 2.4; x += 0.006) {
+    watchStep({x, kPathY - 0.055, 0.0}, {x, kPathY, 0.0}, segs, 0.005);
+    ASSERT_FALSE(fw_->watchState().obstacle) << x;
+  }
+  EXPECT_TRUE(fw_->watchState().wall_fixed);
+}
+
+class FollowWallWatchNoFixTest : public FollowWallWatchTest
+{
+protected:
+  FollowWallWatchNoFixTest()
+  {
+    extra_params_.push_back({"FollowWall.static_watch.wall_fix", false});
+  }
+};
+
+TEST_F(FollowWallWatchNoFixTest, WithoutTheWallFixTheSameWallIsAFalseObstacle)
+{
+  const double wall = kPathY + 0.066;
+  fw_->feedMap(worldMap({}, {wall}));
+  const std::vector<Seg> segs{{0.0, wall, 5.0, wall}};
+  bool seen = false;
+  for (double x = 1.05; x < 1.5; x += 0.006) {
+    watchStep({x, kPathY - 0.055, 0.0}, {x, kPathY, 0.0}, segs, 0.005);
+    seen = seen || fw_->watchState().obstacle;
+  }
+  EXPECT_TRUE(seen);
+}
+
+TEST_F(FollowWallWatchTest, ANarrowAisleIsNotAnObstacle)
+{
+  // 양쪽 벽 면이 경로에서 0.075 m(몸 옆 틈 약 2 cm)
+  const double up = kPathY + 0.075, down = kPathY - 0.075;
+  fw_->feedMap(worldMap({down}, {up}));
+  const std::vector<Seg> segs{{0.0, up, 5.0, up}, {0.0, down, 5.0, down}};
+  for (double x = 1.05; x < 2.4; x += 0.006) {
+    const Pose p{x, kPathY + 0.005, 0.0};
+    watchStep(p, p, segs, 0.005);
+    ASSERT_FALSE(fw_->watchState().obstacle) << x;
+  }
+}
+
+class FollowWallStuckTest : public FollowWallWatchTest
+{
+protected:
+  FollowWallStuckTest()
+  {
+    // 시험 시간을 줄이려고 창과 유지를 줄인다(비율은 그대로)
+    extra_params_.push_back({"FollowWall.static_watch.window", 0.6});
+    extra_params_.push_back({"FollowWall.static_watch.hold", 0.2});
+    extra_params_.push_back({"FollowWall.static_watch.travel_min", 0.012});
+  }
+};
+
+TEST_F(FollowWallStuckTest, WheelsTurningWhileTheScanStandsStillStopsAtOnceThenReportsNoProgress)
+{
+  fw_->feedMap(worldMap({}, {}));
+  // 방 벽(지도에는 없다: 감지 띠 밖이라 상관없다), 참 자세는 서 있다
+  const std::vector<Seg> room{{0.5, 1.0, 4.5, 1.0}, {4.5, 1.0, 4.5, 3.0}, {4.5, 3.0, 0.5, 3.0},
+    {0.5, 3.0, 0.5, 1.0}};
+  std::vector<pode_follow_wall::msg::StaticWatch> got;
+  auto sub = node_->create_subscription<pode_follow_wall::msg::StaticWatch>(
+    "FollowWall/static_watch", 100,
+    [&](pode_follow_wall::msg::StaticWatch::ConstSharedPtr m) {got.push_back(*m);});
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node_->get_node_base_interface());
+  for (int i = 0; i < 40 && node_->count_publishers("FollowWall/static_watch") == 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  const Pose truth{1.2, kPathY, 0.0};
+  double est_x = 1.2;
+  int suspect_at = -1, no_progress_at = -1;
+  for (int k = 0; k < 120; ++k) {
+    // 추정 자세는 odom을 따라 앞으로 간다(AMCL이 odom을 따라감)
+    const auto c = watchStep({est_x, kPathY, 0.0}, truth, room, 0.01);
+    const auto & s = fw_->watchState();
+    if (s.suspect && suspect_at < 0) {
+      suspect_at = k;
+      EXPECT_DOUBLE_EQ(c.fw.linear.x, 0.0);
+      EXPECT_DOUBLE_EQ(c.fw.angular.z, 0.0);
+      EXPECT_GT(c.rpp.linear.x, 0.05);
+    }
+    if (s.no_progress && no_progress_at < 0) {no_progress_at = k;}
+    if (suspect_at >= 0) {
+      EXPECT_DOUBLE_EQ(c.fw.linear.x, 0.0) << k;
+    }
+    est_x += 0.12 * 0.025;
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  ASSERT_GE(suspect_at, 0);
+  ASSERT_GT(no_progress_at, suspect_at);
+  for (int i = 0; i < 10; ++i) {
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  ASSERT_FALSE(got.empty());
+  EXPECT_TRUE(got.back().no_progress);
+  EXPECT_GT(got.back().odom_travel, 0.012);
+  // 경로를 새로 받아도(같은 끝) 걸어 둔다. reset이면 푼다
+  fw_->setPlan(path_);
+  watchStep({est_x, kPathY, 0.0}, truth, room, 0.01);
+  EXPECT_TRUE(fw_->watchState().no_progress);
+  fw_->reset();
+  EXPECT_FALSE(fw_->watchState().no_progress);
+}
+
+TEST_F(FollowWallWatchTest, DrivingNormallyIsNeitherAnObstacleNorSuspected)
+{
+  fw_->feedMap(worldMap({}, {}));
+  const std::vector<Seg> room{{0.5, 1.0, 4.5, 1.0}, {4.5, 1.0, 4.5, 3.0}, {4.5, 3.0, 0.5, 3.0},
+    {0.5, 3.0, 0.5, 1.0}};
+  for (double x = 1.05; x < 2.6; x += 0.006) {
+    const Pose p{x, kPathY, 0.0};
+    const auto c = watchStep(p, p, room, 0.01);
+    ASSERT_FALSE(fw_->watchState().obstacle) << x;
+    ASSERT_FALSE(fw_->watchState().suspect) << x;
+    ASSERT_DOUBLE_EQ(c.fw.linear.x, c.rpp.linear.x) << x;
+    ASSERT_DOUBLE_EQ(c.fw.angular.z, c.rpp.angular.z) << x;
   }
 }
 
