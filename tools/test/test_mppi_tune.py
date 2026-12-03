@@ -494,3 +494,15 @@ def test_sensitivity_variants_differ_from_g_in_one_key():
 def test_the_committed_sensitivity_file_is_what_the_tool_renders():
     path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_0b6_sens.yaml"
     assert path.read_text(encoding="utf-8") == tune.render(["L1", "G", "G+d044", "G+d066", "G+t052", "G+t078"])
+
+
+def test_the_committed_once_file_is_what_the_tool_renders():
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_0b6_once.yaml"
+    assert path.read_text(encoding="utf-8") == tune.render(["L1", "S_once", "G", "G+S_once"])
+
+
+def test_g_once_differs_from_g_only_in_the_once_flag():
+    body = yaml.safe_load(tune.render(["L1", "S_once", "G", "G+S_once"]))["controller_server"]["ros__parameters"]
+    g, once = body["FollowPathMPPI_G"], body["FollowPathMPPI_G_S_once"]
+    assert {k for k in g.keys() | once.keys() if g.get(k, object()) != once.get(k, object())} == {"rotate_to_heading_once"}
+    assert once["rotate_to_heading_once"] is True
