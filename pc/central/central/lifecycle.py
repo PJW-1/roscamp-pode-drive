@@ -16,6 +16,17 @@ RETRY_STEPS = (1, 2, 4, 8, 10)
 JITTER = 0.2
 
 
+def waiting_note(service_ready: bool, mode_seen: bool) -> str:
+    """CONNECTING 대기 로그에 적을, 아직 없는 것 (판단에는 쓰지 않는 문구)."""
+    if not service_ready and not mode_seen:
+        return "목록 서비스 · system mode 대기"
+    if not service_ready:
+        return "목록 서비스 대기"
+    if not mode_seen:
+        return "system mode 대기"
+    return ""
+
+
 class Lifecycle:
     def __init__(self, board: Board, boot_id: str, rand: Callable[[], float] = random.random):
         self._board = board

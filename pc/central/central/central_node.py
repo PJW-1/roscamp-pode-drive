@@ -12,7 +12,7 @@ from fleet_interfaces.srv import ListOpenTrips, ReportOrder, SetRunMode, SubmitT
 from rclpy.node import Node
 
 from central.board import FINAL_STATUSES, HELD, INVALID_REQUEST, Board
-from central.lifecycle import CONNECTING, RUNNING, SYNCING, Lifecycle
+from central.lifecycle import CONNECTING, RUNNING, SYNCING, Lifecycle, waiting_note
 
 NOT_READY = "NOT_READY"
 LIST_TIMEOUT_SEC = 3.0  # 목록 응답을 기다리는 한도. TODO(Q-09): IR-40 Report* 임시 값
@@ -132,7 +132,7 @@ class CentralNode(Node):
 
     # ---- 구독 · 발행 ----
     def _on_system_mode(self, msg: SystemMode) -> None:
-        # TODO(Q-24): 모드가 다르면 SubmitTrip 거절은 아직 안 함 (IR-73). 지금은 로그만
+        # IR-73 (Q-24 ①): 모드 원본은 브리지. central은 받기만 하고(받기 전에는 CONNECTING) 비교 · 거절하지 않는다
         self._mode_seen = True
         if msg.mode != self._mode:
             self._mode = msg.mode
@@ -142,12 +142,13 @@ class CentralNode(Node):
     def _sync_step(self) -> None:
         now = time.monotonic()
         if self._life.state == CONNECTING:
-            if self._life.ready_to_sync(self._list_client.service_is_ready(), self._mode_seen):
+            ready = self._list_client.service_is_ready()
+            if self._life.ready_to_sync(ready, self._mode_seen):
                 self.get_logger().info("브리지 목록 서비스와 system mode 확인: SYNCING")
                 self._publish_state()
             elif now >= self._next_find_log:
                 self._next_find_log = now + FIND_LOG_SEC
-                self.get_logger().info("브리지를 찾는 중 (목록 서비스 · system mode 대기)")
+                self.get_logger().info(f"브리지를 찾는 중 ({waiting_note(ready, self._mode_seen)})")
         if self._life.state != SYNCING:
             return
         if self._life.waiting_for_mode:

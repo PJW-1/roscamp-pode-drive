@@ -110,3 +110,11 @@ def test_rejected_list_then_retry_keeps_the_mode():
     life.ready_to_sync(True, True); life.on_run_mode()
     assert life.on_list(False, []) is False and life.state == SYNCING
     assert life.on_list(True, []) is True and life.state == RUNNING
+
+
+def test_waiting_note_names_what_is_missing():
+    from central.lifecycle import waiting_note
+    assert waiting_note(False, False) == "목록 서비스 · system mode 대기"
+    assert waiting_note(False, True) == "목록 서비스 대기"
+    assert waiting_note(True, False) == "system mode 대기"
+    assert waiting_note(True, True) == ""
