@@ -330,6 +330,8 @@ class Cleaning:
 
     def _clean_start_lap(self, m, job, now: float) -> bool:
         plan = self._clean_plan
+        if self.params.clean_wait_run_mode and not self._run_mode_seen:
+            return False
         if self._clean_laps_done(job):
             if not job.laps_end_noted:
                 job.laps_end_noted = True

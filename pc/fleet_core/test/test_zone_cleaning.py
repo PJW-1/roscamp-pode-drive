@@ -593,3 +593,26 @@ def test_a_lap_with_skipped_lines_goes_home_when_the_laps_are_done(max_laps):
         assert job.lap == 2 and len(w.events("CLEAN_LAP_START")) == 2
     else:
         assert job.stage == BACK and job.lap == 1 and len(w.events("CLEAN_LAP_START")) == 1
+
+
+# ---- clean_wait_run_mode: 켜면 첫 운영 상태(주문 보드)를 받기 전에는 바퀴를 시작하지 않는다 ----
+@pytest.mark.parametrize("first", ["STOP", "RUN"])
+def test_with_clean_wait_run_mode_the_lap_waits_for_the_first_run_mode(first):
+    from dataclasses import replace
+    w = World(params=replace(load_params(), clean_wait_run_mode=True))
+    for _ in range(5):
+        w.step()
+    assert not w.events("CLEAN_LAP_START") and not w.moves()
+    w.t.on_run_mode(first)
+    w.step()
+    assert bool(w.events("CLEAN_LAP_START")) == (first == "RUN")
+    w.t.on_run_mode("RUN")
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and w.moves()
+
+
+def test_without_clean_wait_run_mode_the_lap_starts_before_any_run_mode():
+    w = World()
+    assert w.params.clean_wait_run_mode is False
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1

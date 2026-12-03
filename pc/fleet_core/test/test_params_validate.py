@@ -36,7 +36,8 @@ def test_the_shipped_file_loads():
 
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
-    assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps"})
+    assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
+                                  "clean_wait_run_mode"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
@@ -334,3 +335,12 @@ def test_without_the_compat_default_the_old_record_would_replay_differently(tmp_
 def test_the_lost_dock_heading_tolerance_is_a_positive_angle(tmp_path, bad):
     with pytest.raises(ValueError, match="lost_dock_yaw_deg"):
         load_params(write(tmp_path, {**SHIPPED, "lost_dock_yaw_deg": bad}))
+
+
+# ---- clean_wait_run_mode: 기본 끔, 키 없는 옛 파일도 끔 ----
+def test_the_shipped_file_does_not_wait_for_a_run_mode():
+    assert SHIPPED["clean_wait_run_mode"] is False
+
+
+def test_an_old_file_without_clean_wait_run_mode_does_not_wait(tmp_path):
+    assert load_params(write(tmp_path, without("clean_wait_run_mode"))).clean_wait_run_mode is False
