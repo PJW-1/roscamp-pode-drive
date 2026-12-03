@@ -51,8 +51,8 @@ fi
 HELD=1
 echo "fw_c2c4_1203 pid=$$ date=$(date -Is) script=$HERE/run_1203c.sh runs=$*" > "$LOCK/owner"
 rm -f "$R.done"
-# 다른 gz sim이 돌면 겹치지 않게 물러난다
-if pgrep -f "gz sim" > /dev/null; then
+# 다른 gz sim이 돌면 겹치지 않게 물러난다(명령 줄이 gz sim으로 시작하는 프로세스만: 그 글자가 든 셸은 세지 않는다)
+if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then
   echo "gz sim already running; abort"; exit 1
 fi
 
