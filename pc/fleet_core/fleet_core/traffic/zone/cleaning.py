@@ -38,6 +38,8 @@ TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
 YIELD_TRIES = 40  # 비킬 점 후보 가운데 A* 경로를 찾아 볼 개수(가까운 순)
 NO_PROGRESS = "NO_PROGRESS"  # 로봇(FollowWall static_watch)이 끼임으로 끝낸 다리의 이유(TT-75)
+# 기억한 장애물 점을 둘러 가는 길의 옆 여유(몸 반폭에 더함, 합은 감지 띠 반폭 0.076 m와 같다)
+OBSTACLE_SIDE_M = 0.02
 # ---- 겹침 검사 대상(clean_hold_check, clean_base_check): 전부, 가까운 앞쪽만, 끔 ----
 ALL, AHEAD, OFF = "all", "ahead", "off"
 
@@ -1398,13 +1400,16 @@ class Cleaning:
 
     def _away(self, m, job) -> tuple:
         """길 찾기가 비켜 갈 (점, 거리).
-        지금 자리가 둘레 안이면 그 점은 지금 거리보다 두 칸 덜 비킨다."""
+        지금 자리가 둘레 안이면 그 점은 지금 거리보다 두 칸 덜 비킨다(출발 칸이 막히지 않게).
+        그래도 몸 반폭 + OBSTACLE_SIDE_M보다 덜 비키지는 않는다(몸이 점을 스치지 않게)."""
         if job is None or not self.params.clean_static_obstacle or not job.obstacles:
             return ()
-        reach, res = self.params.clean_obstacle_reach_m, self._clean_plan.grid.res
+        plan = self._clean_plan
+        reach, res = self.params.clean_obstacle_reach_m, plan.grid.res
+        safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
         out = []
         for q in job.obstacles:
-            gap = min(reach, math.dist((m.x, m.y), q) - 2 * res)
+            gap = min(reach, max(safe, math.dist((m.x, m.y), q) - 2 * res))
             if gap > res:
                 out.append((q, gap))
         return tuple(out)

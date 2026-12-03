@@ -14,6 +14,7 @@ from dataclasses import replace
 
 from fleet_core.common.commands import CancelCmd
 from fleet_core.common.params import load_params
+from fleet_core.coverage import body_half_width
 from fleet_core.fleet_map.geometry import point_segment_distance
 from fleet_core.traffic.zone.cleaning import EDGE, EDGE_BACK
 from test_zone_clean_edge import _lines_done, _mid_edge, _retreats, _walk
@@ -34,6 +35,10 @@ def _cancels(w, goal_id):
 
 def _gap(q, pts):
     return min(point_segment_distance(q, a, b) for a, b in zip(pts, pts[1:], strict=False))
+
+
+# 둘러 가는 길이 장애물 점에서 떨어질 거리: 몸 반폭 + 옆 여유 0.02 m
+SAFE_M = body_half_width() + 0.02
 
 
 # ---- 기본값: 끔, 10 s, 0.15 m ----
@@ -123,8 +128,10 @@ def test_on_lines_near_a_remembered_obstacle_are_deferred_and_legs_go_around():
     sent = w.moves()[-1]
     assert sent.goal_id != line.goal_id
     pts = [p[:2] for p in sent.path]
-    # 지금 자리가 둘레 안이면 첫 걸음만 둘레 안에서 벗어난다
-    assert _gap(seen, pts[1:]) > min(reach, math.dist(seen, w.pos[CLEANER_NAME])) - 0.06
+    assert math.dist(pts[0], w.pos[CLEANER_NAME]) < 1e-6
+    # 안전: 출발점부터 경로의 모든 점이 장애물 점에서 몸 반폭 + 여유
+    # (감지 띠 반폭 0.076 m) 넘게 떨어진다
+    assert _gap(seen, pts) >= SAFE_M
 
 
 def test_on_the_remembered_points_are_forgotten_when_deferred_lines_come_back():
