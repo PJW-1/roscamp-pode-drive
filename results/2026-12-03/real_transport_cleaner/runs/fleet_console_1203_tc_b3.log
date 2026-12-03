@@ -1,0 +1,210 @@
+18:54:16 == 1203_tc_b3 관제 시작 (commit 841bbf02, params /home/ane/ros2camp/wt/real-tc/results/2026-12-03/real_transport_cleaner/runs/fleet_params_1203_tc_b3.yaml, domain 6)
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-18-54-17-210957-ane-GP75-Leopard-10SEK-1595263
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [1595446]
+[INFO] [fake_workcell_node-2]: process started with pid [1595447]
+[INFO] [fake_arm_node-3]: process started with pid [1595448]
+[INFO] [fake_central_node-4]: process started with pid [1595450]
+[INFO] [real_dock_wait_node-5]: process started with pid [1595451]
+[real_dock_wait_node-5] [WARN] [1796291658.807520923] [real_dock_wait]: REAL DOCK WAIT for ['pode1', 'pode2', 'pode3']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796291664.853258432] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-1] [INFO] [1796291664.859199383] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [WARN] [1796291664.861571480] [fleet_manager]: tick took 133.7 ms, over the 100 ms period (3 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291666.538215448] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1796291671.850435697] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-1] [INFO] [1796291671.873614296] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1796291679.336310443] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796291679.343000157] [fleet_manager]: ORDER_SENT pode3-4: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796291679.646878918] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-1] [INFO] [1796291679.651101145] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796291680.539504991] [fleet_manager]: SEGMENT_DONE pode3-4 seq 1 (follow_path) to E-3
+[fleet_manager_node-1] [INFO] [1796291687.263241182] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-1] [INFO] [1796291687.268223744] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796291689.642713943] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796291689.662991629] [fleet_manager]: ORDER_UPDATED pode3-4 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796291691.738508878] [fleet_manager]: SEGMENT_DONE pode3-4 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796291691.740534726] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796291691.762177691] [fleet_manager]: ORDER_UPDATED pode3-4 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796291694.951040577] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-1] [INFO] [1796291694.961225376] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796291695.451705376] [fleet_manager]: SEGMENT_DONE pode3-4 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796291698.030458317] [fleet_manager]: SEGMENT_DONE pode3-4 seq 4 (follow_path) to W
+[fleet_manager_node-1] [INFO] [1796291699.325741830] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796291699.351999935] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q1
+[fleet_manager_node-1] [INFO] [1796291699.362310138] [fleet_manager]: ORDER_SENT pode1-11: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796291700.526624426] [fleet_manager]: SEGMENT_DONE pode1-11 seq 1 (follow_path) to E-2
+[real_dock_wait_node-5] [INFO] [1796291701.050422069] [real_dock_wait]: pode3: dock WORK ok (1.4, -3.2) cm
+[fleet_manager_node-1] [INFO] [1796291701.136110890] [fleet_manager]: DOCKED at WORK: x 1.4 cm, y -3.2 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291701.138019816] [fleet_manager]: ORDER_BOUND R-001
+[fleet_manager_node-1] [INFO] [1796291702.344527854] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-1] [INFO] [1796291702.350095124] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1796291706.330826387] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796291706.333738574] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796291706.337295507] [fleet_manager]: ORDER_SENT pode3-14: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796291707.450577488] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-1] [INFO] [1796291707.451181577] [fleet_manager]: CLEAN_YIELD goes for pode3 to (1.113, 0.562): stands in pode3's way
+[fleet_manager_node-1] [INFO] [1796291707.452244065] [fleet_manager]: CLEAN_SENT yield to clean_yield, holds []
+[fleet_manager_node-1] [INFO] [1796291710.061649526] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291712.157065752] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796291712.166467648] [fleet_manager]: ORDER_UPDATED pode1-11 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796291713.544010286] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.30 m)
+[fleet_manager_node-1] [INFO] [1796291713.634986174] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291713.731317893] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.28 m)
+[fleet_manager_node-1] [INFO] [1796291713.839061883] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291713.936670154] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.26 m)
+[fleet_manager_node-1] [INFO] [1796291714.039045455] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291714.136520376] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.25 m)
+[fleet_manager_node-1] [INFO] [1796291714.247935758] [fleet_manager]: SEGMENT_DONE pode1-11 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796291714.248933944] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796291714.250782923] [fleet_manager]: ORDER_UPDATED pode1-11 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796291714.253372360] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291716.671557079] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-1] [INFO] [1796291716.682632474] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291717.749114558] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796291717.758828222] [fleet_manager]: ORDER_UPDATED pode3-14 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796291718.440933848] [fleet_manager]: SEGMENT_DONE pode1-11 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796291719.846465217] [fleet_manager]: SEGMENT_DONE pode3-14 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796291719.847702346] [fleet_manager]: CLEAN_YIELD stops for pode1: pode1 closes in (0.29 m)
+[fleet_manager_node-1] [INFO] [1796291719.949783747] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291720.049333903] [fleet_manager]: CLEAN_YIELD stops for pode1: pode1 closes in (0.27 m)
+[fleet_manager_node-1] [INFO] [1796291720.149781924] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291720.261088131] [fleet_manager]: CLEAN_YIELD stops for pode1: pode1 closes in (0.27 m)
+[fleet_manager_node-1] [INFO] [1796291720.332947747] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796291720.727385830] [fleet_manager]: SEGMENT_DONE pode1-11 seq 4 (follow_path) to W
+[fleet_manager_node-1] [INFO] [1796291723.328361259] [fleet_manager]: SEGMENT_DONE pode3-14 seq 2 (follow_path) to O
+[real_dock_wait_node-5] [INFO] [1796291723.761455164] [real_dock_wait]: pode1: dock WORK ok (0.9, -4.7) cm
+[fleet_manager_node-1] [INFO] [1796291723.852799153] [fleet_manager]: DOCKED at WORK: x 0.9 cm, y -4.7 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291723.856264755] [fleet_manager]: ORDER_BOUND R-002
+[fleet_manager_node-1] [INFO] [1796291724.660196928] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-1] [INFO] [1796291724.664755523] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[real_dock_wait_node-5] [INFO] [1796291726.359541804] [real_dock_wait]: pode3: dock OUTBOUND ok (3.6, 1.9) cm
+[fleet_manager_node-1] [INFO] [1796291726.450111741] [fleet_manager]: DOCKED at OUTBOUND: x 3.6 cm, y 1.9 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291727.926000781] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796291727.926563668] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796291727.927647569] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_X
+[fleet_manager_node-1] [INFO] [1796291727.929597280] [fleet_manager]: ORDER_SENT pode1-33: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796291729.059862307] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-1] [INFO] [1796291729.062513083] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796291734.524834841] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-2
+[fleet_manager_node-1] [INFO] [1796291734.525701615] [fleet_manager]: ORDER_SENT pode3-35: base to O_OUT, horizon to P-2
+[fleet_manager_node-1] [INFO] [1796291738.325454401] [fleet_manager]: ORDER_UPDATED pode3-35 update 1: base to P-2
+[fleet_manager_node-1] [INFO] [1796291739.024711368] [fleet_manager]: SEGMENT_DONE pode3-35 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796291740.024293190] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796291740.025100172] [fleet_manager]: ORDER_UPDATED pode1-33 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796291742.228748789] [fleet_manager]: SEGMENT_DONE pode1-33 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796291745.524517460] [fleet_manager]: SEGMENT_DONE pode1-33 seq 2 (follow_path) to O
+[fleet_manager_node-1] [INFO] [1796291746.327377593] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-1] [INFO] [1796291746.328316671] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796291746.825012654] [fleet_manager]: SEGMENT_DONE pode3-35 seq 2 (nav_goal) to E-2
+[real_dock_wait_node-5] [INFO] [1796291748.544321459] [real_dock_wait]: pode1: dock OUTBOUND ok (5.2, 0.4) cm
+[fleet_manager_node-1] [INFO] [1796291748.623704329] [fleet_manager]: DOCKED at OUTBOUND: x 5.2 cm, y 0.4 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291749.625481106] [fleet_manager]: SEGMENT_DONE pode3-35 seq 3 (retreat) to P-2
+[fleet_manager_node-1] [INFO] [1796291749.625993837] [fleet_manager]: RETREAT_DONE stands at P-2
+[fleet_manager_node-1] [INFO] [1796291749.628556656] [fleet_manager]: ZONE_WAIT waits for Q2
+[fleet_manager_node-1] [INFO] [1796291749.751040282] [fleet_manager]: CLEAN_YIELD goes for pode3 to (1.137, 0.463): pode3 waits for ['Q2'] it holds
+[fleet_manager_node-1] [INFO] [1796291749.751678311] [fleet_manager]: CLEAN_SENT yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796291753.624705121] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796291753.626021407] [fleet_manager]: ORDER_SENT pode3-42: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796291754.824896273] [fleet_manager]: SEGMENT_DONE pode3-42 seq 1 (follow_path) to E-2
+[fleet_manager_node-1] [INFO] [1796291756.725465896] [fleet_manager]: ZONE_WAIT waits for E-3
+[fleet_manager_node-1] [INFO] [1796291757.029553831] [fleet_manager]: CLEAN_YIELD gives up the way to (1.137, 0.463) for pode3: its way changed, that point is in it
+[fleet_manager_node-1] [INFO] [1796291757.144858104] [fleet_manager]: CLEAN_LINE_WAIT line 10: Q2 is held by pode3
+[fleet_manager_node-1] [INFO] [1796291758.235189159] [fleet_manager]: CLEAN_YIELD goes for pode3 to (1.137, 0.463): stands in pode3's way
+[fleet_manager_node-1] [INFO] [1796291758.235946118] [fleet_manager]: CLEAN_SENT yield to clean_yield, holds ['GAP_S']
+[fleet_manager_node-1] [INFO] [1796291758.726535004] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1796291758.924667898] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+[fleet_manager_node-1] [INFO] [1796291760.544169362] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-2
+[fleet_manager_node-1] [INFO] [1796291760.545457422] [fleet_manager]: ORDER_SENT pode1-44: base to O_OUT, horizon to P-2
+[fleet_manager_node-1] [INFO] [1796291765.425542677] [fleet_manager]: ORDER_UPDATED pode1-44 update 1: base to P-2
+[fleet_manager_node-1] [INFO] [1796291766.024784285] [fleet_manager]: SEGMENT_DONE pode1-44 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796291766.524374863] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796291766.525463624] [fleet_manager]: ORDER_UPDATED pode3-42 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796291767.052796217] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1796291767.225438468] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+[fleet_manager_node-1] [INFO] [1796291768.524605253] [fleet_manager]: SEGMENT_DONE pode3-42 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796291768.524943463] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796291768.525641322] [fleet_manager]: ORDER_UPDATED pode3-42 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796291772.730030887] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796291772.730400375] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-1] [INFO] [1796291772.730692040] [fleet_manager]: STANDBY_LEFT W is free, drops the way to P-2
+[fleet_manager_node-1] [INFO] [1796291772.733430994] [fleet_manager]: ORDER_SENT pode1-48: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796291772.733738476] [fleet_manager]: CLEAN_YIELD goes for pode1 to (1.137, 0.488): stands in pode1's way
+[fleet_manager_node-1] [INFO] [1796291772.734290119] [fleet_manager]: CLEAN_SENT yield to clean_yield, holds []
+[fleet_manager_node-1] [INFO] [1796291772.824821716] [fleet_manager]: SEGMENT_DONE pode3-42 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796291775.224849478] [fleet_manager]: SEGMENT_DONE pode3-42 seq 4 (follow_path) to W
+[fleet_manager_node-1] [INFO] [1796291777.459611282] [fleet_manager]: CLEAN_LINE_DEFERRED line 10 (1): Q1 is held by pode3
+[fleet_manager_node-1] [INFO] [1796291777.460002949] [fleet_manager]: CLEAN_LINE_WAIT line 11: Q1 is held by pode3
+[real_dock_wait_node-5] [INFO] [1796291778.246511850] [real_dock_wait]: pode3: dock WORK ok (0.9, -4.2) cm
+[fleet_manager_node-1] [INFO] [1796291778.343861603] [fleet_manager]: DOCKED at WORK: x 0.9 cm, y -4.2 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291778.344899287] [fleet_manager]: ORDER_BOUND R-003
+[fleet_manager_node-1] [INFO] [1796291781.938678813] [fleet_manager]: ZONE_WAIT waits for Q1
+[fleet_manager_node-1] [INFO] [1796291783.535807129] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796291783.545099343] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796291783.557059235] [fleet_manager]: ORDER_SENT pode3-52: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796291784.339250679] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796291784.340986860] [fleet_manager]: ORDER_UPDATED pode1-48 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796291784.574884923] [fleet_manager]: SEGMENT_DONE pode1-48 seq 1 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796291784.575507293] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-1] [INFO] [1796291786.962825511] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796291786.980263052] [fleet_manager]: ORDER_UPDATED pode1-48 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796291788.775600359] [fleet_manager]: SEGMENT_DONE pode1-48 seq 2 (follow_path) to Q1
+[fleet_manager_node-1] [WARN] [1796291791.342587297] [fleet_manager]: tick took 107.1 ms, over the 100 ms period (4 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291791.842558101] [fleet_manager]: SEGMENT_DONE pode1-48 seq 3 (follow_path) to W
+[fleet_manager_node-1] [INFO] [1796291792.281600002] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['GAP_S', 'Q1', 'Q2']
+[real_dock_wait_node-5] [INFO] [1796291794.878285574] [real_dock_wait]: pode1: dock WORK ok (2.6, -2.5) cm
+[fleet_manager_node-1] [INFO] [1796291794.946948695] [fleet_manager]: DOCKED at WORK: x 2.6 cm, y -2.5 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291794.948996212] [fleet_manager]: ORDER_BOUND R-004
+[fleet_manager_node-1] [INFO] [1796291795.126360656] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796291795.148690386] [fleet_manager]: ORDER_UPDATED pode3-52 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796291797.330557594] [fleet_manager]: SEGMENT_DONE pode3-52 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796291799.064197218] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL to O_IN
+[fleet_manager_node-1] [INFO] [1796291799.068880614] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_IN
+[fleet_manager_node-1] [INFO] [1796291799.076223461] [fleet_manager]: ORDER_SENT pode1-59: base to O_IN, horizon to O
+[fleet_manager_node-1] [INFO] [1796291800.843322789] [fleet_manager]: SEGMENT_DONE pode3-52 seq 2 (follow_path) to O
+[fleet_manager_node-1] [INFO] [1796291803.634505892] [fleet_manager]: SEGMENT_DONE pode1-59 seq 1 (nav_goal) to M_E
+[real_dock_wait_node-5] [INFO] [1796291803.862660355] [real_dock_wait]: pode3: dock OUTBOUND ok (4.1, 0.9) cm
+[fleet_manager_node-1] [INFO] [1796291803.929139312] [fleet_manager]: DOCKED at OUTBOUND: x 4.1 cm, y 0.9 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291805.848966557] [fleet_manager]: CLEAN_LINE_DONE line 11 (11/14)
+[fleet_manager_node-1] [INFO] [1796291805.856503925] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1796291812.059003711] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-2
+[fleet_manager_node-1] [INFO] [1796291812.068716767] [fleet_manager]: ORDER_SENT pode3-63: base to P-2
+[fleet_manager_node-1] [INFO] [1796291812.258556625] [fleet_manager]: CLEAN_LINE_DONE line 12 (12/14)
+[fleet_manager_node-1] [INFO] [1796291812.262418402] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1796291816.642100142] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1796291816.851267569] [fleet_manager]: SEGMENT_DONE pode3-63 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796291816.851849844] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+[fleet_manager_node-1] [INFO] [1796291817.336406141] [fleet_manager]: ZONE_GRANTED HALL+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796291817.366515811] [fleet_manager]: ORDER_UPDATED pode1-59 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796291817.542549273] [fleet_manager]: SEGMENT_DONE pode1-59 seq 2 (nav_goal) to O_IN
+[fleet_manager_node-1] [INFO] [1796291821.516510951] [fleet_manager]: CLEAN_LINE_DONE line 13 (13/14)
+[fleet_manager_node-1] [INFO] [1796291821.520530143] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796291822.438372035] [fleet_manager]: SEGMENT_DONE pode1-59 seq 3 (follow_path) to O
+[real_dock_wait_node-5] [INFO] [1796291825.451134743] [real_dock_wait]: pode1: dock OUTBOUND ok (1.3, -0.9) cm
+[fleet_manager_node-1] [INFO] [1796291825.531807728] [fleet_manager]: DOCKED at OUTBOUND: x 1.3 cm, y -0.9 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796291826.130208085] [fleet_manager]: SEGMENT_DONE pode3-63 seq 2 (nav_goal) to E-2
+[fleet_manager_node-1] [INFO] [1796291829.034231881] [fleet_manager]: SEGMENT_DONE pode3-63 seq 3 (retreat) to P-2
+[fleet_manager_node-1] [INFO] [1796291829.034814928] [fleet_manager]: RETREAT_DONE stands at P-2
+[fleet_manager_node-1] [INFO] [1796291829.870984155] [fleet_manager]: CLEAN_LINE_DONE line 10 (14/14)
+[fleet_manager_node-1] [INFO] [1796291829.872996788] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1', 'E-2']
+[fleet_manager_node-1] [WARN] [1796291829.875859906] [fleet_manager]: tick took 148.7 ms, over the 100 ms period (5 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291833.655199900] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-3
+[fleet_manager_node-1] [INFO] [1796291833.656652424] [fleet_manager]: ORDER_SENT pode1-70: base to P-3
+[fleet_manager_node-1] [INFO] [1796291833.665299602] [fleet_manager]: CLEAN_YIELD stops for pode1: its way meets pode1's way
+[fleet_manager_node-1] [WARN] [1796291835.039570630] [fleet_manager]: tick took 135.1 ms, over the 100 ms period (4 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291837.466249334] [fleet_manager]: ORDER_SENT pode1-71: base to P-3
+[fleet_manager_node-1] [WARN] [1796291840.151437436] [fleet_manager]: tick took 103.1 ms, over the 100 ms period (4 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291841.251012113] [fleet_manager]: ORDER_SENT pode1-72: base to P-3
+[fleet_manager_node-1] [INFO] [1796291842.231761604] [fleet_manager]: SEGMENT_DONE pode1-72 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796291845.071921101] [fleet_manager]: ORDER_SENT pode1-73: base to P-3
+[fleet_manager_node-1] [WARN] [1796291845.178266691] [fleet_manager]: tick took 100.1 ms, over the 100 ms period (3 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291849.931960181] [fleet_manager]: ORDER_SENT pode1-74: base to P-3
+[fleet_manager_node-1] [WARN] [1796291850.292325496] [fleet_manager]: tick took 121.4 ms, over the 100 ms period (1 events waited, inbox peak 20)
+[fleet_manager_node-1] [WARN] [1796291855.305109348] [fleet_manager]: tick took 111.2 ms, over the 100 ms period (3 events waited, inbox peak 20)
+[fleet_manager_node-1] [INFO] [1796291856.651777584] [fleet_manager]: ORDER_SENT pode1-75: base to P-3
+[fleet_manager_node-1] [INFO] [1796291856.946001611] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']
+[fleet_manager_node-1] [INFO] [1796291859.342173147] [fleet_manager]: SEGMENT_DONE pode1-75 seq 1 (nav_goal) to E-3
+[fleet_manager_node-1] [INFO] [1796291868.654838720] [fleet_manager]: SEGMENT_DONE pode1-75 seq 2 (retreat) to P-3
+[fleet_manager_node-1] [INFO] [1796291868.658887956] [fleet_manager]: RETREAT_DONE stands at P-3
+[fleet_manager_node-1] [INFO] [1796291875.437280793] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1796291878.842345076] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 214.1 s: 14/14 lines, 1 deferrals, skipped [], 0 gaps, covered 0.980 of the clean grid, at P-1
+[fleet_manager_node-1] [INFO] [1796291878.849174275] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1

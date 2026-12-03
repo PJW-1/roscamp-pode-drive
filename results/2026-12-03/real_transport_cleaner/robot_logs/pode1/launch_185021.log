@@ -1,0 +1,77 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-03-18-50-22-772209-raspi-11998
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [12040]
+[INFO] [joint_state_publisher-2]: process started with pid [12041]
+[INFO] [sllidar_node-3]: process started with pid [12042]
+[INFO] [bringup-4]: process started with pid [12043]
+[INFO] [battery_publisher-5]: process started with pid [12044]
+[INFO] [cmd_watchdog-6]: process started with pid [12045]
+[INFO] [component_container_isolated-7]: process started with pid [12046]
+[INFO] [plan_keep-8]: process started with pid [12047]
+[INFO] [peer_obstacles-9]: process started with pid [12048]
+[INFO] [pode_fsm_node-10]: process started with pid [12049]
+[robot_state_publisher-1] [INFO] [1796291428.262426433] [pode1.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1796291428.605868537] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-3] [INFO] [1796291429.120603197] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-3] [INFO] [1796291429.120749862] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1796291429.120786880] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1796291429.131619715] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1796291429.131794102] [pode1.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1796291429.578963321] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[cmd_watchdog-6] [INFO] [1796291433.227495614] [cmd_watchdog]: watching /pode1/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[joint_state_publisher-2] [INFO] [1796291436.789008997] [pode1.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[joint_state_publisher-2] [INFO] [1796291436.978370860] [pode1.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1796291438.136489417] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1796291438.369462379] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1796291438.428437117] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1796291438.446093735] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1796291438.475417161] [pode1.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1796291439.524772881] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1796291440.529483577] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1796291440.533022986] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1796291440.547031733] [pode1.pinky_bringup]: Initial Encoder read: L=2426, R=3280. Controller is responsive.
+[bringup-4] [INFO] [1796291440.947607340] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[pode_fsm_node-10] [INFO] [1796291442.623826667] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[bringup-4] [WARN] [1796291458.265757456] [pode1.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[pode_fsm_node-10] [INFO] [1796291461.729086235] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[component_container_isolated-7] [WARN] [1796291628.412461189] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1796291628.412284 but the latest data is at time 1796291628.374908, when looking up transform from frame [base_footprint] to frame [odom])
+[component_container_isolated-7] [WARN] [1796291700.525621554] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[pode_fsm_node-10] [INFO] [1796291712.242596999] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1796291714.295945713] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1796291740.064887806] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1796291765.485336842] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1796291766.984308833] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1796291767.168457912] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-10] [INFO] [1796291772.791781344] [pode1.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [ERROR] [1796291772.826789563] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-10] [INFO] [1796291784.432284260] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1796291787.006179072] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1796291800.717830991] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1796291800.764317585] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1796291800.814826153] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1796291800.864043383] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-10] [INFO] [1796291816.586255817] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1796291816.772203254] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1796291817.427075075] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [ERROR] [1796291817.500261692] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-10] [INFO] [1796291835.227658050] [pode1.pode_fsm]: goal ended: HEARTBEAT_LOST
+[pode_fsm_node-10] [INFO] [1796291839.028886712] [pode1.pode_fsm]: goal ended: HEARTBEAT_LOST
+[pode_fsm_node-10] [INFO] [1796291842.793256189] [pode1.pode_fsm]: goal ended: HEARTBEAT_LOST
+[pode_fsm_node-10] [INFO] [1796291847.671619755] [pode1.pode_fsm]: goal ended: HEARTBEAT_LOST
+[pode_fsm_node-10] [INFO] [1796291854.272295600] [pode1.pode_fsm]: goal ended: HEARTBEAT_LOST
+[component_container_isolated-7] [ERROR] [1796291854.295102921] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[component_container_isolated-7] [ERROR] [1796291854.319870493] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!

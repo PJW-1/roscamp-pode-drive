@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 판 B의 PC 관제: 운반 pode1 · pode3 + 청소 pode2, v7, 가짜 central · 팔(real_three_orders 주문 4건),
-# 도킹은 PC 대역(로봇은 DOCK_STUB=1). 청소는 한 바퀴 뒤 집 P-1에 선다(clean_max_laps 1, 판 1과 같음)
+# 도킹은 PC 대역이 세 대 모두 받는다(로봇은 모두 DOCK_STUB=1, 청소 로봇도 도킹 서버가 보여야 관제가 보고를 받는다). 청소는 한 바퀴 뒤 집 P-1에 선다(clean_max_laps 1, 판 1과 같음)
 #   TAG=1203_tc_b1 fleet.sh      # 로봇 셋의 start.sh가 뜬 뒤. Ctrl+C로 끝낸다
 set -o pipefail
 TAG=${TAG:?TAG가 필요하다}
@@ -34,5 +34,5 @@ PY
 say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), params $params, domain $ROS_DOMAIN_ID)"
 exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
   robots:="pode1 pode2 pode3" cleaners:=pode2 map_file:=v7 scenario:=real_three_orders monitor:=false \
-  dock_wait_robots:="pode1 pode3" params_file:="$params" record:="$runs/fleet_$TAG.jsonl" \
+  dock_wait_robots:="pode1 pode2 pode3" params_file:="$params" record:="$runs/fleet_$TAG.jsonl" \
   result_dir:="$runs/result_$TAG"

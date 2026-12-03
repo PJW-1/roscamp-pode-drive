@@ -22,13 +22,72 @@
 
 | 항목 | 값 |
 |---|---|
-| 로봇 | 운반 pode1(P-1) · pode3(P-3), 청소 pode2(P-2). 모두 북쪽(yaw 1.5708). 청소 로봇의 집은 코드상 P-1이다(`coverage.HOME`) |
+| 로봇 | 판 b3: 청소 pode2(P-1), 운반 pode1(P-2) · pode3(P-3), 모두 북쪽(yaw 1.5708). 청소 로봇의 집은 코드상 P-1이다(`coverage.HOME`). 로봇의 Nav2는 처음 자리(pode1 P-1, pode2 P-2)로 띄운 뒤 자리를 바꾸고 `initialpose`로 다시 맞췄다(3절) |
 | 로봇 실행 | `DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh <ns> <x> <y> 1.5708`, 고정 경로 충돌 검사 기본 꺼짐, keeper 켬, `move_plan_report` 켬(기본) |
-| 관제 | `scripts/fleet.sh`: 가짜 central · 팔, `scenario:=real_three_orders`(주문 4건, 20 s부터 20 s 간격), `cleaners:=pode2`, `dock_wait_robots:="pode1 pode3"`, `record:=runs/fleet_<TAG>.jsonl` |
+| 관제 | `scripts/fleet.sh`: 가짜 central · 팔, `scenario:=real_three_orders`(주문 4건, 20 s부터 20 s 간격), `cleaners:=pode2`, `dock_wait_robots:="pode1 pode2 pode3"`(b2부터. b1은 `"pode1 pode3"`), `record:=runs/fleet_<TAG>.jsonl` |
 | 관제 파라미터 | 기본 파일에서 `clean_max_laps: 1`만 바꿈(한 바퀴 뒤 집에 섬, 판 1과 같음). `clean_edge_every 0`, `clean_band_from_plan true`(기본) |
 | 로봇 기록 | bag(`bag_record.sh`: scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state), `cpu_log.py`(component_container · pode_fsm, 보드 온도) |
 | 통신 | 도메인 6, PC 디스커버리 서버 192.168.0.252:11811 |
 
-## 3. 결과
+## 3. 판 기록
 
-(판 뒤 채움)
+| 판 | 시각 | 결과 |
+|---|---|---|
+| b1 | 18:41~18:46 | 중단. `ROBOT_NOT_REPORTING`(pode1 · pode2). pode2: DOCK_STUB=1인데 PC 도킹 대역이 pode1 · pode3만 받아 관제가 보고를 버림. pode1: 위치 추정이 서지 않아 LOCALIZING에 머묾(map 프레임 없음, TF 외삽 오류 반복). 이동 명령 없음 |
+| b2 | 18:51~18:52 | 중단. 청소 로봇 pode2가 P-2에 있어 `CLEAN_NOT_HOME`. pode3만 첫 주문(pode3-1)으로 P-3 → E-3을 움직였고, 관제를 내리자 pode3이 `HEARTBEAT_LOST`로 섰다(18:52:02, 정해진 동작) |
+| **b3** | 18:54:13 관제 시작, 18:54:24 청소 출발 ~ 18:57:58 청소 끝(3분 34초) | 판 B 결과(3.1절) |
+
+판 사이에 한 일:
+
+- `fleet.sh`의 `dock_wait_robots`를 세 대로 바꿨다(b2부터).
+- pode1을 두 번 다시 띄웠다. ① `stop.sh` 뒤 `joint_state_publisher`(pid 9106)가 남아 정확한 PID로 껐다. ② 다시 띄운 Nav2 컨테이너가 `Magick: abort due to signal 11`로 죽었다(`robot_logs/pode1/launch_184720.log`). ③ 세 번째(`launch_185021.log`)는 Nav2 active, TF 오류 0.
+- 시작 자리를 바꿨다(사용자 현장): 청소 pode2를 P-1로, pode1을 P-2로, pode3은 P-3 그대로. Nav2를 다시 띄우지 않고 `/podeN/initialpose`로 새 자리를 줬다(공분산 x · y 0.0025, yaw 0.0068). 18:54:04 세 대 IDLE, pode2 (0.115, 0.102), pode1 (0.378, 0.104), pode3 (0.638, 0.108).
+
+### 3.1 판 b3 결과
+
+| 적을 것 | 값 |
+|---|---|
+| 교착 | 없음. BLOCKED · DEADLOCK 계열 사건 0, WARN 이상 사건 0 |
+| 접촉(사용자 눈) | (사용자 확인 대기) |
+| 주문 완료 | 4/4 SHIPPED: R-001 pode3 18:55:34, R-002 pode1 18:55:56, R-003 pode3 18:56:52, R-004 pode1 18:57:13 |
+| 청소 한 바퀴 | 214.1 s, 14/14줄, 미룸 1(줄 10), 건너뜀 0, 빈칸 0, 덮은 비율 0.980, P-1에서 끝(`CLEAN_LAPS_END`) |
+| `on_move_plan` 줄 수 | 35(pode1 22, pode3 13). 0보다 크므로 H4가 실물에서 돌았다 |
+| `CLEAN_HOME` · `CLEAN_STUCK`과 띠 길이 | 0 · 0. 띠 길이를 잴 사건이 없다(`band_lengths.py`: 재생 같음) |
+| 운반 막힘 시작 | 0. `NO_START` · `GOAL_STALLED` · `GOAL_RETRY` 0 |
+| 재생 | `tools/replay.py`: 입력 7143, 명령 283, same as recorded |
+| `Forgot to handle a preemption` | 세 대 launch 로그 모두 0 |
+
+그 밖의 사건 수: `CLEAN_YIELD` 13, `CLEAN_LINE_WAIT` 2, `CLEAN_LINE_DEFERRED` 1, `LOCAL_YIELD` 3번(wait 뒤 0 s 만에 끝), `DOCK_QUEUED` 5, `ZONE_WAIT` 3, `STANDBY_LEFT` 1. 로봇 쪽 goal 끝 이유: pode1 성공 5 · SUPERSEDED 7 · CANCELED 1 · `HEARTBEAT_LOST` 5, pode3 성공 6 · SUPERSEDED 7, pode2 성공 19 · CANCELED 10.
+
+도킹 오차(관제 `DOCKED`): WORK pode3 (1.4, −3.2) · pode1 (0.9, −4.7) · pode3 (0.9, −4.2) · pode1 (2.6, −2.5) cm, OUTBOUND pode3 (3.6, 1.9) · pode1 (5.2, 0.4) · pode3 (4.1, 0.9) · pode1 (1.3, −0.9) cm, yaw 모두 0.0°.
+
+move_plan을 켠 Pi 4 CPU(판 구간 18:54:26~18:57:56, 1 s 표본 210개. CPU 기록 시각은 로봇 시계라 PC보다 약 +2 s여서 양끝을 2 s씩 잘랐다):
+
+| 로봇 | 보드 전체(네 코어 평균) 평균 / p95 / 최대 | component_container(한 코어 기준) 평균 / p95 / 최대 | pode_fsm 평균 / p95 / 최대 | 보드 온도 최대 | throttled |
+|---|---|---|---|---|---|
+| pode1 | 76.0 / 87.3 / 90.3 % | 117.7 / 135.0 / 141.9 % | 49.2 / 71.0 / 74.0 % | 78.8 °C | `0x80000`(부팅 뒤 soft temperature limit에 걸린 적 있음, 지금 걸림 비트는 없음) |
+| pode2(청소) | 74.8 / 78.2 / 80.7 % | 119.2 / 126.0 / 128.0 % | 43.7 / 48.0 / 57.0 % | 78.4 °C | `0x0` |
+| pode3 | 72.0 / 84.0 / 87.8 % | 108.6 / 127.9 / 133.0 % | 46.2 / 70.0 / 73.0 % | 78.8 °C | `0x0` |
+
+### 3.2 어색한 장면(체크리스트 5절)
+
+| 시각 | 로봇 | 장면 | 기록 |
+|---|---|---|---|
+| 18:57:13~18:57:48 | pode1 | 마지막 출고 뒤 P-3 주차 명령 70~74 다섯 개가 로봇 쪽 `HEARTBEAT_LOST`로 끝났다. 명령마다 1.6~4.6 s 뒤 끝나고 관제가 2 s 뒤 다시 보냈다. 여섯 번째(75)로 18:57:48 P-3에 섰다. 주차에 약 35 s 걸렸다 | pode_fsm `heartbeat_timeout_s` 1.5 s(관제 하트비트가 1.5 s 넘게 안 닿으면 멈춤). 같은 때 pode2는 움직이면서 `HEARTBEAT_LOST`가 없었다. 관제 tick은 100~149 ms 초과 경고가 5 s 간격으로 났다. 원인은 확인하지 못했다: pode1 쪽 수신(Wi-Fi · DDS)이나 pode1 CPU를 의심한다(추측). 로봇 bag에는 하트비트 토픽이 없다 |
+| 18:57:48 | pode1 | P-3에 섰지만 방향이 124°(목표 90°)다 | goal 75 retreat(`FollowPathReverse`) 끝 자세 yaw 2.17 rad |
+| 18:55:57~18:55:58 | pode2 | 비킬 자리 (1.137, 0.463)를 "pode3 길이 바뀌어 그 점이 길 안에 듦"으로 버린 뒤(CancelCmd goal 41), 1.2 s 만에 "pode3 길을 막고 있음"으로 같은 자리를 다시 골랐다(MoveCmd goal 43) | pode3-42의 `move_plan`이 18:55:55.9 · 57.0 · 58.2에 바뀌었고 판정이 길을 따라 바뀌었다 |
+| 18:56:40 | pode1 | RPP `detected collision ahead` 4번(0.15 s) | O_IN 대기 직후. 관제 사건 없음 |
+| 판 뒤 | 세 대 | 위치 추정이 틀어졌다 | 사용자가 로봇을 들어 옮겼다(사용자 말). 판 결과와 무관 |
+
+### 3.3 기록 위치
+
+- 관제: `runs/fleet_1203_tc_b{1,2,3}.jsonl`, `runs/fleet_params_*.yaml`, `runs/fleet_console_*.log`, `runs/run_*.log`, `runs/bands_1203_tc_b3.json`.
+- 로봇: `robot_logs/<로봇>/`(launch 로그, `cpu_1203_tc_b1.csv.gz`, bag 로그, bag `metadata.yaml`).
+- bag: git 밖 `~/ros2camp/podedrive_ws/real_transport_cleaner_2026-12-03/robot/<로봇>/1203_tc_b1/`(97 · 120 · 113 MB, 로봇 원본과 md5 같음). 이름은 `1203_tc_b1`이지만 18:39부터 판 b3 끝까지 이어 녹화했다.
+- `band_lengths.py`: 브랜치 `exp/gz-cleaner-baseline-2026-12-03`의 `results/2026-12-03/gz_cleaner_baseline/band_lengths.py` 사본.
+
+### 3.4 판 뒤 정리
+
+- 로봇마다 `stop.sh` → bag 멈춤. pode1 · pode2에 `joint_state_publisher`가 남아 정확한 PID로 껐다.
+- `cpu_log.py`는 `kill -INT`로 멈추지 않아서(비대화형 셸에서 띄운 백그라운드 프로세스가 SIGINT 무시를 물려받음) PID와 명령줄을 확인한 뒤 TERM으로 멈췄다.
+- pode3(팀 로봇): main 배포본과 apt 타이머 끔은 지시대로 그대로 둔다. 판 bag · 로그는 로봇에도 남아 있다.

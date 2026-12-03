@@ -1,0 +1,15 @@
+18:51:36 == 1203_tc_b2 관제 시작 (commit 841bbf02, params /home/ane/ros2camp/wt/real-tc/results/2026-12-03/real_transport_cleaner/runs/fleet_params_1203_tc_b2.yaml, domain 6)
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-18-51-37-646885-ane-GP75-Leopard-10SEK-1587850
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [1588066]
+[INFO] [fake_workcell_node-2]: process started with pid [1588067]
+[INFO] [fake_arm_node-3]: process started with pid [1588068]
+[INFO] [fake_central_node-4]: process started with pid [1588070]
+[INFO] [real_dock_wait_node-5]: process started with pid [1588072]
+[real_dock_wait_node-5] [WARN] [1796291499.542652211] [real_dock_wait]: REAL DOCK WAIT for ['pode1', 'pode2', 'pode3']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [WARN] [1796291502.823119411] [fleet_manager]: CLEAN_HOME_TAKEN starts on P-1, the cleaner's home; it is kept from transports once this robot leaves
+[fleet_manager_node-1] [WARN] [1796291502.826614311] [fleet_manager]: tick took 157.0 ms, over the 100 ms period (3 events waited, inbox peak 6)
+[fleet_manager_node-1] [WARN] [1796291502.836864727] [fleet_manager]: CLEAN_NOT_HOME at (0.38, 0.10), neither at P-1 nor on the clean grid, waits
+[fleet_manager_node-1] [INFO] [1796291519.680986354] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796291519.705460291] [fleet_manager]: ORDER_SENT pode3-1: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796291520.871083917] [fleet_manager]: SEGMENT_DONE pode3-1 seq 1 (follow_path) to E-3
