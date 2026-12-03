@@ -40,7 +40,7 @@ RotationShim (primary_controller)
 - 출처: controller_server가 발행하는 명령 토픽(파라미터 `delay_comp_cmd_topic`, 기본 `cmd_vel`. controller_server 노드의 namespace 기준). RotationShim 회전 명령, MPPI 명령, goal이 끝날 때의 0 명령이 모두 들어온다. 시뮬에서는 응답 노드 앞, 실물에서는 로봇 base가 받는 토픽과 같다(둘 다 `/<ns>/cmd_vel`).
 - 메시지 꼴은 `enable_stamped_cmd_vel`을 따른다(지금 false: `Twist`).
 - 시각: 받은 때의 노드 시계(`now()`, 시뮬에서는 sim 시각)를 쓴다. `TwistStamped`의 머리 시각은 쓰지 않는다(MPPI와 RotationShim이 자세 시각을 넣으므로 보낸 시각이 아니다).
-- 보관: 최근 `delay_comp_history_s`(기본 1.0 s). 구독 콜백과 계산 스레드가 달라 뮤텍스로 잠근다.
+- 보관: 최근 `delay_comp_history_s`(기본 1.0 s). 명령을 받을 때와 예측하기 직전에 그보다 오래된 기록을 지운다. 구독 콜백과 계산 스레드가 달라 뮤텍스로 잠근다.
 - 조회 `u(t)`: 시각이 `t − d` 이하인 기록 가운데 가장 늦은 것(0차 유지).
 - **모르는 구간:** 그런 기록이 없거나, 그 기록이 `t − d`보다 `delay_comp_cmd_hold_s`(기본 0.2 s, 명령 주기 0.05 s의 4배) 넘게 오래됐으면 "모름"이다. 모르는 구간에서는 명령을 지금 모형 속도와 같다고 본다(속도는 그대로, 자세만 그 속도로 나아간다). 호출마다 모르는 구간이 있었는지 세어 요약 줄에 남기고, 5 s에 한 번 경고를 낸다.
 - `reset()`에서 기록을 지우지 않는다(이미 나간 명령은 goal이 바뀌어도 로봇에 먹힌다).
@@ -93,7 +93,7 @@ x, y: 조각을 5 ms 이하로 다시 나눠, 각 토막의 가운데 시각의 
 
 ## 6. 기록 (판정 밖, 확인용)
 
-- 요약 줄(deactivate 때, TimingShim의 `summary_level`을 따라 info 또는 warn):
+- 요약 줄(deactivate 때, TimingShim의 `summary_level`을 따라 info 또는 warn. 시뮬 Nav2는 로그 수준이 warn이라 후보 `G`는 `summary_level: warn`으로 둔다):
   `delay_comp <이름>: calls=.. predicted=.. unknown_cmd=.. stamp_bad=.. horizon_ms_mean=.. dyaw_abs_mean=.. predict_us_mean=.. predict_us_max=.. predict_over_500us=..`
   `calls`는 안쪽 controller를 부른 횟수, `predicted`는 그 가운데 예측 구간이 0보다 커서 자세 · 속도를 바꿔 넘긴 횟수, `unknown_cmd`는 예측 구간에 "모름" 조각이 하나라도 있던 횟수, `stamp_bad`는 나이를 쓰도록 켰는데 머리 시각이 0이거나 미래여서 나이를 0으로 둔 횟수다. 켰는데 `predicted`가 0이거나 `unknown_cmd`가 크면 토픽이 잘못 물린 것이다. goal을 새로 받은 직후 한두 주기는 앞 명령이 낡아 "모름"이 정상이다.
 - 예측 토픽 `<이름>/delay_comp_pred`(`nav_msgs/Odometry`, 켰을 때만): 머리 시각 = `t1`, 자세 · 속도 = 예측값. bag에서 그 시각의 실제 odom과 견줘 **예측 오차**(yaw · 위치)를 잰다. 견줄 기준은 "예측하지 않았을 때의 오차"(`t0`의 자세와 `t1`의 실제 자세 차이)다. 예측이 맞지 않았는데 주행이 좋아졌거나, 맞았는데 좋아지지 않은 경우를 가르는 데 쓴다.

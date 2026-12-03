@@ -138,7 +138,7 @@
 | `G_oe3` | `oe3` 두 방향 | `FollowPathMPPI_L1`, `FollowPathMPPI_G`, `FollowPathGoal`(RPP) | 3.2절 1 · 2 · 3 |
 | `G_e3box` | `e3_box` 두 구간 | `FollowPathMPPI_L1`, `FollowPathMPPI_G` | 3.2절 1(기둥 옆 접촉 · 멈춤) |
 
-- 후보 `G`: L1에서 `timed_controller`를 `pode_delay_comp::DelayCompShim`으로, `inner_controller`를 MPPI로 바꾸고 `delay_comp_enabled: true`, `delay_comp_delay_s: 0.055`, `delay_comp_tau_s: 0.065`, `delay_comp_use_stamp_age: true`를 준 것이다. MPPI 값과 RotationShim 값은 L1과 같다(`tools/test/test_mppi_tune.py`의 시험으로 확인).
+- 후보 `G`: L1에서 `timed_controller`를 `pode_delay_comp::DelayCompShim`으로, `inner_controller`를 MPPI로 바꾸고 `delay_comp_enabled: true`, `delay_comp_delay_s: 0.055`, `delay_comp_tau_s: 0.065`, `delay_comp_use_stamp_age: true`를 준 것이다. MPPI 값과 RotationShim 값은 L1과 같다(`tools/test/test_mppi_tune.py`의 시험으로 확인). 하나 더 다른 것은 `summary_level: warn`이다(칸을 돌리기 전에 더함): 시뮬 Nav2의 로그 수준이 warn이라, 아래 유효 조건에 쓰는 요약 줄이 로그에 남게 하려는 것이다. 주행 값은 아니다.
 - L1은 5.1과 같은 구조(RotationShim → TimingShim → MPPI)로 둔다. DelayCompShim을 끈 것이 L1과 같은 입력을 넘긴다는 것은 단위 시험으로 확인한다.
 - RPP는 3.2절의 "RPP 대비 A↔B · 회전 차이는 숫자로 적는다" 때문에 `G_oe3`에만 넣고, 판정에는 쓰지 않는다.
 - 3.2절을 재는 방법(규칙은 그대로, 재는 법만 적는다):
@@ -146,8 +146,9 @@
   - 2번: `G_oe3`의 방향마다 성공 구간의 A↔B 시간 차이(`G` − L1)가 2 SE(Welch) 이하다. 두 방향 모두 채워야 한다(`tune_pick.py`와 같은 방식).
   - 3번: `G_oe3` 20구간의 재개입 회전 명령 시간 평균(`mid_reint_cmd_s`)이 같은 칸 L1 평균의 절반 이하다. `G_e3box`의 재개입은 숫자로만 적는다.
   - 값을 모르는 구간이 있거나 L1 구간이 모자라면 "판정 못 함"으로 둔다(5.1과 같다).
+  - 도구는 `b6_analyze.py --judge32 G_oe3:G_e3box`다. 허용 오차를 두지 않는다. 본 실패(실패 구간 · 멈춤 · 늘어난 접촉)는 값을 모르는 구간이 있어도 "미달"로 낸다. 둘째 칸은 장면이 `e3_box`인 칸만 세고, controller마다 10판보다 많은 구간이 있으면 판정하지 않는다.
 - 기록만 하고 판정에 쓰지 않는 것: 지나침 비율, 넘길 때 \|odom w\|(분포, 0.4 이상 · 미만별 지나침), 제자리 회전 s/구간, RPP 대비 차이, 넘긴 뒤 머뭇거림 s/구간, 예측 오차, PC `compute_ms`, DelayCompShim 요약 줄(정의는 설계 문서 6 · 10절).
-- 칸이 유효한 조건: bag의 odom 간격이 0.03~0.04 s이고(5.2.2와 같다), `G`의 요약 줄에서 `predicted`가 `calls`의 90 % 이상이며 `unknown_cmd`가 `calls`의 5 % 이하다(정의는 설계 문서 6절. `unknown_cmd`가 크면 명령 토픽이 물리지 않아 예측이 속도 유지로만 돈 것이다). 아니면 그 칸은 설정이 먹지 않은 것이므로 결과로 쓰지 않고 고친 뒤 처음부터 다시 돈다.
+- 칸이 유효한 조건: bag의 odom 간격이 0.03~0.04 s이고(5.2.2와 같다), `G`의 요약 줄에서 `predicted`가 `calls`의 90 % 이상이며 `unknown_cmd`가 `calls`의 5 % 이하다(정의는 설계 문서 6절. `unknown_cmd`가 크면 명령 토픽이 물리지 않아 예측이 속도 유지로만 돈 것이다). 아니면 그 칸은 설정이 먹지 않은 것이므로 결과로 쓰지 않고 고친 뒤 처음부터 다시 돈다. 재는 도구는 `results/2026-12-03/mppi_0b6/sim/g_valid.py`다(odom 간격은 머리 시각 간격의 가운데값. 요약 줄이 로그에 없으면 "모름"이고 유효로 치지 않는다).
 - 실시간 비 0.9 미만 판은 버리고 보충 칸(`<칸>_r1`)에서 모자란 판만큼 붙인다(5.1과 같다).
 - d · τ를 ±20 % 흔든 민감도 칸은 `G`가 3.2절을 통과한 뒤에 따로 적고 돈다. 이번 칸에는 넣지 않는다.
 - 이 칸의 통과는 "실물용 합격"이 아니다. 통과한 설정은 3.2절 끝대로 앞 문서 6절의 P · 최종 칸을 거친다.
