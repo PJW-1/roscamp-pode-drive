@@ -206,3 +206,12 @@ def test_bad_bag_and_ctl_are_refused():
         run, _ = _dry(**extra)
         assert run.returncode == 2, extra
 
+
+def test_cpu_log_takes_all_and_split_only_when_the_robot_has_them():
+    # 로봇의 cpu_log.py가 옛 판이면(배포 전) 옛 방식으로 켠다. 미리 돌리기는 새 옵션을 보여 준다
+    src = SCRIPT.read_text()
+    assert "cpu_log.py --help 2>&1 | grep -q -- --all" in src
+    _, lines = _dry()
+    line = lines[_at(lines, "cpu_log.py --out")]
+    assert "--interval 1 --all --split --match component_container" in line
+

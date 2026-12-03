@@ -126,8 +126,14 @@ started=1
 if [ "$BAG" = 1 ]; then
   rs "BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
 fi
-rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 \
-    --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
+# 모든 프로세스 · CPU 종류별 열은 로봇의 cpu_log.py가 새 판일 때만 켠다
+cpu_flags="--all --split"
+if ! dry; then
+  cpu_flags=$(rs 'python3 cpu_log.py --help 2>&1 | grep -q -- --all && echo "--all --split"; true') \
+    || die "로봇의 cpu_log.py를 확인하지 못했다"
+  [ -n "$cpu_flags" ] || say "로봇의 cpu_log.py가 옛 판이라 --all --split 없이 켠다"
+fi
+rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 $cpu_flags --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
 rs "rm -f logs/top_$TAG.pid; setsid top -b -d 1 -w 512 > logs/top_$TAG.txt 2>&1 < /dev/null &
     echo \$! > logs/top_$TAG.pid" || die "top 기록을 켜지 못했다"

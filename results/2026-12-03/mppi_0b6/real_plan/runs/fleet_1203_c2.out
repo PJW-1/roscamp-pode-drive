@@ -1,0 +1,38 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-20-18-47-393115-ane-GP75-Leopard-10SEK-1753137
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [1753278]
+[INFO] [fake_workcell_node-2]: process started with pid [1753279]
+[INFO] [fake_arm_node-3]: process started with pid [1753280]
+[INFO] [fake_central_node-4]: process started with pid [1753281]
+[INFO] [real_dock_wait_node-5]: process started with pid [1753282]
+[real_dock_wait_node-5] [WARN] [1796296729.136865239] [real_dock_wait]: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796296748.818393850] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796296748.820505010] [fleet_manager]: ORDER_SENT pode2-1: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796296749.976047535] [fleet_manager]: SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-1
+[fleet_manager_node-1] [INFO] [1796296762.487297642] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796296762.491378259] [fleet_manager]: ORDER_UPDATED pode2-1 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796296764.490976396] [fleet_manager]: SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796296764.491452071] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796296764.493259336] [fleet_manager]: ORDER_UPDATED pode2-1 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796296768.378984647] [fleet_manager]: SEGMENT_DONE pode2-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796296771.483672825] [fleet_manager]: SEGMENT_DONE pode2-1 seq 4 (follow_path) to W
+[real_dock_wait_node-5] [INFO] [1796296774.520720113] [real_dock_wait]: pode2: dock WORK ok (1.9, -3.3) cm
+[fleet_manager_node-1] [INFO] [1796296774.575735947] [fleet_manager]: DOCKED at WORK: x 1.9 cm, y -3.3 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796296774.577594170] [fleet_manager]: ORDER_BOUND R-001
+[fleet_manager_node-1] [INFO] [1796296779.684409753] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796296779.689321855] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796296779.694746547] [fleet_manager]: ORDER_SENT pode2-6: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796296791.075671511] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796296791.076858394] [fleet_manager]: ORDER_UPDATED pode2-6 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796296793.376820440] [fleet_manager]: SEGMENT_DONE pode2-6 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796296796.374846532] [fleet_manager]: SEGMENT_DONE pode2-6 seq 2 (follow_path) to O
+[real_dock_wait_node-5] [INFO] [1796296799.408825390] [real_dock_wait]: pode2: dock OUTBOUND ok (4.3, 1.5) cm
+[fleet_manager_node-1] [INFO] [1796296799.474243426] [fleet_manager]: DOCKED at OUTBOUND: x 4.3 cm, y 1.5 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796296807.575736465] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-1
+[fleet_manager_node-1] [INFO] [1796296807.580866288] [fleet_manager]: ORDER_SENT pode2-10: base to P-1
+[fleet_manager_node-1] [INFO] [1796296812.074752021] [fleet_manager]: SEGMENT_DONE pode2-10 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1796296820.077297517] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1796296820.876411128] [fleet_manager]: LOCAL_YIELD ends MOVING after 1 s
+[fleet_manager_node-1] [INFO] [1796296820.974429098] [fleet_manager]: SEGMENT_DONE pode2-10 seq 2 (nav_goal) to E-1
+[fleet_manager_node-1] [INFO] [1796296824.377784321] [fleet_manager]: SEGMENT_DONE pode2-10 seq 3 (retreat) to P-1
+[fleet_manager_node-1] [INFO] [1796296824.379617884] [fleet_manager]: RETREAT_DONE stands at P-1
