@@ -34,3 +34,14 @@ def test_a_track_that_never_stops_gives_a_short_window():
     s = [(k * 0.1, 0.01 * k, 0.0) for k in range(100)]
     i, j = sw.longest_still(s)
     assert s[j][0] - s[i][0] < 0.6
+
+
+def test_describe_reports_goal_distance_while_still_and_at_the_end():
+    truth = [(t, t + 100.0, x, y) for t, x, y in _track()]
+    d = sw.describe(truth, [], 0.0, 16.0, goal=(0.75, 0.0))
+    assert abs(d["still_to_goal_m"] - 0.25) < 0.06 and abs(d["end_to_goal_m"] - 0.05) < 0.011
+    assert "still_to_goal_m" not in sw.describe(truth, [], 0.0, 16.0)
+
+
+def test_goal_arguments_are_parsed_per_leg():
+    assert sw.goals(["to_e3=0.64,0.24", "to_oout=0.18,0.62"]) == {"to_e3": (0.64, 0.24), "to_oout": (0.18, 0.62)}
