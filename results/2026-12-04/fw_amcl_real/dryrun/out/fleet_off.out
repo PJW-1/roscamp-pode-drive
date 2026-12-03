@@ -1,2 +1,1 @@
-fatal: not a git repository: /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/C:/Users/pjw/ros2camp/pode-drive/.git/worktrees/n4-fw-amcl
-23:37:20 == 1204_dry_off1 관제 시작 (commit , params /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml)
+23:52:00 == 1204_dry_off1 관제 시작 (commit 5a5c82f3, params /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml)

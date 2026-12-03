@@ -1,10 +1,10 @@
-23:37:17 == 1204_dry_off1 올림: pode2 CLEANER=1 AMCL=0 (키트 fakecommit)
-23:37:17 throttle 시작: throttled=0x0 temp=50.1'C 
-23:37:17 시계 차 robot-pc +0.005 s (왕복 절반 0.008 s)
-23:37:17 cpu 기록 시작 robot 1796308637.453924314
+23:51:57 == 1204_dry_off1 올림: pode2 CLEANER=1 AMCL=0 (로봇 소스 = PC HEAD 5a5c82f3, 목록 md5 8669ebc57f0c353fa5dd31f905f359da)
+23:51:57 throttle 시작: throttled=0x0 temp=50.1'C 
+23:51:57 시계 차 robot-pc +0.001 s (왕복 절반 0.003 s)
+23:51:57 cpu 기록 시작 robot 1796309517.440190512
 started (speed 0.12 m/s, group 4242), log /fake/logs/launch_120000.log
-23:37:19 launch 기록 launch_120000.log
-23:37:19 Nav2가 뜨기를 기다린다(최대 180 s)
-23:37:19 amcl transform_tolerance 1.0, update_min_d 0.15, controller_plugins ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowWall']
-23:37:19 배터리: 90.0
-23:37:19 == 올림 끝. 주행 전이다
+23:51:59 launch 기록 launch_120000.log
+23:51:59 Nav2가 뜨기를 기다린다(최대 180 s)
+23:51:59 amcl transform_tolerance 1.0, update_min_d 0.15, controller_plugins ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowWall']
+23:51:59 배터리: 90.0
+23:51:59 == 올림 끝. 주행 전이다

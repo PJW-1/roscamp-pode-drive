@@ -132,7 +132,7 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1204_fw_off1 of
 - 켬 판은 `AMCL=1`, 판정은 마지막에 `summarize.py judge`.
 - 판마다 사용자에게 접촉 여부를 묻고 `runs/run_<TAG>.log`에 한 줄 적은 뒤, 그 수를 `summarize.py run --contact`에 넣는다.
 - 로봇 bag 토픽(`bag_record.sh`, `CLEANER=1`): `scan`, `odom`, `cmd_vel`, `amcl_pose`, `particle_cloud`, `plan`, `plan_kept`, `tf`, `tf_static`, `state`, `FollowWall/state`(모두 `/pode2/` 아래).
-- 가짜 실행: `bash results/2026-12-04/fw_amcl_real/dryrun/fake_run.sh <PC 작업공간 install/setup.bash>`. 로봇 없이 ssh · scp · ros2 · ss(board.sh는 python3도)를 대역으로 바꿔 보낸 명령을 `dryrun/out/calls.log`에 찍는다. 12-03 밤 결과: 끔 · 켬 올림, 관제, 내림은 끝까지 갔고(종료 0), 로봇 AMCL 값이 후보와 다른 경우와 `AMCL=2`는 멈췄다(종료 1). 대역은 정해진 답만 내므로 로봇 쪽 실제 동작(Nav2가 뜨는지, 파라미터가 실제로 0.3인지)은 확인하지 않는다.
+- 가짜 실행: `bash results/2026-12-04/fw_amcl_real/dryrun/fake_run.sh <PC 작업공간 install/setup.bash>`. 로봇 없이 ssh · scp · ros2 · ss(board.sh는 python3도)를 대역으로 바꿔 보낸 명령을 `dryrun/out/calls.log`에 찍는다. 12-03 밤 결과: 끔 · 켬 올림, 관제, 내림은 끝까지 갔고(종료 0), 로봇 AMCL 값이 후보와 다른 경우, `AMCL=2`, 로봇 소스 목록이 HEAD와 다른 경우는 멈췄다(종료 1). 가짜 실행은 git이 읽히는 받은 사본(`5a5c82f3`)에서 돌았다. 소스 목록 비교는 HEAD를 풀어 만든 가짜 로봇 폴더(키트 폴더에 `params`, 패키지에 `__pycache__`를 더함)에 원격 명령 글을 그대로 돌려 PC 값과 같음을, 파일 하나를 바꾸면 달라짐을 따로 확인했다. 대역은 정해진 답만 내므로 로봇 쪽 실제 동작(Nav2가 뜨는지, 파라미터가 실제로 0.3인지)은 확인하지 않는다.
 
 ## 7. 사용자가 정할 것
 

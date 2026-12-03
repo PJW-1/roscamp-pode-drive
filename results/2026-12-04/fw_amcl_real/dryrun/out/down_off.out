@@ -1,6 +1,6 @@
-23:37:20 == 내리는 중
-23:37:20 시계 차 robot-pc +0.006 s (왕복 절반 0.008 s)
-23:37:20 throttle 끝: throttled=0x0 temp=50.1'C 
-23:37:20 남은 프로세스: 
-23:37:20 가져온 곳: /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot (launch_120000.log)
-23:37:20 외삽 경고: 1줄, 주기 놓침: 0줄
+23:52:00 == 내리는 중
+23:52:00 시계 차 robot-pc +0.001 s (왕복 절반 0.002 s)
+23:52:00 throttle 끝: throttled=0x0 temp=50.1'C 
+23:52:00 남은 프로세스: 
+23:52:00 가져온 곳: /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot (launch_120000.log)
+23:52:00 외삽 경고: 1줄, 주기 놓침: 0줄

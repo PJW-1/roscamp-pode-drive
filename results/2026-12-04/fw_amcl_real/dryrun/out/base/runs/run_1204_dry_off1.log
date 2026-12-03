@@ -1,17 +1,17 @@
-23:37:17 == 1204_dry_off1 올림: pode2 CLEANER=1 AMCL=0 (키트 fakecommit)
-23:37:17 throttle 시작: throttled=0x0 temp=50.1'C 
-23:37:17 시계 차 robot-pc +0.005 s (왕복 절반 0.008 s)
-23:37:17 cpu 기록 시작 robot 1796308637.453924314
+23:51:57 == 1204_dry_off1 올림: pode2 CLEANER=1 AMCL=0 (로봇 소스 = PC HEAD 5a5c82f3, 목록 md5 8669ebc57f0c353fa5dd31f905f359da)
+23:51:57 throttle 시작: throttled=0x0 temp=50.1'C 
+23:51:57 시계 차 robot-pc +0.001 s (왕복 절반 0.003 s)
+23:51:57 cpu 기록 시작 robot 1796309517.440190512
 started (speed 0.12 m/s, group 4242), log /fake/logs/launch_120000.log
-23:37:19 launch 기록 launch_120000.log
-23:37:19 Nav2가 뜨기를 기다린다(최대 180 s)
-23:37:19 amcl transform_tolerance 1.0, update_min_d 0.15, controller_plugins ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowWall']
-23:37:19 배터리: 90.0
-23:37:19 == 올림 끝. 주행 전이다
-23:37:20 == 1204_dry_off1 관제 시작 (commit , params /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml)
-23:37:20 == 내리는 중
-23:37:20 시계 차 robot-pc +0.006 s (왕복 절반 0.008 s)
-23:37:20 throttle 끝: throttled=0x0 temp=50.1'C 
-23:37:20 남은 프로세스: 
-23:37:20 가져온 곳: /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot (launch_120000.log)
-23:37:20 외삽 경고: 1줄, 주기 놓침: 0줄
+23:51:59 launch 기록 launch_120000.log
+23:51:59 Nav2가 뜨기를 기다린다(최대 180 s)
+23:51:59 amcl transform_tolerance 1.0, update_min_d 0.15, controller_plugins ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowWall']
+23:51:59 배터리: 90.0
+23:51:59 == 올림 끝. 주행 전이다
+23:52:00 == 1204_dry_off1 관제 시작 (commit 5a5c82f3, params /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml)
+23:52:00 == 내리는 중
+23:52:00 시계 차 robot-pc +0.001 s (왕복 절반 0.002 s)
+23:52:00 throttle 끝: throttled=0x0 temp=50.1'C 
+23:52:00 남은 프로세스: 
+23:52:00 가져온 곳: /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot (launch_120000.log)
+23:52:00 외삽 경고: 1줄, 주기 놓침: 0줄

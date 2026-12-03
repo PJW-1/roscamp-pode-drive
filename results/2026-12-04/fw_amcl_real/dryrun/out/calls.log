@@ -1,10 +1,11 @@
+PC HEAD 목록 md5 8669ebc57f0c353fa5dd31f905f359da
 ==== up_off
 ssh cd ~/nav2fleet_real || exit 1; true
 ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
 ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_off1 ]
-ssh cd ~/nav2fleet_real || exit 1; grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh
+ssh cd ~/nav2fleet_real || exit 1; PKGS='interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim pode/pode_follow_wall' KIT_FILES='.gitignore README.md amcl_replay/README.md amcl_replay/amcl_replay.py amcl_replay/replay.launch.py amcl_replay/run_2026-11-24.sh amcl_replay/run_2026-11-26.sh amcl_replay/run_one.sh amcl_replay/truth_2026-11-24.json amcl_replay/truth_2026-11-26.json bag_record.sh bringup_only.launch.py cmd_step_probe.py cmd_watchdog.py compute_bench.sh cpu_log.py deploy.sh discovery_server.sh env.sh gz_probe.launch.py gz_step_probe.sh make_params.py maps/arena_real_slam.pgm maps/arena_real_slam.yaml maps/arena_v7.pgm maps/arena_v7.yaml maps/arena_v7_a.pgm maps/arena_v7_a.yaml maps/arena_v7_a1.pgm maps/arena_v7_a1.yaml maps/arena_v7_fine.pgm maps/arena_v7_fine.yaml maps/arena_v7_keepout.pgm maps/arena_v7_keepout.yaml net.sh path_overlay.py pc_env.sh real_pode.launch.py rviz_config.py rviz_pc.sh scan_info.py start.sh step_report.py stop.sh' bash -c 'LC_ALL=C; export LC_ALL; { (cd "$1" && find $PKGS -type f -not -path "*/__pycache__/*" -print0 | sort -z | xargs -0 md5sum)
+  (cd "$2" && md5sum $KIT_FILES); } | md5sum | cut -d" " -f1' _ ~/nav2fleet_ws/src ~/nav2fleet_real
 ssh cd ~/nav2fleet_real || exit 1; source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null
-ssh cd ~/nav2fleet_real || exit 1; cat ~/nav2fleet_ws/src/SOURCE_COMMIT
 ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
 ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
 ssh cd ~/nav2fleet_real || exit 1; rm -f logs/cpu_1204_dry_off1.pid
@@ -25,7 +26,7 @@ exit 0
 ros2 topic info /central/orders
 ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable --field run_mode /central/orders fleet_interfaces/msg/OrderBoard
 ros2 topic info /central/orders
-ros2 launch iponic_bringup pc.launch.py use_fake:=false robots:=pode2 cleaners:=pode2 map_file:=v7 params_file:=/mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml record:=/mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_1204_dry_off1.jsonl
+ros2 launch iponic_bringup pc.launch.py use_fake:=false robots:=pode2 cleaners:=pode2 map_file:=v7 params_file:=/home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml record:=/home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_1204_dry_off1.jsonl
 exit 0
 ==== down_off
 ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
@@ -40,19 +41,19 @@ ssh cd ~/nav2fleet_real || exit 1; ./bag_record.sh stop
 ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
 ssh cd ~/nav2fleet_real || exit 1; pgrep -af "real_pode.launch|component_container|pode_fsm|ros2 bag" | grep -v pgrep | wc -l
 ssh cd ~/nav2fleet_real || exit 1; ls -t logs/launch_*.log | head -1
-scp -q -r pinky@192.168.0.201:nav2fleet_real/bags/1204_dry_off1 /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/
-scp -q pinky@192.168.0.201:nav2fleet_real/logs/cpu_1204_dry_off1.csv /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
-scp -q pinky@192.168.0.201:nav2fleet_real/logs/cpu_1204_dry_off1.log /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
-scp -q pinky@192.168.0.201:nav2fleet_real/logs/bag_1204_dry_off1.log /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
-scp -q pinky@192.168.0.201:nav2fleet_real/logs/launch_120000.log /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q -r pinky@192.168.0.201:nav2fleet_real/bags/1204_dry_off1 /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/cpu_1204_dry_off1.csv /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/cpu_1204_dry_off1.log /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/bag_1204_dry_off1.log /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/launch_120000.log /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
 exit 0
 ==== up_on
 ssh cd ~/nav2fleet_real || exit 1; true
 ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
 ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_on1 ]
-ssh cd ~/nav2fleet_real || exit 1; grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh
+ssh cd ~/nav2fleet_real || exit 1; PKGS='interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim pode/pode_follow_wall' KIT_FILES='.gitignore README.md amcl_replay/README.md amcl_replay/amcl_replay.py amcl_replay/replay.launch.py amcl_replay/run_2026-11-24.sh amcl_replay/run_2026-11-26.sh amcl_replay/run_one.sh amcl_replay/truth_2026-11-24.json amcl_replay/truth_2026-11-26.json bag_record.sh bringup_only.launch.py cmd_step_probe.py cmd_watchdog.py compute_bench.sh cpu_log.py deploy.sh discovery_server.sh env.sh gz_probe.launch.py gz_step_probe.sh make_params.py maps/arena_real_slam.pgm maps/arena_real_slam.yaml maps/arena_v7.pgm maps/arena_v7.yaml maps/arena_v7_a.pgm maps/arena_v7_a.yaml maps/arena_v7_a1.pgm maps/arena_v7_a1.yaml maps/arena_v7_fine.pgm maps/arena_v7_fine.yaml maps/arena_v7_keepout.pgm maps/arena_v7_keepout.yaml net.sh path_overlay.py pc_env.sh real_pode.launch.py rviz_config.py rviz_pc.sh scan_info.py start.sh step_report.py stop.sh' bash -c 'LC_ALL=C; export LC_ALL; { (cd "$1" && find $PKGS -type f -not -path "*/__pycache__/*" -print0 | sort -z | xargs -0 md5sum)
+  (cd "$2" && md5sum $KIT_FILES); } | md5sum | cut -d" " -f1' _ ~/nav2fleet_ws/src ~/nav2fleet_real
 ssh cd ~/nav2fleet_real || exit 1; source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null
-ssh cd ~/nav2fleet_real || exit 1; cat ~/nav2fleet_ws/src/SOURCE_COMMIT
 ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
 ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
 ssh cd ~/nav2fleet_real || exit 1; rm -f logs/cpu_1204_dry_on1.pid
@@ -73,9 +74,9 @@ exit 0
 ssh cd ~/nav2fleet_real || exit 1; true
 ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
 ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_bad ]
-ssh cd ~/nav2fleet_real || exit 1; grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh
+ssh cd ~/nav2fleet_real || exit 1; PKGS='interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim pode/pode_follow_wall' KIT_FILES='.gitignore README.md amcl_replay/README.md amcl_replay/amcl_replay.py amcl_replay/replay.launch.py amcl_replay/run_2026-11-24.sh amcl_replay/run_2026-11-26.sh amcl_replay/run_one.sh amcl_replay/truth_2026-11-24.json amcl_replay/truth_2026-11-26.json bag_record.sh bringup_only.launch.py cmd_step_probe.py cmd_watchdog.py compute_bench.sh cpu_log.py deploy.sh discovery_server.sh env.sh gz_probe.launch.py gz_step_probe.sh make_params.py maps/arena_real_slam.pgm maps/arena_real_slam.yaml maps/arena_v7.pgm maps/arena_v7.yaml maps/arena_v7_a.pgm maps/arena_v7_a.yaml maps/arena_v7_a1.pgm maps/arena_v7_a1.yaml maps/arena_v7_fine.pgm maps/arena_v7_fine.yaml maps/arena_v7_keepout.pgm maps/arena_v7_keepout.yaml net.sh path_overlay.py pc_env.sh real_pode.launch.py rviz_config.py rviz_pc.sh scan_info.py start.sh step_report.py stop.sh' bash -c 'LC_ALL=C; export LC_ALL; { (cd "$1" && find $PKGS -type f -not -path "*/__pycache__/*" -print0 | sort -z | xargs -0 md5sum)
+  (cd "$2" && md5sum $KIT_FILES); } | md5sum | cut -d" " -f1' _ ~/nav2fleet_ws/src ~/nav2fleet_real
 ssh cd ~/nav2fleet_real || exit 1; source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null
-ssh cd ~/nav2fleet_real || exit 1; cat ~/nav2fleet_ws/src/SOURCE_COMMIT
 ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
 ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
 ssh cd ~/nav2fleet_real || exit 1; rm -f logs/cpu_1204_dry_bad.pid
@@ -93,6 +94,13 @@ ros2 param get /pode2/controller_server controller_plugins
 exit 1
 ==== up_bad_amcl
 exit 1
+==== up_old_kit
+ssh cd ~/nav2fleet_real || exit 1; true
+ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_old ]
+ssh cd ~/nav2fleet_real || exit 1; PKGS='interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim pode/pode_follow_wall' KIT_FILES='.gitignore README.md amcl_replay/README.md amcl_replay/amcl_replay.py amcl_replay/replay.launch.py amcl_replay/run_2026-11-24.sh amcl_replay/run_2026-11-26.sh amcl_replay/run_one.sh amcl_replay/truth_2026-11-24.json amcl_replay/truth_2026-11-26.json bag_record.sh bringup_only.launch.py cmd_step_probe.py cmd_watchdog.py compute_bench.sh cpu_log.py deploy.sh discovery_server.sh env.sh gz_probe.launch.py gz_step_probe.sh make_params.py maps/arena_real_slam.pgm maps/arena_real_slam.yaml maps/arena_v7.pgm maps/arena_v7.yaml maps/arena_v7_a.pgm maps/arena_v7_a.yaml maps/arena_v7_a1.pgm maps/arena_v7_a1.yaml maps/arena_v7_fine.pgm maps/arena_v7_fine.yaml maps/arena_v7_keepout.pgm maps/arena_v7_keepout.yaml net.sh path_overlay.py pc_env.sh real_pode.launch.py rviz_config.py rviz_pc.sh scan_info.py start.sh step_report.py stop.sh' bash -c 'LC_ALL=C; export LC_ALL; { (cd "$1" && find $PKGS -type f -not -path "*/__pycache__/*" -print0 | sort -z | xargs -0 md5sum)
+  (cd "$2" && md5sum $KIT_FILES); } | md5sum | cut -d" " -f1' _ ~/nav2fleet_ws/src ~/nav2fleet_real
+exit 1
 ==== board
-python3 /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-03/cleaner_solo/scripts/board.py /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/board.log
+python3 /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-03/cleaner_solo/scripts/board.py /home/pjw/gg_build/n4_fwamcl/clone3/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/board.log
 exit 0
