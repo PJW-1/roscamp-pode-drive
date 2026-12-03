@@ -42,6 +42,13 @@ def test_the_maker_model_has_ball_wheels_wider_than_the_footprint():
         assert JOINT_Y + y + float(ball.get("radius")) == pytest.approx(0.07655)
 
 
+def test_the_drive_plugin_publishes_odom_at_30_hz_under_the_name_gazebo_reads():
+    root = ET.fromstring(_urdf())
+    drive = next(p for p in root.iter("plugin") if p.get("name") == "gz::sim::systems::DiffDrive")
+    assert [e.text for e in drive.findall("odom_publish_frequency")] == ["30"]
+    assert drive.find("odom_publisher_frequency") is None
+
+
 def test_disc_wheels_touch_the_floor_where_the_drive_counts_and_stay_inside_the_footprint():
     before = _urdf()
     root = ET.fromstring(pode_model.thin_wheels(before))
