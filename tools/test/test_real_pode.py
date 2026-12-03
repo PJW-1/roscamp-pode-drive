@@ -1464,9 +1464,30 @@ def test_start_refuses_bad_cleaner(tmp_path):
                                          ({"CLEANER": "1", "STATIC_WATCH": "1"},
                                           ["static_watch:=true"])])
 def test_start_static_watch(tmp_path, extra, want):
-    run, args = _start_args(tmp_path, extra)
+    run, args = _start_args(tmp_path, {**extra, **_follow_wall_msgs(tmp_path)})
     assert run.returncode == 0, run.stdout + run.stderr
     assert [a for a in args if a.startswith("static_watch:=")] == want
+
+
+def _follow_wall_msgs(tmp_path):
+    """로봇에 깔린 pode_follow_wall 메시지(Python) 대역."""
+    pkg = tmp_path / "fw" / "pode_follow_wall" / "msg"
+    pkg.mkdir(parents=True)
+    (pkg.parent / "__init__.py").write_text("")
+    (pkg / "__init__.py").write_text("class StaticWatch:\n    pass\n")
+    return {"PYTHONPATH": str(tmp_path / "fw")}
+
+
+# 운반 로봇 배포 묶음(deploy.sh)에는 pode_follow_wall이 없다: 켜기 전에 로봇에 있는지 본다
+def test_start_refuses_static_watch_without_pode_follow_wall(tmp_path):
+    run, args = _start_args(tmp_path, {"CLEANER": "1", "STATIC_WATCH": "1"})
+    assert run.returncode == 2 and args is None
+    assert "STATIC_WATCH=1 needs pode_follow_wall" in run.stdout
+
+
+def test_without_static_watch_pode_follow_wall_is_not_needed(tmp_path):
+    run, args = _start_args(tmp_path, {"CLEANER": "1"})
+    assert run.returncode == 0, run.stdout + run.stderr
 
 
 @pytest.mark.parametrize("extra, said", [

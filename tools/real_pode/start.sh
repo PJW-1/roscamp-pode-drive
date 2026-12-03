@@ -10,6 +10,7 @@
 # 가림이 비운 섹터 채우기: RL_POLICY=... RL_SCAN_MASK=... RL_SCAN_MASK_FILL=1 start.sh ...
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # 청소 로봇의 정적 장애물 감지(TT-75)는 기본 꺼짐. 켜려면 CLEANER=1 STATIC_WATCH=1 start.sh ...
+#   (pode_follow_wall 메시지가 로봇에 깔려 있어야. 없으면 띄우지 않고 거절한다)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
@@ -137,6 +138,11 @@ fi
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
 [ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" || exit 1
 source env.sh || exit 1
+# 운반 로봇 배포 묶음(deploy.sh)에는 pode_follow_wall이 없다. pode_fsm이 그 메시지를 가져오므로 먼저 본다
+if [ -n "$watch" ] && ! python3 -c 'from pode_follow_wall.msg import StaticWatch' 2> /dev/null; then
+  echo "STATIC_WATCH=1 needs pode_follow_wall (with its messages) built on this robot; nothing started"
+  exit 2
+fi
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다
