@@ -1,7 +1,6 @@
 # ---- 작업 모드 보내기: DB의 run_state 값을 central에 SetRunMode로 맞춤 (로드맵 #9, 설계 (가-2)) ----
 from __future__ import annotations
 
-import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -13,8 +12,6 @@ from rclpy.node import Node
 
 from service_bridge.core.central_watch import CentralWatch
 from service_bridge.core.run_mode import RunModeSync, read_run_mode
-
-log = logging.getLogger("service_bridge.run_mode_sender")
 
 TICK_SEC = 1.0           # DB를 읽는 주기
 FAST_SEC = 0.1           # 응답 시간 초과 · 다시 보낼 때를 놓치지 않는 주기. DB는 읽지 않는다
@@ -109,9 +106,10 @@ class RunModeSender:
                 reason: str) -> None:
         out = self._sync.on_answer(now, sent, accepted)
         if out == "slow":
-            log.warning("central이 작업 모드에 답하지 않음 5번: 10초마다 다시 보냄")
+            self._node.get_logger().warning("central이 작업 모드에 답하지 않음 5번: 10초마다 다시 보냄")
         elif out == "rejected_first":
-            log.error("central이 작업 모드를 거절: mode=%s reason=%s", sent[1], reason)
+            self._node.get_logger().error(
+                f"central이 작업 모드를 거절: mode={sent[1]} reason={reason}")
 
     def _send(self) -> None:
         if self._future is not None or self._want is None:
@@ -128,7 +126,8 @@ class RunModeSender:
         self._future.add_done_callback(lambda _f: self._guard.trigger())
         if target != self._logged:
             self._logged = target
-            log.info("작업 모드 보냄 boot_id=%s mode=%s", target[0], target[1])
+            self._node.get_logger().info(
+                f"작업 모드 보냄 boot_id={target[0]} mode={target[1]}")
 
     def _notify(self) -> None:
         if self._want is None:
@@ -141,4 +140,4 @@ class RunModeSender:
             try:
                 self._on_run_mode(*state)
             except Exception as e:
-                log.error("on_run_mode 예외: %r", e)
+                self._node.get_logger().error(f"on_run_mode 예외: {e!r}")

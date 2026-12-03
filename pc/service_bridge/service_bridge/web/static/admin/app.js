@@ -133,8 +133,11 @@ function render() {
   $("run-mode-badge").hidden = !gotState || rmBadge === null;
   $("run-mode-badge-text").textContent = rmBadge ? rmBadge.text : "";
   $("run-mode-badge").className = "mode " + (rmBadge ? rmBadge.tone : "warn");
-  $("run-mode-error").hidden = !s.runModeError;
-  $("run-mode-error").textContent = s.runModeError ? `${s.runModeError} 다시 누르세요.` : "";
+  // 계정이 없으면 버튼이 꺼진 까닭을 보임(명령 버튼과 같은 안내). 보내기 오류가 있으면 그것을 먼저
+  const rmNote = s.runModeError ? `${s.runModeError} 다시 누르세요.`
+    : (gotState && accountId === null ? "주소에 ?account=번호를 붙여 주세요" : "");
+  $("run-mode-error").hidden = !rmNote;
+  $("run-mode-error").textContent = rmNote;
 
   const rb = $("robots");
   rb.replaceChildren();

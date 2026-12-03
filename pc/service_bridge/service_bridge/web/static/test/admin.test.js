@@ -269,8 +269,22 @@ test("admin: 202 답이 버튼을 바꿈", () => {
   eq(s.runModeError, "");
 });
 
+test("admin: 202 답이 WS보다 늦어도 WS의 반영 값을 되돌리지 않음", () => {
+  // WS가 먼저 PAUSE(applied=true)를 알린 뒤 202 본문(applied:false)이 도착
+  const s = applyRunModeReply(wsOf("PAUSE", true), 202, { run_mode: "PAUSE", changed: true, applied: false });
+  eq(s.runMode, "PAUSE");
+  eq(s.runModeApplied, true);
+});
+
+test("admin: central LOST여도 작업 모드 버튼은 있음", () => {
+  const s = applyMessage(wsOf("RUN"), { type: "work_state", data: { system_mode: "NORMAL", central: "LOST" } });
+  eq(s.central, "LOST");
+  ok(runModeButton(s) !== null, "LOST에서 버튼 null");
+});
+
 test("admin: 작업 모드 보내기 실패는 사람 말", () => {
-  for (const [st, b] of [[0, null], [503, { code: "BUSY" }], [403, { code: "NOT_ADMIN" }]]) {
+  for (const [st, b] of [[0, null], [503, { code: "BUSY" }], [403, { code: "NOT_ADMIN" }],
+    [400, { code: "INVALID_REQUEST" }], [404, { code: "NOT_FOUND" }], [409, { code: "IDEMPOTENCY_CONFLICT" }]]) {
     const s = applyRunModeReply(wsOf("RUN"), st, b);
     eq(s.runMode, "RUN"); ok(s.runModeError.length > 0, String(st));
   }

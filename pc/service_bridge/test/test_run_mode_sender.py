@@ -1,5 +1,4 @@
 """작업 모드 보내기: DB run_state를 central의 SetRunMode에 맞춤 (로드맵 #9, 도메인 66)."""
-import logging
 import threading
 import time
 import uuid
@@ -114,21 +113,30 @@ def test_lost_sends_nothing(make_env, seeded):
     assert env.requests == []
 
 
+def test_db_change_while_lost_sends_nothing(make_env, seeded, conn):
+    env = make_env()
+    env.publish("b1", 1.5)
+    assert env.requests == ["RUN"]
+    time.sleep(3.5)  # central 상태가 끊겨 3초가 지나면 LOST
+    set_run_mode(conn, "PAUSE", seeded["account_id"], str(uuid.uuid4()))
+    env.sender.wake()
+    assert not env.wait(lambda: len(env.requests) > 1, 2.0)
+    assert env.requests == ["RUN"]
+
+
 def test_callback_values(make_env, seeded):
     env = make_env()
     env.publish("b1", 3.0)
     assert env.calls == [("RUN", False), ("RUN", True)]
 
 
-def test_rejected_answer_keeps_applied_false(make_env, seeded, caplog, log_of):
-    with log_of("service_bridge.run_mode_sender", logging.INFO):
-        env = make_env(answer=(False, "INVALID_REQUEST"))
-        env.publish("b1", 3.0)
+def test_rejected_answer_keeps_applied_false(make_env, seeded):
+    env = make_env(answer=(False, "INVALID_REQUEST"))
+    env.publish("b1", 3.0)
     assert env.requests == ["RUN"]
     assert env.calls == [("RUN", False)]
-    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert len(errors) == 1
-    assert "mode=RUN reason=INVALID_REQUEST" in errors[0].getMessage()
+    # 거절 로그는 ROS 로거로 나가므로 상태와 보낸 횟수로 판단한다
+    assert env.sender._sync.is_applied("b1", "RUN") is False
 
 
 def test_db_read_failure_keeps_last_want(make_env, seeded, monkeypatch):

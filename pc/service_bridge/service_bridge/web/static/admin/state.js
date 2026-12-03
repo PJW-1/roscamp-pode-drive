@@ -163,7 +163,9 @@ const RUN_MODE_ERROR = {
 };
 export function applyRunModeReply(s, status, body) {
   if (status === 202 && body && Object.hasOwn(RUN_MODE_BUTTON, body.run_mode)) {
-    return { ...s, runMode: body.run_mode, runModeApplied: !!body.applied, runModeError: "" };
+    // WS work_state가 먼저 와서 이미 같은 값이면 그 쪽 applied를 지킨다(202 본문의 applied:false로 되돌리지 않음)
+    const applied = s.runMode === body.run_mode ? s.runModeApplied : !!body.applied;
+    return { ...s, runMode: body.run_mode, runModeApplied: applied, runModeError: "" };
   }
   const why = RUN_MODE_ERROR[status] || `보내지 못했습니다. (${(body && body.code) || status})`;
   return { ...s, runModeError: why };
