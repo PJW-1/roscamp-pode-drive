@@ -1,0 +1,2 @@
+2026-12-03T23:44:46+09:00 V0 single N=5 domain 68 fsm_params=none
+2026-12-03T23:45:29+09:00 trial.py exit 0
