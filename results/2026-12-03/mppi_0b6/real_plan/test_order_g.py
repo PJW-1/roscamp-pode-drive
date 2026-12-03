@@ -123,6 +123,18 @@ def test_watch_stops_when_the_robot_stops_answering(tmp_path):
     assert codes == [-2, -2] and rounds == 6
 
 
+def test_watch_stops_on_over_slow_even_when_the_throttle_answer_is_empty(tmp_path):
+    # 쓰로틀 답이 비어도 over_slow 답이 왔으면 그 자리에서 멈춘다
+    codes, said, rounds = _watch(tmp_path, ["", "0x0"], [2, 2], stop=1)
+    assert said == ["멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 2개)"]
+    assert codes == [-2, -2] and rounds == 1
+
+
+def test_old_fleet_pid_file_is_removed_before_the_watch_starts():
+    src = SCRIPT.read_text()
+    assert src.index('rm -f "$runs/.fleet_$TAG.pid"\n  ( timeout 900') < src.index("health_watch &")
+
+
 def test_throttle_is_checked_before_the_second_query():
     watch = _fn(SCRIPT.read_text(), "health_watch")
     assert watch.index("쓰로틀 비트") < watch.index("over_slow=[1-9]")

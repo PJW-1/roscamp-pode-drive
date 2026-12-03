@@ -169,18 +169,18 @@ health_watch() {
     th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
     if [ -n "$th" ] && (( (th & 0xF) != 0 )); then say "멈춤: 지금 쓰로틀 비트가 켜졌다($th)"; stop_run; return; fi
     over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
-    if [ -z "$th" ] || [ -z "$over" ]; then
-      miss=$((miss + 1))
-      if [ $miss -ge 3 ]; then say "멈춤: 감시가 로봇 답을 세 번 잇달아 받지 못했다"; stop_run; return; fi
-      continue
-    fi
-    miss=0
-    if [ "$over" != 0 ] && [ "$over" != "$seen" ]; then
+    if [ -n "$over" ] && [ "$over" != 0 ] && [ "$over" != "$seen" ]; then
       seen=$over
       if [ "$OVER_SLOW_STOP" = 1 ]; then
         say "멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개)"; stop_run; return
       fi
       say "기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개). OVER_SLOW_STOP=0이라 계속 간다"
+    fi
+    if [ -z "$th" ] || [ -z "$over" ]; then
+      miss=$((miss + 1))
+      if [ $miss -ge 3 ]; then say "멈춤: 감시가 로봇 답을 세 번 잇달아 받지 못했다"; stop_run; return; fi
+    else
+      miss=0
     fi
   done
 }
@@ -188,6 +188,7 @@ if dry; then
   echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$G/compute_ms (G가 Nav2 goal을 몰면 온다)"
   echo "[robot] 15 s마다 vcgencmd get_throttled, launch 로그 over_slow"
 else
+  rm -f "$runs/.fleet_$TAG.pid"
   ( timeout 900 ros2 topic echo --once "/$NS/$G/compute_ms" std_msgs/msg/Float32 > "$runs/gwatch_$TAG.txt" 2>&1
     grep -q "data:" "$runs/gwatch_$TAG.txt" && say "G 확인: $G/compute_ms가 왔다(G가 Nav2 goal을 몬다)" ) &
   watch+=($!)
