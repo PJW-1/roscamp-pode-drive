@@ -163,7 +163,7 @@ TRIP_STATUSES = (TRIP_ASSIGNED, TRIP_FILLING, TRIP_TRANSPORTING, TRIP_FILLING_PA
 class ReportTripCmd:
     trip_id: str  # 주문판 Order.order_id 값
     robot: str
-    status: str  # TRIP_STATUSES 중 하나
+    status: str  # TRIP_STATUSES 중 하나 또는 RECEIVED(TRIP_RECEIVED)
     placed: dict[str, int]  # 누적
     missing: dict[str, int]
     reason: str = ""  # 사유 코드, 이번 주에는 비움

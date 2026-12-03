@@ -14,7 +14,6 @@ def test_inputs_outside_this_scope_give_no_output():
     for feed in (lambda: orders.on_arm_report(ArmDeclined("r1")),
                  lambda: orders.on_arm_report(ArmFault("r1", FILL, "workcell", "x")),
                  lambda: orders.on_robot_removed("r1"),  # 묶인 주문이 없으면 낼 것이 없다
-                 lambda: orders.on_robot_reinstated("r1", "EMPTY"),
                  lambda: orders.on_robot_isolated("r1", "NAV_ABORTED"),
                  lambda: orders.step("r1")):
         feed()

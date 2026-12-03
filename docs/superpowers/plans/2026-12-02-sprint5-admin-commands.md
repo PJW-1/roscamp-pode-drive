@@ -814,6 +814,8 @@ git commit -m "docs: 관리 명령 API · 보내기 반영, SB-17 결정, IR-61 
 
 PR-2 뒤에 쌓은 PR-3에 들어가는 문서.
 
+참고: 치움으로 ARM_FAULT 보류가 ROBOT_FAULT 보류로 바뀌어도 브리지는 같은 상태 보고라 사유를 고치지 않음 — 보류 사유 표시(PR-3)에서 다룸.
+
 **Files:**
 - Modify: `docs/설계/설계_검토_사항.md` Q-07 — 남은 것 중 alert 칸(`alert_raised` · `alert_resolved`)을 결정(2026-12-02)으로, `customer_notice` `kind`는 남김. 변경 이력 줄.
 - Modify: `reports/스프린트_5회차/주문-운영-로드맵.md` — 8장 L-02 "#5로 풀림", 변경 이력.
