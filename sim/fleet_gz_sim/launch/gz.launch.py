@@ -60,6 +60,9 @@ ARGS = {
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
                                            " Through, Reverse)도 충돌 검사를 켠다. 마당은 늘 켬"),
+    "cleaner_collision_check": ("false", "시뮬 전용. true면 청소 로봇(cleaners)만 고정 경로 controller 셋의"
+                                        " 충돌 검사를 켠다(FollowWall은 FollowPath 값을 따른다)."
+                                        " 운반 로봇은 fixed_line_collision_check를 따른다"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
                             "(pode_scan_filter). false면 띄우지 않는다(비교용)"),
     "wall_band_m": ("0.05", "스캔 거르개: 벽·진열대에서 이만큼 안의 점을 지운다(m)."
@@ -375,6 +378,9 @@ def _start(context):
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
+    # 청소 로봇만 고정 경로 충돌 검사를 켠다(시뮬 전용 스위치)
+    checked = (set(value("cleaners").split())
+               if flag(value("cleaner_collision_check"), "cleaner_collision_check") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -407,7 +413,8 @@ def _start(context):
                                       nav_composition=composed,
                                       through_controller_id=(launch_parts.THROUGH_CONTROLLER
                                                              if through else ""),
-                                      nav_max_speed=max_speed, fixed_line_check=fixed_check,
+                                      nav_max_speed=max_speed,
+                                      fixed_line_check=fixed_check or robot in checked,
                                       narrow_strips=strips,
                                       wall_band_m=float(value("wall_band_m")),
                                       peer_layer=peers, nav_overrides=nav_overrides,
