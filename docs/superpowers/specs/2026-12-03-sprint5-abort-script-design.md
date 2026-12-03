@@ -158,7 +158,7 @@ fleet이 받음 → 처리됨: 일부 출고(PARTIAL). 운반 건 상태 PARTIAL
 - `_REQUEST[COMMAND] = adapters.report_command_request`. `adapters.py`에 함수 둘을 더한다: `report_command_request`(`CommandReport` → `ReportCommand.Request`, `stamp`는 `to_time`)와 `report_command_accepted`(응답의 `accepted` 읽기).
 - `_report_answered`에 `COMMAND` 갈래: `accepted = bool(response.accepted)`. 지금은 TRIP이 아니면 ORDER로 처리하므로 명시해 갈라야 한다.
 - `report_command(...)`의 `TODO(TT-27)`를 `self._reports.add_command(...)`로 바꾼다. `deque`와 로그 한 줄은 그대로 둔다(기존 시험 `test_node_admin.py`가 씀).
-- 바뀌는 줄은 10줄 안팎이다.
+- 바뀌는 줄은 +45/−5줄이다(두 협의 문서의 줄 표와 같다).
 
 **대역 · 가짜 실행:** contract에서 `report_command`는 `not_in_fake: true`다. 가짜 시나리오는 PR-1의 브리지 대역이 답한다. 대역 없이 가짜 로봇만 띄우면 Hello가 없어 보내지 않고 쌓이기만 한다(지금 `ReportTrip`과 같음).
 
@@ -234,4 +234,4 @@ fleet이 받음 → 처리됨: 일부 출고(PARTIAL). 운반 건 상태 PARTIAL
 - **확인은 스크립트에만 있다.** API를 직접 부르면 확인 없이 보낼 수 있다(4.3). 개발용 도구라 받아들이고 README에 적는다.
 - **fleet 재시작 때 보내지 못한 결과를 잃는다.** 브리지에는 "결과 모름"과 알림이 남는다(2장).
 - **결과 모름 알림은 늦은 끝 결과가 와도 닫히지 않는다.** #5 설계 4.6의 한계 그대로.
-- **팔과 운반 건의 이음은 fleet 상태 발행에 기댄다.** 브리지가 fleet 상태를 못 받는 중이면 팔 칸이 "-"가 되고, 확인은 운반 건 번호 입력으로 바뀐다.
+- **팔과 운반 건의 이음은 fleet 상태 발행에 기댄다.** 브리지가 fleet 상태를 못 받는 중이면 팔 칸이 "-"가 되고, 고른 건을 다시 보여 주는 줄에서 팔 칸이 "-"로 보인다(확인 자체는 그대로 멈춘 단계 + 사유다. 6장 1번).
