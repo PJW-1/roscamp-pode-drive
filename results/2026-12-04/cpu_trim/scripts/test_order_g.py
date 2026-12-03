@@ -84,3 +84,22 @@ def test_bad_values_are_refused_before_anything_runs(opts, msg):
     run = _dry(**opts)
     assert run.returncode == 2 and msg in run.stdout
     assert "[robot]" not in run.stdout
+
+
+# 원본(642a6ac2)의 stop_run() · health_watch() 본문(함수 머리부터 닫는 } 줄까지)의 sha256.
+# 쓰로틀 · over_slow · 감시 실패 세 번에 멈추는 코드가 원본과 한 글자도 다르지 않음을 지킨다
+ORIG_WATCH_SHA256 = "61a8c5bf5a1c0703b8ca83d6a498a7608e709941e1404fc6c8e62e79c92da567"
+
+
+def _block(text, head):
+    lines = text.splitlines(keepends=True)
+    start = next(i for i, x in enumerate(lines) if x.startswith(head))
+    end = next(i for i in range(start, len(lines)) if lines[i].startswith("}"))
+    return "".join(lines[start:end + 1])
+
+
+def test_the_watch_and_stop_code_is_the_original():
+    import hashlib
+    text = (HERE / "order_g.sh").read_text(encoding="utf-8")
+    body = _block(text, "stop_run()") + _block(text, "health_watch()")
+    assert hashlib.sha256(body.encode("utf-8")).hexdigest() == ORIG_WATCH_SHA256

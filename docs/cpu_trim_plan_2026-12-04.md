@@ -57,7 +57,7 @@ TAG=1204_trim_rpp SSH_MUX=1 BAG_LEAN=1 CPU_LOG=0 CTL=RPP ./order_g.sh
 - 대상은 `G`(`FollowPathMPPI_G`)다. 판마다 판정한다.
 - `compute_ms`는 로봇 bag이 있으면 `timing_report.py --bag robot/<TAG> --controller FollowPathMPPI_G --max-p95 25 --max-over-slow 0`(스크립트가 판 끝에 돌린다), 로봇 bag이 없으면 같은 인자로 `--bag runs/pcbag_<TAG>`다.
 - 예측 시간은 launch 로그의 요약 줄(`delay_comp FollowPathMPPI_G: ... predict_us_mean= predict_over_500us=`)로 본다. 요약 줄이 없으면(PAUSE 실패) "모름"이다(12-03과 같다).
-- 주기 놓침은 launch 로그 전체의 "Control loop missed its desired rate" 줄 수다(12-03 README가 C1 · C2를 "판 전체" 수로 적은 것과 같다). 같은 조건의 RPP 판(5번)과 견준다. 1 · 2번에는 같은 조건의 RPP 판이 없어 이 항목은 "견줄 RPP 없음"으로 적는다.
+- 주기 놓침을 무엇으로 셀지는 기존 문서가 주문 판에 대해 정하지 않았다. 구간 판 계획(`docs/mppi_delay_comp_real_plan_2026-12-03.md` 4.1절 3번)은 구간 창 안 경고만 controller별로 세자고 했고 그것도 정할 것으로 남아 있다. 12-03 README는 주문 판 · C1 · C2를 launch 로그 전체 줄 수로 적었다. 두 셈을 모두 적는다: (가) launch 로그 전체의 "Control loop missed its desired rate" 줄 수, (나) `G`(5번은 RPP)가 모는 Nav2 goal 구간 창 안의 줄 수. 판정에 어느 쪽을 쓸지는 판 전에 사용자가 정한다(7절 7번). 비교 대상은 같은 조건의 RPP 판(5번)이다. 1 · 2번에는 같은 조건의 RPP 판이 없어 이 항목은 "견줄 RPP 없음"으로 적는다.
 - 판정 밖 기록: 보드 CPU 평균 · p95와 프로세스별 CPU(`top_avg.py`, 창은 run 로그의 "관제 시작"부터 Ctrl+C 앞까지), 몰림 초 수, 온도 · `throttled`.
 
 ## 4. 멈추는 조건 (원본 그대로)
@@ -76,7 +76,8 @@ TAG=1204_trim_rpp SSH_MUX=1 BAG_LEAN=1 CPU_LOG=0 CTL=RPP ./order_g.sh
   - 기본값이 아닌 옵션이 있으면 시작 줄 뒤에 "CPU 옵션: ..." 한 줄을 남긴다.
 - 확인(가짜 실행, ssh 없음):
   - 원본과 사본을 `DRY=1`로 돌려 경로만 바꿔 견줬다. 옵션 없음 · `RVIZ=0` · `BAG=0` · `CTL=RPP` · `OVER_SLOW_STOP=0`에서 출력이 같다. `SSH_MUX=1` · `WATCH_S=7`은 "CPU 옵션" 한 줄만 더해진다.
-  - 시험 `results/2026-12-04/cpu_trim/scripts/test_order_g.py`(10개): 옵션 없음의 로봇 명령이 원본 목록과 같음, `BAG_LEAN=1`은 bag 시작 줄만, `CPU_LOG=0`은 `cpu_log.py` 줄만 바뀜, 나쁜 값은 아무것도 보내기 전에 거절.
+  - 시험 `results/2026-12-04/cpu_trim/scripts/test_order_g.py`(11개): 옵션 없음의 로봇 명령이 원본 목록과 같음, `BAG_LEAN=1`은 bag 시작 줄만, `CPU_LOG=0`은 `cpu_log.py` 줄만 바뀜, 나쁜 값은 아무것도 보내기 전에 거절, 감시 · 멈춤 코드(`stop_run` · `health_watch`)가 원본과 한 글자도 다르지 않음(sha256).
+  - 원본에서 물려받은 것: `DRY=1`도 끝날 때 PC의 `runs/.fleet_<TAG>.pid`를 지운다. 같은 TAG로 진짜 판이 도는 중에는 미리 보기를 돌리지 않는다.
   - `bag_record.sh`의 `BAG_LEAN`: `tools/test/test_bag_record.py`에 시험 6개를 더했다(옵션 없음 · 0 · 빈 값은 녹화 명령이 그대로, 1은 `scan` · `particle_cloud`만 빠짐, 나쁜 값 거절).
   - 사본 `g_valid.py`와 이 브랜치 `timing_report.py`를 C1 bag에 돌려 README 7절 값(호출 335, p50 11.82 · p95 26.36 · 최대 62.04 ms, 초과 1, 요약 줄 없음)과 같음을 확인했다.
 
@@ -100,3 +101,4 @@ TAG=1204_trim_rpp SSH_MUX=1 BAG_LEAN=1 CPU_LOG=0 CTL=RPP ./order_g.sh
 4. `CPU_LOG=0`으로 스레드별 CPU 기록을 잃어도 되는지(`top`의 프로세스별 기록은 남는다).
 5. 6절의 로봇 쪽 후보를 바꿀지, 바꾼다면 어느 것을 언제.
 6. 5번 RPP 판을 돌지. 돌지 않으면 주기 놓침 항목은 "견줄 RPP 없음"이다.
+7. 주기 놓침 판정에 3절의 (가) 판 전체 수와 (나) 구간 창 안 수 가운데 어느 것을 쓸지.
