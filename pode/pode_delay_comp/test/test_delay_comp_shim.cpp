@@ -329,6 +329,21 @@ TEST_F(ShimTest, UnknownCountedAndResetKeepsHistory)
     std::string::npos) << shim_->summaryLine();
 }
 
+// 명령이 끊겨도 보관 길이를 넘긴 기록은 예측 전에 지운다
+TEST_F(ShimTest, OldHistoryPrunedBeforePredict)
+{
+  const std::string n = kName;
+  make({{n + ".delay_comp_enabled", true}, {n + ".delay_comp_cmd_hold_s", 2.0},
+      {n + ".delay_comp_history_s", 1.0}});
+  ASSERT_TRUE(sendCmd(0.1, 0.0));
+  shim_->fake_now += 1.5;
+  shim_->computeVelocityCommands(pose(shim_->fake_now - 0.02), vel(), nullptr);
+  EXPECT_EQ(shim_->historySize(), 0u);
+  shim_->deactivate();
+  EXPECT_NE(shim_->summaryLine().find("calls=1 predicted=1 unknown_cmd=1 "), std::string::npos)
+    << shim_->summaryLine();
+}
+
 // 10(플러그인): 머리 시각 0 · 미래는 stamp_bad로 센다
 TEST_F(ShimTest, BadStampsCounted)
 {

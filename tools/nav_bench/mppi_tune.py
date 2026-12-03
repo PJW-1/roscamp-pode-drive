@@ -43,7 +43,9 @@ CANDIDATES = {
     # 12-03 0b-6 (가) 지연 보상(docs/mppi_delay_comp_design_2026-12-03.md): TimingShim → DelayCompShim → MPPI
     "G": {"timed_controller": DELAY_COMP, "inner_controller": MPPI_PLUGIN,
           "delay_comp_enabled": True, "delay_comp_delay_s": 0.055, "delay_comp_tau_s": 0.065,
-          "delay_comp_use_stamp_age": True},
+          "delay_comp_use_stamp_age": True,
+          # 시뮬 Nav2 로그 수준이 warn이라 요약 줄이 남게
+          "summary_level": "warn"},
 }
 
 

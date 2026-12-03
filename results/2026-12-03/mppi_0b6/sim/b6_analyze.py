@@ -10,6 +10,8 @@
   있음. e3_box 칸이 없거나 그 칸에 후보가 없으면 ①②만 내고 ③은 "판정 못 함"으로 둔다(③을 채운 것으로 치지 않는다).
 - 3.2절 판정: --judge32 "<oe3 칸>:<e3_box 칸>"의 후보(--cands32)마다 1 두 칸 모두 성공 · 멈춤 0 · 접촉 판이 L1보다 늘지 않음,
   2 oe3 방향마다 성공 구간 시간 차이(후보 − L1)가 2 SE 이하, 3 oe3 칸 재개입 평균이 L1의 절반 이하(5.3절).
+  허용 오차는 없다. 본 실패(구간 모자람 · 실패 · 멈춤 · 늘어난 접촉 · 느림 · 재개입)는 값을 모르는 구간이 있어도 "미달"로 내고,
+  실패가 없는데 값을 모르는 구간 · 10판보다 많은 구간 · 모자란 L1 · 없는 e3_box 칸(장면이 e3_box인 칸만 센다)이 있으면 "판정 못 함"이다.
 - oe3 칸의 L1 줄마다 A4 5.6 재현 규칙(실물 1202_l1 대비)을 함께 낸다(5.2 맞추기).
 """
 import argparse
@@ -50,7 +52,8 @@ def safety(legs, scen, no_rtf=0):
     full = tp.complete(legs, want, NEED_REPS)
     unknown = sum(r["body_min_m"] is None or r.get("mid_reint_cmd_s") is None for r in legs) + no_rtf
     return {"legs": len(legs), "ok": sum(bool(r["ok"]) for r in legs), "complete": full,
-            "contact_reps": tp.contact_reps(legs), "stalled": stalled(legs), "unknown": unknown}
+            "contact_reps": tp.contact_reps(legs), "stalled": stalled(legs), "unknown": unknown,
+            "extra": len(legs) > NEED_REPS * len(want)}
 
 
 def grade_31(Hc, Hl, Sc, Sl, safe):
@@ -77,28 +80,59 @@ def grade_31(Hc, Hl, Sc, Sl, safe):
 
 def grade_32(Sc, Sl, Tc, Tl, safe):
     """3.2절 판정(지연 보상 칸). Tc · Tl = oe3 방향별 성공 구간 시간, safe = [(후보, L1) oe3 칸, e3_box 칸 또는 None].
-    1 성공 · 멈춤 0 · 접촉 판이 L1보다 늘지 않음(두 칸), 2 방향마다 후보 − L1 ≤ 2 SE, 3 재개입 ≤ L1의 절반."""
+    1 성공 · 멈춤 0 · 접촉 판이 L1보다 늘지 않음(두 칸), 2 방향마다 후보 − L1 ≤ 2 SE, 3 재개입 ≤ L1의 절반.
+    허용 오차를 두지 않는다. 본 실패는 값을 모르는 구간이 있어도 "미달"로 낸다."""
     have = [p for p in safe if p is not None]
     out = {"reint": [Sc["reint_mean"], Sl["reint_mean"]]}
-    if any(not b["complete"] for _, b in have):
-        return {**out, "grade": "판정 못 함(L1 구간 모자람)"}
-    if any(c["unknown"] or b["unknown"] for c, b in have):
-        return {**out, "grade": "판정 못 함(값을 모르는 구간 있음)"}
-    time = {d: tp.welch(Tc.get(d, []), Tl[d]) for d in Tl}
-    out["time"] = {d: [v[0], v[1]] for d, v in time.items()}
-    if any(d is None or se is None for d, se in time.values()):
-        return {**out, "grade": "판정 못 함(시간을 견줄 구간 모자람)"}
-    c1 = all(c["complete"] and c["ok"] == c["legs"] and c["stalled"] == 0 and c["contact_reps"] <= b["contact_reps"]
-             for c, b in have)
-    c2 = all(d <= 2 * se + EPS for d, se in time.values())
-    c3 = Sc["reint_mean"] <= 0.5 * Sl["reint_mean"] + EPS
-    failed = [k for k, ok in (("1", c1), ("2", c2), ("3", c3)) if not ok]
+
+    def why(c, b):
+        """이 칸의 값을 믿고 견줄 수 없는 이유(없으면 None)."""
+        if not b["complete"]:
+            return "L1 구간 모자람"
+        if c["unknown"] or b["unknown"]:
+            return "값을 모르는 구간 있음"
+        if c.get("extra") or b.get("extra"):
+            return "구간이 10판보다 많음"
+        return None
+
+    whys = [w for w in (why(c, b) for c, b in have) if w]
+    # 1: 본 실패(구간 모자람 · 실패 · 멈춤)는 그대로 실패. 접촉은 L1 수를 믿을 수 있을 때만 견준다
+    bad1 = any(not c["complete"] or c["ok"] != c["legs"] or c["stalled"] > 0 for c, _ in have) or \
+        any(c["contact_reps"] > b["contact_reps"] for c, b in have if why(_CLEAN, b) is None)
+    c1 = False if bad1 else (None if whys or len(have) < len(safe) else True)
+    # 2 · 3: oe3 칸(첫 칸) 값을 믿을 수 있을 때만
+    c2 = c3 = None
+    if have and safe[0] is not None and why(*safe[0]) is None:
+        time = {d: tp.welch(Tc.get(d, []), Tl[d]) for d in Tl}
+        out["time"] = {d: [v[0], v[1]] for d, v in time.items()}
+        if any(d is not None and se is not None and d > 2 * se for d, se in time.values()):
+            c2 = False
+        elif any(d is None or se is None for d, se in time.values()):
+            whys.append("시간을 견줄 구간 모자람")
+        else:
+            c2 = True
+        c3 = Sc["reint_mean"] <= 0.5 * Sl["reint_mean"]
+    failed = [k for k, ok in (("1", c1), ("2", c2), ("3", c3)) if ok is False]
     out.update(c1=c1, c2=c2, c3=c3, failed=failed)
     if failed:
         return {**out, "grade": "미달"}
+    if whys:
+        return {**out, "grade": f"판정 못 함({whys[0]})"}
     if len(have) < len(safe):
         return {**out, "grade": "판정 못 함(e3_box 칸 없음)"}
     return {**out, "grade": "통과"}
+
+
+_CLEAN = {"unknown": 0, "complete": True}
+
+
+def safe_pairs32(m, cells, box, cand):
+    """3.2절에 쓸 칸별 (후보 안전, L1 안전). 첫 칸은 oe3 장면이어야 하고, 둘째 칸은 e3_box 장면일 때만 센다."""
+    if m.get("scen") != "oe3":
+        raise ValueError("3.2절의 첫 칸은 oe3 장면이어야 한다")
+    b = cells.get(box) if box else None
+    ok = b is not None and b.get("scen") == "e3_box" and cand in b["safe"] and L1 in b["safe"]
+    return [(m["safe"][cand], m["safe"][L1]), (b["safe"][cand], b["safe"][L1]) if ok else None]
 
 
 def safe_pairs(m, cells, box, cand):
@@ -219,7 +253,7 @@ def main(argv=None):
         for cand in a.cands32:
             if cand not in m["S"] or L1 not in m["S"]:
                 continue
-            safe = safe_pairs(m, cells, box, cand)
+            safe = safe_pairs32(m, cells, box, cand)
             v = grade_32(m["S"][cand], m["S"][L1], m["times"][cand], m["times"][L1], safe)
             v["box_cell"] = box if safe[1] is not None else None
             V["3.2"][f"{main_cell}|{short(cand)}"] = v

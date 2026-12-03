@@ -215,6 +215,8 @@ geometry_msgs::msg::TwistStamped DelayCompShim::computeVelocityCommands(
   Prediction r;
   {
     std::lock_guard<std::mutex> lock(hist_mutex_);
+    // 명령이 끊겨도 보관 길이를 넘긴 기록은 쓰지 않는다
+    predictor_.prune(now);
     r = predictor_.predictAt(s0, now, stamp);
   }
   const double us = std::chrono::duration<double, std::micro>(Clock::now() - start).count();

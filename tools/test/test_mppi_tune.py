@@ -102,13 +102,15 @@ def test_0b6_candidates_change_only_the_shim_rotation_speed():
     assert n06 == {**base, "rotate_to_heading_angular_vel": 0.6}
 
 
-def test_delay_comp_candidate_differs_from_l1_only_in_six_keys():
+def test_delay_comp_candidate_differs_from_l1_only_in_seven_keys():
     """G는 TimingShim 안에 DelayCompShim을 끼우고 지연 보상을 켠다(docs/mppi_delay_comp_design_2026-12-03.md 8절 15번)."""
     body = yaml.safe_load(tune.render(["L1", "G"]))["controller_server"]["ros__parameters"]
     base, g = body["FollowPathMPPI_L1"], body["FollowPathMPPI_G"]
     diff = {k for k in base.keys() | g.keys() if base.get(k, object()) != g.get(k, object())}
     assert diff == {"timed_controller", "inner_controller", "delay_comp_enabled", "delay_comp_delay_s",
-                    "delay_comp_tau_s", "delay_comp_use_stamp_age"}
+                    "delay_comp_tau_s", "delay_comp_use_stamp_age", "summary_level"}
+    # 시뮬 Nav2 로그 수준이 warn이라 요약 줄(칸 유효 조건의 근거)을 warn으로 남긴다
+    assert g["summary_level"] == "warn" and base["summary_level"] == "info"
     assert g["primary_controller"] == tune.TIMING_SHIM
     assert g["timed_controller"] == "pode_delay_comp::DelayCompShim"
     assert g["inner_controller"] == tune.MPPI_PLUGIN and "inner_controller" not in base

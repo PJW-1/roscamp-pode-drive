@@ -152,3 +152,54 @@ def test_32_gives_no_verdict_without_the_box_cell_or_with_unknown_values():
 def test_32_a_failed_item_wins_over_a_missing_box_cell():
     v = _g32(Sc=_s(HIGH), safe=[(_safe(), _safe()), None])
     assert v["grade"] == "미달" and v["failed"] == ["3"]
+
+
+def test_32_time_fails_in_either_direction():
+    v = _g32(Tc=_t(shift_e3=5.0))
+    assert v["c2"] is False and v["failed"] == ["2"]
+
+
+def test_32_safety_fails_in_the_oe3_cell_too():
+    for bad in (_safe(ok=19), _safe(stalled=1), _safe(contact=1), _safe(complete=False)):
+        v = _g32(safe=[(bad, _safe()), (_safe(), _safe())])
+        assert v["c1"] is False and v["grade"] == "미달" and "1" in v["failed"]
+
+
+def test_32_a_seen_failure_is_shown_even_when_other_values_are_unknown():
+    v = _g32(safe=[(_safe(stalled=1, unknown=1), _safe()), (_safe(), _safe())])
+    assert v["grade"] == "미달" and v["failed"] == ["1"]
+    v = _g32(Tc={"to_e3": [15.0], "to_oout": T_L1["to_oout"]}, safe=[(_safe(ok=11), _safe()), (_safe(), _safe())])
+    assert v["grade"] == "미달" and v["failed"] == ["1"]
+    # L1의 접촉 수를 믿을 수 없으면 접촉 비교로는 못 채움을 확정하지 않는다
+    v = _g32(safe=[(_safe(contact=1), _safe(unknown=1)), (_safe(), _safe())])
+    assert v["grade"] == "판정 못 함(값을 모르는 구간 있음)" and v["c1"] is None
+
+
+def test_32_has_no_tolerance_on_the_reintervention_bar():
+    over = [x / 2 for x in HIGH[:-1]] + [HIGH[-1] / 2 + 1e-8]
+    v = _g32(Sc=_s(over))
+    assert v["c3"] is False and v["failed"] == ["3"]
+
+
+def test_32_gives_no_verdict_with_more_than_ten_repeats():
+    extra = dict(_safe(), extra=True)
+    assert _g32(safe=[(_safe(), extra), (_safe(), _safe())])["grade"] == "판정 못 함(구간이 10판보다 많음)"
+    assert _g32(safe=[(extra, _safe()), (_safe(), _safe())])["grade"] == "판정 못 함(구간이 10판보다 많음)"
+
+
+def test_safety_marks_more_than_ten_repeats():
+    legs = [{"leg": d, "ok": True, "blocked": 0, "stall_far_s": 0.0, "repeat": r, "body_min_m": 0.05,
+             "mid_reint_cmd_s": 1.0} for d in ("to_e3", "to_oout") for r in range(11)]
+    assert b6.safety(legs, "oe3")["extra"] is True
+    assert b6.safety(legs[:20], "oe3")["extra"] is False
+
+
+def test_32_pairs_take_the_box_cell_only_when_it_is_the_e3_box_scene():
+    m = {"scen": "oe3", "safe": {"C": _safe(), b6.L1: _safe()}}
+    box = {"scen": "e3_box", "safe": {"C": _safe(), b6.L1: _safe()}}
+    assert b6.safe_pairs32(m, {"B": box}, "B", "C")[1] == (_safe(), _safe())
+    assert b6.safe_pairs32(m, {"B": m}, "B", "C")[1] is None      # 같은 oe3 칸을 두 번 주면 없는 것으로
+    assert b6.safe_pairs32(m, {}, "", "C")[1] is None
+    import pytest
+    with pytest.raises(ValueError):
+        b6.safe_pairs32(box, {"B": box}, "B", "C")               # 첫 칸은 oe3여야 한다

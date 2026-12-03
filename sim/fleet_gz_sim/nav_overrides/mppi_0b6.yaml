@@ -385,7 +385,7 @@ controller_server:
       timed_controller: pode_delay_comp::DelayCompShim
       summary_period_s: 10.0
       slow_ms: 50.0
-      summary_level: info
+      summary_level: warn
       inner_controller: nav2_mppi_controller::MPPIController
       delay_comp_enabled: true
       delay_comp_delay_s: 0.055
