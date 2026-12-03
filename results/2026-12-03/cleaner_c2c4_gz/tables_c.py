@@ -11,7 +11,8 @@ HERE = Path(__file__).resolve().parent
 TRY = HERE / "try1"
 NEED = 0.90
 RUNS = 6
-GROUPS = (("b", "후보 없음(b1~b6, 견줄 값)"), ("g", "corner (g1~g6)"), ("h", "front corner (h1~h6)"))
+GROUPS = (("b", "후보 없음(b1~b6, 견줄 값)"), ("g", "corner (g1~g6)"), ("h", "front corner (h1~h6)"),
+          ("a", "amcl (a1~a6)"), ("f", "front (f1~f6)"))
 
 
 def load(path):
@@ -27,7 +28,7 @@ def files(g):
                 "cause": HERE / "cause_b.jsonl", "front": HERE / "none"}
     return {"ana": TRY / f"{g}_analysis.jsonl", "east": TRY / f"{g}_stub_split.jsonl",
             "south": TRY / f"{g}_stub_split_e1s.jsonl", "corr": TRY / f"{g}_fw_corr.jsonl",
-            "cause": TRY / f"{g}_cause.jsonl", "front": TRY / f"{g}_front.jsonl"}
+            "cause": TRY / f"{g}_cause.jsonl", "front": TRY / f"{g}_front.jsonl", "amcl": TRY / f"{g}_amcl.jsonl"}
 
 
 def pct(v):
@@ -60,6 +61,8 @@ def verdict(rows):
 def criteria(g, title):
     f = files(g)
     rows = load(f["ana"])
+    if not rows and g in "hf":
+        return
     front = {r["run"]: r for r in load(f["front"])}
     print(f"## {title}\n")
     print(f"{verdict(rows)}\n")
@@ -72,7 +75,7 @@ def criteria(g, title):
             continue
         gaps = r.get("edge_follow_gap_mm_p0_50_100") or [None] * 3
         fr = front.get(r["run"], {})
-        no_front = "앞 벽 기록 없음" if g == "h" else "—"
+        no_front = "앞 벽 기록 없음" if g in "hf" else "—"
         fr_txt = (f"분석 실패: {fr['error']}" if "error" in fr else no_front) if not fr.get("samples") else (
             f"{pct(fr.get('far_shift_nonzero_frac'))} ({fr.get('far_shift_nonzero')} / {fr.get('far_samples')}) / "
             f"{fr.get('shift_abs_max_mm')} mm")
@@ -114,8 +117,28 @@ def spots(g, title):
         print(f"| {run} | {e[0]} | {e[1]} | {e[2]} | {e[3]} | {num(ts.get('est_along_mm'))} | {len(resets)} "
               f"| {s[0]} | {s[1]} | {s[2]} | {s[3]} |")
     print()
-    if g == "h":
+    if g in "hf":
         print("front를 켠 판에서 분해의 S와 추종 오차는 옆 벽 보정(applied_shift)만 뺀 값이다. 앞 벽 보정으로 옮긴 양은 그 안에 남아 있다.\n")
+
+
+def amcl_table():
+    rows = [(g, r) for g, _ in GROUPS if g != "b" for r in load(files(g)["amcl"])]
+    if not rows:
+        return
+    print("## 따로 적는 값: TF 외삽 경고, AMCL 갱신, PC CPU\n")
+    print("TF 외삽 경고는 launch.log에서 extrapolation이 든 줄 수(모든 로봇 / pode3가 든 줄). AMCL 갱신은 bag의 "
+          "/pode3/amcl_pose 수와 시뮬 시간 평균 간격. CPU는 pode3 nav2 컨테이너(AMCL 포함)의 CPU 시간 / 산 시간이며 "
+          "PC 값이라 Pi 판정에는 쓰지 않는다.\n")
+    print("| 판 | TF 외삽 경고(모두 / pode3) | AMCL 갱신 수 | 평균 간격 | nav2 컨테이너 CPU |")
+    print("|---|---|---|---|---|")
+    for _, r in rows:
+        if "error" in r:
+            print(f"| {r['run']} | 분석 실패: {r['error']} |")
+            continue
+        print(f"| {r['run']} | {r.get('extrapolation_lines')} / {r.get('extrapolation_lines_pode3')} "
+              f"| {r.get('amcl_updates')} | {num(r.get('amcl_period_mean_s'), ' s')} "
+              f"| {num(r.get('nav2_cpu_pct'), ' %')} |")
+    print()
 
 
 if __name__ == "__main__":
@@ -126,6 +149,7 @@ if __name__ == "__main__":
         criteria(g, title)
     for g, title in GROUPS:
         spots(g, title)
+    amcl_table()
     p = TRY / "rtf_runs.txt"
     if p.exists():
         print("## 실시간 비\n\n```")

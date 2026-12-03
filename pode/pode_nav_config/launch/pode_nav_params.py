@@ -100,14 +100,16 @@ def with_follow_wall(data: dict, overlay: dict) -> dict:
 # FollowWall 고쳐 보기 후보(기본 끔, 시뮬 비교용): 이름 -> FollowWall 블록에 덮어쓸 값
 #   front: 앞 벽으로 진행 방향 오차를 재서 모퉁이 앞에서 경로를 옮긴다(플러그인 front_wall)
 #   corner: 품은 RPP의 lookahead 하한을 낮춘다. 굽은 곳에서 줄인 속도만큼 lookahead도 짧아진다
+# 값의 열쇠는 덮어쓸 자리: wall = FollowWall 블록, amcl = 그 로봇의 AMCL
 FOLLOW_WALL_OPTIONS = {
-    "front": {"front_wall": True},
-    "corner": {"rpp": {"min_lookahead_dist": 0.05}},
+    "front": {"wall": {"front_wall": True}},
+    "corner": {"wall": {"rpp": {"min_lookahead_dist": 0.05}}},
+    "amcl": {"amcl": {"transform_tolerance": 0.3, "update_min_d": 0.05}},
 }
 
 
 def with_follow_wall_options(data: dict, names: str) -> dict:
-    """names(띄어 쓴 후보 이름)의 값을 FollowWall 블록에 덮어쓴다. 빈 값이면 그대로다."""
+    """names(띄어 쓴 후보 이름)의 값을 FollowWall 블록이나 AMCL에 덮어쓴다. 빈 값이면 그대로다."""
     wanted = names.split()
     if not wanted:
         return data
@@ -117,8 +119,10 @@ def with_follow_wall_options(data: dict, names: str) -> dict:
         raise ValueError(f"follow_wall_options: unknown {unknown}, known {sorted(FOLLOW_WALL_OPTIONS)}")
     if FOLLOW_WALL not in controllers:
         raise ValueError("follow_wall_options needs follow_wall:=true")
+    places = {"wall": controllers[FOLLOW_WALL], "amcl": data["amcl"]["ros__parameters"]}
     for name in wanted:
-        merge(controllers[FOLLOW_WALL], copy.deepcopy(FOLLOW_WALL_OPTIONS[name]))
+        for place, values in FOLLOW_WALL_OPTIONS[name].items():
+            merge(places[place], copy.deepcopy(values))
     return data
 
 

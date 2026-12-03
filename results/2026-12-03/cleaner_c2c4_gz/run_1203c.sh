@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 12-03: FollowWall 기준 2 "한 번만 고쳐 보기" 판(보고서 11.8.16), headless. b1~b6과 같은 조건에 후보 플래그만 다르다.
-# 사용: run_1203c.sh <이름...>   이름: g1~g6(cleaner_follow_wall_options:=corner) h1~h6(front corner)
+# 사용: run_1203c.sh <이름...>   이름: g1~g6(cleaner_follow_wall_options:=corner) h1~h6(front corner) a1~a6(amcl) f1~f6(front)
 # 집 PC에서는 W(작업 폴더) · B(빌드 폴더) · R(판 폴더) · DOMAIN을 환경 변수로 바꾼다.
 # 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discard_<시각>으로 옮기고 다시 돈다(두 번까지: 잠금을 쥔 시간에 끝을 두려고).
 # 세 번 모두 밑이면 그 이름은 판이 없다고 적고, 끝 코드 3으로 끝난다.
@@ -27,16 +27,18 @@ on_signal() {
 }
 trap on_signal INT TERM
 cd "$HOME" || exit 1
-[ $# -gt 0 ] || { echo "usage: run_1203c.sh <g1..g6|h1..h6>..."; exit 2; }
+[ $# -gt 0 ] || { echo "usage: run_1203c.sh <g1..g6|h1..h6|a1..a6|f1..f6>..."; exit 2; }
 folder() {  # $1 = 짧은 이름 -> 판 폴더 이름
   case $1 in
     g*) echo "$1_corner";;
+    a*) echo "$1_amcl";;
+    f*) echo "$1_front";;
     *)  echo "$1_front_corner";;
   esac
 }
 seen=" "
 for n in "$@"; do
-  [[ $n =~ ^[gh][1-6]$ ]] || { echo "bad name: $n"; exit 2; }
+  [[ $n =~ ^[ghaf][1-6]$ ]] || { echo "bad name: $n"; exit 2; }
   case $seen in *" $n "*) echo "name given twice: $n"; exit 2;; esac
   seen="$seen$n "
   [ ! -e "$R/$(folder "$n")" ] || { echo "run folder exists, not overwriting: $R/$(folder "$n")"; exit 2; }
@@ -103,6 +105,9 @@ one() {  # $1 = 판 이름(폴더), $2 = 후보 플래그(띄어 씀)
     avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
     rss=$(ps -eo rss,args | awk '/gz sim/ && !/awk/ {s+=$1} END {print int(s/1024)}')
     echo "$(( $(date +%s) - t0 )) $avail $rss $(cut -d' ' -f1 /proc/loadavg)" >> "$out/mem.txt"
+    # 이 판(launch의 세션)의 청소 로봇 nav2 컨테이너(AMCL 포함) CPU 시간과 산 시간(s): 마지막 표본만 남긴다
+    ps -s "$lpid" -o cputimes=,etimes=,args= | awk '/nav2_container/ && /\/pode3/ {print $1, $2}' > "$out/nav2_cpu.tmp"
+    [ -s "$out/nav2_cpu.tmp" ] && mv "$out/nav2_cpu.tmp" "$out/nav2_cpu.txt"
     if [ "$avail" -lt 1500 ]; then
       echo "[$1] MEMSTOP MemAvailable ${avail} MB at $(( $(date +%s) - t0 ))s" | tee -a "$out/run_meta.txt"
       touch "$out/MEMSTOP"
@@ -127,6 +132,8 @@ for n in "$@"; do
   name=$(folder "$n")
   case $n in
     g*) options="corner";;
+    a*) options="amcl";;
+    f*) options="front";;
     *)  options="front corner";;
   esac
   kept=0

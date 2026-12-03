@@ -32,7 +32,7 @@ from fleet_gz_sim.arena import WORLD
 TF_REMAPS = [("/tf", "tf"), ("/tf_static", "tf_static")]
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
 # FollowWall 고쳐 보기 후보 이름(pode_nav_params.FOLLOW_WALL_OPTIONS와 같게)
-FOLLOW_WALL_OPTIONS = ("front", "corner")
+FOLLOW_WALL_OPTIONS = ("front", "corner", "amcl")
 
 
 def share(package: str) -> Path:
