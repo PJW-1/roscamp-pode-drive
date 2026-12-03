@@ -141,6 +141,13 @@
 - pode2의 자동 업데이트 타이머는 12-02에 껐다(같은 README). 시작 온도가 70 °C를 넘으면 식힌 뒤 시작한다(12-02 판들의 온도 63.7~80.8 °C).
 - 같은 PC에서 Gazebo 판이 돌면 실물 쪽 PC 명령이 느려질 수 있다. 실물 판 동안 Gazebo는 돌리지 않는다.
 
+## 6.1 PC만 미리 돌리기 (Gazebo, 실물 전에)
+
+- `results/2026-12-03/mppi_0b6/real_plan/scripts/pc_sim_dry.sh`: PC Gazebo 스택(headless, 도메인 65, `pode1`, 출발 P-1)에 `PC_SIM=1 run_g.sh`의 PC 쪽 명령(고르기, compute_ms 지켜보기, goal, PAUSE)을 실제로 보낸다. 로봇 명령(ssh · scp · bag_record · start.sh · stop.sh · vcgencmd)은 출력만 한다. L1 · G · RPP 한 묶음씩(출발 구간 + 6구간), 전체 10분 제한.
+- 시뮬 인자는 `tune_cell.sh` · `run_bench.sh`와 같다: `mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 lidar_noise:=0.003`.
+- controller는 `make_pc_sim_overrides.py`가 `with_mppi_g` 결과에서 뽑은 nav_overrides로 올린다(이름은 실물과 같은 `FollowPathMPPI` · `FollowPathMPPI_G`). 시뮬 launch에 `mppi_g` 인자를 새로 물리면 `fleet_gz_sim`을 다시 빌드해야 하므로, 이미 빌드된 설치(`~/ros2camp/wt/mppi-0b6-run-ws/install`)를 그대로 쓰는 overrides 방식을 골랐다. 시뮬의 `sim_nav_params`로 합친 결과에서 두 블록이 overrides와 같음을 Gazebo 없이 확인했다.
+- PC bag은 벽시계 수신 시각으로 남기고(launch 로그 시각과 같은 시계), 끝나면 `real_legs.py` · `g_valid.py`를 그 bag과 `launch_sim.out`에 돌려 한 줄 결과를 낸다.
+
 ## 7. 사용자가 칠 명령 (순서대로)
 
 PC 저장소 폴더를 `R`이라 한다(이 브랜치를 체크아웃한 곳). `P=$R/results/2026-12-03/mppi_0b6/real_plan`.

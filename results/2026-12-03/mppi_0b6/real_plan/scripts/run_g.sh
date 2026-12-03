@@ -6,12 +6,16 @@
 # controller는 묶음 사이(로봇이 멈춘 동안) /<ns>/controller_selector로 고른다. 스택은 다시 띄우지 않는다.
 # 끝나면(실패 · Ctrl+C 포함) RPP로 되돌리고 Nav2를 PAUSE해 요약 줄을 남긴 뒤 내리고 기록을 가져온다.
 # 다르게: TAG=.. RVIZ=0(RViz 안 띄움) DRY=1(명령만 출력. 로봇 · ROS 없이 순서 확인) run_g.sh
+# PC_SIM=1: 로봇 명령(ssh · scp)은 출력만 하고 PC 명령(고르기 · 지켜보기 · goal · PAUSE)은 실제로 보낸다.
+#   PC의 Gazebo 스택(pc_sim_dry.sh)에 쓴다. NS=pode1 BLOCKS=3 OUT_DIR=<기록 폴더>로 줄인다. RViz는 띄우지 않는다
 set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
 NS=${NS:-pode2}
 TAG=${TAG:-1203_g}
 DRY=${DRY:-0}
+PC_SIM=${PC_SIM:-0}
 RVIZ=${RVIZ:-1}
+BLOCKS=${BLOCKS:-15}
 SPEED=0.12
 LEG_TIMEOUT_S=120  # 12-02 laps.sh와 같다
 here=$(dirname "$(readlink -f "$0")")
@@ -19,6 +23,7 @@ plan=$(dirname "$here")
 REPO=$(cd "$here/../../../../.." && pwd)
 out="$plan/robot"
 runs="$plan/runs"
+[ "$PC_SIM" = 1 ] && { runs=${OUT_DIR:?PC_SIM=1 needs OUT_DIR}; RVIZ=0; }
 log="$runs/run_$TAG.log"
 legs="$runs/legs_$TAG.csv"
 
@@ -33,16 +38,22 @@ AX=0.18; AY=0.62      # O_OUT
 BX=0.64; BY=0.24      # E-3
 
 [[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
+[[ $PC_SIM == 0 || $PC_SIM == 1 ]] || { echo "bad PC_SIM: $PC_SIM"; exit 2; }
+[[ $DRY == 1 && $PC_SIM == 1 ]] && { echo "DRY=1 and PC_SIM=1 do not go together"; exit 2; }
+[[ $BLOCKS =~ ^[0-9]+$ ]] && (( BLOCKS >= 1 && BLOCKS <= ${#ORDER[@]} )) || { echo "bad BLOCKS: $BLOCKS"; exit 2; }
+[[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
+ORDER=("${ORDER[@]:0:$BLOCKS}")
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 dry() { [ "$DRY" = 1 ]; }
+sim() { [ "$PC_SIM" = 1 ]; }
 
 # 미리 돌리기는 파일을 쓰지 않고 화면에만 낸다
 say() { if dry; then echo "$*"; else echo "$(date +%T) $*" | tee -a "$log"; fi; }
 die() { say "멈춤: $*"; exit 1; }
-# 원격 명령. 미리 돌리기는 출력만
+# 원격 명령. 미리 돌리기 · PC_SIM은 출력만
 rs() {
-  if dry; then echo "[robot] $1"; return 0; fi
+  if dry || sim; then echo "[robot] $1"; return 0; fi
   ssh -o BatchMode=yes -o ConnectTimeout=5 "$R" "cd ~/nav2fleet_real || exit 1; $1"
 }
 # PC 명령. 미리 돌리기는 출력만
@@ -58,7 +69,11 @@ quiet() {
 pause() { dry || sleep "$1"; }
 
 # ---- 시작 전 확인 ----
-if ! dry; then
+if sim; then
+  [ ! -e "$legs" ] || die "$legs가 이미 있다. TAG를 바꾼다"
+  mkdir -p "$runs"
+  echo "pc_time,tag,idx,block,controller,leg,goal_x,goal_y,cli_s,status,counted,watch" > "$legs"
+elif ! dry; then
   rs true || die "로봇 $R에 ssh가 안 된다"
   ss -lun | grep -q ':11811 ' || die "PC 디스커버리 서버(11811)가 없다. tools/real_pode/discovery_server.sh 먼저"
   rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && die "로봇에서 launch가 이미 돈다(stop.sh 먼저)"
@@ -69,7 +84,7 @@ if ! dry; then
   echo "pc_time,tag,idx,block,controller,leg,goal_x,goal_y,cli_s,status,counted,watch" > "$legs"
 fi
 say "== $TAG 시작: $NS 속도 $SPEED, 묶음 ${#ORDER[@]}개 x 2구간 (DRY=$DRY)"
-dry || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+dry || sim || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
 say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
 
 # ---- controller 고르기: 구간 사이에만. 남는 메시지(transient_local)를 BT가 다음 goal에서 읽는다 ----
@@ -126,6 +141,7 @@ leg() {  # 묶음 controller 이름 시작x 시작y 끝x 끝y 셈(1/0)
 # ---- 묶음 사이 확인: 지금 쓰로틀 · 50 ms 넘는 MPPI 호출 ----
 health() {
   local th over
+  sim && return 0
   th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
   over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
   dry && return 0
@@ -147,6 +163,11 @@ cleanup() {
   quiet timeout 30 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
     nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
   pause 3
+  if sim; then
+    rs './stop.sh'; rs './bag_record.sh stop'
+    say "PC_SIM: 스택 · bag 정지와 분석은 pc_sim_dry.sh가 한다"
+    return
+  fi
   rs './stop.sh' 2>&1 | { dry && cat || tee -a "$log"; }
   if [ "${PIPESTATUS[0]}" != 0 ]; then
     say "stop.sh가 실패했다. 한 번 더 내린다"; rs './stop.sh' 2>&1 | tee -a "$log"
@@ -198,7 +219,14 @@ fi
 
 # ---- 준비될 때까지: Nav2 active 뒤 IDLE, G 줄, controller 목록, 트리는 RPP 그대로 ----
 say "Nav2가 뜨기를 기다린다(최대 180 s)"
-if dry; then
+if sim; then
+  plugins=$(timeout 15 ros2 param get "/$NS/controller_server" controller_plugins 2>&1)
+  say "controller: $plugins"
+  grep -q "'$L1'" <<<"$plugins" && grep -q "'$G'" <<<"$plugins" || die "controller 목록에 $L1 · $G가 없다"
+  tree=$(timeout 15 ros2 param get "/$NS/bt_navigator" default_nav_to_pose_bt_xml 2>&1)
+  say "트리: $tree"
+  grep -q nav2_tree_mppi <<<"$tree" && die "트리가 MPPI 기본 사본이다"
+elif dry; then
   echo "[pc] ros2 topic echo /$NS/state --once (IDLE까지)"
   echo "[robot] grep 'MPPI G on' 최신 launch 로그"
   echo "[pc] ros2 param get /$NS/controller_server controller_plugins ($L1, $G 포함)"

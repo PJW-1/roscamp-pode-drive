@@ -23,6 +23,7 @@ def _dry(**extra):
 
 def test_script_parses():
     assert subprocess.run(["bash", "-n", str(SCRIPT)]).returncode == 0
+    assert subprocess.run(["bash", "-n", str(HERE / "scripts" / "pc_sim_dry.sh")]).returncode == 0
 
 
 def test_dry_run_touches_nothing_and_exits_zero():
@@ -97,3 +98,73 @@ def test_bad_values_are_refused():
     for extra in ({"DRY": "yes"}, {"RVIZ": "2"}, {"TAG": "a b"}):
         run, _ = _dry(**extra)
         assert run.returncode == 2
+
+
+# ---- PC_SIM=1: PC 명령은 실제로(가짜 ros2), 로봇 명령은 출력만 ----
+FAKE_ROS2 = r"""#!/bin/bash
+echo "ros2 $*" >> "$FAKE/ros2.log"
+case "$1 $2" in
+  "topic pub")
+    for a in "$@"; do case $a in "{data: "*) sel=${a#\{data: }; SELECT ;; esac; done ;;
+  "topic echo")
+    ctl=$(sed -n 's|^/[a-z0-9_]*/\(.*\)/compute_ms$|\1|p' <<<"$4")
+    if [ "$ctl" = "$(cat "$FAKE/sel" 2>/dev/null)" ]; then echo "data: 9.0"; exit 0; fi
+    trap 'exit 130' INT; while true; do sleep 0.05; done ;;
+  "action send_goal") sleep 0.3; echo "Goal finished with status: SUCCEEDED" ;;
+  "param get")
+    case $3 in
+      */controller_server) echo "String values are: ['FollowPath', 'FollowPathGoal', 'FollowPathMPPI', 'FollowPathMPPI_G']" ;;
+      *) echo "String value is: /x/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml" ;;
+    esac ;;
+  "service call") echo "response: ok" ;;
+esac
+exit 0
+"""
+REMEMBER = 'echo "${sel%\\}}" > "$FAKE/sel"'
+
+
+def _pc_sim(tmp_path, remember=REMEMBER, **extra):
+    fake = tmp_path / "bin"
+    fake.mkdir(parents=True)
+    (fake / "ros2").write_text(FAKE_ROS2.replace("SELECT", remember))
+    for tool in ("ssh", "scp", "rsync", "ping"):
+        (fake / tool).write_text(f'#!/bin/bash\necho "{tool} $*" >> "{tmp_path}/net.log"\nexit 0\n')
+    for f in fake.iterdir():
+        f.chmod(0o755)
+    out = tmp_path / "out"
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "FAKE": str(tmp_path),
+           "PC_SIM": "1", "NS": "pode1", "BLOCKS": "3", "TAG": "pcsim", "OUT_DIR": str(out),
+           "ROS_DOMAIN_ID": "67", **extra}
+    run = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=120)
+    return run, out
+
+
+def test_pc_sim_runs_pc_commands_and_never_calls_the_robot(tmp_path):
+    run, out = _pc_sim(tmp_path)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert not (tmp_path / "net.log").exists()  # ssh · scp · rsync · ping 0번
+    calls = (tmp_path / "ros2.log").read_text()
+    assert "192.168.0." not in calls
+    got = [r.split(",") for r in (out / "legs_pcsim.csv").read_text().splitlines()[1:]]
+    assert [g[4] for g in got] == ["FollowPathGoal"] + [c for c in CTLS for _ in (0, 1)]
+    assert all(g[9] == "SUCCEEDED" and g[11] == "ok" for g in got)
+    sel = [ln for ln in calls.splitlines() if "/pode1/controller_selector" in ln]
+    assert len(sel) == 5 and "{data: FollowPathGoal}" in sel[-1]
+    assert sum("manage_nodes" in ln and "{command: 1}" in ln for ln in calls.splitlines()) == 1
+    assert "rviz" not in run.stdout.lower()
+    assert "[robot] MPPI_G=1 ./start.sh pode1" in run.stdout  # 로봇 명령은 출력 줄로만
+
+
+def test_pc_sim_stops_when_the_selected_controller_did_not_run(tmp_path):
+    # 고르기가 먹지 않으면(가짜가 늘 RPP를 기억) L1 구간에서 멈춘다
+    run, _ = _pc_sim(tmp_path, remember='echo FollowPathGoal > "$FAKE/sel"')
+    assert run.returncode == 1
+    assert "missing:FollowPathMPPI" in run.stdout
+    assert not (tmp_path / "net.log").exists()
+
+
+def test_pc_sim_refuses_bad_values(tmp_path):
+    for i, extra in enumerate(({"BLOCKS": "0"}, {"BLOCKS": "16"}, {"NS": "Pode 1"},
+                               {"DRY": "1"}, {"PC_SIM": "2"})):
+        run, _ = _pc_sim(tmp_path / f"c{i}", **extra)
+        assert run.returncode == 2, extra
