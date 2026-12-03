@@ -884,3 +884,58 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- FollowWall 고쳐 보기 후보(기본 끔, 보고서 11.8.16) ----
+def _wall(names):
+    return owners.with_follow_wall_options(_cleaner(), names)["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("names", ["", "  "])
+def test_no_follow_wall_option_changes_nothing(names):
+    assert owners.with_follow_wall_options(_cleaner(), names) == _cleaner()
+
+
+def test_the_front_option_only_turns_the_front_wall_on():
+    before = _wall("")
+    assert _wall("front") == {**before, "FollowWall": {**before["FollowWall"], "front_wall": True}}
+
+
+def test_the_corner_option_only_changes_the_wrapped_rpp_slow_down_and_lookahead():
+    before, after = _wall(""), _wall("corner")
+    rpp = before["FollowWall"]["rpp"]
+    assert set(after["FollowWall"]["rpp"]) == set(rpp)
+    assert {k: v for k, v in after["FollowWall"]["rpp"].items() if rpp[k] != v} == {
+        "min_lookahead_dist": 0.05}
+    after["FollowWall"]["rpp"] = rpp
+    assert after == before
+
+
+def test_both_follow_wall_options_stack_and_leave_the_other_controllers():
+    before, after = _wall(""), _wall("front corner")
+    assert after["FollowWall"]["front_wall"] is True
+    assert after["FollowWall"]["rpp"]["min_lookahead_dist"] == 0.05
+    assert {k: v for k, v in after.items() if k != "FollowWall"} \
+        == {k: v for k, v in before.items() if k != "FollowWall"}
+
+
+def test_the_amcl_option_only_changes_two_values_of_the_cleaner_s_amcl():
+    before, after = _cleaner(), owners.with_follow_wall_options(_cleaner(), "amcl")
+    amcl = before["amcl"]["ros__parameters"]
+    assert (amcl["transform_tolerance"], amcl["update_min_d"]) == (1.0, 0.15)
+    assert {k: v for k, v in after["amcl"]["ros__parameters"].items() if amcl[k] != v} == {
+        "transform_tolerance": 0.3, "update_min_d": 0.05}
+    assert set(after["amcl"]["ros__parameters"]) == set(amcl)
+    after["amcl"]["ros__parameters"] = amcl
+    assert after == before
+
+
+@pytest.mark.parametrize("bad", ["fornt", "front,corner", "true"])
+def test_an_unknown_follow_wall_option_is_refused(bad):
+    with pytest.raises(ValueError, match="follow_wall_options"):
+        owners.with_follow_wall_options(_cleaner(), bad)
+
+
+def test_follow_wall_options_need_the_follow_wall_controller():
+    with pytest.raises(ValueError, match="follow_wall_options"):
+        owners.with_follow_wall_options(copy.deepcopy(PARAMS), "front")

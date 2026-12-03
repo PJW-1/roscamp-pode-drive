@@ -285,6 +285,7 @@ def test_deploy_copies_every_repo_dependency():
     repo = _repo_packages()
     deployed = _deploy_packages()
     assert "pode/pode_plan_keep" in deployed
+    assert "pode/pode_follow_wall" in deployed  # CLEANER=1 start.sh의 FollowWall controller
     for rel in deployed:
         xml = (ROOT / rel / "package.xml").read_text("utf-8")
         for dep in re.findall(r"<(?:exec_depend|depend|build_depend)>([^<]+)<", xml):
@@ -1190,7 +1191,8 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+            "pode/pode_follow_wall")
 
 
 def _fake_repo(tmp_path, extra=()):

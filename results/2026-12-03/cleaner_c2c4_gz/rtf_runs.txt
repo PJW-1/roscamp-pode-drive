@@ -1,0 +1,11 @@
+c1_ref_person_cc try 0 | sim 854.35 wall 891.37 rtf 0.9585 | [c1_ref_person_cc] launch exit 124 after 907s 2026-12-03T13:20:12+09:00
+b1_on try 0 | sim 340.99 wall 345.66 rtf 0.9865 | [b1_on] launch exit 1 after 362s 2026-12-03T13:27:54+09:00
+b2_on try 0 | sim 428.29 wall 433.43 rtf 0.9881 | [b2_on] launch exit 1 after 453s 2026-12-03T13:36:07+09:00
+b3_on try 0 | sim 451.22 wall 453.59 rtf 0.9948 | [b3_on] launch exit 1 after 473s 2026-12-03T13:44:40+09:00
+b4_on try 0 | sim 449.64 wall 449.73 rtf 0.9998 | [b4_on] launch exit 1 after 462s 2026-12-03T13:53:01+09:00
+b5_on try 0 | sim 463.54 wall 464.04 rtf 0.9989 | [b5_on] launch exit 1 after 482s 2026-12-03T14:01:42+09:00
+b6_on try 0 | sim 332.24 wall 332.46 rtf 0.9994 | [b6_on] launch exit 1 after 352s 2026-12-03T14:08:13+09:00
+d1_ref_person_cleaner_cc try 0 | sim 892.91 wall 893.77 rtf 0.9990 | [d1_ref_person_cleaner_cc] launch exit 124 after 914s 2026-12-03T14:24:15+09:00
+d2_ref_person_cleaner_cc try 0 | sim 887.87 wall 893.67 rtf 0.9935 | [d2_ref_person_cleaner_cc] launch exit 124 after 914s 2026-12-03T14:40:26+09:00
+d3_lap_cleaner_cc try 0 | sim 333.76 wall 344.13 rtf 0.9699 | [d3_lap_cleaner_cc] launch exit 1 after 362s 2026-12-03T14:47:10+09:00
+d4_lap_cleaner_cc try 0 | sim 335.02 wall 346.39 rtf 0.9672 | [d4_lap_cleaner_cc] launch exit 1 after 373s 2026-12-03T14:54:02+09:00

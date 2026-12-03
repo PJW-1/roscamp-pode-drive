@@ -307,3 +307,160 @@ def test_stopped_at_the_join_point_needs_no_back_off():
     # 후진하지 않고 다음 다리로 간다
     assert not _retreats(w) and job.leg.kind == EDGE and job.leg.line == 1
 
+
+
+# ---- 가장자리 다리가 벽 쪽(선 위)에서 성공으로 끝나면 끝 재연결 점까지 짧게 앞으로 마친다 ----
+def _short_of_the_corner(w, back_m):
+    """다리 0을 보내고, 가장자리 선 끝 모퉁이 back_m 앞에서 성공으로 끝낸다. pts는 출구 꼬리 앞까지의 다리."""
+    job = _lines_done(w)
+    w.step()
+    cmd = w.moves()[-1]
+    plan = w.t._clean_plan
+    pts = plan.edges[0][:len(plan.edges[0]) - len(plan.exits[0])]
+    a, b = pts[-3], pts[-2]
+    t = 1 - back_m / math.dist(a, b)
+    stop = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+    assert w.t._clean_plan.on_edge(stop)
+    assert math.dist(stop, pts[-1]) <= w.params.arrival_tolerance_m
+    w.pos[CLEANER_NAME] = stop
+    w.report()
+    w.finish(cmd.goal_id)
+    return job, cmd, pts, stop
+
+
+def test_an_edge_leg_that_ends_on_the_wall_side_finishes_forward_to_the_join_point():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    assert 0 not in job.edge_done and job.edge_trail is not None
+    w.step()
+    end = w.moves()[-1]
+    # 가장자리를 거꾸로 되짚지 않고, 남은 계획 경로(모퉁이, 재연결 점)를 따라 앞으로 가는 짧은 다리
+    assert not _retreats(w)
+    assert end.goal_id != cmd.goal_id and end.mode == "follow_path"
+    assert job.leg.kind == EDGE and job.leg.line == 0
+    path = [p[:2] for p in end.path]
+    want = [stop, pts[-2], pts[-1], *w.t._clean_plan.exits[0]]
+    assert len(path) == len(want)
+    assert all(math.dist(p, q) < 1e-9 for p, q in zip(path, want, strict=True))
+    _drive(w, end)
+    assert 0 in job.edge_done and job.edge_trail is None
+    assert len([e for e in w.events("CLEAN_EDGE_LEG_DONE") if e.detail.startswith("edge 0")]) == 1
+    w.step()
+    assert job.leg.kind == EDGE and job.leg.line == 1
+
+
+def test_right_at_the_corner_it_backs_off_along_the_edge_and_counts_the_leg():
+    """모퉁이 1 cm 안이면 둥글린 dip을 쓸 수 없어(쓸기 검사) 지나온 선을 거꾸로 물러난다."""
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.005)
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+    assert w.events("CLEAN_EDGE_BACK")
+    w.pos[CLEANER_NAME] = pts[0]
+    w.report()
+    w.t.on_move_result(CLEANER_NAME, back[-1].goal_id, True, "")
+    w.out += w.t.take_output()
+    assert 0 in job.edge_done and job.edge_trail is None and job.edge_end is None
+
+
+def test_the_back_off_keeps_the_wall_clearance_of_a_move_not_the_edge_line():
+    """물러나기는 쓸지 않는다: 지나온 꼭짓점을 벽에서 원 검사 거리(몸 반지름 + 벽 여유)까지 떼어 따른다.
+    12-01 Gazebo 판에서 후진 RPP가 가장자리 선(벽 틈 3 cm) 위 90도 모퉁이를 돌며 벽 쪽으로 약 3 cm
+    넘어가 남쪽 벽에 닿았다(보고서 11.5.2, 11.7.2)."""
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.005)
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+    plan = w.t._clean_plan
+    path = [p[:2] for p in back[-1].path]
+    assert math.dist(path[0], stop) < 1e-9 and math.dist(path[-1], pts[0]) < 1e-9
+    reach = plan.grid.solid_reach
+    assert all(plan.cov._wall(plan.grid.box, p) >= reach - 1e-9 for p in path[1:])
+    # 지나온 선의 꼭짓점 차례는 그대로다(모퉁이를 거꾸로 돈다)
+    assert len(path) == len([stop, *pts[-3::-1]])
+    assert plan.edge_clear(path)
+
+
+def test_the_v7_edge_2_back_offs_of_the_gazebo_runs_clear_the_south_corner():
+    """11.5 판 여섯에서 edge 2가 멈춘 자리(동쪽 벽 dip, 관제가 본 자세)에서 물러나는 길: 남동 모퉁이와
+    남쪽 벽 꼭짓점은 벽에서 원 검사 거리 이상 떨어지고, 쓸기 검사를 지난다."""
+    w = _world()
+    plan = w.t._clean_plan
+    trail = plan.edges[2][:len(plan.edges[2]) - len(plan.exits[2])]  # 출구 꼬리 앞까지
+    reach = plan.grid.solid_reach
+    for here in ((1.8903, 0.2519), (1.8933, 0.2571), (1.8979, 0.2550), (1.8950, 0.2374),
+                 (1.8985, 0.2472), (1.8990, 0.2533)):
+        assert plan.on_edge(here)
+        path = plan.back_path(here, trail[-2::-1])
+        assert plan.edge_clear(path), here
+        assert math.dist(path[-1], trail[0]) < 1e-9
+        assert all(plan.cov._wall(plan.grid.box, p) >= reach - 1e-9 for p in path[2:]), (here, path)
+
+
+def test_a_finishing_leg_given_up_for_a_transport_counts_the_edge_once_and_backs_off():
+    """마치는 다리 중에 비켜 주면 다리를 다시 돌지 않는다: 한 번만 세고 선을 거꾸로 물러난다."""
+    w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.step()
+    assert job.leg.kind == EDGE and job.leg.target == "clean_edge_end"
+    m, other = w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
+    assert w.t._clean_make_way(m, other, "test")
+    w.out += w.t.take_output()
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+    assert 0 not in job.edge_queue and job.edge_done.count(0) == 1 and job.edge_end is None
+    w.pos[CLEANER_NAME] = pts[0]
+    w.report()
+    w.t.on_move_result(CLEANER_NAME, back[-1].goal_id, True, "")
+    w.out += w.t.take_output()
+    assert job.edge_done.count(0) == 1 and job.edge_trail is None
+
+
+def test_a_failed_finishing_leg_counts_the_edge_once_and_backs_off():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.step()
+    end = w.moves()[-1]
+    w.finish(end.goal_id, False, "NAV_ABORTED")
+    assert job.edge_done.count(0) == 1 and 0 not in job.edge_queue and job.edge_end is None
+    w.step()
+    back = _retreats(w)
+    assert back and job.leg.kind == EDGE_BACK
+
+
+def test_a_finishing_leg_that_still_stops_on_the_edge_counts_once_and_backs_off():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.step()
+    end = w.moves()[-1]
+    w.finish(end.goal_id)  # 성공했지만 아직 가장자리 선 위(stop)
+    assert job.edge_done.count(0) == 1 and job.edge_trail is not None
+    w.step()
+    assert _retreats(w) and job.leg.kind == EDGE_BACK
+
+
+def test_a_blocked_finishing_leg_is_not_deferred_again():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.step()
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):
+        w.step()
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    assert job.edge_done.count(0) == 1 and 0 not in job.edge_waiting + job.edge_queue
+    assert job.edge_end is None and _retreats(w) and job.leg.kind == EDGE_BACK
+
+
+def test_off_the_edge_before_the_finishing_leg_counts_the_edge():
+    w = _world()
+    job, cmd, pts, stop = _short_of_the_corner(w, 0.04)
+    w.pos[CLEANER_NAME] = pts[-1]  # 다음 보고가 이미 재연결 점
+    w.step()
+    assert job.edge_done.count(0) == 1 and job.edge_end is None
+    # 같은 tick에 다음 다리가 나가고, 지나온 선은 그 다리의 것이다
+    assert job.leg.kind == EDGE and job.leg.line == 1
+    assert job.edge_trail == tuple(w.t._clean_plan.edges[1])

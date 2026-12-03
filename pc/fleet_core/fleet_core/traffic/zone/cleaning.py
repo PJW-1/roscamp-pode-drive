@@ -33,6 +33,10 @@ HOME, OUT, LINES, BACK, BAY_IN = "home", "out", "lines", "back", "bay_in"
 LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
 EDGE, EDGE_BACK = "edge", "edge_back"  # 가장자리 한 바퀴 단계·다리, 가장자리에서 물러나는 후진
 EDGE_OFF_M = 0.01  # 원 검사 거리보다 이만큼 넘게 벽에 붙어 있으면 가장자리 선 위로 본다
+EDGE_END = "clean_edge_end"  # 가장자리 선 위에서 끝난 다리를 끝 재연결 점까지 마치는 짧은 앞 다리
+EDGE_STOP_M = 0.05  # Nav2 goal checker xy 허용치(nav2_params): 다리는 끝 이 거리 앞에서 멈춘다
+EDGE_EXIT_MAX_M = 0.15  # 출구 꼬리 끝(청소 격자 빈칸 중심)을 찾는 거리
+EDGE_EXIT_TURN = math.pi / 2  # 끝 재연결 점에서 이보다 크게 꺾는 꼬리는 쓰지 않는다(제자리 돌기)
 BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것의 목표 이름
 TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어 서는 것의 목표 이름
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
@@ -123,6 +127,25 @@ class CleanJob:
     edge_skipped: list = field(default_factory=list)
     edge_lap: int = 0
     edge_trail: tuple | None = None
+    edge_end: int | None = None  # 벽 쪽에서 성공으로 끝나 끝 재연결 점까지 마쳐야 하는 다리
+
+
+def first_within(points, centre, radius):
+    """꺾은선을 따라가다 centre에서 radius 안에 처음 드는 점(양 끝이 원 밖인 선분이 가로지르는 것도)."""
+    for a, b in pairwise(points):
+        f = (a[0] - centre[0], a[1] - centre[1])
+        ff = f[0] * f[0] + f[1] * f[1] - radius * radius
+        if ff <= 0.0:
+            return a
+        d = (b[0] - a[0], b[1] - a[1])
+        dd, fd = d[0] * d[0] + d[1] * d[1], f[0] * d[0] + f[1] * d[1]
+        disc = fd * fd - dd * ff
+        if dd <= 0.0 or disc < 0.0:
+            continue
+        t = (-fd - math.sqrt(disc)) / dd  # a가 원 밖이므로 작은 근이 들어가는 점
+        if 0.0 <= t <= 1.0:
+            return (a[0] + t * d[0], a[1] + t * d[1])
+    return points[-1]
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -147,8 +170,10 @@ class CleanPlan:
         self.in_edge = next((e for e in edges if e.b == self.home and e.mode == RETREAT), None)
         self._pockets = {}
         # 가장자리 다리(재연결 점 → 벽 선 → 재연결 점)와 다각형으로 보는 진열대
-        self.edges = [list(pts) for pts in plan.edges]
         self.followed = coverage.plan_followed(plan)
+        legs = [list(pts) for pts in plan.edges]
+        self.edges = [self._exit(pts) for pts in legs]
+        self.exits = [full[len(pts):] for pts, full in zip(legs, self.edges, strict=True)]  # 출구 꼬리 점
 
     # ---- 지금 자리에서 점까지 청소 격자 위 꺾은선: (보낼 점들, 검사할 점들) ----
     # away: (점, 거리) 목록. 그 점들에서 그 거리 넘게 떨어진 길만 찾고, 없으면 ValueError
@@ -166,6 +191,65 @@ class CleanPlan:
 
     def edge_clear(self, pts) -> bool:
         return self.cov.edge_clear(self.grid, pts, self.params, self.followed)
+
+    def off_walls(self, pts) -> list:
+        """바깥 벽에서 원 검사 거리(solid_reach)보다 가까운 점을 그 거리까지 벽에서 뗀다."""
+        x0, y0, x1, y1 = self.grid.box
+        r = self.grid.solid_reach
+        return [(min(max(p[0], x0 + r), x1 - r), min(max(p[1], y0 + r), y1 - r)) for p in pts]
+
+    def back_path(self, here, back) -> list:
+        """지나온 선(back: 지금 자리 뒤 꼭짓점부터 다리 시작까지)을 거꾸로 물러나는 길.
+        물러나기는 쓸지 않으므로 꼭짓점을 벽에서 원 검사 거리까지 떼어 따른다: 후진은 가장자리 선
+        (벽 틈 3 cm) 위 모퉁이를 돌며 벽 쪽으로 약 3 cm 넘어갔다(보고서 11.7.2). 다 뗀 길, 바로 뒤
+        꼭짓점만 그대로 둔 길, 지나온 선 그대로 가운데 쓸기 검사를 먼저 지나는 것을 쓴다."""
+        back = list(back)
+        for pts in ([here, *self.off_walls(back)], [here, back[0], *self.off_walls(back[1:])]):
+            if self.edge_clear(pts):
+                return pts
+        return [here, *back]
+
+    def stop_point(self, pts):
+        """Nav2가 멈추는 자리: 둥글린 경로에서 끝 EDGE_STOP_M 원에 처음 드는 점."""
+        r = self.cov.rounded(pts, self.radius)
+        return first_within(r, r[-1], EDGE_STOP_M)
+
+    def stops_off(self, pts) -> bool:
+        """멈추는 자리가 FollowWall 보정 폭(경로를 벽 쪽으로 옮길 수 있는 만큼)을 더해도 가장자리 선 밖."""
+        p = self.stop_point(pts)
+        return self.cov.segment_slack(self.grid, p, p) >= -EDGE_OFF_M + self.cov.EDGE_CORRECTION_M
+
+    def _exit(self, pts) -> list:
+        """출구 꼬리(보고서 11.8): 멈추는 자리가 가장자리 선 위면 마치기·물러나기로 가고, 물러나기가 끝난
+        방향에서 다음 다리를 제자리 돌기로 시작했다. 끝 재연결 점 가까운 빈칸 중심 하나를 더 이어 멈추는
+        자리를 선 밖으로 옮긴다. 검사는 다리와 같다(쓸기, 이동 원 검사). 지나는 것 중 가장 짧은 것,
+        없으면 그대로."""
+        if len(pts) < 2 or self.stops_off(pts):
+            return pts
+        j, before = pts[-1], pts[-2]
+        cell = self.grid.cell(j)
+        if cell is None:
+            return pts
+        come = math.atan2(j[1] - before[1], j[0] - before[0])
+        n = math.ceil(EDGE_EXIT_MAX_M / self.grid.res)
+        rows, cols = self.free.shape
+        found = []
+        for jj in range(max(cell[1] - n, 0), min(cell[1] + n + 1, rows)):
+            for ii in range(max(cell[0] - n, 0), min(cell[0] + n + 1, cols)):
+                if not self.free[jj, ii]:
+                    continue
+                c = self.grid.centre((ii, jj))
+                gap = math.dist(c, j)
+                if gap < 1e-6 or gap > EDGE_EXIT_MAX_M:
+                    continue
+                turn = abs(math.remainder(math.atan2(c[1] - j[1], c[0] - j[0]) - come, math.tau))
+                if turn <= EDGE_EXIT_TURN:
+                    found.append((gap, turn, c))
+        for _, _, c in sorted(found):
+            full = [*pts, c]
+            if self.stops_off(full) and self.clear([j, c]) and self.edge_clear(full):
+                return full
+        return pts
 
     def on_edge(self, here) -> bool:
         """원 검사 거리보다 EDGE_OFF_M 넘게 벽 쪽에 있다: 그 자리에서 돌거나 다시 잇지 않는다."""
@@ -476,6 +560,7 @@ class Cleaning:
     def _edge_reset(self, job) -> None:
         job.edge_queue = list(range(len(self._clean_plan.edges)))
         job.edge_waiting, job.edge_deferrals, job.edge_done, job.edge_skipped = [], {}, [], []
+        job.edge_end = None
 
     def _edge_due(self, job) -> bool:
         every = self.params.clean_edge_every
@@ -546,13 +631,20 @@ class Cleaning:
             return False
         if not self._clean_plan.on_edge(here):
             job.edge_trail = None
+            if job.edge_end is not None and job.goal_id is None:
+                # 마치는 다리를 보내기 전에 이미 선 밖: 다리를 끝낸 것으로 센다
+                self._edge_leg_done(m, job, job.edge_end)
             return False
+        if (job.edge_end is not None and not why and job.goal_id is None
+                and self._clean_edge_finish(m, job, trail)):
+            return True
         if job.goal_id is not None:
             self._clean_cancel(m, job)
         self._clean_requeue(m, job)
         i = min(range(len(trail) - 1), key=lambda j: point_segment_distance(here, trail[j],
                                                                             trail[j + 1]))
-        leg = self._leg(EDGE_BACK, "clean_edge_back", [here, *trail[i::-1]], None)
+        leg = self._leg(EDGE_BACK, "clean_edge_back", self._clean_plan.back_path(here, trail[i::-1]),
+                        None)
         refusal = (None if self._clean_plan.edge_clear(leg.points)
                    else "the way back does not pass the sweep") or self._clean_take(m, leg)
         if refusal:
@@ -563,6 +655,25 @@ class Cleaning:
             return True
         self._event("INFO", "CLEAN_YIELD" if why else "CLEAN_EDGE_BACK",
                     f"backs off the edge to ({trail[0][0]:.3f}, {trail[0][1]:.3f}){why}", m.name)
+        self._clean_send(m, job, leg)
+        return True
+
+    def _clean_edge_finish(self, m, job, trail) -> bool:
+        """가장자리 선 위에서 성공으로 끝난 다리: 지금 자리에서 남은 계획 경로(둥글린 dip)를 따라
+        끝 재연결 점까지 짧게 앞으로 간다. 다리 방향 그대로라 선 위에서 돌지 않고, 가장자리를
+        거꾸로 되짚는 긴 후진보다 짧다. 보냈으면 True, 쓸기 검사나 쥐기에 걸리면 False(그때는
+        부른 쪽이 지나온 선을 거꾸로 물러난다)."""
+        k, here = job.edge_end, (m.x, m.y)
+        i = min(range(len(trail) - 1), key=lambda j: point_segment_distance(here, trail[j],
+                                                                            trail[j + 1]))
+        leg = self._leg(EDGE, EDGE_END, [here, *trail[i + 1:]], None, k)
+        refusal = (None if self._clean_plan.edge_clear(leg.points)
+                   else "the way to the join point does not pass the sweep")
+        refusal = refusal or self._clean_take(m, leg)
+        if refusal:
+            self._event("INFO", "CLEAN_EDGE_BACK", f"edge {k} cannot finish forward to its join "
+                        f"point ({refusal}), backs off instead", m.name)
+            return False
         self._clean_send(m, job, leg)
         return True
 
@@ -1252,7 +1363,9 @@ class Cleaning:
             # 가장자리 다리는 처음(재연결 점)부터 다시 간다
             job.leg = None
             k = leg.line
-            if leg.kind == EDGE and k not in job.edge_done and k not in job.edge_queue:
+            if leg.target == EDGE_END:
+                self._edge_end_dropped(m, job, "gave way")
+            elif leg.kind == EDGE and k not in job.edge_done and k not in job.edge_queue:
                 if k in job.edge_waiting:
                     job.edge_waiting.remove(k)
                 job.edge_queue.insert(0, k)
@@ -1441,7 +1554,10 @@ class Cleaning:
             m.retry_at = self._clock() + self.params.move_retry_wait_s
         elif leg.kind == EDGE:
             job.leg = None
-            self._edge_defer(m, job, leg.line, reason or "failed")
+            if leg.target == EDGE_END:
+                self._edge_end_dropped(m, job, reason or "failed")
+            else:
+                self._edge_defer(m, job, leg.line, reason or "failed")
         elif leg.kind == EDGE_BACK:
             job.leg = None
             job.stuck_count += 1
@@ -1468,12 +1584,21 @@ class Cleaning:
         elif leg.kind == DETOUR:
             self._clean_rejoin(m, job, leg)
         elif leg.kind == EDGE:
-            job.edge_done.append(leg.line)
-            job.edge_trail = None
-            self._event("INFO", "CLEAN_EDGE_LEG_DONE", f"edge {leg.line} ({len(job.edge_done)}/"
-                        f"{len(self._clean_plan.edges)})", m.name)
+            on_edge = self._clean_plan.on_edge((m.x, m.y))
+            if leg.target == EDGE_END and on_edge:
+                # 마치는 다리도 선 위에서 끝남: 한 번만 세고 다음 tick에 선을 거꾸로 물러난다
+                self._edge_end_dropped(m, job, "stopped on the edge line")
+            elif on_edge:
+                # 벽 쪽(가장자리 선 위)에서 끝남: 다음 tick에 끝 재연결 점까지 마친다(계획 6-1)
+                job.edge_end = leg.line
+                return
+            else:
+                self._edge_leg_done(m, job, leg.line)
         elif leg.kind == EDGE_BACK:
             job.edge_trail = None
+            if job.edge_end is not None:
+                # 마치기 전에 비키느라 지나온 선을 거꾸로 물러났다: 그 다리는 다 쓸었다
+                self._edge_leg_done(m, job, job.edge_end)
         elif leg.kind == BACK_NAV:
             job.back_nav = False
         elif leg.kind == YIELD:
@@ -1488,6 +1613,23 @@ class Cleaning:
         else:
             job.homing = False
             self._clean_lap_done(m, job)
+
+    def _edge_leg_done(self, m, job, k: int) -> None:
+        if k not in job.edge_done:
+            job.edge_done.append(k)
+        job.edge_trail, job.edge_end = None, None
+        self._event("INFO", "CLEAN_EDGE_LEG_DONE", f"edge {k} ({len(job.edge_done)}/"
+                    f"{len(self._clean_plan.edges)})", m.name)
+
+    def _edge_end_dropped(self, m, job, why: str) -> None:
+        """마치는 다리를 끝내지 못함: 쓸기는 끝났으니 다리를 다시 돌지 않는다. edge_trail은 남겨
+        다음 tick에 가장자리 선 위면 지나온 선을 거꾸로 물러난다."""
+        k = job.edge_end
+        job.edge_end = None
+        if k not in job.edge_done:
+            job.edge_done.append(k)
+        self._event("WARN", "CLEAN_EDGE_LEG_DONE", f"edge {k} ({len(job.edge_done)}/"
+                    f"{len(self._clean_plan.edges)}), join point not reached: {why}", m.name)
 
     def _clean_refuge(self, m, job) -> None:
         """피난으로 집 자리에 닿음: 바퀴는 끝내지 않고 남은 줄을 쥔 채 잠시 쉰다."""
@@ -1588,7 +1730,10 @@ class Cleaning:
         elif leg.kind == EDGE:
             # 가장자리에서는 우회하지 않는다: 미루고 지나온 선을 따라 물러난다
             job.leg = None
-            self._edge_defer(m, job, leg.line, why)
+            if leg.target == EDGE_END:
+                self._edge_end_dropped(m, job, why)  # 쓸기는 끝났다: 미루지 않는다
+            else:
+                self._edge_defer(m, job, leg.line, why)
         elif leg.kind == EDGE_BACK:
             job.leg = None
             job.stuck_count += 1

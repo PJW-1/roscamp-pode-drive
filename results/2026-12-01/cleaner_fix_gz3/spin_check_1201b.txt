@@ -1,0 +1,18 @@
+== 1_on edge 3 leg 21.4s, spin total 2.50s
+  t+ 0.01.. 2.36 (2.35s) w -0.16 at (1.442,0.164, -36.3) fw seen True side -1 shift +0.0000
+  t+21.16..21.31 (0.15s) w +0.38 at (0.136,0.325, -54.2) fw seen True side -1 shift +0.0200
+== 2_off edge 3 leg 22.5s, spin total 3.00s
+  t+ 0.01.. 2.81 (2.80s) w -0.22 at (1.481,0.133, -29.0)
+  t+22.16..22.36 (0.20s) w +0.57 at (0.137,0.325, -57.0)
+== 3_off edge 3 leg 22.6s, spin total 2.90s
+  t+ 0.01.. 2.66 (2.65s) w -0.16 at (1.476,0.141, -28.5)
+  t+22.26..22.51 (0.25s) w +0.54 at (0.135,0.338, -61.2)
+== 4_on edge 3 leg 21.3s, spin total 2.50s
+  t+ 0.01.. 2.36 (2.35s) w -0.16 at (1.452,0.152, -34.7) fw seen True side -1 shift +0.0000
+  t+21.06..21.21 (0.15s) w +0.36 at (0.133,0.323, -54.5) fw seen True side -1 shift +0.0200
+== 5_on edge 3 leg 21.3s, spin total 2.55s
+  t+ 0.01.. 2.51 (2.50s) w -0.16 at (1.477,0.144, -32.7) fw seen True side -1 shift +0.0000
+  t+21.11..21.15 (0.05s) w +0.64 at (0.124,0.329, -52.5) fw seen True side -1 shift +0.0172
+== 6_off edge 3 leg 22.2s, spin total 3.05s
+  t+ 0.01.. 2.76 (2.75s) w -0.16 at (1.479,0.140, -30.5)
+  t+21.86..22.16 (0.30s) w +0.56 at (0.135,0.322, -59.6)

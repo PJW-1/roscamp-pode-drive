@@ -837,6 +837,44 @@ def test_finish_does_not_wait_for_a_robot_that_is_gone(kind):
     assert j.finished(2.0)
 
 
+# ---- 판 끝 조건(opt-in): 청소 로봇은 주차 대신 바퀴 수 ----
+def test_by_default_a_cleaning_robot_must_park_too():
+    j = ScenarioJudge(SITE, scenario(), margin_m=0.13, grace_s=1.0, cleaners=("pode2",))
+    put(j, 1.0, "pode1", WAITING[0], "IDLE")
+    put(j, 1.0, "pode2", OTHER, "MOVING")
+    ship(j, "O-1", "O-2", "O-3")
+    event(j, "CLEAN_LAP_DONE", "lap 1 in 300.0 s", source="pode2")
+    assert not j.finished(2.0)
+
+
+def test_end_after_clean_laps_waits_for_the_laps_not_for_parking():
+    j = ScenarioJudge(SITE, scenario(), margin_m=0.13, grace_s=1.0, cleaners=("pode2",),
+                      end_after_clean_laps=2)
+    put(j, 1.0, "pode1", WAITING[0], "IDLE")
+    put(j, 1.0, "pode2", OTHER, "MOVING")
+    ship(j, "O-1", "O-2", "O-3")
+    event(j, "CLEAN_LAP_DONE", "lap 1 in 300.0 s", source="pode2")
+    event(j, "CLEAN_LAP_DONE", "lap 1 in 300.0 s", source="pode1")  # 다른 로봇의 바퀴는 세지 않는다
+    assert not j.finished(2.0)
+    event(j, "CLEAN_LAP_DONE", "lap 2 in 300.0 s", source="pode2")
+    assert j.finished(3.0)
+    assert j.summary(3.0)["timed_out"] is False
+
+
+def test_end_after_clean_laps_still_needs_the_orders_and_the_others_parked():
+    j = ScenarioJudge(SITE, scenario(), margin_m=0.13, grace_s=1.0, cleaners=("pode2",),
+                      end_after_clean_laps=1)
+    put(j, 1.0, "pode1", OTHER, "MOVING")
+    put(j, 1.0, "pode2", OTHER, "MOVING")
+    event(j, "CLEAN_LAP_DONE", "lap 1 in 300.0 s", source="pode2")
+    ship(j, "O-1", "O-2")
+    assert not j.finished(2.0)
+    ship(j, "O-3")
+    assert not j.finished(2.0)
+    put(j, 3.0, "pode1", WAITING[0], "IDLE")
+    assert j.finished(3.0)
+
+
 REINSTATED = [{"at_s": 1, "robot": "pode1", "type": "operator_remove"},
               {"at_s": 5, "robot": "pode1", "type": "operator_reinstate", "start": "P-1"}]
 

@@ -37,6 +37,7 @@ from pode_nav_params import (  # noqa: E402
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
+    with_follow_wall_options,
     with_mppi_timed,
     with_peers,
 )
@@ -110,7 +111,8 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, wall_options,
+                 mppi):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -119,6 +121,7 @@ class WithOverlays(Substitution):
         self._strips = normalize_to_list_of_substitutions(strips)
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
+        self._wall_options = normalize_to_list_of_substitutions(wall_options)
         self._mppi = normalize_to_list_of_substitutions(mppi)
 
     def perform(self, context) -> str:
@@ -135,6 +138,7 @@ class WithOverlays(Substitution):
         if perform_substitutions(context, self._follow_wall) == "true":
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
+        with_follow_wall_options(data, perform_substitutions(context, self._wall_options))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
@@ -159,7 +163,8 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, arg("follow_wall_options"),
+                                                           mppi_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -322,6 +327,9 @@ def generate_launch_description():
                                           " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
+        DeclareLaunchArgument("follow_wall_options", default_value="",
+                              description="FollowWall 고쳐 보기 후보(띄어 씀, 기본 빈 값): front, corner"
+                                          "(pode_nav_params.FOLLOW_WALL_OPTIONS). follow_wall이 true여야 한다"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

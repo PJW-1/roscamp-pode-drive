@@ -31,6 +31,8 @@ from fleet_gz_sim.arena import WORLD
 
 TF_REMAPS = [("/tf", "tf"), ("/tf_static", "tf_static")]
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
+# FollowWall 고쳐 보기 후보 이름(pode_nav_params.FOLLOW_WALL_OPTIONS와 같게)
+FOLLOW_WALL_OPTIONS = ("front", "corner", "amcl")
 
 
 def share(package: str) -> Path:
@@ -281,7 +283,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
-          auto_mppi: bool = True, follow_wall: bool = False,
+          auto_mppi: bool = True, follow_wall: bool = False, follow_wall_options: str = "",
           fsm_extra: dict | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
@@ -292,6 +294,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     navigation_delay_s: 시험용, 0보다 크면 주행 쪽 서버만 이만큼 늦게 켠다.
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
+    follow_wall_options: FollowWall 고쳐 보기 후보(띄어 씀, 기본 빈 값).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -313,6 +316,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "plan_keep_node": "true" if plan_keep_node else "false",
                 "bt_xml": bt_xml,
                 "follow_wall": "true" if follow_wall else "false",
+                "follow_wall_options": follow_wall_options,
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "params_file": str(sim_nav_params(

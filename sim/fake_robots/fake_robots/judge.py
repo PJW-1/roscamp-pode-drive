@@ -49,9 +49,13 @@ ERROR_EDGE_S = 0.5  # 배차 · 팔 상태 토픽 도착 순서 차이를 덮는
 
 class ScenarioJudge(ZoneChecks, Laps, OrderChecks, Outcome):
     def __init__(self, site, scenario, margin_m: float = 0.13, grace_s: float = 2.0,
-                 radius_m: float = 0.08):
+                 radius_m: float = 0.08, cleaners=(), end_after_clean_laps: int = 0):
         self.site = site
         self.scenario = scenario
+        # 판 끝 조건(opt-in): 0보다 크면 청소 로봇은 주차 대신 이 바퀴 수(CLEAN_LAP_DONE)를 채우면 된다
+        self.end_after_clean_laps = end_after_clean_laps
+        self.lap_cleaners = frozenset(cleaners) if end_after_clean_laps > 0 else frozenset()
+        self.clean_laps_done: dict[str, int] = {}
         self.margin_m = margin_m
         self.radius_m = radius_m
         self.grace_s = grace_s
@@ -158,6 +162,8 @@ class ScenarioJudge(ZoneChecks, Laps, OrderChecks, Outcome):
         self.events_seen.add(code)
         self.event_counts[code] = self.event_counts.get(code, 0) + 1
         self.event_rows.append((t, level, source, code, detail))
+        if code == "CLEAN_LAP_DONE":
+            self.clean_laps_done[source] = self.clean_laps_done.get(source, 0) + 1
         if level == "ERROR":
             self.error_codes.append(code)
         if code in ("GOAL_RETRY", "GOAL_FAILED") and "PATH_NOT_CONNECTED" in detail:

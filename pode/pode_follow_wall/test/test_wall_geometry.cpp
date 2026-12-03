@@ -1,6 +1,7 @@
 // 계산부 단위 시험: 직선 맞추기, 기대 거리, 오차 부호, 보정 상한, 경로 옮기기
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <vector>
@@ -336,6 +337,237 @@ TEST(MeasureWall, PicksNearerWall)
   EXPECT_NEAR(m.measured.dist, 0.08, 1e-6);
 }
 
+// ---- 바깥 벽만, 먼 벽 거르기(12-01: 진열대 면과 먼 줄에서 보정하지 않게) ----
+
+TEST(OuterWall, NothingBehindIsOuter)
+{
+  auto g = emptyGrid();
+  addRow(g, 100);
+  EXPECT_TRUE(pode_follow_wall::isOuterWall(g, 0.5, 0.9, M_PI / 2, 65));
+  // 벽을 못 만나면 바깥 벽이 아니다
+  EXPECT_FALSE(pode_follow_wall::isOuterWall(g, 0.5, 0.9, -M_PI / 2, 65));
+  // 벽 뒤 미지 칸은 비점유로 본다
+  addRow(g, 103, 20, -1);
+  EXPECT_TRUE(pode_follow_wall::isOuterWall(g, 0.5, 0.9, M_PI / 2, 65));
+}
+
+TEST(OuterWall, WallWithAnotherWallBehindIsInner)
+{
+  // 진열대(칸 100~102) 뒤 통로를 지나 바깥 벽(칸 150~152)
+  auto g = emptyGrid();
+  addRow(g, 100);
+  addRow(g, 150);
+  EXPECT_FALSE(pode_follow_wall::isOuterWall(g, 0.5, 0.9, M_PI / 2, 65));
+  EXPECT_TRUE(pode_follow_wall::isOuterWall(g, 0.5, 1.2, M_PI / 2, 65));
+}
+
+TEST(MeasureWall, OuterOnlyIgnoresAShelfFace)
+{
+  auto g = emptyGrid();
+  addRow(g, 100);
+  addRow(g, 150);
+  WallParams wp;
+  const Pose2 estimate{0.5, 0.92, 0.0};
+  const Pose2 truth{0.5, 0.90, 0.0};
+  ASSERT_TRUE(pode_follow_wall::measureWall(scanHorizontalWall(truth, 1.0), g, estimate, wp).valid);
+  wp.outer_only = true;
+  EXPECT_FALSE(pode_follow_wall::measureWall(scanHorizontalWall(truth, 1.0), g, estimate, wp).valid);
+  // 바깥 벽 앞이면 믿는다
+  const Pose2 near_outer{0.5, 1.42, 0.0};
+  const Pose2 near_truth{0.5, 1.40, 0.0};
+  const auto m = pode_follow_wall::measureWall(scanHorizontalWall(near_truth, 1.5), g, near_outer, wp);
+  ASSERT_TRUE(m.valid);
+  EXPECT_NEAR(m.error, 0.02, 1e-6);
+}
+
+// 지도에서 참 자세로 쏜 라이다 점(몸 기준)
+std::vector<Point2> scanOfGrid(const nav_msgs::msg::OccupancyGrid & g, const Pose2 & truth)
+{
+  std::vector<Point2> pts;
+  for (double a = -M_PI; a < M_PI; a += kStep) {
+    const double d = pode_follow_wall::raycast(g, truth.x, truth.y, truth.yaw + a, 2.0, 65);
+    if (d > 0.0) {
+      pts.push_back({d * std::cos(a), d * std::sin(a)});
+    }
+  }
+  return pts;
+}
+
+// 진열대 둘(칸 줄 100~102, 면 y = 1.00, x < 1.00과 x >= 1.30) 사이 틈, 뒤에 바깥 벽(칸 줄 150~152)
+nav_msgs::msg::OccupancyGrid twoShelvesWithAGap()
+{
+  auto g = emptyGrid();
+  addRow(g, 100);
+  for (int r = 100; r < 103; ++r) {
+    for (int c = 100; c < 130; ++c) {
+      g.data[r * g.info.width + c] = 0;
+    }
+  }
+  addRow(g, 150);
+  return g;
+}
+
+TEST(MeasureWall, OuterOnlyIgnoresAShelfEndSeenFromAGap)
+{
+  // 12-01 기준 3: 몸 중심이 두 진열대 사이 틈 위에 있고 옆 창은 서쪽 진열대 끝을 본다.
+  // 몸 중심에서 법선 쪽 광선 하나는 틈으로 빠져 바깥 벽에 닿지만, 기대 직선은 진열대 면이다
+  const auto g = twoShelvesWithAGap();
+  WallParams wp;
+  wp.outer_only = true;
+  const Pose2 pose{1.02, 0.90, 0.0};
+  ASSERT_TRUE(pode_follow_wall::isOuterWall(g, pose.x, pose.y, M_PI / 2, 65));
+  const auto m = pode_follow_wall::measureSide(scanOfGrid(g, pose), g, pose, 1, wp);
+  ASSERT_TRUE(m.expected.ok);
+  EXPECT_NEAR(m.expected.dist, 0.10, 0.01);  // 진열대 끝면 점 몇 개가 섞인다
+  EXPECT_LT(std::max(m.expected.start.x, m.expected.end.x), 1.00 - pose.x + 1e-3);  // 진열대 면 위
+  EXPECT_LT(m.angle_diff, wp.max_angle_diff);
+  EXPECT_FALSE(m.valid);
+}
+
+TEST(MeasureWall, OuterOnlyKeepsTheOuterWallBesideTheShelves)
+{
+  // 같은 지도에서 바깥 벽을 따라가면(틈 위든 진열대 위든) 세 광선 모두 바깥 벽에 닿는다
+  const auto g = twoShelvesWithAGap();
+  WallParams wp;
+  wp.outer_only = true;
+  for (double x : {0.50, 1.02, 1.15, 1.60}) {
+    const Pose2 estimate{x, 1.42, 0.0};
+    const Pose2 truth{x, 1.40, 0.0};
+    const auto m = pode_follow_wall::measureSide(scanOfGrid(g, truth), g, estimate, 1, wp);
+    ASSERT_TRUE(m.valid) << x;
+    EXPECT_NEAR(m.error, 0.02, 1e-6) << x;
+  }
+}
+
+TEST(MeasureWall, MaxExpectedDistDropsAFarWall)
+{
+  auto g = emptyGrid();
+  addRow(g, 100);
+  WallParams wp;
+  wp.max_expected_dist = 0.15;
+  const Pose2 close{0.5, 0.90, 0.0};  // 기대 0.10
+  EXPECT_TRUE(pode_follow_wall::measureWall(scanHorizontalWall(close, 1.0), g, close, wp).valid);
+  const Pose2 far{0.5, 0.80, 0.0};  // 기대 0.20
+  EXPECT_FALSE(pode_follow_wall::measureWall(scanHorizontalWall(far, 1.0), g, far, wp).valid);
+  wp.max_expected_dist = 0.0;  // 끔
+  EXPECT_TRUE(pode_follow_wall::measureWall(scanHorizontalWall(far, 1.0), g, far, wp).valid);
+}
+
+// ---- 앞 벽: 모퉁이에 들기 전 진행 방향 오차 ----
+
+// 북동 모퉁이: 가로 벽 면 y = 1.00(x < 1.53), 세로 벽 면 x = 1.50(y < 1.03)
+nav_msgs::msg::OccupancyGrid cornerGrid()
+{
+  auto g = emptyGrid();
+  for (int r = 100; r < 103; ++r) {
+    for (int c = 0; c < 153; ++c) {
+      g.data[r * g.info.width + c] = 100;
+    }
+  }
+  for (int r = 0; r < 103; ++r) {
+    for (int c = 150; c < 153; ++c) {
+      g.data[r * g.info.width + c] = 100;
+    }
+  }
+  return g;
+}
+
+constexpr double kFrontHalf = 0.2618;  // 15도
+constexpr double kFrontRange = 0.40;
+
+TEST(FrontWindow, AngleAndRange)
+{
+  const std::vector<Point2> pts = {
+    {0.30, 0.0}, {0.30, 0.05}, {0.30, -0.05},  // 앞 ±9.5도
+    {0.30, 0.10},   // 18도: 창 밖
+    {0.45, 0.0},    // 멀다
+    {-0.30, 0.0},   // 뒤
+    {0.0, 0.0}};
+  const auto front = pode_follow_wall::selectFront(pts, kFrontHalf, kFrontRange);
+  ASSERT_EQ(front.size(), 3u);
+  for (const auto & p : front) {
+    EXPECT_DOUBLE_EQ(p.x, 0.30);
+  }
+}
+
+TEST(MeasureFront, AlongTrackErrorSign)
+{
+  // 동쪽으로 가는 로봇의 추정 자세가 참보다 17 mm 뒤처졌다: 앞 벽이 기대보다 17 mm 가깝다
+  const auto g = cornerGrid();
+  WallParams wp;
+  wp.outer_only = true;
+  wp.max_expected_dist = 0.15;  // 옆 벽에만 쓰는 값
+  const Pose2 truth{1.20, 0.92, 0.0};
+  const Pose2 estimate{1.183, 0.92, 0.0};
+  const auto m = pode_follow_wall::measureFront(
+    scanOfGrid(g, truth), g, estimate, wp, kFrontHalf, kFrontRange);
+  ASSERT_TRUE(m.valid);
+  EXPECT_EQ(m.side, 0);
+  EXPECT_NEAR(m.measured.dist, 0.30, 1e-3);
+  EXPECT_NEAR(m.error, -0.017, 1e-3);
+  EXPECT_GT(m.measured.nx, 0.99);
+  // 앞서 있으면 +
+  const Pose2 ahead{1.21, 0.92, 0.0};
+  const auto n = pode_follow_wall::measureFront(
+    scanOfGrid(g, truth), g, ahead, wp, kFrontHalf, kFrontRange);
+  ASSERT_TRUE(n.valid);
+  EXPECT_NEAR(n.error, 0.01, 1e-3);
+}
+
+TEST(MeasureFront, FarWallIsNotSeen)
+{
+  const auto g = cornerGrid();
+  WallParams wp;
+  const Pose2 pose{1.05, 0.92, 0.0};  // 앞 벽까지 0.45 m
+  EXPECT_FALSE(
+    pode_follow_wall::measureFront(scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange).valid);
+}
+
+TEST(MeasureFront, AWallSeenAslantIsNotAFrontWall)
+{
+  // 벽을 60도로 비스듬히 본다: 앞 창에 벽은 잡히지만 그 법선이 몸 앞에서 45도 넘게 벗어난다
+  const auto g = cornerGrid();
+  WallParams wp;
+  const Pose2 pose{1.38, 0.60, M_PI / 3};
+  const auto m = pode_follow_wall::measureFront(
+    scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange);
+  EXPECT_TRUE(m.measured.ok);
+  EXPECT_FALSE(m.valid);
+}
+
+TEST(MeasureFront, OuterOnlyIgnoresAShelfFaceAhead)
+{
+  // 앞에 세로 면(x = 1.50) 뒤로 또 다른 벽(x = 1.80)이 있으면 바깥 벽이 아니다
+  auto g = emptyGrid();
+  for (int r = 0; r < 200; ++r) {
+    for (int c : {150, 151, 152, 180, 181, 182}) {
+      g.data[r * g.info.width + c] = 100;
+    }
+  }
+  WallParams wp;
+  const Pose2 pose{1.20, 0.92, 0.0};
+  EXPECT_TRUE(
+    pode_follow_wall::measureFront(scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange).valid);
+  wp.outer_only = true;
+  EXPECT_FALSE(
+    pode_follow_wall::measureFront(scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange).valid);
+}
+
+TEST(MeasureFront, LeavesTheSideMeasurementAsItWas)
+{
+  // 같은 입력에서 옆 벽 판정은 그대로다(왼쪽 가로 벽, e = +0.02)
+  const auto g = cornerGrid();
+  WallParams wp;
+  wp.outer_only = true;
+  wp.max_expected_dist = 0.15;
+  const Pose2 truth{1.20, 0.90, 0.0};
+  const Pose2 estimate{1.20, 0.92, 0.0};
+  const auto side = pode_follow_wall::measureWall(scanOfGrid(g, truth), g, estimate, wp);
+  ASSERT_TRUE(side.valid);
+  EXPECT_EQ(side.side, 1);
+  EXPECT_NEAR(side.error, 0.02, 1e-3);
+}
+
 // ---- 보정 상한, 데드밴드, 부호 ----
 
 TEST(Correction, DeadbandCapAndSign)
@@ -417,21 +649,27 @@ TEST(ShiftPath, StraightLineFullThenTaper)
   }
 }
 
-TEST(ShiftPath, EndOfLineKeepsShape)
+TEST(ShiftPath, EndOfLineTapersToTheUnmovedEnd)
 {
-  // 줄 끝 가까이: 남은 점이 모두 같이 옮겨져 모양과 간격이 그대로다
-  const auto path = makePath({{0.0, 0.0}, {1.0, 0.0}});
+  // 줄 끝 가까이: 끝점은 옮기지 않고(goal checker와 RPP가 같은 끝을 본다), 끝 앞 taper 동안 줄인다
+  const auto path = makePath({{0.0, 0.0}, {1.0, 0.0}});  // 21점, 0.05 m 간격
   const std::size_t nearest = path.poses.size() - 4;
   const auto out = pode_follow_wall::shiftPath(path, nearest - 2, nearest, 0.0, -0.02, 0.30, 0.20);
   ASSERT_EQ(out.poses.size(), 6u);
   for (std::size_t k = 0; k < out.poses.size(); ++k) {
     const auto & a = out.poses[k].pose.position;
     const auto & b = path.poses[nearest - 2 + k].pose.position;
+    const double left = 0.05 * static_cast<double>(out.poses.size() - 1 - k);
     EXPECT_NEAR(a.x, b.x, 1e-12);
-    EXPECT_NEAR(a.y - b.y, -0.02, 1e-12);
+    EXPECT_NEAR(a.y - b.y, -0.02 * std::min(1.0, left / 0.20), 1e-12) << k;
   }
+  EXPECT_DOUBLE_EQ(out.poses.back().pose.position.y, path.poses.back().pose.position.y);
   // 끝 방향(자세)은 바꾸지 않는다
   EXPECT_DOUBLE_EQ(out.poses.back().pose.orientation.w, path.poses.back().pose.orientation.w);
+  // 기울기는 상한/taper보다 크지 않다
+  for (std::size_t k = 0; k + 1 < out.poses.size(); ++k) {
+    EXPECT_LE(angleDiff(heading(out, k), 0.0), std::atan(0.02 / 0.20) + 1e-9);
+  }
 }
 
 TEST(ShiftPath, CornerStaysSmooth)

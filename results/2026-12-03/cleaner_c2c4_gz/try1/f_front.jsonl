@@ -1,0 +1,6 @@
+{"run": "f1_front", "samples": 4088, "wall_seen": 691, "shift_nonzero": 69, "shift_abs_max_mm": 15.9, "far_samples": 2756, "far_shift_nonzero": 0, "far_shift_nonzero_frac": 0.0, "far_shift_first_places": []}
+{"run": "f2_front", "samples": 4209, "wall_seen": 727, "shift_nonzero": 69, "shift_abs_max_mm": 10.2, "far_samples": 2953, "far_shift_nonzero": 0, "far_shift_nonzero_frac": 0.0, "far_shift_first_places": []}
+{"run": "f3_front", "samples": 30, "wall_seen": 0, "shift_nonzero": 0, "shift_abs_max_mm": 0.0, "far_samples": 0, "far_shift_nonzero": 0, "far_shift_nonzero_frac": null, "far_shift_first_places": []}
+{"run": "f4_front", "samples": 4016, "wall_seen": 652, "shift_nonzero": 20, "shift_abs_max_mm": 9.4, "far_samples": 2883, "far_shift_nonzero": 0, "far_shift_nonzero_frac": 0.0, "far_shift_first_places": []}
+{"run": "f5_front", "samples": 3987, "wall_seen": 607, "shift_nonzero": 59, "shift_abs_max_mm": 11.8, "far_samples": 2737, "far_shift_nonzero": 0, "far_shift_nonzero_frac": 0.0, "far_shift_first_places": []}
+{"run": "f6_front", "samples": 4326, "wall_seen": 796, "shift_nonzero": 35, "shift_abs_max_mm": 14.9, "far_samples": 2983, "far_shift_nonzero": 0, "far_shift_nonzero_frac": 0.0, "far_shift_first_places": []}

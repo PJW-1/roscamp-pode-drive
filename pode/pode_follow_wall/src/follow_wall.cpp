@@ -1,8 +1,10 @@
 #include "pode_follow_wall/follow_wall.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 #include "nav2_core/controller_exceptions.hpp"
 #include "nav2_util/node_utils.hpp"
@@ -62,9 +64,15 @@ void FollowWall::configure(
   declare("max_angle_diff", ParameterValue(0.15));
   declare("max_error", ParameterValue(0.06));
   declare("occupied_threshold", ParameterValue(65));
+  declare("outer_wall_only", ParameterValue(true));
+  declare("max_expected_dist", ParameterValue(0.15));
   declare("shift_full_length", ParameterValue(0.30));
   declare("shift_taper_length", ParameterValue(0.20));
   declare("scan_timeout", ParameterValue(0.3));
+  declare("front_wall", ParameterValue(false));
+  declare("front_half_angle", ParameterValue(0.2618));
+  declare("front_range", ParameterValue(0.40));
+  declare("front_hold", ParameterValue(0.5));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(name + "." + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -86,9 +94,15 @@ void FollowWall::configure(
   wall_params_.max_angle_diff = get_d("max_angle_diff");
   wall_params_.max_error = get_d("max_error");
   wall_params_.occupied_threshold = get_i("occupied_threshold");
+  wall_params_.outer_only = node->get_parameter(name + ".outer_wall_only").as_bool();
+  wall_params_.max_expected_dist = get_d("max_expected_dist");
   shift_full_length_ = get_d("shift_full_length");
   shift_taper_length_ = get_d("shift_taper_length");
   scan_timeout_ = get_d("scan_timeout");
+  front_wall_ = node->get_parameter(name + ".front_wall").as_bool();
+  front_half_angle_ = get_d("front_half_angle");
+  front_range_ = get_d("front_range");
+  front_hold_ = get_d("front_hold");
 
   // 보정 상한은 목표 틈보다 1 cm 이상 작게
   const double cap = std::max(0.0, target_gap_ - 0.01);
@@ -123,6 +137,9 @@ void FollowWall::configure(
     get_s("map_topic"), rclcpp::QoS(1).transient_local().reliable(),
     [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg) {mapCallback(msg);});
   state_pub_ = node->create_publisher<msg::FollowWallState>(name + "/state", 10);
+  if (front_wall_) {
+    front_state_pub_ = node->create_publisher<msg::FollowWallState>(name + "/front_state", 10);
+  }
 
   RCLCPP_INFO(logger_, "%s: wrapping %s as %s (gap %.3f, max correction %.3f)",
     name.c_str(), primary_type.c_str(), primary_name.c_str(), target_gap_, max_correction_);
@@ -137,18 +154,25 @@ void FollowWall::cleanup()
   scan_sub_.reset();
   map_sub_.reset();
   state_pub_.reset();
+  front_state_pub_.reset();
 }
 
 void FollowWall::activate()
 {
   primary_->activate();
   state_pub_->on_activate();
+  if (front_state_pub_) {
+    front_state_pub_->on_activate();
+  }
 }
 
 void FollowWall::deactivate()
 {
   primary_->deactivate();
   state_pub_->on_deactivate();
+  if (front_state_pub_) {
+    front_state_pub_->on_deactivate();
+  }
 }
 
 // ---- 입력 ----
@@ -173,17 +197,27 @@ void FollowWall::setPlan(const nav_msgs::msg::Path & path)
   plan_ = path;
   rpp_start_ = 0;
   shifted_ = false;
+  front_active_ = false;
   primary_->setPlan(path);
 }
 
 double FollowWall::updateCorrection(
   const geometry_msgs::msg::PoseStamped & pose, msg::FollowWallState & state,
-  double & normal_x, double & normal_y, std::size_t & start, std::size_t & nearest)
+  msg::FollowWallState & front_state, double speed, double & offset_x, double & offset_y,
+  std::size_t & start, std::size_t & nearest)
 {
-  // 보정하지 않을 때는 거른 값을 비운다
-  auto none = [&]() {
+  offset_x = 0.0;
+  offset_y = 0.0;
+  // 옆 벽을 보정하지 않을 때는 거른 값을 비운다
+  auto no_side = [&]() {
       filtered_error_ = 0.0;
       filter_side_ = 0;
+      side_normal_known_ = false;
+    };
+  // 입력이 없어 아무것도 보정하지 않을 때는 앞 벽 값도 버린다
+  auto none = [&]() {
+      no_side();
+      front_active_ = false;
       return 0.0;
     };
   start = rpp_start_;
@@ -270,20 +304,109 @@ double FollowWall::updateCorrection(
   state.fit_points = m.measured.inliers;
   state.fit_rms = m.measured.rms;
   state.angle_diff = m.angle_diff;
+
+  // 같은 벽인지: 법선이 30도 안으로 같은 쪽
+  const double same_wall = std::cos(M_PI / 6.0);
+
+  // 옆 벽: 거르기, 데드밴드, 상한
+  double shift = 0.0;
+  double normal_x = 0.0, normal_y = 0.0;
   if (!m.valid) {
-    return none();
+    no_side();
+  } else {
+    normal_x = std::cos(yaw) * m.measured.nx - std::sin(yaw) * m.measured.ny;
+    normal_y = std::sin(yaw) * m.measured.nx + std::cos(yaw) * m.measured.ny;
+    bool restart = m.side != filter_side_;
+    // 같은 옆 창에 다른 벽이 들어온 것도 새 벽으로 본다(앞 벽 보정을 켰을 때만)
+    if (front_wall_ && side_normal_known_ && side_nx_ * normal_x + side_ny_ * normal_y < same_wall) {
+      restart = true;
+    }
+    if (restart) {
+      filtered_error_ = 0.0;
+      filter_side_ = m.side;
+      // 앞에서 재던 벽이 옆 벽이 됐으면 그 값에서 이어 간다
+      if (front_active_ && front_nx_ * normal_x + front_ny_ * normal_y >= same_wall) {
+        filtered_error_ = front_filtered_;
+        front_active_ = false;
+      }
+    }
+    side_nx_ = normal_x;
+    side_ny_ = normal_y;
+    side_normal_known_ = true;
+    filtered_error_ += filter_alpha_ * (m.error - filtered_error_);
+    state.filtered_error = filtered_error_;
+    shift = shapeCorrection(filtered_error_, deadband_, max_correction_);
+    offset_x = shift * normal_x;
+    offset_y = shift * normal_y;
   }
 
-  // 거르기, 데드밴드, 상한
-  if (m.side != filter_side_) {
-    filtered_error_ = 0.0;
-    filter_side_ = m.side;
+  // 앞 벽(기본 끔): 옆 벽을 따라가는 동안에만 시작하고, 안 보이면 front_hold까지만 쥔다.
+  // 옆 필터가 보고 있는 벽은 앞 벽으로 다시 재지 않는다
+  if (front_wall_) {
+    const WallMeasurement f = measureFront(points, *map, p, wall_params_, front_half_angle_, front_range_);
+    const rclcpp::Time now = clock_->now();
+    front_state.wall_seen = f.valid;
+    front_state.measured_dist = f.measured.dist;
+    front_state.expected_dist = f.expected.dist;
+    front_state.error = f.error;
+    front_state.line_start.x = f.measured.start.x;
+    front_state.line_start.y = f.measured.start.y;
+    front_state.line_end.x = f.measured.end.x;
+    front_state.line_end.y = f.measured.end.y;
+    front_state.fit_points = f.measured.inliers;
+    front_state.fit_rms = f.measured.rms;
+    front_state.angle_diff = f.angle_diff;
+    const double fnx = std::cos(yaw) * f.measured.nx - std::sin(yaw) * f.measured.ny;
+    const double fny = std::sin(yaw) * f.measured.nx + std::cos(yaw) * f.measured.ny;
+    const bool side_has_it = m.valid && f.valid && fnx * normal_x + fny * normal_y >= same_wall;
+    if (f.valid && !side_has_it) {
+      if (front_active_ && front_nx_ * fnx + front_ny_ * fny < same_wall) {
+        front_active_ = false;
+      }
+      if (!front_active_ && m.valid) {
+        front_active_ = true;
+        front_filtered_ = 0.0;
+      }
+      if (front_active_) {
+        // scan이 찍힌 뒤 자세 시각까지 벽 쪽으로 나아간 거리는 오차가 아니다
+        rclcpp::Time pose_time(pose.header.stamp, clock_->get_clock_type());
+        if (pose_time.nanoseconds() == 0) {
+          pose_time = now;
+        }
+        const double lag = std::clamp(
+          (pose_time - rclcpp::Time(scan->header.stamp, clock_->get_clock_type())).seconds(),
+          0.0, scan_timeout_);
+        const double error = f.error - speed * f.measured.nx * lag;
+        front_filtered_ += filter_alpha_ * (error - front_filtered_);
+        front_nx_ = fnx;
+        front_ny_ = fny;
+        front_seen_ = now;
+      }
+    } else if (front_active_) {
+      const bool side_took_it = m.valid && front_nx_ * normal_x + front_ny_ * normal_y >= same_wall;
+      if (side_took_it || (now - front_seen_).seconds() > front_hold_) {
+        front_active_ = false;
+      }
+    }
   }
-  filtered_error_ += filter_alpha_ * (m.error - filtered_error_);
-  state.filtered_error = filtered_error_;
-  normal_x = std::cos(yaw) * m.measured.nx - std::sin(yaw) * m.measured.ny;
-  normal_y = std::sin(yaw) * m.measured.nx + std::cos(yaw) * m.measured.ny;
-  return shapeCorrection(filtered_error_, deadband_, max_correction_);
+  if (front_active_) {
+    const double front_shift = shapeCorrection(front_filtered_, deadband_, max_correction_);
+    front_state.filtered_error = front_filtered_;
+    front_state.applied_shift = front_shift;
+    offset_x += front_shift * front_nx_;
+    offset_y += front_shift * front_ny_;
+    // 두 벽이 직각이 아니어도 어느 벽 쪽으로든 상한을 넘겨 옮기지 않는다
+    for (const auto & n : {std::pair<double, double>{normal_x, normal_y},
+        std::pair<double, double>{front_nx_, front_ny_}})
+    {
+      const double along = std::abs(offset_x * n.first + offset_y * n.second);
+      if (along > max_correction_) {
+        offset_x *= max_correction_ / along;
+        offset_y *= max_correction_ / along;
+      }
+    }
+  }
+  return shift;
 }
 
 geometry_msgs::msg::TwistStamped FollowWall::computeVelocityCommands(
@@ -293,14 +416,17 @@ geometry_msgs::msg::TwistStamped FollowWall::computeVelocityCommands(
   msg::FollowWallState state;
   state.header.stamp = clock_->now();
   state.header.frame_id = costmap_ros_->getBaseFrameID();
-  double nx = 0.0, ny = 0.0;
+  msg::FollowWallState front_state;
+  front_state.header = state.header;
+  double ox = 0.0, oy = 0.0;
   std::size_t start = 0, nearest = 0;
-  const double shift = updateCorrection(pose, state, nx, ny, start, nearest);
+  const double shift = updateCorrection(
+    pose, state, front_state, velocity.linear.x, ox, oy, start, nearest);
 
   // 보정이 있으면 옮긴 경로를, 보정이 끝나면 원래 경로를 RPP가 쥐고 있었을 시작부터 넘긴다
-  if (shift != 0.0) {
+  if (shift != 0.0 || front_state.applied_shift != 0.0) {
     primary_->setPlan(shiftPath(
-        plan_, start, nearest, shift * nx, shift * ny, shift_full_length_, shift_taper_length_));
+        plan_, start, nearest, ox, oy, shift_full_length_, shift_taper_length_));
     shifted_ = true;
   } else if (shifted_) {
     primary_->setPlan(shiftPath(plan_, start, nearest, 0.0, 0.0, 0.0, 0.0));
@@ -309,6 +435,9 @@ geometry_msgs::msg::TwistStamped FollowWall::computeVelocityCommands(
   state.applied_shift = shift;
   if (state_pub_ && state_pub_->is_activated()) {
     state_pub_->publish(state);
+  }
+  if (front_state_pub_ && front_state_pub_->is_activated()) {
+    front_state_pub_->publish(front_state);
   }
   return primary_->computeVelocityCommands(pose, velocity, goal_checker);
 }
@@ -327,6 +456,8 @@ void FollowWall::reset()
 {
   filtered_error_ = 0.0;
   filter_side_ = 0;
+  side_normal_known_ = false;
+  front_active_ = false;
   primary_->reset();
 }
 

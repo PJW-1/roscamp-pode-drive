@@ -133,6 +133,22 @@ std::vector<Point2> selectWindow(
   return out;
 }
 
+std::vector<Point2> selectFront(
+  const std::vector<Point2> & points, double half_angle, double range)
+{
+  std::vector<Point2> out;
+  for (const auto & p : points) {
+    const double r = std::hypot(p.x, p.y);
+    if (!(r > 0.0) || r > range) {
+      continue;
+    }
+    if (std::abs(std::atan2(p.y, p.x)) <= half_angle) {
+      out.push_back(p);
+    }
+  }
+  return out;
+}
+
 // ---- 지도 광선 ----
 
 double raycast(
@@ -192,6 +208,56 @@ double raycast(
   }
 }
 
+bool isOuterWall(
+  const nav_msgs::msg::OccupancyGrid & grid, double x0, double y0, double theta,
+  int occupied_threshold)
+{
+  const double res = grid.info.resolution;
+  const int w = static_cast<int>(grid.info.width);
+  const int h = static_cast<int>(grid.info.height);
+  if (res <= 0.0 || w == 0 || h == 0 || grid.data.size() < static_cast<std::size_t>(w * h)) {
+    return false;
+  }
+  const double oyaw = yawOf(grid.info.origin.orientation);
+  const double rx = x0 - grid.info.origin.position.x;
+  const double ry = y0 - grid.info.origin.position.y;
+  const double gx = (std::cos(oyaw) * rx + std::sin(oyaw) * ry) / res;
+  const double gy = (-std::sin(oyaw) * rx + std::cos(oyaw) * ry) / res;
+  const double dx = std::cos(theta - oyaw);
+  const double dy = std::sin(theta - oyaw);
+  // 광선이 지나는 칸을 하나씩(DDA) 보며 점유 → 비점유 → 다시 점유(안쪽 벽)인지 본다. 미지 칸은 비점유로 본다
+  int ix = static_cast<int>(std::floor(gx));
+  int iy = static_cast<int>(std::floor(gy));
+  const double inf = std::numeric_limits<double>::infinity();
+  const int sx = dx > 0.0 ? 1 : -1;
+  const int sy = dy > 0.0 ? 1 : -1;
+  double tmax_x = std::abs(dx) < 1e-12 ? inf : ((ix + (dx > 0.0 ? 1 : 0)) - gx) / dx;
+  double tmax_y = std::abs(dy) < 1e-12 ? inf : ((iy + (dy > 0.0 ? 1 : 0)) - gy) / dy;
+  const double tdx = std::abs(dx) < 1e-12 ? inf : 1.0 / std::abs(dx);
+  const double tdy = std::abs(dy) < 1e-12 ? inf : 1.0 / std::abs(dy);
+  int phase = 0;  // 0 벽 앞, 1 벽 안, 2 벽 뒤
+  while (true) {
+    if (ix < 0 || iy < 0 || ix >= w || iy >= h) {
+      return phase > 0;
+    }
+    const bool occupied = grid.data[static_cast<std::size_t>(iy) * w + ix] >= occupied_threshold;
+    if (phase == 0 && occupied) {
+      phase = 1;
+    } else if (phase == 1 && !occupied) {
+      phase = 2;
+    } else if (phase == 2 && occupied) {
+      return false;
+    }
+    if (tmax_x < tmax_y) {
+      tmax_x += tdx;
+      ix += sx;
+    } else {
+      tmax_y += tdy;
+      iy += sy;
+    }
+  }
+}
+
 std::vector<Point2> expectedPoints(
   const nav_msgs::msg::OccupancyGrid & grid, const Pose2 & pose,
   const std::vector<Point2> & directions, double max_range, int occupied_threshold)
@@ -209,20 +275,23 @@ std::vector<Point2> expectedPoints(
 
 // ---- 벽 판정 ----
 
-WallMeasurement measureSide(
-  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
-  const Pose2 & pose, int side, const WallParams & params)
+namespace
+{
+
+// 창 안의 점 pts로 벽 하나를 판정한다(range: 그 창의 거리, max_expected_dist: 0이면 보지 않는다)
+WallMeasurement measurePoints(
+  const std::vector<Point2> & pts, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, int side, const WallParams & params, double range, double max_expected_dist)
 {
   WallMeasurement m;
   m.side = side;
-  const auto pts = selectWindow(scan_points, side, params.window);
   m.measured = fitLine(pts, params.fit);
   if (!m.measured.ok) {
     return m;
   }
   // 같은 추정 자세에서 같은 방향으로 지도를 본다
   const auto exp_pts =
-    expectedPoints(grid, pose, pts, params.window.range + params.max_error, params.occupied_threshold);
+    expectedPoints(grid, pose, pts, range + params.max_error, params.occupied_threshold);
   m.expected = fitLine(exp_pts, params.fit);
   if (!m.expected.ok) {
     return m;
@@ -231,6 +300,42 @@ WallMeasurement measureSide(
   m.angle_diff = std::acos(std::min(1.0, std::abs(dot)));
   m.error = m.measured.dist - m.expected.dist;
   m.valid = m.angle_diff <= params.max_angle_diff && std::abs(m.error) <= params.max_error;
+  if (m.valid && max_expected_dist > 0.0 && m.expected.dist > max_expected_dist) {
+    m.valid = false;
+  }
+  if (m.valid && params.outer_only) {
+    // 지도 벽 쪽 법선(몸 기준)을 지도 방향으로 바꿔 그 벽 뒤를 본다. 법선 광선은 진열대 끝 옆
+    // 틈으로 빠질 수 있어, 기대 직선 양 끝 쪽 광선도 모두 바깥 벽이어야 믿는다
+    const double normal = pose.yaw + std::atan2(m.expected.ny, m.expected.nx);
+    const double to_start = pose.yaw + std::atan2(m.expected.start.y, m.expected.start.x);
+    const double to_end = pose.yaw + std::atan2(m.expected.end.y, m.expected.end.x);
+    m.valid = isOuterWall(grid, pose.x, pose.y, normal, params.occupied_threshold) &&
+      isOuterWall(grid, pose.x, pose.y, to_start, params.occupied_threshold) &&
+      isOuterWall(grid, pose.x, pose.y, to_end, params.occupied_threshold);
+  }
+  return m;
+}
+
+}  // namespace
+
+WallMeasurement measureSide(
+  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, int side, const WallParams & params)
+{
+  return measurePoints(
+    selectWindow(scan_points, side, params.window), grid, pose, side, params,
+    params.window.range, params.max_expected_dist);
+}
+
+WallMeasurement measureFront(
+  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, const WallParams & params, double half_angle, double range)
+{
+  auto m = measurePoints(selectFront(scan_points, half_angle, range), grid, pose, 0, params, range, 0.0);
+  // 비스듬히 본 벽은 앞 벽이 아니다
+  if (m.valid && m.measured.nx < std::abs(m.measured.ny)) {
+    m.valid = false;
+  }
   return m;
 }
 
@@ -313,6 +418,13 @@ nav_msgs::msg::Path shiftPath(
     return out;
   }
   start = std::min(start, ps.size() - 1);
+  // 각 점에서 경로 끝까지 남은 길이
+  std::vector<double> left(ps.size(), 0.0);
+  for (std::size_t i = ps.size() - 1; i > start; --i) {
+    left[i - 1] = left[i] + std::hypot(
+      ps[i].pose.position.x - ps[i - 1].pose.position.x,
+      ps[i].pose.position.y - ps[i - 1].pose.position.y);
+  }
   double s = 0.0;
   for (std::size_t i = start; i < ps.size(); ++i) {
     if (i > nearest) {
@@ -324,6 +436,8 @@ nav_msgs::msg::Path shiftPath(
     if (s > full_length) {
       wgt = taper_length > 0.0 ? std::max(0.0, 1.0 - (s - full_length) / taper_length) : 0.0;
     }
+    // 끝으로 가며 줄여 끝점은 그대로 둔다
+    wgt = std::min(wgt, taper_length > 0.0 ? left[i] / taper_length : (left[i] > 0.0 ? 1.0 : 0.0));
     auto p = ps[i];
     p.pose.position.x += wgt * offset_x;
     p.pose.position.y += wgt * offset_y;

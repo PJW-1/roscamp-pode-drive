@@ -487,3 +487,20 @@ def test_pode_with_an_unknown_avoidance_package_stops(tmp_path, monkeypatch):
     from ament_index_python.packages import PackageNotFoundError
     with pytest.raises(PackageNotFoundError):
         _nav_args(tmp_path, monkeypatch, avoidance_package="no_such_avoidance_package")
+
+
+# ---- 청소 로봇: 시뮬 파일(MPPI 포함)에 FollowWall을 얹어도 둘 다 controller_plugins에 남는다 ----
+def test_follow_wall_on_the_sim_params_keeps_mppi_and_adds_follow_wall(tmp_path):
+    import importlib.util
+    path = REPO / "pode" / "pode_nav_config" / "launch" / "pode_nav_params.py"
+    spec = importlib.util.spec_from_file_location("pode_nav_params_for_sim", path)
+    owners = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(owners)
+    wall_file = REPO / "pode" / "pode_follow_wall" / "params" / "cleaner_follow_wall.yaml"
+    wall = yaml.safe_load(wall_file.read_text(encoding="utf-8"))
+    sim = yaml.safe_load(_sim(NAV, tmp_path / "nav2_sim.yaml").read_text(encoding="utf-8"))
+    before = list(sim["controller_server"]["ros__parameters"]["controller_plugins"])
+    assert "FollowPathMPPI" in before
+    plugins = owners.with_follow_wall(sim, wall)["controller_server"]["ros__parameters"][
+        "controller_plugins"]
+    assert plugins == [*before, "FollowWall"]

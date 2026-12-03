@@ -1,0 +1,7 @@
+edge 2 trail [(1.4875, 0.1375), (1.568, 0.086), (1.894, 0.086), (1.894, 0.2125), (1.8625, 0.2875)]
+1_on: here (1.8903, 0.2519) seg 3 finish pts 2 edge_clear False; widened body worst wall gap -2.9 mm at (1.89, 0.252, 128.0); on_edge-ish: centre to E wall 89.7 mm
+2_off: here (1.8933, 0.2571) seg 3 finish pts 2 edge_clear False; widened body worst wall gap -7.4 mm at (1.893, 0.257, 135.4); on_edge-ish: centre to E wall 86.7 mm
+3_off: here (1.8979, 0.255) seg 3 finish pts 2 edge_clear False; widened body worst wall gap -12.4 mm at (1.898, 0.255, 137.4); on_edge-ish: centre to E wall 82.1 mm
+4_on: here (1.895, 0.2374) seg 3 finish pts 2 edge_clear False; widened body worst wall gap -5.7 mm at (1.895, 0.237, 123.0); on_edge-ish: centre to E wall 85.0 mm
+5_on: here (1.8985, 0.2472) seg 3 finish pts 2 edge_clear False; widened body worst wall gap -12.0 mm at (1.899, 0.247, 131.8); on_edge-ish: centre to E wall 81.5 mm
+6_off: here (1.899, 0.2533) seg 3 finish pts 2 edge_clear False; widened body worst wall gap -13.4 mm at (1.899, 0.253, 136.9); on_edge-ish: centre to E wall 81.0 mm

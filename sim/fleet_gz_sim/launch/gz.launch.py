@@ -56,14 +56,21 @@ ARGS = {
                                 " RPP(FollowPathThrough)로. false면 모두 FollowPath(둘 다 뜬다)"),
     "scenario_seed": ("", "시나리오 random 블록을 풀 seed(정수). 비면 파일의 seed"),
     "cleaners": ("", "청소 로봇 이름(띄어 씀, 예: pode3). 비면 모두 운반 로봇"),
+    "end_after_clean_laps": ("0", "판 끝 조건(판정용 판). 0보다 크면 모니터가 청소 로봇(cleaners)의"
+                                  " 주차 대신 이 바퀴 수(CLEAN_LAP_DONE)를 기다린다. 0이면 모두 주차해야 끝"),
     "cleaner_follow_wall": ("false", "true면 청소 로봇(cleaners)의 Nav2에 다섯째 controller"
                                      " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
                                      " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
                                      "(main과 같음, 실물 확인 전)"),
+    "cleaner_follow_wall_options": ("", "FollowWall 고쳐 보기 후보(띄어 씀, 예: front corner). 기본 빈 값."
+                                        " cleaner_follow_wall:=true인 청소 로봇에만 간다"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
                                            " Through, Reverse)도 충돌 검사를 켠다. 마당은 늘 켬"),
+    "cleaner_collision_check": ("false", "시뮬 전용. true면 청소 로봇(cleaners)만 고정 경로 controller 셋의"
+                                        " 충돌 검사를 켠다(FollowWall은 FollowPath 값을 따른다)."
+                                        " 운반 로봇은 fixed_line_collision_check를 따른다"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
                             "(pode_scan_filter). false면 띄우지 않는다(비교용)"),
     "wall_band_m": ("0.05", "스캔 거르개: 벽·진열대에서 이만큼 안의 점을 지운다(m)."
@@ -272,10 +279,11 @@ def params_for(params_file: str, result_dir: str, battery_low_pct: str = "") -> 
 def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
           layout: str, params_file: str = "", obstacles_file: str = "", check: bool = True,
           scenario_seed: int | None = None, use_order_model: bool | None = None,
-          record: str = "", cleaners: str = "") -> list:
+          record: str = "", cleaners: str = "", clean_laps: int = 0) -> list:
     """진짜 관제와 가짜 작업셀, 출고 팔, central, 모니터, 장애물(있으면). 모두 Gazebo 시계.
     record: 관제 기록 파일(비면 안 남김). layout: map_file(배치 이름). scenario_seed, use_order_model: None이면 넘기지 않는다.
     cleaners: 관제 노드 파라미터 cleaners(청소 로봇 이름). 비면 넘기지 않는다.
+    clean_laps: 0보다 크면 모니터가 청소 로봇의 주차 대신 이 바퀴 수를 기다려 판을 끝낸다.
     """
     from fake_robots.common import split_fake_arms
     from fleet_core.fleet_map import load_fleet_map
@@ -319,7 +327,9 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
     if monitor:
         node = Node(package="fake_robots", executable="scenario_monitor_node",
                     name="scenario_monitor", output="screen",
-                    parameters=[{**common, "result_dir": result_dir, "params_file": params_file}],
+                    parameters=[{**common, "result_dir": result_dir, "params_file": params_file,
+                                 **({"cleaners": cleaners, "end_after_clean_laps": clean_laps}
+                                    if clean_laps > 0 else {})}],
                     on_exit=Shutdown())
         actions.append(node)
     return actions
@@ -384,6 +394,15 @@ def _start(context):
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
+    wall_options = " ".join(value("cleaner_follow_wall_options").split())
+    if wall_options:
+        unknown = [n for n in wall_options.split() if n not in launch_parts.FOLLOW_WALL_OPTIONS]
+        if unknown or not walls & set(robots):
+            raise ValueError(f"cleaner_follow_wall_options={wall_options!r}: known "
+                             f"{launch_parts.FOLLOW_WALL_OPTIONS}, needs a cleaner of this layout and cleaner_follow_wall:=true")
+    # 청소 로봇만 고정 경로 충돌 검사를 켠다(시뮬 전용 스위치)
+    checked = (set(value("cleaners").split())
+               if flag(value("cleaner_collision_check"), "cleaner_collision_check") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -418,7 +437,8 @@ def _start(context):
                                       nav_composition=composed,
                                       through_controller_id=(launch_parts.THROUGH_CONTROLLER
                                                              if through else ""),
-                                      nav_max_speed=max_speed, fixed_line_check=fixed_check,
+                                      nav_max_speed=max_speed,
+                                      fixed_line_check=fixed_check or robot in checked,
                                       narrow_strips=strips,
                                       wall_band_m=float(value("wall_band_m")),
                                       peer_layer=peers, nav_overrides=nav_overrides,
@@ -430,7 +450,9 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra)
+                                      follow_wall=robot in walls,
+                                      follow_wall_options=wall_options if robot in walls else "",
+                                      fsm_extra=fsm_extra)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
@@ -452,6 +474,10 @@ def _start(context):
               if flag(value("fleet_record"), "fleet_record") else "")
     order = (None if not value("use_order_model").strip()
              else flag(value("use_order_model"), "use_order_model"))
+    laps_text = value("end_after_clean_laps").strip()
+    if not laps_text.isdigit():
+        raise ValueError(f"end_after_clean_laps must be a whole number >= 0, got {laps_text!r}")
+    clean_laps = int(laps_text)
 
     def after_wait(event, _context):
         if event.returncode != 0:
@@ -460,7 +486,7 @@ def _start(context):
             return []
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
                      params_file, obstacles_file, check, scenario_seed, order, record,
-                     LaunchConfiguration("cleaners", default="").perform(context))
+                     LaunchConfiguration("cleaners", default="").perform(context), clean_laps)
 
     actions += [wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
     return actions

@@ -735,6 +735,120 @@ def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made
                for args, sets in _fsm_scope(actions).values())
 
 
+# ---- 청소 로봇만 고정 경로 충돌 검사(cleaner_collision_check, 시뮬 전용) ----
+def _fixed_line_checks(actions) -> dict:
+    """로봇마다 고정 경로 controller 셋의 충돌 검사 값."""
+    from fleet_gz_sim.launch_parts import FIXED_LINE_CONTROLLERS
+    return {launch_args(i)["namespace"]:
+            [_controllers(launch_args(i)["params_file"])[name]["use_collision_detection"]
+             for name in FIXED_LINE_CONTROLLERS]
+            for i in includes(actions, "nav2.launch.py")}
+
+
+def test_the_cleaner_collision_check_turns_on_only_the_cleaners_fixed_lines(made):
+    seen = _fixed_line_checks(run(made, layout="d2", cleaners="pode3", cleaner_collision_check="true"))
+    assert seen == {"pode1": [False] * 3, "pode2": [False] * 3, "pode3": [True] * 3}
+
+
+def test_the_cleaner_collision_check_is_off_by_default_and_needs_a_cleaner(made):
+    for over in ({"cleaners": "pode3"}, {"cleaner_collision_check": "true"}):
+        seen = _fixed_line_checks(run(made, layout="d2", **over))
+        assert seen == {"pode1": [False] * 3, "pode2": [False] * 3, "pode3": [False] * 3}
+
+
+def test_the_cleaner_collision_check_reaches_the_follow_wall_cleaner(made):
+    """FollowWall은 nav2.launch.py가 이 params_file의 FollowPath 값을 베껴 만든다
+    (베끼기는 pode_nav_config test_a_changed_followpath_speed_and_collision_check_carry_over)."""
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_collision_check="true")
+    seen = {launch_args(i)["namespace"]:
+            (launch_args(i)["follow_wall"],
+             _controllers(launch_args(i)["params_file"])["FollowPath"]["use_collision_detection"])
+            for i in includes(actions, "nav2.launch.py")}
+    assert seen == {"pode1": ("false", False), "pode2": ("false", False), "pode3": ("true", True)}
+
+
+def test_the_whole_fleet_switch_still_turns_every_robot_on(made):
+    seen = _fixed_line_checks(run(made, layout="d2", cleaners="pode3", fixed_line_collision_check="true"))
+    assert seen == {"pode1": [True] * 3, "pode2": [True] * 3, "pode3": [True] * 3}
+
+
+def test_a_misspelt_cleaner_collision_check_starts_nothing(made):
+    with pytest.raises(ValueError, match="cleaner_collision_check"):
+        run(made, cleaners="pode3", cleaner_collision_check="ture")
+
+
+# ---- 판 끝 조건(opt-in): 모니터가 청소 로봇의 바퀴 수를 기다린다 ----
+def _monitor(made, **over):
+    [monitor] = nodes(after_wait(run(made, layout="v7", scenario=scenario("gz_v7"), **over)),
+                      "scenario_monitor_node")
+    return params(monitor)
+
+
+def test_by_default_the_monitor_waits_for_every_robot_to_park(made):
+    p = _monitor(made, cleaners="pode3")
+    assert "end_after_clean_laps" not in p and "cleaners" not in p
+
+
+def test_end_after_clean_laps_goes_to_the_monitor_with_the_cleaners(made):
+    p = _monitor(made, cleaners="pode3", end_after_clean_laps="1")
+    assert p["end_after_clean_laps"] == 1 and p["cleaners"] == "pode3"
+
+
+# ---- FollowWall 고쳐 보기 후보(cleaner_follow_wall_options, 기본 빈 값) ----
+def _wall_options(actions) -> dict:
+    return {launch_args(i)["namespace"]: launch_args(i)["follow_wall_options"]
+            for i in includes(actions, "nav2.launch.py")}
+
+
+def test_the_follow_wall_options_reach_only_the_follow_wall_cleaner(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_follow_wall_options="front corner")
+    assert _wall_options(actions) == {"pode1": "", "pode2": "", "pode3": "front corner"}
+
+
+def test_the_amcl_option_reaches_only_the_follow_wall_cleaner(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_follow_wall_options="amcl")
+    assert _wall_options(actions) == {"pode1": "", "pode2": "", "pode3": "amcl"}
+
+
+def test_no_follow_wall_option_is_given_by_default(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true")
+    assert set(_wall_options(actions).values()) == {""}
+
+
+@pytest.mark.parametrize("over", [{"cleaners": "pode3"}, {"cleaner_follow_wall": "true"},
+                                  {"cleaners": "pode9", "cleaner_follow_wall": "true"}],
+                         ids=["switch_off", "no_cleaner", "cleaner_not_in_the_layout"])
+def test_follow_wall_options_without_a_follow_wall_cleaner_stop_the_launch(made, over):
+    with pytest.raises(ValueError, match="cleaner_follow_wall_options"):
+        run(made, layout="d2", cleaner_follow_wall_options="front", **over)
+
+
+def test_an_unknown_follow_wall_option_stops_the_launch(made):
+    with pytest.raises(ValueError, match="cleaner_follow_wall_options"):
+        run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+            cleaner_follow_wall_options="fornt")
+
+
+def test_the_sim_knows_the_same_follow_wall_options_as_the_nav_config():
+    import importlib.util
+    from fleet_gz_sim.launch_parts import FOLLOW_WALL_OPTIONS
+    spec = importlib.util.spec_from_file_location(
+        "pode_nav_params",
+        Path(__file__).parents[3] / "pode" / "pode_nav_config" / "launch" / "pode_nav_params.py")
+    nav = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nav)
+    assert set(FOLLOW_WALL_OPTIONS) == set(nav.FOLLOW_WALL_OPTIONS)
+
+
+@pytest.mark.parametrize("bad", ["-1", "one", "1.5"])
+def test_a_bad_end_after_clean_laps_stops_the_launch(made, bad):
+    with pytest.raises(ValueError, match="end_after_clean_laps"):
+        run(made, cleaners="pode3", end_after_clean_laps=bad)
+
+
 def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
     with pytest.raises(ValueError, match="cleaner_follow_wall"):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
