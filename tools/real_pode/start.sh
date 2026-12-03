@@ -9,6 +9,8 @@
 # RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
 # 가림이 비운 섹터 채우기: RL_POLICY=... RL_SCAN_MASK=... RL_SCAN_MASK_FILL=1 start.sh ...
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
+# 청소 로봇 AMCL 후보는 CLEANER=1 CLEANER_AMCL=1 start.sh ...  (그 판의 청소 로봇 AMCL만 transform_tolerance 0.3,
+#   update_min_d 0.05. docs/real_follow_wall_amcl_plan_2026-12-04.md)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
@@ -29,7 +31,7 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER CLEANER_AMCL MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -102,6 +104,15 @@ case $wall in
   1) wall=true ;;
   *) echo "bad CLEANER: use 1 (or unset/0)"; exit 2 ;;
 esac
+# CLEANER_AMCL은 1이면 청소 로봇 AMCL 후보(follow_wall_options:=amcl), 비었거나 0이면 끈다.
+# 그 밖의 값은 거절한다. CLEANER=1이어야 한다(운반 로봇의 AMCL은 바꾸지 않는다)
+wamcl=${CLEANER_AMCL:-0}
+case $wamcl in
+  0) wamcl= ;;
+  1) wamcl=amcl ;;
+  *) echo "bad CLEANER_AMCL: use 1 (or unset/0)"; exit 2 ;;
+esac
+[ -z "$wamcl" ] || [ -n "$wall" ] || { echo "CLEANER_AMCL=1 needs CLEANER=1 (cleaner robot only)"; exit 2; }
 # MPPI는 1이면 MPPI 측정(mppi_timed:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
 mppi=${MPPI:-0}
 case $mppi in
@@ -142,9 +153,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "$9" ] || extra+=(log_level:=info)
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
+  [ -z "${12}" ] || extra+=(follow_wall_options:="${12}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$wamcl" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -165,5 +177,6 @@ if [ -n "$nomo" ]; then
   echo "started NO MOTION at ($2, $3, $4) (group $(cat logs/launch.pid)), log $PWD/$log"
 else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
+  [ -z "$wamcl" ] || echo "cleaner amcl candidate on (transform_tolerance 0.3, update_min_d 0.05)"
   [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
 fi

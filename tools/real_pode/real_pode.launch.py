@@ -37,7 +37,7 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed")
+             "follow_wall", "follow_wall_options", "mppi_timed")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type")
@@ -120,6 +120,10 @@ def generate_launch_description():
         DeclareLaunchArgument("follow_wall", default_value="false",
                               description="true면 청소 로봇: Nav2에 FollowWall을 더하고 pode_fsm의"
                                           " 앞 경로를 모두 그것으로(pode_follow_wall이 깔려 있어야)"),
+        DeclareLaunchArgument("follow_wall_options", default_value="",
+                              description="청소 로봇 후보(빈 값이 기본): amcl이면 그 로봇 AMCL의"
+                                          " transform_tolerance 0.3, update_min_d 0.05."
+                                          " follow_wall이 true여야 한다(start.sh CLEANER_AMCL=1)"),
         DeclareLaunchArgument("mppi_timed", default_value="false",
                               description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
                                           " TimingShim)로(nav2_mppi_controller와"
