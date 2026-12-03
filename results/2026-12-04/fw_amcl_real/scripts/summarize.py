@@ -22,6 +22,8 @@ LEG_ENDS = {"CLEAN_SENT", "CLEAN_LINE_DONE", "CLEAN_EDGE_LEG_DONE", "CLEAN_EDGE_
 GAP_LO, GAP_HI, GAP_RATIO = 0.020, 0.040, 0.90
 SEEN_MIN = 0.80
 SPIN_MAX_S = 3.0
+EDGE_LEGS = 4  # v7 가장자리 다리 수(edge 0~3)
+STUCK_STOP = 5  # 계획서 3.4: CLEAN_STUCK이 이보다 많으면 판을 끝내고 실패로 센다
 FAR_SHIFT_MAX = 0.05
 BOARD_MEAN_MAX = 90.0
 THROTTLE_BITS = 0xF  # get_throttled 비트 0~3: 저전압, 주파수 제한, 쓰로틀, 온도 소프트 제한(지금 상태)
@@ -69,7 +71,9 @@ def estimate(amcl, odom, t):
     o_now = latest(odom, t)
     if a is None or o_now is None:
         return None
-    o_then = latest(odom, a[0]) or odom[0]
+    o_then = latest(odom, a[0])
+    if o_then is None:
+        return None
     return compose(a[1], between(o_then[1], o_now[1]))
 
 
@@ -174,7 +178,7 @@ def cpu_summary(rows, t0, t1):
     rows = [r for r in rows if t0 <= float(r["t_s"]) <= t1]
     cont = {}
     fsm = {}
-    board, temps, throttled = [], [], set()
+    board, temps, throttled, n_throttled = [], [], set(), 0
     for r in rows:
         if r["kind"] == "proc" and r["name"].startswith("component_cont"):
             cont[r["t_s"]] = cont.get(r["t_s"], 0.0) + float(r["cpu_pct"])
@@ -187,13 +191,14 @@ def cpu_summary(rows, t0, t1):
                 temps.append(float(r["temp_c"]))
             if r["throttled"]:
                 throttled.add(r["throttled"])
+                n_throttled += 1
 
     def mean(v):
-        return round(sum(v) / len(v), 1) if v else None
+        return sum(v) / len(v) if v else None
     return {"samples": len(board), "nav2_container_mean": mean(list(cont.values())),
             "nav2_container_p95": pct(list(cont.values()), 95), "pode_fsm_mean": mean(list(fsm.values())),
             "board_mean": mean(board), "board_p95": pct(board, 95), "temp_max_c": max(temps, default=None),
-            "throttled": sorted(throttled),
+            "throttled": sorted(throttled), "throttle_samples": n_throttled,
             "throttle_bits_0_3": any(int(x, 16) & THROTTLE_BITS for x in throttled)}
 
 
@@ -214,6 +219,12 @@ def read_bag(path, topics):
     return out
 
 
+def stamp(msg, t_bag):
+    """메시지 header 시각(로봇 시계, s). 비었으면 bag 기록 시각."""
+    st = msg.header.stamp
+    return st.sec + st.nanosec * 1e-9 if st.sec or st.nanosec else t_bag
+
+
 def run_meta(text):
     """run_<TAG>.log에서 시계 차(로봇 − PC, s), cpu 기록 시작(로봇 epoch), launch 기록 이름."""
     def last(pat):
@@ -226,7 +237,7 @@ def run_meta(text):
             [round(x, 3) for x in offs])
 
 
-def analyze(tag, mode, bias_mm):
+def analyze(tag, mode, bias_mm, contact):
     from fleet_core.coverage import FOOTPRINT
     from fleet_core.fleet_map import load_fleet_map
     bounds = load_fleet_map("v7").bounds()
@@ -238,30 +249,34 @@ def analyze(tag, mode, bias_mm):
     rows = [r for r in rows if "t" in r]
     legs = legs_from_record(rows)
     ev = [r for r in rows if r.get("out") == "EventOut" and r.get("robot") == NS]
-    res = {"tag": tag, "mode": mode, "tape_bias_mm": bias_mm, "clock_offset_s": offs,
+    res = {"tag": tag, "mode": mode, "tape_bias_mm": bias_mm, "contact": contact, "clock_offset_s": offs,
            "clean_stuck": sum(r["code"] == "CLEAN_STUCK" for r in ev),
            "lap_done": next((r["detail"] for r in ev if r["code"] == "CLEAN_LAP_DONE"), None),
            "laps_end": any(r["code"] == "CLEAN_LAPS_END" for r in ev),
            "edge_done": any(r["code"] == "CLEAN_EDGE_DONE" for r in ev),
            "edge_legs_sent": sorted({name for kind, name, *_ in legs if kind == "edge"})}
+    res["lap_skipped_none"] = bool(res["lap_done"]) and "skipped []" in res["lap_done"]
     start = next((r["t"] for r in ev if r["code"] == "CLEAN_LAP_START"), None)
     done = next((r["t"] for r in ev if r["code"] == "CLEAN_LAP_DONE"), None)
     bag = read_bag(BASE / "robot" / tag, [f"/{NS}/FollowWall/state", f"/{NS}/amcl_pose", f"/{NS}/odom",
                                           f"/{NS}/cmd_vel"])
     res["bag_counts"] = {t: len(v) for t, v in bag.items()}
-    amcl = [(t, (m.pose.pose.position.x, m.pose.pose.position.y, yaw_of(m.pose.pose.orientation)))
+    # header 시각으로 다시 줄 세운다(bag 기록 순서와 다를 수 있다)
+    amcl = [(stamp(m, t), (m.pose.pose.position.x, m.pose.pose.position.y, yaw_of(m.pose.pose.orientation)))
             for t, m in bag[f"/{NS}/amcl_pose"]]
-    odom = [(t, (m.pose.pose.position.x, m.pose.pose.position.y, yaw_of(m.pose.pose.orientation)))
+    odom = [(stamp(m, t), (m.pose.pose.position.x, m.pose.pose.position.y, yaw_of(m.pose.pose.orientation)))
             for t, m in bag[f"/{NS}/odom"]]
+    amcl.sort(key=lambda x: x[0])
+    odom.sort(key=lambda x: x[0])
     states = [(t, {"wall_seen": m.wall_seen, "measured_dist": m.measured_dist,
                    "applied_shift": m.applied_shift, "line_start": (m.line_start.x, m.line_start.y),
                    "line_end": (m.line_end.x, m.line_end.y)}) for t, m in bag[f"/{NS}/FollowWall/state"]]
     cv = [(t, (m.linear.x, m.angular.z)) for t, m in bag[f"/{NS}/cmd_vel"]]
     picked, gaps, walls = edge_gaps(states, amcl, odom, legs, offset, bounds, FOOTPRINT, bias_mm / 1000)
     res["edge_picked"] = picked
-    res["edge_seen_frac"] = round(len(gaps) / picked, 3) if picked else None
-    res["edge_gap_in_2_4cm"] = (round(sum(GAP_LO <= g <= GAP_HI for g in gaps) / len(gaps), 3)
-                                if gaps else None)
+    # 판정에 쓰는 값은 반올림하지 않는다(문턱 근처에서 반올림이 미달을 통과로 바꾸지 않게)
+    res["edge_seen_frac"] = len(gaps) / picked if picked else None
+    res["edge_gap_in_2_4cm"] = sum(GAP_LO <= g <= GAP_HI for g in gaps) / len(gaps) if gaps else None
     # 벽 이름(S, N, W, E)마다 표본 수와 2~4 cm 비율: 빠진 자리가 있는지 본다
     res["edge_gap_by_wall"] = {w: [walls.count(w), round(sum(GAP_LO <= g <= GAP_HI for g, x in zip(gaps, walls)
                                                              if x == w) / walls.count(w), 3)]
@@ -271,12 +286,14 @@ def analyze(tag, mode, bias_mm):
     for kind, name, a, b in legs:
         if kind == "edge":
             seg = [(t, m) for t, m in cv if a + offset <= t <= b + offset]
-            spins.append({"leg": name, "spin_s": round(spin_time(seg, b + offset), 2)})
+            # 명령 기록이 없는 다리는 잰 것이 아니다(0 s로 세지 않는다)
+            spins.append({"leg": name, "spin_s": spin_time(seg, b + offset) if seg else None})
     res["edge_spin"] = spins
-    res["edge_spin_max_s"] = max((s["spin_s"] for s in spins), default=None)
+    res["edge_spin_max_s"] = (None if not spins or any(x["spin_s"] is None for x in spins)
+                              else max(x["spin_s"] for x in spins))
     n, nz = far_shift(states, amcl, odom, legs, offset, bounds)
     res["far_line_samples"] = n
-    res["far_line_shift_nonzero_frac"] = round(nz / n, 4) if n else None
+    res["far_line_shift_nonzero_frac"] = nz / n if n else None
     if launch and (BASE / "robot" / "logs" / launch).exists():
         res["launch_log"] = launch
         res["log_counts"] = log_counts((BASE / "robot" / "logs" / launch).read_text(encoding="utf-8",
@@ -305,25 +322,37 @@ def judge(runs):
     out["4 spin"] = (bool(on) and all(r.get("edge_spin_max_s") is not None
                                       and r["edge_spin_max_s"] <= SPIN_MAX_S for r in on),
                      [(r["tag"], r.get("edge_spin_max_s")) for r in runs])
-    # 켬 · 끔 판 수가 다를 수 있어(판이 모자란 경우) 판당 평균으로 견준다. 끔 판이 없으면 0과 견준다
+    # 켬 · 끔 판 수가 다를 수 있어(판이 모자란 경우) 판당 평균으로 견준다. 끔 판이 없으면 견줄 수 없어 못 채움
     def mean(rs, f):
-        return sum(f(r) for r in rs) / len(rs) if rs else 0.0
-    out["1 stuck"] = (bool(on) and mean(on, lambda r: r["clean_stuck"]) <= mean(off, lambda r: r["clean_stuck"]),
+        return sum(f(r) for r in rs) / len(rs)
+    both = bool(on) and bool(off)
+    out["1 stuck"] = (both and mean(on, lambda r: r["clean_stuck"]) <= mean(off, lambda r: r["clean_stuck"]),
                       [(r["tag"], r["clean_stuck"]) for r in runs])
-    out["lap"] = (bool(on) and all(r["lap_done"] and r["laps_end"] and r["edge_done"] for r in on),
-                  [(r["tag"], bool(r["lap_done"]), r["edge_done"], r["laps_end"]) for r in runs])
-    # 기록을 못 가져온 켬 판은 못 채움으로, 끔 판은 0으로 센다
-    ext_on = mean(on, lambda r: (r.get("log_counts") or {}).get("extrapolation", 10 ** 6))
-    ext_off = mean(off, lambda r: (r.get("log_counts") or {}).get("extrapolation", 0))
-    out["tf extrapolation"] = (bool(on) and ext_on <= ext_off,
+    # 바퀴 끝: 포기한 줄 없이 줄과 가장자리 다리 4개를 마치고 집에 섬. CLEAN_STUCK이 5번 넘으면 실패(계획서 3.4)
+    out["lap"] = (bool(on) and all(r["lap_done"] and r.get("lap_skipped_none") and r["laps_end"] and r["edge_done"]
+                                   and len(r["edge_legs_sent"]) == EDGE_LEGS and r["clean_stuck"] <= STUCK_STOP
+                                   for r in on),
+                  [(r["tag"], bool(r["lap_done"]), r.get("lap_skipped_none"), r["edge_done"],
+                    len(r["edge_legs_sent"]), r["laps_end"], r["clean_stuck"]) for r in runs])
+    # 접촉: 끔 판을 포함해 모든 판 0
+    out["5 contact"] = (bool(on) and all(r.get("contact") == 0 for r in runs),
+                        [(r["tag"], r.get("contact")) for r in runs])
+    # 기록을 못 가져온 판은 켬이면 못 채움, 끔이면 비교에서 뺀다
+    ext_off = [r for r in off if (r.get("log_counts") or {}).get("extrapolation") is not None]
+    ext_ok = (both and bool(ext_off)
+              and all((r.get("log_counts") or {}).get("extrapolation") is not None for r in on)
+              and mean(on, lambda r: r["log_counts"]["extrapolation"])
+              <= mean(ext_off, lambda r: r["log_counts"]["extrapolation"]))
+    out["tf extrapolation"] = (ext_ok,
                                [(r["tag"], (r.get("log_counts") or {}).get("extrapolation")) for r in runs])
     out["missed rate"] = (bool(on) and all((r.get("log_counts") or {}).get("missed_rate", 1) == 0 for r in on),
                           [(r["tag"], (r.get("log_counts") or {}).get("missed_rate")) for r in runs])
 
     def board_ok(r):
         c = r.get("cpu_lap")
+        # 쓰로틀을 모든 표본에서 읽었어야 한다(못 읽은 표본이 있으면 잰 것이 아니다)
         return bool(c) and c["board_mean"] is not None and c["board_mean"] <= BOARD_MEAN_MAX \
-            and not c["throttle_bits_0_3"]
+            and c["samples"] > 0 and c.get("throttle_samples") == c["samples"] and not c["throttle_bits_0_3"]
     out["board"] = (bool(on) and all(board_ok(r) for r in on),
                     [(r["tag"], (r.get("cpu_lap") or {}).get("board_mean"),
                       (r.get("cpu_lap") or {}).get("temp_max_c"), (r.get("cpu_lap") or {}).get("throttled"))
@@ -340,11 +369,12 @@ def main(argv=None):
     r.add_argument("tag")
     r.add_argument("mode", choices=("off", "on"))
     r.add_argument("--tape-bias-mm", type=float, required=True)
+    r.add_argument("--contact", type=int, required=True, help="사용자 눈으로 본 접촉 수(STOP으로 막은 것 포함)")
     j = sub.add_parser("judge")
     j.add_argument("summary", nargs="?", default=str(BASE / "runs" / "summary.jsonl"))
     a = ap.parse_args(argv)
     if a.cmd == "run":
-        res = analyze(a.tag, a.mode, a.tape_bias_mm)
+        res = analyze(a.tag, a.mode, a.tape_bias_mm, a.contact)
         line = json.dumps(res, ensure_ascii=False)
         print(line)
         with open(BASE / "runs" / "summary.jsonl", "a", encoding="utf-8") as f:

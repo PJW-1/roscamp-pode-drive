@@ -23,7 +23,7 @@
 - bag: `bag_record.sh`에 `CLEANER=1`이면 `FollowWall/state`를 더하게 했다. 기본 토픽은 그대로다(`tools/test/test_bag_record.py`).
 - 관제: `clean_edge_every: 1`과 `clean_max_laps: 1`을 함께 주면 가장자리 다리 4개 뒤 집에 서고 다음 바퀴를 시작하지 않는다(`test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap`, 코드 변경 없이 통과).
 - 판마다 `up.sh`가 띄운 뒤 `ros2 param get`으로 AMCL 값 둘과 `controller_plugins`의 FollowWall을 확인한다. 바라는 값과 다르면 판을 시작하지 않는다.
-- 로봇 키트가 이 브랜치여야 한다(4절 체크리스트 2).
+- 로봇 키트가 이 브랜치여야 한다(4절 체크리스트 2). `up.sh`는 deploy.sh가 보내는 패키지 소스 전부와 키트 스크립트 셋(`start.sh`, `real_pode.launch.py`, `bag_record.sh`)의 md5 목록을 로봇과 PC HEAD에서 만들어 견주고, 다르면 아무것도 켜지 않고 멈춘다. 로봇에서 소스를 빌드했는지는 `pode_follow_wall` 설치로만 본다.
 
 ## 3. 판 구성
 
@@ -80,17 +80,18 @@
 | 2 | 가장자리 몸–벽 틈 | 아래 5.2 | 켬 판마다 2~4 cm 비율 ≥ 90 %, 측정된 비율 ≥ 80 % |
 | 3 | 먼 줄 보정 | 줄 다리에서 추정 자세가 바깥 벽 0.2 m 밖인 FollowWall 주기 가운데 `applied_shift ≠ 0` 비율 | 켬 판마다 ≤ 5 % (11.2 기준 3과 같음) |
 | 4 | 제자리 돌기 | 가장자리 다리마다 `cmd_vel`의 \|v\| < 0.01, \|w\| > 0.01인 시간(11.2 기준 4와 같은 셈) | 켬 판마다 다리 최대 ≤ 3 s |
-| 1 | `CLEAN_STUCK` | 관제 기록 사건 수 | 켬 판의 판당 평균 ≤ 끔 판의 판당 평균 |
-| — | 바퀴 끝 | `CLEAN_LAP_DONE`, `CLEAN_EDGE_DONE`, `CLEAN_LAPS_END`가 모두 있음 | 켬 판 모두 |
+| 1 | `CLEAN_STUCK` | 관제 기록 사건 수 | 켬 판의 판당 평균 ≤ 끔 판의 판당 평균(끔 판이 없으면 못 채움) |
+| — | 바퀴 끝 | `CLEAN_LAP_DONE`(상세에 `skipped []`), 가장자리 다리 4개를 보냄, `CLEAN_EDGE_DONE`, `CLEAN_LAPS_END`, `CLEAN_STUCK` 5번 이하(3.4) | 켬 판 모두 |
 | 5 | 접촉 | 사용자 눈(판마다 판 끝에 묻고 적는다). STOP으로 막은 것도 접촉으로 센다 | 모든 판(끔 포함) 0 |
-| T | TF 외삽 경고 | 로봇 launch 기록에서 `extrapolat`(대소문자 무시)가 든 줄 수 | 켬 판의 판당 평균 ≤ 끔 판의 판당 평균(기록을 못 가져온 켬 판은 못 채움) |
+| T | TF 외삽 경고 | 로봇 launch 기록에서 `extrapolat`(대소문자 무시)가 든 줄 수 | 켬 판의 판당 평균 ≤ 끔 판의 판당 평균(기록을 못 가져온 켬 판이 있거나 끔 판 기록이 없으면 못 채움) |
 | C | Nav2 · AMCL CPU | `cpu_log.py`(1 s)의 `component_container` 프로세스 CPU(한 코어 기준 %), 바퀴 구간 평균 · p95, 켬 대 끔 | 기록만(아래 까닭) |
-| B | 보드 CPU · 온도 | `cpu_log.py`의 board 줄: 바퀴 구간 평균 CPU, 최고 온도, `get_throttled` | 켬 판마다 평균 ≤ 90 %(TT-56의 보드 여유 10 %), 비트 0~3 한 번도 없음 |
+| B | 보드 CPU · 온도 | `cpu_log.py`의 board 줄: 바퀴 구간 평균 CPU, 최고 온도, `get_throttled` | 켬 판마다 평균 ≤ 90 %(TT-56의 보드 여유 10 %), 모든 표본에서 `get_throttled`를 읽었고 비트 0~3이 한 번도 없음 |
 | M | 제어 주기 놓침 | launch 기록의 `Control loop missed its desired rate` 줄 수 | 켬 판마다 0 (TT-56과 같은 주기 놓침 0 규칙) |
 
 - 판정: 켬 판이 위 판정 칸을 **모두** 채우면 "실물 판에서 후보가 기준을 채움"이라고 적는다. 하나라도 못 채우면 "못 채움"과 그 항목을 적는다. 기본값으로 올릴지는 어느 쪽이든 사용자가 정한다.
 - 끔 판의 기준 2 비율도 같은 방법으로 적는다(켬이 끔보다 나은지 보는 참고). 판정에는 켬 판 값만 쓴다.
 - 판이 모자라면(3.3) 남은 판으로 판정하고 판 수를 함께 적는다. 바퀴를 마치지 못한 켬 판은 "바퀴 끝" 항목을 못 채운 것이다.
+- 잰 값이 없는 항목(가장자리 다리의 `cmd_vel`이 없음, 기록 파일을 못 가져옴 등)은 0이나 통과로 보지 않고 못 채움으로 센다. 문턱과 견주는 값은 반올림하지 않는다.
 
 ### 5.2 실물 벽 틈(기준 2)을 재는 방법과 한계
 
@@ -110,8 +111,10 @@
 - TF 외삽: 실물 launch는 `log_level` warn이라 WARN · ERROR 줄만 남는다. AMCL이 map → odom을 0.3 s 앞당겨 내므로, TF를 읽는 쪽(costmap, controller, scan_filter)이 0.3 s 넘게 늦으면 외삽 오류가 난다. 시작 때 한 줄씩 나는 것(시뮬 11.8.17에도 있음)도 그대로 센다. `Message Filter dropping` 줄 수와 `Failed to make progress` 줄 수도 함께 적는다(판정 밖).
 - Nav2 · AMCL CPU: Nav2는 `component_container_isolated` 한 프로세스에 AMCL을 함께 싣는다(`nav2.launch.py` `nav2_container`). 노드마다 스레드는 따로지만 커널 스레드 이름이 같아 `cpu_log.py`로는 AMCL 스레드를 이름으로 가를 수 없다. 그래서 컨테이너 전체를 켬 대 끔으로 적고, AMCL 몫은 그 차로 본다[추측: 그 차에는 주행 차이도 섞인다]. 문턱을 미리 정할 근거(Pi에서 AMCL만 잰 값)가 없어 판정에 쓰지 않고, 보드 여유(B)와 주기 놓침(M)으로 판정한다.
 - 보드: `cpu_log.py`는 `vcgencmd measure_temp` · `get_throttled`를 1 s마다 적는다. 비트 0~3(저전압, 주파수 제한, 쓰로틀, 온도 소프트 제한)이 지금 켜진 줄이 하나라도 있으면 못 채움이다. 비트 16~19(그 뒤 한 번이라도 있었음)는 판 앞뒤 `throttle` 줄로 적는다.
-- 바퀴 구간: 관제의 `CLEAN_LAP_START`부터 `CLEAN_LAP_DONE`까지(가장자리 포함, 집 복귀 전). CPU 기록 시각은 `up.sh`가 적은 로봇 시각(`cpu 기록 시작 robot`)으로 맞춘다(약 1 s 오차).
-- 셈 도구: `results/2026-12-04/fw_amcl_real/scripts/summarize.py`(`run`이 판 숫자, `judge`가 이 절의 판정). 문턱 값은 그 파일 머리의 상수로 이 표와 같게 적었다. 셈은 만든 자료로 시험했다(`scripts/test_summarize.py`, 8개). 실물 bag으로는 아직 돌리지 않았다.
+- 바퀴 구간: 관제의 `CLEAN_LAP_START`부터 `CLEAN_LAP_DONE`까지다. 가장자리와 집 복귀가 들어간다(`CLEAN_LAP_DONE`은 집에 닿은 뒤 난다, `cleaning.py` `_clean_lap_done`). CPU 기록 시각은 `up.sh`가 적은 로봇 시각(`cpu 기록 시작 robot`)으로 맞춘다(약 1 s 오차).
+- 시계 차는 판 앞(`up.sh`)과 뒤(`down.sh`)에 한 번씩 재서 평균을 쓴다. 두 값의 차가 판 안의 흐름이므로 함께 적는다. 판 도중 시계가 바뀌면(NTP 맞춤 등) 이 방법으로는 잡지 못한다.
+- 추정 자세는 `amcl_pose`와 `odom`의 header 시각(로봇 시계)으로 잇는다. AMCL 자세보다 앞선 odom이 없으면 그 표본은 쓰지 않는다. FollowWall 상태와 `cmd_vel`은 header 시각이 없어 bag 기록 시각을 쓴다.
+- 셈 도구: `results/2026-12-04/fw_amcl_real/scripts/summarize.py`(`run`이 판 숫자, `judge`가 이 절의 판정). 문턱 값은 그 파일 머리의 상수로 이 표와 같게 적었다. 셈은 만든 자료로 시험했다(`scripts/test_summarize.py`, 10개). 실물 bag으로는 아직 돌리지 않았다.
 
 ## 6. 판 명령
 
@@ -123,11 +126,11 @@ TAG=1204_fw_off1 AMCL=0 bash results/2026-12-04/fw_amcl_real/scripts/up.sh     #
 TAG=1204_fw_off1 bash results/2026-12-04/fw_amcl_real/scripts/fleet.sh         # 3: 관제
 # 터미널 1에 r → 줄 14개, 가장자리 4다리, 집 → CLEAN_LAPS_END 뒤 터미널 3 Ctrl+C
 TAG=1204_fw_off1 bash results/2026-12-04/fw_amcl_real/scripts/down.sh          # 2: 로봇 내림, 기록 가져오기
-python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1204_fw_off1 off --tape-bias-mm <B>
+python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1204_fw_off1 off --tape-bias-mm <B> --contact <사용자가 본 접촉 수>
 ```
 
 - 켬 판은 `AMCL=1`, 판정은 마지막에 `summarize.py judge`.
-- 판마다 사용자에게 접촉 여부를 묻고 `runs/run_<TAG>.log`에 한 줄 적는다.
+- 판마다 사용자에게 접촉 여부를 묻고 `runs/run_<TAG>.log`에 한 줄 적은 뒤, 그 수를 `summarize.py run --contact`에 넣는다.
 - 로봇 bag 토픽(`bag_record.sh`, `CLEANER=1`): `scan`, `odom`, `cmd_vel`, `amcl_pose`, `particle_cloud`, `plan`, `plan_kept`, `tf`, `tf_static`, `state`, `FollowWall/state`(모두 `/pode2/` 아래).
 - 가짜 실행: `bash results/2026-12-04/fw_amcl_real/dryrun/fake_run.sh <PC 작업공간 install/setup.bash>`. 로봇 없이 ssh · scp · ros2 · ss(board.sh는 python3도)를 대역으로 바꿔 보낸 명령을 `dryrun/out/calls.log`에 찍는다. 12-03 밤 결과: 끔 · 켬 올림, 관제, 내림은 끝까지 갔고(종료 0), 로봇 AMCL 값이 후보와 다른 경우와 `AMCL=2`는 멈췄다(종료 1). 대역은 정해진 답만 내므로 로봇 쪽 실제 동작(Nav2가 뜨는지, 파라미터가 실제로 0.3인지)은 확인하지 않는다.
 

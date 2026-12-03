@@ -20,6 +20,7 @@ cmd=${!#}
 printf 'ssh %s\n' "$cmd" >> "$FAKE_LOG"
 case $cmd in
   *'pgrep -g'*) exit 1 ;;
+  *KIT_FILES=*) echo "$FAKE_KITSUM" ;;
   *'grep -q -E "Failed to load'*) exit 1 ;;
   *SOURCE_COMMIT*) echo fakecommit ;;
   *vcgencmd*) echo "throttled=0x0"; echo "temp=50.1'C" ;;
@@ -75,6 +76,10 @@ run() {  # 이름, 명령...
   "$@" > "$O/$name.out" 2>&1
   echo "exit $?" | tee -a "$log"
 }
+# 로봇 소스 목록 값: 대역은 PC HEAD로 만든 값을 그대로 낸다(git이 읽히는 작업 폴더에서 돌린다)
+FAKE_KITSUM=$(TAG=x bash -c 'source "$1/common.sh" && kit_sum_pc' _ "$S") || { echo "kit_sum_pc 실패"; exit 1; }
+export FAKE_KITSUM
+echo "PC HEAD 목록 md5 $FAKE_KITSUM" | tee -a "$log"
 TAG=1204_dry_off1 AMCL=0 run up_off bash "$S/up.sh"
 TAG=1204_dry_off1 run fleet_off bash "$S/fleet.sh"
 TAG=1204_dry_off1 run down_off bash "$S/down.sh"
@@ -82,6 +87,8 @@ FAKE_AMCL=1 TAG=1204_dry_on1 AMCL=1 run up_on bash "$S/up.sh"
 # 로봇 AMCL 값이 후보와 다르면 멈춰야 한다(대역은 끔 값을 낸다)
 FAKE_AMCL=0 TAG=1204_dry_bad AMCL=1 run up_mismatch bash "$S/up.sh"
 TAG=1204_dry_x AMCL=2 run up_bad_amcl bash "$S/up.sh"
+# 로봇 소스가 HEAD와 다르면 아무것도 켜지 않고 멈춰야 한다
+FAKE_KITSUM=0123 TAG=1204_dry_old AMCL=0 run up_old_kit bash "$S/up.sh"
 # board.sh: python3도 대역으로(진짜 노드를 띄우지 않게)
 mkdir -p "$O/bin_board"
 printf '#!/bin/bash\nprintf "python3 %%s\\n" "$*" >> "$FAKE_LOG"\n' > "$O/bin_board/python3"

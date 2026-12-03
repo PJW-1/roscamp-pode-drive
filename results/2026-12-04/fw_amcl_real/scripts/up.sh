@@ -16,11 +16,14 @@ ss -lun | grep -q ':11811 ' || die "PC 디스커버리 서버(11811)가 없다"
 rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && die "로봇에서 launch가 이미 돈다(stop.sh 먼저)"
 rs "[ ! -e bags/$TAG ]" || die "로봇에 bags/$TAG가 이미 있다. TAG를 바꾼다"
 [ ! -e "$out/$TAG" ] || die "PC에 $out/$TAG가 이미 있다. TAG를 바꾼다"
-# 로봇 키트가 이 브랜치인가: 후보 스위치와 FollowWall 패키지
-rs 'grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh' || die "로봇 키트에 CLEANER_AMCL이 없다(이 브랜치로 배포 먼저)"
+# 로봇 키트가 이 브랜치인가: 보낸 패키지 소스 전부와 키트 스크립트가 PC HEAD와 같아야 한다
+pc_sum=$(kit_sum_pc) && [ -n "$pc_sum" ] || die "PC에서 HEAD 목록을 만들지 못했다"
+robot_sum=$(kit_sum_robot)
+[ "$robot_sum" = "$pc_sum" ] || die "로봇 소스가 PC HEAD $(git -C "$REPO" rev-parse --short HEAD)와 다르다(robot ${robot_sum:-없음}, pc $pc_sum). 이 브랜치로 배포 · 빌드 먼저"
+# 빌드는 FollowWall 패키지 설치로만 본다(설치가 소스와 같은지는 deploy 뒤 colcon build로 맞춘다)
 rs 'source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null' || die "로봇에 pode_follow_wall이 없다"
 pcenv || die "pc_env.sh"
-say "== $TAG 올림: $NS CLEANER=1 AMCL=$AMCL (키트 $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT'))"
+say "== $TAG 올림: $NS CLEANER=1 AMCL=$AMCL (로봇 소스 = PC HEAD $(git -C "$REPO" rev-parse --short HEAD), 목록 md5 $pc_sum)"
 say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
 off=$(clock_offset) || die "로봇 시계를 읽지 못했다"
 say "시계 차 robot-pc ${off% *} s (왕복 절반 ${off#* } s)"

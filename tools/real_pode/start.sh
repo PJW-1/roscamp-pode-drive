@@ -9,8 +9,8 @@
 # RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
 # 가림이 비운 섹터 채우기: RL_POLICY=... RL_SCAN_MASK=... RL_SCAN_MASK_FILL=1 start.sh ...
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
-# 청소 로봇 AMCL 후보는 CLEANER=1 CLEANER_AMCL=1 start.sh ...  (그 판의 청소 로봇 AMCL만 transform_tolerance 0.3,
-#   update_min_d 0.05. docs/real_follow_wall_amcl_plan_2026-12-04.md)
+# 청소 로봇 AMCL 후보는 CLEANER=1 CLEANER_AMCL=1 start.sh ...  (그 판의 청소 로봇 AMCL만 바꾼다:
+#   transform_tolerance 0.3, update_min_d 0.05. 계획 docs/real_follow_wall_amcl_plan_2026-12-04.md)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
