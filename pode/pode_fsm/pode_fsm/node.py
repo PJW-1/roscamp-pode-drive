@@ -34,6 +34,7 @@ from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
 from pode_fsm.costmap import Grid, obstacle_on, to_frame
 from pode_fsm.follow_ros import FollowPathRunner
+from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
 from pode_fsm.no_motion import (
@@ -152,6 +153,9 @@ class PodeFsmNode(Node):
         self._costmap: tuple[Grid, str, float] | None = None
         self._battery = UNKNOWN_BATTERY
         self._admin = AdminState(self.robot_id, str(uuid.uuid4()))
+        # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
+        self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
+        self._detail = ("", -math.inf)
 
         # ---- TF, 발행자, 구독자 만들기 ----
         self._tf = Buffer()
@@ -254,7 +258,8 @@ class PodeFsmNode(Node):
             self, name("follow_path_action"), self._map_frame, self._nav_ids,
             self._through_id, self._reverse_id, get("free_heading_goal_checker_id").value,
             self._on_follow_rejected,
-            self._on_follow_result, self._on_follow_cancel, client_node=side)
+            self._on_follow_result, self._on_follow_cancel, client_node=side,
+            on_accepted=self._on_follow_accepted, on_feedback=self._on_follow_feedback)
         self._backup = BackUpRunner(self, name("backup_action"), self._on_backup_result,
                                     client_node=side)
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
@@ -480,7 +485,10 @@ class PodeFsmNode(Node):
                                          cmd.free_heading):
                     self.get_logger().warn("follow_path server is not available")
                     self._late.append((cmd.seq, "unavailable"))
+                else:
+                    self._watch.sent(cmd.seq)
             elif isinstance(cmd, CancelNav):
+                self._watch.canceled(time.monotonic())
                 self._follow.cancel_all()
             elif isinstance(cmd, BackUp):
                 self.get_logger().info(
@@ -544,8 +552,24 @@ class PodeFsmNode(Node):
         with self._lock:
             self._late.append((seq, "rejected"))
 
+    def _on_follow_accepted(self, seq: int) -> None:
+        with self._lock:
+            self._watch.accepted(seq, time.monotonic())
+
+    def _on_follow_feedback(self, seq: int) -> None:
+        with self._lock:
+            self._watch.feedback(seq)
+
+    # ---- 명령 유실 기록: WARN 로그와 detail 사유 코드 ----
+    def _note_lost(self, kind: str, seq: int, now: float) -> None:
+        self.get_logger().warn(lost_log(kind, seq))
+        self._detail = (lost_detail(kind, seq), now + DETAIL_S)
+
     def _on_follow_result(self, seq: int, outcome: str, code: int, lost: bool) -> None:
         with self._lock:
+            kind = self._watch.result(seq, outcome, time.monotonic(), lost)
+            if kind:
+                self._note_lost(kind, seq, time.monotonic())
             pose = self._pose()
             here = pose_here(pose)
             if lost:
@@ -589,6 +613,16 @@ class PodeFsmNode(Node):
             for seq in late_goal:
                 self._run(self._fsm.nav_goal_result(seq, "unavailable", now, here))
             self._note_nav_ready()
+            lost, stale = self._watch.due(now)
+            for seq in lost:
+                self._note_lost(H2, seq, now)
+            for seq in stale:
+                cmds = self._fsm.follow_stale(seq, now, here, self._obstacle)
+                again = [c.seq for c in cmds if isinstance(c, SendPath)]
+                if again:
+                    self.get_logger().warn(f"follow_path #{seq} got no feedback, resent as "
+                                           f"#{again[-1]}")
+                self._run(cmds)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
@@ -629,6 +663,9 @@ class PodeFsmNode(Node):
                              local_yield=step, boot_id=admin.boot_id, lock=admin.lock,
                              mode=admin.mode, forced=list(admin.forced),
                              last_request_id=admin.last_request_id)
+            text, until = self._detail
+            if time.monotonic() < until:
+                msg.detail = text
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
