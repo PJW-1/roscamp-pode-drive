@@ -726,6 +726,37 @@ def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made
                for args, sets in _fsm_scope(actions).values())
 
 
+# ---- 청소 로봇만 고정 경로 충돌 검사(cleaner_collision_check, 시뮬 전용) ----
+def _fixed_line_checks(actions) -> dict:
+    """로봇마다 고정 경로 controller 셋의 충돌 검사 값."""
+    from fleet_gz_sim.launch_parts import FIXED_LINE_CONTROLLERS
+    return {launch_args(i)["namespace"]:
+            [_controllers(launch_args(i)["params_file"])[name]["use_collision_detection"]
+             for name in FIXED_LINE_CONTROLLERS]
+            for i in includes(actions, "nav2.launch.py")}
+
+
+def test_the_cleaner_collision_check_turns_on_only_the_cleaners_fixed_lines(made):
+    seen = _fixed_line_checks(run(made, layout="d2", cleaners="pode3", cleaner_collision_check="true"))
+    assert seen == {"pode1": [False] * 3, "pode2": [False] * 3, "pode3": [True] * 3}
+
+
+def test_the_cleaner_collision_check_is_off_by_default_and_needs_a_cleaner(made):
+    for over in ({"cleaners": "pode3"}, {"cleaner_collision_check": "true"}):
+        seen = _fixed_line_checks(run(made, layout="d2", **over))
+        assert seen == {"pode1": [False] * 3, "pode2": [False] * 3, "pode3": [False] * 3}
+
+
+def test_the_whole_fleet_switch_still_turns_every_robot_on(made):
+    seen = _fixed_line_checks(run(made, layout="d2", cleaners="pode3", fixed_line_collision_check="true"))
+    assert seen == {"pode1": [True] * 3, "pode2": [True] * 3, "pode3": [True] * 3}
+
+
+def test_a_misspelt_cleaner_collision_check_starts_nothing(made):
+    with pytest.raises(ValueError, match="cleaner_collision_check"):
+        run(made, cleaners="pode3", cleaner_collision_check="ture")
+
+
 # ---- 판 끝 조건(opt-in): 모니터가 청소 로봇의 바퀴 수를 기다린다 ----
 def _monitor(made, **over):
     [monitor] = nodes(after_wait(run(made, layout="v7", scenario=scenario("gz_v7"), **over)),
