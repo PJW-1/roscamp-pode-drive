@@ -201,7 +201,7 @@ def _stop_watches_src():
 def test_watchers_are_killed_if_they_ignore_int(tmp_path):
     # 지켜보기(timeout 아래 자식)가 INT를 무시해도 4 s 안에 둘 다 없어지고 그 뒤 출력 파일에 더 쓰지 않는다.
     # 순서대로가 아니라 한꺼번에 끝낸다(두 번째가 3 s 더 지켜보지 않게)
-    stubborn = "trap '' INT; echo $$ > \"$0\"; while :; do sleep 0.2; done"
+    stubborn = "trap '' INT; echo \\$\\$ > \\$0; while :; do sleep 0.2; done"
     body = _stop_watches_src() + f"""
 timeout --foreground -s INT 60 bash -c "{stubborn}" {tmp_path}/a.pid &
 p1=$!
@@ -211,7 +211,10 @@ sleep 0.5
 t0=$(date +%s.%N)
 stop_watches $p1 $p2
 echo "took $(echo "$(date +%s.%N) - $t0" | bc)"
-for f in {tmp_path}/a.pid {tmp_path}/b.pid; do kill -0 "$(cat $f)" 2> /dev/null && echo "alive $f"; done
+for f in {tmp_path}/a.pid {tmp_path}/b.pid; do
+  [ -s $f ] || echo "alive: no pid file $f"
+  kill -0 "$(cat $f)" 2> /dev/null && echo "alive $f"
+done
 kill -0 $p1 2> /dev/null && echo "alive timeout"
 true
 """
@@ -242,6 +245,25 @@ kill $other
     run = subprocess.run(["bash", "-c", body], capture_output=True, text=True, timeout=30)
     assert "other survives" in run.stdout, run.stdout + run.stderr
     assert float(re.search(r"took (\S+)", run.stdout).group(1)) < 1.5, run.stdout
+
+
+def test_a_stopped_watcher_is_killed_and_does_not_hang(tmp_path):
+    # 멈춘(SIGSTOP) 지켜보기도 3 s 뒤 KILL한다(wait가 끝없이 기다리지 않게)
+    body = _stop_watches_src() + """
+timeout --foreground -s INT 60 sleep 60 &
+p1=$!
+sleep 0.3
+kill -STOP $p1
+sleep 0.2
+t0=$(date +%s.%N)
+stop_watches $p1
+echo "took $(echo "$(date +%s.%N) - $t0" | bc)"
+kill -0 $p1 2> /dev/null && echo "alive timeout"
+true
+"""
+    run = subprocess.run(["bash", "-c", body], capture_output=True, text=True, timeout=30)
+    assert "alive" not in run.stdout, run.stdout + run.stderr
+    assert float(re.search(r"took (\S+)", run.stdout).group(1)) < 4.5, run.stdout
 
 
 def test_run_leg_stops_all_watchers_at_once():
