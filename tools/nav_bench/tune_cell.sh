@@ -5,6 +5,7 @@
 # - 이 튜닝 작업(MPPI_TUNE=1)이 아닌 gz sim(다른 세션의 청소 작업 등)이 돌면 끝날 때까지 기다린다(사용자 답 4).
 #   튜닝 칸끼리는 두 도메인으로 같이 돈다(기준 문서 7절).
 # - ANGULAR_ACCEL(환경 변수)이 있으면 모델 각가속도 한계를 그 값으로(sim_angular_accel, 응답 노드 판).
+# - ODOM_HZ(환경 변수)가 있으면 모델 odom 주기를 그 값으로(sim_odom_hz, 12-03 0b-6 맞추기 칸).
 # - 잠금(BENCH_LOCK)은 이 PC 경로에 도메인마다 따로 둔다. 이 PC는 두 도메인을 같이 돈다(기준 문서 7절).
 #   TUNE_LOCK(환경 변수)이 있으면 그 값을 BENCH_LOCK으로 쓴다(빈 값이면 잠그지 않는다: 바깥 대기열이 잠금을 쥘 때).
 # - TUNE_OUT_ROOT(환경 변수)이 있으면 결과를 <TUNE_OUT_ROOT>/<CELL>에 쓴다(12-03 A4 칸: results/2026-12-03/mppi_a4/sim).
@@ -38,12 +39,12 @@ done
 
 mkdir -p "$out"
 { echo "cell $cell domain $dom config $cfg scenario $scen controllers $ctls repeats $reps"
-  echo "cmd_response ${resp:-off} angular_accel ${ANGULAR_ACCEL:-model} overrides $ovr"
+  echo "cmd_response ${resp:-off} angular_accel ${ANGULAR_ACCEL:-model} odom_hz ${ODOM_HZ:-model} overrides $ovr"
   echo "bag ${BENCH_BAG_REGEX:-off} lock ${TUNE_LOCK-/home/ane/ros2camp/.heavy_run.lock.d$dom}"
   echo "git $(git -C "$repo" rev-parse --short HEAD)$(git -C "$repo" diff --quiet HEAD || echo ' (dirty)')"; } > "$out/cell.txt"
 BENCH_DOMAIN=$dom BENCH_LOCK=${TUNE_LOCK-/home/ane/ros2camp/.heavy_run.lock.d$dom} BENCH_CONFIG=$cfg \
   BENCH_CONTROLLERS=$ctls BENCH_REPEATS=$reps BENCH_OVERRIDES=$ovr \
-  BENCH_LAUNCH_ARGS="mppi_auto:=false${resp:+ cmd_response:=$resp}${ANGULAR_ACCEL:+ sim_angular_accel:=$ANGULAR_ACCEL}" \
+  BENCH_LAUNCH_ARGS="mppi_auto:=false${resp:+ cmd_response:=$resp}${ANGULAR_ACCEL:+ sim_angular_accel:=$ANGULAR_ACCEL}${ODOM_HZ:+ sim_odom_hz:=$ODOM_HZ}" \
   bash "$here/run_bench.sh" "$out" "$scen"
 }
 # 함수 전체를 먼저 읽으므로 도는 중에 이 파일을 고쳐도 안전하다

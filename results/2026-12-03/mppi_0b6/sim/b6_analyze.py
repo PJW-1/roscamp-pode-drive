@@ -163,7 +163,7 @@ def main(argv=None):
     ap.add_argument("--judge", nargs="*", default=[], help="<oe3 칸>:<e3_box 칸>(e3_box 칸은 비워도 된다)")
     ap.add_argument("--cands", nargs="*", default=["FollowPathMPPI_N04", "FollowPathMPPI_N06"])
     a = ap.parse_args(argv)
-    root, out = Path(a.root), Path(a.out)
+    root, out = Path(a.root).resolve(), Path(a.out).resolve()  # 분류 도구가 다른 폴더에서 돌아도 같은 곳을 쓴다
     out.mkdir(parents=True, exist_ok=True)
     names = a.cells or sorted(d.name for d in root.iterdir()
                               if (d / "legs").is_dir() and not d.name.endswith("_r1") and d.name != "_merged")

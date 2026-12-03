@@ -47,6 +47,7 @@ ARGS = {
                          " 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를 Gazebo에 넘긴다"),
     "sim_angular_accel": ("", "시뮬 전용. 비면 모델 기본(DiffDrive 각가속도 한계 = 선가속도 한계 2.0)."
                               " rad/s² 값이면 각가속도 한계만 그 값으로(응답 노드가 실물 회전 반응을 맡을 때)"),
+    "sim_odom_hz": ("", "시뮬 전용. 비면 DiffDrive 기본(odom 50 Hz). Hz 값이면 odom · odom TF 주기를 그 값으로(실물 30 Hz 비교)"),
 }
 STILL = "pode_still"
 
@@ -127,7 +128,9 @@ def _start(context):
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None),
                                    angular_accel=(float(value("sim_angular_accel"))
-                                                  if value("sim_angular_accel") else None))]
+                                                  if value("sim_angular_accel") else None),
+                                   odom_hz=(float(value("sim_odom_hz"))
+                                            if value("sim_odom_hz") else None))]
     if obstacles_file:
         actions.append(Node(package="fleet_gz_sim", executable="sim_obstacles",
                             name="sim_obstacles", output="screen",

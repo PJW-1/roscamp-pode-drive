@@ -1,5 +1,6 @@
 """cmd_response: 지연 + 1차 응답 로직, 인자 형식, 브리지와 노드 배선."""
 import math
+from pathlib import Path
 
 import pytest
 
@@ -185,3 +186,30 @@ def test_model_angular_accel_is_passed_only_when_set(made):
     for bad in (0, -1, float("nan")):
         with pytest.raises(ValueError, match="angular_accel"):
             launch_parts.model("pode1", 0, 0, 0, angular_accel=bad)
+
+
+@needs_launch
+def test_model_odom_hz_is_passed_only_when_set(made):
+    default = _xacro_args(launch_parts.model("pode1", 0, 0, 0)[0])
+    assert "odom_hz" not in default
+    set_ = _xacro_args(launch_parts.model("pode1", 0, 0, 0, odom_hz=30)[0])
+    assert set_ == default + " odom_hz:=30.0"
+    both = _xacro_args(launch_parts.model("pode1", 0, 0, 0, angular_accel=20, odom_hz=30)[0])
+    assert both == default + " angular_accel:=20.0 odom_hz:=30.0"
+    for bad in (0, -1, float("nan")):
+        with pytest.raises(ValueError, match="odom_hz"):
+            launch_parts.model("pode1", 0, 0, 0, odom_hz=bad)
+
+
+def _diff_drive(mappings):
+    xacro = pytest.importorskip("xacro")
+    path = Path(__file__).resolve().parents[1] / "urdf" / "pode_sim.urdf.xacro"
+    xml = xacro.process_file(str(path), mappings=mappings).toxml()
+    start = xml.index("gz::sim::systems::DiffDrive")
+    return xml[start:xml.index("</plugin>", start)]
+
+
+def test_xacro_sets_the_diff_drive_odom_rate_only_when_asked():
+    # 설치된 DiffDrive가 읽는 태그는 odom_publish_frequency다(없으면 기본 50 Hz)
+    assert "<odom_publish_frequency>" not in _diff_drive({})
+    assert "<odom_publish_frequency>30.0</odom_publish_frequency>" in _diff_drive({"odom_hz": "30.0"})

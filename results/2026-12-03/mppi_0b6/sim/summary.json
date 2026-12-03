@@ -1,0 +1,397 @@
+{
+ "cells": {
+  "N_oe3": {
+   "scen": "oe3",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0
+   },
+   "handoff": {
+    "FollowPathMPPI_L1": {
+     "n": 89,
+     "count": {
+      "attach": 12,
+      "overshoot": 56,
+      "slow": 17,
+      "wrong_way": 0,
+      "wobble": 0,
+      "other": 4
+     },
+     "ratio": {
+      "attach": 0.1348314606741573,
+      "overshoot": 0.6292134831460674,
+      "slow": 0.19101123595505617,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.0449438202247191
+     },
+     "cond_ratio": {
+      "attach": 0.1348314606741573,
+      "overshoot": 0.6292134831460674,
+      "slow": 0.23595505617977527,
+      "wrong_way": 0.07865168539325842,
+      "wobble": 0.0
+     },
+     "clean_n": 40,
+     "clean_ratio": {
+      "attach": 0.15,
+      "overshoot": 0.8,
+      "slow": 0.025,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.025
+     },
+     "w_split": {
+      "hi_n": 77,
+      "hi_overshoot": 56,
+      "lo_n": 12,
+      "lo_overshoot": 0
+     },
+     "b_trace": 0.22727272727272727,
+     "b_n": 88,
+     "w_odom_h_abs_p50": 0.7533,
+     "w_cmd_h_abs_p50": 0.8387,
+     "w_odom_h_abs_mean": 0.7134415730337078,
+     "w_cmd_h_abs_mean": 0.7481595505617978
+    },
+    "FollowPathMPPI_N04": {
+     "n": 58,
+     "count": {
+      "attach": 32,
+      "overshoot": 0,
+      "slow": 15,
+      "wrong_way": 0,
+      "wobble": 0,
+      "other": 11
+     },
+     "ratio": {
+      "attach": 0.5517241379310345,
+      "overshoot": 0.0,
+      "slow": 0.25862068965517243,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.1896551724137931
+     },
+     "cond_ratio": {
+      "attach": 0.5517241379310345,
+      "overshoot": 0.0,
+      "slow": 0.3448275862068966,
+      "wrong_way": 0.034482758620689655,
+      "wobble": 0.0
+     },
+     "clean_n": 29,
+     "clean_ratio": {
+      "attach": 0.6551724137931034,
+      "overshoot": 0.0,
+      "slow": 0.0,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.3448275862068966
+     },
+     "w_split": {
+      "hi_n": 22,
+      "hi_overshoot": 0,
+      "lo_n": 36,
+      "lo_overshoot": 0
+     },
+     "b_trace": 0.5517241379310345,
+     "b_n": 58,
+     "w_odom_h_abs_p50": 0.3517,
+     "w_cmd_h_abs_p50": 0.4,
+     "w_odom_h_abs_mean": 0.2792637931034483,
+     "w_cmd_h_abs_mean": 0.32008103448275865
+    },
+    "FollowPathMPPI_N06": {
+     "n": 66,
+     "count": {
+      "attach": 23,
+      "overshoot": 14,
+      "slow": 14,
+      "wrong_way": 0,
+      "wobble": 0,
+      "other": 15
+     },
+     "ratio": {
+      "attach": 0.3484848484848485,
+      "overshoot": 0.21212121212121213,
+      "slow": 0.21212121212121213,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.22727272727272727
+     },
+     "cond_ratio": {
+      "attach": 0.3484848484848485,
+      "overshoot": 0.22727272727272727,
+      "slow": 0.22727272727272727,
+      "wrong_way": 0.045454545454545456,
+      "wobble": 0.0
+     },
+     "clean_n": 32,
+     "clean_ratio": {
+      "attach": 0.34375,
+      "overshoot": 0.28125,
+      "slow": 0.0,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.375
+     },
+     "w_split": {
+      "hi_n": 40,
+      "hi_overshoot": 12,
+      "lo_n": 26,
+      "lo_overshoot": 2
+     },
+     "b_trace": 0.5606060606060606,
+     "b_n": 66,
+     "w_odom_h_abs_p50": 0.51905,
+     "w_cmd_h_abs_p50": 0.6,
+     "w_odom_h_abs_mean": 0.4016969696969697,
+     "w_cmd_h_abs_mean": 0.4446818181818182
+    }
+   },
+   "safe": {
+    "FollowPathGoal": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 0,
+     "stalled": 0,
+     "unknown": 20
+    },
+    "FollowPathMPPI_L1": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 0,
+     "stalled": 0,
+     "unknown": 0
+    },
+    "FollowPathMPPI_N04": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 0,
+     "stalled": 4,
+     "unknown": 0
+    },
+    "FollowPathMPPI_N06": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 0,
+     "stalled": 2,
+     "unknown": 0
+    }
+   },
+   "time": {
+    "FollowPathGoal": {
+     "to_e3": [
+      10.814000000000005,
+      0.05400987564016996
+     ],
+     "to_oout": [
+      8.615199999999998,
+      0.05073959663484649
+     ]
+    },
+    "FollowPathMPPI_L1": {
+     "to_e3": [
+      15.831600000000009,
+      1.0207929728075749
+     ],
+     "to_oout": [
+      14.327599999999984,
+      0.8621879042425776
+     ]
+    },
+    "FollowPathMPPI_N04": {
+     "to_e3": [
+      13.3716,
+      0.6254551267321662
+     ],
+     "to_oout": [
+      15.370800000000031,
+      1.3772112304702329
+     ]
+    },
+    "FollowPathMPPI_N06": {
+     "to_e3": [
+      11.50639999999999,
+      0.49403272946008175
+     ],
+     "to_oout": [
+      11.97560000000001,
+      1.0389213979464986
+     ]
+    }
+   },
+   "legs": {
+    "FollowPathGoal": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": null,
+     "reint_se": null,
+     "dori_mean": 29.005983469398778,
+     "dori_se": 1.9128772530281628,
+     "contact_reps": 0,
+     "blocked_legs": 0,
+     "turn_mean": 3.7757999999999896,
+     "time_mean": 9.7146
+    },
+    "FollowPathMPPI_L1": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": 4.688100000000005,
+     "reint_se": 0.607241640535298,
+     "dori_mean": 13.145888626480891,
+     "dori_se": 0.17473482482226949,
+     "contact_reps": 0,
+     "blocked_legs": 0,
+     "turn_mean": 6.133600000000042,
+     "time_mean": 15.079599999999996
+    },
+    "FollowPathMPPI_N04": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": 0.41679999999999895,
+     "reint_se": 0.18603312664825755,
+     "dori_mean": 8.495939252244545,
+     "dori_se": 0.8343484548233439,
+     "contact_reps": 0,
+     "blocked_legs": 4,
+     "turn_mean": 7.084000000000001,
+     "time_mean": 14.371200000000016
+    },
+    "FollowPathMPPI_N06": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": 0.5040000000000072,
+     "reint_se": 0.16302954204360512,
+     "dori_mean": 10.239488528469622,
+     "dori_se": 0.6802370647018294,
+     "contact_reps": 0,
+     "blocked_legs": 2,
+     "turn_mean": 5.025200000000007,
+     "time_mean": 11.741000000000001
+    }
+   }
+  }
+ },
+ "real_1202_l1": {
+  "n": 26,
+  "count": {
+   "attach": 4,
+   "overshoot": 17,
+   "slow": 4,
+   "wrong_way": 0,
+   "wobble": 0,
+   "other": 1
+  },
+  "ratio": {
+   "attach": 0.15384615384615385,
+   "overshoot": 0.6538461538461539,
+   "slow": 0.15384615384615385,
+   "wrong_way": 0.0,
+   "wobble": 0.0,
+   "other": 0.038461538461538464
+  },
+  "cond_ratio": {
+   "attach": 0.15384615384615385,
+   "overshoot": 0.6538461538461539,
+   "slow": 0.19230769230769232,
+   "wrong_way": 0.07692307692307693,
+   "wobble": 0.0
+  },
+  "clean_n": 8,
+  "clean_ratio": {
+   "attach": 0.125,
+   "overshoot": 0.75,
+   "slow": 0.0,
+   "wrong_way": 0.0,
+   "wobble": 0.0,
+   "other": 0.125
+  },
+  "w_split": {
+   "hi_n": 20,
+   "hi_overshoot": 17,
+   "lo_n": 6,
+   "lo_overshoot": 0
+  },
+  "b_trace": 0.28,
+  "b_n": 25,
+  "w_odom_h_abs_p50": 0.61165,
+  "w_cmd_h_abs_p50": 0.6609,
+  "w_odom_h_abs_mean": 0.5819038461538462,
+  "w_cmd_h_abs_mean": 0.6239192307692308
+ },
+ "verdicts": {
+  "3.1": {
+   "N_oe3|N04": {
+    "n": [
+     58,
+     89
+    ],
+    "overshoot": [
+     0.0,
+     0.6292134831460674
+    ],
+    "reint": [
+     0.41679999999999895,
+     4.688100000000005
+    ],
+    "c3": false,
+    "c1": true,
+    "c2": true,
+    "reint_diff": [
+     -4.271300000000005,
+     0.6350989955987387
+    ],
+    "grade_12": "지지",
+    "grade": "③ 못 채움",
+    "box_cell": null
+   },
+   "N_oe3|N06": {
+    "n": [
+     66,
+     89
+    ],
+    "overshoot": [
+     0.21212121212121213,
+     0.6292134831460674
+    ],
+    "reint": [
+     0.5040000000000072,
+     4.688100000000005
+    ],
+    "c3": false,
+    "c1": true,
+    "c2": true,
+    "reint_diff": [
+     -4.184099999999997,
+     0.6287456095901965
+    ],
+    "grade_12": "지지",
+    "grade": "③ 못 채움",
+    "box_cell": null
+   }
+  },
+  "reproduce": {
+   "N_oe3": {
+    "grade": "재현",
+    "top": [
+     "overshoot",
+     "overshoot"
+    ],
+    "tvd": 0.043647363872082984,
+    "reint": 4.688100000000005,
+    "c": [
+     true,
+     true,
+     true
+    ]
+   }
+  }
+ }
+}

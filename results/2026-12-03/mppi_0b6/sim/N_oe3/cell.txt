@@ -1,0 +1,4 @@
+cell N_oe3 domain 65 config /home/ane/ros2camp/wt/mppi-0b6-run/docs/mppi_sim_tune_2026-12-02/oe3.yaml scenario oe3 controllers FollowPathMPPI_L1 FollowPathMPPI_N04 FollowPathMPPI_N06 FollowPathGoal repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 overrides /home/ane/ros2camp/wt/mppi-0b6-run/sim/fleet_gz_sim/nav_overrides/mppi_0b6.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/compute_ms)$ lock /home/ane/ros2camp/.heavy_run.lock
+git 0e4cb59b

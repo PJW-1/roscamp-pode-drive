@@ -14,6 +14,9 @@
   <!-- 각가속도 한계(rad/s²). 0이면 선속도와 같은 한계(아래 2.0)를 쓴다. 응답 노드 비교용(one_pode sim_angular_accel)으로만 바꾼다 -->
   <xacro:arg name="angular_accel" default="0"/>
   <xacro:property name="angular_accel" value="$(arg angular_accel)"/>
+  <!-- DiffDrive odom · odom TF 주기(Hz). 0이면 플러그인 기본(50 Hz)이다. 실물 비교용(one_pode sim_odom_hz)으로만 바꾼다 -->
+  <xacro:arg name="odom_hz" default="0"/>
+  <xacro:property name="odom_hz" value="$(arg odom_hz)"/>
   <xacro:property name="gz" value="/model/$(arg name)"/>
   <xacro:include filename="$(find pinky_description)/urdf/pinky.urdf.xacro"/>
   <xacro:insert_robot namespace="" is_sim="false" cam_tilt_deg="8" screen_tilt_deg="-25"/>
@@ -37,7 +40,11 @@
       <tf_topic>${gz}/tf</tf_topic>
       <frame_id>odom</frame_id>
       <child_frame_id>base_footprint</child_frame_id>
+      <!-- 아래 태그는 DiffDrive가 읽지 않는 이름이라 효과가 없다(읽는 이름은 odom_publish_frequency) -->
       <odom_publisher_frequency>30</odom_publisher_frequency>
+      <xacro:if value="${float(odom_hz) > 0}">
+        <odom_publish_frequency>${odom_hz}</odom_publish_frequency>
+      </xacro:if>
     </plugin>
     <plugin filename="gz-sim-joint-state-publisher-system"
             name="gz::sim::systems::JointStatePublisher">
