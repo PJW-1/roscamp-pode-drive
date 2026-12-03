@@ -1,5 +1,6 @@
 #include "pode_follow_wall/follow_wall.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -196,12 +197,13 @@ void FollowWall::setPlan(const nav_msgs::msg::Path & path)
   plan_ = path;
   rpp_start_ = 0;
   shifted_ = false;
+  front_active_ = false;
   primary_->setPlan(path);
 }
 
 double FollowWall::updateCorrection(
   const geometry_msgs::msg::PoseStamped & pose, msg::FollowWallState & state,
-  msg::FollowWallState & front_state, double & offset_x, double & offset_y,
+  msg::FollowWallState & front_state, double speed, double & offset_x, double & offset_y,
   std::size_t & start, std::size_t & nearest)
 {
   offset_x = 0.0;
@@ -305,41 +307,6 @@ double FollowWall::updateCorrection(
 
   // 같은 벽인지: 법선이 30도 안으로 같은 쪽
   const double same_wall = std::cos(M_PI / 6.0);
-  // 앞 벽(기본 끔): 옆 벽을 따라가는 동안에만 시작하고, 안 보이면 front_hold까지만 쥔다
-  if (front_wall_) {
-    const WallMeasurement f = measureFront(points, *map, p, wall_params_, front_half_angle_, front_range_);
-    const rclcpp::Time now = clock_->now();
-    front_state.wall_seen = f.valid;
-    front_state.measured_dist = f.measured.dist;
-    front_state.expected_dist = f.expected.dist;
-    front_state.error = f.error;
-    front_state.line_start.x = f.measured.start.x;
-    front_state.line_start.y = f.measured.start.y;
-    front_state.line_end.x = f.measured.end.x;
-    front_state.line_end.y = f.measured.end.y;
-    front_state.fit_points = f.measured.inliers;
-    front_state.fit_rms = f.measured.rms;
-    front_state.angle_diff = f.angle_diff;
-    if (f.valid) {
-      const double fnx = std::cos(yaw) * f.measured.nx - std::sin(yaw) * f.measured.ny;
-      const double fny = std::sin(yaw) * f.measured.nx + std::cos(yaw) * f.measured.ny;
-      if (front_active_ && front_nx_ * fnx + front_ny_ * fny < same_wall) {
-        front_active_ = false;
-      }
-      if (!front_active_ && m.valid) {
-        front_active_ = true;
-        front_filtered_ = 0.0;
-      }
-      if (front_active_) {
-        front_filtered_ += filter_alpha_ * (f.error - front_filtered_);
-        front_nx_ = fnx;
-        front_ny_ = fny;
-        front_seen_ = now;
-      }
-    } else if (front_active_ && (now - front_seen_).seconds() > front_hold_) {
-      front_active_ = false;
-    }
-  }
 
   // 옆 벽: 거르기, 데드밴드, 상한
   double shift = 0.0;
@@ -372,6 +339,56 @@ double FollowWall::updateCorrection(
     offset_x = shift * normal_x;
     offset_y = shift * normal_y;
   }
+
+  // 앞 벽(기본 끔): 옆 벽을 따라가는 동안에만 시작하고, 안 보이면 front_hold까지만 쥔다.
+  // 옆 필터가 보고 있는 벽은 앞 벽으로 다시 재지 않는다
+  if (front_wall_) {
+    const WallMeasurement f = measureFront(points, *map, p, wall_params_, front_half_angle_, front_range_);
+    const rclcpp::Time now = clock_->now();
+    front_state.wall_seen = f.valid;
+    front_state.measured_dist = f.measured.dist;
+    front_state.expected_dist = f.expected.dist;
+    front_state.error = f.error;
+    front_state.line_start.x = f.measured.start.x;
+    front_state.line_start.y = f.measured.start.y;
+    front_state.line_end.x = f.measured.end.x;
+    front_state.line_end.y = f.measured.end.y;
+    front_state.fit_points = f.measured.inliers;
+    front_state.fit_rms = f.measured.rms;
+    front_state.angle_diff = f.angle_diff;
+    const double fnx = std::cos(yaw) * f.measured.nx - std::sin(yaw) * f.measured.ny;
+    const double fny = std::sin(yaw) * f.measured.nx + std::cos(yaw) * f.measured.ny;
+    const bool side_has_it = m.valid && f.valid && fnx * normal_x + fny * normal_y >= same_wall;
+    if (f.valid && !side_has_it) {
+      if (front_active_ && front_nx_ * fnx + front_ny_ * fny < same_wall) {
+        front_active_ = false;
+      }
+      if (!front_active_ && m.valid) {
+        front_active_ = true;
+        front_filtered_ = 0.0;
+      }
+      if (front_active_) {
+        // scan이 찍힌 뒤 자세 시각까지 벽 쪽으로 나아간 거리는 오차가 아니다
+        rclcpp::Time pose_time(pose.header.stamp, clock_->get_clock_type());
+        if (pose_time.nanoseconds() == 0) {
+          pose_time = now;
+        }
+        const double lag = std::clamp(
+          (pose_time - rclcpp::Time(scan->header.stamp, clock_->get_clock_type())).seconds(),
+          0.0, scan_timeout_);
+        const double error = f.error - speed * f.measured.nx * lag;
+        front_filtered_ += filter_alpha_ * (error - front_filtered_);
+        front_nx_ = fnx;
+        front_ny_ = fny;
+        front_seen_ = now;
+      }
+    } else if (front_active_) {
+      const bool side_took_it = m.valid && front_nx_ * normal_x + front_ny_ * normal_y >= same_wall;
+      if (side_took_it || (now - front_seen_).seconds() > front_hold_) {
+        front_active_ = false;
+      }
+    }
+  }
   if (front_active_) {
     const double front_shift = shapeCorrection(front_filtered_, deadband_, max_correction_);
     front_state.filtered_error = front_filtered_;
@@ -403,7 +420,8 @@ geometry_msgs::msg::TwistStamped FollowWall::computeVelocityCommands(
   front_state.header = state.header;
   double ox = 0.0, oy = 0.0;
   std::size_t start = 0, nearest = 0;
-  const double shift = updateCorrection(pose, state, front_state, ox, oy, start, nearest);
+  const double shift = updateCorrection(
+    pose, state, front_state, velocity.linear.x, ox, oy, start, nearest);
 
   // 보정이 있으면 옮긴 경로를, 보정이 끝나면 원래 경로를 RPP가 쥐고 있었을 시작부터 넘긴다
   if (shift != 0.0 || front_state.applied_shift != 0.0) {

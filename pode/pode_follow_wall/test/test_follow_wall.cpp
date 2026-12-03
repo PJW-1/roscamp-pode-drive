@@ -388,18 +388,20 @@ protected:
   nav_msgs::msg::OccupancyGrid makeCornerMap(double wall_y, double south_y = kNoWall) const
   {
     auto g = makeMap(wall_y);
+    int bottom = 0;
     if (std::isfinite(south_y)) {
-      // 남쪽 가로 벽: 면 y = south_y, 그 아래 3칸
+      // 남쪽 가로 벽: 면 y = south_y, 그 아래 3칸. 세로 벽은 여기서 끝난다
       const int row = static_cast<int>(std::lround(south_y / 0.01));
-      for (int r = row - 3; r < row; ++r) {
-        for (int c = 0; c < 500; ++c) {
+      bottom = row - 3;
+      for (int r = bottom; r < row; ++r) {
+        for (int c = 0; c < 263; ++c) {
           g.data[r * 500 + c] = 100;
         }
       }
     }
     const int col = static_cast<int>(std::lround(kEastWallX / 0.01));
     const int top = std::isfinite(wall_y) ? static_cast<int>(std::lround(wall_y / 0.01)) + 3 : 400;
-    for (int r = 0; r < top; ++r) {
+    for (int r = bottom; r < top; ++r) {
       for (int c = col; c < col + 3; ++c) {
         g.data[r * 500 + c] = 100;
       }

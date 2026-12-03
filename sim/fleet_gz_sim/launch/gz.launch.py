@@ -383,9 +383,9 @@ def _start(context):
     wall_options = " ".join(value("cleaner_follow_wall_options").split())
     if wall_options:
         unknown = [n for n in wall_options.split() if n not in launch_parts.FOLLOW_WALL_OPTIONS]
-        if unknown or not walls:
+        if unknown or not walls & set(robots):
             raise ValueError(f"cleaner_follow_wall_options={wall_options!r}: known "
-                             f"{launch_parts.FOLLOW_WALL_OPTIONS}, needs cleaners and cleaner_follow_wall:=true")
+                             f"{launch_parts.FOLLOW_WALL_OPTIONS}, needs a cleaner of this layout and cleaner_follow_wall:=true")
     # 청소 로봇만 고정 경로 충돌 검사를 켠다(시뮬 전용 스위치)
     checked = (set(value("cleaners").split())
                if flag(value("cleaner_collision_check"), "cleaner_collision_check") else set())

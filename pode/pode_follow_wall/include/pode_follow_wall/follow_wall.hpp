@@ -44,10 +44,11 @@ public:
 protected:
   void scanCallback(sensor_msgs::msg::LaserScan::ConstSharedPtr msg);
   void mapCallback(nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg);
-  // 이번 주기의 보정량(옆 벽)을 구하고 진단 값을 채운다. offset은 경로를 옮길 양(지도 틀, 앞 벽 몫 포함)
+  // 이번 주기의 보정량(옆 벽)을 구하고 진단 값을 채운다. offset은 경로를 옮길 양(지도 틀, 앞 벽 몫 포함),
+  // speed는 지금 전진 속도(앞 벽 거리에서 scan 지연 몫을 뺄 때 쓴다)
   double updateCorrection(
     const geometry_msgs::msg::PoseStamped & pose, msg::FollowWallState & state,
-    msg::FollowWallState & front_state, double & offset_x, double & offset_y,
+    msg::FollowWallState & front_state, double speed, double & offset_x, double & offset_y,
     std::size_t & start, std::size_t & nearest);
 
   rclcpp_lifecycle::LifecycleNode::WeakPtr node_;

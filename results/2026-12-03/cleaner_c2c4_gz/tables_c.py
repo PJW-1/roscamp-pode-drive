@@ -1,6 +1,7 @@
 """try1/의 jsonl로 "한 번만 고쳐 보기" 표(markdown)를 만든다(11.8.16). python3 tables_c.py > try1/tables.md
 
-판정 규칙(판 전에 적음): 묶음에 남은 판 모두 기준 2 비율이 90 % 이상이면 그 묶음은 기준 2를 채운 것이다.
+판정 규칙(판 전에 적음): 묶음의 여섯 판 모두 기준 2 비율이 90 % 이상이면 그 묶음은 기준 2를 채운 것이다.
+한 판이라도 밑이면 미달이고, 남은 판이 여섯보다 적으면 채웠다고 적지 않는다.
 견줄 값 b1~b6은 이 폴더의 analysis_b.jsonl · stub_split*.jsonl · fw_corr.jsonl에서 읽는다.
 """
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TRY = HERE / "try1"
 NEED = 0.90
+RUNS = 6
 GROUPS = (("b", "후보 없음(b1~b6, 견줄 값)"), ("g", "corner (g1~g6)"), ("h", "front corner (h1~h6)"))
 
 
@@ -45,6 +47,8 @@ def verdict(rows):
     low = [r["run"] for r in rows if r["edge_follow_in_2_4cm"] < NEED]
     if low:
         return f"기준 2 미달: {len(rows)}판 가운데 {len(low)}판이 90 % 밑({', '.join(low)})"
+    if len(rows) < RUNS:
+        return f"판정 못 함: 남은 판이 {len(rows)}판({RUNS}판 필요), 남은 판은 모두 90 % 이상"
     return f"기준 2 채움: {len(rows)}판 모두 90 % 이상"
 
 
@@ -110,7 +114,8 @@ def spots(g, title):
 
 if __name__ == "__main__":
     print("# 한 번만 고쳐 보기 (11.8.16)\n")
-    print("판정 규칙: 묶음에 남은 판 모두 기준 2 비율(analyze.py, 11.2) 90 % 이상이면 채움. 값은 mm, 비율은 표본 비율.\n")
+    print("판정 규칙: 묶음의 여섯 판 모두 기준 2 비율(analyze.py, 11.2) 90 % 이상이면 채움. 한 판이라도 밑이면 미달, "
+          "남은 판이 여섯보다 적으면 채웠다고 적지 않는다. 값은 mm, 비율은 표본 비율.\n")
     for g, title in GROUPS:
         criteria(g, title)
     for g, title in GROUPS:
