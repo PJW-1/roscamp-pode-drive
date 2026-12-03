@@ -118,3 +118,12 @@ def test_rotation_row_gap_keeps_the_sign_of_a_command_against_the_turn():
     h = {"t_rot0": 0.0, "t_h": 1.0, "i_rot0": 1, "i_rot_last": 20, "i_h": 21}
     r = rc.rotation_row(h, cmd, ct, cw, ot, ow, [0.0] * len(ot))
     assert r["gap_cmd_odom"] == pytest.approx(-0.05 - 0.3, abs=0.06)   # 크기만 빼면 −0.25가 된다
+
+
+def test_best_lag_uses_only_samples_inside_the_window():
+    # 창 [0, 1.5] 안에서 odom은 명령보다 0.10 s 늦다. 창 뒤의 odom은 0.3 s 늦은 것처럼 보이게 크게 튄다
+    ct = [0.05 * k for k in range(31)]
+    cw = [min(1.0, 0.1 * (k + 1)) for k in range(30)] + [-0.8]
+    ot = [k * 0.01 for k in range(0, 260)]
+    ow = [rc.step_hold(ct, cw, t - 0.10) if t <= 1.5 else 5.0 * (t - 1.5) for t in ot]
+    assert rc.best_lag(ct, cw, ot, ow, 0.0, 1.5) == pytest.approx(0.10, abs=0.011)

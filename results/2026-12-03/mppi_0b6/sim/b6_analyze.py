@@ -63,14 +63,20 @@ def grade_31(Hc, Hl, Sc, Sl, safe):
     if min(Hc["n"], Hl["n"]) < a4.MIN_H:
         return {**out, "grade": "판정 못 함", "why": "넘김 20개 미만"}
     if any(not b["complete"] for _, b in have):
-        return {**out, "grade": "판정 못 함(L1 구간 모자람)"}
+        return {**out, "c3": None, "grade": "판정 못 함(L1 구간 모자람)"}
     if any(c["unknown"] or b["unknown"] for c, b in have):
-        return {**out, "grade": "판정 못 함(값을 모르는 구간 있음)"}
+        return {**out, "c3": None, "grade": "판정 못 함(값을 모르는 구간 있음)"}
     c1 = Hl["ratio"]["overshoot"] - Hc["ratio"]["overshoot"] >= 0.10 - EPS
     c2, d, se = a4.lower_by(Sc["reint"], Sl["reint"])
     g = a4.grade(c1, c2)
     verdict = g if s3 else ("③ 못 채움" if s3 is False else "③ 판정 못 함(e3_box 칸 없음)")
     return {**out, "c1": c1, "c2": c2, "reint_diff": [d, se], "grade_12": g, "grade": verdict}
+
+
+def safe_pairs(m, cells, box, cand):
+    """③에 쓸 칸별 (후보 안전, L1 안전). e3_box 칸이 없거나 그 칸에 후보나 L1이 없으면 그 자리는 None."""
+    b = cells.get(box, {}).get("safe", {}) if box else {}
+    return [(m["safe"][cand], m["safe"][L1]), (b[cand], b[L1]) if cand in b and L1 in b else None]
 
 
 def run_cell(root: Path, cell: str, out: Path):
@@ -171,11 +177,9 @@ def main(argv=None):
         for cand in a.cands:
             if cand not in m["H"] or L1 not in m["H"]:
                 continue
-            in_box = bool(box) and cand in cells[box]["safe"] and L1 in cells[box]["safe"]
-            safe = [(m["safe"][cand], m["safe"][L1]),
-                    (cells[box]["safe"][cand], cells[box]["safe"][L1]) if in_box else None]
+            safe = safe_pairs(m, cells, box, cand)
             v = grade_31(m["H"][cand], m["H"][L1], m["S"][cand], m["S"][L1], safe)
-            v["box_cell"] = box if in_box else None
+            v["box_cell"] = box if safe[1] is not None else None
             V["3.1"][f"{main_cell}|{short(cand)}"] = v
     for cell, c in cells.items():
         if c["scen"] == "oe3" and L1 in c["H"]:

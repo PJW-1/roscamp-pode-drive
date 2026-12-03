@@ -80,6 +80,7 @@ def test_an_incomplete_or_unknown_l1_or_candidate_gives_no_verdict():
     for pair in ((_safe(), _safe(complete=False)), (_safe(), _safe(unknown=1)), (_safe(unknown=2), _safe())):
         v = b6.grade_31(_h(60, 0.40), _h(100, 0.68), _s(LOW), _s(HIGH), [pair, (_safe(), _safe())])
         assert v["grade"].startswith("판정 못 함"), pair
+        assert v["c3"] is None, pair   # 판정하지 않은 줄의 ③을 "채움"으로 보이지 않는다
 
 
 def test_safety_counts_legs_whose_contact_or_reintervention_is_unknown():
@@ -89,3 +90,11 @@ def test_safety_counts_legs_whose_contact_or_reintervention_is_unknown():
     legs[0]["body_min_m"] = None
     legs[1]["mid_reint_cmd_s"] = None
     assert b6.safety(legs, "oe3")["unknown"] == 2
+
+
+def test_safe_pairs_treat_a_named_but_absent_box_cell_as_missing():
+    m = {"safe": {"C": _safe(), b6.L1: _safe()}}
+    assert b6.safe_pairs(m, {}, "N_e3box", "C") == [(_safe(), _safe()), None]
+    assert b6.safe_pairs(m, {"N_e3box": {"safe": {b6.L1: _safe()}}}, "N_e3box", "C")[1] is None
+    assert b6.safe_pairs(m, {"N_e3box": m}, "N_e3box", "C")[1] == (_safe(), _safe())
+    assert b6.safe_pairs(m, {}, "", "C")[1] is None

@@ -82,13 +82,15 @@ def ramp_fit(ts, vs, t0, t1, lo=FIT_LO, hi=FIT_HI):
 
 
 def best_lag(ct, cw, ot, ow, t0, t1, step=0.01, max_lag=0.4):
-    """명령 w(t)와 odom w(t + τ)의 상관이 가장 큰 τ. 표본이 모자라거나 한쪽이 상수면 None."""
-    grid = [t0 + k * step for k in range(int((t1 - t0) / step) + 1)]
-    if len(grid) < 20:
-        return None
-    c = [step_hold(ct, cw, t) for t in grid]
+    """명령 w(t)와 odom w(t + τ)의 상관이 가장 큰 τ. 표본이 모자라거나 한쪽이 상수면 None.
+    명령은 [t0, t1), odom은 t1까지만 쓴다(τ가 클수록 표본이 준다. 20개 미만이면 그 τ는 보지 않는다)."""
+    n = int(round((t1 - t0) / step))
     best, best_r = None, -2.0
     for k in range(int(max_lag / step) + 1):
+        grid = [t0 + j * step for j in range(max(n - k, 0))]
+        if len(grid) < 20:
+            break
+        c = [step_hold(ct, cw, t) for t in grid]
         o = [interp(ot, ow, t + k * step) for t in grid]
         r = corr(c, o)
         if r is not None and r > best_r:
