@@ -8,6 +8,7 @@ import argparse
 import json
 import math
 import os
+import signal
 import sys
 import threading
 import time
@@ -23,6 +24,7 @@ from nav_msgs.msg import Odometry, Path as NavPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
 from rclpy.action import ActionClient
 from rclpy.executors import MultiThreadedExecutor
+from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Header
@@ -77,7 +79,7 @@ class Fleet(Node):
         self.lock = threading.Lock()
         self.goals = {}  # id → {"first", "st": [(t, s)], "fb": [첫, 끝, 수]}
         self.cmds = []  # (t, 0 아님)
-        self.odom = []  # (t, x, y, yaw)
+        self.odom = []  # (받은 t, x, y, yaw, 메시지 시각 wall)
         status_qos = QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE,
                                 durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(GoalStatusArray, f"/{NS}/follow_path/_action/status",
@@ -117,12 +119,18 @@ class Fleet(Node):
         p = msg.pose.pose
         yaw = 2 * math.atan2(p.orientation.z, p.orientation.w)
         with self.lock:
-            self.odom.append((time.monotonic(), p.position.x, p.position.y, yaw))
+            self.odom.append((time.monotonic(), p.position.x, p.position.y, yaw,
+                              msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9))
 
     # ---- 조회 ----
     def pose(self):
         with self.lock:
-            return self.odom[-1][1:] if self.odom else None
+            return self.odom[-1][1:4] if self.odom else None
+
+    def odom_age(self):
+        # 마지막으로 처리한 odom이 얼마나 묵었나(바쁜 PC에서 콜백이 밀리면 커진다)
+        with self.lock:
+            return time.time() - self.odom[-1][4] if self.odom else None
 
     def active_goals(self):
         with self.lock:
@@ -200,8 +208,18 @@ class Bench:
         return wait_future(self.n.move.send_goal_async(goal), timeout)
 
     def reset_pose(self):
+        # 되돌린 뒤 찍힌 odom이 원점에 올 때까지 기다린다(밀린 옛 odom을 쓰지 않게)
+        t0 = time.time()
         wait_future(self.n.reset.call_async(Trigger.Request()), 2.0)
-        time.sleep(0.15)
+        end = time.monotonic() + 3.0
+        while time.monotonic() < end:
+            with self.n.lock:
+                o = self.n.odom[-1] if self.n.odom else None
+            if o is not None and o[4] >= t0 and math.hypot(o[1], o[2]) < 0.005:
+                time.sleep(0.1)
+                return True
+            time.sleep(0.005)
+        return False
 
     # ---- 남은 goal 끝내기: 대기 칸에 남은 goal은 새 goal 하나로 밀어낸다 ----
     def kick(self):
@@ -257,7 +275,9 @@ class Bench:
                "load1": round(os.getloadavg()[0], 1)}
         kicks0, ok = self.idle()
         rec["pre_kicks"] = kicks0
-        self.reset_pose()
+        if not self.reset_pose():
+            rec["error"] = "no fresh odom after reset"
+            return self.finish(rec, None, None, time.time(), time.monotonic())
         if not ok:
             # 앞 판의 goal이 남아 있으면 goal을 가릴 수 없다: 못 잰 판
             rec["error"] = "not idle before trial"
@@ -297,6 +317,7 @@ class Bench:
         with n.lock:
             known = set(n.goals)
         p = n.pose()
+        rec["b_from_age"] = round(n.odom_age(), 4)
         bx, by = p[0], p[1] + B_LEN
         pts = [(p[0], p[1]), (bx, by)]
         gb = (self.goal_order(f"B{k}", pts, (bx, by, math.pi / 2)) if case == "order"
@@ -375,7 +396,7 @@ class Bench:
                     "fb_last": None if g["fb"] is None else round(g["fb"][1] - t_b, 4),
                     "fb_n": 0 if g["fb"] is None else g["fb"][2]})
             nz = [round(t - t_b, 4) for t, z in n.cmds if z and t_b <= t <= t_end]
-            traj = ([(round(t - t_b, 3), round(x, 4), round(y, 4)) for t, x, y, _ in n.odom
+            traj = ([(round(t - t_b, 3), round(x, 4), round(y, 4)) for t, x, y, *_ in n.odom
                      if t_b <= t <= t_end] if full else [])
         rec["goals"] = goals
         rec["cmd_nonzero"] = nz[:80]
@@ -394,7 +415,7 @@ class Bench:
         res = wait_future(h.get_result_async(), 30.0)
         t_end = time.monotonic()
         with n.lock:
-            traj = [(round(t - t_a, 3), round(x, 4), round(y, 4)) for t, x, y, _ in n.odom
+            traj = [(round(t - t_a, 3), round(x, 4), round(y, 4)) for t, x, y, *_ in n.odom
                     if t_a <= t <= t_end]
         if res is None:
             rec["error"] = "single timeout"
@@ -429,7 +450,8 @@ def main():
     ap.add_argument("--n-order", type=int)
     ap.add_argument("--n-single", type=int)
     a = ap.parse_args()
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     node = Fleet()
     ex = MultiThreadedExecutor(num_threads=4)
     ex.add_node(node)
