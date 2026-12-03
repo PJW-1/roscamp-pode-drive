@@ -22,6 +22,14 @@
 | `deploy.sh ROBOT_HOST` | PC에서: 커밋된 HEAD의 패키지를 `ROBOT:~/nav2fleet_ws/src/<저장소 경로>/`에, 이 폴더(지도 포함)를 `ROBOT:~/nav2fleet_real/`에 복사한다. 빌드와 실행은 하지 않는다. `WITH_RL=1`이면 RL controller도 보내고 그것만 빌드한다(아래 "RL 정책으로 달려 보기") |
 | `maps/` | AMCL(`map_fine`)의 기본은 도면 1 cm 지도 `arena_v7_fine`이다(2026-11-25부터, 시뮬과 같다. 근거 `docs/report_2026-11-25_amcl_map_replay.md`). `arena_real_slam`은 옛 실물 SLAM 지도(0.5 cm, 2026-11-17)로, 되돌릴 때 `map_fine:=`로 준다. 나머지는 실측 진열대로 그린 v7 지도다(`python3 -m fleet_gz_sim.arena --layout v7 --real --out /tmp/real_v7`로 만들고 `/tmp/real_v7/maps/`의 지도를 복사한다): `arena_v7_a`(전역 costmap 2.5 cm, 2026-11-17 결정), `arena_v7_keepout`, `arena_v7_fine`(1 cm 도면 지도, AMCL 기본), `arena_v7_a1`(1 cm costmap 후보, `arena_v7_a`와 같은 칠하기 규칙이라 그림은 `arena_v7_fine`과 같다. 2026-11-24 추가, launch 기본값은 그대로). `arena_v7`(5 cm)은 비교용으로 남긴다. 진열대는 2026-11-25 줄자 값으로 그렸다: 좌표는 벽 아래 단차 면 기준이고, lidar 높이 벽 면에서 잰 값에서 단차 0.006을 뺐다. A x 0.654~1.574, y 0.754~0.794, 남쪽 둘 x 0.704~1.014와 1.264~1.574, y 0.364~0.404(두께 모두 4 cm). 급행 줄은 y 0.882다(`docs/report_2026-11-25_arena_step_tape.md`) |
 
+## MPPI G 실물 판 선택 옵션 (모두 기본 꺼짐)
+
+| 옵션 | 켜는 예 | 하는 일 |
+|---|---|---|
+| `BAG_MPPI_DIAG=1` | `BAG_MPPI_DIAG=1 ./bag_record.sh start pode1 <판 이름>` | bag에 `/NS/local_costmap/costmap`, `/NS/local_costmap/published_footprint`, `/NS/FollowPathMPPI/compute_ms`(TimingShim), `/NS/transformed_global_plan` · `/NS/optimal_trajectory`(MPPI `visualize: true`일 때만 나옴)를 더한다. `/trajectories`(MarkerArray)는 넣지 않는다 |
+| `BAG_MPPI_G=1` | `BAG_MPPI_G=1 ./bag_record.sh start pode2 <판 이름>` | G 실물 판용. bag에 `/NS/FollowPathMPPI/compute_ms`, `/NS/FollowPathMPPI_G/compute_ms`, `/NS/FollowPathMPPI_G/delay_comp_pred`, `/NS/controller_selector`, `/NS/navigate_to_pose/_action/status`를 더한다(마지막이 숨은 토픽이라 `--include-hidden-topics`를 함께 준다) |
+| `MPPI_G=1` | `MPPI_G=1 ./start.sh pode2 0.12 0.10 1.5708` | `mppi_g:=true`: controller 목록 끝에 FollowPathMPPI(L1 + TimingShim, `MPPI=1`과 같은 값)와 FollowPathMPPI_G(L1 + TimingShim + DelayCompShim)를 더한다. 트리는 그대로라 기본 controller는 RPP이고 `/NS/controller_selector`로 고른다. `MPPI=1` · `CLEANER=1`과 함께는 거절. `pode_delay_comp`가 깔려 있어야 한다. 판은 `docs/mppi_delay_comp_real_plan_2026-12-03.md` |
+
 ## 왜 속도 사본이 따로 있나
 
 Gazebo는 `nav_max_speed`로 컨트롤러 속도를 낮추지만 실물 launch에는 그런 상한이 없다. 그리고 넓은 구역

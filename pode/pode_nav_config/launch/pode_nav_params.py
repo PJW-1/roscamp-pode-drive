@@ -125,6 +125,27 @@ def with_mppi_timed(data: dict) -> dict:
     return data
 
 
+# ---- 실물 G 판(MPPI_G=1): L1에 DelayCompShim을 끼운 FollowPathMPPI_G를 더한다 ----
+MPPI_G = "FollowPathMPPI_G"
+DELAY_COMP = "pode_delay_comp::DelayCompShim"
+# 시뮬 후보 G(tools/nav_bench/mppi_tune.py)와 같은 값. 시험이 시뮬 G 블록과 견준다
+DELAY_COMP_G = {"delay_comp_enabled": True, "delay_comp_delay_s": 0.055,
+                "delay_comp_tau_s": 0.065, "delay_comp_use_stamp_age": True}
+
+
+def with_mppi_g(data: dict) -> dict:
+    """with_mppi_timed의 L1(FollowPathMPPI)에 더해, 같은 블록에서 TimingShim과 MPPI 사이에만
+    DelayCompShim을 끼운 FollowPathMPPI_G를 controller 목록 끝에 더한다. 트리는 바꾸지 않는다."""
+    with_mppi_timed(data)
+    controllers = data["controller_server"]["ros__parameters"]
+    block = copy.deepcopy(controllers[MPPI])
+    block.update(DELAY_COMP_G, timed_controller=DELAY_COMP, inner_controller=MPPI_PLUGIN)
+    controllers[MPPI_G] = block
+    if MPPI_G not in controllers["controller_plugins"]:
+        controllers["controller_plugins"] = [*controllers["controller_plugins"], MPPI_G]
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:
