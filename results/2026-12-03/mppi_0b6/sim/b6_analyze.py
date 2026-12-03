@@ -1,0 +1,208 @@
+"""0b-6 시뮬 칸 분석(docs/mppi_0b6_time_rule_2026-12-03.md 3.1절 · 5절). 칸 폴더는 바꾸지 않는다.
+  python3 b6_analyze.py --root ~/ros2camp/podedrive_ws/mppi_0b6_2026-12-03/sim --out <저장소>/results/2026-12-03/mppi_0b6/sim
+      [--cells N_oe3 N_e3box ...] [--judge N_oe3:N_e3box] [--cands FollowPathMPPI_N04 FollowPathMPPI_N06]
+- 칸마다 장면 · 설정은 그 칸의 cell.txt에서 읽는다. 실시간 비 0.9 미만 판 버리기와 보충 칸(<칸>_r1) 붙이기, 구간 표,
+  넘김 꼴 분류는 A4의 a4_analyze.py 함수를 그대로 쓴다(같은 정의 · 같은 도구).
+- 3.1절 판정: --judge "<oe3 칸>:<e3_box 칸>"의 후보마다 ① 지나침 비율이 L1보다 0.10 이상 낮음, ② 재개입 s/구간이
+  L1보다 2 SE 넘게 낮음, ③ 두 칸 모두 성공 10/10 · 접촉 판이 L1보다 늘지 않음 · 10 s 넘는 멈춤 0.
+  10 s 넘는 멈춤은 BLOCKED 사건이 있거나 goal 밖 멈춤(stall_far_s)이 10 s를 넘는 구간으로 센다.
+- oe3 칸의 L1 줄마다 A4 5.6 재현 규칙(실물 1202_l1 대비)을 함께 낸다(5.2 맞추기).
+"""
+import argparse
+import csv
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+A4 = REPO / "results" / "2026-12-03" / "mppi_a4" / "sim"
+sys.path.insert(0, str(A4))
+import a4_analyze as a4  # noqa: E402
+
+tp = a4.tp
+L1, RPP = a4.L1, a4.RPP
+STALL_S = 10.0
+NEED_REPS = 10
+EPS = a4.EPS
+
+
+def cell_info(d: Path):
+    """cell.txt 첫 줄에서 장면과 설정 파일을 읽는다."""
+    words = (d / "cell.txt").read_text(encoding="utf-8").splitlines()[0].split()
+    return words[words.index("scenario") + 1], words[words.index("config") + 1]
+
+
+def stalled(legs):
+    return sum(r["blocked"] > 0 or (r.get("stall_far_s") or 0) > STALL_S for r in legs)
+
+
+def safety(legs, scen):
+    """3.1절 ③의 한 칸 몫: 구간이 다 있고 모두 성공, 멈춤 0. 접촉 판 수는 L1과 견주려고 함께 낸다."""
+    want = tp.SCENE_LEGS.get(scen, ("",))
+    full = tp.complete(legs, want, NEED_REPS)
+    return {"legs": len(legs), "ok": sum(bool(r["ok"]) for r in legs), "complete": full,
+            "contact_reps": tp.contact_reps(legs), "stalled": stalled(legs)}
+
+
+def grade_31(Hc, Hl, Sc, Sl, safe):
+    """3.1절 등급. safe = [(후보 안전, L1 안전)] 칸마다."""
+    s3 = all(c["complete"] and c["ok"] == c["legs"] and c["stalled"] == 0 and c["contact_reps"] <= b["contact_reps"]
+             for c, b in safe)
+    out = {"n": [Hc["n"], Hl["n"]], "overshoot": [Hc["ratio"]["overshoot"], Hl["ratio"]["overshoot"]],
+           "reint": [Sc["reint_mean"], Sl["reint_mean"]], "c3": s3}
+    if min(Hc["n"], Hl["n"]) < a4.MIN_H:
+        return {**out, "grade": "판정 못 함", "why": "넘김 20개 미만"}
+    c1 = Hl["ratio"]["overshoot"] - Hc["ratio"]["overshoot"] >= 0.10 - EPS
+    c2, d, se = a4.lower_by(Sc["reint"], Sl["reint"])
+    g = a4.grade(c1, c2)
+    return {**out, "c1": c1, "c2": c2, "reint_diff": [d, se], "grade_12": g, "grade": g if s3 else "③ 못 채움"}
+
+
+def run_cell(root: Path, cell: str, out: Path):
+    scen, cfg = cell_info(root / cell)
+    co = out / cell
+    co.mkdir(parents=True, exist_ok=True)
+    used, info = a4.merge_cell(root, cell)
+    md = root / "_merged" / cell
+    shutil.rmtree(md, ignore_errors=True)
+    md.mkdir(parents=True)
+    for r, _ in used:
+        name = f"{r['scenario']}_{r['leg']}_{r['controller']}_{r['repeat']}.json" if r["leg"] else \
+            f"{r['scenario']}_{r['controller']}_{r['repeat']}.json"
+        with open(md / name, "w", encoding="utf-8") as fh:
+            json.dump(r, fh)
+    p = subprocess.run([sys.executable, "-B", str(a4.NAV / "tune_report.py"), "--config", cfg, "--legs", str(md),
+                        "--out", str(co)], capture_output=True, text=True)
+    (co / "tune_report.log").write_text(p.stdout + p.stderr, encoding="utf-8")
+    if p.returncode != 0:
+        raise RuntimeError(f"tune_report failed for {cell}: {p.stderr[-500:]}")
+    rows = tp.load([co / "tune_legs.csv"])
+    for src in [cell, f"{cell}_r1"]:
+        for f in ("cell.txt", "runs.txt"):
+            if (root / src / f).is_file():
+                shutil.copy(root / src / f, co / (f if src == cell else f"r1_{f}"))
+    hrows = a4.classify(root, cell, scen, used, co)
+    H, S, SAFE, T = {}, {}, {}, {}
+    for ctl in sorted({r["controller"] for r in rows}):
+        legs = [r for r in rows if r["controller"] == ctl]
+        S[ctl], SAFE[ctl] = a4.leg_stats(legs), safety(legs, scen)
+        T[ctl] = {d or "-": a4.mean_se([r["time_s"] for r in legs if r["leg"] == d and r["ok"]])
+                  for d in tp.SCENE_LEGS.get(scen, ("",))}
+        if ctl in hrows:
+            H[ctl] = a4.hstats(hrows[ctl])
+    return {"scen": scen, "merge": info, "H": H, "S": S, "safe": SAFE, "time": T}
+
+
+def pct(x):
+    return "-" if x is None else f"{100 * x:.0f} %"
+
+
+def f2(x, d=2):
+    return "-" if x is None else f"{x:.{d}f}"
+
+
+def short(c):
+    return "RPP" if c == RPP else c.replace("FollowPathMPPI_", "")
+
+
+def tables(cells, real):
+    L = ["# 0b-6 시뮬 칸 요약(b6_analyze.py가 만든다)", ""]
+    L += ["## 넘김 꼴 (겹치지 않는 꼴)", "",
+          "| 칸 | controller | 넘김 | 붙음 | 지나침 | 느림 | 엉뚱한 방향 | 출렁임 | 기타 | 넘길 때 \\|odom w\\| ≥ 0.4 지나침"
+          " | < 0.4 지나침 | 넘길 때 \\|odom w\\| p50 · 평균 | 넘길 때 \\|명령 w\\| p50 · 평균 |", "|" + "---|" * 13]
+
+    def hrow(name, ctl, h):
+        r, w = h["ratio"], h["w_split"]
+        return (f"| {name} | {ctl} | {h['n']} | {pct(r['attach'])} | {pct(r['overshoot'])} | {pct(r['slow'])}"
+                f" | {pct(r['wrong_way'])} | {pct(r['wobble'])} | {pct(r['other'])} | {w['hi_overshoot']}/{w['hi_n']}"
+                f" | {w['lo_overshoot']}/{w['lo_n']} | {f2(h['w_odom_h_abs_p50'])} · {f2(h['w_odom_h_abs_mean'])}"
+                f" | {f2(h['w_cmd_h_abs_p50'])} · {f2(h['w_cmd_h_abs_mean'])} |")
+    for cell, c in cells.items():
+        for ctl, h in c["H"].items():
+            L.append(hrow(cell, short(ctl), h))
+    L.append(hrow("실물 1202_l1", "L1", real))
+    L += ["", "## 구간 숫자", "",
+          "| 칸 | controller | 성공 | A↔B 시간 s (구간별 평균 ± SE) | 제자리 회전 s/구간 | 재개입 s/구간 (± SE) | 접촉 판"
+          " | 10 s 넘는 멈춤 구간 |", "|" + "---|" * 8]
+    for cell, c in cells.items():
+        for ctl, s in c["S"].items():
+            sf = c["safe"][ctl]
+            tt = ", ".join(f"{d} {f2(m, 1)} ± {f2(se, 1)}" for d, (m, se) in c["time"][ctl].items())
+            L.append(f"| {cell} | {short(ctl)} | {sf['ok']}/{sf['legs']} | {tt} | {f2(s['turn_mean'], 1)}"
+                     f" | {f2(s['reint_mean'])} ± {f2(s['reint_se'])} | {sf['contact_reps']} | {sf['stalled']} |")
+    return L
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--cells", nargs="*")
+    ap.add_argument("--judge", nargs="*", default=[], help="<oe3 칸>:<e3_box 칸>(e3_box 칸은 비워도 된다)")
+    ap.add_argument("--cands", nargs="*", default=["FollowPathMPPI_N04", "FollowPathMPPI_N06"])
+    a = ap.parse_args(argv)
+    root, out = Path(a.root), Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    names = a.cells or sorted(d.name for d in root.iterdir()
+                              if (d / "legs").is_dir() and not d.name.endswith("_r1") and d.name != "_merged")
+    cells = {c: run_cell(root, c, out) for c in names}
+    with open(a4.REAL_CSV, encoding="utf-8") as fh:
+        real = a4.hstats(list(csv.DictReader(fh)))
+    V = {"3.1": {}, "reproduce": {}}
+    for spec in a.judge:
+        main_cell, _, box = spec.partition(":")
+        m = cells[main_cell]
+        for cand in a.cands:
+            if cand not in m["H"] or L1 not in m["H"]:
+                continue
+            safe = [(m["safe"][cand], m["safe"][L1])]
+            if box and cand in cells[box]["safe"]:
+                safe.append((cells[box]["safe"][cand], cells[box]["safe"][L1]))
+            v = grade_31(m["H"][cand], m["H"][L1], m["S"][cand], m["S"][L1], safe)
+            v["box_cell"] = box if box and cand in cells[box]["safe"] else None
+            V["3.1"][f"{main_cell}|{short(cand)}"] = v
+    for cell, c in cells.items():
+        if c["scen"] == "oe3" and L1 in c["H"]:
+            V["reproduce"][cell] = a4.reproduce(c["H"][L1], c["S"][L1], real)
+    dump = {"cells": {k: {"scen": c["scen"], "merge": c["merge"], "handoff": c["H"], "safe": c["safe"],
+                          "time": c["time"],
+                          "legs": {ctl: {kk: vv for kk, vv in s.items() if kk not in ("reint", "dori")}
+                                   for ctl, s in c["S"].items()}} for k, c in cells.items()},
+            "real_1202_l1": real, "verdicts": V}
+    (out / "summary.json").write_text(json.dumps(dump, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    L = tables(cells, real)
+    L += ["", "## 3.1절 판정 (회전 늦추기)", "",
+          "| 칸 | 후보 | 넘김 (후보 · L1) | ① 지나침 후보 · L1 | ② 재개입 후보 · L1 (차이, 2 SE) | ①② 등급 | ③ | 판정 |",
+          "|" + "---|" * 8]
+    for k, v in V["3.1"].items():
+        cell, cand = k.split("|")
+        d, se = v.get("reint_diff", [None, None])
+        L.append(f"| {cell}{' + ' + v['box_cell'] if v['box_cell'] else ''} | {cand} | {v['n'][0]} · {v['n'][1]}"
+                 f" | {pct(v['overshoot'][0])} · {pct(v['overshoot'][1])} {'채움' if v.get('c1') else '못 채움'}"
+                 f" | {f2(v['reint'][0])} · {f2(v['reint'][1])} ({f2(d)}, {f2(None if se is None else 2 * se)})"
+                 f" {'채움' if v.get('c2') else '못 채움'} | {v.get('grade_12', '-')} | {'채움' if v['c3'] else '못 채움'}"
+                 f" | **{v['grade']}** |")
+    L += ["", "## A4 5.6 재현 규칙 (oe3 칸의 L1 대 실물 1202_l1)", "",
+          "| 칸 | ① 가장 많은 꼴 (시뮬 · 실물) | ② 총변동거리 (≤ 0.25) | ③ 재개입 s/구간 (1.7~5.1) | 판정 |", "|---|---|---|---|---|"]
+    for cell, r in V["reproduce"].items():
+        if r is None:
+            continue
+        top = " · ".join(a4.KO[x] for x in r["top"]) if "top" in r else "-"
+        c = r["c"]
+        y = lambda b: "-" if b is None else ("채움" if b else "못 채움")  # noqa: E731
+        L.append(f"| {cell} | {top} {y(c[0])} | {f2(r.get('tvd'))} {y(c[1])} | {f2(r['reint'])} {y(c[2])} | **{r['grade']}** |")
+    L += ["", "## 실시간 비로 버린 판과 보충", ""]
+    for cell, c in cells.items():
+        i = c["merge"]
+        L.append(f"- {cell}: 버린 판 {len(i['dropped'])}개 {i['dropped'] or ''}, 붙인 판 {i['added'] or '없음'},"
+                 f" 못 채운 판 {dict(i['short']) or '없음'}, 실시간 비를 모르는 구간 {i['legs_without_rtf']}")
+    (out / "summary.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    print("\n".join(L))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
