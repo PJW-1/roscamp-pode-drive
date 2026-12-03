@@ -289,3 +289,42 @@ def test_mppi_diag_refuses_a_bad_value(tmp_path):
     run = _run(kit, {**env, "BAG_MPPI_DIAG": "yes"}, "start", "pode1", "run1")
     assert run.returncode == 2 and "bad BAG_MPPI_DIAG" in run.stdout
     assert not (tmp_path / "ros2.args").exists()
+
+
+BASE = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
+LEAN = "odom|cmd_vel|amcl_pose|plan|plan_kept|tf|tf_static|state"
+
+
+@pytest.mark.parametrize("value", [None, "0", ""])
+def test_lean_off_keeps_the_default_command(tmp_path, value):
+    kit, env = _kit(tmp_path)
+    env.pop("BAG_LEAN", None)
+    if value is not None:
+        env["BAG_LEAN"] = value
+    run = _run(kit, env, "start", "pode1", "run1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    try:
+        args = (tmp_path / "ros2.args").read_text().splitlines()
+        assert args == ["bag", "record", "-o", "bags/run1", "-s", "mcap", "-e", f"^/pode1/({BASE})$"]
+    finally:
+        _run(kit, env, "stop")
+
+
+@pytest.mark.parametrize("g", ["0", "1"])
+def test_lean_drops_scan_and_particle_cloud_only(tmp_path, g):
+    kit, env = _kit(tmp_path)
+    run = _run(kit, {**env, "BAG_LEAN": "1", "BAG_MPPI_G": g}, "start", "pode1", "run1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    try:
+        want = f"^/pode1/({LEAN}{'|' + G_TOPICS if g == '1' else ''})$"
+        assert _regex_arg(tmp_path) == want
+        assert set(BASE.split("|")) - set(LEAN.split("|")) == {"scan", "particle_cloud"}
+    finally:
+        _run(kit, env, "stop")
+
+
+def test_lean_refuses_a_bad_value(tmp_path):
+    kit, env = _kit(tmp_path)
+    run = _run(kit, {**env, "BAG_LEAN": "yes"}, "start", "pode1", "run1")
+    assert run.returncode == 2 and "bad BAG_LEAN" in run.stdout
+    assert not (tmp_path / "ros2.args").exists()

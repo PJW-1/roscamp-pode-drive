@@ -7,6 +7,8 @@
 #   FollowPathMPPI/compute_ms, transformed_global_plan, optimal_trajectory (뒤 둘은 MPPI visualize가 켜져야 나온다)
 # BAG_MPPI_G=1이면 G 실물 판 토픽을 더한다(기본 끔): FollowPathMPPI/compute_ms, FollowPathMPPI_G/compute_ms,
 #   FollowPathMPPI_G/delay_comp_pred, controller_selector, navigate_to_pose/_action/status(숨은 토픽이라 함께 켠다)
+# BAG_LEAN=1이면 기본 토픽에서 scan, particle_cloud를 뺀다(기본 끔. 로봇 CPU 줄이기 판용,
+#   docs/cpu_trim_usage_2026-12-04.md). 장애물 · 위치 추정 분석은 이 bag으로 하지 못한다
 # 새 토픽을 잡는 데 몇 초 걸리므로 start.sh보다 먼저 켠다. 디스커버리 서버를 쓰면 SUPER=1로 전체 그래프를 본다
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 mkdir -p logs bags || exit 1
@@ -52,6 +54,8 @@ case $1 in
     case $diag in 0|1) ;; *) echo "bad BAG_MPPI_DIAG: use 1 (or unset/0)"; exit 2 ;; esac
     gonly=${BAG_MPPI_G:-0}
     case $gonly in 0|1) ;; *) echo "bad BAG_MPPI_G: use 1 (or unset/0)"; exit 2 ;; esac
+    lean=${BAG_LEAN:-0}
+    case $lean in 0|1) ;; *) echo "bad BAG_LEAN: use 1 (or unset/0)"; exit 2 ;; esac
     lock
     if cur=$(ours); then
       echo "already recording (pid ${cur% *}, bags/${cur#* }); run bag_record.sh stop first"; exit 1
@@ -59,6 +63,7 @@ case $1 in
     [ -e "bags/$name" ] && { echo "bags/$name exists; use another NAME"; exit 1; }
     SUPER=1 source env.sh || exit 1
     topics='scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state'
+    [ "$lean" = 1 ] && topics='odom|cmd_vel|amcl_pose|plan|plan_kept|tf|tf_static|state'
     [ "$diag" = 1 ] && topics+='|local_costmap/costmap|local_costmap/published_footprint|FollowPathMPPI/compute_ms|transformed_global_plan|optimal_trajectory'
     hidden=
     if [ "$gonly" = 1 ]; then
