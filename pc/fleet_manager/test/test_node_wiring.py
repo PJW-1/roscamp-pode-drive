@@ -499,6 +499,68 @@ def test_a_command_loss_note_reaches_the_core_once_per_new_code():
     assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
 
 
+class _Tracker:
+    def __init__(self):
+        self.cancels, self.done = [], []
+
+    def cancel(self, key, now):
+        self.cancels.append(key)
+
+    def sent(self, key):
+        pass
+
+    def finished(self, key):
+        self.done.append(key)
+
+    def accepted(self, key, handle):
+        pass
+
+
+def _replacing_node():
+    tracker = _Tracker()
+    node = SimpleNamespace(_goals=tracker, _replaced={("pode1", 9): (7, 8)}, _now=lambda: 5.0,
+                           core=SimpleNamespace(on_goal_not_sent=lambda *a: None),
+                           _robot_rejected=lambda key: None, _post=lambda *a: None,
+                           _goal_result=lambda *a: None,
+                           get_logger=lambda: SimpleNamespace(error=lambda *a: None))
+    node._cancel_replaced = partial(FleetManagerNode._cancel_replaced, node)
+    return node, tracker
+
+
+def test_a_replacing_move_that_is_rejected_cancels_the_goals_it_replaced():
+    """취소를 뺀 새 이동이 거절되면 그 앞 이동 goal을 그때 취소한다(skip_cancel_before_move)."""
+    node, tracker = _replacing_node()
+    future = SimpleNamespace(result=lambda: SimpleNamespace(accepted=False))
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected, future)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)] and not node._replaced
+
+
+def test_a_replacing_move_that_fails_to_send_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+
+    def broken():
+        raise RuntimeError("gone")
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected,
+                                    SimpleNamespace(result=broken))
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_a_replacing_move_to_a_server_that_is_not_ready_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+    client = SimpleNamespace(server_is_ready=lambda: False)
+    FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_an_accepted_replacing_move_cancels_nothing():
+    node, tracker = _replacing_node()
+    handle = SimpleNamespace(accepted=True, get_result_async=lambda: SimpleNamespace(
+        add_done_callback=lambda cb: None))
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected,
+                                    SimpleNamespace(result=lambda: handle))
+    assert tracker.cancels == [] and not node._replaced
+
+
 def test_force_ship_refuses_an_order_it_does_not_know_with_the_reason(graph):
     """강제 출고 창구(TripCommand). 모르는 주문은 NOT_FOUND로 거절한다."""
     fms = graph.fms

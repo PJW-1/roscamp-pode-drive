@@ -38,7 +38,9 @@ def test_off_keeps_every_cancel():
 def test_on_drops_a_move_cancel_right_before_a_new_move():
     skip = CancelSkip()
     _sent(skip, _move("pode1", 1))
-    assert skip.apply([CancelCmd("pode1", 1), _move("pode1", 2)], True) == [_move("pode1", 2)]
+    # 뺀 취소 번호는 새 이동에 실어 보낸다: 새 goal이 못 가면 노드가 그때 취소한다
+    assert skip.apply([CancelCmd("pode1", 1), _move("pode1", 2)], True) == [
+        replace(_move("pode1", 2), replaces=(1,))]
 
 
 def test_on_drops_both_order_cancels_before_a_new_order():
@@ -46,7 +48,7 @@ def test_on_drops_both_order_cancels_before_a_new_order():
     skip = CancelSkip()
     _sent(skip, _order("pode2", 4), _order("pode2", 5, update_id=1))
     out = [CancelCmd("pode2", 5), CancelCmd("pode2", 4), _order("pode2", 6)]
-    assert skip.apply(out, True) == [_order("pode2", 6)]
+    assert skip.apply(out, True) == [replace(_order("pode2", 6), replaces=(5, 4))]
 
 
 def test_on_keeps_the_cancel_before_an_order_update():
@@ -108,12 +110,14 @@ def _tick_with(core, *cmds):
 
 def test_manager_tick_drops_the_cancel_only_when_on():
     for on, want in ((False, [CancelCmd("pode1", 1), _move("pode1", 2)]),
-                     (True, [_move("pode1", 2)])):
+                     (True, [replace(_move("pode1", 2), replaces=(1,))])):
         core, lines = _core(on)
         assert _tick_with(core, _move("pode1", 1)) == [_move("pode1", 1)]
         assert _tick_with(core, CancelCmd("pode1", 1), _move("pode1", 2)) == want
         recorded = [line for line in lines if '"out": "CancelCmd"' in line]
         assert len(recorded) == (0 if on else 1)
+        # 끄면 기록 줄에 replaces가 없다(옛 기록과 같다)
+        assert any('"replaces"' in line for line in lines) == on
 
 
 def test_default_params_keep_the_cancel():

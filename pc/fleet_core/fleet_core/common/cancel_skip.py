@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import replace
 
 from fleet_core.common.commands import CancelCmd, DockCmd, MoveCmd, MoveOrderCmd, RetreatCmd
 
@@ -29,15 +30,17 @@ class CancelSkip:
                 self._moves.setdefault(item.robot, deque(maxlen=_KEEP)).append(item.goal_id)
         if not on:
             return out
-        keep, after = [], {}
-        for item in reversed(out):
+        drop, carried, after = set(), {}, {}
+        for i in range(len(out) - 1, -1, -1):
+            item = out[i]
             if isinstance(item, CancelCmd):
                 # 도킹 · 물러나기 goal 취소와 다른 명령이 뒤따르는 취소는 그대로 보낸다
-                if (replaces(after.get(item.robot))
+                j = after.get(item.robot)
+                if (j is not None and replaces(out[j])
                         and item.goal_id in self._moves.get(item.robot, ())):
-                    continue
+                    drop.add(i)
+                    carried.setdefault(j, []).insert(0, item.goal_id)
             elif isinstance(item, _GOALS):
-                after[item.robot] = item
-            keep.append(item)
-        keep.reverse()
-        return keep
+                after[item.robot] = i
+        return [replace(c, replaces=c.replaces + tuple(carried[i])) if i in carried else c
+                for i, c in enumerate(out) if i not in drop]

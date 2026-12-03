@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, is_dataclass
 
-from fleet_core.common.commands import EventOut, MoveCmd, OrderRecord
+from fleet_core.common.commands import EventOut, MoveCmd, MoveOrderCmd, OrderRecord
 from fleet_core.common.validate import checked, robot_problem, text
 
 
@@ -85,4 +85,6 @@ class ManagerRecord:
                 del fields["final_goal"]
             if isinstance(item, MoveCmd) and item.mode == "follow_path":
                 del fields["mode"]
+            if isinstance(item, (MoveCmd, MoveOrderCmd)) and not item.replaces:
+                del fields["replaces"]
             self._write(json.dumps({"t": self._time, kind: type(item).__name__, **fields}))

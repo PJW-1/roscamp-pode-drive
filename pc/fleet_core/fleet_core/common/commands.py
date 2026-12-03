@@ -43,6 +43,8 @@ class MoveCmd:
     final_goal: bool = True
     mode: str = "follow_path"
     priority: int = -1
+    # 취소를 빼고 이 goal로 덮어쓴 앞 이동 goal 번호(skip_cancel_before_move). 못 가면 노드가 취소한다
+    replaces: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,7 @@ class MoveOrderCmd:
     base: tuple = ()
     horizon: tuple = ()
     priority: int = -1
+    replaces: tuple = ()
 
 
 # ---- 도킹, 취소, 채우기, 교환, 주문 보고 명령 ----

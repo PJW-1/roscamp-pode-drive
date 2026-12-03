@@ -166,6 +166,7 @@ class FleetManagerNode(Node):
         self._last_assignments = None
         self._pode_states = {}
         self._lost_notes: dict[str, str] = {}
+        self._replaced: dict = {}
         self._arm_states = {}
         self._arm_fed = {}
         self._arm_lost = set()  # 상태가 끊겨 코어에 알린 팔
@@ -836,11 +837,13 @@ class FleetManagerNode(Node):
     def _dispatch(self, command, now: float) -> None:
         match command:
             case MoveCmd():
+                self._hold_replaced(command)
                 self._send(self._move[command.robot], adapters.move_goal(command),
                            (command.robot, command.goal_id), self._move_done,
                            self._robot_rejected)
             case MoveOrderCmd():
                 key = (command.robot, command.goal_id)
+                self._hold_replaced(command)
                 self._send(self._move[command.robot], adapters.move_order_goal(command), key,
                            self._move_done, self._robot_rejected,
                            feedback=partial(self._post, self._on_move_feedback, key))
@@ -1047,8 +1050,19 @@ class FleetManagerNode(Node):
         fb = msg.feedback
         self.core.on_fill_feedback(key[1], fb.arm_id, fb.phase, int(fb.placed_total))
 
+    # ---- 취소를 뺀 새 이동이 못 가면 그 앞 이동 goal을 그때 취소한다 ----
+    def _hold_replaced(self, command) -> None:
+        if command.replaces:
+            self._replaced[(command.robot, command.goal_id)] = command.replaces
+
+    def _cancel_replaced(self, key) -> None:
+        now = self._now()
+        for goal_id in self._replaced.pop(key, ()):
+            self._goals.cancel((key[0], goal_id), now)
+
     def _send(self, client, goal, key, on_result, on_rejected, feedback=None) -> None:
         if not client.server_is_ready():
+            self._cancel_replaced(key)
             if on_rejected == self._robot_rejected:
                 self.core.on_goal_not_sent(key[0], key[1])
             else:
@@ -1066,12 +1080,15 @@ class FleetManagerNode(Node):
         except Exception as exc:
             self.get_logger().error(f"goal {key} failed to send: {exc}")
             self._goals.finished(key)
+            self._cancel_replaced(key)
             on_rejected(key)
             return
         if not handle.accepted:
             self._goals.finished(key)
+            self._cancel_replaced(key)
             on_rejected(key)
             return
+        self._replaced.pop(key, None)
         self._goals.accepted(key, handle)
         handle.get_result_async().add_done_callback(
             partial(self._post, self._goal_result, key, on_result, on_rejected))
