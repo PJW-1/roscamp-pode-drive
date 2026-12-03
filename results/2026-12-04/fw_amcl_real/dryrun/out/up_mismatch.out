@@ -1,0 +1,10 @@
+23:37:24 == 1204_dry_bad 올림: pode2 CLEANER=1 AMCL=1 (키트 fakecommit)
+23:37:24 throttle 시작: throttled=0x0 temp=50.1'C 
+23:37:24 시계 차 robot-pc +0.005 s (왕복 절반 0.008 s)
+23:37:24 cpu 기록 시작 robot 1796308644.246410907
+started (speed 0.12 m/s, group 4242), log /fake/logs/launch_120000.log
+23:37:26 launch 기록 launch_120000.log
+23:37:26 Nav2가 뜨기를 기다린다(최대 180 s)
+23:37:26 amcl transform_tolerance 1.0, update_min_d 0.15, controller_plugins ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowWall']
+23:37:26 멈춤: AMCL 값이 AMCL=1과 다르다(바라는 값 0.3, 0.05)
+23:37:26 !!! 로봇에 판 bag · CPU 기록 · launch가 남았을 수 있다. TAG=1204_dry_bad down.sh로 내린다 !!!

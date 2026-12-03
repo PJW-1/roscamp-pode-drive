@@ -1,0 +1,98 @@
+==== up_off
+ssh cd ~/nav2fleet_real || exit 1; true
+ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_off1 ]
+ssh cd ~/nav2fleet_real || exit 1; grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh
+ssh cd ~/nav2fleet_real || exit 1; source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; cat ~/nav2fleet_ws/src/SOURCE_COMMIT
+ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
+ssh cd ~/nav2fleet_real || exit 1; rm -f logs/cpu_1204_dry_off1.pid
+ssh cd ~/nav2fleet_real || exit 1; CLEANER=1 ./bag_record.sh start pode2 1204_dry_off1
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N; setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_1204_dry_off1.csv --interval 1     --match component_container --match pode_fsm > logs/cpu_1204_dry_off1.log 2>&1 < /dev/null &
+    echo $! > logs/cpu_1204_dry_off1.pid
+ssh cd ~/nav2fleet_real || exit 1; kill -0 $(cat logs/cpu_1204_dry_off1.pid)
+ssh cd ~/nav2fleet_real || exit 1; CLEANER=1 CLEANER_AMCL=0 ./start.sh pode2 0.12 0.10 1.5708
+ssh cd ~/nav2fleet_real || exit 1; ls -t logs/launch_*.log | head -1
+ros2 topic echo /pode2/state --once --qos-reliability best_effort --field state
+ssh cd ~/nav2fleet_real || exit 1; grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"
+ros2 param get /pode2/amcl transform_tolerance
+ros2 param get /pode2/amcl update_min_d
+ros2 param get /pode2/controller_server controller_plugins
+ros2 topic echo /pode2/battery/percent --once --field data
+exit 0
+==== fleet_off
+ros2 topic info /central/orders
+ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable --field run_mode /central/orders fleet_interfaces/msg/OrderBoard
+ros2 topic info /central/orders
+ros2 launch iponic_bringup pc.launch.py use_fake:=false robots:=pode2 cleaners:=pode2 map_file:=v7 params_file:=/mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_params_1204_dry_off1.yaml record:=/mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/fleet_1204_dry_off1.jsonl
+exit 0
+==== down_off
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
+ssh cd ~/nav2fleet_real || exit 1; ./stop.sh
+ssh cd ~/nav2fleet_real || exit 1; [ -s logs/cpu_1204_dry_off1.pid ] || exit 0; pid=$(cat logs/cpu_1204_dry_off1.pid)
+    tr '\0' ' ' 2> /dev/null < /proc/$pid/cmdline | grep -qF -- 'cpu_log.py --out logs/cpu_1204_dry_off1.csv --interval ' || { rm -f logs/cpu_1204_dry_off1.pid; echo 'cpu 기록: 이미 끝남'; exit 0; }
+    kill -INT $pid 2> /dev/null
+    for _ in $(seq 20); do kill -0 $pid 2> /dev/null || { rm -f logs/cpu_1204_dry_off1.pid; exit 0; }; sleep 0.5; done
+    echo 'cpu: INT 뒤에도 살아 있어 TERM'; kill -TERM $pid; sleep 1
+    kill -0 $pid 2> /dev/null && { echo 'cpu: TERM 뒤에도 살아 있다'; exit 1; }; rm -f logs/cpu_1204_dry_off1.pid
+ssh cd ~/nav2fleet_real || exit 1; ./bag_record.sh stop
+ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
+ssh cd ~/nav2fleet_real || exit 1; pgrep -af "real_pode.launch|component_container|pode_fsm|ros2 bag" | grep -v pgrep | wc -l
+ssh cd ~/nav2fleet_real || exit 1; ls -t logs/launch_*.log | head -1
+scp -q -r pinky@192.168.0.201:nav2fleet_real/bags/1204_dry_off1 /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/cpu_1204_dry_off1.csv /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/cpu_1204_dry_off1.log /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/bag_1204_dry_off1.log /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+scp -q pinky@192.168.0.201:nav2fleet_real/logs/launch_120000.log /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/robot/logs/
+exit 0
+==== up_on
+ssh cd ~/nav2fleet_real || exit 1; true
+ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_on1 ]
+ssh cd ~/nav2fleet_real || exit 1; grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh
+ssh cd ~/nav2fleet_real || exit 1; source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; cat ~/nav2fleet_ws/src/SOURCE_COMMIT
+ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
+ssh cd ~/nav2fleet_real || exit 1; rm -f logs/cpu_1204_dry_on1.pid
+ssh cd ~/nav2fleet_real || exit 1; CLEANER=1 ./bag_record.sh start pode2 1204_dry_on1
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N; setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_1204_dry_on1.csv --interval 1     --match component_container --match pode_fsm > logs/cpu_1204_dry_on1.log 2>&1 < /dev/null &
+    echo $! > logs/cpu_1204_dry_on1.pid
+ssh cd ~/nav2fleet_real || exit 1; kill -0 $(cat logs/cpu_1204_dry_on1.pid)
+ssh cd ~/nav2fleet_real || exit 1; CLEANER=1 CLEANER_AMCL=1 ./start.sh pode2 0.12 0.10 1.5708
+ssh cd ~/nav2fleet_real || exit 1; ls -t logs/launch_*.log | head -1
+ros2 topic echo /pode2/state --once --qos-reliability best_effort --field state
+ssh cd ~/nav2fleet_real || exit 1; grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"
+ros2 param get /pode2/amcl transform_tolerance
+ros2 param get /pode2/amcl update_min_d
+ros2 param get /pode2/controller_server controller_plugins
+ros2 topic echo /pode2/battery/percent --once --field data
+exit 0
+==== up_mismatch
+ssh cd ~/nav2fleet_real || exit 1; true
+ssh cd ~/nav2fleet_real || exit 1; [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; [ ! -e bags/1204_dry_bad ]
+ssh cd ~/nav2fleet_real || exit 1; grep -q CLEANER_AMCL start.sh && grep -q FollowWall/state bag_record.sh
+ssh cd ~/nav2fleet_real || exit 1; source env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_follow_wall > /dev/null
+ssh cd ~/nav2fleet_real || exit 1; cat ~/nav2fleet_ws/src/SOURCE_COMMIT
+ssh cd ~/nav2fleet_real || exit 1; vcgencmd get_throttled; vcgencmd measure_temp
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N
+ssh cd ~/nav2fleet_real || exit 1; rm -f logs/cpu_1204_dry_bad.pid
+ssh cd ~/nav2fleet_real || exit 1; CLEANER=1 ./bag_record.sh start pode2 1204_dry_bad
+ssh cd ~/nav2fleet_real || exit 1; date +%s.%N; setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_1204_dry_bad.csv --interval 1     --match component_container --match pode_fsm > logs/cpu_1204_dry_bad.log 2>&1 < /dev/null &
+    echo $! > logs/cpu_1204_dry_bad.pid
+ssh cd ~/nav2fleet_real || exit 1; kill -0 $(cat logs/cpu_1204_dry_bad.pid)
+ssh cd ~/nav2fleet_real || exit 1; CLEANER=1 CLEANER_AMCL=1 ./start.sh pode2 0.12 0.10 1.5708
+ssh cd ~/nav2fleet_real || exit 1; ls -t logs/launch_*.log | head -1
+ros2 topic echo /pode2/state --once --qos-reliability best_effort --field state
+ssh cd ~/nav2fleet_real || exit 1; grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"
+ros2 param get /pode2/amcl transform_tolerance
+ros2 param get /pode2/amcl update_min_d
+ros2 param get /pode2/controller_server controller_plugins
+exit 1
+==== up_bad_amcl
+exit 1
+==== board
+python3 /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-03/cleaner_solo/scripts/board.py /mnt/c/Users/pjw/ros2camp/wt/n4-fw-amcl/results/2026-12-04/fw_amcl_real/dryrun/out/base/runs/board.log
+exit 0

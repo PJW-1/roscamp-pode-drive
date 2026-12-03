@@ -1,0 +1,10 @@
+23:37:21 == 1204_dry_on1 올림: pode2 CLEANER=1 AMCL=1 (키트 fakecommit)
+23:37:21 throttle 시작: throttled=0x0 temp=50.1'C 
+23:37:21 시계 차 robot-pc +0.005 s (왕복 절반 0.008 s)
+23:37:21 cpu 기록 시작 robot 1796308641.509410109
+started (speed 0.12 m/s, group 4242), log /fake/logs/launch_120000.log
+23:37:23 launch 기록 launch_120000.log
+23:37:23 Nav2가 뜨기를 기다린다(최대 180 s)
+23:37:23 amcl transform_tolerance 0.3, update_min_d 0.05, controller_plugins ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowWall']
+23:37:23 배터리: 90.0
+23:37:23 == 올림 끝. 주행 전이다
