@@ -1,0 +1,14 @@
+== runs/fleet_1203_clean_r1.jsonl
+12:25:35.227 board STOP
+12:25:48.427 board RUN
+12:25:48.428 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+12:25:52.728 board STOP
+12:25:52.736 cancel goal 2 8 ms after STOP
+12:26:17.727 board RUN
+12:28:21.029 CLEAN_LAP_DONE lap 1 in 152.6 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.975 of the clean grid, at P-1
+12:28:21.029 CLEAN_LAPS_END 1 laps done, stays at P-1
+-- 결과
+끝난 줄 14/14, 포기한 줄 [], 미룸 0, 빈틈 0, 덮은 비율 0.975, 바퀴 시간 152.6 s, 끝 자리: at P-1
+BLOCKED 0, 우회 0, 우회 실패 0, 줄 미룸 0, CLEAN_STUCK 0, goal 다시 0, 거둠 1
+첫 바퀴 시작 → 집에 섬(CLEAN_LAPS_END) 152.6 s (STOP 시간 포함)
+

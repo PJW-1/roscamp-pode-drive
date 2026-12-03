@@ -1,0 +1,5 @@
+12:22:51.303 run_mode STOP (r = RUN, s = STOP, q = 끝)
+12:25:48.359 run_mode RUN
+12:25:52.694 run_mode STOP
+12:26:17.648 run_mode RUN
+12:28:53.900 run_mode STOP (판 스위치 끝)
