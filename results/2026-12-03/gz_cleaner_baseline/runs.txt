@@ -1,0 +1,7 @@
+[try_1] real_time_factor 0.944 -> run_1 (good 1)
+[try_2] real_time_factor 0.973 -> run_2 (good 2)
+[try_3] real_time_factor 0.99 -> run_3 (good 3)
+[try_4] real_time_factor 0.999 -> run_4 (good 4)
+[try_5] real_time_factor 1.0 -> run_5 (good 5)
+[try_6] real_time_factor 1.0 -> run_6 (good 6)
+done: 6 good of 6 tries 2026-12-03T15:35:00+09:00

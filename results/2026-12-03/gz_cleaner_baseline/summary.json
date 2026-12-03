@@ -1,0 +1,394 @@
+{
+ "verdict": {
+  "runs": 6,
+  "dropped": [],
+  "deadlock_runs": [],
+  "contact_runs": [],
+  "ship_short_runs": [],
+  "cov_low_runs": [],
+  "lap_long_runs": [
+   "run_5"
+  ],
+  "cov_mean": 0.9258333333333334,
+  "lap_mean": 307.0833333333333,
+  "pass": false
+ },
+ "runs": [
+  {
+   "run": "run_1",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 0.944,
+   "clean_band_from_plan": true,
+   "record_last_t": 327.2,
+   "ships": 8,
+   "lap_s": 295.3,
+   "lines": "14/14",
+   "covered": 0.925,
+   "clean_home": [],
+   "clean_stuck": [],
+   "clean_yield": 14,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 0,
+   "move_plans": 43,
+   "bands": {
+    "record": "/home/ane/gz_runs/gz_base_1203/run_1/fleet_record.jsonl",
+    "same_as_recorded": true,
+    "extra_lines": 0,
+    "events": []
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.0797,
+     "t": 288.22,
+     "who": "pode1-pode2"
+    },
+    "wall": {
+     "gap_m": 0.024,
+     "t": 1.73,
+     "who": "pode3"
+    },
+    "shelf": {
+     "gap_m": 0.0241,
+     "t": 234.94,
+     "who": "pode1"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.07965987394449062,
+    "wall": 0.023999999999999917,
+    "shelf": 0.024089128590137787
+   },
+   "touch_samples": 0
+  },
+  {
+   "run": "run_2",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 0.973,
+   "clean_band_from_plan": true,
+   "record_last_t": 319.0,
+   "ships": 8,
+   "lap_s": 307.8,
+   "lines": "14/14",
+   "covered": 0.933,
+   "clean_home": [],
+   "clean_stuck": [],
+   "clean_yield": 18,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 0,
+   "move_plans": 37,
+   "bands": {
+    "record": "/home/ane/gz_runs/gz_base_1203/run_2/fleet_record.jsonl",
+    "same_as_recorded": true,
+    "extra_lines": 0,
+    "events": []
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.096,
+     "t": 303.01,
+     "who": "pode1-pode2"
+    },
+    "wall": {
+     "gap_m": 0.0212,
+     "t": 180.54,
+     "who": "pode2"
+    },
+    "shelf": {
+     "gap_m": 0.0288,
+     "t": 128.88,
+     "who": "pode2"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.09600863416108381,
+    "wall": 0.021181570373754344,
+    "shelf": 0.02876795072153604
+   },
+   "touch_samples": 0
+  },
+  {
+   "run": "run_3",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 0.99,
+   "clean_band_from_plan": true,
+   "record_last_t": 303.2,
+   "ships": 8,
+   "lap_s": 259.0,
+   "lines": "14/14",
+   "covered": 0.914,
+   "clean_home": [],
+   "clean_stuck": [],
+   "clean_yield": 16,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 0,
+   "move_plans": 33,
+   "bands": {
+    "record": "/home/ane/gz_runs/gz_base_1203/run_3/fleet_record.jsonl",
+    "same_as_recorded": true,
+    "extra_lines": 0,
+    "events": []
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.0969,
+     "t": 111.82,
+     "who": "pode1-pode3"
+    },
+    "wall": {
+     "gap_m": 0.0231,
+     "t": 40.0,
+     "who": "pode1"
+    },
+    "shelf": {
+     "gap_m": 0.0227,
+     "t": 102.2,
+     "who": "pode1"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.09685828843446358,
+    "wall": 0.023059084624053816,
+    "shelf": 0.022726466871841544
+   },
+   "touch_samples": 0
+  },
+  {
+   "run": "run_4",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 0.999,
+   "clean_band_from_plan": true,
+   "record_last_t": 331.2,
+   "ships": 8,
+   "lap_s": 300.6,
+   "lines": "14/14",
+   "covered": 0.937,
+   "clean_home": [],
+   "clean_stuck": [],
+   "clean_yield": 19,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 0,
+   "move_plans": 39,
+   "bands": {
+    "record": "/home/ane/gz_runs/gz_base_1203/run_4/fleet_record.jsonl",
+    "same_as_recorded": true,
+    "extra_lines": 0,
+    "events": []
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.0767,
+     "t": 293.0,
+     "who": "pode1-pode2"
+    },
+    "wall": {
+     "gap_m": 0.024,
+     "t": 1.73,
+     "who": "pode3"
+    },
+    "shelf": {
+     "gap_m": 0.0137,
+     "t": 241.45,
+     "who": "pode3"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.07671228932618006,
+    "wall": 0.023999999999999917,
+    "shelf": 0.01366422514820418
+   },
+   "touch_samples": 0
+  },
+  {
+   "run": "run_5",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 1.0,
+   "clean_band_from_plan": true,
+   "record_last_t": 408.7,
+   "ships": 8,
+   "lap_s": 379.6,
+   "lines": "14/14",
+   "covered": 0.911,
+   "clean_home": [
+    [
+     210.5,
+     "goes home to P-1: pode1 still meets it 14 s after yielding (pode1 waits for ['Q2'] it holds)"
+    ],
+    [
+     282.9,
+     "goes home to P-1: cannot yield to pode2: no place out of its way"
+    ]
+   ],
+   "clean_stuck": [
+    [
+     220.1,
+     "cannot go home to P-1 for 10 s, stands still (1 times)"
+    ]
+   ],
+   "clean_yield": 13,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 9,
+   "move_plans": 40,
+   "bands": {
+    "record": "/home/ane/gz_runs/gz_base_1203/run_5/fleet_record.jsonl",
+    "same_as_recorded": true,
+    "extra_lines": 0,
+    "events": [
+     {
+      "t": 210.5,
+      "code": "CLEAN_HOME",
+      "detail": "goes home to P-1: pode1 still meets it 14 s after yielding (pode1 waits for ['Q2'] it holds)",
+      "named": "pode1",
+      "transports": {
+       "pode1": {
+        "straight": 1.312,
+        "plan": 1.312,
+        "plan_used": false,
+        "received_len": null
+       },
+       "pode2": {
+        "straight": 0.381,
+        "plan": 0.409,
+        "plan_used": true,
+        "received_len": 0.683
+       }
+      }
+     },
+     {
+      "t": 220.104,
+      "code": "CLEAN_STUCK",
+      "detail": "cannot go home to P-1 for 10 s, stands still (1 times)",
+      "named": "pode1",
+      "transports": {
+       "pode1": {
+        "straight": 0.288,
+        "plan": 0.288,
+        "plan_used": false,
+        "received_len": null
+       },
+       "pode2": {
+        "straight": 1.6,
+        "plan": 1.987,
+        "plan_used": true,
+        "received_len": 1.556
+       }
+      }
+     },
+     {
+      "t": 282.904,
+      "code": "CLEAN_HOME",
+      "detail": "goes home to P-1: cannot yield to pode2: no place out of its way",
+      "named": "pode2",
+      "transports": {
+       "pode1": {
+        "straight": 0.508,
+        "plan": 0.513,
+        "plan_used": true,
+        "received_len": 1.248
+       },
+       "pode2": {
+        "straight": 0.876,
+        "plan": 0.876,
+        "plan_used": false,
+        "received_len": null
+       }
+      }
+     }
+    ]
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.0809,
+     "t": 116.53,
+     "who": "pode1-pode3"
+    },
+    "wall": {
+     "gap_m": 0.024,
+     "t": 1.73,
+     "who": "pode3"
+    },
+    "shelf": {
+     "gap_m": 0.0178,
+     "t": 349.27,
+     "who": "pode3"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.08088132152030482,
+    "wall": 0.023999999999999917,
+    "shelf": 0.01775781706597085
+   },
+   "touch_samples": 0
+  },
+  {
+   "run": "run_6",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 1.0,
+   "clean_band_from_plan": true,
+   "record_last_t": 329.9,
+   "ships": 8,
+   "lap_s": 300.2,
+   "lines": "14/14",
+   "covered": 0.935,
+   "clean_home": [],
+   "clean_stuck": [],
+   "clean_yield": 15,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 0,
+   "move_plans": 39,
+   "bands": {
+    "record": "/home/ane/gz_runs/gz_base_1203/run_6/fleet_record.jsonl",
+    "same_as_recorded": true,
+    "extra_lines": 0,
+    "events": []
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.0861,
+     "t": 317.34,
+     "who": "pode2-pode3"
+    },
+    "wall": {
+     "gap_m": 0.0236,
+     "t": 245.59,
+     "who": "pode1"
+    },
+    "shelf": {
+     "gap_m": 0.0272,
+     "t": 225.0,
+     "who": "pode3"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.08613834866086727,
+    "wall": 0.02361342844419212,
+    "shelf": 0.027191316587726368
+   },
+   "touch_samples": 0
+  }
+ ],
+ "dropped": []
+}
