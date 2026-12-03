@@ -798,6 +798,12 @@ def test_the_follow_wall_options_reach_only_the_follow_wall_cleaner(made):
     assert _wall_options(actions) == {"pode1": "", "pode2": "", "pode3": "front corner"}
 
 
+def test_the_amcl_option_reaches_only_the_follow_wall_cleaner(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_follow_wall_options="amcl")
+    assert _wall_options(actions) == {"pode1": "", "pode2": "", "pode3": "amcl"}
+
+
 def test_no_follow_wall_option_is_given_by_default(made):
     actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true")
     assert set(_wall_options(actions).values()) == {""}

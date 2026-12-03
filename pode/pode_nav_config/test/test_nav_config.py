@@ -845,6 +845,17 @@ def test_both_follow_wall_options_stack_and_leave_the_other_controllers():
         == {k: v for k, v in before.items() if k != "FollowWall"}
 
 
+def test_the_amcl_option_only_changes_two_values_of_the_cleaner_s_amcl():
+    before, after = _cleaner(), owners.with_follow_wall_options(_cleaner(), "amcl")
+    amcl = before["amcl"]["ros__parameters"]
+    assert (amcl["transform_tolerance"], amcl["update_min_d"]) == (1.0, 0.15)
+    assert {k: v for k, v in after["amcl"]["ros__parameters"].items() if amcl[k] != v} == {
+        "transform_tolerance": 0.3, "update_min_d": 0.05}
+    assert set(after["amcl"]["ros__parameters"]) == set(amcl)
+    after["amcl"]["ros__parameters"] = amcl
+    assert after == before
+
+
 @pytest.mark.parametrize("bad", ["fornt", "front,corner", "true"])
 def test_an_unknown_follow_wall_option_is_refused(bad):
     with pytest.raises(ValueError, match="follow_wall_options"):

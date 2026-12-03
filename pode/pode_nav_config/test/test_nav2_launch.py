@@ -749,6 +749,17 @@ def test_follow_wall_options_reach_the_follow_wall_controller():
     assert server["FollowPath"] == plain["FollowPath"]
 
 
+def test_the_amcl_option_reaches_amcl_and_nothing_else():
+    def files(found):
+        return [_param_files(n)["pode1"] for n, _ in found]
+    plain = files(_expand("false", follow_wall="true")[1])
+    tried = files(_expand("false", follow_wall="true", follow_wall_options="amcl")[1])
+    amcl = tried[NAMES.index("amcl")]["amcl"]["ros__parameters"]
+    assert (amcl["transform_tolerance"], amcl["update_min_d"]) == (0.3, 0.05)
+    for before, after in zip(plain, tried):
+        assert {k: v for k, v in after.items() if k != "amcl"} == {k: v for k, v in before.items() if k != "amcl"}
+
+
 def test_follow_wall_options_without_follow_wall_stop_the_launch():
     with pytest.raises(ValueError, match="follow_wall_options"):
         _expand("false", follow_wall_options="front")
