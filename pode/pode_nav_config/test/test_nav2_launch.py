@@ -740,6 +740,20 @@ def test_follow_wall_adds_the_fifth_controller_with_followpath_s_rpp():
     assert server["FollowWall"]["rpp"] == path
 
 
+def test_follow_wall_options_reach_the_follow_wall_controller():
+    plain = _controllers(_expand("false", follow_wall="true")[1])
+    assert "front_wall" not in plain["FollowWall"]
+    server = _controllers(_expand("false", follow_wall="true", follow_wall_options="front corner")[1])
+    assert server["FollowWall"]["front_wall"] is True
+    assert server["FollowWall"]["rpp"]["min_lookahead_dist"] == 0.05
+    assert server["FollowPath"] == plain["FollowPath"]
+
+
+def test_follow_wall_options_without_follow_wall_stop_the_launch():
+    with pytest.raises(ValueError, match="follow_wall_options"):
+        _expand("false", follow_wall_options="front")
+
+
 def test_the_composed_controller_server_gets_follow_wall_too():
     _, [(_, requests)] = _expand("true", follow_wall="true")
     server = {r.node_name: _params(r) for r in requests}["controller_server"]

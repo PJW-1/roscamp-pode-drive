@@ -453,6 +453,121 @@ TEST(MeasureWall, MaxExpectedDistDropsAFarWall)
   EXPECT_TRUE(pode_follow_wall::measureWall(scanHorizontalWall(far, 1.0), g, far, wp).valid);
 }
 
+// ---- 앞 벽: 모퉁이에 들기 전 진행 방향 오차 ----
+
+// 북동 모퉁이: 가로 벽 면 y = 1.00(x < 1.53), 세로 벽 면 x = 1.50(y < 1.03)
+nav_msgs::msg::OccupancyGrid cornerGrid()
+{
+  auto g = emptyGrid();
+  for (int r = 100; r < 103; ++r) {
+    for (int c = 0; c < 153; ++c) {
+      g.data[r * g.info.width + c] = 100;
+    }
+  }
+  for (int r = 0; r < 103; ++r) {
+    for (int c = 150; c < 153; ++c) {
+      g.data[r * g.info.width + c] = 100;
+    }
+  }
+  return g;
+}
+
+constexpr double kFrontHalf = 0.2618;  // 15도
+constexpr double kFrontRange = 0.40;
+
+TEST(FrontWindow, AngleAndRange)
+{
+  const std::vector<Point2> pts = {
+    {0.30, 0.0}, {0.30, 0.05}, {0.30, -0.05},  // 앞 ±9.5도
+    {0.30, 0.10},   // 18도: 창 밖
+    {0.45, 0.0},    // 멀다
+    {-0.30, 0.0},   // 뒤
+    {0.0, 0.0}};
+  const auto front = pode_follow_wall::selectFront(pts, kFrontHalf, kFrontRange);
+  ASSERT_EQ(front.size(), 3u);
+  for (const auto & p : front) {
+    EXPECT_DOUBLE_EQ(p.x, 0.30);
+  }
+}
+
+TEST(MeasureFront, AlongTrackErrorSign)
+{
+  // 동쪽으로 가는 로봇의 추정 자세가 참보다 17 mm 뒤처졌다: 앞 벽이 기대보다 17 mm 가깝다
+  const auto g = cornerGrid();
+  WallParams wp;
+  wp.outer_only = true;
+  wp.max_expected_dist = 0.15;  // 옆 벽에만 쓰는 값
+  const Pose2 truth{1.20, 0.92, 0.0};
+  const Pose2 estimate{1.183, 0.92, 0.0};
+  const auto m = pode_follow_wall::measureFront(
+    scanOfGrid(g, truth), g, estimate, wp, kFrontHalf, kFrontRange);
+  ASSERT_TRUE(m.valid);
+  EXPECT_EQ(m.side, 0);
+  EXPECT_NEAR(m.measured.dist, 0.30, 1e-3);
+  EXPECT_NEAR(m.error, -0.017, 1e-3);
+  EXPECT_GT(m.measured.nx, 0.99);
+  // 앞서 있으면 +
+  const Pose2 ahead{1.21, 0.92, 0.0};
+  const auto n = pode_follow_wall::measureFront(
+    scanOfGrid(g, truth), g, ahead, wp, kFrontHalf, kFrontRange);
+  ASSERT_TRUE(n.valid);
+  EXPECT_NEAR(n.error, 0.01, 1e-3);
+}
+
+TEST(MeasureFront, FarWallIsNotSeen)
+{
+  const auto g = cornerGrid();
+  WallParams wp;
+  const Pose2 pose{1.05, 0.92, 0.0};  // 앞 벽까지 0.45 m
+  EXPECT_FALSE(
+    pode_follow_wall::measureFront(scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange).valid);
+}
+
+TEST(MeasureFront, AWallSeenAslantIsNotAFrontWall)
+{
+  // 벽을 60도로 비스듬히 본다: 앞 창에 벽은 잡히지만 그 법선이 몸 앞에서 45도 넘게 벗어난다
+  const auto g = cornerGrid();
+  WallParams wp;
+  const Pose2 pose{1.38, 0.60, M_PI / 3};
+  const auto m = pode_follow_wall::measureFront(
+    scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange);
+  EXPECT_TRUE(m.measured.ok);
+  EXPECT_FALSE(m.valid);
+}
+
+TEST(MeasureFront, OuterOnlyIgnoresAShelfFaceAhead)
+{
+  // 앞에 세로 면(x = 1.50) 뒤로 또 다른 벽(x = 1.80)이 있으면 바깥 벽이 아니다
+  auto g = emptyGrid();
+  for (int r = 0; r < 200; ++r) {
+    for (int c : {150, 151, 152, 180, 181, 182}) {
+      g.data[r * g.info.width + c] = 100;
+    }
+  }
+  WallParams wp;
+  const Pose2 pose{1.20, 0.92, 0.0};
+  EXPECT_TRUE(
+    pode_follow_wall::measureFront(scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange).valid);
+  wp.outer_only = true;
+  EXPECT_FALSE(
+    pode_follow_wall::measureFront(scanOfGrid(g, pose), g, pose, wp, kFrontHalf, kFrontRange).valid);
+}
+
+TEST(MeasureFront, LeavesTheSideMeasurementAsItWas)
+{
+  // 같은 입력에서 옆 벽 판정은 그대로다(왼쪽 가로 벽, e = +0.02)
+  const auto g = cornerGrid();
+  WallParams wp;
+  wp.outer_only = true;
+  wp.max_expected_dist = 0.15;
+  const Pose2 truth{1.20, 0.90, 0.0};
+  const Pose2 estimate{1.20, 0.92, 0.0};
+  const auto side = pode_follow_wall::measureWall(scanOfGrid(g, truth), g, estimate, wp);
+  ASSERT_TRUE(side.valid);
+  EXPECT_EQ(side.side, 1);
+  EXPECT_NEAR(side.error, 0.02, 1e-3);
+}
+
 // ---- 보정 상한, 데드밴드, 부호 ----
 
 TEST(Correction, DeadbandCapAndSign)

@@ -786,6 +786,47 @@ def test_end_after_clean_laps_goes_to_the_monitor_with_the_cleaners(made):
     assert p["end_after_clean_laps"] == 1 and p["cleaners"] == "pode3"
 
 
+# ---- FollowWall 고쳐 보기 후보(cleaner_follow_wall_options, 기본 빈 값) ----
+def _wall_options(actions) -> dict:
+    return {launch_args(i)["namespace"]: launch_args(i)["follow_wall_options"]
+            for i in includes(actions, "nav2.launch.py")}
+
+
+def test_the_follow_wall_options_reach_only_the_follow_wall_cleaner(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_follow_wall_options="front corner")
+    assert _wall_options(actions) == {"pode1": "", "pode2": "", "pode3": "front corner"}
+
+
+def test_no_follow_wall_option_is_given_by_default(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true")
+    assert set(_wall_options(actions).values()) == {""}
+
+
+@pytest.mark.parametrize("over", [{"cleaners": "pode3"}, {"cleaner_follow_wall": "true"}],
+                         ids=["switch_off", "no_cleaner"])
+def test_follow_wall_options_without_a_follow_wall_cleaner_stop_the_launch(made, over):
+    with pytest.raises(ValueError, match="cleaner_follow_wall_options"):
+        run(made, layout="d2", cleaner_follow_wall_options="front", **over)
+
+
+def test_an_unknown_follow_wall_option_stops_the_launch(made):
+    with pytest.raises(ValueError, match="cleaner_follow_wall_options"):
+        run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+            cleaner_follow_wall_options="fornt")
+
+
+def test_the_sim_knows_the_same_follow_wall_options_as_the_nav_config():
+    import importlib.util
+    from fleet_gz_sim.launch_parts import FOLLOW_WALL_OPTIONS
+    spec = importlib.util.spec_from_file_location(
+        "pode_nav_params",
+        Path(__file__).parents[3] / "pode" / "pode_nav_config" / "launch" / "pode_nav_params.py")
+    nav = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nav)
+    assert set(FOLLOW_WALL_OPTIONS) == set(nav.FOLLOW_WALL_OPTIONS)
+
+
 @pytest.mark.parametrize("bad", ["-1", "one", "1.5"])
 def test_a_bad_end_after_clean_laps_stops_the_launch(made, bad):
     with pytest.raises(ValueError, match="end_after_clean_laps"):
