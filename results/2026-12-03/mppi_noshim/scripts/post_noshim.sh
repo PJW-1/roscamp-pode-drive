@@ -30,6 +30,8 @@ for pair in NS_oe3:oe3 NS_e3box:e3_box; do
     cp "$r1/runs.txt" "$OUT/$cell/r1_runs.txt"
     cp "$r1/cell.txt" "$OUT/$cell/r1_cell.txt"
     # 보충 칸에 돌린 지연 보상 controller도 유효 조건을 따로 본다(L1_noshim은 noshim_analyze.py가 로그로 본다)
+    # odom 간격은 어떤 controller를 돌렸든 본다(요약 줄 항목은 쓰지 않는다)
+    python3 "$G0B6/g_valid.py" --run "$r1/$scen" --name FollowPathMPPI_G_noshim --others > "$OUT/$cell/valid_r1_odom.json"
     for name in FollowPathMPPI_G FollowPathMPPI_G_noshim; do
       head -1 "$r1/cell.txt" | grep -qw "$name" || continue
       python3 "$G0B6/g_valid.py" --run "$r1/$scen" --name $name --others > "$OUT/$cell/valid_r1_$name.json"

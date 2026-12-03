@@ -99,6 +99,10 @@ def cell_valid(root: Path, out_cell: Path, cell: str, scen: str):
             else:
                 f = out_cell / f"valid_{tag}{c}.json"
                 v[c] = json.loads(f.read_text(encoding="utf-8"))["valid"]["ok"] if f.is_file() else None
+        if tag:
+            # 보충 칸은 어떤 controller를 돌렸든 odom 간격을 따로 본다(post_noshim.sh의 valid_r1_odom.json)
+            f = out_cell / "valid_r1_odom.json"
+            v["odom"] = json.loads(f.read_text(encoding="utf-8"))["valid"]["odom_interval"] if f.is_file() else None
         out[src] = v
     return out
 
@@ -183,7 +187,7 @@ def judge(oe3, box, valid):
         for c in ORDER:
             if st is not None and (c not in st or not st[c]["complete"]):
                 out["why"].append(f"{name} 칸 {short(c)} 구간 모자람(방향마다 {REPS}판)")
-    if c1 and not all(s["complete"] for _, s in have):
+    if c1 and (len(have) < len(cells) or not all(s["complete"] for _, s in have)):
         c1 = None
     c4 = None
     if oe3 is not None and NS in oe3 and G in oe3:
@@ -201,7 +205,7 @@ def judge(oe3, box, valid):
         if s["extra"]:
             out["why"].append("구간이 10판보다 많음")
     for cell, v in valid.items():
-        for c in (NS, G, L1NS):
+        for c in (NS, G, L1NS, "odom"):
             if c in v and v[c] is not True:
                 out["why"].append(f"{cell} {short(c)} 유효 조건 {'못 채움' if v[c] is False else '모름'}")
     out["items"] = {"1": c1, "2": c2, "3": c3, "4": c4}

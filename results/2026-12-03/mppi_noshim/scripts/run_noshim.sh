@@ -56,7 +56,9 @@ smoke() {
   local out=$NS_ROOT/smoke
   TUNE_OUT_ROOT=$out bash "$REPO/tools/nav_bench/tune_cell.sh" NS_smoke $NS_DOMAIN "$CFG/oe3.yaml" oe3 \
     "FollowPathMPPI_G_noshim FollowPathMPPI_L1_noshim" 1 "$RESP" "$O"
-  echo "NS_smoke exit $? $(date +%T)"
+  local rc=$?
+  echo "NS_smoke exit $rc $(date +%T)"
+  [ $rc = 0 ] || return 1
   local run=$out/NS_smoke/oe3
   python3 "$G0B6/g_valid.py" --run "$run" --name FollowPathMPPI_G_noshim --others FollowPathMPPI_L1_noshim \
     > "$out/NS_smoke/valid_G_noshim.json" 2> "$out/NS_smoke/valid.err"

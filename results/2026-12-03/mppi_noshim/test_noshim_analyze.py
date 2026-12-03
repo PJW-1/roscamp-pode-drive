@@ -84,6 +84,7 @@ def test_unknowns_missing_cells_and_invalid_cells_are_not_judged():
             x["body_min_m"] = None
     assert na.judge(na.ctl_stats(r, "oe3"), stats("e3_box"), GOOD)["grade"].startswith("판정 못 함")
     assert na.judge(stats(), None, GOOD)["grade"].startswith("판정 못 함")
+    assert na.judge(stats(), None, GOOD)["items"]["1"] is None
     # 본 실패 없이 구간만 모자라면 판정 못 함(1번 · 4번은 모름)
     short = [x for x in rows() if not (x["controller"] == na.NS and x["repeat"] == 9)]
     v = na.judge(na.ctl_stats(short, "oe3"), stats("e3_box"), GOOD)
@@ -178,7 +179,17 @@ def test_cell_valid_checks_all_three_and_the_supplement_cell(tmp_path):
     for name, ok in ((f"valid_{na.G}.json", True), (f"valid_{na.NS}.json", True), (f"valid_r1_{na.NS}.json", False)):
         (out / name).write_text(json.dumps({"valid": {"ok": ok}}), encoding="utf-8")
     v = na.cell_valid(tmp_path, out, "NS_oe3", "oe3")
-    assert v == {"NS_oe3": {na.G: True, na.NS: True, na.L1NS: True}, "NS_oe3_r1": {na.NS: False, na.L1NS: False}}
+    assert v == {"NS_oe3": {na.G: True, na.NS: True, na.L1NS: True},
+                 "NS_oe3_r1": {na.NS: False, na.L1NS: False, "odom": None}}
+    # 보충 칸에 L1_noshim만 있어도 odom 간격을 본다
+    (out / f"valid_r1_{na.NS}.json").write_text(json.dumps({"valid": {"ok": True}}), encoding="utf-8")
+    (tmp_path / "NS_oe3_r1" / "oe3" / "launch_1.out").write_text(line.format(5, 0), encoding="utf-8")
+    (out / "valid_r1_odom.json").write_text(json.dumps({"valid": {"odom_interval": False}}), encoding="utf-8")
+    v = na.cell_valid(tmp_path, out, "NS_oe3", "oe3")
+    assert v["NS_oe3_r1"] == {na.NS: True, na.L1NS: True, "odom": False}
+    assert na.judge(stats(), stats("e3_box"), {**GOOD, **v})["grade"].startswith("판정 못 함")
+    (out / "valid_r1_odom.json").write_text(json.dumps({"valid": {"odom_interval": True}}), encoding="utf-8")
+    assert na.judge(stats(), stats("e3_box"), {**GOOD, **na.cell_valid(tmp_path, out, "NS_oe3", "oe3")})["grade"] == "통과"
     assert na.judge(stats(), stats("e3_box"), {**GOOD, **v})["grade"].startswith("판정 못 함")
     (out / f"valid_{na.G}.json").unlink()
     assert na.cell_valid(tmp_path, out, "NS_oe3", "oe3")["NS_oe3"][na.G] is None
