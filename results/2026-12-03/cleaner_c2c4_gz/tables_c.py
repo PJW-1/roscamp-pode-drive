@@ -1,0 +1,122 @@
+"""try1/의 jsonl로 "한 번만 고쳐 보기" 표(markdown)를 만든다(11.8.16). python3 tables_c.py > try1/tables.md
+
+판정 규칙(판 전에 적음): 묶음에 남은 판 모두 기준 2 비율이 90 % 이상이면 그 묶음은 기준 2를 채운 것이다.
+견줄 값 b1~b6은 이 폴더의 analysis_b.jsonl · stub_split*.jsonl · fw_corr.jsonl에서 읽는다.
+"""
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TRY = HERE / "try1"
+NEED = 0.90
+GROUPS = (("b", "후보 없음(b1~b6, 견줄 값)"), ("g", "corner (g1~g6)"), ("h", "front corner (h1~h6)"))
+
+
+def load(path):
+    if not path.exists():
+        return []
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.startswith("{")]
+
+
+def files(g):
+    if g == "b":
+        return {"ana": HERE / "analysis_b.jsonl", "east": HERE / "stub_split.jsonl",
+                "south": HERE / "stub_split_e1s.jsonl", "corr": HERE / "fw_corr.jsonl",
+                "cause": HERE / "cause_b.jsonl", "front": HERE / "none"}
+    return {"ana": TRY / f"{g}_analysis.jsonl", "east": TRY / f"{g}_stub_split.jsonl",
+            "south": TRY / f"{g}_stub_split_e1s.jsonl", "corr": TRY / f"{g}_fw_corr.jsonl",
+            "cause": TRY / f"{g}_cause.jsonl", "front": TRY / f"{g}_front.jsonl"}
+
+
+def pct(v):
+    return "—" if v is None else f"{v * 100:.1f} %"
+
+
+def num(v, unit=""):
+    return "—" if v is None else f"{v}{unit}"
+
+
+def verdict(rows):
+    ratios = [r.get("edge_follow_in_2_4cm") for r in rows]
+    if not rows:
+        return "판 없음"
+    if any(v is None for v in ratios):
+        return f"판정 못 함(비율 없는 판 {sum(v is None for v in ratios)})"
+    low = [r["run"] for r in rows if r["edge_follow_in_2_4cm"] < NEED]
+    if low:
+        return f"기준 2 미달: {len(rows)}판 가운데 {len(low)}판이 90 % 밑({', '.join(low)})"
+    return f"기준 2 채움: {len(rows)}판 모두 90 % 이상"
+
+
+def criteria(g, title):
+    f = files(g)
+    rows = load(f["ana"])
+    front = {r["run"]: r for r in load(f["front"])}
+    print(f"## {title}\n")
+    print(f"{verdict(rows)}\n")
+    print("| 판 | 기준 2: 틈 2~4 cm 비율 | 가장자리 틈 최소 / 중앙 / 최대 | 바깥 벽 최소 틈(기준 5) | 진열대 최소 틈 | 제자리 돌기 최대(기준 4) "
+          "| 먼 줄 보정 비율(기준 3) | 앞 벽 보정: 먼 곳 비율 / 최대 | 끝낸 가장자리 | CLEAN_STUCK | 출고 | 모니터 |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        if "error" in r:
+            print(f"| {r['run']} | 분석 실패: {r['error']} |")
+            continue
+        gaps = r.get("edge_follow_gap_mm_p0_50_100") or [None] * 3
+        fr = front.get(r["run"], {})
+        fr_txt = "—" if not fr.get("samples") else (
+            f"{pct(fr.get('far_shift_nonzero_frac'))} ({fr.get('far_shift_nonzero')} / {fr.get('far_samples')}) / "
+            f"{fr.get('shift_abs_max_mm')} mm")
+        mon = r.get("monitor") or {}
+        print(f"| {r['run']} | {pct(r.get('edge_follow_in_2_4cm'))} ({r.get('edge_follow_n')}) "
+              f"| {' / '.join(num(v) for v in gaps)} mm | {num(r.get('min_gap_outer_wall_mm'), ' mm')} "
+              f"| {num(r.get('min_gap_shelf_mm'), ' mm')} | {num(r.get('edge_spin_max_s'), ' s')} "
+              f"| {pct(r.get('line_far_shift_nonzero_frac'))} | {fr_txt} | {len(r.get('edge_legs') or [])} "
+              f"| {r.get('clean_stuck')} | {r.get('shipped')} | {'PASS' if mon.get('pass') else 'FAIL'}"
+              f"{' (시간 상한)' if mon.get('timed_out') else ''} |")
+    print()
+
+
+def spots(g, title):
+    f = files(g)
+    east = {r["run"]: r for r in load(f["east"])}
+    south = {r["run"]: r for r in load(f["south"])}
+    corr = {(r["run"], r["leg"]): r for r in load(f["corr"])}
+    runs = sorted(set(east) | set(south))
+    if not runs:
+        return
+    print(f"### 두 자리의 분해: {title} (mm, 벽 쪽이 +)\n")
+    print("| 판 | 동쪽 토막: 2 cm 밑 / 표본 | 최소 틈 | 참 벗어남 평균 | controller가 본 추종 오차 | 돌기 시작 때 추정 앞섬 | 모퉁이 초기화 "
+          "| edge 1 남쪽: 2 cm 밑 / 표본 | 최소 틈 | 참 벗어남 평균 | 추종 오차 |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+
+    def cell(split, c):
+        if not split or not split.get("n"):
+            return ["표본 없음", "—", "—", "—"]
+        sc = (c or {}).get("stub_corr") or {}
+        return [f"{split.get('n_lt_20mm')} / {split.get('n')}", num(split.get("gap_min_mm")),
+                num((sc.get("d_true_mm") or [None, None])[1]), num(sc.get("track_err_mean_mm"))]
+
+    for run in runs:
+        ce, cs = corr.get((run, "edge 2")), corr.get((run, "edge 1"))
+        e, s = cell(east.get(run), ce), cell(south.get(run), cs)
+        ts = (ce or {}).get("turn_start") or {}
+        resets = [x for x in ((ce or {}).get("pre") or {}).get("resets", []) if 30 <= x.get("yaw_deg", 0) <= 60]
+        print(f"| {run} | {e[0]} | {e[1]} | {e[2]} | {e[3]} | {num(ts.get('est_along_mm'))} | {len(resets)} "
+              f"| {s[0]} | {s[1]} | {s[2]} | {s[3]} |")
+    print()
+    if g == "h":
+        print("front를 켠 판에서 분해의 S와 추종 오차는 옆 벽 보정(applied_shift)만 뺀 값이다. 앞 벽 보정으로 옮긴 양은 그 안에 남아 있다.\n")
+
+
+if __name__ == "__main__":
+    print("# 한 번만 고쳐 보기 (11.8.16)\n")
+    print("판정 규칙: 묶음에 남은 판 모두 기준 2 비율(analyze.py, 11.2) 90 % 이상이면 채움. 값은 mm, 비율은 표본 비율.\n")
+    for g, title in GROUPS:
+        criteria(g, title)
+    for g, title in GROUPS:
+        spots(g, title)
+    p = TRY / "rtf_runs.txt"
+    if p.exists():
+        print("## 실시간 비\n\n```")
+        print(p.read_text(encoding="utf-8").strip())
+        print("```")
