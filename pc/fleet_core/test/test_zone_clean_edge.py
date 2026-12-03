@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from fleet_core.common.commands import CancelCmd, RetreatCmd
+from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, EDGE, EDGE_BACK, LINES
 from test_zone_cleaning import CLEANER_NAME, World
@@ -88,6 +88,35 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
     w.step()
     assert w.events("CLEAN_EDGE_DONE") and job.stage == BACK
     assert len(_edge_sent(w)) == len(plan.edges)
+
+
+# ---- 실물 12-04 판 설정(clean_edge_every 1, clean_max_laps 1): 가장자리 뒤 집에 서고 다음 바퀴 없음 ----
+def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap():
+    w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1))
+    job = _lines_done(w)
+    plan = w.t._clean_plan
+    finished = set()
+    for _ in range(200):
+        w.step()
+        if w.events("CLEAN_LAP_DONE"):
+            break
+        cmds = [o for o in w.out if isinstance(o, (MoveCmd, RetreatCmd)) and o.robot == CLEANER_NAME
+                and o.goal_id not in finished]
+        for cmd in cmds:
+            finished.add(cmd.goal_id)
+            if isinstance(cmd, RetreatCmd) and not cmd.path:
+                w.pos[CLEANER_NAME] = w.site.node_pose(job.home)
+            else:
+                w.pos[CLEANER_NAME] = cmd.path[-1][:2] if cmd.path else (cmd.x, cmd.y)
+            w.report()
+            w.finish(cmd.goal_id)
+    assert w.events("CLEAN_EDGE_DONE") and len(_edge_sent(w)) == len(plan.edges)
+    assert len(w.events("CLEAN_LAP_DONE")) == 1
+    n = len(w.moves())
+    for _ in range(20):
+        w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and len(w.moves()) == n
+    assert len(w.events("CLEAN_LAPS_END")) == 1
 
 
 # ---- 못 한 줄이 남은 바퀴도 가장자리를 돈 뒤 다음 바퀴를 그 줄부터 ----

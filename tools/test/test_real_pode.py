@@ -1458,6 +1458,62 @@ def test_start_refuses_bad_cleaner(tmp_path):
     assert run.returncode == 2 and "bad CLEANER" in run.stdout and args is None
 
 
+# ---- 청소 로봇 AMCL 후보(CLEANER_AMCL=1, 12-04 실물 판): 그 판의 청소 로봇에만 ----
+@pytest.mark.parametrize("extra, want", [({"CLEANER": "1"}, []),
+                                         ({"CLEANER": "1", "CLEANER_AMCL": ""}, []),
+                                         ({"CLEANER": "1", "CLEANER_AMCL": "0"}, []),
+                                         ({"CLEANER": "1", "CLEANER_AMCL": "1"},
+                                          ["follow_wall_options:=amcl"])])
+def test_start_cleaner_amcl(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("follow_wall_options:=")] == want
+    assert "follow_wall:=true" in args
+
+
+def test_start_without_cleaner_amcl_passes_no_follow_wall_options(tmp_path):
+    # 기본(운반 로봇)은 지금과 같다: launch 기본값(빈 값)이 그대로 간다
+    run, args = _start_args(tmp_path, {})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert not [a for a in args if a.startswith("follow_wall_options:=")]
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_cleaner_amcl(tmp_path, value):
+    run, args = _start_args(tmp_path, {"CLEANER": "1", "CLEANER_AMCL": value})
+    assert run.returncode == 2 and "bad CLEANER_AMCL" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("cleaner", [None, "0"])
+def test_start_refuses_cleaner_amcl_on_a_transport_robot(tmp_path, cleaner):
+    extra = {"CLEANER_AMCL": "1", **({"CLEANER": cleaner} if cleaner is not None else {})}
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and "CLEANER_AMCL=1" in run.stdout and "CLEANER=1" in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_cleaner_amcl(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", CLEANER_AMCL="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_follow_wall_options_default_empty_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch6", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "follow_wall_options"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == ""
+    assert "follow_wall_options" in _constant("NAV2_ARGS")
+
+
 # ---- 실물 MPPI 측정: MPPI=1 -> mppi_timed:=true (FollowPathMPPI L1 + TimingShim) ----
 @pytest.mark.parametrize("extra, want", [({}, []), ({"MPPI": ""}, []), ({"MPPI": "0"}, []),
                                          ({"MPPI": "1"}, ["mppi_timed:=true"])])

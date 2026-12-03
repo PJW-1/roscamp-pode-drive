@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 KIT = ROOT / "tools" / "real_pode"
 
@@ -85,6 +87,31 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
     finally:
         if _alive(pid):
             os.kill(pid, 9)
+
+
+@pytest.mark.parametrize("cleaner, extra", [("0", ""), ("", ""), ("1", "|FollowWall/state")])
+def test_cleaner_adds_the_follow_wall_state_topic(tmp_path, cleaner, extra):
+    kit, env = _kit(tmp_path)
+    env["CLEANER"] = cleaner
+    run = _run(kit, env, "start", "pode2", "run1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    pid = _pid(kit)
+    try:
+        args = (tmp_path / "ros2.args").read_text().splitlines()
+        assert args[4:] == ["-s", "mcap", "-e", "^/pode2/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|"
+                                  f"tf|tf_static|state{extra})$"]
+        assert _run(kit, env, "stop").returncode == 0
+    finally:
+        if _alive(pid):
+            os.kill(pid, 9)
+
+
+def test_start_refuses_a_bad_cleaner_value(tmp_path):
+    kit, env = _kit(tmp_path)
+    env["CLEANER"] = "yes"
+    run = _run(kit, env, "start", "pode2", "run1")
+    assert run.returncode == 2 and "bad CLEANER" in run.stdout
+    assert not (tmp_path / "ros2.args").exists()
 
 
 def test_start_stops_the_recorder_when_the_pid_file_cannot_be_written(tmp_path):
