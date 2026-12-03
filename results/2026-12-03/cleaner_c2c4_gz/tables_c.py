@@ -61,8 +61,6 @@ def verdict(rows):
 def criteria(g, title):
     f = files(g)
     rows = load(f["ana"])
-    if not rows and g in "hf":
-        return
     front = {r["run"]: r for r in load(f["front"])}
     print(f"## {title}\n")
     print(f"{verdict(rows)}\n")
