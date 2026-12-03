@@ -1,0 +1,2 @@
+{"run": "g1_corner", "leg": "edge 2", "wall": "E", "error": "no samples"}
+{"run": "g1_corner", "leg": "edge 1", "wall": "S", "error": "no samples"}

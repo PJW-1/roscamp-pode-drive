@@ -1,0 +1,6 @@
+{"run": "a1_amcl", "extrapolation_lines": 0, "extrapolation_lines_pode3": 0, "amcl_updates": 1086, "amcl_period_mean_s": 0.306, "nav2_cpu_pct": 58.5}
+{"run": "a2_amcl", "extrapolation_lines": 0, "extrapolation_lines_pode3": 0, "amcl_updates": 1082, "amcl_period_mean_s": 0.309, "nav2_cpu_pct": 55.6}
+{"run": "a3_amcl", "extrapolation_lines": 0, "extrapolation_lines_pode3": 0, "amcl_updates": 1069, "amcl_period_mean_s": 0.311, "nav2_cpu_pct": 56.8}
+{"run": "a4_amcl", "extrapolation_lines": 0, "extrapolation_lines_pode3": 0, "amcl_updates": 1104, "amcl_period_mean_s": 0.298, "nav2_cpu_pct": 62.1}
+{"run": "a5_amcl", "extrapolation_lines": 1, "extrapolation_lines_pode3": 0, "amcl_updates": 1065, "amcl_period_mean_s": 0.31, "nav2_cpu_pct": 61.5}
+{"run": "a6_amcl", "extrapolation_lines": 0, "extrapolation_lines_pode3": 0, "amcl_updates": 1133, "amcl_period_mean_s": 0.399, "nav2_cpu_pct": 55.4}

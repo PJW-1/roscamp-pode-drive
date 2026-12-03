@@ -1,0 +1,16 @@
+g1_corner try 0 | sim 845.86 wall 888.57 rtf 0.9519 | [g1_corner] launch exit 124 after 914s 2026-12-03T18:45:11+09:00
+g2_corner STOPPED by hand at 18:48:16 (sim about 140 s): corner makes pode3 fail to progress (g1: 5 progress failures, isolated at 103 s; g2: 2 failures before the stop); g3~g6 not run
+f1_front try 0 | sim 333.65 wall 371.50 rtf 0.8981 | [f1_front] launch exit 1 after 387s 2026-12-03T18:55:34+09:00
+f1_front try 0 DISCARDED (rtf below 0.9 or not measured)
+f1_front try 1 | sim 331.52 wall 359.84 rtf 0.9213 | [f1_front] launch exit 1 after 377s 2026-12-03T19:02:31+09:00
+f2_front try 0 | sim 337.90 wall 339.40 rtf 0.9956 | [f2_front] launch exit 1 after 354s 2026-12-03T19:09:04+09:00
+f3_front try 0 | sim 893.27 wall 893.89 rtf 0.9993 | [f3_front] launch exit 124 after 906s 2026-12-03T19:24:49+09:00
+f4_front try 0 | sim 557.57 wall 559.52 rtf 0.9965 | [f4_front] launch exit 1 after 576s 2026-12-03T19:35:05+09:00
+f5_front try 0 | sim 336.42 wall 337.19 rtf 0.9977 | [f5_front] launch exit 1 after 354s 2026-12-03T19:41:38+09:00
+f6_front try 0 | sim 489.49 wall 490.47 rtf 0.9980 | [f6_front] launch exit 1 after 505s 2026-12-03T19:50:42+09:00
+a1_amcl try 0 | sim 333.04 wall 333.82 rtf 0.9976 | [a1_amcl] launch exit 1 after 353s 2026-12-03T19:57:36+09:00
+a2_amcl try 0 | sim 333.86 wall 333.96 rtf 0.9997 | [a2_amcl] launch exit 1 after 353s 2026-12-03T20:04:07+09:00
+a3_amcl try 0 | sim 332.86 wall 333.19 rtf 0.9990 | [a3_amcl] launch exit 1 after 353s 2026-12-03T20:10:39+09:00
+a4_amcl try 0 | sim 329.11 wall 331.79 rtf 0.9919 | [a4_amcl] launch exit 1 after 353s 2026-12-03T20:17:11+09:00
+a5_amcl try 0 | sim 331.06 wall 333.90 rtf 0.9915 | [a5_amcl] launch exit 1 after 354s 2026-12-03T20:23:44+09:00
+a6_amcl try 0 | sim 452.52 wall 452.72 rtf 0.9995 | [a6_amcl] launch exit 1 after 473s 2026-12-03T20:32:16+09:00
