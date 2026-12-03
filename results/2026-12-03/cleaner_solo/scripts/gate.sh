@@ -7,4 +7,7 @@ board_is_stop() {
   mode=$(timeout 15 ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable \
     --field run_mode /central/orders fleet_interfaces/msg/OrderBoard 2> /dev/null | head -1)
   [ "$mode" = STOP ] || { echo "run_mode ${mode:-?}(STOP이어야 한다). 판 스위치에 s"; return 1; }
+  # 읽는 사이에 발행자가 늘지 않았나
+  n=$(timeout 20 ros2 topic info /central/orders 2> /dev/null | awk '/^Publisher count:/ {print $3}')
+  [ "$n" = 1 ] || { echo "/central/orders 발행자가 ${n:-?}개로 바뀌었다"; return 1; }
 }

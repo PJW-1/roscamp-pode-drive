@@ -5,14 +5,17 @@ import time
 
 import rclpy
 from fleet_interfaces.msg import OrderBoard
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.signals import SignalHandlerOptions
 
 KEYS = {"r": OrderBoard.MODE_RUN, "s": OrderBoard.MODE_STOP}
 
 
 def main():
     log = open(sys.argv[1], "a", encoding="utf-8")
-    rclpy.init()
+    # Ctrl+C에도 STOP을 내고 내리도록 rclpy의 신호 처리를 끈다
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node("clean_solo_board")
     qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                      durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -29,19 +32,35 @@ def main():
         log.flush()
 
     node.create_timer(1.0, publish)
-    threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    spinner = threading.Thread(target=executor.spin)
+    spinner.start()
     publish()
     note(f"run_mode {mode[0]} (r = RUN, s = STOP, q = 끝)")
-    for raw in sys.stdin:
-        key = raw.strip().lower()
-        if key == "q":
-            break
-        if key in KEYS:
-            mode[0] = KEYS[key]
+    try:
+        for raw in sys.stdin:
+            key = raw.strip().lower()
+            if key == "q":
+                break
+            if key in KEYS:
+                mode[0] = KEYS[key]
+                publish()
+                note(f"run_mode {mode[0]}")
+            else:
+                print("r, s, q 가운데 하나", flush=True)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        # 끝날 때는 STOP을 내고 내린다(관제가 마지막 RUN을 붙잡지 않게)
+        mode[0] = OrderBoard.MODE_STOP
+        for _ in range(3):
             publish()
-            note(f"run_mode {mode[0]}")
-        else:
-            print("r, s, q 가운데 하나", flush=True)
+            time.sleep(0.2)
+        note(f"run_mode {mode[0]} (판 스위치 끝)")
+    # 도는 실행기를 먼저 멈춘 뒤 노드를 내린다
+    executor.shutdown()
+    spinner.join(timeout=2.0)
     node.destroy_node()
     rclpy.try_shutdown()
 
