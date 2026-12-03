@@ -28,6 +28,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
 | 운반 건 직접 넘기기 | `python -m service_bridge.tools.submit_trip --items mentos:1,mygummy:1` (central만 손으로 볼 때는 `board_trips_stub`과 함께: `python -m service_bridge.tools.board_trips_stub [--trips FILE.json]`. 2단계부터는 브리지가 직접 넘기므로 브리지와 같이 쓰면 같은 건을 두고 겹칠 수 있음) |
+| 개발자 강제 종료 (로드맵 #7) | `python3 pc/service_bridge/service_bridge/tools/abort_trip.py --account <관리자 계정> [--url http://<브리지 PC>:8000]` |
 | fleet 대역 | `python -m service_bridge.tools.fake_fleet` |
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
@@ -46,6 +47,31 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 - 보내기(`ros/command_sender.py`): DB는 1초마다 읽고(웹이 접수 뒤 깨우면 바로), 응답 시간 초과 · 다시 보내기는 0.1초 타이머가 놓치지 않게 본다. 같은 `request_id`로 한 번에 2 s 응답을 기다리고 5번까지 다시 보내며(IR-40), 접수 뒤 15 s(보내기 창) 안에서만 보낸다. 응답이 없으면 결과 모름(`UNCONFIRMED`) + 알림 `COMMAND_UNCONFIRMED`, 서비스가 한 번도 준비되지 않았으면 거절(`REJECTED`). 브리지가 켜질 때 창이 지난 `SENT` 줄은 결과 모름으로 쓸어 내고 창 안의 줄은 이어서 보낸다. fleet의 `ReportCommand` 송신은 로드맵 #7(`TODO(TT-27)`)이라, 그때까지 화면은 "fleet이 받음"(`ACCEPTED`)까지만 보인다.
 - 관리자 화면: 실제 서버에서는 `http://localhost:8000/admin/?account=<account_id>`로 연다. 관리 명령은 `ADMIN` · `DEV` 계정만 보내고(그 밖은 403), 보류(HELD) 운반 건 카드에 [일부 출고 강제 처리], 팔 카드에 [장애 처리 완료] 버튼이 뜬다. 가짜 데이터로는 `/admin/?demo=held`(보류 카드 장면).
 - 한계: fleet이 다시 켜지면 `RequestCache`(256건 · 600 s)가 사라진다(SB-17). `FLEET_RESTART` · `ROBOT_FAULT` 보류는 `force_partial`이 받지 않는다(#16 · #15).
+
+### 개발자 강제 종료 스크립트 (로드맵 #7)
+
+Phody 앱이 담다가 죽어 앱의 버튼을 못 쓸 때, 담는 중(FILLING) · 보류(HELD) 운반 건을 일부 출고로 강제 처리합니다(`force_partial`, `via=script`). 브리지 웹 API만 부르고 표준 라이브러리만 쓰므로 브리지 venv · ROS가 없는 PC에서도 `python3 <경로>`로 돕니다(`python -m service_bridge.tools.abort_trip`도 됨).
+
+- 주소: `--url` → `IPONIC_WEB_URL` → `http://localhost:8000`. 계정: `--account` → `IPONIC_ADMIN_ACCOUNT`(관리자 화면 주소의 `?account=` 값, `ADMIN` · `DEV`만 통과).
+  - 브리지 PC: `python3 pc/service_bridge/service_bridge/tools/abort_trip.py --account 3` (주소 기본값)
+  - fleet PC: `python3 abort_trip.py --url http://<브리지 PC>:8000 --account 3`
+- 흐름: 목록에서 번호를 고르고(`--trip <id>`면 건너뜀), 팔이 멈추고 작업 구역이 빈 것을 눈으로 확인한 뒤 멈춘 단계를 고르고 사유(5글자 이상)를 적습니다. 빈 입력(Enter)이면 보내지 않고 끝납니다. `--trip`과 `--stage`를 함께 주면 묻지 않고(`--note` 필수, `confirm.method=flag`) 시험 · 자동화에 씁니다. `--status <request_id>`는 보내지 않고 결과만 다시 읽습니다. 결과를 기다리는 시간은 `--wait <초>`(기본 45).
+- 단계 값(Phody 앱 이름 기준, 신초희 님 확인 대기):
+
+| 번호 | 값 | 뜻 |
+|---|---|---|
+| 1 | `CAPTURE` | 인식(캡처 · 물체 찾기) |
+| 2 | `PLAN` | 접근 계획(IK · 경로) |
+| 3 | `FINE` | 미세조정 |
+| 4 | `EXECUTE` | 집기 실행(접근 · 하강 · 집기) |
+| 5 | `TO_BASKET` | 바구니로 이동 |
+| 6 | `PLACE` | 바구니에 놓기 |
+| 7 | `RETURN` | 복귀(놓은 뒤 · 실패 뒤) |
+| 8 | `UNKNOWN` | 모름 |
+
+- 종료 코드: 0 처리됨(`final_result=ACCEPTED`), 1 거절 · 보내지 않음 · 입력 오류, 2 사용법 오류(계정 없음 등), 3 결과 모름(`UNCONFIRMED` · `TIMEOUT` · 45 s 안에 안 참 · 보냈는지 못 읽음). 3이면 줄에 나온 `다시 확인: … --status <request_id>`를 씁니다. 망 오류 · 503은 같은 `Idempotency-Key`로 1 s 간격 5번 다시 보내므로 두 번 실행되지 않습니다.
+- 한계: 확인(눈으로 봄 · 단계 · 사유)은 스크립트에만 있습니다. 웹은 `confirm`을 보지 않고 그대로 저장하므로 API를 직접 부르면 확인 없이도 보낼 수 있습니다.
+- 기록 보기(단계별 횟수): `SELECT payload->'confirm'->>'stage', count(*) FROM admin_action WHERE payload->>'via' = 'script' GROUP BY 1;`
 
 ## 설계 · 계획
 
