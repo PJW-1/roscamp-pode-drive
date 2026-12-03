@@ -26,6 +26,7 @@ def test_ramp_fit_recovers_the_slope_between_the_two_levels():
     assert acc == pytest.approx(0.5, rel=0.02)
     assert span[0] == pytest.approx(0.2, abs=0.021) and span[1] == pytest.approx(1.0, abs=0.021)
     assert rc.ramp_fit(ts, ws, 0.0, 0.22)[0] is None  # 표본 3개 미만
+    assert rc.ramp_fit(ts, ws, 0.0, 0.9)[0] is None   # 0.5에 닿지 못하면 0.1~0.5 기울기가 아니다
 
 
 def test_best_lag_finds_the_delay_of_the_response():
@@ -77,8 +78,43 @@ def test_rotation_row_takes_the_sign_at_the_handoff_when_the_robot_was_turning_t
     assert r["w_odom_start"] == pytest.approx(-0.4, abs=0.01)   # 넘길 때 도는 쪽이 +이므로 처음은 음수
     assert r["w_odom_h"] == pytest.approx(0.8, abs=0.01)
     assert r["acc_odom"] == pytest.approx(2.0, rel=0.03)
+    assert r["gap_cmd_odom"] == pytest.approx(0.1, abs=0.015)   # 부호를 맞춘 명령 − odom
 
 
 def test_periods_skip_gaps_at_or_over_the_limit():
     assert rc.periods([0.0, 1.07, 2.14, 9.0])[0] is None
     assert rc.periods([0.0, 1.07, 2.14, 9.0], 5.0)[0] == pytest.approx(1.07)
+
+
+def test_rotation_row_lag_ignores_the_commands_around_the_rotation():
+    # 회전 조각 1.5 s 동안 odom은 명령보다 0.10 s 늦다. 앞뒤 주행 명령은 크게 다른 값이다
+    cmd = [(-0.10, 0.05, -0.9), (-0.05, 0.05, -0.9)] + [(0.05 * k, 0.0, min(1.0, 0.1 * (k + 1))) for k in range(30)]
+    cmd += [(1.5 + 0.05 * k, 0.05, -0.8) for k in range(10)]
+    ct, cw = [c[0] for c in cmd], [c[2] for c in cmd]
+    ot = [k * 0.01 for k in range(-20, 260)]
+    ow = [rc.step_hold(ct, cw, t - 0.10) if 0.10 <= t <= 1.6 else 0.0 for t in ot]
+    h = {"t_rot0": 0.0, "t_h": 1.5, "i_rot0": 2, "i_rot_last": 31, "i_h": 32}
+    r = rc.rotation_row(h, cmd, ct, cw, ot, ow, [0.0] * len(ot))
+    assert r["lag"] == pytest.approx(0.10, abs=0.011)
+
+
+def test_rotation_row_after_command_is_weighted_by_how_long_each_command_held():
+    cmd = [(-0.05, 0.05, 0.0)] + [(0.05 * k, 0.0, 0.5) for k in range(20)]
+    cmd += [(1.0, 0.05, 0.2), (1.25, 0.05, 0.8), (1.5, 0.05, 0.8)]
+    ct, cw = [c[0] for c in cmd], [c[2] for c in cmd]
+    ot = [k * 0.01 for k in range(-10, 300)]
+    h = {"t_rot0": 0.0, "t_h": 1.0, "i_rot0": 1, "i_rot_last": 20, "i_h": 21}
+    r = rc.rotation_row(h, cmd, ct, cw, ot, [0.5] * len(ot), [0.0] * len(ot))
+    assert r["w_cmd_after"] == pytest.approx((0.25 * 0.2 + 0.05 * 0.8) / 0.3)
+
+
+def test_rotation_row_gap_keeps_the_sign_of_a_command_against_the_turn():
+    # 넘길 때 도는 쪽(+)으로 odom이 0.1~0.5를 오르는 동안(0.15~0.35 s) 명령은 반대 부호(−0.05)다
+    cmd = [(-0.05, 0.05, 0.0)] + [(0.05 * k, 0.0, -0.05 if 3 <= k <= 7 else 0.6) for k in range(20)]
+    cmd += [(1.0, 0.05, 0.6)]
+    ct, cw = [c[0] for c in cmd], [c[2] for c in cmd]
+    ot = [k * 0.01 for k in range(-10, 200)]
+    ow = [min(0.6, max(0.0, 0.1 + 2.0 * (t - 0.15))) for t in ot]
+    h = {"t_rot0": 0.0, "t_h": 1.0, "i_rot0": 1, "i_rot_last": 20, "i_h": 21}
+    r = rc.rotation_row(h, cmd, ct, cw, ot, ow, [0.0] * len(ot))
+    assert r["gap_cmd_odom"] == pytest.approx(-0.05 - 0.3, abs=0.06)   # 크기만 빼면 −0.25가 된다

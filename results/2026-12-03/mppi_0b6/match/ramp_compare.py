@@ -65,17 +65,20 @@ def fit_slope(xs, ys):
 
 
 def ramp_fit(ts, vs, t0, t1, lo=FIT_LO, hi=FIT_HI):
-    """[t0, t1]에서 vs가 처음 lo 이상이 된 때부터 처음 hi 이상이 된 때까지의 기울기."""
+    """[t0, t1]에서 vs가 처음 lo 이상이 된 때부터 처음 hi 이상이 된 때까지의 기울기. hi에 닿지 못하면 (None, None)."""
     i = bisect.bisect_left(ts, t0)
-    xs, ys = [], []
+    xs, ys, reached = [], [], False
     while i < len(ts) and ts[i] <= t1:
         if vs[i] >= lo or xs:
             xs.append(ts[i])
             ys.append(vs[i])
             if vs[i] >= hi:
+                reached = True
                 break
         i += 1
-    return fit_slope(xs, ys), (xs[0], xs[-1]) if xs else None
+    if not reached:
+        return None, None
+    return fit_slope(xs, ys), (xs[0], xs[-1])
 
 
 def best_lag(ct, cw, ot, ow, t0, t1, step=0.01, max_lag=0.4):
@@ -138,8 +141,9 @@ def rotation_row(h, cmd, ct, cw, ot, ow, oyaw):
         for q in range(h["i_rot0"], h["i_h"]):
             t, v, w = cmd[q]
             if v == 0.0 and w != 0.0 and span[0] <= t <= span[1]:
-                gaps.append(abs(w) - interp(ot, sow, t))
-    lag = best_lag(ct, scw, ot, sow, t0 - 0.2, th + 0.3) if th - t0 >= LAG_MIN_DUR else None
+                gaps.append(s * w - interp(ot, sow, t))
+    # 지연은 회전 조각의 명령만으로 잰다(앞뒤 주행 명령의 변화가 상관을 좌우하지 않게)
+    lag = best_lag(ct, scw, ot, sow, t0, th) if th - t0 >= LAG_MIN_DUR else None
     i = bisect.bisect_left(ot, th)
     t_stop = None
     while i < len(ot) and ot[i] <= th + COAST_MAX:
@@ -148,7 +152,13 @@ def rotation_row(h, cmd, ct, cw, ot, ow, oyaw):
             break
         i += 1
     t_end = t_stop if t_stop is not None else th + COAST_MAX
-    after = [scw[q] for q in range(h["i_h"], len(cmd)) if cmd[q][0] <= th + AFTER_T]
+    # 넘긴 뒤 AFTER_T 동안의 명령 w: 명령이 유지된 시간으로 가중한 평균
+    held, q = 0.0, h["i_h"]
+    while q < len(cmd) and cmd[q][0] < th + AFTER_T:
+        nxt = cmd[q + 1][0] if q + 1 < len(cmd) else th + AFTER_T
+        held += scw[q] * (min(nxt, th + AFTER_T) - max(cmd[q][0], th))
+        q += 1
+    after = held / AFTER_T if q > h["i_h"] else None
     return {
         "t_bag": th, "dur": th - t0, "w_odom_start": interp(ot, sow, t0), "w_odom_h": interp(ot, sow, th),
         "rise05_odom": first_reach(ot, sow, t0, th, RISE_W), "rise05_cmd": first_reach(ct, scw, t0, th, RISE_W),
@@ -156,7 +166,7 @@ def rotation_row(h, cmd, ct, cw, ot, ow, oyaw):
         "turn_rot": s * (interp(ot, oyaw, th) - interp(ot, oyaw, t0)),
         "coast_t": None if t_stop is None else t_stop - th,
         "coast_angle": s * (interp(ot, oyaw, t_end) - interp(ot, oyaw, th)),
-        "w_cmd_after": statistics.fmean(after) if after else None,
+        "w_cmd_after": after,
     }
 
 

@@ -6,6 +6,8 @@
 - 3.1절 판정: --judge "<oe3 칸>:<e3_box 칸>"의 후보마다 ① 지나침 비율이 L1보다 0.10 이상 낮음, ② 재개입 s/구간이
   L1보다 2 SE 넘게 낮음, ③ 두 칸 모두 성공 10/10 · 접촉 판이 L1보다 늘지 않음 · 10 s 넘는 멈춤 0.
   10 s 넘는 멈춤은 BLOCKED 사건이 있거나 goal 밖 멈춤(stall_far_s)이 10 s를 넘는 구간으로 센다.
+- 판정하지 않는 경우: 넘김 20개 미만, L1의 구간이 모자람, 후보나 L1에 값을 모르는 구간(몸 거리 · 재개입 · 실시간 비)이
+  있음. e3_box 칸이 없거나 그 칸에 후보가 없으면 ①②만 내고 ③은 "판정 못 함"으로 둔다(③을 채운 것으로 치지 않는다).
 - oe3 칸의 L1 줄마다 A4 5.6 재현 규칙(실물 1202_l1 대비)을 함께 낸다(5.2 맞추기).
 """
 import argparse
@@ -39,26 +41,36 @@ def stalled(legs):
     return sum(r["blocked"] > 0 or (r.get("stall_far_s") or 0) > STALL_S for r in legs)
 
 
-def safety(legs, scen):
-    """3.1절 ③의 한 칸 몫: 구간이 다 있고 모두 성공, 멈춤 0. 접촉 판 수는 L1과 견주려고 함께 낸다."""
+def safety(legs, scen, no_rtf=0):
+    """3.1절 ③의 한 칸 몫: 구간이 다 있고 모두 성공, 멈춤 0. 접촉 판 수는 L1과 견주려고 함께 낸다.
+    unknown = 몸 거리나 재개입 값이 없는 구간 수 + 실시간 비를 모르는 구간 수(no_rtf)."""
     want = tp.SCENE_LEGS.get(scen, ("",))
     full = tp.complete(legs, want, NEED_REPS)
+    unknown = sum(r["body_min_m"] is None or r.get("mid_reint_cmd_s") is None for r in legs) + no_rtf
     return {"legs": len(legs), "ok": sum(bool(r["ok"]) for r in legs), "complete": full,
-            "contact_reps": tp.contact_reps(legs), "stalled": stalled(legs)}
+            "contact_reps": tp.contact_reps(legs), "stalled": stalled(legs), "unknown": unknown}
 
 
 def grade_31(Hc, Hl, Sc, Sl, safe):
-    """3.1절 등급. safe = [(후보 안전, L1 안전)] 칸마다."""
-    s3 = all(c["complete"] and c["ok"] == c["legs"] and c["stalled"] == 0 and c["contact_reps"] <= b["contact_reps"]
-             for c, b in safe)
+    """3.1절 등급. safe = 칸마다 (후보 안전, L1 안전). 칸이 없거나 그 칸에 후보가 없으면 None을 넣는다."""
+    have = [p for p in safe if p is not None]
+    ok3 = all(c["complete"] and c["ok"] == c["legs"] and c["stalled"] == 0 and c["contact_reps"] <= b["contact_reps"]
+              for c, b in have)
+    # 있는 칸에서 못 채웠으면 못 채움, 다 채웠어도 빠진 칸이 있으면 모름
+    s3 = False if not ok3 else (None if len(have) < len(safe) or not have else True)
     out = {"n": [Hc["n"], Hl["n"]], "overshoot": [Hc["ratio"]["overshoot"], Hl["ratio"]["overshoot"]],
            "reint": [Sc["reint_mean"], Sl["reint_mean"]], "c3": s3}
     if min(Hc["n"], Hl["n"]) < a4.MIN_H:
         return {**out, "grade": "판정 못 함", "why": "넘김 20개 미만"}
+    if any(not b["complete"] for _, b in have):
+        return {**out, "grade": "판정 못 함(L1 구간 모자람)"}
+    if any(c["unknown"] or b["unknown"] for c, b in have):
+        return {**out, "grade": "판정 못 함(값을 모르는 구간 있음)"}
     c1 = Hl["ratio"]["overshoot"] - Hc["ratio"]["overshoot"] >= 0.10 - EPS
     c2, d, se = a4.lower_by(Sc["reint"], Sl["reint"])
     g = a4.grade(c1, c2)
-    return {**out, "c1": c1, "c2": c2, "reint_diff": [d, se], "grade_12": g, "grade": g if s3 else "③ 못 채움"}
+    verdict = g if s3 else ("③ 못 채움" if s3 is False else "③ 판정 못 함(e3_box 칸 없음)")
+    return {**out, "c1": c1, "c2": c2, "reint_diff": [d, se], "grade_12": g, "grade": verdict}
 
 
 def run_cell(root: Path, cell: str, out: Path):
@@ -88,7 +100,8 @@ def run_cell(root: Path, cell: str, out: Path):
     H, S, SAFE, T = {}, {}, {}, {}
     for ctl in sorted({r["controller"] for r in rows}):
         legs = [r for r in rows if r["controller"] == ctl]
-        S[ctl], SAFE[ctl] = a4.leg_stats(legs), safety(legs, scen)
+        no_rtf = sum(a4.rtf(r) is None for r, _ in used if r["controller"] == ctl)
+        S[ctl], SAFE[ctl] = a4.leg_stats(legs), safety(legs, scen, no_rtf)
         T[ctl] = {d or "-": a4.mean_se([r["time_s"] for r in legs if r["leg"] == d and r["ok"]])
                   for d in tp.SCENE_LEGS.get(scen, ("",))}
         if ctl in hrows:
@@ -126,13 +139,13 @@ def tables(cells, real):
     L.append(hrow("실물 1202_l1", "L1", real))
     L += ["", "## 구간 숫자", "",
           "| 칸 | controller | 성공 | A↔B 시간 s (구간별 평균 ± SE) | 제자리 회전 s/구간 | 재개입 s/구간 (± SE) | 접촉 판"
-          " | 10 s 넘는 멈춤 구간 |", "|" + "---|" * 8]
+          " | 10 s 넘는 멈춤 구간 | 값을 모르는 구간 |", "|" + "---|" * 9]
     for cell, c in cells.items():
         for ctl, s in c["S"].items():
             sf = c["safe"][ctl]
             tt = ", ".join(f"{d} {f2(m, 1)} ± {f2(se, 1)}" for d, (m, se) in c["time"][ctl].items())
             L.append(f"| {cell} | {short(ctl)} | {sf['ok']}/{sf['legs']} | {tt} | {f2(s['turn_mean'], 1)}"
-                     f" | {f2(s['reint_mean'])} ± {f2(s['reint_se'])} | {sf['contact_reps']} | {sf['stalled']} |")
+                     f" | {f2(s['reint_mean'])} ± {f2(s['reint_se'])} | {sf['contact_reps']} | {sf['stalled']} | {sf['unknown']} |")
     return L
 
 
@@ -158,11 +171,11 @@ def main(argv=None):
         for cand in a.cands:
             if cand not in m["H"] or L1 not in m["H"]:
                 continue
-            safe = [(m["safe"][cand], m["safe"][L1])]
-            if box and cand in cells[box]["safe"]:
-                safe.append((cells[box]["safe"][cand], cells[box]["safe"][L1]))
+            in_box = bool(box) and cand in cells[box]["safe"] and L1 in cells[box]["safe"]
+            safe = [(m["safe"][cand], m["safe"][L1]),
+                    (cells[box]["safe"][cand], cells[box]["safe"][L1]) if in_box else None]
             v = grade_31(m["H"][cand], m["H"][L1], m["S"][cand], m["S"][L1], safe)
-            v["box_cell"] = box if box and cand in cells[box]["safe"] else None
+            v["box_cell"] = box if in_box else None
             V["3.1"][f"{main_cell}|{short(cand)}"] = v
     for cell, c in cells.items():
         if c["scen"] == "oe3" and L1 in c["H"]:
@@ -183,7 +196,7 @@ def main(argv=None):
         L.append(f"| {cell}{' + ' + v['box_cell'] if v['box_cell'] else ''} | {cand} | {v['n'][0]} · {v['n'][1]}"
                  f" | {pct(v['overshoot'][0])} · {pct(v['overshoot'][1])} {'채움' if v.get('c1') else '못 채움'}"
                  f" | {f2(v['reint'][0])} · {f2(v['reint'][1])} ({f2(d)}, {f2(None if se is None else 2 * se)})"
-                 f" {'채움' if v.get('c2') else '못 채움'} | {v.get('grade_12', '-')} | {'채움' if v['c3'] else '못 채움'}"
+                 f" {'채움' if v.get('c2') else '못 채움'} | {v.get('grade_12', '-')} | {'모름' if v['c3'] is None else ('채움' if v['c3'] else '못 채움')}"
                  f" | **{v['grade']}** |")
     L += ["", "## A4 5.6 재현 규칙 (oe3 칸의 L1 대 실물 1202_l1)", "",
           "| 칸 | ① 가장 많은 꼴 (시뮬 · 실물) | ② 총변동거리 (≤ 0.25) | ③ 재개입 s/구간 (1.7~5.1) | 판정 |", "|---|---|---|---|---|"]
