@@ -1,5 +1,5 @@
 // ---- 고객 화면 상태 계산 (순수 함수: 화면 · 네트워크를 모르고, 받은 상태를 고치지 않음) ----
-import { productName, progressIndex, rejectMessage, MAINTENANCE_TEXT } from "../common/words.js";
+import { productName, progressIndex, rejectMessage, MAINTENANCE_TEXT, SERVICE_PAUSED_TEXT } from "../common/words.js";
 import { makeUuid } from "../common/source.js";
 export { makeUuid };   // 시험 · 기존 불러오기 호환: 정의는 common/source.js
 
@@ -109,7 +109,7 @@ export function setOnline(s, online) { return { ...s, online: !!online }; }
 export function cartTotal(s) { return sumCart(s.cart); }
 
 export function canOrder(s) {
-  return cartTotal(s) > 0 && !s.sending && !(s.notice && s.notice.kind === "MAINTENANCE") && s.online;
+  return cartTotal(s) > 0 && !s.sending && !(s.notice && (s.notice.kind === "MAINTENANCE" || s.notice.kind === "SERVICE_PAUSED")) && s.online;
 }
 
 // ---- 보내기 ----
@@ -172,6 +172,8 @@ export function applyResponse(s, resp, sentBody) {
     next = { ...next, key: null };
   } else if (reject.action === "maintenance") {
     next = { ...next, notice: { kind: "MAINTENANCE", message: MAINTENANCE_TEXT } };
+  } else if (reject.action === "paused") {
+    next = { ...next, notice: { kind: "SERVICE_PAUSED", message: SERVICE_PAUSED_TEXT } };
   }
   return { state: next, retryAfterMs: null };
 }

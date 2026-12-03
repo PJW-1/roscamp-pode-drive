@@ -3,6 +3,7 @@ import { test, eq, ok } from "./harness.js";
 import {
   PROGRESS_STEPS, progressIndex, adminColumn, adminStatusText,
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
+  noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
 } from "../common/words.js";
 
 test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
@@ -46,4 +47,11 @@ test("words: 명령 거절 사유 말", () => {
   eq(commandRejectText("WHATEVER"), "WHATEVER");
   eq(commandText({ phase: "error", reason: "BUSY" }), "보내지 못함: BUSY");
   eq(commandText({ phase: "accepted" }), "fleet이 받음 · 결과 기다림");
+});
+
+test("words: 주문 503 SERVICE_PAUSED", () => {
+  eq(rejectMessage(503, { code: "SERVICE_PAUSED" }, {}), { text: "운영 준비 중입니다.", action: "paused" });
+  eq(noticeText({ kind: "SERVICE_PAUSED", message: "아무 말" }), SERVICE_PAUSED_TEXT);
+  eq(RUN_MODE_BUTTON, { RUN: "서비스 정지", PAUSE: "작업 시작" });
+  ok(PAUSE_CONFIRM_TEXT.includes("운영 준비 중입니다."));
 });

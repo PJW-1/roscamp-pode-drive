@@ -2,7 +2,8 @@
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, CONFIRM_TEXT, COMMAND_LABEL } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
-  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS } from "./state.js";
+  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
+  runModeButton, runModeBadge, runModeRequest, applyRunModeReply } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -95,6 +96,20 @@ async function sendCommand() {
   if (res.status === 202) setTimeout(() => checkCommand(key, requestId), COMMAND_WAIT_MS);
 }
 
+// 작업 모드 버튼: 누를 때마다 새 키. 보내기 실패면 오류를 버튼 옆에 남기고 다시 누르게 함
+let runModeSending = false;
+async function onRunModeClick() {
+  if (!source || runModeSending) return;
+  const req = runModeRequest(s, (text) => window.confirm(text));
+  if (!req) return;
+  runModeSending = true;
+  render();
+  const res = await source.postRunMode({ account_id: accountId, mode: req.mode }, makeUuid(globalThis.crypto));
+  runModeSending = false;
+  s = applyRunModeReply(s, res.status, res.body);
+  render();
+}
+
 // ---- 그리기 ----
 function render() {
   $("conn").className = "conn " + connTone;
@@ -110,6 +125,16 @@ function render() {
   central.hidden = !gotState || cb === null;
   $("central-text").textContent = cb ? cb.text : "";
   central.className = "mode central " + (cb ? cb.tone : "warn");
+
+  const rmb = runModeButton(s);
+  $("run-mode").disabled = !gotState || rmb === null || runModeSending || accountId === null;
+  if (rmb) $("run-mode").textContent = rmb.label;
+  const rmBadge = runModeBadge(s);
+  $("run-mode-badge").hidden = !gotState || rmBadge === null;
+  $("run-mode-badge-text").textContent = rmBadge ? rmBadge.text : "";
+  $("run-mode-badge").className = "mode " + (rmBadge ? rmBadge.tone : "warn");
+  $("run-mode-error").hidden = !s.runModeError;
+  $("run-mode-error").textContent = s.runModeError ? `${s.runModeError} 다시 누르세요.` : "";
 
   const rb = $("robots");
   rb.replaceChildren();
@@ -169,6 +194,7 @@ function onState(st) {
 render();
 $("dlg-check").onchange = () => { $("dlg-send").disabled = !$("dlg-check").checked; };
 $("dlg-send").onclick = sendCommand;
+$("run-mode").onclick = onRunModeClick;
 $("dlg-cancel").onclick = closeConfirm;
 $("dlg").addEventListener("cancel", () => { dlg = null; });   // Esc
 source = await openSource({ view: "admin", accountId: null, demo: params.demo });

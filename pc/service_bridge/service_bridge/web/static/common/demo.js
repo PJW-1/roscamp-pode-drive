@@ -51,6 +51,11 @@ export function createDemo({ view, scene }, clock = realClock) {
       if (!def.postCommand) return { status: 404, body: { code: "UNKNOWN_COMMAND", message: "열지 않은 명령", detail: null } };
       return def.postCommand(ctx, command, body, key);
     },
+    // 작업 모드: 장면에 맡김. 장면에 없으면 404
+    async postRunMode(body, key) {
+      if (!def.postRunMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.postRunMode(ctx, body, key);
+    },
     async getCommand(requestId) {
       if (!def.getCommand) return { status: 404, body: { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null } };
       return def.getCommand(ctx, requestId);
