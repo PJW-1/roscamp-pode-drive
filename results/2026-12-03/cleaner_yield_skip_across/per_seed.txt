@@ -1,0 +1,20 @@
+v7: 결과가 달라진 seed 10/120
+  seed 15: STUCK 1->0, HOME 4->4
+  seed 20: STUCK 2->1, HOME 4->4
+  seed 41: STUCK 1->1, HOME 3->2
+  seed 51: STUCK 1->0, HOME 2->2
+  seed 68: STUCK 0->1, HOME 0->2
+  seed 84: STUCK 1->0, HOME 3->3
+  seed 86: STUCK 2->0, HOME 4->3
+  seed 105: STUCK 1->0, HOME 3->4
+  seed 111: STUCK 2->1, HOME 4->4
+  seed 115: STUCK 1->0, HOME 3->2
+  위반 off: []
+  위반 on: []
+d2: 결과가 달라진 seed 10/120
+  seed 51: STUCK 1->1, HOME 3->2
+  seed 79: STUCK 1->0, HOME 1->1
+  seed 109: STUCK 2->1, HOME 2->1
+  seed 111: STUCK 2->1, HOME 3->2
+  위반 off: [(4, ['I5_STANDING pode1 93.4'])]
+  위반 on: [(4, ['I5_STANDING pode1 93.4'])]
