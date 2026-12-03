@@ -340,8 +340,8 @@ iponic_local                                   # 개인 도메인 + LOCALHOST</c
 <p>central은 가상환경이 필요 없습니다. ROS · install을 source하고 같은 통신 설정(<code>iponic_local</code> 또는 <code>iponic_real</code>)을 한 터미널에서 띄웁니다.</p>
 <div class="cmd"><pre><code>iponic_local
 ros2 run central central</code></pre></div>
-<p>central은 브리지의 <code>/bridge/list_board_trips</code>가 보이고 <code>/system/mode</code>를 한 번 받아야 실행 중이 됩니다. 브리지 없이 central만 볼 때는 브리지 대신 아래 시험 도구를 터미널 1에서 띄웁니다(빈 목록 또는 파일의 목록으로 답하고 <code>/system/mode</code>를 한 번 냄). <strong>진짜 브리지 · fleet이 있는 도메인에서는 띄우지 않습니다.</strong> central이 빈 목록으로 실행 중이 되어 빈 주문판을 낼 수 있고, <code>/system/mode</code>를 TEST로 덮어씁니다.</p>
-<div class="cmd"><pre><code>python -m service_bridge.tools.board_trips_stub [--trips FILE.json]</code></pre></div>
+<p>central은 브리지의 <code>/bridge/list_board_trips</code>가 보이고 <code>/system/mode</code>를 한 번 받아야 실행 중이 됩니다. 브리지 없이 central만 볼 때는 브리지 대신 아래 시험 도구를 터미널 1에서 띄웁니다(빈 목록 또는 파일의 목록으로 답하고 <code>/system/mode</code>를 한 번 냄. <code>--mode</code>를 안 주면 TEST를 냄). <strong>진짜 브리지 · fleet이 있는 도메인에서는 띄우지 않습니다.</strong> central이 빈 목록으로 실행 중이 되어 빈 주문판을 낼 수 있고, <code>/system/mode</code>를 덮어씁니다(기본 TEST).</p>
+<div class="cmd"><pre><code>python -m service_bridge.tools.board_trips_stub [--trips FILE.json] [--mode TEST|NORMAL]</code></pre></div>
 
 <h3>터미널 3 — fleet</h3>
 <p>혼자 시험은 fleet 대역 <code>fake_fleet</code>(브리지 환경 터미널에서)입니다.</p>
