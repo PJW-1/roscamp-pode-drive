@@ -2,8 +2,10 @@
 
     python3 results/2026-12-03/cleaner_solo/path_overlay.py runs/fleet_1203_clean_r1.jsonl out.png
 
-실제 자세는 pode_fsm이 관제에 보고한 map 자세(약 5 Hz)다. 줄 다리마다 계획 줄에서 옆으로 벗어난 거리와,
-계획 줄에서 3 cm 안으로 지난 구간(줄 시작에서 잰 cm)을 적는다.
+실제 자세는 pode_fsm이 관제에 보고한 map 자세(약 5 Hz)다. 줄마다(STOP으로 나뉜 goal은 합쳐서) 다음을 적는다.
+- 옆 거리: 줄 시작점에 가장 가까이 간 보고부터, 줄 길이 10~95 % 구간에 든 보고만 계획 줄 선분에 대해 잰다.
+- 3 cm 안 칸: 이어진 두 보고가 모두 계획 줄에서 3 cm 안이면 그 사이 1 cm 칸을 지난 것으로 센다.
+- 끝까지 남은 거리: goal 결과 시각에 가장 가까운 보고 자세에서 줄 끝까지(줄 방향으로).
 """
 import json
 import math
@@ -115,12 +117,12 @@ def main(src, out):
     ax.imshow(img, cmap="gray", origin="upper", extent=(ox, ox + w * res, oy, oy + h * res), vmin=0, vmax=255)
 
     # 계획: 줄 다리(파랑), 그 밖의 다리(나가기, 돌아오기, 후진: 회색)
-    rows_out = []
     plan_lines = load_lines()
     for n, (a, b) in plan_lines.items():
         ax.annotate("", b, a, arrowprops={"arrowstyle": "-|>", "color": "#1f6fd1", "lw": 2.4, "alpha": 0.55},
                     zorder=3)
         ax.text(a[0] - 0.035, a[1] + 0.012, str(n), color="#1f6fd1", fontsize=8, zorder=5)
+    per_line, others = {}, []
     for gid in sorted(goals):
         g = goals[gid]
         pts = g["pts"]
@@ -131,30 +133,38 @@ def main(src, out):
         end = results.get(gid)
         if end is None or len(pts) < 2:
             continue
-        seg = [(x, y) for t, x, y in track if g["t"] <= t <= end[0]]
-        if not seg:
+        win = [(t, (x, y)) for t, x, y in track if g["t"] <= t <= end[0]]
+        if not win:
             continue
-        if line:
-            a, b = plan_lines[int(g["target"].rsplit("_", 1)[1])]
-            # 줄 시작점에 닿은 뒤(6 cm 안), 줄 길이 10~95 % 구간만: 줄 사이 이동과 들어서는 회전은 뺀다
-            start = next((i for i, p in enumerate(seg) if math.dist(p, a) <= 0.06),
-                         min(range(len(seg)), key=lambda i: math.dist(seg[i], a)))
-            seg = [p for p in seg[start:] if 0.10 <= along_t(p, a, b) <= 0.95]
-            gaps = [seg_gap(p, a, b) for p in seg]
-        else:
-            gaps = [path_gap(p, pts) for p in seg]
-        if not gaps:
+        result = end[2] or ("ok" if end[1] else "fail")
+        if not line:
+            gaps = [path_gap(q, pts) for _, q in win]
+            others.append((gid, g["target"], result, len(win), float(np.mean(gaps)), float(np.max(gaps))))
             continue
-        span = ""
-        if line:
-            near = [along_t(p, a, b) for t, *p in track
-                    if g["t"] <= t <= end[0] and seg_gap(p, a, b) <= 0.03]
-            if near:
-                L = math.dist(a, b)
-                lo, hi = max(0.0, min(near)), min(1.0, max(near))
-                span = f"{lo * L * 100:.0f}~{hi * L * 100:.0f} / {L * 100:.0f}"
-        rows_out.append((gid, g["target"], end[2] or ("ok" if end[1] else "fail"), len(seg),
-                         float(np.mean(gaps)), float(np.max(gaps)), span))
+        n = int(g["target"].rsplit("_", 1)[1])
+        a, b = plan_lines[n]
+        L = math.dist(a, b)
+        nb = max(1, math.ceil(L * 100 - 1e-6))  # 소수 오차로 한 칸 더 생기지 않게
+        rec = per_line.setdefault(n, {"gaps": [], "bins": set(), "end": None, "goals": [], "L": L, "nb": nb})
+        rec["goals"].append(f"{gid}:{result}")
+        # 옆 거리: 줄 시작점에 가장 가까이 간 보고부터, 줄 길이 10~95 % 구간만(줄 사이 이동과 들어서는 회전은 뺀다)
+        start = min(range(len(win)), key=lambda i: math.dist(win[i][1], a))
+        rec["gaps"] += [seg_gap(q, a, b) for _, q in win[start:] if 0.10 <= along_t(q, a, b) <= 0.95]
+        # 3 cm 안: 이어진 두 보고가 모두 3 cm 안이면 그 사이 1 cm 칸을 지난 것으로 센다
+        inside = [(along_t(q, a, b), seg_gap(q, a, b) <= 0.03) for _, q in win]
+
+        def cell(u):
+            return min(nb - 1, max(0, int(u * L * 100)))
+        for (u, ok), (v, ok2) in zip(inside, inside[1:]):
+            if ok and ok2:
+                lo, hi = sorted((u, v))
+                if hi >= 0 and lo <= 1:
+                    rec["bins"].update(range(cell(lo), cell(hi) + 1))
+        rec["bins"].update(cell(u) for u, ok in inside if ok and 0 <= u <= 1)
+        # 줄 끝: 결과 시각에 가장 가까운 보고 자세에서 줄 끝까지 남은 거리
+        if result == "ok":
+            q = min(win, key=lambda w: abs(w[0] - end[0]))[1]
+            rec["end"] = (1 - along_t(q, a, b)) * L
 
     # 실제 궤적(빨강)
     xs = [x for _, x, _ in track]
@@ -176,20 +186,29 @@ def main(src, out):
     ax.set_aspect("equal")
     ax.set_xlabel("x (m)")
     ax.set_ylabel("y (m)")
-    lines = [r for r in rows_out if r[1].startswith("clean_line")]
-    worst = max(lines, key=lambda r: r[5]) if lines else None
+    means = [np.mean(r["gaps"]) for r in per_line.values() if r["gaps"]]
+    top = max((max(r["gaps"]) for r in per_line.values() if r["gaps"]), default=0.0)
     title = (f"청소 실물 판 1 (pode2, 12-03): 14/14줄, {t1 - t0:.1f} s(STOP 포함)"
-             + (f"\n줄 위(길이 10~95 %)에서 계획 줄과의 옆 거리: 줄별 평균의 평균 {np.mean([r[4] for r in lines]) * 100:.1f} cm · 최대 {worst[5] * 100:.1f} cm"
-                if lines else ""))
+             + (f"\n줄 위(길이 10~95 %)에서 계획 줄과의 옆 거리: 줄별 평균의 평균 {np.mean(means) * 100:.1f} cm"
+                f" · 최대 {top * 100:.1f} cm" if means else ""))
     ax.set_title(title, fontsize=11)
     ax.legend(loc="upper right", fontsize=8, framealpha=0.9)
     fig.tight_layout()
     fig.savefig(out)
     print(f"saved {out}")
-    print("goal | 목표 | 결과 | 자세 수 | 옆 거리 평균 cm | 최대 cm | 줄에서 3 cm 안으로 지난 구간 cm / 줄 길이")
-    for r in rows_out:
-        print(f"{r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4] * 100:.1f} | {r[5] * 100:.1f} | {r[6]}")
-
+    print("줄 | goal:결과 | 옆 거리 자세 수 | 평균 cm | 최대 cm | 3 cm 안으로 지난 칸 cm / 줄 길이 (첫~끝 cm)"
+          " | 끝까지 남은 cm")
+    for n in sorted(per_line):
+        r = per_line[n]
+        cov = (f"{len(r['bins'])} / {r['nb']} ({min(r['bins'])}~{max(r['bins']) + 1})" if r["bins"]
+               else f"0 / {r['nb']}")
+        gm = f"{np.mean(r['gaps']) * 100:.1f} | {max(r['gaps']) * 100:.1f}" if r["gaps"] else "- | -"
+        left = f"{r['end'] * 100:.1f}" if r["end"] is not None else "-"
+        print(f"{n} | {' '.join(r['goals'])} | {len(r['gaps'])} | {gm} | {cov} | {left}")
+    print()
+    print("goal | 목표 | 결과 | 자세 수 | 보낸 경로와의 거리 평균 cm | 최대 cm")
+    for r in others:
+        print(f"{r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4] * 100:.1f} | {r[5] * 100:.1f}")
 
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2])
