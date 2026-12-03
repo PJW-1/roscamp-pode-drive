@@ -1588,7 +1588,7 @@ def _fake_proc(root, ticks):
         line = f"{tid} ({name}) S 1 1 1 0 -1 0 0 0 0 0 {used} 0 0 0 20 0 1 0 0\n"
         base = root / str(pid)
         (base / "task" / str(tid)).mkdir(parents=True, exist_ok=True)
-        (base / "cmdline").write_text(cmds[pid])
+        (base / "cmdline").write_text(cmds.get(pid, "python3\0other"))
         (base / "task" / str(tid) / "stat").write_text(line)
         if pid == tid:
             (base / "stat").write_text(line)
@@ -1660,6 +1660,88 @@ def test_cpu_log_refuses_bad_timing(tmp_path, bad):
     run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out",
                           str(tmp_path / "x.csv"), *bad], capture_output=True, text=True)
     assert run.returncode == 2
+
+
+def _two_snaps(tmp_path, every, hz):
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 0), (100, 101): ("component_conta", 0),
+                      (200, 200): ("busy", 0), (300, 300): ("idle", 0), "board": (0, 1000)})
+    before = cpu_log_mod().snapshot(proc, cpu_log_mod().DEFAULT_MATCH, every)
+    _fake_proc(proc, {(100, 100): ("component_conta", 0), (100, 101): ("component_conta", 0),
+                      (200, 200): ("busy", hz // 2), (300, 300): ("idle", 0),
+                      "board": (500, 2000)})
+    return before, cpu_log_mod().snapshot(proc, cpu_log_mod().DEFAULT_MATCH, every)
+
+
+def cpu_log_mod():
+    import cpu_log
+    return cpu_log
+
+
+def test_cpu_log_all_writes_unmatched_processes_above_the_floor_but_no_their_threads(
+        tmp_path, monkeypatch):
+    cpu_log = cpu_log_mod()
+    monkeypatch.setattr(cpu_log, "_vcgencmd", lambda *a: "")
+    hz = os.sysconf("SC_CLK_TCK")
+    before, after = _two_snaps(tmp_path, True, hz)
+    got = {(r["kind"], r["pid"], r["tid"]) for r in cpu_log.rows(1.0, before, after, 1.0, hz, 1.0)}
+    assert got == {("proc", 100, 100), ("thread", 100, 100), ("thread", 100, 101),
+                   ("proc", 200, 200), ("board", "", "")}  # 300은 1% 미만, 200의 스레드는 없다
+    got = {(r["kind"], r["pid"]) for r in cpu_log.rows(1.0, before, after, 1.0, hz, 0.0)}
+    assert ("proc", 300) in got and ("thread", 300) not in got
+    # --all 없이는 그대로 --match 것만
+    before, after = _two_snaps(tmp_path, False, hz)
+    got = {(r["kind"], r["pid"]) for r in cpu_log.rows(1.0, before, after, 1.0, hz)}
+    assert got == {("proc", 100), ("thread", 100), ("board", "")}
+
+
+def test_cpu_log_matched_process_is_written_even_below_the_floor(tmp_path, monkeypatch):
+    cpu_log = cpu_log_mod()
+    monkeypatch.setattr(cpu_log, "_vcgencmd", lambda *a: "")
+    hz = os.sysconf("SC_CLK_TCK")
+    before, after = _two_snaps(tmp_path, True, hz)
+    got = {(r["kind"], r["pid"]) for r in cpu_log.rows(1.0, before, after, 1.0, hz, 60.0)}
+    assert ("proc", 100) in got and ("proc", 200) not in got  # 200은 50%라 문턱 미만
+
+
+def test_cpu_log_split_percentages_from_proc_stat():
+    cpu_log = cpu_log_mod()
+    # user nice system idle iowait irq softirq steal
+    got = cpu_log.split_pcts([0, 0, 0, 0, 0, 0, 0, 0], [20, 10, 10, 40, 10, 5, 5, 0])
+    assert got == {"user": "30.0", "system": "10.0", "irq": "5.0", "softirq": "5.0",
+                   "iowait": "10.0"}
+    assert cpu_log.split_pcts([1] * 8, [1] * 8)["user"] == ""
+    assert cpu_log.split_pcts([1, 2, 3, 4], [2, 2, 3, 6])["user"] == "33.3"  # 짧은 줄도 안 죽는다
+
+
+def test_cpu_log_split_and_all_in_the_csv(tmp_path):
+    import csv
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 5), (200, 200): ("busy", 5)})
+    out = tmp_path / "cpu.csv"
+    env = dict(os.environ, PATH="/usr/bin:/bin")
+    run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out", str(out),
+                          "--interval", "0.05", "--duration", "0.12", "--proc", str(proc),
+                          "--all", "--all-min-pct", "0", "--split"],
+                         capture_output=True, text=True, env=env, timeout=30)
+    assert run.returncode == 0, run.stderr
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == ("t_s,kind,pid,tid,name,cpu_pct,temp_c,throttled,"
+                        "user,system,irq,softirq,iowait")
+    table = list(csv.DictReader(lines))
+    assert {r["pid"] for r in table if r["kind"] == "proc"} == {"100", "200"}
+    assert all(r["user"] == "" for r in table if r["kind"] != "board")
+
+
+def test_cpu_log_default_header_unchanged(tmp_path):
+    proc = tmp_path / "proc"
+    _fake_proc(proc, {(100, 100): ("component_conta", 5)})
+    out = tmp_path / "cpu.csv"
+    subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out", str(out), "--interval",
+                    "0.05", "--duration", "0.1", "--proc", str(proc)], capture_output=True,
+                   timeout=30)
+    assert out.read_text(encoding="utf-8").splitlines()[0] == (
+        "t_s,kind,pid,tid,name,cpu_pct,temp_c,throttled")
 
 
 # ---- MPPI visualize 진단 판: MPPI_VISUALIZE=1 -> make_params --mppi-visualize ----
