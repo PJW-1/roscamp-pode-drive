@@ -152,6 +152,8 @@ def mean_track(trajs, step=0.01):
                 out.append((x0 + (x1 - x0) * f, y0 + (y1 - y0) * f))
                 nxt += step
             walked += d
+        if walked > nxt - step + 1e-6:
+            out.append(pts[-1])  # 마지막 1 cm 표본 뒤의 실제 끝점
         res.append(out)
     if not res:
         return []

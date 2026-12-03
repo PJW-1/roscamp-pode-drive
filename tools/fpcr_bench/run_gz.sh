@@ -15,6 +15,10 @@ LOCK=${LOCK:-$HOME/ros2camp/.heavy_run.lock}
 SCEN="$REPO/results/2026-12-03/fpcr_gz/gz_v7_fpcr.yaml"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
+for V in $VARIANTS; do
+  # 앞 실행 기록에 이어 붙으면 판 번호가 겹친다: 새 OUT_DIR로 돌린다
+  [ -s "$OUT/$V/trials.jsonl" ] && { echo "already has trials: $OUT/$V/trials.jsonl"; exit 2; }
+done
 if ! mkdir "$LOCK" 2>/dev/null; then
   echo "lock busy: $LOCK"; cat "$LOCK/owner" 2>/dev/null; exit 1
 fi

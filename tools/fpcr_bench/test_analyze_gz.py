@@ -84,3 +84,11 @@ def test_a_rejected_b_moveto_in_v2_fails_the_h2_item():
     v2 = ag.tally([CLEAN, rejected])
     assert v2["rejected"] == 1
     assert ag.verdict(v0, v2, n=2) == {"H1": "통과", "H2": "불합격"}
+
+
+def test_repeated_trial_numbers_give_no_verdict():
+    a, b = dict(CLEAN, trial=0), dict(CLEAN, trial=0)
+    v0 = ag.tally([dict(H1, trial=0), dict(H1, trial=0)])
+    assert ag.tally([a, b])["repeated_trials"] == 1
+    v = ag.verdict(v0, ag.tally([a, b]), n=2)
+    assert v["H1"] == v["H2"] == "판정 못 함(판 번호 겹침: 앞 실행 기록이 섞임)"

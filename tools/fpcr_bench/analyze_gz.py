@@ -35,8 +35,10 @@ def tally(recs: list) -> dict:
     lost = [c for c in m if c["h2"] or c["unaccepted"]]
     rec_s = [c["rec_s"] for c in m if c["rec_s"] is not None]
     rtfs = [r["rtf"] for r in recs if r.get("rtf") is not None]
+    ids = [r["trial"] for r in recs if "trial" in r]
     return {
-        "trials": len(recs), "low_rtf_dropped": len(low), "kept": len(kept),
+        "trials": len(recs), "repeated_trials": len(ids) - len(set(ids)),
+        "low_rtf_dropped": len(low), "kept": len(kept),
         "measured": len(m), "unmeasured": len(cl) - len(m),
         "unmeasured_reasons": sorted({c["unmeasured"] for c in cl if c["unmeasured"]}),
         "h1": sum(c["h1"] for c in m), "h1_after_h2": sum(c["h1_after_h2"] for c in m),
@@ -54,6 +56,9 @@ def verdict(v0: dict, v2: dict, n: int = N) -> dict:
     out = {}
     if not v0["trials"] or not v2["trials"]:
         return {"H1": "미실행", "H2": "미실행"}
+    if v0["repeated_trials"] or v2["repeated_trials"]:
+        same = "판정 못 함(판 번호 겹침: 앞 실행 기록이 섞임)"
+        return {"H1": same, "H2": same}
     if v0["trials"] < n or v2["trials"] < n:
         short = f"판정 못 함(판 수 부족: V0 {v0['trials']}/{n}, V2 {v2['trials']}/{n})"
         return {"H1": short, "H2": short}

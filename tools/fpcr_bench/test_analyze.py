@@ -78,3 +78,9 @@ def test_mean_track_keeps_the_tail_of_longer_tracks():
     assert len(m) == len(mean_track([long])) > len(mean_track([short]))  # 긴 궤적 끝까지
     assert m[-1][0] == pytest.approx(0.075)  # 짧은 궤적은 끝점(0.05, 0)에 머문다
     assert m[-1][1] > 0.04
+
+
+def test_mean_track_ends_at_the_real_last_point():
+    from analyze import mean_track
+    m = mean_track([[(0.0, 0.0, 0.0), (1.0, 0.019, 0.0)]])
+    assert m[-1] == pytest.approx((0.019, 0.0))
