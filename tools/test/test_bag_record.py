@@ -247,6 +247,43 @@ def test_mppi_diag_adds_the_diagnostic_topics_but_not_trajectories(tmp_path):
         _run(kit, env, "stop")
 
 
+G_TOPICS = ("FollowPathMPPI/compute_ms|FollowPathMPPI_G/compute_ms|FollowPathMPPI_G/delay_comp_pred|"
+            "controller_selector|navigate_to_pose/_action/status")
+
+
+@pytest.mark.parametrize("value", ["0", ""])
+def test_mppi_g_off_adds_no_hidden_topics(tmp_path, value):
+    kit, env = _kit(tmp_path)
+    run = _run(kit, {**env, "BAG_MPPI_G": value}, "start", "pode1", "run1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    try:
+        assert "--include-hidden-topics" not in (tmp_path / "ros2.args").read_text().splitlines()
+    finally:
+        _run(kit, env, "stop")
+
+
+@pytest.mark.parametrize("diag", ["0", "1"])
+def test_mppi_g_adds_the_g_run_topics_and_the_hidden_goal_status(tmp_path, diag):
+    kit, env = _kit(tmp_path)
+    run = _run(kit, {**env, "BAG_MPPI_G": "1", "BAG_MPPI_DIAG": diag}, "start", "pode1", "run1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    try:
+        args = (tmp_path / "ros2.args").read_text().splitlines()
+        assert "--include-hidden-topics" in args
+        base = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
+        want = f"^/pode1/({base}{'|' + DIAG if diag == '1' else ''}|{G_TOPICS})$"
+        assert _regex_arg(tmp_path) == want
+    finally:
+        _run(kit, env, "stop")
+
+
+def test_mppi_g_refuses_a_bad_value(tmp_path):
+    kit, env = _kit(tmp_path)
+    run = _run(kit, {**env, "BAG_MPPI_G": "yes"}, "start", "pode1", "run1")
+    assert run.returncode == 2 and "bad BAG_MPPI_G" in run.stdout
+    assert not (tmp_path / "ros2.args").exists()
+
+
 def test_mppi_diag_refuses_a_bad_value(tmp_path):
     kit, env = _kit(tmp_path)
     run = _run(kit, {**env, "BAG_MPPI_DIAG": "yes"}, "start", "pode1", "run1")
