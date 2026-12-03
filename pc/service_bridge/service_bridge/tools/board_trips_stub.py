@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from datetime import datetime, timezone
 
 import rclpy
@@ -50,6 +51,8 @@ def load_trips(path: str) -> list[OpenTrip]:
     return trips
 
 
+MODE_REPLY_WAIT_SEC = 5.0   # 이 시간 동안 답이 없으면 다시 보낸다
+
 _KNOWN = frozenset({"RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE", "TRANSPORTING",
                     "SHIPPED", "PARTIAL", "HELD", "CANCELLED"})
 
@@ -73,6 +76,8 @@ class BoardTripsStub(Node):
         self._run_mode = run_mode
         self._mode_done: str | None = None   # accepted=True를 받은 마지막 boot_id
         self._mode_busy = False              # 보내는 중이면 다음 상태 메시지는 기다림
+        self._mode_future = None
+        self._mode_sent_at = 0.0
         self._epoch = 0
         self._boots: dict[str, int] = {}   # boot_id -> epoch (메모리만)
         # 건별 마지막 상태(메모리만). 진짜 브리지가 거절할 전이를 WARN으로만 알린다.
@@ -98,15 +103,26 @@ class BoardTripsStub(Node):
 
     def _on_central_state(self, msg):
         boot_id = msg.boot_id
-        if not boot_id or boot_id == self._mode_done or self._mode_busy:
+        if not boot_id or boot_id == self._mode_done:
             return
+        if self._mode_busy:
+            if time.monotonic() - self._mode_sent_at <= MODE_REPLY_WAIT_SEC:
+                return
+            # 답이 없다(central이 보낸 뒤 죽은 경우): 그 요청을 버리고 다시 보낸다
+            self._mode_client.remove_pending_request(self._mode_future)
+            self._mode_busy = False
+            self.get_logger().warning(f"set_run_mode 답 없음 {MODE_REPLY_WAIT_SEC:g} s, 다시 보냄")
         if not self._mode_client.service_is_ready():
             return   # 서버가 아직 안 보임. 다음 상태 메시지에 다시
         self._mode_busy = True
-        future = self._mode_client.call_async(SetRunMode.Request(mode=self._run_mode))
+        self._mode_sent_at = time.monotonic()
+        future = self._mode_future = self._mode_client.call_async(
+            SetRunMode.Request(mode=self._run_mode))
         future.add_done_callback(lambda f, b=boot_id: self._on_mode_reply(f, b))
 
     def _on_mode_reply(self, future, boot_id):
+        if future is not self._mode_future:
+            return   # 이미 버린 요청의 늦은 답
         self._mode_busy = False
         try:
             result = future.result()

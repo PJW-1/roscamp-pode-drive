@@ -184,12 +184,7 @@ def _run_mode_env(run_mode=None, replies=None):
             pub.publish(CentralState(boot_id=boot_id, state="SYNCING"))
             ex.spin_once(timeout_sec=0.2)
 
-    def wait_until(pred, seconds):
-        end = time.monotonic() + seconds
-        while time.monotonic() < end and not pred():
-            ex.spin_once(timeout_sec=0.05)
-
-    return stub, peer, ex, requests, publish, wait_until
+    return stub, peer, ex, requests, publish
 
 
 @pytest.fixture
@@ -213,7 +208,7 @@ def run_mode_env():
 
 
 def test_stub_sends_run_mode_once_per_new_boot_id(run_mode_env):
-    stub, peer, ex, requests, publish, wait_until = run_mode_env()
+    stub, peer, ex, requests, publish = run_mode_env()
     publish("b1", 5.0)
     assert requests == ["RUN"]
     publish("b1", 2.0)
@@ -223,13 +218,13 @@ def test_stub_sends_run_mode_once_per_new_boot_id(run_mode_env):
 
 
 def test_stub_run_mode_pause_option(run_mode_env):
-    stub, peer, ex, requests, publish, wait_until = run_mode_env(run_mode="PAUSE")
+    stub, peer, ex, requests, publish = run_mode_env(run_mode="PAUSE")
     publish("b1", 3.0)
     assert requests == ["PAUSE"]
 
 
 def test_stub_retries_after_rejection(run_mode_env):
-    stub, peer, ex, requests, publish, wait_until = run_mode_env(replies=[False, True])
+    stub, peer, ex, requests, publish = run_mode_env(replies=[False, True])
     publish("b1", 4.0)
     assert requests == ["RUN", "RUN"]
     publish("b1", 2.0)
@@ -237,6 +232,7 @@ def test_stub_retries_after_rejection(run_mode_env):
 
 
 def test_stub_cli_rejects_stop():
+    # choices가 넓어져 STOP이 통과하는 일을 막는 시험 (STOP을 보내는 길은 만들지 않는다)
     from service_bridge.tools.board_trips_stub import main
     with pytest.raises(SystemExit) as e:
         main(["board_trips_stub", "--run-mode", "STOP"])
@@ -265,4 +261,52 @@ def test_stub_with_real_central_runs_with_run_board():
         ex.shutdown(timeout_sec=2.0)
         stub.destroy_node()
         node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_stub_resends_after_no_reply():
+    """첫 요청에 답이 없으면(central이 받고 죽음) 5 s 뒤 다시 보낸다."""
+    from fleet_core.common.contract import to_ros_qos
+    from fleet_interfaces.msg import CentralState
+    from fleet_interfaces.srv import SetRunMode
+    from rclpy.callback_groups import ReentrantCallbackGroup
+    from rclpy.executors import MultiThreadedExecutor
+    from service_bridge.tools.board_trips_stub import BoardTripsStub
+    from service_bridge.tools.common import load_default_contract
+
+    rclpy.init(domain_id=DOMAIN)
+    contract = load_default_contract()
+    stub = BoardTripsStub([])
+    peer = rclpy.create_node("no_reply_peer")
+    requests = []
+
+    def on_set(request, response):
+        requests.append(request.mode)
+        if len(requests) == 1:
+            time.sleep(8.0)   # 첫 요청은 늦게 답한다(그 사이 stub은 버림)
+        response.accepted = True
+        return response
+
+    peer.create_service(SetRunMode, contract.name("set_run_mode"), on_set,
+                        callback_group=ReentrantCallbackGroup())
+    pub = peer.create_publisher(CentralState, contract.name("central_state"),
+                                to_ros_qos(contract.qos("central_state")))
+    peer_ex = MultiThreadedExecutor(num_threads=3)
+    peer_ex.add_node(peer)
+    stub_ex = SingleThreadedExecutor()
+    stub_ex.add_node(stub)
+    t = threading.Thread(target=peer_ex.spin, daemon=True)
+    t.start()
+    try:
+        end = time.monotonic() + 12.0
+        while time.monotonic() < end and len(requests) < 2:
+            pub.publish(CentralState(boot_id="b1", state="SYNCING"))
+            stub_ex.spin_once(timeout_sec=0.2)
+        assert requests == ["RUN", "RUN"]
+    finally:
+        peer_ex.shutdown(timeout_sec=10)
+        t.join(timeout=12)
+        stub_ex.shutdown(timeout_sec=2.0)
+        stub.destroy_node()
+        peer.destroy_node()
         rclpy.shutdown()
