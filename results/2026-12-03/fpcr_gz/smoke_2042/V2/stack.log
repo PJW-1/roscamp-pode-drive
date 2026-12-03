@@ -1,0 +1,579 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-20-39-49-115869-ane-GP75-Leopard-10SEK-1799136
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz_server-1]: process started with pid [1799206]
+[INFO] [parameter_bridge-2]: process started with pid [1799207]
+[INFO] [robot_state_publisher-3]: process started with pid [1799208]
+[INFO] [create-4]: process started with pid [1799209]
+[INFO] [component_container_isolated-5]: process started with pid [1799210]
+[INFO] [scan_filter-6]: process started with pid [1799211]
+[INFO] [pode_fsm_node-7]: process started with pid [1799212]
+[INFO] [sim_stand_in-8]: process started with pid [1799213]
+[INFO] [wait_ready-9]: process started with pid [1799214]
+[robot_state_publisher-3] [INFO] [1796297990.221084858] [pode3.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796297990.231079117] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[parameter_bridge-2] [INFO] [1796297990.255451759] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297990.256308469] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297990.266520697] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297990.268731457] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297990.270831195] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297990.271958369] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297990.273180347] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[component_container_isolated-5] [INFO] [1796297990.384162517] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libmap_server_core.so
+[component_container_isolated-5] [INFO] [1796297990.402900300] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-5] [INFO] [1796297990.402949944] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapSaver>
+[component_container_isolated-5] [INFO] [1796297990.402958434] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297990.402964013] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.411493862] [pode3.map_server]: 
+[component_container_isolated-5] 	map_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.411539211] [pode3.map_server]: Creating
+[component_container_isolated-5] [INFO] [1796297990.413952888] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-5] [INFO] [1796297990.413977682] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapSaver>
+[component_container_isolated-5] [INFO] [1796297990.413982616] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297990.413985755] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297990.420784029] [pode3.map_server_fine]: 
+[component_container_isolated-5] 	map_server_fine lifecycle node launched. 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.420814781] [pode3.map_server_fine]: Creating
+[component_container_isolated-5] [INFO] [1796297990.423929324] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libamcl_core.so
+[component_container_isolated-5] [INFO] [1796297990.427180610] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_amcl::AmclNode>
+[component_container_isolated-5] [INFO] [1796297990.427214946] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_amcl::AmclNode>
+[component_container_isolated-5] [INFO] [1796297990.434736913] [pode3.amcl]: 
+[component_container_isolated-5] 	amcl lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.435620698] [pode3.amcl]: Creating
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.444672399] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libcontroller_server_core.so
+[component_container_isolated-5] [INFO] [1796297990.447047793] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_controller::ControllerServer>
+[component_container_isolated-5] [INFO] [1796297990.447074176] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_controller::ControllerServer>
+[component_container_isolated-5] [INFO] [1796297990.453932121] [pode3.controller_server]: 
+[component_container_isolated-5] 	controller_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.461341575] [pode3.controller_server]: Creating controller server
+[component_container_isolated-5] [INFO] [1796297990.469811645] [pode3.local_costmap.local_costmap]: 
+[component_container_isolated-5] 	local_costmap lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.470471152] [pode3.local_costmap.local_costmap]: Creating Costmap
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.473787059] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libplanner_server_core.so
+[component_container_isolated-5] [INFO] [1796297990.475065977] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_planner::PlannerServer>
+[component_container_isolated-5] [INFO] [1796297990.475102318] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_planner::PlannerServer>
+[component_container_isolated-5] [INFO] [1796297990.485310898] [pode3.planner_server]: 
+[component_container_isolated-5] 	planner_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.487941668] [pode3.planner_server]: Creating
+[component_container_isolated-5] [INFO] [1796297990.497507416] [pode3.global_costmap.global_costmap]: 
+[component_container_isolated-5] 	global_costmap lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.498398384] [pode3.global_costmap.global_costmap]: Creating Costmap
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.501979141] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libbehavior_server_core.so
+[component_container_isolated-5] [INFO] [1796297990.503571426] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<behavior_server::BehaviorServer>
+[component_container_isolated-5] [INFO] [1796297990.503595581] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<behavior_server::BehaviorServer>
+[component_container_isolated-5] [INFO] [1796297990.512490726] [pode3.behavior_server]: 
+[component_container_isolated-5] 	behavior_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.519161930] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libbt_navigator_core.so
+[component_container_isolated-5] [INFO] [1796297990.522449056] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_bt_navigator::BtNavigator>
+[component_container_isolated-5] [INFO] [1796297990.522482558] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_bt_navigator::BtNavigator>
+[component_container_isolated-5] [INFO] [1796297990.532869017] [pode3.bt_navigator]: 
+[component_container_isolated-5] 	bt_navigator lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.536529774] [pode3.bt_navigator]: Creating
+[component_container_isolated-5] [INFO] [1796297990.540460195] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libnav2_lifecycle_manager_core.so
+[component_container_isolated-5] [INFO] [1796297990.541790479] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-5] [INFO] [1796297990.541829044] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-5] [INFO] [1796297990.554866030] [pode3.lifecycle_manager_localization]: Creating
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.561531934] [pode3.lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.563969449] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-5] [INFO] [1796297990.563998447] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-5] [INFO] [1796297990.569047177] [pode3.lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.569086399] [pode3.lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.569290635] [pode3.map_server]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.569344325] [map_io]: Loading yaml file: /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a.yaml
+[component_container_isolated-5] [INFO] [1796297990.569629826] [map_io]: resolution: 0.025
+[component_container_isolated-5] [INFO] [1796297990.569642101] [map_io]: origin[0]: -0.15
+[component_container_isolated-5] [INFO] [1796297990.569646856] [map_io]: origin[1]: -0.15
+[component_container_isolated-5] [INFO] [1796297990.569650220] [map_io]: origin[2]: 0
+[component_container_isolated-5] [INFO] [1796297990.569653727] [map_io]: free_thresh: 0.25
+[component_container_isolated-5] [INFO] [1796297990.569656944] [map_io]: occupied_thresh: 0.65
+[component_container_isolated-5] [INFO] [1796297990.569662093] [map_io]: mode: trinary
+[component_container_isolated-5] [INFO] [1796297990.569666123] [map_io]: negate: 0
+[component_container_isolated-5] [INFO] [1796297990.569829087] [map_io]: Loading image_file: /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a.pgm
+[component_container_isolated-5] [INFO] [1796297990.570179878] [map_io]: Read map /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a.pgm: 92 X 52 map @ 0.025 m/cell
+[component_container_isolated-5] [INFO] [1796297990.576374155] [pode3.lifecycle_manager_localization]: [34m[1mConfiguring map_server_fine[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.576568429] [pode3.map_server_fine]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.576615915] [map_io]: Loading yaml file: /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_fine.yaml
+[component_container_isolated-5] [INFO] [1796297990.576796025] [map_io]: resolution: 0.01
+[component_container_isolated-5] [INFO] [1796297990.576808946] [map_io]: origin[0]: -0.15
+[component_container_isolated-5] [INFO] [1796297990.576813744] [map_io]: origin[1]: -0.15
+[component_container_isolated-5] [INFO] [1796297990.576817564] [map_io]: origin[2]: 0
+[component_container_isolated-5] [INFO] [1796297990.576821568] [map_io]: free_thresh: 0.25
+[component_container_isolated-5] [INFO] [1796297990.576825303] [map_io]: occupied_thresh: 0.65
+[component_container_isolated-5] [INFO] [1796297990.576828655] [map_io]: mode: trinary
+[component_container_isolated-5] [INFO] [1796297990.576832371] [map_io]: negate: 0
+[component_container_isolated-5] [INFO] [1796297990.576843324] [map_io]: Loading image_file: /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_fine.pgm
+[component_container_isolated-5] [INFO] [1796297990.577980413] [map_io]: Read map /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_fine.pgm: 228 X 128 map @ 0.01 m/cell
+[component_container_isolated-5] [INFO] [1796297990.582621364] [pode3.lifecycle_manager_localization]: [34m[1mConfiguring amcl[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.583590625] [pode3.amcl]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.583693626] [pode3.amcl]: initTransforms
+[component_container_isolated-5] [INFO] [1796297990.587714239] [pode3.lifecycle_manager_navigation]: Creating
+[component_container_isolated-5] [INFO] [1796297990.593894129] [pode3.lifecycle_manager_navigation]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.596428049] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-5] [INFO] [1796297990.596459603] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapSaver>
+[component_container_isolated-5] [INFO] [1796297990.596466883] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297990.596472511] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297990.601031026] [pode3.amcl]: initPubSub
+[component_container_isolated-5] [INFO] [1796297990.616505050] [pode3.amcl]: Subscribed to map topic.
+[component_container_isolated-5] [INFO] [1796297990.623373951] [pode3.lifecycle_manager_navigation]: [34m[1mStarting managed nodes bringup...[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.623403374] [pode3.lifecycle_manager_navigation]: [34m[1mConfiguring controller_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.623508276] [pode3.controller_server]: Configuring controller interface
+[component_container_isolated-5] [INFO] [1796297990.623530025] [pode3.controller_server]: getting progress checker plugins..
+[component_container_isolated-5] [INFO] [1796297990.623993931] [pode3.controller_server]: getting goal checker plugins..
+[component_container_isolated-5] [INFO] [1796297990.624016248] [pode3.controller_server]: Controller frequency set to 20.0000Hz
+[component_container_isolated-5] [INFO] [1796297990.624055393] [pode3.local_costmap.local_costmap]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.625505721] [pode3.lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.625792825] [pode3.map_server]: Activating
+[component_container_isolated-5] [INFO] [1796297990.625869110] [pode3.map_server]: Creating bond (map_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297990.639415466] [pode3.local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[component_container_isolated-5] [INFO] [1796297990.642465416] [pode3.local_costmap.local_costmap]: Subscribed to Topics: scan
+[component_container_isolated-5] [INFO] [1796297990.644576936] [pode3.keepout_mask_server]: 
+[component_container_isolated-5] 	keepout_mask_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297990.644607538] [pode3.keepout_mask_server]: Creating
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.645945093] [pode3.local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[component_container_isolated-5] [INFO] [1796297990.645966591] [pode3.local_costmap.local_costmap]: Using plugin "peer_layer"
+[component_container_isolated-5] [INFO] [1796297990.646731863] [pode3.local_costmap.local_costmap]: Subscribed to Topics: peers sweep
+[component_container_isolated-5] [INFO] [1796297990.647451960] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-5] [INFO] [1796297990.647473667] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-5] [INFO] [1796297990.658901386] [pode3.local_costmap.local_costmap]: Initialized plugin "peer_layer"
+[component_container_isolated-5] [INFO] [1796297990.658960849] [pode3.local_costmap.local_costmap]: Using plugin "inflation_layer"
+[component_container_isolated-5] [INFO] [1796297990.659726289] [pode3.local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[component_container_isolated-5] [INFO] [1796297990.671509621] [pode3.costmap_filter_info_server]: 
+[component_container_isolated-5] 	costmap_filter_info_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.674706033] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-5] [INFO] [1796297990.674736166] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-5] [INFO] [1796297990.697442202] [pode3.lifecycle_manager_keepout]: Creating
+[component_container_isolated-5] [INFO] [1796297990.700160288] [pode3.controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[component_container_isolated-5] [INFO] [1796297990.700552297] [pode3.controller_server]: Controller Server has progress_checker  progress checkers available.
+[component_container_isolated-5] [INFO] [1796297990.701341467] [pode3.controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[component_container_isolated-5] [INFO] [1796297990.701788158] [pode3.lifecycle_manager_keepout]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[component_container_isolated-5] [INFO] [1796297990.704002600] [pode3.controller_server]: Created goal checker : retreat_goal_checker of type nav2_controller::SimpleGoalChecker
+[component_container_isolated-5] [INFO] [1796297990.704534028] [pode3.controller_server]: Created goal checker : free_heading_goal_checker of type nav2_controller::SimpleGoalChecker
+[component_container_isolated-5] [INFO] [1796297990.704952269] [pode3.controller_server]: Controller Server has general_goal_checker retreat_goal_checker free_heading_goal_checker  goal checkers available.
+[component_container_isolated-5] [INFO] [1796297990.706817942] [pode3.controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297990.710052258] [pode3.lifecycle_manager_keepout]: [34m[1mStarting managed nodes bringup...[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.710086324] [pode3.lifecycle_manager_keepout]: [34m[1mConfiguring keepout_mask_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.710216738] [pode3.keepout_mask_server]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.710248015] [map_io]: Loading yaml file: /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_keepout.yaml
+[component_container_isolated-5] [INFO] [1796297990.710404225] [map_io]: resolution: 0.01
+[component_container_isolated-5] [INFO] [1796297990.710414254] [map_io]: origin[0]: -0.15
+[component_container_isolated-5] [INFO] [1796297990.710418377] [map_io]: origin[1]: -0.15
+[component_container_isolated-5] [INFO] [1796297990.710421510] [map_io]: origin[2]: 0
+[component_container_isolated-5] [INFO] [1796297990.710424706] [map_io]: free_thresh: 0.25
+[component_container_isolated-5] [INFO] [1796297990.710427759] [map_io]: occupied_thresh: 0.65
+[component_container_isolated-5] [INFO] [1796297990.710430861] [map_io]: mode: trinary
+[component_container_isolated-5] [INFO] [1796297990.710434070] [map_io]: negate: 0
+[component_container_isolated-5] [INFO] [1796297990.710444010] [map_io]: Loading image_file: /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_keepout.pgm
+[component_container_isolated-5] [INFO] [1796297990.711335067] [map_io]: Read map /home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_keepout.pgm: 228 X 128 map @ 0.01 m/cell
+[component_container_isolated-5] [INFO] [1796297990.718252038] [pode3.lifecycle_manager_keepout]: [34m[1mConfiguring costmap_filter_info_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.718378758] [pode3.costmap_filter_info_server]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.720875347] [pode3.lifecycle_manager_keepout]: [34m[1mActivating keepout_mask_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.721055617] [pode3.keepout_mask_server]: Activating
+[component_container_isolated-5] [INFO] [1796297990.721093846] [pode3.keepout_mask_server]: Creating bond (keepout_mask_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297990.722833608] [pode3.controller_server]: Created controller : FollowPathThrough of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297990.732874104] [pode3.lifecycle_manager_localization]: Server map_server connected with bond.
+[component_container_isolated-5] [INFO] [1796297990.732919782] [pode3.lifecycle_manager_localization]: [34m[1mActivating map_server_fine[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.733113591] [pode3.map_server_fine]: Activating
+[component_container_isolated-5] [INFO] [1796297990.733377868] [pode3.amcl]: Received a 228 X 128 map @ 0.010 m/pix
+[component_container_isolated-5] [INFO] [1796297990.733744015] [pode3.map_server_fine]: Creating bond (map_server_fine) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297990.737827902] [pode3.controller_server]: Created controller : FollowPathReverse of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297990.745880356] [pode3.controller_server]: Created controller : FollowPathGoal of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297990.758197604] [pode3.controller_server]: Created controller : FollowPathMPPI of type nav2_rotation_shim_controller::RotationShimController
+[component_container_isolated-5] [INFO] [1796297990.762333009] [pode3.controller_server]: Created internal controller for rotation shimming: FollowPathMPPI of type nav2_mppi_controller::MPPIController
+[component_container_isolated-5] [INFO] [1796297990.765544115] [pode3.controller_server]: Controller period is equal to model dt. Control sequence shifting is ON
+[component_container_isolated-5] [INFO] [1796297990.769047349] [pode3.controller_server]: ConstraintCritic instantiated with 1 power and 4.000000 weight.
+[component_container_isolated-5] [INFO] [1796297990.769083348] [pode3.controller_server]: Critic loaded : mppi::critics::ConstraintCritic
+[component_container_isolated-5] [INFO] [1796297990.770461692] [pode3.controller_server]: InflationCostCritic instantiated with 1 power and 300.000000 / 0.003937 weights. Critic will collision check based on footprint cost.
+[component_container_isolated-5] [INFO] [1796297990.770493741] [pode3.controller_server]: Critic loaded : mppi::critics::CostCritic
+[component_container_isolated-5] [INFO] [1796297990.771052526] [pode3.controller_server]: GoalCritic instantiated with 1 power and 5.000000 weight.
+[component_container_isolated-5] [INFO] [1796297990.771069401] [pode3.controller_server]: Critic loaded : mppi::critics::GoalCritic
+[component_container_isolated-5] [INFO] [1796297990.771799050] [pode3.controller_server]: GoalAngleCritic instantiated with 1 power, 3.000000 weight, 0.250000 angular threshold and symmetric_yaw_tolerance disabled
+[component_container_isolated-5] [INFO] [1796297990.771820199] [pode3.controller_server]: Critic loaded : mppi::critics::GoalAngleCritic
+[component_container_isolated-5] [INFO] [1796297990.773135574] [pode3.controller_server]: ReferenceTrajectoryCritic instantiated with 1 power and 14.000000 weight
+[component_container_isolated-5] [INFO] [1796297990.773162983] [pode3.controller_server]: Critic loaded : mppi::critics::PathAlignCritic
+[component_container_isolated-5] [INFO] [1796297990.773846485] [pode3.controller_server]: Critic loaded : mppi::critics::PathFollowCritic
+[component_container_isolated-5] [INFO] [1796297990.774974388] [pode3.controller_server]: PathAngleCritic instantiated with 1 power and 2.000000 weight. Mode set to: Forward Preference
+[component_container_isolated-5] [INFO] [1796297990.775003467] [pode3.controller_server]: Critic loaded : mppi::critics::PathAngleCritic
+[component_container_isolated-5] [INFO] [1796297990.775626695] [pode3.controller_server]: PreferForwardCritic instantiated with 1 power and 5.000000 weight.
+[component_container_isolated-5] [INFO] [1796297990.775648750] [pode3.controller_server]: Critic loaded : mppi::critics::PreferForwardCritic
+[component_container_isolated-5] [INFO] [1796297990.781663995] [pode3.controller_server]: Optimizer reset
+[component_container_isolated-5] [INFO] [1796297990.787033996] [MPPIController]: Configured MPPI Controller: FollowPathMPPI
+[component_container_isolated-5] [INFO] [1796297990.787060822] [pode3.controller_server]: Controller Server has FollowPath FollowPathThrough FollowPathReverse FollowPathGoal FollowPathMPPI  controllers available.
+[component_container_isolated-5] [INFO] [1796297990.799976144] [pode3.lifecycle_manager_navigation]: [34m[1mConfiguring planner_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.800105936] [pode3.planner_server]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.800131803] [pode3.global_costmap.global_costmap]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.811400057] [pode3.global_costmap.global_costmap]: Using plugin "static_layer"
+[component_container_isolated-5] [INFO] [1796297990.813960509] [pode3.global_costmap.global_costmap]: Subscribing to the map topic (/pode3/map) with transient local durability
+[component_container_isolated-5] [INFO] [1796297990.818969364] [pode3.global_costmap.global_costmap]: Initialized plugin "static_layer"
+[component_container_isolated-5] [INFO] [1796297990.818998751] [pode3.global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[component_container_isolated-5] [INFO] [1796297990.820269322] [pode3.global_costmap.global_costmap]: Subscribed to Topics: scan
+[component_container_isolated-5] [INFO] [1796297990.827764322] [pode3.global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[component_container_isolated-5] [INFO] [1796297990.827797246] [pode3.global_costmap.global_costmap]: Using plugin "peer_layer"
+[component_container_isolated-5] [INFO] [1796297990.830222499] [pode3.global_costmap.global_costmap]: Subscribed to Topics: peers sweep lane
+[component_container_isolated-5] [INFO] [1796297990.832045216] [pode3.lifecycle_manager_keepout]: Server keepout_mask_server connected with bond.
+[component_container_isolated-5] [INFO] [1796297990.832073775] [pode3.lifecycle_manager_keepout]: [34m[1mActivating costmap_filter_info_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.832243705] [pode3.costmap_filter_info_server]: Activating
+[component_container_isolated-5] [INFO] [1796297990.832300900] [pode3.costmap_filter_info_server]: Creating bond (costmap_filter_info_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297990.840605608] [pode3.lifecycle_manager_localization]: Server map_server_fine connected with bond.
+[component_container_isolated-5] [INFO] [1796297990.840630841] [pode3.lifecycle_manager_localization]: [34m[1mActivating amcl[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.840784975] [pode3.amcl]: Activating
+[component_container_isolated-5] [INFO] [1796297990.840824969] [pode3.amcl]: initialPoseReceived
+[component_container_isolated-5] [INFO] [1796297990.840910519] [pode3.amcl]: Setting pose (0.000000): 0.380 0.240 1.571
+[component_container_isolated-5] [INFO] [1796297990.841489617] [pode3.amcl]: Creating bond (amcl) to lifecycle manager.
+[scan_filter-6] [INFO] [1796297990.855493936] [pode3.scan_filter]: wall_band_m 0.05, strips [(-0.05, 0.765, 0.5, 1.03), (0.5, 0.794, 1.574, 1.03), (1.574, 0.77, 2.03, 1.03), (1.78, 0.395, 2.03, 0.63), (0.604, 0.704, 0.704, 0.844), (1.524, 0.704, 1.624, 0.844), (0.654, 0.314, 0.754, 0.454), (0.964, 0.314, 1.064, 0.454), (1.214, 0.314, 1.314, 0.454), (1.524, 0.314, 1.624, 0.454), (0.19, -0.05, 0.31, 0.05), (0.19, 0.05, 0.31, 0.15), (0.45, -0.05, 0.57, 0.05), (0.45, 0.05, 0.57, 0.15)]
+[component_container_isolated-5] [INFO] [1796297990.860762788] [pode3.global_costmap.global_costmap]: Initialized plugin "peer_layer"
+[component_container_isolated-5] [INFO] [1796297990.860792531] [pode3.global_costmap.global_costmap]: Using plugin "inflation_layer"
+[component_container_isolated-5] [INFO] [1796297990.861918755] [pode3.global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[component_container_isolated-5] [INFO] [1796297990.861937830] [pode3.global_costmap.global_costmap]: Using costmap filter "keepout_filter"
+[component_container_isolated-5] [INFO] [1796297990.865864536] [pode3.global_costmap.global_costmap]: Initialized costmap filter "keepout_filter"
+[component_container_isolated-5] [INFO] [1796297990.887795696] [pode3.planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner::NavfnPlanner
+[component_container_isolated-5] [INFO] [1796297990.887830381] [pode3.planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[component_container_isolated-5] [INFO] [1796297990.888588097] [pode3.planner_server]: Planner Server has GridBased  planners available.
+[component_container_isolated-5] [INFO] [1796297990.888640120] [pode3.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 92 X 52 at 0.025000 m/pix
+[component_container_isolated-5] [INFO] [1796297990.918951680] [pode3.lifecycle_manager_navigation]: [34m[1mConfiguring behavior_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.919065515] [pode3.behavior_server]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.923220349] [pode3.behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[component_container_isolated-5] [INFO] [1796297990.925065986] [pode3.behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[component_container_isolated-5] [INFO] [1796297990.928184135] [pode3.behavior_server]: Configuring backup
+[create-4] [INFO] [1796297990.932929348] [pode3.ros_gz_sim]: Entity creation successful.
+[component_container_isolated-5] [INFO] [1796297990.935315454] [pode3.behavior_server]: Configuring wait
+[component_container_isolated-5] [INFO] [1796297990.945288609] [pode3.lifecycle_manager_navigation]: [34m[1mConfiguring bt_navigator[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.945390021] [pode3.bt_navigator]: Configuring
+[component_container_isolated-5] [INFO] [1796297990.947985791] [pode3.lifecycle_manager_keepout]: Server costmap_filter_info_server connected with bond.
+[component_container_isolated-5] [INFO] [1796297990.948022141] [pode3.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.948034189] [pode3.lifecycle_manager_keepout]: [34m[1mCreating bond timer...[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.948869860] [pode3.bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[component_container_isolated-5] [INFO] [1796297990.952162096] [pode3.lifecycle_manager_localization]: Server amcl connected with bond.
+[component_container_isolated-5] [INFO] [1796297990.952186630] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[component_container_isolated-5] [INFO] [1796297990.952191469] [pode3.lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[component_container_isolated-5] [INFO] [1796297991.027955137] [pode3.lifecycle_manager_navigation]: [34m[1mActivating controller_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297991.028073273] [pode3.controller_server]: Activating
+[component_container_isolated-5] [INFO] [1796297991.028096261] [pode3.local_costmap.local_costmap]: Activating
+[component_container_isolated-5] [INFO] [1796297991.028102697] [pode3.local_costmap.local_costmap]: Checking transform
+[component_container_isolated-5] [INFO] [1796297991.028143031] [pode3.local_costmap.local_costmap]: Timed out waiting for transform from base_footprint to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[sim_stand_in-8] [INFO] [1796297991.047652139] [sim_stand_in]: sim stand-in: truth (dock left to pode_fsm) for ['pode3']
+[INFO] [create-4]: process has finished cleanly [pid 1799209]
+[sim_stand_in-8] [INFO] [1796297991.294285051] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[sim_stand_in-8] [INFO] [1796297991.310178699] [pode3.peer_obstacles]: pode3: bodies of [], radius 0.075 m, standing as disc, lane 0.0 m of []
+[pode_fsm_node-7] [INFO] [1796297991.326856673] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[component_container_isolated-5] [INFO] [1796297991.528192684] [pode3.local_costmap.local_costmap]: Timed out waiting for transform from base_footprint to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[component_container_isolated-5] [INFO] [1796297992.028191923] [pode3.local_costmap.local_costmap]: Timed out waiting for transform from base_footprint to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[component_container_isolated-5] [INFO] [1796297992.528192663] [pode3.local_costmap.local_costmap]: Timed out waiting for transform from base_footprint to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[gz_server-1] libEGL warning: pci id for fd 63: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 64: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 65: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 63: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 64: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 65: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 63: 10de:1f15, driver (null)
+[gz_server-1] 
+[component_container_isolated-5] [INFO] [1796297993.028192274] [pode3.local_costmap.local_costmap]: Timed out waiting for transform from base_footprint to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[component_container_isolated-5] [INFO] [1796297993.405529758] [pode3.amcl]: createLaserObject
+[component_container_isolated-5] [INFO] [1796297993.528289753] [pode3.local_costmap.local_costmap]: start
+[component_container_isolated-5] [INFO] [1796297993.730722881] [pode3.controller_server]: Activating controller: FollowPathMPPI of type nav2_rotation_shim_controller::RotationShimController
+[component_container_isolated-5] [WARN] [1796297993.730773105] [pode3.controller_server]: Parameter controller_server.verbose not found
+[component_container_isolated-5] [INFO] [1796297993.733634686] [pode3.controller_server]: Optimizer reset
+[component_container_isolated-5] [INFO] [1796297993.734004338] [MPPIController]: Activated MPPI Controller: FollowPathMPPI
+[component_container_isolated-5] [INFO] [1796297993.734034267] [pode3.controller_server]: Activating controller: FollowPathGoal of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297993.734046120] [pode3.controller_server]: Activating controller: FollowPathReverse of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297993.734050104] [pode3.controller_server]: Activating controller: FollowPathThrough of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297993.734053515] [pode3.controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796297993.734068860] [pode3.controller_server]: Creating bond (controller_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297993.839071750] [pode3.lifecycle_manager_navigation]: Server controller_server connected with bond.
+[component_container_isolated-5] [INFO] [1796297993.839102928] [pode3.lifecycle_manager_navigation]: [34m[1mActivating planner_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297993.839342562] [pode3.planner_server]: Activating
+[component_container_isolated-5] [INFO] [1796297993.839377466] [pode3.global_costmap.global_costmap]: Activating
+[component_container_isolated-5] [INFO] [1796297993.839384885] [pode3.global_costmap.global_costmap]: Checking transform
+[component_container_isolated-5] [INFO] [1796297993.839412401] [pode3.global_costmap.global_costmap]: Timed out waiting for transform from base_footprint to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 0.540000 but the earliest data is at time 1.100000, when looking up transform from frame [base_footprint] to frame [map]
+[scan_filter-6] [INFO] [1796297994.230741825] [pode3.scan_filter]: map 228x128 at 0.009999999776482582 m
+[component_container_isolated-5] [INFO] [1796297994.339463173] [pode3.global_costmap.global_costmap]: Timed out waiting for transform from base_footprint to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 1.040000 but the earliest data is at time 1.100000, when looking up transform from frame [base_footprint] to frame [map]
+[scan_filter-6] [WARN] [1796297994.368398810] [pode3.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 1.060000 but the earliest data is at time 1.500000, when looking up transform from frame [rplidar_link] to frame [map]
+[pode_fsm_node-7] [INFO] [1796297994.687001923] [pode3.pode_fsm]: goal ended: NAV_UNAVAILABLE
+[component_container_isolated-5] [INFO] [1796297994.839520510] [pode3.global_costmap.global_costmap]: start
+[component_container_isolated-5] [INFO] [1796297994.842564135] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/costmap_filter_info" topic for filter info...
+[component_container_isolated-5] [INFO] [1796297994.913203880] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode3/costmap_filter_info topic.
+[component_container_isolated-5] [INFO] [1796297994.913263626] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/keepout_filter_mask" topic for filter mask...
+[component_container_isolated-5] [INFO] [1796297994.984010991] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter mask from /pode3/keepout_filter_mask topic.
+[pode_fsm_node-7] [INFO] [1796297995.692124336] [pode3.pode_fsm]: goal ended: NAV_UNAVAILABLE
+[component_container_isolated-5] [INFO] [1796297995.843712140] [pode3.planner_server]: Activating plugin GridBased of type NavfnPlanner
+[component_container_isolated-5] [INFO] [1796297995.845164640] [pode3.planner_server]: Creating bond (planner_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297995.950262040] [pode3.lifecycle_manager_navigation]: Server planner_server connected with bond.
+[component_container_isolated-5] [INFO] [1796297995.950292944] [pode3.lifecycle_manager_navigation]: [34m[1mActivating behavior_server[0m[0m
+[component_container_isolated-5] [INFO] [1796297995.950552992] [pode3.behavior_server]: Activating
+[component_container_isolated-5] [INFO] [1796297995.950568771] [pode3.behavior_server]: Activating backup
+[component_container_isolated-5] [INFO] [1796297995.950592504] [pode3.behavior_server]: Activating wait
+[component_container_isolated-5] [INFO] [1796297995.950610253] [pode3.behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297996.055768175] [pode3.lifecycle_manager_navigation]: Server behavior_server connected with bond.
+[component_container_isolated-5] [INFO] [1796297996.055797146] [pode3.lifecycle_manager_navigation]: [34m[1mActivating bt_navigator[0m[0m
+[component_container_isolated-5] [INFO] [1796297996.056088578] [pode3.bt_navigator]: Activating
+[component_container_isolated-5] [INFO] [1796297996.087605798] [pode3.bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297996.193343068] [pode3.lifecycle_manager_navigation]: Server bt_navigator connected with bond.
+[component_container_isolated-5] [INFO] [1796297996.193374425] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+[component_container_isolated-5] [INFO] [1796297996.193381441] [pode3.lifecycle_manager_navigation]: [34m[1mCreating bond timer...[0m[0m
+[pode_fsm_node-7] [INFO] [1796297996.195244673] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[component_container_isolated-5] [INFO] [1796297996.697594271] [pode3.controller_server]: Received a goal, begin computing control effort.
+[parameter_bridge-2] [INFO] [1796297996.698087864] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[component_container_isolated-5] [INFO] [1796297997.247728900] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796297997.747728200] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796297998.247728011] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796297998.747726929] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796297999.297730391] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796297999.797731800] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298000.297731749] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298000.847731580] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298001.347727363] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298001.847727480] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298002.197826195] [pode3.controller_server]: Reached the goal!
+[component_container_isolated-5] [INFO] [1796298002.201176685] [pode3.controller_server]: Optimizer reset
+[component_container_isolated-5] [INFO] [1796298002.506561010] [pode3.controller_server]: Received a goal, begin computing control effort.
+[pode_fsm_node-7] [INFO] [1796298004.475419232] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-5] [INFO] [1796298004.506673741] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298006.556676182] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298007.106675345] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298007.656672879] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298008.156672726] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298008.706676798] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298009.206673528] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298009.756673892] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298010.256678761] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298010.806675572] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298010.856707841] [pode3.controller_server]: Reached the goal!
+[component_container_isolated-5] [INFO] [1796298010.859148712] [pode3.controller_server]: Optimizer reset
+[component_container_isolated-5] [INFO] [1796298011.168523460] [pode3.controller_server]: Received a goal, begin computing control effort.
+[pode_fsm_node-7] [INFO] [1796298012.506726295] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-5] [INFO] [1796298012.518634712] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298015.168631965] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298015.668632367] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298016.218637862] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298016.768644699] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298017.318638223] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298017.868639063] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298018.418639582] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298018.918639996] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298019.318666028] [pode3.controller_server]: Reached the goal!
+[component_container_isolated-5] [INFO] [1796298019.320781404] [pode3.controller_server]: Optimizer reset
+[component_container_isolated-5] [INFO] [1796298019.628369024] [pode3.controller_server]: Received a goal, begin computing control effort.
+[pode_fsm_node-7] [INFO] [1796298020.948099714] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-5] [INFO] [1796298020.978478994] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298023.678473404] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298024.178472495] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298024.678477936] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298025.228476579] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298025.778472654] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298026.328445341] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298026.828482098] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298027.378477268] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298027.878476424] [pode3.controller_server]: Passing new path to controller.
+[component_container_isolated-5] [INFO] [1796298027.878626322] [pode3.controller_server]: Reached the goal!
+[component_container_isolated-5] [INFO] [1796298027.880739574] [pode3.controller_server]: Optimizer reset
+[component_container_isolated-5] [INFO] [1796298028.171548783] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [INFO] [1796298028.171619251] [pode3.map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[robot_state_publisher-3] [INFO] [1796298028.171680353] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [INFO] [1796298028.171710543] [pode3.map_server]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.171733408] [pode3.map_server]: Destroying bond (map_server) to lifecycle manager.
+[parameter_bridge-2] [INFO] [1796298028.172448914] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [INFO] [1796298028.182724494] [pode3.map_server]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.182775426] [pode3.map_server]: Destroying bond (map_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.182786438] [pode3.map_server_fine]: Running Nav2 LifecycleNode rcl preshutdown (map_server_fine)
+[component_container_isolated-5] [INFO] [1796298028.182809931] [pode3.map_server_fine]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.182816603] [pode3.map_server_fine]: Destroying bond (map_server_fine) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.194971882] [pode3.map_server_fine]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.195013581] [pode3.map_server_fine]: Destroying bond (map_server_fine) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.195023550] [pode3.amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[component_container_isolated-5] [INFO] [1796298028.195048027] [pode3.amcl]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.195080065] [pode3.amcl]: Destroying bond (amcl) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.205373915] [pode3.amcl]: Cleaning up
+[wait_ready-9] Traceback (most recent call last):
+[wait_ready-9]   File "/home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/lib/fleet_gz_sim/wait_ready", line 33, in <module>
+[wait_ready-9]     sys.exit(load_entry_point('fleet-gz-sim', 'console_scripts', 'wait_ready')())
+[wait_ready-9]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[wait_ready-9]   File "/home/ane/gg_build/fpcr-1203/build/fleet_gz_sim/fleet_gz_sim/stand_in_node.py", line 256, in wait_ready
+[wait_ready-9]     rclpy.spin_once(node, timeout_sec=0.1)
+[wait_ready-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 226, in spin_once
+[wait_ready-9]     executor.spin_once(timeout_sec=timeout_sec)
+[wait_ready-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[wait_ready-9]     self._spin_once_impl(timeout_sec)
+[wait_ready-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[wait_ready-9]     handler, entity, node = self.wait_for_ready_callbacks(
+[wait_ready-9]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[wait_ready-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[wait_ready-9]     return next(self._cb_iter)
+[wait_ready-9]            ^^^^^^^^^^^^^^^^^^^
+[wait_ready-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[wait_ready-9]     raise ExternalShutdownException()
+[wait_ready-9] rclpy.executors.ExternalShutdownException
+[component_container_isolated-5] [INFO] [1796298028.243772990] [pode3.amcl]: Destroying bond (amcl) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.243806290] [pode3.controller_server]: Running Nav2 LifecycleNode rcl preshutdown (controller_server)
+[component_container_isolated-5] [INFO] [1796298028.243827804] [pode3.controller_server]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.243842494] [pode3.controller_server]: Deactivating controller: FollowPathMPPI of type nav2_rotation_shim_controller::RotationShimController
+[component_container_isolated-5] [INFO] [1796298028.243877548] [MPPIController]: Deactivated MPPI Controller: FollowPathMPPI
+[component_container_isolated-5] [INFO] [1796298028.243891829] [pode3.controller_server]: Deactivating controller: FollowPathGoal of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.243899275] [pode3.controller_server]: Deactivating controller: FollowPathReverse of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.243911614] [pode3.controller_server]: Deactivating controller: FollowPathThrough of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.243918021] [pode3.controller_server]: Deactivating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.243938416] [pode3.local_costmap.local_costmap]: Deactivating
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 1799207]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 1799208]
+[component_container_isolated-5] [INFO] [1796298028.328527077] [pode3.controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[INFO] [gz_server-1]: process has finished cleanly [pid 1799206]
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[INFO] [wait_ready-9]: sending signal 'SIGINT' to process[wait_ready-9]
+[INFO] [scan_filter-6]: process has finished cleanly [pid 1799211]
+[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 1799212]
+[INFO] [sim_stand_in-8]: process has finished cleanly [pid 1799213]
+[ERROR] [wait_ready-9]: process has died [pid 1799214, exit code 1, cmd '/home/ane/gg_build/fpcr-1203/install/fleet_gz_sim/lib/fleet_gz_sim/wait_ready --ros-args -r __node:=wait_ready --params-file /tmp/launch_params_b7rrr49s'].
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[component_container_isolated-5] [INFO] [1796298028.338821072] [pode3.controller_server]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.338841246] [pode3.controller_server]: Cleaning up controller: FollowPathMPPI of type nav2_rotation_shim_controller::RotationShimController
+[component_container_isolated-5] [INFO] [1796298028.338897652] [MPPIController]: Cleaned up MPPI Controller: FollowPathMPPI
+[component_container_isolated-5] [INFO] [1796298028.339277679] [pode3.controller_server]: Cleaning up controller: FollowPathGoal of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.339297904] [pode3.controller_server]: Cleaning up controller: FollowPathReverse of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.339304638] [pode3.controller_server]: Cleaning up controller: FollowPathThrough of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.339329709] [pode3.controller_server]: Cleaning up controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[component_container_isolated-5] [INFO] [1796298028.339555156] [pode3.local_costmap.local_costmap]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.352265667] [pode3.lifecycle_manager_localization]: [34m[1mHave not received a heartbeat from map_server.[0m[0m
+[component_container_isolated-5] [ERROR] [1796298028.352287906] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [INFO] [1796298028.352321836] [pode3.lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.352330237] [pode3.lifecycle_manager_localization]: [34m[1mResetting managed nodes...[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.352333907] [pode3.lifecycle_manager_localization]: [34m[1mDeactivating amcl[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.352478123] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.352486850] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.352493884] [pode3.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796298028.352617821] [pode3.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-5] [INFO] [1796298028.352630879] [pode3.lifecycle_manager_localization]: [34m[1mDeactivating map_server_fine[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.352692092] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.352698641] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.352701027] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796298028.352789482] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-5] [INFO] [1796298028.352799473] [pode3.lifecycle_manager_localization]: [34m[1mDeactivating map_server[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.352853137] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.352857172] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.352859053] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796298028.352965552] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [INFO] [1796298028.352978523] [pode3.lifecycle_manager_localization]: [34m[1mCleaning up amcl[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.353033658] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.353039991] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.353043429] [pode3.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [INFO] [1796298028.353190151] [pode3.lifecycle_manager_localization]: [34m[1mCleaning up map_server_fine[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.353268748] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.353275157] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.353277197] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [INFO] [1796298028.353404881] [pode3.lifecycle_manager_localization]: [34m[1mCleaning up map_server[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.353484031] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.353490563] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.353493642] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [INFO] [1796298028.353632391] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes have been reset[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.393456316] [pode3.lifecycle_manager_navigation]: [34m[1mHave not received a heartbeat from controller_server.[0m[0m
+[component_container_isolated-5] [ERROR] [1796298028.393480379] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [INFO] [1796298028.393500462] [pode3.lifecycle_manager_navigation]: [34m[1mTerminating bond timer...[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.393504906] [pode3.lifecycle_manager_navigation]: [34m[1mResetting managed nodes...[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.393508339] [pode3.lifecycle_manager_navigation]: [34m[1mDeactivating bt_navigator[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.393627382] [pode3.bt_navigator]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.393659123] [pode3.bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.403837446] [pode3.controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.403862279] [pode3.planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[component_container_isolated-5] [INFO] [1796298028.403882865] [pode3.planner_server]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.403919595] [pode3.global_costmap.global_costmap]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.505900431] [pode3.lifecycle_manager_navigation]: [34m[1mDeactivating behavior_server[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.506088925] [pode3.behavior_server]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.506115303] [pode3.behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.618281244] [pode3.lifecycle_manager_navigation]: [34m[1mDeactivating planner_server[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.618456474] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796298028.618465147] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796298028.618467708] [pode3.planner_server]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796298028.618691410] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [INFO] [1796298028.618708448] [pode3.lifecycle_manager_navigation]: [34m[1mDeactivating controller_server[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.621205133] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.621216124] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.621218507] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796298028.621366811] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-5] [INFO] [1796298028.621382202] [pode3.lifecycle_manager_navigation]: [34m[1mCleaning up bt_navigator[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.621449629] [pode3.bt_navigator]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.664242473] [pode3.bt_navigator]: Completed Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.664405841] [pode3.lifecycle_manager_navigation]: [34m[1mCleaning up behavior_server[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.664483244] [pode3.behavior_server]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.678692529] [pode3.lifecycle_manager_navigation]: [34m[1mCleaning up planner_server[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.678798018] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796298028.678806920] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796298028.678811162] [pode3.planner_server]: Unable to start transition 2 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796298028.678941884] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [INFO] [1796298028.678975538] [pode3.lifecycle_manager_navigation]: [34m[1mCleaning up controller_server[0m[0m
+[component_container_isolated-5] [WARN] [1796298028.679068738] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796298028.679075677] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796298028.679078001] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [INFO] [1796298028.679175632] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes have been reset[0m[0m
+[INFO] [launch.user]: fleet_gz_sim: 로봇이 IDLE이 되지 않아 끝낸다
+[INFO] [launch]: process[wait_ready-9] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[component_container_isolated-5] [INFO] [1796298028.839701693] [pode3.planner_server]: Deactivating plugin GridBased of type NavfnPlanner
+[component_container_isolated-5] [INFO] [1796298028.839754726] [pode3.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.849862407] [pode3.planner_server]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.865086629] [pode3.global_costmap.global_costmap]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.873438066] [pode3.planner_server]: Cleaning up plugin GridBased of type NavfnPlanner
+[component_container_isolated-5] [INFO] [1796298028.873776184] [pode3.planner_server]: Destroying plugin GridBased of type NavfnPlanner
+[component_container_isolated-5] [INFO] [1796298028.894283844] [pode3.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.894309486] [pode3.behavior_server]: Running Nav2 LifecycleNode rcl preshutdown (behavior_server)
+[component_container_isolated-5] [INFO] [1796298028.894318711] [pode3.behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.894324482] [pode3.bt_navigator]: Running Nav2 LifecycleNode rcl preshutdown (bt_navigator)
+[component_container_isolated-5] [INFO] [1796298028.894331630] [pode3.bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.894338498] [pode3.lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[component_container_isolated-5] [INFO] [1796298028.899248734] [pode3.lifecycle_manager_navigation]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_navigation)
+[component_container_isolated-5] [INFO] [1796298028.906419842] [pode3.keepout_mask_server]: Running Nav2 LifecycleNode rcl preshutdown (keepout_mask_server)
+[component_container_isolated-5] [INFO] [1796298028.906466336] [pode3.keepout_mask_server]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.906474937] [pode3.keepout_mask_server]: Destroying bond (keepout_mask_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.916648023] [pode3.keepout_mask_server]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.916674302] [pode3.keepout_mask_server]: Destroying bond (keepout_mask_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.916680059] [pode3.costmap_filter_info_server]: Running Nav2 LifecycleNode rcl preshutdown (costmap_filter_info_server)
+[component_container_isolated-5] [INFO] [1796298028.916697945] [pode3.costmap_filter_info_server]: Deactivating
+[component_container_isolated-5] [INFO] [1796298028.916705372] [pode3.costmap_filter_info_server]: Destroying bond (costmap_filter_info_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.926924329] [pode3.costmap_filter_info_server]: Cleaning up
+[component_container_isolated-5] [INFO] [1796298028.926961645] [pode3.costmap_filter_info_server]: Destroying bond (costmap_filter_info_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796298028.926972503] [pode3.lifecycle_manager_keepout]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_keepout)
+[component_container_isolated-5] [INFO] [1796298028.926985078] [pode3.lifecycle_manager_keepout]: [34m[1mTerminating bond timer...[0m[0m
+[component_container_isolated-5] [INFO] [1796298028.953667252] [pode3.lifecycle_manager_keepout]: Destroying lifecycle_manager_keepout
+[component_container_isolated-5] [INFO] [1796298028.968895344] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [INFO] [1796298028.969510622] [pode3.costmap_filter_info_server]: Destroying
+[component_container_isolated-5] [INFO] [1796298028.978657406] [pode3.keepout_mask_server]: Destroying
+[component_container_isolated-5] [INFO] [1796298028.986929049] [pode3.lifecycle_manager_navigation]: Destroying lifecycle_manager_navigation
+[component_container_isolated-5] [INFO] [1796298028.992776212] [pode3.lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[component_container_isolated-5] [INFO] [1796298028.999892559] [pode3.bt_navigator]: Destroying
+[component_container_isolated-5] [INFO] [1796298029.006350463] [pode3.behavior_server]: Destroying
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-5]: process has died [pid 1799210, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level info --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_l2u0gqt7 -r /tf:=tf -r /tf_static:=tf_static'].

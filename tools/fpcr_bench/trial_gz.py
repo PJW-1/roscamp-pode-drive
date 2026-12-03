@@ -31,7 +31,8 @@ from analyze import classify  # noqa: E402
 Y = 0.24  # 남쪽 통로(E-1 ~ GAP_S)
 WEST, EAST = 0.30, 0.95  # 판 시작 · B 끝
 A_FAR = {1: 1.10, -1: 0.20}  # A 목표(닿기 전에 B로 바뀐다)
-HOME_XY, HOME_YAW = 0.03, 0.35
+# 목표 허용 오차(xy 0.05 m)보다 넓게: 안쪽이면 pode_fsm이 움직이지 않고 도착으로 끝낸다
+HOME_XY, HOME_YAW = 0.08, 0.35
 DELAY_S = (1.0, 2.0)  # A가 움직이기 시작한 뒤 B까지(기준 4절)
 B_CAP_S = 30.0
 RTF_MIN = 0.9

@@ -1,0 +1,87 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-20-33-33-116613-ane-GP75-Leopard-10SEK-1782796
+[INFO] [launch]: Default logging verbosity is set to INFO
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): could not convert string to float: ''
+[INFO] [gz_server-1]: process started with pid [1783257]
+[INFO] [parameter_bridge-2]: process started with pid [1783258]
+[INFO] [robot_state_publisher-3]: process started with pid [1783259]
+[INFO] [create-4]: process started with pid [1783260]
+[INFO] [component_container_isolated-5]: process started with pid [1783261]
+[INFO] [scan_filter-6]: process started with pid [1783262]
+[parameter_bridge-2] [INFO] [1796297614.893814350] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297614.895195697] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297614.905789239] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297614.908187447] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297614.910268228] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297614.910966308] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796297614.911968206] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[robot_state_publisher-3] [INFO] [1796297614.879656195] [pode3.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796297614.874815530] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[component_container_isolated-5] [INFO] [1796297614.999360633] [pode3.nav2_container]: Load Library: /opt/ros/jazzy/lib/libmap_server_core.so
+[component_container_isolated-5] [INFO] [1796297615.034644931] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-5] [INFO] [1796297615.034673593] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapSaver>
+[component_container_isolated-5] [INFO] [1796297615.034679630] [pode3.nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297615.034684547] [pode3.nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-5] [INFO] [1796297615.052106617] [pode3.map_server]: 
+[component_container_isolated-5] 	map_server lifecycle node launched. 
+[component_container_isolated-5] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-5] [INFO] [1796297615.052143136] [pode3.map_server]: Creating
+[INFO] [gz_server-1]: sending signal 'SIGINT' to process[gz_server-1]
+[INFO] [parameter_bridge-2]: sending signal 'SIGINT' to process[parameter_bridge-2]
+[INFO] [robot_state_publisher-3]: sending signal 'SIGINT' to process[robot_state_publisher-3]
+[INFO] [create-4]: sending signal 'SIGINT' to process[create-4]
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[INFO] [scan_filter-6]: sending signal 'SIGINT' to process[scan_filter-6]
+[parameter_bridge-2] [INFO] [1796297615.078917918] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-3] [INFO] [1796297615.079888889] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[create-4] [INFO] [1796297615.080619948] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] Failed to delete datawriter, at ./src/publisher.cpp:45 during '__function__'
+[component_container_isolated-5] [INFO] [1796297615.085942781] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [INFO] [1796297615.086009909] [pode3.map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[component_container_isolated-5] [INFO] [1796297615.086048526] [pode3.map_server]: Destroying bond (map_server) to lifecycle manager.
+[component_container_isolated-5] [INFO] [1796297615.087641935] [pode3.map_server]: Destroying
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 1783258]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 1783259]
+[INFO] [component_container_isolated-5]: process has finished cleanly [pid 1783261]
+[create-4] [INFO] [1796297615.481943068] [pode3.ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 1783260]
+[scan_filter-6] [INFO] [1796297615.793919373] [pode3.scan_filter]: wall_band_m 0.05, strips [(-0.05, 0.765, 0.5, 1.03), (0.5, 0.794, 1.574, 1.03), (1.574, 0.77, 2.03, 1.03), (1.78, 0.395, 2.03, 0.63), (0.604, 0.704, 0.704, 0.844), (1.524, 0.704, 1.624, 0.844), (0.654, 0.314, 0.754, 0.454), (0.964, 0.314, 1.064, 0.454), (1.214, 0.314, 1.314, 0.454), (1.524, 0.314, 1.624, 0.454), (0.19, -0.05, 0.31, 0.05), (0.19, 0.05, 0.31, 0.15), (0.45, -0.05, 0.57, 0.05), (0.45, 0.05, 0.57, 0.15)]
+[WARNING] [launch_ros.actions.load_composable_nodes]: Abandoning wait for the '/pode3/nav2_container/_container/load_node' service response, due to shutdown.
+Future exception was never retrieved
+future: <Future finished exception=InvalidHandle('cannot use Destroyable because destruction was requested')>
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/launch_ros/actions/load_composable_nodes.py", line 200, in _load_in_sequence
+    self._load_node(next_load_node_request, context)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/launch_ros/actions/load_composable_nodes.py", line 122, in _load_node
+    while not self.__rclpy_load_node_client.wait_for_service(timeout_sec=1.0):
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/client.py", line 191, in wait_for_service
+    return self.service_is_ready()
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/client.py", line 169, in service_is_ready
+    with self.handle:
+rclpy._rclpy_pybind11.InvalidHandle: cannot use Destroyable because destruction was requested
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[gz_server-1] libEGL warning: pci id for fd 60: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 61: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 62: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 60: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 61: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 62: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 60: 10de:1f15, driver (null)
+[gz_server-1] 
+[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[ERROR] [scan_filter-6]: process[scan_filter-6] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[INFO] [gz_server-1]: sending signal 'SIGTERM' to process[gz_server-1]
+[INFO] [scan_filter-6]: sending signal 'SIGTERM' to process[scan_filter-6]
+[INFO] [gz_server-1]: process has finished cleanly [pid 1783257]
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[INFO] [scan_filter-6]: process has finished cleanly [pid 1783262]
