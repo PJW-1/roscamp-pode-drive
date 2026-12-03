@@ -172,7 +172,7 @@ fi
 # PC에서 compute_ms만 따로 받는다(로봇 bag을 꺼도 호출 시각이 남는다)
 if dry; then echo "[pc] ros2 bag record -o $runs/pcbag_$TAG /$NS/$G/compute_ms /$NS/$L1/compute_ms &"
 else
-  setsid ros2 bag record -o "$runs/pcbag_$TAG" "/$NS/$G/compute_ms" "/$NS/$L1/compute_ms" > "$runs/pcbag_$TAG.log" 2>&1 < /dev/null &
+  setsid env --default-signal=INT ros2 bag record -o "$runs/pcbag_$TAG" "/$NS/$G/compute_ms" "/$NS/$L1/compute_ms" > "$runs/pcbag_$TAG.log" 2>&1 < /dev/null &
   pcbag=$!
 fi
 say "고름: $SEL"

@@ -186,6 +186,8 @@ def test_bag_off_run_records_no_robot_bag():
     assert not any("timing_report.py" in line for line in lines)
     assert any("cpu_log.py" in line for line in lines) and any("top_c2.txt" in line for line in lines)
     # PC 쪽 compute_ms 기록은 bag을 꺼도 남긴다
+    # 뒤에서 띄운 명령은 INT를 무시한 채 시작하므로 기본 동작으로 되돌려야 Ctrl+C 정리 때 꺼진다
+    assert "setsid env --default-signal=INT ros2 bag record" in SCRIPT.read_text()
     assert any("ros2 bag record" in line and "pcbag_c2" in line and "FollowPathMPPI_G/compute_ms" in line for line in lines)
 
 
