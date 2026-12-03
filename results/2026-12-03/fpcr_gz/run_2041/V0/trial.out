@@ -1,0 +1,4 @@
+ready 20:41:27 pose (0.34803208927139373, 0.25367960290173425, 0.020338684249346456)
+g0 10/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 86s
+g0 20/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 201s
+g0 30/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 10, 'low_rtf': 0} 266s

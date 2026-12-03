@@ -24,6 +24,7 @@ class Retreat:
     distance_m: float = 0.0
     speed_mps: float = 0.0
     route: Polyline | None = None
+    resends: int = 0  # 피드백이 없어 경로를 다시 보낸 수
 
 
 # ---- 물러나기 요청 검사와 시작 ----

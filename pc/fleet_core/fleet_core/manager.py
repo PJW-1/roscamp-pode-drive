@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from fleet_core.arm.jobs import ArmJobs
+from fleet_core.common.cancel_skip import NAV_CMD_LOST, CancelSkip
 from fleet_core.common.commands import (
     FILL,
     FORCE_NOT_IMPLEMENTED,
@@ -62,6 +63,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self._work = next(s.id for s in site.stations.values() if s.action == FILL)
         self._outbound = next(s.id for s in site.stations.values() if s.action == SWAP)
         self._out: list = []
+        self._cancel_skip = CancelSkip()
         self._bounds = site.bounds()
         self._board: list = []
         self._rejecting: set = set()
@@ -137,6 +139,14 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         if not self._robot_refused("move result", robot):
             self.traffic.on_move_result(robot, goal_id, success, reason, last_done_seq)
             self._pump()
+
+    # ---- 로봇이 알린 명령 유실(H1 · H2): 사건만 남기고 주행은 바꾸지 않는다 ----
+    def on_robot_note(self, robot, detail) -> None:
+        self._input("on_robot_note", robot, detail)
+        if self._robot_refused("robot note", robot):
+            return
+        if isinstance(detail, str) and detail.startswith(NAV_CMD_LOST):
+            self._out.append(EventOut("WARN", NAV_CMD_LOST, detail, robot))
 
     def on_move_feedback(self, robot, goal_id, last_done_seq, waiting_at_base_end,
                          horizon_warning="", distance_remaining=None) -> None:
@@ -379,6 +389,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
                 else:
                     self._step_robot(robot)
         out, self._out = self._out, []
+        out = self._cancel_skip.apply(out, self.params.skip_cancel_before_move)
         for item in out:
             self._note("out", item)
         return out

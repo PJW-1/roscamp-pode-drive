@@ -1,0 +1,8 @@
+ready 17:11:35
+g0 20/20 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 140s
+g1 20/20 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 180s
+g5 20/20 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 221s
+g20 20/20 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 263s
+near 20/20 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 343s
+order 20/20 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 484s
+single 5/5 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 522s

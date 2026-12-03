@@ -1,0 +1,13 @@
+# 명령 유실(H1 · H2) Gazebo 판: pode3 한 대, 주문 없음. 관제는 띄우지 않는다(fleet:=false).
+# 가짜 관제(trial_gz.py)가 남쪽 통로 E-2 ↔ (1.05, 0.24) 사이에서 MoveTo를 보낸다.
+map: v7
+seed: 65
+timeout_s: 7200
+stock: {arm_left: {A: 1}, arm_right: {C: 1}}
+orders: []
+robots:
+  pode3: {start: E-2}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect: {}

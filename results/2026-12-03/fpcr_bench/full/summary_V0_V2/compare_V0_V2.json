@@ -1,0 +1,14 @@
+{
+ "single": {
+  "arrival_diff_s": -0.11185666666666627,
+  "arrival_ok": false,
+  "track_gap_m": 0.0028521020704579225,
+  "track_ok": true
+ },
+ "override_g0": {
+  "first_cmd_ok": true,
+  "b_success_ok": true,
+  "track_gap_m": 0.00465733891800699,
+  "track_ok": true
+ }
+}
