@@ -1,0 +1,4 @@
+NS_oe3 {('L1_noshim', 'SUCCEEDED'): 17, ('L1_noshim', 'TIMEOUT'): 3, ('FollowPathGoal', 'SUCCEEDED'): 20, ('G_noshim', 'SUCCEEDED'): 18, ('G_noshim', 'TIMEOUT'): 2, ('G', 'SUCCEEDED'): 20}
+  reverse cmd fraction: {'FollowPathGoal': 0.0, 'G': 0.0, 'L1_noshim': 0.373, 'G_noshim': 0.405} n {'FollowPathGoal': 3909, 'G': 4345, 'L1_noshim': 9565, 'G_noshim': 8197}
+NS_e3box {('G_noshim', 'TIMEOUT'): 9, ('FollowPathGoal', 'SUCCEEDED'): 20, ('L1_noshim', 'SUCCEEDED'): 13, ('L1_noshim', 'TIMEOUT'): 7, ('G', 'SUCCEEDED'): 20, ('G_noshim', 'SUCCEEDED'): 10, ('G_noshim', 'ABORTED'): 1}
+  reverse cmd fraction: {'FollowPathGoal': 0.0, 'G': 0.003, 'L1_noshim': 0.302, 'G_noshim': 0.239} n {'FollowPathGoal': 4178, 'G': 5073, 'L1_noshim': 15968, 'G_noshim': 18985}

@@ -1,0 +1,53 @@
+{
+ "summary": {
+  "calls": 8164,
+  "predicted": 8164,
+  "unknown_cmd": 52,
+  "stamp_bad": 0,
+  "horizon_ms_mean": 72.7,
+  "dyaw_abs_mean": 0.0118,
+  "predict_us_mean": 20.1,
+  "predict_us_max": 187.2,
+  "predict_over_500us": 0
+ },
+ "odom_interval": {
+  "n": 49661,
+  "p05": 0.035999999999830834,
+  "p50": 0.036000000000001364,
+  "p95": 0.03600000000005821
+ },
+ "bag_counts": {
+  "delay_comp_pred": 8164,
+  "compute_ms": 8164
+ },
+ "compute_ms": {
+  "FollowPathMPPI_G_noshim": {
+   "n": 8164,
+   "p50": 1.1891000270843506,
+   "p95": 1.6217000484466553,
+   "max": 5.063600063323975,
+   "over_50ms": 0
+  },
+  "FollowPathMPPI_G": {
+   "n": 2148,
+   "p50": 1.1778000593185425,
+   "p95": 1.5422999858856201,
+   "max": 1.9149999618530273,
+   "over_50ms": 0
+  },
+  "FollowPathMPPI_L1_noshim": {
+   "n": 9527,
+   "p50": 1.039199948310852,
+   "p95": 1.4129999876022339,
+   "max": 5.208199977874756,
+   "over_50ms": 0
+  }
+ },
+ "valid": {
+  "odom_interval": true,
+  "predicted": true,
+  "unknown_cmd": true,
+  "ok": true,
+  "verdict": "유효"
+ }
+}

@@ -1,8 +1,35 @@
-# RotationShim 없는 G 칸 (`G_noshim`) — 준비 (2026-12-03 밤, 칸은 아직 돌지 않음)
+# RotationShim 없는 G 칸 (`G_noshim`) — 결과 (2026-12-03 밤 ~ 12-04 새벽, 집 PC)
 
 - 기준: `docs/mppi_noshim_criteria_2026-12-03.md`(칸을 돌리기 전에 커밋). 판정 · 지표 정의 · 칸 구성은 그 문서가 정한다.
 - 설정: `sim/fleet_gz_sim/nav_overrides/mppi_noshim.yaml`(`tools/nav_bench/mppi_tune.py ... G G_noshim L1_noshim`로 만든다).
-- 이 폴더에는 아직 결과가 없다. 칸을 돈 뒤 `scripts/post_noshim.sh`가 `sim/`에 표와 판정을 쓴다.
+- 결과: `sim/summary.md`(표와 판정, `scripts/post_noshim.sh`가 만듦), `sim/summary.json`, `sim/reverse_fraction.txt`(`scripts/reverse_fraction.py`). 원자료(bag 포함)는 WSL `~/gz_runs/mppi_noshim_2026-12-03/`.
+
+## 0. 결과 요약 (기준 4절 그대로)
+
+- 칸: `NS_smoke` 23:39~23:44, `NS_oe3` 23:45~00:15, `NS_e3box` 00:16~01:07(12-04). 도메인 74, 브랜치 `exp/mppi-noshim-2026-12-03` `355e0b25`(기준 문서는 칸 전 `4b65db77`), 빌드 `~/gg_build/n4_noshim`(플러그인 15종 등록 확인). 실시간 비 0.9 미만 구간 0(버린 판 · 보충 칸 없음). 유효 조건은 두 칸 모두 채움.
+- **`G_noshim` 판정: 미달.** 1 성공 못 채움(oe3 18/20, e3_box 10/20), 2 10 s 넘는 멈춤 못 채움(oe3 4, e3_box 11구간), 3 접촉 못 채움(e3_box 1구간), 4는 실패 구간 때문에 모름.
+- `L1_noshim`(대조): **옛 실패 재현**(oe3 17/20, e3_box 13/20, 10 s 멈춤 4 · 9).
+- 같은 칸의 `G`(RotationShim 있음)는 두 칸 모두 20/20, 접촉 0, 10 s 멈춤은 e3_box 1구간. oe3 구간 평균은 to_e3 11.3 · to_oout 10.5 s로 RPP(10.9 · 8.7 s)보다 0.3 · 1.8 s 길다(이 PC, 응답 노드 켬).
+
+| 칸 | controller | 성공 | 끝 상태(실패) | 10 s 멈춤 | 접촉 | 후진 명령 비율 | 방향 어긋남 \|e\| 평균 rad (to_e3 · to_oout) |
+|---|---|---|---|---|---|---|---|
+| NS_oe3 | G_noshim | 18/20 | TIMEOUT 2 | 4 | 0 | 0.405 | 1.534 · 1.367 |
+| NS_oe3 | L1_noshim | 17/20 | TIMEOUT 3 | 4 | 0 | 0.373 | 1.606 · 1.364 |
+| NS_oe3 | G | 20/20 | - | 0 | 0 | 0.000 | 0.178 · 0.290 |
+| NS_oe3 | RPP | 20/20 | - | 0 | 0 | 0.000 | 0.073 · 0.079 |
+| NS_e3box | G_noshim | 10/20 | TIMEOUT 9, ABORTED 1 | 11 | 1 | 0.239 | 1.453 · 1.452 |
+| NS_e3box | L1_noshim | 13/20 | TIMEOUT 7 | 9 | 0 | 0.302 | 1.493 · 1.441 |
+| NS_e3box | G | 20/20 | - | 1 | 0 | 0.003 | 0.308 · 0.173 |
+| NS_e3box | RPP | 20/20 | - | 0 | 0 | 0.000 | 0.161 · 0.120 |
+
+- 후진 명령 비율은 구간 창 안 `/pode1/cmd_vel`의 `linear.x` < −0.005 비율이다(기준에 없는 숫자, 판정에 쓰지 않음). 방향 어긋남은 기준 3절 지표(가운데 토막, 앞 0.10 m)다. 나머지 숫자(90° 넘는 회전, 회전 끝 지나침, 주기 놓침, compute)는 `sim/summary.md`.
+- [확정] RotationShim이 없으면 MPPI가 구간 시간의 24~41 %에 후진 명령을 낸다. `G`와 RPP는 0~0.3 %다. 두 설정의 MPPI 값은 같다(`vx_min` −0.05, PreferForward 무게 5.0, `mppi_noshim.yaml`). 다른 것은 RotationShim 하나다.
+- [추측] 큰 회전을 RotationShim이 맡지 않으면, MPPI가 제자리 회전 대신 뒤로 빠지며 도는 궤적을 고르고, 그동안 경로 방향과 크게 어긋난 채(평균 약 1.4~1.6 rad) 목표 쪽으로 붙지 못해 90 s 상한에 걸린다. 지연 보상(G_noshim 대 L1_noshim)으로는 이 꼴이 줄지 않았다. 가를 판: `vx_min` 0(후진 금지) 또는 PreferForward 무게를 올린 noshim 칸. 기준에 없던 새 칸이라 이번에는 돌지 않았다.
+
+## 0.1 내일(12-04) 실물에 올릴 것 제안
+
+- `G_noshim`은 올리지 않는다(시뮬 미달, 접촉 1 · 10 s 멈춤 다수).
+- settle(D, 학원)은 12-04 01시 현재 원격에 결과가 없다. 학원 결과가 시뮬 기준을 채우면 settle을, 아니면 이미 실물 확인 판을 돈 `G`를 RPP와 함께 올리는 것을 제안한다. 이 PC에서 `G`는 oe3에서 RPP와 0.3 · 1.8 s 차였다.
 
 ## 1. 0b-7 G 칸이 어떻게 돌았나 (읽어서 정리)
 
