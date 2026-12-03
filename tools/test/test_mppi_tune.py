@@ -501,6 +501,34 @@ def test_the_committed_once_file_is_what_the_tool_renders():
     assert path.read_text(encoding="utf-8") == tune.render(["L1", "S_once", "G", "G+S_once"])
 
 
+def test_noshim_candidates_drop_only_the_rotation_shim_from_g():
+    """G_noshim은 G에서 RotationShim만 뺀다. L1_noshim은 거기서 지연 보상만 끈다(docs/mppi_noshim_criteria_2026-12-03.md 2절)."""
+    body = yaml.safe_load(tune.render(["G", "G_noshim", "L1_noshim"]))["controller_server"]["ros__parameters"]
+    g, ns, l1 = (body[f"FollowPathMPPI_{s}"] for s in ("G", "G_noshim", "L1_noshim"))
+    assert g["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
+    assert ns["plugin"] == tune.TIMING_SHIM and ns["timed_controller"] == tune.DELAY_COMP
+    assert ns["inner_controller"] == tune.MPPI_PLUGIN
+    assert set(tune.ROTATION_SHIM_KEYS) <= set(g) and not set(tune.ROTATION_SHIM_KEYS) & set(ns)
+    assert {k: v for k, v in g.items() if k not in tune.ROTATION_SHIM_KEYS and k != "plugin"} == {
+        k: v for k, v in ns.items() if k != "plugin"}
+    assert ns["delay_comp_enabled"] is True and l1["delay_comp_enabled"] is False
+    assert {k for k in ns.keys() | l1.keys() if ns.get(k, object()) != l1.get(k, object())} == {"delay_comp_enabled"}
+
+
+def test_the_committed_noshim_file_is_what_the_tool_renders():
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_noshim.yaml"
+    assert path.read_text(encoding="utf-8") == tune.render(["G", "G_noshim", "L1_noshim"])
+
+
+def test_noshim_file_g_block_is_the_0b6_g_block():
+    """비교 칸의 G는 0b-7 G 칸(mppi_0b6.yaml)의 G와 같은 값이다."""
+    nav = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides"
+    new, old = (yaml.safe_load((nav / f).read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+                for f in ("mppi_noshim.yaml", "mppi_0b6.yaml"))
+    assert new["FollowPathMPPI_G"] == old["FollowPathMPPI_G"]
+    assert new["controller_plugins"][-3:] == ["FollowPathMPPI_G", "FollowPathMPPI_G_noshim", "FollowPathMPPI_L1_noshim"]
+
+
 def test_g_once_differs_from_g_only_in_the_once_flag():
     body = yaml.safe_load(tune.render(["L1", "S_once", "G", "G+S_once"]))["controller_server"]["ros__parameters"]
     g, once = body["FollowPathMPPI_G"], body["FollowPathMPPI_G_S_once"]

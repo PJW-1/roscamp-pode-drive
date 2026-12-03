@@ -52,6 +52,15 @@ CANDIDATES = {
     "t052": {"delay_comp_tau_s": 0.052},
     "t078": {"delay_comp_tau_s": 0.078},
 }
+# 12-03 0b-9 ① RotationShim 없는 사슬(docs/mppi_noshim_criteria_2026-12-03.md 2절): TimingShim이 맨 바깥이 되고
+# RotationShim만 읽는 키를 지운다. L1_noshim은 같은 사슬에서 지연 보상만 끈다
+DROP = object()
+ROTATION_SHIM_KEYS = ("primary_controller", "angular_dist_threshold", "forward_sampling_distance",
+                      "rotate_to_heading_angular_vel", "max_angular_accel", "simulate_ahead_time",
+                      "rotate_to_goal_heading")
+NO_SHIM = {"plugin": TIMING_SHIM, **dict.fromkeys(ROTATION_SHIM_KEYS, DROP)}
+CANDIDATES["G_noshim"] = {**CANDIDATES["G"], **NO_SHIM}
+CANDIDATES["L1_noshim"] = {**CANDIDATES["G"], "delay_comp_enabled": False, **NO_SHIM}
 
 
 def controller_name(spec: str) -> str:
@@ -73,6 +82,8 @@ def block_for(base: dict, spec: str) -> dict:
                 if critic not in block:
                     raise ValueError(f"{part}: critic {critic} is not in FollowPathMPPI")
                 block[critic][name] = value
+            elif value is DROP:
+                block.pop(key, None)
             else:
                 block[key] = value
     return block
