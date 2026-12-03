@@ -44,7 +44,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 ## 관리 명령 (로드맵 #5)
 
 - 경로(웹): `POST /api/admin/commands/{command}`(`force_partial` · `fault_resolved`만 열림, 그 밖은 404 `UNKNOWN_COMMAND`)와 `GET /api/admin/commands/{request_id}`. POST는 `Idempotency-Key` 헤더(UUID)가 필수이고 그 값이 그대로 `request_id`다. 본문은 `{account_id, trip_id 또는 robot_id, via(button · script), confirm}`. 같은 키로 다시 보내면 같은 답을 주고 아무것도 다시 쓰지 않는다. 202는 `admin_action` 줄을 `SENT`로 커밋했다는 뜻이고, 결과는 `GET`이나 WS `command_result`로 본다. 요청 · 응답 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
-- 보내기(`ros/command_sender.py`): DB는 1초마다 읽고(웹이 접수 뒤 깨우면 바로), 응답 시간 초과 · 다시 보내기는 0.1초 타이머가 놓치지 않게 본다. 같은 `request_id`로 한 번에 2 s 응답을 기다리고 5번까지 다시 보내며(IR-40), 접수 뒤 15 s(보내기 창) 안에서만 보낸다. 응답이 없으면 결과 모름(`UNCONFIRMED`) + 알림 `COMMAND_UNCONFIRMED`, 서비스가 한 번도 준비되지 않았으면 거절(`REJECTED`). 브리지가 켜질 때 창이 지난 `SENT` 줄은 결과 모름으로 쓸어 내고 창 안의 줄은 이어서 보낸다. fleet은 처리가 끝나면 `ReportCommand`로 결과를 보내고(로드맵 #7), 화면은 이 결과까지(`ACCEPTED` 등) 본다. fleet이 답하지 못하면 포기 없이 다시 보낸다.
+- 보내기(`ros/command_sender.py`): DB는 1초마다 읽고(웹이 접수 뒤 깨우면 바로), 응답 시간 초과 · 다시 보내기는 0.1초 타이머가 놓치지 않게 본다. 같은 `request_id`로 한 번에 2 s 응답을 기다리고 5번까지 다시 보내며(IR-40), 접수 뒤 15 s(보내기 창) 안에서만 보낸다. 응답이 없으면 결과 모름(`UNCONFIRMED`) + 알림 `COMMAND_UNCONFIRMED`, 서비스가 한 번도 준비되지 않았으면 거절(`REJECTED`). 브리지가 켜질 때 창이 지난 `SENT` 줄은 결과 모름으로 쓸어 내고 창 안의 줄은 이어서 보낸다. fleet은 처리가 끝나면 `ReportCommand`로 결과를 보내고(로드맵 #7), 화면은 최종 결과(처리됨 · 거절 · 결과 모름)를 보인다. fleet이 답하지 못하면 포기 없이 다시 보낸다.
 - 관리자 화면: 실제 서버에서는 `http://localhost:8000/admin/?account=<account_id>`로 연다. 관리 명령은 `ADMIN` · `DEV` 계정만 보내고(그 밖은 403), 보류(HELD) 운반 건 카드에 [일부 출고 강제 처리], 팔 카드에 [장애 처리 완료] 버튼이 뜬다. 가짜 데이터로는 `/admin/?demo=held`(보류 카드 장면).
 - 한계: fleet이 다시 켜지면 `RequestCache`(256건 · 600 s)가 사라진다(SB-17). `FLEET_RESTART` · `ROBOT_FAULT` 보류는 `force_partial`이 받지 않는다(#16 · #15).
 
@@ -72,6 +72,61 @@ Phody 앱이 담다가 죽어 앱의 버튼을 못 쓸 때, 담는 중(FILLING) 
 - 종료 코드: 0 처리됨(`final_result=ACCEPTED`), 1 거절 · 보내지 않음 · 입력 오류, 2 사용법 오류(계정 없음 등), 3 결과 모름(`UNCONFIRMED` · `TIMEOUT` · 45 s 안에 안 참 · 보냈는지 못 읽음). 3이면 줄에 나온 `다시 확인: … --status <request_id>`를 씁니다. 망 오류 · 503은 같은 `Idempotency-Key`로 1 s 간격 5번 다시 보내므로 두 번 실행되지 않습니다.
 - 한계: 확인(눈으로 봄 · 단계 · 사유)은 스크립트에만 있습니다. 웹은 `confirm`을 보지 않고 그대로 저장하므로 API를 직접 부르면 확인 없이도 보낼 수 있습니다.
 - 기록 보기(단계별 횟수): `SELECT payload->'confirm'->>'stage', count(*) FROM admin_action WHERE payload->>'via' = 'script' GROUP BY 1;`
+
+#### 끝까지 확인 (손 시험, 로드맵 #7)
+
+진짜 브리지 · central · fleet · 가짜 로봇을 띄우고, 담는 중에 `fake_workcell`을 죽인 뒤 스크립트로 끝내 봅니다. 명령은 코드를 읽어 맞춰 적었고, 이 절 그대로 돌려 본 기록은 아직 없습니다(처음 돌리는 사람이 막히면 이 절을 고칩니다). 터미널이 넷 필요하고 모두 저장소 폴더에서 엽니다.
+
+- 도메인 79를 씁니다. 가짜 시나리오 시험(`tools/sim/run_scenarios.sh`)은 81 이상, 브리지 대역 시험은 93 · 94, central 재시작 시험은 91 ~ 94라 겹치지 않습니다. 웹은 8097(기본 8000을 피함), DB는 시험 DB `service=ifp_test`입니다(`setup_db`는 DB 이름이 `_test`로 끝나지 않으면 멈춤).
+- 터미널마다 먼저 아래를 합니다. `net_ds.sh`는 같은 줄 앞에 붙인 `FLEET_DOMAIN_ID` · `FLEET_LOCAL`을 읽으므로 이 형태 그대로 씁니다(`export` 불필요). `source`가 실패하면 뒤 명령이 돌지 않게 `&&`로 잇습니다.
+
+```bash
+source /opt/ros/jazzy/setup.bash && source install/setup.bash
+FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_DSN=service=ifp_test IPONIC_WEB_PORT=8097
+```
+
+1. 시험 DB 만들기(터미널 A). 출력의 `계정 N`이 시험 사용자(tester), `상품 {...}`에서 `mentos`의 product_id를 봅니다. 관리자 계정 번호는 둘째 줄로 얻습니다.
+   ```bash
+   ~/venv/iponic/bin/python -m service_bridge.tools.setup_db
+   psql service=ifp_test -Atc "SELECT account_id FROM account WHERE role='ADMIN'"
+   ```
+2. 브리지(터미널 A, 켜 둠). 주문은 `mode:=NORMAL`에서만 받습니다. `TEST`면 `POST /api/orders`가 503 `MAINTENANCE`로 거절됩니다(`web/app.py`의 `post_order`).
+   ```bash
+   ~/venv/iponic/bin/python -m service_bridge.main --ros-args -p mode:=NORMAL
+   ```
+3. central(터미널 B): `ros2 run central central`
+4. fleet + 가짜 로봇(터미널 C). 브리지 대역(`board_trips_stub`)은 띄우지 않습니다(진짜 브리지가 `/bridge/hello` 등에 답함). 주문은 진짜 central이 내므로 `fake_central:=false`, 시나리오가 끝나도 꺼지지 않게 `monitor:=false`입니다. `use_fake:=true`가 `fake_workcell`(두 팔)과 가짜 Pode를 띄웁니다(`fakes.launch.py`). 시나리오 배속이 5라 담기가 짧으므로 배속 1로 복사해 씁니다.
+   ```bash
+   sed 's/^speed_factor:.*/speed_factor: 1.0/' sim/fake_robots/scenarios/basic_orders.yaml > /tmp/abort_e2e.yaml
+   ros2 launch iponic_bringup pc.launch.py use_fake:=true scenario:=/tmp/abort_e2e.yaml fake_central:=false monitor:=false
+   ```
+   central이 `RUNNING`이 되고 fleet이 `Hello`를 보낼 때까지 몇십 초 기다립니다.
+5. 주문 넣기(터미널 D). 개수를 넉넉히 해야 멈출 틈이 생깁니다. `<tester>` · `<mentos id>`는 1번 출력입니다.
+   ```bash
+   ~/venv/iponic/bin/python -m service_bridge.tools.order --url http://localhost:8097 --account <tester> --items <mentos id>:5
+   ```
+6. 담는 중(`FILLING`)인지 1초마다 봅니다. `trip_id`(예 `O-20261203-0001-1`)가 `status`와 함께 나옵니다. `FILLING`이 보이면 바로 7번을 합니다. 담기가 끝나 `SHIPPED`가 되었으면 개수를 늘려 다시 주문합니다.
+   ```bash
+   watch -n1 'psql service=ifp_test -Atc "SELECT trip_id, status FROM trip"'
+   ```
+7. `fake_workcell`을 PID로 멈춥니다.
+   ```bash
+   ps -eo pid,args | grep fake_workcell_node | grep -v grep
+   kill <PID>
+   ```
+8. fleet이 팔 상태 모름으로 막을 때까지 기다립니다(한도 60 s, 보통 `comm_timeout_s` 3 s 안팎). 터미널 C의 fleet 로그에 `ARM_STATE_LOST` 이벤트 `<arm> state unknown: no state within the comm timeout, dispatch blocked`(`arm/jobs.py`)가 뜹니다. `curl -s "http://localhost:8097/api/snapshot?view=admin"`의 팔 줄(`robot_id`가 `arm_left` · `arm_right`)에서 `fault`가 `COMM_LOST`가 되고(`adapters.arm_status`), 스크립트 목록에는 `통신 끊김`으로 보입니다.
+9. 스크립트를 비대화식으로 실행합니다. `<admin>`은 1번 둘째 줄 값, `<trip_id>`는 6번 값입니다.
+   ```bash
+   python3 pc/service_bridge/service_bridge/tools/abort_trip.py --url http://localhost:8097 --account <admin> --trip <trip_id> --stage EXECUTE --note "손 시험 fake_workcell 종료"; echo "종료 코드 $?"
+   ```
+   기대: 마지막 줄 `fleet이 받음 → 처리됨. 운반 건 상태 PARTIAL`(담은 것 1개 이상) 또는 `CANCELLED`(0개), 종료 코드 0.
+10. DB로 확인합니다.
+    ```bash
+    psql service=ifp_test -c "SELECT request_id, final_result, payload->>'via' AS via, payload->'confirm'->>'stage' AS stage FROM admin_action ORDER BY action_id DESC LIMIT 1"
+    psql service=ifp_test -c "SELECT trip_id, status FROM trip"
+    ```
+    기대: `final_result=ACCEPTED`, `via=script`, `stage=EXECUTE`, 운반 건 `PARTIAL` 또는 `CANCELLED`.
+11. 정리: 터미널 A · B · C에서 Ctrl+C(브리지 · central · launch). 남은 것은 `ps -eo pid,pgid,args | grep -E "service_bridge|central|fleet_manager|fake_|sim_clock" | grep -v grep`로 찾아 `kill`하고, `rm /tmp/abort_e2e.yaml`.
 
 ## 설계 · 계획
 

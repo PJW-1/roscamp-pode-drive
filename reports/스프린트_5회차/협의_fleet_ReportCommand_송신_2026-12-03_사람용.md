@@ -14,7 +14,7 @@
 
 ## 무엇을 부탁드리나
 
-관리 명령(잠금, 일시정지, 일부 출고 등)의 결과를 fleet이 브리지로 보내도록, 박정욱 님 파일 두 개를 **44줄 추가 · 5줄 삭제**(import를 여러 줄로 나눈 몫 포함) 고쳤습니다.
+관리 명령(잠금, 일시정지, 일부 출고 등)의 결과를 fleet이 브리지로 보내도록, 박정욱 님 파일 두 개를 **45줄 추가 · 5줄 삭제**(import를 여러 줄로 나눈 몫 포함) 고쳤습니다.
 - `pc/fleet_manager/fleet_manager/fleet_manager_node.py`
 - `pc/fleet_manager/fleet_manager/adapters.py`
 

@@ -6,8 +6,8 @@
 - 근거: #5 설계 Q2, 통신 규칙 IR-60(`docs/설계/통신_규칙.md`), `interfaces/fleet_interfaces/srv/ReportCommand.srv`, contract `report_command`(`/bridge/report_command`, `not_in_fake: true`)
 - 브랜치:
   - **작업 브랜치 `feat/sprint5-admin-commands`** (주문·운영 관제 담당). PR-2에 로드맵 #5와 #7을 함께 담습니다.
-  - 구현은 이 브랜치에서 하고, **`dev` 병합 전에 박정욱 님 확인**을 받습니다. 해당 줄은 이미 고쳐 두었다. 되돌리길 원하면 알려 달라고 요청한다. 박정욱 님 검토는 GitHub PR에서 요청한다(2026-12-03 사용자 결정).
-  - 줄 번호는 이 브랜치 `1e994fd` 기준입니다.
+  - 구현은 이 브랜치에서 하고, **`dev` 병합 전에 박정욱 님 확인**을 받습니다. 해당 줄은 이미 고쳐 두었습니다. 되돌리길 원하시면 알려 주세요. 박정욱 님 검토는 GitHub PR에서 요청합니다(2026-12-03 사용자 결정).
+  - 줄 번호는 이 브랜치 `1e994fd`(고치기 전) 기준입니다. 고친 뒤 실제 위치는 `git diff 1e994fd..HEAD -U0`으로 봅니다.
 - 인터페이스: 이 문서의 어떤 변경도 contract · `.srv`를 바꾸지 않습니다(IR-90).
 
 ## 1. 왜
@@ -23,7 +23,7 @@
 | 46-59 | `from fleet_interfaces.srv import (...)` | `ReportCommand`를 `Reinstate`와 `ReportOrder` 사이(알파벳 순)에 추가 |
 | 84 | `from fleet_manager.report_queue import HELLO, NOT_READY, ORDER, TRIP, ReportQueue, Send` | `COMMAND`, `CommandReport` 추가 (알파벳 순 유지) |
 | 102-106 | `_REQUEST = {...}` | `COMMAND: adapters.report_command_request,` 한 줄. 위 주석(101행)의 payload 설명에 `COMMAND는 CommandReport` 덧붙임 |
-| 261-265 | `FleetManagerNode.__init__`의 `self._report_clients = {...}` (260행 주석 "순서 HELLO · TRIP · ORDER"도 COMMAND 반영) | `COMMAND: self.create_client(ReportCommand, name("report_command"), callback_group=inbox),` 한 줄 |
+| 261-265 | `FleetManagerNode.__init__`의 `self._report_clients = {...}` (260행 주석 "순서 HELLO · TRIP · ORDER"도 COMMAND 반영) | `COMMAND: self.create_client(ReportCommand, name("report_command"), callback_group=inbox),` 두 줄(한 줄이 길어 괄호로 나눔) |
 | 788-793 | `_report_answered`(780행)의 `try:` 안 `if send.kind == HELLO ... elif TRIP ... else` | `elif send.kind == COMMAND: accepted = adapters.report_command_accepted(response)`를 `TRIP` 갈래 뒤, `else` 앞에 추가. `reason`은 `""` 그대로 |
 | 798-805 | `if send.kind == ORDER:` 블록 | 바꾸지 않음. `COMMAND`는 이미 이 블록을 건너뛴다(`kind == ORDER`일 때만) |
 | 924-930 | `report_command(self, request_id, command, target, result, reason="", detail="")` | 927행 `# TODO(TT-27): ...`을 지우고, `self.command_reports.append(...)`(928행)와 로그(929-930행)는 그대로 둔 채, 그 뒤에 `self._reports.add_command(CommandReport(request_id, command, target, result, reason, detail, self._now()))` 추가 |
@@ -35,7 +35,7 @@
 | 23 | `from fleet_interfaces.srv import CheckClear, Hello, ReportOrder, ReportTrip, TripCommand` | `ReportCommand` 추가 (알파벳 순: `Hello, ReportCommand, ReportOrder`). 줄이 길어지면 괄호로 나눔 |
 | 361-362 (`report_trip_accepted` 아래) | 새 함수 두 개 | `report_command_request(report) -> ReportCommand.Request`(칸 `request_id · command · target · result · reason · detail`, `stamp=to_time(report.stamp)`), `report_command_accepted(response) -> bool`(`bool(response.accepted)`) |
 
-합계: 실제 변경은 두 파일에서 추가 44줄 · 삭제 5줄(import 줄 나눔 포함). adapters 새 함수는 설계 4.4의 "함수 하나"보다 하나 많은 둘(`report_command_request`, `report_command_accepted`)이며, 응답 해석을 `report_trip_accepted`와 같은 모양으로 맞추려는 의도된 작은 확장이다. 위 표 밖은 고치지 않는다. 같은 줄을 고치고 있으면 알려 달라.
+합계: 실제 변경은 두 파일에서 추가 45줄 · 삭제 5줄(import 줄 나눔 포함). adapters 새 함수는 설계 4.4의 "함수 하나"보다 하나 많은 둘(`report_command_request`, `report_command_accepted`)이며, 응답 해석을 `report_trip_accepted`와 같은 모양으로 맞추려는 의도된 작은 확장이다. 위 표 밖은 고치지 않는다. 같은 줄을 고치고 있으면 알려 달라.
 
 확인 명령(줄 번호 대조):
 ```
