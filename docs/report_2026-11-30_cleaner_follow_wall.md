@@ -853,7 +853,8 @@ R2에서 멈춤 · 미룸이 없었던 까닭(바탕 `bffd0679`):
   `with_follow_wall`은 FollowPath의 `use_collision_detection`을 FollowWall의 품은 RPP에 그대로 복사한다(`pode/pode_nav_config/launch/pode_nav_params.py:84`, `:92-93`). 참고 판의 `run_all.sh`는 이 인자를 주지 않았다.
 - [확정] 실물 파라미터는 `use_collision_detection: true`다(`pode/pode_nav_config/params/nav2_params.yaml:128`). 그래서 R2의 "멈추지 않음"은 실물 설정을 시험한 것이 아니다. 실물에서 충돌 검사가 서게 하는지는 시뮬에서도 실물에서도 재지 않았다.
 - [확정] `pode_fsm`의 막힘 검사(costmap에서 앞 0.5 m)는 로봇이 1 s 동안 서 있거나(odom 속도 기준), follow_path가 중단돼 기다리는 중이거나, 이미 막힘일 때만 돈다(`pode/pode_fsm/pode_fsm/obstacle_watch.py:20-39`).
-  R2에서는 odom이 명령대로 움직여 "서 있음"이 되지 않았고, 충돌 검사가 꺼져 follow_path도 중단되지 않았다. 관제의 미룸(`BLOCKED_WAIT` → `CLEAN_LINE_DEFERRED`, `cleaning.py:589-599`, `:1569-1580`)은 로봇의 BLOCKED 보고로만 시작하므로 일어나지 않았다.
+  사람 · 물건 앞의 관제 미룸(`BLOCKED_WAIT` → `CLEAN_LINE_DEFERRED`, `cleaning.py:589-599`, `:1569-1580`)은 로봇의 BLOCKED 보고로 시작한다. 관제는 경로 검사 실패(`:562`)와 다리 실패(`:1417`)로도 미루지만, R2의 edge 1 · 2는 성공으로 끝났다.
+- [추측] R2에서는 odom이 명령대로 움직여 "서 있음"이 되지 않았고, 충돌 검사가 꺼져 follow_path도 중단되지 않아 BLOCKED 보고가 나지 않은 것으로 본다. 기록된 odom 표본만으로는 선속도와 회전 속도가 함께 1 s 동안 문턱 밑이었던 적이 없는지, follow_path가 다른 까닭으로 중단되지 않았는지 확정하지 못한다.
 - [확정] 원기둥의 실제 자리는 결과 파일로 확정할 수 없다. 브랜치에는 bag과 `ref_mover.jsonl` 원본이 없고, 기록된 원기둥 위치는 요청한 값이다. `ref_mover.py`의 위치 요청(`_push`)은 응답을 버린다(`:140-146`).
 - [추측] 최종 참 자세 (1.38, 0.083)에서 발자국과 남쪽 벽의 틈은 −1.3 ~ −1.5 mm이고, 원기둥이 (1.45, 0.15)에 있었다면 원기둥과의 틈은 +2.7 ~ 3.3 mm다. (1.45, 0.29)라면 12.6 cm로 막을 것이 없다. 원기둥이 (1.45, 0.15)에 있었고 몸 폭(0.112 m)보다 좁은 틈(0.10 m)에 끼었다는 쪽과 맞는다. bag의 `/pode3/scan`을 287.5 s 뒤로 보면 확정할 수 있다(집 PC, 오늘 밤).
 
@@ -864,5 +865,5 @@ R2에서 멈춤 · 미룸이 없었던 까닭(바탕 `bffd0679`):
 
 다음에 할 것:
 
-- 시뮬 참고 판을 다시 돌린다면 `fixed_line_collision_check:=true`로 돌려야 실물 설정의 멈춤을 본다. 위치 요청 응답과 모델 자세도 기록한다.
+- 시뮬 참고 판을 다시 돌린다면 `fixed_line_collision_check:=true`로 돌린다. 그래야 실물과 같은 충돌 검사 설정에서 멈추는지를 잴 수 있다(켠다고 멈춤이 보장되지는 않는다). 위치 요청 응답과 모델 자세도 기록한다.
 - 실물에서 충돌 검사 멈춤은 오늘 실물 판의 범위가 아니다(사람은 앞을 막지 않는다).
