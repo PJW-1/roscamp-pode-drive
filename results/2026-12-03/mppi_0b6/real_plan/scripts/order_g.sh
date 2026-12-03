@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# MPPI 지연 보상 G로 주문 한 건 실물 확인 판(pode2). 로봇을 P-1 (0.12, 0.10)에 북쪽으로 놓은 뒤 PC에서:  order_g.sh
+# 틀은 12-02 RL 주문 판(results/2026-12-02/rl_real/scripts/up.sh · order.sh · down.sh)과 같다:
+#   로봇만 실물(DOCK_STUB=1), central · 팔은 가짜, 도킹은 PC 대역. 주문 R-001 한 건(관제를 띄운 20 s 뒤).
+# 다른 점: MPPI_G=1로 띄우고 controller_selector를 FollowPathMPPI_G로 바꾼다.
+#   G가 모는 것은 Nav2 goal 구간뿐이다(고정 경로 · 후진 · 도킹은 pode_fsm이 RPP 계열로 몬다).
+# 주문이 끝나 로봇이 P-1에 서면 Ctrl+C로 끝낸다. 끝낼 때(실패 포함) RPP로 되돌리고 PAUSE한 뒤 내리고 기록을 가져온다.
+# 다르게: TAG=.. RVIZ=0 DRY=1(명령만 출력) WS=<PC 관제 작업공간> order_g.sh [시나리오 yaml]
+set -uo pipefail
+R=${ROBOT_HOST:-pinky@192.168.0.201}
+NS=${NS:-pode2}
+TAG=${TAG:-1203_g_order}
+DRY=${DRY:-0}
+RVIZ=${RVIZ:-1}
+WS=${WS:-$HOME/gg_build/real-tc}
+here=$(dirname "$(readlink -f "$0")")
+plan=$(dirname "$here")
+REPO=$(cd "$here/../../../../.." && pwd)
+SC=${1:-$REPO/results/2026-11-26/scenario/real_one_order_pode2.yaml}
+out="$plan/robot"
+runs="$plan/runs"
+log="$runs/run_$TAG.log"
+L1=FollowPathMPPI
+G=FollowPathMPPI_G
+RPP=FollowPathGoal
+
+[[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
+[[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
+[[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
+[[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+dry() { [ "$DRY" = 1 ]; }
+say() { if dry; then echo "$*"; else echo "$(date +%T) $*" | tee -a "$log"; fi; }
+die() { say "멈춤: $*"; exit 1; }
+rs() {
+  if dry; then echo "[robot] $1"; return 0; fi
+  ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$R" "cd ~/nav2fleet_real || exit 1; $1"
+}
+pc() {
+  if dry; then echo "[pc] $*"; return 0; fi
+  "$@"
+}
+quiet() {
+  if dry; then echo "[pc] $*"; return 0; fi
+  "$@" > /dev/null
+}
+
+# ---- 시작 전 확인 ----
+[ -f "$SC" ] || { echo "시나리오 파일이 없다: $SC"; exit 2; }
+if ! dry; then
+  [ -f "$WS/install/setup.bash" ] || { echo "PC 관제 작업공간이 없다: $WS"; exit 2; }
+  mkdir -p "$out" "$runs"
+  rs true || die "로봇 $R에 ssh가 안 된다"
+  ss -lun | grep -q ':11811 ' || die "PC 디스커버리 서버(11811)가 없다. tools/real_pode/discovery_server.sh 먼저"
+  rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && die "로봇에서 launch가 이미 돈다(stop.sh 먼저)"
+  rs "[ ! -e bags/$TAG ]" || die "로봇에 bags/$TAG가 이미 있다. TAG를 바꾼다"
+  [ ! -e "$out/$TAG" ] && [ ! -e "$runs/fleet_$TAG.jsonl" ] || die "PC에 $out/$TAG 또는 fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"
+  SUPER=1 source "$REPO/tools/real_pode/pc_env.sh" || die "pc_env.sh"
+fi
+say "== $TAG 시작: $NS 주문 판(G), 시나리오 $(basename "$SC") (DRY=$DRY)"
+dry || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
+
+# ---- 끝낼 때 (Ctrl+C, 실패 포함) ----
+started=0
+cleanup() {
+  trap - EXIT
+  trap '' INT TERM
+  [ $started = 1 ] || return
+  dry || echo "정리 중에는 Ctrl+C가 듣지 않는다"
+  say "== 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지"
+  quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local \
+    --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $RPP}"
+  quiet timeout 30 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
+    nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
+  dry || sleep 3
+  rs './stop.sh' 2>&1 | { dry && cat || tee -a "$log"; }
+  if [ "${PIPESTATUS[0]}" != 0 ]; then
+    say "stop.sh가 실패했다. 한 번 더 내린다"; rs './stop.sh' 2>&1 | tee -a "$log"
+    [ "${PIPESTATUS[0]}" = 0 ] || say "!!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!"
+  fi
+  rs "[ -s logs/cpu_$TAG.pid ] || exit 0; pid=\$(cat logs/cpu_$TAG.pid); kill -INT \$pid 2> /dev/null
+      for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || exit 0; sleep 0.5; done; kill -TERM \$pid"
+  rs './bag_record.sh stop'
+  say "throttle 끝: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
+  local launch=logs/launch_LATEST.log
+  dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
+  pc setsid -w scp -q -r "$R:nav2fleet_real/bags/$TAG" "$out/"
+  pc setsid -w scp -q "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" \
+    "$R:nav2fleet_real/$launch" "$out/"
+  say "가져온 곳: $out ($(basename "$launch"))"
+  say "== 기록(계산 시간. G가 Nav2 goal 구간을 몰았으면 호출 수가 0보다 크다)"
+  pc python3 "$REPO/tools/mppi_timing/timing_report.py" --bag "$out/$TAG" --controller "$G" \
+    --max-p95 25 --max-over-slow 0
+  pc mkdir -p "$out/${TAG}_gvalid"
+  pc ln -sfn "../$TAG" "$out/${TAG}_gvalid/bag"
+  pc ln -sfn "../$(basename "$launch")" "$out/${TAG}_gvalid/launch_real.out"
+  pc python3 "$REPO/results/2026-12-03/mppi_0b6/sim/g_valid.py" --run "$out/${TAG}_gvalid" \
+    --ns "/$NS" --name "$G" --others "$L1"
+}
+trap cleanup EXIT
+trap 'say "Ctrl+C"; exit 130' INT TERM
+
+# ---- 기록 켜기 ----
+rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
+started=1
+rs "BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
+rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 \
+    --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
+    echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
+
+# ---- 띄우기: 도킹은 PC 대역, G를 더하되 트리 기본은 RPP ----
+rs "DOCK_STUB=1 MPPI_G=1 ./start.sh $NS 0.12 0.10 1.5708" || die "start.sh 실패"
+if [ "$RVIZ" = 1 ]; then
+  if dry; then echo "[pc] RVIZ_MPPI=1 $REPO/tools/real_pode/rviz_pc.sh $NS &"
+  else RVIZ_MPPI=1 setsid "$REPO/tools/real_pode/rviz_pc.sh" "$NS" > "$runs/rviz_$TAG.log" 2>&1 < /dev/null &
+    say "RViz: $runs/rviz_$TAG.log (판이 끝나도 남는다. 창을 닫아 끈다)"
+  fi
+fi
+
+say "Nav2가 뜨기를 기다린다(최대 180 s)"
+if dry; then
+  echo "[pc] ros2 topic echo /$NS/state --once (IDLE까지)"
+  echo "[robot] grep 'MPPI G on' 최신 launch 로그"
+  echo "[pc] ros2 param get /$NS/controller_server controller_plugins ($G 포함)"
+else
+  ok=0; st=
+  end=$((SECONDS + 180))
+  while [ $SECONDS -lt $end ]; do
+    st=$(timeout 8 ros2 topic echo "/$NS/state" --once --qos-reliability best_effort --field state 2> /dev/null | head -1)
+    rs 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && die "launch 로그에 실패 줄이 있다"
+    [ "$st" = IDLE ] && { ok=1; break; }
+    sleep 5
+  done
+  [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
+  rs 'grep -q "MPPI G on" "$(ls -t logs/launch_*.log | head -1)"' || die "launch 로그에 MPPI G on 줄이 없다"
+  plugins=$(timeout 15 ros2 param get "/$NS/controller_server" controller_plugins 2>&1)
+  say "controller: $plugins"
+  grep -q "'$G'" <<<"$plugins" || die "controller 목록에 $G가 없다"
+  say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
+fi
+
+# ---- G로 바꾸기: 남는 메시지(transient_local)를 행동 트리가 Nav2 goal마다 읽는다 ----
+say "고름: $G"
+if dry; then
+  echo "[pc] ros2 topic pub --times 3 --rate 2 ... /$NS/controller_selector std_msgs/msg/String {data: $G}"
+else
+  timeout 20 ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_local --qos-reliability reliable \
+    "/$NS/controller_selector" std_msgs/msg/String "{data: $G}" > "$runs/selector_$TAG.txt" 2>&1
+  prc=$?
+  [ $prc = 0 ] && grep -q 'publishing #3' "$runs/selector_$TAG.txt" || die "controller_selector 발행이 끝나지 않았다(종료 코드 $prc)"
+fi
+
+# ---- 관제: 띄운 20 s 뒤 주문이 들어가 로봇이 움직인다. Ctrl+C로 끝낸다 ----
+say "== 관제 시작(작업공간 $WS). 20 s 뒤 주문 R-001. 로봇이 P-1에 서면 Ctrl+C"
+if dry; then
+  echo "[pc] ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none robots:=$NS map_file:=v7 scenario:=$SC monitor:=false dock_wait_robots:=$NS record:=$runs/fleet_$TAG.jsonl result_dir:=$runs/result_$TAG"
+else
+  # 관제는 SUPER 없이 읽는다(pc_env.sh 머리말). 이 셸의 ros2 명령 환경은 그대로 둔다
+  ( SUPER=0 NAV2FLEET_WS_SETUP="$WS/install/setup.bash" source "$REPO/tools/real_pode/pc_env.sh" || exit 1
+    exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false \
+      fake_robots:=none robots:="$NS" map_file:=v7 scenario:="$SC" monitor:=false \
+      dock_wait_robots:="$NS" record:="$runs/fleet_$TAG.jsonl" result_dir:="$runs/result_$TAG" ) 2>&1 | tee -a "$runs/fleet_$TAG.out"
+  say "관제가 끝났다(종료 코드 ${PIPESTATUS[0]})"
+fi
