@@ -114,7 +114,7 @@ def log_hits(log: Path, recs: list) -> None:
         b = w["b"] if w.get("b") else w["a"]
         for t, kind in hits:
             key = "_forgot" if kind == FORGOT else "_" + kind
-            if w.get("b") and b <= t <= b + r.get("obs_end", 0.0):
+            if w.get("b") and b <= t <= b + min(WIN_S, r.get("obs_end", 0.0)):
                 r[key] += 1
             elif w["a"] <= t <= w["clean_end"]:
                 r[key + "_other"] += 1
@@ -274,9 +274,11 @@ def main():
 
 
 def track_gap(a, b):
-    """두 평균 궤적의 같은 번째 점 사이 최대 거리(짧은 쪽 길이까지)."""
-    n = min(len(a), len(b))
-    return max((math.dist(a[i], b[i]) for i in range(n)), default=None)
+    """두 평균 궤적의 같은 번째 점 사이 최대 거리. 짧은 쪽은 끝점을 늘여 긴 쪽 끝까지 견준다."""
+    if not a or not b:
+        return None
+    n = max(len(a), len(b))
+    return max(math.dist(a[min(i, len(a) - 1)], b[min(i, len(b) - 1)]) for i in range(n))
 
 
 # ---- 정상 경우 V0 · V2 견주기(기준 2.6) ----
