@@ -3,7 +3,8 @@
     python3 results/2026-12-03/gz_cleaner_baseline/band_lengths.py <기록.jsonl>... [--json 출력.json]
 
 Gazebo 기록과 실물 관제 기록 모두 쓴다(ROS 없음, 레포 뿌리의 pc/fleet_core). 재생은 tools/replay.py와 같고,
-재생한 출력이 기록과 다르면 그 기록은 "재생 다름"으로 적고 길이를 내지 않는다.
+기록에 남은 줄이 재생 출력과 한 줄이라도 다르거나 재생이 기록보다 짧으면 "재생 다름"으로 적고 길이를 내지 않는다.
+기록에 남은 출력 줄의 사건만 센다(기록이 끝난 뒤 재생이 더 낸 줄은 쓰지 않고, 그 수만 extra_lines로 적는다).
 사건마다 운반 로봇 둘의 띠를 실제 경로(clean_band_from_plan 켬) · 곧은 선(끔)으로 그려 길이를 적는다.
 관제 상태는 바꾸지 않는다(플래그만 잠깐 뒤집고 되돌리며, 순수 함수 _clean_band · _nav_plan만 부른다).
 """
@@ -46,7 +47,7 @@ def bands(tr, other):
     return out
 
 
-def measure(path, force=False):
+def measure(path):
     lines, entries, _ = rp._read(path)
     head, *rest = entries
     now = [0.0]
@@ -61,7 +62,7 @@ def measure(path, force=False):
             continue
         now[0] = entry["t"]
         getattr(core, entry["in"])(*rp._arguments(entry))
-        for raw in produced[seen:]:
+        for raw in produced[seen:len(lines)]:
             e = json.loads(raw)
             if e.get("out") != "EventOut" or e.get("robot") not in cleaners:
                 continue
@@ -76,28 +77,28 @@ def measure(path, force=False):
                     row["transports"][name] = bands(tr, other)
             rows.append(row)
         seen = len(produced)
-    same = lines[1:] == produced[1:len(lines)] and len(produced) >= len(lines)
-    return {"record": str(path), "same_as_recorded": same, "events": rows if same or force else []}
+    same = len(produced) >= len(lines) and lines[1:] == produced[1:len(lines)]
+    return {"record": str(path), "same_as_recorded": same, "extra_lines": len(produced) - len(lines),
+            "events": rows if same else []}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("records", nargs="+", type=Path)
     ap.add_argument("--json", type=Path)
-    ap.add_argument("--force", action="store_true", help="재생이 달라도 길이를 낸다(스크립트 시험용)")
     a = ap.parse_args()
     out = []
     for path in a.records:
-        r = measure(path, a.force)
+        r = measure(path)
         out.append(r)
         print(f"== {path}: 재생 {'같음' if r['same_as_recorded'] else '다름(길이 안 냄)'}, "
               f"CLEAN_HOME {sum(e['code'] == 'CLEAN_HOME' for e in r['events'])} · "
               f"CLEAN_STUCK {sum(e['code'] == 'CLEAN_STUCK' for e in r['events'])}")
         for e in r["events"]:
-            n = e["named"]
-            b = e["transports"].get(n, {})
-            print(f"  {e['t']:9.1f} {e['code']:11s} {n}: 실제 경로 띠 {b.get('plan')} m "
-                  f"(경로 씀 {b.get('plan_used')}) · 곧은 선 띠 {b.get('straight')} m · 받은 경로 {b.get('received_len')} m")
+            for n, b in e["transports"].items():
+                mark = "*" if n == e["named"] else " "
+                print(f"  {e['t']:9.1f} {e['code']:11s} {mark}{n}: 실제 경로 띠 {b.get('plan')} m "
+                      f"(경로 씀 {b.get('plan_used')}) · 곧은 선 띠 {b.get('straight')} m · 받은 경로 {b.get('received_len')} m")
     if a.json:
         a.json.write_text(json.dumps(out, ensure_ascii=False, indent=1))
     return 0

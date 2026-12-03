@@ -53,6 +53,7 @@ unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT 
 
 one() {  # $1 = 판 폴더 이름
   out=$R/$1
+  [ ! -e "$out" ] || { echo "[$1] folder exists, not overwriting"; return 1; }
   mkdir -p "$out"; cd "$out" || return 1
   t0=$(date +%s)
   echo "[$1] start $(date -Is)" | tee "$out/run_meta.txt"
@@ -84,7 +85,10 @@ one() {  # $1 = 판 폴더 이름
     if [ -e "$f" ]; then
       ships=$(grep -c '"status": "SHIPPED"' "$f"); lap=$(grep -c '"code": "CLEAN_LAP_DONE"' "$f")
       if [ "$ships" -ge 8 ] && [ "$lap" -ge 1 ]; then
-        [ -z "$done_at" ] && done_at=$(date +%s)
+        if [ -z "$done_at" ]; then
+          done_at=$(date +%s)
+          echo "[$1] reached: ships $ships, laps $lap after $(( done_at - t0 ))s" | tee -a "$out/run_meta.txt"
+        fi
         if [ $(( $(date +%s) - done_at )) -ge 20 ]; then
           echo "[$1] stop: ships $ships, laps $lap" | tee -a "$out/run_meta.txt"
           stop_group $lpid; break
@@ -101,18 +105,24 @@ one() {  # $1 = 판 폴더 이름
   sleep 5
 }
 
-good=$(ls -d "$R"/run_* 2>/dev/null | wc -l)
-tried=$(( good + $(ls -d "$R"/discard_* "$R"/nocheck_* 2>/dev/null | wc -l) ))
+count() { find "$R" -maxdepth 1 -mindepth 1 -type d -regex ".*/\($1\)_[0-9]+" | wc -l; }
+for d in $(find "$R" -maxdepth 1 -mindepth 1 -type d -regex '.*/try_[0-9]+'); do
+  mv "$d" "$R/aborted_${d##*_}"; echo "[$(basename "$d")] left from a stopped batch -> aborted_${d##*_}" | tee -a "$R/runs.txt"
+done
+good=$(count run)
+tried=$(find "$R" -maxdepth 1 -mindepth 1 -type d -regex '.*/\(run\|discard\|nocheck\|aborted\)_[0-9]+' \
+        -printf '%f\n' | sed 's/.*_//' | sort -n | tail -n 1)
+tried=${tried:-0}
 while [ "$good" -lt "$NEED" ] && [ "$tried" -lt "$TRIES" ]; do
   tried=$(( tried + 1 ))
   name=try_$tried
   lock "$name" || exit 3
-  one "$name"
+  one "$name" || { unlock; exit 4; }
   unlock
   rtf=$(python3 -c "import json; print(json.load(open('$R/$name/fleet_check.json'))['real_time_factor'])" 2>/dev/null)
   if python3 -c "import sys; sys.exit(0 if float('${rtf:-0}') >= 0.9 else 1)"; then
-    good=$(( good + 1 )); mv "$R/$name" "$R/run_$good"
-    echo "[$name] real_time_factor $rtf -> run_$good" | tee -a "$R/runs.txt"
+    good=$(( good + 1 )); mv "$R/$name" "$R/run_$tried"
+    echo "[$name] real_time_factor $rtf -> run_$tried (good $good)" | tee -a "$R/runs.txt"
   elif [ -z "$rtf" ]; then
     mv "$R/$name" "$R/nocheck_$tried"
     echo "[$name] no real_time_factor (fleet_check.json missing) -> nocheck_$tried" | tee -a "$R/runs.txt"
