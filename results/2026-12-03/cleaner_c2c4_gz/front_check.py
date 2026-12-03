@@ -24,8 +24,10 @@ def check(run: Path) -> dict:
     states = bag[TOPIC]
     truth_raw = bag["/pode3/sim/truth"]
     out["samples"] = len(states)
-    if not states or not truth_raw:
+    if not states:
         return out
+    if not truth_raw:
+        raise RuntimeError("no /pode3/sim/truth in the bag")
     pose = lambda m: (m.pose.pose.position.x, m.pose.pose.position.y, A.yaw_of(m.pose.pose.orientation))  # noqa: E731
     truth = S.Track([(S.stamp(m), *pose(m)) for _, m in truth_raw])
     seen = nonzero = far = far_nonzero = 0
@@ -34,7 +36,7 @@ def check(run: Path) -> dict:
     for _, m in states:
         x, y, _ = truth.at(S.stamp(m))
         gap = min(x - A.X0, A.X1 - x, y - A.Y0, A.Y1 - y)
-        on = abs(m.applied_shift) > 1e-6
+        on = m.applied_shift != 0.0
         seen += bool(m.wall_seen)
         nonzero += on
         biggest = max(biggest, abs(m.applied_shift))
@@ -51,9 +53,12 @@ def check(run: Path) -> dict:
 
 
 if __name__ == "__main__":
+    failed = 0
     for arg in sys.argv[1:]:
         try:
             print(json.dumps(check(Path(arg)), ensure_ascii=False))
         except Exception as ex:
+            failed = 1
             print(json.dumps({"run": Path(arg).name, "error": f"{type(ex).__name__}: {ex}"}, ensure_ascii=False))
             print(f"{arg}: {type(ex).__name__}: {ex}", file=sys.stderr)
+    sys.exit(failed)

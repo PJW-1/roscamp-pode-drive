@@ -39,17 +39,22 @@ def num(v, unit=""):
 
 
 def verdict(rows):
-    ratios = [r.get("edge_follow_in_2_4cm") for r in rows]
     if not rows:
         return "판 없음"
-    if any(v is None for v in ratios):
-        return f"판정 못 함(비율 없는 판 {sum(v is None for v in ratios)})"
-    low = [r["run"] for r in rows if r["edge_follow_in_2_4cm"] < NEED]
+    names = [r["run"] for r in rows]
+    if len(set(names)) != len(names):
+        return f"판정 못 함: 같은 판이 두 번 들어 있다({sorted(n for n in set(names) if names.count(n) > 1)})"
+    ratios = {r["run"]: r.get("edge_follow_in_2_4cm") for r in rows}
+    low = [n for n, v in ratios.items() if v is not None and v < NEED]
+    missing = [n for n, v in ratios.items() if v is None]
     if low:
-        return f"기준 2 미달: {len(rows)}판 가운데 {len(low)}판이 90 % 밑({', '.join(low)})"
-    if len(rows) < RUNS:
-        return f"판정 못 함: 남은 판이 {len(rows)}판({RUNS}판 필요), 남은 판은 모두 90 % 이상"
-    return f"기준 2 채움: {len(rows)}판 모두 90 % 이상"
+        more = f", 비율 없는 판 {len(missing)}" if missing else ""
+        return f"기준 2 미달: {len(rows)}판 가운데 {len(low)}판이 90 % 밑({', '.join(low)}){more}"
+    if missing:
+        return f"판정 못 함: 비율 없는 판 {len(missing)}({', '.join(missing)})"
+    if len(rows) != RUNS:
+        return f"판정 못 함: 판이 {len(rows)}판({RUNS}판 필요), 있는 판은 모두 90 % 이상"
+    return f"기준 2 채움: {RUNS}판 모두 90 % 이상"
 
 
 def criteria(g, title):
@@ -67,7 +72,8 @@ def criteria(g, title):
             continue
         gaps = r.get("edge_follow_gap_mm_p0_50_100") or [None] * 3
         fr = front.get(r["run"], {})
-        fr_txt = "—" if not fr.get("samples") else (
+        no_front = "앞 벽 기록 없음" if g == "h" else "—"
+        fr_txt = (f"분석 실패: {fr['error']}" if "error" in fr else no_front) if not fr.get("samples") else (
             f"{pct(fr.get('far_shift_nonzero_frac'))} ({fr.get('far_shift_nonzero')} / {fr.get('far_samples')}) / "
             f"{fr.get('shift_abs_max_mm')} mm")
         mon = r.get("monitor") or {}
