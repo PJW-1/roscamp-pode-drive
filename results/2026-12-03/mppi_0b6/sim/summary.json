@@ -277,6 +277,271 @@
      "time_mean": 11.741000000000001
     }
    }
+  },
+  "N_e3box": {
+   "scen": "e3_box",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0
+   },
+   "handoff": {
+    "FollowPathMPPI_L1": {
+     "n": 101,
+     "count": {
+      "attach": 18,
+      "overshoot": 54,
+      "slow": 27,
+      "wrong_way": 0,
+      "wobble": 0,
+      "other": 2
+     },
+     "ratio": {
+      "attach": 0.1782178217821782,
+      "overshoot": 0.5346534653465347,
+      "slow": 0.26732673267326734,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.019801980198019802
+     },
+     "cond_ratio": {
+      "attach": 0.1782178217821782,
+      "overshoot": 0.5544554455445545,
+      "slow": 0.27722772277227725,
+      "wrong_way": 0.10891089108910891,
+      "wobble": 0.0
+     },
+     "clean_n": 35,
+     "clean_ratio": {
+      "attach": 0.22857142857142856,
+      "overshoot": 0.7142857142857143,
+      "slow": 0.05714285714285714,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.0
+     },
+     "w_split": {
+      "hi_n": 78,
+      "hi_overshoot": 53,
+      "lo_n": 23,
+      "lo_overshoot": 1
+     },
+     "b_trace": 0.31,
+     "b_n": 100,
+     "w_odom_h_abs_p50": 0.6665,
+     "w_cmd_h_abs_p50": 0.7228,
+     "w_odom_h_abs_mean": 0.6601267326732673,
+     "w_cmd_h_abs_mean": 0.6995435643564356
+    },
+    "FollowPathMPPI_N04": {
+     "n": 89,
+     "count": {
+      "attach": 33,
+      "overshoot": 3,
+      "slow": 37,
+      "wrong_way": 0,
+      "wobble": 0,
+      "other": 16
+     },
+     "ratio": {
+      "attach": 0.3707865168539326,
+      "overshoot": 0.033707865168539325,
+      "slow": 0.4157303370786517,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.1797752808988764
+     },
+     "cond_ratio": {
+      "attach": 0.3707865168539326,
+      "overshoot": 0.0449438202247191,
+      "slow": 0.47191011235955055,
+      "wrong_way": 0.056179775280898875,
+      "wobble": 0.02247191011235955
+     },
+     "clean_n": 27,
+     "clean_ratio": {
+      "attach": 0.5555555555555556,
+      "overshoot": 0.037037037037037035,
+      "slow": 0.0,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.4074074074074074
+     },
+     "w_split": {
+      "hi_n": 28,
+      "hi_overshoot": 2,
+      "lo_n": 61,
+      "lo_overshoot": 1
+     },
+     "b_trace": 0.6292134831460674,
+     "b_n": 89,
+     "w_odom_h_abs_p50": 0.3569,
+     "w_cmd_h_abs_p50": 0.4,
+     "w_odom_h_abs_mean": 0.2912078651685393,
+     "w_cmd_h_abs_mean": 0.32893370786516857
+    }
+   },
+   "safe": {
+    "FollowPathMPPI_L1": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 1,
+     "stalled": 0,
+     "unknown": 0
+    },
+    "FollowPathMPPI_N04": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 0,
+     "stalled": 1,
+     "unknown": 0
+    }
+   },
+   "time": {
+    "FollowPathMPPI_L1": {
+     "to_e3": [
+      16.108800000000016,
+      0.3027945691572264
+     ],
+     "to_oout": [
+      13.669199999999993,
+      1.1172424863624433
+     ]
+    },
+    "FollowPathMPPI_N04": {
+     "to_e3": [
+      18.2832,
+      1.0589000246587144
+     ],
+     "to_oout": [
+      12.99639999999999,
+      0.3054738832262668
+     ]
+    }
+   },
+   "legs": {
+    "FollowPathMPPI_L1": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": 4.5084000000000035,
+     "reint_se": 0.48914416344425476,
+     "dori_mean": 12.33440522319429,
+     "dori_se": 0.3564570836828926,
+     "contact_reps": 1,
+     "blocked_legs": 0,
+     "turn_mean": 5.8272,
+     "time_mean": 14.889000000000005
+    },
+    "FollowPathMPPI_N04": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": 1.1089000000000115,
+     "reint_se": 0.2234553281625004,
+     "dori_mean": 10.246236757235545,
+     "dori_se": 1.1130075123537195,
+     "contact_reps": 0,
+     "blocked_legs": 1,
+     "turn_mean": 7.742000000000004,
+     "time_mean": 15.639799999999997
+    }
+   }
+  },
+  "M_odom30": {
+   "scen": "oe3",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0
+   },
+   "handoff": {
+    "FollowPathMPPI_L1": {
+     "n": 100,
+     "count": {
+      "attach": 18,
+      "overshoot": 65,
+      "slow": 15,
+      "wrong_way": 0,
+      "wobble": 0,
+      "other": 2
+     },
+     "ratio": {
+      "attach": 0.18,
+      "overshoot": 0.65,
+      "slow": 0.15,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.02
+     },
+     "cond_ratio": {
+      "attach": 0.18,
+      "overshoot": 0.66,
+      "slow": 0.17,
+      "wrong_way": 0.08,
+      "wobble": 0.0
+     },
+     "clean_n": 35,
+     "clean_ratio": {
+      "attach": 0.3142857142857143,
+      "overshoot": 0.6857142857142857,
+      "slow": 0.0,
+      "wrong_way": 0.0,
+      "wobble": 0.0,
+      "other": 0.0
+     },
+     "w_split": {
+      "hi_n": 85,
+      "hi_overshoot": 64,
+      "lo_n": 15,
+      "lo_overshoot": 1
+     },
+     "b_trace": 0.24242424242424243,
+     "b_n": 99,
+     "w_odom_h_abs_p50": 0.701,
+     "w_cmd_h_abs_p50": 0.767,
+     "w_odom_h_abs_mean": 0.6925979999999999,
+     "w_cmd_h_abs_mean": 0.731653
+    }
+   },
+   "safe": {
+    "FollowPathMPPI_L1": {
+     "legs": 20,
+     "ok": 20,
+     "complete": true,
+     "contact_reps": 0,
+     "stalled": 1,
+     "unknown": 0
+    }
+   },
+   "time": {
+    "FollowPathMPPI_L1": {
+     "to_e3": [
+      17.7348,
+      1.1710933239214287
+     ],
+     "to_oout": [
+      16.3204,
+      1.3565926531817385
+     ]
+    }
+   },
+   "legs": {
+    "FollowPathMPPI_L1": {
+     "legs": 20,
+     "ok": 20,
+     "reint_mean": 5.8882,
+     "reint_se": 0.740800447595636,
+     "dori_mean": 12.816777115729355,
+     "dori_se": 0.22399432964487043,
+     "contact_reps": 0,
+     "blocked_legs": 1,
+     "turn_mean": 7.130999999999991,
+     "time_mean": 17.0276
+    }
+   }
   }
  },
  "real_1202_l1": {
@@ -350,7 +615,7 @@
     ],
     "grade_12": "지지",
     "grade": "③ 못 채움",
-    "box_cell": null
+    "box_cell": "N_e3box"
    },
    "N_oe3|N06": {
     "n": [
@@ -390,6 +655,20 @@
      true,
      true,
      true
+    ]
+   },
+   "M_odom30": {
+    "grade": "재현 안 됨",
+    "top": [
+     "overshoot",
+     "overshoot"
+    ],
+    "tvd": 0.026153846153846146,
+    "reint": 5.8882,
+    "c": [
+     true,
+     true,
+     false
     ]
    }
   }
