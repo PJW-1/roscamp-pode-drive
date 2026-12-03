@@ -28,6 +28,10 @@
 7. [확정] 보드 97 % 넘은 초는 대부분 기동 중이다(판 1 · 2 · 3 · 구간 판: 17 · 18 · 18 · 16초 가운데 13 · 15 · 14 · 14). G 구간 안은 1 · 1 · 3 · 0초이고, 모두 위 혹의 초다. 나머지는 판을 내리는 중(Ctrl+C 뒤, 컨테이너 0 ~ 66 %)이다.
 8. [확정] 넘은 호출 ±1 s 안에 관제 명령(ORDER · ZONE · SEGMENT, MoveOrderCmd)은 0/16이다. Nav2 goal 상태 바뀜, controller 고름, bag 녹화 로그 줄도 0/16이다. AMCL 갱신 · plan 재계획 · costmap은 모든 호출의 87 ~ 100 % 곁에 있어 가르지 못한다(`summary.md` 동시 비율 표).
 
+## 덧붙임: C1 · C2의 top으로 본 것 (12-03 밤)
+
+찾은 것 4를 top 기록으로 봤다(`1203_c1/`, `1203_c2/`, 정리는 `../../README.md` 8절). 혹 초에 CPU를 쓰는 것은 `polkitd` · `dbus-daemon` · `systemd` · `bluetoothd` · `gnome-shell` 등이고, 혹 초 ±1 s 안에 `sshd`가 CPU를 쓴 비율은 C1 24/25, C2 26/26이다. 시각이 겹친다는 것까지가 확정이고, ssh 접속이 원인인지는 `SSH_MUX=1` 또는 `WATCH_S=7` 판으로 가린다.
+
 ## 기록되지 않은 것
 
 - cpu csv는 `component_conta*` · `pode_fsm*`만 잡았다. sshd, rosbag2 녹화기, sllidar, bringup, plan_keep, 커널(softirq)은 "그 밖" 합으로만 보인다. si · hi · wa도 없다.
