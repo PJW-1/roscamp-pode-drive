@@ -6,6 +6,7 @@ box: pode3 x < 1.20이고 놓기 검사를 통과하면 바로 놓고 60 s 뒤 �
 person: pode3 x >= 1.00이 되면 (1.45,0.29)에 원기둥을 두고 (1.45,0.15)로 0.15 m/s로 걷고, 12 s 서 있다가
         돌아와 치운다. 어떤 로봇이든 중심이 0.183 m 안이면 그 동안 멈춘다. 시간은 모두 시뮬 시간.
 기록(ref_mover.jsonl): pose는 요청한 자리, push는 위치 요청의 응답, model은 Gazebo가 알린 모델의 실제 자세다.
+model의 tm은 Gazebo 메시지의 시뮬 시각이다. 새 메시지가 오지 않으면 model을 적지 않는다.
 """
 import argparse
 import json
@@ -113,7 +114,9 @@ def run(mode, out):
         def _on_gz_poses(self, m):
             for p in m.pose:
                 if p.name == cfg["name"]:
-                    self.model = (p.position.x, p.position.y, p.position.z)
+                    tm = m.header.stamp.sec + m.header.stamp.nsec * 1e-9
+                    self.model = (p.position.x, p.position.y, p.position.z,
+                                  p.orientation.z, p.orientation.w, tm)
                     return
 
         def _on_event(self, m):
@@ -178,13 +181,14 @@ def run(mode, out):
                     self._move_person(dt, t)
             if self.pos is not None:
                 self.rec(ev="pose", x=round(self.pos[0], 4), y=round(self.pos[1], 4))
-            # 모델의 실제 자세: 바뀌었거나 1 s가 지났으면 적는다
+            # 모델의 실제 자세: 새 메시지이고, 자리가 바뀌었거나 앞 기록보다 1 s 뒤면 적는다
             got = self.model
-            if got is not None:
-                was = self.model_logged
-                if was is None or t - was[1] >= 1.0 or math.dist(got, was[0]) > 1e-4:
-                    self.model_logged = (got, t)
-                    self.rec(ev="model", x=round(got[0], 4), y=round(got[1], 4), z=round(got[2], 4))
+            was = self.model_logged
+            if got is not None and (was is None or got[5] > was[5]):
+                if was is None or got[5] - was[5] >= 1.0 or math.dist(got[:3], was[:3]) > 1e-4:
+                    self.model_logged = got
+                    self.rec(ev="model", tm=round(got[5], 3), x=round(got[0], 4), y=round(got[1], 4),
+                             z=round(got[2], 4), qz=round(got[3], 4), qw=round(got[4], 4))
 
         def _try_spawn(self, p3):
             xy = cfg["xy"] if mode == "box" else cfg["start"]

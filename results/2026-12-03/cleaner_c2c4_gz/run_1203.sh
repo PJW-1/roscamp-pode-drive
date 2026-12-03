@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # 12-03 학원 PC: FollowWall 참고 판(충돌 검사 켬 4판)과 기준 2 원인 가르기 판(6판), headless.
 # 사용: run_1203.sh <이름...>   이름: c1 c2(원기둥, 충돌 검사 켬) c3 c4(장애물 없음, 충돌 검사 켬) b1~b6(FollowWall 켬, 기본)
-# 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discardN으로 옮기고 다시 돈다(두 번까지).
-# 끝나면(성공이든 실패든) 잠금을 풀고 $R.done을 남긴다.
+# 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discard_<시각>으로 옮기고 다시 돈다(두 번까지: 잠금을 쥔 시간에 끝을 두려고).
+# 세 번 모두 밑이면 그 이름은 판이 없다고 적고, 끝 코드 3으로 끝난다.
+# 이미 있는 판 폴더는 덮어쓰지 않는다(있으면 시작하지 않는다). 잠금을 쥔 실행만 끝날 때 잠금을 풀고 $R.done을 남긴다.
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 LOCK=/home/ane/ros2camp/.heavy_run.lock
 R=/home/ane/gz_runs/fw_c2c4_1203
@@ -12,8 +13,10 @@ MOVER=$W/results/2026-12-02/cleaner_c2c4_gz/ref_mover.py
 DOMAIN=61
 HELD=0
 cleanup() {
-  if [ "$HELD" = 1 ]; then rm -f "$LOCK/owner"; rmdir "$LOCK" 2>/dev/null; fi
-  mkdir -p "$(dirname "$R")"; touch "$R.done"
+  if [ "$HELD" = 1 ]; then
+    rm -f "$LOCK/owner"; rmdir "$LOCK" 2>/dev/null
+    mkdir -p "$(dirname "$R")"; touch "$R.done"
+  fi
 }
 trap cleanup EXIT
 lpid=""; bpid=""; mpid=""
@@ -25,8 +28,19 @@ on_signal() {
 trap on_signal INT TERM
 cd "$HOME" || exit 1
 [ $# -gt 0 ] || { echo "usage: run_1203.sh <c1..c4|b1..b6>..."; exit 2; }
+folder() {  # $1 = 짧은 이름 -> 판 폴더 이름
+  case $1 in
+    c1|c2) echo "$1_ref_person_cc";;
+    c3|c4) echo "$1_lap_cc";;
+    *)     echo "$1_on";;
+  esac
+}
+seen=" "
 for n in "$@"; do
   [[ $n =~ ^(c[1-4]|b[1-6])$ ]] || { echo "bad name: $n"; exit 2; }
+  case $seen in *" $n "*) echo "name given twice: $n"; exit 2;; esac
+  seen="$seen$n "
+  [ ! -e "$R/$(folder "$n")" ] || { echo "run folder exists, not overwriting: $R/$(folder "$n")"; exit 2; }
 done
 
 # 무거운 실행 공유 잠금(디렉터리)
@@ -114,21 +128,30 @@ one() {  # $1 = 판 이름(폴더), $2 = 충돌 검사 true|false, $3 = mover �
   ls "$out" >> "$out/run_meta.txt"
 }
 
+missing=""
 for n in "$@"; do
+  name=$(folder "$n")
   case $n in
-    c1|c2) name=${n}_ref_person_cc; cc=true;  mover=person;;
-    c3|c4) name=${n}_lap_cc;        cc=true;  mover="";;
-    b*)    name=${n}_on;            cc=false; mover="";;
+    c1|c2) cc=true;  mover=person;;
+    c3|c4) cc=true;  mover="";;
+    b*)    cc=false; mover="";;
   esac
+  kept=0
   for try in 0 1 2; do
-    rm -rf "$R/$name"
     one "$name" "$cc" "$mover"
-    line=$(python3 "$HERE/rtf.py" "$R/$name" 2>> "$R/rtf.err")
-    rtf=$(echo "$line" | awk '{print $6}')
+    # 판정은 rtf.py의 끝 코드(반올림하지 않은 값이 0.9 이상이면 0)로 한다
+    line=$(python3 "$HERE/rtf.py" "$R/$name" 2>> "$R/rtf.err"); ok=$?
     echo "$name try $try | $line | $(grep 'launch exit' "$R/$name/run_meta.txt")" | tee -a "$R/rtf_runs.txt"
-    if awk -v r="${rtf:-0}" 'BEGIN {exit !(r >= 0.9)}'; then break; fi
-    echo "$name try $try DISCARDED (rtf ${rtf:-0} < 0.9)" | tee -a "$R/rtf_runs.txt"
-    rm -rf "$R/$name.discard$try"; mv "$R/$name" "$R/$name.discard$try"
+    if [ "$ok" = 0 ]; then kept=1; break; fi
+    echo "$name try $try DISCARDED (rtf below 0.9 or not measured)" | tee -a "$R/rtf_runs.txt"
+    mv "$R/$name" "$R/$name.discard_$(date +%H%M%S)"
   done
+  if [ "$kept" = 0 ]; then
+    missing="$missing $name"
+    echo "$name NO VALID RUN after 3 tries" | tee -a "$R/rtf_runs.txt"
+  fi
 done
+if [ -n "$missing" ]; then
+  echo "finished with no valid run for:$missing $(date -Is)"; exit 3
+fi
 echo "all done $(date -Is)"
