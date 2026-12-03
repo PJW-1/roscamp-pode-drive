@@ -52,6 +52,17 @@ for V in $VARIANTS; do
   setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$SCEN" gui:=false rviz:=none \
     nav_log_level:=info fleet:=false result_dir:="$D/gz_result" "${EXTRA[@]}" > "$D/stack.log" 2>&1 &
   PGID=$!
+  # wait_ready(로봇 IDLE 확인, 180 s 넘으면 런치를 내림)가 끝난 뒤에 판을 시작한다.
+  # 먼저 로봇을 움직이면 IDLE을 못 보고 런치 전체가 내려간다
+  ok=0
+  for _ in $(seq 240); do
+    grep -q "wait_ready-[0-9]*\]: process has finished cleanly" "$D/stack.log" && { ok=1; break; }
+    grep -q "wait_ready-[0-9]*\]: process has died" "$D/stack.log" && break
+    sleep 1
+  done
+  if [ "$ok" != 1 ]; then
+    echo "$(date -Is) $V wait_ready did not finish cleanly" >> "$OUT/runs.txt"; rc=4; stop; continue
+  fi
   python3 "$HERE/trial_gz.py" --out "$D/trials.jsonl" --log "$D/stack.log" --variant "$V" \
     --n "$N" 2>&1 | tee -a "$D/trial.out"
   r=${PIPESTATUS[0]}
