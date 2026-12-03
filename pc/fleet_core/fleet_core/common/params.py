@@ -131,7 +131,7 @@ class FleetParams:
     clean_yield_band_m: float = 0.30
     clean_yield_margin_m: float = 0.05
     # 운반 로봇이 보고한 실제 Nav2 경로로 띠를 그린다
-    clean_band_from_plan: bool = False
+    clean_band_from_plan: bool = True
     clean_plan_max_age_s: float = 60.0
     clean_plan_off_m: float = 0.15
     clean_yield_near_m: float = 0.30

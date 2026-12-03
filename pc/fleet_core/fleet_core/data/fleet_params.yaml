@@ -106,7 +106,7 @@ clean_base_check: all         # 남의 쥔 base 보기: all(전부) / ahead(지�
 clean_conflict_ahead_m: 1.0   # ahead일 때 보는 앞 거리. 비킬 길은 운반 로봇 길의 첫 구간과 이 거리 안을 가로지르지 않는다
 clean_yield_band_m: 0.30      # 만남 띠 폭(몸 지름 + 여유): 선 청소 로봇이 운반 로봇 띠 중심선에서 반폭 + 몸 반지름 안이면 만나고, 비킬 점은 그 밖에서 고른다. 달리는 다리는 clean_conflict_reach_m으로 본다
 clean_yield_margin_m: 0.05    # 비킬 점은 띠에서 반폭 + 몸 반지름보다 이만큼 더 떨어진 곳(Nav2 xy_goal_tolerance와 같게): 덜 가서 멈춰도 띠 밖
-clean_band_from_plan: false   # 켜면 운반 로봇이 nav_goal 조각에서 보고한 실제 Nav2 경로(move_plan)로 띠의 첫 구간을 그린다. 끄거나 쓸 경로가 없으면 곧은 선
+clean_band_from_plan: true    # 켜면 운반 로봇이 nav_goal 조각에서 보고한 실제 Nav2 경로(move_plan)로 띠의 첫 구간을 그린다. 끄거나 쓸 경로가 없으면 곧은 선
 clean_plan_max_age_s: 60.0    # 받은 지 이보다 오래된 경로는 쓰지 않는다(로봇은 조각을 시작할 때와 경로가 바뀔 때만 보낸다)
 clean_plan_off_m: 0.15        # 로봇이 경로에서, 또는 경로 끝이 조각 끝 지점에서 이보다 멀면 그 경로를 쓰지 않는다
 clean_yield_near_m: 0.30      # 청소 로봇이 움직이는 중 운반 로봇과 거리가 이 안에서 줄어들면 만난다(near_m과 같게)
