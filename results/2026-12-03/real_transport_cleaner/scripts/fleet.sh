@@ -31,6 +31,8 @@ diff = {k for k in base if base[k] != mine[k]}
 assert diff == {"clean_max_laps"}, diff
 assert mine["clean_max_laps"] == 1 and mine["clean_edge_every"] == 0 and mine["clean_band_from_plan"] is True
 PY
+# 같은 TAG로 동시에 띄워도 앞 기록을 덮지 않게 기록 파일을 여기서 하나만 만든다(set -C)
+( set -C; : > "$runs/fleet_$TAG.jsonl" ) 2>/dev/null || die "$runs/fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"
 say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), params $params, domain $ROS_DOMAIN_ID)"
 exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
   robots:="pode1 pode2 pode3" cleaners:=pode2 map_file:=v7 scenario:=real_three_orders monitor:=false \

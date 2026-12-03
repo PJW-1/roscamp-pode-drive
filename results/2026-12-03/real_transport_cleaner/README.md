@@ -13,7 +13,7 @@
 | pode3 | 192.168.0.202 (`pinky_06c5`) | 옛 키트(`SOURCE_COMMIT` 없음, `pode_plan_keep` · `pode_timing_shim` 없음) | `ae89155d` | 9 패키지 7분 48초 통과 | 같음 |
 
 - 배포: `tools/real_pode/deploy.sh pinky@<주소>`(main 체크아웃 `ae89155d`, 작업 트리 깨끗), 로봇에서 `colcon build --parallel-workers 2`.
-- md5: `scripts/md5_check.sh ae89155d <세 주소>`가 9개 패키지 소스(파일 목록까지)와 커밋에 든 실행 묶음 파일을 비교한다. 빌드 뒤 세 대 모두 패키지 190개 파일(정렬 목록 md5 `a10b094ebb78`), 실행 묶음 44개 파일이 같다. 설치본 `pode_fsm/node.py`가 소스와 같고 `MovePlan` 메시지가 설치돼 있다.
+- md5: `scripts/md5_check.sh ae89155d <세 주소>`가 9개 패키지 소스(파일 목록까지)와 커밋에 든 실행 묶음 파일을 비교한다. 빌드 뒤 세 대 모두 패키지 190개 파일(정렬 목록 md5 `a10b094ebb78`), 실행 묶음 44개 파일이 같다. 설치본 `pode_fsm/node.py`가 소스와 같고 `MovePlan` 메시지가 설치돼 있다. 판 뒤 심볼릭 링크까지 목록에 넣은 검사로 pode3을 다시 봤고 같았다(심볼릭 링크 0). pode1은 꺼져 있었고, pode2는 판 뒤 다른 세션이 다시 배포했다.
 - 시계: 세 대 모두 NTP 동기(`timedatectl`), ssh로 잰 PC와의 차이는 ssh 지연을 포함해 +2.0~+2.1 s.
 - pode3 자동 업데이트: `apt-daily.timer` · `apt-daily-upgrade.timer`를 껐다(pode1 · pode2와 같은 상태). 배포 전 pode3 배터리 7.57 V, 디스크 여유 9.0 GB, 필요한 Nav2 플러그인 모두 깔려 있음.
 - 넣지 않은 것: 병합 전 브랜치(MPPI 지연 보상, 명령 유실 고침, FollowWall 후보, 양보 고침 후보 2).
@@ -91,3 +91,4 @@ move_plan을 켠 Pi 4 CPU(판 구간 18:54:26~18:57:56, 1 s 표본 210개. CPU �
 - 로봇마다 `stop.sh` → bag 멈춤. pode1 · pode2에 `joint_state_publisher`가 남아 정확한 PID로 껐다.
 - `cpu_log.py`는 `kill -INT`로 멈추지 않아서(비대화형 셸에서 띄운 백그라운드 프로세스가 SIGINT 무시를 물려받음) PID와 명령줄을 확인한 뒤 TERM으로 멈췄다.
 - pode3(팀 로봇): main 배포본과 apt 타이머 끔은 지시대로 그대로 둔다. 판 bag · 로그는 로봇에도 남아 있다.
+- 판 뒤 Codex 검토에서 나온 실행 스크립트 결함을 고쳤다: 정지 · 시작 실패를 성공으로 보고함, 시작 중 비상 정지 뒤에도 출발함, cpu_log가 SIGINT로 안 멈춤, cpu.pid가 남의 PID면 신호를 보냄, status의 bag 판정이 남의 명령줄에 걸림, 같은 TAG의 관제 기록을 덮을 수 있음, md5 목록에서 심볼릭 링크가 빠짐. `scripts/test_robots.sh`(가짜 ssh, 8개)로 확인했다. 판은 고치기 전 스크립트로 돌았다.
