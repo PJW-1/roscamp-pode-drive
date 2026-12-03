@@ -16,6 +16,9 @@ WS=${WS:-$HOME/gg_build/real-tc}
 # 1(기본): MPPI 호출이 50 ms를 넘으면 판을 멈춘다. 0: 적기만 하고 계속 간다(12-03 사용자 결정으로 한 판)
 OVER_SLOW_STOP=${OVER_SLOW_STOP-1}
 MAIN=$$
+# BAG 1(기본): 로봇 bag을 켠다. 0: 끈다(CPU 견줌용). CTL G(기본) | RPP: Nav2 goal 구간을 모는 controller(스택은 같다)
+BAG=${BAG-1}
+CTL=${CTL-G}
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../../.." && pwd)
@@ -26,9 +29,12 @@ log="$runs/run_$TAG.log"
 L1=FollowPathMPPI
 G=FollowPathMPPI_G
 RPP=FollowPathGoal
+SEL=$G; [ "$CTL" = G ] || SEL=$RPP
 
 [[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
 [[ $OVER_SLOW_STOP == 0 || $OVER_SLOW_STOP == 1 ]] || { echo "bad OVER_SLOW_STOP: $OVER_SLOW_STOP"; exit 2; }
+[[ $BAG == 0 || $BAG == 1 ]] || { echo "bad BAG: $BAG"; exit 2; }
+[[ $CTL == G || $CTL == RPP ]] || { echo "bad CTL: $CTL"; exit 2; }
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
@@ -60,7 +66,7 @@ if ! dry; then
   [ ! -e "$out/$TAG" ] && [ ! -e "$runs/fleet_$TAG.jsonl" ] || die "PC에 $out/$TAG 또는 fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"
   SUPER=1 source "$REPO/tools/real_pode/pc_env.sh" || die "pc_env.sh"
 fi
-say "== $TAG 시작: $NS 주문 판(G), 시나리오 $(basename "$SC") (DRY=$DRY)"
+say "== $TAG 시작: $NS 주문 판(controller $CTL, 로봇 bag $BAG), 시나리오 $(basename "$SC") (DRY=$DRY)"
 dry || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
 [ "$OVER_SLOW_STOP" = 1 ] || say "!!! 50 ms 초과에 멈추지 않는다(OVER_SLOW_STOP=0, 사용자 결정). 쓰로틀 비트에는 멈춘다 !!!"
 say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
@@ -69,6 +75,7 @@ say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr 
 started=0
 watch=()
 frc=0
+pcbag=
 cleanup() {
   trap - EXIT
   trap '' INT TERM
@@ -86,14 +93,21 @@ cleanup() {
   fi
   rs "[ -s logs/cpu_$TAG.pid ] || exit 0; pid=\$(cat logs/cpu_$TAG.pid); kill -INT \$pid 2> /dev/null
       for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || exit 0; sleep 0.5; done; kill -TERM \$pid"
-  rs './bag_record.sh stop'
+  rs "[ -s logs/top_$TAG.pid ] && kill \$(cat logs/top_$TAG.pid) 2> /dev/null"
+  [ -z "$pcbag" ] || { kill -INT "$pcbag" 2> /dev/null; for _ in $(seq 30); do kill -0 "$pcbag" 2> /dev/null || break; sleep 0.1; done; }
+  [ "$BAG" = 0 ] || rs './bag_record.sh stop'
   say "throttle 끝: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
   local launch=logs/launch_LATEST.log
   dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
-  pc setsid -w scp -q -r "$R:nav2fleet_real/bags/$TAG" "$out/"
-  pc setsid -w scp -q "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" \
+  if [ "$BAG" = 1 ]; then
+    pc setsid -w scp -q -r "$R:nav2fleet_real/bags/$TAG" "$out/"
+    pc setsid -w scp -q "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
+  fi
+  pc setsid -w scp -q "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/top_$TAG.txt" \
     "$R:nav2fleet_real/$launch" "$out/"
   say "가져온 곳: $out ($(basename "$launch"))"
+  dry || grep -E "timing_total|delay_comp " "$out/$(basename "$launch")" | sed -E 's/.*controller_server\]: //' | tee -a "$log"
+  [ "$BAG" = 1 ] && [ "$CTL" = G ] || return 0
   say "== 기록(계산 시간. G가 Nav2 goal 구간을 몰았으면 호출 수가 0보다 크다)"
   pc python3 "$REPO/tools/mppi_timing/timing_report.py" --bag "$out/$TAG" --controller "$G" \
     --max-p95 25 --max-over-slow 0
@@ -109,10 +123,14 @@ trap 'say "Ctrl+C"; exit 130' INT TERM
 # ---- 기록 켜기 ----
 rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 started=1
-rs "BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
+if [ "$BAG" = 1 ]; then
+  rs "BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
+fi
 rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 \
     --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
+rs "rm -f logs/top_$TAG.pid; setsid top -b -d 1 -w 512 > logs/top_$TAG.txt 2>&1 < /dev/null &
+    echo \$! > logs/top_$TAG.pid" || die "top 기록을 켜지 못했다"
 
 # ---- 띄우기: 도킹은 PC 대역, G를 더하되 트리 기본은 RPP ----
 rs "DOCK_STUB=1 MPPI_G=1 ./start.sh $NS 0.12 0.10 1.5708" || die "start.sh 실패"
@@ -151,8 +169,14 @@ else
 fi
 
 # ---- G로 바꾸기: 행동 트리의 구독자를 기다려 보낸다. 남는 메시지(transient_local)를 트리가 Nav2 goal마다 읽는다 ----
-say "고름: $G"
-quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $G}" || die "controller_selector에 $G를 보내지 못했다"
+# PC에서 compute_ms만 따로 받는다(로봇 bag을 꺼도 호출 시각이 남는다)
+if dry; then echo "[pc] ros2 bag record -o $runs/pcbag_$TAG /$NS/$G/compute_ms /$NS/$L1/compute_ms &"
+else
+  setsid ros2 bag record -o "$runs/pcbag_$TAG" "/$NS/$G/compute_ms" "/$NS/$L1/compute_ms" > "$runs/pcbag_$TAG.log" 2>&1 < /dev/null &
+  pcbag=$!
+fi
+say "고름: $SEL"
+quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $SEL}" || die "controller_selector에 $SEL을 보내지 못했다"
 
 # ---- 지켜보기: G가 실제로 도는지(compute_ms 첫 메시지), 쓰로틀 비트와 50 ms 넘는 호출(15 s마다. 켜지면 판을 멈춘다) ----
 # 판을 멈춘다: 관제 launch와 이 스크립트에만 INT를 보낸다
@@ -185,13 +209,15 @@ health_watch() {
   done
 }
 if dry; then
-  echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$G/compute_ms (G가 Nav2 goal을 몰면 온다)"
+  [ "$CTL" = G ] && echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$G/compute_ms (G가 Nav2 goal을 몰면 온다)"
   echo "[robot] 15 s마다 vcgencmd get_throttled, launch 로그 over_slow"
 else
   rm -f "$runs/.fleet_$TAG.pid"
-  ( timeout 900 ros2 topic echo --once "/$NS/$G/compute_ms" std_msgs/msg/Float32 > "$runs/gwatch_$TAG.txt" 2>&1
-    grep -q "data:" "$runs/gwatch_$TAG.txt" && say "G 확인: $G/compute_ms가 왔다(G가 Nav2 goal을 몬다)" ) &
-  watch+=($!)
+  if [ "$CTL" = G ]; then
+    ( timeout 900 ros2 topic echo --once "/$NS/$G/compute_ms" std_msgs/msg/Float32 > "$runs/gwatch_$TAG.txt" 2>&1
+      grep -q "data:" "$runs/gwatch_$TAG.txt" && say "G 확인: $G/compute_ms가 왔다(G가 Nav2 goal을 몬다)" ) &
+    watch+=($!)
+  fi
   health_watch &
   watch+=($!)
 fi
@@ -210,7 +236,7 @@ else
   frc=${PIPESTATUS[0]}
   rm -f "$runs/.fleet_$TAG.pid"
   say "관제가 끝났다(종료 코드 $frc)"
-  if ! grep -q "data:" "$runs/gwatch_$TAG.txt" 2> /dev/null; then
+  if [ "$CTL" = G ] && ! grep -q "data:" "$runs/gwatch_$TAG.txt" 2> /dev/null; then
     say "!!! G의 compute_ms를 한 번도 보지 못했다(G가 몰지 않았을 수 있다. bag으로 확인한다) !!!"
     [ "$frc" != 0 ] || frc=4
   fi

@@ -26,7 +26,7 @@ def test_dry_run_order_bag_start_checks_select_fleet_then_stop():
     assert run.returncode == 0, run.stdout + run.stderr
     order = ["bag_record.sh start pode2 1203_g_order", "DOCK_STUB=1 MPPI_G=1 ./start.sh pode2 0.12 0.10 1.5708",
              "default_nav_to_pose_bt_xml", "controller_selector std_msgs/msg/String {data: FollowPathMPPI_G}",
-             "FollowPathMPPI_G/compute_ms", "ros2 launch iponic_bringup pc.launch.py",
+             "지켜봄: ros2 topic echo --once", "ros2 launch iponic_bringup pc.launch.py",
              "manage_nodes", "./stop.sh", "bag_record.sh stop", "scp"]
     at = [_at(lines, text) for text in order]
     assert at == sorted(at), list(zip(order, at))
@@ -132,7 +132,7 @@ def test_watch_stops_on_over_slow_even_when_the_throttle_answer_is_empty(tmp_pat
 
 def test_old_fleet_pid_file_is_removed_before_the_watch_starts():
     src = SCRIPT.read_text()
-    assert src.index('rm -f "$runs/.fleet_$TAG.pid"\n  ( timeout 900') < src.index("health_watch &")
+    assert src.index('else\n  rm -f "$runs/.fleet_$TAG.pid"\n') < src.index("health_watch &")
 
 
 def test_throttle_is_checked_before_the_second_query():
@@ -168,3 +168,39 @@ def test_over_slow_stop_can_be_turned_off_only_by_name():
     assert run.returncode == 2
     run, lines = _dry(OVER_SLOW_STOP="0")
     assert run.returncode == 0 and any("50 ms 초과에 멈추지 않는다" in line for line in lines)
+
+
+def test_top_runs_beside_cpu_log_and_is_fetched():
+    _, lines = _dry()
+    start = _at(lines, "top -b -d 1 -w 512 > logs/top_1203_g_order.txt")
+    assert _at(lines, "cpu_log.py") < start < _at(lines, "./start.sh pode2")
+    down = lines[_at(lines, "== 내리는 중"):]
+    assert any("logs/top_1203_g_order.pid" in line and "kill" in line for line in down)
+    assert any("scp" in line and "top_1203_g_order.txt" in line for line in down)
+
+
+def test_bag_off_run_records_no_robot_bag():
+    run, lines = _dry(BAG="0", TAG="c2")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert not any("bag_record.sh" in line or "bags/c2" in line for line in lines)
+    assert not any("timing_report.py" in line for line in lines)
+    assert any("cpu_log.py" in line for line in lines) and any("top_c2.txt" in line for line in lines)
+    # PC 쪽 compute_ms 기록은 bag을 꺼도 남긴다
+    assert any("ros2 bag record" in line and "pcbag_c2" in line and "FollowPathMPPI_G/compute_ms" in line for line in lines)
+
+
+def test_rpp_run_uses_the_same_stack_and_selects_rpp():
+    run, lines = _dry(CTL="RPP", TAG="c3")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert any("DOCK_STUB=1 MPPI_G=1 ./start.sh pode2" in line for line in lines)
+    assert any("controller_selector std_msgs/msg/String {data: FollowPathGoal}" in line for line in lines)
+    assert not any("data: FollowPathMPPI_G}" in line for line in lines)
+    assert not any("ros2 topic echo --once /pode2/FollowPathMPPI_G/compute_ms" in line for line in lines)
+    assert not any("timing_report.py" in line for line in lines)
+
+
+def test_bad_bag_and_ctl_are_refused():
+    for extra in ({"BAG": "2"}, {"BAG": ""}, {"CTL": "L1"}, {"CTL": ""}):
+        run, _ = _dry(**extra)
+        assert run.returncode == 2, extra
+
