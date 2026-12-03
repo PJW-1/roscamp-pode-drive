@@ -4,7 +4,7 @@ import {
   initialState, applyMessage, setQty, setOnline, cartTotal, canOrder,
   beginSend, applyResponse, orderView, productView, makeUuid,
 } from "../customer/state.js";
-import { rejectMessage, noticeText, MAINTENANCE_TEXT } from "../common/words.js";
+import { rejectMessage, noticeText, MAINTENANCE_TEXT, SERVICE_PAUSED_TEXT } from "../common/words.js";
 
 const P = [
   { product_id: 1, kind: "snack", name: "미니멘토스", stock_qty: 12 },
@@ -280,4 +280,27 @@ test("customer: limits 없는 스냅샷 경고는 한 번만", () => {
     applyMessage(s, { type: "snapshot", data }); applyMessage(s, { type: "snapshot", data });
     eq(warned, after1);
   } finally { console.warn = warn; }
+});
+
+test("customer: 운영 준비 중 안내", () => {
+  const s = setQty(ready(), 1, 1);
+  ok(canOrder(s));
+  const n = applyMessage(s, { type: "customer_notice", data: { kind: "SERVICE_PAUSED", message: "운영 준비 중입니다." } }).state;
+  eq(noticeText(n.notice), "운영 준비 중입니다.");
+  ok(!canOrder(n));
+});
+
+test("customer: 빈 안내는 지움", () => {
+  const p = applyMessage(setQty(ready(), 1, 1), { type: "customer_notice", data: { kind: "SERVICE_PAUSED", message: "운영 준비 중입니다." } }).state;
+  const c = applyMessage(p, { type: "customer_notice", data: { kind: "", message: "" } }).state;
+  eq(c.notice, null);
+  ok(canOrder(c));
+});
+
+test("customer: 주문 503 SERVICE_PAUSED", () => {
+  const a = beginSend(setQty(ready(), 1, 1));
+  const r = applyResponse(a.state, res(503, { code: "SERVICE_PAUSED", message: "운영 준비 중입니다." }), a.body);
+  eq(r.state.notice.kind, "SERVICE_PAUSED");
+  eq(r.state.notice.message, SERVICE_PAUSED_TEXT);
+  ok(!r.state.sending); ok(!canOrder(r.state));
 });

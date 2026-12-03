@@ -1,5 +1,5 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL } from "../common/words.js";
+import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -9,7 +9,18 @@ const COMMAND_OF = { trip: "force_partial", robot: "fault_resolved" };
 export function initialState() {
   // commands: key(trip_id · robot_id) → {requestId, command, phase, reason}
   // phase: sending · waiting · accepted · done · rejected · unknown · error
-  return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {} };
+  return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {},
+    runMode: null, runModeApplied: false, runModeError: "" };
+}
+
+// work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
+function runModeOf(s, ws) {
+  const w = ws || {};
+  return {
+    runMode: w.run_mode || s.runMode,
+    runModeApplied: typeof w.run_mode_applied === "boolean" ? w.run_mode_applied : s.runModeApplied,
+    runModeError: s.runModeError,
+  };
 }
 
 const byId = (list, key) => Object.fromEntries((list || []).map(x => [x[key], x]));
@@ -25,9 +36,10 @@ export function applyMessage(s, msg) {
         robots: d.robots || [], mode: d.work_state ? d.work_state.system_mode : null,
         central: (d.work_state && d.work_state.central) || null,
         products: (d.stock && d.stock.items) || [],
+        ...runModeOf(s, d.work_state),
       };
     case "work_state":  // central 상태가 바뀔 때 브리지가 다시 보냄
-      return { ...s, mode: d.system_mode || s.mode, central: d.central || null };
+      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...runModeOf(s, d) };
     case "order_changed": {
       const old = s.orders[d.order_id] || { order_id: d.order_id };
       return { ...s, orders: { ...s.orders, [d.order_id]: { ...old, status: d.status } } };
@@ -117,6 +129,46 @@ export function centralBadge(s) {
   if (!s.central) return null;
   const tone = Object.hasOwn(CENTRAL_TEXT, s.central) ? CENTRAL_TEXT[s.central].tone : "warn";
   return { text: centralText(s.central), tone };
+}
+
+// ---- 작업 모드 (로드맵 #9) ----
+// 버튼: 지금 값이 RUN이면 [서비스 정지](확인 창 필요), PAUSE면 [작업 시작]. 값이 없으면 null = 버튼 끔. central LOST여도 켬
+export function runModeButton(s) {
+  if (!Object.hasOwn(RUN_MODE_BUTTON, s.runMode)) return null;
+  const pause = s.runMode === "RUN";
+  return { label: RUN_MODE_BUTTON[s.runMode], mode: pause ? "PAUSE" : "RUN", confirm: pause };
+}
+
+// 배지: 정지 중이면 "서비스 정지", central에 아직 못 알렸으면 "central 반영 대기"를 덧붙임. 둘 다 아니면 null
+export function runModeBadge(s) {
+  const paused = s.runMode === "PAUSE";
+  const waiting = !!s.runMode && !s.runModeApplied;
+  if (!paused && !waiting) return null;
+  const text = [paused ? "서비스 정지" : null, waiting ? "central 반영 대기" : null].filter(Boolean).join(" · ");
+  return { text, tone: "warn" };
+}
+
+// 누른 뒤 보낼 요청. 확인이 필요한데 사용자가 취소하면 null
+export function runModeRequest(s, confirmFn) {
+  const b = runModeButton(s);
+  if (!b) return null;
+  if (b.confirm && !confirmFn(PAUSE_CONFIRM_TEXT)) return null;
+  return { mode: b.mode };
+}
+
+// 202면 본문 값으로 바꿈, 그 밖은 사람 말 오류(망 오류 · 503은 다시 누르게 안내)
+const RUN_MODE_ERROR = {
+  0: "서버에 닿지 못했습니다.", 503: "서버가 바쁩니다.",
+  403: "관리자만 바꿀 수 있습니다.", 404: "계정을 찾지 못했습니다.", 409: "같은 요청이 다른 내용으로 이미 쓰였습니다.",
+};
+export function applyRunModeReply(s, status, body) {
+  if (status === 202 && body && Object.hasOwn(RUN_MODE_BUTTON, body.run_mode)) {
+    // WS work_state가 먼저 와서 이미 같은 값이면 그 쪽 applied를 지킨다(202 본문의 applied:false로 되돌리지 않음)
+    const applied = s.runMode === body.run_mode ? s.runModeApplied : !!body.applied;
+    return { ...s, runMode: body.run_mode, runModeApplied: applied, runModeError: "" };
+  }
+  const why = RUN_MODE_ERROR[status] || `보내지 못했습니다. (${(body && body.code) || status})`;
+  return { ...s, runModeError: why };
 }
 
 // ---- 품목 글: "이름 ×수량" ----

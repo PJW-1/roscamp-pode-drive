@@ -309,7 +309,7 @@ fleet ─ReportTrip(PARTIAL / CANCELLED / RECEIVED)→ apply_report → trip_cha
 | `resume_held` · `requeue_trip` | 열지 않음 | Q-04 열림, `action` CHECK에 값 없음 |
 | `set_lock` · `confirm_clear` · `reinstate` · `charge_end` · `force_input` | 열지 않음 | 로봇 화면(SCR-20) · 시험 화면(SCR-17, 6회차) |
 
-`#9`의 서비스 시작 · 정지를 이 API에 넣을지는 백엔드 검토 목록 F-15(열림)다. 이 설계는 정하지 않는다. API가 명령 표 방식이라 어느 쪽이든 붙일 수 있다.
+F-15는 운영 모드(NORMAL · TEST) 바꾸기 요청이다(`주문_흐름_1차_인터페이스.md:283`). `#9`의 서비스 시작 · 정지를 이 API에 넣을지는 #9 설계에서 정한다(SCR-16, 백엔드 검토 목록 8장). 이 설계는 정하지 않는다. API가 명령 표 방식이라 어느 쪽이든 붙일 수 있다.
 
 ### 4.10 알림 목록과 보류 사유 (Q-07 남은 부분 중 alert 칸)
 

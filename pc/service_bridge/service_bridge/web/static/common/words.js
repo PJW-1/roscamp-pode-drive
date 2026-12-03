@@ -103,6 +103,9 @@ export function rejectMessage(status, body, names) {
   if (status === 503 && code === "MAINTENANCE") {
     return { text: MAINTENANCE_TEXT, action: "maintenance" };
   }
+  if (status === 503 && code === "SERVICE_PAUSED") {
+    return { text: SERVICE_PAUSED_TEXT, action: "paused" };
+  }
   if (status === 503 && code === "BUSY") {
     return { text: "주문이 몰려 처리하지 못했습니다. 다시 눌러 주세요.", action: null };
   }
@@ -112,10 +115,19 @@ export function rejectMessage(status, body, names) {
 // ---- 점검 문구 한 곳 (설계 3.3): 점검 줄과 503 거절 안내가 같이 씀 ----
 export const MAINTENANCE_TEXT = "점검 중입니다. 잠시 뒤 다시 주문해 주세요.";
 
-// ---- 고객 안내 줄 글: 점검이면 고정 문구, 그 밖 kind는 서버 message ----
+// ---- 운영 준비 중 문구 한 곳 (명세 3.1): 정지 중 안내 줄과 503 거절 안내가 같이 씀 ----
+export const SERVICE_PAUSED_TEXT = "운영 준비 중입니다.";
+
+// ---- 관리자 작업 모드 버튼 (로드맵 #9): 지금 값 → 버튼 글 ----
+export const RUN_MODE_BUTTON = { RUN: "서비스 정지", PAUSE: "작업 시작" };
+export const PAUSE_CONFIRM_TEXT = "Pode에 배정된 운반 건까지 마치고 멈춥니다. 멈춘 동안 새 주문은 받지 않고, 고객 화면에 \"운영 준비 중입니다.\"가 보입니다.";
+
+// ---- 고객 안내 줄 글: 점검 · 운영 준비 중이면 고정 문구, 그 밖 kind는 서버 message ----
 export function noticeText(notice) {
   if (!notice) return "";
-  return notice.kind === "MAINTENANCE" ? MAINTENANCE_TEXT : (notice.message || "");
+  if (notice.kind === "MAINTENANCE") return MAINTENANCE_TEXT;
+  if (notice.kind === "SERVICE_PAUSED") return SERVICE_PAUSED_TEXT;
+  return notice.message || "";
 }
 
 // ---- 관리 명령 (관리 명령 설계 4.5) ----

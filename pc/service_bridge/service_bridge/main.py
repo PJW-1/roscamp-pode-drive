@@ -11,6 +11,7 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 
 from service_bridge.core.db import dsn_from_env, make_pool
+from service_bridge.core.run_mode import RunModeView
 from service_bridge.ros.bridge_node import BridgeNode
 from service_bridge.web.app import create_app
 
@@ -38,9 +39,16 @@ def build(bridge_pool: ConnectionPool, web_pool: ConnectionPool, dsn: str,
         if app is not None:
             app.state.central.put(view)
 
-    node = BridgeNode(bridge_pool, on_robots=on_robots, on_central=on_central, **node_kwargs)
+    def on_run_mode(run_mode: str, applied: bool) -> None:
+        # 브리지가 DB에서 읽은 작업 모드와 central 반영 여부 (바뀌면 앱이 work_state · 고객 안내를 보냄)
+        app = holder.get("app")
+        if app is not None:
+            app.state.run_mode.put(RunModeView(run_mode, applied))
+
+    node = BridgeNode(bridge_pool, on_robots=on_robots, on_central=on_central,
+                      on_run_mode=on_run_mode, **node_kwargs)
     app = create_app(web_pool, dsn, node.mode, node.wake_dispatch,
-                      wake_commands=node.wake_commands)
+                     wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode)
     holder["app"] = app
     return node, app
 

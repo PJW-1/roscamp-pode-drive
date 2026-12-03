@@ -23,7 +23,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | 하는 일 | 명령 |
 |---|---|
 | 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL` (`TEST`면 주문 503 `MAINTENANCE`) |
-| central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand`에 답함)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
+| central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 한 번 보냄. 기본 `RUN`, `--run-mode PAUSE`로 바꿈. `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
 | 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `python -m service_bridge.tools.setup_db` |
 | 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
@@ -128,6 +128,15 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
     ```
     기대: `final_result=ACCEPTED`, `via=script`, `stage=EXECUTE`, 운반 건 `PARTIAL` 또는 `CANCELLED`.
 11. 정리: 터미널 A · B · C에서 Ctrl+C(브리지 · central · launch). 남은 것은 `ps -eo pid,pgid,args | grep -E "service_bridge|central|fleet_manager|fake_|sim_clock" | grep -v grep`로 찾아 `kill`하고, `rm /tmp/abort_e2e.yaml`.
+
+## 작업 모드 (로드맵 #9)
+
+- 값: `RUN` · `PAUSE`만(`STOP`을 보내는 길은 없음). 원본은 DB `run_state`(한 줄, 처음 `PAUSE`, 줄이 없으면 코드도 `PAUSE`). `setup_db`의 seed는 `RUN`이라 시험 DB는 바로 흐르고, seed 없이 만든 DB는 [작업 시작]을 누르기 전까지 배정 · 주문이 멈춘다.
+- API: `POST /api/admin/run_mode`, 헤더 `Idempotency-Key`(UUID), 본문 `{"account_id": 3, "mode": "PAUSE"}`. `ADMIN` · `DEV`만(403), `mode`가 `RUN` · `PAUSE`가 아니면 400 `BAD_REQUEST`, 키 없음 · UUID 아님 400, 잠금 대기 503 `BUSY`(`Retry-After: 1`). 성공은 202 `{"run_mode", "changed", "applied"}`: `applied`는 값이 그대로(`changed=false`)이고 central이 이미 그 값을 받았을 때만 `true`, 아니면 `false`이며 반영 여부는 WS `work_state.run_mode_applied`로 본다. `LOST`인 동안 `run_mode_applied`는 마지막 `boot_id` 기준 값을 그대로 두고(명세 정의), central 배지가 `LOST`를 따로 보인다. 누를 때마다 `admin_action` 한 줄(`SERVICE_RESUME` · `SERVICE_PAUSE`, `result=LOCAL`, `request_id`=키). 같은 키로 다시 보내면 처음 답, 다른 본문이면 409 `IDEMPOTENCY_CONFLICT`. 시험 모드(`TEST`)에서도 받는다.
+- 정지 중 주문: 503 `SERVICE_PAUSED`("운영 준비 중입니다."). 시험 모드의 `MAINTENANCE`가 먼저. 고객 WS `customer_notice {kind: "SERVICE_PAUSED"}`.
+- 보내기(`ros/run_mode_sender.py`): DB는 1초마다(웹이 깨우면 바로) 읽고(한도 0.2 s), central `boot_id`가 새로 보이거나 값이 바뀌면 `SetRunMode`로 보낸다. 응답 한도 2 s, 1초 간격 5번(IR-40), 다 실패하면 WARN 한 줄 뒤 10초 간격. `accepted=false`면 `(boot_id, want)`마다 ERROR 한 번, 30초 간격. central 보기가 `LOST`면 보내지 않는다.
+- 화면: 관리자 `RUN`이면 [서비스 정지](확인 창), `PAUSE`면 [작업 시작]. 배지 "서비스 정지", central이 아직 못 받았으면 "central 반영 대기". WS `work_state`의 `run_mode` · `run_mode_applied`. `LOST`여도 누를 수 있다.
+- 시험: DB 시험은 `pc/service_bridge/test`(예: `test_run_mode.py` · `test_run_mode_sender.py`), 화면은 `run_headless.sh`, central 재시작 시험은 `tools/net/test_central_restart.sh`의 S5(정지 중 재시작) · S6(브리지 재시작).
 
 ## 설계 · 계획
 

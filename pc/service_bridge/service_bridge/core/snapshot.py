@@ -2,6 +2,7 @@
 import psycopg
 
 from service_bridge.core.customer import status_text
+from service_bridge.core.run_mode import RunModeView
 
 # 끝난 주문 상태. 이 상태 주문은 finished_at이 24시간 안일 때만 넣는다
 TERMINAL = ("SHIPPED", "PARTIAL", "CANCELLED")
@@ -47,7 +48,22 @@ def _orders(conn: psycopg.Connection, where: str, params: dict) -> list[tuple]:
     return [(oid, st, created.isoformat(), items) for oid, st, created, items in rows]
 
 
-def customer_snapshot(conn: psycopg.Connection, account_id: int, mode: str) -> dict:
+# ---- 고객 위쪽 안내 (시험 모드가 먼저, 정지 중이면 운영 준비 안내) ----
+MAINTENANCE_NOTICE = {"kind": "MAINTENANCE", "message": "점검 중"}
+SERVICE_PAUSED_NOTICE = {"kind": "SERVICE_PAUSED", "message": "운영 준비 중입니다."}
+
+
+def customer_notice(mode: str, run_mode: str) -> dict | None:
+    """mode: NORMAL · TEST, run_mode: RUN · PAUSE. 안내가 없으면 None."""
+    if mode == "TEST":
+        return dict(MAINTENANCE_NOTICE)
+    if run_mode != "RUN":
+        return dict(SERVICE_PAUSED_NOTICE)
+    return None
+
+
+def customer_snapshot(conn: psycopg.Connection, account_id: int, mode: str,
+                      run_mode: str) -> dict:
     rows = _orders(conn, f"o.account_id = %(a)s AND {_VISIBLE}",
                    {"a": account_id, "term": list(TERMINAL)})
     return {
@@ -55,16 +71,19 @@ def customer_snapshot(conn: psycopg.Connection, account_id: int, mode: str) -> d
                     "items": items} for oid, st, created, items in rows],
         "stock": stock(conn),
         "limits": limits(conn),
-        "notice": {"kind": "MAINTENANCE", "message": "점검 중"} if mode == "TEST" else None,
+        "notice": customer_notice(mode, run_mode),
     }
 
 
 # ---- 관리자 작업 상태: 스냅샷 안과 WS work_state가 같은 모양 ----
-def work_state(mode: str, central: str) -> dict:
-    return {"system_mode": mode, "central": central}
+def work_state(mode: str, central: str, run_mode: RunModeView) -> dict:
+    """run_mode: 브리지가 DB에서 읽은 값과 central 반영 여부 (로드맵 #9)."""
+    return {"system_mode": mode, "central": central,
+            "run_mode": run_mode.run_mode, "run_mode_applied": run_mode.applied}
 
 
-def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], central: str) -> dict:
+def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], central: str,
+                   run_mode: RunModeView) -> dict:
     """central: 브리지가 본 central 상태 CONNECTING · SYNCING · RUNNING · LOST (재시작 설계 6.4)."""
     params = {"term": list(TERMINAL)}
     orders = _orders(conn, _VISIBLE, params)
@@ -76,6 +95,6 @@ def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], cent
                    for oid, st, created, items in orders],
         "trips": [r[0] for r in trips],
         "robots": robots,
-        "work_state": work_state(mode, central),
+        "work_state": work_state(mode, central, run_mode),
         "stock": stock(conn),
     }

@@ -43,7 +43,7 @@ class Client:
             self._close_requested.set()
 
 
-# 연결에 맞는 첫 메시지들(snapshot, 고객 시험 모드면 customer_notice)을 만드는 함수
+# 연결에 맞는 첫 메시지들(snapshot, 고객 안내가 있으면 customer_notice: 시험 모드 · 서비스 정지)을 만드는 함수
 SnapshotBuilder = Callable[[Client], Awaitable[list[dict]]]
 
 

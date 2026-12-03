@@ -79,3 +79,42 @@ def test_full_loop(pool, conn, seeded):
         for n in nodes:
             n.destroy_node()
         rclpy.try_shutdown()
+
+
+def test_paused_db_gives_paused_board(pool, conn, seeded):
+    """DB가 PAUSE면 central이 RUNNING이 돼도 주문판의 run_mode는 PAUSE."""
+    conn.execute("update run_state set run_mode='PAUSE' where id = 1")
+    rclpy.init(domain_id=DOMAIN)
+    ex = MultiThreadedExecutor(num_threads=4)
+    nodes = []
+    thread = None
+    try:
+        nodes.append(BridgeNode(pool, parameter_overrides=[Parameter("mode", value="TEST")]))
+        nodes.append(CentralNode())
+        peer = rclpy.create_node("paused_test_peer")
+        nodes.append(peer)
+        boards, states = [], []
+        contract = load_default_contract()
+        peer.create_subscription(OrderBoard, contract.name("order_board"), boards.append, 10)
+        peer.create_subscription(CentralState, contract.name("central_state"),
+                                 lambda m: states.append(m.state),
+                                 to_ros_qos(contract.qos("central_state")))
+        for n in nodes:
+            ex.add_node(n)
+        thread = threading.Thread(target=ex.spin, daemon=True)
+        thread.start()
+        deadline = time.monotonic() + 10
+        while not (states and states[-1] == "RUNNING") and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert states and states[-1] == "RUNNING", states
+        deadline = time.monotonic() + 3
+        while not boards and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert boards and boards[-1].run_mode == "PAUSE"
+    finally:
+        ex.shutdown(timeout_sec=2.0)
+        if thread is not None:
+            thread.join(timeout=3)
+        for n in nodes:
+            n.destroy_node()
+        rclpy.shutdown()

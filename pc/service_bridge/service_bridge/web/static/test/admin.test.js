@@ -1,7 +1,8 @@
 // ---- admin/state.js 시험 ----
 import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
-  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck } from "../admin/state.js";
+  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
+  runModeButton, runModeBadge, runModeRequest, applyRunModeReply } from "../admin/state.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -227,4 +228,64 @@ test("admin: 스냅샷 뒤 확인이 필요한 항목은 waiting뿐", () => {
   s = applyMessage(s, snap({ trips: [trip("T-1", "O-1", "HELD")] }));
   eq(commandsToCheck(s), [{ key: "T-1", requestId: "R-1" }]);
   eq(commandsToCheck(applyCommandCheck(s, "T-1", null)), []);
+});
+
+// ---- 작업 모드 (로드맵 #9) ----
+const wsOf = (run_mode, run_mode_applied = true) =>
+  applyMessage(initialState(), snap({ work_state: { system_mode: "NORMAL", central: "RUNNING", run_mode, run_mode_applied } }));
+
+test("admin: 작업 모드 버튼 글", () => {
+  eq(runModeButton(wsOf("RUN")), { label: "서비스 정지", mode: "PAUSE", confirm: true });
+  eq(runModeButton(wsOf("PAUSE")), { label: "작업 시작", mode: "RUN", confirm: false });
+  eq(runModeButton(applyMessage(initialState(), snap())), null);   // 칸 없음
+  eq(runModeButton(initialState()), null);
+  // work_state 사건으로도 바뀜 (칸이 없으면 지난 값)
+  const s = applyMessage(wsOf("RUN"), { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: false } });
+  eq(runModeButton(s).mode, "RUN");
+  eq(applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "LOST" } }).runMode, "PAUSE");
+});
+
+test("admin: 정지 배지 · 반영 대기", () => {
+  eq(runModeBadge(wsOf("PAUSE", true)).text, "서비스 정지");
+  eq(runModeBadge(wsOf("PAUSE", false)).text, "서비스 정지 · central 반영 대기");
+  eq(runModeBadge(wsOf("RUN", false)).text, "central 반영 대기");
+  eq(runModeBadge(wsOf("RUN", true)), null);
+  eq(runModeBadge(initialState()), null);
+});
+
+test("admin: 확인 창 취소면 요청 없음", () => {
+  eq(runModeRequest(wsOf("RUN"), () => false), null);
+  eq(runModeRequest(wsOf("RUN"), () => true), { mode: "PAUSE" });
+  let called = 0;
+  eq(runModeRequest(wsOf("PAUSE"), () => { called++; return false; }), { mode: "RUN" });
+  eq(called, 0);
+  eq(runModeRequest(initialState(), () => true), null);
+});
+
+test("admin: 202 답이 버튼을 바꿈", () => {
+  const s = applyRunModeReply(wsOf("RUN"), 202, { run_mode: "PAUSE", changed: true, applied: false });
+  eq(runModeButton(s).label, "작업 시작");
+  eq(s.runModeApplied, false);
+  eq(s.runModeError, "");
+});
+
+test("admin: 202 답이 WS보다 늦어도 WS의 반영 값을 되돌리지 않음", () => {
+  // WS가 먼저 PAUSE(applied=true)를 알린 뒤 202 본문(applied:false)이 도착
+  const s = applyRunModeReply(wsOf("PAUSE", true), 202, { run_mode: "PAUSE", changed: true, applied: false });
+  eq(s.runMode, "PAUSE");
+  eq(s.runModeApplied, true);
+});
+
+test("admin: central LOST여도 작업 모드 버튼은 있음", () => {
+  const s = applyMessage(wsOf("RUN"), { type: "work_state", data: { system_mode: "NORMAL", central: "LOST" } });
+  eq(s.central, "LOST");
+  ok(runModeButton(s) !== null, "LOST에서 버튼 null");
+});
+
+test("admin: 작업 모드 보내기 실패는 사람 말", () => {
+  for (const [st, b] of [[0, null], [503, { code: "BUSY" }], [403, { code: "NOT_ADMIN" }],
+    [400, { code: "INVALID_REQUEST" }], [404, { code: "NOT_FOUND" }], [409, { code: "IDEMPOTENCY_CONFLICT" }]]) {
+    const s = applyRunModeReply(wsOf("RUN"), st, b);
+    eq(s.runMode, "RUN"); ok(s.runModeError.length > 0, String(st));
+  }
 });

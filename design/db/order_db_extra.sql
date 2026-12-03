@@ -79,6 +79,11 @@ ALTER TABLE app_setting
   ADD CONSTRAINT ck_app_setting_key CHECK (key IN ('max_order_items', 'basket_capacity')),
   ADD CONSTRAINT ck_app_setting_value CHECK (value > 0);
 
+-- 작업 모드 현재 값 (설계 문서 4.17): 한 줄만, RUN · PAUSE만 (STOP 없음)
+ALTER TABLE run_state
+  ADD CONSTRAINT ck_run_state_one CHECK (id = 1),
+  ADD CONSTRAINT ck_run_state_mode CHECK (run_mode IN ('RUN', 'PAUSE'));
+
 -- 재고 원장 (설계 문서 4.3)
 ALTER TABLE stock_ledger
   ADD CONSTRAINT ck_stock_ledger_entry_type CHECK (entry_type IN ('INBOUND', 'OUTBOUND', 'SHIP', 'CLOSE_ADJUST', 'SPOT_ADJUST')),
@@ -130,6 +135,7 @@ CREATE TRIGGER tg_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE
 CREATE TRIGGER tg_trip_updated_at BEFORE UPDATE ON trip FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
 CREATE TRIGGER tg_stock_count_updated_at BEFORE UPDATE ON stock_count FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
 CREATE TRIGGER tg_app_setting_updated_at BEFORE UPDATE ON app_setting FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+CREATE TRIGGER tg_run_state_updated_at BEFORE UPDATE ON run_state FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
 
 -- == Task 3: v_in_flight ==
 
@@ -458,3 +464,6 @@ CREATE TRIGGER tg_stock_close_notify AFTER INSERT OR UPDATE ON stock_close
 
 -- 운영 설정 처음 값 (D-6): 바구니 하나 4개 (fleet-v1과 같게), 주문 한 건 8개 (바구니 2개, 11-19 사용자 결정)
 INSERT INTO app_setting (key, value) VALUES ('basket_capacity', 4), ('max_order_items', 8);
+
+-- 작업 모드 처음 값 (D-11a): DB를 새로 만들면 정지(PAUSE). 관리자가 [작업 시작]을 눌러야 RUN
+INSERT INTO run_state (run_mode) VALUES ('PAUSE');  -- D-11a

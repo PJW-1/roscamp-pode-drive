@@ -76,6 +76,18 @@ export function createLive({ view, accountId }) {
         return { status: 0, body: null };
       }
     },
+    async postRunMode(body, key) {
+      try {
+        const res = await fetch(apiUrl("/api/admin/run_mode"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
     async getCommand(requestId) {
       try {
         const res = await fetch(apiUrl(`/api/admin/commands/${encodeURIComponent(requestId)}`));

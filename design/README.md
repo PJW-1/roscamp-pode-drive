@@ -13,7 +13,7 @@ IFP(Intelligent Flying Pod) 2팀의 아키텍처 · 다이어그램 원본을 �
 | 비상정지 순서도 | [diagrams/비상정지_순서도.drawio](diagrams/비상정지_순서도.drawio) | v1.4 | 2026-12-01 | 비상정지_순서도_r1.drawio |
 | 관리자 페이지 스토리보드 | [diagrams/관리자_스토리보드.drawio](diagrams/관리자_스토리보드.drawio) | v1.4 | 2026-11-19 | - |
 | 사용자 주문 페이지 스토리보드 | [diagrams/사용자_스토리보드.drawio](diagrams/사용자_스토리보드.drawio) | v1.1 | 2026-11-19 | - |
-| 주문 DB (ERD) | [db/order_db.dbml](db/order_db.dbml) | v1.1 | 2026-11-20 | - |
+| 주문 DB (ERD) | [db/order_db.dbml](db/order_db.dbml) | v1.2 | 2026-12-03 | - |
 | 인터페이스 명세 그림 | [diagrams/인터페이스_명세.drawio](diagrams/인터페이스_명세.drawio) | v0.3 | 2026-12-01 | - |
 | 다이어그램 수정 요청 | [다이어그램_수정_요청.md](다이어그램_수정_요청.md) | - | 2026-11-19 | - |
 | 통신 규칙 반영 수정 요청 | [통신규칙_반영_수정_요청.md](통신규칙_반영_수정_요청.md) | - | 2026-11-20 | - |

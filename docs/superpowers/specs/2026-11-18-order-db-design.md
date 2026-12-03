@@ -1,6 +1,6 @@
 # 주문 관리 DB 설계 (ERD)
 
-- 작성일: 2026-11-18 · 고침: 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
+- 작성일: 2026-11-18 · 고침: 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
 - 상태: 승인 (2026-11-19) · 구현 계획 `docs/superpowers/plans/2026-11-19-order-db.md` · 구현 `design/db/`
 - 산출물: `design/db/order_db.dbml` (원본), 여기서 만드는 ERD PNG(제출용)와 PostgreSQL DDL
 - 관련 문서: `docs/설계/통신_규칙.md` · `docs/설계/인터페이스_명세.md`(11-20. 결정 표 원문은 커밋 `869c359`의 `docs/통신_규칙_인터페이스_검토.md` 3장), `docs/fleet-v1_HELD_검토.md`(5장 논의 결과), `2026-11-19-close-db-discussion.md`(마감 토의 기록), `design/다이어그램_수정_요청.md`(R-15 ~ R-20)
@@ -90,7 +90,7 @@
 
 ## 4. 테이블
 
-`※` 표시는 설계자 판단(7절)이다. 자료형은 PostgreSQL 기준. 테이블은 16개다 (11-20에 `ws_event` · `bridge_session` 추가, 11-25에 `trip_dispatch` 추가. `trip_dispatch`의 DBML · DDL은 브리지 2단계에서 넣는다).
+`※` 표시는 설계자 판단(7절)이다. 자료형은 PostgreSQL 기준. 테이블은 17개다 (11-20에 `ws_event` · `bridge_session` 추가, 11-25에 `trip_dispatch` 추가, 12-03에 `run_state` 추가(로드맵 #9). `trip_dispatch`의 DBML · DDL은 브리지 2단계에서 넣는다).
 
 ### 4.1 account — 계정 · 역할 (OMS-01, SCR-01)
 
@@ -315,7 +315,7 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 | alert_id | bigint | FK → alert, NULL 허용 (알림 칸에서 누른 경우) |
 | close_id | bigint | FK → stock_close, NULL 허용 (마감 입력일 때) |
 | payload | jsonb | 못 담음 상품 · 수량, 다시 투입 때 바구니(EMPTY · NONE), 락 대상 팔, 바꾼 설정의 이전 · 새 값 등 입력 값. 관리 명령은 `via`(`button` · `script`, 입력 길 구분)와 `confirm`(안전 확인 입력, 스크립트 길)을 싣는다 |
-| request_id | text | UNIQUE, NULL 허용. 관리 명령의 `request_id` (UUID 문자열). 웹 `POST /api/admin/commands/{command}`의 `Idempotency-Key`를 그대로 쓴다(같은 키는 같은 줄, 새 칸 없음). 다시 보낼 때 같은 번호, `ReportCommand`를 이 번호로 찾는다. ROS로 보내지 않는 입력(`LOCAL`)은 NULL (통신 규칙 #25 · #34 · #37) |
+| request_id | text | UNIQUE, NULL 허용. 관리 명령의 `request_id` (UUID 문자열). 웹 `POST /api/admin/commands/{command}`의 `Idempotency-Key`를 그대로 쓴다(같은 키는 같은 줄, 새 칸 없음). 다시 보낼 때 같은 번호, `ReportCommand`를 이 번호로 찾는다. 작업 모드 변경(`SERVICE_PAUSE` · `SERVICE_RESUME`)도 `Idempotency-Key`를 싣고 `result`는 `LOCAL`이다(4.17). 그 밖에 ROS로 보내지 않는 입력(`LOCAL`)은 NULL (통신 규칙 #25 · #34 · #37) |
 | result | text | NOT NULL, CHECK IN ('SENT', 'ACCEPTED', 'REJECTED', 'LOCAL') — ROS로 보낸 뒤 **접수 응답**(fleet 자기 판단). ROS로 보내지 않는 입력은 `LOCAL` |
 | result_detail | text | 거절 사유. contract 사유 코드 이름 (`NOT_STOPPED` · `LOCK_RELEASED` · `NOT_TEST_MODE` · `MODE_MISMATCH` · `BATTERY_LOW` · `UNKNOWN_TARGET` · `ORDER_STATE` · `ROBOT_TIMEOUT` · `ROBOT_REJECTED` · `HOLDING_ITEM` 등, 통신 규칙 #25) |
 | final_result | text | NULL 허용 (결과 보고 전 · `LOCAL`). `ReportCommand`의 **최종 결과**. CHECK IN ('ACCEPTED', 'REJECTED', 'UNCONFIRMED', 'TIMEOUT') ※. `UNCONFIRMED` = `ROBOT_TIMEOUT`(결과 모름, 끝 상태 아님). 그 뒤 늦은 응답 · `/fleet/robots` 관측으로 끝 상태를 **한 번만** 정하고(늦은 결과는 `LATE_COMMAND_RESULT` 알림), fleet이 로봇에 처음 요청한 때부터 30초 안에 정해지지 않으면 `TIMEOUT`으로 확정하고 알림 (통신 규칙 #25 ⑥). **`ReportCommand` 말고 브리지도 쓴다(2026-12-02, #5 설계 4.2 · Q4):** fleet 거절(`REJECTED`, ③), 5번 보내도 응답 없음(`UNCONFIRMED`, ④), 보내기 창 15 s 안에 서비스가 준비되지 않음(`REJECTED`, ⑤), 브리지 재시작 때 창이 지난 `SENT` 줄(`UNCONFIRMED`, ⑦). `final_result`가 비었을 때만 쓰고(③은 `UNCONFIRMED`일 때도 `REJECTED`로 고침), 새 사유 코드는 없이 `result_detail`에 까닭을 적는다. ④ · ⑦은 같은 트랜잭션에서 알림 `COMMAND_UNCONFIRMED`를 연다(`alert.event_id` = `request_id`, `request_id`마다 하나) |
@@ -332,7 +332,7 @@ action 값:
 | 시험 (시험 DB에만 생김) | 'MOCK_SCENARIO' 시나리오 주문 실행, 'MOCK_ORDER' 개발자 직접 주문, 'FORCE_CONDITION' 조건 바꾸기, 'FORCE_STATE' 상태 바꾸기(멈춤 계열), 'FORCE_CLEAR' 강제 해제, 'CHARGE_END' 충전 끝내기 (SCR-17 · OMS-21) |
 
 - 스토리보드의 "운행 복귀 확인"은 fleet-v1에서 `confirm_clear`(치움)와 `reinstate`(빈 바구니 유무를 실어 다시 넣음) 두 단계다. 두 줄로 남긴다.
-- 작업 모드(RUN · PAUSE · STOP)와 락 상태의 **현재 값**은 DB에 두지 않는다. 작업 모드는 central이 `OrderBoard.run_mode`로, 락은 로봇 상태로 알린다. DB에는 바꾼 기록만 남는다.
+- 작업 모드 현재 값은 `run_state`(새 4.17)에 둔다(D-11, 2026-11-30). 락 현재 값은 두지 않는다. 락은 로봇 상태로 알리고, DB에는 바꾼 기록만 남는다.
 - 입고 · 반출 · 수시 조정은 여기 남기지 않는다. `stock_ledger`에 관리자와 함께 남는다.
 - 마감 시작 · 확정 · 취소는 여기(버튼과 central 전달 결과)와 `stock_close`(업무 원본)에 둘 다 남긴다. 역할이 다르다.
 
@@ -456,6 +456,22 @@ action 값:
 - 부분 인덱스: `(trip_id) WHERE central_acked_at IS NULL` — 브리지가 1초마다 찾는 줄.
 - 칸 여섯 개를 지금 모두 만들고, 이번 주에는 `trip_id` · `attempts` · `central_acked_at`만 채운다. central이 거절했을 때의 처리는 다음 주에 정한다(지금은 `last_result`만 남긴다).
 
+### 4.17 run_state — 작업 모드 현재 값 (D-11, 로드맵 #9)
+
+관리자가 [작업 시작] · [서비스 정지]로 바꾸는 작업 모드(`RUN` · `PAUSE`)의 현재 값. 한 줄짜리 표다. 브리지가 이 값을 읽어 central에 `SetRunMode`로 보내고, 웹이 주문 접수 · 고객 안내 · 관리자 화면에 쓴다.
+
+| 칼럼 | 자료형 | 제약 · 설명 |
+|---|---|---|
+| id | smallint | PK DEFAULT 1, CHECK `ck_run_state_one` (id = 1). 한 줄만 |
+| run_mode | text | NOT NULL, CHECK `ck_run_state_mode` IN ('RUN', 'PAUSE'). `STOP`은 만들지 않는다 |
+| updated_at | timestamptz | NOT NULL DEFAULT now(). `fn_set_updated_at` 트리거(`tg_run_state_updated_at`)가 바꿀 때마다 갱신 |
+| updated_by | bigint | FK → account. 처음 줄은 NULL |
+
+- 처음 줄은 `PAUSE`(D-11a, `order_db_extra.sql`의 `INSERT`). 코드도 줄이 없으면 `PAUSE`로 읽는다(두 겹). DB가 `tmpfs`라 DB를 다시 만들면 `PAUSE`로 돌아간다.
+- 시험 DB의 seed(`service_bridge/tools/seed.py`)는 `UPDATE run_state SET run_mode = 'RUN'`을 더해 시험이 바로 `RUN`에서 시작한다.
+- 바꿀 때마다 `admin_action` 한 줄(4.9): `action` = `SERVICE_RESUME`(→ RUN) · `SERVICE_PAUSE`(→ PAUSE), `payload` = `{"from", "to", "via": "button"}`, `request_id` = `Idempotency-Key`, `result` = `LOCAL`. 값이 같아도 쓴다. 같은 키로 다시 오면 처음 답을 돌려주고 아무것도 쓰지 않는다. 다른 `action`에 쓰인 키는 409 `IDEMPOTENCY_CONFLICT`. 기록은 central 반영 결과가 아니라 "누름"의 기록이라 `LOCAL`이다(설계 `2026-12-03-sprint5-run-mode-design.md` 4.3).
+- 쓰기는 한 트랜잭션: `run_state` 줄을 `FOR UPDATE`로 잠그고 → 같은 키 확인 → 값 · 기록.
+
 ### 관계 요약
 
 ```
@@ -465,7 +481,7 @@ account 1 ─< orders 1 ─< order_item >─ 1 product 1 ─< stock_ledger >─ 
                 │  1 ─< status_history >─ trip
                 │  1 ─< alert >─ trip / product
 account 1 ─< admin_action >─ orders / trip / alert / stock_close
-app_setting · ws_event · bridge_session (독립)
+app_setting · run_state(→ account) · ws_event · bridge_session
 trip 1 ─ 1 trip_dispatch
 ```
 

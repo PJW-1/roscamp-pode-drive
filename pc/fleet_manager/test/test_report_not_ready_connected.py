@@ -16,7 +16,7 @@ from builtin_interfaces.msg import Time  # noqa: E402
 from central.central_node import CentralNode  # noqa: E402
 from fleet_core.common.commands import ReportOrderCmd  # noqa: E402
 from fleet_interfaces.msg import OpenTrip, OrderItem, SystemMode  # noqa: E402
-from fleet_interfaces.srv import ListOpenTrips, ReportOrder  # noqa: E402
+from fleet_interfaces.srv import ListOpenTrips, ReportOrder, SetRunMode  # noqa: E402
 from fleet_manager import adapters  # noqa: E402
 from fleet_manager.report_queue import HELLO, ORDER, TRIP, ReportQueue  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
@@ -86,6 +86,10 @@ def test_a_report_answered_not_ready_is_sent_again_and_leaves_the_board_after_ru
 
         stub.create_service(ListOpenTrips, "/bridge/list_board_trips", on_list)
         ex.add_node(stub)
+        # 목록과 작업 모드를 둘 다 받아야 RUNNING: 진짜 브리지처럼 RUN을 보낸다
+        mode_client = stub.create_client(SetRunMode, "/central/set_run_mode")
+        assert mode_client.wait_for_service(timeout_sec=5)
+        assert _call(ex, mode_client, SetRunMode.Request(mode="RUN")).accepted is True
         assert _spin_until(ex, lambda: central._life.state == "RUNNING")
         assert [e.trip_id for e in central._board.entries()] == ["t1"]
 

@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # central 재시작 · 디스커버리 서버 연결 시험 (설계 docs/superpowers/specs/2026-11-28-central-restart-design.md 7절).
-# 한 PC에서 디스커버리 서버 두 대(127.0.0.1에서만 듣는다)와 시험 DB · 브리지 · central을 띄워 S1 ~ S4를 차례로 본다.
-#   포트 11931(서버 0) · 11932(서버 1), 도메인 91 ~ 94(시나리오마다 하나, 6은 실물 망이라 쓰지 않음).
+# 한 PC에서 디스커버리 서버 두 대(127.0.0.1에서만 듣는다)와 시험 DB · 브리지 · central을 띄워 S1 ~ S6을 차례로 본다.
+#   포트 11931(서버 0) · 11932(서버 1), 도메인 91 ~ 96(시나리오마다 하나, 6은 실물 망이라 쓰지 않음).
+#   S5: 서비스 정지(PAUSE) 중 central만 재시작해도 정지가 유지되고, RUN으로 되돌린 뒤 재시작하면 RUN으로 시작한다 (로드맵 #9).
+#   S6: 정지(PAUSE) 중 브리지만 재시작해도 정지가 유지되고 작업 모드를 한 번만 다시 보낸다 (설계자 제안 · 선택).
+#   시나리오 고르기: SCENARIOS="s5 s6" tools/net/test_central_restart.sh (기본 "s1 s2 s3 s4 s5 s6", 모르는 이름이면 코드 2로 끝).
 #   DB: 평소 시험 DB(ifp_test)를 지우지 않게 같은 서버의 iponic_restart_test를 쓴다(pg_service ifp_test_admin 접속, 뒤의 dbname이 이김. 이름이 _test로 끝나야 setup_db가 지움).
 #   웹 포트 8090. fleet은 띄우지 않으므로 넘긴 건은 끝나지 않고 남는다.
 # 사전 조건: bash tools/db/setup_db_secrets.sh 로 ~/.pg_service.conf(ifp_test_admin) · ~/.pgpass를 만들고(design/db/DB_접속_안내.md),
 #   docker compose -f design/db/compose.yaml up -d --force-recreate (DB 컨테이너), iponic_ws 빌드 완료.
 # 실행: tools/net/test_central_restart.sh [결과 폴더, 기본 ./out_central_restart]  (약 3~4분, 하나라도 실패면 종료 코드 1)
 set +u
+# 시나리오 고르기: 아무것도 띄우기 전에 이름부터 확인한다
+SCENARIOS=${SCENARIOS:-"s1 s2 s3 s4 s5 s6"}
+read -r -a _SCS <<< "$SCENARIOS"   # 공백으로만 나눔(글자 펼치기 없음)
+for _sc in "${_SCS[@]}"; do
+  case "$_sc" in s1|s2|s3|s4|s5|s6) ;; *) echo "모르는 시나리오: $_sc"; exit 2 ;; esac
+done
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 OUT=$(mkdir -p "${1:-./out_central_restart}" && cd "${1:-./out_central_restart}" && pwd)
 P0=11931; P1=11932
@@ -73,6 +82,29 @@ reset_db() { # 계정 · 상품 id를 ACCOUNT, PRODUCT에
   PRODUCT=$(echo "$line" | sed -E 's/.*상품 \{[^:]*: *([0-9]+).*/\1/')
 }
 place_order() { python -m service_bridge.tools.order --account "$ACCOUNT" --items "$PRODUCT:1" --url "http://localhost:$WEB_PORT" >>"$OUT/orders.log" 2>&1; }
+
+# ---- 서비스 정지 · 시작(run_mode) ----
+admin_account() { db_scalar "select account_id from account where login_id='admin'"; }
+set_mode_api() { # RUN|PAUSE -> 0이면 HTTP 202
+  local key code acct; acct=$(admin_account)
+  [ -n "$acct" ] || { echo "admin 계정(login_id='admin')을 DB에서 못 찾음(seed가 안 들어갔거나 DB 접속 실패)" > "$OUT/set_mode.out"; return 1; }
+  key=$(python3 -c 'import uuid;print(uuid.uuid4())')
+  code=$(curl -s -o "$OUT/set_mode.out" -w '%{http_code}' --max-time 10 -X POST "http://localhost:$WEB_PORT/api/admin/run_mode" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: $key" \
+    -d "{\"account_id\": $acct, \"mode\": \"$1\"}")
+  [ "$code" = 202 ]
+}
+board_mode() { echo_once "$DOM" /central/orders --field run_mode | head -1 | tr -d "'\r"; }
+wait_mode() { # 기대값 최대횟수 -> 0이면 도달 (확인 사이 1초 쉼. 확인 한 번이 최대 12초 걸릴 수 있어 시간이 아니라 횟수 한도)
+  local want=$1 n=$2
+  while [ "$n" -gt 0 ]; do [ "$(board_mode)" = "$want" ] && return 0; n=$((n-1)); sleep 1; done
+  return 1
+}
+all_mode() { # 기대값 횟수 -> 그 횟수만큼 읽어 모두 같아야 0 (읽기 한 번이 이미 1초 안팎이라 따로 쉬지 않음)
+  local want=$1 n=$2 m
+  while [ "$n" -gt 0 ]; do m=$(board_mode); [ "$m" = "$want" ] || { LAST_MODE=$m; return 1; }; n=$((n-1)); done
+  return 0
+}
 
 # ---- 판정 출력 ----
 pass() { echo "$1 통과"; }
@@ -164,7 +196,55 @@ s4() {
   pass S4
 }
 
-s1; s2; s3; s4
+# ---- S5 서비스 정지 중 central 재시작 ----
+s5() {
+  begin "S5 서비스 정지 중 central만 다시 켬" 95 || { fail S5 "DB 준비"; return; }
+  start_bridge s5.bridge; sleep 6; start_central s5.central
+  wait_state RUNNING 40 || { fail S5 "처음 RUNNING이 안 됨(마지막 $(central_state))"; return; }
+  local m; m=$(board_mode)
+  [ "$m" = RUN ] || { fail S5 "처음 run_mode가 RUN이 아님($m)"; return; }
+  set_mode_api PAUSE || { fail S5 "PAUSE 요청이 202가 아님($(cat "$OUT/set_mode.out" 2>/dev/null))"; return; }
+  wait_mode PAUSE 10 || { fail S5 "PAUSE 확인 10번 안에 안 됨(마지막 $(board_mode))"; return; }
+  local boot1; boot1=$(central_boot)
+  stop_group "$CENTRAL"; sleep 3
+  start_central s5.central2
+  wait_state RUNNING 40 || { fail S5 "다시 켠 뒤 RUNNING이 안 됨(마지막 $(central_state))"; return; }
+  local boot2; boot2=$(central_boot)
+  [ -n "$boot2" ] && [ "$boot2" != "$boot1" ] || { fail S5 "boot_id가 안 바뀜($boot1 -> $boot2)"; return; }
+  LAST_MODE=
+  all_mode PAUSE 5 || { fail S5 "재시작 뒤 PAUSE가 유지되지 않음(마지막 $LAST_MODE)"; return; }
+  set_mode_api RUN || { fail S5 "RUN 요청이 202가 아님($(cat "$OUT/set_mode.out" 2>/dev/null))"; return; }
+  wait_mode RUN 10 || { fail S5 "RUN 확인 10번 안에 안 됨(마지막 $(board_mode))"; return; }
+  stop_group "$CENTRAL"; sleep 3
+  start_central s5.central3
+  wait_state RUNNING 40 || { fail S5 "두 번째 재시작 뒤 RUNNING이 안 됨(마지막 $(central_state))"; return; }
+  local boot3; boot3=$(central_boot)
+  [ -n "$boot3" ] && [ "$boot3" != "$boot2" ] || { fail S5 "두 번째 재시작 뒤 boot_id가 안 바뀜($boot2 -> $boot3)"; return; }
+  m=$(board_mode)
+  [ "$m" = RUN ] || { fail S5 "RUN으로 되돌린 뒤 재시작했는데 RUN이 아님($m)"; return; }
+  pass S5
+}
+
+# ---- S6 서비스 정지 중 브리지 재시작 (설계자 제안 · 선택) ----
+s6() {
+  begin "S6 서비스 정지 중 브리지만 다시 켬" 96 || { fail S6 "DB 준비"; return; }
+  start_bridge s6.bridge; sleep 6; start_central s6.central
+  wait_state RUNNING 40 || { fail S6 "처음 RUNNING이 안 됨(마지막 $(central_state))"; return; }
+  local m; m=$(board_mode)
+  [ "$m" = RUN ] || { fail S6 "처음 run_mode가 RUN이 아님($m)"; return; }
+  set_mode_api PAUSE || { fail S6 "PAUSE 요청이 202가 아님($(cat "$OUT/set_mode.out" 2>/dev/null))"; return; }
+  wait_mode PAUSE 10 || { fail S6 "PAUSE 확인 10번 안에 안 됨(마지막 $(board_mode))"; return; }
+  stop_group "$BRIDGE"; sleep 3
+  start_bridge s6.bridge2
+  sleep 10
+  LAST_MODE=
+  all_mode PAUSE 5 || { fail S6 "브리지 재시작 뒤 PAUSE가 유지되지 않음(마지막 $LAST_MODE)"; return; }
+  local n; n=$(grep -c '작업 모드 보냄' "$OUT/s6.bridge2.log" 2>/dev/null)
+  [ "$n" = 1 ] || { fail S6 "새 브리지 로그의 '작업 모드 보냄'이 ${n:-0}줄(1줄이어야 함)"; return; }
+  pass S6
+}
+
+for _sc in "${_SCS[@]}"; do "$_sc"; done
 stop_all; sleep 1
 ports_free || { echo "경고: 서버 포트가 남음"; FAILED=1; }
 [ "$FAILED" = 0 ] && echo "전체 통과" || echo "실패 있음 (로그: $OUT)"
