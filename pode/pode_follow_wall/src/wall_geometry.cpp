@@ -133,6 +133,22 @@ std::vector<Point2> selectWindow(
   return out;
 }
 
+std::vector<Point2> selectFront(
+  const std::vector<Point2> & points, double half_angle, double range)
+{
+  std::vector<Point2> out;
+  for (const auto & p : points) {
+    const double r = std::hypot(p.x, p.y);
+    if (!(r > 0.0) || r > range) {
+      continue;
+    }
+    if (std::abs(std::atan2(p.y, p.x)) <= half_angle) {
+      out.push_back(p);
+    }
+  }
+  return out;
+}
+
 // ---- 지도 광선 ----
 
 double raycast(
@@ -259,20 +275,23 @@ std::vector<Point2> expectedPoints(
 
 // ---- 벽 판정 ----
 
-WallMeasurement measureSide(
-  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
-  const Pose2 & pose, int side, const WallParams & params)
+namespace
+{
+
+// 창 안의 점 pts로 벽 하나를 판정한다(range: 그 창의 거리, max_expected_dist: 0이면 보지 않는다)
+WallMeasurement measurePoints(
+  const std::vector<Point2> & pts, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, int side, const WallParams & params, double range, double max_expected_dist)
 {
   WallMeasurement m;
   m.side = side;
-  const auto pts = selectWindow(scan_points, side, params.window);
   m.measured = fitLine(pts, params.fit);
   if (!m.measured.ok) {
     return m;
   }
   // 같은 추정 자세에서 같은 방향으로 지도를 본다
   const auto exp_pts =
-    expectedPoints(grid, pose, pts, params.window.range + params.max_error, params.occupied_threshold);
+    expectedPoints(grid, pose, pts, range + params.max_error, params.occupied_threshold);
   m.expected = fitLine(exp_pts, params.fit);
   if (!m.expected.ok) {
     return m;
@@ -281,7 +300,7 @@ WallMeasurement measureSide(
   m.angle_diff = std::acos(std::min(1.0, std::abs(dot)));
   m.error = m.measured.dist - m.expected.dist;
   m.valid = m.angle_diff <= params.max_angle_diff && std::abs(m.error) <= params.max_error;
-  if (m.valid && params.max_expected_dist > 0.0 && m.expected.dist > params.max_expected_dist) {
+  if (m.valid && max_expected_dist > 0.0 && m.expected.dist > max_expected_dist) {
     m.valid = false;
   }
   if (m.valid && params.outer_only) {
@@ -293,6 +312,29 @@ WallMeasurement measureSide(
     m.valid = isOuterWall(grid, pose.x, pose.y, normal, params.occupied_threshold) &&
       isOuterWall(grid, pose.x, pose.y, to_start, params.occupied_threshold) &&
       isOuterWall(grid, pose.x, pose.y, to_end, params.occupied_threshold);
+  }
+  return m;
+}
+
+}  // namespace
+
+WallMeasurement measureSide(
+  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, int side, const WallParams & params)
+{
+  return measurePoints(
+    selectWindow(scan_points, side, params.window), grid, pose, side, params,
+    params.window.range, params.max_expected_dist);
+}
+
+WallMeasurement measureFront(
+  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, const WallParams & params, double half_angle, double range)
+{
+  auto m = measurePoints(selectFront(scan_points, half_angle, range), grid, pose, 0, params, range, 0.0);
+  // 비스듬히 본 벽은 앞 벽이 아니다
+  if (m.valid && m.measured.nx < std::abs(m.measured.ny)) {
+    m.valid = false;
   }
   return m;
 }

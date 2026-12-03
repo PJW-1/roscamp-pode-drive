@@ -113,6 +113,16 @@ WallMeasurement measureWall(
   const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
   const Pose2 & pose, const WallParams & params);
 
+// 몸 앞 창(앞 방향 ±half_angle, range 안)의 점만 고른다
+std::vector<Point2> selectFront(
+  const std::vector<Point2> & points, double half_angle, double range);
+
+// 앞 벽의 오차 e(잰 거리 - 기대 거리): 추정 자세가 진행 방향으로 뒤처지면 음수.
+// 옆 벽과 같은 판정을 쓰되 max_expected_dist는 보지 않고, 벽 법선이 몸 앞에서 45도 넘게 벗어나면 믿지 않는다. side는 0
+WallMeasurement measureFront(
+  const std::vector<Point2> & scan_points, const nav_msgs::msg::OccupancyGrid & grid,
+  const Pose2 & pose, const WallParams & params, double half_angle, double range);
+
 // 데드밴드와 상한을 건 보정량
 double shapeCorrection(double filtered_error, double deadband, double max_correction);
 
