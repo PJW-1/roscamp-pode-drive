@@ -1,0 +1,1 @@
+n 669 interval p05 0.0360 p50 0.0360 p95 0.0360 mean 0.0360 rate 27.8 Hz rtf 1.000

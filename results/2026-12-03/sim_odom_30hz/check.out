@@ -1,0 +1,4 @@
+lock held by gz_base_1203 pid=1160369 date=2026-12-03T14:55:18+09:00 script=/home/ane/ros2camp/wt/gz-base-1203/results/2026-12-03/gz_cleaner_baseline/run_base.sh run=try_1, waiting 14:57:01
+start 15:35:01 git 2de6b321
+recorded 15:35:41
+end 15:35:50
