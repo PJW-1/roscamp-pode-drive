@@ -1,4 +1,4 @@
-"""보고 대기열: Hello 뒤 ReportTrip, 끝 상태는 ReportOrder까지 (ROS 없음).
+"""보고 대기열: Hello 뒤 ReportTrip, 끝 상태는 ReportOrder, 관리 명령 결과는 ReportCommand (ROS 없음).
 
 번호 · 순서 · 바꿔 끼우기 · 늘어나는 간격 규칙을 여기서 모두 정한다.
 노드는 due · expire · answer를 부르고 요청을 보내기만 한다.
@@ -7,6 +7,10 @@
 - 켜지면 Hello부터. epoch를 받기 전에는 ReportTrip · ReportOrder를 내보내지 않는다(F-06).
 - ReportTripCmd는 ReportTrip 하나. ReportOrderCmd(끝 상태 · HELD)는 먼저 ReportTrip으로
   브리지에 알리고, 그 보고가 accepted=true를 받은 뒤에야 ReportOrder로 central에 보낸다(F-10).
+- 관리 명령 결과(ReportCommand)는 request_id마다 칸 하나. 역시 epoch가 생긴 뒤에만 내고,
+  답 없음 · accepted=false면 포기 없이 다시 보낸다. 동시 한도(IR-41)에는 세지 않고 report_n도
+  늘리지 않는다. 잠정 결과(UNCONFIRMED)를 보내는 중에 최종 결과가 오면 기다리는 자리에 두었다가
+  그 답이 온 뒤에 보낸다.
 - 칸(slot)은 (종류, trip_id)마다 하나. 같은 운반 건은 한 번에 하나만 보내고(IR-23),
   보내는 동안 새 보고가 오면 기다리는 자리 하나를 최신 것으로 바꿔 끼운다.
 - 실패(답 없음 · 응답 한도 넘김 · 거절)하면 그 뒤부터 1 → 2 → 4 → 8 → 10초(±20%)로
@@ -24,7 +28,7 @@ from fleet_core.common.commands import CANCELED, HELD, ReportOrderCmd
 
 from fleet_manager.goal_tracker import _factor
 
-HELLO, TRIP, ORDER = "hello", "trip", "order"
+HELLO, TRIP, ORDER, COMMAND = "hello", "trip", "order", "command"
 _CANCELLED = "CANCELLED"  # 브리지 ReportTrip 철자 (주문판은 CANCELED)
 # 하나도 못 담아 취소된 건의 사유. adapters.trip_status와 같은 규칙(설계 5장).
 # adapters를 import하면 ROS 의존이 들어와 이 모듈은 ROS 없이 import되지 않으므로 값만 둠.
@@ -48,10 +52,22 @@ class TripReport:
 
 
 @dataclass(frozen=True)
+class CommandReport:
+    # ReportCommand 요청 칸 (ROS 타입 아님). 만들어진 그대로 보냄
+    request_id: str
+    command: str
+    target: str
+    result: str  # ACCEPTED · UNCONFIRMED 등
+    reason: str
+    detail: str
+    stamp: float  # 결과가 만들어진 때
+
+
+@dataclass(frozen=True)
 class Send:
     key: int  # 요청 번호 (큐 안에서 유일)
-    kind: str  # HELLO | TRIP | ORDER
-    payload: object  # HELLO: boot_id(str), TRIP: TripReport, ORDER: ReportOrderCmd
+    kind: str  # HELLO | TRIP | ORDER | COMMAND
+    payload: object  # HELLO: boot_id(str), TRIP: TripReport, ORDER: ReportOrderCmd, COMMAND: CommandReport
 
 
 @dataclass
@@ -105,20 +121,29 @@ class ReportQueue:
         trip_id = cmd.order_id if isinstance(cmd, ReportOrderCmd) else cmd.trip_id
         self._put(TRIP, trip_id, cmd)
 
+    def add_command(self, report: CommandReport) -> None:
+        """관리 명령 결과를 넣는다. 칸은 request_id마다 하나. 빈 request_id는 넣지 않는다."""
+        if not report.request_id:
+            return
+        self._put(COMMAND, report.request_id, report)
+
     def due(self, now: float, ready: dict[str, bool]) -> list[Send]:
         """지금 보낼 요청들. ready[종류]가 거짓(서비스 준비 안 됨)이면 그 종류는 건너뛰고
         간격 단계도 늘리지 않는다. 돌려준 요청은 답을 기다리는 것으로 셈한다."""
         sends = []
-        in_flight = sum(1 for r in self._requests.values() if r.slot_id[0] != HELLO)
+        in_flight = sum(1 for r in self._requests.values() if r.slot_id[0] in (TRIP, ORDER))
         for slot_id, slot in self._slots.items():
             kind = slot.kind
             if slot.key is not None or now < slot.next_at or not ready.get(kind, False):
                 continue
             if kind != HELLO:
                 # 보고는 epoch가 생긴 뒤에만. IR-41: 답을 기다리는 요청 수 상한
-                if self._epoch is None or in_flight >= self._max_in_flight:
+                if self._epoch is None:
                     continue
-                in_flight += 1
+                if kind in (TRIP, ORDER):
+                    if in_flight >= self._max_in_flight:
+                        continue
+                    in_flight += 1
             if slot.waiting is not None:
                 # 기다리는 최신 보고를 새 번호로 (단계는 이어 씀)
                 slot.origin, slot.waiting = slot.waiting, None
@@ -177,8 +202,8 @@ class ReportQueue:
 
     def _payload(self, kind: str, cmd, now: float):
         # 처음 보낼 때 요청 칸을 만든다. 번호와 stamp는 여기서 정하고, 다시 보낼 때는 그대로 씀
-        if kind == ORDER:
-            return cmd
+        if kind in (ORDER, COMMAND):
+            return cmd  # 번호 · stamp를 새로 만들지 않고 넣은 그대로
         self._n += 1
         if isinstance(cmd, ReportOrderCmd):
             # ReportTrip 철자로 (adapters.trip_status와 같은 규칙, 설계 5.3):
