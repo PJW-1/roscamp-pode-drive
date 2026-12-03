@@ -52,12 +52,23 @@ sim() { [ "$PC_SIM" = 1 ]; }
 say() { if dry; then echo "$*"; else echo "$(date +%T) $*" | tee -a "$log"; fi; }
 die() { say "멈춤: $*"; exit 1; }
 # 원격 명령. 미리 돌리기 · PC_SIM은 출력만
-# 지켜보기 하나를 끝낸다: INT를 보내고 3 s 안에 안 끝나면 KILL
-stop_watch() {
-  kill -INT "$1" 2> /dev/null
-  for _ in $(seq 30); do kill -0 "$1" 2> /dev/null || break; sleep 0.1; done
-  kill -KILL "$1" 2> /dev/null
-  wait "$1" 2> /dev/null
+# 지켜보기들을 한꺼번에 끝낸다: 이 셸이 띄워 아직 도는 것에만 INT를 보내고,
+# 3 s 안에 안 끝난 것은 timeout의 자식(ros2 topic echo)부터 KILL한다
+stop_watches() {
+  local p left
+  for p in "$@"; do [[ " $(jobs -pr | tr '\n' ' ') " == *" $p "* ]] && kill -INT "$p" 2> /dev/null; done
+  for _ in $(seq 30); do
+    left=0
+    for p in "$@"; do [[ " $(jobs -pr | tr '\n' ' ') " == *" $p "* ]] && left=1; done
+    [ "$left" = 0 ] && break
+    sleep 0.1
+  done
+  for p in "$@"; do
+    if [[ " $(jobs -pr | tr '\n' ' ') " == *" $p "* ]]; then
+      pkill -KILL -P "$p" 2> /dev/null; kill -KILL "$p" 2> /dev/null
+    fi
+    wait "$p" 2> /dev/null
+  done
 }
 rs() {
   if dry || sim; then echo "[robot] $1"; return 0; fi
@@ -132,7 +143,7 @@ leg() {  # 묶음 controller 이름 시작x 시작y 끝x 끝y 셈(1/0)
   st=$(sed -n 's/.*Goal finished with status: \([A-Z_]*\).*/\1/p' <<<"$res" | tail -1)
   [ -n "$st" ] || st=$(grep -q rejected <<<"$res" && echo REJECTED || echo NO_RESULT)
   secs=$(printf '%.1f' "$(echo "$t1 - $t0" | bc)")
-  for p in "${pids[@]}"; do stop_watch "$p"; done
+  stop_watches "${pids[@]}"
   # 고른 MPPI만 compute_ms를 내야 한다(RPP면 둘 다 없어야)
   for c in "${MPPI_CTLS[@]}"; do
     if grep -q "data:" "$tmp/$c"; then [ "$c" = "$ctl" ] || watch="extra:$c"

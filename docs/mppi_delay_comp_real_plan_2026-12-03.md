@@ -179,7 +179,7 @@ PC 저장소 폴더를 `R`이라 한다(이 브랜치를 체크아웃한 곳). `
 
 1. `run_g.sh`: bag 시작이 성공하기 전에 `started=1`이 되어, 시작에 실패하면 정리 단계가 이미 녹화 중이던 다른 bag을 멈출 수 있다.
 2. `run_g.sh`: 행동 트리를 확인하는 `ros2 param get`이 실패해도 통과한다.
-3. (12-03 19:30 고침) `run_g.sh`: `compute_ms` 지켜보기가 INT에 끝나지 않으면 3 s 뒤 KILL한다(`stop_watch`).
+3. (12-03 19:30 고침) `run_g.sh`: `compute_ms` 지켜보기가 INT에 끝나지 않으면 3 s 뒤 KILL한다(`stop_watches`: 이 셸이 띄워 아직 도는 것에만 신호를 보내고, 둘을 한꺼번에 끝내며, `timeout`의 자식부터 죽인다).
 4. `run_g.sh`: 50 ms 초과 감시가 묶음 경계 직전의 초과를 놓칠 수 있고 마지막 묶음 뒤에는 확인하지 않는다.
 5. `real_legs.py`: 시작 상태 없이 끝 상태만 본 goal도 구간으로 센다(회전 · 멈춤 · 경고가 0으로 나올 수 있다).
 6. `pc_sim_dry.sh`를 Gazebo로 한 번 돌려, ros2 CLI의 `controller_selector` 메시지를 행동 트리가 읽는지와 TimingShim → DelayCompShim 체인이 실물과 같은 설정으로 뜨는지 확인한다.

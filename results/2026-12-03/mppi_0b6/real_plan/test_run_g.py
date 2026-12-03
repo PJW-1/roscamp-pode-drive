@@ -192,10 +192,59 @@ def test_robot_ssh_gives_up_on_a_dead_connection():
     assert "-o ConnectTimeout=5" in line and "-o BatchMode=yes" in line
 
 
-def test_watchers_are_killed_if_they_ignore_int():
-    # 지켜보기가 INT에 끝나지 않으면 3 s 뒤 KILL한다(wait가 끝없이 기다리지 않게)
+def _stop_watches_src():
     src = SCRIPT.read_text()
-    assert "stop_watch()" in src
-    body = src[src.index("stop_watch()"):src.index("\n}\n", src.index("stop_watch()"))]
-    assert "kill -INT" in body and "kill -KILL" in body and "wait" in body
-    assert 'for p in "${pids[@]}"; do stop_watch "$p"; done' in src
+    start = src.index("stop_watches() {")
+    return src[start:src.index("\n}\n", start) + 3]
+
+
+def test_watchers_are_killed_if_they_ignore_int(tmp_path):
+    # 지켜보기(timeout 아래 자식)가 INT를 무시해도 4 s 안에 둘 다 없어지고 그 뒤 출력 파일에 더 쓰지 않는다.
+    # 순서대로가 아니라 한꺼번에 끝낸다(두 번째가 3 s 더 지켜보지 않게)
+    stubborn = "trap '' INT; echo $$ > \"$0\"; while :; do sleep 0.2; done"
+    body = _stop_watches_src() + f"""
+timeout --foreground -s INT 60 bash -c "{stubborn}" {tmp_path}/a.pid &
+p1=$!
+timeout --foreground -s INT 60 bash -c "{stubborn}" {tmp_path}/b.pid &
+p2=$!
+sleep 0.5
+t0=$(date +%s.%N)
+stop_watches $p1 $p2
+echo "took $(echo "$(date +%s.%N) - $t0" | bc)"
+for f in {tmp_path}/a.pid {tmp_path}/b.pid; do kill -0 "$(cat $f)" 2> /dev/null && echo "alive $f"; done
+kill -0 $p1 2> /dev/null && echo "alive timeout"
+true
+"""
+    run = subprocess.run(["bash", "-c", body], capture_output=True, text=True, timeout=30)
+    assert "alive" not in run.stdout, run.stdout + run.stderr
+    took = float(re.search(r"took (\S+)", run.stdout).group(1))
+    assert 2.5 < took < 4.5, run.stdout
+
+
+def test_watchers_that_end_on_int_are_not_killed_and_a_finished_pid_is_left_alone(tmp_path):
+    # INT에 끝나는 지켜보기는 바로 끝난다. 이미 끝난 pid(다른 프로세스가 다시 쓸 수 있다)에는 신호를 보내지 않는다
+    body = _stop_watches_src() + f"""
+true &
+gone=$!
+wait $gone
+sleep 300 &
+other=$!
+disown $other
+timeout --foreground -s INT 60 sleep 60 &
+p1=$!
+sleep 0.3
+t0=$(date +%s.%N)
+stop_watches $p1 $gone $other
+echo "took $(echo "$(date +%s.%N) - $t0" | bc)"
+kill -0 $other 2> /dev/null && echo "other survives"
+kill $other
+"""
+    run = subprocess.run(["bash", "-c", body], capture_output=True, text=True, timeout=30)
+    assert "other survives" in run.stdout, run.stdout + run.stderr
+    assert float(re.search(r"took (\S+)", run.stdout).group(1)) < 1.5, run.stdout
+
+
+def test_run_leg_stops_all_watchers_at_once():
+    src = SCRIPT.read_text()
+    assert 'stop_watches "${pids[@]}"' in src
+    assert "stop_watch " not in src
