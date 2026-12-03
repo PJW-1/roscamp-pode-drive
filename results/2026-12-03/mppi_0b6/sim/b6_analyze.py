@@ -1,4 +1,4 @@
-"""0b-6 시뮬 칸 분석(docs/mppi_0b6_time_rule_2026-12-03.md 3.1절 · 5절). 칸 폴더는 바꾸지 않는다.
+"""0b-6 시뮬 칸 분석(docs/mppi_0b6_time_rule_2026-12-03.md 3.1절 · 3.2절 · 5절). 칸 폴더는 바꾸지 않는다.
   python3 b6_analyze.py --root ~/ros2camp/podedrive_ws/mppi_0b6_2026-12-03/sim --out <저장소>/results/2026-12-03/mppi_0b6/sim
       [--cells N_oe3 N_e3box ...] [--judge N_oe3:N_e3box] [--cands FollowPathMPPI_N04 FollowPathMPPI_N06]
 - 칸마다 장면 · 설정은 그 칸의 cell.txt에서 읽는다. 실시간 비 0.9 미만 판 버리기와 보충 칸(<칸>_r1) 붙이기, 구간 표,
@@ -8,6 +8,8 @@
   10 s 넘는 멈춤은 BLOCKED 사건이 있거나 goal 밖 멈춤(stall_far_s)이 10 s를 넘는 구간으로 센다.
 - 판정하지 않는 경우: 넘김 20개 미만, L1의 구간이 모자람, 후보나 L1에 값을 모르는 구간(몸 거리 · 재개입 · 실시간 비)이
   있음. e3_box 칸이 없거나 그 칸에 후보가 없으면 ①②만 내고 ③은 "판정 못 함"으로 둔다(③을 채운 것으로 치지 않는다).
+- 3.2절 판정: --judge32 "<oe3 칸>:<e3_box 칸>"의 후보(--cands32)마다 1 두 칸 모두 성공 · 멈춤 0 · 접촉 판이 L1보다 늘지 않음,
+  2 oe3 방향마다 성공 구간 시간 차이(후보 − L1)가 2 SE 이하, 3 oe3 칸 재개입 평균이 L1의 절반 이하(5.3절).
 - oe3 칸의 L1 줄마다 A4 5.6 재현 규칙(실물 1202_l1 대비)을 함께 낸다(5.2 맞추기).
 """
 import argparse
@@ -73,6 +75,32 @@ def grade_31(Hc, Hl, Sc, Sl, safe):
     return {**out, "c1": c1, "c2": c2, "reint_diff": [d, se], "grade_12": g, "grade": verdict}
 
 
+def grade_32(Sc, Sl, Tc, Tl, safe):
+    """3.2절 판정(지연 보상 칸). Tc · Tl = oe3 방향별 성공 구간 시간, safe = [(후보, L1) oe3 칸, e3_box 칸 또는 None].
+    1 성공 · 멈춤 0 · 접촉 판이 L1보다 늘지 않음(두 칸), 2 방향마다 후보 − L1 ≤ 2 SE, 3 재개입 ≤ L1의 절반."""
+    have = [p for p in safe if p is not None]
+    out = {"reint": [Sc["reint_mean"], Sl["reint_mean"]]}
+    if any(not b["complete"] for _, b in have):
+        return {**out, "grade": "판정 못 함(L1 구간 모자람)"}
+    if any(c["unknown"] or b["unknown"] for c, b in have):
+        return {**out, "grade": "판정 못 함(값을 모르는 구간 있음)"}
+    time = {d: tp.welch(Tc.get(d, []), Tl[d]) for d in Tl}
+    out["time"] = {d: [v[0], v[1]] for d, v in time.items()}
+    if any(d is None or se is None for d, se in time.values()):
+        return {**out, "grade": "판정 못 함(시간을 견줄 구간 모자람)"}
+    c1 = all(c["complete"] and c["ok"] == c["legs"] and c["stalled"] == 0 and c["contact_reps"] <= b["contact_reps"]
+             for c, b in have)
+    c2 = all(d <= 2 * se + EPS for d, se in time.values())
+    c3 = Sc["reint_mean"] <= 0.5 * Sl["reint_mean"] + EPS
+    failed = [k for k, ok in (("1", c1), ("2", c2), ("3", c3)) if not ok]
+    out.update(c1=c1, c2=c2, c3=c3, failed=failed)
+    if failed:
+        return {**out, "grade": "미달"}
+    if len(have) < len(safe):
+        return {**out, "grade": "판정 못 함(e3_box 칸 없음)"}
+    return {**out, "grade": "통과"}
+
+
 def safe_pairs(m, cells, box, cand):
     """③에 쓸 칸별 (후보 안전, L1 안전). e3_box 칸이 없거나 그 칸에 후보나 L1이 없으면 그 자리는 None."""
     b = cells.get(box, {}).get("safe", {}) if box else {}
@@ -103,16 +131,18 @@ def run_cell(root: Path, cell: str, out: Path):
             if (root / src / f).is_file():
                 shutil.copy(root / src / f, co / (f if src == cell else f"r1_{f}"))
     hrows = a4.classify(root, cell, scen, used, co)
-    H, S, SAFE, T = {}, {}, {}, {}
+    H, S, SAFE, T, TR = {}, {}, {}, {}, {}
     for ctl in sorted({r["controller"] for r in rows}):
         legs = [r for r in rows if r["controller"] == ctl]
         no_rtf = sum(a4.rtf(r) is None for r, _ in used if r["controller"] == ctl)
         S[ctl], SAFE[ctl] = a4.leg_stats(legs), safety(legs, scen, no_rtf)
         T[ctl] = {d or "-": a4.mean_se([r["time_s"] for r in legs if r["leg"] == d and r["ok"]])
                   for d in tp.SCENE_LEGS.get(scen, ("",))}
+        TR[ctl] = {d or "-": [r["time_s"] for r in legs if r["leg"] == d and r["ok"]]
+                   for d in tp.SCENE_LEGS.get(scen, ("",))}
         if ctl in hrows:
             H[ctl] = a4.hstats(hrows[ctl])
-    return {"scen": scen, "merge": info, "H": H, "S": S, "safe": SAFE, "time": T}
+    return {"scen": scen, "merge": info, "H": H, "S": S, "safe": SAFE, "time": T, "times": TR}
 
 
 def pct(x):
@@ -162,6 +192,8 @@ def main(argv=None):
     ap.add_argument("--cells", nargs="*")
     ap.add_argument("--judge", nargs="*", default=[], help="<oe3 칸>:<e3_box 칸>(e3_box 칸은 비워도 된다)")
     ap.add_argument("--cands", nargs="*", default=["FollowPathMPPI_N04", "FollowPathMPPI_N06"])
+    ap.add_argument("--judge32", nargs="*", default=[], help="3.2절: <oe3 칸>:<e3_box 칸>")
+    ap.add_argument("--cands32", nargs="*", default=["FollowPathMPPI_G"])
     a = ap.parse_args(argv)
     root, out = Path(a.root).resolve(), Path(a.out).resolve()  # 분류 도구가 다른 폴더에서 돌아도 같은 곳을 쓴다
     out.mkdir(parents=True, exist_ok=True)
@@ -170,7 +202,7 @@ def main(argv=None):
     cells = {c: run_cell(root, c, out) for c in names}
     with open(a4.REAL_CSV, encoding="utf-8") as fh:
         real = a4.hstats(list(csv.DictReader(fh)))
-    V = {"3.1": {}, "reproduce": {}}
+    V = {"3.1": {}, "3.2": {}, "reproduce": {}}
     for spec in a.judge:
         main_cell, _, box = spec.partition(":")
         m = cells[main_cell]
@@ -181,6 +213,16 @@ def main(argv=None):
             v = grade_31(m["H"][cand], m["H"][L1], m["S"][cand], m["S"][L1], safe)
             v["box_cell"] = box if safe[1] is not None else None
             V["3.1"][f"{main_cell}|{short(cand)}"] = v
+    for spec in a.judge32:
+        main_cell, _, box = spec.partition(":")
+        m = cells[main_cell]
+        for cand in a.cands32:
+            if cand not in m["S"] or L1 not in m["S"]:
+                continue
+            safe = safe_pairs(m, cells, box, cand)
+            v = grade_32(m["S"][cand], m["S"][L1], m["times"][cand], m["times"][L1], safe)
+            v["box_cell"] = box if safe[1] is not None else None
+            V["3.2"][f"{main_cell}|{short(cand)}"] = v
     for cell, c in cells.items():
         if c["scen"] == "oe3" and L1 in c["H"]:
             V["reproduce"][cell] = a4.reproduce(c["H"][L1], c["S"][L1], real)
@@ -202,6 +244,18 @@ def main(argv=None):
                  f" | {f2(v['reint'][0])} · {f2(v['reint'][1])} ({f2(d)}, {f2(None if se is None else 2 * se)})"
                  f" {'채움' if v.get('c2') else '못 채움'} | {v.get('grade_12', '-')} | {'모름' if v['c3'] is None else ('채움' if v['c3'] else '못 채움')}"
                  f" | **{v['grade']}** |")
+    if V["3.2"]:
+        L += ["", "## 3.2절 판정 (지연 보상)", "",
+              "| 칸 | 후보 | 1 성공 · 멈춤 · 접촉 | 2 A↔B 후보 − L1 s (2 SE) | 3 재개입 후보 · L1 (절반 이하) | 판정 |",
+              "|" + "---|" * 6]
+        y3 = lambda b: "-" if b is None else ("채움" if b else "못 채움")  # noqa: E731
+        for k, v in V["3.2"].items():
+            cell, cand = k.split("|")
+            tt = ", ".join(f"{d} {f2(x[0], 1)} ({f2(None if x[1] is None else 2 * x[1], 1)})"
+                           for d, x in v.get("time", {}).items())
+            L.append(f"| {cell}{' + ' + v['box_cell'] if v['box_cell'] else ''} | {cand} | {y3(v.get('c1'))}"
+                     f" | {tt} {y3(v.get('c2'))} | {f2(v['reint'][0])} · {f2(v['reint'][1])} {y3(v.get('c3'))}"
+                     f" | **{v['grade']}** |")
     L += ["", "## A4 5.6 재현 규칙 (oe3 칸의 L1 대 실물 1202_l1)", "",
           "| 칸 | ① 가장 많은 꼴 (시뮬 · 실물) | ② 총변동거리 (≤ 0.25) | ③ 재개입 s/구간 (1.7~5.1) | 판정 |", "|---|---|---|---|---|"]
     for cell, r in V["reproduce"].items():

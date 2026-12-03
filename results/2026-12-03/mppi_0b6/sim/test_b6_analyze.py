@@ -98,3 +98,57 @@ def test_safe_pairs_treat_a_named_but_absent_box_cell_as_missing():
     assert b6.safe_pairs(m, {"N_e3box": {"safe": {b6.L1: _safe()}}}, "N_e3box", "C")[1] is None
     assert b6.safe_pairs(m, {"N_e3box": m}, "N_e3box", "C")[1] == (_safe(), _safe())
     assert b6.safe_pairs(m, {}, "", "C")[1] is None
+
+
+# ---- 3.2절 (지연 보상) ----
+
+T_L1 = {"to_e3": [15.0, 16.0, 15.5, 16.5, 15.2] * 2, "to_oout": [14.0, 14.5, 13.8, 14.2, 14.4] * 2}
+
+
+def _t(shift_e3=0.0, shift_oout=0.0):
+    return {"to_e3": [t + shift_e3 for t in T_L1["to_e3"]], "to_oout": [t + shift_oout for t in T_L1["to_oout"]]}
+
+
+def _g32(Sc=None, Sl=None, Tc=None, safe=None):
+    return b6.grade_32(Sc or _s(LOW), Sl or _s(HIGH), Tc or _t(), T_L1,
+                       safe or [(_safe(), _safe()), (_safe(), _safe())])
+
+
+def test_32_passes_when_safe_not_slower_and_reintervention_is_half_or_less():
+    v = _g32()
+    assert v["grade"] == "통과" and v["c1"] and v["c2"] and v["c3"]
+
+
+def test_32_reintervention_must_be_half_of_l1_or_less():
+    half = [x / 2 for x in HIGH]
+    assert _g32(Sc=_s(half))["c3"] is True
+    over = [x / 2 + 0.01 for x in HIGH]
+    v = _g32(Sc=_s(over))
+    assert v["c3"] is False and v["grade"] == "미달" and v["failed"] == ["3"]
+
+
+def test_32_time_is_checked_in_each_direction_against_two_se():
+    v = _g32(Tc=_t(shift_oout=5.0))
+    assert v["c2"] is False and v["grade"] == "미달" and v["failed"] == ["2"]
+    assert abs(v["time"]["to_oout"][0] - 5.0) < 1e-9
+    assert _g32(Tc=_t(shift_e3=-3.0, shift_oout=0.05))["c2"] is True
+
+
+def test_32_safety_needs_both_cells():
+    for bad in (_safe(ok=19), _safe(stalled=1), _safe(contact=1), _safe(complete=False)):
+        v = _g32(safe=[(_safe(), _safe()), (bad, _safe())])
+        assert v["c1"] is False and v["grade"] == "미달" and "1" in v["failed"]
+    assert _g32(safe=[(_safe(contact=1), _safe(contact=1)), (_safe(), _safe())])["grade"] == "통과"
+
+
+def test_32_gives_no_verdict_without_the_box_cell_or_with_unknown_values():
+    assert _g32(safe=[(_safe(), _safe()), None])["grade"] == "판정 못 함(e3_box 칸 없음)"
+    assert _g32(safe=[(_safe(unknown=1), _safe()), (_safe(), _safe())])["grade"] == "판정 못 함(값을 모르는 구간 있음)"
+    assert _g32(safe=[(_safe(), _safe(complete=False)), (_safe(), _safe())])["grade"] == "판정 못 함(L1 구간 모자람)"
+    v = _g32(Tc={"to_e3": [15.0], "to_oout": T_L1["to_oout"]})
+    assert v["grade"] == "판정 못 함(시간을 견줄 구간 모자람)"
+
+
+def test_32_a_failed_item_wins_over_a_missing_box_cell():
+    v = _g32(Sc=_s(HIGH), safe=[(_safe(), _safe()), None])
+    assert v["grade"] == "미달" and v["failed"] == ["3"]

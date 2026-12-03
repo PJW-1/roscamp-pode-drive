@@ -39,18 +39,23 @@ def unwrap(yaws):
 
 
 def lerp(ts, vs, t):
-    i = bisect.bisect_right(ts, t)
-    if i <= 0 or i >= len(ts):
+    """ts(오름차순)에서 t의 값. 기록 밖이면 None. 마지막 시각과 같으면 마지막 값."""
+    if not ts or t < ts[0] or t > ts[-1]:
         return None
-    a = (t - ts[i - 1]) / (ts[i] - ts[i - 1]) if ts[i] > ts[i - 1] else 0.0
+    i = bisect.bisect_right(ts, t)
+    if i >= len(ts):
+        return vs[-1]
+    a = (t - ts[i - 1]) / (ts[i] - ts[i - 1])
     return vs[i - 1] + a * (vs[i] - vs[i - 1])
 
 
 def errors(preds, odom):
-    """preds [(rx, t1, x, y, yaw)], odom [(rx, stamp, x, y, yaw, w)] (둘 다 rx 순). (행 목록, 뺀 수)."""
+    """preds [(rx, t1, x, y, yaw)], odom [(rx, stamp, x, y, yaw, w)] (받은 순). (행 목록, 뺀 수)."""
     orx = [o[0] for o in odom]
-    ost = [o[1] for o in odom]
-    ox, oy, oyaw = [o[2] for o in odom], [o[3] for o in odom], unwrap([o[4] for o in odom])
+    # 실제 자세는 머리 시각 순으로 보간한다(받은 순서와 다를 수 있다)
+    by = sorted(odom, key=lambda o: o[1])
+    ost = [o[1] for o in by]
+    ox, oy, oyaw = [o[2] for o in by], [o[3] for o in by], unwrap([o[4] for o in by])
     rows, dropped = [], 0
     for rx, t1, x, y, yaw in preds:
         k = bisect.bisect_right(orx, rx) - 1
@@ -58,9 +63,10 @@ def errors(preds, odom):
         if k < 0 or ax is None:
             dropped += 1
             continue
-        rows.append({"t1": t1, "horizon": t1 - ost[k], "w_now": odom[k][5],
+        h = odom[k]
+        rows.append({"t1": t1, "horizon": t1 - h[1], "w_now": h[5],
                      "yaw_pred": wrap(yaw - ayaw), "pos_pred": math.hypot(x - ax, y - ay),
-                     "yaw_none": wrap(oyaw[k] - ayaw), "pos_none": math.hypot(ox[k] - ax, oy[k] - ay)})
+                     "yaw_none": wrap(h[4] - ayaw), "pos_none": math.hypot(h[2] - ax, h[3] - ay)})
     return rows, dropped
 
 

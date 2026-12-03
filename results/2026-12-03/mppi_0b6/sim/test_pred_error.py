@@ -56,3 +56,26 @@ def test_summary_splits_turning_predictions():
     assert s["n"] == 2 and s["dropped"] == 3 and s["turning"]["n"] == 1
     assert s["turning"]["yaw_none"]["p50"] == pytest.approx(0.05)
     assert math.isclose(s["all"]["pos_none"]["p95"], 0.008)
+
+
+def test_yaw_is_interpolated_across_pi_between_two_samples():
+    odom = spin(w=10.0, n=60)  # 표본 15(3.0 rad)와 16(3.2 rad → −3.083) 사이
+    t1 = 0.31
+    rows, _ = pe.errors([(0.305, t1, 0.0, 0.0, pe.wrap(3.1 + 0.1))], odom)
+    assert rows[0]["yaw_pred"] == pytest.approx(0.1)
+
+
+def test_a_prediction_at_the_last_odom_stamp_is_inside_the_record():
+    odom = spin(n=10)
+    rows, dropped = pe.errors([(0.18, 0.18, 0.0, 0.0, 0.18)], odom)
+    assert dropped == 0 and rows[0]["yaw_pred"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_odom_received_out_of_stamp_order_is_interpolated_by_stamp():
+    # 각속도가 변하는 회전(yaw = 10 t²): 엉뚱한 두 표본 사이를 이으면 값이 달라진다
+    odom = [(i * 0.02, i * 0.02, 0.0, 0.0, 10.0 * (i * 0.02) ** 2, 0.0) for i in range(10)]
+    odom[4], odom[5] = (odom[4][0],) + odom[5][1:], (odom[5][0],) + odom[4][1:]  # 받은 순서만 뒤바뀜
+    real = (0.064 + 0.100) / 2  # 머리 시각 0.08과 0.10 사이
+    rows, dropped = pe.errors([(0.17, 0.09, 0.0, 0.0, real)], odom)
+    assert dropped == 0 and rows[0]["yaw_pred"] == pytest.approx(0.0, abs=1e-9)
+    assert rows[0]["yaw_none"] == pytest.approx(10.0 * 0.16 ** 2 - real)

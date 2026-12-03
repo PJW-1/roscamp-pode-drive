@@ -103,3 +103,8 @@ def test_hesitation_that_began_long_before_the_window_is_still_found():
 def test_a_rotation_piece_that_runs_past_the_window_end_is_counted():
     c = [(0.05, 0.0, 0.5), (0.10, 0.0, 0.5), (0.15, 0.0, 0.5), (0.20, 0.1, 0.0)]
     assert hz.leg_hesitation(c, 0.0, 0.12)["rot_pieces"] == 1
+
+
+def test_a_window_inside_the_hold_of_the_last_rotation_command_counts_the_piece():
+    c = [(0.0, 0.0, 0.5), (0.05, 0.0, 0.5), (0.10, 0.1, 0.0)]
+    assert hz.leg_hesitation(c, 0.06, 0.08)["rot_pieces"] == 1

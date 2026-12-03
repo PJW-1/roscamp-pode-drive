@@ -70,7 +70,13 @@ def leg_hesitation(cmd, t0, t1, v_min=V_MIN, prep=None):
                 break
             hes += d
             q += 1
-    return {"hes_s": hes, "low_v_s": low, "rot_pieces": sum(ts[i] <= t1 and ts[j] >= t0 for i, j in pieces)}
+
+    def end(j):
+        """회전 조각이 이어지는 끝: 마지막 명령이 다음 명령까지 유지된다(끊겼으면 그 명령 시각)."""
+        return ts[j + 1] if j + 1 < n and ts[j + 1] - ts[j] < JOIN else ts[j]
+
+    return {"hes_s": hes, "low_v_s": low,
+            "rot_pieces": sum(ts[i] <= t1 and (ts[j] >= t0 or end(j) > t0) for i, j in pieces)}
 
 
 def mean_se(xs):
