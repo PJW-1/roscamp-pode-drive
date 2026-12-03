@@ -15,7 +15,6 @@ import bisect
 import json
 import math
 import re
-import statistics
 import sys
 from pathlib import Path
 
@@ -96,7 +95,10 @@ def check(run: Path) -> dict:
     res = {"run": run.name, "truth_n": len(truth)}
     if len(truth) < 2:
         return res
-    off = statistics.median(t - stamp(m) for t, m in truth)
+    # 기록 시각 -> 시뮬 시각: 실시간 비가 1이 아니라 차가 판 안에서 벌어지므로 참 자세 표본으로 보간한다
+    rec_t = np.array([t for t, _ in truth])
+    sim_t = np.array([stamp(m) for _, m in truth])
+    to_sim = lambda t: float(np.interp(t, rec_t, sim_t))  # noqa: E731
     tt = np.array([stamp(m) for _, m in truth])
     tx = np.array([m.pose.pose.position.x for _, m in truth])
     ty = np.array([m.pose.pose.position.y for _, m in truth])
@@ -105,7 +107,7 @@ def check(run: Path) -> dict:
     res["sim_span"] = [round(tt[0], 1), round(tt[-1], 1)]
 
     # 다리 구간
-    clean = [(t - off, m) for t, m in bag["/central/events"] if m.code.startswith("CLEAN")]
+    clean = [(to_sim(t), m) for t, m in bag["/central/events"] if m.code.startswith("CLEAN")]
     legs = []
     for i, (t, m) in enumerate(clean):
         if m.code != "CLEAN_SENT":
@@ -217,7 +219,7 @@ def check(run: Path) -> dict:
 
     def where(t):
         x, y, yaw = pose_at(t)
-        return {"x": round(x, 3), "y": round(y, 3), "yaw_deg": round(math.degrees(yaw), 1),
+        return {"x": round(x, 3), "y": round(y, 3), "yaw_deg": round(math.degrees(math.atan2(math.sin(yaw), math.cos(yaw))), 1),
                 "wall_gap_mm": round(A.wall_gap(x, y, yaw)[0] * 1000, 1)}
 
     def false_parts(t0, t1, min_len=0.0):
@@ -225,7 +227,7 @@ def check(run: Path) -> dict:
         return [{"leg": n, "t0": round(x, 2), "t1": round(y, 2), **where(x)} for n, x, y in edge_parts(t0, t1, min_len, True)]
 
     # BLOCKED 구간
-    st = [(t - off, m) for t, m in bag["/pode3/state"]]
+    st = [(to_sim(t), m) for t, m in bag["/pode3/state"]]
     blocked = []
     if st:
         ts = [t for t, _ in st]
@@ -250,7 +252,7 @@ def check(run: Path) -> dict:
                 continue
             m = LOG_TIME.search(ln)
             if m:
-                hits.append((float(m.group(1)) - off, ln[-120:]))
+                hits.append((to_sim(float(m.group(1))), ln[-120:]))
     groups = []
     for t, ln in hits:
         if groups and t - groups[-1]["t1"] <= LOG_GAP:
@@ -267,7 +269,7 @@ def check(run: Path) -> dict:
     res["other_collision_lines"] = other
 
     # 가장자리 다리 도중 명령 0 구간: 다리마다 그 안에 든 부분이 ZERO_S 이상이면 하나로 센다
-    cv = [(t - off, getattr(m, "twist", m)) for t, m in bag["/pode3/cmd_vel"]]
+    cv = [(to_sim(t), getattr(m, "twist", m)) for t, m in bag["/pode3/cmd_vel"]]
     zero = []
     if cv:
         ts = [t for t, _ in cv]

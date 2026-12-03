@@ -923,7 +923,7 @@ c1 판(`c1_ref_person_cc`, `fixed_line_collision_check:=true`, 원기둥 장면,
 - [확정] pode3의 마지막 CLEAN 사건은 219.5 s의 `CLEAN_YIELD goes for pode1 to (1.338, 0.537): stands in pode1's way`다. 그 뒤 판 끝(854 s)까지 청소 사건이 없다.
 - [확정] `launch.log`의 `RegulatedPurePursuitController detected collision ahead!`는 pode1 565줄(7묶음), pode3 97줄(4묶음), pode2 21줄(1묶음)이다. `Controller patience exceeded`는 pode1 21번, pode3 4번, pode2 1번이고, pode1의 `pode_fsm`은 `RECOVERING -> BLOCKED`를 기록했다. pode1과 pode3의 첫 묶음은 같은 때(로그 시작 뒤 242 s)에 시작한다.
 - [추측] 비키던 청소 로봇과 운반 로봇 pode1이 서로를 충돌 검사로 보고 섰고, 그 뒤 판이 풀리지 않았다(자리와 차례는 11.8.12에서 bag으로 확인한다).
-- 이 스위치는 세 로봇 모두의 고정 경로 충돌 검사를 켠다. 저장소에는 이미 "충돌 검사를 켠 채로는 세 대 경기가 끝나지 않는다"는 기록이 있다(`README.md:145`, `sim/fleet_gz_sim/results/fixed_line_results.md`의 "세 대 경기", 11-13). 판 전체 스위치로는 청소 로봇이 가장자리 다리에 이르기 전에 판이 멈출 수 있어, 보려던 것을 재지 못한다.
+- 이 스위치는 세 로봇 모두의 고정 경로 충돌 검사를 켠다. `README.md:145`는 충돌 검사를 켠 채로는 "세 대 경기는 끝나지 않는다"고 적고 있다. 그 근거인 `sim/fleet_gz_sim/results/fixed_line_results.md`의 "세 대 경기"(11-13, D2 배치) 표에서는 6판 가운데 1판(l3g3)만 8/8로 끝났다. 판 전체 스위치로는 청소 로봇이 가장자리 다리에 이르기 전에 판이 멈출 수 있어, 보려던 것을 재지 못한다.
 
 바꾼 방법
 

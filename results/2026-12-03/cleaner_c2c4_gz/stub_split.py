@@ -123,7 +123,10 @@ def split(run: Path) -> dict:
     if not truth_raw or not bag["/pode3/odom"] or not bag["/pode3/amcl_pose"]:
         res["error"] = "truth, odom or amcl_pose missing"
         return res
-    off = statistics.median(t - stamp(m) for t, m in truth_raw)
+    # 기록 시각 -> 시뮬 시각: 실시간 비가 1이 아니라 차가 판 안에서 벌어지므로 참 자세 표본으로 보간한다
+    rec_t = np.array([t for t, _ in truth_raw])
+    sim_t = np.array([stamp(m) for _, m in truth_raw])
+    to_sim = lambda t: float(np.interp(t, rec_t, sim_t))  # noqa: E731
     pose = lambda m: (m.pose.pose.position.x, m.pose.pose.position.y, A.yaw_of(m.pose.pose.orientation))  # noqa: E731
     truth = Track([(stamp(m), *pose(m)) for _, m in truth_raw])
     odom = Track([(stamp(m), *pose(m)) for _, m in bag["/pode3/odom"]])
@@ -135,7 +138,7 @@ def split(run: Path) -> dict:
     tf_t = np.array([a[0] for a in tf_mo])
 
     # 다리 구간(시뮬 시간)과 edge 2 경로
-    clean = [(t - off, m) for t, m in bag["/central/events"] if m.code.startswith("CLEAN")]
+    clean = [(to_sim(t), m) for t, m in bag["/central/events"] if m.code.startswith("CLEAN")]
     legs = []
     for i, (t, m) in enumerate(clean):
         if m.code != "CLEAN_SENT":

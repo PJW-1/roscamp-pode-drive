@@ -747,6 +747,18 @@ def test_the_cleaner_collision_check_is_off_by_default_and_needs_a_cleaner(made)
         assert seen == {"pode1": [False] * 3, "pode2": [False] * 3, "pode3": [False] * 3}
 
 
+def test_the_cleaner_collision_check_reaches_the_follow_wall_cleaner(made):
+    """FollowWall은 nav2.launch.py가 이 params_file의 FollowPath 값을 베껴 만든다
+    (베끼기는 pode_nav_config test_a_changed_followpath_speed_and_collision_check_carry_over)."""
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_collision_check="true")
+    seen = {launch_args(i)["namespace"]:
+            (launch_args(i)["follow_wall"],
+             _controllers(launch_args(i)["params_file"])["FollowPath"]["use_collision_detection"])
+            for i in includes(actions, "nav2.launch.py")}
+    assert seen == {"pode1": ("false", False), "pode2": ("false", False), "pode3": ("true", True)}
+
+
 def test_the_whole_fleet_switch_still_turns_every_robot_on(made):
     seen = _fixed_line_checks(run(made, layout="d2", cleaners="pode3", fixed_line_collision_check="true"))
     assert seen == {"pode1": [True] * 3, "pode2": [True] * 3, "pode3": [True] * 3}
