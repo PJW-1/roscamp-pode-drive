@@ -575,3 +575,21 @@ def test_a_negative_clean_max_laps_is_refused():
     from dataclasses import replace
     with pytest.raises(ValueError, match="clean_max_laps"):
         replace(load_params(), clean_max_laps=-1)
+
+
+@pytest.mark.parametrize("max_laps", [0, 1])
+def test_a_lap_with_skipped_lines_goes_home_when_the_laps_are_done(max_laps):
+    """포기한 줄이 남으면 집에 가지 않고 다음 바퀴를 잇는다. 정한 바퀴 수를 마쳤으면 집으로."""
+    from dataclasses import replace
+    from fleet_core.traffic.zone.cleaning import BACK
+    w = World(params=replace(load_params(), clean_max_laps=max_laps))
+    w.to_line()
+    job, m = w.job, w.t._robots[CLEANER_NAME]
+    job.queue, job.waiting, job.skipped = [], [], [1]
+    job.lap_since = w.now - 1.0
+    w.t._clean_line(m, job, w.now)
+    w.out += w.t.take_output()
+    if max_laps == 0:
+        assert job.lap == 2 and len(w.events("CLEAN_LAP_START")) == 2
+    else:
+        assert job.stage == BACK and job.lap == 1 and len(w.events("CLEAN_LAP_START")) == 1
