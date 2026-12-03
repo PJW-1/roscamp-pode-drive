@@ -43,6 +43,12 @@ def cell_info(d: Path):
     return words[words.index("scenario") + 1], words[words.index("config") + 1]
 
 
+def cell_controllers(d: Path):
+    """cell.txt 첫 줄에서 그 칸에 돌린 controller 이름들을 읽는다."""
+    words = (d / "cell.txt").read_text(encoding="utf-8").splitlines()[0].split()
+    return words[words.index("controllers") + 1:words.index("repeats")]
+
+
 def stalled(legs):
     return sum(r["blocked"] > 0 or (r.get("stall_far_s") or 0) > STALL_S for r in legs)
 
@@ -190,6 +196,28 @@ def grade_sens(m, cand):
     return v
 
 
+BASE_G = "FollowPathMPPI_G"
+
+
+def sens_rows(m, names):
+    """5.4절 표의 줄: 칸에 돌리기로 한 FollowPathMPPI_G* 마다 한 줄. 기준 G는 값만 내고 판정하지 않는다.
+    자료가 없는 설정도 줄로 남긴다."""
+    out = {}
+    for cand in [n for n in names if n.startswith(BASE_G)]:
+        if L1 not in m["S"]:
+            out[cand] = {"reint": [None, None], "grade": "판정 못 함(L1 자료 없음)"}
+        elif cand not in m["S"]:
+            out[cand] = {"reint": [None, m["S"][L1]["reint_mean"]], "grade": "판정 못 함(자료 없음)"}
+        else:
+            v = grade_sens(m, cand)
+            if cand == BASE_G:
+                v["grade"] = "기준(판정 안 함)"
+            elif BASE_G in m["S"]:
+                v["vs_g"] = list(tp.welch(m["S"][cand]["reint"], m["S"][BASE_G]["reint"]))
+            out[cand] = v
+    return out
+
+
 def pct(x):
     return "-" if x is None else f"{100 * x:.0f} %"
 
@@ -250,13 +278,7 @@ def main(argv=None):
         real = a4.hstats(list(csv.DictReader(fh)))
     V = {"3.1": {}, "3.2": {}, "sens": {}, "reproduce": {}}
     for cell in a.sens:
-        m = cells[cell]
-        for cand in sorted(c for c in m["S"] if c.startswith("FollowPathMPPI_G")):
-            v = grade_sens(m, cand)
-            base = m["S"].get("FollowPathMPPI_G")
-            if base is not None and cand != "FollowPathMPPI_G":
-                d, se = tp.welch(m["S"][cand]["reint"], base["reint"])
-                v["vs_g"] = [d, se]
+        for cand, v in sens_rows(cells[cell], cell_controllers(root / cell)).items():
             V["sens"][f"{cell}|{short(cand)}"] = v
     for spec in a.judge:
         main_cell, _, box = spec.partition(":")

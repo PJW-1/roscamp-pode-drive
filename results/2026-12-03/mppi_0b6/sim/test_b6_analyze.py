@@ -222,3 +222,29 @@ def test_sens_grades_one_cell_without_the_box_cell():
     import pytest
     with pytest.raises(ValueError):
         b6.grade_sens(dict(m, scen="e3_box"), "C")
+
+
+def _sens_cell(names):
+    return {"scen": "oe3", "safe": {n: _safe() for n in names}, "S": {n: _s(LOW) for n in names},
+            "times": {n: _t() for n in names}}
+
+
+def test_sens_rows_cover_every_variant_named_for_the_cell_and_do_not_grade_the_base_g():
+    G = "FollowPathMPPI_G"
+    names = [b6.L1, G, G + "_d044", G + "_d066"]
+    m = _sens_cell([b6.L1, G, G + "_d044"])          # d066은 자료가 없다
+    m["S"][b6.L1] = _s(HIGH)
+    m["times"][b6.L1] = T_L1
+    rows = b6.sens_rows(m, names)
+    assert list(rows) == [G, G + "_d044", G + "_d066"]
+    assert rows[G]["grade"] == "기준(판정 안 함)" and rows[G]["c3"] is True
+    assert rows[G + "_d044"]["grade"] == "견딤" and "vs_g" in rows[G + "_d044"]
+    assert rows[G + "_d066"]["grade"] == "판정 못 함(자료 없음)"
+    del m["S"][b6.L1]
+    assert all(v["grade"] == "판정 못 함(L1 자료 없음)" for v in b6.sens_rows(m, names).values())
+
+
+def test_cell_controllers_are_read_from_cell_txt(tmp_path):
+    (tmp_path / "cell.txt").write_text("cell S_oe3 domain 65 config /x/oe3.yaml scenario oe3 controllers A B_c D repeats 10\n"
+                                       "cmd_response x\n", encoding="utf-8")
+    assert b6.cell_controllers(tmp_path) == ["A", "B_c", "D"]

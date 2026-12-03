@@ -489,3 +489,8 @@ def test_sensitivity_variants_differ_from_g_in_one_key():
         assert {k for k in g.keys() | v.keys() if g.get(k, object()) != v.get(k, object())} == {key}, name
         assert v[key] == value
     assert set(want) <= set(body["controller_plugins"])
+
+
+def test_the_committed_sensitivity_file_is_what_the_tool_renders():
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_0b6_sens.yaml"
+    assert path.read_text(encoding="utf-8") == tune.render(["L1", "G", "G+d044", "G+d066", "G+t052", "G+t078"])
