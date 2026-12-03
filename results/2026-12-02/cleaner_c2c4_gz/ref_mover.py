@@ -185,7 +185,7 @@ def run(mode, out):
             got = self.model
             was = self.model_logged
             if got is not None and (was is None or got[5] > was[5]):
-                if was is None or got[5] - was[5] >= 1.0 or math.dist(got[:3], was[:3]) > 1e-4:
+                if was is None or got[5] - was[5] >= 1.0 or math.dist(got[:5], was[:5]) > 1e-4:
                     self.model_logged = got
                     self.rec(ev="model", tm=round(got[5], 3), x=round(got[0], 4), y=round(got[1], 4),
                              z=round(got[2], 4), qz=round(got[3], 4), qw=round(got[4], 4))

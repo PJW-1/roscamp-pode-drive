@@ -5,8 +5,10 @@
 - stops_near_cylinder: 원기둥이 있는 동안 pode3 참 속도 < 0.01 m/s가 1 s 넘게 이어진 구간과 그때의 틈
 - blocked: /pode3/state의 BLOCKED 구간(다리, 원기둥 유무, 자리)
 - collision_log: launch.log의 pode3 controller "collision ahead" 기록 묶음
-- zero_cmd: 가장자리 다리 도중 명령 속도가 선속도 · 회전 모두 0으로 0.5 s 넘게 이어진 구간
+- zero_cmd: 가장자리 다리 도중 명령 속도가 선속도 · 회전 모두 0으로 0.5 s 넘게 이어진 구간(다리 안에 든 부분만 잰다)
 - false_stops: 위 셋 가운데 원기둥이 월드에 없는 동안 가장자리 다리에서 난 것의 수
+구간의 cylinder는 원기둥이 있던 시간과의 겹침이다: "yes" 내내, "part" 일부, "no" 없음. 헛멈춤은 "no"만 센다.
+치우기 응답이 실패면 원기둥이 판 끝까지 있었다고 본다.
 """
 import bisect
 import json
@@ -50,6 +52,12 @@ def spans(times, flags, min_len):
 
 def leg_at(legs, t):
     return next((n for n, a, b in reversed(legs) if a <= t <= b), "none")
+
+
+def legs_over(legs, t0, t1):
+    """구간 [t0, t1]과 겹치는 다리 이름(차례대로, 없으면 "none")."""
+    names = [n for n, a, b in legs if a <= t1 and t0 <= b]
+    return ", ".join(dict.fromkeys(names)) or "none"
 
 
 def cyl_gap(x, y, yaw, c):
@@ -121,7 +129,7 @@ def check(run: Path) -> dict:
     asked = [r for r in rows if r["ev"] == "pose"]
     present = None
     if place and place.get("ok"):
-        present = (place["t"], remove["t"] if remove else float(tt[-1]))
+        present = (place["t"], remove["t"] if remove and remove.get("ok") else float(tt[-1]))
     mt = [r.get("tm", r["t"]) for r in models]
 
     def model_at(t):
@@ -152,7 +160,7 @@ def check(run: Path) -> dict:
     gap_min, gap_t = None, None
     if present:
         idx = np.where((tt >= present[0]) & (tt <= present[1]))[0]
-        for i in idx[::3]:
+        for i in idx:
             c = model_at(tt[i])
             if c is None:
                 continue
@@ -163,21 +171,39 @@ def check(run: Path) -> dict:
             for t0, t1, i0, i1 in spans(tt[idx], v[idx] < STILL_V, STILL_S):
                 k = idx[i0]
                 c = model_at(tt[k])
-                stops.append({"t0": round(t0, 2), "t1": round(t1, 2), "leg": leg_at(legs, t0),
+                # 구간 안 모든 표본에서 원기둥 틈과 바깥 벽 틈의 최소
+                gaps = [cyl_gap(tx[n], ty[n], tyaw[n], model_at(tt[n])) for n in idx[i0:i1 + 1]
+                        if model_at(tt[n]) is not None]
+                walls = [A.wall_gap(tx[n], ty[n], tyaw[n])[0] for n in idx[i0:i1 + 1]]
+                stops.append({"t0": round(t0, 2), "t1": round(t1, 2), "leg": legs_over(legs, t0, t1),
                               "x": round(float(tx[k]), 3), "y": round(float(ty[k]), 3),
                               "yaw_deg": round(math.degrees(tyaw[k]), 1),
-                              "cyl": c, "cyl_gap_mm": None if c is None else round(cyl_gap(tx[k], ty[k], tyaw[k], c) * 1000, 1),
-                              "wall_gap_mm": round(A.wall_gap(tx[k], ty[k], tyaw[k])[0] * 1000, 1)})
+                              "cyl": c, "cyl_gap_mm": round(min(gaps) * 1000, 1) if gaps else None,
+                              "wall_gap_mm": round(min(walls) * 1000, 1)})
     res["stops_near_cylinder"] = stops
     res["cyl_gap_min_mm"] = None if gap_min is None else round(gap_min * 1000, 1)
     res["cyl_gap_min_t"] = None if gap_t is None else round(gap_t, 2)
-    wall = min((A.wall_gap(tx[i], ty[i], tyaw[i]) + (float(tt[i]),) for i in range(0, len(tt), 5)), key=lambda r: r[0])
+    wall = min((A.wall_gap(tx[i], ty[i], tyaw[i]) + (float(tt[i]),) for i in range(len(tt))), key=lambda r: r[0])
     res["wall_gap_min_mm"] = round(wall[0] * 1000, 1)
     res["wall_gap_min_at"] = [wall[1], round(wall[2], 2)]
     res["final_pose"] = [round(float(tx[-1]), 3), round(float(ty[-1]), 3)]
 
-    def with_cyl(t):
-        return bool(present and present[0] <= t <= present[1])
+    def with_cyl(t0, t1=None):
+        """구간과 원기둥이 있던 시간의 겹침: "yes" 내내, "part" 일부, "no" 없음."""
+        t1 = t0 if t1 is None else t1
+        if not present or t1 < present[0] or t0 > present[1]:
+            return "no"
+        return "yes" if present[0] <= t0 and t1 <= present[1] else "part"
+
+    def edge_part(t0, t1):
+        """구간에서 가장자리 다리 안에 든 부분 가운데 가장 긴 것 (길이, 다리 이름, 시작, 끝)."""
+        best = (0.0, "none", t0, t1)
+        for n, a, b in legs:
+            if n.startswith("edge") and a <= t1 and t0 <= b:
+                lo, hi = max(a, t0), min(b, t1)
+                if hi - lo >= best[0]:
+                    best = (hi - lo, n, lo, hi)
+        return best
 
     def where(t):
         x, y, yaw = pose_at(t)
@@ -191,7 +217,8 @@ def check(run: Path) -> dict:
         ts = [t for t, _ in st]
         for t0, t1, i0, _ in spans(ts, [m.state == "BLOCKED" for _, m in st], 0.0):
             m = st[i0][1]
-            blocked.append({"t0": round(t0, 2), "t1": round(t1, 2), "leg": leg_at(legs, t0), "cylinder": with_cyl(t0),
+            blocked.append({"t0": round(t0, 2), "t1": round(t1, 2), "leg": legs_over(legs, t0, t1),
+                            "on_edge": edge_part(t0, t1)[1] != "none", "cylinder": with_cyl(t0, t1),
                             "detail": m.detail, "obstacle": [m.obstacle_kind, round(m.obstacle_x, 3), round(m.obstacle_y, 3)],
                             **where(t0)})
     res["blocked"] = blocked
@@ -199,39 +226,49 @@ def check(run: Path) -> dict:
 
     # launch.log의 충돌 검사 기록
     log = run / "launch.log"
-    hits = []
+    hits, other = [], 0
     if log.exists():
         for ln in log.read_text(encoding="utf-8", errors="replace").splitlines():
-            if "collision" in ln.lower() and "pode3" in ln:
-                m = LOG_TIME.search(ln)
-                if m:
-                    hits.append((float(m.group(1)) - off, ln[-120:]))
+            if "pode3" not in ln or "collision" not in ln.lower():
+                continue
+            if "collision ahead" not in ln.lower() or "controller" not in ln.lower():
+                other += 1   # 충돌 검사 기록이 아닌 다른 collision 줄(세지 않고 수만 적는다)
+                continue
+            m = LOG_TIME.search(ln)
+            if m:
+                hits.append((float(m.group(1)) - off, ln[-120:]))
     groups = []
     for t, ln in hits:
         if groups and t - groups[-1]["t1"] <= LOG_GAP:
             groups[-1]["t1"] = round(t, 2)
             groups[-1]["n"] += 1
         else:
-            groups.append({"t0": round(t, 2), "t1": round(t, 2), "n": 1, "leg": leg_at(legs, t), "cylinder": with_cyl(t),
-                           "text": ln, **where(t)})
+            groups.append({"t0": round(t, 2), "t1": round(t, 2), "n": 1, "text": ln, **where(t)})
+    for g in groups:
+        g["leg"] = legs_over(legs, g["t0"], g["t1"])
+        g["on_edge"] = edge_part(g["t0"], g["t1"])[1] != "none"
+        g["cylinder"] = with_cyl(g["t0"], g["t1"])
     res["collision_log"] = groups
+    res["other_collision_lines"] = other
 
     # 가장자리 다리 도중 명령 0 구간
     cv = [(t - off, getattr(m, "twist", m)) for t, m in bag["/pode3/cmd_vel"]]
     zero = []
     if cv:
         ts = [t for t, _ in cv]
-        for t0, t1, _, _ in spans(ts, [abs(m.linear.x) < 1e-4 and abs(m.angular.z) < 1e-4 for _, m in cv], ZERO_S):
-            leg = leg_at(legs, t0)
-            if leg.startswith("edge"):
-                zero.append({"t0": round(t0, 2), "t1": round(t1, 2), "leg": leg, "cylinder": with_cyl(t0), **where(t0)})
+        for t0, t1, _, _ in spans(ts, [abs(m.linear.x) < 1e-4 and abs(m.angular.z) < 1e-4 for _, m in cv], 0.0):
+            # 가장자리 다리 안에 든 부분이 ZERO_S 이상이어야 센다
+            length, leg, lo, hi = edge_part(t0, t1)
+            if leg != "none" and length >= ZERO_S:
+                zero.append({"t0": round(lo, 2), "t1": round(hi, 2), "leg": leg, "cylinder": with_cyl(lo, hi), **where(lo)})
     res["zero_cmd"] = zero
     res["false_stops"] = {
-        "collision_log": sum(not g["cylinder"] and g["leg"].startswith("edge") for g in groups),
-        "blocked": sum(not b["cylinder"] and b["leg"].startswith("edge") for b in blocked),
-        "zero_cmd": sum(not z["cylinder"] for z in zero),
-        "collision_log_all_legs_no_cylinder": sum(not g["cylinder"] for g in groups),
-        "blocked_all_legs_no_cylinder": sum(not b["cylinder"] for b in blocked),
+        "collision_log": sum(g["cylinder"] == "no" and g["on_edge"] for g in groups),
+        "blocked": sum(b["cylinder"] == "no" and b["on_edge"] for b in blocked),
+        "zero_cmd": sum(z["cylinder"] == "no" for z in zero),
+        "part_cylinder": sum(e["cylinder"] == "part" for e in [*groups, *blocked, *zero]),
+        "collision_log_all_legs_no_cylinder": sum(g["cylinder"] == "no" for g in groups),
+        "blocked_all_legs_no_cylinder": sum(b["cylinder"] == "no" for b in blocked),
     }
 
     # scan에 원기둥이 보였는가: 원기둥이 있는 동안, 실제 모델 자리의 원 둘레 2 cm 안에 떨어진 점 수의 최대

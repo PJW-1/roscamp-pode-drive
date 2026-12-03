@@ -1,0 +1,120 @@
+"""이 폴더의 jsonl로 보고서 표(markdown)를 만든다. python3 tables.py > tables.md"""
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name):
+    p = HERE / name
+    if not p.exists():
+        return []
+    return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.startswith("{")]
+
+
+def by_run(rows):
+    return {r["run"]: r for r in rows}
+
+
+def pct(v):
+    return "—" if v is None else f"{v * 100:.1f} %"
+
+
+def group_a():
+    ref, ana = load("ref_cc.jsonl"), by_run(load("analysis_cc.jsonl"))
+    if not ref:
+        return
+    print("## (A) 충돌 검사를 켠 참고 판\n")
+    print("| 판 | 판 끝(모니터) | 출고 | CLEAN_STUCK | 바퀴 끝 | 가장자리 틈 2~4 cm | 바깥 벽 최소 틈 | 헛멈춤: 충돌 기록 / BLOCKED / 명령 0 |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in ref:
+        a = ana.get(r["run"], {})
+        mon = a.get("monitor") or {}
+        f = r.get("false_stops", {})
+        print(f"| {r['run']} | {'PASS' if mon.get('pass') else ('시간 상한' if mon.get('timed_out') else '—')} "
+              f"| {a.get('shipped', '—')} | {a.get('clean_stuck', '—')} | {a.get('laps_done', '—')} "
+              f"| {pct(a.get('edge_follow_in_2_4cm'))} | {r.get('wall_gap_min_mm')} mm "
+              f"| {f.get('collision_log')} / {f.get('blocked')} / {f.get('zero_cmd')} |")
+    print()
+    print("### 원기둥 판\n")
+    print("| 판 | 놓기 | 위치 요청(응답 참 / 보낸 수) | 실제 자리와 요청 자리 최대 차 | scan 점 수 | 원기둥 앞 멈춤 구간 | 원기둥 최소 틈 | BLOCKED(원기둥 있을 때) | 미룸 사건 |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    for r in ref:
+        c = r.get("cylinder", {})
+        if not c.get("place"):
+            continue
+        stops = "; ".join(f"{s['t0']}~{s['t1']} s, 틈 {s['cyl_gap_mm']} mm, {s['leg']}" for s in r["stops_near_cylinder"]) or "없음"
+        blk = "; ".join(f"{b['t0']}~{b['t1']} s {b['leg']}" for b in r["blocked"] if b["cylinder"] != "no") or "없음"
+        cc = r.get("clean_counts", {})
+        defer = ", ".join(f"{k} {cc[k]}" for k in ("CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED", "CLEAN_EDGE_BACK", "CLEAN_STUCK") if k in cc) or "없음"
+        scan = r.get("scan_on_cylinder", {})
+        print(f"| {r['run']} | {'성공' if c['place'].get('ok') else '실패'} {c['place'].get('t')} s "
+              f"| {c.get('push_data_true')} / {c.get('push_n')} | {c.get('model_vs_asked_max_m')} m "
+              f"| {scan.get('points')} | {stops} | {r.get('cyl_gap_min_mm')} mm ({r.get('cyl_gap_min_t')} s) | {blk} | {defer} |")
+    print()
+    print("### 헛멈춤 자리(원기둥이 없는 동안)\n")
+    print("| 판 | 종류 | 때 | 다리 | 자리(x, y, yaw) | 바깥 벽 틈 |")
+    print("|---|---|---|---|---|---|")
+    n = 0
+    for r in ref:
+        for kind, key in (("충돌 기록", "collision_log"), ("BLOCKED", "blocked"), ("명령 0", "zero_cmd")):
+            for e in r.get(key, []):
+                if e["cylinder"] != "no":
+                    continue
+                n += 1
+                print(f"| {r['run']} | {kind} | {e['t0']}~{e['t1']} s | {e['leg']} | ({e['x']}, {e['y']}, {e['yaw_deg']}°) | {e['wall_gap_mm']} mm |")
+    if not n:
+        print("| — | 없음 | | | | |")
+    print()
+
+
+def group_b():
+    sp, ana = load("stub_split.jsonl"), by_run(load("analysis_b.jsonl"))
+    zero = by_run(load("zero_b.jsonl"))
+    if not sp:
+        return
+    print("## (B) 기준 2 원인 가르기: edge 2 동쪽 벽 토막 (mm, 벽 쪽이 +)\n")
+    print("틈 = G0 − E − Y, E = A + O + S + R\n")
+    for title, key in (("토막 표본 평균", "mean_mm"), ("틈이 가장 작은 표본", "at_min_mm")):
+        print(f"### {title}\n")
+        print("| 판 | 표본 | 틈 | G0 경로가 준 틈 | E 참 자세 대 경로 | A AMCL | O odom | S FollowWall | R 제어 나머지 | Y yaw | (감쇠 전 shift) |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|")
+        for r in sp:
+            if "n" not in r or not r["n"]:
+                print(f"| {r['run']} | 0 | | | | | | | | | |")
+                continue
+            v = r[key]
+            print(f"| {r['run']} | {r['n']} | {v['gap']} | {v['G0']} | {v['E']} | {v['A']} | {v['O']} | {v['S']} | {v['R']} | {v['Y']} | {v['S_raw']} |")
+        print()
+    print("### 판마다\n")
+    print("| 판 | 기준 2 비율(analyze.py) | 토막 최소 틈 | 토막 2 cm 밑 표본 | 미달 꼴 | 최소 틈 때 (y, yaw) | AMCL 갱신 나이 | 토막 안 AMCL 갱신 수 | tf와 차(x, y) | 가장자리 다리 명령 0 구간 |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for r in sp:
+        a = ana.get(r["run"], {})
+        z = zero.get(r["run"], {})
+        if not r.get("n"):
+            print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | — | — | — | — | — | — | — | {len(z.get('zero_cmd', []))} |")
+            continue
+        tf = r.get("tf_map_odom_vs_built_max") or {}
+        m = r["at_min"]
+        print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | {r['gap_min_mm']} mm | {r['n_lt_20mm']} / {r['n']} "
+              f"| {'예' if r['n_lt_20mm'] else '아니오'} | ({m['y']}, {m['yaw_deg']}°) | {r['at_min_amcl_age_s']} s "
+              f"| {r['amcl_updates_in_stub']} | {tf.get('x_mm')}, {tf.get('y_mm')} mm | {len(z.get('zero_cmd', []))} |")
+    print()
+    worst = max((r.get("identity_err_max_mm", 0) for r in sp), default=0)
+    print(f"항등식 확인: |틈 − (G0 − A − O − S − R − Y)| 최대 {worst} mm. "
+          f"analyze.py의 틈과 차 최대 {max((r.get('gap_vs_analyze_max_mm', 0) for r in sp), default=0)} mm.\n")
+
+
+def rtf():
+    p = HERE / "rtf_runs.txt"
+    if p.exists():
+        print("## 실시간 비\n\n```")
+        print(p.read_text(encoding="utf-8").strip())
+        print("```")
+
+
+if __name__ == "__main__":
+    group_a()
+    group_b()
+    rtf()
