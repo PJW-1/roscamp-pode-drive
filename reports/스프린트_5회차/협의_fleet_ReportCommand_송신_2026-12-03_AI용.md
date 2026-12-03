@@ -27,6 +27,7 @@
 | 788-793 | `_report_answered`(780행)의 `try:` 안 `if send.kind == HELLO ... elif TRIP ... else` | `elif send.kind == COMMAND: accepted = adapters.report_command_accepted(response)`를 `TRIP` 갈래 뒤, `else` 앞에 추가. `reason`은 `""` 그대로 |
 | 798-805 | `if send.kind == ORDER:` 블록 | 바꾸지 않음. `COMMAND`는 이미 이 블록을 건너뛴다(`kind == ORDER`일 때만) |
 | 924-930 | `report_command(self, request_id, command, target, result, reason="", detail="")` | 927행 `# TODO(TT-27): ...`을 지우고, `self.command_reports.append(...)`(928행)와 로그(929-930행)는 그대로 둔 채, 그 뒤에 `self._reports.add_command(CommandReport(request_id, command, target, result, reason, detail, self._now()))` 추가 |
+| (주석만, 2026-12-03 보완) | `COMMAND_REPORTS_KEPT` 끝 주석, `_REQUEST` 위 주석, `_report_clients` 위 주석, `_report_answered`의 `COMMAND` 갈래, `report_command()` docstring | 코드 동작은 그대로. 받는 쪽, Hello 뒤 · IR-41 한도 밖 · IR-40 값, 브리지 `accepted=false`는 DB 오류 · 브리지 내부 예외뿐이라 다시 보냄, 부르는 곳 · 잠정 뒤 최종 결과 · stamp 고정 · 빈 `request_id`를 적음. "브리지 송신기를 잇기 전" 같은 옛 글을 지금 동작으로 고침 |
 
 파일: `pc/fleet_manager/fleet_manager/adapters.py`
 

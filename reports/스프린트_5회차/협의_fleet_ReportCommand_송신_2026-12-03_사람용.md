@@ -34,6 +34,7 @@
 | `_report_answered` | `COMMAND` 갈래 (지금은 `HELLO`를 먼저 처리하고 `HELLO` · `TRIP`이 아니면 모두 `ORDER`로 처리해서 갈라야 함) |
 | `report_command()` | `TODO(TT-27)`를 `self._reports.add_command(...)`로. `deque`와 로그는 그대로 |
 | `adapters.py` | 요청 만드는 함수 하나, 답 읽는 함수 하나 |
+| 주석 (2026-12-03 보완) | 위에서 바꾼 곳마다 왜 그렇게 하는지 주석을 더했습니다(보내는 규칙, 브리지 답의 뜻, 같은 번호로 결과가 두 번 오는 경우). 코드 동작은 바뀌지 않습니다 |
 
 인터페이스(contract · `.srv`)는 바뀌지 않습니다.
 
