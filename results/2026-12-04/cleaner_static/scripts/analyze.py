@@ -337,7 +337,9 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
             float(np.hypot(*(body_pts(x, y, yaw, 0.005) - np.array(p)).T).min()) <= scenes.ALERT_NEAR
             for _, x, y, yaw in bodies)
         far += 0 if near else 1
-    f["false_alerts_far_from_transports"] = far
+    # 참 자세가 빠진 운반 로봇이 있으면 그 곁 알림인지 모른다: 헛 알림이 있으면 판정 못 함
+    missing_transports = [r for r in f["truth_missing"] if r != CLEANER]
+    f["false_alerts_far_from_transports"] = None if (missing_transports and far) else far
     # 물체 앞에서 섬
     sp = speeds(truth.get(CLEANER, []))
     f["stopped_before_object"] = False
@@ -434,7 +436,7 @@ def judge(f):
         c.update(shipped_8=f["shipped"] >= 8, isolated_0=f["isolated"] == 0,
                  cleaner_goal_failed_0=f["cleaner_goal_failed"] == 0, contact_0=no_contact,
                  no_progress_0=np0,
-                 false_alerts_far_from_transports_0=f["false_alerts_far_from_transports"] == 0)
+                 false_alerts_far_from_transports_0=_zero(f["false_alerts_far_from_transports"]))
     elif g == "G7":
         c.update(contact_0=no_contact, object_gap_ge_10mm=gap_ok,
                  object_alerts_ge_1=f["object_alerts"] >= 1, false_alerts_0=not f["false_alerts"],

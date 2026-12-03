@@ -209,6 +209,27 @@ def test_a_missing_transport_truth_is_undetermined_not_a_pass():
     assert not v["pass"] and v["verdict"] == "undetermined"
 
 
+# 2회차 검토: 참 자세가 빠진 운반 로봇 곁의 알림은 헛 알림으로 세지 않고 판정 못 함
+def test_an_alert_near_a_transport_without_truth_is_undetermined_not_a_failure():
+    f = _g6(robots=("pode1", "pode3"))
+    f2 = analyze.facts_of("g6_1", {r: v for r, v in _g6_truth(("pode1", "pode3")).items()}, [],
+                          [(100.0, False, False, False)], [(100.0, "MOVING")],
+                          sorted([(120.0 + i, "ORDER_SHIPPED", "pode1", f"order {i}") for i in range(8)]
+                                 + [(105.0, "CLEAN_OBSTACLE", "pode3",
+                                     "line 3: obstacle at (0.40, 0.20), deferred (1)")]),
+                          [], [(t, t) for t, *_ in _g6_truth(("pode1", "pode3"))["pode3"]])
+    assert f["truth_missing"] == f2["truth_missing"] == ["pode2"]
+    assert f2["false_alerts_far_from_transports"] is None
+    v = analyze.judge(f2)
+    assert v["checks"]["false_alerts_far_from_transports_0"] is None
+    assert not v["pass"] and v["verdict"] == "undetermined"
+
+
+def _g6_truth(robots):
+    tracks = {"pode1": (0.12, 0.20), "pode2": (0.38, 0.20), "pode3": (1.20, 0.638)}
+    return {r: _truth_line(100, 110, x, x + 0.2, y) for r, (x, y) in tracks.items() if r in robots}
+
+
 def _g5(watch=True, states=True):
     pytest.importorskip("fleet_core")
     truth = {"pode3": _truth_line(100, 110, 1.20, 1.40, 0.638)}
