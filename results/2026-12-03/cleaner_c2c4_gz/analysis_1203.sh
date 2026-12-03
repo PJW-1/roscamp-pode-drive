@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 12-03 학원 PC 판 분석(bag은 읽기만 한다). 사용: analysis_1203.sh [a|b|all]
-#   a: 충돌 검사 켠 참고 판 4개 -> ref_cc.jsonl, analysis_cc.jsonl
+#   a: 충돌 검사 켠 참고 판(c1 세 로봇 모두, d1~d4 청소 로봇만) -> ref_cc.jsonl, analysis_cc.jsonl
 #   b: 기준 2 원인 가르기 6판 -> stub_split.jsonl, analysis_b.jsonl, cause_b.jsonl, zero_b.jsonl
 # 표는 tables.py가 이 폴더의 jsonl로 만든다(tables.md).
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -22,7 +22,7 @@ step() {  # $1 = 이름, 나머지 = 명령
 }
 have() { out=""; for r in "$@"; do [ -d "$R/$r/bag" ] && out="$out $R/$r"; done; echo "$out"; }
 if [ "$what" = a ] || [ "$what" = all ]; then
-  runs=$(have c1_ref_person_cc c2_ref_person_cc c3_lap_cc c4_lap_cc)
+  runs=$(have c1_ref_person_cc d1_ref_person_cleaner_cc d2_ref_person_cleaner_cc d3_lap_cleaner_cc d4_lap_cleaner_cc)
   rm -f "$HERE/ref_cc.jsonl" "$HERE/analysis_cc.jsonl"
   if [ -n "$runs" ]; then
     step ref_cc bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/ref_cc_check.py" "$HERE/ref_cc.jsonl" "$HERE/ref_cc.err" $runs

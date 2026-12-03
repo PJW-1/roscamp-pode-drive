@@ -913,3 +913,22 @@ R2에서 멈춤 · 미룸이 없었던 까닭(바탕 `bffd0679`):
 - 사용자 지시의 세 몫과의 관계: 지시는 "AMCL 오차(AMCL 자세 대 참 자세) · odom 흐름 · 경로 추종 오차(참 자세 대 경로)"였다. 참 자세 대 경로는 앞의 둘을 품은 전체(E)라서 셋이 서로 더해지지 않는다. 그래서 E를 전체로 적고, 더해지는 몫으로 A · O에 제어기가 본 추종 오차(S + R)를 따로 낸다.
 - 판마다 토막 표본의 평균과, 틈이 가장 작은 표본에서의 값을 표로 적는다. 미달 꼴(토막 표본 가운데 틈 2 cm 밑이 하나라도 있는 판)의 수와 `analyze.py`의 기준 2 비율도 적는다.
 - 추정 자세를 만든 방법이 맞는지는 bag의 tf(map→odom)와 견줘 확인하고, 차이를 적는다.
+
+#### 11.8.11 c1 판 결과와 참고 판 방법 바꿈 (12-03 13:25, d 판을 돌리기 전에 적음)
+
+c1 판(`c1_ref_person_cc`, `fixed_line_collision_check:=true`, 원기둥 장면, 13:05~13:20)
+
+- 실시간 비 0.9585로 남긴 판이다. 판은 15분 상한에 걸렸다(`launch exit 124`).
+- 원기둥은 놓이지 않았다. `ref_mover.jsonl`이 비어 있다: 청소 로봇이 edge 1 다리에 이르지 못해 놓기 조건(`CLEAN_SENT edge 1`)이 오지 않았다. 그래서 이 판으로는 원기둥 앞 멈춤과 가장자리 다리의 헛멈춤을 볼 수 없다.
+- [확정] pode3의 마지막 CLEAN 사건은 219.5 s의 `CLEAN_YIELD goes for pode1 to (1.338, 0.537): stands in pode1's way`다. 그 뒤 판 끝(854 s)까지 청소 사건이 없다.
+- [확정] `launch.log`의 `RegulatedPurePursuitController detected collision ahead!`는 pode1 565줄(7묶음), pode3 97줄(4묶음), pode2 21줄(1묶음)이다. `Controller patience exceeded`는 pode1 21번, pode3 4번, pode2 1번이고, pode1의 `pode_fsm`은 `RECOVERING -> BLOCKED`를 기록했다. pode1과 pode3의 첫 묶음은 같은 때(로그 시작 뒤 242 s)에 시작한다.
+- [추측] 비키던 청소 로봇과 운반 로봇 pode1이 서로를 충돌 검사로 보고 섰고, 그 뒤 판이 풀리지 않았다(자리와 차례는 11.8.12에서 bag으로 확인한다).
+- 이 스위치는 세 로봇 모두의 고정 경로 충돌 검사를 켠다. 저장소에는 이미 "충돌 검사를 켠 채로는 세 대 경기가 끝나지 않는다"는 기록이 있다(`README.md:145`, `sim/fleet_gz_sim/results/fixed_line_results.md`의 "세 대 경기", 11-13). 판 전체 스위치로는 청소 로봇이 가장자리 다리에 이르기 전에 판이 멈출 수 있어, 보려던 것을 재지 못한다.
+
+바꾼 방법
+
+- 청소 로봇에만 고정 경로 충돌 검사를 켜는 시뮬 전용 launch 인자 `cleaner_collision_check`(기본 false)를 더했다(`0eeb11d8`, 시험 먼저 `a720e663`, `sim/fleet_gz_sim/launch/gz.launch.py`). 켜면 `cleaners`에 든 로봇의 FollowPath · FollowPathThrough · FollowPathReverse가 켜지고, FollowWall은 FollowPath 값을 따른다. 운반 로봇은 `fixed_line_collision_check`(기본 끔)를 따른다. 기본값에서는 주행이 바뀌지 않는다.
+- 참고 판 4개를 이 인자로 돈다(`run_1203b.sh`, 빌드 `~/gg_build/fw-c2c4-1203b`): `d1_ref_person_cleaner_cc` · `d2_ref_person_cleaner_cc`(원기둥), `d3_lap_cleaner_cc` · `d4_lap_cleaner_cc`(장애물 없음). c2~c4는 돌지 않는다.
+- 적을 것과 정의는 11.8.10 (A) 그대로다. 바뀐 것은 충돌 검사를 켜는 대상(세 로봇 → 청소 로봇)뿐이다.
+- 이 바꿈은 c1 결과를 본 뒤에 정했다. 지시는 `fixed_line_collision_check:=true`였지만, 지시의 목적("청소 줄 구간에 충돌 검사를 켜는 방법이 정지 장치 후보가 될 수 있는지")에는 청소 로봇만 켜는 쪽이 맞다고 판단했다.
+- 한계: 청소 로봇의 줄 · 양보 · 가장자리 다리가 모두 켜진다. 그래서 청소 로봇이 운반 로봇을 보고 서는 일은 이 판에서도 생길 수 있다. 실물에는 같은 이름의 스위치가 없다. 실물은 로봇마다 `start.sh`를 따로 띄우므로, 청소 로봇만 `FIXED_LINE_CHECK=1`로 띄우면 같은 설정이 된다(실물에서 재지 않았다).
