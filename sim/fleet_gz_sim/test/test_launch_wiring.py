@@ -751,7 +751,22 @@ def test_follow_watch_args_reach_every_pode_fsm_only_when_given(made):
     plain = includes(run(made, layout="d2"), "pode_fsm.launch.py")
     assert plain and all("follow_watch_s" not in launch_args(i)
                          and "follow_resend_max" not in launch_args(i) for i in plain)
-    given = includes(run(made, layout="d2", follow_watch_s="1.0", follow_resend_max="2"),
+    given = includes(run(made, layout="d2", fsm_follow_watch_s="1.0", fsm_follow_resend_max="2"),
                      "pode_fsm.launch.py")
     assert given and all(launch_args(i)["follow_watch_s"] == "1.0"
                          and launch_args(i)["follow_resend_max"] == "2" for i in given)
+
+
+def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):
+    # 런치 설정은 포함된 런치에도 보인다: 빈 기본값이 pode_fsm 인자 이름과 같으면 그 기본값을 덮는다
+    from ament_index_python.packages import get_package_share_directory
+    need("pode_fsm")
+    path = Path(get_package_share_directory("pode_fsm")) / "launch" / "pode_fsm.launch.py"
+    spec = importlib.util.spec_from_file_location("fsm_launch", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    fsm_args = {e.name for e in module.generate_launch_description().entities
+                if isinstance(e, launch.actions.DeclareLaunchArgument)}
+    assert "follow_watch_s" in fsm_args
+    empty = {name for name, (default, _) in gz.ARGS.items() if default == ""}
+    assert not empty & fsm_args

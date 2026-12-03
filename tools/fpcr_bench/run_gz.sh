@@ -47,7 +47,7 @@ rc=0
 for V in $VARIANTS; do
   D="$OUT/$V"; mkdir -p "$D"; cd "$D" || exit 2
   EXTRA=()
-  [ "$V" = V2 ] && EXTRA=(follow_watch_s:=1.0 follow_resend_max:=2)
+  [ "$V" = V2 ] && EXTRA=(fsm_follow_watch_s:=1.0 fsm_follow_resend_max:=2)
   echo "$(date -Is) $V N=$N domain $ROS_DOMAIN_ID ${EXTRA[*]}" >> "$OUT/runs.txt"
   setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$SCEN" gui:=false rviz:=none \
     nav_log_level:=info fleet:=false result_dir:="$D/gz_result" "${EXTRA[@]}" > "$D/stack.log" 2>&1 &
