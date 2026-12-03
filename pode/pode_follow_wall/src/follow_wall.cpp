@@ -426,7 +426,8 @@ void FollowWall::watchStep(
   last_cycle_t_ = t;
   const double odom_v = std::hypot(velocity.linear.x, velocity.linear.y);
   progress_.addOdom(t, odom_v, velocity.angular.z, dt);
-  obstacle_.advance(odom_v * dt);
+  // 장애물까지 거리는 앞으로 간 만큼만 줄인다(후진 · 제자리는 줄이지 않는다)
+  obstacle_.advance(std::max(0.0, velocity.linear.x) * dt);
 
   std::shared_ptr<const NearTable> table;
   {
