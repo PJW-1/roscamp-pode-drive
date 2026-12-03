@@ -269,18 +269,22 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         return self._end_active(NAV_ABORTED, stop=True)
 
     # ---- (가) 수락 뒤 피드백 · 결과가 없는 FollowPath: 취소 없이 다시 보내거나 실패 ----
+    # 묵은 seq는 결과가 올 때까지 바쁨으로 둔다(새 goal이 밀어내면 결과가 온다)
     def follow_stale(self, seq: int, now: float, pose: Sequence[float] | None,
                      obstacle: Obstacle) -> list:
         g = self._active
-        if (self.p.follow_watch_s <= 0 or not isinstance(g, Move) or seq != g.seq
-                or not g.nav_running):
+        if self.p.follow_watch_s <= 0 or seq == 0:
+            return []
+        if isinstance(g, Retreat):
+            if g.route is None or seq != g.seq:
+                return []
+        elif not isinstance(g, Move) or seq != g.seq or not g.nav_running:
             return []
         if g.resends >= self.p.follow_resend_max:
             return self.nav_lost(seq, now, pose, obstacle)
         g.resends += 1
-        if self._nav_live.get(seq) == math.inf:
-            # 묵은 goal은 새 goal이 밀어낸다. 결과가 끝내 오지 않아도 바쁨을 풀게 한다
-            self._nav_live[seq] = now + self.p.nav_result_grace_s
+        if isinstance(g, Retreat):
+            return self._start_reverse_path(g, now, pose)
         return self._send_rest(g, now, pose)
 
     # ---- 후진(BackUp) 결과 처리 ----

@@ -488,8 +488,7 @@ class PodeFsmNode(Node):
                 else:
                     self._watch.sent(cmd.seq)
             elif isinstance(cmd, CancelNav):
-                self._watch.canceled(time.monotonic())
-                self._follow.cancel_all()
+                self._watch.canceled(time.monotonic(), self._follow.cancel_all() or ())
             elif isinstance(cmd, BackUp):
                 self.get_logger().info(
                     f"backup #{cmd.seq} {cmd.distance_m:.3f} m (self-recovery attempts "
@@ -550,6 +549,7 @@ class PodeFsmNode(Node):
 
     def _on_follow_rejected(self, seq: int) -> None:
         with self._lock:
+            self._watch.result(seq, "rejected", time.monotonic())
             self._late.append((seq, "rejected"))
 
     def _on_follow_accepted(self, seq: int) -> None:
