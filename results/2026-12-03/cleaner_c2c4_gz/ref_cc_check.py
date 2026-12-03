@@ -180,7 +180,7 @@ def check(run: Path) -> dict:
                 walls = [A.wall_gap(tx[n], ty[n], tyaw[n])[0] for n in idx[i0:i1 + 1]]
                 stops.append({"t0": round(t0, 2), "t1": round(t1, 2), "leg": legs_over(legs, t0, t1),
                               "x": round(float(tx[k]), 3), "y": round(float(ty[k]), 3),
-                              "yaw_deg": round(math.degrees(tyaw[k]), 1),
+                              "yaw_deg": round(math.degrees(math.atan2(math.sin(tyaw[k]), math.cos(tyaw[k]))), 1),
                               "cyl": c, "cyl_gap_mm": round(min(gaps) * 1000, 1) if gaps else None,
                               "wall_gap_mm": round(min(walls) * 1000, 1)})
     res["stops_near_cylinder"] = stops
