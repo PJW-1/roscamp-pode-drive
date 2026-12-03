@@ -25,7 +25,7 @@
 | 로봇 | 판 b3: 청소 pode2(P-1), 운반 pode1(P-2) · pode3(P-3), 모두 북쪽(yaw 1.5708). 청소 로봇의 집은 코드상 P-1이다(`coverage.HOME`). 로봇의 Nav2는 처음 자리(pode1 P-1, pode2 P-2)로 띄운 뒤 자리를 바꾸고 `initialpose`로 다시 맞췄다(3절) |
 | 로봇 실행 | `DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh <ns> <x> <y> 1.5708`, 고정 경로 충돌 검사 기본 꺼짐, keeper 켬, `move_plan_report` 켬(기본) |
 | 관제 | `scripts/fleet.sh`: 가짜 central · 팔, `scenario:=real_three_orders`(주문 4건, 20 s부터 20 s 간격), `cleaners:=pode2`, `dock_wait_robots:="pode1 pode2 pode3"`(b2부터. b1은 `"pode1 pode3"`), `record:=runs/fleet_<TAG>.jsonl` |
-| 관제 파라미터 | 기본 파일에서 `clean_max_laps: 1`만 바꿈(한 바퀴 뒤 집에 섬, 판 1과 같음). `clean_edge_every 0`, `clean_band_from_plan true`(기본) |
+| 관제 파라미터 | 기본 파일에서 `clean_max_laps: 1`만 바꿈(한 바퀴 뒤 집에 섬, 판 1과 같음). `clean_edge_every 0`, `clean_band_from_plan true`(기본). 체크리스트는 "코드 기본값은 바꾸지 않는다"이고, 코드 기본값(0, 계속 돎)은 그대로 두고 판 파라미터 파일로만 바꿨다. 판 b3에서는 주문 4건(마지막 18:57:13)과 pode1 주차(18:57:48)가 모두 청소 첫 바퀴 안(끝 18:57:58)에 끝나서, 이 제한이 운반과 겹친 구간을 줄이지 않았다 |
 | 로봇 기록 | bag(`bag_record.sh`: scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state), `cpu_log.py`(component_container · pode_fsm, 보드 온도) |
 | 통신 | 도메인 6, PC 디스커버리 서버 192.168.0.252:11811 |
 
@@ -61,19 +61,19 @@
 
 도킹 오차(관제 `DOCKED`): WORK pode3 (1.4, −3.2) · pode1 (0.9, −4.7) · pode3 (0.9, −4.2) · pode1 (2.6, −2.5) cm, OUTBOUND pode3 (3.6, 1.9) · pode1 (5.2, 0.4) · pode3 (4.1, 0.9) · pode1 (1.3, −0.9) cm, yaw 모두 0.0°.
 
-move_plan을 켠 Pi 4 CPU(판 구간 18:54:26~18:57:56, 1 s 표본 210개. CPU 기록 시각은 로봇 시계라 PC보다 약 +2 s여서 양끝을 2 s씩 잘랐다):
+move_plan을 켠 Pi 4 CPU(판 구간 18:54:24~18:57:58, 1 s 표본 214개. 세 대 모두 NTP 동기라 로봇 시계로 같은 구간을 잘랐다. 1절의 +2 s는 ssh 지연이 든 값이다):
 
 | 로봇 | 보드 전체(네 코어 평균) 평균 / p95 / 최대 | component_container(한 코어 기준) 평균 / p95 / 최대 | pode_fsm 평균 / p95 / 최대 | 보드 온도 최대 | throttled |
 |---|---|---|---|---|---|
-| pode1 | 76.0 / 87.3 / 90.3 % | 117.7 / 135.0 / 141.9 % | 49.2 / 71.0 / 74.0 % | 78.8 °C | `0x80000`(부팅 뒤 soft temperature limit에 걸린 적 있음, 지금 걸림 비트는 없음) |
-| pode2(청소) | 74.8 / 78.2 / 80.7 % | 119.2 / 126.0 / 128.0 % | 43.7 / 48.0 / 57.0 % | 78.4 °C | `0x0` |
-| pode3 | 72.0 / 84.0 / 87.8 % | 108.6 / 127.9 / 133.0 % | 46.2 / 70.0 / 73.0 % | 78.8 °C | `0x0` |
+| pode1 | 75.9 / 87.3 / 90.3 % | 117.6 / 135.0 / 141.9 % | 49.0 / 71.0 / 74.0 % | 78.8 °C | `0x80000`(부팅 뒤 soft temperature limit에 걸린 적 있음, 지금 걸림 비트는 없음) |
+| pode2(청소) | 74.7 / 78.2 / 80.7 % | 119.2 / 126.0 / 128.0 % | 43.7 / 48.0 / 57.0 % | 78.4 °C | `0x0` |
+| pode3 | 71.9 / 84.0 / 87.8 % | 108.5 / 127.9 / 133.0 % | 46.1 / 70.0 / 73.0 % | 78.8 °C | `0x0` |
 
 ### 3.2 어색한 장면(체크리스트 5절)
 
 | 시각 | 로봇 | 장면 | 기록 |
 |---|---|---|---|
-| 18:57:13~18:57:48 | pode1 | 마지막 출고 뒤 P-3 주차 명령 70~74 다섯 개가 로봇 쪽 `HEARTBEAT_LOST`로 끝났다. 명령마다 1.6~4.6 s 뒤 끝나고 관제가 2 s 뒤 다시 보냈다. 여섯 번째(75)로 18:57:48 P-3에 섰다. 주차에 약 35 s 걸렸다 | pode_fsm `heartbeat_timeout_s` 1.5 s(관제 하트비트가 1.5 s 넘게 안 닿으면 멈춤). 같은 때 pode2는 움직이면서 `HEARTBEAT_LOST`가 없었다. 관제 tick은 100~149 ms 초과 경고가 5 s 간격으로 났다. 원인은 확인하지 못했다: pode1 쪽 수신(Wi-Fi · DDS)이나 pode1 CPU를 의심한다(추측). 로봇 bag에는 하트비트 토픽이 없다 |
+| 18:57:13~18:57:48 | pode1 | 마지막 출고 뒤 P-3 주차 명령 70~74 다섯 개가 로봇 쪽 `HEARTBEAT_LOST`로 끝났다(관제 수신 18:57:15.3 · 19.1 · 22.9 · 27.8 · 34.4). 명령마다 1.6~4.6 s 뒤 끝나고 관제가 2 s 뒤 다시 보냈다. 여섯 번째(75)로 18:57:48 P-3에 섰다. 주차에 약 35 s 걸렸다 | pode_fsm `heartbeat_timeout_s` 1.5 s(관제 하트비트가 1.5 s 넘게 안 닿으면 멈춤). 같은 때 pode2는 움직이면서 `HEARTBEAT_LOST`가 없었다. 관제 tick은 100~149 ms 초과 경고가 5 s 간격으로 났다. 원인은 확인하지 못했다: pode1 쪽 수신(Wi-Fi · DDS)이나 pode1 CPU를 의심한다(추측). 로봇 bag에는 하트비트 토픽이 없다 |
 | 18:57:48 | pode1 | P-3에 섰지만 방향이 124°(목표 90°)다 | goal 75 retreat(`FollowPathReverse`) 끝 자세 yaw 2.17 rad |
 | 18:55:57~18:55:58 | pode2 | 비킬 자리 (1.137, 0.463)를 "pode3 길이 바뀌어 그 점이 길 안에 듦"으로 버린 뒤(CancelCmd goal 41), 1.2 s 만에 "pode3 길을 막고 있음"으로 같은 자리를 다시 골랐다(MoveCmd goal 43) | pode3-42의 `move_plan`이 18:55:55.9 · 57.0 · 58.2에 바뀌었고 판정이 길을 따라 바뀌었다 |
 | 18:56:40 | pode1 | RPP `detected collision ahead` 4번(0.15 s) | O_IN 대기 직후. 관제 사건 없음 |
