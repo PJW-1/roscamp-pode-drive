@@ -33,7 +33,7 @@ if [ "$what" = a ] || [ "$what" = all ]; then
 fi
 if [ "$what" = b ] || [ "$what" = all ]; then
   runs=$(have b1_on b2_on b3_on b4_on b5_on b6_on)
- "$HERE/stub_split_e1s.jsonl"
+  rm -f "$HERE/stub_split.jsonl" "$HERE/stub_split_e1s.jsonl" "$HERE/analysis_b.jsonl" "$HERE/cause_b.jsonl" "$HERE/zero_b.jsonl"
   if [ -n "$runs" ]; then
     step stub_split bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/stub_split.py" "$HERE/stub_split.jsonl" "$HERE/stub_split.err" $runs
     # 판을 본 뒤 더한 분석: edge 1 남쪽 벽 표본을 같은 방법으로 나눈다
