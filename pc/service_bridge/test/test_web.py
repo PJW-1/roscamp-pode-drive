@@ -17,6 +17,8 @@ warnings.filterwarnings("ignore", message=".*httpx.*starlette.testclient.*")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from service_bridge.core.events import Outgoing  # noqa: E402
+from service_bridge.core.run_mode import RunModeView  # noqa: E402
+from service_bridge.core.snapshot import SERVICE_PAUSED_NOTICE, customer_notice  # noqa: E402
 from service_bridge.web.app import create_app  # noqa: E402
 from service_bridge.web.hub import Hub  # noqa: E402
 
@@ -33,13 +35,19 @@ class Wake:
         self.count += 1
 
 
-def _make_client(pool, mode):
+def _make_client(pool, mode, with_run=True):
     wake = Wake()
     wake_cmd = Wake()
-    app = create_app(pool, pool.conninfo, mode, wake, wake_commands=wake_cmd)
+    wake_run = Wake()
+    app = create_app(pool, pool.conninfo, mode, wake, wake_commands=wake_cmd,
+                     wake_run_mode=wake_run)
+    # 시험 틀은 RUN (브리지가 DB에서 RUN을 읽고 central이 받은 것으로 둔다, 설계 G5)
+    if with_run:
+        app.state.run_mode.put(RunModeView("RUN", True))
     with TestClient(app) as c:
         c.wake = wake
         c.wake_cmd = wake_cmd
+        c.wake_run = wake_run
         _wait_listener(app)
         yield c
 
@@ -63,6 +71,12 @@ def client(pool):
 @pytest.fixture
 def client_test_mode(pool):
     yield from _make_client(pool, "TEST")
+
+
+@pytest.fixture
+def client_no_run(pool):
+    """브리지가 작업 모드를 아직 못 읽은 앱 (상자는 처음 값 PAUSE)."""
+    yield from _make_client(pool, "NORMAL", with_run=False)
 
 
 # ---- WS 받기 (시간 한도 있음) ----
@@ -206,7 +220,8 @@ def test_snapshot_rest(client, seeded):
     r = client.get("/api/snapshot", params={"view": "admin"})
     assert r.status_code == 200
     # 브리지가 /central/state를 아직 못 받음 = LOST (central 재시작 설계 6.4)
-    assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST"}
+    assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
+                                      "run_mode": "RUN", "run_mode_applied": True}
     assert [o["order_id"] for o in r.json()["orders"]] == [oid]
 
 
@@ -274,7 +289,8 @@ def test_customer_test_mode_notice(client_test_mode, seeded):
         assert m["data"] == {"kind": "MAINTENANCE", "message": "점검 중"}
     with client_test_mode.websocket_connect("/ws/admin") as ws:
         m = recv(ws)
-        assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST"}
+        assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST",
+                                           "run_mode": "RUN", "run_mode_applied": True}
         assert drain(ws, 0.2) == []  # 관리자에게는 customer_notice 없음
 
 
@@ -337,7 +353,8 @@ def test_central_change_sends_work_state(client, seeded):
         t.join(timeout=2)
         m = recv_until(wa, "work_state")
         assert "seq" not in m
-        assert m["data"] == {"system_mode": "NORMAL", "central": "SYNCING"}
+        assert m["data"] == {"system_mode": "NORMAL", "central": "SYNCING",
+                             "run_mode": "RUN", "run_mode_applied": True}
         assert drain(wa, 0.4) == []  # 값이 안 바뀌면 다시 안 보냄
         assert drain(wc, 0.1) == []  # 고객 화면에는 central을 보이지 않음
     with client.websocket_connect("/ws/admin") as wa:
@@ -592,6 +609,164 @@ def test_get_admin_command(client, conn, seeded):
     assert r.json() == {**posted, "trip_status": "HELD"}
     r = client.get(f"/api/admin/commands/{uuid.uuid4()}")
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
+
+
+# ---- POST /api/admin/run_mode (로드맵 #9) ----
+def _run(client, seeded, mode="PAUSE", key=None, account="admin", raw=None):
+    body = raw if raw is not None else {"account_id": seeded["accounts"][account], "mode": mode}
+    headers = {} if key == "" else {"Idempotency-Key": key or str(uuid.uuid4())}
+    return client.post("/api/admin/run_mode", json=body, headers=headers)
+
+
+def test_run_mode_needs_admin(client, seeded):
+    r = _run(client, seeded, account="tester")
+    assert (r.status_code, r.json()["code"]) == (403, "NOT_ADMIN")
+    r = _run(client, seeded, raw={"account_id": 999999, "mode": "PAUSE"})
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_ACCOUNT")
+    assert client.wake_run.count == 0
+
+
+@pytest.mark.parametrize("mode,key", [("STOP", None), ("pause", None), ("", None),
+                                      ("PAUSE", ""), ("PAUSE", "abc")])
+def test_run_mode_rejects_stop_and_bad_key(client, seeded, mode, key):
+    r = _run(client, seeded, mode=mode, key=key)
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert client.wake_run.count == 0
+
+
+def test_run_mode_accepted_and_replayed(client, conn, seeded):
+    key = str(uuid.uuid4())
+    r = _run(client, seeded, key=key)
+    assert r.status_code == 202
+    assert r.json() == {"run_mode": "PAUSE", "changed": True, "applied": False}
+    assert client.wake_run.count == 1
+    r2 = _run(client, seeded, key=key)
+    assert (r2.status_code, r2.json()) == (202, r.json())
+    assert client.wake_run.count == 1
+    assert conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()[0] == "PAUSE"
+
+
+def test_run_mode_same_value_reports_applied(client, seeded):
+    # 상자는 RUN · 반영됨. DB 처음 값은 seed RUN
+    r = _run(client, seeded, mode="RUN")
+    assert r.status_code == 202
+    assert r.json() == {"run_mode": "RUN", "changed": False, "applied": True}
+
+
+def test_run_mode_conflict(client, seeded):
+    key = str(uuid.uuid4())
+    assert _run(client, seeded, mode="PAUSE", key=key).status_code == 202
+    r = _run(client, seeded, mode="RUN", key=key)
+    assert (r.status_code, r.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_run_mode_busy(client, seeded, monkeypatch):
+    from service_bridge.web import app as app_mod
+
+    def busy(*_a, **_k):
+        raise psycopg.errors.LockNotAvailable("lock")
+    monkeypatch.setattr(app_mod, "set_run_mode", busy)
+    r = _run(client, seeded)
+    assert (r.status_code, r.json()["code"]) == (503, "BUSY")
+    assert r.headers["Retry-After"] == "1"
+    assert client.wake_run.count == 0
+
+
+def test_run_mode_in_test_mode_is_accepted(client_test_mode, seeded):
+    assert _run(client_test_mode, seeded).status_code == 202
+    assert client_test_mode.wake_run.count == 1
+
+
+# ---- 정지 중 주문 거절 · 고객 안내 ----
+def test_order_paused_is_503(client, seeded):
+    client.app.state.run_mode.put(RunModeView("PAUSE", True))
+    r = _post(client, _body(seeded))
+    assert r.status_code == 503
+    assert r.json()["code"] == "SERVICE_PAUSED"
+    assert r.json()["message"] == "운영 준비 중입니다."
+    client.app.state.run_mode.put(RunModeView("RUN", True))
+    assert _post(client, _body(seeded)).status_code == 202
+
+
+def test_order_test_mode_and_paused_is_maintenance(client_test_mode, seeded):
+    client_test_mode.app.state.run_mode.put(RunModeView("PAUSE", True))
+    r = _post(client_test_mode, _body(seeded))
+    assert (r.status_code, r.json()["code"]) == (503, "MAINTENANCE")
+
+
+def test_order_replay_after_pause_returns_first_answer(client, seeded):
+    key = str(uuid.uuid4())
+    first = _post(client, _body(seeded), key)
+    assert first.status_code == 202
+    client.app.state.run_mode.put(RunModeView("PAUSE", True))
+    again = _post(client, _body(seeded), key)
+    assert (again.status_code, again.json()) == (202, first.json())
+    # 같은 키 다른 본문은 처음 답(409)
+    other = _post(client, _body(seeded, items=(("mentos", 2),)), key)
+    assert (other.status_code, other.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
+    new = _post(client, _body(seeded))
+    assert (new.status_code, new.json()["code"]) == (503, "SERVICE_PAUSED")
+
+
+def test_order_before_bridge_reads_is_paused(client_no_run, seeded):
+    r = _post(client_no_run, _body(seeded))
+    assert (r.status_code, r.json()["code"]) == (503, "SERVICE_PAUSED")
+
+
+def test_customer_notice_table(conn, seeded):
+    assert customer_notice("NORMAL", "RUN") is None
+    assert customer_notice("NORMAL", "PAUSE") == SERVICE_PAUSED_NOTICE
+    assert SERVICE_PAUSED_NOTICE == {"kind": "SERVICE_PAUSED", "message": "운영 준비 중입니다."}
+    for run in ("RUN", "PAUSE"):
+        assert customer_notice("TEST", run) == {"kind": "MAINTENANCE", "message": "점검 중"}
+    from service_bridge.core.snapshot import customer_snapshot
+    acc = seeded["accounts"]["tester"]
+    assert customer_snapshot(conn, acc, "NORMAL", "PAUSE")["notice"] == SERVICE_PAUSED_NOTICE
+    assert customer_snapshot(conn, acc, "NORMAL", "RUN")["notice"] is None
+    assert customer_snapshot(conn, acc, "TEST", "PAUSE")["notice"]["kind"] == "MAINTENANCE"
+
+
+def test_customer_ws_notice_on_pause_and_clear_on_run(client, seeded):
+    box = client.app.state.run_mode
+    acc = seeded["accounts"]["tester"]
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        assert recv(wc)["type"] == "snapshot"
+        box.put(RunModeView("PAUSE", False))
+        m = recv_until(wc, "customer_notice")
+        assert m["data"] == SERVICE_PAUSED_NOTICE
+        box.put(RunModeView("RUN", False))
+        m = recv_until(wc, "customer_notice")
+        assert m["data"] == {"kind": "", "message": ""}
+        box.put(RunModeView("RUN", True))  # 반영 여부만 바뀜
+        assert [m for m in drain(wc, 0.5) if m["type"] == "customer_notice"] == []
+
+
+def test_run_mode_change_in_test_mode_keeps_maintenance(client_test_mode, seeded):
+    box = client_test_mode.app.state.run_mode
+    acc = seeded["accounts"]["tester"]
+    with client_test_mode.websocket_connect(f"/ws/customer?account_id={acc}") as wc, \
+            client_test_mode.websocket_connect("/ws/admin") as wa:
+        assert recv(wc)["type"] == "snapshot"
+        assert recv(wc)["type"] == "customer_notice"  # 점검 중
+        recv(wa)
+        # 두 값이 티커(0.2초)에 각각 보이도록 관리자 work_state로 보낸 것을 확인하며 나눠 넣는다
+        box.put(RunModeView("PAUSE", True))
+        assert recv_until(wa, "work_state")["data"]["run_mode"] == "PAUSE"
+        box.put(RunModeView("RUN", True))
+        assert recv_until(wa, "work_state")["data"]["run_mode"] == "RUN"
+        assert [m for m in drain(wc, 1.0) if m["type"] == "customer_notice"] == []
+
+
+def test_admin_work_state_has_run_mode(client, seeded):
+    r = client.get("/api/snapshot", params={"view": "admin"})
+    assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
+                                      "run_mode": "RUN", "run_mode_applied": True}
+    with client.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        client.app.state.run_mode.put(RunModeView("PAUSE", False))
+        m = recv_until(wa, "work_state")
+        assert m["data"]["run_mode"] == "PAUSE"
+        assert m["data"]["run_mode_applied"] is False
 
 
 # ---- 화면 파일 (N-07) ----

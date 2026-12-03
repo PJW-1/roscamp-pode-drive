@@ -23,7 +23,9 @@ from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminCommandIn,
                                                 check_key, place_command, read_command)
-from service_bridge.core.intake import account_exists, account_role, check_shape, place_order
+from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
+                                        place_order)
+from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
 from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
 from service_bridge.web.hub import Client, Hub
 from service_bridge.web.listener import run_listener
@@ -112,6 +114,12 @@ class _OrderBody(BaseModel):
     items: list[_Item]
 
 
+class _RunModeBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    mode: str
+
+
 class _CommandBody(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     account_id: int
@@ -123,26 +131,31 @@ class _CommandBody(BaseModel):
 
 def create_app(pool: ConnectionPool, dsn: str, mode: str,
                wake_dispatch: Callable[[], None],
-               wake_commands: Callable[[], None] = lambda: None) -> FastAPI:
+               wake_commands: Callable[[], None] = lambda: None,
+               wake_run_mode: Callable[[], None] = lambda: None) -> FastAPI:
     """pool: 웹 전용 동기 풀(브리지 풀과 따로). dsn: LISTEN 전용 연결 주소.
     mode: NORMAL · TEST. wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨).
-    wake_commands: 관리 명령 보내기 깨우기(같음)."""
+    wake_commands: 관리 명령 보내기 깨우기(같음). wake_run_mode: 작업 모드 보내기 깨우기(같음)."""
     robots = LatestBox([])
     # 브리지가 /central/state를 한 번도 못 받은 동안은 LOST (central_watch.VIEW_LOST)
     central = LatestBox("LOST")
+    # 브리지가 DB에서 읽은 마지막 작업 모드와 central 반영 여부. 못 읽었으면 PAUSE (설계 4.5)
+    run_mode = LatestBox(INITIAL_VIEW)
 
     # ---- 첫 메시지 만들기 (DB 읽기는 스레드로) ----
     def _customer_snapshot(account_id: int) -> dict:
         with pool.connection() as conn:
-            return snapshot.customer_snapshot(conn, account_id, mode)
+            return snapshot.customer_snapshot(conn, account_id, mode,
+                                              run_mode.latest().run_mode)
 
-    def _admin_snapshot(latest: list[dict], central_view: str) -> dict:
+    def _admin_snapshot(latest: list[dict], central_view: str, run_view: RunModeView) -> dict:
         with pool.connection() as conn:
-            return snapshot.admin_snapshot(conn, mode, latest, central_view)
+            return snapshot.admin_snapshot(conn, mode, latest, central_view, run_view)
 
     async def build_snapshot(client: Client) -> list[dict]:
         if client.audience == "admin":
-            data = await asyncio.to_thread(_admin_snapshot, robots.latest(), central.latest())
+            data = await asyncio.to_thread(_admin_snapshot, robots.latest(), central.latest(),
+                                         run_mode.latest())
             return [envelope("snapshot", data, _now())]
         data = await asyncio.to_thread(_customer_snapshot, client.account_id)
         msgs = [envelope("snapshot", data, _now())]
@@ -185,7 +198,8 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
 
     # ---- robots · work_state: 0.2초마다, 바뀌었을 때만 관리자에게 ----
     async def robots_ticker() -> None:
-        sent, sent_central = robots.version, central.version
+        sent, sent_central, sent_run = robots.version, central.version, run_mode.version
+        sent_notice = snapshot.customer_notice(mode, run_mode.latest().run_mode)
         while True:
             await asyncio.sleep(ROBOTS_PERIOD)
             out = []
@@ -193,11 +207,18 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                 sent = robots.version
                 out.append(Outgoing("admin", None, envelope(
                     "robots", {"robots": robots.latest()}, _now())))
-            if central.version != sent_central:
-                # central 상태가 바뀜: 운영 모드와 함께 work_state를 다시 보낸다 (재시작 설계 6.4)
-                sent_central = central.version
+            if central.version != sent_central or run_mode.version != sent_run:
+                # central 상태나 작업 모드가 바뀜: work_state를 다시 보낸다 (재시작 설계 6.4, 로드맵 #9)
+                sent_central, sent_run = central.version, run_mode.version
                 out.append(Outgoing("admin", None, envelope(
-                    "work_state", snapshot.work_state(mode, central.latest()), _now())))
+                    "work_state",
+                    snapshot.work_state(mode, central.latest(), run_mode.latest()), _now())))
+                # 고객 안내가 지난번과 다르면 모든 고객에게 (None이면 빈 글로 지움)
+                notice = snapshot.customer_notice(mode, run_mode.latest().run_mode)
+                if notice != sent_notice:
+                    sent_notice = notice
+                    out.append(Outgoing("customer", None, envelope(
+                        "customer_notice", notice or {"kind": "", "message": ""}, _now())))
             if out:
                 await hub.deliver(out)
 
@@ -205,6 +226,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     async def lifespan(_app: FastAPI):
         robots.bind(asyncio.get_running_loop())
         central.bind(asyncio.get_running_loop())
+        run_mode.bind(asyncio.get_running_loop())
         stop = asyncio.Event()
         listener = asyncio.create_task(
             run_listener(dsn, on_seq, hub.resend_snapshots, stop, on_connect))
@@ -222,10 +244,12 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             await asyncio.gather(ticker, return_exceptions=True)
             robots.bind(None)
             central.bind(None)
+            run_mode.bind(None)
 
     app = FastAPI(title="iponic order intake", lifespan=lifespan)
     app.state.robots = robots
     app.state.central = central
+    app.state.run_mode = run_mode
     app.state.hub = hub
     app.state.listener_pid = None
 
@@ -245,10 +269,26 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                    idempotency_key: str | None = Header(default=None)):
         if mode == "TEST":
             raise ApiError(PlaceError(503, "MAINTENANCE", "점검 중"))
-        if not idempotency_key:
-            raise ApiError(PlaceError(400, "BAD_REQUEST", "Idempotency-Key 헤더가 없음"))
         req = OrderRequest(body.account_id,
                            tuple(OrderLine(i.product_id, i.qty) for i in body.items))
+        if run_mode.latest().run_mode != "RUN":
+            # 서비스 정지 중(로드맵 #9, 설계 4.5): 같은 키 재요청은 처음 답, 새 주문은 거절
+            found = None
+            if idempotency_key and check_shape(req) is None:
+                try:
+                    with pool.connection() as conn:
+                        found = find_replay(conn, req, idempotency_key)
+                except BUSY_ERRORS:
+                    raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                                   {"Retry-After": "1"}) from None
+            if found is None:
+                raise ApiError(PlaceError(503, "SERVICE_PAUSED", "운영 준비 중입니다."))
+            if isinstance(found, PlaceError):
+                raise ApiError(found)
+            return {"order_id": found.order_id, "status": "RECEIVED",
+                    "trip_ids": list(found.trip_ids)}
+        if not idempotency_key:
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "Idempotency-Key 헤더가 없음"))
         error = check_shape(req)
         if error:
             raise ApiError(error)
@@ -311,6 +351,35 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             wake_commands()
         return res.body()
 
+    # ---- POST /api/admin/run_mode (로드맵 #9, 설계 4.3) ----
+    @app.post("/api/admin/run_mode", status_code=202)
+    def post_run_mode(body: _RunModeBody,
+                      idempotency_key: str | None = Header(default=None)):
+        # 시험 모드도 받는다. 웹은 ROS를 부르지 않고 깨우기만 한다
+        error = check_key(idempotency_key)
+        if error:
+            raise ApiError(error)
+        if body.mode not in RUN_MODES:
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "mode는 RUN · PAUSE 중 하나",
+                                      {"mode": body.mode}))
+        try:
+            with pool.connection() as conn:
+                current_account(conn, body.account_id, ADMIN_ROLES)
+            with pool.connection() as conn:
+                out = set_run_mode(conn, body.mode, body.account_id, idempotency_key)
+        except BUSY_ERRORS:
+            raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                           {"Retry-After": "1"}) from None
+        if isinstance(out, PlaceError):
+            raise ApiError(out)
+        if not out.replayed:
+            wake_run_mode()
+        # 값이 그대로면 브리지가 이미 읽은 상자로 반영 여부를 바로 답한다.
+        # 같은 키로 다시 온 요청도 changed는 처음 답, applied는 지금 반영 상태다
+        applied = (not out.changed
+                   and run_mode.latest() == RunModeView(out.run_mode, True))
+        return {"run_mode": out.run_mode, "changed": out.changed, "applied": applied}
+
     @app.get("/api/admin/commands/{request_id}")
     def get_admin_command(request_id: str):
         with pool.connection() as conn:
@@ -327,7 +396,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                 acc = current_account(conn, account_id)
             return _customer_snapshot(acc)
         if view == "admin":
-            return _admin_snapshot(robots.latest(), central.latest())
+            return _admin_snapshot(robots.latest(), central.latest(), run_mode.latest())
         raise ApiError(PlaceError(400, "BAD_REQUEST", "view는 customer · admin 중 하나",
                                   {"view": view}))
 

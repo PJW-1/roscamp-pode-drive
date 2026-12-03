@@ -4,6 +4,7 @@ import datetime
 from service_bridge.core.customer import STATUS_TEXT, status_text
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.intake import place_order
+from service_bridge.core.run_mode import RunModeView
 from service_bridge.core.snapshot import admin_snapshot, customer_snapshot, stock
 from service_bridge.core.types import OrderLine, OrderRequest, PlaceOk
 
@@ -76,18 +77,19 @@ def test_stock_sorted(conn, seeded):
 def test_snapshots_share_stock_shape(conn, seeded):
     """고객 · 관리자 스냅샷과 WS stock이 같은 모양 (N-05)."""
     acc = seeded["accounts"]["tester"]
-    assert customer_snapshot(conn, acc, "NORMAL")["stock"] == stock(conn)
-    assert admin_snapshot(conn, "NORMAL", [], "RUNNING")["stock"] == stock(conn)
+    assert customer_snapshot(conn, acc, "NORMAL", "RUN")["stock"] == stock(conn)
+    snap = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
+    assert snap["stock"] == stock(conn)
 
 
 def test_customer_snapshot_only_own_orders(conn, seeded):
     mine = _place(conn, seeded, "tester", "k1")
     _place(conn, seeded, "tester2", "k2")
-    snap = customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL")
+    snap = customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL", "RUN")
     assert [(o["order_id"], o["status_text"]) for o in snap["orders"]] == [(mine.order_id, "접수됨")]
     assert snap["notice"] is None
     assert "items" in snap["stock"]
-    t = customer_snapshot(conn, seeded["accounts"]["tester"], "TEST")
+    t = customer_snapshot(conn, seeded["accounts"]["tester"], "TEST", "RUN")
     assert t["notice"] == {"kind": "MAINTENANCE", "message": "점검 중"}
 
 
@@ -95,7 +97,7 @@ def test_customer_snapshot_order_items(conn, seeded):
     """주문 줄에 품목 · 접수 시각, 스냅샷에 최대 수량 (N-06 · N-08)."""
     p = seeded["products"]
     res = _place(conn, seeded, "tester", "k1", (("choco_bar", 2), ("mentos", 3)))
-    snap = customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL")
+    snap = customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL", "RUN")
     o, = snap["orders"]
     assert set(o) == {"order_id", "status_text", "created_at", "items"}
     assert o["order_id"] == res.order_id
@@ -106,7 +108,7 @@ def test_customer_snapshot_order_items(conn, seeded):
     assert datetime.datetime.fromisoformat(o["created_at"]) == created
     assert snap["limits"] == {"max_order_items": 8}
     conn.execute("UPDATE app_setting SET value = 6 WHERE key = 'max_order_items'")
-    assert customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL")["limits"] == {
+    assert customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL", "RUN")["limits"] == {
         "max_order_items": 6}
 
 
@@ -114,7 +116,7 @@ def test_admin_snapshot_shape(conn, seeded):
     a = _place(conn, seeded, "tester", "k1", (("mentos", 3), ("choco_bar", 3)))
     _place(conn, seeded, "tester2", "k2")
     robots = [{"robot_id": "pode1"}]
-    snap = admin_snapshot(conn, "NORMAL", robots, "SYNCING")
+    snap = admin_snapshot(conn, "NORMAL", robots, "SYNCING", RunModeView("RUN", True))
     assert set(snap) == {"orders", "trips", "robots", "work_state", "stock"}
     assert [o["status"] for o in snap["orders"]] == ["RECEIVED", "RECEIVED"]
     # N-06: 관리자 주문 줄에도 품목 · 접수 시각
@@ -125,7 +127,8 @@ def test_admin_snapshot_shape(conn, seeded):
         [(seeded["products"]["mentos"], 3), (seeded["products"]["choco_bar"], 3)])
     assert snap["orders"][0]["created_at"] <= snap["orders"][1]["created_at"]
     assert snap["robots"] == robots
-    assert snap["work_state"] == {"system_mode": "NORMAL", "central": "SYNCING"}
+    assert snap["work_state"] == {
+        "system_mode": "NORMAL", "central": "SYNCING", "run_mode": "RUN", "run_mode_applied": True}
     assert len(snap["trips"]) == 3
     assert all(t["items"] for t in snap["trips"])
     # 사건 data와 같은 모양
@@ -145,9 +148,11 @@ def test_snapshot_excludes_old_finished(conn, seeded):
                      "finished_at = now() - make_interval(hours => %s) WHERE order_id=%s",
                      (hours, oid))
     ids = lambda s: [o["order_id"] for o in s["orders"]]  # noqa: E731
-    assert ids(customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL")) == [recent.order_id]
-    assert ids(admin_snapshot(conn, "NORMAL", [], "RUNNING")) == [recent.order_id]
-    trips = admin_snapshot(conn, "NORMAL", [], "RUNNING")["trips"]
+    acc = seeded["accounts"]["tester"]
+    view = RunModeView("RUN", True)
+    assert ids(customer_snapshot(conn, acc, "NORMAL", "RUN")) == [recent.order_id]
+    assert ids(admin_snapshot(conn, "NORMAL", [], "RUNNING", view)) == [recent.order_id]
+    trips = admin_snapshot(conn, "NORMAL", [], "RUNNING", view)["trips"]
     assert all(t["order_id"] != old.order_id for t in trips)
 
 

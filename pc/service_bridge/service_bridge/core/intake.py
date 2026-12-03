@@ -166,6 +166,14 @@ def _replay_or_conflict(conn: psycopg.Connection, req: OrderRequest,
     return PlaceOk(order_id, trip_ids, replayed=True)
 
 
+def find_replay(conn: psycopg.Connection, req: OrderRequest,
+                idem_key: str) -> PlaceOk | PlaceError | None:
+    """같은 키로 이미 접수된 주문이 있으면 처음 답(PlaceOk 다시 온 요청 또는 409)을, 없으면 None.
+    자기 트랜잭션에서 읽기만 한다(정지 중에도 같은 키 재요청은 처음 답을 받게, 로드맵 #9)."""
+    with conn.transaction():
+        return _replay_or_conflict(conn, req, idem_key)
+
+
 # ---- 주문 번호 (설계 5.4) ----
 def _insert_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> str:
     # 날짜는 DB 기준(웹 프로세스 시계 · 시간대와 무관하게 created_at과 같은 날)
