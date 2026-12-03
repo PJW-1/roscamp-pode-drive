@@ -160,10 +160,10 @@ def main(src, out):
                 lo, hi = sorted((u, v))
                 if hi >= 0 and lo <= 1:
                     rec["bins"].update(range(cell(lo), cell(hi) + 1))
-        rec["bins"].update(cell(u) for u, ok in inside if ok and 0 <= u <= 1)
         # 줄 끝: 결과 시각에 가장 가까운 보고 자세에서 줄 끝까지 남은 거리
         if result == "ok":
-            q = min(win, key=lambda w: abs(w[0] - end[0]))[1]
+            # 결과 앞뒤 보고 모두에서 고른다
+            q = min(((t, (x, y)) for t, x, y in track), key=lambda w: abs(w[0] - end[0]))[1]
             rec["end"] = (1 - along_t(q, a, b)) * L
 
     # 실제 궤적(빨강)
