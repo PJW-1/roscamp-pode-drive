@@ -48,28 +48,32 @@ def classify(rec: dict) -> dict:
     if b.get("accepted") is False:
         out["rejected"] = True
     obs_end = rec["obs_end"]
+    # B MoveTo가 끝났으면 판이 거기서 끝난다(기준 2.4). 아니면 3.0 s까지 봐야 잰 판이다
+    ended = b.get("result_t") is not None or out["rejected"]
     win = min(WIN_S, obs_end)
+    short = obs_end < WIN_S and not ended
     new = sorted((g for g in rec["goals"] if not g["known"] and g["first"] >= 0.0),
                  key=lambda g: g["first"])
     new = [g for g in new if g["first"] <= win]
-    if not new or new[0]["first"] > UNACCEPTED_S:
-        if obs_end < UNACCEPTED_S and not out["rejected"]:
-            out["unmeasured"] = "observed less than 1.0 s"
-            return out
-        out["unaccepted"] = True
+    if short and (not new or new[0]["first"] > UNACCEPTED_S) and obs_end < UNACCEPTED_S:
+        out["unmeasured"] = "observed less than 1.0 s"
+        return out
+    out["unaccepted"] = not new or new[0]["first"] > UNACCEPTED_S
     if new:
         g = new[0]
         out["b_goal"] = g["id"]
-        fb, ends = g["fb_first"], [t for t, s in g["st"] if s in TERMINAL]
+        # 판 창(3.0 s) 밖의 피드백 · 끝 상태는 보지 않는다
+        fb = g["fb_first"] if g["fb_first"] is not None and g["fb_first"] <= win else None
+        ends = [t for t, s in g["st"] if s in TERMINAL and t <= win]
         end = min(ends) if ends else None
-        aborted = any(s == ABORTED and t <= win for t, s in g["st"])
-        out["h1"] = fb is None and aborted
-        if fb is None or fb > g["first"] + H2_S:
-            if end is None or end > g["first"] + H2_S:
-                if obs_end < g["first"] + H2_S and end is None:
-                    out["unmeasured"] = "B goal observed less than 1.0 s"
-                    return out
+        out["h1"] = fb is None and any(s == ABORTED and t <= win for t, s in g["st"])
+        lim = g["first"] + H2_S
+        if (fb is None or fb > lim) and (end is None or end > lim):
+            if lim <= win:
                 out["h2"] = True
+            elif short:
+                out["unmeasured"] = "B goal observed less than 1.0 s"
+                return out
     # 되살아남: B 뒤 수락된 goal의 피드백 뒤에 0 아닌 cmd_vel
     cmds = rec["cmd_nonzero"]
     best = None
@@ -82,7 +86,7 @@ def classify(rec: dict) -> dict:
             best = after[0]
     out["recovered"] = best is not None
     out["rec_s"] = best
-    if obs_end < RECOVER_S and best is None and not out["rejected"]:
+    if short and obs_end < RECOVER_S and best is None:
         out["unmeasured"] = "observed less than 1.5 s"
     return out
 
@@ -103,18 +107,17 @@ def log_hits(log: Path, recs: list) -> None:
     for r in recs:
         r["_forgot"] = r["_forgot_other"] = 0
         for v in set(KINDS.values()):
-            r["_" + v] = 0
+            r["_" + v] = r["_" + v + "_other"] = 0
         w = r.get("wall")
         if not w:
             continue
         b = w["b"] if w.get("b") else w["a"]
         for t, kind in hits:
-            if kind == FORGOT and b <= t <= b + r.get("obs_end", 0.0):
-                r["_forgot"] += 1
-            elif kind == FORGOT and w["a"] <= t <= w["clean_end"]:
-                r["_forgot_other"] += 1
-            elif kind != FORGOT and w["a"] <= t <= w["clean_end"]:
-                r["_" + kind] += 1
+            key = "_forgot" if kind == FORGOT else "_" + kind
+            if w.get("b") and b <= t <= b + r.get("obs_end", 0.0):
+                r[key] += 1
+            elif w["a"] <= t <= w["clean_end"]:
+                r[key + "_other"] += 1
 
 
 def pct(vals, q):
@@ -170,6 +173,9 @@ def summarize_case(recs):
         "follow_lost_h1_log": sum(r["_lost_h1"] for r in recs),
         "follow_lost_h2_log": sum(r["_lost_h2"] for r in recs),
         "resent_log": sum(r["_resent"] for r in recs),
+        # 판 창 밖(A 구간 · 정리의 밀어내기)에서 나온 감지 · 다시 보냄 줄
+        "detect_other_log": sum(r["_lost_other"] + r["_lost_h1_other"] + r["_lost_h2_other"]
+                                + r["_resent_other"] for r in recs),
         "fp_cancel_seen": sum(fp_cancel_seen(r) for r in recs),
     }
     return s
@@ -217,6 +223,7 @@ def main():
             by_var[r["variant"]][r["case"]].append(r)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    summs = {}
     for var, cases in sorted(by_var.items()):
         summ = {"variant": var, "cases": {}}
         for case, recs in sorted(cases.items()):
@@ -261,6 +268,38 @@ def main():
                 lines.append(f"- {case} 못 잰 사유: {', '.join(s['unmeasured_reasons'])}")
         (out / f"summary_{var}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
         print("\n".join(lines))
+        summs[var] = summ
+    if "V0" in summs and "V2" in summs:
+        compare(summs["V0"], summs["V2"], out)
+
+
+def track_gap(a, b):
+    """두 평균 궤적의 같은 번째 점 사이 최대 거리(짧은 쪽 길이까지)."""
+    n = min(len(a), len(b))
+    return max((math.dist(a[i], b[i]) for i in range(n)), default=None)
+
+
+# ---- 정상 경우 V0 · V2 견주기(기준 2.6) ----
+def compare(v0, v2, out: Path) -> None:
+    res = {}
+    s0, s2 = v0.get("single"), v2.get("single")
+    if s0 and s2 and s0["arrival_mean_s"] is not None and s2["arrival_mean_s"] is not None:
+        d = s2["arrival_mean_s"] - s0["arrival_mean_s"]
+        g = track_gap(s0["mean_track"], s2["mean_track"])
+        res["single"] = {"arrival_diff_s": d, "arrival_ok": abs(d) <= 0.1,
+                         "track_gap_m": g, "track_ok": g is not None and g <= 0.01}
+    o0, o2 = v0.get("override_g0"), v2.get("override_g0")
+    if o0 and o2:
+        def le(x2, x0):
+            return None if x2 is None or x0 is None else x2 <= x0 + 0.1
+        g = track_gap(o0["mean_track"], o2["mean_track"])
+        res["override_g0"] = {
+            "first_cmd_ok": le(o2["first_cmd_median_s"], o0["first_cmd_median_s"]),
+            "b_success_ok": le(o2["b_success_median_s"], o0["b_success_median_s"]),
+            "track_gap_m": g, "track_ok": g is not None and g <= 0.02}
+    (out / "compare_V0_V2.json").write_text(json.dumps(res, indent=1, ensure_ascii=False),
+                                            encoding="utf-8")
+    print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":

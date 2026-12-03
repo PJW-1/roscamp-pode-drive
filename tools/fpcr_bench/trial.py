@@ -239,12 +239,13 @@ class Bench:
                 continue
             t = float(m.group(2))
             rel = round(t - wall_from, 4)
+            if not wall_from <= t <= wall_to:
+                continue
             if FORGOT in line:
                 hits["forgot"].append(rel)
             if LOST in line:
                 hits["lost"].append(rel)
-            if wall_from - 0.2 <= t <= wall_to and ("controller_server" in m.group(3)
-                                                     or "pode_fsm" in m.group(3)):
+            if "controller_server" in m.group(3) or "pode_fsm" in m.group(3):
                 if len(hits["lines"]) < 25:
                     hits["lines"].append(f"{rel:+.3f} {m.group(3)}: {m.group(4)[:160]}")
         return hits
@@ -257,6 +258,10 @@ class Bench:
         kicks0, ok = self.idle()
         rec["pre_kicks"] = kicks0
         self.reset_pose()
+        if not ok:
+            # 앞 판의 goal이 남아 있으면 goal을 가릴 수 없다: 못 잰 판
+            rec["error"] = "not idle before trial"
+            return self.finish(rec, None, None, time.time(), time.monotonic())
         t_a = time.monotonic()
         wall_a = time.time()
         n.prune(t_a - 1.0)
@@ -329,13 +334,6 @@ class Bench:
                 break
             if not full and rel >= WIN_S:
                 break
-            if not full and rel >= 1.5:
-                # B goal이 피드백을 냈으면 H1 · H2 · 되살아남이 이미 정해졌다
-                with n.lock:
-                    new = sorted((g["first"], g["fb"]) for kk, g in n.goals.items()
-                                 if kk not in known and g["first"] >= t_b)
-                if new and new[0][1] is not None:
-                    break
             time.sleep(0.002)
         t_end = time.monotonic()
         rec["obs_end"] = round(t_end - t_b, 4)
