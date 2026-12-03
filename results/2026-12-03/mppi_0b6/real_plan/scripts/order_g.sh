@@ -13,6 +13,8 @@ TAG=${TAG:-1203_g_order}
 DRY=${DRY:-0}
 RVIZ=${RVIZ:-1}
 WS=${WS:-$HOME/gg_build/real-tc}
+# 1(기본): MPPI 호출이 50 ms를 넘으면 판을 멈춘다. 0: 적기만 하고 계속 간다(12-03 사용자 결정으로 한 판)
+OVER_SLOW_STOP=${OVER_SLOW_STOP:-1}
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../../.." && pwd)
@@ -25,6 +27,7 @@ G=FollowPathMPPI_G
 RPP=FollowPathGoal
 
 [[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
+[[ $OVER_SLOW_STOP == 0 || $OVER_SLOW_STOP == 1 ]] || { echo "bad OVER_SLOW_STOP: $OVER_SLOW_STOP"; exit 2; }
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
@@ -58,6 +61,7 @@ if ! dry; then
 fi
 say "== $TAG 시작: $NS 주문 판(G), 시나리오 $(basename "$SC") (DRY=$DRY)"
 dry || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+[ "$OVER_SLOW_STOP" = 1 ] || say "!!! 50 ms 초과에 멈추지 않는다(OVER_SLOW_STOP=0, 사용자 결정). 쓰로틀 비트에는 멈춘다 !!!"
 say "throttle 시작: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
 
 # ---- 끝낼 때 (Ctrl+C, 실패 포함) ----
@@ -149,12 +153,18 @@ quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability tran
 
 # ---- 지켜보기: G가 실제로 도는지(compute_ms 첫 메시지), 쓰로틀 비트와 50 ms 넘는 호출(15 s마다. 켜지면 판을 멈춘다) ----
 health_watch() {
-  local th over
+  local th over seen=0
   while sleep 15; do
     th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
     over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
     if [ -n "$th" ] && (( (th & 0xF) != 0 )); then say "멈춤: 지금 쓰로틀 비트가 켜졌다($th)"; kill -INT 0; return; fi
-    if [ -n "$over" ] && [ "$over" != 0 ]; then say "멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개)"; kill -INT 0; return; fi
+    if [ -n "$over" ] && [ "$over" != 0 ] && [ "$over" != "$seen" ]; then
+      seen=$over
+      if [ "$OVER_SLOW_STOP" = 1 ]; then
+        say "멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개)"; kill -INT 0; return
+      fi
+      say "기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 $over개). OVER_SLOW_STOP=0이라 계속 간다"
+    fi
   done
 }
 if dry; then

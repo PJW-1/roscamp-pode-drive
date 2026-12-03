@@ -58,3 +58,17 @@ def test_bad_values_are_refused():
     for extra in ({"DRY": "2"}, {"TAG": "a b"}, {"NS": "Pode2"}, {"RVIZ": "x"}):
         run, _ = _dry(**extra)
         assert run.returncode == 2, extra
+
+
+def test_over_slow_stop_can_be_turned_off_only_by_name():
+    # 50 ms 초과에 멈추는 것은 기본이다. OVER_SLOW_STOP=0(사용자 결정)일 때만 적기만 하고 계속 간다. 쓰로틀 비트는 늘 멈춘다
+    src = SCRIPT.read_text()
+    assert "OVER_SLOW_STOP=${OVER_SLOW_STOP:-1}" in src
+    watch = src[src.index("health_watch() {"):src.index("\n}\n", src.index("health_watch() {"))]
+    assert 'if [ "$OVER_SLOW_STOP" = 1 ]; then' in watch and "kill -INT 0" in watch
+    throttle = next(l for l in watch.splitlines() if "쓰로틀 비트" in l)
+    assert "kill -INT 0" in throttle and "OVER_SLOW_STOP" not in throttle
+    run, _ = _dry(OVER_SLOW_STOP="2")
+    assert run.returncode == 2
+    run, lines = _dry(OVER_SLOW_STOP="0")
+    assert run.returncode == 0 and any("50 ms 초과에 멈추지 않는다" in line for line in lines)
