@@ -354,9 +354,6 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             self._pose = pose
         cmds: list = []
         g = self._active
-        if isinstance(g, Move) and g.succeeded_at is not None:
-            # Nav2는 끝났다: 미뤄 둔 성공만 마저 본다
-            return self._held_success(g, now) + self._limit_speed()
         if g is not None and self._heartbeat_lost(now) and self._stops_on_heartbeat_loss():
             self._lost_contact = True
             cmds += self._end_active(HEARTBEAT_LOST, stop=True)
@@ -364,6 +361,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         if g is not None and pose is None:
             cmds += self._end_active(NAV_ABORTED, stop=True)
             g = None
+        if isinstance(g, Move) and g.succeeded_at is not None:
+            # Nav2는 끝났다: 하트비트 끊김 · 위치 상실을 본 뒤 미뤄 둔 성공만 마저 본다
+            return cmds + self._held_success(g, now) + self._limit_speed()
         if isinstance(g, Move) and pose is not None:
             g.s = self._track(g, pose)
         # ---- goal 넘겨받기와 NavGoal 감시, 로봇단 교착 처리 ----
@@ -463,3 +463,14 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             self._backup_running = False
             cmds.append(CancelBackUp())
         return cmds
+
+
+# static_watch의 의심 · 진행 없음은 지금 FollowPath goal을 보낸 뒤 이만큼 지나 찍힌 것만 믿는다.
+# FollowWall은 끝이 다른 새 goal에서 진행 없음 걸어 둠을 풀고, 걸어 둔 동안은 같은 값을 되풀이해 낸다.
+# 그래서 앞 goal의 늦은 메시지를 지금 goal에 붙이지 않고, 정말 걸어 두었으면 다음 메시지로 다시 받는다
+STATIC_FLAGS_FRESH_S = 0.2
+
+
+def static_flags_fresh(stamp_ns: int, sent_ns: int | None) -> bool:
+    """stamp_ns: static_watch 메시지 시각, sent_ns: 지금 FollowPath goal을 보낸 시각(같은 ROS 시계)."""
+    return sent_ns is None or stamp_ns >= sent_ns + int(STATIC_FLAGS_FRESH_S * 1e9)

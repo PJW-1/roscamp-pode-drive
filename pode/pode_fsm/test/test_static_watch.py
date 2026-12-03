@@ -7,8 +7,9 @@
 신호를 받지 않으면(기본) 지금과 같다. ROS 없이 돈다.
 """
 import pytest
-from pode_fsm.core import BLOCKED, IDLE, MOVING, RECOVERING, CancelNav, Finish, FsmParams
-from pode_fsm.results import NO_PROGRESS
+from pode_fsm.core import (BLOCKED, IDLE, MOVING, RECOVERING, CancelNav, Finish, FsmParams,
+                           static_flags_fresh)
+from pode_fsm.results import HEARTBEAT_LOST, NAV_ABORTED, NO_PROGRESS
 from test_core import (
     BEHIND,
     DRIVING,
@@ -218,3 +219,32 @@ def test_an_empty_watch_changes_nothing(state):
     fsm.heartbeat(0.6)
     fsm.tick(0.6, BEHIND, DRIVING, no_obstacle)
     assert fsm.state() == state
+
+
+# ---- 2회차 검토: 성공을 미루는 동안에도 하트비트 끊김 · 위치 상실을 본다 ----
+def test_a_heartbeat_loss_during_the_success_hold_is_not_a_success():
+    fsm = ready(static_watch=True)
+    [send] = sends(move(fsm, "g1", 0.0))
+    fsm.heartbeat(0.9)
+    assert finishes(_succeed(fsm, send, 2.3)) == []
+    # 마지막 하트비트 0.9 s: 2.45 s에는 1.5 s 넘게 끊겼다(미룸 0.3 s가 끝나기 전)
+    cmds = fsm.tick(2.45, (0.80, 2.05, 0.0), STILL, no_obstacle)
+    assert finishes(cmds) == [Finish("g1", False, HEARTBEAT_LOST)]
+
+
+def test_a_pose_loss_during_the_success_hold_is_not_a_success():
+    fsm = ready(static_watch=True)
+    [send] = sends(move(fsm, "g1", 0.0))
+    assert finishes(_succeed(fsm, send, 2.0)) == []
+    fsm.heartbeat(2.1)
+    cmds = fsm.tick(2.1, None, STILL, no_obstacle)
+    assert finishes(cmds) == [Finish("g1", False, NAV_ABORTED)]
+
+
+# ---- 2회차 검토: 앞 goal의 늦은 의심 · 진행 없음은 지금 goal에 붙이지 않는다 ----
+def test_watch_flags_count_only_a_while_after_the_follow_path_was_sent():
+    sent = 10_000_000_000
+    assert static_flags_fresh(1, None)  # 아직 보낸 FollowPath가 없다
+    assert not static_flags_fresh(sent - 1, sent)
+    assert not static_flags_fresh(sent + 100_000_000, sent)
+    assert static_flags_fresh(sent + 200_000_000, sent)
