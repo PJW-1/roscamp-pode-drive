@@ -1,0 +1,2587 @@
+{
+ "record": "/home/ane/gz_runs/gz_base_1203/run_5/fleet_record.jsonl",
+ "same_as_recorded": true,
+ "admits": [
+  {
+   "t": 195.008,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "",
+   "leaving": ""
+  },
+  {
+   "t": 210.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "does not leave pode1's way",
+   "leaving": "pode1"
+  },
+  {
+   "t": 210.768,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "does not leave pode1's way",
+   "leaving": "pode1"
+  },
+  {
+   "t": 220.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.504,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.604,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 223.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 224.908,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.704,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 225.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.0,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.504,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 226.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.0,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.504,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.804,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 227.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.504,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.604,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 228.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.008,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.304,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.604,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 229.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.304,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.704,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 230.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.0,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2 stands near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.604,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.704,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.812,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 231.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.504,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.808,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 232.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.804,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 233.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.012,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.704,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.804,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 234.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.304,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.604,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 235.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.0,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 236.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.108,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.304,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 237.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.0,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.404,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.8,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 238.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.204,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.504,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.804,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 239.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.004,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.104,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.2,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.3,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.4,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.5,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.6,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.7,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.804,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 240.9,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 241.0,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "pode2's base passes near",
+   "leaving": "pode1"
+  },
+  {
+   "t": 241.1,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "",
+   "leaving": "pode1"
+  },
+  {
+   "t": 271.204,
+   "kind": "out",
+   "target": "clean_start",
+   "end": [
+    0.138,
+    0.288
+   ],
+   "why": "",
+   "leaving": ""
+  },
+  {
+   "t": 272.6,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 273.6,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 274.6,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 275.604,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 276.704,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 277.804,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 278.804,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 279.9,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 280.904,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 282.004,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "O_IN is held by pode1",
+   "leaving": ""
+  },
+  {
+   "t": 282.904,
+   "kind": "back",
+   "target": "E-1",
+   "end": [
+    0.12,
+    0.24
+   ],
+   "why": "",
+   "leaving": "pode2"
+  },
+  {
+   "t": 284.0,
+   "kind": "bay_in",
+   "target": "P-1",
+   "end": [
+    0.12,
+    0.1
+   ],
+   "why": "",
+   "leaving": ""
+  },
+  {
+   "t": 296.304,
+   "kind": "out",
+   "target": "clean_start",
+   "end": [
+    0.138,
+    0.288
+   ],
+   "why": "",
+   "leaving": ""
+  },
+  {
+   "t": 298.4,
+   "kind": "line",
+   "target": "clean_line_11",
+   "end": [
+    1.288,
+    0.138
+   ],
+   "why": "E-2 is held by pode2",
+   "leaving": ""
+  },
+  {
+   "t": 298.4,
+   "kind": "line",
+   "target": "clean_line_12",
+   "end": [
+    0.688,
+    0.138
+   ],
+   "why": "E-2 is held by pode2",
+   "leaving": ""
+  },
+  {
+   "t": 299.4,
+   "kind": "line",
+   "target": "clean_line_12",
+   "end": [
+    0.688,
+    0.138
+   ],
+   "why": "E-2 is held by pode2",
+   "leaving": ""
+  }
+ ],
+ "probes": [
+  {
+   "t": 196.3,
+   "cleaner": {
+    "stage": "lines",
+    "homing": false,
+    "stuck_since": null,
+    "goal_id": 81,
+    "yield_for": "pode1"
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.376,
+     "y": 0.138,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "Q2"
+     ]
+    },
+    "pode2": {
+     "x": 0.338,
+     "y": 0.887,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 201.5,
+   "cleaner": {
+    "stage": "lines",
+    "homing": false,
+    "stuck_since": null,
+    "goal_id": 81,
+    "yield_for": "pode1"
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "Q2"
+     ]
+    },
+    "pode2": {
+     "x": 0.338,
+     "y": 0.887,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 208.4,
+   "cleaner": {
+    "stage": "lines",
+    "homing": false,
+    "stuck_since": null,
+    "goal_id": 81,
+    "yield_for": "pode1"
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "E-3",
+      "Q2"
+     ]
+    },
+    "pode2": {
+     "x": 0.256,
+     "y": 0.568,
+     "goal": {
+      "mode": "order",
+      "end": "P-3"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode2-82",
+      "seq": 2,
+      "at": 206.408,
+      "points": 4
+     },
+     "plan_why": "",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 210.5,
+   "cleaner": {
+    "stage": "back",
+    "homing": true,
+    "stuck_since": 210.5,
+    "goal_id": null,
+    "yield_for": ""
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "E-3",
+      "Q2"
+     ]
+    },
+    "pode2": {
+     "x": 0.45,
+     "y": 0.389,
+     "goal": {
+      "mode": "order",
+      "end": "P-3"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode2-82",
+      "seq": 2,
+      "at": 206.408,
+      "points": 4
+     },
+     "plan_why": "",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 210.768,
+   "cleaner": {
+    "stage": "back",
+    "homing": true,
+    "stuck_since": 210.5,
+    "goal_id": 84,
+    "yield_for": ""
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "E-3",
+      "Q2"
+     ]
+    },
+    "pode2": {
+     "x": 0.466,
+     "y": 0.371,
+     "goal": {
+      "mode": "order",
+      "end": "P-3"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode2-82",
+      "seq": 2,
+      "at": 206.408,
+      "points": 4
+     },
+     "plan_why": "",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 215.0,
+   "cleaner": {
+    "stage": "back",
+    "homing": true,
+    "stuck_since": 210.5,
+    "goal_id": 84,
+    "yield_for": ""
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "E-3",
+      "Q2"
+     ]
+    },
+    "pode2": {
+     "x": 0.604,
+     "y": 0.251,
+     "goal": {
+      "mode": "order",
+      "end": "P-3"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode2-82",
+      "seq": 2,
+      "at": 206.408,
+      "points": 4
+     },
+     "plan_why": "",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 220.1,
+   "cleaner": {
+    "stage": "back",
+    "homing": true,
+    "stuck_since": 210.5,
+    "goal_id": 84,
+    "yield_for": ""
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "E-3"
+     ]
+    },
+    "pode2": {
+     "x": 0.566,
+     "y": 0.507,
+     "goal": {
+      "mode": "order",
+      "end": "Q2"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode2-85",
+      "seq": 1,
+      "at": 219.604,
+      "points": 7
+     },
+     "plan_why": "",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 222.9,
+   "cleaner": {
+    "stage": "back",
+    "homing": true,
+    "stuck_since": 210.5,
+    "goal_id": null,
+    "yield_for": ""
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.378,
+     "y": 0.12,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": [
+      "E-3"
+     ]
+    },
+    "pode2": {
+     "x": 0.897,
+     "y": 0.576,
+     "goal": {
+      "mode": "order",
+      "end": "Q2"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode2-85",
+      "seq": 1,
+      "at": 222.9,
+      "points": 10
+     },
+     "plan_why": "",
+     "wanted": []
+    }
+   }
+  },
+  {
+   "t": 282.9,
+   "cleaner": {
+    "stage": "lines",
+    "homing": false,
+    "stuck_since": null,
+    "goal_id": null,
+    "yield_for": ""
+   },
+   "robots": {
+    "pode1": {
+     "x": 0.66,
+     "y": 0.57,
+     "goal": {
+      "mode": "order",
+      "end": "O_IN"
+     },
+     "piece_mode": "nav_goal",
+     "plan": {
+      "order": "pode1-100",
+      "seq": 2,
+      "at": 274.204,
+      "points": 6
+     },
+     "plan_why": "",
+     "wanted": []
+    },
+    "pode2": {
+     "x": 0.33,
+     "y": 0.887,
+     "goal": null,
+     "piece_mode": "",
+     "plan": null,
+     "plan_why": "no plan received",
+     "wanted": []
+    }
+   }
+  }
+ ]
+}
