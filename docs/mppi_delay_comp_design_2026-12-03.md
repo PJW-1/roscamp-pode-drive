@@ -128,7 +128,7 @@ x, y: 조각을 5 ms 이하로 다시 나눠, 각 토막의 가운데 시각의 
 | 12 | 플러그인: 가짜 안쪽 controller | 켰을 때 받은 자세 · 속도가 예측기 결과와 같고 머리 시각은 그대로, 돌려준 명령은 그대로 |
 | 13 | 플러그인: `inner_controller` 없음 · 자기 자신 · 범위 밖 d, τ | configure에서 거절 |
 | 14 | pluginlib로 겹쳐 불러오기(RotationShim → TimingShim → DelayCompShim → MPPI) | configure · activate · cleanup이 된다 |
-| 15 | 후보 설정 `G`(`tools/test/test_mppi_tune.py`) | L1과 다른 것이 `timed_controller`, `inner_controller`, `delay_comp_*`뿐이다 |
+| 15 | 후보 설정 `G`(`tools/test/test_mppi_tune.py`) | L1과 다른 것이 `timed_controller`, `inner_controller`, `delay_comp_*`와 `summary_level`(warn, 6절)뿐이다 |
 
 ## 9. Pi 4 추가 계산 시간: 재는 법과 상한
 
