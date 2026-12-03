@@ -196,7 +196,7 @@ class BenchGz(tb.Bench):
                 break
             time.sleep(0.002)
         t_end = time.monotonic()
-        rec["rtf"] = None if rtf(s_a, n.sim) is None else round(rtf(s_a, n.sim), 3)
+        rec["rtf"] = rtf(s_a, n.sim)  # 반올림하지 않는다(0.9 경계)
         rec["obs_end"] = round(t_end - t_b, 4)
         rec["b_moveto"] = {"accepted": None if hb is None else bool(hb.accepted),
                            "accept_t": None if b_acc_t is None else round(b_acc_t, 4)}

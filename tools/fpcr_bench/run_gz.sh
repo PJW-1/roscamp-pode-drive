@@ -56,5 +56,5 @@ for V in $VARIANTS; do
   stop
   sleep 5
 done
-python3 "$HERE/analyze_gz.py" "$OUT" > "$OUT/summary_gz.txt" 2>&1
+python3 "$HERE/analyze_gz.py" "$OUT" "$N" > "$OUT/summary_gz.txt" 2>&1
 exit "$rc"

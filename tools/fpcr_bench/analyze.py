@@ -137,7 +137,8 @@ def pct(vals, q):
 
 
 def mean_track(trajs, step=0.01):
-    """궤적마다 1 cm 간격으로 다시 뽑아 같은 번째 점끼리 평균을 낸다(짧은 궤적 길이까지)."""
+    """궤적마다 1 cm 간격으로 다시 뽑아 같은 번째 점끼리 평균을 낸다.
+    긴 궤적 끝까지 보고, 짧은 궤적은 끝점에 머문 것으로 친다(뒤쪽 차이를 버리지 않게)."""
     res = []
     for tr in trajs:
         pts = [(p[1], p[2]) for p in tr]
@@ -154,9 +155,9 @@ def mean_track(trajs, step=0.01):
         res.append(out)
     if not res:
         return []
-    n = min(len(r) for r in res)
-    return [(statistics.fmean(r[i][0] for r in res), statistics.fmean(r[i][1] for r in res))
-            for i in range(n)]
+    n = max(len(r) for r in res)
+    return [(statistics.fmean(r[min(i, len(r) - 1)][0] for r in res),
+             statistics.fmean(r[min(i, len(r) - 1)][1] for r in res)) for i in range(n)]
 
 
 # ---- 경우 하나 요약 ----

@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze import classify  # noqa: E402
 
@@ -66,3 +68,13 @@ def test_moveto_ended_early_keeps_h1():
                      b={"accepted": True, "result_t": 0.2, "success": False,
                         "reason": "NAV_ABORTED"}))
     assert c["h1"] and not c["unmeasured"]
+
+
+def test_mean_track_keeps_the_tail_of_longer_tracks():
+    from analyze import mean_track
+    short = [(0.0, 0.0, 0.0), (1.0, 0.05, 0.0)]
+    long = [(0.0, 0.0, 0.0), (1.0, 0.10, 0.0), (2.0, 0.10, 0.10)]
+    m = mean_track([short, long])
+    assert len(m) == len(mean_track([long])) > len(mean_track([short]))  # 긴 궤적 끝까지
+    assert m[-1][0] == pytest.approx(0.075)  # 짧은 궤적은 끝점(0.05, 0)에 머문다
+    assert m[-1][1] > 0.04

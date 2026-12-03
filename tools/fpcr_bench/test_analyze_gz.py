@@ -30,20 +30,20 @@ def test_both_items_pass_when_v0_shows_them_and_v2_is_clean_or_recovers():
         ag.tally([CLEAN, H2_BACK])
     assert (v0["h1"], v0["h2"]) == (1, 1)
     assert (v2["h1"], v2["lost"], v2["lost_recovered"]) == (0, 1, 1)
-    assert ag.verdict(v0, v2) == {"H1": "통과", "H2": "통과"}
+    assert ag.verdict(v0, v2, n=2) == {"H1": "통과", "H2": "통과"}
 
 
 def test_no_hazard_in_v0_means_no_verdict_and_v2_unmeasured_fails_first():
-    assert ag.verdict(ag.tally([CLEAN]), ag.tally([CLEAN])) == {
+    assert ag.verdict(ag.tally([CLEAN]), ag.tally([CLEAN]), n=1) == {
         "H1": "판정 못 함(V0 재현 없음)", "H2": "판정 못 함(V0 재현 없음)"}
     bad = ag.tally([CLEAN, rec([], [], error="A did not start")])
-    assert ag.verdict(ag.tally([H1]), bad)["H1"] == "불합격(V2 못 잰 판)"
+    assert ag.verdict(ag.tally([H1, H1]), bad, n=2)["H1"] == "불합격(V2 못 잰 판)"
 
 
 def test_v2_h1_or_unrecovered_h2_fails():
     v0 = ag.tally([H1, rec([g(0.01, [(0.01, 1)])], [], result_t=None, obs_end=30.0)])
     v2 = ag.tally([H1, rec([g(0.01, [(0.01, 1)])], [], result_t=None, obs_end=30.0)])
-    assert ag.verdict(v0, v2) == {"H1": "불합격", "H2": "불합격"}
+    assert ag.verdict(v0, v2, n=2) == {"H1": "불합격", "H2": "불합격"}
 
 
 def test_low_rtf_trials_are_dropped_and_counted():
@@ -62,3 +62,25 @@ def test_legs_alternate_and_each_b_end_is_the_next_start():
     assert tg.leg(0)[0][2] == 0.0 and tg.leg(1)[0][2] == pytest.approx(math.pi)
     assert tg.rtf((0.0, 10.0), (2.0, 11.8)) == pytest.approx(0.9)
     assert tg.rtf(None, (1.0, 1.0)) is None
+
+
+def test_a_short_run_gives_no_verdict():
+    v0 = ag.tally([H1, rec([g(0.01, [(0.01, 1)])], [], result_t=None, obs_end=30.0)])
+    v = ag.verdict(v0, ag.tally([CLEAN, H2_BACK]), n=100)
+    assert v["H1"] == v["H2"] == "판정 못 함(판 수 부족: V0 2/100, V2 2/100)"
+
+
+def test_a_trial_without_a_real_time_ratio_is_unmeasured_and_the_ratio_is_not_rounded_up():
+    t = ag.tally([CLEAN, rec([g(0.02, [(0.02, 2), (5.0, 4)], 0.05)], [0.06], rtf=None),
+                  rec([g(0.02, [(0.02, 2), (5.0, 4)], 0.05)], [0.06], rtf=0.8996)])
+    assert (t["low_rtf_dropped"], t["kept"], t["unmeasured"]) == (1, 2, 1)
+    assert "no real-time ratio" in t["unmeasured_reasons"]
+
+
+def test_a_rejected_b_moveto_in_v2_fails_the_h2_item():
+    v0 = ag.tally([H1, rec([g(0.01, [(0.01, 1)])], [], result_t=None, obs_end=30.0)])
+    rejected = rec([g(0.5, [(0.5, 2), (5.0, 4)], 0.55)], [0.6], result_t=None)
+    rejected["b_moveto"] = {"accepted": False}
+    v2 = ag.tally([CLEAN, rejected])
+    assert v2["rejected"] == 1
+    assert ag.verdict(v0, v2, n=2) == {"H1": "통과", "H2": "불합격"}

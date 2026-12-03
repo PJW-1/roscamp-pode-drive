@@ -1,8 +1,9 @@
 """Gazebo 판 판정(기준 4절 + 2.5 판정 순서). OUT/V0/trials.jsonl, OUT/V2/trials.jsonl을 읽는다.
 
-    python3 tools/fpcr_bench/analyze_gz.py OUT
+    python3 tools/fpcr_bench/analyze_gz.py OUT [N]
 
-실시간 비 0.9 밑인 판은 버리고 수를 적는다. 나머지는 analyze.classify로 가른다(정의 2.4).
+실시간 비 0.9 밑인 판은 버리고 수를 적는다. 실시간 비를 못 잰 판은 못 잰 판이다.
+나머지는 analyze.classify로 가른다(정의 2.4). 변형마다 N판(기본 100)을 다 돌지 못했으면 판정 못 함.
 """
 import json
 import sys
@@ -12,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze import classify, pct  # noqa: E402
 
 RTF_MIN = 0.9
+N = 100
 
 
 def load(path: Path) -> list:
@@ -23,7 +25,12 @@ def load(path: Path) -> list:
 def tally(recs: list) -> dict:
     low = [r for r in recs if r.get("rtf") is not None and r["rtf"] < RTF_MIN]
     kept = [r for r in recs if r not in low]
-    cl = [classify(r) for r in kept]
+    cl = []
+    for r in kept:
+        c = classify(r)
+        if not c["unmeasured"] and r.get("rtf") is None:
+            c["unmeasured"] = "no real-time ratio"
+        cl.append(c)
     m = [c for c in cl if not c["unmeasured"]]
     lost = [c for c in m if c["h2"] or c["unaccepted"]]
     rec_s = [c["rec_s"] for c in m if c["rec_s"] is not None]
@@ -34,19 +41,25 @@ def tally(recs: list) -> dict:
         "unmeasured_reasons": sorted({c["unmeasured"] for c in cl if c["unmeasured"]}),
         "h1": sum(c["h1"] for c in m), "h1_after_h2": sum(c["h1_after_h2"] for c in m),
         "h2": sum(c["h2"] for c in m), "unaccepted": sum(c["unaccepted"] for c in m),
+        "rejected": sum(c["rejected"] for c in m),
         "lost_recovered": sum(c["recovered"] for c in lost), "lost": len(lost),
         "rec_median_s": pct(rec_s, 0.5), "rec_p95_s": pct(rec_s, 0.95),
         "rtf_min": min(rtfs) if rtfs else None, "rtf_median": pct(rtfs, 0.5),
     }
 
 
-def verdict(v0: dict, v2: dict) -> dict:
-    """항목마다 통과 · 불합격 · 판정 못 함(2.5 순서: V2 못 잰 판 → V0 재현 → V2 기준)."""
+def verdict(v0: dict, v2: dict, n: int = N) -> dict:
+    """항목마다 통과 · 불합격 · 판정 못 함(2.5 순서: V2 못 잰 판 → V0 재현 → V2 기준).
+    B MoveTo 거절은 실패로 친다(정의 2.4)."""
     out = {}
     if not v0["trials"] or not v2["trials"]:
         return {"H1": "미실행", "H2": "미실행"}
+    if v0["trials"] < n or v2["trials"] < n:
+        short = f"판정 못 함(판 수 부족: V0 {v0['trials']}/{n}, V2 {v2['trials']}/{n})"
+        return {"H1": short, "H2": short}
     for item, seen, ok in (("H1", v0["h1"], v2["h1"] == 0),
-                           ("H2", v0["h2"], v2["lost_recovered"] == v2["lost"])):
+                           ("H2", v0["h2"], v2["lost_recovered"] == v2["lost"]
+                            and v2["rejected"] == 0)):
         if v2["unmeasured"]:
             out[item] = "불합격(V2 못 잰 판)"
         elif seen == 0:
@@ -58,8 +71,9 @@ def verdict(v0: dict, v2: dict) -> dict:
 
 def main():
     out = Path(sys.argv[1])
+    n = int(sys.argv[2]) if len(sys.argv) > 2 else N
     v0, v2 = (tally(load(out / v / "trials.jsonl")) for v in ("V0", "V2"))
-    res = {"V0": v0, "V2": v2, "verdict": verdict(v0, v2)}
+    res = {"V0": v0, "V2": v2, "n": n, "verdict": verdict(v0, v2, n)}
     (out / "summary_gz.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
