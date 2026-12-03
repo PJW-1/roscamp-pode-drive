@@ -1,0 +1,4 @@
+2026-12-03T20:47:17+09:00 V0 N=100 domain 62 
+2026-12-03T21:03:00+09:00 V0 trial_gz.py exit 0
+2026-12-03T21:03:07+09:00 V2 N=100 domain 62 fsm_follow_watch_s:=1.0 fsm_follow_resend_max:=2
+2026-12-03T21:18:32+09:00 V2 trial_gz.py exit 0

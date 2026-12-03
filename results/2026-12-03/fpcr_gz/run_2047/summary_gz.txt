@@ -1,0 +1,47 @@
+{
+ "V0": {
+  "trials": 100,
+  "repeated_trials": 0,
+  "low_rtf_dropped": 0,
+  "kept": 100,
+  "measured": 100,
+  "unmeasured": 0,
+  "unmeasured_reasons": [],
+  "h1": 0,
+  "h1_after_h2": 0,
+  "h2": 0,
+  "unaccepted": 0,
+  "rejected": 0,
+  "lost_recovered": 0,
+  "lost": 0,
+  "rec_median_s": 0.03765,
+  "rec_p95_s": 0.09316499999999998,
+  "rtf_min": 0.9995735347719468,
+  "rtf_median": 0.9999230891803599
+ },
+ "V2": {
+  "trials": 100,
+  "repeated_trials": 0,
+  "low_rtf_dropped": 0,
+  "kept": 100,
+  "measured": 100,
+  "unmeasured": 0,
+  "unmeasured_reasons": [],
+  "h1": 0,
+  "h1_after_h2": 0,
+  "h2": 0,
+  "unaccepted": 0,
+  "rejected": 0,
+  "lost_recovered": 0,
+  "lost": 0,
+  "rec_median_s": 0.0471,
+  "rec_p95_s": 0.09482,
+  "rtf_min": 0.9996372503127,
+  "rtf_median": 0.9999386808804023
+ },
+ "n": 100,
+ "verdict": {
+  "H1": "판정 못 함(V0 재현 없음)",
+  "H2": "판정 못 함(V0 재현 없음)"
+ }
+}
