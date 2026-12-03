@@ -35,7 +35,7 @@
 | 23 | `from fleet_interfaces.srv import CheckClear, Hello, ReportOrder, ReportTrip, TripCommand` | `ReportCommand` 추가 (알파벳 순: `Hello, ReportCommand, ReportOrder`). 줄이 길어지면 괄호로 나눔 |
 | 361-362 (`report_trip_accepted` 아래) | 새 함수 두 개 | `report_command_request(report) -> ReportCommand.Request`(칸 `request_id · command · target · result · reason · detail`, `stamp=to_time(report.stamp)`), `report_command_accepted(response) -> bool`(`bool(response.accepted)`) |
 
-합계 10줄 안팎. 위 표 밖은 고치지 않는다. 같은 줄을 고치고 있으면 알려 달라.
+합계: 실제 변경은 두 파일에서 추가 44줄 · 삭제 5줄(import 줄 나눔 포함). adapters 새 함수는 설계 4.4의 "함수 하나"보다 하나 많은 둘(`report_command_request`, `report_command_accepted`)이며, 응답 해석을 `report_trip_accepted`와 같은 모양으로 맞추려는 의도된 작은 확장이다. 위 표 밖은 고치지 않는다. 같은 줄을 고치고 있으면 알려 달라.
 
 확인 명령(줄 번호 대조):
 ```

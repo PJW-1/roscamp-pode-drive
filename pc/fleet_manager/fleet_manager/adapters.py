@@ -20,7 +20,14 @@ from fleet_interfaces.msg import (
     ZoneState,
     ZoneStateArray,
 )
-from fleet_interfaces.srv import CheckClear, Hello, ReportOrder, ReportTrip, TripCommand
+from fleet_interfaces.srv import (
+    CheckClear,
+    Hello,
+    ReportCommand,
+    ReportOrder,
+    ReportTrip,
+    TripCommand,
+)
 from geometry_msgs.msg import Pose, PoseStamped
 from nav_msgs.msg import Path
 
@@ -359,4 +366,20 @@ def report_trip_request(report) -> ReportTrip.Request:
 
 
 def report_trip_accepted(response) -> bool:
+    return bool(response.accepted)
+
+
+def report_command_request(report) -> ReportCommand.Request:
+    return ReportCommand.Request(
+        request_id=report.request_id,
+        command=report.command,
+        target=report.target,
+        result=report.result,
+        reason=report.reason,
+        detail=report.detail,
+        stamp=to_time(report.stamp),
+    )
+
+
+def report_command_accepted(response) -> bool:
     return bool(response.accepted)

@@ -13,7 +13,7 @@
 
 ## 무엇을 부탁드리나
 
-관리 명령(잠금, 일시정지, 일부 출고 등)의 결과를 fleet이 브리지로 보내도록, 박정욱 님 파일 두 개를 **10줄 안팎** 고치려 합니다.
+관리 명령(잠금, 일시정지, 일부 출고 등)의 결과를 fleet이 브리지로 보내도록, 박정욱 님 파일 두 개를 **44줄 추가 · 5줄 삭제**(import를 여러 줄로 나눈 몫 포함) 고쳤습니다.
 - `pc/fleet_manager/fleet_manager/fleet_manager_node.py`
 - `pc/fleet_manager/fleet_manager/adapters.py`
 
@@ -30,7 +30,7 @@
 | `fleet_manager_node.py` import | `ReportCommand`, `COMMAND`, `CommandReport` 추가 |
 | `_REQUEST` | `COMMAND` 줄 하나 |
 | `_report_clients` | `COMMAND` 클라이언트 하나 (`/bridge/report_command`) |
-| `_report_answered` | `COMMAND` 갈래 (지금은 `TRIP`이 아니면 `ORDER`로 처리해서 갈라야 함) |
+| `_report_answered` | `COMMAND` 갈래 (지금은 `HELLO`를 먼저 처리하고 `HELLO` · `TRIP`이 아니면 모두 `ORDER`로 처리해서 갈라야 함) |
 | `report_command()` | `TODO(TT-27)`를 `self._reports.add_command(...)`로. `deque`와 로그는 그대로 |
 | `adapters.py` | 요청 만드는 함수 하나, 답 읽는 함수 하나 |
 

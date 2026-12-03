@@ -49,6 +49,7 @@ from fleet_interfaces.srv import (
     ForceInput,
     Hello,
     Reinstate,
+    ReportCommand,
     ReportOrder,
     ReportTrip,
     RobotCommand,
@@ -81,7 +82,16 @@ from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
 from fleet_manager.mode_sync import ModeSync
 from fleet_manager.order_goals import apply_overrides
-from fleet_manager.report_queue import HELLO, NOT_READY, ORDER, TRIP, ReportQueue, Send
+from fleet_manager.report_queue import (
+    COMMAND,
+    HELLO,
+    NOT_READY,
+    ORDER,
+    TRIP,
+    CommandReport,
+    ReportQueue,
+    Send,
+)
 from fleet_manager.robot_calls import (
     ACCEPTED,
     REJECTED,
@@ -98,11 +108,13 @@ POD_MOVING = (RobotState.STATE_MOVING, RobotState.STATE_DOCKING, RobotState.STAT
 ARM_STOPPED = (ArmState.STATE_IDLE, ArmState.STATE_PAUSED, ArmState.STATE_ERROR)
 TRIP_COMMANDS = ("resume_fill", "force_ship", "force_partial", "return_to_shelf", "resume_held",
                  "requeue_trip")
-# 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd)
+# 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd,
+# COMMAND는 CommandReport)
 _REQUEST = {
     HELLO: adapters.hello_request,
     TRIP: adapters.report_trip_request,
     ORDER: adapters.report_request,
+    COMMAND: adapters.report_command_request,
 }
 
 
@@ -257,11 +269,12 @@ class FleetManagerNode(Node):
                 self._swap[station.id] = ActionClient(
                     self, SwapBasket, name("swap_basket", arm=station.server),
                     callback_group=inbox)
-        # 순서 HELLO · TRIP · ORDER. Node가 이미 self._clients를 쓰므로 다른 이름
+        # 순서 HELLO · TRIP · ORDER · COMMAND. Node가 이미 self._clients를 쓰므로 다른 이름
         self._report_clients = {
             HELLO: self.create_client(Hello, name("hello"), callback_group=inbox),
             TRIP: self.create_client(ReportTrip, name("report_trip"), callback_group=inbox),
             ORDER: self.create_client(ReportOrder, name("report_order"), callback_group=inbox),
+            COMMAND: self.create_client(ReportCommand, name("report_command"), callback_group=inbox),
         }
         # 운영 모드: 브리지가 내면 로봇마다 set_mode, 받기 전에는 아무것도 하지 않는다 (IR-73)
         arms = list(self.contract.placeholders.get("arm", []))
@@ -789,6 +802,8 @@ class FleetManagerNode(Node):
                 accepted, epoch = adapters.hello_answer(response)
             elif send.kind == TRIP:
                 accepted = adapters.report_trip_accepted(response)
+            elif send.kind == COMMAND:
+                accepted = adapters.report_command_accepted(response)
             else:
                 accepted, reason = adapters.report_answer(response)
         except Exception as exc:
@@ -924,10 +939,11 @@ class FleetManagerNode(Node):
     def report_command(self, request_id: str, command: str, target: str, result: str,
                        reason: str = "", detail: str = "") -> None:
         """관리 명령 결과를 남긴다. 코어 그룹에서만 부른다."""
-        # TODO(TT-27): 브리지에 ReportCommand로 보낸다
         self.command_reports.append((request_id, command, target, result, reason, detail))
         self.get_logger().info(
             f"command {command} {request_id} on {target}: {result} {reason} {detail}".rstrip())
+        self._reports.add_command(CommandReport(
+            request_id, command, target, result, reason, detail, self._now()))
 
     def _ask_clear(self, command) -> None:
         client = self._check_clear[command.robot]
