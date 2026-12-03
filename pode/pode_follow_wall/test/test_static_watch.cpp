@@ -154,6 +154,30 @@ TEST_F(BandTest, MapPointsOutsidePointsAndFewPointsAreNotHits)
   EXPECT_FALSE(find({{1.15, 0.5}, {1.27, 0.5}, {1.39, 0.5}, {1.41, 0.45}, {1.42, 0.55}}).hit);
 }
 
+TEST_F(BandTest, ALonePointInFrontDoesNotHideTheBoxBehindIt)
+{
+  // 상자보다 12 cm 앞의 고립 잡음 점 하나: 경로를 따라 처음으로 min_points를 채우는 덩어리가 장애물이다
+  auto pts = boxFace(1.30, 0.5);
+  pts.push_back({1.18, 0.5});
+  const auto h = find(pts);
+  EXPECT_TRUE(h.hit);
+  EXPECT_EQ(h.points, 10);
+  EXPECT_EQ(h.cluster, 9);
+  EXPECT_NEAR(h.nearest.x, 1.30, 1e-9);
+  EXPECT_NEAR(h.distance, 1.30 - 1.1 - 0.04, 1e-9);
+}
+
+TEST_F(BandTest, OfTwoBoxesTheNearerOneIsTheObstacle)
+{
+  auto pts = boxFace(1.36, 0.5);
+  const auto near = boxFace(1.22, 0.5);
+  pts.insert(pts.end(), near.begin(), near.end());
+  const auto h = find(pts);
+  EXPECT_TRUE(h.hit);
+  EXPECT_NEAR(h.nearest.x, 1.22, 1e-9);
+  EXPECT_NEAR(h.distance, 1.22 - 1.1 - 0.04, 1e-9);
+}
+
 TEST_F(BandTest, APointPastThePathEndWithinTheExtensionIsAHit)
 {
   const auto b = pode_follow_wall::bandLine(line(1.0, 2.0, 0.5), 19, 1.98, 0.5, 0.34, 0.07);
@@ -207,6 +231,66 @@ TEST(ObstacleFilter, NeedsKHitsAtTheSamePlaceAndKMissesToClear)
   EXPECT_TRUE(f.update(h, 2, 0.10));
   EXPECT_TRUE(f.update(miss, 2, 0.10));
   EXPECT_FALSE(f.update(miss, 2, 0.10));
+}
+
+namespace
+{
+
+BandHit hitAt(double x, double distance)
+{
+  BandHit h;
+  h.hit = true;
+  h.nearest = {x, 1.0};
+  h.distance = distance;
+  return h;
+}
+
+}  // namespace
+
+TEST(ObstacleFilter, AFarClusterSeenOnceDoesNotLiftTheLimitOfTheNearerObstacle)
+{
+  // 가까운 물체 앞에 섰다(거리 0.02 m, 허용 속도 0)
+  ObstacleFilter f;
+  f.update(hitAt(1.0, 0.02), 2, 0.10);
+  ASSERT_TRUE(f.update(hitAt(1.0, 0.02), 2, 0.10));
+  ASSERT_DOUBLE_EQ(pode_follow_wall::speedCap(f.last().distance, 0.05, 0.06), 0.0);
+  // 다른 자리의 먼 덩어리가 한 번 잡혀도 가까운 쪽을 쓴다
+  EXPECT_TRUE(f.update(hitAt(1.3, 0.26), 2, 0.10));
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.02);
+  EXPECT_NEAR(f.last().nearest.x, 1.0, 1e-12);
+  EXPECT_DOUBLE_EQ(pode_follow_wall::speedCap(f.last().distance, 0.05, 0.06), 0.0);
+  // 새 자리가 k번 이어지면 그 자리를 쓴다
+  EXPECT_TRUE(f.update(hitAt(1.31, 0.25), 2, 0.10));
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.25);
+  EXPECT_NEAR(f.last().nearest.x, 1.31, 1e-12);
+}
+
+TEST(ObstacleFilter, TheKeptDistanceShrinksWithTheTravelSinceItsHit)
+{
+  ObstacleFilter f;
+  f.update(hitAt(1.0, 0.10), 2, 0.10);
+  ASSERT_TRUE(f.update(hitAt(1.0, 0.10), 2, 0.10));
+  f.advance(0.05);
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.05);
+  // 다른 자리의 0.08 m는 간 만큼 줄인 0.05 m보다 멀다
+  f.update(hitAt(1.3, 0.08), 2, 0.10);
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.05);
+  f.advance(0.2);
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.0);
+}
+
+TEST(ObstacleFilter, ANearerClusterAndTheSamePlaceAreTakenAtOnce)
+{
+  ObstacleFilter f;
+  f.update(hitAt(1.3, 0.20), 2, 0.10);
+  ASSERT_TRUE(f.update(hitAt(1.3, 0.18), 2, 0.10));
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.18);
+  // 같은 자리가 다가오면 바로 따른다
+  f.update(hitAt(1.31, 0.15), 2, 0.10);
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.15);
+  // 다른 자리라도 더 가까우면 바로 쓴다
+  f.update(hitAt(1.0, 0.05), 2, 0.10);
+  EXPECT_DOUBLE_EQ(f.last().distance, 0.05);
 }
 
 // ---- 끼임: odom 이동과 scan 변화의 비율 ----
@@ -293,13 +377,23 @@ TEST(ProgressWatch, WheelsSpinningAtFullSpeedWhileStandingIsNoProgress)
   EXPECT_TRUE(s.last.no_progress);
 }
 
-TEST(ProgressWatch, SlowSlipIsCaught)
+// 3 s 창에 odom이 travel_min(0.06 m) 넘게 가는 헛돎만 잡는다: 0.025 m/s면 0.075 m
+TEST(ProgressWatch, SlipAboveTheTravelFloorIsCaught)
 {
   for (double v : {0.04, 0.025}) {
     ProgressWatch pw{StaticWatchParams{}};
     const auto s = run(pw, 8.0, [v](double) {return Drive{v, 0.0};});
     EXPECT_GT(s.no_progress, 0.0) << v;
   }
+}
+
+// 한계(설계 3.3절): 0.02 m/s 밑 헛돎은 3 s 창에 0.06 m를 못 채워 잡지 못한다
+TEST(ProgressWatch, SlipBelowTheTravelFloorIsNotCaught)
+{
+  ProgressWatch pw{StaticWatchParams{}};
+  const auto s = run(pw, 8.0, [](double) {return Drive{0.015, 0.0};});
+  EXPECT_LT(s.suspect, 0.0);
+  EXPECT_LT(s.no_progress, 0.0);
 }
 
 TEST(ProgressWatch, SlowingDownWhileStuckIsCaught)

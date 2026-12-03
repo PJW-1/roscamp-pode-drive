@@ -108,7 +108,6 @@ protected:
   ProgressWatch progress_;
   const sensor_msgs::msg::LaserScan * last_scan_{nullptr};
   double last_cycle_t_{-1.0};
-  double travel_since_hit_{0.0};
   Point2 plan_end_{0.0, 0.0};
   msg::StaticWatch watch_state_;
   bool published_{false};

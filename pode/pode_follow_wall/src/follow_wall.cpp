@@ -426,7 +426,7 @@ void FollowWall::watchStep(
   last_cycle_t_ = t;
   const double odom_v = std::hypot(velocity.linear.x, velocity.linear.y);
   progress_.addOdom(t, odom_v, velocity.angular.z, dt);
-  travel_since_hit_ += odom_v * dt;
+  obstacle_.advance(odom_v * dt);
 
   std::shared_ptr<const NearTable> table;
   {
@@ -446,9 +446,6 @@ void FollowWall::watchStep(
       const BandHit hit = findInBand(toMap(cycle_.points, p), *table, line, watch_.front,
         watch_.half_width, watch_.cluster, watch_.min_points);
       obstacle_.update(hit, watch_.scans, watch_.same_place);
-      if (hit.hit) {
-        travel_since_hit_ = 0.0;
-      }
       watch_state_.points = hit.points;
       watch_state_.wall_fixed = fix;
     }
@@ -465,7 +462,7 @@ void FollowWall::watchStep(
     const BandHit & h = obstacle_.last();
     s.point.x = h.nearest.x;
     s.point.y = h.nearest.y;
-    s.distance = std::max(0.0, h.distance - travel_since_hit_);
+    s.distance = h.distance;
     s.speed_cap = speedCap(s.distance, watch_.slow_accel, watch_.stop_distance);
     const double v = std::abs(cmd.linear.x);
     if (s.speed_cap <= 0.0) {

@@ -26,7 +26,7 @@ struct StaticWatchParams
   double look{0.30};  // 몸 앞면에서 띠 길이
   double front{0.04};  // 몸 앞면(중심에서)
   double end_margin{0.03};  // 경로 끝 너머로 front + 이만큼까지 본다
-  double cluster{0.10};  // 가장 가까운 점 둘레 덩어리 반지름
+  double cluster{0.10};  // 덩어리 반지름
   double same_place{0.10};  // 이어지는 scan의 가장 가까운 점이 이 안이면 같은 자리
   int min_points{5};
   int scans{2};  // 이어짐 k
@@ -67,12 +67,13 @@ struct BandHit
 {
   bool hit{false};
   int points{0};  // 띠 안의 지도에 없는 점
-  int cluster{0};  // 가장 가까운 점 둘레 덩어리의 점
-  double distance{0.0};  // 몸 앞면부터 띠를 따라 잰 거리
+  int cluster{0};  // 장애물 덩어리의 점(hit가 거짓이면 가장 가까운 점 둘레의 점)
+  double distance{0.0};  // 몸 앞면부터 띠를 따라 잰 거리(nearest까지)
   Point2 nearest{0.0, 0.0};
 };
 
-// 지도 틀 점 가운데 띠(line에서 half 안, line 시작부터 front + 남은 길이 안) 안의 지도에 없는 점
+// 지도 틀 점 가운데 띠(line에서 half 안, line 시작부터 front + 남은 길이 안) 안의 지도에 없는 점.
+// 띠를 따라 가까운 점부터 보아 둘레 cluster 안에 min_points가 모이는 첫 점이 장애물(nearest)이다
 BandHit findInBand(
   const std::vector<Point2> & map_points, const NearTable & table, const std::vector<Point2> & line,
   double front, double half, double cluster, int min_points);
@@ -86,13 +87,15 @@ Pose2 wallFixedPose(const Pose2 & pose, const WallMeasurement & m);
 // 몸 기준 점을 지도 틀로
 std::vector<Point2> toMap(const std::vector<Point2> & body, const Pose2 & pose);
 
-// 같은 자리 k번 이어짐으로 "있음", 덩어리 없는 scan k번으로 "없음"
+// 같은 자리 k번 이어짐으로 "있음", 덩어리 없는 scan k번으로 "없음".
+// "있음"인 동안 다른 자리의 hit는 k번 이어지기 전까지 last()보다 가까울 때만 last()를 바꾼다
 class ObstacleFilter
 {
 public:
   bool update(const BandHit & h, int k, double same);
   bool obstacle() const {return obstacle_;}
   const BandHit & last() const {return last_;}
+  void advance(double travel);  // 마지막 hit 뒤 odom 이동만큼 last().distance를 줄인다
   void clear();
 
 private:

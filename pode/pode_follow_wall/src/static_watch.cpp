@@ -191,17 +191,28 @@ BandHit findInBand(
   if (inside.empty()) {
     return out;
   }
-  const auto first = std::min_element(inside.begin(), inside.end(),
-      [](const auto & a, const auto & b) {return a.first < b.first;});
-  out.nearest = first->second;
-  out.distance = std::max(0.0, first->first - front);
-  for (const auto & [s, p] : inside) {
-    (void)s;
-    if (dist(p, out.nearest) <= cluster + 1e-12) {
-      ++out.cluster;
+  // 경로를 따라 가까운 점부터 보아, 둘레 cluster 안에 min_points가 모이는 첫 점이 장애물이다.
+  // 그런 점이 없으면 가장 가까운 점과 그 둘레 수를 알린다(hit 거짓)
+  std::sort(inside.begin(), inside.end(),
+    [](const auto & a, const auto & b) {return a.first < b.first;});
+  for (std::size_t i = 0; i < inside.size(); ++i) {
+    int n = 0;
+    for (const auto & [s, p] : inside) {
+      (void)s;
+      if (dist(p, inside[i].second) <= cluster + 1e-12) {
+        ++n;
+      }
+    }
+    if (i == 0 || n >= min_points) {
+      out.nearest = inside[i].second;
+      out.distance = std::max(0.0, inside[i].first - front);
+      out.cluster = n;
+    }
+    if (n >= min_points) {
+      out.hit = true;
+      break;
     }
   }
-  out.hit = out.cluster >= min_points;
   return out;
 }
 
@@ -244,7 +255,11 @@ bool ObstacleFilter::update(const BandHit & h, int k, double same)
     prev_ = h.nearest;
     have_prev_ = true;
     misses_ = 0;
-    last_ = h;
+    // 판정이 서 있는 동안 다른 자리는 k번 이어지기 전까지 더 가까운 쪽만 쓴다(먼 점 한 번에 제한이 풀리지 않게)
+    const bool elsewhere = obstacle_ && dist(last_.nearest, h.nearest) > same;
+    if (!elsewhere || hits_ >= k || h.distance < last_.distance) {
+      last_ = h;
+    }
     if (hits_ >= k) {
       obstacle_ = true;
     }
@@ -257,6 +272,11 @@ bool ObstacleFilter::update(const BandHit & h, int k, double same)
     }
   }
   return obstacle_;
+}
+
+void ObstacleFilter::advance(double travel)
+{
+  last_.distance = std::max(0.0, last_.distance - travel);
 }
 
 void ObstacleFilter::clear()
