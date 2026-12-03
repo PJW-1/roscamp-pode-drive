@@ -366,3 +366,11 @@ H4 끔은 앞 측정(`off_v7.json` · `off_d2.json`)과 seed마다 같다(v7 240
 ### 5.6 바꾼 것
 
 - `pc/fleet_core/fleet_core/common/params.py`, `pc/fleet_core/fleet_core/data/fleet_params.yaml`: `clean_band_from_plan` 기본값 true. 다른 값은 그대로다.
+- 시험(`0bcf5eec` 기준): `pc/fleet_core` 1961 passed, 1 failed, 7 xfailed. 실패한 `test_zone_plan_split.py::test_the_b_params_file_differs_from_the_default_only_in_the_switch`는 비교용 사본 `docs/plan_flip_2026-11-24/fleet_params_plan_split.yaml`이 "기본값 + `plan_split`"이어야 한다는 시험이라, 사본의 `clean_band_from_plan`도 true로 맞췄다(그 뒤 그 파일 39 passed). `sim/fake_robots/test` + `tools/test` 1417 passed, 47 skipped, 30 xfailed. ROS 시험(`fleet_manager`, `pode_fsm`)은 이번 변경이 닿지 않아 돌리지 않았다.
+
+### 5.7 병합 시점 (사용자 결정, 12-03 오전)
+
+- 5.4의 로봇 쪽 변경 때문에 병합 시점을 따로 물었다. 사용자 답: pode1에는 지금 main을 먼저 배포하고, 그 뒤에 이 브랜치를 main에 넣는다.
+- 로봇 쪽 `move_plan` 보고는 그다음 배포부터 실리고, 그 실물 판에서 Pi 4 CPU를 잰다.
+- main과는 충돌 없이 합쳐진다(12-03 `3fa33596`과 시험 병합).
+- 남은 것: 5.3의 d2 STUCK 증가 까닭, 5.1의 붙어 서기 자리 회전 접촉(main에도 있음).
