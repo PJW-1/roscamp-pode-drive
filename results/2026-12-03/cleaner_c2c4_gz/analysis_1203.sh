@@ -14,24 +14,40 @@ source "$HOME/ros2_ws/install/local_setup.bash"
 source "$B/install/local_setup.bash"
 set -u
 what=${1:-all}
+fail=0
+# 분석 하나: 실패하면 적어 두고, 끝에 표를 만들지 않는다
+step() {  # $1 = 이름, 나머지 = 명령
+  name=$1; shift
+  "$@" || { echo "FAILED: $name"; fail=1; }
+}
 have() { out=""; for r in "$@"; do [ -d "$R/$r/bag" ] && out="$out $R/$r"; done; echo "$out"; }
 if [ "$what" = a ] || [ "$what" = all ]; then
   runs=$(have c1_ref_person_cc c2_ref_person_cc c3_lap_cc c4_lap_cc)
+  rm -f "$HERE/ref_cc.jsonl" "$HERE/analysis_cc.jsonl"
   if [ -n "$runs" ]; then
-    python3 "$HERE/ref_cc_check.py" $runs > "$HERE/ref_cc.jsonl" 2> "$HERE/ref_cc.err"
-    python3 "$D/cleaner_fix_gz/analyze.py" $runs 2> "$HERE/analyze_cc.err" | grep '^{' > "$HERE/analysis_cc.jsonl"
+    step ref_cc bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/ref_cc_check.py" "$HERE/ref_cc.jsonl" "$HERE/ref_cc.err" $runs
+    step analyze_cc bash -c 'set -o pipefail; python3 "$0" "${@:3}" 2> "$2" | grep "^{" > "$1"' "$D/cleaner_fix_gz/analyze.py" "$HERE/analysis_cc.jsonl" "$HERE/analyze_cc.err" $runs
+  else
+    echo "no runs for group a"
   fi
 fi
 if [ "$what" = b ] || [ "$what" = all ]; then
   runs=$(have b1_on b2_on b3_on b4_on b5_on b6_on)
+  rm -f "$HERE/stub_split.jsonl" "$HERE/analysis_b.jsonl" "$HERE/cause_b.jsonl" "$HERE/zero_b.jsonl"
   if [ -n "$runs" ]; then
-    python3 "$HERE/stub_split.py" $runs > "$HERE/stub_split.jsonl" 2> "$HERE/stub_split.err"
-    python3 "$D/cleaner_fix_gz/analyze.py" $runs 2> "$HERE/analyze_b.err" | grep '^{' > "$HERE/analysis_b.jsonl"
-    python3 "$D/cleaner_fix_gz2/cause.py" $runs > "$HERE/cause_b.jsonl" 2> "$HERE/cause_b.err"
+    step stub_split bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/stub_split.py" "$HERE/stub_split.jsonl" "$HERE/stub_split.err" $runs
+    step analyze_b bash -c 'set -o pipefail; python3 "$0" "${@:3}" 2> "$2" | grep "^{" > "$1"' "$D/cleaner_fix_gz/analyze.py" "$HERE/analysis_b.jsonl" "$HERE/analyze_b.err" $runs
+    step cause_b bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$D/cleaner_fix_gz2/cause.py" "$HERE/cause_b.jsonl" "$HERE/cause_b.err" $runs
     # 충돌 검사를 끈 판의 명령 0 구간(헛멈춤 (다)의 견줄 값)
-    python3 "$HERE/ref_cc_check.py" $runs > "$HERE/zero_b.jsonl" 2> "$HERE/zero_b.err"
+    step zero_b bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/ref_cc_check.py" "$HERE/zero_b.jsonl" "$HERE/zero_b.err" $runs
+  else
+    echo "no runs for group b"
   fi
 fi
 cp "$R/rtf_runs.txt" "$HERE/rtf_runs.txt" 2>/dev/null
-python3 "$HERE/tables.py" > "$HERE/tables.md" 2> "$HERE/tables.err"
+if [ "$fail" = 1 ]; then
+  rm -f "$HERE/tables.md"
+  echo "analysis failed; tables.md not written"; exit 1
+fi
+python3 "$HERE/tables.py" > "$HERE/tables.md" 2> "$HERE/tables.err" || { echo "FAILED: tables"; exit 1; }
 wc -c "$HERE"/*.jsonl "$HERE"/*.err 2>/dev/null | tail -20

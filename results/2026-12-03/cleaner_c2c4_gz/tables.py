@@ -59,10 +59,9 @@ def group_a():
     for r in ref:
         for kind, key in (("충돌 기록", "collision_log"), ("BLOCKED", "blocked"), ("명령 0", "zero_cmd")):
             for e in r.get(key, []):
-                if e["cylinder"] != "no":
-                    continue
-                n += 1
-                print(f"| {r['run']} | {kind} | {e['t0']}~{e['t1']} s | {e['leg']} | ({e['x']}, {e['y']}, {e['yaw_deg']}°) | {e['wall_gap_mm']} mm |")
+                for f in e["false_parts"]:
+                    n += 1
+                    print(f"| {r['run']} | {kind} | {f['t0']}~{f['t1']} s | {f['leg']} | ({f['x']}, {f['y']}, {f['yaw_deg']}°) | {f['wall_gap_mm']} mm |")
     if not n:
         print("| — | 없음 | | | | |")
     print()
@@ -80,7 +79,10 @@ def group_b():
         print("| 판 | 표본 | 틈 | G0 경로가 준 틈 | E 참 자세 대 경로 | A AMCL | O odom | S FollowWall | R 제어 나머지 | Y yaw | (감쇠 전 shift) |")
         print("|---|---|---|---|---|---|---|---|---|---|---|")
         for r in sp:
-            if "n" not in r or not r["n"]:
+            if "n" not in r:
+                print(f"| {r['run']} | 분석 실패: {r.get('error')} | | | | | | | | | |")
+                continue
+            if not r["n"]:
                 print(f"| {r['run']} | 0 | | | | | | | | | |")
                 continue
             v = r[key]
@@ -93,7 +95,8 @@ def group_b():
         a = ana.get(r["run"], {})
         z = zero.get(r["run"], {})
         if not r.get("n"):
-            print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | — | — | — | — | — | — | — | {len(z.get('zero_cmd', []))} |")
+            why = "표본 0" if "n" in r else f"분석 실패: {r.get('error')}"
+            print(f"| {r['run']} | {pct(a.get('edge_follow_in_2_4cm'))} | {why} | — | — | — | — | — | — | {len(z.get('zero_cmd', []))} |")
             continue
         tf = r.get("tf_map_odom_vs_built_max") or {}
         m = r["at_min"]
