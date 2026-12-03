@@ -275,10 +275,10 @@ TEST(ProgressWatch, DefaultsMatchTheDesign)
   EXPECT_FALSE(p.enabled);
   EXPECT_TRUE(p.detect);
   EXPECT_TRUE(p.progress);
-  EXPECT_DOUBLE_EQ(p.window_s, 3.0);
+  EXPECT_DOUBLE_EQ(p.window, 3.0);
   EXPECT_DOUBLE_EQ(p.ratio, 0.3);
   EXPECT_DOUBLE_EQ(p.travel_min, 0.06);
-  EXPECT_DOUBLE_EQ(p.hold_s, 1.0);
+  EXPECT_DOUBLE_EQ(p.hold, 1.0);
   EXPECT_DOUBLE_EQ(p.front, 0.04);
   EXPECT_DOUBLE_EQ(p.end_margin, 0.03);
 }

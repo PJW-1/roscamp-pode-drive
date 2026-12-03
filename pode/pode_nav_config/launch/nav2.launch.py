@@ -39,6 +39,7 @@ from pode_nav_params import (  # noqa: E402
     with_follow_wall,
     with_mppi_timed,
     with_peers,
+    with_static_watch,
 )
 
 # ---- 경로와 노드 그룹 상수 ----
@@ -110,7 +111,8 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
+                 static_watch="false"):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -120,6 +122,7 @@ class WithOverlays(Substitution):
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
+        self._static_watch = normalize_to_list_of_substitutions(static_watch)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -135,6 +138,8 @@ class WithOverlays(Substitution):
         if perform_substitutions(context, self._follow_wall) == "true":
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
+            mode = perform_substitutions(context, self._static_watch).strip().lower()
+            with_static_watch(data, mode)
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
@@ -159,7 +164,8 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, mppi_on,
+                                                           arg("static_watch")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -316,6 +322,10 @@ def generate_launch_description():
                               description="true면(청소 로봇) controller_server에 다섯째 controller"
                                           " FollowWall(pode_follow_wall)을 더한다. 품은 RPP의"
                                           " 속도와 충돌 검사는 FollowPath 값을 쓴다"),
+        DeclareLaunchArgument("static_watch", default_value="false",
+                              description="follow_wall:=true일 때만 쓴다. true면 FollowWall"
+                                          " static_watch(앞 띠 감지 · 감속 · 끼임 판정, TT-75),"
+                                          " progress면 끼임 판정만(시뮬 시험용). false면 끔"),
         DeclareLaunchArgument("mppi_timed", default_value="false",
                               description="true면(실물 MPPI 측정) FollowPathMPPI를 L1 값과"
                                           " TimingShim(pode_timing_shim)으로 더하고, Nav2 goal의"

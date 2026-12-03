@@ -812,6 +812,29 @@ def test_adding_follow_wall_twice_lists_it_once():
     assert again["controller_plugins"].count("FollowWall") == 1
 
 
+# ---- 청소 로봇 정적 장애물 감지(TT-75): 기본 끔, static_watch:=true · progress ----
+def test_the_static_watch_is_off_in_the_follow_wall_file():
+    wall = _cleaner()["controller_server"]["ros__parameters"]["FollowWall"]
+    assert wall["static_watch"] == {"enabled": False}
+    unchanged = owners.with_static_watch(_cleaner(), "false")
+    assert unchanged == _cleaner()
+
+
+@pytest.mark.parametrize("mode, detect", [("true", True), ("progress", False)])
+def test_switching_the_static_watch_on(mode, detect):
+    data = owners.with_static_watch(_cleaner(), mode)
+    after = data["controller_server"]["ros__parameters"]
+    assert after["FollowWall"]["static_watch"] == {"enabled": True, "detect": detect}
+    before = _cleaner()["controller_server"]["ros__parameters"]
+    others = {k: v for k, v in before.items() if k != "FollowWall"}
+    assert {k: v for k, v in after.items() if k != "FollowWall"} == others
+
+
+def test_a_misspelt_static_watch_is_refused():
+    with pytest.raises(ValueError, match="static_watch"):
+        owners.with_static_watch(_cleaner(), "yes")
+
+
 # ---- 실물 MPPI 측정(MPPI=1): FollowPathMPPI를 L1 + TimingShim으로 ----
 SIM_L1 = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_levels_20hz.yaml")
                         .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][

@@ -1,4 +1,5 @@
-"""static_watch_topic: 비면(기본) 구독하지 않고, 주면 입력 노드가 FollowWall static_watch를 받는다(TT-75)."""
+"""static_watch_topic(TT-75): 비면(기본) 구독하지 않고,
+주면 입력 노드가 FollowWall static_watch를 받는다."""
 import time
 
 import pytest

@@ -39,6 +39,11 @@ controller_server:
       shift_full_length: 0.30
       shift_taper_length: 0.20
       scan_timeout: 0.3
+      # 정적 장애물 감지 · 감속 · 끼임 판정(TT-75). 기본 끔. 켜기: nav2.launch.py static_watch:=true
+      # (시뮬 cleaner_static_watch:=true, 실물 STATIC_WATCH=1). 다른 값은 코드 기본값
+      # (static_watch.hpp, 설계 docs/design_cleaner_static_obstacle_2026-12-03.md 2.2 · 3.3절)
+      static_watch:
+        enabled: false
       # 품은 RPP: FollowPath와 같은 값(through_controller_id를 비우므로 접근 감속은 FollowPath 값)
       rpp:
         desired_linear_vel: 0.12

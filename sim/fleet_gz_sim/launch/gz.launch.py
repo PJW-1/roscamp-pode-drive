@@ -54,6 +54,11 @@ ARGS = {
                                      " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
                                      " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
                                      "(main과 같음, 실물 확인 전)"),
+    "cleaner_static_watch": ("false", "cleaner_follow_wall:=true일 때만. true면 청소 로봇의"
+                                      " FollowWall static_watch(앞 띠 감지 · 감속 ·"
+                                      " 끼임 판정)와 pode_fsm 구독을"
+                                      " 켠다(TT-75). progress면 끼임 판정만(감지 끔, 시험용)."
+                                      " 기본 false(main과 같음)"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
@@ -118,6 +123,16 @@ ARMS = "arm_left arm_right arm_ship"
 def pass_value(name: str, text: str, cleaners: str) -> str:
     """나란히 지나기에 쓰는 인자 값. 비었으면 청소 로봇이 있는지에 따라 PASS_DEFAULTS에서 고른다."""
     return text.strip() or PASS_DEFAULTS[name][0 if cleaners.strip() else 1]
+
+
+def static_watch_of(text: str, walls: bool) -> str:
+    """cleaner_static_watch: false, true, progress. 청소 로봇 FollowWall이 켜져 있어야 받는다."""
+    value = text.strip().lower()
+    if value not in ("false", "true", "progress"):
+        raise ValueError(f"cleaner_static_watch must be false, true or progress, got {text!r}")
+    if value != "false" and not walls:
+        raise ValueError("cleaner_static_watch needs cleaners and cleaner_follow_wall:=true")
+    return value
 
 
 def flag(text: str, name: str) -> bool:
@@ -378,6 +393,7 @@ def _start(context):
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
+    watch = static_watch_of(value("cleaner_static_watch"), bool(walls))
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -422,7 +438,8 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls)
+                                      follow_wall=robot in walls,
+                                      static_watch=watch if robot in walls else "false")
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",

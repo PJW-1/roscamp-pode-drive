@@ -41,7 +41,9 @@ class ObstacleWatch:
         points = self._ahead(g, pose) if moving_goal else self._blocked_points
         if obstacle(points):
             self._clear_since = None
-            if stood and moving_goal and not self._blocked and self._can_recover(pose):
+            # 감지기(FollowWall static_watch)가 본 물체 앞에서는 후진하지 않고 바로 막힘으로 둔다
+            if (stood and moving_goal and not self._blocked and not self._static_seen(now)
+                    and self._can_recover(pose)):
                 return self._start_attempt(g, now, pose)
             if stood:
                 self._recovery = None

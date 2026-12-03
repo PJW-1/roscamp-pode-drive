@@ -103,6 +103,8 @@ class PodeFsmNode(Node):
         declare("control_rate_hz", 20.0)
         declare("pose_timeout_s", 1.0)
         declare("obstacle_look_m", 0.30)
+        # FollowWall static_watch 토픽(TT-75). 비면(기본) 받지 않는다
+        declare("static_watch_topic", "")
         declare("map_topic", "map")
         declare("keepout_mask_topic", "keepout_filter_mask")
         declare("order_markers_topic", "order_markers")
@@ -221,8 +223,9 @@ class PodeFsmNode(Node):
         self.create_timer(MARKER_PERIOD_S, self._publish_markers, callback_group=group,
                           clock=steady)
         # 보조 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
+        watch = get("static_watch_topic").value
         self._inputs = FrequentInputs(self, self._tf, get("odom_topic").value, self._on_odom,
-                                      plan_input)
+                                      plan_input, (watch, self._on_static_watch) if watch else None)
         if self._actions is not None:
             self._actions.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
@@ -335,6 +338,17 @@ class PodeFsmNode(Node):
     def _on_odom(self, msg: Odometry) -> None:
         t = msg.twist.twist
         self._speed = (math.hypot(t.linear.x, t.linear.y), t.angular.z)
+
+    def _on_static_watch(self, msg) -> None:
+        with self._lock:
+            if not self._alive:
+                return
+            cmds = self._fsm.see_static_watch(time.monotonic(), msg.obstacle,
+                                              (msg.point.x, msg.point.y), msg.suspect,
+                                              msg.no_progress)
+            if msg.no_progress and cmds:
+                self.get_logger().warn("FollowWall reports no progress: odom moves, scan does not")
+            self._run(cmds)
 
     # ---- 따라가는 길: 줄이기는 잠금 밖, 구간 확인과 보낼지 판단은 잠금 안 ----
     def _on_plan(self, msg: Path) -> None:
@@ -629,7 +643,12 @@ class PodeFsmNode(Node):
                              local_yield=step, boot_id=admin.boot_id, lock=admin.lock,
                              mode=admin.mode, forced=list(admin.forced),
                              last_request_id=admin.last_request_id)
-        seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
+            # 감지기(FollowWall static_watch)의 점을 먼저 쓴다
+            watched = (self._fsm.static_point(time.monotonic())
+                       if state == RobotState.STATE_BLOCKED else None)
+        seen = watched
+        if seen is None and state == RobotState.STATE_BLOCKED:
+            seen = self._obstacle_ahead(pose)
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
             msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
@@ -681,9 +700,11 @@ class SideNode:
 
 # ---- 자주 오는 입력(TF, odom)을 받는 보조 노드 ----
 class FrequentInputs:
-    """가장 자주 오는 /tf, odom을 보조 노드가 받는다. plan이 있으면 따라가는 길(약 1 Hz)도."""
+    """가장 자주 오는 /tf, odom을 보조 노드가 받는다. plan이 있으면 따라가는 길(약 1 Hz)도,
+    watch가 있으면 FollowWall static_watch(바뀔 때와 참인 동안 2 Hz)도."""
 
-    def __init__(self, owner: Node, buffer: Buffer, odom_topic: str, on_odom, plan=None):
+    def __init__(self, owner: Node, buffer: Buffer, odom_topic: str, on_odom, plan=None,
+                 watch=None):
         # 주 노드가 쓰던 이름(이름공간, 다시 잇기 포함) 그대로 받는다
         tf_name = owner.resolve_topic_name("/tf")
         static_name = owner.resolve_topic_name("/tf_static")
@@ -699,6 +720,14 @@ class FrequentInputs:
             self.node.create_subscription(
                 Path, owner.resolve_topic_name(topic), on_plan,
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+                event_callbacks=SubscriptionEventCallbacks(use_default_callbacks=False))
+        if watch is not None:
+            # 청소 로봇(FollowWall)만 쓴다: 메시지 패키지는 켤 때만 가져온다
+            from pode_follow_wall.msg import StaticWatch
+            topic, on_watch = watch
+            self.node.create_subscription(
+                StaticWatch, owner.resolve_topic_name(topic), on_watch,
+                QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE),
                 event_callbacks=SubscriptionEventCallbacks(use_default_callbacks=False))
         self._side.start()
 

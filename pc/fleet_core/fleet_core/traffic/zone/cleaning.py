@@ -37,6 +37,7 @@ BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것
 TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어 서는 것의 목표 이름
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
 YIELD_TRIES = 40  # 비킬 점 후보 가운데 A* 경로를 찾아 볼 개수(가까운 순)
+NO_PROGRESS = "NO_PROGRESS"  # 로봇(FollowWall static_watch)이 끼임으로 끝낸 다리의 이유(TT-75)
 # ---- 겹침 검사 대상(clean_hold_check, clean_base_check): 전부, 가까운 앞쪽만, 끔 ----
 ALL, AHEAD, OFF = "all", "ahead", "off"
 
@@ -123,6 +124,9 @@ class CleanJob:
     edge_skipped: list = field(default_factory=list)
     edge_lap: int = 0
     edge_trail: tuple | None = None
+    # 정적 장애물(clean_static_obstacle): 이번 바퀴에 본 장애물 점, 끼임으로 서서 운영자를 기다림
+    obstacles: list = field(default_factory=list)
+    no_progress: bool = False
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -283,6 +287,9 @@ class Cleaning:
     def _clean_step(self, m) -> None:
         job, now = self._cleaners[m.name], self._clock()
         self._clean_reap(m, job)
+        if job.no_progress:
+            # 끼임: 위치 추정을 믿을 수 없다. 운영자가 옮기고 다시 넣을 때까지(reinstate) 서 있는다
+            return
         if job.goal_id is not None:
             if job.arrival_by is not None:
                 self._clean_arrival(m, job, now)
@@ -365,6 +372,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
+        job.obstacles = []
         self._edge_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
         m.phase = CLEANING
@@ -415,10 +423,18 @@ class Cleaning:
                     return None
                 if now < job.retry_at:
                     return None
-                job.queue, job.waiting = sorted(job.waiting), []
+                # 미룬 줄을 다시 볼 때는 기억한 장애물 점을 지운다: 실제로 가서 다시 본다
+                job.queue, job.waiting, job.obstacles = sorted(job.waiting), [], []
             k = job.queue[0]
             if job.wait_line == k and now < job.wait_check_at:
                 return None
+            near = self._obstacle_near(job, job.segs[k])
+            if near is not None:
+                job.queue.pop(0)
+                job.wait_line = job.wait_since = None
+                self._clean_obstacle_defer(m, job, LINE, k, f"near obstacle at ({near[0]:.2f}, "
+                                           f"{near[1]:.2f})")
+                continue
             leg = self._line_leg(m, job, k)
             if leg is None:
                 why = "the joined path is not clear after rounding"
@@ -468,6 +484,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
+        job.obstacles = []
         self._edge_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
                     f"({len(job.segs) - count} gaps), first {first}", m.name)
@@ -493,12 +510,19 @@ class Cleaning:
                     return None
                 if now < job.retry_at:
                     return None
-                job.edge_queue, job.edge_waiting = sorted(job.edge_waiting), []
+                job.edge_queue, job.edge_waiting, job.obstacles = sorted(job.edge_waiting), [], []
             k = job.edge_queue[0]
             key = (EDGE, k)
             if job.wait_line == key and now < job.wait_check_at:
                 return None
-            leg = self._edge_leg(m, k)
+            near = self._obstacle_near(job, self._clean_plan.edges[k])
+            if near is not None:
+                job.edge_queue.pop(0)
+                job.wait_line = job.wait_since = None
+                self._clean_obstacle_defer(m, job, EDGE, k, f"near obstacle at ({near[0]:.2f}, "
+                                           f"{near[1]:.2f})")
+                continue
+            leg = self._edge_leg(m, k, job)
             if leg is None:
                 why = "the joined edge path does not pass the sweep"
             elif self._clean_off_floor(leg):
@@ -513,12 +537,12 @@ class Cleaning:
                 return leg
             self._edge_defer(m, job, k, why)
 
-    def _edge_leg(self, m, k: int):
+    def _edge_leg(self, m, k: int, job=None):
         """지금 자리에서 다리 k의 재연결 점까지 청소 격자 위로, 이어서 가장자리 다리."""
         plan = self._clean_plan
         pts = plan.edges[k]
         try:
-            sent, checked = plan.way((m.x, m.y), pts[0])
+            sent, checked = plan.way((m.x, m.y), pts[0], self._away(m, job))
         except ValueError:
             return None
         if not plan.clear(checked) or not plan.edge_clear([*checked, *pts[1:]]):
@@ -585,7 +609,13 @@ class Cleaning:
             if (tuck.clear(plan.solids, plan.grid.box, [here, a], plan.params.robot_radius_m)
                     and (math.dist(a, b) <= 1e-6 or plan.clear([a, b]))):
                 return self._leg(LINE, f"clean_line_{k}", [here, a, b], None, k)
-        sent, checked = plan.way((m.x, m.y), a)
+        away = self._away(m, job)
+        try:
+            sent, checked = plan.way((m.x, m.y), a, away)
+        except ValueError:
+            if not away:
+                raise
+            return None
         if not plan.clear([*checked, b]):
             return None
         return self._leg(LINE, f"clean_line_{k}", [*sent, b], None, k)
@@ -1355,6 +1385,63 @@ class Cleaning:
         self.grants.stop_waiting(m.name)
         return f"cannot take {floor} or {list(leg.nodes)}"
 
+    # ---- 정적 장애물(clean_static_obstacle, TT-75): 기억한 점, 둘러 가기, 미루며 알리기 ----
+    def _obstacle_near(self, job, pts):
+        """다리(꺾은선)가 기억한 장애물 점에서 clean_obstacle_reach_m 안을 지나면 그 점."""
+        if not self.params.clean_static_obstacle:
+            return None
+        reach = self.params.clean_obstacle_reach_m
+        for q in job.obstacles:
+            if _path_gap(q, list(pts)) <= reach:
+                return q
+        return None
+
+    def _away(self, m, job) -> tuple:
+        """길 찾기가 비켜 갈 (점, 거리).
+        지금 자리가 둘레 안이면 그 점은 지금 거리보다 두 칸 덜 비킨다."""
+        if job is None or not self.params.clean_static_obstacle or not job.obstacles:
+            return ()
+        reach, res = self.params.clean_obstacle_reach_m, self._clean_plan.grid.res
+        out = []
+        for q in job.obstacles:
+            gap = min(reach, math.dist((m.x, m.y), q) - 2 * res)
+            if gap > res:
+                out.append((q, gap))
+        return tuple(out)
+
+    def _clean_obstacle_defer(self, m, job, kind: str, k: int, why: str) -> None:
+        if kind == EDGE:
+            self._edge_defer(m, job, k, why)
+            count, what = job.edge_deferrals[k], f"edge {k}"
+        else:
+            self._clean_defer(m, job, k, why)
+            count, what = job.deferrals[k], f"line {k}"
+        state = (f"deferred ({count})" if count <= self.params.clean_defer_limit
+                 else f"skipped after {count - 1} deferrals")
+        self._event("WARN", "CLEAN_OBSTACLE", f"{what}: {why}, {state}", m.name)
+
+    def _obstacle_wait(self, m, job, leg) -> bool:
+        """켬이고 줄 · 가장자리 다리가 운반 로봇 탓이 아닌 것에 막혔다: 우회 없이 오래 기다린다."""
+        if not self.params.clean_static_obstacle or leg.kind not in (LINE, EDGE):
+            return False
+        point = self._blocked_point(m, job, leg)
+        return not any(other is not m and other.name not in self._cleaners and other.placed
+                       and math.dist(point, (other.x, other.y)) <= self.params.near_m
+                       for other in self._robots.values())
+
+    def _blocked_point(self, m, job, leg) -> tuple:
+        """보고한 장애물 점. 없으면 다리를 따라 clean_block_look_m 앞."""
+        seen = m.report.obstacle
+        if seen:
+            return (float(seen[0]), float(seen[1]))
+        look = self.params.clean_block_look_m
+        if leg.kind == LINE:
+            a, u, span = self._axis(job.segs[leg.line])
+            s = min(max(self._along(a, u, (m.x, m.y)), 0.0), span) + look
+            return (a[0] + u[0] * s, a[1] + u[1] * s)
+        pts = _ahead((m.x, m.y), [_Way(tuple(leg.points))], look)
+        return tuple(pts[-1]) if pts else (m.x, m.y)
+
     # ---- 미루기와 포기 ----
     def _clean_defer(self, m, job, k: int, why: str) -> None:
         count = job.deferrals.get(k, 0) + 1
@@ -1439,6 +1526,14 @@ class Cleaning:
             self._clean_leg_done(m, job, leg)
         elif reason == HEARTBEAT_LOST:
             m.retry_at = self._clock() + self.params.move_retry_wait_s
+        elif reason == NO_PROGRESS and self.params.clean_static_obstacle:
+            # 끼임: 세지 않고, 물러나거나 다음 다리를 보내지 않는다
+            job.leg = None
+            job.no_progress = True
+            what = f"{leg.kind} {leg.line}" if leg.kind in (LINE, DETOUR, EDGE) else leg.kind
+            self._event("ERROR", "CLEAN_NO_PROGRESS",
+                        f"{what}: at ({m.x:.2f}, {m.y:.2f}) the wheels turned but the scan "
+                        "stayed the same, stands still until the operator moves it", m.name)
         elif leg.kind == EDGE:
             job.leg = None
             self._edge_defer(m, job, leg.line, reason or "failed")
@@ -1576,6 +1671,23 @@ class Cleaning:
             job.blocked_since, job.blocked_at = now, s
             return
         if now - job.blocked_since < self.params.clean_blocked_s:
+            return
+        if self._obstacle_wait(m, job, leg):
+            # 지도에 없는 물체(상자, 선 사람): 비킬 시간을 기다린 뒤 우회 없이 미루고 알린다
+            wait = self.params.clean_obstacle_wait_s
+            if now - job.blocked_since < wait:
+                return
+            seen = m.report.obstacle
+            self._clean_cancel(m, job)
+            job.leg = None
+            if seen:
+                point = (float(seen[0]), float(seen[1]))
+                job.obstacles.append(point)
+                why = f"obstacle at ({point[0]:.2f}, {point[1]:.2f}) for {wait:.0f} s"
+            else:
+                # 로봇이 점을 알리지 않았다: 어림한 점은 기억하지 않는다(엉뚱한 줄을 미루지 않게)
+                why = f"obstacle ahead, no point reported, for {wait:.0f} s"
+            self._clean_obstacle_defer(m, job, leg.kind, leg.line, why)
             return
         self._clean_cancel(m, job)
         why = f"blocked for {self.params.clean_blocked_s:.0f} s"

@@ -164,6 +164,10 @@ class OrderFsm(PodeFsm):
     def nav_lost(self, seq, now, pose, obstacle) -> list:
         return self._own(super().nav_lost(seq, now, pose, obstacle), now, pose)
 
+    def see_static_watch(self, now, obstacle, point, suspect, no_progress) -> list:
+        return self._own(super().see_static_watch(now, obstacle, point, suspect, no_progress),
+                         now, self._pose)
+
     def nav_cancel_accepted(self, seq, now) -> list:
         return self._own(super().nav_cancel_accepted(seq, now), now, self._pose)
 

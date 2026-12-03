@@ -12,6 +12,8 @@
 #include "nav_msgs/msg/path.hpp"
 #include "pluginlib/class_loader.hpp"
 #include "pode_follow_wall/msg/follow_wall_state.hpp"
+#include "pode_follow_wall/msg/static_watch.hpp"
+#include "pode_follow_wall/static_watch.hpp"
 #include "pode_follow_wall/wall_geometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_publisher.hpp"
@@ -48,6 +50,9 @@ protected:
   double updateCorrection(
     const geometry_msgs::msg::PoseStamped & pose, msg::FollowWallState & state,
     double & normal_x, double & normal_y, std::size_t & start, std::size_t & nearest);
+  // static_watch(TT-75): 감지 · 감속 · 끼임 판정, 명령을 줄이거나 세운다
+  void watchStep(geometry_msgs::msg::Twist & cmd, const geometry_msgs::msg::Twist & velocity);
+  void publishWatch(bool force);
 
   rclcpp_lifecycle::LifecycleNode::WeakPtr node_;
   std::shared_ptr<tf2_ros::Buffer> tf_;
@@ -85,6 +90,31 @@ protected:
   int filter_side_{0};
   double filtered_error_{0.0};
   bool shifted_{false};
+
+  // static_watch: 이번 주기에 updateCorrection이 남긴 자세 · 점 · 벽 판정
+  struct Cycle
+  {
+    bool pose_ok{false};
+    Pose2 pose{0.0, 0.0, 0.0};
+    std::size_t nearest{0};
+    std::vector<Point2> points;
+    WallMeasurement wall;
+    sensor_msgs::msg::LaserScan::ConstSharedPtr scan;
+  };
+  StaticWatchParams watch_;
+  Cycle cycle_;
+  std::shared_ptr<const NearTable> near_;  // data_mutex_로 바꾼다
+  ObstacleFilter obstacle_;
+  ProgressWatch progress_;
+  const sensor_msgs::msg::LaserScan * last_scan_{nullptr};
+  double last_cycle_t_{-1.0};
+  double travel_since_hit_{0.0};
+  Point2 plan_end_{0.0, 0.0};
+  msg::StaticWatch watch_state_;
+  bool published_{false};
+  bool pub_obstacle_{false}, pub_suspect_{false}, pub_no_progress_{false};
+  double last_publish_t_{0.0};
+  rclcpp_lifecycle::LifecyclePublisher<msg::StaticWatch>::SharedPtr watch_pub_;
 };
 
 }  // namespace pode_follow_wall

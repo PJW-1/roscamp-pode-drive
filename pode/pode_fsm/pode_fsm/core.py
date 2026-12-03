@@ -31,6 +31,7 @@ from pode_fsm.results import (
     MOVING,
     NAV_ABORTED,
     NAV_UNAVAILABLE,
+    NO_PROGRESS,
     PATH_NOT_CONNECTED,
     RECOVERING,
     TIMEOUT,
@@ -103,6 +104,12 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._bseq = 0
         self._backup_running = False
         self._backup_unanswered: dict[int, float] = {}
+        # FollowWall static_watch(TT-75): 받은 시각, 장애물 있음과 점, 마지막 끼임 의심 시각
+        self._static_at = -math.inf
+        self._static_obstacle = False
+        self._static_point: Point | None = None
+        self._suspect_at = -math.inf
+        self._suspect_on = False
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -155,6 +162,33 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
 
     def heartbeat(self, now: float) -> None:
         self._alive = max(self._alive, now)
+
+    # ---- FollowWall static_watch: 장애물 있음이면 자가 복구 없이 막힘, 진행 없음이면 끝낸다 ----
+    def see_static_watch(self, now: float, obstacle: bool, point, suspect: bool,
+                         no_progress: bool) -> list:
+        self._static_at = now
+        self._static_obstacle = bool(obstacle)
+        self._static_point = (float(point[0]), float(point[1])) if obstacle and point else None
+        # 마지막으로 참이었던 때: 참인 동안, 그리고 거짓을 처음 받은 때(그때까지 참이었다)
+        flagged = bool(suspect or no_progress)
+        if flagged or self._suspect_on:
+            self._suspect_at = now
+        self._suspect_on = flagged
+        if no_progress and isinstance(self._active, Move):
+            return self._end_active(NO_PROGRESS, stop=True)
+        return []
+
+    def _static_seen(self, now: float) -> bool:
+        return self._static_obstacle and now - self._static_at <= self.p.static_watch_timeout_s
+
+    def static_point(self, now: float) -> Point | None:
+        return self._static_point if self._static_seen(now) else None
+
+    def _with_static(self, obstacle: Obstacle, now: float) -> Obstacle:
+        """감지기가 "있음"이면 costmap과 상관없이 앞에 물체가 있다."""
+        if not self._static_seen(now):
+            return obstacle
+        return lambda points: True
 
     # ---- 경로 이동 요청: 경로 연결 검사 후 Move 시작 ----
     def move(self, goal_id: Hashable, now: float, target_id: str, target: Pose,
@@ -229,6 +263,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     def nav_result(self, seq: int, outcome: str, now: float, pose: Sequence[float] | None,
                    obstacle: Obstacle, error_code: int = 0) -> list:
         self._nav_live.pop(seq, None)
+        obstacle = self._with_static(obstacle, now)
         g = self._active
         if isinstance(g, Retreat):
             if g.route is None or g.seq == 0 or seq != g.seq:
@@ -249,6 +284,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         if outcome == "unavailable":
             return self._end_active(NAV_UNAVAILABLE, stop=True)
         if outcome == "succeeded":
+            if now - self._suspect_at <= self.p.suspect_grace_s:
+                # 끼임 의심 중 추정 자세가 목표에 닿은 성공은 믿지 않는다
+                return self._end_active(NO_PROGRESS, stop=True)
             if pose is not None and math.dist(pose[:2], g.target[:2]) <= self.p.arrival_tolerance_m:
                 self._active = None
                 self._rest = IDLE
@@ -258,7 +296,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             if g.far_successes > self.p.far_success_limit:
                 return self._end_active(NAV_ABORTED, stop=True)
             return self._send_rest(g, now, pose)
-        if outcome == "aborted" and not self._blocked and self._can_recover(pose):
+        if (outcome == "aborted" and not self._blocked and not self._static_seen(now)
+                and self._can_recover(pose)):
             return self._start_attempt(g, now, pose)
         self._recovery = None
         if pose is not None and obstacle(self._ahead(g, pose)):
@@ -294,6 +333,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         # ---- 위치 갱신과 하트비트 끊김, 위치 상실 처리 ----
         self._localized = pose is not None
         self._lost_contact = False
+        obstacle = self._with_static(obstacle, now)
         if pose is not None:
             self._pose = pose
         cmds: list = []

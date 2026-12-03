@@ -97,6 +97,23 @@ def with_follow_wall(data: dict, overlay: dict) -> dict:
     return data
 
 
+# ---- 청소 로봇: FollowWall static_watch(TT-75) ----
+# true는 감지 · 끼임 판정, progress는 끼임 판정만(시뮬 시험)
+STATIC_WATCH_MODES = ("false", "true", "progress")
+
+
+def with_static_watch(data: dict, mode: str) -> dict:
+    """FollowWall(with_follow_wall 뒤)의 static_watch를 켠다. false면 그대로 둔다."""
+    if mode not in STATIC_WATCH_MODES:
+        raise ValueError(f"static_watch must be one of {STATIC_WATCH_MODES}, got {mode!r}")
+    if mode == "false":
+        return data
+    wall = data["controller_server"]["ros__parameters"][FOLLOW_WALL]
+    wall["static_watch"] = {**(wall.get("static_watch") or {}), "enabled": True,
+                            "detect": mode == "true"}
+    return data
+
+
 # ---- 실물 MPPI 측정(MPPI=1): FollowPathMPPI를 L1 값과 시간 재기 shim으로 ----
 MPPI = "FollowPathMPPI"
 MPPI_PLUGIN = "nav2_mppi_controller::MPPIController"

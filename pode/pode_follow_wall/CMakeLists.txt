@@ -27,12 +27,13 @@ find_package(tf2_geometry_msgs REQUIRED)
 # 진단 메시지
 rosidl_generate_interfaces(${PROJECT_NAME}
   msg/FollowWallState.msg
+  msg/StaticWatch.msg
   DEPENDENCIES std_msgs geometry_msgs
 )
 rosidl_get_typesupport_target(cpp_typesupport_target ${PROJECT_NAME} rosidl_typesupport_cpp)
 
 # 계산부(노드 없이 시험)
-add_library(pode_follow_wall_geometry SHARED src/wall_geometry.cpp)
+add_library(pode_follow_wall_geometry SHARED src/wall_geometry.cpp src/static_watch.cpp)
 target_include_directories(pode_follow_wall_geometry PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)

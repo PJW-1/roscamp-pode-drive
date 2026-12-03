@@ -18,7 +18,8 @@ _FLOAT_PARAMS = (
     "horizon_decel_mps2", "horizon_min_mps", "horizon_cap_mps", "horizon_latency_s",
     "blocked_after_s", "nav_progress_m", "nav_turn_progress_rad", "nav_turn_window_s",
     "nav_turn_one_way_step_rad",
-    "local_wait_s", "local_backup_m", "local_peer_near_m", "peers_timeout_s")
+    "local_wait_s", "local_backup_m", "local_peer_near_m", "peers_timeout_s",
+    "suspect_grace_s", "static_watch_timeout_s")
 _INT_PARAMS = ("recovery_attempts",)
 _ORDER_PARAMS = ("join_m", "pass_m")
 

@@ -37,13 +37,14 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed")
+             "follow_wall", "mppi_timed", "static_watch")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
+STATIC_WATCH_TOPIC = "FollowWall/static_watch"  # FollowWall static_watch(TT-75) 토픽
 
 
 def _fsm(context):
@@ -72,6 +73,10 @@ def _fsm(context):
     if wall:  # pode_fsm.launch.py에 인자가 없어 이 무리에서만 바꾼다
         out.append(LogInfo(msg=f"real_pode: cleaner, pode_fsm controller_id {FOLLOW_WALL}"))
         scoped.append(SetParameter("controller_id", FOLLOW_WALL))
+        if value("static_watch").strip().lower() == "true":
+            out.append(LogInfo(msg=f"real_pode: static_watch on,"
+                                   f" pode_fsm reads {STATIC_WATCH_TOPIC}"))
+            scoped.append(SetParameter("static_watch_topic", STATIC_WATCH_TOPIC))
     out.append(GroupAction([*scoped, include]) if scoped else include)
     return out
 
@@ -124,6 +129,10 @@ def generate_launch_description():
                               description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
                                           " TimingShim)로(nav2_mppi_controller와"
                                           " pode_timing_shim이 깔려 있어야)"),
+        DeclareLaunchArgument("static_watch", default_value="false",
+                              description="follow_wall:=true일 때 true면 FollowWall"
+                                          " static_watch(앞 띠 감지 · 감속 · 끼임 판정,"
+                                          " TT-75)와 pode_fsm 구독. 기본 false"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([

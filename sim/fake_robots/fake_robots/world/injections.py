@@ -70,6 +70,15 @@ class Stuck:
 
 
 @dataclass(frozen=True)
+class Slip:
+    """바퀴가 헛돈다(TT-75).
+    t0 뒤 처음 달리는 FollowPath 이동을 그 자리에서 NO_PROGRESS로 끝낸다(한 번)."""
+    robot: str
+    t0: float
+    t1: float = FOREVER
+
+
+@dataclass(frozen=True)
 class NoisyPose:
     """보고 위치에 sigma_m 잡음을 더하고, jump_m만큼 한쪽(+x)으로 민다. 실제 자리는 그대로다."""
     robot: str
@@ -106,6 +115,15 @@ class Schedule:
 
     def stuck(self, robot: str, t: float) -> bool:
         return any(s.robot == robot and _during(s, t) for s in self.of(Stuck))
+
+    def slip(self, robot: str, t: float) -> bool:
+        """지금 헛돌 차례인 Slip이 있으면 그것을 쓴 것으로 적고 True."""
+        for k, s in enumerate(self.items):
+            if (isinstance(s, Slip) and s.robot == robot and _during(s, t)
+                    and k not in self._fired):
+                self._fired.add(k)
+                return True
+        return False
 
     def slow_factor(self, station: str, t: float) -> float:
         return math.prod(s.factor for s in self.of(SlowStation)

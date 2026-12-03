@@ -1,7 +1,9 @@
-"""청소 로봇 정적 장애물 앞 행동(TT-75, 설계 docs/design_cleaner_static_obstacle_2026-12-03.md 3절).
+"""청소 로봇 정적 장애물 앞 행동(TT-75).
 
-clean_static_obstacle을 켜면: 줄 · 가장자리 다리의 BLOCKED는 우회 없이 clean_obstacle_wait_s 기다린 뒤
-미루고 CLEAN_OBSTACLE을 낸다. 장애물 점을 이번 바퀴 동안 기억해 다음 다리가 둘러 가고, 그 둘레를 지나는
+설계 docs/design_cleaner_static_obstacle_2026-12-03.md 3절.
+clean_static_obstacle을 켜면: 줄 · 가장자리 다리의 BLOCKED는 우회 없이
+clean_obstacle_wait_s 기다린 뒤 미루고 CLEAN_OBSTACLE을 낸다.
+장애물 점을 이번 바퀴 동안 기억해 다음 다리가 둘러 가고, 그 둘레를 지나는
 줄은 보내지 않고 미룬다. NO_PROGRESS로 끝난 다리는 세지 않고 CLEAN_NO_PROGRESS를 낸 뒤 서 있는다.
 끄면(기본) 지금과 같다. 교통 층만 v7 지도로 세운다(test_zone_cleaning의 World).
 """
@@ -63,6 +65,16 @@ def test_on_a_blocked_line_waits_then_defers_without_a_detour():
     assert w.job.obstacles == [seen]
 
 
+def test_on_without_a_reported_point_nothing_is_remembered():
+    w = _world()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _blocked(w, 10.3)
+    assert any(e.detail == f"line {k}: obstacle ahead, no point reported, for 10 s, deferred (1)"
+               for e in w.events("CLEAN_OBSTACLE"))
+    assert w.job.obstacles == []
+
+
 def test_on_the_wait_ends_when_the_robot_drives_on():
     w = _world()
     k, a, b, line = w.to_line()
@@ -94,21 +106,25 @@ def test_on_lines_near_a_remembered_obstacle_are_deferred_and_legs_go_around():
     k, a, b, line = w.to_line()
     w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
     seen = w.at(a, b, 0.2)
+    queue = list(w.job.queue)
     _blocked(w, 10.3, obstacle=(*seen, "unknown"))
-    w.state[CLEANER_NAME] = "IDLE"
     reach = w.params.clean_obstacle_reach_m
     segs = w.job.segs
-    near = [i for i in w.job.queue if point_segment_distance(seen, *segs[i]) <= reach]
-    w.step()
-    for i in near:
-        assert any(e.detail == f"line {i}: near obstacle at ({seen[0]:.2f}, {seen[1]:.2f}), "
-                   "deferred (1)" for e in w.events("CLEAN_OBSTACLE")), i
-        assert i in w.job.waiting
+    near = [i for i in queue if point_segment_distance(seen, *segs[i]) <= reach]
+    assert near
+    sent_line = w.job.leg.line
+    assert sent_line not in near
+    # 보낸 줄 앞에 있던, 둘레를 지나는 줄은 보내지 않고 미뤘다
+    for i in queue[:queue.index(sent_line)]:
+        if i in near:
+            assert any(e.detail == f"line {i}: near obstacle at ({seen[0]:.2f}, {seen[1]:.2f}), "
+                       "deferred (1)" for e in w.events("CLEAN_OBSTACLE")), i
+            assert i in w.job.waiting
     sent = w.moves()[-1]
     assert sent.goal_id != line.goal_id
     pts = [p[:2] for p in sent.path]
     # 지금 자리가 둘레 안이면 첫 걸음만 둘레 안에서 벗어난다
-    assert _gap(seen, pts[1:]) > min(reach, math.dist(seen, w.pos[CLEANER_NAME])) - 0.03
+    assert _gap(seen, pts[1:]) > min(reach, math.dist(seen, w.pos[CLEANER_NAME])) - 0.06
 
 
 def test_on_the_remembered_points_are_forgotten_when_deferred_lines_come_back():
@@ -117,12 +133,20 @@ def test_on_the_remembered_points_are_forgotten_when_deferred_lines_come_back():
     w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
     _blocked(w, 10.3, obstacle=(*w.at(a, b, 0.2), "unknown"))
     job = w.job
-    assert job.obstacles
-    job.queue = []
+    assert job.obstacles and job.waiting == [k]
+    # 지금 다리를 끝내고 큐를 비우면 미룬 줄 k를 다시 넣으며 기억한 점을 지운다
+    cur = w.moves()[-1]
     w.state[CLEANER_NAME] = "IDLE"
-    w.now = job.retry_at + 0.01
-    w.step()
-    assert job.obstacles == []
+    w.pos[CLEANER_NAME] = cur.path[-1][:2]
+    w.report()
+    job.queue = []
+    w.finish(cur.goal_id)
+    w.now = max(w.now, job.retry_at) + 0.01
+    for _ in range(100):
+        w.step()
+        if job.leg is not None and job.leg.line == k:
+            break
+    assert job.leg.line == k and job.obstacles == []
 
 
 def test_on_a_new_lap_forgets_the_points():

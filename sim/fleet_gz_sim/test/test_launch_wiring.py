@@ -738,3 +738,34 @@ def test_without_a_cleaner_or_with_the_switch_off_no_robot_follows_the_wall(made
 def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
     with pytest.raises(ValueError, match="cleaner_follow_wall"):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
+
+
+# ---- 청소 로봇 정적 장애물 감지(TT-75): cleaner_static_watch ----
+@pytest.mark.parametrize("mode", ["true", "progress"])
+def test_only_the_cleaner_gets_the_static_watch_when_switched_on(made, mode):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                  cleaner_static_watch=mode)
+    navs = {launch_args(i)["namespace"]: launch_args(i)["static_watch"]
+            for i in includes(actions, "nav2.launch.py")}
+    assert navs == {"pode1": "false", "pode2": "false", "pode3": mode}
+    fsm = _fsm_scope(actions)
+    assert fsm["pode3"][1] == [("controller_id", "FollowWall"),
+                               ("static_watch_topic", "FollowWall/static_watch")]
+    assert fsm["pode1"][1] == [] and fsm["pode2"][1] == []
+
+
+def test_the_static_watch_is_off_by_default(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true")
+    modes = {launch_args(i)["static_watch"] for i in includes(actions, "nav2.launch.py")}
+    assert modes == {"false"}
+    assert _fsm_scope(actions)["pode3"][1] == [("controller_id", "FollowWall")]
+
+
+@pytest.mark.parametrize("over, match", [
+    ({"cleaners": "pode3", "cleaner_static_watch": "true"}, "cleaner_follow_wall"),
+    ({"cleaner_static_watch": "true"}, "cleaner_follow_wall"),
+    ({"cleaners": "pode3", "cleaner_follow_wall": "true", "cleaner_static_watch": "yes"},
+     "cleaner_static_watch")])
+def test_a_static_watch_without_follow_wall_or_misspelt_stops_the_launch(made, over, match):
+    with pytest.raises(ValueError, match=match):
+        run(made, layout="d2", **over)

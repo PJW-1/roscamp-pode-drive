@@ -1,0 +1,384 @@
+#include "pode_follow_wall/static_watch.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace pode_follow_wall
+{
+
+// ---- 지도 표 ----
+
+void NearTable::build(
+  const nav_msgs::msg::OccupancyGrid & grid, double radius, int occupied_threshold)
+{
+  width_ = static_cast<int>(grid.info.width);
+  height_ = static_cast<int>(grid.info.height);
+  res_ = grid.info.resolution;
+  ox_ = grid.info.origin.position.x;
+  oy_ = grid.info.origin.position.y;
+  near_.assign(static_cast<std::size_t>(width_) * height_, 0);
+  if (width_ <= 0 || height_ <= 0 || res_ <= 0.0) {
+    width_ = 0;
+    return;
+  }
+  const int reach = static_cast<int>(std::ceil(radius / res_));
+  const double limit = radius / res_ + 1e-9;
+  std::vector<std::pair<int, int>> disk;
+  for (int dj = -reach; dj <= reach; ++dj) {
+    for (int di = -reach; di <= reach; ++di) {
+      if (std::hypot(di, dj) <= limit) {
+        disk.emplace_back(di, dj);
+      }
+    }
+  }
+  for (int j = 0; j < height_; ++j) {
+    for (int i = 0; i < width_; ++i) {
+      if (grid.data[static_cast<std::size_t>(j) * width_ + i] < occupied_threshold) {
+        continue;
+      }
+      for (const auto & [di, dj] : disk) {
+        const int a = i + di, b = j + dj;
+        if (a >= 0 && a < width_ && b >= 0 && b < height_) {
+          near_[static_cast<std::size_t>(b) * width_ + a] = 1;
+        }
+      }
+    }
+  }
+}
+
+bool NearTable::near(double x, double y) const
+{
+  if (width_ <= 0) {
+    return false;
+  }
+  const double fi = std::floor((x - ox_) / res_);
+  const double fj = std::floor((y - oy_) / res_);
+  if (fi < 0.0 || fj < 0.0 || fi >= width_ || fj >= height_) {
+    return false;
+  }
+  return near_[static_cast<std::size_t>(fj) * width_ + static_cast<std::size_t>(fi)] != 0;
+}
+
+// ---- 띠 꺾은선 ----
+
+namespace
+{
+
+Point2 xy(const geometry_msgs::msg::PoseStamped & p)
+{
+  return {p.pose.position.x, p.pose.position.y};
+}
+
+double dist(const Point2 & a, const Point2 & b)
+{
+  return std::hypot(a.x - b.x, a.y - b.y);
+}
+
+// 선분 ab에 내린 점의 매개변수(자르지 않음)
+double param(const Point2 & p, const Point2 & a, const Point2 & b)
+{
+  const double vx = b.x - a.x, vy = b.y - a.y;
+  const double span = vx * vx + vy * vy;
+  return span <= 1e-18 ? 0.0 : ((p.x - a.x) * vx + (p.y - a.y) * vy) / span;
+}
+
+Point2 at(const Point2 & a, const Point2 & b, double t)
+{
+  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+}
+
+}  // namespace
+
+std::vector<Point2> bandLine(
+  const nav_msgs::msg::Path & path, std::size_t nearest, double x, double y, double length,
+  double extra)
+{
+  std::vector<Point2> pts;
+  pts.reserve(path.poses.size());
+  for (const auto & p : path.poses) {
+    if (pts.empty() || dist(pts.back(), xy(p)) > 1e-9) {
+      pts.push_back(xy(p));
+    }
+  }
+  if (pts.empty()) {
+    return {};
+  }
+  const Point2 robot{x, y};
+  if (pts.size() == 1) {
+    return {pts.front()};
+  }
+  // nearest 앞뒤 구간 가운데 로봇에 가까운 곳에 내린다(원래 경로 번호를 줄인 점 번호로 옮긴다)
+  std::size_t k = std::min(nearest, pts.size() - 1);
+  std::size_t seg = 0;
+  Point2 start = pts.front();
+  double best = std::numeric_limits<double>::infinity();
+  const std::size_t lo = k > 0 ? k - 1 : 0;
+  const std::size_t hi = std::min(k + 1, pts.size() - 1);
+  for (std::size_t i = lo; i < hi; ++i) {
+    const double t = std::clamp(param(robot, pts[i], pts[i + 1]), 0.0, 1.0);
+    const Point2 q = at(pts[i], pts[i + 1], t);
+    const double d = dist(q, robot);
+    if (d < best) {
+      best = d;
+      seg = i;
+      start = q;
+    }
+  }
+  std::vector<Point2> out{start};
+  double left = length;
+  Point2 cur = start;
+  for (std::size_t i = seg + 1; i < pts.size() && left > 1e-12; ++i) {
+    const double d = dist(cur, pts[i]);
+    if (d >= left) {
+      out.push_back(at(cur, pts[i], left / d));
+      return out;
+    }
+    out.push_back(pts[i]);
+    left -= d;
+    cur = pts[i];
+  }
+  // 경로 끝 너머: 마지막 구간 방향으로 extra까지(남은 길이를 넘지 않게)
+  const Point2 & a = pts[pts.size() - 2];
+  const Point2 & b = pts.back();
+  const double span = dist(a, b);
+  const double go = std::min(left, extra);
+  if (span > 1e-9 && go > 1e-12) {
+    out.push_back({b.x + (b.x - a.x) / span * go, b.y + (b.y - a.y) / span * go});
+  }
+  return out;
+}
+
+// ---- 띠 안의 지도에 없는 점 ----
+
+BandHit findInBand(
+  const std::vector<Point2> & map_points, const NearTable & table, const std::vector<Point2> & line,
+  double front, double half, double cluster, int min_points)
+{
+  BandHit out;
+  if (line.size() < 2) {
+    return out;
+  }
+  std::vector<double> cum{0.0};
+  for (std::size_t i = 1; i < line.size(); ++i) {
+    cum.push_back(cum.back() + dist(line[i - 1], line[i]));
+  }
+  const std::size_t last = line.size() - 2;
+  std::vector<std::pair<double, Point2>> inside;
+  for (const auto & p : map_points) {
+    if (table.near(p.x, p.y)) {
+      continue;
+    }
+    double best = std::numeric_limits<double>::infinity(), s_best = 0.0;
+    bool outside = false;
+    for (std::size_t i = 0; i + 1 < line.size(); ++i) {
+      const double raw = param(p, line[i], line[i + 1]);
+      const double t = std::clamp(raw, 0.0, 1.0);
+      const double d = dist(at(line[i], line[i + 1], t), p);
+      if (d < best) {
+        best = d;
+        s_best = cum[i] + t * (cum[i + 1] - cum[i]);
+        // 띠 시작 뒤(몸 뒤)와 띠 끝 너머는 뺀다
+        outside = (i == 0 && raw < 0.0) || (i == last && raw > 1.0);
+      }
+    }
+    if (outside || best > half) {
+      continue;
+    }
+    inside.emplace_back(s_best, p);
+  }
+  out.points = static_cast<int>(inside.size());
+  if (inside.empty()) {
+    return out;
+  }
+  const auto first = std::min_element(inside.begin(), inside.end(),
+      [](const auto & a, const auto & b) {return a.first < b.first;});
+  out.nearest = first->second;
+  out.distance = std::max(0.0, first->first - front);
+  for (const auto & [s, p] : inside) {
+    (void)s;
+    if (dist(p, out.nearest) <= cluster + 1e-12) {
+      ++out.cluster;
+    }
+  }
+  out.hit = out.cluster >= min_points;
+  return out;
+}
+
+double speedCap(double distance, double accel, double stop_distance)
+{
+  if (distance <= stop_distance) {
+    return 0.0;
+  }
+  return std::sqrt(2.0 * accel * (distance - stop_distance));
+}
+
+Pose2 wallFixedPose(const Pose2 & pose, const WallMeasurement & m)
+{
+  if (!m.valid) {
+    return pose;
+  }
+  const double c = std::cos(pose.yaw), s = std::sin(pose.yaw);
+  const double nx = c * m.measured.nx - s * m.measured.ny;
+  const double ny = s * m.measured.nx + c * m.measured.ny;
+  return {pose.x - m.error * nx, pose.y - m.error * ny, pose.yaw};
+}
+
+std::vector<Point2> toMap(const std::vector<Point2> & body, const Pose2 & pose)
+{
+  const double c = std::cos(pose.yaw), s = std::sin(pose.yaw);
+  std::vector<Point2> out;
+  out.reserve(body.size());
+  for (const auto & p : body) {
+    out.push_back({pose.x + c * p.x - s * p.y, pose.y + s * p.x + c * p.y});
+  }
+  return out;
+}
+
+// ---- 이어짐 ----
+
+bool ObstacleFilter::update(const BandHit & h, int k, double same)
+{
+  if (h.hit) {
+    hits_ = (have_prev_ && dist(prev_, h.nearest) <= same) ? hits_ + 1 : 1;
+    prev_ = h.nearest;
+    have_prev_ = true;
+    misses_ = 0;
+    last_ = h;
+    if (hits_ >= k) {
+      obstacle_ = true;
+    }
+  } else {
+    have_prev_ = false;
+    hits_ = 0;
+    ++misses_;
+    if (misses_ >= k) {
+      obstacle_ = false;
+    }
+  }
+  return obstacle_;
+}
+
+void ObstacleFilter::clear()
+{
+  *this = ObstacleFilter();
+}
+
+// ---- 끼임 ----
+
+void ProgressWatch::addOdom(double t, double v, double w, double dt)
+{
+  odom_.push_back({t, std::abs(v) * dt, std::abs(w) * dt});
+  while (!odom_.empty() && odom_.front().t < t - p_.window - 1.0) {
+    odom_.pop_front();
+  }
+}
+
+void ProgressWatch::addScan(
+  double t, const std::vector<float> & ranges, double range_min, double range_max)
+{
+  Scan s{t, {}};
+  s.r.reserve(ranges.size());
+  const double top = std::min(range_max, p_.scan_range);
+  for (float r : ranges) {
+    s.r.push_back(std::isfinite(r) && r >= range_min && r <= top ?
+      r : std::numeric_limits<float>::quiet_NaN());
+  }
+  scans_.push_back(std::move(s));
+  while (!scans_.empty() && scans_.front().t < t - p_.window - 1.0) {
+    scans_.pop_front();
+  }
+}
+
+bool ProgressWatch::measure(double t, ProgressState & s) const
+{
+  const double from = t - p_.window;
+  if (odom_.empty() || odom_.front().t > from + 0.25) {
+    return false;
+  }
+  for (const auto & o : odom_) {
+    if (o.t > from) {
+      s.travel += o.ds;
+      s.turn += o.dth;
+    }
+  }
+  std::vector<const Scan *> in;
+  for (const auto & sc : scans_) {
+    if (sc.t >= from) {
+      in.push_back(&sc);
+    }
+  }
+  const std::size_t n = static_cast<std::size_t>(std::max(1, p_.scan_average));
+  if (in.size() < 2 * n || in.front()->t > from + 0.5) {
+    return false;
+  }
+  const std::size_t beams = in.front()->r.size();
+  for (const auto * sc : in) {
+    if (sc->r.size() != beams) {
+      return false;
+    }
+  }
+  double sum = 0.0;
+  int used = 0;
+  for (std::size_t i = 0; i < beams; ++i) {
+    double a = 0.0, b = 0.0;
+    bool ok = true;
+    for (std::size_t j = 0; j < n && ok; ++j) {
+      const double ra = in[j]->r[i], rb = in[in.size() - n + j]->r[i];
+      ok = std::isfinite(ra) && std::isfinite(rb);
+      a += ra;
+      b += rb;
+    }
+    if (ok) {
+      sum += std::abs(a - b) / static_cast<double>(n);
+      ++used;
+    }
+  }
+  if (used < p_.min_beams) {
+    return false;
+  }
+  s.scan_change = sum / used;
+  return true;
+}
+
+bool ProgressWatch::condition(double travel, double turn, double change) const
+{
+  return (travel >= p_.travel_min && change < p_.ratio * travel) ||
+         (turn >= p_.turn_min && change < p_.turn_scan);
+}
+
+ProgressState ProgressWatch::evaluate(double t)
+{
+  ProgressState s;
+  s.ready = measure(t, s);
+  if (latched_) {
+    s.suspect = s.no_progress = true;
+    return s;
+  }
+  if (!suspect_) {
+    if (s.ready && condition(s.travel, s.turn, s.scan_change)) {
+      suspect_ = true;
+      since_ = t;
+      frozen_travel_ = s.travel;
+      frozen_turn_ = s.turn;
+    }
+  } else if (!(s.ready && condition(std::max(s.travel, frozen_travel_),
+    std::max(s.turn, frozen_turn_), s.scan_change)))
+  {
+    suspect_ = false;
+  }
+  if (suspect_ && t - since_ >= p_.hold - 1e-9) {
+    latched_ = true;
+  }
+  s.suspect = suspect_ || latched_;
+  s.no_progress = latched_;
+  return s;
+}
+
+void ProgressWatch::clearLatch()
+{
+  latched_ = suspect_ = false;
+  frozen_travel_ = frozen_turn_ = 0.0;
+}
+
+}  // namespace pode_follow_wall

@@ -215,7 +215,8 @@ def _need_launch():
         pytest.importorskip(name)
 
 
-def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState"):
+def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState",
+                 static_watch="false"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -230,7 +231,8 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
-        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall)
+        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall,
+        static_watch=static_watch)
     return mod._fsm(ctx), ctx
 
 
@@ -1454,6 +1456,55 @@ def test_start_cleaner(tmp_path, extra, want):
 def test_start_refuses_bad_cleaner(tmp_path):
     run, args = _start_args(tmp_path, {"CLEANER": "yes"})
     assert run.returncode == 2 and "bad CLEANER" in run.stdout and args is None
+
+
+# ---- 청소 로봇 정적 장애물 감지(TT-75): STATIC_WATCH=1 -> static_watch:=true, 기본 끔 ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"CLEANER": "1"}, []),
+                                         ({"CLEANER": "1", "STATIC_WATCH": "0"}, []),
+                                         ({"CLEANER": "1", "STATIC_WATCH": "1"},
+                                          ["static_watch:=true"])])
+def test_start_static_watch(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("static_watch:=")] == want
+
+
+@pytest.mark.parametrize("extra, said", [
+    ({"CLEANER": "1", "STATIC_WATCH": "yes"}, "bad STATIC_WATCH"),
+    ({"STATIC_WATCH": "1"}, "needs CLEANER=1")])
+def test_start_refuses_a_bad_or_lonely_static_watch(tmp_path, extra, said):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and said in run.stdout and args is None
+
+
+def test_launch_declares_static_watch_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch5", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "static_watch"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "static_watch" in _constant("NAV2_ARGS")
+
+
+@pytest.mark.parametrize("watch, want", [("false", []),
+                                         ("true", [("static_watch_topic",
+                                                    "FollowWall/static_watch")])])
+def test_the_cleaner_s_fsm_reads_the_static_watch_only_when_switched_on(watch, want):
+    _need_launch()
+    from launch.actions import GroupAction
+    from launch_ros.actions import SetParameter
+    acts, ctx = _fsm_actions("false", follow_wall="true", static_watch=watch)
+    [group] = [a for a in acts if isinstance(a, GroupAction)]
+    for setter in [a for a in group.get_sub_entities() if isinstance(a, SetParameter)]:
+        setter.execute(ctx)
+    got = [p for p in ctx.launch_configurations["global_params"] if p[0] == "static_watch_topic"]
+    assert got == want
 
 
 # ---- 실물 MPPI 측정: MPPI=1 -> mppi_timed:=true (FollowPathMPPI L1 + TimingShim) ----

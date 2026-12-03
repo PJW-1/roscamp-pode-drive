@@ -1,11 +1,13 @@
-"""FollowWall static_watch 신호를 받은 판단(TT-75, 설계 docs/design_cleaner_static_obstacle_2026-12-03.md 3 · 4.1절).
+"""FollowWall static_watch 신호를 받은 판단(TT-75).
 
-감지기가 "있음"이면 서 있을 때 자가 복구 없이 BLOCKED, 보고 점은 감지기 점. 진행 없음이면 NO_PROGRESS로 끝낸다.
+설계 docs/design_cleaner_static_obstacle_2026-12-03.md 3 · 4.1절.
+감지기가 "있음"이면 서 있을 때 자가 복구 없이 BLOCKED, 보고 점은 감지기 점.
+진행 없음이면 NO_PROGRESS로 끝낸다.
 끼임 의심(suspect) 중이나 그 뒤 suspect_grace_s 안에 온 FollowPath 성공도 NO_PROGRESS다.
 신호를 받지 않으면(기본) 지금과 같다. ROS 없이 돈다.
 """
 import pytest
-from pode_fsm.core import BLOCKED, IDLE, MOVING, RECOVERING, CancelNav, Finish, FsmParams, PodeFsm
+from pode_fsm.core import BLOCKED, IDLE, MOVING, RECOVERING, CancelNav, Finish, FsmParams
 from pode_fsm.results import NO_PROGRESS
 from test_core import (
     BEHIND,
@@ -144,7 +146,6 @@ def test_a_success_well_after_a_suspicion_is_a_success():
     watch(fsm, 1.0, suspect=True)
     watch(fsm, 1.3, suspect=False)
     fsm.heartbeat(3.0)
-    fsm.tick(3.0, (0.80, 2.05, 0.0), DRIVING, no_obstacle)
     cmds = fsm.nav_result(send.seq, "succeeded", 3.0, (0.80, 2.05, 0.0), no_obstacle)
     assert finishes(cmds) == [Finish("g1", True, "")]
 

@@ -61,6 +61,9 @@ class FsmParams:
     local_backup_m: float = 0.10
     local_peer_near_m: float = 0.20
     peers_timeout_s: float = 3.0
+    # FollowWall static_watch(TT-75): 끼임 의심이 풀린 뒤 이 안에 온 FollowPath 성공도 NO_PROGRESS
+    suspect_grace_s: float = 1.0
+    static_watch_timeout_s: float = 1.5  # 이만큼 새 static_watch가 없으면 쓰지 않는다
 
     # ---- 통신 끊김 정책 값 검사 ----
     def __post_init__(self):
