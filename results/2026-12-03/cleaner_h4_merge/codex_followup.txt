@@ -1,0 +1,13 @@
+# Codex 검토 뒤 덧붙여 확인(12-03, 같은 세계 · 같은 seed)
+seed4 84.9 s부터 끔:
+    85.0 pode1 RETREAT_START backs to N_W
+    85.0 pode3 CLEAN_HOME goes home to P-1: cannot yield to pode1: no place out of its way
+    88.5 pode2 RETREAT_DONE stands at N_E
+    88.7 pode1 RETREAT_WAIT something is behind it, backs out when it is gone
+    90.0 pode3 CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (1 times)
+    90.7 pode1 RETREAT_START backs to N_W
+seed117 끔 (켬도 같은 사건 · 같은 시각):
+    76.0 pode3 CLEAN_HOME goes home to P-1: cannot yield to pode1: no place out of its way
+    80.3 pode1 RETREAT_WAIT something is behind it, backs out when it is gone
+    81.0 pode3 CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (1 times)
+    81.1 pode3 CLEAN_YIELD for pode1 to (0.537, 0.338) on the way home: waits on pode1's way to O

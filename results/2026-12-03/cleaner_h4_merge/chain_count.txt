@@ -1,0 +1,5 @@
+on=False: CLEAN_STUCK 59, RETREAT_WAIT(behind) 10, chain events 1 in 1 seeds
+   seeds: [(117, 2, 1, 1, [])]
+on=True: CLEAN_STUCK 83, RETREAT_WAIT(behind) 16, chain events 2 in 2 seeds
+   seeds: [(4, 1, 1, 1, ['pode1 93.4']), (117, 2, 1, 1, [])]
+90 s

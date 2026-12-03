@@ -1,0 +1,35 @@
+켬: ['I5_STANDING pode1 93.4'] 60~85 s 최소 중심 거리 {'pode1': (0.247, 82.5), 'pode2': (0.558, 60.0)}
+  0.0 s부터 끔: []
+ 30.0 s부터 끔: []
+ 44.0 s부터 끔: []
+ 45.0 s부터 끔: []
+ 60.0 s부터 끔: []
+ 65.0 s부터 끔: ['I5_STANDING pode1 93.4']
+ 70.0 s부터 끔: ['I5_STANDING pode1 93.4']
+ 75.0 s부터 끔: ['I5_STANDING pode1 93.4']
+ 78.0 s부터 끔: ['I5_STANDING pode1 93.4']
+ 80.0 s부터 끔: ['I5_STANDING pode1 93.4']
+ 84.0 s부터 끔: ['I5_STANDING pode1 93.4']
+ 84.9 s부터 끔: ['I5_STANDING pode1 93.4']
+처음 갈린 사건
+  켬      : [(63.1, 'ZONE_GRANTED', 'HALL+J_E+OUT_DOCK to O'), (63.1, 'ORDER_UPDATED', 'pode2-36 update 1: base to O')] 
+  60 s 끔 : [(60.1, 'CLEAN_YIELD', "goes for pode1 to (0.763, 0.638): stands in pode1's way"), (60.1, 'CLEAN_SENT', 'yield to clean_yield, holds []')]
+켬 판 80~106 s 청소 · 물러나기 사건
+    81.2 pode2 RETREAT_START backs to N_E
+    82.1 pode3 CLEAN_LINE_DONE line 5 (5/18)
+    82.1 pode3 CLEAN_SENT line 6 to clean_line_6, holds ['N_W', 'W_Q']
+    85.0 pode1 RETREAT_START backs to N_W
+    85.0 pode3 CLEAN_HOME goes home to P-1: cannot yield to pode1: no place out of its way
+    88.5 pode2 RETREAT_DONE stands at N_E
+    88.7 pode1 RETREAT_WAIT something is behind it, backs out when it is gone
+    90.0 pode3 CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (1 times)
+    90.7 pode1 RETREAT_START backs to N_W
+    92.8 pode1 RETREAT_START backs to N_W
+    94.9 pode1 RETREAT_START backs to N_W
+    97.0 pode1 RETREAT_START backs to N_W
+    99.1 pode1 RETREAT_START backs to N_W
+   101.2 pode1 RETREAT_START backs to N_W
+   103.3 pode1 RETREAT_START backs to N_W
+   105.1 pode3 CLEAN_YIELD for pode1 to (0.537, 0.338) on the way home: waits on pode1's way to O
+   105.1 pode3 CLEAN_SENT yield to clean_yield, holds []
+   105.4 pode1 RETREAT_START backs to N_W

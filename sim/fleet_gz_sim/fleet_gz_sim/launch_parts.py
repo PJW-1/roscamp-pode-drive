@@ -327,7 +327,9 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                     "heartbeat_timeout_s": str(heartbeat_timeout_s),
                     # 청소 로봇은 through를 비워 앞 경로가 모두 controller_id(FollowWall)
                     "through_controller_id": "" if follow_wall else through_controller_id,
-                    "horizon_cap_mps": str(nav_max_speed)}
+                    "horizon_cap_mps": str(nav_max_speed),
+                    # 길 유지를 끄면 planner_server가 내는 plan을 읽는다
+                    "move_plan_source_topic": "plan_kept" if plan_keep else "plan"}
         if battery_topic:
             fsm_args["battery_topic"] = battery_topic
         include = IncludeLaunchDescription(

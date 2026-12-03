@@ -3,6 +3,8 @@
     python3 tools/cleaner_defer_sweep.py                      # 모든 조건, seed 1~5
     python3 tools/cleaner_defer_sweep.py -c default ahead05 --seeds 1 2 --jobs 4
     python3 tools/cleaner_defer_sweep.py --json out.json --md out.md
+    python3 tools/cleaner_defer_sweep.py -c default --trace --json out.json   # STUCK · 긴 대기 기록
+    python3 tools/cleaner_defer_sweep.py -c default --set clean_band_from_plan=true   # 값을 바꿔서
 
 판: 운반 pode1(P-2)·pode2(P-3) + 청소 pode3(P-1), cleaners pode3. 운반 주문이 모두 끝나고 청소
 첫 바퀴가 끝나면(청소 없음 판은 주문만, 청소 혼자 판은 바퀴만) 멈춘다. 상한 900 s.
@@ -16,7 +18,7 @@ import json
 import math
 import re
 import sys
-from collections import Counter
+from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -79,6 +81,201 @@ def cause(detail: str) -> str:
     return next((name for name, key in CAUSES if key in why), "other")
 
 
+# ---- STUCK · 긴 대기 기록 (docs/cleaner_v7_stuck_criteria_2026-12-02.md 1절) ----
+WAIT_S, WAIT_MOVE_M = 5.0, 0.05  # 이 거리 안에 이 시간 넘게 머물면 긴 대기
+STAND_S, STAND_MOVE_M = 1.0, 0.01  # 운반 로봇이 서 있다고 보는 기준
+NEAR_ROBOT_M = 0.45  # 막힌 로봇의 원인으로 볼 가장 가까운 로봇 거리
+O_IN, O_IN_NEAR_M = "O_IN", 0.30
+RULES = [*CAUSES, ("leave", "does not leave")]
+WHY_CODES = ("CLEAN_LINE_WAIT", "CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED", "CLEAN_YIELD",
+             "CLEAN_HOME", "CLEAN_STUCK", "BLOCKED_WAIT")
+NAMED = re.compile(r"pode\d+")
+NODES = re.compile(r"\['?([^\]]*)\]|^(\S+) is held by")
+
+
+def rule(why: str) -> str:
+    return next((name for name, key in RULES if key in why), "none" if not why else "other")
+
+
+class Trace:
+    """판 하나의 STUCK과 긴 대기마다 막은 이유와 운반 로봇 상태를, 운반 로봇의 대기 초를 적는다."""
+
+    def __init__(self, w, transports, cleaning: bool):
+        self.w, self.transports, self.cleaning = w, transports, cleaning
+        self.records, self.open, self.seen = [], None, 0
+        self.last = {}
+        self.anchor = None
+        self.past = {n: deque(maxlen=round(STAND_S / w.dt) + 1) for n in w.robots}
+        self.waits = {n: Counter() for n in transports}
+        self.by_node = {n: Counter() for n in transports}
+        self.by_cause = {n: Counter() for n in transports}  # "wait:지점:쥔 로봇", "blocked:영역:가까운 로봇"
+        site = w.site
+        self.o_in = site.node_pose(O_IN) if O_IN in site.nodes else None
+        # 폭 0.2 m 넘는 것만 진열대다(주차 칸 벽은 뺀다). 진열대 A가 가장 북쪽, 나머지는 남쪽 진열대
+        shelves = sorted((tuple(r) for r in site.shelves if r[2] - r[0] > 0.2), key=lambda r: r[1])
+        self.a_low = shelves[-1][1] if shelves else math.inf
+        self.s_low = min((r[1] for r in shelves[:-1]), default=-math.inf)
+        self.s_top = max((r[3] for r in shelves[:-1]), default=-math.inf)
+
+    def area(self, x: float, y: float) -> str:
+        if x < 0.65:
+            return "west"
+        if self.s_top < y < self.a_low:
+            return "middle"
+        if x < 1.62 and y < self.s_low:
+            return "south"
+        return "east"
+
+    def standing(self, name: str) -> bool:
+        past, r = self.past[name], self.w.robots[name]
+        return (len(past) == past.maxlen
+                and math.dist(past[0], (r.x, r.y)) < STAND_MOVE_M)
+
+    def step(self) -> None:
+        w, grants = self.w, self.w.grants()
+        waiting = grants.waiting()
+        for n, r in w.robots.items():
+            self.past[n].append((r.x, r.y))
+        for n in self.transports:
+            r = w.robots[n]
+            if r.removed:
+                continue
+            near_o_in = self.o_in is not None and math.dist((r.x, r.y), self.o_in) <= O_IN_NEAR_M
+            holders = {node: grants.node_holder(node) for node in waiting.get(n, ())
+                       if node in w.site.nodes}
+            if waiting.get(n):
+                self.waits[n]["wait_s"] += w.dt
+            for node, holder in holders.items():
+                self.by_cause[n][f"wait:{node}:{holder or '-'}"] += w.dt
+            by_cleaner = [node for node, h in holders.items() if h == CLEANER]
+            if by_cleaner:
+                self.waits[n]["wait_on_cleaner_s"] += w.dt
+                for node in by_cleaner:
+                    self.by_node[n][node] += w.dt
+            h1 = any(node in (O_IN, "O_OUT") for node in by_cleaner)
+            if r.run is not None and getattr(r.run, "blocked", False):
+                self.waits[n]["blocked_s"] += w.dt
+                gaps = {o: math.dist((r.x, r.y), (q.x, q.y)) for o, q in w.robots.items()
+                        if o != n and not q.removed}
+                who = min(gaps, key=gaps.get, default=None)
+                near = who if who is not None and gaps[who] <= NEAR_ROBOT_M else "-"
+                self.by_cause[n][f"blocked:{self.area(r.x, r.y)}:{near}"] += w.dt
+                if who == CLEANER and gaps[who] <= NEAR_ROBOT_M:
+                    self.waits[n]["blocked_by_cleaner_s"] += w.dt
+                    self.by_node[n][f"blocked@{self.area(r.x, r.y)}"] += w.dt
+                    h1 = h1 or near_o_in
+            if h1:
+                self.waits[n]["h1_s"] += w.dt
+        if not self.cleaning:
+            return
+        job, c = w.traffic._cleaners[CLEANER], w.robots[CLEANER]
+        for t, e in w.events[self.seen:]:
+            if e.robot != CLEANER:
+                continue
+            if e.code in ("CLEAN_HOME", "CLEAN_YIELD"):
+                self.last[e.code] = f"{t:.1f} {e.detail}"
+            elif e.code == "CLEAN_STUCK":
+                # 집으로 가게 된 까닭과 그 전에 비킨 자리를 같이 적는다
+                self.records.append({**self.snapshot(job), "kind": "stuck", "event": e.detail,
+                                     "last_home": self.last.get("CLEAN_HOME", ""),
+                                     "last_yield": self.last.get("CLEAN_YIELD", "")})
+        self.seen = len(w.events)
+        if job.lap < 1:
+            return
+        if job.stage == "home" and not job.refuge:
+            # 집 자리에서 바퀴 사이에 쉬는 동안은 대기가 아니다: 열린 구간을 닫고 새로 재지 않는다
+            self.close()
+            self.anchor = None
+            return
+        here = (c.x, c.y)
+        if self.anchor is None or math.dist(here, self.anchor[1]) > WAIT_MOVE_M:
+            self.close()
+            self.anchor = (w.t, here, len(w.events))
+        elif self.open is None and w.t - self.anchor[0] > WAIT_S:
+            # t는 구간 시작, 나머지 칸은 WAIT_S가 지난 시각(snap_t)의 상태다
+            snap = self.snapshot(job)
+            self.open = {**snap, "kind": "wait", "t": round(self.anchor[0], 1), "snap_t": snap["t"]}
+
+    def close(self) -> None:
+        if self.open is None:
+            return
+        w, rec = self.w, self.open
+        rec["dur"] = round(w.t - self.anchor[0], 1)
+        said = [(e.code, e.detail) for t, e in w.events[max(self.anchor[2] - 3, 0):]
+                if e.robot == CLEANER and e.code in WHY_CODES and t >= self.anchor[0] - 0.5]
+        rec["said"] = [f"{code}: {detail}" for code, detail in said[:6]]
+        rec["said_n"] = len(said)
+        rec["said_rules"] = dict(Counter(rule(d) if c != "BLOCKED_WAIT" else "blocked"
+                                         for c, d in said))
+        self.records.append(rec)
+        self.open = None
+
+    def ask(self, job) -> tuple[str, str]:
+        """다음 다리와 그 다리가 지금 막힌 이유(안 막혔으면 빈 문자열)."""
+        tr, m = self.w.traffic, self.w.traffic._robots[CLEANER]
+        if job.goal_id is not None:
+            kind = job.leg.kind if job.leg is not None else "?"
+            return f"goal:{kind}", "blocked for" if job.blocked_since is not None else ""
+        if job.homing or job.stage == "back":
+            leaving = job.escape_from if job.homing else ""
+            leg, target = tr._back_leg(m, job, leaving), "home"
+        elif job.stage == "lines" and (job.queue or job.waiting):
+            k = job.queue[0] if job.queue else min(job.waiting)
+            leg, target, leaving = tr._line_leg(m, job, k), f"line {k}", ""
+            if leg is None:
+                return target, "the joined path is not clear after rounding"
+        else:
+            return job.stage, ""
+        why = tr._clean_conflict(m, leg, leaving)
+        if not why:
+            blockers = tr.grants.blockers(CLEANER, [tr._clean_plan.floor], list(leg.nodes), None)
+            if blockers:
+                who = sorted({h for hs in blockers.values() for h in hs})
+                why = f"cannot take {sorted(blockers)} from {', '.join(who)}"
+        if not why and job.yield_for:
+            why = f"meets {job.yield_for}'s way (yielding)"
+        return target, why
+
+    def snapshot(self, job) -> dict:
+        w, grants = self.w, self.w.grants()
+        c, site = w.robots[CLEANER], w.site
+        target, why = self.ask(job)
+        named = NAMED.search(why)
+        nodes = [n.strip(" '") for m in NODES.finditer(why) for n in (m[1] or m[2]).split(",")]
+        rec = {"t": round(w.t, 1), "cleaner": [round(c.x, 3), round(c.y, 3)],
+               "area": self.area(c.x, c.y), "stage": job.stage, "homing": job.homing,
+               "refuge": job.refuge, "tucked": job.tuck is not None and job.goal_id is None,
+               "yield_for": job.yield_for, "next": target, "why": why, "rule": rule(why),
+               "by": named[0] if named else "", "nodes": [n for n in nodes if n in site.nodes],
+               "holds": list(grants.nodes_of(CLEANER)), "transports": {}}
+        waiting = grants.waiting()
+        for n in self.transports:
+            r, tm = w.robots[n], w.traffic._robots[n]
+            if r.removed:
+                continue
+            node = min(site.nodes, key=lambda k: math.dist(site.node_pose(k), (r.x, r.y)))
+            rec["transports"][n] = {
+                "at": [round(r.x, 3), round(r.y, 3)], "node": node,
+                "node_gap": round(math.dist(site.node_pose(node), (r.x, r.y)), 3),
+                "goal_end": tm.goal.end if tm.goal is not None else None,
+                "holds": list(grants.nodes_of(n)), "waits": list(waiting.get(n, ())),
+                "o_in_gap": (round(math.dist(self.o_in, (r.x, r.y)), 3)
+                             if self.o_in is not None else None),
+                "standing": self.standing(n),
+                "blocked": bool(r.run is not None and getattr(r.run, "blocked", False))}
+        return rec
+
+    def result(self) -> dict:
+        self.close()
+        return {"records": self.records,
+                "transport_waits": {n: {k: round(v, 1) for k, v in c.items()}
+                                    for n, c in self.waits.items()},
+                "transport_waits_by_node": {n: {k: round(v, 1) for k, v in c.items()}
+                                            for n, c in self.by_node.items()},
+                "transport_waits_by_cause": {n: {k: round(v, 1) for k, v in c.items()}
+                                             for n, c in self.by_cause.items()}}
+
+
 # ---- 첫 바퀴 사건: 시각이 아니라 사건 순서로 자른다(같은 걸음에 다음 바퀴가 시작될 수 있다) ----
 def first_lap(ev):
     start = next((i for i, (_, e) in enumerate(ev)
@@ -93,7 +290,8 @@ def first_lap(ev):
 
 
 # ---- 판 하나 ----
-def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None) -> dict:
+def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None,
+            trace: bool = False) -> dict:
     from fake_robots.world.world import ZoneWorld
     from fleet_core.coverage import covered_by
 
@@ -116,9 +314,27 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
     blocked_onsets = Counter()
 
     last_event, stalled = 0.0, None
+    tracer = Trace(w, transports, cleaning) if trace else None
+    # 로봇이 알린 길(move_plan)의 수와, 관제가 띠를 그릴 때 그 길을 쓴 횟수
+    plans = Counter()
+    told, nav_way = w.manager.on_move_plan, w.traffic._nav_way
+
+    def on_move_plan(robot, order_id, seq_id, points):
+        plans["sent" if points else "cleared"] += 1
+        plans["points_max"] = max(plans["points_max"], len(points))
+        told(robot, order_id, seq_id, points)
+
+    def used(m):
+        way = nav_way(m)
+        plans["used"] += way is not None
+        return way
+
+    w.manager.on_move_plan, w.traffic._nav_way = on_move_plan, used
     while w.t < LIMIT_S:
         n_events = len(w.events)
         w.step()
+        if tracer is not None:
+            tracer.step()
         if len(w.events) > n_events:
             last_event = w.t
         elif w.t - last_event > STALL_S:
@@ -185,12 +401,25 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
     out["transport_blocked_events"] = sum(tev[c] for c in TRANSPORT_BLOCK)
     out["transport_yield_events"] = sum(tev[c] for c in TRANSPORT_YIELD)
     out["transport_blocked_onsets"] = sum(blocked_onsets.values())
+    out["move_plans"] = {k: plans[k] for k in ("sent", "cleared", "points_max", "used")}
+    if tracer is not None:
+        out["trace"] = tracer.result()
     if not cleaning:
         return out
     cev = Counter(e.code for _, e in w.events if e.robot == CLEANER)
     cev["BACKUP"] = sum(e.code == "CLEAN_YIELD" and e.detail.startswith("backs up")
                         for _, e in w.events if e.robot == CLEANER)
     out["clean_yield_events"] = {c: cev[c] for c in CLEAN_YIELD_CODES}
+    # 집으로 간 까닭과 운반 로봇 경로가 바뀌어 비키기를 다시 정한 횟수
+    mine = [e for _, e in w.events if e.robot == CLEANER]
+    homes = [e.detail for e in mine if e.code == "CLEAN_HOME"]
+    out["clean_home_why"] = {"no_place": sum("cannot yield" in d for d in homes),
+                             "still_meets": sum("still meets it" in d for d in homes),
+                             "other": sum("cannot yield" not in d and "still meets it" not in d
+                                          for d in homes)}
+    yields = [e.detail for e in mine if e.code == "CLEAN_YIELD"]
+    out["way_changed"] = {"gave_up": sum(d.startswith("gives up the way") for d in yields),
+                          "again": sum(d.endswith("its way changed") for d in yields)}
 
     # ---- 첫 바퀴: 끝, 미룸 원인, 덮은 비율 ----
     lap, done = first_lap([(t, e) for t, e in w.events if e.robot == CLEANER])
@@ -348,6 +577,10 @@ def main(argv=None) -> int:
     ap.add_argument("--map", action="append", default=[], metavar="LAYOUT=PATH",
                     help="배치 이름 대신 쓸 지도 yaml (예: v7=pc/fleet_core/fleet_core/data/"
                          "fleet_map_v7.yaml). 여러 번 줄 수 있다")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="sets",
+                    help="모든 조건에 더할 관제 파라미터(예: clean_band_from_plan=true). 여러 번 줄 수 있다")
+    ap.add_argument("--trace", action="store_true",
+                    help="STUCK과 5 s 넘는 청소 대기마다 막은 이유와 운반 로봇 상태를 json에 적는다")
     args = ap.parse_args(argv)
     chosen = [c for c in CONDITIONS if c[0] in args.conditions]
     # 지연을 재려면 같은 배치의 청소 없음 판이 있어야 한다
@@ -355,7 +588,10 @@ def main(argv=None) -> int:
         if not any(c[1] == layout and c[2] == NO_CLEANER for c in chosen):
             chosen.insert(0, next(c for c in CONDITIONS if c[1] == layout and c[2] == NO_CLEANER))
     maps = dict(pair.split("=", 1) for pair in args.map)
-    tasks = [(*c, seed, maps) for c in chosen for seed in args.seeds]
+    import yaml
+    more = {key: yaml.safe_load(value) for key, value in (pair.split("=", 1) for pair in args.sets)}
+    chosen = [(*c[:3], {**c[3], **more}) for c in chosen]
+    tasks = [(*c, seed, maps, args.trace) for c in chosen for seed in args.seeds]
     with ProcessPoolExecutor(max_workers=args.jobs or None) as pool:
         runs = list(pool.map(_run, tasks))
     rows = summarize(runs)

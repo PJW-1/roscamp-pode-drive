@@ -1,0 +1,4 @@
+[10_on] start 2026-12-02T21:49:29+09:00 short
+fleet_core /home/ane/ros2camp/wt/pd-cleaner-h4-ws/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True
+[10_on] stop at sim 245 s
+[10_on] launch exit 1 after 257s 2026-12-02T21:53:46+09:00
