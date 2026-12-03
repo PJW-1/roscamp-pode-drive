@@ -883,6 +883,7 @@ R2에서 멈춤 · 미룸이 없었던 까닭(바탕 `bffd0679`):
 
 - 코드: 패키지 코드는 `4f1af88e`와 같다. 바뀌는 것은 `results/` 아래 스크립트뿐이다. 새 작업 폴더 `wt/fw-c2c4-1203`, 빌드 `~/gg_build/fw-c2c4-1203`, 판 폴더 `~/gz_runs/fw_c2c4_1203/<이름>/`(bag 포함, 저장소에 넣지 않음).
 - 판 설정은 11.8.1과 같다: v7, `scenario:=gz_v7`, `cleaners:=pode3`, headless, `end_after_clean_laps:=1`, `clean_edge_every: 1`만 바꾼 설정 사본, `cleaner_follow_wall:=true`, 판 상한 15분, MemAvailable 1500 MB 밑이면 멈춤. 도메인은 61이다(MPPI 세션 65, 실물 6과 다름, `GZ_PARTITION=fleet_gz_61`). Gazebo는 `~/ros2camp/.heavy_run.lock`을 잡고 하나씩 돈다.
+- odom 50 Hz(태그 버그): 시뮬 모델의 DiffDrive 태그가 `odom_publisher_frequency`로 적혀 있어 플러그인이 읽지 못한다(`sim/fleet_gz_sim/urdf/pode_sim.urdf.xacro:33`, 읽는 이름은 `odom_publish_frequency`). 그래서 이 절의 판은 모두 odom 50 Hz로 돌았다(실물 30 Hz, `b4_on` bag의 `/pode3/odom` 49.6 Hz). 지금까지의 Gazebo 판도 같다. 12-03 판을 도는 중에 알게 됐고(사용자 알림), 판이 섞이지 않게 이 절의 판은 끝까지 50 Hz로 돈다. 바로잡기는 다른 브랜치에 있다.
 - 실시간 비: 판마다 bag의 `/pode3/sim/truth`로 (header 시각 구간) / (기록 시각 구간)을 낸다(`results/2026-12-03/cleaner_c2c4_gz/rtf.py`). 반올림하지 않은 값이 0.9 밑이면 그 판을 버리고 같은 이름으로 다시 돈다. 다시 돌기는 두 번까지다(다른 세션과 나눠 쓰는 잠금을 쥔 시간에 끝을 두려는 것이다). 세 번 모두 밑이면 그 이름은 판이 없다고 적는다. 버린 판은 분석하지 않고 `rtf_runs.txt`에 남긴다.
 - 실행 스크립트는 `results/2026-12-03/cleaner_c2c4_gz/run_1203.sh`다. bag 토픽은 11.8.5에 `/pode3/plan`, `/pode3/received_global_plan`을 더했다(내는 노드가 없으면 비어 있다). 충돌 검사를 켠 판에는 `/pode3/local_costmap/costmap`과 `published_footprint`도 더한다.
 
