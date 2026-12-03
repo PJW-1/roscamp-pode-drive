@@ -1,0 +1,222 @@
+==== seed 64: STUCK 끔 0 · 켬 2, 집 끔 1 · 켬 2
+처음 갈린 사건:
+  끔    46.9 pode3  CLEAN_YIELD          goes for pode2 to (0.537, 0.338): stands in pode2's way
+  켬    46.0 pode3  CLEAN_YIELD          gives up the way to (0.562, 0.438) for pode2: its way changed, that point is in it
+-- 켬 STUCK 95.1 (그 앞 CLEAN_HOME 90.1), 청소 로봇 [0.549, 0.637] west
+   집 갈 때 띠 반사실: 곧은 선 {'band_pts': 6, 'band_len': 2.405, 'backup': False, 'yield': False} / 실제 경로 {'band_pts': 6, 'band_len': 2.405, 'backup': False, 'yield': False}
+   STUCK 때 집 다리: 실제 경로 띠 'N_W is held by pode1' / 곧은 선 띠 'N_W is held by pode1', 비켜 준 로봇 pode1
+   pode1: at [0.328, 0.755] node N_W goal_end O_Q holds ['X_W', 'W', 'N_W', 'O_Q'] waits [] standing False
+   pode2: at [1.11, 0.548] node N_E goal_end W_Q holds ['W_Q'] waits [] standing False
+     80.0 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['N_W', 'W_Q']
+     82.6 pode2  ZONE_GRANTED         OUT_DOCK+J_E+HALL to P-3
+     82.6 pode2  RETREAT_START        backs to N_E
+     86.6 pode3  CLEAN_LINE_DONE      line 5 (5/18)
+     86.6 pode3  CLEAN_SENT           line 6 to clean_line_6, holds ['N_W', 'W_Q']
+     88.9 pode1  ZONE_WAIT            waits for N_W
+     88.9 pode3  CLEAN_YIELD          goes for pode1 to (0.638, 0.638): pode1 waits for ['N_W'] it holds
+     88.9 pode3  CLEAN_SENT           yield to clean_yield, holds ['N_W']
+     90.0 pode2  RETREAT_DONE         stands at N_E
+     90.0 pode2  ZONE_GRANTED         HALL to W_Q
+     90.1 pode1  ZONE_GRANTED         WORK_DOCK+J_W+HALL to O_Q
+     90.1 pode1  RETREAT_START        backs to N_W
+     90.1 pode3  CLEAN_YIELD          gives up the way to (0.638, 0.638) for pode1: its way changed, that point is in it
+     90.1 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+     95.1 pode3  CLEAN_STUCK          cannot go home to P-1 for 5 s, stands still (1 times)
+     97.3 pode1  RETREAT_DONE         stands at N_W
+    100.2 pode3  CLEAN_YIELD          for pode1 to (0.713, 0.638) on the way home: waits on pode1's way to O
+    100.2 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    103.0 pode2  ZONE_GRANTED         HALL+J_W+WORK_DOCK to W
+   같은 시간 끔 판(청소 로봇):
+     79.2 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['N_W', 'W_Q', 'P-1', 'P-2']
+     89.0 pode3  CLEAN_YIELD          goes for pode1 to (0.138, 0.438): pode1 waits for ['N_W'] it holds
+     89.0 pode3  CLEAN_SENT           yield to clean_yield, holds ['N_W', 'W_Q']
+     91.2 pode3  CLEAN_LINE_WAIT      line 5: N_W is held by pode1
+    100.2 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['N_W', 'W_Q']
+    100.3 pode3  CLEAN_YIELD          goes for pode2 to (0.138, 0.438): pode2 waits for ['N_W'] it holds
+    100.3 pode3  CLEAN_SENT           yield to clean_yield, holds ['W_Q']
+    101.9 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['N_W', 'W_Q']
+    102.0 pode3  CLEAN_YIELD          goes for pode2 to (0.138, 0.438): pode2 waits for ['N_W'] it holds
+    102.0 pode3  CLEAN_SENT           yield to clean_yield, holds ['W_Q']
+    104.2 pode3  CLEAN_LINE_WAIT      line 5: N_W is held by pode2
+-- 켬 STUCK 175.9 (그 앞 CLEAN_HOME 170.9), 청소 로봇 [1.261, 0.457] middle
+   집 갈 때 띠 반사실: 곧은 선 {'band_pts': 5, 'band_len': 2.118, 'backup': False, 'yield': True} / 실제 경로 {'band_pts': 7, 'band_len': 2.395, 'backup': False, 'yield': False}
+   STUCK 때 집 다리: 실제 경로 띠 'pode1 stands near' / 곧은 선 띠 'pode1 stands near', 비켜 준 로봇 pode1
+   pode1: at [0.793, 0.386] node P-2 goal_end O_Q holds ['O_Q'] waits [] standing False
+   pode2: at [0.674, 0.688] node N_W goal_end W_Q holds ['W_Q'] waits [] standing False
+    157.6 pode3  CLEAN_LINE_DONE      line 6 (6/18)
+    157.6 pode3  CLEAN_SENT           line 7 to clean_line_7, holds []
+    159.1 pode2  ZONE_GRANTED         OUT_DOCK+J_E+HALL to W_Q
+    159.1 pode2  RETREAT_START        backs to N_E
+    159.1 pode3  CLEAN_YIELD          goes for pode2 to (1.238, 0.338): its way meets pode2's way
+    159.1 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    161.0 pode3  CLEAN_LINE_WAIT      line 7: pode2's base passes near
+    163.3 pode1  ZONE_GRANTED         WORK_DOCK+J_W+HALL to O_Q
+    163.3 pode1  RETREAT_START        backs to N_W
+    166.4 pode2  RETREAT_DONE         stands at N_E
+    170.8 pode1  RETREAT_DONE         stands at N_W
+    170.9 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+    171.0 pode3  CLEAN_YIELD          for pode1 to (1.263, 0.463) on the way home: waits on pode1's way to O
+    171.0 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    175.9 pode3  CLEAN_STUCK          cannot go home to P-1 for 5 s, stands still (2 times)
+    178.0 pode2  ZONE_GRANTED         HALL+J_W+WORK_DOCK to W
+    184.7 pode1  ZONE_GRANTED         HALL+J_E+OUT_DOCK to O
+   같은 시간 끔 판(청소 로봇):
+    161.9 pode3  CLEAN_LINE_DONE      line 6 (6/18)
+    161.9 pode3  CLEAN_YIELD          goes for pode1 to (1.263, 0.288): stands in pode1's way
+    161.9 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    165.2 pode3  CLEAN_LINE_WAIT      line 7: pode1's base passes near
+    176.3 pode3  CLEAN_YIELD          goes for pode1 to (1.263, 0.213): stands in pode1's way
+    176.3 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    177.0 pode3  CLEAN_YIELD          goes for pode1 to (1.263, 0.163): stands in pode1's way
+    177.0 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    177.8 pode3  CLEAN_YIELD          goes for pode1 to (1.388, 0.138): stands in pode1's way
+    177.8 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    178.9 pode3  CLEAN_YIELD          goes for pode1 to (1.588, 0.138): stands in pode1's way
+    178.9 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    180.7 pode3  CLEAN_YIELD          goes for pode1 to (1.763, 0.138): stands in pode1's way
+    180.7 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-3']
+    185.3 pode3  CLEAN_YIELD          goes for pode1 to (1.838, 0.138): stands in pode1's way
+    185.3 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-3']
+
+==== seed 109: STUCK 끔 0 · 켬 2, 집 끔 0 · 켬 2
+처음 갈린 사건:
+  끔    59.7 pode3  CLEAN_YIELD          goes for pode1 to (0.613, 0.238): stands in pode1's way
+  켬    53.5 pode3  CLEAN_YIELD          goes for pode1 to (0.613, 0.188): stands in pode1's way
+-- 켬 STUCK 95.7 (그 앞 CLEAN_HOME 90.7), 청소 로봇 [0.641, 0.635] west
+   집 갈 때 띠 반사실: 곧은 선 {'band_pts': 6, 'band_len': 2.361, 'backup': False, 'yield': False} / 실제 경로 {'band_pts': 6, 'band_len': 2.361, 'backup': False, 'yield': False}
+   STUCK 때 집 다리: 실제 경로 띠 'does not leave pode1's base' / 곧은 선 띠 'does not leave pode1's base', 비켜 준 로봇 pode1
+   pode1: at [0.348, 0.658] node N_W goal_end O_Q holds ['N_W', 'O_Q'] waits [] standing False
+   pode2: at [1.369, 0.601] node N_E goal_end W_Q holds ['W_Q'] waits [] standing False
+     76.1 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['N_W', 'W_Q', 'P-1', 'P-2']
+     85.7 pode1  ZONE_WAIT            waits for N_W
+     85.7 pode3  CLEAN_YIELD          backs up for pode1 to (0.641, 0.635): pode1 waits for ['N_W'] it holds
+     85.7 pode3  CLEAN_SENT           yield to clean_backup, holds ['N_W']
+     85.8 pode2  ZONE_GRANTED         OUT_DOCK+J_E+HALL to W_Q
+     85.8 pode2  RETREAT_START        backs to N_E
+     88.6 pode1  ZONE_GRANTED         WORK_DOCK+J_W+HALL to O_Q
+     88.6 pode1  RETREAT_START        backs to N_W
+     90.7 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+     93.0 pode2  RETREAT_DONE         stands at N_E
+     95.7 pode3  CLEAN_STUCK          cannot go home to P-1 for 5 s, stands still (1 times)
+     95.9 pode1  RETREAT_DONE         stands at N_W
+    100.8 pode3  CLEAN_YIELD          for pode1 to (0.513, 0.638) on the way home: waits on pode1's way to O
+    100.8 pode3  CLEAN_SENT           yield to clean_yield, holds ['N_W']
+   같은 시간 끔 판(청소 로봇):
+     78.6 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['N_W', 'W_Q']
+     87.4 pode3  CLEAN_YIELD          goes for pode1 to (0.138, 0.438): pode1 waits for ['N_W'] it holds
+     87.4 pode3  CLEAN_SENT           yield to clean_yield, holds ['N_W', 'W_Q']
+     89.9 pode3  CLEAN_LINE_WAIT      line 5: N_W is held by pode1
+-- 켬 STUCK 171.8 (그 앞 CLEAN_HOME 166.8), 청소 로봇 [1.017, 0.638] middle
+   집 갈 때 띠 반사실: 곧은 선 {'band_pts': 6, 'band_len': 2.407, 'backup': False, 'yield': False} / 실제 경로 {'band_pts': 6, 'band_len': 2.407, 'backup': False, 'yield': False}
+   STUCK 때 집 다리: 실제 경로 띠 'does not leave pode1's base' / 곧은 선 띠 'does not leave pode1's base', 비켜 준 로봇 pode1
+   pode1: at [0.325, 0.768] node N_W goal_end O_Q holds ['X_W', 'W', 'N_W', 'O_Q'] waits [] standing False
+   pode2: at [1.677, 0.876] node X_E goal_end W_Q holds ['X_E', 'O', 'N_E', 'W_Q'] waits [] standing False
+    147.1 pode1  ZONE_GRANTED         HALL+J_W+WORK_DOCK to W
+    149.8 pode2  ZONE_GRANTED         HALL+J_E+OUT_DOCK to O
+    153.0 pode3  CLEAN_LINE_DEFERRED  line 5 (1): N_W is held by pode1
+    153.0 pode3  CLEAN_LINE_WAIT      line 6: pode2's base passes near
+    156.0 pode3  CLEAN_SENT           line 6 to clean_line_6, holds ['P-1', 'P-2']
+    166.8 pode1  ZONE_GRANTED         WORK_DOCK+J_W+HALL to O_Q
+    166.8 pode1  RETREAT_START        backs to N_W
+    166.8 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+    169.0 pode2  ZONE_GRANTED         OUT_DOCK+J_E+HALL to W_Q
+    169.0 pode2  RETREAT_START        backs to N_E
+    171.8 pode3  CLEAN_STUCK          cannot go home to P-1 for 5 s, stands still (2 times)
+    174.3 pode1  RETREAT_DONE         stands at N_W
+    176.5 pode2  RETREAT_DONE         stands at N_E
+   같은 시간 끔 판(청소 로봇):
+    147.2 pode3  CLEAN_YIELD          goes for pode1 to (0.138, 0.138): stands in pode1's way
+    147.2 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-1', 'P-2']
+    148.5 pode3  CLEAN_LINE_DEFERRED  line 6 (1): pode1 stands near
+    148.5 pode3  CLEAN_LINE_WAIT      line 7: pode1's base passes near
+    154.5 pode3  CLEAN_SENT           line 7 to clean_line_7, holds ['P-1', 'P-2']
+    166.6 pode3  CLEAN_YIELD          goes for pode1 to (1.263, 0.288): its way meets pode1's way
+    166.6 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    169.2 pode3  CLEAN_LINE_WAIT      line 7: pode1's base passes near
+    180.4 pode3  CLEAN_YIELD          goes for pode1 to (1.263, 0.213): stands in pode1's way
+    180.4 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    181.3 pode3  CLEAN_YIELD          goes for pode1 to (1.288, 0.163): stands in pode1's way
+    181.3 pode3  CLEAN_SENT           yield to clean_yield, holds []
+
+==== seed 111: STUCK 끔 0 · 켬 2, 집 끔 1 · 켬 3
+처음 갈린 사건:
+  끔    16.3 pode3  CLEAN_SENT           line 1 to clean_line_1, holds ['P-1', 'P-2']
+  켬    16.3 pode3  CLEAN_LINE_WAIT      line 1: pode2's base passes near
+-- 켬 STUCK 160.2 (그 앞 CLEAN_HOME 155.2), 청소 로봇 [0.813, 0.284] middle
+   집 갈 때 띠 반사실: 곧은 선 {'band_pts': 5, 'band_len': 1.475, 'backup': False, 'yield': True} / 실제 경로 {'band_pts': 8, 'band_len': 2.067, 'backup': False, 'yield': False}
+   STUCK 때 집 다리: 실제 경로 띠 'does not leave pode1's base' / 곧은 선 띠 'does not leave pode1's way', 비켜 준 로봇 pode1
+   pode1: at [0.97, 0.173] node P-2 goal_end W_Q holds ['W_Q'] waits [] standing False
+   pode2: at [0.657, 0.183] node P-2 goal_end O_Q holds ['O_Q'] waits [] standing False
+    140.4 pode1  ZONE_GRANTED         OUT_DOCK+J_E+HALL to W_Q
+    140.4 pode1  RETREAT_START        backs to N_E
+    140.4 pode3  CLEAN_YIELD          goes for pode1 to (0.812, 0.288): its way meets pode1's way
+    140.4 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    143.2 pode2  ZONE_GRANTED         WORK_DOCK+J_W+HALL to O_Q
+    143.2 pode2  RETREAT_START        backs to N_W
+    144.0 pode3  CLEAN_LINE_WAIT      line 6: pode1's base passes near
+    147.8 pode1  RETREAT_DONE         stands at N_E
+    150.5 pode2  RETREAT_DONE         stands at N_W
+    155.2 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+    160.2 pode3  CLEAN_STUCK          cannot go home to P-1 for 5 s, stands still (1 times)
+    160.3 pode3  CLEAN_YIELD          for pode1 to (0.788, 0.413) on the way home: waits on pode1's way to W
+    160.3 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    160.9 pode3  CLEAN_YIELD          gives up the way to (0.788, 0.413) for pode1: its way changed, that point is in it
+    165.3 pode3  CLEAN_YIELD          for pode1 to (0.788, 0.238) on the way home: waits on pode1's way to W
+    165.3 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    166.3 pode3  CLEAN_SENT           back to P-1, holds ['P-1', 'P-2']
+   같은 시간 끔 판(청소 로봇):
+    140.5 pode3  CLEAN_YIELD          goes for pode1 to (1.263, 0.338): its way meets pode1's way
+    140.5 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    142.5 pode3  CLEAN_LINE_WAIT      line 7: pode1's base passes near
+    150.7 pode3  CLEAN_YIELD          goes for pode2 to (1.263, 0.288): stands in pode2's way
+    150.7 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    153.6 pode3  CLEAN_YIELD          goes for pode2 to (1.288, 0.238): stands in pode2's way
+    153.6 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    155.7 pode3  CLEAN_YIELD          goes for pode2 to (1.288, 0.188): stands in pode2's way
+    155.7 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    157.1 pode3  CLEAN_YIELD          goes for pode2 to (1.288, 0.138): stands in pode2's way
+    157.1 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    158.6 pode3  CLEAN_YIELD          goes for pode2 to (1.488, 0.138): stands in pode2's way
+    158.6 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    160.5 pode3  CLEAN_YIELD          goes for pode2 to (1.688, 0.138): stands in pode2's way
+    160.5 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-3']
+    162.6 pode3  CLEAN_LINE_DEFERRED  line 7 (1): pode1's base passes near
+    162.6 pode3  CLEAN_LINE_WAIT      line 8: pode1's base passes near
+    163.2 pode3  CLEAN_YIELD          goes for pode2 to (1.788, 0.138): stands in pode2's way
+    163.2 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-3']
+-- 켬 STUCK 199.7 (그 앞 CLEAN_HOME 194.7), 청소 로봇 [1.026, 0.638] middle
+   집 갈 때 띠 반사실: 곧은 선 {'band_pts': 6, 'band_len': 2.405, 'backup': False, 'yield': False} / 실제 경로 {'band_pts': 6, 'band_len': 2.405, 'backup': False, 'yield': False}
+   STUCK 때 집 다리: 실제 경로 띠 'does not leave pode1's base' / 곧은 선 띠 'does not leave pode1's base', 비켜 준 로봇 pode1
+   pode1: at [0.326, 0.764] node N_W goal_end O_Q holds ['X_W', 'W', 'N_W', 'O_Q'] waits [] standing False
+   pode2: at [1.703, 0.89] node X_E goal_end W_Q holds ['X_E', 'O', 'N_E', 'W_Q'] waits [] standing False
+    176.8 pode2  ZONE_GRANTED         HALL+J_E+OUT_DOCK to O
+    184.6 pode3  CLEAN_SENT           line 6 to clean_line_6, holds ['P-1', 'P-2']
+    194.7 pode1  ZONE_GRANTED         WORK_DOCK+J_W+HALL to O_Q
+    194.7 pode1  RETREAT_START        backs to N_W
+    194.7 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+    197.7 pode2  ZONE_GRANTED         OUT_DOCK+J_E+HALL to W_Q
+    197.7 pode2  RETREAT_START        backs to N_E
+    199.7 pode3  CLEAN_STUCK          cannot go home to P-1 for 5 s, stands still (2 times)
+    202.1 pode1  RETREAT_DONE         stands at N_W
+    205.1 pode2  RETREAT_DONE         stands at N_E
+   같은 시간 끔 판(청소 로봇):
+    182.9 pode3  CLEAN_YIELD          goes for pode1 to (0.713, 0.338): its way meets pode1's way
+    182.9 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    183.9 pode3  CLEAN_LINE_WAIT      line 8: pode1's base passes near
+    195.3 pode3  CLEAN_YIELD          goes for pode2 to (0.713, 0.288): stands in pode2's way
+    195.3 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    198.2 pode3  CLEAN_YIELD          goes for pode2 to (0.713, 0.213): stands in pode2's way
+    198.2 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    200.7 pode3  CLEAN_YIELD          goes for pode2 to (0.713, 0.163): stands in pode2's way
+    200.7 pode3  CLEAN_SENT           yield to clean_yield, holds []
+    202.3 pode3  CLEAN_YIELD          goes for pode2 to (0.537, 0.138): stands in pode2's way
+    202.3 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-2']
+    204.0 pode3  CLEAN_LINE_DEFERRED  line 8 (1): pode1's base passes near
+    204.0 pode3  CLEAN_LINE_WAIT      line 9: pode2 stands near
+    204.3 pode3  CLEAN_YIELD          goes for pode2 to (0.388, 0.138): stands in pode2's way
+    204.3 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-2']
+    205.9 pode3  CLEAN_YIELD          goes for pode2 to (0.263, 0.138): stands in pode2's way
+    205.9 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-1', 'P-2']
+    208.3 pode3  CLEAN_YIELD          goes for pode2 to (0.138, 0.138): stands in pode2's way
+    208.3 pode3  CLEAN_SENT           yield to clean_yield, holds ['P-1', 'P-2']
+

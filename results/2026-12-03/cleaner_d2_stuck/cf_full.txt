@@ -1,0 +1,10 @@
+seed 64 켬 그대로: [(90.1, 'CLEAN_HOME'), (95.1, 'CLEAN_STUCK'), (170.9, 'CLEAN_HOME'), (175.9, 'CLEAN_STUCK')]  (기록된 STUCK [95.1, 175.9], 같음 True)
+   85.0 s부터 끔: [(90.9, 'CLEAN_HOME'), (95.9, 'CLEAN_STUCK'), (167.2, 'CLEAN_HOME')]
+   88.0 s부터 끔: [(90.9, 'CLEAN_HOME'), (95.9, 'CLEAN_STUCK'), (167.2, 'CLEAN_HOME')]
+  165.0 s부터 끔: [(90.1, 'CLEAN_HOME'), (95.1, 'CLEAN_STUCK')]
+  170.0 s부터 끔: [(90.1, 'CLEAN_HOME'), (95.1, 'CLEAN_STUCK')]
+seed 111 켬 그대로: [(0.5, 'CLEAN_HOME'), (155.2, 'CLEAN_HOME'), (160.2, 'CLEAN_STUCK'), (194.7, 'CLEAN_HOME'), (199.7, 'CLEAN_STUCK')]  (기록된 STUCK [160.2, 199.7], 같음 True)
+  145.0 s부터 끔: [(0.5, 'CLEAN_HOME')]
+  150.0 s부터 끔: [(0.5, 'CLEAN_HOME')]
+  154.0 s부터 끔: [(0.5, 'CLEAN_HOME')]
+  190.0 s부터 끔: [(0.5, 'CLEAN_HOME'), (155.2, 'CLEAN_HOME'), (160.2, 'CLEAN_STUCK'), (194.7, 'CLEAN_HOME'), (199.7, 'CLEAN_STUCK')]
