@@ -24,9 +24,12 @@ Gazebo 판은 아직 돌리지 않았다. 이 폴더의 결과는 머리 없는 
 
 - `scenes.py` 장면 · 판 이름, `board_mover.py` 물체 놓기 · 치우기 · 판 끝, `run_boards.sh` 판 돌리기(버림 · 다시 돌기 포함), `analyze.py` 판정, `test_analyze.py` 가짜 입력 시험, `v7_cleaner_alone.yaml` 청소 혼자 시나리오.
 - 실행 명령과 예상 시간은 트랙 보고(REPORT2)와 아래에 있다.
+- `run_boards.sh`는 판마다 `analyze.py --check`로 버릴지 보고, 분석 오류(끝 코드 0 · 3 말고)면 다음 판으로 가지 않고 멈춘다. 끝에서(멈췄을 때도) 돈 판을 모두 판정해 `analysis.jsonl` · `judge.txt`를 남긴다. 끝 코드는 0 모두 합격, 1 분석 오류, 4 불합격 · 판정 못 함 · 버림, 3 세 번 버린 이름이 있음이다.
+- `analyze.py`는 기록이 빠진 항목(참 자세 · `static_watch` · `robot_state` 표본 없음, 기준 2절 "빠진 기록")을 0으로 세지 않고 "판정 못 함"(`verdict: undetermined`)으로 낸다. 판정 못 함은 합격이 아니다.
 
 ```bash
 # WSL, 이 브랜치 빌드 뒤
 bash /mnt/c/Users/pjw/ros2camp/wt/n4-static/results/2026-12-04/cleaner_static/scripts/run_boards.sh all
+# 판정만 다시(같은 결과를 run_boards.sh가 끝에 남긴다)
 python3 /mnt/c/Users/pjw/ros2camp/wt/n4-static/results/2026-12-04/cleaner_static/scripts/analyze.py $(ls -d ~/gz_runs/n4_static/*_[0-9]) --json ~/gz_runs/n4_static/analysis.jsonl
 ```

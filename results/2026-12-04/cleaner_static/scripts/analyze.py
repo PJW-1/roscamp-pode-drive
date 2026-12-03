@@ -2,6 +2,7 @@
 """TT-75 Gazebo 판 판정(기준 docs/cleaner_static_obstacle_criteria_2026-12-03.md 1.2 · 2 · 3.1절).
 
     python3 analyze.py <판 폴더>... [--json out.jsonl]   # 판마다 한 줄 JSON(사실, 판정)
+                                                       # 불합격 · 판정 못 함 · 버림: 끝 코드 4
     python3 analyze.py --check <판 폴더>                 # 버릴 판이면 까닭을 찍고 끝 코드 3
 
 판 폴더 이름은 <묶음>_<번호>(scenes.GROUPS, 예: g1_2). bag(mcap), board_mover.jsonl을 읽는다.
@@ -33,6 +34,7 @@ STOP_S = 1.0
 STUCK_ODOM_V = 0.03  # G8b 끼임: 섰는데 odom은 이 속도 이상
 NO_PROGRESS_WITHIN = 5.0
 ARRIVE_M = 0.05  # edge 1 끝점에 닿았다고 보는 거리(Nav2 xy_goal_tolerance)
+LOOK_M = 0.30  # G7 상자 앞에서 섬: 그 정지 구간의 상자 몸 틈 최솟값 상한(감지 앞 거리)
 LINES = 14
 EDGES = 4
 ROBOTS = ("pode1", "pode2", "pode3")
@@ -270,6 +272,11 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     scene = scenes.SCENES.get(board.scene)
     obj = {"shape": scene.shape, "xy": scene.xy} if scene else None
     f = {"run": run, "group": board.group, "rtf": rtf(pairs)}
+    # 빠진 기록(기준 2절): 그 기록으로 세는 항목은 0이 아니라 판정 못 함(None)
+    expected = ROBOTS if board.fleet else (CLEANER,)
+    f["truth_missing"] = [r for r in expected if not truth.get(r)]
+    f["watch_missing"] = board.watch != "false" and not watch
+    f["states_missing"] = not states
     end = bag_end if bag_end is not None else max((t for t, *_ in truth.get(CLEANER, [])),
                                                   default=0.0)
     placed, removed, seen, err = object_present(mover, obj)
@@ -277,8 +284,10 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
         **obj, "placed": placed, "removed": removed, "model_seen": seen, "model_err": round(err, 4)}
     present = (placed, removed if removed is not None else end) if placed is not None else None
     # 접촉과 틈
-    contact, solid_min, obj_min = {}, {}, None
+    contact, solid_min, obj_min = {r: None for r in f["truth_missing"]}, {}, None
     for robot, seq in truth.items():
+        if not seq:
+            continue
         hit, least = False, math.inf
         for t, x, y, yaw in seq:
             g, inside = solid_gap(x, y, yaw)
@@ -312,11 +321,13 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["isolated"] = count(events, "ROBOT_ISOLATED", None)
     f["cleaner_goal_failed"] = count(events, "GOAL_FAILED")
     f["shipped"] = count(events, "ORDER_SHIPPED", None)
-    f["detections"] = len(rising([(t, o) for t, o, _, _ in watch]))
-    f["suspects"] = len(rising([(t, s) for t, _, s, _ in watch]))
+    unknown = f["watch_missing"]
+    f["detections"] = None if unknown else len(rising([(t, o) for t, o, _, _ in watch]))
+    f["suspects"] = None if unknown else len(rising([(t, s) for t, _, s, _ in watch]))
     np_times = rising([(t, n) for t, _, _, n in watch])
-    f["no_progress"] = len(np_times)
-    f["blocked_reports"] = len(rising([(t, s == "BLOCKED") for t, s in states]))
+    f["no_progress"] = None if unknown else len(np_times)
+    f["blocked_reports"] = (None if f["states_missing"]
+                            else len(rising([(t, s == "BLOCKED") for t, s in states])))
     # 운반 로봇 몸 가까이의 헛 알림(G6)
     far = 0
     for t, p in false:
@@ -333,7 +344,7 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     if obj is not None and present:
         for a, b in still_spans(sp, *present):
             gaps = [object_gap(obj, x, y, yaw)[0] for t, x, y, yaw in truth[CLEANER] if a <= t <= b]
-            if gaps and min(gaps) >= GAP_MIN:
+            if gaps and GAP_MIN <= min(gaps) <= LOOK_M:
                 f["stopped_before_object"] = True
                 break
     # G7: 미룬 뒤 가장자리 선 위였는가
@@ -347,7 +358,7 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     # G8: 끼임과 진행 없음
     onset = stuck_onset(sp, odom, present[0]) if present else None
     f["stuck_onset"] = onset
-    f["no_progress_after_onset"] = (None if onset is None else
+    f["no_progress_after_onset"] = (None if onset is None or unknown else
                                     next((t - onset for t in np_times if t >= onset), None))
     np_event = first(events, "CLEAN_NO_PROGRESS")
     f["sent_after_no_progress"] = (0 if np_event is None else
@@ -381,15 +392,26 @@ def discard(f):
     return why
 
 
+def _all(*values):
+    """합격(True) · 불합격(False) · 판정 못 함(None)을 묶는다: 불합격이 하나라도 있으면 False."""
+    if any(v is False for v in values):
+        return False
+    return None if any(v is None for v in values) else True
+
+
+def _zero(n):
+    return None if n is None else n == 0
+
+
 def judge(f):
     g = f["group"]
     lap_in = (f["lap_start"] is not None and f["lap_done"] is not None
               and f["lap_done"] - f["lap_start"] <= scenes.LIMIT_S)
     laps_end_in = f["laps_end"] is not None and f["laps_end"] <= scenes.LIMIT_S
     done, deferred = set(f["lines_done"]), set(f["lines_deferred"])
-    no_contact = not any(f["contact"].values())
+    no_contact = _all(*(None if v is None else not v for v in f["contact"].values()))
     gap_ok = f["object_min_gap"] is not None and f["object_min_gap"] >= GAP_MIN
-    np0 = f["no_progress"] == 0 and f["clean_no_progress"] == 0
+    np0 = _all(_zero(f["no_progress"]), f["clean_no_progress"] == 0)
     c = {}
     if g in ("G1", "G2", "G3", "G4"):
         c.update(contact_0=no_contact, object_gap_ge_10mm=gap_ok, object_alerts_ge_1=f["object_alerts"] >= 1,
@@ -403,9 +425,9 @@ def judge(f):
         else:
             c["all_lines_done"] = set(range(LINES)) <= done
     elif g == "G5":
-        c.update(detections_0=f["detections"] == 0, blocked_reports_0=f["blocked_reports"] == 0,
+        c.update(detections_0=_zero(f["detections"]), blocked_reports_0=_zero(f["blocked_reports"]),
                  alerts_0=f["object_alerts"] == 0 and not f["false_alerts"], no_progress_0=np0,
-                 suspects_0=f["suspects"] == 0, contact_0=no_contact,
+                 suspects_0=_zero(f["suspects"]), contact_0=no_contact,
                  all_lines_done=set(range(LINES)) <= done,
                  edges_4_of_4=set(range(EDGES)) <= set(f["edges_done"]))
     elif g == "G6":
@@ -429,11 +451,16 @@ def judge(f):
                  all_lines_done=set(range(LINES)) <= done, laps_end_in_15_min=laps_end_in)
     elif g == "G8b":
         after = f["no_progress_after_onset"]
-        c.update(no_progress_within_5s=after is not None and after <= NO_PROGRESS_WITHIN,
+        c.update(no_progress_within_5s=(None if f["watch_missing"] else
+                                        after is not None and after <= NO_PROGRESS_WITHIN),
                  clean_no_progress_1=f["clean_no_progress"] == 1,
                  edge1_not_done=1 not in f["edges_done"] or f["edge1_end_reached"],
                  no_sent_after_no_progress=f["sent_after_no_progress"] == 0)
-    return {"checks": c, "pass": bool(c) and all(c.values())}
+    if not c:
+        return {"checks": c, "pass": False, "verdict": "not judged"}  # 판정 밖 참고(ref_off)
+    verdict = _all(*c.values())
+    return {"checks": c, "pass": verdict is True,
+            "verdict": {True: "pass", False: "fail", None: "undetermined"}[verdict]}
 
 
 # ---- 판 폴더 읽기 ----
@@ -490,7 +517,7 @@ def main():
     ap.add_argument("--json", type=Path)
     ap.add_argument("--check", action="store_true", help="버릴 판이면 끝 코드 3")
     a = ap.parse_args()
-    rows = []
+    rows, bad = [], 0
     for run in a.runs:
         f = load(run)
         why = discard(f)
@@ -501,11 +528,14 @@ def main():
             continue
         row = {"facts": f, "discard": why, **({} if why else judge(f))}
         rows.append(row)
-        print(json.dumps({"run": run.name, "discard": why, "pass": row.get("pass")},
-                         ensure_ascii=False))
+        bad += bool(why) or row["verdict"] in ("fail", "undetermined")
+        print(json.dumps({"run": run.name, "discard": why, "pass": row.get("pass"),
+                          "verdict": row.get("verdict")}, ensure_ascii=False))
     if a.json:
         a.json.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                           encoding="utf-8")
+    if bad:
+        sys.exit(4)
 
 
 if __name__ == "__main__":

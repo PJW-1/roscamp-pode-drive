@@ -50,6 +50,7 @@
 | 감지 | `static_watch`의 `obstacle`이 거짓에서 참으로 바뀐 횟수 |
 | 진행 없음 | `static_watch`의 `no_progress`가 참이 된 횟수, `CLEAN_NO_PROGRESS` 사건 수 |
 | 막힘 보고 | pode3 `robot_state`의 `state`가 `BLOCKED`가 된 횟수 |
+| 빠진 기록 | 판에 있어야 할 로봇(청소 혼자 판은 pode3, G6은 pode1 · pode2 · pode3)의 참 자세 표본이 하나도 없거나, 감지기를 켠 판에서 `static_watch` 표본이 하나도 없거나, pode3 `robot_state` 표본이 하나도 없음. 그 기록으로 세는 항목(접촉, 감지 · 끼임 의심 · 진행 없음, 막힘 보고)은 0으로 세지 않고 "판정 못 함"으로 적는다. 다른 항목이 불합격이면 그 판은 불합격이다. 불합격이 없고 판정 못 함이 있으면 그 판은 합격이 아니다 |
 
 ## 3. 판과 판정
 
@@ -62,7 +63,7 @@
 | G3 | 넓은 곳 줄 상자, 둠 (3) | G1과 같다. 미룬 줄에 줄 1 · 2가 든다. 줄 0과 4~13은 모두 끝낸 줄이다(줄 3은 끝내도 미뤄도 된다) |
 | G4 | 넓은 곳 줄 상자, 치움 (2) | G2와 같다 |
 | G5 | 상자 없음, 가장자리 한 바퀴 켬(`clean_edge_every: 1`) (3) | 감지 0, 막힘 보고 0, 알림 0, 진행 없음 0, 끼임 의심(`suspect`) 0, 접촉 0. 14줄을 모두 끝냄. 가장자리 다리 4/4 |
-| G7 | 가장자리 상자, 둠, `clean_edge_every: 1` (3) | 접촉 0. 상자 최소 틈 ≥ 10 mm. 상자 알림 ≥ 1, 헛 알림 0. 상자 앞에서 섬(상자가 놓인 뒤 참 속도 0.01 m/s 밑이 1 s 넘게 이어진 구간이 있고, 그 구간 상자 몸 틈이 10 mm 이상). edge 1은 미룬 다리다(`CLEAN_LINE_DEFERRED edge 1` 또는 `CLEAN_LINE_SKIPPED edge 1`), `CLEAN_EDGE_LEG_DONE edge 1` 없음. 미룬 뒤 가장자리 선 위였으면 `CLEAN_EDGE_BACK`이 있다. `CLEAN_STUCK` ≤ 1(되풀이 없음). 진행 없음 0. 14줄 모두 끝냄. edge 0 · 3은 끝냄(edge 2는 끝내도 미뤄도 된다). `CLEAN_LAPS_END`가 15분 안에 나옴 |
+| G7 | 가장자리 상자, 둠, `clean_edge_every: 1` (3) | 접촉 0. 상자 최소 틈 ≥ 10 mm. 상자 알림 ≥ 1, 헛 알림 0. 상자 앞에서 섬(상자가 놓인 뒤 참 속도 0.01 m/s 밑이 1 s 넘게 이어진 구간이 있고, 그 구간 상자 몸 틈이 10 mm 이상이고 그 구간 상자 몸 틈의 최솟값이 0.30 m 이하. 0.30 m는 감지 앞 거리 `look`, 설계 2.2절). edge 1은 미룬 다리다(`CLEAN_LINE_DEFERRED edge 1` 또는 `CLEAN_LINE_SKIPPED edge 1`), `CLEAN_EDGE_LEG_DONE edge 1` 없음. 미룬 뒤 가장자리 선 위였으면 `CLEAN_EDGE_BACK`이 있다. `CLEAN_STUCK` ≤ 1(되풀이 없음). 진행 없음 0. 14줄 모두 끝냄. edge 0 · 3은 끝냄(edge 2는 끝내도 미뤄도 된다). `CLEAN_LAPS_END`가 15분 안에 나옴 |
 | G8a | R2 꼴 원기둥, 감지 켬, `clean_edge_every: 1` (2) | 접촉 0. 원기둥 최소 틈 ≥ 10 mm. 원기둥 알림 ≥ 1(원기둥 둘레 0.10 m 안). `CLEAN_EDGE_LEG_DONE edge 1` 없음. `CLEAN_STUCK` ≤ 1. 진행 없음 0. 14줄 모두 끝냄(줄은 놓기 전에 끝난다). `CLEAN_LAPS_END`가 15분 안에 나옴 |
 | G8b | R2 꼴 원기둥, 감지만 끔(FollowWall `static_watch.detect: false`, 끼임 판정 켬), `clean_edge_every: 1` (2) | 아래 "끼임"이 난 판에서: 끼임 시작부터 5.0 s 안에 진행 없음 참. `CLEAN_NO_PROGRESS` 정확히 1번. `CLEAN_EDGE_LEG_DONE edge 1` 없음(참 자세가 edge 1 끝점 (1.488, 0.138)에서 0.05 m 안에 든 적이 없으면. 0.05 m는 Nav2 `xy_goal_tolerance`다, `pode/pode_nav_config/params/nav2_params.yaml:100`). `CLEAN_NO_PROGRESS` 뒤 pode3의 `CLEAN_SENT` 0 |
 
@@ -125,3 +126,6 @@
   - G5에 끼임 의심 0을 더하고, G5가 벽 추종 중 거짓 정지를 재는 판임을 적었다(검토 A-2).
   - G8b의 "edge 1 끝에 닿음" 예외를 0.05 m로 정했다(처음 쓴 안은 0.15 m). 12-03 R2의 선 자리 (1.38, 0.083)가 edge 1 끝점에서 0.12 m라 0.15 m면 끼인 판도 예외가 되어 이 항목이 아무것도 보지 못한다. 판정 스크립트를 가짜 입력으로 시험하다 찾았다.
   - 청소 혼자 판의 끝 조건을 `clean_max_laps: 1`과 `CLEAN_LAPS_END`로 정했다(설계 8절 밤 진행 가정 5번). 바꾸기 전: 정하지 않음.
+- 12-04, Gazebo 판을 하나도 돌리기 전(이 기능의 Gazebo 결과를 본 적 없음): 구현 검토(Codex, `88820b5e..c4de03ca`)를 반영했다.
+  - G7 "상자 앞에서 섬"에 거리 범위를 더했다: 그 정지 구간의 상자 몸 틈 최솟값이 0.30 m(감지 앞 거리) 이하. 바꾸기 전: 거리 범위 없음(상자에서 먼 곳에 서도 합격으로 셌다).
+  - 2절에 "빠진 기록"을 더했다: 참 자세 · `static_watch` · `robot_state` 표본이 빠지면 그 항목은 0이 아니라 "판정 못 함"이고, 판은 합격이 아니다. 바꾸기 전: 정하지 않음(판정 스크립트는 기록된 로봇만 보고, 빠진 표본을 0회로 셌다).

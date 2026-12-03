@@ -185,6 +185,131 @@ def test_g8b_without_a_wedge_is_rerun():
     assert any("wedge" in w for w in analyze.discard(f))
 
 
+# ---- 빠진 기록은 합격이 아니라 판정 못 함이다 ----
+def _g6(robots=("pode1", "pode2", "pode3")):
+    pytest.importorskip("fleet_core")
+    tracks = {"pode1": (0.12, 0.20), "pode2": (0.38, 0.20), "pode3": (1.20, 0.638)}
+    truth = {r: _truth_line(100, 110, x, x + 0.2, y) for r, (x, y) in tracks.items() if r in robots}
+    ev = [(120.0 + i, "ORDER_SHIPPED", "pode1", f"order {i}") for i in range(8)]
+    pairs = [(t, t) for t, *_ in truth.get("pode3", [])]
+    return analyze.facts_of("g6_1", truth, [], [(100.0, False, False, False)],
+                            [(100.0, "MOVING")], sorted(ev), [], pairs)
+
+
+def test_a_g6_run_with_every_robot_recorded_passes():
+    v = analyze.judge(_g6())
+    assert v["pass"] and v["verdict"] == "pass", v
+
+
+def test_a_missing_transport_truth_is_undetermined_not_a_pass():
+    f = _g6(robots=("pode1", "pode3"))
+    assert f["contact"]["pode2"] is None and f["truth_missing"] == ["pode2"]
+    v = analyze.judge(f)
+    assert v["checks"]["contact_0"] is None
+    assert not v["pass"] and v["verdict"] == "undetermined"
+
+
+def _g5(watch=True, states=True):
+    pytest.importorskip("fleet_core")
+    truth = {"pode3": _truth_line(100, 110, 1.20, 1.40, 0.638)}
+    edges = [(400.0 + k, "CLEAN_EDGE_LEG_DONE", "pode3", f"edge {k} ({k + 1}/4)") for k in range(4)]
+    ev = _events_lap(range(14), extra=edges)
+    pairs = [(t, t) for t, *_ in truth["pode3"]]
+    return analyze.facts_of("g5_1", truth, [], [(100.0, False, False, False)] if watch else [],
+                            [(100.0, "MOVING")] if states else [], ev, [], pairs)
+
+
+def test_a_good_g5_run_passes():
+    v = analyze.judge(_g5())
+    assert v["pass"] and v["verdict"] == "pass", v
+
+
+@pytest.mark.parametrize("kw, unknown", [
+    ({"watch": False}, {"detections_0", "suspects_0", "no_progress_0"}),
+    ({"states": False}, {"blocked_reports_0"})])
+def test_missing_watch_or_state_samples_are_undetermined(kw, unknown):
+    v = analyze.judge(_g5(**kw))
+    assert {k for k, x in v["checks"].items() if x is None} == unknown
+    assert not v["pass"] and v["verdict"] == "undetermined"
+
+
+def test_a_failed_check_wins_over_a_missing_record():
+    f = _g6(robots=("pode1", "pode3"))
+    f["shipped"] = 7
+    v = analyze.judge(f)
+    assert v["verdict"] == "fail" and not v["pass"]
+
+
+# ---- G7 "상자 앞에서 섬": 그 정지 구간의 상자 최소 틈이 감지 앞 거리(0.30 m) 안 ----
+def _g7_stop(gap):
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES["edge"].xy
+    # 가장자리 선을 동쪽으로 와서 몸 앞면과 상자 면 사이 gap에 선다
+    stop_x = box[0] - 0.04 - gap - 0.04
+    truth = {"pode3": _truth_line(100, 110, stop_x - 0.5, stop_x, box[1])
+             + _truth_line(110.1, 125, stop_x, stop_x, box[1])}
+    pairs = [(t, t) for t, *_ in truth["pode3"]]
+    return analyze.facts_of("g7_1", truth, [], [(100.0, False, False, False)], [],
+                            _events_lap(range(14)), _mover(box, 90.0), pairs)
+
+
+@pytest.mark.parametrize("gap, want", [(0.03, True), (0.29, True), (0.50, False)])
+def test_g7_stopping_before_the_box_needs_the_box_within_the_look_distance(gap, want):
+    assert _g7_stop(gap)["stopped_before_object"] is want
+
+
+# ---- run_boards.sh: 분석 오류면 멈추고, 끝에서 판정을 돌려 남긴다 ----
+def _boards(tmp_path, check_rc, judge_rc=0):
+    """run_boards.sh의 판 돌리기 · 판정만 대역 one · analyze로 돌린다(Gazebo 없이)."""
+    script = f"""
+RUN_BOARDS_LIB=1 source "{HERE / 'run_boards.sh'}"
+R="{tmp_path}"
+one() {{ mkdir -p "$R/$1"; echo "$1" >> "$R/ran.txt"; }}
+analyze() {{
+  if [ "$1" = --check ]; then
+    n=$(basename "$2"); echo "{{\\"run\\": \\"$n\\"}}"
+    for kv in {check_rc}; do [ "${{kv%%=*}}" = "$n" ] && return "${{kv#*=}}"; done
+    return 0
+  fi
+  echo "$*" > "$R/judged.txt"; return {judge_rc}
+}}
+boards g5_1 g5_2 g5_3
+echo "rc=$?"
+"""
+    run = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    ran = (tmp_path / "ran.txt").read_text().split() if (tmp_path / "ran.txt").exists() else []
+    judged = (tmp_path / "judged.txt").read_text() if (tmp_path / "judged.txt").exists() else None
+    rc = int(run.stdout.strip().rsplit("rc=", 1)[-1]) if "rc=" in run.stdout else None
+    return run, rc, ran, judged
+
+
+def test_boards_judge_every_run_at_the_end(tmp_path):
+    run, rc, ran, judged = _boards(tmp_path, "")
+    assert ran == ["g5_1", "g5_2", "g5_3"], run.stdout + run.stderr
+    assert rc == 0
+    assert judged is not None and "--json" in judged
+    assert all(f"{tmp_path}/g5_{i}" in judged for i in (1, 2, 3))
+
+
+def test_boards_report_a_failed_judgement(tmp_path):
+    run, rc, ran, judged = _boards(tmp_path, "", judge_rc=4)
+    assert rc == 4 and judged is not None
+
+
+def test_boards_stop_on_an_analysis_error_and_still_judge_what_ran(tmp_path):
+    run, rc, ran, judged = _boards(tmp_path, "g5_2=1")
+    assert ran == ["g5_1", "g5_2"], run.stdout + run.stderr
+    assert rc == 1
+    assert "analyze --check failed" in run.stdout
+    assert judged is not None and f"{tmp_path}/g5_1" in judged
+
+
+def test_boards_rerun_a_discarded_run(tmp_path):
+    run, rc, ran, judged = _boards(tmp_path, "g5_2=3")
+    assert ran == ["g5_1", "g5_2", "g5_2", "g5_2", "g5_3"], run.stdout + run.stderr
+    assert rc == 3
+
+
 def test_rising_edges_and_still_spans():
     assert analyze.rising([(0, False), (1, True), (2, True), (3, False), (4, True)]) == [1, 4]
     sp = [(t / 10, 0.0 if 10 <= t <= 30 else 0.1) for t in range(50)]

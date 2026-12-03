@@ -5,6 +5,9 @@
 # 판마다 board_mover.py가 물체를 놓고 치우며, CLEAN_LAPS_END(운반 판은 출고 8건도) 3 s 뒤나 시뮬 900 s에 끝낸다.
 # 판이 끝나면 analyze.py --check로 버릴 판(실시간 비 < 0.9, 물체 자세 기록 없음, G8b 끼임 없음)을 가려
 # <판>.discard_<시각>으로 옮기고 같은 이름으로 다시 돈다(두 번까지). 이미 있는 판 폴더는 덮어쓰지 않는다.
+# --check가 0 · 3 말고 다른 끝 코드(분석 오류)면 다음 판으로 가지 않고 멈춘다.
+# 끝에서(멈췄을 때도) 돈 판을 모두 analyze.py로 판정해 analysis.jsonl · judge.txt에 남긴다.
+# 끝 코드: 0 모두 합격, 1 분석 오류, 4 불합격 · 판정 못 함 · 버림이 있음, 3 세 번 버린 이름이 있음.
 # 빌드는 먼저: ~/gg_build/n4_static (주 세션 REPORT2 4절 명령)
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=/mnt/c/Users/pjw/ros2camp/wt/n4-static
@@ -24,34 +27,6 @@ on_signal() {
   exit 130
 }
 trap on_signal INT TERM
-cd "$HOME" || exit 1
-[ $# -gt 0 ] || { echo "usage: run_boards.sh <run...>|all"; exit 2; }
-
-source /opt/ros/jazzy/setup.bash
-source "$HOME/ros2_deps_ws/install/setup.bash" 2>/dev/null
-source "$HOME/pinky_deps_ws/install/local_setup.bash" 2>/dev/null
-source "$B/install/local_setup.bash" || { echo "no build at $B"; exit 1; }
-export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-# launch는 자기 자식에게만 GZ_PARTITION · GZ_IP를 준다. board_mover.py가 같은 Gazebo를 찾도록 같은 값을 내보낸다
-export GZ_PARTITION=fleet_gz_$DOMAIN GZ_IP=127.0.0.1
-unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
-      FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS
-
-if [ "$1" = all ]; then
-  set -- $(python3 -c "import sys; sys.path.insert(0, '$HERE'); import scenes
-order = ['g5', 'g1', 'g2', 'g3', 'g4', 'g7', 'g8a', 'g8b', 'g6', 'ref_off']
-print(' '.join(f'{g}_{i}' for g in order for i in range(1, scenes.COUNTS[g] + 1)))")
-fi
-for n in "$@"; do
-  python3 -c "import sys; sys.path.insert(0, '$HERE'); import scenes; scenes.board_of('$n')" 2>/dev/null \
-    || { echo "bad run name: $n"; exit 2; }
-  [ ! -e "$R/$n" ] || { echo "run folder exists, not overwriting: $R/$n"; exit 2; }
-done
-if pgrep -f "gz sim" > /dev/null; then
-  echo "gz sim already running; abort"; exit 1
-fi
-mkdir -p "$R"
-{ echo "code $(git -C "$W" rev-parse HEAD 2>/dev/null || echo unknown)"; date -Is; } > "$R/code_$(date +%H%M%S).txt"
 
 one() {  # $1 = 판 이름. 판 폴더를 만들고 launch, bag, mover를 돌린다
   local n=$1 out=$R/$1
@@ -106,16 +81,81 @@ print(b.scene, b.edge_every, b.watch, 'true' if b.manager else 'false', 'true' i
   cd "$HOME"
 }
 
-status=0
-for n in "$@"; do
-  for attempt in 1 2 3; do
-    one "$n"
-    check=$(python3 "$HERE/analyze.py" --check "$R/$n" 2>"$R/$n/check.err"); rc=$?
-    echo "$n attempt $attempt rc=$rc $check" | tee -a "$R/rtf_runs.txt"
-    [ $rc = 3 ] || break
-    mv "$R/$n" "$R/$n.discard_$(date +%H%M%S)"
-    if [ $attempt = 3 ]; then echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; fi
+analyze() { python3 "$HERE/analyze.py" "$@"; }
+
+# 판마다 돌리고 analyze.py --check로 버릴지 본다. 0이면 다음 판, 3이면 버리고 다시(두 번까지),
+# 그 밖의 끝 코드(분석 오류)면 그 자리에서 멈춘다(끝 코드 1)
+run_all() {
+  local n attempt check rc status=0
+  for n in "$@"; do
+    for attempt in 1 2 3; do
+      one "$n"
+      check=$(analyze --check "$R/$n" 2>"$R/$n/check.err"); rc=$?
+      echo "$n attempt $attempt rc=$rc $check" | tee -a "$R/rtf_runs.txt"
+      case $rc in
+        0) break ;;
+        3) mv "$R/$n" "$R/$n.discard_$(date +%H%M%S)"
+           if [ $attempt = 3 ]; then echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; fi ;;
+        *) echo "$n: analyze --check failed (rc=$rc), stopping; see $R/$n/check.err" | tee -a "$R/rtf_runs.txt"
+           return 1 ;;
+      esac
+    done
   done
+  return $status
+}
+
+# 남은 판 폴더를 모두 판정해 analysis.jsonl · judge.txt에 남긴다(끝 코드는 analyze.py의 것: 4면 불합격 · 판정 못 함 · 버림)
+judge_all() {
+  local n runs=()
+  for n in "$@"; do [ -d "$R/$n" ] && runs+=("$R/$n"); done
+  [ ${#runs[@]} -gt 0 ] || { echo "nothing to judge"; return 0; }
+  analyze "${runs[@]}" --json "$R/analysis.jsonl" > "$R/judge.txt" 2> "$R/judge.err"
+  local rc=$?
+  cat "$R/judge.txt"
+  echo "judged ${#runs[@]} runs rc=$rc -> $R/analysis.jsonl" | tee -a "$R/rtf_runs.txt"
+  return $rc
+}
+
+# 판을 돌리고 끝에서 판정한다. 분석 오류(1)가 가장 앞서고, 그다음 판정 끝 코드, 그다음 세 번 버림(3)
+boards() {
+  run_all "$@"; local ran=$?
+  judge_all "$@"; local judged=$?
+  echo "all done $(date -Is)"
+  if [ $ran = 1 ]; then return 1; fi
+  if [ $judged != 0 ]; then return $judged; fi
+  return $ran
+}
+
+# 시험은 RUN_BOARDS_LIB=1로 source해 위 함수만 쓴다(Gazebo · ROS 없이)
+[ -z "${RUN_BOARDS_LIB:-}" ] || return 0
+cd "$HOME" || exit 1
+[ $# -gt 0 ] || { echo "usage: run_boards.sh <run...>|all"; exit 2; }
+
+source /opt/ros/jazzy/setup.bash
+source "$HOME/ros2_deps_ws/install/setup.bash" 2>/dev/null
+source "$HOME/pinky_deps_ws/install/local_setup.bash" 2>/dev/null
+source "$B/install/local_setup.bash" || { echo "no build at $B"; exit 1; }
+export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+# launch는 자기 자식에게만 GZ_PARTITION · GZ_IP를 준다. board_mover.py가 같은 Gazebo를 찾도록 같은 값을 내보낸다
+export GZ_PARTITION=fleet_gz_$DOMAIN GZ_IP=127.0.0.1
+unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
+      FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS
+
+if [ "$1" = all ]; then
+  set -- $(python3 -c "import sys; sys.path.insert(0, '$HERE'); import scenes
+order = ['g5', 'g1', 'g2', 'g3', 'g4', 'g7', 'g8a', 'g8b', 'g6', 'ref_off']
+print(' '.join(f'{g}_{i}' for g in order for i in range(1, scenes.COUNTS[g] + 1)))")
+fi
+for n in "$@"; do
+  python3 -c "import sys; sys.path.insert(0, '$HERE'); import scenes; scenes.board_of('$n')" 2>/dev/null \
+    || { echo "bad run name: $n"; exit 2; }
+  [ ! -e "$R/$n" ] || { echo "run folder exists, not overwriting: $R/$n"; exit 2; }
 done
-echo "all done $(date -Is)"
-exit $status
+if pgrep -f "gz sim" > /dev/null; then
+  echo "gz sim already running; abort"; exit 1
+fi
+mkdir -p "$R"
+{ echo "code $(git -C "$W" rev-parse HEAD 2>/dev/null || echo unknown)"; date -Is; } > "$R/code_$(date +%H%M%S).txt"
+
+boards "$@"
+exit $?
