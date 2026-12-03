@@ -276,7 +276,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         if self.p.follow_watch_s <= 0 or seq == 0:
             return []
         if isinstance(g, Retreat):
-            if g.route is None or seq != g.seq:
+            # 처음 시간 한도가 지났으면 다시 보내지 않고 시간 초과에 맡긴다
+            if g.route is None or seq != g.seq or now - g.since >= g.allowance_s:
                 return []
         elif not isinstance(g, Move) or seq != g.seq or not g.nav_running:
             return []
@@ -284,7 +285,11 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             return self.nav_lost(seq, now, pose, obstacle)
         g.resends += 1
         if isinstance(g, Retreat):
-            return self._start_reverse_path(g, now, pose)
+            # 다시 보내도 물러나기 시간 한도는 늘리지 않는다
+            since, allowance = g.since, g.allowance_s
+            cmds = self._start_reverse_path(g, now, pose)
+            g.since, g.allowance_s = since, allowance
+            return cmds
         return self._send_rest(g, now, pose)
 
     # ---- 후진(BackUp) 결과 처리 ----

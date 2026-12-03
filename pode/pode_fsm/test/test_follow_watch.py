@@ -299,6 +299,24 @@ def test_a_retreat_path_that_runs_out_of_resends_fails_like_a_lost_follow_path()
     assert not fsm.has_goal()
 
 
+def test_a_resent_retreat_path_keeps_its_first_time_limit():
+    """다시 보내도 물러나기 시간 한도는 처음 그대로다(늘리지 않는다)."""
+    fsm = ready(pose=AT_P4, follow_watch_s=1.0)
+    _retreat(fsm)
+    g = fsm._active
+    since, allowance = g.since, g.allowance_s
+    assert _sends(fsm.follow_stale(g.seq, 2.0, AT_P4, no_obstacle))
+    assert (g.since, g.allowance_s) == (since, allowance)
+
+
+def test_a_retreat_past_its_time_limit_is_not_resent():
+    fsm = ready(pose=AT_P4, follow_watch_s=1.0)
+    _retreat(fsm)
+    g = fsm._active
+    assert fsm.follow_stale(g.seq, g.since + g.allowance_s, AT_P4, no_obstacle) == []
+    assert g.resends == 0
+
+
 def test_a_backup_retreat_is_not_watched():
     fsm = ready(follow_watch_s=1.0)
     fsm.retreat("r1", 1.0, 0.3, 0.1)
