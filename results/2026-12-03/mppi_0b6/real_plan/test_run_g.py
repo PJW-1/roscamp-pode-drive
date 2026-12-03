@@ -179,6 +179,6 @@ def test_watchers_stay_in_run_group():
 def test_pc_sim_dry_bounds_analysis_and_counts_g_valid():
     src = (HERE / "scripts" / "pc_sim_dry.sh").read_text()
     assert re.search(r"timeout \S+ ros2 pkg prefix pode_delay_comp", src)
-    assert re.search(r"timeout \S+ python3 \"\$plan/real_legs.py\"", src)
+    assert re.search(r"timeout .+? python3 \"\$plan/real_legs.py\"", src)
     assert re.search(r"timeout .+? python3 \"\$REPO/results/.*/g_valid.py\"", src)
     assert '[ "$grc" = 0 ]' in src.splitlines()[-1]

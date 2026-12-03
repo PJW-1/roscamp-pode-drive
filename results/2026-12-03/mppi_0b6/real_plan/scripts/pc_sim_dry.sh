@@ -89,13 +89,11 @@ cleanup
 trap - EXIT
 
 # ---- 분석: 남은 시간 안에서만 ----
-alim=$(( $(left) > 30 ? $(left) / 2 : 15 ))
-timeout $alim python3 "$plan/real_legs.py" --bag "$OUT/bag" --legs "$OUT/legs_pcsim.csv" --ns "/$NS" \
-  --log "$OUT/launch_sim.out" --out-dir "$OUT/analysis" > "$OUT/real_legs.out" 2>&1
-lrc=$?
-timeout $(( $(left) > 15 ? $(left) : 15 )) python3 "$REPO/results/2026-12-03/mppi_0b6/sim/g_valid.py" --run "$OUT" --ns "/$NS" \
-  --name FollowPathMPPI_G --others FollowPathMPPI > "$OUT/g_valid.json" 2> "$OUT/g_valid.err"
-grc=$?
+lrc=124; grc=124  # 시간이 없으면 건너뜀
+if [ "$(left)" -gt 2 ]; then timeout $(( $(left) / 2 )) python3 "$plan/real_legs.py" --bag "$OUT/bag" --legs "$OUT/legs_pcsim.csv" --ns "/$NS" \
+  --log "$OUT/launch_sim.out" --out-dir "$OUT/analysis" > "$OUT/real_legs.out" 2>&1; lrc=$?; fi
+if [ "$(left)" -gt 1 ]; then timeout $(left) python3 "$REPO/results/2026-12-03/mppi_0b6/sim/g_valid.py" --run "$OUT" --ns "/$NS" \
+  --name FollowPathMPPI_G --others FollowPathMPPI > "$OUT/g_valid.json" 2> "$OUT/g_valid.err"; grc=$?; fi
 line=$(grep -h "delay_comp FollowPathMPPI_G:" "$OUT/launch_sim.out" | tail -1)
 summary=$(python3 - "$OUT/analysis/summary.json" <<'EOF' 2>/dev/null
 import json, sys
