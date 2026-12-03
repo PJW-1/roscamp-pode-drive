@@ -165,6 +165,7 @@ class FleetManagerNode(Node):
         self._last_zones = None
         self._last_assignments = None
         self._pode_states = {}
+        self._lost_notes: dict[str, str] = {}
         self._arm_states = {}
         self._arm_fed = {}
         self._arm_lost = set()  # 상태가 끊겨 코어에 알린 팔
@@ -361,6 +362,11 @@ class FleetManagerNode(Node):
                                      adapters.robot_report_id(msg),
                                      *adapters.robot_obstacle(msg),
                                      adapters.robot_local_yield(msg))
+            # 같은 사유는 3 s 동안 실려 오므로 바뀔 때 한 번만 넘긴다
+            note = adapters.robot_lost_note(msg)
+            if note and note != self._lost_notes.get(robot):
+                self.core.on_robot_note(robot, note)
+            self._lost_notes[robot] = note
 
     def _on_move_plan(self, robot, msg: MovePlan) -> None:
         if self.silent() or not self._reachable(robot):

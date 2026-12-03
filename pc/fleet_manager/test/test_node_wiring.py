@@ -483,6 +483,22 @@ def test_a_move_plan_with_a_core_that_has_no_handler_yet_is_dropped():
     FleetManagerNode._on_move_plan(node, "pode1", MovePlan(order_id="O-7", seq_id=3))
 
 
+def test_a_command_loss_note_reaches_the_core_once_per_new_code():
+    """RobotState.detail의 NAV_CMD_LOST는 바뀔 때 한 번만 코어에 넘긴다(같은 사유가 3 s 실려 온다)."""
+    notes = []
+    core = SimpleNamespace(on_robot_state=lambda *a: None,
+                           on_robot_note=lambda robot, note: notes.append((robot, note)))
+    node = SimpleNamespace(core=core, silent=lambda: False, _reachable=lambda _r: True,
+                           _pode_states={}, _lost_notes={},
+                           _mode_sync=SimpleNamespace(on_state=lambda *a: None),
+                           _observe_lock=lambda *a: None)
+    for detail in ("", "NAV_CMD_LOST H2 seq=7", "NAV_CMD_LOST H2 seq=7", "",
+                   "NAV_CMD_LOST H1 seq=9", "LOW_BATTERY"):
+        FleetManagerNode._on_robot_state(node, "pode1", RobotState(robot_id="pode1",
+                                                                    detail=detail))
+    assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
+
+
 def test_force_ship_refuses_an_order_it_does_not_know_with_the_reason(graph):
     """강제 출고 창구(TripCommand). 모르는 주문은 NOT_FOUND로 거절한다."""
     fms = graph.fms
