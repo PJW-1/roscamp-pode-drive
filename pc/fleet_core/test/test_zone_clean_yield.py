@@ -6,12 +6,23 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from itertools import pairwise
 from types import SimpleNamespace
 
 from fleet_core.common.commands import CancelCmd, RetreatCmd
 from fleet_core.common.params import load_params
+from fleet_core.fleet_map.geometry import segments_cross
 from fleet_core.traffic.mission import RUN, STOP
-from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, HOME, LINE, LINES, YIELD, _path_gap
+from fleet_core.traffic.zone.cleaning import (
+    BACK,
+    BAY_IN,
+    HOME,
+    LINE,
+    LINES,
+    YIELD,
+    YIELD_TRIES,
+    _path_gap,
+)
 from fleet_core.traffic.zone.robots import Dispatch, Goal
 from fleet_core.traffic.zone.routes import Route
 from test_zone_cleaning import CLEANER_NAME, World, _blocked
@@ -551,3 +562,34 @@ def test_yield_parameters_are_loaded():
     assert p.clean_yield_wait_s > 0 and p.clean_stuck_s > 0
     assert p.clean_yield_margin_m > 0
     assert BACK == "back"
+    assert p.clean_yield_skip_across is False
+
+
+def _yield_tries(skip_across: bool):
+    """운반 로봇 길(E-3 -> Q2 -> Q1 -> W) 바로 남쪽에 선 청소 로봇이 A*로 찾아 본 비킬 점들."""
+    w = _at_q1("E-3")
+    t = w.t
+    t.params = replace(t.params, clean_yield_skip_across=skip_across)
+    m, other = t._robots[CLEANER_NAME], t._robots["pode1"]
+    m.x, m.y = here = (1.0625, 0.1375)
+    ahead = t._band_ahead(t._clean_band(other, full=True))
+    tried, way = [], t._clean_plan.way
+
+    def spy(a, b):
+        tried.append(b)
+        return way(a, b)
+
+    t._clean_plan.way = spy
+    t._clean_yield_leg(m, other)
+    across = [s for s in tried
+              if any(segments_cross(here, s, c, d) for c, d in pairwise(ahead))]
+    return ahead, tried, across
+
+
+def test_skip_across_does_not_spend_tries_on_spots_beyond_the_transport_way():
+    ahead, tried, across = _yield_tries(False)
+    # 끄면 가까운 40개가 모두 운반 로봇 길 건너편이라 예산을 다 쓴다
+    assert len(ahead) >= 2 and len(tried) == YIELD_TRIES and len(across) == YIELD_TRIES
+    ahead, tried, across = _yield_tries(True)
+    # 켜면 건너편 점은 세지도 A*로 찾지도 않는다
+    assert tried and not across and len(tried) < YIELD_TRIES

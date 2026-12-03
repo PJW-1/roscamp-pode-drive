@@ -1131,12 +1131,16 @@ class Cleaning:
         rest = [o for o in self._robots.values() if o is not m and o is not other and o.placed]
         body, start_gap = 2 * p.footprint_radius_m, math.dist(here, pos)
         tries = 0
+        skip_across = p.clean_yield_skip_across and len(ahead) >= 2
         for spot in spots:
             if _path_gap(spot, band) <= reach + p.clean_yield_margin_m or any(
                     math.dist(spot, (o.x, o.y)) <= p.clean_conflict_reach_m for o in rest):
                 continue
             # 지점을 못 쥐는 거리에서 그 지점의 띠 안에 서면, 그 지점을 쥐고 오는 로봇에게 길이 막힌다
             if self._beside_unheld_node(spot, reach):
+                continue
+            # 켜면 운반 로봇 길 건너편 점은 세지도 A*로 찾지도 않는다
+            if skip_across and any(segments_cross(here, spot, c, d) for c, d in pairwise(ahead)):
                 continue
             tries += 1
             if tries > YIELD_TRIES:

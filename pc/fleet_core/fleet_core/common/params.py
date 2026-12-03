@@ -131,6 +131,8 @@ class FleetParams:
     clean_conflict_ahead_m: float = 1.0
     clean_yield_band_m: float = 0.30
     clean_yield_margin_m: float = 0.05
+    # 비킬 점 고르기에서 운반 로봇 길 건너편 점은 세지 않는다
+    clean_yield_skip_across: bool = False
     # 운반 로봇이 보고한 실제 Nav2 경로로 띠를 그린다
     clean_band_from_plan: bool = True
     clean_plan_max_age_s: float = 60.0
