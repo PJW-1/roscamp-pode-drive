@@ -33,3 +33,35 @@ Gazebo main 기준 판(`docs/gz_cleaner_baseline_criteria_2026-12-03.md`)과 같
 | 판 | 로봇 코드(운반 · 청소) | `on_move_plan` 줄 수 | 재생 같음 | CLEAN_HOME | CLEAN_STUCK | 사건별 실제 경로 띠 · 곧은 선 띠 · 받은 경로 m | 운반 막힘 시작 |
 |---|---|---|---|---|---|---|---|
 | | | | | | | | |
+
+## 5. 어색한 장면 메모
+
+판 중에 눈으로 본 어색한 장면을 시각(벽시계)과 로봇 이름으로 적는다. 판 뒤 관제 기록 · 로봇 로그와 맞춰 본다.
+
+| 판 | 벽시계 | 로봇 | 장면 | 판 뒤 맞춘 기록 |
+|---|---|---|---|---|
+| | | | | |
+
+### 5.1 "MOVING인데 안 움직임"
+
+- 장면: 관제 화면이나 `state`는 `MOVING`(목표 있음)인데 로봇이 제자리에 서 있다. 바퀴도 돌지 않는다.
+- 2026-12-03 Gazebo 기준 판 run_5에서 한 번 났다. 청소 로봇이 비킬 목표를 받고 14.6 s 동안 `cmd_vel`을 내지 않았고, 다음 목표가 오자 움직였다(`docs/report_2026-12-03_gz_run5_cause.md` 2절). 취소 직후 보낸 새 `FollowPath`가 Nav2 대기 칸에 남는 명령 유실로 보고, 고치는 일은 6주차에 한다(`docs/design_followpath_cancel_race_2026-12-03.md`).
+- 보면 적는다: 벽시계, 로봇, 선 자리, 몇 초 서 있었는지, 다음 목표가 왔을 때 움직였는지.
+- 판 뒤 관제 기록에서 같은 때의 사건을 찾는다. 5 s 뒤 `NO_START`, 12 s 뒤 `GOAL_STALLED` · `GOAL_RETRY`가 나온다.
+
+  ```bash
+  grep -n -E '"code": "(NO_START|GOAL_STALLED|GOAL_RETRY)"' fleet_<TAG>.jsonl
+  ```
+
+- 판 뒤 로봇마다 Nav2 로그에서 명령 유실 흔적을 찾는다. 로봇 Nav2 로그 수준은 기본 `warn`이지만, 이 줄은 ERROR라서 남는다. `start.sh`의 기록은 `~/nav2fleet_real/logs/launch_*.log`에 있다.
+
+  ```bash
+  # 로봇에서(판마다 새 launch_*.log가 생긴다)
+  grep -H -n "Forgot to handle a preemption" ~/nav2fleet_real/logs/launch_*.log
+  # PC에서 세 대를 한 번에(<pode1 주소> 등은 그날 라우터 주소)
+  for h in <pode1 주소> <pode2 주소> <pode3 주소>; do echo "== $h"; ssh pinky@$h 'grep -H -n "Forgot to handle a preemption" ~/nav2fleet_real/logs/launch_*.log'; done
+  ```
+
+  - 찾은 줄의 시각(괄호 안 유닉스 초)이 관제 기록의 `NO_START` · `GOAL_STALLED` 몇 s 뒤, 다음 이동 명령 때인지 본다. 그렇다면 같은 명령 유실이다.
+  - 줄이 없는데 장면이 있었으면, 다른 원인(costmap, 막힘, 위치 추정)으로 보고 로봇 bag(`cmd_vel`, `scan`, `amcl_pose`)을 본다.
+

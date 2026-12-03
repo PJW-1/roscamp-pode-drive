@@ -118,3 +118,5 @@ PYTHONPATH=pc/fleet_core python3 results/2026-12-03/gz_run5_cause/cause_replay.p
   - 관제 쪽에서 덜 다치게 하는 길: 지금은 `GOAL_STALLED`(12 s)를 기다린 뒤 다시 시도하는데, 이 시간을 줄이기.
   - Nav2 쪽: 1.3.13 뒤 판에서 이 구간이 고쳐졌는지 확인하기.
 - 다음 Gazebo 판에서 원인을 바로 가리려면 Nav2 로그 수준을 `info`로 올리는 방법이 있다(`nav_log_level:=info`). 기본값은 바꾸지 않았다.
+
+사용자 결정(12-03): 명령 유실은 6주차에 고친다. 다음 Gazebo 진단 판은 `nav_log_level:=info`로 돈다(기본값은 그대로). 후보와 시험 방법은 [`design_followpath_cancel_race_2026-12-03.md`](design_followpath_cancel_race_2026-12-03.md)에 적었다.
