@@ -86,3 +86,20 @@ def test_a_slow_command_held_into_the_window_counts_from_the_window_start():
 def test_commands_with_the_same_time_do_not_end_the_count():
     c = [(0.0, 0.0, 0.5), (0.05, 0.0, 0.0), (0.05, 0.0, 0.0), (0.10, 0.1, 0.0)]
     assert hz.leg_hesitation(c, 0.0, 10.0)["hes_s"] == pytest.approx(0.05)
+
+
+def test_a_window_inside_one_command_still_counts():
+    c = [(0.0, 0.0, 0.0), (0.10, 0.0, 0.0), (0.20, 0.1, 0.0)]
+    assert hz.leg_hesitation(c, 0.02, 0.08)["low_v_s"] == pytest.approx(0.06)
+
+
+def test_hesitation_that_began_long_before_the_window_is_still_found():
+    c = cmds([(0.0, 0.5)] * 2 + [(0.0, 0.0)] * 200 + [(0.1, 0.0)] * 2)
+    r = hz.leg_hesitation(c, 8.0, 9.0)
+    assert r["hes_s"] == pytest.approx(1.0)
+    assert r["rot_pieces"] == 0
+
+
+def test_a_rotation_piece_that_runs_past_the_window_end_is_counted():
+    c = [(0.05, 0.0, 0.5), (0.10, 0.0, 0.5), (0.15, 0.0, 0.5), (0.20, 0.1, 0.0)]
+    assert hz.leg_hesitation(c, 0.0, 0.12)["rot_pieces"] == 1

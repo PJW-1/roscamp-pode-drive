@@ -23,48 +23,54 @@ HERE = Path(__file__).resolve().parent
 ANALYSIS = HERE.parents[2] / "2026-12-02" / "mppi_pi4_real" / "analysis"
 V_MIN = 0.02
 JOIN = 0.15  # handoff_classify의 잇기 간격과 같다
-PAD = 5.0
 
 sys.path.insert(0, str(ANALYSIS))
 
 
-def leg_hesitation(cmd, t0, t1, v_min=V_MIN):
-    """cmd [(t, v, w)]의 [t0, t1] 구간에서 머뭇거림. 구간 안에 명령이 없으면 None."""
+def prepare(cmd):
+    """bag 하나에 한 번: 명령 시각, 회전 조각, 명령마다 회전 조각인지."""
     from handoff_classify import rot_pieces
 
-    ts = [c[0] for c in cmd]
-    if bisect.bisect_left(ts, t0) >= bisect.bisect_right(ts, t1):
-        return None
-    # 구간 앞 PAD 초부터 본다: 구간 시작에 걸친 명령과 그 앞 회전 조각을 놓치지 않게
-    lo, hi = bisect.bisect_left(ts, t0 - PAD), min(len(cmd), bisect.bisect_right(ts, t1) + 1)
-    sub = cmd[lo:hi]
-    n = len(sub)
+    pieces = rot_pieces(cmd)
+    rot = [False] * len(cmd)
+    for i, j in pieces:
+        for k in range(i, j + 1):
+            rot[k] = True
+    return [c[0] for c in cmd], pieces, rot
+
+
+def leg_hesitation(cmd, t0, t1, v_min=V_MIN, prep=None):
+    """cmd [(t, v, w)]의 [t0, t1] 구간에서 머뭇거림. 구간에 걸친 명령이 없으면 None."""
+    ts, pieces, rot = prep or prepare(cmd)
+    n = len(cmd)
 
     def span(i):
         """명령 i가 맡는 시간 가운데 구간 안의 몫. 다음 명령이 없으면 0, 끊겼으면 None."""
         if i + 1 >= n:
             return 0.0
-        if sub[i + 1][0] - sub[i][0] >= JOIN:
+        if ts[i + 1] - ts[i] >= JOIN:
             return None
-        return max(0.0, min(sub[i + 1][0], t1) - max(sub[i][0], t0))
+        return max(0.0, min(ts[i + 1], t1) - max(ts[i], t0))
 
-    pieces = rot_pieces(sub)
-    rot = set()
-    for i, j in pieces:
-        rot.update(range(i, j + 1))
-    low = sum(span(i) or 0.0 for i in range(n) if i not in rot and abs(sub[i][1]) < v_min)
+    lo, hi = max(0, bisect.bisect_right(ts, t0) - 1), bisect.bisect_right(ts, t1)
+    if not any(t0 <= ts[i] <= t1 or (span(i) or 0.0) > 0.0 for i in range(lo, hi)):
+        return None
+    low = sum(span(i) or 0.0 for i in range(lo, hi) if not rot[i] and abs(cmd[i][1]) < v_min)
+    # 구간에 닿을 수 있는 조각: 구간 앞에서 끝난 마지막 조각과 구간 안에서 끝난 조각
+    ends = [ts[j] for _, j in pieces]
+    first = max(0, bisect.bisect_left(ends, t0) - 1)
     hes = 0.0
-    for _, j in pieces:
+    for _, j in pieces[first:bisect.bisect_right(ends, t1)]:
         if span(j) is None:
             continue
         q = j + 1
-        while q < n and q not in rot and abs(sub[q][1]) < v_min and sub[q][0] < t1:
+        while q < n and not rot[q] and abs(cmd[q][1]) < v_min and ts[q] < t1:
             d = span(q)
             if d is None:
                 break
             hes += d
             q += 1
-    return {"hes_s": hes, "low_v_s": low, "rot_pieces": sum(t0 <= sub[j][0] <= t1 for _, j in pieces)}
+    return {"hes_s": hes, "low_v_s": low, "rot_pieces": sum(ts[i] <= t1 and ts[j] >= t0 for i, j in pieces)}
 
 
 def mean_se(xs):
@@ -82,9 +88,9 @@ def analyze(bag_path: Path, cmd_topic: str, windows):
     for t, m in bag[cmd_topic]:
         tw = m.twist if hasattr(m, "twist") else m
         cmd.append((t, tw.linear.x, tw.angular.z))
-    rows = []
+    rows, prep = [], prepare(cmd)
     for t0, t1 in windows:
-        r = leg_hesitation(cmd, t0, t1)
+        r = leg_hesitation(cmd, t0, t1, prep=prep)
         rows.append({"t0": t0, "t1": t1, **(r or {"hes_s": None, "low_v_s": None, "rot_pieces": None})})
     return rows
 
