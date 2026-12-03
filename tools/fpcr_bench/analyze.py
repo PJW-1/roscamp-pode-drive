@@ -45,7 +45,8 @@ def classify(rec: dict) -> dict:
         out["unmeasured"] = rec["error"]
         return out
     b = rec.get("b_moveto") or {}
-    if b.get("reason") == "PATH_NOT_CONNECTED":
+    seen_new = any(not g["known"] and g["first"] >= 0.0 for g in rec.get("goals", []))
+    if b.get("reason") == "PATH_NOT_CONNECTED" and not seen_new:
         # 판이 보낸 B 경로가 로봇 자리와 이어지지 않았다(판 쪽 잘못): B goal을 가릴 수 없다
         out["unmeasured"] = "B path not connected (bench)"
         return out
