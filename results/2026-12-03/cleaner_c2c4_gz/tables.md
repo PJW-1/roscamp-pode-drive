@@ -1,3 +1,25 @@
+## (A) 충돌 검사를 켠 참고 판
+
+| 판 | 판 끝(모니터) | 출고 | CLEAN_STUCK | 바퀴 끝 | 가장자리 틈 2~4 cm | 바깥 벽 최소 틈 | 헛멈춤: 충돌 기록 / BLOCKED / 명령 0 |
+|---|---|---|---|---|---|---|---|
+| c1_ref_person_cc | — | 8 | 0 | 0 | — | 24.0 mm | 0 / 0 / 0 |
+| d1_ref_person_cleaner_cc | — | 8 | 120 | 0 | 100.0 % | 24.0 mm | 0 / 0 / 0 |
+| d2_ref_person_cleaner_cc | — | 8 | 0 | 0 | — | 24.0 mm | 0 / 0 / 0 |
+| d3_lap_cleaner_cc | PASS | 8 | 0 | 1 | 81.9 % | 19.3 mm | 0 / 0 / 0 |
+| d4_lap_cleaner_cc | PASS | 8 | 0 | 1 | 100.0 % | 21.7 mm | 0 / 0 / 0 |
+
+### 원기둥 판
+
+| 판 | 놓기 | 위치 요청(응답 참 / 보낸 수) | 실제 자리와 요청 자리 최대 차 | scan 점 수 | 원기둥 앞 멈춤 구간 | 원기둥 최소 틈 | BLOCKED(원기둥 있을 때) | 미룸 사건 |
+|---|---|---|---|---|---|---|---|---|
+| d1_ref_person_cleaner_cc | 성공 282.1 s | 3 / 6 | 0.0 m | 62 | 284.8~892.94 s, 틈 56.9 mm, edge 1 | 56.9 mm (284.8 s) | 287.81~892.88 s edge 1 | CLEAN_LINE_DEFERRED 3, CLEAN_STUCK 120 |
+
+### 헛멈춤 자리(원기둥이 없는 동안)
+
+| 판 | 종류 | 때 | 다리 | 자리(x, y, yaw) | 바깥 벽 틈 |
+|---|---|---|---|---|---|
+| — | 없음 | | | | |
+
 ## (B) 2~4 cm 밖 표본의 자리 (cause.py)
 
 | 판 | 끝낸 가장자리 다리 | 다리 | 구간 | 벽 | 표본 | 2 cm 밑 | 4 cm 넘음 |
@@ -101,4 +123,8 @@ b3_on try 0 | sim 451.22 wall 453.59 rtf 0.9948 | [b3_on] launch exit 1 after 47
 b4_on try 0 | sim 449.64 wall 449.73 rtf 0.9998 | [b4_on] launch exit 1 after 462s 2026-12-03T13:53:01+09:00
 b5_on try 0 | sim 463.54 wall 464.04 rtf 0.9989 | [b5_on] launch exit 1 after 482s 2026-12-03T14:01:42+09:00
 b6_on try 0 | sim 332.24 wall 332.46 rtf 0.9994 | [b6_on] launch exit 1 after 352s 2026-12-03T14:08:13+09:00
+d1_ref_person_cleaner_cc try 0 | sim 892.91 wall 893.77 rtf 0.9990 | [d1_ref_person_cleaner_cc] launch exit 124 after 914s 2026-12-03T14:24:15+09:00
+d2_ref_person_cleaner_cc try 0 | sim 887.87 wall 893.67 rtf 0.9935 | [d2_ref_person_cleaner_cc] launch exit 124 after 914s 2026-12-03T14:40:26+09:00
+d3_lap_cleaner_cc try 0 | sim 333.76 wall 344.13 rtf 0.9699 | [d3_lap_cleaner_cc] launch exit 1 after 362s 2026-12-03T14:47:10+09:00
+d4_lap_cleaner_cc try 0 | sim 335.02 wall 346.39 rtf 0.9672 | [d4_lap_cleaner_cc] launch exit 1 after 373s 2026-12-03T14:54:02+09:00
 ```
