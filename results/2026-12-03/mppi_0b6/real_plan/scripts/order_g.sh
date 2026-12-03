@@ -19,6 +19,10 @@ MAIN=$$
 # BAG 1(기본): 로봇 bag을 켠다. 0: 끈다(CPU 견줌용). CTL G(기본) | RPP: Nav2 goal 구간을 모는 controller(스택은 같다)
 BAG=${BAG-1}
 CTL=${CTL-G}
+# SSH_MUX 0(기본): 로봇에 물을 때마다 새로 접속한다. 1: 접속 하나를 계속 쓴다(감시 접속이 로봇 CPU를 치는지 가리기용)
+SSH_MUX=${SSH_MUX-0}
+# 감시 간격(s). 5 ~ 15만 받는다
+WATCH_S=${WATCH_S-15}
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../../.." && pwd)
@@ -36,14 +40,18 @@ SEL=$G; [ "$CTL" = G ] || SEL=$RPP
 [[ $BAG == 0 || $BAG == 1 ]] || { echo "bad BAG: $BAG"; exit 2; }
 [[ $CTL == G || $CTL == RPP ]] || { echo "bad CTL: $CTL"; exit 2; }
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
+[[ $SSH_MUX == 0 || $SSH_MUX == 1 ]] || { echo "bad SSH_MUX: $SSH_MUX"; exit 2; }
+[[ $WATCH_S =~ ^[0-9]+$ ]] && (( 10#$WATCH_S >= 5 && 10#$WATCH_S <= 15 )) || { echo "bad WATCH_S: $WATCH_S"; exit 2; }
 [[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 dry() { [ "$DRY" = 1 ]; }
 say() { if dry; then echo "$*"; else echo "$(date +%T) $*" | tee -a "$log"; fi; }
 die() { say "멈춤: $*"; exit 1; }
+mux=()
+[ "$SSH_MUX" = 0 ] || mux=(-o ControlMaster=auto -o "ControlPath=${XDG_RUNTIME_DIR:-/tmp}/order_g_%C" -o ControlPersist=60)
 rs() {
   if dry; then echo "[robot] $1"; return 0; fi
-  ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$R" "cd ~/nav2fleet_real || exit 1; $1"
+  ssh "${mux[@]}" -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$R" "cd ~/nav2fleet_real || exit 1; $1"
 }
 pc() {
   if dry; then echo "[pc] $*"; return 0; fi
@@ -197,7 +205,7 @@ stop_run() {
 # over_slow는 로그의 창 줄로 본다. 구간 끝의 초과는 다음 G 구간이 시작돼야 창 줄이 찍힌다(판 뒤 timing_report가 모두 센다)
 health_watch() {
   local th over seen=0 miss=0
-  while sleep 15; do
+  while sleep "$WATCH_S"; do
     th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
     if [ -n "$th" ] && (( (th & 0xF) != 0 )); then say "멈춤: 지금 쓰로틀 비트가 켜졌다($th)"; stop_run; return; fi
     over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
@@ -218,7 +226,7 @@ health_watch() {
 }
 if dry; then
   [ "$CTL" = G ] && echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$G/compute_ms (G가 Nav2 goal을 몰면 온다)"
-  echo "[robot] 15 s마다 vcgencmd get_throttled, launch 로그 over_slow"
+  echo "[robot] $WATCH_S s마다 vcgencmd get_throttled, launch 로그 over_slow"
 else
   rm -f "$runs/.fleet_$TAG.pid"
   if [ "$CTL" = G ]; then

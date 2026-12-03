@@ -62,7 +62,7 @@ def _watch(tmp_path, th, over, stop):
     (tmp_path / "n").write_text("0\n")
     (tmp_path / ".fleet_t.pid").write_text(f"{fleet.pid}\n")
     harness = f"""set -u
-runs={tmp_path}; TAG=t; MAIN={main.pid}; OVER_SLOW_STOP={stop}
+runs={tmp_path}; TAG=t; MAIN={main.pid}; OVER_SLOW_STOP={stop}; WATCH_S=15
 say() {{ echo "$*" >> "$runs/say"; }}
 sleep() {{ command sleep 0.02; }}
 rs() {{
@@ -226,4 +226,41 @@ def test_pc_bag_and_top_leftovers_are_handled():
     assert 'kill -TERM "$pcbag"' in stop
     # 옛 top pid 파일은 기록을 켜기 전에(정리가 읽을 수 있기 전에) 지운다
     assert src.index("rm -f logs/cpu_$TAG.pid logs/top_$TAG.pid") < src.index("started=1")
+
+
+def _rs_args(tmp_path, mux):
+    # rs를 떼어 가짜 ssh로 돌려 넘어간 인자를 본다
+    src = SCRIPT.read_text()
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "ssh").write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+    (fake / "ssh").chmod(0o755)
+    setup = "\n".join(l for l in src.splitlines() if l.startswith("mux=") or l.startswith('[ "$SSH_MUX" = 0 ]'))
+    harness = f"set -u\nR=robot; DRY=0; SSH_MUX={mux}; HOME={tmp_path}\ndry() {{ false; }}\n{setup}\n{_fn(src, 'rs')}\nrs 'echo hi'\n"
+    run = subprocess.run(["bash", "-c", harness], env={"PATH": f"{fake}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=20)
+    assert run.returncode == 0, run.stderr
+    return run.stdout.splitlines()
+
+
+def test_ssh_keeps_one_connection_only_when_asked(tmp_path):
+    # 기본은 물을 때마다 새 접속(지금까지의 판과 같다). SSH_MUX=1이면 접속 하나를 계속 쓴다
+    args = _rs_args(tmp_path, 0)
+    assert "BatchMode=yes" in args and "robot" in args and not any("Control" in a for a in args)
+    (tmp_path / "bin" / "ssh").unlink()
+    (tmp_path / "bin").rmdir()
+    args = _rs_args(tmp_path, 1)
+    assert "ControlMaster=auto" in args and "ControlPersist=60" in args and any(a.startswith("ControlPath=") for a in args)
+    assert "BatchMode=yes" in args and args[-1].endswith("echo hi")
+
+
+def test_watch_interval_can_only_be_shortened():
+    src = SCRIPT.read_text()
+    assert "WATCH_S=${WATCH_S-15}" in src and 'while sleep "$WATCH_S"; do' in _fn(src, "health_watch")
+    for extra in ({"WATCH_S": "16"}, {"WATCH_S": "4"}, {"WATCH_S": "x"}, {"WATCH_S": ""}, {"SSH_MUX": "2"}, {"SSH_MUX": ""}):
+        run, _ = _dry(**extra)
+        assert run.returncode == 2, extra
+    run, lines = _dry(WATCH_S="7", SSH_MUX="1")
+    assert run.returncode == 0 and any("7 s마다 vcgencmd" in line for line in lines)
+    run, lines = _dry()
+    assert any("15 s마다 vcgencmd" in line for line in lines)
 
