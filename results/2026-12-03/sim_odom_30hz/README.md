@@ -21,7 +21,7 @@
 | `colcon test --packages-select fleet_gz_sim`(새 빌드 폴더, 12 패키지 빌드 뒤) | 690 tests, 0 errors, 0 failures, 0 skipped |
 | Gazebo bag의 odom 간격(아래) | p05 · p50 · p95 모두 0.0360 s, 27.8 Hz |
 
-bag 확인 방법: 로봇 한 대를 headless로 띄우고(`one_pode.launch.py gui:=false rviz:=false fsm:=false start:=O_IN`, 도메인 65, `.heavy_run.lock`을 쥐고) 주행 없이 `/pode1/odom`과 `/clock`을 25 s 녹화했다. 스크립트는 이 폴더의 `check.sh`, 간격 계산은 `intervals.py`, 출력은 `check.out` · `intervals.txt`다.
+bag 확인 방법: 로봇 한 대를 headless로 띄우고(`one_pode.launch.py gui:=false rviz:=false fsm:=false start:=O_IN`, 도메인 65, `.heavy_run.lock`을 쥐고) 주행 없이 `/pode1/odom`과 `/clock`을 25 s 녹화했다. 스크립트는 이 폴더의 `check.sh`, 간격 계산은 `intervals.py`, 출력은 `check.out` · `intervals.txt`다. 저장소에 둔 `check.sh`는 돌린 것에서 두 가지만 다르다: 앞 판의 bag이 있으면 지우지 않고 멈추며, 다시 돌릴 때 도메인과 폴더를 바꾸라는 주석이 있다(경로와 빌드 폴더는 이 PC 것이라 다른 곳에서는 고쳐 쓴다).
 
 ```
 n 669 interval p05 0.0360 p50 0.0360 p95 0.0360 mean 0.0360 rate 27.8 Hz rtf 1.000
@@ -36,7 +36,7 @@ n 669 interval p05 0.0360 p50 0.0360 p95 0.0360 mean 0.0360 rate 27.8 Hz rtf 1.0
 - **시뮬 odom · odom TF 기본 주기가 50 Hz → 30 Hz(실제 27.8 Hz)로 바뀐다.** odom 속도를 입력으로 쓰는 것(RotationShim 닫힌 고리, MPPI 출발 상태, pode_fsm의 odom 입력)이 모두 영향을 받는다.
 - 이 병합 전에 잰 Gazebo 기준선은 모두 odom 50 Hz였다. 예외는 선택 인자로 30 Hz를 준 칸이다: `exp/mppi-0b6-2026-12-03`의 `M_odom30`과 (가) 칸 `G_oe3` · `G_e3box`.
 - 12-03에 FollowWall(c2c4) · 청소 기준선 세션이 50 Hz로 Gazebo 칸을 돌았으므로, 그 결과와 병합 뒤 결과는 조건이 다르다. 그래서 main 기본값은 아직 바꾸지 않았다.
-- `exp/mppi-0b6-2026-12-03`은 같은 파일에 선택 인자 `odom_hz`(one_pode `sim_odom_hz`, 기본 0 = 플러그인 기본)를 더했다. 두 브랜치를 모두 병합하면 이 태그 줄에서 충돌한다. 그때는 기본을 30으로 두고 `odom_hz`가 0보다 클 때만 그 값을 쓰게 합치면 된다.
+- 원격의 `exp/mppi-0b6-2026-12-03`(12-03 15:10 기준 `9e07a5e5`)은 같은 파일에 선택 인자 `odom_hz`(one_pode `sim_odom_hz`, 기본 0 = 플러그인 기본)를 더했다. 두 브랜치를 모두 병합하면 이 태그 줄에서 충돌한다. 그때는 기본을 30으로 두고 `odom_hz`가 0보다 클 때만 그 값을 쓰게 합치면 된다.
 
 ## STATUS에 넣을 한 줄 (병합하는 날 적는다)
 
