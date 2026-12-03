@@ -1,0 +1,372 @@
+t,t_local,cat,label
+1796294133.000,19:35:33.00,run_log,"== 1203_g_order 시작: pode2 주문 판(G), 시나리오 real_one_order_pode2.yaml (DRY=0)"
+1796294133.000,19:35:33.00,run_log,"로봇 코드: 1f7cf743 (main ae89155d + MPPI G bundle, exp/mppi-g-real-bundle-2026-12-03)"
+1796294134.000,19:35:34.00,run_log,throttle 시작: throttled=0x0 temp=62.8'C 
+1796294138.939,19:35:38.93,bag_rec,Event publisher thread: Started
+1796294138.954,19:35:38.95,bag_rec,Starting recording to 'bags/1203_g_order'
+1796294138.963,19:35:38.96,bag_rec,Listening for topics...
+1796294138.963,19:35:38.96,bag_rec,Topics discovery started.
+1796294138.963,19:35:38.96,bag_rec,Recording...
+1796294142.000,19:35:42.00,run_log,Nav2가 뜨기를 기다린다(최대 180 s)
+1796294149.112,19:35:49.11,log_other_node,INFO Robot initialized
+1796294149.777,19:35:49.77,log_sllidar_node,"INFO SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0"
+1796294149.905,19:35:49.90,bag_rec,Subscribed to topic '/pode2/tf'
+1796294149.928,19:35:49.92,bag_rec,Subscribed to topic '/pode2/tf_static'
+1796294150.254,19:35:50.25,others_bump,그 밖 330 코어 % (보드 100 %)
+1796294150.345,19:35:50.34,log_sllidar_node,INFO SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+1796294150.345,19:35:50.34,log_sllidar_node,INFO Firmware Ver: 1.02
+1796294150.345,19:35:50.34,log_sllidar_node,INFO Hardware Rev: 18
+1796294150.351,19:35:50.35,log_sllidar_node,INFO SLLidar health status : 0
+1796294150.351,19:35:50.35,log_sllidar_node,INFO SLLidar health status : OK.
+1796294150.453,19:35:50.45,bag_rec,Subscribed to topic '/pode2/scan'
+1796294150.629,19:35:50.62,log_sllidar_node,"INFO current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10"
+1796294151.254,19:35:51.25,others_bump,그 밖 333 코어 % (보드 100 %)
+1796294152.254,19:35:52.25,others_bump,그 밖 320 코어 % (보드 100 %)
+1796294152.750,19:35:52.75,bag_rec,Subscribed to topic '/pode2/cmd_vel'
+1796294152.896,19:35:52.89,log_cmd_watchdog,INFO watching /pode2/cmd_vel
+1796294153.259,19:35:53.25,others_bump,그 밖 332 코어 % (보드 100 %)
+1796294154.264,19:35:54.26,others_bump,그 밖 286 코어 % (보드 100 %)
+1796294155.264,19:35:55.26,others_bump,그 밖 317 코어 % (보드 100 %)
+1796294155.602,19:35:55.60,log_other_node,INFO Waiting for robot_description to be published on the robot_description topic...
+1796294155.821,19:35:55.82,log_other_node,"INFO Got description, configuring robot"
+1796294156.264,19:35:56.26,others_bump,그 밖 297 코어 % (보드 100 %)
+1796294156.545,19:35:56.54,log_pinky_bringup,INFO Initializing Pinky Bringup Node with Dynamixel...
+1796294156.726,19:35:56.72,log_pinky_bringup,INFO Wheel radius: 0.027
+1796294156.733,19:35:56.73,bag_rec,Subscribed to topic '/pode2/plan_kept'
+1796294156.746,19:35:56.74,log_pinky_bringup,INFO Wheel separation: 0.0961
+1796294156.822,19:35:56.82,log_pinky_bringup,INFO 1. Opening serial port...
+1796294156.921,19:35:56.92,log_pinky_bringup,INFO 2. Initializing motors...
+1796294157.015,19:35:57.01,gap,tf 수신 끊김 174 ms
+1796294157.264,19:35:57.26,others_bump,그 밖 304 코어 % (보드 100 %)
+1796294157.758,19:35:57.75,bag_rec,Subscribed to topic '/pode2/particle_cloud'
+1796294157.790,19:35:57.78,bag_rec,Subscribed to topic '/pode2/amcl_pose'
+1796294158.076,19:35:58.07,log_pinky_bringup,INFO Waiting for motors to be ready...
+1796294158.264,19:35:58.26,others_bump,그 밖 290 코어 % (보드 99 %)
+1796294158.336,19:35:58.33,bag_rec,Subscribed to topic '/pode2/local_costmap/published_footprint'
+1796294158.385,19:35:58.38,bag_rec,Subscribed to topic '/pode2/local_costmap/costmap'
+1796294158.458,19:35:58.45,bag_rec,Subscribed to topic '/pode2/state'
+1796294159.088,19:35:59.08,log_pinky_bringup,INFO 3. Setting initial RPM to zero...
+1796294159.092,19:35:59.09,log_pinky_bringup,INFO 4. Reading initial encoder values...
+1796294159.104,19:35:59.10,log_pinky_bringup,"INFO Initial Encoder read: L=2969, R=2956. Controller is responsive."
+1796294159.213,19:35:59.21,bag_rec,Subscribed to topic '/pode2/odom'
+1796294159.264,19:35:59.26,others_bump,그 밖 259 코어 % (보드 98 %)
+1796294159.317,19:35:59.31,log_pinky_bringup,INFO Pinky Bringup with Dynamixel has been started successfully.
+1796294159.658,19:35:59.65,log_pode_fsm,INFO pode_fsm for pode2 ready
+1796294159.669,19:35:59.66,amcl,amcl_pose
+1796294160.264,19:36:00.26,others_bump,그 밖 255 코어 % (보드 100 %)
+1796294160.741,19:36:00.74,bag_rec,Subscribed to topic '/pode2/transformed_global_plan'
+1796294160.785,19:36:00.78,bag_rec,Subscribed to topic '/pode2/optimal_trajectory'
+1796294160.801,19:36:00.80,bag_rec,Subscribed to topic '/pode2/FollowPathMPPI/compute_ms'
+1796294161.264,19:36:01.26,others_bump,그 밖 204 코어 % (보드 92 %)
+1796294161.340,19:36:01.33,bag_rec,Subscribed to topic '/pode2/FollowPathMPPI_G/delay_comp_pred'
+1796294161.351,19:36:01.35,bag_rec,Subscribed to topic '/pode2/FollowPathMPPI_G/compute_ms'
+1796294162.264,19:36:02.26,others_bump,그 밖 223 코어 % (보드 97 %)
+1796294162.277,19:36:02.27,bag_rec,Subscribed to topic '/pode2/plan'
+1796294163.264,19:36:03.26,others_bump,그 밖 257 코어 % (보드 98 %)
+1796294163.472,19:36:03.47,bag_rec,Message definition for topic '/pode2/navigate_to_pose/_action/status' with type 'action_ms
+1796294163.486,19:36:03.48,bag_rec,Subscribed to topic '/pode2/navigate_to_pose/_action/status'
+1796294163.995,19:36:03.99,costmap,local costmap
+1796294164.007,19:36:04.00,log_controller_server,WARN Parameter controller_server.verbose not found
+1796294164.264,19:36:04.26,others_bump,그 밖 210 코어 % (보드 89 %)
+1796294164.591,19:36:04.59,costmap,local costmap
+1796294165.192,19:36:05.19,costmap,local costmap
+1796294165.264,19:36:05.26,others_bump,그 밖 192 코어 % (보드 75 %)
+1796294165.806,19:36:05.80,costmap,local costmap
+1796294166.264,19:36:06.26,others_bump,그 밖 265 코어 % (보드 97 %)
+1796294166.391,19:36:06.39,costmap,local costmap
+1796294166.550,19:36:06.54,log_pode_fsm,INFO follow_path and navigate_to_pose servers are ready and Nav2 is active
+1796294166.990,19:36:06.99,costmap,local costmap
+1796294167.264,19:36:07.26,others_bump,그 밖 194 코어 % (보드 85 %)
+1796294167.591,19:36:07.59,costmap,local costmap
+1796294168.191,19:36:08.19,costmap,local costmap
+1796294168.790,19:36:08.79,costmap,local costmap
+1796294169.391,19:36:09.39,costmap,local costmap
+1796294169.992,19:36:09.99,costmap,local costmap
+1796294170.593,19:36:10.59,costmap,local costmap
+1796294171.190,19:36:11.19,costmap,local costmap
+1796294171.790,19:36:11.79,costmap,local costmap
+1796294172.390,19:36:12.39,costmap,local costmap
+1796294173.026,19:36:13.02,costmap,local costmap
+1796294173.590,19:36:13.59,costmap,local costmap
+1796294174.193,19:36:14.19,costmap,local costmap
+1796294174.274,19:36:14.27,others_bump,그 밖 235 코어 % (보드 89 %)
+1796294174.791,19:36:14.79,costmap,local costmap
+1796294175.392,19:36:15.39,costmap,local costmap
+1796294175.992,19:36:15.99,costmap,local costmap
+1796294176.593,19:36:16.59,costmap,local costmap
+1796294177.000,19:36:17.00,run_log,"controller: String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'F"
+1796294177.190,19:36:17.19,costmap,local costmap
+1796294177.790,19:36:17.79,costmap,local costmap
+1796294178.000,19:36:18.00,run_log,트리: String value is: /home/pinky/nav2fleet_ws/install/pode_nav_config/share/pode_nav_confi
+1796294178.390,19:36:18.39,costmap,local costmap
+1796294178.992,19:36:18.99,costmap,local costmap
+1796294179.591,19:36:19.59,costmap,local costmap
+1796294180.191,19:36:20.19,costmap,local costmap
+1796294180.794,19:36:20.79,costmap,local costmap
+1796294181.392,19:36:21.39,costmap,local costmap
+1796294181.992,19:36:21.99,costmap,local costmap
+1796294182.590,19:36:22.59,costmap,local costmap
+1796294183.191,19:36:23.19,costmap,local costmap
+1796294183.791,19:36:23.79,costmap,local costmap
+1796294184.000,19:36:24.00,run_log,배터리: 70.87999725341797
+1796294184.000,19:36:24.00,run_log,고름: FollowPathMPPI_G
+1796294184.391,19:36:24.39,costmap,local costmap
+1796294184.991,19:36:24.99,costmap,local costmap
+1796294185.590,19:36:25.59,costmap,local costmap
+1796294186.190,19:36:26.19,costmap,local costmap
+1796294186.790,19:36:26.79,costmap,local costmap
+1796294187.152,19:36:27.15,bag_rec,Subscribed to topic '/pode2/controller_selector'
+1796294187.170,19:36:27.17,selector,controller FollowPathMPPI_G
+1796294187.391,19:36:27.39,costmap,local costmap
+1796294187.995,19:36:27.99,costmap,local costmap
+1796294188.591,19:36:28.59,costmap,local costmap
+1796294189.190,19:36:29.19,costmap,local costmap
+1796294189.791,19:36:29.79,costmap,local costmap
+1796294190.000,19:36:30.00,run_log,== 관제 시작(작업공간 /home/ane/gg_build/real-tc). 20 s 뒤 주문 R-001. 로봇이 P-1에 서면 Ctrl+C
+1796294190.391,19:36:30.39,costmap,local costmap
+1796294190.991,19:36:30.99,costmap,local costmap
+1796294191.594,19:36:31.59,costmap,local costmap
+1796294192.190,19:36:32.19,costmap,local costmap
+1796294192.791,19:36:32.79,costmap,local costmap
+1796294193.391,19:36:33.39,costmap,local costmap
+1796294193.774,19:36:33.77,fleet_other,"real_dock_wait: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own "
+1796294193.991,19:36:33.99,costmap,local costmap
+1796294194.594,19:36:34.59,costmap,local costmap
+1796294195.191,19:36:35.19,costmap,local costmap
+1796294195.284,19:36:35.28,others_bump,그 밖 247 코어 % (보드 94 %)
+1796294195.791,19:36:35.79,costmap,local costmap
+1796294196.391,19:36:36.39,costmap,local costmap
+1796294196.993,19:36:36.99,costmap,local costmap
+1796294197.590,19:36:37.59,costmap,local costmap
+1796294198.190,19:36:38.19,costmap,local costmap
+1796294198.790,19:36:38.79,costmap,local costmap
+1796294199.390,19:36:39.39,costmap,local costmap
+1796294199.994,19:36:39.99,costmap,local costmap
+1796294200.591,19:36:40.59,costmap,local costmap
+1796294201.190,19:36:41.19,costmap,local costmap
+1796294201.791,19:36:41.79,costmap,local costmap
+1796294202.390,19:36:42.39,costmap,local costmap
+1796294202.991,19:36:42.99,costmap,local costmap
+1796294203.591,19:36:43.59,costmap,local costmap
+1796294204.190,19:36:44.19,costmap,local costmap
+1796294204.790,19:36:44.79,costmap,local costmap
+1796294205.392,19:36:45.39,costmap,local costmap
+1796294205.996,19:36:45.99,costmap,local costmap
+1796294206.591,19:36:46.59,costmap,local costmap
+1796294207.191,19:36:47.19,costmap,local costmap
+1796294207.284,19:36:47.28,others_bump,그 밖 224 코어 % (보드 89 %)
+1796294207.790,19:36:47.79,costmap,local costmap
+1796294208.391,19:36:48.39,costmap,local costmap
+1796294208.991,19:36:48.99,costmap,local costmap
+1796294209.591,19:36:49.59,costmap,local costmap
+1796294210.190,19:36:50.19,costmap,local costmap
+1796294210.790,19:36:50.79,costmap,local costmap
+1796294211.390,19:36:51.39,costmap,local costmap
+1796294211.993,19:36:51.99,costmap,local costmap
+1796294212.591,19:36:52.59,costmap,local costmap
+1796294213.190,19:36:53.19,costmap,local costmap
+1796294213.689,19:36:53.68,fleet_cmd,MoveOrderCmd
+1796294213.731,19:36:53.73,fleet,ZONE_GRANTED HALL to Q2
+1796294213.732,19:36:53.73,fleet,"ORDER_SENT pode2-1: base to Q2, horizon to W"
+1796294213.799,19:36:53.79,costmap,local costmap
+1796294213.890,19:36:53.89,robot_state,pode2 IDLE->MOVING
+1796294214.391,19:36:54.39,costmap,local costmap
+1796294214.819,19:36:54.81,nav_goal,goal 27a5f9 EXECUTING
+1796294214.840,19:36:54.84,plan,plan 130 poses
+1796294214.885,19:36:54.88,plan_kept,plan_kept 130 poses
+1796294214.892,19:36:54.89,fleet,SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-1
+1796294214.908,19:36:54.90,log_controller_server,WARN No progress checker was specified in parameter 'current_progress_checker'. Server will use
+1796294214.961,19:36:54.96,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0853 Hz.
+1796294214.989,19:36:54.98,fleet_in,on_move_plan
+1796294215.006,19:36:55.00,costmap,local costmap
+1796294215.593,19:36:55.59,costmap,local costmap
+1796294215.879,19:36:55.87,amcl,amcl_pose
+1796294215.938,19:36:55.93,plan,plan 129 poses
+1796294216.000,19:36:56.00,run_log,G 확인: FollowPathMPPI_G/compute_ms가 왔다(G가 Nav2 goal을 몬다)
+1796294216.103,19:36:56.10,plan_kept,plan_kept 129 poses
+1796294216.168,19:36:56.16,amcl,amcl_pose
+1796294216.193,19:36:56.19,costmap,local costmap
+1796294216.360,19:36:56.35,amcl,amcl_pose
+1796294216.559,19:36:56.55,amcl,amcl_pose
+1796294216.700,19:36:56.70,g_leg,G 구간 0 첫 호출
+1796294216.701,19:36:56.70,timing_window,창 줄(늦게 찍힘) n=1 max=14.08 over=0 win=52.7
+1796294216.776,19:36:56.77,amcl,amcl_pose
+1796294216.802,19:36:56.80,costmap,local costmap
+1796294216.867,19:36:56.86,amcl,amcl_pose
+1796294217.055,19:36:57.05,amcl,amcl_pose
+1796294217.149,19:36:57.14,plan,plan 128 poses
+1796294217.269,19:36:57.26,amcl,amcl_pose
+1796294217.335,19:36:57.33,plan_kept,plan_kept 128 poses
+1796294217.405,19:36:57.40,costmap,local costmap
+1796294217.545,19:36:57.54,amcl,amcl_pose
+1796294217.995,19:36:57.99,costmap,local costmap
+1796294218.062,19:36:58.06,amcl,amcl_pose
+1796294218.385,19:36:58.38,plan,plan 113 poses
+1796294218.518,19:36:58.51,plan_kept,plan_kept 113 poses
+1796294218.600,19:36:58.59,costmap,local costmap
+1796294218.850,19:36:58.85,amcl,amcl_pose
+1796294219.190,19:36:59.19,costmap,local costmap
+1796294219.567,19:36:59.56,amcl,amcl_pose
+1796294219.578,19:36:59.57,plan,plan 101 poses
+1796294219.690,19:36:59.68,plan_kept,plan_kept 101 poses
+1796294219.793,19:36:59.79,costmap,local costmap
+1796294220.146,19:37:00.14,amcl,amcl_pose
+1796294220.393,19:37:00.39,costmap,local costmap
+1796294220.736,19:37:00.73,plan,plan 93 poses
+1796294220.818,19:37:00.81,plan_kept,plan_kept 93 poses
+1796294220.972,19:37:00.97,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2173 Hz.
+1796294221.002,19:37:01.00,costmap,local costmap
+1796294221.549,19:37:01.54,amcl,amcl_pose
+1796294221.592,19:37:01.59,costmap,local costmap
+1796294221.878,19:37:01.87,plan,plan 84 poses
+1796294222.026,19:37:02.02,plan_kept,plan_kept 84 poses
+1796294222.136,19:37:02.13,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.7150 Hz.
+1796294222.201,19:37:02.20,costmap,local costmap
+1796294222.655,19:37:02.65,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7703 Hz.
+1796294222.802,19:37:02.80,costmap,local costmap
+1796294222.870,19:37:02.86,amcl,amcl_pose
+1796294223.095,19:37:03.09,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.2109 Hz.
+1796294223.180,19:37:03.17,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.8098 Hz.
+1796294223.225,19:37:03.22,plan,plan 69 poses
+1796294223.294,19:37:03.29,others_bump,그 밖 208 코어 % (보드 96 %)
+1796294223.434,19:37:03.43,costmap,local costmap
+1796294223.457,19:37:03.45,plan_kept,plan_kept 69 poses
+1796294223.583,19:37:03.58,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6255 Hz.
+1796294223.745,19:37:03.74,amcl,amcl_pose
+1796294223.751,19:37:03.75,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.0142 Hz.
+1796294224.000,19:37:04.00,costmap,local costmap
+1796294224.087,19:37:04.08,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.4002 Hz.
+1796294224.171,19:37:04.17,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.9687 Hz.
+1796294224.294,19:37:04.29,others_bump,그 밖 230 코어 % (보드 99 %)
+1796294224.595,19:37:04.59,costmap,local costmap
+1796294224.681,19:37:04.68,plan,plan 53 poses
+1796294224.737,19:37:04.73,plan_kept,plan_kept 53 poses
+1796294224.841,19:37:04.84,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.5080 Hz.
+1796294224.989,19:37:04.98,fleet_in,on_move_plan
+1796294225.055,19:37:05.05,amcl,amcl_pose
+1796294225.193,19:37:05.19,costmap,local costmap
+1796294225.780,19:37:05.78,plan,plan 41 poses
+1796294225.809,19:37:05.80,costmap,local costmap
+1796294225.824,19:37:05.82,plan_kept,plan_kept 41 poses
+1796294225.901,19:37:05.90,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.8644 Hz.
+1796294226.342,19:37:06.34,amcl,amcl_pose
+1796294226.392,19:37:06.39,costmap,local costmap
+1796294226.721,19:37:06.72,timing_window,창 줄(늦게 찍힘) n=194 max=83.83 over=4 win=10.0
+1796294226.884,19:37:06.88,plan,plan 37 poses
+1796294226.936,19:37:06.93,plan_kept,plan_kept 37 poses
+1796294227.006,19:37:07.00,costmap,local costmap
+1796294227.490,19:37:07.49,fleet_cmd,MoveOrderCmd
+1796294227.492,19:37:07.49,fleet,ZONE_GRANTED HALL to Q1
+1796294227.494,19:37:07.49,fleet,ORDER_UPDATED pode2-1 update 1: base to Q1
+1796294227.571,19:37:07.57,log_pode_fsm,INFO goal ended: SUPERSEDED
+1796294227.589,19:37:07.58,fleet_in,on_move_result
+1796294227.592,19:37:07.59,costmap,local costmap
+1796294227.641,19:37:07.64,amcl,amcl_pose
+1796294228.009,19:37:08.00,plan,plan 24 poses
+1796294228.073,19:37:08.07,plan_kept,plan_kept 24 poses
+1796294228.191,19:37:08.19,costmap,local costmap
+1796294228.792,19:37:08.79,costmap,local costmap
+1796294228.951,19:37:08.95,amcl,amcl_pose
+1796294229.119,19:37:09.11,plan,plan 10 poses
+1796294229.150,19:37:09.14,plan_kept,plan_kept 10 poses
+1796294229.250,19:37:09.24,nav_goal,goal 27a5f9 CANCELING
+1796294229.262,19:37:09.26,g_leg,G 구간 0 끝 호출
+1796294229.275,19:37:09.27,log_other_node,ERROR Failed to get result for follow_path in node halt!
+1796294229.278,19:37:09.27,nav_goal,goal 27a5f9 CANCELED
+1796294229.289,19:37:09.28,fleet_in,on_move_plan
+1796294229.289,19:37:09.28,fleet_cmd,MoveOrderCmd
+1796294229.290,19:37:09.29,fleet,SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+1796294229.291,19:37:09.29,fleet,ZONE_GRANTED HALL+WORK_DOCK to W
+1796294229.295,19:37:09.29,fleet,ORDER_UPDATED pode2-1 update 2: base to W
+1796294229.344,19:37:09.34,log_pode_fsm,INFO goal ended: SUPERSEDED
+1796294229.391,19:37:09.39,costmap,local costmap
+1796294229.395,19:37:09.39,fleet_in,on_move_result
+1796294229.991,19:37:09.99,costmap,local costmap
+1796294230.436,19:37:10.43,amcl,amcl_pose
+1796294230.591,19:37:10.59,costmap,local costmap
+1796294230.939,19:37:10.93,amcl,amcl_pose
+1796294231.133,19:37:11.13,amcl,amcl_pose
+1796294231.191,19:37:11.19,costmap,local costmap
+1796294231.428,19:37:11.42,amcl,amcl_pose
+1796294231.731,19:37:11.73,amcl,amcl_pose
+1796294231.793,19:37:11.79,costmap,local costmap
+1796294232.039,19:37:12.03,amcl,amcl_pose
+1796294232.335,19:37:12.33,amcl,amcl_pose
+1796294232.390,19:37:12.39,costmap,local costmap
+1796294232.536,19:37:12.53,amcl,amcl_pose
+1796294232.832,19:37:12.83,amcl,amcl_pose
+1796294232.991,19:37:12.99,costmap,local costmap
+1796294233.134,19:37:13.13,amcl,amcl_pose
+1796294233.392,19:37:13.39,fleet,SEGMENT_DONE pode2-1 seq 3 (follow_path) to Q1
+1796294233.434,19:37:13.43,amcl,amcl_pose
+1796294233.592,19:37:13.59,costmap,local costmap
+1796294233.731,19:37:13.73,amcl,amcl_pose
+1796294234.035,19:37:14.03,amcl,amcl_pose
+1796294234.191,19:37:14.19,costmap,local costmap
+1796294234.332,19:37:14.33,amcl,amcl_pose
+1796294234.633,19:37:14.63,amcl,amcl_pose
+1796294234.790,19:37:14.79,costmap,local costmap
+1796294235.391,19:37:15.39,costmap,local costmap
+1796294235.992,19:37:15.99,costmap,local costmap
+1796294236.089,19:37:16.08,fleet_in,on_move_result
+1796294236.089,19:37:16.08,fleet_cmd,DockCmd
+1796294236.092,19:37:16.09,fleet,SEGMENT_DONE pode2-1 seq 4 (follow_path) to W
+1796294236.233,19:37:16.23,amcl,amcl_pose
+1796294236.289,19:37:16.28,robot_state,pode2 MOVING->IDLE
+1796294236.592,19:37:16.59,costmap,local costmap
+1796294237.191,19:37:17.19,costmap,local costmap
+1796294237.791,19:37:17.79,costmap,local costmap
+1796294238.391,19:37:18.39,costmap,local costmap
+1796294238.992,19:37:18.99,costmap,local costmap
+1796294239.113,19:37:19.11,fleet_other,"real_dock_wait: pode2: dock WORK ok (2.1, -5.7) cm"
+1796294239.189,19:37:19.18,fleet_in,on_dock_result
+1796294239.190,19:37:19.19,fleet_cmd,FillCmd
+1796294239.192,19:37:19.19,fleet,"DOCKED at WORK: x 2.1 cm, y -5.7 cm, yaw 0.0 deg"
+1796294239.193,19:37:19.19,fleet,ORDER_BOUND R-001
+1796294239.600,19:37:19.60,costmap,local costmap
+1796294240.000,19:37:20.00,run_log,멈춤: MPPI 호출이 50 ms를 넘었다(over_slow 창 1개)
+1796294240.192,19:37:20.19,costmap,local costmap
+1796294240.294,19:37:20.29,others_bump,그 밖 216 코어 % (보드 88 %)
+1796294240.899,19:37:20.89,costmap,local costmap
+1796294241.000,19:37:21.00,run_log,Ctrl+C
+1796294241.000,19:37:21.00,run_log,== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지
+1796294241.294,19:37:21.29,others_bump,그 밖 263 코어 % (보드 93 %)
+1796294241.390,19:37:21.39,costmap,local costmap
+1796294241.992,19:37:21.99,costmap,local costmap
+1796294242.591,19:37:22.59,costmap,local costmap
+1796294243.190,19:37:23.19,costmap,local costmap
+1796294243.791,19:37:23.79,costmap,local costmap
+1796294244.391,19:37:24.39,costmap,local costmap
+1796294244.996,19:37:24.99,costmap,local costmap
+1796294245.594,19:37:25.59,costmap,local costmap
+1796294246.190,19:37:26.19,costmap,local costmap
+1796294246.791,19:37:26.79,costmap,local costmap
+1796294247.391,19:37:27.39,costmap,local costmap
+1796294247.991,19:37:27.99,costmap,local costmap
+1796294248.591,19:37:28.59,costmap,local costmap
+1796294249.190,19:37:29.19,costmap,local costmap
+1796294249.791,19:37:29.79,costmap,local costmap
+1796294250.391,19:37:30.39,costmap,local costmap
+1796294250.992,19:37:30.99,costmap,local costmap
+1796294251.000,19:37:31.00,run_log,PAUSE 실패: 요약 줄이 없을 수 있다
+1796294251.590,19:37:31.59,costmap,local costmap
+1796294252.195,19:37:32.19,costmap,local costmap
+1796294252.850,19:37:32.84,costmap,local costmap
+1796294253.304,19:37:33.30,others_bump,그 밖 264 코어 % (보드 91 %)
+1796294253.406,19:37:33.40,costmap,local costmap
+1796294254.020,19:37:34.01,costmap,local costmap
+1796294254.304,19:37:34.30,others_bump,그 밖 322 코어 % (보드 100 %)
+1796294254.632,19:37:34.63,costmap,local costmap
+1796294255.304,19:37:35.30,others_bump,그 밖 326 코어 % (보드 100 %)
+1796294255.322,19:37:35.32,costmap,local costmap
+1796294255.817,19:37:35.81,costmap,local costmap
+1796294279.000,19:37:59.00,run_log,stop.sh가 실패했다. 한 번 더 내린다
+1796294280.000,19:38:00.00,run_log,!!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+1796294283.234,19:38:03.23,bag_rec,Topics discovery stopped.
+1796294283.235,19:38:03.23,bag_rec,Pausing recording.
+1796294283.235,19:38:03.23,bag_rec,Writing remaining messages from cache to the bag. It may take a while
+1796294283.271,19:38:03.27,bag_rec,Recording stopped
+1796294283.305,19:38:03.30,bag_rec,Event publisher thread: Exited
+1796294284.000,19:38:04.00,run_log,throttle 끝: throttled=0x0 temp=71.5'C 
+1796294289.000,19:38:09.00,run_log,가져온 곳: /home/ane/ros2camp/wt/mppi-0b6-run/results/2026-12-03/mppi_0b6/real_plan/robot (lau
+1796294289.000,19:38:09.00,run_log,== 기록(계산 시간. G가 Nav2 goal 구간을 몰았으면 호출 수가 0보다 크다)
