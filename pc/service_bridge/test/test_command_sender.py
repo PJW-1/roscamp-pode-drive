@@ -159,7 +159,8 @@ def test_rejected_reply_writes_final(spin, pool, conn, seeded):
     assert len(fleet.received) == 1
 
 
-def test_wake_sends_without_waiting_timer(spin, pool, conn, seeded):
+def test_wake_sends_without_waiting_timer(spin, pool, conn, seeded, monkeypatch):
+    monkeypatch.setattr(command_sender, "TICK_SEC", 30.0)  # 타이머가 대신 보낼 수 없게 한다
     fleet = FakeFleet()
     bridge = _bridge(pool)
     spin(fleet.node, bridge)
@@ -167,7 +168,7 @@ def test_wake_sends_without_waiting_timer(spin, pool, conn, seeded):
     time.sleep(1.2)  # 1 s 타이머가 한 번 지나가게
     key, trip = _place(conn, seeded)
     bridge.wake_commands()
-    # 깨움이 없으면 다음 타이머(최대 1 s)에서야 보낸다. 천장은 넉넉히 두되 타이머보다 짧게 확인한다
+    # 타이머는 30 s라 깨움이 없으면 보내지 못한다. 보냈다면 깨움 덕이다
     t0 = time.monotonic()
     assert _until(lambda: fleet.received == [("force_partial", key, trip)], 5)
     assert time.monotonic() - t0 < 3.0

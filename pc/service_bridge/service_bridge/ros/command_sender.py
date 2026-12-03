@@ -43,6 +43,7 @@ class _Row:
     client: Any = None
     sent_at: float = field(default=0.0)
     resp: Any = None       # 받았지만 DB에 아직 못 쓴 응답. 다음 확인에서 먼저 다시 쓴다
+    resp_at: float = 0.0   # 쥔 응답을 마지막으로 쓰려 한 시각(monotonic)
     capped: bool = False   # 동시 요청 수 한도 때문에 보내지 못한 적이 있음
 
 
@@ -63,6 +64,8 @@ class CommandSender:
         self._guard = None
         self._rows: dict[str, _Row] = {}
         self._read_ok = False  # 첫 읽기가 성공했는가
+        self._read_at = 0.0    # 마지막으로 성공한 읽기의 시각(monotonic)
+        self._trigger_at = 0.0  # 빠른 확인이 마무리를 부탁한 마지막 시각
 
     def start(self) -> None:
         """명령마다 클라이언트 하나. 켜질 때 남은 행도 이어서 보내도록 첫 확인을 바로 시킨다."""
@@ -96,12 +99,15 @@ class CommandSender:
         """DB를 읽지 않고, 마지막 목록으로 시간 초과 · 다시 보내기만 처리한다 (IR-40의 2 s · 1 s 간격을 지키려고)."""
         try:
             self._collect_replies()
-            if self._read_ok:
-                # 다시 보내기만. 처음 보내는 것은 방금 DB로 창을 확인한 한 번 확인에서만 한다
+            now = time.monotonic()
+            if self._read_ok and now - self._read_at < 1.5 * TICK_SEC:
+                # 읽기가 계속 실패해 목록이 낡았으면 보내지 않는다. 다시 보내기만. 처음 보내는 것은 방금 DB로 창을 확인한 한 번 확인에서만 한다
                 self._send([i for i in self._items if not i.expired
                             and self._rows.get(i.request_id) is not None
                             and self._rows[i.request_id].tries > 0])
-            if any(r.future is None and r.tries >= MAX_TRIES for r in self._rows.values()):
+            if (now - self._trigger_at >= TICK_SEC
+                    and any(r.future is None and r.tries >= MAX_TRIES for r in self._rows.values())):
+                self._trigger_at = now  # 못 끝나도 DB는 TICK_SEC에 한 번만 두드린다
                 self._guard.trigger()  # 마지막 시도가 끝났으니 마무리(④)는 한 번 확인에서
         except Exception as e:
             self._node.get_logger().warning(f"관리 명령 빠른 확인 실패: {e!r}",
@@ -110,8 +116,10 @@ class CommandSender:
     def _collect_replies(self) -> None:
         now = time.monotonic()
         for request_id, row in list(self._rows.items()):
-            if row.resp is not None:  # 앞에서 DB에 못 쓴 응답이 먼저
-                self._record_resp(request_id, row)
+            if row.resp is not None:  # 앞에서 DB에 못 쓴 응답이 먼저 (TICK_SEC에 한 번만)
+                if now - row.resp_at >= TICK_SEC:
+                    row.resp_at = now
+                    self._record_resp(request_id, row)
             elif row.future is None:
                 continue
             elif row.future.done():  # 응답이 먼저. 시간 초과 판정보다 앞
@@ -161,6 +169,7 @@ class CommandSender:
             else:
                 row.item = item
         self._read_ok = True
+        self._read_at = time.monotonic()
         self._items = items
         for request_id in [r for r, row in self._rows.items()
                            if r not in listed and row.future is None]:
@@ -194,8 +203,9 @@ class CommandSender:
         in_flight = sum(1 for r in self._rows.values() if r.future is not None)
         for item in items:  # created_at 순
             row = self._rows.get(item.request_id)
-            if row is None or row.future is not None or row.resp is not None or now < row.due:
-                continue
+            if (row is None or row.future is not None or row.resp is not None or now < row.due
+                    or row.tries >= MAX_TRIES or item.expired):
+                continue  # 5번을 다 썼거나 창이 지난 행은 보내지 않는다(마무리는 _finish_rows)
             if in_flight >= MAX_IN_FLIGHT:
                 row.capped = True
                 continue

@@ -3,7 +3,6 @@ import { adminStatusText, adminColumn, robotWord, productName, centralText, CENT
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
-export const ARMS = ["arm_left", "arm_right", "arm_ship"];
 export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
 const COMMAND_OF = { trip: "force_partial", robot: "fault_resolved" };
 
