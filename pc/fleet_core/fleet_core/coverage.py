@@ -397,13 +397,7 @@ def transit(grid: CleanGrid, free: np.ndarray, a: Point, b: Point, radius: float
             free &= np.hypot(xs - q[0], ys - q[1]) > gap
     cells = astar(free, grid.cell(a), grid.cell(b), wide)
     pts = _dedup([a, *(grid.centre(c) for c in cells[1:-1]), b])
-    out = _shorten(grid, pts, radius, away)
-    # 줄일 수 없으면 _shorten은 A* 꺾은선을 그대로 돌려준다. 그 꺾은선도 비켜 갈 거리를
-    # (칸 사이 대각선 몫 칸 반까지) 지키지 못하면 길이 없는 것으로 친다
-    tol = grid.res / 2
-    if any(_point_segment(q, p, r) < gap - tol for q, gap in away for p, r in pairwise(out)):
-        raise ValueError("no path keeps away from the remembered obstacles")
-    return out
+    return _shorten(grid, pts, radius, away)
 
 
 def _outside(grid: CleanGrid, free: np.ndarray, centre: Point, radius: float) -> np.ndarray:
