@@ -15,7 +15,8 @@ for line in open(run / "fleet_record.jsonl"):
     r = json.loads(line)
     if r.get("out") == "MoveCmd" and r.get("robot") == "pode3" and 215 <= r.get("t", 0) <= 240:
         p = r.get("path") or []
-        print(f"{r['t']:7.2f} {r['target_id']} 첫 경로 방향 {p[0][2] if p else None:.3f} rad, 점 {len(p)}")
+        head = f"{p[0][2]:.3f} rad" if p else "없음"
+        print(f"{r['t']:7.2f} {r['target_id']} 첫 경로 방향 {head}, 점 {len(p)}")
 tr = gz.truth(run / "bag")["pode3"]
 shelves = [gz.rect(r) for r in gz.SITE.shelves]
 last = -1.0
