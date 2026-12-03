@@ -44,10 +44,11 @@ public:
 protected:
   void scanCallback(sensor_msgs::msg::LaserScan::ConstSharedPtr msg);
   void mapCallback(nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg);
-  // 이번 주기의 보정량을 구하고 진단 값을 채운다
+  // 이번 주기의 보정량(옆 벽)을 구하고 진단 값을 채운다. offset은 경로를 옮길 양(지도 틀, 앞 벽 몫 포함)
   double updateCorrection(
     const geometry_msgs::msg::PoseStamped & pose, msg::FollowWallState & state,
-    double & normal_x, double & normal_y, std::size_t & start, std::size_t & nearest);
+    msg::FollowWallState & front_state, double & offset_x, double & offset_y,
+    std::size_t & start, std::size_t & nearest);
 
   rclcpp_lifecycle::LifecycleNode::WeakPtr node_;
   std::shared_ptr<tf2_ros::Buffer> tf_;
@@ -62,6 +63,7 @@ protected:
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
   rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr map_sub_;
   rclcpp_lifecycle::LifecyclePublisher<msg::FollowWallState>::SharedPtr state_pub_;
+  rclcpp_lifecycle::LifecyclePublisher<msg::FollowWallState>::SharedPtr front_state_pub_;
 
   std::mutex data_mutex_;
   sensor_msgs::msg::LaserScan::ConstSharedPtr scan_;
@@ -77,6 +79,11 @@ protected:
   double shift_taper_length_{0.20};
   double scan_timeout_{0.3};
   double transform_tolerance_{0.1};  // 품은 RPP 값을 읽어 쓴다
+  // 앞 벽 보정(기본 끔): 모퉁이에 들기 전 앞 벽으로 진행 방향 오차를 재서 경로를 옮긴다
+  bool front_wall_{false};
+  double front_half_angle_{0.2618};
+  double front_range_{0.40};
+  double front_hold_{0.5};  // 앞 벽이 안 보인 뒤 이 시간까지만 값을 쥔다
 
   // 주기 사이 상태
   nav_msgs::msg::Path plan_;
@@ -85,6 +92,12 @@ protected:
   int filter_side_{0};
   double filtered_error_{0.0};
   bool shifted_{false};
+  bool front_active_{false};
+  double front_filtered_{0.0};
+  double front_nx_{0.0}, front_ny_{0.0};  // 앞 벽 쪽 법선(지도 틀)
+  rclcpp::Time front_seen_;
+  bool side_normal_known_{false};
+  double side_nx_{0.0}, side_ny_{0.0};  // 지난 주기 옆 벽 쪽 법선(지도 틀)
 };
 
 }  // namespace pode_follow_wall

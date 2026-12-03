@@ -59,19 +59,6 @@ std::vector<Point2> scanHorizontalWall(const Pose2 & truth, double wall_y, doubl
   return pts;
 }
 
-// 지도를 참 자세에서 본 몸 기준 점(모든 방향)
-std::vector<Point2> scanOfGrid(const nav_msgs::msg::OccupancyGrid & g, const Pose2 & truth)
-{
-  std::vector<Point2> pts;
-  for (double a = -M_PI; a < M_PI; a += kStep) {
-    const double d = pode_follow_wall::raycast(g, truth.x, truth.y, truth.yaw + a, 2.0, 65);
-    if (d > 0.0) {
-      pts.push_back({d * std::cos(a), d * std::sin(a)});
-    }
-  }
-  return pts;
-}
-
 // 몸 기준 직선 y = c 위의 점(x 구간)
 std::vector<Point2> linePoints(double x0, double x1, double y, double dx = 0.005)
 {
