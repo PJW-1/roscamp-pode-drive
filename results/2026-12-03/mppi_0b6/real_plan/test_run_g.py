@@ -83,6 +83,7 @@ def test_dry_run_order_bag_start_rviz_drive_pause_stop_fetch():
     fetch = at("scp -q -r pinky@192.168.0.201:nav2fleet_real/bags/1203_g")
     assert bag < start < rviz < first < pause < stop < bag_stop < fetch
     assert at("cpu_log.py") < start
+    assert "--interval 1 --all --split --match component_container" in lines[at("cpu_log.py")]
     for ctl in ("FollowPathMPPI", "FollowPathMPPI_G"):
         assert any("timing_report.py" in ln and f"--controller {ctl} " in ln for ln in lines)
     assert any("g_valid.py" in ln for ln in lines) and any("real_legs.py" in ln for ln in lines)

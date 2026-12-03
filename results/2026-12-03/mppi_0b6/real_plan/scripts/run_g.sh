@@ -223,8 +223,14 @@ trap 'say "Ctrl+C"; exit 130' INT TERM
 rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 started=1
 rs "BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
-rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 \
-    --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
+# 로봇의 cpu_log.py가 --all을 알 때만 전체 프로세스 · 분해 열을 켠다(옛 판이면 그대로)
+cpu_flags="--all --split"
+if ! dry && ! sim; then
+  cpu_flags=$(rs 'python3 cpu_log.py --help 2>&1 | grep -q -- --all && echo "--all --split"; true') \
+    || die "로봇의 cpu_log.py를 확인하지 못했다"
+  [ -n "$cpu_flags" ] || say "로봇의 cpu_log.py가 옛 판이라 --all --split 없이 켠다"
+fi
+rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 $cpu_flags --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
 
 # ---- 띄우기 ----
