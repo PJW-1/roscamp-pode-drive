@@ -1,6 +1,6 @@
 # 주문 관리 DB 설계 (ERD)
 
-- 작성일: 2026-11-18 · 고침: 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
+- 작성일: 2026-11-18 · 고침: 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
 - 상태: 승인 (2026-11-19) · 구현 계획 `docs/superpowers/plans/2026-11-19-order-db.md` · 구현 `design/db/`
 - 산출물: `design/db/order_db.dbml` (원본), 여기서 만드는 ERD PNG(제출용)와 PostgreSQL DDL
 - 관련 문서: `docs/설계/통신_규칙.md` · `docs/설계/인터페이스_명세.md`(11-20. 결정 표 원문은 커밋 `869c359`의 `docs/통신_규칙_인터페이스_검토.md` 3장), `docs/fleet-v1_HELD_검토.md`(5장 논의 결과), `2026-11-19-close-db-discussion.md`(마감 토의 기록), `design/다이어그램_수정_요청.md`(R-15 ~ R-20)
@@ -280,7 +280,7 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 |---|---|---|
 | alert_id | bigint identity | PK |
 | level | text | NOT NULL, CHECK IN ('INFO', 'WARN', 'ERROR') (`FleetEvent.level`) |
-| code | text | NOT NULL. `FleetEvent.code` 또는 웹 서비스 코드 (`OUT_OF_STOCK`, `LOW_STOCK`, `NEGATIVE_STOCK`, `LATE_REPORT`, `LATE_COMMAND_RESULT` 등) |
+| code | text | NOT NULL. `FleetEvent.code` 또는 웹 서비스 코드 (`OUT_OF_STOCK`, `LOW_STOCK`, `NEGATIVE_STOCK`, `LATE_REPORT`, `LATE_COMMAND_RESULT`, `COMMAND_UNCONFIRMED`(관리 명령 결과 모름, 브리지가 `admin_action.request_id`를 `event_id`로 열음) 등) |
 | source | text | NOT NULL (`central`, `fleet`, `order_service` 등) |
 | robot_id | text | NULL 허용 |
 | order_id | text | FK → orders, NULL 허용 |
@@ -314,11 +314,11 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 | robot_id | text | NULL 허용 |
 | alert_id | bigint | FK → alert, NULL 허용 (알림 칸에서 누른 경우) |
 | close_id | bigint | FK → stock_close, NULL 허용 (마감 입력일 때) |
-| payload | jsonb | 못 담음 상품 · 수량, 다시 투입 때 바구니(EMPTY · NONE), 락 대상 팔, 바꾼 설정의 이전 · 새 값 등 입력 값 |
-| request_id | text | UNIQUE, NULL 허용. 관리 명령의 `request_id` (UUID 문자열). 다시 보낼 때 같은 번호, `ReportCommand`를 이 번호로 찾는다. ROS로 보내지 않는 입력(`LOCAL`)은 NULL (통신 규칙 #25 · #34 · #37) |
+| payload | jsonb | 못 담음 상품 · 수량, 다시 투입 때 바구니(EMPTY · NONE), 락 대상 팔, 바꾼 설정의 이전 · 새 값 등 입력 값. 관리 명령은 `via`(`button` · `script`, 입력 길 구분)와 `confirm`(안전 확인 입력, 스크립트 길)을 싣는다 |
+| request_id | text | UNIQUE, NULL 허용. 관리 명령의 `request_id` (UUID 문자열). 웹 `POST /api/admin/commands/{command}`의 `Idempotency-Key`를 그대로 쓴다(같은 키는 같은 줄, 새 칸 없음). 다시 보낼 때 같은 번호, `ReportCommand`를 이 번호로 찾는다. ROS로 보내지 않는 입력(`LOCAL`)은 NULL (통신 규칙 #25 · #34 · #37) |
 | result | text | NOT NULL, CHECK IN ('SENT', 'ACCEPTED', 'REJECTED', 'LOCAL') — ROS로 보낸 뒤 **접수 응답**(fleet 자기 판단). ROS로 보내지 않는 입력은 `LOCAL` |
 | result_detail | text | 거절 사유. contract 사유 코드 이름 (`NOT_STOPPED` · `LOCK_RELEASED` · `NOT_TEST_MODE` · `MODE_MISMATCH` · `BATTERY_LOW` · `UNKNOWN_TARGET` · `ORDER_STATE` · `ROBOT_TIMEOUT` · `ROBOT_REJECTED` · `HOLDING_ITEM` 등, 통신 규칙 #25) |
-| final_result | text | NULL 허용 (결과 보고 전 · `LOCAL`). `ReportCommand`의 **최종 결과**. CHECK IN ('ACCEPTED', 'REJECTED', 'UNCONFIRMED', 'TIMEOUT') ※. `UNCONFIRMED` = `ROBOT_TIMEOUT`(결과 모름, 끝 상태 아님). 그 뒤 늦은 응답 · `/fleet/robots` 관측으로 끝 상태를 **한 번만** 정하고(늦은 결과는 `LATE_COMMAND_RESULT` 알림), fleet이 로봇에 처음 요청한 때부터 30초 안에 정해지지 않으면 `TIMEOUT`으로 확정하고 알림 (통신 규칙 #25 ⑥) |
+| final_result | text | NULL 허용 (결과 보고 전 · `LOCAL`). `ReportCommand`의 **최종 결과**. CHECK IN ('ACCEPTED', 'REJECTED', 'UNCONFIRMED', 'TIMEOUT') ※. `UNCONFIRMED` = `ROBOT_TIMEOUT`(결과 모름, 끝 상태 아님). 그 뒤 늦은 응답 · `/fleet/robots` 관측으로 끝 상태를 **한 번만** 정하고(늦은 결과는 `LATE_COMMAND_RESULT` 알림), fleet이 로봇에 처음 요청한 때부터 30초 안에 정해지지 않으면 `TIMEOUT`으로 확정하고 알림 (통신 규칙 #25 ⑥). **`ReportCommand` 말고 브리지도 쓴다(2026-12-02, #5 설계 4.2 · Q4):** fleet 거절(`REJECTED`, ③), 5번 보내도 응답 없음(`UNCONFIRMED`, ④), 보내기 창 15 s 안에 서비스가 준비되지 않음(`REJECTED`, ⑤), 브리지 재시작 때 창이 지난 `SENT` 줄(`UNCONFIRMED`, ⑦). `final_result`가 비었을 때만 쓰고(③은 `UNCONFIRMED`일 때도 `REJECTED`로 고침), 새 사유 코드는 없이 `result_detail`에 까닭을 적는다. ④ · ⑦은 같은 트랜잭션에서 알림 `COMMAND_UNCONFIRMED`를 연다(`alert.event_id` = `request_id`, `request_id`마다 하나) |
 | created_at | timestamptz | NOT NULL DEFAULT now() |
 
 action 값:

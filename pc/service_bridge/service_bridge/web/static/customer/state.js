@@ -1,5 +1,7 @@
 // ---- 고객 화면 상태 계산 (순수 함수: 화면 · 네트워크를 모르고, 받은 상태를 고치지 않음) ----
 import { productName, progressIndex, rejectMessage, MAINTENANCE_TEXT } from "../common/words.js";
+import { makeUuid } from "../common/source.js";
+export { makeUuid };   // 시험 · 기존 불러오기 호환: 정의는 common/source.js
 
 const DEFAULT_MAX_ITEMS = 8;
 const RELOAD_WAIT_MS = 2000;
@@ -112,17 +114,6 @@ export function canOrder(s) {
 
 // ---- 보내기 ----
 // 새로 보내기면 시도 횟수를 지우고, 이미 보내는 중(다시 보내기)이면 이어 센다.
-// ---- UUID v4: randomUUID는 보안 문맥(HTTPS · localhost)에서만 있어, 없으면 getRandomValues로 만듦 ----
-export function makeUuid(c = globalThis.crypto) {
-  if (c && typeof c.randomUUID === "function") return c.randomUUID();
-  const b = new Uint8Array(16);
-  if (c && typeof c.getRandomValues === "function") c.getRandomValues(b);
-  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
-  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
-  const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
 export function beginSend(s) {
   const key = s.key || makeUuid();
   const body = { account_id: s.accountId, items: Object.entries(s.cart).map(([id, qty]) => ({ product_id: Number(id), qty })) };

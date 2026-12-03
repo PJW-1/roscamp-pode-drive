@@ -114,7 +114,7 @@ def _srv_statuses():
 def test_trip_statuses_are_report_trip_srv_constants():
     statuses = _srv_statuses()
     assert set(TRIP_STATUSES) <= set(statuses)
-    # 끝 상태는 ReportOrder가, RECEIVED는 central이 맡는다
+    # 끝 상태는 ReportOrder가, RECEIVED는 central 주문판과 fleet HELD 되돌림(Q-03)이 맡는다
     assert set(statuses) - set(TRIP_STATUSES) == {
         "RECEIVED", "SHIPPED", "PARTIAL", "HELD", "CANCELLED"}
 

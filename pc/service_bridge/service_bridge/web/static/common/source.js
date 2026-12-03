@@ -44,3 +44,14 @@ export async function openSource({ view, accountId, demo }) {
   const { createLive } = await import("./live.js");
   return createLive({ view, accountId });
 }
+
+// ---- UUID v4: randomUUID는 보안 문맥(HTTPS · localhost)에서만 있어, 없으면 getRandomValues로 만듦 ----
+export function makeUuid(c = globalThis.crypto) {
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === "function") c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

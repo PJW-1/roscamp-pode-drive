@@ -3,7 +3,14 @@ from datetime import datetime, timezone
 
 from builtin_interfaces.msg import Time
 from fleet_interfaces.msg import OpenTrip, OrderItem, RobotStatusArray
-from fleet_interfaces.srv import Hello, ReportCommand, ReportTrip, SubmitTrip
+from fleet_interfaces.srv import (
+    Hello,
+    ReportCommand,
+    ReportTrip,
+    RobotCommand,
+    SubmitTrip,
+    TripCommand,
+)
 
 from service_bridge.core.board_trips import BoardTrip
 from service_bridge.core.dispatch import DispatchItem
@@ -72,6 +79,15 @@ def submit_request(item: DispatchItem) -> SubmitTrip.Request:
         items=[OrderItem(kind=k, count=n) for k, n in item.items.items()],
         submitted_at=to_time(item.submitted_at),
     )
+
+
+# ---- 관리 명령 보내기 (같은 request_id로 다시 보냄, IR-40 · IR-41) ----
+def command_request(srv: str, request_id: str, target: str):
+    if srv == "TripCommand":
+        return TripCommand.Request(request_id=request_id, trip_id=target, mark_missing=[])
+    if srv == "RobotCommand":
+        return RobotCommand.Request(request_id=request_id, robot_id=target)
+    raise ValueError(f"모르는 명령 서비스: {srv}")
 
 
 # ---- 끝나지 않은 운반 건 목록 (ListOpenTrips 답) ----

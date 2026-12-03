@@ -290,7 +290,7 @@ COMMENT ON TABLE "alert" IS '관리자 알림 (OMS-03 · 09 · 12 · 14 · 16, S
 
 COMMENT ON COLUMN "alert"."level" IS 'CHECK IN (''INFO'',''WARN'',''ERROR'')';
 
-COMMENT ON COLUMN "alert"."code" IS 'FleetEvent.code 또는 웹 코드 (OUT_OF_STOCK, LOW_STOCK, NEGATIVE_STOCK, LATE_REPORT, LATE_COMMAND_RESULT, MODE_MISMATCH, TEST_LEFTOVER_STOP 등)';
+COMMENT ON COLUMN "alert"."code" IS 'FleetEvent.code 또는 웹 코드 (OUT_OF_STOCK, LOW_STOCK, NEGATIVE_STOCK, LATE_REPORT, LATE_COMMAND_RESULT, COMMAND_UNCONFIRMED, MODE_MISMATCH, TEST_LEFTOVER_STOP 등)';
 
 COMMENT ON COLUMN "alert"."event_id" IS 'ReportEvent의 event_id (보낸 쪽이 만든 UUID). 같은 번호는 한 번만 (통신 규칙 #37)';
 
@@ -308,15 +308,15 @@ COMMENT ON TABLE "admin_action" IS '관리자 입력 기록 (SCR-08 · 11 · 12 
 
 COMMENT ON COLUMN "admin_action"."action" IS '주문 조치 · 로봇 조치 · 서비스 · 마감 · 시험 묶음의 값 (설계 문서 4.9)';
 
-COMMENT ON COLUMN "admin_action"."payload" IS '입력 값 (못 담음 상품 · 수량, 바꾼 설정의 이전 · 새 값 등)';
+COMMENT ON COLUMN "admin_action"."payload" IS '입력 값 (못 담음 상품 · 수량, 바꾼 설정의 이전 · 새 값 등. 관리 명령은 {via, confirm})';
 
-COMMENT ON COLUMN "admin_action"."request_id" IS '관리 명령의 request_id (UUID). ROS로 보내지 않는 입력은 NULL (통신 규칙 #25 · #37)';
+COMMENT ON COLUMN "admin_action"."request_id" IS '관리 명령의 request_id (UUID, 관리 명령은 Idempotency-Key 그대로). ROS로 보내지 않는 입력은 NULL (통신 규칙 #25 · #37)';
 
 COMMENT ON COLUMN "admin_action"."result" IS 'CHECK IN (''SENT'',''ACCEPTED'',''REJECTED'',''LOCAL'') — fleet 접수 응답';
 
 COMMENT ON COLUMN "admin_action"."result_detail" IS '거절 사유 (contract 사유 코드: NOT_STOPPED · LOCK_RELEASED · HOLDING_ITEM · ROBOT_TIMEOUT · ROBOT_REJECTED 등)';
 
-COMMENT ON COLUMN "admin_action"."final_result" IS 'ReportCommand 최종 결과. CHECK IN (''ACCEPTED'',''REJECTED'',''UNCONFIRMED'',''TIMEOUT''). UNCONFIRMED = ROBOT_TIMEOUT(결과 모름), 끝 상태는 한 번만 정함';
+COMMENT ON COLUMN "admin_action"."final_result" IS 'ReportCommand 최종 결과. CHECK IN (''ACCEPTED'',''REJECTED'',''UNCONFIRMED'',''TIMEOUT''). UNCONFIRMED = ROBOT_TIMEOUT(결과 모름), 끝 상태는 한 번만 정함. fleet 거절 · 결과 모름 · 보내지 못함은 브리지가 씀(설계 4.2 ③④⑤⑦)';
 
 COMMENT ON TABLE "stock_close" IS '마감 (OMS-18, CEN-13, SCR-18). 확정 검사 트리거: 모든 상품 실사 · 차이 사유 · 진행 중 운반 건 0';
 

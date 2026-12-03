@@ -6,6 +6,7 @@ import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 import anyio.from_thread
 import psycopg
@@ -20,7 +21,9 @@ from pydantic import BaseModel, ConfigDict
 
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
-from service_bridge.core.intake import account_exists, check_shape, place_order
+from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminCommandIn,
+                                                check_key, place_command, read_command)
+from service_bridge.core.intake import account_exists, account_role, check_shape, place_order
 from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
 from service_bridge.web.hub import Client, Hub
 from service_bridge.web.listener import run_listener
@@ -52,9 +55,13 @@ def _error_response(e: PlaceError, headers: dict | None = None) -> JSONResponse:
 
 
 # ---- 고객 구분을 읽는 유일한 곳. 인증을 붙일 때 이 함수만 바꾼다 ----
-def current_account(conn: psycopg.Connection, account_id: int | None) -> int:
+def current_account(conn: psycopg.Connection, account_id: int | None,
+                    roles: frozenset[str] | None = None) -> int:
+    """roles가 있으면 그 역할의 계정만 받는다(관리 명령은 ADMIN · DEV)."""
     if account_id is None or not account_exists(conn, account_id):
         raise ApiError(PlaceError(404, "UNKNOWN_ACCOUNT", "모르는 계정"))
+    if roles is not None and account_role(conn, account_id) not in roles:
+        raise ApiError(PlaceError(403, "NOT_ADMIN", "관리자 계정이 아님"))
     return account_id
 
 
@@ -105,10 +112,21 @@ class _OrderBody(BaseModel):
     items: list[_Item]
 
 
+class _CommandBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    trip_id: str | None = None
+    robot_id: str | None = None
+    via: Literal["button", "script"] = "button"
+    confirm: dict | None = None
+
+
 def create_app(pool: ConnectionPool, dsn: str, mode: str,
-               wake_dispatch: Callable[[], None]) -> FastAPI:
+               wake_dispatch: Callable[[], None],
+               wake_commands: Callable[[], None] = lambda: None) -> FastAPI:
     """pool: 웹 전용 동기 풀(브리지 풀과 따로). dsn: LISTEN 전용 연결 주소.
-    mode: NORMAL · TEST. wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨)."""
+    mode: NORMAL · TEST. wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨).
+    wake_commands: 관리 명령 보내기 깨우기(같음)."""
     robots = LatestBox([])
     # 브리지가 /central/state를 한 번도 못 받은 동안은 LOST (central_watch.VIEW_LOST)
     central = LatestBox("LOST")
@@ -262,6 +280,44 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                                                 Outgoing("customer", None, msg)])
         except Exception:
             log.exception("주문 뒤 stock 보내기 실패")
+
+    # ---- POST · GET /api/admin/commands (관리 명령 설계 4.1) ----
+    @app.post("/api/admin/commands/{command}", status_code=202)
+    def post_admin_command(command: str, body: _CommandBody,
+                           idempotency_key: str | None = Header(default=None)):
+        # 시험 모드도 받는다(D-05e). 웹은 ROS를 부르지 않고 깨우기만 한다
+        error = check_key(idempotency_key)
+        if error:
+            raise ApiError(error)
+        spec = COMMANDS.get(command)
+        if spec is None:
+            raise ApiError(PlaceError(404, "UNKNOWN_COMMAND", "열지 않은 명령", {"command": command}))
+        target = getattr(body, spec.target_field)
+        if not target:
+            raise ApiError(PlaceError(400, "BAD_REQUEST", f"{spec.target_field}가 없음"))
+        req = AdminCommandIn(command, idempotency_key, body.account_id, target,
+                             body.via, body.confirm)
+        try:
+            with pool.connection() as conn:
+                current_account(conn, req.account_id, ADMIN_ROLES)
+            with pool.connection() as conn:
+                res = place_command(conn, req)
+        except BUSY_ERRORS:
+            raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                           {"Retry-After": "1"}) from None
+        if isinstance(res, PlaceError):
+            raise ApiError(res)
+        if not res.replayed:
+            wake_commands()
+        return res.body()
+
+    @app.get("/api/admin/commands/{request_id}")
+    def get_admin_command(request_id: str):
+        with pool.connection() as conn:
+            view = read_command(conn, request_id)
+        if view is None:
+            raise ApiError(PlaceError(404, "UNKNOWN_REQUEST", "모르는 요청"))
+        return view.get_body()
 
     # ---- GET /api/snapshot (설계 5.5) ----
     @app.get("/api/snapshot")

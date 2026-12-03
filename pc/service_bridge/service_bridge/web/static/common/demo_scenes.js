@@ -1,4 +1,4 @@
-// ---- 가짜 데이터 장면 일곱 개 (설계 4.3). 화면마다 따로 돈다 ----
+// ---- 가짜 데이터 장면 여덟 개 (설계 4.3). 화면마다 따로 돈다 ----
 
 // ---- 상품 셋 (스토리보드의 세 상품) ----
 const PRODUCTS = [
@@ -147,6 +147,52 @@ function manyAdmin() {
   return m;
 }
 
+// ---- held: HELD 운반 건 둘(팔 장애 · 로봇 장애), 팔 arm_left ERROR. 관리 명령 버튼 흐름 ----
+function heldAdmin() {
+  const m = adminModel(), d = m.data;
+  const o1 = orderNo(1), o2 = orderNo(2);
+  const od = (order_id, h) => ({ order_id, status: "HELD", created_at: at(h), items: [{ product_id: 1, qty: 2 }] });
+  d.orders = [od(o1, "09:30"), od(o2, "09:40")];
+  d.trips = [
+    { ...trip(tripNo(o1, 1), o1, "HELD", "pode1", [[1, 2, 1]]), hold_reason: "ARM_FAULT" },
+    { ...trip(tripNo(o2, 1), o2, "HELD", "pode2", [[1, 2, 0]]), hold_reason: "ROBOT_FAULT" },
+  ];
+  d.robots = [
+    robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, ""), robot("pode2", "IDLE", "NONE", 92, 2.4, 0.8, ""),
+    robot("arm_left", "ERROR", "ERROR", 100, 0, 0, ""),
+  ];
+  m.nextNo = 3;
+  return m;
+}
+function heldPost(ctx, command, body, key) {
+  const d = ctx.model.data, cmds = (ctx.scratch.cmds = ctx.scratch.cmds || {});
+  const target = body.trip_id || body.robot_id;
+  const accepted = { request_id: key, command, target, result: "SENT", reason: "", final_result: null };
+  const result = (result, reason = "") => ctx.emit("command_result", { request_id: key, command, target, result, reason, detail: "" });
+  if (command === "force_partial") {
+    const t = d.trips.find(x => x.trip_id === target);
+    if (!t) return reply(404, { code: "NOT_FOUND", message: "운반 건 없음", detail: null });
+    if (t.hold_reason === "ARM_FAULT") {
+      cmds[key] = { ...accepted, result: "ACCEPTED" };
+      ["TRANSPORTING", "PARTIAL"].forEach((status, i) => ctx.after(STEP_MS * (i + 1), () => {
+        t.status = status;
+        ctx.emit("trip_changed", clone(t));
+      }));
+    } else {
+      cmds[key] = { ...accepted, result: "REJECTED", reason: "ORDER_STATE", final_result: "REJECTED" };
+      ctx.after(1000, () => result("REJECTED", "ORDER_STATE"));
+    }
+  } else {
+    cmds[key] = { ...accepted, result: "SENT" };
+    ctx.after(2000, () => result("UNCONFIRMED"));
+  }
+  return reply(202, { ...accepted, result: "SENT" });
+}
+function heldGet(ctx, requestId) {
+  const c = (ctx.scratch.cmds || {})[requestId];
+  return c ? reply(200, { ...c, trip_status: null }) : reply(404, { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null });
+}
+
 // ---- 장면 표: views(어느 화면에서 도는가), init(view) → 모델, start(ctx), placeOrder(ctx, body, key) ----
 const normalStart = (ctx) => { if (ctx.view === "admin") adminLoop(ctx); };
 const normalOrder = (ctx, body) => acceptOrder(ctx, body).response;
@@ -218,6 +264,15 @@ export const SCENES = {
       ctx.emit("order_changed", { order_id: order.order_id, status_text: FLOW[0] });
       return new Promise(res => ctx.after(500, () => res(response)));
     },
+  },
+  // HELD 운반 건 둘 · 팔 ERROR: [일부 출고 강제 처리] · [장애 처리 완료]
+  held: {
+    views: ["admin"],
+    init: () => heldAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postCommand: async (ctx, command, body, key) => heldPost(ctx, command, body, key),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
   },
   // 주문 · 운반 건 여러 개
   many: {

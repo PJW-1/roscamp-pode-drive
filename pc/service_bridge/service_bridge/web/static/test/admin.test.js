@@ -1,6 +1,7 @@
 // ---- admin/state.js 시험 ----
 import { test, eq, ok } from "./harness.js";
-import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge } from "../admin/state.js";
+import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
+  startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck } from "../admin/state.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -120,4 +121,110 @@ test("admin: 데모 장면에도 central 값", () => {
     const m = SCENES[name].init("admin");
     eq(m.data.work_state.central, "RUNNING");
   }
+});
+
+// ---- 관리 명령 버튼 · 결과 (로드맵 #5) ----
+const held = () => applyMessage(initialState(), snap({ trips: [trip("T-1", "O-1", "HELD")] }));
+const sent = (s = held()) => applyCommandReply(startCommand(s, "T-1", "force_partial", "R-1"), "T-1", 202, { request_id: "R-1" });
+const cmsg = (request_id, result, reason = "") => ({ type: "command_result", data: { request_id, command: "force_partial", target: "T-1", result, reason, detail: "" } });
+
+test("admin: 버튼은 HELD 운반 건에만", () => {
+  const s = held();
+  eq(commandView(s, "T-1", "trip", "HELD").show, true);
+  eq(commandView(s, "T-1", "trip", "FILLING").show, false);
+  eq(commandView(s, "T-1", "trip", "HELD").label, "일부 출고 강제 처리");
+  eq(commandView(s, "T-1", "trip", "HELD").command, "force_partial");
+});
+test("admin: 기다리는 동안 버튼 꺼짐", () => {
+  let s = startCommand(held(), "T-1", "force_partial", "R-1");
+  let v = commandView(s, "T-1", "trip", "HELD");
+  eq(v.enabled, false); eq(v.text, "보내는 중…");
+  s = applyCommandReply(s, "T-1", 202, { request_id: "R-1" });
+  v = commandView(s, "T-1", "trip", "HELD");
+  eq(v.enabled, false); eq(v.text, "보내는 중…");
+});
+test("admin: command_result 반영 · 다른 번호 무시", () => {
+  let s = sent();
+  const same = applyMessage(s, cmsg("R-X", "ACCEPTED"));
+  eq(commandView(same, "T-1", "trip", "HELD").text, "보내는 중…");
+  s = applyMessage(s, cmsg("R-1", "ACCEPTED"));
+  const v = commandView(s, "T-1", "trip", "HELD");
+  eq(v.text, "처리됨"); eq(v.enabled, true);
+});
+test("admin: 거절 사유 말", () => {
+  let s = applyMessage(sent(), cmsg("R-1", "REJECTED", "ORDER_STATE"));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
+  s = applyMessage(sent(), cmsg("R-1", "REJECTED", ""));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: fleet 연결 안 됨");
+});
+test("admin: UNCONFIRMED는 결과 모름", () => {
+  const s = applyMessage(sent(), cmsg("R-1", "UNCONFIRMED"));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "결과 모름 (확인 필요)");
+  eq(commandView(applyMessage(sent(), cmsg("R-1", "TIMEOUT")), "T-1", "trip", "HELD").text, "결과 모름 (확인 필요)");
+});
+test("admin: 30초 확인", () => {
+  const txt = (view) => commandView(applyCommandCheck(sent(), "T-1", view), "T-1", "trip", "HELD").text;
+  eq(txt({ result: "ACCEPTED", final_result: null }), "fleet이 받음 · 결과 기다림");
+  eq(txt({ result: "SENT", final_result: null }), "결과 모름 (확인 필요)");
+  eq(txt({ result: "REJECTED", final_result: "REJECTED", reason: "NOT_FOUND" }), "거절: 운반 건 없음(NOT_FOUND)");
+  eq(txt({ result: "ACCEPTED", final_result: "ACCEPTED" }), "처리됨");
+  // 그 사이 command_result가 먼저 왔으면 확인 결과로 덮지 않음
+  const done = applyMessage(sent(), cmsg("R-1", "ACCEPTED"));
+  eq(commandView(applyCommandCheck(done, "T-1", { result: "SENT", final_result: null }), "T-1", "trip", "HELD").text, "처리됨");
+});
+test("admin: 202가 아니면 보내지 못함", () => {
+  const s = applyCommandReply(startCommand(held(), "T-1", "force_partial", "R-1"), "T-1", 503, { code: "BUSY" });
+  const v = commandView(s, "T-1", "trip", "HELD");
+  eq(v.text, "보내지 못함: BUSY"); eq(v.enabled, true);
+  const n = applyCommandReply(startCommand(held(), "T-1", "force_partial", "R-1"), "T-1", 0, null);
+  eq(commandView(n, "T-1", "trip", "HELD").text, "보내지 못함: 0");
+});
+test("admin: HELD를 벗어난 운반 건도 기다리던 결과 글은 남음", () => {
+  let s = sent();
+  s = applyMessage(s, { type: "trip_changed", data: trip("T-1", "O-1", "FILLING", "pode1") });
+  const v = commandView(s, "T-1", "trip", s.trips["T-1"].status);
+  eq(v.show, false); eq(v.text, "보내는 중…");
+  ok(applyMessage(s, { type: "snapshot", data: { trips: [] } }).commands["T-1"], "스냅샷이 기다리던 명령을 지우지 않음");
+});
+test("admin: 팔 ERROR 카드에만 장애 처리 완료", () => {
+  const s = initialState();
+  const v = commandView(s, "arm_left", "robot", "ERROR");
+  eq(v.show, true); eq(v.label, "장애 처리 완료"); eq(v.command, "fault_resolved"); eq(v.text, null);
+  eq(commandView(s, "pode1", "robot", "ERROR").show, false);
+  eq(commandView(s, "arm_right", "robot", "ERROR").show, true);
+  eq(commandView(s, "arm_ship", "robot", "ERROR").show, false); // fleet이 늘 거절하는 대상
+  eq(commandView(s, "arm_left", "robot", "IDLE").show, false);
+});
+
+test("admin: 결과가 202보다 먼저 와도 결과를 지킴", () => {
+  for (const [res, reason, text] of [["REJECTED", "ORDER_STATE", "거절: 상태가 맞지 않음(ORDER_STATE)"], ["ACCEPTED", "", "처리됨"], ["UNCONFIRMED", "", "결과 모름 (확인 필요)"]]) {
+    let s = applyMessage(startCommand(held(), "T-1", "force_partial", "R-1"), cmsg("R-1", res, reason));
+    s = applyCommandReply(s, "T-1", 202, { request_id: "R-1" });
+    const v = commandView(s, "T-1", "trip", "HELD");
+    eq(v.text, text); eq(v.enabled, true);
+  }
+});
+test("admin: 30초 확인이 실패하면 결과 모름", () => {
+  for (const view of [null, undefined]) {
+    const v = commandView(applyCommandCheck(sent(), "T-1", view), "T-1", "trip", "HELD");
+    eq(v.text, "결과 모름 (확인 필요)"); eq(v.enabled, true);
+  }
+  // 이미 끝난 항목은 실패한 확인으로 덮지 않음
+  const done = applyMessage(sent(), cmsg("R-1", "ACCEPTED"));
+  eq(commandView(applyCommandCheck(done, "T-1", null), "T-1", "trip", "HELD").text, "처리됨");
+});
+test("admin: 망 오류 · 503은 같은 창에서 다시 보내기, 그 밖은 창을 닫음", () => {
+  const f = (status, body) => commandRetry(applyCommandReply(startCommand(held(), "T-1", "force_partial", "R-1"), "T-1", status, body), "T-1");
+  eq(f(0, null), true); eq(f(503, { code: "BUSY" }), true);
+  eq(f(409, { code: "X" }), false); eq(f(403, { code: "FORBIDDEN" }), false); eq(f(404, { code: "NOT_FOUND" }), false);
+  eq(f(202, {}), false);
+  eq(commandRetry(initialState(), "T-1"), false);
+});
+test("admin: 스냅샷 뒤 확인이 필요한 항목은 waiting뿐", () => {
+  let s = startCommand(held(), "T-1", "force_partial", "R-1");
+  eq(commandsToCheck(s), []);
+  s = applyCommandReply(s, "T-1", 202, {});
+  s = applyMessage(s, snap({ trips: [trip("T-1", "O-1", "HELD")] }));
+  eq(commandsToCheck(s), [{ key: "T-1", requestId: "R-1" }]);
+  eq(commandsToCheck(applyCommandCheck(s, "T-1", null)), []);
 });

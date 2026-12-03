@@ -120,7 +120,7 @@ Table status_history {
 Table alert {
   alert_id bigint [pk, increment]
   level text [not null, note: "CHECK IN ('INFO','WARN','ERROR')"]
-  code text [not null, note: 'FleetEvent.code 또는 웹 코드 (OUT_OF_STOCK, LOW_STOCK, NEGATIVE_STOCK, LATE_REPORT, LATE_COMMAND_RESULT, MODE_MISMATCH, TEST_LEFTOVER_STOP 등)']
+  code text [not null, note: 'FleetEvent.code 또는 웹 코드 (OUT_OF_STOCK, LOW_STOCK, NEGATIVE_STOCK, LATE_REPORT, LATE_COMMAND_RESULT, COMMAND_UNCONFIRMED, MODE_MISMATCH, TEST_LEFTOVER_STOP 등)']
   event_id text [unique, note: 'ReportEvent의 event_id (보낸 쪽이 만든 UUID). 같은 번호는 한 번만 (통신 규칙 #37)']
   source text [not null, note: 'central · fleet · order_service 등']
   robot_id text
@@ -145,11 +145,11 @@ Table admin_action {
   robot_id text
   alert_id bigint [ref: > alert.alert_id]
   close_id bigint [ref: > stock_close.close_id]
-  payload jsonb [note: '입력 값 (못 담음 상품 · 수량, 바꾼 설정의 이전 · 새 값 등)']
-  request_id text [unique, note: '관리 명령의 request_id (UUID). ROS로 보내지 않는 입력은 NULL (통신 규칙 #25 · #37)']
+  payload jsonb [note: '입력 값 (못 담음 상품 · 수량, 바꾼 설정의 이전 · 새 값 등. 관리 명령은 {via, confirm})']
+  request_id text [unique, note: '관리 명령의 request_id (UUID, 관리 명령은 Idempotency-Key 그대로). ROS로 보내지 않는 입력은 NULL (통신 규칙 #25 · #37)']
   result text [not null, note: "CHECK IN ('SENT','ACCEPTED','REJECTED','LOCAL') — fleet 접수 응답"]
   result_detail text [note: '거절 사유 (contract 사유 코드: NOT_STOPPED · LOCK_RELEASED · HOLDING_ITEM · ROBOT_TIMEOUT · ROBOT_REJECTED 등)']
-  final_result text [note: "ReportCommand 최종 결과. CHECK IN ('ACCEPTED','REJECTED','UNCONFIRMED','TIMEOUT'). UNCONFIRMED = ROBOT_TIMEOUT(결과 모름), 끝 상태는 한 번만 정함"]
+  final_result text [note: "ReportCommand 최종 결과. CHECK IN ('ACCEPTED','REJECTED','UNCONFIRMED','TIMEOUT'). UNCONFIRMED = ROBOT_TIMEOUT(결과 모름), 끝 상태는 한 번만 정함. fleet 거절 · 결과 모름 · 보내지 못함은 브리지가 씀(설계 4.2 ③④⑤⑦)"]
   created_at timestamptz [not null, default: `now()`]
   Note: '관리자 입력 기록 (SCR-08 · 11 · 12 · 16 · 18 · 20 · 21, COM-02, SCR-19)'
 }

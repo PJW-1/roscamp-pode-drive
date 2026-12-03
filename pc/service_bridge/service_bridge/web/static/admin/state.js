@@ -1,9 +1,15 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT } from "../common/words.js";
+import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL } from "../common/words.js";
 
 // ---- 처음 상태 ----
+export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
+export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
+const COMMAND_OF = { trip: "force_partial", robot: "fault_resolved" };
+
 export function initialState() {
-  return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [] };
+  // commands: key(trip_id · robot_id) → {requestId, command, phase, reason}
+  // phase: sending · waiting · accepted · done · rejected · unknown · error
+  return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {} };
 }
 
 const byId = (list, key) => Object.fromEntries((list || []).map(x => [x[key], x]));
@@ -14,6 +20,7 @@ export function applyMessage(s, msg) {
   switch (msg.type) {
     case "snapshot":
       return {
+        commands: s.commands,   // 다시 연결돼도 기다리던 명령 표시는 남김
         orders: byId(d.orders, "order_id"), trips: byId(d.trips, "trip_id"),
         robots: d.robots || [], mode: d.work_state ? d.work_state.system_mode : null,
         central: (d.work_state && d.work_state.central) || null,
@@ -31,9 +38,78 @@ export function applyMessage(s, msg) {
       return { ...s, robots: d.robots || [] };
     case "stock":
       return { ...s, products: d.items || [] };
+    case "command_result":
+      return applyCommandResult(s, d);
     default:
       return s;
   }
+}
+
+// ---- 관리 명령 ----
+function setCommand(s, key, patch) {
+  return { ...s, commands: { ...s.commands, [key]: { ...s.commands[key], ...patch } } };
+}
+
+export function startCommand(s, key, command, requestId) {
+  return { ...s, commands: { ...s.commands, [key]: { requestId, command, phase: "sending", reason: "" } } };
+}
+
+// sending일 때만 바꾼다(결과 사건이 202보다 먼저 왔으면 그 결과를 지킴).
+// 202면 waiting, 그 밖은 error(사유 = 서버 code, 없으면 상태 번호). 망 오류(0) · 503은 같은 키로 다시 보낼 수 있다(retry)
+export function applyCommandReply(s, key, status, body) {
+  const c = s.commands[key];
+  if (!c || c.phase !== "sending") return s;
+  if (status === 202) return setCommand(s, key, { phase: "waiting", reason: "", retry: false });
+  return setCommand(s, key, { phase: "error", reason: String((body && body.code) || status), retry: status === 0 || status === 503 });
+}
+
+// 확인 창을 열어 둔 채 같은 키로 다시 보낼 수 있는가
+export function commandRetry(s, key) {
+  const c = s.commands[key];
+  return !!(c && c.phase === "error" && c.retry);
+}
+
+// 스냅샷(재연결) 뒤 GET으로 확인해야 하는 항목: 타이머가 없는 waiting
+export function commandsToCheck(s) {
+  return Object.entries(s.commands).filter(([, c]) => c.phase === "waiting").map(([key, c]) => ({ key, requestId: c.requestId }));
+}
+
+function finalPhase(result, reason) {
+  if (result === "ACCEPTED") return { phase: "done", reason: "" };
+  if (result === "REJECTED") return { phase: "rejected", reason: reason || "" };
+  if (result === "UNCONFIRMED" || result === "TIMEOUT") return { phase: "unknown", reason: "" };
+  return null;
+}
+
+function applyCommandResult(s, d) {
+  const key = Object.keys(s.commands).find(k => s.commands[k].requestId === d.request_id);
+  const p = key !== undefined && finalPhase(d.result, d.reason);
+  return p ? setCommand(s, key, p) : s;
+}
+
+// 30초 뒤 GET 결과: 아직 waiting인 항목만 고친다(그 사이 command_result가 왔으면 그대로)
+export function applyCommandCheck(s, key, view) {
+  const c = s.commands[key];
+  if (!c || c.phase !== "waiting") return s;
+  if (!view) return setCommand(s, key, { phase: "unknown", reason: "" });   // 확인 실패 = 결과 모름
+  if (view.request_id && view.request_id !== c.requestId) return s;
+  const fin = finalPhase(view.final_result, view.reason);
+  if (fin) return setCommand(s, key, fin);
+  if (view.result === "ACCEPTED") return setCommand(s, key, { phase: "accepted", reason: "" });
+  if (view.result === "SENT") return setCommand(s, key, { phase: "unknown", reason: "" });
+  return s;
+}
+
+// kind "trip"(status = 운반 건 상태) · "robot"(status = fsm_state). text는 show와 무관하게 항목이 있으면 낸다
+export function commandView(s, key, kind, status) {
+  const command = COMMAND_OF[kind];
+  const show = kind === "trip" ? status === "HELD" : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR";
+  const c = s.commands[key];
+  return {
+    show, command, label: COMMAND_LABEL[command],
+    enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
+    text: c ? commandText(c) : null,
+  };
 }
 
 // ---- central 표시 (모드 표시 옆). 값이 없으면 null = 숨김 ----
@@ -62,14 +138,14 @@ export function columns(s) {
     rows.push({
       at: (o && o.created_at) || "", key: t.trip_id,
       status: t.status,
-      card: { tripId: t.trip_id, orderId: t.order_id, statusText: adminStatusText(t.status), robotId: t.robot_id || null, itemsText: itemsText(s, t.items, "qty_ordered") },
+      card: { tripId: t.trip_id, status: t.status, orderId: t.order_id, statusText: adminStatusText(t.status), robotId: t.robot_id || null, itemsText: itemsText(s, t.items, "qty_ordered") },
     });
   }
   for (const o of Object.values(s.orders)) {
     if (withTrip.has(o.order_id)) continue;
     rows.push({
       at: o.created_at || "", key: o.order_id, status: o.status,
-      card: { tripId: null, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty") },
+      card: { tripId: null, status: o.status, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty") },
     });
   }
   rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
