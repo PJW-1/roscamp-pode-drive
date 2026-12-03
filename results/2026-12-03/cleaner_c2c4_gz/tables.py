@@ -138,6 +138,59 @@ def group_b():
     split_tables("stub_split_e1s.jsonl", "(B) 덧붙임: edge 1 남쪽 벽 표본(판을 본 뒤 더한 분석)", ana, zero, "x")
 
 
+def fw_corr():
+    """FollowWall이 건 보정(fw_corr_check.py)."""
+    rows = load("fw_corr.jsonl")
+    if not rows:
+        return
+    spot = lambda r: f"{r['leg']} {r['wall']}"  # noqa: E731
+    tri = lambda v: "—" if not v else " / ".join(str(x) for x in v)  # noqa: E731
+    why = lambda d: ", ".join(f"{k} {v}" for k, v in d.items()) or "없음"  # noqa: E731
+    print("## (C) FollowWall이 건 보정 (fw_corr_check.py, mm, 벽 쪽이 +)\n")
+    print("앞 = 그 다리의 CLEAN_SENT부터 토막 표본 앞까지, 토막 = 기준 2 표본 구간. 거부 사유는 scan · 지도 · 추정 자세로 다시 계산한 값이다.\n")
+    print("### 벽 맞추기 성공 · 거부\n")
+    print("| 판 | 자리 | 앞: 주기 | 앞: 거부(사유) | 앞: 초기화(때, 참 yaw, 사유, 직전 보정량) | 토막: 주기 | 토막: 거부 |")
+    print("|---|---|---|---|---|---|---|")
+    for r in rows:
+        if "pre" not in r:
+            print(f"| {r['run']} | {spot(r)} | 분석 실패: {r.get('error')} | | | | |")
+            continue
+        rs = "; ".join(f"{x['t']} s, {x['yaw_deg']}°, {x['why']}, {x['shift_before_mm']}" for x in r["pre"]["resets"]) or "없음"
+        print(f"| {r['run']} | {spot(r)} | {r['pre']['n']} | {r['pre']['rejected']} ({why(r['pre']['rejected_why'])}) | {rs} "
+              f"| {r['stub']['n']} | {r['stub']['rejected']} |")
+    print()
+    print("### 토막 안의 보정 (처음 / 평균 / 끝)\n")
+    print("| 판 | 자리 | 잰 e | 거른 값 | 옮긴 양 | 필터 없이 e를 바로 썼다면(평균) | 옮긴 양이 0인 주기 | 마지막 초기화에서 토막까지 |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        c = r.get("stub_corr")
+        if not c:
+            continue
+        last = "초기화 없음" if c["last_reset_before_stub_s"] is None else f"{c['last_reset_before_stub_s']} s"
+        print(f"| {r['run']} | {spot(r)} | {tri(c['e_mm'])} | {tri(c['filtered_mm'])} | {tri(c['shift_mm'])} "
+              f"| {c['shift_if_no_filter_mean_mm']} | {c['shift_zero_cycles']} / {r['stub']['n']} | {last} |")
+    print()
+    print("### 돌기 시작 때의 추정 자세와 토막 결과\n")
+    print("돌기 시작 = 토막 앞에서 제자리 회전이 아니면서 |w| ≥ 0.45 rad/s가 이어진 구간의 첫 주기. "
+          "앞섬 = 추정 자세 − 참 자세의 진행 방향 성분(뒤처지면 −). 벗어남 = 기준 경로의 오른쪽(벽 쪽)이 +.\n")
+    print("| 판 | 자리 | 돌기 시작 (x, y, yaw) | controller 추정 자세 앞섬 | 가장 새 AMCL 값 앞섬 | 그때 옮긴 양 "
+          "| 돌면서 가장 안쪽(참) | 토막: 참 벗어남 평균 | 토막: controller가 본 추종 오차 평균 | 토막: 남은 보정(e − 옮긴 양) 평균 |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        t, c = r.get("turn_start"), r.get("stub_corr")
+        if not t or not c:
+            continue
+        print(f"| {r['run']} | {spot(r)} | ({t['x']}, {t['y']}, {t['yaw_deg']}°) | {t['est_along_mm']} | {t['newest_amcl_along_mm']} "
+              f"| {t['shift_mm']} | {t['most_inside_d_true_mm']} | {c['d_true_mm'][1]} | {c['track_err_mean_mm']} "
+              f"| {c['uncorrected_mean_mm']} |")
+    print()
+    ok = [r["offline_check"] for r in rows if "offline_check" in r]
+    if ok:
+        print(f"다시 계산한 값과 기록의 대조: 판정 일치 {sum(o['verdict_agrees'] for o in ok)} / {sum(o['of'] for o in ok)} 주기, "
+              f"같은 scan을 찾은 주기 {sum(o['seen_with_same_scan'] for o in ok)} / 성공 {sum(o['seen'] for o in ok)}, "
+              f"그 주기들의 e 차 최대 {max(o['e_diff_max_mm'] for o in ok)} mm.\n")
+
+
 def rtf():
     p = HERE / "rtf_runs.txt"
     if p.exists():
@@ -149,4 +202,5 @@ def rtf():
 if __name__ == "__main__":
     group_a()
     group_b()
+    fw_corr()
     rtf()

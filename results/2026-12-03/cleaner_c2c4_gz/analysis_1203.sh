@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 12-03 학원 PC 판 분석(bag은 읽기만 한다). 사용: analysis_1203.sh [a|b|all]
 #   a: 충돌 검사 켠 참고 판(c1 세 로봇 모두, d1~d4 청소 로봇만) -> ref_cc.jsonl, analysis_cc.jsonl
-#   b: 기준 2 원인 가르기 6판 -> stub_split.jsonl, stub_split_e1s.jsonl, analysis_b.jsonl, cause_b.jsonl, zero_b.jsonl
+#   b: 기준 2 원인 가르기 6판 -> stub_split.jsonl, stub_split_e1s.jsonl, analysis_b.jsonl, cause_b.jsonl, zero_b.jsonl,
+#      fw_corr.jsonl(FollowWall이 건 보정, 11.8.15)
 # 표는 tables.py가 이 폴더의 jsonl로 만든다(tables.md).
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=/home/ane/ros2camp/wt/fw-c2c4-1203
@@ -33,7 +34,7 @@ if [ "$what" = a ] || [ "$what" = all ]; then
 fi
 if [ "$what" = b ] || [ "$what" = all ]; then
   runs=$(have b1_on b2_on b3_on b4_on b5_on b6_on)
-  rm -f "$HERE/stub_split.jsonl" "$HERE/stub_split_e1s.jsonl" "$HERE/analysis_b.jsonl" "$HERE/cause_b.jsonl" "$HERE/zero_b.jsonl"
+  rm -f "$HERE/stub_split.jsonl" "$HERE/stub_split_e1s.jsonl" "$HERE/analysis_b.jsonl" "$HERE/cause_b.jsonl" "$HERE/zero_b.jsonl" "$HERE/fw_corr.jsonl"
   if [ -n "$runs" ]; then
     step stub_split bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/stub_split.py" "$HERE/stub_split.jsonl" "$HERE/stub_split.err" $runs
     # 판을 본 뒤 더한 분석: edge 1 남쪽 벽 표본을 같은 방법으로 나눈다
@@ -42,6 +43,8 @@ if [ "$what" = b ] || [ "$what" = all ]; then
     step cause_b bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$D/cleaner_fix_gz2/cause.py" "$HERE/cause_b.jsonl" "$HERE/cause_b.err" $runs
     # 충돌 검사를 끈 판의 명령 0 구간(헛멈춤 (다)의 견줄 값)
     step zero_b bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/ref_cc_check.py" "$HERE/zero_b.jsonl" "$HERE/zero_b.err" $runs
+    # FollowWall이 건 보정과 거부 사유(판을 본 뒤 더한 분석, 11.8.15)
+    step fw_corr bash -c 'python3 "$0" "${@:3}" > "$1" 2> "$2"' "$HERE/fw_corr_check.py" "$HERE/fw_corr.jsonl" "$HERE/fw_corr.err" $runs
   else
     echo "no runs for group b"
   fi
