@@ -25,7 +25,17 @@ for pair in NS_oe3:oe3 NS_e3box:e3_box; do
     echo "$cell valid $name exit $?"
   done
   for f in cell.txt runs.txt; do cp "$NS_ROOT/sim/$cell/$f" "$OUT/$cell/" 2>/dev/null; done
-  [ -d "$NS_ROOT/sim/${cell}_r1" ] && cp "$NS_ROOT/sim/${cell}_r1/runs.txt" "$OUT/$cell/r1_runs.txt"
+  r1=$NS_ROOT/sim/${cell}_r1
+  if [ -d "$r1" ]; then
+    cp "$r1/runs.txt" "$OUT/$cell/r1_runs.txt"
+    cp "$r1/cell.txt" "$OUT/$cell/r1_cell.txt"
+    # 보충 칸에 돌린 지연 보상 controller도 유효 조건을 따로 본다(L1_noshim은 noshim_analyze.py가 로그로 본다)
+    for name in FollowPathMPPI_G FollowPathMPPI_G_noshim; do
+      head -1 "$r1/cell.txt" | grep -qw "$name" || continue
+      python3 "$G0B6/g_valid.py" --run "$r1/$scen" --name $name --others > "$OUT/$cell/valid_r1_$name.json"
+      echo "${cell}_r1 valid $name exit $?"
+    done
+  fi
 done
 python3 -B "$A/noshim_analyze.py" --root "$NS_ROOT/sim" --out "$OUT" > "$OUT/analyze.out" 2>&1
 echo "noshim_analyze exit $?"

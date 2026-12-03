@@ -19,7 +19,7 @@
 |---|---|
 | `scripts/run_noshim.sh` | 칸 실행(`check` · `smoke` · `oe3` · `e3box` · `all` · `r1`) |
 | `scripts/post_noshim.sh` | 유효 조건(`g_valid.py`) → `noshim_analyze.py` |
-| `scripts/check_plugins.py` | 설정 파일의 pluginlib 클래스가 설치본에 등록됐는지(12-03 새벽 `pode_timing_shim` 빠짐 사고 대비) |
+| `scripts/check_plugins.py` | 설정 파일(`--sim-merge`면 시뮬이 쓸 합친 controller_server 설정 전체)의 pluginlib 클래스가 설치본에 등록됐는지(12-03 새벽 `pode_timing_shim` 빠짐 사고 대비) |
 | `noshim_metrics.py` | 기준 3절 지표(회전 조각, 90° 넘는 회전, 회전 끝 지나침, 앞 0.10 m 경로 방향 어긋남) |
 | `noshim_analyze.py` | 칸 합치기(실시간 비 보충) · 표 · 4절 판정 |
 

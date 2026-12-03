@@ -120,6 +120,12 @@ def test_sign_flips_ignore_the_dead_band():
     assert nm.sign_flips([0.3, -0.3, 0.0, 0.3, -0.26]) == 3
 
 
+def test_paths_fall_back_to_plan_until_the_first_kept_path():
+    p = nm.Paths({"plans": [[1.0, "plan1"], [3.0, "plan3"]], "kept": [[2.0, "kept2"]]})
+    assert (p.at(0.5), p.at(1.5), p.at(2.5), p.at(3.5)) == (None, "plan1", "kept2", "kept2")
+    assert nm.Paths({"plans": [[1.0, "plan1"]]}).at(2.0) == "plan1"
+
+
 def test_leg_noshim_keeps_only_this_controllers_compute():
     rec = {"t_start": 0.0, "t_end": 10.0, "controller": "A", "goal": {"x": 5.0, "y": 0.0, "yaw_deg": 0.0},
            "truth": [[0.0, 0.0, 0.0, 0.0], [1.0, 0.1, 0.0, 0.0]], "kept": [[0.0, [[0, 0], [1, 0]]]],

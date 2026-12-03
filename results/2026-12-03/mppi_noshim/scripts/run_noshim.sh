@@ -44,6 +44,8 @@ G0B6=$REPO/results/2026-12-03/mppi_0b6/sim
 
 check() {
   python3 "$HERE/check_plugins.py" "$O" --need-prefix "$NS_INSTALL" pode_timing_shim pode_delay_comp || return 1
+  python3 "$HERE/check_plugins.py" "$O" --sim-merge --need-prefix "$NS_INSTALL" pode_timing_shim pode_delay_comp | tail -1
+  [ "${PIPESTATUS[0]}" = 0 ] || return 1
   for p in fleet_gz_sim pode_timing_shim pode_delay_comp; do
     pre=$(ros2 pkg prefix $p 2>/dev/null) || { echo "no package $p"; return 1; }
     case "$pre" in "$NS_INSTALL"/*) echo "$p $pre" ;; *) echo "$p comes from $pre, not $NS_INSTALL"; return 1 ;; esac
@@ -67,7 +69,9 @@ smoke() {
 
 cell() {  # cell NAME SCENE_FILE SCENE CTLS REPS
   TUNE_OUT_ROOT=$NS_ROOT/sim bash "$REPO/tools/nav_bench/tune_cell.sh" "$1" $NS_DOMAIN "$CFG/$2" "$3" "$4" "$5" "$RESP" "$O"
-  echo "$1 exit $? $(date +%T)"
+  local rc=$?
+  echo "$1 exit $rc $(date +%T)"
+  return $rc
 }
 
 echo "git $(git -C "$REPO" rev-parse --short HEAD) $(date +%T) root $NS_ROOT domain $NS_DOMAIN lock ${TUNE_LOCK:-none}"
@@ -80,7 +84,7 @@ case "${1:-}" in
     check || { echo "plugin check failed, stop"; exit 1; }
     smoke || { echo "smoke not valid, stop"; exit 1; }
     sleep 75
-    cell NS_oe3 oe3.yaml oe3 "$CTLS" 10
+    cell NS_oe3 oe3.yaml oe3 "$CTLS" 10 || { echo "NS_oe3 failed, stop"; exit 1; }
     sleep 75
     cell NS_e3box e3_box.yaml e3_box "$CTLS" 10 ;;
   r1)

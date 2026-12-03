@@ -84,9 +84,19 @@ def test_unknowns_missing_cells_and_invalid_cells_are_not_judged():
             x["body_min_m"] = None
     assert na.judge(na.ctl_stats(r, "oe3"), stats("e3_box"), GOOD)["grade"].startswith("판정 못 함")
     assert na.judge(stats(), None, GOOD)["grade"].startswith("판정 못 함")
-    # 구간이 모자라면 1번 미달(본 실패)
+    # 본 실패 없이 구간만 모자라면 판정 못 함(1번 · 4번은 모름)
     short = [x for x in rows() if not (x["controller"] == na.NS and x["repeat"] == 9)]
-    assert na.judge(na.ctl_stats(short, "oe3"), stats("e3_box"), GOOD)["failed"][0] == "1"
+    v = na.judge(na.ctl_stats(short, "oe3"), stats("e3_box"), GOOD)
+    assert v["grade"].startswith("판정 못 함") and v["items"]["1"] is None and v["items"]["4"] is None
+    # 모자라도 본 실패가 있으면 미달
+    next(x for x in short if x["controller"] == na.NS)["ok"] = False
+    assert na.judge(na.ctl_stats(short, "oe3"), stats("e3_box"), GOOD)["grade"] == "미달"
+    # 어느 칸에서든 다른 controller(RPP 포함)가 빠지거나 모자라면 판정 못 함
+    for c in (na.RPP, na.G, na.L1NS):
+        box = [x for x in rows("e3_box") if x["controller"] != c]
+        assert na.judge(stats(), na.ctl_stats(box, "e3_box"), GOOD)["grade"].startswith("판정 못 함"), c
+        part = [x for x in rows() if not (x["controller"] == c and x["repeat"] == 0 and x["leg"] == "to_e3")]
+        assert na.judge(na.ctl_stats(part, "oe3"), stats("e3_box"), GOOD)["grade"].startswith("판정 못 함"), c
     # G가 모자라면 4번을 견줄 수 없다
     g_short = [x for x in rows() if not (x["controller"] == na.G and x["repeat"] == 9)]
     assert na.judge(na.ctl_stats(g_short, "oe3"), stats("e3_box"), GOOD)["grade"].startswith("판정 못 함")
@@ -154,3 +164,21 @@ def test_cell_rows_merge_slow_repeats_and_use_each_cells_logs(tmp_path, monkeypa
     assert sorted((r["repeat"], r["source"]) for r in out) == [(0, "NS_oe3"), (0, "NS_oe3"), (100, "NS_oe3_r1"),
                                                                 (100, "NS_oe3_r1")]
     assert sorted(seen) == ["NS_oe3", "NS_oe3_r1"]
+
+
+def test_cell_valid_checks_all_three_and_the_supplement_cell(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    line = "delay_comp FollowPathMPPI_L1_noshim: calls={} predicted={}"
+    for cell, ctls, calls in (("NS_oe3", f"{na.RPP} {na.G} {na.NS} {na.L1NS}", 50), ("NS_oe3_r1", f"{na.NS} {na.L1NS}", 0)):
+        (tmp_path / cell / "oe3").mkdir(parents=True)
+        (tmp_path / cell / "cell.txt").write_text(f"cell {cell} domain 74 config x scenario oe3 controllers {ctls} repeats 1\n",
+                                                  encoding="utf-8")
+        (tmp_path / cell / "oe3" / "launch_1.out").write_text(line.format(calls, 0), encoding="utf-8")
+    for name, ok in ((f"valid_{na.G}.json", True), (f"valid_{na.NS}.json", True), (f"valid_r1_{na.NS}.json", False)):
+        (out / name).write_text(json.dumps({"valid": {"ok": ok}}), encoding="utf-8")
+    v = na.cell_valid(tmp_path, out, "NS_oe3", "oe3")
+    assert v == {"NS_oe3": {na.G: True, na.NS: True, na.L1NS: True}, "NS_oe3_r1": {na.NS: False, na.L1NS: False}}
+    assert na.judge(stats(), stats("e3_box"), {**GOOD, **v})["grade"].startswith("판정 못 함")
+    (out / f"valid_{na.G}.json").unlink()
+    assert na.cell_valid(tmp_path, out, "NS_oe3", "oe3")["NS_oe3"][na.G] is None

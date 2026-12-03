@@ -81,17 +81,20 @@ def path_dir_ahead(path, x, y, ahead=AHEAD_M):
 
 
 class Paths:
-    """시각별 최신 경로(plan_kept, 없으면 plan)."""
+    """시각별 최신 경로: 그때까지 받은 plan_kept, 아직 없으면 그때까지 받은 plan."""
 
     def __init__(self, rec):
-        rows = rec.get("kept") or rec.get("plans") or []
-        rows = sorted(rows, key=lambda r: r[0])
-        self.t = [r[0] for r in rows]
-        self.p = [r[1] for r in rows]
+        self.src = []
+        for key in ("kept", "plans"):
+            rows = sorted(rec.get(key) or [], key=lambda r: r[0])
+            self.src.append(([r[0] for r in rows], [r[1] for r in rows]))
 
     def at(self, t):
-        k = bisect.bisect_right(self.t, t) - 1
-        return self.p[k] if k >= 0 else None
+        for ts, ps in self.src:
+            k = bisect.bisect_right(ts, t) - 1
+            if k >= 0:
+                return ps[k]
+        return None
 
 
 def quant(v, p):

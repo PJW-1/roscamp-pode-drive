@@ -2,7 +2,8 @@
   python3 check_plugins.py OVERRIDES.yaml [--prefixes P1:P2:...] [--need-prefix PREFIX PKG ...]
 - 클래스: controller_server 아래 controller 블록의 plugin · primary_controller · timed_controller · inner_controller
   (기반 패키지 nav2_core)와, 블록의 critics 목록(mppi::critics::<이름>, 기반 패키지 nav2_mppi_controller).
-  goal · progress checker 블록의 plugin도 nav2_core로 본다.
+  goal · progress checker 블록의 plugin도 nav2_core로 본다. --sim-merge면 덮어쓰기 파일 대신 시뮬이 쓸 합친 설정
+  (실물 nav2_params + 회피 파일의 FollowPathGoal + 덮어쓰기)의 controller_server 전체를 본다.
 - 등록: prefix마다 share/ament_index/resource_index/<기반>__pluginlib__plugin/<패키지> 파일이 가리키는 plugin xml에
   그 class type이 있고, xml의 library path에 맞는 lib/lib<path>.so가 있어야 한다. prefix는 앞에서부터 찾는다
   (AMENT_PREFIX_PATH 순서와 같다).
@@ -86,15 +87,32 @@ def check(data: dict, prefixes: list[Path], need: tuple[Path, list[str]] | None 
     return lines, ok
 
 
+def sim_merged(overrides: dict) -> dict:
+    """시뮬 launch와 같은 방법(launch_parts.sim_nav_params, mppi_auto:=false)으로 실물 Nav2 설정 + 회피 파일 + 덮어쓰기를
+    합친 설정. 설치된 fleet_gz_sim이 필요하다(ROS 환경을 source한 셸)."""
+    import tempfile
+
+    from fleet_gz_sim import launch_parts as lp
+    base = lp.share("pode_nav_config") / "params" / "nav2_params.yaml"
+    with tempfile.TemporaryDirectory() as d:
+        out = lp.sim_nav_params(base, Path(d) / "nav.yaml", overrides=overrides,
+                                avoidance=lp.avoidance_file(), auto_mppi=False)
+        return yaml.safe_load(out.read_text(encoding="utf-8"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("overrides", type=Path)
     ap.add_argument("--prefixes", default=os.environ.get("AMENT_PREFIX_PATH", ""))
     ap.add_argument("--need-prefix", nargs="+", metavar="X")
+    ap.add_argument("--sim-merge", action="store_true",
+                    help="덮어쓰기만이 아니라 시뮬이 실제로 쓸 합친 controller_server 설정 전체(RPP, checker 포함)를 본다")
     a = ap.parse_args(argv)
     prefixes = [Path(p) for p in a.prefixes.split(os.pathsep) if p]
     need = (Path(a.need_prefix[0]), a.need_prefix[1:]) if a.need_prefix else None
     data = yaml.safe_load(a.overrides.read_text(encoding="utf-8"))
+    if a.sim_merge:
+        data = sim_merged(data)
     lines, ok = check(data, prefixes, need)
     print("\n".join(lines))
     print(f"{'ALL REGISTERED' if ok else 'NOT OK'}: {len(classes_of(data))} classes, {len(prefixes)} prefixes")
