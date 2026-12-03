@@ -1,0 +1,5 @@
+ready 17:33:31
+g20 50/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 183s
+g20 100/500 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0} 365s
+g20 150/500 {'h1': 0, 'h2': 0, 'unaccepted': 3, 'unmeasured': 0} 558s
+g20 200/500 {'h1': 0, 'h2': 0, 'unaccepted': 3, 'unmeasured': 0} 737s

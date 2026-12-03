@@ -52,6 +52,7 @@ class FakeClient:
 
     def send_goal_async(self, goal, feedback_callback=None):
         self.goals.append(goal)
+        self.feedback = feedback_callback
         self.sent.append(FakeFuture())
         return self.sent[-1]
 
@@ -395,3 +396,63 @@ def test_the_follow_runner_names_the_goal_checker_of_each_kind_of_path(
     assert runner.send(1, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], final, reverse, free)
     goal = runner._client.goals[-1]
     assert (goal.controller_id, goal.goal_checker_id) == want
+
+
+# ---- 명령 유실 감지용: 수락 알림과 seq마다 첫 피드백 ----
+def _watched_runner(monkeypatch, events, feedback=True):
+    _patch_client(monkeypatch, "pode_fsm.follow_ros")
+    from pode_fsm.follow_ros import FollowPathRunner
+    ev = events.append
+    return FollowPathRunner(
+        FakeNode(), "follow_path", "map", ("FollowPath", "goal", "progress"), "",
+        ("FollowPathReverse", ""), "", lambda s: ev(("rejected", s)),
+        lambda s, o, c, lost: ev(("result", s, o, lost)), lambda s: ev(("cancel_ok", s)),
+        on_accepted=lambda s: ev(("accepted", s)),
+        on_feedback=(lambda s: ev(("feedback", s))) if feedback else None)
+
+
+def test_the_follow_runner_reports_the_accept_and_only_the_first_feedback(monkeypatch):
+    events = []
+    runner = _watched_runner(monkeypatch, events)
+    assert runner.send(4, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], True, False)
+    fb = runner._client.feedback
+    runner._client.sent[-1].resolve(FakeHandle())
+    for _ in range(3):
+        fb(object())
+    assert events == [("accepted", 4), ("feedback", 4)]
+
+
+def test_a_rejected_follow_goal_is_not_reported_accepted(monkeypatch):
+    events = []
+    runner = _watched_runner(monkeypatch, events)
+    assert runner.send(4, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], True, False)
+    runner._client.sent[-1].resolve(FakeHandle(accepted=False))
+    assert events == [("rejected", 4)]
+
+
+def test_the_follow_runner_without_a_feedback_hook_does_not_subscribe(monkeypatch):
+    events = []
+    runner = _watched_runner(monkeypatch, events, feedback=False)
+    assert runner.send(4, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], True, False)
+    assert runner._client.feedback is None
+
+
+def test_interleaved_late_feedback_reports_each_seq_once(monkeypatch):
+    events = []
+    runner = _watched_runner(monkeypatch, events)
+    fbs = []
+    for seq in (4, 5):
+        assert runner.send(seq, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], True, False)
+        fbs.append(runner._client.feedback)
+    for fb in (fbs[0], fbs[1], fbs[0], fbs[1]):
+        fb(object())
+    assert events == [("feedback", 4), ("feedback", 5)]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_cancel_all_names_the_goals_it_cancelled(kind, monkeypatch):
+    rig = Rig(kind, monkeypatch)
+    assert rig.runner.cancel_all() == []
+    rig.accepted(3)
+    rig.send(4)  # 아직 수락 전
+    assert sorted(rig.runner.cancel_all()) == [3, 4]

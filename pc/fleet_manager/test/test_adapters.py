@@ -161,6 +161,14 @@ def test_the_robot_state_step_is_read_and_the_status_shows_the_priority():
     msg = RobotState(state="RECOVERING", local_yield=RobotState.LOCAL_YIELD_BACKUP)
     assert adapters.robot_local_yield(msg) == "backup"
     assert adapters.robot_local_yield(RobotState()) == ""
+
+
+def test_robot_lost_note_passes_only_the_command_loss_code():
+    """pode_fsm 감지 기록(NAV_CMD_LOST)만 넘기고 다른 detail은 버린다."""
+    assert adapters.robot_lost_note(RobotState(detail="NAV_CMD_LOST H2 seq=7")) == (
+        "NAV_CMD_LOST H2 seq=7")
+    assert adapters.robot_lost_note(RobotState(detail="LOW_BATTERY")) == ""
+    assert adapters.robot_lost_note(RobotState()) == ""
     view = RobotStatusView("pode1", "MOVING", "", "", "NONE", "", "", (), 90.0, 0.0, 0.0, 0.0,
                            priority=4)
     assert adapters.robots_to_msg([view], 0.0).robots[0].priority == 4

@@ -30,6 +30,12 @@ ARGS = {
     "rviz": ("fleet", "fleet이면 3대를 한 RViz에(fleet_view), 로봇 이름이면 그 로봇의 Nav2 화면,"
                       " none이면 띄우지 않는다"),
     "heartbeat_timeout_s": ("1.5", "pode_fsm heartbeat 끊김 판정"),
+    "fleet": ("true", "false면 로봇이 준비된 뒤에도 관제 · 가짜 central · 팔 · 모니터를 띄우지 않는다"
+                      "(로봇에 직접 명령을 보내는 시험용. heartbeat는 시험이 낸다)"),
+    # pode_fsm.launch.py와 같은 이름이면 빈 기본값이 그 기본값을 덮으므로 fsm_를 붙인다
+    "fsm_follow_watch_s": ("", "pode_fsm follow_watch_s((가) FollowPath 다시 보내기 시간 s)."
+                               " 비면 pode_fsm 기본(0, 끔)"),
+    "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -398,6 +404,8 @@ def _start(context):
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
+    fsm_extra = {name: value(f"fsm_{name}").strip() for name in ("follow_watch_s", "follow_resend_max")
+                 if value(f"fsm_{name}").strip()}
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -422,7 +430,7 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls)
+                                      follow_wall=robot in walls, fsm_extra=fsm_extra)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
@@ -448,6 +456,8 @@ def _start(context):
     def after_wait(event, _context):
         if event.returncode != 0:
             return [LogInfo(msg="fleet_gz_sim: 로봇이 IDLE이 되지 않아 끝낸다"), Shutdown()]
+        if not flag(value("fleet"), "fleet"):
+            return []
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
                      params_file, obstacles_file, check, scenario_seed, order, record,
                      LaunchConfiguration("cleaners", default="").perform(context))

@@ -50,3 +50,12 @@ def test_the_move_plan_reads_the_kept_path_by_default_and_reaches_the_node():
     assert defaults()["move_plan_source_topic"] == "plan_kept"
     text = LAUNCH.read_text(encoding="utf-8")
     assert '"move_plan_source_topic": ParameterValue(' in text
+
+
+def test_the_follow_watch_args_default_to_the_fsm_params():
+    """명령 유실 감지는 켜고(1.0 s) 다시 보내기는 끈다(0)."""
+    from pode_fsm.core import FsmParams
+    d, p = defaults(), FsmParams()
+    assert float(d["follow_lost_detect_s"]) == p.follow_lost_detect_s == 1.0
+    assert float(d["follow_watch_s"]) == p.follow_watch_s == 0.0
+    assert int(d["follow_resend_max"]) == p.follow_resend_max == 2

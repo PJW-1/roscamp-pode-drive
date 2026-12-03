@@ -40,12 +40,15 @@ class GoalRunner:
     def ready(self) -> bool:
         return self._client.server_is_ready()
 
-    def cancel_all(self) -> None:
+    def cancel_all(self) -> list[int]:
+        # 취소가 간 seq(수락 전이면 수락되자마자 취소할 것 포함)
         with self._lock:
             handles = list(self._handles.items())
+            pending = list(self._pending)
             self._cancel_on_accept |= self._pending
         for seq, handle in handles:
             self._cancel(seq, handle)
+        return [seq for seq, _ in handles] + pending
 
     def destroy(self) -> None:
         self._client.destroy()
@@ -61,6 +64,9 @@ class GoalRunner:
         raise NotImplementedError
 
     def _cancel_accepted(self, seq: int) -> None:
+        pass
+
+    def _accepted(self, seq: int) -> None:
         pass
 
     # ---- goal 보내기와 수락 응답 ----
@@ -98,6 +104,7 @@ class GoalRunner:
         if not accepted:
             self._rejected(seq)
             return
+        self._accepted(seq)
         if cancel:
             self._cancel(seq, handle)
         try:

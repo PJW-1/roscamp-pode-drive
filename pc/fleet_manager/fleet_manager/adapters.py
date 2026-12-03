@@ -5,6 +5,7 @@ import math
 
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Time
+from fleet_core.common.cancel_skip import NAV_CMD_LOST
 from fleet_core.common.commands import OrderRecord, ReportTripCmd
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket
 from fleet_interfaces.msg import (
@@ -154,6 +155,12 @@ def robot_obstacle(msg) -> tuple[float, float, str]:
 
 def robot_local_yield(msg) -> str:
     return msg.local_yield
+
+
+# 명령 유실(H1 · H2) 사유 코드만 넘긴다. 다른 detail은 빈 문자열
+def robot_lost_note(msg) -> str:
+    detail = msg.detail
+    return detail if detail.startswith(NAV_CMD_LOST) else ""
 
 
 # ---- CheckClear 요청과 답, 액션 결과와 feedback 변환 ----

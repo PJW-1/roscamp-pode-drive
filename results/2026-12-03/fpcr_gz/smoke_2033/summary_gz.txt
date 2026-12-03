@@ -1,0 +1,47 @@
+{
+ "V0": {
+  "trials": 0,
+  "repeated_trials": 0,
+  "low_rtf_dropped": 0,
+  "kept": 0,
+  "measured": 0,
+  "unmeasured": 0,
+  "unmeasured_reasons": [],
+  "h1": 0,
+  "h1_after_h2": 0,
+  "h2": 0,
+  "unaccepted": 0,
+  "rejected": 0,
+  "lost_recovered": 0,
+  "lost": 0,
+  "rec_median_s": null,
+  "rec_p95_s": null,
+  "rtf_min": null,
+  "rtf_median": null
+ },
+ "V2": {
+  "trials": 0,
+  "repeated_trials": 0,
+  "low_rtf_dropped": 0,
+  "kept": 0,
+  "measured": 0,
+  "unmeasured": 0,
+  "unmeasured_reasons": [],
+  "h1": 0,
+  "h1_after_h2": 0,
+  "h2": 0,
+  "unaccepted": 0,
+  "rejected": 0,
+  "lost_recovered": 0,
+  "lost": 0,
+  "rec_median_s": null,
+  "rec_p95_s": null,
+  "rtf_min": null,
+  "rtf_median": null
+ },
+ "n": 3,
+ "verdict": {
+  "H1": "미실행",
+  "H2": "미실행"
+ }
+}
