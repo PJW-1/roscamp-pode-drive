@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 
@@ -147,3 +148,121 @@ def test_stub_logs_rejected_transition_but_still_answers_applied(stub_env):
     req = ReportTrip.Request(trip_id="T-9", status="CANCELLED")
     r = call(c, ReportTrip, "/bridge/report_trip", req)
     assert r.accepted and r.result == "APPLIED"
+
+
+# ---- 작업 모드(SetRunMode): 새 central boot_id마다 한 번 ----
+def _run_mode_env(run_mode=None, replies=None):
+    """대역 + 가짜 SetRunMode 서버 · CentralState 발행 노드. (stub, peer, requests, publish) 반환."""
+    from fleet_core.common.contract import to_ros_qos
+    from fleet_interfaces.msg import CentralState
+    from fleet_interfaces.srv import SetRunMode
+    from service_bridge.tools.board_trips_stub import BoardTripsStub
+    from service_bridge.tools.common import load_default_contract
+
+    contract = load_default_contract()
+    stub = BoardTripsStub([], **({"run_mode": run_mode} if run_mode else {}))
+    peer = rclpy.create_node("run_mode_peer")
+    requests = []
+    answers = list(replies or [])
+
+    def on_set(request, response):
+        requests.append(request.mode)
+        response.accepted = answers.pop(0) if answers else True
+        response.reason = "" if response.accepted else "INVALID_REQUEST"
+        return response
+
+    peer.create_service(SetRunMode, contract.name("set_run_mode"), on_set)
+    pub = peer.create_publisher(CentralState, contract.name("central_state"),
+                                to_ros_qos(contract.qos("central_state")))
+    ex = SingleThreadedExecutor()
+    ex.add_node(stub)
+    ex.add_node(peer)
+
+    def publish(boot_id, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            pub.publish(CentralState(boot_id=boot_id, state="SYNCING"))
+            ex.spin_once(timeout_sec=0.2)
+
+    def wait_until(pred, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not pred():
+            ex.spin_once(timeout_sec=0.05)
+
+    return stub, peer, ex, requests, publish, wait_until
+
+
+@pytest.fixture
+def run_mode_env():
+    rclpy.init(domain_id=DOMAIN)
+    made = []
+
+    def make(**kw):
+        env = _run_mode_env(**kw)
+        made.append(env)
+        return env
+
+    try:
+        yield make
+    finally:
+        for stub, peer, ex, *_ in made:
+            ex.shutdown(timeout_sec=2.0)
+            stub.destroy_node()
+            peer.destroy_node()
+        rclpy.shutdown()
+
+
+def test_stub_sends_run_mode_once_per_new_boot_id(run_mode_env):
+    stub, peer, ex, requests, publish, wait_until = run_mode_env()
+    publish("b1", 5.0)
+    assert requests == ["RUN"]
+    publish("b1", 2.0)
+    assert requests == ["RUN"]
+    publish("b2", 3.0)
+    assert requests == ["RUN", "RUN"]
+
+
+def test_stub_run_mode_pause_option(run_mode_env):
+    stub, peer, ex, requests, publish, wait_until = run_mode_env(run_mode="PAUSE")
+    publish("b1", 3.0)
+    assert requests == ["PAUSE"]
+
+
+def test_stub_retries_after_rejection(run_mode_env):
+    stub, peer, ex, requests, publish, wait_until = run_mode_env(replies=[False, True])
+    publish("b1", 4.0)
+    assert requests == ["RUN", "RUN"]
+    publish("b1", 2.0)
+    assert requests == ["RUN", "RUN"]
+
+
+def test_stub_cli_rejects_stop():
+    from service_bridge.tools.board_trips_stub import main
+    with pytest.raises(SystemExit) as e:
+        main(["board_trips_stub", "--run-mode", "STOP"])
+    assert e.value.code == 2
+
+
+def test_stub_with_real_central_runs_with_run_board():
+    pytest.importorskip("central")
+    from central.central_node import CentralNode
+    from rclpy.executors import MultiThreadedExecutor
+    from service_bridge.tools.board_trips_stub import BoardTripsStub
+
+    rclpy.init(domain_id=DOMAIN)
+    ex = MultiThreadedExecutor(num_threads=4)
+    node = CentralNode()
+    stub = BoardTripsStub([])
+    try:
+        ex.add_node(node)
+        ex.add_node(stub)
+        end = time.monotonic() + 10.0
+        while time.monotonic() < end and node._life.state != "RUNNING":
+            ex.spin_once(timeout_sec=0.1)
+        assert node._life.state == "RUNNING"
+        assert node._run_mode == "RUN"
+    finally:
+        ex.shutdown(timeout_sec=2.0)
+        stub.destroy_node()
+        node.destroy_node()
+        rclpy.shutdown()
