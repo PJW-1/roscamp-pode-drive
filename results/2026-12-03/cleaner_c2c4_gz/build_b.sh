@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 12-03 학원 PC: 새 작업 폴더(wt/fw-c2c4-1203)를 빌드한다(낮은 우선순위). B=<빌드 폴더> build_b.sh로 폴더를 바꾼다.
+# 12-03 학원 PC: 새 작업 폴더(wt/fw-c2c4-1203)를 run_1203b.sh가 쓰는 빌드 폴더에 빌드한다(낮은 우선순위). B=<빌드 폴더>로 바꿀 수 있다.
 set -eu
 W=/home/ane/ros2camp/wt/fw-c2c4-1203
-B=${B:-/home/ane/gg_build/fw-c2c4-1203}
+B=${B:-/home/ane/gg_build/fw-c2c4-1203b}
 mkdir -p "$B"
 set +u
 source /opt/ros/jazzy/setup.bash
