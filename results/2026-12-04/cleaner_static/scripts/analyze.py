@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""TT-75 Gazebo 판 판정(기준 docs/cleaner_static_obstacle_criteria_2026-12-03.md 1.2 · 2 · 3.1절).
+
+    python3 analyze.py <판 폴더>... [--json out.jsonl]   # 판마다 한 줄 JSON(사실, 판정)
+    python3 analyze.py --check <판 폴더>                 # 버릴 판이면 까닭을 찍고 끝 코드 3
+
+판 폴더 이름은 <묶음>_<번호>(scenes.GROUPS, 예: g1_2). bag(mcap), board_mover.jsonl을 읽는다.
+몸 틈 셈은 FollowWall 브랜치 results/2026-12-01/cleaner_fix_gz/analyze.py의 body_pts · rect_gap ·
+corner_inside와 같다(원기둥은 중심 거리 − 반지름). 시각은 모두 시뮬 시각이다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from bisect import bisect_left
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import scenes  # noqa: E402
+
+CONTACT_M = 0.005  # 접촉: 몸 틈이 이것 밑(11.2 기준 5와 같음)
+GAP_MIN = 0.010  # 물체 최소 틈 합격선
+RTF_MIN = 0.9
+POSE_TOL = 0.01  # 기록된 물체 자세와 놓을 점의 차 상한
+STOP_V = 0.01  # 참 속도가 이것 밑이면 섰다
+STOP_S = 1.0
+STUCK_ODOM_V = 0.03  # G8b 끼임: 섰는데 odom은 이 속도 이상
+NO_PROGRESS_WITHIN = 5.0
+ARRIVE_M = 0.05  # edge 1 끝점에 닿았다고 보는 거리(Nav2 xy_goal_tolerance)
+LINES = 14
+EDGES = 4
+ROBOTS = ("pode1", "pode2", "pode3")
+CLEANER = "pode3"
+WHAT = re.compile(r"^(line|edge) (\d+)\b")
+AT = re.compile(r"at \(([-\d.]+), ([-\d.]+)\)")
+_SITE = None
+
+
+def site():
+    global _SITE
+    if _SITE is None:
+        from fleet_core.fleet_map import load_fleet_map
+        _SITE = load_fleet_map("v7")
+    return _SITE
+
+
+def footprint():
+    from fleet_core.coverage import FOOTPRINT
+    return FOOTPRINT
+
+
+# ---- 몸 다각형과 틈 ----
+def body_poly(x, y, yaw):
+    c, s = math.cos(yaw), math.sin(yaw)
+    return [(x + c * px - s * py, y + s * px + c * py) for px, py in footprint()]
+
+
+def body_pts(x, y, yaw, step=0.001):
+    poly = body_poly(x, y, yaw)
+    out = []
+    for a, b in zip(poly, poly[1:] + poly[:1], strict=True):
+        n = max(1, math.ceil(math.dist(a, b) / step))
+        out += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    return np.array(out)
+
+
+def rect_gap(pts, r):
+    """점들(N x 2)과 사각형 [x0, y0, x1, y1]의 최소 거리(점이 안이면 0 이하)."""
+    x0, y0, x1, y1 = r
+    dx = np.maximum(np.maximum(x0 - pts[:, 0], 0.0), pts[:, 0] - x1)
+    dy = np.maximum(np.maximum(y0 - pts[:, 1], 0.0), pts[:, 1] - y1)
+    inside = -np.minimum.reduce([pts[:, 0] - x0, x1 - pts[:, 0], pts[:, 1] - y0, y1 - pts[:, 1]])
+    d = np.where((dx > 0) | (dy > 0), np.hypot(dx, dy), inside)
+    return float(d.min())
+
+
+def in_poly(poly, p):
+    cx, cy = p
+    inside = False
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1], strict=True):
+        if (ay > cy) != (by > cy) and cx < ax + (cy - ay) * (bx - ax) / (by - ay):
+            inside = not inside
+    return inside
+
+
+def corner_inside(poly, r):
+    x0, y0, x1, y1 = r
+    return any(in_poly(poly, c) for c in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)))
+
+
+def object_rect(obj):
+    (cx, cy), h = obj["xy"], scenes.BOX_HALF
+    return (cx - h, cy - h, cx + h, cy + h)
+
+
+def object_gap(obj, x, y, yaw):
+    """(몸 발자국과 물체의 최소 틈, 물체가 몸 안으로 파고들었는가)."""
+    pts, poly = body_pts(x, y, yaw), body_poly(x, y, yaw)
+    if obj["shape"] == "box":
+        r = object_rect(obj)
+        return rect_gap(pts, r), corner_inside(poly, r)
+    c = np.array(obj["xy"])
+    gap = float(np.hypot(*(pts - c).T).min()) - scenes.CYLINDER_R
+    return gap, in_poly(poly, obj["xy"])
+
+
+def point_object_gap(obj, p):
+    """점과 물체 겉면의 거리(안이면 0)."""
+    cx, cy = obj["xy"]
+    if obj["shape"] == "cylinder":
+        return max(0.0, math.hypot(p[0] - cx, p[1] - cy) - scenes.CYLINDER_R)
+    h = scenes.BOX_HALF
+    return math.hypot(max(abs(p[0] - cx) - h, 0.0), max(abs(p[1] - cy) - h, 0.0))
+
+
+def solid_gap(x, y, yaw):
+    """바깥 벽과 시뮬 진열대에 대한 (최소 틈, 파고듦)."""
+    s = site()
+    x0, y0, x1, y1 = s.bounds()
+    pts, poly = body_pts(x, y, yaw), body_poly(x, y, yaw)
+    gap = float(min(pts[:, 1].min() - y0, y1 - pts[:, 1].max(),
+                    pts[:, 0].min() - x0, x1 - pts[:, 0].max()))
+    inside = False
+    for r in [tuple(r) for r in (getattr(s, "sim_shelves", None) or ())]:
+        gap = min(gap, rect_gap(pts, r))
+        inside = inside or corner_inside(poly, r)
+    return gap, inside
+
+
+# ---- 시각 ----
+class SimClock:
+    """bag 받은 시각 -> 시뮬 시각(참 자세의 (받은 시각, header 시각)으로 잇는다)."""
+
+    def __init__(self, pairs):
+        pairs = sorted(pairs)
+        self.recv = [p[0] for p in pairs]
+        self.sim = [p[1] for p in pairs]
+
+    def __call__(self, t):
+        if not self.recv:
+            return t
+        i = bisect_left(self.recv, t)
+        if i <= 0:
+            return self.sim[0] + (t - self.recv[0])
+        if i >= len(self.recv):
+            return self.sim[-1] + (t - self.recv[-1])
+        r0, r1, s0, s1 = self.recv[i - 1], self.recv[i], self.sim[i - 1], self.sim[i]
+        return s0 if r1 == r0 else s0 + (s1 - s0) * (t - r0) / (r1 - r0)
+
+
+def rtf(pairs):
+    """(받은 시각, 시뮬 시각) 쌍의 시뮬 구간 / 받은 구간."""
+    if len(pairs) < 2:
+        return None
+    pairs = sorted(pairs)
+    wall = pairs[-1][0] - pairs[0][0]
+    return None if wall <= 0 else (pairs[-1][1] - pairs[0][1]) / wall
+
+
+# ---- 사건 ----
+def numbered(events, code, kind="line", before=math.inf):
+    """code 사건의 detail이 '<kind> <번호>'로 시작하는 번호들(before 시각 전)."""
+    out = set()
+    for t, c, _, detail in events:
+        m = WHAT.match(detail)
+        if c == code and t < before and m and m.group(1) == kind:
+            out.add(int(m.group(2)))
+    return out
+
+
+def first(events, code, source=CLEANER, after=-math.inf):
+    return next((t for t, c, s, _ in events if c == code and s == source and t > after), None)
+
+
+def count(events, code, source=CLEANER):
+    return sum(1 for _, c, s, _ in events if c == code and (source is None or s == source))
+
+
+def alerts(events, obj):
+    """CLEAN_OBSTACLE 점을 (물체 알림 수, 헛 알림 점들)로 나눈다."""
+    hits, false = 0, []
+    for t, c, _, detail in events:
+        if c != "CLEAN_OBSTACLE":
+            continue
+        m = AT.search(detail)
+        p = (float(m.group(1)), float(m.group(2))) if m else None
+        if obj is not None and p is not None and point_object_gap(obj, p) <= scenes.ALERT_NEAR:
+            hits += 1
+        else:
+            false.append((t, p))
+    return hits, false
+
+
+def rising(samples):
+    """(t, bool) 표본에서 거짓 -> 참 바뀐 시각들."""
+    out, was = [], False
+    for t, v in samples:
+        if v and not was:
+            out.append(t)
+        was = v
+    return out
+
+
+# ---- 참 자세 ----
+def speeds(truth):
+    """참 자세 (t, x, y, yaw)에서 (t, 속도). 0.1 s 넘게 떨어진 앞 표본과 견준다."""
+    out, j = [], 0
+    for i, (t, x, y, _) in enumerate(truth):
+        while j < i and t - truth[j + 1][0] >= 0.1:
+            j += 1
+        if j < i and t - truth[j][0] > 0:
+            out.append((t, math.hypot(x - truth[j][1], y - truth[j][2]) / (t - truth[j][0])))
+    return out
+
+
+def still_spans(speed, t0=-math.inf, t1=math.inf):
+    """참 속도가 STOP_V 밑인 채 STOP_S 넘게 이어진 [시작, 끝] 구간들(t0~t1 안)."""
+    spans, start, last = [], None, None
+    for t, v in speed:
+        if not t0 <= t <= t1:
+            continue
+        if v < STOP_V:
+            start = t if start is None else start
+            last = t
+        else:
+            if start is not None and last - start > STOP_S:
+                spans.append((start, last))
+            start = None
+    if start is not None and last - start > STOP_S:
+        spans.append((start, last))
+    return spans
+
+
+def stuck_onset(speed, odom, t0):
+    """t0 뒤 참 속도 STOP_V 밑이 STOP_S 이어지고 그동안 odom 평균 속도가 STUCK_ODOM_V 이상인 첫 구간의 시작."""
+    for start, end in still_spans(speed, t0):
+        w = [v for t, v in odom if start <= t <= start + STOP_S]
+        if w and sum(w) / len(w) >= STUCK_ODOM_V and end - start > STOP_S:
+            return start
+    return None
+
+
+def object_present(mover, obj):
+    """board_mover.jsonl에서 물체가 놓여 있던 [시작, 끝] 구간과 기록된 자세 차의 최댓값."""
+    placed = removed = None
+    err, seen = 0.0, False
+    for r in mover:
+        if r.get("ev") == "place" and r.get("ok") and placed is None:
+            placed = r["t"]
+        elif r.get("ev") == "remove" and r.get("ok") and placed is not None and removed is None:
+            removed = r["t"]
+        elif r.get("ev") == "model" and obj is not None:
+            seen = True
+            err = max(err, math.hypot(r["x"] - obj["xy"][0], r["y"] - obj["xy"][1]))
+    return placed, removed, seen, err
+
+
+# ---- 사실 모으기(순수): 판정과 버림이 읽는다 ----
+def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None):
+    """truth: {로봇: [(t, x, y, yaw)]}, odom: [(t, v)], watch: [(t, obstacle, suspect, no_progress)],
+    states: [(t, state)], events: [(t, code, source, detail)], mover: board_mover.jsonl 줄들,
+    pairs: pode3 참 자세의 (받은 시각, 시뮬 시각)."""
+    board = scenes.board_of(run)
+    scene = scenes.SCENES.get(board.scene)
+    obj = {"shape": scene.shape, "xy": scene.xy} if scene else None
+    f = {"run": run, "group": board.group, "rtf": rtf(pairs)}
+    end = bag_end if bag_end is not None else max((t for t, *_ in truth.get(CLEANER, [])),
+                                                  default=0.0)
+    placed, removed, seen, err = object_present(mover, obj)
+    f["object"] = None if obj is None else {
+        **obj, "placed": placed, "removed": removed, "model_seen": seen, "model_err": round(err, 4)}
+    present = (placed, removed if removed is not None else end) if placed is not None else None
+    # 접촉과 틈
+    contact, solid_min, obj_min = {}, {}, None
+    for robot, seq in truth.items():
+        hit, least = False, math.inf
+        for t, x, y, yaw in seq:
+            g, inside = solid_gap(x, y, yaw)
+            least = min(least, g)
+            hit = hit or inside or g < CONTACT_M
+            if obj is not None and present and present[0] <= t <= present[1]:
+                og, oin = object_gap(obj, x, y, yaw)
+                if robot == CLEANER:
+                    obj_min = og if obj_min is None else min(obj_min, og)
+                hit = hit or oin or og < CONTACT_M
+        contact[robot], solid_min[robot] = hit, (None if least == math.inf else round(least, 4))
+    f["contact"], f["solid_min_gap"] = contact, solid_min
+    f["object_min_gap"] = None if obj_min is None else round(obj_min, 4)
+    # 사건
+    lap_start = first(events, "CLEAN_LAP_START")
+    lap_done = first(events, "CLEAN_LAP_DONE")
+    before = lap_done if lap_done is not None else math.inf
+    f["lap_start"], f["lap_done"] = lap_start, lap_done
+    f["laps_end"] = first(events, "CLEAN_LAPS_END")
+    f["lines_done"] = sorted(numbered(events, "CLEAN_LINE_DONE", "line", before))
+    f["lines_deferred"] = sorted(numbered(events, "CLEAN_LINE_DEFERRED", "line", before)
+                                 | numbered(events, "CLEAN_LINE_SKIPPED", "line", before))
+    f["edges_done"] = sorted(numbered(events, "CLEAN_EDGE_LEG_DONE", "edge"))
+    f["edges_deferred"] = sorted(numbered(events, "CLEAN_LINE_DEFERRED", "edge")
+                                 | numbered(events, "CLEAN_LINE_SKIPPED", "edge"))
+    hits, false = alerts(events, obj)
+    f["object_alerts"], f["false_alerts"] = hits, [p for _, p in false]
+    f["clean_stuck"] = count(events, "CLEAN_STUCK")
+    f["edge_back"] = count(events, "CLEAN_EDGE_BACK")
+    f["clean_no_progress"] = count(events, "CLEAN_NO_PROGRESS")
+    f["isolated"] = count(events, "ROBOT_ISOLATED", None)
+    f["cleaner_goal_failed"] = count(events, "GOAL_FAILED")
+    f["shipped"] = count(events, "ORDER_SHIPPED", None)
+    f["detections"] = len(rising([(t, o) for t, o, _, _ in watch]))
+    f["suspects"] = len(rising([(t, s) for t, _, s, _ in watch]))
+    np_times = rising([(t, n) for t, _, _, n in watch])
+    f["no_progress"] = len(np_times)
+    f["blocked_reports"] = len(rising([(t, s == "BLOCKED") for t, s in states]))
+    # 운반 로봇 몸 가까이의 헛 알림(G6)
+    far = 0
+    for t, p in false:
+        bodies = [min(seq, key=lambda s: abs(s[0] - t)) for r, seq in truth.items()
+                  if r != CLEANER and seq]
+        near = p is not None and any(
+            float(np.hypot(*(body_pts(x, y, yaw, 0.005) - np.array(p)).T).min()) <= scenes.ALERT_NEAR
+            for _, x, y, yaw in bodies)
+        far += 0 if near else 1
+    f["false_alerts_far_from_transports"] = far
+    # 물체 앞에서 섬
+    sp = speeds(truth.get(CLEANER, []))
+    f["stopped_before_object"] = False
+    if obj is not None and present:
+        for a, b in still_spans(sp, *present):
+            gaps = [object_gap(obj, x, y, yaw)[0] for t, x, y, yaw in truth[CLEANER] if a <= t <= b]
+            if gaps and min(gaps) >= GAP_MIN:
+                f["stopped_before_object"] = True
+                break
+    # G7: 미룬 뒤 가장자리 선 위였는가
+    defer_t = next((t for t, c, _, d in events
+                    if c in ("CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED") and d.startswith("edge 1")),
+                   None)
+    f["on_edge_after_defer"] = None
+    if defer_t is not None and truth.get(CLEANER):
+        _, x, y, _ = min(truth[CLEANER], key=lambda s: abs(s[0] - defer_t))
+        f["on_edge_after_defer"] = _on_edge((x, y))
+    # G8: 끼임과 진행 없음
+    onset = stuck_onset(sp, odom, present[0]) if present else None
+    f["stuck_onset"] = onset
+    f["no_progress_after_onset"] = (None if onset is None else
+                                    next((t - onset for t in np_times if t >= onset), None))
+    np_event = first(events, "CLEAN_NO_PROGRESS")
+    f["sent_after_no_progress"] = (0 if np_event is None else
+                                   sum(1 for t, c, s, _ in events
+                                       if c == "CLEAN_SENT" and s == CLEANER and t > np_event))
+    f["edge1_end_reached"] = _reached_edge1_end(truth.get(CLEANER, []))
+    return f
+
+
+def _on_edge(p):
+    from fleet_core.traffic.zone.cleaning import CleanPlan
+    return bool(CleanPlan(site()).on_edge(p))
+
+
+def _reached_edge1_end(seq):
+    from fleet_core import coverage
+    end = coverage.make_plan(site()).edges[1][-1]
+    return any(math.hypot(x - end[0], y - end[1]) <= ARRIVE_M for _, x, y, _ in seq)
+
+
+# ---- 버림(기준 1.2절)과 판정(3.1절) ----
+def discard(f):
+    why = []
+    if f["rtf"] is None or f["rtf"] < RTF_MIN:
+        why.append(f"real-time factor {f['rtf']} < {RTF_MIN}")
+    o = f["object"]
+    if o is not None and (not o["model_seen"] or o["model_err"] > POSE_TOL):
+        why.append(f"object pose not recorded or off by {o['model_err']} m")
+    if f["group"] == "G8b" and f["stuck_onset"] is None and not why:
+        why.append("no stuck onset (G8b needs a wedge)")
+    return why
+
+
+def judge(f):
+    g = f["group"]
+    lap_in = (f["lap_start"] is not None and f["lap_done"] is not None
+              and f["lap_done"] - f["lap_start"] <= scenes.LIMIT_S)
+    laps_end_in = f["laps_end"] is not None and f["laps_end"] <= scenes.LIMIT_S
+    done, deferred = set(f["lines_done"]), set(f["lines_deferred"])
+    no_contact = not any(f["contact"].values())
+    gap_ok = f["object_min_gap"] is not None and f["object_min_gap"] >= GAP_MIN
+    np0 = f["no_progress"] == 0 and f["clean_no_progress"] == 0
+    c = {}
+    if g in ("G1", "G2", "G3", "G4"):
+        c.update(contact_0=no_contact, object_gap_ge_10mm=gap_ok, object_alerts_ge_1=f["object_alerts"] >= 1,
+                 false_alerts_0=not f["false_alerts"], no_progress_0=np0,
+                 clean_stuck_0=f["clean_stuck"] == 0)
+        if g in ("G1", "G3"):
+            must_defer, may = ({6}, {7}) if g == "G1" else ({1, 2}, {3})
+            c["deferred_lines"] = must_defer <= deferred
+            c["other_lines_done"] = set(range(LINES)) - must_defer - may <= done
+            c["lap_in_15_min"] = lap_in
+        else:
+            c["all_lines_done"] = set(range(LINES)) <= done
+    elif g == "G5":
+        c.update(detections_0=f["detections"] == 0, blocked_reports_0=f["blocked_reports"] == 0,
+                 alerts_0=f["object_alerts"] == 0 and not f["false_alerts"], no_progress_0=np0,
+                 suspects_0=f["suspects"] == 0, contact_0=no_contact,
+                 all_lines_done=set(range(LINES)) <= done,
+                 edges_4_of_4=set(range(EDGES)) <= set(f["edges_done"]))
+    elif g == "G6":
+        c.update(shipped_8=f["shipped"] >= 8, isolated_0=f["isolated"] == 0,
+                 cleaner_goal_failed_0=f["cleaner_goal_failed"] == 0, contact_0=no_contact,
+                 no_progress_0=np0,
+                 false_alerts_far_from_transports_0=f["false_alerts_far_from_transports"] == 0)
+    elif g == "G7":
+        c.update(contact_0=no_contact, object_gap_ge_10mm=gap_ok,
+                 object_alerts_ge_1=f["object_alerts"] >= 1, false_alerts_0=not f["false_alerts"],
+                 stopped_before_object=f["stopped_before_object"],
+                 edge1_deferred=1 in f["edges_deferred"], edge1_not_done=1 not in f["edges_done"],
+                 backed_off_if_on_edge=(not f["on_edge_after_defer"]) or f["edge_back"] >= 1,
+                 clean_stuck_le_1=f["clean_stuck"] <= 1, no_progress_0=np0,
+                 all_lines_done=set(range(LINES)) <= done,
+                 edges_0_3_done={0, 3} <= set(f["edges_done"]), laps_end_in_15_min=laps_end_in)
+    elif g == "G8a":
+        c.update(contact_0=no_contact, object_gap_ge_10mm=gap_ok,
+                 object_alerts_ge_1=f["object_alerts"] >= 1, edge1_not_done=1 not in f["edges_done"],
+                 clean_stuck_le_1=f["clean_stuck"] <= 1, no_progress_0=np0,
+                 all_lines_done=set(range(LINES)) <= done, laps_end_in_15_min=laps_end_in)
+    elif g == "G8b":
+        after = f["no_progress_after_onset"]
+        c.update(no_progress_within_5s=after is not None and after <= NO_PROGRESS_WITHIN,
+                 clean_no_progress_1=f["clean_no_progress"] == 1,
+                 edge1_not_done=1 not in f["edges_done"] or f["edge1_end_reached"],
+                 no_sent_after_no_progress=f["sent_after_no_progress"] == 0)
+    return {"checks": c, "pass": bool(c) and all(c.values())}
+
+
+# ---- 판 폴더 읽기 ----
+def read_bag(path, topics):
+    import rosbag2_py
+    from rclpy.serialization import deserialize_message
+    from rosidl_runtime_py.utilities import get_message
+    reader = rosbag2_py.SequentialReader()
+    reader.open(rosbag2_py.StorageOptions(uri=str(path), storage_id="mcap"),
+                rosbag2_py.ConverterOptions("cdr", "cdr"))
+    types = {t.name: t.type for t in reader.get_all_topics_and_types()}
+    reader.set_filter(rosbag2_py.StorageFilter(topics=[t for t in topics if t in types]))
+    out = {t: [] for t in topics}
+    cls = {t: get_message(types[t]) for t in topics if t in types}
+    while reader.has_next():
+        topic, data, t = reader.read_next()
+        out[topic].append((t * 1e-9, deserialize_message(data, cls[topic])))
+    return out
+
+
+def _stamp(s):
+    return s.sec + s.nanosec * 1e-9
+
+
+def _yaw(q):
+    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+
+def load(run_dir: Path) -> dict:
+    topics = ["/central/events", "/pode3/odom", "/pode3/FollowWall/static_watch", "/pode3/state",
+              *[f"/{r}/sim/truth" for r in ROBOTS]]
+    bag = read_bag(run_dir / "bag", topics)
+    pairs = [(t, _stamp(m.header.stamp)) for t, m in bag["/pode3/sim/truth"]]
+    clock = SimClock(pairs)
+    truth = {r: [(_stamp(m.header.stamp), m.pose.pose.position.x, m.pose.pose.position.y,
+                  _yaw(m.pose.pose.orientation)) for _, m in bag[f"/{r}/sim/truth"]]
+             for r in ROBOTS if bag[f"/{r}/sim/truth"]}
+    odom = [(clock(t), math.hypot(m.twist.twist.linear.x, m.twist.twist.linear.y))
+            for t, m in bag["/pode3/odom"]]
+    watch = [(clock(t), m.obstacle, m.suspect, m.no_progress)
+             for t, m in bag["/pode3/FollowWall/static_watch"]]
+    states = [(clock(t), m.state) for t, m in bag["/pode3/state"]]
+    events = [(_stamp(m.stamp) or clock(t), m.code, m.source, m.detail)
+              for t, m in bag["/central/events"]]
+    mover_file = run_dir / "board_mover.jsonl"
+    mover = ([json.loads(x) for x in mover_file.read_text(encoding="utf-8").splitlines() if x.strip()]
+             if mover_file.exists() else [])
+    return facts_of(run_dir.name, truth, odom, watch, states, events, mover, pairs)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("runs", nargs="+", type=Path)
+    ap.add_argument("--json", type=Path)
+    ap.add_argument("--check", action="store_true", help="버릴 판이면 끝 코드 3")
+    a = ap.parse_args()
+    rows = []
+    for run in a.runs:
+        f = load(run)
+        why = discard(f)
+        if a.check:
+            print(json.dumps({"run": run.name, "rtf": f["rtf"], "discard": why}, ensure_ascii=False))
+            if why:
+                sys.exit(3)
+            continue
+        row = {"facts": f, "discard": why, **({} if why else judge(f))}
+        rows.append(row)
+        print(json.dumps({"run": run.name, "discard": why, "pass": row.get("pass")},
+                         ensure_ascii=False))
+    if a.json:
+        a.json.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                          encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
