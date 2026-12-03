@@ -95,11 +95,12 @@ def test_cpu_summary_sums_container_processes_and_reads_throttle_bits():
 def _run(tag, mode, **kw):
     base = {"tag": tag, "mode": mode, "edge_seen_frac": 0.95, "edge_gap_in_2_4cm": 0.95,
             "far_line_shift_nonzero_frac": 0.0, "edge_spin_max_s": 1.2, "clean_stuck": 0,
-            "lap_done": "lap 1 ... skipped [] ...", "lap_skipped_none": True, "laps_end": True,
+            "lap_done": "lap 1 ... skipped [] ...", "lap_skipped_none": True, "edge_skipped_none": True,
+            "laps_end": True,
             "edge_done": True, "edge_legs_sent": ["edge 0", "edge 1", "edge 2", "edge 3"], "contact": 0,
             "log_counts": {"extrapolation": 1, "missed_rate": 0},
             "cpu_lap": {"board_mean": 60.0, "throttle_bits_0_3": False, "temp_max_c": 60.0, "throttled": ["0x0"],
-                        "samples": 100, "throttle_samples": 100, "nav2_container_mean": 80.0}}
+                        "samples": 100, "throttle_unread": 0, "nav2_container_mean": 80.0}}
     base.update(kw)
     return base
 
@@ -114,10 +115,10 @@ def test_judge_passes_only_when_every_on_run_meets_every_rule():
                                                                            "missed_rate": 0})])
     assert more_tf["tf extrapolation"][0] is False
     hot = s.judge([_run("on1", "on", cpu_lap={"board_mean": 60.0, "throttle_bits_0_3": True, "samples": 9,
-                                              "throttle_samples": 9})])
+                                              "throttle_unread": 0})])
     assert hot["board"][0] is False
     unread = s.judge([_run("on1", "on", cpu_lap={"board_mean": 60.0, "throttle_bits_0_3": False, "samples": 9,
-                                                 "throttle_samples": 0})])
+                                                 "throttle_unread": 1})])
     assert unread["board"][0] is False  # 쓰로틀을 못 읽었으면 잰 것이 아니다
     assert s.judge([_run("off1", "off")])["2 gap"][0] is False  # 켬 판이 없으면 채운 것이 아니다
 
@@ -131,6 +132,7 @@ def test_judge_refuses_missing_measurements_and_failed_runs():
     assert s.judge([_run("off1", "off", contact=1), _run("on1", "on")])["5 contact"][0] is False
     assert s.judge([off, _run("on1", "on", lap_skipped_none=False)])["lap"][0] is False
     assert s.judge([off, _run("on1", "on", edge_legs_sent=["edge 0"])])["lap"][0] is False
+    assert s.judge([off, _run("on1", "on", edge_skipped_none=False)])["lap"][0] is False
     many = s.judge([_run("off1", "off", clean_stuck=9), _run("on1", "on", clean_stuck=6)])
     assert many["1 stuck"][0] is True and many["lap"][0] is False  # 5번 넘으면 판 실패
 
@@ -138,3 +140,17 @@ def test_judge_refuses_missing_measurements_and_failed_runs():
 def test_raw_ratios_are_not_rounded_up_to_the_threshold():
     r = _run("on1", "on", edge_gap_in_2_4cm=0.8996)
     assert s.judge([_run("off1", "off"), r])["2 gap"][0] is False
+
+
+def test_commands_must_cover_the_leg_to_count_as_measured():
+    full = [(t / 10, (0.0, 0.5)) for t in range(0, 51)]  # 0~5 s, 10 Hz
+    assert s.covers(full, 0.0, 5.0)
+    assert not s.covers([], 0.0, 5.0) and not s.covers([(4.9, (0.1, 0.0))], 0.0, 5.0)
+    assert not s.covers([(0.1, (0, 0)), (4.9, (0, 0))], 0.0, 5.0)  # 가운데가 빔
+    assert not s.covers(full[:10], 0.0, 5.0)  # 끝쪽이 빔
+
+
+def test_cpu_rows_without_a_throttle_reading_are_counted():
+    rows = [{"t_s": "1.00", "kind": "board", "name": "", "cpu_pct": "40.0", "temp_c": "", "throttled": ""},
+            {"t_s": "2.00", "kind": "board", "name": "", "cpu_pct": "", "temp_c": "", "throttled": "0x0"}]
+    assert s.cpu_summary(rows, 0.0, 3.0)["throttle_unread"] == 1

@@ -23,7 +23,7 @@
 - bag: `bag_record.sh`에 `CLEANER=1`이면 `FollowWall/state`를 더하게 했다. 기본 토픽은 그대로다(`tools/test/test_bag_record.py`).
 - 관제: `clean_edge_every: 1`과 `clean_max_laps: 1`을 함께 주면 가장자리 다리 4개 뒤 집에 서고 다음 바퀴를 시작하지 않는다(`test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap`, 코드 변경 없이 통과).
 - 판마다 `up.sh`가 띄운 뒤 `ros2 param get`으로 AMCL 값 둘과 `controller_plugins`의 FollowWall을 확인한다. 바라는 값과 다르면 판을 시작하지 않는다.
-- 로봇 키트가 이 브랜치여야 한다(4절 체크리스트 2). `up.sh`는 deploy.sh가 보내는 패키지 소스 전부와 키트 스크립트 셋(`start.sh`, `real_pode.launch.py`, `bag_record.sh`)의 md5 목록을 로봇과 PC HEAD에서 만들어 견주고, 다르면 아무것도 켜지 않고 멈춘다. 로봇에서 소스를 빌드했는지는 `pode_follow_wall` 설치로만 본다.
+- 로봇 키트가 이 브랜치여야 한다(4절 체크리스트 2). `up.sh`는 HEAD의 deploy.sh가 보내는 패키지 소스 전부와 HEAD의 `tools/real_pode` 파일 전부의 md5 목록을 로봇과 PC HEAD에서 만들어 견주고, 다르면 아무것도 켜지 않고 멈춘다(로봇 키트 폴더의 `params` · `logs` · `bags`처럼 HEAD에 없는 파일은 보지 않는다). 로봇에서 소스를 빌드했는지는 `pode_follow_wall` 설치로만 본다.
 
 ## 3. 판 구성
 
@@ -79,9 +79,9 @@
 |---|---|---|---|
 | 2 | 가장자리 몸–벽 틈 | 아래 5.2 | 켬 판마다 2~4 cm 비율 ≥ 90 %, 측정된 비율 ≥ 80 % |
 | 3 | 먼 줄 보정 | 줄 다리에서 추정 자세가 바깥 벽 0.2 m 밖인 FollowWall 주기 가운데 `applied_shift ≠ 0` 비율 | 켬 판마다 ≤ 5 % (11.2 기준 3과 같음) |
-| 4 | 제자리 돌기 | 가장자리 다리마다 `cmd_vel`의 \|v\| < 0.01, \|w\| > 0.01인 시간(11.2 기준 4와 같은 셈) | 켬 판마다 다리 최대 ≤ 3 s |
+| 4 | 제자리 돌기 | 가장자리 다리마다(같은 다리를 다시 보냈으면 더해서) `cmd_vel`의 \|v\| < 0.01, \|w\| > 0.01인 시간(11.2 기준 4와 같은 셈) | 켬 판마다 다리 최대 ≤ 3 s |
 | 1 | `CLEAN_STUCK` | 관제 기록 사건 수 | 켬 판의 판당 평균 ≤ 끔 판의 판당 평균(끔 판이 없으면 못 채움) |
-| — | 바퀴 끝 | `CLEAN_LAP_DONE`(상세에 `skipped []`), 가장자리 다리 4개를 보냄, `CLEAN_EDGE_DONE`, `CLEAN_LAPS_END`, `CLEAN_STUCK` 5번 이하(3.4) | 켬 판 모두 |
+| — | 바퀴 끝 | `CLEAN_LAP_DONE`(상세에 `skipped []`), 가장자리 다리 4개를 보냄, `CLEAN_EDGE_DONE`(상세 끝이 `skipped []`), `CLEAN_LAPS_END`, `CLEAN_STUCK` 5번 이하(3.4) | 켬 판 모두 |
 | 5 | 접촉 | 사용자 눈(판마다 판 끝에 묻고 적는다). STOP으로 막은 것도 접촉으로 센다 | 모든 판(끔 포함) 0 |
 | T | TF 외삽 경고 | 로봇 launch 기록에서 `extrapolat`(대소문자 무시)가 든 줄 수 | 켬 판의 판당 평균 ≤ 끔 판의 판당 평균(기록을 못 가져온 켬 판이 있거나 끔 판 기록이 없으면 못 채움) |
 | C | Nav2 · AMCL CPU | `cpu_log.py`(1 s)의 `component_container` 프로세스 CPU(한 코어 기준 %), 바퀴 구간 평균 · p95, 켬 대 끔 | 기록만(아래 까닭) |
@@ -91,7 +91,7 @@
 - 판정: 켬 판이 위 판정 칸을 **모두** 채우면 "실물 판에서 후보가 기준을 채움"이라고 적는다. 하나라도 못 채우면 "못 채움"과 그 항목을 적는다. 기본값으로 올릴지는 어느 쪽이든 사용자가 정한다.
 - 끔 판의 기준 2 비율도 같은 방법으로 적는다(켬이 끔보다 나은지 보는 참고). 판정에는 켬 판 값만 쓴다.
 - 판이 모자라면(3.3) 남은 판으로 판정하고 판 수를 함께 적는다. 바퀴를 마치지 못한 켬 판은 "바퀴 끝" 항목을 못 채운 것이다.
-- 잰 값이 없는 항목(가장자리 다리의 `cmd_vel`이 없음, 기록 파일을 못 가져옴 등)은 0이나 통과로 보지 않고 못 채움으로 센다. 문턱과 견주는 값은 반올림하지 않는다.
+- 잰 값이 없는 항목(가장자리 다리 구간을 `cmd_vel` 기록이 2 s 넘는 빈틈 없이 덮지 못함, CPU는 있는데 쓰로틀을 못 읽은 보드 표본이 있음, 기록 파일을 못 가져옴 등)은 0이나 통과로 보지 않고 못 채움으로 센다. 문턱과 견주는 값은 반올림하지 않는다.
 
 ### 5.2 실물 벽 틈(기준 2)을 재는 방법과 한계
 
@@ -114,7 +114,7 @@
 - 바퀴 구간: 관제의 `CLEAN_LAP_START`부터 `CLEAN_LAP_DONE`까지다. 가장자리와 집 복귀가 들어간다(`CLEAN_LAP_DONE`은 집에 닿은 뒤 난다, `cleaning.py` `_clean_lap_done`). CPU 기록 시각은 `up.sh`가 적은 로봇 시각(`cpu 기록 시작 robot`)으로 맞춘다(약 1 s 오차).
 - 시계 차는 판 앞(`up.sh`)과 뒤(`down.sh`)에 한 번씩 재서 평균을 쓴다. 두 값의 차가 판 안의 흐름이므로 함께 적는다. 판 도중 시계가 바뀌면(NTP 맞춤 등) 이 방법으로는 잡지 못한다.
 - 추정 자세는 `amcl_pose`와 `odom`의 header 시각(로봇 시계)으로 잇는다. AMCL 자세보다 앞선 odom이 없으면 그 표본은 쓰지 않는다. FollowWall 상태와 `cmd_vel`은 header 시각이 없어 bag 기록 시각을 쓴다.
-- 셈 도구: `results/2026-12-04/fw_amcl_real/scripts/summarize.py`(`run`이 판 숫자, `judge`가 이 절의 판정). 문턱 값은 그 파일 머리의 상수로 이 표와 같게 적었다. 셈은 만든 자료로 시험했다(`scripts/test_summarize.py`, 10개). 실물 bag으로는 아직 돌리지 않았다.
+- 셈 도구: `results/2026-12-04/fw_amcl_real/scripts/summarize.py`(`run`이 판 숫자, `judge`가 이 절의 판정). 문턱 값은 그 파일 머리의 상수로 이 표와 같게 적었다. 셈은 만든 자료로 시험했다(`scripts/test_summarize.py`, 12개). 실물 bag으로는 아직 돌리지 않았다.
 
 ## 6. 판 명령
 

@@ -98,6 +98,17 @@ def protrusion(line_start, line_end, footprint):
     return max(px * nx + py * ny for px, py in footprint)
 
 
+CMD_GAP_MAX_S = 2.0  # 다리 구간에서 cmd_vel 기록이 이보다 길게 비면 잰 것이 아니다
+
+
+def covers(seg, t0, t1):
+    """seg(시각순 cmd_vel)가 [t0, t1]을 CMD_GAP_MAX_S보다 긴 빈틈 없이 덮는가."""
+    if len(seg) < 2:
+        return False
+    times = [t0, *(t for t, _ in seg), t1]
+    return all(b - a <= CMD_GAP_MAX_S for a, b in zip(times, times[1:]))
+
+
 def spin_time(cv, t_end):
     """|v| < 0.01, |w| > 0.01인 cmd_vel 시간(11.2 기준 4와 같은 셈, cleaner_fix_gz/analyze.py)."""
     total = 0.0
@@ -178,7 +189,7 @@ def cpu_summary(rows, t0, t1):
     rows = [r for r in rows if t0 <= float(r["t_s"]) <= t1]
     cont = {}
     fsm = {}
-    board, temps, throttled, n_throttled = [], [], set(), 0
+    board, temps, throttled, n_unread = [], [], set(), 0
     for r in rows:
         if r["kind"] == "proc" and r["name"].startswith("component_cont"):
             cont[r["t_s"]] = cont.get(r["t_s"], 0.0) + float(r["cpu_pct"])
@@ -191,14 +202,15 @@ def cpu_summary(rows, t0, t1):
                 temps.append(float(r["temp_c"]))
             if r["throttled"]:
                 throttled.add(r["throttled"])
-                n_throttled += 1
+            elif r["cpu_pct"]:
+                n_unread += 1  # CPU는 있는데 쓰로틀을 못 읽은 보드 표본
 
     def mean(v):
         return sum(v) / len(v) if v else None
     return {"samples": len(board), "nav2_container_mean": mean(list(cont.values())),
             "nav2_container_p95": pct(list(cont.values()), 95), "pode_fsm_mean": mean(list(fsm.values())),
             "board_mean": mean(board), "board_p95": pct(board, 95), "temp_max_c": max(temps, default=None),
-            "throttled": sorted(throttled), "throttle_samples": n_throttled,
+            "throttled": sorted(throttled), "throttle_unread": n_unread,
             "throttle_bits_0_3": any(int(x, 16) & THROTTLE_BITS for x in throttled)}
 
 
@@ -256,6 +268,9 @@ def analyze(tag, mode, bias_mm, contact):
            "edge_done": any(r["code"] == "CLEAN_EDGE_DONE" for r in ev),
            "edge_legs_sent": sorted({name for kind, name, *_ in legs if kind == "edge"})}
     res["lap_skipped_none"] = bool(res["lap_done"]) and "skipped []" in res["lap_done"]
+    # 가장자리 다리를 포기한 것은 CLEAN_EDGE_DONE 상세의 skipped에 따로 남는다(cleaning.py _clean_edge)
+    edge_done = next((r["detail"] for r in ev if r["code"] == "CLEAN_EDGE_DONE"), "")
+    res["edge_skipped_none"] = edge_done.endswith("skipped []")
     start = next((r["t"] for r in ev if r["code"] == "CLEAN_LAP_START"), None)
     done = next((r["t"] for r in ev if r["code"] == "CLEAN_LAP_DONE"), None)
     bag = read_bag(BASE / "robot" / tag, [f"/{NS}/FollowWall/state", f"/{NS}/amcl_pose", f"/{NS}/odom",
@@ -282,15 +297,18 @@ def analyze(tag, mode, bias_mm, contact):
                                                              if x == w) / walls.count(w), 3)]
                                for w in sorted(set(walls))}
     res["edge_gap_mm_p0_50_100"] = [round(pct(gaps, q) * 1000, 1) for q in (0, 50, 100)] if gaps else None
-    spins = []
+    spins = {}
     for kind, name, a, b in legs:
         if kind == "edge":
             seg = [(t, m) for t, m in cv if a + offset <= t <= b + offset]
-            # 명령 기록이 없는 다리는 잰 것이 아니다(0 s로 세지 않는다)
-            spins.append({"leg": name, "spin_s": spin_time(seg, b + offset) if seg else None})
+            # 명령 기록이 구간을 덮지 못한 다리는 잰 것이 아니다(0 s로 세지 않는다)
+            got = spin_time(seg, b + offset) if covers(seg, a + offset, b + offset) else None
+            # 같은 다리를 다시 보낸 것은 더한다(11.2 기준 4는 다리마다의 합)
+            prev = spins.get(name, 0.0)
+            spins[name] = None if got is None or prev is None else prev + got
     res["edge_spin"] = spins
-    res["edge_spin_max_s"] = (None if not spins or any(x["spin_s"] is None for x in spins)
-                              else max(x["spin_s"] for x in spins))
+    res["edge_spin_max_s"] = (None if not spins or any(v is None for v in spins.values())
+                              else max(spins.values()))
     n, nz = far_shift(states, amcl, odom, legs, offset, bounds)
     res["far_line_samples"] = n
     res["far_line_shift_nonzero_frac"] = nz / n if n else None
@@ -330,6 +348,7 @@ def judge(runs):
                       [(r["tag"], r["clean_stuck"]) for r in runs])
     # 바퀴 끝: 포기한 줄 없이 줄과 가장자리 다리 4개를 마치고 집에 섬. CLEAN_STUCK이 5번 넘으면 실패(계획서 3.4)
     out["lap"] = (bool(on) and all(r["lap_done"] and r.get("lap_skipped_none") and r["laps_end"] and r["edge_done"]
+                                   and r.get("edge_skipped_none")
                                    and len(r["edge_legs_sent"]) == EDGE_LEGS and r["clean_stuck"] <= STUCK_STOP
                                    for r in on),
                   [(r["tag"], bool(r["lap_done"]), r.get("lap_skipped_none"), r["edge_done"],
@@ -352,7 +371,7 @@ def judge(runs):
         c = r.get("cpu_lap")
         # 쓰로틀을 모든 표본에서 읽었어야 한다(못 읽은 표본이 있으면 잰 것이 아니다)
         return bool(c) and c["board_mean"] is not None and c["board_mean"] <= BOARD_MEAN_MAX \
-            and c["samples"] > 0 and c.get("throttle_samples") == c["samples"] and not c["throttle_bits_0_3"]
+            and c["samples"] > 0 and c.get("throttle_unread") == 0 and not c["throttle_bits_0_3"]
     out["board"] = (bool(on) and all(board_ok(r) for r in on),
                     [(r["tag"], (r.get("cpu_lap") or {}).get("board_mean"),
                       (r.get("cpu_lap") or {}).get("temp_max_c"), (r.get("cpu_lap") or {}).get("throttled"))
