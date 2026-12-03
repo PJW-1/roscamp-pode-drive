@@ -39,7 +39,7 @@ def fp_cancel_seen(rec: dict) -> bool:
 # ---- 판 하나 판정 ----
 def classify(rec: dict) -> dict:
     """시각은 모두 B를 보낸 때부터의 초. 못 잰 판은 unmeasured에 사유를 넣는다."""
-    out = {"h1": False, "h2": False, "unaccepted": False, "rejected": False,
+    out = {"h1": False, "h1_after_h2": False, "h2": False, "unaccepted": False, "rejected": False,
            "recovered": False, "rec_s": None, "b_goal": None, "unmeasured": ""}
     if rec.get("error"):
         out["unmeasured"] = rec["error"]
@@ -76,6 +76,8 @@ def classify(rec: dict) -> dict:
         if (fb is None or fb > lim) and (end is None or end > lim):
             if lim <= win:
                 out["h2"] = True
+                # 글자 그대로의 H1(피드백 없이 ABORTED)이 H2 뒤 밀려나며 생긴 것(예: 다시 보낸 goal이 대기 칸을 밀어냄)
+                out["h1_after_h2"] = out["h1"]
             elif short:
                 out["unmeasured"] = "B goal observed less than 1.0 s"
                 return out
@@ -166,6 +168,7 @@ def summarize_case(recs):
         "trials": len(recs), "measured": len(measured), "unmeasured": len(cl) - len(measured),
         "unmeasured_reasons": sorted({c["unmeasured"] for c in cl if c["unmeasured"]}),
         "h1": sum(c["h1"] for c in measured), "h2": sum(c["h2"] for c in measured),
+        "h1_after_h2": sum(c["h1_after_h2"] for c in measured),
         "unaccepted": sum(c["unaccepted"] for c in measured),
         "moveto_rejected": sum(c["rejected"] for c in measured),
         "recovered_1_5s": sum(c["recovered"] for c in measured),
@@ -240,19 +243,19 @@ def main():
                 summ["override_g0"] = override_set(recs)
         allc = [s for c, s in summ["cases"].items()]
         summ["total"] = {k: sum(s[k] for s in allc) for k in
-                         ("trials", "measured", "unmeasured", "h1", "h2", "unaccepted",
+                         ("trials", "measured", "unmeasured", "h1", "h1_after_h2", "h2", "unaccepted",
                           "moveto_rejected", "forgot_in_trial", "forgot_other", "nav_cmd_lost",
                           "follow_lost_h1_log", "follow_lost_h2_log", "resent_log")}
         (out / f"summary_{var}.json").write_text(json.dumps(summ, indent=1, ensure_ascii=False),
                                                  encoding="utf-8")
         lines = [f"# 재현 판 요약 {var}", "",
-                 "| 경우 | 판 | 잰 판 | 못 잰 | H1 | H2 | B 미수락 | MoveTo 거절 | 1.5 s 안 되살아남 "
+                 "| 경우 | 판 | 잰 판 | 못 잰 | H1(그중 H2 뒤) | H2 | B 미수락 | MoveTo 거절 | 1.5 s 안 되살아남 "
                  "| H2 중 되살아남 | 되살아남 중앙값 s | 95% s | Forgot(판 안) | Forgot(정리 등) "
                  "| NAV_CMD_LOST | FOLLOW_LOST_H1/H2 줄 | 다시 보냄 줄 | A 취소가 controller에 닿음 |",
                  "|---|" + "---|" * 17]
         for case, s in summ["cases"].items():
             lines.append(
-                f"| {case} | {s['trials']} | {s['measured']} | {s['unmeasured']} | {s['h1']} "
+                f"| {case} | {s['trials']} | {s['measured']} | {s['unmeasured']} | {s['h1']}({s['h1_after_h2']}) "
                 f"| {s['h2']} | {s['unaccepted']} | {s['moveto_rejected']} "
                 f"| {s['recovered_1_5s']} | {s['h2_recovered']} | {fmt(s['rec_median_s'])} "
                 f"| {fmt(s['rec_p95_s'])} | {s['forgot_in_trial']} | {s['forgot_other']} "
