@@ -56,8 +56,11 @@ def full_gaps(tr):
                     g = gz.poly_gap(poly, sh)
                     if g < best["shelf"][0]:
                         best["shelf"] = (g, round(t, 2), n)
-    for i, a in enumerate(gz.ROBOTS):
-        for b in gz.ROBOTS[i + 1:]:
+    # 로봇 쌍은 양쪽 표본 시각 모두에서 잰다(한쪽 시각에서만 재면 다른 쪽 표본 사이를 놓친다)
+    for a in gz.ROBOTS:
+        for b in gz.ROBOTS:
+            if a == b:
+                continue
             seq, j = tr.get(b) or [], 0
             if not seq:
                 continue
@@ -67,7 +70,7 @@ def full_gaps(tr):
                 if math.dist((x, y), seq[j][1:3]) < 0.30:
                     g = gz.poly_gap(gz.body(x, y, yaw), gz.body(*seq[j][1:]))
                     if g < best["robots"][0]:
-                        best["robots"] = (g, round(t, 2), f"{a}-{b}")
+                        best["robots"] = (g, round(t, 2), "-".join(sorted((a, b))))
     return {k: {"gap_m": None if v[0] == math.inf else round(v[0], 4), "raw": v[0], "t": v[1], "who": v[2]}
             for k, v in best.items()}
 
@@ -84,6 +87,9 @@ def analyze(run):
         row["problems"].append("no fleet_record.jsonl")
         return row
     rec = gz.record(rec_path)
+    if len(rec) < 2:
+        row["problems"].append(f"fleet_record.jsonl has {len(rec)} lines")
+        return row
     cleaners = set(rec[0].get("cleaners") or ["pode3"])
     ev = [r for r in rec if r.get("out") == "EventOut"]
     t_end = max(r.get("t", 0) for r in rec[1:])
@@ -97,6 +103,7 @@ def analyze(run):
                 onsets += 1
             last[r["robot"]] = r["t"]
     row.update({
+        "clean_band_from_plan": rec[0].get("params", {}).get("clean_band_from_plan"),
         "record_last_t": round(t_end, 1),
         "ships": sum(r.get("out") == "ReportOrderCmd" and r.get("status") == "SHIPPED" for r in rec),
         "lap_s": float(lap[1]) if lap else None,
@@ -135,8 +142,9 @@ def analyze(run):
 def contact_ok(row):
     raw = row.get("gaps_raw")
     return (bool(row.get("truth_covered")) and raw is not None
-            and all(math.isfinite(raw[k]) and raw[k] > 0 for k in ("wall", "shelf"))
-            and (not math.isfinite(raw["robots"]) or raw["robots"] > 0)
+            and math.isfinite(raw["wall"]) and raw["wall"] > 0
+            # 진열대 · 로봇 쌍은 가까이 간 적이 없으면 무한대(접촉 없음)
+            and raw["shelf"] > 0 and raw["robots"] > 0
             and row.get("touch_samples") == 0)
 
 

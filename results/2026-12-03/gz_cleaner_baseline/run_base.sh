@@ -105,6 +105,9 @@ one() {  # $1 = 판 폴더 이름
   sleep 5
 }
 
+# 같은 출력 폴더에는 배치 하나만(남은 try_ 정리와 시도 번호 셈이 겹치지 않게)
+exec 9> "$R/.batch.lock"
+flock -n 9 || { echo "another batch runs on $R"; exit 5; }
 count() { find "$R" -maxdepth 1 -mindepth 1 -type d -regex ".*/\($1\)_[0-9]+" | wc -l; }
 for d in $(find "$R" -maxdepth 1 -mindepth 1 -type d -regex '.*/try_[0-9]+'); do
   mv "$d" "$R/aborted_${d##*_}"; echo "[$(basename "$d")] left from a stopped batch -> aborted_${d##*_}" | tee -a "$R/runs.txt"
