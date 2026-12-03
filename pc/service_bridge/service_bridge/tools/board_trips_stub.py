@@ -1,12 +1,13 @@
 # ---- 브리지 대역(DB 없음): 브리지 없이 central · fleet · 가짜 시나리오를 돌릴 때 쓴다 ----
 #     python -m service_bridge.tools.board_trips_stub [--trips FILE.json]
-# 하는 일: /system/mode(TEST) 한 번 발행, /bridge/list_board_trips(FILE.json 또는 빈 목록),
+# 하는 일: /system/mode 한 번 발행(기본 TEST, --mode NORMAL),
+#          /bridge/list_board_trips(FILE.json 또는 빈 목록),
 #          /bridge/hello(epoch는 메모리: 같은 boot_id는 같은 값, 새 boot_id는 하나 큼),
 #          /bridge/report_trip(늘 APPLIED, 한 줄 로그. 진짜 브리지가 거절할 전이면 WARN), /bridge/report_command(늘 accepted),
 #          /central/state를 보고 새 boot_id마다 /central/set_run_mode를 한 번 보냄(기본 RUN, --run-mode PAUSE.
 #          가짜 central은 /central/state를 내지 않으므로 가짜 시나리오에서는 아무것도 보내지 않는다).
-# 주의: 진짜 브리지와 같은 도메인에서 띄우지 말 것. epoch와 보고를 가로채고 /system/mode를 TEST로
-#       덮어쓴다. psycopg를 부르지 않아 venv 없이(시스템 python3)도 돈다.
+# 주의: 진짜 브리지와 같은 도메인에서 띄우지 말 것. epoch와 보고를 가로채고
+#       /system/mode를 --mode 값으로 덮어쓴다. psycopg를 부르지 않아 venv 없이(시스템 python3)도 돈다.
 # FILE.json: [{"trip_id": "...", "items": {"mentos": 1}, "status": "RECEIVED",
 #              "submitted_at": "2026-11-28T09:00:00+00:00"}]. 없으면 빈 목록으로 답한다.
 from __future__ import annotations
@@ -70,10 +71,12 @@ def rejection_note(prev: str, new: str, trip_id: str) -> str:
 
 # ---- 노드 ----
 class BoardTripsStub(Node):
-    def __init__(self, trips: list[OpenTrip], run_mode: str = "RUN", **kwargs):
+    def __init__(self, trips: list[OpenTrip], run_mode: str = "RUN", mode: str = "TEST",
+                 **kwargs):
         super().__init__("board_trips_stub", **kwargs)
         self._trips = trips
         self._run_mode = run_mode
+        self._mode = mode
         self._mode_done: str | None = None   # accepted=True를 받은 마지막 boot_id
         self._mode_busy = False              # 보내는 중이면 다음 상태 메시지는 기다림
         self._mode_future = None
@@ -86,7 +89,7 @@ class BoardTripsStub(Node):
         self._mode_pub = self.create_publisher(
             SystemMode, contract.name("system_mode"), to_ros_qos(contract.qos("system_mode")))
         self._mode_pub.publish(
-            SystemMode(mode=SystemMode.MODE_TEST, stamp=self.get_clock().now().to_msg()))
+            SystemMode(mode=self._mode, stamp=self.get_clock().now().to_msg()))
         self.create_service(ListOpenTrips, contract.name("list_board_trips"), self._on_list)
         self.create_service(Hello, contract.name("hello"), self._on_hello)
         self.create_service(ReportTrip, contract.name("report_trip"), self._on_report_trip)
@@ -99,7 +102,7 @@ class BoardTripsStub(Node):
             to_ros_qos(contract.qos("central_state")))
         self.get_logger().info(
             f"브리지 대역(DB 없음): list_board_trips {len(trips)}건 · hello · report_trip · "
-            "report_command 서버 열림, mode TEST 발행. 진짜 브리지와 같은 도메인 금지")
+            f"report_command 서버 열림, mode {self._mode} 발행. 진짜 브리지와 같은 도메인 금지")
 
     def _on_central_state(self, msg):
         boot_id = msg.boot_id
@@ -181,11 +184,14 @@ def main(args=None) -> int:
     parser.add_argument("--trips", help="목록으로 돌려줄 운반 건 JSON 파일")
     parser.add_argument("--run-mode", choices=("RUN", "PAUSE"), default="RUN",
                         help="새 central boot_id마다 보낼 작업 모드 (기본 RUN)")
+    parser.add_argument("--mode", choices=(SystemMode.MODE_TEST, SystemMode.MODE_NORMAL),
+                        default=SystemMode.MODE_TEST,
+                        help="/system/mode로 한 번 발행할 값 (기본 TEST)")
     ros_args = rclpy.utilities.remove_ros_args(args if args is not None else sys.argv)
     opts = parser.parse_args(ros_args[1:])
     trips = load_trips(opts.trips) if opts.trips else []
     rclpy.init(args=args)
-    node = BoardTripsStub(trips, run_mode=opts.run_mode)
+    node = BoardTripsStub(trips, run_mode=opts.run_mode, mode=opts.mode)
     executor = SingleThreadedExecutor()
     executor.add_node(node)
     try:

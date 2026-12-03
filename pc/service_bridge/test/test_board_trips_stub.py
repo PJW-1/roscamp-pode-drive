@@ -33,9 +33,9 @@ def stub_env(tmp_path):
     rclpy.init(domain_id=DOMAIN)
     made = []
 
-    def make(trips_file=None):
+    def make(trips_file=None, **kw):
         trips = load_trips(trips_file) if trips_file else []
-        stub = BoardTripsStub(trips)
+        stub = BoardTripsStub(trips, **kw)
         client = rclpy.create_node("stub_test_client")
         ex = SingleThreadedExecutor()
         ex.add_node(stub)
@@ -229,6 +229,40 @@ def test_stub_retries_after_rejection(run_mode_env):
     assert requests == ["RUN", "RUN"]
     publish("b1", 2.0)
     assert requests == ["RUN", "RUN"]
+
+
+def _latched_mode(client, timeout=5.0):
+    """contract system_mode QoS로 늦게 구독해 받은 /system/mode 메시지."""
+    from fleet_core.common.contract import to_ros_qos
+    from fleet_interfaces.msg import SystemMode
+    from service_bridge.tools.common import load_default_contract
+    contract = load_default_contract()
+    got = []
+    client.create_subscription(SystemMode, contract.name("system_mode"), got.append,
+                               to_ros_qos(contract.qos("system_mode")))
+    end = time.monotonic() + timeout
+    while not got and time.monotonic() < end:
+        rclpy.spin_once(client, timeout_sec=0.1)
+    assert got, "/system/mode를 받지 못함"
+    return got[0]
+
+
+def test_stub_publishes_given_mode(stub_env):
+    c = stub_env(mode="NORMAL")
+    assert _latched_mode(c).mode == "NORMAL"
+
+
+def test_stub_default_mode_is_test(stub_env):
+    c = stub_env()
+    assert _latched_mode(c).mode == "TEST"
+
+
+@pytest.mark.parametrize("bad", ["STOP", "test"])
+def test_stub_cli_rejects_unknown_mode(bad):
+    from service_bridge.tools.board_trips_stub import main
+    with pytest.raises(SystemExit) as e:
+        main(["x", "--mode", bad])
+    assert e.value.code == 2
 
 
 def test_stub_cli_rejects_stop():
