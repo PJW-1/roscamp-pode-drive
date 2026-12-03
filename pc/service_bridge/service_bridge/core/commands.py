@@ -53,16 +53,7 @@ def _apply(conn: psycopg.Connection, rep: CommandIn) -> CommandOut:
 
     # 표 1번 줄(NULL) · 2번 줄(UNCONFIRMED 뒤 끝 상태): 확정은 여기서 한 번뿐 (IR-62)
     if cur is None or (cur == "UNCONFIRMED" and rep.result in FINAL):
-        # reason이 비면 접수 응답 때 쓴 result_detail(거절 사유 등)을 지우지 않는다
-        conn.execute(
-            "UPDATE admin_action SET final_result = %s, "
-            "result_detail = CASE WHEN %s <> '' THEN %s ELSE result_detail END "
-            "WHERE action_id = %s", (rep.result, rep.reason, rep.reason, action_id))
-        # 화면은 이 사건으로 갱신한다. final_result를 쓴 경우에만 낸다
-        conn.execute(
-            "INSERT INTO ws_event (type, data) VALUES ('command_result', %s)",
-            (Jsonb({"request_id": rep.request_id, "command": rep.command, "target": rep.target,
-                    "result": rep.result, "reason": rep.reason, "detail": rep.detail}),))
+        write_final(conn, action_id, rep)
         # TIMEOUT 알림은 fleet 몫(W-31)이라 여기서 내지 않음
         return CommandOut(True, "APPLIED")
 
@@ -72,6 +63,23 @@ def _apply(conn: psycopg.Connection, rep: CommandIn) -> CommandOut:
 
     # 표 6번 줄: 이미 끝 상태인데 다른 끝 상태가 오면 덮어쓰지 않고 알림 (ck_admin_action_final_result 이후 값 불변)
     return _late(conn, rep, row_robot or rep.target or None, "FINAL_ALREADY")
+
+
+def write_final(conn: psycopg.Connection, action_id: int, rep: CommandIn) -> None:
+    """final_result · result_detail(reason이 빈 값이면 그대로) 쓰기 + ws_event command_result 한 줄.
+
+    판정은 부른 쪽이 한다. data = {request_id, command, target, result, reason, detail}.
+    """
+    # reason이 비면 접수 응답 때 쓴 result_detail(거절 사유 등)을 지우지 않는다
+    conn.execute(
+        "UPDATE admin_action SET final_result = %s, "
+        "result_detail = CASE WHEN %s <> '' THEN %s ELSE result_detail END "
+        "WHERE action_id = %s", (rep.result, rep.reason, rep.reason, action_id))
+    # 화면은 이 사건으로 갱신한다. final_result를 쓴 경우에만 낸다
+    conn.execute(
+        "INSERT INTO ws_event (type, data) VALUES ('command_result', %s)",
+        (Jsonb({"request_id": rep.request_id, "command": rep.command, "target": rep.target,
+                "result": rep.result, "reason": rep.reason, "detail": rep.detail}),))
 
 
 # ---- 늦은 결과 알림 ----

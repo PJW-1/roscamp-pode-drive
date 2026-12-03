@@ -117,3 +117,39 @@ export function noticeText(notice) {
   if (!notice) return "";
   return notice.kind === "MAINTENANCE" ? MAINTENANCE_TEXT : (notice.message || "");
 }
+
+// ---- 관리 명령 (관리 명령 설계 4.5) ----
+export const COMMAND_TEXT = {
+  sending: "보내는 중…", waiting: "보내는 중…", accepted: "fleet이 받음 · 결과 기다림",
+  done: "처리됨", unknown: "결과 모름 (확인 필요)",
+};
+export const REJECT_REASON_TEXT = {
+  ORDER_STATE: "상태가 맞지 않음", NOT_FOUND: "운반 건 없음", NOT_IMPLEMENTED: "처리 없음",
+  UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨",
+};
+
+// 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값
+export function commandRejectText(reason) {
+  if (!reason) return "fleet 연결 안 됨";
+  return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
+}
+
+// 결과 글 한 줄: entry = {phase, reason}
+export function commandText(entry) {
+  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason);
+  if (entry.phase === "error") return `보내지 못함: ${entry.reason}`;
+  return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
+}
+
+export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료" };
+export const CONFIRM_TEXT = {
+  force_partial: {
+    lines: ["담은 것만 실은 채 출고합니다. 담은 것이 없으면 접수됨으로 되돌립니다.", "되돌릴 수 없습니다.",
+            "처리 뒤 양팔 앱을 다시 켜기 전에는 [복구]를 누르지 마세요. (L-01)"],
+    check: "팔이 멈췄고 작업 구역이 비었음을 확인했습니다",
+  },
+  fault_resolved: {
+    lines: ["팔 장애를 처리했다고 fleet에 알립니다.", "되돌릴 수 없습니다."],
+    check: "팔 주변이 비었고 장애 원인을 치웠음을 확인했습니다",
+  },
+};

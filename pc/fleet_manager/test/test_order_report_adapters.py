@@ -16,7 +16,7 @@ from fleet_core.common.commands import (  # noqa: E402
 )
 from fleet_interfaces.srv import Hello, ReportOrder  # noqa: E402
 from fleet_manager import adapters  # noqa: E402
-from fleet_manager.report_queue import TripReport  # noqa: E402
+from fleet_manager.report_queue import CommandReport, TripReport  # noqa: E402
 
 
 def test_report_request_leaves_the_hold_reason_empty_by_default():
@@ -83,3 +83,11 @@ def test_report_trip_request_carries_numbers_and_items():
 
 def test_hello_answer_reads_epoch():
     assert adapters.hello_answer(Hello.Response(accepted=True, epoch=7)) == (True, 7)
+
+
+def test_report_command_request_fields():
+    r = CommandReport("r-1", "force_partial", "T-1", "ACCEPTED", "", "2 placed", 12.5)
+    req = adapters.report_command_request(r)
+    assert (req.request_id, req.command, req.target, req.result, req.reason, req.detail) == (
+        "r-1", "force_partial", "T-1", "ACCEPTED", "", "2 placed")
+    assert (req.stamp.sec, req.stamp.nanosec) == (12, 500_000_000)

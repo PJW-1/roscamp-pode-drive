@@ -333,7 +333,10 @@ def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
     # 강제 출고 판단은 주문 층 몫이다(모르는 주문은 NOT_FOUND)
     assert (reply.accepted, reply.reason) == (False, "NOT_FOUND")
     assert results(graph, "T-2") == ["REJECTED"]
-    for key in ("force_partial", "return_to_shelf", "resume_held", "requeue_trip"):
+    # force_partial은 주문 코어가 받는다(모르는 주문은 NOT_FOUND)
+    assert call(graph, TripCommand, "force_partial", request_id="T-fp", trip_id="O-1").reason == \
+        "NOT_FOUND"
+    for key in ("return_to_shelf", "resume_held", "requeue_trip"):
         assert call(graph, TripCommand, key, request_id=f"T-{key}", trip_id="O-1").reason == \
             "NOT_IMPLEMENTED"
 

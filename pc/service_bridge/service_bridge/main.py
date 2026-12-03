@@ -39,7 +39,8 @@ def build(bridge_pool: ConnectionPool, web_pool: ConnectionPool, dsn: str,
             app.state.central.put(view)
 
     node = BridgeNode(bridge_pool, on_robots=on_robots, on_central=on_central, **node_kwargs)
-    app = create_app(web_pool, dsn, node.mode, node.wake_dispatch)
+    app = create_app(web_pool, dsn, node.mode, node.wake_dispatch,
+                      wake_commands=node.wake_commands)
     holder["app"] = app
     return node, app
 

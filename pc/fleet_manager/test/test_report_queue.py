@@ -9,9 +9,9 @@ from fleet_core.common.commands import (
     ReportOrderCmd,
     ReportTripCmd,
 )
-from fleet_manager.report_queue import HELLO, ORDER, TRIP, ReportQueue
+from fleet_manager.report_queue import COMMAND, HELLO, ORDER, TRIP, CommandReport, ReportQueue
 
-READY = {HELLO: True, TRIP: True, ORDER: True}
+READY = {HELLO: True, TRIP: True, ORDER: True, COMMAND: True}
 
 
 def new_queue(max_in_flight=4):
@@ -330,3 +330,91 @@ def test_retry_delay_is_within_plus_minus_20_percent(rand, resend_at):
     assert q.expire(3.0) == [s.key]  # 응답 한도 3.0초 뒤 실패
     assert q.due(resend_at - 0.05, READY) == []
     assert q.due(resend_at + 0.05, READY)[0].kind == HELLO
+
+
+# --- ReportCommand (관리 명령 결과) ---
+
+
+def cmd(rid="r-1", result="ACCEPTED"):
+    return CommandReport(rid, "force_partial", "T-1", result, "", "", 12.5)
+
+
+def test_command_waits_for_epoch():
+    q = new_queue()
+    q.add_command(cmd())
+    [h] = q.due(0.0, READY)
+    assert h.kind == HELLO
+    q.answer(h.key, 0.0, True, 7)
+    [s] = q.due(0.1, READY)
+    assert s.kind == COMMAND and s.payload == cmd()
+
+
+@pytest.mark.parametrize("accepted", [False, None])
+def test_command_is_resent_after_false_or_no_answer_and_dropped_after_true(accepted):
+    q = ready_queue()
+    q.add_command(cmd())
+    [s] = q.due(1.0, READY)
+    assert q.answer(s.key, 1.5, accepted) is None
+    assert q.due(2.4, READY) == []
+    [again] = q.due(2.5, READY)
+    assert again.kind == COMMAND and again.payload == s.payload and again.key != s.key
+    assert q.answer(again.key, 2.6, True) is None
+    assert q.due(100.0, READY) == []
+
+
+def test_final_after_unconfirmed_is_not_lost():
+    q = ready_queue()
+    q.add_command(cmd(result="UNCONFIRMED"))
+    [u] = q.due(1.0, READY)
+    q.add_command(cmd(result="ACCEPTED"))
+    assert q.due(1.1, READY) == []  # 같은 칸은 한 번에 하나만
+    assert q.answer(u.key, 1.2, True) is None
+    [f] = q.due(1.2, READY)
+    assert f.kind == COMMAND and f.payload.result == "ACCEPTED"
+    assert q.answer(f.key, 1.3, True) is None
+    assert q.due(100.0, READY) == []
+
+
+def test_waiting_unconfirmed_is_replaced_by_final():
+    q = ready_queue()
+    q.add_command(cmd(result="UNCONFIRMED"))
+    q.add_command(cmd(result="ACCEPTED"))
+    [s] = q.due(1.0, READY)
+    assert s.payload.result == "ACCEPTED"
+    assert q.answer(s.key, 1.1, True) is None
+    assert q.due(100.0, READY) == []
+
+
+def test_command_is_not_counted_in_the_in_flight_limit():
+    q = ready_queue(max_in_flight=1)
+    q.add(trip("T-1"))
+    [t] = q.due(1.0, READY)
+    assert t.kind == TRIP
+    q.add_command(cmd())
+    [c] = q.due(1.0, READY)
+    assert c.kind == COMMAND
+    # 반대: COMMAND가 답을 기다리는 중에도 ReportTrip 하나는 나간다
+    q2 = ready_queue(max_in_flight=1)
+    q2.add_command(cmd())
+    [c2] = q2.due(1.0, READY)
+    q2.add(trip("T-2"))
+    [t2] = q2.due(1.0, READY)
+    assert c2.kind == COMMAND and t2.kind == TRIP
+
+
+def test_command_does_not_bump_report_n():
+    q = ready_queue()
+    q.add_command(cmd())
+    [c] = q.due(1.0, READY)
+    q.answer(c.key, 1.1, True)
+    q.add(trip())
+    [t] = q.due(1.2, READY)
+    assert t.kind == TRIP and t.payload.n == 1
+
+
+def test_empty_request_id_is_not_queued():
+    q = new_queue()
+    q.add_command(cmd(rid=""))
+    [h] = q.due(0.0, READY)
+    q.answer(h.key, 0.0, True, 7)
+    assert q.due(1.0, READY) == []

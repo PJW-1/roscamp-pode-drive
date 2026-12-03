@@ -159,7 +159,7 @@ test("demo: 모르는 장면은 normal", async () => {
   eq(a.msgs[0].data, b.msgs[0].data);
 });
 test("demo: SCENES 이름과 화면", () => {
-  eq(Object.keys(SCENES).sort(), ["busy", "maintenance", "many", "normal", "race", "reconnect", "stock"]);
+  eq(Object.keys(SCENES).sort(), ["busy", "held", "maintenance", "many", "normal", "race", "reconnect", "stock"]);
   eq(SCENES.stock.views, ["customer"]);
   eq(SCENES.many.views, ["customer", "admin"]);
 });
@@ -202,4 +202,27 @@ test("demo: 가짜 주문도 실제처럼 account_id 정수 · 비지 않은 ite
 test("demo: many 관리자 운반 건은 로봇 바구니 4를 넘지 않음", () => {
   const m = SCENES.many.init("admin").data;
   for (const t of m.trips) ok(t.items.reduce((a, i) => a + i.qty_ordered, 0) <= 4, t.trip_id);
+});
+
+test("demo: 장면 held는 HELD 둘 · 팔 ERROR, force_partial 흐름", async () => {
+  const d = open("admin", "held");
+  const dd = d.msgs[0].data;
+  eq(dd.trips.map(t => t.status), ["HELD", "HELD"]);
+  eq(dd.robots.find(r => r.robot_id === "arm_left").fsm_state, "ERROR");
+  const [a, b] = dd.trips.map(t => t.trip_id);
+  const ra = await d.src.postCommand("force_partial", { account_id: 1, trip_id: a, via: "button" }, "k-a");
+  eq(ra.status, 202); eq(ra.body.request_id, "k-a");
+  const rb = await d.src.postCommand("force_partial", { account_id: 1, trip_id: b, via: "button" }, "k-b");
+  eq(rb.body.request_id, "k-b");
+  d.clock.advance(1000);
+  const cr = d.msgs.filter(m => m.type === "command_result");
+  eq(cr.length, 1); eq(cr[0].data.result, "REJECTED"); eq(cr[0].data.reason, "ORDER_STATE"); eq(cr[0].data.request_id, "k-b");
+  d.clock.advance(1500 * 2);
+  eq(d.msgs.filter(m => m.type === "trip_changed" && m.data.trip_id === a).map(m => m.data.status), ["TRANSPORTING", "PARTIAL"]);
+  const g = await d.src.getCommand("k-a");
+  eq(g.status, 200); eq(g.body.result, "ACCEPTED");
+  const rf = await d.src.postCommand("fault_resolved", { account_id: 1, robot_id: "arm_left", via: "button" }, "k-f");
+  eq(rf.status, 202);
+  d.clock.advance(2000);
+  eq(d.msgs.filter(m => m.type === "command_result").pop().data.result, "UNCONFIRMED");
 });

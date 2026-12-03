@@ -49,6 +49,7 @@ from fleet_interfaces.srv import (
     ForceInput,
     Hello,
     Reinstate,
+    ReportCommand,
     ReportOrder,
     ReportTrip,
     RobotCommand,
@@ -81,7 +82,16 @@ from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
 from fleet_manager.mode_sync import ModeSync
 from fleet_manager.order_goals import apply_overrides
-from fleet_manager.report_queue import HELLO, NOT_READY, ORDER, TRIP, ReportQueue, Send
+from fleet_manager.report_queue import (
+    COMMAND,
+    HELLO,
+    NOT_READY,
+    ORDER,
+    TRIP,
+    CommandReport,
+    ReportQueue,
+    Send,
+)
 from fleet_manager.robot_calls import (
     ACCEPTED,
     REJECTED,
@@ -93,16 +103,20 @@ from fleet_manager.robot_calls import (
 
 
 SLOW_TICK_WARN_S = 5.0  # 느린 틱 경고 사이 최소 간격
-COMMAND_REPORTS_KEPT = 100  # 브리지 송신기를 잇기 전 기억하는 ReportCommand 수
+COMMAND_REPORTS_KEPT = 100  # 최근 관리 명령 결과를 기억하는 수(시험 · 확인용). 브리지 송신은 보고 대기열이 맡음
 POD_MOVING = (RobotState.STATE_MOVING, RobotState.STATE_DOCKING, RobotState.STATE_RECOVERING)
 ARM_STOPPED = (ArmState.STATE_IDLE, ArmState.STATE_PAUSED, ArmState.STATE_ERROR)
 TRIP_COMMANDS = ("resume_fill", "force_ship", "force_partial", "return_to_shelf", "resume_held",
                  "requeue_trip")
-# 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd)
+# 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd,
+# COMMAND는 CommandReport). 받는 쪽: HELLO · TRIP · COMMAND는 브리지, ORDER는 central.
+# COMMAND(관리 명령 결과, 로드맵 #7)는 report_command()가 넣은 그대로 보낸다. request_id · stamp를
+# 대기열이 새로 만들지 않으므로 다시 보내도 같은 요청이다.
 _REQUEST = {
     HELLO: adapters.hello_request,
     TRIP: adapters.report_trip_request,
     ORDER: adapters.report_request,
+    COMMAND: adapters.report_command_request,
 }
 
 
@@ -257,11 +271,16 @@ class FleetManagerNode(Node):
                 self._swap[station.id] = ActionClient(
                     self, SwapBasket, name("swap_basket", arm=station.server),
                     callback_group=inbox)
-        # 순서 HELLO · TRIP · ORDER. Node가 이미 self._clients를 쓰므로 다른 이름
+        # 순서 HELLO · TRIP · ORDER · COMMAND. Node가 이미 self._clients를 쓰므로 다른 이름.
+        # COMMAND는 /bridge/report_command(관리 명령 결과 2단계, IR-60). 다른 보고와 같이 Hello로
+        # epoch를 받은 뒤에만 보내고, 답을 기다리는 요청 수 한도(IR-41)에는 세지 않는다.
+        # 시간 한도 · 다시 보내기 간격은 ReportTrip 값을 따른다(통신 규칙 IR-40 표)
         self._report_clients = {
             HELLO: self.create_client(Hello, name("hello"), callback_group=inbox),
             TRIP: self.create_client(ReportTrip, name("report_trip"), callback_group=inbox),
             ORDER: self.create_client(ReportOrder, name("report_order"), callback_group=inbox),
+            COMMAND: self.create_client(
+                ReportCommand, name("report_command"), callback_group=inbox),
         }
         # 운영 모드: 브리지가 내면 로봇마다 set_mode, 받기 전에는 아무것도 하지 않는다 (IR-73)
         arms = list(self.contract.placeholders.get("arm", []))
@@ -789,6 +808,11 @@ class FleetManagerNode(Node):
                 accepted, epoch = adapters.hello_answer(response)
             elif send.kind == TRIP:
                 accepted = adapters.report_trip_accepted(response)
+            elif send.kind == COMMAND:
+                # 브리지는 DB에 쓴 뒤 답한다. 처음 반영 · 같은 결과 다시 옴 · 늦은 결과는 모두
+                # accepted=true이고(판정은 브리지 로그 · DB에만), false는 DB 오류 · 브리지 내부 예외뿐이다.
+                # 그래서 false · 답 없음은 대기열이 포기하지 않고 같은 요청을 다시 보낸다
+                accepted = adapters.report_command_accepted(response)
             else:
                 accepted, reason = adapters.report_answer(response)
         except Exception as exc:
@@ -923,11 +947,22 @@ class FleetManagerNode(Node):
 
     def report_command(self, request_id: str, command: str, target: str, result: str,
                        reason: str = "", detail: str = "") -> None:
-        """관리 명령 결과를 남긴다. 코어 그룹에서만 부른다."""
-        # TODO(TT-27): 브리지에 ReportCommand로 보낸다
+        """관리 명령 결과를 남기고 브리지에 ReportCommand로 보낸다. 코어 그룹에서만 부른다.
+
+        - 부르는 곳: 관리 명령 판단(AdminCommands) · 로봇 부르기(RobotCalls) · [복구] 처리.
+          로봇에 보내지 않는 명령도 처리 직후 한 번 부른다(IR-60).
+        - 같은 request_id로 잠정 결과(UNCONFIRMED) 뒤에 최종 결과가 다시 올 수 있다.
+          대기열은 request_id마다 칸 하나라, 보내는 중이면 최종 결과를 기다리는 자리에 두었다가
+          앞 요청의 답이 온 뒤에 보낸다.
+        - stamp는 여기서 한 번 정한다(결과가 생긴 시각). 다시 보낼 때도 바꾸지 않는다.
+        - 빈 request_id는 대기열이 받지 않는다(브리지가 기록할 수 없음). 로그에는 남는다.
+        """
         self.command_reports.append((request_id, command, target, result, reason, detail))
         self.get_logger().info(
             f"command {command} {request_id} on {target}: {result} {reason} {detail}".rstrip())
+        # 보내기는 _flush_reports가 Hello 뒤에 한다(보고 대기열, report_queue.py 머리 설명)
+        self._reports.add_command(CommandReport(
+            request_id, command, target, result, reason, detail, self._now()))
 
     def _ask_clear(self, command) -> None:
         client = self._check_clear[command.robot]

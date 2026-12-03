@@ -34,6 +34,17 @@
     <div id="cols" class="cols"></div>
   </section>
 </main>
+<dialog id="dlg" class="dlg">
+  <h2 id="dlg-title" class="dlg-title"></h2>
+  <p id="dlg-head" class="dlg-head"></p>
+  <ul id="dlg-lines" class="dlg-lines"></ul>
+  <label class="dlg-check"><input id="dlg-check" type="checkbox"> <span id="dlg-check-text"></span></label>
+  <p id="dlg-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="dlg-cancel" type="button">취소</button>
+    <button id="dlg-send" type="button" disabled>보내기</button>
+  </div>
+</dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
