@@ -179,8 +179,17 @@ PC 저장소 폴더를 `R`이라 한다(이 브랜치를 체크아웃한 곳). `
 
 1. `run_g.sh`: bag 시작이 성공하기 전에 `started=1`이 되어, 시작에 실패하면 정리 단계가 이미 녹화 중이던 다른 bag을 멈출 수 있다.
 2. `run_g.sh`: 행동 트리를 확인하는 `ros2 param get`이 실패해도 통과한다.
-3. `run_g.sh`: `compute_ms` 지켜보기가 INT에 끝나지 않으면 `wait`가 끝없이 기다릴 수 있다(실물 판에는 바깥 시간 제한이 없다).
+3. (12-03 19:30 고침) `run_g.sh`: `compute_ms` 지켜보기가 INT에 끝나지 않으면 3 s 뒤 KILL한다(`stop_watch`).
 4. `run_g.sh`: 50 ms 초과 감시가 묶음 경계 직전의 초과를 놓칠 수 있고 마지막 묶음 뒤에는 확인하지 않는다.
 5. `real_legs.py`: 시작 상태 없이 끝 상태만 본 goal도 구간으로 센다(회전 · 멈춤 · 경고가 0으로 나올 수 있다).
 6. `pc_sim_dry.sh`를 Gazebo로 한 번 돌려, ros2 CLI의 `controller_selector` 메시지를 행동 트리가 읽는지와 TimingShim → DelayCompShim 체인이 실물과 같은 설정으로 뜨는지 확인한다.
-7. `run_g.sh`: 로봇에 보내는 ssh에 연결 제한(5 s)만 있고 연결된 뒤 응답이 멈출 때의 제한이 없다. 묶음 사이 상태 조회나 정리 단계의 `stop.sh` 호출이 멈추면 스크립트가 끝없이 기다리고(정리 단계는 Ctrl+C도 듣지 않는다) 로봇 스택이 남을 수 있다. 그때는 5.2절의 명령을 다른 터미널에서 직접 친다.
+7. (12-03 19:30 일부 고침) `run_g.sh`: 로봇에 보내는 ssh에 `ServerAliveInterval=5` · `ServerAliveCountMax=3`을 더해, 연결이 끊기면 15 s쯤 뒤 ssh가 끝난다. 연결은 살아 있는데 로봇 쪽 명령이 멈추는 경우의 제한은 여전히 없다. 그때는 5.2절의 명령을 다른 터미널에서 직접 친다.
+
+## 9. 배포 기록 (12-03 19:12, 사용자 지시. pode2만)
+
+- 사용자 결정(12-03 저녁): `G`를 실물 **확인 판**으로 돈다(판정 아님. `docs/mppi_0b6_time_rule_2026-12-03.md` 5.7절). 4.1절 9번은 이것으로 정해졌고, 구간 수는 각 10(시간이 모자라면 각 6: `BLOCKS=9`)이다.
+- 올린 것: **main `ae89155d` 위에 `pode_delay_comp`와 `MPPI_G=1` 경로만 얹은 묶음** `exp/mppi-g-real-bundle-2026-12-03` `1f7cf743`(이 브랜치가 아니다). `MPPI_G`를 주지 않으면 main과 같은 경로라서, 세 대 판 전에 되돌릴 필요는 없다(되돌리려면 main에서 `deploy.sh` → 로봇 `colcon build`).
+- 배포 전 pode2: `SOURCE_COMMIT` `ae89155d`, 도는 스택 없음(실물 판 B는 18:58에 끝났다고 그 세션이 알림).
+- 빌드: 로봇에서 `pode_nav_config`, `pode_delay_comp`(`-DBUILD_TESTING=OFF`, 1분 22초)만. 끝난 뒤 62.8 °C, `throttled=0x0`. `ros2 pkg prefix pode_delay_comp`와 플러그인 `.so`, `with_mppi_g` 설치를 확인했다.
+- md5(PC 묶음 = pode2): `delay_comp_shim.cpp` `7d7cac1d…`, `delay_predictor.cpp` `b5a3bdf1…`, `pode_nav_params.py` `175c78a6…`, `nav2.launch.py` `d106061d…`, `start.sh` `6d8312a5…`, `bag_record.sh` `69672241…`, `real_pode.launch.py` `b14c4bf1…`. `make_params.py`는 main과 같다(`f2a15786…`).
+- 판은 이 브랜치(`exp/mppi-0b6-2026-12-03`)의 `run_g.sh`를 PC에서 돌린다. 로봇이 받는 명령(`MPPI_G=1 start.sh`, `BAG_MPPI_G=1 BAG_MPPI_DIAG=1 bag_record.sh`, `cpu_log.py`, `stop.sh`)은 묶음에 모두 있다.

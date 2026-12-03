@@ -182,3 +182,20 @@ def test_pc_sim_dry_bounds_analysis_and_counts_g_valid():
     assert re.search(r"timeout .+? python3 \"\$plan/real_legs.py\"", src)
     assert re.search(r"timeout .+? python3 \"\$REPO/results/.*/g_valid.py\"", src)
     assert '[ "$grc" = 0 ]' in src.splitlines()[-1]
+
+
+def test_robot_ssh_gives_up_on_a_dead_connection():
+    # 연결된 뒤 응답이 끊기면 15 s쯤 뒤 ssh가 끝나야 한다(정리 단계가 끝없이 기다리지 않게)
+    src = SCRIPT.read_text()
+    line = next(l for l in src.splitlines() if l.strip().startswith("ssh "))
+    assert "-o ServerAliveInterval=5" in line and "-o ServerAliveCountMax=3" in line
+    assert "-o ConnectTimeout=5" in line and "-o BatchMode=yes" in line
+
+
+def test_watchers_are_killed_if_they_ignore_int():
+    # 지켜보기가 INT에 끝나지 않으면 3 s 뒤 KILL한다(wait가 끝없이 기다리지 않게)
+    src = SCRIPT.read_text()
+    assert "stop_watch()" in src
+    body = src[src.index("stop_watch()"):src.index("\n}\n", src.index("stop_watch()"))]
+    assert "kill -INT" in body and "kill -KILL" in body and "wait" in body
+    assert 'for p in "${pids[@]}"; do stop_watch "$p"; done' in src
