@@ -36,7 +36,7 @@ def test_the_shipped_file_loads():
 
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
-    assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every"})
+    assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
@@ -49,6 +49,16 @@ def test_the_shipped_file_turns_the_edge_lap_off():
 
 def test_an_old_file_without_clean_edge_every_reads_as_off(tmp_path):
     assert load_params(write(tmp_path, without("clean_edge_every"))).clean_edge_every == 0
+
+
+# ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----
+def test_the_shipped_file_has_no_lap_limit():
+    assert SHIPPED["clean_max_laps"] == 0
+    assert load_params().clean_max_laps == 0
+
+
+def test_an_old_file_without_clean_max_laps_has_no_lap_limit(tmp_path):
+    assert load_params(write(tmp_path, without("clean_max_laps"))).clean_max_laps == 0
 
 
 def test_clean_edge_every_may_be_turned_on(tmp_path):
