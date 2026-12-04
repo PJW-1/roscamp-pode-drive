@@ -241,6 +241,8 @@ tape_check() {
   awk -v tx="$tx" -v ty="$ty" -v ax="$ax" -v ay="$ay" -v ox="$AX" -v oy="$AY" -v tol="$TAPE_TOL" 'BEGIN{
     dx = (ax - ox) - tx / 100; dy = (ay - oy) - ty / 100
     bad = (dx > tol || dx < -tol || dy > tol || dy < -tol)
+    if (dx > -0.0005 && dx < 0.0005) dx = 0  # "-0.000"으로 찍히지 않게
+    if (dy > -0.0005 && dy < 0.0005) dy = 0
     printf "줄자 %.3f %.3f m, amcl-십자 %.3f %.3f m, 차이 %.3f %.3f m%s\n", tx/100, ty/100, ax-ox, ay-oy, dx, dy, bad ? " D2: 0.05 m 넘음 -> 이 스택 전부 버리고 한 번 다시 돈다" : " (0.05 m 안)"
   }' | while IFS= read -r line; do say "$line"; done
 }
