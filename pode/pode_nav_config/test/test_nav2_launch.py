@@ -880,3 +880,12 @@ def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time
     params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
               for a in before if isinstance(a, SetParameter)}
     assert params == {"use_sim_time": sim_time}
+    # 노드 자신은 namespace도 파라미터도 갖지 않아 무리의 설정을 덮지 않는다
+    [node] = [a for a in subs if is_aisle(a)]
+    assert node._Node__node_namespace is None
+    assert not node._Node__parameters
+    # 펼치면 무리의 namespace 아래에 이름이 붙고, 노드에 따로 가는 파라미터 파일이 없다
+    _, found = _expand("false", aisle_first="true", namespace="pode3", use_sim_time=sim_time)
+    [expanded] = [n for n, _ in found if is_aisle(n)]
+    assert expanded.node_name == "/pode3/aisle_first"
+    assert expanded._Node__expanded_parameter_arguments == []

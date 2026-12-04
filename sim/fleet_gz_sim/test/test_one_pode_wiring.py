@@ -299,14 +299,24 @@ def test_one_pode_passes_aisle_first_to_nav2(one):
     assert nav_arguments(run(one, aisle_first="true"))["aisle_first"] == "true"
 
 
-def test_the_aisle_first_node_runs_in_the_robot_namespace_with_sim_time(one):
+def test_the_aisle_first_node_runs_in_the_robot_namespace_with_sim_time(one, monkeypatch):
     # nav2.launch.py는 aisle_first 노드를 namespace와 use_sim_time이 걸린 무리 안에 띄운다
     # (pode_nav_config test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time).
-    # 여기서는 시뮬이 그 두 값을 nav2에 넘기는지 본다
+    # 여기서는 시뮬이 그 두 값을 nav2에 넘기고, aisle 노드를 따로 띄우지 않는지 본다
     need("pinky_description", "pode_nav_config", "pode_fsm")
+    import launch_ros.actions
+    from fleet_gz_sim import launch_parts
+    made = []
+    # one_pode는 함수 안에서 launch_ros.actions.Node를 가져온다(include한 nav2.launch.py는 여기서 펼치지 않는다)
+    for module in (launch_parts, launch_ros.actions):
+        real = module.Node
+        monkeypatch.setattr(module, "Node",
+                            lambda *a, _real=real, **kw: made.append(kw) or _real(*a, **kw))
     nav = nav_arguments(run(one, layout="v7", start="O_IN", namespace="pode3",
                             aisle_first="true"))
     assert (nav["namespace"], nav["use_sim_time"], nav["aisle_first"]) == ("pode3", "true", "true")
+    # 시뮬 쪽에는 namespace · 파라미터를 따로 가진 aisle 노드가 없다(nav2 무리의 설정만 받는다)
+    assert made and not [kw for kw in made if kw.get("executable") == "aisle_first"]
 
 
 def test_aisle_first_rejects_a_typo(one):
