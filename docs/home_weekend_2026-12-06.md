@@ -14,7 +14,7 @@
 | G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6` = 12-03 `f24ce4bf` + main), 로봇 쪽 `…-progress-…`, 관제 쪽 `…-fleet-…` | | | 코드 작업 중(서브에이전트 둘) |
 | G2 | TT-73 사람 앞 멈춤 | `feat/people-stop-2026-12-05` | | | 코드 · 기준 초안 작업 중 |
 | G3 | aisle_first 로봇 쪽 이식 | `feat/aisle-first-robot-2026-12-05` | | | 코드 · 기준 초안 작업 중 |
-| G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | | | 기준 문서 · 스크립트 작업 중 |
+| G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | 기준 `a27f9c4f`, 스크립트 `bf6d5337` | | **Gazebo 칸 도는 중**(03:2x 시작, 약 2.5~3시간 예상) |
 | G5 | 복구 동작 · 장애물 옆 멈칫 | | | | 여유 있으면 |
 
 ### Gazebo 없는 줄
@@ -63,6 +63,8 @@
 4. TT-75 "몇 초 기다림"은 5 s로 제안한다(새 플래그를 켠 설정에서만, 파라미터 기본값은 그대로).
 5. 팀 PR은 rebase가 아니라 merge로 #36 위에 얹은 새 브랜치로 만들고, 시험 결과는 merge 커밋 본문과 이 보고서에 적는다(PR 댓글은 달지 않음).
 7. TT-74 실물 기준의 첫 호출 지표: "넘길 때 |odom w|"를 첫 MPPI 호출 시각과 첫 v≠0 명령 시각 두 가지로 기록만 하고, 판정에는 25 ms 초과 compute 수를 쓴다(N6 결과).
+8. G4가 도는 동안 서브에이전트의 WSL 빌드 · 시험을 막지 않는다(`nice -n 10`). 실시간 비 0.9 미만 판은 기준대로 버리고, compute · CPU 숫자에는 그 사실을 적는다.
+9. G4 판 수는 기준대로 칸마다 10판으로 둔다. 기준 문서 4.2절의 검출력 계산상 "효과 보이지 못함"이 나올 가능성이 크지만, 판 수를 늘리면 다른 Gazebo 일(TT-75 · TT-73 · aisle_first)의 시간이 모자란다.
 6. regen 재비교 칸 구성: 정착 v3 칸과 같은 controller 목록(RPP · G · G_settle_v3)과 칸 길이(10판), regen 한 줄만 다른 B 칸, 장면마다 ABBA. 효과 판정은 Fisher 정확 검정(한쪽, p < 0.05)으로 하고, 끈 쪽이 다시 멈추지 않으면 "효과 판정 못 함"으로 둔다.
 
 ## 4. 사용자가 정할 것
@@ -72,8 +74,9 @@
 ## 5. PC 상태 (갱신 시각 기준)
 
 - 서브에이전트 열하나가 뒤에서 일한다(G1 둘, G2, G3, G4, N1+N3, N2, N4, N5, N7+N9, N10).
-- 무거운 실행 잠금(`/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`): G0가 끝나며 놓음.
+- 무거운 실행 잠금(`/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`): G4 regen 재비교 칸이 칸마다 잡고 놓는다(도메인 81).
+- G4가 도는 동안 "조용히" 표시는 두지 않았다: 서브에이전트 빌드 · 시험(`nice -n 10`, `-j4`)이 같이 돌 수 있다. regen 기준은 실시간 비 0.9 미만 판을 버리고 compute는 숫자로만 적으므로, 모든 서브에이전트를 3시간 멈추는 것보다 낫다고 보았다(정한 것 8번).
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 03:03)
+진행 중 (2026-12-05 03:07)
