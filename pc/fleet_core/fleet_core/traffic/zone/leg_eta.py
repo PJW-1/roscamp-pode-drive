@@ -45,8 +45,9 @@ class LegEta:
         return end, sum(math.dist(a, b) for a, b in pairwise(way))
 
     # ---- ETA: 켜면 nav_goal 첫 조각의 남은 거리를 보고받은 경로 길이로 잰다 ----
-    def _left_s(self, m, route, end: int, ending: str = PASS) -> float:
-        base = super()._left_s(m, route, end, ending)
+    # 끄면 _left_s 그대로다. 끊김 때 base 끝 시간(order_answers.py _hold_base)은 늘 _left_s를 쓴다.
+    def _eta_left_s(self, m, route, end: int, ending: str = PASS) -> float:
+        base = self._left_s(m, route, end, ending)
         if not self.params.eta_from_plan or route is not m.route:
             return base
         found = self._plan_left_m(m)

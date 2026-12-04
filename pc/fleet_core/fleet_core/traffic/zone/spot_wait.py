@@ -109,4 +109,4 @@ class SpotWaits:
             return None
         if index < route.done:
             return 0.0  # 이미 지나갔고 놓기만 남았다
-        return self._left_s(h, route, index + 1, ARRIVE)
+        return self._eta_left_s(h, route, index + 1, ARRIVE)

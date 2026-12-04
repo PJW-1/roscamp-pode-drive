@@ -2,8 +2,10 @@
 
 - leg_left 끝 보정: nav_goal 조각은 다음 조각을 이미 받았으면 끝 nav_pass_m 앞에서 끝났다고 알리고,
   아니면 끝에 서서 끝 방향으로 돈다. done_m · done_s는 그 순간까지의 거리 · 시간이다.
-- eta_from_plan: 켜면 ETA(_left_s)의 nav_goal 첫 사슬 남은 거리를 보고받은 경로 길이로 잰다.
-  끝 보정(nav_end_s)과 뒤 조각 시간은 지금 ETA와 같다. 끄면 지금 ETA 그대로다.
+- eta_from_plan: 켜면 ETA(_eta_left_s: 차선 차례 · 주문 늘리기 · 대기 자리 기다리기)의
+  nav_goal 첫 사슬 남은 거리를 보고받은 경로 길이로 잰다.
+  끝 보정(nav_end_s)과 뒤 조각 시간은 지금 ETA와 같다. 끄면 지금 ETA(_left_s) 그대로다.
+  끊김 때 base 끝 시간(_hold_base)은 늘 _left_s다.
 - queue_spot_wait: W에서 출고로 갈 때 O_X를 지나가는 로봇이 곧 비우면 O_IN으로 돌지 않고 W에서
   기다렸다가 O_X를 잡는다. 오래 안 비면(상한) 지금 규칙으로 간다.
 """
@@ -14,7 +16,6 @@ from dataclasses import replace
 import pytest
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL
-from fleet_core.traffic.zone.order_answers import OrderAnswers
 from fleet_core.traffic.zone.routes import PASS, STOP, Route, eta_speed, nav_end_s
 from test_zone_clean_plan import AISLE_PLAN, ORDER_ID, SEQ, _aisle_meeting
 from zone_harness import Harness
@@ -82,16 +83,16 @@ def test_a_follow_path_leg_has_no_end_correction():
 
 # ---- eta_from_plan ----
 def _base_left_s(w, m, end, ending=PASS):
-    return OrderAnswers._left_s(w.t, m, m.route, end, ending)
+    return w.t._left_s(m, m.route, end, ending)
 
 
 @pytest.mark.parametrize("end", [2, 4])
 def test_off_the_eta_ignores_the_reported_path(end):
     w = _aisle_meeting()
     m = w.t._robots["pode1"]
-    before = w.t._left_s(m, m.route, end)
+    before = w.t._eta_left_s(m, m.route, end)
     w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
-    assert w.t._left_s(m, m.route, end) == before == _base_left_s(w, m, end)
+    assert w.t._eta_left_s(m, m.route, end) == before == _base_left_s(w, m, end)
 
 
 @pytest.mark.parametrize("end", [2, 4])
@@ -102,7 +103,7 @@ def test_on_the_eta_measures_the_first_nav_chain_along_the_reported_path(end, en
     w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
     leg, speed = _leg(w), eta_speed(w.params, NAV_GOAL)
     assert leg.source == "path" and leg.path_m > leg.straight_m + 0.1
-    on, off = w.t._left_s(m, m.route, end, ending), _base_left_s(w, m, end, ending)
+    on, off = w.t._eta_left_s(m, m.route, end, ending), _base_left_s(w, m, end, ending)
     # 끝 보정과 뒤 조각 시간은 같고, 첫 사슬 거리만 곧은 선 대신 경로다
     assert on - off == pytest.approx((leg.path_m - leg.straight_m) / speed)
 
@@ -110,9 +111,9 @@ def test_on_the_eta_measures_the_first_nav_chain_along_the_reported_path(end, en
 def test_on_without_a_usable_path_the_eta_is_the_current_one():
     w = _aisle_meeting(eta_from_plan=True)
     m = w.t._robots["pode1"]
-    assert w.t._left_s(m, m.route, 2) == _base_left_s(w, m, 2)
+    assert w.t._eta_left_s(m, m.route, 2) == _base_left_s(w, m, 2)
     w.t.on_move_plan("pode1", ORDER_ID, SEQ + 1, AISLE_PLAN)  # 다른 조각의 경로
-    assert w.t._left_s(m, m.route, 2) == _base_left_s(w, m, 2)
+    assert w.t._eta_left_s(m, m.route, 2) == _base_left_s(w, m, 2)
 
 
 def test_on_a_route_that_is_not_the_robots_own_keeps_the_current_eta():
@@ -120,7 +121,7 @@ def test_on_a_route_that_is_not_the_robots_own_keeps_the_current_eta():
     m = w.t._robots["pode1"]
     w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
     other = Route(m.route.goal, list(m.route.edges), granted=2, sent=2)
-    assert w.t._left_s(m, other, 2) == OrderAnswers._left_s(w.t, m, other, 2)
+    assert w.t._eta_left_s(m, other, 2) == w.t._left_s(m, other, 2)
 
 
 def test_on_the_eta_does_not_need_the_cleaner_band_flag():
@@ -128,7 +129,18 @@ def test_on_the_eta_does_not_need_the_cleaner_band_flag():
     m = w.t._robots["pode1"]
     w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
     assert w.t._nav_plan(m) is None
-    assert w.t._left_s(m, m.route, 2) > _base_left_s(w, m, 2)
+    assert w.t._eta_left_s(m, m.route, 2) > _base_left_s(w, m, 2)
+
+
+def test_on_the_comm_loss_base_hold_keeps_the_current_eta():
+    w = _aisle_meeting(eta_from_plan=True)
+    m = w.t._robots["pode1"]
+    w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
+    said = w.t._hold_base(m, w.now)
+    left = w.t._left_s(m, m.route, m.route.granted, STOP)
+    assert left < w.t._eta_left_s(m, m.route, m.route.granted, STOP)
+    assert said.endswith(f"(about {left:.0f} s)")
+    assert m.base_until == pytest.approx(w.now + left + w.params.comm_base_hold_extra_s)
 
 
 # ---- queue_spot_wait: W에서 출고로 갈 때 O_X 기다리기 ----
