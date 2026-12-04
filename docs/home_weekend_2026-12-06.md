@@ -28,7 +28,7 @@
 | N5 | ETA 6 준비 | `feat/eta-speed-model-2026-12-05` | `bd3e554f` | 보정값 제안: 출발 고정 0.2 s, 출발 회전 0.9 rad/s, 순항 비율 1.0 그대로(실물 RPP 0.1192 m/s = 0.994배) | 끝(고침-검토 3회: 구간 정보 base 기준, 출발 지연 3 cm 중복 제거, 경로 바뀐 구간 제외(실제 0개)). 남은 문서 지적 둘은 4절 |
 | N6 | [라] 정착 기록 첫 호출 분석 | `exp/settle-first-call-2026-12-05` | `6764e42e` | **시뮬로는 판단 못 함**(두 controller 모두 큰 값 0) | 끝(Codex 2회: 1차 분석 고침, 2차 README 주장 약화) |
 | N7 | on_move_plan 결함 | `fix/on-move-plan-stale-2026-12-05` | `13201747` | **결함 확인 · 고침**: 지금 주문 · 보낸 조각이 아닌 경로가 현재 경로를 덮어써 청소 비키기가 곧은 띠로 되돌아감 | 끝(실패 시험 7개 먼저, fleet_core 2001 passed, fleet_manager 350 passed). Codex 2회: 로그 한 번 고침. 남은 지적(로봇을 치웠다 다시 넣으면 같은 경고가 한 번 더 남)은 동작에 영향이 없어 고치지 않음 |
-| N8 | 개인 main에 팀 dev(+1.5) 병합 후보 | `merge/team-dev-1.5-2026-12-05` | | | 작업 중(N2 끝나고 시작) |
+| N8 | 개인 main에 팀 dev(+1.5) 병합 후보 | `merge/team-dev-1.5-2026-12-05` | `25613fc1`(부모 main `b5b850d8` · 팀 `3d0e0db`) | 병합 후보 끝(main 병합은 사용자 결정) | 공통 조상이 없어 `--allow-unrelated-histories`. add/add 충돌 131개는 파일마다 공통 바탕(팀 쪽에 있는 pode-drive 옛 판)을 찾아 3-way로 다시 합침. 주문 코어(`orders/orchestrator.py` 등) · 보고 대기열은 팀 판, `manager.py` · `fleet_manager_node.py`는 두 쪽 합침, contract 1.6(MovePlan) + 1.5. 병합에서만 나던 실패 둘을 고침: fake 스테이션이 `TRIP_RECEIVED`를 받게, 시험 World · 두 launch에 브리지 대역(Hello · ReportTrip, `fake_bridge_node`). 시험: fleet_core Windows 2019 passed · 7 xfailed(주 세션 다시 돌림 중), fleet_manager Windows 150 passed · 18 skipped(주 세션 다시 돌려 같음, `PYTHONPATH`에 fleet_core 필요), pode_fsm 504 passed · 16 skipped(주 세션 같음), fake_robots WSL 1262 passed · 30 xfailed. **느슨해진 점:** main 주문 코어 · 보고 시험 파일 7개(137개)와 `test_node_wiring`의 ReportOutbox 시험 8개를 지움(그 코드가 팀 판으로 바뀜). 지운 120개를 팀 코어에 돌리면 50 실패 · 70 통과. 잃는 동작: A 격리 중 주문 처리(17), B 늦은 팔 결과(13), C 출고 실패 한도의 HELD 보고(1), J1 보고 대기열 1024번 연속 실패 뒤 `OverflowError`(재현, 팀 파일이라 안 고침), J2 ListOpenTrips · ReportEvent. 정할 것 9개는 문서 `docs/merge_team_dev_1.5_2026-12-05.md` 0.2절. 개인 저장소(공개)에 push함, 팀 저장소도 공개라 새로 드러나는 팀 내용은 없음. Codex 검토 중 |
 | N9 | clean-wait 마무리 | `feat/clean-wait-first-order-2026-12-05` | `e586a091` | 끔 상태 헤드리스 30판 main과 차이 0(고친 뒤 다시 돌려도 0), fleet_core 2006 passed | 1회차 지적 3개 고침(`6d71966d`: 켬일 때 집 밖이면 `CLEAN_NOT_HOME`이 가려지던 결함, README 명령 · 경로 설명), 2회차 지적 3개 고침(`e586a091`: 비교기가 판 수 · 필드 차이를 놓침, 끈 상태 알림 횟수, 실행 위치). 3회차 검토 중 |
 | N10 | robots.sh 겹침 결함 | `fix/robots-sh-overlap-2026-12-05` | `0b313552` | 정지 뒤 이전 시작이 출발하던 결함 고침, 계약은 "stop이 성공으로 돌아오면 그 전 시작은 모두 내려가 있다"로 좁힘 | 고침-검토 3회 끝(시험 41항목, WSL 새 복제 3번 실패 0). 3회차 남은 지적 넷은 규칙대로 더 고치지 않고 4절에 올림 |
 
@@ -134,4 +134,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 05:58). 사용자 지시(04:30): 남은 일을 모두 마치고 결과 · 보고를 push한 뒤 컴퓨터를 끈다.
+진행 중 (2026-12-05 07:21). 사용자 지시(04:30): 남은 일을 모두 마치고 결과 · 보고를 push한 뒤 컴퓨터를 끈다.
