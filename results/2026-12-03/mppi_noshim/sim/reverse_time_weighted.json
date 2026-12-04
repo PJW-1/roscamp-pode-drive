@@ -3,52 +3,76 @@
   "FollowPathGoal": {
    "msg_frac": 0.0,
    "time_frac": 0.0,
-   "time_frac_without_10s_stops": 0.0,
-   "still_over_10s_share": 0.0
+   "time_frac_without_stops_criteria": 0.0,
+   "stop_criteria_share": 0.0,
+   "stop_criteria_legs": 0,
+   "time_frac_without_10s_stops_odom": 0.0,
+   "still_over_10s_share_odom": 0.0
   },
   "G": {
    "msg_frac": 0.0,
    "time_frac": 0.0,
-   "time_frac_without_10s_stops": 0.0,
-   "still_over_10s_share": 0.0
+   "time_frac_without_stops_criteria": 0.0,
+   "stop_criteria_share": 0.0,
+   "stop_criteria_legs": 0,
+   "time_frac_without_10s_stops_odom": 0.0,
+   "still_over_10s_share_odom": 0.0
   },
   "G_noshim": {
    "msg_frac": 0.405,
-   "time_frac": 0.401,
-   "time_frac_without_10s_stops": 0.484,
-   "still_over_10s_share": 0.21
+   "time_frac": 0.404,
+   "time_frac_without_stops_criteria": 0.563,
+   "stop_criteria_share": 0.408,
+   "stop_criteria_legs": 4,
+   "time_frac_without_10s_stops_odom": 0.489,
+   "still_over_10s_share_odom": 0.21
   },
   "L1_noshim": {
    "msg_frac": 0.373,
-   "time_frac": 0.369,
-   "time_frac_without_10s_stops": 0.41,
-   "still_over_10s_share": 0.145
+   "time_frac": 0.371,
+   "time_frac_without_stops_criteria": 0.555,
+   "stop_criteria_share": 0.493,
+   "stop_criteria_legs": 4,
+   "time_frac_without_10s_stops_odom": 0.413,
+   "still_over_10s_share_odom": 0.145
   }
  },
  "NS_e3box": {
   "FollowPathGoal": {
    "msg_frac": 0.0,
    "time_frac": 0.0,
-   "time_frac_without_10s_stops": 0.0,
-   "still_over_10s_share": 0.0
+   "time_frac_without_stops_criteria": 0.0,
+   "stop_criteria_share": 0.0,
+   "stop_criteria_legs": 0,
+   "time_frac_without_10s_stops_odom": 0.0,
+   "still_over_10s_share_odom": 0.0
   },
   "G": {
    "msg_frac": 0.003,
    "time_frac": 0.003,
-   "time_frac_without_10s_stops": 0.003,
-   "still_over_10s_share": 0.0
+   "time_frac_without_stops_criteria": 0.0,
+   "stop_criteria_share": 0.041,
+   "stop_criteria_legs": 1,
+   "time_frac_without_10s_stops_odom": 0.003,
+   "still_over_10s_share_odom": 0.0
   },
   "G_noshim": {
    "msg_frac": 0.239,
-   "time_frac": 0.236,
-   "time_frac_without_10s_stops": 0.314,
-   "still_over_10s_share": 0.35
+   "time_frac": 0.237,
+   "time_frac_without_stops_criteria": 0.542,
+   "stop_criteria_share": 0.746,
+   "stop_criteria_legs": 11,
+   "time_frac_without_10s_stops_odom": 0.315,
+   "still_over_10s_share_odom": 0.35
   },
   "L1_noshim": {
    "msg_frac": 0.302,
-   "time_frac": 0.299,
-   "time_frac_without_10s_stops": 0.389,
-   "still_over_10s_share": 0.295
+   "time_frac": 0.3,
+   "time_frac_without_stops_criteria": 0.542,
+   "stop_criteria_share": 0.661,
+   "stop_criteria_legs": 9,
+   "time_frac_without_10s_stops_odom": 0.391,
+   "still_over_10s_share_odom": 0.295
   }
  }
 }
