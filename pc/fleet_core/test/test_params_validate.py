@@ -39,7 +39,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                                   "clean_wait_run_mode", "clean_static_obstacle",
                                   "clean_obstacle_wait_s", "clean_obstacle_reach_m",
-                                  "skip_cancel_before_move"})
+                                  "clean_obstacle_skip_rest", "skip_cancel_before_move"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
