@@ -1,0 +1,56 @@
+{
+ "verdict": "S 멈춤",
+ "scenes": [
+  {
+   "scene": "f_cart",
+   "n_used": 10,
+   "s_used": 10,
+   "enough": true,
+   "n_dropped": 0,
+   "s_dropped": 0,
+   "G1_contact": true,
+   "G2_success": true,
+   "G3_stop": true,
+   "stop_diff_s": -0.2480000000000047,
+   "stop_z": -3.0927491302513412,
+   "G4_blocked": true,
+   "G5_time": true,
+   "time_diff_s": -2.338800000000001,
+   "time_z": -2.2538863394031656
+  },
+  {
+   "scene": "hall_cart",
+   "n_used": 10,
+   "s_used": 10,
+   "enough": true,
+   "n_dropped": 0,
+   "s_dropped": 0,
+   "G1_contact": true,
+   "G2_success": true,
+   "G3_stop": true,
+   "stop_diff_s": -0.2091999999999949,
+   "stop_z": -4.5655820924624,
+   "G4_blocked": true,
+   "G5_time": true,
+   "time_diff_s": -0.33039999999999736,
+   "time_z": -2.5256514185780294
+  },
+  {
+   "scene": "e3_box",
+   "n_used": 10,
+   "s_used": 10,
+   "enough": true,
+   "n_dropped": 0,
+   "s_dropped": 0,
+   "G1_contact": true,
+   "G2_success": false,
+   "G3_stop": false,
+   "stop_diff_s": 10.293600000000012,
+   "stop_z": 2.1309395524471317,
+   "G4_blocked": false,
+   "G5_time": true,
+   "time_diff_s": 8.677200000000004,
+   "time_z": 1.8365519229719118
+  }
+ ]
+}

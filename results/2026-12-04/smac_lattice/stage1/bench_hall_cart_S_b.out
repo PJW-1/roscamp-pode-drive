@@ -1,0 +1,18 @@
+[INFO] [1796359714.925366285] [nav_bench]: controller_server pid 58560
+[INFO] [1796359717.404563277] [nav_bench]: spawn demo_cart_hall: True
+[INFO] [1796359732.541535161] [nav_bench]: leg hall_cart_FollowPathGoal_0.json: SUCCEEDED 12.6 s
+[WARN] [1796359777.967291442] [nav_bench]: back to the start: ABORTED after 43.4 s
+[WARN] [1796359812.024420022] [nav_bench]: back to the start: ABORTED after 34.1 s
+[WARN] [1796359851.027928210] [nav_bench]: back to the start: ABORTED after 39.0 s
+[WARN] [1796359854.025284408] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796359869.499814314] [nav_bench]: leg hall_cart_FollowPathGoal_1.json: SUCCEEDED 13.0 s
+[WARN] [1796359892.594073188] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796359905.548375203] [nav_bench]: leg hall_cart_FollowPathGoal_2.json: SUCCEEDED 12.4 s
+[WARN] [1796359937.248458436] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796359949.873181875] [nav_bench]: leg hall_cart_FollowPathGoal_3.json: SUCCEEDED 12.1 s
+[WARN] [1796359995.979239757] [nav_bench]: back to the start: ABORTED after 44.1 s
+[WARN] [1796360029.014348766] [nav_bench]: back to the start: ABORTED after 33.0 s
+[WARN] [1796360061.972452430] [nav_bench]: back to the start: ABORTED after 33.0 s
+[WARN] [1796360064.969112624] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796360079.742836896] [nav_bench]: leg hall_cart_FollowPathGoal_4.json: SUCCEEDED 12.3 s
+bench hall_cart: 5/5 repeats, 4 resets

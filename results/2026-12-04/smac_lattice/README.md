@@ -70,3 +70,10 @@
 
 - `pc/<판>/`: `plans.csv`(부를 때마다), `summary.csv` · `summary.json`, `paths.json`, `params.yaml`(띄운 설정), `sysinfo.txt`, lifecycle_manager · tf 로그(info. map_server · planner_server는 경고 수준이고 비어 있어 지웠다. lifecycle 로그에 error · fail 없음), 장면 판은 `scene_map.*`.
 - `gz/`: Gazebo 칸 설정과 실행 스크립트(준비만, 돌리지 않음).
+
+## Gazebo 1단계 결과 (12-04 13:20 ~ 14:11, 주 세션)
+
+- 판정 **"S 멈춤"**: `e3_box`에서 S(Smac) 7/10 성공(실패 3판은 목표 7 cm 앞 ABORTED), 몸 최소 거리 0.023 m. `f_cart` · `hall_cart`는 G1~G5를 채웠다(멈칫 0.24 대 0.49 s, 0.20 대 0.41 s). 2단계는 돌리지 않았다.
+- 판정 밖: `hall_cart` S의 되돌아가기 주행(M_E → O_IN)이 10번 중 5번 세 번 모두 ABORTED. 두 실패 모두 칸 로그에 RPP "detected collision ahead!"와 "Controller patience exceeded"가 쌓였다.
+- 자료 `stage1/`, 표와 해석은 `docs/report_obstacle_2026-12-04.md` 3.3절.
+

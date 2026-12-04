@@ -1,0 +1,12 @@
+[INFO] [1796358801.983349622] [nav_bench]: controller_server pid 54999
+[INFO] [1796358804.340204927] [nav_bench]: spawn demo_cart: True
+[INFO] [1796358822.144145254] [nav_bench]: leg f_cart_FollowPathGoal_0.json: SUCCEEDED 15.3 s
+[WARN] [1796358843.096425999] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796358857.961565271] [nav_bench]: leg f_cart_FollowPathGoal_1.json: SUCCEEDED 14.4 s
+[WARN] [1796358883.764538463] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796358897.701279676] [nav_bench]: leg f_cart_FollowPathGoal_2.json: SUCCEEDED 13.4 s
+[WARN] [1796358918.673019712] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796358932.987798585] [nav_bench]: leg f_cart_FollowPathGoal_3.json: SUCCEEDED 13.8 s
+[WARN] [1796358954.060556690] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796358967.864532605] [nav_bench]: leg f_cart_FollowPathGoal_4.json: SUCCEEDED 13.3 s
+bench f_cart: 5/5 repeats, 4 resets

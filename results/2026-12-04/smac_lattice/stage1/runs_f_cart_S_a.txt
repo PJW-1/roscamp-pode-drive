@@ -1,0 +1,3 @@
+f_cart start 2026-12-04T13:24:09+09:00 avail 15278MB domain 76 args nav_smac_lattice:=true  lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 5/5 repeats, 4 resets
+f_cart end 2026-12-04T13:29:06+09:00

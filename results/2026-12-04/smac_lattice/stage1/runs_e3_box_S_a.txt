@@ -1,0 +1,3 @@
+e3_box start 2026-12-04T14:01:06+09:00 avail 15257MB domain 76 args nav_smac_lattice:=true  lidar_noise:=0.003
+e3_box: exit 0, bench e3_box: 5/5 repeats, 5 resets
+e3_box end 2026-12-04T14:05:23+09:00

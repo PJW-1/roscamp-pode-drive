@@ -1,0 +1,15 @@
+# Smac 1단계 칸 launch 로그 · bench 출력 집계 (주 세션, 판정 밖)
+# collision_ahead = 'RegulatedPurePursuitController detected collision ahead!' 줄 수, patience = 'Controller patience exceeded', goal_failed = bt_navigator 'Goal failed'
+# back_aborted = nav_bench 'back to the start: ABORTED'(판정 구간 뒤 출발점으로 되돌아가기 주행, 3번까지 시도 뒤 순간 이동)
+e3_box_N_a     collision_ahead=0     patience=0   goal_failed=0  back_aborted=0  teleport=5
+e3_box_N_b     collision_ahead=0     patience=0   goal_failed=0  back_aborted=0  teleport=5
+e3_box_S_a     collision_ahead=1101  patience=46  goal_failed=3  back_aborted=0  teleport=5
+e3_box_S_b     collision_ahead=129   patience=0   goal_failed=0  back_aborted=0  teleport=5
+f_cart_N_a     collision_ahead=2     patience=0   goal_failed=0  back_aborted=0  teleport=4
+f_cart_N_b     collision_ahead=1     patience=0   goal_failed=0  back_aborted=0  teleport=4
+f_cart_S_a     collision_ahead=0     patience=0   goal_failed=0  back_aborted=0  teleport=4
+f_cart_S_b     collision_ahead=0     patience=0   goal_failed=0  back_aborted=0  teleport=4
+hall_cart_N_a  collision_ahead=0     patience=0   goal_failed=0  back_aborted=0  teleport=4
+hall_cart_N_b  collision_ahead=0     patience=0   goal_failed=0  back_aborted=0  teleport=4
+hall_cart_S_a  collision_ahead=3116  patience=145 goal_failed=9  back_aborted=9  teleport=4
+hall_cart_S_b  collision_ahead=2112  patience=99  goal_failed=6  back_aborted=6  teleport=4

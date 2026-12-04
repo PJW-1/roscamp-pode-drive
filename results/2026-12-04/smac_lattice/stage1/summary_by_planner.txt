@@ -1,0 +1,7 @@
+f_cart N n=10 ok=10 stop=0.49±0.06 time=15.49±1.03 path=1.23±0.07 body_min=0.041/0.050 blocked=0 coll=0 rtf_min=1.000 turn=3.70±0.47 dori=107
+f_cart S n=10 ok=10 stop=0.24±0.05 time=13.16±0.12 path=1.14±0.00 body_min=0.050/0.055 blocked=0 coll=0 rtf_min=1.000 turn=2.42±0.06 dori=83
+hall_cart N n=10 ok=10 stop=0.41±0.03 time=12.86±0.08 path=1.12±0.00 body_min=0.061/0.061 blocked=0 coll=0 rtf_min=1.000 turn=2.11±0.05 dori=101
+hall_cart S n=10 ok=10 stop=0.20±0.03 time=12.53±0.10 path=1.12±0.00 body_min=0.055/0.060 blocked=0 coll=0 rtf_min=1.000 turn=2.04±0.08 dori=78
+e3_box N n=10 ok=10 stop=0.37±0.04 time=10.70±0.13 path=0.60±0.00 body_min=0.053/0.057 blocked=0 coll=0 rtf_min=1.000 turn=4.38±0.08 dori=52
+e3_box S n=10 ok=7 stop=10.66±4.83 time=19.38±4.72 path=0.55±0.00 body_min=0.023/0.027 blocked=9 coll=0 rtf_min=1.000 turn=3.30±0.04 dori=38
+   failed: [('a', '1', 'ABORTED', '0.070'), ('a', '3', 'ABORTED', '0.068'), ('a', '4', 'ABORTED', '0.073')]

@@ -1,0 +1,14 @@
+[INFO] [1796360737.754435438] [nav_bench]: controller_server pid 63012
+[INFO] [1796360740.977695823] [nav_bench]: spawn post_sw: True
+[INFO] [1796360740.981356423] [nav_bench]: spawn post_ne: True
+[WARN] [1796360746.071396850] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796360756.385515140] [nav_bench]: leg e3_box_FollowPathGoal_0.json: SUCCEEDED 9.8 s
+[WARN] [1796360772.227539663] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796360781.971197762] [nav_bench]: leg e3_box_FollowPathGoal_1.json: SUCCEEDED 9.2 s
+[WARN] [1796360799.895297432] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796360809.418951359] [nav_bench]: leg e3_box_FollowPathGoal_2.json: SUCCEEDED 9.0 s
+[WARN] [1796360825.304233176] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796360835.547054604] [nav_bench]: leg e3_box_FollowPathGoal_3.json: SUCCEEDED 9.7 s
+[WARN] [1796360851.503999870] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1796360862.325147034] [nav_bench]: leg e3_box_FollowPathGoal_4.json: SUCCEEDED 10.3 s
+bench e3_box: 5/5 repeats, 5 resets
