@@ -56,12 +56,18 @@ PODE_FOOTPRINT = ((0.040, 0.021), (0.036, 0.031), (0.029, 0.056), (-0.029, 0.056
                   (-0.049, 0.049), (-0.071, 0.042), (-0.076, 0.037), (-0.076, -0.037),
                   (-0.071, -0.042), (-0.049, -0.049), (-0.029, -0.056), (0.029, -0.056),
                   (0.036, -0.031), (0.040, -0.021))
-# 제자리 회전 자세 간격. 뒤 모서리(0.0845 m)가 한 간격에 17 mm 움직이고 두 자세 사이 빈 틈의 깊이는
-# 1 mm 안이라 2.5 cm 칸 사각형이 그 틈에만 들어갈 수 없다
-TURN_STEP_RAD = 0.2
-# 경로 자세 간격. 몸의 앞뒤 길이가 옆 끝(반폭 0.056 m)에서도 0.058 m라
-# 0.04 m 간격이면 자세 사이가 이어진다
+# 자세 간격과 쓸림 여유. 판정이 덮는 움직임: 이어진 두 자세 사이를 곧게
+# (위치는 직선, 방향은 짧은 쪽) 잇는다.
+# (가) 곧은 이동(방향이 같고 그 방향으로만 감): 껍질의 앞뒤 길이가 옆 끝(반폭 0.056 m)에서도
+#     0.058 m라 간격 PATH_STEP_M(0.04 m) 이하면 두 발자국의 합집합이 쓸린 영역을 덮는다. 여유 없음.
+# (나) 그 밖(제자리 회전, 굽은 경로, 옆으로 옮김): 이동 t · 회전 r로 잘게 나눈다. 나눈 한 칸 안의
+#     어느 몸 점도 가까운 쪽 끝 자세의 제자리에서 t/2 + 2 R sin(r/4) 안에 있다(R = 외접 반지름).
+#     그 값을 두 끝 자세의 여유로 더해 쓸린 영역을 덮는다(제자리 회전 0.1 rad에서 4.2 mm).
+TURN_STEP_RAD = 0.1
 PATH_STEP_M = 0.04
+FINE_STEP_M = 0.01  # (나)의 이동 간격
+R_MAX = max(math.hypot(x, y) for x, y in PODE_FOOTPRINT)
+BUCKET_M = 0.1  # 치명 칸을 찾을 때 묶는 크기(계산만 줄이고 판정은 바꾸지 않는다)
 MAX_AGE_S = 2.0  # 이보다 오래된 격자로는 발자국 판정을 하지 않는다(obstacle_report와 같은 값)
 
 
@@ -83,45 +89,66 @@ def poses_along(points: Sequence[Sequence[float]],
     return out
 
 
-def _turn(a: float, b: float, step: float) -> list[float]:
-    # a에서 b까지 짧은 쪽으로 도는 중간 방향들(a는 빼고 b는 넣음)
-    d = math.remainder(b - a, math.tau)
-    n = max(1, math.ceil(abs(d) / step))
-    return [a + d * k / n for k in range(1, n + 1)]
+def _straight(a, b) -> bool:
+    # 방향이 같고 그 방향 축으로만 옮기면 곧은 이동
+    if abs(math.remainder(b[2] - a[2], math.tau)) > 1e-9:
+        return False
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    return abs(-dx * math.sin(a[2]) + dy * math.cos(a[2])) <= 1e-9
 
 
-def _thinned(poses: list, step_m: float) -> list:
-    # 앞 자세에서 step_m 넘게 떨어질 자세 바로 앞 자세만 남긴다(간격 ≤ step_m).
+def _thinned(seq: list) -> list:
+    # 곧은 이동이 이어지는 자세는 남긴 자세부터 따라간 길이가 PATH_STEP_M 안이면 가운데 것을 뺀다.
     # 처음과 끝은 늘 남긴다
-    if len(poses) <= 2:
-        return list(poses)
-    out = [poses[0]]
-    for k in range(1, len(poses) - 1):
-        if math.dist(out[-1][:2], poses[k + 1][:2]) > step_m:
-            out.append(poses[k])
-    out.append(poses[-1])
+    if len(seq) <= 2:
+        return list(seq)
+    out, run = [seq[0]], 0.0
+    for k in range(1, len(seq) - 1):
+        a, b, c = out[-1], seq[k], seq[k + 1]
+        run += math.dist(seq[k - 1][:2], b[:2])
+        if (_straight(a, b) and _straight(b, c)
+                and run + math.dist(b[:2], c[:2]) <= PATH_STEP_M):
+            continue
+        out.append(b)
+        run = 0.0
+    out.append(seq[-1])
     return out
+
+
+def _filled(seq: list) -> list:
+    # 자세 사이를 (가) PATH_STEP_M 이하 또는 (나) FINE_STEP_M · TURN_STEP_RAD 이하로 나누고
+    # 여유를 붙인다.
+    # 여유가 있는 자세는 (x, y, yaw, 여유), 없는 자세는 (x, y, yaw)
+    out = [[float(seq[0][0]), float(seq[0][1]), float(seq[0][2]), 0.0]]
+    for a, b in zip(seq, seq[1:], strict=False):
+        dist = math.dist(a[:2], b[:2])
+        d = math.remainder(b[2] - a[2], math.tau)
+        if _straight(a, b):
+            n, extra = max(1, math.ceil(dist / PATH_STEP_M)), 0.0
+        else:
+            n = max(1, math.ceil(dist / FINE_STEP_M), math.ceil(abs(d) / TURN_STEP_RAD))
+            extra = dist / n / 2.0 + 2.0 * R_MAX * math.sin(abs(d) / n / 4.0)
+        out[-1][3] = max(out[-1][3], extra)
+        out += [[a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, a[2] + d * k / n,
+                 extra] for k in range(1, n + 1)]
+    return [tuple(p[:3]) if p[3] == 0.0 else tuple(p) for p in out]
 
 
 def footprint_poses(points: Sequence[Sequence[float]], pose: Sequence[float] | None = None,
-                    end_yaw: float | None = None,
-                    step: float = TURN_STEP_RAD) -> list[tuple[float, float, float]]:
-    # 지금 자세, 지금 자리에서 경로 방향으로 도는 자세들, 경로 자세들,
-    # 끝에서 목표 방향으로 도는 자세들
+                    end_yaw: float | None = None) -> list[tuple[float, ...]]:
+    # 지금 자세 → 제자리에서 경로 방향 → 경로 자세들 → 끝에서 목표 방향, 그 사이를 나눈 자세들
     if pose is None:
         path = poses_along(points)
-        out = []
+        seq = list(path)
     else:
         x0, y0, yaw0 = float(pose[0]), float(pose[1]), float(pose[2])
         path = poses_along(points, yaw0)
-        out = [(x0, y0, yaw0)]
-        if path:
-            out += [(x0, y0, a) for a in _turn(yaw0, path[0][2], step)]
-    out += _thinned(path, PATH_STEP_M)
+        seq = [(x0, y0, yaw0)] + ([(x0, y0, path[0][2])] if path else []) + path
     if end_yaw is not None and path:
-        x, y, a = path[-1]
-        out += [(x, y, b) for b in _turn(a, float(end_yaw), step)]
-    return out
+        seq.append((path[-1][0], path[-1][1], float(end_yaw)))
+    if not seq:
+        return []
+    return _filled(_thinned(seq))
 
 
 def convex_hull(points: Sequence[Sequence[float]]) -> list[tuple[float, float]]:
@@ -147,55 +174,80 @@ def footprint_hits(grid: Grid, poses: Sequence[Sequence[float]],
                    margin: float = 0.0) -> bool:
     # 치명 칸(사각형 전체)이 어느 자세의 발자국(볼록 껍질)과 겹치거나 margin 안이면 참.
     # 99(내접) 이하와 미지 칸은 보지 않는다. 겹침은 분리축으로 본다: 축은 칸의 x · y(둘레 사각형)와
-    # 껍질 변의 바깥 법선이다. margin은 각 축에서 껍질을 그만큼 밀어 본다(모서리는 조금 더 넓다)
+    # 껍질 변의 바깥 법선이다. margin은 각 축에서 껍질을 그만큼 밀어 본다(모서리는 조금 더 넓다).
+    # 자세의 넷째 값(있으면)은 그 자세에만 더하는 쓸림 여유다(footprint_poses)
+    hull = convex_hull(footprint)
+    if len(hull) < 3:
+        raise ValueError(f"footprint needs an area (3 or more points not on one line), "
+                         f"got {list(footprint)!r}")
     if not poses:
         return False
-    hull = convex_hull(footprint)
+    # 껍질 변마다 (로봇 틀의 바깥 법선, 원점에서 그 변까지 거리)
     normals = []
     for (ax, ay), (bx, by) in zip(hull, [*hull[1:], hull[0]], strict=True):
         length = math.hypot(bx - ax, by - ay)
-        normals.append(((by - ay) / length, (ax - bx) / length, ax, ay))
+        nx0, ny0 = (by - ay) / length, (ax - bx) / length
+        normals.append((nx0, ny0, nx0 * ax + ny0 * ay))
+    reach = max(math.hypot(px, py) for px, py in hull)
+    umin, umax = min(p[0] for p in hull), max(p[0] for p in hull)
+    vmin, vmax = min(p[1] for p in hull), max(p[1] for p in hull)
     res = grid.resolution
     half = res / 2.0
+    diag = half * math.sqrt(2.0)
     c, s = math.cos(-grid.origin_yaw), math.sin(-grid.origin_yaw)
-    # 자세를 격자 틀로 옮겨 (margin만큼 넓힌) 둘레 사각형과
-    # 변마다 (법선, 칸 중심의 한계)를 미리 놓는다
-    placed = []
-    for x, y, yaw in poses:
-        gx = c * (x - grid.origin_x) - s * (y - grid.origin_y)
-        gy = s * (x - grid.origin_x) + c * (y - grid.origin_y)
-        ca, sa = math.cos(yaw - grid.origin_yaw), math.sin(yaw - grid.origin_yaw)
+    # 자세를 격자 틀로 옮기고 외접원 + 여유를 덮는 사각형을 놓는다
+    centred = []
+    for p in poses:
+        m = margin + (p[3] if len(p) > 3 else 0.0)
+        gx = c * (p[0] - grid.origin_x) - s * (p[1] - grid.origin_y)
+        gy = s * (p[0] - grid.origin_x) + c * (p[1] - grid.origin_y)
+        centred.append((gx, gy, p[2] - grid.origin_yaw, m, reach + m))
+    # 그 사각형들 안의 치명 칸만 모은다. 경계에 맞닿은 칸도 겹침으로 보므로(x1 < bx0),
+    # 최소 쪽은 그 경계에서 끝나는 칸부터 본다
+    i0 = max(0, math.ceil(min(q[0] - q[4] for q in centred) / res) - 1)
+    i1 = min(grid.width - 1, math.floor(max(q[0] + q[4] for q in centred) / res))
+    j0 = max(0, math.ceil(min(q[1] - q[4] for q in centred) / res) - 1)
+    j1 = min(grid.height - 1, math.floor(max(q[1] + q[4] for q in centred) / res))
+    data, width = grid.data, grid.width
+    lethal = [(i * res, j * res, (i + 1) * res, (j + 1) * res, (i + 0.5) * res, (j + 0.5) * res)
+              for j in range(j0, j1 + 1) for i in range(i0, i1 + 1)
+              if data[j * width + i] >= LETHAL]
+    if not lethal:
+        return False
+    # 치명 칸을 BUCKET_M 칸으로 묶어 자세마다 둘레의 묶음만 본다
+    buckets: dict = {}
+    for b in lethal:
+        buckets.setdefault((math.floor(b[0] / BUCKET_M), math.floor(b[1] / BUCKET_M)),
+                           []).append(b)
+    # 가까운 치명 칸이 있는 자세만 껍질을 놓고 분리축으로 본다
+    for gx, gy, yaw, m, r in centred:
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        # 로봇 틀 둘레 사각형(칸 반 대각선 + 여유만큼 넓힘) 밖 칸은 껍질을 놓기 전에 거른다
+        lo_u, hi_u, lo_v, hi_v = umin - m - diag, umax + m + diag, vmin - m - diag, vmax + m + diag
+        near = [b for ki in range(math.floor((gx - r - res) / BUCKET_M),
+                                  math.floor((gx + r) / BUCKET_M) + 1)
+                for kj in range(math.floor((gy - r - res) / BUCKET_M),
+                                math.floor((gy + r) / BUCKET_M) + 1)
+                for b in buckets.get((ki, kj), ())
+                if lo_u <= ca * (b[4] - gx) + sa * (b[5] - gy) <= hi_u
+                and lo_v <= ca * (b[5] - gy) - sa * (b[4] - gx) <= hi_v]
+        if not near:
+            continue
         xs = [gx + ca * px - sa * py for px, py in hull]
         ys = [gy + sa * px + ca * py for px, py in hull]
+        bx0, by0, bx1, by1 = min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m
         planes = []
-        for nx0, ny0, ax, ay in normals:
+        for nx0, ny0, d0 in normals:
             nx, ny = ca * nx0 - sa * ny0, sa * nx0 + ca * ny0
-            wx, wy = gx + ca * ax - sa * ay, gy + sa * ax + ca * ay
-            planes.append((nx, ny, nx * wx + ny * wy + half * (abs(nx) + abs(ny)) + margin))
-        placed.append((min(xs) - margin, min(ys) - margin, max(xs) + margin, max(ys) + margin,
-                       planes))
-    i0 = max(0, math.floor(min(p[0] for p in placed) / res))
-    i1 = min(grid.width - 1, math.floor(max(p[2] for p in placed) / res))
-    j0 = max(0, math.floor(min(p[1] for p in placed) / res))
-    j1 = min(grid.height - 1, math.floor(max(p[3] for p in placed) / res))
-    data, width = grid.data, grid.width
-    for j in range(j0, j1 + 1):
-        row = j * width
-        y0, y1 = j * res, (j + 1) * res
-        cy = y0 + half
-        for i in range(i0, i1 + 1):
-            if data[row + i] < LETHAL:
+            planes.append((nx, ny, nx * gx + ny * gy + d0 + half * (abs(nx) + abs(ny)) + m))
+        for x0, y0, x1, y1, cx, cy in near:
+            if x1 < bx0 or x0 > bx1 or y1 < by0 or y0 > by1:
                 continue
-            x0, x1 = i * res, (i + 1) * res
-            cx = x0 + half
-            for bx0, by0, bx1, by1, planes in placed:
-                if x1 < bx0 or x0 > bx1 or y1 < by0 or y0 > by1:
-                    continue
-                for nx, ny, limit in planes:
-                    if nx * cx + ny * cy > limit:
-                        break
-                else:
-                    return True
+            for nx, ny, limit in planes:
+                if nx * cx + ny * cy > limit:
+                    break
+            else:
+                return True
     return False
 
 

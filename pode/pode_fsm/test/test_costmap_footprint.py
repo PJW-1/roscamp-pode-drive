@@ -135,17 +135,20 @@ def test_poses_face_the_next_point_and_repeated_points_keep_the_heading():
 def test_the_footprint_poses_add_the_current_pose_and_the_turns_in_place():
     path = [(0.0, 0.0), (0.1, 0.0)]
     poses = footprint_poses(path, pose=(0.0, 0.0, math.pi / 2), end_yaw=-math.pi / 2)
-    assert poses[0] == (0.0, 0.0, math.pi / 2)
+    assert poses[0][:3] == (0.0, 0.0, math.pi / 2)
     # 지금 방향 90도 → 경로 방향 0도: TURN_STEP_RAD 이하 간격으로 돈다
-    start = [y for (x, _, y) in poses if x == 0.0]
+    start = [p[2] for p in poses if p[0] == 0.0]
     assert all(abs(a - b) <= TURN_STEP_RAD + 1e-9 for a, b in pairwise(start))
     assert start[-1] == pytest.approx(0.0)
     # 끝에서 0도 → 목표 방향 −90도
-    end = [y for (x, _, y) in poses if x == pytest.approx(0.1)]
+    end = [p[2] for p in poses if p[0] == pytest.approx(0.1)]
     assert end[0] == pytest.approx(0.0) and end[-1] == pytest.approx(-math.pi / 2)
     assert all(abs(a - b) <= TURN_STEP_RAD + 1e-9 for a, b in pairwise(end))
-    # 자세 없이 부르면 경로 자세만
-    assert footprint_poses(path) == poses_along(path)
+    # 자세 없이 부르면 경로 자세만(곧은 0.1 m는 0.04 m 이하 간격으로 나눈다)
+    only = footprint_poses(path)
+    assert only[0] == poses_along(path)[0] and only[-1] == pytest.approx(poses_along(path)[-1])
+    assert all(p[0] == pytest.approx(x) for p, x in zip(only, (0.0, 0.1 / 3, 0.2 / 3, 0.1),
+                                                     strict=True))
 
 
 def test_path_poses_are_thinned_to_the_step_but_keep_both_ends():
@@ -154,6 +157,78 @@ def test_path_poses_are_thinned_to_the_step_but_keep_both_ends():
     assert kept[0] == poses_along(path)[0] and kept[-1] == poses_along(path)[-1]
     assert all(math.dist(a[:2], b[:2]) <= PATH_STEP_M + 1e-9 for a, b in pairwise(kept))
     assert len(kept) < len(path)
+
+
+def _dense(seq, step_m=0.002, step_rad=0.01):
+    # 자세 사이를 곧게(위치 직선, 방향 짧은 쪽) 잘게 이은 자세들:
+    # 판정이 덮어야 할 실제 움직임의 표본
+    out = [seq[0][:3]]
+    for a, b in pairwise(seq):
+        d = math.remainder(b[2] - a[2], math.tau)
+        n = max(1, math.ceil(math.dist(a[:2], b[:2]) / step_m), math.ceil(abs(d) / step_rad))
+        out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, a[2] + d * k / n)
+                for k in range(1, n + 1)]
+    return out
+
+
+def _motion(points, pose, end_yaw):
+    # 판정이 가정하는 움직임: 지금 자세 → 제자리에서 경로 방향 → 경로 자세들 → 끝에서 목표 방향
+    path = poses_along(points, pose[2])
+    seq = [tuple(pose), (pose[0], pose[1], path[0][2]), *path]
+    if end_yaw is not None:
+        seq.append((path[-1][0], path[-1][1], end_yaw))
+    return seq
+
+
+def test_the_sampled_poses_never_miss_a_cell_the_continuous_motion_touches():
+    # 제자리 회전(뒤 모서리가 쓰는 얇은 영역)과 굽은 경로(짧게 꺾였다 돌아오는 구간 포함)에서
+    # 잘게 이은 움직임이 닿는 칸이면 판정도 반드시 참이어야 한다
+    rnd = random.Random(23)
+    checked = 0
+    for _ in range(400):
+        cx, cy = rnd.uniform(0.4, 0.6), rnd.uniform(0.4, 0.6)
+        heading, curve = rnd.uniform(-math.pi, math.pi), rnd.uniform(-25.0, 25.0)
+        pts, (x, y) = [], (cx, cy)
+        for _k in range(rnd.randrange(2, 20)):
+            pts.append((x, y))
+            heading += curve * 0.02 * rnd.uniform(0.0, 1.0)
+            x, y = x + 0.02 * math.cos(heading), y + 0.02 * math.sin(heading)
+        pose = (cx + rnd.uniform(-0.03, 0.03), cy + rnd.uniform(-0.03, 0.03),
+                rnd.uniform(-math.pi, math.pi))
+        end_yaw = rnd.choice([None, rnd.uniform(-math.pi, math.pi)])
+        cell = (math.floor((cx + rnd.uniform(-0.2, 0.2)) / RES),
+                math.floor((cy + rnd.uniform(-0.2, 0.2)) / RES))
+        g = grid({cell: 100})
+        if footprint_hits(g, footprint_poses(pts, pose, end_yaw)):
+            continue
+        checked += 1
+        assert not footprint_hits(g, _dense(_motion(pts, pose, end_yaw))), (pts, pose, end_yaw,
+                                                                            cell)
+    assert checked > 100
+
+
+def test_points_farther_apart_than_the_step_are_filled_in():
+    # 0.2 m 떨어진 두 점: 그 사이 옆 칸도 본다
+    g = grid({(12, 8): 100})  # 칸 x 0.30~0.325, y 0.20~0.225
+    assert footprint_hits(g, footprint_poses([(0.2, 0.16), (0.4, 0.16)]))
+
+
+def test_a_cell_touching_the_low_edge_of_the_box_is_scanned():
+    # 발자국 둘레의 최소 x가 칸 경계에 정확히 놓여도 그 경계에서 끝나는 칸을 본다(최대 쪽과 같게)
+    square = ((-0.25, -0.25), (0.25, -0.25), (0.25, 0.25), (-0.25, 0.25))
+    g = Grid(resolution=0.125, origin_x=0.0, origin_y=0.0, origin_yaw=0.0, width=10, height=10,
+             data=[100 if k == 3 * 10 + 3 else 0 for k in range(100)])  # 칸 x 0.375~0.5
+    assert footprint_hits(g, [(0.75, 0.5, 0.0)], footprint=square)  # 최소 x 0.5
+    g2 = Grid(resolution=0.125, origin_x=0.0, origin_y=0.0, origin_yaw=0.0, width=10, height=10,
+              data=[100 if k == 3 * 10 + 8 else 0 for k in range(100)])  # 칸 x 1.0~1.125
+    assert footprint_hits(g2, [(0.75, 0.5, 0.0)], footprint=square)  # 최대 x 1.0
+
+
+def test_a_footprint_without_area_is_refused():
+    g = grid({(5, 5): 100})
+    for bad in ((), ((0.1, 0.1),), ((0.0, 0.0), (0.1, 0.0)), ((0.0, 0.0), (0.1, 0.0), (0.2, 0.0))):
+        with pytest.raises(ValueError):
+            footprint_hits(g, [(0.1, 0.1, 0.0)], footprint=bad)
 
 
 def test_a_cell_beside_the_body_between_two_kept_poses_is_still_seen():
@@ -275,6 +350,24 @@ def test_the_fsm_gives_its_pose_and_the_end_heading_only_near_the_end():
     assert fsm.footprint_view() == (here, pytest.approx(0.3))  # 0.4 m 남음 ≤ 0.5 m
     fsm.move("g2", 0.1, "P-5", (0.35, 2.55, 0.3), [(0.35, 1.55), (0.35, 2.55)], here)
     assert fsm.footprint_view() == (here, None)  # 1.0 m 남음
+
+
+def test_the_end_heading_follows_the_sent_line_the_check_points_come_from():
+    # 검사점은 보낸 선(g.sent)에서 뽑으므로 끝 회전도 그 선의 끝에 닿을 때만 본다
+    from pode_fsm.core import FsmParams, PodeFsm
+    from pode_fsm.geometry import Polyline
+    from pode_fsm.records import Move
+    fsm = PodeFsm(FsmParams())
+    here = (0.0, 0.0, 0.0)
+    fsm.tick(0.0, here, (0.0, 0.0), lambda _p: False)
+    # 관제 경로는 0.4 m(남은 길 ≤ 0.5)지만 보낸 선은 0.8 m: 검사점이 끝에 닿지 않는다
+    fsm._active = Move("g", "T", (0.4, 0.0, 1.0), Polyline([(0.0, 0.0), (0.4, 0.0)]),
+                       sent=Polyline([(0.0, 0.0), (0.4, 0.0), (0.4, 0.4)]))
+    assert fsm.footprint_view() == (here, None)
+    # 관제 경로는 1.0 m지만 보낸 선은 0.3 m: 검사점이 끝에 닿는다
+    fsm._active = Move("g", "T", (0.3, 0.0, 1.0), Polyline([(0.0, 0.0), (1.0, 0.0)]),
+                       sent=Polyline([(0.0, 0.0), (0.3, 0.0)]))
+    assert fsm.footprint_view() == (here, pytest.approx(1.0))
 
 
 def _inside_hull(px, py, pose, hull):

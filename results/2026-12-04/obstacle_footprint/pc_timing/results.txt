@@ -1,0 +1,19 @@
+# fp_timing.py 결과 (2026-12-04, PC WSL, nice -n 10, 다른 트랙 부하 있음)
+2026-12-04T12:32:50+09:00
+model name	: Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz
+16
+Python 3.12.3
+# 커밋 전 작업 트리(브랜치 feat/obstacle-footprint-2026-12-04, 1회차 수정)
+case mode hit mean_ms p50_ms p95_ms max_ms lethal poses
+empty off False 0.011 0.010 0.015 0.048 0 0
+empty on_path False 0.128 0.111 0.210 0.486 0 18
+empty on_turns False 0.169 0.139 0.266 0.481 0 50
+box off False 0.013 0.010 0.018 0.092 16 0
+box on_path True 0.176 0.147 0.277 0.507 16 18
+box on_turns True 0.223 0.197 0.361 0.639 16 50
+walls off False 0.010 0.010 0.016 0.057 104 0
+walls on_path False 0.237 0.219 0.322 0.624 104 18
+walls on_turns False 0.450 0.413 0.699 1.338 104 50
+arc off False 0.010 0.010 0.015 0.209 90 0
+arc on_path False 0.416 0.360 0.645 1.247 90 50
+arc on_turns False 0.607 0.557 0.916 1.302 90 99

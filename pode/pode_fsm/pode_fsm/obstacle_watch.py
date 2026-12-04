@@ -95,23 +95,28 @@ class ObstacleWatch:
                                s_max=g.s + self.p.track_ahead_m)
         return s
 
-    def _ahead(self, g: Move, pose: Sequence[float]) -> list[Point]:
+    def _ahead_from(self, g: Move, pose: Sequence[float]):
+        # 앞 점을 뽑는 선(보낸 선, 없으면 관제 경로)과 그 위 지금 자리
         line = g.sent
         if line is None:
-            s = self._track(g, pose)
-            return g.route.sample(s, s + self.p.block_lookahead_m, self.p.block_sample_m)
+            return g.route, self._track(g, pose)
         gone = rounded_at(g.route, self._track(g, pose), self.p.turn_radius_m) - g.sent_from
         at = min(g.sent_lead + max(gone, 0.0), line.length)
         low = 0.0 if gone < 0.0 else at - self.p.track_back_m
         s, _ = line.project(pose[:2], s_min=low, s_max=at + self.p.track_back_m)
+        return line, s
+
+    def _ahead(self, g: Move, pose: Sequence[float]) -> list[Point]:
+        line, s = self._ahead_from(g, pose)
         return line.sample(s, s + self.p.block_lookahead_m, self.p.block_sample_m)
 
     # ---- 발자국 판정(block_footprint)에 더할 지금 자세와 끝 방향 ----
     def footprint_view(self) -> tuple[Sequence[float] | None, float | None]:
-        # 끝 방향은 앞 점이 경로 끝까지 닿고 끝에서 방향을 맞출 때만
+        # 끝 방향은 앞 점(_ahead와 같은 선)이 그 선 끝까지 닿고 끝에서 방향을 맞출 때만
         # (제자리 회전 중 뒤 모서리를 본다)
         g, pose = self._active, self._pose
-        if (isinstance(g, Move) and g.final_goal and not g.free_heading
-                and g.route.length - g.s <= self.p.block_lookahead_m):
-            return pose, float(g.target[2])
+        if (isinstance(g, Move) and pose is not None and g.final_goal and not g.free_heading):
+            line, s = self._ahead_from(g, pose)
+            if s + self.p.block_lookahead_m >= line.length - 1e-9:
+                return pose, float(g.target[2])
         return pose, None
