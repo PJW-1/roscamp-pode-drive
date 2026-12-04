@@ -53,6 +53,7 @@ RTF_MIN = 0.9
 CONTACT_M = sa.CONTACT_M
 BAND = (0.05, 0.25)
 P_EFFECT = 0.05
+MISSING_LEGS = "no_legs_dir"  # incomplete()에서 본 칸 legs 폴더가 없을 때의 controller 자리
 
 
 def short(c):
@@ -129,13 +130,16 @@ def merge(root: Path, scene: str, group: str):
 
 
 def incomplete(root: Path, scene: str, group: str):
-    """원자료에서 구간이 빠진 판이 있는 (칸, controller). RPP도 본다(실행 고장이라 보충하지 않는다)."""
+    """원자료에서 구간이 빠진 판이 있는 (칸, controller). RPP도 본다(실행 고장이라 보충하지 않는다).
+    본 칸의 legs 폴더가 통째로 없으면 (칸, MISSING_LEGS)로 낸다(기준 5절, 실행 고장). 보충 칸은 돌지 않았을 수 있어 건너뛴다."""
     mains, top = cells(scene, group)
     want = want_legs(scene)
     out = []
     for c in [*mains, top]:
         d = root / c
         if not (d / "legs").is_dir():
+            if c in mains:
+                out.append((c, MISSING_LEGS))
             continue
         recs = a4.load_legs(d)
         words = sa.cell_words(d)
@@ -446,10 +450,24 @@ def progress_fails(text):
     return [float(m.group(1)) for m in PROGRESS_FAIL.finditer(text)]
 
 
+def cell_fails(root: Path, cells_by_scene):
+    """{칸: progress 실패 시각들}. cells_by_scene = {장면: [칸]}. launch 로그(launch_*.out)가 없는 칸은 넣지 않는다(모름)."""
+    out = {}
+    for s, cs in cells_by_scene.items():
+        for c in cs:
+            run = root / c / s
+            if any(run.glob("launch_*.out")):
+                out[c] = progress_fails(sa.launch_text(run))
+    return out
+
+
 def determinism(rows_by_scene, fails=None):
     """A1 · A2 칸의 G · G_settle_v3 10 s 멈춤(띠 안 · 밖 모두)을 (장면, controller, 판 번호, 방향)으로 묶는다.
     묶음마다 두 칸의 같은 구간을 적는다: 멈췄는지, 그 칸에서 앞 구간(모든 controller)에 실패가 있었는지,
-    구간 시작 전 그 칸의 progress 실패 수. 두 칸 다 섰으면 "되풀이", 한 칸만이면 "한 번"."""
+    구간 시작 전 그 칸의 progress 실패 수. 두 칸 다 섰으면 "되풀이", 한 칸만 섰고 다른 칸의 같은 구간이 있으면 "한 번",
+    다른 칸의 같은 구간 기록이 없으면 "모름".
+    - 앞 구간 실패는 기준 3절의 성공 정의(leg_metrics의 ok: SUCCEEDED이고 끝 거리 ≤ 0.10 m)로 본다.
+    - fails = {칸: progress 실패 시각들}. launch 로그가 없는 칸은 fails에 넣지 않는다(cell_fails) → 앞선 수 모름."""
     fails = fails or {}
     index = collections.defaultdict(dict)
     for scene, rows in rows_by_scene.items():
@@ -467,14 +485,14 @@ def determinism(rows_by_scene, fails=None):
                 index[(scene, short(r["controller"]), r["cell_repeat"], r["leg"])][cell] = {
                     "cell": cell, "stalled": bool(sa.stalled(r)), "band": bool(r["band"]),
                     "goal_m": (r["place"] or {}).get("goal_m"), "used": r.get("used"),
-                    "prior_fail": any(q["status"] != "SUCCEEDED" for q in rs[:i]), "prior_progress_fails": pf}
-    keys, count = [], {"되풀이": 0, "한 번": 0}
+                    "prior_fail": any(not q["ok"] for q in rs[:i]), "prior_progress_fails": pf}
+    keys, count = [], {"되풀이": 0, "한 번": 0, "모름": 0}
     for k in sorted(index):
         cs = [index[k][c] for c in sorted(index[k])]
         n = sum(c["stalled"] for c in cs)
         if not n:
             continue
-        kind = "되풀이" if n >= 2 else "한 번"
+        kind = "되풀이" if n >= 2 else ("한 번" if len(cs) >= 2 else "모름")
         count[kind] += 1
         pri = [(c["prior_fail"], c["prior_progress_fails"]) for c in cs]
         same = None if len(cs) < 2 or any(p[1] is None for p in pri) else len(set(pri)) == 1
@@ -571,7 +589,8 @@ def tables(res):
                  f"| {f(p['goal_m'], 3)} | {p['band']} | {p['how']} | {f(p['stall_s'], 1)} | {p['blocked']} | {p['used']} |")
     dt = res["determinism"]
     L += ["", "## (다) 결정성: A1 · A2 같은 판의 멈춤 (판정 밖, 기준 6절)", "",
-          f"- 되풀이 {dt['count']['되풀이']}묶음, 한 번 {dt['count']['한 번']}묶음.", "",
+          f"- 되풀이 {dt['count'].get('되풀이', 0)}묶음, 한 번 {dt['count'].get('한 번', 0)}묶음, "
+          f"모름(다른 칸의 같은 구간 기록 없음) {dt['count'].get('모름', 0)}묶음.", "",
           "| 장면 | controller | 판 | 방향 | 갈래 | 칸별 (멈춤 · 앞 progress 실패 수 · 앞 구간 실패) | 앞선 수 같음 |",
           "|---|---|---|---|---|---|---|"]
     for k in dt["keys"]:
@@ -663,10 +682,7 @@ def main(argv=None):
     res["verdict"] = [judge_pair(x, y, res["stats"], res["seen"], res["valid"], res["info"]) for x, y in PAIRS]
     res["effect"] = [effect(x, y, res["stats"]) for x, y in PAIRS]
     res["stalls"] = stall_list([r for s in SCENES for r in rows_seen[s]], used_ids)
-    fails = {}
-    for s in SCENES:
-        for c in {r["source"] for r in rows_seen[s]}:
-            fails[c] = progress_fails(sa.launch_text(a.root / c / s))
+    fails = cell_fails(a.root, {s: sorted({r["source"] for r in rows_seen[s]}) for s in SCENES})
     res["determinism"] = determinism(rows_seen, fails)
     write_csv(a.out / "legs_seen.csv", [r for s in SCENES for r in rows_seen[s]])
     slim = {k: v for k, v in res.items() if k != "stats"}

@@ -261,8 +261,9 @@ def test_effect_needs_complete_legs():
 
 
 # ---- (다) 결정성 ----
-def row(cell, ctl, rep, leg, t, stalled=False, status="SUCCEEDED", wall=None, goal_m=0.1):
+def row(cell, ctl, rep, leg, t, stalled=False, status="SUCCEEDED", wall=None, goal_m=0.1, ok=None):
     return {"source": cell, "controller": ctl, "cell_repeat": rep, "leg": leg, "t_start": t, "status": status,
+            "ok": (status == "SUCCEEDED") if ok is None else ok,
             "wall_t0": wall if wall is not None else 1000.0 + t, "blocked": 1 if stalled else 0, "stall_far_s": 0.0,
             "place": {"goal_m": goal_m} if stalled else None, "band": stalled, "used": True}
 
@@ -270,7 +271,8 @@ def row(cell, ctl, rep, leg, t, stalled=False, status="SUCCEEDED", wall=None, go
 def test_determinism_repeat_once_and_priors():
     rows = [
         row("R2_oe3_A1", ra.G, 0, "to_e3", 0.0),
-        row("R2_oe3_A1", ra.G, 0, "to_oout", 10.0, status="FAILED"),
+        # Nav2는 SUCCEEDED지만 끝 거리 > 0.10 m라 기준 3절로는 실패(leg_metrics ok False)
+        row("R2_oe3_A1", ra.G, 0, "to_oout", 10.0, status="SUCCEEDED", ok=False),
         row("R2_oe3_A1", ra.G, 5, "to_e3", 20.0, stalled=True),
         row("R2_oe3_A1", ra.GS, 7, "to_oout", 30.0, stalled=True),
         row("R2_oe3_A2", ra.G, 0, "to_e3", 0.0),
@@ -294,15 +296,47 @@ def test_determinism_repeat_once_and_priors():
     s = by[("G_settle_v3", 7, "to_oout")]
     assert s["kind"] == "한 번"
     assert [c["stalled"] for c in sorted(s["cells"], key=lambda c: c["cell"])] == [True, False]
-    assert d["count"] == {"되풀이": 1, "한 번": 1}
+    assert d["count"] == {"되풀이": 1, "한 번": 1, "모름": 0}
 
 
-def test_determinism_missing_leg_in_other_cell_and_unknown_fails():
-    rows = [row("R2_e3box_A1", ra.G, 2, "to_e3", 0.0, stalled=True)]
+def test_determinism_missing_leg_in_other_cell_is_unknown():
+    # A2에 같은 (controller, 판, 방향) 구간 기록이 없으면 "한 번"이 아니라 "모름"
+    rows = [row("R2_e3box_A1", ra.G, 2, "to_e3", 0.0, stalled=True),
+            row("R2_e3box_A2", ra.G, 3, "to_e3", 0.0)]
     d = ra.determinism({"e3_box": rows}, {})
     k = d["keys"][0]
-    assert k["kind"] == "한 번" and len(k["cells"]) == 1
+    assert k["kind"] == "모름" and len(k["cells"]) == 1
     assert k["cells"][0]["prior_progress_fails"] is None and k["same_prior"] is None
+    assert d["count"] == {"되풀이": 0, "한 번": 0, "모름": 1}
+
+
+def test_cell_fails_unknown_without_launch_log(tmp_path):
+    (tmp_path / "R2_oe3_A1" / "oe3").mkdir(parents=True)
+    (tmp_path / "R2_oe3_A1" / "oe3" / "launch_1.out").write_text(
+        "[controller_server-9] [ERROR] [1796363577.5] [pode1.controller_server]: Failed to make progress\n",
+        encoding="utf-8")
+    (tmp_path / "R2_oe3_A2" / "oe3").mkdir(parents=True)  # launch 로그 없음
+    fl = ra.cell_fails(tmp_path, {"oe3": ["R2_oe3_A1", "R2_oe3_A2"]})
+    assert fl == {"R2_oe3_A1": [1796363577.5]}
+    rows = [row("R2_oe3_A1", ra.G, 1, "to_e3", 0.0, stalled=True, wall=1796363578.0),
+            row("R2_oe3_A2", ra.G, 1, "to_e3", 0.0, stalled=True)]
+    k = ra.determinism({"oe3": rows}, fl)["keys"][0]
+    pf = {c["cell"]: c["prior_progress_fails"] for c in k["cells"]}
+    assert pf == {"R2_oe3_A1": 1, "R2_oe3_A2": None} and k["same_prior"] is None
+
+
+def test_missing_main_cell_legs_is_incomplete_not_topup(tmp_path):
+    make_cell(tmp_path, "R2_oe3_A1", A, 10)
+    (tmp_path / "R2_oe3_A2").mkdir()  # 칸 폴더는 있으나 legs 없음
+    lines = ra.shortfall(tmp_path, "oe3", "A")
+    assert any(x.startswith("incomplete ") and x.endswith(" R2_oe3_A2") for x in lines)
+    # 칸 폴더가 통째로 없어도 같다. 보충 칸이 없는 것은 정상
+    make_cell(tmp_path, "R2_oe3_B1", B, 10)
+    inc = ra.incomplete(tmp_path, "oe3", "B")
+    assert [c for c, _ in inc] == ["R2_oe3_B2"]
+    st, sn, valid, info = base()
+    info["oe3"]["A"]["incomplete"] = ra.incomplete(tmp_path, "oe3", "A")
+    assert ra.judge_pair(ra.GR, ra.G, st, sn, valid, info)["verdict"] == "판정 못 함"
 
 
 # ---- 표 ----
@@ -311,7 +345,7 @@ def test_tables_with_empty_scene():
     res = {"verdict": [ra.judge_pair(x, y, st, sn, valid, info) for x, y in ra.PAIRS],
            "effect": [ra.effect(x, y, st) for x, y in ra.PAIRS],
            "stats": {"oe3": {}, "e3_box": {}}, "dir_times": {}, "cell_cpu": {}, "stalls": [],
-           "determinism": {"keys": [], "count": {"되풀이": 0, "한 번": 0}},
+           "determinism": {"keys": [], "count": {"되풀이": 0, "한 번": 0, "모름": 0}},
            "info": {s: {g: {"dropped": [], "added": {}, "short": {}} for g in ra.GROUP} for s in ra.SCENES},
            "valid": {}, "settle_lines": {}}
     md = ra.tables(res)
