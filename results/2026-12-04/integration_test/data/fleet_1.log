@@ -1,0 +1,27 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-04-15-29-26-686049-ane-GP75-Leopard-10SEK-199613
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [199623]
+[INFO] [real_dock_wait_node-2]: process started with pid [199624]
+[real_dock_wait_node-2] [WARN] [1796365767.478943059] [real_dock_wait]: REAL DOCK WAIT for ['pode1', 'pode3']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [WARN] [1796365770.799983404] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1796365770.800374135] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1796365818.271474361] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365818.671437445] [fleet_manager]: LOCALIZED reports a pose again after 0.4 s
+[fleet_manager_node-1] [WARN] [1796365821.471335798] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365822.271559958] [fleet_manager]: LOCALIZED reports a pose again after 0.8 s
+[fleet_manager_node-1] [WARN] [1796365822.571603987] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365824.078333678] [fleet_manager]: LOCALIZED reports a pose again after 1.5 s
+[fleet_manager_node-1] [WARN] [1796365827.870976082] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365828.276219690] [fleet_manager]: LOCALIZED reports a pose again after 0.4 s
+[fleet_manager_node-1] [WARN] [1796365833.573898835] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365840.671603764] [fleet_manager]: LOCALIZED reports a pose again after 7.1 s
+[fleet_manager_node-1] [WARN] [1796365843.873975526] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365862.371634449] [fleet_manager]: LOCALIZED reports a pose again after 18.5 s
+[fleet_manager_node-1] [WARN] [1796365871.172237979] [fleet_manager]: WAIT_LOCALIZING PARKED: no new goal until it reports a pose, keeps ['HALL']
+[fleet_manager_node-1] [INFO] [1796365877.671469598] [fleet_manager]: LOCALIZED reports a pose again after 6.5 s
+[fleet_manager_node-1] [INFO] [1796366181.271785013] [fleet_manager]: ARM_STATE_BACK arm_left state back: IDLE
+[fleet_manager_node-1] [INFO] [1796366181.272342649] [fleet_manager]: ARM_STATE_BACK arm_right state back: IDLE
+[fleet_manager_node-1] [INFO] [1796366266.771375817] [fleet_manager]: system mode NORMAL, telling the robots
+[fleet_manager_node-1] [INFO] [1796366266.870911130] [fleet_manager]: bridge epoch 2 (boot_id 7a8457dd-b544-4f77-bd06-232f2871d800)
+[fleet_manager_node-1] [WARN] [1796367301.072613230] [fleet_manager]: COMM_LOST no state for 3.0 s, keeps ['HALL']
+[fleet_manager_node-1] [WARN] [1796367309.972423659] [fleet_manager]: COMM_LOST no state for 3.0 s, keeps ['HALL']

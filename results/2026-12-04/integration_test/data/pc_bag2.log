@@ -1,0 +1,66 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796371538.669100171] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796371538.669431252] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1796371538.673244928] [rosbag2_recorder]: Starting recording to '/home/ane/real_runs/it_1204/pc_bag2'
+[INFO] [1796371538.675447039] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796371538.675527223] [rosbag2_recorder]: Recording...
+[INFO] [1796371538.675494076] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1796371539.443357080] [rosbag2_recorder]: Subscribed to topic '/pode1/battery/percent'
+[INFO] [1796371539.463596505] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[WARN] [1796371539.463811137] [rosbag2_cpp]: Message definition for topic '/pode2/retreat/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.467336778] [rosbag2_recorder]: Subscribed to topic '/pode2/retreat/_action/status'
+[INFO] [1796371539.471519770] [rosbag2_recorder]: Subscribed to topic '/pode2/move_plan'
+[WARN] [1796371539.471720841] [rosbag2_cpp]: Message definition for topic '/pode2/move_to/_action/feedback' with type 'fleet_interfaces/action/MoveTo_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.474877751] [rosbag2_recorder]: Subscribed to topic '/pode2/move_to/_action/feedback'
+[INFO] [1796371539.477756619] [rosbag2_recorder]: Subscribed to topic '/pode2/battery/percent'
+[INFO] [1796371539.483278275] [rosbag2_recorder]: Subscribed to topic '/pode3/amcl_pose'
+[INFO] [1796371539.485937512] [rosbag2_recorder]: Subscribed to topic '/pode1/state'
+[WARN] [1796371539.486106608] [rosbag2_cpp]: Message definition for topic '/pode2/move_to/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.488549441] [rosbag2_recorder]: Subscribed to topic '/pode2/move_to/_action/status'
+[WARN] [1796371539.488835263] [rosbag2_cpp]: Message definition for topic '/pode1/move_to/_action/feedback' with type 'fleet_interfaces/action/MoveTo_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.490631416] [rosbag2_recorder]: Subscribed to topic '/pode1/move_to/_action/feedback'
+[INFO] [1796371539.492865663] [rosbag2_recorder]: Subscribed to topic '/pode3/battery/percent'
+[WARN] [1796371539.493029707] [rosbag2_cpp]: Message definition for topic '/pode1/retreat/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.494784575] [rosbag2_recorder]: Subscribed to topic '/pode1/retreat/_action/status'
+[WARN] [1796371539.494888296] [rosbag2_cpp]: Message definition for topic '/pode1/move_to/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.496801924] [rosbag2_recorder]: Subscribed to topic '/pode1/move_to/_action/status'
+[INFO] [1796371539.498613952] [rosbag2_recorder]: Subscribed to topic '/pode1/move_plan'
+[INFO] [1796371539.752953035] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1796371539.754653372] [rosbag2_recorder]: Subscribed to topic '/pode3/move_plan'
+[WARN] [1796371539.754853592] [rosbag2_cpp]: Message definition for topic '/pode3/move_to/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.756828845] [rosbag2_recorder]: Subscribed to topic '/pode3/move_to/_action/status'
+[WARN] [1796371539.756977013] [rosbag2_cpp]: Message definition for topic '/pode3/move_to/_action/feedback' with type 'fleet_interfaces/action/MoveTo_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.758517570] [rosbag2_recorder]: Subscribed to topic '/pode3/move_to/_action/feedback'
+[WARN] [1796371539.758626350] [rosbag2_cpp]: Message definition for topic '/pode3/retreat/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371539.760253776] [rosbag2_recorder]: Subscribed to topic '/pode3/retreat/_action/status'
+[INFO] [1796371539.861061980] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1796371550.889316018] [rosbag2_recorder]: Subscribed to topic '/pode1/amcl_pose'
+[WARN] [1796371722.835132478] [rosbag2_cpp]: Message definition for topic '/pode1/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371722.836805123] [rosbag2_recorder]: Subscribed to topic '/pode1/dock/_action/status'
+[WARN] [1796371722.836948217] [rosbag2_cpp]: Message definition for topic '/pode2/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371722.838009458] [rosbag2_recorder]: Subscribed to topic '/pode2/dock/_action/status'
+[WARN] [1796371722.838104961] [rosbag2_cpp]: Message definition for topic '/pode3/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796371722.839108231] [rosbag2_recorder]: Subscribed to topic '/pode3/dock/_action/status'
+[INFO] [1796371723.512915654] [rosbag2_recorder]: Subscribed to topic '/fleet/robots'
+[INFO] [1796371723.514220587] [rosbag2_recorder]: Subscribed to topic '/central/events'
+[INFO] [1796371723.523976524] [rosbag2_recorder]: Subscribed to topic '/fleet/assignments'
+[INFO] [1796371723.525476476] [rosbag2_recorder]: Subscribed to topic '/fleet/zones'
+[INFO] [1796373123.454831171] [rosbag2_recorder]: Subscribed to topic '/arm_ship/state'
+[WARN] [1796373123.454991953] [rosbag2_cpp]: Message definition for topic '/arm_ship/swap_basket/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796373123.456186790] [rosbag2_recorder]: Subscribed to topic '/arm_ship/swap_basket/_action/status'
+[WARN] [1796373123.456344276] [rosbag2_cpp]: Message definition for topic '/arm_ship/swap_basket/_action/feedback' with type 'fleet_interfaces/action/SwapBasket_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1796373123.457532378] [rosbag2_recorder]: Subscribed to topic '/arm_ship/swap_basket/_action/feedback'
+[WARN] [1796373154.454078441] [rosbag2_cpp]: Message definition for topic '/workcell/fill_basket/_action/feedback' with type 'fleet_interfaces/action/FillBasket_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1796373154.455650264] [rosbag2_recorder]: Subscribed to topic '/workcell/fill_basket/_action/feedback'
+[WARN] [1796373154.455815140] [rosbag2_cpp]: Message definition for topic '/workcell/fill_basket/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796373154.457129892] [rosbag2_recorder]: Subscribed to topic '/workcell/fill_basket/_action/status'
+[INFO] [1796373154.470022111] [rosbag2_recorder]: Subscribed to topic '/arm_right/state'
+[INFO] [1796373154.471803619] [rosbag2_recorder]: Subscribed to topic '/arm_left/state'
+[INFO] [1796373643.987084566] [rosbag2_recorder]: Subscribed to topic '/central/orders'
+[INFO] [1796373643.987961044] [rosbag2_recorder]: Subscribed to topic '/central/state'
+[INFO] [1796373644.010825502] [rosbag2_recorder]: Subscribed to topic '/system/mode'
+[INFO] [1796374625.124862726] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1796374625.125104488] [rosbag2_recorder]: Pausing recording.
+[INFO] [1796374625.125135456] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796374625.137887521] [rosbag2_recorder]: Recording stopped
+[WARN] [1796374625.137908954] [rosbag2_recorder]: Number of messages lost on the transport layer: 9
+[INFO] [1796374625.171546779] [rosbag2_recorder]: Event publisher thread: Exited

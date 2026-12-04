@@ -1,0 +1,39 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-04-17-45-33-712198-ane-GP75-Leopard-10SEK-454369
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [454379]
+[INFO] [real_dock_wait_node-2]: process started with pid [454380]
+[real_dock_wait_node-2] [WARN] [1796373934.431281012] [real_dock_wait]: REAL DOCK WAIT for ['pode1', 'pode3']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796373935.215453467] [fleet_manager]: system mode NORMAL, telling the robots
+[fleet_manager_node-1] [INFO] [1796373936.693910972] [fleet_manager]: bridge epoch 4 (boot_id c99e175e-ae2a-4720-b33c-72285fb0e388)
+[fleet_manager_node-1] [WARN] [1796373946.690910927] [fleet_manager]: ROBOT_NOT_REPORTING no usable report from ['pode3']
+[fleet_manager_node-1] [INFO] [1796374080.692147498] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796374080.693615528] [fleet_manager]: ORDER_SENT pode3-1: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796374081.891984312] [fleet_manager]: SEGMENT_DONE pode3-1 seq 1 (follow_path) to E-3
+[fleet_manager_node-1] [INFO] [1796374090.792077666] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796374090.793764476] [fleet_manager]: ORDER_UPDATED pode3-1 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796374092.592989535] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796374092.593918274] [fleet_manager]: ORDER_UPDATED pode3-1 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796374092.791628581] [fleet_manager]: SEGMENT_DONE pode3-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796374096.792165093] [fleet_manager]: SEGMENT_DONE pode3-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796374099.492246999] [fleet_manager]: SEGMENT_DONE pode3-1 seq 4 (follow_path) to W
+[real_dock_wait_node-2] [INFO] [1796374102.512149170] [real_dock_wait]: pode3: dock WORK ok (1.4, -1.9) cm
+[fleet_manager_node-1] [INFO] [1796374102.591702731] [fleet_manager]: DOCKED at WORK: x 1.4 cm, y -1.9 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796374102.592628332] [fleet_manager]: ORDER_BOUND O-20261204-0002-1
+[fleet_manager_node-1] [INFO] [1796374240.092480568] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1796374240.093369969] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1796374240.094618803] [fleet_manager]: ORDER_SENT pode3-6: base to O_X, horizon to O
+[fleet_manager_node-1] [INFO] [1796374251.394503944] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1796374251.397393777] [fleet_manager]: ORDER_UPDATED pode3-6 update 1: base to O
+[fleet_manager_node-1] [INFO] [1796374253.592548738] [fleet_manager]: SEGMENT_DONE pode3-6 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1796374256.796897713] [fleet_manager]: SEGMENT_DONE pode3-6 seq 2 (follow_path) to O
+[real_dock_wait_node-2] [INFO] [1796374259.804792544] [real_dock_wait]: pode3: dock OUTBOUND ok (3.9, 0.6) cm
+[fleet_manager_node-1] [INFO] [1796374259.891497763] [fleet_manager]: DOCKED at OUTBOUND: x 3.9 cm, y 0.6 cm, yaw 0.0 deg
+[fleet_manager_node-1] [WARN] [1796374259.991981637] [fleet_manager]: SWAP_RETRY arm_ship attempt 1 failed: REJECTED
+[fleet_manager_node-1] [WARN] [1796374262.092138202] [fleet_manager]: SWAP_RETRY arm_ship attempt 2 failed: REJECTED
+[fleet_manager_node-1] [ERROR] [1796374264.193110029] [fleet_manager]: SWAP_FAILED arm_ship: REJECTED
+[fleet_manager_node-1] [INFO] [1796374348.070239438] [fleet_manager]: command force_partial fa71dbe4-0704-4c54-8efa-e64479e0c954 on O-20261204-0002-1: ACCEPTED
+[fleet_manager_node-1] [WARN] [1796374348.198839013] [fleet_manager]: SWAP_RETRY arm_ship attempt 1 failed: REJECTED
+[fleet_manager_node-1] [WARN] [1796374350.391846787] [fleet_manager]: SWAP_RETRY arm_ship attempt 2 failed: REJECTED
+[fleet_manager_node-1] [ERROR] [1796374352.491765289] [fleet_manager]: SWAP_FAILED arm_ship: REJECTED
+[fleet_manager_node-1] [WARN] [1796374502.891314890] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1796374502.892120029] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked

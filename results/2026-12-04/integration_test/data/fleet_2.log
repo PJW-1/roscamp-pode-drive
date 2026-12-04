@@ -1,0 +1,56 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-04-17-08-41-474684-ane-GP75-Leopard-10SEK-420114
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [420119]
+[INFO] [real_dock_wait_node-2]: process started with pid [420120]
+[real_dock_wait_node-2] [WARN] [1796371722.278623458] [real_dock_wait]: REAL DOCK WAIT for ['pode1', 'pode2', 'pode3']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796371724.644778712] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-1] [INFO] [1796371724.645927722] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [WARN] [1796371725.625489456] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1796371725.626108607] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [INFO] [1796371726.326624729] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1796371731.627097501] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-1] [INFO] [1796371731.627736740] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1796371739.126386382] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-1] [INFO] [1796371739.127218612] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796371746.426843755] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-1] [INFO] [1796371746.427846802] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796371754.026544238] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-1] [INFO] [1796371754.027337230] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1796371761.228572483] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-1] [INFO] [1796371761.229451004] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1796371766.325084468] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-1] [INFO] [1796371766.325737945] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796371771.027405040] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-1] [INFO] [1796371771.028060328] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1796371778.925260224] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-1] [INFO] [1796371778.926122380] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_manager_node-1] [INFO] [1796371783.342929913] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-1] [INFO] [1796371783.343654649] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796371801.126500549] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-1] [INFO] [1796371801.127569852] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796371806.427675566] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-1] [INFO] [1796371806.428385341] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1796371815.626985342] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-1] [INFO] [1796371815.627858096] [fleet_manager]: CLEAN_LINE_WAIT line 12: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371835.727636679] [fleet_manager]: CLEAN_LINE_DEFERRED line 12 (1): P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371835.728063165] [fleet_manager]: CLEAN_LINE_WAIT line 13: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371856.628264389] [fleet_manager]: CLEAN_LINE_DEFERRED line 13 (1): P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371861.725213111] [fleet_manager]: CLEAN_LINE_WAIT line 12: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371882.727270618] [fleet_manager]: CLEAN_LINE_DEFERRED line 12 (2): P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371882.727607155] [fleet_manager]: CLEAN_LINE_WAIT line 13: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371903.230588869] [fleet_manager]: CLEAN_LINE_DEFERRED line 13 (2): P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371908.227999054] [fleet_manager]: CLEAN_LINE_WAIT line 12: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371928.729130879] [fleet_manager]: CLEAN_LINE_DEFERRED line 12 (3): P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371928.729695588] [fleet_manager]: CLEAN_LINE_WAIT line 13: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371949.030998137] [fleet_manager]: CLEAN_LINE_DEFERRED line 13 (3): P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371954.029841404] [fleet_manager]: CLEAN_LINE_WAIT line 12: P-3 is held by pode3
+[fleet_manager_node-1] [WARN] [1796371974.327250985] [fleet_manager]: CLEAN_LINE_SKIPPED line 12 gives up this lap after 3 deferrals: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371974.327634334] [fleet_manager]: CLEAN_LINE_WAIT line 13: P-3 is held by pode3
+[fleet_manager_node-1] [WARN] [1796371994.458916173] [fleet_manager]: CLEAN_LINE_SKIPPED line 13 gives up this lap after 3 deferrals: P-3 is held by pode3
+[fleet_manager_node-1] [INFO] [1796371994.459644812] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']
+[fleet_manager_node-1] [INFO] [1796372013.326929005] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1796372016.526348167] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 291.9 s: 12/14 lines, 8 deferrals, skipped [12, 13], 0 gaps, covered 0.841 of the clean grid, at P-1
+[fleet_manager_node-1] [INFO] [1796372016.526971341] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[fleet_manager_node-1] [INFO] [1796373154.926137196] [fleet_manager]: ARM_STATE_BACK arm_left state back: IDLE
+[fleet_manager_node-1] [INFO] [1796373155.025575313] [fleet_manager]: ARM_STATE_BACK arm_right state back: IDLE
+[fleet_manager_node-1] [WARN] [1796373379.025421795] [fleet_manager]: COMM_LOST no state for 3.0 s, keeps ['HALL']
