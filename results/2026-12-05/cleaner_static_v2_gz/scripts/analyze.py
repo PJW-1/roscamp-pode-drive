@@ -289,17 +289,19 @@ def still_spans(speed, t0=-math.inf, t1=math.inf):
 
 
 def stuck_onset(speed, odom, t0):
-    """t0 뒤 참 속도 STOP_V 밑이 STOP_S 이어지고 그동안 odom 평균 속도가 STUCK_ODOM_V 이상인 첫 구간의 시작."""
+    """t0 뒤 참 속도 STOP_V 밑이 STOP_S 이어지고 그동안 odom 속도가 내내(모든 표본) STUCK_ODOM_V 이상인
+    첫 구간의 시작(12-03 G8b 정의)."""
     for start, end in still_spans(speed, t0):
         w = [v for t, v in odom if start <= t <= start + STOP_S]
-        if w and sum(w) / len(w) >= STUCK_ODOM_V and end - start > STOP_S:
+        if w and min(w) >= STUCK_ODOM_V and end - start > STOP_S:
             return start
     return None
 
 
 def object_present(mover, obj):
-    """board_mover.jsonl에서 물체가 놓여 있던 [시작, 끝] 구간과 기록된 자세 차의 최댓값."""
-    placed = removed = None
+    """board_mover.jsonl에서 물체가 놓여 있던 [시작, 끝] 구간, 기록된 자세 차의 최댓값(반올림 없음),
+    Gazebo가 알린 첫 모델 자세(x, y). 고정 물체라 첫 자세로 잰다."""
+    placed = removed = pose = None
     err, seen = 0.0, False
     for r in mover:
         if r.get("ev") == "place" and r.get("ok") and placed is None:
@@ -308,8 +310,9 @@ def object_present(mover, obj):
             removed = r["t"]
         elif r.get("ev") == "model" and obj is not None:
             seen = True
+            pose = pose or (r["x"], r["y"])
             err = max(err, math.hypot(r["x"] - obj["xy"][0], r["y"] - obj["xy"][1]))
-    return placed, removed, seen, err
+    return placed, removed, seen, err, pose
 
 
 # ---- 사실 모으기(순수): 판정과 버림이 읽는다 ----
@@ -329,10 +332,15 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["events_missing"] = not any(s == CLEANER and c.startswith("CLEAN_") for _, c, s, _ in events)
     end = bag_end if bag_end is not None else max((t for t, *_ in truth.get(CLEANER, [])),
                                                   default=0.0)
-    placed, removed, seen, err = object_present(mover, obj)
+    placed, removed, seen, err, pose = object_present(mover, obj)
+    # 버림 비교는 반올림하지 않은 차로 한다
     f["object"] = None if obj is None else {
-        **obj, "placed": placed, "removed": removed, "model_seen": seen, "model_err": round(err, 4)}
+        **obj, "placed": placed, "removed": removed, "model_seen": seen, "model_err": err,
+        "model_xy": pose}
     present = (placed, removed if removed is not None else end) if placed is not None else None
+    # 몸 틈은 Gazebo가 알린 모델 자세로 잰다. 자세 기록이 없으면 물체 쪽 접촉 · 틈은 모른다(None)
+    real = None if obj is None or pose is None else {**obj, "xy": pose}
+    unknown_obj = obj is not None and present is not None and real is None
     # 접촉과 틈
     contact, solid_min, obj_min = {r: None for r in f["truth_missing"]}, {}, None
     for robot, seq in truth.items():
@@ -343,12 +351,13 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
             g, inside = solid_gap(x, y, yaw)
             least = min(least, g)
             hit = hit or inside or g < CONTACT_M
-            if obj is not None and present and present[0] <= t <= present[1]:
-                og, oin = object_gap(obj, x, y, yaw)
+            if real is not None and present and present[0] <= t <= present[1]:
+                og, oin = object_gap(real, x, y, yaw)
                 if robot == CLEANER:
                     obj_min = og if obj_min is None else min(obj_min, og)
                 hit = hit or oin or og < CONTACT_M
-        contact[robot], solid_min[robot] = hit, (None if least == math.inf else round(least, 4))
+        contact[robot] = None if (unknown_obj and not hit) else hit
+        solid_min[robot] = None if least == math.inf else round(least, 4)
     f["contact"], f["solid_min_gap"] = contact, solid_min
     f["object_min_gap"] = None if obj_min is None else round(obj_min, 4)
     # 사건
@@ -379,6 +388,9 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["retry_of"] = {str(n): what for n, what in sorted(retry_of.items())}  # 다시 시도 줄 -> 원래 줄
     f["retry_sent"] = sorted(numbered(events, "CLEAN_SENT", "line", before, retry_t[0])
                              & set(retry_of)) if retry_t else []
+    # 다시 시도 사건 뒤에 끝낸 다시 시도 줄(차례를 본다)
+    f["retry_done_after"] = sorted(numbered(events, "CLEAN_LINE_DONE", "line", before, retry_t[0])
+                                   & set(retry_of)) if retry_t else []
     f["retry_failed"] = failed
     f["cells_left"], f["left_names"], f["covered"] = lap_note(events)
     unknown = f["watch_missing"]
@@ -418,15 +430,16 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     if defer_t is not None and truth.get(CLEANER):
         _, x, y, _ = min(truth[CLEANER], key=lambda s: abs(s[0] - defer_t))
         f["on_edge_after_defer"] = _on_edge((x, y))
-    sends = [(t, WHAT.match(d).groups()) for t, c, s, d in events
-             if c == "CLEAN_SENT" and s == CLEANER and WHAT.match(d)]
-    resends = [t for t, w in sends if w == ("edge", "1") and defer_t is not None and t > defer_t]
+    # 미룬 뒤의 후진만 센다
+    f["edge_back_after_defer"] = (0 if defer_t is None else
+                                  sum(1 for t, c, s, _ in events
+                                      if c == "CLEAN_EDGE_BACK" and s == CLEANER and t > defer_t))
+    resends, consistent = edge_resends(events, 1, defer_t)
     f["edge1_resends"] = len(resends)
-    # 다시 보낼 때 다른 가장자리 다리는 모두 한 번 이상 보낸 뒤였다(가장자리 큐가 빔)
-    others_first = [next((t for t, w in sends if w == ("edge", str(k))), None)
-                    for k in range(EDGES) if k != 1]
-    f["edge1_resend_after_queue"] = (bool(resends) and all(t is not None and t < resends[0]
-                                                           for t in others_first))
+    f["edge1_resend_times"] = [t for t, _ in resends]
+    # 가장자리 큐가 빈 뒤(미룬 다리를 다시 넣을 때) 보냈는가. 사건이 큐로 설명되지 않으면 None
+    f["edge1_resend_after_queue"] = (None if not consistent else
+                                     bool(resends) and all(refill for _, refill in resends))
     # V8b: 끼임과 진행 없음
     onset = stuck_onset(sp, odom, present[0]) if present else None
     f["stuck_onset"] = onset
@@ -440,6 +453,53 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
                                        if c == "CLEAN_SENT" and s == CLEANER and t > np_event))
     f["edge1_end_reached"] = _reached_edge1_end(truth.get(CLEANER, []))
     return f
+
+
+def edge_resends(events, k, defer_t):
+    """cleaning.py _clean_edge의 가장자리 큐를 사건으로 되짚어, defer_t 뒤 다리 k를 다시 보낸 것들
+    [(시각, 큐가 빈 뒤 미룬 다리를 다시 넣어 보냈는가)]과 사건이 그 큐로 설명되는지를 돌려준다.
+    큐는 바퀴마다 [0, 1, 2, 3]이고 보낼 때(CLEAN_SENT) 앞에서 빠진다. 미룸(CLEAN_LINE_DEFERRED)은 기다림으로,
+    포기(CLEAN_LINE_SKIPPED, 다시 막힌 retry failed)는 빠짐으로 간다. 큐가 비어야 기다림을 다시 넣는다
+    (cleaning.py _clean_edge). 비키기 등으로 거둔 다리(끝 · 미룸 사건 없이 같은 다리를 다시 보냄)는
+    _clean_requeue가 큐 맨 앞에 되돌린 것으로 보고 다시 보냄으로 세지 않는다."""
+    queue, waiting, inflight, out, ok = list(range(EDGES)), [], None, [], True
+    for t, c, s, d in events:
+        if s != CLEANER:
+            continue
+        w = WHAT.match(d)
+        j = int(w.group(2)) if w and w.group(1) == "edge" else None
+        if c == "CLEAN_OBSTACLE" and (m := RETRY_FAILED_EDGE.match(d)):
+            c, j = "CLEAN_LINE_SKIPPED", int(m.group(1))
+        if j is None:
+            continue
+        if c == "CLEAN_SENT":
+            if inflight == j:
+                continue  # 거둔 다리를 맨 앞에서 다시 보냄
+            if inflight is not None:
+                ok = False  # 앞 다리의 끝 · 미룸 없이 다른 다리를 보냄
+            refill = False
+            if not queue and j in waiting:
+                queue, waiting, refill = sorted(waiting), [], True
+            if queue and queue[0] == j:
+                queue.pop(0)
+            else:
+                ok = False
+            inflight = j
+            if j == k and defer_t is not None and t > defer_t:
+                out.append((t, refill))
+        elif c in ("CLEAN_EDGE_LEG_DONE", "CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED"):
+            if inflight == j:
+                inflight = None
+            elif j in queue:
+                queue.remove(j)  # 보내지 않고 미룸(기억한 점 둘레)
+            elif c != "CLEAN_EDGE_LEG_DONE" and not queue and j in waiting:
+                queue, waiting = sorted(waiting), []  # 다시 넣은 뒤 보내지 않고 미룸
+                queue.remove(j)
+            else:
+                ok = False
+            if c == "CLEAN_LINE_DEFERRED" and j not in waiting:
+                waiting.append(j)
+    return out, ok
 
 
 def _on_edge(p):
@@ -507,7 +567,8 @@ def judge(f):
     laps_end_in = ev(f["laps_end"] is not None and f["laps_end"] <= scenes.LIMIT_S)
     done = set(f["lines_done"])
     no_contact = _all(*(None if v is None else not v for v in f["contact"].values()))
-    gap_ok = f["object_min_gap"] is not None and f["object_min_gap"] >= GAP_MIN
+    # 물체가 선 동안 참 자세 · 모델 자세가 없어 최소 틈을 못 구하면 판정 못 함
+    gap_ok = None if f["object_min_gap"] is None else f["object_min_gap"] >= GAP_MIN
     np0 = _all(_zero(f["no_progress"]), ev(f["clean_no_progress"] == 0))
     object_common = dict(contact_0=no_contact, object_gap_ge_10mm=gap_ok,
                          object_alerts_ge_1=ev(f["object_alerts"] >= 1),
@@ -521,7 +582,7 @@ def judge(f):
                  clean_stuck_0=ev(f["clean_stuck"] == 0), laps_end_in_15_min=laps_end_in)
     elif g == "V2":
         retry_line = {what: int(n) for n, what in f["retry_of"].items()}
-        retried = set(f["retry_lines_done"])
+        retried = set(f["retry_done_after"])
         covered = all(k in done or retry_line.get(f"line {k}") in retried for k in range(LINES))
         c.update(object_common)
         c.update(line6_rest_alert=ev(6 in {r["line"] for r in f["rests"]}),
@@ -546,7 +607,8 @@ def judge(f):
         c.update(object_common)
         c.update(stopped_before_object=f["stopped_before_object"],
                  edge1_not_done=ev(1 not in f["edges_done"]),
-                 backed_off_if_on_edge=ev((not f["on_edge_after_defer"]) or f["edge_back"] >= 1),
+                 backed_off_if_on_edge=ev((not f["on_edge_after_defer"])
+                                          or f["edge_back_after_defer"] >= 1),
                  clean_stuck_le_1=ev(f["clean_stuck"] <= 1), no_progress_0=np0,
                  all_lines_done=ev(set(range(LINES)) <= done),
                  edges_0_3_done=ev({0, 3} <= set(f["edges_done"])), laps_end_in_15_min=laps_end_in,
@@ -554,6 +616,8 @@ def judge(f):
                  edge1_resent_once_after_queue=ev(f["edge1_resends"] == 1
                                                   and f["edge1_resend_after_queue"]),
                  edge1_retry_failed=ev(bool(e1_failed)),
+                 edge1_retry_failed_after_resend=ev(bool(f["edge1_resend_times"]) and any(
+                     x["t"] > f["edge1_resend_times"][0] for x in e1_failed)),
                  edge1_retry_failed_cells_gt_0=ev(any(x["cells"] > 0 for x in e1_failed)))
     elif g == "V8b":
         after = f["no_progress_after_onset"]

@@ -6,10 +6,13 @@
 #       run_boards.sh spare        여유 판 V6 세 판(all에 들지 않는다)
 # 판마다 board_mover.py가 물체를 놓고 치우며, CLEAN_LAPS_END(운반 판은 출고 8건도) 3 s 뒤나 시뮬 900 s에 끝낸다.
 # 판이 끝나면 analyze.py --check로 버릴 판(실시간 비 < 0.9, 물체 자세 기록 없음 · 0.01 m 넘게 다름, V8b 끼임 없음)을
-# 가려 <판>.discard_<시각>으로 옮기고 같은 이름으로 다시 돈다(까닭을 합쳐 두 번까지, 기준 1.2절).
+# 가려 <판>.discard_<시각>_<시도>로 옮기고 같은 이름으로 다시 돈다(까닭을 합쳐 두 번까지, 기준 1.2절).
+# 횟수는 판 폴더에 남은 버린 판까지 센다(따로 부른 호출도 합친다).
 # 이미 있는 판 폴더는 덮어쓰지 않는다. --check가 0 · 3 말고 다른 끝 코드(분석 오류)면 그 자리에서 멈춘다.
-# 앞 단계 멈춤(기준 4절): V5 · V8b 판은 끝나자마자 analyze.py로 판정한다. 그 묶음에 불합격 · 판정 못 함 ·
-# 판 없음이 하나라도 있으면 그 묶음을 마친 뒤 다음 묶음의 판을 띄우지 않는다(판정이 끝나기 전에 다음 판을 띄우지 않음).
+# 앞 단계 멈춤(기준 4절): V5 · V8b 판은 끝나자마자 analyze.py로 판정해 gate.rc를 남긴다. 판을 띄우기 전에
+# 순서에서 그 앞의 V5 · V8b 판(여유 V6은 둘 다)을 판 폴더 전체에서 보고, 불합격 · 판정 못 함 · 판 없음이
+# 하나라도 있으면 띄우지 않는다. 판 하나나 spare를 따로 불러도 같다. 같은 묶음의 남은 판은 돈다.
+# launch나 mover가 끼임 판정 값을 읽기 전에 끝난 판도 PARAMSTOP으로 멈춘다.
 # 로봇 쪽 끼임 판정(match)은 nav_overrides로 넣고, 판마다 pode3 controller_server의 실제 값
 # (FollowWall.static_watch.progress_mode, .detect)을 읽어 run_meta.txt에 적는다. 다르거나 4분 안에 못 읽으면 멈춘다.
 # 끝에서(멈췄을 때도) 돈 판을 모두 판정해 analysis.jsonl · judge.txt에 남긴다.
@@ -64,6 +67,25 @@ print('\n'.join(f'{k} {v}' for k, v in m.items()))" | tr -d '\r')
   [ "$set" = 5 ] || { echo "params: set $set of 5 values"; return 1; }
 }
 
+# launch, bag, mover를 띄워 lpid · bpid · mpid에 둔다. $1 판 이름 $2 판 폴더 $3 관제 파라미터 $4 시나리오 $5 감지 값
+# (시험은 이 함수를 대역으로 바꿔 감시 루프만 돌린다)
+start_run() {
+  local n=$1 out=$2 P=$3 scen=$4 watch=$5
+  setsid timeout -s INT -k 60 20m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$scen" \
+      monitor:=false sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true \
+      fleet_params_file:="$P" cleaner_follow_wall:=true cleaner_static_watch:="$watch" \
+      nav_overrides:="$MATCH" result_dir:="$out" > "$out/launch.log" 2>&1 &
+  lpid=$!
+  setsid ros2 bag record -o "$out/bag" -s mcap \
+      /central/events /pode1/state /pode2/state /pode3/state /pode3/FollowWall/state \
+      /pode3/FollowWall/static_watch /pode3/cmd_vel /pode1/sim/truth /pode2/sim/truth /pode3/sim/truth \
+      /pode3/odom /pode3/amcl_pose /pode3/scan /pode3/plan /pode3/tf /pode3/tf_static /tf /tf_static \
+      > "$out/bag.log" 2>&1 &
+  bpid=$!
+  setsid python3 "$HERE/board_mover.py" --run "$n" --out "$out" > "$out/board_mover.log" 2>&1 &
+  mpid=$!
+}
+
 one() {  # $1 = 판 이름. 판 폴더를 만들고 launch, bag, mover를 돌린다. 설정이 틀리면 1
   local n=$1 out=$R/$1
   read -r scene edge watch fleet < <(scenes_py "b = scenes.board_of('$n')
@@ -78,19 +100,7 @@ print(b.scene, b.edge_every, b.watch, 'true' if b.fleet else 'false')")
        "domain=$DOMAIN build=$B nav_overrides=$MATCH" | tee "$out/run_meta.txt"
   grep -E "^clean_(static_obstacle|obstacle_skip_rest|obstacle_wait_s|max_laps|edge_every):" "$P" \
     >> "$out/run_meta.txt"
-  setsid timeout -s INT -k 60 20m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$scen" \
-      monitor:=false sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true \
-      fleet_params_file:="$P" cleaner_follow_wall:=true cleaner_static_watch:="$watch" \
-      nav_overrides:="$MATCH" result_dir:="$out" > "$out/launch.log" 2>&1 &
-  lpid=$!
-  setsid ros2 bag record -o "$out/bag" -s mcap \
-      /central/events /pode1/state /pode2/state /pode3/state /pode3/FollowWall/state \
-      /pode3/FollowWall/static_watch /pode3/cmd_vel /pode1/sim/truth /pode2/sim/truth /pode3/sim/truth \
-      /pode3/odom /pode3/amcl_pose /pode3/scan /pode3/plan /pode3/tf /pode3/tf_static /tf /tf_static \
-      > "$out/bag.log" 2>&1 &
-  bpid=$!
-  setsid python3 "$HERE/board_mover.py" --run "$n" --out "$out" > "$out/board_mover.log" 2>&1 &
-  mpid=$!
+  start_run "$n" "$out" "$P" "$scen" "$watch"
   # 메모리: 10 s마다 MemAvailable(MB), gz sim RSS 합(MB), load. 1500 MB 밑이면 판을 멈춘다
   # 끼임 판정 값: 20 s 뒤부터 읽고, 다르거나 240 s 안에 못 읽으면 판을 멈춘다(PARAMSTOP)
   echo "# t_s mem_available_mb gz_rss_mb load1" > "$out/mem.txt"
@@ -116,6 +126,11 @@ print(b.scene, b.edge_every, b.watch, 'true' if b.fleet else 'false')")
     fi
     sleep 10
   done
+  # launch나 mover가 값을 읽기 전에 끝난 판도 설정을 모르므로 멈춘다
+  if [ -z "$navok" ] && [ ! -e "$out/PARAMSTOP" ]; then
+    echo "[$n] PARAMSTOP run ended before FollowWall static_watch was read" | tee -a "$out/run_meta.txt"
+    touch "$out/PARAMSTOP"
+  fi
   # CPU: pode3 프로세스의 누적 CPU 초(times)와 산 시간(etimes)
   ps -eo pid,times,etimes,args | grep -E "pode3|controller_server|pode_fsm" | grep -v grep > "$out/cpu.txt"
   echo "[$n] end after $(( $(date +%s) - t0 ))s $(date -Is) mover=$(tail -1 "$out/board_mover.jsonl" 2>/dev/null)" \
@@ -132,18 +147,60 @@ analyze() { "$PY" "$HERE/analyze.py" "$@"; }
 
 is_gate() { case " $GATES " in *" $1 "*) return 0 ;; esac; return 1; }
 
-# 판마다 돌리고 analyze.py --check로 버릴지 본다. 0이면 다음 판, 3이면 버리고 다시(두 번까지),
+# 판 하나(V5 · V8b)의 판정 끝 코드. 판 폴더의 gate.rc를 읽고, 없으면 지금 판정해 남긴다.
+# 판 폴더가 없으면(아직 안 돌았거나 세 번 버림) none
+gate_rc_of() {
+  local n=$1 rc
+  [ -d "$R/$n" ] || { echo none; return; }
+  if [ ! -s "$R/$n/gate.rc" ]; then
+    analyze "$R/$n" > "$R/$n/gate.txt" 2> "$R/$n/gate.err"; rc=$?
+    echo "$rc" > "$R/$n/gate.rc"
+    echo "$n gate rc=$rc $(cat "$R/$n/gate.txt")" >> "$R/rtf_runs.txt"
+  fi
+  tr -d '\r\n ' < "$R/$n/gate.rc"
+}
+
+# 묶음 $1의 판을 띄우기 전에, 순서(ORDER)에서 그 앞에 오는 앞 단계 묶음(V5 · V8b) 판이 판 폴더 전체에서
+# 모두 합격인지 본다. 여유 판(ORDER 밖)은 앞 단계 묶음 모두. 0 합격, 1 아님(까닭을 찍음), 2 분석 오류
+gates_ok() {
+  local g=$1 need="" x n rc
+  for x in $ORDER; do [ "$x" = "$g" ] && break; is_gate "$x" && need="$need $x"; done
+  for x in $need; do
+    for n in $(scenes_py "print(' '.join(scenes.runs_of(['$x'])))" | tr -d '\r'); do
+      rc=$(gate_rc_of "$n")
+      case $rc in
+        0) ;;
+        none) echo "$n has no run"; return 1 ;;
+        4) echo "$n did not pass"; return 1 ;;
+        *) echo "$n analyze failed (rc=$rc), see $R/$n/gate.err"; return 2 ;;
+      esac
+    done
+  done
+  return 0
+}
+
+# 판마다 돌리고 analyze.py --check로 버릴지 본다. 0이면 다음 판, 3이면 버리고 다시,
 # 그 밖의 끝 코드(분석 오류)나 설정 오류면 그 자리에서 멈춘다(끝 코드 1).
-# V5 · V8b 판은 남기자마자 판정해, 그 묶음에 불합격 · 판정 못 함 · 판 없음이 있으면 다음 묶음 앞에서 멈춘다(5)
+# 다시 돌기는 판 폴더에 남은 버린 판(<판>.discard_*)까지 합쳐 이름마다 두 번까지다(처음 + 두 번 = 세 번).
+# 묶음이 바뀔 때마다 gates_ok로 앞 단계를 판 폴더 전체에서 보고, 합격이 아니면 그 판을 띄우지 않는다(5).
+# V5 · V8b 판은 남기자마자 판정해 gate.rc를 남긴다. 그래서 같은 묶음의 남은 판은 돌고, 다음 묶음 앞에서 멈춘다
 run_all() {
-  local n g attempt check rc status=0 gate_bad=""
+  local n g attempt used check rc why status=0 checked=""
   for n in "$@"; do
     g=${n%_*}
-    if [ -n "$gate_bad" ] && [ "$g" != "$gate_bad" ]; then
-      echo "stage stop: $gate_bad has a run that did not pass; not starting $n" | tee -a "$R/rtf_runs.txt"
-      return 5
+    if [ "$g" != "$checked" ]; then
+      why=$(gates_ok "$g"); rc=$?
+      case $rc in
+        0) checked=$g ;;
+        1) echo "stage stop: $why; not starting $n" | tee -a "$R/rtf_runs.txt"; return 5 ;;
+        *) echo "stage check failed: $why; stopping" | tee -a "$R/rtf_runs.txt"; return 1 ;;
+      esac
     fi
-    for attempt in 1 2 3; do
+    used=$(ls -d "$R/$n".discard_* 2>/dev/null | wc -l)
+    if [ "$used" -ge 3 ]; then
+      echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; continue
+    fi
+    for attempt in $(seq $((used + 1)) 3); do
       one "$n" || { echo "$n: run setup failed, stopping" | tee -a "$R/rtf_runs.txt"; return 1; }
       if [ -e "$R/$n/PARAMSTOP" ]; then
         echo "$n: nav params wrong or unreadable, stopping; see $R/$n/run_meta.txt" | tee -a "$R/rtf_runs.txt"
@@ -154,21 +211,15 @@ run_all() {
       case $rc in
         0) break ;;
         3) mv "$R/$n" "$R/$n.discard_$(date +%H%M%S)_$attempt"
-           if [ $attempt = 3 ]; then echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; fi ;;
+           if [ "$attempt" = 3 ]; then echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; fi ;;
         *) echo "$n: analyze --check failed (rc=$rc), stopping; see $R/$n/check.err" | tee -a "$R/rtf_runs.txt"
            return 1 ;;
       esac
     done
-    if is_gate "$g"; then
-      if [ ! -d "$R/$n" ]; then
-        gate_bad=$g  # 판 없음 = 판정 못 함
-        continue
-      fi
-      analyze "$R/$n" > "$R/$n/gate.txt" 2> "$R/$n/gate.err"; rc=$?
-      echo "$n gate rc=$rc $(cat "$R/$n/gate.txt")" | tee -a "$R/rtf_runs.txt"
+    if is_gate "$g" && [ -d "$R/$n" ]; then
+      rc=$(gate_rc_of "$n")
       case $rc in
-        0) ;;
-        4) gate_bad=$g ;;
+        0|4) ;;
         *) echo "$n: analyze failed (rc=$rc), stopping; see $R/$n/gate.err" | tee -a "$R/rtf_runs.txt"
            return 1 ;;
       esac
@@ -199,7 +250,8 @@ boards() {
   return $ran
 }
 
-GATES=$(scenes_py "print(' '.join(scenes.GATES))" 2>/dev/null || echo "v5 v8b")
+GATES=$(scenes_py "print(' '.join(scenes.GATES))" 2>/dev/null | tr -d '\r'); GATES=${GATES:-v5 v8b}
+ORDER=$(scenes_py "print(' '.join(scenes.ORDER))" 2>/dev/null | tr -d '\r'); ORDER=${ORDER:-v5 v8b v1 v2 v3 v7}
 PROGRESS_MODE=$(scenes_py "print(scenes.PROGRESS_MODE)" 2>/dev/null || echo match)
 MATCH=$W/$(scenes_py "print(scenes.NAV_OVERRIDES)" 2>/dev/null)
 

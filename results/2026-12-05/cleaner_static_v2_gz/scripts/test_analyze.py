@@ -248,7 +248,8 @@ def _facts(run, truth, events, mover, watch=None, states=None, odom=()):
 
 def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, failed=None,
            left_lost=None, false_alert=False, np_event=False, stuck=False, laps_end=520.0,
-           no_rest=False, far_alerts=False, events_off=False):
+           no_rest=False, far_alerts=False, events_off=False, model_dx=0.0, model=True,
+           place_t=5.0):
     """V1 · V3 꼴: 상자가 그대로라 rest_lines가 남긴 부분이 되고 다시 시도도 막힌다."""
     pytest.importorskip("fleet_core")
     box = scenes.SCENES[scene].xy
@@ -278,8 +279,9 @@ def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, fail
     events = _lap(done, extra, left=100, lost=lost, laps_end=laps_end)
     if events_off:
         events = []
-    return _facts(run, _stop_before(box, gap), events, _mover(box),
-                  watch=[(118.0, True, False, False)])
+    mover = (_mover((box[0] + model_dx, box[1]), place_t) if model
+             else [{"t": place_t, "ev": "place", "ok": True}])
+    return _facts(run, _stop_before(box, gap), events, mover, watch=[(118.0, True, False, False)])
 
 
 def _v1(**kw):
@@ -371,12 +373,16 @@ def test_a_bad_v3_run_fails_the_right_check(kw, failed):
     assert v["verdict"] == "fail" and failed in _failed(v), v
 
 
-def _v2(*, retry_done=True, failed=False, left=0, rest=True, note=True, line6_done=False):
+def _v2(*, retry_done=True, failed=False, left=0, rest=True, note=True, line6_done=False,
+        retry_done_at=330.0):
     pytest.importorskip("fleet_core")
     box = scenes.SCENES["line"].xy
     hit = (box[0] - 0.04, box[1])
-    done = [k for k in range(14) if k != 6 or line6_done] + ([14] if retry_done else [])
+    done = [k for k in range(14) if k != 6 or line6_done]
     extra = [(301.0, "CLEAN_SENT", "pode3", P.sent("line", 14))]
+    if retry_done:
+        # 다시 시도 줄은 다시 시도 사건(300 s)과 보냄(301 s) 뒤에 끝낸다
+        extra.append((retry_done_at, "CLEAN_LINE_DONE", "pode3", P.line_done(14, 14)))
     if rest:
         extra += [(120.0, "CLEAN_OBSTACLE", "pode3", P.skip_rest(6, hit, 52)),
                   (300.0, "CLEAN_OBSTACLE_RETRY", "pode3", P.retry([("line 6", 14)]))]
@@ -406,6 +412,12 @@ def test_a_good_v2_run_passes():
 def test_a_bad_v2_run_fails_the_right_check(kw, failed):
     v = analyze.judge(_v2(**kw))
     assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def test_a_v2_retry_line_done_before_the_retry_event_does_not_count():
+    # 검토 6: 다시 시도 줄의 끝냄은 다시 시도 사건 뒤여야 한다
+    v = analyze.judge(_v2(retry_done_at=250.0))
+    assert v["verdict"] == "fail" and "lines_done_or_retried" in _failed(v), v
 
 
 def test_a_v2_run_without_the_left_note_is_undetermined():
@@ -454,7 +466,8 @@ def test_missing_watch_or_state_samples_are_undetermined(kw, unknown):
     assert v["verdict"] == "undetermined"
 
 
-def _v7(*, resends=1, resend_early=False, failed_cells=38, deferred=True, gap=0.03, back=True):
+def _v7(*, resends=1, resend_early=False, failed_cells=38, deferred=True, gap=0.03, back_at=122.0,
+        failed_at=165.0, extra=()):
     pytest.importorskip("fleet_core")
     box = scenes.SCENES["edge"].xy
     hit = (box[0] - 0.04, box[1])
@@ -464,17 +477,17 @@ def _v7(*, resends=1, resend_early=False, failed_cells=38, deferred=True, gap=0.
           (121.0, "CLEAN_OBSTACLE", "pode3", P.edge_first(1, hit, 40)),
           (130.0, "CLEAN_SENT", "pode3", P.sent("edge", 2)),
           (140.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(2, 2)),
-          (141.0 if not resend_early else 129.0, "CLEAN_SENT", "pode3", P.sent("edge", 3)),
-          (150.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(3, 3))]
+          (141.0, "CLEAN_SENT", "pode3", P.sent("edge", 3)),
+          (150.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(3, 3)), *extra]
     if deferred:
         ev.append((121.1, "CLEAN_LINE_DEFERRED", "pode3", P.edge_deferred(1, P.why(hit))))
-    if back:
-        ev.append((122.0, "CLEAN_EDGE_BACK", "pode3", "edge 1"))
+    if back_at is not None:
+        ev.append((back_at, "CLEAN_EDGE_BACK", "pode3", "backs off the edge to (1.088, 0.138)"))
     for j in range(resends):
-        ev.append(((128.0 if resend_early else 151.0) + 20 * j, "CLEAN_SENT", "pode3",
+        ev.append(((135.0 if resend_early else 151.0) + 20 * j, "CLEAN_SENT", "pode3",
                    P.sent("edge", 1)))
     if failed_cells is not None:
-        ev.append((165.0, "CLEAN_OBSTACLE", "pode3", P.edge_retry_failed(1, hit, failed_cells)))
+        ev.append((failed_at, "CLEAN_OBSTACLE", "pode3", P.edge_retry_failed(1, hit, failed_cells)))
     events = _lap(range(14), ev, left=failed_cells or 0, lost=["edge 1"])
     return _facts("v7_1", _stop_before(box, gap, t_stop=120.0, t_end=126.0), events,
                   _mover(box, 90.0))
@@ -489,26 +502,56 @@ def test_a_good_v7_run_passes():
 
 
 @pytest.mark.parametrize("kw, failed", [
-    ({"resends": 2}, "edge1_resent_once_after_queue"),
-    ({"resends": 0}, "edge1_resent_once_after_queue"),
-    ({"resend_early": True}, "edge1_resent_once_after_queue"),
+    ({"resends": 0, "failed_cells": None}, "edge1_resent_once_after_queue"),
     ({"failed_cells": 0}, "edge1_retry_failed_cells_gt_0"),
     ({"failed_cells": None}, "edge1_retry_failed"),
     ({"deferred": False}, "edge1_deferred"),
     ({"gap": 0.50}, "stopped_before_object"),
-    ({"back": False}, "backed_off_if_on_edge")])
+    ({"back_at": None}, "backed_off_if_on_edge"),
+    # 검토 8: edge 1을 미루기 전의 후진은 세지 않는다
+    ({"back_at": 115.0}, "backed_off_if_on_edge"),
+    # 검토 7: retry failed는 다시 보낸 뒤여야 한다
+    ({"failed_at": 145.0}, "edge1_retry_failed_after_resend")])
 def test_a_bad_v7_run_fails_the_right_check(kw, failed):
     v = analyze.judge(_v7(**kw))
     assert v["verdict"] == "fail" and failed in _failed(v), v
 
 
-def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0):
+def test_v7_two_refills_of_edge1_fail():
+    # 다른 까닭(경로 불가)으로 한 번 더 미뤄져 큐가 빈 뒤 또 보냄: 다시 보냄 2번
+    v = analyze.judge(_v7(failed_at=185.0, extra=[
+        (160.0, "CLEAN_LINE_DEFERRED", "pode3",
+         P.edge_deferred(1, "the joined edge path does not pass the sweep")),
+        (161.0, "CLEAN_SENT", "pode3", P.sent("edge", 1))]))
+    assert v["checks"]["edge1_resent_once_after_queue"] is False, v
+
+
+def test_v7_a_resend_while_other_legs_are_queued_is_undetermined():
+    # 검토 7: 큐에 다른 다리가 남은 채 edge 1을 다시 보냄은 사건으로 설명되지 않는다
+    v = analyze.judge(_v7(resend_early=True))
+    assert v["checks"]["edge1_resent_once_after_queue"] is None, v
+    assert v["verdict"] == "undetermined"
+
+
+def test_v7_a_requeued_leg_sent_again_is_not_a_second_resend():
+    # 비키기(CLEAN_YIELD)로 거둔 다리는 큐 맨 앞에 다시 들어가 같은 다리로 다시 보내진다
+    v = analyze.judge(_v7(failed_at=175.0, extra=[
+        (155.0, "CLEAN_YIELD", "pode3", "backs off the edge to (1.088, 0.138) for pode1: x"),
+        (156.0, "CLEAN_SENT", "pode3", "yield to tuck, holds []"),
+        (160.0, "CLEAN_SENT", "pode3", P.sent("edge", 1))]))
+    assert v["verdict"] == "pass", v
+
+
+def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0, dip=False):
     pytest.importorskip("fleet_core")
     cyl = scenes.SCENES["r2"].xy
     stand = (1.38, 0.083)
     truth = {"pode3": _truth_line(200, 210, 1.20, stand[0], stand[1])
              + _truth_line(210.1, 240, stand[0], stand[0], stand[1])}
     odom = [(200 + 0.1 * i, 0.12) for i in range(400)]
+    if dip:
+        # 끼임 창(210.1~211.1 s) 안 표본 하나만 문턱 밑: 평균은 문턱 위
+        odom = [(t, 0.0 if abs(t - 210.5) < 1e-6 else v) for t, v in odom]
     watch = [(200.0, False, False, False)]
     ev = [(150.0, "CLEAN_SENT", "pode3", P.sent("edge", 1))]
     if no_progress_at is not None:
@@ -600,9 +643,16 @@ def _posix(p):
     return Path(p).as_posix()
 
 
-def _boards(tmp_path, runs, check_rc="", gate_rc="", judge_rc=0, paramstop=""):
+def _boards(tmp_path, runs, check_rc="", gate_rc="", judge_rc=0, paramstop="", pre=None, discards=()):
     """run_boards.sh의 판 돌리기 · 판정만 대역 one · analyze로 돌린다(Gazebo 없이).
-    check_rc · gate_rc: '판=끝 코드' 목록(--check, 판 하나 판정)."""
+    check_rc · gate_rc: '판=끝 코드' 목록(--check, 판 하나 판정).
+    pre: 앞서 돈 판 폴더 {이름: gate.rc 값(None이면 파일 없음)}, discards: 앞서 버린 판 폴더 이름."""
+    for name, grc in (pre or {}).items():
+        (tmp_path / name).mkdir()
+        if grc is not None:
+            (tmp_path / name / "gate.rc").write_text(f"{grc}\n")
+    for name in discards:
+        (tmp_path / name).mkdir()
     script = f"""
 PY="{_posix(sys.executable)}"; RUN_BOARDS_LIB=1; source "{_posix(HERE / 'run_boards.sh')}"
 R="{_posix(tmp_path)}"
@@ -625,6 +675,7 @@ echo "rc=$?"
 
 
 ALL = scenes.runs_of(scenes.ORDER)
+GATES_PASSED = {n: 0 for n in scenes.runs_of(scenes.GATES)}  # 앞서 돈 V5 · V8b 판이 모두 합격
 
 
 def test_boards_run_every_board_in_order_and_judge_at_the_end(tmp_path):
@@ -655,13 +706,15 @@ def test_boards_go_on_after_a_failed_box_run(tmp_path):
 
 
 def test_boards_rerun_a_discarded_run(tmp_path):
-    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1", "v1_2"], check_rc="v1_1=3")
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1", "v1_2"], check_rc="v1_1=3",
+                                          pre=GATES_PASSED)
     assert ran == ["v1_1", "v1_1", "v1_1", "v1_2"], run.stdout + run.stderr
     assert rc == 3
 
 
 def test_boards_stop_on_an_analysis_error_and_still_judge_what_ran(tmp_path):
-    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1", "v1_2", "v1_3"], check_rc="v1_2=1")
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1", "v1_2", "v1_3"], check_rc="v1_2=1",
+                                          pre=GATES_PASSED)
     assert ran == ["v1_1", "v1_2"] and rc == 1, run.stdout + run.stderr
     assert "analyze --check failed" in run.stdout
     assert judged is not None and f"{_posix(tmp_path)}/v1_1" in judged
@@ -700,3 +753,83 @@ def test_the_script_refuses_to_start_without_the_stall_file_or_with_a_bad_name(t
     run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_4'],
                          capture_output=True, text=True, timeout=60)
     assert run.returncode == 2 and "bad run name" in run.stdout
+
+
+# ---- 1회차 검토 고침(3 · 4 · 5) ----
+def test_v8b_wedge_needs_every_odom_sample_above_the_threshold():
+    # 검토 3: 기준은 그 1 s 내내 odom 0.03 m/s 이상이다(평균이 아니다)
+    f = _v8b(no_progress_at=214.0, dip=True)
+    assert f["stuck_onset"] is None
+    assert any("wedge" in w for w in analyze.discard(f))
+
+
+def test_object_gap_uses_the_recorded_model_pose():
+    # 검토 4: 상자 몸 틈은 Gazebo가 알린 모델 자세로 잰다(놓을 점이 아니라)
+    f = _v1(model_dx=0.008)
+    assert f["object_min_gap"] == pytest.approx(0.038, abs=2e-3)
+
+
+def test_without_a_model_pose_contact_and_gap_are_undetermined():
+    f = _v1(model=False)
+    assert f["object_min_gap"] is None and f["contact"]["pode3"] is None
+    v = analyze.judge(f)
+    assert v["checks"]["contact_0"] is None and v["checks"]["object_gap_ge_10mm"] is None
+
+
+def test_the_pose_error_is_compared_before_rounding():
+    f = _v8b(no_progress_at=214.0, cyl_err=0.0100004)
+    assert any("pose" in w for w in analyze.discard(f))
+
+
+def test_no_truth_while_the_object_stands_is_undetermined_not_a_failure():
+    # 검토 5: 물체가 놓인 동안 참 자세가 없으면 최소 틈을 모른다
+    f = _v1(place_t=200.0)
+    assert f["object_min_gap"] is None
+    assert analyze.judge(f)["checks"]["object_gap_ge_10mm"] is None
+
+
+# ---- 1회차 검토 고침(1 · 2): 앞 단계와 다시 돌기 횟수는 판 폴더 전체에서 본다 ----
+def test_a_box_run_alone_does_not_start_before_v5_and_v8b_have_passed(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"])
+    assert ran == [] and rc == 5 and "stage stop" in run.stdout, run.stdout + run.stderr
+
+
+def test_a_box_run_alone_starts_when_v5_and_v8b_passed_earlier(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"], pre=GATES_PASSED)
+    assert ran == ["v1_2"] and rc == 0, run.stdout + run.stderr
+
+
+def test_v8b_alone_needs_v5_to_have_passed(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v8b_1"])
+    assert ran == [] and rc == 5, run.stdout + run.stderr
+    other = tmp_path / "with_v5"
+    other.mkdir()
+    run, rc, ran, gated, judged = _boards(other, ["v8b_1"], pre={n: 0 for n in scenes.runs_of(["v5"])})
+    assert ran == ["v8b_1"] and rc == 0, run.stdout + run.stderr
+
+
+def test_spare_runs_judge_an_earlier_gate_run_without_a_record_and_stop_on_it(tmp_path):
+    pre = dict(GATES_PASSED, v5_2=None)  # 판정 기록이 없는 앞선 판: 그 자리에서 판정한다
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v6_1"], gate_rc="v5_2=4", pre=pre)
+    assert gated == ["v5_2"] and ran == [] and rc == 5, run.stdout + run.stderr
+    assert (tmp_path / "v5_2" / "gate.rc").read_text().strip() == "4"
+
+
+def test_rerun_count_includes_runs_discarded_by_earlier_calls(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1"], check_rc="v1_1=3", pre=GATES_PASSED,
+                                          discards=["v1_1.discard_010101_1", "v1_1.discard_010202_2"])
+    assert ran == ["v1_1"] and rc == 3 and "no run (three discards)" in run.stdout, run.stdout
+
+
+def test_a_run_ending_before_the_stall_settings_were_read_is_stopped(tmp_path):
+    # 검토 2: launch나 mover가 값 확인 전에 끝나도 PARAMSTOP
+    script = f"""
+PY="{_posix(sys.executable)}"; RUN_BOARDS_LIB=1; source "{_posix(HERE / 'run_boards.sh')}"
+R="{_posix(tmp_path)}"
+start_run() {{ sleep 1 & lpid=$!; bpid=""; mpid=$lpid; }}
+check_nav() {{ return 2; }}
+one v5_1; echo "one=$?"
+"""
+    run = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=120)
+    assert "one=0" in run.stdout, run.stdout + run.stderr
+    assert (tmp_path / "v5_1" / "PARAMSTOP").exists(), run.stdout + run.stderr
