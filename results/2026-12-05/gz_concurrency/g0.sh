@@ -24,4 +24,4 @@ sleep 2
 cell C1_pairB 82 & pb=$!
 wait $pa $pb
 echo "end $(date +%T)"
-python3 /mnt/c/Users/pjw/AppData/Local/Temp/claude/95f025f67f393570/ed85ca25-6e98-4e0c-9dea-520ff81b1351/scratchpad/w5/g0_analyze.py $ROOT
+python3 "$(dirname "$0")/g0_analyze.py" $ROOT  # 처음 판은 임시 폴더의 옛 분석기로 돌렸다(README 3절)
