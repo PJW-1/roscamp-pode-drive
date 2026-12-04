@@ -258,6 +258,14 @@ def test_a_smac_lattice_typo_starts_nothing(one):
         run(one, nav_smac_lattice="yes")
 
 
+@pytest.mark.parametrize("text, padding", [(None, ""), ("", ""), ("0.02", "0.02")])
+def test_the_smac_padding_reaches_nav2_and_is_empty_by_default(one, text, padding):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    more = {} if text is None else {"nav_smac_padding": text}
+    nav = nav_arguments(run(one, nav_smac_lattice="true", **more))
+    assert nav["smac_footprint_padding"] == padding
+
+
 def test_one_pode_passes_plan_keep_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     nav = nav_arguments(run(one))

@@ -857,3 +857,28 @@ def test_a_smac_lattice_switch_that_is_not_true_or_false_stops_the_launch():
     with pytest.raises((ValueError, SubstitutionFailure),
                        match="smac_lattice must be true or false"):
         _expand("false", smac_lattice="yes")
+
+
+# ---- Smac 발자국 여유(smac_footprint_padding): 비면 그대로, 주면 global costmap padding만 ----
+def _paddings(found):
+    glob = _node_params(found, "planner_server", "global_costmap")["global_costmap"]
+    local = _node_params(found, "controller_server", "local_costmap")["local_costmap"]
+    return glob["ros__parameters"]["footprint_padding"], local["ros__parameters"]["footprint_padding"]
+
+
+@pytest.mark.parametrize("text, padding", [(None, 0.0), ("", 0.0), ("0.02", 0.02)])
+def test_the_smac_padding_switch_reaches_only_the_global_costmap(text, padding):
+    more = {} if text is None else {"smac_footprint_padding": text}
+    _, found = _expand("false", smac_lattice="true", **more)
+    assert _paddings(found) == (padding, 0.0)
+
+
+def test_the_smac_padding_without_smac_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="needs smac_lattice"):
+        _expand("false", smac_footprint_padding="0.02")
+
+
+def test_without_smac_an_empty_padding_keeps_navfn_padding():
+    _, found = _expand("false", smac_footprint_padding="")
+    assert _paddings(found) == (0.01, 0.0)

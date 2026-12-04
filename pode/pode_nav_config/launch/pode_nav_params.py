@@ -144,9 +144,30 @@ SMAC_LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
 LATTICE_FILE_KEY = "lattice_file"  # overlay 안 이름. Smac이 읽는 lattice_filepath는 절대 경로로 채운다
 
 
-def with_smac_lattice(data: dict, overlay: dict, folder) -> dict:
+SMAC_PADDING_MAX_M = 0.05  # 발자국 여유 상한(m)
+
+
+def smac_padding_of(text: str, smac: bool) -> float | None:
+    """smac_footprint_padding 인자 -> m. 비면 None(overlay 값 그대로).
+    Smac을 쓸 때만 받는다: NavFn 줄의 global padding은 이 인자로 바꾸지 않는다."""
+    text = text.strip()
+    if not text:
+        return None
+    if not smac:
+        raise ValueError("smac_footprint_padding needs smac_lattice:=true")
+    try:
+        value = float(text)
+    except ValueError:
+        raise ValueError(f"smac_footprint_padding must be a number in m, got {text!r}") from None
+    if not 0.0 <= value <= SMAC_PADDING_MAX_M:
+        raise ValueError(f"smac_footprint_padding must be 0 ~ {SMAC_PADDING_MAX_M} m, got {text!r}")
+    return value
+
+
+def with_smac_lattice(data: dict, overlay: dict, folder, padding: float | None = None) -> dict:
     """overlay(params/smac_lattice/smac_lattice.yaml)로 planner GridBased를 통째로 Smac Lattice로 바꾸고
-    global costmap 발자국을 덮는다. 동작 조각 파일은 folder 안에서 찾아 절대 경로로 넣는다."""
+    global costmap 발자국을 덮는다. 동작 조각 파일은 folder 안에서 찾아 절대 경로로 넣는다.
+    padding을 주면 global costmap footprint_padding만 그 값으로 바꾼다(local costmap은 그대로)."""
     block = copy.deepcopy(overlay["planner_server"]["ros__parameters"][PLANNER])
     if block.get("plugin") != SMAC_LATTICE_PLUGIN:
         raise ValueError(f"{PLANNER} in the smac overlay must be {SMAC_LATTICE_PLUGIN}")
@@ -159,4 +180,6 @@ def with_smac_lattice(data: dict, overlay: dict, folder) -> dict:
         raise ValueError(f"planner_plugins must hold {PLANNER}")
     planner[PLANNER] = block
     merge(data["global_costmap"], copy.deepcopy(overlay["global_costmap"]))
+    if padding is not None:
+        data["global_costmap"]["global_costmap"]["ros__parameters"]["footprint_padding"] = padding
     return data

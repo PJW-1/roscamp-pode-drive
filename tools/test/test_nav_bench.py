@@ -142,6 +142,17 @@ def test_the_metrics_count_only_the_leg_between_goal_sent_and_result():
     assert row["path_m"] == pytest.approx(0.645) and row["ok"]
 
 
+def test_the_end_yaw_error_is_the_wrapped_truth_yaw_minus_the_goal_yaw():
+    cfg = dict(mv.load(CONFIG), goal={"x": 1.645, "y": 0.55, "yaw_deg": 170.0})
+    rec = {"scenario": "a_hall", "controller": "FollowPathGoal", "repeat": 0, "status": "SUCCEEDED",
+           "t_start": 10.0, "t_end": 20.0, "movers_names": [], "movers": [],
+           "truth": [[10.0, 1.0, 0.55, 0.0], [20.0, 1.645, 0.56, math.radians(-175.0)]],
+           "cmd": [], "scan_min": []}
+    row = mt.leg_metrics(rec, cfg, mt.footprint(), mt.arena_rects())
+    assert row["end_yaw_err_deg"] == pytest.approx(15.0)
+    assert row["end_err_m"] == pytest.approx(0.01)
+
+
 # ---- 3단계: 공정성, 통로 띠, 시간 나누기 ----
 def test_the_corridor_scenario_leaves_a_gap_wide_enough_to_stay_in_the_corridor():
     cfg = mv.load(CONFIG)

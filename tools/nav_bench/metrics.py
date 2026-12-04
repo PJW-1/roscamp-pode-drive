@@ -229,6 +229,7 @@ def leg_metrics(rec, cfg, body, statics, missed=None):
     scans = [s[1] for s in within(rec["scan_min"], t0, t1) if s[1] is not None]
     goal = cfg["goal"]
     end_err = math.dist(truth[-1][1:3], (goal["x"], goal["y"])) if truth else None
+    end_yaw = start_error(truth[-1][1:4], goal)[1] if truth else None
     ok = rec["status"] == "SUCCEEDED" and end_err is not None and end_err <= cfg["arrive_m"]
     plan_pts = [pt for _, pts in within(rec.get("plans", []), t0, t1) for pt in pts]
     plan_ok = in_band(plan_pts, cfg["corridor_band"])
@@ -244,7 +245,7 @@ def leg_metrics(rec, cfg, body, statics, missed=None):
         "start_err_m": err[0], "start_err_deg": err[1], "replaced": rec.get("replaced", False),
         "start_ok": rec.get("start_ok"),
         **time_split(cmd, t0, t1, cfg["turn_wz"]),
-        "status": rec["status"], "ok": ok, "end_err_m": end_err,
+        "status": rec["status"], "ok": ok, "end_err_m": end_err, "end_yaw_err_deg": end_yaw,
         "retried": rec.get("retried", False), "pose_errors": rec.get("pose_errors", 0),
         "time_s": rec["t_end"] - rec["t_start"],
         "path_m": path_length(truth),

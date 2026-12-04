@@ -38,6 +38,7 @@ from pode_nav_params import (  # noqa: E402
     with_avoidance,
     with_follow_wall,
     with_mppi_timed,
+    smac_padding_of,
     with_peers,
     with_smac_lattice,
 )
@@ -113,7 +114,7 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
-                 smac):
+                 smac, smac_padding):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -124,6 +125,7 @@ class WithOverlays(Substitution):
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
         self._smac = normalize_to_list_of_substitutions(smac)
+        self._smac_padding = normalize_to_list_of_substitutions(smac_padding)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -141,8 +143,11 @@ class WithOverlays(Substitution):
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
-        if perform_substitutions(context, self._smac) == "true":
-            with_smac_lattice(data, _read(SMAC_LATTICE / "smac_lattice.yaml"), SMAC_LATTICE)
+        smac = perform_substitutions(context, self._smac) == "true"
+        padding = smac_padding_of(perform_substitutions(context, self._smac_padding), smac)
+        if smac:
+            with_smac_lattice(data, _read(SMAC_LATTICE / "smac_lattice.yaml"), SMAC_LATTICE,
+                              padding)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -166,7 +171,8 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on, smac_on),
+                                                           wall_on, mppi_on, smac_on,
+                                                           arg("smac_footprint_padding")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -334,6 +340,10 @@ def generate_launch_description():
                                           " Lattice(params/smac_lattice, 차동 구동 동작 조각)로"
                                           " 바꾸고 global costmap 발자국을 몸 다각형으로 덮는다."
                                           " nav2_smac_planner가 깔려 있어야"),
+        DeclareLaunchArgument("smac_footprint_padding", default_value="",
+                              description="smac_lattice:=true일 때만(비교용): global costmap"
+                                          " footprint_padding(m, 0~0.05). 비면 smac_lattice.yaml"
+                                          " 값(0.0). local costmap · RPP 충돌 검사는 그대로"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

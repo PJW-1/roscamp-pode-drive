@@ -282,7 +282,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
-          fsm_extra: dict | None = None, smac_lattice: bool = False) -> list:
+          fsm_extra: dict | None = None, smac_lattice: bool = False,
+          smac_padding: str = "") -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -293,6 +294,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     smac_lattice: 참이면 Nav2 planner GridBased를 Smac Lattice 후보로(nav2.launch.py smac_lattice).
+    smac_padding: Smac일 때 global costmap footprint_padding(m 글, nav2.launch.py smac_footprint_padding). 비면 후보 값.
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -315,6 +317,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "bt_xml": bt_xml,
                 "follow_wall": "true" if follow_wall else "false",
                 "smac_lattice": "true" if smac_lattice else "false",
+                "smac_footprint_padding": smac_padding,
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "params_file": str(sim_nav_params(

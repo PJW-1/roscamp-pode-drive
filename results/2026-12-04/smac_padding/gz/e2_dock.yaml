@@ -1,0 +1,28 @@
+# Smac padding 도킹 회귀(docs/smac_padding_criteria_2026-12-04.md 4절): O_OUT -> E-2, 장애물 없음.
+# 도킹은 칸 입구 E-2(북쪽 보기)에 서는 것까지다(칸으로 드는 후진은 Nav2 계획이 아니라 고정 경로라 nav_bench 밖).
+# 공통 값은 smac_lattice/gz/e3.yaml과 같다. controller는 FollowPathGoal(RPP) 하나.
+world: arena
+robot: pode1
+controllers: [FollowPathGoal]
+repeats: 5  # run_pad_cells.sh가 칸마다 5판씩 두 번(ABBA) 부른다
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.18, y: 0.62, yaw_deg: -90}  # O_OUT(출고에서 나와 남쪽으로 꺾은 방향)
+goal: {x: 0.38, y: 0.24, yaw_deg: 90}  # E-2(fleet_map_v7)
+park: {x: 5.0, y: 5.0}
+
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.0, 0.98]  # 통로 판정 없음
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers: {}
+
+scenarios:
+  e2_dock: []

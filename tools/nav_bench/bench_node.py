@@ -277,14 +277,22 @@ class Bench(Node):
                 self.poses[m.name] = mv.pose_at(m, 0.0)
         self.push_poses()
 
-    def back(self):
+    def back(self, repeat=None):
         self.select(self.cfg["controllers"][0])
-        for _ in range(3):
+        for k in range(3):
             status, t0, t1 = self.go(self.cfg["start"], self.cfg["leg_timeout_s"])
+            self._note_back(repeat, k + 1, status, t1 - t0)
             if status == "SUCCEEDED":
                 return True
             self.get_logger().warn(f"back to the start: {status} after {t1 - t0:.1f} s")
         return self.teleport_to_start()
+
+    def _note_back(self, repeat, attempt, status, seconds):
+        # 되돌아가기 시도마다 한 줄(판정이 실패를 센다)
+        line = {"scenario": self.scenario, "repeat": repeat, "attempt": attempt,
+                "status": status, "time_s": seconds}
+        with open(self.out / "backs.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(line) + "\n")
 
     def teleport_to_start(self):
         st = self.cfg["start"]
@@ -337,7 +345,7 @@ def main(argv=None):
             order = mt.run_order(r, cfg["controllers"])
             for ctl in order:
                 node.leg(ctl, r)
-                if not node.back():
+                if not node.back(r):
                     node.get_logger().error("could not return or reset to the start, stop")
                     raise SystemExit(2)
             done += 1

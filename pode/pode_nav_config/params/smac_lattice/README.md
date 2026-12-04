@@ -6,6 +6,7 @@
 
 - 실물 · PC: `nav2.launch.py smac_lattice:=true`. `pode_nav_params.with_smac_lattice`가 `smac_lattice.yaml`로 planner `GridBased` 블록을 통째로 바꾸고, global costmap 발자국을 local costmap과 같은 몸 다각형(padding 0)으로 덮는다. planner 이름은 `GridBased` 그대로라 행동 트리 · 길 유지 노드는 바꿀 것이 없다.
 - 시뮬: `one_pode.launch.py nav_smac_lattice:=true`, `gz.launch.py nav_smac_lattice:=true`(로봇마다).
+- 발자국 여유(비교용, 기본 비어 있음): `nav2.launch.py smac_lattice:=true smac_footprint_padding:=0.02`(시뮬 `one_pode.launch.py nav_smac_padding:=0.02`)이면 global costmap `footprint_padding`만 바뀐다. local costmap · RPP는 그대로다. 기준 `docs/smac_padding_criteria_2026-12-04.md`. `gz.launch.py`에는 아직 없다.
 - 로봇에 `ros-jazzy-nav2-smac-planner`가 깔려 있어야 한다. 이 PC(WSL)에는 1.3.13이 깔려 있다.
 
 ## 파일

@@ -45,6 +45,8 @@ ARGS = {
                           " 더하지 않는다(10 Hz MPPI 단계 묶음)"),
     "nav_smac_lattice": ("false", "true면 Nav2 planner GridBased를 Smac State Lattice"
                                   " 후보로 바꾼다(비교용). 기본 false는 NavFn(main과 같음)"),
+    "nav_smac_padding": ("", "nav_smac_lattice:=true일 때만: global costmap footprint_padding(m)."
+                             " 비면 Smac 후보 값(0.0)"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
@@ -136,6 +138,7 @@ def _start(context):
                                    plan_keep=keep in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    smac_lattice=smac in ("true", "1"),
+                                   smac_padding=value("nav_smac_padding").strip(),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

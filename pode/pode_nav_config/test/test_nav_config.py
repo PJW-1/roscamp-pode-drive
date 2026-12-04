@@ -959,3 +959,37 @@ def test_with_smac_lattice_replaces_only_the_planner_block_and_the_global_footpr
 def test_with_smac_lattice_refuses_a_missing_primitives_file(tmp_path):
     with pytest.raises(ValueError, match="no lattice primitives file"):
         owners.with_smac_lattice(copy.deepcopy(PARAMS), SMAC, tmp_path)
+
+
+# ---- Smac 발자국 여유(smac_footprint_padding, 기본 꺼짐) ----
+def test_smac_padding_left_empty_keeps_the_overlay_padding():
+    data = copy.deepcopy(PARAMS)
+    owners.with_smac_lattice(data, SMAC, SMAC_DIR, owners.smac_padding_of("", True))
+    costmap = data["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert costmap["footprint_padding"] == 0.0
+
+
+def test_smac_padding_sets_only_the_global_costmap_padding():
+    data = copy.deepcopy(PARAMS)
+    owners.with_smac_lattice(data, SMAC, SMAC_DIR, owners.smac_padding_of("0.02", True))
+    costmap = data["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert costmap["footprint_padding"] == 0.02
+    assert costmap["footprint"] == params("local_costmap", "local_costmap")["footprint"]
+    # local costmap(RPP 충돌 검사)은 그대로다
+    assert data["controller_server"] == PARAMS["controller_server"]
+    assert data["local_costmap"] == PARAMS["local_costmap"]
+    # 원본 overlay는 바꾸지 않는다
+    assert SMAC["global_costmap"]["global_costmap"]["ros__parameters"]["footprint_padding"] == 0.0
+
+
+def test_smac_padding_without_smac_is_refused():
+    # NavFn 줄(N)의 padding 0.01은 이 인자로 바꾸지 않는다
+    with pytest.raises(ValueError, match="needs smac_lattice"):
+        owners.smac_padding_of("0.02", False)
+    assert owners.smac_padding_of("", False) is None
+
+
+@pytest.mark.parametrize("text", ["abc", "-0.01", "0.06", "nan"])
+def test_a_smac_padding_outside_0_to_5_cm_is_refused(text):
+    with pytest.raises(ValueError, match="smac_footprint_padding"):
+        owners.smac_padding_of(text, True)
