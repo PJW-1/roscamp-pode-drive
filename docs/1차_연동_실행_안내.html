@@ -459,7 +459,7 @@ tmuxp load -d tools/run/tmuxp_1cha_local.yaml     # -d: 띄우기만 하고 붙�
 <div class="cmd"><pre><code>tmux attach -t iponic-local                       # 붙기. 창 옮기기 Ctrl+b 숫자 · 떼기 Ctrl+b d</code></pre></div>
 <div class="cmd"><pre><code>tools/run/stop_1cha.sh iponic-local               # 끄기 (실물 망은 iponic-real)</code></pre></div>
 <ul>
-  <li><strong>DB:</strong> <code>bridge</code> 창이 <code>docker compose … up -d</code>로 컨테이너를 띄웁니다(이미 떠 있으면 그대로). 시험 DB 만들기(<code>setup_db</code>)는 데이터를 <strong>지우므로</strong> 자동으로 하지 않습니다. 필요하면 띄우기 전에 5절 터미널 1의 줄로 먼저 합니다.</li>
+  <li><strong>DB:</strong> <code>bridge</code> 창이 <code>docker compose … up -d</code>로 컨테이너를 띄웁니다(이미 떠 있으면 그대로). 시험 DB 만들기(<code>setup_db</code>)는 데이터를 <strong>지우므로</strong> 자동으로 하지 않습니다. 필요하면 띄우기 전에 5절 터미널 1의 줄로 먼저 합니다. 브리지를 띄우기 전에 <code>check_db</code>가 시험 DB에 붙어 보고, DB가 없으면 <code>setup_db</code>를 하라는 안내만 남기고 브리지를 띄우지 않습니다. 컨테이너 데이터는 tmpfs라 PC나 컨테이너를 다시 켜면 비므로 <code>setup_db</code>를 다시 한 뒤 그 창에서 위 화살표로 브리지 줄을 다시 실행합니다.</li>
   <li><strong>확인:</strong> <code>check</code> 창에서 <code>ros2 topic echo --once --no-daemon /central/state</code>. 주문은 <code>order</code> 창에서 <code>python -m service_bridge.tools.order …</code> 또는 고객 화면으로 넣습니다.</li>
   <li><strong>화면:</strong> 원격 PC와 같은 망이면 내 브라우저에서 <code>http://&lt;원격 PC 주소&gt;:8000/admin/</code> · <code>/customer/?account=&lt;id&gt;</code>. 같은 망이 아니면 내 PC에서 SSH 터널을 엽니다.</li>
 </ul>
