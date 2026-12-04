@@ -10,9 +10,12 @@ from pathlib import Path
 
 import pytest
 from pode_fsm.costmap import (
+    PATH_STEP_M,
     PODE_FOOTPRINT,
+    TURN_STEP_RAD,
     Grid,
     blocked_on,
+    convex_hull,
     footprint_hits,
     footprint_poses,
     obstacle_on,
@@ -133,18 +136,31 @@ def test_the_footprint_poses_add_the_current_pose_and_the_turns_in_place():
     path = [(0.0, 0.0), (0.1, 0.0)]
     poses = footprint_poses(path, pose=(0.0, 0.0, math.pi / 2), end_yaw=-math.pi / 2)
     assert poses[0] == (0.0, 0.0, math.pi / 2)
-    yaws = [p[2] for p in poses]
-    # 지금 방향 90도 → 경로 방향 0도: 0.1 rad 이하 간격으로 돈다
+    # 지금 방향 90도 → 경로 방향 0도: TURN_STEP_RAD 이하 간격으로 돈다
     start = [y for (x, _, y) in poses if x == 0.0]
-    assert all(abs(a - b) <= 0.1 + 1e-9 for a, b in pairwise(start))
+    assert all(abs(a - b) <= TURN_STEP_RAD + 1e-9 for a, b in pairwise(start))
     assert start[-1] == pytest.approx(0.0)
     # 끝에서 0도 → 목표 방향 −90도
     end = [y for (x, _, y) in poses if x == pytest.approx(0.1)]
     assert end[0] == pytest.approx(0.0) and end[-1] == pytest.approx(-math.pi / 2)
-    assert all(abs(a - b) <= 0.1 + 1e-9 for a, b in pairwise(end))
-    assert len(yaws) == len(poses)
+    assert all(abs(a - b) <= TURN_STEP_RAD + 1e-9 for a, b in pairwise(end))
     # 자세 없이 부르면 경로 자세만
     assert footprint_poses(path) == poses_along(path)
+
+
+def test_path_poses_are_thinned_to_the_step_but_keep_both_ends():
+    path = line(0.0)  # 0.02 m 간격 26점
+    kept = footprint_poses(path)
+    assert kept[0] == poses_along(path)[0] and kept[-1] == poses_along(path)[-1]
+    assert all(math.dist(a[:2], b[:2]) <= PATH_STEP_M + 1e-9 for a, b in pairwise(kept))
+    assert len(kept) < len(path)
+
+
+def test_a_cell_beside_the_body_between_two_kept_poses_is_still_seen():
+    # 남긴 자세 사이(경로 x 0.12와 0.16 사이)의 옆 칸: 옆 끝 몸 길이 0.058 m > 간격 0.04 m
+    g = grid({(5, 7): 100})  # 칸 x 0.125~0.15, y 0.175~0.20
+    path = [(0.10 + k * 0.02, 0.175 - 0.05) for k in range(26)]
+    assert footprint_hits(g, footprint_poses(path))
 
 
 def test_the_rear_corner_swept_by_a_turn_in_place_is_seen():
@@ -259,6 +275,45 @@ def test_the_fsm_gives_its_pose_and_the_end_heading_only_near_the_end():
     assert fsm.footprint_view() == (here, pytest.approx(0.3))  # 0.4 m 남음 ≤ 0.5 m
     fsm.move("g2", 0.1, "P-5", (0.35, 2.55, 0.3), [(0.35, 1.55), (0.35, 2.55)], here)
     assert fsm.footprint_view() == (here, None)  # 1.0 m 남음
+
+
+def _inside_hull(px, py, pose, hull):
+    x, y, yaw = pose
+    u = math.cos(yaw) * (px - x) + math.sin(yaw) * (py - y)
+    v = -math.sin(yaw) * (px - x) + math.cos(yaw) * (py - y)
+    return all((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) >= 0.0
+               for a, b in zip(hull, [*hull[1:], hull[0]], strict=True))
+
+
+def test_the_separating_axis_check_never_misses_a_sampled_overlap():
+    # 칸 사각형 안 21 x 21 점 가운데 하나라도 껍질 안이면 겹침. 그때 판정은 반드시 참이어야 한다
+    rnd = random.Random(11)
+    hull = convex_hull(PODE_FOOTPRINT)
+    g = grid({(20, 20): 100})
+    x0, y0 = 20 * RES, 20 * RES
+    samples = [(x0 + a * RES / 20, y0 + b * RES / 20) for a in range(21) for b in range(21)]
+    hits = 0
+    for _ in range(3000):
+        pose = (x0 + rnd.uniform(-0.12, 0.14), y0 + rnd.uniform(-0.12, 0.14),
+                rnd.uniform(-math.pi, math.pi))
+        sampled = any(_inside_hull(px, py, pose, hull) for px, py in samples)
+        if sampled:
+            hits += 1
+            assert footprint_hits(g, [pose]), pose
+    assert hits > 300
+
+
+def test_the_hull_covers_the_footprint_and_adds_at_most_2_mm():
+    hull = convex_hull(PODE_FOOTPRINT)
+    assert set(hull) <= set(PODE_FOOTPRINT)
+    assert len(hull) == len(PODE_FOOTPRINT) - 4  # 오목한 꼭짓점 넷이 빠진다
+    # 빠진 꼭짓점은 껍질 변에서 2 mm 안이다
+    for p in set(PODE_FOOTPRINT) - set(hull):
+        gaps = []
+        for a, b in zip(hull, [*hull[1:], hull[0]], strict=True):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            gaps.append(abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / math.hypot(dx, dy))
+        assert min(gaps) < 0.002
 
 
 def test_the_footprint_matches_the_local_costmap_in_pode_nav_config():

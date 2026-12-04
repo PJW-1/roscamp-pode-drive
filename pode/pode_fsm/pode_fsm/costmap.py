@@ -56,7 +56,12 @@ PODE_FOOTPRINT = ((0.040, 0.021), (0.036, 0.031), (0.029, 0.056), (-0.029, 0.056
                   (-0.049, 0.049), (-0.071, 0.042), (-0.076, 0.037), (-0.076, -0.037),
                   (-0.071, -0.042), (-0.049, -0.049), (-0.029, -0.056), (0.029, -0.056),
                   (0.036, -0.031), (0.040, -0.021))
-TURN_STEP_RAD = 0.1  # 제자리 회전을 이 간격의 자세로 나눈다(뒤 모서리 0.0845 m에서 약 8 mm)
+# 제자리 회전 자세 간격. 뒤 모서리(0.0845 m)가 한 간격에 17 mm 움직이고 두 자세 사이 빈 틈의 깊이는
+# 1 mm 안이라 2.5 cm 칸 사각형이 그 틈에만 들어갈 수 없다
+TURN_STEP_RAD = 0.2
+# 경로 자세 간격. 몸의 앞뒤 길이가 옆 끝(반폭 0.056 m)에서도 0.058 m라
+# 0.04 m 간격이면 자세 사이가 이어진다
+PATH_STEP_M = 0.04
 MAX_AGE_S = 2.0  # 이보다 오래된 격자로는 발자국 판정을 하지 않는다(obstacle_report와 같은 값)
 
 
@@ -85,6 +90,19 @@ def _turn(a: float, b: float, step: float) -> list[float]:
     return [a + d * k / n for k in range(1, n + 1)]
 
 
+def _thinned(poses: list, step_m: float) -> list:
+    # 앞 자세에서 step_m 넘게 떨어질 자세 바로 앞 자세만 남긴다(간격 ≤ step_m).
+    # 처음과 끝은 늘 남긴다
+    if len(poses) <= 2:
+        return list(poses)
+    out = [poses[0]]
+    for k in range(1, len(poses) - 1):
+        if math.dist(out[-1][:2], poses[k + 1][:2]) > step_m:
+            out.append(poses[k])
+    out.append(poses[-1])
+    return out
+
+
 def footprint_poses(points: Sequence[Sequence[float]], pose: Sequence[float] | None = None,
                     end_yaw: float | None = None,
                     step: float = TURN_STEP_RAD) -> list[tuple[float, float, float]]:
@@ -99,96 +117,85 @@ def footprint_poses(points: Sequence[Sequence[float]], pose: Sequence[float] | N
         out = [(x0, y0, yaw0)]
         if path:
             out += [(x0, y0, a) for a in _turn(yaw0, path[0][2], step)]
-    out += path
+    out += _thinned(path, PATH_STEP_M)
     if end_yaw is not None and path:
         x, y, a = path[-1]
         out += [(x, y, b) for b in _turn(a, float(end_yaw), step)]
     return out
 
 
-def _inside(u: float, v: float, poly: Sequence[Sequence[float]]) -> bool:
-    hit = False
-    for (ax, ay), (bx, by) in zip(poly, [*poly[1:], poly[0]], strict=True):
-        if (ay > v) != (by > v) and u < ax + (v - ay) * (bx - ax) / (by - ay):
-            hit = not hit
-    return hit
+def convex_hull(points: Sequence[Sequence[float]]) -> list[tuple[float, float]]:
+    # 반시계 방향 볼록 껍질(monotone chain).
+    # 발자국 다각형의 오목한 꼭짓점 넷(변에서 2 mm 안)을 메워 조금 넓게 본다
+    pts = sorted({(float(x), float(y)) for x, y in points})
+    if len(pts) <= 2:
+        return pts
 
-
-def _crosses(ax, ay, bx, by, x0, y0, x1, y1) -> bool:
-    # 선분이 축 정렬 사각형을 지나는가(Liang-Barsky)
-    t0, t1, dx, dy = 0.0, 1.0, bx - ax, by - ay
-    for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
-        if p == 0.0:
-            if q < 0.0:
-                return False
-            continue
-        t = q / p
-        if p < 0.0:
-            t0 = max(t0, t)
-        else:
-            t1 = min(t1, t)
-        if t0 > t1:
-            return False
-    return True
-
-
-def _seg_gap(px, py, ax, ay, bx, by) -> float:
-    dx, dy = bx - ax, by - ay
-    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-    return math.hypot(ax + t * dx - px, ay + t * dy - py)
-
-
-def _box_gap(ax, ay, bx, by, x0, y0, x1, y1) -> float:
-    # 선분과 사각형 사이 거리(지나면 0)
-    if _crosses(ax, ay, bx, by, x0, y0, x1, y1):
-        return 0.0
-    ends = min(math.hypot(max(x0 - px, 0.0, px - x1), max(y0 - py, 0.0, py - y1))
-               for px, py in ((ax, ay), (bx, by)))
-    corners = min(_seg_gap(cx, cy, ax, ay, bx, by)
-                  for cx, cy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)))
-    return min(ends, corners)
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0.0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return half(pts) + half(pts[::-1])
 
 
 def footprint_hits(grid: Grid, poses: Sequence[Sequence[float]],
                    footprint: Sequence[Sequence[float]] = PODE_FOOTPRINT,
                    margin: float = 0.0) -> bool:
-    # 치명 칸(사각형 전체)이 어느 자세의 발자국과 겹치거나 margin 안이면 참.
-    # 99(내접) 이하와 미지 칸은 보지 않는다
+    # 치명 칸(사각형 전체)이 어느 자세의 발자국(볼록 껍질)과 겹치거나 margin 안이면 참.
+    # 99(내접) 이하와 미지 칸은 보지 않는다. 겹침은 분리축으로 본다: 축은 칸의 x · y(둘레 사각형)와
+    # 껍질 변의 바깥 법선이다. margin은 각 축에서 껍질을 그만큼 밀어 본다(모서리는 조금 더 넓다)
     if not poses:
         return False
-    poly = [(float(px), float(py)) for px, py in footprint]
+    hull = convex_hull(footprint)
+    normals = []
+    for (ax, ay), (bx, by) in zip(hull, [*hull[1:], hull[0]], strict=True):
+        length = math.hypot(bx - ax, by - ay)
+        normals.append(((by - ay) / length, (ax - bx) / length, ax, ay))
     res = grid.resolution
-    reach = max(math.hypot(px, py) for px, py in poly) + margin + res / math.sqrt(2.0)
+    half = res / 2.0
     c, s = math.cos(-grid.origin_yaw), math.sin(-grid.origin_yaw)
-    # 자세를 격자 틀로 옮기고 다각형 꼭짓점을 미리 놓는다
+    # 자세를 격자 틀로 옮겨 (margin만큼 넓힌) 둘레 사각형과
+    # 변마다 (법선, 칸 중심의 한계)를 미리 놓는다
     placed = []
     for x, y, yaw in poses:
         gx = c * (x - grid.origin_x) - s * (y - grid.origin_y)
         gy = s * (x - grid.origin_x) + c * (y - grid.origin_y)
         ca, sa = math.cos(yaw - grid.origin_yaw), math.sin(yaw - grid.origin_yaw)
-        placed.append((gx, gy, [(gx + ca * px - sa * py, gy + sa * px + ca * py)
-                                for px, py in poly]))
-    i0 = max(0, math.floor((min(p[0] for p in placed) - reach) / res))
-    i1 = min(grid.width - 1, math.floor((max(p[0] for p in placed) + reach) / res))
-    j0 = max(0, math.floor((min(p[1] for p in placed) - reach) / res))
-    j1 = min(grid.height - 1, math.floor((max(p[1] for p in placed) + reach) / res))
+        xs = [gx + ca * px - sa * py for px, py in hull]
+        ys = [gy + sa * px + ca * py for px, py in hull]
+        planes = []
+        for nx0, ny0, ax, ay in normals:
+            nx, ny = ca * nx0 - sa * ny0, sa * nx0 + ca * ny0
+            wx, wy = gx + ca * ax - sa * ay, gy + sa * ax + ca * ay
+            planes.append((nx, ny, nx * wx + ny * wy + half * (abs(nx) + abs(ny)) + margin))
+        placed.append((min(xs) - margin, min(ys) - margin, max(xs) + margin, max(ys) + margin,
+                       planes))
+    i0 = max(0, math.floor(min(p[0] for p in placed) / res))
+    i1 = min(grid.width - 1, math.floor(max(p[2] for p in placed) / res))
+    j0 = max(0, math.floor(min(p[1] for p in placed) / res))
+    j1 = min(grid.height - 1, math.floor(max(p[3] for p in placed) / res))
     data, width = grid.data, grid.width
     for j in range(j0, j1 + 1):
         row = j * width
         y0, y1 = j * res, (j + 1) * res
+        cy = y0 + half
         for i in range(i0, i1 + 1):
             if data[row + i] < LETHAL:
                 continue
             x0, x1 = i * res, (i + 1) * res
-            cx, cy = x0 + res / 2, y0 + res / 2
-            for gx, gy, corners in placed:
-                if (cx - gx) ** 2 + (cy - gy) ** 2 > reach * reach:
+            cx = x0 + half
+            for bx0, by0, bx1, by1, planes in placed:
+                if x1 < bx0 or x0 > bx1 or y1 < by0 or y0 > by1:
                     continue
-                if _inside(cx, cy, corners):
+                for nx, ny, limit in planes:
+                    if nx * cx + ny * cy > limit:
+                        break
+                else:
                     return True
-                for (ax, ay), (bx, by) in zip(corners, [*corners[1:], corners[0]], strict=True):
-                    if _box_gap(ax, ay, bx, by, x0, y0, x1, y1) <= margin:
-                        return True
     return False
 
 
