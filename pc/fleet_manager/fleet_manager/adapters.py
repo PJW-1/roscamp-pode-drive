@@ -165,6 +165,12 @@ def move_feedback(feedback) -> tuple[int, bool, str, float]:
             feedback.horizon_warning, float(feedback.distance_remaining))
 
 
+def fill_feedback(feedback) -> tuple[str, str, int, dict[str, int]]:
+    # placed는 종류별 담은 수 (contract 1.5)
+    return (feedback.arm_id, feedback.phase, int(feedback.placed_total),
+            from_order_items(feedback.placed))
+
+
 def retreat_result(result) -> tuple[bool, str]:
     return result.success, result.reason
 
