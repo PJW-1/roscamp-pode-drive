@@ -8,7 +8,8 @@
 - **N**: NavFn(main 기본). **S**: Smac Lattice 후보(`smac_lattice:=true`, 동작 조각 `diff_2p5cm_r0p10.json`, `rotation_penalty` 0.5, 그 밖은 `smac_lattice.yaml`).
 - **F0 / F1**: 다른 트랙(`feat/obstacle-footprint-2026-12-04`)의 발자국 막힘 판정(pode_fsm) 끔 / 켬. 그 트랙의 인자 이름은 합칠 때 정한다(아래 스크립트의 `FOOTPRINT_ARGS`).
 - **멈칫**: nav_bench 한 판에서 첫 움직임 뒤 `vx < 0.005 m/s`이고 `|wz| < 0.3 rad/s`인 명령 시간의 합(`tools/nav_bench/metrics.py` `time_split`의 `stop_s`). 10 s 동안 0.05 m 못 움직인 횟수(`blocked`)는 따로 센다.
-- **2 SE**: 두 칸 평균 차이를 Welch 표준오차로 나눈 값의 절댓값이 2보다 크면 "차이가 있다"고 한다(`metrics.welch`).
+- **2 SE**: 두 칸 평균 차이를 Welch 표준오차로 나눈 값의 절댓값이 2보다 크면 "차이가 있다"고 한다. 표준오차가 0이면(두 칸 모두 값이 하나로 같음) 평균 차이의 부호로 본다: 차이가 0이면 z = 0, 아니면 차이 쪽으로 무한대(`tools/nav_bench/smac_cells.py` `compare`).
+- **첫 호출 · 재계획**: plan_bench에서 새 goal을 처음 계획하는 호출이 첫 호출(`first`), 같은 goal을 다시 계획하는 호출이 재계획(`replan`), planner가 뜬 뒤 처음 성공한 계획이 시작 첫 계획(`startup`)이다. 버리는 호출(warmup)은 없다.
 
 ## 1. PC(WSL) 계획 시간 — 기록만, 판정 없음
 
@@ -20,9 +21,9 @@
 
 | # | 항목 | 통과 |
 |---|---|---|
-| P1 | 계획 성공 | 장면 `empty` · `f_cart`에서 S의 여덟 쌍 × 20번 모두 성공(`ok == plans`) |
-| P2 | 계획 시간 | 두 장면 각각, 모든 쌍을 합친 `planning_time` **p95 200 ms 이하**, **최대 450 ms 이하**(설정 `max_planning_time` 0.5 s에 닿지 않음) |
-| P3 | 1 Hz 계획의 CPU | `--rate 1 --duration 120`에서 planner 프로세스 CPU가 계획 한 번에 200 ms 이하(한 코어의 20 % 이하) |
+| P1 | 계획 성공 | 장면 `empty` · `f_cart`에서 S의 시작 첫 계획 + 여덟 쌍 × 20번(쌍마다 첫 호출 1 + 재계획 19)이 모두 성공(`ok == plans`) |
+| P2 | 계획 시간 | 두 장면 각각, 시작 첫 계획 · 첫 호출 · 재계획을 모두 합친 `planning_time`(`summary.json`의 `plan_p95_ms` · `plan_max_ms`) **p95 200 ms 이하**, **최대 450 ms 이하**(설정 `max_planning_time` 0.5 s에 닿지 않음). 첫 호출 · 재계획 값은 따로도 적는다 |
+| P3 | 1 Hz 계획의 CPU | `--rate 1 --duration 120 --replans 5`(같은 goal 5번 뒤 다음 쌍)에서 planner 프로세스 CPU가 계획 한 번에 200 ms 이하(한 코어의 20 % 이하) |
 | P4 | 메모리 | planner `VmHWM` 200 MB 이하 |
 | P5 | 쓰로틀 | 판 시작과 끝 `vcgencmd get_throttled`의 비트 0~3이 꺼져 있다. 켜진 판은 판정에서 빼고 전원 · 온도를 고쳐 다시 잰다 |
 
@@ -30,7 +31,8 @@
 
 ## 3. Pi 4 계획 중 controller 계산 시간 (주행 없음)
 
-- S planner를 `--rate 1 --duration 300`으로 계속 돌리는 동안 `pode_compute_bench`로 RPP(`rpp`, 실물 기본)와 MPPI L1(`mppi_l1`)을 잰다(같은 Pi, 다른 도메인).
+- S planner를 `--rate 1 --duration 300 --replans 5`로 계속 돌리는 동안 `pode_compute_bench`로 RPP(`rpp`, 실물 기본)와 MPPI L1(`mppi_l1`)을 잰다(같은 Pi, 다른 도메인: plan_bench 71, compute_bench 72. 둘 다 `base_footprint` TF를 내므로 같은 도메인에 두지 않는다). compute_bench는 plan_bench의 시작 첫 계획이 성공한 뒤(`ready` 파일)에 시작한다.
+- 유효 조건: compute_bench 종료 코드 0, 두 경우 모두 호출 수가 `--n`(600)이고 오류 0, compute_bench 시작 · 끝 시각 사이(`window.txt`) 내내 계획이 겹쳤다(창 앞뒤에 계획이 있고, 창 안 계획이 모두 성공, 계획 사이 간격 2.5 s 이하). 판정 명령 `samples_p95.py <폴더> --n 600 --plans <plan_bench 판>/plans.csv`.
 - 통과: **RPP와 MPPI L1 각각 p95 25 ms 이하, 50 ms 초과 0번**(`docs/mppi_real_measure_2026-12-01.md` 4절과 같은 상한). RPP가 미달이면 S는 실물에 쓰지 않는다. RPP는 통과하고 L1만 미달이면 "S와 MPPI L1은 같이 쓰지 않는다"로 적는다.
 - 계획 없이 같은 compute_bench를 한 번 더 재 대조로 남긴다(판정 아님). 쉬지 않고 계획하는 판(`--rate 0`)도 기록만 한다.
 
@@ -51,7 +53,8 @@
 | G4 | 막힘 | S의 `blocked` 합이 N 이하 |
 | G5 | 시간 | S의 `time_s` 평균이 N보다 2 SE 넘게 길지 않다 |
 
-- 판정: 세 장면 모두 G1 · G2 · G4 · G5를 채우고 `f_cart` · `hall_cart` 중 적어도 하나에서 G3을 채우면 **"1단계 통과"**. G1이나 G2를 하나라도 못 채우면 **"S 멈춤"**(2단계를 돌지 않는다). 나머지는 **"효과 없음"**(2단계는 사용자가 정한다).
+- 판 수: 장면마다 N · S **각각 유효 판(rtf 0.95 이상) 10판**이 있어야 G2 · G3 · G5를 판정한다. 모자라면 그 장면은 **"판정 못 함"**이고, 빠진 판만큼 같은 칸을 더 돌아 채운다(S의 접촉 G1은 판 수와 관계없이 본다).
+- 판정: S에 접촉이 하나라도 있으면 **"S 멈춤"**. 그 밖에 판이 모자란 장면이 있으면 **"판정 못 함"**. 세 장면 모두 G1 · G2 · G4 · G5를 채우고 `f_cart` · `hall_cart` 중 적어도 하나에서 G3을 채우면 **"1단계 통과"**. G1이나 G2를 하나라도 못 채우면 **"S 멈춤"**(2단계를 돌지 않는다). 나머지는 **"효과 없음"**(2단계는 사용자가 정한다).
 
 ## 5. Gazebo 회귀와 2×2 (2단계: gz.launch, pode_fsm · 관제와 함께)
 
@@ -82,3 +85,12 @@
 - 1단계: 60판 × 약 40 s + Gazebo 띄우기 12번(장면마다 4번) ≈ 1시간 30분.
 - 2단계: R1 6판 × 약 10분, R2 6판 × 약 4분, R4 12판 × 약 10분 ≈ 3시간 30분(R4의 F 축 6판 제외 시 2시간 30분).
 - 실행 스크립트(준비만, 돌리지 않음): `results/2026-12-04/smac_lattice/gz/run_cells.sh`.
+
+## 8. 판 전 바꾼 기록
+
+어느 Pi · Gazebo 판도 돌리기 전, 2026-12-04 Codex 검토(`b5b850d8..df06d8f2`)를 받아 고쳤다.
+
+- 4절: S만이 아니라 N · S 모두 장면마다 유효 판 10판을 요구하고, 모자라면 "판정 못 함"으로 둔다(전에는 S만 10판을 보고 N은 몇 판이든 견줬다).
+- 0 · 4절: Welch 표준오차가 0이면 전에는 G3 · G5를 통과로 쳤다. 이제 평균 차이의 부호로 본다.
+- 3절: compute_bench 종료 코드 · 호출 수 · 오류 수도 판정에 넣고(빨리 실패한 호출이 p95를 낮추지 못하게), plan_bench와 compute_bench의 도메인을 71 · 72로 적고, compute_bench는 planner 준비(`ready`) 뒤에 시작하며 두 측정이 겹친 구간을 확인한다.
+- 0 · 2절: plan_bench가 쌍마다 버리던 warmup 2번과 시작 첫 계획을 판정에 넣는다(P1 · P2). 1 Hz 판은 같은 goal을 5번 다시 계획한 뒤 다음 쌍으로 간다(전에는 매번 goal이 바뀌었다). 12-04 PC 측정(`results/2026-12-04/smac_lattice/pc/`)은 고치기 전 도구(warmup 2번 버림, 1 Hz 판은 매번 새 goal)로 쟀다.

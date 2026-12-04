@@ -4,6 +4,8 @@
 판정 기준은 `docs/smac_lattice_criteria_2026-12-04.md`(이 측정 전에 커밋), Pi 4 순서는 `docs/smac_pi4_measure_2026-12-04.md`다.
 **이 폴더의 PC 값은 판정이 아니라 기록이다**(기준 문서 1절). Gazebo와 Pi는 돌리지 않았다.
 
+**도구 판 주의:** 아래 값은 `df06d8f2`의 `plan_bench.py`로 쟀다. 그 판은 쌍마다 warmup 2번과 시작 첫 계획을 버렸고, 1 Hz 판은 매번 다른 쌍(새 goal)을 계획했다. 그 뒤(같은 날, 판 전) 도구를 고쳐 버리는 호출이 없고(`kind` = startup · first · replan으로 가름), 1 Hz 판은 같은 goal을 `--replans`번(기본 5) 다시 계획한다. 그래서 아래 명령의 `--warmup`은 지금 도구에 없다. 기준 문서 8절.
+
 ## 1. 무엇을 쟀나
 
 - 도구: `tools/real_pode/plan_bench.py`. map_server + planner_server + lifecycle_manager + 고정 TF만 띄우고, 구간 쌍 8개(`O_OUT:E-3`, `E-3:O_OUT`, `E-1:Q2`, `Q2:E-1`, `E-3:Q2`, `O_IN:M_E`, `M_E:Q2`, `O_OUT:O_IN`)마다 warmup 2번 뒤 20번 계획했다. 방향은 관제 지도 `fleet_map_v7` 지점의 yaw(없으면 출발 → 도착 방향).

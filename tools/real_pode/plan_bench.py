@@ -13,8 +13,10 @@ global costmap은 static_layer + inflation_layer만 둔다(scan이 없어 obstac
 장면(--scene)의 상자는 지도 사본에 칠한다(정적 장애물로 본다. 라이다 장애물 층과 같지는 않다).
 smac_lattice는 nav2.launch.py smac_lattice:=true와 같은 함수(with_smac_lattice)로 덮는다.
 
-결과(--out): plans.csv(부를 때마다), summary.csv · summary.json(쌍마다), paths.json(쌍마다 첫 경로),
-params.yaml(띄운 설정), sysinfo.txt, 서버 로그 *.log.
+결과(--out): plans.csv(부를 때마다, kind = startup(시작 첫 성공) · first(새 goal 첫 호출) · replan(같은 goal
+재계획), t_wall = 부른 시각 epoch), summary.csv · summary.json(쌍마다 · 전체. plan_p95 · plan_max는 세 종류를
+모두 넣는다), paths.json(쌍마다 첫 경로), params.yaml(띄운 설정), sysinfo.txt, ready(시작 첫 계획이 성공한 시각),
+서버 로그 *.log. 버리는 호출(warmup)은 없다.
 """
 import argparse
 import csv
@@ -144,24 +146,57 @@ def paint_boxes(pgm: bytes, meta: dict, boxes) -> bytes:
     return b"P5\n%d %d\n%d\n" % (width, height, top) + bytes(pixels)
 
 
+def kinds(n):
+    """쌍 하나를 n번 부를 때 각 호출의 종류: 새 goal의 첫 호출, 그 뒤 같은 goal 재계획."""
+    return ["first"] + ["replan"] * (n - 1) if n > 0 else []
+
+
+def duration_step(k, n_pairs, replans):
+    """계속 판의 k번째 호출 -> (쌍 번호, 종류). 한 쌍에 replans번 머문다(행동 트리의 같은 goal 재계획)."""
+    return (k // replans) % n_pairs, ("first" if k % replans == 0 else "replan")
+
+
+def _ms(rows, kind=None):
+    return [r["planning_ms"] for r in rows if r["ok"] and (kind is None or r["kind"] == kind)]
+
+
+def totals(rows):
+    """판 전체 요약. plan_p95 · plan_max는 시작 첫 계획 · 첫 호출 · 재계획을 모두 넣는다(기준 P2)."""
+    allms, first, replan, start = _ms(rows), _ms(rows, "first"), _ms(rows, "replan"), \
+        _ms(rows, "startup")
+    return {
+        "plans": len(rows), "ok": sum(bool(r["ok"]) for r in rows),
+        "plan_p50_ms": percentile(allms, 50), "plan_p95_ms": percentile(allms, 95),
+        "plan_max_ms": max(allms) if allms else None,
+        "startup_ms": start[0] if start else None,
+        "first_p95_ms": percentile(first, 95), "first_max_ms": max(first) if first else None,
+        "replan_p95_ms": percentile(replan, 95), "replan_max_ms": max(replan) if replan else None,
+    }
+
+
 def summarize(rows):
-    """plans.csv 줄 -> 쌍마다 요약(성공한 계획만 시간 · 길이 통계)."""
+    """plans.csv 줄 -> 쌍마다 요약(성공한 계획만 시간 · 길이 통계). first_ms는 첫 호출의 최대."""
     by_pair = {}
     for r in rows:
         by_pair.setdefault(r["pair"], []).append(r)
     out = []
     for pair, items in by_pair.items():
         ok = [r for r in items if r["ok"]]
-        ms = [r["planning_ms"] for r in ok]
+        ms = _ms(items)
+        first, replan = _ms(items, "first"), _ms(items, "replan")
         wall = [r["wall_ms"] for r in ok]
+        cpu = [r.get("cpu_ms_per_plan") for r in items if r.get("cpu_ms_per_plan") is not None]
         out.append({
             "pair": pair, "n": len(items), "ok": len(ok),
             "plan_p50_ms": percentile(ms, 50), "plan_p95_ms": percentile(ms, 95),
             "plan_max_ms": max(ms) if ms else None,
+            "first_ms": max(first) if first else None,
+            "replan_p95_ms": percentile(replan, 95),
+            "replan_max_ms": max(replan) if replan else None,
             "wall_p95_ms": percentile(wall, 95),
             "length_m": statistics.median([r["length_m"] for r in ok]) if ok else None,
             "poses": statistics.median([r["poses"] for r in ok]) if ok else None,
-            "cpu_ms_per_plan": items[0].get("cpu_ms_per_plan"),
+            "cpu_ms_per_plan": cpu[0] if cpu else None,
         })
     return out
 
@@ -273,11 +308,12 @@ def main(argv=None):
     ap.add_argument("--pairs", default=",".join(PAIRS))
     ap.add_argument("--scene", choices=sorted(SCENES), default="empty")
     ap.add_argument("--n", type=int, default=20, help="쌍마다 잴 횟수")
-    ap.add_argument("--warmup", type=int, default=2, help="쌍마다 버릴 횟수")
+    ap.add_argument("--replans", type=int, default=5,
+                    help="--duration 판에서 한 쌍(같은 goal)에 머무는 호출 수(첫 호출 포함)")
     ap.add_argument("--rate", type=float, default=0.0,
                     help="부르는 주기(Hz). 0이면 끝나는 대로 바로 다음(가장 무거운 부하)")
     ap.add_argument("--duration", type=float, default=0.0,
-                    help="0보다 크면 쌍을 돌아가며 이 초 동안 계속 부른다(--n 대신)")
+                    help="0보다 크면 이 초 동안 계속 부른다(--n 대신). 쌍마다 --replans번")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     if os.environ.get("ROS_DOMAIN_ID", "0") in ROBOT_DOMAINS:
@@ -311,7 +347,8 @@ def main(argv=None):
         f.write(f"host {platform.node()} {platform.machine()} date {time.strftime('%F %T')}\n")
         f.write(f"planner {args.planner} lattice {args.lattice or '(yaml)'} set {extra} "
                 f"scene {args.scene} "
-                f"n {args.n} warmup {args.warmup} rate {args.rate} duration {args.duration}\n")
+                f"n {args.n} replans {args.replans} rate {args.rate} "
+                f"duration {args.duration}\n")
         f.write(f"map {args.map} domain {os.environ.get('ROS_DOMAIN_ID', '0')} "
                 f"nproc {os.cpu_count()} loadavg {os.getloadavg()}\n")
 
@@ -328,22 +365,13 @@ def main(argv=None):
             raise RuntimeError("compute_path_to_pose did not come up (see planner_server.log)")
         pid = procs["planner_server"][0].pid
         hz = os.sysconf("SC_CLK_TCK")  # /proc stat의 utime · stime 단위(틱/초)
-        # 첫 계획이 성공할 때까지 기다린다(costmap이 지도를 받기 전에는 실패한다)
-        first = pairs[0]
-        for _ in range(60):
-            result, _ = _plan(node, client, first[1], first[2])
-            if result is not None and len(result.path.poses) > 1:
-                break
-            time.sleep(1.0)
-        else:
-            raise RuntimeError("no successful plan within 60 s")
-
-        def call(pair, start, goal, i):
+        def call(pair, start, goal, i, kind):
+            t_wall = time.time()
             result, wall_ms = _plan(node, client, start, goal)
             ok = result is not None and len(result.path.poses) > 1
             pts = [(p.pose.position.x, p.pose.position.y) for p in result.path.poses] if ok else []
             planning = result.planning_time if result is not None else None
-            row = {"pair": pair, "i": i, "ok": ok,
+            row = {"pair": pair, "i": i, "kind": kind, "t_wall": round(t_wall, 3), "ok": ok,
                    "error_code": getattr(result, "error_code", None) if result else None,
                    "planning_ms": (planning.sec * 1000 + planning.nanosec / 1e6)
                    if planning is not None else None,
@@ -358,24 +386,36 @@ def main(argv=None):
                 if wait > 0:
                     time.sleep(wait)
 
+        # 시작 첫 계획: costmap이 지도를 받기 전의 실패는 버리고 첫 성공을 startup으로 남긴다(판정에 넣는다)
+        first = pairs[0]
+        for _ in range(60):
+            row = call(first[0], first[1], first[2], -1, "startup")
+            if row["ok"]:
+                rows.append(row)
+                break
+            time.sleep(1.0)
+        else:
+            raise RuntimeError("no successful plan within 60 s")
+        (out / "ready").write_text(f"{time.time():.3f}\n")  # 다른 측정이 이 파일을 기다린다
+
         if args.duration > 0:
-            t0, k, c0 = time.monotonic(), 0, _ticks(pid)
+            t0, k, c0, mine = time.monotonic(), 0, _ticks(pid), []
             while time.monotonic() - t0 < args.duration:
-                pair, start, goal = pairs[k % len(pairs)]
+                index, kind = duration_step(k, len(pairs), max(1, args.replans))
+                pair, start, goal = pairs[index]
                 paced(t0, k)
-                rows.append(call(pair, start, goal, k))
+                mine.append(call(pair, start, goal, k, kind))
                 k += 1
             cpu = (_ticks(pid) - c0) / hz * 1000 / max(1, k)
-            for r in rows:
+            for r in mine:
                 r["cpu_ms_per_plan"] = cpu
+            rows += mine
         else:
             for pair, start, goal in pairs:
-                for i in range(args.warmup):
-                    call(pair, start, goal, -1 - i)
                 t0, c0, mine = time.monotonic(), _ticks(pid), []
-                for i in range(args.n):
+                for i, kind in enumerate(kinds(args.n)):
                     paced(t0, i)
-                    mine.append(call(pair, start, goal, i))
+                    mine.append(call(pair, start, goal, i, kind))
                 cpu = (_ticks(pid) - c0) / hz * 1000 / max(1, args.n)
                 for r in mine:
                     r["cpu_ms_per_plan"] = cpu
@@ -386,7 +426,7 @@ def main(argv=None):
         rclpy.shutdown()
         _stop(procs)
 
-    fields = ["pair", "i", "ok", "error_code", "planning_ms", "wall_ms", "length_m", "poses",
+    fields = ["pair", "i", "kind", "t_wall", "ok", "error_code", "planning_ms", "wall_ms", "length_m", "poses",
               "cpu_ms_per_plan"]
     with open(out / "plans.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -397,20 +437,17 @@ def main(argv=None):
         w = csv.DictWriter(f, fieldnames=list(summary[0]))
         w.writeheader()
         w.writerows(summary)
-    allms = [r["planning_ms"] for r in rows if r["ok"]]
     total = {"planner": args.planner, "lattice": args.lattice, "set": extra,
-             "scene": args.scene,
-             "plans": len(rows), "ok": sum(r["ok"] for r in rows),
-             "plan_p50_ms": percentile(allms, 50), "plan_p95_ms": percentile(allms, 95),
-             "plan_max_ms": max(allms) if allms else None, "planner_vm_hwm_kb": hwm,
-             "pairs": summary}
+             "scene": args.scene, **totals(rows), "planner_vm_hwm_kb": hwm, "pairs": summary}
     (out / "summary.json").write_text(json.dumps(total, indent=1), encoding="utf-8")
     (out / "paths.json").write_text(json.dumps(paths), encoding="utf-8")
     for s in summary:
         print(f"{s['pair']:12s} ok {s['ok']}/{s['n']} p50 {s['plan_p50_ms']} p95 "
               f"{s['plan_p95_ms']} max {s['plan_max_ms']} len {s['length_m']}")
     print(f"all: ok {total['ok']}/{total['plans']} p95 {total['plan_p95_ms']} "
-          f"max {total['plan_max_ms']} ms, planner VmHWM {hwm} kB -> {out}")
+          f"max {total['plan_max_ms']} ms (startup {total['startup_ms']}, first max "
+          f"{total['first_max_ms']}, replan max {total['replan_max_ms']}), "
+          f"planner VmHWM {hwm} kB -> {out}")
     return 0 if total["ok"] == total["plans"] else 1
 
 

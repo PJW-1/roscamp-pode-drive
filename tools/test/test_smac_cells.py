@@ -45,7 +45,41 @@ def test_slow_runs_are_dropped_and_then_ten_good_runs_are_missing():
     slow = rows(S_STOP)
     slow[0]["rtf"] = 0.9
     r = cells.judge("f_cart", rows(N_STOP), slow)
-    assert (r["s_used"], r["s_dropped"], r["G2_success"]) == (9, 1, False)
+    assert (r["s_used"], r["s_dropped"], r["enough"]) == (9, 1, False)
+    assert cells.verdict([r]) == "판정 못 함"
+
+
+def test_n_also_needs_ten_usable_runs():
+    short = rows(N_STOP)[:7]
+    r = cells.judge("f_cart", short, rows(S_STOP))
+    assert (r["n_used"], r["enough"]) == (7, False)
+    assert cells.verdict([r]) == "판정 못 함"
+    slow = rows(N_STOP)
+    slow[2]["rtf"] = 0.5
+    assert cells.verdict([cells.judge("e3_box", slow, rows(S_STOP))]) == "판정 못 함"
+
+
+def test_a_contact_still_stops_s_even_when_n_is_short():
+    hit = rows(S_STOP)
+    hit[0]["collisions"] = 1
+    r = cells.judge("f_cart", rows(N_STOP)[:5], hit)
+    assert cells.verdict([r]) == "S 멈춤"
+
+
+def test_zero_spread_is_judged_by_the_sign_of_the_mean_difference():
+    # 두 칸 모두 분산 0: Welch 표준오차가 0이라도 평균 차이로 판정한다
+    n_same, s_less, s_more = [5.0] * 10, [1.0] * 10, [9.0] * 10
+    drop = cells.judge("f_cart", rows(n_same), rows(s_less))
+    assert drop["G3_stop"] is True
+    rise = cells.judge("e3_box", rows(n_same), rows(s_more))
+    assert rise["G3_stop"] is False
+    equal = cells.judge("e3_box", rows(n_same), rows(n_same))
+    assert equal["G3_stop"] is True
+    side_equal = cells.judge("hall_cart", rows(n_same), rows(n_same))
+    assert side_equal["G3_stop"] is False
+    slow = cells.judge("f_cart", rows(S_STOP, times=[40.0] * 10),
+                       rows(S_STOP, times=[50.0] * 10))
+    assert slow["G5_time"] is False
 
 
 def test_e3_needs_only_no_increase_and_the_side_scenes_need_one_drop():

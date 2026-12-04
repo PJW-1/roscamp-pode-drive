@@ -7,6 +7,8 @@ run_cells.sh stage1이 남긴 칸 폴더(<root>/<장면>_<N|S>_<a|b>/legs/*.json
 import argparse
 import csv
 import json
+import math
+import statistics
 import sys
 from pathlib import Path
 
@@ -18,6 +20,7 @@ CONFIGS = {"f_cart": "corridor.yaml", "hall_cart": "corridor.yaml", "e3_box": "e
 # 멈칫 감소(G3)를 요구하는 장면. e3_box는 늘지 않기만 보면 된다
 SIDE_SCENES = ("f_cart", "hall_cart")
 MIN_RTF = 0.95
+RUNS = 10  # 장면마다 칸마다 있어야 할 유효 판 수
 
 
 def usable(rows):
@@ -25,30 +28,50 @@ def usable(rows):
     return [r for r in rows if r.get("rtf") is None or r["rtf"] >= MIN_RTF]
 
 
+def compare(a, b):
+    """(S 평균 - N 평균, 차이 / Welch 표준오차). 표준오차가 0이면 z는 차이의 부호로
+    +inf · -inf · 0이다(metrics.welch는 이때 None을 준다). 판이 둘 미만이면 (None, None)."""
+    if len(a) < 2 or len(b) < 2:
+        return None, None
+    diff = statistics.fmean(a) - statistics.fmean(b)
+    se = math.sqrt(statistics.variance(a) / len(a) + statistics.variance(b) / len(b))
+    if se > 0:
+        return diff, diff / se
+    return diff, (0.0 if diff == 0 else math.copysign(math.inf, diff))
+
+
 def judge(scene, n_rows, s_rows):
-    """한 장면의 N · S 줄(metrics.leg_metrics 결과) -> G1~G5와 근거 값."""
+    """한 장면의 N · S 줄(metrics.leg_metrics 결과) -> G1~G5와 근거 값.
+    N · S 모두 유효 판이 RUNS개여야 enough다(아니면 G2 · G3 · G5는 판정하지 않는다)."""
     n, s = usable(n_rows), usable(s_rows)
-    stop = mt.welch([r["stop_s"] for r in s], [r["stop_s"] for r in n])
-    time = mt.welch([r["time_s"] for r in s], [r["time_s"] for r in n])
-    g3_value = stop[2]
-    if scene in SIDE_SCENES:
-        g3 = g3_value is not None and stop[0] < 0 and g3_value < -2
+    enough = len(n) == RUNS and len(s) == RUNS
+    stop_diff, stop_z = compare([r["stop_s"] for r in s], [r["stop_s"] for r in n])
+    time_diff, time_z = compare([r["time_s"] for r in s], [r["time_s"] for r in n])
+    if not enough:
+        g3 = g5 = None
+    elif scene in SIDE_SCENES:
+        g3, g5 = stop_diff < 0 and stop_z < -2, time_z <= 2
     else:
-        g3 = g3_value is None or g3_value <= 2
+        g3, g5 = stop_z <= 2, time_z <= 2
     return {
-        "scene": scene, "n_used": len(n), "s_used": len(s),
+        "scene": scene, "n_used": len(n), "s_used": len(s), "enough": enough,
         "n_dropped": len(n_rows) - len(n), "s_dropped": len(s_rows) - len(s),
         "G1_contact": all(r["collisions"] == 0 for r in s),
-        "G2_success": len(s) == 10 and all(r["ok"] for r in s),
-        "G3_stop": g3, "stop_diff_s": stop[0], "stop_z": g3_value,
+        "G2_success": all(r["ok"] for r in s) if enough else None,
+        "G3_stop": g3, "stop_diff_s": stop_diff, "stop_z": stop_z,
         "G4_blocked": sum(r["blocked"] for r in s) <= sum(r["blocked"] for r in n),
-        "G5_time": time[2] is None or time[2] <= 2, "time_diff_s": time[0], "time_z": time[2],
+        "G5_time": g5, "time_diff_s": time_diff, "time_z": time_z,
     }
 
 
 def verdict(results):
-    """장면 판정 목록 -> '1단계 통과' / 'S 멈춤' / '효과 없음'."""
-    if any(not (r["G1_contact"] and r["G2_success"]) for r in results):
+    """장면 판정 목록 -> '1단계 통과' / 'S 멈춤' / '효과 없음' / '판정 못 함'.
+    S의 접촉(G1)은 판 수와 관계없이 'S 멈춤'이다. 그 밖에 유효 판이 모자란 장면이 있으면 '판정 못 함'."""
+    if any(not r["G1_contact"] for r in results):
+        return "S 멈춤"
+    if any(not r["enough"] for r in results):
+        return "판정 못 함"
+    if any(not r["G2_success"] for r in results):
         return "S 멈춤"
     if (all(r["G4_blocked"] and r["G5_time"] for r in results)
             and all(r["G3_stop"] for r in results if r["scene"] not in SIDE_SCENES)

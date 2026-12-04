@@ -105,10 +105,10 @@ def test_paint_boxes_marks_only_the_cells_under_the_box():
 
 
 def test_summarize_counts_failures_and_uses_only_good_plans():
-    rows = [{"pair": "A:B", "ok": True, "planning_ms": 10.0, "wall_ms": 12.0, "length_m": 1.0,
-             "poses": 40, "cpu_ms_per_plan": 9.0},
-            {"pair": "A:B", "ok": False, "planning_ms": None, "wall_ms": 500.0, "length_m": 0.0,
-             "poses": 0, "cpu_ms_per_plan": 9.0}]
+    rows = [{"pair": "A:B", "kind": "first", "ok": True, "planning_ms": 10.0, "wall_ms": 12.0,
+             "length_m": 1.0, "poses": 40, "cpu_ms_per_plan": 9.0},
+            {"pair": "A:B", "kind": "replan", "ok": False, "planning_ms": None, "wall_ms": 500.0,
+             "length_m": 0.0, "poses": 0, "cpu_ms_per_plan": 9.0}]
     [s] = bench.summarize(rows)
     assert (s["n"], s["ok"], s["plan_max_ms"], s["wall_p95_ms"], s["length_m"]) == (
         2, 1, 10.0, 12.0, 1.0)
@@ -136,12 +136,95 @@ def test_the_pi4_cases_are_the_compute_bench_rpp_and_l1_blocks():
         assert mine[case] == full[case]
 
 
-def test_samples_p95_checks_each_case_against_the_caps():
-    p95 = _module("samples_p95", ROOT / "tools" / "real_pode" / "samples_p95.py")
-    rows = [{"case": "rpp", "ms": str(v)} for v in [1.0] * 19 + [30.0]]
-    rows += [{"case": "mppi_l1", "ms": str(v)} for v in [20.0] * 19 + [51.0]]
-    out, ok = p95.check(rows, 25.0, 50.0)
-    assert dict((c, (n, p, over)) for c, n, p, over in out) == {
-        "rpp": (20, 1.0, 0), "mppi_l1": (20, 20.0, 1)}
-    assert ok is False
-    assert p95.check(rows[:20], 25.0, 50.0)[1] is True
+P95 = _module("samples_p95", ROOT / "tools" / "real_pode" / "samples_p95.py")
+
+
+def _bench_dir(tmp_path, ms_by_case, errors=None, n=None, exit_code="0", window=None):
+    d = tmp_path / "cb"
+    d.mkdir()
+    lines = ["case,iter,ms"] + [f"{c},{i},{v}" for c, ms in ms_by_case.items()
+                                for i, v in enumerate(ms)]
+    (d / "samples.csv").write_text("\n".join(lines) + "\n")
+    head = "case,kind,plugin,rate_hz,batch_size,time_steps,model_dt,n,errors,overruns,wall_s"
+    runs = [head] + [f"{c},controller,x,20,0,0,0,{(n or {}).get(c, len(ms))},"
+                     f"{(errors or {}).get(c, 0)},0,1.0" for c, ms in ms_by_case.items()]
+    (d / "runs.csv").write_text("\n".join(runs) + "\n")
+    if exit_code is not None:
+        (d / "exit_code.txt").write_text(exit_code + "\n")
+    if window is not None:
+        (d / "window.txt").write_text(f"{window[0]} {window[1]}\n")
+    return d
+
+
+GOOD = {"rpp": [1.0] * 20, "mppi_l1": [20.0] * 20}
+
+
+def test_samples_p95_checks_each_case_against_the_caps(tmp_path):
+    ms = {"rpp": [1.0] * 19 + [30.0], "mppi_l1": [20.0] * 19 + [51.0]}
+    ok, lines = P95.judge(_bench_dir(tmp_path, ms), ["rpp", "mppi_l1"], 20, 25.0, 50.0)
+    assert ok is False and any("mppi_l1" in x and "over_50ms=1" in x for x in lines)
+
+
+def test_samples_p95_passes_clean_runs(tmp_path):
+    ok, _ = P95.judge(_bench_dir(tmp_path, GOOD), ["rpp", "mppi_l1"], 20, 25.0, 50.0)
+    assert ok is True
+
+
+def test_errored_calls_fail_even_when_their_times_are_short(tmp_path):
+    d = _bench_dir(tmp_path, GOOD, errors={"mppi_l1": 3})
+    assert P95.judge(d, ["rpp", "mppi_l1"], 20, 25.0, 50.0)[0] is False
+
+
+def test_a_missing_case_a_short_run_or_a_bad_exit_code_fails(tmp_path):
+    only_rpp = _bench_dir(tmp_path, {"rpp": [1.0] * 20})
+    assert P95.judge(only_rpp, ["rpp", "mppi_l1"], 20, 25.0, 50.0)[0] is False
+    (tmp_path / "x").mkdir()
+    short = _bench_dir(tmp_path / "x", GOOD, n={"rpp": 15})
+    assert P95.judge(short, ["rpp", "mppi_l1"], 20, 25.0, 50.0)[0] is False
+    (tmp_path / "y").mkdir()
+    bad = _bench_dir(tmp_path / "y", GOOD, exit_code="2")
+    assert P95.judge(bad, ["rpp", "mppi_l1"], 20, 25.0, 50.0)[0] is False
+    (tmp_path / "z").mkdir()
+    none = _bench_dir(tmp_path / "z", GOOD, exit_code=None)
+    assert P95.judge(none, ["rpp", "mppi_l1"], 20, 25.0, 50.0)[0] is False
+
+
+def test_the_overlap_check_needs_good_1hz_plans_through_the_whole_window(tmp_path):
+    d = _bench_dir(tmp_path, GOOD, window=(100.0, 160.0))
+    plans = [{"t_wall": str(90.0 + k), "ok": "True"} for k in range(80)]
+    assert P95.overlap(d, plans)[0] is True
+    gap = [p for p in plans if not 120.0 < float(p["t_wall"]) < 140.0]
+    assert P95.overlap(d, gap)[0] is False
+    failed = [dict(p, ok="False") if float(p["t_wall"]) == 130.0 else p for p in plans]
+    assert P95.overlap(d, failed)[0] is False
+    late = [p for p in plans if float(p["t_wall"]) > 105.0]
+    assert P95.overlap(d, late)[0] is False
+
+
+# ---- 첫 호출(새 goal)과 같은 goal 재계획 ----
+def test_each_pair_records_its_first_call_and_then_replans():
+    assert bench.kinds(3) == ["first", "replan", "replan"]
+    # 1 Hz 계속 판: 한 쌍에 replans번 머문 뒤 다음 쌍(행동 트리가 같은 goal을 다시 계획하듯)
+    order = [bench.duration_step(k, 2, 3) for k in range(7)]
+    assert order == [(0, "first"), (0, "replan"), (0, "replan"), (1, "first"), (1, "replan"),
+                     (1, "replan"), (0, "first")]
+
+
+def test_totals_keep_the_startup_and_first_calls_in_the_judged_max():
+    rows = [{"pair": "A:B", "kind": "startup", "ok": True, "planning_ms": 90.0},
+            {"pair": "A:B", "kind": "first", "ok": True, "planning_ms": 40.0},
+            {"pair": "A:B", "kind": "replan", "ok": True, "planning_ms": 5.0},
+            {"pair": "A:B", "kind": "replan", "ok": True, "planning_ms": 6.0},
+            {"pair": "A:B", "kind": "replan", "ok": False, "planning_ms": None}]
+    t = bench.totals(rows)
+    assert t["plan_max_ms"] == 90.0 and t["plans"] == 5 and t["ok"] == 4
+    assert t["first_max_ms"] == 40.0 and t["startup_ms"] == 90.0
+    assert t["replan_max_ms"] == 6.0
+
+
+def test_summarize_splits_first_and_replan_per_pair():
+    rows = [{"pair": "A:B", "kind": k, "ok": True, "planning_ms": v, "wall_ms": v,
+             "length_m": 1.0, "poses": 10, "cpu_ms_per_plan": 1.0}
+            for k, v in (("first", 30.0), ("replan", 2.0), ("replan", 3.0))]
+    [s] = bench.summarize(rows)
+    assert (s["first_ms"], s["replan_max_ms"], s["plan_max_ms"]) == (30.0, 3.0, 30.0)
