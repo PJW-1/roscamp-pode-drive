@@ -13,7 +13,8 @@ COMM_LOSS_POLICIES = ("stop", "base_end")
 CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
-                       "clean_wait_run_mode", "skip_cancel_before_move"})
+                       "clean_wait_run_mode", "clean_wait_first_order",
+                       "skip_cancel_before_move"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -150,6 +151,8 @@ class FleetParams:
     clean_max_laps: int = 0
     # 켜면 첫 운영 상태(주문 보드)를 받기 전에는 바퀴를 시작하지 않는다
     clean_wait_run_mode: bool = False
+    # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
+    clean_wait_first_order: bool = False
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
