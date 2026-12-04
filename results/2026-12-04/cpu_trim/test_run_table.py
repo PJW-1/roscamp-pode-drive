@@ -65,6 +65,8 @@ def test_compute_row_judges_on_unrounded_values():
     vals = [10.0] * 94 + [25.004] * 6
     row = rt.compute_row(vals)
     assert row["n"] == 100 and row["p95"] == 25.004 and row["p95_ok"] is False and row["over50"] == 0 and row["over_ok"] is True
+    row = rt.compute_row([10.0] * 94 + [25.0004] * 6)
+    assert row["p95"] == 25.0 and row["p95_ok"] is False
     row = rt.compute_row([10.0] * 99 + [50.0])
     assert row["p95_ok"] is True and row["over_ok"] is True
     row = rt.compute_row([10.0] * 99 + [50.01])

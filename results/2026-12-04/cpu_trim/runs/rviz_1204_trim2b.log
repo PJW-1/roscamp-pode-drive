@@ -1,0 +1,18 @@
+[INFO] [1796364374.032258235] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364374.032379065] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796364374.055387206] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364374.055459376] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796364374.137726243] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364374.211712879] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364382.055849485] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364381.094 for reason 'discarding message because the queue is full'
+[INFO] [1796364384.583495248] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364383.486 for reason 'discarding message because the queue is full'
+[INFO] [1796364385.384372715] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[INFO] [1796364385.388106345] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[WARN] [1796364387.079401973] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1796364387.111832753] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364385.977 for reason 'discarding message because the queue is full'
+[ERROR] [1796364387.978971682] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796364387.970824 but the latest data is at time 1796364387.956457, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796364390.795645362] [rviz2]: Trying to create a map of size 120 x 120 using 1 swatches
+[INFO] [1796364443.558902355] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364386.969 for reason 'discarding message because the queue is full'
+[INFO] [1796364500.680435741] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364387.073 for reason 'discarding message because the queue is full'
+[INFO] [1796364594.342211623] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1796364594.342257545] [rclcpp]: signal_handler(SIGINT/SIGTERM)

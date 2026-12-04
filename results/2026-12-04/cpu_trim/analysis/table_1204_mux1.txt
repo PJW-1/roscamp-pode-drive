@@ -1,0 +1,21 @@
+tag: 1204_mux1
+ctl: G
+miss_all: 3
+miss_legs: 3
+legs: 14:42:32~14:42:49 14:43:36~14:43:48
+n: 321
+p50: 12.17
+p95: 22.282
+max: 31.338
+over50: 0
+p95_ok: True
+over_ok: True
+pred: calls=321 predicted=321 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=79.1 dyaw_abs_mean=0.0169 predict_us_mean=85.7 predict_us_max=918.7 predict_over_500us=1
+busy_mean: 72.0
+busy_p95: 86.5
+top_n: 118
+burst: {'seconds': 0, 'groups': [], 'gaps_s': [], 'sshd_seconds': 0}
+window: 14:42:10~14:44:15
+throttle_start: 0x0 52.1
+throttle_end: 0x0 63.3
+끝 AMCL 자세: x 0.119 y 0.107 yaw 94.5도 (P-1 0.12, 0.10, 90도와 차 0.7 cm, 4.5도)

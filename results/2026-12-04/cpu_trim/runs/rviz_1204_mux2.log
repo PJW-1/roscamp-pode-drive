@@ -1,0 +1,32 @@
+[INFO] [1796363160.791545367] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796363160.791658249] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796363160.833892407] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796363160.833988109] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796363160.928860513] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796363160.949585062] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796363168.715135773] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363167.560 for reason 'discarding message because the queue is full'
+[INFO] [1796363171.243389450] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363170.129 for reason 'discarding message because the queue is full'
+[INFO] [1796363171.920649714] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[INFO] [1796363171.935827889] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[WARN] [1796363172.800503592] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1796363178.322012781] [rviz2]: Trying to create a map of size 120 x 120 using 1 swatches
+[ERROR] [1796363204.437604559] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796363204.405681 but the latest data is at time 1796363204.404885, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796363205.035645454] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363172.728 for reason 'discarding message because the queue is full'
+[INFO] [1796363309.035328525] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363172.818 for reason 'discarding message because the queue is full'
+[INFO] [1796363311.565450661] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363310.440 for reason 'discarding message because the queue is full'
+[INFO] [1796363314.155767943] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363313.040 for reason 'discarding message because the queue is full'
+[ERROR] [1796363314.420202372] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363314.144450 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796363314.420273101] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363314.041368 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796363314.420313347] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363313.941266 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796363314.420374151] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363313.846605 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796363314.420413789] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363313.744747 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796363314.420452721] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363313.645263 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796363314.420488601] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796363313.551362 but the earliest data is at time 1796363315.144450, when looking up transform from frame [rplidar_link] to frame [map]
+[WARN] [1796363314.431872668] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[ERROR] [1796363318.962655373] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796363318.948087 but the latest data is at time 1796363318.943654, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796363324.474704172] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363314.339 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1796363386.399377426] [rviz]: Message Filter dropping message: frame 'base_footprint' at time 1796363385.837 for reason 'discarding message because the queue is full'
+[INFO] [1796363386.412906639] [rviz]: Message Filter dropping message: frame 'base_footprint' at time 1796363385.837 for reason 'discarding message because the queue is full'
+[INFO] [1796363386.891062182] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796363385.762 for reason 'discarding message because the queue is full'
+[INFO] [1796363562.900756325] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1796363562.906161279] [rclcpp]: signal_handler(SIGINT/SIGTERM)

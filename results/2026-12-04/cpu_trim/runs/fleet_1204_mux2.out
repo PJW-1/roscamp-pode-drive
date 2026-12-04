@@ -1,0 +1,8 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-04-14-46-42-209015-ane-GP75-Leopard-10SEK-75878
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [75967]
+[INFO] [fake_workcell_node-2]: process started with pid [75968]
+[INFO] [fake_arm_node-3]: process started with pid [75969]
+[INFO] [fake_central_node-4]: process started with pid [75971]
+[INFO] [real_dock_wait_node-5]: process started with pid [75972]
+[real_dock_wait_node-5] [WARN] [1796363203.798038270] [real_dock_wait]: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.

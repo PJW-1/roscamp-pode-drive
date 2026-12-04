@@ -1,0 +1,15 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796364645.313877410] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796364645.313884447] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1796364645.316766935] [rosbag2_recorder]: Starting recording to '/home/ane/ros2camp/wt/cpu-trim-1204/results/2026-12-04/cpu_trim/runs/pcbag_1204_trim_rpp'
+[INFO] [1796364645.318462426] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796364645.318496163] [rosbag2_recorder]: Recording...
+[INFO] [1796364645.318560970] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1796364646.799794503] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI_G/compute_ms'
+[INFO] [1796364646.801736718] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI/compute_ms'
+[INFO] [1796364646.801767857] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1796364646.801777016] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1796365055.451649044] [rosbag2_recorder]: Pausing recording.
+[INFO] [1796365055.451936419] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796365055.453826884] [rosbag2_recorder]: Recording stopped
+[INFO] [1796365055.455677404] [rosbag2_recorder]: Event publisher thread: Exited

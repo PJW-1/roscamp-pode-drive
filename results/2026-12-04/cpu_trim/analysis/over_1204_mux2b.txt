@@ -1,0 +1,10 @@
+구간 0 14:49:26.61 ~ 14:49:39 n 248 max 53.6
+  53.6 ms @ 14:49:26.68 (구간 안 0.07 s)
+      14:49:25 id 19.0 | component_conta:120 pode_fsm_node:62 bringup:31 python3:21 sllidar_node:17 joint_state_pub:16 ros2:14 kworker/u9:3-br:6 plan_keep:6
+      14:49:26 id 13.6 | component_conta:129 pode_fsm_node:73 bringup:30 python3:24 joint_state_pub:16 sllidar_node:16 ros2:13 plan_keep:11 top:6
+      14:49:27 id 6.7 | component_conta:148 pode_fsm_node:70 bringup:31 ros2:29 python3:27 joint_state_pub:18 sllidar_node:16 plan_keep:11 kworker/u9:3-br:8
+구간 1 14:50:32.33 ~ 14:50:35 n 69 max 56.9
+  56.9 ms @ 14:50:32.67 (구간 안 0.34 s)
+      14:50:31 id 16.4 | component_conta:126 pode_fsm_node:66 bringup:31 python3:23 sllidar_node:17 joint_state_pub:16 ros2:15 robot_state_pub:6 kworker/u9:1-br:6
+      14:50:32 id 15.6 | component_conta:123 pode_fsm_node:69 bringup:32 python3:20 sllidar_node:18 joint_state_pub:17 ros2:14 robot_state_pub:8 kworker/u8:1-ev:6
+      14:50:33 id 11.0 | component_conta:145 pode_fsm_node:68 bringup:32 python3:24 ros2:17 joint_state_pub:16 sllidar_node:16 robot_state_pub:6 kworker/u9:1-br:6

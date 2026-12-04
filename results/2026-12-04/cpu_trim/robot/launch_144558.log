@@ -1,0 +1,65 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-04-14-45-59-611135-raspi-8055
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: MPPI G on, FollowPathMPPI and FollowPathMPPI_G added, default controller stays FollowPathGoal
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [8094]
+[INFO] [joint_state_publisher-2]: process started with pid [8095]
+[INFO] [sllidar_node-3]: process started with pid [8096]
+[INFO] [bringup-4]: process started with pid [8097]
+[INFO] [battery_publisher-5]: process started with pid [8098]
+[INFO] [cmd_watchdog-6]: process started with pid [8099]
+[INFO] [component_container_isolated-7]: process started with pid [8101]
+[INFO] [plan_keep-8]: process started with pid [8103]
+[INFO] [pode_fsm_node-9]: process started with pid [8104]
+[sllidar_node-3] [INFO] [1796363164.812727106] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1796363165.036688954] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1796363165.340223266] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1796363165.340377062] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1796363165.340417877] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1796363165.341272545] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1796363165.341416674] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1796363165.555645255] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796363168.297167481] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1796363168.302706355] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1796363168.308703915] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1796363168.311759862] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1796363168.319002219] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[joint_state_publisher-2] [INFO] [1796363169.026732268] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[bringup-4] [INFO] [1796363169.373250334] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[joint_state_publisher-2] [INFO] [1796363169.388921753] [pode2.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[cmd_watchdog-6] [INFO] [1796363169.573216423] [cmd_watchdog]: watching /pode2/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796363170.381874009] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1796363170.396914205] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1796363170.406601730] [pode2.pinky_bringup]: Initial Encoder read: L=3498, R=2164. Controller is responsive.
+[bringup-4] [INFO] [1796363170.630388485] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[pode_fsm_node-9] [INFO] [1796363175.394461822] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[component_container_isolated-7] [WARN] [1796363178.294522718] [pode2.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-9] [INFO] [1796363180.550847888] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[component_container_isolated-7] [WARN] [1796363217.671202404] [pode2.controller_server]: delay_comp FollowPathMPPI_G: calls=0 predicted=0 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=0.0 dyaw_abs_mean=0.0000 predict_us_mean=0.0 predict_us_max=0.0 predict_over_500us=0
+[component_container_isolated-7] [WARN] [1796363217.673048090] [pode2.controller_server]: timing_total FollowPathMPPI_G: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+[component_container_isolated-7] [WARN] [1796363217.673360720] [pode2.controller_server]: timing_total FollowPathMPPI: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+[component_container_isolated-7] [WARN] [1796363220.749597282] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1796363220.749681295] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1796363220.749711071] [pode2.bt_navigator]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1796363220.758076103] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1796363220.758165412] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1796363220.758189207] [pode2.behavior_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1796363220.763903453] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1796363220.764010780] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1796363220.764038352] [pode2.planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1796363220.767578633] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1796363220.767699847] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1796363220.767724938] [pode2.controller_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355

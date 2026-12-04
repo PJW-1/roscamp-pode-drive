@@ -1,0 +1,15 @@
+[INFO] [1796364243.421024898] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364243.421149567] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796364243.488341846] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364243.492192063] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364243.492277453] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796364243.525752302] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364251.043935018] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364250.046 for reason 'discarding message because the queue is full'
+[INFO] [1796364253.571236249] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364252.467 for reason 'discarding message because the queue is full'
+[INFO] [1796364253.800736054] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[INFO] [1796364253.803643128] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[WARN] [1796364254.859942636] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[ERROR] [1796364255.786573474] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796364255.757171 but the latest data is at time 1796364255.751904, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796364259.625997928] [rviz2]: Trying to create a map of size 120 x 120 using 1 swatches
+[INFO] [1796364330.005725422] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1796364330.007237551] [rclcpp]: signal_handler(SIGINT/SIGTERM)

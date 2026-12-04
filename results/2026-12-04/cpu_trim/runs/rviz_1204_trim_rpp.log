@@ -1,0 +1,18 @@
+[INFO] [1796364611.687969879] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364611.688077242] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796364611.722182113] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364611.724584585] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364611.724645647] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796364611.746299805] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796364619.659596919] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364618.629 for reason 'discarding message because the queue is full'
+[INFO] [1796364622.063636865] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[INFO] [1796364622.075812453] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[INFO] [1796364622.187976664] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364621.079 for reason 'discarding message because the queue is full'
+[WARN] [1796364624.024085029] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1796364624.780104450] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364623.673 for reason 'discarding message because the queue is full'
+[ERROR] [1796364624.976868085] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796364624.961433 but the latest data is at time 1796364624.925515, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796364625.202581073] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796364625.169047 but the latest data is at time 1796364625.168044, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796364627.760197613] [rviz2]: Trying to create a map of size 120 x 120 using 1 swatches
+[INFO] [1796364671.340775100] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796364623.963 for reason 'discarding message because the queue is full'
+[INFO] [1796364973.309650009] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1796364973.309898499] [rclcpp]: signal_handler(SIGINT/SIGTERM)

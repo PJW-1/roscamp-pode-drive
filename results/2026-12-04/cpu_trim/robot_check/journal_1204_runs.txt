@@ -1,0 +1,54 @@
+14:42:10~14:44:16 새 세션·로그인 줄 0
+14:49:01~14:50:58 새 세션·로그인 줄 0
+14:54:54~14:57:01 새 세션·로그인 줄 0
+15:00:49~15:02:47 새 세션·로그인 줄 0
+15:06:53~15:08:59 새 세션·로그인 줄 0
+15:10:50~15:12:58 새 세션·로그인 줄 0
+== 14:40~15:18 전체 ==
+Dec 04 14:41:20 raspi sshd[6354]: Accepted publickey for pinky from 192.168.0.252 port 56998 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:41:20 raspi systemd-logind[1072]: New session 40 of user pinky.
+Dec 04 14:44:48 raspi sshd[7545]: Accepted publickey for pinky from 192.168.0.252 port 34228 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:44:48 raspi systemd-logind[1072]: New session 42 of user pinky.
+Dec 04 14:44:50 raspi systemd-logind[1072]: Removed session 42.
+Dec 04 14:44:50 raspi sshd[7594]: Accepted publickey for pinky from 192.168.0.252 port 46320 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:44:50 raspi systemd-logind[1072]: New session 43 of user pinky.
+Dec 04 14:44:51 raspi systemd-logind[1072]: Removed session 43.
+Dec 04 14:44:51 raspi sshd[7646]: Accepted publickey for pinky from 192.168.0.252 port 46324 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:44:51 raspi systemd-logind[1072]: New session 44 of user pinky.
+Dec 04 14:44:52 raspi systemd-logind[1072]: Removed session 44.
+Dec 04 14:44:52 raspi sshd[7698]: Accepted publickey for pinky from 192.168.0.252 port 46326 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:44:52 raspi systemd-logind[1072]: New session 45 of user pinky.
+Dec 04 14:44:53 raspi systemd-logind[1072]: Removed session 45.
+Dec 04 14:44:53 raspi sshd[7750]: Accepted publickey for pinky from 192.168.0.252 port 46336 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:44:53 raspi systemd-logind[1072]: New session 46 of user pinky.
+Dec 04 14:44:53 raspi systemd-logind[1072]: Removed session 46.
+Dec 04 14:45:20 raspi sshd[7814]: Accepted publickey for pinky from 192.168.0.252 port 49150 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:45:20 raspi systemd-logind[1072]: New session 48 of user pinky.
+Dec 04 14:45:20 raspi systemd-logind[1072]: Removed session 48.
+Dec 04 14:45:46 raspi systemd-logind[1072]: Removed session 40.
+Dec 04 14:45:50 raspi sshd[7878]: Accepted publickey for pinky from 192.168.0.252 port 39518 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:45:50 raspi systemd-logind[1072]: New session 49 of user pinky.
+Dec 04 14:47:30 raspi sshd[8630]: Accepted publickey for pinky from 192.168.0.252 port 47500 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:47:30 raspi systemd-logind[1072]: New session 50 of user pinky.
+Dec 04 14:47:31 raspi systemd-logind[1072]: Removed session 50.
+Dec 04 14:47:32 raspi sshd[8679]: Accepted publickey for pinky from 192.168.0.252 port 47506 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:47:32 raspi systemd-logind[1072]: New session 51 of user pinky.
+Dec 04 14:47:32 raspi systemd-logind[1072]: Removed session 51.
+Dec 04 14:47:32 raspi sshd[8731]: Accepted publickey for pinky from 192.168.0.252 port 47516 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:47:32 raspi systemd-logind[1072]: New session 52 of user pinky.
+Dec 04 14:47:33 raspi systemd-logind[1072]: Removed session 52.
+Dec 04 14:47:33 raspi sshd[8789]: Accepted publickey for pinky from 192.168.0.252 port 47528 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:47:33 raspi systemd-logind[1072]: New session 53 of user pinky.
+Dec 04 14:47:34 raspi systemd-logind[1072]: Removed session 53.
+Dec 04 14:47:34 raspi sshd[8844]: Accepted publickey for pinky from 192.168.0.252 port 47532 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:47:34 raspi systemd-logind[1072]: New session 54 of user pinky.
+Dec 04 14:47:34 raspi systemd-logind[1072]: Removed session 54.
+Dec 04 14:47:53 raspi sshd[8909]: Accepted publickey for pinky from 192.168.0.252 port 48528 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:47:53 raspi systemd-logind[1072]: New session 55 of user pinky.
+Dec 04 14:47:54 raspi systemd-logind[1072]: Removed session 55.
+Dec 04 14:51:32 raspi sshd[9950]: Accepted publickey for pinky from 192.168.0.252 port 47948 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:51:32 raspi systemd-logind[1072]: New session 56 of user pinky.
+Dec 04 14:51:35 raspi systemd-logind[1072]: Removed session 56.
+Dec 04 14:51:35 raspi sshd[9997]: Accepted publickey for pinky from 192.168.0.252 port 47960 ssh2: ED25519 SHA256:(지움)
+Dec 04 14:51:35 raspi systemd-logind[1072]: New session 57 of user pinky.
+Dec 04 14:51:35 raspi systemd-logind[1072]: Remo

@@ -1,0 +1,25 @@
+14:45:52 == 1204_mux2 시작: pode2 주문 판(controller G, 로봇 bag 1), 시나리오 real_one_order_pode2.yaml (DRY=0)
+14:45:52 로봇 코드: 1f7cf743 (main ae89155d + MPPI G bundle, exp/mppi-g-real-bundle-2026-12-03)
+14:45:52 !!! 50 ms 초과에 멈추지 않는다(OVER_SLOW_STOP=0, 사용자 결정). 쓰로틀 비트에는 멈춘다 !!!
+14:45:52 CPU 옵션: SSH_MUX=1 WATCH_S=15 BAG_LEAN=0 CPU_LOG=1
+14:45:52 throttle 시작: throttled=0x0 temp=58.4'C 
+14:45:55 로봇의 cpu_log.py가 옛 판이라 --all --split 없이 켠다
+14:45:58 RViz: /home/ane/ros2camp/wt/cpu-trim-1204/results/2026-12-04/cpu_trim/runs/rviz_1204_mux2.log (판이 끝나도 남는다. 창을 닫아 끈다)
+14:45:58 Nav2가 뜨기를 기다린다(최대 180 s)
+14:46:28 controller: String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI', 'FollowPathMPPI_G']
+14:46:31 트리: String value is: /home/pinky/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml
+14:46:34 배터리: 95.06999969482422
+14:46:35 고름: FollowPathMPPI_G
+14:46:40 == 관제 시작(작업공간 /home/ane/gg_build/real-tc). 20 s 뒤 주문 R-001. 로봇이 P-1에 서면 Ctrl+C
+14:46:58 Ctrl+C
+14:46:58 == 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지
+still alive after 20 s: 8095 joint_state_pub 
+14:47:28 stop.sh가 실패했다. 한 번 더 내린다
+group 8055 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+14:47:28 !!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+14:47:30 throttle 끝: throttled=0x0 temp=65.7'C 
+14:47:34 가져온 곳: /home/ane/ros2camp/wt/cpu-trim-1204/results/2026-12-04/cpu_trim/robot (launch_144558.log)
+delay_comp FollowPathMPPI_G: calls=0 predicted=0 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=0.0 dyaw_abs_mean=0.0000 predict_us_mean=0.0 predict_us_max=0.0 predict_over_500us=0
+timing_total FollowPathMPPI_G: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+timing_total FollowPathMPPI: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+14:47:34 == 기록(계산 시간. G가 Nav2 goal 구간을 몰았으면 호출 수가 0보다 크다)

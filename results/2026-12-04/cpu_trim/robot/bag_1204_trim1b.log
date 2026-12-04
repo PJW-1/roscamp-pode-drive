@@ -1,0 +1,25 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796364002.000338342] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796364002.000381675] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1796364002.015495826] [rosbag2_recorder]: Starting recording to 'bags/1204_trim1b'
+[INFO] [1796364002.023630081] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796364002.023805820] [rosbag2_recorder]: Recording...
+[INFO] [1796364002.023701209] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1796364011.470875985] [rosbag2_recorder]: Subscribed to topic '/pode2/tf'
+[INFO] [1796364011.491874692] [rosbag2_recorder]: Subscribed to topic '/pode2/tf_static'
+[INFO] [1796364013.570581052] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1796364017.514736468] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1796364017.700935776] [rosbag2_recorder]: Subscribed to topic '/pode2/plan_kept'
+[INFO] [1796364017.884298445] [rosbag2_recorder]: Subscribed to topic '/pode2/odom'
+[INFO] [1796364018.876476283] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1796364020.504021902] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI/compute_ms'
+[INFO] [1796364021.015918063] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI_G/compute_ms'
+[INFO] [1796364021.033246992] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI_G/delay_comp_pred'
+[INFO] [1796364021.596458840] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[WARN] [1796364022.600593344] [rosbag2_cpp]: Message definition for topic '/pode2/navigate_to_pose/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796364022.616815377] [rosbag2_recorder]: Subscribed to topic '/pode2/navigate_to_pose/_action/status'
+[INFO] [1796364046.180256197] [rosbag2_recorder]: Subscribed to topic '/pode2/controller_selector'
+[INFO] [1796364199.544868393] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1796364199.546990543] [rosbag2_recorder]: Pausing recording.
+[INFO] [1796364199.547514557] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796364199.578625452] [rosbag2_recorder]: Recording stopped
+[INFO] [1796364199.634460646] [rosbag2_recorder]: Event publisher thread: Exited

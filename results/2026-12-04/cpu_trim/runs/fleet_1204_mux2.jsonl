@@ -1,0 +1,200 @@
+{"recorded": true, "robots": ["pode2"], "params": {"basket_capacity": 4, "robot_radius_m": 0.08, "release_margin_extra_m": 0.05, "release_distance_m": 0.2, "release_confirm_samples": 3, "lane_error_warn_m": 0.15, "move_retry_limit": 2, "move_retry_wait_s": 2.0, "arrival_tolerance_m": 0.15, "arrival_settle_s": 1.0, "startup_wait_s": 10.0, "comm_timeout_s": 3.0, "heartbeat_period_s": 0.5, "heartbeat_timeout_s": 1.5, "recover_check_s": 1.0, "arm_cancel_wait_s": 5.0, "robot_timeout_settle_s": 30.0, "arm_retry_wait_s": 2.0, "fill_timeout_s": 1200.0, "swap_timeout_s": 60.0, "cancel_retry_s": 1.0, "cancel_warn_after": 38, "report_retry_s": 2.0, "zone_wait_warn_s": 60.0, "deadlock_grace_s": 5.0, "score_same_call": -4.0, "score_distance_weight": 0.91, "priority_at_station": 200, "priority_has_cargo": 100, "input_pose_margin_m": 1.0, "stall_s": 12.0, "stall_move_m": 0.05, "dock_stall_s": 15.0, "blocked_mark_s": 10.0, "blocked_timeout_s": 60.0, "blocked_reset_m": 0.3, "blocked_reset_s": 20.0, "idle_watch_s": 10.0, "battery_low_pct": 0.0, "battery_charged_pct": 80.0, "dispatch_retry_wait_s": 2.0, "dispatch_retry_limit": 3, "self_recovery_limit_s": 45.0, "traffic_mode": "zones", "nav_speed_mps": 0.12, "nav_eta_speed_ratio": 1.0, "follow_speed_mps": 0.12, "retreat_speed_mps": 0.05, "nav_pass_m": 0.12, "nav_turn_rps": 1.0, "nav_goal_tolerance_m": 0.05, "footprint_radius_m": 0.085, "release_margin_m": 0.05, "zone_clear_m": 0.0, "node_clear_m": 0.2, "lane_follow_gap_s": 4.0, "lane_hysteresis_s": 5.0, "lane_handover_s": 30.0, "dock_wait_estimate_s": 30.0, "blocked_retry_s": 60.0, "near_m": 0.3, "near_stuck_s": 5.0, "outside_zone_m": 0.05, "outside_zone_samples": 5, "pose_jump_window_s": 2.0, "pose_jump_m": 0.15, "pose_jump_quiet_s": 5.0, "redock_wait_s": 10.0, "lost_dock_reach_m": 0.15, "lost_dock_yaw_deg": 15.0, "retreat_clear_m": 0.2, "use_order_model": true, "lookahead_s": 2.0, "standby_lookahead_s": 0.5, "comm_base_hold_extra_s": 3.0, "comm_loss_policy": "stop", "silent_limit_s": 60.0, "start_limit_s": 5.0, "blocked_by_position": true, "obstacle_look_m": 0.3, "check_range_m": 0.6, "check_radius_m": 0.1, "check_interval_s": 5.0, "clear_confirm": 2, "blocked_retry_max_s": 300.0, "plan_split": false, "report_max_in_flight": 4, "clean_reach_m": 0.18, "clean_blocked_s": 2.0, "clean_retry_s": 5.0, "clean_defer_limit": 3, "clean_detour_margin_m": 0.2, "clean_block_look_m": 0.5, "clean_conflict_reach_m": 0.18, "clean_hold_check": "all", "clean_base_check": "all", "clean_conflict_ahead_m": 1.0, "clean_yield_band_m": 0.3, "clean_yield_margin_m": 0.05, "clean_band_from_plan": true, "clean_plan_max_age_s": 60.0, "clean_plan_off_m": 0.15, "clean_yield_near_m": 0.3, "clean_yield_wait_s": 10.0, "clean_stuck_s": 5.0, "clean_wait_max_s": 20.0, "clean_wait_check_s": 1.0, "clean_backup_max_m": 0.3, "clean_tuck_rows": 3, "clean_tuck_clear_m": 0.03, "clean_tuck_wait_s": 30.0, "clean_tuck_lane_m": 0.3, "clean_edge_every": 0, "clean_max_laps": 0, "clean_wait_run_mode": false, "bridge_reply_limit_s": 3.0, "bridge_retry_first_s": 1.0, "bridge_retry_max_s": 10.0, "bridge_max_in_flight": 4}, "map": "# \ubc30\uce58 v7: \ubcbd \uc548\ucabd 1.98 x 0.98 m \uacbd\uae30\uc7a5. \uc9c4\uc5f4\ub300 3\uac1c\uc640 \ucda9\uc804 \uce78\ub9c9\uc774 2\uac1c.\n# \uae09\ud589 \uc904\uc740 y 0.882\uc774\uace0 \uc9c0\ub3c4 \ubcbd\uc740 0.98\uc774\ub2e4. \uc9c4\uc5f4\ub300 \uc11c\ucabd HALL \ub760\ub294 x 0.598\uae4c\uc9c0\ub9cc \ub298\ub9b0\ub2e4.\n#\n#   y\n#  0.98 +---------------+---------------------------------+----------+\n#       |   O  OUT_DOCK | O_X        EXPRESS  <-----------|      J_E |  \uae09\ud589 \uc904 y 0.882, O_X \uae09\ud589 \uc11c\ucabd \ub05d \ub300\uae30\n# 0.794 |               |    +============================+          |  \uc9c4\uc5f4\ub300 A y 0.754~0.794, x 0.654~1.574\n#  0.765+------+        |    |          \uc9c4\uc5f4\ub300 A          |     W_X  |  (1.803, 0.845) \uc6d0\ud638 \uc704, \uae09\ud589 \ub4e4\uba38\ub9ac\n# 0.754 |                    +============================+          |\n#       | O_OUT    O_IN            \uac00\uc6b4\ub370 \ud1b5\ub85c                   M_E    |  y 0.62 \ucd9c\uace0\uc758 \ub450 \uc810, M_E y 0.55\n#       |                                                         [W]|  WORK (1.86, 0.495), \ubd81\ucabd \ubcf4\uae30\n# 0.404 |                +===========+   \ud2c8   +===========+          |  \uc9c4\uc5f4\ub300 y 0.364~0.404, x 0.704~1.014, 1.264~1.574\n#       | E-1   E-2   E-3          \ub0a8\ucabd \ud1b5\ub85c                       Q1 |  y 0.24~0.26, \uce78 \uc785\uad6c\uc640 \uc904 \uc55e\uc790\ub9ac\n#       | P-1 | P-2 | P-3                                  Q2  -^    |  y 0.10 \ucda9\uc804 \uce78, y 0.15 \uc904 \uc785\uad6c\n#  0    +-----+-----+-----+--------------------------------------------+\n#       0    0.25  0.51                                       1.574 1.78  1.98  x\n#\n# \uad6c\uc5ed: \uae09\ud589 \ub760(EXPRESS)\uc640 \ub3c4\ud06c(WORK_DOCK, OUT_DOCK)\ub9cc \uc7a0\uadf8\uace0 HALL\uc774 \ub098\uba38\uc9c0 \ubc14\ub2e5 \uc804\ubd80\ub2e4.\n# HALL\uc5d0\uc11c \ub85c\ubd07\ub07c\ub9ac\ub294 Nav2\uac00 \ud53c\ud558\ubbc0\ub85c peer_obstacles\ub97c \ucf1c\uc57c \ud55c\ub2e4(\uc2e4\ubb3c nav2.launch.py \uae30\ubcf8\uac12\uc740 false).\n# \ud750\ub984: \ucda9\uc804 \uce78 -> \uc785\uad6c E -> \ub0a8\ucabd \ud1b5\ub85c -> \uc904 \uc785\uad6c Q2 -> \uc55e\uc790\ub9ac Q1 -> WORK -> \ubd81\ucabd W_X -> \uae09\ud589 -> O_X -> OUTBOUND -> O_OUT.\n# \ucd9c\uace0\uac00 \ub9c9\ud788\uba74 W -> M_E -> O_IN -> OUTBOUND \uc6b0\ud68c\ub85c\ub97c \uc4f4\ub2e4. \uc11c\ub294 \uc9c0\uc810\uc740 \ub3c4\ud06c\uc640 \uae09\ud589 \ub760\uc5d0\uc11c 0.135 \uc774\uc0c1 \ub5a8\uc5b4\ub728\ub9b0\ub2e4.\nname: arena_v7\nbounds: [0.0, 0.0, 1.98, 0.98]\n# \uc88c\ud45c\ub294 \ubcbd \uc544\ub798 \ub2e8\ucc28 \uba74 \uae30\uc900\uc774\ub2e4(bounds 0.98 x 1.98). lidar \ub192\uc774\uc758 \ubcbd \uba74\uc740 \ub2e8\ucc28\ubcf4\ub2e4 0.006 \ubc14\uae65\uc774\uace0, 1 cm \uc9c0\ub3c4\uc5d0\uc11c\ub294 \uac19\uc740 \ubcbd \uce78\uc5d0 \ub4e0\ub2e4.\n# 2026-11-25 \uc904\uc790(lidar \ub192\uc774, \ubcbd \uba74\uc5d0\uc11c, \ub2e8\ucc28 0.006\uc744 \ube7c\uc11c \ub123\uc74c): \ub0a8\ucabd \ud1b5\ub85c 0.37, \uac00\uc6b4\ub370 \ud1b5\ub85c 0.35, \ub450\uaed8 0.04, \uae09\ud589 \uc57d 0.20,\n# \uc9c4\uc5f4\ub300 A \uc11c\ucabd \ub05d 0.66, \ub0a8\ucabd \uc11c\ucabd \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub05d 0.71, \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uae38\uc774 0.31, \ud2c8 0.25. A\uc640 \ub0a8\ucabd \ub3d9\ucabd \uc9c4\uc5f4\ub300 \ub3d9\ucabd \ub05d\uc740 \ud55c \uc904.\nshelves:\n  - [0.654, 0.754, 1.574, 0.794]     # \ubd81\ucabd \uae34 \uc9c4\uc5f4\ub300 A(\uae09\ud589 \ub0a8\ucabd)\n  - [0.704, 0.364, 1.014, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \uc11c\ucabd\n  - [1.264, 0.364, 1.574, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \ub3d9\ucabd\n  # \ucda9\uc804 \uce78\ub9c9\uc774. 5 cm \uc9c0\ub3c4 \uce78 \uacbd\uacc4\uc5d0 \uac78\uccd0\ub3c4 \uce78\uc744 \ub2e4 \uce60\ud55c\ub2e4(\uc704\uce58 \ucd94\uc815\uc740 1 cm \uc9c0\ub3c4\ub97c \uc4f4\ub2e4)\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# \uc2dc\ubbac \uc804\uc6a9 \uc9c4\uc5f4\ub300(shelves\uc640 \uac19\uc740 \uc21c\uc11c, \uac19\uc740 \uac1c\uc218). \uc9c0\uae08\uc740 shelves\uc640 \uac19\ub2e4.\nsim_shelves:\n  - [0.654, 0.754, 1.574, 0.794]\n  - [0.704, 0.364, 1.014, 0.404]\n  - [1.264, 0.364, 1.574, 0.404]\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# Nav2 \uacc4\ud68d\ub9cc \ub9c9\ub294 \uc0ac\uac01\ud615(\uad6c\uc5ed\uc774 \uc544\ub2c8\ub77c \uc950\uc9c0 \uc54a\ub294\ub2e4). \uce78\ub9c9\uc774 1, 2 \uc704 \ub05d\uc744 \uae01\uc9c0 \uc54a\uac8c \ub9c9\ub294\ub2e4.\n# \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uc0ac\uc774 \uac74\ub118 \ud2c8\uc740 \uc9c0\ub984\uae38\uc774\ub77c \ub9c9\uc9c0 \uc54a\ub294\ub2e4.\nkeepout_extra: [[0.19, 0.0, 0.31, 0.20], [0.45, 0.0, 0.57, 0.20]]\n# \uccad\uc18c \uc601\uc5ed. \uccad\uc18c \ub85c\ubd07\uc740 \ud55c \uc601\uc5ed\uc758 \uc904\uc744 \ub2e4 \uc4f4 \ub4a4 \ub2e4\uc74c \uc601\uc5ed\uc73c\ub85c \uac04\ub2e4. \uc5b4\ub290 \uc0ac\uac01\ud615\uc5d0\ub3c4 \ub4e4\uc9c0 \uc54a\uc740 \ubc14\ub2e5\uc740 \ub9c8\uc9c0\ub9c9 \uc601\uc5ed\uc774 \ub41c\ub2e4.\nclean_regions:\n  - [0.0, 0.0, 0.65, 0.98]     # \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub113\uc740 \uacf3\n  - [0.65, 0.3675, 1.98, 0.98] # \uc704 \ud1b5\ub85c(\uac00\uc6b4\ub370 \ud1b5\ub85c)\n  - [0.65, 0.0, 1.98, 0.3675]  # \uc544\ub798 \ud1b5\ub85c(\ub0a8\ucabd \ud1b5\ub85c)\nzones:\n  # \ub113\uc740 \ubc14\ub2e5 \uc804\ubd80. \uc9c4\uc5f4\ub300 \uc790\ub9ac\ub294 \uc5b4\ub290 \uad6c\uc5ed\ub3c4 \uc544\ub2c8\ub2e4\n  HALL:\n    kind: shared\n    capacity: 3\n    rects: [[0.0, 0.0, 1.98, 0.395], [0.0, 0.395, 1.78, 0.63], [0.0, 0.63, 1.98, 0.754],\n            [0.0, 0.754, 0.598, 0.765], [1.574, 0.754, 1.98, 0.77], [0.50, 0.765, 0.598, 0.794]]\n  # \ub3c4\ud06c\uc640 \uae09\ud589 \uad6c\uc5ed. W\uc5d0 \uc120 \ub85c\ubd07\uc740 HALL \ud55c \uc790\ub9ac\ub97c \uc954\ub2e4\n  WORK_DOCK: {kind: dock, rects: [[1.78, 0.395, 1.98, 0.63]]}\n  J_E: {kind: dock, rects: [[1.574, 0.77, 1.98, 0.98]]}             # \uae09\ud589 \ub3d9\ucabd \uc785\uad6c, \ud55c \ub300\n  EXPRESS: {kind: lane, capacity: 2, rects: [[0.50, 0.794, 1.574, 0.98]]}\n  OUT_DOCK: {kind: dock, rects: [[0.0, 0.765, 0.50, 0.98]]}\nnodes:\n  # \uace0\uc815 \uacbd\ub85c\uc640 \ub3c4\ud06c\ub294 \ubcbd\uc5d0\uc11c 2 cm \uc548\ucabd\uc774\ub2e4. \uae09\ud589 \uc904\uc740 \uc9c4\uc5f4\ub300 A \ubd81\ucabd \uba74\uc5d0\uc11c 0.088, \ubd81\ucabd \ubcbd\uc5d0\uc11c 0.098 \ub5a8\uc5b4\uc9c4\ub2e4(\ub760 \uac00\uc6b4\ub370 0.887\ubcf4\ub2e4 0.5 cm \ub0a8\ucabd).\n  W: {x: 1.86, y: 0.495, kind: dock, yaw_deg: 90}      # WORK, \ub0a8\ucabd\uc5d0\uc11c \ub4e4\uc5b4\uac00 \ubd81\ucabd\uc744 \ubcf8\ub2e4\n  O: {x: 0.285, y: 0.882, kind: dock, yaw_deg: 180}     # OUTBOUND, \uae09\ud589 \uc11c\ucabd \ub05d, \uc11c\ucabd\uc744 \ubcf8\ub2e4\n  # \uae09\ud589 \ub4e4\uba38\ub9ac: W\uc5d0\uc11c \ubd81\ucabd\uc73c\ub85c \ub098\uc640 \ub3c4\ub294 \uc6d0\ud638\uc758 50\ub3c4 \uc810. WORK_DOCK\uc5d0\uc11c 0.2 \uc774\uc0c1 \ub5a8\uc5b4\uc9c4\ub2e4.\n  W_X: {x: 1.8028, y: 0.8446, kind: pass}\n  # \ucd9c\uace0\ub85c \ub4e4\uc5b4\uac00\ub294 \uc810(O_IN)\uacfc \ub098\uac00\ub294 \uc810(O_OUT). \ub3c4\ud06c keepout \ubc16\uc774\uace0 OUT_DOCK\uc5d0\uc11c 0.135 \uc774\uc0c1\uc774\ub2e4.\n  # O_IN\uc740 \uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07\uc758 \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac\ub2e4. \uc11c\ub294 \ubc29\ud5a5\uc740 out_in \uccab \uad6c\uac04 \ubc29\ud5a5\uc774\ub2e4.\n  O_IN: {x: 0.49, y: 0.625, kind: wait, yaw_deg: 110}\n  # \uae09\ud589 \uc11c\ucabd \ub05d \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac. \uc120 \ub85c\ubd07\uc774 \uae09\ud589\uc744 \uc950\uace0, \ucd9c\uace0\uac00 \ube44\uba74 O\ub85c \ub4e4\uc5b4\uac04\ub2e4.\n  O_X: {x: 0.71, y: 0.882, kind: wait, yaw_deg: 180}\n  O_OUT: {x: 0.18, y: 0.62, kind: fork}\n  # \uac00\uc6b4\ub370 \ud1b5\ub85c \ub3d9\ucabd \ub05d \uc6b0\ud68c \uc9c0\uc810\n  M_E: {x: 1.645, y: 0.55, kind: fork}\n  # \ub0a8\ucabd \uc9c4\uc5f4\ub300 \ud2c8 \uc544\ub798 \uc911\uac04 \uc9c0\uc810(\ud574\uacb0\uc548 B). \ub098\ub208 goal\uc5d0\ub9cc \uc4f0\uace0, \uc9c0\ub3c4 \uc774\uc74c\uc740 Q2\uc640\ub9cc \uc788\ub2e4\n  GAP_S: {x: 1.12, y: 0.22, kind: fork, yaw_deg: -7.4, via: true}\n  # WORK \ub300\uae30 \uc904: \uc55e\uc790\ub9ac Q1(W\ub85c \ub4dc\ub294 \uc6d0\ud638 \uc704), \uc904 \uc785\uad6c Q2(\ub0a8\ub3d9 \uad6c\uc11d). \ud750\ub984\uc740 Q2 -> Q1 -> W \ud55c \ubc29\ud5a5\uc774\ub2e4.\n  Q1: {x: 1.8491, y: 0.26, kind: wait, yaw_deg: 69.3}\n  Q2: {x: 1.66, y: 0.15, kind: wait, yaw_deg: 0}\n  # \ucda9\uc804 \uce78. \uc785\uad6c E\uc5d0\uc11c \ubd81\ucabd\uc744 \ubcf4\uace0 \uace7\uac8c \ud6c4\uc9c4\ud574 \ub4e4\uc5b4\uac00\uace0 \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4\n  P-1: {x: 0.12, y: 0.10, kind: parking, yaw_deg: 90}\n  P-2: {x: 0.38, y: 0.10, kind: parking, yaw_deg: 90}\n  P-3: {x: 0.64, y: 0.10, kind: parking, yaw_deg: 90}\n  # \uce78 \uc785\uad6c. through: \uc774\uc5b4\uc9c4 Nav2 goal\uc744 \uc774 \uc9c0\uc810\uc744 \uac70\uccd0 \ud55c goal\ub85c \ud569\uce5c\ub2e4\n  E-1: {x: 0.12, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-2: {x: 0.38, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-3: {x: 0.64, y: 0.24, kind: fork, yaw_deg: 90, through: true}\npaths:  # \uace0\uc815 \uacbd\ub85c(FollowPath \uc120). [x, y]\ub294 \uaebe\ub294 \uc810\n  # \uc904 \uc785\uad6c\uc5d0\uc11c W\ub85c: Q2 \uc904\uacfc W \uc904\uc5d0 \uc811\ud558\ub294 \uc6d0\ud638(\ubc18\uc9c0\ub984 0.17)\n  q_step: {points: [Q2, [1.69, 0.15], [1.7195, 0.1526], [1.7481, 0.1603], [1.775, 0.1728],\n                    [1.7993, 0.1898], [1.8202, 0.2107], [1.8372, 0.235], Q1]}\n  work_in: {points: [Q1, [1.8572, 0.2895], [1.86, 0.32], W]}  # \uc6d0\ud638 \ub05d\uc5d0\uc11c W\uae4c\uc9c0 \ubd81\ucabd\uc73c\ub85c \uace7\uac8c\n  # \uae09\ud589\uc73c\ub85c \ub098\uac00\uae30: \ubd81\ucabd\uc73c\ub85c \uace7\uac8c \uc6d0\ud638 \uc55e\uae4c\uc9c0 \uac04 \ub4a4 W_X\ub85c\n  work_out: {points: [W, [1.86, 0.722], [1.8576, 0.7498], [1.8504, 0.7767], [1.8386, 0.802], [1.8226, 0.8248],\n                      W_X]}\n  # \uae09\ud589: \ucd9c\uace0\ub85c \uac08 \ub54c\ub9cc, \uc11c\ucabd \ud55c \ubc29\ud5a5. O_X\uc5d0\uc11c \ub04a\uaca8 \ucd9c\uace0\uac00 \ubc14\uc058\uba74 O_X\uc5d0\uc11c \uae30\ub2e4\ub9b0\ub2e4\n  express: {points: [W_X, [1.78, 0.8606], [1.7547, 0.8724], [1.7278, 0.8796], [1.7, 0.882], O_X, O]}\n  # \ub113\uc740 \uacf3\uc5d0\uc11c \ucd9c\uace0\ub85c(\uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07). \uaebe\ub294 \uc810\uc740 OUT_DOCK \uc548\uc774\ub2e4\n  out_in: {points: [O_IN, [0.40, 0.882], O]}\n  # \ucd9c\uace0\uc5d0\uc11c \ub098\uc624\uae30: \ud6c4\uc9c4 \uc5c6\uc774 \uc11c\ucabd\uc73c\ub85c \uac14\ub2e4\uac00 \ub0a8\ucabd\uc73c\ub85c \uaebe\uc5b4 O_OUT\uc73c\ub85c\n  out_out: {points: [O, [0.18, 0.854], O_OUT]}\n  bay_in_1: {points: [E-1, P-1], reverse: true}        # \ucda9\uc804 \uce78: \ud6c4\uc9c4\uc73c\ub85c \ub4e4\uc5b4\uac00 \ubd81\ucabd\uc744 \ubcf4\uace0 \uc120\ub2e4\n  bay_in_2: {points: [E-2, P-2], reverse: true}\n  bay_in_3: {points: [E-3, P-3], reverse: true}\n  bay_out_1: {points: [P-1, E-1]}                      # \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4\n  bay_out_2: {points: [P-2, E-2]}\n  bay_out_3: {points: [P-3, E-3]}\nnav:  # Nav2 goal \uc774\uc74c(HALL \uc548). keepout, \uc9c4\uc5f4\ub300, \uc11c \uc788\ub294 \ub85c\ubd07\uc5d0 \ub108\ubb34 \uac00\uae4c\uc6b4 \uc30d\uc740 \uc787\uc9c0 \uc54a\ub294\ub2e4\n  - {nodes: [E-1, E-2, E-3]}\n  - {nodes: [E-3, Q2]}\n  - {nodes: [O_OUT, E-1]}\n  - {nodes: [O_OUT, E-2]}\n  - {nodes: [O_OUT, E-3]}\n  - {nodes: [O_IN, E-1]}\n  - {nodes: [O_IN, E-2]}\n  - {nodes: [O_OUT, O_IN]}                             # \uc6b0\ud68c\ub85c\ub85c \uac00\ub294 \uc774\uc74c\n  - {nodes: [O_IN, M_E]}                               # \uc6b0\ud68c\ub85c: \uac00\uc6b4\ub370 \ud1b5\ub85c\n  - {nodes: [M_E, Q2]}\n  # WORK\uc5d0\uc11c \ub113\uc740 \uacf3\uc73c\ub85c \ud480\ub824 \ub098\uac00\uae30: \ud55c \ubc29\ud5a5 Nav2 goal. extra_m\uc740 \uae38 \uace0\ub974\uae30\uc5d0\ub9cc \ub354\ud558\ub294 \uc81c\uc790\ub9ac \ub3cc\uae30 \uac12\uc774\ub2e4\n  - {nodes: [W, M_E], leave_dock: true, extra_m: 0.3}\n  - {nodes: [GAP_S, Q2]}                               # \ub098\ub208 goal\uc758 \ub458\uc9f8 \uc870\uac01(splits)\n# \ub098\ub208 goal(\ud574\uacb0\uc548 B, plan_split\uc774 \ucf1c\uc84c\uc744 \ub54c\ub9cc): from \uc0ac\uac01\ud615\uc5d0\uc11c to\ub85c \uac00\ub294 Nav2 goal\uc744 via\ub97c \uac70\uccd0 \ub458\ub85c \ubcf4\ub0b8\ub2e4\n# \uc0ac\uac01\ud615\uc740 \ub450 \uae38\uc758 NavFn \ube44\uc6a9\uc774 15 % \uc548\uc73c\ub85c \ube44\uc2b7\ud55c \uc790\ub9ac\ub2e4(\uadfc\uac70 docs/plan_flip_2026-11-24/two_ways.py)\nsplits:\n  - {to: Q2, via: GAP_S, from: [[0.75, 0.404, 1.20, 0.803], [0.0, 0.404, 0.40, 0.803]]}\n  - {to: Q2, via: M_E, from: [[0.40, 0.51, 0.75, 0.803], [0.575, 0.404, 0.75, 0.51]]}\nstations:\n  WORK: {dock: W, queue: [Q1, Q2], line: true, server: workcell, arms: [arm_left, arm_right], action: fill}\n  # \ub300\uae30 \uc790\ub9ac \ub458 \uc911 \uae38 \uac12\uc774 \uc2fc \ucabd\uc73c\ub85c \uac04\ub2e4(W\uc5d0\uc11c\ub294 \uae09\ud589 \ub05d O_X, \ub113\uc740 \uacf3\uc5d0\uc11c\ub294 O_IN)\n  OUTBOUND: {dock: O, queue: [O_IN, O_X], server: arm_ship, arms: [arm_ship], action: swap}\nparking: [P-1, P-2, P-3]\n"}
+{"t": 1796363205.0445747, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363205.9437678, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363206.1426022, "in": "on_robot_state", "args": ["pode2", 0.12000222362767853, 0.1000079104864084, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363206.143487, "in": "on_arm_state", "args": ["arm_ship", "IDLE", "", false, "51f29fcf-b710-4cc8-95ef-f1df28da9bb1", true]}
+{"t": 1796363206.1436365, "in": "tick", "args": []}
+{"t": 1796363206.2424395, "in": "on_arm_state", "args": ["arm_left", "IDLE", "", false, "e13b255a-1e8b-483d-b386-8278f29fc876", true]}
+{"t": 1796363206.2428803, "in": "on_arm_state", "args": ["arm_right", "IDLE", "", false, "e13b255a-1e8b-483d-b386-8278f29fc876", true]}
+{"t": 1796363206.2429748, "in": "tick", "args": []}
+{"t": 1796363206.3425524, "in": "on_robot_state", "args": ["pode2", 0.12000223255279684, 0.10000791048689515, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363206.3430748, "in": "tick", "args": []}
+{"t": 1796363206.4432456, "in": "tick", "args": []}
+{"t": 1796363206.5432236, "in": "on_robot_state", "args": ["pode2", 0.12000224147791515, 0.1000079104873819, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363206.5448244, "in": "tick", "args": []}
+{"t": 1796363206.6481676, "in": "tick", "args": []}
+{"t": 1796363206.7453463, "in": "on_robot_state", "args": ["pode2", 0.12000225932815176, 0.1000079104883554, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363206.7455997, "in": "tick", "args": []}
+{"t": 1796363206.8451033, "in": "tick", "args": []}
+{"t": 1796363206.9450197, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363206.9451745, "in": "on_robot_state", "args": ["pode2", 0.12000226825327007, 0.10000791048884215, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363206.9453912, "in": "tick", "args": []}
+{"t": 1796363207.0431604, "in": "tick", "args": []}
+{"t": 1796363207.1424487, "in": "on_robot_state", "args": ["pode2", 0.12000227717838838, 0.10000791048932889, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363207.1434896, "in": "tick", "args": []}
+{"t": 1796363207.2424362, "in": "tick", "args": []}
+{"t": 1796363207.3430364, "in": "on_robot_state", "args": ["pode2", 0.12000229169545826, 0.09998720174993418, 1.5710663553658446, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363207.3440034, "in": "tick", "args": []}
+{"t": 1796363207.4429555, "in": "tick", "args": []}
+{"t": 1796363207.544204, "in": "on_robot_state", "args": ["pode2", 0.12000230395374331, 0.10000791049078914, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363207.5452068, "in": "tick", "args": []}
+{"t": 1796363207.6429024, "in": "tick", "args": []}
+{"t": 1796363207.7468638, "in": "on_robot_state", "args": ["pode2", 0.12000231847081319, 0.09998720175139443, 1.5710663553658446, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363207.747123, "in": "tick", "args": []}
+{"t": 1796363207.8455887, "in": "tick", "args": []}
+{"t": 1796363207.9461846, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363207.946323, "in": "on_robot_state", "args": ["pode2", 0.12000232180397993, 0.10000791049176264, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363207.9465287, "in": "tick", "args": []}
+{"t": 1796363208.0443618, "in": "tick", "args": []}
+{"t": 1796363208.1427984, "in": "on_robot_state", "args": ["pode2", 0.12000233632104981, 0.09998720175236793, 1.5710663553658446, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363208.1433446, "in": "tick", "args": []}
+{"t": 1796363208.2448363, "in": "tick", "args": []}
+{"t": 1796363208.3430893, "in": "on_robot_state", "args": ["pode2", 0.12000234857933487, 0.10000791049322288, 1.570635372210039, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363208.344228, "in": "tick", "args": []}
+{"t": 1796363208.443881, "in": "tick", "args": []}
+{"t": 1796363208.5427535, "in": "on_robot_state", "args": ["pode2", 0.12000237202152306, 0.09998720175431493, 1.5710663553658446, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363208.5441008, "in": "tick", "args": []}
+{"t": 1796363208.6433177, "in": "tick", "args": []}
+{"t": 1796363208.744999, "in": "on_robot_state", "args": ["pode2", 0.12000238094664137, 0.09998720175480168, 1.5710663553658446, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363208.7452571, "in": "tick", "args": []}
+{"t": 1796363208.8507564, "in": "tick", "args": []}
+{"t": 1796363208.9428995, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363208.9434168, "in": "on_robot_state", "args": ["pode2", 0.12000238987175967, 0.09998720175528843, 1.5710663553658446, "IDLE", 94.81999969482422, "pode2"]}
+{"t": 1796363208.9436355, "in": "tick", "args": []}
+{"t": 1796363209.0425577, "in": "tick", "args": []}
+{"t": 1796363209.1426425, "in": "on_robot_state", "args": ["pode2", 0.12000241105516303, 0.10000791049663013, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363209.1433024, "in": "tick", "args": []}
+{"t": 1796363209.2429507, "in": "tick", "args": []}
+{"t": 1796363209.346015, "in": "on_robot_state", "args": ["pode2", 0.12000242890539965, 0.10000791049760363, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363209.3462894, "in": "tick", "args": []}
+{"t": 1796363209.4442708, "in": "tick", "args": []}
+{"t": 1796363209.5458627, "in": "on_robot_state", "args": ["pode2", 0.12000242890539965, 0.10000791049760363, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363209.5461287, "in": "tick", "args": []}
+{"t": 1796363209.6431713, "in": "tick", "args": []}
+{"t": 1796363209.7430437, "in": "on_robot_state", "args": ["pode2", 0.12000243783051796, 0.10000791049809038, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363209.7443419, "in": "tick", "args": []}
+{"t": 1796363209.8428342, "in": "tick", "args": []}
+{"t": 1796363209.94248, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363209.9436274, "in": "on_robot_state", "args": ["pode2", 0.12000244675563627, 0.10000791049857713, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363209.9438376, "in": "tick", "args": []}
+{"t": 1796363210.0459633, "in": "tick", "args": []}
+{"t": 1796363210.142564, "in": "on_robot_state", "args": ["pode2", 0.12000245568075459, 0.10000791049906388, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363210.1433802, "in": "tick", "args": []}
+{"t": 1796363210.2447112, "in": "tick", "args": []}
+{"t": 1796363210.3425217, "in": "on_robot_state", "args": ["pode2", 0.12000246127270615, 0.09998720175918241, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363210.3434708, "in": "tick", "args": []}
+{"t": 1796363210.4462805, "in": "tick", "args": []}
+{"t": 1796363210.5449295, "in": "on_robot_state", "args": ["pode2", 0.1200024824561095, 0.10000791050052413, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363210.546076, "in": "tick", "args": []}
+{"t": 1796363210.6432602, "in": "tick", "args": []}
+{"t": 1796363210.7783625, "in": "on_robot_state", "args": ["pode2", 0.12000249697317938, 0.09998720176112941, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363210.7786422, "in": "tick", "args": []}
+{"t": 1796363210.847526, "in": "tick", "args": []}
+{"t": 1796363210.943361, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363210.944195, "in": "on_robot_state", "args": ["pode2", 0.12000250030634613, 0.10000791050149763, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363210.9449189, "in": "tick", "args": []}
+{"t": 1796363211.042464, "in": "tick", "args": []}
+{"t": 1796363211.1429267, "in": "on_robot_state", "args": ["pode2", 0.120002514823416, 0.0999872017621029, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363211.1445496, "in": "tick", "args": []}
+{"t": 1796363211.242464, "in": "tick", "args": []}
+{"t": 1796363211.343753, "in": "on_robot_state", "args": ["pode2", 0.12000252708170106, 0.10000791050295788, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363211.3441043, "in": "tick", "args": []}
+{"t": 1796363211.4452662, "in": "tick", "args": []}
+{"t": 1796363211.543403, "in": "on_robot_state", "args": ["pode2", 0.12000254159877094, 0.09998720176356315, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363211.543704, "in": "tick", "args": []}
+{"t": 1796363211.6442292, "in": "tick", "args": []}
+{"t": 1796363211.744846, "in": "on_robot_state", "args": ["pode2", 0.12000255944900756, 0.09998720176453665, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363211.7451575, "in": "tick", "args": []}
+{"t": 1796363211.847269, "in": "tick", "args": []}
+{"t": 1796363211.9436033, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363211.943802, "in": "on_robot_state", "args": ["pode2", 0.1200025717072926, 0.10000791050539162, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363211.9440234, "in": "tick", "args": []}
+{"t": 1796363212.0424516, "in": "tick", "args": []}
+{"t": 1796363212.1432226, "in": "on_robot_state", "args": ["pode2", 0.1200025862243625, 0.0999872017659969, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363212.1446373, "in": "tick", "args": []}
+{"t": 1796363212.2430646, "in": "tick", "args": []}
+{"t": 1796363212.3500624, "in": "on_robot_state", "args": ["pode2", 0.12000260740776585, 0.10000791050733861, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363212.3503404, "in": "tick", "args": []}
+{"t": 1796363212.444924, "in": "tick", "args": []}
+{"t": 1796363212.544875, "in": "on_robot_state", "args": ["pode2", 0.12000261299971741, 0.09998720176745715, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363212.5452101, "in": "tick", "args": []}
+{"t": 1796363212.64512, "in": "tick", "args": []}
+{"t": 1796363212.744874, "in": "on_robot_state", "args": ["pode2", 0.12000263084995404, 0.09998720176843065, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363212.7451286, "in": "tick", "args": []}
+{"t": 1796363212.8426414, "in": "tick", "args": []}
+{"t": 1796363212.9426057, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363212.9435508, "in": "on_robot_state", "args": ["pode2", 0.12000263977507235, 0.0999872017689174, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363212.9437912, "in": "tick", "args": []}
+{"t": 1796363213.0426104, "in": "tick", "args": []}
+{"t": 1796363213.1429822, "in": "on_robot_state", "args": ["pode2", 0.1200026520333574, 0.10000791050977235, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363213.1437855, "in": "tick", "args": []}
+{"t": 1796363213.2460978, "in": "tick", "args": []}
+{"t": 1796363213.3435397, "in": "on_robot_state", "args": ["pode2", 0.12000266988359402, 0.10000791051074585, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363213.3438938, "in": "tick", "args": []}
+{"t": 1796363213.443775, "in": "tick", "args": []}
+{"t": 1796363213.5431063, "in": "on_robot_state", "args": ["pode2", 0.12000269332578221, 0.0999872017718379, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363213.5433207, "in": "tick", "args": []}
+{"t": 1796363213.6457777, "in": "tick", "args": []}
+{"t": 1796363213.7426329, "in": "on_robot_state", "args": ["pode2", 0.12000271117601882, 0.0999872017728114, 1.5710663553658446, "IDLE", 94.25, "pode2"]}
+{"t": 1796363213.7432156, "in": "tick", "args": []}
+{"t": 1796363213.8439412, "in": "tick", "args": []}
+{"t": 1796363213.9436953, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363213.9439247, "in": "on_robot_state", "args": ["pode2", 0.12000272343430388, 0.10000791051366635, 1.570635372210039, "IDLE", 94.25, "pode2"]}
+{"t": 1796363213.944183, "in": "tick", "args": []}
+{"t": 1796363214.045495, "in": "tick", "args": []}
+{"t": 1796363214.144081, "in": "on_robot_state", "args": ["pode2", 0.12000272343430388, 0.10000791051366635, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363214.1450863, "in": "tick", "args": []}
+{"t": 1796363214.2436924, "in": "tick", "args": []}
+{"t": 1796363214.3455043, "in": "on_robot_state", "args": ["pode2", 0.12000273795137376, 0.09998720177427163, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363214.3465, "in": "tick", "args": []}
+{"t": 1796363214.4438848, "in": "tick", "args": []}
+{"t": 1796363214.5432649, "in": "on_robot_state", "args": ["pode2", 0.12000275580161038, 0.09998720177524513, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363214.5435452, "in": "tick", "args": []}
+{"t": 1796363214.6433089, "in": "tick", "args": []}
+{"t": 1796363214.7429504, "in": "on_robot_state", "args": ["pode2", 0.120002773651847, 0.09998720177621863, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363214.743311, "in": "tick", "args": []}
+{"t": 1796363214.8469012, "in": "tick", "args": []}
+{"t": 1796363214.9425676, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363214.9426823, "in": "on_robot_state", "args": ["pode2", 0.12000280042720193, 0.09998720177767888, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363214.9432578, "in": "tick", "args": []}
+{"t": 1796363215.0427577, "in": "tick", "args": []}
+{"t": 1796363215.1448984, "in": "on_robot_state", "args": ["pode2", 0.12000280935232024, 0.09998720177816563, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363215.145293, "in": "tick", "args": []}
+{"t": 1796363215.2482934, "in": "tick", "args": []}
+{"t": 1796363215.3435812, "in": "on_robot_state", "args": ["pode2", 0.12000281827743854, 0.09998720177865238, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363215.3438787, "in": "tick", "args": []}
+{"t": 1796363215.4438891, "in": "tick", "args": []}
+{"t": 1796363215.5447507, "in": "on_robot_state", "args": ["pode2", 0.1200028305357236, 0.10000791051950735, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363215.5450041, "in": "tick", "args": []}
+{"t": 1796363215.6425333, "in": "tick", "args": []}
+{"t": 1796363215.7429323, "in": "on_robot_state", "args": ["pode2", 0.12000283612767516, 0.09998720177962588, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363215.7444441, "in": "tick", "args": []}
+{"t": 1796363215.843114, "in": "tick", "args": []}
+{"t": 1796363215.9428163, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363215.9434419, "in": "on_robot_state", "args": ["pode2", 0.12000284838596022, 0.10000791052048084, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363215.9435937, "in": "tick", "args": []}
+{"t": 1796363216.0475476, "in": "tick", "args": []}
+{"t": 1796363216.1455069, "in": "on_robot_state", "args": ["pode2", 0.12000285731107853, 0.1000079105209676, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363216.1476734, "in": "tick", "args": []}
+{"t": 1796363216.2482615, "in": "tick", "args": []}
+{"t": 1796363216.3448248, "in": "on_robot_state", "args": ["pode2", 0.12000287182814841, 0.09998720178157287, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363216.3450892, "in": "tick", "args": []}
+{"t": 1796363216.4448571, "in": "tick", "args": []}
+{"t": 1796363216.546797, "in": "on_robot_state", "args": ["pode2", 0.12000288967838503, 0.09998720178254637, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363216.5470603, "in": "tick", "args": []}
+{"t": 1796363216.6429596, "in": "tick", "args": []}
+{"t": 1796363216.742645, "in": "on_robot_state", "args": ["pode2", 0.12000289301155176, 0.10000791052291458, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363216.7429721, "in": "tick", "args": []}
+{"t": 1796363216.8426335, "in": "tick", "args": []}
+{"t": 1796363216.9426908, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363216.9428415, "in": "on_robot_state", "args": ["pode2", 0.12000290193667007, 0.10000791052340133, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363216.9430606, "in": "tick", "args": []}
+{"t": 1796363217.0429356, "in": "tick", "args": []}
+{"t": 1796363217.1431952, "in": "on_robot_state", "args": ["pode2", 0.12000291978690669, 0.10000791052437483, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363217.1434705, "in": "tick", "args": []}
+{"t": 1796363217.243334, "in": "tick", "args": []}
+{"t": 1796363217.3427036, "in": "on_robot_state", "args": ["pode2", 0.12000293763714331, 0.10000791052534833, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363217.3439412, "in": "tick", "args": []}
+{"t": 1796363217.443072, "in": "tick", "args": []}
+{"t": 1796363217.5437844, "in": "on_robot_state", "args": ["pode2", 0.1200029610793315, 0.09998720178644037, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363217.546386, "in": "tick", "args": []}
+{"t": 1796363217.642537, "in": "tick", "args": []}
+{"t": 1796363217.744037, "in": "on_robot_state", "args": ["pode2", 0.12000297333761656, 0.10000791052729532, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363217.745458, "in": "tick", "args": []}
+{"t": 1796363217.8426232, "in": "tick", "args": []}
+{"t": 1796363217.9449735, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1796363217.9453197, "in": "on_robot_state", "args": ["pode2", 0.12000299118785317, 0.10000791052826882, 1.570635372210039, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363217.945577, "in": "tick", "args": []}
+{"t": 1796363218.0431201, "in": "tick", "args": []}
+{"t": 1796363218.1432502, "in": "on_robot_state", "args": ["pode2", 0.12000300570492306, 0.09998720178887412, 1.5710663553658446, "IDLE", 95.4800033569336, "pode2"]}
+{"t": 1796363218.143554, "in": "tick", "args": []}

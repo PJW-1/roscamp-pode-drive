@@ -1,0 +1,21 @@
+tag: 1204_trim2b
+ctl: G
+miss_all: 1
+miss_legs: 1
+legs: 15:07:15~15:07:32 15:08:20~15:08:28
+n: 323
+p50: 10.916
+p95: 17.579
+max: 39.395
+over50: 0
+p95_ok: True
+over_ok: True
+pred: calls=323 predicted=323 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=77.3 dyaw_abs_mean=0.0146 predict_us_mean=98.2 predict_us_max=2615.1 predict_over_500us=7
+busy_mean: 69.2
+busy_p95: 84.8
+top_n: 121
+burst: {'seconds': 0, 'groups': [], 'gaps_s': [], 'sshd_seconds': 0}
+window: 15:06:53~15:08:59
+throttle_start: 0x0 67.2
+throttle_end: 0x0 73.0
+끝 AMCL 자세: x 0.133 y 0.139 yaw 91.5도 (P-1 0.12, 0.10, 90도와 차 4.1 cm, 1.5도)
