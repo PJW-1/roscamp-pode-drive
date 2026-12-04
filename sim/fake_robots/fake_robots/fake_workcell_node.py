@@ -376,6 +376,8 @@ class FakeWorkcellNode(Node):
                 total = sum(run.placed.values())
                 snapshot = Counter(run.placed)  # 두 팔 합친 종류별 누적. 잠금 밖에서 읽지 않는다
             self._placed[arm] += 1
+            # contract 1.5: placed = 이 목표의 종류별 누적(두 팔 합, 0인 종류 뺌, 합 = placed_total).
+            # 실물 Phody와 같은 모양이라 fleet은 이 값을 담기 진행 · 팔 재시작 기록에 그대로 쓴다
             run.handle.publish_feedback(FillBasket.Feedback(
                 arm_id=arm, phase="PLACED", placed_total=total,
                 placed=order_items(snapshot)))
