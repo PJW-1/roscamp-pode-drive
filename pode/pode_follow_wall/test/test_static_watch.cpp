@@ -794,3 +794,50 @@ TEST(MatchWatch, NoProgressStaysUntilTheLatchIsCleared)
   mw.clearLatch();
   EXPECT_FALSE(mw.evaluate(6.5).no_progress);
 }
+
+// 의심 뒤 scan이 끊기면 묶어 둔 처음 scan과 같은 마지막 scan이 같은 표를 되풀이한다.
+// 마지막 scan이 0.5 s보다 오래되면 모름이고 진행 없음으로 가지 않는다
+TEST(MatchWatch, AStaleLastScanIsUnknownAndDoesNotConfirm)
+{
+  MatchWatch mw{matchParams()};
+  std::mt19937 rng(1);
+  const Pose2 body{1.0, 0.5, 0.0};
+  double suspect = -1.0;
+  bool no_progress = false, ready_after = false;
+  for (int k = 0; k * 0.05 <= 8.0 + 1e-9; ++k) {
+    const double t = k * 0.05;
+    const bool stopped = suspect >= 0.0;
+    mw.addOdom(t, stopped ? 0.0 : 0.12, 0.0, 0.05);
+    if (!stopped && k % 2 == 0) {  // 의심부터 scan이 오지 않는다
+      mw.addScan(t, wallScan(body, kArena, rng, 0.01), -M_PI, 2.0 * M_PI / 640.0, 0.05, 12.0,
+        kLaser);
+    }
+    const auto s = mw.evaluate(t);
+    if (s.suspect && suspect < 0.0) {suspect = t;}
+    no_progress = no_progress || s.no_progress;
+    if (suspect >= 0.0 && t > suspect + 0.6) {ready_after = ready_after || s.ready;}
+  }
+  ASSERT_GT(suspect, 0.0);
+  EXPECT_FALSE(no_progress);
+  EXPECT_FALSE(ready_after);
+}
+
+// 360°가 아닌 scan(-135°..+135°, 빔 480개): angle_min에서 180°보다 먼 방향도 쓴다
+TEST(MatchVotes, A270DegreeScanUsesEveryDirection)
+{
+  std::mt19937 rng(3);
+  const Pose2 a{0.6, 0.4, 0.3};
+  const auto ra = wallScan(a, kArena, rng, 0.01);
+  const auto ra2 = wallScan(a, kArena, rng, 0.01);
+  const double inc = 2.0 * M_PI / 640.0;
+  const Pose2 rel{0.05, 0.0, 0.0};
+  const MatchVotes full = matchVotes(ra, ra2, -M_PI, inc, kLaser, rel, 0.03, 0.02);
+  // 빔 80..559 = -135°..+135°
+  const std::vector<float> pa(ra.begin() + 80, ra.begin() + 560);
+  const std::vector<float> pa2(ra2.begin() + 80, ra2.begin() + 560);
+  const MatchVotes part = matchVotes(pa, pa2, -0.75 * M_PI, inc, kLaser, rel, 0.03, 0.02);
+  ASSERT_GT(full.stay, 200);
+  // 480/640 = 0.75. 앞 180°만 쓰면 0.5 안팎
+  EXPECT_GT(part.stay, 0.65 * full.stay);
+  EXPECT_LT(part.move, 20);
+}

@@ -1,6 +1,7 @@
 // 플러그인 시험: 같은 값의 RPP를 따로 띄워 같은 입력에서 cmd_vel을 견준다
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -965,6 +966,43 @@ TEST_F(FollowWallMatchTest, DrivingAlongAWallIsNotSuspected)
   EXPECT_GT(x, 1.2);
 }
 
+// 의심이 풀린 주기와 움직임이 보인 주기가 다르면 moving만 바뀐다. 그것도 내보내야 pode_fsm이 안다
+TEST_F(FollowWallMatchTest, AChangeOfMovingAloneIsPublished)
+{
+  const double wall = kPathY + 0.086;
+  fw_->feedMap(worldMap({}, {wall}));
+  const std::vector<Seg> segs{{0.5, wall, 4.5, wall}, {4.5, 1.0, 4.5, wall}, {0.5, 1.0, 4.5, 1.0},
+    {0.5, 1.0, 0.5, wall}};
+  std::vector<pode_follow_wall::msg::StaticWatch> got;
+  auto sub = node_->create_subscription<pode_follow_wall::msg::StaticWatch>(
+    "FollowWall/static_watch", 100,
+    [&](pode_follow_wall::msg::StaticWatch::ConstSharedPtr m) {got.push_back(*m);});
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node_->get_node_base_interface());
+  for (int i = 0; i < 40 && node_->count_publishers("FollowWall/static_watch") == 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  double x = 1.05;
+  bool moving = false;
+  for (int k = 0; k < 80; ++k) {
+    const Pose p{x, kPathY, 0.0};
+    const auto c = watchStep(p, p, segs, 0.005);
+    ASSERT_FALSE(fw_->watchState().suspect) << k;
+    moving = moving || fw_->watchState().moving;
+    x += c.fw.linear.x * 0.025;
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  for (int i = 0; i < 10; ++i) {
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  ASSERT_TRUE(moving);
+  ASSERT_FALSE(got.empty());
+  EXPECT_FALSE(got.front().moving);
+  EXPECT_TRUE(std::any_of(got.begin(), got.end(), [](const auto & m) {return m.moving;}));
+}
+
 TEST_F(FollowWallTest, AnUnknownProgressModeIsRefused)
 {
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("fw_bad_mode");
@@ -987,6 +1025,35 @@ TEST_F(FollowWallWatchTest, DrivingNormallyIsNeitherAnObstacleNorSuspected)
     ASSERT_DOUBLE_EQ(c.fw.linear.x, c.rpp.linear.x) << x;
     ASSERT_DOUBLE_EQ(c.fw.angular.z, c.rpp.angular.z) << x;
   }
+}
+
+// scan_change 방식은 moving이 늘 거짓이다: 바르게 달리면 처음 한 번만 내보낸다
+TEST_F(FollowWallWatchTest, DrivingNormallyPublishesOnlyOnce)
+{
+  fw_->feedMap(worldMap({}, {}));
+  const std::vector<Seg> room{{0.5, 1.0, 4.5, 1.0}, {4.5, 1.0, 4.5, 3.0}, {4.5, 3.0, 0.5, 3.0},
+    {0.5, 3.0, 0.5, 1.0}};
+  int got = 0;
+  auto sub = node_->create_subscription<pode_follow_wall::msg::StaticWatch>(
+    "FollowWall/static_watch", 100,
+    [&](pode_follow_wall::msg::StaticWatch::ConstSharedPtr) {++got;});
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node_->get_node_base_interface());
+  for (int i = 0; i < 40 && node_->count_publishers("FollowWall/static_watch") == 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  for (double x = 1.05; x < 1.6; x += 0.003) {
+    const Pose p{x, kPathY, 0.0};
+    watchStep(p, p, room, 0.01);
+    ASSERT_FALSE(fw_->watchState().moving) << x;
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  for (int i = 0; i < 10; ++i) {
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  EXPECT_EQ(got, 1);
 }
 
 // controller_server처럼 이름으로 플러그인을 띄울 수 있다

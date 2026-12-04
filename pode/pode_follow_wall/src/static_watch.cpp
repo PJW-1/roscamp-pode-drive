@@ -449,11 +449,20 @@ MatchVotes matchVotes(
   auto residual = [&](const Pose2 & tf, double px, double py) {
       const double c = std::cos(tf.yaw), s = std::sin(tf.yaw);
       const double qx = tf.x + c * px - s * py, qy = tf.y + s * px + c * py;
-      double f = wrapAngle(std::atan2(qy, qx) - angle_min) / angle_increment;
+      double f;
       if (full) {
+        f = wrapAngle(std::atan2(qy, qx) - angle_min) / angle_increment;
         f = std::fmod(f + static_cast<double>(n), static_cast<double>(n));
-      } else if (f < 0.0 || f > static_cast<double>(n - 1)) {
-        return kNoSurface;
+      } else {
+        // 360°가 아니면 angle_min부터 0..2π로 접어 빔 범위 안인지 본다
+        double a = std::fmod(std::atan2(qy, qx) - angle_min, 2.0 * M_PI);
+        if (a < 0.0) {
+          a += 2.0 * M_PI;
+        }
+        f = a / angle_increment;
+        if (f > static_cast<double>(n - 1)) {
+          return kNoSurface;
+        }
       }
       const std::size_t i0 = static_cast<std::size_t>(std::floor(f)) % n;
       const std::size_t i1 = (i0 + 1) % n;
@@ -562,6 +571,10 @@ bool MatchWatch::measure(double t, ProgressState & s)
     }
   }
   const Scan & last = scans_.back();
+  // scan이 끊겼다: 같은 마지막 scan으로 같은 표를 되풀이하지 않는다(모름)
+  if (t - last.t > kCycleGap) {
+    return false;
+  }
   if (&last == first || last.t <= first->t || last.r.size() != first->r.size()) {
     return false;
   }

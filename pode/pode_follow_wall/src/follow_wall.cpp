@@ -528,7 +528,7 @@ void FollowWall::publishWatch(bool force)
   const double t = clock_->now().seconds();
   const auto & s = watch_state_;
   const bool changed = !published_ || s.obstacle != pub_obstacle_ || s.suspect != pub_suspect_ ||
-    s.no_progress != pub_no_progress_;
+    s.no_progress != pub_no_progress_ || s.moving != pub_moving_;
   const bool held = (s.obstacle || s.suspect || s.no_progress) &&
     t - last_publish_t_ >= watch_.republish;
   if (!(force || changed || held)) {
@@ -541,6 +541,7 @@ void FollowWall::publishWatch(bool force)
   pub_obstacle_ = s.obstacle;
   pub_suspect_ = s.suspect;
   pub_no_progress_ = s.no_progress;
+  pub_moving_ = s.moving;
   last_publish_t_ = t;
 }
 
