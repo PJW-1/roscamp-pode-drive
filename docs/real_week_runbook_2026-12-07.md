@@ -205,7 +205,7 @@ SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 apply
 
   - 확인할 출력: `바꾸기 전 상태`(로봇 `~/nav2fleet_real/logs/cpu_trim_before.txt`), `+` 명령 셋, `바꾼 뒤 상태`에서 `jupyter_active=inactive`, `default_target=multi-user.target`, `display_manager_active=inactive`.
   - 스택이 돌면 거절한다(끝 코드 1). sudo가 비밀번호를 물으면 아무것도 바꾸지 않고 끝난다. 그때는 `ssh -t $P2 'sudo -v'`로 한 번 인증한 뒤 다시 친다.
-- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager` 시작. 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
+- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager`도 저장값대로 시작 · 정지. 로봇의 상태 파일이 없으면 거절한다(끝 코드 1, 12-04 상태로 되돌리려면 `REVERT_ASSUME_1204=1`). 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
 
 ### 3.3 FollowWall amcl 판 (pode2, 계획서 `exp/real-follow-wall-amcl-2026-12-04` `d4974937` `docs/real_follow_wall_amcl_plan_2026-12-04.md` 그대로)
 
