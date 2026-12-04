@@ -195,7 +195,7 @@
 |---|---|---|---|
 | 0.1절 `G_settle` 멈춤 거리 | 목표 0.19 m 앞 | 0.096 m 앞 | 6절 자리 (0.582, 0.317)와 목표 (0.64, 0.24)의 거리. 0.19 m는 `G` 5번 판 (0.493, 0.363)의 거리(0.192 m)다. 계산은 [확정]이지만, 6절 자리는 집 PC 스크립트 값이라 학원 PC 원자료로 다시 확인하지 못했다 |
 | 6절 v1 `G_settle` 9번 판 멈춘 시간 | 11.1 s | 10 s 넘음(`blocked` 1, `stall_far_s` 0) | csv 값 [확정]. 11.1 s는 집 PC scratchpad 값이라 학원 PC에서 다시 셀 수 없음 |
-| 6절 네 멈춤의 거리 범위 | 0.08 ~ 0.19 m | 0.096 ~ 0.192 m | 같은 계산 [확정] (`fix_1204_evening/stall_check.out`) |
+| 6절 네 멈춤의 거리 범위 | 0.08 ~ 0.19 m | 0.096 ~ 0.192 m | 같은 계산(`fix_1204_evening/stall_check.out`), 6절 자리는 집 PC 스크립트 값 |
 
 - [확정] 판정은 그대로 **미달**이다. 커밋된 csv에 `settle_analyze.stalled`(`blocked` > 0 또는 `stall_far_s` > 10)를 그대로 적용하면 v2 `G_settle`의 10 s 멈춤은 `ST_oe3` to_e3 9번 판 하나(`blocked` 1, `stall_far_s` 10.87), `ST_e3box`는 0이다. v1 참고 칸의 `G_settle`도 to_e3 9번 판 하나로 `summary.md`와 같다(`fix_1204_evening/stall_check.py`, 출력 `fix_1204_evening/stall_check.out`).
 - 기준 문서는 건드리지 않았다.
