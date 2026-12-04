@@ -20,6 +20,7 @@ ssh() {
   local host=$1; shift
   local cmd="$*"
   printf '%s|%s|%s\n' "$host" "$opts" "${cmd//$'\n'/ }" >> "$SSH_LOG"  # 원격 명령 하나 = 한 줄
+  [ -n "${SSH_FAIL_MATCH:-}" ] && [[ $cmd == *"$SSH_FAIL_MATCH"* ]] && return 255  # 접속 오류 대역
   HOME="$FAKE_HOME" PATH="$stub_dir:$PATH" bash -c "$*"
 }
 # Windows(Git Bash)에서 돌 때는 경로를 바꾼다
@@ -31,7 +32,7 @@ exec bash "$script" "$@"
 '''
 
 
-def _robot(tmp_path, running=False, sudo_ok=True):
+def _robot(tmp_path, running=False, sudo_ok=True, running_by_name=False):
     home = tmp_path / "home"
     (home / "nav2fleet_real" / "logs").mkdir(parents=True)
     stub = tmp_path / "stub"
@@ -40,7 +41,7 @@ def _robot(tmp_path, running=False, sudo_ok=True):
     stubs = {
         "systemctl": f'echo "$*" >> "{calls}"\ncase $1 in is-enabled) echo enabled;; is-active) echo active;;'
                      ' get-default) echo graphical.target;; esac\n',
-        "pgrep": f'case "$*" in *-g*) exit {0 if running else 1};; *) echo 1;; esac\n',
+        "pgrep": f'case "$*" in *-g*) exit {0 if running else 1};; *"-f "*) exit {0 if running_by_name else 1};; *) echo 1;; esac\n',
         "sudo": ('[ "$1" = -n ] && shift\n' + ('exec "$@"\n' if sudo_ok else 'echo "password required" >&2; exit 1\n')),
     }
     for name, body in stubs.items():
@@ -98,6 +99,24 @@ def test_apply_refuses_while_the_stack_runs(tmp_path):
     assert not any("sudo -n systemctl" in s for s in sent)
 
 
+def test_apply_refuses_when_only_the_launch_name_shows_it_running(tmp_path):
+    home, stub, calls = _robot(tmp_path, running_by_name=True)  # logs/launch.pid 없음
+    run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 1
+    assert "스택" in run.stdout and "알 수 없다" not in run.stdout
+    assert not any("sudo -n systemctl" in s for s in sent)
+
+
+def test_apply_stops_when_the_stack_check_cannot_connect(tmp_path):
+    home, stub, calls = _robot(tmp_path)
+    run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub,
+                     extra={"SSH_FAIL_MATCH": "pgrep -g"})
+    assert run.returncode == 1
+    assert "멈춤" in run.stdout and "알 수 없다" in run.stdout
+    assert not any("sudo -n systemctl" in s for s in sent)
+    assert not (home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt").exists()
+
+
 def test_apply_stops_when_sudo_asks_for_a_password(tmp_path):
     home, stub, calls = _robot(tmp_path, sudo_ok=False)
     run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
@@ -116,10 +135,33 @@ def test_revert_restores_the_saved_state(tmp_path):
     run, sent = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
     assert run.returncode == 0, run.stdout + run.stderr
     done = calls.read_text(encoding="utf-8").splitlines()
-    for c in ("set-default graphical.target", "enable --now jupyter.service", "start display-manager.service"):
+    for c in ("set-default graphical.target", "enable jupyter.service", "start jupyter.service",
+              "start display-manager.service"):
         assert c in done
     assert not (logs / "cpu_trim_before.txt").exists()
     assert len(list(logs.glob("cpu_trim_reverted_*.txt"))) == 1
+
+
+@pytest.mark.parametrize("enabled, active, want, not_want", [
+    ("enabled", "active", ["enable jupyter.service", "start jupyter.service"], ["disable jupyter.service", "stop jupyter.service"]),
+    ("enabled", "inactive", ["enable jupyter.service", "stop jupyter.service"], ["disable jupyter.service", "start jupyter.service"]),
+    ("disabled", "active", ["disable jupyter.service", "start jupyter.service"], ["enable jupyter.service", "stop jupyter.service"]),
+    ("disabled", "inactive", ["disable jupyter.service", "stop jupyter.service"], ["enable jupyter.service", "start jupyter.service"]),
+])
+def test_revert_restores_jupyter_enabled_and_active_separately(tmp_path, enabled, active, want, not_want):
+    home, stub, calls = _robot(tmp_path)
+    logs = home / "nav2fleet_real" / "logs"
+    (logs / "cpu_trim_before.txt").write_text(
+        f"jupyter_enabled={enabled}\njupyter_active={active}\ndefault_target=graphical.target\n"
+        "display_manager_active=inactive\n", encoding="utf-8")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
+    assert run.returncode == 0, run.stdout + run.stderr
+    done = calls.read_text(encoding="utf-8").splitlines()
+    for c in want:
+        assert c in done
+    for c in not_want:
+        assert c not in done
+    assert not any("--now" in c for c in done)
 
 
 @pytest.mark.parametrize("args, extra", [(("pinky@robot", "now"), {}), ((), {}),

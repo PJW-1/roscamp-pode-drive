@@ -17,7 +17,7 @@ SSH_MUX=${SSH_MUX-1}
 [[ $SSH_MUX == 0 || $SSH_MUX == 1 ]] || { echo "bad SSH_MUX: $SSH_MUX (0 or 1)"; exit 2; }
 mux=()
 [ "$SSH_MUX" = 0 ] || mux=(-o ControlMaster=auto -o "ControlPath=${XDG_RUNTIME_DIR:-/tmp}/real_pode_%C" -o ControlPersist=600)
-rs() { ssh "${mux[@]}" -o BatchMode=yes -o ConnectTimeout=5 "$host" "cd ~/nav2fleet_real || exit 1; $1"; }
+rs() { ssh "${mux[@]}" -o BatchMode=yes -o ConnectTimeout=5 "$host" "cd ~/nav2fleet_real || exit 3; $1"; }
 
 # 로봇 상태 한 줄씩(이름=값). revert가 이 꼴을 읽는다
 STATE='echo "jupyter_enabled=$(systemctl is-enabled jupyter.service 2>&1 | head -1)"
@@ -33,19 +33,29 @@ APPLY=(
 )
 # 되돌리기: 저장한 값(없으면 12-04에 본 값)으로
 REVERT='f=logs/cpu_trim_before.txt
-tgt=graphical.target; jen=enabled; dma=active
+tgt=graphical.target; jen=enabled; jac=active; dma=active
 if [ -f "$f" ]; then
   tgt=$(sed -n "s/^default_target=//p" "$f"); jen=$(sed -n "s/^jupyter_enabled=//p" "$f")
-  dma=$(sed -n "s/^display_manager_active=//p" "$f")
+  jac=$(sed -n "s/^jupyter_active=//p" "$f"); dma=$(sed -n "s/^display_manager_active=//p" "$f")
 else
   echo "저장한 상태 파일이 없다: 12-04에 본 상태(graphical.target, jupyter 켬, 로그인 화면 켬)로 되돌린다"
 fi
 case $tgt in graphical.target|multi-user.target) ;; *) echo "모르는 default target: $tgt"; exit 1 ;; esac
 sudo -n systemctl set-default "$tgt" || exit 1
-if [ "$jen" = enabled ]; then sudo -n systemctl enable --now jupyter.service || exit 1; fi
+# jupyter는 켜짐(enabled)과 돎(active)을 따로 되살린다
+case $jen in
+  enabled) sudo -n systemctl enable jupyter.service || exit 1 ;;
+  disabled) sudo -n systemctl disable jupyter.service || exit 1 ;;
+esac
+case $jac in
+  active) sudo -n systemctl start jupyter.service || exit 1 ;;
+  inactive) sudo -n systemctl stop jupyter.service || exit 1 ;;
+esac
 if [ "$dma" = active ]; then sudo -n systemctl start display-manager.service || exit 1; fi
 [ ! -f "$f" ] || mv "$f" "logs/cpu_trim_reverted_$(date +%Y%m%d_%H%M%S).txt"'
-STACK_UP='[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null'
+# 끝 코드: 0 돈다, 1 없다, 그 밖(ssh 255, 폴더 없음 3, pgrep 오류 2)은 모른다. pid 파일이 없거나 틀려도 launch 이름으로 찾는다
+STACK_UP='if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then exit 0; fi
+pgrep -f "[r]os2 launch|[r]eal_pode.launch.py" > /dev/null'
 
 echo "== $host 지금 상태"
 now=$(rs "$STATE") || { echo "로봇 $host에 ssh가 안 된다"; exit 1; }
@@ -55,15 +65,20 @@ if [ "$mode" = show ]; then
   echo "== apply가 칠 명령(사용자 결정 뒤에만: robot_cpu_trim.sh $host apply)"
   echo "  (바꾸기 전 상태를 logs/cpu_trim_before.txt에 남긴다. 이미 있으면 덮어쓰지 않는다)"
   printf '  %s\n' "${APPLY[@]}"
-  echo "== revert가 칠 명령: logs/cpu_trim_before.txt의 default target으로 set-default, jupyter가 켜져 있었으면"
-  echo "  enable --now, 로그인 화면이 돌았으면 start display-manager.service"
+  echo "== revert가 칠 명령: logs/cpu_trim_before.txt의 default target으로 set-default, jupyter의 켜짐 · 돎을 따로"
+  echo "  (enable | disable, start | stop), 로그인 화면이 돌았으면 start display-manager.service"
   echo "== 잃는 것: 로봇에서 jupyter 노트북, 모니터를 꽂았을 때의 로그인 화면. ROS 그래프와는 무관하다(cpu_trim README 6절)"
   echo "== plymouthd(멈춘 부팅 화면)는 apply가 끄지 않는다. multi-user.target으로 다시 부팅하면 뜨지 않을 것으로 본다 [추측]"
   echo "보여 주기만 했다: 로봇을 바꾸지 않았다"
   exit 0
 fi
 
-rs "$STACK_UP" && { echo "로봇에서 스택(start.sh)이 돈다: stop.sh로 내린 뒤 다시 한다. 아무것도 바꾸지 않았다"; exit 1; }
+rs "$STACK_UP"; rc=$?
+case $rc in
+  0) echo "로봇에서 스택(start.sh)이 돈다: stop.sh로 내린 뒤 다시 한다. 아무것도 바꾸지 않았다"; exit 1 ;;
+  1) ;;
+  *) echo "멈춤: 스택이 도는지 알 수 없다(검사 끝 코드 $rc, 255는 ssh 오류). 아무것도 바꾸지 않았다"; exit 1 ;;
+esac
 rs 'sudo -n true' || {
   echo "sudo가 비밀번호를 묻는다: 아무것도 바꾸지 않았다. ssh -t $host로 들어가 'sudo -v'로 한 번 인증한 뒤 다시 한다"
   exit 1; }

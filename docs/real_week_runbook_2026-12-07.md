@@ -2,6 +2,7 @@
 
 - 학원 PC(192.168.0.252, Linux) 터미널에서 위에서부터 순서대로 붙여 넣는다. 판마다 **준비 → 명령 → 확인할 출력 → 되돌리기**다.
 - 이 문서는 로봇을 만지지 않고 썼다. 명령은 가짜 실행으로만 확인했다(`robot_cpu_trim.sh` · `kit_check.sh`, 맨 끝 "시험"). 배포 · 판은 사용자가 말할 때만 한다.
+- **12-05 Codex 검토 반영:** 바꾼 절은 1.1(`pode2_down` 함수), 1.5(멈춤 명령 순서와 시간 제한), 2 · 3.1 · 5.1 · 5.3(배포를 실패하면 서는 묶음으로), 3.2(revert 설명), 3.3(그만둘 때 · `up.sh` 설명), 4(줄자 묻는 때 · 확인 · 주행 묶음 분리 · 그만둘 때), 5.2(`<ORDER_TT74>` 약속 · 그만둘 때), 9(시험)다. 스크립트는 `robot_cpu_trim.sh`(jupyter 되돌리기, 스택 검사)와 `kit_check.sh`(`같음` 뜻 표시)다.
 - 로봇 주소와 자리, 디스커버리 서버는 팀 `test/it-1205`의 `tools/real_pode/integration_1205/README.md`와 같다.
 
 | 로봇 | 주소 | 자리(v7, 북쪽) | 시작 좌표 |
@@ -45,7 +46,18 @@ PD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive   # 학원 PC의 pode-
 WT=/home/ane/ros2camp/wt
 P1=pinky@192.168.0.200; P2=pinky@192.168.0.201; P3=pinky@192.168.0.202
 RB=$WT/rw-runbook   # 이 실행서 브랜치: kit_check.sh, robot_cpu_trim.sh
+# pode2 스택 · bag 내리기와 내려갔는지 확인. 판을 그만두는 모든 길과 main 되돌리기 앞에서 쓴다(관제는 따로 Ctrl+C)
+pode2_down() {
+  timeout -k 5 40 ssh -o ConnectTimeout=5 $P2 'cd ~/nav2fleet_real && ./stop.sh; ./bag_record.sh stop' \
+    || echo "!!! stop.sh · bag 종료가 끝 코드 0이 아니다. 아래 확인을 본다"
+  timeout -k 2 15 ssh -o ConnectTimeout=5 $P2 'cd ~/nav2fleet_real || exit 3
+    if { [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; } \
+      || pgrep -f "[r]os2 launch|[r]eal_pode.launch.py|[r]os2 bag" > /dev/null; then echo "!!! 아직 돈다: 로봇을 만지지 않는다"; exit 1; fi
+    echo "내려감: launch · bag 없음"' || { echo "!!! 내려갔는지 확인하지 못했다(ssh 실패나 아직 돎). 로봇을 들어 올리고 전원을 끈다"; return 1; }
+}
 ```
+
+`pode2_down`이 `내려감`을 찍고 끝 코드 0이어야 내려간 것이다(아직 돌거나 확인하지 못하면 끝 코드 1이라 `&&` 묶음이 거기서 선다). `!!!`가 나오면 한 번 더 치고, 그래도 같으면 로봇 전원을 끈다.
 
 명령(월 아침 한 번, 브랜치마다 작업 폴더를 따로 둔다. 이미 있으면 건너뛴다):
 
@@ -107,12 +119,14 @@ for R in $P1 $P2 $P3; do echo "== $R"; ssh -o ConnectTimeout=5 $R 'cat ~/nav2fle
 
 ```bash
 SUPER=1 source $WT/rw-main/tools/real_pode/pc_env.sh
-ros2 service call /pode2/navigate_to_pose/_action/cancel_goal action_msgs/srv/CancelGoal "{}"   # goal 모두 취소
-ros2 topic pub --once /pode2/cmd_vel geometry_msgs/msg/Twist "{}"                              # 바퀴 멈춤
-ssh $P2 'cd ~/nav2fleet_real && ./stop.sh; ./bag_record.sh stop'                               # 스택 · bag 내림
+timeout -k 2 5 ros2 topic pub --once /pode2/cmd_vel geometry_msgs/msg/Twist "{}"   # 1 바퀴 멈춤
+pode2_down                                                                         # 2 스택 · bag 내림과 확인(1.1절)
+timeout -k 2 5 ros2 service call /pode2/navigate_to_pose/_action/cancel_goal action_msgs/srv/CancelGoal "{}"   # 3 goal 취소(스택이 아직 응답할 때만 뜻이 있다)
 ```
 
-그래도 움직이면 로봇을 들어 올리고 전원을 끈다.
+- 세 줄은 서로 이어 붙이지 않는다. 한 줄이 실패하거나 응답이 없어도(`timeout`이 5 s 뒤 끊는다) 다음 줄이 돈다.
+- 순서를 바꾼 까닭: 응답이 없는 ROS 서비스 호출이 앞에 있으면 바퀴 멈춤과 `stop.sh`에 닿지 못한다. 바퀴 멈춤과 `stop.sh`(ssh)가 먼저고, goal 취소는 스택이 아직 살아 있을 때의 보조다(`stop.sh` 뒤에는 서비스가 없어 5 s 뒤 끊긴다). 관제가 떠 있으면 관제 터미널에서 Ctrl+C로 끈다.
+- 그래도 움직이면 로봇을 들어 올리고 전원을 끈다.
 
 ## 2. 배포 공통 절차 (모든 묶음에 같다)
 
@@ -122,14 +136,17 @@ ssh $P2 'cd ~/nav2fleet_real && ./stop.sh; ./bag_record.sh stop'                
 2. 명령:
 
 ```bash
-git -C <SRC> status --porcelain   # 빈 줄이어야 한다(deploy.sh는 커밋된 HEAD만 보낸다)
-<SRC>/tools/real_pode/deploy.sh <R>
-ssh <R> 'cd ~/nav2fleet_ws && colcon build'
-ssh <R> "echo $(git -C <SRC> rev-parse --short HEAD) > ~/nav2fleet_ws/src/SOURCE_COMMIT"
-$RB/tools/real_pode/kit_check.sh <R> <SRC>
+{ [ -z "$(git -C <SRC> status --porcelain)" ] \
+  && <SRC>/tools/real_pode/deploy.sh <R> \
+  && ssh <R> 'cd ~/nav2fleet_ws && colcon build' \
+  && ssh <R> "echo $(git -C <SRC> rev-parse --short HEAD) > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+  && $RB/tools/real_pode/kit_check.sh <R> <SRC>; } || echo "멈춤: <R> 배포 · 빌드 · 확인 중 한 단계가 실패했다. 위 출력에서 어디인지 보고 처음부터 다시 한다"
 ```
 
-3. 확인할 출력: `deploy.sh`가 `HEAD <SHA> -> <R>`과 `복사 끝`, `colcon build`가 `Summary: N packages finished`이고 `failed` 없음, `kit_check.sh`가 `같음: 로봇 소스 = <SHA>`(끝 코드 0).
+   - 한 묶음이다: 앞 단계가 끝 코드 0이 아니면 뒤 단계(특히 `SOURCE_COMMIT` 쓰기)는 돌지 않는다. 첫 줄은 작업 폴더가 깨끗한지(`deploy.sh`는 커밋된 HEAD만 보낸다) 본다. `set -e`를 쓰지 않은 까닭: `|| echo`가 붙으면 `( set -e; ... )` 안에서도 `set -e`가 꺼져 앞 단계 실패로 멈추지 않는다.
+   - `SOURCE_COMMIT`은 `colcon build`가 끝 코드 0일 때만 쓴다.
+   - `kit_check.sh`의 `같음`은 로봇 **소스 파일** 내용이 HEAD와 같다는 뜻뿐이다. 빌드 · 설치물이 새것이라는 뜻이 아니다. 그래서 빌드의 끝 코드는 위 묶음의 `colcon build` 단계가 따로 막는다.
+3. 확인할 출력: `deploy.sh`가 `HEAD <SHA> -> <R>`과 `복사 끝`, `colcon build`가 `Summary: N packages finished`이고 `failed` 없음, `kit_check.sh`가 `같음: 로봇 소스 = <SHA>`(끝 코드 0), `멈춤:`이 없음.
    - C++ 빌드가 시험 쪽에서 막히면 `ssh <R> 'cd ~/nav2fleet_ws && colcon build --cmake-args -DBUILD_TESTING=OFF'`(`docs/STATUS.md` "실물 쪽 주의").
    - `kit_check.sh`가 `다름`이면 판을 돌지 않는다. 배포 · 빌드를 다시 한다.
 4. 되돌리기: 앞 묶음의 작업 폴더로 같은 절차를 다시 한다. 하루 끝 되돌리기는 5.3절이다.
@@ -148,18 +165,25 @@ for R in $P1 $P2 $P3; do echo "== $R $(ssh $R 'cat ~/nav2fleet_ws/src/SOURCE_COM
 - 명령(로봇마다 2절. 한 대씩 끝까지 하고 다음 대로):
 
 ```bash
+ok=1
 for R in $P1 $P2 $P3; do
-  $WT/rw-main/tools/real_pode/deploy.sh $R && ssh $R 'cd ~/nav2fleet_ws && colcon build' \
-    && ssh $R "echo b5b850d8 > ~/nav2fleet_ws/src/SOURCE_COMMIT" || { echo "멈춤: $R"; break; }
+  { [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
+    && $WT/rw-main/tools/real_pode/deploy.sh $R \
+    && ssh $R 'cd ~/nav2fleet_ws && colcon build' \
+    && ssh $R "echo b5b850d8 > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+    && $RB/tools/real_pode/kit_check.sh $R $WT/rw-main; } || { echo "멈춤: $R (이 로봇의 배포 · 빌드 · 확인이 실패했다. 다음 로봇으로 가지 않는다)"; ok=0; break; }
 done
-# pode2(청소 로봇)에는 main의 pode_follow_wall도 손으로 보낸다(main deploy.sh 목록 밖)
-rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/
-ssh $P2 'cd ~/nav2fleet_ws && colcon build --packages-select pode_follow_wall'
-for R in $P1 $P2 $P3; do $RB/tools/real_pode/kit_check.sh $R $WT/rw-main; done
-EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main
+# pode2(청소 로봇)에는 main의 pode_follow_wall도 손으로 보낸다(main deploy.sh 목록 밖). 위 반복이 모두 끝났을 때만
+if [ $ok = 1 ]; then
+  { rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
+    && ssh $P2 'cd ~/nav2fleet_ws && colcon build --packages-select pode_follow_wall' \
+    && EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 pode_follow_wall 손 복사 · 빌드 · 확인"
+else
+  echo "멈춤: 위 반복이 실패해 pode2 손 복사를 하지 않았다"
+fi
 ```
 
-- 확인할 출력: `kit_check.sh` 네 번 모두 `같음: 로봇 소스 = b5b850d8`. pode2에 G 묶음의 `pode_delay_comp`가 남아 있어도 main `start.sh`에는 `MPPI_G`가 없어 불러오지 않는다.
+- 확인할 출력: `kit_check.sh` 네 번(로봇 셋과 pode2 `EXTRA_PKGS`) 모두 `같음: 로봇 소스 = b5b850d8`. pode2에 G 묶음의 `pode_delay_comp`가 남아 있어도 main `start.sh`에는 `MPPI_G`가 없어 불러오지 않는다.
 - 되돌리기: 적어 둔 커밋(pode2는 `1f7cf743`, pode1 · pode3은 적은 값)의 작업 폴더를 만들어 2절을 다시 한다.
 
 ### 3.2 로봇 CPU 줄이기: 보여 주기만
@@ -181,7 +205,7 @@ SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 apply
 
   - 확인할 출력: `바꾸기 전 상태`(로봇 `~/nav2fleet_real/logs/cpu_trim_before.txt`), `+` 명령 셋, `바꾼 뒤 상태`에서 `jupyter_active=inactive`, `default_target=multi-user.target`, `display_manager_active=inactive`.
   - 스택이 돌면 거절한다(끝 코드 1). sudo가 비밀번호를 물으면 아무것도 바꾸지 않고 끝난다. 그때는 `ssh -t $P2 'sudo -v'`로 한 번 인증한 뒤 다시 친다.
-- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter `enable --now`, `display-manager` 시작. 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
+- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager` 시작. 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
 
 ### 3.3 FollowWall amcl 판 (pode2, 계획서 `exp/real-follow-wall-amcl-2026-12-04` `d4974937` `docs/real_follow_wall_amcl_plan_2026-12-04.md` 그대로)
 
@@ -198,7 +222,7 @@ ssh $P2 'cd ~/nav2fleet_real && ./start.sh pode2 <놓은 x> <놓은 y> 1.5708'  
 SUPER=1 NAV2FLEET_WS_SETUP=$HOME/gg_build/fw-amcl-real/install/setup.bash source tools/real_pode/pc_env.sh
 for cm in 2 3 4 6; do read -p "틈을 ${cm} cm에 맞춘 뒤 Enter"; for side in 90 270; do
   python3 results/2026-11-26/analysis/wall_front.py --ns pode2 --scans 50 --front $side --width 15 --label gap_${cm}_f${side} --out results/2026-12-04/fw_amcl_real/runs/tape.jsonl; done; done
-ssh $P2 'cd ~/nav2fleet_real && ./stop.sh'
+pode2_down   # 스택을 내리고 `내려감`을 확인한다(줄자 잴 때 중간에 그만둬도 이것부터)
 ```
 
    - 셈: `line_perp_m`이 0.1 m 근처인 쪽(`--front 90`이나 `270`)의 값으로 치우침 = `line_perp_m` − (줄자 틈 + 몸 반폭 0.056 m). 2 · 3 · 4 cm 평균이 `<B>`(mm)다. 6 cm는 기울기 참고 값이다.
@@ -226,13 +250,15 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1207_fw_off1 of
 
 **확인할 출력**
 
-- `up.sh`: `== <TAG> 올림: pode2 CLEANER=1 AMCL=<0|1> (로봇 소스 = PC HEAD d4974937, 목록 md5 ...)`, `amcl transform_tolerance <1.0|0.3>, update_min_d <0.15|0.05>, controller_plugins [... FollowWall ...]`, `== 올림 끝. 주행 전이다`. 로봇 소스가 HEAD와 다르거나 AMCL 값이 다르면 `멈춤:`으로 끝나고 아무것도 켜지 않는다.
+- `up.sh`: `== <TAG> 올림: pode2 CLEANER=1 AMCL=<0|1> (로봇 소스 = PC HEAD d4974937, 목록 md5 ...)`, `amcl transform_tolerance <1.0|0.3>, update_min_d <0.15|0.05>, controller_plugins [... FollowWall ...]`, `== 올림 끝. 주행 전이다`. 로봇 소스가 HEAD와 다르면 `멈춤:`으로 끝나고 아무것도 켜지 않는다. AMCL 값이 다르면 그때는 이미 판 bag · CPU 기록 · launch가 켜져 있다(`up.sh`는 소스 비교 뒤 그것들을 먼저 켜고 AMCL 값을 마지막에 검사한다 [확정, `git show origin/exp/real-follow-wall-amcl-2026-12-04:results/2026-12-04/fw_amcl_real/scripts/up.sh`: "기록 켜기" 구역 뒤에 "띄운 값이 이 판의 것인가" 구역이 있고, 그 구역의 실패 `die`가 `down.sh`를 가리킨다]). `멈춤:`과 함께 `down.sh`로 내리라는 줄이 나오면 `TAG=<TAG> bash results/2026-12-04/fw_amcl_real/scripts/down.sh`로 내린다.
 - 관제: `CLEAN_LAP_DONE`(`skipped []`), 가장자리 다리 4개, `CLEAN_EDGE_DONE`, `CLEAN_LAPS_END`.
 - `summarize.py judge`: 켬 판마다 기준 2(가장자리 틈 2 ~ 4 cm 비율 ≥ 90 %, 측정 비율 ≥ 80 %), 3(먼 줄 보정 ≤ 5 %), 4(제자리 돌기 다리 최대 ≤ 3 s), 1(`CLEAN_STUCK` 켬 ≤ 끔), 바퀴 끝, 5(접촉 0, 모든 판), T(TF 외삽 켬 ≤ 끔), B(보드 평균 ≤ 90 %, 쓰로틀 비트 없음), M(주기 놓침 0). 모두 채우면 "실물 판에서 후보가 기준을 채움".
 
 **멈추는 규칙(계획서 3.4절):** 닿을 것 같으면 사용자가 판 스위치 `s`(STOP). 그 판은 접촉으로 센다. 접촉이 한 번이라도 나면 남은 판을 모두 그만두고 보고한다. `CLEAN_STUCK`이 5번 넘게 되풀이되면 STOP 후 그 판을 끝낸다(실패로 셈).
 
-**되돌리기:** 판이 끝나면(또는 그만두면) 그날 다음 묶음이 없으므로 5.3절대로 pode2를 main으로 되돌린다(0절 2 · 3번). 가짜 실행은 `bash results/2026-12-04/fw_amcl_real/dryrun/fake_run.sh $HOME/gg_build/fw-amcl-real/install/setup.bash`(로봇 없이 명령만 본다).
+**판을 도중에 그만둘 때(접촉 · STOP · `멈춤:` · Ctrl+C 모두):** 순서는 (1) 관제 터미널(3) Ctrl+C로 관제를 끈다. (2) 터미널 2에서 `TAG=<TAG> bash results/2026-12-04/fw_amcl_real/scripts/down.sh`(스택 · CPU 기록 · bag을 내리고 기록을 가져온다). 그 판 TAG가 아직 없으면(up.sh 앞에서 멈춤) `pode2_down`. (3) `pode2_down`이나 `down.sh` 끝에서 `내려감` 또는 `남은 프로세스: 0`을 확인한다. (4) 그 뒤에 5.3절로 간다. 내리기 전에 되돌리기(배포)를 하지 않는다.
+
+**되돌리기:** 판이 끝나면(또는 그만두면) 위 순서로 먼저 내린 뒤, 그날 다음 묶음이 없으므로 5.3절대로 pode2를 main으로 되돌린다(0절 2 · 3번). 가짜 실행은 `bash results/2026-12-04/fw_amcl_real/dryrun/fake_run.sh $HOME/gg_build/fw-amcl-real/install/setup.bash`(로봇 없이 명령만 본다).
 
 ### 3.4 월 끝: pode2를 main으로
 
@@ -261,21 +287,40 @@ git -C $PD fetch origin && git -C $PD worktree add --detach $WT/rw-mppi <MPPI_SH
 cd $WT/rw-mppi
 for S in A1 B1 B2 A2; do
   read -p "스택 $S: 로봇을 P-1에 북쪽으로 놓고 배터리 50 % 이상을 본 뒤 Enter"
-  STACK=$S TAG=1208_r1_$S SSH_MUX=1 bash <RUN_TT74> || { echo "멈춤: 스택 $S"; break; }
-  read -p "스택 $S 끝: O_OUT 십자 대비 로봇 중심 x y(cm)와 amcl_pose를 판 기록에 적은 뒤 Enter"
+  STACK=$S TAG=1208_r1_$S SSH_MUX=1 bash <RUN_TT74> || { echo "멈춤: 스택 $S. 스택 · bag을 내리고 확인한다"; pode2_down; break; }
 done
 ```
 
+- 줄자 값(기준 5절 D2): 스크립트가 마지막 구간 뒤, 스택을 내리기 전에 O_OUT 십자 대비 로봇 중심 x y(cm)를 묻는다. 같은 순간의 `amcl_pose`와 견주기 위해서다. 스택이 내려간 뒤에는 묻지 않는다.
+- **판을 도중에 그만둘 때(접촉 · 멈춤 · Ctrl+C):** 반복을 끊고 바로 `pode2_down`(스택 · bag 내림, 1.1절)을 친다. 관제가 있으면 그 터미널에서 Ctrl+C. `내려감: launch · bag 없음`을 확인하기 전에는 로봇을 만지지 않고 다음 스택이나 배포로 가지 않는다. 스크립트가 실패로 끝났을 때도 위 반복이 `pode2_down`을 친다(이미 내려갔어도 해롭지 않다).
 - 스택 켜는 법(스크립트가 하는 일, 기준 2.2절): A = `MPPI_G=1 MPPI_G_SETTLE=1 MPPI_G_REGEN=0 ./start.sh pode2 0.12 0.10 1.5708`, B = 같고 `MPPI_G_REGEN=1`. bag = `BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start pode2 <TAG>`.
-- 스크립트가 없을 때 손으로 확인하는 명령(스택이 뜬 뒤, `SUPER=1 source tools/real_pode/pc_env.sh`):
+- 스크립트가 없을 때 손으로 하는 명령(스택이 뜬 뒤, `SUPER=1 source tools/real_pode/pc_env.sh`). **묶음 둘이다.** 확인 묶음이 `세 값 맞음`을 찍을 때만 주행 묶음을 친다.
+
+확인 묶음(스택 `S`를 적고 붙여 넣는다. 값이 기준 2.2절과 다르면 `멈춤:`을 찍고 `OK22=0`으로 둔다):
 
 ```bash
-for p in FollowPathMPPI_G.delay_comp_settle_enabled FollowPathMPPI_G.regenerate_noises FollowPathMPPI.regenerate_noises; do
-  echo "$p: $(timeout 20 ros2 param get /pode2/controller_server $p)"; done
-ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable /pode2/controller_selector std_msgs/msg/String "{data: FollowPathMPPI_G}"
-timeout --foreground -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 0.64, y: 0.24}, orientation: {z: -0.3384, w: 0.941}}}}"   # O_OUT → E-3
-timeout --foreground -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 0.18, y: 0.62}, orientation: {z: 0.941, w: 0.3384}}}}"    # E-3 → O_OUT
-timeout -k 5 30 ros2 service call /pode2/lifecycle_manager_navigation/manage_nodes nav2_msgs/srv/ManageLifecycleNodes "{command: 1}"   # 내리기 전 PAUSE(요약 줄)
+S=A1   # A1 · A2 · B1 · B2 가운데 지금 스택
+case $S in A*) W=False;; B*) W=True;; esac   # 기준 2.2절: A는 regen 끔, B는 켬
+chk() { v=$(timeout 20 ros2 param get /pode2/controller_server "$1" 2>&1 | sed -n 's/^.*value is: //p')
+  echo "$1: ${v:-읽지 못함}"; [ "$v" = "$2" ] || { echo "멈춤: $1 = ${v:-읽지 못함}, 바라는 값 $2"; return 1; }; }
+if chk FollowPathMPPI_G.delay_comp_settle_enabled True && chk FollowPathMPPI_G.regenerate_noises $W \
+   && chk FollowPathMPPI.regenerate_noises $W; then OK22=1; echo "세 값 맞음"
+else OK22=0; echo "멈춤: 세 값이 기준 2.2절과 다르다. 주행 묶음을 치지 않고 pode2_down으로 내린다"; fi
+```
+
+세 값이 기준 2.2절과 같을 때만(`세 값 맞음`) 다음 묶음을 친다. 주행 묶음은 `OK22`가 1이 아니면 `멈춤:`을 찍고 아무것도 보내지 않는다.
+
+주행 묶음:
+
+```bash
+if [ "${OK22:-0}" = 1 ]; then
+  ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable /pode2/controller_selector std_msgs/msg/String "{data: FollowPathMPPI_G}"
+  timeout --foreground -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 0.64, y: 0.24}, orientation: {z: -0.3384, w: 0.941}}}}"   # O_OUT → E-3
+  timeout --foreground -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 0.18, y: 0.62}, orientation: {z: 0.941, w: 0.3384}}}}"    # E-3 → O_OUT
+  timeout -k 5 30 ros2 service call /pode2/lifecycle_manager_navigation/manage_nodes nav2_msgs/srv/ManageLifecycleNodes "{command: 1}"   # 내리기 전 PAUSE(요약 줄)
+else
+  echo "멈춤: 확인 묶음이 세 값 맞음을 찍지 않았다. 아무것도 보내지 않았다"
+fi
 ```
 
 **확인할 출력**
@@ -287,7 +332,7 @@ timeout -k 5 30 ros2 service call /pode2/lifecycle_manager_navigation/manage_nod
 - 판정: `python3 <JUDGE_TT74> results/.../1208_r1_A1 ... 1208_r1_A2`(P4의 인자 꼴을 따른다) → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
 - 어림: 배포 30 ~ 40분, 스택 넷 50 ~ 65분, 다시 돌기 여유 30분, main 되돌리기 20분(기준 8.1절).
 
-**되돌리기:** 판 도중이면 1.5절. 끝나면 5.3절(main).
+**되돌리기:** 판 도중이면 1.5절(바퀴 멈춤 → `pode2_down` → goal 취소). 이어서 5.3절(main)로 가기 전에 `내려감`을 확인한다. 끝나면 5.3절(main).
 
 ## 5. 수 12-09
 
@@ -304,15 +349,18 @@ git -C $WT/rw-tt75 show HEAD:tools/real_pode/deploy.sh | grep -c pode_follow_wal
 - 명령(2절 + `pode_follow_wall` 손 보내기. 앞 판의 `deploy.sh`는 그 패키지를 보내지 않았고, `STATIC_WATCH=1`은 로봇에 `pode_follow_wall` 메시지가 없으면 끝 코드 2로 거절한다):
 
 ```bash
-$WT/rw-tt75/tools/real_pode/deploy.sh $P2
-rsync -a --no-times --checksum --delete $WT/rw-tt75/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/
-ssh $P2 'cd ~/nav2fleet_ws && colcon build'
-ssh $P2 "echo $(git -C $WT/rw-tt75 rev-parse --short HEAD) > ~/nav2fleet_ws/src/SOURCE_COMMIT"
-EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-tt75
-ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && python3 -c "from pode_follow_wall.msg import StaticWatch; print(\"StaticWatch ok\")"'
+{ pode2_down \
+  && [ -z "$(git -C $WT/rw-tt75 status --porcelain)" ] \
+  && $WT/rw-tt75/tools/real_pode/deploy.sh $P2 \
+  && rsync -a --no-times --checksum --delete $WT/rw-tt75/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
+  && ssh $P2 'cd ~/nav2fleet_ws && colcon build' \
+  && ssh $P2 "echo $(git -C $WT/rw-tt75 rev-parse --short HEAD) > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+  && EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-tt75 \
+  && ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && python3 -c "from pode_follow_wall.msg import StaticWatch; print(\"StaticWatch ok\")"'; } || echo "멈춤: TT-75 배포 · 빌드 · 확인이 한 단계에서 실패했다. 판을 돌지 않는다. 위 출력을 보고 처음부터 다시 한다"
 ```
 
-- 확인할 출력: `kit_check.sh` `같음`, `StaticWatch ok`.
+- 앞 판(5.1절 앞의 MPPI나 FollowWall)이 남긴 스택이 없어야 하므로 첫 단계가 `pode2_down`이다. 한 묶음이라 빌드가 실패하면 `SOURCE_COMMIT`을 쓰지 않는다. `kit_check.sh`의 `같음`은 소스 파일만 견준 것이고, 빌드는 `colcon build` 단계의 끝 코드로 막는다.
+- 확인할 출력: `내려감`, `kit_check.sh` `같음`, `StaticWatch ok`, `멈춤:` 없음.
 - 판(`<TT75_PLAN>`의 상자 자리 · 판 수 · TAG를 따른다). 로봇 쪽은 앞 판과 같은 꼴이다:
 
 ```bash
@@ -322,7 +370,8 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 
   - 확인할 출력: `real_pode: static_watch on, pode_fsm reads FollowWall/static_watch`. 없으면 감지가 꺼진 채라 판을 돌지 않는다.
   - 관제는 `<TT75_PLAN>`의 설정 파일로 띄운다(앞 판은 `clean_static_obstacle` 기본 끔, 청소 혼자 · `clean_max_laps: 1`).
-- 되돌리기: 판이 끝나면 다음 묶음(5.2절 MPPI)으로 간다. 그날 MPPI 판이 없으면 5.3절. `STATIC_WATCH`를 빼고 띄우면 감지는 꺼진다(기본 끔).
+- **판을 도중에 그만둘 때(접촉 · STOP · 감지 이상 · Ctrl+C):** 관제 터미널 Ctrl+C → `pode2_down`(`./stop.sh; ./bag_record.sh stop`과 launch · bag 없음 확인, 1.1절) → `내려감`을 확인한 뒤에만 다음 배포(5.2절 MPPI나 5.3절)로 간다. 이 판의 bag은 `pode2_down` 뒤에야 닫히므로 닫기 전에는 복사하지 않는다.
+- 되돌리기: 판이 끝나면 위와 같이 `pode2_down`으로 내린 뒤 다음 묶음(5.2절 MPPI)으로 간다. 그날 MPPI 판이 없으면 5.3절. `STATIC_WATCH`를 빼고 띄우면 감지는 꺼진다(기본 끔).
 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
@@ -333,11 +382,13 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 cd $WT/rw-mppi
 for S in A1 B1 B2 A2; do
   read -p "스택 $S: 로봇 P-1, 주문판 빔, 배터리 50 % 이상을 본 뒤 Enter"
-  STACK=$S TAG=1209_r2_$S SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash <ORDER_TT74> || { echo "멈춤: 스택 $S"; break; }
+  STACK=$S TAG=1209_r2_$S SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash <ORDER_TT74> || { echo "멈춤: 스택 $S. 관제를 Ctrl+C로 끄고 스택 · bag을 내린다"; pode2_down; break; }
 done
 ```
 
+  - 부르는 꼴과 스크립트가 하는 일(다른 트랙과 정한 약속): `STACK=<A1|B1|B2|A2> TAG=... bash <ORDER_TT74>`. 스크립트는 그 스택에서 주문 2건을 기준 2.4절 순서대로 돈다(A1 · B2는 RPP 먼저, B1 · A2는 후보 먼저). 스택 A는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=0`, B는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=1`을 스크립트가 넘긴다. 운영자는 이 값을 따로 주지 않는다. 위 반복이 스택마다 한 번씩 부른다.
   - `OVER_SLOW_STOP=1`은 50 ms 초과에 멈추는 기본값을 명시한 것이다(기준 0절 10번).
+  - **판을 도중에 그만둘 때:** 관제 Ctrl+C → `pode2_down` → `내려감` 확인 → 5.3절. 주문이 중간이면 central 주문판에 남은 주문이 없는지 본 뒤 다음 스택으로 간다.
 - 확인할 출력: 주문마다 SHIPPED와 P-1 도착, 후보 구간(E-1 → Q2, O_OUT → E-1)의 `compute_ms` 맞물림, 스택마다 요약 줄. 판정은 `<JUDGE_TT74>`로 R1 · R2를 함께 낸다.
 - R1이 "판정 못 함"(구간 모자람)이었으면 같은 날 모자란 스택만 4절 명령으로 보충한다(TAG에 `_r`).
 - 되돌리기: 5.3절.
@@ -348,15 +399,18 @@ done
 - 명령:
 
 ```bash
-$WT/rw-main/tools/real_pode/deploy.sh $P2
-rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/
-ssh $P2 'cd ~/nav2fleet_ws && colcon build'
-ssh $P2 "echo b5b850d8 > ~/nav2fleet_ws/src/SOURCE_COMMIT"
-$RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main
-EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main
+{ pode2_down \
+  && [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
+  && $WT/rw-main/tools/real_pode/deploy.sh $P2 \
+  && rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
+  && ssh $P2 'cd ~/nav2fleet_ws && colcon build' \
+  && ssh $P2 "echo b5b850d8 > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+  && $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main \
+  && EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 main 되돌리기가 한 단계에서 실패했다. 위 출력을 보고 처음부터 다시 한다(pode2는 아직 main이 아닐 수 있다)"
 ```
 
-- 확인할 출력: 두 `kit_check.sh` 모두 `같음: 로봇 소스 = b5b850d8`. 로봇에 `pode_delay_comp`(MPPI 묶음)가 남지만 main `start.sh`는 불러오지 않는다(G 실물 계획 5.2절과 같은 판단).
+- 첫 단계 `pode2_down`이 스택 · bag이 내려갔음을 확인한 뒤에만 배포한다. 한 단계가 실패하면 뒤 단계(`SOURCE_COMMIT` 쓰기 포함)는 돌지 않는다(2절과 같은 묶음 꼴).
+- 확인할 출력: `내려감`, 두 `kit_check.sh` 모두 `같음: 로봇 소스 = b5b850d8`. 로봇에 `pode_delay_comp`(MPPI 묶음)가 남지만 main `start.sh`는 불러오지 않는다(G 실물 계획 5.2절과 같은 판단).
 - 되돌리기: 없다(이것이 되돌리기다).
 
 ## 6. 목 12-10: 예비와 끝 확인
@@ -394,4 +448,4 @@ for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | he
 
 ## 9. 시험 (이 브랜치에서 돌린 것)
 
-- `tools/test/test_robot_cpu_trim.py`: `robot_cpu_trim.sh` · `kit_check.sh`의 `bash -n`, 가짜 ssh(셸 함수 `ssh`를 `export -f`로 바꿔 원격 명령을 가짜 로봇 HOME에서 돎)로 보여 주기(바꾸는 명령을 보내지 않음) · apply(상태 저장 뒤 셋을 끔) · 스택이 돌 때 거절 · sudo 비밀번호에 멈춤 · revert · 인자 오류(ssh 없이 끝 코드 2) · `SSH_MUX` 0 · 1, `kit_check.sh`의 같음 · 다름.
+- `tools/test/test_robot_cpu_trim.py`: `robot_cpu_trim.sh` · `kit_check.sh`의 `bash -n`, 가짜 ssh(셸 함수 `ssh`를 `export -f`로 바꿔 원격 명령을 가짜 로봇 HOME에서 돎)로 보여 주기(바꾸는 명령을 보내지 않음) · apply(상태 저장 뒤 셋을 끔) · 스택이 돌 때 거절(pid 파일 없이 launch 이름으로만 보일 때 포함) · 스택 검사 ssh 오류(255)에 멈춤 · sudo 비밀번호에 멈춤 · revert(jupyter enabled · active 네 조합) · 인자 오류(ssh 없이 끝 코드 2) · `SSH_MUX` 0 · 1, `kit_check.sh`의 같음 · 다름.

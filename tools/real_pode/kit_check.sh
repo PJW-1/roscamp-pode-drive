@@ -5,6 +5,7 @@
 # (방법은 exp/real-follow-wall-amcl-2026-12-04 fw_amcl_real/scripts/common.sh의 kit_sum과 같다)
 #   EXTRA_PKGS="pode/pode_follow_wall"  deploy.sh 목록 밖에서 손으로 보낸 패키지도 함께 본다
 #   SSH_MUX=1(기본)  ssh 접속 하나를 다시 쓴다. 0이면 부를 때마다 새로 접속한다
+# "같음"은 소스 파일 내용이 HEAD와 같다는 뜻뿐이다. 빌드 · 설치물(install)이 새것이라는 뜻이 아니다.
 # 끝 코드: 0 같음, 1 다름 · 접속 실패 · 목록 못 만듦, 2 인자 오류
 set -uo pipefail
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: kit_check.sh ROBOT_HOST [REPO]"; exit 2; }
@@ -41,6 +42,7 @@ echo "pc $pc_sum  robot ${robot_sum:-없음}"
 echo "packages: $pkgs"
 if [ -n "$pc_sum" ] && [ "$robot_sum" = "$pc_sum" ]; then
   echo "같음: 로봇 소스 = $head"
+  echo "(소스 파일 내용만 견줬다. 빌드 · 설치물이 새것인지는 보지 않는다: colcon build 끝 코드로 따로 본다)"
   exit 0
 fi
 echo "다름: 로봇 소스가 $head와 다르다(배포 · 빌드를 다시 하거나 EXTRA_PKGS를 본다)"
