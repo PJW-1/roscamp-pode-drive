@@ -20,6 +20,7 @@ cat > "$root/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
 host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 [ "$h" = "${FAKE_DOWN:-}" ] && { echo "ssh: connect to host $h: No route to host" >&2; exit 255; }
+[[ $cmd == *"bag_record.sh start"* ]] && sleep "${FAKE_START_ARRIVE:-0}"   # 시작 명령만 늦게 닿게 한다
 HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
 EOF
 chmod +x "$root/bin/ssh"
@@ -31,7 +32,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && exit 1; sleep "${FAKE_START_DELAY:-0}"; echo x >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && exit 1; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -177,19 +178,51 @@ run start t16 > "$root/out" 2>&1
 check "시작 실패 뒤 stop을 안내한다" "$(grep -q 'robots.sh stop' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
-# 17. 정지 표시가 이 시작보다 옛것일 때만 지우고 출발한다. 시각이 같거나 새것이면 출발하지 않고 표시를 남긴다
+# 17. 이 시작보다 옛 정지 기록은 무시하고 출발한다. 같거나 새 정지 기록이 있으면 출발하지 않는다. 어느 쪽도 기록을 지우지 않는다
 setup
-for h in "${H[@]}"; do touch -d '1 hour ago' "$root/$h/nav2fleet_real/logs/estop.flag"; done
+for h in "${H[@]}"; do echo 1 > "$root/$h/nav2fleet_real/logs/estop.log"; done
 run start t17a > /dev/null 2>&1; rc=$?
-check "옛 정지 표시는 지우고 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
+left=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
+check "옛 정지 기록은 무시하고 출발하며 기록을 지우지 않는다(rc $rc, 기록 $left줄)" "$([ $rc = 0 ] && ! none_started && [ "$left" = 3 ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup
-for h in "${H[@]}"; do touch -d '1 hour' "$root/$h/nav2fleet_real/logs/estop.flag"; done
+for h in "${H[@]}"; do echo 4000000000000000000 > "$root/$h/nav2fleet_real/logs/estop.log"; done
 run start t17b > "$root/out" 2>&1; rc=$?
-left=$(ls "$root"/robot-*/nav2fleet_real/logs/estop.flag 2>/dev/null | wc -l)
-junk=$(ls "$root"/robot-*/nav2fleet_real/logs/ 2>/dev/null | grep -c 'start_req')
-check "옛것이 아닌 정지 표시면 출발하지 않고 표시를 남긴다(rc $rc, 표시 $left대, 남은 요청 파일 $junk)" \
-  "$([ $rc != 0 ] && none_started && [ "$left" = 3 ] && [ "$junk" = 0 ] && echo 0 || echo 1)"
+left=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
+check "더 새 정지 기록이 있으면 출발하지 않고 기록을 남긴다(rc $rc, 기록 $left줄)"   "$([ $rc != 0 ] && none_started && [ "$left" = 3 ] && [ "$(grep -c '출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+
+# 20. 결함 1: 정지보다 먼저 내렸지만 로봇에 늦게 닿은 시작은 정지 뒤에 출발하지 않는다
+#     (시작을 먼저 부르고 0.3 s 뒤 정지를 부르는데, 시작 명령만 1.5 s 늦게 닿게 한다)
+late() { awk -v t="$1" '$1 > t' "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l; }
+setup
+FAKE_START_ARRIVE=1.5 run start t20 > "$root/out20" 2>&1 & sp=$!
+sleep 0.3; st=$(date +%s.%N); run stop > /dev/null 2>&1; src=$?
+wait $sp; rc=$?; l=$(late "$st")
+check "먼저 부른 시작이 정지 뒤에 닿아도 출발 안 함(정지 뒤 출발 $l대, start rc $rc, stop rc $src)" \
+  "$([ "$l" = 0 ] && [ $rc != 0 ] && [ $src = 0 ] && none_started && [ "$(grep -c '출발하지 않음' "$root/out20")" = 3 ] && echo 0 || echo 1)"
+# 정지를 부른 뒤에 부른 시작은 새 시작이라 출발한다
+run start t20b > /dev/null 2>&1; rc=$?
+check "정지 뒤에 부른 시작은 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 21. 결함 2: 시작이 정지 표시를 옮겨 둔 사이에 다른 정지가 오고, 시작이 옛 표시를 되돌려 놓아도 그 정지는 사라지지 않는다
+#     (정지 표시를 mv로 옮겨 되돌리는 판에서 재현: 되돌리기를 1.5 s 늦추는 mv를 끼운다)
+cat > "$root/bin/mv" <<'EOF'
+#!/usr/bin/env bash
+case "${@: -1}" in logs/estop.flag) case "$1" in logs/start_req.*.flag) sleep "${FAKE_RESTORE_DELAY:-0}" ;; esac ;; esac
+exec /bin/mv "$@"
+EOF
+chmod +x "$root/bin/mv"
+setup
+T0=$(date +%s.%N); fl=$(python3 -c "print($T0 + 0.6)")
+for h in "${H[@]}"; do touch -d "@$fl" "$root/$h/nav2fleet_real/logs/estop.flag"; done
+export FAKE_RESTORE_DELAY=1.5
+run start t21a > /dev/null 2>&1 & s1=$!
+sleep 0.9; run start t21c > "$root/out21" 2>&1 & s3=$!
+sleep 0.2; st=$(date +%s.%N); run stop > /dev/null 2>&1; src=$?
+wait $s1; wait $s3; unset FAKE_RESTORE_DELAY; l=$(late "$st")
+check "되돌려진 옛 표시 뒤에도 그 사이의 정지 뒤에는 출발 안 함(정지 뒤 출발 $l대, stop rc $src)" \
+  "$([ "$l" = 0 ] && [ $src = 0 ] && none_started && echo 0 || echo 1)"
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh
