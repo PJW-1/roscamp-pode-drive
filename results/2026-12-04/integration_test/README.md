@@ -12,6 +12,7 @@
 |---|---|
 | 네트워크 | 디스커버리 서버 192.168.0.252:11811, 도메인 6 |
 | 1차 관제 | 팀 저장소 1.5 계약 브랜치 빌드 |
+| 5차 관제 | 4차 빌드 위에 청소 첫 주문 기다림(`clean_wait_first_order`)을 더한 빌드. 지금 팀 저장소 `test/it-1205` `7a83c7b6`과 같은 코드(그 뒤 시험 하나만 더함). 파라미터는 기본값에서 `clean_max_laps 1`, `clean_wait_first_order true`만 바꿈(8절) |
 | 2~4차 관제 | 로컬 브랜치 `test/it-1204-sync` = 1.5 브랜치 `3d0e0db2` + 동기화 `769a83c5`(작업 트리 `~/ros2camp/wt/it-1204-sync`). 2차는 `run2/fleet_params_it2.yaml`, 3 · 4차는 같은 빌드에 `robots:="pode1 pode3"` |
 | 관제 파라미터(2차 기록 머리) | `clean_max_laps 1`, `clean_reach_m 0.18`, `clean_conflict_reach_m 0.18`, `clean_hold_check all`, `clean_wait_max_s 20`, `clean_defer_limit 3`, `battery_low_pct 0`(꺼짐). 4차도 `battery_low_pct 0` |
 | 도킹 | 로봇은 `DOCK_STUB=1`, PC의 `real_dock_wait`가 3 s 기다린 뒤 로봇 자리로 도킹을 판정 |
@@ -25,8 +26,9 @@
 | 2 | `fleet_2.log` · `fms_2.jsonl` | 17:08:41 → 17:37:03 | pode1 P-2 (0.38, 0.10), pode2 P-1 (0.12, 0.10, 청소), pode3 P-3 | 받지 못함(central 꺼짐) |
 | 3 | `fleet_3.log` · `fms_3.jsonl` | 17:37:38 → 17:40:04 | pode1 P-2, pode3 P-3 | 받지 못함(central 꺼짐). 로봇을 다시 띄우려고 멈춤 |
 | 4 | `fleet_4.log` · `fms_4.jsonl` | 17:45:33 → 17:57:03 | pode1 P-2, pode3 P-3(17:46:20 IDLE) | 17:45:35 `RUN` 빈 보드 → 17:48:00 주문 1건 |
+| 5 | `fleet_5.log` · `fms_5.jsonl` | 18:16:05 → 18:23:02 | pode1 P-2(18:20:24 IDLE), pode2 P-1(청소, 18:17:10 IDLE), pode3 P-3(18:17:20 IDLE) | 18:16:07 `RUN`, 4차에서 HELD로 남은 `O-20261204-0002-1`이 열린 채 들어옴 |
 
-- 하루 동안 주문은 4차의 `O-20261204-0002-1` 하나뿐이다. 1~3차 관제 기록에 주문 id가 없다.
+- 하루 동안 central이 낸 주문은 `O-20261204-0002-1` 하나뿐이다. 4차에서 처음 들어왔고, HELD로 열린 채 남아 5차 관제가 다시 받았다. 1~3차 관제 기록에 주문 id가 없다.
 - 1차는 주문 없이 대기만 했다. 15:55:01 pode1, 15:55:09 pode3 `COMM_LOST`는 판 끝에 로봇을 멈춘 것이다.
 - 2차 끝: 17:36:19 pode2 `COMM_LOST`(사용자가 17:36경 pode2 전원을 끔). 사용자가 청소를 빼고 운반 두 대로만 하기로 했다.
 
@@ -56,7 +58,7 @@
 | 시각 | 출처 | 코드 | 내용 |
 |---|---|---|---|
 | 15:29:30 | 관제 1차 | ARM_STATE_LOST | arm_left · arm_right 상태 없음, 배차 막힘 |
-| 15:30:18~15:31:17 | 관제 1차 | WAIT_LOCALIZING / LOCALIZED | pode1(P-1에 선 채) 8번 오감. 상태가 LOCALIZING, 자리 (0, 0)으로 들어옴. 가장 긴 것 18.5 s(15:30:43 → 15:31:02) |
+| 15:30:18~15:31:17 | 관제 1차 | WAIT_LOCALIZING / LOCALIZED | pode1(P-1에 선 채) 7번 오감. 상태가 LOCALIZING, 자리 (0, 0)으로 들어옴. 가장 긴 것 18.5 s(15:30:43 → 15:31:02) |
 | 15:36:21 | 관제 1차 | ARM_STATE_BACK | arm_left · arm_right IDLE (Phody) |
 | 15:37:47 | PC bag | central RUNNING | `/system/mode` NORMAL 15:37:46, `/central/orders` RUN 빈 보드 |
 | 15:55:01 / 15:55:09 | 관제 1차 | COMM_LOST | pode1 / pode3(판 끝에 로봇 멈춤) |
@@ -75,7 +77,16 @@
 | 17:50:59 | 관제 4차 | DOCKED | OUTBOUND x 3.9, y 0.6 cm |
 | 17:50:59~17:51:04 | 관제 4차 | SWAP_RETRY ×2 → SWAP_FAILED | arm_ship REJECTED → HELD ARM_FAULT |
 | 17:52:28~17:52:32 | 관제 4차 | force_partial → SWAP_RETRY ×2 → SWAP_FAILED | arm_ship REJECTED |
-| 17:55:02.9 | 관제 4차 | ARM_STATE_LOST | arm_left · arm_right(Phody 꺼짐) |
+| 17:55:02.9 | 관제 4차 | ARM_STATE_LOST | arm_left · arm_right 상태가 끊김. [추측] Phody를 끔(기록으로는 확인 못 함) |
+| 18:16:07.7 | 관제 5차 | 주문판 | `RUN`, 열린 주문 `O-20261204-0002-1`(choco_bar 1, mentos 1) |
+| 18:16:19 | pode1 bringup(로봇 launch 기록) | bt_navigator 실패 | `"compute_path_keep" action server not available` → `Exception when loading BT` → `Error loading XML file` → `Aborting bringup`(4가-3) |
+| 18:19:38 | pode1 | 다시 띄움 | pode1만 `stop.sh` → `start.sh`, bag은 그대로 |
+| 18:20:24.1 | 관제 5차 | CLEAN_LAP_START · ORDER_SENT | 세 대가 모두 자리를 잡은 같은 tick에 청소 바퀴 시작과 pode3 배차(`pode3-2`) |
+| 18:20:46.1 | 관제 5차 | DOCKED / ORDER_BOUND | pode3 WORK x 1.3 cm, y -5.0 cm |
+| 18:21:07.7 | 관제 5차 | arm_ship 첫 상태 | `TAKE_WAITING`(팀원이 고친 Phony 노드) |
+| 18:21:16.7 | 관제 5차 | arm_left PICKING | 담기 시작 |
+| 18:21:55.3 | 관제 5차 | arm_left · arm_right PAUSED | `EXECUTE worker exit=1 \| ERROR TimeoutError: MoveIt response timeout` |
+| 18:23:02 | 관제 5차 | 끝 | 사용자 말에 따라 내림. 담기 결과 없음, 청소 11/14줄 |
 
 ## 4. 문제 구분
 
@@ -85,18 +96,20 @@
 |---|---|---|---|---|
 | 1 | 꺼진 로봇이 peer 장애물로 남음 | 2차 로봇은 `PEER_ROBOTS=pode1,pode2,pode3`로 떴다. pode2를 끈 뒤 pode1 · pode3의 `/pode1|3/peer_obstacles`에 pode2의 마지막 자리(P-1)가 계속 남았다(토픽 직접 확인). 반면 3차 관제(2대)는 P-1을 빈 주차 칸으로 본다 | `pode/pode_peer_obstacles/pode_peer_obstacles/node.py`는 받은 자리를 `self.poses`에 넣고(88행) 나이 제한 없이 계속 낸다(120행) | 사용자 선택으로 두 대를 `PEER_ROBOTS=pode1,pode3`로 다시 띄웠다. 코드는 마지막 상태 시각을 같이 두고 몇 초 넘게 소식이 없는 로봇은 빼는 것을 제안 |
 | 2 | 로봇 다시 띄우기 한 번 거부 | pode1 재시작이 "already running"으로 한 번 거부됐다(현장 확인). `joint_state_publisher`가 `stop.sh` 뒤 20 s 넘게 남았다. 오늘 멈출 때마다 같은 일이 있었다 | `stop.sh`가 `joint_state_publisher`가 끝나기를 기다리지 않는다 | `stop.sh`에서 그 프로세스가 끝날 때까지 기다리거나 남으면 끝내기 |
-| 3 | pode3 bt_navigator 못 뜸 | 17:41 bringup에서 bt_navigator가 inactive, "Error loading XML file … navigate_to_pose_w_replanning_and…" → "Failed to bring up all requested nodes. Aborting bringup". load average 7.5, throttled 0x0(현장 확인). 17:45:13 pode3만 다시 띄워 17:46:20 IDLE | 아직 모름. 같은 파일로 다시 띄우니 됐다. [추측] 부하가 높을 때 BT XML 읽기가 늦거나 실패 | 로봇 bag과 launch 기록에서 그때 파일 읽기 오류 전후를 본다. 되풀이되면 bringup 재시도 넣기 |
-| 4 | 배터리가 바닥인 로봇에 배차 | pode3 배터리(관제 보고값) 17:08 31.9 % → 17:31 16.8 % → 17:45:50 4.4 % → 17:48:00 배차 때 5.9 % → 17:51 1.9 % → 17:55 0.7 %. 17:43 전압 6.87 V(현장 확인). 17:56부터 17.8 %, 끝 24.5 %로 올라감 | 관제 `battery_low_pct 0`(꺼짐)이라 배터리를 보지 않고 배차했다 | 실물 판에서는 `battery_low_pct`를 켠다(값은 사용자가 정함). 판 전 배터리 확인을 점검표에 넣기 |
-| 5 | 1차 WAIT_LOCALIZING 오감 | 15:30:18~15:31:17 pode1이 P-1에 선 채 LOCALIZING(자리 (0, 0))과 IDLE을 8번 오감. 관제는 그동안 새 goal을 주지 않았다(`PARKED`). 그 뒤 판 끝까지 다시 없음 | 아직 모름. 로봇이 자리를 잃었다고 보고한 것이다(관제 판단은 정상) | pode1 로봇 bag(`bags/it_1204`)에서 그 1분의 `amcl_pose` · `/pode1/state`를 본다 |
+| 3 | pode3 bt_navigator 못 뜸 | 17:41 bringup에서 bt_navigator가 inactive, "Error loading XML file … navigate_to_pose_w_replanning_and…" → "Failed to bring up all requested nodes. Aborting bringup". load average 7.5, throttled 0x0(현장 확인). 17:45:13 pode3만 다시 띄워 17:46:20 IDLE | 5차 pode1에서 같은 증상의 원인을 launch 기록으로 확인했다 [확정]: bt_navigator가 BT를 읽을 때 `compute_path_keep` 액션 서버가 아직 없어서(`action server not available after waiting`) BT 읽기가 예외로 끝났고, 그래서 XML 읽기 실패와 bringup 중단이 따라왔다. 17:41 pode3도 같은 원인인지는 [추측](그때 기록은 현장 확인 문구만 있음). 다시 띄우면 됐다(17:45 pode3, 18:19 pode1) | bt_navigator 활성화 전에 `compute_path_keep` 서버를 기다리게 하거나(lifecycle 순서, `wait_for_service_timeout` 등), bringup 실패 때 그 로봇만 다시 띄우는 재시도를 넣기 |
+| 4 | 배터리가 바닥인 로봇에 배차 | pode3 배터리(관제 보고값) 17:08 31.9 % → 17:31 16.8 % → 17:45:50 4.4 % → 17:48:00 배차 때 5.9 % → 17:51 1.9 % → 17:55 0.7 %. 17:43 전압 6.87 V(현장 확인). 17:56부터 17.8 %, 끝 24.5 %로 올라감. 5차: 18:17:20 0 % → 18:23:02 11.0 %(보고값이 크게 흔들림) | 관제 `battery_low_pct 0`(꺼짐)이라 배터리를 보지 않고 배차했다 | 실물 판에서는 `battery_low_pct`를 켠다(값은 사용자가 정함). 판 전 배터리 확인을 점검표에 넣기 |
+| 5 | 1차 WAIT_LOCALIZING 오감 | 15:30:18~15:31:17 pode1이 P-1에 선 채 LOCALIZING(자리 (0, 0))과 IDLE을 7번 오감. 관제는 그동안 새 goal을 주지 않았다(`PARKED`). 그 뒤 판 끝까지 다시 없음 | 아직 모름. 로봇이 자리를 잃었다고 보고한 것이다(관제 판단은 정상) | pode1 로봇 bag(`bags/it_1204`)에서 그 1분의 `amcl_pose` · `/pode1/state`를 본다 |
 | 6 | 청소가 P-3 대기 로봇 때문에 두 줄 포기 | 5절 | 5절 | 5절의 개선 후보 |
+| 7 | 관제를 다시 띄우자 HELD 주문을 처음부터 다시 처리 | 5차 관제는 열린 `O-20261204-0002-1`을 새 주문처럼 받아 pode3을 W로 보내고 담기를 다시 시작했다. 4차에서 Phody가 2개를 담은 바구니가 그대로였는지는 기록에 없다 | 관제는 재시작 뒤 주문 진행 상태를 central에서 받지 않고 주문판만 본다 [확정](fms_5 첫 주문판과 18:20:24 `ORDER_SENT`). [추측] 실제 바구니가 이미 차 있었다면 같은 상품이 두 번 담긴다 | 판 사이에 central 주문판을 비우는 것을 시작 점검표에 넣기. 열린 주문을 이어받는 규칙은 central · 관제가 함께 정할 일 |
 
 ### (나) 다른 파트 문제 (사실만, 짐작은 [추측])
 
 | 파트 | 사실 |
 |---|---|
+| Phony(arm_ship) 5차 | 팀원이 put_empty를 받도록 고친 노드로 18:21:07.7에 붙었다(`TAKE_WAITING`). 5차는 담기에서 멈춰 교환까지 가지 않았다 |
 | Phony(arm_ship) | 1차에는 붙지 않았다(1차 관제 기록에 arm_ship 상태 없음). 17:32:03.9에 처음 붙었다(관제가 받은 첫 상태). 다른 팀원 PC에서 노드 `test_ros_pick_place_arm_ship`으로 떴고, 타입 해시가 우리 것과 같았다: ArmState `71f4df09…`, SwapBasket `58f35142…`, FillBasket `9376aba2…`(현장 확인). 4차 주문에서 바구니 교환을 6번 모두 `REJECTED`. 팀원 설명은 "찬 바구니가 아님". 상태는 그동안 `TAKE_WAITING` 그대로 |
 | Phony 거절 까닭 | Phody는 mentos 1 · choco_bar 1을 담았다고 확정 보고했다(placed_confirmed). [추측] 상품이 2개뿐이라 Phony의 찬 바구니 인식 기준에 못 미쳤다. [추측] O 도킹 x 3.9 cm로 바구니가 Phony 카메라 영역에서 어긋났다 |
-| Phody(arm_left · arm_right) | 1차 15:36:21 붙음. 16:37 붙음, 16:59 꺼짐(현장 확인). 17:32:34 다시 붙음. 4차 담기는 정상(137.5 s, 빠진 것 없음). 17:55:02.9 관제가 상태를 잃음(`ARM_STATE_LOST`, 3 s 통신 제한) |
+| Phody(arm_left · arm_right) | 1차 15:36:21 붙음. 16:37 붙음, 16:59 꺼짐(현장 확인). 17:32:34 다시 붙음. 4차 담기는 정상(137.5 s, 빠진 것 없음). 17:55:02.9 관제가 상태를 잃음(`ARM_STATE_LOST`, 3 s 통신 제한). 5차: 18:21:16.7 PICKING 시작 → 18:21:55.3 두 팔 `PAUSED`, 사유 `EXECUTE worker exit=1 \| ERROR TimeoutError: MoveIt response timeout`. 관제를 내린 18:23:02까지 그대로였다 |
 | central · bridge · log_recorder | 1차 15:37:47 RUNNING. 16:21 셋 다 꺼짐(현장 확인). central · bridge는 17:40:44 다시 RUNNING(PC bag), RUN · NORMAL. log_recorder 17:41:57(현장 확인). 그래서 2 · 3차 관제는 주문 보드를 받지 못했다 |
 
 ## 5. 청소 로봇 한 바퀴 결과 (2차, pode2)
@@ -137,6 +150,8 @@
 | 3 · 4차 | 같은 빌드에 `robots:="pode1 pode3"` |
 | 청소 로봇 함께 운영 | 17:36경 사용자가 청소를 뺐다 |
 | 로봇 `PEER_ROBOTS=pode1,pode2,pode3` | 4차 전에 pode1 · pode3을 `PEER_ROBOTS=pode1,pode3`로 다시 띄웠다(4가-1) |
+| (5차) 사용자 요청으로 추가한 판 | 관제를 내린 뒤 청소 첫 주문 기다림을 개발해 운반 2 + 청소 1로 다시 띄웠다(8절). 로봇은 세 대 모두 `PEER_ROBOTS=pode1,pode2,pode3` |
+| (5차) Phony를 이 PC에서 띄우기 | 사용자 말에 따라 띄우지 않았다. 팀원이 고친 노드를 팀원 PC에서 띄웠다 |
 
 ## 7. 기록 위치
 
@@ -147,6 +162,7 @@ PC(`~/real_runs/it_1204/`):
 | `fleet_1.log` ~ `fleet_4.log` | 관제 launch 출력(이 폴더 `data/`에 복사) |
 | `fms_1.jsonl` ~ `fms_4.jsonl` | 관제 코어 입출력 기록, 한 줄에 JSON 하나(0.3~5 MB, 올리지 않음) |
 | `watch.log`(1차, 15:31~) · `watch2.log`(17:05~) | 감시 줄 `EVENT` · `STATE` · `POSE`(`data/`에 복사) |
+| `fleet_5.log` · `fms_5.jsonl` · `watch3.log` · `pc_bag3/`(18:16:07~18:24:54, 메시지 16714개, 잃은 것 1개) | 5차(로그 · 감시 · 녹화 출력은 `data/`에 복사, mcap과 jsonl은 올리지 않음) |
 | `pc_bag/`(1차, 15:30:27~15:57:26) · `pc_bag2/`(17:05:38~17:57:05) | PC bag(mcap, 올리지 않음). 녹화 출력 `pc_bag.log` · `pc_bag2.log`(`data/`에 복사). 전송 중 잃은 메시지 2 · 9개 |
 
 로봇(올리지 않음):
@@ -155,5 +171,23 @@ PC(`~/real_runs/it_1204/`):
 |---|---|
 | pode1 · pode3 | `~/nav2fleet_real/bags/it_1204`(1차, 각 약 155 MB), `bags/it_1204b`(17:05~17:57, 각 약 277 MB) |
 | pode2 | `~/nav2fleet_real/bags/it_1204b`. 17:36경 전원을 꺼서 bag이 깔끔하게 닫히지 않았다 |
+| pode1 · pode2 · pode3(5차) | `~/nav2fleet_real/bags/it_1204c`(18:15~18:24). 세 대 모두 `bag_record.sh stop`을 받은 뒤 내렸다. pode3은 42 MB |
 
 관제 파라미터: `~/ros2camp/wt/it-1204-sync/run2/fleet_params_it2.yaml`(2차). 관제 launch 기록: `~/.ros/log/2026-12-04-15-29-26-…`, `-17-08-41-…`, `-17-37-38-…`, `-17-45-33-…`.
+
+## 8. 5차 판(18:16~18:23): 청소 첫 주문 기다림
+
+사용자 요청: "청소 로봇은 일시정지해 두고 첫 주문이 들어올 때 작동하게". 4차를 내린 뒤 관제에 `clean_wait_first_order`를 더해(pode-drive `feat/clean-wait-first-order-2026-12-04` `3c4b5973`, 팀 저장소 `test/it-1205` `7a83c7b6`) 운반 2 + 청소 1로 다시 띄웠다.
+
+| 항목 | 값 |
+|---|---|
+| 관제 파라미터 | 기본값에서 `clean_max_laps 1`, `clean_wait_first_order true`만 바꿈(PC `~/ros2camp/wt/it-1204-firstorder/run3/fleet_params_it3.yaml`, 팀 저장소 `tools/real_pode/integration_1205/fleet_params.yaml`과 같은 값) |
+| 첫 주문판 | 18:16:07.7, 열린 주문 `O-20261204-0002-1` 1건(4차 HELD) [확정](`fms_5.jsonl` 첫 `on_order_board`) |
+| `CLEAN_WAIT_ORDER` | 나오지 않았다 [확정]. 청소 바퀴는 세 대가 모두 자리를 잡아야 시작하는데, 그 전에 이미 주문판에 주문이 있었다 |
+| 청소 시작 | 18:20:24.1 `CLEAN_LAP_START`, pode3 `ORDER_SENT`와 같은 tick(pode1이 IDLE이 된 때) |
+| 청소 진행 | 줄 0~8 18:20:42~18:21:35, 줄 9 · 10 · 11 미룸 각 1번("Q1 is held by pode3"), 줄 12 18:22:52, 줄 13 18:23:01. 관제를 내린 18:23:02까지 11/14줄, 포기 0, 바퀴는 끝나지 않음 |
+| 2차와 비교 | 2차에서 포기한 줄 12 · 13을 이번에는 마쳤다. pode3이 P-3을 떠나 W에 있었기 때문이다 [확정](18:20:46 W 도킹) |
+| 운반 | pode3 W 도킹 18:20:46.1(x 1.3 cm, y -5.0 cm) → 담기 시작 → 18:21:55.3 Phody 두 팔 PAUSED(4나)로 멈춤 |
+
+- 판정: 첫 주문을 보면 청소와 운반이 같이 시작하는 쪽은 실물에서 맞았다 [확정]. 첫 주문 전에 "기다리는" 쪽은 열린 옛 주문 때문에 실물에서 보지 못했고, 단위 시험(`test_zone_cleaning.py`의 첫 주문 시험 6개)으로만 확인했다.
+- 12-05 팀 시험 가이드(`test/it-1205` `tools/real_pode/integration_1205/README.md`)에 "central 주문판을 먼저 비운다"를 첫 점검 항목으로 넣었다.
