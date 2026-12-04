@@ -830,6 +830,20 @@ def test_switching_the_static_watch_on(mode, detect):
     assert {k: v for k, v in after.items() if k != "FollowWall"} == others
 
 
+def test_the_sim_match_override_reaches_the_cleaner_static_watch():
+    """sim nav_overrides/cleaner_stall_match.yaml은 params_file에 덮인 뒤 with_follow_wall을 거친다.
+    FollowWall 파일 값 위에 그대로 남아야 한다."""
+    override = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides"
+                               / "cleaner_stall_match.yaml").read_text(encoding="utf-8"))
+    data = copy.deepcopy(PARAMS)
+    owners.merge(data, override)
+    after = owners.with_static_watch(_cleaner(data), "progress")
+    wall = after["controller_server"]["ros__parameters"]["FollowWall"]
+    assert wall["static_watch"] == {"enabled": True, "detect": False, "progress_mode": "match"}
+    assert wall["plugin"] == "pode_follow_wall::FollowWall"
+    assert wall["rpp"] == _cleaner()["controller_server"]["ros__parameters"]["FollowWall"]["rpp"]
+
+
 def test_a_misspelt_static_watch_is_refused():
     with pytest.raises(ValueError, match="static_watch"):
         owners.with_static_watch(_cleaner(), "yes")
