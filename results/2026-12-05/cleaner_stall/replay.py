@@ -109,7 +109,7 @@ def summarize(name, z, res, mode):
     susp = res["suspect"].astype(bool)
     out = {"run": name, "mode": mode, "cycles": int(len(t)), "ready": int(ready.sum()),
            "suspect_cycles": int(susp.sum())}
-    if mode == "match":
+    if mode in ("match", "match_window"):
         votes = res["stay"] + res["move"]
         gate = ready & ((res["travel"] >= 0.06) | (res["turn"] >= 0.5))
         known = gate & (votes >= 15)
@@ -122,6 +122,9 @@ def summarize(name, z, res, mode):
             sel = known & (labs == lab)
             out[f"known_{lab}"] = int(sel.sum())
             out[f"suspect_{lab}"] = int((sel & susp).sum())
+            # 그 주기의 표만으로 기준을 넘은 창(표 15 이상, 그대로 있음 0.8 이상).
+            # match에서는 묶어 둔 처음 scan과 견준 표도 섞인다. 창마다 따로는 match_window 줄
+            out[f"pass_{lab}"] = int((sel & (res["stay"] >= 0.8 * votes)).sum())
             if sel.any():
                 out[f"stay_frac_{lab}_pct"] = [round(float(x), 3) for x in
                                                np.nanpercentile(frac[sel], [0, 1, 50, 99, 100])]
@@ -148,7 +151,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=True)
     ap.add_argument("--json", type=Path)
-    ap.add_argument("--modes", default="scan_change,match")
+    ap.add_argument("--modes", default="scan_change,match,match_window")
     ap.add_argument("runs", nargs="+", type=Path)
     a = ap.parse_args()
     rows = []

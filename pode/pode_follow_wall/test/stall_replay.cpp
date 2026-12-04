@@ -5,7 +5,9 @@
 // 입력(작은 끝 이진): int32 빔 수, double angle_min, angle_increment, range_min, range_max,
 // laser x, y, yaw. 그 뒤 기록들: char 'o' + double t, v, w, dt | char 's' + double t + float 빔들 |
 // char 'e' + double t | char 'c'(goal 사이: 걸어 둠 풀기)
-// 쓰기: stall_replay <기록> <scan_change|match>
+// 쓰기: stall_replay <기록> <scan_change|match|match_window>
+// match_window: match와 같되 주기마다 걸어 둠 · 묶음을 푼다. 곧 창마다 따로 낸 표(묶어 둔 처음 scan과
+// 걸어 둔 의심이 없는 수)를 본다(재생 분석용)
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
@@ -35,7 +37,7 @@ bool get(std::ifstream & in, T & v)
 int main(int argc, char ** argv)
 {
   if (argc < 3) {
-    std::cerr << "usage: stall_replay <record> <scan_change|match>\n";
+    std::cerr << "usage: stall_replay <record> <scan_change|match|match_window>\n";
     return 2;
   }
   std::ifstream in(argv[1], std::ios::binary);
@@ -50,10 +52,11 @@ int main(int argc, char ** argv)
     return 2;
   }
   StaticWatchParams p;
-  p.progress_mode = mode;
+  const bool each_window = mode == "match_window";
+  p.progress_mode = each_window ? "match" : mode;
   ProgressWatch old(p);
   MatchWatch match(p);
-  const bool use_match = mode == "match";
+  const bool use_match = p.progress_mode == "match";
   std::printf("t,ready,suspect,no_progress,travel,turn,scan_change,stay,move\n");
   std::vector<float> r(static_cast<std::size_t>(n));
   char kind = 0;
@@ -86,6 +89,9 @@ int main(int argc, char ** argv)
       const ProgressState s = use_match ? match.evaluate(t) : old.evaluate(t);
       std::printf("%.3f,%d,%d,%d,%.4f,%.4f,%.4f,%d,%d\n", t, s.ready, s.suspect, s.no_progress,
         s.travel, s.turn, s.scan_change, s.stay_votes, s.move_votes);
+      if (each_window) {
+        match.clearLatch();
+      }
     } else {
       std::cerr << "bad record " << kind << "\n";
       return 2;

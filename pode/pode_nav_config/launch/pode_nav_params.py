@@ -86,9 +86,11 @@ FOLLOW_WALL_COPIED = ("desired_linear_vel", "use_collision_detection")
 
 def with_follow_wall(data: dict, overlay: dict) -> dict:
     """overlay(pode_follow_wall params/cleaner_follow_wall.yaml)의 FollowWall을 더한다.
-    품은 RPP의 속도와 충돌 검사는 이 data의 FollowPath 값을 쓴다. 다른 controller는 그대로다."""
+    품은 RPP의 속도와 충돌 검사는 이 data의 FollowPath 값을 쓴다. 다른 controller는 그대로다.
+    data에 이미 FollowWall 값이 있으면(시뮬 nav_overrides) 파일 값 위에 덮는다."""
     controllers = data["controller_server"]["ros__parameters"]
     wall = copy.deepcopy(overlay["controller_server"]["ros__parameters"][FOLLOW_WALL])
+    merge(wall, copy.deepcopy(controllers.get(FOLLOW_WALL) or {}))
     for key in FOLLOW_WALL_COPIED:
         wall["rpp"][key] = controllers[FOLLOW_PATH][key]
     controllers[FOLLOW_WALL] = wall

@@ -27,6 +27,7 @@
 - 두 가설: "그대로 있음"(E 몸 = F 몸)과 "odom대로 움직임"(E 몸 = F 몸 ⊕ R).
 - 빔마다: E의 점(`match_range` 3.0 m 안)을 두 가설로 F의 라이다 틀에 옮긴다. 그 점의 방향에서 F의 거리(이웃 두 빔 사이를 선형으로 이음)와 점 거리의 차가 잔차다. 이웃 두 빔 거리 차가 5 cm를 넘거나(가장자리) F에 그 방향 빔이 없으면 그 점은 어느 가설도 가르지 못하므로 버린다.
 - 표: 두 잔차 가운데 작은 쪽이 `match_inlier`(0.03 m) 안이고, 두 잔차의 차가 `match_margin`(0.02 m)보다 크면 작은 쪽 가설에 한 표. 둘 다 0.03 m 밖인 점(움직이는 사람, 가려졌던 곳)은 표를 내지 않는다.
+- 빔 방향은 360° scan이면 −π..π로 접는다. 360°가 아닌 scan(예: −135°..+135°)은 `angle_min`부터 0..2π로 접은 뒤 빔 범위 안인지 본다. 그래야 `angle_min`에서 180°보다 먼 방향도 쓴다(gtest `MatchVotes.A270DegreeScanUsesEveryDirection`, Codex 1차 검토 3번).
 - 이동 방향과 나란한 면에 닿는 빔은 두 가설에서 같은 면 위에 떨어져 잔차가 같으므로 저절로 표를 내지 않는다. 그래서 벽 나란히 주행은 앞뒤 벽 · 진열대 끝 같은 판별 빔으로만 판정한다.
 
 ### 3.2 의심 · 진행 없음 · 모름
@@ -41,6 +42,7 @@
 
 - 순 이동을 쓰므로 제자리 흔들기(순 회전 0.02~0.07 rad)는 표를 세지 않는다. 2.1의 G5 원인이 구조적으로 사라진다.
 - 의심이 서면 FollowWall은 12-03과 같이 바로 (0, 0)을 낸다. 바퀴가 서면 새 odom 이동이 없으므로, 처음 scan F를 의심이 선 때의 것으로 묶고 끝 scan만 새로 받아 다시 본다. 정말 끼였으면 같은 표가 이어져 `hold` 1.0 s 뒤 진행 없음(걸어 둠)이다. 거짓이었으면(실제로는 움직였으면) 선 자리의 scan이 "움직임"에 맞아 풀린다.
+- 끝 scan(창의 마지막 scan)이 지금보다 0.5 s(주기 끊김과 같은 값) 넘게 오래되면 준비 안 됨(모름)이다. 의심 뒤 scan이 끊기면 묶어 둔 처음 scan과 같은 마지막 scan이 같은 표를 되풀이해 1 s 뒤 진행 없음이 되기 때문이다. 모름이면 의심도 풀리고 진행 없음으로 가지 않는다(gtest `MatchWatch.AStaleLastScanIsUnknownAndDoesNotConfirm`, Codex 1차 검토 2번).
 - 걸어 둠은 12-03과 같이 끝이 다른 새 경로(`setPlan`)나 `reset`에서 푼다.
 - controller 주기가 0.5 s 넘게 끊기면(goal 사이, 다른 controller가 몬 동안) 그 동안의 이동은 적분에 없다. 그래서 odom · scan 기록을 비우고 창을 새로 시작한다(R2 63.9 s 거짓 의심의 원인, 결과 README 4절).
 
@@ -84,13 +86,22 @@
 | FollowWall 파라미터 | `static_watch.match_range` · `match_inlier` · `match_margin` · `match_votes` · `match_stay` | 3.0 · 0.03 · 0.02 · 15 · 0.8 | match일 때만 쓴다 |
 | StaticWatch 메시지 | `stay_votes` · `move_votes` · `moving` | 0 · 0 · false | match일 때만 채운다 |
 
-- 시뮬 · 실물 launch에 `progress_mode`를 넘기는 길은 아직 없다(이 트랙 범위 밖: `sim/fleet_gz_sim`, `pode/pode_nav_config`). Gazebo 판 전에 주 세션이 정한다(보고 5번).
+- FollowWall은 `obstacle` · `suspect` · `no_progress` · `moving` 가운데 하나라도 바뀌면 메시지를 낸다. 의심이 풀린 주기와 움직임이 보인 주기가 다르면 `moving`만 바뀌기 때문이다(Codex 1차 검토 1번, gtest `FollowWallMatchTest.AChangeOfMovingAloneIsPublished`). 끈 상태와 12-03 방식은 `moving`이 늘 거짓이라 내는 횟수가 그대로다(`FollowWallWatchTest.DrivingNormallyPublishesOnlyOnce`).
+- 시뮬에서 match로 바꾸기: `sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml`을 `gz.launch.py ... cleaner_follow_wall:=true cleaner_static_watch:=progress nav_overrides:=<그 파일 절대 경로>`로 준다. 적용 길: `gz.launch.py` `overrides_of`(읽기) → `launch_parts.pode` → `sim_nav_params`가 Nav2 설정에 덮어 params_file로 넘김 → `nav2.launch.py`의 `with_follow_wall`(`pode_nav_params.py`)이 FollowWall 파일 값 위에 그 값을 다시 덮음 → `with_static_watch`가 `enabled`를 켬. 이 마지막 덮기는 이번에 고쳤다(전에는 FollowWall 블록을 파일 값으로 통째로 바꿔 nav_overrides의 FollowWall 값이 사라졌다. pytest `test_the_sim_match_override_reaches_the_cleaner_static_watch`). 실물 launch에 넘기는 길은 아직 없다.
+
+### 5.1 StaticWatch 메시지 바꿈과 옛 bag 읽기
+
+- 필드 셋을 더해 직렬화 꼴(CDR)이 바뀌었다. 이 브랜치 빌드의 메시지 정의로는 바꾸기 전 bag(G5 `~/gz_runs/n4_static/g5_*`, R2 등)의 `FollowWall/static_watch`를 읽지 못한다. [확정] 지금 빌드로 g5_1 bag을 `deserialize_message`하면 `Fast CDR exception deserializing message of type pode_follow_wall::msg::dds_::StaticWatch_`로 실패한다(12-05 다시 확인).
+- 옛 bag은 bag에 담긴 정의로 읽어야 한다. mcap bag은 정의를 함께 담는다([확정] g5_1 `bag_0.mcap`에 `float64 scan_change`가 있고 `stay_votes`는 없다). 길 둘: (가) 바꾸기 전 커밋(`77f5ffc6`)의 `pode_follow_wall`을 따로 빌드해 source하고 읽는다, (나) bag의 정의로 푸는 도구(예: `rosbags`)를 쓴다. 다른 토픽(scan, odom, tf, 참 자세, FollowWall/state)은 바뀌지 않았다.
+- 이번 분석이 옛 bag을 읽은 방법: `extract.py`는 설치된 메시지 정의(`get_message`)로 푼다. npz 넷을 뽑은 때(WSL 12-05 02:58~02:59)의 `~/gg_build/w5_progress` 빌드는 필드를 더하기 전(설치된 `StaticWatch.idl` 시각 03:37)이라 bag 정의와 같았다. 그래서 읽혔고, 기록 값과 재생 값이 맞았다(결과 README 1절). 지금 빌드로 `extract.py`를 다시 돌리면 위 오류로 멈춘다.
 
 ## 6. 시험
 
 - gtest `test_static_watch`: `MatchVotes.*`(같은 scan은 그대로, 옮긴 scan은 움직임, 나란한 벽은 표 없음), `MatchWatch.*`(헛돎 의심 · 진행 없음, 의심 뒤 서도 확정, 벽 1~3 cm 나란히 주행, 실제 회전 · 모서리, 제자리 헛회전 잡음, 제자리 흔들기 안 잡음(12-03 방식은 잡음을 같이 확인), 속도별 실제 주행 · 감속, 서 있음, 창 덜 참, 느린 헛돎 한계, 판별 빔 없음 = 모름, 지나가는 사람, 주기 끊김, 걸어 둠, `moving`).
-- gtest `test_follow_wall`: `FollowWallMatchTest`(플러그인에서 헛돎 → 바로 섬 → 진행 없음, 벽 나란히 주행 의심 없음), 모르는 모드 거절. 끈 상태 · 12-03 모드의 기존 시험은 그대로 통과.
+- gtest `test_static_watch`(Codex 1차 검토 뒤 더함): 끝 scan이 오래되면 모름 · 진행 없음 아님, 270° scan의 모든 방향 쓰기.
+- gtest `test_follow_wall`: `FollowWallMatchTest`(플러그인에서 헛돎 → 바로 섬 → 진행 없음, 벽 나란히 주행 의심 없음, `moving`만 바뀌어도 냄), 12-03 방식 바른 주행은 한 번만 냄, 모르는 모드 거절. 끈 상태 · 12-03 모드의 기존 시험은 그대로 통과.
 - pytest `test_static_watch.py`: g5_1 시각 그대로 `moving` 참이면 성공, 거짓 · 없음이면 `NO_PROGRESS`, 의심 중 `moving`은 무시, 다시 보내기 거르기 3개. `test_ros_static_watch.py`: 노드가 같은 goal 다시 보내기에서 거르기 시각을 그대로 둠.
+- pytest `pode_nav_config/test/test_nav_config.py`: 시뮬 nav_overrides의 FollowWall 값이 청소 로봇 static_watch까지 남음.
 - 오프라인 재생: `results/2026-12-05/cleaner_stall/replay.py`(C++ `stall_replay`).
 
 ## 7. Gazebo 판 기준에 넣을 항목(제안)

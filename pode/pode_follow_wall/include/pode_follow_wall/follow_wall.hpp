@@ -114,7 +114,7 @@ protected:
   Point2 plan_end_{0.0, 0.0};
   msg::StaticWatch watch_state_;
   bool published_{false};
-  bool pub_obstacle_{false}, pub_suspect_{false}, pub_no_progress_{false};
+  bool pub_obstacle_{false}, pub_suspect_{false}, pub_no_progress_{false}, pub_moving_{false};
   double last_publish_t_{0.0};
   rclcpp_lifecycle::LifecyclePublisher<msg::StaticWatch>::SharedPtr watch_pub_;
 };

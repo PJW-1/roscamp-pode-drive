@@ -1,0 +1,11 @@
+# 청소 로봇 끼임 판정을 match 방식(처음 · 끝 scan 맞춤 투표, TT-75 v2)으로 바꾼다(시뮬 전용 nav_overrides).
+# 쓰는 법: gz.launch.py ... cleaner_follow_wall:=true cleaner_static_watch:=progress(또는 true)
+#          nav_overrides:=<이 파일의 절대 경로>
+# static_watch를 켜는 것은 cleaner_static_watch 인자다. 이 파일은 방식만 바꾼다(끈 채면 아무 일도 없다).
+# FollowWall이 없는 운반 로봇에는 쓰이지 않는 값으로 남는다.
+# 설계와 판정 값: docs/design_cleaner_stall_2026-12-05.md
+controller_server:
+  ros__parameters:
+    FollowWall:
+      static_watch:
+        progress_mode: "match"
