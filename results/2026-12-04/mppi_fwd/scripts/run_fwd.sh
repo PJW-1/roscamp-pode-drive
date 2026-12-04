@@ -95,8 +95,10 @@ topup() {  # topup CELL SCENE_FILE SCENE
   local ctls reps
   ctls=$(awk '/^short /{printf "%s ", $2}' "$FW_ROOT/rtf_$1.txt")
   reps=$(awk '/^short /{if ($3 > m) m = $3} END {print m + 0}' "$FW_ROOT/rtf_$1.txt")
+  grep -q '^incomplete ' "$FW_ROOT/rtf_$1.txt" && { echo "$1 has reps with missing legs (not top-up), stop"; return 1; }
   [ "$reps" = 0 ] && { echo "$1 realtime ok"; return 0; }
   echo "$1 short: $ctls x $reps, top-up ${1}_r1"
+  pause 75
   tune "$FW_ROOT/sim" "${1}_r1" "$2" "$3" "${ctls% }" "$reps" || return 1
   python3 "$AN" --short "$FW_ROOT/sim" "$1" > "$FW_ROOT/rtf_$1_after_r1.txt" || return 1
   grep -v '^rtf ' "$FW_ROOT/rtf_$1_after_r1.txt"

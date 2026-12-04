@@ -79,14 +79,22 @@ def seen_bad(seen):
     """controller마다 본 구간 전체(버린 판 포함)의 실패 · 멈춤 · 접촉 수."""
     out = {}
     for c in ORDER:
-        rs = [bad(r) for r in seen if r["controller"] == c]
+        rc = [r for r in seen if r["controller"] == c]
+        rs = [bad(r) for r in rc]
         out[c] = {k: sum(b[k] for b in rs) for k in ("fail", "stall", "contact")} | {"legs": len(rs)}
+        # 몸 거리를 모르는 구간은 접촉 없음이 아니라 모름
+        out[c]["unknown"] = sum(r["body_min_m"] is None for r in rc)
     return out
 
 
 def reverse_stats(rows):
-    return {c: fm.pooled([r for r in rows if r["controller"] == c]) for c in ORDER
-            if any(r["controller"] == c for r in rows)}
+    """controller마다 후진 비율과 settle_cmd_n 합(숫자로만)."""
+    out = {}
+    for c in ORDER:
+        rc = [r for r in rows if r["controller"] == c]
+        if rc:
+            out[c] = fm.pooled(rc) | {"settle_cmd_n": sum(r.get("settle_cmd_n") or 0 for r in rc)}
+    return out
 
 
 def shortfall(root: Path, cell: str):
@@ -99,8 +107,16 @@ def shortfall(root: Path, cell: str):
             x = a4.rtf(r)
             lines.append(f"rtf {src} {r['controller']} {r['repeat']} {r['leg']} "
                          f"{'none' if x is None else f'{x:.3f}'}{' drop' if x is not None and x < RTF_MIN else ''}")
-    _, info = a4.merge_cell(root, cell)
-    return lines, {c: k for c, k in info["short"].items() if k > 0}, info
+    used, info = a4.merge_cell(root, cell)
+    need = {c: k for c, k in info["short"].items() if k > 0}
+    # 실시간 비와 상관없이 구간이 빠진 판(보충하지 않는다. 기준 5절)
+    legs = tp.SCENE_LEGS.get(sa.cell_scene(root / cell), ("",))
+    info["incomplete"] = {}
+    for c in sa.cell_ctls(root / cell):
+        rc = [r for r, _ in used if r["controller"] == c]
+        if not tp.complete(rc, legs, REPS - need.get(c, 0)):
+            info["incomplete"][c] = True
+    return lines, need, info
 
 
 # ---- 유효 조건 ----
@@ -151,8 +167,11 @@ def judge(oe3, box, seen, valid):
     c4 = c5 = None
     if oe3 is not None and GF in oe3 and G in oe3:
         a, b = oe3[GF], oe3[G]
+        # 4 · 5번은 재개입 · 시간 값만 다 있으면 견준다(몸 거리를 몰라도 본 악화는 미달)
+        rt_known = all(x is not None for s in (a, b) for x in s["reint_list"]) and all(
+            t is not None for s in (a, b) for x in s["dir"].values() for t in x["times"])
         comparable = (a["complete"] and b["complete"] and not a["extra"] and not b["extra"]
-                      and not a["unknown"] and not b["unknown"] and b["ok"] == b["legs"])
+                      and rt_known and b["ok"] == b["legs"])
         if b["ok"] != b["legs"]:
             out["why"].append("oe3 칸 G 실패 구간 있음")
         if comparable:
@@ -168,7 +187,9 @@ def judge(oe3, box, seen, valid):
     else:
         out["why"].append("oe3 칸에 G 또는 G_fwd 없음")
     for name, st in cells:
-        for c in DC:
+        if seen.get(name, {}).get(GF, {}).get("unknown"):
+            out["why"].append(f"{name} 칸 G_fwd 버린 판까지 본 구간에 몸 거리를 모르는 구간 있음")
+        for c in ORDER:
             if st is not None and c in st:
                 if st[c]["unknown"]:
                     out["why"].append(f"{name} 칸 {short(c)} 값을 모르는 구간 있음")
@@ -225,7 +246,7 @@ def tables(cells, verdict, valid):
                 vg = ", ".join(f"{d} {f2(w[0], 1)} ({f2(None if w[1] is None else 2 * w[1], 1)})"
                                for d, x in s["dir"].items() for w in [tp.welch(x["times"], st[G]["dir"][d]["times"])])
             rv = rev.get(c, {})
-            rt = f"{f2(rv.get('move_frac'), 3)} ({f2(rv.get('time_frac'), 3)}, {rv.get('rev_n')} / {rv.get('cmd_n')})"
+            rt = f"{f2(rv.get('move_frac'), 3)} ({f2(rv.get('time_frac'), 3)}, {rv.get('rev_n')} / {rv.get('cmd_n')}, settle_cmd_n {rv.get('settle_cmd_n')})"
             ri = "-" if c == RPP else (f"{f2(s['reint_mean'])} (" + ", ".join(
                 f"{d} {f2(x['reint_mean'])} · {x['reint_n']}" for d, x in s["dir"].items()) + ")")
             per = None if s["missed"] is None or not s["missed_legs"] else s["missed"] / s["missed_legs"]
@@ -268,6 +289,8 @@ def main(argv=None):
         print(f"dropped {info['dropped']} added {info['added']} legs_without_rtf {info['legs_without_rtf']}")
         for c, k in need.items():
             print(f"short {c} {k}")
+        for c in info["incomplete"]:
+            print(f"incomplete {c}")
         return 0
     if a.valid_smoke:
         d = Path(a.valid_smoke[0])

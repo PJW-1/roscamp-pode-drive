@@ -140,3 +140,52 @@ def test_valid_reverse_item_sees_any_reverse_command(tmp_path):
     assert v[f"{GF}:rev"] is False
     assert v[f"{GF}:settle"] is True and v[f"{G}:settle"] is True
     assert v[GF] is None  # g_valid 결과가 없으면 모름
+
+
+# ---- Codex 검토(8d08df0c) 반영 ----
+def test_seen_slowdown_fails_even_if_a_body_distance_is_unknown():
+    """지적 1: 몸 거리만 모르는 구간이 있어도 재개입 · 시간에서 본 악화는 미달."""
+    rows = _rows(gf_time=12.0, gf_reint=3.0, spread=0.5)
+    rows[0] = {**rows[0], "body_min_m": None}
+    v = _judge(rows, _rows())
+    assert v["grade"] == "미달" and "4" in v["failed"] and "5" in v["failed"]
+
+
+def test_unknown_rpp_value_cannot_judge():
+    """지적 2: RPP 구간의 몸 거리 · 시간을 몰라도 판정 못 함."""
+    rows = _rows()
+    i = next(k for k, r in enumerate(rows) if r["controller"] == RPP)
+    rows[i] = {**rows[i], "body_min_m": None}
+    v = _judge(rows, _rows())
+    assert v["grade"].startswith("판정 못 함") and not v["failed"]
+
+
+def test_unknown_body_in_a_dropped_leg_cannot_pass():
+    """지적 3: 버린 판의 G_fwd 몸 거리를 모르면 접촉 없음이 아니라 모름."""
+    dropped = [{**_row(GF, "to_e3", 99), "body_min_m": None}]
+    v = _judge(_rows(), _rows(), seen_oe3=_rows() + dropped)
+    assert v["grade"].startswith("판정 못 함")
+
+
+def test_shortfall_flags_a_rep_with_a_missing_leg(tmp_path):
+    """지적 4: 실시간 비와 상관없이 구간이 빠진 판은 incomplete로 알린다(보충하지 않고 멈춤)."""
+    legs = [_leg(c, r, d) for c in (GF, G) for r in range(10) for d in ("to_e3", "to_oout")
+            if not (c == G and r == 2 and d == "to_oout")]
+    _write_cell(tmp_path, "FW_oe3", legs, [GF, G])
+    _, need, info = fa.shortfall(tmp_path, "FW_oe3")
+    assert need == {} and info["incomplete"] == {G: True}
+
+
+def test_shortfall_slow_rep_is_not_incomplete(tmp_path):
+    legs = [_leg(c, r, d, rtf=0.8 if (c == GF and r == 3) else 1.0)
+            for c in (GF, G) for r in range(10) for d in ("to_e3", "to_oout")]
+    _write_cell(tmp_path, "FW_oe3", legs, [GF, G])
+    _, need, info = fa.shortfall(tmp_path, "FW_oe3")
+    assert need == {GF: 1} and info["incomplete"] == {}
+
+
+def test_reverse_stats_sums_settle_cmd_n():
+    """지적 6: settle_cmd_n을 controller별로 더한다."""
+    rows = [{**_row(GF, "to_e3", r), "settle_cmd_n": 2, "rev_n": 0, "cmd_n": 10, "w": 1.0, "w_rev": 0.0,
+             "w_move": 1.0, "w_rev_move": 0.0} for r in range(3)]
+    assert fa.reverse_stats(rows)[GF]["settle_cmd_n"] == 6
