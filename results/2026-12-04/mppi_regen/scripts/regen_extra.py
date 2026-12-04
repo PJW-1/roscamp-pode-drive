@@ -41,8 +41,11 @@ def window_cmds(rec: dict, how: str):
         win = sx.blocked_window(truth, WINDOW_S, MOVE_M)
     if win is None:
         return None
-    labels = smx.settle_labels(rec["cmd"], [c[0] for c in rec["compute"]])
-    inw = [(c, lab) for c, lab in zip(rec["cmd"], labels) if win[0] <= c[0] <= win[1]]
+    # settle_metrics.leg_settle과 같게: 이 controller · 이 구간의 compute 시각만, 정렬해서
+    compute_t = sorted(c[0] for c in rec["compute"] if c[1] == rec["controller"] and t0 <= c[0] <= t1)
+    cmd = sorted((c for c in rec["cmd"] if t0 <= c[0] <= t1), key=lambda c: c[0])
+    labels = smx.settle_labels(cmd, compute_t)
+    inw = [(c, lab) for c, lab in zip(cmd, labels) if win[0] <= c[0] <= win[1]]
     runs = []
     for _, lab in inw:
         if not runs or runs[-1][0] != lab:
@@ -53,8 +56,9 @@ def window_cmds(rec: dict, how: str):
             "kinds": dict(collections.Counter(lab for _, lab in inw)), "runs": runs,
             "vx_absmax": round(max((abs(c[1]) for c, _ in inw), default=0.0), 3),
             "w_absmean": round(st.mean(abs(c[2]) for c, _ in inw), 3) if inw else None,
-            "goal_m_ends": [round(math.dist(at(t)[1:3], g), 3) for t in win],
-            "yaw_ends": [round(at(t)[3], 2) for t in win], "status": rec["status"]}
+            # 창 시작 · 가운데 · 끝의 참값
+            "goal_m_sme": [round(math.dist(at(t)[1:3], g), 3) for t in (win[0], sum(win) / 2, win[1])],
+            "yaw_sme": [round(at(t)[3], 2) for t in (win[0], sum(win) / 2, win[1])], "status": rec["status"]}
 
 
 def pair_test(rows, a: str, b: str, n_shuffle=2000, seed=1):

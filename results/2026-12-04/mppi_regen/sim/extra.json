@@ -54,12 +54,14 @@
     ],
     "vx_absmax": 0.08,
     "w_absmean": 0.47,
-    "goal_m_ends": [
+    "goal_m_sme": [
      0.082,
+     0.041,
      0.038
     ],
-    "yaw_ends": [
+    "yaw_sme": [
      -0.68,
+     -1.07,
      -0.14
     ],
     "status": "SUCCEEDED"
