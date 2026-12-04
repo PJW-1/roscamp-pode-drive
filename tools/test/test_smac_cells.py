@@ -115,3 +115,23 @@ def test_a_run_with_unknown_rtf_is_not_a_usable_run():
     assert cells.verdict([r]) == "판정 못 함"
     edge = rows(S_STOP, rtf=0.95)
     assert cells.judge("f_cart", rows(N_STOP), edge)["s_used"] == 10
+
+
+def test_contact_or_failure_in_a_dropped_s_run_still_stops_s():
+    # rtf를 모르거나 낮아 판 수에서 빠진 S 판도 접촉 · 실패는 본다(기준 4절: S의 모든 판)
+    hit = rows(S_STOP) + rows([1.0], rtf=None)
+    hit[-1]["collisions"] = 1
+    r = cells.judge("f_cart", rows(N_STOP), hit)
+    assert (r["s_used"], r["G1_contact"]) == (10, False)
+    assert cells.verdict([r]) == "S 멈춤"
+    failed = rows(S_STOP) + rows([1.0], rtf=0.5, ok=False)
+    r = cells.judge("f_cart", rows(N_STOP), failed)
+    assert (r["s_used"], r["G2_success"]) == (10, False)
+    assert cells.verdict([r]) == "S 멈춤"
+    # 판이 모자라도 이미 난 실패는 S 멈춤이다(더 돌아도 지워지지 않는다)
+    short_failed = rows(S_STOP)[:5] + rows([1.0], ok=False)
+    r = cells.judge("f_cart", rows(N_STOP), short_failed)
+    assert (r["enough"], r["G2_success"]) == (False, False)
+    assert cells.verdict([r]) == "S 멈춤"
+    # 판이 모자라고 실패가 없으면 G2는 아직 모른다
+    assert cells.judge("f_cart", rows(N_STOP), rows(S_STOP)[:5])["G2_success"] is None

@@ -42,8 +42,11 @@ def compare(a, b):
 
 def judge(scene, n_rows, s_rows):
     """한 장면의 N · S 줄(metrics.leg_metrics 결과) -> G1~G5와 근거 값.
-    N · S 모두 유효 판이 RUNS개여야 enough다(아니면 G2 · G3 · G5는 판정하지 않는다)."""
+    N · S 모두 유효 판이 RUNS개여야 enough다(아니면 G3 · G5는 판정하지 않는다).
+    안전 항목은 rtf와 관계없이 S의 모든 판을 본다: G1 접촉, G2의 실패(판이 모자라도 실패가
+    하나라도 있으면 False, 실패가 없고 판이 모자라면 None)."""
     n, s = usable(n_rows), usable(s_rows)
+    all_ok = all(r["ok"] for r in s_rows)
     enough = len(n) == RUNS and len(s) == RUNS
     stop_diff, stop_z = compare([r["stop_s"] for r in s], [r["stop_s"] for r in n])
     time_diff, time_z = compare([r["time_s"] for r in s], [r["time_s"] for r in n])
@@ -56,8 +59,8 @@ def judge(scene, n_rows, s_rows):
     return {
         "scene": scene, "n_used": len(n), "s_used": len(s), "enough": enough,
         "n_dropped": len(n_rows) - len(n), "s_dropped": len(s_rows) - len(s),
-        "G1_contact": all(r["collisions"] == 0 for r in s),
-        "G2_success": all(r["ok"] for r in s) if enough else None,
+        "G1_contact": all(r["collisions"] == 0 for r in s_rows),
+        "G2_success": all_ok if enough or not all_ok else None,
         "G3_stop": g3, "stop_diff_s": stop_diff, "stop_z": stop_z,
         "G4_blocked": sum(r["blocked"] for r in s) <= sum(r["blocked"] for r in n),
         "G5_time": g5, "time_diff_s": time_diff, "time_z": time_z,
@@ -66,13 +69,12 @@ def judge(scene, n_rows, s_rows):
 
 def verdict(results):
     """장면 판정 목록 -> '1단계 통과' / 'S 멈춤' / '효과 없음' / '판정 못 함'.
-    S의 접촉(G1)은 판 수와 관계없이 'S 멈춤'이다. 그 밖에 유효 판이 모자란 장면이 있으면 '판정 못 함'."""
-    if any(not r["G1_contact"] for r in results):
+    S의 접촉(G1) · 실패(G2 False)는 판 수와 관계없이 'S 멈춤'이다. 그 밖에 유효 판이 모자란 장면이
+    있으면 '판정 못 함'."""
+    if any(not r["G1_contact"] or r["G2_success"] is False for r in results):
         return "S 멈춤"
     if any(not r["enough"] for r in results):
         return "판정 못 함"
-    if any(not r["G2_success"] for r in results):
-        return "S 멈춤"
     if (all(r["G4_blocked"] and r["G5_time"] for r in results)
             and all(r["G3_stop"] for r in results if r["scene"] not in SIDE_SCENES)
             and any(r["G3_stop"] for r in results if r["scene"] in SIDE_SCENES)):
