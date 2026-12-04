@@ -1,0 +1,2 @@
+FollowPathMPPI_G Boolean value is: False
+FollowPathMPPI_G_settle Boolean value is: False

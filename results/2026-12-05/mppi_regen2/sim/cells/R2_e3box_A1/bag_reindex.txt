@@ -1,0 +1,5 @@
+[INFO] [1796413787.120886865] [rosbag2_cpp]: Beginning reindexing bag in directory: "/home/pjw/gz_runs/mppi_regen2_2026-12-05/sim/R2_e3box_A1/e3_box/bag"
+[WARN] [1796413787.143425765] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796413787.143444465] [rosbag2_cpp]: Could not set read order on open(), falling back to file order
+[INFO] [1796413787.147037965] [rosbag2_cpp]: Reindexing complete.
+R2_e3box_A1 bag reindex exit 0

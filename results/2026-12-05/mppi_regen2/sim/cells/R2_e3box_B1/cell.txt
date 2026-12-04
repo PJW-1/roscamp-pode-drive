@@ -1,0 +1,4 @@
+cell R2_e3box_B1 domain 81 config /mnt/c/Users/pjw/ros2camp/wt/w5-regen2/docs/mppi_sim_tune_2026-12-02/e3_box.yaml scenario e3_box controllers FollowPathGoal FollowPathMPPI_G_regen FollowPathMPPI_G_settle_regen repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 odom_hz 30 overrides /mnt/c/Users/pjw/ros2camp/wt/w5-regen2/sim/fleet_gz_sim/nav_overrides/mppi_regen.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$ lock /mnt/c/Users/pjw/ros2camp/.heavy_run.lock
+git  (dirty)

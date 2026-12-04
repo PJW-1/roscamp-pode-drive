@@ -1,0 +1,4 @@
+oe3 start 2026-12-05T03:47:08+09:00 avail 14974MB domain 81 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/w5-regen2/sim/fleet_gz_sim/nav_overrides/mppi_regen.yaml lidar_noise:=0.003
+oe3: exit 0, bench oe3: 10/10 repeats, 30 resets
+oe3: bag record did not close in 30 s
+oe3 end 2026-12-05T04:03:14+09:00

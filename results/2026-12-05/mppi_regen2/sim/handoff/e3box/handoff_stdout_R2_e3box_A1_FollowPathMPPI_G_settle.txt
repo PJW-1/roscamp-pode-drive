@@ -1,0 +1,3 @@
+{"n_found": 169, "n": 47, "skipped": {"window_short": 0, "no_path": 0, "outside_windows": 122}, "class_count": {"attach": 16, "overshoot": 9, "slow": 15, "wrong_way": 0, "wobble": 0, "other": 7}, "verdicts": {"a": ["배제", "추정"], "b": ["약함", "추정"], "c": ["지지", "확인"], "d": ["지지", "추정"], "e": ["배제", "추정"]}}
+[WARN] [1796417532.847057330] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796417532.872835431] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index

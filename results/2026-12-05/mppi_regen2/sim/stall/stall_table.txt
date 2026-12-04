@@ -1,0 +1,7 @@
+MPPI 구간 320, 10 s 넘는 멈춤 5
+cell	controller	leg	repeat	goal_m	along_m	lat_m	goal_bearing_body	yaw_err	still_s	vx_mean	vx_abs	w_abs	vx_pos	vx_neg	tail3_vx_absmax	center_obst_m	center_obst	body_obst_m	body_obst	shelf5_center_m	shelf2_center_m	goal_center_obst_m	goal_body_obst_m	resume_after_s	status
+R2_e3box_A1	FollowPathMPPI_G	to_e3	5	0.178	0.173	-0.04	0.219	0.008	11.74	0.0047	0.0064	0.0242	157	76	0.0874	0.191	post_ne	0.131	post_ne	0.22	0.228	0.099	0.039	0.02	SUCCEEDED
+R2_e3box_A2	FollowPathMPPI_G	to_e3	5	0.176	0.171	-0.043	0.235	0.014	11.41	0.0051	0.0101	0.0286	142	86	0.087	0.191	post_ne	0.132	post_ne	0.216	0.229	0.099	0.039	0.03	SUCCEEDED
+R2_e3box_A2	FollowPathMPPI_G_settle	to_e3	9	0.069	0.061	-0.031	0.31	0.159	12.24	0.0041	0.0046	0.0286	168	53	0.051	0.129	post_ne	0.066	post_ne	0.164	0.17	0.099	0.039	0.03	SUCCEEDED
+R2_oe3_A1	FollowPathMPPI_G	to_e3	5	0.152	0.152	0.001	-0.016	0.01	10.73	0.0049	0.0068	0.019	127	89	0.0865	0.182	shelf_2	0.123	shelf_2	0.237	0.182	0.14	0.08	0.02	SUCCEEDED
+R2_oe3_A1	FollowPathMPPI_G_settle	to_oout	7	0.103	0.101	0.017	-0.189	0.027	11.48	0.0046	0.0065	0.0167	63	155	0.078	0.248	wall_west	0.19	wall_west	0.51	0.477	0.18	0.122	0.12	SUCCEEDED
