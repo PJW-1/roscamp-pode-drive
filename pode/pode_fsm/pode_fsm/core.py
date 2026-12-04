@@ -86,6 +86,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._nav_ready: bool | None = None
         self._pose: Sequence[float] | None = None
         self._seq = 0
+        self._goal_no = 0  # Move · Retreat goal 차례 번호(SendPath.goal)
         self._nav_running = False
         self._speed_limit: float | None = None
         self._nav_live: dict[int, float] = {}
@@ -218,7 +219,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         handover = self._goals.busy(now)
         cmds = self._end_active(CANCELED, stop=handover)
         g = Move(goal_id, target_id, (tx, ty, tyaw), Polyline(points), final_goal=final_goal,
-                  free_heading=free_heading)
+                  free_heading=free_heading, no=self._next_goal_no())
         g.s, _ = g.route.project(here)
         g.s_start = g.s
         self._active = g
@@ -463,7 +464,12 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             g.route, g.s, self.p.turn_radius_m, pose, self.p.join_min_off_m, self.p.join_slope)
         g.sent = Polyline(rest)
         poses = poses_along(rest, g.target[2], self.p.path_step_m)
-        return [SendPath(g.seq, poses, final_goal=g.final_goal, free_heading=g.free_heading)]
+        return [SendPath(g.seq, poses, final_goal=g.final_goal, free_heading=g.free_heading,
+                         goal=g.no)]
+
+    def _next_goal_no(self) -> int:
+        self._goal_no += 1
+        return self._goal_no
 
     # ---- 현재 goal 종료와 주행, 후진 취소 ----
     def _end_active(self, reason: str, stop: bool) -> list:
@@ -498,3 +504,21 @@ STATIC_FLAGS_FRESH_S = 0.2
 def static_flags_fresh(stamp_ns: int, sent_ns: int | None) -> bool:
     """stamp_ns: static_watch 메시지 시각, sent_ns: 지금 FollowPath goal을 보낸 시각(같은 ROS 시계)."""
     return sent_ns is None or stamp_ns >= sent_ns + int(STATIC_FLAGS_FRESH_S * 1e9)
+
+
+class StaticFlagGate:
+    """거르기 시각은 새 Move · Retreat goal의 첫 SendPath에서만 잡는다(12-05 검토).
+    같은 goal을 다시 보낼 때(follow_stale, 먼 성공 뒤 _send_rest) 시각을 새로 잡으면,
+    다시 보내기 직전에 찍힌 진짜 의심이 늦게 닿았을 때 버려진다."""
+
+    def __init__(self):
+        self.sent_ns: int | None = None
+        self._goal: int | None = None
+
+    def sent(self, goal: int, now_ns: int) -> None:
+        if goal != self._goal:
+            self._goal = goal
+            self.sent_ns = now_ns
+
+    def fresh(self, stamp_ns: int) -> bool:
+        return static_flags_fresh(stamp_ns, self.sent_ns)

@@ -14,6 +14,8 @@ class SendPath:
     final_goal: bool = True
     reverse: bool = False
     free_heading: bool = False
+    # 이 경로를 낸 Move · Retreat goal의 차례 번호(같은 goal의 다시 보내기는 같은 값)
+    goal: int = field(default=0, compare=False)
 
 
 @dataclass(frozen=True)

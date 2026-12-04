@@ -50,3 +50,27 @@ def test_the_input_node_takes_the_static_watch(harness):
         pub.publish(msg)
         return fsm._fsm.static_point(time.monotonic()) == (1.0, 2.0)
     assert wait_until(seen, 5.0, step=0.1)
+
+
+def test_a_resend_of_the_same_goal_keeps_the_flag_gate_time(rclpy_session):
+    """12-05 검토: 같은 goal을 다시 보내도 늦은 의심을 거르는 시각은 첫 SendPath 그대로,
+    새 goal이면 새로 잡는다."""
+    from test_core import move, no_obstacle, ready
+    node = _node(rclpy_session, static_watch_topic="controller_server/FollowWall/static_watch")
+    try:
+        core = ready(static_watch=True, follow_watch_s=1.0)
+        [first] = [c for c in move(core, "g1", 0.0) if type(c).__name__ == "SendPath"]
+        again = core.follow_stale(first.seq, 2.0, (0.35, 1.55, 1.57), no_obstacle)
+        [other] = [c for c in move(core, "g2", 3.0) if type(c).__name__ == "SendPath"]
+        node._run([first])
+        sent = node._flag_gate.sent_ns
+        assert sent is not None
+        time.sleep(0.01)
+        node._run(again)
+        assert node._flag_gate.sent_ns == sent
+        time.sleep(0.01)
+        node._run([other])
+        assert node._flag_gate.sent_ns > sent
+    finally:
+        node.stop()
+        node.destroy_node()

@@ -32,7 +32,7 @@ from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
-from pode_fsm.core import static_flags_fresh
+from pode_fsm.core import StaticFlagGate
 from pode_fsm.costmap import Grid, obstacle_on, to_frame
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
@@ -155,7 +155,8 @@ class PodeFsmNode(Node):
         self._late_backup: list[tuple[int, str]] = []
         self._late_goal: list[int] = []
         self._speed = (0.0, 0.0)
-        self._follow_sent_ns = None  # 마지막 FollowPath goal을 보낸 ROS 시각(static_watch 늦은 메시지 가르기)
+        # 지금 Move · Retreat goal의 첫 FollowPath를 보낸 ROS 시각(static_watch 늦은 메시지 가르기)
+        self._flag_gate = StaticFlagGate()
         self._costmap: tuple[Grid, str, float] | None = None
         self._battery = UNKNOWN_BATTERY
         self._admin = AdminState(self.robot_id, str(uuid.uuid4()))
@@ -353,7 +354,7 @@ class PodeFsmNode(Node):
             if not self._alive:
                 return
             # 앞 goal의 늦은 의심 · 진행 없음은 지금 goal에 붙이지 않는다(장애물 정보는 그대로 쓴다)
-            fresh = static_flags_fresh(Time.from_msg(msg.header.stamp).nanoseconds, self._follow_sent_ns)
+            fresh = self._flag_gate.fresh(Time.from_msg(msg.header.stamp).nanoseconds)
             cmds = self._fsm.see_static_watch(time.monotonic(), msg.obstacle,
                                               (msg.point.x, msg.point.y), msg.suspect and fresh,
                                               msg.no_progress and fresh)
@@ -501,7 +502,7 @@ class PodeFsmNode(Node):
     def _run(self, cmds) -> None:
         for cmd in cmds:
             if isinstance(cmd, SendPath):
-                self._follow_sent_ns = self.get_clock().now().nanoseconds
+                self._flag_gate.sent(cmd.goal, self.get_clock().now().nanoseconds)
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
                                          cmd.free_heading):
                     self.get_logger().warn("follow_path server is not available")

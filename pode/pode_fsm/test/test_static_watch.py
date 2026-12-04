@@ -248,3 +248,46 @@ def test_watch_flags_count_only_a_while_after_the_follow_path_was_sent():
     assert not static_flags_fresh(sent - 1, sent)
     assert not static_flags_fresh(sent + 100_000_000, sent)
     assert static_flags_fresh(sent + 200_000_000, sent)
+
+
+# ---- 12-05 검토: 같은 goal의 다시 보내기는 거르기 시각을 바꾸지 않는다 ----
+# 거르기(static_flags_fresh)의 뜻은 "앞 goal의 늦은 메시지를 지금 goal에 붙이지 않는다"다.
+# 그래서 거르기 시각은 새 Move · Retreat goal의 첫 SendPath에서만 잡는다(SendPath.goal로 가른다)
+def _gate_send(gate, cmds, now_ns):
+    for c in sends(cmds):
+        gate.sent(c.goal, now_ns)
+    return sends(cmds)
+
+
+def test_a_suspicion_stamped_before_a_resend_still_ends_the_held_success_as_no_progress():
+    from pode_fsm.core import StaticFlagGate
+    fsm = ready(static_watch=True, follow_watch_s=1.0)
+    gate = StaticFlagGate()
+    [first] = _gate_send(gate, move(fsm, "g1", 0.0), 0)
+    # 피드백이 없어 같은 goal을 2.0 s에 다시 보낸다
+    [again] = _gate_send(gate, fsm.follow_stale(first.seq, 2.0, (0.35, 1.55, 1.57), no_obstacle),
+                         2_000_000_000)
+    assert again.goal == first.goal and again.seq != first.seq
+    # 다시 보낸 경로가 2.1 s에 성공했다(미룸). FollowWall은 1.9 s에 의심을 찍었지만 2.15 s에 닿았다
+    assert finishes(_succeed(fsm, again, 2.1)) == []
+    watch(fsm, 2.15, suspect=gate.fresh(1_900_000_000))
+    cmds = _tick(fsm, 2.2) + _tick(fsm, 2.45)
+    assert finishes(cmds) == [Finish("g1", False, NO_PROGRESS)]
+
+
+def test_a_late_flag_of_the_previous_goal_is_still_dropped_for_a_new_goal():
+    from pode_fsm.core import StaticFlagGate
+    fsm = ready(static_watch=True)
+    gate = StaticFlagGate()
+    [first] = _gate_send(gate, move(fsm, "g1", 0.0), 0)
+    [second] = _gate_send(gate, move(fsm, "g2", 3.0), 3_000_000_000)
+    assert second.goal != first.goal
+    # 앞 goal(g1)에서 2.95 s에 찍힌 의심이 새 goal 뒤에 닿았다: 버린다
+    assert not gate.fresh(2_950_000_000)
+    assert not gate.fresh(3_100_000_000)
+    assert gate.fresh(3_200_000_000)
+
+
+def test_without_a_send_every_flag_counts():
+    from pode_fsm.core import StaticFlagGate
+    assert StaticFlagGate().fresh(1)

@@ -25,6 +25,7 @@ class Retreat:
     speed_mps: float = 0.0
     route: Polyline | None = None
     resends: int = 0  # 피드백이 없어 경로를 다시 보낸 수
+    no: int = 0  # goal 차례 번호(SendPath.goal)
 
 
 # ---- 물러나기 요청 검사와 시작 ----
@@ -49,9 +50,11 @@ class RetreatMoves:
         self._stopped_since = None
         if was_driving:
             self._active = Retreat(goal_id, 0, now, self.p.retreat_stop_wait_s,
-                                    float(distance_m), float(speed_mps), route)
+                                    float(distance_m), float(speed_mps), route,
+                                    no=self._next_goal_no())
             return cmds
-        self._active = Retreat(goal_id, 0, now, 0.0, float(distance_m), float(speed_mps), route)
+        self._active = Retreat(goal_id, 0, now, 0.0, float(distance_m), float(speed_mps), route,
+                               no=self._next_goal_no())
         return cmds + self._start_retreat(self._active, now, pose)
 
     # ---- BackUp 후진 또는 지나온 길 거꾸로 물러나기 시작 ----
@@ -77,7 +80,8 @@ class RetreatMoves:
         self._nav_running = True
         self._nav_live[g.seq] = math.inf
         poses = poses_backing(rounded_rest(g.route, s, self.p.turn_radius_m), self.p.path_step_m)
-        return self._limit_speed() + [SendPath(g.seq, poses, final_goal=True, reverse=True)]
+        return self._limit_speed() + [SendPath(g.seq, poses, final_goal=True, reverse=True,
+                                               goal=g.no)]
 
     def _too_short(self, route: Polyline, pose: Sequence[float]) -> bool:
         return route.length - route.project(pose[:2])[0] < self.p.backup_min_m
