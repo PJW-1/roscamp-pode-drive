@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <regex>
 #include <stdexcept>
@@ -68,11 +69,13 @@ public:
     last_vel = vel;
     last_checker = gc;
     geometry_msgs::msg::TwistStamped out;
-    out.twist.linear.x = 0.123;
-    out.twist.angular.z = -0.456;
+    out.twist.linear.x = out_v;
+    out.twist.angular.z = out_w;
     out.header.frame_id = "fake_frame";  // 정착 명령이 머리를 그대로 쓰는지 보려고
     return out;
   }
+  double out_v{0.123};
+  double out_w{-0.456};
   bool cancel() override
   {
     ++cancels;
@@ -125,15 +128,21 @@ protected:
   }
   double nowSec() override {return fake_now;}
   // 정착 충돌 검사: yaw가 cost_yaw_max를 넘으면 LETHAL(254), 본 yaw를 남긴다
-  double footprintCost(double, double, double yaw) override
+  double footprintCost(double x, double y, double yaw) override
   {
     cost_yaws.push_back(yaw);
+    cost_xs.push_back(x);
+    if (cost_fn) {
+      return cost_fn(x, y, yaw);
+    }
     return yaw > cost_yaw_max ? 254.0 : 0.0;
   }
 
 public:
   double cost_yaw_max{1e9};
   std::vector<double> cost_yaws;
+  std::vector<double> cost_xs;
+  std::function<double(double, double, double)> cost_fn;
 };
 
 // 받을 때까지 call()을 거듭 부르며 돌린다
@@ -497,11 +506,14 @@ bool isInner(const geometry_msgs::msg::TwistStamped & c)
   return c.twist.linear.x == 0.123 && c.twist.angular.z == -0.456;
 }
 
-// 정착 명령 크기: min(|w_prev|, |w_pred|)에서 감속 한 걸음(부호가 다르면 0), 부호는 w_pred
+// 정착 명령: 예측한 실제 회전 속도에서 감속 한 걸음(실제 감속 = decel).
+// 예측 부호가 앞 명령과 다르면(로봇이 이미 반대로 돈다) 바로 0
 double settleCmd(double w_prev, double w_pred)
 {
-  const double base = (w_prev > 0) == (w_pred > 0) ? std::min(std::abs(w_prev), std::abs(w_pred)) : 0.0;
-  return std::copysign(std::max(0.0, base - kDecelStep), w_pred);
+  if ((w_prev > 0) != (w_pred > 0)) {
+    return 0.0;
+  }
+  return std::copysign(std::max(0.0, std::abs(w_pred) - kDecelStep), w_pred);
 }
 }  // namespace
 
@@ -571,12 +583,13 @@ TEST_F(SettleTest, FirstSettleCommand)
   }
 }
 
-// 검토 4: 정착 명령은 예측 |w|를 넘지 않고 줄이는 쪽으로만, 감속 한계 한 걸음
-TEST_F(SettleTest, CommandBoundedByPrediction)
+// 검토 4 · 구현 검토 1: 정착 명령 = 예측한 실제 회전 속도에서 감속 한 걸음(실제 감속 2.0 rad/s²).
+// 앞 명령에서는 불연속일 수 있다(1.0 → 0.3). 예측 부호가 앞 명령과 다르면 0
+TEST_F(SettleTest, CommandFromPredictedSpin)
 {
   struct Case {double last, meas, want;};
-  // 마지막 명령 1.0 · 예측 0.4 → 0.3, 마지막 0.8 · 예측 0.9 → 0.7, 부호가 다르면 0
-  for (const Case k : {Case{1.0, 0.4, 0.3}, Case{0.8, 0.9, 0.7}, Case{0.8, -0.5, 0.0},
+  // 마지막 명령 1.0 · 예측 0.4 → 0.3, 마지막 0.8 · 예측 0.9 → 0.8, 부호가 다르면 0
+  for (const Case k : {Case{1.0, 0.4, 0.3}, Case{0.8, 0.9, 0.8}, Case{0.8, -0.5, 0.0},
       Case{-1.0, -0.4, -0.3}})
   {
     makeSettleNoHorizon();
@@ -647,18 +660,120 @@ TEST_F(SettleTest, TimesOut)
 {
   makeSettle();
   rotation(63.95, 0.8);
-  double w_cmd = 0.8;
   for (int i = 0; i < 7; ++i) {  // 64.0 ~ 64.375: 0.4 s 전
     const auto c = call(64.0 + i * kStep, 0.8);
     ASSERT_FALSE(isInner(c)) << i;
-    w_cmd = std::max(0.0, w_cmd - kDecelStep);
-    EXPECT_NEAR(c.twist.angular.z, w_cmd, 1e-12) << i;
+    EXPECT_NEAR(c.twist.angular.z, 0.8 - kDecelStep, 1e-12) << i;  // 예측이 0.8 그대로
   }
   EXPECT_TRUE(isInner(call(64.0 + 7 * kStep, 0.8)));  // 64.4375: 0.4 s 넘음
   EXPECT_EQ(shim_->fake->computes, 8);  // 정착 중에도 안쪽을 부른다
   shim_->deactivate();
   EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 timeouts=1 blocked=0 wait_s_mean=0.438 "),
     std::string::npos) << shim_->settleLine();
+}
+
+// 구현 검토 2: 정착 중 주기가 늦어(0.094 s) 빈틈이 나도, 마지막 명령이 자기 정착 명령이면 새 넘김이 아니다.
+// 최대 길이는 처음 시작 시각부터 잰다
+TEST_F(SettleTest, LateCyclesKeepSettleStart)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  constexpr double kLate = 0.09375;
+  for (int i = 0; i < 5; ++i) {  // 64.0 ~ 64.375
+    const double t = 64.0 + i * kLate;
+    const auto c = call(t, 0.8);
+    ASSERT_FALSE(isInner(c)) << i;
+    shim_->inject(t + 0.001, 0.0, c.twist.angular.z);
+  }
+  EXPECT_TRUE(isInner(call(64.0 + 5 * kLate, 0.8)));  // 64.46875: 시작에서 0.4 s 넘음
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 timeouts=1 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 구현 검토 2: MPPI가 v 0, w ≠ 0을 낸 뒤 주기를 놓쳐도(자기 출력) 넘김이 아니다
+TEST_F(SettleTest, OwnPureSpinThenMissedCycleIsNotHandoff)
+{
+  makeSettle();
+  shim_->fake->out_v = 0.0;
+  shim_->fake->out_w = 0.5;
+  shim_->inject(63.95, 0.1, 0.5);
+  auto c = call(64.0, 0.5);
+  ASSERT_EQ(c.twist.angular.z, 0.5);
+  shim_->inject(64.001, 0.0, 0.5);
+  c = call(64.1, 0.5);  // 빈틈 0.1 s
+  EXPECT_EQ(c.twist.linear.x, 0.0);
+  EXPECT_EQ(c.twist.angular.z, 0.5);
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=0 settles=0 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 구현 검토 3: 충돌 검사는 지연 동안의 예측 궤적(지금 위치 → 예측 위치)도 덮는다
+TEST_F(SettleTest, CollisionCoversDelayTranslation)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  DelayPredictor ref{DelayPredictor::Params()};
+  for (int k = 6; k >= 0; --k) {
+    ref.add(63.95 - 0.05 * k, 0.0, 0.8);
+  }
+  State s0;
+  s0.x = 1.0;
+  s0.y = 2.0;
+  s0.yaw = 0.3;
+  s0.v = 0.1;
+  s0.w = 0.8;
+  const Prediction want = ref.predictAt(s0, 64.0, 63.98);
+  ASSERT_GT(want.state.x - 1.0, 1e-3);
+  const double hi = want.state.x - 1e-4;
+  shim_->cost_fn = [hi](double x, double, double) {return x > 1.0 + 1e-4 && x < hi ? 254.0 : 0.0;};
+  shim_->fake_now = 64.0;
+  auto v = vel();
+  v.linear.x = 0.1;
+  v.angular.z = 0.8;
+  EXPECT_TRUE(isInner(shim_->computeVelocityCommands(pose(63.98), v, nullptr)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+}
+
+// 구현 검토 3: 지금 각속도(−)와 예측 각속도(+)의 부호가 달라 한쪽으로 돌았다 돌아오는 자세도 덮는다
+TEST_F(SettleTest, CollisionCoversTurnBack)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  shim_->cost_fn = [](double, double, double yaw) {return yaw < 0.3 - 1e-4 ? 254.0 : 0.0;};
+  EXPECT_TRUE(isInner(call(64.0, -0.5)));
+  ASSERT_FALSE(shim_->cost_yaws.empty());
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+}
+
+// 구현 검토 4: cancel도 정착을 끝낸다
+TEST_F(SettleTest, CancelEndsSettle)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  EXPECT_FALSE(isInner(call(64.0, 0.8)));
+  shim_->fake_now = 64.01;
+  EXPECT_FALSE(shim_->cancel());  // 안쪽 반환값 그대로
+  EXPECT_TRUE(isInner(call(64.0 + kStep, 0.8)));
+}
+
+// 구현 검토 7: 정착을 끄면 정착 수치 파라미터의 타입이 틀려도 지금과 같이 configure된다
+TEST(Configure, SettleOffIgnoresSettleNumbers)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{"X.inner_controller", std::string("fake::Ctl")},
+      {"X.delay_comp_enabled", true}, {"X.delay_comp_settle_w_thresh", std::string("abc")},
+      {"X.delay_comp_settle_max_s", true}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_settle_off_types", opts);
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  Probe shim;
+  EXPECT_NO_THROW(shim.configure(node, "X", tf, nullptr));
+  EXPECT_EQ(shim.requested_type, "fake::Ctl");
 }
 
 // S5: 빈틈 뒤지만 마지막 명령이 v ≠ 0(주기 놓침)이면 정착하지 않는다

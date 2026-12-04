@@ -58,13 +58,16 @@ def leg_settle(rec) -> dict:
     truth = sorted((p for p in rec["truth"] if t0 <= p[0] <= t1), key=lambda p: p[0])
     if not compute_t or not truth:
         return empty
-    cmd = [c for c in rec["cmd"] if t0 <= c[0] <= t1]
+    cmd = [c for c in rec.get("cmd", []) if t0 <= c[0] <= t1]
+    if not cmd:
+        return empty  # 명령 기록이 없으면 0이 아니라 모름
     kept = [k for k in rec.get("kept", []) if t0 <= k[0] <= t1]
     arr_t = [k[0] for k in kept]
     labels = settle_labels(cmd, compute_t)
     rot_labels = ["rot" if x in ("rot", "settle") else x for x in labels]
-    reint_s, reint_n = 0.0, 0
-    for i, j in sm.episodes(cmd, rot_labels):
+    # 경로 기록이 없으면 재개입(중간 경로 뒤 회전)을 가를 수 없다: 모름
+    reint_s, reint_n = (0.0, 0) if kept else (None, None)
+    for i, j in (sm.episodes(cmd, rot_labels) if kept else []):
         ts, te = cmd[i][0], cmd[j][0]
         pose = sm.pose_at(truth, ts)
         if math.hypot(goal_xy[0] - pose[0], goal_xy[1] - pose[1]) <= sm.XY_TOL:

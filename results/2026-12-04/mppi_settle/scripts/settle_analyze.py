@@ -230,16 +230,18 @@ def judge(oe3, box, valid):
     c4 = c5 = None
     if oe3 is not None and GS in oe3 and G in oe3:
         a, b = oe3[GS], oe3[G]
-        if a["reint_mean"] is not None and b["reint_mean"] is not None and not a["unknown"] and not b["unknown"]:
-            c4 = a["reint_mean"] < b["reint_mean"]
-            out["reint"] = [a["reint_mean"], b["reint_mean"]]
+        # 4 · 5번은 두 controller 모두 구간이 다 있고(10판 그대로), 값을 모르는 구간이 없고,
+        # G에 실패 구간이 없을 때만 견준다. 아니면 모름(부분 평균으로 미달을 내지 않는다)
+        comparable = (a["complete"] and b["complete"] and not a["extra"] and not b["extra"]
+                      and not a["unknown"] and not b["unknown"] and b["ok"] == b["legs"])
         if b["ok"] != b["legs"]:
             out["why"].append("oe3 칸 G 실패 구간 있음")
-        elif a["complete"] and b["complete"] and a["ok"] == a["legs"]:
-            c5 = a["time_mean"] <= b["time_mean"]
-            out["time"] = [a["time_mean"], b["time_mean"]]
-        if not b["complete"]:
-            c4 = None if c4 is not False else c4
+        if comparable:
+            c4 = a["reint_mean"] < b["reint_mean"]
+            out["reint"] = [a["reint_mean"], b["reint_mean"]]
+            if a["ok"] == a["legs"]:
+                c5 = a["time_mean"] <= b["time_mean"]
+                out["time"] = [a["time_mean"], b["time_mean"]]
     else:
         out["why"].append("oe3 칸에 G 또는 G_settle 없음")
     for name, st in cells:

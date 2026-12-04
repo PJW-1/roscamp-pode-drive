@@ -80,6 +80,31 @@ def test_a_seen_failure_is_a_fail_even_with_unknown_values():
     assert _judge(rows, _rows(), bad)["grade"] == "미달"
 
 
+def test_g_failure_makes_items_4_and_5_unknown():
+    """G에 실패 구간이 있으면 4 · 5번은 견줄 수 없다(기준 4절): 후보 재개입이 커도 미달이 아니라 판정 못 함."""
+    rows = _rows(gs_reint=2.0)
+    i = next(k for k, r in enumerate(rows) if r["controller"] == G)
+    rows[i] = _row(G, rows[i]["leg"], rows[i]["repeat"], ok=False)
+    v = _judge(rows, _rows())
+    assert v["items"]["4"] is None and v["items"]["5"] is None
+    assert v["grade"].startswith("판정 못 함"), v
+
+
+def test_short_candidate_is_unknown_not_a_partial_mean_fail():
+    rows = [r for r in _rows(gs_reint=2.0, gs_time=11.0) if not (r["controller"] == GS and r["repeat"] == 9)]
+    v = _judge(rows, _rows())
+    assert v["items"]["4"] is None and v["items"]["5"] is None
+    assert v["grade"].startswith("판정 못 함"), v
+
+
+def test_unknown_reengagement_is_unknown():
+    rows = _rows()
+    i = next(k for k, r in enumerate(rows) if r["controller"] == GS)
+    rows[i] = {**rows[i], "reint_s": None}
+    v = _judge(rows, _rows())
+    assert v["items"]["4"] is None and v["grade"].startswith("판정 못 함")
+
+
 def test_ctl_stats_directions_and_waits():
     st = sa.ctl_stats(_rows(), "oe3")
     s = st[GS]

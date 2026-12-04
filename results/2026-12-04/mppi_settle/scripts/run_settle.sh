@@ -7,7 +7,8 @@
 #   bash run_settle.sh r1 ST_oe3 "FollowPathMPPI_G_settle" 2   # 실시간 비 보충 칸(<칸>_r1): 모자란 controller만, 모자란 판 수만큼
 # 환경 변수(괄호는 기본):
 #   ST_ENV      source할 ROS 환경 파일(이 세션의 scratchpad env.sh)
-#   ST_INSTALL  이 브랜치 colcon install 폴더(~/gg_build/n5_settle/install)
+#   ST_BUILD    이 브랜치 colcon 빌드 폴더(~/gg_build/n5_settle). 고친 코드는 ~/gg_build/n5_settle2
+#   ST_INSTALL  colcon install 폴더($ST_BUILD/install)
 #   ST_ROOT     원자료 폴더(~/gz_runs/mppi_settle_2026-12-04). 본 칸은 $ST_ROOT/sim/<칸>, 연기 판은 $ST_ROOT/smoke/ST_smoke
 #   ST_DOMAIN   ROS 도메인(76)
 #   ST_COMMIT   돌리는 커밋(Windows git으로 미리 구해 넘긴다. WSL git은 이 worktree를 못 읽는다). $ST_ROOT/commits.txt에 남긴다
@@ -17,7 +18,8 @@ set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 ST_ENV=${ST_ENV:-/mnt/c/Users/pjw/AppData/Local/Temp/claude/95f025f67f393570/ed85ca25-6e98-4e0c-9dea-520ff81b1351/scratchpad/env.sh}
-ST_INSTALL=${ST_INSTALL:-$HOME/gg_build/n5_settle/install}
+ST_BUILD=${ST_BUILD:-$HOME/gg_build/n5_settle}
+ST_INSTALL=${ST_INSTALL:-$ST_BUILD/install}
 ST_ROOT=${ST_ROOT:-$HOME/gz_runs/mppi_settle_2026-12-04}
 ST_DOMAIN=${ST_DOMAIN:-76}
 ST_COMMIT=${ST_COMMIT:-unknown}
@@ -101,5 +103,5 @@ case "${1:-}" in
       ST_e3box) check && cell ST_e3box_r1 e3_box.yaml e3_box "$3" "$4" ;;
       *) echo "unknown cell $2"; exit 2 ;;
     esac ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

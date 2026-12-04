@@ -57,13 +57,17 @@ protected:
   virtual double footprintCost(double x, double y, double yaw);
   // 정착: (x, y)에서 yaw_from부터 yaw_to까지 0.05 rad 이하 간격으로 돌려 보아 걸리지 않으면 참
   bool sweepFree(double x, double y, double yaw_from, double yaw_to);
+  // 정착: 지연 동안의 예측 궤적(s0 → r.state)과 그 뒤 남은 회전을 발자국으로 보아 걸리지 않으면 참
+  bool settleSweepFree(const State & s0, const Prediction & r);
   // 정착 판단과 명령(정착을 켰을 때만 부른다). 정착 명령을 내면 참이고 out을 바꾼다
   bool settleStep(
-    double now, const State & s_now, const State & s_pred,
+    double now, const State & s_now, const Prediction & r,
     geometry_msgs::msg::TwistStamped & out);
   // 정착 판단 앞부분: 넘김이면 정착을 시작한다(안쪽을 부르기 전에)
   void settleBegin(double now, double w_pred);
   void settleFinish(double now, double w_pred, bool timeout, bool blocked);
+  // 정착을 끝내고 이 시각까지 받은 명령으로는 시작하지 않는다(reset · cancel)
+  void settleStop();
 
   std::string plugin_name_;
   rclcpp::Logger logger_{rclcpp::get_logger("DelayCompShim")};
@@ -114,6 +118,10 @@ protected:
   bool settle_first_{false};  // 넘김으로 본 뒤 아직 정착 명령을 내지 않았다
   double settle_start_{0.0};
   double settle_w_prev_{0.0};
+  // 이 shim이 직전에 돌려준 명령(정착을 켰을 때만 남긴다). 기록의 마지막이 이것이면 넘김이 아니다
+  bool have_out_{false};
+  double out_v_{0.0};
+  double out_w_{0.0};
   std::size_t handoffs_{0};
   std::size_t settles_{0};
   std::size_t timeouts_{0};

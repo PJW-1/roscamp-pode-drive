@@ -69,3 +69,15 @@ def test_settle_run_at_window_end_uses_one_period():
     rec["t_end"] = 2.36  # 정착 토막 뒤 명령이 창 밖
     out = stm.leg_settle(rec)
     assert out["settle_waits"] == pytest.approx([2.35 - 2.25 + 0.05])
+
+
+def test_missing_cmd_or_plan_records_are_unknown_not_zero():
+    rec = _rec()
+    rec["cmd"] = []
+    out = stm.leg_settle(rec)
+    assert out["reint_s"] is None and out["reint_n"] is None and out["settle_s"] is None
+    rec = _rec()
+    rec["kept"] = []
+    out = stm.leg_settle(rec)
+    assert out["reint_s"] is None and out["reint_n"] is None
+    assert out["settle_n"] == 1  # 정착 토막은 경로 없이도 센다

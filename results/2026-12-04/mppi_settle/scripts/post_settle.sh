@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # 넘김 정착 칸 분석: 칸마다 유효 조건(g_valid.py, G · G_settle) → settle_analyze.py 표와 판정(넘김 꼴은 칸 bag에서).
 #   bash post_settle.sh            # 결과: results/2026-12-04/mppi_settle/sim/(summary.md · summary.json · <칸>/)
-# 환경 변수는 run_settle.sh와 같다(ST_ENV, ST_INSTALL, ST_ROOT). 칸 폴더는 바꾸지 않는다.
+# 환경 변수는 run_settle.sh와 같다(ST_ENV, ST_BUILD, ST_INSTALL, ST_ROOT). 칸 폴더는 바꾸지 않는다.
+# ST_OUT: 분석 결과 폴더(기본 저장소 results/2026-12-04/mppi_settle/sim)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 ST_ENV=${ST_ENV:-/mnt/c/Users/pjw/AppData/Local/Temp/claude/95f025f67f393570/ed85ca25-6e98-4e0c-9dea-520ff81b1351/scratchpad/env.sh}
-ST_INSTALL=${ST_INSTALL:-$HOME/gg_build/n5_settle/install}
+ST_BUILD=${ST_BUILD:-$HOME/gg_build/n5_settle}
+ST_INSTALL=${ST_INSTALL:-$ST_BUILD/install}
 ST_ROOT=${ST_ROOT:-$HOME/gz_runs/mppi_settle_2026-12-04}
 unset GIT_DIR GIT_WORK_TREE
 set +u
@@ -14,7 +16,7 @@ source "$ST_ENV"
 source "$ST_INSTALL/local_setup.bash"
 set -u
 G0B6=$REPO/results/2026-12-03/mppi_0b6/sim
-OUT=$REPO/results/2026-12-04/mppi_settle/sim
+OUT=${ST_OUT:-$REPO/results/2026-12-04/mppi_settle/sim}
 DC="FollowPathMPPI_G FollowPathMPPI_G_settle"
 for pair in ST_oe3:oe3 ST_e3box:e3_box; do
   cell=${pair%%:*}; scen=${pair##*:}
