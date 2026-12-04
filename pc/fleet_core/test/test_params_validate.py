@@ -132,7 +132,7 @@ def test_zero_is_an_error_where_zero_does_not_mean_off(tmp_path, key):
 def test_zero_means_off_keys_are_the_documented_ones():
     assert ZERO_MEANS_OFF == frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s",
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
-                                        "nav_turn_rps"})
+                                        "nav_turn_rps", "eta_depart_s", "eta_depart_turn_rps"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))
