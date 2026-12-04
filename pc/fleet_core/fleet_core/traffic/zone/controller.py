@@ -10,21 +10,23 @@ from .drive import Drive
 from .goal_life import GoalLife
 from .goals import Goals
 from .health import Health
+from .leg_eta import LegEta
 from .move_orders import MoveOrders
 from .order_answers import OrderAnswers
 from .placement import Placement
 from .progress import Progress
 from .redock import Redock
 from .results import Results
+from .spot_wait import SpotWaits
 from .turns import Turns
 from .watch import Watch
 from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(Calls, Goals, Turns, Drive, MoveOrders, OrderAnswers, Results, Redock, Progress,
-                  Placement, Blocked, YardRetreat, Health, Watch, Backoff, GoalLife, Cleaning,
-                  ZoneBase):
+class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, OrderAnswers,
+                  Results, Redock, Progress, Placement, Blocked, YardRetreat, Health, Watch,
+                  Backoff, GoalLife, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
     @property
     def everyone_placed(self) -> bool:

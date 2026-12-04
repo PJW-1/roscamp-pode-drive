@@ -24,8 +24,14 @@ class Turns:
                     return
                 yield step, True
                 return
+            wait, first = self._spot_wait(m, station)
+            if wait:
+                return
+            if first:
+                yield first, True
             for spot in self._open_spots(m, station):
-                yield spot, True
+                if spot != first:
+                    yield spot, True
             if self._may_stay(m):
                 self._stay(m, station)
                 return

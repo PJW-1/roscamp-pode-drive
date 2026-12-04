@@ -37,7 +37,9 @@ def test_the_shipped_file_loads():
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
-                                  "clean_wait_run_mode", "skip_cancel_before_move"})
+                                  "clean_wait_run_mode", "skip_cancel_before_move",
+                                  "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
+                                  "queue_spot_wait_max_s"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
@@ -50,6 +52,13 @@ def test_the_shipped_file_keeps_the_cancel_before_a_move():
 def test_an_old_file_without_skip_cancel_before_move_reads_as_off(tmp_path):
     assert load_params(write(tmp_path, without("skip_cancel_before_move"))
                        ).skip_cancel_before_move is False
+
+
+# ---- eta_from_plan · queue_spot_wait: 경로 ETA와 출고 대기 자리 기다리기는 기본 끔 ----
+@pytest.mark.parametrize("key", ["eta_from_plan", "queue_spot_wait"])
+def test_the_shipped_file_and_an_old_file_keep_the_plan_eta_and_the_spot_wait_off(key, tmp_path):
+    assert SHIPPED[key] is False and getattr(load_params(), key) is False
+    assert getattr(load_params(write(tmp_path, without(key))), key) is False
 
 
 # ---- clean_edge_every: 가장자리 한 바퀴(FollowWall)는 기본 끔 ----
