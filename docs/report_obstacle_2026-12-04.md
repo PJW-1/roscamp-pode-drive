@@ -26,7 +26,7 @@ D(넘김 정착 settle)는 따로 `exp/mppi-settle-2026-12-04`의 `results/2026-
 | 2 | Smac Pi 4 측정을 할지(로봇 접속) | **지금은 하지 않는다**(Gazebo 1단계 미달). 새 후보가 1단계를 통과하면 `docs/smac_pi4_measure_2026-12-04.md` 순서로 한다 | PC p95 14.5~20.7 ms, Pi는 [추측] 60~170 ms로 기준 P2(200 ms)에 들 수 있으나 여유가 크지 않다 |
 | 3 | 로봇에 `nav2_smac_planner` 설치 | Pi 측정 전에 필요하다(지금 `deploy.sh`는 플러그인을 설치하지 않는다) | Codex 검토 |
 | 4 | 발자국 판정(E2)을 켤지 | **지금은 켜지 않는다.** 켜려면 Pi 4 측정(기준 2.3)과 follow_path 회귀(충전 칸 출입 · 도크 줄 · 급행)가 먼저다 | 12-03 멈칫은 nav_goal 구간이라 효과가 없다. PC 원호 배치 p95 0.88~0.99 ms로 1.0 ms 선별 기준에 여유가 작다 |
-| 5 | RotationShim이 끼어드는 각도 문턱을 볼지 | 본다(새 제안). D의 settle과 함께 시뮬로 본다 | E1: 12-03 그 다리 명령의 53 %가 `compute_ms` 없는 제자리 회전 명령이었다([추측 강함] RotationShim) |
+| 5 | RotationShim이 끼어드는 각도 문턱을 볼지 | 본다(새 제안). D의 settle과 함께 시뮬로 본다 | E1: 12-03 그 다리 명령의 53 %가 `compute_ms` 없는 vx ≈ 0 명령이었다(각속도는 세지 않아 정지 명령이 섞였을 수 있다, [추측] 대부분 RotationShim 회전). 첫 두 정체 앞 0.6 s · 2.7 s는 회전 명령이었다 [확정] |
 | 6 | MPPI `vx_min` 0 | 시뮬 칸으로 본다 | E1: 둘째 정체 동안 후진 7개가 MPPI 쪽으로 보인다([추측 강함]) |
 | 7 | 전역 패딩 0.095 m 물러남(설계 6절) | 지금은 하지 않는다 | 발자국 판정을 켜지 않으면 필요 없다 |
 
@@ -109,9 +109,9 @@ D(넘김 정착 settle)는 따로 `exp/mppi-settle-2026-12-04`의 `results/2026-
 
 - **판정: "S 멈춤"**(`judge.json`). 기준 4절: S의 어느 판에든 실패가 있으면 S 멈춤이고 2단계를 돌지 않는다.
 - [확정] `e3_box` S의 실패 3판은 모두 ABBA 앞 S 묶음(`e3_box_S_a`)의 1 · 3 · 4번 판이다. 목표 0.068 ~ 0.073 m 앞에서 32 ~ 34 s 섰고(`stop_s`), 끝 상태 ABORTED, `blocked` 3씩이다. 뒤 S 묶음(`S_b`) 5판은 모두 성공했다.
-- [확정] 그 칸 launch 로그(`log_counts.txt`)에 RPP의 "detected collision ahead!" 1101줄, "Controller patience exceeded" 46줄, bt_navigator "Goal failed" 3줄이 있다. N 칸 둘은 셋 모두 0이다. 곧 RPP가 Smac 경로 앞을 충돌로 보고 섰고, 진행이 없어 controller가 goal을 끊는 일이 되풀이되다 BT가 실패했다.
+- [확정] 그 칸 launch 로그(`log_counts.txt`)에 RPP의 "detected collision ahead!" 1101줄, "Controller patience exceeded" 46줄, bt_navigator "Goal failed" 3줄이 있다. N 칸 둘은 셋 모두 0이다. 이 수는 칸 전체를 합친 것이고, 줄마다 시각 · 자리를 실패 판과 짝짓지는 않았다(Codex 검토). [추측 강함] RPP가 Smac 경로 앞을 충돌로 보고 섰고, 진행이 없어 controller가 goal을 끊는 일이 되풀이되다 BT가 실패했다(Goal failed 3줄과 실패 판 3개가 같은 칸에 있다).
 - [확정] Smac 경로는 `e3_box`에서 기둥 쪽으로 더 붙었다(몸 최소 거리 평균 0.027 m 대 NavFn 0.057 m, 경로 0.55 대 0.60 m). Smac은 발자국 다각형 그대로(`footprint_padding` 0.0, `smac_lattice.yaml:54-55`)와 `cost_penalty` 2.0(`:32`)으로 계획한다.
-- **판정 밖이지만 중요한 것** [확정]: 판정 구간 뒤 출발점으로 되돌아가는 주행(nav_bench `back()`, 같은 계획기, 3번까지 시도 뒤 순간 이동)에서 `hall_cart` S는 10번 중 5번이 세 번 모두 ABORTED였다(`S_a` 9줄, `S_b` 6줄). 그 칸 로그에 "collision ahead" 3116 · 2112줄, patience 145 · 99줄, "Goal failed" 9 · 6줄이 있다. N 칸은 되돌아가기 실패가 0이다. 판정 구간(O_IN → M_E)은 성공했지만 반대 방향(M_E → O_IN)은 카트 옆에서 같은 식으로 막혔다.
+- **판정 밖이지만 중요한 것** [확정]: 판정 구간 뒤 출발점으로 되돌아가는 주행(nav_bench `back()`, 같은 계획기, 3번까지 시도 뒤 순간 이동)에서 `hall_cart` S는 10번 중 5번이 세 번 모두 ABORTED였다(`S_a` 9줄, `S_b` 6줄). 그 칸 로그에 "collision ahead" 3116 · 2112줄, patience 145 · 99줄, "Goal failed" 9 · 6줄이 있다. N 칸은 되돌아가기 실패가 0이다. 판정 구간(O_IN → M_E)은 성공했지만 반대 방향(M_E → O_IN)은 실패했다. [추측] 같은 식(카트 옆에서 RPP 충돌 검사)으로 막혔다. 막힌 자리와 로그 줄을 짝짓지는 않았다.
 - [추측] 원인: Smac Lattice가 패딩 없는 발자국으로 장애물에 2 ~ 3 cm까지 붙는 경로를 내고, RPP의 충돌 검사(앞으로 내다본 몸 자리가 costmap의 치명 칸에 닿는지)가 그 경로를 막힘으로 본다. 두 계획기 · controller가 "닿음"을 다르게 보는 셈이다.
 - `f_cart`(사용자가 든 "통로 안 물체" 장면)에서는 Smac이 멈칫을 절반으로 줄였고(0.24 대 0.49 s) 2.3 s 빨랐다. 제자리 회전 시간도 2.42 대 3.70 s였다. 손잡이로서 방향은 맞지만, 지금 설정으로는 다른 장면에서 실패가 난다.
 
