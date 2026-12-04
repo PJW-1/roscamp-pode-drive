@@ -8,3 +8,4 @@ repo=$(cd "$here/../../../../.." && pwd)
 map="$repo/tools/real_pode/maps/arena_v7_fine.yaml"
 python3 "$here/e1_analyze.py" "$1" "$map" "$2" "$3"
 python3 "$here/e1_more.py" "$1" "$map" "$3"
+python3 "$here/e1_fix.py" "$1" "$map" "$3"
