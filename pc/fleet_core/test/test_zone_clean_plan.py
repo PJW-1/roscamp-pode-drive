@@ -183,6 +183,47 @@ def test_a_plan_of_another_order_or_segment_is_not_used(order_id, seq):
     assert t._clean_band(pode1, full=True) == straight
 
 
+@pytest.mark.parametrize("order_id, seq", [("pode1-899", SEQ), ("pode2-900", SEQ), (ORDER_ID, SEQ - 1),
+                                           (ORDER_ID, SEQ + 1), (ORDER_ID, SEQ + 9)])
+def test_a_plan_of_another_order_or_segment_does_not_replace_the_current_one(order_id, seq):
+    w = _aisle_meeting()
+    t, (c, pode1) = w.t, _robots(w)
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
+    kept = pode1.plan
+    used = t._clean_band(pode1, full=True)
+    t.on_move_plan("pode1", order_id, seq, AISLE_PLAN[:3] + [(1.70, 0.10)])
+    assert pode1.plan is kept
+    assert t._clean_band(pode1, full=True) == used
+
+
+def test_a_plan_is_not_kept_while_the_robot_has_no_such_order():
+    w = _aisle_meeting()
+    t, (c, pode1) = w.t, _robots(w)
+    pode1.move_order = None
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
+    assert pode1.plan is None
+    pode1.move_order = MoveOrder(ORDER_ID, [(SEQ, 0, 2), (SEQ + 1, 2, 3)], given=1,
+                                 done_seq=SEQ - 1)
+    t.on_move_plan("pode1", ORDER_ID, SEQ + 1, AISLE_PLAN)  # 아직 보내지 않은 조각
+    assert pode1.plan is None
+
+
+def test_a_dropped_plan_is_logged_once_per_cause():
+    w = _aisle_meeting()
+    t = w.t
+    for _ in range(5):
+        t.on_move_plan("pode1", "pode1-899", SEQ, AISLE_PLAN)
+    w.step()
+    assert len(w.events("MOVE_PLAN_STALE")) == 1
+    t.on_move_plan("pode1", ORDER_ID, SEQ - 1, AISLE_PLAN)
+    t.on_move_plan("pode1", ORDER_ID, SEQ - 1, AISLE_PLAN)
+    w.step()
+    assert len(w.events("MOVE_PLAN_STALE")) == 2
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)  # 맞는 경로는 받고 로그가 없다
+    w.step()
+    assert len(w.events("MOVE_PLAN_STALE")) == 2
+
+
 def test_an_old_plan_is_not_used():
     w = _aisle_meeting()
     t, (c, pode1) = w.t, _robots(w)
@@ -255,6 +296,7 @@ def _manager():
     lines = []
     core = FleetManager(load_fleet_map("v7"), load_params(), ["pode1"], lambda: 0.0)
     core.record_to(lines.append)
+    core.traffic._robots["pode1"].move_order = MoveOrder(ORDER_ID, [(SEQ, 0, 2)], given=1)
     return core, lines
 
 
