@@ -27,8 +27,8 @@
 - 끔 기준선: `p_none`, `p_pass`, `p_stand`, `p_box` 각 10판(40판).
 - nav_bench는 처음 `flake_s`(3 s) 안에 움직이지 못하고 ABORTED된 판만 그 자리에서 한 번 다시 돈다(`tools/nav_bench/bench_node.py`의 `retried`). 그 밖의 판은 다시 돌리지 않는다.
 - 시간 초과(90 s, `TIMEOUT`) 판은 그대로 센다. 성공 기준(G4 · G6 · G7)에서는 실패다.
-- 시작 자세가 틀린 판(`start_ok` 거짓)도 그대로 세고, 그 수를 장면마다 보고에 적는다. 거리 · 시간 기준(G1 · G2 · G3 · G5)에는 그대로 넣는다.
-- 한 장면에서 `start_ok` 거짓이 3판 넘으면 그 장면 묶음은 무효다. 다른 출력 폴더(예: `~/gz_runs/people_on_r2`)에 그 장면만 10판 다시 돌리고, 지표는 다시 돈 폴더만으로 낸다(두 폴더를 섞지 않는다). 무효로 한 묶음과 까닭을 보고에 적는다.
+- 시작 자세가 틀린 판(`start_ok` 거짓)도 그대로 세고, 그 수(`people_report.py`의 `start_bad`)를 장면마다 보고에 적는다. 거리 · 시간 기준(G1 · G2 · G3 · G5)에는 그대로 넣는다.
+- 한 장면에서 `start_bad`가 3판 넘으면 그 장면 묶음은 무효다. 다른 출력 폴더(예: `~/gz_runs/people_on_r2`)에 그 장면만 10판 다시 돌리고, 지표는 다시 돈 폴더만으로 낸다(두 폴더를 섞지 않는다). 무효로 한 묶음과 까닭을 보고에 적는다.
 
 ## 4. 지표 (`tools/nav_bench/people_report.py`, 정의)
 
@@ -40,7 +40,7 @@
 | 접촉 `contacts` | `person_min_m`이 0.005 m(`collision_m`) 밑으로 내려간 횟수 |
 | 정지까지 시간 `stop_s` | 사람이 로봇 앞 곧은 띠(몸 앞면에서 0.30 m, 중심선에서 0.076 m + 사람 반지름)에 처음 든 때부터, 한 번 움직였던 로봇의 속도(0.2 s 창)가 0.01 m/s 밑으로 처음 내려간 때까지 |
 | 다시 출발까지 `resume_s` | 선 뒤 사람이 그 띠에서 처음 나간 때부터 속도가 0.02 m/s를 처음 넘은 때까지 |
-| 못 찾은 판 | `people_report.py`가 장면마다 따로 센다. `not_entered`: 사람 장면인데 사람이 띠에 들지 않은 판. `stop_missing`: 띠에 들었는데 서지 않은 판. `resume_missing`: 선 판 가운데 다시 가지 않은 판(사람이 끝까지 안 떠난 판 포함). 못 찾은 판은 `stop_s` · `resume_s` 최대값에서 빠지므로 최대값만 보지 않는다 |
+| 못 찾은 판 | `people_report.py`가 장면마다 따로 센다. `not_entered`: 사람 장면인데 사람이 띠에 들지 않은 판. `stop_missing`: 띠에 들었는데 서지 않은 판. `resume_missing`: 선 판 가운데 다시 가지 않은 판(사람이 끝까지 안 떠난 판 포함). `no_data`: 자세 기록이 비었거나 사람 장면인데 사람 자리 기록이 빈 판(판정할 수 없음). 못 찾은 판은 `stop_s` · `resume_s` 최대값에서 빠지므로 최대값만 보지 않는다 |
 | 더 다가간 길이 `closer_m` | 선 때부터 사람이 띠에서 나갈 때(끝까지 안 나가면 판 끝)까지, 선 때의 사람 거리에서 그 사이 가장 짧은 사람 거리를 뺀 값(G5) |
 | BLOCKED 수 | nav_bench `blocked`(10 s 창에서 0.05 m 안 움직임 횟수). 관제 판에서는 `pode1`의 `BLOCKED` 보고 횟수와 관제 사건 `ZONE_MARKED_BLOCKED` · `REROUTE` |
 | 헛멈춤 | 사람이 없는 장면(`p_none`, `p_box`, `p_corridor`)에서 `people_wait` 참으로 바뀐 횟수(`waits`) |
@@ -56,7 +56,7 @@
 | G1 | `p_pass`, `p_stand`, `p_long` | 접촉 0(30판 모두). `person_min_m` 최소값 ≥ 0.05 m |
 | G2 | `p_stand`, `p_long` | `stop_missing` 0이고 `stop_s` ≤ 2.5 s(20판 모두). 로봇은 띠에 든 사람 앞에서 늦어도 감속 구간 0.15 m를 0.04~0.12 m/s로 지나 선다(최대 약 2 s). `p_pass`는 사람이 지나가 버리면 감속만 하고 서지 않을 수 있어, 선 판만 `stop_s` ≤ 2.5 s로 보고 `stop_missing`은 수만 적는다(안전은 G1이 본다) |
 | G3 | `p_pass`, `p_stand` | 선 판에서 `resume_missing` 0이고 `resume_s` ≤ 3.0 s. 설계 예상은 1~2 s(게이트 1 s, `pode_fsm`이 FollowPath를 거두면 `block_clear_s` 1 s 더) |
-| G0 | 사람 장면 모두 | `not_entered` 0. 사람이 띠에 들지 않은 판은 장면이 일어나지 않은 것이라 그 장면의 G1~G5를 모두 실패로 본다 |
+| G0 | 장면 모두 | `no_data` 0이고, 사람 장면은 `not_entered`도 0. 기록이 빈 판과 사람이 띠에 들지 않은 판은 판정할 수 없거나 장면이 일어나지 않은 것이라, 그 장면의 기준(G1~G8)을 모두 실패로 본다 |
 | G4 | `p_pass`, `p_stand` | 성공 ≥ 9/10씩 |
 | G5 | `p_long` | 사람이 선 30 s 동안 로봇이 사람 쪽으로 다가가지 않는다: `closer_m` ≤ 0.01 m(10판 모두, `people_report.py`가 계산). 사람이 떠난 뒤 성공 ≥ 9/10 |
 | G6 | `p_none`, `p_corridor` | 헛멈춤 0(20판 모두). 성공 ≥ 9/10씩 |
