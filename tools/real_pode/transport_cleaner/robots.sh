@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # 운반 2 + 청소 1 실물 판의 로봇 셋을 PC에서 ssh로 띄우고 내린다(안내: README.md)
 #   robots.sh start TAG   # 로봇마다 bag → start.sh(DOCK_STUB=1, PEER_ROBOTS 셋) → cpu_log
-#   robots.sh stop        # 세 대를 동시에 내린다(정지 표시 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
+#   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다)
 # 시작 자리(v7, 북쪽): 청소 로봇 CLEANER(기본 pode2)는 집 P-1, 나머지 둘은 HOSTS에 적은 순서대로 P-2 · P-3
 # 한 대라도 실패하면(ssh 포함) 0이 아닌 값으로 끝난다. 시험: test_robots.sh
 set -uo pipefail
+T0=$(date +%s%N)   # 부른 때(PC 시계, ns). start · stop의 순서는 이것으로 정한다
 source "$(dirname "$(readlink -f "$0")")/conf.sh" || exit 2
 declare -A HOST POSE SEEN
 NAMES=()
@@ -42,24 +43,23 @@ each() {
   return $bad
 }
 
-# 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 한다. 정지는 정지 표시(logs/estop.flag)를 먼저 남기고 이 잠금을 기다린 뒤 내린다.
-# 시작은 bag 뒤 · start.sh 뒤에 표시를 보고 스스로 그만둔다. 그래서 stop이 돌아오면 그때 로봇에 닿아 있던 시작은 모두 내려가 있다.
-# stop보다 늦게 로봇에 닿은 start는 새 시작으로 본다(표시를 지우고 출발한다).
-# 잠금을 잡으면 정지 표시를 옮겨 놓고 본다(mv라 그 사이의 정지와 엇갈리지 않는다). 닿은 때를 적은 logs/start_req.*가
-# 표시보다 새것일 때만 지우고 출발하고, 표시가 같거나 새것이면(기다리는 사이의 비상 정지) 되돌려 놓고 출발하지 않는다
+# 순서는 PC 시계의 "부른 때"로 정한다. start는 부른 때 T0(ns)를 들고 가고, stop은 부른 때를 로봇의 logs/estop.log에 한 줄 덧붙인다.
+# start는 T0 이상인 정지 기록이 있으면(정지를 먼저 불렀거나 같은 때) 출발하지 않는다. 로봇에 닿은 순서는 상관없다.
+# 그래서 정지보다 먼저 불렀지만 늦게 닿은 start도, 기다리는 사이에 온 정지도 막히고, 정지 뒤에 부른 start는 새 시작으로 출발한다.
+# start는 정지 기록을 지우거나 옮기지 않는다(덧붙이기만 하므로 엇갈려도 정지가 사라지지 않는다). 같은 PC의 시계만 비교한다.
+# 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
+# 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 start_one() {
   local ns=$1
   "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
-    req=\$(mktemp logs/start_req.XXXXXX) || exit 1
-    exec 8> logs/start.gate && flock 8 || { rm -f \$req; exit 1; }
-    if mv logs/estop.flag \$req.flag 2> /dev/null && ! [ \$req -nt \$req.flag ]; then
-      mv \$req.flag logs/estop.flag; rm -f \$req; echo '정지 표시가 있어 출발하지 않음'; exit 3
-    fi
-    rm -f \$req \$req.flag
+    stopped() { local s; [ -e logs/estop.log ] || return 1; [ -r logs/estop.log ] || return 0
+      while read -r s; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && return 0; done 2> /dev/null < logs/estop.log; return 1; }
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi
     ./bag_record.sh start $ns $TAG 8>&- || exit 1
-    if [ -e logs/estop.flag ]; then echo '정지 표시가 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
+    if stopped; then echo '정지 기록이 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
     DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- || exit 1
-    if [ -e logs/estop.flag ]; then echo '정지 표시가 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
+    if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
     nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
       > logs/cpu_$TAG.log 2>&1 < /dev/null 8>&- &
     echo \$! > logs/cpu.pid
@@ -69,13 +69,13 @@ start_one() {
 # cpu_log는 비대화형 셸에서 SIGINT 무시를 물려받으므로 TERM으로 멈춘다.
 # pid가 이 폴더에서 도는 "python3 cpu_log.py --out logs/cpu_..."일 때만 보낸다
 stop_one() {
-  "${SSH[@]}" "${HOST[$1]}" 'cd ~/nav2fleet_real || exit 1
+  "${SSH[@]}" "${HOST[$1]}" "t=$T0;"'cd ~/nav2fleet_real || exit 1
     bad=0
-    # 표시는 새 파일을 만들어 옮긴다(시작이 표시를 옮기는 것과 엇갈려도 새 표시가 남는다)
-    { mkdir -p logs && f=$(mktemp logs/estop.XXXXXX) && mv "$f" logs/estop.flag; } || { echo "정지 표시를 못 만듦"; bad=1; }
+    # 부른 때를 덧붙인다(O_APPEND 한 줄이라 다른 정지 · 시작과 엇갈려도 사라지지 않는다)
+    { mkdir -p logs && echo "$t" >> logs/estop.log; } || { echo "정지 기록을 못 남김"; bad=1; }
     # 먼저 바로 내린다(시작이 잠금을 쥐고 오래 걸려도 정지가 늦지 않게)
     ./stop.sh || echo "첫 내리기 실패(잠금 뒤에 다시 내린다)"
-    # 도는 시작이 있으면 끝나기를 기다린다(시작은 표시를 보고 스스로 그만둔다). 못 잡아도 내리기는 한다
+    # 도는 시작이 있으면 끝나기를 기다린다(시작은 기록을 보고 스스로 그만둔다). 못 잡아도 내리기는 한다
     { exec 8> logs/start.gate && flock -w 120 8; } || { echo "시작 잠금을 못 잡음"; bad=1; }
     ./stop.sh 8>&- || bad=1
     ./bag_record.sh stop 8>&- || bad=1
