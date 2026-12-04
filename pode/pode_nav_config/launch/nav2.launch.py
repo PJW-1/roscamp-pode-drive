@@ -141,12 +141,17 @@ class WithOverlays(Substitution):
         if perform_substitutions(context, self._follow_wall) == "true":
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
-        if perform_substitutions(context, self._mppi) == "true":
+        mppi = perform_substitutions(context, self._mppi) == "true"
+        if mppi:
             with_mppi_timed(data)
         if self._people is not None:
             on, names, near = (perform_substitutions(context, v) for v in self._people)
             if on == "true":
-                with_people_stop(data, people_controllers(names), near == "true")
+                chosen = people_controllers(names)
+                if mppi and MPPI not in chosen:
+                    # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 간다: 목록에 없어도 감싼다
+                    chosen = (*chosen, MPPI)
+                with_people_stop(data, chosen, near == "true")
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -342,7 +347,8 @@ def generate_launch_description():
                                           " pode_people_stop이 깔려 있어야"),
         DeclareLaunchArgument("people_stop_controllers",
                               default_value="FollowPath,FollowPathThrough,FollowPathGoal",
-                              description="people_stop:=true일 때 감쌀 controller(쉼표로)"),
+                              description="people_stop:=true일 때 감쌀 controller(쉼표로)."
+                                          " mppi_timed:=true면 FollowPathMPPI도 감싼다"),
         DeclareLaunchArgument("person_near", default_value="false",
                               description="people_stop:=true일 때 true면 비전 팀의"
                                           " person_near(Bool, 임시 이름)도 정지 조건에 더한다"),

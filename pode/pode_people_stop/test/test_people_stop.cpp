@@ -6,6 +6,8 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <thread>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -60,14 +62,36 @@ class Testable : public pode_people_stop::PeopleStop
 public:
   std::shared_ptr<FakeController> fake = std::make_shared<FakeController>();
 
+  // header 시각이 비었으면 지금 시각을 찍는다
   void feed(const sensor_msgs::msg::LaserScan & scan)
   {
+    auto copy = std::make_shared<sensor_msgs::msg::LaserScan>(scan);
+    if (copy->header.stamp.sec == 0 && copy->header.stamp.nanosec == 0) {
+      copy->header.stamp = clock_->now();
+    }
     std::lock_guard<std::mutex> lock(mutex_);
-    scan_ = std::make_shared<sensor_msgs::msg::LaserScan>(scan);
+    scan_ = copy;
     scan_new_ = true;
-    scan_received_ = clock_->now().seconds();
   }
   bool waiting() const {return last_wait_;}
+  // 신호 타이머 한 번(내기만 빼고 WaitSignal::tick과 같다)
+  std::optional<bool> idle()
+  {
+    std::lock_guard<std::mutex> lock(signal_->mutex);
+    const auto v = idleTick();
+    if (v) {
+      signal_->waiting = *v;
+      signal_->updated = std::chrono::steady_clock::now();
+    }
+    return v;
+  }
+  // 신호 타이머가 지금 낼 값
+  bool published()
+  {
+    std::lock_guard<std::mutex> lock(signal_->mutex);
+    return signal_->current(std::chrono::steady_clock::now());
+  }
+  using pode_people_stop::PeopleStop::peerCircles;
 
 protected:
   nav2_core::Controller::Ptr createInner(const std::string &) override {return fake;}
@@ -204,8 +228,7 @@ TEST_F(PeopleStopTest, StopsForAPersonCloseAheadAndWaits)
   EXPECT_EQ(cmd.twist.linear.x, 0.0);
   EXPECT_EQ(cmd.twist.angular.z, 0.0);
   EXPECT_TRUE(stop.waiting());
-  stop.reset();
-  EXPECT_FALSE(stop.waiting());
+  stop.reset();  // 기다리던 중의 reset은 지켜보기로 넘어간다(아래 AfterACancel... 시험)
   EXPECT_EQ(stop.fake->resets, 1);
 }
 
@@ -267,10 +290,10 @@ TEST_F(PeopleStopTest, PublishesTheWaitSignalAtFiveHertzWhileActiveReliableAndVo
   stop.feed(scanWithDisc(0.20, 0.0, 0.04));
   step();
   ASSERT_TRUE(stop.waiting());
-  spin_for(0.5);
+  spin_for(0.2);
   const auto held = take();
   ASSERT_FALSE(held.empty());
-  EXPECT_TRUE(held.back());
+  EXPECT_TRUE(held.front());
 
   const auto pubs = node->get_publishers_info_by_topic("/people_wait");
   ASSERT_EQ(pubs.size(), 1u);
@@ -284,4 +307,232 @@ TEST_F(PeopleStopTest, PublishesTheWaitSignalAtFiveHertzWhileActiveReliableAndVo
   take();
   spin_for(1.0);
   EXPECT_TRUE(take().empty());
+}
+
+// ---- 12-05 Codex 1회차 지적: 볼 수 없으면 서고, 옛 scan · 되풀이 scan을 새 것으로 치지 않는다 ----
+TEST_F(PeopleStopTest, HoldsWhenTheScanCannotBePlacedOnTheMap)
+{
+  auto scan = scanWithDisc(5.0, 5.0, 0.04);
+  scan.header.frame_id = "laser_without_tf";
+  stop.feed(scan);
+  step();
+  stop.feed(scan);
+  const auto cmd = step();
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+  EXPECT_EQ(cmd.twist.angular.z, 0.0);
+}
+
+TEST_F(PeopleStopTest, HoldsWhenTheScanIsOlderThanTheTimeout)
+{
+  auto scan = scanWithDisc(5.0, 5.0, 0.04);
+  scan.header.stamp = rclcpp::Time(node->get_clock()->now().nanoseconds() - 1000000000LL,
+      node->get_clock()->get_clock_type());
+  stop.feed(scan);
+  const auto cmd = step();
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+}
+
+TEST_F(PeopleStopTest, ARepeatedScanIsNotCountedTwice)
+{
+  // 정지 거리 안의 사람: 서로 다른 scan 2번이 이어져야 "있음"이다
+  auto scan = scanWithDisc(0.20, 0.0, 0.04);
+  scan.header.stamp = node->get_clock()->now();
+  stop.feed(scan);
+  step();
+  stop.feed(scan);  // 같은 header 시각
+  EXPECT_DOUBLE_EQ(step().twist.linear.x, 0.12);
+  scan.header.stamp = node->get_clock()->now();
+  stop.feed(scan);
+  EXPECT_EQ(step().twist.linear.x, 0.0);
+}
+
+TEST_F(PeopleStopTest, HoldsWhenThePathCannotBePlacedOnTheMap)
+{
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "frame_without_tf";
+  for (int i = 0; i <= 20; ++i) {
+    geometry_msgs::msg::PoseStamped p;
+    p.pose.position.x = 0.05 * i;
+    path.poses.push_back(p);
+  }
+  stop.setPlan(path);
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  EXPECT_EQ(step().twist.linear.x, 0.0);
+}
+
+TEST_F(PeopleStopTest, AOnePointPathStillHasABandAlongTheHeading)
+{
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  path.poses.resize(1);
+  stop.setPlan(path);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_EQ(step().twist.linear.x, 0.0);
+}
+
+class PeopleStopTf : public ::testing::Test
+{
+protected:
+  static void SetUpTestSuite() {rclcpp::init(0, nullptr);}
+  static void TearDownTestSuite() {rclcpp::shutdown();}
+};
+
+TEST_F(PeopleStopTf, DoesNotPlaceAnOldScanWithTheLatestPose)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("people_stop_tf_test");
+  node->declare_parameter(std::string(kName) + ".people.inner_controller",
+    std::string("fake::Fake"));
+  node->declare_parameter(std::string(kName) + ".people.peers_topic", std::string(""));
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  const rclcpp::Time now = node->get_clock()->now();
+  geometry_msgs::msg::TransformStamped pose;
+  pose.header.frame_id = "map";
+  pose.header.stamp = now;
+  pose.child_frame_id = "base_footprint";
+  pose.transform.rotation.w = 1.0;
+  tf->setTransform(pose, "test", false);  // 움직이는 자세: 이 시각 하나만 안다
+  geometry_msgs::msg::TransformStamped laser;
+  laser.header.frame_id = "base_footprint";
+  laser.child_frame_id = "laser";
+  laser.transform.rotation.w = 1.0;
+  tf->setTransform(laser, "test", true);
+  Testable stop;
+  stop.configure(node, kName, tf, nullptr);
+  stop.activate();
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  for (int i = 0; i <= 20; ++i) {
+    geometry_msgs::msg::PoseStamped p;
+    p.pose.position.x = 0.05 * i;
+    path.poses.push_back(p);
+  }
+  stop.setPlan(path);
+  // scan 시각(0.3 s 전, 신선도 안)의 자세를 모른다: 지금 자세로 대신하지 않고 선다
+  sensor_msgs::msg::LaserScan scan;
+  scan.header.frame_id = "laser";
+  scan.header.stamp = rclcpp::Time(now.nanoseconds() - 300000000LL, now.get_clock_type());
+  scan.angle_min = -M_PI;
+  scan.angle_increment = 2.0 * M_PI / 640.0;
+  scan.range_min = 0.05;
+  scan.range_max = 8.0;
+  scan.ranges.assign(640, std::numeric_limits<float>::infinity());
+  stop.feed(scan);
+  const auto cmd = stop.computeVelocityCommands(geometry_msgs::msg::PoseStamped(),
+      geometry_msgs::msg::Twist(), nullptr);
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+  stop.deactivate();
+}
+
+// ---- 계산이 멈춘 뒤의 기다림 신호(Codex 1회차 5번) ----
+namespace
+{
+void sleepS(double s)
+{
+  std::this_thread::sleep_for(std::chrono::duration<double>(s));
+}
+}  // namespace
+
+TEST_F(PeopleStopTest, AfterACancelTheWaitFollowsTheScansUntilThePathClears)
+{
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  ASSERT_TRUE(stop.waiting());
+  stop.cancel();
+  sleepS(0.3);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_EQ(stop.idle(), std::optional<bool>(true));  // 사람이 아직 있다
+  EXPECT_TRUE(stop.published());
+  std::optional<bool> last;
+  for (int i = 0; i < 13; ++i) {  // 1.3 s 동안 빈 scan
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    last = stop.idle();
+    sleepS(0.1);
+  }
+  EXPECT_EQ(last, std::optional<bool>(false));
+  EXPECT_FALSE(stop.published());
+}
+
+TEST_F(PeopleStopTest, AfterACancelWithoutScansTheWaitGoesStale)
+{
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  ASSERT_TRUE(stop.waiting());
+  stop.reset();
+  for (int i = 0; i < 9; ++i) {  // 0.9 s 동안 scan 없음: 매길 수 없다
+    stop.idle();
+    sleepS(0.1);
+  }
+  EXPECT_EQ(stop.idle(), std::nullopt);
+  EXPECT_FALSE(stop.published());
+}
+
+TEST_F(PeopleStopTest, AfterACancelTheWaitEndsWhenTheRobotMovesAway)
+{
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.cancel();
+  sleepS(0.3);
+  setPose(-0.10, 0.0);  // 물러났다
+  stop.feed(scanWithDisc(0.30, 0.0, 0.04));
+  EXPECT_EQ(stop.idle(), std::optional<bool>(false));
+  EXPECT_FALSE(stop.published());
+}
+
+TEST_F(PeopleStopTest, ACancelWithoutAWaitPublishesFalseAtOnce)
+{
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  step();
+  stop.cancel();
+  EXPECT_FALSE(stop.published());
+  sleepS(0.3);
+  EXPECT_EQ(stop.idle(), std::optional<bool>(false));
+}
+
+TEST_F(PeopleStopTest, DeactivateClearsTheWait)
+{
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  ASSERT_TRUE(stop.published());
+  stop.deactivate();
+  EXPECT_FALSE(stop.published());
+  stop.activate();
+}
+
+// ---- 다른 로봇 빼기(Codex 1회차 7번) ----
+TEST(PeopleStopPeers, LeavesOutOnlyLivePodsOtherThanMe)
+{
+  fleet_interfaces::msg::RobotStatusArray msg;
+  auto add = [&msg](const std::string & id, const std::string & kind, const std::string & fault,
+      double x) {
+      fleet_interfaces::msg::RobotStatus r;
+      r.robot_id = id;
+      r.kind = kind;
+      r.fault = fault;
+      r.x = x;
+      r.y = 0.0;
+      msg.robots.push_back(r);
+    };
+  add("pode1", "POD", "NONE", 1.0);  // 나
+  add("pode2", "POD", "NONE", 2.0);
+  add("pode3", "", "RECOVERING", 3.0);
+  add("pode4", "POD", "COMM_LOST", 4.0);
+  add("pode5", "POD", "OUT_OF_SERVICE", 5.0);
+  add("arm1", "ARM", "NONE", 6.0);
+  const auto peers = Testable::peerCircles(msg, "pode1", 0.15);
+  ASSERT_EQ(peers.size(), 2u);
+  EXPECT_DOUBLE_EQ(peers[0].x, 2.0);
+  EXPECT_DOUBLE_EQ(peers[1].x, 3.0);
+  EXPECT_DOUBLE_EQ(peers[0].r, 0.15);
 }

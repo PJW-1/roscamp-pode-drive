@@ -6,7 +6,7 @@
 
 ## 0. 요약과 계획 초안에서 바꾼 것
 
-- 넣을 자리: Nav2 controller를 감싸는 플러그인 `pode_people_stop::PeopleStop`(새 패키지 `pode/pode_people_stop`)이다. 품은 controller(RPP)의 명령을 받아 줄이거나 0으로 바꾼다. 앞으로 가는 controller 셋(`FollowPath`, `FollowPathThrough`, `FollowPathGoal`)을 감싼다. 후진 `FollowPathReverse`와 물러나기(BackUp)는 감싸지 않는다.
+- 넣을 자리: Nav2 controller를 감싸는 플러그인 `pode_people_stop::PeopleStop`(새 패키지 `pode/pode_people_stop`)이다. 품은 controller(RPP)의 명령을 받아 줄이거나 0으로 바꾼다. 앞으로 가는 controller 셋(`FollowPath`, `FollowPathThrough`, `FollowPathGoal`)을 감싼다. `mppi_timed:=true`면 Nav2 goal 다리가 쓰는 `FollowPathMPPI`도 감싼다(6절). 후진 `FollowPathReverse`와 물러나기(BackUp)는 감싸지 않는다.
 - 감지: 남은 경로를 따라 몸 앞면에서 `slow_m`까지, 경로 중심선에서 `half_width` 안인 띠에서 지도(`map_fine`)에 없는 라이다 점 덩어리를 찾는다. 청소 로봇 `static_watch`(TT-75)의 계산을 옮겨 왔다.
 - 행동: 덩어리가 `slow_m` 안이면 감속, `stop_m` 안이면 정지하고 기다린다. 기다리는 동안 띠 전체가 `resume_s`(1 s) 비면 다시 출발한다.
 - BLOCKED: 새 타이머를 두지 않는다. `pode_fsm`이 기다림 신호를 "경로 앞 물체"로 보게 하면, 지금의 막힘 보고(1 s 섬)와 관제의 막힘 표시(10 s, 다른 길)가 그대로 돈다. 멈춘 뒤 관제가 다른 길을 정하기까지 약 11~13 s다(5절).
@@ -60,6 +60,8 @@
 ### 3.1 정의
 
 - 띠: 로봇(map 틀 `base_footprint`)을 경로에 내린 점부터 경로를 따라 `front + slow_m`(0.04 + 0.30 m)까지 이은 꺾은선이다. 경로 끝을 지나면 마지막 구간 방향으로 `front + end_margin`(0.07 m)까지만 늘인다. 띠는 그 꺾은선에서 `half_width`(0.076 m) 안이다. 꺾은선의 시작 뒤(몸 뒤)와 끝 너머 점은 뺀다. 몸 기준 직선이 아니라 경로를 따르므로, 꺾이는 곳 너머의 진열대나 사람은 들지 않는다(gtest `FindInBand.FollowsABendInThePath`).
+- 경로가 점 하나뿐이거나 길이가 0이면(목표 바로 앞에서 받은 경로 등) 갈 방향을 모른다. 이때는 로봇이 보는 방향(map 틀 `base_footprint`의 yaw)으로 `front + slow_m` 곧은 띠를 쓴다. 띠가 사라져 아무것도 안 보는 일을 막으려는 것이다(gtest `AOnePointPathStillHasABandAlongTheHeading`).
+- 경로를 map 틀로 옮기지 못하면(경로 틀의 TF 없음) 띠를 그릴 수 없으니 볼 수 없는 것과 같이 정지한다(7절).
 - 지도에 없는 점: scan 점을 map 틀에 놓아, 그 점에서 `tau`(0.05 m) 안에 지도의 막힌 칸(값 65 이상)이 없으면 지도에 없는 점이다. 표는 지도를 받을 때 한 번 만든다.
 - 덩어리: 띠 안의 지도에 없는 점을 경로를 따라 가까운 순으로 본다. 둘레 `cluster`(0.10 m) 안에 `min_points`(3)개 이상 모이는 첫 점이 그 scan의 장애물 점이다. 앞의 외톨이 잡음 점이 뒤의 사람을 가리지 않는다(gtest `ANearStrayPointDoesNotHideTheObstacleBehindIt`).
 - 이어짐: 장애물 점이 앞 scan의 장애물 점에서 `same_place`(0.15 m) 안인 scan이 `scans`(2)번 이어지면 "있음"이다. 덩어리 없는 scan이 2번 이어지면 "없음"이다.
@@ -80,6 +82,7 @@
 ### 3.3 다른 로봇 빼기
 
 - `/fleet/robots`(`RobotStatusArray`, 계약 LATCHED)에서 나를 뺀 Pode 자리(`kind`가 비었거나 `POD`)를 받는다. 그 자리에서 `peer_radius`(0.15 m) 안의 점은 띠에서 뺀다. 0.15 m는 몸 중심에서 가장 먼 뒤 모서리 0.0845 m(발자국 `(-0.076, ±0.037)`)에 보고 지연 여유 약 6 cm(0.12 m/s × 0.5 s)를 더한 값이다.
+- `fault`가 `COMM_LOST`나 `OUT_OF_SERVICE`인 로봇은 빼지 않는다. 그 자리는 통신이 끊기기 전의 낡은 자리일 수 있어, 빼면 그 둘레 0.15 m의 사람을 놓친다(gtest `PeopleStopPeers.LeavesOutOnlyLivePodsOtherThanMe`). `RECOVERING` · `ERROR`는 자리가 살아 있으니 뺀다.
 - 목록이 `peers_timeout_s`(3 s) 넘게 오래되면 빼지 않는다(멈춤 쪽). 관제 없이 도는 nav_bench 판에서는 목록이 없어 빼지 않는다.
 - 대가 [추측]: 로봇 바로 옆 0.15 m 안에 선 사람은 못 본다. 다른 로봇과 마주치는 일은 지금처럼 local costmap · 로봇단 교착 처리 · 관제가 맡는다.
 
@@ -103,6 +106,12 @@
 - 기다리는 동안은 명령이 (0, 0)이다. 사람이 물러나 `stop_m` 밖으로 가도 띠 안에 있으면 계속 기다린다(사람 쪽으로 다시 다가가지 않는다).
 - 띠 전체가 "없음"이고 `person_near`도 아닌 때가 `resume_s`(1 s) 이어지면 기다림을 풀고 그대로 간다. 그 사이 다시 들어오면 시계를 처음부터 센다. scan · 자세가 없는 동안은 비었다고 치지 않는다.
 - FollowPath goal은 취소하지 않는다. 그래서 짧은 기다림(약 1 s 안)은 관제나 `pode_fsm`이 다시 보내지 않아도 이어 간다. 1 s 넘게 서면 `pode_fsm`의 로봇단 교착 처리가 FollowPath를 거두므로, 다시 출발은 `pode_fsm`이 `block_clear_s`(1 s) 뒤 남은 경로를 다시 보낼 때다. 그래서 사람이 띠를 비운 뒤 다시 움직이기까지는 1~2 s다(5절 표).
+- 기다리던 중에 goal이 끝나면(`cancel` · `reset`, 위의 양보 취소나 관제 취소) controller 계산이 멈춘다. 이때 기다림을 지우지 않고 "지켜보기"로 넘긴다: 신호 타이머(5 Hz)가 마지막 경로와 지금 자세로 띠를 다시 그리고 새 scan으로 기다림을 다시 매긴다.
+  - 띠가 `resume_s`(1 s) 비면 거짓이 된다. 그래야 `pode_fsm`이 사람이 실제로 떠난 뒤 1 s(`block_clear_s`)에 남은 경로를 다시 보낸다.
+  - 로봇이 그 자리에서 0.05 m 넘게 움직이면(관제의 물러나기 등) 지켜보기를 그치고 거짓이 된다. 다른 길로 가는 동안 옛 경로의 사람이 막힘으로 보이지 않게 하려는 것이다.
+  - scan이나 자세가 없어 다시 매길 수 없으면 값을 새로 매기지 않고, 신호는 0.5 s 뒤 거짓이 된다(4.3절).
+  - 기다리지 않던 중의 `cancel` · `reset`과 `deactivate`는 기다림을 바로 지운다.
+  - 주 세션 지시(12-05 Codex 1회차 5번)는 "cancel · reset에서 기다림을 지운다"였다. 그대로 지우면 양보 취소 직후 `people_wait`가 거짓이 되어 `pode_fsm`이 1 s 뒤 경로를 다시 보내고, 다시 서고, 다시 거두는 고리가 생긴다(`pode/pode_fsm/pode_fsm/yield_moves.py` `_watch_yield`). 그래서 지우는 대신 위처럼 scan으로 다시 매기게 했다. 낡은 참이 계속 나가는 문제(지적의 핵심)는 0.5 s 신선도로 막는다.
 
 ### 4.3 신호 둘
 
@@ -112,7 +121,8 @@
 | `/<로봇>/person_near` | `std_msgs/Bool` | 받음 | 비전 팀의 "사람 가까움" 자리(임시 이름). `people.person_near`(기본 끔)를 켜야 구독한다. 참이고 `person_near_timeout_s`(0.5 s) 안에 받은 것이면 기다림 조건에 더한다 |
 
 - `people_wait` 발행 약속(12-05 주 세션이 `aisle` 트랙 `feat/aisle-first-robot-2026-12-05`와 맞춘 것):
-  - controller_server에 감싼 controller가 하나라도 켜져 있는(activate ~ deactivate) 동안 5 Hz(`publish_hz`)로 참이든 거짓이든 늘 낸다. 값은 마지막으로 계산한 controller의 판정이고, goal이 끝나면(`reset`) 거짓이 된다.
+  - controller_server에 감싼 controller가 하나라도 켜져 있는(activate ~ deactivate) 동안 5 Hz(`publish_hz`)로 참이든 거짓이든 늘 낸다. 값은 마지막으로 값을 매긴 controller의 판정이다. 계산 중에는 계산이, 계산이 멈춘 뒤에는 지켜보기(4.2절)가 매긴다.
+  - 마지막으로 매긴 지 0.5 s(`WaitSignal::kStaleS`) 넘으면 거짓을 낸다. 낡은 참이 계속 나가 `pode_fsm`의 1 s 신선도를 채우지 않게 하려는 것이다.
   - QoS는 RELIABLE · VOLATILE, depth 10이다.
   - 받는 쪽은 마지막 메시지가 2 s 넘게 오래되면 거짓으로 본다(`aisle` 쪽). `pode_fsm`은 1 s(`people_wait_timeout_s`)로 본다(5절).
   - 기능을 끄면 PeopleStop이 없으므로 내지 않는다.
@@ -133,6 +143,7 @@
 | 13 s | 관제가 `BLOCKED` 10 s(`blocked_mark_s`)로 그 연결을 막힘 표시, goal을 거두고 다른 길(`REROUTE`) |
 
 - 초안의 "10~15 s 넘게 막히면 BLOCKED 보고"는 "멈춘 뒤 약 13 s에 관제가 다른 길을 정한다"로 이뤄진다. 지나가는 사람 앞에서도 `BLOCKED`가 몇 초 보고된다. 관제는 그때 `BLOCKED_WAIT`(INFO)만 남긴다(`blocked.py:49`). costmap에 잡힌 물체 앞에서 지금도 같다.
+- `people_stop`은 `pode_fsm`의 `people_wait_topic`과 함께 켠다(시뮬 `gz.launch.py`와 실물 `real_pode.launch.py`는 함께 켠다). 따로 켜면 사람 앞에서 선 채 Nav2 진행 검사(0.05 m / 10 s)에 걸려 10 s 뒤 FollowPath가 실패하고 Nav2 복구로 간다. 함께 켜면 `pode_fsm`이 1 s에 FollowPath를 거두므로 진행 검사에 닿지 않는다. 목표 허용 범위 안에서 선 것은 도착이 맞으므로 goal checker는 감싸지 않는다.
 - 마당 Nav2 goal(`nav_goal`)에서는 `pode_fsm`의 진전 없음 판정(`blocked_after_s` 10 s)과 로봇단 교착 처리가 같은 `_obstacle`을 본다. Nav2 진행 검사(0.05 m / 10 s, `nav2_params.yaml:93-96`)가 FollowPath를 중단해도, 앞 물체가 있으면 `pode_fsm`은 실패로 끝내지 않고 기다린다(`core.py:263-268`).
 
 ## 6. 파라미터
@@ -154,6 +165,8 @@
 | `resume_s`, `scan_timeout_s` | 1.0, 0.5 | 시각 |
 | `publish_hz` | 5.0 | `people_wait` 발행 주기(4.3절 약속). 0 이하면 configure 실패 |
 
+- `mppi_timed:=true`(실물 MPPI 측정)면 행동 트리의 Nav2 goal 기본 controller가 `FollowPathMPPI`로 바뀐다. 그래서 `people_stop:=true`면 `people_stop_controllers`에 없어도 `FollowPathMPPI`를 감싼다. 감싸는 차례는 PeopleStop → RotationShim → TimingShim → MPPI다. 각 겹은 자기 이름(`people.*`, `primary_controller`, `timed_controller`)만 읽어 겹치지 않는다. 감속 구간 시작 속도는 `vx_max`다(시험 `test_people_stop_with_mppi_timed_also_wraps_the_goal_mppi`).
+
 launch 인자(모두 기본 끔):
 
 | 파일 | 인자 | 하는 일 |
@@ -167,7 +180,11 @@ launch 인자(모두 기본 끔):
 ## 7. 안전
 
 - 정지가 늦지 않게: 감지는 controller 주기(20 Hz) 안에서 명령을 바로 바꾼다. 늦음은 scan 주기 0.1 s × 이어짐 2 + 주기 0.05 s = 약 0.25 s, 0.12 m/s에서 3 cm다. Gazebo 바퀴 감속 2.0 m/s²(TT-75 2.2절)로 멈추는 길이는 4 mm다. 감속 구간에 들어온 사람은 0.15 m에서 서고, 띠 옆에서 갑자기 0.15 m 안으로 들어온 사람 앞에서는 약 0.11 m에서 선다.
-- 라이다가 끊기면 멈춤: 마지막 scan이 `scan_timeout_s`(0.5 s) 넘게 오래되었거나 map 틀 자세(TF)를 못 얻으면 명령을 (0, 0)으로 둔다. WARN을 한 번 남긴다. 이때 `people_wait`는 거짓이다(사람 때문이 아니다).
+- 볼 수 없으면 멈춤: 아래 가운데 하나면 명령을 (0, 0)으로 둔다. WARN을 한 번 남긴다. 이때 기다림이 새로 시작되지는 않는다(사람 때문이 아니다).
+  - 마지막으로 map에 놓은 scan의 header 시각이 `scan_timeout_s`(0.5 s)보다 오래되었다. 신선도는 콜백이 받은 시각이 아니라 scan의 header 시각으로 잰다. 늦게 온 옛 scan은 새 것으로 치지 않는다.
+  - 이미 본 header 시각과 같거나 이른 scan(되풀이 · 순서 바뀜)은 새 scan으로 세지 않는다. 같은 scan이 두 번 와도 "있음" 판정(2번 이어짐)이 채워지지 않는다.
+  - scan을 map에 놓지 못했다(laser TF 없음, 또는 scan 시각의 자세를 모름). 그 시각의 TF가 없을 때 최신 TF로 대신하지 않는다. 옛 점을 지금 자리에 잘못 놓지 않으려는 것이다. 경로 · 로봇 자세는 최신(시각 0)으로 찾는다.
+  - 경로를 map 틀로 옮기지 못했다(3.1절), 또는 map 틀 로봇 자세를 못 얻었다.
 - 지도를 아직 못 받았으면 띠 안의 모든 점을 장애물로 본다(멈춤 쪽, 5 s마다 WARN).
 - 품은 controller의 예외는 그대로 위로 보낸다(Nav2의 실패 처리를 바꾸지 않는다).
 - 이 규칙은 명령을 줄이기만 한다. 품은 controller보다 빠르게 하지 않는다.
@@ -191,7 +208,7 @@ launch 인자(모두 기본 끔):
 ## 10. 시험
 
 - `pode/pode_people_stop/test/test_people_rule.cpp`(gtest, ROS 없음): 지도 표, 띠 꺾은선(꺾임 · 끝 너머 · 길이 0 구간), 띠 안 점(옆 · 지도 · 몸 뒤 · 띠 끝 너머 · 외톨이 · 다른 로봇 · 지도 없음), 이어짐(걷는 사람 · 튀는 점), 허용 속도, 명령 줄이기(곡률 · 후진), 시각(감속만 · 정지 · 1 s 뒤 출발 · 띠 안에 남음 · 다시 들어옴 · person_near · 라이다 끊김 · 끊김 중 시계 · reset).
-- `pode/pode_people_stop/test/test_people_stop.cpp`(gtest, 가짜 품은 controller): 같은 이름 넘기기, 비었을 때 그대로, scan 없으면 정지, 감속 구간, 정지와 기다림, 띠 옆 무시, 품은 controller 없으면 configure 실패, `people_wait` 5 Hz · QoS · 꺼지면 멈춤.
+- `pode/pode_people_stop/test/test_people_stop.cpp`(gtest, 가짜 품은 controller): 같은 이름 넘기기, 비었을 때 그대로, scan 없으면 정지, 감속 구간, 정지와 기다림, 띠 옆 무시, 품은 controller 없으면 configure 실패, `people_wait` 5 Hz · QoS · 꺼지면 멈춤, laser TF 없음 · 옛 scan · 되풀이 scan · scan 시각 TF 없음 · 경로 TF 없음이면 정지, 점 하나 경로의 곧은 띠, 취소 뒤 지켜보기(사람이 떠나면 · 로봇이 물러나면 거짓, scan 없으면 0.5 s 뒤 거짓), 다른 로봇 빼기(통신 끊김 · 운영 밖은 빼지 않음).
 - `pode/pode_nav_config/test/test_nav2_launch.py`: 끈 상태 같음, 켜면 셋을 감쌈(합성 · 비합성), controller 목록과 `person_near`, 틀린 목록 · 스위치 거절.
 - `pode/pode_fsm/test/test_people_wait.py`, `test_launch.py`; `tools/test/test_real_pode.py`; `sim/fleet_gz_sim/test/test_launch_wiring.py`; `tools/test/test_nav_bench.py`(서 있다 가는 사람 대역, 장면 파일, 판정 지표 `tools/nav_bench/people_report.py`).
 - `pode_fsm`이 실제로 `people_wait`로 `BLOCKED`를 보고하는지의 ROS 시험(가짜 Nav2)은 쓰지 않았다. Gazebo 판(기준 문서 G4)에서 본다.

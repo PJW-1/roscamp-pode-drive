@@ -871,3 +871,25 @@ def test_a_people_switch_that_is_not_true_or_false_stops_the_launch(name):
     more = {"people_stop": "true"} if name == "person_near" else {}
     with pytest.raises((ValueError, SubstitutionFailure), match=f"{name} must be true or false"):
         _expand("false", **{**more, name: "yes"})
+
+
+# mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 가므로 people_stop이 그것도 감싼다(목록에 없어도)
+@pytest.mark.parametrize("names", [None, "FollowPath,FollowPathThrough,FollowPathGoal"])
+def test_people_stop_with_mppi_timed_also_wraps_the_goal_mppi(names):
+    more = {} if names is None else {"people_stop_controllers": names}
+    server = _controllers(_expand("false", people_stop="true", mppi_timed="true", **more)[1])
+    timed = _controllers(_expand("false", mppi_timed="true")[1])["FollowPathMPPI"]
+    mppi = server["FollowPathMPPI"]
+    assert mppi["plugin"] == PEOPLE
+    assert mppi["people"]["inner_controller"] == timed["plugin"]
+    assert mppi["people"]["max_speed"] == timed["vx_max"]
+    assert mppi["primary_controller"] == "pode_timing_shim::TimingShim"
+    assert {k: v for k, v in mppi.items() if k not in ("plugin", "people")} == \
+        {k: v for k, v in timed.items() if k != "plugin"}
+    for name in ("FollowPath", "FollowPathThrough", "FollowPathGoal"):
+        assert server[name]["plugin"] == PEOPLE
+
+
+def test_without_people_stop_mppi_timed_keeps_the_mppi_unwrapped():
+    server = _controllers(_expand("false", mppi_timed="true", people_stop="false")[1])
+    assert server["FollowPathMPPI"]["plugin"] != PEOPLE

@@ -63,7 +63,7 @@ def leg_people(rec, cfg, body):
     wait_s = sum(b[0] - a[0] for a, b in zip(waits, waits[1:], strict=False) if a[1])
     out = {"scenario": rec["scenario"], "repeat": rec["repeat"], "status": rec["status"],
            "waits": rises, "wait_s": wait_s, "person_min_m": None, "contacts": None,
-           "stop_s": None, "resume_s": None}
+           "entered": False, "stop_s": None, "resume_s": None, "closer_m": None}
     if not people or not truth or not rec["movers"]:
         return out
     dist = []
@@ -83,6 +83,7 @@ def leg_people(rec, cfg, body):
     first = next((k for k, z in enumerate(zone) if z), None)
     if first is None:
         return out
+    out["entered"] = True
     stop = next((k for k in range(first, len(vel))
                  if moved[k] and vel[k][1] is not None and vel[k][1] < STILL_MPS), None)
     if stop is None:
@@ -90,12 +91,44 @@ def leg_people(rec, cfg, body):
     out["stop_s"] = vel[stop][0] - truth[first][0]
     # 다시 출발까지: 선 뒤 사람이 띠에서 나간 때부터 다시 움직인 때까지
     clear = next((k for k in range(stop, len(zone)) if not zone[k]), None)
+    # G5: 선 뒤 사람이 띠에 있는 동안 사람 쪽으로 더 다가간 길이(사람 거리가 준 만큼)
+    held = [d for _, d in dist[stop:clear if clear is not None else len(dist)]]
+    out["closer_m"] = max(0.0, held[0] - min(held)) if held else 0.0
     if clear is None:
         return out
     go = next((k for k in range(clear, len(vel)) if vel[k][1] is not None and vel[k][1] > GO_MPS),
               None)
     if go is not None:
         out["resume_s"] = vel[go][0] - truth[clear][0]
+    return out
+
+
+def summarize(rows):
+    """장면마다 판정에 쓰는 값. 못 찾은 판은 최대값에서 빼지 않고 따로 센다(그 기준의 실패):
+    not_entered 사람 장면인데 사람이 띠에 들지 않은 판(장면이 안 일어남), stop_missing 띠에 들었는데
+    서지 않은 판, resume_missing 선 뒤 사람이 떠났는데(또는 끝까지 안 떠나) 다시 가지 않은 판."""
+    out = {}
+    for scenario in sorted({r["scenario"] for r in rows}):
+        rs = [r for r in rows if r["scenario"] == scenario]
+
+        def vals(key, rs=rs):
+            return [r[key] for r in rs if r.get(key) is not None]
+        people = [r for r in rs if r["person_min_m"] is not None]
+        entered = [r for r in people if r["entered"]]
+        stopped = [r for r in entered if r["stop_s"] is not None]
+        mins, stops, goes, closer = (vals("person_min_m"), vals("stop_s"), vals("resume_s"),
+                                     vals("closer_m"))
+        out[scenario] = {
+            "legs": len(rs), "ok": sum(bool(r.get("ok")) for r in rs),
+            "contacts": sum(vals("contacts")), "person_min_m": min(mins) if mins else None,
+            "not_entered": len(people) - len(entered),
+            "stop_missing": len(entered) - len(stopped),
+            "stop_s_max": max(stops) if stops else None,
+            "resume_missing": sum(1 for r in stopped if r["resume_s"] is None),
+            "resume_s_max": max(goes) if goes else None,
+            "closer_m_max": max(closer) if closer else None,
+            "waits": sum(r["waits"] for r in rs), "blocked": sum(r.get("blocked", 0) for r in rs),
+        }
     return out
 
 
@@ -123,17 +156,8 @@ def main(argv=None):
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    for scenario in sorted({r["scenario"] for r in rows}):
-        rs = [r for r in rows if r["scenario"] == scenario]
-
-        def vals(key, rs=rs):
-            return [r[key] for r in rs if r[key] is not None]
-        mins, stops, goes = vals("person_min_m"), vals("stop_s"), vals("resume_s")
-        print(f"{scenario}: {len(rs)} legs, ok {sum(r['ok'] for r in rs)}, "
-              f"contacts {sum(vals('contacts'))}, person_min {min(mins) if mins else None}, "
-              f"stop_s max {max(stops) if stops else None}, resume_s max "
-              f"{max(goes) if goes else None}, waits {sum(r['waits'] for r in rs)}, "
-              f"blocked {sum(r['blocked'] for r in rs)}")
+    for scenario, v in summarize(rows).items():
+        print(f"{scenario}: " + ", ".join(f"{k} {x}" for k, x in v.items()))
     return 0
 
 

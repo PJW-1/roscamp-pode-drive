@@ -3,9 +3,11 @@
 #ifndef PODE_PEOPLE_STOP__PEOPLE_STOP_HPP_
 #define PODE_PEOPLE_STOP__PEOPLE_STOP_HPP_
 
+#include <chrono>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -23,23 +25,33 @@
 namespace pode_people_stop
 {
 
+class PeopleStop;
+
 // 한 controller_server 안의 PeopleStop들이 같이 쓰는 기다림 신호. 켜져 있는 동안(activate ~ deactivate)
-// 5 Hz로 늘 낸다(참이든 거짓이든, RELIABLE · VOLATILE, depth 10). 값은 마지막으로 계산한 controller의 것
+// 5 Hz로 늘 낸다(참이든 거짓이든, RELIABLE · VOLATILE, depth 10). 값은 마지막으로 값을 낸 PeopleStop(owner)의
+// 것이고, 그 값이 kStaleS 넘게 새로 매겨지지 않으면 거짓을 낸다
 struct WaitSignal
 {
+  static constexpr double kStaleS = 0.5;
   std::mutex mutex;
   bool waiting{false};
+  std::chrono::steady_clock::time_point updated{};
+  PeopleStop * owner{nullptr};
   int active{0};
+  bool current(std::chrono::steady_clock::time_point now) const
+  {
+    return waiting && std::chrono::duration<double>(now - updated).count() <= kStaleS;
+  }
   rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr pub;
   rclcpp::TimerBase::SharedPtr timer;
-  void publish();
+  void tick();
 };
 
 class PeopleStop : public nav2_core::Controller
 {
 public:
   PeopleStop();
-  ~PeopleStop() override = default;
+  ~PeopleStop() override;
 
   void configure(
     const rclcpp_lifecycle::LifecycleNode::WeakPtr & parent, std::string name,
@@ -56,15 +68,30 @@ public:
   void setSpeedLimit(const double & speed_limit, const bool & percentage) override;
   void reset() override;
 
+  // 다른 Pode 자리(나, 팔, 통신 끊김 · 운영 밖 로봇은 뺀다)
+  static std::vector<Circle> peerCircles(
+    const fleet_interfaces::msg::RobotStatusArray & msg, const std::string & self, double radius);
+
 protected:
+  friend struct WaitSignal;
   // 감쌀 controller를 만든다(시험에서 가짜로 바꿔 끼운다)
   virtual nav2_core::Controller::Ptr createInner(const std::string & type);
-  // map 틀 (x, y, yaw). 실패하면 false
+  // map 틀 (x, y, yaw). stamp가 0이면 최신. 그 시각의 변환이 없으면 false(최신으로 대신하지 않는다)
   bool lookup(const std::string & frame, const rclcpp::Time & stamp, double & x, double & y,
     double & yaw) const;
-  // 새 scan이 있으면 띠 판정을 거르개에 넣는다
-  void observe(double rx, double ry);
+  // 로봇 자리에서 앞으로 본 띠 꺾은선. 경로가 점 하나(길이 0)면 로봇 방향 곧은 띠
+  std::vector<Point2> band(double rx, double ry, double ryaw) const;
+  // 새 scan이 있으면 띠 판정을 거르개에 넣는다(state_mutex_를 잡은 채 부른다)
+  void observe(double rx, double ry, double ryaw);
+  // 경로를 map에 놓았고 마지막으로 map에 놓은 scan이 scan_timeout_s 안이면 참(state_mutex_를 잡은 채)
+  bool sensing(double now) const;
+  bool personNear(double now);
   void setWait(bool waiting);
+  // goal이 끝나거나 취소되어 계산이 멈출 때: 기다리던 중이면 지켜보기로 넘긴다
+  void stopComputing();
+  // 계산이 멈춘 동안 신호 타이머가 부른다: 지켜보는 중이면 scan으로 기다림을 다시 매긴다.
+  // 매길 수 없으면(자세 · scan 없음) 값 없음(신호는 kStaleS 뒤 거짓)
+  std::optional<bool> idleTick();
   // 노드 이름마다 하나(같은 프로세스에 controller_server가 둘이어도 섞이지 않게)
   static std::shared_ptr<WaitSignal> signalFor(
     const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
@@ -85,6 +112,8 @@ protected:
   double person_near_timeout_s_{0.5};
   double peers_timeout_s_{3.0};
   double period_s_{0.2};
+  static constexpr double kComputeGapS = 0.25;  // 이만큼 계산이 없으면 계산이 멈춘 것으로 본다
+  static constexpr double kWatchMoveM = 0.05;  // 지켜보는 동안 로봇이 이만큼 움직이면(물러남 등) 그친다
 
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
   rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr map_sub_;
@@ -96,7 +125,6 @@ protected:
   // 콜백(주 실행기)과 계산(controller 스레드)이 같이 쓴다
   std::mutex mutex_;
   sensor_msgs::msg::LaserScan::ConstSharedPtr scan_;
-  double scan_received_{-1.0};
   bool scan_new_{false};
   NearTable table_;
   bool person_near_{false};
@@ -105,12 +133,19 @@ protected:
   double peers_at_{-1.0};
   std::string self_;
 
-  // 계산 스레드만 쓴다
+  // controller 스레드와 신호 타이머가 같이 쓴다(state_mutex_). 잠그는 순서: 신호 mutex -> state_mutex_
+  std::mutex state_mutex_;
   std::vector<Point2> path_;
+  bool path_ok_{true};
+  double last_stamp_{-1.0};  // 마지막으로 본 scan의 header 시각(같거나 이른 scan은 새 것이 아니다)
+  double scan_ok_stamp_{-1.0};  // 마지막으로 map에 놓은 scan의 header 시각
   ObstacleFilter filter_;
   WaitGate gate_;
   bool last_wait_{false};
   bool blind_logged_{false};
+  bool watch_{false};
+  Point2 watch_at_{};
+  std::chrono::steady_clock::time_point computed_at_{};
 };
 
 }  // namespace pode_people_stop

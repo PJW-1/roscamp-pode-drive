@@ -143,7 +143,8 @@ def people_controllers(text: str) -> tuple[str, ...]:
 def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = False) -> dict:
     """names의 controller마다 plugin을 PeopleStop으로 바꾸고 원래 plugin을 people.inner_controller에 둔다.
     품은 controller는 같은 이름으로 원래 값을 그대로 읽는다. 감속 구간 시작 속도는 그 controller의
-    desired_linear_vel(없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다."""
+    desired_linear_vel(없으면 MPPI의 vx_max, 그것도 없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다.
+    FollowPathMPPI(RotationShim -> TimingShim -> MPPI)도 같은 이름 아래 값을 그대로 읽으므로 맨 바깥에서 감싼다."""
     controllers = data["controller_server"]["ros__parameters"]
     missing = [n for n in names if n not in controllers]
     if missing:
@@ -154,7 +155,8 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
             continue
         people = dict(block.get("people") or {})
         people.update(inner_controller=block["plugin"], person_near=bool(person_near),
-                      max_speed=float(block.get("desired_linear_vel", PEOPLE_DEFAULT_SPEED)))
+                      max_speed=float(block.get("desired_linear_vel",
+                                                block.get("vx_max", PEOPLE_DEFAULT_SPEED))))
         block["plugin"] = PEOPLE_STOP
         block["people"] = people
     return data

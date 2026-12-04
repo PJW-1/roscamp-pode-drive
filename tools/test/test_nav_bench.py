@@ -569,3 +569,41 @@ def test_people_report_times_the_stop_and_the_restart_around_a_standing_person()
     assert row["waits"] == 1 and row["wait_s"] == pytest.approx(6.0, abs=0.06)
     empty = dict(rec, scenario="p_none", movers_names=[], people_wait=[])
     assert pr.leg_people(empty, cfg, mt.footprint())["person_min_m"] is None
+    assert row["entered"] and row["closer_m"] == pytest.approx(0.0, abs=1e-9)
+
+
+def _standing_leg(robot_x, scenario="p_stand"):
+    """사람이 (1.139, 0.58)에 t 7 s까지 서 있다. robot_x(t)가 로봇 x."""
+    truth, track = [], []
+    for k in range(240):
+        t = 0.05 * k
+        truth.append([t, robot_x(t), 0.58, 0.0])
+        track.append([t, [1.139, 0.58 if t < 7.0 else 0.31, 0.0]])
+    return {"scenario": scenario, "repeat": 0, "status": "SUCCEEDED", "t_start": 0.0,
+            "t_end": 11.95, "truth": truth, "movers": track, "movers_names": [scenario],
+            "people_wait": []}
+
+
+def test_people_report_counts_legs_without_a_stop_or_restart_as_failures():
+    cfg = mv.load(PEOPLE)
+    body = mt.footprint()
+    good = pr.leg_people(_standing_leg(
+        lambda t: min(0.80 + 0.1 * t, 0.95) if t < 8.0 else 0.95 + 0.1 * (t - 8.0)), cfg, body)
+    # 서지 않고 사람 바로 앞까지 기어간다(0.01 m/s 넘게): 정지 없음
+    creep = pr.leg_people(_standing_leg(lambda t: 0.80 + min(0.1 * t, 0.15 + 0.012 * t)), cfg, body)
+    # 서기는 했지만 끝까지 다시 가지 않는다
+    stuck = pr.leg_people(_standing_leg(lambda t: min(0.80 + 0.1 * t, 0.95)), cfg, body)
+    # 선 뒤 2 cm 더 다가간다(G5)
+    closer = pr.leg_people(_standing_leg(
+        lambda t: min(0.80 + 0.1 * t, 0.95) + (0.02 if 4.0 <= t < 8.0 else 0.0)
+        if t < 8.0 else 0.97 + 0.1 * (t - 8.0)), cfg, body)
+    assert creep["stop_s"] is None and creep["entered"]
+    assert stuck["stop_s"] is not None and stuck["resume_s"] is None
+    assert closer["closer_m"] == pytest.approx(0.02, abs=0.002)
+    s = pr.summarize([good, creep, stuck, closer])["p_stand"]
+    assert s["legs"] == 4
+    assert s["stop_missing"] == 1
+    assert s["resume_missing"] == 1  # 선 판 가운데 다시 가지 않은 판
+    assert s["not_entered"] == 0
+    assert s["closer_m_max"] == pytest.approx(0.02, abs=0.002)
+    assert s["stop_s_max"] == pytest.approx(good["stop_s"], abs=0.2)
