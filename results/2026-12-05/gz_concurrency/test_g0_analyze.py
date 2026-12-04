@@ -5,11 +5,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = [f"oe3_to_{g}_FollowPathMPPI_G_{i}.json" for g in ("e3", "oout") for i in range(3)]
 
 
-def make(root, cell, rtf=1.0, wall=10.0, names=NAMES, comp=1.0):
+def make(root, cell, rtf=1.0, wall=10.0, names=NAMES, comp=1.0, zero_wall=()):
     d = os.path.join(root, cell, "legs")
     os.makedirs(d, exist_ok=True)
     for n in names:
-        leg = {"t_start": 0.0, "t_end": wall * rtf, "wall_s": wall, "status": "SUCCEEDED",
+        w = 0.0 if n in zero_wall else wall
+        leg = {"t_start": 0.0, "t_end": wall * rtf, "wall_s": w, "status": "SUCCEEDED",
                "compute": [[0.1 * k, "FollowPathMPPI_G", comp] for k in range(20)]}
         json.dump(leg, open(os.path.join(d, n), "w", encoding="utf-8"))
 
@@ -35,7 +36,8 @@ def test_rtf_just_below_threshold_fails():
 
 def test_unknown_rtf_fails():
     with tempfile.TemporaryDirectory() as r:
-        make(r, "C0_alone"); make(r, "C1_pairA", wall=0.0); make(r, "C1_pairB")
+        # 정렬 뒤 마지막 구간 하나만 모름: min()이 NaN을 건너뛰는 자리
+        make(r, "C0_alone"); make(r, "C1_pairA", zero_wall=(sorted(NAMES)[-1],)); make(r, "C1_pairB")
         v = run(r)
         assert v["c1_rtf"] is False and v["verdict"] != "2개 가능"
 
