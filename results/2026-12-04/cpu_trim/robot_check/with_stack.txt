@@ -1,0 +1,142 @@
+
+===== start =====
+14:32:21
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 3190), log /home/pinky/nav2fleet_real/logs/launch_143224.log
+14:32:42
+1
+
+===== 1 ps top30 (stack up) =====
+    PID    PPID ELAPSED %CPU COMMAND
+   3461    3094       0  700 ps -eo pid,ppid,etimes,pcpu,args --sort=-pcpu
+   3241    3190      21 91.5 /opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode2 -p use_sim_time:=False --params-file /tmp/launch_param
+   3243    3190      21 46.2 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode2 --params-file /tmp/launch_params_l3mdzqg_ -r /pode2/dock:=/pode2/doc
+   3238    3190      21 30.5 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup --ros-args -r __ns:=/pode2 --params-file /home/pinky/pinky_pro/install/pinky_bringup/share/pinky_bringup/config/pi
+   3236    3190      21 25.0 /usr/bin/python3 /opt/ros/jazzy/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/pode2 --params-file /tmp/launch_params_t4olzts6 -r /tf:=tf -r /tf_s
+   3237    3190      21 24.4 /home/pinky/pinky_pro/install/sllidar_ros2/lib/sllidar_ros2/sllidar_node --ros-args -r __node:=sllidar_node -r __ns:=/pode2 --params-file /tmp/launch_params_fepluz35 -r /tf:=tf -r /tf_static:=tf_static
+   3190       1      28 22.8 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch ./real_pode.launch.py namespace:=pode2 initial_x:=0.12 initial_y:=0.10 initial_yaw:=1.5708 dock_aside:=true plan_keep:=true mppi_g:=true
+   3242    3190      21 16.3 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_plan_keep/lib/pode_plan_keep/plan_keep --ros-args --log-level warn --ros-args -r __node:=plan_keep -r __ns:=/pode2 -p use_sim_time:=False
+   3240    3190      21 13.2 python3 /home/pinky/nav2fleet_real/cmd_watchdog.py /pode2/cmd_vel
+   3239    3190      21  9.6 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher --ros-args -r __ns:=/pode2 -r /tf:=tf -r /tf_static:=tf_static
+   3235    3190      21  8.1 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args -r __node:=robot_state_publisher -r __ns:=/pode2 --params-file /tmp/launch_params_nm1fj5yr -r /tf:=tf -r /tf_static:=tf_static
+   1788       1     180  5.5 /usr/bin/python3 /home/pinky/.local/bin/jupyter-notebook --config=/home/pinky/.jupyter/jupyter_notebook_config.py
+    282       1     218  3.5 /usr/sbin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid
+   2992       1      32  3.3 /usr/lib/systemd/systemd --user
+   1649    1602     187  3.3 /usr/bin/gnome-shell
+      1       0     222  3.1 /sbin/init fixrtc splash
+   1058       1     205  2.2 /snap/snapd/current/usr/lib/snapd/snapd
+   3018    2992      31  1.8 /snap/snapd-desktop-integration/396/usr/bin/user-session-helper /snap/snapd-desktop-integration/396/usr/bin/snapd-desktop-integration
+   1047       1     205  1.3 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1052       1     205  1.0 /usr/lib/polkit-1/polkitd --no-debug
+   3022    2992      31  1.0 /usr/bin/wireplumber
+    381       1     214  0.8 /usr/lib/systemd/systemd-journald
+   1564       1     189  0.6 /usr/lib/systemd/systemd --user
+   2116       1     148  0.6 /usr/sbin/cups-browsed
+   1199       1     203  0.6 /usr/sbin/ModemManager
+    456       1     213  0.4 /usr/lib/systemd/systemd-udevd
+     56       2     222  0.4 [kworker/0:1H-mmc_complete]
+     50       2     222  0.4 [kworker/u8:3-loop3]
+   1429       1     198  0.3 /opt/pinky-ble/venv/bin/python3 /opt/pinky-ble/ble_server.py
+
+===== 1 python3 (stack up) =====
+   1407       1     199  0.1 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+   1429       1     198  0.3 /opt/pinky-ble/venv/bin/python3 /opt/pinky-ble/ble_server.py
+   1788       1     181  5.5 /usr/bin/python3 /home/pinky/.local/bin/jupyter-notebook --config=/home/pinky/.jupyter/jupyter_notebook_config.py
+   2051       1     160  0.1 /usr/bin/python3 /home/pinky/ap/battery_buzzer.py
+   3190       1      28 22.7 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch ./real_pode.launch.py namespace:=pode2 initial_x:=0.12 initial_y:=0.10 initial_yaw:=1.5708 dock_aside:=true plan_keep:=true mppi_g:=true
+   3236    3190      22 25.0 /usr/bin/python3 /opt/ros/jazzy/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/pode2 --params-file /tmp/launch_params_t4olzts6 -r /tf:=tf -r /tf_s
+   3238    3190      22 30.4 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup --ros-args -r __ns:=/pode2 --params-file /home/pinky/pinky_pro/install/pinky_bringup/share/pinky_bringup/config/pi
+   3239    3190      22  9.5 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher --ros-args -r __ns:=/pode2 -r /tf:=tf -r /tf_static:=tf_static
+   3240    3190      22 13.1 python3 /home/pinky/nav2fleet_real/cmd_watchdog.py /pode2/cmd_vel
+   3242    3190      21 16.3 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_plan_keep/lib/pode_plan_keep/plan_keep --ros-args --log-level warn --ros-args -r __node:=plan_keep -r __ns:=/pode2 -p use_sim_time:=False
+   3243    3190      21 46.2 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode2 --params-file /tmp/launch_params_l3mdzqg_ -r /pode2/dock:=/pode2/doc
+
+===== top 3 frames =====
+top - 14:32:57 up 3 min,  2 users,  load average: 3.37, 1.55, 0.66
+Tasks: 318 total,   2 running, 316 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 42.0 us, 16.0 sy,  0.0 ni, 41.6 id,  0.5 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   3784.4 total,   1456.5 free,   1193.7 used,   1325.6 buff/cache     
+MiB Swap:   1024.0 total,   1024.0 free,      0.0 used.   2590.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3241 pinky     20   0 2596584 145052  69120 S 101.5   3.7   0:24.60 component_conta
+   3243 pinky     20   0 1732120 105016  44580 S  33.2   2.7   0:11.63 pode_fsm_node
+   3237 pinky     20   0  830344  31480  22648 S  27.3   0.8   0:06.62 sllidar_node
+   3238 pinky     20   0  962480  77556  36948 S  22.9   2.0   0:07.73 bringup
+   3236 pinky     20   0  956960  73768  35960 S  16.6   1.9   0:06.27 joint_state_pub
+   3235 pinky     20   0  686304  33696  24736 S   4.4   0.9   0:01.98 robot_state_pub
+    165 root      20   0       0      0      0 I   3.9   0.0   0:00.88 kworker/u8:5-events_unbound
+     41 root      20   0       0      0      0 I   3.4   0.0   0:00.65 kworker/u8:1-events_unbound
+    483 root      20   0       0      0      0 I   3.4   0.0   0:00.33 kworker/u8:7-events_unbound
+   3240 pinky     20   0  950376  68300  35052 R   3.4   1.8   0:03.07 python3
+    282 root      20   0   98024  12796  11004 S   2.9   0.3   0:08.01 plymouthd
+   3467 pinky     20   0   16000   4964   3172 R   2.4   0.1   0:00.19 top
+   1649 gdm       20   0 3681764 174156 102720 S   1.5   4.5   0:06.29 gnome-shell
+   3242 pinky     20   0 1044892  84132  39656 S   1.5   2.2   0:03.63 plan_keep
+     28 root      20   0       0      0      0 I   0.5   0.0   0:00.16 kworker/2:0-events
+     63 root      20   0       0      0      0 I   0.5   0.0   0:00.17 kworker/3:3-events
+     87 root      20   0       0      0      0 I   0.5   0.0   0:00.13 kworker/2:2-events_freezable
+    190 root       0 -20       0      0      0 I   0.5   0.0   0:00.35 kworker/3:1H-kblockd
+    258 root      20   0       0      0      0 I   0.5   0.0   0:00.42 kworker/0:3-events
+      1 root      20   0   24220  14300   8412 S   0.0   0.4   0:07.01 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
+
+===== 2 pgrep nodes =====
+3235 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args -r __node:=robot_state_publisher -r __ns:=/pode2 --params-file /tmp/launch_params_nm1fj5yr -r /tf:=tf -r /tf_static:=tf_static
+3236 /usr/bin/python3 /opt/ros/jazzy/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/pode2 --params-file /tmp/launch_params_t4olzts6 -r /tf:=tf -r /tf_static:=tf_static -r /robot_descrption:=robot_descrpition
+3239 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher --ros-args -r __ns:=/pode2 -r /tf:=tf -r /tf_static:=tf_static
+
+===== 3 joint_states info =====
+Publisher count: 2
+Node name: _NODE_NAME_UNKNOWN_
+Node namespace: _NODE_NAMESPACE_UNKNOWN_
+Endpoint type: PUBLISHER
+Node name: _NODE_NAME_UNKNOWN_
+Node namespace: _NODE_NAMESPACE_UNKNOWN_
+Endpoint type: PUBLISHER
+Subscription count: 0
+
+===== 3 joint_states names x4 =====
+
+name: - left_wheel_joint - right_wheel_joint position: - 3.517417946621775 
+
+
+
+===== 3 robot_description info =====
+Publisher count: 1
+Node name: _NODE_NAME_UNKNOWN_
+Node namespace: _NODE_NAMESPACE_UNKNOWN_
+Endpoint type: PUBLISHER
+Subscription count: 0
+
+===== 3 node list =====
+
+===== 4 tf empty =====
+0
+0
+
+===== 4 tf info =====
+
+===== 5 desktop procs (stack up) =====
+   1788     226  4.4 /usr/bin/python3 /home/pinky/.local/bin/jupyter-notebook --config=/home/pinky/.jupyter/jupyter_notebook_config.py
+    282     264  3.5 /usr/sbin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid
+   1649     233  2.7 /usr/bin/gnome-shell
+   1047     251  1.0 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1052     251  0.8 /usr/lib/polkit-1/polkitd --no-debug
+   3022      76  0.4 /usr/bin/wireplumber
+   1581     233  0.2 /usr/bin/wireplumber
+   1600     233  0.2 dbus-daemon --nofork --print-address 4 --session
+   2003     223  0.1 /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.ScreenSaver
+   1046     251  0.1 /usr/libexec/bluetooth/bluetoothd
+   1743     226  0.1 /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.Shell.Notifications
+   3049      76  0.0 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1591     233  0.0 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1710     229  0.0 /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user
+
+===== stop =====
+still alive after 20 s: 3236 joint_state_pub 
+1556 gdm-session-worker [pam/gdm-launch-environment]
+1704 /usr/libexec/at-spi-bus-launcher
+3236 /usr/bin/python3 /opt/ros/jazzy/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_p
+14:34:08

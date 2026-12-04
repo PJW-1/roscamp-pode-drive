@@ -24,7 +24,19 @@
 
 ## 3. 로봇 확인 목록 결과
 
-(판 전에 채운다)
+12-04 14:30 ~ 14:37, 부팅 2분 뒤부터. 명령은 모두 읽기만 했다. 스택은 움직임 없이 두 번 띄웠다 내렸다(goal 없음). 원문은 `robot_check/`에 있다.
+로봇에 깔린 코드는 묶음 `1f7cf743`과 같다(`tools/real_pode`의 `*.sh` · `*.py`와 `pode_fsm` · `pode_nav_config` · `pode_timing_shim` · `pode_delay_comp` 130개 파일 md5 같음, 다른 것 0).
+
+| 절 | 결과 | 뜻 |
+|---|---|---|
+| 1 `python3` 정체 | 스택 없이 도는 것: `jupyter-notebook`(서비스 `jupyter.service`, 부팅 직후 15 %, 3분 뒤 4 ~ 5 %), `pinky-ble`의 `ble_server.py`(0.3 %), `battery_buzzer.py`(0.1 %), `unattended-upgrade-shutdown`(0.1 %). 스택을 띄우면 top에 `python3`로 보이는 것은 `cmd_watchdog.py`(그 칸 3.4 %, 띄운 뒤 21 s 평균 13 %)다 | 12-03 top의 `python3` 22 ~ 23 %는 `cmd_watchdog.py` + `cpu_log.py` + `jupyter-notebook`의 합으로 보인다([추측]. 12-03에는 명령줄을 남기지 않았다). `jupyter-notebook`은 판에 쓰지 않는 서비스다 |
+| 2 launch 출처 · md5 | `bringup_robot.launch.xml`이 `upload_robot.launch.py`를 들이고 `bringup` · `battery_publisher`를 직접 띄운다. `joint_state_publisher`는 `upload_robot.launch.py`의 `jsp_node`다. md5: `upload_robot.launch.py`는 사본과 같다. `bringup_robot.launch.xml`(`aaa7b6be…`) · `bringup.py`(`a1ec3f6a…`) · `battery_publisher.py`(`2e9ad3ab…`)는 사본과 다르다. `~/pinky_pro`는 git 저장소가 아니다 | `joint_state_publisher`를 띄우는 자리는 확정이다. 사본과 다른 세 파일에 기댄 `docs/cpu_trim_usage_2026-12-04.md`의 [추측]은 올리지 못한다(로봇 파일 기준으로 다시 읽어야 한다) |
+| 3 `/joint_states` | 낸 쪽: `joint_state_publisher`, `pinky_bringup`. 받는 쪽: `robot_state_publisher`, `joint_state_publisher` 둘뿐. 이름이 섞여 온다: `l_wheel_joint` · `r_wheel_joint` · `caster_rotate_joint` · `caster_wheel_joint`(6번 중 4번)과 `left_wheel_joint` · `right_wheel_joint`(2번). `robot_description`을 받는 것은 `joint_state_publisher`뿐 | 예상과 같다. `joint_state_publisher`를 꺼도 잃는 것은 바퀴 · 캐스터 링크 TF뿐이라는 판단의 전제가 맞다 |
+| 4 TF | 5 s에 메시지 126개 가운데 빈 메시지 29개(약 5.8/s). 낸 쪽: `robot_state_publisher`, `pinky_bringup`, `amcl`. 바퀴 · 캐스터 링크 4개는 각 약 4 Hz | 빈 TF가 지금도 난다. 12-03 bag의 14.7/s보다 적다(주행 중이 아니다) |
+| 5 부팅 · 데스크톱 · ssh | `graphical.target`. 세션은 gdm 로그인 화면(`greeter`, wayland)과 ssh뿐이고 자동 로그인된 바탕화면은 없다. `gnome-shell` 3 ~ 8 %, `plymouthd` 3.5 %(`plymouth-quit-wait.service`가 `activating`에 멈춰 부팅 화면이 끝나지 않았다). `bluetooth` 켜짐(`pinky-ble.service`가 쓴다). `UsePAM yes`. 12-03 C1 시각의 저널(`robot_check/journal_c1.txt`): PC(192.168.0.252)의 ssh 접속과 `systemd-logind` 새 세션이 20:14:28 · 28 · 44 · 45 · 15:01 · 02 · 18 · 18 · 34 · 35 · 51 · 52에 찍혔다(한 바퀴에 두 번) | 12-03 README 8절의 "감시 고리가 접속한 시각 자체는 기록하지 않았다"가 채워졌다: 몰림 초 6묶음이 모두 감시 고리의 ssh 접속 · 새 로그인 세션 시각이다([확정]). 접속이 50 ms 초과의 원인인지는 오늘 판으로 가린다 |
+
+- 그 밖: `stop.sh`는 두 번 모두 "still alive after 20 s: joint_state_pub"로 끝났고, 그 프로세스는 30 s 안에 스스로 끝났다(남은 스택 프로세스 0 확인).
+- 로봇 안에서 `--no-daemon`으로 친 `ros2` 조회는 노드 이름을 찾지 못해(구독자 0, 노드 목록 빔) 3 · 4절은 PC에서 다시 조회했다(`robot_check/pc_query.txt`).
 
 ## 4. 판별 표
 

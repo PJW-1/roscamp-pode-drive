@@ -1,0 +1,120 @@
+Dec 03 20:14:27.984976 raspi sshd[4103]: Accepted publickey for pinky from 192.168.0.252 port 41184 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:14:27.997372 raspi sshd[4103]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:14:28.026590 raspi systemd-logind[1052]: New session 23 of user pinky.
+Dec 03 20:14:28.036696 raspi systemd[1]: Started session-23.scope - Session 23 of User pinky.
+Dec 03 20:14:28.440872 raspi sshd[4155]: Received disconnect from 192.168.0.252 port 41184:11: disconnected by user
+Dec 03 20:14:28.442409 raspi sshd[4155]: Disconnected from user pinky 192.168.0.252 port 41184
+Dec 03 20:14:28.444953 raspi sshd[4103]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:14:28.472187 raspi systemd[1]: session-23.scope: Deactivated successfully.
+Dec 03 20:14:28.481826 raspi systemd-logind[1052]: Session 23 logged out. Waiting for processes to exit.
+Dec 03 20:14:28.495931 raspi systemd-logind[1052]: Removed session 23.
+Dec 03 20:14:28.781398 raspi sshd[4157]: Accepted publickey for pinky from 192.168.0.252 port 41186 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:14:28.792806 raspi sshd[4157]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:14:28.819152 raspi systemd-logind[1052]: New session 24 of user pinky.
+Dec 03 20:14:28.828684 raspi systemd[1]: Started session-24.scope - Session 24 of User pinky.
+Dec 03 20:14:29.232295 raspi sshd[4210]: Received disconnect from 192.168.0.252 port 41186:11: disconnected by user
+Dec 03 20:14:29.232797 raspi sshd[4210]: Disconnected from user pinky 192.168.0.252 port 41186
+Dec 03 20:14:29.235458 raspi sshd[4157]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:14:29.251903 raspi systemd[1]: session-24.scope: Deactivated successfully.
+Dec 03 20:14:29.264139 raspi systemd-logind[1052]: Session 24 logged out. Waiting for processes to exit.
+Dec 03 20:14:29.291095 raspi systemd-logind[1052]: Removed session 24.
+Dec 03 20:14:44.605229 raspi sshd[4272]: Accepted publickey for pinky from 192.168.0.252 port 53932 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:14:44.618649 raspi sshd[4272]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:14:44.643353 raspi systemd-logind[1052]: New session 25 of user pinky.
+Dec 03 20:14:44.651615 raspi systemd[1]: Started session-25.scope - Session 25 of User pinky.
+Dec 03 20:14:45.139369 raspi sshd[4319]: Received disconnect from 192.168.0.252 port 53932:11: disconnected by user
+Dec 03 20:14:45.142890 raspi sshd[4319]: Disconnected from user pinky 192.168.0.252 port 53932
+Dec 03 20:14:45.148868 raspi sshd[4272]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:14:45.180083 raspi systemd-logind[1052]: Session 25 logged out. Waiting for processes to exit.
+Dec 03 20:14:45.182089 raspi systemd[1]: session-25.scope: Deactivated successfully.
+Dec 03 20:14:45.247595 raspi systemd-logind[1052]: Removed session 25.
+Dec 03 20:14:45.541661 raspi sshd[4321]: Accepted publickey for pinky from 192.168.0.252 port 53942 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:14:45.552848 raspi sshd[4321]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:14:45.580142 raspi systemd-logind[1052]: New session 26 of user pinky.
+Dec 03 20:14:45.592663 raspi systemd[1]: Started session-26.scope - Session 26 of User pinky.
+Dec 03 20:14:46.111515 raspi sshd[4380]: Received disconnect from 192.168.0.252 port 53942:11: disconnected by user
+Dec 03 20:14:46.112047 raspi sshd[4380]: Disconnected from user pinky 192.168.0.252 port 53942
+Dec 03 20:14:46.115564 raspi sshd[4321]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:14:46.131466 raspi systemd[1]: session-26.scope: Deactivated successfully.
+Dec 03 20:14:46.144408 raspi systemd-logind[1052]: Session 26 logged out. Waiting for processes to exit.
+Dec 03 20:14:46.156158 raspi systemd-logind[1052]: Removed session 26.
+Dec 03 20:15:01.446888 raspi sshd[4429]: Accepted publickey for pinky from 192.168.0.252 port 33492 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:01.463177 raspi sshd[4429]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:01.488135 raspi systemd-logind[1052]: New session 27 of user pinky.
+Dec 03 20:15:01.497813 raspi systemd[1]: Started session-27.scope - Session 27 of User pinky.
+Dec 03 20:15:01.885258 raspi sshd[4476]: Received disconnect from 192.168.0.252 port 33492:11: disconnected by user
+Dec 03 20:15:01.886188 raspi sshd[4476]: Disconnected from user pinky 192.168.0.252 port 33492
+Dec 03 20:15:01.891879 raspi sshd[4429]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:01.919315 raspi systemd[1]: session-27.scope: Deactivated successfully.
+Dec 03 20:15:01.920522 raspi systemd-logind[1052]: Session 27 logged out. Waiting for processes to exit.
+Dec 03 20:15:01.958259 raspi systemd-logind[1052]: Removed session 27.
+Dec 03 20:15:02.253128 raspi sshd[4478]: Accepted publickey for pinky from 192.168.0.252 port 33506 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:02.264745 raspi sshd[4478]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:02.287846 raspi systemd-logind[1052]: New session 29 of user pinky.
+Dec 03 20:15:02.306443 raspi systemd[1]: Started session-29.scope - Session 29 of User pinky.
+Dec 03 20:15:02.712152 raspi sshd[4533]: Received disconnect from 192.168.0.252 port 33506:11: disconnected by user
+Dec 03 20:15:02.712741 raspi sshd[4533]: Disconnected from user pinky 192.168.0.252 port 33506
+Dec 03 20:15:02.715419 raspi sshd[4478]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:02.730065 raspi systemd[1]: session-29.scope: Deactivated successfully.
+Dec 03 20:15:02.736306 raspi systemd-logind[1052]: Session 29 logged out. Waiting for processes to exit.
+Dec 03 20:15:02.753248 raspi systemd-logind[1052]: Removed session 29.
+Dec 03 20:15:18.054719 raspi sshd[4578]: Accepted publickey for pinky from 192.168.0.252 port 51800 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:18.069565 raspi sshd[4578]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:18.094717 raspi systemd-logind[1052]: New session 30 of user pinky.
+Dec 03 20:15:18.102976 raspi systemd[1]: Started session-30.scope - Session 30 of User pinky.
+Dec 03 20:15:18.535728 raspi sshd[4624]: Received disconnect from 192.168.0.252 port 51800:11: disconnected by user
+Dec 03 20:15:18.536197 raspi sshd[4624]: Disconnected from user pinky 192.168.0.252 port 51800
+Dec 03 20:15:18.541340 raspi sshd[4578]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:18.564950 raspi systemd[1]: session-30.scope: Deactivated successfully.
+Dec 03 20:15:18.576703 raspi systemd-logind[1052]: Session 30 logged out. Waiting for processes to exit.
+Dec 03 20:15:18.597091 raspi systemd-logind[1052]: Removed session 30.
+Dec 03 20:15:18.881426 raspi sshd[4626]: Accepted publickey for pinky from 192.168.0.252 port 51806 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:18.892936 raspi sshd[4626]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:18.920608 raspi systemd-logind[1052]: New session 31 of user pinky.
+Dec 03 20:15:18.930358 raspi systemd[1]: Started session-31.scope - Session 31 of User pinky.
+Dec 03 20:15:19.362490 raspi sshd[4678]: Received disconnect from 192.168.0.252 port 51806:11: disconnected by user
+Dec 03 20:15:19.364719 raspi sshd[4678]: Disconnected from user pinky 192.168.0.252 port 51806
+Dec 03 20:15:19.367958 raspi sshd[4626]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:19.388071 raspi systemd[1]: session-31.scope: Deactivated successfully.
+Dec 03 20:15:19.399209 raspi systemd-logind[1052]: Session 31 logged out. Waiting for processes to exit.
+Dec 03 20:15:19.425647 raspi systemd-logind[1052]: Removed session 31.
+Dec 03 20:15:34.716270 raspi sshd[4722]: Accepted publickey for pinky from 192.168.0.252 port 49420 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:34.727079 raspi sshd[4722]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:34.743680 raspi systemd-logind[1052]: New session 32 of user pinky.
+Dec 03 20:15:34.753604 raspi systemd[1]: Started session-32.scope - Session 32 of User pinky.
+Dec 03 20:15:35.178062 raspi sshd[4766]: Received disconnect from 192.168.0.252 port 49420:11: disconnected by user
+Dec 03 20:15:35.178852 raspi sshd[4766]: Disconnected from user pinky 192.168.0.252 port 49420
+Dec 03 20:15:35.182870 raspi sshd[4722]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:35.206139 raspi systemd[1]: session-32.scope: Deactivated successfully.
+Dec 03 20:15:35.214420 raspi systemd-logind[1052]: Session 32 logged out. Waiting for processes to exit.
+Dec 03 20:15:35.255536 raspi systemd-logind[1052]: Removed session 32.
+Dec 03 20:15:35.513821 raspi sshd[4771]: Accepted publickey for pinky from 192.168.0.252 port 49422 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:35.527190 raspi sshd[4771]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:35.546572 raspi systemd-logind[1052]: New session 33 of user pinky.
+Dec 03 20:15:35.557458 raspi systemd[1]: Started session-33.scope - Session 33 of User pinky.
+Dec 03 20:15:36.029533 raspi sshd[4830]: Received disconnect from 192.168.0.252 port 49422:11: disconnected by user
+Dec 03 20:15:36.031557 raspi sshd[4830]: Disconnected from user pinky 192.168.0.252 port 49422
+Dec 03 20:15:36.033994 raspi sshd[4771]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:36.055610 raspi systemd[1]: session-33.scope: Deactivated successfully.
+Dec 03 20:15:36.065960 raspi systemd-logind[1052]: Session 33 logged out. Waiting for processes to exit.
+Dec 03 20:15:36.077791 raspi systemd-logind[1052]: Removed session 33.
+Dec 03 20:15:51.412724 raspi sshd[4885]: Accepted publickey for pinky from 192.168.0.252 port 52642 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:51.422939 raspi sshd[4885]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:51.443240 raspi systemd-logind[1052]: New session 34 of user pinky.
+Dec 03 20:15:51.458964 raspi systemd[1]: Started session-34.scope - Session 34 of User pinky.
+Dec 03 20:15:51.851969 raspi sshd[4933]: Received disconnect from 192.168.0.252 port 52642:11: disconnected by user
+Dec 03 20:15:51.853595 raspi sshd[4933]: Disconnected from user pinky 192.168.0.252 port 52642
+Dec 03 20:15:51.859474 raspi sshd[4885]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:51.890327 raspi systemd-logind[1052]: Session 34 logged out. Waiting for processes to exit.
+Dec 03 20:15:51.899867 raspi systemd[1]: session-34.scope: Deactivated successfully.
+Dec 03 20:15:51.933754 raspi systemd-logind[1052]: Removed session 34.
+Dec 03 20:15:52.226006 raspi sshd[4935]: Accepted publickey for pinky from 192.168.0.252 port 52644 ssh2: ED25519 SHA256:(지움)
+Dec 03 20:15:52.233639 raspi sshd[4935]: pam_unix(sshd:session): session opened for user pinky(uid=1002) by pinky(uid=0)
+Dec 03 20:15:52.267497 raspi systemd-logind[1052]: New session 35 of user pinky.
+Dec 03 20:15:52.274535 raspi systemd[1]: Started session-35.scope - Session 35 of User pinky.
+Dec 03 20:15:52.698841 raspi sshd[4990]: Received disconnect from 192.168.0.252 port 52644:11: disconnected by user
+Dec 03 20:15:52.701228 raspi sshd[4990]: Disconnected from user pinky 192.168.0.252 port 52644
+Dec 03 20:15:52.705755 raspi sshd[4935]: pam_unix(sshd:session): session closed for user pinky
+Dec 03 20:15:52.724539 raspi systemd[1]: session-35.scope: Deactivated successfully.
+Dec 03 20:15:52.733440 raspi systemd-logind[1052]: Session 35 logged out. Waiting for processes to exit.
+Dec 03 20:15:52.742983 raspi systemd-logind[1052]: Removed session 35.

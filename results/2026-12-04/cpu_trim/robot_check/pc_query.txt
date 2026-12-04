@@ -1,0 +1,111 @@
+
+===== 3 joint_states info =====
+Publisher count: 2
+Node name: joint_state_publisher
+Node namespace: /pode2
+Endpoint type: PUBLISHER
+Node name: pinky_bringup
+Node namespace: /pode2
+Endpoint type: PUBLISHER
+Subscription count: 2
+Node name: robot_state_publisher
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+Node name: joint_state_publisher
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+
+===== 3 joint_states names x6 =====
+name: - l_wheel_joint - r_wheel_joint - caster_rotate_joint - caster_wheel_joint position: - 0.0 
+
+name: - left_wheel_joint - right_wheel_joint position: - 3.517417946621775 - 2.414485760131999 velocity: 
+
+name: - l_wheel_joint - r_wheel_joint - caster_rotate_joint - caster_wheel_joint position: - 0.0 
+
+name: - l_wheel_joint - r_wheel_joint - caster_rotate_joint - caster_wheel_joint position: - 0.0 
+
+name: - l_wheel_joint - r_wheel_joint - caster_rotate_joint - caster_wheel_joint position: - 0.0 
+
+name: - left_wheel_joint - right_wheel_joint position: - 3.517417946621775 - 2.414485760131999 velocity: 
+
+
+===== 3 robot_description info =====
+Publisher count: 1
+Node name: robot_state_publisher
+Node namespace: /pode2
+Endpoint type: PUBLISHER
+Subscription count: 1
+Node name: joint_state_publisher
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+
+===== 3 node list =====
+/cmd_watchdog
+/launch_ros_4270
+/pode2/amcl
+/pode2/battery_publisher
+/pode2/behavior_server
+/pode2/bt_navigator
+/pode2/bt_navigator_navigate_to_pose_rclcpp_node
+/pode2/controller_server
+/pode2/costmap_filter_info_server
+/pode2/global_costmap/global_costmap
+/pode2/joint_state_publisher
+/pode2/keepout_mask_server
+/pode2/lifecycle_manager_keepout
+/pode2/lifecycle_manager_localization
+/pode2/lifecycle_manager_navigation
+/pode2/local_costmap/local_costmap
+/pode2/map_server
+/pode2/map_server_fine
+/pode2/nav2_container
+/pode2/pinky_bringup
+/pode2/plan_keep
+/pode2/planner_server
+/pode2/pode_fsm
+/pode2/pode_fsm_actions
+/pode2/pode_fsm_inputs
+/pode2/robot_state_publisher
+/pode2/sllidar_node
+/pode2/transform_listener_impl_aaaaeabb1290
+/pode2/transform_listener_impl_ffff68002220
+
+===== 4 tf sample 5 s =====
+빈 메시지 29, 메시지 126, child_frame_id 157
+     58   child_frame_id: base_footprint
+     20   child_frame_id: caster_roate_link
+     20   child_frame_id: caster_wheel
+     20   child_frame_id: l_wheel
+     19   child_frame_id: odom
+     20   child_frame_id: r_wheel
+
+===== 4 tf info =====
+Publisher count: 3
+Node name: robot_state_publisher
+Node namespace: /pode2
+Endpoint type: PUBLISHER
+Node name: pinky_bringup
+Node namespace: /pode2
+Endpoint type: PUBLISHER
+Node name: amcl
+Node namespace: /pode2
+Endpoint type: PUBLISHER
+Subscription count: 6
+Node name: amcl
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+Node name: transform_listener_impl_ffff68002220
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+Node name: transform_listener_impl_aaaaeabb1290
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+Node name: behavior_server
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+Node name: bt_navigator
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
+Node name: pode_fsm_inputs
+Node namespace: /pode2
+Endpoint type: SUBSCRIPTION
