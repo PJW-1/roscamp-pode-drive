@@ -12,8 +12,8 @@
 |---|---|---|---|---|---|
 | 채움 | **못 채움**(`ST_oe3` 1구간) | 채움 | 채움 (0.49 · 0.75 s/구간) | 채움 (10.7 · 11.0 s) | **미달** |
 
-- [확정] `G_settle`은 `ST_oe3`의 `to_e3` 한 구간(9번 판)에서 목표 0.19 m 앞에 10.9 s 섰다(`stall_far_s` 10.87, BLOCKED 1). 그래서 2번을 채우지 못했다.
-- [확정] 같은 칸의 `G`(정착 끔)도 `to_e3` 한 구간(5번 판)에서 같은 자리 근처에 10.9 s 섰다. 고치기 전 코드로 돈 v1 칸에서도 `G` 5번 판 · `G_settle` 9번 판이 같은 식으로 섰다(6절).
+- [확정] `G_settle`은 `ST_oe3`의 `to_e3` 한 구간(9번 판)에서 목표 0.096 m 앞에 10.9 s 섰다(`stall_far_s` 10.87, BLOCKED 1, 거리는 6절 자리로 계산). 그래서 2번을 채우지 못했다.
+- [확정] 같은 칸의 `G`(정착 끔)도 `to_e3` 한 구간(5번 판)에서 목표 0.19 m 앞에 10.9 s 섰다. 고치기 전 코드로 돈 v1 칸에서도 `G` 5번 판 · `G_settle` 9번 판이 같은 식으로 섰다(6절).
 - [추측] 이 멈춤은 `G` 사슬(MPPI L1)이 E-3 칸막이 앞에서 서는 기존 문제일 수 있다. 다만 앞선 정착 동작(예: 버린 MPPI 출력으로 밀린 제어열, 10절)이 `G_settle`의 멈춤에 영향을 주지 않았다는 것은 확인하지 못했다(Codex 검토). 0b-6 민감도 칸(`S_oe3`)에서도 `G`에 "목표 앞 10 s 멈춤"이 한 구간 나왔다(`results/2026-12-03/mppi_0b6/README.md:11`, `exp/mppi-0b6-2026-12-03`). 멈춘 동안 명령은 vx ≈ 0, \|w\| 평균 0.00~0.02라 정착 명령(v 0, w ≠ 0)이 아니다.
 - 기준은 결과를 본 뒤 바꾸지 않았다. 2번은 `G`의 멈춤과 관계없이 `G_settle`의 멈춤 0을 요구하므로 미달이다.
 
@@ -128,9 +128,11 @@
 | v2 `ST_oe3` to_e3 | `G` 5 | (0.493, 0.363) | 10.9 s | 216개 중 vx ≈ 0이 145개, \|w\| 평균 0.02 | −0.87 ~ −0.69 rad |
 | v2 `ST_oe3` to_e3 | `G_settle` 9 | (0.582, 0.317) | 10.9 s | 217개 중 vx ≈ 0이 176개, \|w\| 평균 0.01 | −0.67 ~ −0.61 rad |
 | v1 `ST_oe3` to_e3 | `G` 5 | (0.499, 0.365) | 10.5 s | 211개 중 158개, 0.02 | −0.88 ~ −0.67 rad |
-| v1 `ST_oe3` to_e3 | `G_settle` 9 | (0.566, 0.304) | 11.1 s | 223개 중 180개, 0.00 | −0.65 ~ −0.62 rad |
+| v1 `ST_oe3` to_e3 | `G_settle` 9 | (0.566, 0.304) | 10 s 넘음(`blocked` 1, `stall_far_s` 0, 아래 설명) | 223개 중 180개, 0.00 | −0.65 ~ −0.62 rad |
 
-- 목표 E-3는 (0.64, 0.24), yaw −39.6°(−0.69 rad)다. 네 멈춤 모두 목표에서 0.08 ~ 0.19 m 앞, 목표 쪽을 거의 바라본 채로 vx ≈ 0이었다(구간 기록의 참값과 cmd_vel, 스크립트는 scratchpad에서 돌렸고 같은 방법을 `settle_metrics.py`의 `stall_far_s`가 쓴다).
+- 목표 E-3는 (0.64, 0.24), yaw −39.6°(−0.69 rad)다. 네 멈춤 모두 목표에서 0.096 ~ 0.192 m 앞(위 자리로 계산), 목표 쪽을 거의 바라본 채로 vx ≈ 0이었다(구간 기록의 참값과 cmd_vel, 스크립트는 scratchpad에서 돌렸다). v2 두 판과 v1 `G` 5번 판의 멈춘 시간은 `settle_legs.csv`의 `stall_far_s`와 같다.
+- [확정] v1 `G_settle` 9번 판은 `sim_v1/ST_oe3/settle_legs.csv`에서 `stall_far_s` 0, `blocked` 1이다. `blocked`(`tools/nav_bench/metrics.py:48`)는 goal 거리와 관계없이 참값이 10 s 동안 0.05 m 안에 머문 창을 센다. `stall_far`(`tools/nav_bench/shim_metrics.py:121`)는 같은 창에서 goal까지 가장 가까운 거리가 0.05 m(`XY_TOL`)를 넘을 때만 센다. 따라서 이 판은 10 s 넘게 섰고(기준 2번은 `blocked`로 센다, `settle_analyze.py:82`), 그 창 안에 goal 0.05 m 안의 점이 있었다. 이 표에 처음 적었던 11.1 s는 집 PC scratchpad 스크립트 값이다. 원자료가 집 PC에만 있어 학원 PC에서 다시 셀 수 없으므로, csv로 확인되는 값만 남겼다(12-04 저녁 고침, 맨 끝 "기록 고침" 절).
+- [추측] 0.098 m 앞에서 선 뒤 천천히 goal 쪽으로 기어 들어가 창 안에서 0.05 m 안에 닿았다. 원자료 없이는 가를 수 없다.
 - 모든 구간은 같은 출발 자세로 순간 이동해 시작한다(`replaced`, 출발 오차 0). v1 · v2 두 칸에서 같은 판 번호가 섰으므로, 판마다 정해지는 조건(라이다 잡음 씨앗 등)이 이 멈춤과 관계있을 수 있다 [추측].
 - 몸 최소 거리는 `G_settle` 9번 판 0.053 m, `G` 5번 판 0.085 m로 접촉은 아니다.
 - [확정] v2 칸 launch 로그(`~/gz_runs/mppi_settle_2026-12-04_v2/sim/ST_oe3/oe3/launch_1.out`)에서 멈춘 동안 MPPI는 매 주기 불렸다(TimingShim 10 s 창 호출 수 `G` 194번, `G_settle` 198번, p95 1.58 · 1.59 ms). "Optimizer fail" 줄은 없다. 10 s 뒤 controller_server의 progress checker가 "Failed to make progress"로 goal을 끊었고(108 · 162행), 이 칸의 그 줄은 이 둘뿐이다. 그 뒤 다시 계획해 성공했다.
@@ -184,3 +186,16 @@
 - 빌드: `~/gg_build/n5_settle2`(코드 `bd0427e7`). 칸: scratchpad `n5/settle/run_all2.sh`와 같은 명령, 곧 `ST_COMMIT=bd0427e7 ST_BUILD=$HOME/gg_build/n5_settle2 ST_ROOT=$HOME/gz_runs/mppi_settle_2026-12-04_v2 bash results/2026-12-04/mppi_settle/scripts/run_settle.sh`.
 - 분석: `ST_BUILD=... ST_ROOT=... ST_OUT=<결과 폴더> bash results/2026-12-04/mppi_settle/scripts/post_settle.sh`. 결과 폴더에 `summary.md`, 칸별 `settle_legs.csv` · `handoff/` · `valid_*.json`이 생긴다.
 - 원자료(구간 json, bag, launch 로그)는 WSL `~/gz_runs/mppi_settle_2026-12-04_v2/`(v1은 `..._2026-12-04/`)에 있고 git에 넣지 않았다.
+
+## 12. 기록 고침 (12-04 저녁, 학원 PC 세션 ros2camp-f7)
+
+계획 세션이 짚은 기록 어긋남 두 곳을 고쳤다. 새 판은 돌리지 않았고, 커밋된 `settle_legs.csv`와 판정 코드 정의만 근거로 썼다.
+
+| 곳 | 고치기 전 | 고친 뒤 | 근거 |
+|---|---|---|---|
+| 0.1절 `G_settle` 멈춤 거리 | 목표 0.19 m 앞 | 0.096 m 앞 | 6절 자리 (0.582, 0.317)와 목표 (0.64, 0.24)의 거리 [확정]. 0.19 m는 `G` 5번 판 (0.493, 0.363)의 거리(0.192 m)다 |
+| 6절 v1 `G_settle` 9번 판 멈춘 시간 | 11.1 s | 10 s 넘음(`blocked` 1, `stall_far_s` 0) | csv 값 [확정]. 11.1 s는 집 PC scratchpad 값이라 학원 PC에서 다시 셀 수 없음 |
+| 6절 네 멈춤의 거리 범위 | 0.08 ~ 0.19 m | 0.096 ~ 0.192 m | 같은 계산 [확정] (`fix_1204_evening/stall_check.out`) |
+
+- [확정] 판정은 그대로 **미달**이다. 커밋된 csv에 `settle_analyze.stalled`(`blocked` > 0 또는 `stall_far_s` > 10)를 그대로 적용하면 v2 `G_settle`의 10 s 멈춤은 `ST_oe3` to_e3 9번 판 하나(`blocked` 1, `stall_far_s` 10.87), `ST_e3box`는 0이다. v1 참고 칸의 `G_settle`도 to_e3 9번 판 하나로 `summary.md`와 같다(`fix_1204_evening/stall_check.py`, 출력 `fix_1204_evening/stall_check.out`).
+- 기준 문서는 건드리지 않았다.

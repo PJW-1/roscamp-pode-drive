@@ -1,0 +1,13 @@
+goal 거리 v2 G 5: 0.1917 m
+goal 거리 v2 G_settle 9: 0.0964 m
+goal 거리 v1 G 5: 0.1884 m
+goal 거리 v1 G_settle 9: 0.0978 m
+sim_v1 ST_oe3 FollowPathGoal: 구간 20, 10 s 멈춤 0 []
+sim_v1 ST_oe3 FollowPathMPPI_G: 구간 20, 10 s 멈춤 1 [('to_e3', '5', 1, 10.55)]
+sim_v1 ST_oe3 FollowPathMPPI_G_settle: 구간 20, 10 s 멈춤 1 [('to_e3', '9', 1, 0.0)]
+sim_v2 ST_e3box FollowPathGoal: 구간 20, 10 s 멈춤 0 []
+sim_v2 ST_e3box FollowPathMPPI_G: 구간 20, 10 s 멈춤 1 [('to_e3', '5', 1, 11.41)]
+sim_v2 ST_e3box FollowPathMPPI_G_settle: 구간 20, 10 s 멈춤 0 []
+sim_v2 ST_oe3 FollowPathGoal: 구간 20, 10 s 멈춤 0 []
+sim_v2 ST_oe3 FollowPathMPPI_G: 구간 20, 10 s 멈춤 1 [('to_e3', '5', 1, 10.94)]
+sim_v2 ST_oe3 FollowPathMPPI_G_settle: 구간 20, 10 s 멈춤 1 [('to_e3', '9', 1, 10.87)]
