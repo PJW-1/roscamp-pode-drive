@@ -41,10 +41,15 @@ def ready(when: str, x: float, y: float, box) -> bool:
     return inside and math.dist((x, y), (box.x, box.y)) > CLEARANCE_M
 
 
-def record(when, box, size, call_t, ok_t, robot_xy, tries) -> dict:
+def record(when, box, size, call_t, ok_t, robot_xy, tries, after_xy=None) -> dict:
+    """sim_t_call: 첫 생성 호출 직전 시각(접촉 창의 시작), sim_t: 놓였다는 답 뒤 시각.
+    robot_box_m_call/after: 호출 직전 · 놓인 직후 로봇 중심과 상자 중심 거리(entry의 0.35 m는 호출 직전에만 본다)."""
+    after_xy = robot_xy if after_xy is None else after_xy
     return {"mode": when, "name": NAME, "x": box.x, "y": box.y, "yaw": box.yaw,
             "size_m": list(size), "sim_t_call": call_t, "sim_t": ok_t,
-            "robot_xy": list(robot_xy), "tries": tries}
+            "robot_xy": list(robot_xy), "robot_xy_after": list(after_xy),
+            "robot_box_m_call": round(math.dist(robot_xy, (box.x, box.y)), 4),
+            "robot_box_m_after": round(math.dist(after_xy, (box.x, box.y)), 4), "tries": tries}
 
 
 def main(argv=None):
@@ -86,7 +91,7 @@ def main(argv=None):
             print("box not placed", flush=True)
             return 1
         rclpy.spin_once(node, timeout_sec=0.5)  # 놓인 뒤의 시각
-        out = record(args.when, box, size, call_t, last["t"], robot_xy, tries)
+        out = record(args.when, box, size, call_t, last["t"], robot_xy, tries, last["xy"])
         Path(args.out).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
         print(f"{NAME} placed at ({box.x:.3f}, {box.y:.3f}) sim {out['sim_t']:.2f} s, "
               f"robot at ({robot_xy[0]:.3f}, {robot_xy[1]:.3f})", flush=True)

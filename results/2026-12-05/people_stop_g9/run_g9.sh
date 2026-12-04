@@ -24,7 +24,6 @@ CAP=${G9_WALL_S:-1200}
 LOCKD=${G9_LOCK-/mnt/c/Users/pjw/ros2camp/.heavy_run.lock}
 OUT=$HOME/gz_runs/people_g9
 R=$OUT/run_$N
-[ -e "$R" ] && { echo "$R already exists"; exit 2; }
 HAVE_LOCK=0
 mine() { for p in /proc/[0-9]*; do { tr '\0' '\n' < "$p/environ"; } 2>/dev/null | grep -qx "G9_RUN=$$" && echo "${p#/proc/}"; done; }
 stop_all() {
@@ -43,6 +42,8 @@ if [ -n "$LOCKD" ]; then
   [ "$HAVE_LOCK" = 1 ] || { echo "no lock, stop"; exit 3; }
   echo "people_g9 $$ run_$N $(date -Is)" > "$LOCKD/owner"
 fi
+# 잠금을 쥔 뒤에 본다(기다리는 동안 다른 판이 같은 폴더를 만들 수 있다). 오래된 잠금은 run_bench.sh처럼 손대지 않는다
+[ -e "$R" ] && { echo "$R already exists"; exit 2; }
 mkdir -p "$R"
 cd "$R" || exit 2
 echo "run_$N start $(date -Is) domain $ROS_DOMAIN_ID when $WHEN commit ${G9_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}" | tee -a "$OUT/runs.txt"
@@ -53,7 +54,11 @@ G9_RUN=$$ timeout --signal=INT --kill-after=30 "$CAP" ros2 launch fleet_gz_sim g
   layout:=v7 scenario:="$SCENARIO" people_stop:=true gui:=false rviz:=none \
   fleet_record:=true result_dir:="$R" > launch.out 2>&1
 rc=$?
-kill -INT "$BAG" 2>/dev/null; wait "$BAG" 2>/dev/null
+# bag은 SIGINT 뒤 30 s까지 기다리고, 안 끝나면 kill -9
+kill -INT "$BAG" 2>/dev/null
+for i in $(seq 30); do kill -0 "$BAG" 2>/dev/null || break; sleep 1; done
+kill -0 "$BAG" 2>/dev/null && { echo "bag did not stop in 30 s, kill -9" | tee -a bag.out; kill -9 "$BAG" 2>/dev/null; }
+wait "$BAG" 2>/dev/null
 stop_all
 python3 "$HERE/judge_g9.py" --export "$R"
 echo "run_$N end $(date -Is) launch exit $rc ($([ $rc = 124 ] && echo wall cap)) $(grep -o 'scenario [A-Z]*:.*results' launch.out | tail -1)" | tee -a "$OUT/runs.txt"
