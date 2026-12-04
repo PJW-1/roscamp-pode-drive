@@ -506,3 +506,26 @@ def test_g_once_differs_from_g_only_in_the_once_flag():
     g, once = body["FollowPathMPPI_G"], body["FollowPathMPPI_G_S_once"]
     assert {k for k in g.keys() | once.keys() if g.get(k, object()) != once.get(k, object())} == {"rotate_to_heading_once"}
     assert once["rotate_to_heading_once"] is True
+
+
+def test_g_settle_differs_from_g_only_in_the_settle_flag():
+    """G_settle은 G에 정착만 켠 것이다(docs/mppi_settle_criteria_2026-12-04.md 2절)."""
+    body = yaml.safe_load(tune.render(["G", "G+settle"]))["controller_server"]["ros__parameters"]
+    g, st = body["FollowPathMPPI_G"], body["FollowPathMPPI_G_settle"]
+    assert {k for k in g.keys() | st.keys() if g.get(k, object()) != st.get(k, object())} == {"delay_comp_settle_enabled"}
+    assert st["delay_comp_settle_enabled"] is True
+    assert body["controller_plugins"][-2:] == ["FollowPathMPPI_G", "FollowPathMPPI_G_settle"]
+
+
+def test_the_committed_settle_file_is_what_the_tool_renders():
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_settle.yaml"
+    assert path.read_text(encoding="utf-8") == tune.render(["G", "G+settle"])
+
+
+def test_the_settle_file_g_block_is_the_0b6_g_block():
+    """이 칸의 G는 0b-7 G와 같은 블록이다."""
+    nav = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides"
+    old = yaml.safe_load((nav / "mppi_0b6.yaml").read_text(encoding="utf-8"))
+    new = yaml.safe_load((nav / "mppi_settle.yaml").read_text(encoding="utf-8"))
+    key = "FollowPathMPPI_G"
+    assert new["controller_server"]["ros__parameters"][key] == old["controller_server"]["ros__parameters"][key]

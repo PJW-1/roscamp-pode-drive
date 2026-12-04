@@ -19,7 +19,7 @@
 | `FollowPathMPPI_G` | RotationShim → TimingShim → DelayCompShim(지연 보상 켬, 정착 끔) → MPPI L1 | 0b-7 `G`와 같은 블록. 같은 칸에서 다시 돈다 |
 | `FollowPathGoal` | RPP | 같은 칸에서 다시 돈다 |
 
-- 설정 파일은 `sim/fleet_gz_sim/nav_overrides/mppi_settle.yaml`이다. `tools/nav_bench/mppi_tune.py`가 `G G_settle`로 만든다. 기존 `mppi_0b6.yaml`은 바꾸지 않는다.
+- 설정 파일은 `sim/fleet_gz_sim/nav_overrides/mppi_settle.yaml`이다. `tools/nav_bench/mppi_tune.py`가 `G G+settle`로 만든다(후보 `settle`은 G 위에 겹치는 변형이고, controller 이름은 `FollowPathMPPI_G_settle`이 된다). 기존 `mppi_0b6.yaml`은 바꾸지 않는다.
 - `G_settle`은 `G`에 `delay_comp_settle_enabled: true`만 더한 것이다. 정착 값은 설계 6절 기본값(문턱 0.3 rad/s, 최대 0.4 s, 감속 2.0 rad/s², 빈틈 0.075 s)을 쓴다. `G`와 다른 키가 그것 하나뿐인 것을 `tools/test/test_mppi_tune.py`로 확인한다.
 - **G · RPP를 다시 도는 까닭(주 세션 결정):** 사용자 조건은 "밤 noshim 칸과 한 글자도 다르지 않으면 재사용"이다. 이 칸의 덮어쓰기 파일(`mppi_settle.yaml`)은 controller 목록과 블록이 밤 칸(`mppi_noshim.yaml`)과 다르고, 빌드도 이 브랜치의 새 DelayCompShim이다. 그래서 조건을 채우지 못한다. `G` · RPP를 `G_settle`과 같은 칸에서 번갈아 돌고, 판정은 칸 안에서만 한다.
 
