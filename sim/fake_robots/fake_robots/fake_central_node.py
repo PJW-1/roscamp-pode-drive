@@ -18,6 +18,7 @@ from fake_robots.common import (
 )
 
 SOURCE = "central"
+NOT_FOUND = "NOT_FOUND"  # contract.yaml request_rejected 코드. 가짜 central은 모르는 건을 거절한다
 FINAL_EVENTS = {
     ReportOrder.Request.STATUS_SHIPPED: ("INFO", "ORDER_SHIPPED"),
     ReportOrder.Request.STATUS_PARTIAL: ("WARN", "ORDER_PARTIAL"),
@@ -147,7 +148,7 @@ class FakeCentralNode(Node):
         """보류는 주문을 판에 두고 사유만 적는다. 같은 보류가 또 와도 바뀌는 것이 없다."""
         with self._lock:
             if not any(e.order_id == request.order_id for e in self._board):
-                response.accepted = False
+                response.accepted, response.reason = False, NOT_FOUND
                 return response
             response.accepted = True
             if self._held.get(request.order_id) == request.hold_reason:
@@ -169,8 +170,12 @@ class FakeCentralNode(Node):
         final = FINAL_EVENTS.get(request.status)
         with self._lock:
             entry = next((e for e in self._board if e.order_id == request.order_id), None)
-            if final is None or (entry is None and request.order_id not in self._final):
+            if final is None:
                 response.accepted = False
+                response.reason = ReportOrder.Response.REASON_ORDER_STATE
+                return response
+            if entry is None and request.order_id not in self._final:
+                response.accepted, response.reason = False, NOT_FOUND
                 return response
             response.accepted = True
             if entry is None:  # 같은 보고가 또 와도 바뀌는 것이 없다

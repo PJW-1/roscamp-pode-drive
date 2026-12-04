@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFP 관제</title>
+<link rel="stylesheet" href="../common/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"></span><span class="brand-name">IFP 관제</span></div>
+  <nav class="menu">
+    <span class="m-on">현황</span><span class="m-off">주문 관리</span><span class="m-off">로봇</span><span class="m-off">재고</span><span class="m-off">이력</span>
+  </nav>
+  <div class="top-right">
+    <span id="conn" class="conn wait"><i class="dot"></i><span id="conn-text">연결 중</span></span>
+    <span id="mode" class="mode"><i class="dot"></i><span id="mode-text"></span></span>
+    <span id="central" class="mode central" hidden><i class="dot"></i><span id="central-text"></span></span>
+    <span id="run-mode-badge" class="mode" hidden><i class="dot"></i><span id="run-mode-badge-text"></span></span>
+    <span id="run-mode-error" class="mode bad" hidden></span>
+    <button id="run-mode" class="btn-pause" type="button" disabled>서비스 정지</button>
+    <button class="btn-stop" type="button" disabled>비상정지</button>
+  </div>
+</header>
+<main class="layout">
+  <aside class="alerts">
+    <h2 class="sec">알림</h2>
+    <div id="alerts"></div>
+    <div id="stock" class="stock"></div>
+  </aside>
+  <section class="main">
+    <h2 class="sec">로봇 상태</h2>
+    <div id="robots" class="robots"></div>
+    <h2 class="sec">주문 진행</h2>
+    <div id="cols" class="cols"></div>
+  </section>
+</main>
+<dialog id="dlg" class="dlg">
+  <h2 id="dlg-title" class="dlg-title"></h2>
+  <p id="dlg-head" class="dlg-head"></p>
+  <ul id="dlg-lines" class="dlg-lines"></ul>
+  <label class="dlg-check"><input id="dlg-check" type="checkbox"> <span id="dlg-check-text"></span></label>
+  <p id="dlg-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="dlg-cancel" type="button">취소</button>
+    <button id="dlg-send" type="button" disabled>보내기</button>
+  </div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from fleet_core.common.commands import (
     HELD,
     HOLD_ROBOT_FAULT,
+    TRIP_RECEIVED,
     TRIP_STATUSES,
     FillCmd,
     OrderRecord,
@@ -55,7 +56,8 @@ class Central:
 
         단계 순서는 보지 않는다(IR-25). 대기열로 되돌린 주문은 다시 ASSIGNED가 된다.
         """
-        if cmd.status not in TRIP_STATUSES:
+        # RECEIVED: 주문 코어가 대기로 되돌린 건 (팀 주문 코어 Q-03, 계약 ReportTrip STATUS_RECEIVED)
+        if cmd.status not in (*TRIP_STATUSES, TRIP_RECEIVED):
             self._violation(f"{cmd.trip_id} trip report with status {cmd.status}")
             return
         if cmd.trip_id in {r.order_id for r in self.reports}:

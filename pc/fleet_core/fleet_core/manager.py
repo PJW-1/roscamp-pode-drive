@@ -22,6 +22,7 @@ from fleet_core.common.commands import (
 )
 from fleet_core.common.validate import (
     checked,
+    force_ship_problem,
     clear_problem,
     obstacle_of,
     plan_problem,
@@ -35,7 +36,7 @@ from fleet_core.manager_record import ManagerRecord
 from fleet_core.manager_route import ManagerRoute
 from fleet_core.manager_views import ManagerViews
 from fleet_core.orders.orchestrator import OrderOrchestrator
-from fleet_core.orders.validate import force_ship_problem, orders_problem, reinstate_problem
+from fleet_core.orders.validate import orders_problem, reinstate_problem
 from fleet_core.traffic.mission import LOCALIZING
 from fleet_core.traffic.modes import build_traffic
 
@@ -225,10 +226,21 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self.arm.on_arm_state_lost(text(arm))
         self._pump()
 
+    # ---- 팔 모드가 시스템 모드와 다름: 그 작업대 배차를 막음 (D-14 ③) ----
+    def set_arm_mode_blocked(self, arm, blocked, detail="") -> None:
+        self._input("set_arm_mode_blocked", arm, blocked, detail)
+        self.arm.on_arm_mode_blocked(text(arm), bool(blocked), text(detail))
+        self._pump()
+
     # ---- 담기 진행: 담은 수가 바뀌면 운반 건 진행 보고 ----
-    def on_fill_feedback(self, goal_id, arm, phase, placed_total) -> None:
-        self._input("on_fill_feedback", goal_id, arm, phase, placed_total)
-        self.arm.on_fill_feedback(goal_id, text(arm), text(phase), int(placed_total))
+    #   placed: 종류별 담은 수 (contract 1.5). None이면 옛 기록 · 옛 호출: 앞에서부터 채움
+    #   None과 {}는 다르다: {}는 1.5 노드가 받은 빈 목록이라 코어가 경고를 낸다 (ArmJobs.on_fill_feedback)
+    def on_fill_feedback(self, goal_id, arm, phase, placed_total, placed=None) -> None:
+        # 입력 기록에 placed도 싣는다(JSON dict 또는 null). 1.4 때의 기록은 4인자라 None으로 재생된다
+        self._input("on_fill_feedback", goal_id, arm, phase, placed_total, placed)
+        if placed is not None:
+            placed = {text(k): int(v) for k, v in placed.items()}
+        self.arm.on_fill_feedback(goal_id, text(arm), text(phase), int(placed_total), placed)
         self._pump()
 
     # ---- 관리자 [복구]: (RESUME_SET_PAUSE_OFF | RESUME_REFILL, "") 또는 ("", 거절 사유) ----
@@ -337,15 +349,15 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self._pump()
 
     # ---- 운영자 조작: 팔 고장으로 보류된 주문의 강제 출고 ----
-    def force_ship(self, trip_id) -> tuple[bool, str]:
-        self._input("force_ship", trip_id)
-        problem = checked(force_ship_problem, trip_id)
+    def force_ship(self, order_id) -> tuple[bool, str]:
+        self._input("force_ship", order_id)
+        problem = checked(force_ship_problem, order_id)
         if problem:
             self._reject(f"force_ship refused: {problem}")
             return False, FORCE_UNKNOWN_ORDER
-        accepted, reason = self.orchestrator.on_force_ship(text(trip_id))
+        accepted, reason = self.orchestrator.on_force_ship(text(order_id))
         if not accepted:
-            self._reject(f"force_ship refused: {text(trip_id)} {reason}")
+            self._reject(f"force_ship refused: {text(order_id)} {reason}")
         self._pump()
         return accepted, reason
 
@@ -375,7 +387,8 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         stopped = traffic.tick_progress(now)
         self._pump()
         # 서비스 정지(PAUSE): 대기 주문 배차는 막고 하던 이동은 마침. 새 일은 주문 코어가 막는다 (팔 관제 합의 ⑦)
-        pausing = self.orchestrator.service_paused
+        # 주문 코어가 service_paused를 아직 안 두면 정지 중 이동도 하지 않는다(지금까지와 같음)
+        pausing = bool(getattr(self.orchestrator, "service_paused", False))
         if everyone_here and (traffic.running or pausing):
             # 정지 중에는 모두 멈춘 로봇으로 넘겨 새 호출을 받지 않고, 빈 로봇은 대기 자리로 보낸다
             traffic.tick_pick(stopped if traffic.running else frozenset(traffic.robots))

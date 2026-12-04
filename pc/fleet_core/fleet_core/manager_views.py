@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 from fleet_core.common.commands import AssignmentView, RobotStatusView, ZoneView
-from fleet_core.orders.orchestrator import FILLING, SWAPPING
-from fleet_core.orders.records import NONE
+from fleet_core.orders.orchestrator import FILLING, NONE, SWAPPING
 from fleet_core.traffic.mission import AT_STATION, DOCKING, OUT_OF_SERVICE, TO_OUTBOUND, TO_WORK
 
 

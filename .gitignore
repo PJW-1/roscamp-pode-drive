@@ -15,3 +15,8 @@ __pycache__/
 *.onnx
 !pode/pode_rl_controller/policies/*/policy.onnx
 !learning/store_arena/checkpoints/*/model_*.pt
+
+bags/
+참고사항/
+
+design/db/secrets/

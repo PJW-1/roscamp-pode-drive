@@ -5,6 +5,7 @@ from fleet_core.traffic.site import load_site, site_from_text
 
 def test_load_site_reads_the_default_layout_or_a_named_one():
     assert isinstance(load_site(), FleetMap)
+    assert load_site().name == "arena_v7"
     assert load_site("d2").name == "arena_d2"
     assert load_site("c").name == "arena_c"
 

@@ -299,6 +299,8 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
         actions.append(fake("fake_workcell_node", "fake_workcell"))
     actions += [fake("fake_arm_node", f"fake_{arm}", arm_id=arm) for arm in swap_arms]
     actions.append(fake("fake_central_node", "fake_central", params_file=params_file))
+    # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(fleet_manager report_queue.py)
+    actions.append(fake("fake_bridge_node", "fake_bridge"))
     if obstacles_file:
         # 로봇 실제 위치를 보고 비어 있을 때만 놓는다. 일정 시각은 Gazebo 시계
         actions.append(Node(package="fleet_gz_sim", executable="sim_obstacles",

@@ -1,0 +1,209 @@
+# ---- 브리지 대역(DB 없음): 브리지 없이 central · fleet · 가짜 시나리오를 돌릴 때 쓴다 ----
+#     python -m service_bridge.tools.board_trips_stub [--trips FILE.json] [--run-mode RUN|PAUSE] [--mode TEST|NORMAL]
+# 하는 일: /system/mode 한 번 발행(기본 TEST, --mode NORMAL),
+#          /bridge/list_board_trips(FILE.json 또는 빈 목록),
+#          /bridge/hello(epoch는 메모리: 같은 boot_id는 같은 값, 새 boot_id는 하나 큼),
+#          /bridge/report_trip(늘 APPLIED, 한 줄 로그. 진짜 브리지가 거절할 전이면 WARN), /bridge/report_command(늘 accepted),
+#          /central/state를 보고 새 boot_id마다 /central/set_run_mode를 한 번 보냄(기본 RUN, --run-mode PAUSE.
+#          가짜 central은 /central/state를 내지 않으므로 가짜 시나리오에서는 아무것도 보내지 않는다).
+# 주의: 진짜 브리지와 같은 도메인에서 띄우지 말 것. epoch와 보고를 가로채고
+#       /system/mode를 --mode 값으로 덮어쓴다. psycopg를 부르지 않아 venv 없이(시스템 python3)도 돈다.
+# FILE.json: [{"trip_id": "...", "items": {"mentos": 1}, "status": "RECEIVED",
+#              "submitted_at": "2026-11-28T09:00:00+00:00"}]. 없으면 빈 목록으로 답한다.
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime, timezone
+
+import rclpy
+from builtin_interfaces.msg import Time
+from fleet_core.common.contract import to_ros_qos
+from fleet_interfaces.msg import CentralState, OpenTrip, OrderItem, SystemMode
+from fleet_interfaces.srv import (Hello, ListOpenTrips, ReportCommand, ReportTrip,
+                                  SetRunMode)
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
+from rclpy.node import Node
+
+from service_bridge.core.transitions import is_allowed
+from service_bridge.tools.common import load_default_contract
+
+
+# ---- 파일 → 목록 (core.board_trips는 psycopg를 부르므로 OpenTrip을 직접 만든다) ----
+def load_trips(path: str) -> list[OpenTrip]:
+    """파일 항목마다 trip_id · items · status · submitted_at(ISO)을 읽는다. 나머지 칸은 빈 값."""
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    trips = []
+    for i, r in enumerate(raw, start=1):
+        at = datetime.fromisoformat(r["submitted_at"])
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        at = at.astimezone(timezone.utc)
+        trips.append(OpenTrip(
+            trip_id=r["trip_id"], order_id=r.get("order_id", f"STUB-{i}"), trip_index=1,
+            trip_count=1, items=[OrderItem(kind=k, count=int(n)) for k, n in r["items"].items()],
+            status=r.get("status", "RECEIVED"), reason="", robot_id="", placed=[], missing=[],
+            submitted_at=Time(sec=int(at.replace(microsecond=0).timestamp()),
+                              nanosec=at.microsecond * 1000),
+            report_epoch=0, report_n=0))
+    return trips
+
+
+MODE_REPLY_WAIT_SEC = 5.0   # 이 시간 동안 답이 없으면 다시 보낸다
+
+_KNOWN = frozenset({"RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE", "TRANSPORTING",
+                    "SHIPPED", "PARTIAL", "HELD", "CANCELLED"})
+
+
+def _counts(items) -> dict[str, int]:
+    return {i.kind: i.count for i in items}
+
+
+def rejection_note(prev: str, new: str, trip_id: str) -> str:
+    """진짜 브리지가 이 전이를 거절할 때의 경고문. 허용이면 빈 문자열."""
+    if prev not in _KNOWN or new not in _KNOWN or is_allowed(prev, new):
+        return ""
+    return f"진짜 브리지는 거절: {prev}→{new} ({trip_id})"
+
+
+# ---- 노드 ----
+class BoardTripsStub(Node):
+    def __init__(self, trips: list[OpenTrip], run_mode: str = "RUN", mode: str = "TEST",
+                 **kwargs):
+        super().__init__("board_trips_stub", **kwargs)
+        self._trips = trips
+        self._run_mode = run_mode
+        self._mode = mode
+        self._mode_done: str | None = None   # accepted=True를 받은 마지막 boot_id
+        self._mode_busy = False              # 보내는 중이면 다음 상태 메시지는 기다림
+        self._mode_future = None
+        self._mode_sent_at = 0.0
+        self._epoch = 0
+        self._boots: dict[str, int] = {}   # boot_id -> epoch (메모리만)
+        # 건별 마지막 상태(메모리만). 진짜 브리지가 거절할 전이를 WARN으로만 알린다.
+        self._last = {t.trip_id: t.status for t in trips}
+        contract = load_default_contract()
+        self._mode_pub = self.create_publisher(
+            SystemMode, contract.name("system_mode"), to_ros_qos(contract.qos("system_mode")))
+        self._mode_pub.publish(
+            SystemMode(mode=self._mode, stamp=self.get_clock().now().to_msg()))
+        self.create_service(ListOpenTrips, contract.name("list_board_trips"), self._on_list)
+        self.create_service(Hello, contract.name("hello"), self._on_hello)
+        self.create_service(ReportTrip, contract.name("report_trip"), self._on_report_trip)
+        self.create_service(ReportCommand, contract.name("report_command"),
+                            self._on_report_command)
+        # central 상태를 보고 새 boot_id마다 작업 모드를 한 번 보낸다(보기 전에는 보내지 않음)
+        self._mode_client = self.create_client(SetRunMode, contract.name("set_run_mode"))
+        self.create_subscription(
+            CentralState, contract.name("central_state"), self._on_central_state,
+            to_ros_qos(contract.qos("central_state")))
+        self.get_logger().info(
+            f"브리지 대역(DB 없음): list_board_trips {len(trips)}건 · hello · report_trip · "
+            f"report_command 서버 열림, mode {self._mode} 발행. 진짜 브리지와 같은 도메인 금지")
+
+    def _on_central_state(self, msg):
+        boot_id = msg.boot_id
+        if not boot_id or boot_id == self._mode_done:
+            return
+        if self._mode_busy:
+            if time.monotonic() - self._mode_sent_at <= MODE_REPLY_WAIT_SEC:
+                return
+            # 답이 없다(central이 보낸 뒤 죽은 경우): 그 요청을 버리고 다시 보낸다
+            self._mode_client.remove_pending_request(self._mode_future)
+            self._mode_busy = False
+            self.get_logger().warning(f"set_run_mode 답 없음 {MODE_REPLY_WAIT_SEC:g} s, 다시 보냄")
+        if not self._mode_client.service_is_ready():
+            return   # 서버가 아직 안 보임. 다음 상태 메시지에 다시
+        self._mode_busy = True
+        self._mode_sent_at = time.monotonic()
+        future = self._mode_future = self._mode_client.call_async(
+            SetRunMode.Request(mode=self._run_mode))
+        future.add_done_callback(lambda f, b=boot_id: self._on_mode_reply(f, b))
+
+    def _on_mode_reply(self, future, boot_id):
+        if future is not self._mode_future:
+            return   # 이미 버린 요청의 늦은 답
+        self._mode_busy = False
+        try:
+            result = future.result()
+        except Exception as e:  # noqa: BLE001 - 예외면 다음 상태 메시지에 다시
+            self.get_logger().warning(f"set_run_mode 호출 실패 boot_id={boot_id}: {e}")
+            return
+        if result is None or not result.accepted:
+            reason = getattr(result, "reason", "")
+            self.get_logger().warning(f"set_run_mode 거절 boot_id={boot_id}: {reason}")
+            return
+        self._mode_done = boot_id
+        self.get_logger().info(f"set_run_mode {self._run_mode} boot_id={boot_id} 받음")
+
+    def _on_list(self, request, response):
+        response.accepted = True
+        response.trips = list(self._trips)
+        response.reason = ""
+        return response
+
+    def _on_hello(self, request, response):
+        epoch = self._boots.get(request.boot_id)
+        if epoch is None:
+            self._epoch += 1
+            epoch = self._boots[request.boot_id] = self._epoch
+        self.get_logger().info(f"hello {request.node} boot_id={request.boot_id} epoch={epoch}")
+        response.accepted = True
+        response.epoch = epoch
+        response.reason = ""
+        return response
+
+    def _on_report_trip(self, request, response):
+        self.get_logger().info(
+            f"report_trip {request.trip_id} {request.status} {request.reason!r} "
+            f"placed={_counts(request.placed)} missing={_counts(request.missing)}")
+        note = rejection_note(self._last.get(request.trip_id, "RECEIVED"), request.status,
+                              request.trip_id)
+        if note:
+            self.get_logger().warning(note)
+        self._last[request.trip_id] = request.status
+        response.accepted = True
+        response.result = "APPLIED"
+        response.reason = ""
+        return response
+
+    def _on_report_command(self, request, response):
+        self.get_logger().info(
+            f"report_command {request.request_id} {request.command} {request.target} "
+            f"{request.result}")
+        response.accepted = True
+        return response
+
+
+# ---- 실행 ----
+def main(args=None) -> int:
+    parser = argparse.ArgumentParser(description="브리지 대역(DB 없음)")
+    parser.add_argument("--trips", help="목록으로 돌려줄 운반 건 JSON 파일")
+    parser.add_argument("--run-mode", choices=("RUN", "PAUSE"), default="RUN",
+                        help="새 central boot_id마다 보낼 작업 모드 (기본 RUN)")
+    parser.add_argument("--mode", choices=(SystemMode.MODE_TEST, SystemMode.MODE_NORMAL),
+                        default=SystemMode.MODE_TEST,
+                        help="/system/mode로 한 번 발행할 값 (기본 TEST)")
+    ros_args = rclpy.utilities.remove_ros_args(args if args is not None else sys.argv)
+    opts = parser.parse_args(ros_args[1:])
+    trips = load_trips(opts.trips) if opts.trips else []
+    rclpy.init(args=args)
+    node = BoardTripsStub(trips, run_mode=opts.run_mode, mode=opts.mode)
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    try:
+        executor.spin()
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        executor.shutdown(timeout_sec=2.0)
+        node.destroy_node()
+        rclpy.try_shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

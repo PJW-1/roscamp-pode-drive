@@ -96,6 +96,8 @@ def _setup(context):
         actions.append(node("fake_arm_node", f"fake_{arm}", arm_id=arm))
     if _truthy(arg["fake_central"]):
         actions.append(node("fake_central_node", "fake_central", params_file=arg["params_file"]))
+        # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(fleet_manager report_queue.py)
+        actions.append(node("fake_bridge_node", "fake_bridge"))
     if dock_robots:
         actions.append(node("real_dock_wait_node", "real_dock_wait", robots=" ".join(dock_robots)))
     if _truthy(arg["monitor"]):

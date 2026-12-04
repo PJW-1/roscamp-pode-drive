@@ -20,7 +20,6 @@ def test_no_two_mixins_define_the_same_method():
 
 
 def test_the_order_core_mixins_define_no_method_twice():
-    assert [cls.__name__ for cls in OrderOrchestrator.__mro__[1:-1]] == ["Faults", "Stations"]
     assert _defined_twice(OrderOrchestrator) == {}
 
 

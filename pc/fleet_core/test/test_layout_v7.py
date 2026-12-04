@@ -664,3 +664,8 @@ def test_v7_pass_node_shortcut_cannot_release_a_dock_early(site):
             edge.a, edge.b, round(site.distance_to_zone(*here, dock), 4))
         checked.append(edge.b)
     assert "W_X" in checked
+
+
+def test_v7_is_the_default():
+    assert LAYOUTS == ("d2", "d", "c", "v7") and KNOWN_LAYOUTS == (*LAYOUTS, "d2_shelf")
+    assert load_fleet_map().name == "arena_v7"

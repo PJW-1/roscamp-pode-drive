@@ -325,7 +325,7 @@ class ArmFaults:
     """팔의 고장 여부를 시나리오 시각 기준으로 답한다."""
 
     def __init__(self, faults):
-        self._own = [f for f in faults if f.type in ("arm_fail", "swap_partial")]
+        self._own = [f for f in faults if f.type in ("arm_fail", "swap_partial", "operator_abort")]
         self._left = {id(f): f.count for f in self._own}
 
     def take_arm_fail(self, arm: str, t: float, units: int) -> int | None:
@@ -338,6 +338,18 @@ class ArmFaults:
                     and self._left[id(f)] > 0 and f.after_items < units):
                 self._left[id(f)] -= 1
                 return f.after_items
+        return None
+
+    def take_operator_abort(self, arm: str, t: float, units: int) -> tuple[int, bool] | None:
+        """운영자 강제 종료로 멈추는 (물건 순번, 집은 채인지), 없으면 None.
+
+        `take_arm_fail`과 같게, 그 순번까지 갈 때만 고장 횟수를 하나 쓴다.
+        """
+        for f in self._own:
+            if (f.type == "operator_abort" and f.arm == arm and t >= f.at_s
+                    and self._left[id(f)] > 0 and f.after_items < units):
+                self._left[id(f)] -= 1
+                return f.after_items, f.holding
         return None
 
     def take_swap_partial(self, t: float) -> bool:

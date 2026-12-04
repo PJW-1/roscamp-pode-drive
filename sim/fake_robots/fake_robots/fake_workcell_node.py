@@ -47,6 +47,7 @@ REASON_CANCELED = _R.REASON_CANCELED
 # fill_fail 훅으로 낼 수 있는 결과 사유
 FAIL_REASONS = (_R.REASON_PICK_FAILED, _R.REASON_RECOGNITION_ERROR, _R.REASON_OUT_OF_STOCK,
                 _R.REASON_ARM_FAULT)
+REASON_OPERATOR_ABORT = _R.REASON_OPERATOR_ABORT  # 개발자 강제 종료 (contract 1.3)
 LOCK_POLL_S = 0.01
 STATE_IDLE = ArmState.STATE_IDLE
 STATE_PICKING = ArmState.STATE_PICKING
@@ -119,6 +120,7 @@ class _Run:
         self.workers_done = threading.Event()
         self.restart_at = 0.0
         self.late_result: float | None = None
+        self.abort = threading.Event()  # 운영자 강제 종료: 두 팔 모두 멈추고 팔은 ERROR가 아니다
         self.lock = threading.Lock()
 
     def fail(self, reason: str, arm: str, hold: float | None, show: bool = True) -> None:
@@ -518,6 +520,16 @@ class FakeWorkcellNode(Node):
                 units[arm].append(item.kind)
         return units, missing
 
+    def _plan_aborts(self, units: dict[str, list[str]]) -> dict[str, tuple[int, bool]]:
+        """이 목표에서 강제 종료로 멈출 팔과 (몇 번째 물건 전인지, 집은 채인지)."""
+        t = self._sc.now()
+        aborts = {}
+        for arm in self._arms:
+            at = self._faults.take_operator_abort(arm, t, len(units[arm]))
+            if at is not None:
+                aborts[arm] = at
+        return aborts
+
     def _plan_failures(self, units: dict[str, list[str]]) -> dict[str, int]:
         """이 목표에서 실패할 팔과, 그 팔의 몇 번째 물건 전인지."""
         t = self._sc.now()
@@ -590,10 +602,12 @@ class FakeWorkcellNode(Node):
         self._placed_total = 0
         units, missing = self._plan(handle.request.items)
         fail_at = self._plan_failures(units)
+        abort_at = self._plan_aborts(units)
         run = _Run(handle)
         self._run = run
         workers = [threading.Thread(target=self._work,
-                                    args=(run, arm, units[arm], fail_at.get(arm)), daemon=True)
+                                    args=(run, arm, units[arm], fail_at.get(arm),
+                                          abort_at.get(arm)), daemon=True)
                    for arm in self._arms if units[arm]]
         for worker in workers:
             worker.start()
@@ -613,7 +627,10 @@ class FakeWorkcellNode(Node):
         complete = sum(run.placed.values()) + run.let_go == planned
         success = complete and not run.fault.is_set()
         reason = ""
-        if run.fault.is_set():
+        if run.abort.is_set():
+            reason = REASON_OPERATOR_ABORT  # 강제 종료 > 팔 고장 > 취소
+            success = False
+        elif run.fault.is_set():
             reason = run.reason
         elif not complete:
             reason = REASON_CANCELED
@@ -646,7 +663,7 @@ class FakeWorkcellNode(Node):
         return self._running() and not run.dropped.is_set()
 
     def _go_on(self, run: _Run) -> bool:
-        return (self._alive_run(run) and not run.fault.is_set()
+        return (self._alive_run(run) and not run.fault.is_set() and not run.abort.is_set()
                 and not run.handle.is_cancel_requested)
 
     def _feedback(self, run: _Run, arm: str, phase: str, total: int | None = None) -> None:
@@ -659,7 +676,9 @@ class FakeWorkcellNode(Node):
 
     def _publish_feedback(self, run: _Run, arm: str, phase: str, total: int) -> None:
         if not run.dropped.is_set():
-            run.handle.publish_feedback(_F(arm_id=arm, phase=phase, placed_total=total))
+            # contract 1.5: placed = 이 목표의 종류별 누적(두 팔 합). 부르는 쪽이 run.lock을 쥐고 있다
+            run.handle.publish_feedback(_F(arm_id=arm, phase=phase, placed_total=total,
+                                           placed=order_items(Counter(run.placed))))
 
     def _unpaused(self, run: _Run, arm: str) -> bool:
         """멈춘 동안 기다린다. 목표가 끝나면 False."""
@@ -700,11 +719,12 @@ class FakeWorkcellNode(Node):
                 run.uncertain[kind] += 1
         return False
 
-    def _work(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None) -> None:
+    def _work(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None,
+              abort: tuple[int, bool] | None = None) -> None:
         with run.lock:
             run.working.add(arm)
         try:
-            self._work_items(run, arm, kinds, fail_at)
+            self._work_items(run, arm, kinds, fail_at, abort)
         finally:
             with run.lock:
                 run.working.discard(arm)
@@ -713,7 +733,8 @@ class FakeWorkcellNode(Node):
                 if self._state[arm] != STATE_ERROR:
                     self._set_state(arm, STATE_IDLE)
 
-    def _work_items(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None) -> None:
+    def _work_items(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None,
+                    abort: tuple[int, bool] | None = None) -> None:
         # 상품마다 CAPTURING → PICKING → TO_BASKET → PLACING → RETURNING
         q = self._cfg.seconds_per_item / 4
         if kinds and self._error_until[arm] == math.inf:
@@ -722,6 +743,9 @@ class FakeWorkcellNode(Node):
         done = 0
         for i, kind in enumerate(kinds):
             if not self._go_on(run):
+                return
+            if abort is not None and abort[0] == i and not abort[1]:
+                run.abort.set()  # 놓은 것만 남기고 두 팔이 함께 멈춘다. 팔은 idle로 돌아간다
                 return
             fail = self._take_item_hooks(arm, done)
             if fail is not None:
@@ -748,6 +772,11 @@ class FakeWorkcellNode(Node):
                     self._holding[arm] = True
                 else:
                     self._dropped[arm] = True
+            if abort is not None and abort[0] == i:
+                with run.lock:
+                    run.uncertain[kind] += 1  # 집은 채 멈췄다
+                run.abort.set()
+                return
             self._feedback(run, arm, _F.PHASE_TO_BASKET)
             if not self._enter_basket_space(run, arm):
                 if self._let_go(run, arm, kind, put_back=True):
