@@ -747,7 +747,7 @@ def _off_home_world(**changed):
 
 def test_off_home_the_cleaner_says_not_home_with_or_without_the_first_order_wait():
     off = _off_home_world()
-    assert off.events("CLEAN_NOT_HOME") and not off.events("CLEAN_LAP_START")
+    assert len(off.events("CLEAN_NOT_HOME")) == 1 and not off.events("CLEAN_LAP_START")
     wait = _off_home_world(clean_wait_first_order=True)
     assert len(wait.events("CLEAN_NOT_HOME")) == 1
     assert not wait.events("CLEAN_WAIT_ORDER") and not wait.events("CLEAN_LAP_START")
