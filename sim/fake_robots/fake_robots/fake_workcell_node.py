@@ -374,9 +374,11 @@ class FakeWorkcellNode(Node):
             with run.lock:
                 run.placed[kind] += 1
                 total = sum(run.placed.values())
+                snapshot = Counter(run.placed)  # 두 팔 합친 종류별 누적. 잠금 밖에서 읽지 않는다
             self._placed[arm] += 1
             run.handle.publish_feedback(FillBasket.Feedback(
-                arm_id=arm, phase="PLACED", placed_total=total))
+                arm_id=arm, phase="PLACED", placed_total=total,
+                placed=order_items(snapshot)))
         self._set_state(arm, STATE_IDLE)
 
     def _enter_basket_space(self, run: _Run) -> bool:
