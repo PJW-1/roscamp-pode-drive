@@ -19,14 +19,20 @@ N_STOP = [5.0, 5.5, 6.0, 4.5, 5.2, 5.8, 4.9, 5.1, 5.6, 5.3]
 S_STOP = [1.0, 1.2, 0.8, 1.1, 0.9, 1.3, 1.0, 0.7, 1.2, 1.1]
 
 
-def rows(stops, rtf=1.0, ok=True):
+def rows(stops, rtf=1.0, ok=True, cell="c"):
     return [{"stop_s": s, "time_s": 40.0 + 0.1 * i, "ok": ok, "collisions": 0, "blocked": 0,
-             "rtf": rtf, "end_err_m": 0.02 + 0.001 * i, "end_yaw_err_deg": 2.0 + 0.1 * i}
-            for i, s in enumerate(stops)]
+             "rtf": rtf, "end_err_m": 0.02 + 0.001 * i, "end_yaw_err_deg": 2.0 + 0.1 * i,
+             "cell": cell, "repeat": i} for i, s in enumerate(stops)]
 
 
-def backs(n, fail=0):
-    return [{"status": "ABORTED" if i < fail else "SUCCEEDED"} for i in range(n)]
+def backs(n, fail=0, cell="c"):
+    """판 n개의 되돌아가기. 실패한 판은 한 번 더 시도해 성공한다."""
+    out = []
+    for i in range(n):
+        if i < fail:
+            out.append({"status": "ABORTED", "cell": cell, "repeat": i})
+        out.append({"status": "SUCCEEDED", "cell": cell, "repeat": i})
+    return out
 
 
 def passing():
@@ -46,14 +52,14 @@ def test_clean_cells_pass():
 
 def test_one_failed_back_attempt_stops_s_even_in_a_dock_scene():
     for scene in ("hall_cart", "e2_dock"):
-        r = pad.judge_scene(scene, rows(N_STOP), rows(S_STOP), backs(10), backs(12, fail=1))
+        r = pad.judge_scene(scene, rows(N_STOP), rows(S_STOP), backs(10), backs(10, fail=1))
         assert r["B1_back"] is False and r["s_back_fails"] == 1
         results = [r if x["scene"] == scene else x for x in passing()]
         assert pad.verdict(results) == "S 멈춤"
 
 
 def test_n_back_failures_are_only_recorded():
-    r = pad.judge_scene("hall_cart", rows(N_STOP), rows(S_STOP), backs(12, fail=2), backs(10))
+    r = pad.judge_scene("hall_cart", rows(N_STOP), rows(S_STOP), backs(10, fail=2), backs(10))
     assert r["B1_back"] is True and r["n_back_fails"] == 2
 
 
@@ -133,3 +139,38 @@ def test_count_and_load_read_cells_in_order_with_backs(tmp_path):
                                                             "e2_dock_S_c1"]
     assert len(backs_[("e2_dock", "S")]) == 3
     assert rows_[("e2_dock", "S")][0]["end_yaw_err_deg"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_contact_or_failure_beyond_the_tenth_valid_run_still_stops_s():
+    hit = rows(S_STOP + [1.0])
+    hit[10]["collisions"] = 1
+    r = pad.judge_scene("f_cart", rows(N_STOP), hit, backs(10), backs(11))
+    assert r["G1_contact"] is False and r["enough"]
+    fail = rows(S_STOP + [1.0])
+    fail[10]["ok"] = False
+    r = pad.judge_scene("e2_dock", rows(N_STOP), fail, backs(10), backs(11))
+    assert r["D1_arrive"] is False
+    out = rows(S_STOP + [1.0])
+    out[10]["end_err_m"] = 0.09
+    assert pad.judge_scene("e2_dock", rows(N_STOP), out, [], [])["s_out_of_goal"] == 1
+
+
+def test_a_run_without_a_back_record_leaves_b1_undecided():
+    r = pad.judge_scene("hall_cart", rows(N_STOP), rows(S_STOP), backs(10), backs(9))
+    assert r["B1_back"] is None
+    results = [r if x["scene"] == "hall_cart" else x for x in passing()]
+    assert pad.verdict(results) == "판정 못 함"
+    assert pad.verdict([r, pad.judge_scene("e2_dock", rows(N_STOP), rows(S_STOP), backs(10),
+                                           backs(10, fail=1))]) == "S 멈춤"
+
+
+def test_a_valid_dock_run_without_an_end_pose_does_not_crash_the_judge():
+    s = rows(S_STOP)
+    s[2]["end_err_m"] = s[2]["end_yaw_err_deg"] = None
+    s[2]["ok"] = False
+    r = pad.judge_scene("e3_dock", rows(N_STOP), s, backs(10), backs(10))
+    assert r["D1_arrive"] is False and pad.verdict([r]) == "S 멈춤"
+    n = rows(N_STOP)
+    n[0]["end_err_m"] = None
+    r = pad.judge_scene("e3_dock", n, rows(S_STOP), backs(10), backs(10))
+    assert r["enough"] is False and r["D3_precision"] is None

@@ -23,8 +23,8 @@ Smac Lattice 1단계(`docs/smac_lattice_criteria_2026-12-04.md`)는 **"S 멈춤"
 | Smac 발자국 | `nav2_smac_planner/src/smac_planner_lattice.cpp:193-197`(configure), `:304-307`(계획마다) | `costmap_ros->getRobotFootprint()`(늘린 것), `getUseRadius()`, `findCircumscribedCost()`로 충돌 검사기를 맞춘다 |
 | 가능 충돌 비용 | `include/nav2_smac_planner/utils.hpp:76-99` | 외접 반지름에서의 inflation 비용. inflation 반지름이 외접보다 작으면 0(빠른 길 끔) |
 | Smac 충돌 검사 | `src/collision_checker.cpp:121-160` | 가운데 칸 비용 < 가능 충돌 비용이면 통과. 가운데가 `INSCRIBED` · `LETHAL`이면 충돌. 그 밖에는 늘린 다각형 테두리 칸 중 `LETHAL`(254) 이상이 있으면 충돌 |
-| 비용 벌점 | `src/node_lattice.cpp:301-324` | 이동 비용에 `cost_penalty`(2.0) × 칸 비용/252, 제자리 회전은 `rotation_penalty`(0.5) × (1 + `cost_penalty` × 칸 비용/252) |
-| 경로 검사 서비스 | `nav2_planner/src/planner_server.cpp:654-718` `isPathValid` | 다각형이면 늘린 발자국으로 `LETHAL`만 본다. 이 저장소 코드에는 부르는 곳이 없다(`is_path_valid` grep 0) |
+| 비용 벌점 | `src/node_lattice.cpp:299-324` `getTraversalCost` | 이동 비용에 `cost_penalty`(2.0) × 칸 비용/252, 제자리 회전은 `rotation_penalty`(0.5) × (1 + `cost_penalty` × 칸 비용/252) |
+| 경로 검사 서비스 | `nav2_planner/src/planner_server.cpp:654-723` `isPathValid` | 다각형이면 늘린 발자국으로 `LETHAL`만 본다. 이 저장소 코드에는 부르는 곳이 없다(`is_path_valid` grep 0) |
 | RPP 충돌 검사 | `nav2_regulated_pure_pursuit_controller/src/collision_checker.cpp:143-152` | controller의 costmap(local costmap) 발자국으로 본다. global padding과 관계없다 |
 
 - `cost_travel_multiplier`는 Smac 2D의 키이고 Lattice 원본(`smac_planner_lattice.cpp` · `node_lattice.cpp`)에는 없다. Lattice에서 칸 비용은 위의 `cost_penalty`로만 들어간다.
@@ -61,7 +61,7 @@ Smac Lattice 1단계(`docs/smac_lattice_criteria_2026-12-04.md`)는 **"S 멈춤"
   - 1단계와 같은 셋(설정 파일도 같다, `results/2026-12-04/smac_lattice/gz/`): `f_cart`, `hall_cart`(O_IN → M_E, 카트), `e3_box`(O_OUT → E-3, 기둥 둘).
   - 도킹 회귀 둘(새 설정 `results/2026-12-04/smac_padding/gz/`, 장애물 없음): `e2_dock` O_OUT(0.18, 0.62, −90°) → E-2(0.38, 0.24, 90°), `e3_dock` O_IN(0.49, 0.625, 110°) → E-3(0.64, 0.24, 90°). E-2 · E-3은 충전 칸 입구이고, 칸막이 둘레 keepout(`fleet_map_v7.yaml` `keepout_extra`) 사이에 북쪽을 보고 선다. 늘린 발자국은 옆으로 0.076 m라 이 자리에서 가장 먼저 막힐 수 있다.
 - 순서: 장면마다 N 5판 → S 5판 → S 5판 → N 5판(ABBA).
-- 실시간 비: rtf가 **0.95 이상으로 확인되지 않은 판**(0.95 미만이거나 모름)은 판정 판 수에서 버리고, 스크립트가 그 장면의 ABBA 네 칸 뒤에 모자란 만큼 같은 계획기 칸을 더 돈다(칸 `<장면>_<N|S>_c1`, 최대 3번). 3번 뒤에도 모자라면 그 장면은 "판정 못 함"이다. 유효 판이 10판을 넘으면 칸 순서(a, b, c1, …)대로 처음 10판만 쓴다.
+- 실시간 비: rtf가 **0.95 이상으로 확인되지 않은 판**(0.95 미만이거나 모름)은 판정 판 수에서 버리고, 스크립트가 그 장면의 ABBA 네 칸 뒤에 모자란 만큼 같은 계획기 칸을 더 돈다(칸 `<장면>_<N|S>_c1`, 최대 3번). 3번 뒤에도 모자라면 그 장면은 "판정 못 함"이다. 유효 판이 10판을 넘으면 판 수 · 평균(G3~G5, D3)에는 칸 순서(a, b, c1, …)대로 처음 10판만 쓴다. 스크립트는 앞 실행의 칸이 남은 폴더로는 시작하지 않는다(판과 되돌아가기 기록이 섞이지 않게).
 - **접촉 · 실패 · 되돌아가기 실패는 버린 판까지 S의 모든 판에서 본다**(1단계 커밋 `28c59cbd`의 규칙 그대로).
 
 ## 5. 판정 항목 (S가, 장면마다)
@@ -73,7 +73,7 @@ Smac Lattice 1단계(`docs/smac_lattice_criteria_2026-12-04.md`)는 **"S 멈춤"
 | G3 | 멈칫 감소 | 장애물 셋 | `f_cart` · `hall_cart`: S `stop_s` 평균이 N보다 작고 차이가 2 SE를 넘는다. `e3_box`: S가 N보다 2 SE 넘게 크지 않다 |
 | G4 | 막힘 | 장애물 셋 | S `blocked` 합(유효 판)이 N 이하 |
 | G5 | 시간 | 장애물 셋 | S `time_s` 평균이 N보다 2 SE 넘게 길지 않다 |
-| B1 | 되돌아가기 | 다섯 모두 | S의 모든 판(버린 판 포함)의 되돌아가기 시도 중 SUCCEEDED가 아닌 것 0(N 수는 적기만 한다) |
+| B1 | 되돌아가기 | 다섯 모두 | S의 모든 판(버린 판 포함)의 되돌아가기 시도 중 SUCCEEDED가 아닌 것 0(N 수는 적기만 한다). 되돌아가기 기록이 없는 S 판이 있으면 판정하지 않는다 |
 | D1 | 도킹 자리 도착 | 도킹 둘 | S 유효 10/10 `ok`(SUCCEEDED이고 참값 끝 거리 0.10 m 이하), 그리고 S의 모든 판에 실패 0 |
 | D2 | 허용치 안 정지 | 도킹 둘 | 참값 끝 자세가 Nav2 goal checker 허용치(xy 0.05 m, yaw 0.12 rad = 6.9°) 밖인 판 수가 S ≤ N(유효 판과 버린 판 모두) |
 | D3 | 끝 자세 정밀도 | 도킹 둘 | S의 `end_err_m` 평균과 `end_yaw_err_deg` 평균이 각각 N보다 2 SE 넘게 크지 않다(유효 판) |
@@ -81,7 +81,7 @@ Smac Lattice 1단계(`docs/smac_lattice_criteria_2026-12-04.md`)는 **"S 멈춤"
 - 판정 도구: `tools/nav_bench/smac_pad_cells.py judge`(장애물 셋은 1단계 `smac_cells.judge`를 그대로 부른다). 시험 `tools/test/test_smac_pad_cells.py`.
 - 최종 판정(이 순서로):
   1. S의 어느 장면 어느 판에든 접촉(G1), 실패(G2 · D1), 되돌아가기 실패(B1)가 하나라도 있으면 **"S 멈춤"**.
-  2. 그 밖에 N · S 유효 판이 10판에 모자란 장면이 있으면 **"판정 못 함"**.
+  2. 그 밖에 N · S 유효 판이 10판에 모자라거나(도킹 장면은 끝 자세가 없는 유효 판이 있어도), 되돌아가기 기록이 빠진 S 판이 있는 장면이 있으면 **"판정 못 함"**.
   3. 장애물 셋 모두 G4 · G5, `e3_box` G3, 도킹 둘 모두 D2 · D3을 채우고 `f_cart` · `hall_cart` 중 적어도 하나에서 G3을 채우면 **"통과"**.
   4. 나머지는 **"통과 못 함"**(효과 없음 또는 도킹 회귀. 어느 항목인지 적는다).
 
@@ -116,3 +116,13 @@ Smac Lattice 1단계(`docs/smac_lattice_criteria_2026-12-04.md`)는 **"S 멈춤"
 - 되돌아가기 구간은 끝 상태만 남긴다(참값 궤적 · 접촉은 기록하지 않는다).
 - 도킹 장면은 출발점 하나씩이다. 관제가 E-n으로 보내는 다른 방향은 보지 않는다.
 - PC 시뮬 값이다. Pi 4 계획 시간은 padding으로 달라질 수 있으나 이 판에서 재지 않는다.
+
+## 10. 판 전 바꾼 기록
+
+어느 판도 돌리기 전, 2026-12-04 Codex 검토(`8819e754`)를 받아 고쳤다.
+
+- 4 · 5절: 10판을 넘는 유효 판을 버린 뒤 접촉 · 실패를 보던 것을, 판 수 · 평균만 처음 10판으로 하고 접촉 · 실패 · D2 판 수는 모든 판에서 보게 했다.
+- 5절: 되돌아가기 기록이 없는 S 판이 있어도 B1을 통과로 치던 것을 "판정하지 않음"(최종 "판정 못 함")으로 바꿨다.
+- 5절: 끝 자세가 없는 도킹 판에서 판정 도구가 예외로 멈추던 것을 고쳤다(그 판은 실패, 유효 판이면 판 수 부족).
+- 8절: 같은 원자료 폴더로 다시 돌리면 앞 실행의 기록이 섞이던 것을, 스크립트가 시작하지 않게 했다.
+- 1절: `isPathValid` 끝 줄을 고쳤다(718 → 723). 검토가 제시한 다른 줄 번호(`getTraversalCost` 275-318, `isPathValid` 610-672)는 태그 `1.3.13` 원본과 맞지 않아 따르지 않았다(받은 원본에서 `getTraversalCost`는 299행, `isPathValid`는 654행에서 시작).

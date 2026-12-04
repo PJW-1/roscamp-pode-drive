@@ -38,8 +38,8 @@ def tag_key(tag):
 
 
 def first_valid(rows):
-    """유효 판(rtf 확인 MIN_RTF 이상)은 칸 순서대로 처음 RUNS판만 남긴다. 무효 판은 모두 남긴다
-    (접촉 · 실패는 버린 판까지 본다)."""
+    """판 수 · 평균용: 유효 판(rtf 확인 MIN_RTF 이상)은 칸 순서대로 처음 RUNS판만 남긴다.
+    무효 판은 모두 남긴다. 접촉 · 실패는 이것과 따로 모든 판에서 본다(judge_scene)."""
     out, seen = [], 0
     for r in rows:
         valid = r.get("rtf") is not None and r["rtf"] >= MIN_RTF
@@ -56,6 +56,14 @@ def back_failures(backs):
     return sum(1 for b in backs if b["status"] != "SUCCEEDED")
 
 
+def back_check(rows, backs):
+    """B1: 실패가 있으면 False, 되돌아가기 기록이 없는 판이 있으면 None, 아니면 True."""
+    if back_failures(backs):
+        return False
+    done = {(b.get("cell"), b.get("repeat")) for b in backs}
+    return all((r.get("cell"), r.get("repeat")) in done for r in rows) or None
+
+
 def out_of_goal(r):
     return (r["end_err_m"] is None or r["end_err_m"] > GOAL_XY_M
             or r["end_yaw_err_deg"] is None or r["end_yaw_err_deg"] > GOAL_YAW_DEG)
@@ -63,12 +71,15 @@ def out_of_goal(r):
 
 def judge_dock(scene, n_rows, s_rows):
     """도킹 장면: G1 접촉, D1 도착(G2와 같은 규칙), D2 허용치 밖 판 수, D3 끝 자세 정밀도."""
-    n, s = sc.usable(n_rows), sc.usable(s_rows)
-    enough = len(n) == RUNS and len(s) == RUNS
+    n, s = sc.usable(first_valid(n_rows)), sc.usable(first_valid(s_rows))
+    posed = all(r["end_err_m"] is not None and r["end_yaw_err_deg"] is not None for r in n + s)
+    enough = len(n) == RUNS and len(s) == RUNS and posed
     all_ok = all(r["ok"] for r in s_rows)
-    xy_diff, xy_z = sc.compare([r["end_err_m"] for r in s], [r["end_err_m"] for r in n])
-    yaw_diff, yaw_z = sc.compare([r["end_yaw_err_deg"] for r in s],
-                                 [r["end_yaw_err_deg"] for r in n])
+    xy_diff = xy_z = yaw_diff = yaw_z = None
+    if posed:
+        xy_diff, xy_z = sc.compare([r["end_err_m"] for r in s], [r["end_err_m"] for r in n])
+        yaw_diff, yaw_z = sc.compare([r["end_yaw_err_deg"] for r in s],
+                                     [r["end_yaw_err_deg"] for r in n])
     n_out, s_out = sum(map(out_of_goal, n_rows)), sum(map(out_of_goal, s_rows))
     return {
         "scene": scene, "n_used": len(n), "s_used": len(s), "enough": enough,
@@ -84,12 +95,15 @@ def judge_dock(scene, n_rows, s_rows):
 
 
 def judge_scene(scene, n_rows, s_rows, n_backs, s_backs):
-    n_rows, s_rows = first_valid(n_rows), first_valid(s_rows)
     if scene in DOCK:
         r = judge_dock(scene, n_rows, s_rows)
     else:
-        r = sc.judge(scene, n_rows, s_rows)
-    r.update({"B1_back": back_failures(s_backs) == 0,
+        r = sc.judge(scene, first_valid(n_rows), first_valid(s_rows))
+        # 접촉 · 실패는 RUNS판을 넘는 유효 판까지 모든 판에서 본다
+        r["G1_contact"] = all(x["collisions"] == 0 for x in s_rows)
+        if not all(x["ok"] for x in s_rows):
+            r["G2_success"] = False
+    r.update({"B1_back": back_check(s_rows, s_backs),
               "n_back_fails": back_failures(n_backs), "s_back_fails": back_failures(s_backs),
               "s_backs": len(s_backs)})
     return r
@@ -98,7 +112,7 @@ def judge_scene(scene, n_rows, s_rows, n_backs, s_backs):
 def stops_s(r):
     """S의 어느 판에든 접촉 · 실패 · 되돌아가기 실패가 있으면 참."""
     return (not r["G1_contact"] or r.get("G2_success") is False or r.get("D1_arrive") is False
-            or not r["B1_back"])
+            or r["B1_back"] is False)
 
 
 def passes(r):
@@ -114,7 +128,7 @@ def verdict(results):
     """'S 멈춤' / '판정 못 함' / '통과' / '통과 못 함'."""
     if any(stops_s(r) for r in results):
         return "S 멈춤"
-    if any(not r["enough"] for r in results):
+    if any(not r["enough"] or r["B1_back"] is None for r in results):
         return "판정 못 함"
     if (all(passes(r) for r in results)
             and any(r["G3_stop"] for r in results if r["scene"] in sc.SIDE_SCENES)):
@@ -144,7 +158,8 @@ def load(root: Path):
                 rows.setdefault((scene, planner), []).append({**row, "cell": d.name})
             log = d / "legs" / "backs.jsonl"
             lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
-            backs.setdefault((scene, planner), []).extend(json.loads(x) for x in lines if x)
+            backs.setdefault((scene, planner), []).extend(
+                {**json.loads(x), "cell": d.name} for x in lines if x)
     return rows, backs
 
 

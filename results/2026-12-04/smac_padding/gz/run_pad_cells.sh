@@ -38,6 +38,10 @@ setup() {
   # padding 인자가 없는 옛 install이면 S 칸이 Gazebo를 띄우기 전에 멈추지만, 미리 막는다
   grep -q smac_footprint_padding "$(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/launch/nav2.launch.py" \
     || { echo "install $INSTALL has no smac_footprint_padding (rebuild this branch)"; exit 1; }
+  # 앞 실행의 칸이 남아 있으면 판과 되돌아가기 기록이 섞인다: 새 OUT_ROOT로 돌린다
+  if [ -n "$(ls -A "$ROOT" 2>/dev/null)" ]; then
+    echo "already has cells: $ROOT (use a new OUT_ROOT)"; exit 2
+  fi
   mkdir -p "$ROOT"
   { echo "start $(date -Is) repo $(git -C "$REPO" rev-parse --short HEAD) install $INSTALL padding $PADDING domain $DOMAIN"; } \
     >> "$OUT_ROOT/runs.txt"
