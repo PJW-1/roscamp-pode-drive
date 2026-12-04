@@ -74,13 +74,15 @@ def cmds(leg):
 
 def phase_at(cmd, labels, ts, t_rel):
     """놓친 주기의 단계: 경고 시각(sim으로 옮긴 값) 직전 마지막 명령(그 주기가 낸 명령)의 갈래.
-    변환 오차 창 [ts − e, ts + e](e = max(MAP_MIN_S, MAP_FRAC · t_rel)) 안 명령의 갈래가 모두 같을 때만 robust."""
+    변환 오차 창 [ts − e, ts + e](e = max(MAP_MIN_S, MAP_FRAC · t_rel))에서 실제 경고 시각이 어디든 그 직전 명령의
+    갈래가 같을 때만 robust: 창 왼쪽 끝 직전 명령부터 창 오른쪽 끝까지의 갈래가 하나."""
     if not cmd:
         return "?", False
     times = [c[0] for c in cmd]
     k = max(bisect.bisect_right(times, ts) - 1, 0)
     e = max(MAP_MIN_S, MAP_FRAC * t_rel)
-    a, b = bisect.bisect_left(times, ts - e), bisect.bisect_right(times, ts + e)
+    a = max(bisect.bisect_right(times, ts - e) - 1, 0)
+    b = bisect.bisect_right(times, ts + e)
     win = set(labels[a:b]) | {labels[k]}
     return labels[k], len(win) == 1
 
@@ -229,7 +231,7 @@ def part_a(root: Path):
 
 # ---- (b) ----
 def part_b(root: Path):
-    rows, base = [], {}
+    rows, base, expo = [], {}, {}
     for cell, _ in CELLS:
         legs = load_legs(root / cell)
         for ln in log_lines(root / cell):
@@ -254,11 +256,12 @@ def part_b(root: Path):
                 "label": lab, "label_robust": robust,
                 "first_handoff_s": round(cmd[ho[0][0]][0] - leg["t_start"], 2) if ho else None, "since_handoff_s": round(ts - prev_h[-1], 2) if prev_h else None,
                 "compute_max_ms": round(max(comp), 2) if comp else None,
-                # sim 주기 − 벽시계 compute: 그 주기의 실시간 비가 1 이하일 때만 TimingShim 바깥 시간의 하한
+                # sim 주기 − 벽시계 compute: 그 주기의 실시간 비가 1 이하이고 ±0.15 s 안 compute에 그 주기 것이
+                # 들어 있을 때만 TimingShim 바깥 시간의 하한
                 "cyc_minus_compute_ms": round(cyc - max(comp), 1) if comp else None})
         # 바탕: MPPI 구간 시간 가운데 넘김 직후 · 구간 첫 1 s · 회전 중 비율
         for ctl in MPPI:
-            tot = after = first = rot = settle = 0.0
+            tot = after = first = rot = settle = rot_robust = 0.0
             for leg in (x for x in legs if x["controller"] == ctl):
                 cmd, labels = cmds(leg)
                 dur = leg["t_end"] - leg["t_start"]
@@ -268,24 +271,29 @@ def part_b(root: Path):
                 after += sum(min(AFTER_S, leg["t_end"] - h) for h in hs)
                 rot += sum(0.05 for x in labels if x == "rot")
                 settle += sum(0.05 for x in labels if x == "settle")
+                rot_robust += sum(0.05 for c, x in zip(cmd, labels, strict=True) if x == "rot"
+                                  and phase_at(cmd, labels, c[0], c[0] - leg["t_start"]) == ("rot", True))
+            expo[f"{cell}/{SHORT[ctl]}"] = {"rot": rot, "rot_robust": rot_robust}
             base[f"{cell}/{SHORT[ctl]}"] = {"leg_s": round(tot, 1), "after_handoff_frac": round(after / tot, 3),
                                             "first_1s_frac": round(first / tot, 3),
-                                            "rot_frac": round(rot / tot, 3), "settle_frac": round(settle / tot, 3)}
-    # 회전 구간 놓침: 회전 노출 시간이 같다면 G_settle_v3 쪽이 이만큼 이상 많을 한쪽 이항 확률
+                                            "rot_frac": round(rot / tot, 3), "settle_frac": round(settle / tot, 3),
+                                            "rot_s": round(rot, 1), "rot_robust_s": round(rot_robust, 1)}
+    # 회전 구간 놓침: 노출 시간이 같다면 G_settle_v3 쪽이 이만큼 이상 많을 한쪽 이항 확률.
+    # all = 회전으로 갈린 사건 · 회전 명령 시간, robust = 갈래 분명한 회전 사건 · 그렇게 갈릴 회전 명령 시간
     rot_test = {}
     for cell, _ in CELLS:
-        xs = base[f"{cell}/G_settle_v3"]["leg_s"] * base[f"{cell}/G_settle_v3"]["rot_frac"]
-        xg = base[f"{cell}/G"]["leg_s"] * base[f"{cell}/G"]["rot_frac"]
-        q = xs / (xs + xg)
-        out = {"rot_exposure_s": {"G_settle_v3": round(xs, 1), "G": round(xg, 1)}}
-        for name, only_robust in (("all", False), ("robust", True)):
+        out = {}
+        for name, only_robust, key in (("all", False, "rot"), ("robust", True, "rot_robust")):
+            xs, xg = expo[f"{cell}/G_settle_v3"][key], expo[f"{cell}/G"][key]
+            q = xs / (xs + xg)
             sel = [e for e in rows if e["cell"] == cell and e.get("label") == "rot"
                    and (e.get("label_robust") or not only_robust)]
             ns = sum(e["ctl"] == "G_settle_v3" for e in sel)
             ng = sum(e["ctl"] == "G" for e in sel)
             n = ns + ng
             pv = sum(math.comb(n, k) * q ** k * (1 - q) ** (n - k) for k in range(ns, n + 1)) if n else None
-            out[name] = {"G_settle_v3": ns, "G": ng, "p_one_sided": None if pv is None else round(pv, 3)}
+            out[name] = {"G_settle_v3": ns, "G": ng, "exposure_s": {"G_settle_v3": round(xs, 1), "G": round(xg, 1)},
+                         "p_one_sided": None if pv is None else round(pv, 3)}
         rot_test[cell] = out
     return {"events": rows, "baseline": base, "rot_test": rot_test}
 
