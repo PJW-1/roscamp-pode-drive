@@ -1,0 +1,19 @@
+# TT-73 관제 판(G9, docs/people_stop_criteria_2026-12-05.md 6절): Pode 1대가 O_IN에서 출발해 주문 1건을 처리한다.
+# 관제의 길은 O_IN -> M_E -> Q2 -> Q1 -> W(가운데 통로)다. 상자(v7_corridor_box의 O_IN -> M_E 0.4)는 판 스크립트가 놓는다.
+#   results/2026-12-05/people_stop_g9/run_g9.sh (명령과 까닭은 같은 폴더 README.md)
+map: v7
+seed: 93
+timeout_s: 600
+stock: {arm_left: {A: 5, B: 5}, arm_right: {C: 5, D: 5}}
+orders:
+  - {at_s: 0, id: G9-001, items: {A: 1, C: 1}}
+robots:
+  pode1: {start: O_IN}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 1
+  orders_partial: 0
+  orders_held: 0

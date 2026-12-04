@@ -1,0 +1,121 @@
+# TT-73 관제 판 G9 준비 (2026-12-05, 판 전)
+
+기준: `docs/people_stop_criteria_2026-12-05.md` 6절(G9) · 7절. 판은 아직 돌리지 않았다. 이 폴더는 시나리오 · 실행 스크립트 · 판정 스크립트만 둔다.
+바탕 `0f2e09ed`(`feat/people-stop-2026-12-05`), 브랜치 `exp/people-stop-g9-2026-12-05`.
+
+| 파일 | 하는 일 |
+|---|---|
+| `sim/fleet_gz_sim/scenarios/gz_v7_g9.yaml` | pode1 한 대가 O_IN에서 출발, 주문 1건(at_s 0), timeout_s 600 |
+| `place_box.py` | `v7_corridor_box.yaml`의 상자(자리 · 크기 · 방향 같음)를 Gazebo에 놓고 `box_placed.json`에 시뮬 시각을 적는다 |
+| `run_g9.sh` | 판 하나: 잠금, launch, bag, 상자 놓기, 끝나면 판정 입력 파일(`truth.jsonl`, `people_wait.json`) |
+| `judge_g9.py` | 판마다 G9 항목과 3판 종합 판정 |
+| `test_judge_g9.py` | 가짜 입력 시험(ROS 없이) |
+
+## 1. 방법과 까닭
+
+### 1.1 관제가 pode1을 가운데 통로로 보내는 길 [확정, 코드]
+
+- O_IN에 선 로봇이 WORK(W)로 가는 관제 길은 `O_IN -> M_E -> Q2 -> Q1 -> W`다. 지도 이음 `[O_IN, M_E]`, `[M_E, Q2]`
+  (`pc/fleet_core/fleet_core/data/fleet_map_v7.yaml:117-118`), 다익스트라(`fleet_map/graph.py:9-39`, 값 `edge.price_m`),
+  노드에 선 로봇은 그 노드에서 길을 짠다(`traffic/zone/goals.py:67`, 노드에 섬 = 0.15 m 안 `traffic/zone/base.py:115-121`).
+  한 대뿐이라 구역 대기 값이 없어 값은 길이/속도다(`goals.py:19-45`).
+- 이 저장소의 `fleet_core`로 계산한 값: `O_IN->M_E->Q2->Q1->W` 2.029 m, 다른 길 `O_IN->E-2->E-3->Q2->Q1->W` 2.155 m.
+  `shortest_path(site, "O_IN", "W")` 출력 `[('O_IN','M_E'), ('M_E','Q2'), ('Q2','Q1'), ('Q1','W')]`.
+- `O_IN -> M_E`는 Nav2 goal(`nav_goal`)이라 실제 길은 Nav2가 고른다. 상자가 없으면 곧은 통로 길이다(headless 세계 확인: 4 s에 (0.93, 0.60)).
+- O_IN은 `wait` 지점이라 출발 자리로 받는다(`sim/fake_robots/fake_robots/scenario_parts.py:43-50`). 시나리오 검사
+  (`fleet_setup.check_fits`, `start_poses`)를 Windows에서 돌려 통과했다: `{'pode1': (0.49, 0.625, 1.92)}`.
+
+### 1.2 기준 7절 명령 그대로(`obstacles:=v7_corridor_box`, at_s 30)는 장면이 안 생긴다 [확정, 코드 + headless 세계]
+
+- 일정 노드 `sim_obstacles`는 관제와 함께 `wait_ready` 뒤에 뜬다(`sim/fleet_gz_sim/launch/gz.launch.py:309`, `:466-471`).
+  첫 tick 시각보다 이른 항목은 버린다(`obstacle_node.py:86`, `obstacles.py:221`).
+- 관제가 뜨는 시뮬 시각은 이전 Gazebo 판 기록에서 약 4~6 s다(`~/gz_runs/main_a6265b0_v012/*/result/fleet_record.jsonl` 둘째 줄 `t` 0.0~5.3,
+  `cleaner_fix_1201c/*` 4.3~6.1, 3대 판). 그래서 상자는 30 s에 놓인다.
+- 그런데 일 없는 로봇은 바로 주차하러 간다(`traffic/zone/calls.py:141-143` → `_next_work` `:198-206`의 `TO_PARK`).
+  - 주문이 at_s 0이면 pode1은 관제가 뜨자마자(약 5 s) 통로를 지나 30 s 전에 상자 자리를 지난다.
+  - 주문이 30 s 뒤면 pode1은 이미 P-2에 주차했고, 주차 칸에서 W로 가는 길은 `E-3 -> Q2`(남쪽 통로)다(`P-3 -> W` 계산값도 남쪽).
+  - O_IN을 지나 동쪽으로 가는 관제 길은 출발이 O_IN일 때뿐이다(O_OUT, E-x, 주차 칸, O에서는 모두 E-3 쪽이 짧다).
+- headless 세계(`fake_robots.world.world.ZoneWorld`, 같은 관제 코드, 원 0.04 상자)로 확인: 상자 30 s · 주문 40 s면 pode1은
+  0~12 s에 P-2로 들어가 40 s 뒤 남쪽 통로((0.70, 0.22) → (1.16, 0.19))로 갔다. 상자 앞에 서지 않았다.
+
+### 1.3 고른 방법
+
+- 시나리오 `gz_v7_g9.yaml`(pode1 O_IN 출발, 주문 at_s 0)과 `place_box.py`. `obstacles` 인자는 주지 않는다
+  (주면 일정 노드가 30 s에 같은 자리에 둘째 상자를 놓으려 한다).
+- `place_box.py --when start`(기본): `/pode1/sim/truth`가 처음 들어오면(로봇이 Gazebo에 섰고 관제는 아직 안 뜸) 상자를 놓는다.
+  상자 자리 · 크기 · 방향은 `fleet_gz_sim.obstacles.load_schedule(v7_corridor_box.yaml)`로 일정 노드와 같은 계산을 쓴다:
+  (0.952, 0.595), 0.08 x 0.08 x 0.25, yaw -0.0648. 이름은 `g9_box`, Gazebo 호출은 `obstacles.spawn_argv`(일정 노드와 같은 것).
+- 기준과 다른 점(사용자 확인 필요): 상자가 놓이는 때가 30 s가 아니라 관제가 뜨기 전이다. 자리 · 크기 · 남는 시간(판 끝까지, 1800 s보다 짧다)은 같다.
+- 다른 길 `--when entry`(`G9_WHEN=entry`): pode1 중심이 통로 안(x ≥ 0.55, y 0.404~0.754)에 들고 상자 중심에서 0.35 m보다 멀 때 놓는다.
+  장면이 "정적 상자"에서 "갑자기 나타난 물체"로 바뀌므로 2절의 위험이 첫 판에서 보이면 사용자에게 묻고 쓴다.
+
+## 2. 가장 큰 위험: 미리 놓인 상자는 Nav2가 비켜 간다 [추측, 근거는 확정]
+
+- 11-17 한 대 판에서 상자(같은 자리, 같은 크기)가 출발 전에 놓이면 네 갈래 모두 통로를 지나 상자 옆을 통과한 이동은 0번이었고
+  base는 통로에 들지 않고 남쪽 마당으로 갔다(`docs/worklog_corridor_gap_results_2026-11-17.md:87`, `:141`).
+- 지금 global costmap도 obstacle layer(scan) · inflation 0.15 · padding 0.01이다(`pode/pode_nav_config/params/nav2_params.yaml:357-386`).
+- headless 세계에서 상자를 0 s부터 두면 pode1은 남쪽 진열대 틈((1.12, 0.35))으로 돌아 M_E로 갔다. REROUTE는 없었다.
+- 그러면 `start` 판은 "상자 앞 정지 없음"으로 G9 실패가 난다. 이것은 사람 앞 정지 기능이 아니라 장면 탓이다.
+  첫 판의 `judge_g9.py` 출력 `no stop in front of the box`와 `south_min_y`(남쪽으로 돈 판은 0.364 밑)로 바로 보인다. 3판을 다 돌리기 전에 첫 판에서 멈추고 묻는 것을 권한다.
+- `entry`로 놓아도 Nav2가 상자를 본 뒤 뒤로 돌아 다른 길을 짜면 `BLOCKED`가 이어지지 않아 REROUTE가 안 날 수 있다 [추측].
+
+## 3. 실행 명령
+
+WSL. 스크립트가 `~/gg_build/w5_people/install/setup.bash`를 source하고 도메인 93, `GZ_PARTITION=people_g9_93`, `gui:=false`로 돈다.
+판 폴더는 `~/gz_runs/people_g9/run_<n>`(있으면 멈춤), 판 목록은 `~/gz_runs/people_g9/runs.txt`.
+
+```bash
+cd /mnt/c/Users/pjw/ros2camp/wt/w5-g9
+for n in 1 2 3; do results/2026-12-05/people_stop_g9/run_g9.sh $n; done
+python3 results/2026-12-05/people_stop_g9/judge_g9.py ~/gz_runs/people_g9/run_{1,2,3} --out ~/gz_runs/people_g9/g9.json
+```
+
+- 스크립트 안의 launch(그대로 적음, `$R`는 판 폴더, `$SCENARIO`는 이 worktree의 `sim/fleet_gz_sim/scenarios/gz_v7_g9.yaml` 절대 경로):
+  `timeout --signal=INT --kill-after=30 1200 ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=$SCENARIO people_stop:=true gui:=false rviz:=none fleet_record:=true result_dir:=$R`
+- 같이 도는 것: `ros2 bag record -o $R/bag /pode1/sim/truth /pode1/people_wait`, `python3 place_box.py --when start --out $R/box_placed.json`.
+- 다시 빌드는 필요 없다. 시나리오는 파일 경로로 넘긴다(`fleet_setup.py:30`의 `path.is_file()`가 먼저). install에 넣으려면
+  `setup.py`의 `glob('scenarios/*.yaml')`이 집으므로 `colcon build --packages-select fleet_gz_sim`이면 되고, 그때는 `scenario:=gz_v7_g9`.
+- 잠금: `run_bench.sh`와 같은 폴더 잠금(`/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`)을 판마다 잡고 놓는다. 주 세션이 이미 잠금을 쥐고 있으면
+  `G9_LOCK= run_g9.sh 1`로 잠그지 않고 돈다.
+- lidar 잡음 · 기타 인자는 기준 7절 명령처럼 주지 않았다(청소 로봇이 없으니 `lidar_noise` 0.02, gz.launch.py 기본).
+
+## 4. 끝 조건
+
+- 시나리오 모니터가 끝나면 launch가 끝난다(`gz.launch.py`의 monitor `on_exit=Shutdown()`): 주문 1건이 최종이고 pode1이 주차했을 때,
+  또는 시뮬 600 s(`timeout_s`, `fake_robots/outcome.py:18-19`). 예상은 약 150~250 시뮬 s [추측].
+- 벽시계 상한 1200 s(`G9_WALL_S`)에 SIGINT. 그때 `runs.txt`에 `launch exit 124 (wall cap)`가 남는다. 판정은 기록된 데까지로 낸다.
+- launch가 끝나면 bag을 SIGINT로 닫고 남은 자식을 거둔 뒤 `judge_g9.py --export`로 `truth.jsonl`, `people_wait.json`을 만든다.
+
+## 5. 판정 정의 (`judge_g9.py`)
+
+입력: `fleet_record.jsonl`(관제 기록: 입력 `{"t","in","args"}`, 출력 `{"t","out":"EventOut","level","code","detail","robot"}`,
+`pc/fleet_core/fleet_core/manager_record.py:52`, `:90`), `box_placed.json`, `truth.jsonl`(bag의 `/pode1/sim/truth`, 머리글 시뮬 시각), `people_wait.json`.
+시각은 모두 시뮬 시각이다(관제 시계는 `use_sim_time` 노드 시계, `fleet_manager_node.py:197-198`).
+
+| 항목 | 정의 |
+|---|---|
+| 접촉 `contacts` | 상자가 놓인 뒤 truth 표본마다 local 발자국 다각형(`nav2_params.yaml:323`, `metrics.footprint()`)과 상자 단면(0.08 사각형, 일정의 yaw)의 가장 짧은 거리(`movers.poly_dist`). 0.005 m 밑으로 내려간 횟수. 최소값은 `box_min_m` |
+| 상자 앞 정지 `stop_t` | 상자가 놓인 뒤, 한 번 움직였던(0.2 s 창 속도 > 0.02 m/s) 로봇의 속도가 0.01 m/s 밑으로 처음 내려간 때. 그때 상자가 로봇 앞 곧은 띠(몸 앞면에서 0.30 m, 중심선에서 0.076 m + 상자 반 대각선 0.057 m, `people_report.in_zone`) 안에 있어야 한다 |
+| 정지→REROUTE `reroute_s` | `stop_t` 뒤 첫 pode1 `REROUTE` 사건 시각 - `stop_t`. ≤ 20 s. 참고로 `blocked_t`(첫 BLOCKED 보고), `mark_t`·`mark`(ZONE_MARKED_BLOCKED 시각과 글)도 낸다 |
+| 목적지 `goal` | REROUTE 글 `another way to <goal>`(`blocked.py:217`)의 노드. 물러나기 글(`:214`)이면 W |
+| 도착 `arrive_t` | REROUTE 뒤 truth가 목적지 노드 0.15 m(`arrival_tolerance_m`) 안에 처음 든 때 |
+| 다른 길 | REROUTE부터 도착까지 상자 동쪽의 가운데 통로(x 0.952~1.574, y 0.404~0.754)에 든 표본이 없다(`passed_box` 거짓). 참고 `south_min_y` |
+| 판 통과 | 접촉 0, 정지 있음, `reroute_s` ≤ 20, 도착, `passed_box` 거짓 |
+| 무효 판 | 파일 없음, truth 10개 밑, 관제 기록에 pode1 상태 없음, `people_wait` 표본 0(기준 7절: 플러그인이 안 불림), `start`인데 상자보다 먼저 로봇이 움직였거나 관제가 먼저 떴음 |
+| 종합 | 3판 모두 유효하고 모두 통과면 PASS, 무효 판이 있으면 INVALID, 3판이 아니면 INCOMPLETE, 그 밖은 FAIL |
+
+- 접촉은 기준 표의 "0.005 m 밑으로"를 따라 `<`로 셌다(`people_report.py`의 `events_below`는 `<=`. 0.005 정확히는 차이가 없다고 보고 그대로 둠).
+- 무효 판을 어떻게 다시 돌릴지는 기준 6절에 없다. INVALID로만 내고 정하지 않았다.
+
+## 6. 확인한 것과 못 한 것
+
+- [확정] `PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider results/2026-12-05/people_stop_g9/test_judge_g9.py` → `15 passed`(Windows).
+- [확정] `judge_g9.py --export`를 WSL(`w5_people` install)에서 rosbag2_py로 만든 가짜 mcap bag(Odometry 3, Bool 3)에 돌려
+  `{"topic_seen": true, "samples": 3, "true": 1}`과 truth 3줄(시각 40.5~42.5, yaw 1.5708)을 얻었다.
+- [확정] WSL에서 `place_box.py --help`와 `box_of()` · `spawn_argv` import가 된다(상자 (0.952, 0.595), yaw -0.0648).
+- [확정] `run_g9.sh`는 `bash -n` 통과. 실제로는 한 번도 돌리지 않았다(Gazebo 금지).
+- [추측] `/pode1/sim/truth`가 관제보다 먼저 들어와 `start` 상자가 관제 전에 놓인다(로봇 Gazebo 등장 → bridge → Nav2 → IDLE 1 s → 관제 순서라서).
+  `judge_g9.py`가 `box_t`와 관제 첫 시각 · 로봇 첫 움직임을 견줘 어기면 무효로 낸다.
+- [추측] `ros2 bag record`가 launch 전에 떠도 두 토픽을 늦게 찾아 기록한다(Jazzy는 지정 토픽을 주기적으로 찾는다). 비면 판이 무효로 나온다.
+- [추측] `/pode1/people_wait`는 플러그인이 켜진 동안 계속 낸다(설계 5 Hz). 우회해서 상자를 한 번도 띠에 넣지 않은 판도 표본은 있어야 한다.
+- 2절의 위험(미리 놓인 상자를 Nav2가 비켜 감)은 Gazebo 판에서만 확인된다.
