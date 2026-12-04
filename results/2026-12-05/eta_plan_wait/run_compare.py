@@ -45,6 +45,30 @@ def end_kind(detail: str) -> str:
     return "other"
 
 
+def count_waits(events):
+    """(robot, code, detail)을 시각 차례로 받아 (기다린 s 목록, 끝 까닭 수, 그 밖 까닭 수).
+    로봇마다 짝짓는다: 시작 → 다음 시작 전 끝 하나. 짝 없는 끝은 twice(한 기다림의 두 번째 끝),
+    끝 없이 다음 시작이 오거나 판이 끝나면 no_end."""
+    waits, kinds, other, open_wait = [], Counter(), Counter(), set()
+    for robot, code, detail in events:
+        if code == "QUEUE_SPOT_WAIT":
+            if robot in open_wait:
+                kinds["no_end"] += 1
+            open_wait.add(robot)
+        elif code == "QUEUE_SPOT_WAIT_END":
+            if robot not in open_wait:
+                kinds["twice"] += 1
+                continue
+            open_wait.discard(robot)
+            got = WAITED.search(detail)
+            waits.append(float(got[1]) if got else math.nan)
+            kinds[end_kind(detail)] += 1
+            if end_kind(detail) == "other":
+                other[detail.split(" after ")[0]] += 1
+    kinds["no_end"] += len(open_wait)
+    return waits, +kinds, other
+
+
 def setup(root):
     global ROOT
     ROOT = Path(root)
@@ -111,26 +135,13 @@ def run(task):
     ends = {}
     digest = hashlib.sha1()
     codes = Counter()
-    waits, wait_ends, starts, wait_other = [], Counter(), Counter(), Counter()
     for when, e in w.events:
         digest.update(f"{when:.3f}|{e.robot}|{e.code}|{e.detail}\n".encode())
         codes[e.code] += 1
         hit = SEG_DONE.match(e.detail) if e.code == "SEGMENT_DONE" else None
         if hit:
             ends.setdefault((hit[1], int(hit[2])), when)
-        if e.code == "QUEUE_SPOT_WAIT":
-            starts[e.robot] += 1
-        if e.code == "QUEUE_SPOT_WAIT_END":
-            got = WAITED.search(e.detail)
-            waits.append(float(got[1]) if got else math.nan)
-            wait_ends[end_kind(e.detail)] += 1
-            if end_kind(e.detail) == "other":
-                wait_other[e.detail.split(" after ")[0]] += 1
-            starts[e.robot] -= 1
-    # 끝 사건 없이 끝난 기다림(판 끝에 아직 기다리던 것 포함)
-    missing = sum(max(0, n) for n in starts.values())
-    if missing:
-        wait_ends["no_end"] += missing
+    waits, wait_ends, wait_other = count_waits((e.robot, e.code, e.detail) for _, e in w.events)
     tracks = {n: Track(v) for n, v in poses.items()}
     hist = {}
     for s in samples:

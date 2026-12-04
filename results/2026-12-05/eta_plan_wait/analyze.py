@@ -100,8 +100,9 @@ def main():
                 ends.update(r["spot_wait_ends"])
                 other.update(r.get("spot_wait_other", {}))
             p(f"{arm} 기다림 끝난 까닭(free 비어서 · limit 상한 · dock 도크 · other 그 밖 · "
-              "no_end 끝 사건 없음): "
-              + (", ".join(f"{k} {n}" for k, n in sorted(ends.items())) or "없음")
+              "no_end 끝 사건 없음 · twice 한 기다림의 두 번째 끝, 시각 차례로 짝지음): "
+              + ", ".join(f"{k} {ends.get(k, 0)}"
+                          for k in ("free", "limit", "dock", "other", "no_end", "twice"))
               + ("; 그 밖: " + ", ".join(f"{k} {n}" for k, n in other.items()) if other else "")
               + "\n")
     # ---- T ----

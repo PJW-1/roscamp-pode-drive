@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -313,3 +314,57 @@ def test_every_wait_has_exactly_one_end(changed):
     w = _express_pass(queue_spot_wait=True, **changed)
     codes = [code for code, _ in _said(w)]
     assert codes.count("QUEUE_SPOT_WAIT") == codes.count("QUEUE_SPOT_WAIT_END") >= 1
+
+
+def test_the_wait_ends_at_once_when_the_holder_stands_blocked():
+    """주인이 앞에 막혀 BLOCKED를 보고하면(그 앞이 기다리는 로봇일 수 있다) 바로 끝낸다."""
+    w = _waiting_at_work()
+    bot = w.bots["pode1"]
+    px, py = bot.points[0]
+    w.obstacles.append((px, py, math.hypot(px - bot.x, py - bot.y) + 0.01))
+    assert w.run_until(lambda: w.traffic._robots["pode1"].report.robot_state == "BLOCKED", 1.0)
+    w.step()
+    ends = _ends(w)
+    assert len(ends) == 1 and ends[0].startswith("pode1 cannot move on after ")
+
+
+def _holder_passing_o_x():
+    params = replace(load_params(), queue_spot_wait=True)
+    w = Harness(layout="v7", starts={"pode1": "W_X", "pode2": "W", "pode3": "P-3"},
+                params=params)
+    w.report()
+    w.call("OUTBOUND", "pode1")
+    assert w.run_until(lambda: w.traffic.grants.node_holder("O_X") == "pode1", 5.0)
+    pode1 = w.traffic._robots["pode1"]
+    assert w.traffic._frees_in(pode1, "O_X") is not None
+    return w, pode1
+
+
+@pytest.mark.parametrize("state", ["BLOCKED", "RECOVERING"])
+def test_a_holder_that_reports_it_cannot_go_on_is_not_waited_for(state):
+    w, pode1 = _holder_passing_o_x()
+    pode1.report.robot_state = state
+    assert w.traffic._frees_in(pode1, "O_X") is None
+
+
+def test_a_holder_whose_earlier_order_waits_at_its_base_end_is_not_waited_for():
+    """갱신 수락을 기다리는 동안 이전 주문이 base 끝에서 기다리면(mo.before의 끝 칸) 나아가지 못한다."""
+    w, pode1 = _holder_passing_o_x()
+    mo = pode1.move_order
+    assert mo is not None and not mo.waiting
+    mo.before = (pode1.goal.id, mo.cuts[0][2], False)
+    assert w.traffic._frees_in(pode1, "O_X") is not None
+    mo.before = (pode1.goal.id, mo.cuts[0][2], True)
+    assert w.traffic._frees_in(pode1, "O_X") is None
+
+
+def test_the_wait_ends_at_once_when_the_holders_earlier_order_waits_at_its_base_end():
+    w = _waiting_at_work()
+    pode1 = w.traffic._robots["pode1"]
+    mo = pode1.move_order
+    # 이전 goal(지금 goal보다 하나 앞)이 base 끝에서 기다리고 갱신 수락은 아직 안 닿았다
+    w.hold_answers = True
+    mo.before = (pode1.goal.id - 1, mo.cuts[0][2], True)
+    w.step()
+    ends = _ends(w)
+    assert len(ends) == 1 and ends[0].startswith("pode1 cannot move on after ")

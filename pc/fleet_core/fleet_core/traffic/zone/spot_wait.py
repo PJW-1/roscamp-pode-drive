@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 
 from fleet_core.fleet_map import SHARED, shortest_path
-from fleet_core.traffic.mission import TO_OUTBOUND, TO_WORK
+from fleet_core.traffic.mission import BLOCKED, SELF_RECOVERING, TO_OUTBOUND, TO_WORK
 
 from .routes import ARRIVE, speed
 
@@ -33,7 +33,7 @@ class SpotWaits:
     기다림은 후보를 내지 않는 것뿐이고 쥔 것은 그대로다.
 
     교착: 기다리는 로봇은 대기 그래프(_wants)에 들지 않는다.
-    그래서 주인이 무엇이든 기다리는 동안(구역 · 노드 · 차례 대기, base 끝 대기)에는
+    그래서 주인이 나아가지 못하는 동안(구역 · 노드 · 차례 대기, base 끝 대기, BLOCKED · RECOVERING 보고)에는
     기다림을 시작하지도 잇지도 않는다(_held_up). 주인이 막힘 없이 달리는 동안만 기다리므로
     기다리는 로봇이 쥔 것을 주인이 기다리는 순환이 생기지 않는다.
     끝 사건(QUEUE_SPOT_WAIT_END)은 기다림마다 한 번 나온다.
@@ -128,10 +128,14 @@ class SpotWaits:
             self._spot_wait_end(m, now, "left the wait")
 
     def _held_up(self, h) -> bool:
-        """h가 무엇이든 기다리는 중이다(구역 · 노드 · 차례 대기, base 끝 대기)."""
+        """h가 나아가지 못한다(구역 · 노드 · 차례 대기, base 끝 대기, 막힘 · 스스로 비킴 보고).
+        base 끝 대기는 갱신 수락을 기다리는 동안 이전 주문 쪽(mo.before의 끝 칸)도 본다."""
         mo = h.move_order
         return (h.name in self._wants or h.name in self.grants.waiting()
-                or h.watch.wait.since is not None or (mo is not None and mo.waiting))
+                or h.watch.wait.since is not None
+                or h.report.robot_state in (BLOCKED, SELF_RECOVERING)
+                or (mo is not None and (mo.waiting
+                                        or (mo.before is not None and mo.before[2]))))
 
     def _frees_in(self, h, spot: str):
         """h가 쥔 대기 자리 spot을 지나가며 놓을 ETA(s). 설 것 같거나 기다리는 중이면 None."""
