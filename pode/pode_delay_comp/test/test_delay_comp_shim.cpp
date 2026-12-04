@@ -800,6 +800,39 @@ TEST_F(SettleTest, CollisionCoversTurnBack)
 }
 
 // 구현 검토 4: cancel도 정착을 끝낸다
+// v3 검토: 명령이 예측과 반대 방향이면(앞 명령 0.8, 예측 −0.5 → 명령 +0.7) 명령 방향의 회전도 검사한다
+TEST_F(SettleTest, CollisionCoversCommandDirection)
+{
+  makeSettleNoHorizon();
+  rotation(63.95, 0.8);
+  // 지금 yaw 0.3, 명령 쪽(+)으로 0.1 넘어가면 걸림. 예측 쪽(−) 검사만으로는 닿지 않는다
+  shim_->cost_fn = [](double, double, double yaw) {return yaw > 0.4 ? 254.0 : 0.0;};
+  EXPECT_TRUE(isInner(call(64.0, -0.5)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+}
+
+// v3 검토: 명령이 예측보다 크면(앞 명령 0.9, 예측 0.35 → 명령 0.8) 명령으로 서기까지 도는 각까지 검사한다
+TEST_F(SettleTest, CollisionCoversLargerCommand)
+{
+  makeSettleNoHorizon();
+  rotation(63.95, 0.9);
+  // 예측 0.35의 남은 각은 약 0.05 rad, 명령 0.8은 0.8²/(2·2.0) + 0.8·0.065 = 0.212 rad
+  shim_->cost_fn = [](double, double, double yaw) {return yaw > 0.4 ? 254.0 : 0.0;};
+  EXPECT_TRUE(isInner(call(64.0, 0.35)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+  // 걸림이 그보다 멀면 정착한다
+  makeSettleNoHorizon();
+  rotation(63.95, 0.9);
+  shim_->cost_fn = [](double, double, double yaw) {return yaw > 0.3 + 0.22 ? 254.0 : 0.0;};
+  const auto c = call(64.0, 0.35);
+  ASSERT_FALSE(isInner(c));
+  EXPECT_NEAR(c.twist.angular.z, 0.8, 1e-12);
+}
+
 TEST_F(SettleTest, CancelEndsSettle)
 {
   makeSettle();

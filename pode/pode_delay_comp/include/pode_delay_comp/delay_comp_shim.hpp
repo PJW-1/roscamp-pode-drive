@@ -58,7 +58,7 @@ protected:
   // 정착: (x, y)에서 yaw_from부터 yaw_to까지 0.05 rad 이하 간격으로 돌려 보아 걸리지 않으면 참
   bool sweepFree(double x, double y, double yaw_from, double yaw_to);
   // 정착: 지연 동안의 예측 궤적(s0 → r.state)과 그 뒤 남은 회전을 발자국으로 보아 걸리지 않으면 참
-  bool settleSweepFree(const State & s0, const Prediction & r);
+  bool settleSweepFree(const State & s0, const Prediction & r, double w_cmd);
   // 정착 판단과 명령(정착을 켰을 때만 부른다). 정착 명령을 내면 참이고 out을 바꾼다
   bool settleStep(
     double now, const State & s_now, const Prediction & r,

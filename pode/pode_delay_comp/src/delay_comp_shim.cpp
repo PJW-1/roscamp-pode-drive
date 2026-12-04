@@ -429,20 +429,20 @@ bool DelayCompShim::settleStep(
     const double wp = r.state.w;
     const bool low = std::abs(wp) < settle_.w_thresh;
     const bool timeout = now - settle_start_ >= settle_.max_s;
+    // 감속 한계는 명령 기준: 앞 명령 |w|에서 주기마다 decel · dt만큼 줄인다(명령의 감속 = decel).
+    // 실제 회전은 응답 지연만큼 늦게 따라온다. 예측 w는 끝 판정(문턱 · 충돌 검사)에만 쓴다.
+    // 방향은 앞 명령 그대로, 한 번 0이 되면 0을 유지한다
+    const double w_cmd = std::copysign(
+      std::max(0.0, std::abs(settle_w_prev_) - settle_.decel * settle_.dt), settle_w_prev_);
     if (low || timeout) {
       settleFinish(now, wp, timeout && !low, false);
-    } else if (!settleSweepFree(s_now, r)) {
+    } else if (!settleSweepFree(s_now, r, w_cmd)) {
       {
         std::lock_guard<std::mutex> lock(stats_mutex_);
         ++blocked_;
       }
       settleFinish(now, wp, false, true);
     } else {
-      // 감속 한계는 명령 기준: 앞 명령 |w|에서 주기마다 decel · dt만큼 줄인다(명령의 감속 = decel).
-      // 실제 회전은 응답 지연만큼 늦게 따라온다. 예측 w는 끝 판정(문턱 · 충돌 검사)에만 쓴다.
-      // 방향은 앞 명령 그대로, 한 번 0이 되면 0을 유지한다
-      const double w_cmd = std::copysign(
-        std::max(0.0, std::abs(settle_w_prev_) - settle_.decel * settle_.dt), settle_w_prev_);
       {
         std::lock_guard<std::mutex> lock(stats_mutex_);
         if (settle_first_) {
@@ -485,7 +485,7 @@ void DelayCompShim::settleFinish(double now, double w_pred, bool timeout, bool /
   }
 }
 
-bool DelayCompShim::settleSweepFree(const State & s0, const Prediction & r)
+bool DelayCompShim::settleSweepFree(const State & s0, const Prediction & r, double w_cmd)
 {
   // 지연 동안의 예측 궤적: s0(t0)부터 r.state(t1)까지 0.01 s 이하 간격의 자세
   if (r.t1 > r.t0) {
@@ -503,11 +503,16 @@ bool DelayCompShim::settleSweepFree(const State & s0, const Prediction & r)
       }
     }
   }
-  // 그 뒤 남은 회전: 예측 |w|에서 decel로 서기까지 + 응답 시정수만큼, 예측 위치에서
-  const double big_w = std::abs(r.state.w);
-  const double reach = big_w * big_w / (2.0 * settle_.decel) + big_w * predictor_.params().tau_s;
-  const double from = r.t1 > r.t0 ? r.state.yaw : s0.yaw;
-  return sweepFree(r.state.x, r.state.y, from, r.state.yaw + std::copysign(reach, r.state.w));
+  // 그 뒤 남은 회전: 예측 w와 이번 명령 w 각각으로 decel로 서기까지 + 응답 시정수만큼, 예측 위치에서.
+  // 명령은 예측보다 크거나 반대 방향일 수 있으므로(v3) 두 쪽을 모두 덮는 범위를 본다
+  const double tau = predictor_.params().tau_s;
+  const auto reach = [&](double w) {
+      return std::copysign(w * w / (2.0 * settle_.decel) + std::abs(w) * tau, w);
+    };
+  const double a = reach(r.state.w);
+  const double b = reach(w_cmd);
+  const double yaw = r.t1 > r.t0 ? r.state.yaw : s0.yaw;
+  return sweepFree(r.state.x, r.state.y, yaw + std::min({0.0, a, b}), yaw + std::max({0.0, a, b}));
 }
 
 bool DelayCompShim::sweepFree(double x, double y, double yaw_from, double yaw_to)

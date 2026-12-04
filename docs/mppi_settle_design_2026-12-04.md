@@ -202,5 +202,6 @@ RotationShim 바깥에 새 shim을 두는 안은 버렸다. RotationShim이 언�
 
 - 까닭: v2 정의(예측 w − decel · dt)는 명령이 예측보다 0.1만 낮아 실제 감속이 약 1.0 rad/s²에 그쳤고, 정착 81번 가운데 45번(56 %)이 상한 0.4 s에 걸렸다(README 8절). v1(명령 기준에 가까움)은 1.8 rad/s², 시간 초과 0/27이었다.
 - 바꾼 것: 5절의 명령식만. 넘김 알아보기, 끝 판정(예측 \|w\| < 0.3, 0.4 s), 충돌 검사, 파라미터 값, 기록은 v2와 같다.
+- 충돌 검사(5.1절 2번, v3 검토 반영): 남은 회전 범위를 예측 w로 낸 각과 이번 명령 w로 낸 각(각각 \|w\|² / (2 · decel) + \|w\| · τ, 부호는 그 w의 부호)을 모두 덮게 넓혔다. 명령이 예측보다 크거나 반대 방향이어도 명령 쪽 회전을 본다. 시험 `CollisionCoversCommandDirection` · `CollisionCoversLargerCommand`.
 - 시험: R1(`CommandFromPreviousCommand`)을 명령 기준 경계로 바꾸고, 예측과 관계없이 명령이 주기마다 0.1씩 주는지(`TimesOut`), 0 뒤 0 유지(`ZeroCommandStaysZero`)를 v3 정의로 고쳤다.
 - 판 전 기준: `docs/mppi_settle_v3_criteria_2026-12-04.md`(대상 `G_settle_v3`, 문구는 v2 기준과 같다).
