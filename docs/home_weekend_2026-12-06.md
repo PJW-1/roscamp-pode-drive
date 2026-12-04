@@ -60,4 +60,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall), 팀 저장소 `wt/w5-team37`.
 
-멈춤 아님 · 진행 중 (2026-12-05 03:2x)
+진행 중 (2026-12-05 02:59)
