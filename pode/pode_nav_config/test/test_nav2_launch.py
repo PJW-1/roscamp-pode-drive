@@ -857,3 +857,26 @@ def test_an_aisle_first_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="aisle_first must be true or false"):
         _expand("false", aisle_first="yes")
+
+
+@pytest.mark.parametrize("sim_time", ["true", "false"])
+def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time):
+    # 노드 파라미터 파일에는 전역 파라미터가 보이지 않으므로(훑기만 하는 이 시험 방식), 노드가 놓인 무리에
+    # PushROSNamespace(namespace)와 SetParameter(use_sim_time)가 노드보다 앞에 있는지 본다
+    from launch.utilities import perform_substitutions
+    from launch_ros.actions import PushRosNamespace, SetParameter
+    context = launch.LaunchContext()
+    context.launch_configurations.update({"namespace": "pode3", "use_sim_time": sim_time})
+
+    def is_aisle(action):
+        return isinstance(action, Node) and action.node_package == "pode_aisle_first"
+
+    groups = [e.get_sub_entities() for e in _launch_description().entities
+              if isinstance(e, launch.actions.GroupAction)]
+    [subs] = [s for s in groups if any(is_aisle(a) for a in s)]
+    before = subs[:next(i for i, a in enumerate(subs) if is_aisle(a))]
+    [ns] = [a for a in before if isinstance(a, PushRosNamespace)]
+    assert perform_substitutions(context, ns.namespace) == "pode3"
+    params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
+              for a in before if isinstance(a, SetParameter)}
+    assert params == {"use_sim_time": sim_time}

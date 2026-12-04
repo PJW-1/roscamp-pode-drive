@@ -246,3 +246,15 @@ def test_waiting_does_not_hold_the_detour():
     assert state.mode == AISLE and actions == [OBSTACLES_OFF]
     state, actions = run_waiting([(10.0, (1.5, 0.5), True, True)], detour_state())
     assert state.mode == AISLE and actions == [OBSTACLES_OFF]
+
+
+def test_a_clock_that_goes_back_during_the_wait_keeps_the_count_before_it():
+    # ref_t 100, 104에 기다림 시작(4 s를 셈), 기다리는 동안 시계가 50으로 되돌아가고 51에 기다림 끝
+    xy = (1.0, 0.5)
+    state, actions = run_waiting([(100.0, xy, True, False), (104.0, xy, True, True),
+                                  (50.0, xy, True, True), (51.0, xy, True, False),
+                                  (51.9, xy, True, False)])
+    assert state.mode == AISLE and set(actions) == {NONE}
+    assert state.ref_t == 47.0 and state.wait_t is None
+    state, actions = run_waiting([(52.0, xy, True, False)], state)
+    assert actions == [OBSTACLES_ON]

@@ -87,7 +87,9 @@ def step(state: State, now: float, xy: tuple[float, float] | None, moving: bool,
     if waiting:
         return (state if state.wait_t is not None else replace(state, wait_t=now)), NONE
     if state.wait_t is not None:
-        state = replace(state, ref_t=state.ref_t + max(0.0, now - state.wait_t), wait_t=None)
+        # 기다리기 전까지 센 시간을 지금에서 뺀다(기다리는 동안 시계가 뒤로 가도 그 시간을 잃지 않는다)
+        counted = max(0.0, state.wait_t - state.ref_t)
+        state = replace(state, ref_t=now - counted, wait_t=None)
     if xy is None:
         return state, NONE
     if state.ref is None or now < state.ref_t or math.dist(xy, state.ref) > rules.progress_m:

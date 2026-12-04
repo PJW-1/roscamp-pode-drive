@@ -299,6 +299,16 @@ def test_one_pode_passes_aisle_first_to_nav2(one):
     assert nav_arguments(run(one, aisle_first="true"))["aisle_first"] == "true"
 
 
+def test_the_aisle_first_node_runs_in_the_robot_namespace_with_sim_time(one):
+    # nav2.launch.py는 aisle_first 노드를 namespace와 use_sim_time이 걸린 무리 안에 띄운다
+    # (pode_nav_config test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time).
+    # 여기서는 시뮬이 그 두 값을 nav2에 넘기는지 본다
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    nav = nav_arguments(run(one, layout="v7", start="O_IN", namespace="pode3",
+                            aisle_first="true"))
+    assert (nav["namespace"], nav["use_sim_time"], nav["aisle_first"]) == ("pode3", "true", "true")
+
+
 def test_aisle_first_rejects_a_typo(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     with pytest.raises(ValueError, match="aisle_first"):
