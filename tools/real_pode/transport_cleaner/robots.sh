@@ -75,8 +75,8 @@ stop_one() {
   "${SSH[@]}" "${HOST[$1]}" "t=$T0;"'cd ~/nav2fleet_real || exit 1
     bad=0
     # 부른 때를 덧붙인다(O_APPEND 한 줄이라 다른 정지 · 시작과 엇갈려도 사라지지 않는다)
-    # 경로가 있는데 보통 파일이 아니면(FIFO면 열기에서 막힌다) 덧붙이지 않고 바로 내린다
-    { mkdir -p logs && { { [ ! -e logs/estop.log ] && [ ! -L logs/estop.log ]; } || [ -f logs/estop.log ]; } \
+    # 경로가 심볼릭 링크이거나 있는데 보통 파일이 아니면(FIFO면 열기에서 막힌다) 덧붙이지 않고 바로 내린다
+    { mkdir -p logs && [ ! -L logs/estop.log ] && { [ ! -e logs/estop.log ] || [ -f logs/estop.log ]; } \
       && echo "$t" >> logs/estop.log; } || { echo "정지 기록을 못 남김"; bad=1; }
     # 먼저 바로 내린다(시작이 잠금을 쥐고 오래 걸려도 정지가 늦지 않게)
     ./stop.sh || echo "첫 내리기 실패(잠금 뒤에 다시 내린다)"
