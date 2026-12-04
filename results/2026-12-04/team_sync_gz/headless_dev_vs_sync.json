@@ -1,0 +1,122 @@
+[
+ {
+  "run": "v7_s1",
+  "events_dev": 141,
+  "events_sync": 141,
+  "orders_end_dev": 196.9,
+  "orders_end_sync": 196.9,
+  "sha1_dev": "89ca98dc696a",
+  "sha1_sync": "89ca98dc696a",
+  "same": true
+ },
+ {
+  "run": "v7_s2",
+  "events_dev": 163,
+  "events_sync": 163,
+  "orders_end_dev": 212.2,
+  "orders_end_sync": 212.2,
+  "sha1_dev": "650cc0ec5bba",
+  "sha1_sync": "650cc0ec5bba",
+  "same": true
+ },
+ {
+  "run": "v7_s3",
+  "events_dev": 148,
+  "events_sync": 148,
+  "orders_end_dev": 178.3,
+  "orders_end_sync": 178.3,
+  "sha1_dev": "33c3117fde6f",
+  "sha1_sync": "33c3117fde6f",
+  "same": true
+ },
+ {
+  "run": "v7_s4",
+  "events_dev": 148,
+  "events_sync": 148,
+  "orders_end_dev": 178.9,
+  "orders_end_sync": 178.9,
+  "sha1_dev": "7d9c24d03239",
+  "sha1_sync": "7d9c24d03239",
+  "same": true
+ },
+ {
+  "run": "v7_s5",
+  "events_dev": 148,
+  "events_sync": 148,
+  "orders_end_dev": 202.7,
+  "orders_end_sync": 202.7,
+  "sha1_dev": "5dcf77d8cc93",
+  "sha1_sync": "5dcf77d8cc93",
+  "same": true
+ },
+ {
+  "run": "v7_s6",
+  "events_dev": 153,
+  "events_sync": 153,
+  "orders_end_dev": 202.1,
+  "orders_end_sync": 202.1,
+  "sha1_dev": "3c94f55ffe65",
+  "sha1_sync": "3c94f55ffe65",
+  "same": true
+ },
+ {
+  "run": "d2_s1",
+  "events_dev": 147,
+  "events_sync": 147,
+  "orders_end_dev": 244.0,
+  "orders_end_sync": 244.0,
+  "sha1_dev": "22d444ac0c2b",
+  "sha1_sync": "22d444ac0c2b",
+  "same": true
+ },
+ {
+  "run": "d2_s2",
+  "events_dev": 152,
+  "events_sync": 152,
+  "orders_end_dev": 246.5,
+  "orders_end_sync": 246.5,
+  "sha1_dev": "37cb088ad624",
+  "sha1_sync": "37cb088ad624",
+  "same": true
+ },
+ {
+  "run": "d2_s3",
+  "events_dev": 149,
+  "events_sync": 149,
+  "orders_end_dev": 239.3,
+  "orders_end_sync": 239.3,
+  "sha1_dev": "8da773630097",
+  "sha1_sync": "8da773630097",
+  "same": true
+ },
+ {
+  "run": "d2_s4",
+  "events_dev": 149,
+  "events_sync": 149,
+  "orders_end_dev": 240.3,
+  "orders_end_sync": 240.3,
+  "sha1_dev": "a355823649b1",
+  "sha1_sync": "a355823649b1",
+  "same": true
+ },
+ {
+  "run": "d2_s5",
+  "events_dev": 149,
+  "events_sync": 149,
+  "orders_end_dev": 263.1,
+  "orders_end_sync": 263.1,
+  "sha1_dev": "43391347520f",
+  "sha1_sync": "43391347520f",
+  "same": true
+ },
+ {
+  "run": "d2_s6",
+  "events_dev": 143,
+  "events_sync": 143,
+  "orders_end_dev": 242.9,
+  "orders_end_sync": 242.9,
+  "sha1_dev": "25a70a2fc619",
+  "sha1_sync": "25a70a2fc619",
+  "same": true
+ }
+]

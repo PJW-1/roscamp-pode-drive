@@ -1,0 +1,2 @@
+[try_1] real_time_factor 0.922 -> run_1 (good 1)
+done: 1 good of 1 tries 2026-12-04T18:47:44+09:00

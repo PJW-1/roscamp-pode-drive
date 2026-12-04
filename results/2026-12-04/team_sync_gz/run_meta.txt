@@ -1,0 +1,4 @@
+[try_1] start 2026-12-04T18:39:38+09:00
+[try_1] reached: ships 8, laps 1 after 414s
+[try_1] stop: ships 8, laps 1
+[try_1] launch exit 1 after 446s 2026-12-04T18:47:04+09:00

@@ -1,0 +1,85 @@
+{
+ "verdict": {
+  "runs": 1,
+  "dropped": [],
+  "deadlock_runs": [],
+  "contact_runs": [],
+  "ship_short_runs": [],
+  "cov_low_runs": [
+   "run_1"
+  ],
+  "lap_long_runs": [
+   "run_1"
+  ],
+  "cov_mean": 0.898,
+  "lap_mean": 362.4,
+  "pass": false
+ },
+ "runs": [
+  {
+   "run": "run_1",
+   "problems": [],
+   "reached_end": true,
+   "rtf": 0.922,
+   "clean_band_from_plan": true,
+   "record_last_t": 391.6,
+   "ships": 8,
+   "lap_s": 362.4,
+   "lines": "14/14",
+   "covered": 0.898,
+   "clean_home": [
+    [
+     199.9,
+     "goes home to P-1: cannot yield to pode1: no place out of its way"
+    ],
+    [
+     271.1,
+     "goes home to P-1: cannot yield to pode2: no place out of its way"
+    ]
+   ],
+   "clean_stuck": [
+    [
+     204.9,
+     "cannot go home to P-1 for 5 s, stands still (1 times)"
+    ]
+   ],
+   "clean_yield": 14,
+   "transport_block_onsets": 0,
+   "transport_block_codes": {},
+   "warn_error": 4,
+   "move_plans": 36,
+   "bands": {
+    "record": "/home/ane/gz_runs/team_sync_1204_gz/run_1/fleet_record.jsonl",
+    "same_as_recorded": false,
+    "extra_lines": -456,
+    "events": []
+   },
+   "truth_covered": true,
+   "truth_problems": [],
+   "gaps": {
+    "robots": {
+     "gap_m": 0.0644,
+     "t": 112.39,
+     "who": "pode1-pode3"
+    },
+    "wall": {
+     "gap_m": 0.024,
+     "t": 1.73,
+     "who": "pode3"
+    },
+    "shelf": {
+     "gap_m": 0.0208,
+     "t": 330.59,
+     "who": "pode3"
+    }
+   },
+   "gaps_raw": {
+    "robots": 0.06439590711229184,
+    "wall": 0.023999999999999917,
+    "shelf": 0.020828593431764353
+   },
+   "touch_samples": 0
+  }
+ ],
+ "dropped": []
+}
