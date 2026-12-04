@@ -27,8 +27,8 @@
 
 | 자리표시 | 무엇 | 누가 |
 |---|---|---|
-| `<TT75_SHA>` | 청소 정적 장애물 고침 `feat/cleaner-static-v2-2026-12-05`의 끝 커밋 | 집 세션(Gazebo 판정 통과일 때만) |
-| `<TT75_PLAN>` | 그 브랜치의 실물 상자 판 계획 · 판정 기준 문서 경로(상자 자리, 판 수, TAG) | 집 세션 |
+| `<TT75_SHA>` | 청소 정적 장애물 고침 `feat/cleaner-static-v2-2026-12-05`의 끝 커밋 | 집 세션(Gazebo 판정 통과일 때만). **12-05 결과: 없음.** Gazebo 판정이 "판정 못 함"이다(V5 3/3 합격, V8b 여섯 시도 모두 끼임 없음으로 판 없음, V1 이후 돌리지 않음; `exp/cleaner-static-v2-gz-2026-12-05` `93eb22e2`의 `results/2026-12-05/cleaner_static_v2_gz/README.md`). 그래서 5.1절은 건너뛴다 |
+| `<TT75_PLAN>` | 그 브랜치의 실물 상자 판 계획 · 판정 기준 문서 경로(상자 자리, 판 수, TAG) | 집 세션. **12-05 결과: 없음**(위 줄과 같은 까닭) |
 | `836cce1a` | TT-74 MPPI 실물 묶음(기준 문서 7절 P1 · P2: main 위 G + 정착 v3 + `MPPI_G_REGEN`). **채움:** `836cce1a`(`exp/mppi-tt74-real-bundle-2026-12-05`, 판 스크립트 고침-검토 3회 끝. 남은 지적은 집 주말 종합 보고 4절 11번) | 주 세션 |
 | `<RUN_TT74>` | R1 판 스크립트 경로(기준 7절 P3). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_r1.sh` | 주 세션 |
 | `<ORDER_TT74>` | R2 주문 판 스크립트 경로(기준 7절 P5). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh` | 주 세션 |
@@ -339,6 +339,7 @@ fi
 
 ### 5.1 TT-75 청소 상자 판 (Gazebo 판정 통과일 때만)
 
+- **12-05 집 결과로는 이 절을 건너뛴다**(Gazebo 판정 못 함, 1절 자리표시 표 `<TT75_SHA>` 줄). 아래는 판정이 통과로 바뀌었을 때를 위해 남긴다.
 - **조건:** 집 세션의 `feat/cleaner-static-v2-2026-12-05`가 Gazebo 판정을 **통과**했고, 끝 커밋 `<TT75_SHA>`와 실물 판 계획 `<TT75_PLAN>`이 있다. 미달 · 판정 못 함이거나 둘 가운데 하나라도 없으면 이 절을 건너뛰고 5.2절로 간다. 앞 판(`feat/cleaner-static-obstacle-2026-12-03` `f24ce4bf`)은 Gazebo G5 3판 모두 불합격이라 실물에 올리지 않았다(`results/2026-12-04/cleaner_static/README.md` 0절).
 - 준비:
 
