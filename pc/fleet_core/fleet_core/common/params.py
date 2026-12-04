@@ -14,7 +14,8 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_static_obstacle", "clean_obstacle_wait_s",
-                       "clean_obstacle_reach_m", "skip_cancel_before_move"})
+                       "clean_obstacle_reach_m", "clean_obstacle_skip_rest",
+                       "skip_cancel_before_move"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -155,6 +156,8 @@ class FleetParams:
     clean_static_obstacle: bool = False
     clean_obstacle_wait_s: float = 10.0
     clean_obstacle_reach_m: float = 0.15
+    # 켜면 오래 막힌 줄은 남은 부분만 건너뛰고 바퀴 끝에 한 번 다시 간다(TT-75 v2, clean_static_obstacle 필요)
+    clean_obstacle_skip_rest: bool = False
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
@@ -172,6 +175,8 @@ class FleetParams:
             raise ValueError(f"clean_edge_every must be 0 (off) or more, got {self.clean_edge_every}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
+        if self.clean_obstacle_skip_rest and not self.clean_static_obstacle:
+            raise ValueError("clean_obstacle_skip_rest needs clean_static_obstacle")
         for name in ("clean_hold_check", "clean_base_check"):
             if getattr(self, name) not in CLEAN_CHECK_MODES:
                 raise ValueError(f"{name} must be one of {CLEAN_CHECK_MODES}, "
