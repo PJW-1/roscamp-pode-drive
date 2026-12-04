@@ -44,16 +44,19 @@ def window_cmds(rec: dict, how: str):
     # settle_metrics.leg_settle과 같게: 이 controller · 이 구간의 compute 시각만, 정렬해서
     compute_t = sorted(c[0] for c in rec["compute"] if c[1] == rec["controller"] and t0 <= c[0] <= t1)
     cmd = sorted((c for c in rec["cmd"] if t0 <= c[0] <= t1), key=lambda c: c[0])
-    labels = smx.settle_labels(cmd, compute_t)
+    # compute 시각이 없으면 leg_settle처럼 분류를 모름으로 둔다
+    labels = smx.settle_labels(cmd, compute_t) if compute_t else [None] * len(cmd)
     inw = [(c, lab) for c, lab in zip(cmd, labels) if win[0] <= c[0] <= win[1]]
     runs = []
     for _, lab in inw:
         if not runs or runs[-1][0] != lab:
             runs.append([lab, 0])
         runs[-1][1] += 1
+    if not compute_t:
+        runs = None
     at = lambda t: min(truth, key=lambda p: abs(p[0] - t))  # noqa: E731
     return {"window_s": [round(win[0] - t0, 2), round(win[1] - t0, 2)], "n": len(inw),
-            "kinds": dict(collections.Counter(lab for _, lab in inw)), "runs": runs,
+            "kinds": dict(collections.Counter(lab for _, lab in inw)) if compute_t else None, "runs": runs,
             "vx_absmax": round(max((abs(c[1]) for c, _ in inw), default=0.0), 3),
             "w_absmean": round(st.mean(abs(c[2]) for c, _ in inw), 3) if inw else None,
             # 창 시작 · 가운데 · 끝의 참값
