@@ -1,6 +1,7 @@
 # 통로 먼저(`aisle_first`) Gazebo 판정 기준 초안 (돌리기 전에 정함, 2026-12-05)
 
 - 브랜치 `feat/aisle-first-robot-2026-12-05`(바탕 main `b5b850d8`). `aisle_first`를 `pode/pode_aisle_first` 패키지로 옮겨 실물 launch에도 넣은 브랜치다(기본 끔).
+- 판은 이 브랜치의 마지막 커밋 이후 빌드로 돈다.
 - 이 문서는 **초안**이다. 주 세션이 숫자를 고쳐 판을 돌리기 전에 확정 커밋한다. 확정한 뒤에는 결과를 보고 기준을 바꾸지 않는다.
 - 계획 세션 지시: "RPP · MPPI(L1)로 `f_cart` · `h_block` 확인".
 - 기준선: TT-55 카트 기준선(`exp/tt55-cart-baseline-2026-12-03`의 `results/2026-12-03/tt55_cart_baseline/README.md`). RPP만, `aisle_first` 끔으로 `f_cart` 10/10(14.3 ± 0.3 s, 접촉 0, 통로로 간 판 3), `h_block` 10/10(24.4 ± 0.9 s, 접촉 0, 모두 넓은 곳으로 돌아감)이다.
@@ -14,6 +15,8 @@
 4. 옮긴 코드가 시제품과 같은 동작인가(끈 칸이 TT-55 기준선과 같은 수준인가).
 
 이 판들에는 사람 기다림 신호(`people_wait`)를 내는 노드가 없다. 따라서 그 기능은 동작하지 않고, 결과는 시제품 규칙과 같은 규칙의 결과다.
+
+사람 기다림 신호의 약속(TT-73과 정함): TT-73 노드는 켜져 있는 동안 `/<로봇>/people_wait`(`std_msgs/Bool`)를 5 Hz로 계속 내고 RELIABLE · VOLATILE이다. `aisle_first` 노드는 마지막 메시지가 `people_wait_timeout_s`(기본 2.0 s)보다 오래되면 false로 본다(true인 채 내는 쪽이 죽어도 진척 시간이 영영 멈추지 않게). 0 이하 값은 거절한다.
 
 ## 2. 칸과 판 수
 

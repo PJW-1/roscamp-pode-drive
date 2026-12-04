@@ -256,9 +256,15 @@ def test_people_wait_holds_the_stall_count_until_it_turns_false(ros):
         wait.publish(Bool(data=True))
         assert spin_until(executor, lambda: node.waiting, 5.0)
         status.publish(GoalStatusArray(status_list=[GoalStatus(status=GoalStatus.STATUS_EXECUTING)]))
-        # stall_s의 세 배를 기다려도 우회하지 않는다
-        end = time.monotonic() + 1.8
-        spin_until(executor, lambda: time.monotonic() > end, 3.0)
+        # 사람 멈춤 노드처럼 5 Hz로 계속 내면 people_wait_timeout_s(2.0 s)보다 오래 기다려도 우회하지 않는다
+        end = time.monotonic() + 2.6
+        beat = [time.monotonic()]
+
+        def keep_waiting():
+            if time.monotonic() - beat[0] >= 0.2:
+                beat[0] = time.monotonic()
+                wait.publish(Bool(data=True))
+        spin_until(executor, lambda: time.monotonic() > end, 4.0, also=keep_waiting)
         assert node.state.mode == "aisle" and node.state.wait_t is not None
         wait.publish(Bool(data=False))
         assert spin_until(executor, lambda: node.state.mode == "detour", 5.0)
@@ -267,6 +273,48 @@ def test_people_wait_holds_the_stall_count_until_it_turns_false(ros):
         executor.shutdown()
         node.destroy_node()
         fake.destroy_node()
+
+
+def test_a_people_wait_that_stops_coming_counts_as_false_after_the_timeout(ros):
+    # 사람 멈춤 노드가 true를 한 번 내고 죽으면, 2 s 뒤부터 기다림이 아니라 stall_s 뒤 DETOUR로 간다
+    from action_msgs.msg import GoalStatus, GoalStatusArray
+    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+    from std_msgs.msg import Bool
+
+    from pode_aisle_first.node import AisleFirst
+    fake = rclpy.create_node("fake_people", namespace=NAMESPACE)
+    latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                         durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    status = fake.create_publisher(GoalStatusArray, "navigate_to_pose/_action/status", latched)
+    wait = fake.create_publisher(Bool, "people_wait", 10)
+    node = AisleFirst(namespace=NAMESPACE, parameter_overrides=[
+        Parameter("stall_s", value=0.6), Parameter("tick_s", value=0.05)])
+    node.position = lambda: (1.0, 0.5)
+    executor = SingleThreadedExecutor()
+    executor.add_node(fake)
+    executor.add_node(node)
+    try:
+        assert spin_until(executor, lambda: wait.get_subscription_count() > 0, 5.0)
+        status.publish(GoalStatusArray(status_list=[GoalStatus(status=GoalStatus.STATUS_EXECUTING)]))
+        wait.publish(Bool(data=True))
+        assert spin_until(executor, lambda: node.waiting, 5.0)
+        sent = time.monotonic()
+        assert spin_until(executor, lambda: node.state.mode == "detour", 6.0)
+        # 2.0 s 동안은 기다림으로 보고 그 뒤 stall_s를 센다(기다리기 전에 센 시간은 0에 가깝다)
+        assert time.monotonic() - sent >= 2.0
+        assert node.ops == [("set", True)]
+    finally:
+        executor.shutdown()
+        node.destroy_node()
+        fake.destroy_node()
+
+
+@pytest.mark.parametrize("value", [0.0, -1.0])
+def test_a_people_wait_timeout_that_is_not_positive_is_refused(ros, value):
+    from pode_aisle_first.node import AisleFirst
+    with pytest.raises(ValueError, match="people_wait_timeout_s"):
+        AisleFirst(namespace=NAMESPACE, parameter_overrides=[
+            Parameter("people_wait_timeout_s", value=value)])
 
 
 def test_an_empty_people_wait_topic_subscribes_to_nothing(ros):

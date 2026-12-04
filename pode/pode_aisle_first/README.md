@@ -19,7 +19,7 @@
 - AISLE(시작): 장애물 층 끔. 주행 중에 `stall_s`(5.0 s) 동안 `progress_m`(0.05 m) 넘게 못 움직이면 DETOUR로 갑니다.
 - DETOUR: 장애물 층을 켭니다. 멈춘 곳에서 `resume_m`(0.40 m) 넘게 벗어나거나, 주행이 끝나거나, 새 goal이 오면 AISLE로 돌아가며 층을 끄고 전역 costmap을 지웁니다.
 - 주행 중인지는 `navigate_to_pose/_action/status`에 끝나지 않은 goal이 있는지로 봅니다. 그 상태를 받은 적이 없으면 `plan`을 `plan_timeout_s`(2.5 s) 안에 받았는지로 봅니다. 새 goal은 끝나지 않은 goal의 id가 바뀐 때입니다(상태가 없으면 경로 끝점이 `goal_change_m` 0.20 m 넘게 옮겨진 때).
-- 사람 기다림: `people_wait`(`std_msgs/Bool`, 로봇 namespace 안, 임시 이름)가 `true`인 동안은 진척 시간을 세지 않습니다. `false`가 되면 기다린 만큼 기준 시각을 미뤄, 기다리기 전까지 센 시간부터 이어서 셉니다. 신호를 받은 적이 없으면 기다림이 없는 것과 같습니다. 파라미터 `people_wait_topic`을 비우면 구독하지 않습니다. DETOUR에는 영향이 없습니다.
+- 사람 기다림: `people_wait`(`std_msgs/Bool`, 로봇 namespace 안, 임시 이름)가 `true`인 동안은 진척 시간을 세지 않습니다. `false`가 되면 기다린 만큼 기준 시각을 미뤄, 기다리기 전까지 센 시간부터 이어서 셉니다. 신호를 받은 적이 없거나 마지막 메시지가 `people_wait_timeout_s`(2.0 s)보다 오래되면 기다림이 없는 것과 같습니다. 사람 멈춤 노드(TT-73)는 켜져 있는 동안 5 Hz로 계속 냅니다(RELIABLE · VOLATILE). 파라미터 `people_wait_topic`을 비우면 구독하지 않습니다. DETOUR에는 영향이 없습니다.
 - 모드가 바뀔 때만 INFO 한 줄을 남깁니다(`aisle_first: detour on at (x, y) after 5.0 s without progress`, `aisle_first: back to aisle mode (...)`). 그래서 launch의 `log_level`을 이 노드에 넘기지 않습니다.
 
 | 파라미터 | 기본값 | 뜻 |
@@ -30,9 +30,10 @@
 | `resume_m` | 0.40 | 멈춘 곳에서 이보다 멀어지면 통로 모드로 돌아간다 |
 | `goal_change_m` | 0.20 | action 상태를 받은 적이 없을 때: `plan`의 끝점이 이보다 멀리 옮겨지면 새 goal로 본다 |
 | `people_wait_topic` | `people_wait` | 사람 기다림 신호(`std_msgs/Bool`). 비우면 구독하지 않는다 |
+| `people_wait_timeout_s` | 2.0 | 마지막 `people_wait`가 이보다 오래되면 거짓으로 본다. 0 이하는 거절한다 |
 | `tick_s` | 0.2 | 규칙을 돌리는 주기(s) |
 
 ## 한계
 
 - 진척을 위치로만 셉니다. 제자리에서 돌거나 첫 경로를 기다리는 시간도 5 s를 넘으면 DETOUR가 됩니다.
-- `people_wait`가 `true`인 채 신호를 내는 노드가 죽으면 진척 시간이 계속 멈춰 DETOUR로 가지 않습니다. 구독은 RELIABLE · VOLATILE(depth 10)이라, 내는 쪽이 BEST_EFFORT면 받지 못합니다.
+- `people_wait`를 내는 노드가 `true`인 채 죽어도 2.0 s 뒤에는 기다림이 아닌 것으로 봅니다. 그 2.0 s 동안은 진척 시간을 세지 않습니다. 구독은 RELIABLE · VOLATILE(depth 10)이라, 내는 쪽이 BEST_EFFORT면 받지 못합니다.

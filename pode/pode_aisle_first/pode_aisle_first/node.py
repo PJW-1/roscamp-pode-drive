@@ -3,7 +3,8 @@
 규칙은 rules.py. 위치는 TF(map -> base_footprint), 주행 여부는 주행 action의 goal 상태로 본다
 (상태를 받은 적이 없으면 planner가 내는 plan으로 본다).
 people_wait(std_msgs/Bool)가 true인 동안은 사람을 기다리는 중으로 보고 진척 시간을 세지 않는다.
-받은 적이 없으면 기다림이 없는 것과 같다. people_wait_topic을 비우면 구독하지 않는다.
+받은 적이 없거나 마지막 메시지가 people_wait_timeout_s(2.0 s)보다 오래되면 기다림이 없는 것과 같다.
+people_wait_topic을 비우면 구독하지 않는다.
 """
 from __future__ import annotations
 
@@ -65,7 +66,12 @@ class AisleFirst(Node):
         self.goal_id = None  # 마지막으로 본 끝나지 않은 goal의 id
         self.goal = None  # 마지막으로 받은 전역 경로의 끝점
         self.new_goal = False
-        self.waiting = False  # 사람을 기다리는 중인지(people_wait를 받은 적이 없으면 거짓)
+        self.waiting = False  # 마지막으로 받은 people_wait 값(받은 적이 없으면 거짓)
+        self.waiting_t = None  # 그 값을 받은 시각
+        # 사람 멈춤 노드는 켜져 있는 동안 5 Hz로 계속 낸다. 이보다 오래 안 오면 거짓으로 본다
+        self.wait_timeout_s = float(declare("people_wait_timeout_s", 2.0).value)
+        if not self.wait_timeout_s > 0.0:
+            raise ValueError(f"people_wait_timeout_s must be > 0, got {self.wait_timeout_s}")
         self.ops = []  # 차례로 낼 요청: ("set", bool) 또는 ("clear",)
         self.inflight = None  # (요청, future)
         self.tf = Buffer()
@@ -99,6 +105,12 @@ class AisleFirst(Node):
 
     def _on_people_wait(self, msg):
         self.waiting = bool(msg.data)
+        self.waiting_t = self.now_s()
+
+    def people_waiting(self, now: float) -> bool:
+        """사람을 기다리는 중인지: 마지막 값이 참이고 people_wait_timeout_s 안에 받았다."""
+        return (self.waiting and self.waiting_t is not None
+                and 0.0 <= now - self.waiting_t <= self.wait_timeout_s)
 
     def _on_status(self, msg):
         goal_id = active_goal(
@@ -126,7 +138,7 @@ class AisleFirst(Node):
         self.state, action = step(self.state, now, xy,
                                   navigating(self.last_plan_t, now, self.rules, self.active),
                                   self.rules,
-                                  new_goal=new_goal, waiting=self.waiting)
+                                  new_goal=new_goal, waiting=self.people_waiting(now))
         if action == OBSTACLES_ON:
             self.ops = [("set", True)]
         elif action == OBSTACLES_OFF:
