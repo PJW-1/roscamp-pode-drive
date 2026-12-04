@@ -55,17 +55,20 @@ def still_spans(odom):
 
 
 def truth_stop_spans(truth):
-    """참값 [[t, x, y, yaw], ...]에서 한 점(시작점)에서 MOVE_M 안에 STILL_S 이상 머문 구간들."""
-    spans, i, n = [], 0, len(truth)
-    while i < n:
+    """참값 [[t, x, y, yaw], ...]에서 어느 시작점이든 그 점에서 MOVE_M 안에 STILL_S 이상 머문 구간들을 모두 찾아 합친 것."""
+    raw, n = [], len(truth)
+    for i in range(n):
         k = i
         while k + 1 < n and ((truth[k + 1][1] - truth[i][1]) ** 2 + (truth[k + 1][2] - truth[i][2]) ** 2) ** 0.5 < MOVE_M:
             k += 1
         if truth[k][0] - truth[i][0] >= STILL_S:
-            spans.append((truth[i][0], truth[k][0]))
-            i = k + 1
+            raw.append((truth[i][0], truth[k][0]))
+    spans = []
+    for s, e in raw:  # 시작 시각 순서로 나오므로 겹치거나 맞닿으면 잇는다
+        if spans and s <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], e))
         else:
-            i += 1
+            spans.append((s, e))
     return spans
 
 

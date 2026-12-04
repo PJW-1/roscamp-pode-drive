@@ -21,8 +21,8 @@
   "G_noshim": {
    "msg_frac": 0.405,
    "time_frac": 0.404,
-   "time_frac_without_stops_criteria": 0.563,
-   "stop_criteria_share": 0.408,
+   "time_frac_without_stops_criteria": 0.57,
+   "stop_criteria_share": 0.416,
    "stop_criteria_legs": 4,
    "time_frac_without_10s_stops_odom": 0.489,
    "still_over_10s_share_odom": 0.21
@@ -30,8 +30,8 @@
   "L1_noshim": {
    "msg_frac": 0.373,
    "time_frac": 0.371,
-   "time_frac_without_stops_criteria": 0.555,
-   "stop_criteria_share": 0.493,
+   "time_frac_without_stops_criteria": 0.554,
+   "stop_criteria_share": 0.495,
    "stop_criteria_legs": 4,
    "time_frac_without_10s_stops_odom": 0.413,
    "still_over_10s_share_odom": 0.145
@@ -59,8 +59,8 @@
   "G_noshim": {
    "msg_frac": 0.239,
    "time_frac": 0.237,
-   "time_frac_without_stops_criteria": 0.542,
-   "stop_criteria_share": 0.746,
+   "time_frac_without_stops_criteria": 0.557,
+   "stop_criteria_share": 0.756,
    "stop_criteria_legs": 11,
    "time_frac_without_10s_stops_odom": 0.315,
    "still_over_10s_share_odom": 0.35
@@ -68,8 +68,8 @@
   "L1_noshim": {
    "msg_frac": 0.302,
    "time_frac": 0.3,
-   "time_frac_without_stops_criteria": 0.542,
-   "stop_criteria_share": 0.661,
+   "time_frac_without_stops_criteria": 0.562,
+   "stop_criteria_share": 0.677,
    "stop_criteria_legs": 9,
    "time_frac_without_10s_stops_odom": 0.391,
    "still_over_10s_share_odom": 0.295

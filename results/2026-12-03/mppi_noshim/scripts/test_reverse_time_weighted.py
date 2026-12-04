@@ -34,3 +34,11 @@ def test_short_stop_is_not_a_span():
 def test_overlap_cuts_at_span_edges():
     assert abs(rtw.overlap(9.9, 10.1, [(10.0, 20.0)]) - 0.1) < 1e-9
     assert rtw.overlap(0.0, 0.2, [(10.0, 20.0)]) == 0.0
+
+
+def test_overlapping_stops_are_merged():
+    # 0~10 s 0 m, 11~19 s 0.049 m, 20~28 s 0.098 m: 11~28 s도 11 s 위치에서 0.05 m 안에 17 s 머문 멈춤이다
+    pts = [[float(t), 0.0, 0.0, 0.0] for t in range(0, 11)]
+    pts += [[float(t), 0.049, 0.0, 0.0] for t in range(11, 20)]
+    pts += [[float(t), 0.098, 0.0, 0.0] for t in range(20, 29)]
+    assert rtw.truth_stop_spans(pts) == [(0.0, 28.0)]
