@@ -93,6 +93,12 @@ void FollowWall::configure(
   declare("static_watch.scan_average", ParameterValue(sw.scan_average));
   declare("static_watch.min_beams", ParameterValue(sw.min_beams));
   declare("static_watch.republish", ParameterValue(sw.republish));
+  declare("static_watch.progress_mode", ParameterValue(sw.progress_mode));
+  declare("static_watch.match_range", ParameterValue(sw.match_range));
+  declare("static_watch.match_inlier", ParameterValue(sw.match_inlier));
+  declare("static_watch.match_margin", ParameterValue(sw.match_margin));
+  declare("static_watch.match_votes", ParameterValue(sw.match_votes));
+  declare("static_watch.match_stay", ParameterValue(sw.match_stay));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(name + "." + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -143,7 +149,19 @@ void FollowWall::configure(
   watch_.scan_average = get_i("static_watch.scan_average");
   watch_.min_beams = get_i("static_watch.min_beams");
   watch_.republish = get_d("static_watch.republish");
+  watch_.progress_mode = get_s("static_watch.progress_mode");
+  watch_.match_range = get_d("static_watch.match_range");
+  watch_.match_inlier = get_d("static_watch.match_inlier");
+  watch_.match_margin = get_d("static_watch.match_margin");
+  watch_.match_votes = get_i("static_watch.match_votes");
+  watch_.match_stay = get_d("static_watch.match_stay");
+  if (watch_.enabled && watch_.progress_mode != "scan_change" && watch_.progress_mode != "match") {
+    throw std::invalid_argument("FollowWall: static_watch.progress_mode must be scan_change or match, got " +
+            watch_.progress_mode);
+  }
+  match_mode_ = watch_.progress_mode == "match";
   progress_ = ProgressWatch(watch_);
+  match_ = MatchWatch(watch_);
 
   // 보정 상한은 목표 틈보다 1 cm 이상 작게
   const double cap = std::max(0.0, target_gap_ - 0.01);
@@ -185,8 +203,10 @@ void FollowWall::configure(
   RCLCPP_INFO(logger_, "%s: wrapping %s as %s (gap %.3f, max correction %.3f)",
     name.c_str(), primary_type.c_str(), primary_name.c_str(), target_gap_, max_correction_);
   if (watch_.enabled) {
-    RCLCPP_INFO(logger_, "%s: static_watch on (detect %d, progress %d, stop %.3f m, window %.1f s)",
-      name.c_str(), watch_.detect, watch_.progress, watch_.stop_distance, watch_.window);
+    RCLCPP_INFO(logger_,
+      "%s: static_watch on (detect %d, progress %d %s, stop %.3f m, window %.1f s)",
+      name.c_str(), watch_.detect, watch_.progress, watch_.progress_mode.c_str(),
+      watch_.stop_distance, watch_.window);
   }
 }
 
@@ -256,6 +276,7 @@ void FollowWall::setPlan(const nav_msgs::msg::Path & path)
     const auto & e = path.poses.back().pose.position;
     if (std::hypot(e.x - plan_end_.x, e.y - plan_end_.y) > 0.01) {
       progress_.clearLatch();
+      match_.clearLatch();
     }
     plan_end_ = {e.x, e.y};
   }
@@ -355,6 +376,7 @@ double FollowWall::updateCorrection(
   if (watch_.enabled) {
     cycle_.points = points;
     cycle_.scan = scan;
+    cycle_.laser = {tx, ty, tyaw};
     cycle_.wall = m;
   }
   state.wall_seen = m.valid;
@@ -425,7 +447,11 @@ void FollowWall::watchStep(
   const double dt = last_cycle_t_ < 0.0 ? 0.0 : std::clamp(t - last_cycle_t_, 0.0, 0.2);
   last_cycle_t_ = t;
   const double odom_v = std::hypot(velocity.linear.x, velocity.linear.y);
-  progress_.addOdom(t, odom_v, velocity.angular.z, dt);
+  if (match_mode_) {
+    match_.addOdom(t, velocity.linear.x, velocity.angular.z, dt);
+  } else {
+    progress_.addOdom(t, odom_v, velocity.angular.z, dt);
+  }
   // 장애물까지 거리는 앞으로 간 만큼만 줄인다(후진 · 제자리는 줄이지 않는다)
   obstacle_.advance(std::max(0.0, velocity.linear.x) * dt);
 
@@ -437,8 +463,13 @@ void FollowWall::watchStep(
   const auto & scan = cycle_.scan;
   if (scan && scan.get() != last_scan_) {
     last_scan_ = scan.get();
-    progress_.addScan(rclcpp::Time(scan->header.stamp, clock_->get_clock_type()).seconds(),
-      scan->ranges, scan->range_min, scan->range_max);
+    const double stamp = rclcpp::Time(scan->header.stamp, clock_->get_clock_type()).seconds();
+    if (match_mode_) {
+      match_.addScan(stamp, scan->ranges, scan->angle_min, scan->angle_increment, scan->range_min,
+        scan->range_max, cycle_.laser);
+    } else {
+      progress_.addScan(stamp, scan->ranges, scan->range_min, scan->range_max);
+    }
     if (watch_.detect && cycle_.pose_ok && table && table->ready()) {
       const bool fix = watch_.wall_fix && cycle_.wall.valid;
       const Pose2 p = fix ? wallFixedPose(cycle_.pose, cycle_.wall) : cycle_.pose;
@@ -454,7 +485,7 @@ void FollowWall::watchStep(
 
   ProgressState ps;
   if (watch_.progress) {
-    ps = progress_.evaluate(t);
+    ps = match_mode_ ? match_.evaluate(t) : progress_.evaluate(t);
   }
   auto & s = watch_state_;
   s.obstacle = watch_.detect && obstacle_.obstacle();
@@ -479,6 +510,9 @@ void FollowWall::watchStep(
   s.odom_travel = ps.travel;
   s.odom_turn = ps.turn;
   s.scan_change = ps.scan_change;
+  s.stay_votes = ps.stay_votes;
+  s.move_votes = ps.move_votes;
+  s.moving = ps.moving;
   if (s.suspect || s.no_progress) {
     // 의심부터 바로 세운다: odom이 멈추면 추정 자세도 목표로 더 가지 않는다
     cmd.linear.x = cmd.angular.z = 0.0;
@@ -528,7 +562,8 @@ void FollowWall::reset()
   if (watch_.enabled) {
     // 진행 없음은 goal이 끝나면 푼다. 장애물 판정은 그대로 둔다(다시 보낸 goal이 물체로 달려들지 않게)
     progress_.clearLatch();
-    watch_state_.suspect = watch_state_.no_progress = false;
+    match_.clearLatch();
+    watch_state_.suspect = watch_state_.no_progress = watch_state_.moving = false;
     publishWatch(false);
   }
 }

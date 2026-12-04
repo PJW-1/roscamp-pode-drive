@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <string>
 #include <vector>
 
 #include "nav_msgs/msg/occupancy_grid.hpp"
@@ -42,6 +43,14 @@ struct StaticWatchParams
   int scan_average{3};
   int min_beams{20};
   double republish{0.5};  // 참인 동안 다시 내는 간격(s)
+  // 끼임 판정 방식: "scan_change"(12-03, 빔별 거리 변화 비율), "match"(12-05, 처음 · 끝 scan 맞춤 투표).
+  // 설계 docs/design_cleaner_stall_2026-12-05.md
+  std::string progress_mode{"scan_change"};
+  double match_range{3.0};  // 이 안의 빔만 맞춤에 쓴다
+  double match_inlier{0.03};  // 두 가설 가운데 나은 쪽 잔차가 이보다 크면 그 빔은 투표하지 않는다
+  double match_margin{0.02};  // 두 가설 잔차 차가 이보다 커야 투표한다
+  int match_votes{15};  // 표가 이보다 적으면 모름(판별할 빔이 없음)
+  double match_stay{0.8};  // "그대로 있음" 표 비율이 이 이상이면 의심
 };
 
 // 지도에서 radius 안에 막힌 칸이 있는 칸 표
@@ -115,6 +124,10 @@ struct ProgressState
   double travel{0.0};
   double turn{0.0};
   double scan_change{0.0};
+  // match 방식만: 표 수(판별 빔이 모자라면 둘 다 작다)
+  int stay_votes{0};
+  int move_votes{0};
+  bool moving{false};  // match만: "odom대로 움직임" 표가 match_stay 이상(움직임을 확인함)
 };
 
 // 끼임: 창 동안 odom 이동에 견줘 scan이 거의 그대로면 의심, 의심이 hold 이어지면 진행 없음(걸어 둠)
@@ -148,6 +161,64 @@ private:
   double since_{0.0};
   double frozen_travel_{0.0};
   double frozen_turn_{0.0};
+};
+
+// ---- 끼임 판정 match 방식(12-05) ----
+
+struct MatchVotes
+{
+  int stay{0};  // "그대로 있음"이 더 잘 맞는 빔
+  int move{0};  // "odom대로 움직임"이 더 잘 맞는 빔
+};
+
+// 끝 scan(to)의 점을 두 가설(몸이 그대로 · 몸이 rel만큼 움직임)로 처음 scan(from)의 라이다 틀에 옮기고,
+// 그 방향 처음 scan 거리(이웃 두 빔 사이를 이음)와의 차를 잔차로 본다. 나은 쪽 잔차가 inlier 안이고
+// 두 잔차 차가 margin보다 큰 빔만 한 표. 이동 방향과 나란한 면에 닿는 빔은 두 가설에서 같은 면에
+// 떨어져 표를 내지 않는다. ranges는 쓸 수 없는 빔이 NaN이고, laser는 몸 틀의 라이다 자세,
+// rel은 처음 몸 틀에서 본 끝 몸 자세다
+MatchVotes matchVotes(
+  const std::vector<float> & from, const std::vector<float> & to, double angle_min,
+  double angle_increment, const Pose2 & laser, const Pose2 & rel, double inlier, double margin);
+
+// 끼임 match: 창(window) 처음과 끝 scan을 맞춰 "그대로 있음" 표가 match_stay 이상이면 의심.
+// odom 순 이동이 travel_min · turn_min 밑이거나 표가 match_votes 밑이면 모름(의심하지 않음).
+// 의심이 서면 처음 scan을 그때 것으로 묶어 두고(controller가 바로 서서 새 이동이 없다) 끝 scan만 새로 받는다.
+// 의심이 hold 이어지면 진행 없음(걸어 둠)
+class MatchWatch
+{
+public:
+  explicit MatchWatch(const StaticWatchParams & p = StaticWatchParams()) : p_(p) {}
+  void addOdom(double t, double v, double w, double dt);  // 부호 있는 속도
+  void addScan(
+    double t, const std::vector<float> & ranges, double angle_min, double angle_increment,
+    double range_min, double range_max, const Pose2 & laser);
+  ProgressState evaluate(double t);
+  void clearLatch();
+
+private:
+  struct Odom
+  {
+    double t, x, y, yaw;
+  };
+  struct Scan
+  {
+    double t;
+    std::vector<float> r;
+    double angle_min, angle_increment;
+    Pose2 laser;
+    Pose2 odom;  // scan 시각의 odom 적분 자세
+  };
+  Pose2 odomAt(double t) const;
+  bool measure(double t, ProgressState & s);
+
+  StaticWatchParams p_;
+  std::deque<Odom> odom_;
+  std::deque<Scan> scans_;
+  bool suspect_{false};
+  bool latched_{false};
+  double since_{0.0};
+  bool pinned_{false};
+  Scan pin_{};
 };
 
 }  // namespace pode_follow_wall

@@ -166,7 +166,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
 
     # ---- FollowWall static_watch: 장애물 있음이면 자가 복구 없이 막힘, 진행 없음이면 끝낸다 ----
     def see_static_watch(self, now: float, obstacle: bool, point, suspect: bool,
-                         no_progress: bool) -> list:
+                         no_progress: bool, moving: bool = False) -> list:
         self._static_at = now
         self._static_obstacle = bool(obstacle)
         self._static_point = (float(point[0]), float(point[1])) if obstacle and point else None
@@ -174,6 +174,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         flagged = bool(suspect or no_progress)
         if flagged or self._suspect_on:
             self._suspect_at = now
+        if not flagged and moving:
+            # 감지기(match 방식)가 움직임을 확인하고 의심을 풀었다: 그 뒤 성공은 의심과 상관없다(12-05).
+            # goal 끝 reset의 풀림과 12-03 방식은 moving이 거짓이라 지금처럼 suspect_grace_s를 쓴다
+            self._suspect_at = -math.inf
         self._suspect_on = flagged
         if no_progress and isinstance(self._active, Move):
             return self._end_active(NO_PROGRESS, stop=True)

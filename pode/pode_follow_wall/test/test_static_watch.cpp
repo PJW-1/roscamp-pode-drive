@@ -457,3 +457,340 @@ TEST(ProgressWatch, TurningInPlaceWithoutTheScanTurningIsSuspected)
   const auto s = run(pw, 6.0, [](double) {return Drive{0.0, 0.0, 0.5};});
   EXPECT_GT(s.suspect, 0.0);
 }
+
+// ---- 끼임 match 방식(12-05, 설계 docs/design_cleaner_stall_2026-12-05.md) ----
+using pode_follow_wall::MatchVotes;
+using pode_follow_wall::MatchWatch;
+using pode_follow_wall::matchVotes;
+
+namespace
+{
+
+struct Wall
+{
+  double x0, y0, x1, y1;
+};
+
+// v7 경기장 크기 방(2.28 x 1.28 m)
+const std::vector<Wall> kArena{{0.0, 0.0, 2.28, 0.0}, {2.28, 0.0, 2.28, 1.28},
+  {2.28, 1.28, 0.0, 1.28}, {0.0, 1.28, 0.0, 0.0}};
+// Gazebo와 같은 라이다 장착: 몸 중심 뒤 1.7 cm, 뒤를 본다
+const Pose2 kLaser{-0.017, 0.0, M_PI};
+
+// 참 자세에서 본 scan(빔 640개, -pi부터). 12 m 밖은 inf, 잡음 sigma
+std::vector<float> wallScan(
+  const Pose2 & body, const std::vector<Wall> & walls, std::mt19937 & rng, double sigma)
+{
+  std::normal_distribution<double> noise(0.0, sigma);
+  const double c = std::cos(body.yaw), s = std::sin(body.yaw);
+  const double lx = body.x + c * kLaser.x - s * kLaser.y;
+  const double ly = body.y + s * kLaser.x + c * kLaser.y;
+  std::vector<float> r;
+  for (int i = 0; i < 640; ++i) {
+    const double th = body.yaw + kLaser.yaw - M_PI + i * 2.0 * M_PI / 640.0;
+    const double dx = std::cos(th), dy = std::sin(th);
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto & g : walls) {
+      const double ex = g.x1 - g.x0, ey = g.y1 - g.y0;
+      const double den = dx * ey - dy * ex;
+      if (std::abs(den) < 1e-12) {continue;}
+      const double t = ((g.x0 - lx) * ey - (g.y0 - ly) * ex) / den;
+      const double u = ((g.x0 - lx) * dy - (g.y0 - ly) * dx) / den;
+      if (t > 0.0 && u >= 0.0 && u <= 1.0) {best = std::min(best, t);}
+    }
+    r.push_back(static_cast<float>(best <= 12.0 ? best + noise(rng) : INFINITY));
+  }
+  return r;
+}
+
+// odom이 말하는 속도(v, w)와 실제 속도
+struct Motion
+{
+  double v, w, true_v, true_w;
+};
+
+struct MatchSeen
+{
+  double suspect{-1.0};
+  double no_progress{-1.0};
+  ProgressState last;
+  int max_stay{0};
+};
+
+// dt 0.05 s 주기, scan 0.1 s. stop_on_suspect면 의심부터 odom · 실제 모두 0(FollowWall이 세움)
+MatchSeen runMatch(
+  MatchWatch & mw, Pose2 body, double seconds, const std::function<Motion(double)> & motion,
+  const std::vector<Wall> & walls = kArena, bool stop_on_suspect = false, unsigned seed = 1,
+  double sigma = 0.01,
+  const std::function<std::vector<Wall>(double)> & extra = nullptr)
+{
+  std::mt19937 rng(seed);
+  MatchSeen seen;
+  for (int k = 0; k * 0.05 <= seconds + 1e-9; ++k) {
+    const double t = k * 0.05;
+    Motion m = motion(t);
+    if (stop_on_suspect && seen.suspect >= 0.0) {m = {0.0, 0.0, 0.0, 0.0};}
+    mw.addOdom(t, m.v, m.w, 0.05);
+    body.x += m.true_v * std::cos(body.yaw) * 0.05;
+    body.y += m.true_v * std::sin(body.yaw) * 0.05;
+    body.yaw += m.true_w * 0.05;
+    if (k % 2 == 0) {
+      auto all = walls;
+      if (extra) {
+        const auto more = extra(t);
+        all.insert(all.end(), more.begin(), more.end());
+      }
+      mw.addScan(t, wallScan(body, all, rng, sigma), -M_PI, 2.0 * M_PI / 640.0, 0.05, 12.0,
+        kLaser);
+    }
+    seen.last = mw.evaluate(t);
+    seen.max_stay = std::max(seen.max_stay, seen.last.stay_votes);
+    if (seen.last.suspect && seen.suspect < 0) {seen.suspect = t;}
+    if (seen.last.no_progress && seen.no_progress < 0) {seen.no_progress = t;}
+  }
+  return seen;
+}
+
+StaticWatchParams matchParams()
+{
+  StaticWatchParams p;
+  p.progress_mode = "match";
+  return p;
+}
+
+}  // namespace
+
+TEST(MatchWatch, DefaultsKeepTheOldMode)
+{
+  const StaticWatchParams p;
+  EXPECT_EQ(p.progress_mode, "scan_change");
+  EXPECT_DOUBLE_EQ(p.match_range, 3.0);
+  EXPECT_DOUBLE_EQ(p.match_inlier, 0.03);
+  EXPECT_DOUBLE_EQ(p.match_margin, 0.02);
+  EXPECT_EQ(p.match_votes, 15);
+  EXPECT_DOUBLE_EQ(p.match_stay, 0.8);
+}
+
+TEST(MatchVotes, TheSameScanVotesStayAndAMovedScanVotesMove)
+{
+  std::mt19937 rng(3);
+  const Pose2 a{0.6, 0.4, 0.3}, b{0.8, 0.45, 0.5};
+  const auto ra = wallScan(a, kArena, rng, 0.01);
+  const auto ra2 = wallScan(a, kArena, rng, 0.01);
+  const auto rb = wallScan(b, kArena, rng, 0.01);
+  // 처음 몸 틀에서 본 끝 몸 자세
+  const double c = std::cos(a.yaw), s = std::sin(a.yaw);
+  const Pose2 rel{c * (b.x - a.x) + s * (b.y - a.y), -s * (b.x - a.x) + c * (b.y - a.y),
+    b.yaw - a.yaw};
+  const double inc = 2.0 * M_PI / 640.0;
+  const MatchVotes still = matchVotes(ra, ra2, -M_PI, inc, kLaser, rel, 0.03, 0.02);
+  EXPECT_GT(still.stay, 200);
+  EXPECT_LT(still.move, 20);
+  const MatchVotes moved = matchVotes(ra, rb, -M_PI, inc, kLaser, rel, 0.03, 0.02);
+  EXPECT_GT(moved.move, 200);
+  EXPECT_LT(moved.stay, 20);
+}
+
+TEST(MatchVotes, BeamsOnWallsParallelToTheMotionDoNotVote)
+{
+  // 끝이 보이지 않는 복도(벽 둘만): 복도를 따라 움직여도 서 있어도 표가 거의 없다(모름)
+  const std::vector<Wall> corridor{{-50.0, 0.0, 50.0, 0.0}, {-50.0, 0.3, 50.0, 0.3}};
+  std::mt19937 rng(5);
+  const Pose2 a{0.0, 0.1, 0.0}, b{0.2, 0.1, 0.0};
+  const auto ra = wallScan(a, corridor, rng, 0.003);
+  const auto ra2 = wallScan(a, corridor, rng, 0.003);
+  const auto rb = wallScan(b, corridor, rng, 0.003);
+  // 3 m 밖은 쓰지 않는다(MatchWatch가 addScan에서 거르는 것과 같게)
+  auto cut = [](std::vector<float> r) {
+      for (auto & x : r) {if (!(x <= 3.0f)) {x = NAN;}}
+      return r;
+    };
+  const double inc = 2.0 * M_PI / 640.0;
+  const Pose2 rel{0.2, 0.0, 0.0};
+  const MatchVotes m = matchVotes(cut(ra), cut(rb), -M_PI, inc, kLaser, rel, 0.03, 0.02);
+  const MatchVotes s = matchVotes(cut(ra), cut(ra2), -M_PI, inc, kLaser, rel, 0.03, 0.02);
+  EXPECT_LT(m.stay + m.move, 15);
+  EXPECT_LT(s.stay + s.move, 15);
+}
+
+TEST(MatchWatch, WheelsSpinningWhileStandingIsSuspectedThenNoProgress)
+{
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {1.0, 0.5, 0.0}, 6.0, [](double) {return Motion{0.12, 0.0, 0.0, 0.0};});
+  ASSERT_GT(s.suspect, 0.0);
+  EXPECT_LE(s.suspect, 3.3);
+  EXPECT_NEAR(s.no_progress - s.suspect, 1.0, 0.06);
+  EXPECT_TRUE(s.last.no_progress);
+}
+
+TEST(MatchWatch, AStopRightAfterTheSuspicionStillConfirms)
+{
+  // FollowWall은 의심부터 바퀴를 세운다: odom이 멈춰도 묶어 둔 처음 scan으로 hold 뒤 진행 없음
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {1.0, 0.5, 0.0}, 6.0,
+      [](double) {return Motion{0.12, 0.0, 0.0, 0.0};}, kArena, true);
+  ASSERT_GT(s.suspect, 0.0);
+  EXPECT_GT(s.no_progress, 0.0);
+}
+
+TEST(MatchWatch, DrivingAlongAWallOneToThreeCentimetresAwayIsNotSuspected)
+{
+  // 몸 반폭 0.066 m + 틈 1~3 cm로 남쪽 벽을 따라간다(G5 가장자리 다리 꼴)
+  for (double gap : {0.01, 0.02, 0.03}) {
+    for (double v : {0.12, 0.05}) {
+      MatchWatch mw{matchParams()};
+      const auto s = runMatch(mw, {0.2, 0.066 + gap, 0.0}, 8.0,
+          [v](double) {return Motion{v, 0.0, v, 0.0};});
+      EXPECT_LT(s.suspect, 0.0) << gap << " " << v;
+      EXPECT_TRUE(s.last.ready);
+    }
+  }
+}
+
+TEST(MatchWatch, RealTurnsAndCornersAreNotSuspected)
+{
+  // 모서리에서 제자리 돌기, 그리고 호를 그리며 돌기
+  MatchWatch a{matchParams()};
+  EXPECT_LT(runMatch(a, {0.12, 0.12, 0.0}, 8.0,
+    [](double) {return Motion{0.0, 0.8, 0.0, 0.8};}).suspect, 0.0);
+  MatchWatch b{matchParams()};
+  EXPECT_LT(runMatch(b, {0.5, 0.3, 0.0}, 8.0,
+    [](double) {return Motion{0.08, 0.3, 0.08, 0.3};}).suspect, 0.0);
+}
+
+TEST(MatchWatch, TurningInPlaceWhileTheBodyStandsIsSuspected)
+{
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {1.0, 0.5, 0.0}, 6.0, [](double) {return Motion{0.0, 0.5, 0.0, 0.0};});
+  EXPECT_GT(s.suspect, 0.0);
+}
+
+// G5 원인(설계 2절): 목표에서 제자리로 좌우로 흔들며 방향을 맞추면 |w| 적분은 0.5 rad를 넘지만
+// 순 회전은 작다. 12-03 방식은 이것을 끼임으로 보았고, match 방식은 순 이동으로 보므로 보지 않는다
+TEST(MatchWatch, WigglingInPlaceAtTheGoalIsNotSuspected)
+{
+  auto wiggle = [](double t) {
+      const double w = 0.4 * (std::fmod(t, 0.4) < 0.2 ? 1.0 : -1.0);
+      return Motion{0.0, w, 0.0, w};
+    };
+  MatchWatch mw{matchParams()};
+  EXPECT_LT(runMatch(mw, {0.72, 0.12, 0.0}, 8.0, wiggle).suspect, 0.0);
+  ProgressWatch old{StaticWatchParams{}};
+  const auto s = run(old, 8.0, [&](double t) {const auto m = wiggle(t); return Drive{0.0, 0.0, m.w};});
+  EXPECT_GT(s.suspect, 0.0) << "the 12-03 mode suspects the same wiggle";
+}
+
+TEST(MatchWatch, RealMotionAtAnySpeedAndSlowingToAStopIsNotSuspected)
+{
+  for (double v : {0.12, 0.04, 0.02}) {
+    for (unsigned seed : {1u, 2u, 3u}) {
+      MatchWatch mw{matchParams()};
+      const auto s = runMatch(mw, {0.3, 0.5, 0.0}, 8.0,
+          [v](double) {return Motion{v, 0.0, v, 0.0};}, kArena, false, seed);
+      EXPECT_LT(s.suspect, 0.0) << v << " seed " << seed;
+    }
+  }
+  MatchWatch mw{matchParams()};
+  auto slow = [](double t) {
+      const double v = std::max(0.0, 0.12 - 0.03 * t);
+      return Motion{v, 0.0, v, 0.0};
+    };
+  EXPECT_LT(runMatch(mw, {0.3, 0.5, 0.0}, 8.0, slow).suspect, 0.0);
+}
+
+TEST(MatchWatch, RealMotionIsReportedAsSeenMotionAndASlipIsNot)
+{
+  MatchWatch a{matchParams()};
+  EXPECT_TRUE(runMatch(a, {0.3, 0.5, 0.0}, 5.0,
+    [](double) {return Motion{0.1, 0.0, 0.1, 0.0};}).last.moving);
+  MatchWatch b{matchParams()};
+  EXPECT_FALSE(runMatch(b, {1.0, 0.5, 0.0}, 5.0,
+    [](double) {return Motion{0.1, 0.0, 0.0, 0.0};}).last.moving);
+}
+
+TEST(MatchWatch, StandingStillIsNotSuspected)
+{
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {1.0, 0.5, 0.0}, 8.0, [](double) {return Motion{0.0, 0.0, 0.0, 0.0};});
+  EXPECT_LT(s.suspect, 0.0);
+}
+
+TEST(MatchWatch, NotReadyBeforeTheWindowIsFull)
+{
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {1.0, 0.5, 0.0}, 2.5, [](double) {return Motion{0.12, 0.0, 0.0, 0.0};});
+  EXPECT_LT(s.suspect, 0.0);
+  EXPECT_FALSE(s.last.ready);
+}
+
+// 3 s 창에 odom 순 이동이 travel_min(0.06 m)을 넘는 헛돎만 잡는다
+TEST(MatchWatch, SlipAboveTheTravelFloorIsCaughtAndBelowItIsUnknown)
+{
+  MatchWatch a{matchParams()};
+  EXPECT_GT(runMatch(a, {1.0, 0.5, 0.0}, 8.0,
+    [](double) {return Motion{0.025, 0.0, 0.0, 0.0};}).no_progress, 0.0);
+  MatchWatch b{matchParams()};
+  const auto s = runMatch(b, {1.0, 0.5, 0.0}, 8.0, [](double) {return Motion{0.015, 0.0, 0.0, 0.0};});
+  EXPECT_LT(s.suspect, 0.0);
+}
+
+TEST(MatchWatch, WithoutBeamsThatTellTheTwoApartItIsUnknown)
+{
+  // 끝이 보이지 않는 복도에서 헛돌면 판별할 빔이 없어 의심하지 않는다(한계)
+  const std::vector<Wall> corridor{{-50.0, 0.0, 50.0, 0.0}, {-50.0, 0.3, 50.0, 0.3}};
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {0.0, 0.1, 0.0}, 8.0,
+      [](double) {return Motion{0.12, 0.0, 0.0, 0.0};}, corridor, false, 1, 0.003);
+  EXPECT_TRUE(s.last.ready);
+  EXPECT_LT(s.suspect, 0.0);
+  EXPECT_LT(s.last.stay_votes + s.last.move_votes, 15);
+}
+
+TEST(MatchWatch, APersonWalkingPastWhileDrivingIsNotSuspected)
+{
+  // 지름 0.1 m 사람(사각형 근사)이 로봇 옆 0.3 m를 0.3 m/s로 거꾸로 지나간다
+  auto person = [](double t) {
+      const double cx = 2.0 - 0.3 * t, cy = 0.8;
+      return std::vector<Wall>{{cx - 0.05, cy - 0.05, cx + 0.05, cy - 0.05},
+        {cx + 0.05, cy - 0.05, cx + 0.05, cy + 0.05}, {cx + 0.05, cy + 0.05, cx - 0.05, cy + 0.05},
+        {cx - 0.05, cy + 0.05, cx - 0.05, cy - 0.05}};
+    };
+  MatchWatch mw{matchParams()};
+  const auto s = runMatch(mw, {0.3, 0.5, 0.0}, 6.0,
+      [](double) {return Motion{0.1, 0.0, 0.1, 0.0};}, kArena, false, 1, 0.01, person);
+  EXPECT_LT(s.suspect, 0.0);
+}
+
+// R2 63.9 s: goal 사이 1.4 s 동안 다른 controller로 후진했다. 그동안 FollowWall은 불리지 않아
+// odom 적분에 그 이동이 없다. 주기가 끊기면 창을 새로 시작해야 거짓 의심이 없다
+TEST(MatchWatch, AGapInTheControllerCyclesRestartsTheWindow)
+{
+  MatchWatch mw{matchParams()};
+  std::mt19937 rng(1);
+  Pose2 body{0.6, 0.5, 0.0};
+  bool suspect = false;
+  for (int k = 0; k * 0.05 <= 8.0 + 1e-9; ++k) {
+    const double t = k * 0.05;
+    const bool gap = t > 2.0 && t < 3.4;
+    const double v = gap ? -0.05 : 0.05;
+    body.x += v * 0.05;
+    if (gap) {continue;}  // controller가 불리지 않는다
+    mw.addOdom(t, v, 0.0, 0.05);
+    if (k % 2 == 0) {
+      mw.addScan(t, wallScan(body, kArena, rng, 0.01), -M_PI, 2.0 * M_PI / 640.0, 0.05, 12.0,
+        kLaser);
+    }
+    suspect = suspect || mw.evaluate(t).suspect;
+  }
+  EXPECT_FALSE(suspect);
+}
+
+TEST(MatchWatch, NoProgressStaysUntilTheLatchIsCleared)
+{
+  MatchWatch mw{matchParams()};
+  auto s = runMatch(mw, {1.0, 0.5, 0.0}, 6.0, [](double) {return Motion{0.12, 0.0, 0.0, 0.0};});
+  ASSERT_TRUE(s.last.no_progress);
+  EXPECT_TRUE(mw.evaluate(6.5).no_progress);
+  mw.clearLatch();
+  EXPECT_FALSE(mw.evaluate(6.5).no_progress);
+}

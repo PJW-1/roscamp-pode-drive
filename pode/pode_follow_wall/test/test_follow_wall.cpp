@@ -907,6 +907,73 @@ TEST_F(FollowWallStuckTest, WheelsTurningWhileTheScanStandsStillStopsAtOnceThenR
   EXPECT_FALSE(fw_->watchState().no_progress);
 }
 
+// ---- 끼임 match 방식(12-05): progress_mode "match" ----
+class FollowWallMatchTest : public FollowWallWatchTest
+{
+protected:
+  FollowWallMatchTest()
+  {
+    extra_params_.push_back({"FollowWall.static_watch.progress_mode", std::string("match")});
+    extra_params_.push_back({"FollowWall.static_watch.window", 0.6});
+    extra_params_.push_back({"FollowWall.static_watch.hold", 0.2});
+    extra_params_.push_back({"FollowWall.static_watch.travel_min", 0.03});
+  }
+};
+
+TEST_F(FollowWallMatchTest, WheelsTurningWhileStandingStopsAtOnceThenReportsNoProgress)
+{
+  fw_->feedMap(worldMap({}, {}));
+  const std::vector<Seg> room{{0.5, 1.0, 4.5, 1.0}, {4.5, 1.0, 4.5, 3.0}, {4.5, 3.0, 0.5, 3.0},
+    {0.5, 3.0, 0.5, 1.0}};
+  const Pose truth{1.2, kPathY, 0.0};
+  double est_x = 1.2;
+  int suspect_at = -1, no_progress_at = -1;
+  for (int k = 0; k < 120; ++k) {
+    const auto c = watchStep({est_x, kPathY, 0.0}, truth, room, 0.005);
+    const auto & s = fw_->watchState();
+    if (s.suspect && suspect_at < 0) {
+      suspect_at = k;
+      EXPECT_DOUBLE_EQ(c.fw.linear.x, 0.0);
+      EXPECT_GT(c.rpp.linear.x, 0.05);
+      EXPECT_GT(s.stay_votes, s.move_votes);
+    }
+    if (s.no_progress && no_progress_at < 0) {no_progress_at = k;}
+    est_x += 0.12 * 0.025;
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  ASSERT_GE(suspect_at, 0);
+  ASSERT_GT(no_progress_at, suspect_at);
+  fw_->reset();
+  EXPECT_FALSE(fw_->watchState().no_progress);
+}
+
+TEST_F(FollowWallMatchTest, DrivingAlongAWallIsNotSuspected)
+{
+  // 벽 면은 경로 왼쪽 0.086 m(몸 옆 틈 2 cm), 방 끝 벽도 보인다
+  const double wall = kPathY + 0.086;
+  fw_->feedMap(worldMap({}, {wall}));
+  const std::vector<Seg> segs{{0.5, wall, 4.5, wall}, {4.5, 1.0, 4.5, wall}, {0.5, 1.0, 4.5, 1.0},
+    {0.5, 1.0, 0.5, wall}};
+  double x = 1.05;
+  for (int k = 0; k < 120; ++k) {
+    const Pose p{x, kPathY, 0.0};
+    const auto c = watchStep(p, p, segs, 0.005);
+    ASSERT_FALSE(fw_->watchState().suspect) << k;
+    x += c.fw.linear.x * 0.025;
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  EXPECT_GT(x, 1.2);
+}
+
+TEST_F(FollowWallTest, AnUnknownProgressModeIsRefused)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("fw_bad_mode");
+  node->declare_parameter("FollowWall.static_watch.enabled", true);
+  node->declare_parameter("FollowWall.static_watch.progress_mode", std::string("magic"));
+  auto fw = std::make_shared<FollowWallProbe>();
+  EXPECT_THROW(fw->configure(node, "FollowWall", tf_, costmap_), std::invalid_argument);
+}
+
 TEST_F(FollowWallWatchTest, DrivingNormallyIsNeitherAnObstacleNorSuspected)
 {
   fw_->feedMap(worldMap({}, {}));

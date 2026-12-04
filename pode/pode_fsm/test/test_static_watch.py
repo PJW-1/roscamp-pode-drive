@@ -27,8 +27,10 @@ from test_core import (
 BOX = (0.35, 1.95)
 
 
-def watch(fsm, t, obstacle=False, point=None, suspect=False, no_progress=False):
-    return fsm.see_static_watch(t, obstacle, point, suspect, no_progress)
+def watch(fsm, t, obstacle=False, point=None, suspect=False, no_progress=False, moving=None):
+    if moving is None:
+        return fsm.see_static_watch(t, obstacle, point, suspect, no_progress)
+    return fsm.see_static_watch(t, obstacle, point, suspect, no_progress, moving)
 
 
 def stand_watched(fsm, t0, pose, seen=no_obstacle):
@@ -291,3 +293,39 @@ def test_a_late_flag_of_the_previous_goal_is_still_dropped_for_a_new_goal():
 def test_without_a_send_every_flag_counts():
     from pode_fsm.core import StaticFlagGate
     assert StaticFlagGate().fresh(1)
+
+
+# ---- 12-05 끼임 match 방식: 움직임을 확인하고 풀린 의심 뒤 성공은 성공이다 ----
+# G5 g5_1(results/2026-12-05/cleaner_stall/README.md 2절): 의심 123.82 → 풀림 123.92 → 의심 124.22 →
+# 풀림 124.32, 성공 124.86. 풀린 뒤 1.0 s 안이라 성공이 NO_PROGRESS가 되었다
+def _g5_1(fsm, moving):
+    [send] = sends(move(fsm, "g1", 0.0))
+    for t, on in ((123.82, True), (123.92, False), (124.22, True), (124.32, False)):
+        fsm.heartbeat(t)
+        watch(fsm, t, suspect=on, moving=None if moving is None else (moving and not on))
+    fsm.heartbeat(124.86)
+    return send
+
+
+def test_a_suspicion_cleared_by_seen_motion_does_not_turn_the_success_into_no_progress():
+    fsm = ready(static_watch=True)
+    send = _g5_1(fsm, moving=True)
+    assert finishes(_succeed(fsm, send, 124.86)) == []
+    cmds = _tick(fsm, 124.9) + _tick(fsm, 125.2)
+    assert finishes(cmds) == [Finish("g1", True, "")]
+
+
+def test_a_suspicion_cleared_without_seen_motion_still_turns_the_success_into_no_progress():
+    # 12-03 방식(움직임 확인 없음)과 goal 끝 reset의 풀림은 지금처럼 NO_PROGRESS
+    for moving in (None, False):
+        fsm = ready(static_watch=True)
+        send = _g5_1(fsm, moving=moving)
+        assert finishes(_succeed(fsm, send, 124.86)) == [Finish("g1", False, NO_PROGRESS)]
+
+
+def test_motion_seen_while_still_suspected_does_not_clear_the_suspicion():
+    fsm = ready()
+    [send] = sends(move(fsm, "g1", 0.0))
+    watch(fsm, 1.0, suspect=True, moving=True)
+    cmds = fsm.nav_result(send.seq, "succeeded", 1.5, (0.80, 2.05, 0.0), no_obstacle)
+    assert finishes(cmds) == [Finish("g1", False, NO_PROGRESS)]

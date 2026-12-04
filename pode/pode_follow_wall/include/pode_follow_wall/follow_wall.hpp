@@ -100,12 +100,15 @@ protected:
     std::vector<Point2> points;
     WallMeasurement wall;
     sensor_msgs::msg::LaserScan::ConstSharedPtr scan;
+    Pose2 laser{0.0, 0.0, 0.0};  // 몸 틀의 라이다 자세
   };
   StaticWatchParams watch_;
   Cycle cycle_;
   std::shared_ptr<const NearTable> near_;  // data_mutex_로 바꾼다
   ObstacleFilter obstacle_;
   ProgressWatch progress_;
+  MatchWatch match_;  // progress_mode "match"(12-05)
+  bool match_mode_{false};
   const sensor_msgs::msg::LaserScan * last_scan_{nullptr};
   double last_cycle_t_{-1.0};
   Point2 plan_end_{0.0, 0.0};

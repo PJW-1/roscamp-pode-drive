@@ -357,7 +357,7 @@ class PodeFsmNode(Node):
             fresh = self._flag_gate.fresh(Time.from_msg(msg.header.stamp).nanoseconds)
             cmds = self._fsm.see_static_watch(time.monotonic(), msg.obstacle,
                                               (msg.point.x, msg.point.y), msg.suspect and fresh,
-                                              msg.no_progress and fresh)
+                                              msg.no_progress and fresh, msg.moving and fresh)
             if msg.no_progress and cmds:
                 self.get_logger().warn("FollowWall reports no progress: odom moves, scan does not")
             self._run(cmds)

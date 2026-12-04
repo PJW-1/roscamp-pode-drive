@@ -401,4 +401,221 @@ void ProgressWatch::clearLatch()
   frozen_travel_ = frozen_turn_ = 0.0;
 }
 
+// ---- 끼임 match(12-05) ----
+
+namespace
+{
+
+Pose2 compose(const Pose2 & a, const Pose2 & b)
+{
+  const double c = std::cos(a.yaw), s = std::sin(a.yaw);
+  return {a.x + c * b.x - s * b.y, a.y + s * b.x + c * b.y, a.yaw + b.yaw};
+}
+
+Pose2 inverse(const Pose2 & a)
+{
+  const double c = std::cos(a.yaw), s = std::sin(a.yaw);
+  return {-c * a.x - s * a.y, s * a.x - c * a.y, -a.yaw};
+}
+
+double wrapAngle(double a)
+{
+  return std::atan2(std::sin(a), std::cos(a));
+}
+
+// 이웃 두 빔 거리 차가 이보다 크면(물체 가장자리) 그 사이를 잇지 않는다
+constexpr double kEdgeJump = 0.05;
+// 그 방향에 처음 scan 면이 없음(빔 없음 · 범위 밖 · 가장자리): 그 빔은 어느 가설도 가르지 못한다
+constexpr double kNoSurface = std::numeric_limits<double>::quiet_NaN();
+// 잔차 상한
+constexpr double kFar = 1.0;
+// controller 주기가 이만큼(s) 끊기면 끼임 창을 새로 시작한다(20 Hz 주기의 10배)
+constexpr double kCycleGap = 0.5;
+
+}  // namespace
+
+MatchVotes matchVotes(
+  const std::vector<float> & from, const std::vector<float> & to, double angle_min,
+  double angle_increment, const Pose2 & laser, const Pose2 & rel, double inlier, double margin)
+{
+  MatchVotes out;
+  const std::size_t n = from.size();
+  if (n < 2 || to.size() != n || angle_increment <= 0.0) {
+    return out;
+  }
+  const bool full = static_cast<double>(n) * angle_increment >= 2.0 * M_PI - 1e-6;
+  // 끝 라이다 점 → 처음 라이다 틀: 그대로 있음은 같은 틀, 움직임은 laser⁻¹ ⊕ rel ⊕ laser
+  const Pose2 moved = compose(compose(inverse(laser), rel), laser);
+  auto residual = [&](const Pose2 & tf, double px, double py) {
+      const double c = std::cos(tf.yaw), s = std::sin(tf.yaw);
+      const double qx = tf.x + c * px - s * py, qy = tf.y + s * px + c * py;
+      double f = wrapAngle(std::atan2(qy, qx) - angle_min) / angle_increment;
+      if (full) {
+        f = std::fmod(f + static_cast<double>(n), static_cast<double>(n));
+      } else if (f < 0.0 || f > static_cast<double>(n - 1)) {
+        return kNoSurface;
+      }
+      const std::size_t i0 = static_cast<std::size_t>(std::floor(f)) % n;
+      const std::size_t i1 = (i0 + 1) % n;
+      const double r0 = from[i0], r1 = from[i1];
+      if (!std::isfinite(r0) || !std::isfinite(r1) || std::abs(r0 - r1) > kEdgeJump) {
+        return kNoSurface;
+      }
+      const double u = f - std::floor(f);
+      return std::min(kFar, std::abs(std::hypot(qx, qy) - (r0 + u * (r1 - r0))));
+    };
+  const Pose2 same{0.0, 0.0, 0.0};
+  for (std::size_t i = 0; i < n; ++i) {
+    const double r = to[i];
+    if (!std::isfinite(r)) {
+      continue;
+    }
+    const double a = angle_min + static_cast<double>(i) * angle_increment;
+    const double px = r * std::cos(a), py = r * std::sin(a);
+    const double rs = residual(same, px, py), rm = residual(moved, px, py);
+    if (!std::isfinite(rs) || !std::isfinite(rm) || std::min(rs, rm) > inlier) {
+      continue;  // 두 가설 모두 설명하지 못하는 점(움직이는 물체, 가려졌던 곳)
+    }
+    if (rm - rs > margin) {
+      ++out.stay;
+    } else if (rs - rm > margin) {
+      ++out.move;
+    }
+  }
+  return out;
+}
+
+void MatchWatch::addOdom(double t, double v, double w, double dt)
+{
+  if (!odom_.empty() && t - odom_.back().t > kCycleGap) {
+    // controller가 불리지 않은 동안(goal 사이, 다른 controller) 이동은 적분에 없다: 창을 새로 시작한다
+    odom_.clear();
+    scans_.clear();
+    pinned_ = suspect_ = false;
+  }
+  Odom o{t, 0.0, 0.0, 0.0};
+  if (!odom_.empty()) {
+    const Odom & b = odom_.back();
+    // 주기 동안 가운데 방향으로 적분
+    const double mid = b.yaw + 0.5 * w * dt;
+    o = {t, b.x + v * dt * std::cos(mid), b.y + v * dt * std::sin(mid), b.yaw + w * dt};
+  }
+  odom_.push_back(o);
+  while (!odom_.empty() && odom_.front().t < t - p_.window - 2.0) {
+    odom_.pop_front();
+  }
+}
+
+Pose2 MatchWatch::odomAt(double t) const
+{
+  if (odom_.empty()) {
+    return {0.0, 0.0, 0.0};
+  }
+  if (t <= odom_.front().t) {
+    return {odom_.front().x, odom_.front().y, odom_.front().yaw};
+  }
+  for (std::size_t i = 1; i < odom_.size(); ++i) {
+    const Odom & a = odom_[i - 1];
+    const Odom & b = odom_[i];
+    if (t <= b.t) {
+      const double u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1.0;
+      return {a.x + u * (b.x - a.x), a.y + u * (b.y - a.y), a.yaw + u * (b.yaw - a.yaw)};
+    }
+  }
+  return {odom_.back().x, odom_.back().y, odom_.back().yaw};
+}
+
+void MatchWatch::addScan(
+  double t, const std::vector<float> & ranges, double angle_min, double angle_increment,
+  double range_min, double range_max, const Pose2 & laser)
+{
+  Scan s{t, {}, angle_min, angle_increment, laser, odomAt(t)};
+  s.r.reserve(ranges.size());
+  const double top = std::min(range_max, p_.match_range);
+  for (float r : ranges) {
+    s.r.push_back(std::isfinite(r) && r >= range_min && r <= top ?
+      r : std::numeric_limits<float>::quiet_NaN());
+  }
+  scans_.push_back(std::move(s));
+  while (!scans_.empty() && scans_.front().t < t - p_.window - 1.0) {
+    scans_.pop_front();
+  }
+}
+
+bool MatchWatch::measure(double t, ProgressState & s)
+{
+  if (scans_.empty() || odom_.empty() || odom_.front().t > t - p_.window + 0.25) {
+    return false;
+  }
+  const Scan * first = nullptr;
+  if (pinned_) {
+    first = &pin_;
+  } else {
+    for (const auto & sc : scans_) {
+      if (sc.t >= t - p_.window) {
+        first = &sc;
+        break;
+      }
+    }
+    if (!first || first->t > t - p_.window + 0.5) {
+      return false;
+    }
+  }
+  const Scan & last = scans_.back();
+  if (&last == first || last.t <= first->t || last.r.size() != first->r.size()) {
+    return false;
+  }
+  const Pose2 rel = compose(inverse(first->odom), last.odom);
+  s.travel = std::hypot(rel.x, rel.y);
+  s.turn = std::abs(wrapAngle(rel.yaw));
+  if (s.travel < p_.travel_min && s.turn < p_.turn_min) {
+    return true;  // 견줄 만큼 움직이지 않았다고 odom이 말한다: 표를 세지 않는다
+  }
+  const MatchVotes v = matchVotes(first->r, last.r, first->angle_min, first->angle_increment,
+    first->laser, rel, p_.match_inlier, p_.match_margin);
+  s.stay_votes = v.stay;
+  s.move_votes = v.move;
+  return true;
+}
+
+ProgressState MatchWatch::evaluate(double t)
+{
+  ProgressState s;
+  s.ready = measure(t, s);
+  if (latched_) {
+    s.suspect = s.no_progress = true;
+    return s;
+  }
+  const int votes = s.stay_votes + s.move_votes;
+  const bool known = s.ready && votes >= p_.match_votes;
+  const bool stay = known && s.stay_votes >= p_.match_stay * votes;
+  s.moving = known && s.move_votes >= p_.match_stay * votes;
+  if (stay && !suspect_) {
+    suspect_ = true;
+    since_ = t;
+    // 처음 scan을 묶는다: 바퀴를 세운 뒤에도 같은 처음 scan과 새 끝 scan으로 다시 본다
+    for (const auto & sc : scans_) {
+      if (sc.t >= t - p_.window) {
+        pin_ = sc;
+        pinned_ = true;
+        break;
+      }
+    }
+  } else if (!stay && suspect_) {
+    suspect_ = false;
+    pinned_ = false;
+  }
+  if (suspect_ && t - since_ >= p_.hold - 1e-9) {
+    latched_ = true;
+  }
+  s.suspect = suspect_ || latched_;
+  s.no_progress = latched_;
+  return s;
+}
+
+void MatchWatch::clearLatch()
+{
+  latched_ = suspect_ = pinned_ = false;
+}
+
 }  // namespace pode_follow_wall
