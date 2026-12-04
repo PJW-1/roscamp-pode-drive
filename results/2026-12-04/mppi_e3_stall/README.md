@@ -52,7 +52,7 @@
 
 - 정착 칸 넉 줄의 자리 · yaw 범위 · 명령은 `results/2026-12-04/mppi_settle/README.md` 6절 표를 옮겨 다시 잰 것이다(bag이 이 PC에 없어 다시 뽑지 못함). yaw는 범위 가운데를 썼다.
 - [확정] 정착 README 0.1절은 `G_settle` 멈춤을 "목표 0.19 m 앞"이라 적었지만, 같은 README 6절의 자리로 재면 0.19 m는 `G` 5번 판, `G_settle` 9번 판은 0.096 m다.
-- [확정] v1 `G_settle` 9번 판은 README 6절에 11.1 s로 있지만 v1 `settle_legs.csv`에는 `stall_far_s` 0, BLOCKED 0이다(`stall_repeats.txt`). 두 기록이 어긋난다. bag이 없어 가리지 못했다.
+- [확정] v1 `G_settle` 9번 판은 README 6절에 11.1 s 멈춤으로 있지만 v1 `settle_legs.csv`에는 `stall_far_s` 0이고 `blocked`는 1이다(그래서 `stall_far_s` > 10만 고른 `stall_repeats.txt`에는 없다). BLOCKED 사건은 있었으나 csv의 goal 밖 멈춤 시간과 README의 멈춤 시간이 다르다. 두 셈의 차이는 bag이 없어 가리지 못했다.
 - noshim 칸(`G_noshim` · `L1_noshim`)의 멈춤 25구간은 끝 오차 0.034~0.114 m로 같은 거리대지만 자리 · 방향 기록이 없어 꼴을 나누지 못했다(`stall_repeats.txt`). 같은 칸의 `G`(shim 있음)는 `NS_e3box`·`NS_oe3` 모두 `stall_far_s` > 10 구간이 0이다. noshim 문서 0.0절은 `G` e3_box에 10 s 멈춤 1구간을 적었는데, csv의 `stall_far_s`로는 0이다. 셈 기준이 다른 것으로 보인다 [추측].
 
 ### 2.2 옆 꼴
