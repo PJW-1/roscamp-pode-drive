@@ -169,22 +169,6 @@ def replaced_mappings(into: dict, extra: dict, prefix: str = "") -> list[str]:
     return found
 
 
-# ---- 통로 먼저(시뮬 시험): 전역 장애물 층을 끈 채 시작하고 aisle_first 노드가 켜고 끈다 ----
-AISLE_FIRST_OVERRIDES = {"global_costmap": {"global_costmap": {"ros__parameters": {
-    "obstacle_layer": {"enabled": False}}}}}
-
-
-def with_aisle_first(overrides: dict | None) -> dict:
-    """nav_overrides 위에 전역 장애물 층 끔을 덮은 새 dict. overrides는 바꾸지 않는다."""
-    return merge(copy.deepcopy(overrides or {}), copy.deepcopy(AISLE_FIRST_OVERRIDES))
-
-
-def aisle_first(ns: str) -> Node:
-    return Node(package="fleet_gz_sim", executable="aisle_first", name="aisle_first",
-                namespace=ns, output="screen", remappings=TF_REMAPS,
-                parameters=[{"use_sim_time": True}])
-
-
 def avoidance_file(package: str = AVOIDANCE_PACKAGE) -> Path:
     return share(package) / AVOIDANCE_FILE
 
@@ -281,7 +265,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
-          auto_mppi: bool = True, follow_wall: bool = False,
+          auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
           fsm_extra: dict | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
@@ -292,6 +276,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     navigation_delay_s: 시험용, 0보다 크면 주행 쪽 서버만 이만큼 늦게 켠다.
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
+    aisle_first: 통로 먼저. nav2.launch.py가 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다(실물과 같다).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -313,6 +298,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "plan_keep_node": "true" if plan_keep_node else "false",
                 "bt_xml": bt_xml,
                 "follow_wall": "true" if follow_wall else "false",
+                "aisle_first": "true" if aisle_first else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "params_file": str(sim_nav_params(

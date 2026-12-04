@@ -28,6 +28,7 @@
   <exec_depend>pode_fsm</exec_depend>
   <exec_depend>pode_peer_obstacles</exec_depend>
   <exec_depend>pode_plan_keep</exec_depend>
+  <exec_depend>pode_aisle_first</exec_depend>
   <exec_depend>pode_follow_wall</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>xacro</exec_depend>

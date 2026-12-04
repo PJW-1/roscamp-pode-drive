@@ -1,7 +1,9 @@
-"""aisle_first 노드(시뮬 시험): 통로 안에서 못 지나가면 전역 costmap의 장애물 층을 켠다.
-  ros2 run fleet_gz_sim aisle_first --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_static:=tf_static -p use_sim_time:=true
-규칙은 aisle_first.py. 위치는 TF(map -> base_footprint), 주행 여부는 주행 action의 goal 상태로 본다
+"""aisle_first 노드: 통로 안에서 못 지나가면 전역 costmap의 장애물 층을 켠다(nav2.launch.py aisle_first:=true).
+  ros2 run pode_aisle_first aisle_first --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_static:=tf_static -p use_sim_time:=true
+규칙은 rules.py. 위치는 TF(map -> base_footprint), 주행 여부는 주행 action의 goal 상태로 본다
 (상태를 받은 적이 없으면 planner가 내는 plan으로 본다).
+people_wait(std_msgs/Bool)가 true인 동안은 사람을 기다리는 중으로 보고 진척 시간을 세지 않는다.
+받은 적이 없으면 기다림이 없는 것과 같다. people_wait_topic을 비우면 구독하지 않는다.
 """
 from __future__ import annotations
 
@@ -17,9 +19,10 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
+from std_msgs.msg import Bool
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from fleet_gz_sim.aisle_first import (
+from pode_aisle_first.rules import (
     OBSTACLES_OFF,
     OBSTACLES_ON,
     Rules,
@@ -33,6 +36,7 @@ from fleet_gz_sim.aisle_first import (
 
 # ---- 이름 ----
 PLAN = "plan"
+PEOPLE_WAIT = "people_wait"  # 임시 이름(사람 앞 멈춤 노드가 낸다)
 STATUS = "navigate_to_pose/_action/status"
 SET_PARAMETERS = "global_costmap/global_costmap/set_parameters"
 CLEAR = "global_costmap/clear_entirely_global_costmap"
@@ -61,6 +65,7 @@ class AisleFirst(Node):
         self.goal_id = None  # 마지막으로 본 끝나지 않은 goal의 id
         self.goal = None  # 마지막으로 받은 전역 경로의 끝점
         self.new_goal = False
+        self.waiting = False  # 사람을 기다리는 중인지(people_wait를 받은 적이 없으면 거짓)
         self.ops = []  # 차례로 낼 요청: ("set", bool) 또는 ("clear",)
         self.inflight = None  # (요청, future)
         self.tf = Buffer()
@@ -72,9 +77,12 @@ class AisleFirst(Node):
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(GoalStatusArray, STATUS, self._on_status, latched)
+        people_wait = declare("people_wait_topic", PEOPLE_WAIT).value
+        if people_wait:
+            self.create_subscription(Bool, people_wait, self._on_people_wait, 10)
         self.create_timer(float(declare("tick_s", 0.2).value), self.tick)
         self.get_logger().info(f"aisle_first: {self.rules}, {self.global_frame} -> "
-                               f"{self.base_frame}")
+                               f"{self.base_frame}, people_wait {people_wait or 'off'}")
 
     def now_s(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
@@ -88,6 +96,9 @@ class AisleFirst(Node):
         if self.active is None and goal_changed(self.goal, (end.x, end.y), self.rules):
             self.new_goal = True
         self.goal = (end.x, end.y)
+
+    def _on_people_wait(self, msg):
+        self.waiting = bool(msg.data)
 
     def _on_status(self, msg):
         goal_id = active_goal(
@@ -115,7 +126,7 @@ class AisleFirst(Node):
         self.state, action = step(self.state, now, xy,
                                   navigating(self.last_plan_t, now, self.rules, self.active),
                                   self.rules,
-                                  new_goal=new_goal)
+                                  new_goal=new_goal, waiting=self.waiting)
         if action == OBSTACLES_ON:
             self.ops = [("set", True)]
         elif action == OBSTACLES_OFF:

@@ -271,42 +271,32 @@ def test_aisle_first_is_off_by_default_and_changes_nothing(one, monkeypatch):
     assert one.ARGS["aisle_first"][0] == "false"
     default, default_nodes = pode_call(one, monkeypatch)
     off, off_nodes = pode_call(one, monkeypatch, aisle_first="false")
-    assert default["nav_overrides"] is None
+    assert default["nav_overrides"] is None and default["aisle_first"] is False
     assert off == default and off_nodes == default_nodes
     assert not [n for n in default_nodes if n[1] == "aisle_first"]
 
 
-def test_aisle_first_adds_exactly_the_node_and_the_override(one, monkeypatch, tmp_path):
-    from fleet_gz_sim import launch_parts
+def test_aisle_first_only_switches_the_nav2_argument(one, monkeypatch, tmp_path):
+    # 층 끔과 노드는 nav2.launch.py가 한다(실물과 같은 길). one_pode는 인자만 넘긴다
     default, default_nodes = pode_call(one, monkeypatch)
     on, on_nodes = pode_call(one, monkeypatch, aisle_first="true")
-    assert on.pop("nav_overrides") == launch_parts.AISLE_FIRST_OVERRIDES
-    default.pop("nav_overrides")
-    assert on == default
-    [extra] = [n for n in on_nodes if n not in default_nodes]
-    assert extra == ("fleet_gz_sim", "aisle_first")
-    assert len(on_nodes) == len(default_nodes) + 1
-    # nav_overrides 파일 위에 덮는다(파일의 다른 값은 그대로)
+    assert on.pop("aisle_first") is True
+    default.pop("aisle_first")
+    assert on == default and on_nodes == default_nodes
+    # nav_overrides 파일은 그대로 넘긴다
     mine = tmp_path / "mine.yaml"
     mine.write_text("global_costmap:\n  global_costmap:\n    ros__parameters:\n"
-                    "      obstacle_layer: {enabled: true, footprint_clearing_enabled: false}\n"
                     "      update_frequency: 2.0\n")
     on, _ = pode_call(one, monkeypatch, aisle_first="1", nav_overrides=str(mine))
-    params = on["nav_overrides"]["global_costmap"]["global_costmap"]["ros__parameters"]
-    assert params == {"obstacle_layer": {"enabled": False, "footprint_clearing_enabled": False},
-                      "update_frequency": 2.0}
+    assert on["aisle_first"] is True
+    assert on["nav_overrides"] == {"global_costmap": {"global_costmap": {"ros__parameters": {
+        "update_frequency": 2.0}}}}
 
 
-def test_aisle_first_node_runs_in_the_robot_namespace_with_sim_time(one, monkeypatch):
+def test_one_pode_passes_aisle_first_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
-    from fleet_gz_sim import launch_parts
-    made = []
-    real = launch_parts.Node
-    monkeypatch.setattr(launch_parts, "Node", lambda *a, **kw: made.append(kw) or real(*a, **kw))
-    run(one, layout="v7", start="O_IN", namespace="pode3", aisle_first="true")
-    [node] = [kw for kw in made if kw.get("executable") == "aisle_first"]
-    assert node["namespace"] == "pode3" and node["parameters"] == [{"use_sim_time": True}]
-    assert node["remappings"] == launch_parts.TF_REMAPS
+    assert nav_arguments(run(one))["aisle_first"] == "false"
+    assert nav_arguments(run(one, aisle_first="true"))["aisle_first"] == "true"
 
 
 def test_aisle_first_rejects_a_typo(one):
@@ -336,21 +326,3 @@ def test_keepout_mask_file_must_exist(one, tmp_path):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     with pytest.raises(ValueError, match="keepout_mask_file"):
         run(one, layout="v7", start="O_IN", keepout_mask_file=str(tmp_path / "missing.yaml"))
-
-
-def test_aisle_first_params_differ_only_in_the_global_obstacle_layer(tmp_path):
-    need("pode_nav_config", "pode_avoidance")
-    import yaml
-    from fleet_gz_sim import launch_parts
-    base = launch_parts.share("pode_nav_config") / "params" / "nav2_params.yaml"
-    plain = yaml.safe_load(launch_parts.sim_nav_params(
-        base, tmp_path / "a.yaml", avoidance=launch_parts.avoidance_file()).read_text())
-    aisle = yaml.safe_load(launch_parts.sim_nav_params(
-        base, tmp_path / "b.yaml", overrides=launch_parts.with_aisle_first(None),
-        avoidance=launch_parts.avoidance_file()).read_text())
-    layer = aisle["global_costmap"]["global_costmap"]["ros__parameters"]["obstacle_layer"]
-    assert layer["enabled"] is False
-    plain_layer = plain["global_costmap"]["global_costmap"]["ros__parameters"]["obstacle_layer"]
-    assert plain_layer["enabled"] is True
-    layer["enabled"] = True
-    assert aisle == plain

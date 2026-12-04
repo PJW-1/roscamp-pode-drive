@@ -97,7 +97,8 @@ python3 tools/nav_bench/report.py --config docs/rl_tracks_2026-11-26/gz_demo.yam
   않으면 keeper가 켜진 채로 돈다. 후보 정책을 keeper와 같이 돌린 결과(Gazebo 5판씩, 작업 기록 28절): `aisle_first:=true`에서는
   keeper를 켜도 끈 것과 달라 보이지 않았다. 기본 전역 costmap(실물에서 `RL_POLICY`만 줬을 때와 같은 조합)에서는 keeper를 켠
   쪽이 통로 카트만 있는 `f_cart`에서 통로 안으로 지나간 판이 많았고(4/5 대 1/5) 그 시나리오의 충돌은 없었다. 카트 둘과 사람이
-  있는 `g_demo`에서는 그 조합의 다섯 판 가운데 한 판이 HALL 카트에 닿았다. `aisle_first`는 시뮬 launch에만 있다.
+  있는 `g_demo`에서는 그 조합의 다섯 판 가운데 한 판이 HALL 카트에 닿았다. `aisle_first`는 12-05부터 `pode/pode_aisle_first`
+  패키지로 옮겨 실물 launch에도 있다(`AISLE_FIRST=1 start.sh`, 기본 끔). 그 전 결과는 시뮬 시제품의 것이다.
 - 플러그인의 다가옴 막기 옵션(`closing_stop_range`, 기본 꺼짐. `pode/pode_rl_controller/README.md`)은 움직이며 다가오는 것
   앞에서 전진만 멈춘다. Gazebo 결과는 둘로 갈린다(5판씩의 약한 판정이다).
   - 한 번만 건너는 사람(`m_once`): 끈 쪽은 다섯 판 모두 닿았고 켠 쪽은 다섯 판 모두 닿지 않고 도착했다. `l_once`는 끈 쪽도

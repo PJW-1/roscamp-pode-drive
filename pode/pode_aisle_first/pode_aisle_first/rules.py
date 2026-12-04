@@ -1,6 +1,7 @@
-"""통로 먼저(시뮬 시험): 전역 costmap의 장애물 층을 끈 채 통로 안에서 지나가 보고, 못 지나가면 켠다.
+"""통로 먼저: 전역 costmap의 장애물 층을 끈 채 통로 안에서 지나가 보고, 못 지나가면 켠다.
 ROS 없이 규칙만. 시각은 밖에서 넣는다(노드 시계라 sim time을 따른다).
   AISLE: 장애물 층 끔(시작). 주행 중에 stall_s 동안 progress_m 넘게 못 움직이면 DETOUR.
+         사람을 기다리는 동안(waiting)은 그 시간을 멈춤으로 세지 않는다.
   DETOUR: 장애물 층 켬. 멈춘 곳에서 resume_m 넘게 벗어나거나 주행이 끝나거나 새 goal이 오면 AISLE.
 """
 from __future__ import annotations
@@ -28,12 +29,14 @@ class Rules:
 
 @dataclass(frozen=True)
 class State:
-    """ref, ref_t: 진척을 재는 기준 위치와 그때 시각. stall_xy: 멈춘 곳(DETOUR에서만). reason: 마지막 모드 변경의 까닭."""
+    """ref, ref_t: 진척을 재는 기준 위치와 그때 시각. stall_xy: 멈춘 곳(DETOUR에서만). reason: 마지막 모드 변경의 까닭.
+    wait_t: 사람을 기다리기 시작한 시각(AISLE에서 기다리는 동안만). 기다림이 끝나면 그만큼 ref_t를 미룬다."""
     mode: str = AISLE
     ref: tuple[float, float] | None = None
     ref_t: float = 0.0
     stall_xy: tuple[float, float] | None = None
     reason: str = ""
+    wait_t: float | None = None
 
 
 def active_goal(entries):
@@ -59,8 +62,11 @@ def goal_changed(prev: tuple[float, float] | None, goal: tuple[float, float] | N
 
 
 def step(state: State, now: float, xy: tuple[float, float] | None, moving: bool,
-         rules: Rules = Rules(), new_goal: bool = False) -> tuple[State, str]:
-    """(새 상태, 할 일) 할 일은 NONE, OBSTACLES_ON, OBSTACLES_OFF."""
+         rules: Rules = Rules(), new_goal: bool = False,
+         waiting: bool = False) -> tuple[State, str]:
+    """(새 상태, 할 일) 할 일은 NONE, OBSTACLES_ON, OBSTACLES_OFF.
+    waiting: 로봇이 사람 앞에서 서서 기다리는 중. AISLE에서는 그동안 진척 시간을 멈추고(DETOUR로 가지 않는다),
+    끝나면 기다린 만큼 기준 시각을 미뤄 기다리기 전까지 센 시간부터 다시 센다. DETOUR에는 영향이 없다."""
     # ---- 새 goal: 통로 모드에서 다시 시작한다 (앞 goal의 우회가 다음 goal로 넘어가지 않게) ----
     if new_goal:
         # 주행 중이 아닐 때 온 새 goal은 기준을 잡지 않는다 (서 있던 시간을 멈춤으로 세지 않게)
@@ -77,7 +83,11 @@ def step(state: State, now: float, xy: tuple[float, float] | None, moving: bool,
         return state, NONE
     # ---- AISLE: 주행 중이 아니면 기준을 버리고, 위치를 모르면 판단을 미룬다 ----
     if not moving:
-        return replace(state, ref=None), NONE
+        return replace(state, ref=None, wait_t=None), NONE
+    if waiting:
+        return (state if state.wait_t is not None else replace(state, wait_t=now)), NONE
+    if state.wait_t is not None:
+        state = replace(state, ref_t=state.ref_t + max(0.0, now - state.wait_t), wait_t=None)
     if xy is None:
         return state, NONE
     if state.ref is None or now < state.ref_t or math.dist(xy, state.ref) > rules.progress_m:

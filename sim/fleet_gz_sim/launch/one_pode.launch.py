@@ -37,8 +37,9 @@ ARGS = {
                             " 0.05는 D2 측정으로 고른 값(fixed_line_results.md)"),
     "plan_keep": ("true", "true(기본)면 Nav2 goal을 다시 계획할 때 길이가 비슷한 다른 길로"
                            " 바꾸지 않고 지금 길을 지킨다(pode_plan_keep). false면 main과 같다"),
-    "aisle_first": ("false", "시뮬 시험. true면 전역 costmap 장애물 층을 끈 채 통로 안에서 지나가 보고,"
-                             " 못 움직이면 aisle_first 노드가 켜서 돌아가게 한다. false면 main과 같다"),
+    "aisle_first": ("false", "true면 전역 costmap 장애물 층을 끈 채 통로 안에서 지나가 보고,"
+                             " 못 움직이면 aisle_first 노드(pode_aisle_first)가 켜서 돌아가게 한다."
+                             " 실물 launch의 같은 이름 인자와 같다. false면 main과 같다"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋도 충돌"
                                            " 검사를 켠다. 마당 goal(FollowPathGoal)은 늘 켬"),
     "mppi_auto": ("true", "false면 비교용 FollowPathMPPI(dt 0.05)를 controller 목록에 저절로"
@@ -109,8 +110,6 @@ def _start(context):
     overrides = None
     if value("nav_overrides"):
         overrides = yaml.safe_load(Path(value("nav_overrides")).read_text(encoding="utf-8"))
-    if aisle in ("true", "1"):
-        overrides = launch_parts.with_aisle_first(overrides)
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
@@ -129,11 +128,10 @@ def _start(context):
                                    if on["scan_filter"] else "",
                                    wall_band_m=float(value("wall_band_m")),
                                    plan_keep=keep in ("true", "1"),
+                                   aisle_first=aisle in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
-    if aisle in ("true", "1"):
-        actions.append(launch_parts.aisle_first(ns))
     if obstacles_file:
         actions.append(Node(package="fleet_gz_sim", executable="sim_obstacles",
                             name="sim_obstacles", output="screen",

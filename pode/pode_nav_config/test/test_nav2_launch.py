@@ -811,3 +811,49 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- 통로 먼저(aisle_first): 기본 끔. 켜면 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다 ----
+def _aisle_first(found):
+    return [n for n, _ in found if n.node_name == "/pode1/aisle_first"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_without_aisle_first_no_node_and_the_global_obstacle_layer_stays_on(value, composition):
+    more = {} if value is None else {"aisle_first": value}
+    _, found = _expand(composition, **more)
+    assert not _aisle_first(found)
+    if composition == "false":
+        planner = [n for n, _ in found][NAMES.index("planner_server")]
+        assert _global_costmap(planner)["obstacle_layer"]["enabled"] is True
+
+
+def test_aisle_first_turns_off_only_the_global_obstacle_layer_and_starts_the_node():
+    _, plain = _expand("false")
+    _, found = _expand("false", aisle_first="true")
+    [node] = _aisle_first(found)
+    assert node.node_package == "pode_aisle_first" and node.node_executable == "aisle_first"
+    assert node.expanded_remapping_rules == [("/tf", "tf"), ("/tf_static", "tf_static")]
+    planner = [n for n, _ in found][NAMES.index("planner_server")]
+    aisle = _param_files(planner)["pode1"]
+    before = _param_files([n for n, _ in plain][NAMES.index("planner_server")])["pode1"]
+    layer = aisle["global_costmap"]["global_costmap"]["ros__parameters"]["obstacle_layer"]
+    assert layer["enabled"] is False
+    layer["enabled"] = True
+    assert aisle == before  # 다른 값은 모두 같다(지역 costmap의 장애물 층 포함)
+    assert aisle["local_costmap"]["local_costmap"]["ros__parameters"]["obstacle_layer"][
+        "enabled"] is True
+
+
+def test_the_composed_global_costmap_gets_aisle_first_too():
+    _, found = _expand("true", aisle_first="true")
+    assert len(_aisle_first(found)) == 1
+    [container] = [n for n, _ in found if isinstance(n, ComposableNodeContainer)]
+    assert _global_costmap(container)["obstacle_layer"]["enabled"] is False
+
+
+def test_an_aisle_first_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="aisle_first must be true or false"):
+        _expand("false", aisle_first="yes")

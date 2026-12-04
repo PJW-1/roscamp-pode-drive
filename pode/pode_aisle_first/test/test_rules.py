@@ -1,5 +1,5 @@
 """통로 먼저 규칙(aisle_first.py): ROS 없이 상태 전이만 본다."""
-from fleet_gz_sim.aisle_first import (
+from pode_aisle_first.rules import (
     AISLE,
     DETOUR,
     NONE,
@@ -190,3 +190,59 @@ def test_the_active_goal_is_the_latest_unfinished_one():
     assert active_goal([(2, b"b", 2.0), (3, b"a", 1.0)]) == b"b"
     # 받아들인 시각이 같으면(둘 다 0이어도) 목록에서 뒤에 있는 쪽이다
     assert active_goal([(3, b"a", 0.0), (2, b"b", 0.0)]) == b"b"
+
+
+# ---- 사람 기다림: 기다리는 동안은 진척 시간을 세지 않는다 ----
+def run_waiting(samples, state=None):
+    """samples: (시각, xy, 주행 중, 사람 기다림) 목록. (마지막 상태, 할 일 목록)."""
+    state = state or State()
+    actions = []
+    for now, xy, moving, waiting in samples:
+        state, action = step(state, now, xy, moving, RULES, waiting=waiting)
+        actions.append(action)
+    return state, actions
+
+
+def test_never_waiting_is_the_same_as_before():
+    samples = still(0.0, 4.5) + [(5.0, (1.0, 0.5), True)]
+    assert run(samples) == run_waiting([(*s, False) for s in samples])
+
+
+def test_waiting_for_a_person_does_not_turn_the_detour_on():
+    state, actions = run_waiting([(t / 2, (1.0, 0.5), True, True) for t in range(0, 61)])
+    assert state.mode == AISLE and set(actions) == {NONE}
+
+
+def test_the_count_before_the_wait_goes_on_after_it():
+    # 0~4 s 멈춤(4 s를 셈), 4~23.5 s 기다림, 다시 1 s 멈추면 모두 5 s라 DETOUR
+    xy = (1.0, 0.5)
+    samples = ([(t, xy, True, False) for t in (0.0, 1.0, 2.0, 3.0)]
+               + [(3.0 + t, xy, True, True) for t in range(1, 21)]
+               + [(23.5, xy, True, False), (24.4, xy, True, False)])
+    state, actions = run_waiting(samples)
+    assert state.mode == AISLE and set(actions) == {NONE}
+    assert state.ref_t == 19.5 and state.wait_t is None
+    state, actions = run_waiting([(24.5, xy, True, False)], state)
+    assert actions == [OBSTACLES_ON]
+    assert log_line(state, xy) == (
+        "aisle_first: detour on at (1.00, 0.50) after 5.0 s without progress")
+
+
+def test_progress_after_the_wait_restarts_the_count():
+    samples = ([(0.0, (1.0, 0.5), True, False), (4.0, (1.0, 0.5), True, True),
+                (10.0, (1.0, 0.5), True, False), (10.5, (1.2, 0.5), True, False)])
+    state, actions = run_waiting(samples)
+    assert state.ref == (1.2, 0.5) and state.ref_t == 10.5 and set(actions) == {NONE}
+
+
+def test_a_wait_that_ends_with_the_navigation_leaves_nothing_behind():
+    state, _ = run_waiting([(0.0, (1.0, 0.5), True, False), (1.0, (1.0, 0.5), True, True),
+                            (2.0, (1.0, 0.5), False, True)])
+    assert state.wait_t is None and state.ref is None
+
+
+def test_waiting_does_not_hold_the_detour():
+    state, actions = run_waiting([(10.0, None, False, True)], detour_state())
+    assert state.mode == AISLE and actions == [OBSTACLES_OFF]
+    state, actions = run_waiting([(10.0, (1.5, 0.5), True, True)], detour_state())
+    assert state.mode == AISLE and actions == [OBSTACLES_OFF]

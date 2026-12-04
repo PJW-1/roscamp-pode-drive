@@ -38,7 +38,7 @@ def spin_until(executor, done, timeout_s, also=lambda: None):
 
 
 def test_mode_changes_set_the_layer_then_clear_in_order(ros):
-    from fleet_gz_sim.aisle_first_node import AisleFirst
+    from pode_aisle_first.node import AisleFirst
     calls = []
     fake = rclpy.create_node("fake_costmap", namespace=NAMESPACE)
 
@@ -88,7 +88,7 @@ def path_to(x, y):
 
 
 def test_a_plan_to_another_goal_turns_the_layer_off_and_clears(ros):
-    from fleet_gz_sim.aisle_first_node import AisleFirst
+    from pode_aisle_first.node import AisleFirst
     calls = []
     fake = rclpy.create_node("fake_costmap", namespace=NAMESPACE)
 
@@ -133,7 +133,7 @@ def test_the_detour_stays_on_without_plans_while_the_goal_is_active(ros):
     from action_msgs.msg import GoalStatus, GoalStatusArray
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
-    from fleet_gz_sim.aisle_first_node import AisleFirst
+    from pode_aisle_first.node import AisleFirst
     calls = []
     fake = rclpy.create_node("fake_costmap", namespace=NAMESPACE)
 
@@ -183,7 +183,7 @@ def test_a_goal_that_takes_over_ends_the_detour_without_waiting_for_a_plan(ros):
     from action_msgs.msg import GoalStatus, GoalStatusArray
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
-    from fleet_gz_sim.aisle_first_node import AisleFirst
+    from pode_aisle_first.node import AisleFirst
     calls = []
     fake = rclpy.create_node("fake_costmap", namespace=NAMESPACE)
 
@@ -232,3 +232,49 @@ def test_a_goal_that_takes_over_ends_the_detour_without_waiting_for_a_plan(ros):
         executor.shutdown()
         node.destroy_node()
         fake.destroy_node()
+
+
+def test_people_wait_holds_the_stall_count_until_it_turns_false(ros):
+    from action_msgs.msg import GoalStatus, GoalStatusArray
+    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+    from std_msgs.msg import Bool
+
+    from pode_aisle_first.node import AisleFirst
+    fake = rclpy.create_node("fake_people", namespace=NAMESPACE)
+    latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                         durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    status = fake.create_publisher(GoalStatusArray, "navigate_to_pose/_action/status", latched)
+    wait = fake.create_publisher(Bool, "people_wait", 10)
+    node = AisleFirst(namespace=NAMESPACE, parameter_overrides=[
+        Parameter("stall_s", value=0.6), Parameter("tick_s", value=0.05)])
+    node.position = lambda: (1.0, 0.5)
+    executor = SingleThreadedExecutor()
+    executor.add_node(fake)
+    executor.add_node(node)
+    try:
+        assert spin_until(executor, lambda: wait.get_subscription_count() > 0, 5.0)
+        wait.publish(Bool(data=True))
+        assert spin_until(executor, lambda: node.waiting, 5.0)
+        status.publish(GoalStatusArray(status_list=[GoalStatus(status=GoalStatus.STATUS_EXECUTING)]))
+        # stall_s의 세 배를 기다려도 우회하지 않는다
+        end = time.monotonic() + 1.8
+        spin_until(executor, lambda: time.monotonic() > end, 3.0)
+        assert node.state.mode == "aisle" and node.state.wait_t is not None
+        wait.publish(Bool(data=False))
+        assert spin_until(executor, lambda: node.state.mode == "detour", 5.0)
+        assert node.ops == [("set", True)]
+    finally:
+        executor.shutdown()
+        node.destroy_node()
+        fake.destroy_node()
+
+
+def test_an_empty_people_wait_topic_subscribes_to_nothing(ros):
+    from pode_aisle_first.node import AisleFirst
+    node = AisleFirst(namespace=NAMESPACE, parameter_overrides=[
+        Parameter("people_wait_topic", value="")])
+    try:
+        assert not [s for s in node.subscriptions if s.topic_name.endswith("people_wait")]
+        assert node.waiting is False
+    finally:
+        node.destroy_node()

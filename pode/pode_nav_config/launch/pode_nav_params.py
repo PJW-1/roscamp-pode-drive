@@ -132,6 +132,20 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
     return text.replace(GOAL_SELECTOR, f'default_controller="{controller}"')
 
 
+# ---- 통로 먼저(aisle_first): 전역 장애물 층을 끈 채 시작하고 pode_aisle_first 노드가 켜고 끈다 ----
+AISLE_FIRST_COSTMAP = "global_costmap"
+
+
+def with_aisle_first(data: dict) -> dict:
+    """전역 costmap의 obstacle_layer만 끈다(enabled: false). 다른 값은 그대로다."""
+    layer = _obstacle_layer(data, AISLE_FIRST_COSTMAP)
+    if not layer:
+        raise ValueError(f"aisle_first:=true needs {AISLE_FIRST_COSTMAP}.obstacle_layer"
+                         " in the Nav2 params file")
+    layer["enabled"] = False
+    return data
+
+
 def _obstacle_layer(data: dict, costmap: str) -> dict:
     node = data.get(costmap, {}).get(costmap, {})
     return node.get("ros__parameters", {}).get("obstacle_layer", {})

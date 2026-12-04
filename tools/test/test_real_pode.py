@@ -1190,7 +1190,8 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+            "pode/pode_aisle_first")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1502,6 +1503,48 @@ def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
 
 def test_deploy_copies_the_timing_shim_package():
     assert "pode/pode_timing_shim" in _deploy_packages()
+
+
+# ---- 통로 먼저: AISLE_FIRST=1 -> aisle_first:=true (기본 끔) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"AISLE_FIRST": ""}, []),
+                                         ({"AISLE_FIRST": "0"}, []),
+                                         ({"AISLE_FIRST": "1"}, ["aisle_first:=true"])])
+def test_start_aisle_first(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("aisle_first:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_aisle_first(tmp_path, value):
+    run, args = _start_args(tmp_path, {"AISLE_FIRST": value})
+    assert run.returncode == 2 and "bad AISLE_FIRST" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_aisle_first(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", AISLE_FIRST="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_aisle_first_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch6", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "aisle_first"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "aisle_first" in _constant("NAV2_ARGS")
+
+
+def test_deploy_copies_the_aisle_first_package():
+    assert "pode/pode_aisle_first" in _deploy_packages()
 
 
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
