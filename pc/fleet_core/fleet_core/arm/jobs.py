@@ -52,6 +52,8 @@ class _Job:
     order_id: str = ""
     items: dict[str, int] = field(default_factory=dict)
     placed_total: int = 0  # 마지막 feedback의 담은 수
+    placed: dict[str, int] = field(default_factory=dict)  # 마지막 feedback의 종류별 담은 수 (목표로 자름)
+    warned: set[str] = field(default_factory=set)  # 이 목표에서 낸 경고 코드 (목표마다 한 번)
     phases: dict[str, str] = field(default_factory=dict)  # 팔 -> 마지막 진행 단계
     unlocked_holding: str = ""  # 쥔 채 락이 풀린 팔: 목표가 끝나면 보류
     paused_s: float = 0.0  # 작업대 팔이 PAUSED였던 누적 시간 (담기 시간 초과에서 뺌)
@@ -176,17 +178,38 @@ class ArmJobs:
             self._event("INFO", "ROBOT_MODE_MATCHED", "takes new trips again", arm)
         self._update_stations()
 
-    # ---- 담기 진행: 담은 수가 늘면 진행 보고 (팔 관제 합의 ⑫) ----
-    def on_fill_feedback(self, goal_id, arm, phase, placed_total) -> None:
+    # ---- 담기 진행: 종류별 담은 수가 바뀌면 진행 보고 (팔 관제 합의 ⑫, contract 1.5) ----
+    #   placed가 None이면(옛 기록 · 옛 호출) 경고 없이 goal items 앞에서부터 placed_total만큼
+    def on_fill_feedback(self, goal_id, arm, phase, placed_total, placed=None) -> None:
         r = self._job_owner(goal_id, FILL)
         if r is None:
             return
         job = r.job
         if phase:
             job.phases[arm] = phase
-        if placed_total != job.placed_total:
-            job.placed_total = placed_total
-            self._out.append(ArmFillProgress(r.name, first_items(job.items, placed_total)))
+        job.placed_total = placed_total
+        if placed:
+            # 목표에 없는 종류 · 요청 수 초과는 목표로 자르고 경고 (사용자 결정 D1)
+            kept = {item: min(count, placed[item]) for item, count in job.items.items()
+                    if placed.get(item, 0) > 0}
+            if kept != placed or sum(kept.values()) != placed_total:
+                self._warn_once(job, "FILL_PLACED_ADJUSTED",
+                                f"{job.server} goal {job.goal_id}: placed {placed} "
+                                f"(total {placed_total}) clipped to {kept}", arm)
+        else:
+            kept = first_items(job.items, placed_total)
+            if placed is not None and placed_total > 0:
+                self._warn_once(job, "FILL_PLACED_KINDS_MISSING",
+                                f"{job.server} goal {job.goal_id}: no placed kinds, "
+                                f"total {placed_total} filled in goal order {kept}", arm)
+        if kept != job.placed:
+            job.placed = kept
+            self._out.append(ArmFillProgress(r.name, dict(kept)))
+
+    def _warn_once(self, job, code, detail, arm) -> None:
+        if code not in job.warned:
+            job.warned.add(code)
+            self._event("WARN", code, detail, arm)
 
     # ---- 관리자 [복구] (팔 관제 합의 ⑧ · ⑪) ----
     def on_resume_arm(self, target) -> tuple[str, str]:
@@ -314,7 +337,7 @@ class ArmJobs:
             return
         job, r.job, r.last = r.job, None, None
         held = held or bool(job.unlocked_holding)
-        placed = first_items(job.items, job.placed_total)
+        placed = dict(job.placed)
         self._dropped_goals.add(job.goal_id)
         # 담은 수는 바로 주문에 더한다(치움 · 격리 · 고장에도 빠지지 않게)
         self._out.append(ArmFillPlaced(r.name, placed, held=held))
