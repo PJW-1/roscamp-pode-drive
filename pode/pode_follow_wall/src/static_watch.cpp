@@ -578,6 +578,7 @@ bool MatchWatch::measure(double t, ProgressState & s)
   if (&last == first || last.t <= first->t || last.r.size() != first->r.size()) {
     return false;
   }
+  last_scan_t_ = last.t;
   const Pose2 rel = compose(inverse(first->odom), last.odom);
   s.travel = std::hypot(rel.x, rel.y);
   s.turn = std::abs(wrapAngle(rel.yaw));
@@ -605,7 +606,7 @@ ProgressState MatchWatch::evaluate(double t)
   s.moving = known && s.move_votes >= p_.match_stay * votes;
   if (stay && !suspect_) {
     suspect_ = true;
-    since_ = t;
+    since_ = last_scan_t_;
     // 처음 scan을 묶는다: 바퀴를 세운 뒤에도 같은 처음 scan과 새 끝 scan으로 다시 본다
     for (const auto & sc : scans_) {
       if (sc.t >= t - p_.window) {
@@ -618,7 +619,8 @@ ProgressState MatchWatch::evaluate(double t)
     suspect_ = false;
     pinned_ = false;
   }
-  if (suspect_ && t - since_ >= p_.hold - 1e-9) {
+  // 새 scan이 의심 시작부터 hold만큼 이어져 덮었을 때만 건다(scan 없이 시계만 흘러서는 안 건다)
+  if (suspect_ && last_scan_t_ - since_ >= p_.hold - 1e-9) {
     latched_ = true;
   }
   s.suspect = suspect_ || latched_;

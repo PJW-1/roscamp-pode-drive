@@ -43,6 +43,7 @@
 - 순 이동을 쓰므로 제자리 흔들기(순 회전 0.02~0.07 rad)는 표를 세지 않는다. 2.1의 G5 원인이 구조적으로 사라진다.
 - 의심이 서면 FollowWall은 12-03과 같이 바로 (0, 0)을 낸다. 바퀴가 서면 새 odom 이동이 없으므로, 처음 scan F를 의심이 선 때의 것으로 묶고 끝 scan만 새로 받아 다시 본다. 정말 끼였으면 같은 표가 이어져 `hold` 1.0 s 뒤 진행 없음(걸어 둠)이다. 거짓이었으면(실제로는 움직였으면) 선 자리의 scan이 "움직임"에 맞아 풀린다.
 - 끝 scan(창의 마지막 scan)이 지금보다 0.5 s(주기 끊김과 같은 값) 넘게 오래되면 준비 안 됨(모름)이다. 의심 뒤 scan이 끊기면 묶어 둔 처음 scan과 같은 마지막 scan이 같은 표를 되풀이해 1 s 뒤 진행 없음이 되기 때문이다. 모름이면 의심도 풀리고 진행 없음으로 가지 않는다(gtest `MatchWatch.AStaleLastScanIsUnknownAndDoesNotConfirm`, Codex 1차 검토 2번).
+- hold는 벽시계가 아니라 scan 시각으로 잰다: 의심을 시작한 판정의 끝 scan 시각부터 새 끝 scan이 hold(1.0 s)만큼 이어져 덮어야 진행 없음이다. 끝 scan 0.5 s 규칙만으로는 의심 0.6 s 뒤 scan이 끊기면 0.4 s 뒤 새 근거 없이 확정되었다(Codex 2차 검토 1번, gtest `MatchWatch.ScansCoveringOnlyPartOfTheHoldDoNotConfirm`).
 - 걸어 둠은 12-03과 같이 끝이 다른 새 경로(`setPlan`)나 `reset`에서 푼다.
 - controller 주기가 0.5 s 넘게 끊기면(goal 사이, 다른 controller가 몬 동안) 그 동안의 이동은 적분에 없다. 그래서 odom · scan 기록을 비우고 창을 새로 시작한다(R2 63.9 s 거짓 의심의 원인, 결과 README 4절).
 
@@ -99,7 +100,7 @@
 
 - gtest `test_static_watch`: `MatchVotes.*`(같은 scan은 그대로, 옮긴 scan은 움직임, 나란한 벽은 표 없음), `MatchWatch.*`(헛돎 의심 · 진행 없음, 의심 뒤 서도 확정, 벽 1~3 cm 나란히 주행, 실제 회전 · 모서리, 제자리 헛회전 잡음, 제자리 흔들기 안 잡음(12-03 방식은 잡음을 같이 확인), 속도별 실제 주행 · 감속, 서 있음, 창 덜 참, 느린 헛돎 한계, 판별 빔 없음 = 모름, 지나가는 사람, 주기 끊김, 걸어 둠, `moving`).
 - gtest `test_static_watch`(Codex 1차 검토 뒤 더함): 끝 scan이 오래되면 모름 · 진행 없음 아님, 270° scan의 모든 방향 쓰기.
-- gtest `test_follow_wall`: `FollowWallMatchTest`(플러그인에서 헛돎 → 바로 섬 → 진행 없음, 벽 나란히 주행 의심 없음, `moving`만 바뀌어도 냄), 12-03 방식 바른 주행은 한 번만 냄, 모르는 모드 거절. 끈 상태 · 12-03 모드의 기존 시험은 그대로 통과.
+- gtest `test_follow_wall`: `FollowWallMatchTest`(플러그인에서 헛돎 → 바로 섬 → 진행 없음, 벽 나란히 주행 의심 없음, `moving`만 바뀌어도 냄, 의심이 먼저 풀리고 다른 주기에 `moving`이 참이 되는 순서에서 두 메시지 모두 냄), 12-03 방식 바른 주행은 한 번만 냄, 모르는 모드 거절. 끈 상태 · 12-03 모드의 기존 시험은 그대로 통과.
 - pytest `test_static_watch.py`: g5_1 시각 그대로 `moving` 참이면 성공, 거짓 · 없음이면 `NO_PROGRESS`, 의심 중 `moving`은 무시, 다시 보내기 거르기 3개. `test_ros_static_watch.py`: 노드가 같은 goal 다시 보내기에서 거르기 시각을 그대로 둠.
 - pytest `pode_nav_config/test/test_nav_config.py`: 시뮬 nav_overrides의 FollowWall 값이 청소 로봇 static_watch까지 남음.
 - 오프라인 재생: `results/2026-12-05/cleaner_stall/replay.py`(C++ `stall_replay`).

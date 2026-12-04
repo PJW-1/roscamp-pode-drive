@@ -216,7 +216,8 @@ private:
   std::deque<Scan> scans_;
   bool suspect_{false};
   bool latched_{false};
-  double since_{0.0};
+  double since_{0.0};  // 의심을 시작한 판정의 끝 scan 시각
+  double last_scan_t_{0.0};  // 마지막 판정(measure)이 쓴 끝 scan 시각
   bool pinned_{false};
   Scan pin_{};
 };

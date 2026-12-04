@@ -1003,6 +1003,70 @@ TEST_F(FollowWallMatchTest, AChangeOfMovingAloneIsPublished)
   EXPECT_TRUE(std::any_of(got.begin(), got.end(), [](const auto & m) {return m.moving;}));
 }
 
+// 헛돌다가(의심) 실제로 움직이기 시작한다: 묶은 처음 scan은 어느 가설에도 맞지 않아 의심이 먼저
+// 풀리고(moving 거짓), 창이 헛돈 구간을 지난 뒤 다른 주기에 moving이 참이 된다. 둘 다 내보낸다
+class FollowWallMatchLongHoldTest : public FollowWallMatchTest
+{
+protected:
+  FollowWallMatchLongHoldTest()
+  {
+    extra_params_.push_back({"FollowWall.static_watch.hold", 1.0});
+  }
+};
+
+TEST_F(FollowWallMatchLongHoldTest, TheClearAndALaterMovingAreBothPublished)
+{
+  fw_->feedMap(worldMap({}, {}));
+  const std::vector<Seg> room{{0.5, 1.0, 4.5, 1.0}, {4.5, 1.0, 4.5, 3.0}, {4.5, 3.0, 0.5, 3.0},
+    {0.5, 3.0, 0.5, 1.0}};
+  std::vector<pode_follow_wall::msg::StaticWatch> got;
+  auto sub = node_->create_subscription<pode_follow_wall::msg::StaticWatch>(
+    "FollowWall/static_watch", 100,
+    [&](pode_follow_wall::msg::StaticWatch::ConstSharedPtr m) {got.push_back(*m);});
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node_->get_node_base_interface());
+  for (int i = 0; i < 40 && node_->count_publishers("FollowWall/static_watch") == 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  Pose truth{1.2, kPathY, 0.0};
+  double est_x = 1.2;
+  double last = node_->now().seconds();
+  int suspect_at = -1, clear_at = -1, moving_at = -1;
+  for (int k = 0; k < 160; ++k) {
+    const double now = node_->now().seconds();
+    if (suspect_at >= 0) {truth.x += 0.12 * (now - last);}  // 의심부터 바퀴가 바닥을 문다
+    last = now;
+    watchStep({est_x, kPathY, 0.0}, truth, room, 0.005);
+    const auto & s = fw_->watchState();
+    ASSERT_FALSE(s.no_progress) << k;
+    if (s.suspect && suspect_at < 0) {suspect_at = k;}
+    if (suspect_at >= 0 && !s.suspect && clear_at < 0) {
+      clear_at = k;
+      EXPECT_FALSE(s.moving);
+    }
+    if (clear_at >= 0 && s.moving && moving_at < 0) {moving_at = k;}
+    est_x += 0.12 * 0.025;
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  for (int i = 0; i < 10; ++i) {
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  ASSERT_GE(suspect_at, 0);
+  ASSERT_GT(clear_at, suspect_at);
+  ASSERT_GT(moving_at, clear_at);
+  // 메시지: 의심 → 풀림(moving 거짓) → 그 뒤 moving 참
+  auto it = std::find_if(got.begin(), got.end(), [](const auto & m) {return m.suspect;});
+  ASSERT_NE(it, got.end());
+  it = std::find_if(it, got.end(), [](const auto & m) {return !m.suspect;});
+  ASSERT_NE(it, got.end());
+  EXPECT_FALSE(it->moving);
+  it = std::find_if(it, got.end(), [](const auto & m) {return m.moving;});
+  ASSERT_NE(it, got.end());
+  EXPECT_FALSE(it->suspect);
+}
+
 TEST_F(FollowWallTest, AnUnknownProgressModeIsRefused)
 {
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("fw_bad_mode");
