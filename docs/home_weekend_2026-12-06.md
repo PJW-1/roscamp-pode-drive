@@ -11,9 +11,9 @@
 | 번호 | 일 | 브랜치 | 끝 커밋 | 판정 | 상태 |
 |---|---|---|---|---|---|
 | G0 | 동시 2개 시험 | `docs/home-weekend-2026-12-06` (`results/2026-12-05/gz_concurrency/`) | `0d1f5de2` | **2개 불가**(compute p95 1.31 · 1.47배 > 1.10) | 끝(Codex 지적 반영: 분석기 반올림 · NaN · 구간 이름 확인, 시험 5개) |
-| G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6`), 로봇 쪽 `…-progress-…`(`0f3f2ffb`), 관제 쪽 `…-fleet-…`(`b206fd6b`), Gazebo 판 `exp/cleaner-static-v2-gz-2026-12-05` | 판 기준 커밋(판 전) | | **로봇 쪽:** G5 거짓 의심 원인 확정(벽 나란히 주행이 아니라 제자리 좌우 흔들기, 3 s에 w 부호 7~9번, Σ\|w\| 0.50~0.61 rad인데 순 회전 0.02~0.07 rad). 새 끼임 판정 `progress_mode: match`(처음 · 끝 scan 맞춤 투표, 기본 끔), 오프라인 재생: G5 세 판 정상 창 의심 0, R2 헛돎 뒤 진행 없음. pode_fsm 531 passed(Windows). Codex 1회차 지적 5개 고치는 중. **관제 쪽:** 끔 80판 main과 바이트까지 같음, fleet_core 2037 passed. 정정: 앞서 적은 켬 덮은 비율 이득(0.867→0.940)은 진행점 결함 때문이었고, 고친 뒤 통로 0.867(v1과 같음) · 넓은 곳 0.800(v1 0.773). 남는 이득은 바퀴 단축(통로 157.35→126.1 s, 넓은 곳 191.6→151.3 s). Codex 2회차 지적 3개 고치는 중. **Gazebo:** 판 전 기준 `docs/cleaner_static_v2_gz_criteria_2026-12-05.md` 커밋(필수 16판 V5 · V8b · V1 · V2 · V3 · V7, 여유 V6), 판 스크립트 준비 중, 판은 G4 뒤 |
+| G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6`), 로봇 쪽 `…-progress-…`(`0f3f2ffb`), 관제 쪽 `…-fleet-…`(`f94a4992`), Gazebo 판 `exp/cleaner-static-v2-gz-2026-12-05` | 판 기준 커밋(판 전) | | **로봇 쪽:** G5 거짓 의심 원인 확정(벽 나란히 주행이 아니라 제자리 좌우 흔들기, 3 s에 w 부호 7~9번, Σ\|w\| 0.50~0.61 rad인데 순 회전 0.02~0.07 rad). 새 끼임 판정 `progress_mode: match`(처음 · 끝 scan 맞춤 투표, 기본 끔), 오프라인 재생: G5 세 판 정상 창 의심 0, R2 헛돎 뒤 진행 없음. pode_fsm 531 passed(Windows). Codex 1회차 지적 5개 고치는 중. **관제 쪽:** 끔 80판 main과 바이트까지 같음, fleet_core 2037 passed. 정정: 앞서 적은 켬 덮은 비율 이득(0.867→0.940)은 진행점 결함 때문이었고, 고친 뒤 통로 0.867(v1과 같음) · 넓은 곳 0.800(v1 0.773). 남는 이득은 바퀴 단축(통로 157.35→126.1 s, 넓은 곳 191.6→151.3 s). 고침-검토 3회 끝(2회차 지적 셋 고침: 시작점 전 다시 넣기 진행점 0, 거둔 뒤 시작점 닿음 무시, README 단정 완화. 3회차 결함 없음, fleet_core 2039 passed, 켬 헤드리스 100판 숫자 그대로). **Gazebo:** 판 전 기준 `docs/cleaner_static_v2_gz_criteria_2026-12-05.md` 커밋(필수 16판 V5 · V8b · V1 · V2 · V3 · V7, 여유 V6), 판 스크립트 준비 중, 판은 G4 뒤 |
 | G2 | TT-73 사람 앞 멈춤 | `feat/people-stop-2026-12-05` | `df5fbbef` | | 코드 끝(새 패키지 `pode_people_stop`: Nav2 controller 감싸개, 라이다만, 기본 끔. `people_wait` 5 Hz, pode_fsm `people_wait_topic` 기본 끔, `person_near` 자리만). 에이전트 시험: gtest 29 · 8, pytest nav_config 171 · fsm 12 · nav_bench 43 · gz 150. 내 확인(Windows): nav_config 78 passed(2 skipped), fsm `test_people_wait` 5, nav_bench 43. C++ gtest 재확인은 G4 끝난 뒤 WSL 새 복제에서(G4 칸과 CPU를 다투지 않게). 기준 초안 `df5fbbef`(문턱 확정은 3절 15). Codex 검토 중. Gazebo 판은 G4 뒤 |
-| G3 | aisle_first 로봇 쪽 이식 | `feat/aisle-first-robot-2026-12-05` | `d3257150` | | 코드 끝(새 패키지 `pode_aisle_first`, 실물 launch `AISLE_FIRST=1` 기본 끔, 사람 기다림 동안 진척 타이머 멈춤 + `people_wait` 2 s 신선도). 시험: 노드 32, nav_config 168, 시뮬 연결 34 · 101, WSL 복제 `tools/test` 276 passed. Codex 검토 중. Gazebo 판(기준 초안 `ba1132d0`, 문턱은 주 세션이 확정)은 G4 뒤 |
+| G3 | aisle_first 로봇 쪽 이식 | `feat/aisle-first-robot-2026-12-05` | `719d9c95` | | 코드 끝(새 패키지 `pode_aisle_first`, 실물 launch `AISLE_FIRST=1` 기본 끔, 사람 기다림 동안 진척 타이머 멈춤 + `people_wait` 2 s 신선도). 고침-검토 3회: 기다림 중 시계 되돌림, sim time · namespace 시험, 판 기준 정의 · 명령. 3회차에 남은 문서 지적 둘은 판 전에 고침(문서라 재검토 없음). 시험: `pode_aisle_first` 33(WSL) · 24+1 skip(Windows), nav2 launch 91, 시뮬 연결 35, WSL 새 복제 `tools/test` 276 passed. 판 전 확정 기준 `docs/aisle_first_criteria_2026-12-05.md`. Gazebo 판은 G4 뒤 |
 | G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | 기준 `a27f9c4f`, 스크립트 `bf6d5337`, 분석 고침 `e1cdbe1f` | | **Gazebo 칸 도는 중**(스모크 뒤 본 칸 03:10 시작, 약 2.5~3시간 예상). 분석기 Codex 지적 4개는 판 결과를 보기 전에 고쳐 기준 10절에 덧붙임 |
 | G5 | 복구 동작 · 장애물 옆 멈칫 | | | | 여유 있으면 |
 
@@ -80,6 +80,9 @@
 18. (G1) TT-75 v2 Gazebo 판에서 12-03의 G4(넓은 곳 치움)와 G8a(원기둥 감지 켬)는 돌리지 않는다. Gazebo를 한 번에 하나만 돌릴 수 있어 TT-73 · aisle_first 판과 시간을 나누려는 것이다. 느슨해진 점으로 기준 문서 바꾼 기록에 적었다.
 19. (G1) Gazebo에서 로봇 쪽 `progress_mode: match`는 이미 있는 `nav_overrides:=<파일>` launch 인자로 넣는다(새 launch 인자를 만들지 않음).
 
+20. (G3) aisle_first 판에서 실시간 비 0.9 미만 판은 버리지 않고 한 칸에 2판까지 남긴다(넘으면 그 장면을 새 폴더로 한 번 다시). TT-55는 버리고 보충했다. 느슨해진 점이다. 보충 판을 합치면 로그가 덮이고 보충 판의 실시간 비를 다시 거를 수 없어서 바꿨다.
+21. (G3) aisle_first 판정 문턱을 초안 값 그대로 확정했다: 끈 칸 구간 시간 ±15 % · 달린 길 ±10 % · 실제 통로 판 차 2판 이하, `f_cart` 성공하고 실제 통로 판 ≥ 8/10 · 성공 ≥ 9/10 · 접촉 0, `h_block` 성공 ≥ 9/10 · 접촉 0 · 성공 판 모두 우회 성공, 우회 비용 +15 s, 오감 1판, 10 s 멈춤 2판. 끈 RPP도 `f_cart`에서 실제 통로 판이 10/10(TT-55)이라 `f_cart`만으로는 켬 · 끔이 갈리지 않는다.
+
 ## 4. 사용자가 정할 것
 
 1. (N5) ETA 출발 보정값을 켤지: 제안 `eta_depart_s` 0.2(3 cm 중복을 뺀 값), `eta_depart_turn_rps` 0.9, 순항 비율 1.0 그대로. 날짜를 나눈 어림에서 고정 경로 구간 평균 절대 오차가 1.63 → 1.52 s, 1.29 → 1.02 s로 준다. 큰 각(0.8 rad 이상) 표본은 6개뿐이다. 코드 기본값은 모두 끔이고, `depart_s`를 관제 ETA에 잇는 한 줄은 N4 병합 뒤에 넣기를 권한다.
@@ -101,4 +104,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 03:53)
+진행 중 (2026-12-05 03:56)
