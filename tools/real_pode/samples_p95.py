@@ -5,8 +5,9 @@
 폴더에 있어야 할 것: samples.csv · runs.csv(compute_bench), exit_code.txt(compute_bench 종료 코드, 부른 셸이
 남긴다), --plans를 줄 때 window.txt(compute_bench 시작 · 끝 epoch 초 두 개).
 통과: compute_bench 종료 코드 0, 경우마다 runs.csv의 호출 수가 --n이고 오류 0, samples p95가 상한 이하,
---slow-ms 초과 0. --plans가 있으면 그 창 전체에서 계획이 1 Hz로 겹쳤는지(창 앞뒤에 계획이 있고, 창 안 계획이
-모두 성공, 계획 사이 간격 MAX_GAP_S 이하)도 본다. 종료 코드: 0 통과, 1 미달.
+--slow-ms 초과 0. --plans가 있으면 그 창 전체에서 계획이 1 Hz로 겹쳤는지(창 시작 이전의 가장 가까운 계획,
+창 안 계획, 창 끝 이후의 가장 가까운 계획이 모두 성공이고 그 연속 간격이 MAX_GAP_S 이하)도 본다.
+종료 코드: 0 통과, 1 미달.
 """
 import argparse
 import csv
@@ -60,13 +61,17 @@ def judge(folder, cases, n, max_p95, slow_ms):
 def overlap(folder, plans):
     """compute_bench 창(window.txt) 내내 1 Hz 계획이 돌았는지 -> (통과?, 설명)."""
     start, end = (float(v) for v in (Path(folder) / "window.txt").read_text().split())
-    times = sorted(float(p["t_wall"]) for p in plans)
-    inside = [p for p in plans if start <= float(p["t_wall"]) <= end]
-    span = [t for t in times if start - MAX_GAP_S <= t <= end + MAX_GAP_S]
-    gaps = [b - a for a, b in zip(span, span[1:], strict=False)]
-    before = any(t <= start for t in times)
-    after = any(t >= end for t in times)
-    all_ok = all(str(p["ok"]) == "True" for p in inside)
+    timed = sorted(plans, key=lambda p: float(p["t_wall"]))
+    inside = [p for p in timed if start <= float(p["t_wall"]) <= end]
+    # 창 경계를 덮는 가장 가까운 앞 · 뒤 계획까지 넣어 연속 간격을 본다
+    prev = [p for p in timed if float(p["t_wall"]) <= start][-1:]
+    nxt = [p for p in timed if float(p["t_wall"]) >= end][:1]
+    edges = [id(p) for p in prev + nxt]
+    seq = prev + [p for p in inside if id(p) not in edges] + nxt
+    times = [float(p["t_wall"]) for p in seq]
+    gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
+    before, after = bool(prev), bool(nxt)
+    all_ok = all(str(p["ok"]) == "True" for p in seq)
     worst = max(gaps) if gaps else math.inf
     good = before and after and all_ok and bool(inside) and worst <= MAX_GAP_S
     return good, (f"overlap: window {end - start:.0f} s, plans inside {len(inside)}, "

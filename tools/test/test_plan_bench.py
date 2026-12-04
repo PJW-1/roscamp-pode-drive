@@ -201,6 +201,19 @@ def test_the_overlap_check_needs_good_1hz_plans_through_the_whole_window(tmp_pat
     assert P95.overlap(d, late)[0] is False
 
 
+def test_the_plans_around_the_window_must_be_close_to_its_edges(tmp_path):
+    # 창 100~160, 계획 0 · 101 · 102 · 200: 앞뒤 계획이 있기만 해서는 안 된다
+    d = _bench_dir(tmp_path, GOOD, window=(100.0, 160.0))
+    sparse = [{"t_wall": str(v), "ok": "True"} for v in (0.0, 101.0, 102.0, 200.0)]
+    assert P95.overlap(d, sparse)[0] is False
+    # 창 경계를 덮는 가장 가까운 앞 · 뒤 계획까지 1 s 간격이면 통과
+    tight = [{"t_wall": str(v), "ok": "True"} for v in [99.5 + k for k in range(62)]]
+    assert P95.overlap(d, tight)[0] is True
+    # 창 바로 앞 계획이 실패면 덮지 못한 것이다
+    failed_edge = [dict(x, ok="False") if x["t_wall"] == "99.5" else x for x in tight]
+    assert P95.overlap(d, failed_edge)[0] is False
+
+
 # ---- 첫 호출(새 goal)과 같은 goal 재계획 ----
 def test_each_pair_records_its_first_call_and_then_replans():
     assert bench.kinds(3) == ["first", "replan", "replan"]
@@ -228,3 +241,29 @@ def test_summarize_splits_first_and_replan_per_pair():
             for k, v in (("first", 30.0), ("replan", 2.0), ("replan", 3.0))]
     [s] = bench.summarize(rows)
     assert (s["first_ms"], s["replan_max_ms"], s["plan_max_ms"]) == (30.0, 3.0, 30.0)
+
+
+def test_failed_startup_calls_are_kept_but_not_judged_as_plans():
+    def row(kind, ok, ms):
+        return {"pair": "A:B", "kind": kind, "ok": ok, "planning_ms": ms, "wall_ms": ms or 5.0,
+                "length_m": 1.0 if ok else 0.0, "poses": 20 if ok else 0}
+    rows = [row("startup_fail", False, None), row("startup_fail", False, None),
+            row("startup", True, 50.0), row("first", True, 10.0)]
+    t = bench.totals(rows)
+    assert (t["startup_fails"], t["plans"], t["ok"], t["startup_ms"]) == (2, 2, 2, 50.0)
+    never = [row("startup_fail", False, None)]
+    t = bench.totals(never)
+    assert (t["startup_fails"], t["plans"], t["ok"], t["startup_ms"]) == (1, 0, 0, None)
+    assert bench.totals_pass(t) is False
+    assert bench.totals_pass(bench.totals(rows)) is True
+    [s] = bench.summarize(rows)
+    assert (s["n"], s["ok"]) == (2, 2)
+
+
+def test_the_ready_file_names_this_process_and_its_start():
+    line = bench.ready_line(4242, 1700000000.5)
+    assert line == "4242 1700000000.500\n"
+    assert bench.ready_matches(line, 4242, 1699999990.0) is True
+    assert bench.ready_matches(line, 4243, 1699999990.0) is False
+    assert bench.ready_matches(line, 4242, 1700000001.0) is False  # 이 프로세스보다 오래된 파일
+    assert bench.ready_matches("", 4242, 0.0) is False

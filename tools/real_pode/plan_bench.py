@@ -13,10 +13,12 @@ global costmap은 static_layer + inflation_layer만 둔다(scan이 없어 obstac
 장면(--scene)의 상자는 지도 사본에 칠한다(정적 장애물로 본다. 라이다 장애물 층과 같지는 않다).
 smac_lattice는 nav2.launch.py smac_lattice:=true와 같은 함수(with_smac_lattice)로 덮는다.
 
-결과(--out): plans.csv(부를 때마다, kind = startup(시작 첫 성공) · first(새 goal 첫 호출) · replan(같은 goal
-재계획), t_wall = 부른 시각 epoch), summary.csv · summary.json(쌍마다 · 전체. plan_p95 · plan_max는 세 종류를
-모두 넣는다), paths.json(쌍마다 첫 경로), params.yaml(띄운 설정), sysinfo.txt, ready(시작 첫 계획이 성공한 시각),
-서버 로그 *.log. 버리는 호출(warmup)은 없다.
+결과(--out): plans.csv(부를 때마다, kind = startup_fail(시작 첫 성공 전에 실패한 호출, 1 s 간격 최대 60번) ·
+startup(시작 첫 성공) · first(새 goal 첫 호출) · replan(같은 goal 재계획), t_wall = 부른 시각 epoch),
+summary.csv · summary.json(쌍마다 · 전체. plans · ok · plan_p95 · plan_max는 startup · first · replan을 넣고,
+startup_fail은 startup_fails로 따로 센다), paths.json(쌍마다 첫 경로), params.yaml(띄운 설정), sysinfo.txt,
+ready("<이 프로세스 pid> <시작 첫 계획이 성공한 epoch>", 60번 안에 성공하지 못하면 만들지 않고 종료 코드 1),
+서버 로그 *.log. 버리는 호출(warmup)은 없다. 출력 폴더가 이미 있으면 시작하지 않는다.
 """
 import argparse
 import csv
@@ -156,16 +158,27 @@ def duration_step(k, n_pairs, replans):
     return (k // replans) % n_pairs, ("first" if k % replans == 0 else "replan")
 
 
+STARTUP_FAIL = "startup_fail"
+
+
+def _judged(rows):
+    """판정에 넣는 호출(startup · first · replan). startup_fail은 기록만 하고 따로 센다."""
+    return [r for r in rows if r["kind"] != STARTUP_FAIL]
+
+
 def _ms(rows, kind=None):
     return [r["planning_ms"] for r in rows if r["ok"] and (kind is None or r["kind"] == kind)]
 
 
 def totals(rows):
-    """판 전체 요약. plan_p95 · plan_max는 시작 첫 계획 · 첫 호출 · 재계획을 모두 넣는다(기준 P2)."""
+    """판 전체 요약. plans · ok · plan_p95 · plan_max는 시작 첫 계획 · 첫 호출 · 재계획을
+    모두 넣는다(기준 P1 · P2). 시작 첫 성공 전 실패(startup_fail)는 startup_fails로 따로 센다."""
+    fails = len(rows) - len(_judged(rows))
+    rows = _judged(rows)
     allms, first, replan, start = _ms(rows), _ms(rows, "first"), _ms(rows, "replan"), \
         _ms(rows, "startup")
     return {
-        "plans": len(rows), "ok": sum(bool(r["ok"]) for r in rows),
+        "plans": len(rows), "ok": sum(bool(r["ok"]) for r in rows), "startup_fails": fails,
         "plan_p50_ms": percentile(allms, 50), "plan_p95_ms": percentile(allms, 95),
         "plan_max_ms": max(allms) if allms else None,
         "startup_ms": start[0] if start else None,
@@ -174,10 +187,31 @@ def totals(rows):
     }
 
 
+def totals_pass(total) -> bool:
+    """기준 P1: 시작 첫 계획이 성공했고 판정 호출이 모두 성공."""
+    return total["startup_ms"] is not None and total["plans"] > 0 and total["ok"] == total["plans"]
+
+
+def ready_line(pid, t) -> str:
+    """ready 파일 내용: 이 프로세스와 시작 첫 계획 성공 시각을 묶는다
+    (이전 판의 파일과 헷갈리지 않게)."""
+    return f"{pid} {t:.3f}\n"
+
+
+def ready_matches(text, pid, since) -> bool:
+    """ready 파일이 pid 프로세스가 since(epoch) 뒤에 쓴 것인가."""
+    parts = text.split()
+    try:
+        return len(parts) == 2 and int(parts[0]) == pid and float(parts[1]) >= since
+    except ValueError:
+        return False
+
+
 def summarize(rows):
-    """plans.csv 줄 -> 쌍마다 요약(성공한 계획만 시간 · 길이 통계). first_ms는 첫 호출의 최대."""
+    """plans.csv 줄 -> 쌍마다 요약(성공한 계획만 시간 · 길이 통계, startup_fail은 넣지 않는다).
+    first_ms는 첫 호출의 최대."""
     by_pair = {}
-    for r in rows:
+    for r in _judged(rows):
         by_pair.setdefault(r["pair"], []).append(r)
     out = []
     for pair, items in by_pair.items():
@@ -386,19 +420,24 @@ def main(argv=None):
                 if wait > 0:
                     time.sleep(wait)
 
-        # 시작 첫 계획: costmap이 지도를 받기 전의 실패는 버리고 첫 성공을 startup으로 남긴다(판정에 넣는다)
-        first = pairs[0]
+        # 시작 첫 계획: 첫 성공은 startup(판정에 넣는다), 그 전 실패는 startup_fail(따로 센다)
+        first, started = pairs[0], False
         for _ in range(60):
             row = call(first[0], first[1], first[2], -1, "startup")
-            if row["ok"]:
-                rows.append(row)
+            started = row["ok"]
+            if not started:
+                row["kind"] = STARTUP_FAIL
+            rows.append(row)
+            if started:
                 break
             time.sleep(1.0)
+        if started:  # 다른 측정이 이 파일을 기다린다(이름을 바꿔 한 번에 나타나게)
+            (out / "ready.tmp").write_text(ready_line(os.getpid(), time.time()))
+            (out / "ready.tmp").rename(out / "ready")
         else:
-            raise RuntimeError("no successful plan within 60 s")
-        (out / "ready").write_text(f"{time.time():.3f}\n")  # 다른 측정이 이 파일을 기다린다
+            print("no successful plan within 60 tries", file=sys.stderr)
 
-        if args.duration > 0:
+        if started and args.duration > 0:
             t0, k, c0, mine = time.monotonic(), 0, _ticks(pid), []
             while time.monotonic() - t0 < args.duration:
                 index, kind = duration_step(k, len(pairs), max(1, args.replans))
@@ -410,7 +449,7 @@ def main(argv=None):
             for r in mine:
                 r["cpu_ms_per_plan"] = cpu
             rows += mine
-        else:
+        elif started:
             for pair, start, goal in pairs:
                 t0, c0, mine = time.monotonic(), _ticks(pid), []
                 for i, kind in enumerate(kinds(args.n)):
@@ -434,7 +473,7 @@ def main(argv=None):
         w.writerows(rows)
     summary = summarize(rows)
     with open(out / "summary.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(summary[0]))
+        w = csv.DictWriter(f, fieldnames=list(summary[0]) if summary else ["pair"])
         w.writeheader()
         w.writerows(summary)
     total = {"planner": args.planner, "lattice": args.lattice, "set": extra,
@@ -444,11 +483,12 @@ def main(argv=None):
     for s in summary:
         print(f"{s['pair']:12s} ok {s['ok']}/{s['n']} p50 {s['plan_p50_ms']} p95 "
               f"{s['plan_p95_ms']} max {s['plan_max_ms']} len {s['length_m']}")
-    print(f"all: ok {total['ok']}/{total['plans']} p95 {total['plan_p95_ms']} "
+    print(f"all: ok {total['ok']}/{total['plans']} startup_fails {total['startup_fails']} "
+          f"p95 {total['plan_p95_ms']} "
           f"max {total['plan_max_ms']} ms (startup {total['startup_ms']}, first max "
           f"{total['first_max_ms']}, replan max {total['replan_max_ms']}), "
           f"planner VmHWM {hwm} kB -> {out}")
-    return 0 if total["ok"] == total["plans"] else 1
+    return 0 if totals_pass(total) else 1
 
 
 if __name__ == "__main__":

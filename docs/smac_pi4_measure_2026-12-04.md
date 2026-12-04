@@ -31,9 +31,9 @@ unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT ROS_STATIC_PEERS ROS_LOCALHOST_ONLY
 export ROS_DOMAIN_ID=71 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 D=logs/smac_$(date +%F_%H%M); mkdir -p $D
 vcgencmd measure_temp; vcgencmd get_throttled | tee $D/throttled_start.txt
-# compute_bench(도메인 72): 시작 · 끝 시각(window.txt)과 종료 코드(exit_code.txt)를 남긴다
+# compute_bench(도메인 72): 시작 · 끝 시각(window.txt)과 종료 코드(exit_code.txt)를 남긴다. 폴더가 이미 있으면 안 돈다
 cb() {
-  mkdir -p "$1"; local s; s=$(date +%s.%N)
+  mkdir "$1" || return 1; local s; s=$(date +%s.%N)
   ROS_DOMAIN_ID=72 $(ros2 pkg prefix pode_compute_bench)/lib/pode_compute_bench/compute_bench \
     --nav2-params $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/nav2_params.yaml \
     --map maps/arena_v7_a.yaml --cases smac_pi4_cases.yaml --n 600 --warmup 100 --out "$1" \
@@ -51,15 +51,17 @@ cb() {
 | 7~12 | **계획 중 controller(3절)** | 아래 블록 |
 | 12~13 | 끝 확인 | `vcgencmd measure_temp; vcgencmd get_throttled \| tee $D/throttled_end.txt` |
 
-계획 중 controller(3절): planner가 첫 계획에 성공한 뒤(`ready` 파일)에만 compute_bench를 시작한다. plan_bench 300 s 안에 compute_bench(경우 두 개, 경우마다 약 35 s + 띄우기)가 끝난다.
+계획 중 controller(3절): planner가 첫 계획에 성공한 뒤(`ready` 파일)에만 compute_bench를 시작한다. plan_bench 300 s 안에 compute_bench(경우 두 개, 경우마다 약 35 s + 띄우기)가 끝난다. 다시 돌릴 때 이전 판의 폴더 · `ready`를 잘못 보지 않게, 판마다 시각을 붙인 새 폴더를 쓰고(`$R`), `ready`의 pid가 지금 띄운 plan_bench(`$BG`)이고 성공 시각이 띄운 시각(`$S`) 뒤인지 본다. 판정에는 이 블록이 마지막에 찍은 `R=` 값을 쓴다.
 
 ```bash
+R=$(date +%H%M%S); B=$D/smac_bg_$R; S=$(date +%s.%N)
 python3 plan_bench.py --planner smac_lattice --rate 1 --duration 300 --replans 5 \
-  --out $D/smac_bg > $D/smac_bg.txt 2>&1 &
+  --out $B > $B.txt 2>&1 &
 BG=$!
-until [ -f $D/smac_bg/ready ] || ! kill -0 $BG 2>/dev/null; do sleep 1; done
-if [ -f $D/smac_bg/ready ]; then cb $D/cb_with_smac; else echo "planner가 준비되지 않았다: $D/smac_bg.txt"; fi
-wait $BG
+ready() { [ -f $B/ready ] && awk -v p=$BG -v s=$S '{exit !($1 == p && $2 >= s)}' $B/ready; }
+until ready || ! kill -0 $BG 2>/dev/null; do sleep 1; done
+if ready; then cb $D/cb_with_smac_$R; else echo "planner가 준비되지 않았다: $B.txt"; fi
+wait $BG; echo "R=$R"
 ```
 
 - compute_bench는 controller 플러그인을 직접 불러 잰다. 속도 명령을 내지 않는다.
@@ -69,12 +71,12 @@ wait $BG
 
 | 기준 | 보는 곳 | 통과 |
 |---|---|---|
-| P1 | `smac_empty/summary.json`, `smac_f_cart/summary.json`의 `ok`와 `plans`(시작 첫 계획 1 + 쌍 8 × 20 = 161) | 같다 |
+| P1 | `smac_empty/summary.json`, `smac_f_cart/summary.json`의 `ok`와 `plans`(시작 첫 계획 1 + 쌍 8 × 20 = 161), `startup_ms`, `startup_fails`(시작 첫 성공 전 실패, plans.csv에 `kind=startup_fail`로 남는다. 수를 적는다) | `plans`가 161이고 `ok`와 같으며 `startup_ms`가 비지 않음(plan_bench 종료 코드 0과 같다) |
 | P2 | 같은 파일의 `plan_p95_ms` · `plan_max_ms`(시작 첫 계획 · 첫 호출 · 재계획 모두 포함. `startup_ms` · `first_max_ms` · `replan_max_ms`도 적는다) | 각각 200 ms 이하 · 450 ms 이하 |
 | P3 | `smac_1hz/plans.csv`의 `cpu_ms_per_plan` | 200 ms 이하 |
 | P4 | `summary.json`의 `planner_vm_hwm_kb` | 204800 kB 이하 |
 | P5 | `throttled_start.txt`, `throttled_end.txt` | 비트 0~3 꺼짐(0x0 또는 0x10000~0xf0000만) |
-| 3절 | `python3 samples_p95.py $D/cb_with_smac --n 600 --max-p95 25 --slow-ms 50 --plans $D/smac_bg/plans.csv` | 종료 코드 0: compute_bench 종료 코드 0, `rpp` · `mppi_l1` 모두 호출 600 · 오류 0 · p95 25 ms 이하 · 50 ms 초과 0, compute_bench 창 내내 계획이 겹침(창 앞뒤에 계획, 창 안 계획 모두 성공, 간격 2.5 s 이하) |
+| 3절 | `python3 samples_p95.py $D/cb_with_smac_$R --n 600 --max-p95 25 --slow-ms 50 --plans $D/smac_bg_$R/plans.csv` | 종료 코드 0: compute_bench 종료 코드 0, `rpp` · `mppi_l1` 모두 호출 600 · 오류 0 · p95 25 ms 이하 · 50 ms 초과 0, compute_bench 창 내내 계획이 겹침(창 시작 이전의 가장 가까운 계획 · 창 안 계획 · 창 끝 이후의 가장 가까운 계획이 모두 성공이고 그 연속 간격이 2.5 s 이하) |
 
 - 3절이 유효 조건(종료 코드 · 호출 수 · 오류 · 겹침)으로 FAIL이면 controller 미달이 아니라 판이 무효다. 원인을 적고 다시 잰다.
 - 대조(`navfn_empty`, `cb_alone`)는 표에 함께 적되 판정에 쓰지 않는다.

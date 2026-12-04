@@ -24,8 +24,8 @@ RUNS = 10  # 장면마다 칸마다 있어야 할 유효 판 수
 
 
 def usable(rows):
-    """실시간 비가 MIN_RTF 미만인 판은 판정에서 뺀다(rtf가 없으면 넣는다)."""
-    return [r for r in rows if r.get("rtf") is None or r["rtf"] >= MIN_RTF]
+    """실시간 비가 MIN_RTF 이상으로 확인된 판만 판정에 넣는다(rtf를 모르는 판도 뺀다)."""
+    return [r for r in rows if r.get("rtf") is not None and r["rtf"] >= MIN_RTF]
 
 
 def compare(a, b):

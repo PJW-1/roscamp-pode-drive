@@ -105,3 +105,13 @@ def test_the_configs_name_the_scenes_the_judge_reads():
         assert scene in cfg["scenarios"]
         assert cfg["controllers"] == ["FollowPathGoal"]
         assert all(m in cfg["movers"] for m in cfg["scenarios"][scene])
+
+
+def test_a_run_with_unknown_rtf_is_not_a_usable_run():
+    unknown = rows(S_STOP)
+    unknown[4]["rtf"] = None
+    r = cells.judge("f_cart", rows(N_STOP), unknown)
+    assert (r["s_used"], r["enough"]) == (9, False)
+    assert cells.verdict([r]) == "판정 못 함"
+    edge = rows(S_STOP, rtf=0.95)
+    assert cells.judge("f_cart", rows(N_STOP), edge)["s_used"] == 10
