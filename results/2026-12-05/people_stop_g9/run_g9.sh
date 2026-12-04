@@ -6,6 +6,7 @@
 #   G9_DOMAIN  ROS_DOMAIN_ID(기본 93)
 #   G9_WHEN    상자 놓는 때: start(기본, 관제가 뜨기 전) 또는 entry(pode1이 통로에 들어선 때). README.md 1절
 #   G9_WALL_S  launch 벽시계 상한 s(기본 1200). 넘으면 SIGINT
+#   G9_COMMIT  기록할 코드 커밋(WSL git은 Windows worktree를 못 읽으므로 넘긴다)
 #   G9_LOCK    무거운 실행 잠금 폴더(기본 /mnt/c/Users/pjw/ros2camp/.heavy_run.lock, run_bench.sh와 같은 규칙). 비우면 잠그지 않는다
 # 끝 조건: 시나리오 모니터가 끝내면(주문 1건 출고 + 주차, 또는 timeout_s 600 시뮬 s) launch가 스스로 끝난다.
 N=${1:?usage: run_g9.sh RUN_NUMBER}
@@ -44,7 +45,7 @@ if [ -n "$LOCKD" ]; then
 fi
 mkdir -p "$R"
 cd "$R" || exit 2
-echo "run_$N start $(date -Is) domain $ROS_DOMAIN_ID when $WHEN commit $(git -C "$ROOT" rev-parse --short HEAD)" | tee -a "$OUT/runs.txt"
+echo "run_$N start $(date -Is) domain $ROS_DOMAIN_ID when $WHEN commit ${G9_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}" | tee -a "$OUT/runs.txt"
 G9_RUN=$$ ros2 bag record -o "$R/bag" /pode1/sim/truth /pode1/people_wait > bag.out 2>&1 &
 BAG=$!
 G9_RUN=$$ python3 "$HERE/place_box.py" --when "$WHEN" --out "$R/box_placed.json" > place_box.out 2>&1 &
