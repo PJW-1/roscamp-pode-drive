@@ -1,0 +1,110 @@
+{
+ "planner": "smac_lattice",
+ "lattice": "diff_2p5cm_r0p20.json",
+ "set": {},
+ "scene": "empty",
+ "plans": 160,
+ "ok": 160,
+ "plan_p50_ms": 0.583,
+ "plan_p95_ms": 21.2203,
+ "plan_max_ms": 24.7153,
+ "planner_vm_hwm_kb": 61604,
+ "pairs": [
+  {
+   "pair": "O_OUT:E-3",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 10.6991,
+   "plan_p95_ms": 10.9734,
+   "plan_max_ms": 11.4479,
+   "wall_p95_ms": 12.58169999994152,
+   "length_m": 0.6034677692548271,
+   "poses": 37.0,
+   "cpu_ms_per_plan": 9.0
+  },
+  {
+   "pair": "E-3:O_OUT",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 0.5686,
+   "plan_p95_ms": 0.6033,
+   "plan_max_ms": 0.6529,
+   "wall_p95_ms": 2.3773000000346656,
+   "length_m": 0.5972867175197271,
+   "poses": 23.0,
+   "cpu_ms_per_plan": 0.5
+  },
+  {
+   "pair": "E-1:Q2",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 0.4054,
+   "plan_p95_ms": 0.6145,
+   "plan_max_ms": 0.9091,
+   "wall_p95_ms": 3.6970999999539345,
+   "length_m": 1.5671712384547907,
+   "poses": 70.0,
+   "cpu_ms_per_plan": 0.5
+  },
+  {
+   "pair": "Q2:E-1",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 21.1569,
+   "plan_p95_ms": 21.6714,
+   "plan_max_ms": 24.7153,
+   "wall_p95_ms": 27.92280000005576,
+   "length_m": 1.5489291907391218,
+   "poses": 95.0,
+   "cpu_ms_per_plan": 20.0
+  },
+  {
+   "pair": "E-3:Q2",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 0.5252,
+   "plan_p95_ms": 0.6827,
+   "plan_max_ms": 0.9055,
+   "wall_p95_ms": 4.551099999957842,
+   "length_m": 1.036098544336779,
+   "poses": 49.0,
+   "cpu_ms_per_plan": 0.0
+  },
+  {
+   "pair": "O_IN:M_E",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 0.583,
+   "plan_p95_ms": 0.6357,
+   "plan_max_ms": 0.6379,
+   "wall_p95_ms": 5.079600000044593,
+   "length_m": 1.163812824423437,
+   "poses": 54.0,
+   "cpu_ms_per_plan": 0.0
+  },
+  {
+   "pair": "M_E:Q2",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 2.7723,
+   "plan_p95_ms": 2.8481,
+   "plan_max_ms": 2.9063,
+   "wall_p95_ms": 6.3680000000658765,
+   "length_m": 1.371736850030021,
+   "poses": 69.0,
+   "cpu_ms_per_plan": 1.5
+  },
+  {
+   "pair": "O_OUT:O_IN",
+   "n": 20,
+   "ok": 20,
+   "plan_p50_ms": 0.3427,
+   "plan_p95_ms": 0.4423,
+   "plan_max_ms": 0.5139,
+   "wall_p95_ms": 5.913399999940339,
+   "length_m": 0.8208230121053567,
+   "poses": 46.0,
+   "cpu_ms_per_plan": 0.5
+  }
+ ]
+}

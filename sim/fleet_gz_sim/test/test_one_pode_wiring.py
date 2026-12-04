@@ -246,6 +246,18 @@ def test_the_plan_keep_switch_reaches_pode(one, monkeypatch, text, keep):
         run(one, plan_keep="no")
 
 
+@pytest.mark.parametrize("text, smac", [(None, "false"), ("false", "false"), ("true", "true")])
+def test_the_smac_lattice_switch_reaches_nav2_and_is_off_by_default(one, text, smac):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    nav = nav_arguments(run(one, **({} if text is None else {"nav_smac_lattice": text})))
+    assert nav["smac_lattice"] == smac
+
+
+def test_a_smac_lattice_typo_starts_nothing(one):
+    with pytest.raises(ValueError, match="nav_smac_lattice"):
+        run(one, nav_smac_lattice="yes")
+
+
 def test_one_pode_passes_plan_keep_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     nav = nav_arguments(run(one))

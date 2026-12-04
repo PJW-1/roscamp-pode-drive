@@ -884,3 +884,78 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- Smac State Lattice 후보(params/smac_lattice, 기본 꺼짐) ----
+SMAC_DIR = PKG / "params" / "smac_lattice"
+SMAC = yaml.safe_load((SMAC_DIR / "smac_lattice.yaml").read_text(encoding="utf-8"))
+
+
+def _lattice(name):
+    import json
+    return json.loads((SMAC_DIR / name).read_text(encoding="utf-8"))
+
+
+def test_the_default_planner_is_still_navfn():
+    assert params("planner_server")["GridBased"]["plugin"] == "nav2_navfn_planner::NavfnPlanner"
+
+
+@pytest.mark.parametrize("name", ["diff_2p5cm_r0p10", "diff_2p5cm_r0p15", "diff_2p5cm_r0p20"])
+def test_each_lattice_file_is_a_diff_drive_set_on_the_global_costmap_grid(name):
+    data = _lattice(f"{name}.json")
+    meta = data["lattice_metadata"]
+    config = _lattice(f"{name}.config.json")
+    # 생성기 입력과 출력이 같은 값이다(다시 만들 때 이 입력을 쓴다)
+    assert {k: meta[k] for k in config} == config
+    assert meta["motion_model"] == "diff" and meta["num_of_headings"] == 16
+    assert meta["grid_resolution"] == params("global_costmap", "global_costmap")["resolution"]
+    assert meta["number_of_trajectories"] == len(data["primitives"])
+    # 제자리 회전(길이 0)이 있다: 차동 구동이 서서 돈다
+    assert any(p["trajectory_length"] == 0 for p in data["primitives"])
+
+
+def test_the_candidate_lattice_turns_on_the_pode_fsm_arc_radius():
+    block = SMAC["planner_server"]["ros__parameters"]["GridBased"]
+    meta = _lattice(block["lattice_file"])["lattice_metadata"]
+    assert meta["turning_radius"] == TURN_RADIUS_M
+
+
+def test_the_smac_footprint_is_the_local_costmap_body_polygon():
+    smac = SMAC["global_costmap"]["global_costmap"]["ros__parameters"]
+    local = params("local_costmap", "local_costmap")
+    assert smac["footprint"] == local["footprint"]
+    assert smac["footprint_padding"] == local["footprint_padding"] == 0.0
+
+
+def test_the_smac_planner_does_not_reverse_and_answers_within_its_time_cap():
+    block = SMAC["planner_server"]["ros__parameters"]["GridBased"]
+    assert block["allow_reverse_expansion"] is False
+    assert params("controller_server")["FollowPath"]["allow_reversing"] is False
+    # 행동 트리가 1 Hz로 다시 계획하므로 한 번 계획은 1 s보다 짧게 끝나야 한다
+    assert 0 < block["max_planning_time"] < 1.0
+    assert block["tolerance"] == params("planner_server")["GridBased"]["tolerance"]
+
+
+def test_with_smac_lattice_replaces_only_the_planner_block_and_the_global_footprint():
+    data = copy.deepcopy(PARAMS)
+    owners.with_smac_lattice(data, SMAC, SMAC_DIR)
+    block = data["planner_server"]["ros__parameters"]["GridBased"]
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert Path(block["lattice_filepath"]) == SMAC_DIR / "diff_2p5cm_r0p10.json"
+    assert "lattice_file" not in block and "use_astar" not in block
+    costmap = data["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert costmap["footprint"] == params("local_costmap", "local_costmap")["footprint"]
+    # 나머지 global costmap 값과 다른 노드는 그대로다
+    before = params("global_costmap", "global_costmap")
+    assert {k: v for k, v in costmap.items() if not k.startswith("footprint")} == {
+        k: v for k, v in before.items() if not k.startswith("footprint")}
+    for node in data:
+        if node not in ("planner_server", "global_costmap"):
+            assert data[node] == PARAMS[node]
+    # 원본 overlay는 바꾸지 않는다
+    assert "lattice_file" in SMAC["planner_server"]["ros__parameters"]["GridBased"]
+
+
+def test_with_smac_lattice_refuses_a_missing_primitives_file(tmp_path):
+    with pytest.raises(ValueError, match="no lattice primitives file"):
+        owners.with_smac_lattice(copy.deepcopy(PARAMS), SMAC, tmp_path)

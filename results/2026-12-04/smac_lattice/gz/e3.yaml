@@ -1,0 +1,38 @@
+# Smac Lattice 1단계(docs/smac_lattice_criteria_2026-12-04.md 4절): O_OUT -> E-3 장면 e3_box.
+# 출발 · 도착 자세와 기둥 둘은 exp/mppi-0b6-2026-12-03의 docs/mppi_sim_tune_2026-12-02/e3_box.yaml과 같다
+# (그 브랜치 bench_node의 legs · chain은 main에 없어 한 방향 O_OUT -> E-3만 잰다. 돌아오기는 bench_node가 RPP로 한다).
+world: arena
+robot: pode1
+controllers: [FollowPathGoal]
+repeats: 5
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.18, y: 0.62, yaw_deg: 140.4403}  # O_OUT
+goal: {x: 0.64, y: 0.24, yaw_deg: -39.5597}  # E-3(O_OUT에서 온 방향)
+park: {x: 5.0, y: 5.0}
+
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.405, 0.77]
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:
+  post_sw:  # 실물 12-02 E-3 근처 반사 자리를 본뜬 기둥
+    shape: cylinder
+    size: [0.02, 0.25]
+    path: [[0.50, 0.09]]
+    speed: 0.0
+  post_ne:
+    shape: cylinder
+    size: [0.015, 0.25]
+    path: [[0.685, 0.345]]
+    speed: 0.0
+
+scenarios:
+  e3_box: [post_sw, post_ne]

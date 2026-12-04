@@ -450,8 +450,16 @@ def test_sim_dock_stub_moves_the_pode_fsm_dock_aside(made):
     assert params(stand_in)["dock_stub"] is True
 
 
+@pytest.mark.parametrize("text, smac", [(None, "false"), ("true", "true")])
+def test_smac_lattice_reaches_every_robots_nav2_only_when_asked(made, text, smac):
+    actions = run(made, **({} if text is None else {"nav_smac_lattice": text}))
+    navs = includes(actions, "nav2.launch.py")
+    assert len(navs) == 3
+    assert {launch_args(n)["smac_lattice"] for n in navs} == {smac}
+
+
 @pytest.mark.parametrize("name", ["sim_dock_stub", "fleet_check", "gui", "monitor",
-                                  "nav_composition", "keepout"])
+                                  "nav_composition", "keepout", "nav_smac_lattice"])
 def test_a_misspelt_switch_stops_the_launch(made, name):
     with pytest.raises(ValueError, match=name):
         run(made, **{name: "ture"})

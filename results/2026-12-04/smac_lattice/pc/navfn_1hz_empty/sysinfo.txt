@@ -1,0 +1,3 @@
+host DESKTOP-6OULORO x86_64 date 2026-12-04 12:13:01
+planner navfn lattice (yaml) set {} scene empty n 20 warmup 2 rate 1.0 duration 60.0
+map /mnt/c/Users/pjw/ros2camp/wt/n5-smac/tools/real_pode/maps/arena_v7_a.yaml domain 79 nproc 16 loadavg (0.80126953125, 1.1474609375, 0.89794921875)

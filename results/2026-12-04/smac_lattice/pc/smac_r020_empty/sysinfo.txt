@@ -1,0 +1,3 @@
+host DESKTOP-6OULORO x86_64 date 2026-12-04 12:11:48
+planner smac_lattice lattice diff_2p5cm_r0p20.json set {} scene empty n 20 warmup 2 rate 0.0 duration 0.0
+map /mnt/c/Users/pjw/ros2camp/wt/n5-smac/tools/real_pode/maps/arena_v7_a.yaml domain 79 nproc 16 loadavg (1.4833984375, 1.33935546875, 0.9345703125)

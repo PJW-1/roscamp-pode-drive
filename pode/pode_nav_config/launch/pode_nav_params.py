@@ -1,5 +1,6 @@
 # ---- Nav2 파라미터 딕셔너리에 회피·피어 설정을 합치는 도우미 ----
 import copy
+from pathlib import Path
 
 GOAL_KEY = "follow_path_goal"
 VISION_KEY = "vision_obstacles"
@@ -135,3 +136,27 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
 def _obstacle_layer(data: dict, costmap: str) -> dict:
     node = data.get(costmap, {}).get(costmap, {})
     return node.get("ros__parameters", {}).get("obstacle_layer", {})
+
+
+# ---- Smac State Lattice 후보(smac_lattice:=true, 기본 꺼짐) ----
+PLANNER = "GridBased"
+SMAC_LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
+LATTICE_FILE_KEY = "lattice_file"  # overlay 안 이름. Smac이 읽는 lattice_filepath는 절대 경로로 채운다
+
+
+def with_smac_lattice(data: dict, overlay: dict, folder) -> dict:
+    """overlay(params/smac_lattice/smac_lattice.yaml)로 planner GridBased를 통째로 Smac Lattice로 바꾸고
+    global costmap 발자국을 덮는다. 동작 조각 파일은 folder 안에서 찾아 절대 경로로 넣는다."""
+    block = copy.deepcopy(overlay["planner_server"]["ros__parameters"][PLANNER])
+    if block.get("plugin") != SMAC_LATTICE_PLUGIN:
+        raise ValueError(f"{PLANNER} in the smac overlay must be {SMAC_LATTICE_PLUGIN}")
+    path = Path(folder) / block.pop(LATTICE_FILE_KEY)
+    if not path.is_file():
+        raise ValueError(f"no lattice primitives file {path}")
+    block["lattice_filepath"] = str(path)
+    planner = data["planner_server"]["ros__parameters"]
+    if PLANNER not in planner.get("planner_plugins", []):
+        raise ValueError(f"planner_plugins must hold {PLANNER}")
+    planner[PLANNER] = block
+    merge(data["global_costmap"], copy.deepcopy(overlay["global_costmap"]))
+    return data

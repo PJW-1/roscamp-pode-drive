@@ -811,3 +811,49 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- Smac State Lattice 후보(smac_lattice): 기본 꺼짐, 켜면 GridBased만 바꾸고 global 발자국을 덮는다 ----
+def _node_params(found, name, section):
+    node = [n for n, _ in found][NAMES.index(name)]
+    return _param_files(node)["pode1"][section]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_smac_lattice_the_planner_stays_navfn(value):
+    more = {} if value is None else {"smac_lattice": value}
+    _, found = _expand("false", **more)
+    planner = _node_params(found, "planner_server", "planner_server")["ros__parameters"]
+    assert planner["GridBased"]["plugin"] == "nav2_navfn_planner::NavfnPlanner"
+    costmap = _node_params(found, "planner_server", "global_costmap")["global_costmap"]
+    assert costmap["ros__parameters"]["footprint_padding"] == 0.01
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_smac_lattice_swaps_the_planner_and_uses_the_body_footprint(composition):
+    _, found = _expand(composition, smac_lattice="true")
+    if composition == "false":
+        planner = _node_params(found, "planner_server", "planner_server")["ros__parameters"]
+        block = planner["GridBased"]
+        lattice = Path(block["lattice_filepath"])
+        costmap = _node_params(found, "planner_server", "global_costmap")["global_costmap"]
+        local = _node_params(found, "controller_server", "local_costmap")["local_costmap"]
+        assert (costmap["ros__parameters"]["footprint"]
+                == local["ros__parameters"]["footprint"])
+        assert costmap["ros__parameters"]["footprint_padding"] == 0.0
+        assert planner["planner_plugins"] == ["GridBased"]
+        assert "use_astar" not in block
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        planner = {r.node_name: _params(r) for r in requests}["planner_server"]
+        block = {"plugin": planner["GridBased.plugin"]}
+        lattice = Path(planner["GridBased.lattice_filepath"])
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert lattice.is_absolute() and lattice.is_file()
+
+
+def test_a_smac_lattice_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure),
+                       match="smac_lattice must be true or false"):
+        _expand("false", smac_lattice="yes")

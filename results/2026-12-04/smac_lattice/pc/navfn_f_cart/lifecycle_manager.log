@@ -1,0 +1,15 @@
+[INFO] [1796353872.357155738] [lifecycle_manager_plan_bench]: Creating
+[INFO] [1796353872.360540938] [lifecycle_manager_plan_bench]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[INFO] [1796353872.543438438] [lifecycle_manager_plan_bench]: [34m[1mStarting managed nodes bringup...[0m[0m
+[INFO] [1796353872.543611638] [lifecycle_manager_plan_bench]: [34m[1mConfiguring map_server[0m[0m
+[INFO] [1796353872.661671239] [lifecycle_manager_plan_bench]: [34m[1mConfiguring planner_server[0m[0m
+[INFO] [1796353872.702323639] [lifecycle_manager_plan_bench]: [34m[1mActivating map_server[0m[0m
+[INFO] [1796353872.806764339] [lifecycle_manager_plan_bench]: Server map_server connected with bond.
+[INFO] [1796353872.806943139] [lifecycle_manager_plan_bench]: [34m[1mActivating planner_server[0m[0m
+[INFO] [1796353872.962819439] [lifecycle_manager_plan_bench]: Server planner_server connected with bond.
+[INFO] [1796353872.963018539] [lifecycle_manager_plan_bench]: [34m[1mManaged nodes are active[0m[0m
+[INFO] [1796353872.963150439] [lifecycle_manager_plan_bench]: [34m[1mCreating bond timer...[0m[0m
+[INFO] [1796353874.397513443] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1796353874.397838843] [lifecycle_manager_plan_bench]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_plan_bench)
+[INFO] [1796353874.398134643] [lifecycle_manager_plan_bench]: [34m[1mTerminating bond timer...[0m[0m
+[INFO] [1796353874.422766143] [lifecycle_manager_plan_bench]: Destroying lifecycle_manager_plan_bench
