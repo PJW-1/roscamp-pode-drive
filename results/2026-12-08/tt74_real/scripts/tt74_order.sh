@@ -3,14 +3,15 @@
 #   STACK=A1 TAG=1209_A1 SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash tt74_order.sh
 # 기준: docs/tt74_real_criteria_2026-12-07.md 2.2 · 2.4절, 7절 P5.
 # 스택 A1 · A2 = 후보 (가)(MPPI_G_SETTLE=1 MPPI_G_REGEN=0), B1 · B2 = 후보 (나)(MPPI_G_SETTLE=1 MPPI_G_REGEN=1).
-# 주문 두 건: A1 · B2는 RPP 먼저, B1 · A2는 후보 먼저. 주문마다 order_g.sh(CTL=RPP|G)를 부른다:
+# 주문 네 건(controller마다 2건, ABBA): A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G.
+#   스택 넷이면 후보마다 4건 · RPP 8건(6.2절 최소). 주문마다 order_g.sh(CTL=RPP|G)를 부른다:
 #   order_g.sh가 그 스택 값으로 띄우고 2.2절 파라미터 셋을 확인한 뒤 주문 R-001 한 건을 돌린다.
 #   로봇이 P-1에 서면 Ctrl+C로 그 주문을 끝낸다(order_g.sh가 PAUSE · 내리기 · 가져오기를 한다). 이 스크립트는
 #   Ctrl+C에 끝나지 않고 운영자에게 결과(SHIPPED · P-1, 주문판 빔, 메모)를 물은 뒤 다음 주문으로 간다.
-# 주의: 주문마다 스택을 새로 띄운다(controller_server 프로세스가 주문마다 하나). 같은 스택 이름의 두 주문은 같은 값이다.
+# 주의: 주문마다 스택을 새로 띄운다(controller_server 프로세스가 주문마다 하나). 같은 스택 이름의 네 주문은 같은 값이다.
 # 멈춤: order_g.sh가 쓰로틀 · 50 ms 초과 · 감시 실패 · 시작 확인 실패로 멈추면(판 기록 "멈춤:") 다음 주문을 돌지 않는다.
 # 다르게: DRY=1(명령만 출력) RVIZ=0 WS=<PC 관제 작업공간> NS=pode2
-# 결과: ../robot/<TAG>_o1_<CTL> · <TAG>_o2_<CTL>, ../runs/orders_<TAG>.csv · notes_<TAG>.csv · run_<TAG>_o*.log
+# 결과: ../robot/<TAG>_o1_<CTL> ~ <TAG>_o4_<CTL>, ../runs/orders_<TAG>.csv · notes_<TAG>.csv · run_<TAG>_o*.log
 set -uo pipefail
 STACK=${STACK:-}
 TAG=${TAG:-1209_${STACK}}
@@ -25,8 +26,8 @@ orders="$runs/orders_$TAG.csv"
 notes="$runs/notes_$TAG.csv"
 
 case $STACK in
-  A1|B2) SEQ=(RPP G) ;;
-  B1|A2) SEQ=(G RPP) ;;
+  A1|B2) SEQ=(RPP G G RPP) ;;
+  B1|A2) SEQ=(G RPP RPP G) ;;
   *) echo "bad STACK: use A1, B1, B2 or A2"; exit 2 ;;
 esac
 case $STACK in A*) REGEN=0 ;; B*) REGEN=1 ;; esac

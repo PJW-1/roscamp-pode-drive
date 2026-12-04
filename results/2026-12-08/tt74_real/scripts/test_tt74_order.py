@@ -18,21 +18,24 @@ def _dry(**extra):
     return run, run.stdout.splitlines()
 
 
-@pytest.mark.parametrize("stack, seq, regen", [("A1", ["RPP", "G"], "0"), ("B1", ["G", "RPP"], "1"),
-                                                ("B2", ["RPP", "G"], "1"), ("A2", ["G", "RPP"], "0")])
-def test_dry_orders_follow_2_4_and_pass_the_stack_values(stack, seq, regen):
+RG, GR = ["RPP", "G", "G", "RPP"], ["G", "RPP", "RPP", "G"]
+
+
+@pytest.mark.parametrize("stack, seq, regen", [("A1", RG, "0"), ("B1", GR, "1"), ("B2", RG, "1"), ("A2", GR, "0")])
+def test_dry_four_abba_orders_follow_2_4_and_pass_the_stack_values(stack, seq, regen):
     run, lines = _dry(STACK=stack, TAG=f"t_{stack}", SSH_MUX="1", OVER_SLOW_STOP="1", DOCK_STUB="1")
     assert run.returncode == 0, run.stdout + run.stderr
     heads = [ln for ln in lines if ln.startswith("== 주문 ")]
     assert heads == [f"== 주문 {k + 1}: controller {c}, TAG t_{stack}_o{k + 1}_{c}. 로봇이 P-1에 서면 Ctrl+C"
                      for k, c in enumerate(seq)]
     starts = [ln for ln in lines if "./start.sh" in ln]
-    assert starts == [f"[robot] DOCK_STUB=1 MPPI_G=1 MPPI_G_SETTLE=1 MPPI_G_REGEN={regen} ./start.sh pode2 0.12 0.10 1.5708"] * 2
+    assert starts == [f"[robot] DOCK_STUB=1 MPPI_G=1 MPPI_G_SETTLE=1 MPPI_G_REGEN={regen} ./start.sh pode2 0.12 0.10 1.5708"] * 4
     want = "True" if regen == "1" else "False"
-    assert sum(f"regenerate_noises (기대 {want})" in ln for ln in lines) == 4
+    assert sum(f"regenerate_noises (기대 {want})" in ln for ln in lines) == 8
     sels = [ln for ln in lines if ln.startswith("고름: ")]
     assert sels == [f"고름: {'FollowPathMPPI_G' if c == 'G' else 'FollowPathGoal'}" for c in seq]
-    assert sum("central 주문판이 비었나" in ln for ln in lines) == 2
+    assert sum("central 주문판이 비었나" in ln for ln in lines) == 4
+    assert lines[-1] == f"t_{stack} 끝: 주문 4건"
 
 
 @pytest.mark.parametrize("extra", [{"STACK": "X"}, {"STACK": "A1", "DOCK_STUB": "0"}, {"STACK": "A1", "SSH_MUX": "3"}])
@@ -64,14 +67,15 @@ def _fake(tmp_path, answers, **extra):
     return run, tmp_path / "tt74_real" / "runs"
 
 
-def test_fake_two_orders_record_answers_and_notes(tmp_path):
-    run, runs = _fake(tmp_path, ["y", "y", "S2 진열대에 스침", "", "n", "y", ""])
+def test_fake_four_orders_record_answers_and_notes(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "S2 진열대에 스침", "", "n", "y", "", "y", "y", "", "y", "y", ""])
     assert run.returncode == 0, run.stdout + run.stderr
     calls = (tmp_path / "calls.log").read_text().splitlines()
-    assert calls == ["CTL=G TAG=t_o1_G SETTLE=1 REGEN=1 MUX=1 OSS=1", "CTL=RPP TAG=t_o2_RPP SETTLE=1 REGEN=1 MUX=1 OSS=1"]
+    assert calls == [f"CTL={c} TAG=t_o{k}_{c} SETTLE=1 REGEN=1 MUX=1 OSS=1" for k, c in enumerate(GR, 1)]
     rows = list(csv.DictReader((runs / "orders_t.csv").open(encoding="utf-8")))
     assert [(r["order"], r["controller"], r["rc"], r["stopped"], r["shipped_at_p1"], r["board_empty"]) for r in rows] \
-        == [("1", "G", "130", "0", "y", "y"), ("2", "RPP", "130", "0", "n", "y")]
+        == [("1", "G", "130", "0", "y", "y"), ("2", "RPP", "130", "0", "n", "y"),
+            ("3", "RPP", "130", "0", "y", "y"), ("4", "G", "130", "0", "y", "y")]
     notes = list(csv.DictReader((runs / "notes_t.csv").open(encoding="utf-8")))
     assert [(n["legs"], n["code"]) for n in notes] == [("t_o1_G", "S2")]
 
@@ -81,6 +85,13 @@ def test_fake_stop_in_the_first_order_skips_the_second(tmp_path):
     assert run.returncode == 1
     assert len((tmp_path / "calls.log").read_text().splitlines()) == 1
     assert "남은 주문을 돌지 않는다" in (runs / "run_t.log").read_text(encoding="utf-8")
+
+
+def test_fake_stop_in_the_third_order_skips_the_fourth(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "", "y", "y", ""], STACK="A1", FAKE_STOP_TAG="t_o3_G")
+    assert run.returncode == 1
+    tags = [c.split()[1] for c in (tmp_path / "calls.log").read_text().splitlines()]
+    assert tags == ["TAG=t_o1_RPP", "TAG=t_o2_G", "TAG=t_o3_G"]
 
 
 def test_fake_board_not_empty_stops(tmp_path):

@@ -56,10 +56,12 @@ def order(ctl, **kw):
     return o
 
 
-def r2_all(rep=2):
-    """rep=2: 스택마다 RPP 2건 · 후보 2건(후보마다 4건, RPP 8건 = 6절 2번 최소). rep=1은 스택마다 주문 2건(2.4절 글)."""
-    seq = {"A1": (RPP, G), "B2": (RPP, G), "B1": (G, RPP), "A2": (G, RPP)}
-    return [{"scene": "R2", "stack": s, "orders": [order(c) for c in seq[s] for _ in range(rep)]}
+ABBA = {"A1": (RPP, G, G, RPP), "B2": (RPP, G, G, RPP), "B1": (G, RPP, RPP, G), "A2": (G, RPP, RPP, G)}
+
+
+def r2_all(per_stack=4):
+    """2.4절: 스택마다 주문 4건 ABBA(후보마다 4건, RPP 8건 = 6.2절 최소). per_stack=2는 그 앞 두 건만."""
+    return [{"scene": "R2", "stack": s, "tag": f"1209_{s}", "orders": [order(c) for c in ABBA[s][:per_stack]]}
             for s in ("A1", "B1", "B2", "A2")]
 
 
@@ -290,9 +292,15 @@ def test_selection_mismatch_d5_without_redo_leaves_legs_short():
 
 
 # ---- R2 덜 돔 ----
+def test_four_abba_orders_per_stack_meet_the_r2_minimum():
+    res = tj.judge(four(), r2_all())
+    assert res["candidates"]["ga"]["r2_orders"] == {"x": 4, "rpp": 8}
+    assert res["candidates"]["ga"]["r2_done"] is True and res["decision"]["provisional"] is False
+
+
 def test_two_orders_per_stack_is_short_of_the_r2_minimum():
-    # 2.4절의 "스택마다 주문 2건"(RPP 1 · 후보 1)으로는 후보 2건 · RPP 4건이라 6절 2번 최소(4 · 8)에 못 미친다
-    res = tj.judge(four(), r2_all(rep=1))
+    # 스택마다 주문 2건(RPP 1 · 후보 1)이면 후보 2건 · RPP 4건이라 6.2절 최소(4 · 8)에 못 미친다
+    res = tj.judge(four(), r2_all(per_stack=2))
     assert res["candidates"]["ga"]["r2_orders"] == {"x": 2, "rpp": 4}
     assert res["decision"]["provisional"] is True
 
@@ -356,3 +364,42 @@ def test_judge_all_reads_stacks_from_tags(tmp_path):
     assert v["decision"]["pick"] == "ga" and v["candidates"]["na"]["stacks"] == ["1208_r1_B1", "1208_r1_B2_r"]
     bad = subprocess.run(["bash", str(s / "tt74_judge_all.sh"), "--r1", "1208_x"], capture_output=True)
     assert bad.returncode == 2
+
+
+# ---- C2 범위: 스택 전체 ----
+def test_c2_is_judged_per_stack_not_over_the_candidate():
+    # A1 혼자 1 % 넘음(15/1000), A2와 합치면 15/2000으로 1 % 안이지만 스택마다 재므로 탈락
+    a1 = stack("A1")
+    a1["summary"]["predict_over_500us"] = 15
+    a2 = stack("A2")
+    a2["summary"]["predict_over_500us"] = 0
+    res = tj.judge(four(A1=a1, A2=a2), r2_all())
+    v = res["candidates"]["ga"]
+    assert "C2_r1" in v["fail"] and v["c2_r1"]["scope"] == "스택 전체"
+    assert v["c2_r1"]["stacks"]["1208_A1"]["over_frac"] == 0.015
+
+
+def test_r2_c2_sums_the_order_processes_of_a_stack():
+    # A1의 G 주문 두 프로세스: 15/1000과 0/1000 -> 합 15/2000 = 0.75 %로 1 % 안, 평균은 calls로 가중
+    r2 = r2_all()
+    xo = [o for o in r2[0]["orders"] if o["controller"] == G]
+    xo[0]["summary"].update(predict_over_500us=15, predict_us_mean=40.0)
+    xo[1]["summary"].update(predict_over_500us=0, predict_us_mean=20.0, calls=3000)
+    res = tj.judge(four(), r2)
+    v = res["candidates"]["ga"]
+    st = v["c2_r2"]["stacks"]["1209_A1"]
+    assert st["calls"] == 4000 and st["predict_over_500us"] == 15 and st["predict_us_mean"] == 25.0
+    assert v["safety"]["C2_r2"] is True and v["verdict"] == "이김"
+
+
+def test_r2_c2_unknown_when_one_order_process_has_no_summary():
+    r2 = r2_all()
+    [o for o in r2[3]["orders"] if o["controller"] == G][1]["summary"] = None  # A2의 두 번째 G 주문
+    res = tj.judge(four(), r2)
+    v = res["candidates"]["ga"]
+    assert v["safety"]["C2_r2"] is None and v["verdict"] == "판정 못 함"
+    assert v["c2_r2"]["stacks"]["1209_A2"] == {"known": False}
+
+
+def test_markdown_states_the_c2_scope():
+    assert "C2 범위: 스택 전체" in tj.to_md(tj.judge(four(), r2_all()))

@@ -29,6 +29,7 @@ PRED_MEAN_US, PRED_OVER_FRAC = 50.0, 0.01
 PRED_MIN, UNKNOWN_MAX = 0.90, 0.05
 LEGS_X, LEGS_RPP, LEGS_RPP_SKIP = 12, 24, 12
 R2_ORDERS_X, R2_ORDERS_RPP = 4, 8
+C2_SCOPE = "스택 전체"
 DIRS = ("to_e3", "to_oout")
 
 
@@ -119,6 +120,22 @@ def c2_check(summaries: list[dict | None]):
     ok = mean_us <= PRED_MEAN_US and over <= PRED_OVER_FRAC * calls
     return ok, {"known": True, "calls": calls, "predict_us_mean": mean_us, "predict_over_500us": over,
                 "over_frac": over / calls}
+
+
+def c2_stacks(groups: dict[str, list[dict | None]]):
+    """C2 범위: 스택 전체. 스택마다 그 스택 프로세스(R2는 주문마다 하나) 요약 줄을 합쳐(calls 합, 평균은 calls 가중,
+    0.5 ms 초과 수 합) 따로 잰다. 한 스택이라도 넘으면 False, 아니면 한 스택이라도 모르면 None."""
+    per = {tag: c2_check(sums) for tag, sums in groups.items()}
+    oks = [ok for ok, _ in per.values()]
+    if not oks:
+        ok = None
+    elif any(o is False for o in oks):
+        ok = False
+    elif any(o is None for o in oks):
+        ok = None
+    else:
+        ok = True
+    return ok, {"scope": C2_SCOPE, "stacks": {tag: v for tag, (_, v) in per.items()}}
 
 
 def c1_check(values: list[float], stopped: bool):
@@ -231,7 +248,7 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
         safety["S4_r1"] = not any(x.get("s4") for x in xl)
         c1, c1v = c1_check([v for x in xl for v in x.get("compute_ms", [])], stopped[c])
         safety["C1_r1"] = c1
-        c2, c2v = c2_check([s.get("summary") for s, _, _ in mine])
+        c2, c2v = c2_stacks({s["tag"]: [s.get("summary")] for s, _, _ in mine})
         safety["C2_r1"] = c2
         # R2
         orders = r2_by[c]
@@ -247,7 +264,10 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
             c1r2, c1r2v = c1_check([v for o in xo for v in o.get("compute_ms", [])],
                                    any(o.get("over_slow_stop") for o in orders))
             safety["C1_r2"] = c1r2
-            c2r2, c2r2v = c2_check([o.get("summary") for o in xo])
+            # RPP 주문 프로세스는 G를 부르지 않아 예측이 없다(calls 0): G 주문 프로세스의 요약 줄만 합친다
+            c2r2, c2r2v = c2_stacks({s.get("tag", s["stack"]): [o.get("summary") for o in s["orders"] if o["controller"] == G]
+                                     for s in (r2 or []) if cand_of(s["stack"]) == c
+                                     and any(o["controller"] == G for o in s["orders"])})
             safety["C2_r2"] = c2r2
         fail = [k for k, v in safety.items() if v is False]
         unsure = []
@@ -350,6 +370,7 @@ def to_md(res: dict) -> str:
         q = v["quality"]
         lines += ["", f"## {v['name']}: {v['verdict']}", f"- 스택 {v['stacks']}, 세는 구간 {q['n']}, 버린 구간 {v['dropped']}",
                   f"- 안전 {v['safety']}", f"- 판정 못 함 까닭 {v['unsure'] or '없음'}",
+                  f"- C2 범위: {C2_SCOPE}(스택마다 그 스택 프로세스 요약 줄 전부, 버린 구간 · 다시 돈 구간 포함)",
                   f"- C1 R1 {v['c1_r1']}, C2 R1 {v['c2_r1']}, C1 R2 {v['c1_r2']}, C2 R2 {v['c2_r2']}",
                   f"- Q1 {fmt(q['q1'])} Q2 {fmt(q['q2'])} Q3 {fmt(q['q3'])} Q4 {fmt(q['q4'])} Q5 합 {q['q5_sum']},"
                   f" 넘김 {q['n_handoff']}, 재개입 {fmt(q['reint'])}, CPU {fmt(v['cpu_mean'])}",
