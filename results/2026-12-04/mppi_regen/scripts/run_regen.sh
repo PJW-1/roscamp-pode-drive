@@ -86,10 +86,16 @@ watch_params() {  # watch_params CELL_DIR WAIT_PID CTLS...
 
 valid() {  # valid CELL_DIR SCENE CTLS...
   local dir=$1 scen=$2; shift 2
-  local c
+  local c rc
+  # 기록기가 kill -9로 끝나 metadata.yaml이 없으면 mcap을 그대로 두고 metadata만 다시 만든다(기준 10절)
+  if [ -f "$dir/$scen/bag/bag_0.mcap" ] && [ ! -f "$dir/$scen/bag/metadata.yaml" ]; then
+    timeout 300 ros2 bag reindex "$dir/$scen/bag" -s mcap > "$dir/bag_reindex.txt" 2>&1
+    echo "$(basename "$dir") bag reindex exit $?" | tee -a "$dir/bag_reindex.txt"
+  fi
   for c in "$@"; do
     python3 "$G0B6/g_valid.py" --run "$dir/$scen" --name "$c" --others "$@" > "$dir/valid_$c.json" 2> "$dir/valid_$c.err"
-    echo "$(basename "$dir") g_valid $c exit $?"
+    rc=$?
+    echo "$(basename "$dir") g_valid $c exit $rc"
   done
 }
 
@@ -103,8 +109,8 @@ tune() {  # tune OUT_ROOT CELL SCENE_FILE SCENE OVERRIDES CTLS REPS
   fi
   TUNE_OUT_ROOT="$out" bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$RG_DOMAIN" "$CFG/$sf" "$scen" "$ctls" "$reps" "$RESP" "$ovr" &
   local tpid=$!
-  # tune_cell이 칸 폴더를 만들 때까지 기다린 뒤 읽기 시작(잠금 기다림 동안에도 돈다)
-  while [ ! -d "$out/$cell" ] && kill -0 $tpid 2>/dev/null; do sleep 2; done
+  # run_bench가 잠금을 잡고 이 칸을 시작한 뒤(runs.txt의 start 줄)부터 읽는다. 그 전에는 이 칸의 controller_server가 없다
+  while ! grep -q " start " "$out/$cell/runs.txt" 2>/dev/null && kill -0 $tpid 2>/dev/null; do sleep 2; done
   watch_params "$out/$cell" $tpid $ctls &
   local wpid=$!
   wait $tpid
@@ -139,14 +145,18 @@ scene() {  # scene TAG SCENE_FILE SCENE
       tune "$RG_ROOT/sim" "RG_${t}_B$2" "$sf" "$scen" "$OB" "$CTL_B" 5 || return 1
     fi
   done
+  # 두 묶음 모두 빠진 판을 먼저 본다(빠진 판이 하나라도 있으면 어떤 보충도 돌지 않고 멈춘다)
   for g in A B; do
     if [ "$DRY" = 1 ]; then
-      echo "DRY: python3 $AN --short $RG_ROOT/sim $scen $g > $RG_ROOT/rtf_${t}_$g.txt; 모자라면 RG_${t}_${g}_r1"
+      echo "DRY: python3 $AN --short $RG_ROOT/sim $scen $g > $RG_ROOT/rtf_${t}_$g.txt"
       continue
     fi
     python3 "$AN" --short "$RG_ROOT/sim" "$scen" "$g" > "$RG_ROOT/rtf_${t}_$g.txt" || return 1
     grep -v '^rtf ' "$RG_ROOT/rtf_${t}_$g.txt"
     grep -q '^incomplete ' "$RG_ROOT/rtf_${t}_$g.txt" && { echo "RG_${t}_$g has runs with missing legs, stop"; return 1; }
+  done
+  for g in A B; do
+    if [ "$DRY" = 1 ]; then echo "DRY: 모자라면 RG_${t}_${g}_r1"; continue; fi
     ctls=$(awk '/^short /{printf "%s ", $2}' "$RG_ROOT/rtf_${t}_$g.txt")
     reps=$(awk '/^short /{if ($3 > m) m = $3} END {print m + 0}' "$RG_ROOT/rtf_${t}_$g.txt")
     [ "$reps" = 0 ] && { echo "RG_${t}_$g realtime ok"; continue; }

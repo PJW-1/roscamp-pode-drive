@@ -62,7 +62,8 @@ def run_key(r):
 
 
 def slow_runs(recs):
-    return {run_key(r) for r in recs if (x := a4.rtf(r)) is not None and x < RTF_MIN}
+    """실시간 비가 0.9 미만이거나 모르는 구간이 있는 판."""
+    return {run_key(r) for r in recs if (x := a4.rtf(r)) is None or x < RTF_MIN}
 
 
 def want_legs(scene):
@@ -142,7 +143,7 @@ def shortfall(root: Path, scene: str, group: str):
         for r in a4.load_legs(root / c):
             x = a4.rtf(r)
             lines.append(f"rtf {c} {r['controller']} {r['repeat']} {r['leg']} "
-                         f"{'none' if x is None else f'{x:.3f}'}{' drop' if x is not None and x < RTF_MIN else ''}")
+                         f"{'none' if x is None else f'{x:.3f}'}{' drop' if x is None or x < RTF_MIN else ''}")
     _, info = merge(root, scene, group)
     for ctl, k in info["short"].items():
         if k > 0:
@@ -154,11 +155,26 @@ def shortfall(root: Path, scene: str, group: str):
 
 # ---- 구간 지표 ----
 def band_of(place):
-    """띠 안이면 True. 자리를 모르면 띠 안으로 센다(기준 3절)."""
+    """띠 안이면 True. 자리를 모르면 띠 안으로 센다(기준 3절). 반올림 전 거리(goal_m_raw)가 있으면 그것으로."""
     if place is None:
         return False
-    d = place.get("goal_m")
+    d = place.get("goal_m_raw", place.get("goal_m"))
     return d is None or BAND[0] < d < BAND[1]
+
+
+def goal_m_raw(rec, cfg):
+    """settle_extra.stall_place와 같은 창의 goal 거리(반올림 없음). 창이 없으면 None."""
+    t0, t1 = rec["t_start"], rec["t_end"]
+    truth = sorted((p for p in rec["truth"] if t0 <= p[0] <= t1), key=lambda p: p[0])
+    if not truth:
+        return None
+    g = (rec["goal"]["x"], rec["goal"]["y"])
+    win = se.stall_window(truth, g, cfg["blocked_window_s"], cfg["blocked_move_m"], sa.mt.sm.XY_TOL)
+    if win is None:
+        win = se.blocked_window(truth, cfg["blocked_window_s"], cfg["blocked_move_m"])
+    if win is None:
+        return None
+    return math.dist(se.pose_at(truth, (win[0] + win[1]) / 2), g)
 
 
 def rows_of(root: Path, scene: str, pairs):
@@ -177,9 +193,11 @@ def rows_of(root: Path, scene: str, pairs):
         row["cell_repeat"] = rec.get("cell_repeat", rec["repeat"])
         row["cpu_s"], row["wall_s"], row["t_start"] = rec.get("cpu_s"), rec.get("wall_s"), rec["t_start"]
         row["status"] = rec.get("status")
+        row["wall_t0"] = rec.get("wall_t0")
         place = se.stall_place(rec, row, cfg)
         if place is not None:
             place["trial"] = row["cell_repeat"]
+            place["goal_m_raw"] = goal_m_raw(rec, cfg) if place.get("goal_m") is not None else None
         row["place"] = place
         row["band"] = band_of(place)
         out.append(row)
@@ -339,6 +357,8 @@ def judge_pair(x, y, st, seen, valid, info):
             for c, k in inf["short"].items():
                 if k > 0:
                     out["why"].append(f"{s} {short(c)} 실시간 비 보충 뒤에도 {k}판 모자람")
+            for cell, c in inf.get("incomplete", []):
+                out["why"].append(f"{cell} {short(c)} 원자료에 구간이 빠진 판(실행 고장)")
     if any(s["unknown"] for s in sx):
         out["why"].append(f"{short(x)} 몸 거리 모르는 구간 있음")
     bad_cells = [c for c, v in valid.items() if (x in v["items"] or y in v["items"]) and not ok_all(v["items"])]
@@ -356,8 +376,18 @@ def judge_pair(x, y, st, seen, valid, info):
 
 
 # ---- 판정 밖 숫자 ----
-def a_repeats(rows_by_scene):
-    """A 칸 G · G_settle_v3 멈춤을 (controller, 판 번호, 방향)으로 묶는다. 앞 구간 실패 여부도 적는다."""
+PROGRESS_FAIL = re.compile(r"\[(\d+\.\d+)\] \[[^\]]*controller_server\]: Failed to make progress")
+
+
+def progress_fails(text):
+    """launch 로그의 "Failed to make progress" 줄 벽시계 시각들."""
+    return [float(m.group(1)) for m in PROGRESS_FAIL.finditer(text)]
+
+
+def a_repeats(rows_by_scene, fails=None):
+    """A 칸 G · G_settle_v3 멈춤을 (controller, 판 번호, 방향)으로 묶는다. 앞 구간 실패 여부와
+    그 구간 시작 전 그 칸의 progress 실패 수(작업 끝 = reset이 늘어 잡음 순서가 밀림)도 적는다."""
+    fails = fails or {}
     groups = collections.defaultdict(list)
     for scene, rows in rows_by_scene.items():
         by_cell = collections.defaultdict(list)
@@ -369,8 +399,11 @@ def a_repeats(rows_by_scene):
             for i, r in enumerate(rs):
                 if r["controller"] in GROUP["A"] and sa.stalled(r):
                     prior = any(q["status"] != "SUCCEEDED" for q in rs[:i])
+                    t0 = r.get("wall_t0")
+                    pf = None if t0 is None or cell not in fails else sum(t < t0 for t in fails[cell])
                     groups[(short(r["controller"]), r["cell_repeat"], r["leg"])].append(
-                        {"cell": cell, "prior_fail": prior, "goal_m": (r["place"] or {}).get("goal_m")})
+                        {"cell": cell, "prior_fail": prior, "prior_progress_fails": pf,
+                         "goal_m": (r["place"] or {}).get("goal_m")})
     return [{"controller": k[0], "repeat": k[1], "leg": k[2], "cells": v, "n": len(v)}
             for k, v in sorted(groups.items())]
 
@@ -452,14 +485,16 @@ def tables(res):
                  f"| {f(p['goal_m'], 3)} | {p['band']} | {p['how']} | {f(p['stall_s'], 1)} | {p['blocked']} | {p['used']} |")
     L += ["", "## A 칸 판 번호 반복 (판정 밖, 기준 4절 \"5번 판을 읽는 법\")", ""]
     for g in res["a_repeats"]:
-        cs = ", ".join(f"{c['cell']}{' (앞 구간 실패)' if c['prior_fail'] else ''}" for c in g["cells"])
+        cs = ", ".join(f"{c['cell']} (앞 progress 실패 {f(c['prior_progress_fails'])}{', 앞 구간 실패' if c['prior_fail'] else ''})"
+                       for c in g["cells"])
         L.append(f"- {g['controller']} 판 {g['repeat']} {g['leg']}: {g['n']}칸 — {cs}")
     if not res["a_repeats"]:
         L.append("- A 칸 멈춤 없음")
     L += ["", "## 버린 판 · 보충", ""]
     for s in SCENES:
         for g, inf in res["info"][s].items():
-            L.append(f"- {s} {g}: 버림 {inf['dropped'] or '없음'}, 보충 {inf['added']}, 모자람 {inf['short']}")
+            L.append(f"- {s} {g}: 버림 {inf['dropped'] or '없음'}, 보충 {inf['added']}, 모자람 {inf['short']}, "
+                     f"빠진 판 {inf.get('incomplete') or '없음'}")
     L += ["", "## 칸 유효 조건 (기준 5절)", ""]
     for c, v in res["valid"].items():
         L.append(f"- {c}: {'유효' if ok_all(v['items']) else ('**유효 아님**' if ok_all(v['items']) is False else '**모름**')} "
@@ -506,10 +541,16 @@ def main(argv=None):
         used, res["info"][s] = [], {}
         for g in GROUP:
             u, res["info"][s][g] = merge(a.root, s, g)
+            res["info"][s][g]["incomplete"] = incomplete(a.root, s, g)
             used += u
+        # 쓸 판이 없어도 본 구간(버린 판)의 띠 안 멈춤 · 실패 · 접촉은 본다
+        rs = rows_of(a.root, s, [p for g in GROUP for p in seen_pairs(a.root, s, g)])
+        res["seen"][s] = seen_bad(rs)
+        rows_seen[s] = rs
         if not used:
-            res["stats"][s], res["seen"][s] = {}, seen_bad([])
-            rows_used[s], rows_seen[s] = [], []
+            res["stats"][s], rows_used[s] = {}, []
+            for r in rs:
+                r["used"] = False
             continue
         handoffs = None
         if not a.no_handoff:
@@ -519,12 +560,10 @@ def main(argv=None):
         ru = rows_of(a.root, s, used)
         for r in ru:
             used_ids.add((r["source"], r["controller"], r["cell_repeat"], r["leg"]))
-        rs = rows_of(a.root, s, [p for g in GROUP for p in seen_pairs(a.root, s, g)])
         for r in rs:
             r["used"] = (r["source"], r["controller"], r["cell_repeat"], r["leg"]) in used_ids
-        rows_used[s], rows_seen[s] = ru, rs
+        rows_used[s] = ru
         res["stats"][s] = ctl_stats(ru, s, handoffs)
-        res["seen"][s] = seen_bad(rs)
         res["dir_times"][s] = {short(x): dir_times(res["stats"][s], x, y) for x, y in PAIRS}
         for c in sorted({r["source"] for r in ru}):
             res["cell_cpu"][c] = cpu_pct([r for r in ru if r["source"] == c])
@@ -533,7 +572,11 @@ def main(argv=None):
     res["valid"] = all_valid(a.root)
     res["verdict"] = [judge_pair(x, y, res["stats"], res["seen"], res["valid"], res["info"]) for x, y in PAIRS]
     res["stalls"] = stall_list([r for s in SCENES for r in rows_seen[s]], used_ids)
-    res["a_repeats"] = a_repeats(rows_seen)
+    fails = {}
+    for s in SCENES:
+        for c in {r["source"] for r in rows_seen[s]}:
+            fails[c] = progress_fails(sa.launch_text(a.root / c / s))
+    res["a_repeats"] = a_repeats(rows_seen, fails)
     write_csv(a.out / "legs_seen.csv", [r for s in SCENES for r in rows_seen[s]])
     slim = {k: v for k, v in res.items() if k != "stats"}
     slim["stats"] = {s: {short(c): {k: v for k, v in x.items() if k not in ("reint_list",)} for c, x in st.items()}

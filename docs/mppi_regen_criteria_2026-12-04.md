@@ -8,7 +8,7 @@
 ## 1. 왜 하나
 
 - [확정] `G` 계열의 E-3 · O_OUT 목표 앞 10 s 멈춤은 목표가 앞 0.05~0.19 m에 있고 명령이 0으로 줄어드는 꼴이다(e3_stall README 0절 1번, `mppi_fwd` README 3절 6구간).
-- [확정] `regenerate_noises: false`면 잡음 행렬은 controller reset 때만 새로 뽑는다(Nav2 1.3.13 `noise_generator.cpp` `initialize` · `reset` · `generateNoisedControls`).
+- [확정] `regenerate_noises: false`면 잡음 행렬은 처음 설정할 때(`initialize`)와 reset 때만 새로 뽑는다(Nav2 1.3.13 `noise_generator.cpp` `initialize` · `reset` · `generateNoisedControls`). reset은 작업이 끝날 때(성공 · 실패 · 취소, `controller_server.cpp:794-797`)와 optimizer fallback 때(`optimizer.cpp:212`) 불린다.
 - [추측] e3_stall README는 고정 잡음 행렬의 0 고정점을 앞 꼴 멈춤의 가장 유력한 원인으로 보았다. 모형에서는 고정 잡음 450판 중 10판이 멈췄고, 매번 뽑으면 0판이었다.
 - 그래서 잡음을 주기마다 새로 뽑으면(`regenerate_noises: true`) 목표 앞 멈춤이 없어지는지, 다른 것이 나빠지지 않는지 본다. 정착 v3 위에서도 같이 본다.
 
@@ -67,10 +67,10 @@
   - X나 Y를 돈 칸 가운데 유효하지 않은 칸이 있다(5절).
 - 표준오차가 0이면 2 SE는 0이고, 차이가 0 이하여야 채운다.
 - **5번 판을 읽는 법(돌리기 전에 정함):**
-  - 정착 칸 셋에서 `G` to_e3 5번 판이 늘 선 것(e3_stall README 3.4절)은, 잡음 엔진의 뽑기 순서가 칸마다 같았기 때문일 수 있다. 그 순서는 controller 목록, 칸 안 순서, 작업 끝(reset) 수가 정한다.
+  - 정착 칸 셋에서 `G` to_e3 5번 판이 늘 선 것(e3_stall README 3.4절)은, 잡음 엔진의 뽑기 순서가 칸마다 같았기 때문일 수 있다. 그 순서는 controller 목록, 칸 안 순서, 그 앞의 reset 수(작업 끝 · progress 실패 · optimizer fallback)가 정한다.
   - 이 칸의 A 칸은 controller 목록(RPP 없음)과 칸 길이(5판)가 정착 칸과 다르다. 그래서 A 칸의 `G`가 판 번호 5에서 서지 않아도 regen 효과나 결정성 가설의 반증으로 읽지 않는다. 이 칸의 판은 0~4번뿐이다.
   - B 칸은 주기마다 잡음을 뽑으므로 판 번호 결정성이 없다. 그래서 regen 쪽은 "어느 판에서도 띠 안 멈춤 0"(1번)으로 본다.
-  - A 칸 넷(두 장면 × A1 · A2)은 controller 목록 · 순서 · 길이가 같다. 그래서 `G` · `G_settle_v3`의 멈춤이 같은 (판 번호, 방향)에서 두 칸 이상 되풀이되는지를 숫자로 적는다(6절, 판정 밖). 앞 구간이 실패하면 돌아가기 작업이 늘어 그 뒤 뽑기 순서가 어긋나므로, 그런 판은 따로 표시한다.
+  - A 칸 넷(두 장면 × A1 · A2)은 controller 목록 · 순서 · 길이가 같다. 그래서 `G` · `G_settle_v3`의 멈춤이 같은 (판 번호, 방향)에서 두 칸 이상 되풀이되는지를 숫자로 적는다(6절, 판정 밖). 앞 구간이 실패하거나 progress 실패가 나면 reset이 늘어 그 뒤 뽑기 순서가 어긋나므로, 멈춘 구간 앞의 그 칸 progress 실패 수(launch 로그 "Failed to make progress" 줄, 구간 시작 벽시계 시각 앞)와 앞 구간 실패 여부를 함께 적는다. 앞선 수가 다르면 판 번호가 같아도 같은 잡음이 아니다. optimizer fallback은 로그로 세지 못한다.
 - **문턱의 출처:**
   - 계획 2번에서 그대로 가져옴: 1번(띠 · regen 쪽 0), 3번(성공 20/20), 4번(접촉 0), 5번(지나침 평균이 regen 없는 쪽 + 2 SE 안).
   - 정착 v3 · G_fwd 기준에서 가져옴: 10 s 멈춤 · 성공 · 접촉 정의, 버린 판까지 보는 것, 미달 · 판정 못 함 규칙, 실시간 비 규칙.
@@ -109,7 +109,7 @@
 - 칸마다 controller_server CPU %(칸의 모든 쓴 구간).
 - `G_settle_v3` · `G_settle_v3_regen`의 정착 요약 줄(`timeouts / settles`).
 - **10 s 멈춤 표:** 넷 controller 모두, 멈춘 구간마다 칸 · 판 번호 · 방향 · 멈춘 자리(x, y) · `goal_m` · 띠 안 여부 · 멈춘 시간 · 쓴 구간인지. 그리고 e3_stall README의 `e3_stall_table.py`(가장 긴 0.05 m 안 머묾 창, 이 브랜치에 복사)로 창 안 명령 수(vx > 0 · vx < 0), 목표 방향 앞 · 옆 거리, 가장 가까운 장애물을 낸다.
-- **A 칸 판 번호 반복:** `G` · `G_settle_v3`의 10 s 멈춤을 (판 번호, 방향)으로 묶어 몇 칸에서 났는지. 그 판 앞에 실패 구간이 있었는지도 적는다(4절 "5번 판을 읽는 법").
+- **A 칸 판 번호 반복:** `G` · `G_settle_v3`의 10 s 멈춤을 (판 번호, 방향)으로 묶어 몇 칸에서 났는지. 그 구간 앞의 progress 실패 수와 실패 구간 여부도 적는다(4절 "5번 판을 읽는 법"). 판 번호는 bench의 `repeat`(0부터)다.
 
 ## 7. 느슨해진 기준
 
@@ -127,4 +127,13 @@
 
 ## 10. 덧붙임 (돌리는 도중에 실행 방법이 바뀌면 여기에 적는다)
 
-- (없음)
+- **19:00, 본 칸 전 · 결과 없음(연기 판만 돔).** 첫 실행(`6d211334`)은 연기 판 `RG_smoke_B`에서 멈췄다. 칸 끝에 run_bench가 Gazebo · bag 기록기에 함께 INT를 보냈는데 기록기가 10 s 안에 닫히지 않아 kill -9로 끝났고, bag에 `metadata.yaml`이 없어 `g_valid.py`가 bag을 열지 못했다(유효 조건 "모름" → 스크립트가 기준대로 멈춤). 다음을 고쳤다.
+  - `tools/nav_bench/run_bench.sh`: 칸 끝에 bag 기록기를 먼저 INT로 닫고 30 s까지 기다린 뒤 나머지를 멈춘다(이 브랜치에서만).
+  - `run_regen.sh`: `metadata.yaml`이 없으면 `ros2 bag reindex`로 metadata만 다시 만든다(mcap은 그대로, `<칸>/bag_reindex.txt`). 연기 판 bag도 이렇게 다시 만들었고(62.3 s 분량), 그 뒤 유효 조건은 모두 참이었다(regenerate_noises True 둘, 정착 줄 있음 · 없음, 지연 보상 요약 유효). 그래서 연기 판은 다시 돌지 않고 본 칸으로 넘어간다.
+- **같은 때, Codex 검토(`48163b4e..6d211334`) 반영.** 모두 조이거나 실행 결함을 고치는 쪽이다.
+  - 실시간 비를 모르는 판도 버린다(5절은 "0.9 미만"만 적었다).
+  - 원자료에 구간이 빠진 판이 있으면 분석 판정도 "판정 못 함"이다(5절 문장대로). 실행 스크립트는 두 묶음의 빠진 판을 모두 본 뒤에 보충을 돈다.
+  - 띠 판정은 반올림 전 거리로 한다(3절 열린 구간 그대로).
+  - 장면 하나에 쓸 판이 없어도 본 구간의 띠 안 멈춤 · 실패 · 접촉을 본다.
+  - `regenerate_noises` 읽기는 run_bench가 잠금을 잡고 그 칸을 시작한 뒤부터 한다(다른 controller_server의 답을 읽지 않게).
+  - 1 · 4절의 소스 서술에 처음 설정 · optimizer fallback · progress 실패를 더했다.

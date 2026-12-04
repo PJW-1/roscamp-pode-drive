@@ -174,3 +174,36 @@ def test_too_few_handoffs_gives_no_verdict():
     st, sn, valid, info = base()
     st["e3_box"][ra.G] = stat(over=(10.0,))
     assert ra.judge_pair(ra.GR, ra.G, st, sn, valid, info)["verdict"] == "판정 못 함"
+
+
+def test_unknown_rtf_run_is_dropped(tmp_path):
+    d = make_cell(tmp_path, "RG_oe3_A1", [ra.G, ra.GS], 5)
+    f = d / "legs" / f"oe3_to_e3_{ra.G}_1.json"
+    rec = json.loads(f.read_text(encoding="utf-8"))
+    rec.pop("wall_s")
+    f.write_text(json.dumps(rec), encoding="utf-8")
+    make_cell(tmp_path, "RG_oe3_A2", [ra.G, ra.GS], 5)
+    _, info = ra.merge(tmp_path, "oe3", "A")
+    assert ("RG_oe3_A1", ra.G, 1) in info["dropped"]
+    assert info["short"][ra.G] == 1
+
+
+def test_band_uses_unrounded_distance():
+    assert ra.band_of({"goal_m": 0.05, "goal_m_raw": 0.0501}) is True
+    assert ra.band_of({"goal_m": 0.25, "goal_m_raw": 0.2499}) is True
+    assert ra.band_of({"goal_m": 0.05, "goal_m_raw": 0.0499}) is False
+
+
+def test_incomplete_raw_gives_no_verdict():
+    st, sn, valid, info = base()
+    info["oe3"]["B"]["incomplete"] = [("RG_oe3_B1", ra.GR)]
+    j = ra.judge_pair(ra.GR, ra.G, st, sn, valid, info)
+    assert j["verdict"] == "판정 못 함"
+    assert any("구간이 빠진" in w for w in j["why"])
+
+
+def test_progress_fail_lines():
+    text = ("[controller_server-9] [ERROR] [1796363577.715489702] [pode1.controller_server]: Failed to make progress\n"
+            "[controller_server-9] [WARN] [1796363578.0] [pode1.controller_server]: other\n"
+            "[controller_server-9] [ERROR] [1796363588.145394547] [pode1.controller_server]: Failed to make progress\n")
+    assert ra.progress_fails(text) == [1796363577.715489702, 1796363588.145394547]

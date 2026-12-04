@@ -82,6 +82,20 @@ for scenario in "$@"; do
     rc=$?
     [ $rc = 0 ] || FAILED=1
     echo "$scenario: exit $rc, $(tail -1 "$R/bench.out")" | tee -a "$OUT/runs.txt"
+    # 시계가 살아 있을 때 bag 기록기를 먼저 닫는다(30 s까지 기다림). 다른 것과 함께 INT를 받으면 10 s 안에 안 닫혀
+    # kill -9로 metadata 없이 남은 적이 있다(12-04 저녁 regen 연기 판)
+    if [ -n "${BENCH_BAG_REGEX:-}" ]; then
+      recs=$(for p in $(mine); do tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "bag record" && echo "$p"; done)
+      if [ -n "$recs" ]; then
+        kill -INT $recs 2>/dev/null
+        for i in $(seq 30); do
+          alive=$(for p in $recs; do kill -0 "$p" 2>/dev/null && echo "$p"; done)
+          [ -z "$alive" ] && break
+          sleep 1
+        done
+        [ -n "$alive" ] && echo "$scenario: bag record did not close in 30 s" | tee -a "$OUT/runs.txt"
+      fi
+    fi
   else
     FAILED=1
   fi
