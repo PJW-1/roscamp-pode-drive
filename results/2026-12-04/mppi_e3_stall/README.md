@@ -7,10 +7,10 @@
 ## 0. 결론 먼저
 
 1. **멈춤은 두 꼴이다.** 둘 다 목표에서 6~19 cm, 명령 vx ≈ 0이다(2절 표).
-   - **앞 꼴(시뮬, once 아님):** 목표가 거의 정면(몸 기준 방향 −0.29 ~ +0.44 rad, 옆 오프셋 ≤ 3 cm), 머리도 goal 방향(오차 ≤ 0.09 rad)인데 선다. `S_oe3`의 `G`(to_oout) · `G_d066`(to_e3), `G_oe3`의 `L1` 둘, `N_e3box`의 `N04`, 정착 칸의 `G` · `G_settle`이 이 꼴이다 [확정]. 10 s 뒤 progress checker가 끊으면 0.02~0.11 s 안에 다시 움직여 도착한다 [확정].
+   - **앞 꼴(시뮬, once 아님):** 목표가 거의 정면(몸 기준 방향 −0.29 ~ +0.44 rad, 옆 오프셋 ≤ 3 cm), 머리도 goal 방향(오차 ≤ 0.09 rad)인데 선다. `S_oe3`의 `G`(to_oout) · `G_d066`(to_e3), `G_oe3`의 `L1` 둘, `N_e3box`의 `N04`, 정착 칸의 `G` · `G_settle`이 이 꼴이다 [확정]. 10 s 뒤 progress checker가 끊고(멈춤 수와 "Failed to make progress" 줄 수가 같음) 다시 움직여 도착한다 [확정]. 가장 긴 정지 창이 끝난 뒤 0.02~0.11 s 안에 움직였지만, 이 시간은 checker 실패 시각과 맞춘 값이 아니다.
    - **옆 꼴(12-02 실물, e3_side once 칸):** 머리는 goal 방향인데 목표가 몸 왼쪽 옆~뒤(+0.68 ~ +2.4 rad), 옆으로 4~10 cm 비켜 있다. 끊겨도 다시 움직이지 못하고 시간 초과로 끝난다 [확정].
-2. **E-3 칸막이 탓이 아니다** [확정]. 앞 꼴 멈춤 자리에서 가장 가까운 장애물은 칸막이(`shelf_5`, x 0.50~0.52, y 0~0.10)가 아니라 `shelf_2` 서쪽 끝(몸 중심에서 0.13~0.21 m)이고, 칸막이는 0.18~0.27 m 떨어져 있다. `S_oe3` `G`의 멈춤은 E-3가 아니라 O_OUT 앞(가장 가까운 장애물은 서쪽 벽 0.25 m)에서 났다. 옆 꼴은 칸막이에서 0.09~0.15 m지만 실물 12-02 분석은 이미 장애물 국소 최소를 낮게 봤다(`results/2026-12-02/mppi_pi4_real/analysis/ab_analysis.md` B3 · B5).
-3. **멈춘 거리는 critic이 거의 다 꺼지는 띠 안이다** [확정, 소스 + 설정]. 0.05 m < 목표 거리 < 0.25 m에서 켜져 있는 것은 GoalCritic(5 × 궤적 평균 거리) · GoalAngleCritic(3 × 평균 yaw 오차) · ConstraintCritic뿐이고 CostCritic은 충돌 · 치명 근처만 센다. 이 띠에서는 도착(0.05 m)도, RotationShim의 끝 방향 회전(0.05 m 안에서만)도 열리지 않는다.
+2. **E-3 칸막이 탓으로 보기 어렵다** [추측: 월드 거리와 라이다로는 확정, local costmap은 기록이 없어 그 비용이 궤적에 준 영향은 배제하지 못함]. 앞 꼴 멈춤 자리에서 가장 가까운 장애물은 칸막이(`shelf_5`, x 0.50~0.52, y 0~0.10)가 아니라 `shelf_2` 서쪽 끝(몸 중심에서 0.13~0.21 m)이고, 칸막이는 0.18~0.27 m 떨어져 있다. `S_oe3` `G`의 멈춤은 E-3가 아니라 O_OUT 앞(가장 가까운 장애물은 서쪽 벽 0.25 m)에서 났다. 옆 꼴은 칸막이에서 0.09~0.15 m지만 실물 12-02 분석은 이미 장애물 국소 최소를 낮게 봤다(`results/2026-12-02/mppi_pi4_real/analysis/ab_analysis.md` B3 · B5).
+3. **멈춘 거리는 critic이 거의 다 꺼지는 띠 안이다** [확정, 소스 + 설정. 단 옆 꼴 한 판(`FG_e3side_once` `G_S_once` side5 3번)은 참값 0.049 m로 띠 바로 안쪽이다. 거리는 모두 참값이고 controller가 보는 AMCL 거리와는 1~2 cm 다를 수 있다(`stall_belief_0b6.txt`)]. 0.05 m < 목표 거리 < 0.25 m에서 켜져 있는 것은 GoalCritic(5 × 궤적 평균 거리) · GoalAngleCritic(3 × 평균 yaw 오차) · ConstraintCritic뿐이고 CostCritic은 충돌 · 치명 근처만 센다. 이 띠에서는 도착(0.05 m)도, RotationShim의 끝 방향 회전(0.05 m 안에서만)도 열리지 않는다.
 4. **옆 꼴의 원인은 0.25 m 안 goal critic만으로는 차동 구동이 옆 목표로 갈 궤적을 고르지 못하는 국소 최소다** [추측, 강함]. 모형에서 옆 7 cm 자세는 잡음 고정 · 매번 새로 뽑기 모두 20/20 멈췄고, GoalAngle 문턱을 0.06으로 낮춰도 0.05 m 안에 든 것은 2/10 · 0/10이었다(5절). 12-02 분석은 GoalAngle이 GoalCritic을 누른다고 봤는데, 모형으로는 GoalAngle만의 탓이 아니다. once가 아닐 때는 shim이 빼내 준다.
 5. **앞 꼴의 원인은 고정 잡음 행렬의 0 고정점이 가장 유력하지만 확정하지 못했다.** 기록으로 확인된 차이는 "멈춘 구간은 이미 느리게 다가왔다"는 것이다(to_e3 vx 가운데: 0.10 m에서 0.052 대 0.096 m/s) [확정]. 모형(critic · 잡음 · 가속 제한 · SG 필터를 옮김, 월드 상자로 CostCritic 근사)에서는 같은 자세 · 속도에서 시작해도 거의 모두 도착했다 (고정 잡음 450판 중 10판만 멈춤). 단서 셋:
    - [확정] `regenerate_noises: false`라 잡음 행렬은 controller reset 때만 새로 뽑고, 뽑는 난수 엔진(xtensor 기본 `std::mt19937`)은 시드를 따로 주지 않는다. 그래서 같은 칸 구성 · 같은 순서면 판마다 같은 잡음 행렬을 쓸 수 있다. 멈춘 동안 명령은 매끈하게 0으로 줄었다(고정 잡음의 고정점 꼴).
@@ -108,7 +108,7 @@
 
 - [확정] 0.25 m에 들 때의 자세(방향 · yaw · 옆)는 멈춘 구간과 안 멈춘 구간이 비슷하다. 다른 것은 속도다: 멈춘 구간은 0.15 m 전부터 이미 느렸다.
 - [확정] 안 멈춘 구간에도 띠에 5 s 넘게 머문 것이 15개 있다(to_e3 8, to_oout 7). controller별로는 `L1` 140구간 중 16, `G` 80구간 중 2다. 10 s 멈춤은 이 "goal 앞 머뭇거림"의 끝자락이다 [추측].
-- [확정] 앞 꼴 멈춤은 progress checker가 끊은 뒤(`launch_1.out`의 "Failed to make progress", `S_oe3` 2줄 · `G_oe3` 2줄 = 이 칸의 멈춤 수와 같음) 0.02~0.11 s 안에 \|vx\| > 0.03을 냈다(`resume_after_s`, `G_oe3` `L1` 1은 그 뒤 0.03을 넘지 않고 천천히 도착). 끊기면 controller_server가 모든 controller를 reset하고(`controller_server.cpp:797`) 행동 트리가 local costmap을 지운 뒤 다시 보낸다(`navigate_to_pose_w_replanning_and_recovery_goal.xml` FollowPath 복구). 둘 중 무엇이 다시 움직이게 했는지는 기록으로 가를 수 없다.
+- [확정] 앞 꼴 멈춤은 progress checker가 끊은 뒤(`launch_1.out`의 "Failed to make progress", `S_oe3` 2줄 · `G_oe3` 2줄 = 이 칸의 멈춤 수와 같음) 다시 움직였다. 가장 긴 정지 창이 끝난 뒤 0.02~0.11 s 안에 \|vx\| > 0.03을 냈다(`resume_after_s`. 정지 창 끝 기준이고 checker 실패 시각과 맞춘 값이 아니라, 끊긴 것이 다시 움직인 까닭이라는 것은 [추측]이다. `G_oe3` `L1` 1은 그 뒤 0.03을 넘지 않고 천천히 도착). 끊기면 controller_server가 모든 controller를 reset하고(`controller_server.cpp:797`) 행동 트리가 local costmap을 지운 뒤 다시 보낸다(`navigate_to_pose_w_replanning_and_recovery_goal.xml` FollowPath 복구). 둘 중 무엇이 다시 움직이게 했는지는 기록으로 가를 수 없다.
 
 ### 3.4 같은 판 번호에서 반복 (`stall_repeats.txt`)
 
@@ -120,9 +120,9 @@
 ## 4. 원인 판단
 
 ### 4.1 [확정]
-1. 모든 멈춤은 0.05 m(도착) < 목표 거리 < 0.25 m의 띠에서 났다. 이 띠에서는 경로 critic 넷과 CostCritic 반발 비용이 꺼지고, 도착도 shim 끝 방향 회전도 열리지 않는다(3.1절).
+1. 멈춤은 한 판(옆 꼴, 참값 0.049 m)을 빼면 모두 0.05 m(도착) < 목표 거리 < 0.25 m의 띠에서 났다(거리는 참값. controller가 본 거리로 그 한 판이 띠 안이었는지는 가리지 못했다). 이 띠에서는 경로 critic 넷과 CostCritic 반발 비용이 꺼지고, 도착도 shim 끝 방향 회전도 열리지 않는다(3.1절).
 2. 10 s라는 길이는 progress checker(0.05 m / 10 s)가 정한다. 앞 꼴은 끊긴 뒤 다시 움직였고, 옆 꼴(once)은 끊겨도 다시 서서 시간 초과로 끝났다.
-3. 칸막이(`shelf_5`)나 다른 월드 장애물은 앞 꼴 멈춤 자리에서 몸 0.068 m 넘게 떨어져 있고 목표 자리와도 겹치지 않는다. O_OUT 앞에서도 같은 멈춤이 났다.
+3. 칸막이(`shelf_5`)나 다른 월드 장애물은 앞 꼴 멈춤 자리에서 몸 0.068 m 넘게 떨어져 있고 목표 자리와도 겹치지 않는다. O_OUT 앞에서도 같은 멈춤이 났다. 다만 local costmap이 기록되지 않아, 장애물 비용이 원인이 아니라는 것은 [추측]이다(3.2절).
 4. 멈춘 구간은 0.15 m 전부터 느리게 다가왔다(3.3절).
 5. 같은 controller 목록 · 순서의 칸 셋에서 `G` to_e3 5번 판이 반복해 섰다(3.4절).
 
@@ -139,7 +139,7 @@
 ## 5. 모형 결과 (`scripts/mppi_goal_model.py`, numpy, 기록 아님)
 
 - 옮긴 것: 고정 · 매번 잡음, 가속 제한 predict(속도 한계는 critic만, `motion_models.hpp:98-100`), 적분, gamma 항, softmax(온도 0.3), clip(`optimizer.cpp:279`), Savitzky-Golay, offset 1 명령, shift, GoalCritic · GoalAngleCritic · ConstraintCritic, CostCritic(월드 상자 연속 거리 근사). 값은 `G`(배치 500, 56 × 0.05 s).
-- 뺀 것: 0.25 m 밖 경로 critic(그래서 0.25 m 안에서 시작), RotationShim · DelayCompShim, 실제 costmap, 라이다 잡음. numpy 난수라 실제 잡음 행렬과는 다르다.
+- 뺀 것: 0.25 m 밖 경로 critic(그래서 0.25 m 안에서 시작), RotationShim · DelayCompShim, 실제 costmap, 라이다 잡음, 갱신 뒤 제어 시퀀스의 이웃 원소 사이 가속 제한(Nav2 1.3.13 `applyControlSequenceConstraints()`, 모형은 속도만 자름). numpy 난수라 실제 잡음 행렬과는 다르다. 이 빠진 가속 제한 때문에 모형의 멈춤 빈도와 고정 · 새로 뽑기 비교는 실제와 다를 수 있다.
 
 출력: `model_summary.txt`(묶음), `model_synthetic.txt`, `model_states50.txt`, `model_gang025_xy.txt`, `model_gang006_xy.txt`.
 
