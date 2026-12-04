@@ -25,7 +25,7 @@
 | N2 | 팀 PR #37을 #36 위로 | 팀 저장소 새 브랜치 `feat/sync-pode-drive-on-1.5-2026-12-05` | | | 작업 중 |
 | N3 | TT-74 실물 판정 기준 | `docs/tt74-real-criteria-2026-12-07` | `7eda3b8c` | 판 전 기준 확정 | **끝**(Codex 지적 5개 반영, 문서라 재검토 없음). 판에 쓸 코드(MPPI 묶음 · regen 스위치 · 판 · 분석 스크립트, 기준 7절 P1~P5)는 `exp/mppi-tt74-real-bundle-2026-12-05`에서 작업 중 |
 | N4 | ETA 후보 3 | `feat/eta-plan-wait-2026-12-05` | | | 작업 중 |
-| N5 | ETA 6 준비 | `feat/eta-speed-model-2026-12-05` | | | 작업 중 |
+| N5 | ETA 6 준비 | `feat/eta-speed-model-2026-12-05` | `09547d9b` | 보정값 제안: 출발 고정 0.5 s, 출발 회전 0.9 rad/s, 순항 비율 1.0 그대로(실물 RPP 0.1192 m/s = 0.994배) | 끝(코드 자리 셋 기본 끔, 기본값이 예전 ETA와 같음 시험, fleet_core 2069 passed). Codex 검토 중. `depart_s`는 아직 관제 ETA에 잇지 않음(N4와 겹침) |
 | N6 | [라] 정착 기록 첫 호출 분석 | `exp/settle-first-call-2026-12-05` | `6764e42e` | **시뮬로는 판단 못 함**(두 controller 모두 큰 값 0) | 끝(Codex 2회: 1차 분석 고침, 2차 README 주장 약화) |
 | N7 | on_move_plan 결함 | `fix/on-move-plan-stale-2026-12-05` | | | 작업 중 |
 | N8 | 개인 main에 팀 dev(+1.5) 병합 후보 | | | | 대기(N2 뒤) |
@@ -74,7 +74,8 @@
 
 ## 4. 사용자가 정할 것
 
-- (아직 없음. 일이 끝나는 대로 더한다.)
+1. (N5) ETA 출발 보정값을 켤지: 제안 `eta_depart_s` 0.5, `eta_depart_turn_rps` 0.9, 순항 비율 1.0 그대로. 날짜를 나눈 어림에서 고정 경로 구간 평균 절대 오차가 1.63 → 1.52 s, 1.29 → 1.02 s로 준다. 큰 각(0.8 rad 이상) 표본은 6개뿐이다. 코드 기본값은 모두 끔이고, `depart_s`를 관제 ETA에 잇는 한 줄은 N4 병합 뒤에 넣기를 권한다.
+2. (N5) 이어서 출발하는 구간이 길이/0.12보다 평균 1.26 s 긴 까닭(끝 감속 · 곡선 추정)과 nav_goal 직선 거리 오차를 새 실물 판으로 잴지.
 
 ## 5. PC 상태 (갱신 시각 기준)
 
@@ -84,4 +85,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 03:20)
+진행 중 (2026-12-05 03:40)
