@@ -1,0 +1,54 @@
+멈춤 꼴별 수 (칸, controller)
+  앞: 5 [('G_oe3', 'FollowPathMPPI_L1', 'to_e3'), ('N_e3box', 'FollowPathMPPI_N04', 'to_e3'), ('S_oe3', 'FollowPathMPPI_G', 'to_oout'), ('S_oe3', 'FollowPathMPPI_G_d066', 'to_e3')]
+     goal_m: 가운데 0.081, 범위 0.06 ~ 0.167
+     along_m: 가운데 0.079, 범위 0.06 ~ 0.165
+     lat_m: 가운데 -0.009, 범위 -0.03 ~ 0.016
+     goal_bearing_body: 가운데 0.078, 범위 -0.152 ~ 0.439
+     yaw_err: 가운데 -0.005, 범위 -0.048 ~ 0.072
+     still_s: 가운데 11.02, 범위 10.55 ~ 11.05
+     vx_abs: 가운데 0.0062, 범위 0.0055 ~ 0.0101
+     w_abs: 가운데 0.013, 범위 0.0045 ~ 0.0443
+     center_obst_m: 가운데 0.152, 범위 0.13 ~ 0.251
+     body_obst_m: 가운데 0.089, 범위 0.068 ~ 0.193
+     shelf5_center_m: 가운데 0.214, 범위 0.184 ~ 0.558
+     shelf2_center_m: 가운데 0.152, 범위 0.13 ~ 0.493
+  옆: 42 [('FG_e3side_once', 'FollowPathMPPI_G_S_once', 'side5'), ('FG_e3side_once', 'FollowPathMPPI_G_S_once', 'side7'), ('FG_e3side_once', 'FollowPathMPPI_G_S_once', 'side9'), ('FG_e3side_once', 'FollowPathMPPI_S_once', 'side5'), ('FG_e3side_once', 'FollowPathMPPI_S_once', 'side7'), ('FG_e3side_once', 'FollowPathMPPI_S_once', 'side9')]
+     goal_m: 가운데 0.0715, 범위 0.049 ~ 0.117
+     along_m: 가운데 0.005, 범위 -0.071 ~ 0.069
+     lat_m: 가운데 -0.069, 범위 -0.097 ~ -0.04
+     goal_bearing_body: 가운데 1.519, 범위 0.679 ~ 2.23
+     yaw_err: 가운데 0.001, 범위 -0.06 ~ 0.088
+     still_s: 가운데 30.495, 범위 13.39 ~ 39.02
+     vx_abs: 가운데 0.0043, 범위 0.0022 ~ 0.0094
+     w_abs: 가운데 0.0045, 범위 0.001 ~ 0.0102
+     center_obst_m: 가운데 0.118, 범위 0.092 ~ 0.148
+     body_obst_m: 가운데 0.06, 범위 0.033 ~ 0.089
+     shelf5_center_m: 가운데 0.118, 범위 0.092 ~ 0.148
+     shelf2_center_m: 가운데 0.2065, 범위 0.18 ~ 0.251
+  출발: 7 [('M_odom30', 'FollowPathMPPI_L1', 'to_oout'), ('N_oe3', 'FollowPathMPPI_N04', 'to_oout'), ('N_oe3', 'FollowPathMPPI_N06', 'to_oout')]
+     goal_m: 가운데 0.569, 범위 0.558 ~ 0.572
+     along_m: 가운데 0.569, 범위 0.558 ~ 0.572
+     lat_m: 가운데 -0.003, 범위 -0.004 ~ 0.006
+     goal_bearing_body: 가운데 -0.225, 범위 -1.03 ~ 1.084
+     yaw_err: 가운데 0.232, 범위 -1.095 ~ 1.035
+     still_s: 가운데 11.84, 범위 11.12 ~ 22.25
+     vx_abs: 가운데 0.0071, 범위 0.0046 ~ 0.0122
+     w_abs: 가운데 0.2893, 범위 0.1511 ~ 0.5676
+     center_obst_m: 가운데 0.134, 범위 0.132 ~ 0.142
+     body_obst_m: 가운데 0.071, 범위 0.05 ~ 0.094
+     shelf5_center_m: 가운데 0.188, 범위 0.182 ~ 0.191
+     shelf2_center_m: 가운데 0.134, 범위 0.132 ~ 0.142
+
+oe3 · e3_box MPPI(N04 · N06 뺌) to_e3 / to_oout: 멈춤 대 안 멈춤
+  to_e3 멈춤 n=3: 0.25 m 들 때 |방향| 가운데 0.115, |yaw 오차| 0.099, |옆| 0.035 m, vx@0.15 0.073, vx@0.12 0.0641, vx@0.10 0.0522; 0.06~0.20 m 띠 시간 가운데 11.52 s, 5 s 넘음 3, 최대 11.7 s
+  to_e3 안 멈춤 n=147: 0.25 m 들 때 |방향| 가운데 0.18, |yaw 오차| 0.188, |옆| 0.024 m, vx@0.15 0.1146, vx@0.12 0.1033, vx@0.10 0.0957; 0.06~0.20 m 띠 시간 가운데 2.27 s, 5 s 넘음 8, 최대 10.8 s
+  to_oout 멈춤 n=2: 0.25 m 들 때 |방향| 가운데 0.147, |yaw 오차| 0.128, |옆| 0.016 m, vx@0.15 0.0915, vx@0.12 0.0789, vx@0.10 0.0673; 0.06~0.20 m 띠 시간 가운데 6.515 s, 5 s 넘음 1, 최대 11.84 s
+  to_oout 안 멈춤 n=148: 0.25 m 들 때 |방향| 가운데 0.1235, |yaw 오차| 0.119, |옆| 0.0165 m, vx@0.15 0.1177, vx@0.12 0.1112, vx@0.10 0.1012; 0.06~0.20 m 띠 시간 가운데 1.46 s, 5 s 넘음 7, 최대 6.73 s
+
+controller별 oe3 · e3_box 구간 수, 앞 꼴 멈춤 수, 띠 시간 5 s 넘는 구간 수
+  FollowPathMPPI_G: 80, 앞 멈춤 1, 띠 5 s 넘음 2
+  FollowPathMPPI_G_d044: 20, 앞 멈춤 0, 띠 5 s 넘음 0
+  FollowPathMPPI_G_d066: 20, 앞 멈춤 1, 띠 5 s 넘음 1
+  FollowPathMPPI_G_t052: 20, 앞 멈춤 0, 띠 5 s 넘음 0
+  FollowPathMPPI_G_t078: 20, 앞 멈춤 0, 띠 5 s 넘음 0
+  FollowPathMPPI_L1: 140, 앞 멈춤 2, 띠 5 s 넘음 16

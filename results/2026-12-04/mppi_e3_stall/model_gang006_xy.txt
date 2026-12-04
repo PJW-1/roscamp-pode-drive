@@ -1,0 +1,12 @@
+ahead_020_v006_fixed: 도착 10/10, 10 s 멈춤 0, 도착 시각 가운데 1.75 · 최대 2.1 s
+ahead_020_v006_regen: 도착 10/10, 10 s 멈춤 0, 도착 시각 가운데 1.7 · 최대 1.8 s
+ahead_0085_v0_fixed: 도착 10/10, 10 s 멈춤 0, 도착 시각 가운데 0.925 · 최대 1.1 s
+ahead_0085_v0_regen: 도착 10/10, 10 s 멈춤 0, 도착 시각 가운데 0.9 · 최대 1.0 s
+side_007_v0_fixed: 도착 2/10, 10 s 멈춤 4, 도착 시각 가운데 9.75 · 최대 12.7 s
+   못 닿음 {'seed': 0, 'arrived_s': None, 'stall': True, 'end_goal_m': 0.072, 'end_yaw_err': 0.25, 'last_cmd_v': 0.0015, 'last_cmd_w': 0.01326}
+   못 닿음 {'seed': 1, 'arrived_s': None, 'stall': False, 'end_goal_m': 0.109, 'end_yaw_err': 0.554, 'last_cmd_v': -0.00385, 'last_cmd_w': -0.01662}
+   못 닿음 {'seed': 3, 'arrived_s': None, 'stall': False, 'end_goal_m': 0.082, 'end_yaw_err': 1.614, 'last_cmd_v': 0.01295, 'last_cmd_w': 0.11374}
+side_007_v0_regen: 도착 0/10, 10 s 멈춤 10, 도착 시각 가운데 None · 최대 None s
+   못 닿음 {'seed': 0, 'arrived_s': None, 'stall': True, 'end_goal_m': 0.072, 'end_yaw_err': 0.162, 'last_cmd_v': 0.00519, 'last_cmd_w': 0.02596}
+   못 닿음 {'seed': 1, 'arrived_s': None, 'stall': True, 'end_goal_m': 0.072, 'end_yaw_err': 0.179, 'last_cmd_v': -0.00537, 'last_cmd_w': 0.02006}
+   못 닿음 {'seed': 2, 'arrived_s': None, 'stall': True, 'end_goal_m': 0.073, 'end_yaw_err': 0.388, 'last_cmd_v': 0.00238, 'last_cmd_w': 0.01172}

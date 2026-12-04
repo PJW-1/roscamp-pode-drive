@@ -1,0 +1,69 @@
+칸	장면	구간	controller	판	stall_far_s	끝 상태	end_err_m	body_min_m	blocked
+ST_oe3_v1	oe3	to_e3	FollowPathMPPI_G	5	10.55	SUCCEEDED	0.025	0.079	1
+ST_oe3_v2	oe3	to_e3	FollowPathMPPI_G	5	10.94	SUCCEEDED	0.032	0.085	1
+ST_oe3_v2	oe3	to_e3	FollowPathMPPI_G_settle	9	10.87	SUCCEEDED	0.044	0.054	1
+ST_e3box_v2	e3_box	to_e3	FollowPathMPPI_G	5	11.41	SUCCEEDED	0.021	0.051	1
+NS_oe3	oe3	to_e3	FollowPathMPPI_G_noshim	3	48.92	TIMEOUT	0.096	0.052	6
+NS_oe3	oe3	to_e3	FollowPathMPPI_G_noshim	5	14.26	SUCCEEDED	0.049	0.087	1
+NS_oe3	oe3	to_e3	FollowPathMPPI_G_noshim	9	40.03	TIMEOUT	0.073	0.061	6
+NS_oe3	oe3	to_e3	FollowPathMPPI_L1_noshim	2	12.96	TIMEOUT	0.047	0.076	6
+NS_oe3	oe3	to_e3	FollowPathMPPI_L1_noshim	6	49.0	TIMEOUT	0.048	0.08	6
+NS_oe3	oe3	to_oout	FollowPathMPPI_G_noshim	0	13.28	SUCCEEDED	0.082	0.088	1
+NS_oe3	oe3	to_oout	FollowPathMPPI_L1_noshim	4	15.95	TIMEOUT	0.034	0.091	7
+NS_oe3	oe3	to_oout	FollowPathMPPI_L1_noshim	9	10.91	SUCCEEDED	0.071	0.089	1
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	1	39.56	TIMEOUT	0.099	0.059	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	2	69.84	TIMEOUT	0.09	0.047	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	3	34.56	TIMEOUT	0.062	0.061	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	4	53.64	TIMEOUT	0.094	0.038	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	5	35.14	TIMEOUT	0.094	0.058	7
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	6	36.83	TIMEOUT	0.087	0.048	7
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	7	80.6	TIMEOUT	0.069	0.057	7
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	8	47.23	TIMEOUT	0.084	0.062	7
+NS_e3box	e3_box	to_e3	FollowPathMPPI_G_noshim	9	27.22	TIMEOUT	0.086	0.041	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_L1_noshim	1	11.52	SUCCEEDED	0.03	0.037	1
+NS_e3box	e3_box	to_e3	FollowPathMPPI_L1_noshim	3	41.76	TIMEOUT	0.086	0.045	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_L1_noshim	4	59.36	TIMEOUT	0.075	0.049	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_L1_noshim	6	78.59	TIMEOUT	0.078	0.043	7
+NS_e3box	e3_box	to_e3	FollowPathMPPI_L1_noshim	8	37.12	TIMEOUT	0.114	0.012	6
+NS_e3box	e3_box	to_e3	FollowPathMPPI_L1_noshim	9	23.22	TIMEOUT	0.073	0.062	6
+NS_e3box	e3_box	to_oout	FollowPathMPPI_G_noshim	4	11.56	SUCCEEDED	0.036	0.046	1
+NS_e3box	e3_box	to_oout	FollowPathMPPI_G_noshim	6	24.01	ABORTED	0.103	0.03	5
+NS_e3box	e3_box	to_oout	FollowPathMPPI_L1_noshim	4	36.4	TIMEOUT	0.075	0.026	6
+NS_e3box	e3_box	to_oout	FollowPathMPPI_L1_noshim	5	28.98	TIMEOUT	0.071	0.055	6
+S_oe3	oe3	to_e3	FollowPathMPPI_G_d066	3	10.55	SUCCEEDED	0.035	0.082	1
+S_oe3	oe3	to_oout	FollowPathMPPI_G	0	10.62	SUCCEEDED	0.072	0.083	1
+G_oe3	oe3	to_e3	FollowPathMPPI_L1	3	10.98	SUCCEEDED	0.035	0.087	1
+
+칸 · controller별 구간 수와 멈춤 수
+FG_e3box	FollowPathMPPI_G	20	0
+FG_e3box	FollowPathMPPI_L1	20	0
+G_e3box	FollowPathMPPI_G	20	0
+G_e3box	FollowPathMPPI_L1	20	0
+G_oe3	FollowPathMPPI_G	20	0
+G_oe3	FollowPathMPPI_L1	20	1
+NS_e3box	FollowPathMPPI_G	20	0
+NS_e3box	FollowPathMPPI_G_noshim	20	11
+NS_e3box	FollowPathMPPI_L1_noshim	20	8
+NS_oe3	FollowPathMPPI_G	20	0
+NS_oe3	FollowPathMPPI_G_noshim	20	4
+NS_oe3	FollowPathMPPI_L1_noshim	20	4
+ST_e3box_v2	FollowPathMPPI_G	20	1
+ST_e3box_v2	FollowPathMPPI_G_settle	20	0
+ST_oe3_v1	FollowPathMPPI_G	20	1
+ST_oe3_v1	FollowPathMPPI_G_settle	20	0
+ST_oe3_v2	FollowPathMPPI_G	20	1
+ST_oe3_v2	FollowPathMPPI_G_settle	20	1
+S_oe3	FollowPathMPPI_G	20	1
+S_oe3	FollowPathMPPI_G_d044	20	0
+S_oe3	FollowPathMPPI_G_d066	20	1
+S_oe3	FollowPathMPPI_G_t052	20	0
+S_oe3	FollowPathMPPI_G_t078	20	0
+S_oe3	FollowPathMPPI_L1	20	0
+
+같은 (controller, 구간, 판)이 선 칸
+('FollowPathMPPI_G', 'to_e3', 5) ['ST_oe3_v1', 'ST_oe3_v2', 'ST_e3box_v2']
+('FollowPathMPPI_G_noshim', 'to_e3', 3) ['NS_oe3', 'NS_e3box']
+('FollowPathMPPI_G_noshim', 'to_e3', 5) ['NS_oe3', 'NS_e3box']
+('FollowPathMPPI_G_noshim', 'to_e3', 9) ['NS_oe3', 'NS_e3box']
+('FollowPathMPPI_L1_noshim', 'to_e3', 6) ['NS_oe3', 'NS_e3box']
+('FollowPathMPPI_L1_noshim', 'to_oout', 4) ['NS_oe3', 'NS_e3box']
