@@ -17,7 +17,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
-                            "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
+                            "battery_low_pct", "nav_pass_m", "nav_turn_rps",
+                            "eta_depart_s", "eta_depart_turn_rps"})
 # 값의 단위를 나타내는 키 끝말
 MEASURE_SUFFIXES = ("_s", "_m", "_mps", "_rps", "_pct", "_deg")
 # Pode 기본 blocked_after_s(계약에 없어 값을 따로 적는다)
@@ -80,6 +81,11 @@ class FleetParams:
     nav_speed_mps: float = 0.12
     nav_eta_speed_ratio: float = 1.0  # 기록 호환 기본값
     follow_speed_mps: float = 0.12
+    # ETA 속도 모델 자리(기본값이면 예전 계산과 같다): 고정 경로 순항 비율,
+    # 서 있다 출발할 때 고정 시간과 도는 각속도(0이면 끔)
+    follow_eta_speed_ratio: float = 1.0
+    eta_depart_s: float = 0.0
+    eta_depart_turn_rps: float = 0.0
     retreat_speed_mps: float = 0.05
     nav_pass_m: float = 0.0  # 기록 호환 기본값
     nav_turn_rps: float = 0.0  # 기록 호환 기본값
@@ -179,14 +185,21 @@ class FleetParams:
             if getattr(self, name) not in CLEAN_CHECK_MODES:
                 raise ValueError(f"{name} must be one of {CLEAN_CHECK_MODES}, "
                                  f"got {getattr(self, name)!r}")
-        ratio = self.nav_eta_speed_ratio
-        if (isinstance(ratio, bool) or not isinstance(ratio, (int, float))
-                or not _finite(ratio) or not 0.0 < ratio <= 1.0):
-            raise ValueError(f"nav_eta_speed_ratio must be a number in (0, 1], got {ratio!r}")
-        # 너무 작은 속도는 ETA 나누기를 깨므로 막는다
-        speed = self.nav_speed_mps
-        if isinstance(speed, (int, float)) and speed > 0.0 and not speed * ratio > 0.0:
-            raise ValueError(f"nav_eta_speed_ratio {ratio!r} makes the ETA speed zero")
+        for ratio_name, speed_name in (("nav_eta_speed_ratio", "nav_speed_mps"),
+                                       ("follow_eta_speed_ratio", "follow_speed_mps")):
+            ratio = getattr(self, ratio_name)
+            if (isinstance(ratio, bool) or not isinstance(ratio, (int, float))
+                    or not _finite(ratio) or not 0.0 < ratio <= 1.0):
+                raise ValueError(f"{ratio_name} must be a number in (0, 1], got {ratio!r}")
+            # 너무 작은 속도는 ETA 나누기를 깨므로 막는다
+            speed = getattr(self, speed_name)
+            if isinstance(speed, (int, float)) and speed > 0.0 and not speed * ratio > 0.0:
+                raise ValueError(f"{ratio_name} {ratio!r} makes the ETA speed zero")
+        for name in ("eta_depart_s", "eta_depart_turn_rps"):
+            value = getattr(self, name)
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not _finite(value) or value < 0.0):
+                raise ValueError(f"{name} must be a finite number >= 0 (0 is off), got {value!r}")
 
 
 # ---- 파라미터 파일 읽기 ----

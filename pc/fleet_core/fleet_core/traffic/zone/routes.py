@@ -186,10 +186,12 @@ def speed(params, mode: str) -> float:
     return params.follow_speed_mps if mode == FOLLOW_PATH else params.retreat_speed_mps
 
 
-# ETA용 속도(Nav2 goal만 nav_eta_speed_ratio를 곱한다)
+# ETA용 속도(Nav2 goal은 nav_eta_speed_ratio, 고정 경로는 follow_eta_speed_ratio를 곱한다)
 def eta_speed(params, mode: str) -> float:
     if mode == NAV_GOAL:
         return params.nav_speed_mps * params.nav_eta_speed_ratio
+    if mode == FOLLOW_PATH:
+        return params.follow_speed_mps * params.follow_eta_speed_ratio
     return speed(params, mode)
 
 
@@ -216,6 +218,24 @@ def left_s(params, edges, x: float, y: float) -> float:
     index, _ = _nearest(pieces, x, y)
     here = math.dist((x, y), pieces[index][1])
     return here / eta_speed(params, NAV_GOAL) + travel_s(params, edges[index + 1:])
+
+
+# ---- 서 있다 출발할 때 걸리는 시간: 고정 시간 + 첫 조각 방향으로 도는 시간 ----
+# 아직 _left_s에 이어 놓지 않았다(order_answers 쪽). 둘 다 0이면 0이다.
+def depart_s(params, edges, x: float, y: float, yaw: float) -> float:
+    if not edges or (params.eta_depart_s <= 0.0 and params.eta_depart_turn_rps <= 0.0):
+        return 0.0
+    pieces = _pieces(edges[0])
+    if not pieces:
+        return 0.0
+    start, onward = pieces[0]
+    if math.dist((x, y), start) > params.nav_goal_tolerance_m:
+        return 0.0  # 이미 첫 조각을 가는 중
+    turn = 0.0
+    if params.eta_depart_turn_rps > 0.0:
+        gap = abs(math.remainder(heading(start, onward) - yaw, math.tau))
+        turn = gap / params.eta_depart_turn_rps
+    return params.eta_depart_s + turn
 
 
 # ---- Nav2 goal 끝: 다음 조각으로 넘어가는 거리, 서서 끝 방향으로 도는 시간 ----
