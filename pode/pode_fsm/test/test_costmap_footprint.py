@@ -183,18 +183,29 @@ def _motion(points, pose, end_yaw):
 def test_the_sampled_poses_never_miss_a_cell_the_continuous_motion_touches():
     # 제자리 회전(뒤 모서리가 쓰는 얇은 영역)과 굽은 경로(짧게 꺾였다 돌아오는 구간 포함)에서
     # 잘게 이은 움직임이 닿는 칸이면 판정도 반드시 참이어야 한다
-    rnd = random.Random(23)
+    # 씨앗 25: 되짚는 점을 빼던 옛 솎기를 잡는 씨앗(23은 못 잡았다)
+    rnd = random.Random(25)
     checked = 0
-    for _ in range(400):
+    for _ in range(1000):
         cx, cy = rnd.uniform(0.4, 0.6), rnd.uniform(0.4, 0.6)
-        heading, curve = rnd.uniform(-math.pi, math.pi), rnd.uniform(-25.0, 25.0)
+        # 곧은 경로(굽음 0)도 섞는다: 축 방향으로 되짚는 점은 곧은 경로에서만 솎기 대상이 된다
+        heading = rnd.uniform(-math.pi, math.pi)
+        curve = rnd.choice([0.0, rnd.uniform(-25.0, 25.0)])
         pts, (x, y) = [], (cx, cy)
         for _k in range(rnd.randrange(2, 20)):
             pts.append((x, y))
             heading += curve * 0.02 * rnd.uniform(0.0, 1.0)
             x, y = x + 0.02 * math.cos(heading), y + 0.02 * math.sin(heading)
+        if len(pts) > 1 and rnd.random() < 0.4:
+            # 뒤로 갔다 다시 앞으로 가는 경로(같은 점을 되짚는다)
+            m = rnd.randrange(1, len(pts))
+            back = pts[-1 - m:-1][::-1]
+            pts += back + back[::-1][1:] + [pts[-1]]
         pose = (cx + rnd.uniform(-0.03, 0.03), cy + rnd.uniform(-0.03, 0.03),
                 rnd.uniform(-math.pi, math.pi))
+        if len(pts) > 1 and rnd.random() < 0.3:
+            # 경로 위 둘째 점에 경로 방향으로 선 로봇(첫 점이 뒤쪽)
+            pose = (*pts[1], math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]))
         end_yaw = rnd.choice([None, rnd.uniform(-math.pi, math.pi)])
         cell = (math.floor((cx + rnd.uniform(-0.2, 0.2)) / RES),
                 math.floor((cy + rnd.uniform(-0.2, 0.2)) / RES))
@@ -205,6 +216,16 @@ def test_the_sampled_poses_never_miss_a_cell_the_continuous_motion_touches():
         assert not footprint_hits(g, _dense(_motion(pts, pose, end_yaw))), (pts, pose, end_yaw,
                                                                             cell)
     assert checked > 100
+
+
+def test_a_point_where_the_path_turns_back_along_the_body_axis_is_kept():
+    # 지금 자세 (0.02, 0.2, 0), 경로 (0, 0.2) → (0.02, 0.2) → (0.04, 0.2): 경로 첫 자세는 뒤로 갔다
+    # 돌아오는 점이라 빼면 그 자세 뒤쪽 칸 x [-0.10, -0.075], y [0.20, 0.225]를 놓친다
+    g = Grid(resolution=RES, origin_x=-0.5, origin_y=-0.5, origin_yaw=0.0, width=40, height=40,
+             data=[100 if k == 28 * 40 + 16 else 0 for k in range(1600)])
+    path = [(0.0, 0.2), (0.02, 0.2), (0.04, 0.2)]
+    assert footprint_hits(g, poses_along(path))  # 그 자세만으로도 닿는다
+    assert blocked_on(g, path, True, pose=(0.02, 0.2, 0.0))
 
 
 def test_points_farther_apart_than_the_step_are_filled_in():

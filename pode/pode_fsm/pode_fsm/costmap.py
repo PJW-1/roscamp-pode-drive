@@ -99,6 +99,7 @@ def _straight(a, b) -> bool:
 
 def _thinned(seq: list) -> list:
     # 곧은 이동이 이어지는 자세는 남긴 자세부터 따라간 길이가 PATH_STEP_M 안이면 가운데 것을 뺀다.
+    # 따라간 길이가 남긴 자세와 다음 자세 사이 거리와 같을 때만(되돌아가는 점이 없을 때만) 뺀다.
     # 처음과 끝은 늘 남긴다
     if len(seq) <= 2:
         return list(seq)
@@ -106,8 +107,9 @@ def _thinned(seq: list) -> list:
     for k in range(1, len(seq) - 1):
         a, b, c = out[-1], seq[k], seq[k + 1]
         run += math.dist(seq[k - 1][:2], b[:2])
-        if (_straight(a, b) and _straight(b, c)
-                and run + math.dist(b[:2], c[:2]) <= PATH_STEP_M):
+        ahead = run + math.dist(b[:2], c[:2])
+        if (_straight(a, b) and _straight(b, c) and ahead <= PATH_STEP_M
+                and ahead <= math.dist(a[:2], c[:2]) + 1e-9):
             continue
         out.append(b)
         run = 0.0
