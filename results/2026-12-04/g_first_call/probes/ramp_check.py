@@ -1,5 +1,6 @@
 """out/cmd_ramp.txt에서 start 넘겨받음의 순번 2~4 가운데 25 ms 넘은 호출이 낸 명령 v가 앞 호출의 v 이상인지 센다.
-(Optimizer::fallback이 그 호출 안에서 reset했다면 제어열이 0에서 다시 출발해 v가 첫 호출 수준으로 돌아간다.)
+(Optimizer::fallback이 그 호출 안에서 reset했다면 제어열이 0에서 다시 출발하므로 v가 첫 호출과 비슷한 크기일 것이라는 추론에 쓴다.
+ 잡음을 새로 뽑으므로 보장은 아니다. README 2.2절 (c).)
   python3 ramp_check.py > ../out/ramp_check.txt
 """
 import re
