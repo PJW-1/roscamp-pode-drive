@@ -21,13 +21,14 @@
 9. **regen 고르는 법**(4.4절): 둘 다 이기면 regen 끔(가)를 고르고, (나)는 품질이 엄밀히 더 좋고 CPU 차이가 작을 때만 고른다. 까닭: 바꾸는 것이 적고 CPU를 덜 쓰는 쪽을 기본으로 둔다(regen은 잡음 스레드가 주기마다 돈다, regen 기준 4절 끝).
 10. **50 ms 초과에 판을 멈추는 규칙은 기본값(멈춤)을 둔다.** 멈춘 스택의 후보는 그 자리에서 계산 시간 미달로 탈락하고, 남은 스택 가운데 다른 후보의 스택만 돈다. 까닭: 12-03 · 12-04에 쓴 `OVER_SLOW_STOP=0`은 사용자가 그 판에서만 푼 것이다. 이 판에서 풀지 않는다.
 11. **넘김 짝짓기(사용자 결정 거리 25번):** 하나씩 짝짓지 않고 수만 견준다(6절 끝). shim이 넘김 시각을 내지 않아 하나씩 짝지을 자료가 없다.
+12. **첫 호출 큰 값(학원 g_first_call README 6절 F1)의 지표는 주 세션이 정했다(12-05).** 판정에는 25 ms 초과 compute 수를 쓴다: C1(p95 25 ms 이하, 50 ms 초과 0)과 W5(주기 놓침)가 그것이고 새 문턱은 더하지 않는다. 넘겨받은 직후 1 ~ 4번째 호출 가운데 25 ms 초과 수는 숫자로 함께 적는다. "넘길 때 \|odom w\|"는 **첫 MPPI 호출 시각**과 **첫 v ≠ 0 명령 시각** 두 가지로 모두 기록만 한다(3.3절). 까닭: 집 정착 기록 분석(`origin/exp/settle-first-call-2026-12-05` `a58335fb`, `results/2026-12-05/settle_first_call/README.md`)에서 시뮬은 `G` · `G_settle` 모두 넘겨받은 직후 1 ~ 4번째 호출이 2.6 ms 이하, 25 ms 초과 0개라 정착이 큰 값을 줄이는지 시뮬로 판단할 수 없었다. 정착은 첫 v ≠ 0 명령 시각의 \|odom w\| ≥ 0.8을 없앴지만(`G` 68/131 → `G_settle` 0/99), 정착 중에도 MPPI가 불리므로 첫 MPPI 호출 시각의 \|odom w\| ≥ 0.8은 줄지 않았다(`G` 68/131, `G_settle` 60/101) [전달, 주 세션 확인].
 
 ## 1. 바탕
 
 - [확정] 정착 v3 시뮬 판정은 **미달**이다(기준 2번, 10 s 멈춤 `oe3` 2 · `e3_box` 1, 같은 칸 `G` 1, RPP 0). 1 · 3 · 4 · 5번은 채웠고, 넘길 때 \|odom w\| 평균이 0.21 / 0.26 rad/s(같은 칸 `G` 0.48 / 0.58), 넘긴 뒤 지나침 평균이 3.1 / 4.7°(`G` 13.1 / 14.8°)로 줄었다(`origin/exp/mppi-settle-v3-2026-12-04`의 `results/2026-12-04/mppi_settle/README_v3.md` 0.1 · 0.2절).
 - [확정] regen 시뮬 판정은 `G_regen` · `G_settle_v3_regen` 모두 **통과**다. 다만 regen 없는 비교 쪽도 띠 안 멈춤이 0이어서 "regen이 목표 앞 멈춤을 없앤다"는 보이지 못했다(`origin/exp/mppi-regen-2026-12-04`의 `results/2026-12-04/mppi_regen/README.md` 0.1 · 0.2절). Pi 4 CPU는 재지 않았다.
 - [확정] E-3 목표 앞 멈춤은 목표 6 ~ 19 cm 앞에서 명령 vx ≈ 0인 두 꼴(앞 꼴 · 옆 꼴)이다. 앞 꼴의 가장 유력한 원인은 고정 잡음 행렬의 0 고정점이지만 확정하지 못했다(`origin/exp/mppi-e3-stall-2026-12-04`의 `results/2026-12-04/mppi_e3_stall/README.md` 0절).
-- [확정] 실물 `G`의 큰 `compute_ms`는 넘길 때 \|odom w\| ≥ 0.8 rad/s인 넘겨받음의 2 ~ 4번째 호출에서 났다(15개 가운데 13개). 0.8보다 작은 7개에는 없었다(`origin/exp/g-first-call-2026-12-04`의 `results/2026-12-04/g_first_call/README.md` 0절). 정착은 넘길 때 각속도를 낮추므로 이 판의 bag으로 그 README 6절 F1(기록 확인)을 할 수 있다. 판정에는 쓰지 않는다.
+- [확정] 실물 `G`의 큰 `compute_ms`는 넘길 때 \|odom w\| ≥ 0.8 rad/s인 넘겨받음의 2 ~ 4번째 호출에서 났다(15개 가운데 13개). 0.8보다 작은 7개에는 없었다(`origin/exp/g-first-call-2026-12-04`의 `results/2026-12-04/g_first_call/README.md` 0절). 이 판의 bag으로 그 README 6절 F1을 기록한다(0절 12번, 3.3절).
 - [확정] 12-03 실물 `oe3` 각 6구간: RPP 지나침 1/11 넘김, `G` 9/23, 제자리 회전 평균 3.7 대 6.0 s, 10 s 멈춤 모두 0, 주기 놓침 0 대 22(`results/2026-12-03/mppi_0b6/real_plan/README.md` 2절).
 - 사용자 결정 거리(학원 보고 `origin/docs/academy-report-2026-12-04`의 `docs/academy_report_2026-12-04_evening.md` 4절)와 이 판의 관계:
   - 15번(정착 묶음 배포 안 함, f7 제안 "올리지 않음")과 16번(regen을 실물 후보로 올릴지): **이 판은 사용자가 두 후보를 실물에 올리기로 정했을 때만 돈다.**
@@ -117,7 +118,7 @@
 - 넘길 때 \|odom w\| 평균 · 가운데, \|w\| ≥ 0.4 비율(`handoff_classify.py` `w_odom_h`).
 - 정착 요약 줄 `delay_comp_settle FollowPathMPPI_G: handoffs settles timeouts blocked wait_s_mean ...`, 지연 보상 요약 줄 `delay_comp FollowPathMPPI_G: calls predicted unknown_cmd ...`(스택을 내리기 전 Nav2 PAUSE로 deactivate를 불러 남긴다).
 - 보드 CPU 평균 · p95, 온도, `get_throttled`(판 스크립트의 top 1 s 기록), 배터리(스택 앞뒤).
-- 첫 호출 분석(F1): `first_call.py`를 이 판 bag에 돌린 값(`exp/g-first-call-2026-12-04`).
+- 첫 호출 분석(F1, 0절 12번): `first_call.py`(`exp/g-first-call-2026-12-04`)를 이 판 bag에 돌려, 후보 넘겨받음마다 1 ~ 4번째 호출의 `compute_ms`와 25 ms 초과 수, 넘길 때 \|odom w\|를 두 시각으로 적는다. (ㄱ) 첫 MPPI 호출 시각(호출 간격 0.15 s를 넘은 뒤 첫 `compute_ms`의 시각) (ㄴ) 첫 v ≠ 0 명령 시각(`handoff_classify.py`의 넘김 시각, `w_odom_h`). 각각 평균 · 가운데와 ≥ 0.8 rad/s 비율이다. 판정에는 쓰지 않는다.
 - R2의 품질 지표(Q1 ~ Q5)와 주문 시간.
 
 ## 4. 판정 (돌리기 전 고정, 허용 오차는 표에 적은 것뿐)
