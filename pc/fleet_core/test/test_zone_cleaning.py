@@ -681,3 +681,22 @@ def test_the_manager_hands_the_order_board_to_the_first_order_wait():
 
     assert "CLEAN_LAP_START" not in codes([])
     assert "CLEAN_LAP_START" in codes([ORDER])
+
+
+def test_a_rejected_order_board_does_not_end_the_first_order_wait():
+    """검증에서 버린 주문판은 첫 주문으로 치지 않는다(관제는 앞 주문판을 그대로 둔다)."""
+    from dataclasses import replace
+    site = load_fleet_map("v7")
+    core = FleetManager(site, replace(load_params(), clean_wait_first_order=True),
+                        [CLEANER_NAME], lambda: 0.0, (CLEANER_NAME,))
+    x, y = site.node_pose("P-1")
+
+    def codes(orders):
+        core.on_order_board("RUN", orders)
+        core.on_robot_state(CLEANER_NAME, x, y, 0.0, "IDLE")
+        return [o.code for o in core.tick() if isinstance(o, EventOut)]
+
+    assert "CLEAN_LAP_START" not in codes([])
+    after_bad = codes([ORDER, ORDER])  # 같은 주문이 두 번: 버림
+    assert "INPUT_REJECTED" in after_bad and "CLEAN_LAP_START" not in after_bad
+    assert "CLEAN_LAP_START" in codes([ORDER])

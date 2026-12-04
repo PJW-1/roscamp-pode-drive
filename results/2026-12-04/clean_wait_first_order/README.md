@@ -25,9 +25,11 @@
 ## 시험
 
 - 새 시험 7개: `test_zone_cleaning.py` 5개(기다림 · 첫 주문에 시작, 주문판이 비어도 기억, STOP 중에는 안 함, 기본 끔, FleetManager가 주문판을 넘김), `test_params_validate.py` 2개(기본 false, 옛 파일 false). 구현 전에 7개 모두 실패하는 것을 확인했다.
-- `test_zone_cleaning.py` · `test_params_validate.py` · `test_traffic_api.py` · `test_fms_boundary.py`: 492 통과.
-- fleet_core 전체: 2001 통과, 7 xfail(기존). 처음 이름(`on_orders(orders)`)은 `test_fms_boundary`(교통 층에 주문 쪽 이름 금지)에 걸려 `on_work_seen(has_work)`로 바꿨다.
+- 시험 1개 추가(Codex 검토 제안): 검증에서 버린 주문판(같은 주문 두 번)은 첫 주문으로 치지 않는다. 관제가 앞 주문판을 그대로 두므로 `bool(앞 주문판)`을 넘기는 지금 구현은 통과하고, `bool(받은 주문판)`으로 바꾸면 실패하는 것을 확인했다.
+- `test_zone_cleaning.py` · `test_params_validate.py` · `test_traffic_api.py` · `test_fms_boundary.py`: 493 통과(추가 시험 포함).
+- fleet_core 전체: 2001 통과, 7 xfail(기존). 시험 1개를 더한 뒤 2002 통과, 7 xfail. 처음 이름(`on_orders(orders)`)은 `test_fms_boundary`(교통 층에 주문 쪽 이름 금지)에 걸려 `on_work_seen(has_work)`로 바꿨다.
 - 실물 · Gazebo에서는 아직 돌려 보지 않았다.
+- 팀 저장소 시험 브랜치 `test/it-1205`(7a83c7b6)에 같은 기능과 시험을 옮겼다. 12-05 팀 통합 시험은 그 브랜치로 한다.
 
 ## 쓰는 법
 
