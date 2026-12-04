@@ -1,0 +1,73 @@
+"""Smac Lattice 1단계 판정(tools/nav_bench/smac_cells.py)의 G1~G5와 최종 판정. ROS 없이 돈다."""
+import importlib.util
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "nav_bench"))
+spec = importlib.util.spec_from_file_location("smac_cells", ROOT / "tools" / "nav_bench" /
+                                              "smac_cells.py")
+cells = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cells)
+GZ = ROOT / "results" / "2026-12-04" / "smac_lattice" / "gz"
+
+
+def rows(stops, times=None, ok=True, collisions=0, blocked=0, rtf=1.0):
+    times = times or [40.0 + 0.1 * i for i in range(len(stops))]
+    return [{"stop_s": s, "time_s": t, "ok": ok, "collisions": collisions, "blocked": blocked,
+             "rtf": rtf} for s, t in zip(stops, times, strict=True)]
+
+
+N_STOP = [5.0, 5.5, 6.0, 4.5, 5.2, 5.8, 4.9, 5.1, 5.6, 5.3]
+S_STOP = [1.0, 1.2, 0.8, 1.1, 0.9, 1.3, 1.0, 0.7, 1.2, 1.1]
+
+
+def test_a_clear_stop_drop_passes_every_item():
+    r = cells.judge("f_cart", rows(N_STOP), rows(S_STOP))
+    assert all(r[k] for k in ("G1_contact", "G2_success", "G3_stop", "G4_blocked", "G5_time"))
+    assert r["stop_z"] < -2
+
+
+def test_one_contact_or_one_failure_stops_s():
+    hit = rows(S_STOP)
+    hit[3]["collisions"] = 1
+    assert cells.judge("f_cart", rows(N_STOP), hit)["G1_contact"] is False
+    fail = rows(S_STOP)
+    fail[0]["ok"] = False
+    r = cells.judge("e3_box", rows(N_STOP), fail)
+    assert r["G2_success"] is False
+    assert cells.verdict([r]) == "S 멈춤"
+
+
+def test_slow_runs_are_dropped_and_then_ten_good_runs_are_missing():
+    slow = rows(S_STOP)
+    slow[0]["rtf"] = 0.9
+    r = cells.judge("f_cart", rows(N_STOP), slow)
+    assert (r["s_used"], r["s_dropped"], r["G2_success"]) == (9, 1, False)
+
+
+def test_e3_needs_only_no_increase_and_the_side_scenes_need_one_drop():
+    same = cells.judge("e3_box", rows(N_STOP), rows(N_STOP))
+    assert same["G3_stop"] is True
+    side_same = cells.judge("hall_cart", rows(N_STOP), rows(N_STOP))
+    assert side_same["G3_stop"] is False
+    drop = cells.judge("f_cart", rows(N_STOP), rows(S_STOP))
+    assert cells.verdict([drop, side_same, same]) == "1단계 통과"
+    assert cells.verdict([side_same, side_same, same]) == "효과 없음"
+
+
+def test_much_slower_s_fails_the_time_item():
+    slower = rows(S_STOP, times=[60.0 + 0.1 * i for i in range(10)])
+    r = cells.judge("f_cart", rows(N_STOP), slower)
+    assert r["G5_time"] is False
+    assert cells.verdict([r]) == "효과 없음"
+
+
+def test_the_configs_name_the_scenes_the_judge_reads():
+    for scene, name in cells.CONFIGS.items():
+        cfg = yaml.safe_load((GZ / name).read_text(encoding="utf-8"))
+        assert scene in cfg["scenarios"]
+        assert cfg["controllers"] == ["FollowPathGoal"]
+        assert all(m in cfg["movers"] for m in cfg["scenarios"][scene])
