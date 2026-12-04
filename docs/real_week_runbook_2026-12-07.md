@@ -378,10 +378,10 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 
 - 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `836cce1a` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
 - **판 스크립트에 남은 지적을 손으로 막는 확인(집 주말 종합 보고 4절 11번, 고치지 않았으면 꼭 한다):**
-  - 스택마다 시작 전: `ssh $P2 'ls ~/nav2fleet_real/logs/guard_*.pid'`가 아무것도 내지 않아야 한다. 파일이 있으면 그 PID의 프로세스를 끄고 파일을 지운 뒤 시작한다(남은 900 s 가드가 새 스택을 내릴 수 있다).
-  - G 주문이 끝날 때마다: `grep delay_comp_settle results/2026-12-08/tt74_real/robot/launch_<주문TAG>.log`의 `timeouts`가 `settles`의 절반을 넘으면 다음 주문 질문에 n으로 답하고 남은 스택을 돌지 않는다(기준 5절. 스크립트는 판 도중에 이것을 보지 않는다).
+  - 스택마다 시작 전: `ssh $P2 'ls ~/nav2fleet_real/logs/guard_*.pid'`가 아무것도 내지 않아야 한다. 파일이 있으면 가드는 따로 된 프로세스 그룹이므로 그룹 전체를 끈다: `ssh $P2 'cd ~/nav2fleet_real; for f in logs/guard_*.pid; do p=$(cat $f); kill -TERM -- -$p; sleep 2; pgrep -g $p || rm -f $f; done; ls logs/guard_*.pid'`. 마지막 `ls`가 아무것도 내지 않을 때만 시작한다(남은 900 s 가드나 그 자식이 새 스택을 내릴 수 있다).
+  - G 주문이 끝날 때마다: `grep delay_comp_settle results/2026-12-08/tt74_real/robot/launch_<주문TAG>.log`의 `timeouts`가 `settles`의 절반을 넘으면 다음 주문 질문에 n으로 답하고 남은 스택을 돌지 않는다(기준 5절. 스크립트는 판 도중에 이것을 보지 않는다). B1 · A2의 마지막 주문(4번)도 G인데 그 뒤에는 질문이 없다: 그때는 다음 "스택 … Enter" 물음에서 Ctrl+C로 반복을 끊고 `pode2_down`을 친다.
   - 주문 2 ~ 4 앞에서 그만둔 뒤 다시 부르면 스크립트는 주문 1부터 돈다. 남은 주문만 돌 방법은 아직 없다. 사용자에게 묻는다.
-  - 판정 때 `runs/` CSV에 `LINK_LOST` 행이 있으면 그 goal의 bag 끝 상태(CANCELED 등)와 멈춤을 손으로 보고, 실패면 판정 도구 결과와 따로 실패로 적는다.
+  - R2는 연결 끊김을 CSV 행으로 남기지 않는다. 주문 판 기록 `runs/run_<주문TAG>.log`에 `멈춤: 로봇 연결이 끊겼다`가 있으면 그 주문의 bag 끝 상태(CANCELED 등)와 멈춤을 손으로 보고, 실패면 판정 도구 결과와 따로 실패로 적는다. R1은 `runs/` CSV의 `LINK_LOST` 행으로 찾는다(4절).
 - 명령(스택 넷, 스택마다 주문 4건 = controller마다 2건 ABBA, 기준 2.4절과 0절 15번 ①):
 
 ```bash
