@@ -224,6 +224,19 @@ def test_a_dropped_plan_is_logged_once_per_cause():
     assert len(w.events("MOVE_PLAN_STALE")) == 2
 
 
+def test_a_dropped_plan_is_logged_once_even_when_causes_interleave():
+    w = _aisle_meeting()
+    t = w.t
+    for order in ("pode1-899", "pode1-898", "pode1-899"):  # A, B, A
+        t.on_move_plan("pode1", order, SEQ, AISLE_PLAN)
+    w.step()
+    assert len(w.events("MOVE_PLAN_STALE")) == 2
+    t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)  # 맞는 경로 사이에 끼어도
+    t.on_move_plan("pode1", "pode1-899", SEQ, AISLE_PLAN)
+    w.step()
+    assert len(w.events("MOVE_PLAN_STALE")) == 2
+
+
 def test_an_old_plan_is_not_used():
     w = _aisle_meeting()
     t, (c, pode1) = w.t, _robots(w)
