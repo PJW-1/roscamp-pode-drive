@@ -11,7 +11,7 @@
 | 번호 | 일 | 브랜치 | 끝 커밋 | 판정 | 상태 |
 |---|---|---|---|---|---|
 | G0 | 동시 2개 시험 | `docs/home-weekend-2026-12-06` (`results/2026-12-05/gz_concurrency/`) | `0d1f5de2` | **2개 불가**(compute p95 1.31 · 1.47배 > 1.10) | 끝(Codex 지적 반영: 분석기 반올림 · NaN · 구간 이름 확인, 시험 5개) |
-| G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6` = 12-03 `f24ce4bf` + main), 로봇 쪽 `…-progress-…`, 관제 쪽 `…-fleet-…` | 관제 쪽 `b206fd6b` | | 관제 쪽 코드 끝(끔 80판 main과 바이트까지 같음, fleet_core 2037 passed). **정정:** 앞서 적은 켬 H2 덮은 비율 이득(통로 0.867→0.940)은 진행점 결함(시작점에 간 적 없이 줄 축을 따라 다가가다 막혀도 덮었다고 셈) 때문에 부풀려진 값이었다. 고친 뒤 통로 0.867(v1과 같음), 넓은 곳 0.800(v1 0.773). 남는 이득은 바퀴 단축(통로 157.35→126.1 s, 넓은 곳 191.6→151.3 s)과 줄을 통째로 포기하지 않음(SKIPPED v1 2~3 → 0). Codex 2회차 검토 중. 로봇 쪽(멈춤 감지 재설계 · 점 신선도 결함) 작업 중 |
+| G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6`), 로봇 쪽 `…-progress-…`(`0f3f2ffb`), 관제 쪽 `…-fleet-…`(`b206fd6b`), Gazebo 판 `exp/cleaner-static-v2-gz-2026-12-05` | 판 기준 커밋(판 전) | | **로봇 쪽:** G5 거짓 의심 원인 확정(벽 나란히 주행이 아니라 제자리 좌우 흔들기, 3 s에 w 부호 7~9번, Σ\|w\| 0.50~0.61 rad인데 순 회전 0.02~0.07 rad). 새 끼임 판정 `progress_mode: match`(처음 · 끝 scan 맞춤 투표, 기본 끔), 오프라인 재생: G5 세 판 정상 창 의심 0, R2 헛돎 뒤 진행 없음. pode_fsm 531 passed(Windows). Codex 1회차 지적 5개 고치는 중. **관제 쪽:** 끔 80판 main과 바이트까지 같음, fleet_core 2037 passed. 정정: 앞서 적은 켬 덮은 비율 이득(0.867→0.940)은 진행점 결함 때문이었고, 고친 뒤 통로 0.867(v1과 같음) · 넓은 곳 0.800(v1 0.773). 남는 이득은 바퀴 단축(통로 157.35→126.1 s, 넓은 곳 191.6→151.3 s). Codex 2회차 지적 3개 고치는 중. **Gazebo:** 판 전 기준 `docs/cleaner_static_v2_gz_criteria_2026-12-05.md` 커밋(필수 16판 V5 · V8b · V1 · V2 · V3 · V7, 여유 V6), 판 스크립트 준비 중, 판은 G4 뒤 |
 | G2 | TT-73 사람 앞 멈춤 | `feat/people-stop-2026-12-05` | `df5fbbef` | | 코드 끝(새 패키지 `pode_people_stop`: Nav2 controller 감싸개, 라이다만, 기본 끔. `people_wait` 5 Hz, pode_fsm `people_wait_topic` 기본 끔, `person_near` 자리만). 에이전트 시험: gtest 29 · 8, pytest nav_config 171 · fsm 12 · nav_bench 43 · gz 150. 내 확인(Windows): nav_config 78 passed(2 skipped), fsm `test_people_wait` 5, nav_bench 43. C++ gtest 재확인은 G4 끝난 뒤 WSL 새 복제에서(G4 칸과 CPU를 다투지 않게). 기준 초안 `df5fbbef`(문턱 확정은 3절 15). Codex 검토 중. Gazebo 판은 G4 뒤 |
 | G3 | aisle_first 로봇 쪽 이식 | `feat/aisle-first-robot-2026-12-05` | `d3257150` | | 코드 끝(새 패키지 `pode_aisle_first`, 실물 launch `AISLE_FIRST=1` 기본 끔, 사람 기다림 동안 진척 타이머 멈춤 + `people_wait` 2 s 신선도). 시험: 노드 32, nav_config 168, 시뮬 연결 34 · 101, WSL 복제 `tools/test` 276 passed. Codex 검토 중. Gazebo 판(기준 초안 `ba1132d0`, 문턱은 주 세션이 확정)은 G4 뒤 |
 | G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | 기준 `a27f9c4f`, 스크립트 `bf6d5337`, 분석 고침 `e1cdbe1f` | | **Gazebo 칸 도는 중**(스모크 뒤 본 칸 03:10 시작, 약 2.5~3시간 예상). 분석기 Codex 지적 4개는 판 결과를 보기 전에 고쳐 기준 10절에 덧붙임 |
@@ -77,6 +77,9 @@
 16. (G2) 10~15 s 넘게 막히면 다른 길: 새 타이머를 두지 않고 기존 사슬을 쓴다(pode_fsm이 약 3 s에 BLOCKED, 관제가 `blocked_mark_s` 10 s 뒤 REROUTE, 합쳐 약 13 s [추측]). Gazebo 기준 G9에서 정지부터 REROUTE까지 20 s 이하인지 본다.
 17. (G2) `pode_people_stop`은 아직 `deploy.sh` 목록에 넣지 않는다(병합 전 실물 빌드 시간과 위험을 늘리지 않음). 실물에서 켜려면 목록과 `start.sh` 환경 변수를 더해야 한다.
 
+18. (G1) TT-75 v2 Gazebo 판에서 12-03의 G4(넓은 곳 치움)와 G8a(원기둥 감지 켬)는 돌리지 않는다. Gazebo를 한 번에 하나만 돌릴 수 있어 TT-73 · aisle_first 판과 시간을 나누려는 것이다. 느슨해진 점으로 기준 문서 바꾼 기록에 적었다.
+19. (G1) Gazebo에서 로봇 쪽 `progress_mode: match`는 이미 있는 `nav_overrides:=<파일>` launch 인자로 넣는다(새 launch 인자를 만들지 않음).
+
 ## 4. 사용자가 정할 것
 
 1. (N5) ETA 출발 보정값을 켤지: 제안 `eta_depart_s` 0.2(3 cm 중복을 뺀 값), `eta_depart_turn_rps` 0.9, 순항 비율 1.0 그대로. 날짜를 나눈 어림에서 고정 경로 구간 평균 절대 오차가 1.63 → 1.52 s, 1.29 → 1.02 s로 준다. 큰 각(0.8 rad 이상) 표본은 6개뿐이다. 코드 기본값은 모두 끔이고, `depart_s`를 관제 ETA에 잇는 한 줄은 N4 병합 뒤에 넣기를 권한다.
@@ -88,6 +91,7 @@
    - [확정, 문서] README 55줄 "그 사이에 기다리던 시작은 출발하지 않는다"가 코드보다 강하다(stop보다 나중에 부른 start는 출발할 수 있음).
 4. (N5) ETA 6 3회차 남은 것: README 51줄이 "경로가 바뀐 구간은 새 경로 · 새 진입 시각을 쓴다"고 하나 코드는 그 구간을 표시하고 맞춤에서 뺀다(실제 기록에는 0개라 숫자는 같다). 제외 시험이 `usable()` 개수만 본다.
 5. (N1) `robot_cpu_trim.sh` 3회차 검토에서 남은 것(고침-검토 3회를 채워 더 고치지 않음, `apply`는 사용자 결정 뒤에만 쓰므로 쓰기 전에 고칠지 정하면 된다): [확정] 이미 있는 상태 파일이 비었거나 깨져도 `apply`가 진행해 `revert` 기준이 없어진다. [확정] `systemctl` 조회의 끝 코드를 버려, 값을 찍은 뒤 오류로 끝나도 정상으로 받는다. [확정] 상태 파일에 같은 항목이 둘이면 첫 값만 본다. [확정] 변경 도중 한 명령이 실패하면 일부만 바뀐 채 끝나고 그 사실을 알리지 않는다. [확정] 변경 뒤 마지막 상태 조회의 ssh 실패가 끝 코드 255로 나온다. [확정] 시험의 가짜 `flock`은 실제로 잠그지 않고, 가짜 `pgrep`은 인자 경계를 보지 않는다.
+6. (N9) clean-wait 3회차 검토에서 남은 것(고침-검토 3회를 채움): 비교 스크립트가 빠진 필드를 문자열 `"<없음>"`으로 대신해 같은 값과 구분하지 못하고, JSON `false`와 `0`을 같게 본다. 실제 결과(30판 · 표)는 정규화한 JSON 문자열끼리 견주어도 같음을 따로 확인했다(주 세션, `runs strict True rows strict True`). README의 `<결과 폴더>`는 자리표시라 그대로 붙여 넣으면 안 된다.
 
 ## 5. PC 상태 (갱신 시각 기준)
 
@@ -97,4 +101,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 03:46)
+진행 중 (2026-12-05 03:53)
