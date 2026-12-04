@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# 잡음 다시 뽑기 칸 분석: regen_analyze.py 표와 판정 → e3_stall_table.py 멈춤 표 → 칸 기록 복사.
+#   bash post_regen.sh            # 결과: results/2026-12-04/mppi_regen/sim/(summary.md · summary.json · legs_seen.csv · cells/ · stall/)
+# 환경 변수는 run_regen.sh와 같다(RG_INSTALL, RG_ROOT). 칸 폴더는 바꾸지 않는다.
+# RG_OUT: 분석 결과 폴더(기본 저장소 results/2026-12-04/mppi_regen/sim)
+set -u
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+REPO=$(cd "$HERE/../../../.." && pwd)
+RG_INSTALL=${RG_INSTALL:-$HOME/gg_build/regen-1204/install}
+RG_ROOT=${RG_ROOT:-$HOME/gz_runs/mppi_regen_2026-12-04}
+OUT=${RG_OUT:-$REPO/results/2026-12-04/mppi_regen/sim}
+unset GIT_DIR GIT_WORK_TREE
+set +u
+source /opt/ros/jazzy/setup.bash
+source "$HOME/pinky_deps_ws/install/setup.bash"
+source "$RG_INSTALL/local_setup.bash"
+set -u
+mkdir -p "$OUT/cells" "$OUT/stall"
+for d in "$RG_ROOT"/sim/RG_* "$RG_ROOT"/smoke/RG_*; do
+  [ -d "$d" ] || continue
+  c=$(basename "$d"); mkdir -p "$OUT/cells/$c"
+  for f in cell.txt runs.txt params.txt valid_*.json; do [ -f "$d/$f" ] && cp "$d/$f" "$OUT/cells/$c/"; done
+done
+cp "$RG_ROOT"/rtf_*.txt "$RG_ROOT/commits.txt" "$OUT/" 2>/dev/null
+python3 -B "$HERE/regen_analyze.py" --root "$RG_ROOT/sim" --out "$OUT" > "$OUT/analyze.out" 2>&1
+echo "regen_analyze exit $?"
+cells=$(cd "$RG_ROOT/sim" && ls -d RG_* | tr '\n' ' ')
+D=$REPO/docs/mppi_sim_tune_2026-12-02
+python3 -B "$HERE/e3_stall_table.py" --root "$RG_ROOT/sim" --cells $cells --world "$REPO/sim/fleet_gz_sim/worlds/arena_v7.sdf" \
+  --scen oe3=$D/oe3.yaml e3_box=$D/e3_box.yaml --out "$OUT/stall/stall_table.json" > "$OUT/stall/stall_table.txt" 2>&1
+echo "e3_stall_table exit $?"
+sed -n '/## 판정/,/## controller/p' "$OUT/summary.md"

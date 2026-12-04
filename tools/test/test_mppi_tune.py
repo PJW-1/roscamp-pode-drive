@@ -529,3 +529,23 @@ def test_the_settle_file_g_block_is_the_0b6_g_block():
     new = yaml.safe_load((nav / "mppi_settle.yaml").read_text(encoding="utf-8"))
     key = "FollowPathMPPI_G"
     assert new["controller_server"]["ros__parameters"][key] == old["controller_server"]["ros__parameters"][key]
+
+
+def test_regen_blocks_differ_from_their_base_only_in_regenerate_noises():
+    """G_regen · G_settle_regen은 G · G_settle에 잡음 다시 뽑기만 켠 것이다(docs/mppi_regen_criteria_2026-12-04.md 2절)."""
+    base = yaml.safe_load(tune.render(["G", "G+settle"]))["controller_server"]["ros__parameters"]
+    body = yaml.safe_load(tune.render(["G+regen", "G+settle+regen"]))["controller_server"]["ros__parameters"]
+    for b, r in (("FollowPathMPPI_G", "FollowPathMPPI_G_regen"),
+                 ("FollowPathMPPI_G_settle", "FollowPathMPPI_G_settle_regen")):
+        x, y = base[b], body[r]
+        assert x["regenerate_noises"] is False
+        assert {k for k in x.keys() | y.keys() if x.get(k, object()) != y.get(k, object())} == {"regenerate_noises"}
+        assert y["regenerate_noises"] is True
+    # 한 controller_server에 regen 있는 블록만 올린다(잡음 엔진을 같이 쓰므로, 기준 5절)
+    assert body["controller_plugins"][-2:] == ["FollowPathMPPI_G_regen", "FollowPathMPPI_G_settle_regen"]
+    assert not any("MPPI" in c and "regen" not in c for c in body["controller_plugins"])
+
+
+def test_the_committed_regen_file_is_what_the_tool_renders():
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_regen.yaml"
+    assert path.read_text(encoding="utf-8") == tune.render(["G+regen", "G+settle+regen"])
