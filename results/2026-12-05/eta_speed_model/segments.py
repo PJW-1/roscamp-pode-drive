@@ -99,13 +99,18 @@ def speed_before(poses, i, span=0.6):
 
 def segment_times(cmds, feeds):
     """구간(로봇, 주문, seq)마다 base로 처음 들어온 시각과 끝난 시각. seq는 주문 안에서 1부터 센다."""
-    base_at, info = {}, {}
+    base_at, info, in_base = {}, {}, set()
     for c in cmds:
         for pos, seg in enumerate(c["base"] + c.get("horizon", [])):
             key = (c["robot"], c["order_id"], seg["seq_id"])
-            info.setdefault(key, seg)
             if pos < len(c["base"]):
-                base_at.setdefault(key, c["t"])
+                # 구간 정보는 base로 들어온 때의 것이다. 경로가 바뀌어 다시 들어오면 그때부터 센다.
+                if key not in in_base or info[key] != seg:
+                    base_at[key] = c["t"]
+                info[key] = seg
+                in_base.add(key)
+            elif key not in in_base:
+                info[key] = seg  # 아직 base에 안 든 구간은 가장 최근에 본 모양(다음 구간 모드 표시용)
     done_at = {}
     seen_done = defaultdict(int)
     for t, r, order, done in sorted(feeds, key=lambda f: f[0]):

@@ -103,7 +103,7 @@ def test_the_cruise_ratio_is_capped_at_one_and_the_departure_fit_is_not_negative
     rows = [row(cruise_mps=0.13, turn_need=0.1 * i, depart_s=0.5 + 1.1 * 0.1 * i) for i in range(6)]
     ratio, a, b = fit.fit_model(rows)
     assert ratio == 1.0
-    assert (a, b) == pytest.approx((0.5, 1.1))
+    assert (a, b) == pytest.approx((0.5 - segments.MOVE_M / fit.V0, 1.1))
     flat = [row(turn_need=0.1 * i, depart_s=1.0 - 0.1 * i) for i in range(6)]
     assert fit.fit_model(flat)[2] == 0.0
 
@@ -111,3 +111,39 @@ def test_the_cruise_ratio_is_capped_at_one_and_the_departure_fit_is_not_negative
 def test_error_stats_are_signed_eta_minus_actual():
     n, mean, mae, med = fit.error_stats([row(dur_s=11.0)], (1.0, None, None))
     assert (n, mean, mae, med) == (1, pytest.approx(-1.0), pytest.approx(1.0), pytest.approx(1.0))
+
+
+def two_command_recording(tmp_path):
+    """seq 2는 처음 horizon에 옛 경로(0.4 m)로 보였다가, 나중 명령에서 다른 경로(1.0 m)로 base에 들어온다."""
+    def seg(seq, mode, x1):
+        return {"seq_id": seq, "mode": mode, "end_node": "N", "x": x1, "y": 0.0, "yaw": 0.0,
+                "path": [[0.0, 0.0, 0.0], [x1, 0.0, 0.0]]}
+    lines = [{"recorded": True},
+             {"t": 1000.0, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 1, "order_id": "o1",
+              "base": [seg(1, "follow_path", 0.2)], "horizon": [seg(2, "retreat", 0.4)]},
+             {"t": 1002.0, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 2, "order_id": "o1",
+              "base": [seg(2, "follow_path", 1.0)], "horizon": []}]
+    t, x = 999.0, 0.0
+    while t < 1015.0:
+        if t >= 1002.0:
+            x = min(1.0, x + 0.01)
+        lines.append({"t": round(t, 2), "in": "on_robot_state", "args": ["pode1", x, 0.0, 0.0, "MOVING", 90.0, "pode1"]})
+        t += 0.1
+    lines.append({"t": 1001.0, "in": "on_move_feedback", "args": ["pode1", 1, 1, False, "", 0.0]})
+    lines.append({"t": 1013.0, "in": "on_move_feedback", "args": ["pode1", 2, 2, False, "", 0.0]})
+    path = tmp_path / "two.jsonl"
+    path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return path
+
+
+def test_a_segment_seen_first_in_the_horizon_takes_the_later_base_entry(tmp_path):
+    rows = {r["seq"]: r for r in segments.analyse(two_command_recording(tmp_path), "d", "r")}
+    assert rows[2]["mode"] == "follow_path"
+    assert rows[2]["len_m"] == pytest.approx(1.0)
+    assert rows[2]["t0"] == pytest.approx(1002.0)
+
+
+def test_the_departure_delay_does_not_count_the_first_3_cm_twice():
+    pts = [row(turn_need=0.1 * i, depart_s=0.5 + 0.1 * i) for i in range(6)]
+    ratio, a, b = fit.fit_model(pts)
+    assert a == pytest.approx(0.5 - segments.MOVE_M / fit.V0)

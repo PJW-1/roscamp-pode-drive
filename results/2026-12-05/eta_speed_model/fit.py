@@ -2,7 +2,7 @@
 
   python3 fit.py segments.csv --out <폴더>
 
-현재 모델(비교 기준)은 fleet_core의 값 그대로다: 속도 0.12 m/s(nav_speed_mps = follow_speed_mps), 비율 1.0,
+단순 모델(실제 관제 ETA가 아님)은 fleet_core의 속도 값을 쓴다: 속도 0.12 m/s(nav_speed_mps = follow_speed_mps), 비율 1.0,
 출발 회전 항 없음. ETA는 구간 길이 / 속도다. 끝 보정(nav_end_s)은 이 비교에서 뺐다(eta3 트랙의 몫).
 """
 import argparse
@@ -11,7 +11,11 @@ import math
 import statistics as st
 from collections import defaultdict
 
+from segments import MOVE_M  # noqa: E402  (출발 지연이 센 시작 거리)
+
 V0 = 0.12  # nav_speed_mps = follow_speed_mps
+# 출발 지연에는 처음 MOVE_M을 가는 시간이 들어 있다. ETA는 전체 길이를 따로 세므로 그만큼 뺀다
+MOVE_S = MOVE_M / V0
 
 
 def ols(xs, ys):
@@ -52,7 +56,7 @@ def depart_rows(rows):
 
 def depart_fit(rows):
     pts = depart_rows(rows)
-    fit = ols([num(r, "turn_need") for r in pts], [num(r, "depart_s") for r in pts])
+    fit = ols([num(r, "turn_need") for r in pts], [num(r, "depart_s") - MOVE_S for r in pts])
     return pts, fit
 
 
@@ -112,7 +116,7 @@ def main():
 
     # ---- 1. 출발 회전 ----
     md.append("## 1. 출발 회전 (서 있다가 구간을 시작한 것만)\n")
-    md.append("| 묶음 | 구간 수 | 시작 지연 a (s) | 각도 기울기 b (s/rad) | 환산 각속도 1/b (rad/s) | R2 | 잔차 sd (s) |")
+    md.append("| 묶음 | 구간 수 | 출발 고정 a (s, 처음 3 cm 시간 0.25 s를 뺀 값) | 각도 기울기 b (s/rad) | 환산 각속도 1/b (rad/s) | R2 | 잔차 sd (s) |")
     md.append("|---|---|---|---|---|---|---|")
     slots = [("전체", rows)]
     for d in sorted({r["date"] for r in rows}):
@@ -136,7 +140,7 @@ def main():
         w.writerows(dep_csv)
     md.append("")
     md.append("각도 구간별(서 있다 출발, 돌아야 할 각 `turn_need`):\n")
-    md.append("| 각도 구간 (rad) | 구간 수 | 시작 지연 중앙값 (s) | 최소 | 최대 | 실제로 돈 각 중앙값 (rad) |")
+    md.append("| 각도 구간 (rad) | 구간 수 | 출발 지연 중앙값 (s, 3 cm 시간 안 뺌) | 최소 | 최대 | 실제로 돈 각 중앙값 (rad) |")
     md.append("|---|---|---|---|---|---|")
     pts = depart_rows(rows)
     for lo, hi in ((0, 0.1), (0.1, 0.3), (0.3, 0.8), (0.8, 3.2)):
@@ -176,7 +180,9 @@ def main():
     md.append("")
 
     # ---- 4. 보정값 제안과 날짜로 나눈 오차 ----
-    md.append("## 4. 보정값 제안과 ETA 오차(출발 시점의 구간 ETA - 실제 구간 시간)\n")
+    md.append("## 4. 보정값 제안과 단순 길이/속도 모델의 오차(모델 값 - 실제 구간 시간, 구간 시작 시점)\n")
+    md.append("이 모델은 구간 전체 길이 / 속도에 출발 항을 더한 단순 모델이다. 실제 관제 ETA(현재 위치, 로봇이 보고한 남은 거리, "
+              "Nav2 끝 보정)가 아니므로, 이 표는 실제 관제 ETA 오차를 검증한 것이 아니다.\n")
     full = fit_model(rows)
     md.append(f"전체 기록으로 맞춘 값: 순항 비율 {full[0]:.3f}, 출발 고정 a {fmt(full[1])} s, 출발 회전 b {fmt(full[2])} s/rad.\n")
     splits = [("11-23 · 11-26", ("11-23", "11-26"), "12-02 · 12-03", ("12-02", "12-03")),
@@ -189,7 +195,7 @@ def main():
         test = [r for r in rows if r["date"] in vdates]
         ratio, a, b = fit_model(train)
         a_tot = ramp_fixed(train, ratio, b)
-        models = [("현재(비율 1, 출발 항 없음)", (1.0, None, None)),
+        models = [("단순 길이/속도(비율 1, 출발 항 없음)", (1.0, None, None)),
                   (f"순항 비율 {ratio:.3f}만", (ratio, None, None)),
                   (f"비율 + 출발 지연만(a {fmt(a)}, b {fmt(b)})", (ratio, a, b)),
                   (f"비율 + 출발 지연 · 가감속(a {fmt(a_tot)}, b {fmt(b)})", (ratio, a_tot, b))]
