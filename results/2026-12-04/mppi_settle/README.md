@@ -161,7 +161,7 @@
 
 ## 9. 실물 묶음 브랜치 (준비만, 배포 안 함)
 
-- 브랜치 `exp/mppi-settle-real-bundle-2026-12-04`: `03ff1ba8`(settle 에이전트, 코드 · 시험 · 계획 초안) + `f20b21c8`(주 세션, 시뮬 결과와 Codex 검토 반영). 바탕은 G 실물 묶음 `exp/mppi-g-real-bundle-2026-12-03` `d2fa2e23`(main `ae89155d` 위). push만 했고 배포 · 로봇 빌드는 하지 않았다.
+- 브랜치 `exp/mppi-settle-real-bundle-2026-12-04`: `03ff1ba8`(settle 에이전트, 코드 · 시험 · 계획 초안) + `f20b21c8` · `144fefb4`(주 세션, 시뮬 결과와 Codex 검토 반영). 바탕은 G 실물 묶음 `exp/mppi-g-real-bundle-2026-12-03` `d2fa2e23`(main `ae89155d` 위). push만 했고 배포 · 로봇 빌드는 하지 않았다.
 - **쓰지 않기를 권한다**(0.1절 미달). 사용자가 0.4절 1번을 받아들일 때만 쓴다.
 - 켜는 법: `MPPI_G=1 MPPI_G_SETTLE=1 ./start.sh pode2 X Y YAW [SPEED]`. `FollowPathMPPI_G` 블록에 `delay_comp_settle_enabled: true`만 더한다. `MPPI_G_SETTLE`를 주지 않거나 0이면 파라미터 파일 · 트리 · `start.sh` 인자가 G 묶음과 같다 [확정, 코드 읽기]. 다만 shim이 bool 파라미터 하나를 늘 선언한다(동작은 같다).
 - `pode/pode_delay_comp`는 이 브랜치 끝 `736eb976`과 같다 [확정, `git diff` 빈 결과]. 곧 Gazebo 칸 코드 `bd0427e7`에 2회차 수정 `f18afa22`를 더한 것이다(0.3절 3번).
