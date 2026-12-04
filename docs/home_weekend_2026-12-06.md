@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|
 | G0 | 동시 2개 시험 | `docs/home-weekend-2026-12-06` (`results/2026-12-05/gz_concurrency/`) | `0d1f5de2` | **2개 불가**(compute p95 1.31 · 1.47배 > 1.10) | 끝(Codex 지적 반영: 분석기 반올림 · NaN · 구간 이름 확인, 시험 5개) |
 | G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6` = 12-03 `f24ce4bf` + main), 로봇 쪽 `…-progress-…`, 관제 쪽 `…-fleet-…` | 관제 쪽 `b206fd6b` | | 관제 쪽 코드 끝(끔 80판 main과 바이트까지 같음, fleet_core 2037 passed). **정정:** 앞서 적은 켬 H2 덮은 비율 이득(통로 0.867→0.940)은 진행점 결함(시작점에 간 적 없이 줄 축을 따라 다가가다 막혀도 덮었다고 셈) 때문에 부풀려진 값이었다. 고친 뒤 통로 0.867(v1과 같음), 넓은 곳 0.800(v1 0.773). 남는 이득은 바퀴 단축(통로 157.35→126.1 s, 넓은 곳 191.6→151.3 s)과 줄을 통째로 포기하지 않음(SKIPPED v1 2~3 → 0). Codex 2회차 검토 중. 로봇 쪽(멈춤 감지 재설계 · 점 신선도 결함) 작업 중 |
-| G2 | TT-73 사람 앞 멈춤 | `feat/people-stop-2026-12-05` | | | 코드 · 기준 초안 작업 중 |
+| G2 | TT-73 사람 앞 멈춤 | `feat/people-stop-2026-12-05` | `df5fbbef` | | 코드 끝(새 패키지 `pode_people_stop`: Nav2 controller 감싸개, 라이다만, 기본 끔. `people_wait` 5 Hz, pode_fsm `people_wait_topic` 기본 끔, `person_near` 자리만). 에이전트 시험: gtest 29 · 8, pytest nav_config 171 · fsm 12 · nav_bench 43 · gz 150. 내 확인(Windows): nav_config 78 passed(2 skipped), fsm `test_people_wait` 5, nav_bench 43. C++ gtest 재확인은 G4 끝난 뒤 WSL 새 복제에서(G4 칸과 CPU를 다투지 않게). 기준 초안 `df5fbbef`(문턱 확정은 3절 15). Codex 검토 중. Gazebo 판은 G4 뒤 |
 | G3 | aisle_first 로봇 쪽 이식 | `feat/aisle-first-robot-2026-12-05` | `d3257150` | | 코드 끝(새 패키지 `pode_aisle_first`, 실물 launch `AISLE_FIRST=1` 기본 끔, 사람 기다림 동안 진척 타이머 멈춤 + `people_wait` 2 s 신선도). 시험: 노드 32, nav_config 168, 시뮬 연결 34 · 101, WSL 복제 `tools/test` 276 passed. Codex 검토 중. Gazebo 판(기준 초안 `ba1132d0`, 문턱은 주 세션이 확정)은 G4 뒤 |
 | G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | 기준 `a27f9c4f`, 스크립트 `bf6d5337`, 분석 고침 `e1cdbe1f` | | **Gazebo 칸 도는 중**(스모크 뒤 본 칸 03:10 시작, 약 2.5~3시간 예상). 분석기 Codex 지적 4개는 판 결과를 보기 전에 고쳐 기준 10절에 덧붙임 |
 | G5 | 복구 동작 · 장애물 옆 멈칫 | | | | 여유 있으면 |
@@ -29,7 +29,7 @@
 | N6 | [라] 정착 기록 첫 호출 분석 | `exp/settle-first-call-2026-12-05` | `6764e42e` | **시뮬로는 판단 못 함**(두 controller 모두 큰 값 0) | 끝(Codex 2회: 1차 분석 고침, 2차 README 주장 약화) |
 | N7 | on_move_plan 결함 | `fix/on-move-plan-stale-2026-12-05` | `13201747` | **결함 확인 · 고침**: 지금 주문 · 보낸 조각이 아닌 경로가 현재 경로를 덮어써 청소 비키기가 곧은 띠로 되돌아감 | 끝(실패 시험 7개 먼저, fleet_core 2001 passed, fleet_manager 350 passed). Codex 2회: 로그 한 번 고침. 남은 지적(로봇을 치웠다 다시 넣으면 같은 경고가 한 번 더 남)은 동작에 영향이 없어 고치지 않음 |
 | N8 | 개인 main에 팀 dev(+1.5) 병합 후보 | | | | 대기(N2 뒤) |
-| N9 | clean-wait 마무리 | `feat/clean-wait-first-order-2026-12-05` | `461cdac6` | 끔 상태 헤드리스 30판 main과 차이 0, fleet_core 2005 passed | Codex 지적 3개(켬일 때 집 밖이면 `CLEAN_NOT_HOME`이 가려짐, README 명령 재현 불가, 헤드리스 경로 설명 틀림) 고치는 중 |
+| N9 | clean-wait 마무리 | `feat/clean-wait-first-order-2026-12-05` | `e586a091` | 끔 상태 헤드리스 30판 main과 차이 0(고친 뒤 다시 돌려도 0), fleet_core 2006 passed | 1회차 지적 3개 고침(`6d71966d`: 켬일 때 집 밖이면 `CLEAN_NOT_HOME`이 가려지던 결함, README 명령 · 경로 설명), 2회차 지적 3개 고침(`e586a091`: 비교기가 판 수 · 필드 차이를 놓침, 끈 상태 알림 횟수, 실행 위치). 3회차 검토 중 |
 | N10 | robots.sh 겹침 결함 | `fix/robots-sh-overlap-2026-12-05` | `0b313552` | 정지 뒤 이전 시작이 출발하던 결함 고침, 계약은 "stop이 성공으로 돌아오면 그 전 시작은 모두 내려가 있다"로 좁힘 | 고침-검토 3회 끝(시험 41항목, WSL 새 복제 3번 실패 0). 3회차 남은 지적 넷은 규칙대로 더 고치지 않고 4절에 올림 |
 
 ## 2. 결과 요약
@@ -73,6 +73,10 @@
 12. TT-75 다시 시도 줄이 동료 로봇 · 경로 불가로 미뤄지는 것은 기존 미룸 한도대로 둔다. "한 번"은 장애물로 다시 가는 횟수다.
 13. robots.sh의 계약 문장은 "정지가 로봇에 닿은 뒤에는 그보다 먼저 부른 시작이 출발하지 않는다"로 좁힌다. stop의 ssh가 늦게 닿는 경우는 물리적으로 막을 수 없어 운영 규칙(새 start는 stop이 돌아온 뒤)으로 적는다.
 
+15. (G2) TT-73 거리 문턱은 계획 초안(0.8 m 감속 · 0.4~0.5 m 정지) 대신 시뮬 판에 0.30 m 감속 · 0.15 m 정지, 띠 반폭 0.076 m를 쓴다. 까닭: 시뮬 사람 대역이 지름 0.08 m이고, 경기장 통로 길이에서 0.8 m 띠는 거의 늘 무언가를 본다. 또 반폭 0.10 m는 통로 안 정적 상자 옆을 지나는 경로에서 영영 선다(시연 1순위인 통로 안 회피와 부딪힘). 값은 `<controller>.people.slow_m` · `stop_m`으로 바꿀 수 있다. 실물 값은 4절 사용자 결정으로 둔다.
+16. (G2) 10~15 s 넘게 막히면 다른 길: 새 타이머를 두지 않고 기존 사슬을 쓴다(pode_fsm이 약 3 s에 BLOCKED, 관제가 `blocked_mark_s` 10 s 뒤 REROUTE, 합쳐 약 13 s [추측]). Gazebo 기준 G9에서 정지부터 REROUTE까지 20 s 이하인지 본다.
+17. (G2) `pode_people_stop`은 아직 `deploy.sh` 목록에 넣지 않는다(병합 전 실물 빌드 시간과 위험을 늘리지 않음). 실물에서 켜려면 목록과 `start.sh` 환경 변수를 더해야 한다.
+
 ## 4. 사용자가 정할 것
 
 1. (N5) ETA 출발 보정값을 켤지: 제안 `eta_depart_s` 0.2(3 cm 중복을 뺀 값), `eta_depart_turn_rps` 0.9, 순항 비율 1.0 그대로. 날짜를 나눈 어림에서 고정 경로 구간 평균 절대 오차가 1.63 → 1.52 s, 1.29 → 1.02 s로 준다. 큰 각(0.8 rad 이상) 표본은 6개뿐이다. 코드 기본값은 모두 끔이고, `depart_s`를 관제 ETA에 잇는 한 줄은 N4 병합 뒤에 넣기를 권한다.
@@ -93,4 +97,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 03:50)
+진행 중 (2026-12-05 03:46)
