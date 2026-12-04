@@ -1,0 +1,22 @@
+scans in leg 190; persistent not-on-map cells (>=30% of scans): 29
+cells (x, y, hits): [[0.138, 0.413, 1452], [0.113, 0.363, 1417], [0.138, 0.363, 1041], [0.088, 0.363, 1009], [0.138, 0.388, 1005], [0.138, 0.438, 656], [0.062, 0.363, 557], [0.113, 0.388, 410], [0.438, 0.088, 402], [0.113, 0.438, 395], [0.438, 0.062, 355], [0.163, 0.388, 323], [0.088, 0.438, 318], [0.463, 0.113, 310], [0.163, 0.413, 306], [0.088, 0.388, 255], [0.588, 0.762, 184], [0.062, 0.388, 172], [0.163, 0.363, 160], [0.062, 0.438, 157], [0.113, 0.413, 143], [0.163, 0.438, 117], [0.438, 0.113, 109], [0.588, 0.738, 79], [0.637, 0.388, 72], [0.613, 0.738, 63], [0.988, 0.688, 59], [0.938, 0.688, 58], [1.012, 0.688, 57]]
+plan at 30.18: 43 pts, min dist to persistent cells 0.088 m, start (0.175, 0.65) end (0.12, 0.24)
+plan at 31.25: 42 pts, min dist to persistent cells 0.088 m, start (0.175, 0.625) end (0.12, 0.24)
+plan at 32.36: 36 pts, min dist to persistent cells 0.101 m, start (0.225, 0.55) end (0.12, 0.24)
+plan at 33.46: 30 pts, min dist to persistent cells 0.111 m, start (0.275, 0.45) end (0.12, 0.24)
+plan at 34.55: 22 pts, min dist to persistent cells 0.113 m, start (0.3, 0.4) end (0.12, 0.24)
+plan at 35.64: 22 pts, min dist to persistent cells 0.113 m, start (0.3, 0.4) end (0.12, 0.24)
+plan at 36.72: 22 pts, min dist to persistent cells 0.113 m, start (0.3, 0.4) end (0.12, 0.24)
+plan at 37.81: 6 pts, min dist to persistent cells 0.073 m, start (0.225, 0.3) end (0.12, 0.24)
+plan at 38.87: 5 pts, min dist to persistent cells 0.064 m, start (0.2, 0.3) end (0.12, 0.24)
+plan at 39.92: 5 pts, min dist to persistent cells 0.064 m, start (0.2, 0.3) end (0.12, 0.24)
+plan at 41.00: 5 pts, min dist to persistent cells 0.064 m, start (0.2, 0.3) end (0.12, 0.24)
+plan at 42.11: 6 pts, min dist to persistent cells 0.073 m, start (0.225, 0.3) end (0.12, 0.24)
+plan at 43.16: 5 pts, min dist to persistent cells 0.088 m, start (0.2, 0.275) end (0.12, 0.24)
+plan at 44.44: 4 pts, min dist to persistent cells 0.113 m, start (0.175, 0.25) end (0.12, 0.24)
+plan at 45.51: 3 pts, min dist to persistent cells 0.113 m, start (0.15, 0.25) end (0.12, 0.24)
+plan at 46.59: 4 pts, min dist to persistent cells 0.088 m, start (0.175, 0.275) end (0.12, 0.24)
+plan at 47.65: 4 pts, min dist to persistent cells 0.113 m, start (0.175, 0.25) end (0.12, 0.24)
+plan at 48.71: 3 pts, min dist to persistent cells 0.088 m, start (0.15, 0.275) end (0.12, 0.24)
+cmd_vel in leg 380, vx<-0.005: 11 -> [[40.82, -0.027, 0.135, "RECOVERING"], [40.84, -0.054, 0.369, "RECOVERING"], [40.89, -0.055, 0.455, "RECOVERING"], [40.94, -0.053, 0.405, "RECOVERING"], [41.01, -0.051, 0.388, "RECOVERING"], [41.05, -0.05, 0.365, "RECOVERING"], [41.51, -0.02, 0.522, "RECOVERING"], [48.84, -0.05, -0.373, "MOVING"], [48.89, -0.05, -0.374, "MOVING"], [48.94, -0.05, -0.374, "MOVING"], [48.99, -0.05, -0.372, "MOVING"]]
+front band (t, state, max, n>=99, n==100) every costmap: [[30.41, "MOVING", 0, 0, 0], [31.01, "MOVING", 0, 0, 0], [31.6, "MOVING", 0, 0, 0], [32.21, "MOVING", 75, 0, 0], [32.8, "MOVING", 87, 0, 0], [33.4, "MOVING", 94, 0, 0], [34.01, "MOVING", 100, 14, 2], [34.6, "MOVING", 100, 37, 14], [35.21, "MOVING", 100, 42, 16], [35.81, "MOVING", 100, 47, 23], [36.41, "MOVING", 100, 54, 36], [37.01, "MOVING", 100, 29, 8], [37.6, "MOVING", 99, 5, 0], [38.21, "MOVING", 75, 0, 0], [38.81, "MOVING", 70, 0, 0], [39.41, "MOVING", 0, 0, 0], [40.01, "MOVING", 0, 0, 0], [40.61, "MOVING", 71, 0, 0], [41.21, "RECOVERING", 73, 0, 0], [41.8, "RECOVERING", 99, 4, 0], [42.4, "MOVING", 100, 50, 16], [43.01, "MOVING", 100, 69, 24], [43.61, "MOVING", 100, 70, 22], [44.28, "RECOVERING", 100, 79, 31], [44.81, "MOVING", 100, 62, 30], [45.41, "MOVING", 87, 0, 0], [46.0, "MOVING", 75, 0, 0], [46.6, "MOVING", 75, 0, 0], [47.2, "MOVING", 70, 0, 0], [47.81, "MOVING", 0, 0, 0], [48.4, "MOVING", 0, 0, 0]]
