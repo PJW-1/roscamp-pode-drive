@@ -43,6 +43,16 @@ def _cells(w, pts):
     return w.t._clean_plan.cells([pts])
 
 
+def _left(w, segs):
+    """segs의 청소 폭 칸 합집합에서 이 바퀴에 덮은 칸(끝낸 줄과 덮은 앞부분)을 뺀 바닥 칸 수."""
+    plan, job = w.t._clean_plan, w.job
+    grid = plan.grid
+    left = plan.cov.covered_by(grid, plan.params, [list(s) for s in segs])
+    have = plan.cov.covered_by(grid, plan.params, [list(job.segs[k]) for k in job.done]
+                               + [list(p) for p in job.parts])
+    return int((left & ~have & grid.floor).sum())
+
+
 def _skip_line(w, s_here=0.25, s_seen=0.33):
     """첫 줄을 s_here까지 가다 s_seen의 장애물 앞에서 WAIT_S 넘게 선다."""
     k, a, b, line = w.to_line()
@@ -224,7 +234,8 @@ def test_a_retry_blocked_again_gives_up_this_lap_and_is_not_carried_to_the_next(
     assert job.stage == BACK
     assert len(w.events("CLEAN_OBSTACLE_RETRY")) == 1
     assert _lap_note(w, "home").endswith(
-        f"home, obstacles left {lost.cells} cells uncovered: line {n} (retry of line {k})")
+        f"home, obstacles left {_left(w, [lost.seg])} cells uncovered: line {n} "
+        f"(retry of line {k})")
 
 
 def test_a_retry_line_given_up_after_deferrals_is_not_carried_to_the_next_lap():
@@ -326,3 +337,162 @@ def test_static_obstacle_alone_still_defers_the_whole_line():
     assert any(e.detail.startswith(f"line {k} (1)") for e in w.events("CLEAN_LINE_DEFERRED"))
     assert w.job.rests == [] and w.job.parts == []
     assert "obstacles left" not in _lap_note(w, "here")
+
+
+# ---- 진행점은 이 다리에서 줄 시작점에 닿은 뒤에만 센다(축 위를 지나 다가가다 막힌 경우) ----
+def _line_sent_far(w):
+    """나가기를 끝내고 첫 줄 다리를 받되 줄 시작점에는 서지 않는다."""
+    w.step()
+    out = w.moves()[-1]
+    w.pos[CLEANER_NAME] = (out.x, out.y)
+    w.finish(out.goal_id)
+    job = w.job
+    # 줄 시작점이 지금 자리에서 먼 줄을 먼저 보낸다
+    k = max(job.queue, key=lambda i: math.dist((out.x, out.y), job.segs[i][0]))
+    job.queue = [k] + [i for i in job.queue if i != k]
+    w.step()
+    assert job.leg.line == k
+    a, b = job.segs[k]
+    assert math.dist((out.x, out.y), a) > w.params.arrival_tolerance_m
+    return k, a, b, w.moves()[-1]
+
+
+def test_on_the_axis_without_reaching_the_start_leaves_the_whole_line():
+    w = _world()
+    k, a, b, line = _line_sent_far(w)
+    span = math.dist(a, b)
+    # 줄 끝 쪽에서 줄 축을 따라 시작점으로 가다 상자 앞에 섰다(시작점에는 닿지 않음)
+    w.pos[CLEANER_NAME] = w.at(a, b, span / 2)
+    _blocked(w, WAIT_S + 0.3, obstacle=(*w.at(a, b, span / 2 - 0.08), "unknown"))
+    job = w.job
+    assert job.parts == [] and k not in job.done
+    [rest] = job.rests
+    assert math.dist(rest.seg[0], a) < 1e-6 and math.dist(rest.seg[-1], b) < 1e-6
+
+
+def test_near_the_end_without_reaching_the_start_is_not_counted_done():
+    w = _world()
+    k, a, b, line = _line_sent_far(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, math.dist(a, b) - 0.01)
+    _blocked(w, WAIT_S + 0.3, obstacle=(*w.at(a, b, 0.0), "unknown"))
+    job = w.job
+    assert k not in job.done and not w.events("CLEAN_LINE_DONE")
+    [rest] = job.rests
+    assert math.dist(rest.seg[0], a) < 1e-6
+    assert _obstacle_notes(w, f"line {k}:")
+
+
+def test_a_retry_approached_along_its_axis_from_the_far_end_is_lost_whole():
+    w = _world()
+    k, a, b, line, seen = _skip_line(w)
+    job = w.job
+    n, cmd = _to_retry(w)
+    c0, c1 = job.segs[n]
+    parts = list(job.parts)
+    # 다시 시도 줄 (cut, b)에 b 쪽에서 다가가다 상자 앞에서 섰다
+    mid = ((c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2)
+    w.pos[CLEANER_NAME] = mid
+    _blocked(w, WAIT_S + 0.3, obstacle=(*seen, "unknown"))
+    [lost] = job.lost
+    assert math.dist(lost.seg[0], c0) < 1e-6 and math.dist(lost.seg[-1], c1) < 1e-6
+    assert job.parts == parts
+
+
+# ---- 비키기 등으로 다시 넣은 줄: 지나온 앞부분은 덮은 것으로 남긴다 ----
+def _requeue_at(w, s):
+    k, a, b, line = w.to_line()
+    job = w.job
+    m = w.t._robots[CLEANER_NAME]
+    w.pos[CLEANER_NAME] = w.at(a, b, s)
+    w.step()
+    w.t._clean_cancel(m, job)
+    w.t._clean_requeue(m, job)
+    return k, a, b, job
+
+
+def test_a_requeued_line_keeps_its_front_part_in_the_lap_cover():
+    w = _world()
+    k, a, b, job = _requeue_at(w, 0.2)
+    cut = w.at(a, b, 0.2)
+    assert math.dist(job.segs[k][0], cut) < 1e-6 and job.queue[0] == k
+    [part] = job.parts
+    assert math.dist(part[0], a) < 1e-6 and math.dist(part[1], cut) < 1e-6
+
+
+def test_static_obstacle_alone_requeue_keeps_no_parts():
+    w = World(params=replace(load_params(), clean_static_obstacle=True))
+    k, a, b, job = _requeue_at(w, 0.2)
+    assert job.parts == []
+
+
+# ---- 장애물로 미룬 가장자리 다리가 다른 까닭으로 포기되어도 못 덮은 칸으로 남긴다 ----
+def test_an_edge_deferred_by_an_obstacle_then_given_up_for_another_reason_is_lost():
+    w = _world(clean_edge_every=1)
+    job = _lines_done(w)
+    w.step()
+    job.edge_queue = []
+    here, seen = _edge_blocked(w, job, w.moves()[-1])
+    m = w.t._robots[CLEANER_NAME]
+    pts = w.t._clean_plan.edges[0]
+    cells = _cells(w, [here, *pts[2:]])
+    assert job.lost == []
+    # 그 뒤 길 없음 · 동료 로봇으로 한도를 넘게 미뤄졌다
+    for _ in range(w.params.clean_defer_limit):
+        if 0 in job.edge_waiting:
+            job.edge_waiting.remove(0)
+        w.t._edge_defer(m, job, 0, "no way")
+    assert 0 in job.edge_skipped
+    [lost] = job.lost
+    assert lost.what == "edge 0" and lost.cells == cells
+    # 한 번만 넣는다
+    w.t._edge_defer(m, job, 0, "no way")
+    assert len(job.lost) == 1
+
+
+def test_an_edge_already_at_the_deferral_limit_is_lost_once():
+    w = _world(clean_edge_every=1)
+    job = _lines_done(w)
+    w.step()
+    job.edge_queue = []
+    job.edge_deferrals[0] = w.params.clean_defer_limit
+    _edge_blocked(w, job, w.moves()[-1])
+    assert 0 in job.edge_skipped
+    assert [r.what for r in job.lost] == ["edge 0"]
+
+
+# ---- 바퀴 끝 남은 칸: 남긴 부분들의 칸 합집합에서 그 바퀴에 덮은 칸을 뺀다 ----
+def test_the_lap_note_counts_left_cells_once_and_not_the_covered_ones():
+    w = _world()
+    k, a, b, line, seen = _skip_line(w)
+    job = w.job
+    rest = job.rests[0]
+    job.lost = [rest, rest]
+    job.done = []
+    expect = _left(w, [rest.seg])
+    assert 0 < expect < rest.cells
+    assert f"obstacles left {expect} cells uncovered" in _lap_note(w, "here")
+
+
+# ---- 다시 시도 줄도 동료 로봇 · 길 없음 미룸은 기존 한도대로 다시 보낸다 ----
+def test_a_retry_line_failing_for_other_reasons_is_sent_up_to_the_deferral_limit():
+    w = _world()
+    k, a, b, line, seen = _skip_line(w)
+    job = w.job
+    n, cmd = _to_retry(w)
+    sent = {cmd.goal_id}
+    for _ in range(400):
+        if job.leg is not None and job.leg.line == n and job.goal_id is not None:
+            sent.add(job.goal_id)
+            w.finish(job.goal_id, success=False, reason="ABORTED")
+        w.now = max(w.now, job.retry_at)
+        w.state[CLEANER_NAME] = "IDLE"
+        w.step()
+        if n in job.skipped:
+            break
+    limit = w.params.clean_defer_limit
+    retry_moves = [c for c in w.moves() if c.goal_id in sent]
+    assert len(sent) == len(retry_moves) == limit + 1
+    deferred = [e for e in w.events("CLEAN_LINE_DEFERRED") if e.detail.startswith(f"line {n} ")]
+    assert len(deferred) == limit
+    assert n in job.skipped and [r.what for r in job.lost] == [f"line {k}"]
+    assert len(w.events("CLEAN_OBSTACLE_RETRY")) == 1

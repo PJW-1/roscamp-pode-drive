@@ -138,12 +138,15 @@ class CleanJob:
     obstacles: list = field(default_factory=list)
     no_progress: bool = False
     # 남은 부분 건너뛰기(clean_obstacle_skip_rest): 다시 갈 부분, 덮은 앞부분, 다시 시도 줄 번호 → 부분,
-    # 다시 시도해도 못 덮은 부분, 장애물로 한 번 미룬 가장자리 다리
+    # 다시 시도해도 못 덮은 부분, 장애물로 한 번 미룬 가장자리 다리, 그 다리 번호 → 남긴 부분,
+    # 지금 줄 다리가 보낸 뒤 줄 시작점에 닿았는가(닿기 전에는 진행점을 세지 않는다)
     rests: list = field(default_factory=list)
     parts: list = field(default_factory=list)
     retry: dict = field(default_factory=dict)
     lost: list = field(default_factory=list)
     edge_retry: set = field(default_factory=set)
+    edge_rests: dict = field(default_factory=dict)
+    line_reached: bool = False
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -213,6 +216,15 @@ class CleanPlan:
     def cells(self, paths) -> int:
         """꺾은선들의 청소 폭 안에 드는 바닥 칸(2.5 cm) 수."""
         hit = self.cov.covered_by(self.grid, self.params, [list(pts) for pts in paths])
+        return int((hit & self.grid.floor).sum())
+
+    def left_cells(self, left, have) -> int:
+        """left 꺾은선들의 청소 폭 안에 들고 have 꺾은선들의 청소 폭에는 안 드는 바닥 칸 수(겹친 칸은 한 번)."""
+        if not left:
+            return 0
+        hit = self.cov.covered_by(self.grid, self.params, [list(pts) for pts in left])
+        if have:
+            hit &= ~self.cov.covered_by(self.grid, self.params, [list(pts) for pts in have])
         return int((hit & self.grid.floor).sum())
 
 
@@ -591,6 +603,10 @@ class Cleaning:
             job.edge_skipped.append(k)
             self._event("WARN", "CLEAN_LINE_SKIPPED", f"edge {k} gives up this lap after "
                         f"{count - 1} deferrals: {why}", m.name)
+            rest = job.edge_rests.pop(k, None)
+            if rest is not None:
+                # 장애물로 남긴 가장자리 나머지(clean_obstacle_skip_rest): 못 덮은 칸으로 남긴다
+                job.lost.append(rest)
             return
         job.edge_waiting.append(k)
         self._event("INFO", "CLEAN_LINE_DEFERRED", f"edge {k} ({count}): {why}", m.name)
@@ -1340,7 +1356,11 @@ class Cleaning:
                         f"{len(job.segs)})", m.name)
             return
         if s > 1e-6:
-            job.segs[k] = ((a[0] + u[0] * s, a[1] + u[1] * s), job.segs[k][1])
+            cut = (a[0] + u[0] * s, a[1] + u[1] * s)
+            if self.params.clean_obstacle_skip_rest and (leg.kind == DETOUR or job.line_reached):
+                # 지나온 앞부분은 덮은 것으로 남긴다(줄을 줄이면 done에서 빠지므로)
+                job.parts.append((a, cut))
+            job.segs[k] = (cut, job.segs[k][1])
         job.queue.insert(0, k)
 
     def _line_s(self, m, a, u, span: float) -> float:
@@ -1349,6 +1369,9 @@ class Cleaning:
         here = self._along(a, u, (m.x, m.y))
         off = abs((m.x - a[0]) * u[1] - (m.y - a[1]) * u[0])
         return min(max(here, 0.0), span) if off <= tol and here >= -tol else 0.0
+
+    def _at_line_start(self, m, job, k: int) -> bool:
+        return math.dist((m.x, m.y), job.segs[k][0]) <= self.params.arrival_tolerance_m
 
     def _held_against(self, m, node: str, pts, leaving: str) -> bool:
         """남이 쥔 지점이 다리를 막는가. 집으로 피하는 다리는 그 지점에 다가갈 때만 막힌다."""
@@ -1493,7 +1516,7 @@ class Cleaning:
     @staticmethod
     def _rest_reset(job) -> None:
         job.rests, job.parts, job.retry, job.lost = [], [], {}, []
-        job.edge_retry = set()
+        job.edge_retry, job.edge_rests = set(), {}
 
     @staticmethod
     def _carried(job) -> list:
@@ -1509,7 +1532,8 @@ class Cleaning:
         plan, k = self._clean_plan, leg.line
         a, u, span = self._axis(job.segs[k])
         b = job.segs[k][1]
-        s = self._line_s(m, a, u, span)
+        # 줄 시작점에 닿기 전이면 줄 축 위에 서 있어도 진행점 0(시작점으로 가는 길이 축을 지났을 뿐)
+        s = self._line_s(m, a, u, span) if job.line_reached else 0.0
         retry = job.retry.get(k)
         what = f"line {k}" if retry is None else f"line {k} (retry of {retry.what})"
         for waiting in (job.queue, job.waiting):
@@ -1544,15 +1568,17 @@ class Cleaning:
             if k in job.edge_waiting:
                 job.edge_waiting.remove(k)
             job.edge_skipped.append(k)
+            job.edge_rests.pop(k, None)
             job.lost.append(rest)
             self._event("WARN", "CLEAN_OBSTACLE", f"edge {k}: {why}, retry failed, gives up "
                         f"this lap, {rest.cells} cells left uncovered this lap", m.name)
             return
         job.edge_retry.add(k)
+        # 다시 시도를 기다리는 동안 다른 까닭으로 포기되어도 _edge_defer가 못 덮은 칸으로 넣는다
+        job.edge_rests[k] = rest
         self._edge_defer(m, job, k, why)
         if k in job.edge_skipped:
-            # 다른 까닭으로 이미 한도만큼 미뤄졌다
-            job.lost.append(rest)
+            # 다른 까닭으로 이미 한도만큼 미뤄졌다(_edge_defer가 lost에 넣었다)
             self._event("WARN", "CLEAN_OBSTACLE", f"edge {k}: {why}, skipped after "
                         f"{job.edge_deferrals[k] - 1} deferrals, {rest.cells} cells left "
                         "uncovered this lap", m.name)
@@ -1577,7 +1603,9 @@ class Cleaning:
     def _lost_note(self, job) -> str:
         if not self.params.clean_obstacle_skip_rest:
             return ""
-        cells = sum(r.cells for r in job.lost)
+        # 남긴 부분들의 칸 합집합에서 이 바퀴에 덮은 칸(끝낸 줄과 덮은 앞부분)을 뺀다
+        cells = self._clean_plan.left_cells([r.seg for r in job.lost],
+                                            [*(job.segs[k] for k in job.done), *job.parts])
         names = f": {', '.join(r.what for r in job.lost)}" if job.lost else ""
         return f", obstacles left {cells} cells uncovered{names}"
 
@@ -1628,6 +1656,8 @@ class Cleaning:
             mode = FOLLOW_PATH
         self._set_goal(m, Goal(CLEAN, goal_id, 0, leg.target, mode))
         job.goal_id, job.leg, job.blocked_since, job.arrival_by = goal_id, leg, None, None
+        if self.params.clean_obstacle_skip_rest:
+            job.line_reached = leg.kind == LINE and self._at_line_start(m, job, leg.line)
         if leg.kind == EDGE:
             job.edge_trail = tuple(self._clean_plan.edges[leg.line])
         m.phase = CLEANING
@@ -1796,6 +1826,9 @@ class Cleaning:
         self._clean_release(m, job, ended=False)
         self._watch_outside(m)
         leg = job.leg
+        if (self.params.clean_obstacle_skip_rest and leg is not None and leg.kind == LINE
+                and not job.line_reached):
+            job.line_reached = self._at_line_start(m, job, leg.line)
         if (job.detour is not None and leg is not None and leg.kind == DETOUR
                 and job.detour.trail[-1] != (m.x, m.y)):
             job.detour.trail.append((m.x, m.y))
