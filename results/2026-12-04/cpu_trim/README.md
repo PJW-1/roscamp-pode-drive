@@ -133,7 +133,7 @@
 | `runs/pcbag_<판>/` | PC에서 받은 bag(`.mcap.zst`, `zstd -d`로 푼다) |
 | `robot/<판>/`, `robot/launch_HHMMSS.log`, `robot/top_<판>.txt`, `robot/cpu_<판>.csv` | 로봇 bag(`.mcap.zst`), launch 로그, top 1초 기록, `cpu_log.py` 기록(`CPU_LOG=1` 판만) |
 | `analysis/table_<판>.txt` | `run_table.py` 출력과 끝 AMCL 자세 |
-| `analysis/leg_start.txt`, `analysis/over_1204_mux2b.txt`, `analysis/proc_mean.txt` | 구간 시작 직후의 호출, 초과 호출의 앞뒤 초 top, 프로세스별 CPU 평균(만든 스크립트 `analysis/*.py`) |
+| `analysis/leg_start.txt`, `analysis/over_1204_mux2b.txt`, `analysis/proc_mean.txt` | `G` 첫 호출 직후의 호출, 초과 호출의 앞뒤 초 top, 프로세스별 CPU 평균(만든 스크립트 `analysis/*.py`) |
 | `robot_check/journal_1204_runs.txt` | 판 창마다의 새 로그인 수와 14:40 ~ 15:18 로봇 저널의 ssh 줄 |
 
 무효 판(`1204_mux2`, `1204_trim1`, `1204_trim2`)의 기록도 그대로 두었다.
