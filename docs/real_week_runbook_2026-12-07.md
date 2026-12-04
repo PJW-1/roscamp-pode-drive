@@ -29,7 +29,7 @@
 |---|---|---|
 | `<TT75_SHA>` | 청소 정적 장애물 고침 `feat/cleaner-static-v2-2026-12-05`의 끝 커밋 | 집 세션(Gazebo 판정 통과일 때만) |
 | `<TT75_PLAN>` | 그 브랜치의 실물 상자 판 계획 · 판정 기준 문서 경로(상자 자리, 판 수, TAG) | 집 세션 |
-| `<MPPI_SHA>` | TT-74 MPPI 실물 묶음(기준 문서 7절 P1 · P2: main 위 G + 정착 v3 + `MPPI_G_REGEN`) | 주 세션 |
+| `836cce1a` | TT-74 MPPI 실물 묶음(기준 문서 7절 P1 · P2: main 위 G + 정착 v3 + `MPPI_G_REGEN`). **채움:** `836cce1a`(`exp/mppi-tt74-real-bundle-2026-12-05`, 판 스크립트 고침-검토 3회 끝. 남은 지적은 집 주말 종합 보고 4절 11번) | 주 세션 |
 | `<RUN_TT74>` | R1 판 스크립트 경로(기준 7절 P3). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_r1.sh` | 주 세션 |
 | `<ORDER_TT74>` | R2 주문 판 스크립트 경로(기준 7절 P5). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh` | 주 세션 |
 | `<JUDGE_TT74>` | 분석 · 판정 스크립트 경로(기준 7절 P4). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh`(`source /opt/ros/jazzy/setup.bash` 뒤 bash로 부른다) | 주 세션 |
@@ -267,17 +267,17 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1207_fw_off1 of
 ## 4. 화 12-08: TT-74 R1 (`oe3`)
 
 - 기준: `docs/tt74_real_criteria_2026-12-07.md`(브랜치 `docs/tt74-real-criteria-2026-12-07`). 판 조건 · 판 수 · 판정 · 버릴 구간은 그 문서 2 ~ 6절을 그대로 따른다. 이 절은 명령만 적는다.
-- **전제:** 사용자 결정 거리 15 · 16번에 "두 후보를 실물에 올린다"로 답했다. `<MPPI_SHA>`가 채워졌고 그 커밋에 `results/2026-12-08/tt74_real/scripts/`가 있다(기준 7절 P1 ~ P5). 하나라도 없으면 이 절을 돌지 않는다.
+- **전제:** 사용자 결정 거리 15 · 16번에 "두 후보를 실물에 올린다"로 답했다. `836cce1a`가 채워졌고 그 커밋에 `results/2026-12-08/tt74_real/scripts/`가 있다(기준 7절 P1 ~ P5). 하나라도 없으면 이 절을 돌지 않는다.
 
 **준비**
 
 ```bash
-git -C $PD fetch origin && git -C $PD worktree add --detach $WT/rw-mppi <MPPI_SHA>
+git -C $PD fetch origin && git -C $PD worktree add --detach $WT/rw-mppi 836cce1a
 ```
 
 - 2절로 pode2에 배포한다(`<SRC>` = `$WT/rw-mppi`). 묶음 `deploy.sh` 목록에 `pode/pode_delay_comp`가 있어야 한다: `git -C $WT/rw-mppi show HEAD:tools/real_pode/deploy.sh | grep pode_delay_comp`.
-- 확인할 출력: `kit_check.sh`가 `같음: 로봇 소스 = <MPPI_SHA>`. `ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp'`가 경로를 낸다.
-- RViz: `$WT/rw-mppi/tools/real_pode/rviz_pc.sh pode2`. 전체 창에 `plan_kept`를 더하는 `RVIZ_MPPI=1`은 `exp/mppi-0b6-2026-12-03`의 `rviz_pc.sh`에만 있고 정착 묶음에는 없다 [확정, `git grep`]. `<MPPI_SHA>`에 들어 있으면 붙인다.
+- 확인할 출력: `kit_check.sh`가 `같음: 로봇 소스 = 836cce1a`. `ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp'`가 경로를 낸다.
+- RViz: `$WT/rw-mppi/tools/real_pode/rviz_pc.sh pode2`. 전체 창에 `plan_kept`를 더하는 `RVIZ_MPPI=1`은 `exp/mppi-0b6-2026-12-03`의 `rviz_pc.sh`에만 있고 정착 묶음에는 없다 [확정, `git grep`]. `836cce1a`에 들어 있으면 붙인다.
 - 1.5절 멈춤 명령을 터미널 둘에 쳐 둔다. 로봇을 P-1에 북쪽으로 놓는다. 온도 70 °C 아래.
 - 줄자: O_OUT (0.18, 0.62) 바닥 십자를 붙여 둔다(스택 끝 확인, 기준 5절 D2).
 
@@ -330,7 +330,7 @@ fi
 - launch 로그: `real_pode: MPPI G settle on`(A · B), `real_pode: MPPI G regen on`(B만).
 - 구간마다 고른 controller와 `compute_ms`가 맞물림(스크립트의 `selection_ok`).
 - PAUSE 뒤 로그의 요약 줄 `delay_comp FollowPathMPPI_G: calls=.. predicted=.. unknown_cmd=..`, `delay_comp_settle FollowPathMPPI_G: handoffs=.. settles=.. timeouts=..`. `timeouts`가 `settles`의 절반을 넘으면 남은 스택을 돌지 않는다(기준 5절).
-- 판정: `source /opt/ros/jazzy/setup.bash && bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2`(다시 돌린 스택이 있으면 그 TAG(`_r` 붙음)도 `--r1` 뒤에 더한다. 결과는 `results/2026-12-08/tt74_real/analysis/`) → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
+- 판정: `source /opt/ros/jazzy/setup.bash && bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2`(다시 돌린 스택이 있으면 그 TAG(`_r` 붙음)도 `--r1` 뒤에 더한다. 결과는 `results/2026-12-08/tt74_real/analysis/`. `runs/` CSV에 `LINK_LOST` 행이 있으면 그 goal의 bag 끝 상태와 멈춤을 손으로 보고, 실패면 따로 실패로 적는다(판정 도구는 그 구간을 버린다, 집 주말 종합 보고 4절 11번) → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
 - 어림: 배포 30 ~ 40분, 스택 넷 50 ~ 65분, 다시 돌기 여유 30분, main 되돌리기 20분(기준 8.1절).
 
 **되돌리기:** 판 도중이면 1.5절(바퀴 멈춤 → `pode2_down` → goal 취소). 이어서 5.3절(main)로 가기 전에 `내려감`을 확인한다. 끝나면 5.3절(main).
@@ -376,7 +376,12 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
-- 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `<MPPI_SHA>` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
+- 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `836cce1a` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
+- **판 스크립트에 남은 지적을 손으로 막는 확인(집 주말 종합 보고 4절 11번, 고치지 않았으면 꼭 한다):**
+  - 스택마다 시작 전: `ssh $P2 'ls ~/nav2fleet_real/logs/guard_*.pid'`가 아무것도 내지 않아야 한다. 파일이 있으면 그 PID의 프로세스를 끄고 파일을 지운 뒤 시작한다(남은 900 s 가드가 새 스택을 내릴 수 있다).
+  - G 주문이 끝날 때마다: `grep delay_comp_settle results/2026-12-08/tt74_real/robot/launch_<주문TAG>.log`의 `timeouts`가 `settles`의 절반을 넘으면 다음 주문 질문에 n으로 답하고 남은 스택을 돌지 않는다(기준 5절. 스크립트는 판 도중에 이것을 보지 않는다).
+  - 주문 2 ~ 4 앞에서 그만둔 뒤 다시 부르면 스크립트는 주문 1부터 돈다. 남은 주문만 돌 방법은 아직 없다. 사용자에게 묻는다.
+  - 판정 때 `runs/` CSV에 `LINK_LOST` 행이 있으면 그 goal의 bag 끝 상태(CANCELED 등)와 멈춤을 손으로 보고, 실패면 판정 도구 결과와 따로 실패로 적는다.
 - 명령(스택 넷, 스택마다 주문 4건 = controller마다 2건 ABBA, 기준 2.4절과 0절 15번 ①):
 
 ```bash
