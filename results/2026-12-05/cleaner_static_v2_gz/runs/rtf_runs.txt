@@ -1,0 +1,26 @@
+v5_1 attempt 1 rc=0 {"run": "v5_1", "rtf": 0.9999573041829323, "discard": []}
+v5_1 gate rc=0 {"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+v5_2 attempt 1 rc=0 {"run": "v5_2", "rtf": 0.9999997853278793, "discard": []}
+v5_2 gate rc=0 {"run": "v5_2", "discard": [], "pass": true, "verdict": "pass"}
+v5_3 attempt 1 rc=0 {"run": "v5_3", "rtf": 0.9998511513695033, "discard": []}
+v5_3 gate rc=0 {"run": "v5_3", "discard": [], "pass": true, "verdict": "pass"}
+v5_1 gate rc=0 {"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+v5_2 gate rc=0 {"run": "v5_2", "discard": [], "pass": true, "verdict": "pass"}
+v5_3 gate rc=0 {"run": "v5_3", "discard": [], "pass": true, "verdict": "pass"}
+v8b_1 attempt 1 rc=3 {"run": "v8b_1", "rtf": 0.9997994354509957, "discard": ["no stuck onset (V8b needs a wedge)"]}
+v8b_1 attempt 2 rc=3 {"run": "v8b_1", "rtf": 0.999789297727094, "discard": ["no stuck onset (V8b needs a wedge)"]}
+v8b_1 attempt 3 rc=3 {"run": "v8b_1", "rtf": 0.9995264256514568, "discard": ["no stuck onset (V8b needs a wedge)"]}
+v8b_1: no run (three discards)
+v8b_2 attempt 1 rc=3 {"run": "v8b_2", "rtf": 0.9997147808525717, "discard": ["no stuck onset (V8b needs a wedge)"]}
+v8b_2 attempt 2 rc=3 {"run": "v8b_2", "rtf": 0.9994809864589699, "discard": ["no stuck onset (V8b needs a wedge)"]}
+v8b_2 attempt 3 rc=3 {"run": "v8b_2", "rtf": 0.999260363353366, "discard": ["no stuck onset (V8b needs a wedge)"]}
+v8b_2: no run (three discards)
+v5_1 gate rc=0 {"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+v5_2 gate rc=0 {"run": "v5_2", "discard": [], "pass": true, "verdict": "pass"}
+v5_3 gate rc=0 {"run": "v5_3", "discard": [], "pass": true, "verdict": "pass"}
+stage stop: v8b_1 has no run; not starting v1_1
+judged 3 runs rc=0 -> /home/pjw/gz_runs/cleaner_v2_gz/analysis.jsonl
+v5_1 gate rc=0 {"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+v5_2 gate rc=0 {"run": "v5_2", "discard": [], "pass": true, "verdict": "pass"}
+v5_3 gate rc=0 {"run": "v5_3", "discard": [], "pass": true, "verdict": "pass"}
+stage stop: v8b_1 has no run; not starting v6_1

@@ -1,0 +1,6 @@
+v8b_1.discard_061555_1 edge1 sent [121.1] ARRIVE_M 0.05 near n 23 first [(95.04, 0.049)] last [(95.83, 0.047)]
+v8b_1.discard_063238_2 edge1 sent [121.204] ARRIVE_M 0.05 near n 23 first [(95.83, 0.047)] last [(96.62, 0.048)]
+v8b_1.discard_064936_3 edge1 sent [119.9] ARRIVE_M 0.05 near n 23 first [(95.22, 0.049)] last [(96.01, 0.047)]
+v8b_2.discard_070627_1 edge1 sent [130.5] ARRIVE_M 0.05 near n 23 first [(94.86, 0.047)] last [(95.65, 0.049)]
+v8b_2.discard_072307_2 edge1 sent [121.6] ARRIVE_M 0.05 near n 23 first [(95.69, 0.049)] last [(96.48, 0.047)]
+v8b_2.discard_073949_3 edge1 sent [121.408] ARRIVE_M 0.05 near n 23 first [(94.9, 0.049)] last [(95.69, 0.048)]

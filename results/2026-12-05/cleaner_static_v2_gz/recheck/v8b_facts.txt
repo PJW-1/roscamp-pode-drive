@@ -1,0 +1,824 @@
+===== v8b_1.discard_061555_1
+  run: "v8b_1.discard_061555_1"
+  group: "V8b"
+  rtf: 0.9997994354509957
+  truth_missing: []
+  watch_missing: false
+  states_missing: false
+  events_missing: false
+  object: {"shape": "cylinder", "xy": [1.45, 0.15], "placed": 121.152, "removed": 900.0, "model_seen": true, "model_err": 0.0, "model_xy": [1.45, 0.15]}
+  contact: {"pode3": true}
+  solid_min_gap: {"pode3": -0.002}
+  object_min_gap: 0.00185035258441979
+  lap_start: 7.508
+  lap_done: null
+  laps_end: null
+  lines_done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  retry_lines_done: []
+  lines_deferred: []
+  edges_done: [0]
+  edges_deferred: []
+  object_alerts: 0
+  false_alerts: []
+  clean_stuck: 0
+  edge_back: 0
+  clean_no_progress: 1
+  isolated: 0
+  cleaner_goal_failed: 0
+  shipped: 0
+  rests: []
+  retries: 0
+  retry_of: {}
+  retry_sent: []
+  retry_done_after: []
+  retry_failed: []
+  cells_left: null
+  left_names: null
+  covered: null
+  detections: 0
+  suspects: 1
+  suspect_first: 130.24364587487824
+  no_progress: 1
+  blocked_reports: 0
+  false_alerts_far_from_transports: 0
+  stopped_before_object: false
+  on_edge_after_defer: null
+  edge_back_after_defer: 0
+  edge1_resends: 0
+  edge1_resend_times: []
+  edge1_resend_after_queue: false
+  stuck_onset: null
+  no_progress_after_onset: null
+  suspect_after_onset: null
+  sent_after_no_progress: 0
+  edge1_end_reached: true
+  -- mover:
+    {"t": 0.0, "ev": "start", "run": "v8b_1", "plan": ["run v8b_1: group V8b, scene r2, clean_edge_every 1, cleaner_static_watch progress, fleet False", "place stat
+    {"t": 7.512, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+    {"t": 7.58, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+    {"t": 9.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+    {"t": 14.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+    {"t": 14.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+    {"t": 22.204, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+    {"t": 22.208, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+  -- states (changes):
+       -0.15 LOCALIZING
+        2.65 IDLE
+        7.65 MOVING
+       36.84 IDLE
+       37.04 MOVING
+       61.64 IDLE
+       61.84 MOVING
+       66.24 IDLE
+       66.44 MOVING
+       83.24 IDLE
+       83.44 MOVING
+       89.24 IDLE
+       89.44 MOVING
+      121.04 IDLE
+      121.16 MOVING
+      131.27 IDLE
+  -- events (pode3):
+        7.51 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+        7.51 CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+        9.40 CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+       14.80 CLEAN_LINE_DONE line 0 (1/14)
+       14.80 CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+       22.20 CLEAN_LINE_DONE line 1 (2/14)
+       22.20 CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+       29.50 CLEAN_LINE_DONE line 2 (3/14)
+       29.50 CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+       36.90 CLEAN_LINE_DONE line 3 (4/14)
+       36.90 CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+       43.90 CLEAN_LINE_DONE line 4 (5/14)
+       43.90 CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+       49.20 CLEAN_LINE_DONE line 5 (6/14)
+       49.20 CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+       53.90 CLEAN_LINE_DONE line 6 (7/14)
+       53.90 CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+       61.70 CLEAN_LINE_DONE line 7 (8/14)
+       61.70 CLEAN_SENT line 8 to clean_line_8, holds []
+       66.30 CLEAN_LINE_DONE line 8 (9/14)
+       66.30 CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+       83.30 CLEAN_LINE_DONE line 9 (10/14)
+       83.30 CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+       89.30 CLEAN_LINE_DONE line 10 (11/14)
+       89.30 CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+       97.30 CLEAN_LINE_DONE line 11 (12/14)
+       97.30 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+      102.81 CLEAN_LINE_DONE line 12 (13/14)
+      102.81 CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+      111.50 CLEAN_LINE_DONE line 13 (14/14)
+      111.50 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+      121.10 CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+      121.10 CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+      131.30 CLEAN_NO_PROGRESS edge 1: at (1.42, 0.08) the wheels turned but the scan stayed the same, stands still until the operator moves 
+  -- watch changes:
+        7.59 obstacle=False suspect=False no_progress=False
+      130.24 obstacle=False suspect=True no_progress=False
+      131.24 obstacle=False suspect=True no_progress=True
+      131.29 obstacle=False suspect=False no_progress=False
+  -- truth every 60 s:
+        0.04 0.120 0.100 1.57
+       60.05 1.344 0.531 3.13
+      120.06 0.730 0.114 2.29
+      180.07 1.381 0.083 1.08
+      240.08 1.381 0.083 1.08
+      300.10 1.381 0.083 1.08
+      360.11 1.381 0.083 1.08
+      420.12 1.381 0.083 1.08
+      480.13 1.381 0.083 1.08
+      540.14 1.381 0.083 1.08
+      600.16 1.381 0.082 1.08
+      660.17 1.381 0.082 1.08
+      720.18 1.381 0.082 1.08
+      780.19 1.381 0.082 1.08
+      840.20 1.381 0.082 1.08
+      900.22 1.381 0.082 1.08
+===== v8b_1.discard_063238_2
+  run: "v8b_1.discard_063238_2"
+  group: "V8b"
+  rtf: 0.999789297727094
+  truth_missing: []
+  watch_missing: false
+  states_missing: false
+  events_missing: false
+  object: {"shape": "cylinder", "xy": [1.45, 0.15], "placed": 121.252, "removed": 900.0, "model_seen": true, "model_err": 0.0, "model_xy": [1.45, 0.15]}
+  contact: {"pode3": true}
+  solid_min_gap: {"pode3": -0.002}
+  object_min_gap: 0.001773774736696647
+  lap_start: 7.9
+  lap_done: null
+  laps_end: null
+  lines_done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  retry_lines_done: []
+  lines_deferred: []
+  edges_done: [0]
+  edges_deferred: []
+  object_alerts: 0
+  false_alerts: []
+  clean_stuck: 0
+  edge_back: 0
+  clean_no_progress: 1
+  isolated: 0
+  cleaner_goal_failed: 0
+  shipped: 0
+  rests: []
+  retries: 0
+  retry_of: {}
+  retry_sent: []
+  retry_done_after: []
+  retry_failed: []
+  cells_left: null
+  left_names: null
+  covered: null
+  detections: 0
+  suspects: 1
+  suspect_first: 130.1481487508503
+  no_progress: 1
+  blocked_reports: 0
+  false_alerts_far_from_transports: 0
+  stopped_before_object: false
+  on_edge_after_defer: null
+  edge_back_after_defer: 0
+  edge1_resends: 0
+  edge1_resend_times: []
+  edge1_resend_after_queue: false
+  stuck_onset: null
+  no_progress_after_onset: null
+  suspect_after_onset: null
+  sent_after_no_progress: 0
+  edge1_end_reached: true
+  -- mover:
+    {"t": 0.0, "ev": "start", "run": "v8b_1", "plan": ["run v8b_1: group V8b, scene r2, clean_edge_every 1, cleaner_static_watch progress, fleet False", "place stat
+    {"t": 7.9, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+    {"t": 7.952, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+    {"t": 9.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+    {"t": 15.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+    {"t": 15.308, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+    {"t": 22.704, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+    {"t": 22.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+  -- states (changes):
+       -2.35 LOCALIZING
+        2.85 IDLE
+        8.05 MOVING
+        9.85 IDLE
+       10.05 MOVING
+       15.25 IDLE
+       15.45 MOVING
+       29.85 IDLE
+       30.05 MOVING
+       37.45 IDLE
+       37.65 MOVING
+       98.05 IDLE
+       98.25 MOVING
+      112.25 IDLE
+      112.45 MOVING
+      131.27 IDLE
+  -- events (pode3):
+        7.90 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+        7.90 CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+        9.90 CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+       15.30 CLEAN_LINE_DONE line 0 (1/14)
+       15.30 CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+       22.70 CLEAN_LINE_DONE line 1 (2/14)
+       22.70 CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+       29.90 CLEAN_LINE_DONE line 2 (3/14)
+       29.90 CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+       37.50 CLEAN_LINE_DONE line 3 (4/14)
+       37.50 CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+       44.60 CLEAN_LINE_DONE line 4 (5/14)
+       44.60 CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+       50.00 CLEAN_LINE_DONE line 5 (6/14)
+       50.00 CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+       54.60 CLEAN_LINE_DONE line 6 (7/14)
+       54.60 CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+       62.40 CLEAN_LINE_DONE line 7 (8/14)
+       62.40 CLEAN_SENT line 8 to clean_line_8, holds []
+       67.20 CLEAN_LINE_DONE line 8 (9/14)
+       67.20 CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+       84.40 CLEAN_LINE_DONE line 9 (10/14)
+       84.40 CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+       90.20 CLEAN_LINE_DONE line 10 (11/14)
+       90.20 CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+       98.10 CLEAN_LINE_DONE line 11 (12/14)
+       98.10 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+      103.80 CLEAN_LINE_DONE line 12 (13/14)
+      103.80 CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+      112.30 CLEAN_LINE_DONE line 13 (14/14)
+      112.30 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+      121.20 CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+      121.20 CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+      131.20 CLEAN_NO_PROGRESS edge 1: at (1.42, 0.09) the wheels turned but the scan stayed the same, stands still until the operator moves 
+  -- watch changes:
+        7.96 obstacle=False suspect=False no_progress=False
+      130.15 obstacle=False suspect=True no_progress=False
+      131.15 obstacle=False suspect=True no_progress=True
+      131.20 obstacle=False suspect=False no_progress=False
+  -- truth every 60 s:
+        0.04 0.120 0.100 1.57
+       60.05 1.419 0.528 3.04
+      120.06 0.721 0.116 2.43
+      180.07 1.381 0.083 1.08
+      240.08 1.381 0.082 1.08
+      300.10 1.381 0.082 1.08
+      360.11 1.381 0.082 1.08
+      420.12 1.381 0.082 1.08
+      480.13 1.381 0.082 1.08
+      540.14 1.381 0.082 1.08
+      600.16 1.381 0.082 1.08
+      660.17 1.381 0.082 1.08
+      720.18 1.381 0.082 1.08
+      780.19 1.381 0.082 1.08
+      840.20 1.381 0.082 1.08
+      900.22 1.381 0.082 1.08
+===== v8b_1.discard_064936_3
+  run: "v8b_1.discard_064936_3"
+  group: "V8b"
+  rtf: 0.9995264256514568
+  truth_missing: []
+  watch_missing: false
+  states_missing: false
+  events_missing: false
+  object: {"shape": "cylinder", "xy": [1.45, 0.15], "placed": 119.952, "removed": 900.0, "model_seen": true, "model_err": 0.0, "model_xy": [1.45, 0.15]}
+  contact: {"pode3": true}
+  solid_min_gap: {"pode3": -0.0021}
+  object_min_gap: 0.0018209670953296467
+  lap_start: 7.6
+  lap_done: null
+  laps_end: null
+  lines_done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  retry_lines_done: []
+  lines_deferred: []
+  edges_done: [0]
+  edges_deferred: []
+  object_alerts: 0
+  false_alerts: []
+  clean_stuck: 0
+  edge_back: 0
+  clean_no_progress: 1
+  isolated: 0
+  cleaner_goal_failed: 0
+  shipped: 0
+  rests: []
+  retries: 0
+  retry_of: {}
+  retry_sent: []
+  retry_done_after: []
+  retry_failed: []
+  cells_left: null
+  left_names: null
+  covered: null
+  detections: 0
+  suspects: 1
+  suspect_first: 128.75143407646257
+  no_progress: 1
+  blocked_reports: 0
+  false_alerts_far_from_transports: 0
+  stopped_before_object: false
+  on_edge_after_defer: null
+  edge_back_after_defer: 0
+  edge1_resends: 0
+  edge1_resend_times: []
+  edge1_resend_after_queue: false
+  stuck_onset: null
+  no_progress_after_onset: null
+  suspect_after_onset: null
+  sent_after_no_progress: 0
+  edge1_end_reached: true
+  -- mover:
+    {"t": 0.0, "ev": "start", "run": "v8b_1", "plan": ["run v8b_1: group V8b, scene r2, clean_edge_every 1, cleaner_static_watch progress, fleet False", "place stat
+    {"t": 7.6, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+    {"t": 7.652, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+    {"t": 9.604, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+    {"t": 15.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+    {"t": 15.108, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+    {"t": 22.604, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+    {"t": 22.608, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+  -- states (changes):
+       -0.29 LOCALIZING
+        2.75 IDLE
+        7.75 MOVING
+        9.55 IDLE
+        9.74 MOVING
+       22.54 IDLE
+       22.74 MOVING
+       44.94 IDLE
+       45.14 MOVING
+       50.34 IDLE
+       50.55 MOVING
+       62.94 IDLE
+       63.14 MOVING
+      129.77 IDLE
+  -- events (pode3):
+        7.60 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+        7.60 CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+        9.60 CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+       15.10 CLEAN_LINE_DONE line 0 (1/14)
+       15.10 CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+       22.60 CLEAN_LINE_DONE line 1 (2/14)
+       22.60 CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+       29.90 CLEAN_LINE_DONE line 2 (3/14)
+       29.90 CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+       37.70 CLEAN_LINE_DONE line 3 (4/14)
+       37.70 CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+       45.00 CLEAN_LINE_DONE line 4 (5/14)
+       45.00 CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+       50.40 CLEAN_LINE_DONE line 5 (6/14)
+       50.40 CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+       55.10 CLEAN_LINE_DONE line 6 (7/14)
+       55.10 CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+       63.00 CLEAN_LINE_DONE line 7 (8/14)
+       63.00 CLEAN_SENT line 8 to clean_line_8, holds []
+       67.70 CLEAN_LINE_DONE line 8 (9/14)
+       67.70 CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+       84.40 CLEAN_LINE_DONE line 9 (10/14)
+       84.40 CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+       89.50 CLEAN_LINE_DONE line 10 (11/14)
+       89.50 CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+       97.40 CLEAN_LINE_DONE line 11 (12/14)
+       97.40 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+      103.00 CLEAN_LINE_DONE line 12 (13/14)
+      103.00 CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+      111.50 CLEAN_LINE_DONE line 13 (14/14)
+      111.50 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+      119.90 CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+      119.90 CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+      129.80 CLEAN_NO_PROGRESS edge 1: at (1.42, 0.09) the wheels turned but the scan stayed the same, stands still until the operator moves 
+  -- watch changes:
+        7.66 obstacle=False suspect=False no_progress=False
+      128.75 obstacle=False suspect=True no_progress=False
+      129.75 obstacle=False suspect=True no_progress=True
+      129.80 obstacle=False suspect=False no_progress=False
+  -- truth every 60 s:
+        0.04 0.120 0.100 1.57
+       60.05 1.498 0.526 -3.13
+      120.06 0.745 0.115 2.26
+      180.07 1.383 0.083 1.06
+      240.08 1.383 0.082 1.06
+      300.10 1.383 0.082 1.06
+      360.11 1.383 0.082 1.06
+      420.12 1.383 0.082 1.06
+      480.13 1.383 0.082 1.06
+      540.14 1.383 0.082 1.05
+      600.16 1.383 0.082 1.05
+      660.17 1.383 0.082 1.05
+      720.18 1.383 0.082 1.05
+      780.19 1.383 0.082 1.05
+      840.20 1.383 0.082 1.05
+      900.22 1.383 0.082 1.05
+===== v8b_2.discard_070627_1
+  run: "v8b_2.discard_070627_1"
+  group: "V8b"
+  rtf: 0.9997147808525717
+  truth_missing: []
+  watch_missing: false
+  states_missing: false
+  events_missing: false
+  object: {"shape": "cylinder", "xy": [1.45, 0.15], "placed": 130.552, "removed": 900.0, "model_seen": true, "model_err": 0.0, "model_xy": [1.45, 0.15]}
+  contact: {"pode3": true}
+  solid_min_gap: {"pode3": -0.0019}
+  object_min_gap: 0.0011490373243060598
+  lap_start: 7.2
+  lap_done: null
+  laps_end: null
+  lines_done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  retry_lines_done: []
+  lines_deferred: []
+  edges_done: [0]
+  edges_deferred: []
+  object_alerts: 0
+  false_alerts: []
+  clean_stuck: 0
+  edge_back: 0
+  clean_no_progress: 1
+  isolated: 0
+  cleaner_goal_failed: 0
+  shipped: 0
+  rests: []
+  retries: 0
+  retry_of: {}
+  retry_sent: []
+  retry_done_after: []
+  retry_failed: []
+  cells_left: null
+  left_names: null
+  covered: null
+  detections: 0
+  suspects: 1
+  suspect_first: 139.65038844553897
+  no_progress: 1
+  blocked_reports: 0
+  false_alerts_far_from_transports: 0
+  stopped_before_object: false
+  on_edge_after_defer: null
+  edge_back_after_defer: 0
+  edge1_resends: 0
+  edge1_resend_times: []
+  edge1_resend_after_queue: false
+  stuck_onset: null
+  no_progress_after_onset: null
+  suspect_after_onset: null
+  sent_after_no_progress: 0
+  edge1_end_reached: true
+  -- mover:
+    {"t": 0.0, "ev": "start", "run": "v8b_2", "plan": ["run v8b_2: group V8b, scene r2, clean_edge_every 1, cleaner_static_watch progress, fleet False", "place stat
+    {"t": 7.204, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+    {"t": 7.256, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+    {"t": 9.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+    {"t": 14.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+    {"t": 14.512, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+    {"t": 21.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+    {"t": 21.908, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+  -- states (changes):
+       -2.62 LOCALIZING
+        2.72 IDLE
+        7.32 MOVING
+       43.71 IDLE
+       43.91 MOVING
+       61.71 IDLE
+       61.91 MOVING
+       66.51 IDLE
+       66.71 MOVING
+      102.71 IDLE
+      102.91 MOVING
+      111.31 IDLE
+      111.51 MOVING
+      128.91 RECOVERING
+      129.92 MOVING
+      130.51 IDLE
+      130.58 MOVING
+      140.74 IDLE
+  -- events (pode3):
+        7.20 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+        7.20 CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+        9.10 CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+       14.50 CLEAN_LINE_DONE line 0 (1/14)
+       14.50 CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+       21.90 CLEAN_LINE_DONE line 1 (2/14)
+       21.90 CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+       29.10 CLEAN_LINE_DONE line 2 (3/14)
+       29.10 CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+       36.70 CLEAN_LINE_DONE line 3 (4/14)
+       36.70 CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+       43.80 CLEAN_LINE_DONE line 4 (5/14)
+       43.80 CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+       49.20 CLEAN_LINE_DONE line 5 (6/14)
+       49.20 CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+       53.90 CLEAN_LINE_DONE line 6 (7/14)
+       53.90 CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+       61.70 CLEAN_LINE_DONE line 7 (8/14)
+       61.70 CLEAN_SENT line 8 to clean_line_8, holds []
+       66.50 CLEAN_LINE_DONE line 8 (9/14)
+       66.50 CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+       83.20 CLEAN_LINE_DONE line 9 (10/14)
+       83.20 CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+       89.20 CLEAN_LINE_DONE line 10 (11/14)
+       89.20 CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+       97.20 CLEAN_LINE_DONE line 11 (12/14)
+       97.20 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+      102.80 CLEAN_LINE_DONE line 12 (13/14)
+      102.80 CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+      111.40 CLEAN_LINE_DONE line 13 (14/14)
+      111.40 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+      130.50 CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+      130.50 CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+      140.70 CLEAN_NO_PROGRESS edge 1: at (1.43, 0.09) the wheels turned but the scan stayed the same, stands still until the operator moves 
+  -- watch changes:
+        7.26 obstacle=False suspect=False no_progress=False
+      139.65 obstacle=False suspect=True no_progress=False
+      140.65 obstacle=False suspect=True no_progress=True
+      140.70 obstacle=False suspect=False no_progress=False
+  -- truth every 60 s:
+        0.04 0.120 0.100 1.57
+       60.05 1.349 0.530 3.10
+      120.06 0.732 0.116 2.42
+      180.07 1.382 0.083 1.06
+      240.08 1.382 0.083 1.06
+      300.10 1.382 0.083 1.06
+      360.11 1.382 0.082 1.06
+      420.12 1.382 0.082 1.06
+      480.13 1.382 0.082 1.06
+      540.14 1.382 0.082 1.06
+      600.16 1.382 0.082 1.06
+      660.17 1.382 0.082 1.06
+      720.18 1.382 0.082 1.06
+      780.19 1.382 0.082 1.06
+      840.20 1.382 0.082 1.06
+      900.22 1.382 0.082 1.06
+===== v8b_2.discard_072307_2
+  run: "v8b_2.discard_072307_2"
+  group: "V8b"
+  rtf: 0.9994809864589699
+  truth_missing: []
+  watch_missing: false
+  states_missing: false
+  events_missing: false
+  object: {"shape": "cylinder", "xy": [1.45, 0.15], "placed": 121.652, "removed": 900.0, "model_seen": true, "model_err": 0.0, "model_xy": [1.45, 0.15]}
+  contact: {"pode3": true}
+  solid_min_gap: {"pode3": -0.0019}
+  object_min_gap: 0.0018229086697566232
+  lap_start: 7.7
+  lap_done: null
+  laps_end: null
+  lines_done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  retry_lines_done: []
+  lines_deferred: []
+  edges_done: [0]
+  edges_deferred: []
+  object_alerts: 0
+  false_alerts: []
+  clean_stuck: 0
+  edge_back: 0
+  clean_no_progress: 1
+  isolated: 0
+  cleaner_goal_failed: 0
+  shipped: 0
+  rests: []
+  retries: 0
+  retry_of: {}
+  retry_sent: []
+  retry_done_after: []
+  retry_failed: []
+  cells_left: null
+  left_names: null
+  covered: null
+  detections: 0
+  suspects: 1
+  suspect_first: 130.74162473788985
+  no_progress: 1
+  blocked_reports: 0
+  false_alerts_far_from_transports: 0
+  stopped_before_object: false
+  on_edge_after_defer: null
+  edge_back_after_defer: 0
+  edge1_resends: 0
+  edge1_resend_times: []
+  edge1_resend_after_queue: false
+  stuck_onset: null
+  no_progress_after_onset: null
+  suspect_after_onset: null
+  sent_after_no_progress: 0
+  edge1_end_reached: true
+  -- mover:
+    {"t": 0.0, "ev": "start", "run": "v8b_2", "plan": ["run v8b_2: group V8b, scene r2, clean_edge_every 1, cleaner_static_watch progress, fleet False", "place stat
+    {"t": 7.704, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+    {"t": 7.76, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+    {"t": 9.604, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+    {"t": 14.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+    {"t": 14.908, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+    {"t": 22.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+    {"t": 22.316, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+  -- states (changes):
+       -0.12 LOCALIZING
+        2.68 IDLE
+        7.88 MOVING
+       14.88 IDLE
+       15.08 MOVING
+       22.26 IDLE
+       22.46 MOVING
+       67.66 IDLE
+       67.86 MOVING
+       84.66 IDLE
+       84.86 MOVING
+       89.66 IDLE
+       89.86 MOVING
+       97.86 IDLE
+       98.06 MOVING
+      131.88 IDLE
+  -- events (pode3):
+        7.70 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+        7.70 CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+        9.60 CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+       14.90 CLEAN_LINE_DONE line 0 (1/14)
+       14.90 CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+       22.30 CLEAN_LINE_DONE line 1 (2/14)
+       22.30 CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+       29.80 CLEAN_LINE_DONE line 2 (3/14)
+       29.80 CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+       37.60 CLEAN_LINE_DONE line 3 (4/14)
+       37.60 CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+       44.80 CLEAN_LINE_DONE line 4 (5/14)
+       44.80 CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+       50.20 CLEAN_LINE_DONE line 5 (6/14)
+       50.20 CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+       55.00 CLEAN_LINE_DONE line 6 (7/14)
+       55.00 CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+       63.00 CLEAN_LINE_DONE line 7 (8/14)
+       63.00 CLEAN_SENT line 8 to clean_line_8, holds []
+       67.70 CLEAN_LINE_DONE line 8 (9/14)
+       67.70 CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+       84.71 CLEAN_LINE_DONE line 9 (10/14)
+       84.71 CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+       89.70 CLEAN_LINE_DONE line 10 (11/14)
+       89.70 CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+       97.90 CLEAN_LINE_DONE line 11 (12/14)
+       97.90 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+      103.60 CLEAN_LINE_DONE line 12 (13/14)
+      103.60 CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+      112.40 CLEAN_LINE_DONE line 13 (14/14)
+      112.40 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+      121.60 CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+      121.60 CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+      131.81 CLEAN_NO_PROGRESS edge 1: at (1.39, 0.09) the wheels turned but the scan stayed the same, stands still until the operator moves 
+  -- watch changes:
+        7.77 obstacle=False suspect=False no_progress=False
+      130.74 obstacle=False suspect=True no_progress=False
+      131.74 obstacle=False suspect=True no_progress=True
+      131.79 obstacle=False suspect=False no_progress=False
+  -- truth every 60 s:
+        0.04 0.120 0.100 1.57
+       60.05 1.479 0.528 3.14
+      120.06 0.721 0.116 2.62
+      180.07 1.382 0.083 1.06
+      240.08 1.382 0.083 1.06
+      300.10 1.382 0.082 1.06
+      360.11 1.382 0.082 1.06
+      420.12 1.382 0.082 1.06
+      480.13 1.382 0.082 1.06
+      540.14 1.382 0.082 1.06
+      600.16 1.382 0.082 1.06
+      660.17 1.382 0.082 1.06
+      720.18 1.382 0.082 1.06
+      780.19 1.382 0.082 1.06
+      840.20 1.382 0.082 1.06
+      900.22 1.382 0.082 1.06
+===== v8b_2.discard_073949_3
+  run: "v8b_2.discard_073949_3"
+  group: "V8b"
+  rtf: 0.999260363353366
+  truth_missing: []
+  watch_missing: false
+  states_missing: false
+  events_missing: false
+  object: {"shape": "cylinder", "xy": [1.45, 0.15], "placed": null, "removed": null, "model_seen": true, "model_err": 0.0, "model_xy": [1.45, 0.15]}
+  contact: {"pode3": true}
+  solid_min_gap: {"pode3": -0.0019}
+  object_min_gap: null
+  lap_start: 7.1
+  lap_done: null
+  laps_end: null
+  lines_done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  retry_lines_done: []
+  lines_deferred: []
+  edges_done: [0]
+  edges_deferred: []
+  object_alerts: 0
+  false_alerts: []
+  clean_stuck: 0
+  edge_back: 0
+  clean_no_progress: 1
+  isolated: 0
+  cleaner_goal_failed: 0
+  shipped: 0
+  rests: []
+  retries: 0
+  retry_of: {}
+  retry_sent: []
+  retry_done_after: []
+  retry_failed: []
+  cells_left: null
+  left_names: null
+  covered: null
+  detections: 0
+  suspects: 1
+  suspect_first: 130.51847489280485
+  no_progress: 1
+  blocked_reports: 0
+  false_alerts_far_from_transports: 0
+  stopped_before_object: false
+  on_edge_after_defer: null
+  edge_back_after_defer: 0
+  edge1_resends: 0
+  edge1_resend_times: []
+  edge1_resend_after_queue: false
+  stuck_onset: null
+  no_progress_after_onset: null
+  suspect_after_onset: null
+  sent_after_no_progress: 0
+  edge1_end_reached: true
+  -- mover:
+    {"t": 0.0, "ev": "start", "run": "v8b_2", "plan": ["run v8b_2: group V8b, scene r2, clean_edge_every 1, cleaner_static_watch progress, fleet False", "place stat
+    {"t": 7.1, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+    {"t": 7.148, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+    {"t": 9.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+    {"t": 14.404, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+    {"t": 14.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+    {"t": 21.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+    {"t": 21.812, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+  -- states (changes):
+       -0.36 LOCALIZING
+        2.62 IDLE
+        7.22 MOVING
+        9.02 IDLE
+        9.22 MOVING
+       29.02 IDLE
+       29.22 MOVING
+       54.02 IDLE
+       54.22 MOVING
+       66.42 IDLE
+       66.62 MOVING
+       83.42 IDLE
+       83.62 MOVING
+       89.22 IDLE
+       89.42 MOVING
+       97.02 IDLE
+       97.22 MOVING
+      131.62 IDLE
+  -- events (pode3):
+        7.10 CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+        7.10 CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+        9.10 CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+       14.40 CLEAN_LINE_DONE line 0 (1/14)
+       14.40 CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+       21.80 CLEAN_LINE_DONE line 1 (2/14)
+       21.80 CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+       29.10 CLEAN_LINE_DONE line 2 (3/14)
+       29.10 CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+       37.00 CLEAN_LINE_DONE line 3 (4/14)
+       37.00 CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+       44.00 CLEAN_LINE_DONE line 4 (5/14)
+       44.00 CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+       49.30 CLEAN_LINE_DONE line 5 (6/14)
+       49.30 CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+       54.10 CLEAN_LINE_DONE line 6 (7/14)
+       54.10 CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+       61.90 CLEAN_LINE_DONE line 7 (8/14)
+       61.90 CLEAN_SENT line 8 to clean_line_8, holds []
+       66.50 CLEAN_LINE_DONE line 8 (9/14)
+       66.50 CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+       83.50 CLEAN_LINE_DONE line 9 (10/14)
+       83.50 CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+       89.30 CLEAN_LINE_DONE line 10 (11/14)
+       89.30 CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+       97.10 CLEAN_LINE_DONE line 11 (12/14)
+       97.10 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+      102.60 CLEAN_LINE_DONE line 12 (13/14)
+      102.60 CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+      111.20 CLEAN_LINE_DONE line 13 (14/14)
+      111.20 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+      121.41 CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+      121.41 CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+      131.60 CLEAN_NO_PROGRESS edge 1: at (1.41, 0.08) the wheels turned but the scan stayed the same, stands still until the operator moves 
+  -- watch changes:
+        7.15 obstacle=False suspect=False no_progress=False
+      130.52 obstacle=False suspect=True no_progress=False
+      131.52 obstacle=False suspect=True no_progress=True
+      131.57 obstacle=False suspect=False no_progress=False
+  -- truth every 60 s:
+        0.04 0.120 0.100 1.57
+       60.05 1.364 0.533 3.10
+      120.06 0.727 0.115 2.41
+      180.07 1.384 0.082 1.03
+      240.08 1.384 0.082 1.03
+      300.10 1.384 0.082 1.03
+      360.11 1.384 0.082 1.03
+      420.12 1.384 0.082 1.03
+      480.13 1.384 0.082 1.03
+      540.14 1.384 0.082 1.03
+      600.16 1.384 0.082 1.03
+      660.17 1.384 0.082 1.03
+      720.18 1.384 0.082 1.03
+      780.19 1.384 0.082 1.03
+      840.20 1.384 0.082 1.03
+      900.22 1.384 0.082 1.03
