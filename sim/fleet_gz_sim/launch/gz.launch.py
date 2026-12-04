@@ -91,6 +91,9 @@ ARGS = {
                    " rl_std는 정책만 store_arena_std, rl_demohist2는 정책만 store_arena_demohist2,"
                    " rl_demohistsym은 정책만 store_arena_demohistsym."
                    " Nav2 goal에 쓰려면 controller 선택 토픽으로 고른다. 비면 없음"),
+    "nav_smac_lattice": ("false", "true면 로봇마다 Nav2 planner GridBased를 Smac State Lattice"
+                                  " 후보(pode_nav_config/params/smac_lattice, 몸 다각형"
+                                  " 발자국)로 바꾼다(비교용). 기본 false는 NavFn(main과 같음)"),
     "nav_bt_xml": ("", "로봇마다 navigate_to_pose 행동 트리(pode_nav_config/bt의 파일 이름이나 절대"
                        " 경로, 비교용). 비면 plan_keep에 따라 기본 트리나 길 유지 트리"),
     "nav_overrides": ("", "로봇마다 Nav2 설정 위에 깊이 덮을 yaml 파일(주행 값 비교용). 비면 없음."
@@ -386,6 +389,7 @@ def _start(context):
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
+    smac = flag(value("nav_smac_lattice"), "nav_smac_lattice")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
                              value("battery_low_pct"))
@@ -430,7 +434,8 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra)
+                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      smac_lattice=smac)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
