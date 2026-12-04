@@ -1,0 +1,702 @@
+"""v2 판정 · 장면 · 판 돌리기 스크립트를 가짜 입력으로 시험한다(Gazebo 없이).
+
+    PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider test_analyze.py      # Windows
+    python3 -m pytest -q test_analyze.py                                     # WSL
+
+v2 사건 문구는 손으로 쓰지 않고 pc/fleet_core/fleet_core/traffic/zone/cleaning.py의 f-string을 그대로 그려 쓴다
+(Phrases). 그래서 관제 쪽 문구가 바뀌면 analyze.py의 정규식이 그 문구를 못 읽어 시험이 깨진다.
+"""
+import ast
+import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+sys.path.insert(0, str(HERE))
+# Windows에서도 fleet_core · fake_robots를 저장소에서 읽는다(설치된 것이 있으면 그것이 앞선다)
+for p in (REPO / "pc" / "fleet_core", REPO / "sim" / "fake_robots"):
+    if str(p) not in sys.path:
+        sys.path.append(str(p))
+import analyze  # noqa: E402
+import board_mover  # noqa: E402
+import scenes  # noqa: E402
+
+CRITERIA = REPO / "docs" / "cleaner_static_v2_gz_criteria_2026-12-05.md"
+CRITERIA_1203 = REPO / "docs" / "cleaner_static_obstacle_criteria_2026-12-03.md"
+BASH = shutil.which("bash") or "bash"  # Windows: Git bash(System32의 WSL bash가 아니라)
+CLEANING = REPO / "pc" / "fleet_core" / "fleet_core" / "traffic" / "zone" / "cleaning.py"
+
+
+# ---- cleaning.py의 f-string을 그대로 그린다 ----
+class Phrases:
+    def __init__(self, text: str):
+        self.text = text
+        self.tree = ast.parse(text)
+
+    def _code(self, func: str, needle: str):
+        fn = [n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == func]
+        assert len(fn) == 1, f"no function {func} in cleaning.py"
+        hits = [n for n in ast.walk(fn[0]) if isinstance(n, ast.JoinedStr)
+                and needle in (ast.get_source_segment(self.text, n) or "")]
+        assert len(hits) == 1, f"{func}: {len(hits)} f-strings contain {needle!r}"
+        return compile(ast.Expression(hits[0]), str(CLEANING), "eval")
+
+    def render(self, func: str, needle: str, /, **ns) -> str:
+        return eval(self._code(func, needle), {"__builtins__": __builtins__, **ns})  # noqa: S307
+
+    @staticmethod
+    def why(p):
+        return f"obstacle at ({p[0]:.2f}, {p[1]:.2f}) for 5 s"
+
+    def skip_rest(self, k, p, cells):
+        cut, b = (1.120, 0.638), (1.420, 0.638)
+        place = self.render("_clean_skip_rest", "m of the line", s=0.25, span=0.55, cut=cut, b=b)
+        return self.render("_clean_skip_rest", "skips the rest", what=f"line {k}", why=self.why(p),
+                           place=place, rest=NS(cells=cells))
+
+    def retry_failed_line(self, n, of, p, cells):
+        what = self.render("_clean_skip_rest", "(retry of", k=n, retry=NS(what=of))
+        place = self.render("_clean_skip_rest", "m of the line", s=0.0, span=0.30, cut=(1.12, 0.638),
+                            b=(1.42, 0.638))
+        return self.render("_clean_skip_rest", "retry failed (", what=what, why=self.why(p),
+                           place=place, rest=NS(cells=cells))
+
+    def edge_first(self, k, p, cells, here=(1.19, 0.086)):
+        return self.render("_edge_skip_rest", "retries once when the edge legs", k=k, why=self.why(p),
+                           rest=NS(cells=cells), here=here)
+
+    def edge_retry_failed(self, k, p, cells):
+        return self.render("_edge_skip_rest", "gives up", k=k, why=self.why(p), rest=NS(cells=cells))
+
+    def retry(self, pairs):
+        names = [self.render("_clean_retry_rests", "as line", rest=NS(what=w), n=n) for w, n in pairs]
+        return self.render("_clean_retry_rests", "parts", job=NS(lap=1), names=names)
+
+    def lap_done(self, left=None, lost=(), covered=0.9):
+        if left is None:
+            note = ""
+        else:
+            names = self.render("_lost_note", "r.what", job=NS(lost=[NS(what=w) for w in lost]))
+            if not lost:
+                names = ""  # cleaning.py: job.lost가 비면 이름 줄을 붙이지 않는다
+            note = self.render("_lost_note", "obstacles left", cells=left, names=names)
+        me = NS(_clock=lambda: 120.0, _edge_note=lambda j: "", _lost_note=lambda j: note)
+        job = NS(lap=1, lap_since=3.0, done=list(range(12)), segs=list(range(16)), skipped=[], gaps=[],
+                 parts=[])
+        return self.render("_clean_lap_report", "covered", self=me, job=job, deferred=1,
+                           plan=NS(covered=lambda segs: covered), where="at P-1")
+
+    def line_done(self, k, n=1):
+        return self.render("_clean_leg_done", "line {leg.line}", leg=NS(line=k),
+                           job=NS(done=[0] * n, segs=[0] * 14))
+
+    def edge_done(self, k, n=1):
+        return self.render("_clean_leg_done", "edge {leg.line}", leg=NS(line=k),
+                           job=NS(edge_done=[0] * n), self=NS(_clean_plan=NS(edges=[0] * 4)))
+
+    def sent(self, kind, k):
+        return self.render("_clean_send", "holds", what=f"{kind} {k}",
+                           leg=NS(target=f"clean_{kind}_{k}", nodes=("S1",)))
+
+    def edge_deferred(self, k, why):
+        return self.render("_edge_defer", "({count}): {why}", k=k, count=1, why=why)
+
+
+P = Phrases(CLEANING.read_text(encoding="utf-8"))
+
+
+def test_v2_patterns_match_the_f_strings_in_cleaning_py():
+    m = analyze.SKIP_REST.match(P.skip_rest(6, (1.37, 0.64), 52))
+    assert m and m.groups() == ("6", "52")
+    m = analyze.RETRY_FAILED_LINE.match(P.retry_failed_line(14, "line 6", (1.37, 0.64), 50))
+    assert m and m.groups() == ("14", "line 6", "50")
+    m = analyze.RETRY_FAILED_EDGE.match(P.edge_retry_failed(1, (1.25, 0.09), 40))
+    assert m and m.groups() == ("1", "40")
+    assert not analyze.RETRY_FAILED_EDGE.match(P.edge_first(1, (1.25, 0.09), 40))
+    assert not analyze.SKIP_REST.match(P.retry_failed_line(14, "line 6", (1.37, 0.64), 50))
+    m = analyze.RETRY.match(P.retry([("line 1", 14), ("line 2", 15)]))
+    assert m and analyze.RETRY_ITEM.findall(m.group(1)) == [("line 1", "14"), ("line 2", "15")]
+    left = P.lap_done(175, ["line 14 (retry of line 6)", "line 15 (retry of line 7)", "edge 1"], 0.867)
+    m = analyze.LEFT.search(left)
+    assert m and m.group(1) == "175"
+    assert analyze.LEFT_ITEM.findall(m.group(2)) == ["line 14 (retry of line 6)",
+                                                     "line 15 (retry of line 7)", "edge 1"]
+    assert analyze.COVERED.search(left).group(1) == "0.867"
+    m = analyze.LEFT.search(P.lap_done(0))
+    assert m and m.group(1) == "0" and m.group(2) is None
+    assert analyze.LEFT.search(P.lap_done(None)) is None
+    assert analyze.WHAT.match(P.line_done(14)).groups() == ("line", "14")
+    assert analyze.WHAT.match(P.edge_done(1)).groups() == ("edge", "1")
+    assert analyze.WHAT.match(P.sent("line", 14)).groups() == ("line", "14")
+    assert analyze.WHAT.match(P.edge_deferred(1, "x")).groups() == ("edge", "1")
+    assert analyze.AT.search(P.skip_rest(6, (1.37, 0.64), 52)).groups() == ("1.37", "0.64")
+
+
+def test_changing_the_wording_in_cleaning_py_breaks_the_patterns():
+    text = CLEANING.read_text(encoding="utf-8")
+    changed = Phrases(text.replace("cells left, retries once at the end of the lap",
+                                   "cells left, will retry at the end of the lap"))
+    assert not analyze.SKIP_REST.match(changed.skip_rest(6, (1.37, 0.64), 52))
+    changed = Phrases(text.replace("obstacles left {cells} cells uncovered{names}",
+                                   "obstacles left {cells} cells{names}"))
+    assert analyze.LEFT.search(changed.lap_done(10, ["line 14 (retry of line 6)"])) is None
+    with pytest.raises(AssertionError):
+        Phrases(text.replace("skips the rest", "leaves the rest")).skip_rest(6, (1.0, 0.5), 3)
+
+
+# ---- 장면 · 판 이름은 기준 문서와 같다 ----
+def test_scenes_match_the_criteria():
+    old, new = (CRITERIA_1203.read_text(encoding="utf-8"), CRITERIA.read_text(encoding="utf-8"))
+    written = {"line": "(1.413, 0.638)", "wide": "(0.375, 0.488)", "edge": "(1.30, 0.086)",
+               "r2": "(1.45, 0.15)"}
+    for key, s in scenes.SCENES.items():
+        assert written[key] in old, key
+        assert s.xy == tuple(float(v) for v in written[key].strip("()").split(", ")), key
+    for g, n in scenes.COUNTS.items():
+        name = scenes.GROUPS[g].group
+        assert f"| {name} " in new and f"({n}) |" in new, g
+    assert sum(scenes.COUNTS[g] for g in scenes.ORDER) == 16 and scenes.SPARE == ["v6"]
+    assert scenes.ORDER == ["v5", "v8b", "v1", "v2", "v3", "v7"] and scenes.GATES == ("v5", "v8b")
+    assert scenes.board_of("v8b_2").watch == "progress"  # 감지 끔(detect: false), 12-04 G8b와 같은 길
+    assert {g: b.edge_every for g, b in scenes.GROUPS.items() if b.edge_every} == {
+        "v5": 1, "v8b": 1, "v7": 1}
+    assert scenes.MANAGER == {"clean_static_obstacle": "true", "clean_obstacle_skip_rest": "true",
+                              "clean_obstacle_wait_s": "5.0", "clean_max_laps": "1"}
+    assert f"`nav_overrides:={scenes.NAV_OVERRIDES}`" in new
+    assert "progress_mode: match" in new and scenes.PROGRESS_MODE == "match"
+    for bad in ("v5_4", "v9_1", "g5_1", "v5_0", "v5"):
+        with pytest.raises(KeyError):
+            scenes.board_of(bad)
+
+
+def test_the_scenario_loads():
+    pytest.importorskip("fleet_core")
+    pytest.importorskip("fake_robots")
+    from fake_robots.scenario import load_scenario
+    s = load_scenario(HERE / "v7_cleaner_alone.yaml")
+    assert list(s.robots) == ["pode3"] and not s.orders
+
+
+def test_the_mover_plan_and_object_gap():
+    lines = board_mover.plan("v2_1")
+    assert any("static_box" in x and "(1.413, 0.638)" in x for x in lines)
+    assert any("remove it 5.0 s" in x for x in lines)
+    assert not any("remove" in x for x in board_mover.plan("v1_1"))
+    r2 = scenes.SCENES["r2"]
+    assert board_mover.object_gap(r2, 1.45, 0.25) == pytest.approx(0.05)
+    out = subprocess.run([sys.executable, str(HERE / "board_mover.py"), "--run", "v8b_1", "--dry-run"],
+                         capture_output=True, text=True, check=True, encoding="utf-8").stdout
+    assert "cylinder r 0.05" in out and "edge 1" in out and "cleaner_static_watch progress" in out
+
+
+def test_sim_clock_and_rtf():
+    pairs = [(10.0, 0.0), (12.0, 1.8), (14.0, 3.6)]
+    assert analyze.SimClock(pairs)(11.0) == pytest.approx(0.9)
+    assert analyze.rtf(pairs) == pytest.approx(0.9)
+
+
+def test_rising_edges_and_still_spans():
+    assert analyze.rising([(0, False), (1, True), (2, True), (3, False), (4, True)]) == [1, 4]
+    sp = [(t / 10, 0.0 if 10 <= t <= 30 else 0.1) for t in range(50)]
+    assert analyze.still_spans(sp) == [(1.0, 3.0)]
+    assert math.isclose(analyze.point_object_gap({"shape": "box", "xy": (0, 0)}, (0.14, 0)), 0.10)
+
+
+# ---- 가짜 판 ----
+def _truth_line(t0, t1, x0, x1, y, dt=0.1):
+    n = int(round((t1 - t0) / dt))
+    return [(t0 + i * dt, x0 + (x1 - x0) * i / n, y, 0.0) for i in range(n + 1)]
+
+
+def _stop_before(xy, gap, t_stop=110.0, t_end=125.0):
+    """동쪽으로 와서 몸 앞면과 물체 서쪽 면 사이 gap에 선다(몸 앞면 = 중심 + 0.04 m)."""
+    stop_x = xy[0] - scenes.BOX_HALF - gap - 0.04
+    return {"pode3": _truth_line(t_stop - 10, t_stop, stop_x - 0.10, stop_x, xy[1])
+            + _truth_line(t_stop + 0.1, t_end, stop_x, stop_x, xy[1])}
+
+
+def _lap(done, extra=(), left=None, lost=(), laps_end=520.0):
+    ev = [(1.0, "CLEAN_LAP_START", "pode3", "lap 1, 14 lines (0 gaps)")]
+    for i, k in enumerate(done):
+        ev.append((2.0 + i, "CLEAN_LINE_DONE", "pode3", P.line_done(k, i + 1)))
+    ev += list(extra)
+    ev.append((500.0, "CLEAN_LAP_DONE", "pode3", P.lap_done(left, lost)))
+    if laps_end is not None:
+        ev.append((laps_end, "CLEAN_LAPS_END", "pode3", "1 laps done, stays at P-1"))
+    return sorted(ev)
+
+
+def _mover(xy, t=5.0, removed=None):
+    out = [{"t": t, "ev": "place", "ok": True}, {"t": t + 1, "ev": "model", "x": xy[0], "y": xy[1]}]
+    if removed is not None:
+        out.append({"t": removed, "ev": "remove", "ok": True})
+    return out
+
+
+def _facts(run, truth, events, mover, watch=None, states=None, odom=()):
+    pairs = [(t + 50.0, t) for t, *_ in truth.get("pode3", [])]
+    return analyze.facts_of(run, truth, list(odom),
+                            [(100.0, False, False, False)] if watch is None else watch,
+                            [(100.0, "MOVING")] if states is None else states, events, mover, pairs)
+
+
+def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, failed=None,
+           left_lost=None, false_alert=False, np_event=False, stuck=False, laps_end=520.0,
+           no_rest=False, far_alerts=False, events_off=False):
+    """V1 · V3 꼴: 상자가 그대로라 rest_lines가 남긴 부분이 되고 다시 시도도 막힌다."""
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES[scene].xy
+    hit = (box[0] + 0.3, box[1] + 0.3) if far_alerts else (box[0] - 0.04, box[1])
+    retry_of = [(f"line {k}", analyze.LINES + i) for i, k in enumerate(rest_lines)]
+    failed = rest_lines if failed is None else failed
+    extra = []
+    for i, k in enumerate(rest_lines):
+        d = (P.edge_deferred(k, "x").replace("edge", "line") if no_rest
+             else P.skip_rest(k, hit, 52))
+        extra.append((120.0 + i, "CLEAN_OBSTACLE", "pode3", d))
+    for j in range(retries):
+        extra.append((300.0 + 50 * j, "CLEAN_OBSTACLE_RETRY", "pode3", P.retry(retry_of)))
+    for i, (_, n) in enumerate(retry_of):
+        if sent:
+            extra.append((301.0 + i, "CLEAN_SENT", "pode3", P.sent("line", n)))
+    for i, (what, n) in enumerate(retry_of):
+        if int(what.split()[1]) in failed:
+            extra.append((320.0 + i, "CLEAN_OBSTACLE", "pode3", P.retry_failed_line(n, what, hit, 50)))
+    if false_alert:
+        extra.append((200.0, "CLEAN_OBSTACLE", "pode3", P.skip_rest(9, (0.30, 0.20), 30)))
+    if np_event:
+        extra.append((210.0, "CLEAN_NO_PROGRESS", "pode3", "line 9: at (0.30, 0.20)"))
+    if stuck:
+        extra.append((220.0, "CLEAN_STUCK", "pode3", "line 9"))
+    lost = [f"line {n} (retry of {w})" for w, n in retry_of] if left_lost is None else left_lost
+    events = _lap(done, extra, left=100, lost=lost, laps_end=laps_end)
+    if events_off:
+        events = []
+    return _facts(run, _stop_before(box, gap), events, _mover(box),
+                  watch=[(118.0, True, False, False)])
+
+
+def _v1(**kw):
+    line6_done = kw.pop("line6_done", False)
+    skip = kw.pop("skip_done", set())
+    done = [k for k in range(14) if (k != 6 or line6_done) and k not in skip]
+    return _boxed("v1_1", "line", [6], done, **kw)
+
+
+def _v3(**kw):
+    also = kw.pop("also_done", set())
+    done = [k for k in range(14) if k not in (1, 2) or k in also]
+    return _boxed("v3_1", "wide", [1, 2], done, **kw)
+
+
+def _failed(v):
+    return {k for k, x in v["checks"].items() if x is False}
+
+
+def test_a_good_v1_run_passes():
+    f = _v1()
+    assert analyze.discard(f) == []
+    v = analyze.judge(f)
+    assert v["verdict"] == "pass", v
+    assert f["rests"][0]["line"] == 6 and f["rests"][0]["cells"] == 52
+    assert f["retries"] == 1 and f["retry_of"] == {"14": "line 6"} and f["retry_sent"] == [14]
+    assert f["retry_failed"][0]["of"] == "line 6" and f["cells_left"] == 100
+    assert f["covered"] == 0.9 and f["object_min_gap"] == pytest.approx(0.03, abs=2e-3)
+
+
+@pytest.mark.parametrize("kw, failed", [
+    ({"gap": -0.01}, "contact_0"),
+    ({"gap": 0.007}, "object_gap_ge_10mm"),
+    ({"false_alert": True}, "false_alerts_0"),
+    ({"far_alerts": True}, "object_alerts_ge_1"),
+    ({"skip_done": {3}}, "other_lines_done"),
+    ({"line6_done": True}, "line6_not_done"),
+    ({"no_rest": True}, "line6_rest_alert"),
+    ({"retries": 2}, "retries_1"),
+    ({"retries": 0}, "retries_1"),
+    ({"sent": False}, "line6_retry_sent"),
+    ({"failed": []}, "line6_retry_failed"),
+    ({"left_lost": ["line 15 (retry of line 7)"]}, "line6_retry_in_left"),
+    ({"np_event": True}, "no_progress_0"),
+    ({"stuck": True}, "clean_stuck_0"),
+    ({"laps_end": 950.0}, "laps_end_in_15_min"),
+    ({"laps_end": None}, "laps_end_in_15_min")])
+def test_a_bad_v1_run_fails_the_right_check(kw, failed):
+    v = analyze.judge(_v1(**kw))
+    assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def test_line7_may_be_left_in_v1():
+    v = analyze.judge(_v1(skip_done={7}))
+    assert v["verdict"] == "pass", v
+
+
+def test_a_v1_run_without_fleet_events_is_undetermined():
+    f = _v1(events_off=True)
+    assert f["events_missing"]
+    v = analyze.judge(f)
+    assert v["verdict"] == "undetermined" and v["checks"]["retries_1"] is None
+    assert v["checks"]["contact_0"] is True  # 참 자세로 세는 항목은 그대로 판정한다
+
+
+def test_a_v1_run_whose_lap_note_has_no_left_cells_is_undetermined():
+    f = _v1()
+    f["left_names"] = None  # 바퀴 끝 덧붙임 없음(관제 v2가 꺼져 있었음)
+    v = analyze.judge(f)
+    assert v["checks"]["line6_retry_in_left"] is None and v["verdict"] == "undetermined"
+
+
+def test_a_good_v3_run_passes():
+    f = _v3()
+    v = analyze.judge(f)
+    assert v["verdict"] == "pass", v
+    assert f["retry_of"] == {"14": "line 1", "15": "line 2"}
+
+
+@pytest.mark.parametrize("kw, failed", [
+    ({"also_done": {2}}, "line2_not_done"),
+    ({"failed": [2]}, "line1_retry_failed"),
+    ({"left_lost": ["line 14 (retry of line 1)"]}, "line2_retry_in_left"),
+    ({"sent": False}, "line1_retry_sent"),
+    ({"retries": 2}, "retries_1"),
+    ({"gap": -0.01}, "contact_0")])
+def test_a_bad_v3_run_fails_the_right_check(kw, failed):
+    v = analyze.judge(_v3(**kw))
+    assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def _v2(*, retry_done=True, failed=False, left=0, rest=True, note=True, line6_done=False):
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES["line"].xy
+    hit = (box[0] - 0.04, box[1])
+    done = [k for k in range(14) if k != 6 or line6_done] + ([14] if retry_done else [])
+    extra = [(301.0, "CLEAN_SENT", "pode3", P.sent("line", 14))]
+    if rest:
+        extra += [(120.0, "CLEAN_OBSTACLE", "pode3", P.skip_rest(6, hit, 52)),
+                  (300.0, "CLEAN_OBSTACLE_RETRY", "pode3", P.retry([("line 6", 14)]))]
+    else:
+        extra.append((120.0, "CLEAN_OBSTACLE", "pode3", P.edge_deferred(6, "x").replace("edge", "line")
+                      + f" at ({hit[0]:.2f}, {hit[1]:.2f})"))
+    if failed:
+        extra.append((320.0, "CLEAN_OBSTACLE", "pode3", P.retry_failed_line(14, "line 6", hit, 50)))
+    events = _lap(done, extra, left=left if note else None,
+                  lost=["line 14 (retry of line 6)"] if left else ())
+    return _facts("v2_1", _stop_before(box, 0.03), events, _mover(box, removed=126.0))
+
+
+def test_a_good_v2_run_passes():
+    f = _v2()
+    v = analyze.judge(f)
+    assert v["verdict"] == "pass", v
+    assert f["object"]["removed"] == 126.0 and f["retry_lines_done"] == [14]
+    assert 14 not in f["lines_done"]  # 다시 시도 줄은 끝낸 줄과 따로 센다
+
+
+@pytest.mark.parametrize("kw, failed", [
+    ({"failed": True}, "retry_failed_0"),
+    ({"left": 30}, "cells_left_0"),
+    ({"retry_done": False}, "lines_done_or_retried"),
+    ({"rest": False}, "line6_rest_alert")])
+def test_a_bad_v2_run_fails_the_right_check(kw, failed):
+    v = analyze.judge(_v2(**kw))
+    assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def test_a_v2_run_without_the_left_note_is_undetermined():
+    v = analyze.judge(_v2(note=False))
+    assert v["checks"]["cells_left_0"] is None and v["verdict"] == "undetermined"
+
+
+def _v5(watch=True, states=True, suspect=False, laps_end=520.0, edges=range(4), np_flag=False):
+    pytest.importorskip("fleet_core")
+    truth = {"pode3": _truth_line(100, 110, 1.20, 1.40, 0.638)}
+    ev = _lap(range(14), [(400.0 + k, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(k, k + 1))
+                          for k in edges], left=0, laps_end=laps_end)
+    w = [(100.0, False, False, False)]
+    if suspect:
+        w += [(150.0, False, True, False), (151.0, False, False, False)]
+    if np_flag:
+        w += [(160.0, False, True, True)]
+    return _facts("v5_1", truth, ev, [], watch=w if watch else [],
+                  states=[(100.0, "MOVING")] if states else [])
+
+
+def test_a_good_v5_run_passes():
+    f = _v5()
+    assert analyze.judge(f)["verdict"] == "pass"
+    assert f["suspect_first"] is None
+
+
+@pytest.mark.parametrize("kw, failed", [({"suspect": True}, "suspects_0"),
+                                        ({"np_flag": True}, "no_progress_0"),
+                                        ({"edges": (0, 1, 3)}, "edges_4_of_4"),
+                                        ({"laps_end": 901.0}, "laps_end_in_15_min")])
+def test_a_bad_v5_run_fails_the_right_check(kw, failed):
+    f = _v5(**kw)
+    v = analyze.judge(f)
+    assert v["verdict"] == "fail" and failed in _failed(v), v
+    if kw.get("suspect"):
+        assert f["suspect_first"] == 150.0  # 의심 시각(적기만)
+
+
+@pytest.mark.parametrize("kw, unknown", [
+    ({"watch": False}, {"detections_0", "suspects_0", "no_progress_0"}),
+    ({"states": False}, {"blocked_reports_0"})])
+def test_missing_watch_or_state_samples_are_undetermined(kw, unknown):
+    v = analyze.judge(_v5(**kw))
+    assert {k for k, x in v["checks"].items() if x is None} == unknown
+    assert v["verdict"] == "undetermined"
+
+
+def _v7(*, resends=1, resend_early=False, failed_cells=38, deferred=True, gap=0.03, back=True):
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES["edge"].xy
+    hit = (box[0] - 0.04, box[1])
+    ev = [(100.0, "CLEAN_SENT", "pode3", P.sent("edge", 0)),
+          (105.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(0, 1)),
+          (106.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)),
+          (121.0, "CLEAN_OBSTACLE", "pode3", P.edge_first(1, hit, 40)),
+          (130.0, "CLEAN_SENT", "pode3", P.sent("edge", 2)),
+          (140.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(2, 2)),
+          (141.0 if not resend_early else 129.0, "CLEAN_SENT", "pode3", P.sent("edge", 3)),
+          (150.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(3, 3))]
+    if deferred:
+        ev.append((121.1, "CLEAN_LINE_DEFERRED", "pode3", P.edge_deferred(1, P.why(hit))))
+    if back:
+        ev.append((122.0, "CLEAN_EDGE_BACK", "pode3", "edge 1"))
+    for j in range(resends):
+        ev.append(((128.0 if resend_early else 151.0) + 20 * j, "CLEAN_SENT", "pode3",
+                   P.sent("edge", 1)))
+    if failed_cells is not None:
+        ev.append((165.0, "CLEAN_OBSTACLE", "pode3", P.edge_retry_failed(1, hit, failed_cells)))
+    events = _lap(range(14), ev, left=failed_cells or 0, lost=["edge 1"])
+    return _facts("v7_1", _stop_before(box, gap, t_stop=120.0, t_end=126.0), events,
+                  _mover(box, 90.0))
+
+
+def test_a_good_v7_run_passes():
+    f = _v7()
+    v = analyze.judge(f)
+    assert v["verdict"] == "pass", v
+    assert f["edge1_resends"] == 1 and f["retry_failed"][0]["of"] == "edge 1"
+    assert f["left_names"] == ["edge 1"]
+
+
+@pytest.mark.parametrize("kw, failed", [
+    ({"resends": 2}, "edge1_resent_once_after_queue"),
+    ({"resends": 0}, "edge1_resent_once_after_queue"),
+    ({"resend_early": True}, "edge1_resent_once_after_queue"),
+    ({"failed_cells": 0}, "edge1_retry_failed_cells_gt_0"),
+    ({"failed_cells": None}, "edge1_retry_failed"),
+    ({"deferred": False}, "edge1_deferred"),
+    ({"gap": 0.50}, "stopped_before_object"),
+    ({"back": False}, "backed_off_if_on_edge")])
+def test_a_bad_v7_run_fails_the_right_check(kw, failed):
+    v = analyze.judge(_v7(**kw))
+    assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0):
+    pytest.importorskip("fleet_core")
+    cyl = scenes.SCENES["r2"].xy
+    stand = (1.38, 0.083)
+    truth = {"pode3": _truth_line(200, 210, 1.20, stand[0], stand[1])
+             + _truth_line(210.1, 240, stand[0], stand[0], stand[1])}
+    odom = [(200 + 0.1 * i, 0.12) for i in range(400)]
+    watch = [(200.0, False, False, False)]
+    ev = [(150.0, "CLEAN_SENT", "pode3", P.sent("edge", 1))]
+    if no_progress_at is not None:
+        watch += [(no_progress_at - 1.0, False, True, False), (no_progress_at, False, True, True)]
+        ev.append((no_progress_at + 0.2, "CLEAN_NO_PROGRESS", "pode3", "edge 1: at (1.38, 0.08)"))
+        if sent_after:
+            ev.append((no_progress_at + 5, "CLEAN_SENT", "pode3", P.sent("edge", 2)))
+    if edge_done:
+        ev.append((260.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(1, 2)))
+    mover = _mover((cyl[0] + cyl_err, cyl[1]), 190)
+    pairs = [(t, t) for t, *_ in truth["pode3"]]
+    return analyze.facts_of("v8b_1", truth, odom, sorted(watch), [(200.0, "MOVING")],
+                            _lap(range(14), ev, left=0), mover, pairs)
+
+
+def test_v8b_catches_the_wedge_in_time():
+    f = _v8b(no_progress_at=214.0)
+    assert f["stuck_onset"] == pytest.approx(210.1, abs=0.15)
+    assert f["suspect_after_onset"] == pytest.approx(213.0 - f["stuck_onset"])
+    assert analyze.discard(f) == []
+    assert analyze.judge(f)["verdict"] == "pass", analyze.judge(f)
+
+
+@pytest.mark.parametrize("kw, failed", [({"no_progress_at": 217.0}, "no_progress_within_5s"),
+                                        ({"no_progress_at": 214.0, "sent_after": True},
+                                         "no_sent_after_no_progress"),
+                                        ({"no_progress_at": 214.0, "edge_done": True},
+                                         "edge1_not_done"),
+                                        ({}, "clean_no_progress_1")])
+def test_v8b_failures(kw, failed):
+    v = analyze.judge(_v8b(**kw))
+    assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def test_v8b_without_a_wedge_is_rerun():
+    f = _v8b(no_progress_at=214.0)
+    f["stuck_onset"] = None
+    assert any("wedge" in w for w in analyze.discard(f))
+
+
+def test_slow_runs_and_off_or_missing_object_poses_are_discarded():
+    f = _v1()
+    f["rtf"] = 0.85
+    assert analyze.discard(f)
+    f = _v1()
+    f["object"]["model_seen"] = False
+    assert analyze.discard(f)
+    # 원기둥도 놓을 점에서 0.01 m 넘게 다르면 버린다(기준 1.2절)
+    assert any("pose" in w for w in analyze.discard(_v8b(no_progress_at=214.0, cyl_err=0.02)))
+    assert analyze.discard(_v8b(no_progress_at=214.0, cyl_err=0.005)) == []
+
+
+def _v6(robots=("pode1", "pode2", "pode3"), extra=()):
+    pytest.importorskip("fleet_core")
+    tracks = {"pode1": (0.12, 0.20), "pode2": (0.38, 0.20), "pode3": (1.20, 0.638)}
+    truth = {r: _truth_line(100, 110, x, x + 0.2, y) for r, (x, y) in tracks.items() if r in robots}
+    ev = [(120.0 + i, "ORDER_SHIPPED", "pode1", f"order {i}") for i in range(8)]
+    ev += [(5.0, "CLEAN_LAP_START", "pode3", "lap 1, 14 lines (0 gaps)"), *extra]
+    pairs = [(t, t) for t, *_ in truth.get("pode3", [])]
+    return analyze.facts_of("v6_1", truth, [], [(100.0, False, False, False)],
+                            [(100.0, "MOVING")], sorted(ev), [], pairs)
+
+
+def test_a_v6_run_with_every_robot_recorded_passes():
+    assert analyze.judge(_v6())["verdict"] == "pass"
+
+
+def test_a_missing_transport_truth_is_undetermined_not_a_pass():
+    f = _v6(robots=("pode1", "pode3"))
+    assert f["contact"]["pode2"] is None and f["truth_missing"] == ["pode2"]
+    v = analyze.judge(f)
+    assert v["checks"]["contact_0"] is None and v["verdict"] == "undetermined"
+
+
+def test_a_failed_check_wins_over_a_missing_record():
+    f = _v6(robots=("pode1", "pode3"))
+    f["shipped"] = 7
+    assert analyze.judge(f)["verdict"] == "fail"
+
+
+def test_an_alert_far_from_transports_fails_v6():
+    v = analyze.judge(_v6(extra=[(105.0, "CLEAN_OBSTACLE", "pode3",
+                                  P.skip_rest(3, (1.80, 0.90), 20))]))
+    assert v["verdict"] == "fail" and "false_alerts_far_from_transports_0" in _failed(v)
+
+
+# ---- run_boards.sh: 순서대로 돌리고, 앞 단계(V5 · V8b)가 합격이 아니면 다음 묶음을 띄우지 않는다 ----
+def _posix(p):
+    return Path(p).as_posix()
+
+
+def _boards(tmp_path, runs, check_rc="", gate_rc="", judge_rc=0, paramstop=""):
+    """run_boards.sh의 판 돌리기 · 판정만 대역 one · analyze로 돌린다(Gazebo 없이).
+    check_rc · gate_rc: '판=끝 코드' 목록(--check, 판 하나 판정)."""
+    script = f"""
+PY="{_posix(sys.executable)}"; RUN_BOARDS_LIB=1; source "{_posix(HERE / 'run_boards.sh')}"
+R="{_posix(tmp_path)}"
+one() {{ mkdir -p "$R/$1"; echo "$1" >> "$R/ran.txt"
+  for x in {paramstop}; do [ "$x" = "$1" ] && touch "$R/$1/PARAMSTOP"; done; return 0; }}
+lookup() {{ for kv in $2; do [ "${{kv%%=*}}" = "$1" ] && return "${{kv#*=}}"; done; return 0; }}
+analyze() {{
+  if [ "$1" = --check ]; then n=$(basename "$2"); echo "{{\\"run\\": \\"$n\\"}}"; lookup "$n" "{check_rc}"; return; fi
+  case " $* " in *" --json "*) echo "$*" > "$R/judged.txt"; return {judge_rc} ;; esac
+  n=$(basename "$1"); echo "$n" >> "$R/gated.txt"; lookup "$n" "{gate_rc}"
+}}
+boards {' '.join(runs)}
+echo "rc=$?"
+"""
+    run = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=120)
+    read = (lambda name: (tmp_path / name).read_text().split() if (tmp_path / name).exists() else [])
+    judged = (tmp_path / "judged.txt").read_text() if (tmp_path / "judged.txt").exists() else None
+    rc = int(run.stdout.strip().rsplit("rc=", 1)[-1]) if "rc=" in run.stdout else None
+    return run, rc, read("ran.txt"), read("gated.txt"), judged
+
+
+ALL = scenes.runs_of(scenes.ORDER)
+
+
+def test_boards_run_every_board_in_order_and_judge_at_the_end(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ALL)
+    assert ran == ALL and len(ran) == 16, run.stdout + run.stderr
+    assert gated == ["v5_1", "v5_2", "v5_3", "v8b_1", "v8b_2"]  # 앞 단계 판만 그 자리에서 판정
+    assert rc == 0 and judged is not None and "--json" in judged
+    assert all(f"{_posix(tmp_path)}/{n}" in judged for n in ALL)
+
+
+@pytest.mark.parametrize("bad, last", [("v5_2", "v5_3"), ("v8b_1", "v8b_2")])
+def test_boards_stop_after_a_gate_group_with_a_failed_or_undetermined_run(tmp_path, bad, last):
+    run, rc, ran, gated, judged = _boards(tmp_path, ALL, gate_rc=f"{bad}=4")
+    assert ran == ALL[:ALL.index(last) + 1], run.stdout + run.stderr  # 그 묶음은 마치고 다음 묶음은 안 띄움
+    assert rc == 5 and "stage stop" in run.stdout
+    assert judged is not None and f"{_posix(tmp_path)}/{bad}" in judged
+
+
+def test_boards_stop_when_a_gate_run_is_discarded_three_times(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ALL[:7], check_rc="v5_3=3")
+    assert ran == ["v5_1", "v5_2", "v5_3", "v5_3", "v5_3"], run.stdout + run.stderr
+    assert rc == 5 and "no run (three discards)" in run.stdout
+
+
+def test_boards_go_on_after_a_failed_box_run(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ALL, judge_rc=4)
+    assert ran == ALL and rc == 4
+
+
+def test_boards_rerun_a_discarded_run(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1", "v1_2"], check_rc="v1_1=3")
+    assert ran == ["v1_1", "v1_1", "v1_1", "v1_2"], run.stdout + run.stderr
+    assert rc == 3
+
+
+def test_boards_stop_on_an_analysis_error_and_still_judge_what_ran(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_1", "v1_2", "v1_3"], check_rc="v1_2=1")
+    assert ran == ["v1_1", "v1_2"] and rc == 1, run.stdout + run.stderr
+    assert "analyze --check failed" in run.stdout
+    assert judged is not None and f"{_posix(tmp_path)}/v1_1" in judged
+
+
+def test_boards_stop_when_the_stall_settings_are_not_in_effect(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v5_1", "v5_2"], paramstop="v5_1")
+    assert ran == ["v5_1"] and rc == 1 and "nav params" in run.stdout, run.stdout + run.stderr
+
+
+def test_params_copy_sets_the_manager_values(tmp_path):
+    out = tmp_path / "p.yaml"
+    script = (f'PY="{_posix(sys.executable)}"; RUN_BOARDS_LIB=1; source "{_posix(HERE / "run_boards.sh")}"; '
+              f'write_params "{_posix(out)}" 1; echo "rc=$?"')
+    run = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=60)
+    assert "rc=0" in run.stdout, run.stdout + run.stderr
+    got = {line.split(":")[0]: line.split(":")[1].split("#")[0].strip()
+           for line in out.read_text(encoding="utf-8").splitlines()
+           if line.startswith(("clean_static_obstacle:", "clean_obstacle_skip_rest:",
+                               "clean_obstacle_wait_s:", "clean_max_laps:", "clean_edge_every:"))}
+    assert got == {"clean_static_obstacle": "true", "clean_obstacle_skip_rest": "true",
+                   "clean_obstacle_wait_s": "5.0", "clean_max_laps": "1", "clean_edge_every": "1"}
+    import yaml
+    data = yaml.safe_load(out.read_text(encoding="utf-8"))
+    assert data["clean_obstacle_wait_s"] == 5.0 and data["clean_obstacle_skip_rest"] is True
+
+
+def test_the_script_refuses_to_start_without_the_stall_file_or_with_a_bad_name(tmp_path):
+    # 저장소 뿌리가 tmp_path인 사본: sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml이 없다
+    copy = tmp_path / "results" / "d" / "x" / "scripts"
+    shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    env_py = f'PY="{_posix(sys.executable)}" RUNS_DIR="{_posix(tmp_path / "runs")}"'
+    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_1'],
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 2 and "no nav_overrides file" in run.stdout, run.stdout + run.stderr
+    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_4'],
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 2 and "bad run name" in run.stdout
