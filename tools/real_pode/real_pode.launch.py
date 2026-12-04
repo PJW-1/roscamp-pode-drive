@@ -37,7 +37,7 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed", "mppi_g", "mppi_g_settle")
+             "follow_wall", "mppi_timed", "mppi_g", "mppi_g_settle", "mppi_g_regen")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type")
@@ -131,6 +131,10 @@ def generate_launch_description():
         DeclareLaunchArgument("mppi_g_settle", default_value="false",
                               description="true면 G 판의 FollowPathMPPI_G에 넘김 정착을 켠다"
                                           "(mppi_g:=true와 함께만)"),
+        DeclareLaunchArgument("mppi_g_regen", default_value="false",
+                              description="true면 G 판의 MPPI 블록 모두(FollowPathMPPI,"
+                                          " FollowPathMPPI_G)에 regenerate_noises를 켠다"
+                                          "(mppi_g:=true와 함께만)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([
@@ -157,6 +161,8 @@ def generate_launch_description():
                 condition=IfCondition(arg("mppi_g"))),
         LogInfo(msg="real_pode: MPPI G settle on, FollowPathMPPI_G settles after RotationShim handoffs",
                 condition=IfCondition(arg("mppi_g_settle"))),
+        LogInfo(msg="real_pode: MPPI G regen on, every MPPI controller regenerates its noises",
+                condition=IfCondition(arg("mppi_g_regen"))),
         # ---- pode_fsm ----
         OpaqueFunction(function=_fsm),
         # ---- 하나라도 끝나면 모두 내린다 ----

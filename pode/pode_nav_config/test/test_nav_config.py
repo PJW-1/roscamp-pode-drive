@@ -976,3 +976,41 @@ def test_the_real_g_without_settle_has_no_settle_key():
 def test_settle_without_the_real_g_is_refused():
     with pytest.raises(ValueError, match="mppi_g_settle needs mppi_g"):
         owners.with_mppi_g_settle(copy.deepcopy(PARAMS))
+
+
+# ---- 잡음 다시 만들기(MPPI_G=1 MPPI_G_REGEN=1): controller 목록의 MPPI 블록 모두에 regen ----
+MPPI_BLOCKS = ("FollowPathMPPI", "FollowPathMPPI_G")
+
+
+def _g_regen(settle=False):
+    data = owners.with_mppi_g(copy.deepcopy(PARAMS))
+    if settle:
+        owners.with_mppi_g_settle(data)
+    return owners.with_mppi_g_regen(data)["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("settle", [False, True])
+def test_regen_differs_from_its_base_only_in_regenerate_noises_of_mppi_blocks(settle):
+    base = _g_settle() if settle else _g()
+    regen = _g_regen(settle)
+    assert regen["controller_plugins"] == base["controller_plugins"]
+    assert {k: v for k, v in regen.items() if k not in MPPI_BLOCKS} \
+        == {k: v for k, v in base.items() if k not in MPPI_BLOCKS}
+    for name in MPPI_BLOCKS:
+        assert base[name]["regenerate_noises"] is False
+        assert regen[name]["regenerate_noises"] is True
+        assert {k: v for k, v in regen[name].items() if k != "regenerate_noises"} \
+            == {k: v for k, v in base[name].items() if k != "regenerate_noises"}
+
+
+def test_regen_turns_on_every_listed_mppi_block_and_no_rpp():
+    regen = _g_regen()
+    on = [n for n in regen["controller_plugins"] if regen[n].get("regenerate_noises") is True]
+    assert on == list(MPPI_BLOCKS)
+
+
+def test_regen_without_the_real_g_is_refused():
+    with pytest.raises(ValueError, match="mppi_g_regen needs mppi_g"):
+        owners.with_mppi_g_regen(copy.deepcopy(PARAMS))
+    with pytest.raises(ValueError, match="mppi_g_regen needs mppi_g"):
+        owners.with_mppi_g_regen(owners.with_mppi_timed(copy.deepcopy(PARAMS)))

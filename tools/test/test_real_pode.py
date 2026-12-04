@@ -1718,3 +1718,68 @@ def test_launch_declares_mppi_g_settle_default_false_and_passes_it_to_nav2():
     assert len(decl) == 1
     assert "".join(t.text for t in decl[0].default_value) == "false"
     assert "mppi_g_settle" in _constant("NAV2_ARGS")
+
+
+# ---- 잡음 다시 만들기: MPPI_G=1 MPPI_G_REGEN=1 -> mppi_g_regen:=true (MPPI_G=1과 함께만) ----
+@pytest.mark.parametrize("extra, want", [({"MPPI_G": "1"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_REGEN": ""}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_REGEN": "0"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_REGEN": "1"},
+                                          ["mppi_g_regen:=true"]),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": "1",
+                                           "MPPI_G_REGEN": "1"}, ["mppi_g_regen:=true"])])
+def test_start_mppi_g_regen(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_g_regen:=")] == want
+    assert [a for a in args if a.startswith("mppi_g:=")] == ["mppi_g:=true"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"MPPI_G_REGEN": ""}, {"MPPI_G_REGEN": "0"}])
+def test_start_without_regen_passes_the_same_args(tmp_path, extra):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    base = {"MPPI_G": "1", "MPPI_G_SETTLE": "1"}
+    run, args = _start_args(tmp_path / "a", {**base, **extra})
+    run0, args0 = _start_args(tmp_path / "b", base)
+    assert run.returncode == run0.returncode == 0
+    assert args == args0
+
+
+@pytest.mark.parametrize("extra", [{"MPPI_G_REGEN": "1"}, {"MPPI_G_REGEN": "1", "MPPI_G": "0"},
+                                   {"MPPI_G_REGEN": "1", "MPPI": "1"}])
+def test_start_refuses_regen_without_mppi_g(tmp_path, extra):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and "MPPI_G_REGEN=1 needs MPPI_G=1" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi_g_regen(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI_G": "1", "MPPI_G_REGEN": value})
+    assert run.returncode == 2 and "bad MPPI_G_REGEN" in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_mppi_g_regen(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_G_REGEN="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_g_regen_default_false_and_logs_it():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument, LogInfo
+    spec = importlib.util.spec_from_file_location("real_pode_launch8", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    entities = mod.generate_launch_description().entities
+    decl = [a for a in entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_g_regen"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_g_regen" in _constant("NAV2_ARGS")
+    msgs = ["".join(getattr(t, "text", "") for t in a.msg)
+            for a in entities if isinstance(a, LogInfo)]
+    assert any(m.startswith("real_pode: MPPI G regen on") for m in msgs)

@@ -160,6 +160,30 @@ def with_mppi_g_settle(data: dict) -> dict:
     return data
 
 
+# ---- 잡음 다시 만들기(MPPI_G=1 MPPI_G_REGEN=1): controller 목록의 MPPI 블록 모두에 regen을 켠다 ----
+# 잡음 엔진은 프로세스에 하나라, regen 있는 MPPI와 없는 MPPI를 한 controller_server에 두지 않는다
+# (docs/tt74_real_criteria_2026-12-07.md 0절 2번)
+MPPI_REGEN = {"regenerate_noises": True}
+WRAPPER_KEYS = ("primary_controller", "timed_controller", "inner_controller")
+
+
+def _wraps_mppi(block) -> bool:
+    return isinstance(block, dict) and any(block.get(k) == MPPI_PLUGIN for k in WRAPPER_KEYS)
+
+
+def with_mppi_g_regen(data: dict) -> dict:
+    """with_mppi_g가 더한 controller 목록에서 MPPI를 품은 블록 모두에 regenerate_noises를 켠다.
+    G가 없으면 거절한다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    listed = controllers.get("controller_plugins", [])
+    if MPPI_G not in listed or MPPI_G not in controllers:
+        raise ValueError("mppi_g_regen needs mppi_g (FollowPathMPPI_G is not there)")
+    for name in listed:
+        if _wraps_mppi(controllers.get(name)):
+            controllers[name].update(MPPI_REGEN)
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:

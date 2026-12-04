@@ -38,6 +38,7 @@ from pode_nav_params import (  # noqa: E402
     with_avoidance,
     with_follow_wall,
     with_mppi_g,
+    with_mppi_g_regen,
     with_mppi_g_settle,
     with_mppi_timed,
     with_peers,
@@ -113,7 +114,7 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
-                 mppi_g, mppi_g_settle):
+                 mppi_g, mppi_g_settle, mppi_g_regen):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -125,6 +126,7 @@ class WithOverlays(Substitution):
         self._mppi = normalize_to_list_of_substitutions(mppi)
         self._mppi_g = normalize_to_list_of_substitutions(mppi_g)
         self._mppi_g_settle = normalize_to_list_of_substitutions(mppi_g_settle)
+        self._mppi_g_regen = normalize_to_list_of_substitutions(mppi_g_regen)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -146,6 +148,8 @@ class WithOverlays(Substitution):
             with_mppi_g(data)
         if perform_substitutions(context, self._mppi_g_settle) == "true":
             with_mppi_g_settle(data)  # mppi_g가 아니면 거절한다
+        if perform_substitutions(context, self._mppi_g_regen) == "true":
+            with_mppi_g_regen(data)  # mppi_g가 아니면 거절한다
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -163,6 +167,7 @@ def generate_launch_description():
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
     mppi_g_on = Flag("mppi_g", arg("mppi_g"))
     mppi_g_settle_on = Flag("mppi_g_settle", arg("mppi_g_settle"))
+    mppi_g_regen_on = Flag("mppi_g_regen", arg("mppi_g_regen"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -171,7 +176,7 @@ def generate_launch_description():
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on, mppi_g_on,
-                                                           mppi_g_settle_on),
+                                                           mppi_g_settle_on, mppi_g_regen_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -342,6 +347,10 @@ def generate_launch_description():
         DeclareLaunchArgument("mppi_g_settle", default_value="false",
                               description="true면 FollowPathMPPI_G의 DelayCompShim에 넘김 정착을"
                                           " 켠다(나머지 정착 값은 기본). mppi_g:=true가 아니면 거절"),
+        DeclareLaunchArgument("mppi_g_regen", default_value="false",
+                              description="true면 controller 목록의 MPPI 블록 모두(FollowPathMPPI,"
+                                          " FollowPathMPPI_G)에 regenerate_noises를 켠다."
+                                          " mppi_g:=true가 아니면 거절"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

@@ -899,3 +899,58 @@ def test_a_mppi_g_settle_switch_that_is_not_true_or_false_stops_the_launch():
     with pytest.raises((ValueError, SubstitutionFailure),
                        match="mppi_g_settle must be true or false"):
         _all_params(_expand("false", mppi_g="true", mppi_g_settle="1")[1])
+
+
+# ---- 잡음 다시 만들기: mppi_g_regen면 MPPI 블록 모두에 regen, 주지 않으면 그대로 ----
+@pytest.mark.parametrize("value", [None, "false"])
+@pytest.mark.parametrize("settle", ["false", "true"])
+def test_without_mppi_g_regen_the_g_run_is_unchanged(value, settle):
+    more = {} if value is None else {"mppi_g_regen": value}
+    given = _all_params(_expand("false", mppi_g="true", mppi_g_settle=settle, **more)[1])
+    assert given == _all_params(_expand("false", mppi_g="true", mppi_g_settle=settle)[1])
+    server = given["pode1"]["controller_server"]["ros__parameters"]
+    assert server["FollowPathMPPI"]["regenerate_noises"] is False
+    assert server["FollowPathMPPI_G"]["regenerate_noises"] is False
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_mppi_g_regen_the_default_run_is_unchanged(value):
+    more = {} if value is None else {"mppi_g_regen": value}
+    assert _all_params(_expand("false", **more)[1]) == _all_params(_expand("false")[1])
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_mppi_g_regen_turns_on_regen_in_every_mppi_block(composition):
+    _, found = _expand(composition, mppi_g="true", mppi_g_settle="true", mppi_g_regen="true")
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt" and _selector(tree) == "FollowPathGoal"
+    mppi = ("FollowPathMPPI", "FollowPathMPPI_G")
+    if composition == "false":
+        server = _controllers(found)
+        plain = _controllers(_expand("false", mppi_g="true", mppi_g_settle="true")[1])
+        assert server["controller_plugins"] == plain["controller_plugins"]
+        for name in mppi:
+            assert server[name]["regenerate_noises"] is True
+            assert {k: v for k, v in server[name].items() if k != "regenerate_noises"} \
+                == {k: v for k, v in plain[name].items() if k != "regenerate_noises"}
+        assert {k: v for k, v in server.items() if k not in mppi} \
+            == {k: v for k, v in plain.items() if k not in mppi}
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        server = {r.node_name: _params(r) for r in requests}["controller_server"]
+        assert server["FollowPathMPPI.regenerate_noises"] is True
+        assert server["FollowPathMPPI_G.regenerate_noises"] is True
+        assert server["FollowPathMPPI_G.delay_comp_settle_enabled"] is True
+
+
+def test_mppi_g_regen_without_mppi_g_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_g_regen needs mppi_g"):
+        _all_params(_expand("false", mppi_g_regen="true")[1])
+
+
+def test_a_mppi_g_regen_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure),
+                       match="mppi_g_regen must be true or false"):
+        _all_params(_expand("false", mppi_g="true", mppi_g_regen="1")[1])

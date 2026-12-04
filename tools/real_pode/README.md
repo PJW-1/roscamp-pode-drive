@@ -29,6 +29,8 @@
 | `BAG_MPPI_DIAG=1` | `BAG_MPPI_DIAG=1 ./bag_record.sh start pode1 <판 이름>` | bag에 `/NS/local_costmap/costmap`, `/NS/local_costmap/published_footprint`, `/NS/FollowPathMPPI/compute_ms`(TimingShim), `/NS/transformed_global_plan` · `/NS/optimal_trajectory`(MPPI `visualize: true`일 때만 나옴)를 더한다. `/trajectories`(MarkerArray)는 넣지 않는다 |
 | `BAG_MPPI_G=1` | `BAG_MPPI_G=1 ./bag_record.sh start pode2 <판 이름>` | G 실물 판용. bag에 `/NS/FollowPathMPPI/compute_ms`, `/NS/FollowPathMPPI_G/compute_ms`, `/NS/FollowPathMPPI_G/delay_comp_pred`, `/NS/controller_selector`, `/NS/navigate_to_pose/_action/status`를 더한다(마지막이 숨은 토픽이라 `--include-hidden-topics`를 함께 준다) |
 | `MPPI_G=1` | `MPPI_G=1 ./start.sh pode2 0.12 0.10 1.5708` | `mppi_g:=true`: controller 목록 끝에 FollowPathMPPI(L1 + TimingShim, `MPPI=1`과 같은 값)와 FollowPathMPPI_G(L1 + TimingShim + DelayCompShim)를 더한다. 트리는 그대로라 기본 controller는 RPP이고 `/NS/controller_selector`로 고른다. `MPPI=1` · `CLEANER=1`과 함께는 거절. `pode_delay_comp`가 깔려 있어야 한다. 판은 `docs/mppi_delay_comp_real_plan_2026-12-03.md` |
+| `MPPI_G_SETTLE=1` | `MPPI_G=1 MPPI_G_SETTLE=1 ./start.sh pode2 0.12 0.10 1.5708` | `mppi_g_settle:=true`: FollowPathMPPI_G의 DelayCompShim에 넘김 정착을 켠다. `MPPI_G=1`과 함께만. 판은 `docs/mppi_settle_real_plan_2026-12-04.md` |
+| `MPPI_G_REGEN=1` | `MPPI_G=1 MPPI_G_SETTLE=1 MPPI_G_REGEN=1 ./start.sh pode2 0.12 0.10 1.5708` | `mppi_g_regen:=true`: controller 목록의 MPPI 블록 모두(FollowPathMPPI, FollowPathMPPI_G)에 `regenerate_noises: true`. 값은 `1` · 빈 값 · `0`만. `MPPI_G=1`과 함께만, `NO_MOTION=1`과 함께는 거절. launch 로그 `real_pode: MPPI G regen on`. 판은 TT-74 실물 판(`docs/tt74_real_criteria_2026-12-07.md`) |
 
 ## 왜 속도 사본이 따로 있나
 
