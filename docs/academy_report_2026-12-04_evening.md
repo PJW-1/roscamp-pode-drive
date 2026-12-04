@@ -4,14 +4,14 @@
 - 쓰는 세션: `ros2camp-f8`(FollowWall 세션, 계획 세션의 글을 받은 세션). 일이 하나 끝날 때마다 이 파일을 고쳐 push한다.
 - 사용자는 18:35쯤 학원을 떠났고 오늘 밤에는 답하지 않는다. 계획 세션이 GitHub에서 본다.
 - 표시: [확정] = 이 세션이 git · 파일 · 프로세스로 직접 확인. [전달] = 다른 세션이 알려 준 값으로, 이 세션은 확인하지 않았다. [추측] = 확인하지 못한 판단.
-- **상태: 진행 중 (마지막 갱신 2026-12-04 18:57)**
+- **상태: 진행 중 (마지막 갱신 2026-12-04 19:00)**
 
 ## 1. 일 → 맡은 세션 → 브랜치 → 끝 커밋 → 판정
 
 | # | 일 | 맡은 세션 | 브랜치 | 끝 커밋 | 판정 | 한 줄 요약 |
 |---|---|---|---|---|---|---|
 | 1 | [나] 결정 기록 + [다] G_fwd 결과 정리 | `ros2camp-53` | `feat/smac-padding-2026-12-04`([나]), `exp/mppi-fwd-2026-12-04`([다]) | **끝.** [나] `1b548c82`, [다] `8b02e817`(낮 결과 그대로) | [나] "S 멈춤" 그대로(결정만 기록), [다] "미달" | [나] 결정을 smac_padding README 4.1절에 기록, [다] 요약은 이 보고서 3절 |
-| 2 | E-3 목표 앞 멈춤: `regenerate_noises` 시뮬 칸 | `ros2camp-53` | `exp/mppi-regen-2026-12-04`(바탕 정착 v3 `48163b4e`) | 진행 중(기준 커밋 `6d211334`) | - | 기준 문서 `docs/mppi_regen_criteria_2026-12-04.md`를 판 전에 push(커밋 18:54:31), 연기 판 18:55:02 시작(`commits.txt`) [확정]. 도메인 79, 예상 약 80분 [전달] |
+| 2 | E-3 목표 앞 멈춤: `regenerate_noises` 시뮬 칸 | `ros2camp-53` | `exp/mppi-regen-2026-12-04`(바탕 정착 v3 `48163b4e`) | 진행 중(본 칸 코드 `18c76f60`) | - | 기준 문서 `docs/mppi_regen_criteria_2026-12-04.md`. 연기 판 18:55:02(`6d211334`), 본 칸 `RG_oe3_A1` 19:00:10 시작(`18c76f60`) [확정, `commits.txt`]. 도메인 79 |
 | 3 | 정착 README 기록 두 곳 고침 + v3 기록 분석 (a)(b) | `ros2camp-f7`(정착 v3를 돌린 세션) | `exp/mppi-settle-2026-12-04`, `exp/mppi-settle-v3-2026-12-04` | 진행 중 | - | Gazebo 없이 기록만 |
 | 4 | [라] G 첫 호출 직후 큰 값(기록 분석) | `ros2camp-90`(MPPI 세션) | 새 브랜치(이름은 90이 정함) | 진행 중 | - | 맡음. pode2 bag 복사 끝(6절), 새 실물 판 없이 기록 분석 |
 | - | 종합 보고(이 파일) | `ros2camp-f8` | `docs/academy-report-2026-12-04` | 이 커밋 | - | 일마다 갱신 |
@@ -34,6 +34,12 @@
    - (나) 계획의 "to_e3 5번 판이 서지 않을 것"은 이 칸에서 재현 대상으로 보지 않는다. A 칸의 controller 목록과 칸 길이가 정착 칸과 달라 판 번호가 어긋나기 때문이다. regen 쪽은 "어느 판에서도 띠 안 멈춤 0"으로 본다. 참고로 학원 PC의 정착 v3 칸에서 `G`는 to_e3 5번이 아니라 to_oout 4번에서 섰다(집 PC v1 · v2와 다름).
    - (다) RPP 비교 줄은 넣지 않는다(계획의 controller 넷에 없음).
    - (라) 판정 항목에 "띠 밖 멈춤이 regen 없는 쪽 이하"를 더했다. 계획에 없던 항목이고 조이는 쪽이다. 판정은 `G_regen`(비교 `G`)과 `G_settle_v3_regen`(비교 `G_settle_v3`)을 따로 낸다: 1 띠 안 10 s 멈춤 0(버린 판 포함), 2 띠 밖 멈춤 X ≤ Y, 3 성공 20/20, 4 접촉 0, 5 지나침 평균 X − Y ≤ 2 SE(장면마다).
+   - (마) **연기 판 뒤 · 본 칸 전에 바꾼 것**([확정, f8이 `git diff 6d211334 18c76f60`으로 확인]. 기준 문서 덧붙임 절에 적혀 있다).
+     - 첫 실행의 연기 판 `RG_smoke_B`가 끝날 때 bag 기록기가 10 s 안에 닫히지 않아 kill -9로 끝났고, `metadata.yaml`이 없어 유효 조건이 "모름"이 되어 스크립트가 멈췄다.
+     - `tools/nav_bench/run_bench.sh`(이 브랜치만): bag 기록기를 먼저 INT로 닫고 30 s까지 기다린다. **기다리는 시간을 늘린 것**이다(판정 문턱이 아니라 기록기를 닫는 대기 시간).
+     - `run_regen.sh`: `metadata.yaml`이 없으면 `ros2 bag reindex`로 다시 만든다. 연기 판은 다시 돌지 않고 reindex한 bag으로 유효 조건을 확인했다(모두 참이라고 기준 문서에 적음). **연기 판을 다시 돌지 않은 것**은 53의 결정이다.
+     - Codex 첫 검토 반영: 실시간 비를 모르는 판도 버림, 구간이 빠진 판이 있으면 "판정 못 함", 띠 판정은 반올림 전 거리로, 쓸 판이 없어도 본 구간의 띠 안 멈춤 · 실패 · 접촉은 봄, `regenerate_noises` 읽기는 잠금을 잡은 뒤부터. 기준 문서는 조이는 쪽이라고 적었다.
+     - 판정 항목의 문턱 숫자가 바뀐 줄은 이 diff에 없다(4절은 "5번 판을 읽는 법" 문장만 바뀜).
 3. **[다] G_fwd 정리는 이 보고서 3절에 넣는다.** 계획의 "보고서"가 어느 문서인지 적혀 있지 않았다. G_fwd의 자세한 결과는 이미 그 브랜치의 README에 있으므로(17:28 push), 여기에는 요약을 넣는다.
 
 ## 3. 1번 결과
@@ -104,6 +110,8 @@
   - [전달, f7 확정] `regenerate_noises: false`여도 잡음은 goal이 끝날 때마다(성공 · 실패 · 취소) reset으로 새로 뽑는다(`controller_server.cpp:779-799` → 모든 controller reset, `optimizer.cpp:138-160`, `noise_generator.cpp:76-95`). 엔진은 시드 없는 static `mt19937`(`xrandom.hpp:252-256`)이고 `nav2_mppi_controller` 안에 `xt::random::seed` 호출은 없다. reset은 RotationShim → TimingShim → DelayCompShim을 거쳐 안쪽 MPPI까지 간다.
   - [전달, f7 추측] k번째 goal의 잡음은 "그 프로세스에서 그 앞에 goal이 몇 번 끝났나"로 정해진다. 앞선 progress 실패 · 재시도가 있으면 뒤 판의 잡음이 밀린다. 정착 v3 `ST_oe3`는 `G_settle` to_oout 2번 판에서 progress 실패가 두 번 나 뒤 판이 밀렸고 `G` 5번은 서지 않았다.
   - f8이 53에 전한 것: 기준은 그대로 두고, 결과를 쓸 때 멈춘 판 앞의 실패 수("Failed to make progress" 줄, 구간 순서)를 함께 적으라는 f7의 제안.
+- [전달, 53 확정] [다] G_fwd 칸 `FW_oe3` · `FW_e3box`는 controller 목록과 순서(RPP, `G`, `G_fwd`)가 같고 두 칸 모두 실패 구간이 0이었다. `G`는 두 칸 모두 to_oout 3 · 8번(0부터)에서 섰고 `G_fwd`도 `FW_oe3` to_oout 8번에서 섰다. "같은 판 번호 = 같은 잡음" 해석과 어긋나지 않는다는 것은 53의 [추측]이다. f8이 f7에 전했다.
+- [전달, 53] reset은 작업 끝 말고 optimizer fallback 때도 불린다(`optimizer.cpp:212`). fallback 수는 로그로 세지 못한다.
 - [전달, f7] 3번 (a) 요지(자세한 것은 3번 보고에): 정착 v3 `ST_oe3` to_oout 2번 판의 22 s 멈춤은 첫 progress 실패로 MPPI가 reset되고 국소 costmap이 지워진 뒤에도 10 s 더 이어졌다. 그 사이 정착은 없었다. 두 번째 실패 뒤 전역 costmap을 지우고 새 경로를 받자 바로 달렸다.
 - [전달, 53] controller_server CPU: bench가 구간마다 controller_server 프로세스의 CPU 초(`/proc/<pid>/stat`)와 벽시계 시간을 남긴다. 시뮬 `nav2.launch.py`는 `use_composition` 기본값이 false라 controller_server가 따로 떠 있다. 재는 것은 컨테이너 전체가 아니라 controller_server 프로세스(local costmap 포함)다.
 - [전달, 53] 2번 작업 폴더 `/home/ane/ros2camp/wt/regen-1204`, 빌드 `~/gg_build/regen-1204/install`.
@@ -120,4 +128,4 @@
 
 - 끝날 때 채운다.
 
-진행 중 (2026-12-04 18:57)
+진행 중 (2026-12-04 19:00)
