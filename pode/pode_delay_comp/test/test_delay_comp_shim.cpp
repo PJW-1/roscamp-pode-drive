@@ -506,14 +506,10 @@ bool isInner(const geometry_msgs::msg::TwistStamped & c)
   return c.twist.linear.x == 0.123 && c.twist.angular.z == -0.456;
 }
 
-// 정착 명령: 예측한 실제 회전 속도에서 감속 한 걸음(실제 감속 = decel).
-// 예측 부호가 앞 명령과 다르면(로봇이 이미 반대로 돈다) 바로 0. sign(0) = 0이라 앞 명령이 0이면 0
-double settleCmd(double w_prev, double w_pred)
+// 정착 명령(v3): 앞 명령에서 감속 한 걸음, 방향은 앞 명령. 예측은 보지 않는다. 0이면 0
+double settleCmd(double w_prev)
 {
-  if ((w_prev > 0) - (w_prev < 0) != (w_pred > 0) - (w_pred < 0)) {
-    return 0.0;
-  }
-  return std::copysign(std::max(0.0, std::abs(w_pred) - kDecelStep), w_pred);
+  return std::copysign(std::max(0.0, std::abs(w_prev) - kDecelStep), w_prev);
 }
 }  // namespace
 
@@ -583,21 +579,20 @@ TEST_F(SettleTest, FirstSettleCommand)
   }
 }
 
-// 검토 4 · 구현 검토 1: 정착 명령 = 예측한 실제 회전 속도에서 감속 한 걸음(실제 감속 2.0 rad/s²).
-// 앞 명령에서는 불연속일 수 있다(1.0 → 0.3). 예측 부호가 앞 명령과 다르면 0
-TEST_F(SettleTest, CommandFromPredictedSpin)
+// v3: 정착 명령 = 앞 명령(첫 주기는 RotationShim의 마지막 회전 명령)에서 감속 한 걸음, 방향은 앞 명령.
+// 예측은 끝 판정에만 쓰고 명령의 크기 · 방향에는 쓰지 않는다
+TEST_F(SettleTest, CommandFromPreviousCommand)
 {
   struct Case {double last, meas, want;};
-  // 마지막 명령 1.0 · 예측 0.4 → 0.3, 마지막 0.8 · 예측 0.9 → 0.8, 부호가 다르면 0
-  for (const Case k : {Case{1.0, 0.4, 0.3}, Case{0.8, 0.9, 0.8}, Case{0.8, -0.5, 0.0},
-      Case{-1.0, -0.4, -0.3}})
+  // 예측이 작아도(0.4) · 커도(0.9) · 반대여도(−0.5) 앞 명령에서 0.1만 준다
+  for (const Case k : {Case{1.0, 0.4, 0.9}, Case{0.8, 0.9, 0.7}, Case{0.8, -0.5, 0.7},
+      Case{-1.0, -0.4, -0.9}})
   {
     makeSettleNoHorizon();
     rotation(63.95, k.last);
     const auto c = call(64.0, k.meas);
     ASSERT_FALSE(isInner(c)) << k.last << " " << k.meas;
     EXPECT_NEAR(c.twist.angular.z, k.want, 1e-12) << k.last << " " << k.meas;
-    EXPECT_LE(std::abs(c.twist.angular.z), std::abs(k.meas) + 1e-12);
   }
 }
 
@@ -631,7 +626,7 @@ TEST_F(SettleTest, EndsWhenPredictedSpinIsLow)
     }
     ASSERT_FALSE(isInner(c)) << "t " << t << " pred " << want.state.w;
     EXPECT_EQ(c.twist.linear.x, 0.0);
-    w_prev = settleCmd(w_prev, want.state.w);
+    w_prev = settleCmd(w_prev);
     EXPECT_NEAR(c.twist.angular.z, w_prev, 1e-12);
     ++settle_calls;
     // 토픽으로 돌아온 정착 명령, 로봇은 명령을 바로 따른다고 둔다
@@ -655,7 +650,8 @@ TEST_F(SettleTest, EndsWhenPredictedSpinIsLow)
   EXPECT_NE(shim_->settleLine().find(want_wait), std::string::npos) << shim_->settleLine();
 }
 
-// S4: 예측 |w|가 내려오지 않으면 0.4 s가 된 호출에서 안쪽 명령
+// S4: 예측 |w|가 내려오지 않으면 0.4 s가 된 호출에서 안쪽 명령.
+// 그동안 명령은 예측(0.8 그대로)과 관계없이 주기마다 감속 한 걸음씩 준다(v3)
 TEST_F(SettleTest, TimesOut)
 {
   makeSettle();
@@ -663,7 +659,7 @@ TEST_F(SettleTest, TimesOut)
   for (int i = 0; i < 7; ++i) {  // 64.0 ~ 64.375: 0.4 s 전
     const auto c = call(64.0 + i * kStep, 0.8);
     ASSERT_FALSE(isInner(c)) << i;
-    EXPECT_NEAR(c.twist.angular.z, 0.8 - kDecelStep, 1e-12) << i;  // 예측이 0.8 그대로
+    EXPECT_NEAR(c.twist.angular.z, 0.8 - (i + 1) * kDecelStep, 1e-12) << i;
   }
   EXPECT_TRUE(isInner(call(64.0 + 7 * kStep, 0.8)));  // 64.4375: 0.4 s 넘음
   EXPECT_EQ(shim_->fake->computes, 8);  // 정착 중에도 안쪽을 부른다
@@ -709,17 +705,21 @@ TEST_F(SettleTest, OwnPureSpinThenMissedCycleIsNotHandoff)
     << shim_->settleLine();
 }
 
-// 재검토 1: 앞 정착 명령이 0이면 예측이 어느 방향이든 0을 낸다(sign(0) = 0, 한 번 0을 낸 뒤 다시 키우지 않는다)
+// 재검토 1(v3): 정착 명령이 0이 되면 예측이 어느 방향이든 0을 유지한다(한 번 0을 낸 뒤 다시 키우지 않는다)
 TEST_F(SettleTest, ZeroCommandStaysZero)
 {
   for (const double w : {-0.5, 0.5}) {
     makeSettleNoHorizon();
-    rotation(63.95, 0.8);
-    auto c = call(64.0, -0.5);  // 예측 부호가 앞 명령(0.8)과 다르다: 0
+    rotation(63.95, 0.15);
+    auto c = call(64.0, 0.5);  // 0.15 → 0.05
+    ASSERT_FALSE(isInner(c));
+    ASSERT_NEAR(c.twist.angular.z, 0.05, 1e-12);
+    shim_->inject(64.001, 0.0, c.twist.angular.z);
+    c = call(64.0625, 0.5);  // 0.05 → 0
     ASSERT_FALSE(isInner(c));
     ASSERT_EQ(c.twist.angular.z, 0.0);
-    shim_->inject(64.001, 0.0, 0.0);
-    c = call(64.0625, w);
+    shim_->inject(64.0635, 0.0, 0.0);
+    c = call(64.125, w);
     ASSERT_FALSE(isInner(c)) << w;
     EXPECT_EQ(c.twist.angular.z, 0.0) << w;
   }

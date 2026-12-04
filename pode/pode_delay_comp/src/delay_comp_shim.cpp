@@ -438,12 +438,11 @@ bool DelayCompShim::settleStep(
       }
       settleFinish(now, wp, false, true);
     } else {
-      // 감속 한계는 예측한 실제 회전 속도 기준: |w_pred|에서 decel · dt만큼 줄인다(실제 감속 = decel).
-      // 앞 명령에서는 한 주기에 그보다 많이 줄 수 있다(명령 불연속). 예측 부호가 앞 명령과 다르면 바로 0
-      // 부호는 sign(0) = 0으로 본다: 앞 명령이 0이면 어느 방향이든 0(한 번 0을 낸 뒤 다시 키우지 않는다)
-      const auto sgn = [](double x) {return (x > 0.0) - (x < 0.0);};
-      const double w_cmd = sgn(settle_w_prev_) != sgn(wp) ? 0.0 :
-        std::copysign(std::max(0.0, std::abs(wp) - settle_.decel * settle_.dt), wp);
+      // 감속 한계는 명령 기준: 앞 명령 |w|에서 주기마다 decel · dt만큼 줄인다(명령의 감속 = decel).
+      // 실제 회전은 응답 지연만큼 늦게 따라온다. 예측 w는 끝 판정(문턱 · 충돌 검사)에만 쓴다.
+      // 방향은 앞 명령 그대로, 한 번 0이 되면 0을 유지한다
+      const double w_cmd = std::copysign(
+        std::max(0.0, std::abs(settle_w_prev_) - settle_.decel * settle_.dt), settle_w_prev_);
       {
         std::lock_guard<std::mutex> lock(stats_mutex_);
         if (settle_first_) {
