@@ -533,6 +533,55 @@ def test_v7_a_resend_while_other_legs_are_queued_is_undetermined():
     assert v["verdict"] == "undetermined"
 
 
+def test_v7_every_leg_of_a_refilled_batch_counts_as_sent_after_the_queue_emptied():
+    # 2회차 검토 3: edge 0 · 1이 함께 기다리다 빈 큐에 다시 들어가면, 0을 끝낸 뒤 보내는 1도 다시 보냄이다
+    box = scenes.SCENES["edge"].xy
+    hit = (box[0] - 0.04, box[1])
+    ev = [(100.0, "CLEAN_SENT", "pode3", P.sent("edge", 0)),
+          (101.0, "CLEAN_LINE_DEFERRED", "pode3", P.edge_deferred(0, "path")),
+          (102.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)),
+          (121.0, "CLEAN_OBSTACLE", "pode3", P.edge_first(1, hit, 40)),
+          (121.1, "CLEAN_LINE_DEFERRED", "pode3", P.edge_deferred(1, P.why(hit))),
+          (122.0, "CLEAN_EDGE_BACK", "pode3", "backs off the edge to (1.088, 0.138)"),
+          (130.0, "CLEAN_SENT", "pode3", P.sent("edge", 2)),
+          (140.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(2, 1)),
+          (141.0, "CLEAN_SENT", "pode3", P.sent("edge", 3)),
+          (150.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(3, 2)),
+          (151.0, "CLEAN_SENT", "pode3", P.sent("edge", 0)),  # 빈 큐에 [0, 1]을 다시 넣음
+          (160.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(0, 3)),
+          (161.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)),  # 같은 묶음의 둘째
+          (175.0, "CLEAN_OBSTACLE", "pode3", P.edge_retry_failed(1, hit, 38))]
+    f = _facts("v7_1", _stop_before(box, 0.03, t_stop=120.0, t_end=126.0),
+               _lap(range(14), ev, left=38, lost=["edge 1"]), _mover(box, 90.0))
+    assert f["edge1_resends"] == 1 and f["edge1_resend_after_queue"] is True
+    assert analyze.judge(f)["verdict"] == "pass", analyze.judge(f)
+
+
+def test_v7_stopping_before_the_box_uses_the_recorded_model_pose():
+    # 2회차 검토 6: 놓을 점이 아니라 모델 자세로. 모델이 0.30 m 동쪽이면 틈 0.33 m(감지 앞 거리 0.30 m 밖)에서 선 것이다
+    f = _v7()
+    assert f["stopped_before_object"] is True
+    box = scenes.SCENES["edge"].xy
+    ev = [e for e in _lap(range(14))]
+    g = _facts("v7_1", _stop_before(box, 0.03, t_stop=120.0, t_end=126.0), ev,
+               _mover((box[0] + 0.30, box[1]), 90.0))
+    assert g["stopped_before_object"] is False
+    h = _facts("v7_1", _stop_before(box, 0.03, t_stop=120.0, t_end=126.0), ev,
+               [{"t": 90.0, "ev": "place", "ok": True}])
+    assert h["stopped_before_object"] is None
+
+
+def test_the_object_gap_is_compared_before_rounding():
+    # 2회차 검토 7: 9.96 mm는 반올림하면 10.0 mm지만 불합격이다
+    front = max(px for px, _ in analyze.footprint())
+    f = _v1(gap=0.00996 - 0.04 + front)
+    assert f["object_min_gap"] == pytest.approx(0.00996, abs=1e-6)
+    v = analyze.judge(f)
+    assert v["checks"]["object_gap_ge_10mm"] is False
+    f["object_min_gap"] = 0.010
+    assert analyze.judge(f)["checks"]["object_gap_ge_10mm"] is True
+
+
 def test_v7_a_requeued_leg_sent_again_is_not_a_second_resend():
     # 비키기(CLEAN_YIELD)로 거둔 다리는 큐 맨 앞에 다시 들어가 같은 다리로 다시 보내진다
     v = analyze.judge(_v7(failed_at=175.0, extra=[
@@ -542,15 +591,18 @@ def test_v7_a_requeued_leg_sent_again_is_not_a_second_resend():
     assert v["verdict"] == "pass", v
 
 
-def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0, dip=False):
+def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0, dip=False,
+         still_end=240.0, odom=None):
     pytest.importorskip("fleet_core")
     cyl = scenes.SCENES["r2"].xy
     stand = (1.38, 0.083)
     truth = {"pode3": _truth_line(200, 210, 1.20, stand[0], stand[1])
-             + _truth_line(210.1, 240, stand[0], stand[0], stand[1])}
-    odom = [(200 + 0.1 * i, 0.12) for i in range(400)]
+             + _truth_line(210.1, still_end, stand[0], stand[0], stand[1])}
+    if still_end < 240.0:  # 정지 뒤 다시 움직임
+        truth["pode3"] += _truth_line(still_end + 0.1, 240, stand[0], stand[0] - 1.0, stand[1])
+    odom = [(200 + 0.1 * i, 0.12) for i in range(400)] if odom is None else odom
     if dip:
-        # 끼임 창(210.1~211.1 s) 안 표본 하나만 문턱 밑: 평균은 문턱 위
+        # 정지 구간의 첫 1 s 창(210.1~211.1 s) 안 표본 하나만 문턱 밑: 평균은 문턱 위
         odom = [(t, 0.0 if abs(t - 210.5) < 1e-6 else v) for t, v in odom]
     watch = [(200.0, False, False, False)]
     ev = [(150.0, "CLEAN_SENT", "pode3", P.sent("edge", 1))]
@@ -649,6 +701,9 @@ def _boards(tmp_path, runs, check_rc="", gate_rc="", judge_rc=0, paramstop="", p
     pre: 앞서 돈 판 폴더 {이름: gate.rc 값(None이면 파일 없음)}, discards: 앞서 버린 판 폴더 이름."""
     for name, grc in (pre or {}).items():
         (tmp_path / name).mkdir()
+        if isinstance(grc, str) and grc.startswith("P"):  # "P0": PARAMSTOP 표식 + gate.rc 0
+            (tmp_path / name / "PARAMSTOP").touch()
+            grc = grc[1:] or None
         if grc is not None:
             (tmp_path / name / "gate.rc").write_text(f"{grc}\n")
     for name in discards:
@@ -681,7 +736,9 @@ GATES_PASSED = {n: 0 for n in scenes.runs_of(scenes.GATES)}  # 앞서 돈 V5 · 
 def test_boards_run_every_board_in_order_and_judge_at_the_end(tmp_path):
     run, rc, ran, gated, judged = _boards(tmp_path, ALL)
     assert ran == ALL and len(ran) == 16, run.stdout + run.stderr
-    assert gated == ["v5_1", "v5_2", "v5_3", "v8b_1", "v8b_2"]  # 앞 단계 판만 그 자리에서 판정
+    # 앞 단계 판은 돈 자리에서 판정하고, 묶음이 바뀔 때마다 원자료에서 다시 판정한다
+    assert gated[:6] == ["v5_1", "v5_2", "v5_3", "v5_1", "v5_2", "v5_3"]
+    assert set(gated) == set(scenes.runs_of(scenes.GATES))
     assert rc == 0 and judged is not None and "--json" in judged
     assert all(f"{_posix(tmp_path)}/{n}" in judged for n in ALL)
 
@@ -757,10 +814,36 @@ def test_the_script_refuses_to_start_without_the_stall_file_or_with_a_bad_name(t
 
 # ---- 1회차 검토 고침(3 · 4 · 5) ----
 def test_v8b_wedge_needs_every_odom_sample_above_the_threshold():
-    # 검토 3: 기준은 그 1 s 내내 odom 0.03 m/s 이상이다(평균이 아니다)
+    # 1회차 검토 3: 그 1 s 내내 odom 0.03 m/s 이상(평균이 아니다). 2회차 검토 4: 정지 구간 안 어느 1 s
+    # 창이든 되므로, 문턱 밑 표본(210.5 s)을 넘긴 첫 창(210.6 s)이 끼임 시작이다
     f = _v8b(no_progress_at=214.0, dip=True)
+    assert f["stuck_onset"] == pytest.approx(210.6, abs=1e-6)
+
+
+def test_v8b_wedge_is_found_in_any_one_second_window_of_the_still_span():
+    # 2회차 검토 4: 정지 첫 2 s는 odom이 0(바퀴도 섬), 그 뒤 헛돎이면 헛돎 시작이 끼임 시작
+    odom = [(200 + 0.1 * i, 0.0 if 210.0 <= 200 + 0.1 * i < 212.05 else 0.12) for i in range(400)]
+    f = _v8b(no_progress_at=216.0, odom=odom)
+    assert f["stuck_onset"] == pytest.approx(212.1, abs=1e-6)
+
+
+def test_v8b_wedge_needs_dense_odom_samples():
+    # 2회차 검토 5: 표본 간격 0.25 s 넘음(0.5 s마다)이면 그 창은 쓰지 않는다
+    sparse = [(200 + 0.5 * i, 0.12) for i in range(80)]
+    assert _v8b(no_progress_at=214.0, odom=sparse)["stuck_onset"] is None
+    # 한 표본만 있는 창도 쓰지 않는다
+    one = [(t, v) for t, v in [(200 + 0.1 * i, 0.12) for i in range(400)] if t < 210.0] + [(210.5, 0.12)]
+    assert _v8b(no_progress_at=214.0, odom=one)["stuck_onset"] is None
+
+
+def test_v8b_wedge_window_with_a_gap_in_odom_is_not_used():
+    # 정지 210.1~211.4 s: 창 시작은 210.1~210.4 s. odom이 210.5~210.8 s 사이 비면(0.3 s) 어느 창도 못 쓴다
+    odom = [(200 + 0.1 * i, 0.12) for i in range(400) if not 210.45 < 200 + 0.1 * i < 210.85]
+    f = _v8b(no_progress_at=214.0, odom=odom, still_end=211.4)
     assert f["stuck_onset"] is None
-    assert any("wedge" in w for w in analyze.discard(f))
+    dense = [(200 + 0.1 * i, 0.12) for i in range(400)]
+    assert _v8b(no_progress_at=214.0, odom=dense, still_end=211.4)["stuck_onset"] == pytest.approx(
+        210.1, abs=1e-6)
 
 
 def test_object_gap_uses_the_recorded_model_pose():
@@ -811,7 +894,7 @@ def test_v8b_alone_needs_v5_to_have_passed(tmp_path):
 def test_spare_runs_judge_an_earlier_gate_run_without_a_record_and_stop_on_it(tmp_path):
     pre = dict(GATES_PASSED, v5_2=None)  # 판정 기록이 없는 앞선 판: 그 자리에서 판정한다
     run, rc, ran, gated, judged = _boards(tmp_path, ["v6_1"], gate_rc="v5_2=4", pre=pre)
-    assert gated == ["v5_2"] and ran == [] and rc == 5, run.stdout + run.stderr
+    assert gated == ["v5_1", "v5_2"] and ran == [] and rc == 5, run.stdout + run.stderr
     assert (tmp_path / "v5_2" / "gate.rc").read_text().strip() == "4"
 
 
@@ -833,3 +916,50 @@ one v5_1; echo "one=$?"
     run = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=120)
     assert "one=0" in run.stdout, run.stdout + run.stderr
     assert (tmp_path / "v5_1" / "PARAMSTOP").exists(), run.stdout + run.stderr
+
+
+# ---- 2회차 검토 고침(1 · 2): 앞 단계는 매번 원자료에서, PARAMSTOP 판은 합격이 아니고 다시 돈다 ----
+def test_gates_are_judged_again_from_the_raw_data_not_from_a_stored_record(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"], gate_rc="v5_2=4", pre=GATES_PASSED)
+    assert ran == [] and rc == 5 and "v5_2" in gated, run.stdout + run.stderr
+    assert (tmp_path / "v5_2" / "gate.rc").read_text().strip() == "4"  # 기록은 새 판정으로
+
+
+def test_a_gate_run_stopped_by_paramstop_does_not_pass_a_later_call(tmp_path):
+    pre = dict(GATES_PASSED, v5_2="P0")  # 원자료 판정은 우연히 합격이어도
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"], pre=pre)
+    assert ran == [] and rc == 5 and "v5_2" in run.stdout, run.stdout + run.stderr
+
+
+def test_a_run_stopped_by_paramstop_is_rerun_and_counted_as_an_attempt(tmp_path):
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v5_1"], pre={"v5_1": "P"},
+                                          discards=["v5_1.discard_010101_1"])
+    assert ran == ["v5_1"] and rc == 0, run.stdout + run.stderr
+    assert len(list(tmp_path.glob("v5_1.discard_*"))) == 2  # 앞서 버린 판 + PARAMSTOP 판
+    run, rc, ran, gated, judged = _boards(_fresh(tmp_path, "y"), ["v5_1"],
+                                          pre={"v5_1": "P"},
+                                          discards=["v5_1.discard_010101_1", "v5_1.discard_010202_2"])
+    assert ran == [] and rc == 3 and "three discards" in run.stdout, run.stdout + run.stderr
+
+
+def _fresh(tmp_path, name):
+    d = tmp_path / name
+    d.mkdir()
+    return d
+
+
+def test_the_script_accepts_a_paramstop_folder_for_a_rerun(tmp_path):
+    # 따로 부르는 길: PARAMSTOP 판 폴더는 "이미 있음"으로 거절하지 않는다(다음 거절은 끼임 판정 파일 없음)
+    copy = tmp_path / "results" / "d" / "x" / "scripts"
+    shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    runs = tmp_path / "runs"
+    (runs / "v5_1").mkdir(parents=True)
+    (runs / "v5_1" / "PARAMSTOP").touch()
+    (runs / "v5_2").mkdir()
+    env_py = f'PY="{_posix(sys.executable)}" RUNS_DIR="{_posix(runs)}"'
+    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_1'],
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 2 and "no nav_overrides file" in run.stdout, run.stdout + run.stderr
+    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_2'],
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 2 and "run folder exists" in run.stdout, run.stdout + run.stderr

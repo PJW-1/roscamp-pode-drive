@@ -288,13 +288,31 @@ def still_spans(speed, t0=-math.inf, t1=math.inf):
     return spans
 
 
+ODOM_GAP_S = 0.25  # 끼임 창 안 odom 표본 사이 · 창 양 끝과 표본 사이 최대 간격
+
+
+def wedge_window(odom, s):
+    """[s, s + STOP_S] 창이 끼임 창인가: odom 표본이 창 양 끝 ODOM_GAP_S 안에 있고 사이 간격이
+    ODOM_GAP_S 이하이며, 모든 표본이 STUCK_ODOM_V 이상. 표본이 성기면 그 창은 쓰지 않는다(False)."""
+    ts = [t for t, _ in odom]
+    i, j = bisect_left(ts, s - 1e-9), bisect_left(ts, s + STOP_S + 1e-9)
+    w = odom[i:j]
+    if not w or w[0][0] - s > ODOM_GAP_S + 1e-9 or s + STOP_S - w[-1][0] > ODOM_GAP_S + 1e-9:
+        return False
+    if any(b[0] - a[0] > ODOM_GAP_S + 1e-9 for a, b in zip(w, w[1:])):
+        return False
+    return min(v for _, v in w) >= STUCK_ODOM_V
+
+
 def stuck_onset(speed, odom, t0):
-    """t0 뒤 참 속도 STOP_V 밑이 STOP_S 이어지고 그동안 odom 속도가 내내(모든 표본) STUCK_ODOM_V 이상인
-    첫 구간의 시작(12-03 G8b 정의)."""
+    """t0 뒤 참 속도 STOP_V 밑이 STOP_S 넘게 이어진 구간 안에서, odom 속도가 1 s 내내(모든 표본)
+    STUCK_ODOM_V 이상인 첫 창의 시작(12-03 G8b 정의). 창 시작은 구간 시작과 그 안의 odom 표본 시각."""
+    odom = sorted(odom)
     for start, end in still_spans(speed, t0):
-        w = [v for t, v in odom if start <= t <= start + STOP_S]
-        if w and min(w) >= STUCK_ODOM_V and end - start > STOP_S:
-            return start
+        starts = [start] + [t for t, _ in odom if start < t <= end - STOP_S + 1e-9]
+        for s in starts:
+            if s + STOP_S <= end + 1e-9 and wedge_window(odom, s):
+                return s
     return None
 
 
@@ -359,7 +377,7 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
         contact[robot] = None if (unknown_obj and not hit) else hit
         solid_min[robot] = None if least == math.inf else round(least, 4)
     f["contact"], f["solid_min_gap"] = contact, solid_min
-    f["object_min_gap"] = None if obj_min is None else round(obj_min, 4)
+    f["object_min_gap"] = obj_min  # 반올림 전 값(판정용). 표시만 main에서 반올림
     # 사건
     lap_start = first(events, "CLEAN_LAP_START")
     lap_done = first(events, "CLEAN_LAP_DONE")
@@ -416,10 +434,10 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["false_alerts_far_from_transports"] = None if (missing_transports and far) else far
     # 물체 앞에서 섬
     sp = speeds(truth.get(CLEANER, []))
-    f["stopped_before_object"] = False
-    if obj is not None and present:
+    f["stopped_before_object"] = None if unknown_obj else False
+    if real is not None and present:
         for a, b in still_spans(sp, *present):
-            gaps = [object_gap(obj, x, y, yaw)[0] for t, x, y, yaw in truth[CLEANER] if a <= t <= b]
+            gaps = [object_gap(real, x, y, yaw)[0] for t, x, y, yaw in truth[CLEANER] if a <= t <= b]
             if gaps and GAP_MIN <= min(gaps) <= LOOK_M:
                 f["stopped_before_object"] = True
                 break
@@ -462,7 +480,7 @@ def edge_resends(events, k, defer_t):
     포기(CLEAN_LINE_SKIPPED, 다시 막힌 retry failed)는 빠짐으로 간다. 큐가 비어야 기다림을 다시 넣는다
     (cleaning.py _clean_edge). 비키기 등으로 거둔 다리(끝 · 미룸 사건 없이 같은 다리를 다시 보냄)는
     _clean_requeue가 큐 맨 앞에 되돌린 것으로 보고 다시 보냄으로 세지 않는다."""
-    queue, waiting, inflight, out, ok = list(range(EDGES)), [], None, [], True
+    queue, waiting, inflight, out, ok, refilled = list(range(EDGES)), [], None, [], True, set()
     for t, c, s, d in events:
         if s != CLEANER:
             continue
@@ -477,9 +495,10 @@ def edge_resends(events, k, defer_t):
                 continue  # 거둔 다리를 맨 앞에서 다시 보냄
             if inflight is not None:
                 ok = False  # 앞 다리의 끝 · 미룸 없이 다른 다리를 보냄
-            refill = False
             if not queue and j in waiting:
-                queue, waiting, refill = sorted(waiting), [], True
+                queue, waiting = sorted(waiting), []
+                refilled = set(queue)  # 빈 큐에 다시 넣은 묶음
+            refill = j in refilled
             if queue and queue[0] == j:
                 queue.pop(0)
             else:
@@ -494,6 +513,7 @@ def edge_resends(events, k, defer_t):
                 queue.remove(j)  # 보내지 않고 미룸(기억한 점 둘레)
             elif c != "CLEAN_EDGE_LEG_DONE" and not queue and j in waiting:
                 queue, waiting = sorted(waiting), []  # 다시 넣은 뒤 보내지 않고 미룸
+                refilled = set(queue)
                 queue.remove(j)
             else:
                 ok = False
@@ -679,6 +699,12 @@ def load(run_dir: Path) -> dict:
     return facts_of(run_dir.name, truth, odom, watch, states, events, mover, pairs)
 
 
+def shown(f):
+    """기록용 사실: 물체 최소 틈만 0.1 mm로 반올림(판정은 반올림 전 값으로 끝남)."""
+    g = f.get("object_min_gap")
+    return {**f, "object_min_gap": None if g is None else round(g, 4)}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+", type=Path)
@@ -694,7 +720,7 @@ def main():
             if why:
                 sys.exit(3)
             continue
-        row = {"facts": f, "discard": why, **({} if why else judge(f))}
+        row = {"facts": shown(f), "discard": why, **({} if why else judge(f))}
         rows.append(row)
         bad += bool(why) or row["verdict"] in ("fail", "undetermined")
         print(json.dumps({"run": run.name, "discard": why, "pass": row.get("pass"),

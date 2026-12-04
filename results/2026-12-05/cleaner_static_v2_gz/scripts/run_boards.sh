@@ -147,17 +147,16 @@ analyze() { "$PY" "$HERE/analyze.py" "$@"; }
 
 is_gate() { case " $GATES " in *" $1 "*) return 0 ;; esac; return 1; }
 
-# 판 하나(V5 · V8b)의 판정 끝 코드. 판 폴더의 gate.rc를 읽고, 없으면 지금 판정해 남긴다.
-# 판 폴더가 없으면(아직 안 돌았거나 세 번 버림) none
+# 판 하나(V5 · V8b)의 판정 끝 코드. 부를 때마다 원자료에서 다시 판정한다(gate.rc · gate.txt는 기록일 뿐 읽지 않는다).
+# 판 폴더가 없으면(아직 안 돌았거나 세 번 버림) none, PARAMSTOP으로 멈춘 판이면 paramstop(판정 못 함)
 gate_rc_of() {
   local n=$1 rc
   [ -d "$R/$n" ] || { echo none; return; }
-  if [ ! -s "$R/$n/gate.rc" ]; then
-    analyze "$R/$n" > "$R/$n/gate.txt" 2> "$R/$n/gate.err"; rc=$?
-    echo "$rc" > "$R/$n/gate.rc"
-    echo "$n gate rc=$rc $(cat "$R/$n/gate.txt")" >> "$R/rtf_runs.txt"
-  fi
-  tr -d '\r\n ' < "$R/$n/gate.rc"
+  [ ! -e "$R/$n/PARAMSTOP" ] || { echo paramstop; return; }
+  analyze "$R/$n" > "$R/$n/gate.txt" 2> "$R/$n/gate.err"; rc=$?
+  echo "$rc" > "$R/$n/gate.rc"
+  echo "$n gate rc=$rc $(cat "$R/$n/gate.txt")" >> "$R/rtf_runs.txt"
+  echo "$rc"
 }
 
 # 묶음 $1의 판을 띄우기 전에, 순서(ORDER)에서 그 앞에 오는 앞 단계 묶음(V5 · V8b) 판이 판 폴더 전체에서
@@ -171,6 +170,7 @@ gates_ok() {
       case $rc in
         0) ;;
         none) echo "$n has no run"; return 1 ;;
+        paramstop) echo "$n stopped by PARAMSTOP (undetermined)"; return 1 ;;
         4) echo "$n did not pass"; return 1 ;;
         *) echo "$n analyze failed (rc=$rc), see $R/$n/gate.err"; return 2 ;;
       esac
@@ -183,7 +183,9 @@ gates_ok() {
 # 그 밖의 끝 코드(분석 오류)나 설정 오류면 그 자리에서 멈춘다(끝 코드 1).
 # 다시 돌기는 판 폴더에 남은 버린 판(<판>.discard_*)까지 합쳐 이름마다 두 번까지다(처음 + 두 번 = 세 번).
 # 묶음이 바뀔 때마다 gates_ok로 앞 단계를 판 폴더 전체에서 보고, 합격이 아니면 그 판을 띄우지 않는다(5).
-# V5 · V8b 판은 남기자마자 판정해 gate.rc를 남긴다. 그래서 같은 묶음의 남은 판은 돌고, 다음 묶음 앞에서 멈춘다
+# V5 · V8b 판은 남기자마자 판정해 본다(분석 오류면 멈춤). 같은 묶음의 남은 판은 돌고, 다음 묶음 앞에서 멈춘다.
+# PARAMSTOP으로 멈춘 판은 그 자리에서 멈추고(1) 폴더를 남긴다. 다음 호출이 그 폴더를
+# <판>.discard_<시각>_paramstop으로 옮겨 시도 하나로 세고 다시 돈다
 run_all() {
   local n g attempt used check rc why status=0 checked=""
   for n in "$@"; do
@@ -195,6 +197,10 @@ run_all() {
         1) echo "stage stop: $why; not starting $n" | tee -a "$R/rtf_runs.txt"; return 5 ;;
         *) echo "stage check failed: $why; stopping" | tee -a "$R/rtf_runs.txt"; return 1 ;;
       esac
+    fi
+    if [ -e "$R/$n/PARAMSTOP" ]; then
+      mv "$R/$n" "$R/$n.discard_$(date +%H%M%S)_paramstop"
+      echo "$n: earlier run stopped by PARAMSTOP, counted as an attempt" | tee -a "$R/rtf_runs.txt"
     fi
     used=$(ls -d "$R/$n".discard_* 2>/dev/null | wc -l)
     if [ "$used" -ge 3 ]; then
@@ -267,7 +273,7 @@ elif [ "$1" = spare ]; then
 fi
 for n in "$@"; do
   scenes_py "scenes.board_of('$n')" 2>/dev/null || { echo "bad run name: $n"; exit 2; }
-  [ ! -e "$R/$n" ] || { echo "run folder exists, not overwriting: $R/$n"; exit 2; }
+  [ ! -e "$R/$n" ] || [ -e "$R/$n/PARAMSTOP" ] || { echo "run folder exists, not overwriting: $R/$n"; exit 2; }
 done
 # 로봇 쪽 끼임 판정 파일(로봇 쪽 트랙이 만든다). 없으면 판을 시작하지 않는다
 [ -f "$MATCH" ] || { echo "no nav_overrides file $MATCH (merge the robot-side branch first)"; exit 2; }
