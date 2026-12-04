@@ -54,6 +54,12 @@ def generate_launch_description():
         DeclareLaunchArgument("follow_resend_max",
                               default_value=str(FsmParams().follow_resend_max),
                               description="한 목표에 다시 보내기 상한. 넘으면 실패로 끝냄"),
+        DeclareLaunchArgument("block_footprint", default_value="false",
+                              description="true면 follow_path 막힘 판정에 실제 발자국(치명 칸)을"
+                                          " 더한다(지금 판정 OR 발자국). 기본 끔"),
+        DeclareLaunchArgument("block_footprint_margin_m",
+                              default_value=str(FsmParams().block_footprint_margin_m),
+                              description="발자국 둘레 여유(m, 0 이상)"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -91,6 +97,10 @@ def generate_launch_description():
                     LaunchConfiguration("follow_watch_s"), value_type=float),
                 "follow_resend_max": ParameterValue(
                     LaunchConfiguration("follow_resend_max"), value_type=int),
+                "block_footprint": ParameterValue(
+                    LaunchConfiguration("block_footprint"), value_type=bool),
+                "block_footprint_margin_m": ParameterValue(
+                    LaunchConfiguration("block_footprint_margin_m"), value_type=float),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),

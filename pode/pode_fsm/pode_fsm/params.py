@@ -64,9 +64,16 @@ class FsmParams:
     follow_lost_detect_s: float = 1.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 H2 기록(0이면 감지 끔)
     follow_watch_s: float = 0.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 다시 보냄(0이면 끔)
     follow_resend_max: int = 2  # 한 목표에 다시 보내기 상한
+    # 켜면 follow_path 막힘 판정에 실제 발자국(치명 칸)을 더한다.
+    # 지금 판정 OR 발자국이라 막힘은 늘기만 한다
+    block_footprint: bool = False
+    block_footprint_margin_m: float = 0.0  # 발자국 둘레 여유(0 이상)
 
-    # ---- 통신 끊김 정책 값 검사 ----
+    # ---- 통신 끊김 정책, 발자국 여유 값 검사 ----
     def __post_init__(self):
         if self.comm_loss_policy not in COMM_LOSS_POLICIES:
             raise ValueError(f"comm_loss_policy must be one of {COMM_LOSS_POLICIES}, "
                              f"got {self.comm_loss_policy!r}")
+        if not self.block_footprint_margin_m >= 0.0:
+            raise ValueError(f"block_footprint_margin_m must be 0 or more, "
+                             f"got {self.block_footprint_margin_m!r}")

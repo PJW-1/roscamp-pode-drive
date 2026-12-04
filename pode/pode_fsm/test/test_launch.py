@@ -59,3 +59,14 @@ def test_the_follow_watch_args_default_to_the_fsm_params():
     assert float(d["follow_lost_detect_s"]) == p.follow_lost_detect_s == 1.0
     assert float(d["follow_watch_s"]) == p.follow_watch_s == 0.0
     assert int(d["follow_resend_max"]) == p.follow_resend_max == 2
+
+
+def test_the_footprint_block_check_is_off_by_default_and_reaches_the_node():
+    """설계 docs/design_obstacle_footprint_2026-12-04.md: 발자국 막힘 판정은 기본 끔."""
+    from pode_fsm.core import FsmParams
+    d, p = defaults(), FsmParams()
+    assert d["block_footprint"] == "false" and p.block_footprint is False
+    assert float(d["block_footprint_margin_m"]) == p.block_footprint_margin_m == 0.0
+    text = LAUNCH.read_text(encoding="utf-8")
+    assert '"block_footprint": ParameterValue(' in text
+    assert '"block_footprint_margin_m": ParameterValue(' in text

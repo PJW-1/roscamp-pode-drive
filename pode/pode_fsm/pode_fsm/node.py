@@ -32,7 +32,7 @@ from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
-from pode_fsm.costmap import Grid, obstacle_on, to_frame
+from pode_fsm.costmap import Grid, blocked_on, obstacle_on, to_frame, use_footprint
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -469,13 +469,24 @@ class PodeFsmNode(Node):
         costmap = self._costmap
         if self._nm is not None or costmap is None or not points:
             return False
-        grid, frame, _ = costmap
+        grid, frame, at = costmap
+        tf = (0.0, 0.0, 0.0)
         if frame and frame != self._map_frame:
             tf = self._costmap_tf(frame)
             if tf is None:
                 return False
             points = to_frame(points, tf)
-        return obstacle_on(grid, points)
+        p = self._fsm.p
+        # 끄거나 격자가 오래됐으면 지금 판정만. 켜면 지금 판정 OR 실제 발자국(설계 2026-12-04)
+        if not use_footprint(p.block_footprint, time.monotonic() - at):
+            return obstacle_on(grid, points)
+        pose, end_yaw = self._fsm.footprint_view()
+        if pose is not None:
+            [(px, py)] = to_frame([pose[:2]], tf)
+            pose = (px, py, pose[2] + tf[2])
+        if end_yaw is not None:
+            end_yaw += tf[2]
+        return blocked_on(grid, points, True, p.block_footprint_margin_m, pose, end_yaw)
 
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:

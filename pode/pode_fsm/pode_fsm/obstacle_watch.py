@@ -105,3 +105,13 @@ class ObstacleWatch:
         low = 0.0 if gone < 0.0 else at - self.p.track_back_m
         s, _ = line.project(pose[:2], s_min=low, s_max=at + self.p.track_back_m)
         return line.sample(s, s + self.p.block_lookahead_m, self.p.block_sample_m)
+
+    # ---- 발자국 판정(block_footprint)에 더할 지금 자세와 끝 방향 ----
+    def footprint_view(self) -> tuple[Sequence[float] | None, float | None]:
+        # 끝 방향은 앞 점이 경로 끝까지 닿고 끝에서 방향을 맞출 때만
+        # (제자리 회전 중 뒤 모서리를 본다)
+        g, pose = self._active, self._pose
+        if (isinstance(g, Move) and g.final_goal and not g.free_heading
+                and g.route.length - g.s <= self.p.block_lookahead_m):
+            return pose, float(g.target[2])
+        return pose, None
