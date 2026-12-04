@@ -75,9 +75,11 @@ watch_params() {  # watch_params CELL_DIR WAIT_PID CTLS...
     sleep 5
     local next=()
     for c in "${left[@]}"; do
+      kill -0 "$wpid" 2>/dev/null || { next+=("$c"); continue; }
       out=$(timeout 15 ros2 param get --no-daemon --spin-time 3 /pode1/controller_server "$c.regenerate_noises" 2>/dev/null)
       v=$(echo "$out" | grep -o 'Boolean value is: .*' | head -1)
-      if [ -n "$v" ]; then echo "$c $v" >> "$dir/params.txt"; else next+=("$c"); fi
+      # 읽는 동안 칸이 끝났으면 버린다(다음 실행의 controller_server 값일 수 있음)
+      if [ -n "$v" ] && kill -0 "$wpid" 2>/dev/null; then echo "$c $v" >> "$dir/params.txt"; else next+=("$c"); fi
     done
     left=("${next[@]}")
   done

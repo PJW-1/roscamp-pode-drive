@@ -207,3 +207,21 @@ def test_progress_fail_lines():
             "[controller_server-9] [WARN] [1796363578.0] [pode1.controller_server]: other\n"
             "[controller_server-9] [ERROR] [1796363588.145394547] [pode1.controller_server]: Failed to make progress\n")
     assert ra.progress_fails(text) == [1796363577.715489702, 1796363588.145394547]
+
+
+def test_out_band_with_incomplete_base_is_unknown():
+    st, sn, valid, info = base()
+    st["oe3"][ra.GR] = stat(out_band=1)
+    st["oe3"][ra.G] = stat(complete=False, legs=18, ok=18)
+    j = ra.judge_pair(ra.GR, ra.G, st, sn, valid, info)
+    assert j["items"]["2_out_band"] is None
+    assert j["verdict"] == "판정 못 함"
+
+
+def test_tables_with_empty_scene():
+    st, sn, valid, info = base()
+    res = {"verdict": [ra.judge_pair(x, y, st, sn, valid, info) for x, y in ra.PAIRS],
+           "stats": {"oe3": {}, "e3_box": {}}, "dir_times": {}, "cell_cpu": {}, "stalls": [], "a_repeats": [],
+           "info": {s: {g: {"dropped": [], "added": {}, "short": {}} for g in ra.GROUP} for s in ra.SCENES},
+           "valid": {}, "settle_lines": {}}
+    assert "판정" in ra.tables(res)

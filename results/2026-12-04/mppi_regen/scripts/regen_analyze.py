@@ -319,10 +319,11 @@ def judge_pair(x, y, st, seen, valid, info):
     # 1 띠 안 멈춤(본 구간 전체)
     c1 = sum(s["band"] for s in sx) == 0
     # 2 띠 밖 멈춤(쓴 구간, X ≤ Y)
-    have = all(x in st[s] and y in st[s] for s in SCENES)
+    # X · Y 쓴 구간이 두 장면 모두 다 찼을 때만 견준다(빠진 Y 구간에 멈춤이 있을 수 있음)
+    have = all(c in st[s] and st[s][c]["complete"] for s in SCENES for c in (x, y))
     ox = sum(st[s][x]["out_band"] for s in SCENES if x in st[s])
     oy = sum(st[s][y]["out_band"] for s in SCENES if y in st[s])
-    c2 = ox <= oy if have else (False if ox > oy else None)
+    c2 = ox <= oy if have else None
     out["out_band"] = [ox, oy]
     # 3 성공(쓴 구간 장면마다 20/20, 본 구간에 실패 없음)
     if any(s["fail"] for s in sx):
@@ -472,7 +473,7 @@ def tables(res):
     L += ["", "## 방향별 시간 차이 (X − Y, 판정 밖)", ""]
     for s in SCENES:
         for x, y in PAIRS:
-            for d, v in res["dir_times"][s].get(short(x), {}).items():
+            for d, v in res["dir_times"].get(s, {}).get(short(x), {}).items():
                 L.append(f"- {s} {short(x)} − {short(y)} {d}: {f(v[0], 2)} 대 {f(v[1], 2)} s, 차이 {f(v[2], 2)}, SE {f(v[3], 2)}")
     L += ["", "## 칸별 CPU % (쓴 구간 전체)", ""]
     for c, v in sorted(res["cell_cpu"].items()):
