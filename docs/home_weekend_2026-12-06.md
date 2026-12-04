@@ -10,27 +10,27 @@
 
 | 번호 | 일 | 브랜치 | 끝 커밋 | 판정 | 상태 |
 |---|---|---|---|---|---|
-| G0 | 동시 2개 시험 | `docs/home-weekend-2026-12-06` (`results/2026-12-05/gz_concurrency/`) | `6e59ae04` | **2개 불가**(compute p95 1.31 · 1.47배 > 1.10) | 끝(Codex 1차 반영, 재검토 중) |
-| G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6` = 12-03 `f24ce4bf` + main), 로봇 쪽 `…-progress-…`, 관제 쪽 `…-fleet-…` | | | 코드 작업 중(서브에이전트 둘) |
+| G0 | 동시 2개 시험 | `docs/home-weekend-2026-12-06` (`results/2026-12-05/gz_concurrency/`) | `0d1f5de2` | **2개 불가**(compute p95 1.31 · 1.47배 > 1.10) | 끝(Codex 지적 반영: 분석기 반올림 · NaN · 구간 이름 확인, 시험 5개) |
+| G1 | TT-75 청소 정적 장애물 | 바탕 `feat/cleaner-static-v2-2026-12-05`(`77f5ffc6` = 12-03 `f24ce4bf` + main), 로봇 쪽 `…-progress-…`, 관제 쪽 `…-fleet-…` | 관제 쪽 `c67a7bb1` | | 관제 쪽 끝(끔 80판 main과 같음, 켬 H2 덮은 비율 통로 0.867→0.940 · 넓은 곳 0.773→0.909). Codex 지적 7개 중 코드 4 · 문서 3 고치는 중. 로봇 쪽(멈춤 감지 재설계 · 점 신선도 결함 고침) 작업 중 |
 | G2 | TT-73 사람 앞 멈춤 | `feat/people-stop-2026-12-05` | | | 코드 · 기준 초안 작업 중 |
 | G3 | aisle_first 로봇 쪽 이식 | `feat/aisle-first-robot-2026-12-05` | | | 코드 · 기준 초안 작업 중 |
-| G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | 기준 `a27f9c4f`, 스크립트 `bf6d5337` | | **Gazebo 칸 도는 중**(03:2x 시작, 약 2.5~3시간 예상) |
+| G4 | regen 재비교 | `exp/mppi-regen2-2026-12-05` | 기준 `a27f9c4f`, 스크립트 `bf6d5337`, 분석 고침 `e1cdbe1f` | | **Gazebo 칸 도는 중**(스모크 뒤 본 칸 03:10 시작, 약 2.5~3시간 예상). 분석기 Codex 지적 4개는 판 결과를 보기 전에 고쳐 기준 10절에 덧붙임 |
 | G5 | 복구 동작 · 장애물 옆 멈칫 | | | | 여유 있으면 |
 
 ### Gazebo 없는 줄
 
 | 번호 | 일 | 브랜치 | 끝 커밋 | 판정 | 상태 |
 |---|---|---|---|---|---|
-| N1 | 월~목 실물 실행서 | `docs/real-week-runbook-2026-12-07` | | | 작업 중(N3 다음) |
+| N1 | 월~목 실물 실행서 | `docs/real-week-runbook-2026-12-07` | `a18f4de9` | | 초안 끝(397줄, CPU 줄이기 · 소스 확인 스크립트, 시험 13개). Codex 지적 10개(멈춤 명령 시간 제한, 실패 때 묶음 멈춤, 그만둘 때 내리기, jupyter 되돌리기 등) 고치는 중. TT-74 판 스크립트 자리표시는 묶음 트랙이 채움 |
 | N2 | 팀 PR #37을 #36 위로 | 팀 저장소 새 브랜치 `feat/sync-pode-drive-on-1.5-2026-12-05` | | | 작업 중 |
-| N3 | TT-74 실물 판정 기준 | `docs/tt74-real-criteria-2026-12-07` | | | 작업 중 |
+| N3 | TT-74 실물 판정 기준 | `docs/tt74-real-criteria-2026-12-07` | `7eda3b8c` | 판 전 기준 확정 | **끝**(Codex 지적 5개 반영, 문서라 재검토 없음). 판에 쓸 코드(MPPI 묶음 · regen 스위치 · 판 · 분석 스크립트, 기준 7절 P1~P5)는 `exp/mppi-tt74-real-bundle-2026-12-05`에서 작업 중 |
 | N4 | ETA 후보 3 | `feat/eta-plan-wait-2026-12-05` | | | 작업 중 |
 | N5 | ETA 6 준비 | `feat/eta-speed-model-2026-12-05` | | | 작업 중 |
-| N6 | [라] 정착 기록 첫 호출 분석 | `exp/settle-first-call-2026-12-05` | `a58335fb` | **시뮬로는 판단 못 함**(두 controller 모두 큰 값 0) | 끝(Codex 검토 중) |
+| N6 | [라] 정착 기록 첫 호출 분석 | `exp/settle-first-call-2026-12-05` | `6764e42e` | **시뮬로는 판단 못 함**(두 controller 모두 큰 값 0) | 끝(Codex 2회: 1차 분석 고침, 2차 README 주장 약화) |
 | N7 | on_move_plan 결함 | `fix/on-move-plan-stale-2026-12-05` | | | 작업 중 |
 | N8 | 개인 main에 팀 dev(+1.5) 병합 후보 | | | | 대기(N2 뒤) |
 | N9 | clean-wait 마무리 | `feat/clean-wait-first-order-2026-12-05` | | | 작업 중(N7 다음) |
-| N10 | robots.sh 겹침 결함 | `fix/robots-sh-overlap-2026-12-05` | | | 작업 중 |
+| N10 | robots.sh 겹침 결함 | `fix/robots-sh-overlap-2026-12-05` | `27c0dbe8` | | 고침 끝(시험 0 실패 3회). Codex 2차 지적(시각 · FIFO · 읽기 오류 처리, 시험 21이 경합을 못 보임, 계약 문장) 고치는 중 |
 
 ## 2. 결과 요약
 
@@ -67,16 +67,21 @@
 9. G4 판 수는 기준대로 칸마다 10판으로 둔다. 기준 문서 4.2절의 검출력 계산상 "효과 보이지 못함"이 나올 가능성이 크지만, 판 수를 늘리면 다른 Gazebo 일(TT-75 · TT-73 · aisle_first)의 시간이 모자란다.
 6. regen 재비교 칸 구성: 정착 v3 칸과 같은 controller 목록(RPP · G · G_settle_v3)과 칸 길이(10판), regen 한 줄만 다른 B 칸, 장면마다 ABBA. 효과 판정은 Fisher 정확 검정(한쪽, p < 0.05)으로 하고, 끈 쪽이 다시 멈추지 않으면 "효과 판정 못 함"으로 둔다.
 
+10. TT-74 기준에 판 전 Codex 검토를 반영했다: 이김에 "적어도 한 품질 지표는 RPP보다 엄밀히 좋음"(W6)을 더하고, R2 최소 판 수, D1(위치 추정 깨짐)에 bag 근거, G 실물 계획의 예측 계산 시간 상한(C2)을 넣었다. 모두 조이는 쪽이다. 12-02 실물 판정의 시간 조건(RPP + 1 s)은 계획 지시("시간은 기록만")대로 판정에서 뺐다(느슨해진 것, 기준 0절 14번).
+11. TT-75 Gazebo 기준에서 관제 쪽이 제안한 "점 없는 알림은 판정에서 뺌"을 받지 않는다. 12-03 기준(상자에서 0.10 m 안의 점이 아닌 알림은 헛 알림, 0개)을 그대로 쓴다.
+12. TT-75 다시 시도 줄이 동료 로봇 · 경로 불가로 미뤄지는 것은 기존 미룸 한도대로 둔다. "한 번"은 장애물로 다시 가는 횟수다.
+13. robots.sh의 계약 문장은 "정지가 로봇에 닿은 뒤에는 그보다 먼저 부른 시작이 출발하지 않는다"로 좁힌다. stop의 ssh가 늦게 닿는 경우는 물리적으로 막을 수 없어 운영 규칙(새 start는 stop이 돌아온 뒤)으로 적는다.
+
 ## 4. 사용자가 정할 것
 
 - (아직 없음. 일이 끝나는 대로 더한다.)
 
 ## 5. PC 상태 (갱신 시각 기준)
 
-- 서브에이전트 열하나가 뒤에서 일한다(G1 둘, G2, G3, G4, N1+N3, N2, N4, N5, N7+N9, N10).
+- 서브에이전트 열하나가 뒤에서 일한다(G1 로봇 쪽 · 관제 쪽 고침, G2, G3, N1 고침, N2, N4, N5, N7+N9, N10 고침, TT-74 묶음).
 - 무거운 실행 잠금(`/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`): G4 regen 재비교 칸이 칸마다 잡고 놓는다(도메인 81).
 - G4가 도는 동안 "조용히" 표시는 두지 않았다: 서브에이전트 빌드 · 시험(`nice -n 10`, `-j4`)이 같이 돌 수 있다. regen 기준은 실시간 비 0.9 미만 판을 버리고 compute는 숫자로만 적으므로, 모든 서브에이전트를 3시간 멈추는 것보다 낫다고 보았다(정한 것 8번).
 - "조용히" 표시 `.w5_quiet`: 지움.
-- worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall), 팀 저장소 `wt/w5-team37`.
+- worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 03:07)
+진행 중 (2026-12-05 03:20)
