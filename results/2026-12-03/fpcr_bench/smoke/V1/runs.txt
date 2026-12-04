@@ -1,0 +1,2 @@
+2026-12-03T17:11:24+09:00 V1 g0,g1,g5,g20,near,order,single N=20 domain 65 fsm_params=none
+2026-12-03T17:20:18+09:00 trial.py exit 0

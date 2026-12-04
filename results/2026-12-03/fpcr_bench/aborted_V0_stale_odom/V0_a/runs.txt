@@ -1,0 +1,2 @@
+2026-12-03T17:33:10+09:00 V0 g0 N=500 domain 64 fsm_params=none
+2026-12-03T17:47:22+09:00 trial.py exit 137

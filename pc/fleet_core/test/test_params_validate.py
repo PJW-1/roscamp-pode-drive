@@ -38,8 +38,20 @@ def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                                   "clean_wait_run_mode", "clean_static_obstacle",
-                                  "clean_obstacle_wait_s", "clean_obstacle_reach_m"})
+                                  "clean_obstacle_wait_s", "clean_obstacle_reach_m",
+                                  "skip_cancel_before_move"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
+
+
+# ---- skip_cancel_before_move: 이동 취소 빼기(명령 유실 H1 · H2)는 기본 끔 ----
+def test_the_shipped_file_keeps_the_cancel_before_a_move():
+    assert SHIPPED["skip_cancel_before_move"] is False
+    assert load_params().skip_cancel_before_move is False
+
+
+def test_an_old_file_without_skip_cancel_before_move_reads_as_off(tmp_path):
+    assert load_params(write(tmp_path, without("skip_cancel_before_move"))
+                       ).skip_cancel_before_move is False
 
 
 # ---- clean_edge_every: 가장자리 한 바퀴(FollowWall)는 기본 끔 ----

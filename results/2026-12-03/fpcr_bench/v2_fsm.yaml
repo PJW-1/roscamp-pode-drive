@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    follow_watch_s: 1.0
+    follow_resend_max: 2

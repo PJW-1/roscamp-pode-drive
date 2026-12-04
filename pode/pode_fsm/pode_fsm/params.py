@@ -68,6 +68,9 @@ class FsmParams:
     # 결과보다 늦게 닿은 의심 · 진행 없음도 본다. FollowWall 20 Hz 주기 6번, 발행 즉시성의 여유
     static_watch: bool = False
     success_hold_s: float = 0.3
+    follow_lost_detect_s: float = 1.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 H2 기록(0이면 감지 끔)
+    follow_watch_s: float = 0.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 다시 보냄(0이면 끔)
+    follow_resend_max: int = 2  # 한 목표에 다시 보내기 상한
 
     # ---- 통신 끊김 정책 값 검사 ----
     def __post_init__(self):

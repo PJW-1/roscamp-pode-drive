@@ -29,6 +29,7 @@ class Move:
     handover_since: float | None = None
     free_heading: bool = False
     succeeded_at: float | None = None  # static_watch: 미뤄 둔 FollowPath 성공을 받은 시각
+    resends: int = 0  # 피드백이 없어 다시 보낸 수
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----

@@ -14,7 +14,7 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_static_obstacle", "clean_obstacle_wait_s",
-                       "clean_obstacle_reach_m"})
+                       "clean_obstacle_reach_m", "skip_cancel_before_move"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -160,6 +160,8 @@ class FleetParams:
     bridge_retry_first_s: float = 1.0
     bridge_retry_max_s: float = 10.0
     bridge_max_in_flight: int = 4
+    # 켜면 같은 tick에 새 이동이 바로 이어질 때 그 앞 이동 취소를 보내지 않는다(명령 유실 H1 · H2)
+    skip_cancel_before_move: bool = False
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):

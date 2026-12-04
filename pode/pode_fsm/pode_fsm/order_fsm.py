@@ -171,6 +171,9 @@ class OrderFsm(PodeFsm):
     def nav_cancel_accepted(self, seq, now) -> list:
         return self._own(super().nav_cancel_accepted(seq, now), now, self._pose)
 
+    def follow_stale(self, seq, now, pose, obstacle) -> list:
+        return self._own(super().follow_stale(seq, now, pose, obstacle), now, pose)
+
     def backup_result(self, seq, outcome, now, pose, error_code=0) -> list:
         return self._own(super().backup_result(seq, outcome, now, pose, error_code), now, pose)
 

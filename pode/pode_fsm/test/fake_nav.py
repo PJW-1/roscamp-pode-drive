@@ -57,6 +57,8 @@ class FakeNav(Node):
         self._stopping = False
         self._blocked_since: float | None = None
         self._outcome: dict[int, str] = {}
+        self.hold_follow = 0  # 이만큼의 다음 FollowPath를 수락만 하고 실행하지 않는다(H2 흉내)
+        self._held = None
         self._tf = TransformBroadcaster(self)
         self.create_subscription(SpeedLimit, "speed_limit",
                                  lambda m: self.speed_limits.append(m.speed_limit), 10)
@@ -110,6 +112,18 @@ class FakeNav(Node):
 
     def _accepted(self, handle):
         with self.lock:
+            held, self._held = self._held, None
+            if held is not None:
+                self._outcome[id(held)] = "preempted"
+        if held is not None:
+            held.execute()
+        with self.lock:
+            if self.hold_follow > 0:
+                # 피드백도 결과도 없이 대기 칸에 남는다. 다음 goal이 오면 ABORTED로 끝낸다
+                self.hold_follow -= 1
+                self._held = handle
+                self.goals.append((time.monotonic(), 0))
+                return
             old = self.current
             if old is not None:
                 self._outcome[id(old)] = "preempted"
@@ -127,7 +141,11 @@ class FakeNav(Node):
         handle.execute()
 
     def _execute(self, handle):
-        return self._run_goal(handle, FollowPath.Result)
+        def feedback():
+            fb = FollowPath.Feedback()
+            fb.speed = float(self.v)
+            handle.publish_feedback(fb)
+        return self._run_goal(handle, FollowPath.Result, feedback)
 
     def _on_nav_goal_cancel(self, _handle):
         with self.lock:

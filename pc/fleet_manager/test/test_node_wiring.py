@@ -18,7 +18,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_core.common.commands import EventOut, ReportOrderCmd, RetreatCmd  # noqa: E402
+from fleet_core.common.commands import EventOut, MoveCmd, ReportOrderCmd, RetreatCmd  # noqa: E402
 from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket  # noqa: E402
@@ -481,6 +481,102 @@ def test_a_move_plan_with_a_core_that_has_no_handler_yet_is_dropped():
                            _reachable=lambda _r: True,
                            get_logger=lambda: SimpleNamespace(warning=lambda *a, **k: None))
     FleetManagerNode._on_move_plan(node, "pode1", MovePlan(order_id="O-7", seq_id=3))
+
+
+def test_a_command_loss_note_reaches_the_core_once_per_new_code():
+    """RobotState.detail의 NAV_CMD_LOST는 바뀔 때 한 번만 코어에 넘긴다(같은 사유가 3 s 실려 온다)."""
+    notes = []
+    core = SimpleNamespace(on_robot_state=lambda *a: None,
+                           on_robot_note=lambda robot, note: notes.append((robot, note)))
+    node = SimpleNamespace(core=core, silent=lambda: False, _reachable=lambda _r: True,
+                           _pode_states={}, _lost_notes={},
+                           _mode_sync=SimpleNamespace(on_state=lambda *a: None),
+                           _observe_lock=lambda *a: None)
+    for detail in ("", "NAV_CMD_LOST H2 seq=7", "NAV_CMD_LOST H2 seq=7", "",
+                   "NAV_CMD_LOST H1 seq=9", "LOW_BATTERY"):
+        FleetManagerNode._on_robot_state(node, "pode1", RobotState(robot_id="pode1",
+                                                                    detail=detail))
+    assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
+
+
+class _Tracker:
+    def __init__(self):
+        self.cancels, self.done = [], []
+
+    def cancel(self, key, now):
+        self.cancels.append(key)
+
+    def sent(self, key):
+        pass
+
+    def finished(self, key):
+        self.done.append(key)
+
+    def accepted(self, key, handle):
+        pass
+
+
+def _replacing_node():
+    tracker = _Tracker()
+    node = SimpleNamespace(_goals=tracker, _replaced={("pode1", 9): (7, 8)}, _now=lambda: 5.0,
+                           core=SimpleNamespace(on_goal_not_sent=lambda *a: None),
+                           _robot_rejected=lambda key: None, _post=lambda *a: None,
+                           _goal_result=lambda *a: None,
+                           get_logger=lambda: SimpleNamespace(error=lambda *a: None))
+    node._cancel_replaced = partial(FleetManagerNode._cancel_replaced, node)
+    return node, tracker
+
+
+def test_a_replacing_move_that_is_rejected_cancels_the_goals_it_replaced():
+    """취소를 뺀 새 이동이 거절되면 그 앞 이동 goal을 그때 취소한다(skip_cancel_before_move)."""
+    node, tracker = _replacing_node()
+    future = SimpleNamespace(result=lambda: SimpleNamespace(accepted=False))
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected, future)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)] and not node._replaced
+
+
+def test_a_replacing_move_that_fails_to_send_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+
+    def broken():
+        raise RuntimeError("gone")
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected,
+                                    SimpleNamespace(result=broken))
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_a_replacing_move_to_a_server_that_is_not_ready_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+    client = SimpleNamespace(server_is_ready=lambda: False)
+    FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_a_replacing_move_whose_send_raises_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+
+    def broken(goal, **kwargs):
+        raise RuntimeError("client gone")
+    client = SimpleNamespace(server_is_ready=lambda: True, send_goal_async=broken)
+    with pytest.raises(RuntimeError):
+        FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_the_replaced_ids_stay_out_of_the_command_repr():
+    """끄면 replaces가 비고, repr에도 나오지 않아 틱 순서 비교 기록(ZONE_TICK_TRACE)이 그대로다."""
+    plain = MoveCmd("pode1", 2, "N1", 1.0, 1.0, 0.0)
+    assert "replaces" not in repr(plain)
+    assert "replaces" not in repr(dataclasses.replace(plain, replaces=(1,)))
+
+
+def test_an_accepted_replacing_move_cancels_nothing():
+    node, tracker = _replacing_node()
+    handle = SimpleNamespace(accepted=True, get_result_async=lambda: SimpleNamespace(
+        add_done_callback=lambda cb: None))
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected,
+                                    SimpleNamespace(result=lambda: handle))
+    assert tracker.cancels == [] and not node._replaced
 
 
 def test_force_ship_refuses_an_order_it_does_not_know_with_the_reason(graph):

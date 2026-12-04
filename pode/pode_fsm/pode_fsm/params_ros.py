@@ -19,8 +19,9 @@ _FLOAT_PARAMS = (
     "blocked_after_s", "nav_progress_m", "nav_turn_progress_rad", "nav_turn_window_s",
     "nav_turn_one_way_step_rad",
     "local_wait_s", "local_backup_m", "local_peer_near_m", "peers_timeout_s",
-    "suspect_grace_s", "static_watch_timeout_s", "success_hold_s")
-_INT_PARAMS = ("recovery_attempts",)
+    "suspect_grace_s", "static_watch_timeout_s", "success_hold_s",
+    "follow_lost_detect_s", "follow_watch_s")
+_INT_PARAMS = ("recovery_attempts", "follow_resend_max")
 _ORDER_PARAMS = ("join_m", "pass_m")
 
 

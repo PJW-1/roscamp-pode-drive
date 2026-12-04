@@ -1,0 +1,11 @@
+ready 20:47:35 pose (0.34815758678998854, 0.2534412464593371, -0.014346016049681687)
+g0 10/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 92s
+g0 20/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 181s
+g0 30/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 270s
+g0 40/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 364s
+g0 50/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 453s
+g0 60/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 551s
+g0 70/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 647s
+g0 80/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 749s
+g0 90/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 839s
+g0 100/100 {'h1': 0, 'h2': 0, 'unaccepted': 0, 'unmeasured': 0, 'low_rtf': 0} 925s

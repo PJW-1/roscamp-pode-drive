@@ -125,3 +125,4 @@ clean_static_obstacle: false   # true면 줄·가장자리 다리에서 BLOCKED(
 clean_obstacle_wait_s: 10.0    # clean_static_obstacle: 장애물 앞에서 이만큼 기다린 뒤 미룬다(운반 로봇 blocked_mark_s와 같게)
 clean_obstacle_reach_m: 0.15   # clean_static_obstacle: 기억한 장애물 점에서 이 안을 지나는 줄은 보내지 않고, 다른 다리는 이 밖으로 둘러 간다
 clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
+skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔

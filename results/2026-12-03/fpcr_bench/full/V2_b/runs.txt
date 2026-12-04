@@ -1,0 +1,2 @@
+2026-12-03T20:33:33+09:00 V2 g1,g5 N=500 domain 65 fsm_params=results/2026-12-03/fpcr_bench/v2_fsm.yaml
+2026-12-03T21:31:27+09:00 trial.py exit 0
