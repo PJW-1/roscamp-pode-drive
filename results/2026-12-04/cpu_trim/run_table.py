@@ -33,6 +33,20 @@ def missed_times(lines):
     return [float(m.group(1)) for m in map(MISS_RE.search, lines) if m]
 
 
+def missed_all(lines):
+    return sum(1 for line in lines if "Control loop missed its desired rate" in line)
+
+
+def compute_row(vals):
+    """compute_ms 요약과 기준 판정(p95 25 ms 이하, 50 ms 초과 0). 판정은 반올림하지 않은 값으로 한다."""
+    import timing_report as tr
+    s = tr.summarize_samples("G", vals, 50.0)
+    if not s:
+        return {"n": 0}
+    return {"n": s.n, "p50": round(s.p50, 3), "p95": round(s.p95, 3), "max": round(s.max, 3),
+            "over50": s.over_slow, "p95_ok": s.p95 <= 25.0, "over_ok": s.over_slow == 0}
+
+
 def windows(stamps, gap=GAP_S, pad=PAD_S):
     out, start, last = [], None, None
     for t in sorted(stamps):
@@ -108,7 +122,7 @@ def main(argv=None):
     rl = run_log((a.dir / "runs" / f"run_{a.tag}.log").read_text(errors="replace").splitlines())
     lines = a.launch.read_text(errors="replace").splitlines()
     miss = missed_times(lines)
-    row = {"tag": a.tag, "ctl": a.ctl, "miss_all": len(miss)}
+    row = {"tag": a.tag, "ctl": a.ctl, "miss_all": missed_all(lines)}
     if a.bag:
         wins = windows(plan_stamps(a.bag, a.ns))
         row["miss_legs"] = count_in(miss, wins)
@@ -119,9 +133,7 @@ def main(argv=None):
         import timing_report as tr
         src = a.bag or a.pc_bag or (a.dir / "runs" / f"pcbag_{a.tag}")
         vals = tr.read_bag_samples(src).get(f"/{a.ns}/FollowPathMPPI_G/compute_ms", [])
-        s = tr.summarize_samples("G", vals, 50.0)
-        if s:
-            row.update(n=s.n, p50=round(s.p50, 2), p95=round(s.p95, 2), max=round(s.max, 2), over50=s.over_slow)
+        row.update(compute_row(vals))
         summ = [l for l in lines if "delay_comp FollowPathMPPI_G:" in l]
         row["pred"] = summ[-1].split("delay_comp FollowPathMPPI_G:")[1].strip() if summ else "요약 줄 없음"
     top = a.dir / "robot" / f"top_{a.tag}.txt"

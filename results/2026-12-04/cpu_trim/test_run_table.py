@@ -54,3 +54,19 @@ def test_run_log_times_and_throttle():
 
 def test_run_log_without_ctrl_c_has_no_window():
     assert rt.run_log(["20:14:12 == 관제 시작(작업공간 /x)"])["to"] is None
+
+
+def test_missed_all_counts_lines_without_a_stamp_too():
+    lines = LOG + ["Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9 Hz."]
+    assert rt.missed_all(lines) == 4 and len(rt.missed_times(lines)) == 3
+
+
+def test_compute_row_judges_on_unrounded_values():
+    vals = [10.0] * 94 + [25.004] * 6
+    row = rt.compute_row(vals)
+    assert row["n"] == 100 and row["p95"] == 25.004 and row["p95_ok"] is False and row["over50"] == 0 and row["over_ok"] is True
+    row = rt.compute_row([10.0] * 99 + [50.0])
+    assert row["p95_ok"] is True and row["over_ok"] is True
+    row = rt.compute_row([10.0] * 99 + [50.01])
+    assert row["over50"] == 1 and row["over_ok"] is False
+    assert rt.compute_row([]) == {"n": 0}
