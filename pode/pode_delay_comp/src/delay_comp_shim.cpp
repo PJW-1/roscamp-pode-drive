@@ -504,7 +504,8 @@ bool DelayCompShim::settleSweepFree(const State & s0, const Prediction & r, doub
     }
   }
   // 그 뒤 남은 회전: 예측 w와 이번 명령 w 각각으로 decel로 서기까지 + 응답 시정수만큼, 예측 위치에서.
-  // 명령은 예측보다 크거나 반대 방향일 수 있으므로(v3) 두 쪽을 모두 덮는 범위를 본다
+  // 명령은 예측보다 크거나 반대 방향일 수 있으므로(v3) 두 쪽을 모두 덮는다.
+  // 지금 yaw에서 음 · 양 방향으로 따로 돌려 보아 지금 yaw를 늘 검사한다
   const double tau = predictor_.params().tau_s;
   const auto reach = [&](double w) {
       return std::copysign(w * w / (2.0 * settle_.decel) + std::abs(w) * tau, w);
@@ -512,7 +513,8 @@ bool DelayCompShim::settleSweepFree(const State & s0, const Prediction & r, doub
   const double a = reach(r.state.w);
   const double b = reach(w_cmd);
   const double yaw = r.t1 > r.t0 ? r.state.yaw : s0.yaw;
-  return sweepFree(r.state.x, r.state.y, yaw + std::min({0.0, a, b}), yaw + std::max({0.0, a, b}));
+  return sweepFree(r.state.x, r.state.y, yaw, yaw + std::min({0.0, a, b})) &&
+         sweepFree(r.state.x, r.state.y, yaw, yaw + std::max({0.0, a, b}));
 }
 
 bool DelayCompShim::sweepFree(double x, double y, double yaw_from, double yaw_to)

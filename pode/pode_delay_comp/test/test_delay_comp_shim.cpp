@@ -813,6 +813,18 @@ TEST_F(SettleTest, CollisionCoversCommandDirection)
     std::string::npos) << shim_->settleLine();
 }
 
+// v3 재검토: 예측과 명령이 반대 방향이어도 지금 yaw를 정확히 검사한다(지연 구간 0이면 지연 궤적 검사가 없다)
+TEST_F(SettleTest, CollisionIncludesCurrentYawWhenDirectionsDiffer)
+{
+  makeSettleNoHorizon();
+  rotation(63.95, 0.8);
+  shim_->cost_fn = [](double, double, double yaw) {return std::abs(yaw - 0.3) < 1e-9 ? 254.0 : 0.0;};
+  EXPECT_TRUE(isInner(call(64.0, -0.5)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+}
+
 // v3 검토: 명령이 예측보다 크면(앞 명령 0.9, 예측 0.35 → 명령 0.8) 명령으로 서기까지 도는 각까지 검사한다
 TEST_F(SettleTest, CollisionCoversLargerCommand)
 {
