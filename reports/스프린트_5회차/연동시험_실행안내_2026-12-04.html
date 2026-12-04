@@ -149,6 +149,15 @@ git -C src/roscamp-repo-2 switch feat/sprint5-fill-placed-kinds</code></pre></di
 <!-- ================= 3 ================= -->
 <h2 id="s3">3. 켜기</h2>
 <p>순서와 명령은 지난 안내와 같습니다: 디스커버리 서버 → 로봇 → 관제(<a href="../../docs/관제_통합_시험_실행_안내.html#s3">관제 통합 시험 실행 안내 3 ~ 5절</a>), 팔 · central · 브리지는 서버가 켜진 뒤 아무 때나. 모든 터미널은 <code>iponic_real</code>(도메인 6, 서버)로 합니다.</p>
+<h3>디스커버리 서버 (맨 먼저)</h3>
+<p>fleet PC(<code>192.168.0.252</code>)에서 서버가 켜져 있는지 봅니다. 한 줄이 나오면 켜져 있어 평소대로 합니다.</p>
+<div class="cmd"><pre><code>ss -uln | grep ':11811'</code></pre></div>
+<p><strong>fleet PC 서버를 켤 수 없으면</strong> 브리지 PC에서 대신 띄웁니다(임시 대체). 브리지 · central 세션과 따로라 그 세션을 꺼도 서버는 계속 돕니다.</p>
+<div class="cmd"><pre><code>cd "$IPONIC_REPO" &amp;&amp; tmuxp load -d tools/run/tmuxp_ds.yaml
+tmux attach -t iponic-ds        # server 창: Server ID 0 · 11811, check 창: 다른 장치에 알려 줄 주소. 떼기 Ctrl+b d</code></pre></div>
+<div class="warn"><strong>대체 서버를 쓰면 모든 장치를 그 주소로 바꿉니다.</strong> 장치들은 <code>.252</code>만 알고 있어, 한 장치라도 <code>.252</code>에 남으면 서로 못 찾습니다. fleet · Phody · Phony PC는 노드를 띄우는 터미널마다 <code>FLEET_DS=&lt;브리지 PC 주소&gt;:11811 source "$IPONIC_REPO/tools/net/net_ds.sh"</code>, <code>net_ds.sh</code>를 쓰지 않는 장치(Pode 등)는 그 장치의 서버 설정을 같은 주소로 바꿉니다. 브리지 PC의 tmux는 아래 <code>tmuxp load</code> 앞에 <code>tmux set-environment -g FLEET_DS &lt;브리지 PC 주소&gt;:11811</code>을 한 번 합니다(시험 뒤 <code>tmux set-environment -gu FLEET_DS</code>).</div>
+<p>서버가 꺼진 채 띄운 노드는 서로 못 찾습니다(central이 "브리지를 찾는 중"에 머묾). 같은 서버를 켜면 다시 띄우지 않아도 찾지만, 서버 <strong>주소</strong>를 바꾼 장치는 노드를 다시 띄워야 합니다.</p>
+
 <h3>브리지 · central (브리지 PC, tmux)</h3>
 <div class="cmd"><pre><code>cd "$IPONIC_REPO" &amp;&amp; tmuxp load -d tools/run/tmuxp_1cha_real.yaml
 tmux attach -t iponic-real</code></pre></div>
@@ -158,19 +167,48 @@ tmux attach -t iponic-real</code></pre></div>
   <li><code>DB 서버에 붙지 못함</code>이면 DB 컨테이너가 떠 있는지 봅니다(<code>docker compose -f design/db/compose.yaml up -d</code>).</li>
 </ul>
 <p>tmux를 쓰지 않으면 <a href="../../docs/1차_연동_실행_안내.html#s5">1차 연동 실행 안내 5절</a>의 터미널 1 · 2를 <code>iponic_real</code>로 띄웁니다.</p>
-<h3>fleet (fleet PC)</h3>
-<p><a href="../../docs/관제_통합_시험_실행_안내.html#s5">관제 통합 시험 실행 안내 5절</a>의 명령 그대로입니다. 1.5로 빌드한 작업 공간의 <code>install/setup.bash</code>를 source했는지만 확인합니다.</p>
+<h3>fleet: 목업 로봇 연동과 실 로봇 연동 — 파라미터 주의</h3>
+<p>fleet은 같은 실행 파일(<code>pc.launch.py</code>)로 띄우지만, 목업(가짜) 로봇으로 할 때와 실 로봇으로 할 때 인자가 다릅니다. 두 구성의 인자를 섞으면 실행이 거부되거나, fleet이 로봇 일부를 맡지 않거나, 이름이 겹쳐 꼬입니다.</p>
+<div class="tbl"><table>
+<thead><tr><th>인자</th><th>목업 로봇 연동</th><th>실 로봇 연동 (Pode 두 대)</th><th>주의</th></tr></thead>
+<tbody>
+<tr><td><code>use_fake</code></td><td><code>true</code></td><td><code>true</code></td><td>실물에서도 <code>true</code>: PC 도킹 대역(<code>dock_wait_robots</code>)이 이 묶음에서 뜸</td></tr>
+<tr><td><code>fake_robots</code></td><td><code>pode1 pode2 pode3</code> (기본)</td><td><code>none</code></td><td>실물과 같은 이름을 가짜로 띄우면 같은 서버에서 겹침</td></tr>
+<tr><td><code>robots</code></td><td>기본(<code>pode1 pode2 pode3</code>) 그대로</td><td><code>"pode1 pode2"</code></td><td>fleet이 맡을 로봇. 목업에서 가짜 목록보다 적게 주면 남는 가짜 로봇은 떠 있어도 일을 받지 않음</td></tr>
+<tr><td><code>dock_wait_robots</code></td><td><strong>주지 않음</strong></td><td><code>"pode1 pode2"</code></td><td>실 로봇의 도킹을 PC가 대신 받는 설정(로봇은 <code>DOCK_STUB=1</code>). 가짜 로봇과 겹치면 실행이 거부됨: <code>dock_wait_robots refused: ['pode1', 'pode2'] are fake robots, which serve their own dock</code></td></tr>
+<tr><td><code>scenario</code></td><td><code>real_three_orders</code></td><td><code>real_two_orders</code></td><td>시나리오의 로봇 수가 가짜 로봇 수와 맞아야 함(<code>real_two_orders</code>는 pode1 · pode2뿐). 실물에서는 도킹 대기 시간만 쓰임</td></tr>
+<tr><td><code>fake_arms</code></td><td><code>arm_left arm_right arm_ship</code> (기본)</td><td><code>none</code></td><td>실물 팔이 있는 쪽은 빼고 적음(Phody만 실물이면 <code>arm_ship</code>). <code>arm_left</code> · <code>arm_right</code>는 함께 적음. 실물 팔과 같은 이름을 가짜로 띄우지 않음</td></tr>
+<tr><td><code>fake_central</code></td><td><code>false</code></td><td><code>false</code></td><td>진짜 central을 씀. <code>true</code>면 가짜 central이 시나리오 주문을 넣어 진짜 central과 겹침</td></tr>
+<tr><td><code>monitor</code> · <code>use_sim_clock</code></td><td><code>false</code> · <code>false</code></td><td><code>false</code> · <code>false</code></td><td>시뮬 감시 끔, 벽시계 사용</td></tr>
+<tr><td><code>map_file</code></td><td>(시나리오에서 v7)</td><td><code>v7</code></td><td></td></tr>
+</tbody></table></div>
+
+<p><strong>실 로봇 연동</strong>: fleet PC에서 <a href="../../docs/관제_통합_시험_실행_안내.html#s5">관제 통합 시험 실행 안내 5절</a>의 명령 그대로입니다. 1.5로 빌드한 작업 공간의 <code>install/setup.bash</code>를 source했는지 확인합니다.</p>
+<div class="cmd"><pre><code>source src/roscamp-repo-2/tools/net/net_ds.sh &amp;&amp; source install/setup.bash &amp;&amp; ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none fake_arms:=none fake_central:=false monitor:=false robots:="pode1 pode2" map_file:=v7 scenario:=real_two_orders dock_wait_robots:="pode1 pode2"</code></pre></div>
+
+<p><strong>목업 로봇 연동</strong> (실물을 붙이기 전, 브리지 PC에서): 가짜 Pode 세 대 · 가짜 팔 셋으로 fleet을 띄우고, 주문 · central은 진짜를 씁니다. <code>iponic-real</code>(브리지 · central)을 띄운 뒤에 따로 세션으로 띄웁니다.</p>
+<div class="cmd"><pre><code>cd "$IPONIC_REPO" &amp;&amp; tmuxp load -d tools/run/tmuxp_fleet_fake.yaml
+tmux attach -t iponic-fake          # fleet 창: fleet_manager · fake_pode ×3 · fake_workcell · fake_arm</code></pre></div>
+<div class="warn">
+<strong>목업과 실물을 한 서버에 섞지 않습니다.</strong>
+<ul>
+  <li>목업 세션은 실물 망(도메인 6)에 가짜 <code>fleet_manager</code> · <code>pode1</code>~<code>pode3</code> · 팔을 띄웁니다. 실물 fleet PC나 실 로봇 · 팔이 같은 디스커버리 서버에 붙어 있으면 이름이 겹쳐 서로 꼬입니다.</li>
+  <li>실물을 붙이기 전에 목업을 끕니다: <code>tools/run/stop_1cha.sh iponic-fake</code>(브리지 · central은 그대로).</li>
+  <li><strong>끈 뒤 남은 프로세스를 봅니다.</strong> launch가 도중에 실패하면(위 거부처럼) 먼저 뜬 <code>fleet_manager_node</code>가 부모 없이 남아 계속 돌 수 있습니다(2026-12-04 실제로 있었음). <code>pgrep -a -f 'fleet_manager_node|fake_pode_node|fake_workcell_node|fake_arm_node'</code>로 아무것도 안 나오는지 보고, 나오면 <code>kill -INT &lt;PID&gt;</code>로 끕니다.</li>
+  <li>iponic-real의 <code>check</code> 창에서 <code>ros2 daemon stop; ros2 daemon start; ros2 node list</code>로 <code>/fleet_manager</code>가 하나뿐인지 봅니다.</li>
+</ul>
+</div>
 
 <!-- ================= 4 ================= -->
 <h2 id="s4">4. 로그 기록 노드 (주문·운영 관제 담당 PC 전용)</h2>
 <p class="note">이 절과 6절의 기록 보기는 주문·운영 관제 담당이 자기 PC에서 합니다. <strong>다른 참가자는 할 일이 없습니다.</strong> 경로는 그 PC에만 있습니다.</p>
 <p>로그 DB는 이 PC의 <code>127.0.0.1:55433</code>에만 열려 있어 기록 노드도 이 PC에서 띄웁니다. 로그 DB 컨테이너와 계정은 준비되어 있습니다. 새 터미널(또는 tmux 창)에서, tmux 브리지 창과 같은 환경(ROS → <code>$IPONIC_WS</code> → 가상환경 → 실물 망)을 만듭니다:</p>
-<div class="cmd"><pre><code>cd "$IPONIC_REPO" &amp;&amp; source tools/run/pane_env.sh bridge real
-LR=.claude/worktrees/log-recorder-15d995/pc/log_recorder</code></pre></div>
+<div class="cmd"><pre><code>cd "$IPONIC_REPO" &amp;&amp; source tools/run/pane_env.sh bridge real</code></pre></div>
+<p>기록 노드는 PyPI 패키지가 아니라 저장소 소스(로그 기록 작업 폴더)에서 띄웁니다. <code>pip install</code>로 설치하지 않습니다(같은 이름의 다른 패키지가 깔릴 수 있음). <code>No module named 'log_recorder'</code>가 나오면 저장소 폴더(<code>$IPONIC_REPO</code>)에서 실행했는지 봅니다.</p>
 <p><strong>처음에는 <code>/rosout</code>을 뺀 설정으로</strong> 띄웁니다. 기록 노드가 <code>/rosout</code>을 구독하면 도메인 6의 모든 노드가 Wi-Fi로 <code>/rosout</code>을 보내기 시작하기 때문입니다(WARN 이상만 받도록 걸러 두었지만, 디스커버리 서버를 거칠 때 로봇 쪽에서 걸러지는지는 확인하지 못함).</p>
-<div class="cmd"><pre><code>PYTHONPATH=$LR:$PYTHONPATH IPONIC_LOGDB_DSN=service=ifp_log python -m log_recorder.main --config 참고사항/스프린트_5회차/logrec_topics_no_rosout.yaml</code></pre></div>
+<div class="cmd"><pre><code>PYTHONPATH=.claude/worktrees/log-recorder-15d995/pc/log_recorder:$PYTHONPATH IPONIC_LOGDB_DSN=service=ifp_log python -m log_recorder.main --config 참고사항/스프린트_5회차/logrec_topics_no_rosout.yaml</code></pre></div>
 <p>주행 · 담기가 한 바퀴 문제없이 돈 뒤, Ctrl+C로 끄고 기본 설정(<code>/rosout</code> 포함)으로 다시 띄웁니다.</p>
-<div class="cmd"><pre><code>PYTHONPATH=$LR:$PYTHONPATH IPONIC_LOGDB_DSN=service=ifp_log python -m log_recorder.main</code></pre></div>
+<div class="cmd"><pre><code>PYTHONPATH=.claude/worktrees/log-recorder-15d995/pc/log_recorder:$PYTHONPATH IPONIC_LOGDB_DSN=service=ifp_log python -m log_recorder.main</code></pre></div>
 <ul>
   <li>기본 설정으로 띄운 뒤 기록 노드 로그에 <strong>내용 거르기(<code>level &gt;= 30</code>)가 켜지지 않았다는 WARN</strong>이 있으면, 로봇 쪽에서 INFO가 걸러지지 않고 망을 탑니다. 바로 <code>/rosout</code>을 뺀 설정으로 되돌립니다. WARN이 없어도 로봇 응답이 늦어지거나 주행이 끊기면 되돌립니다.</li>
   <li><code>기록을 시작합니다: 토픽 14개</code>(<code>/rosout</code> 뺀 설정) 또는 <code>15개</code>가 나오고, <strong><code>로그 DB에 붙지 못했습니다</code> WARN이 없으면</strong> 됩니다. 시작 줄은 DB에 붙지 못해도 나옵니다.</li>
@@ -200,6 +238,7 @@ LR=.claude/worktrees/log-recorder-15d995/pc/log_recorder</code></pre></div>
 <h2 id="s6">6. 끄기 · 기록 보기</h2>
 <p>저장소 폴더에서:</p>
 <div class="cmd"><pre><code>tools/run/stop_1cha.sh iponic-real</code></pre></div>
+<p>대체 서버를 띄웠다면, 모든 장치를 끈 뒤 맨 마지막에 브리지 PC에서 <code>tools/run/stop_1cha.sh iponic-ds</code>와 <code>tmux set-environment -gu FLEET_DS</code>.</p>
 <p>로그 기록 노드는 그 터미널에서 Ctrl+C. 기록은 주문·운영 관제 담당 PC에서, 로그 기록 작업 폴더로 가서 봅니다(호스트에 <code>psql</code>이 없어 컨테이너 안에서 질의). 시각은 시험 시작보다 넉넉히 앞에서부터, 시간대를 붙여 적습니다(<code>from</code> · <code>to</code>를 빼면 최근 1시간만 봄):</p>
 <div class="cmd"><pre><code>cd "$IPONIC_REPO/.claude/worktrees/log-recorder-15d995"
 docker compose -f design/logdb/compose.yaml exec -T db psql -U log_reader -d ifp_log -v ON_ERROR_STOP=1 \
