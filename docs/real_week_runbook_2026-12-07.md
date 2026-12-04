@@ -291,7 +291,7 @@ for S in A1 B1 B2 A2; do
 done
 ```
 
-- 짝마다 스크립트가 운영자 메모를 묻는다(S2 접촉 · S4 개입 · D1 위치 깨짐 · D4 외부 원인). **외부 원인(사람 · 물체가 로봇 길에 들어옴, 같은 구역에서 다른 로봇이 움직임) 때문에 멈춘 것은 개입(S4)으로 적지 말고 D4로만 적는다.** 다만 후보가 닿을 듯해서 사람이 멈췄으면 D4가 아니라 S4이고 후보의 실패로 센다(기준 4.1절 S4 · 5절 "버리지 않는 것").
+- 짝마다 스크립트가 운영자 메모를 묻는다(S2 접촉 · S4 개입 · D1 위치 깨짐 · D4 외부 원인). **외부 원인(사람 · 물체가 로봇 길에 들어옴, 같은 구역에서 다른 로봇이 움직임) 때문에 멈춘 것은 개입(S4)으로 적지 말고 D4로 적는다.** 그 구간에 접촉이 있었으면 D4와 함께 S2도 적는다(D4로 버린 구간의 접촉도 안전 판정에 센다, 기준 5절). 다만 후보가 닿을 듯해서 사람이 멈췄으면 D4가 아니라 S4이고 후보의 실패로 센다(기준 4.1절 S4 · 5절 "버리지 않는 것").
 - 줄자 값(기준 5절 D2): 스크립트가 마지막 구간 뒤, 스택을 내리기 전에 O_OUT 십자 대비 로봇 중심 x y(cm)를 묻는다. 같은 순간의 `amcl_pose`와 견주기 위해서다. 스택이 내려간 뒤에는 묻지 않는다.
 - **판을 도중에 그만둘 때(접촉 · 멈춤 · Ctrl+C):** 반복을 끊고 바로 `pode2_down`(스택 · bag 내림, 1.1절)을 친다. 관제가 있으면 그 터미널에서 Ctrl+C. `내려감: launch · bag 없음`을 확인하기 전에는 로봇을 만지지 않고 다음 스택이나 배포로 가지 않는다. 스크립트가 실패로 끝났을 때도 위 반복이 `pode2_down`을 친다(이미 내려갔어도 해롭지 않다).
 - 스택 켜는 법(스크립트가 하는 일, 기준 2.2절): A = `MPPI_G=1 MPPI_G_SETTLE=1 MPPI_G_REGEN=0 ./start.sh pode2 0.12 0.10 1.5708`, B = 같고 `MPPI_G_REGEN=1`. bag = `BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start pode2 <TAG>`.
@@ -376,21 +376,21 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
-- 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `<MPPI_SHA>` 작업 폴더를 빌드한 것을 쓴다. central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
+- 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `<MPPI_SHA>` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
 - 명령(스택 넷, 스택마다 주문 4건 = controller마다 2건 ABBA, 기준 2.4절과 0절 15번 ①):
 
 ```bash
 cd $WT/rw-mppi
 for S in A1 B1 B2 A2; do
   read -p "스택 $S: 로봇 P-1, 주문판 빔, 배터리 50 % 이상을 본 뒤 Enter"
-  STACK=$S TAG=1209_r2_$S SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh || { echo "멈춤: 스택 $S. 관제를 Ctrl+C로 끄고 스택 · bag을 내린다"; pode2_down; break; }
+  STACK=$S TAG=1209_r2_$S WS=$HOME/gg_build/rw-mppi SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh || { echo "멈춤: 스택 $S. 관제를 Ctrl+C로 끄고 스택 · bag을 내린다"; pode2_down; break; }
 done
 ```
 
   - 부르는 꼴과 스크립트가 하는 일(다른 트랙과 정한 약속): `STACK=<A1|B1|B2|A2> TAG=... bash tt74_order.sh`. 스크립트는 그 스택에서 주문 4건을 기준 2.4절 순서대로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). 주문마다 스택을 새로 띄우고(`order_g.sh`), 로봇 쪽 주문 시간 제한 900 s(`ORDER_GUARD_S`)와 PC ping 감시(`LINK_WATCH=1`)를 켠다. 로봇이 P-1에 서면 운영자가 Ctrl+C로 그 주문을 끝내고, 스크립트가 묻는 결과(SHIPPED · P-1, 주문판 빔, 메모)에 답하면 다음 주문으로 간다. 스택 A는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=0`, B는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=1`을 스크립트가 넘긴다. 운영자는 이 값을 따로 주지 않는다. 위 반복이 스택마다 한 번씩 부른다.
   - `OVER_SLOW_STOP=1`은 50 ms 초과에 멈추는 기본값을 명시한 것이다(기준 0절 10번).
-  - **판을 도중에 그만둘 때:** 관제 Ctrl+C → `pode2_down` → `내려감` 확인 → 5.3절. 주문이 중간이면 central 주문판에 남은 주문이 없는지 본 뒤 다음 스택으로 간다.
-- 확인할 출력: 주문마다 SHIPPED와 P-1 도착, 후보 구간(E-1 → Q2, O_OUT → E-1)의 `compute_ms` 맞물림, 스택마다 요약 줄. 판정은 `bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_A1 1209_r2_B1 1209_r2_B2 1209_r2_A2`로 R1 · R2를 함께 낸다.
+  - **판을 도중에 그만둘 때:** `tt74_order.sh`는 Ctrl+C를 "이 주문 끝"으로만 받고 판 전체를 끝내지 않는다. 그래서 (1) Ctrl+C로 지금 주문을 끝낸다(`order_g.sh`가 PAUSE · 스택 내림 · 가져오기를 한다). (2) 스크립트가 묻는 결과 · 메모에 답한다(접촉이면 S2). (3) 다음 주문 앞의 "주문 N을 시작할까"에 **n**으로 답한다. 스크립트가 `멈춤:`을 찍고 끝나며, 위 반복도 `pode2_down`을 치고 남은 스택을 돌지 않는다. (4) `내려감`을 확인한 뒤 5.3절. central 주문판에 남은 주문이 있으면 "주문판이 비었나"에 n으로 답해도 멈춘다. 남은 주문은 다음에 `TAG=..._r`로 돈다.
+- 확인할 출력: 주문마다 SHIPPED와 P-1 도착, 후보 구간(E-1 → Q2, O_OUT → E-1)의 `compute_ms` 맞물림, 스택마다 요약 줄. 판정은 `bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_A1 1209_r2_B1 1209_r2_B2 1209_r2_A2`로 R1 · R2를 함께 낸다. **다시 돌거나 보충한 TAG(`_r`, `_r2` 붙음)는 빠짐없이 해당 `--r1` · `--r2` 뒤에 더한다**(예: R1 보충 `1208_r1_B1_r`, R2 남은 주문 `1209_r2_A2_r`). 빠뜨리면 그 구간이 판정에서 빠져 판 수가 모자란 "판정 못 함"이 나올 수 있다.
 - R1이 "판정 못 함"(구간 모자람)이었으면 같은 날 모자란 스택만 4절 명령으로 보충한다(TAG에 `_r`).
 - 되돌리기: 5.3절.
 
