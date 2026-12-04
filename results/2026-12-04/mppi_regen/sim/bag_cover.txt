@@ -1,0 +1,9 @@
+RG_e3box_A1 bag_end 378.972000000 last_leg_end 352.872 reindexed ok
+RG_e3box_A2 bag_end 392.392000000 last_leg_end 357.25600000000003 reindexed ok
+RG_e3box_B1 bag_end 358.020000000 last_leg_end 329.624 reindexed ok
+RG_e3box_B2 bag_end 373.104000000 last_leg_end 342.23600000000005 reindexed ok
+RG_oe3_A1 bag_end 345.892000000 last_leg_end 316.35200000000003 reindexed ok
+RG_oe3_A2 bag_end 351.288000000 last_leg_end 327.47200000000004 reindexed ok
+RG_oe3_B1 bag_end 334.764000000 last_leg_end 310.244 reindexed ok
+RG_oe3_B2 bag_end 347.472000000 last_leg_end 315.648 reindexed ok
+RG_smoke_B bag_end 72.756000000 last_leg_end 74.66000000000001 reindexed SHORT

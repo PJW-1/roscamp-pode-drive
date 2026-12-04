@@ -1,0 +1,3 @@
+MPPI 구간 160, 10 s 넘는 멈춤 1
+cell	controller	leg	repeat	goal_m	along_m	lat_m	goal_bearing_body	yaw_err	still_s	vx_mean	vx_abs	w_abs	vx_pos	vx_neg	tail3_vx_absmax	center_obst_m	center_obst	body_obst_m	body_obst	shelf5_center_m	shelf2_center_m	goal_center_obst_m	goal_body_obst_m	resume_after_s	status
+RG_e3box_A2	FollowPathMPPI_G_settle	to_e3	1	0.041	0.016	-0.038	1.738	-0.566	10.73	0.0041	0.0041	0.4865	20	0	0.0377	0.133	post_ne	0.062	post_ne	0.147	0.175	0.099	0.039	None	SUCCEEDED

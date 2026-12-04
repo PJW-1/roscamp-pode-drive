@@ -22,6 +22,17 @@ for d in "$RG_ROOT"/sim/RG_* "$RG_ROOT"/smoke/RG_*; do
   for f in cell.txt runs.txt params.txt valid_*.json; do [ -f "$d/$f" ] && cp "$d/$f" "$OUT/cells/$c/"; done
 done
 cp "$RG_ROOT"/rtf_*.txt "$RG_ROOT/commits.txt" "$OUT/" 2>/dev/null
+# 칸마다 bag 끝(sim 시각)이 마지막 구간 끝보다 뒤인지(기록기가 kill -9로 끝나 reindex한 칸도 구간 자료가 다 들어 있는지)
+: > "$OUT/bag_cover.txt"
+for d in "$RG_ROOT"/sim/RG_* "$RG_ROOT"/smoke/RG_*; do
+  [ -d "$d" ] || continue
+  scen=$(awk 'NR==1{for(i=1;i<=NF;i++) if($i=="scenario") print $(i+1)}' "$d/cell.txt")
+  end=$(ros2 bag info "$d/$scen/bag" 2>/dev/null | sed -n 's/^End:.*(\([0-9.]*\))$/\1/p')
+  last=$(python3 -c "import glob, json, sys; print(max(json.load(open(f))['t_end'] for f in glob.glob(sys.argv[1] + '/legs/*.json')))" "$d")
+  re=$([ -f "$d/bag_reindex.txt" ] && echo reindexed || echo closed)
+  ok=$(python3 -c "import sys; print('ok' if sys.argv[1] and float(sys.argv[1]) >= float(sys.argv[2]) else 'SHORT')" "${end:-}" "$last")
+  echo "$(basename "$d") bag_end ${end:-none} last_leg_end $last $re $ok" >> "$OUT/bag_cover.txt"
+done
 python3 -B "$HERE/regen_analyze.py" --root "$RG_ROOT/sim" --out "$OUT" > "$OUT/analyze.out" 2>&1
 echo "regen_analyze exit $?"
 cells=$(cd "$RG_ROOT/sim" && ls -d RG_* | tr '\n' ' ')

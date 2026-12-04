@@ -1,0 +1,99 @@
+{
+ "stall_windows": [
+  {
+   "cell": "RG_e3box_A2",
+   "controller": "G_settle_v3",
+   "repeat": 1,
+   "leg": "to_e3",
+   "goal_m": 0.041,
+   "how": "blocked",
+   "win": {
+    "window_s": [
+     9.18,
+     19.18
+    ],
+    "n": 201,
+    "kinds": {
+     "mppi": 20,
+     "rot": 164,
+     "settle": 17
+    },
+    "runs": [
+     [
+      "mppi",
+      4
+     ],
+     [
+      "rot",
+      31
+     ],
+     [
+      "settle",
+      8
+     ],
+     [
+      "mppi",
+      14
+     ],
+     [
+      "rot",
+      107
+     ],
+     [
+      "settle",
+      9
+     ],
+     [
+      "mppi",
+      2
+     ],
+     [
+      "rot",
+      26
+     ]
+    ],
+    "vx_absmax": 0.08,
+    "w_absmean": 0.47,
+    "goal_m_ends": [
+     0.082,
+     0.038
+    ],
+    "yaw_ends": [
+     -0.68,
+     -0.14
+    ],
+    "status": "SUCCEEDED"
+   }
+  }
+ ],
+ "pairs": [
+  {
+   "pair": "RG_oe3_A1-RG_oe3_A2",
+   "n": 20,
+   "mean_abs_dt": 0.798,
+   "shuffled": 1.101,
+   "p": 0.0445
+  },
+  {
+   "pair": "RG_oe3_B1-RG_oe3_B2",
+   "n": 20,
+   "mean_abs_dt": 1.065,
+   "shuffled": 1.397,
+   "p": 0.1015
+  },
+  {
+   "pair": "RG_e3box_A1-RG_e3box_A2",
+   "n": 20,
+   "mean_abs_dt": 1.872,
+   "shuffled": 1.864,
+   "p": 0.538
+  },
+  {
+   "pair": "RG_e3box_B1-RG_e3box_B2",
+   "n": 20,
+   "mean_abs_dt": 0.778,
+   "shuffled": 0.9,
+   "p": 0.25
+  }
+ ]
+}

@@ -1,0 +1,2 @@
+FollowPathMPPI_G_regen Boolean value is: True
+FollowPathMPPI_G_settle_regen Boolean value is: True
