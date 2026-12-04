@@ -1,0 +1,59 @@
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 20.0
+    costmap_update_timeout: 1.0
+    planner_plugins:
+    - GridBased
+    GridBased:
+      plugin: nav2_smac_planner::SmacPlannerLattice
+      allow_unknown: true
+      tolerance: 0.05
+      max_planning_time: 0.5
+      max_iterations: 1000000
+      max_on_approach_iterations: 1000
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 0.5
+      analytic_expansion_max_cost: 200.0
+      analytic_expansion_max_cost_override: false
+      reverse_penalty: 2.0
+      change_penalty: 0.05
+      non_straight_penalty: 1.05
+      cost_penalty: 2.0
+      rotation_penalty: 0.5
+      retrospective_penalty: 0.015
+      allow_reverse_expansion: false
+      lookup_table_size: 2.5
+      cache_obstacle_heuristic: false
+      smooth_path: false
+      debug_visualizations: false
+      lattice_filepath: /home/pjw/gg_build/n5_smac/install/pode_nav_config/share/pode_nav_config/params/smac_lattice/diff_2p5cm_r0p15.json
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency: 1.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_footprint
+      footprint: '[[0.040, 0.021], [0.036, 0.031], [0.029, 0.056], [-0.029, 0.056],
+        [-0.049, 0.049], [-0.071, 0.042], [-0.076, 0.037], [-0.076, -0.037], [-0.071,
+        -0.042], [-0.049, -0.049], [-0.029, -0.056], [0.029, -0.056], [0.036, -0.031],
+        [0.040, -0.021]]'
+      footprint_padding: 0.0
+      resolution: 0.025
+      track_unknown_space: true
+      plugins:
+      - static_layer
+      - inflation_layer
+      static_layer:
+        plugin: nav2_costmap_2d::StaticLayer
+        map_subscribe_transient_local: true
+        map_topic: /map
+      inflation_layer:
+        plugin: nav2_costmap_2d::InflationLayer
+        cost_scaling_factor: 15.0
+        inflation_radius: 0.15
+      always_send_full_costmap: true
+map_server:
+  ros__parameters:
+    topic_name: map
+    frame_id: map

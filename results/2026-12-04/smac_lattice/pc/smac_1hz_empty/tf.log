@@ -1,0 +1,5 @@
+[INFO] [1796353918.343959064] [static_transform_publisher_BG2AUo6W7nlvDfck]: Spinning until stopped - publishing transform
+translation: ('0.000000', '0.000000', '0.000000')
+rotation: ('0.000000', '0.000000', '0.000000', '1.000000')
+from 'map' to 'base_footprint'
+[INFO] [1796353979.005137543] [rclcpp]: signal_handler(SIGINT/SIGTERM)

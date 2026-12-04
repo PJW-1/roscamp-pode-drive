@@ -1,0 +1,15 @@
+# Smac Lattice Pi 4 측정(docs/smac_pi4_measure_2026-12-04.md)에서 compute_bench가 재는 경우 둘.
+# pode/pode_compute_bench/config/cases.yaml의 rpp · mppi_l1과 같은 값이다(시험 tools/test/test_plan_bench.py가 본다).
+compute_bench:
+  ros__parameters:
+    cases: ["rpp", "mppi_l1"]
+    rpp:
+      bench_source: "FollowPath"
+      bench_rate_hz: 20.0
+    mppi_l1:
+      bench_source: "FollowPathMPPI"
+      bench_rate_hz: 20.0
+      plugin: "nav2_mppi_controller::MPPIController"
+      batch_size: 500
+      time_steps: 56
+      model_dt: 0.05

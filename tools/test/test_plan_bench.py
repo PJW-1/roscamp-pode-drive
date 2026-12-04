@@ -123,3 +123,25 @@ def test_sets_override_only_the_planner_block():
     assert SMAC["planner_server"]["ros__parameters"]["GridBased"]["rotation_penalty"] == 0.5
     with pytest.raises(ValueError, match="KEY=VALUE"):
         bench.parse_sets(["rotation_penalty"])
+
+
+# ---- Pi 4 계획 중 controller 계산 시간(compute_bench 경우 파일, p95 판정) ----
+def test_the_pi4_cases_are_the_compute_bench_rpp_and_l1_blocks():
+    mine = yaml.safe_load((ROOT / "tools" / "real_pode" / "smac_pi4_cases.yaml").read_text(
+        encoding="utf-8"))["compute_bench"]["ros__parameters"]
+    full = yaml.safe_load((ROOT / "pode" / "pode_compute_bench" / "config" / "cases.yaml")
+                          .read_text(encoding="utf-8"))["compute_bench"]["ros__parameters"]
+    assert mine["cases"] == ["rpp", "mppi_l1"]
+    for case in mine["cases"]:
+        assert mine[case] == full[case]
+
+
+def test_samples_p95_checks_each_case_against_the_caps():
+    p95 = _module("samples_p95", ROOT / "tools" / "real_pode" / "samples_p95.py")
+    rows = [{"case": "rpp", "ms": str(v)} for v in [1.0] * 19 + [30.0]]
+    rows += [{"case": "mppi_l1", "ms": str(v)} for v in [20.0] * 19 + [51.0]]
+    out, ok = p95.check(rows, 25.0, 50.0)
+    assert dict((c, (n, p, over)) for c, n, p, over in out) == {
+        "rpp": (20, 1.0, 0), "mppi_l1": (20, 20.0, 1)}
+    assert ok is False
+    assert p95.check(rows[:20], 25.0, 50.0)[1] is True

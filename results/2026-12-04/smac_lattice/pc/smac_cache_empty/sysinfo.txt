@@ -1,0 +1,3 @@
+host DESKTOP-6OULORO x86_64 date 2026-12-04 12:11:53
+planner smac_lattice lattice (yaml) set {'cache_obstacle_heuristic': True} scene empty n 20 warmup 2 rate 0.0 duration 0.0
+map /mnt/c/Users/pjw/ros2camp/wt/n5-smac/tools/real_pode/maps/arena_v7_a.yaml domain 79 nproc 16 loadavg (1.4443359375, 1.33349609375, 0.93505859375)
