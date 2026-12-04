@@ -41,7 +41,7 @@ Codex 설계 검토 지적 6건을 반영한 이 판으로 구현한다(바꾼 �
 ### 0.4 결론과 제안(제안만, 이 트랙에서 코드는 하지 않음)
 
 - 12-03의 멈칫 · 후진은 Nav2 쪽이다: NavFn 경로가 물체에 붙고(0.3), 정체 대기 앞에는 MPPI가 불리지 않은 제자리 회전([추측 강함] RotationShim)이나
-  MPPI의 거의 멈춤이 있었고, 후진은 MPPI 쪽 명령이다 [추측: `vx_min`].
+  MPPI의 거의 멈춤이 있었고, 둘째 정체 동안의 후진 7개는 MPPI 쪽 명령으로 보인다 [추측: `vx_min`]. E-1 도착 직전 후진 4개는 출처를 모른다.
   **pode_fsm 발자국 판정으로는 nav_goal 구간이 바뀌지 않는다.** MPPI CostCritic은 이미 다각형 발자국으로 충돌을 본다
   (`nav2_params.yaml:262-270` `consider_footprint: true`). 그래서 bag의 제자리 회전 · 거의 멈춤 현상도 이 변경으로 줄지 않는다.
 - 근본 방향 제안: (a) 전역 경로를 발자국으로 계획 — Smac Lattice 트랙(`feat/obstacle-footprint-smac-2026-12-04`), 또는 6절 물러남의 패딩,
