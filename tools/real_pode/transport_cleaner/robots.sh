@@ -8,6 +8,7 @@
 # 한 대라도 실패하면(ssh 포함) 0이 아닌 값으로 끝난다. 시험: test_robots.sh
 set -uo pipefail
 T0=$(date +%s%N)   # 부른 때(PC 시계, ns). start · stop의 순서는 이것으로 정한다
+[[ $T0 =~ ^[0-9]{18,19}$ ]] || { echo "date가 숫자(ns)를 내지 않음: '$T0'"; exit 2; }
 source "$(dirname "$(readlink -f "$0")")/conf.sh" || exit 2
 declare -A HOST POSE SEEN
 NAMES=()
@@ -52,13 +53,15 @@ each() {
 start_one() {
   local ns=$1
   "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
-    stopped() { local s; [ -e logs/estop.log ] || return 1; [ -r logs/estop.log ] || return 0
-      while read -r s; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && return 0; done 2> /dev/null < logs/estop.log; return 1; }
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
+      while read -r s <&7; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { r=0; break; }; done; exec 7<&-; return \$r; }
     exec 8> logs/start.gate && flock 8 || exit 1
     if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi
     ./bag_record.sh start $ns $TAG 8>&- || exit 1
     if stopped; then echo '정지 기록이 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
-    DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- || exit 1
+    DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
+      || { ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 1; }
     if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
     nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
       > logs/cpu_$TAG.log 2>&1 < /dev/null 8>&- &
@@ -72,7 +75,9 @@ stop_one() {
   "${SSH[@]}" "${HOST[$1]}" "t=$T0;"'cd ~/nav2fleet_real || exit 1
     bad=0
     # 부른 때를 덧붙인다(O_APPEND 한 줄이라 다른 정지 · 시작과 엇갈려도 사라지지 않는다)
-    { mkdir -p logs && echo "$t" >> logs/estop.log; } || { echo "정지 기록을 못 남김"; bad=1; }
+    # 경로가 있는데 보통 파일이 아니면(FIFO면 열기에서 막힌다) 덧붙이지 않고 바로 내린다
+    { mkdir -p logs && { { [ ! -e logs/estop.log ] && [ ! -L logs/estop.log ]; } || [ -f logs/estop.log ]; } \
+      && echo "$t" >> logs/estop.log; } || { echo "정지 기록을 못 남김"; bad=1; }
     # 먼저 바로 내린다(시작이 잠금을 쥐고 오래 걸려도 정지가 늦지 않게)
     ./stop.sh || echo "첫 내리기 실패(잠금 뒤에 다시 내린다)"
     # 도는 시작이 있으면 끝나기를 기다린다(시작은 기록을 보고 스스로 그만둔다). 못 잡아도 내리기는 한다

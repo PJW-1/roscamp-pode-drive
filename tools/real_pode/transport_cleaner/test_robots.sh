@@ -205,24 +205,71 @@ run start t20b > /dev/null 2>&1; rc=$?
 check "정지 뒤에 부른 시작은 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
-# 21. 결함 2: 시작이 정지 표시를 옮겨 둔 사이에 다른 정지가 오고, 시작이 옛 표시를 되돌려 놓아도 그 정지는 사라지지 않는다
-#     (정지 표시를 mv로 옮겨 되돌리는 판에서 재현: 되돌리기를 1.5 s 늦추는 mv를 끼운다)
-cat > "$root/bin/mv" <<'EOF'
+# 가짜 flock · date: FAKE_FLOCK_SYNC가 있으면 시작의 잠금 기다리기("flock 8")만 시험이 풀어 줄 때까지 붙잡는다(정지의 "flock -w"는 그대로).
+# FAKE_DATE_BAD가 있으면 date가 숫자가 아닌 것을 낸다
+cat > "$root/bin/flock" <<'EOF'
 #!/usr/bin/env bash
-case "${@: -1}" in logs/estop.flag) case "$1" in logs/start_req.*.flag) sleep "${FAKE_RESTORE_DELAY:-0}" ;; esac ;; esac
-exec /bin/mv "$@"
+if [ -n "${FAKE_FLOCK_SYNC:-}" ] && [ "$1" = 8 ]; then
+  touch logs/flock_waiting; for _ in $(seq 400); do [ -e logs/flock_go ] && break; sleep 0.05; done
+fi
+exec /usr/bin/flock "$@"
 EOF
-chmod +x "$root/bin/mv"
+cat > "$root/bin/date" <<'EOF'
+#!/usr/bin/env bash
+[ -n "${FAKE_DATE_BAD:-}" ] && { echo oops; exit 0; }
+exec /bin/date "$@"
+EOF
+chmod +x "$root/bin/flock" "$root/bin/date"
+all_have() { local h; for h in "${H[@]}"; do [ -e "$root/$h/nav2fleet_real/logs/$1" ] || return 1; done; }
+wait_all() { local i; for i in $(seq 100); do all_have "$1" && return 0; sleep 0.1; done; return 1; }
+trun() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" timeout "$1" bash "$target" "${@:2}"; }
+logs_of() { local h; for h in "${H[@]}"; do echo "$root/$h/nav2fleet_real/logs"; done; }
+
+# 21. start가 잠금을 기다리는 동안 stop이 기록을 남기고 끝나면, 그 start는 기록을 보고 출발하지 않는다
+#     (가짜 flock이 start를 잠금 앞에서 붙잡고, 시험이 "붙잡힘"을 확인한 뒤에만 stop을 부르고 start를 푼다. sleep에 기대지 않음)
 setup
-T0=$(date +%s.%N); fl=$(python3 -c "print($T0 + 0.6)")
-for h in "${H[@]}"; do touch -d "@$fl" "$root/$h/nav2fleet_real/logs/estop.flag"; done
-export FAKE_RESTORE_DELAY=1.5
-run start t21a > /dev/null 2>&1 & s1=$!
-sleep 0.9; run start t21c > "$root/out21" 2>&1 & s3=$!
-sleep 0.2; st=$(date +%s.%N); run stop > /dev/null 2>&1; src=$?
-wait $s1; wait $s3; unset FAKE_RESTORE_DELAY; l=$(late "$st")
-check "되돌려진 옛 표시 뒤에도 그 사이의 정지 뒤에는 출발 안 함(정지 뒤 출발 $l대, stop rc $src)" \
-  "$([ "$l" = 0 ] && [ $src = 0 ] && none_started && echo 0 || echo 1)"
+export FAKE_FLOCK_SYNC=1
+run start t21 > "$root/out21" 2>&1 & s=$!
+wait_all flock_waiting; w=$?
+run stop > /dev/null 2>&1; src=$?
+recs=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
+for h in "${H[@]}"; do touch "$root/$h/nav2fleet_real/logs/flock_go"; done
+wait $s; rc=$?; unset FAKE_FLOCK_SYNC
+n=$(cat "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l)
+check "잠금 대기 중 stop이 기록을 남기면 start가 출발 안 함(붙잡힘 $w, 기록 $recs줄, stop rc $src, start rc $rc, start.sh $n번)" \
+  "$([ $w = 0 ] && [ "$recs" = 3 ] && [ $src = 0 ] && [ $rc != 0 ] && [ "$n" = 0 ] && none_started \
+     && [ "$(grep -c '이 시작보다 새 정지 기록' "$root/out21")" = 3 ] && echo 0 || echo 1)"
+
+# 22. date가 숫자를 못 내면 start · stop 모두 로봇에 닿지 않고 2로 끝난다
+setup
+FAKE_DATE_BAD=1 run start t22 > "$root/out" 2>&1; rc=$?
+check "date 실패에 start가 2로 끝난다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+FAKE_DATE_BAD=1 run stop > "$root/out" 2>&1; rc=$?
+check "date 실패에 stop이 2로 끝난다(rc $rc, stop.sh $(called)대)" "$([ $rc = 2 ] && [ "$(called)" = 0 ] && echo 0 || echo 1)"
+
+# 23. 정지 기록 경로가 보통 파일이 아니거나(디렉터리 · FIFO) 열리지 않으면 정지가 있는 것으로 보고 출발하지 않는다(막히지도 않는다)
+for kind in dir fifo noperm; do
+  [ $kind = noperm ] && [ "$(id -u)" = 0 ] && continue
+  setup
+  for d in $(logs_of); do
+    case $kind in dir) mkdir "$d/estop.log" ;; fifo) mkfifo "$d/estop.log" ;; noperm) : > "$d/estop.log"; chmod 000 "$d/estop.log" ;; esac
+  done
+  trun 15 start t23 > "$root/out" 2>&1; rc=$?
+  check "정지 기록이 $kind면 출발하지 않는다(rc $rc, 124면 막힘)" "$([ $rc != 0 ] && [ $rc != 124 ] && none_started && echo 0 || echo 1)"
+done
+
+# 24. 정지 기록 경로가 읽는 쪽 없는 FIFO여도 stop은 막히지 않고 바로 stop.sh에 닿는다(기록은 못 남기므로 실패로 알린다)
+setup
+for d in $(logs_of); do mkfifo "$d/estop.log"; done
+trun 8 stop > "$root/out" 2>&1; rc=$?
+check "FIFO 정지 기록에도 stop이 제때 끝나고 세 대에 stop.sh가 닿는다(rc $rc, 124면 막힘, stop.sh $(called)대)" \
+  "$([ $rc = 1 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+
+# 25. start.sh가 실패하면 올라온 것을 내리고(stop.sh) 실패로 끝난다
+setup; touch "$k2/fail_start"
+run start t25 > "$root/out" 2>&1; rc=$?
+check "start.sh 실패 뒤 그 로봇을 내린다(rc $rc)" "$([ $rc != 0 ] && [ -e "$k2/logs/stop_called" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh
