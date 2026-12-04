@@ -20,7 +20,7 @@
 | `FollowPathGoal` | RPP | 같은 칸에서 다시 돈다 |
 
 - 설정 파일은 `sim/fleet_gz_sim/nav_overrides/mppi_settle.yaml`이다. `tools/nav_bench/mppi_tune.py`가 `G G_settle`로 만든다. 기존 `mppi_0b6.yaml`은 바꾸지 않는다.
-- `G_settle`은 `G`에 `delay_comp_settle_enabled: true`만 더한 것이다. 정착 값은 설계 6절 기본값(문턱 0.3 rad/s, 최대 0.4 s, 감속 3.2 rad/s², 빈틈 0.125 s)을 쓴다. `G`와 다른 키가 그것 하나뿐인 것을 `tools/test/test_mppi_tune.py`로 확인한다.
+- `G_settle`은 `G`에 `delay_comp_settle_enabled: true`만 더한 것이다. 정착 값은 설계 6절 기본값(문턱 0.3 rad/s, 최대 0.4 s, 감속 2.0 rad/s², 빈틈 0.075 s)을 쓴다. `G`와 다른 키가 그것 하나뿐인 것을 `tools/test/test_mppi_tune.py`로 확인한다.
 - **G · RPP를 다시 도는 까닭(주 세션 결정):** 사용자 조건은 "밤 noshim 칸과 한 글자도 다르지 않으면 재사용"이다. 이 칸의 덮어쓰기 파일(`mppi_settle.yaml`)은 controller 목록과 블록이 밤 칸(`mppi_noshim.yaml`)과 다르고, 빌드도 이 브랜치의 새 DelayCompShim이다. 그래서 조건을 채우지 못한다. `G` · RPP를 `G_settle`과 같은 칸에서 번갈아 돌고, 판정은 칸 안에서만 한다.
 
 ## 3. 지표 정의 (돌리기 전 고정)
@@ -88,4 +88,4 @@
 
 ## 8. 덧붙임 (돌리는 도중에 실행 방법이 바뀌면 여기에 적는다)
 
-- (없음)
+- **12-04, 칸을 돌리기 전 · 결과 없음.** Codex 설계 검토 반영(설계 11절)으로 정착 기본값이 감속 3.2 → 2.0 rad/s², 빈틈 0.125 → 0.075 s로 바뀌어 2절의 값을 고쳤다. 판정 · 지표 · 칸은 그대로다. 정착 요약 줄에 `blocked`(충돌 검사로 못 하거나 끝난 수)가 더해졌고, 숫자로만 적는다.
