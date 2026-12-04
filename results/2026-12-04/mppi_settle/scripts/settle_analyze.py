@@ -241,7 +241,7 @@ def judge(oe3, box, valid):
         if not b["complete"]:
             c4 = None if c4 is not False else c4
     else:
-        out["why"].append("oe3 칸에 G 없음")
+        out["why"].append("oe3 칸에 G 또는 G_settle 없음")
     for name, st in cells:
         for c in (GS, G):
             if st is not None and c in st:
