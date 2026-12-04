@@ -387,15 +387,21 @@ void DelayCompShim::settleBegin(double now, double w_pred)
   Cmd last;
   bool have;
   double hold;
+  std::size_t count;
   {
     std::lock_guard<std::mutex> lock(hist_mutex_);
     have = predictor_.last(last);
     hold = predictor_.params().cmd_hold_s;
+    count = cmd_count_;
   }
-  // 기록의 마지막이 이 shim이 직전에 돌려준 명령이면 그 사이 다른 명령이 없었다(주기 지연 · 놓침).
+  // 직전 출력 뒤 받은 명령이 없거나(자기 출력이 아직 닿지 않음), 하나뿐이고 자기 출력과 같으면
+  // 그 사이 다른 명령이 없었다(주기 지연 · 놓침). controller_server는 한 주기에 명령 하나를 낸다.
   // 넘김이 아니고, 하던 정착은 처음 시작 시각 그대로 잇는다
-  if (have && have_out_ && last.v == out_v_ && last.w == out_w_) {
-    return;
+  if (have_out_) {
+    const std::size_t n = count - out_count_;
+    if (n == 0 || (n == 1 && have && last.v == out_v_ && last.w == out_w_)) {
+      return;
+    }
   }
   // 빈틈 사이 다른 명령(RotationShim 재개입 등)이 나갔다: 앞 정착은 끝내고 새로 본다
   if (settling_) {
@@ -434,7 +440,9 @@ bool DelayCompShim::settleStep(
     } else {
       // 감속 한계는 예측한 실제 회전 속도 기준: |w_pred|에서 decel · dt만큼 줄인다(실제 감속 = decel).
       // 앞 명령에서는 한 주기에 그보다 많이 줄 수 있다(명령 불연속). 예측 부호가 앞 명령과 다르면 바로 0
-      const double w_cmd = (settle_w_prev_ > 0.0) != (wp > 0.0) ? 0.0 :
+      // 부호는 sign(0) = 0으로 본다: 앞 명령이 0이면 어느 방향이든 0(한 번 0을 낸 뒤 다시 키우지 않는다)
+      const auto sgn = [](double x) {return (x > 0.0) - (x < 0.0);};
+      const double w_cmd = sgn(settle_w_prev_) != sgn(wp) ? 0.0 :
         std::copysign(std::max(0.0, std::abs(wp) - settle_.decel * settle_.dt), wp);
       {
         std::lock_guard<std::mutex> lock(stats_mutex_);
@@ -450,6 +458,10 @@ bool DelayCompShim::settleStep(
     }
   }
   have_out_ = true;
+  {
+    std::lock_guard<std::mutex> lock(hist_mutex_);
+    out_count_ = cmd_count_;
+  }
   out_v_ = out.twist.linear.x;
   out_w_ = out.twist.angular.z;
   return settling_;
@@ -537,6 +549,7 @@ void DelayCompShim::onCmd(double v, double w)
   std::lock_guard<std::mutex> lock(hist_mutex_);
   predictor_.add(now, v, w);
   predictor_.prune(now);
+  ++cmd_count_;
 }
 
 void DelayCompShim::logSummary(const std::string & line)

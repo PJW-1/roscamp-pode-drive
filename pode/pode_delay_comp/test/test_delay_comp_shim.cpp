@@ -507,10 +507,10 @@ bool isInner(const geometry_msgs::msg::TwistStamped & c)
 }
 
 // 정착 명령: 예측한 실제 회전 속도에서 감속 한 걸음(실제 감속 = decel).
-// 예측 부호가 앞 명령과 다르면(로봇이 이미 반대로 돈다) 바로 0
+// 예측 부호가 앞 명령과 다르면(로봇이 이미 반대로 돈다) 바로 0. sign(0) = 0이라 앞 명령이 0이면 0
 double settleCmd(double w_prev, double w_pred)
 {
-  if ((w_prev > 0) != (w_pred > 0)) {
+  if ((w_prev > 0) - (w_prev < 0) != (w_pred > 0) - (w_pred < 0)) {
     return 0.0;
   }
   return std::copysign(std::max(0.0, std::abs(w_pred) - kDecelStep), w_pred);
@@ -706,6 +706,54 @@ TEST_F(SettleTest, OwnPureSpinThenMissedCycleIsNotHandoff)
   EXPECT_EQ(c.twist.angular.z, 0.5);
   shim_->deactivate();
   EXPECT_NE(shim_->settleLine().find("handoffs=0 settles=0 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 재검토 1: 앞 정착 명령이 0이면 예측이 어느 방향이든 0을 낸다(sign(0) = 0, 한 번 0을 낸 뒤 다시 키우지 않는다)
+TEST_F(SettleTest, ZeroCommandStaysZero)
+{
+  for (const double w : {-0.5, 0.5}) {
+    makeSettleNoHorizon();
+    rotation(63.95, 0.8);
+    auto c = call(64.0, -0.5);  // 예측 부호가 앞 명령(0.8)과 다르다: 0
+    ASSERT_FALSE(isInner(c));
+    ASSERT_EQ(c.twist.angular.z, 0.0);
+    shim_->inject(64.001, 0.0, 0.0);
+    c = call(64.0625, w);
+    ASSERT_FALSE(isInner(c)) << w;
+    EXPECT_EQ(c.twist.angular.z, 0.0) << w;
+  }
+}
+
+// 재검토 2: RotationShim이 이 shim의 직전 출력과 똑같은 값을 내고 넘겨도 넘김이다(값이 아니라 받은 명령 수로 가른다)
+TEST_F(SettleTest, RotationShimSameValueAsOwnIsHandoff)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  auto c = call(64.0, 0.8);
+  ASSERT_FALSE(isInner(c));
+  const double own = c.twist.angular.z;
+  shim_->inject(64.001, 0.0, own);  // 자기 출력
+  shim_->inject(64.05, 0.0, own);  // RotationShim이 같은 값으로 두 주기
+  shim_->inject(64.10, 0.0, own);
+  c = call(64.125, 0.8);  // 빈틈 0.125 s
+  ASSERT_FALSE(isInner(c));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=2 settles=2 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 재검토 2: 자기 출력이 아직 구독 콜백에 닿지 않았고 그 사이 받은 명령도 없으면 넘김이 아니다
+TEST_F(SettleTest, OwnOutputNotYetReceivedIsNotHandoff)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  auto c = call(64.0, 0.8);
+  ASSERT_FALSE(isInner(c));
+  c = call(64.09375, 0.8);  // 빈틈, 기록의 마지막은 아직 RotationShim의 0.8
+  ASSERT_FALSE(isInner(c));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 "), std::string::npos)
     << shim_->settleLine();
 }
 

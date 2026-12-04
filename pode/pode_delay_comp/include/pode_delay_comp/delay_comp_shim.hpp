@@ -81,6 +81,7 @@ protected:
   // 명령 기록(구독 콜백과 계산 스레드가 달라 잠근다)
   std::mutex hist_mutex_;
   DelayPredictor predictor_;
+  std::size_t cmd_count_{0};  // 받은 명령 수(정착이 자기 출력 뒤 다른 명령이 끼었는지 본다)
 
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr twist_sub_;
   rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr stamped_sub_;
@@ -118,10 +119,12 @@ protected:
   bool settle_first_{false};  // 넘김으로 본 뒤 아직 정착 명령을 내지 않았다
   double settle_start_{0.0};
   double settle_w_prev_{0.0};
-  // 이 shim이 직전에 돌려준 명령(정착을 켰을 때만 남긴다). 기록의 마지막이 이것이면 넘김이 아니다
+  // 이 shim이 직전에 돌려준 명령과 그때까지 받은 명령 수(정착을 켰을 때만 남긴다).
+  // 그 뒤 받은 명령이 없거나, 하나뿐이고 그것이 자기 출력과 같으면 넘김이 아니다
   bool have_out_{false};
   double out_v_{0.0};
   double out_w_{0.0};
+  std::size_t out_count_{0};
   std::size_t handoffs_{0};
   std::size_t settles_{0};
   std::size_t timeouts_{0};
