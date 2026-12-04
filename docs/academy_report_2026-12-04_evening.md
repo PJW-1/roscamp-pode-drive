@@ -4,7 +4,7 @@
 - 쓰는 세션: `ros2camp-f8`(FollowWall 세션, 계획 세션의 글을 받은 세션). 일이 하나 끝날 때마다 이 파일을 고쳐 push한다.
 - 사용자는 18:35쯤 학원을 떠났고 오늘 밤에는 답하지 않는다. 계획 세션이 GitHub에서 본다.
 - 표시: [확정] = 이 세션이 git · 파일 · 프로세스로 직접 확인. [전달] = 다른 세션이 알려 준 값으로, 이 세션은 확인하지 않았다. [추측] = 확인하지 못한 판단.
-- **상태: 진행 중 (마지막 갱신 2026-12-04 18:55)**
+- **상태: 진행 중 (마지막 갱신 2026-12-04 18:57)**
 
 ## 1. 일 → 맡은 세션 → 브랜치 → 끝 커밋 → 판정
 
@@ -100,6 +100,11 @@
   - [전달, 53이 소스로 확인] `noise_generator.cpp`의 `generateNoisedControls`는 `xt::random::randn`의 기본 엔진(시드 지정 없는 static `mt19937`)을 쓴다. `controller_server.cpp:794-797`은 작업이 끝날 때마다 모든 controller를 reset하고, regen controller는 reset 때와 자기 주기마다 잡음 스레드에서 같은 엔진을 쓴다.
   - [전달] 그래서 53은 regen 있는 controller와 없는 controller를 한 controller_server에 같이 올리지 않는다. A 칸(`G` · `G_settle_v3`)과 B 칸(`G_regen` · `G_settle_v3_regen`)으로 나누고, 장면마다 A1 → B1 → B2 → A2(각 5판, ABBA)로 돈다. 방향마다 10판, controller 넷, regen 한 줄만 다르다는 계획 조건은 그대로다.
   - 계획 문구("controller 넷 ... ABBA")와 다른 점은 "한 칸에 넷을 번갈아"가 아니라 "칸 단위 ABBA"라는 것이다. 판 전에 기준 문서에 적고 돈다 [전달].
+- **잡음 결정성에 대한 f7의 소스 확인(f7 → f8 → 53, 18:57 전달).**
+  - [전달, f7 확정] `regenerate_noises: false`여도 잡음은 goal이 끝날 때마다(성공 · 실패 · 취소) reset으로 새로 뽑는다(`controller_server.cpp:779-799` → 모든 controller reset, `optimizer.cpp:138-160`, `noise_generator.cpp:76-95`). 엔진은 시드 없는 static `mt19937`(`xrandom.hpp:252-256`)이고 `nav2_mppi_controller` 안에 `xt::random::seed` 호출은 없다. reset은 RotationShim → TimingShim → DelayCompShim을 거쳐 안쪽 MPPI까지 간다.
+  - [전달, f7 추측] k번째 goal의 잡음은 "그 프로세스에서 그 앞에 goal이 몇 번 끝났나"로 정해진다. 앞선 progress 실패 · 재시도가 있으면 뒤 판의 잡음이 밀린다. 정착 v3 `ST_oe3`는 `G_settle` to_oout 2번 판에서 progress 실패가 두 번 나 뒤 판이 밀렸고 `G` 5번은 서지 않았다.
+  - f8이 53에 전한 것: 기준은 그대로 두고, 결과를 쓸 때 멈춘 판 앞의 실패 수("Failed to make progress" 줄, 구간 순서)를 함께 적으라는 f7의 제안.
+- [전달, f7] 3번 (a) 요지(자세한 것은 3번 보고에): 정착 v3 `ST_oe3` to_oout 2번 판의 22 s 멈춤은 첫 progress 실패로 MPPI가 reset되고 국소 costmap이 지워진 뒤에도 10 s 더 이어졌다. 그 사이 정착은 없었다. 두 번째 실패 뒤 전역 costmap을 지우고 새 경로를 받자 바로 달렸다.
 - [전달, 53] controller_server CPU: bench가 구간마다 controller_server 프로세스의 CPU 초(`/proc/<pid>/stat`)와 벽시계 시간을 남긴다. 시뮬 `nav2.launch.py`는 `use_composition` 기본값이 false라 controller_server가 따로 떠 있다. 재는 것은 컨테이너 전체가 아니라 controller_server 프로세스(local costmap 포함)다.
 - [전달, 53] 2번 작업 폴더 `/home/ane/ros2camp/wt/regen-1204`, 빌드 `~/gg_build/regen-1204/install`.
 - **pode2 bag 복사(4번의 예외 한 번)는 끝났다.** [전달, `ros2camp-90`] 사용자가 직접 지시해 통합 시험 뒤 ssh 접속 하나로 조회 · rsync · sha256sum만 했고, 접속을 닫은 뒤 pode2에 다시 접속하지 않는다. 사용자에게 "로봇 꺼도 됨"을 보고했다. 경로는 `exp/cpu-trim-2026-12-04` README 7.1절에 적었다(끝 `0747a19c`).
@@ -115,4 +120,4 @@
 
 - 끝날 때 채운다.
 
-진행 중 (2026-12-04 18:55)
+진행 중 (2026-12-04 18:57)
