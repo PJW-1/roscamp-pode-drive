@@ -28,6 +28,8 @@ SLOW_START_S = 2.0  # 출발 지연이 이보다 길면 느린 출발
 AFTER_S = 0.5       # 넘김 뒤 이 시간 안을 "넘김 직후"로 본다
 BEHIND_ARC_M = 0.15  # 경로 앞쪽 이 길이 안의 점을 본다
 BEHIND_M = 0.025     # 그 점이 로봇 진행 방향으로 이만큼 넘게 뒤에 있으면 "뒤에서 시작하는 경로"(격자 0.025 m 하나)
+MAP_FRAC = 0.10     # 벽시계 → sim 변환 오차: 구간 시작부터 지난 시간의 이 비율(구간 안 실시간 비가 평균 ±10 % 안이라고 봄)
+MAP_MIN_S = 0.10    # 오차 창의 최소 반폭(s)
 MISSED = re.compile(r"\[WARN\] \[(\d+\.\d+)\] \[pode1\.controller_server\]: Control loop missed.*"
                     r"Current loop rate is ([\d.]+) Hz")
 ABORT = re.compile(r"\[ERROR\] \[(\d+\.\d+)\] \[pode1\.controller_server\]: Failed to make progress")
@@ -68,6 +70,19 @@ def cmds(leg):
     cmd = [c for c in leg.get("cmd", []) if t0 <= c[0] <= t1]
     ct = sorted(c[0] for c in leg.get("compute", []) if c[1] == leg["controller"] and t0 <= c[0] <= t1)
     return cmd, (stm.settle_labels(cmd, ct) if cmd and ct else ["?"] * len(cmd))
+
+
+def phase_at(cmd, labels, ts, t_rel):
+    """놓친 주기의 단계: 경고 시각(sim으로 옮긴 값) 직전 마지막 명령(그 주기가 낸 명령)의 갈래.
+    변환 오차 창 [ts − e, ts + e](e = max(MAP_MIN_S, MAP_FRAC · t_rel)) 안 명령의 갈래가 모두 같을 때만 robust."""
+    if not cmd:
+        return "?", False
+    times = [c[0] for c in cmd]
+    k = max(bisect.bisect_right(times, ts) - 1, 0)
+    e = max(MAP_MIN_S, MAP_FRAC * t_rel)
+    a, b = bisect.bisect_left(times, ts - e), bisect.bisect_right(times, ts + e)
+    win = set(labels[a:b]) | {labels[k]}
+    return labels[k], len(win) == 1
 
 
 def handoffs(cmd, labels):
@@ -229,21 +244,21 @@ def part_b(root: Path):
             ts = wall_to_sim(leg, tw)
             cmd, labels = cmds(leg)
             ho = handoffs(cmd, labels) if leg["controller"] in MPPI else []
-            k = bisect.bisect_left([c[0] for c in cmd], ts)
-            k = min(max(k, 0), len(cmd) - 1)
-            lab = labels[k] if cmd else "?"
+            lab, robust = phase_at(cmd, labels, ts, ts - leg["t_start"])
             prev_h = [cmd[i][0] for i, _, _ in ho if cmd[i][0] <= ts]
             comp = [c[2] for c in leg.get("compute", []) if c[1] == leg["controller"] and abs(c[0] - ts) <= 0.15]
             cyc = 1000 / rate
             rows.append({
                 "cell": cell, "ctl": SHORT.get(leg["controller"], leg["controller"]), "leg": leg["leg"],
                 "repeat": leg["repeat"], "t_rel_sim": round(ts - leg["t_start"], 2), "cyc_sim_ms": round(cyc, 1),
-                "label": lab, "since_handoff_s": round(ts - prev_h[-1], 2) if prev_h else None,
+                "label": lab, "label_robust": robust,
+                "first_handoff_s": round(cmd[ho[0][0]][0] - leg["t_start"], 2) if ho else None, "since_handoff_s": round(ts - prev_h[-1], 2) if prev_h else None,
                 "compute_max_ms": round(max(comp), 2) if comp else None,
-                "outside_min_ms": round(cyc - max(comp), 1) if comp else None})
+                # sim 주기 − 벽시계 compute: 그 주기의 실시간 비가 1 이하일 때만 TimingShim 바깥 시간의 하한
+                "cyc_minus_compute_ms": round(cyc - max(comp), 1) if comp else None})
         # 바탕: MPPI 구간 시간 가운데 넘김 직후 · 구간 첫 1 s · 회전 중 비율
         for ctl in MPPI:
-            tot = after = first = rot = 0.0
+            tot = after = first = rot = settle = 0.0
             for leg in (x for x in legs if x["controller"] == ctl):
                 cmd, labels = cmds(leg)
                 dur = leg["t_end"] - leg["t_start"]
@@ -251,26 +266,34 @@ def part_b(root: Path):
                 first += min(1.0, dur)
                 hs = [cmd[i][0] for i, _, _ in handoffs(cmd, labels)]
                 after += sum(min(AFTER_S, leg["t_end"] - h) for h in hs)
-                rot += sum(0.05 for x in labels if x in ("rot", "settle"))
+                rot += sum(0.05 for x in labels if x == "rot")
+                settle += sum(0.05 for x in labels if x == "settle")
             base[f"{cell}/{SHORT[ctl]}"] = {"leg_s": round(tot, 1), "after_handoff_frac": round(after / tot, 3),
                                             "first_1s_frac": round(first / tot, 3),
-                                            "rot_or_settle_frac": round(rot / tot, 3)}
+                                            "rot_frac": round(rot / tot, 3), "settle_frac": round(settle / tot, 3)}
     # 회전 구간 놓침: 회전 노출 시간이 같다면 G_settle_v3 쪽이 이만큼 이상 많을 한쪽 이항 확률
     rot_test = {}
     for cell, _ in CELLS:
-        ns = sum(e.get("ctl") == "G_settle_v3" and e.get("label") == "rot" and e["cell"] == cell for e in rows)
-        ng = sum(e.get("ctl") == "G" and e.get("label") == "rot" and e["cell"] == cell for e in rows)
-        xs = base[f"{cell}/G_settle_v3"]["leg_s"] * base[f"{cell}/G_settle_v3"]["rot_or_settle_frac"]
-        xg = base[f"{cell}/G"]["leg_s"] * base[f"{cell}/G"]["rot_or_settle_frac"]
-        n, q = ns + ng, xs / (xs + xg)
-        pv = sum(math.comb(n, k) * q ** k * (1 - q) ** (n - k) for k in range(ns, n + 1)) if n else None
-        rot_test[cell] = {"G_settle_v3": ns, "G": ng, "p_one_sided": None if pv is None else round(pv, 3)}
+        xs = base[f"{cell}/G_settle_v3"]["leg_s"] * base[f"{cell}/G_settle_v3"]["rot_frac"]
+        xg = base[f"{cell}/G"]["leg_s"] * base[f"{cell}/G"]["rot_frac"]
+        q = xs / (xs + xg)
+        out = {"rot_exposure_s": {"G_settle_v3": round(xs, 1), "G": round(xg, 1)}}
+        for name, only_robust in (("all", False), ("robust", True)):
+            sel = [e for e in rows if e["cell"] == cell and e.get("label") == "rot"
+                   and (e.get("label_robust") or not only_robust)]
+            ns = sum(e["ctl"] == "G_settle_v3" for e in sel)
+            ng = sum(e["ctl"] == "G" for e in sel)
+            n = ns + ng
+            pv = sum(math.comb(n, k) * q ** k * (1 - q) ** (n - k) for k in range(ns, n + 1)) if n else None
+            out[name] = {"G_settle_v3": ns, "G": ng, "p_one_sided": None if pv is None else round(pv, 3)}
+        rot_test[cell] = out
     return {"events": rows, "baseline": base, "rot_test": rot_test}
 
 
 def missed_by_phase(root: Path):
     """root 아래 모든 칸(legs/ 있는 폴더)의 놓친 주기를 controller · 단계(rot = RotationShim 회전, settle, mppi, 기타)별로
-    센다. 단계 노출 시간도 낸다(명령 하나 0.05 s). RotationShim 없는 controller(compute 기록 없음)는 'no_shim'."""
+    센다(robust = phase_at의 오차 창 안에서 갈래가 하나). 회전 노출 시간 rot_s(명령 하나 0.05 s)도 낸다.
+    RotationShim 없는 controller(compute 기록 없음)는 'no_shim'."""
     out = {}
     for cell_dir in sorted(d.parent for d in root.glob("*/legs")):
         legs = load_legs(cell_dir)
@@ -278,13 +301,14 @@ def missed_by_phase(root: Path):
         acc = {}
         for leg in legs:
             ctl = leg["controller"]
-            a = acc.setdefault(ctl, {"legs": 0, "leg_s": 0.0, "rot_s": 0.0, "events": {}})
+            a = acc.setdefault(ctl, {"legs": 0, "leg_s": 0.0, "rot_s": 0.0, "events": {}, "robust": {}})
             a["legs"] += 1
             a["leg_s"] += leg["t_end"] - leg["t_start"]
             cmd, labels = cmds(leg)
-            a["rot_s"] += sum(0.05 for x in labels if x in ("rot", "settle"))
+            a["rot_s"] += sum(0.05 for x in labels if x == "rot")
         for tw, _ in ev:
             leg = leg_of(legs, tw)
+            robust = False
             if leg is None:
                 key, ctl = "구간 밖", "-"
             else:
@@ -293,10 +317,12 @@ def missed_by_phase(root: Path):
                 if not leg.get("compute"):
                     key = "no_shim"
                 else:
-                    k = bisect.bisect_left([c[0] for c in cmd], wall_to_sim(leg, tw))
-                    key = labels[min(max(k, 0), len(cmd) - 1)] if cmd else "?"
-            a = acc.setdefault(ctl, {"legs": 0, "leg_s": 0.0, "rot_s": 0.0, "events": {}})
+                    ts = wall_to_sim(leg, tw)
+                    key, robust = phase_at(cmd, labels, ts, ts - leg["t_start"])
+            a = acc.setdefault(ctl, {"legs": 0, "leg_s": 0.0, "rot_s": 0.0, "events": {}, "robust": {}})
             a["events"][key] = a["events"].get(key, 0) + 1
+            if robust:
+                a["robust"][key] = a["robust"].get(key, 0) + 1
         out[cell_dir.name] = {c: {**v, "leg_s": round(v["leg_s"], 1), "rot_s": round(v["rot_s"], 1)}
                               for c, v in acc.items()}
     return out
