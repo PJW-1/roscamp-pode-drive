@@ -66,6 +66,15 @@ public:
 
   // 조회: 시각 t에 먹히는 명령. 모르면 false
   bool commandAt(double t, Cmd & out) const;
+  // 가장 늦게 받은 기록. 없으면 false
+  bool last(Cmd & out) const
+  {
+    if (hist_.empty()) {
+      return false;
+    }
+    out = hist_.back();
+    return true;
+  }
 
   // [t0, t1] 예측. t1 <= t0이면 입력 그대로
   Prediction predict(const State & s0, double t0, double t1) const;

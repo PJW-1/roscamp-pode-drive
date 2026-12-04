@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "nav2_costmap_2d/cost_values.hpp"
+#include "nav2_costmap_2d/footprint_collision_checker.hpp"
 #include "nav2_util/node_utils.hpp"
 #include "pluginlib/class_list_macros.hpp"
 
@@ -81,6 +83,7 @@ void DelayCompShim::configure(
   declare_parameter_if_not_declared(node, n + "delay_comp_cmd_hold_s", ParameterValue(0.2));
   declare_parameter_if_not_declared(node, n + "delay_comp_history_s", ParameterValue(1.0));
   declare_parameter_if_not_declared(node, n + "summary_level", ParameterValue(std::string("info")));
+  declare_parameter_if_not_declared(node, n + "delay_comp_settle_enabled", ParameterValue(false));
 
   const std::string inner_type = node->get_parameter(n + "inner_controller").as_string();
   enabled_ = node->get_parameter(n + "delay_comp_enabled").as_bool();
@@ -106,6 +109,43 @@ void DelayCompShim::configure(
   if (!(p.tau_s >= 0.0 && p.tau_s <= 1.0)) {
     throw std::runtime_error("DelayCompShim " + name + ": delay_comp_tau_s must be in [0, 1.0]");
   }
+
+  // 넘김 정착(기본 끔)
+  Settle st;
+  st.enabled = node->get_parameter(n + "delay_comp_settle_enabled").as_bool();
+  if (st.enabled) {
+    // 수치는 켰을 때만 선언 · 읽는다(끄면 지금과 같게: 타입이 틀린 덮어쓰기로 실패하지 않는다)
+    declare_parameter_if_not_declared(node, n + "delay_comp_settle_w_thresh", ParameterValue(0.3));
+    declare_parameter_if_not_declared(node, n + "delay_comp_settle_max_s", ParameterValue(0.4));
+    declare_parameter_if_not_declared(node, n + "delay_comp_settle_decel", ParameterValue(2.0));
+    declare_parameter_if_not_declared(node, n + "delay_comp_settle_gap_s", ParameterValue(0.075));
+    st.w_thresh = node->get_parameter(n + "delay_comp_settle_w_thresh").as_double();
+    st.max_s = node->get_parameter(n + "delay_comp_settle_max_s").as_double();
+    st.decel = node->get_parameter(n + "delay_comp_settle_decel").as_double();
+    st.gap_s = node->get_parameter(n + "delay_comp_settle_gap_s").as_double();
+    if (!enabled_) {
+      throw std::runtime_error(
+        "DelayCompShim " + name + ": delay_comp_settle_enabled needs delay_comp_enabled");
+    }
+    const auto range = [&name](double v, double hi, const char * key) {
+        if (!(v > 0.0 && v <= hi)) {
+          throw std::runtime_error(
+            "DelayCompShim " + name + ": " + key + " must be in (0, " + std::to_string(hi) + "]");
+        }
+      };
+    range(st.w_thresh, 2.0, "delay_comp_settle_w_thresh");
+    range(st.max_s, 2.0, "delay_comp_settle_max_s");
+    range(st.decel, 50.0, "delay_comp_settle_decel");
+    range(st.gap_s, 1.0, "delay_comp_settle_gap_s");
+    declare_parameter_if_not_declared(node, "controller_frequency", ParameterValue(20.0));
+    const double hz = node->get_parameter("controller_frequency").as_double();
+    if (!(hz > 0.0)) {
+      throw std::runtime_error("DelayCompShim " + name + ": controller_frequency must be > 0");
+    }
+    st.dt = 1.0 / hz;
+  }
+  settle_ = st;
+  costmap_ros_ = costmap_ros;
 
   // 안쪽 controller는 같은 이름으로: 그 파라미터를 그대로 읽는다
   inner_ = createInner(inner_type);
@@ -138,6 +178,12 @@ void DelayCompShim::configure(
       "cmd %s%s, hold %.3f s, history %.2f s)",
       name.c_str(), inner_type.c_str(), p.delay_s, p.tau_s, p.use_stamp_age ? "on" : "off",
       p.age_max_s, topic.c_str(), stamped ? " stamped" : "", p.cmd_hold_s, p.history_s);
+    if (settle_.enabled) {
+      RCLCPP_INFO(logger_,
+        "%s: handoff settle on (|w| < %.2f rad/s, max %.2f s, decel %.2f rad/s^2, gap %.3f s, "
+        "dt %.3f s)", name.c_str(), settle_.w_thresh, settle_.max_s, settle_.decel, settle_.gap_s,
+        settle_.dt);
+    }
   } else {
     RCLCPP_INFO(logger_, "%s: delay compensation for %s off (pass-through)",
       name.c_str(), inner_type.c_str());
@@ -181,6 +227,17 @@ void DelayCompShim::deactivate()
     predict_over_500us_);
   last_summary_line_ = buf;
   logSummary(last_summary_line_);
+  if (settle_.enabled) {
+    const double nd = settle_done_ > 0 ? static_cast<double>(settle_done_) : 1.0;
+    const double ns = settles_ > 0 ? static_cast<double>(settles_) : 1.0;
+    std::snprintf(buf, sizeof(buf),
+      "delay_comp_settle %s: handoffs=%zu settles=%zu timeouts=%zu blocked=%zu wait_s_mean=%.3f "
+      "wait_s_max=%.3f w_start_abs_mean=%.3f w_end_abs_mean=%.3f",
+      plugin_name_.c_str(), handoffs_, settles_, timeouts_, blocked_, wait_sum_ / nd, wait_max_,
+      w_start_sum_ / ns, w_end_sum_ / nd);
+    last_settle_line_ = buf;
+    logSummary(last_settle_line_);
+  }
 }
 
 // ---- 넘기기 ----
@@ -243,8 +300,15 @@ geometry_msgs::msg::TwistStamped DelayCompShim::computeVelocityCommands(
       }
     }
   }
+  if (settle_.enabled) {
+    settleBegin(now, moved ? r.state.w : s0.w);
+  }
   if (!moved) {
-    return inner_->computeVelocityCommands(pose, velocity, goal_checker);
+    auto out = inner_->computeVelocityCommands(pose, velocity, goal_checker);
+    if (settle_.enabled) {
+      settleStep(now, s0, r, out);  // 예측 구간 0: r.state = s0
+    }
+    return out;
   }
   if (r.unknown) {
     RCLCPP_WARN_THROTTLE(logger_, steady_ros_clock_, 5000,
@@ -271,11 +335,18 @@ geometry_msgs::msg::TwistStamped DelayCompShim::computeVelocityCommands(
     pred_pub_->publish(odom);
   }
 
-  return inner_->computeVelocityCommands(pose_pred, vel_pred, goal_checker);
+  auto out = inner_->computeVelocityCommands(pose_pred, vel_pred, goal_checker);
+  if (settle_.enabled) {
+    settleStep(now, s0, r, out);
+  }
+  return out;
 }
 
 bool DelayCompShim::cancel()
 {
+  if (settle_.enabled) {
+    settleStop();
+  }
   return inner_->cancel();
 }
 
@@ -288,6 +359,186 @@ void DelayCompShim::reset()
 {
   // 이미 나간 명령은 goal이 바뀌어도 먹히므로 기록은 지우지 않는다
   inner_->reset();
+  if (settle_.enabled) {
+    settleStop();
+  }
+}
+
+// ---- 넘김 정착 ----
+
+void DelayCompShim::settleStop()
+{
+  // 정착을 끝내고, 이 시각까지 받은 명령으로는 정착을 시작하지 않는다
+  settling_ = false;
+  settle_first_ = false;
+  have_last_call_ = false;
+  have_out_ = false;
+  reset_time_ = nowSec();
+}
+
+void DelayCompShim::settleBegin(double now, double w_pred)
+{
+  const bool gap = !have_last_call_ || now - last_call_ > settle_.gap_s;
+  have_last_call_ = true;
+  last_call_ = now;
+  if (!gap) {
+    return;
+  }
+  Cmd last;
+  bool have;
+  double hold;
+  std::size_t count;
+  {
+    std::lock_guard<std::mutex> lock(hist_mutex_);
+    have = predictor_.last(last);
+    hold = predictor_.params().cmd_hold_s;
+    count = cmd_count_;
+  }
+  // 직전 출력 뒤 받은 명령이 없거나(자기 출력이 아직 닿지 않음), 하나뿐이고 자기 출력과 같으면
+  // 그 사이 다른 명령이 없었다(주기 지연 · 놓침). controller_server는 한 주기에 명령 하나를 낸다.
+  // 넘김이 아니고, 하던 정착은 처음 시작 시각 그대로 잇는다
+  if (have_out_) {
+    const std::size_t n = count - out_count_;
+    if (n == 0 || (n == 1 && have && last.v == out_v_ && last.w == out_w_)) {
+      return;
+    }
+  }
+  // 빈틈 사이 다른 명령(RotationShim 재개입 등)이 나갔다: 앞 정착은 끝내고 새로 본다
+  if (settling_) {
+    settleFinish(now, w_pred, false, false);
+  }
+  // RotationShim 꼴(v 0, w ≠ 0)이고, reset 뒤에 받았고, 낡지 않은 명령이어야 넘김이다
+  if (!have || last.v != 0.0 || last.w == 0.0 || last.t <= reset_time_ || now - last.t > hold) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(stats_mutex_);
+  ++handoffs_;
+  if (std::abs(w_pred) < settle_.w_thresh) {
+    return;
+  }
+  settling_ = true;
+  settle_first_ = true;
+  settle_start_ = now;
+  settle_w_prev_ = last.w;
+}
+
+bool DelayCompShim::settleStep(
+  double now, const State & s_now, const Prediction & r, geometry_msgs::msg::TwistStamped & out)
+{
+  if (settling_) {
+    const double wp = r.state.w;
+    const bool low = std::abs(wp) < settle_.w_thresh;
+    const bool timeout = now - settle_start_ >= settle_.max_s;
+    if (low || timeout) {
+      settleFinish(now, wp, timeout && !low, false);
+    } else if (!settleSweepFree(s_now, r)) {
+      {
+        std::lock_guard<std::mutex> lock(stats_mutex_);
+        ++blocked_;
+      }
+      settleFinish(now, wp, false, true);
+    } else {
+      // 감속 한계는 예측한 실제 회전 속도 기준: |w_pred|에서 decel · dt만큼 줄인다(실제 감속 = decel).
+      // 앞 명령에서는 한 주기에 그보다 많이 줄 수 있다(명령 불연속). 예측 부호가 앞 명령과 다르면 바로 0
+      // 부호는 sign(0) = 0으로 본다: 앞 명령이 0이면 어느 방향이든 0(한 번 0을 낸 뒤 다시 키우지 않는다)
+      const auto sgn = [](double x) {return (x > 0.0) - (x < 0.0);};
+      const double w_cmd = sgn(settle_w_prev_) != sgn(wp) ? 0.0 :
+        std::copysign(std::max(0.0, std::abs(wp) - settle_.decel * settle_.dt), wp);
+      {
+        std::lock_guard<std::mutex> lock(stats_mutex_);
+        if (settle_first_) {
+          ++settles_;
+          w_start_sum_ += std::abs(wp);
+          settle_first_ = false;
+        }
+      }
+      settle_w_prev_ = w_cmd;
+      out.twist = geometry_msgs::msg::Twist();
+      out.twist.angular.z = w_cmd;
+    }
+  }
+  have_out_ = true;
+  {
+    std::lock_guard<std::mutex> lock(hist_mutex_);
+    out_count_ = cmd_count_;
+  }
+  out_v_ = out.twist.linear.x;
+  out_w_ = out.twist.angular.z;
+  return settling_;
+}
+
+void DelayCompShim::settleFinish(double now, double w_pred, bool timeout, bool /*blocked*/)
+{
+  settling_ = false;
+  if (settle_first_) {
+    // 정착 명령을 하나도 내지 않았다(시작에서 걸림)
+    settle_first_ = false;
+    return;
+  }
+  std::lock_guard<std::mutex> lock(stats_mutex_);
+  const double wait = now - settle_start_;
+  ++settle_done_;
+  wait_sum_ += wait;
+  wait_max_ = std::max(wait_max_, wait);
+  w_end_sum_ += std::abs(w_pred);
+  if (timeout) {
+    ++timeouts_;
+  }
+}
+
+bool DelayCompShim::settleSweepFree(const State & s0, const Prediction & r)
+{
+  // 지연 동안의 예측 궤적: s0(t0)부터 r.state(t1)까지 0.01 s 이하 간격의 자세
+  if (r.t1 > r.t0) {
+    const int n = std::max(1, static_cast<int>(std::ceil((r.t1 - r.t0) / 0.01 - 1e-9)));
+    for (int k = 0; k <= n; ++k) {
+      State st = s0;
+      if (k == n) {
+        st = r.state;
+      } else if (k > 0) {
+        std::lock_guard<std::mutex> lock(hist_mutex_);
+        st = predictor_.predict(s0, r.t0, r.t0 + (r.t1 - r.t0) * k / n).state;
+      }
+      if (footprintCost(st.x, st.y, st.yaw) >= nav2_costmap_2d::LETHAL_OBSTACLE) {
+        return false;
+      }
+    }
+  }
+  // 그 뒤 남은 회전: 예측 |w|에서 decel로 서기까지 + 응답 시정수만큼, 예측 위치에서
+  const double big_w = std::abs(r.state.w);
+  const double reach = big_w * big_w / (2.0 * settle_.decel) + big_w * predictor_.params().tau_s;
+  const double from = r.t1 > r.t0 ? r.state.yaw : s0.yaw;
+  return sweepFree(r.state.x, r.state.y, from, r.state.yaw + std::copysign(reach, r.state.w));
+}
+
+bool DelayCompShim::sweepFree(double x, double y, double yaw_from, double yaw_to)
+{
+  const double d = yaw_to - yaw_from;
+  const int n = std::max(1, static_cast<int>(std::ceil(std::abs(d) / 0.05 - 1e-9)));
+  for (int k = 0; k <= n; ++k) {
+    if (footprintCost(x, y, yaw_from + d * k / n) >= nav2_costmap_2d::LETHAL_OBSTACLE) {
+      return false;
+    }
+  }
+  return true;
+}
+
+double DelayCompShim::footprintCost(double x, double y, double yaw)
+{
+  if (!costmap_ros_) {
+    return nav2_costmap_2d::LETHAL_OBSTACLE;
+  }
+  auto * costmap = costmap_ros_->getCostmap();
+  std::unique_lock<nav2_costmap_2d::Costmap2D::mutex_t> lock(*(costmap->getMutex()));
+  nav2_costmap_2d::FootprintCollisionChecker<nav2_costmap_2d::Costmap2D *> checker(costmap);
+  double cost = checker.footprintCostAtPose(x, y, yaw, costmap_ros_->getRobotFootprint());
+  // RotationShim과 같게: 모름은 모름을 추적할 때만 걸림으로 본다
+  if (cost == nav2_costmap_2d::NO_INFORMATION &&
+    !costmap_ros_->getLayeredCostmap()->isTrackingUnknown())
+  {
+    cost = nav2_costmap_2d::FREE_SPACE;
+  }
+  return cost;
 }
 
 // ---- 기록 ----
@@ -298,6 +549,7 @@ void DelayCompShim::onCmd(double v, double w)
   std::lock_guard<std::mutex> lock(hist_mutex_);
   predictor_.add(now, v, w);
   predictor_.prune(now);
+  ++cmd_count_;
 }
 
 void DelayCompShim::logSummary(const std::string & line)

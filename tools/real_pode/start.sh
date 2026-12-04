@@ -14,6 +14,8 @@
 # MPPI 지연 보상 G 실물 판은 MPPI_G=1 start.sh ...  (FollowPathMPPI L1과 FollowPathMPPI_G를 더하고
 #   기본 controller는 RPP 그대로. controller_selector로 고른다. pode_delay_comp도 깔려 있어야)
 #   계획은 docs/mppi_delay_comp_real_plan_2026-12-03.md
+# 넘김 정착은 MPPI_G=1 MPPI_G_SETTLE=1 start.sh ...  (FollowPathMPPI_G의 DelayCompShim에 정착을 켠다.
+#   MPPI_G=1과 함께만. 계획은 docs/mppi_settle_real_plan_2026-12-04.md)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -32,7 +34,7 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI MPPI_G; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI MPPI_G MPPI_G_SETTLE; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -133,6 +135,16 @@ fi
 if [ -n "$mg" ] && [ -n "$rlp" ]; then
   echo "MPPI_G=1 does not take RL_POLICY (one test controller at a time)"; exit 2
 fi
+# MPPI_G_SETTLE는 1이면 G에 넘김 정착을 켠다(mppi_g_settle:=true). MPPI_G=1과 함께만
+ms=${MPPI_G_SETTLE:-0}
+case $ms in
+  0) ms= ;;
+  1) ms=true ;;
+  *) echo "bad MPPI_G_SETTLE: use 1 (or unset/0)"; exit 2 ;;
+esac
+if [ -n "$ms" ] && [ -z "$mg" ]; then
+  echo "MPPI_G_SETTLE=1 needs MPPI_G=1 (settling is part of FollowPathMPPI_G)"; exit 2
+fi
 # MPPI 측정과 RL 시험은 한 번에 하나만: 둘 다 켜면 기본 controller가 MPPI라 RL 시작 메시지와 어긋난다
 if [ -n "$mppi" ] && [ -n "$rlp" ]; then
   echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
@@ -163,9 +175,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
   [ -z "${12}" ] || extra+=(mppi_g:=true)
+  [ -z "${13}" ] || extra+=(mppi_g_settle:=true)
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$mg" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$mg" "$ms" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done

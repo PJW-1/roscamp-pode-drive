@@ -846,3 +846,56 @@ def test_a_mppi_g_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_g must be true or false"):
         _expand("false", mppi_g="1")
+
+
+# ---- 넘김 정착: mppi_g_settle면 FollowPathMPPI_G에 정착만 켜고, 주지 않으면 G 판 그대로 ----
+def _all_params(found):
+    node = [n for n, _ in found][NAMES.index("controller_server")]
+    return _param_files(node)
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_mppi_g_settle_the_g_run_is_unchanged(value):
+    more = {} if value is None else {"mppi_g_settle": value}
+    given = _all_params(_expand("false", mppi_g="true", **more)[1])
+    assert given == _all_params(_expand("false", mppi_g="true")[1])
+    g = given["pode1"]["controller_server"]["ros__parameters"]["FollowPathMPPI_G"]
+    assert not [k for k in g if k.startswith("delay_comp_settle")]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_mppi_g_settle_the_default_run_is_unchanged(value):
+    more = {} if value is None else {"mppi_g_settle": value}
+    assert _all_params(_expand("false", **more)[1]) == _all_params(_expand("false")[1])
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_mppi_g_settle_turns_on_settling_in_g_only(composition):
+    _, found = _expand(composition, mppi_g="true", mppi_g_settle="true")
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt" and _selector(tree) == "FollowPathGoal"
+    if composition == "false":
+        server = _controllers(found)
+        plain = _controllers(_expand("false", mppi_g="true")[1])
+        assert server["controller_plugins"] == plain["controller_plugins"]
+        assert server["FollowPathMPPI_G"]["delay_comp_settle_enabled"] is True
+        assert {k: v for k, v in server.items() if k != "FollowPathMPPI_G"} \
+            == {k: v for k, v in plain.items() if k != "FollowPathMPPI_G"}
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        server = {r.node_name: _params(r) for r in requests}["controller_server"]
+        assert server["FollowPathMPPI_G.delay_comp_settle_enabled"] is True
+        assert "FollowPathMPPI.delay_comp_settle_enabled" not in server
+
+
+def test_mppi_g_settle_without_mppi_g_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_g_settle needs mppi_g"):
+        _all_params(_expand("false", mppi_g_settle="true")[1])
+
+
+def test_a_mppi_g_settle_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure),
+                       match="mppi_g_settle must be true or false"):
+        _all_params(_expand("false", mppi_g="true", mppi_g_settle="1")[1])

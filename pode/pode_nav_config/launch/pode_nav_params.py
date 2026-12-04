@@ -146,6 +146,20 @@ def with_mppi_g(data: dict) -> dict:
     return data
 
 
+# ---- 넘김 정착(MPPI_G=1 MPPI_G_SETTLE=1): G의 DelayCompShim에 정착만 켠다(docs/mppi_settle_design_2026-12-04.md) ----
+# 나머지 정착 값(문턱 0.3 · 최대 0.4 s · 감속 2.0 · 빈틈 0.075 s)은 DelayCompShim 기본값 그대로다(시뮬 G_settle과 같다)
+DELAY_COMP_SETTLE = {"delay_comp_settle_enabled": True}
+
+
+def with_mppi_g_settle(data: dict) -> dict:
+    """with_mppi_g가 더한 FollowPathMPPI_G에 정착을 켠다. G가 없으면 거절한다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    if MPPI_G not in controllers.get("controller_plugins", []) or MPPI_G not in controllers:
+        raise ValueError("mppi_g_settle needs mppi_g (FollowPathMPPI_G is not there)")
+    controllers[MPPI_G].update(DELAY_COMP_SETTLE)
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:

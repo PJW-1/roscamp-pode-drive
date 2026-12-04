@@ -1660,3 +1660,61 @@ def test_cpu_log_refuses_bad_timing(tmp_path, bad):
     run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out",
                           str(tmp_path / "x.csv"), *bad], capture_output=True, text=True)
     assert run.returncode == 2
+
+
+# ---- 넘김 정착: MPPI_G=1 MPPI_G_SETTLE=1 -> mppi_g_settle:=true (MPPI_G=1과 함께만) ----
+@pytest.mark.parametrize("extra, want", [({"MPPI_G": "1"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": ""}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": "0"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": "1"},
+                                          ["mppi_g_settle:=true"])])
+def test_start_mppi_g_settle(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_g_settle:=")] == want
+    assert [a for a in args if a.startswith("mppi_g:=")] == ["mppi_g:=true"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"MPPI_G_SETTLE": "0"}])
+def test_start_without_settle_passes_the_same_args(tmp_path, extra):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    run, args = _start_args(tmp_path / "a", {"MPPI_G": "1", **extra})
+    run0, args0 = _start_args(tmp_path / "b", {"MPPI_G": "1"})
+    assert run.returncode == run0.returncode == 0
+    assert args == args0
+
+
+@pytest.mark.parametrize("extra", [{"MPPI_G_SETTLE": "1"}, {"MPPI_G_SETTLE": "1", "MPPI_G": "0"},
+                                   {"MPPI_G_SETTLE": "1", "MPPI": "1"}])
+def test_start_refuses_settle_without_mppi_g(tmp_path, extra):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and "MPPI_G_SETTLE=1 needs MPPI_G=1" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi_g_settle(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI_G": "1", "MPPI_G_SETTLE": value})
+    assert run.returncode == 2 and "bad MPPI_G_SETTLE" in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_mppi_g_settle(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_G_SETTLE="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_g_settle_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch7", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_g_settle"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_g_settle" in _constant("NAV2_ARGS")

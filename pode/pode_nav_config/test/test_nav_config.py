@@ -947,3 +947,32 @@ def test_adding_mppi_g_twice_lists_each_once():
     assert again["controller_plugins"].count("FollowPathMPPI") == 1
     assert again["controller_plugins"].count("FollowPathMPPI_G") == 1
     assert again["FollowPathMPPI"]["timed_controller"] == "nav2_mppi_controller::MPPIController"
+
+
+# ---- 넘김 정착(MPPI_G=1 MPPI_G_SETTLE=1): G의 DelayCompShim에 정착만 켠다 ----
+def _g_settle(data=None):
+    return owners.with_mppi_g_settle(owners.with_mppi_g(copy.deepcopy(data or PARAMS)))[
+        "controller_server"]["ros__parameters"]
+
+
+def test_settle_differs_from_the_real_g_only_in_the_settle_switch():
+    g, gs = _g(), _g_settle()
+    assert {k: v for k, v in gs.items() if k != "FollowPathMPPI_G"} \
+        == {k: v for k, v in g.items() if k != "FollowPathMPPI_G"}
+    block = gs["FollowPathMPPI_G"]
+    assert set(block) - set(g["FollowPathMPPI_G"]) == {"delay_comp_settle_enabled"}
+    assert block["delay_comp_settle_enabled"] is True
+    assert {k: v for k, v in block.items() if k != "delay_comp_settle_enabled"} \
+        == g["FollowPathMPPI_G"]
+    # 나머지 정착 값은 DelayCompShim 기본값(0.3 · 0.4 · 2.0 · 0.075)을 쓴다: 따로 적지 않는다
+    assert not [k for k in block if k.startswith("delay_comp_settle_") and
+                k != "delay_comp_settle_enabled"]
+
+
+def test_the_real_g_without_settle_has_no_settle_key():
+    assert not [k for k in _g()["FollowPathMPPI_G"] if k.startswith("delay_comp_settle")]
+
+
+def test_settle_without_the_real_g_is_refused():
+    with pytest.raises(ValueError, match="mppi_g_settle needs mppi_g"):
+        owners.with_mppi_g_settle(copy.deepcopy(PARAMS))
