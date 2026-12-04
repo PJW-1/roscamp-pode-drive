@@ -1,0 +1,4 @@
+cell C0_alone domain 81 config /mnt/c/Users/pjw/ros2camp/wt/n5-settle/docs/mppi_sim_tune_2026-12-02/oe3.yaml scenario oe3 controllers FollowPathMPPI_G repeats 3
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 odom_hz 30 overrides /mnt/c/Users/pjw/ros2camp/wt/n5-settle/sim/fleet_gz_sim/nav_overrides/mppi_settle.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$ lock 
+git  (dirty)

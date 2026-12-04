@@ -1,0 +1,152 @@
+{
+ "C0_alone": {
+  "legs": 6,
+  "rows": [
+   [
+    "oe3_to_e3_FollowPathMPPI_G_0.json",
+    "SUCCEEDED",
+    0.9998,
+    129
+   ],
+   [
+    "oe3_to_e3_FollowPathMPPI_G_1.json",
+    "SUCCEEDED",
+    0.9997,
+    115
+   ],
+   [
+    "oe3_to_e3_FollowPathMPPI_G_2.json",
+    "SUCCEEDED",
+    0.9997,
+    102
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_0.json",
+    "SUCCEEDED",
+    0.9995,
+    91
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_1.json",
+    "SUCCEEDED",
+    0.9998,
+    95
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_2.json",
+    "SUCCEEDED",
+    0.9999,
+    125
+   ]
+  ],
+  "rtf_min": 0.9995,
+  "rtf_mean": 0.9997333333333334,
+  "compute_n": 657,
+  "compute_p50": 1.2273000478744507,
+  "compute_p95": 1.7293399572372434,
+  "compute_max": 5.4166998863220215
+ },
+ "C1_pairA": {
+  "legs": 6,
+  "rows": [
+   [
+    "oe3_to_e3_FollowPathMPPI_G_0.json",
+    "SUCCEEDED",
+    0.992,
+    130
+   ],
+   [
+    "oe3_to_e3_FollowPathMPPI_G_1.json",
+    "SUCCEEDED",
+    0.9957,
+    104
+   ],
+   [
+    "oe3_to_e3_FollowPathMPPI_G_2.json",
+    "SUCCEEDED",
+    0.9994,
+    115
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_0.json",
+    "SUCCEEDED",
+    0.9946,
+    91
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_1.json",
+    "SUCCEEDED",
+    0.9931,
+    91
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_2.json",
+    "SUCCEEDED",
+    0.9981,
+    97
+   ]
+  ],
+  "rtf_min": 0.992,
+  "rtf_mean": 0.9954833333333334,
+  "compute_n": 628,
+  "compute_p50": 1.517199993133545,
+  "compute_p95": 2.540874934196472,
+  "compute_max": 11.171099662780762
+ },
+ "C1_pairB": {
+  "legs": 6,
+  "rows": [
+   [
+    "oe3_to_e3_FollowPathMPPI_G_0.json",
+    "SUCCEEDED",
+    0.9942,
+    129
+   ],
+   [
+    "oe3_to_e3_FollowPathMPPI_G_1.json",
+    "SUCCEEDED",
+    0.9901,
+    115
+   ],
+   [
+    "oe3_to_e3_FollowPathMPPI_G_2.json",
+    "SUCCEEDED",
+    0.9984,
+    103
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_0.json",
+    "SUCCEEDED",
+    0.9957,
+    97
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_1.json",
+    "SUCCEEDED",
+    0.9989,
+    98
+   ],
+   [
+    "oe3_to_oout_FollowPathMPPI_G_2.json",
+    "SUCCEEDED",
+    0.9986,
+    96
+   ]
+  ],
+  "rtf_min": 0.9901,
+  "rtf_mean": 0.9959833333333333,
+  "compute_n": 638,
+  "compute_p50": 1.4773000478744507,
+  "compute_p95": 2.2639400720596305,
+  "compute_max": 11.376300811767578
+ },
+ "verdict": {
+  "legs_ok": true,
+  "alone_rtf_ok": true,
+  "c1_rtf": true,
+  "c2_p95": false,
+  "p95_ratio_A": 1.469274403545107,
+  "p95_ratio_B": 1.3091353510829953,
+  "verdict": "2개 불가"
+ }
+}
