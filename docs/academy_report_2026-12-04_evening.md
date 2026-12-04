@@ -4,7 +4,7 @@
 - 쓰는 세션: `ros2camp-f8`(FollowWall 세션, 계획 세션의 글을 받은 세션). 일이 하나 끝날 때마다 이 파일을 고쳐 push한다.
 - 사용자는 18:35쯤 학원을 떠났고 오늘 밤에는 답하지 않는다. 계획 세션이 GitHub에서 본다.
 - 표시: [확정] = 이 세션이 git · 파일 · 프로세스로 직접 확인. [전달] = 다른 세션이 알려 준 값으로, 이 세션은 확인하지 않았다. [추측] = 확인하지 못한 판단.
-- **상태: 진행 중 (마지막 갱신 2026-12-04 20:15)**
+- **상태: 진행 중 (마지막 갱신 2026-12-04 20:17)**
 
 ## 1. 일 → 맡은 세션 → 브랜치 → 끝 커밋 → 판정
 
@@ -15,15 +15,15 @@
 | 3 | 정착 README 기록 두 곳 고침 + v3 기록 분석 (a)(b) | `ros2camp-f7`(정착 v3를 돌린 세션) | `exp/mppi-settle-2026-12-04`(고침), `exp/mppi-settle-v3-2026-12-04`(분석) | **끝.** 고침 `9e84a11a`, 분석 `849f1ce3`(Codex 3회차 재검토: 결함 없음 [전달], 끝 커밋 그대로) | 정착 v1 · v2 판정 "미달" 그대로, v3 판정 "미달" 그대로(새 판 없음) | 기록 두 곳을 csv 값으로 고침. (a) warm start 어긋남 자체가 멈춤을 이어 간 것은 아님, (b) 놓친 주기는 주로 구간 시작의 RotationShim 회전 주기. 3.5절 |
 | 4 | [라] G 넘겨받은 직후 큰 compute_ms(기록 분석) | `ros2camp-90`(MPPI 세션) | `exp/g-first-call-2026-12-04`(바탕 `exp/cpu-trim-2026-12-04` `0747a19c`) | **끝.** `b7e17ed5`(Codex 검토 반영 뒤) | 원인 미확정(판 전 기준이 없는 기록 분석) | 계획의 후보 (a)(b)는 기록과 맞지 않고 (c)는 흔적 없음. 큰 값은 새 goal 첫 회전을 \|odom w\| ≥ 0.8 rad/s로 넘겨받은 뒤 2 ~ 4번째 호출에서 난다. 3.4절 |
 | - | 종합 보고(이 파일) | `ros2camp-f8` | `docs/academy-report-2026-12-04` | 이 커밋 | - | 일마다 갱신 |
-| - | STATUS.md 미병합 표 갱신(계획의 보고 규칙 5번) | `ros2camp-f8` | `docs/status-2026-12-04-evening`(바탕 `docs/status-2026-12-04-cpu-trim` `4eb9b91a`) | `4a092f25`(Codex 문서 검토가 돌고 있어 바뀔 수 있음) | - | 저녁 브랜치 아홉을 더하고 정착 · cpu-trim · amcl 줄을 저녁 상태로 맞춤. main에 합치지 않음 |
+| - | STATUS.md 미병합 표 갱신(계획의 보고 규칙 5번) | `ros2camp-f8` | `docs/status-2026-12-04-evening`(바탕 `docs/status-2026-12-04-cpu-trim` `4eb9b91a`) | `6729392f`(Codex 문서 검토 1회, 지적 1개 반영) | - | 저녁 브랜치 아홉을 더하고 정착 · cpu-trim · amcl 줄을 저녁 상태로 맞춤. main에 합치지 않음 |
 
 저녁 계획 밖에서 이어 가는 일(각 세션이 사용자에게 낮에 받은 일):
 
 | 일 | 세션 | 브랜치 · 상태 |
 |---|---|---|
 | 팀 브랜치 Gazebo 한 판(운반 2 + 청소 1) | `ros2camp-db`(팀 동기화 세션) | **끝.** 기록 `docs/team-sync-gz-2026-12-04` `62561425`(`results/2026-12-04/team_sync_gz/README.md`). 판 전에 정한 통과 기준 수치는 없음. 3.3절 |
-| 12-04 통합 시험 보고서 고침 + 5차 판 추가 | `ros2camp-82`(통합 시험 세션) | [전달] `exp/integration-test-2026-12-04`(18:04 push `a362ab36`, 고치는 중) |
-| 청소 로봇 첫 주문까지 기다림 | `ros2camp-82` | [전달] `feat/clean-wait-first-order-2026-12-04` `3c4b5973`(기본 끔, 미병합, 시험 하나 더해 push 예정) |
+| 12-04 통합 시험 보고서 고침 + 5차 판 추가 | `ros2camp-82`(통합 시험 세션) | **끝.** `exp/integration-test-2026-12-04` `e1075396`(18:41, `results/2026-12-04/integration_test/README.md`). 주문 1건이 끝까지 가지 못함. 3.7절 |
+| 청소 로봇 첫 주문까지 기다림 | `ros2camp-82` | **끝.** `feat/clean-wait-first-order-2026-12-04` `70898042`(코드 `3c4b5973` + 20:16 시험 하나, 기본 끔, 미병합). 시험 추가분의 Codex 검토가 돌고 있어 바뀔 수 있음 [전달]. 3.7절 |
 | FollowWall amcl 실물 판(pode2) | `ros2camp-f8` | **보류**(계획 "오늘 하지 않는 것"). 5절 |
 
 ## 2. 자리 비움 중 정한 것
@@ -46,7 +46,7 @@
    - 판정 밖 분석 도구 `scripts/regen_extra.py`(멈춤 창 명령 분류, 판 짝 견주기)를 결과를 본 뒤에 더했다. 판정에는 쓰지 않았다.
    - Codex 코드 검토 세 번(지적 7개 · 3개를 고침, 3회차 결함 없음) [전달].
    - 결과를 본 뒤 기준 · 칸 · 판 수 · 문턱을 바꾸지 않았다고 README 머리에 적혀 있다. f8이 확인한 것: 기준 커밋 `6d211334`(18:54:31)가 본 칸 시작(19:00:10)보다 앞이고, 그 뒤 커밋 `18c76f60` · `1f649b6b`는 본 칸이 끝나기 전(19:01:39까지)에 들어갔다. 결과 커밋은 `a44954d8`(20:10:27)이고, 그 뒤 `1beee5a5`(20:13:05)는 검토 지적을 반영한 문서 · 판정 밖 도구 고침이다.
-6. **STATUS.md를 갱신하기로 했고, 바탕을 main이 아니라 `docs/status-2026-12-04-cpu-trim`(`4eb9b91a`)으로 잡았다(f8).** 미병합 표에 저녁 브랜치가 없고 정착 · cpu-trim 줄의 끝 커밋이 옛 값이어서 갱신이 필요하다고 보았다. 미병합 STATUS 브랜치가 이미 `refresh` → `cpu-trim` 순서로 쌓여 있으므로 그 위에 올려 한 줄로 이었다. main에서 따로 만들면 같은 표를 세 브랜치가 다르게 고쳐 병합 때 충돌한다. `docs/status-2026-12-04-real-b`(`e076b8f7`)는 이 줄에 들어 있지 않다. 정착 줄에서 `G_settle`의 멈춤 거리 0.19 m는 f7의 기록 고침에 맞춰 0.096 m로 바로잡았다.
+6. **STATUS.md를 갱신하기로 했고, 바탕을 main이 아니라 `docs/status-2026-12-04-cpu-trim`(`4eb9b91a`)으로 잡았다(f8).** 미병합 표에 저녁 브랜치가 없고 정착 · cpu-trim 줄의 끝 커밋이 옛 값이어서 갱신이 필요하다고 보았다. 미병합 STATUS 브랜치가 이미 `refresh` → `cpu-trim` 순서로 쌓여 있으므로 그 위에 올려 한 줄로 이었다. main에서 따로 만들면 같은 표를 세 브랜치가 다르게 고쳐 병합 때 충돌한다. `docs/status-2026-12-04-real-b`(`e076b8f7`)는 이 줄에 들어 있지 않다. 정착 줄에서 `G_settle`의 멈춤 거리 0.19 m는 f7의 기록 고침에 맞춰 0.096 m로 바로잡았다. Codex 문서 검토 1회의 지적 1개(통합 시험 줄에 "관제를 다시 띄우면 HELD 주문이 새 주문처럼 다시 배차된다"는 주의가 빠짐)는 통합 시험 README 4절 7번에서 확인하고 반영했다.
 3. **[다] G_fwd 정리는 이 보고서 3절에 넣는다.** 계획의 "보고서"가 어느 문서인지 적혀 있지 않았다. G_fwd의 자세한 결과는 이미 그 브랜치의 README에 있으므로(17:28 push), 여기에는 요약을 넣는다.
 
 ## 3. 1번 결과
@@ -136,11 +136,21 @@
 - 결과 커밋 뒤 고침(`a44954d8..1beee5a5`, 판정 · 숫자 그대로) [확정, f8이 diff와 README 0.2절에서 확인]: f8이 알린 절 번호 어긋남 다섯 곳, Codex 결과 검토 지적 8개([전달]: 통과의 뜻, 확률의 가정, reset 확정 범위, bag 확인 범위, `regen_extra.py`의 compute 시각 정렬). 바뀐 파일은 README · `regen_extra.py` · `sim/extra.json` 셋이다.
 - `1beee5a5..17e4f71a`는 판정 밖 도구 `regen_extra.py`와 그 시험만 바꿨다(그 controller의 compute 기록이 없는 구간은 명령 분류를 "모름"으로 둠). README · 판정 · `extra.json`은 그대로다 [확정, f8이 diff 파일 목록으로 확인]. 마지막 짧은 Codex 재검토는 결함 없음이었다 [전달].
 
+### 3.7 12-04 통합 시험 보고서와 청소 첫 주문 기다림 (`ros2camp-82`, 저녁 계획 밖)
+
+- [확정, f8이 원격에서 확인] `exp/integration-test-2026-12-04` 끝 `e1075396`, `feat/clean-wait-first-order-2026-12-04` 끝 `70898042`. 작업 폴더 `wt/it-report-1204` · `wt/clean-first-order`는 변경이 없고 로컬 = 원격이다.
+- **판정 한 줄** [전달, 82]: 12-04 팀 통합 시험(관제 5판)에서 관제와 Pode 쪽은 주문 1건을 받아 배차 · 도킹 · 청소 1 + 운반 2 동시 주행까지 했지만, 주문은 끝까지 가지 못했다(4차는 Phony 교환 거절 6번, 5차는 Phody 두 팔 MoveIt 시간 초과로 담기 중 멈춤).
+- [확정, f8이 README 1.2절 · 4절 · 8절에서 확인] 하루 동안 central이 낸 주문은 `O-20261204-0002-1` 하나다. 4차에서 HELD로 남았고, 5차 관제는 이 주문을 새 주문처럼 받아 pode3을 다시 보내고 담기를 다시 시작했다(18:20:24 `ORDER_SENT`). 5차에서 `CLEAN_WAIT_ORDER`는 나오지 않았다(관제가 뜰 때 이미 주문판에 주문이 있었음).
+- [전달] 청소 첫 주문 기다림은 "첫 주문에 같이 출발"만 실물에서 확인했고, "주문 전 기다림"은 열린 옛 주문 때문에 실물에서 보지 못했다(단위 시험만).
+- [전달] `70898042`는 시험 하나를 더한 커밋이다(검증에서 버린 주문판은 첫 주문 기다림을 풀지 않는다). `fleet_core` 전체 2002 통과, 7 xfail. 5차 판 추가분(`a362ab36..e1075396`)의 Codex 검토는 결함 없음이었다.
+- [전달] 팀 저장소: `test/it-1205` `9d2d8ee9`를 사용자 승인으로 새 브랜치 하나만 push했고 PR은 열지 않았다. 작업 폴더 `wt/it-1204-firstorder`(`test/it-1205`)의 `run3/`은 추적하지 않는 로컬 파일이다(5차 판 파라미터) [확정, f8이 `git status`로 확인].
+- [전달] PC에 82가 남긴 프로세스는 없다(관제 · PC bag · 감시 노드를 모두 내림). 로봇 세 대는 18:25에 내렸다.
+
 ## 4. 사용자가 정할 것
 
 | # | 내용 | 알린 세션 |
 |---|---|---|
-| 1 | 주문 `O-20261204-0002-1`이 central에 HELD로 열려 있다. 다음 판에서 관제가 뜨면 바로 배차된다 | `ros2camp-82` [전달] |
+| 1 | 주문 `O-20261204-0002-1`이 central에 HELD로 열려 있다. 다음 판에서 관제가 뜨면 새 주문처럼 바로 배차되고 담기가 다시 시작된다(5차에서 실제로 그랬다). 다음 실물 판 전에 주문판을 비울지 | `ros2camp-82` [전달] |
 | 2 | 팀 저장소 PR #36 · #37의 병합 순서 | `ros2camp-82` [전달] |
 | 3 | FollowWall amcl 실물 판을 언제 다시 할지(배포 허락은 12-04 낮에 받았지만, 그 뒤 통합 테스트 때문에 보류했고 오늘은 하지 않는다) | `ros2camp-f8` |
 | 5 | Smac 판(padding 0.01 · 실제 E-3 진입 방향)을 언제 다시 할지. 새 기준 문서가 먼저다 | `ros2camp-53` |
@@ -158,6 +168,11 @@
 | 17 | E-3 멈춤이 되풀이되는 칸 구성(정착 칸과 같은 controller 목록 · 칸 길이, regen 한 줄만 다름)으로 regen 끈 칸과 켠 칸을 다시 견줄지. regen 끈 칸이 같은 판에서 다시 서면 결정성 확인도 함께 된다. 새 기준 문서가 먼저다 | `ros2camp-53` |
 | 18 | `exp/mppi-regen-2026-12-04`를 병합할지, `tools/nav_bench/run_bench.sh`의 bag 닫기 순서 고침(이 브랜치만)을 공용 도구에 올릴지 | `ros2camp-53` |
 | 19 | 원자료 `~/gz_runs/mppi_regen_2026-12-04`(학원 PC)를 남길지 | `ros2camp-53` |
+| 20 | 실물 판의 `battery_low_pct` 값. 지금은 0(꺼짐)이고, 12-04에는 배터리 보고값이 0 ~ 6 %인 pode3에 배차했다 | `ros2camp-82` [전달] |
+| 21 | 로봇 쪽 고침 셋을 할지(모두 로봇 배포가 필요): 꺼진 로봇이 peer 장애물로 계속 남는 문제(나이 제한), `stop.sh` 뒤 `joint_state_publisher`가 남는 문제, bt_navigator가 `compute_path_keep` 서버보다 먼저 떠서 bringup이 실패하는 문제(12-04에 2번) | `ros2camp-82` [전달] |
+| 22 | 관제를 다시 띄울 때 열린 주문을 이어받는 규칙(central 담당 팀원과 함께 정할 일). 그 전까지는 판 사이에 central 주문판을 비운다 | `ros2camp-82` [전달] |
+| 23 | pode-drive의 `exp/integration-test-2026-12-04`(보고서)와 `feat/clean-wait-first-order-2026-12-04`를 main에 병합할지. 팀 저장소는 #36 → #37 → 청소 기다림 PR 순서를 82가 제안했다 | `ros2camp-82` [전달] |
+| 24 | STATUS 브랜치 넷(`docs/status-2026-12-04-real-b`, `-refresh`, `-cpu-trim`, `-evening`)을 main에 합칠지. `-refresh` → `-cpu-trim` → `-evening`은 한 줄로 이어져 있고 `-real-b`는 따로다 | `ros2camp-f8` |
 | 4 | pode2에 깔린 것이 main(`b5b850d8`)이 아니라 `ae89155d` + MPPI `G` 묶음(`1f7cf743`)이다. main으로 맞출지 | `ros2camp-f8`(값은 `ros2camp-90` [전달]) |
 
 ## 5. FollowWall amcl 실물 판 (보류, `ros2camp-f8`)
@@ -193,13 +208,48 @@
 
 ## 7. 끝낼 때 PC 상태
 
-- 끝날 때 채운다: `.heavy_run.lock`, 남은 Gazebo · ROS 프로세스, 디스커버리 서버(192.168.0.252:11811), 로봇에 한 일.
+20:16에 f8이 `ls` · `pgrep` · `ss`로 확인한 값이다 [확정].
+
+- **`~/ros2camp/.heavy_run.lock`:** 없다(비어 있음).
+- **남은 Gazebo · ROS 프로세스:** `gz sim` · `controller_server` · `planner_server` · `bt_navigator` · `amcl` · `pc.launch` · `fleet_manager` · `rviz2` · `ros2 bag` · `ros2 launch` 프로세스가 없다.
+- **디스커버리 서버:** 켜져 있다(`fast-discovery-server -i 0 -p 11811`, pid 24026, UDP 11811에서 듣는 중). 계획대로 끄지 않았다.
+- **로봇에 한 일:** 저녁 계획 동안 로봇 배포 · 새 실물 판은 없다. 로봇 접속은 `ros2camp-90`의 pode2 bag 복사 한 번뿐이다([전달], 사용자가 직접 지시한 4번의 예외. ssh 접속 하나로 조회 · rsync · sha256sum만 하고 닫음). f8 · 53 · f7 · db는 로봇에 접속하지 않았다([전달], f8 자신은 [확정]).
+- **로봇 전원:** pode1 · pode2 · pode3이 꺼져 있다고 82가 전했다(18:24 ~ 18:25에 내림) [전달]. f8은 로봇에 접속하지 않으므로 확인하지 않았다.
+- **남긴 원자료(커밋하지 않음, 학원 PC):** `~/gz_runs/mppi_regen_2026-12-04`(2번), `~/gz_runs/team_sync_1204_gz/run_1`(팀 동기화 판), `~/ros2camp/podedrive_ws/cpu_trim_2026-12-04/pode2_bags/`(pode2 bag 사본, 472,460,219 바이트). 지울지는 사용자가 정한다.
+
+중간 기록:
+
 - 20:12 중간 값 [확정, `pgrep` · `ls`]: `.heavy_run.lock` 없음(2번 칸이 20:00쯤 끝남). `gz sim` · `controller_server` · `pc.launch` · `fleet_manager` 프로세스 없음. 디스커버리 서버(`fast-discovery-server -i 0 -p 11811`, pid 24026)는 켜져 있다.
 - 18:51 중간 값 [확정]: `.heavy_run.lock` 없음(팀 동기화 판이 놓음. db는 18:39 ~ 18:47에 잡았다고 전함).
 - 18:39 중간 값 [확정]: `.heavy_run.lock`은 `team_sync_1204_gz`(pid 491212, 18:39:38)가 잡고 있다.
 
 ## 8. 브랜치 확인 목록 (커밋 안 된 변경 없음 · 로컬 = 원격)
 
-- 끝날 때 채운다.
+20:16에 f8이 `git fetch` 뒤 작업 폴더마다 `git status --porcelain`(줄 수)과 `git rev-parse`(로컬 HEAD 대 `origin/<브랜치>`)로 확인한 값이다 [확정]. 팀 저장소 브랜치는 보지 않았다.
 
-진행 중 (2026-12-04 20:15)
+| 브랜치(개인 저장소) | 작업 폴더 | 로컬 = 원격 | 변경 |
+|---|---|---|---|
+| `feat/smac-padding-2026-12-04` | `.claude/worktrees/agent-a174c1dbdfaaa379b` | `1b548c82` 같음 | 0 |
+| `exp/mppi-fwd-2026-12-04` | `.claude/worktrees/agent-ae18bd0fc31c15d3a` | `8b02e817` 같음 | 0 |
+| `exp/mppi-e3-stall-2026-12-04`(낮 [가]) | `.claude/worktrees/agent-a32114243270535b5` | `d0bde47e` 같음 | 0 |
+| `exp/mppi-regen-2026-12-04` | `wt/regen-1204` | `17e4f71a` 같음 | 0 |
+| `exp/mppi-settle-2026-12-04` | `wt/settle-fix` | `9e84a11a` 같음 | 0 |
+| `exp/mppi-settle-v3-2026-12-04` | `wt/settle-v3` | `849f1ce3` 같음 | 0 |
+| `exp/mppi-settle-real-bundle-2026-12-04` | `wt/settle-v3-bundle` | `abed8b8b` 같음 | 0 |
+| `exp/g-first-call-2026-12-04` | `wt/g-first-call-1204` | `b7e17ed5` 같음 | 0 |
+| `exp/cpu-trim-2026-12-04` | `wt/cpu-trim-1204` | `0747a19c` 같음 | 0 |
+| `docs/status-2026-12-04-cpu-trim` | `wt/status-cpu-trim-1204` | `4eb9b91a` 같음 | 0 |
+| `docs/team-sync-gz-2026-12-04` | `wt/team-sync-gz-record` | `62561425` 같음 | 0 |
+| `exp/integration-test-2026-12-04` | `wt/it-report-1204` | `e1075396` 같음 | 0 |
+| `feat/clean-wait-first-order-2026-12-04` | `wt/clean-first-order` | `70898042` 같음(20:16에 시험 하나를 더한 커밋) | 0 |
+| `exp/real-follow-wall-amcl-2026-12-04` | `wt/fw-amcl-real` | `d4974937` 같음 | 0 |
+| `feat/cleaner-follow-wall-c2c4-2026-12-02` | `wt/fw-c2c4-1203` | `e4debd38` 같음 | 0 |
+| `docs/academy-report-2026-12-04` | `wt/academy-report-1204` | 이 커밋(push 뒤 확인) | 0 |
+| 팀 저장소 `test/it-1205`(참고) | `wt/it-1204-firstorder` | `9d2d8ee9`, 로컬 = 원격 [전달, 82] | 추적 안 되는 `run3/` 하나 |
+| `docs/status-2026-12-04-evening` | `wt/status-1204-evening` | `6729392f` 같음 | 0 |
+
+- 작업 폴더 경로에서 `wt/`는 `/home/ane/ros2camp/wt/`, `.claude/worktrees/`는 `/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/`다.
+- **맞지 않는 것:** `wt/it-1204-sync`(로컬 브랜치 `test/it-1204-sync`, `d20398e4`)에 추적되지 않는 파일이 2개 있다(`build_it.log`, `run2/`). 이 브랜치는 통합 시험용 로컬 브랜치이고 개인 저장소에 올리지 않았다([전달], db). f8은 손대지 않았다.
+- 낮에 쓰던 옛 작업 폴더 `.claude/worktrees/agent-af012b2163cc29368`(`exp/integration-test-2026-12-04`, 로컬 `a362ab36`)은 원격보다 커밋 하나가 뒤져 있고 앞선 커밋은 없다. 82가 `wt/it-report-1204`로 옮겨 작업했다.
+
+진행 중 (2026-12-04 20:17)
