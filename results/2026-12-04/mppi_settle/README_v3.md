@@ -56,7 +56,7 @@
 
 - **기준대로 올리지 않기를 권한다.** 판정이 미달이다. 멈춤 셋 가운데 둘은 `G`에도 나는 목표 앞 멈춤이지만, 2번 판은 정착 바로 뒤에 났고 정착과의 인과를 배제하지 못했다.
 - pode2는 오늘 MPPI CPU 판이 끝난 뒤 통합 테스트에 쓰기로 사용자가 정했다(FollowWall 세션 ros2camp-f8이 전달). 이 세션은 pode2에 아무것도 하지 않았다.
-- 그래도 확인 판(판정 없음)을 하기로 정하면 v2가 아니라 v3를 쓴다. 실물 묶음 브랜치 `exp/mppi-settle-real-bundle-2026-12-04`의 `pode/pode_delay_comp`를 `d6f1a0a9`로 맞춰 push해 두었다(6절). 배포는 하지 않았다.
+- 그래도 확인 판(판정 없음)을 하기로 정하면 v2가 아니라 v3를 쓴다. 실물 묶음 브랜치 `exp/mppi-settle-real-bundle-2026-12-04`의 `pode/pode_delay_comp`를 `d6f1a0a9`로 맞춰 `abed8b8b`로 push해 두었다(6절). 배포는 하지 않았다.
 - 실물에서 볼 위험: 시뮬 정착 토막의 길이 가운데값이 0.36 ~ 0.40 s로 상한 0.4 s에 붙어 있다(5절). 실물 회전 응답이 시뮬(τ 0.072 s)보다 느리면 시간 초과가 생길 수 있다 [추측]. 계획서의 멈춤 규칙(시간 초과가 정착의 절반을 넘으면 다음 B 스택을 돌지 않음)은 그대로 둔다.
 
 ## 1. 무엇을 했나
@@ -125,7 +125,8 @@
 
 ## 6. 실물 묶음 브랜치 (준비만, 배포 안 함)
 
-- `exp/mppi-settle-real-bundle-2026-12-04`에 `pode/pode_delay_comp`를 `d6f1a0a9`와 같게 맞추고 계획서에 v3 결과를 적어 push했다. 커밋과 시험 결과는 그 브랜치의 `docs/mppi_settle_real_plan_2026-12-04.md` 맨 위에 있다.
+- `exp/mppi-settle-real-bundle-2026-12-04` `abed8b8b`(바탕 `144fefb4`, v2 묶음 끝): `pode/pode_delay_comp`와 설계 문서를 `d6f1a0a9`와 같게 맞추고, 계획서 `docs/mppi_settle_real_plan_2026-12-04.md` 맨 위에 v3 결과를 적었다. 원격 브랜치 끝이 `abed8b8b`인 것을 `git ls-remote`로 확인했다 [확정].
+- 시험(학원 PC, `~/gg_build/settle-v3-bundle`): gtest shim 42 · 예측기 12 통과. pytest(`test_real_pode` · `test_bag_record` · `test_nav_config` · `test_nav2_launch`) 417 통과 · 2 실패 · 3 건너뜀. 실패 2개(FollowWall 시험 둘)는 시험 환경에 `pode_follow_wall`이 설치되지 않아 `PackageNotFoundError`가 난 것이다. `pode_follow_wall`을 빌드한 뒤 그 둘만 다시 돌려 2개 모두 통과했다 [확정].
 - 켜는 법과 끔 상태는 v2 묶음과 같다(`MPPI_G=1 MPPI_G_SETTLE=1 ./start.sh pode2 ...`). 정착 파라미터 이름 · 값(decel 2.0, 문턱 0.3, 상한 0.4 s)도 같다. 바뀐 것은 정착 명령의 정의와 충돌 검사 범위뿐이다.
 
 ## 7. 한계
