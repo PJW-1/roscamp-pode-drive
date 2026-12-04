@@ -1,0 +1,90 @@
+{
+ "ST_oe3": {
+  "decel": {
+   "n": 23,
+   "mean": 1.4263240178633003,
+   "median": 1.5183338032336429
+  },
+  "decel_skipped": 1,
+  "line": {
+   "ST_oe3": {
+    "timeouts": 0.0,
+    "settles": 23.0,
+    "timeout_frac": 0.0,
+    "pred_rate": 1.8376963350785342
+   }
+  },
+  "stalls": [
+   {
+    "controller": "FollowPathMPPI_G",
+    "leg": "to_oout",
+    "trial": 4,
+    "x": 0.341,
+    "y": 0.521,
+    "goal_m": 0.189,
+    "e3_front": false,
+    "how": "stall",
+    "stall_s": 11.447999999999979,
+    "blocked": 1,
+    "source": "ST_oe3"
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle",
+    "leg": "to_oout",
+    "trial": 2,
+    "x": 0.632,
+    "y": 0.227,
+    "goal_m": 0.598,
+    "e3_front": false,
+    "how": "stall",
+    "stall_s": 22.03200000000001,
+    "blocked": 2,
+    "source": "ST_oe3"
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle",
+    "leg": "to_oout",
+    "trial": 7,
+    "x": 0.246,
+    "y": 0.543,
+    "goal_m": 0.101,
+    "e3_front": false,
+    "how": "stall",
+    "stall_s": 11.232000000000085,
+    "blocked": 1,
+    "source": "ST_oe3"
+   }
+  ]
+ },
+ "ST_e3box": {
+  "decel": {
+   "n": 35,
+   "mean": 1.0957631535987815,
+   "median": 1.4272054504546368
+  },
+  "decel_skipped": 3,
+  "line": {
+   "ST_e3box": {
+    "timeouts": 0.0,
+    "settles": 38.0,
+    "timeout_frac": 0.0,
+    "pred_rate": 1.6800000000000002
+   }
+  },
+  "stalls": [
+   {
+    "controller": "FollowPathMPPI_G_settle",
+    "leg": "to_e3",
+    "trial": 9,
+    "x": 0.571,
+    "y": 0.249,
+    "goal_m": 0.069,
+    "e3_front": true,
+    "how": "stall",
+    "stall_s": 10.727999999999952,
+    "blocked": 1,
+    "source": "ST_e3box"
+   }
+  ]
+ }
+}

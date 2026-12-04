@@ -3,6 +3,7 @@
 - 브랜치 `exp/mppi-settle-2026-12-04`(바탕 `exp/mppi-0b6-2026-12-03` `642a6ac2`). main에 합치지 않는다. 실물 판 · 배포 · 로봇 접속은 하지 않았다.
 - 설계 `docs/mppi_settle_design_2026-12-04.md`, 판 전 기준 `docs/mppi_settle_criteria_2026-12-04.md`(칸 전 커밋 `325d7d7c`).
 - 칸 결과: `sim_v2/`(판정에 쓰는 칸, 코드 `bd0427e7`), `sim_v1/`(참고, 고치기 전 코드 `567484a5`, `ST_oe3`만).
+- **v3(명령 기준 감속, 브랜치 `exp/mppi-settle-v3-2026-12-04`) 결과는 `README_v3.md`에 있다.** 이 문서는 v1 · v2만 다룬다.
 
 ## 0. 먼저 읽을 것
 
