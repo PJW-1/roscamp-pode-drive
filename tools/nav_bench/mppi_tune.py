@@ -53,6 +53,8 @@ CANDIDATES = {
     "t078": {"delay_comp_tau_s": 0.078},
     # 12-04 넘김 정착(docs/mppi_settle_design_2026-12-04.md): G 위에 겹친다(G+settle). 값은 설계 기본값
     "settle": {"delay_comp_settle_enabled": True},
+    # 12-04 후진 금지(docs/mppi_fwd_criteria_2026-12-04.md): G 위에 겹친다(G+fwd)
+    "fwd": {"vx_min": 0.0},
 }
 
 

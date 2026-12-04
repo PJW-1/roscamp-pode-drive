@@ -529,3 +529,27 @@ def test_the_settle_file_g_block_is_the_0b6_g_block():
     new = yaml.safe_load((nav / "mppi_settle.yaml").read_text(encoding="utf-8"))
     key = "FollowPathMPPI_G"
     assert new["controller_server"]["ros__parameters"][key] == old["controller_server"]["ros__parameters"][key]
+
+
+def test_committed_fwd_file_differs_from_g_only_in_vx_min():
+    """G_fwd는 G에서 vx_min만 0으로 바꾼 것이다(docs/mppi_fwd_criteria_2026-12-04.md 2절). 커밋된 파일의 값을 견준다."""
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_fwd.yaml"
+    body = yaml.safe_load(path.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+    g, fwd = body["FollowPathMPPI_G"], body["FollowPathMPPI_G_fwd"]
+    assert {k for k in g.keys() | fwd.keys() if g.get(k, object()) != fwd.get(k, object())} == {"vx_min"}
+    assert g["vx_min"] == -0.05 and fwd["vx_min"] == 0.0
+    assert body["controller_plugins"][-2:] == ["FollowPathMPPI_G", "FollowPathMPPI_G_fwd"]
+
+
+def test_the_committed_fwd_file_is_what_the_tool_renders():
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_fwd.yaml"
+    assert path.read_text(encoding="utf-8") == tune.render(["G", "G+fwd"])
+
+
+def test_the_fwd_file_g_block_is_the_0b6_and_settle_g_block():
+    """이 칸의 G는 0b-7 · 정착 칸 G와 같은 블록이다."""
+    nav = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides"
+    key = "FollowPathMPPI_G"
+    blocks = [yaml.safe_load((nav / f).read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][key]
+              for f in ("mppi_0b6.yaml", "mppi_settle.yaml", "mppi_fwd.yaml")]
+    assert blocks[2] == blocks[0] == blocks[1]
