@@ -101,8 +101,10 @@ class LegEta:
             path, source = (None, "line") if found is None else (found[1], "path")
         used, speed = straight if path is None else path, eta_speed(p, mode)
         eta = used / speed
-        # 끝 보정: 로봇이 조각을 끝냈다고 알리는 순간까지. nav_goal만 본다. 다음 조각을
-        # 이미 받았으면 끝 nav_pass_m 앞에서 넘어가고(-), 아니면 서서 끝 방향으로 돈다(+)
+        # 끝 보정: 로봇이 조각을 끝냈다고 알리는 순간까지. nav_goal만 본다. 다음 조각을 이미
+        # 보냈으면(goal.edges가 넘어섬) 끝 nav_pass_m 앞에서 넘어가고(-), 아니면 서서 돈다(+).
+        # goal.edges는 갱신을 보낼 때 늘어나므로 로봇이 받기 전 · 거절할 때도 넘어감으로 본다
+        # (기록용 값의 한계)
         end_s = 0.0
         if mode == NAV_GOAL:
             ending = PASS if cut[2] < goal.edges else STOP

@@ -80,12 +80,13 @@ def main():
     for arm, runs in data.items():
         rs = list(runs.values())
         waits = [x for r in rs for x in r["spot_waited_s"]]
+        starts = sum(r["spot_waits"] for r in rs)
         p(f"| {arm} | {len(rs)} | {sum(r['orders_end'] is not None for r in rs)} "
           f"| {sum(r['stalled_at'] is not None for r in rs)} "
           f"| {sum(r['orders_end'] is None and r['stalled_at'] is None for r in rs)} "
           f"| {sum(r['fails'].get(c, 0) for r in rs for c in FAILS)} "
           f"| {sum(r['violations'] for r in rs)} | {sum(r['guard_stops'] for r in rs)} "
-          f"| {sum(r['fails'].get(c, 0) for r in rs for c in WARNS)} | {len(waits)} "
+          f"| {sum(r['fails'].get(c, 0) for r in rs for c in WARNS)} | {starts} "
           f"| {(statistics.mean(waits) if waits else 0):.1f} / {(max(waits) if waits else 0):.1f} |")
     p("")
     p("실패 사건 갈래별 내역: " + "; ".join(
@@ -94,10 +95,14 @@ def main():
             if n) or "없음") for arm, runs in data.items()) + "\n")
     for arm in ("wait", "both"):
         if arm in data:
-            ends = Counter()
+            ends, other = Counter(), Counter()
             for r in data[arm].values():
                 ends.update(r["spot_wait_ends"])
-            p(f"{arm} 기다림 끝난 까닭: " + (", ".join(f"{k} {n}" for k, n in ends.items()) or "없음")
+                other.update(r.get("spot_wait_other", {}))
+            p(f"{arm} 기다림 끝난 까닭(free 비어서 · limit 상한 · dock 도크 · other 그 밖 · "
+              "no_end 끝 사건 없음): "
+              + (", ".join(f"{k} {n}" for k, n in sorted(ends.items())) or "없음")
+              + ("; 그 밖: " + ", ".join(f"{k} {n}" for k, n in other.items()) if other else "")
               + "\n")
     # ---- T ----
     p("## T 주문 완료 시간(짝지은 seed, 켬 - off)\n")

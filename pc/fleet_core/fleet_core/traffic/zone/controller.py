@@ -85,5 +85,6 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, Ord
                 self._watch_retreat_wait(m, now)
             self._start_watch.watch(m, now, self.running)
             self._silent.watch_silent(m, now, self.running)
+            self._spot_wait_watch(m)
         self._watch_near(now)
         return self._watch_deadlock(now)

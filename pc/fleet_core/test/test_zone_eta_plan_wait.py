@@ -1,6 +1,6 @@
 """경로 ETA(eta_from_plan), leg_left 끝 보정, 곧 비워질 출고 대기 자리 기다리기(queue_spot_wait).
 
-- leg_left 끝 보정: nav_goal 조각은 다음 조각을 이미 받았으면 끝 nav_pass_m 앞에서 끝났다고 알리고,
+- leg_left 끝 보정: nav_goal 조각은 다음 조각을 이미 보냈으면 끝 nav_pass_m 앞에서 끝났다고 알리고,
   아니면 끝에 서서 끝 방향으로 돈다. done_m · done_s는 그 순간까지의 거리 · 시간이다.
 - eta_from_plan: 켜면 ETA(_eta_left_s: 차선 차례 · 주문 늘리기 · 대기 자리 기다리기)의
   nav_goal 첫 사슬 남은 거리를 보고받은 경로 길이로 잰다.
@@ -221,3 +221,95 @@ def test_a_robot_that_will_stand_at_o_x_is_not_waited_for(on):
     assert _targets(w, "pode2")[0] == "M_E", "round by the hall at once"
     assert _said(w) == []
     assert not w.problems
+
+
+# ---- 기다림 시작 장면(주인 pode1이 급행으로 O_X를 지나가고 pode2가 W에서 기다림) ----
+def _waiting_at_work(**changed):
+    params = replace(load_params(), queue_spot_wait=True, **changed)
+    w = Harness(layout="v7", starts={"pode1": "W_X", "pode2": "W", "pode3": "P-3"},
+                params=params)
+    w.report()
+    w.call("OUTBOUND", "pode1")
+    w.now += 0.05
+    w.call("OUTBOUND", "pode2")
+    assert w.run_until(lambda: "QUEUE_SPOT_WAIT" in w.codes("pode2"), 10.0), w.log[-10:]
+    w.step()
+    assert w.traffic._robots["pode2"].spot_wait is not None
+    assert "QUEUE_SPOT_WAIT_END" not in w.codes("pode2")
+    return w
+
+
+def _ends(w, robot="pode2"):
+    return [d for code, d in _said(w, robot) if code == "QUEUE_SPOT_WAIT_END"]
+
+
+def test_the_wait_ends_at_once_when_the_holder_waits_for_what_the_waiter_holds():
+    """주인이 기다리는 로봇이 쥔 W를 기다리면 순환이다: 바로 끝내고 지금 규칙으로 간다."""
+    w = _waiting_at_work()
+    t = w.traffic
+    pode1 = t._robots["pode1"]
+    t.grants.note_waiting("pode1", ["W"])
+    pode1.watch.wait.since, pode1.watch.wait.key = w.now, ("W",)
+    w.step()
+    ends = _ends(w)
+    assert len(ends) == 1 and ends[0].startswith("pode1 cannot move on after ")
+    w.run(3.0)
+    assert _targets(w, "pode2")[0] == "M_E"
+    assert len(_ends(w)) == 1
+
+
+def test_a_holder_that_waits_is_not_waited_for_from_the_start():
+    params = replace(load_params(), queue_spot_wait=True)
+    w = Harness(layout="v7", starts={"pode1": "W_X", "pode2": "W", "pode3": "P-3"},
+                params=params)
+    w.report()
+    w.call("OUTBOUND", "pode1")
+    assert w.run_until(lambda: w.traffic.grants.node_holder("O_X") == "pode1", 5.0)
+    t = w.traffic
+    pode1 = t._robots["pode1"]
+    assert t._frees_in(pode1, "O_X") is not None
+    pode1.watch.wait.since, pode1.watch.wait.key = w.now, ("W",)
+    assert t._frees_in(pode1, "O_X") is None
+    pode1.watch.wait.clear()
+    t.grants.note_waiting("pode1", ["W"])
+    assert t._frees_in(pode1, "O_X") is None
+
+
+def test_the_wait_ends_with_a_reason_when_the_dock_frees_first():
+    w = _waiting_at_work()
+    t = w.traffic
+    t._is_next = lambda m, station_id: m.name == "pode2" or type(t)._is_next(t, m, station_id)
+    t._dock_free = lambda m, dock: m.name == "pode2" or type(t)._dock_free(t, m, dock)
+    w.step()
+    assert _ends(w) and _ends(w)[0].startswith("OUTBOUND dock is free after ")
+    w.run(1.0)
+    assert len(_ends(w)) == 1
+
+
+def test_the_wait_ends_with_a_reason_when_the_robot_is_isolated():
+    w = _waiting_at_work()
+    t = w.traffic
+    t._fail(t._robots["pode2"], "TEST_FAULT")
+    w.step()
+    ends = _ends(w)
+    assert len(ends) == 1 and ends[0].startswith("robot is not available after ")
+    w.run(1.0)
+    assert len(_ends(w)) == 1
+
+
+def test_the_wait_ends_with_a_reason_when_the_destination_changes():
+    w = _waiting_at_work()
+    t = w.traffic
+    t._head_for(t._robots["pode2"], "TO_PARK", None)
+    w.step()
+    ends = _ends(w)
+    assert len(ends) == 1 and ends[0].startswith("destination changed after ")
+    w.run(1.0)
+    assert len(_ends(w)) == 1
+
+
+@pytest.mark.parametrize("changed", [{}, {"queue_spot_wait_max_s": 3.0}])
+def test_every_wait_has_exactly_one_end(changed):
+    w = _express_pass(queue_spot_wait=True, **changed)
+    codes = [code for code, _ in _said(w)]
+    assert codes.count("QUEUE_SPOT_WAIT") == codes.count("QUEUE_SPOT_WAIT_END") >= 1

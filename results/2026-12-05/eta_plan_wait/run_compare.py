@@ -34,6 +34,17 @@ FAIL_CODES = ("ROBOT_ISOLATED", "GOAL_FAILED", "DOCK_FAILED", "RETREAT_FAILED", 
 ROOT = None
 
 
+def end_kind(detail: str) -> str:
+    """QUEUE_SPOT_WAIT_END 까닭: 비어서(free) · 상한(limit) · 도크(dock) · 그 밖(other)."""
+    if " is free after " in detail and "dock" not in detail:
+        return "free"
+    if " is still held by " in detail:
+        return "limit"
+    if " dock is free after " in detail:
+        return "dock"
+    return "other"
+
+
 def setup(root):
     global ROOT
     ROOT = Path(root)
@@ -100,18 +111,26 @@ def run(task):
     ends = {}
     digest = hashlib.sha1()
     codes = Counter()
-    waits, wait_ends = [], Counter()
+    waits, wait_ends, starts, wait_other = [], Counter(), Counter(), Counter()
     for when, e in w.events:
         digest.update(f"{when:.3f}|{e.robot}|{e.code}|{e.detail}\n".encode())
         codes[e.code] += 1
         hit = SEG_DONE.match(e.detail) if e.code == "SEGMENT_DONE" else None
         if hit:
             ends.setdefault((hit[1], int(hit[2])), when)
+        if e.code == "QUEUE_SPOT_WAIT":
+            starts[e.robot] += 1
         if e.code == "QUEUE_SPOT_WAIT_END":
             got = WAITED.search(e.detail)
             waits.append(float(got[1]) if got else math.nan)
-            wait_ends[e.detail.split(" after ")[0].split(" is ")[-1] if " is " in e.detail
-                      else e.detail] += 1
+            wait_ends[end_kind(e.detail)] += 1
+            if end_kind(e.detail) == "other":
+                wait_other[e.detail.split(" after ")[0]] += 1
+            starts[e.robot] -= 1
+    # 끝 사건 없이 끝난 기다림(판 끝에 아직 기다리던 것 포함)
+    missing = sum(max(0, n) for n in starts.values())
+    if missing:
+        wait_ends["no_end"] += missing
     tracks = {n: Track(v) for n, v in poses.items()}
     hist = {}
     for s in samples:
@@ -140,8 +159,9 @@ def run(task):
             "n_events": len(w.events), "violations": len(w.violations),
             "guard_stops": w.guard_stops,
             "fails": {c: codes[c] for c in FAIL_CODES if codes[c]},
-            "spot_waits": len(waits), "spot_waited_s": [round(x, 1) for x in waits],
-            "spot_wait_ends": dict(wait_ends),
+            "spot_waits": sum(codes[c] for c in ("QUEUE_SPOT_WAIT",)),
+            "spot_waited_s": [round(x, 1) for x in waits],
+            "spot_wait_ends": dict(wait_ends), "spot_wait_other": dict(wait_other),
             "hist": {k: {f"{v:.3f}": n for v, n in sorted(c.items())} for k, c in hist.items()}}
 
 

@@ -14,6 +14,7 @@ class Turns:
         if m.phase in (TO_WORK, TO_OUTBOUND):
             station = site.stations[m.dest]
             if self._is_next(m, station.id) and self._dock_free(m, station.dock):
+                self._spot_wait_end(m, self._clock(), f"{station.id} dock is free")
                 yield station.dock, False
                 if self._may_stay(m):
                     return

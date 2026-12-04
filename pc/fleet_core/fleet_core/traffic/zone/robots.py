@@ -71,7 +71,7 @@ class LegLeft:
     left_m: float
     straight_s: float
     eta_s: float
-    # 끝 보정(nav_goal만): 다음 조각을 받았으면 -nav_pass_m 만큼의 시간, 아니면 끝에서 도는 시간
+    # 끝 보정(nav_goal만): 다음 조각을 보냈으면 -nav_pass_m 만큼의 시간, 아니면 끝에서 도는 시간
     end_s: float = 0.0
     done_m: float = 0.0  # 조각을 끝냈다고 알릴 때까지 남은 거리(left_m - 넘어가는 거리)
     done_s: float = 0.0  # eta_s + end_s (0 아래로 내려가지 않는다)
