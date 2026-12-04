@@ -98,19 +98,28 @@ def speed_before(poses, i, span=0.6):
 
 
 def segment_times(cmds, feeds):
-    """구간(로봇, 주문, seq)마다 base로 처음 들어온 시각과 끝난 시각. seq는 주문 안에서 1부터 센다."""
-    base_at, info, in_base = {}, {}, set()
+    """구간(로봇, 주문, seq)마다 처음 base로 들어온 시각과 끝난 시각. seq는 주문 안에서 1부터 센다.
+
+    첫 base 진입 뒤 경로가 바뀌었거나 base에서 빠졌다 다시 든 구간은 changed에 모은다(정확히 다시 세지 않는다).
+    """
+    base_at, info, changed = {}, {}, set()
+    in_base, last_base = set(), {}
     for c in cmds:
+        group = (c["robot"], c["order_id"])
+        now = set()
         for pos, seg in enumerate(c["base"] + c.get("horizon", [])):
             key = (c["robot"], c["order_id"], seg["seq_id"])
             if pos < len(c["base"]):
-                # 구간 정보는 base로 들어온 때의 것이다. 경로가 바뀌어 다시 들어오면 그때부터 센다.
-                if key not in in_base or info[key] != seg:
+                now.add(key)
+                if key not in in_base:
                     base_at[key] = c["t"]
+                elif info[key] != seg or key not in last_base.get(group, set()):
+                    changed.add(key)
                 info[key] = seg
                 in_base.add(key)
             elif key not in in_base:
                 info[key] = seg  # 아직 base에 안 든 구간은 가장 최근에 본 모양(다음 구간 모드 표시용)
+        last_base[group] = now
     done_at = {}
     seen_done = defaultdict(int)
     for t, r, order, done in sorted(feeds, key=lambda f: f[0]):
@@ -119,12 +128,12 @@ def segment_times(cmds, feeds):
         for s in range(seen_done[(r, order)] + 1, done + 1):
             done_at.setdefault((r, order, s), t)
         seen_done[(r, order)] = max(seen_done[(r, order)], done)
-    return base_at, done_at, info
+    return base_at, done_at, info, changed
 
 
 def analyse(path, date, run):
     cmds, feeds, poses = load(path)
-    base_at, done_at, info = segment_times(cmds, feeds)
+    base_at, done_at, info, changed = segment_times(cmds, feeds)
     rows = []
     spd = {r: speeds(p) for r, p in poses.items()}
     for key, seg in sorted(info.items(), key=lambda kv: base_at.get(kv[0], 0.0)):
@@ -159,7 +168,7 @@ def analyse(path, date, run):
                "dur_s": round(t1 - t0, 2), "len_m": round(length, 3), "stationary": int(stationary),
                "yaw0": round(yaw0, 3), "target": "" if target is None else round(target, 3),
                "turn_need": "" if target is None else round(abs(wrap(target - yaw0)), 3),
-               "order": order, "next_mode": (info.get((r, order, s + 1)) or {}).get("mode", ""),
+               "order": order, "path_changed": int(key in changed), "next_mode": (info.get((r, order, s + 1)) or {}).get("mode", ""),
                "end_yaw": round(seg["yaw"], 3)}
         if i_move is None:
             rows.append(row)
@@ -190,7 +199,7 @@ def analyse(path, date, run):
     return rows
 
 
-FIELDS = ["date", "run", "robot", "order", "seq", "mode", "t0", "dur_s", "len_m", "stationary", "yaw0", "target",
+FIELDS = ["date", "run", "robot", "order", "seq", "path_changed", "mode", "t0", "dur_s", "len_m", "stationary", "yaw0", "target",
           "turn_need", "depart_s", "turn_done", "cruise_mps", "cruise_n", "tail_s", "ends_at_rest",
           "next_mode", "end_yaw"]
 

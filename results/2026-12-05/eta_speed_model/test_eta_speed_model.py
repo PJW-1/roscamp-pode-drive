@@ -147,3 +147,59 @@ def test_the_departure_delay_does_not_count_the_first_3_cm_twice():
     pts = [row(turn_need=0.1 * i, depart_s=0.5 + 0.1 * i) for i in range(6)]
     ratio, a, b = fit.fit_model(pts)
     assert a == pytest.approx(0.5 - segments.MOVE_M / fit.V0)
+
+
+def changing_recording(tmp_path, kind):
+    """seq 1이 base에 든 뒤 경로가 바뀌거나(kind=mid: 주행 중, late: 끝난 뒤) 빠졌다 다시 든다(kind=reenter)."""
+    def seg(x1):
+        return {"seq_id": 1, "mode": "follow_path", "end_node": "N", "x": x1, "y": 0.0, "yaw": 0.0,
+                "path": [[0.0, 0.0, 0.0], [x1, 0.0, 0.0]]}
+
+    def cmd(t, goal, base):
+        return {"t": t, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": goal, "order_id": "o1",
+                "base": base, "horizon": []}
+    other = {"seq_id": 2, "mode": "follow_path", "end_node": "M", "x": 2.0, "y": 0.0, "yaw": 0.0,
+             "path": [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]}
+    lines = [{"recorded": True}, cmd(1000.0, 1, [seg(1.0)])]
+    if kind == "mid":
+        lines.append(cmd(1005.0, 2, [seg(1.2)]))
+    elif kind == "late":
+        lines.append(cmd(1013.0, 2, [seg(1.2)]))
+    elif kind == "reenter":
+        lines += [cmd(1004.0, 2, [other]), cmd(1006.0, 3, [seg(1.0)])]
+    t, x = 999.0, 0.0
+    while t < 1016.0:
+        if t >= 1000.5:
+            x = min(1.0, x + 0.01)
+        lines.append({"t": round(t, 2), "in": "on_robot_state", "args": ["pode1", x, 0.0, 0.0, "MOVING", 90.0, "pode1"]})
+        t += 0.1
+    lines.append({"t": 1011.0, "in": "on_move_feedback", "args": ["pode1", 1, 1, False, "", 0.0]})
+    path = tmp_path / f"{kind}.jsonl"
+    path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("kind", ["mid", "late", "reenter"])
+def test_a_segment_whose_path_changed_after_entering_base_is_marked(tmp_path, kind):
+    rows = [r for r in segments.analyse(changing_recording(tmp_path, kind), "d", "r") if r["seq"] == 1]
+    assert len(rows) == 1 and rows[0]["path_changed"] == 1
+
+
+def test_an_unchanged_segment_is_not_marked(tmp_path):
+    rows = segments.analyse(recording(tmp_path), "d", "r")
+    assert rows[0].get("path_changed", 0) == 0
+
+
+def test_marked_segments_stay_out_of_the_fits():
+    rows = [row(turn_need=0.1 * i, depart_s=0.5 + 0.1 * i) for i in range(6)]
+    rows.append(row(turn_need=0.3, depart_s=9.0, path_changed="1"))
+    assert len(fit.usable(rows)) == 6
+
+
+def test_the_departure_offset_uses_the_ratio_of_the_model():
+    pts = [row(cruise_mps=0.06, turn_need=0.1 * i, depart_s=1.0 + 0.1 * i) for i in range(6)]
+    ratio, a, b = fit.fit_model(pts)
+    assert ratio == pytest.approx(0.5)
+    assert a == pytest.approx(1.0 - segments.MOVE_M / (fit.V0 * 0.5))
+    total = fit.eta((ratio, a, b), row(len_m=1.2, turn_need=0.0))
+    assert total == pytest.approx(1.2 / 0.06 + a)

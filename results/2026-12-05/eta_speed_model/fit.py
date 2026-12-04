@@ -14,8 +14,9 @@ from collections import defaultdict
 from segments import MOVE_M  # noqa: E402  (출발 지연이 센 시작 거리)
 
 V0 = 0.12  # nav_speed_mps = follow_speed_mps
-# 출발 지연에는 처음 MOVE_M을 가는 시간이 들어 있다. ETA는 전체 길이를 따로 세므로 그만큼 뺀다
-MOVE_S = MOVE_M / V0
+# 출발 지연에는 처음 MOVE_M을 가는 시간이 들어 있다. ETA는 전체 길이를 모델 속도(V0 x 비율)로 따로 세므로 그만큼 뺀다
+def move_s(ratio=1.0):
+    return MOVE_M / (V0 * ratio)
 
 
 def ols(xs, ys):
@@ -40,6 +41,11 @@ def num(row, key):
     return float(v) if v not in ("", None) else None
 
 
+def usable(rows):
+    """경로가 바뀐 구간(path_changed)은 맞춤과 오차 표에서 뺀다."""
+    return [r for r in rows if r.get("path_changed", "0") in ("0", "", 0)]
+
+
 def read(path):
     rows = list(csv.DictReader(open(path, encoding="utf-8")))
     for r in rows:
@@ -54,9 +60,9 @@ def depart_rows(rows):
             and num(r, "turn_need") is not None]
 
 
-def depart_fit(rows):
+def depart_fit(rows, ratio=1.0):
     pts = depart_rows(rows)
-    fit = ols([num(r, "turn_need") for r in pts], [num(r, "depart_s") - MOVE_S for r in pts])
+    fit = ols([num(r, "turn_need") for r in pts], [num(r, "depart_s") - move_s(ratio) for r in pts])
     return pts, fit
 
 
@@ -90,7 +96,7 @@ def fit_model(train):
     """맞춘 날의 기록으로 (순항 비율, 출발 고정 a, 출발 회전 b)를 정한다."""
     v = [num(r, "cruise_mps") for r in train if num(r, "cruise_mps") is not None]
     ratio = min(1.0, st.median(v) / V0) if v else 1.0
-    _, fit = depart_fit(train)
+    _, fit = depart_fit(train, ratio)
     a, b = (max(0.0, fit[0]), max(0.0, fit[1])) if fit else (None, None)
     return ratio, a, b
 
@@ -111,8 +117,9 @@ def main():
     ap.add_argument("segments")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    rows = read(args.segments)
-    md = []
+    every = read(args.segments)
+    rows = usable(every)
+    md = [f"경로가 바뀐 구간 {len(every) - len(rows)}개를 뺀 {len(rows)}개(전체 {len(every)}개)로 맞췄다.\n"]
 
     # ---- 1. 출발 회전 ----
     md.append("## 1. 출발 회전 (서 있다가 구간을 시작한 것만)\n")
