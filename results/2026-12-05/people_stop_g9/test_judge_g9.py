@@ -68,13 +68,14 @@ def waits_5hz(t0, t1):
     return [{"t": round(t0 + i / 5, 3), "v": False} for i in range(int((t1 - t0) * 5) + 1)]
 
 
-def write_run(tmp, name, truth, fleet, box=BOX, waits=None):
-    """관제 기록은 truth 끝 시각에 마지막 상태를 하나 더해 판 끝을 맞춘다. people_wait는 기본 5 Hz."""
+def write_run(tmp, name, truth, fleet, box=BOX, waits=None, end_state=True):
+    """end_state: 관제 기록 끝에 truth 끝 시각의 상태를 하나 더해 판 끝을 맞춘다. people_wait는 기본 5 Hz."""
     run = tmp / name
     run.mkdir()
     head = {"recorded": True, "robots": ["pode1"]}
     last = truth[-1]
-    fleet = [*fleet, state(last["t"], (last["x"], last["y"]), "IDLE")]
+    if end_state:
+        fleet = [*fleet, state(last["t"], (last["x"], last["y"]), "IDLE")]
     (run / "fleet_record.jsonl").write_text(
         "".join(json.dumps(x) + "\n" for x in [head, *fleet]), encoding="utf-8")
     (run / "box_placed.json").write_text(json.dumps(box), encoding="utf-8")
@@ -115,7 +116,8 @@ def test_a_clean_run_passes_with_the_numbers_of_the_scene(tmp_path):
     assert row["valid"] and row["pass"], row
     assert row["contacts"] == 0 and row["box_min_m"] == pytest.approx(0.12, abs=0.01)
     assert row["reroute_s"] == pytest.approx(14.0, abs=0.3)
-    assert row["goal"] == "W" and row["goal_is_order_goal"] and row["arrive_t"] is not None
+    assert row["goal"] == "W" and row["reroute_goal"] == "W" and row["goal_is_order_goal"]
+    assert row["arrive_t"] is not None
     assert row["passed_box"] is False and row["passed_before"] is False
     assert row["south_min_y"] < 0.364
     assert row["mark"].startswith("O_IN->M_E") and row["blocked_t"] >= row["stop_t"]
@@ -166,7 +168,14 @@ def test_having_gone_past_the_box_before_the_reroute_fails(tmp_path):
 
 def test_a_reroute_to_another_goal_is_written_down_but_not_failed(tmp_path):
     row = jg.judge_run(good_run(tmp_path, goal="Q2"))
-    assert row["goal"] == "Q2" and row["goal_is_order_goal"] is False and row["pass"], row
+    assert row["reroute_goal"] == "Q2" and row["goal_is_order_goal"] is False and row["pass"], row
+
+
+def test_arrival_is_judged_at_the_order_goal_not_at_the_reroute_text(tmp_path):
+    to_q2 = [(0.49, 0.50), (0.64, 0.24), (1.66, 0.15)]  # Q2에서 끝나고 W에는 가지 않는다
+    row = jg.judge_run(good_run(tmp_path, goal="Q2", way=to_q2))
+    assert row["goal"] == "W" and row["arrive_t"] is None
+    assert "did not reach W after REROUTE" in row["fails"]
 
 
 def test_not_reaching_the_goal_after_the_reroute_fails(tmp_path):
@@ -194,12 +203,36 @@ def test_a_pause_shorter_than_one_second_is_not_a_stop(tmp_path):
     assert row["stop_t"] is not None and row["stop_t"] > first_still + 1.0
 
 
-def test_a_reroute_after_the_robot_left_the_stop_does_not_count(tmp_path):
+def test_the_first_reroute_after_the_stop_counts_even_after_the_robot_moved(tmp_path):
     stop_t = jg.judge_run(good_run(tmp_path, "probe"))["stop_t"]
-    # 정지 자리에서 17 s 서고 물러난다: 그 뒤 25 s의 REROUTE는 정지에 딸리지 않는다
+    # 정지 자리에서 17 s 서고 물러난 뒤 25 s의 REROUTE도 센다(기준에 0.10 m 제한이 없다)
     row = jg.judge_run(good_run(tmp_path, reroute_after=14.0, reroute_at=stop_t + 25.0))
-    assert row["reroute_t"] is None and not row["pass"]
-    assert row["fails"][0].startswith("no REROUTE after the stop")
+    assert row["reroute_s"] == pytest.approx(25.0, abs=0.01)
+    assert any("> 20 s" in f for f in row["fails"])
+
+
+def test_a_still_stretch_of_exactly_one_second_is_a_stop():
+    xy = toward_box(0.12)
+    truth = [(round(k * 0.05, 4), xy[0] - 0.1 + 0.005 * k, xy[1], BOX["yaw"]) for k in range(20)]
+    truth += [(round(1.0 + k * 0.05, 4), xy[0], xy[1], BOX["yaw"]) for k in range(21)]
+    vel = [(p[0], 0.1) for p in truth[:20]] + [(p[0], 0.0) for p in truth[20:]]
+    assert jg.first_stop(truth, vel, BOX, 0.0)[0] == 1.0
+    assert jg.first_stop(truth[:-1], vel[:-1], BOX, 0.0) is None  # 0.95 s
+
+
+def test_the_crossing_y_is_interpolated_at_the_box_x():
+    assert jg.crossed_box_x([(0, 0.90, 0.30), (1, 1.00, 0.60)], 0.952, 0.404)  # 0.456
+    assert not jg.crossed_box_x([(0, 0.90, 0.30), (1, 1.00, 0.45)], 0.952, 0.404)  # 0.378
+
+
+def test_a_crossing_segment_that_spans_the_reroute_time_is_checked(tmp_path):
+    past = [(0.952, 0.70), (1.30, 0.62), (1.645, 0.55), (1.66, 0.15), (1.86, 0.30), W]
+    probe = jg.judge_run(good_run(tmp_path, "probe", way=past))
+    rows = jg.read_jsonl(tmp_path / "probe" / "truth.jsonl")
+    a, b = next((a, b) for a, b in zip(rows, rows[1:]) if a["t"] > probe["stop_t"]
+                and a["x"] < BOX["x"] <= b["x"])
+    row = jg.judge_run(good_run(tmp_path, way=past, reroute_at=(a["t"] + b["t"]) / 2))
+    assert row["passed_before"] is False and row["passed_box"] is True and not row["pass"]
 
 
 def test_a_robot_that_moved_before_the_box_was_placed_makes_the_run_invalid(tmp_path):
@@ -219,10 +252,10 @@ def test_contacts_count_from_the_call_time_not_the_answer_time(tmp_path):
     assert row["contacts"] == 1
 
 
-def test_a_truth_gap_longer_than_half_a_second_makes_the_run_invalid(tmp_path):
+def test_a_truth_gap_longer_than_a_tenth_of_a_second_makes_the_run_invalid(tmp_path):
     run = good_run(tmp_path)
     rows = jg.read_jsonl(run / "truth.jsonl")
-    kept = [r for r in rows if not 20.0 < r["t"] < 20.6]
+    kept = [r for r in rows if not 20.0 < r["t"] < 20.12]  # 0.15 s 공백
     (run / "truth.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
     row = jg.judge_run(run)
     assert not row["valid"] and any("truth gap" in w for w in row["invalid"])
@@ -234,12 +267,33 @@ def test_truth_that_ends_before_the_fleet_record_makes_the_run_invalid(tmp_path)
     cut = rows[-1]["t"] - 5.0
     (run / "truth.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows if r["t"] <= cut),
                                      encoding="utf-8")
-    assert any("truth ends" in w for w in jg.judge_run(run)["invalid"])
+    assert any("at the end" in w for w in jg.judge_run(run)["invalid"])
 
 
 def test_truth_that_starts_after_the_box_call_makes_the_run_invalid(tmp_path):
     run = good_run(tmp_path, box={**BOX, "sim_t_call": -1.0})
-    assert any("truth starts" in w for w in jg.judge_run(run)["invalid"])
+    assert any("at the start" in w for w in jg.judge_run(run)["invalid"])
+
+
+def test_a_gap_right_after_the_box_call_makes_the_run_invalid(tmp_path):
+    run = good_run(tmp_path)  # sim_t_call 4.9
+    rows = jg.read_jsonl(run / "truth.jsonl")
+    kept = [r for r in rows if not 4.85 < r["t"] < 5.04]  # 호출 뒤 첫 표본 5.05
+    (run / "truth.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
+    assert any("at the start" in w for w in jg.judge_run(run)["invalid"])
+
+
+def test_the_window_reaches_the_arrival_when_the_fleet_record_ends_earlier(tmp_path):
+    run = good_run(tmp_path)
+    rows = jg.read_jsonl(run / "truth.jsonl")
+    lines = jg.read_jsonl(run / "fleet_record.jsonl")[:-1]  # 끝 상태를 빼면 관제 기록은 정지 근처에서 끝난다
+    (run / "fleet_record.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines),
+                                            encoding="utf-8")
+    hole = rows[-1]["t"] - 3.0
+    kept = [r for r in rows if not hole < r["t"] < hole + 0.5]
+    (run / "truth.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
+    row = jg.judge_run(run)
+    assert row["arrive_t"] is not None and any("truth gap" in w for w in row["invalid"])
 
 
 def test_too_few_people_wait_samples_make_the_run_invalid(tmp_path):
@@ -302,10 +356,12 @@ def test_the_goal_comes_from_the_reroute_text():
     assert jg.goal_of("backs out to O_IN, then another way") == "W"
 
 
-def test_bag_times_map_to_sim_time_through_the_nearest_truth():
+def test_bag_times_map_to_the_nearest_truth_within_0_2_s_without_extrapolating():
     pairs = [(1_000_000_000, 40.0), (2_000_000_000, 41.0)]
-    assert jg.to_sim(1_100_000_000, pairs) == pytest.approx(40.1)
-    assert jg.to_sim(1_900_000_000, pairs) == pytest.approx(40.9)
+    assert jg.to_sim(1_150_000_000, pairs) == 40.0
+    assert jg.to_sim(1_850_000_000, pairs) == 41.0
+    assert jg.to_sim(1_500_000_000, pairs) is None  # 가장 가까운 truth가 0.5 s 떨어짐
+    assert jg.to_sim(2_300_000_000, pairs) is None
     assert jg.to_sim(5, []) is None
 
 
@@ -325,8 +381,16 @@ def test_place_box_records_the_distance_before_the_call_and_right_after_the_box_
 
 def test_place_box_entry_waits_for_the_robot_inside_the_corridor_and_clear_of_the_box():
     box, _ = pb.box_of()
-    assert pb.ready("start", *O_IN, box)
+    assert not pb.ready("start", *O_IN, box)  # 첫 truth 직후: bag이 받기 시작하기를 기다린다
+    assert pb.ready("start", *O_IN, box, 2.0)
     assert not pb.ready("entry", *O_IN, box)  # x 0.49: 아직 통로 밖
     assert pb.ready("entry", 0.56, 0.61, box)  # 상자 중심에서 0.39 m
     assert not pb.ready("entry", 0.62, 0.61, box)  # 0.33 m: 놓기 거리 0.35 안
     assert not pb.ready("entry", 0.56, 0.30, box)  # 남쪽 통로
+
+
+def test_place_box_records_whether_a_new_truth_came_after_the_box_landed():
+    box, size = pb.box_of()
+    stale = pb.record("start", box, size, 4.9, 4.9, O_IN, 1, O_IN, fresh=False)
+    assert stale["after_truth"] is False and stale["sim_t"] == stale["sim_t_call"]
+    assert pb.record("start", box, size, 4.9, 5.0, O_IN, 1, O_IN)["after_truth"] is True

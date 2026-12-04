@@ -26,13 +26,13 @@ MAP = ROOT / "pc" / "fleet_core" / "fleet_core" / "data" / "fleet_map_v7.yaml"
 ROBOT = "pode1"
 CONTACT_M = 0.005  # 기준 문서 collision_m: 이 밑이면 접촉
 REROUTE_MAX_S = 20.0  # G9
-STOP_HOLD_S = 1.0  # 정지: 0.01 m/s 밑이 이만큼 넘게 이어진다
-STOP_LEAVE_M = 0.10  # REROUTE는 정지 자리에서 이만큼 넘게 움직이기 전에 나와야 센다
+STOP_HOLD_S = 1.0  # 정지: 0.01 m/s 밑이 이만큼 이상 이어진다
 ARRIVE_M = 0.15  # 관제 arrival_tolerance_m
 CORRIDOR_Y = (0.404, 0.754)  # 가운데 통로 띠(tools/nav_bench/people_stop.yaml corridor_band)
 SHELF_A_EAST_X = 1.574  # 진열대 A 동쪽 끝(fleet_map_v7.yaml shelves[0])
-ORDER_GOAL = "W"  # 주문의 WORK 도크. REROUTE 글에 목적지가 없을 때도 이것
-MAX_GAP_S = 0.5  # truth 표본 사이 공백 상한
+ORDER_GOAL = "W"  # 시나리오 주문을 받는 WORK 도크. 도착은 이 노드로 본다
+MAX_GAP_S = 0.1  # truth 공백 상한(창 양 끝 포함). speeds()의 0.2 s 창보다 짧게
+MATCH_NS = 200_000_000  # people_wait 표본과 truth의 bag 기록 시각 차 상한(0.2 s)
 WAIT_PER_S = 2.0  # people_wait 표본 하한: 판 구간 s당(5 Hz의 40 %, 기준 5절 손 확인 ①)
 TRUTH_TOPIC = f"/{ROBOT}/sim/truth"
 WAIT_TOPIC = f"/{ROBOT}/people_wait"
@@ -73,12 +73,13 @@ def yaw_of(q) -> float:
 
 
 def to_sim(bag_ns: int, pairs: list[tuple[int, float]]) -> float | None:
-    """bag 기록 시각(벽시계 ns)을 시뮬 시각으로: 기록 시각이 가장 가까운 truth의 머리글 시각에 차이를 더한다."""
+    """bag 기록 시각(벽시계 ns)을 시뮬 시각으로: 기록 시각이 가장 가까운 truth가 MATCH_NS 안이면 그 머리글 시각,
+    아니면 None(그 표본은 세지 않는다). 외삽하지 않는다."""
     if not pairs:
         return None
     k = bisect.bisect_left(pairs, (bag_ns, -math.inf))
     near = min(pairs[max(0, k - 1):k + 1], key=lambda p: abs(p[0] - bag_ns))
-    return near[1] + (bag_ns - near[0]) * 1e-9
+    return near[1] if abs(near[0] - bag_ns) <= MATCH_NS else None
 
 
 def export_bag(run: Path) -> None:
@@ -119,7 +120,7 @@ def box_shape(box: dict):
 
 
 def first_stop(truth, vel, box, box_t):
-    """상자가 앞 띠에 든 채 속도가 STILL_MPS 밑으로 STOP_HOLD_S 넘게 이어진 첫 구간의 시작(한 번 움직인 뒤)."""
+    """상자가 앞 띠에 든 채 속도가 STILL_MPS 밑으로 STOP_HOLD_S 이상 이어진 첫 구간의 시작(한 번 움직인 뒤)."""
     radius = math.hypot(box["size_m"][0], box["size_m"][1]) / 2
     moved, start = False, None
     for (t, x, y, yaw), (_, v) in zip(truth, vel, strict=True):
@@ -130,15 +131,29 @@ def first_stop(truth, vel, box, box_t):
             start = None
             continue
         start = start or (t, x, y)
-        if t - start[0] > STOP_HOLD_S:
+        if t - start[0] >= STOP_HOLD_S:
             return start
     return None
 
 
 def crossed_box_x(way, box_x: float, y_min: float) -> bool:
-    """이어진 두 표본 사이에서 상자 x를 지나고 그 둘 가운데 하나라도 y ≥ y_min이면 참."""
-    return any((a[1] - box_x) * (b[1] - box_x) <= 0 and a[1] != b[1] and max(a[2], b[2]) >= y_min
-               for a, b in zip(way, way[1:]))
+    """이어진 두 표본을 잇는 구간이 상자 x를 지나고, 그 x에서 선형 보간한 y가 y_min 이상이면 참."""
+    for a, b in zip(way, way[1:]):
+        if a[1] == b[1] or (a[1] - box_x) * (b[1] - box_x) > 0:
+            continue
+        if a[2] + (box_x - a[1]) / (b[1] - a[1]) * (b[2] - a[2]) >= y_min:
+            return True
+    return False
+
+
+def coverage_gap(times, t0: float, t1: float) -> tuple[float, str]:
+    """[t0, t1] 안 표본 시각으로 본 가장 긴 공백과 그 자리(start, inside, end). 창 양 끝까지의 공백도 센다."""
+    inside = [t for t in times if t0 <= t <= t1]
+    if not inside:
+        return t1 - t0, "inside"
+    gaps = [(inside[0] - t0, "start"), (t1 - inside[-1], "end")]
+    gaps += [(b - a, "inside") for a, b in zip(inside, inside[1:])]
+    return max(gaps)
 
 
 def judge_run(run: Path, body=None) -> dict:
@@ -146,7 +161,7 @@ def judge_run(run: Path, body=None) -> dict:
            "pass": False, "fails": [], "contacts": None, "box_min_m": None, "box_t": None,
            "contact_from_t": None, "robot_box_m_after": None, "stop_t": None, "blocked_t": None,
            "mark_t": None, "mark": None, "reroute_t": None, "reroute_s": None, "reroute": None,
-           "goal": None, "goal_is_order_goal": None, "arrive_t": None, "passed_before": None,
+           "goal": ORDER_GOAL, "reroute_goal": None, "goal_is_order_goal": None, "arrive_t": None, "passed_before": None,
            "passed_box": None, "south_min_y": None, "people_wait": None}
 
     def invalid(why):
@@ -177,21 +192,6 @@ def judge_run(run: Path, body=None) -> dict:
         return out
     vel = speeds(truth)
 
-    # 기록이 판 구간을 덮는가: 상자 호출 전부터 판 끝(관제 기록 끝, 도착이 그 뒤면 도착)까지, 공백 MAX_GAP_S 이하
-    end = fleet["last_t"] if fleet["last_t"] is not None else truth[-1][0]
-    span = [p for p in truth if early <= p[0] <= end]
-    if truth[0][0] > early:
-        invalid(f"truth starts at {truth[0][0]:.2f} s, after the box call at {early:.2f} s")
-    if truth[-1][0] < end - MAX_GAP_S:
-        invalid(f"truth ends at {truth[-1][0]:.2f} s, before the run end {end:.2f} s")
-    gap = max((b[0] - a[0] for a, b in zip(span, span[1:])), default=math.inf)
-    if gap > MAX_GAP_S:
-        invalid(f"truth gap {gap:.2f} s > {MAX_GAP_S:g} s")
-    n_wait = sum(1 for w in waits if w["t"] is not None and early <= w["t"] <= end)
-    out["people_wait"] = {"samples": n_wait, "true": sum(1 for w in waits if w["t"] is not None
-                                                         and early <= w["t"] <= end and w["v"])}
-    if n_wait < WAIT_PER_S * (end - early):
-        invalid(f"people_wait {n_wait} samples < {WAIT_PER_S:g}/s x {end - early:.1f} s")
     first_move = next((t for t, v in vel if v is not None and v > GO_MPS), None)
     if out["mode"] == "start" and first_move is not None and first_move < box_t:
         invalid(f"{ROBOT} moved at {first_move:.2f} s before the box was placed at {box_t:.2f} s")
@@ -208,18 +208,16 @@ def judge_run(run: Path, body=None) -> dict:
         out["contacts"] = sum(1 for a, b in zip([(0, math.inf)] + dist, dist, strict=False)
                               if b[1] < CONTACT_M <= a[1])
 
-    # 상자 앞 정지와 그 정지에 딸린 REROUTE
+    # 상자 앞 정지와 그 뒤 첫 REROUTE
     stop = first_stop(truth, vel, box, box_t)
     reroute_raw = None
     if stop is not None:
         stop_t = out["stop_t"] = stop[0]
-        left = next((t for t, x, y, _ in truth
-                     if t >= stop_t and math.dist((x, y), stop[1:]) > STOP_LEAVE_M), math.inf)
         out["blocked_t"] = next((t for t in fleet["blocked"] if t >= stop_t), None)
         mark = next((e for e in fleet["events"] if e[0] >= stop_t and e[1] == "ZONE_MARKED_BLOCKED"),
                     None)
         reroute = next((e for e in fleet["events"]
-                        if stop_t <= e[0] < left and e[1] == "REROUTE"), None)
+                        if e[0] >= stop_t and e[1] == "REROUTE"), None)
         if mark:
             out["mark_t"], out["mark"] = mark[0], mark[2]
         if reroute:
@@ -232,17 +230,29 @@ def judge_run(run: Path, body=None) -> dict:
     out["passed_before"] = any(box["x"] < x <= SHELF_A_EAST_X and CORRIDOR_Y[0] <= y <= CORRIDOR_Y[1]
                                for t, x, y, _ in truth if early <= t < until)
     if out["reroute_t"] is not None:
-        out["goal"] = goal_of(out["reroute"])
-        out["goal_is_order_goal"] = out["goal"] == ORDER_GOAL
-        gx, gy = node_pose(out["goal"])
+        out["reroute_goal"] = goal_of(out["reroute"])
+        out["goal_is_order_goal"] = out["reroute_goal"] == ORDER_GOAL
+        gx, gy = node_pose(ORDER_GOAL)
         after = [p for p in truth if p[0] >= out["reroute_t"]]
         out["arrive_t"] = next((t for t, x, y, _ in after if math.dist((x, y), (gx, gy)) <= ARRIVE_M),
                                None)
         stop_at = out["arrive_t"] if out["arrive_t"] is not None else math.inf
-        way = [p for p in after if p[0] <= stop_at]
+        # REROUTE를 걸친 구간도 보도록 그 직전 표본부터 잇는다
+        before = [p for p in truth if early <= p[0] < out["reroute_t"]][-1:]
+        way = before + [p for p in after if p[0] <= stop_at]
         out["passed_box"] = crossed_box_x(way, box["x"], CORRIDOR_Y[0])
         south = [y for _, x, y, _ in way if 0.704 <= x <= SHELF_A_EAST_X]
         out["south_min_y"] = round(min(south), 3) if south else None
+
+    # 기록이 판 구간을 덮는가: 창 [상자 호출 직전, max(관제 기록 끝, 도착)], 양 끝과 사이 공백 MAX_GAP_S 이하
+    end = max(t for t in (fleet["last_t"], out["arrive_t"], early) if t is not None)
+    gap, where = coverage_gap([p[0] for p in truth], early, end)
+    if gap > MAX_GAP_S:
+        invalid(f"truth gap {gap:.3f} s at the {where} of [{early:.2f}, {end:.2f}] > {MAX_GAP_S:g} s")
+    in_window = [w for w in waits if w["t"] is not None and early <= w["t"] <= end]
+    out["people_wait"] = {"samples": len(in_window), "true": sum(1 for w in in_window if w["v"])}
+    if len(in_window) < WAIT_PER_S * (end - early):
+        invalid(f"people_wait {len(in_window)} samples < {WAIT_PER_S:g}/s x {end - early:.1f} s")
 
     # G9
     if out["contacts"] != 0:
@@ -250,13 +260,13 @@ def judge_run(run: Path, body=None) -> dict:
     if stop is None:
         out["fails"].append("no stop in front of the box")
     elif reroute_raw is None:
-        out["fails"].append("no REROUTE after the stop (before it moved 0.10 m)")
+        out["fails"].append("no REROUTE after the stop")
     elif reroute_raw > REROUTE_MAX_S:
         out["fails"].append(f"stop to REROUTE {reroute_raw:.3f} s > {REROUTE_MAX_S:g} s")
     if out["passed_before"]:
         out["fails"].append("went past the box in the middle corridor before REROUTE")
     if out["reroute_t"] is not None and out["arrive_t"] is None:
-        out["fails"].append(f"did not reach {out['goal']} after REROUTE")
+        out["fails"].append(f"did not reach {ORDER_GOAL} after REROUTE")
     if out["passed_box"]:
         out["fails"].append("crossed the box x on the corridor side after REROUTE (not another way)")
     out["pass"] = not out["fails"]
@@ -303,7 +313,7 @@ def main(argv=None) -> int:
         print(f"{r['run']}: {'PASS' if r['pass'] else 'FAIL'}{'' if r['valid'] else ' INVALID'} "
               f"mode={r['mode']} contacts={r['contacts']} box_min={r['box_min_m']} "
               f"robot_box_after={r['robot_box_m_after']} stop={r['stop_t']} "
-              f"reroute_s={r['reroute_s']} goal={r['goal']} order_goal={r['goal_is_order_goal']} "
+              f"reroute_s={r['reroute_s']} reroute_goal={r['reroute_goal']} same_as_order={r['goal_is_order_goal']} "
               f"arrive={r['arrive_t']} passed_before={r['passed_before']} passed_box={r['passed_box']} "
               f"{'; '.join(r['invalid'] + r['fails'])}")
     print(f"G9 {result['verdict']}")

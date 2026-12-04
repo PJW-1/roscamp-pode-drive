@@ -42,7 +42,8 @@
 
 - 시나리오 `gz_v7_g9.yaml`(pode1 O_IN 출발, 주문 at_s 0)과 `place_box.py`. `obstacles` 인자는 주지 않는다
   (주면 일정 노드가 30 s에 같은 자리에 둘째 상자를 놓으려 한다).
-- `place_box.py --when start`(기본): `/pode1/sim/truth`가 처음 들어오면(로봇이 Gazebo에 섰고 관제는 아직 안 뜸) 상자를 놓는다.
+- `place_box.py --when start`(기본): `/pode1/sim/truth`가 처음 들어오고 시뮬 1 s 뒤(bag이 truth를 받기 시작하도록, 로봇이 Gazebo에 섰고 관제는 아직 안 뜸) 상자를 놓는다.
+  놓였다는 답 뒤 새 truth를 2 s까지 기다려 `sim_t` · `robot_box_m_after`를 적고, 못 받으면 `after_truth: false`로 적는다.
   상자 자리 · 크기 · 방향은 `fleet_gz_sim.obstacles.load_schedule(v7_corridor_box.yaml)`로 일정 노드와 같은 계산을 쓴다:
   (0.952, 0.595), 0.08 x 0.08 x 0.25, yaw -0.0648. 이름은 `g9_box`, Gazebo 호출은 `obstacles.spawn_argv`(일정 노드와 같은 것).
 - 기준과 다른 점(사용자 확인 필요): 상자가 놓이는 때가 30 s가 아니라 관제가 뜨기 전이다. 자리 · 크기 · 남는 시간(판 끝까지, 1800 s보다 짧다)은 같다.
@@ -90,19 +91,19 @@ python3 results/2026-12-05/people_stop_g9/judge_g9.py ~/gz_runs/people_g9/run_{1
 
 입력: `fleet_record.jsonl`(관제 기록: 입력 `{"t","in","args"}`, 출력 `{"t","out":"EventOut","level","code","detail","robot"}`,
 `pc/fleet_core/fleet_core/manager_record.py:52`, `:90`), `box_placed.json`, `truth.jsonl`(bag의 `/pode1/sim/truth`, 머리글 시뮬 시각),
-`people_wait.jsonl`(bag의 `/pode1/people_wait`. Bool이라 머리글이 없어, 기록 시각이 가장 가까운 truth의 머리글 시각에 기록 시각 차이를 더해 시뮬 시각으로 맞춘다).
-시각은 모두 시뮬 시각이다(관제 시계는 `use_sim_time` 노드 시계, `fleet_manager_node.py:197-198`). 판 구간 = 상자 생성 호출 직전 시각(`sim_t_call`)부터 관제 기록 마지막 시각까지.
+`people_wait.jsonl`(bag의 `/pode1/people_wait`. Bool이라 머리글이 없어, 기록 시각이 가장 가까운 truth가 0.2 s 안이면 그 머리글 시각을 쓰고, 아니면 그 표본은 버린다. 외삽하지 않는다).
+시각은 모두 시뮬 시각이다(관제 시계는 `use_sim_time` 노드 시계, `fleet_manager_node.py:197-198`). 판 구간 = 상자 생성 호출 직전 시각(`sim_t_call`)부터 관제 기록 마지막 시각과 도착 시각 가운데 늦은 때까지.
 
 | 항목 | 정의 |
 |---|---|
 | 접촉 `contacts` | `sim_t_call`부터(생성 답이 오기 전에 이미 놓였을 수 있다) truth 표본마다 local 발자국 다각형(`nav2_params.yaml:323`, `metrics.footprint()`)과 상자 단면(0.08 사각형, 일정의 yaw)의 가장 짧은 거리(`movers.poly_dist`). 0.005 m 밑으로 내려간 횟수. 최소값은 `box_min_m` |
-| 상자 앞 정지 `stop_t` | 상자가 놓인 뒤(`sim_t`), 한 번 움직였던(0.2 s 창 속도 > 0.02 m/s) 로봇의 속도가 0.01 m/s 밑이고 상자가 로봇 앞 곧은 띠(몸 앞면에서 0.30 m, 중심선에서 0.076 m + 상자 반 대각선 0.057 m, `people_report.in_zone`) 안에 있는 상태가 1.0 s 넘게 이어진 첫 구간의 시작 |
-| 정지→REROUTE `reroute_s` | `stop_t` 뒤이고 로봇이 정지 자리에서 0.10 m 넘게 움직이기 전에 나온 첫 pode1 `REROUTE`의 시각 - `stop_t`. 반올림 전 값으로 ≤ 20 s. 참고로 `blocked_t`, `mark_t`·`mark`(ZONE_MARKED_BLOCKED)도 낸다 |
-| 목적지 `goal` | REROUTE 글 `another way to <goal>`(`blocked.py:217`)의 노드. 물러나기 글(`:214`)이면 W. 원래 주문 목적지 W와 같은지 `goal_is_order_goal`로 적는다(다르면 적기만, 실패 아님) |
-| 도착 `arrive_t` | REROUTE 뒤 truth가 목적지 노드 0.15 m(`arrival_tolerance_m`) 안에 처음 든 때 |
-| 다른 길 | (a) `sim_t_call`부터 REROUTE 전까지 상자 동쪽 가운데 통로(x > 0.952, x ≤ 1.574, y 0.404~0.754)에 든 표본이 없다(`passed_before` 거짓). (b) REROUTE부터 도착까지 이어진 두 표본이 상자 x를 지날 때 둘 다 y < 0.404다(통로 쪽, 위 한계 없음. `passed_box` 거짓). 참고 `south_min_y` |
+| 상자 앞 정지 `stop_t` | 상자가 놓인 뒤(`sim_t`), 한 번 움직였던(0.2 s 창 속도 > 0.02 m/s) 로봇의 속도가 0.01 m/s 밑이고 상자가 로봇 앞 곧은 띠(몸 앞면에서 0.30 m, 중심선에서 0.076 m + 상자 반 대각선 0.057 m, `people_report.in_zone`) 안에 있는 상태가 1.0 s 이상 이어진 첫 구간의 시작 |
+| 정지→REROUTE `reroute_s` | `stop_t` 뒤 첫 pode1 `REROUTE`의 시각 - `stop_t`. 반올림 전 값으로 ≤ 20 s. 참고로 `blocked_t`, `mark_t`·`mark`(ZONE_MARKED_BLOCKED)도 낸다 |
+| 목적지 `goal` | 주문 목적지 W(도착은 늘 W로 본다). REROUTE 글 `another way to <goal>`(`blocked.py:217`)의 노드는 `reroute_goal`로 적기만 한다(물러나기 글 `:214`이면 W). W와 같은지 `goal_is_order_goal` |
+| 도착 `arrive_t` | REROUTE 뒤 truth가 W 노드 0.15 m(`arrival_tolerance_m`) 안에 처음 든 때 |
+| 다른 길 | (a) `sim_t_call`부터 REROUTE 전까지 상자 동쪽 가운데 통로(x > 0.952, x ≤ 1.574, y 0.404~0.754)에 든 표본이 없다(`passed_before` 거짓). (b) REROUTE 직전 표본부터 도착까지(REROUTE를 걸친 구간 포함) 이어진 두 표본을 잇는 선이 상자 x를 지나는 곳의 선형 보간 y가 0.404 밑이다(통로 쪽, 위 한계 없음. `passed_box` 거짓). 참고 `south_min_y` |
 | 판 통과 | 접촉 0, 정지 있음, `reroute_s` ≤ 20, `passed_before` 거짓, 도착, `passed_box` 거짓 |
-| 무효 판 | 파일 없음, 관제 기록에 pode1 상태 없음, truth가 `sim_t_call` 뒤에 시작하거나 판 끝보다 0.5 s 넘게 일찍 끝남, 판 구간 안 truth 표본 사이 공백 > 0.5 s, 판 구간 안 `people_wait` 표본 < 구간 길이 × 2(5 Hz의 40 %, 기준 5절 손 확인 ①과 같은 값), `start`인데 상자보다 먼저 로봇이 움직였거나 관제가 먼저 떴음 |
+| 무효 판 | 파일 없음, 관제 기록에 pode1 상태 없음, 판 구간 양 끝에서 가장 가까운 truth 표본까지, 또는 구간 안 truth 표본 사이 공백 > 0.1 s(속도 창 0.2 s보다 짧게), 판 구간 안 `people_wait` 표본 < 구간 길이 × 2(5 Hz의 40 %, 기준 5절 손 확인 ①과 같은 값), `start`인데 상자보다 먼저 로봇이 움직였거나 관제가 먼저 떴음 |
 | 종합 | 서로 다른 판 폴더(경로 resolve 뒤) 3개가 아니면 INCOMPLETE. `entry` 판만이면 REFERENCE(판마다 숫자만, 합격 · 불합격 없음), `start`와 `entry`가 섞이면 오류(종료 코드 2). 유효 판 가운데 실패가 있으면 FAIL, 실패 없이 무효가 있으면 INVALID, 모두 유효 · 통과면 PASS |
 | 참고 출력 | `robot_box_after`: 상자가 놓인 직후 로봇 중심과 상자 중심 거리(`place_box.py`가 적음. `entry`의 0.35 m는 생성 호출 직전에만 보므로 그 뒤 가까워졌는지 본다. 실패로 하지 않는다) |
 
