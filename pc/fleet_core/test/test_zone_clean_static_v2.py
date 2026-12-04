@@ -425,6 +425,37 @@ def test_static_obstacle_alone_requeue_keeps_no_parts():
     assert job.parts == []
 
 
+def test_a_requeue_near_the_end_before_reaching_the_start_does_not_finish_the_line():
+    w = _world()
+    k, a, b, line = _line_sent_far(w)
+    job = w.job
+    m = w.t._robots[CLEANER_NAME]
+    # 시작점에 간 적 없이 줄 끝 가까이 축 위에서 다리가 거둬졌다
+    w.pos[CLEANER_NAME] = w.at(a, b, math.dist(a, b) - 0.01)
+    w.step()
+    w.t._clean_cancel(m, job)
+    w.t._clean_requeue(m, job)
+    assert k not in job.done and job.queue[0] == k
+    assert job.segs[k] == (a, b) and job.parts == []
+
+
+def test_reaching_the_start_after_the_leg_was_cancelled_does_not_count():
+    w = _world()
+    k, a, b, line = _line_sent_far(w)
+    job = w.job
+    m = w.t._robots[CLEANER_NAME]
+    # 다리가 바깥에서 거둬진(STOP) 뒤 재개 전에 로봇이 시작점에 들어왔다
+    w.t._clean_cancel(m, job)
+    assert job.leg is not None and job.goal_id is None
+    w.pos[CLEANER_NAME] = a
+    w.report()
+    assert not job.line_reached
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.2)
+    w.report()
+    w.t._clean_requeue(m, job)
+    assert job.parts == [] and job.segs[k] == (a, b)
+
+
 # ---- 장애물로 미룬 가장자리 다리가 다른 까닭으로 포기되어도 못 덮은 칸으로 남긴다 ----
 def test_an_edge_deferred_by_an_obstacle_then_given_up_for_another_reason_is_lost():
     w = _world(clean_edge_every=1)

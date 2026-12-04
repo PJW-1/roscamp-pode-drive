@@ -1344,6 +1344,9 @@ class Cleaning:
         a, u, span = self._axis(job.segs[k])
         if leg.kind == DETOUR and d is not None:
             s = d.s0
+        elif self.params.clean_obstacle_skip_rest and not job.line_reached:
+            # 켬: 줄 시작점에 닿기 전이면 축 위에 서 있어도 진행점 0(줄을 끝냈다고 · 줄였다고 세지 않는다)
+            s = 0.0
         else:
             s = self._line_s(m, a, u, span)
         if k in job.waiting:
@@ -1826,8 +1829,9 @@ class Cleaning:
         self._clean_release(m, job, ended=False)
         self._watch_outside(m)
         leg = job.leg
+        # 그 다리가 살아 있을 때만 본다(거둔 뒤 재개 전에 시작점에 들어온 것은 세지 않는다)
         if (self.params.clean_obstacle_skip_rest and leg is not None and leg.kind == LINE
-                and not job.line_reached):
+                and job.goal_id is not None and not job.line_reached):
             job.line_reached = self._at_line_start(m, job, leg.line)
         if (job.detour is not None and leg is not None and leg.kind == DETOUR
                 and job.detour.trail[-1] != (m.x, m.y)):
