@@ -6,7 +6,7 @@
 ROOT는 pc/fleet_core · sim/fake_robots · tools가 있는 코드 뿌리다(main 비교는 main 작업 폴더).
 판 하나는 tools/cleaner_defer_sweep.py의 조건(지도, 청소 로봇 유무, 덮어쓰기)으로 ZoneWorld를 만들고,
 운반 주문이 모두 끝나거나, 90 s 동안 관제 사건이 없거나(멈춤), 900 s가 되면 끝낸다(headless_eta.py와 같다).
-0.5 s마다 운반 로봇의 지금 조각에 대해 관제 ETA(_left_s, 조각 끝까지)와, 있으면 leg_left 거리를 읽는다.
+0.5 s마다 운반 로봇의 지금 조각에 대해 관제 ETA(_eta_left_s, main은 _left_s, 조각 끝까지)와, 있으면 leg_left 거리를 읽는다.
 읽기만 하므로 판의 진행은 바뀌지 않는다(main 대 이 브랜치 끔의 사건 해시로 확인한다).
 """
 from __future__ import annotations
@@ -65,6 +65,8 @@ def run(task):
                   cleaners=() if kind == sweep.NO_CLEANER else (sweep.CLEANER,))
     t = w.traffic
     has_leg = hasattr(t, "leg_left")
+    # 관제가 판단에 쓰는 ETA: 이 브랜치는 _eta_left_s(끄면 _left_s와 같다), main은 _left_s
+    eta_of = getattr(t, "_eta_left_s", t._left_s)
     poses = {n: [] for n in sweep.TRANSPORTS}
     samples, last, last_event, stalled, orders_end = [], -1e9, 0.0, None, None
     while w.t < sweep.LIMIT_S:
@@ -89,7 +91,7 @@ def run(task):
                 leg = legs.get(n)
                 samples.append({"robot": n, "order_id": m.move_order.id, "seq": cut[0],
                                 "mode": m.route.edges[m.route.done].mode, "t": w.t,
-                                "eta_s": t._left_s(m, m.route, cut[2]),
+                                "eta_s": eta_of(m, m.route, cut[2]),
                                 "leg": None if leg is None else (
                                     leg.source, leg.straight_m, leg.left_m, leg.done_m)})
         if w.orders_done():
