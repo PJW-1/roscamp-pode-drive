@@ -22,9 +22,9 @@
 | 번호 | 일 | 브랜치 | 끝 커밋 | 판정 | 상태 |
 |---|---|---|---|---|---|
 | N1 | 월~목 실물 실행서 | `docs/real-week-runbook-2026-12-07` | `e33c3f25` | | 문서 끝(Codex 1회 반영: 멈춤 명령 시간 제한, 실패하면 묶음이 섬, 그만둘 때 `pode2_down`, 확인 · 주행 묶음 분리). CPU 스크립트는 고침 2회 뒤 3회차 검토 중(시험 50 passed). TT-74 판 스크립트 자리표시는 묶음 트랙이 채움 |
-| N2 | 팀 PR #37을 #36 위로 | 팀 저장소 새 브랜치 `feat/sync-pode-drive-on-1.5-2026-12-05` | `c468288` | **끝(push)**: #37 끝 `769a83c` + #36 끝 `3d0e0db` 병합. 충돌 둘(contract.yaml: version 1.6, 이력에 1.6 · 1.5 둘 다 / test_contract.py: 1.6 버전 시험만, 1.5 버전 시험은 버전이 1.6이라 뺌) | 시험(WSL): fleet_core 1988 passed · 7 xfailed(주 세션이 Windows에서도 1988 확인), fake_robots 881 passed · 3 skipped · 1 failed, fleet_manager 330 passed. 실패 1건(`test_ros_workcell.py::test_an_arm_error_shows_only_after_the_result_went_out`, 5 s 대기 시간 초과)은 #36 끝 · #37 끝에서도 같다. PR 브랜치 강제 push · 병합 없음, AI 표시 없음. Codex 검토 지적 하나(인터페이스 명세 머리말이 1.5로 남음, #37도 1.6 머리말을 안 올렸음)를 `c468288`로 고쳐 같은 새 브랜치에 이어 push(문서라 재검토 없음) |
+| N2 | 팀 PR #37을 #36 위로 | 팀 저장소 새 브랜치 `feat/sync-pode-drive-on-1.5-2026-12-05` | `c468288` | **끝(push)**: #37 끝 `769a83c` + #36 끝 `3d0e0db` 병합. 충돌 둘(contract.yaml: version 1.6, 이력에 1.6 · 1.5 둘 다 / test_contract.py: 1.6 버전 시험만, 1.5 버전 시험은 버전이 1.6이라 뺌) | 시험(WSL): fleet_core 1988 passed · 7 xfailed(주 세션이 Windows에서도 1988 확인), fake_robots 881 passed · 3 skipped · 1 failed, fleet_manager 330 passed. 실패 1건(`test_ros_workcell.py::test_an_arm_error_shows_only_after_the_result_went_out`, 5 s 대기 시간 초과)은 #36 끝 · #37 끝에서도 같다. 세 트리 비교(병합 / #36 끝 / #37 끝): fleet_core 1988 / 1918 / 1980, fleet_manager 330 / 327 / 329, fake_robots 881 / 878 / 881 passed + 같은 실패 1. PR 브랜치 강제 push · 병합 없음, AI 표시 없음. Codex 검토 지적 하나(인터페이스 명세 머리말이 1.5로 남음, #37도 1.6 머리말을 안 올렸음)를 `c468288`로 고쳐 같은 새 브랜치에 이어 push(문서라 재검토 없음) |
 | N3 | TT-74 실물 판정 기준 | `docs/tt74-real-criteria-2026-12-07` | `7eda3b8c` | 판 전 기준 확정 | **끝**(Codex 지적 5개 반영, 문서라 재검토 없음). 판에 쓸 코드(MPPI 묶음 · regen 스위치 · 판 · 분석 스크립트, 기준 7절 P1~P5)는 `exp/mppi-tt74-real-bundle-2026-12-05`에서 작업 중 |
-| N4 | ETA 후보 3 | `feat/eta-plan-wait-2026-12-05` | | | 작업 중 |
+| N4 | ETA 후보 3 | `feat/eta-plan-wait-2026-12-05` | `01e41ca5`(기준 `7a86b9f2`, 판 전) | 헤드리스 400판(조건 4 × seed 20 × 갈래 5): **R1 통과**(main 대 끔 80판 사건 해시 · 주문 끝 · 멈춤 모두 같음), **S 통과**(켬 세 갈래 모두 멈춤 0 · 실패 0 · 불변식 위반 1 = 끔과 같은 판), ETA MAE nav_goal 전체 3.202 → 3.072 s(−4.1 %, 같음) · 경로가 0.1 m 넘게 긴 표본 6.300 → 4.695 s(−25.5 %, **나아짐**), 주문 완료 시간은 모든 조건에서 2 % 안(같음), 대기 자리 기다림 58회 평균 2.5 s · 최대 7.1 s, 상한으로 끝난 것 0 | 결과 push, Codex 검토 중. 주 세션이 원본 판 파일로 R1 · S 수를 다시 셈(같음), fleet_core 2036 passed · 7 xfailed(Windows). 판 뒤 코드 변경 하나: 첫 판 묶음에서 `_left_s` 덮어쓰기가 믹스인 겹침 시험에 걸려 `_eta_left_s`로 나눴고, 표본기가 바탕 ETA를 읽던 것도 고쳐 400판을 다시 돌림(기준은 그대로). 켤지는 사용자 결정(4절) |
 | N5 | ETA 6 준비 | `feat/eta-speed-model-2026-12-05` | `bd3e554f` | 보정값 제안: 출발 고정 0.2 s, 출발 회전 0.9 rad/s, 순항 비율 1.0 그대로(실물 RPP 0.1192 m/s = 0.994배) | 끝(고침-검토 3회: 구간 정보 base 기준, 출발 지연 3 cm 중복 제거, 경로 바뀐 구간 제외(실제 0개)). 남은 문서 지적 둘은 4절 |
 | N6 | [라] 정착 기록 첫 호출 분석 | `exp/settle-first-call-2026-12-05` | `6764e42e` | **시뮬로는 판단 못 함**(두 controller 모두 큰 값 0) | 끝(Codex 2회: 1차 분석 고침, 2차 README 주장 약화) |
 | N7 | on_move_plan 결함 | `fix/on-move-plan-stale-2026-12-05` | `13201747` | **결함 확인 · 고침**: 지금 주문 · 보낸 조각이 아닌 경로가 현재 경로를 덮어써 청소 비키기가 곧은 띠로 되돌아감 | 끝(실패 시험 7개 먼저, fleet_core 2001 passed, fleet_manager 350 passed). Codex 2회: 로그 한 번 고침. 남은 지적(로봇을 치웠다 다시 넣으면 같은 경고가 한 번 더 남)은 동작에 영향이 없어 고치지 않음 |
@@ -98,6 +98,7 @@
 4. (N5) ETA 6 3회차 남은 것: README 51줄이 "경로가 바뀐 구간은 새 경로 · 새 진입 시각을 쓴다"고 하나 코드는 그 구간을 표시하고 맞춤에서 뺀다(실제 기록에는 0개라 숫자는 같다). 제외 시험이 `usable()` 개수만 본다.
 5. (N1) `robot_cpu_trim.sh` 3회차 검토에서 남은 것(고침-검토 3회를 채워 더 고치지 않음, `apply`는 사용자 결정 뒤에만 쓰므로 쓰기 전에 고칠지 정하면 된다): [확정] 이미 있는 상태 파일이 비었거나 깨져도 `apply`가 진행해 `revert` 기준이 없어진다. [확정] `systemctl` 조회의 끝 코드를 버려, 값을 찍은 뒤 오류로 끝나도 정상으로 받는다. [확정] 상태 파일에 같은 항목이 둘이면 첫 값만 본다. [확정] 변경 도중 한 명령이 실패하면 일부만 바뀐 채 끝나고 그 사실을 알리지 않는다. [확정] 변경 뒤 마지막 상태 조회의 ssh 실패가 끝 코드 255로 나온다. [확정] 시험의 가짜 `flock`은 실제로 잠그지 않고, 가짜 `pgrep`은 인자 경계를 보지 않는다.
 6. (N9) clean-wait 3회차 검토에서 남은 것(고침-검토 3회를 채움): 비교 스크립트가 빠진 필드를 문자열 `"<없음>"`으로 대신해 같은 값과 구분하지 못하고, JSON `false`와 `0`을 같게 본다. 실제 결과(30판 · 표)는 정규화한 JSON 문자열끼리 견주어도 같음을 따로 확인했다(주 세션, `runs strict True rows strict True`). README의 `<결과 폴더>`는 자리표시라 그대로 붙여 넣으면 안 된다.
+7. (N4) `eta_from_plan`을 켤지: 헤드리스에서 판 결과는 그대로이고 돌아가는 길의 ETA 오차만 25 % 줄었다. 실물에서 move_plan 보고가 켜져 있어야 효과가 있다. `queue_spot_wait`를 켤지: 헤드리스에서 주문 시간 이득을 보이지 못했고, W에서 기다리는 동안 WORK 도크를 쥐므로 운반 3대에서는 손해일 수 있다[추측]. 둘 다 기본 끔 그대로다.
 
 ## 5. PC 상태 (갱신 시각 기준)
 
@@ -107,4 +108,4 @@
 - "조용히" 표시 `.w5_quiet`: 지움.
 - worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
 
-진행 중 (2026-12-05 04:08)
+진행 중 (2026-12-05 04:12)
