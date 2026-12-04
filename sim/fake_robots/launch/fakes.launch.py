@@ -55,6 +55,7 @@ def _setup(context):
         "scenario", "fake_robots", "fake_arms", "fake_central", "use_sim_clock", "result_dir",
         "monitor", "map_file", "contract_file", "params_file")}
     arg["dock_wait_robots"] = LaunchConfiguration("dock_wait_robots", default="").perform(context)
+    arg["fake_bridge"] = LaunchConfiguration("fake_bridge", default="true").perform(context)
     scenario = _scenario_path(arg["scenario"])
     if not arg["map_file"]:
         arg["map_file"] = scenario_map_file(scenario)  # 시나리오가 고른 지도, 없으면 기본
@@ -96,8 +97,9 @@ def _setup(context):
         actions.append(node("fake_arm_node", f"fake_{arm}", arm_id=arm))
     if _truthy(arg["fake_central"]):
         actions.append(node("fake_central_node", "fake_central", params_file=arg["params_file"]))
-        # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(fleet_manager report_queue.py)
-        actions.append(node("fake_bridge_node", "fake_bridge"))
+        # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(report_queue.py)
+        if _truthy(arg["fake_bridge"]):
+            actions.append(node("fake_bridge_node", "fake_bridge"))
     if dock_robots:
         actions.append(node("real_dock_wait_node", "real_dock_wait", robots=" ".join(dock_robots)))
     if _truthy(arg["monitor"]):
@@ -119,6 +121,8 @@ def generate_launch_description():
         declare("fake_robots", ALL_ROBOTS, "space separated robots to fake (others are real)"),
         declare("fake_arms", ALL_ARMS, "arm_left and arm_right together (workcell), arm_ship"),
         declare("fake_central", "true", "run the central stand-in"),
+        declare("fake_bridge", "true",
+                "with the central stand-in, run the bridge stand-in too (false for a real bridge)"),
         declare("use_sim_clock", "true", "run the sim clock and use sim time everywhere"),
         declare("result_dir", "sim_result", "where the monitor writes summary.json and CSVs"),
         declare("monitor", "true", "run the scenario monitor, which shuts the launch down"),

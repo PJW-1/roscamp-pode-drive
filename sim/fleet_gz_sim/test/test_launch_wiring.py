@@ -516,6 +516,17 @@ def test_the_fleet_record_is_kept_in_the_result_folder_only_when_asked(made, tmp
         run(made, fleet_record="yes")
 
 
+
+def test_the_bridge_stand_in_runs_with_the_fake_central_unless_switched_off(made):
+    """진짜 브리지(service_bridge)를 따로 띄울 때는 fake_bridge:=false로 대역을 끈다."""
+    assert made.ARGS["fake_bridge"][0] == "true"
+    on = after_wait(run(made, layout="d", scenario=scenario("gz_d")))
+    assert len(nodes(on, "fake_bridge_node")) == 1 and nodes(on, "fake_central_node")
+    off = after_wait(run(made, layout="d", scenario=scenario("gz_d"), fake_bridge="false"))
+    assert not nodes(off, "fake_bridge_node") and nodes(off, "fake_central_node")
+    with pytest.raises(ValueError, match="fake_bridge"):
+        run(made, fake_bridge="yes")
+
 def test_the_bodies_of_other_robots_stay_out_of_the_costmaps_when_switched_off(made):
     actions = run(made, peer_obstacles="false")
     [stand_in] = nodes(actions, "sim_stand_in")

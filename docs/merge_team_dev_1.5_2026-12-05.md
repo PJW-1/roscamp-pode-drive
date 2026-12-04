@@ -29,6 +29,7 @@ Windows pytest, 끝난 뒤 지움): `50 failed, 70 passed in 2.48s`. 자세한 �
 | J3. 거절된 관리 명령 결과(ReportCommand accepted=false)는 다시 보내지 않음 | — | [확정] 반대로 한다. 팀은 false면 다시 보낸다(`report_queue.py:179-182`) | 팀 시험 `test_report_queue.py:353`, `test_report_flush.py:210`이 다시 보냄을 지킨다. **바뀜** |
 | K. 노드 보고 배선(`test_node_reports.py` 5개, `test_node_wiring.py`의 ReportOutbox 시험 8개): Hello 먼저, 보고는 epoch 뒤 순서대로, 실패하면 같은 번호로 다시, 받으면 한 번만, 거절은 ERROR 하나 | — | [확정] ListOpenTrips(J2)와 거절 명령(J3) 말고는 있다(`fleet_manager_node.py:816` `_flush_reports`) | `test_report_flush.py:73` · `:84` · `:102` · `:164` · `:175` · `:199`. 주문 한 건이 담기 · 교환을 거쳐 SHIPPED 보고까지 가는 노드 시험 `test_an_order_goes_through_fill_and_swap_to_its_report`는 팀 판에 없으나, 시험 대역에 브리지를 붙여(2.5) 이 브랜치에 되살렸다(통과) |
 | L. `test_zone_mixins.py`의 한 줄: OrderOrchestrator의 MRO가 `Faults` · `Stations` | — | [확정] 구조 시험이라 팀 코어(한 클래스)에는 해당 없음 | 동작 손실 없음 |
+| M. main 보고 설정 `bridge_reply_limit_s` · `bridge_retry_first_s` · `bridge_retry_max_s` · `bridge_max_in_flight`(`test_params_validate.py`의 브리지 설정 시험 3개) | — | [확정] 키와 검사는 남아 있으나(`params.py:156-159`, `:234-238`, `fleet_params.yaml:37-40`) 읽는 코드가 없다. 팀 대기열은 `report_retry_s` · `report_retry_max_s` · `report_max_in_flight`와 고정값 `REPORT_REPLY_LIMIT_S`를 쓴다(`fleet_manager_node.py:187-189`) | **이 네 값은 바꿔도 보고 동작이 바뀌지 않는다.** 키는 지우지 않았다(0.2의 10번) |
 
 J1 재현(병합 트리, Windows):
 `ReportQueue('b', 1.0, 10.0, 2.0, 4)`에 Hello를 답 없음으로 1100번 → `failure 1024 OverflowError int too large to convert to float`.
@@ -50,7 +51,10 @@ J1 재현(병합 트리, Windows):
 8. **fake 스테이션이 RECEIVED를 받게 한 것**(2.5). 계약에 있는 값이지만 사용자 파트 시뮬의 받는 값을 넓혔다.
 9. **브리지 대역을 central 대역과 함께 띄우는 것**(2.5). 팀 보고 방식에서는 브리지 없이 끝 보고가 central에 가지 않는다.
    이 후보에서는 central 대역을 띄우는 두 launch(`fakes.launch.py`, `gz.launch.py`)를 고쳤다. 진짜 central과 진짜 브리지로
-   돌릴 때는 바뀌는 것이 없다.
+   돌릴 때는 바뀌는 것이 없다. 진짜 브리지를 따로 띄울 때는 `fake_bridge:=false`로 대역을 끈다(기본 켬).
+10. **안 쓰이는 `bridge_*` 설정 네 개**(0.1 M). 지울지, 팀 대기열에 이어 줄지 정해야 한다. 지금은 바꿔도 아무 일이 없다.
+11. **시험 대역은 진짜 브리지를 흉내 내지 않는다**(2.5, 4절). 새 fleet의 Hello가 진행 중 운반 건을 HELD로 바꾸는 것,
+    ReportTrip의 DB 오류 거절 · 늦은 보고(LATE_REPORT)는 이 브랜치의 어느 시험도 보지 않는다.
 
 ## 1. 병합 방법
 
@@ -177,6 +181,12 @@ FORCED_PARTIAL · TRIP_RECEIVED), `common/validate.py`, `pode/pode_fsm/test/test
   (`orchestrator.py:514-518`, Q-03, 계약 ReportTrip `STATUS_RECEIVED`). fake는 `TRIP_STATUSES`만 받아 배치 c의
   `comm_loss_reinstate` 상황 시험 9개가 실패했다(WSL fake_robots 첫 판 `9 failed`). 고친 뒤 상황 시험만 다시 돌려
   `206 passed, 30 xfailed`. 받는 값을 넓힌 것이라 0.2의 8번에 올렸다.
+  Codex 지적으로 더 고쳤다: RECEIVED가 오면 그 주문의 보류(`held`)를 풀고, "같은 사유 보류 두 번" 위반은 마지막 RECEIVED
+  뒤의 보류 보고만 센다(`stations.py`의 `_put_back`). 전에는 ARM_FAULT 보류 → 강제 출고로 RECEIVED(`orchestrator.py:441-447`)
+  → 다시 ARM_FAULT 보류가 오면 옛 보고 때문에 `held twice for ARM_FAULT` 위반이 됐다. 시험
+  `test_world_central.py::test_an_arm_fault_hold_put_back_to_received_may_be_held_again`(고치기 전 실패 확인)과
+  `test_without_a_put_back_the_same_hold_twice_is_still_a_violation`(되돌림 없는 반복은 여전히 위반)을 더했다.
+  `hold_reports`(받은 보류 보고 전부)는 그대로 남긴다.
 - `docs/plan_flip_2026-11-24/fleet_params_plan_split.yaml`의 `report_retry_s`를 새 기본(1.0)에 맞추고
   `report_retry_max_s: 10.0`을 더했다. 이 파일은 "기본 파일과 plan_split만 다르다"를 시험이 지킨다(`test_zone_plan_split.py`).
 - `test_params_validate.py`의 `OPTIONAL` 목록 시험에 `report_retry_max_s`를 더했다.
@@ -198,6 +208,15 @@ FORCED_PARTIAL · TRIP_RECEIVED), `common/validate.py`, `pode/pode_fsm/test/test
   - `sim/fleet_gz_sim/launch/gz.launch.py`도 central 대역을 직접 띄우므로 같은 줄을 더했고, 띄우는 fake 목록 시험
     (`sim/fleet_gz_sim/test/test_launch_wiring.py::test_the_fleet_runs_the_layout_map_after_every_pode_is_ready`)의 기대에
     `fake_bridge_node`를 더했다. Gazebo는 돌리지 않았다.
+  - 두 launch에 `fake_bridge` 인자(기본 `true`)를 더했다. `false`면 central 대역만 띄운다(진짜 브리지와 함께 쓸 때).
+    시험: `test_launch_dock_wait.py::test_the_bridge_stand_in_can_be_switched_off_for_a_real_bridge`,
+    `test_launch_wiring.py::test_the_bridge_stand_in_runs_with_the_fake_central_unless_switched_off`(오타 값은 ValueError).
+  - **대역의 한계.** 시험 `World`의 Hello · ReportTrip(`test_node_wiring.py`)와 `fake_bridge_node`는 늘 받아들이고 HELD를
+    만들지 않는다. 진짜 브리지는 (가) 다른 boot_id의 Hello가 오면 epoch를 올리고 진행 중 운반 건을 모두
+    HELD(FLEET_RESTART)로 바꾸고(`pc/service_bridge/service_bridge/core/hello.py:52-59`, `_hold_active` `:78`),
+    (나) ReportTrip을 DB 오류일 때만 accepted=false로 거절하며(`core/reports.py:30-37`), 모르는 건 · 허용 안 되는 전이는
+    accepted=true에 LATE_REPORT로 답한다(`:46-47`, `_late` `:177`). 이 셋은 이 브랜치의 노드 시험 · 시뮬이 보지 않는다.
+    특히 `test_fms_restart`는 대역 덕에 통과하지만, 진짜 브리지라면 FMS를 다시 띄울 때 진행 중 주문이 HELD가 된다 [추측].
 
 ### 2.6 지운 시험 하나하나
 
@@ -315,7 +334,31 @@ main에 이미 있던 12건(`test_zone_clean_plan.py` 11, `test_zone_clean_yield
 | 시험 파일 삭제 | `pc/fleet_manager/test/test_bridge_outbox.py`(14) · `test_node_reports.py`(5) | main `BridgeOutbox` · `BridgeReports`를 지우고 팀 `ReportQueue`로 바꿈. 잃는 동작: 0.1 J1 · J2, 바뀐 동작: J3 |
 | 시험 삭제 | `pc/fleet_manager/test/test_node_wiring.py`의 `ReportOutbox` 시험 8개(2.6) | 같은 까닭(시험 대상 클래스가 없어짐) |
 | 시험 한 줄 삭제 | `pc/fleet_core/test/test_zone_mixins.py`의 `OrderOrchestrator.__mro__` 줄 | 구조 시험. 팀 코어에는 mixin이 없다(0.1 L) |
-| 받는 값 넓힘 | `sim/fake_robots/fake_robots/world/stations.py`가 `TRIP_RECEIVED`도 받음 | 팀 코어가 내는 계약 값(2.5). 안전 검사는 아니다 |
+| 받는 값 넓힘 | `sim/fake_robots/fake_robots/world/stations.py`가 `TRIP_RECEIVED`도 받고, 받으면 그 주문의 보류를 풂 | 팀 코어가 내는 계약 값(2.5). 되돌림 없는 같은 사유 반복은 여전히 위반. 안전 검사는 아니다 |
+| 대역이 늘 성공 | 시험 `World`의 Hello · ReportTrip, `fake_bridge_node` | 진짜 브리지의 Hello 때 HELD(FLEET_RESTART), DB 오류 거절, LATE_REPORT를 보지 않는다(2.5 "대역의 한계") |
+| 시험 함수 삭제(남은 파일 안) | 아래 표, 11개 파일 54개 | 아래 까닭 |
+
+### 4.1 남은 파일 안에서 지운 시험 함수
+
+`git diff b5b850d8 HEAD -- '*/test/*'`로 main에 있던 `def test_*`가 같은 파일의 이 브랜치 판에 없는 것을 셌다(파일째 지운 7개
+파일 137개는 위 표). 이름이 바뀌어 같은 것을 지키는 경우도 센 수에 들어 있다.
+
+| 파일 | 수 | 지운 시험 | 까닭 · 대체 |
+|---|---|---|---|
+| `pc/fleet_core/test/test_manager.py` | 13 | `test_a_real_fill_opens_the_trip_out_by_name`, `test_a_trip_stuck_during_service_stop_is_still_caught_as_stalled`, `test_an_arm_error_while_filling_holds_the_order_through_the_manager`, `test_an_arm_fault_holds_the_order_and_leaves_the_robot_in_service`, `test_an_order_goes_from_the_dock_to_the_fill`, `test_clearing_a_robot_in_two_calls_puts_its_order_back_once`, `test_confirm_clear_reaches_both_cores`, `test_force_ship_goes_through_the_manager`, `test_recovery_after_a_real_fill_still_heads_to_outbound`, `test_service_stop_dispatches_no_waiting_order`, `test_service_stop_lets_a_robot_that_shipped_leave_the_outbound_station`, `test_service_stop_lets_the_started_trip_reach_the_outbound_station`, `test_the_fill_result_fields_reach_the_arm_report` | 충돌 덩어리를 팀 판으로 풀며 빠짐(main 코어를 매니저로 몰던 시험). force_ship은 팀 `test_force_ship_goes_to_the_orders_side_and_returns_its_answer`(`test_manager.py:330`)가 지킨다. 나머지(실제 주문의 도킹 → 담기, 치움 두 번에 한 번 되돌림, 팔 고장 보류, 서비스 정지 중 출고 · 정체 감지 등)를 매니저를 거쳐 지키는 팀 시험은 찾지 못했다 [추측] |
+| `pc/fleet_core/test/test_zone_tick_order.py` | 2 | `test_in_production_an_arm_timeout_holds_the_order_inside_the_same_tick`, `test_in_production_the_arm_job_starts_in_the_tick_after_the_dock_result` | 팀 판의 대체 `test_in_production_an_arm_timeout_is_an_arm_fault_inside_the_same_tick`(`:168`)은 ArmLost · ArmFault가 같은 틱인지만 보고, main이 보던 "같은 틱에 ReportOrder HELD(ARM_FAULT), Pode 격리 없음, 교통에서 쓸 수 있음"을 잃었다 |
+| `pc/fleet_core/test/test_params_validate.py` | 3 | `test_bridge_max_in_flight_is_a_positive_integer`, `test_the_bridge_retry_cannot_start_above_its_cap`, `test_the_bridge_timings_ship_as_the_ir_40_table` | 충돌 풀이에서 빠짐. 검사 코드(`params.py:234-238`)는 남아 있으나 시험이 없다. 값 자체를 아무도 읽지 않는다(0.1 M) |
+| `pc/fleet_core/test/test_arm_jobs.py` | 4 | `test_a_swap_that_took_the_basket_and_failed_reports_the_order_before_the_retry_warning`, `test_an_arm_error_while_filling_holds_the_order_for_the_arm`, `test_removing_a_robot_cancels_its_goal_before_the_order_is_held`, `test_the_orders_ask_the_arm_and_send_no_goal_themselves` | 팀 판 파일(2.4). 팀 판의 비슷한 이름 `..._passes_the_take_on_before_the_retry_warning`(`:350`), `test_removing_a_robot_cancels_its_goal_first`(`:359`)는 주문 보고 순서 대신 팔 층 출력만 본다 |
+| `pc/fleet_core/test/test_contract.py` | 2 | `test_contract_1_1_has_the_move_plan_topic`, `test_the_contract_is_version_1_1` | 번호가 1.6으로 바뀐 같은 시험이 있다(손실 아님) |
+| `pc/fleet_core/test/test_mode_block.py` | 1 | `test_it_takes_trips_again_when_the_mode_matches` | 팀 판 파일. 팀 `test_it_is_called_again_when_the_mode_matches`(`:62`)가 비슷한 것을 본다 [추측] |
+| `pc/fleet_core/test/test_trip_command.py` | 1 | `test_without_an_order_handler_it_is_not_implemented` | 팀 판 파일. 팀 코어에는 늘 처리기가 있어 해당 없음 [추측] |
+| `pc/fleet_manager/test/test_adapters.py` | 6 | `test_a_command_result_goes_as_a_report_command`, `test_a_progress_report_goes_as_a_trip_report_with_the_full_state`, `test_a_warning_goes_as_a_report_event_with_its_id_and_robot`, `test_an_order_end_goes_as_a_trip_report_with_cancelled_and_its_reason`, `test_duplicate_and_late_count_as_delivered`, `test_open_trips_come_out_as_plain_values` | main 어댑터(ReportEvent · ListOpenTrips · BridgeReports용)와 함께 빠짐. 보고 요청 만들기는 팀 `test_order_report_adapters.py`가 본다. ReportEvent · ListOpenTrips는 잃음(0.1 J2) |
+| `pc/fleet_manager/test/test_goal_tracker.py` | 13 | `test_a_failed_request_frees_its_place`, `test_each_report_resend_draws_its_own_delay`, `test_finishing_a_report_hands_back_its_other_waiting_requests`, `test_no_more_requests_than_the_limit_wait_for_an_answer`, `test_only_requests_past_the_reply_limit_are_handed_back`, `test_outbox_drops_a_report_once_it_is_done`, `test_outbox_keeps_reports_until_the_service_is_ready`, `test_outbox_says_when_a_second_reply_finds_the_report_already_gone`, `test_outbox_sends_a_report_again_only_after_the_retry_period`, `test_outbox_sends_nothing_while_the_service_is_gone_and_at_once_when_it_is_back`, `test_outbox_takes_reports_that_cannot_be_hashed`, `test_the_default_report_delay_stays_within_20_percent`, `test_the_report_retry_waits_between_0_8_and_1_2_of_the_period` | main `ReportOutbox`와 함께 빠짐. 대부분 팀 `test_report_queue.py`가 본다(0.1 J). "해시 안 되는 보고도 받음"은 팀 판에서 확인하지 않았다 [추측] |
+| `pc/fleet_manager/test/test_node_wiring.py` | 8 | ReportOutbox 시험 8개(2.6) | 위 표 |
+| `sim/fake_robots/test/test_dock_wait.py` | 1 | `test_real_two_orders_are_the_first_four_of_gz_v7_shifted_20_s` | 실물 시나리오 상품 코드가 바뀌어 gz_v7과 같지 않음(2.4, 0.2의 4번) |
+
+이 지적 전 4절에는 `test_manager` · `test_zone_tick_order` · `test_params_validate` · `test_arm_jobs` · `test_contract` ·
+`test_mode_block` · `test_trip_command` · `test_adapters` · `test_goal_tracker` · `test_dock_wait`의 46개가 빠져 있었다.
 
 안전 검사(정지 · 잠금 · 격리 판단)는 느슨하게 하지 않았다. 다만 주문 코어를 바꾸면 격리된 로봇의 주문을 보류하는
 처리(0.1 A)가 없어진다. 로봇을 격리하는 교통 층 판단은 그대로다.

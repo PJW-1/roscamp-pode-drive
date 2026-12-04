@@ -43,6 +43,8 @@ ARGS = {
     "fleet_params_file": ("", "관제 파라미터 파일. 비우면 설치된 fleet_params.yaml, 경로 없는"
                               " 이름이면 fleet_core/data/<이름>.yaml"),
     "monitor": ("true", "시나리오 판정. 끝나면 launch를 끝낸다"),
+    "fake_bridge": ("true", "가짜 central과 함께 브리지 대역(Hello · ReportTrip)을 띄운다."
+                            " 진짜 브리지를 따로 띄울 때는 false"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)."
                       " 비면 장애물 없음. d2_yard_express는 마당 하나, 급행 하나"),
     "sim_dock_stub": ("false", "true면 시뮬 전용 도킹 대역: 도크 지점 근처면 몇 초 뒤 성공."
@@ -272,10 +274,11 @@ def params_for(params_file: str, result_dir: str, battery_low_pct: str = "") -> 
 def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
           layout: str, params_file: str = "", obstacles_file: str = "", check: bool = True,
           scenario_seed: int | None = None, use_order_model: bool | None = None,
-          record: str = "", cleaners: str = "") -> list:
+          record: str = "", cleaners: str = "", bridge: bool = True) -> list:
     """진짜 관제와 가짜 작업셀, 출고 팔, central, 모니터, 장애물(있으면). 모두 Gazebo 시계.
     record: 관제 기록 파일(비면 안 남김). layout: map_file(배치 이름). scenario_seed, use_order_model: None이면 넘기지 않는다.
     cleaners: 관제 노드 파라미터 cleaners(청소 로봇 이름). 비면 넘기지 않는다.
+    bridge: 가짜 central과 함께 브리지 대역(fake_bridge_node)을 띄울지.
     """
     from fake_robots.common import split_fake_arms
     from fleet_core.fleet_map import load_fleet_map
@@ -300,7 +303,8 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
     actions += [fake("fake_arm_node", f"fake_{arm}", arm_id=arm) for arm in swap_arms]
     actions.append(fake("fake_central_node", "fake_central", params_file=params_file))
     # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(fleet_manager report_queue.py)
-    actions.append(fake("fake_bridge_node", "fake_bridge"))
+    if bridge:
+        actions.append(fake("fake_bridge_node", "fake_bridge"))
     if obstacles_file:
         # 로봇 실제 위치를 보고 비어 있을 때만 놓는다. 일정 시각은 Gazebo 시계
         actions.append(Node(package="fleet_gz_sim", executable="sim_obstacles",
@@ -450,6 +454,7 @@ def _start(context):
     wait = Node(package="fleet_gz_sim", executable="wait_ready", name="wait_ready",
                 output="screen", parameters=[{"robots": robots}])
     monitor = flag(value("monitor"), "monitor")
+    bridge = flag(value("fake_bridge"), "fake_bridge")
     record = (str(Path(value("result_dir")) / "fleet_record.jsonl")
               if flag(value("fleet_record"), "fleet_record") else "")
     order = (None if not value("use_order_model").strip()
@@ -462,7 +467,7 @@ def _start(context):
             return []
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
                      params_file, obstacles_file, check, scenario_seed, order, record,
-                     LaunchConfiguration("cleaners", default="").perform(context))
+                     LaunchConfiguration("cleaners", default="").perform(context), bridge)
 
     actions += [wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
     return actions
