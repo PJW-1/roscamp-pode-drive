@@ -25,9 +25,9 @@
 | 키 없는 옛 파일 | `OPTIONAL`이라 허용되고 false. 시험 `test_an_old_file_without_clean_wait_first_order_does_not_wait` |
 | 파라미터 검증 | 기존 `test_params_validate.py`의 bool 키 전체 검사(`f.type == "bool"` 파라미터)가 새 키를 자동으로 덮는다(bool이 아닌 값 거부) |
 | 끈 상태 주문판이 비어도 바퀴 시작 | 시험 `test_without_clean_wait_first_order_the_lap_starts_with_an_empty_board` |
-| 끈 상태 헤드리스 판이 main과 같은가 | 같다. `tools/cleaner_defer_sweep.run_one` 판(`python tools/cleaner_defer_sweep.py -c default alone --seeds 1..10 --jobs 3`, 조건 `no_cleaner`가 자동으로 더해져 30판)을 main(`b5b850d8`, 작업 폴더 `wt/w5-cleanwait-main`)과 이 브랜치에서 돌려 json의 `runs` 30개를 비교했다. 판마다 `t_end` · `orders_end` · `guard_stops` · `stalled_at` · `min_gap` · `violations` · `i5_standing` · 운반 막힘 · 양보 사건 수 · `move_plans`까지 모두 같았고, `rows` 표도 같았다(차이 0판) |
+| 끈 상태 헤드리스 판이 main과 같은가 | 같다. `tools/cleaner_defer_sweep.run_one` 판(main과 이 브랜치 각각의 작업 폴더에서 `PYTHONUTF8=1 python tools/cleaner_defer_sweep.py -c default alone --seeds 1 2 3 4 5 6 7 8 9 10 --jobs 3 --json <결과 폴더>/sweep/main.json --md <결과 폴더>/sweep/main.md`(브랜치는 `branch.*`). 원본은 `sweep/`에 있고 `python -I sweep/compare.py sweep`로 30판 일치를 다시 볼 수 있다. 이 브랜치 판은 위치 확인 정리(`_clean_placed`) 뒤 코드로 다시 돌렸다. 조건 `no_cleaner`가 자동으로 더해져 30판)을 main(`b5b850d8`, 작업 폴더 `wt/w5-cleanwait-main`)과 이 브랜치에서 돌려 json의 `runs` 30개를 비교했다. 판마다 `t_end` · `orders_end` · `guard_stops` · `stalled_at` · `min_gap` · `violations` · `i5_standing` · 운반 막힘 · 양보 사건 수 · `move_plans`까지 모두 같았고, `rows` 표도 같았다(차이 0판) |
 
-판 표(두 쪽 같음): 청소 혼자(alone) 14/14줄, 덮은 비율 0.998, 첫 바퀴 110.5 s. default 12~14/14줄, 덮은 비율 0.983, 첫 바퀴 268.2 s, 지연 평균/최대 1.7/11.7 s, 최소 거리 0.165 m, 위반 0. 같은 판은 기본이 꺼져 있어 `on_work_seen`이 불려도 `_work_seen`을 보는 곳이 없으므로 같은 결과가 나온다. 이 판은 주문판을 `ZoneWorld`가 직접 넣으므로 `FleetManager.on_order_board` 경로를 거치는지는 따로 확인하지 않았다(그 경로는 관제 시험이 덮는다).
+판 표(두 쪽 같음): 청소 혼자(alone) 14/14줄, 덮은 비율 0.998, 첫 바퀴 110.5 s. default 12~14/14줄, 덮은 비율 0.983, 첫 바퀴 268.2 s, 지연 평균/최대 1.7/11.7 s, 최소 거리 0.165 m, 위반 0. 같은 판은 기본이 꺼져 있어 `on_work_seen`이 불려도 `_work_seen`을 보는 곳이 없으므로 같은 결과가 나온다. 이 판은 `ZoneWorld.step()`(`sim/fake_robots/fake_robots/world/world.py:170`)이 단계마다 `FleetManager.on_order_board(run_mode, 주문판)`을 부르므로 새 경로(`on_work_seen`)를 거친다. 다만 `alone`은 주문이 없고 기능이 꺼져 있어서 기다림은 일어나지 않는다. 켠 상태의 헤드리스 판은 돌리지 않았다.
 
 ## 3. 시험 수치
 
@@ -57,7 +57,7 @@
 1. [확정] 12-04 5차 판에서 "주문 전 기다림"은 실물에서 보지 못했다. 열린 옛 주문(HELD `O-20261204-0002-1`)이 첫 주문판에 이미 있어서 `CLEAN_WAIT_ORDER`가 나오지 않았고, 단위 시험으로만 확인했다. 실물 · Gazebo 확인이 없다.
 2. [확정] 열린 옛 주문이 주문판에 남아 있으면 이 기능은 아무 일도 하지 않는다(관제를 띄우자마자 청소 시작). `_work_seen`은 "주문판에 무엇이든 있음"이고 주문 상태(HELD · 끝난 주문)를 가르지 않는다. 쓰려면 시작 점검표의 "central 주문판 먼저 비우기"(팀 `test/it-1205` 가이드)가 필수다.
 3. [확정] 관제를 다시 띄우면 처음부터 다시 기다린다. 주문 처리 중에 관제만 재시작하고 주문판이 비어 있으면 청소는 새 주문까지 서 있다. 주문판에 열린 주문이 있으면 곧바로 출발한다(위 시험).
-4. [확정] 청소 로봇이 바퀴 중이 아니고 집(P-1)이 아닌 곳에 있을 때의 동작은 이 변경이 건드리지 않았다. 기다림은 바퀴 시작 조건 한 줄이다.
+4. [확정, 12-05 검토에서 고침] 처음 구현은 기다림이 위치 확인보다 앞이라, 집도 청소 격자도 아닌 곳에 선 청소 로봇에게 `CLEAN_NOT_HOME` 대신 "집에서 기다린다"(`CLEAN_WAIT_ORDER`)를 알렸다. 위치 확인을 `_clean_placed`로 빼서 기다림 앞에서도 부른다. 끈 상태의 판단 순서는 그대로다(run_mode 기다림 → 바퀴 끝 → 위치 → 시작). 시험 `test_off_home_the_cleaner_says_not_home_with_or_without_the_first_order_wait`(고치기 전 켠 상태에서 실패 확인, 끈 상태는 앞부터 통과).
 5. [추측] `/central/orders`가 늦게 들어오는(central이 늦게 뜨는) 판에서는 주문판이 오기까지 청소가 서 있다. `clean_wait_run_mode`(켜면 첫 운영 상태까지 기다림)와 함께 쓰면 두 조건이 모두 필요하다. 둘의 상호 작용 시험은 없다(각 조건이 독립된 `if`라 서로 막지 않는다는 것은 코드로만 확인).
 6. [확정] 팀 저장소에는 같은 기능이 `test/it-1205`(`7a83c7b6`)에 따로 있다. 병합하면 두 저장소 구현이 같은 줄로 맞는지(그쪽은 시험 하나 더 있음) 확인해야 한다.
 

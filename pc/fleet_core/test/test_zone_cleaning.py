@@ -735,3 +735,19 @@ def test_a_new_manager_waits_again_even_after_an_earlier_one_saw_an_order():
     """첫 주문을 봤다는 기억은 관제 안에만 있다(다시 띄우면 처음부터)."""
     assert "CLEAN_LAP_START" in _first_order_core()("RUN", [ORDER])
     assert "CLEAN_LAP_START" not in _first_order_core()("RUN", [])
+
+
+def _off_home_world(**changed):
+    from dataclasses import replace
+    w = World({CLEANER_NAME: "P-3"}, replace(load_params(), **changed))
+    for _ in range(3):
+        w.step()
+    return w
+
+
+def test_off_home_the_cleaner_says_not_home_with_or_without_the_first_order_wait():
+    off = _off_home_world()
+    assert off.events("CLEAN_NOT_HOME") and not off.events("CLEAN_LAP_START")
+    wait = _off_home_world(clean_wait_first_order=True)
+    assert len(wait.events("CLEAN_NOT_HOME")) == 1
+    assert not wait.events("CLEAN_WAIT_ORDER") and not wait.events("CLEAN_LAP_START")

@@ -339,11 +339,27 @@ class Cleaning:
         limit = self.params.clean_max_laps
         return limit > 0 and job.lap >= limit
 
+    def _clean_placed(self, m, job) -> bool:
+        """집 자리나 청소 격자 위에 있다. 아니면 CLEAN_NOT_HOME을 한 번 알리고 False."""
+        plan = self._clean_plan
+        at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
+        cell = plan.grid.cell((m.x, m.y))
+        on_grid = cell is not None and plan.free[cell[1], cell[0]]
+        if not (at_home or on_grid):
+            if not job.not_home_warned:
+                job.not_home_warned = True
+                self._event("WARN", "CLEAN_NOT_HOME", f"at ({m.x:.2f}, {m.y:.2f}), neither at "
+                            f"{job.home} nor on the clean grid, waits", m.name)
+            return False
+        return True
+
     def _clean_start_lap(self, m, job, now: float) -> bool:
         plan = self._clean_plan
         if self.params.clean_wait_run_mode and not self._run_mode_seen:
             return False
         if self.params.clean_wait_first_order and not self._work_seen:
+            if not self._clean_placed(m, job):
+                return False
             if not job.work_wait_noted:
                 job.work_wait_noted = True
                 self._event("INFO", "CLEAN_WAIT_ORDER", f"waits at {job.home} for the first order",
@@ -354,15 +370,9 @@ class Cleaning:
                 job.laps_end_noted = True
                 self._event("INFO", "CLEAN_LAPS_END", f"{job.lap} laps done, stays at {job.home}", m.name)
             return False
-        at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
-        cell = plan.grid.cell((m.x, m.y))
-        on_grid = cell is not None and plan.free[cell[1], cell[0]]
-        if not (at_home or on_grid):
-            if not job.not_home_warned:
-                job.not_home_warned = True
-                self._event("WARN", "CLEAN_NOT_HOME", f"at ({m.x:.2f}, {m.y:.2f}), neither at "
-                            f"{job.home} nor on the clean grid, waits", m.name)
+        if not self._clean_placed(m, job):
             return False
+        at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
         job.lap += 1
         job.lap_since = now
         # 지난 바퀴에 우회로 못 쓴 구간은 짧은 줄로 뒤에 붙인다
