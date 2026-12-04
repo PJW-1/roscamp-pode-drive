@@ -80,8 +80,8 @@ public:
     std::lock_guard<std::mutex> lock(signal_->mutex);
     const auto v = idleTick();
     if (v) {
-      signal_->waiting = *v;
-      signal_->updated = std::chrono::steady_clock::now();
+      sig_wait_ = *v;
+      sig_at_ = std::chrono::steady_clock::now();
     }
     return v;
   }
@@ -96,6 +96,31 @@ public:
 protected:
   nav2_core::Controller::Ptr createInner(const std::string &) override {return fake;}
 };
+
+// 앞쪽 반 바퀴 빔에서 (cx, cy) 반지름 r 원에 닿는 빔만 거리, 나머지는 무한
+sensor_msgs::msg::LaserScan discScan(double cx, double cy, double r)
+{
+  sensor_msgs::msg::LaserScan s;
+  s.header.frame_id = "laser";
+  s.angle_min = -M_PI;
+  s.angle_increment = 2.0 * M_PI / 640.0;
+  s.range_min = 0.05;
+  s.range_max = 8.0;
+  for (int i = 0; i < 640; ++i) {
+    const double a = s.angle_min + i * s.angle_increment;
+    const double dx = std::cos(a), dy = std::sin(a);
+    // 광선과 원의 첫 교점
+    const double b = dx * cx + dy * cy;
+    const double c = cx * cx + cy * cy - r * r;
+    const double disc = b * b - c;
+    float range = std::numeric_limits<float>::infinity();
+    if (disc >= 0.0 && b - std::sqrt(disc) > 0.0) {
+      range = static_cast<float>(b - std::sqrt(disc));
+    }
+    s.ranges.push_back(range);
+  }
+  return s;
+}
 
 class PeopleStopTest : public ::testing::Test
 {
@@ -140,29 +165,9 @@ protected:
     tf->setTransform(t, "test", true);
   }
 
-  // 앞쪽 반 바퀴 빔에서 (cx, cy) 반지름 r 원에 닿는 빔만 거리, 나머지는 무한
   static sensor_msgs::msg::LaserScan scanWithDisc(double cx, double cy, double r)
   {
-    sensor_msgs::msg::LaserScan s;
-    s.header.frame_id = "laser";
-    s.angle_min = -M_PI;
-    s.angle_increment = 2.0 * M_PI / 640.0;
-    s.range_min = 0.05;
-    s.range_max = 8.0;
-    for (int i = 0; i < 640; ++i) {
-      const double a = s.angle_min + i * s.angle_increment;
-      const double dx = std::cos(a), dy = std::sin(a);
-      // 광선과 원의 첫 교점
-      const double b = dx * cx + dy * cy;
-      const double c = cx * cx + cy * cy - r * r;
-      const double disc = b * b - c;
-      float range = std::numeric_limits<float>::infinity();
-      if (disc >= 0.0 && b - std::sqrt(disc) > 0.0) {
-        range = static_cast<float>(b - std::sqrt(disc));
-      }
-      s.ranges.push_back(range);
-    }
-    return s;
+    return discScan(cx, cy, r);
   }
 
   geometry_msgs::msg::TwistStamped step()
@@ -535,4 +540,129 @@ TEST(PeopleStopPeers, LeavesOutOnlyLivePodsOtherThanMe)
   EXPECT_DOUBLE_EQ(peers[0].x, 2.0);
   EXPECT_DOUBLE_EQ(peers[1].x, 3.0);
   EXPECT_DOUBLE_EQ(peers[0].r, 0.15);
+}
+
+// ---- Codex 2회차 지적 ----
+TEST_F(PeopleStopTest, AFailedNewScanHoldsEvenIfTheLastGoodOneIsFresh)
+{
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  ASSERT_DOUBLE_EQ(step().twist.linear.x, 0.12);
+  auto bad = scanWithDisc(5.0, 5.0, 0.04);
+  bad.header.frame_id = "laser_without_tf";
+  stop.feed(bad);
+  EXPECT_EQ(step().twist.linear.x, 0.0);  // 앞 scan은 아직 0.5 s 안이지만 가장 최근 scan을 못 놓았다
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  EXPECT_DOUBLE_EQ(step().twist.linear.x, 0.12);  // 다시 놓으면 간다
+}
+
+TEST_F(PeopleStopTest, AScanFromTheFutureIsNotFreshAndAClockJumpBackStartsOver)
+{
+  // 시계가 뒤로 간 뒤처럼: 마지막 scan이 지금보다 5 s 뒤 시각
+  auto future = scanWithDisc(5.0, 5.0, 0.04);
+  future.header.stamp = rclcpp::Time(node->get_clock()->now().nanoseconds() + 5000000000LL,
+      node->get_clock()->get_clock_type());
+  stop.feed(future);
+  EXPECT_EQ(step().twist.linear.x, 0.0);  // 음수 나이는 신선하지 않다
+  // 지금 시각의 scan: 버리지 않고 처음부터 다시 센다
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  EXPECT_DOUBLE_EQ(step().twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopTest, ABlindGapWhileWatchingRestartsTheClearClock)
+{
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.cancel();
+  for (int i = 0; i < 6; ++i) {  // 0.6 s 빈 띠: 빈 띠 시계가 돈다
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    stop.idle();
+    sleepS(0.1);
+  }
+  for (int i = 0; i < 7; ++i) {  // 0.7 s scan 없음: 볼 수 없다
+    stop.idle();
+    sleepS(0.1);
+  }
+  std::optional<bool> v;
+  for (int i = 0; i < 5; ++i) {  // 다시 0.5 s 빈 띠: 1 s를 처음부터 센다
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    v = stop.idle();
+    sleepS(0.1);
+  }
+  EXPECT_EQ(v, std::optional<bool>(true));
+}
+
+TEST_F(PeopleStopTest, AnotherControllersResetDoesNotClearMyWait)
+{
+  node->declare_parameter("FollowPathGoal.people.inner_controller", std::string("fake::Fake"));
+  node->declare_parameter("FollowPathGoal.people.peers_topic", std::string(""));
+  Testable other;
+  other.configure(node, "FollowPathGoal", tf, nullptr);
+  other.activate();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  step();
+  ASSERT_TRUE(stop.published());
+  other.reset();
+  other.cancel();
+  EXPECT_TRUE(stop.published());
+  other.deactivate();
+  EXPECT_TRUE(stop.published());
+  other.cleanup();
+}
+
+TEST_F(PeopleStopTf, AResetWithoutAPoseKeepsTheWaitUntilItGoesStale)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("people_stop_tf_reset");
+  node->declare_parameter(std::string(kName) + ".people.inner_controller",
+    std::string("fake::Fake"));
+  node->declare_parameter(std::string(kName) + ".people.peers_topic", std::string(""));
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  geometry_msgs::msg::TransformStamped laser;
+  laser.header.frame_id = "base_footprint";
+  laser.child_frame_id = "laser";
+  laser.transform.rotation.w = 1.0;
+  tf->setTransform(laser, "test", true);
+  Testable stop;
+  stop.configure(node, kName, tf, nullptr);
+  stop.activate();
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  for (int i = 0; i <= 20; ++i) {
+    geometry_msgs::msg::PoseStamped p;
+    p.pose.position.x = 0.05 * i;
+    path.poses.push_back(p);
+  }
+  stop.setPlan(path);
+  // 움직이는 자세(동적 TF): scan 시각마다 하나씩
+  auto put = [&](const rclcpp::Time & t) {
+      geometry_msgs::msg::TransformStamped pose;
+      pose.header.frame_id = "map";
+      pose.header.stamp = t;
+      pose.child_frame_id = "base_footprint";
+      pose.transform.rotation.w = 1.0;
+      tf->setTransform(pose, "test", false);
+    };
+  for (int k = 0; k < 2; ++k) {
+    const rclcpp::Time t = node->get_clock()->now();
+    put(t);
+    sensor_msgs::msg::LaserScan s = discScan(0.20, 0.0, 0.04);
+    s.header.stamp = t;
+    stop.feed(s);
+    stop.computeVelocityCommands(geometry_msgs::msg::PoseStamped(), geometry_msgs::msg::Twist(),
+      nullptr);
+    sleepS(0.02);
+  }
+  ASSERT_TRUE(stop.waiting());
+  tf->clear();  // 자세를 잃었다
+  stop.reset();
+  EXPECT_TRUE(stop.published());  // 바로 거짓으로 가지 않는다
+  for (int i = 0; i < 7; ++i) {
+    stop.idle();
+    sleepS(0.1);
+  }
+  EXPECT_FALSE(stop.published());  // 매길 수 없어 0.5 s 신선도로 끝난다
+  stop.deactivate();
 }

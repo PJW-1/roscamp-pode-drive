@@ -607,3 +607,24 @@ def test_people_report_counts_legs_without_a_stop_or_restart_as_failures():
     assert s["not_entered"] == 0
     assert s["closer_m_max"] == pytest.approx(0.02, abs=0.002)
     assert s["stop_s_max"] == pytest.approx(good["stop_s"], abs=0.2)
+
+
+def test_people_report_counts_legs_without_data_and_bad_starts():
+    cfg = mv.load(PEOPLE)
+    body = mt.footprint()
+    good = _standing_leg(
+        lambda t: min(0.80 + 0.1 * t, 0.95) if t < 8.0 else 0.95 + 0.1 * (t - 8.0))
+    good["start_ok"] = True
+    no_truth = dict(good, truth=[], start_ok=True)
+    no_movers = dict(good, movers=[], start_ok=False)
+    bad_start = dict(good, start_ok=False)
+    rows = [pr.leg_people(r, cfg, body) for r in (good, no_truth, no_movers, bad_start)]
+    assert [r["no_data"] for r in rows] == [False, True, True, False]
+    assert [r["start_ok"] for r in rows] == [True, True, False, False]
+    s = pr.summarize(rows)["p_stand"]
+    assert s["legs"] == 4
+    assert s["no_data"] == 2
+    assert s["start_bad"] == 2
+    assert s["not_entered"] == 0 and s["stop_missing"] == 0
+    none = dict(good, scenario="p_none", movers_names=[], movers=[], truth=[])
+    assert pr.summarize([pr.leg_people(none, cfg, body)])["p_none"]["no_data"] == 1

@@ -61,8 +61,10 @@ def leg_people(rec, cfg, body):
     waits = mt.within(rec.get("people_wait", []), t0, t1)
     rises = sum(1 for a, b in zip([(0, False)] + waits, waits, strict=False) if b[1] and not a[1])
     wait_s = sum(b[0] - a[0] for a, b in zip(waits, waits[1:], strict=False) if a[1])
+    # 기록이 빈 판(자세가 없거나, 사람 장면인데 사람 자리가 없음)은 판정할 수 없다: no_data로 따로 센다
+    no_data = not truth or (bool(people) and not rec["movers"])
     out = {"scenario": rec["scenario"], "repeat": rec["repeat"], "status": rec["status"],
-           "waits": rises, "wait_s": wait_s, "person_min_m": None, "contacts": None,
+           "start_ok": rec.get("start_ok"), "no_data": no_data, "waits": rises, "wait_s": wait_s, "person_min_m": None, "contacts": None,
            "entered": False, "stop_s": None, "resume_s": None, "closer_m": None}
     if not people or not truth or not rec["movers"]:
         return out
@@ -106,7 +108,8 @@ def leg_people(rec, cfg, body):
 def summarize(rows):
     """장면마다 판정에 쓰는 값. 못 찾은 판은 최대값에서 빼지 않고 따로 센다(그 기준의 실패):
     not_entered 사람 장면인데 사람이 띠에 들지 않은 판(장면이 안 일어남), stop_missing 띠에 들었는데
-    서지 않은 판, resume_missing 선 뒤 사람이 떠났는데(또는 끝까지 안 떠나) 다시 가지 않은 판."""
+    서지 않은 판, resume_missing 선 뒤 사람이 떠났는데(또는 끝까지 안 떠나) 다시 가지 않은 판,
+    no_data 기록이 비어 판정할 수 없는 판, start_bad 시작 자세가 틀린 판(start_ok 거짓)."""
     out = {}
     for scenario in sorted({r["scenario"] for r in rows}):
         rs = [r for r in rows if r["scenario"] == scenario]
@@ -120,6 +123,8 @@ def summarize(rows):
                                      vals("closer_m"))
         out[scenario] = {
             "legs": len(rs), "ok": sum(bool(r.get("ok")) for r in rs),
+            "no_data": sum(bool(r.get("no_data")) for r in rs),
+            "start_bad": sum(1 for r in rs if r.get("start_ok") is False),
             "contacts": sum(vals("contacts")), "person_min_m": min(mins) if mins else None,
             "not_entered": len(people) - len(entered),
             "stop_missing": len(entered) - len(stopped),

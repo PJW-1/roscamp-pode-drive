@@ -28,20 +28,15 @@ namespace pode_people_stop
 class PeopleStop;
 
 // 한 controller_server 안의 PeopleStop들이 같이 쓰는 기다림 신호. 켜져 있는 동안(activate ~ deactivate)
-// 5 Hz로 늘 낸다(참이든 거짓이든, RELIABLE · VOLATILE, depth 10). 값은 마지막으로 값을 낸 PeopleStop(owner)의
-// 것이고, 그 값이 kStaleS 넘게 새로 매겨지지 않으면 거짓을 낸다
+// 5 Hz로 늘 낸다(참이든 거짓이든, RELIABLE · VOLATILE, depth 10). 켜진 PeopleStop(members)마다 기다림을
+// 따로 두고 그 OR를 낸다. 각자의 값은 마지막으로 매긴 지 kStaleS 넘으면 거짓으로 친다
 struct WaitSignal
 {
   static constexpr double kStaleS = 0.5;
   std::mutex mutex;
-  bool waiting{false};
-  std::chrono::steady_clock::time_point updated{};
-  PeopleStop * owner{nullptr};
-  int active{0};
-  bool current(std::chrono::steady_clock::time_point now) const
-  {
-    return waiting && std::chrono::duration<double>(now - updated).count() <= kStaleS;
-  }
+  std::vector<PeopleStop *> members;  // activate ~ deactivate
+  bool current(std::chrono::steady_clock::time_point now) const;
+  void leave(PeopleStop * who);
   rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr pub;
   rclcpp::TimerBase::SharedPtr timer;
   void tick();
@@ -146,6 +141,16 @@ protected:
   bool watch_{false};
   Point2 watch_at_{};
   std::chrono::steady_clock::time_point computed_at_{};
+  bool watch_placed_{false};  // watch_at_을 정했는가(취소 때 자세가 없었으면 다음에 자세를 얻을 때 정한다)
+  bool scan_failed_{false};  // 가장 최근 새 scan을 map에 놓지 못했다(다시 놓을 때까지 볼 수 없다)
+  static constexpr double kFutureS = 0.1;  // scan 시각이 지금보다 이만큼 넘게 뒤면 시계가 뒤로 간 것
+  static constexpr double kJumpBackS = 1.0;  // 새 scan이 마지막 본 시각보다 이만큼 넘게 이르면 시계가 뒤로 간 것
+  // 저장한 scan 시각과 거르개를 비운다(시계가 뒤로 갔을 때)
+  void forgetScans();
+
+  // 이 인스턴스의 기다림(신호 mutex로 지킨다)
+  bool sig_wait_{false};
+  std::chrono::steady_clock::time_point sig_at_{};
 };
 
 }  // namespace pode_people_stop

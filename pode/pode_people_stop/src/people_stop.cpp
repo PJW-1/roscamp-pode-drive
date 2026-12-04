@@ -1,5 +1,6 @@
 #include "pode_people_stop/people_stop.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -27,10 +28,7 @@ PeopleStop::PeopleStop()
 PeopleStop::~PeopleStop()
 {
   if (signal_) {
-    std::lock_guard<std::mutex> lock(signal_->mutex);
-    if (signal_->owner == this) {
-      signal_->owner = nullptr;
-    }
+    signal_->leave(this);
   }
 }
 
@@ -218,10 +216,7 @@ void PeopleStop::cleanup()
   person_sub_.reset();
   peers_sub_.reset();
   if (signal_) {
-    std::lock_guard<std::mutex> lock(signal_->mutex);
-    if (signal_->owner == this) {
-      signal_->owner = nullptr;
-    }
+    signal_->leave(this);
   }
   signal_.reset();
 }
@@ -229,10 +224,12 @@ void PeopleStop::cleanup()
 void PeopleStop::activate()
 {
   inner_->activate();
-  if (signal_ && !activated_) {
+  if (signal_) {
     std::lock_guard<std::mutex> lock(signal_->mutex);
-    ++signal_->active;
-    activated_ = true;
+    if (!activated_) {
+      signal_->members.push_back(this);
+      activated_ = true;
+    }
   }
 }
 
@@ -249,15 +246,7 @@ void PeopleStop::deactivate()
     last_wait_ = false;
   }
   if (signal_) {
-    std::lock_guard<std::mutex> lock(signal_->mutex);
-    if (signal_->owner == this) {
-      signal_->owner = nullptr;
-      signal_->waiting = false;
-    }
-    if (activated_) {
-      --signal_->active;
-      activated_ = false;
-    }
+    signal_->leave(this);
   }
 }
 
@@ -329,21 +318,28 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   sensor_msgs::msg::LaserScan::ConstSharedPtr scan;
   std::vector<Circle> peers;
   NearTable table;
+  const double now = clock_->now().seconds();
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (scan_new_) {
       scan = scan_;
       scan_new_ = false;
       table = table_;
-      const double now = clock_->now().seconds();
       if (peers_at_ >= 0.0 && now - peers_at_ <= peers_timeout_s_) {
         peers = peers_;
       }
     }
   }
+  // 시계가 뒤로 갔다(시뮬 재설정 등): 지금이 마지막으로 놓은 scan보다 이르다
+  if (scan_ok_stamp_ >= 0.0 && now < scan_ok_stamp_ - kFutureS) {
+    forgetScans();
+  }
   const auto line = band(rx, ry, ryaw);
   if (scan) {
     const rclcpp::Time stamp(scan->header.stamp, clock_->get_clock_type());
+    if (last_stamp_ >= 0.0 && stamp.seconds() < last_stamp_ - kJumpBackS) {
+      forgetScans();  // scan 시각이 뒤로 뛰었다: 버리지 않고 처음부터 다시 센다
+    }
     // 이미 본 시각이거나 그보다 이른 scan(되풀이 · 늦게 온 옛 scan)은 새 scan이 아니다
     if (stamp.seconds() <= last_stamp_) {
       scan = nullptr;
@@ -365,7 +361,8 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   if (!lookup(scan->header.frame_id, rclcpp::Time(scan->header.stamp, clock_->get_clock_type()),
     lx, ly, lyaw))
   {
-    return;  // scan 시각의 자리를 모르면 놓지 않는다: 신선도를 새로 채우지 않아 곧 정지한다
+    scan_failed_ = true;  // scan 시각의 자리를 모르면 놓지 않는다: 다시 놓을 때까지 볼 수 없다
+    return;
   }
   const double c = std::cos(lyaw), s = std::sin(lyaw);
   const double reach = p_.front + p_.slow_m + p_.half_width + 0.3;  // 띠 밖 먼 점은 일찍 버린다
@@ -384,11 +381,23 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
       p_.min_points);
   filter_.update(hit, p_.scans, p_.same_place);
   scan_ok_stamp_ = last_stamp_;
+  scan_failed_ = false;
+}
+
+void PeopleStop::forgetScans()
+{
+  last_stamp_ = -1.0;
+  scan_ok_stamp_ = -1.0;
+  scan_failed_ = false;
+  filter_.clear();
 }
 
 bool PeopleStop::sensing(double now) const
 {
-  return path_ok_ && scan_ok_stamp_ >= 0.0 && now - scan_ok_stamp_ <= p_.scan_timeout_s;
+  // 나이가 음수면(scan이 지금보다 kFutureS 넘게 뒤 시각) 신선하지 않다
+  const double age = now - scan_ok_stamp_;
+  return path_ok_ && !scan_failed_ && scan_ok_stamp_ >= 0.0 && age >= -kFutureS &&
+         age <= p_.scan_timeout_s;
 }
 
 bool PeopleStop::personNear(double now)
@@ -464,23 +473,40 @@ void PeopleStop::setWait(bool waiting)
 {
   if (signal_) {
     std::lock_guard<std::mutex> lock(signal_->mutex);
-    signal_->waiting = waiting;
-    signal_->updated = std::chrono::steady_clock::now();
-    signal_->owner = this;
+    sig_wait_ = waiting;
+    sig_at_ = std::chrono::steady_clock::now();
   }
+}
+
+bool WaitSignal::current(std::chrono::steady_clock::time_point now) const
+{
+  for (const PeopleStop * m : members) {
+    if (m->sig_wait_ && std::chrono::duration<double>(now - m->sig_at_).count() <= kStaleS) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void WaitSignal::leave(PeopleStop * who)
+{
+  std::lock_guard<std::mutex> lock(mutex);
+  members.erase(std::remove(members.begin(), members.end(), who), members.end());
+  who->sig_wait_ = false;
+  who->activated_ = false;
 }
 
 void WaitSignal::tick()
 {
   std::lock_guard<std::mutex> lock(mutex);
-  if (active <= 0 || !pub) {
+  if (members.empty() || !pub) {
     return;  // 켜진(activate된) PeopleStop이 없으면 내지 않는다
   }
-  if (owner) {
-    const auto v = owner->idleTick();
+  for (PeopleStop * m : members) {
+    const auto v = m->idleTick();
     if (v) {
-      waiting = *v;
-      updated = std::chrono::steady_clock::now();
+      m->sig_wait_ = *v;
+      m->sig_at_ = std::chrono::steady_clock::now();
     }
   }
   std_msgs::msg::Bool msg;
@@ -502,7 +528,7 @@ std::shared_ptr<WaitSignal> PeopleStop::signalFor(
   auto signal = std::make_shared<WaitSignal>();
   signal->pub = node->create_publisher<std_msgs::msg::Bool>(
     topic, rclcpp::QoS(10).reliable().durability_volatile());
-  signal->pub->on_activate();  // 켜짐은 active 수로 따로 본다
+  signal->pub->on_activate();  // 켜짐은 members로 따로 본다
   std::weak_ptr<WaitSignal> weak = signal;
   signal->timer = node->create_wall_timer(
     std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(period_s)),
@@ -540,12 +566,13 @@ void PeopleStop::stopComputing()
     std::lock_guard<std::mutex> lock(state_mutex_);
     computed_at_ = {};
     double rx = 0.0, ry = 0.0, ryaw = 0.0;
-    if (last_wait_ && lookup(base_frame_, rclcpp::Time(0, 0, clock_->get_clock_type()), rx, ry,
-      ryaw))
-    {
+    if (last_wait_) {
       // 기다리던 중에 goal이 끝났다(pode_fsm 양보 · 관제 취소): 이 기다림을 계산 대신 scan으로 지켜본다.
-      // 사람이 띠를 resume_s 비우거나 로봇이 kWatchMoveM 움직이면 거짓이 된다
+      // 사람이 띠를 resume_s 비우거나 로봇이 kWatchMoveM 움직이면 거짓이 된다. 지금 자세가 없으면
+      // 다음에 자세를 얻을 때 기준 자리를 정하고, 끝내 없으면 신호의 kStaleS 신선도로 끝난다
       watch_ = true;
+      watch_placed_ = lookup(base_frame_, rclcpp::Time(0, 0, clock_->get_clock_type()), rx, ry,
+          ryaw);
       watch_at_ = {rx, ry};
     } else {
       watch_ = false;
@@ -579,20 +606,29 @@ std::optional<bool> PeopleStop::idleTick()
       last_wait_ = false;
       return false;
     };
+  const double now = clock_->now().seconds();
+  const bool near = personNear(now);
+  // 볼 수 없는 동안: 빈 띠 시계를 처음부터 다시 세게 하고(gate가 sensing 거짓이면 시계를 끈다) 값은 매기지 않는다
+  auto blind = [&]() -> std::optional<bool> {
+      gate_.update(now, filter_.obstacle(), filter_.last().distance, near, false);
+      return std::nullopt;
+    };
   double rx = 0.0, ry = 0.0, ryaw = 0.0;
   if (!lookup(base_frame_, rclcpp::Time(0, 0, clock_->get_clock_type()), rx, ry, ryaw)) {
-    return std::nullopt;
+    return blind();
+  }
+  if (!watch_placed_) {
+    watch_at_ = {rx, ry};
+    watch_placed_ = true;
   }
   if (std::hypot(rx - watch_at_.x, ry - watch_at_.y) > kWatchMoveM) {
     return stop_watch();
   }
   observe(rx, ry, ryaw);
-  const double now = clock_->now().seconds();
   if (!sensing(now)) {
-    return std::nullopt;
+    return blind();
   }
-  const Decision d = gate_.update(now, filter_.obstacle(), filter_.last().distance,
-      personNear(now), true);
+  const Decision d = gate_.update(now, filter_.obstacle(), filter_.last().distance, near, true);
   if (!d.waiting) {
     return stop_watch();
   }
