@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# TT-74 실물 R2 `order` 판, 스택 하나(pode2). 로봇을 P-1 (0.12, 0.10)에 북쪽으로 놓은 뒤 PC에서:
+#   STACK=A1 TAG=1209_A1 SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash tt74_order.sh
+# 기준: docs/tt74_real_criteria_2026-12-07.md 2.2 · 2.4절, 7절 P5.
+# 스택 A1 · A2 = 후보 (가)(MPPI_G_SETTLE=1 MPPI_G_REGEN=0), B1 · B2 = 후보 (나)(MPPI_G_SETTLE=1 MPPI_G_REGEN=1).
+# 주문 두 건: A1 · B2는 RPP 먼저, B1 · A2는 후보 먼저. 주문마다 order_g.sh(CTL=RPP|G)를 부른다:
+#   order_g.sh가 그 스택 값으로 띄우고 2.2절 파라미터 셋을 확인한 뒤 주문 R-001 한 건을 돌린다.
+#   로봇이 P-1에 서면 Ctrl+C로 그 주문을 끝낸다(order_g.sh가 PAUSE · 내리기 · 가져오기를 한다). 이 스크립트는
+#   Ctrl+C에 끝나지 않고 운영자에게 결과(SHIPPED · P-1, 주문판 빔, 메모)를 물은 뒤 다음 주문으로 간다.
+# 주의: 주문마다 스택을 새로 띄운다(controller_server 프로세스가 주문마다 하나). 같은 스택 이름의 두 주문은 같은 값이다.
+# 멈춤: order_g.sh가 쓰로틀 · 50 ms 초과 · 감시 실패 · 시작 확인 실패로 멈추면(판 기록 "멈춤:") 다음 주문을 돌지 않는다.
+# 다르게: DRY=1(명령만 출력) RVIZ=0 WS=<PC 관제 작업공간> NS=pode2
+# 결과: ../robot/<TAG>_o1_<CTL> · <TAG>_o2_<CTL>, ../runs/orders_<TAG>.csv · notes_<TAG>.csv · run_<TAG>_o*.log
+set -uo pipefail
+STACK=${STACK:-}
+TAG=${TAG:-1209_${STACK}}
+DRY=${DRY:-0}
+SSH_MUX=${SSH_MUX-1}
+OVER_SLOW_STOP=${OVER_SLOW_STOP-1}
+DOCK_STUB=${DOCK_STUB-1}
+here=$(dirname "$(readlink -f "$0")")
+plan=$(dirname "$here")
+runs="$plan/runs"
+orders="$runs/orders_$TAG.csv"
+notes="$runs/notes_$TAG.csv"
+
+case $STACK in
+  A1|B2) SEQ=(RPP G) ;;
+  B1|A2) SEQ=(G RPP) ;;
+  *) echo "bad STACK: use A1, B1, B2 or A2"; exit 2 ;;
+esac
+case $STACK in A*) REGEN=0 ;; B*) REGEN=1 ;; esac
+[[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
+[[ $SSH_MUX == 0 || $SSH_MUX == 1 ]] || { echo "bad SSH_MUX: $SSH_MUX"; exit 2; }
+[[ $OVER_SLOW_STOP == 0 || $OVER_SLOW_STOP == 1 ]] || { echo "bad OVER_SLOW_STOP: $OVER_SLOW_STOP"; exit 2; }
+[[ $DOCK_STUB == 1 ]] || { echo "DOCK_STUB=1 only (2.4절: 관제 + 가짜 팔, 도킹 대역)"; exit 2; }
+[[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+dry() { [ "$DRY" = 1 ]; }
+say() { if dry; then echo "$*"; else echo "$(date +%T) $*" | tee -a "$runs/run_$TAG.log"; fi; }
+ask() {
+  local reply=
+  if dry; then echo "[운영자] $1"; REPLY=; return 0; fi
+  printf '%s ' "$1" >&2
+  IFS= read -r -u 3 reply || reply=
+  REPLY=$reply
+}
+yes_no() {  # 묻는 말 -> y/n만 받는다
+  while :; do
+    ask "$1 (y/n):"
+    dry && { REPLY=y; return 0; }
+    case $REPLY in y|n) return 0 ;; esac
+  done
+}
+
+if ! dry; then
+  exec 3< "${TT74_INPUT:-/dev/tty}" || { echo "운영자 입력(${TT74_INPUT:-/dev/tty})을 열지 못했다"; exit 2; }
+  mkdir -p "$runs"
+  [ ! -e "$orders" ] || { echo "$orders가 이미 있다. TAG를 바꾼다"; exit 2; }
+  echo "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty" > "$orders"
+  [ -e "$notes" ] || echo "pc_time,tag,stack,order,legs,code,text" > "$notes"
+fi
+say "== $TAG 시작: R2 스택 $STACK(MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN), 주문 ${SEQ[*]} (DRY=$DRY)"
+interrupted=0
+trap 'interrupted=1' INT
+for k in "${!SEQ[@]}"; do
+  ctl=${SEQ[$k]}
+  otag="${TAG}_o$((k + 1))_$ctl"
+  say "== 주문 $((k + 1)): controller $ctl, TAG $otag. 로봇이 P-1에 서면 Ctrl+C"
+  CTL=$ctl TAG=$otag MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN SSH_MUX=$SSH_MUX OVER_SLOW_STOP=$OVER_SLOW_STOP \
+    DRY=$DRY bash "$here/order_g.sh" "$@" 3<&-
+  rc=$?
+  interrupted=0
+  stopped=0
+  if dry; then [ $rc = 0 ] || { say "멈춤: order_g.sh DRY가 $rc로 끝났다"; exit 1; }
+  else grep -q "멈춤:" "$runs/run_$otag.log" 2> /dev/null && stopped=1
+    [ $rc = 0 ] || [ $rc = 130 ] || stopped=1
+  fi
+  yes_no "주문 $((k + 1))($ctl): 주문이 SHIPPED이고 로봇이 P-1에 섰나"; shipped=$REPLY
+  yes_no "주문 $((k + 1)) 뒤 central 주문판이 비었나"; board=$REPLY
+  dry || echo "$(date +%T),$TAG,$STACK,$((k + 1)),$ctl,$otag,$rc,$stopped,$shipped,$board" >> "$orders"
+  while :; do
+    ask "주문 $((k + 1))($ctl) 메모. '코드 설명' 한 줄씩(S2 접촉 · S4 개입 · D4 외부 원인 · N 기타), 빈 줄이면 끝:"
+    [ -n "$REPLY" ] || break
+    code=${REPLY%% *}; text=${REPLY#"$code"}; text=${text# }
+    case $code in S2|S4|D4|N) ;; *) say "모르는 코드 $code(S2 · S4 · D4 · N만)"; continue ;; esac
+    echo "$(date +%T),$TAG,$STACK,$((k + 1)),$otag,$code,${text//,/;}" >> "$notes"
+    say "메모 주문 $((k + 1)): $code $text"
+  done
+  say "주문 $((k + 1)) 끝: 종료 코드 $rc, 멈춤 $stopped, SHIPPED·P-1 $shipped, 주문판 빔 $board"
+  if [ $stopped = 1 ]; then say "멈춤: 주문 $((k + 1))에서 판이 멈췄다(run_$otag.log). 남은 주문을 돌지 않는다"; exit 1; fi
+  if [ "$board" != y ]; then say "멈춤: central 주문판이 비지 않았다. 정리한 뒤 남은 주문을 TAG=${TAG}_r로"; exit 1; fi
+done
+say "$TAG 끝: 주문 ${#SEQ[@]}건"
+exit 0

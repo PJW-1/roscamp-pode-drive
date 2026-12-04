@@ -1,0 +1,358 @@
+"""tt74_judge.py 시험: 판 전에 만든 가짜 스택 자료로 이김 · 탈락 · 판정 못 함 · (가)/(나) 고르기를 본다. ROS 없이 돈다.
+  python3 -m pytest -q results/2026-12-08/tt74_real/scripts/test_tt74_judge.py
+"""
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import tt74_judge as tj  # noqa: E402
+
+G, RPP = tj.G, tj.RPP
+ORDER = {"A1": "RCRCRC", "B2": "RCRCRC", "B1": "CRCRCR", "A2": "CRCRCR"}
+SUMMARY = {"calls": 1000, "predicted": 980, "unknown_cmd": 3, "predict_us_mean": 9.0, "predict_over_500us": 2}
+SETTLE = {"handoffs": 10, "settles": 9, "timeouts": 1}
+
+
+def leg(idx, pair, ctl, d, **kw):
+    base = {"idx": idx, "pair": pair, "controller": ctl, "leg": d, "status": "SUCCEEDED", "counted": True,
+            "redo_of": "", "selection_ok": True, "d1_note": False, "d1_bag": False, "d4_note": False,
+            "s2": False, "s4": False, "stall_far_s": 0.0, "data_ok": True, "cli_s": 30.0}
+    if ctl == G:
+        base.update(q1_overshoot=0, rot_odom_s=3.0, hes_s=0.3, low_v_s=0.2, q4_wobble=0, missed=0, n_handoff=2,
+                    reint_s=0.5, compute_ms=[8.0] * 50 + [20.0] * 2)
+    else:
+        base.update(q1_overshoot=1, rot_odom_s=4.0, hes_s=0.2, low_v_s=0.1, q4_wobble=0, missed=0, n_handoff=2,
+                    reint_s=None, compute_ms=[])
+    base.update(kw)
+    return base
+
+
+def stack(name, tag=None, **kw):
+    legs = [leg(0, 0, RPP, "start", counted=False)]
+    i = 1
+    for p, ch in enumerate(ORDER[name], 1):
+        for d in ("to_e3", "to_oout"):
+            legs.append(leg(i, p, G if ch == "C" else RPP, d))
+            i += 1
+    s = {"scene": "R1", "stack": name, "tag": tag or f"1208_{name}", "param_ok": True, "over_slow_stop": False,
+         "d2": "ok", "summary": dict(SUMMARY), "settle_summary": dict(SETTLE), "pred_count": 990,
+         "compute_count_g": 1000, "settle_cmd_n": 30, "cpu_mean": 60.0 if name[0] == "A" else 62.0,
+         "handoff_bag_total": 10, "legs": legs}
+    s.update(kw)
+    return s
+
+
+def order(ctl, **kw):
+    o = {"controller": ctl, "shipped_at_p1": True, "goal_status": ["SUCCEEDED", "SUCCEEDED"], "stall_far_s": [0, 0],
+         "s2": False, "s4": False, "compute_ms": [9.0] * 40 if ctl == G else [], "over_slow_stop": False,
+         "summary": dict(SUMMARY) if ctl == G else None}
+    o.update(kw)
+    return o
+
+
+def r2_all(rep=2):
+    """rep=2: 스택마다 RPP 2건 · 후보 2건(후보마다 4건, RPP 8건 = 6절 2번 최소). rep=1은 스택마다 주문 2건(2.4절 글)."""
+    seq = {"A1": (RPP, G), "B2": (RPP, G), "B1": (G, RPP), "A2": (G, RPP)}
+    return [{"scene": "R2", "stack": s, "orders": [order(c) for c in seq[s] for _ in range(rep)]}
+            for s in ("A1", "B1", "B2", "A2")]
+
+
+def four(**per):
+    return [per.get(n, stack(n)) for n in ("A1", "B1", "B2", "A2")]
+
+
+def g_legs(s):
+    return [x for x in s["legs"] if x["controller"] == G]
+
+
+# ---- 이김과 고르기 ----
+def test_both_win_and_equal_quality_picks_ga():
+    res = tj.judge(four(), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "이김"
+    assert res["candidates"]["na"]["verdict"] == "이김"
+    assert res["candidates"]["ga"]["quality"]["n"] == 12 and res["rpp"]["n"] == 24
+    assert res["decision"]["pick"] == "ga" and not res["decision"]["provisional"]
+
+
+def test_na_is_picked_only_when_q1_is_strictly_better_and_cpu_p95_are_close():
+    b1, b2 = stack("B1"), stack("B2")
+    for s in (b1, b2):
+        for x in g_legs(s):
+            x["q1_overshoot"] = 0
+    a1, a2 = stack("A1"), stack("A2")
+    for s in (a1, a2):
+        for x in g_legs(s)[:2]:
+            x["q1_overshoot"] = 1  # (가) Q1 평균 > 0, 그래도 RPP(1) 이하라 이김
+    res = tj.judge(four(A1=a1, A2=a2, B1=b1, B2=b2), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == res["candidates"]["na"]["verdict"] == "이김"
+    assert res["decision"]["pick"] == "na"
+    # CPU가 5 %p보다 더 들면 (가)
+    b1["cpu_mean"] = b2["cpu_mean"] = 65.5
+    assert tj.judge(four(A1=a1, A2=a2, B1=b1, B2=b2), r2_all())["decision"]["pick"] == "ga"
+
+
+def test_na_q1_tie_uses_reint():
+    b1, b2 = stack("B1"), stack("B2")
+    for s in (b1, b2):
+        for x in g_legs(s):
+            x["reint_s"] = 0.2
+    res = tj.judge(four(B1=b1, B2=b2), r2_all())
+    assert res["decision"]["pick"] == "na"
+
+
+def test_only_one_wins():
+    a1 = stack("A1")
+    for x in g_legs(a1):
+        x["rot_odom_s"] = 9.0  # W2 미달
+    res = tj.judge(four(A1=a1), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "이기지 못함"
+    assert res["candidates"]["ga"]["wins"]["W2"] is False
+    assert res["decision"]["pick"] == "na"
+
+
+def test_no_winner_keeps_rpp():
+    s = four()
+    for st in s:
+        for x in g_legs(st):
+            x["q1_overshoot"] = 1  # RPP와 같음: W1 채움
+            x["rot_odom_s"] = 4.0
+            x["hes_s"], x["low_v_s"] = 0.2, 0.1
+    res = tj.judge(s, r2_all())
+    for c in ("ga", "na"):
+        assert res["candidates"][c]["wins"]["W6"] is False
+        assert res["candidates"][c]["verdict"] == "이기지 못함"
+    assert res["decision"]["result"] == "RPP 유지"
+
+
+def test_w5_uses_rpp_per_leg_mean_times_12_plus_3():
+    s = four()
+    for st in s:
+        for x in st["legs"]:
+            if x["controller"] == RPP and x["counted"]:
+                x["missed"] = 1  # RPP 평균 1 -> 상한 15
+    for st in (s[0], s[3]):
+        for x in g_legs(st):
+            x["missed"] = 2  # (가) 합 24 > 15
+    res = tj.judge(s, r2_all())
+    assert res["candidates"]["ga"]["wins"]["W5"] is False
+    assert res["candidates"]["na"]["wins"]["W5"] is True
+
+
+# ---- 탈락 ----
+@pytest.mark.parametrize("change, key", [
+    (lambda x: x.update(stall_far_s=11.0), "S3_r1"),
+    (lambda x: x.update(s4=True), "S4_r1"),
+    (lambda x: x.update(compute_ms=[8.0] * 10 + [51.0]), "C1_r1"),
+])
+def test_a_safety_failure_eliminates(change, key):
+    a1 = stack("A1")
+    change(g_legs(a1)[3])
+    res = tj.judge(four(A1=a1), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "탈락"
+    assert key in res["candidates"]["ga"]["fail"]
+    assert res["candidates"]["na"]["verdict"] == "이김"
+
+
+def test_contact_in_a_discarded_leg_still_eliminates():
+    a1 = stack("A1")
+    x = g_legs(a1)[0]
+    x["d4_note"], x["s2"] = True, True
+    res = tj.judge(four(A1=a1), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "탈락" and "S2_r1" in res["candidates"]["ga"]["fail"]
+
+
+def test_over_slow_stop_eliminates_and_the_other_candidate_needs_only_12_rpp_legs():
+    a1 = stack("A1", over_slow_stop=True)
+    a1["legs"] = a1["legs"][:5]  # 짝 둘만 돌고 멈춤
+    res = tj.judge([a1, stack("B1"), stack("B2")], r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "탈락" and "C1_r1" in res["candidates"]["ga"]["fail"]
+    assert res["rpp"]["n"] == 2 + 6 + 6
+    assert res["candidates"]["na"]["verdict"] == "이김", res["candidates"]["na"]["unsure"]
+
+
+def test_c2_prediction_time_over_the_bar_eliminates():
+    a2 = stack("A2")
+    a2["summary"]["predict_us_mean"] = 120.0
+    res = tj.judge(four(A2=a2), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "탈락" and "C2_r1" in res["candidates"]["ga"]["fail"]
+    b1 = stack("B1")
+    b1["summary"]["predict_over_500us"] = 30  # 1000+1000 calls의 1 % = 20
+    res = tj.judge(four(B1=b1), r2_all())
+    assert res["candidates"]["na"]["verdict"] == "탈락"
+
+
+def test_r2_failure_eliminates():
+    r2 = r2_all()
+    r2[1]["orders"][0]["shipped_at_p1"] = False  # B1 후보 주문
+    res = tj.judge(four(), r2)
+    assert res["candidates"]["na"]["verdict"] == "탈락" and "S1_r2" in res["candidates"]["na"]["fail"]
+
+
+def test_a_failed_leg_is_not_discarded_even_with_d4():
+    a1 = stack("A1")
+    x = g_legs(a1)[2]
+    x["d4_note"], x["status"] = True, "ABORTED"
+    res = tj.judge(four(A1=a1), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "탈락" and "S1_r1" in res["candidates"]["ga"]["fail"]
+    assert res["candidates"]["ga"]["dropped"] == []
+
+
+# ---- 판정 못 함 ----
+def test_missing_summary_line_means_unsure_c2():
+    a1 = stack("A1", summary=None)
+    res = tj.judge(four(A1=a1), r2_all())
+    assert res["candidates"]["ga"]["verdict"] == "판정 못 함"
+    assert any("C2" in u for u in res["candidates"]["ga"]["unsure"])
+
+
+def test_param_check_missing_makes_the_stack_invalid():
+    b2 = stack("B2", param_ok=None)
+    res = tj.judge(four(B2=b2), r2_all())
+    assert res["candidates"]["na"]["verdict"] == "판정 못 함"
+    assert any("6.3" in u for u in res["candidates"]["na"]["unsure"])
+
+
+def test_no_settle_evidence_makes_the_stack_invalid():
+    b2 = stack("B2", settle_summary=None, settle_cmd_n=0)
+    assert tj.judge(four(B2=b2), r2_all())["candidates"]["na"]["verdict"] == "판정 못 함"
+
+
+def test_rpp_failure_makes_both_unsure():
+    b1 = stack("B1")
+    [x for x in b1["legs"] if x["controller"] == RPP and x["counted"]][0]["stall_far_s"] = 12.0
+    res = tj.judge(four(B1=b1), r2_all())
+    for c in ("ga", "na"):
+        assert res["candidates"][c]["verdict"] == "판정 못 함"
+        assert any("6.6" in u for u in res["candidates"][c]["unsure"])
+
+
+def test_d2_stack_is_dropped_so_legs_are_short():
+    res = tj.judge(four(A2=stack("A2", d2="bad")), r2_all())
+    assert res["excluded_stacks"] == ["1208_A2"]
+    assert res["candidates"]["ga"]["verdict"] == "판정 못 함"
+    assert res["candidates"]["na"]["verdict"] == "판정 못 함"  # RPP 18 < 24
+
+
+def test_too_few_handoffs_is_unsure():
+    s = four()
+    for st in s:
+        for x in st["legs"]:
+            x["n_handoff"] = 0
+    res = tj.judge(s, r2_all())
+    assert all(res["candidates"][c]["verdict"] == "판정 못 함" for c in ("ga", "na"))
+
+
+def test_settle_timeouts_over_half_make_both_unsure():
+    a1 = stack("A1", settle_summary={"handoffs": 10, "settles": 8, "timeouts": 5})
+    res = tj.judge(four(A1=a1), r2_all())
+    assert all(any("6.5" in u for u in res["candidates"][c]["unsure"]) for c in ("ga", "na"))
+
+
+# ---- 버릴 구간과 다시 돌기 ----
+def test_d4_pair_is_replaced_by_its_redo_pair():
+    a1 = stack("A1")
+    for x in [x for x in a1["legs"] if x["pair"] == 2]:
+        x["d4_note"] = True
+    a1["legs"] += [leg(13, "r1", G, "to_e3", redo_of="2"), leg(14, "r1", G, "to_oout", redo_of="2")]
+    res = tj.judge(four(A1=a1), r2_all())
+    v = res["candidates"]["ga"]
+    assert v["quality"]["n"] == 12 and v["verdict"] == "이김"
+    assert [d["why"] for d in v["dropped"]] == ["D4", "D4"]
+
+
+def test_d1_without_bag_evidence_is_kept_and_the_redo_pair_is_not_counted():
+    a1 = stack("A1")
+    for x in [x for x in a1["legs"] if x["pair"] == 2]:
+        x["d1_note"] = True
+    a1["legs"] += [leg(13, "r1", G, "to_e3", redo_of="2"), leg(14, "r1", G, "to_oout", redo_of="2")]
+    res = tj.judge(four(A1=a1), r2_all())
+    v = res["candidates"]["ga"]
+    assert v["quality"]["n"] == 12 and v["dropped"] == []
+    assert any("bag에서 보이지 않아" in n for n in res["notes"])
+    # bag에도 보이면 버리고 다시 돌기로 메운다
+    for x in [x for x in a1["legs"] if x["pair"] == 2]:
+        x["d1_bag"] = True
+    v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
+    assert v["quality"]["n"] == 12 and [d["why"] for d in v["dropped"]] == ["D1", "D1"]
+
+
+def test_selection_mismatch_d5_without_redo_leaves_legs_short():
+    b1 = stack("B1")
+    g_legs(b1)[0]["selection_ok"] = False
+    res = tj.judge(four(B1=b1), r2_all())
+    assert res["candidates"]["na"]["verdict"] == "판정 못 함"
+
+
+# ---- R2 덜 돔 ----
+def test_two_orders_per_stack_is_short_of_the_r2_minimum():
+    # 2.4절의 "스택마다 주문 2건"(RPP 1 · 후보 1)으로는 후보 2건 · RPP 4건이라 6절 2번 최소(4 · 8)에 못 미친다
+    res = tj.judge(four(), r2_all(rep=1))
+    assert res["candidates"]["ga"]["r2_orders"] == {"x": 2, "rpp": 4}
+    assert res["decision"]["provisional"] is True
+
+
+def test_without_r2_a_winner_is_provisional():
+    res = tj.judge(four(), None)
+    assert res["decision"]["provisional"] is True and "잠정" in res["decision"]["result"]
+
+
+def test_cli_writes_json_and_markdown(tmp_path):
+    files = []
+    for s in four():
+        p = tmp_path / f"{s['tag']}.json"
+        p.write_text(json.dumps(s), encoding="utf-8")
+        files.append(str(p))
+    r2 = []
+    for s in r2_all():
+        p = tmp_path / f"r2_{s['stack']}.json"
+        p.write_text(json.dumps(s), encoding="utf-8")
+        r2.append(str(p))
+    run = subprocess.run([sys.executable, str(HERE / "tt74_judge.py"), "--r1", *files, "--r2", *r2,
+                          "--out", str(tmp_path / "v.json"), "--md", str(tmp_path / "v.md")],
+                         capture_output=True)
+    assert run.returncode == 0, run.stderr.decode(errors="replace")
+    assert json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))["decision"]["pick"] == "ga"
+    assert "결정" in (tmp_path / "v.md").read_text(encoding="utf-8")
+
+
+def test_judge_does_not_change_its_input():
+    s = four()
+    before = copy.deepcopy(s)
+    tj.judge(s, r2_all())
+    assert s == before
+
+
+# ---- tt74_judge_all.sh: TAG에서 스택을 읽어 분석 · 판정을 잇는다(분석은 가짜) ----
+STUB_ANALYZE = r'''
+import json, sys
+sys.path.insert(0, sys.argv[0].rsplit("/", 1)[0])
+import test_fixture as fx
+a = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+scene, stack, tag = sys.argv[1], a["--stack"], a["--tag"]
+data = fx.stack(stack, tag) if scene == "r1" else [s for s in fx.r2_all() if s["stack"] == stack][0]
+open(a["--out"], "w").write(json.dumps(data))
+'''
+
+
+def test_judge_all_reads_stacks_from_tags(tmp_path):
+    import shutil
+    s = tmp_path / "tt74_real" / "scripts"
+    s.mkdir(parents=True)
+    for f in ("tt74_judge_all.sh", "tt74_judge.py"):
+        shutil.copy(HERE / f, s)
+    shutil.copy(HERE / "test_tt74_judge.py", s / "test_fixture.py")
+    (s / "tt74_analyze.py").write_text(STUB_ANALYZE)
+    tags = ["1208_r1_A1", "1208_r1_B1", "1208_r1_B2_r", "1208_r1_A2"]
+    run = subprocess.run(["bash", str(s / "tt74_judge_all.sh"), "--r1", *tags, "--r2", "1209_r2_A1", "1209_r2_B1",
+                          "1209_r2_B2", "1209_r2_A2"], capture_output=True)
+    assert run.returncode == 0, (run.stdout + run.stderr).decode(errors="replace")
+    v = json.loads((tmp_path / "tt74_real" / "analysis" / "verdict.json").read_text(encoding="utf-8"))
+    assert v["decision"]["pick"] == "ga" and v["candidates"]["na"]["stacks"] == ["1208_r1_B1", "1208_r1_B2_r"]
+    bad = subprocess.run(["bash", str(s / "tt74_judge_all.sh"), "--r1", "1208_x"], capture_output=True)
+    assert bad.returncode == 2
