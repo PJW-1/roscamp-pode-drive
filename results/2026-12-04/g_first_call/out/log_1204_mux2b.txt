@@ -1,0 +1,13 @@
+## 넘겨받음 1 (start) t=1796363366.620 c1=23.7 max_1s=53.6
+  [component_container_isolated-7] [WARN] [1796363366.562004730] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5409 Hz.
+  [component_container_isolated-7] [WARN] [1796363366.620704520] [pode2.controller_server]: timing FollowPathMPPI_G: n=1 p50=23.67 p95=23.67 max=23.67 over_slow=0 window_s=45.6 slow_ms=50.0 total_n=1
+  [component_container_isolated-7] [WARN] [1796363366.633612771] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.0051 Hz.
+  [component_container_isolated-7] [WARN] [1796363366.688922403] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1478 Hz.
+  [component_container_isolated-7] [WARN] [1796363367.198274294] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9611 Hz.
+## 넘겨받음 2 (start) t=1796363432.334 c1=13.3 max_1s=56.9
+  [pode_fsm_node-9] [INFO] [1796363431.489781483] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+  [pode_fsm_node-9] [INFO] [1796363431.854865298] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+  [component_container_isolated-7] [WARN] [1796363432.334222357] [pode2.controller_server]: timing FollowPathMPPI_G: n=50 p50=9.48 p95=17.89 max=21.54 over_slow=0 window_s=55.7 slow_ms=50.0 total_n=249
+  [component_container_isolated-7] [WARN] [1796363432.599528473] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.7457 Hz.
+  [component_container_isolated-7] [WARN] [1796363432.675428000] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.2067 Hz.
+  [component_container_isolated-7] [WARN] [1796363432.739822481] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.5732 Hz.

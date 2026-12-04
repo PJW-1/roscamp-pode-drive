@@ -1,0 +1,2 @@
+tag,n,t_bag,t_rel,kind,leg,after_rot,since_plan_s,n_calls,c1,max_1s,max_1s_call,max_1s_t,med_after_1s,max_after_1s,calls_1_10,handoff,class,w_odom_h,w_cmd_h,rot_dur,overshoot_size,e0,t_next_rot,overshoot_deg,log_near
+1203_g_order,1,1796294216.7003,0.0000,start,1,1,0.7620,246,14.0782,39.7991,2,0.0585,12.7983,83.8323,14.1 39.8 26.4 18.8 10.8 21.8 16.8 20.6 9.9 13.3,1,overshoot,-0.9871,-1.0000,1.9135,0.6857,-0.3020,4.1850,39.2881,
