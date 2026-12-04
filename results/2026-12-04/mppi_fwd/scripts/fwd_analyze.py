@@ -93,7 +93,9 @@ def reverse_stats(rows):
     for c in ORDER:
         rc = [r for r in rows if r["controller"] == c]
         if rc:
-            out[c] = fm.pooled(rc) | {"settle_cmd_n": sum(r.get("settle_cmd_n") or 0 for r in rc)}
+            sn = [r.get("settle_cmd_n") for r in rc]
+            # 모르는 구간이 있으면(RPP는 늘) 합도 모름
+            out[c] = fm.pooled(rc) | {"settle_cmd_n": None if any(x is None for x in sn) else sum(sn)}
     return out
 
 
@@ -107,15 +109,23 @@ def shortfall(root: Path, cell: str):
             x = a4.rtf(r)
             lines.append(f"rtf {src} {r['controller']} {r['repeat']} {r['leg']} "
                          f"{'none' if x is None else f'{x:.3f}'}{' drop' if x is not None and x < RTF_MIN else ''}")
-    used, info = a4.merge_cell(root, cell)
+    _, info = a4.merge_cell(root, cell)
     need = {c: k for c, k in info["short"].items() if k > 0}
-    # 실시간 비와 상관없이 구간이 빠진 판(보충하지 않는다. 기준 5절)
-    legs = tp.SCENE_LEGS.get(sa.cell_scene(root / cell), ("",))
+    # 실시간 비와 상관없이 원자료에서 구간이 빠진 판(본 칸 · 보충 칸 모두. 보충하지 않는다. 기준 5절)
+    want = set(tp.SCENE_LEGS.get(sa.cell_scene(root / cell), ("",)))
     info["incomplete"] = {}
-    for c in sa.cell_ctls(root / cell):
-        rc = [r for r, _ in used if r["controller"] == c]
-        if not tp.complete(rc, legs, REPS - need.get(c, 0)):
-            info["incomplete"][c] = True
+    for src in (cell, f"{cell}_r1"):
+        if not (root / src / "legs").is_dir():
+            continue
+        raw = a4.load_legs(root / src)
+        for c in sa.cell_ctls(root / src):
+            have = {}
+            for r in raw:
+                if r["controller"] == c:
+                    have.setdefault(r["repeat"], set()).add(r["leg"])
+            n = int(sa.cell_words(root / src)[sa.cell_words(root / src).index("repeats") + 1])
+            if len(have) < n or any(not want <= v for v in have.values()):
+                info["incomplete"][c] = True
     return lines, need, info
 
 
@@ -167,17 +177,18 @@ def judge(oe3, box, seen, valid):
     c4 = c5 = None
     if oe3 is not None and GF in oe3 and G in oe3:
         a, b = oe3[GF], oe3[G]
-        # 4 · 5번은 재개입 · 시간 값만 다 있으면 견준다(몸 거리를 몰라도 본 악화는 미달)
-        rt_known = all(x is not None for s in (a, b) for x in s["reint_list"]) and all(
-            t is not None for s in (a, b) for x in s["dir"].values() for t in x["times"])
+        # 4번은 재개입 값만, 5번은 시간 값만 다 있으면 따로 견준다(다른 값을 몰라도 본 악화는 미달)
+        r_known = all(x is not None for s in (a, b) for x in s["reint_list"])
+        t_known = all(t is not None for s in (a, b) for x in s["dir"].values() for t in x["times"])
         comparable = (a["complete"] and b["complete"] and not a["extra"] and not b["extra"]
-                      and rt_known and b["ok"] == b["legs"])
+                      and b["ok"] == b["legs"])
         if b["ok"] != b["legs"]:
             out["why"].append("oe3 칸 G 실패 구간 있음")
-        if comparable:
+        if comparable and r_known:
             d, se = tp.welch(a["reint_list"], b["reint_list"])
             out["reint"] = [a["reint_mean"], b["reint_mean"], d, se]
             c4 = None if d is None else d <= 2 * se
+        if comparable and t_known:
             if a["ok"] == a["legs"]:
                 dirs = {}
                 for k in a["dir"]:

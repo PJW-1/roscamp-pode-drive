@@ -184,6 +184,46 @@ def test_shortfall_slow_rep_is_not_incomplete(tmp_path):
     assert need == {GF: 1} and info["incomplete"] == {}
 
 
+def test_missing_leg_in_a_slow_rep_is_still_incomplete(tmp_path):
+    """재검토 1: 남은 구간이 느려 판이 버려져도, 원자료에서 빠진 구간을 본다."""
+    legs = [_leg(c, r, d, rtf=0.8 if (c == GF and r == 3) else 1.0)
+            for c in (GF, G) for r in range(10) for d in ("to_e3", "to_oout")
+            if not (c == GF and r == 3 and d == "to_oout")]
+    _write_cell(tmp_path, "FW_oe3", legs, [GF, G])
+    _, _, info = fa.shortfall(tmp_path, "FW_oe3")
+    assert info["incomplete"] == {GF: True}
+
+
+def test_incomplete_rep_in_r1_is_flagged(tmp_path):
+    legs = [_leg(c, r, d) for c in (GF, G) for r in range(10) for d in ("to_e3", "to_oout")]
+    _write_cell(tmp_path, "FW_oe3", legs, [GF, G])
+    _write_cell(tmp_path, "FW_oe3_r1", [_leg(G, 0, "to_e3")], [G])
+    _, _, info = fa.shortfall(tmp_path, "FW_oe3")
+    assert info["incomplete"] == {G: True}
+
+
+def test_unknown_time_does_not_hide_seen_reengagement_worsening():
+    """재검토 2: 시간 하나를 몰라도 재개입 악화는 미달, 재개입 하나를 몰라도 시간 악화는 미달."""
+    rows = _rows(gf_reint=3.0, spread=0.5)
+    i = next(k for k, r in enumerate(rows) if r["controller"] == GF)
+    rows[i] = {**rows[i], "time_s": None}
+    v = _judge(rows, _rows())
+    assert v["grade"] == "미달" and "4" in v["failed"]
+    rows = _rows(gf_time=12.0, spread=0.5)
+    rows[i] = {**rows[i], "reint_s": None}
+    v = _judge(rows, _rows())
+    assert v["grade"] == "미달" and "5" in v["failed"]
+
+
+def test_settle_cmd_n_unknown_is_not_zero():
+    """재검토 3: 모르는 구간이 있으면 합도 모름, RPP는 값 없음."""
+    base = {"rev_n": 0, "cmd_n": 10, "w": 1.0, "w_rev": 0.0, "w_move": 1.0, "w_rev_move": 0.0}
+    rows = [{**_row(GF, "to_e3", 0), **base, "settle_cmd_n": 2}, {**_row(GF, "to_e3", 1), **base, "settle_cmd_n": None},
+            {**_row(RPP, "to_e3", 0), **base, "settle_cmd_n": None}]
+    st = fa.reverse_stats(rows)
+    assert st[GF]["settle_cmd_n"] is None and st[RPP]["settle_cmd_n"] is None
+
+
 def test_reverse_stats_sums_settle_cmd_n():
     """지적 6: settle_cmd_n을 controller별로 더한다."""
     rows = [{**_row(GF, "to_e3", r), "settle_cmd_n": 2, "rev_n": 0, "cmd_n": 10, "w": 1.0, "w_rev": 0.0,
