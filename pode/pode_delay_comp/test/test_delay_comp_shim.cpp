@@ -1,6 +1,7 @@
 // DelayCompShim 시험: 설계 문서 8절 2 · 12~14번과 요약 줄 · 예측 토픽
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdarg>
@@ -69,6 +70,7 @@ public:
     geometry_msgs::msg::TwistStamped out;
     out.twist.linear.x = 0.123;
     out.twist.angular.z = -0.456;
+    out.header.frame_id = "fake_frame";  // 정착 명령이 머리를 그대로 쓰는지 보려고
     return out;
   }
   bool cancel() override
@@ -105,6 +107,15 @@ public:
     return predictor_.size();
   }
   const std::string & summaryLine() const {return last_summary_line_;}
+  const std::string & settleLine() const {return last_settle_line_;}
+  // 시각 t에 명령 토픽으로 받은 것처럼 기록한다
+  void inject(double t, double v, double w)
+  {
+    const double keep = fake_now;
+    fake_now = t;
+    onCmd(v, w);
+    fake_now = keep;
+  }
 
 protected:
   nav2_core::Controller::Ptr createInner(const std::string & type) override
@@ -113,6 +124,16 @@ protected:
     return fake;
   }
   double nowSec() override {return fake_now;}
+  // 정착 충돌 검사: yaw가 cost_yaw_max를 넘으면 LETHAL(254), 본 yaw를 남긴다
+  double footprintCost(double, double, double yaw) override
+  {
+    cost_yaws.push_back(yaw);
+    return yaw > cost_yaw_max ? 254.0 : 0.0;
+  }
+
+public:
+  double cost_yaw_max{1e9};
+  std::vector<double> cost_yaws;
 };
 
 // 받을 때까지 call()을 거듭 부르며 돌린다
@@ -464,6 +485,408 @@ TEST_P(SummaryLevelTest, SummaryAtLevel)
 // ""는 파라미터를 주지 않은 경우(기본 info)
 INSTANTIATE_TEST_SUITE_P(Levels, SummaryLevelTest, ::testing::Values("", "info", "warn"));
 
+// ---- 넘김 정착(docs/mppi_settle_design_2026-12-04.md 10절) ----
+
+namespace
+{
+constexpr double kStep = 0.0625;  // 호출 간격(이진수로 딱 떨어지게, 빈틈 문턱 0.075보다 작다)
+constexpr double kDecelStep = 2.0 * 0.05;  // 감속 2.0 rad/s² × 주기 0.05 s
+
+bool isInner(const geometry_msgs::msg::TwistStamped & c)
+{
+  return c.twist.linear.x == 0.123 && c.twist.angular.z == -0.456;
+}
+
+// 정착 명령 크기: min(|w_prev|, |w_pred|)에서 감속 한 걸음(부호가 다르면 0), 부호는 w_pred
+double settleCmd(double w_prev, double w_pred)
+{
+  const double base = (w_prev > 0) == (w_pred > 0) ? std::min(std::abs(w_prev), std::abs(w_pred)) : 0.0;
+  return std::copysign(std::max(0.0, base - kDecelStep), w_pred);
+}
+}  // namespace
+
+class SettleTest : public ShimTest
+{
+protected:
+  void makeSettle(bool settle = true, std::vector<rclcpp::Parameter> extra = {})
+  {
+    const std::string n = kName;
+    std::vector<rclcpp::Parameter> p{{"controller_frequency", 20.0},
+      {n + ".delay_comp_enabled", true}, {n + ".delay_comp_settle_enabled", settle}};
+    p.insert(p.end(), extra.begin(), extra.end());
+    make(p);
+  }
+
+  // 지연 0 · 나이 끔: 예측 구간 0이라 예측 w = 넘겨받은 w
+  void makeSettleNoHorizon()
+  {
+    const std::string n = kName;
+    makeSettle(true, {{n + ".delay_comp_delay_s", 0.0}, {n + ".delay_comp_use_stamp_age", false}});
+  }
+
+  // RotationShim이 낸 것 같은 회전 명령(v 0, w)을 t_end까지 0.05 s마다 기록한다
+  void rotation(double t_end, double w, double v = 0.0)
+  {
+    for (int k = 6; k >= 0; --k) {
+      shim_->inject(t_end - 0.05 * k, v, w);
+    }
+  }
+
+  geometry_msgs::msg::TwistStamped call(double t, double w_meas)
+  {
+    shim_->fake_now = t;
+    auto v = vel();
+    v.linear.x = 0.0;
+    v.angular.z = w_meas;
+    return shim_->computeVelocityCommands(pose(t - 0.02), v, nullptr);
+  }
+};
+
+// S1: 끄면(기본) 회전 꼴 기록 + 빈틈에도 안쪽 명령 그대로, 충돌 검사도 정착 줄도 없음
+TEST_F(SettleTest, OffKeepsInnerCommand)
+{
+  makeSettle(false);
+  rotation(63.95, 0.8);
+  const auto c = call(64.0, 0.8);
+  EXPECT_TRUE(isInner(c));
+  EXPECT_TRUE(shim_->cost_yaws.empty());
+  shim_->deactivate();
+  EXPECT_TRUE(shim_->settleLine().empty()) << shim_->settleLine();
+  EXPECT_NE(shim_->summaryLine().find("calls=1 predicted=1 "), std::string::npos);
+}
+
+// S2: 넘김 첫 호출은 v 0, w를 감속 한 걸음 줄인 값. 머리는 안쪽 명령 그대로, 안쪽은 불렸다. 음수도 대칭
+TEST_F(SettleTest, FirstSettleCommand)
+{
+  for (const double w : {0.8, -0.8}) {
+    makeSettle();
+    rotation(63.95, w);
+    const auto c = call(64.0, w);
+    EXPECT_EQ(shim_->fake->computes, 1);
+    EXPECT_EQ(c.header.frame_id, "fake_frame");
+    EXPECT_EQ(c.twist.linear.x, 0.0);
+    EXPECT_NEAR(c.twist.angular.z, w - std::copysign(kDecelStep, w), 1e-12) << w;
+    EXPECT_EQ(c.twist.linear.y, 0.0);
+    EXPECT_EQ(c.twist.angular.x, 0.0);
+  }
+}
+
+// 검토 4: 정착 명령은 예측 |w|를 넘지 않고 줄이는 쪽으로만, 감속 한계 한 걸음
+TEST_F(SettleTest, CommandBoundedByPrediction)
+{
+  struct Case {double last, meas, want;};
+  // 마지막 명령 1.0 · 예측 0.4 → 0.3, 마지막 0.8 · 예측 0.9 → 0.7, 부호가 다르면 0
+  for (const Case k : {Case{1.0, 0.4, 0.3}, Case{0.8, 0.9, 0.7}, Case{0.8, -0.5, 0.0},
+      Case{-1.0, -0.4, -0.3}})
+  {
+    makeSettleNoHorizon();
+    rotation(63.95, k.last);
+    const auto c = call(64.0, k.meas);
+    ASSERT_FALSE(isInner(c)) << k.last << " " << k.meas;
+    EXPECT_NEAR(c.twist.angular.z, k.want, 1e-12) << k.last << " " << k.meas;
+    EXPECT_LE(std::abs(c.twist.angular.z), std::abs(k.meas) + 1e-12);
+  }
+}
+
+// S3: 정착 명령을 기록에 넣으며 부르면, 예측 |w| < 0.3이 된 그 호출에서 안쪽 명령을 내고 그 뒤로는 그대로
+TEST_F(SettleTest, EndsWhenPredictedSpinIsLow)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  DelayPredictor ref{DelayPredictor::Params()};
+  for (int k = 6; k >= 0; --k) {
+    ref.add(63.95 - 0.05 * k, 0.0, 0.8);
+  }
+  double w_prev = 0.8;
+  double w_meas = 0.8;
+  int settle_calls = 0;
+  bool ended = false;
+  double t = 64.0;
+  for (int i = 0; i < 12 && !ended; ++i, t += kStep) {
+    State s0;
+    s0.x = 1.0;
+    s0.y = 2.0;
+    s0.yaw = 0.3;
+    s0.w = w_meas;
+    ref.prune(t);
+    const Prediction want = ref.predictAt(s0, t, t - 0.02);
+    const auto c = call(t, w_meas);
+    if (std::abs(want.state.w) < 0.3) {
+      EXPECT_TRUE(isInner(c)) << "t " << t << " pred " << want.state.w;
+      ended = true;
+      break;
+    }
+    ASSERT_FALSE(isInner(c)) << "t " << t << " pred " << want.state.w;
+    EXPECT_EQ(c.twist.linear.x, 0.0);
+    w_prev = settleCmd(w_prev, want.state.w);
+    EXPECT_NEAR(c.twist.angular.z, w_prev, 1e-12);
+    ++settle_calls;
+    // 토픽으로 돌아온 정착 명령, 로봇은 명령을 바로 따른다고 둔다
+    shim_->inject(t + 0.001, 0.0, c.twist.angular.z);
+    ref.add(t + 0.001, 0.0, c.twist.angular.z);
+    w_meas = c.twist.angular.z;
+  }
+  ASSERT_TRUE(ended);
+  EXPECT_GE(settle_calls, 1);
+  EXPECT_LT(settle_calls * kStep, 0.4);
+  // 넘긴 뒤(빈틈 없음)는 그대로
+  EXPECT_TRUE(isInner(call(t + kStep, 0.8)));
+  shim_->deactivate();
+  const std::regex line(
+    R"(^delay_comp_settle FollowPathMPPI: handoffs=1 settles=1 timeouts=0 blocked=0 )"
+    R"(wait_s_mean=\d+\.\d{3} wait_s_max=\d+\.\d{3} w_start_abs_mean=\d+\.\d{3} )"
+    R"(w_end_abs_mean=\d+\.\d{3}$)");
+  EXPECT_TRUE(std::regex_match(shim_->settleLine(), line)) << shim_->settleLine();
+  char want_wait[32];
+  std::snprintf(want_wait, sizeof(want_wait), "wait_s_mean=%.3f ", settle_calls * kStep);
+  EXPECT_NE(shim_->settleLine().find(want_wait), std::string::npos) << shim_->settleLine();
+}
+
+// S4: 예측 |w|가 내려오지 않으면 0.4 s가 된 호출에서 안쪽 명령
+TEST_F(SettleTest, TimesOut)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  double w_cmd = 0.8;
+  for (int i = 0; i < 7; ++i) {  // 64.0 ~ 64.375: 0.4 s 전
+    const auto c = call(64.0 + i * kStep, 0.8);
+    ASSERT_FALSE(isInner(c)) << i;
+    w_cmd = std::max(0.0, w_cmd - kDecelStep);
+    EXPECT_NEAR(c.twist.angular.z, w_cmd, 1e-12) << i;
+  }
+  EXPECT_TRUE(isInner(call(64.0 + 7 * kStep, 0.8)));  // 64.4375: 0.4 s 넘음
+  EXPECT_EQ(shim_->fake->computes, 8);  // 정착 중에도 안쪽을 부른다
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 timeouts=1 blocked=0 wait_s_mean=0.438 "),
+    std::string::npos) << shim_->settleLine();
+}
+
+// S5: 빈틈 뒤지만 마지막 명령이 v ≠ 0(주기 놓침)이면 정착하지 않는다
+TEST_F(SettleTest, NotAfterDrivingCommand)
+{
+  makeSettle();
+  rotation(63.95, 0.8, 0.1);
+  EXPECT_TRUE(isInner(call(64.0, 0.8)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=0 settles=0 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// S6: 빈틈 없으면 정착하지 않는다. 검토 2: 회전 명령 한 번(빈틈 0.1 s)이어도 예측 |w| ≥ 0.3이면 정착한다
+TEST_F(SettleTest, GapDecidesHandoffNotCycleCount)
+{
+  makeSettle();
+  shim_->inject(63.95, 0.1, 0.5);
+  EXPECT_TRUE(isInner(call(64.0, 0.8)));
+  shim_->inject(64.03, 0.0, 0.8);
+  EXPECT_TRUE(isInner(call(64.05, 0.8)));  // 빈틈 0.05 s
+  shim_->inject(64.10, 0.0, 0.8);
+  EXPECT_FALSE(isInner(call(64.15, 0.8)));  // 빈틈 0.1 s > 0.075: 한 주기 회전 뒤
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// S7: 빈틈 + 회전 꼴이지만 예측 |w| < 0.3이면 넘김으로만 센다
+TEST_F(SettleTest, NotWhenSpinIsLow)
+{
+  makeSettle();
+  rotation(63.95, 0.2);
+  EXPECT_TRUE(isInner(call(64.0, 0.2)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 검토 1: 남은 정착 회전을 발자국으로 검사한다. 시작에서 걸리면 정착하지 않고, 도중에 걸리면 끝낸다
+TEST_F(SettleTest, CollisionCheckedSweep)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  // 검사 범위: 지금 yaw부터 예측 yaw + (W²/(2a) + W·τ)까지
+  DelayPredictor ref{DelayPredictor::Params()};
+  for (int k = 6; k >= 0; --k) {
+    ref.add(63.95 - 0.05 * k, 0.0, 0.8);
+  }
+  State s0;
+  s0.x = 1.0;
+  s0.y = 2.0;
+  s0.yaw = 0.3;
+  s0.w = 0.8;
+  const Prediction want = ref.predictAt(s0, 64.0, 63.98);
+  const double w = want.state.w;
+  const double end = want.state.yaw + w * w / (2.0 * 2.0) + w * 0.065;
+  EXPECT_FALSE(isInner(call(64.0, 0.8)));
+  ASSERT_GE(shim_->cost_yaws.size(), 3u);
+  EXPECT_NEAR(shim_->cost_yaws.front(), 0.3, 1e-9);
+  EXPECT_NEAR(*std::max_element(shim_->cost_yaws.begin(), shim_->cost_yaws.end()), end, 1e-9);
+  for (std::size_t i = 1; i < shim_->cost_yaws.size(); ++i) {
+    EXPECT_LE(shim_->cost_yaws[i] - shim_->cost_yaws[i - 1], 0.05 + 1e-12);
+  }
+  // 도중에 걸림: 안쪽 명령, 정착 끝
+  shim_->inject(64.001, 0.0, 0.7);
+  shim_->cost_yaw_max = 0.31;
+  EXPECT_TRUE(isInner(call(64.0 + kStep, 0.7)));
+  shim_->cost_yaw_max = 1e9;
+  EXPECT_TRUE(isInner(call(64.0 + 2 * kStep, 0.7)));  // 빈틈이 없으니 다시 시작하지 않는다
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+}
+
+TEST_F(SettleTest, CollisionAtStartSkipsSettle)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  shim_->cost_yaw_max = 0.35;
+  EXPECT_TRUE(isInner(call(64.0, 0.8)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=0 timeouts=0 blocked=1 "),
+    std::string::npos) << shim_->settleLine();
+}
+
+// 검토 3: 정착 중 한 주기 RotationShim 재개입(빈틈)이 보이면 앞 정착을 버리고 새 넘김으로 본다
+TEST_F(SettleTest, ReengagementInvalidatesSettle)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  auto c = call(64.0, 0.8);
+  ASSERT_FALSE(isInner(c));
+  shim_->inject(64.001, 0.0, c.twist.angular.z);
+  c = call(64.0625, 0.7);
+  ASSERT_FALSE(isInner(c));
+  shim_->inject(64.0635, 0.0, c.twist.angular.z);
+  shim_->inject(64.15, 0.0, -0.6);  // RotationShim이 반대로 한 주기
+  c = call(64.1875, -0.9);  // 빈틈 0.125 s
+  ASSERT_FALSE(isInner(c));
+  EXPECT_LT(c.twist.angular.z, 0.0);  // 앞 w_prev(양수)로 이어 가지 않는다
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=2 settles=2 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 검토 5: reset 전의 명령으로는 정착을 시작하지 않는다. reset 뒤 새 회전 명령이면 시작한다
+TEST_F(SettleTest, IgnoresCommandsBeforeReset)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  shim_->fake_now = 64.0;
+  shim_->reset();
+  EXPECT_TRUE(isInner(call(64.05, 0.8)));
+  shim_->inject(64.06, 0.0, 0.8);
+  shim_->inject(64.11, 0.0, 0.8);
+  EXPECT_FALSE(isInner(call(64.2, 0.8)));
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// 마지막 명령이 오래됐으면(명령 hold 0.2 s 넘음) 넘김으로 보지 않는다
+TEST_F(SettleTest, IgnoresStaleCommand)
+{
+  makeSettle();
+  rotation(63.70, 0.8);
+  EXPECT_TRUE(isInner(call(64.0, 0.8)));  // 마지막 명령이 0.3 s 전
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=0 "), std::string::npos) << shim_->settleLine();
+}
+
+// reset은 정착을 끝낸다
+TEST_F(SettleTest, ResetEndsSettle)
+{
+  makeSettle();
+  rotation(63.95, 0.8);
+  EXPECT_FALSE(isInner(call(64.0, 0.8)));
+  shim_->fake_now = 64.01;
+  shim_->reset();
+  shim_->inject(64.02, 0.1, 0.8);  // 그 사이 달리는 명령이 나갔다
+  EXPECT_TRUE(isInner(call(64.0 + kStep, 0.8)));
+}
+
+// 실제 발자국 비용: costmap의 LETHAL 칸에 발자국이 걸리면 254 이상, costmap이 없으면 LETHAL
+namespace
+{
+class RealCost : public pode_delay_comp::DelayCompShim
+{
+public:
+  double cost(double x, double y, double yaw) {return footprintCost(x, y, yaw);}
+
+protected:
+  nav2_core::Controller::Ptr createInner(const std::string &) override
+  {
+    return std::make_shared<FakeController>();
+  }
+};
+}  // namespace
+
+TEST(Settle, RealFootprintCost)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{"X.inner_controller", std::string("fake::Ctl")},
+      {"X.delay_comp_enabled", true}, {"X.delay_comp_settle_enabled", true}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_real_cost", opts);
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  {
+    RealCost none;
+    none.configure(node, "X", tf, nullptr);
+    EXPECT_GE(none.cost(1.0, 1.0, 0.0), 254.0);
+  }
+  auto costmap = std::make_shared<nav2_costmap_2d::Costmap2DROS>("dc_real_cost_costmap");
+  costmap->on_configure(rclcpp_lifecycle::State());
+  auto * cm = costmap->getCostmap();
+  ASSERT_GT(cm->getSizeInCellsY(), 0u);
+  unsigned int mx, my;
+  ASSERT_TRUE(cm->worldToMap(2.01, 0.5, mx, my));
+  for (unsigned int j = 0; j < cm->getSizeInCellsY(); ++j) {
+    cm->setCost(mx, j, nav2_costmap_2d::LETHAL_OBSTACLE);  // x 2.0~2.05의 벽
+  }
+  RealCost shim;
+  shim.configure(node, "X", tf, costmap);
+  EXPECT_LT(shim.cost(1.0, 1.0, 0.3), 254.0);
+  EXPECT_GE(shim.cost(2.025, 1.0, 0.3), 254.0);
+}
+
+// S8: 정착 켬 + 지연 보상 끔, 범위 밖 값은 configure에서 거절(안쪽을 만들기 전에)
+TEST(Configure, RejectsBadSettleParameters)
+{
+  const std::string ok = "fake::Ctl";
+  const rclcpp::Parameter in{"X.inner_controller", ok};
+  const rclcpp::Parameter dc{"X.delay_comp_enabled", true};
+  const rclcpp::Parameter on{"X.delay_comp_settle_enabled", true};
+  const std::vector<std::vector<rclcpp::Parameter>> bad{
+    {in, on},
+    {in, dc, on, {"X.delay_comp_settle_w_thresh", 0.0}},
+    {in, dc, on, {"X.delay_comp_settle_w_thresh", 2.01}},
+    {in, dc, on, {"X.delay_comp_settle_max_s", 0.0}},
+    {in, dc, on, {"X.delay_comp_settle_max_s", 2.01}},
+    {in, dc, on, {"X.delay_comp_settle_decel", 0.0}},
+    {in, dc, on, {"X.delay_comp_settle_decel", 50.1}},
+    {in, dc, on, {"X.delay_comp_settle_gap_s", 0.0}},
+    {in, dc, on, {"X.delay_comp_settle_gap_s", 1.01}},
+  };
+  int i = 0;
+  for (const auto & params : bad) {
+    rclcpp::NodeOptions opts;
+    opts.parameter_overrides(params);
+    auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(
+      "dc_bad_settle_" + std::to_string(i), opts);
+    auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+    Probe shim;
+    EXPECT_THROW(shim.configure(node, "X", tf, nullptr), std::runtime_error) << i;
+    EXPECT_TRUE(shim.requested_type.empty()) << i;
+    ++i;
+  }
+  // 범위 끝은 받는다
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({in, dc, on, {"X.delay_comp_settle_w_thresh", 2.0},
+      {"X.delay_comp_settle_max_s", 2.0}, {"X.delay_comp_settle_decel", 50.0},
+      {"X.delay_comp_settle_gap_s", 1.0}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_settle_edge", opts);
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  Probe shim;
+  EXPECT_NO_THROW(shim.configure(node, "X", tf, nullptr));
+}
+
 // ---- controller_server처럼 이름으로 ----
 
 TEST(Plugin, LoadsByName)
@@ -475,9 +898,13 @@ TEST(Plugin, LoadsByName)
   });
 }
 
-// 14: RotationShim → TimingShim → DelayCompShim → MPPI를 같은 이름으로 겹쳐 불러온다
-TEST(Plugin, NestedRotationTimingDelayCompMppi)
+// 14 · S10: RotationShim → TimingShim → DelayCompShim → MPPI를 같은 이름으로 겹쳐 불러온다(정착 끔 · 켬)
+class NestedTest : public ::testing::TestWithParam<bool> {};
+
+TEST_P(NestedTest, NestedRotationTimingDelayCompMppi)
 {
+  const bool settle = GetParam();
+  const std::string tag = settle ? "_settle" : "";
   const std::string n = kName;
   rclcpp::NodeOptions opts;
   opts.parameter_overrides({
@@ -490,11 +917,12 @@ TEST(Plugin, NestedRotationTimingDelayCompMppi)
     {n + ".forward_sampling_distance", 0.3},
     {n + ".rotate_to_heading_angular_vel", 1.0},
     {n + ".max_angular_accel", 3.2},
+    {n + ".delay_comp_settle_enabled", settle},
   });
-  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_nested", opts);
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_nested" + tag, opts);
   auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
   tf->setUsingDedicatedThread(true);
-  auto costmap = std::make_shared<nav2_costmap_2d::Costmap2DROS>("dc_nested_costmap");
+  auto costmap = std::make_shared<nav2_costmap_2d::Costmap2DROS>("dc_nested_costmap" + tag);
   costmap->set_parameter(rclcpp::Parameter("global_frame", std::string("map")));
   costmap->on_configure(rclcpp_lifecycle::State());
 
@@ -506,6 +934,8 @@ TEST(Plugin, NestedRotationTimingDelayCompMppi)
   EXPECT_NO_THROW(shim->deactivate());
   EXPECT_NO_THROW(shim->cleanup());
 }
+
+INSTANTIATE_TEST_SUITE_P(Settle, NestedTest, ::testing::Values(false, true));
 
 int main(int argc, char ** argv)
 {

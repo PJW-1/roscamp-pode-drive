@@ -230,3 +230,18 @@ TEST(Predictor, HistoryPrune)
   ASSERT_TRUE(p.commandAt(9.9 + 0.055, c));
   EXPECT_DOUBLE_EQ(c.v, 0.3);
 }
+
+// 정착(docs/mppi_settle_design_2026-12-04.md): 가장 늦게 받은 기록
+TEST(DelayPredictor, LastCommand)
+{
+  DelayPredictor p = make(0.055, 0.065);
+  Cmd c;
+  EXPECT_FALSE(p.last(c));
+  p.add(9.5, 0.2, 0.1);
+  p.add(9.9, 0.0, 0.8);
+  p.add(9.7, 0.3, 0.0);  // 늦게 들어와도 시각 순서로 끼운다
+  ASSERT_TRUE(p.last(c));
+  EXPECT_DOUBLE_EQ(c.t, 9.9);
+  EXPECT_DOUBLE_EQ(c.v, 0.0);
+  EXPECT_DOUBLE_EQ(c.w, 0.8);
+}
