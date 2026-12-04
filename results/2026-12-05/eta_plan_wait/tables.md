@@ -14,9 +14,9 @@
 
 실패 사건 갈래별 내역: main 없음; off 없음; eta 없음; wait 없음; both 없음
 
-wait 기다림 끝난 까닭: free 58
+wait 기다림 끝난 까닭(free 비어서 · limit 상한 · dock 도크 · other 그 밖 · no_end 끝 사건 없음): free 58
 
-both 기다림 끝난 까닭: free 58
+both 기다림 끝난 까닭(free 비어서 · limit 상한 · dock 도크 · other 그 밖 · no_end 끝 사건 없음): free 58
 
 ## T 주문 완료 시간(짝지은 seed, 켬 - off)
 
