@@ -69,7 +69,8 @@ def _fake(tmp_path, answers, **extra):
 
 
 def test_fake_four_orders_record_answers_and_notes(tmp_path):
-    run, runs = _fake(tmp_path, ["y", "y", "S2 진열대에 스침", "", "n", "y", "", "y", "y", "", "y", "y", ""])
+    run, runs = _fake(tmp_path, ["y", "y", "S2 진열대에 스침", "", "y", "n", "y", "", "y", "y", "y", "", "y",
+                                    "y", "y", ""])
     assert run.returncode == 0, run.stdout + run.stderr
     calls = (tmp_path / "calls.log").read_text().splitlines()
     assert calls == [f"CTL={c} TAG=t_o{k}_{c} SETTLE=1 REGEN=1 MUX=1 OSS=1" for k, c in enumerate(GR, 1)]
@@ -91,7 +92,8 @@ def test_fake_stop_in_the_first_order_skips_the_second(tmp_path):
 
 
 def test_fake_stop_in_the_third_order_skips_the_fourth(tmp_path):
-    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "", "y", "y", ""], STACK="A1", FAKE_STOP_TAG="t_o3_G")
+    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "y", "", "y", "y", "y", ""], STACK="A1",
+                      FAKE_STOP_TAG="t_o3_G")
     assert run.returncode == 1
     tags = [c.split()[1] for c in (tmp_path / "calls.log").read_text().splitlines()]
     assert tags == ["TAG=t_o1_RPP", "TAG=t_o2_G", "TAG=t_o3_G"]
@@ -100,3 +102,19 @@ def test_fake_stop_in_the_third_order_skips_the_fourth(tmp_path):
 def test_fake_board_not_empty_stops(tmp_path):
     run, runs = _fake(tmp_path, ["y", "n", ""])
     assert run.returncode == 1 and len((tmp_path / "calls.log").read_text().splitlines()) == 1
+
+
+# ---- 12-05 실행서 검토: Ctrl+C는 삼키므로 다음 주문 앞에서 운영자에게 묻는다 ----
+def test_operator_no_before_the_next_order_stops_the_run(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "S2 사람과 닿음", "", "n"])
+    assert run.returncode == 1
+    assert len((tmp_path / "calls.log").read_text().splitlines()) == 1
+    log = (runs / "run_t.log").read_text(encoding="utf-8")
+    assert "멈춤: 운영자가 주문 2 앞에서 그만뒀다. 남은 주문은 TAG=t_r로" in log
+
+
+def test_dry_asks_before_orders_2_to_4_only():
+    run, lines = _dry(STACK="A1")
+    assert run.returncode == 0
+    asks = [ln for ln in lines if "을 시작할까(n이면 판을 멈춘다)" in ln]
+    assert [a.split("주문 ")[1].split("을")[0] for a in asks] == ["2(G)", "3(G)", "4(RPP)"]

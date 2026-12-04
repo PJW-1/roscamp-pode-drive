@@ -56,7 +56,7 @@ def mean(vals):
 def failed(leg) -> list[str]:
     """4.1절 1 ~ 4번 실패 코드."""
     out = []
-    if leg.get("status") != "SUCCEEDED":
+    if leg.get("status") != "SUCCEEDED" and not leg.get("link_lost"):  # 끊긴 구간은 모름(6.4)이지 실패가 아니다
         out.append("S1")
     if leg.get("s2"):
         out.append("S2")
@@ -108,6 +108,8 @@ def counted_legs(stack: dict) -> tuple[list[dict], list[dict], list[str]]:
         notes.append(f"{stack['tag']}: D6(쓰로틀) 구간 {d6_from}부터 끝까지 버린다")
 
     def why_of(leg):
+        if leg.get("link_lost"):
+            return "LINK"
         if d6_from is not None and int(leg["idx"]) >= d6_from and not failed(leg):
             return "D6"
         return discard_reason(leg)
@@ -281,7 +283,12 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
     r2_rpp = [o for s in (r2 or []) for o in s["orders"] if o["controller"] == RPP]
     # R2 RPP 실패(6절 6번)와 세는 RPP 주문(Nav2 goal 구간이 bag에 있는 것)
     r2_rpp_fail = [f"{o.get('order_tag', '?')}:{','.join(order_failed(o))}" for o in r2_rpp if order_failed(o)]
-    r2_rpp_n = sum(1 for o in r2_rpp if o.get("goal_status"))
+    r2_rpp_n = sum(1 for o in r2_rpp if len(o.get("goal_status") or []) == R2_GOALS_PER_ORDER)
+    # 5절 정착 시간 초과는 R2 G 주문의 요약 줄에도 같은 규칙(6절 5번)
+    r2_timeout = [o.get("order_tag", s.get("tag")) for s in (r2 or []) for o in s["orders"]
+                  if o["controller"] == G and settle_timeout_stop(o)]
+    if r2_timeout:
+        out["notes"].append(f"R2 정착 시간 초과가 settles의 절반을 넘은 주문: {r2_timeout}(5절)")
 
     for c, names in CANDS.items():
         mine = [(s, kept, dropped) for s, kept, dropped in per.values() if s["stack"] in names]
@@ -304,8 +311,12 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
         orders = r2_by[c]
         xo = [o for o in orders if o["controller"] == G]
         xo_goals = sum(len(o.get("goal_status") or []) for o in xo)
-        xo_n = sum(1 for o in xo if o.get("goal_status"))
+        xo_n = sum(1 for o in xo if len(o.get("goal_status") or []) == R2_GOALS_PER_ORDER)
         no_goal = [o.get("order_tag", "?") for o in xo if not o.get("goal_status")]
+        bad_goals = [o.get("order_tag", "?") for o in xo
+                     if o.get("goal_status") and len(o["goal_status"]) != R2_GOALS_PER_ORDER]
+        no_odom = [o.get("order_tag", "?") for o in xo + r2_rpp
+                   if any(g is None for g in o.get("stall_far_s") or [])]
         # 6절 2번: 주문 4건이고 Nav2 goal 구간 8개, RPP 주문 8건
         r2_done = (xo_n >= R2_ORDERS_X and xo_goals >= R2_ORDERS_X * R2_GOALS_PER_ORDER
                    and r2_rpp_n >= R2_ORDERS_RPP)
@@ -353,6 +364,15 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
                         unsure.append(f"6.3 R2 주문 {o.get('order_tag', s.get('tag'))} 유효하지 않음: {'; '.join(bad)}")
         if no_goal:
             unsure.append(f"6.4 R2 주문 {no_goal}: Nav2 goal 구간이 bag에 없다")
+        if bad_goals:
+            unsure.append(f"6.4 R2 주문 {bad_goals}: goal 구간 수가 {R2_GOALS_PER_ORDER}가 아니다")
+        if no_odom:
+            unsure.append(f"6.4 R2 주문 {no_odom}: goal 구간에 odom이 없어 10 s 멈춤을 모른다")
+        if r2_timeout:
+            unsure.append(f"6.5 R2 정착 시간 초과(timeouts > settles/2): {r2_timeout}")
+        lost = [f"{s['tag']}:{x['idx']}" for s, _, _ in mine for x in s["legs"] if x.get("link_lost")]
+        if lost:
+            unsure.append(f"6.4 연결이 끊겨 끝을 모르는 구간: {lost}")
         if r2_rpp_fail:
             unsure.append(f"6.6 R2 RPP 실패: {r2_rpp_fail}")
         if c1 is None:

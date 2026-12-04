@@ -45,11 +45,12 @@
 
 | | 보장되는 것(스크립트 · 로봇이 스스로) | 운영자 몫 |
 |---|---|---|
-| R1 `tt74_r1.sh` 구간 도중 | goal은 로봇에서 `setsid -w env --default-signal=INT timeout -s INT -k 10 120 ros2 action send_goal ...`로 보낸다(출력은 로봇 `logs/goal_<TAG>_<구간>.log`). 새 세션이고 출력이 로봇 파일이라 SSH가 끊겨도 그 프로세스는 남는다. 120 s(구간 최대 시간, 2.3절)가 지나면 `timeout`이 SIGINT를 보내고, `ros2 action send_goal`은 SIGINT에 goal을 취소한다(Jazzy `ros2action/verb/send_goal.py`의 `_sigint_cancel_handler`, [확정: WSL Jazzy 소스]). 그래도 끝나지 않으면 10 s 뒤 SIGKILL. PC는 goal 도중 1 s마다 로봇에 `ping -c 1 -W 1`을 하고, 3번 잇달아 안 되거나 ssh가 255로 끝나거나 goal이 150 s 넘게 끝나지 않으면 `!!! 로봇 연결이 끊겼다 ... 지금 바퀴를 손으로 멈춰라(1.5절) !!!`를 찍고 스택을 멈춘다 | 그 줄을 보면 바로 바퀴를 손으로 멈춘다. 로봇 쪽 취소는 길게는 120 s 뒤라 그 사이 로봇은 Nav2대로 계속 간다. 연결이 돌아오면 `stop.sh`로 내렸는지 확인한다(스크립트의 내리기도 SSH가 필요하다) |
+| R1 `tt74_r1.sh` 구간 도중 | goal은 로봇에서 `setsid -w env --default-signal=INT timeout -s INT -k 10 120 ros2 action send_goal ...`로 보낸다(출력은 로봇 `logs/goal_<TAG>_<구간>.log`). 새 세션이고 출력이 로봇 파일이라 SSH가 끊겨도 그 프로세스는 남는다. 120 s(구간 최대 시간, 2.3절)가 지나면 `timeout`이 SIGINT를 보내고, `ros2 action send_goal`은 SIGINT에 goal을 취소한다(Jazzy `ros2action/verb/send_goal.py`의 `_sigint_cancel_handler`, [확정: WSL Jazzy 소스]). 그래도 끝나지 않으면 10 s 뒤 SIGKILL. PC는 goal 도중 1 s마다 로봇에 `ping -c 1 -W 1`을 하고, 3번 잇달아 안 되거나 ssh가 255로 끝나거나 goal이 150 s 넘게 끝나지 않으면 `!!! 로봇 연결이 끊겼다 ... 지금 바퀴를 손으로 멈춰라(1.5절) !!!`를 찍고 스택을 멈춘다 | 그 줄을 보면 바로 바퀴를 손으로 멈춘다. 로봇 쪽 취소는 길게는 120 s 뒤라 그 사이 로봇은 Nav2대로 계속 간다. 연결이 돌아오면 `stop.sh`로 내렸는지 확인한다(스크립트의 내리기도 SSH가 필요하다). 끊긴 구간은 `legs_<TAG>.csv`에 `LINK_LOST` · `link_lost`로 남고, 분석은 그 구간을 세지 않고 6.4 판정 못 함으로 보내며 앞 구간은 그대로 판정한다 |
 | R1 구간 사이 | 로봇에 goal이 없어 움직이지 않는다 | 없음 |
-| R2 `order_g.sh`(`tt74_order.sh`가 `ORDER_GUARD_S=900 LINK_WATCH=1`로 부름) | 띄운 뒤 로봇에서 `setsid bash -c 'sleep 900; Nav2 PAUSE; ./stop.sh'`를 켠다(로봇 쪽 주문 시간 제한, `logs/guard_<TAG>.log`). 정상으로 끝나면 내릴 때 그 프로세스 그룹을 끈다. PC는 주문 도중 1 s마다 ping, 3번 잇달아 안 되면 같은 줄을 찍고 판을 멈춘다(관제 launch에 INT) | R2의 Nav2 goal은 로봇의 `pode_fsm`이 보낸다. 주문 도중 연결이 끊기면 로봇은 지금 goal을 마치거나 900 s 뒤 시간 제한이 멈출 때까지 움직일 수 있다. 줄을 보면 바로 바퀴를 손으로 멈춘다 |
+| R2 `order_g.sh`(`tt74_order.sh`가 `ORDER_GUARD_S=900 LINK_WATCH=1`로 부름) | 띄운 뒤 로봇에서 `setsid bash -c 'sleep 900; Nav2 PAUSE; ./stop.sh'`를 켠다(로봇 쪽 주문 시간 제한, `logs/guard_<TAG>.log`). 켠 뒤 1 s 기다려 살아 있는지 보고, 죽었으면 판을 멈춘다. 내릴 때는 PAUSE · `stop.sh`가 된 뒤에만 그 프로세스 그룹을 끄고, 정말 죽었을 때(`kill -0`)만 `logs/guard_<TAG>.pid`를 지운다. `stop.sh`가 두 번 실패하면 시간 제한을 남기고 경고를 찍는다. 주문을 시작할 때 로봇에 `logs/guard_*.pid`가 남아 있으면 시작하지 않는다(남은 시간 제한이 새 스택을 내릴 수 있다). PC는 주문 도중 1 s마다 ping, 3번 잇달아 안 되면 같은 줄을 찍고 판을 멈춘다(관제 launch에 INT) | R2의 Nav2 goal은 로봇의 `pode_fsm`이 보낸다. 주문 도중 연결이 끊기면 로봇은 지금 goal을 마치거나 900 s 뒤 시간 제한이 멈출 때까지 움직일 수 있다. 줄을 보면 바로 바퀴를 손으로 멈춘다 |
 
 - [추측] 로봇 쪽 취소와 PAUSE는 로봇 안의 DDS로 가므로 PC 디스커버리 서버가 끊겨도 닿는다고 보았다(이미 서로 찾은 뒤). 실물로 끊어 본 적은 없다.
+- [실물 확인 거리] 로봇의 `ros2 action send_goal`이 SIGINT에 정말 goal을 취소하는지는 실물로 보지 않았다. WSL 시험(`test_the_robot_side_time_limit_sends_sigint_even_when_the_parent_shell_dies`)은 같은 `setsid -w env --default-signal=INT timeout -s INT -k 10 <시간>` 줄로 가짜 CLI를 돌리고, 부모 셸을 HUP · KILL로 죽여도 시간이 다 되면 SIGINT가 닿는 것만 확인한다. 판 첫날 구간 하나에서 시간 제한을 짧게 걸어 Nav2 goal이 CANCELED로 끝나는지 본다.
 - 끊김 판단(ping 3번, 약 3 s)은 이번에 새로 정한 값이다. 무선이 잠깐 끊겨도 스택이 멈출 수 있다(멈추는 쪽으로 틀린다).
 
 ## 4. 실행서 자리표시에 넣을 값
@@ -78,7 +79,7 @@ bash <JUDGE_TT74> --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_
 
 - `tt74_r1.sh`가 하는 일: bag(`BAG_MPPI_G=1 BAG_MPPI_DIAG=1`) · CPU 기록 → 스택 띄우기 → IDLE · launch 로그 줄(`MPPI G on` · `settle on` · B만 `regen on`, A에 `regen on`이 있으면 멈춤) → `ros2 param get` 셋(2.2절, 다르면 돌지 않음) → 배터리 50 % 미만이면 시작 안 함 → 출발 구간(RPP, 세지 않음) → 짝 여섯(A1 · B2 R C R C R C, B1 · A2 C R C R C R). 짝마다 앞에서 쓰로틀 · 50 ms 초과를 보고(쓰로틀이면 그 앞 짝에 D6 메모를 남기고 멈춤, 50 ms 초과면 멈춤), 짝이 끝날 때마다(마지막 짝 포함) 배터리를 읽어 40 % 미만이면 다음 짝을 돌지 않는다(남은 짝이 없으면 적기만 하고 줄자 확인으로 간다). 짝 뒤에 운영자 메모(S2 · S4 · D1 · D4 · N)를 받는다. goal은 로봇에서 보낸다(3.1절). compute_ms가 고른 controller와 맞지 않으면 D5. D1 · D4 · D5가 있는 짝은 스택 끝에 같은 controller로 다시 돈다(2짝까지). 구간이 SUCCEEDED가 아니면 멈춘다(로봇이 구간 끝에 없으므로). 마지막 구간 뒤 줄자 확인(운영자 x y cm + `amcl_pose` 하나, 0.05 m 넘으면 `D2: 0.05 m 넘음`) → RPP로 되돌림 → `timeout -k 5 30` Nav2 PAUSE → 내리기 · 가져오기.
 - 판 기록: `runs/legs_<TAG>.csv`(열 `pc_time,tag,stack,idx,pair,controller,leg,goal_x,goal_y,cli_s,status,counted,watch,redo_of`), `runs/notes_<TAG>.csv`(운영자 메모), `runs/run_<TAG>.log`, `robot/<TAG>`(bag), `robot/launch_<TAG>.log`, `robot/cpu_<TAG>.csv`.
-- `tt74_order.sh`: 주문마다 `order_g.sh`를 `CTL=RPP|G MPPI_G_SETTLE=1 MPPI_G_REGEN=<0|1> ORDER_GUARD_S=900 LINK_WATCH=1`로 부른다(`order_g.sh`가 띄우고 2.2절 셋을 확인한 뒤 주문 R-001 한 건, 가져온 launch 로그를 `robot/launch_<주문 TAG>.log`로도 둔다). 스택마다 4건을 ABBA 차례로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). Ctrl+C로 그 주문을 끝내면 운영자에게 SHIPPED · P-1, 주문판 빔, 메모를 묻고 `runs/orders_<TAG>.csv`에 적는다. 판 기록에 `멈춤:`이 있거나 주문판이 비지 않았으면 다음 주문을 돌지 않는다.
+- `tt74_order.sh`: 주문마다 `order_g.sh`를 `CTL=RPP|G MPPI_G_SETTLE=1 MPPI_G_REGEN=<0|1> ORDER_GUARD_S=900 LINK_WATCH=1`로 부른다(`order_g.sh`가 띄우고 2.2절 셋을 확인한 뒤 주문 R-001 한 건, 가져온 launch 로그를 `robot/launch_<주문 TAG>.log`로도 둔다). 스택마다 4건을 ABBA 차례로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). Ctrl+C로 그 주문을 끝내면 운영자에게 SHIPPED · P-1, 주문판 빔, 메모를 묻고 `runs/orders_<TAG>.csv`에 적는다. 판 기록에 `멈춤:`이 있거나 주문판이 비지 않았으면 다음 주문을 돌지 않는다. 주문 중 Ctrl+C는 그 주문만 끝내므로(판 스크립트가 INT를 삼킨다), 2 ~ 4번째 주문 앞에서 `주문 N(ctl)을 시작할까(n이면 판을 멈춘다)`를 묻는다. 접촉 등으로 판 전체를 그만두려면 여기서 n을 친다. 그러면 `멈춤: 운영자가 주문 N 앞에서 그만뒀다. 남은 주문은 TAG=<TAG>_r로`를 찍고 끝 코드 1로 끝난다(위 반복문도 그 스택에서 멈춘다). 마지막 주문 뒤에는 묻지 않는다.
 - `tt74_judge_all.sh`: TAG 끝(`_A1` 등, 뒤의 `_r` 표시는 뗌)에서 스택을 읽어 `tt74_analyze.py`로 스택 JSON을 만들고 `tt74_judge.py`로 판정한다. 결과 `analysis/verdict.json` · `verdict.md`.
 
 ## 5. 시험 수치
@@ -93,6 +94,7 @@ bash <JUDGE_TT74> --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_
 | `tools/test`(start.sh · launch · bag_record · handoff_classify, regen 시험 6개 포함) | `pytest tools/test` | 277 통과, 3 건너뜀, 2 실패. 실패 둘(`test_deploy_copies_every_repo_dependency` · `test_deploy_rollback_marks_changed_files_newer`)은 이 worktree의 `.git` 파일이 Windows 경로라 WSL git이 저장소를 못 여는 탓. WSL에 새로 clone한 이 브랜치(`2ceab534`)와 main `b5b850d8`에서 둘 다 2/2 통과 |
 | 가져온 도구 시험 | real_legs · hesitation · settle_metrics · first_call · handoff_classify | 41 통과 |
 | tt74 스크립트 시험 | `pytest results/2026-12-08/tt74_real/scripts tools/test/test_handoff_classify.py` | 111개 중 110 통과 · 1 실패 → 고침(줄자 `-0.000` 찍힘, 가짜 ros2 `--once` 인자) 뒤 `test_tt74_r1.py` 21/21 |
+| tt74 스크립트 시험, Codex 2회차 고친 뒤(12-05, WSL `nice -n 19`) | 파일마다 `pytest` | judge 56 · analyze 12 · order_g 28 · order 13 · r1 33, 모두 통과 |
 | 파라미터 바이트 | `params_bytes.py --p1 <abed8b8b launch>` | regen 끔: default 13544 B · g 16443 B · g_settle 16481 B 모두 P1과 같음. regen 켬(g · g_settle): 차이는 `regenerate_noises: false → true` 두 줄뿐 |
 | 12-03 실물 bag으로 분석 | `tt74_analyze.py r1 --tag 1203_g`(`642a6ac2`의 bag · 판 기록, libzstd로 풂) | 12-03 보고(`analysis/1203_g/summary.json`)와 같음. RPP · L1 · G: 구간 6/6/6, 회전 3.667 · 9.167 · 6.0 s, 넘김 11 · 28 · 23, 지나침 1 · 24 · 9, missed 0 · 26 · 22, G 재개입 2.909 s, G low_v 평균 0.247 s, 10 s 멈춤 0, D5 0, D1 bag 0. 요약 줄 없음(그 판은 PAUSE에 답이 없었다) |
 
@@ -110,6 +112,8 @@ bash <JUDGE_TT74> --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_
 8. **다시 돌기 구간을 버리지 않았을 때.** 5절은 버린 구간을 다시 돈다고만 한다. D1 메모가 있었지만 bag에서 보이지 않아 버리지 않으면, 이미 돈 다시 돌기 짝은 세지 않는다(실패가 있으면 그 실패는 센다).
 
 9. **판정이 더 보는 것 (Codex 1회차, 12-05).** R2 주문마다 2.2절 확인(`param_ok`), G 주문의 예측 비율 · 정착 표시(6절 3번), R2 RPP 주문의 S1 ~ S4 실패(6절 6번)를 본다. goal 구간이 bag에 없는 주문은 성공으로 치지 않고 6.4 판정 못 함이며, R2 다 됨은 후보 주문 4건 · Nav2 goal 구간 8개 · RPP 주문 8건(goal 구간이 있는 것)을 모두 채워야 한다. D6은 쓰로틀 메모가 붙은 구간부터 그 스택 끝까지 버린다(실패는 버리지 않는다). D2로 뺀 스택도 S1 ~ S4 실패와 접촉은 안전 판정에 넣는다(RPP 실패는 6.6). S3 문턱은 10 s 포함(`>= 10.0`). compute_ms가 없으면 C1은 탈락이 아니라 6.4 판정 못 함. "두 스택"은 서로 다른 스택 이름 수로 센다(A1과 A1_r은 하나).
+
+10. **판정이 더 보는 것 (Codex 2회차, 12-05).** R2 G 주문의 요약 줄에도 5절 정착 시간 초과 규칙(timeouts > settles/2면 6.5 판정 못 함, 딱 절반은 아님)을 건다. R2 주문마다 goal 구간이 정확히 2개여야 하고(합만 8이어서는 안 된다), RPP 주문도 2개인 것만 센다. goal 구간에 odom이 없으면 10 s 멈춤을 0으로 치지 않고 None(자료 없음)으로 두어 6.4 판정 못 함으로 간다. R1에서 연결이 끊긴 구간(`LINK_LOST`)은 S1 실패가 아니고 세지도 않으며 6.4 판정 못 함이다.
 
 ## 7. 남은 위험
 

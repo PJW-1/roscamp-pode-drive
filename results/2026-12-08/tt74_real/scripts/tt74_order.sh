@@ -69,6 +69,11 @@ trap 'interrupted=1' INT
 for k in "${!SEQ[@]}"; do
   ctl=${SEQ[$k]}
   otag="${TAG}_o$((k + 1))_$ctl"
+  # Ctrl+C는 위에서 삼키므로 판 전체를 그만둘 자리를 다음 주문 앞에 둔다(마지막 주문 뒤에는 묻지 않는다)
+  if [ "$k" -gt 0 ]; then
+    yes_no "주문 $((k + 1))($ctl)을 시작할까(n이면 판을 멈춘다)"
+    [ "$REPLY" = y ] || { say "멈춤: 운영자가 주문 $((k + 1)) 앞에서 그만뒀다. 남은 주문은 TAG=${TAG}_r로"; exit 1; }
+  fi
   say "== 주문 $((k + 1)): controller $ctl, TAG $otag. 로봇이 P-1에 서면 Ctrl+C"
   CTL=$ctl TAG=$otag MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN SSH_MUX=$SSH_MUX OVER_SLOW_STOP=$OVER_SLOW_STOP \
     ORDER_GUARD_S=$ORDER_GUARD_S LINK_WATCH=1 \

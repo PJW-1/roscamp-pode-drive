@@ -154,3 +154,25 @@ def test_order_record_without_its_launch_log_has_no_summary(tmp_path):
     row = {"controller": "G", "order_tag": "x_o1_G", "shipped_at_p1": "y", "board_empty": "y", "stopped": "0"}
     o = ta.order_record(row, tmp_path, [], ["SUCCEEDED"], [0.0], [], 0, 0)
     assert o["summary"] is None and o["settle_summary"] is None and o["param_ok"] is None
+
+
+# ---- Codex 2회차(12-05) ----
+def test_window_stall_is_none_without_odom():
+    assert ta.window_stall([]) is None
+    truth = [(t * 0.5, 1.0, 1.0) for t in range(30)]  # 15 s 동안 그 자리
+    assert ta.window_stall(truth) is not None
+
+
+def test_a_link_lost_last_leg_does_not_break_the_attach():
+    rows = [{"idx": "0", "status": "SUCCEEDED"}, {"idx": "1", "status": "SUCCEEDED"},
+            {"idx": "2", "status": "LINK_LOST"}]
+    w = [(0.0, 5.0, 4), (6.0, 9.0, 4)]
+    main, wins, lost = ta.split_link_lost(rows, w)
+    assert [r["idx"] for r in main] == ["0", "1"] and wins == w and [r["idx"] for r in lost] == ["2"]
+    # goal이 로봇에 닿아 bag에 창이 하나 더 있어도(끝이 없을 수 있다) 앞 구간은 그대로
+    main, wins, lost = ta.split_link_lost(rows, w + [(10.0, None, None)])
+    assert wins == w and len(main) == 2 and len(lost) == 1
+    row = ta.link_lost_row({"idx": "2", "pair": "1", "controller": "FollowPathMPPI_G", "leg": "to_oout",
+                            "status": "LINK_LOST", "counted": "1", "redo_of": "", "cli_s": ""})
+    assert row["link_lost"] is True and row["data_ok"] is False and row["counted"] is True
+    assert row["status"] == "LINK_LOST" and row["compute_ms"] == []

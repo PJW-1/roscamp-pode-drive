@@ -503,3 +503,49 @@ def test_two_tags_of_one_stack_name_are_not_two_stacks():
     a1r = stack("A1", tag="1208_A1_r")
     res = tj.judge([a1, a1r, stack("B1"), stack("B2")], r2_all())
     assert any("6.1 스택" in u for u in res["candidates"]["ga"]["unsure"])
+
+
+# ---- Codex 2회차(12-05) ----
+@pytest.mark.parametrize("timeouts, unsure", [(5, False), (6, True)])
+def test_r2_settle_timeouts_over_half_make_both_unsure(timeouts, unsure):
+    r2 = r2_all()
+    _orders(r2, "A1", G)[0]["settle_summary"] = {"handoffs": 10, "settles": 10, "timeouts": timeouts}
+    res = tj.judge(four(), r2)
+    for c in ("ga", "na"):
+        assert any("6.5" in u and "R2" in u for u in res["candidates"][c]["unsure"]) is unsure
+
+
+def test_r2_goal_windows_must_be_two_in_every_order():
+    r2 = r2_all()
+    xo = _orders(r2, "A1", G) + _orders(r2, "A2", G)
+    for o, n in zip(xo, (1, 3, 2, 2)):
+        o["goal_status"], o["stall_far_s"] = ["SUCCEEDED"] * n, [0.0] * n
+    v = tj.judge(four(), r2)["candidates"]["ga"]
+    assert v["r2_orders"]["x_goals"] == 8  # 합은 8이지만
+    assert v["r2_done"] is False and any("6.4" in u and "goal 구간" in u for u in v["unsure"])
+
+
+def test_r2_rpp_order_with_a_wrong_goal_count_is_not_counted():
+    r2 = r2_all()
+    o = _orders(r2, "B2", RPP)[0]
+    o["goal_status"], o["stall_far_s"] = ["SUCCEEDED"] * 3, [0.0] * 3
+    res = tj.judge(four(), r2)
+    assert res["candidates"]["ga"]["r2_done"] is False and res["candidates"]["na"]["r2_done"] is False
+
+
+@pytest.mark.parametrize("ctl", [G, RPP])
+def test_r2_window_without_odom_is_missing_data_not_no_stall(ctl):
+    r2 = r2_all()
+    _orders(r2, "A2", ctl)[1]["stall_far_s"] = [0.0, None]
+    v = tj.judge(four(), r2)["candidates"]["ga"]
+    assert v["verdict"] == "판정 못 함" and any("6.4" in u and "odom" in u for u in v["unsure"])
+
+
+def test_a_link_lost_leg_is_not_counted_and_not_a_failure_but_makes_unsure():
+    a1 = stack("A1")
+    lost = leg(13, 6, G, "to_e3", status="LINK_LOST", link_lost=True, data_ok=False, rot_odom_s=None, hes_s=None,
+               low_v_s=None, q1_overshoot=None, q4_wobble=None, missed=None, n_handoff=None, compute_ms=[])
+    a1["legs"].append(lost)
+    v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
+    assert "S1_r1" not in v["fail"] and v["quality"]["n"] == 12
+    assert v["verdict"] == "판정 못 함" and any("6.4" in u and "연결" in u for u in v["unsure"])

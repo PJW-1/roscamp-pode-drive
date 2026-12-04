@@ -173,6 +173,7 @@ leg() {  # 짝 controller 이름 시작x 시작y 끝x 끝y 셈(1/0) 다시돌기
     if [ $miss -ge $LINK_MISS ] || [ $SECONDS -ge $t_end ]; then
       pkill -P "$gp" 2> /dev/null; kill "$gp" 2> /dev/null
       stop_watches "${pids[@]}"
+      lost_row "$pair" "$ctl" "$name" "$6" "$7" "$counted" "$redo_of"
       link_lost "구간 $idx: ping $miss번 잇달아 실패 또는 goal이 $((LEG_TIMEOUT_S + 30)) s 넘게 끝나지 않음"
     fi
   done
@@ -181,6 +182,7 @@ leg() {  # 짝 controller 이름 시작x 시작y 끝x 끝y 셈(1/0) 다시돌기
   res=$(cat "$tmp/goal")
   if [ "$grc" = 255 ]; then
     stop_watches "${pids[@]}"
+    lost_row "$pair" "$ctl" "$name" "$6" "$7" "$counted" "$redo_of"
     link_lost "구간 $idx: ssh가 끊겼다(끝 코드 255)"
   fi
   st=$(sed -n 's/.*Goal finished with status: \([A-Z_]*\).*/\1/p' <<<"$res" | tail -1)
@@ -232,6 +234,10 @@ pair_run() {  # 짝이름 controller 다시돌기대상
 }
 
 # ---- 연결이 끊김: 로봇은 goal 시간 제한이 멈춘다. 운영자가 바퀴를 멈춘다 ----
+# 끝을 모르는 구간도 행으로 남긴다(분석이 앞 구간을 그대로 판정하게). 인자: 짝 controller 이름 x y 셈 다시돌기대상
+lost_row() {
+  echo "$(date +%T),$TAG,$STACK,$idx,$1,$2,$3,$4,$5,,LINK_LOST,$6,link_lost,$7" >> "$legs"
+}
 link_lost() {
   say "!!! 로봇 연결이 끊겼다($1). 로봇은 구간 시간 제한(${LEG_TIMEOUT_S} s) 안에 스스로 goal을 취소한다. 지금 바퀴를 손으로 멈춰라(1.5절) !!!"
   die "연결 끊김: 이 스택을 멈춘다(연결이 돌아오면 stop.sh로 내렸는지 확인)"
@@ -428,6 +434,7 @@ for k in "${!redo[@]}"; do
   more=1; [ $((k + 1)) = ${#redo[@]} ] && more=0
   batt_after $more
 done
+health  # 마지막 짝(다시 돌기 포함) 뒤 쓰로틀도 D6 메모로
 say "$TAG 끝: 짝 ${#PAIRS[@]}개와 다시 돌기 ${#redo[@]}짝 모두 SUCCEEDED"
 pause 12  # TimingShim 요약 창 하나가 더 지나게
 tape_check

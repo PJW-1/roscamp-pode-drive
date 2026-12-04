@@ -129,13 +129,22 @@ cleanup() {
   for p in "${watch[@]}"; do kill "$p" 2> /dev/null; done
   rm -f "$runs/.fleet_$TAG.pid"
   say "== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지"
-  [ -z "$ORDER_GUARD_S" ] || rs "[ -s logs/guard_$TAG.pid ] && kill -TERM -- -\$(cat logs/guard_$TAG.pid) 2> /dev/null; rm -f logs/guard_$TAG.pid"
   quiet timeout 10 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
     nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
+  local stop_ok=1
   rs './stop.sh' 2>&1 | { dry && cat || tee -a "$log"; }
   if [ "${PIPESTATUS[0]}" != 0 ]; then
     say "stop.sh가 실패했다. 한 번 더 내린다"; rs './stop.sh' 2>&1 | tee -a "$log"
-    [ "${PIPESTATUS[0]}" = 0 ] || say "!!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!"
+    [ "${PIPESTATUS[0]}" = 0 ] || { stop_ok=0; say "!!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!"; }
+  fi
+  # 로봇 쪽 주문 시간 제한은 스택이 내려간 뒤에만 끈다. 정말 죽었을 때만 pid 파일을 지운다(남으면 다음 주문이 시작하지 않는다)
+  if [ -n "$ORDER_GUARD_S" ]; then
+    if [ $stop_ok = 1 ]; then
+      rs "p=\$(cat logs/guard_$TAG.pid 2> /dev/null) || exit 0; kill -TERM -- -\$p 2> /dev/null; for _ in 1 2 3 4 5 6; do kill -0 \$p 2> /dev/null || { rm -f logs/guard_$TAG.pid; exit 0; }; sleep 0.5; done; exit 1" \
+        || say "!!! 로봇 쪽 주문 시간 제한(logs/guard_$TAG.pid)을 끄지 못했다. 다음 주문 전에 로봇에서 끄고 pid 파일을 지운다 !!!"
+    else
+      say "!!! 스택이 내려갔는지 모른다. 로봇 쪽 주문 시간 제한(guard_$TAG)을 남긴다: $ORDER_GUARD_S s 안에 로봇이 스스로 PAUSE · stop.sh !!!"
+    fi
   fi
   [ "$CPU_LOG" = 0 ] || rs "[ -s logs/cpu_$TAG.pid ] || exit 0; pid=\$(cat logs/cpu_$TAG.pid); kill -INT \$pid 2> /dev/null
       for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || exit 0; sleep 0.5; done; kill -TERM \$pid"
@@ -170,6 +179,10 @@ trap cleanup EXIT
 trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 기록 켜기 ----
+# 앞 주문의 로봇 쪽 시간 제한이 남아 있으면 이 주문의 스택을 내릴 수 있다: 시작하지 않는다
+if [ -n "$ORDER_GUARD_S" ] && rs 'ls logs/guard_*.pid 2> /dev/null | grep -q .' && ! dry; then
+  die "로봇에 남은 주문 시간 제한(logs/guard_*.pid)이 있다. 그 프로세스를 끄고 pid 파일을 지운 뒤 다시 시작한다"
+fi
 rs "rm -f logs/cpu_$TAG.pid logs/top_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 started=1
 if [ "$BAG" = 1 ]; then
@@ -196,7 +209,7 @@ gopt="MPPI_G=1"
 rs "DOCK_STUB=1 $gopt ./start.sh $NS 0.12 0.10 1.5708" || die "start.sh 실패"
 # 로봇 쪽 주문 시간 제한: SSH가 끊겨도 로봇이 그 시간 뒤 스스로 Nav2를 멈추고 스택을 내린다(새 세션, PC와 무관)
 if [ -n "$ORDER_GUARD_S" ]; then
-  rs "setsid bash -c 'sleep $ORDER_GUARD_S; echo guard: $ORDER_GUARD_S s; SUPER=1 source env.sh > /dev/null; timeout -k 5 20 ros2 service call /$NS/lifecycle_manager_navigation/manage_nodes nav2_msgs/srv/ManageLifecycleNodes \"{command: 1}\"; ./stop.sh' > logs/guard_$TAG.log 2>&1 < /dev/null & echo \$! > logs/guard_$TAG.pid" \
+  rs "setsid bash -c 'sleep $ORDER_GUARD_S; echo guard: $ORDER_GUARD_S s; SUPER=1 source env.sh > /dev/null; timeout -k 5 20 ros2 service call /$NS/lifecycle_manager_navigation/manage_nodes nav2_msgs/srv/ManageLifecycleNodes \"{command: 1}\"; ./stop.sh' > logs/guard_$TAG.log 2>&1 < /dev/null & echo \$! > logs/guard_$TAG.pid; sleep 1; kill -0 \$(cat logs/guard_$TAG.pid)" \
     || die "로봇 쪽 주문 시간 제한을 켜지 못했다"
   say "로봇 쪽 주문 시간 제한: $ORDER_GUARD_S s 뒤 로봇이 스스로 Nav2 PAUSE · stop.sh"
 fi

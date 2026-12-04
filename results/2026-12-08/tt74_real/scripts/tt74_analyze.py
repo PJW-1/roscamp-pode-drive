@@ -188,7 +188,8 @@ def analyze_r1(a) -> dict:
     for t in want:
         bag.setdefault(t, [])
     rows = list(csv.DictReader((runs / f"legs_{a.tag}.csv").open(encoding="utf-8")))
-    legs = rl.attach(rows, rl.goal_windows(bag[f"{ns}/navigate_to_pose/_action/status"]))
+    rows, gwins, lost = split_link_lost(rows, rl.goal_windows(bag[f"{ns}/navigate_to_pose/_action/status"]))
+    legs = rl.attach(rows, gwins)
     if any(x["t1"] is None for x in legs):
         raise SystemExit("a goal in the bag has no end status (bag stopped early?)")
     poses = Poses(bag, ns)
@@ -221,8 +222,41 @@ def analyze_r1(a) -> dict:
     cpu = board_cpu_mean(list(csv.DictReader(cpu_p.open(encoding="utf-8")))) if cpu_p.exists() else None
     g_windows = [(x["t0"], x["t1"]) for x in legs if str(x["counted"]) == "1" and x["controller"] == G]
     f1 = first_call_record(compute_g, hrows, lambda t: float(np.interp(t, poses.ot, poses.ow)), g_windows)
-    return assemble_r1(a.stack, a.tag, legs, hrows, compute_g, amcl, poses.odom_pose, notes, settle_vals, hes_vals,
-                       flags, parse_summary(text), parse_settle(text), len(bag[f"{ns}/{G}/delay_comp_pred"]), cpu, f1)
+    res = assemble_r1(a.stack, a.tag, legs, hrows, compute_g, amcl, poses.odom_pose, notes, settle_vals, hes_vals,
+                      flags, parse_summary(text), parse_settle(text), len(bag[f"{ns}/{G}/delay_comp_pred"]), cpu, f1)
+    res["legs"] += [link_lost_row(r) for r in lost]
+    return res
+
+
+def window_stall(truth):
+    """goal 창 하나의 가장 긴 10 s 멈춤(s). goal 좌표가 판 기록에 없어 창 끝 자세를 goal로 둔다(성공 구간이면
+    goal 5 cm 안). 창에 odom이 없으면 None(자료 없음, 6절 4번)."""
+    if not truth:
+        return None
+    import real_legs as rl
+    import shim_metrics as sm
+    return sm.stall_far(truth, truth[-1][1:3], rl.STALL_WINDOW_S, rl.STALL_MOVE_M)[1]
+
+
+def split_link_lost(rows: list[dict], windows: list) -> tuple[list[dict], list, list[dict]]:
+    """연결이 끊겨 끝을 모르는 구간(status LINK_LOST, 판 스크립트가 마지막에 남김)을 떼어 낸다. 그 goal이 로봇에 닿아
+    bag에 창이 하나 더 있으면 그 창도 뗀다. 앞 구간은 그대로 맞물린다."""
+    lost = [r for r in rows if r.get("status") == "LINK_LOST"]
+    main = [r for r in rows if r.get("status") != "LINK_LOST"]
+    if lost and len(windows) == len(main) + len(lost):
+        windows = windows[:len(main)]
+    return main, windows, lost
+
+
+def link_lost_row(r: dict) -> dict:
+    """끊긴 구간: 세지 않고(판정이 버림) 판정 못 함(6절 4번)으로 보낸다."""
+    return {"idx": int(r["idx"]), "pair": r.get("pair", ""), "controller": r["controller"], "leg": r.get("leg", ""),
+            "status": "LINK_LOST", "counted": str(r.get("counted")) == "1", "redo_of": r.get("redo_of", "") or "",
+            "cli_s": None, "t0": None, "t1": None, "selection_ok": None, "rot_odom_s": None, "stall_far_s": None,
+            "missed": None, "hes_s": None, "low_v_s": None, "q1_overshoot": None, "q4_wobble": None,
+            "n_handoff": None, "w_odom_h": [], "overshoot_deg": [], "reint_s": None, "settle_s": None,
+            "settle_n": None, "compute_ms": [], "s2": False, "s4": False, "d1_note": False, "d4_note": False,
+            "d6_note": False, "d1_bag": False, "d1_jumps": [], "link_lost": True, "data_ok": False}
 
 
 def order_launch_log(robot_dir: Path, otag: str) -> Path:
@@ -278,12 +312,9 @@ def analyze_r2(a) -> dict:
         odom_t = [t for t, _ in bag[f"{ns}/odom"]]
         stall, status = [], []
         for t0, t1, st in wins:
-            t1 = t1 if t1 is not None else odom_t[-1]
+            t1 = t1 if t1 is not None else (odom_t[-1] if odom_t else t0)
             truth = [(t, *poses.map_pose(t)) for t in odom_t if t0 <= t <= t1]
-            goal = truth[-1][1:3] if truth else (0.0, 0.0)
-            # goal 좌표가 판 기록에 없어 창 끝 자세를 goal로 둔다(성공 구간이면 goal 5 cm 안)
-            _, s = sm.stall_far(truth, goal, rl.STALL_WINDOW_S, rl.STALL_MOVE_M)
-            stall.append(s)
+            stall.append(window_stall(truth))
             status.append({4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}.get(st, "NO_RESULT"))
         comp = [(t, float(m.data)) for t, m in bag[f"{ns}/{G}/compute_ms"]]
         in_win = [v for t, v in comp if any(a0 <= t <= (a1 or t) for a0, a1, _ in wins)]

@@ -161,9 +161,9 @@ def test_order_guard_starts_a_robot_timer_that_pauses_and_stops_and_cleanup_kill
     assert guard and guard[0] == start + 1
     g = robot[guard[0]]
     assert "setsid bash -c" in g and "{command: 1}" in g and "./stop.sh" in g
-    kill = [i for i, x in enumerate(robot) if "kill -TERM -- -$(cat logs/guard_t1.pid)" in x]
+    kill = [i for i, x in enumerate(robot) if "kill -TERM -- -$p" in x and "logs/guard_t1.pid" in x]
     stop = [i for i, x in enumerate(robot) if x == "[robot] ./stop.sh"][0]
-    assert kill and kill[0] < stop
+    assert kill and kill[0] > stop  # 2회차: 정지가 된 뒤에 끈다
     assert "[pc] 1 s마다 ping 192.168.0.201(3번 잇달아 안 되면 바퀴를 손으로 멈추라고 찍고 판을 멈춘다)" in run.stdout
 
 
@@ -173,3 +173,73 @@ def test_order_guard_starts_a_robot_timer_that_pauses_and_stops_and_cleanup_kill
 def test_bad_guard_values_are_refused(opts, msg):
     run = _dry(**opts)
     assert run.returncode == 2 and msg in run.stdout and "[robot]" not in run.stdout
+
+
+# ---- 12-05 Codex 2회차: 가드는 정지가 된 뒤 끄고, 정말 죽었는지 보고, 시작을 확인하고, 남은 가드가 있으면 시작하지 않는다 ----
+def _guard_lines(**opts):
+    run = _dry(ORDER_GUARD_S="900", **opts)
+    assert run.returncode == 0, run.stdout + run.stderr
+    return run.stdout.splitlines()
+
+
+def test_guard_is_killed_only_after_pause_and_stop():
+    lines = _guard_lines()
+    at = lambda t: next(i for i, ln in enumerate(lines) if t in ln)  # noqa: E731
+    assert at("{command: 1}") < at("[robot] ./stop.sh") < at("kill -TERM -- -$p")
+
+
+def test_leftover_guard_pid_files_stop_the_start():
+    lines = _guard_lines()
+    at = lambda t: next(i for i, ln in enumerate(lines) if t in ln)  # noqa: E731
+    assert at("ls logs/guard_*.pid") < at("bag_record.sh start")
+
+
+def _cmd(lines, key):
+    found = [ln[len("[robot] "):] for ln in lines if ln.startswith("[robot] ") and key in ln]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def _run_here(tmp_path, cmd, fake_setsid):
+    (tmp_path / "logs").mkdir(exist_ok=True)
+    fb = tmp_path / "fbin"
+    fb.mkdir(exist_ok=True)
+    (fb / "setsid").write_text("#!/bin/bash\n" + fake_setsid + "\n")
+    (fb / "setsid").chmod(0o755)
+    env = {"PATH": f"{fb}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    return subprocess.run(["bash", "-c", cmd], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def test_guard_start_that_dies_at_once_is_a_failure(tmp_path):
+    start = _cmd(_guard_lines(), "sleep 900")
+    assert _run_here(tmp_path, start, "exit 1").returncode != 0
+
+
+def test_guard_start_alive_then_cleanup_kill_removes_the_pid_file(tmp_path):
+    lines = _guard_lines()
+    start, kill = _cmd(lines, "sleep 900"), _cmd(lines, "kill -TERM -- -$p")
+    assert _run_here(tmp_path, start, 'exec /usr/bin/setsid bash -c "sleep 30"').returncode == 0
+    pid = int((tmp_path / "logs" / "guard_t1.pid").read_text())
+    assert _alive(pid)
+    assert _run_here(tmp_path, kill, "").returncode == 0
+    assert not (tmp_path / "logs" / "guard_t1.pid").exists() and not _alive(pid)
+
+
+def test_guard_that_survives_the_kill_keeps_its_pid_file(tmp_path):
+    lines = _guard_lines()
+    start, kill = _cmd(lines, "sleep 900"), _cmd(lines, "kill -TERM -- -$p")
+    assert _run_here(tmp_path, start, """exec /usr/bin/setsid bash -c 'trap "" TERM; sleep 30'""").returncode == 0
+    pid = int((tmp_path / "logs" / "guard_t1.pid").read_text())
+    try:
+        assert _run_here(tmp_path, kill, "").returncode != 0
+        assert (tmp_path / "logs" / "guard_t1.pid").exists()
+    finally:
+        os.killpg(pid, 9)

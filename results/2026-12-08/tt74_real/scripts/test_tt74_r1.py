@@ -274,7 +274,8 @@ def test_fake_lost_link_during_a_goal_says_stop_the_wheels_and_stops_the_stack(t
     assert run.returncode == 1
     log = (runs / "run_1208_A1.log").read_text(encoding="utf-8")
     assert "바퀴를 손으로 멈춰라(1.5절)" in log
-    assert len(_rows(runs / "legs_1208_A1.csv")) == 0  # 끝을 모르는 구간은 적지 않는다
+    # 끝을 모르는 구간은 link_lost 표시로 남긴다(2회차)
+    assert [x["status"] for x in _rows(runs / "legs_1208_A1.csv")] == ["LINK_LOST"]
 
 
 def test_fake_battery_low_after_a_middle_pair_stops_before_the_next(tmp_path):
@@ -304,3 +305,64 @@ def test_fake_throttle_writes_a_d6_note_for_the_batch_it_was_seen_after(tmp_path
     assert run.returncode == 1
     notes = _rows(runs / "notes_1208_A1.csv")
     assert [(n["pair"], n["legs"], n["code"]) for n in notes] == [("3", "5;6", "D6")]
+
+
+# ---- 12-05 Codex 2회차: 마지막 짝 뒤 쓰로틀, 끊긴 구간의 행, 로봇 쪽 시간 제한을 실제로 돌려 봄 ----
+def test_fake_throttle_after_the_last_pair_is_a_d6_note_too(tmp_path):
+    run, runs = _fake_run(tmp_path, "A1", [""] * 6, FAKE_THROTTLE="0x4", FAKE_THROTTLE_AFTER="6")
+    assert run.returncode == 1
+    notes = _rows(runs / "notes_1208_A1.csv")
+    assert [(n["pair"], n["legs"], n["code"]) for n in notes] == [("6", "11;12", "D6")]
+
+
+def test_fake_throttle_after_the_last_redo_pair_is_a_d6_note_too(tmp_path):
+    answers = ["", "D4 사람"] + [""] * 5
+    run, runs = _fake_run(tmp_path, "A1", answers, FAKE_THROTTLE="0x4", FAKE_THROTTLE_AFTER="7")
+    assert run.returncode == 1
+    notes = _rows(runs / "notes_1208_A1.csv")
+    assert [(n["pair"], n["legs"], n["code"]) for n in notes][-1] == ("r1", "13;14", "D6")
+
+
+def test_fake_lost_link_writes_a_link_lost_row_for_that_leg(tmp_path):
+    run, runs = _fake_run(tmp_path, "A1", [], FAKE_PING_RC="1", FAKE_GOAL_S="8")
+    assert run.returncode == 1
+    legs = _rows(runs / "legs_1208_A1.csv")
+    assert [(x["idx"], x["status"], x["watch"]) for x in legs] == [("0", "LINK_LOST", "link_lost")]
+
+
+def _robot_goal_prefix():
+    _, lines = _dry(STACK="A1")
+    g = next(ln for ln in lines if "ros2 action send_goal" in ln)
+    m = re.search(r"(setsid -w env --default-signal=INT timeout -s INT -k 10 )120 ros2 action send_goal", g)
+    assert m, g
+    return m.group(1)
+
+
+FAKE_CLI = r"""#!/bin/bash
+# 가짜 ros2: SIGINT를 받으면 canceled를 적고 끝난다(ros2 action send_goal의 취소 처리 흉내)
+trap 'echo canceled > "$OUT"; exit 130' INT
+echo started > "$OUT"
+while true; do sleep 0.1; done
+"""
+
+
+def test_the_robot_side_time_limit_sends_sigint_even_when_the_parent_shell_dies(tmp_path):
+    import signal
+    import time
+    cli = tmp_path / "ros2"
+    cli.write_text(FAKE_CLI)
+    cli.chmod(0o755)
+    out = tmp_path / "out.txt"
+    cmd = f"{_robot_goal_prefix()}2 {cli} > {tmp_path}/goal.log 2>&1 < /dev/null; echo parent-done"
+    p = subprocess.Popen(["bash", "-c", cmd], env={"PATH": "/usr/bin:/bin", "OUT": str(out)},
+                         start_new_session=True)
+    time.sleep(0.7)
+    assert out.read_text().strip() == "started"
+    os.killpg(p.pid, signal.SIGHUP)  # ssh가 끊길 때처럼 부모 세션에 HUP
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    for _ in range(50):
+        if out.read_text().strip() == "canceled":
+            break
+        time.sleep(0.1)
+    assert out.read_text().strip() == "canceled"
