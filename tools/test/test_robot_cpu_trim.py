@@ -31,23 +31,58 @@ script=$1; shift
 exec bash "$script" "$@"
 '''
 
+GOOD = dict(jen="enabled", jac="active", tgt="graphical.target", dm="active")
+READ_ONLY = ("is-enabled", "is-active", "get-default")
 
-def _robot(tmp_path, running=False, sudo_ok=True, running_by_name=False):
+
+def _robot(tmp_path, running=False, sudo_ok=True, running_by_name=False, g_rc=None, f_rc=None, state=None):
+    """가짜 로봇. systemctl 대역은 상태를 파일(sysstate)에 들고 있어 바꾸는 명령이 상태를 실제로 바꾼다."""
     home = tmp_path / "home"
     (home / "nav2fleet_real" / "logs").mkdir(parents=True)
     stub = tmp_path / "stub"
     stub.mkdir()
+    sysdir = tmp_path / "sysstate"
+    sysdir.mkdir()
+    for k, v in {**GOOD, **(state or {})}.items():
+        (sysdir / k).write_bytes((v + "\n").encode("utf-8"))
     calls = tmp_path / "systemctl.log"
+    g_rc = (0 if running else 1) if g_rc is None else g_rc
+    f_rc = (0 if running_by_name else 1) if f_rc is None else f_rc
+    systemctl = f'''S="{sysdir.as_posix()}"
+echo "$*" >> "{calls.as_posix()}"
+case $1 in
+  is-enabled) cat $S/jen;;
+  is-active) case $2 in jupyter.service) cat $S/jac;; *) cat $S/dm;; esac;;
+  get-default) cat $S/tgt;;
+  set-default) echo "$2" > $S/tgt;;
+  enable|disable) echo "${{1}}d" > $S/jen
+    if [ "$2" = --now ]; then [ "$1" = enable ] && echo active > $S/jac || echo inactive > $S/jac; fi;;
+  start|stop) a=active; [ "$1" = stop ] && a=inactive
+    case ${{@: -1}} in jupyter.service) echo $a > $S/jac;; *) echo $a > $S/dm;; esac;;
+esac
+'''
     stubs = {
-        "systemctl": f'echo "$*" >> "{calls}"\ncase $1 in is-enabled) echo enabled;; is-active) echo active;;'
-                     ' get-default) echo graphical.target;; esac\n',
-        "pgrep": f'case "$*" in *-g*) exit {0 if running else 1};; *"-f "*) exit {0 if running_by_name else 1};; *) echo 1;; esac\n',
+        "systemctl": systemctl,
+        "pgrep": f'echo "$*" >> "{(tmp_path / "pgrep.log").as_posix()}"\n'
+                 f'case "$*" in *-g*) exit {g_rc};; *"-f "*) exit {f_rc};; *) echo 1;; esac\n',
+        "flock": f'echo "$*" >> "{(tmp_path / "flock.log").as_posix()}"\nexit ${{FLOCK_RC:-0}}\n',
         "sudo": ('[ "$1" = -n ] && shift\n' + ('exec "$@"\n' if sudo_ok else 'echo "password required" >&2; exit 1\n')),
     }
     for name, body in stubs.items():
-        (stub / name).write_text("#!/bin/bash\n" + body, encoding="utf-8")
+        (stub / name).write_bytes(("#!/bin/bash\n" + body).encode("utf-8"))
         (stub / name).chmod(0o755)
     return home, stub, calls
+
+
+def _state(tmp_path):
+    return {k: (tmp_path / "sysstate" / k).read_text(encoding="utf-8").strip() for k in GOOD}
+
+
+def _mutations(calls):
+    """바꾸는 systemctl 호출(읽기 명령 말고)."""
+    if not calls.exists():
+        return []
+    return [c for c in calls.read_text(encoding="utf-8").splitlines() if c and c.split()[0] not in READ_ONLY]
 
 
 def _run(tmp_path, script, *args, extra=None, home=None, stub=None):
@@ -58,6 +93,14 @@ def _run(tmp_path, script, *args, extra=None, home=None, stub=None):
                          capture_output=True, text=True, encoding="utf-8", timeout=60)
     sent = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     return run, sent
+
+
+def _saved(home, enabled="enabled", active="active", target="graphical.target", dm="active", drop=()):
+    lines = {"jupyter_enabled": enabled, "jupyter_active": active, "default_target": target,
+             "display_manager_active": dm}
+    f = home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt"
+    f.write_bytes("".join(f"{k}={v}\n" for k, v in lines.items() if k not in drop).encode("utf-8"))
+    return f
 
 
 @pytest.mark.parametrize("script", [TRIM, CHECK])
@@ -75,7 +118,7 @@ def test_show_is_the_default_and_changes_nothing(tmp_path):
         assert c in run.stdout
     assert "jupyter_enabled=enabled" in run.stdout and "default_target=graphical.target" in run.stdout
     assert sent and not any("sudo" in s for s in sent)
-    assert all(c.split()[0] in ("is-enabled", "is-active", "get-default") for c in calls.read_text(encoding="utf-8").split("\n") if c)
+    assert _mutations(calls) == []
     assert not any((home / "nav2fleet_real" / "logs").iterdir())
 
 
@@ -90,13 +133,34 @@ def test_apply_saves_the_state_then_turns_both_off(tmp_path):
         assert c in done
 
 
+def test_apply_checks_the_stack_and_changes_in_one_remote_shell_under_the_start_lock(tmp_path):
+    home, stub, calls = _robot(tmp_path)
+    run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 0, run.stdout + run.stderr
+    checks = [s for s in sent if "pgrep -g" in s]
+    assert len(checks) == 1 and "systemctl disable --now jupyter.service" in checks[0]  # 검사와 변경이 한 ssh
+    assert "logs/start.lock" in checks[0]
+    assert (tmp_path / "flock.log").read_text(encoding="utf-8").split() == ["-n", "9"]
+    # 스택 확인이 launch 이름 패턴으로 간다
+    assert "-f [r]os2 launch|[r]eal_pode.launch.py" in (tmp_path / "pgrep.log").read_text(encoding="utf-8")
+
+
+def test_apply_and_revert_stop_when_start_sh_holds_the_lock(tmp_path):
+    for mode in ("apply", "revert"):
+        home, stub, calls = _robot(tmp_path / mode)
+        _saved(home)
+        run, _ = _run(tmp_path / mode, TRIM, "pinky@robot", mode, home=home, stub=stub, extra={"FLOCK_RC": "1"})
+        assert run.returncode == 1 and "start.sh" in run.stdout, run.stdout
+        assert _mutations(calls) == []
+
+
 def test_apply_refuses_while_the_stack_runs(tmp_path):
     home, stub, calls = _robot(tmp_path, running=True)
     (home / "nav2fleet_real" / "logs" / "launch.pid").write_text("123\n", encoding="utf-8")
     run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
     assert run.returncode == 1
     assert "스택" in run.stdout
-    assert not any("sudo -n systemctl" in s for s in sent)
+    assert _mutations(calls) == []
 
 
 def test_apply_refuses_when_only_the_launch_name_shows_it_running(tmp_path):
@@ -104,7 +168,7 @@ def test_apply_refuses_when_only_the_launch_name_shows_it_running(tmp_path):
     run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
     assert run.returncode == 1
     assert "스택" in run.stdout and "알 수 없다" not in run.stdout
-    assert not any("sudo -n systemctl" in s for s in sent)
+    assert _mutations(calls) == []
 
 
 def test_apply_stops_when_the_stack_check_cannot_connect(tmp_path):
@@ -113,7 +177,19 @@ def test_apply_stops_when_the_stack_check_cannot_connect(tmp_path):
                      extra={"SSH_FAIL_MATCH": "pgrep -g"})
     assert run.returncode == 1
     assert "멈춤" in run.stdout and "알 수 없다" in run.stdout
-    assert not any("sudo -n systemctl" in s for s in sent)
+    assert _mutations(calls) == []
+    assert not (home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt").exists()
+
+
+@pytest.mark.parametrize("pid, g_rc, f_rc", [(True, 2, 1), (True, 127, 1), (False, 1, 2), (True, 1, 3), (True, 2, 0)])
+def test_apply_stops_when_either_pgrep_errors(tmp_path, pid, g_rc, f_rc):
+    home, stub, calls = _robot(tmp_path, g_rc=g_rc, f_rc=f_rc)
+    if pid:
+        (home / "nav2fleet_real" / "logs" / "launch.pid").write_text("123\n", encoding="utf-8")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 1
+    assert "멈춤" in run.stdout and "알 수 없다" in run.stdout, run.stdout
+    assert _mutations(calls) == []
     assert not (home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt").exists()
 
 
@@ -122,16 +198,25 @@ def test_apply_stops_when_sudo_asks_for_a_password(tmp_path):
     run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
     assert run.returncode == 1
     assert "비밀번호" in run.stdout
-    assert not any("sudo -n systemctl" in s for s in sent)
+    assert _mutations(calls) == []
+    assert not (home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt").exists()
+
+
+@pytest.mark.parametrize("key, bad", [("jen", "Failed to connect to bus"), ("jen", "static"), ("jac", "activating"),
+                                      ("tgt", "rescue.target"), ("dm", "Failed to get properties"), ("dm", "")])
+def test_apply_changes_nothing_when_the_state_cannot_be_read(tmp_path, key, bad):
+    home, stub, calls = _robot(tmp_path, state={key: bad})
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 1
+    assert "멈춤" in run.stdout and "상태" in run.stdout, run.stdout
+    assert _mutations(calls) == []
     assert not (home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt").exists()
 
 
 def test_revert_restores_the_saved_state(tmp_path):
     home, stub, calls = _robot(tmp_path)
     logs = home / "nav2fleet_real" / "logs"
-    (logs / "cpu_trim_before.txt").write_text(
-        "jupyter_enabled=enabled\njupyter_active=active\ndefault_target=graphical.target\n"
-        "display_manager_active=active\n", encoding="utf-8")
+    _saved(home)
     run, sent = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
     assert run.returncode == 0, run.stdout + run.stderr
     done = calls.read_text(encoding="utf-8").splitlines()
@@ -150,10 +235,7 @@ def test_revert_restores_the_saved_state(tmp_path):
 ])
 def test_revert_restores_jupyter_enabled_and_active_separately(tmp_path, enabled, active, want, not_want):
     home, stub, calls = _robot(tmp_path)
-    logs = home / "nav2fleet_real" / "logs"
-    (logs / "cpu_trim_before.txt").write_text(
-        f"jupyter_enabled={enabled}\njupyter_active={active}\ndefault_target=graphical.target\n"
-        "display_manager_active=inactive\n", encoding="utf-8")
+    _saved(home, enabled=enabled, active=active, dm="inactive")
     run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
     assert run.returncode == 0, run.stdout + run.stderr
     done = calls.read_text(encoding="utf-8").splitlines()
@@ -162,6 +244,55 @@ def test_revert_restores_jupyter_enabled_and_active_separately(tmp_path, enabled
     for c in not_want:
         assert c not in done
     assert not any("--now" in c for c in done)
+
+
+def test_revert_stops_the_display_manager_when_it_was_off_before(tmp_path):
+    home, stub, calls = _robot(tmp_path)  # 지금은 돈다(apply 뒤 다시 켜졌다고 본다)
+    _saved(home, dm="inactive")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "stop display-manager.service" in calls.read_text(encoding="utf-8").splitlines()
+    assert _state(tmp_path)["dm"] == "inactive"
+
+
+@pytest.mark.parametrize("kw", [dict(drop=("jupyter_active",)), dict(drop=("display_manager_active",)),
+                                dict(drop=("default_target",)), dict(drop=("jupyter_enabled",)),
+                                dict(active="activating"), dict(dm="failed"), dict(enabled="static"),
+                                dict(target="rescue.target")])
+def test_revert_changes_nothing_when_the_saved_file_is_incomplete_or_odd(tmp_path, kw):
+    home, stub, calls = _robot(tmp_path)
+    f = _saved(home, **kw)
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
+    assert run.returncode == 1, run.stdout
+    assert "멈춤" in run.stdout
+    assert _mutations(calls) == []
+    assert f.exists() and not list(f.parent.glob("cpu_trim_reverted_*.txt"))  # 상태 파일을 옮기지 않았다
+
+
+def test_revert_without_a_saved_file_refuses_unless_1204_is_assumed(tmp_path):
+    home, stub, calls = _robot(tmp_path, state=dict(tgt="multi-user.target", jen="disabled", jac="inactive", dm="inactive"))
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
+    assert run.returncode == 1
+    assert "상태 파일이 없다: 되돌릴 기준이 없다" in run.stdout
+    assert _mutations(calls) == []
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub, extra={"REVERT_ASSUME_1204": "1"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _state(tmp_path) == GOOD  # 12-04에 본 상태
+
+
+@pytest.mark.parametrize("dm", ["active", "inactive"])
+@pytest.mark.parametrize("jen, jac", [("enabled", "active"), ("enabled", "inactive"),
+                                      ("disabled", "active"), ("disabled", "inactive")])
+def test_apply_then_revert_gives_back_the_first_state(tmp_path, jen, jac, dm):
+    first = dict(jen=jen, jac=jac, tgt="graphical.target", dm=dm)
+    home, stub, calls = _robot(tmp_path, state=first)
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _state(tmp_path) == dict(jen="disabled", jac="inactive", tgt="multi-user.target", dm="inactive")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _state(tmp_path) == first
+
 
 
 @pytest.mark.parametrize("args, extra", [(("pinky@robot", "now"), {}), ((), {}),
@@ -197,8 +328,9 @@ def test_kit_check_matches_head_and_sees_a_changed_file(tmp_path):
     run, sent = _run(tmp_path, CHECK, "pinky@robot", str(ROOT), home=home)
     assert run.returncode == 0, run.stdout + run.stderr
     assert "같음" in run.stdout
+    assert "소스 파일 내용만 견줬다" in run.stdout and "colcon build 끝 코드" in run.stdout
     first = next(p for p in (src / pkgs[1]).rglob("*") if p.is_file())
     first.write_bytes(first.read_bytes() + b"# changed\n")
     run, _ = _run(tmp_path, CHECK, "pinky@robot", str(ROOT), home=home)
     assert run.returncode == 1
-    assert "다름" in run.stdout
+    assert "다름" in run.stdout and "소스 파일 내용만 견줬다" not in run.stdout
