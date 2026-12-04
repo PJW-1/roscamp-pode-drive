@@ -30,9 +30,9 @@
 | `<TT75_SHA>` | 청소 정적 장애물 고침 `feat/cleaner-static-v2-2026-12-05`의 끝 커밋 | 집 세션(Gazebo 판정 통과일 때만) |
 | `<TT75_PLAN>` | 그 브랜치의 실물 상자 판 계획 · 판정 기준 문서 경로(상자 자리, 판 수, TAG) | 집 세션 |
 | `<MPPI_SHA>` | TT-74 MPPI 실물 묶음(기준 문서 7절 P1 · P2: main 위 G + 정착 v3 + `MPPI_G_REGEN`) | 주 세션 |
-| `<RUN_TT74>` | R1 판 스크립트 경로(기준 7절 P3) | 주 세션 |
-| `<ORDER_TT74>` | R2 주문 판 스크립트 경로(기준 7절 P5) | 주 세션 |
-| `<JUDGE_TT74>` | 분석 · 판정 스크립트 경로(기준 7절 P4) | 주 세션 |
+| `<RUN_TT74>` | R1 판 스크립트 경로(기준 7절 P3). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_r1.sh` | 주 세션 |
+| `<ORDER_TT74>` | R2 주문 판 스크립트 경로(기준 7절 P5). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh` | 주 세션 |
+| `<JUDGE_TT74>` | 분석 · 판정 스크립트 경로(기준 7절 P4). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh`(`source /opt/ros/jazzy/setup.bash` 뒤 bash로 부른다) | 주 세션 |
 | `<B>` | FollowWall 판 줄자 치우침(mm), 판 날 잰다 | 판 날 |
 
 ## 1. 매일 아침 공통 준비
@@ -267,7 +267,7 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1207_fw_off1 of
 ## 4. 화 12-08: TT-74 R1 (`oe3`)
 
 - 기준: `docs/tt74_real_criteria_2026-12-07.md`(브랜치 `docs/tt74-real-criteria-2026-12-07`). 판 조건 · 판 수 · 판정 · 버릴 구간은 그 문서 2 ~ 6절을 그대로 따른다. 이 절은 명령만 적는다.
-- **전제:** 사용자 결정 거리 15 · 16번에 "두 후보를 실물에 올린다"로 답했다. `<MPPI_SHA>` · `<RUN_TT74>` · `<JUDGE_TT74>`가 준비됐다(기준 7절 P1 ~ P4). 하나라도 없으면 이 절을 돌지 않는다.
+- **전제:** 사용자 결정 거리 15 · 16번에 "두 후보를 실물에 올린다"로 답했다. `<MPPI_SHA>`가 채워졌고 그 커밋에 `results/2026-12-08/tt74_real/scripts/`가 있다(기준 7절 P1 ~ P5). 하나라도 없으면 이 절을 돌지 않는다.
 
 **준비**
 
@@ -287,10 +287,11 @@ git -C $PD fetch origin && git -C $PD worktree add --detach $WT/rw-mppi <MPPI_SH
 cd $WT/rw-mppi
 for S in A1 B1 B2 A2; do
   read -p "스택 $S: 로봇을 P-1에 북쪽으로 놓고 배터리 50 % 이상을 본 뒤 Enter"
-  STACK=$S TAG=1208_r1_$S SSH_MUX=1 bash <RUN_TT74> || { echo "멈춤: 스택 $S. 스택 · bag을 내리고 확인한다"; pode2_down; break; }
+  STACK=$S TAG=1208_r1_$S SSH_MUX=1 bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_r1.sh || { echo "멈춤: 스택 $S. 스택 · bag을 내리고 확인한다"; pode2_down; break; }
 done
 ```
 
+- 짝마다 스크립트가 운영자 메모를 묻는다(S2 접촉 · S4 개입 · D1 위치 깨짐 · D4 외부 원인). **외부 원인(사람 · 물체가 로봇 길에 들어옴, 같은 구역에서 다른 로봇이 움직임) 때문에 멈춘 것은 개입(S4)으로 적지 말고 D4로만 적는다.** 다만 후보가 닿을 듯해서 사람이 멈췄으면 D4가 아니라 S4이고 후보의 실패로 센다(기준 4.1절 S4 · 5절 "버리지 않는 것").
 - 줄자 값(기준 5절 D2): 스크립트가 마지막 구간 뒤, 스택을 내리기 전에 O_OUT 십자 대비 로봇 중심 x y(cm)를 묻는다. 같은 순간의 `amcl_pose`와 견주기 위해서다. 스택이 내려간 뒤에는 묻지 않는다.
 - **판을 도중에 그만둘 때(접촉 · 멈춤 · Ctrl+C):** 반복을 끊고 바로 `pode2_down`(스택 · bag 내림, 1.1절)을 친다. 관제가 있으면 그 터미널에서 Ctrl+C. `내려감: launch · bag 없음`을 확인하기 전에는 로봇을 만지지 않고 다음 스택이나 배포로 가지 않는다. 스크립트가 실패로 끝났을 때도 위 반복이 `pode2_down`을 친다(이미 내려갔어도 해롭지 않다).
 - 스택 켜는 법(스크립트가 하는 일, 기준 2.2절): A = `MPPI_G=1 MPPI_G_SETTLE=1 MPPI_G_REGEN=0 ./start.sh pode2 0.12 0.10 1.5708`, B = 같고 `MPPI_G_REGEN=1`. bag = `BAG_MPPI_G=1 BAG_MPPI_DIAG=1 ./bag_record.sh start pode2 <TAG>`.
@@ -329,7 +330,7 @@ fi
 - launch 로그: `real_pode: MPPI G settle on`(A · B), `real_pode: MPPI G regen on`(B만).
 - 구간마다 고른 controller와 `compute_ms`가 맞물림(스크립트의 `selection_ok`).
 - PAUSE 뒤 로그의 요약 줄 `delay_comp FollowPathMPPI_G: calls=.. predicted=.. unknown_cmd=..`, `delay_comp_settle FollowPathMPPI_G: handoffs=.. settles=.. timeouts=..`. `timeouts`가 `settles`의 절반을 넘으면 남은 스택을 돌지 않는다(기준 5절).
-- 판정: `python3 <JUDGE_TT74> results/.../1208_r1_A1 ... 1208_r1_A2`(P4의 인자 꼴을 따른다) → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
+- 판정: `source /opt/ros/jazzy/setup.bash && bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2`(다시 돌린 스택이 있으면 그 TAG(`_r` 붙음)도 `--r1` 뒤에 더한다. 결과는 `results/2026-12-08/tt74_real/analysis/`) → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
 - 어림: 배포 30 ~ 40분, 스택 넷 50 ~ 65분, 다시 돌기 여유 30분, main 되돌리기 20분(기준 8.1절).
 
 **되돌리기:** 판 도중이면 1.5절(바퀴 멈춤 → `pode2_down` → goal 취소). 이어서 5.3절(main)로 가기 전에 `내려감`을 확인한다. 끝나면 5.3절(main).
@@ -376,20 +377,20 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
 - 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `<MPPI_SHA>` 작업 폴더를 빌드한 것을 쓴다. central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
-- 명령(스택 넷, 스택마다 주문 2건, 기준 2.4절):
+- 명령(스택 넷, 스택마다 주문 4건 = controller마다 2건 ABBA, 기준 2.4절과 0절 15번 ①):
 
 ```bash
 cd $WT/rw-mppi
 for S in A1 B1 B2 A2; do
   read -p "스택 $S: 로봇 P-1, 주문판 빔, 배터리 50 % 이상을 본 뒤 Enter"
-  STACK=$S TAG=1209_r2_$S SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash <ORDER_TT74> || { echo "멈춤: 스택 $S. 관제를 Ctrl+C로 끄고 스택 · bag을 내린다"; pode2_down; break; }
+  STACK=$S TAG=1209_r2_$S SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh || { echo "멈춤: 스택 $S. 관제를 Ctrl+C로 끄고 스택 · bag을 내린다"; pode2_down; break; }
 done
 ```
 
-  - 부르는 꼴과 스크립트가 하는 일(다른 트랙과 정한 약속): `STACK=<A1|B1|B2|A2> TAG=... bash <ORDER_TT74>`. 스크립트는 그 스택에서 주문 2건을 기준 2.4절 순서대로 돈다(A1 · B2는 RPP 먼저, B1 · A2는 후보 먼저). 스택 A는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=0`, B는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=1`을 스크립트가 넘긴다. 운영자는 이 값을 따로 주지 않는다. 위 반복이 스택마다 한 번씩 부른다.
+  - 부르는 꼴과 스크립트가 하는 일(다른 트랙과 정한 약속): `STACK=<A1|B1|B2|A2> TAG=... bash tt74_order.sh`. 스크립트는 그 스택에서 주문 4건을 기준 2.4절 순서대로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). 주문마다 스택을 새로 띄우고(`order_g.sh`), 로봇 쪽 주문 시간 제한 900 s(`ORDER_GUARD_S`)와 PC ping 감시(`LINK_WATCH=1`)를 켠다. 로봇이 P-1에 서면 운영자가 Ctrl+C로 그 주문을 끝내고, 스크립트가 묻는 결과(SHIPPED · P-1, 주문판 빔, 메모)에 답하면 다음 주문으로 간다. 스택 A는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=0`, B는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=1`을 스크립트가 넘긴다. 운영자는 이 값을 따로 주지 않는다. 위 반복이 스택마다 한 번씩 부른다.
   - `OVER_SLOW_STOP=1`은 50 ms 초과에 멈추는 기본값을 명시한 것이다(기준 0절 10번).
   - **판을 도중에 그만둘 때:** 관제 Ctrl+C → `pode2_down` → `내려감` 확인 → 5.3절. 주문이 중간이면 central 주문판에 남은 주문이 없는지 본 뒤 다음 스택으로 간다.
-- 확인할 출력: 주문마다 SHIPPED와 P-1 도착, 후보 구간(E-1 → Q2, O_OUT → E-1)의 `compute_ms` 맞물림, 스택마다 요약 줄. 판정은 `<JUDGE_TT74>`로 R1 · R2를 함께 낸다.
+- 확인할 출력: 주문마다 SHIPPED와 P-1 도착, 후보 구간(E-1 → Q2, O_OUT → E-1)의 `compute_ms` 맞물림, 스택마다 요약 줄. 판정은 `bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_A1 1209_r2_B1 1209_r2_B2 1209_r2_A2`로 R1 · R2를 함께 낸다.
 - R1이 "판정 못 함"(구간 모자람)이었으면 같은 날 모자란 스택만 4절 명령으로 보충한다(TAG에 `_r`).
 - 되돌리기: 5.3절.
 
