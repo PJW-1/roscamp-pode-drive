@@ -1,0 +1,19 @@
+== g5_1
+suspect at 123.82: leg cycles 44.82..124.86 (leg end - suspect +1.05 s), odom w sign flips in window 7, |w| integral 0.606 rad, net +0.073 rad
+    event   112.01 CLEAN_LINE_DONE line 13 (14/14)
+    event   112.01 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+    event   125.00 CLEAN_NO_PROGRESS edge 0: at (0.72, 0.10) the wheels turned but the scan stayed the same, stands still until
+suspect at 124.22: leg cycles 44.82..124.86 (leg end - suspect +0.65 s), odom w sign flips in window 7, |w| integral 0.530 rad, net -0.017 rad
+    event   112.01 CLEAN_LINE_DONE line 13 (14/14)
+    event   112.01 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+    event   125.00 CLEAN_NO_PROGRESS edge 0: at (0.72, 0.10) the wheels turned but the scan stayed the same, stands still until
+  static_watch: [(7.95, False, False), (123.82, True, False), (123.92, False, False), (124.22, True, False), (124.32, False, False)]
+== g5_2
+suspect at 177.81: leg cycles 140.28..183.01 (leg end - suspect +5.20 s), odom w sign flips in window 9, |w| integral 0.505 rad, net +0.069 rad
+suspect at 177.96: leg cycles 140.28..183.01 (leg end - suspect +5.05 s), odom w sign flips in window 9, |w| integral 0.502 rad, net +0.064 rad
+  static_watch: [(7.68, False, False), (177.81, True, False), (177.91, False, False), (177.96, True, False), (178.01, False, False)]
+== g5_3
+suspect at 124.21: leg cycles 9.23..130.26 (leg end - suspect +6.05 s), odom w sign flips in window 8, |w| integral 0.548 rad, net +0.054 rad
+    event   112.90 CLEAN_LINE_DONE line 13 (14/14)
+    event   112.90 CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+  static_watch: [(9.23, False, False), (124.21, True, False), (124.31, False, False)]

@@ -124,6 +124,8 @@
 
 ### 3.3 끼임: odom만 늘고 스캔은 그대로
 
+> 12-05 고침: G5에서 이 판정의 회전 갈래가 제자리 흔들기를 끼임으로 보았다(`results/2026-12-05/cleaner_stall/README.md`). 새 판정(처음 · 끝 scan 맞춤 투표)은 `docs/design_cleaner_stall_2026-12-05.md`이고 `FollowWall.static_watch.progress_mode: match`로 켠다. 아래는 기본값(`scan_change`)인 12-03 설계 그대로다.
+
 - 지금은 진행을 위치 추정으로만 판정한다(Nav2 성공, `core.py:251-256`, 관제 `cleaning.py:1408-1426`). R2에서 AMCL이 odom을 따라가 1.2 m 어긋났다(1.4절). 그래서 AMCL은 판정 신호로 쓰지 않는다.
 - 판정 신호: 같은 시간 창 `W` 동안 (가) odom이 말하는 이동과 (나) scan의 변화량을 견준다.
   - (가) odom 이동: controller가 받는 odom 속도(`computeVelocityCommands`의 `velocity`)를 적분한 |v| 길이와 |w| 각.
