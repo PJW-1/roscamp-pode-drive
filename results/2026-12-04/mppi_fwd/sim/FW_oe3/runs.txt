@@ -1,0 +1,3 @@
+oe3 start 2026-12-04T16:46:18+09:00 avail 9371MB domain 78 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 nav_overrides:=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ae18bd0fc31c15d3a/sim/fleet_gz_sim/nav_overrides/mppi_fwd.yaml lidar_noise:=0.003
+oe3: exit 0, bench oe3: 10/10 repeats, 30 resets
+oe3 end 2026-12-04T17:03:12+09:00

@@ -1,0 +1,4 @@
+cell FW_e3box domain 78 config /home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ae18bd0fc31c15d3a/docs/mppi_sim_tune_2026-12-02/e3_box.yaml scenario e3_box controllers FollowPathGoal FollowPathMPPI_G FollowPathMPPI_G_fwd repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 odom_hz 30 overrides /home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-ae18bd0fc31c15d3a/sim/fleet_gz_sim/nav_overrides/mppi_fwd.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$ lock /home/ane/ros2camp/.heavy_run.lock
+git a409141e
