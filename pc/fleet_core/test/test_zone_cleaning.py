@@ -700,3 +700,38 @@ def test_a_rejected_order_board_does_not_end_the_first_order_wait():
     after_bad = codes([ORDER, ORDER])  # 같은 주문이 두 번: 버림
     assert "INPUT_REJECTED" in after_bad and "CLEAN_LAP_START" not in after_bad
     assert "CLEAN_LAP_START" in codes([ORDER])
+
+
+def _first_order_core():
+    from dataclasses import replace
+    site = load_fleet_map("v7")
+    core = FleetManager(site, replace(load_params(), clean_wait_first_order=True),
+                        [CLEANER_NAME], lambda: 0.0, (CLEANER_NAME,))
+    x, y = site.node_pose("P-1")
+
+    def codes(run_mode, orders):
+        core.on_order_board(run_mode, orders)
+        core.on_robot_state(CLEANER_NAME, x, y, 0.0, "IDLE")
+        return [o.code for o in core.tick() if isinstance(o, EventOut)]
+
+    return codes
+
+
+def test_a_restart_that_finds_an_open_order_starts_the_lap_at_once():
+    """관제를 다시 띄우면 열린(HELD) 옛 주문이 첫 주문판에 들어온다. 기다리지 않고 바로 출발한다(12-04 5차 판)."""
+    first = _first_order_core()("RUN", [ORDER])
+    assert "CLEAN_LAP_START" in first and "CLEAN_WAIT_ORDER" not in first
+
+
+def test_an_order_board_with_a_bad_run_mode_does_not_end_the_first_order_wait():
+    codes = _first_order_core()
+    assert "CLEAN_LAP_START" not in codes("RUN", [])
+    after_bad = codes("BOGUS", [ORDER])
+    assert "INPUT_REJECTED" in after_bad and "CLEAN_LAP_START" not in after_bad
+    assert "CLEAN_LAP_START" in codes("RUN", [ORDER])
+
+
+def test_a_new_manager_waits_again_even_after_an_earlier_one_saw_an_order():
+    """첫 주문을 봤다는 기억은 관제 안에만 있다(다시 띄우면 처음부터)."""
+    assert "CLEAN_LAP_START" in _first_order_core()("RUN", [ORDER])
+    assert "CLEAN_LAP_START" not in _first_order_core()("RUN", [])
