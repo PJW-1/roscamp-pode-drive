@@ -47,6 +47,7 @@ def test_bad_values_are_refused(extra):
 STUB = r"""#!/bin/bash
 # 가짜 order_g.sh: 받은 값을 적고, FAKE_STOP_TAG면 판 기록에 멈춤 줄을 남긴다
 echo "CTL=$CTL TAG=$TAG SETTLE=$MPPI_G_SETTLE REGEN=$MPPI_G_REGEN MUX=$SSH_MUX OSS=$OVER_SLOW_STOP" >> "$FAKE/calls.log"
+echo "GUARD=${ORDER_GUARD_S:-} LINK=${LINK_WATCH:-}" >> "$FAKE/guard.log"
 runs="$(dirname "$(dirname "$(readlink -f "$0")")")/runs"
 mkdir -p "$runs"
 if [ "$TAG" = "${FAKE_STOP_TAG:-}" ]; then echo "멈춤: MPPI 호출이 50 ms를 넘었다" >> "$runs/run_$TAG.log"; exit 130; fi
@@ -72,6 +73,8 @@ def test_fake_four_orders_record_answers_and_notes(tmp_path):
     assert run.returncode == 0, run.stdout + run.stderr
     calls = (tmp_path / "calls.log").read_text().splitlines()
     assert calls == [f"CTL={c} TAG=t_o{k}_{c} SETTLE=1 REGEN=1 MUX=1 OSS=1" for k, c in enumerate(GR, 1)]
+    # 주문마다 로봇 쪽 주문 시간 제한과 PC 쪽 연결 감시를 켠다
+    assert (tmp_path / "guard.log").read_text().splitlines() == ["GUARD=900 LINK=1"] * 4
     rows = list(csv.DictReader((runs / "orders_t.csv").open(encoding="utf-8")))
     assert [(r["order"], r["controller"], r["rc"], r["stopped"], r["shipped_at_p1"], r["board_empty"]) for r in rows] \
         == [("1", "G", "130", "0", "y", "y"), ("2", "RPP", "130", "0", "n", "y"),

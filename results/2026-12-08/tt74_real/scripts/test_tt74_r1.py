@@ -82,8 +82,12 @@ for a in "$@"; do [ "$a" = -O ] && exit 0; done
 cmd=${@: -1}
 echo "$cmd" >> "$FAKE/ssh.log"
 case $cmd in
+  *"ros2 action send_goal"*)
+    sleep "${FAKE_GOAL_S:-0.2}"; echo "Goal finished with status: ${FAKE_STATUS:-SUCCEEDED}"; exit "${FAKE_GOAL_RC:-0}" ;;
   *"vcgencmd get_throttled; vcgencmd measure_temp"*) echo "throttled=0x0"; echo "temp=50.0'C" ;;
-  *"vcgencmd get_throttled"*) echo "throttled=${FAKE_THROTTLE:-0x0}" ;;
+  *"vcgencmd get_throttled"*)
+    n=$(( $(cat "$FAKE/th_n" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/th_n"
+    if [ $n -gt "${FAKE_THROTTLE_AFTER:-0}" ]; then echo "throttled=${FAKE_THROTTLE:-0x0}"; else echo "throttled=0x0"; fi ;;
   *"vcgencmd measure_temp"*) echo "temp=50.0'C" ;;
   *"over_slow"*) echo "${FAKE_OVER:-0}" ;;
   *SOURCE_COMMIT*) echo abc1234 ;;
@@ -104,14 +108,15 @@ case "$1 $2" in
     topic=$3; [ "$3" = --once ] && topic=$4
     case $topic in
       */state) echo IDLE ;;
-      */battery/percent) echo "${FAKE_BATT:-80.0}" ;;
+      */battery/percent)
+        if [ -s "$FAKE/batt" ]; then head -1 "$FAKE/batt"; [ "$(wc -l < "$FAKE/batt")" -gt 1 ] && sed -i 1d "$FAKE/batt"
+        else echo "${FAKE_BATT:-80.0}"; fi ;;
       */amcl_pose) printf 'x: 0.19\ny: 0.61\nz: 0.0\n---\n' ;;
       */compute_ms)
         ctl=$(sed -n 's|^/[a-z0-9_]*/\(.*\)/compute_ms$|\1|p' <<<"$topic")
         if [ "$ctl" = "$(cat "$FAKE/sel" 2>/dev/null)" ] && [ -z "${FAKE_NO_G:-}" ]; then echo "data: 9.0"; exit 0; fi
         trap 'exit 130' INT; while true; do sleep 0.05; done ;;
     esac ;;
-  "action send_goal") sleep 0.2; echo "Goal finished with status: ${FAKE_STATUS:-SUCCEEDED}" ;;
   "param get")
     case $4 in
       controller_plugins) echo "String values are: ['FollowPath', 'FollowPathGoal', 'FollowPathMPPI', 'FollowPathMPPI_G']" ;;
@@ -125,8 +130,10 @@ exit 0
 """
 
 
-def _fake_run(tmp_path, stack, answers, **extra):
+def _fake_run(tmp_path, stack, answers, batt=None, **extra):
     repo = tmp_path / "repo"
+    if batt:
+        (tmp_path / "batt").write_text("".join(f"{b}\n" for b in batt))
     sdir = repo / "results" / "x" / "tt74_real" / "scripts"
     sdir.mkdir(parents=True)
     shutil.copy(SCRIPT, sdir)
@@ -137,6 +144,7 @@ def _fake_run(tmp_path, stack, answers, **extra):
     (fake / "ssh").write_text(FAKE_SSH)
     (fake / "ros2").write_text(FAKE_ROS2)
     (fake / "ss").write_text("#!/bin/bash\necho 'UNCONN 0 0 0.0.0.0:11811 0.0.0.0:*'\n")
+    (fake / "ping").write_text('#!/bin/bash\necho "ping $*" >> "$FAKE/ping.log"\nexit "${FAKE_PING_RC:-0}"\n')
     (fake / "scp").write_text(f'#!/bin/bash\necho "scp $*" >> "{tmp_path}/scp.log"\nexit 0\n')
     for f in fake.iterdir():
         f.chmod(0o755)
@@ -189,7 +197,7 @@ def test_fake_run_refuses_a_stack_whose_params_differ(tmp_path):
     assert run.returncode == 1
     log = (runs / "run_1208_A2.log").read_text(encoding="utf-8")
     assert "2.2절 파라미터가 다르다: FollowPathMPPI_G.regenerate_noises 기대 False" in log
-    assert "send_goal" not in (tmp_path / "ros2.log").read_text()
+    assert "send_goal" not in (tmp_path / "ssh.log").read_text()
     assert "{command: 1}" in (tmp_path / "ros2.log").read_text()  # 내릴 때는 PAUSE
 
 
@@ -215,7 +223,7 @@ def test_fake_run_stops_on_throttle(tmp_path):
 def test_fake_run_refuses_low_battery_at_start(tmp_path):
     run, runs = _fake_run(tmp_path, "A1", [], FAKE_BATT="45.0")
     assert run.returncode == 1 and "50 % 미만" in (runs / "run_1208_A1.log").read_text(encoding="utf-8")
-    assert "send_goal" not in (tmp_path / "ros2.log").read_text()
+    assert "send_goal" not in (tmp_path / "ssh.log").read_text()
 
 
 def test_fake_run_marks_d2_when_tape_and_amcl_differ(tmp_path):
@@ -239,3 +247,60 @@ def test_fake_run_failed_leg_stops_the_stack(tmp_path):
     run, runs = _fake_run(tmp_path, "A1", [], FAKE_STATUS="ABORTED")
     assert run.returncode == 1
     assert "S1 실패로 센다" in (runs / "run_1208_A1.log").read_text(encoding="utf-8")
+
+
+# ---- 12-05 Codex 1회차: 로봇 쪽 goal 시간 제한 · 연결 감시 · 짝 뒤 배터리 · D6 메모 ----
+def test_dry_goal_runs_on_the_robot_under_a_robot_side_time_limit():
+    _, lines = _dry(STACK="A1")
+    goals = [ln for ln in lines if "ros2 action send_goal" in ln]
+    assert len(goals) == 13 and all(ln.startswith("[robot] ") for ln in goals)
+    g = goals[1]
+    assert "setsid -w env --default-signal=INT timeout -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose" in g
+    assert "> logs/goal_1208_A1_1.log 2>&1 < /dev/null" in g and "SUPER=1 source env.sh" in g
+    assert sum("1 s마다 ping 192.168.0.201" in ln for ln in lines) == 13
+
+
+def test_fake_goal_is_sent_from_the_robot_and_the_link_is_pinged(tmp_path):
+    run, runs = _fake_run(tmp_path, "A1", [""] * 6 + ["0 0"], FAKE_GOAL_S="1.5")
+    assert run.returncode == 0, run.stdout + run.stderr
+    ssh = (tmp_path / "ssh.log").read_text()
+    assert ssh.count("timeout -s INT -k 10 120 ros2 action send_goal") == 13
+    assert "ping -c 1 -W 1 192.168.0.201" in (tmp_path / "ping.log").read_text()
+
+
+@pytest.mark.parametrize("extra", [{"FAKE_PING_RC": "1", "FAKE_GOAL_S": "8"}, {"FAKE_GOAL_RC": "255"}])
+def test_fake_lost_link_during_a_goal_says_stop_the_wheels_and_stops_the_stack(tmp_path, extra):
+    run, runs = _fake_run(tmp_path, "A1", [], **extra)
+    assert run.returncode == 1
+    log = (runs / "run_1208_A1.log").read_text(encoding="utf-8")
+    assert "바퀴를 손으로 멈춰라(1.5절)" in log
+    assert len(_rows(runs / "legs_1208_A1.csv")) == 0  # 끝을 모르는 구간은 적지 않는다
+
+
+def test_fake_battery_low_after_a_middle_pair_stops_before_the_next(tmp_path):
+    run, runs = _fake_run(tmp_path, "A1", [], batt=["80", "80", "80", "35"])
+    assert run.returncode == 1
+    assert len(_rows(runs / "legs_1208_A1.csv")) == 1 + 6
+    assert "D3" in (runs / "run_1208_A1.log").read_text(encoding="utf-8")
+
+
+def test_fake_battery_low_after_the_last_pair_stops_before_the_redo_pairs(tmp_path):
+    answers = ["", "D4 사람"] + [""] * 4
+    run, runs = _fake_run(tmp_path, "A1", answers, batt=["80"] * 6 + ["35"])
+    assert run.returncode == 1
+    assert len(_rows(runs / "legs_1208_A1.csv")) == 1 + 12
+    assert "D3" in (runs / "run_1208_A1.log").read_text(encoding="utf-8")
+
+
+def test_fake_battery_low_after_the_very_last_pair_is_recorded_and_the_tape_is_still_checked(tmp_path):
+    run, runs = _fake_run(tmp_path, "A1", [""] * 6 + ["0 0"], batt=["80"] * 6 + ["35"])
+    assert run.returncode == 0, run.stdout + run.stderr
+    log = (runs / "run_1208_A1.log").read_text(encoding="utf-8")
+    assert "D3" in log and "(0.05 m 안)" in log
+
+
+def test_fake_throttle_writes_a_d6_note_for_the_batch_it_was_seen_after(tmp_path):
+    run, runs = _fake_run(tmp_path, "A1", [""] * 3, FAKE_THROTTLE="0x4", FAKE_THROTTLE_AFTER="3")
+    assert run.returncode == 1
+    notes = _rows(runs / "notes_1208_A1.csv")
+    assert [(n["pair"], n["legs"], n["code"]) for n in notes] == [("3", "5;6", "D6")]

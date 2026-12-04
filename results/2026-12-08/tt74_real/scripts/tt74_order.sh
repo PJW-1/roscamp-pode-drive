@@ -8,6 +8,8 @@
 #   order_g.sh가 그 스택 값으로 띄우고 2.2절 파라미터 셋을 확인한 뒤 주문 R-001 한 건을 돌린다.
 #   로봇이 P-1에 서면 Ctrl+C로 그 주문을 끝낸다(order_g.sh가 PAUSE · 내리기 · 가져오기를 한다). 이 스크립트는
 #   Ctrl+C에 끝나지 않고 운영자에게 결과(SHIPPED · P-1, 주문판 빔, 메모)를 물은 뒤 다음 주문으로 간다.
+# 안전: 주문마다 ORDER_GUARD_S=900(로봇 쪽 주문 시간 제한: SSH가 끊겨도 900 s 뒤 로봇이 스스로 Nav2 PAUSE · stop.sh)과
+#   LINK_WATCH=1(PC가 1 s마다 ping, 3번 잇달아 안 되면 바퀴를 손으로 멈추라고 찍고 판을 멈춤)로 order_g.sh를 부른다.
 # 주의: 주문마다 스택을 새로 띄운다(controller_server 프로세스가 주문마다 하나). 같은 스택 이름의 네 주문은 같은 값이다.
 # 멈춤: order_g.sh가 쓰로틀 · 50 ms 초과 · 감시 실패 · 시작 확인 실패로 멈추면(판 기록 "멈춤:") 다음 주문을 돌지 않는다.
 # 다르게: DRY=1(명령만 출력) RVIZ=0 WS=<PC 관제 작업공간> NS=pode2
@@ -19,6 +21,7 @@ DRY=${DRY:-0}
 SSH_MUX=${SSH_MUX-1}
 OVER_SLOW_STOP=${OVER_SLOW_STOP-1}
 DOCK_STUB=${DOCK_STUB-1}
+ORDER_GUARD_S=900     # 로봇 쪽 주문 시간 제한(s). 12-03 주문 한 건은 수 분이라 넉넉히
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 runs="$plan/runs"
@@ -68,6 +71,7 @@ for k in "${!SEQ[@]}"; do
   otag="${TAG}_o$((k + 1))_$ctl"
   say "== 주문 $((k + 1)): controller $ctl, TAG $otag. 로봇이 P-1에 서면 Ctrl+C"
   CTL=$ctl TAG=$otag MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN SSH_MUX=$SSH_MUX OVER_SLOW_STOP=$OVER_SLOW_STOP \
+    ORDER_GUARD_S=$ORDER_GUARD_S LINK_WATCH=1 \
     DRY=$DRY bash "$here/order_g.sh" "$@" 3<&-
   rc=$?
   interrupted=0

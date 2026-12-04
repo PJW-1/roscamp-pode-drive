@@ -51,7 +51,9 @@ def stack(name, tag=None, **kw):
 def order(ctl, **kw):
     o = {"controller": ctl, "shipped_at_p1": True, "goal_status": ["SUCCEEDED", "SUCCEEDED"], "stall_far_s": [0, 0],
          "s2": False, "s4": False, "compute_ms": [9.0] * 40 if ctl == G else [], "over_slow_stop": False,
-         "summary": dict(SUMMARY) if ctl == G else None}
+         "summary": dict(SUMMARY) if ctl == G else None, "param_ok": True,
+         "settle_summary": dict(SETTLE) if ctl == G else None, "pred_count": 990 if ctl == G else 0,
+         "compute_count_g": 1000 if ctl == G else 0}
     o.update(kw)
     return o
 
@@ -294,14 +296,14 @@ def test_selection_mismatch_d5_without_redo_leaves_legs_short():
 # ---- R2 덜 돔 ----
 def test_four_abba_orders_per_stack_meet_the_r2_minimum():
     res = tj.judge(four(), r2_all())
-    assert res["candidates"]["ga"]["r2_orders"] == {"x": 4, "rpp": 8}
+    assert res["candidates"]["ga"]["r2_orders"] == {"x": 4, "x_goals": 8, "rpp": 8}
     assert res["candidates"]["ga"]["r2_done"] is True and res["decision"]["provisional"] is False
 
 
 def test_two_orders_per_stack_is_short_of_the_r2_minimum():
     # 스택마다 주문 2건(RPP 1 · 후보 1)이면 후보 2건 · RPP 4건이라 6.2절 최소(4 · 8)에 못 미친다
     res = tj.judge(four(), r2_all(per_stack=2))
-    assert res["candidates"]["ga"]["r2_orders"] == {"x": 2, "rpp": 4}
+    assert res["candidates"]["ga"]["r2_orders"] == {"x": 2, "x_goals": 4, "rpp": 4}
     assert res["decision"]["provisional"] is True
 
 
@@ -384,7 +386,7 @@ def test_r2_c2_sums_the_order_processes_of_a_stack():
     r2 = r2_all()
     xo = [o for o in r2[0]["orders"] if o["controller"] == G]
     xo[0]["summary"].update(predict_over_500us=15, predict_us_mean=40.0)
-    xo[1]["summary"].update(predict_over_500us=0, predict_us_mean=20.0, calls=3000)
+    xo[1]["summary"].update(predict_over_500us=0, predict_us_mean=20.0, calls=3000, predicted=2950)
     res = tj.judge(four(), r2)
     v = res["candidates"]["ga"]
     st = v["c2_r2"]["stacks"]["1209_A1"]
@@ -403,3 +405,101 @@ def test_r2_c2_unknown_when_one_order_process_has_no_summary():
 
 def test_markdown_states_the_c2_scope():
     assert "C2 범위: 스택 전체" in tj.to_md(tj.judge(four(), r2_all()))
+
+
+# ---- Codex 1회차 지적(12-05) ----
+def _orders(r2, stack, ctl):
+    return [o for s in r2 if s["stack"] == stack for o in s["orders"] if o["controller"] == ctl]
+
+
+@pytest.mark.parametrize("ctl", [G, RPP])
+def test_r2_order_whose_params_differ_makes_the_candidate_unsure(ctl):
+    r2 = r2_all()
+    _orders(r2, "A1", ctl)[0]["param_ok"] = False
+    v = tj.judge(four(), r2)["candidates"]["ga"]
+    assert v["verdict"] == "판정 못 함" and any("6.3" in u and "R2" in u for u in v["unsure"])
+
+
+def test_r2_order_with_too_few_predictions_or_no_settle_mark_is_unsure():
+    r2 = r2_all()
+    _orders(r2, "B1", G)[0]["summary"]["predicted"] = 500
+    v = tj.judge(four(), r2)["candidates"]["na"]
+    assert v["verdict"] == "판정 못 함" and any("6.3" in u and "predicted" in u for u in v["unsure"])
+    r2 = r2_all()
+    _orders(r2, "B2", G)[1]["settle_summary"] = None
+    v = tj.judge(four(), r2)["candidates"]["na"]
+    assert v["verdict"] == "판정 못 함" and any("6.3" in u and "정착" in u for u in v["unsure"])
+
+
+@pytest.mark.parametrize("change", [lambda o: o.update(shipped_at_p1=False), lambda o: o.update(s4=True),
+                                    lambda o: o.update(stall_far_s=[0, 10.0]), lambda o: o.update(s2=True),
+                                    lambda o: o.update(goal_status=["SUCCEEDED", "ABORTED"])])
+def test_r2_rpp_failure_makes_both_unsure(change):
+    r2 = r2_all()
+    change(_orders(r2, "A2", RPP)[0])
+    res = tj.judge(four(), r2)
+    for c in ("ga", "na"):
+        assert res["candidates"][c]["verdict"] == "판정 못 함"
+        assert any("6.6" in u and "R2" in u for u in res["candidates"][c]["unsure"])
+
+
+def test_r2_order_without_goal_windows_is_not_a_success_and_r2_is_not_done():
+    r2 = r2_all()
+    _orders(r2, "A1", G)[0].update(goal_status=[], stall_far_s=[])
+    v = tj.judge(four(), r2)["candidates"]["ga"]
+    assert v["safety"]["S1_r2"] is not True
+    assert v["verdict"] == "판정 못 함" and any("6.4" in u and "R2" in u for u in v["unsure"])
+    assert v["r2_done"] is False
+
+
+def test_r2_needs_eight_nav2_goal_windows_for_the_candidate():
+    r2 = r2_all()
+    _orders(r2, "A2", G)[0].update(goal_status=["SUCCEEDED"], stall_far_s=[0])
+    v = tj.judge(four(), r2)["candidates"]["ga"]
+    assert v["r2_orders"]["x_goals"] == 7 and v["r2_done"] is False
+
+
+def test_d6_discards_the_batch_where_the_bit_was_seen_and_everything_after():
+    a1 = stack("A1")
+    legs = [x for x in a1["legs"] if x["counted"]]
+    for x in legs[6:8]:  # 짝 4(G) 뒤에서 비트를 봤다
+        x["d6_note"] = True
+    res = tj.judge(four(A1=a1), r2_all())
+    dropped = res["candidates"]["ga"]["dropped"]
+    assert [(d["idx"], d["why"]) for d in dropped] == [(i, "D6") for i in (7, 8, 9, 10, 11, 12)]
+    assert res["rpp"]["n"] == 24 - 2  # 짝 5(RPP)도 버린다
+
+
+def test_failures_in_a_d2_stack_still_count_for_safety():
+    a2 = stack("A2", d2="bad")
+    g_legs(a2)[1]["s2"] = True
+    res = tj.judge(four(A2=a2), r2_all())
+    assert "S2_r1" in res["candidates"]["ga"]["fail"] and res["candidates"]["ga"]["verdict"] == "탈락"
+    a2 = stack("A2", d2="bad")
+    g_legs(a2)[0]["status"] = "ABORTED"
+    assert "S1_r1" in tj.judge(four(A2=a2), r2_all())["candidates"]["ga"]["fail"]
+
+
+def test_a_stall_of_exactly_10_s_fails():
+    a1 = stack("A1")
+    g_legs(a1)[3]["stall_far_s"] = 10.0
+    assert "S3_r1" in tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]["fail"]
+    r2 = r2_all()
+    _orders(r2, "B1", G)[0]["stall_far_s"] = [0, 10.0]
+    assert "S3_r2" in tj.judge(four(), r2)["candidates"]["na"]["fail"]
+
+
+def test_no_compute_ms_is_unsure_not_a_failure():
+    a1, a2 = stack("A1"), stack("A2")
+    for x in g_legs(a1) + g_legs(a2):
+        x["compute_ms"] = []
+    v = tj.judge(four(A1=a1, A2=a2), r2_all())["candidates"]["ga"]
+    assert v["safety"]["C1_r1"] is None and "C1_r1" not in v["fail"]
+    assert v["verdict"] == "판정 못 함" and any("C1" in u for u in v["unsure"])
+
+
+def test_two_tags_of_one_stack_name_are_not_two_stacks():
+    a1 = stack("A1")
+    a1r = stack("A1", tag="1208_A1_r")
+    res = tj.judge([a1, a1r, stack("B1"), stack("B2")], r2_all())
+    assert any("6.1 스택" in u for u in res["candidates"]["ga"]["unsure"])

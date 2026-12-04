@@ -12,7 +12,12 @@
 # 12-08 TT-74 사본(원본 exp/cpu-trim-2026-12-04 0747a19c 같은 경로). 바꾼 것(기준 docs/tt74_real_criteria_2026-12-07.md 7절 P5):
 #   - MPPI_G_SETTLE · MPPI_G_REGEN(1 · 빈 값 · 0)을 start.sh 줄에 넘긴다. 주지 않으면 로봇 명령은 12-04 사본과 같다.
 #   - MPPI_G_SETTLE를 주면 뜬 뒤 2.2절 파라미터 셋을 ros2 param get으로 확인하고, 다르면 돌지 않는다.
-#   - g_valid.py는 results/2026-12-03/mppi_0b6/sim/g_valid.py를 쓴다. 스택 하나에 주문 둘은 tt74_order.sh가 부른다.
+#   - g_valid.py는 results/2026-12-03/mppi_0b6/sim/g_valid.py를 쓴다. 스택 하나에 주문 넷은 tt74_order.sh가 부른다.
+#   - 가져온 launch 로그를 robot/launch_<TAG>.log로도 둔다(tt74_analyze.py가 그 이름으로 읽는다).
+#   - ORDER_GUARD_S=<120 ~ 3600>(기본 빈 값 = 끔): 뜬 뒤 로봇에서 그 시간 뒤 Nav2 PAUSE와 stop.sh를 스스로 하는
+#     시간 제한을 켠다(SSH가 끊겨도 로봇에서 끝난다). 판이 정상으로 끝나면 내릴 때 끈다.
+#   - LINK_WATCH=1(기본 0 = 끔): 주문 도중 PC에서 1 s마다 로봇에 ping, 3번 잇달아 안 되면 바퀴를 손으로 멈추라고
+#     크게 찍고 판을 멈춘다. 둘 다 주지 않으면 로봇 명령과 감시는 12-04 사본과 같다.
 set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
 NS=${NS:-pode2}
@@ -38,6 +43,10 @@ CPU_LOG=${CPU_LOG-1}
 # MPPI_G_SETTLE · MPPI_G_REGEN: 1 · 0 · 빈 값. 비면 start.sh에 넘기지 않는다(12-04 사본과 같다)
 MPPI_G_SETTLE=${MPPI_G_SETTLE-}
 MPPI_G_REGEN=${MPPI_G_REGEN-}
+ORDER_GUARD_S=${ORDER_GUARD_S-}
+LINK_WATCH=${LINK_WATCH-0}
+LINK_MISS=3
+RHOST=${R#*@}
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../.." && pwd)
@@ -58,6 +67,9 @@ SEL=$G; [ "$CTL" = G ] || SEL=$RPP
 [[ $SSH_MUX == 0 || $SSH_MUX == 1 ]] || { echo "bad SSH_MUX: $SSH_MUX"; exit 2; }
 [[ $WATCH_S =~ ^([5-9]|1[0-5])$ ]] || { echo "bad WATCH_S: $WATCH_S"; exit 2; }
 [[ $BAG_LEAN == 0 || $BAG_LEAN == 1 ]] || { echo "bad BAG_LEAN: $BAG_LEAN"; exit 2; }
+[[ -z $ORDER_GUARD_S || ( $ORDER_GUARD_S =~ ^[1-9][0-9]*$ && $ORDER_GUARD_S -ge 120 && $ORDER_GUARD_S -le 3600 ) ]] ||
+  { echo "bad ORDER_GUARD_S: $ORDER_GUARD_S (120 ~ 3600 s, or empty)"; exit 2; }
+[[ $LINK_WATCH == 0 || $LINK_WATCH == 1 ]] || { echo "bad LINK_WATCH: $LINK_WATCH"; exit 2; }
 [[ $BAG_LEAN == 0 || $BAG == 1 ]] || { echo "BAG_LEAN=1 needs BAG=1"; exit 2; }
 [[ $CPU_LOG == 0 || $CPU_LOG == 1 ]] || { echo "bad CPU_LOG: $CPU_LOG"; exit 2; }
 [[ -z $MPPI_G_SETTLE || $MPPI_G_SETTLE == 0 || $MPPI_G_SETTLE == 1 ]] || { echo "bad MPPI_G_SETTLE: $MPPI_G_SETTLE"; exit 2; }
@@ -117,6 +129,7 @@ cleanup() {
   for p in "${watch[@]}"; do kill "$p" 2> /dev/null; done
   rm -f "$runs/.fleet_$TAG.pid"
   say "== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지"
+  [ -z "$ORDER_GUARD_S" ] || rs "[ -s logs/guard_$TAG.pid ] && kill -TERM -- -\$(cat logs/guard_$TAG.pid) 2> /dev/null; rm -f logs/guard_$TAG.pid"
   quiet timeout 10 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
     nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
   rs './stop.sh' 2>&1 | { dry && cat || tee -a "$log"; }
@@ -140,7 +153,8 @@ cleanup() {
   [ "$CPU_LOG" = 1 ] || cpu=()
   pc setsid -w scp -q "${cpu[@]}" "$R:nav2fleet_real/logs/top_$TAG.txt" \
     "$R:nav2fleet_real/$launch" "$out/"
-  say "가져온 곳: $out ($(basename "$launch"))"
+  pc cp -f "$out/$(basename "$launch")" "$out/launch_$TAG.log" || say "launch 로그를 launch_$TAG.log로 두지 못했다"
+  say "가져온 곳: $out ($(basename "$launch") -> launch_$TAG.log)"
   dry || grep -E "timing_total|delay_comp " "$out/$(basename "$launch")" | sed -E 's/.*controller_server\]: //' | tee -a "$log"
   [ "$BAG" = 1 ] && [ "$CTL" = G ] || return 0
   say "== 기록(계산 시간. G가 Nav2 goal 구간을 몰았으면 호출 수가 0보다 크다)"
@@ -180,6 +194,12 @@ gopt="MPPI_G=1"
 [ -z "$MPPI_G_SETTLE" ] || gopt+=" MPPI_G_SETTLE=$MPPI_G_SETTLE"
 [ -z "$MPPI_G_REGEN" ] || gopt+=" MPPI_G_REGEN=$MPPI_G_REGEN"
 rs "DOCK_STUB=1 $gopt ./start.sh $NS 0.12 0.10 1.5708" || die "start.sh 실패"
+# 로봇 쪽 주문 시간 제한: SSH가 끊겨도 로봇이 그 시간 뒤 스스로 Nav2를 멈추고 스택을 내린다(새 세션, PC와 무관)
+if [ -n "$ORDER_GUARD_S" ]; then
+  rs "setsid bash -c 'sleep $ORDER_GUARD_S; echo guard: $ORDER_GUARD_S s; SUPER=1 source env.sh > /dev/null; timeout -k 5 20 ros2 service call /$NS/lifecycle_manager_navigation/manage_nodes nav2_msgs/srv/ManageLifecycleNodes \"{command: 1}\"; ./stop.sh' > logs/guard_$TAG.log 2>&1 < /dev/null & echo \$! > logs/guard_$TAG.pid" \
+    || die "로봇 쪽 주문 시간 제한을 켜지 못했다"
+  say "로봇 쪽 주문 시간 제한: $ORDER_GUARD_S s 뒤 로봇이 스스로 Nav2 PAUSE · stop.sh"
+fi
 if [ "$RVIZ" = 1 ]; then
   if dry; then echo "[pc] RVIZ_MPPI=1 $REPO/tools/real_pode/rviz_pc.sh $NS &"
   else RVIZ_MPPI=1 setsid "$REPO/tools/real_pode/rviz_pc.sh" "$NS" > "$runs/rviz_$TAG.log" 2>&1 < /dev/null &
@@ -272,9 +292,22 @@ health_watch() {
     fi
   done
 }
+# PC 쪽 연결 감시(LINK_WATCH=1): 1 s마다 ping, LINK_MISS번 잇달아 안 되면 판을 멈춘다(로봇은 시간 제한이 멈춘다)
+link_watch() {
+  local miss=0
+  while sleep 1; do
+    if ping -c 1 -W 1 "$RHOST" > /dev/null 2>&1; then miss=0; continue; fi
+    miss=$((miss + 1))
+    if [ $miss -ge $LINK_MISS ]; then
+      say "!!! 멈춤: 로봇 연결이 끊겼다(ping $miss번 잇달아 실패). 지금 바퀴를 손으로 멈춰라(1.5절) !!!"
+      stop_run; return
+    fi
+  done
+}
 if dry; then
   [ "$CTL" = G ] && echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$G/compute_ms (G가 Nav2 goal을 몰면 온다)"
   echo "[robot] $WATCH_S s마다 vcgencmd get_throttled, launch 로그 over_slow"
+  [ "$LINK_WATCH" = 0 ] || echo "[pc] 1 s마다 ping $RHOST(${LINK_MISS}번 잇달아 안 되면 바퀴를 손으로 멈추라고 찍고 판을 멈춘다)"
 else
   rm -f "$runs/.fleet_$TAG.pid"
   if [ "$CTL" = G ]; then
@@ -284,6 +317,7 @@ else
   fi
   health_watch &
   watch+=($!)
+  if [ "$LINK_WATCH" = 1 ]; then link_watch & watch+=($!); fi
 fi
 
 # ---- 관제: 띄운 20 s 뒤 주문이 들어가 로봇이 움직인다. Ctrl+C로 끝낸다 ----

@@ -133,7 +133,7 @@ def assemble_r1(stack, tag, legs, handoffs, compute_g, amcl, odom_pose, notes, s
             "reint_s": sv.get("reint_s") if x["controller"] == G else None,
             "settle_s": sv.get("settle_s"), "settle_n": sv.get("settle_n"),
             "compute_ms": [v for t, v in compute_g if t0 <= t <= t1] if x["controller"] == G else [],
-            "s2": "S2" in c, "s4": "S4" in c, "d1_note": "D1" in c, "d4_note": "D4" in c,
+            "s2": "S2" in c, "s4": "S4" in c, "d1_note": "D1" in c, "d4_note": "D4" in c, "d6_note": "D6" in c,
             "d1_bag": bool(jumps), "d1_jumps": jumps[:5],
         }
         row["data_ok"] = row["hes_s"] is not None and row["rot_odom_s"] is not None
@@ -225,6 +225,32 @@ def analyze_r1(a) -> dict:
                        flags, parse_summary(text), parse_settle(text), len(bag[f"{ns}/{G}/delay_comp_pred"]), cpu, f1)
 
 
+def order_launch_log(robot_dir: Path, otag: str) -> Path:
+    """주문 하나의 launch 로그. order_g.sh가 가져온 뒤 robot/launch_<주문 TAG>.log로도 둔다."""
+    return robot_dir / f"launch_{otag}.log"
+
+
+def order_record(o: dict, d: Path, notes: list[dict], status: list[str], stall: list, comp: list[float],
+                 pred_n: int, comp_n: int) -> dict:
+    """orders_<TAG>.csv 줄 하나와 그 bag에서 잰 값(goal 구간 상태 · 10 s 멈춤 · 창 안 compute_ms · 예측 · 호출 수)을
+    판정 스크립트가 읽는 주문 줄로. launch 로그(요약 줄)와 판 기록(2.2절 확인 · 멈춤)은 여기서 읽는다."""
+    ctl = G if o["controller"] == "G" else RPP
+    otag = o["order_tag"]
+    lp = order_launch_log(d / "robot", otag)
+    text = lp.read_text(encoding="utf-8", errors="replace") if lp.exists() else ""
+    runlog_p = d / "runs" / f"run_{otag}.log"
+    flags = run_flags(runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.exists() else "")
+    codes = {r["code"] for r in notes if r.get("legs") == otag}
+    return {"controller": ctl, "order_tag": otag, "shipped_at_p1": o["shipped_at_p1"] == "y",
+            "board_empty": o["board_empty"] == "y", "goal_status": status, "stall_far_s": stall,
+            "s2": "S2" in codes, "s4": "S4" in codes, "param_ok": flags["param_ok"],
+            "over_slow_stop": flags["over_slow_stop"] or o.get("stopped") == "1",
+            "compute_ms": comp if ctl == G else [],
+            "summary": parse_summary(text) if ctl == G and text else None,
+            "settle_summary": parse_settle(text) if ctl == G and text else None,
+            "pred_count": pred_n, "compute_count_g": comp_n, "launch_log": lp.name if text else None}
+
+
 def analyze_r2(a) -> dict:
     """주문 판: orders_<TAG>.csv의 주문마다 그 bag의 Nav2 goal 창에서 S1(상태) · S3 · C1, 그 launch 로그의 C2."""
     import real_legs as rl
@@ -242,7 +268,8 @@ def analyze_r2(a) -> dict:
         ctl = G if o["controller"] == "G" else RPP
         otag = o["order_tag"]
         bag_path = d / "robot" / otag
-        want = {f"{ns}/navigate_to_pose/_action/status", f"{ns}/odom", f"{ns}/tf", f"{ns}/{G}/compute_ms"}
+        want = {f"{ns}/navigate_to_pose/_action/status", f"{ns}/odom", f"{ns}/tf", f"{ns}/{G}/compute_ms",
+                f"{ns}/{G}/delay_comp_pred"}
         bag = read_path(bag_path, want & topics_of(bag_path))
         for t in want:
             bag.setdefault(t, [])
@@ -258,19 +285,10 @@ def analyze_r2(a) -> dict:
             _, s = sm.stall_far(truth, goal, rl.STALL_WINDOW_S, rl.STALL_MOVE_M)
             stall.append(s)
             status.append({4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}.get(st, "NO_RESULT"))
-        logs = sorted((d / "robot").glob(f"launch_{otag}.log"))
-        text = logs[0].read_text(encoding="utf-8", errors="replace") if logs else ""
-        runlog_p = runs / f"run_{otag}.log"
-        flags = run_flags(runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.exists() else "")
-        codes = {r["code"] for r in notes if r.get("legs") == otag}
         comp = [(t, float(m.data)) for t, m in bag[f"{ns}/{G}/compute_ms"]]
-        out.append({"controller": ctl, "order_tag": otag, "shipped_at_p1": o["shipped_at_p1"] == "y",
-                    "board_empty": o["board_empty"] == "y", "goal_status": status, "stall_far_s": stall,
-                    "s2": "S2" in codes, "s4": "S4" in codes, "param_ok": flags["param_ok"],
-                    "over_slow_stop": flags["over_slow_stop"] or o.get("stopped") == "1",
-                    "compute_ms": [v for t, v in comp if any(a0 <= t <= (a1 or t) for a0, a1, _ in wins)]
-                    if ctl == G else [],
-                    "summary": parse_summary(text) if ctl == G else None})
+        in_win = [v for t, v in comp if any(a0 <= t <= (a1 or t) for a0, a1, _ in wins)]
+        out.append(order_record(o, d, notes, status, stall, in_win, len(bag[f"{ns}/{G}/delay_comp_pred"]),
+                                len(comp)))
     return {"scene": "R2", "stack": a.stack, "tag": a.tag, "orders": out}
 
 

@@ -107,3 +107,50 @@ def test_first_call_record_counts_calls_1_to_4_and_two_w_times():
     assert f1["rows"][0]["calls_1_4"] == [30.0, 5.0, 26.0, 4.0]
     assert f1["w_first_call"]["n"] == 2 and f1["w_first_call"]["ge_0_8"] == 0.5
     assert f1["w_first_v"]["n"] == 2 and abs(f1["w_first_v"]["mean"] - 0.55) < 1e-9
+
+
+# ---- Codex 1회차 지적(12-05) ----
+def test_assemble_r1_marks_d6_from_the_notes():
+    flags = {"param_ok": True, "over_slow_stop": False, "d2": "ok"}
+    hes = [{"hes_s": 0.0, "low_v_s": 0.0}] * 3
+    s = ta.assemble_r1("A1", "1208_A1", _legs(), [], [], [], still, [{"legs": "1;2", "code": "D6"}], [None] * 3, hes,
+                       flags, None, None, 0, None, {"takeovers": 0})
+    assert [x["d6_note"] for x in s["legs"]] == [False, True, True]
+
+
+def _order_g_launch_target(tag):
+    """order_g.sh DRY가 launch 로그를 놓는 이름(판 폴더 robot/ 아래)."""
+    import os
+    import re
+    import subprocess
+    env = {k: v for k, v in os.environ.items() if k not in ("TAG", "CTL", "DRY")}
+    env.update(DRY="1", TAG=tag, CTL="G", MPPI_G_SETTLE="1", MPPI_G_REGEN="0")
+    run = subprocess.run(["bash", str(HERE / "order_g.sh")], capture_output=True, text=True, env=env, timeout=60)
+    assert run.returncode == 0, run.stdout + run.stderr
+    found = [m.group(1) for m in re.finditer(r"^\[pc\] cp -f \S+ \S*/robot/(launch_\S+\.log)$", run.stdout, re.M)]
+    assert len(found) == 1, run.stdout
+    return found[0]
+
+
+def test_order_record_reads_the_launch_log_where_order_g_puts_it(tmp_path):
+    name = _order_g_launch_target("1209_A1_o2_G")
+    assert ta.order_launch_log(tmp_path / "robot", "1209_A1_o2_G").name == name
+    (tmp_path / "robot").mkdir()
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / name).write_text(LOG, encoding="utf-8")
+    (tmp_path / "runs" / "run_1209_A1_o2_G.log").write_text("x 2.2절 파라미터 확인: 정착 True, regen False\n",
+                                                           encoding="utf-8")
+    row = {"controller": "G", "order_tag": "1209_A1_o2_G", "shipped_at_p1": "y", "board_empty": "y", "stopped": "0"}
+    o = ta.order_record(row, tmp_path, [], ["SUCCEEDED", "SUCCEEDED"], [0.0, 1.0], [9.0, 10.0], 880, 900)
+    assert o["summary"]["calls"] == 900 and o["settle_summary"]["settles"] == 11
+    assert o["param_ok"] is True and o["pred_count"] == 880 and o["compute_count_g"] == 900
+    assert o["goal_status"] == ["SUCCEEDED", "SUCCEEDED"] and o["order_tag"] == "1209_A1_o2_G"
+    # 판정이 그대로 읽는다: 유효하고 C2를 안다
+    assert tj.g_process_valid(o) == [] and tj.c2_check([o["summary"]])[0] is True
+
+
+def test_order_record_without_its_launch_log_has_no_summary(tmp_path):
+    (tmp_path / "runs").mkdir()
+    row = {"controller": "G", "order_tag": "x_o1_G", "shipped_at_p1": "y", "board_empty": "y", "stopped": "0"}
+    o = ta.order_record(row, tmp_path, [], ["SUCCEEDED"], [0.0], [], 0, 0)
+    assert o["summary"] is None and o["settle_summary"] is None and o["param_ok"] is None

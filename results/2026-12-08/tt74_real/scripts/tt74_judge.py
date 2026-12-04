@@ -1,14 +1,16 @@
 """TT-74 실물 판정: 스택별 분석 결과(tt74_analyze.py가 낸 JSON)를 모아 기준 문서 4 · 5 · 6절대로 판정한다. ROS 없이 돈다.
   python3 tt74_judge.py --r1 analysis/1208_A1.json analysis/1208_B1.json ... [--r2 analysis/1209_A1.json ...]
       [--out verdict.json] [--md verdict.md]
-기준: docs/tt74_real_criteria_2026-12-07.md(브랜치 docs/tt74-real-criteria-2026-12-07 7eda3b8c).
+기준: docs/tt74_real_criteria_2026-12-07.md(브랜치 docs/tt74-real-criteria-2026-12-07 21a51756).
 - 후보 (가) = 스택 A1 · A2(regen 끔), (나) = B1 · B2(regen 켬). controller는 FollowPathMPPI_G, RPP는 FollowPathGoal.
-- 버릴 구간(5절): D1(운영자 메모 + bag 확인), D4(운영자 메모), D5(selection_ok 거짓). 실패(S1 ~ S4)가 난 구간은 버리지 않는다.
-  D2가 난 스택(줄자 차이 0.05 m 넘음)은 통째로 뺀다. 버린 구간은 같은 짝의 다시 돌기(redo_of) 구간이 같은 방향으로 메운다.
-  버리지 않은 짝의 다시 돌기 구간은 세지 않는다.
-- 안전(4.1): S1 성공, S2 접촉(버린 구간 · 다시 돌기 구간의 접촉도 셈), S3 10 s 멈춤, S4 사람 개입, C1 계산 시간
-  (p95 25 ms 이하, 50 ms 초과 0, 50 ms 초과로 멈춘 스택이 있으면 미달), C2 예측 계산 시간(요약 줄 predict_us_mean 50 us 이하,
-  predict_over_500us가 calls의 1 % 이하. 요약 줄이 없으면 모름 -> 판정 못 함 6절 4번).
+- 버릴 구간(5절): D1(운영자 메모 + bag 확인), D4(운영자 메모), D5(selection_ok 거짓), D6(쓰로틀 메모가 붙은 구간부터
+  그 스택 끝까지). 실패(S1 ~ S4)가 난 구간은 버리지 않는다.
+  D2가 난 스택(줄자 차이 0.05 m 넘음)은 세지 않지만 그 실패 · 접촉은 안전 판정에 넣는다. 버린 구간은 같은 짝의
+  다시 돌기(redo_of) 구간이 같은 방향으로 메운다. 버리지 않은 짝의 다시 돌기 구간은 세지 않는다.
+- 안전(4.1): S1 성공, S2 접촉(버린 구간 · 다시 돌기 구간의 접촉도 셈), S3 10 s 멈춤(10 s 포함), S4 사람 개입, C1 계산 시간
+  (p95 25 ms 이하, 50 ms 초과 0, 50 ms 초과로 멈춘 스택이 있으면 미달, 값이 없으면 모름 -> 6절 4번), C2 예측 계산 시간
+  (요약 줄 predict_us_mean 50 us 이하, predict_over_500us가 calls의 1 % 이하. 요약 줄이 없으면 모름 -> 판정 못 함 6절 4번).
+- R2: 주문마다 2.2절 확인, G 주문의 예측 비율 · 정착 표시(6절 3번), RPP 주문 실패(6절 6번), goal 구간이 없는 주문(6절 4번).
 - 품질(4.2, R1): W1 ~ W6. 판정 못 함(6절), 결정(4.3), regen 고르기(4.4).
 """
 from __future__ import annotations
@@ -31,6 +33,8 @@ LEGS_X, LEGS_RPP, LEGS_RPP_SKIP = 12, 24, 12
 R2_ORDERS_X, R2_ORDERS_RPP = 4, 8
 C2_SCOPE = "스택 전체"
 DIRS = ("to_e3", "to_oout")
+STALL_S = 10.0  # S3: 10 s 동안 멈춘 창이 있으면 실패(10.0 포함)
+R2_GOALS_PER_ORDER = 2  # 2.4절: 주문마다 Nav2 goal 구간 둘
 
 
 def cand_of(stack: str) -> str:
@@ -56,7 +60,7 @@ def failed(leg) -> list[str]:
         out.append("S1")
     if leg.get("s2"):
         out.append("S2")
-    if (leg.get("stall_far_s") or 0.0) > 10.0:
+    if (leg.get("stall_far_s") or 0.0) >= STALL_S:
         out.append("S3")
     if leg.get("s4"):
         out.append("S4")
@@ -76,6 +80,20 @@ def discard_reason(leg) -> str | None:
     return None
 
 
+def order_failed(o) -> list[str]:
+    """R2 주문 하나의 4.1절 1 ~ 4번 실패 코드. goal 구간 상태는 SUCCEEDED만 성공."""
+    out = []
+    if not o.get("shipped_at_p1") or any(g != "SUCCEEDED" for g in o.get("goal_status") or []):
+        out.append("S1")
+    if o.get("s2"):
+        out.append("S2")
+    if any((g or 0) >= STALL_S for g in o.get("stall_far_s") or []):
+        out.append("S3")
+    if o.get("s4"):
+        out.append("S4")
+    return out
+
+
 def counted_legs(stack: dict) -> tuple[list[dict], list[dict], list[str]]:
     """스택의 세는 구간, 버린 구간, 기록 줄. 출발 구간(counted 0)은 넣지 않는다."""
     notes = []
@@ -83,8 +101,18 @@ def counted_legs(stack: dict) -> tuple[list[dict], list[dict], list[str]]:
     redo = [x for x in stack["legs"] if x.get("counted") and x.get("redo_of")]
     kept, dropped = [], []
     holes = {}  # (짝, 방향) -> 버린 구간
+    # D6(5절): 쓰로틀 비트를 본 묶음과 그 뒤 구간을 모두 버린다(실패는 버리지 않는다)
+    d6 = [int(x["idx"]) for x in stack["legs"] if x.get("d6_note")]
+    d6_from = min(d6) if d6 else None
+    if d6_from is not None:
+        notes.append(f"{stack['tag']}: D6(쓰로틀) 구간 {d6_from}부터 끝까지 버린다")
+
+    def why_of(leg):
+        if d6_from is not None and int(leg["idx"]) >= d6_from and not failed(leg):
+            return "D6"
+        return discard_reason(leg)
     for leg in main:
-        why = discard_reason(leg)
+        why = why_of(leg)
         if leg.get("d1_note") and not leg.get("d1_bag") and not failed(leg):
             notes.append(f"{stack['tag']} 구간 {leg['idx']}: D1 메모가 있지만 bag에서 보이지 않아 버리지 않는다")
         if why:
@@ -95,7 +123,7 @@ def counted_legs(stack: dict) -> tuple[list[dict], list[dict], list[str]]:
     for leg in redo:
         key = (str(leg["redo_of"]), leg["leg"])
         if key in holes and holes[key]["controller"] == leg["controller"]:
-            why = discard_reason(leg)
+            why = why_of(leg)
             if why:
                 dropped.append({**leg, "discard": why})
                 notes.append(f"{stack['tag']} 구간 {leg['idx']}: 다시 돌기 구간도 {why}로 버린다")
@@ -139,9 +167,15 @@ def c2_stacks(groups: dict[str, list[dict | None]]):
 
 
 def c1_check(values: list[float], stopped: bool):
+    """50 ms 초과로 멈췄으면 False. 값이 없으면 None(자료가 빠짐, 6절 4번)."""
     p95 = nearest_rank_p95(values)
     over = sum(v > OVER_MS for v in values)
-    ok = (not stopped) and p95 is not None and p95 <= P95_MAX and over == 0
+    if stopped:
+        ok = False
+    elif p95 is None:
+        ok = None
+    else:
+        ok = p95 <= P95_MAX and over == 0
     return ok, {"n": len(values), "p95": p95, "over_50ms": over, "stopped_over_slow": stopped}
 
 
@@ -150,6 +184,12 @@ def stack_valid(stack: dict) -> list[str]:
     bad = []
     if stack.get("param_ok") is not True:
         bad.append("2.2절 파라미터 확인 없음 또는 다름")
+    return bad + g_process_valid(stack)
+
+
+def g_process_valid(stack: dict) -> list[str]:
+    """6절 3번의 예측 비율 · 정착 표시(G를 몬 프로세스 하나: R1 스택, R2 G 주문)."""
+    bad = []
     s = stack.get("summary")
     if s and s.get("calls"):
         if s["predicted"] < PRED_MIN * s["calls"]:
@@ -211,13 +251,16 @@ def wins(x: dict, r: dict) -> dict:
 
 def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
     out = {"notes": [], "excluded_stacks": [], "candidates": {}, "rpp": {}}
-    stacks = []
+    stacks, d2_stacks = [], []
     for s in r1:
         if s.get("d2") == "bad":
             out["excluded_stacks"].append(s["tag"])
-            out["notes"].append(f"{s['tag']}: D2(줄자 차이 0.05 m 넘음)로 스택 전부 뺀다")
+            out["notes"].append(f"{s['tag']}: D2(줄자 차이 0.05 m 넘음)로 스택 전부 세지 않는다(실패 · 접촉은 센다)")
+            d2_stacks.append(s)
             continue
         stacks.append(s)
+    # 5절 "버리지 않는 것": D2로 뺀 스택의 실패(S1 ~ S4)도 안전 판정에 넣는다
+    d2_fail = [x for s in d2_stacks for x in s["legs"] if x.get("counted") and failed(x)]
     per = {}
     for s in stacks:
         kept, dropped, notes = counted_legs(s)
@@ -227,7 +270,8 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
     stopped = {c: any(s.get("over_slow_stop") for s in stacks if cand_of(s["stack"]) == c) for c in CANDS}
     present = {c: sorted({s["stack"] for s in stacks if cand_of(s["stack"]) == c}) for c in CANDS}
     rpp_legs = [x for s, kept, _ in per.values() for x in kept if x["controller"] == RPP]
-    rpp_fail = sorted({f"{x['idx']}:{','.join(failed(x))}" for x in rpp_legs if failed(x)})
+    rpp_fail = sorted({f"{x['idx']}:{','.join(failed(x))}" for x in rpp_legs if failed(x)}
+                      | {f"D2 스택 {x['idx']}:{','.join(failed(x))}" for x in d2_fail if x["controller"] == RPP})
     rq = q_values(rpp_legs)
     out["rpp"] = {**rq, "failures": rpp_fail}
     timeout_stop = [s["tag"] for s in stacks if settle_timeout_stop(s)]
@@ -235,17 +279,23 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
         out["notes"].append(f"정착 시간 초과가 settles의 절반을 넘은 스택: {timeout_stop}(5절)")
     r2_by = {c: [o for s in (r2 or []) if cand_of(s["stack"]) == c for o in s["orders"]] for c in CANDS}
     r2_rpp = [o for s in (r2 or []) for o in s["orders"] if o["controller"] == RPP]
+    # R2 RPP 실패(6절 6번)와 세는 RPP 주문(Nav2 goal 구간이 bag에 있는 것)
+    r2_rpp_fail = [f"{o.get('order_tag', '?')}:{','.join(order_failed(o))}" for o in r2_rpp if order_failed(o)]
+    r2_rpp_n = sum(1 for o in r2_rpp if o.get("goal_status"))
 
     for c, names in CANDS.items():
         mine = [(s, kept, dropped) for s, kept, dropped in per.values() if s["stack"] in names]
         xl = [x for _, kept, _ in mine for x in kept if x["controller"] == G]
         xall = [x for s, _, _ in mine for x in s["legs"] if x["controller"] == G and x.get("counted")]
+        xd2 = [x for s in d2_stacks if s["stack"] in names for x in s["legs"]
+               if x["controller"] == G and x.get("counted")]
+        xs = xl + [x for x in xd2 if failed(x)]  # D2 스택의 실패도 센다
         safety, reasons = {}, []
         # S1 ~ S4 (R1)
-        safety["S1_r1"] = all(x.get("status") == "SUCCEEDED" for x in xl)
-        safety["S2_r1"] = not any(x.get("s2") for x in xall)  # 버린 구간 · 다시 돌기 구간 접촉도 센다
-        safety["S3_r1"] = not any((x.get("stall_far_s") or 0) > 10.0 for x in xl)
-        safety["S4_r1"] = not any(x.get("s4") for x in xl)
+        safety["S1_r1"] = all(x.get("status") == "SUCCEEDED" for x in xs)
+        safety["S2_r1"] = not any(x.get("s2") for x in xall + xd2)  # 버린 구간 · 다시 돌기 · D2 스택 접촉도 센다
+        safety["S3_r1"] = not any((x.get("stall_far_s") or 0) >= STALL_S for x in xs)
+        safety["S4_r1"] = not any(x.get("s4") for x in xs)
         c1, c1v = c1_check([v for x in xl for v in x.get("compute_ms", [])], stopped[c])
         safety["C1_r1"] = c1
         c2, c2v = c2_stacks({s["tag"]: [s.get("summary")] for s, _, _ in mine})
@@ -253,13 +303,20 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
         # R2
         orders = r2_by[c]
         xo = [o for o in orders if o["controller"] == G]
-        r2_done = len(xo) >= R2_ORDERS_X and len(r2_rpp) >= R2_ORDERS_RPP
+        xo_goals = sum(len(o.get("goal_status") or []) for o in xo)
+        xo_n = sum(1 for o in xo if o.get("goal_status"))
+        no_goal = [o.get("order_tag", "?") for o in xo if not o.get("goal_status")]
+        # 6절 2번: 주문 4건이고 Nav2 goal 구간 8개, RPP 주문 8건
+        r2_done = (xo_n >= R2_ORDERS_X and xo_goals >= R2_ORDERS_X * R2_GOALS_PER_ORDER
+                   and r2_rpp_n >= R2_ORDERS_RPP)
         c1r2v = c2r2v = None
         if xo:
-            safety["S1_r2"] = all(o.get("shipped_at_p1") and all(g == "SUCCEEDED" for g in o.get("goal_status", []))
-                                  for o in xo)
+            # goal 구간이 bag에 없는 주문은 성공으로 치지 않는다(아래 6.4 판정 못 함)
+            s1 = [bool(o.get("shipped_at_p1")) and all(g == "SUCCEEDED" for g in o.get("goal_status") or [])
+                  for o in xo]
+            safety["S1_r2"] = False if not all(s1) else (None if no_goal else True)
             safety["S2_r2"] = not any(o.get("s2") for o in orders if o["controller"] == G)
-            safety["S3_r2"] = not any((g or 0) > 10.0 for o in xo for g in o.get("stall_far_s", []))
+            safety["S3_r2"] = not any((g or 0) >= STALL_S for o in xo for g in o.get("stall_far_s") or [])
             safety["S4_r2"] = not any(o.get("s4") for o in xo)
             c1r2, c1r2v = c1_check([v for o in xo for v in o.get("compute_ms", [])],
                                    any(o.get("over_slow_stop") for o in orders))
@@ -284,7 +341,25 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
             bad = stack_valid(s)
             if bad:
                 unsure.append(f"6.3 스택 {s['tag']} 유효하지 않음: {'; '.join(bad)}")
-        if len(mine) < 2 and not stopped[c]:
+        for s in (r2 or []):
+            if cand_of(s["stack"]) != c:
+                continue
+            for o in s["orders"]:
+                if o.get("param_ok") is not True:
+                    unsure.append(f"6.3 R2 주문 {o.get('order_tag', s.get('tag'))}: 2.2절 파라미터 확인 없음 또는 다름")
+                if o["controller"] == G:
+                    bad = g_process_valid(o)
+                    if bad:
+                        unsure.append(f"6.3 R2 주문 {o.get('order_tag', s.get('tag'))} 유효하지 않음: {'; '.join(bad)}")
+        if no_goal:
+            unsure.append(f"6.4 R2 주문 {no_goal}: Nav2 goal 구간이 bag에 없다")
+        if r2_rpp_fail:
+            unsure.append(f"6.6 R2 RPP 실패: {r2_rpp_fail}")
+        if c1 is None:
+            unsure.append("6.4 C1 R1 계산 시간 자료가 없다(compute_ms 없음)")
+        if xo and safety.get("C1_r2") is None:
+            unsure.append("6.4 C1 R2 계산 시간 자료가 없다(compute_ms 없음)")
+        if len({s["stack"] for s, _, _ in mine}) < 2 and not stopped[c]:
             unsure.append(f"6.1 스택 {[s['stack'] for s, _, _ in mine]}만 있다")
         missing = [x["idx"] for x in xl + rpp_legs if not x.get("data_ok", True)]
         if missing:
@@ -323,7 +398,7 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
             "name": NAME[c], "stacks": [s["tag"] for s, _, _ in mine], "verdict": verdict,
             "safety": safety, "fail": fail, "unsure": unsure, "quality": xq, "wins": w,
             "c1_r1": c1v, "c2_r1": c2v, "c1_r2": c1r2v, "c2_r2": c2r2v,
-            "r2_done": r2_done, "r2_orders": {"x": len(xo), "rpp": len(r2_rpp)},
+            "r2_done": r2_done, "r2_orders": {"x": len(xo), "x_goals": xo_goals, "rpp": len(r2_rpp)},
             "dropped": [{"tag": s["tag"], "idx": x["idx"], "why": x["discard"]} for s, _, d in mine for x in d],
             "cpu_mean": cpu, "handoff_compare": handoff_cmp, "over_slow_stop": stopped[c],
         }

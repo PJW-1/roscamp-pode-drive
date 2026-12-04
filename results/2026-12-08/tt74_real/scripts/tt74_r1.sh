@@ -13,6 +13,12 @@
 #   - 마지막 구간 뒤 내리기 전에 줄자 확인(D2): 운영자가 O_OUT 십자 대비 로봇 중심 x y(cm)를 넣고, 같은 순간
 #     amcl_pose 하나를 받아 함께 적는다. 차이가 0.05 m를 넘으면 판 기록에 D2 표시를 한다.
 #   - 내리기 전 Nav2 PAUSE를 timeout -k로(멈추지 않게), SSH_MUX=1(접속 하나) 기본.
+#   - goal은 로봇에서 보낸다: 로봇 쪽 timeout(구간 최대 시간 LEG_TIMEOUT_S)이 SIGINT로 ros2 action send_goal을 끝내면
+#     CLI가 goal을 취소한다. 새 세션(setsid)이고 출력은 로봇 파일이라 SSH가 끊겨도 로봇에서 스스로 끝난다.
+#     PC는 goal 도중 1 s마다 로봇에 ping하고, 3번 잇달아 안 되거나 ssh가 끊기면 바퀴를 손으로 멈추라고 크게 찍고
+#     스택을 멈춘다(무엇이 보장되고 무엇이 운영자 몫인지는 README_prep 3.1절).
+#   - 배터리는 짝이 끝날 때마다(마지막 짝 포함) 읽는다. 40 % 미만이면 다음 짝을 돌지 않는다(D3).
+#   - 쓰로틀 비트를 보면 그 앞 묶음(짝)에 D6 메모를 남기고 멈춘다(판정이 그 묶음과 그 뒤를 버린다).
 # 다르게: TAG=.. RVIZ=0 DRY=1(명령만 출력. 로봇 · ROS 없이 순서 확인) SSH_MUX=0 OVER_SLOW_STOP=0(사용자가 말할 때만)
 # 결과: ../robot/<TAG>(bag, launch 로그, cpu), ../runs/legs_<TAG>.csv · notes_<TAG>.csv · run_<TAG>.log
 set -uo pipefail
@@ -29,7 +35,8 @@ BATT_START=50         # D3
 BATT_STOP=40
 TAPE_TOL=0.05         # D2
 SPEED=0.12
-LEG_TIMEOUT_S=120     # 2.3절
+LEG_TIMEOUT_S=120     # 2.3절. 로봇 쪽 goal 시간 제한
+LINK_MISS=3           # goal 도중 ping이 잇달아 이만큼 안 되면 연결이 끊긴 것으로 본다
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../.." && pwd)
@@ -53,6 +60,7 @@ case $STACK in
   *) echo "bad STACK: use A1, B1, B2 or A2"; exit 2 ;;
 esac
 case $STACK in A*) REGEN=0; REGEN_PY=False ;; B*) REGEN=1; REGEN_PY=True ;; esac
+RHOST=${R#*@}
 [[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $SSH_MUX == 0 || $SSH_MUX == 1 ]] || { echo "bad SSH_MUX: $SSH_MUX"; exit 2; }
@@ -141,9 +149,12 @@ leg() {  # 짝 controller 이름 시작x 시작y 끝x 끝y 셈(1/0) 다시돌기
   [ -n "${qw:-}" ] || die "quaternion failed"
   local goal="{pose: {header: {frame_id: map}, pose: {position: {x: $6, y: $7}, orientation: {z: $qz, w: $qw}}}}"
   say "구간 $idx 짝 $pair $ctl $name -> ($6, $7)"
+  local glog="logs/goal_${TAG}_$idx.log"
+  local gcmd="SUPER=1 source env.sh > /dev/null || exit 1; setsid -w env --default-signal=INT timeout -s INT -k 10 $LEG_TIMEOUT_S ros2 action send_goal /$NS/navigate_to_pose nav2_msgs/action/NavigateToPose '$goal' > $glog 2>&1 < /dev/null; cat $glog"
   if dry; then
     for c in "${MPPI_CTLS[@]}"; do echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$c/compute_ms std_msgs/msg/Float32"; done
-    echo "[pc] timeout --foreground -s INT -k 10 $LEG_TIMEOUT_S ros2 action send_goal /$NS/navigate_to_pose nav2_msgs/action/NavigateToPose \"$goal\""
+    rs "$gcmd"
+    echo "[pc] goal 도중 1 s마다 ping $RHOST(${LINK_MISS}번 잇달아 안 되면 바퀴를 손으로 멈추라고 찍고 스택을 멈춘다)"
     idx=$((idx + 1)); last_watch=ok; return 0
   fi
   local tmp; tmp=$(mktemp -d)
@@ -154,9 +165,24 @@ leg() {  # 짝 controller 이름 시작x 시작y 끝x 끝y 셈(1/0) 다시돌기
     pids+=($!)
   done
   t0=$(date +%s.%N)
-  res=$(timeout --foreground -s INT -k 10 "$LEG_TIMEOUT_S" ros2 action send_goal "/$NS/navigate_to_pose" \
-    nav2_msgs/action/NavigateToPose "$goal" 2>&1)
+  rs "$gcmd" > "$tmp/goal" 2>&1 &
+  local gp=$! miss=0 grc t_end=$((SECONDS + LEG_TIMEOUT_S + 30))
+  while kill -0 "$gp" 2> /dev/null; do
+    sleep 1
+    if ping -c 1 -W 1 "$RHOST" > /dev/null 2>&1; then miss=0; else miss=$((miss + 1)); fi
+    if [ $miss -ge $LINK_MISS ] || [ $SECONDS -ge $t_end ]; then
+      pkill -P "$gp" 2> /dev/null; kill "$gp" 2> /dev/null
+      stop_watches "${pids[@]}"
+      link_lost "구간 $idx: ping $miss번 잇달아 실패 또는 goal이 $((LEG_TIMEOUT_S + 30)) s 넘게 끝나지 않음"
+    fi
+  done
+  wait "$gp"; grc=$?
   t1=$(date +%s.%N)
+  res=$(cat "$tmp/goal")
+  if [ "$grc" = 255 ]; then
+    stop_watches "${pids[@]}"
+    link_lost "구간 $idx: ssh가 끊겼다(끝 코드 255)"
+  fi
   st=$(sed -n 's/.*Goal finished with status: \([A-Z_]*\).*/\1/p' <<<"$res" | tail -1)
   [ -n "$st" ] || st=$(grep -q rejected <<<"$res" && echo REJECTED || echo NO_RESULT)
   secs=$(printf '%.1f' "$(echo "$t1 - $t0" | bc)")
@@ -183,6 +209,7 @@ pair_run() {  # 짝이름 controller 다시돌기대상
   leg "$p" "$ctl" to_oout "$BX" "$BY" "$AX" "$AY" 1 "$of"; w2=$last_watch
   pause 2
   local legs_of="$first;$((first + 1))"
+  last_pair=$p; last_legs=$legs_of
   if [ "$w1$w2" != okok ]; then
     say "D5: 짝 $p 구간 $legs_of 고른 controller와 compute_ms가 맞지 않는다($w1 $w2)"
     want=D5
@@ -204,21 +231,39 @@ pair_run() {  # 짝이름 controller 다시돌기대상
   fi
 }
 
-# ---- 묶음 사이 확인: 쓰로틀(D6) · 50 ms 초과(C1) · 배터리(D3) ----
-low_batt=0
+# ---- 연결이 끊김: 로봇은 goal 시간 제한이 멈춘다. 운영자가 바퀴를 멈춘다 ----
+link_lost() {
+  say "!!! 로봇 연결이 끊겼다($1). 로봇은 구간 시간 제한(${LEG_TIMEOUT_S} s) 안에 스스로 goal을 취소한다. 지금 바퀴를 손으로 멈춰라(1.5절) !!!"
+  die "연결 끊김: 이 스택을 멈춘다(연결이 돌아오면 stop.sh로 내렸는지 확인)"
+}
+
+# ---- 묶음 사이 확인: 쓰로틀(D6) · 50 ms 초과(C1) ----
+last_pair=0; last_legs=0   # 쓰로틀을 본 앞 묶음(처음엔 출발 구간)
 health() {
-  local th over b
+  local th over
   th=$(rs 'vcgencmd get_throttled' | sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p')
   over=$(rs 'grep -cE "timing FollowPathMPPI(_G)?: .*over_slow=[1-9]" "$(ls -t logs/launch_*.log | head -1)"')
-  if dry; then echo "[pc] ros2 topic echo /$NS/battery/percent --once (${BATT_STOP} % 미만이면 이 짝 뒤 멈춤)"; return 0; fi
-  b=$(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2> /dev/null | head -1)
-  say "확인: throttled=$th, 50 ms 넘은 창 ${over:-?}개, 배터리 ${b:-?}, 온도 $(rs 'vcgencmd measure_temp')"
-  [ -n "$th" ] && (( (th & 0xF) == 0 )) || die "지금 쓰로틀 비트가 켜졌다($th, D6: 식힌 뒤 스택을 다시 띄워 남은 짝)"
+  dry && return 0
+  say "확인: throttled=$th, 50 ms 넘은 창 ${over:-?}개, 온도 $(rs 'vcgencmd measure_temp')"
+  if ! { [ -n "$th" ] && (( (th & 0xF) == 0 )); }; then
+    echo "$(date +%T),$TAG,$STACK,$last_pair,$last_legs,D6,throttled=$th" >> "$notes"
+    die "지금 쓰로틀 비트가 켜졌다($th, D6: 짝 $last_pair 구간 $last_legs와 그 뒤를 버린다. 식힌 뒤 스택을 다시 띄워 남은 짝)"
+  fi
   if [ "${over:-1}" != 0 ]; then
     [ "$OVER_SLOW_STOP" = 1 ] && die "MPPI 호출이 50 ms를 넘었다(over_slow 창 ${over:-?}개, C1 미달: 그 후보 탈락)"
     say "기록: MPPI 호출이 50 ms를 넘었다(OVER_SLOW_STOP=0이라 계속 간다)"
   fi
-  if [ -n "$b" ] && awk -v b="$b" -v m="$BATT_STOP" 'BEGIN{exit !(b < m)}'; then low_batt=1; fi
+}
+
+# ---- 짝이 끝날 때마다 배터리(D3). 남은 짝이 있으면(1) 다음 짝을 돌지 않는다 ----
+batt_after() {
+  local b
+  if dry; then echo "[pc] ros2 topic echo /$NS/battery/percent --once (짝 뒤, ${BATT_STOP} % 미만이면 다음 짝을 돌지 않음)"; return 0; fi
+  b=$(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2> /dev/null | head -1)
+  say "배터리(짝 뒤): ${b:-?}"
+  [ -n "$b" ] && awk -v b="$b" -v m="$BATT_STOP" 'BEGIN{exit !(b < m)}' || return 0
+  [ "$1" = 1 ] && die "배터리 $b가 ${BATT_STOP} % 미만이다(D3: 남은 짝은 충전 뒤 TAG=${TAG}_r로)"
+  say "D3: 배터리 $b가 ${BATT_STOP} % 미만이다. 남은 짝이 없어 줄자 확인 뒤 내린다"
 }
 
 # ---- 줄자 확인(D2): 내리기 전, 로봇이 O_OUT에 선 채로 ----
@@ -369,7 +414,8 @@ for i in "${!PAIRS[@]}"; do
   health
   [ "$ctl" = "$cur" ] || { select_ctl "$ctl"; cur=$ctl; }
   pair_run $((i + 1)) "$ctl"
-  [ $low_batt = 0 ] || die "배터리가 ${BATT_STOP} % 미만이다(D3: 남은 짝은 충전 뒤 TAG=${TAG}_r로)"
+  more=1; [ $((i + 1)) = ${#PAIRS[@]} ] && [ ${#redo[@]} = 0 ] && more=0
+  batt_after $more
 done
 if dry; then
   echo "[pc] 다시 돌기(있으면, ${REDO_MAX}짝까지): 같은 controller로 짝 r1, r2"
@@ -379,7 +425,8 @@ for k in "${!redo[@]}"; do
   health
   [ "$ctl" = "$cur" ] || { select_ctl "$ctl"; cur=$ctl; }
   pair_run "r$((k + 1))" "$ctl" "$p"
-  [ $low_batt = 0 ] || die "배터리가 ${BATT_STOP} % 미만이다(D3)"
+  more=1; [ $((k + 1)) = ${#redo[@]} ] && more=0
+  batt_after $more
 done
 say "$TAG 끝: 짝 ${#PAIRS[@]}개와 다시 돌기 ${#redo[@]}짝 모두 SUCCEEDED"
 pause 12  # TimingShim 요약 창 하나가 더 지나게

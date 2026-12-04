@@ -8,7 +8,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 OPTS = ("SSH_MUX", "WATCH_S", "BAG", "BAG_LEAN", "CPU_LOG", "CTL", "RVIZ", "OVER_SLOW_STOP", "TAG", "NS",
-        "MPPI_G_SETTLE", "MPPI_G_REGEN")
+        "MPPI_G_SETTLE", "MPPI_G_REGEN", "ORDER_GUARD_S", "LINK_WATCH")
 REPO = HERE.parents[3]
 
 # 원본(exp/mppi-0b6-2026-12-03 642a6ac2)을 DRY=1로 돌렸을 때 로봇에 보내는 명령(옵션 없음)
@@ -137,5 +137,39 @@ def test_settle_and_regen_reach_start_and_the_param_check(opts, start, want):
                                        ({"MPPI_G_SETTLE": "1", "MPPI_G_REGEN": "yes"}, "bad MPPI_G_REGEN"),
                                        ({"MPPI_G_REGEN": "1"}, "MPPI_G_REGEN needs MPPI_G_SETTLE")])
 def test_bad_settle_regen_values_are_refused(opts, msg):
+    run = _dry(**opts)
+    assert run.returncode == 2 and msg in run.stdout and "[robot]" not in run.stdout
+
+
+# ---- 12-05 Codex 1회차: launch 로그 이름, 로봇 쪽 주문 시간 제한, PC 쪽 연결 감시(둘 다 기본 끔) ----
+def test_launch_log_is_also_copied_under_the_order_tag():
+    run = _dry()
+    assert f"[pc] cp -f {HERE.parent}/robot/launch_LATEST.log {HERE.parent}/robot/launch_t1.log" in run.stdout
+
+
+def test_guard_and_link_watch_are_off_by_default():
+    out = _dry().stdout
+    assert "guard_t1" not in out and "ping" not in out
+
+
+def test_order_guard_starts_a_robot_timer_that_pauses_and_stops_and_cleanup_kills_it():
+    run = _dry(ORDER_GUARD_S="900", LINK_WATCH="1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    robot = _robot(run.stdout)
+    start = [i for i, x in enumerate(robot) if "./start.sh" in x][0]
+    guard = [i for i, x in enumerate(robot) if "logs/guard_t1.pid" in x and "sleep 900" in x]
+    assert guard and guard[0] == start + 1
+    g = robot[guard[0]]
+    assert "setsid bash -c" in g and "{command: 1}" in g and "./stop.sh" in g
+    kill = [i for i, x in enumerate(robot) if "kill -TERM -- -$(cat logs/guard_t1.pid)" in x]
+    stop = [i for i, x in enumerate(robot) if x == "[robot] ./stop.sh"][0]
+    assert kill and kill[0] < stop
+    assert "[pc] 1 s마다 ping 192.168.0.201(3번 잇달아 안 되면 바퀴를 손으로 멈추라고 찍고 판을 멈춘다)" in run.stdout
+
+
+@pytest.mark.parametrize("opts, msg", [({"ORDER_GUARD_S": "abc"}, "bad ORDER_GUARD_S"),
+                                       ({"ORDER_GUARD_S": "30"}, "bad ORDER_GUARD_S"),
+                                       ({"LINK_WATCH": "2"}, "bad LINK_WATCH")])
+def test_bad_guard_values_are_refused(opts, msg):
     run = _dry(**opts)
     assert run.returncode == 2 and msg in run.stdout and "[robot]" not in run.stdout

@@ -41,6 +41,17 @@
 - 값은 `1` · 빈 값 · `0`만 받는다. `MPPI_G=1`이 아니면 끝 코드 2(`MPPI_G_REGEN=1 needs MPPI_G=1 ...`), `NO_MOTION=1`과 함께면 끝 코드 2.
 - `pode_nav_params.with_mppi_g_regen`은 controller 목록(`controller_plugins`)에서 `primary_controller` · `timed_controller` · `inner_controller` 가운데 하나가 `nav2_mppi_controller::MPPIController`인 블록 모두에 켠다. G가 없으면 `ValueError("mppi_g_regen needs mppi_g ...")`.
 
+### 3.1 SSH가 끊길 때 (Codex 1회차 3번, 12-05)
+
+| | 보장되는 것(스크립트 · 로봇이 스스로) | 운영자 몫 |
+|---|---|---|
+| R1 `tt74_r1.sh` 구간 도중 | goal은 로봇에서 `setsid -w env --default-signal=INT timeout -s INT -k 10 120 ros2 action send_goal ...`로 보낸다(출력은 로봇 `logs/goal_<TAG>_<구간>.log`). 새 세션이고 출력이 로봇 파일이라 SSH가 끊겨도 그 프로세스는 남는다. 120 s(구간 최대 시간, 2.3절)가 지나면 `timeout`이 SIGINT를 보내고, `ros2 action send_goal`은 SIGINT에 goal을 취소한다(Jazzy `ros2action/verb/send_goal.py`의 `_sigint_cancel_handler`, [확정: WSL Jazzy 소스]). 그래도 끝나지 않으면 10 s 뒤 SIGKILL. PC는 goal 도중 1 s마다 로봇에 `ping -c 1 -W 1`을 하고, 3번 잇달아 안 되거나 ssh가 255로 끝나거나 goal이 150 s 넘게 끝나지 않으면 `!!! 로봇 연결이 끊겼다 ... 지금 바퀴를 손으로 멈춰라(1.5절) !!!`를 찍고 스택을 멈춘다 | 그 줄을 보면 바로 바퀴를 손으로 멈춘다. 로봇 쪽 취소는 길게는 120 s 뒤라 그 사이 로봇은 Nav2대로 계속 간다. 연결이 돌아오면 `stop.sh`로 내렸는지 확인한다(스크립트의 내리기도 SSH가 필요하다) |
+| R1 구간 사이 | 로봇에 goal이 없어 움직이지 않는다 | 없음 |
+| R2 `order_g.sh`(`tt74_order.sh`가 `ORDER_GUARD_S=900 LINK_WATCH=1`로 부름) | 띄운 뒤 로봇에서 `setsid bash -c 'sleep 900; Nav2 PAUSE; ./stop.sh'`를 켠다(로봇 쪽 주문 시간 제한, `logs/guard_<TAG>.log`). 정상으로 끝나면 내릴 때 그 프로세스 그룹을 끈다. PC는 주문 도중 1 s마다 ping, 3번 잇달아 안 되면 같은 줄을 찍고 판을 멈춘다(관제 launch에 INT) | R2의 Nav2 goal은 로봇의 `pode_fsm`이 보낸다. 주문 도중 연결이 끊기면 로봇은 지금 goal을 마치거나 900 s 뒤 시간 제한이 멈출 때까지 움직일 수 있다. 줄을 보면 바로 바퀴를 손으로 멈춘다 |
+
+- [추측] 로봇 쪽 취소와 PAUSE는 로봇 안의 DDS로 가므로 PC 디스커버리 서버가 끊겨도 닿는다고 보았다(이미 서로 찾은 뒤). 실물로 끊어 본 적은 없다.
+- 끊김 판단(ping 3번, 약 3 s)은 이번에 새로 정한 값이다. 무선이 잠깐 끊겨도 스택이 멈출 수 있다(멈추는 쪽으로 틀린다).
+
 ## 4. 실행서 자리표시에 넣을 값
 
 | 자리 | 값 |
@@ -65,9 +76,9 @@ done
 bash <JUDGE_TT74> --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_A1 1209_r2_B1 1209_r2_B2 1209_r2_A2
 ```
 
-- `tt74_r1.sh`가 하는 일: bag(`BAG_MPPI_G=1 BAG_MPPI_DIAG=1`) · CPU 기록 → 스택 띄우기 → IDLE · launch 로그 줄(`MPPI G on` · `settle on` · B만 `regen on`, A에 `regen on`이 있으면 멈춤) → `ros2 param get` 셋(2.2절, 다르면 돌지 않음) → 배터리 50 % 미만이면 시작 안 함 → 출발 구간(RPP, 세지 않음) → 짝 여섯(A1 · B2 R C R C R C, B1 · A2 C R C R C R). 짝마다 앞에서 쓰로틀 · 50 ms 초과 · 배터리를 보고(쓰로틀 · 50 ms 초과면 멈춤, 40 % 미만이면 그 짝 뒤 멈춤), 짝 뒤에 운영자 메모(S2 · S4 · D1 · D4 · N)를 받는다. compute_ms가 고른 controller와 맞지 않으면 D5. D1 · D4 · D5가 있는 짝은 스택 끝에 같은 controller로 다시 돈다(2짝까지). 구간이 SUCCEEDED가 아니면 멈춘다(로봇이 구간 끝에 없으므로). 마지막 구간 뒤 줄자 확인(운영자 x y cm + `amcl_pose` 하나, 0.05 m 넘으면 `D2: 0.05 m 넘음`) → RPP로 되돌림 → `timeout -k 5 30` Nav2 PAUSE → 내리기 · 가져오기.
+- `tt74_r1.sh`가 하는 일: bag(`BAG_MPPI_G=1 BAG_MPPI_DIAG=1`) · CPU 기록 → 스택 띄우기 → IDLE · launch 로그 줄(`MPPI G on` · `settle on` · B만 `regen on`, A에 `regen on`이 있으면 멈춤) → `ros2 param get` 셋(2.2절, 다르면 돌지 않음) → 배터리 50 % 미만이면 시작 안 함 → 출발 구간(RPP, 세지 않음) → 짝 여섯(A1 · B2 R C R C R C, B1 · A2 C R C R C R). 짝마다 앞에서 쓰로틀 · 50 ms 초과를 보고(쓰로틀이면 그 앞 짝에 D6 메모를 남기고 멈춤, 50 ms 초과면 멈춤), 짝이 끝날 때마다(마지막 짝 포함) 배터리를 읽어 40 % 미만이면 다음 짝을 돌지 않는다(남은 짝이 없으면 적기만 하고 줄자 확인으로 간다). 짝 뒤에 운영자 메모(S2 · S4 · D1 · D4 · N)를 받는다. goal은 로봇에서 보낸다(3.1절). compute_ms가 고른 controller와 맞지 않으면 D5. D1 · D4 · D5가 있는 짝은 스택 끝에 같은 controller로 다시 돈다(2짝까지). 구간이 SUCCEEDED가 아니면 멈춘다(로봇이 구간 끝에 없으므로). 마지막 구간 뒤 줄자 확인(운영자 x y cm + `amcl_pose` 하나, 0.05 m 넘으면 `D2: 0.05 m 넘음`) → RPP로 되돌림 → `timeout -k 5 30` Nav2 PAUSE → 내리기 · 가져오기.
 - 판 기록: `runs/legs_<TAG>.csv`(열 `pc_time,tag,stack,idx,pair,controller,leg,goal_x,goal_y,cli_s,status,counted,watch,redo_of`), `runs/notes_<TAG>.csv`(운영자 메모), `runs/run_<TAG>.log`, `robot/<TAG>`(bag), `robot/launch_<TAG>.log`, `robot/cpu_<TAG>.csv`.
-- `tt74_order.sh`: 주문마다 `order_g.sh`를 `CTL=RPP|G MPPI_G_SETTLE=1 MPPI_G_REGEN=<0|1>`로 부른다(`order_g.sh`가 띄우고 2.2절 셋을 확인한 뒤 주문 R-001 한 건). 스택마다 4건을 ABBA 차례로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). Ctrl+C로 그 주문을 끝내면 운영자에게 SHIPPED · P-1, 주문판 빔, 메모를 묻고 `runs/orders_<TAG>.csv`에 적는다. 판 기록에 `멈춤:`이 있거나 주문판이 비지 않았으면 다음 주문을 돌지 않는다.
+- `tt74_order.sh`: 주문마다 `order_g.sh`를 `CTL=RPP|G MPPI_G_SETTLE=1 MPPI_G_REGEN=<0|1> ORDER_GUARD_S=900 LINK_WATCH=1`로 부른다(`order_g.sh`가 띄우고 2.2절 셋을 확인한 뒤 주문 R-001 한 건, 가져온 launch 로그를 `robot/launch_<주문 TAG>.log`로도 둔다). 스택마다 4건을 ABBA 차례로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). Ctrl+C로 그 주문을 끝내면 운영자에게 SHIPPED · P-1, 주문판 빔, 메모를 묻고 `runs/orders_<TAG>.csv`에 적는다. 판 기록에 `멈춤:`이 있거나 주문판이 비지 않았으면 다음 주문을 돌지 않는다.
 - `tt74_judge_all.sh`: TAG 끝(`_A1` 등, 뒤의 `_r` 표시는 뗌)에서 스택을 읽어 `tt74_analyze.py`로 스택 JSON을 만들고 `tt74_judge.py`로 판정한다. 결과 `analysis/verdict.json` · `verdict.md`.
 
 ## 5. 시험 수치
@@ -91,12 +102,14 @@ bash <JUDGE_TT74> --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_
 
 1. **R2 판 수 (주 세션 결정, 12-05).** 6.2절 최소(후보 4건 · RPP 8건)는 그대로 두고, 2.4절을 "스택마다 주문 4건(controller마다 2건)"으로 고친다. 스택 안 차례는 ABBA다: A1 · B2는 R X X R, B1 · A2는 X R R X. `tt74_order.sh`가 이 차례로 4건을 돈다. 스택 넷이면 후보마다 4건, RPP 8건이 된다(판정 시험 `test_four_abba_orders_per_stack_meet_the_r2_minimum`). 처음 묶음은 스택마다 2건이라 최소에 늘 못 미쳤다.
 2. **C2 범위: 스택 전체 (주 세션 결정, 12-05).** 예측 계산 시간은 토픽에 없고(`delay_comp_pred`는 `nav_msgs/Odometry`라 시간 필드가 없다) DelayCompShim 요약 줄(`calls`, `predict_us_mean`, `predict_over_500us`)에만 있다. 요약 줄은 controller_server가 deactivate될 때 그 프로세스 전체 값으로 한 번 찍힌다(`pode/pode_delay_comp/src/delay_comp_shim.cpp` `deactivate()`). 그래서 C2는 스택마다 따로 잰다. 그 스택 프로세스의 요약 줄 전부를 쓰고, 버린 구간 · 다시 돈 구간도 들어간다. 한 스택에 프로세스가 여럿이면(R2는 G 주문마다 하나) calls를 합치고, 평균은 calls로 가중하고, 0.5 ms 넘는 호출 수도 합친다. 1 %의 분모는 합친 calls다. 한 스택이라도 넘으면 탈락이다. 넘은 스택이 없더라도 요약 줄이 하나라도 없는 스택이 있으면 판정 못 함이다(6절 4번). RPP 주문 프로세스는 G를 부르지 않아(calls 0) 합치지 않는다. 판정 출력(`verdict.md`)에는 "C2 범위: 스택 전체"가 찍히고, JSON `c2_r1` · `c2_r2`에 스택별 값이 들어간다. G 실물 계획(`docs/mppi_delay_comp_real_plan_2026-12-03.md` 3절 표, 4절 상한)도 같은 요약 줄을 썼다.
-3. **R2의 "스택"은 프로세스 넷이다.** `order_g.sh`를 주문마다 부르므로 주문마다 스택을 새로 띄운다. 같은 스택 이름의 네 주문은 같은 값(정착 · regen)이지만 controller_server 프로세스는 주문마다 다르다. 0절 2번(다른 후보는 다른 프로세스)은 지켜진다. C2는 위 2번처럼 합친다.
+3. **R2의 "스택"은 프로세스 넷이다. R2는 주문마다 프로세스가 새로 뜨므로 잡음 상태가 주문마다 처음부터다. R1은 스택 하나가 한 프로세스다.** 기준 7절 P5(`CTL=G|RPP`로 주문마다 띄우는 `order_g.sh`)를 따른 것이라 그대로 둔다(주 세션 결정, 12-05). `order_g.sh`를 주문마다 부르므로 주문마다 스택을 새로 띄운다. 같은 스택 이름의 네 주문은 같은 값(정착 · regen)이지만 controller_server 프로세스는 주문마다 다르다. 0절 2번(다른 후보는 다른 프로세스)은 지켜진다. C2는 위 2번처럼 합친다.
 4. **R2 S3의 goal 좌표 (그대로 둠, 주 세션 결정).** 주문 판 기록에는 Nav2 goal 좌표가 없어서, `tt74_analyze.py r2`는 goal 창 끝 자세를 goal로 두고 `stall_far`를 센다. 이렇게 두어도 되는 까닭은 S3를 보는 구간이 성공 구간뿐이기 때문이다. 실패한 구간(goal이 SUCCEEDED가 아님)은 이미 S1로 실패이고, 성공한 구간의 끝 자세는 Nav2 goal 허용치 안에 있어 goal과 거의 같다.
 5. **S4와 D4가 같은 짝에 있으면 (그대로 둠, 주 세션 결정).** 판정 스크립트는 S4 메모를 늘 실패로 센다. 3.1절 S4의 "외부 원인은 빼고 센다"보다 엄격하다. 실행서에는 주 세션이 "외부 원인 때문에 멈춘 것은 개입으로 적지 말고 D4로만 적는다"를 넣는다.
 6. **D1 두 번째면 스택을 내림, D3 `_r` 이어 돌기, D6 식힌 뒤 다시 띄움**은 스크립트가 자동으로 하지 않는다. 운영자가 판 기록을 보고 스택을 다시 띄운다(새 TAG, 예 `1208_r1_A1_r`). 판정 스크립트는 TAG 끝의 `_r`을 떼고 같은 스택으로 합친다.
 7. **메모는 짝 단위다.** 운영자 메모 하나가 그 짝의 두 구간에 함께 붙는다(D1 · D4로 두 구간을 함께 버리고, S2 · S4도 두 구간에 붙는다). 한 구간만 버리려면 메모 코드에 구간을 고를 칸이 더 있어야 한다.
 8. **다시 돌기 구간을 버리지 않았을 때.** 5절은 버린 구간을 다시 돈다고만 한다. D1 메모가 있었지만 bag에서 보이지 않아 버리지 않으면, 이미 돈 다시 돌기 짝은 세지 않는다(실패가 있으면 그 실패는 센다).
+
+9. **판정이 더 보는 것 (Codex 1회차, 12-05).** R2 주문마다 2.2절 확인(`param_ok`), G 주문의 예측 비율 · 정착 표시(6절 3번), R2 RPP 주문의 S1 ~ S4 실패(6절 6번)를 본다. goal 구간이 bag에 없는 주문은 성공으로 치지 않고 6.4 판정 못 함이며, R2 다 됨은 후보 주문 4건 · Nav2 goal 구간 8개 · RPP 주문 8건(goal 구간이 있는 것)을 모두 채워야 한다. D6은 쓰로틀 메모가 붙은 구간부터 그 스택 끝까지 버린다(실패는 버리지 않는다). D2로 뺀 스택도 S1 ~ S4 실패와 접촉은 안전 판정에 넣는다(RPP 실패는 6.6). S3 문턱은 10 s 포함(`>= 10.0`). compute_ms가 없으면 C1은 탈락이 아니라 6.4 판정 못 함. "두 스택"은 서로 다른 스택 이름 수로 센다(A1과 A1_r은 하나).
 
 ## 7. 남은 위험
 
