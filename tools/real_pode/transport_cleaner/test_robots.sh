@@ -32,8 +32,8 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && exit 1; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo started\n' > "$k/start.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
     chmod +x "$k"/*.sh
@@ -209,8 +209,10 @@ run stop > /dev/null 2>&1
 # FAKE_DATE_BAD가 있으면 date가 숫자가 아닌 것을 낸다
 cat > "$root/bin/flock" <<'EOF'
 #!/usr/bin/env bash
+[ -n "${FAKE_FLOCK_FAIL:-}" ] && [ "$1" = -w ] && exit 1   # 정지의 잠금 기다리기 시간 초과를 흉내
 if [ -n "${FAKE_FLOCK_SYNC:-}" ] && [ "$1" = 8 ]; then
   touch logs/flock_waiting; for _ in $(seq 400); do [ -e logs/flock_go ] && break; sleep 0.05; done
+  [ -e logs/flock_go ] || touch logs/flock_timeout
 fi
 exec /usr/bin/flock "$@"
 EOF
@@ -235,9 +237,10 @@ run stop > /dev/null 2>&1; src=$?
 recs=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
 for h in "${H[@]}"; do touch "$root/$h/nav2fleet_real/logs/flock_go"; done
 wait $s; rc=$?; unset FAKE_FLOCK_SYNC
+tmo=$(ls "$root"/robot-*/nav2fleet_real/logs/flock_timeout 2>/dev/null | wc -l)
 n=$(cat "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l)
-check "잠금 대기 중 stop이 기록을 남기면 start가 출발 안 함(붙잡힘 $w, 기록 $recs줄, stop rc $src, start rc $rc, start.sh $n번)" \
-  "$([ $w = 0 ] && [ "$recs" = 3 ] && [ $src = 0 ] && [ $rc != 0 ] && [ "$n" = 0 ] && none_started \
+check "잠금 대기 중 stop이 기록을 남기면 start가 출발 안 함(붙잡힘 $w, 기록 $recs줄, stop rc $src, start rc $rc, 대기 시간 초과 $tmo대, start.sh $n번)" \
+  "$([ $w = 0 ] && [ "$tmo" = 0 ] && [ "$recs" = 3 ] && [ $src = 0 ] && [ $rc != 0 ] && [ "$n" = 0 ] && none_started \
      && [ "$(grep -c '이 시작보다 새 정지 기록' "$root/out21")" = 3 ] && echo 0 || echo 1)"
 
 # 22. date가 숫자를 못 내면 start · stop 모두 로봇에 닿지 않고 2로 끝난다
@@ -255,7 +258,8 @@ for kind in dir fifo noperm; do
     case $kind in dir) mkdir "$d/estop.log" ;; fifo) mkfifo "$d/estop.log" ;; noperm) : > "$d/estop.log"; chmod 000 "$d/estop.log" ;; esac
   done
   trun 15 start t23 > "$root/out" 2>&1; rc=$?
-  check "정지 기록이 $kind면 출발하지 않는다(rc $rc, 124면 막힘)" "$([ $rc != 0 ] && [ $rc != 124 ] && none_started && echo 0 || echo 1)"
+  n=$(cat "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l)
+  check "정지 기록이 $kind면 start.sh를 한 번도 부르지 않고 정지 기록 때문이라고 알린다(rc $rc, 124면 막힘, start.sh $n번)"     "$([ $rc != 0 ] && [ $rc != 124 ] && none_started && [ "$n" = 0 ] && ! all_have start_ran        && [ "$(grep -c '이 시작보다 새 정지 기록이 있어 출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
 done
 
 # 24. 정지 기록 경로가 읽는 쪽 없는 FIFO여도 stop은 막히지 않고 바로 stop.sh에 닿는다(기록은 못 남기므로 실패로 알린다)
@@ -265,10 +269,22 @@ trun 8 stop > "$root/out" 2>&1; rc=$?
 check "FIFO 정지 기록에도 stop이 제때 끝나고 세 대에 stop.sh가 닿는다(rc $rc, 124면 막힘, stop.sh $(called)대)" \
   "$([ $rc = 1 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
+# 26. 정지 기록 자리가 심볼릭 링크면(보통 파일을 가리켜도) 덧붙이지 않고 실패로 알리며 바로 내린다
+setup
+for d in $(logs_of); do : > "$d/real_target"; ln -s real_target "$d/estop.log"; done
+trun 8 stop > "$root/out" 2>&1; rc=$?
+grown=$(cat "$root"/robot-*/nav2fleet_real/logs/real_target 2>/dev/null | wc -l)
+check "심볼릭 링크 정지 기록에는 덧붙이지 않고 알린다(rc $rc, 대상 $grown줄, stop.sh $(called)대)"   "$([ $rc = 1 ] && [ "$grown" = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+
+# 27. 정지의 잠금 기다리기가 시간 초과로 실패하면 stop은 0이 아닌 값으로 돌아오지만 첫 stop.sh는 이미 닿았다
+setup
+FAKE_FLOCK_FAIL=1 run stop > "$root/out" 2>&1; rc=$?
+check "잠금 시간 초과면 stop이 실패로 돌아온다(rc $rc, stop.sh $(called)대)" "$([ $rc != 0 ] && [ "$(called)" -ge 3 ] && echo 0 || echo 1)"
+
 # 25. start.sh가 실패하면 올라온 것을 내리고(stop.sh) 실패로 끝난다
 setup; touch "$k2/fail_start"
 run start t25 > "$root/out" 2>&1; rc=$?
-check "start.sh 실패 뒤 그 로봇을 내린다(rc $rc)" "$([ $rc != 0 ] && [ -e "$k2/logs/stop_called" ] && echo 0 || echo 1)"
+check "start.sh 실패 뒤 그 로봇의 stop.sh · bag 정지가 불리고 띄운 것이 정리된다(rc $rc)"   "$([ $rc != 0 ] && [ -e "$k2/logs/stop_called" ] && [ -e "$k2/logs/bag_stop_called" ] && [ ! -e "$k2/logs/started" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
