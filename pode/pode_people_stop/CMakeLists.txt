@@ -1,0 +1,68 @@
+cmake_minimum_required(VERSION 3.8)
+project(pode_people_stop)
+
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+endif()
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(rclcpp_lifecycle REQUIRED)
+find_package(pluginlib REQUIRED)
+find_package(nav2_core REQUIRED)
+find_package(nav2_util REQUIRED)
+find_package(nav2_costmap_2d REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(fleet_interfaces REQUIRED)
+
+# 규칙(ROS 없음): 띠 · 거리 · 시각
+add_library(pode_people_rule STATIC src/people_rule.cpp)
+set_target_properties(pode_people_rule PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(pode_people_rule PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
+# controller 플러그인
+add_library(pode_people_stop_plugin SHARED src/people_stop.cpp)
+target_include_directories(pode_people_stop_plugin PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+  ${nav2_core_INCLUDE_DIRS})
+target_link_libraries(pode_people_stop_plugin PUBLIC
+  pode_people_rule
+  rclcpp::rclcpp
+  rclcpp_lifecycle::rclcpp_lifecycle
+  pluginlib::pluginlib
+  nav2_util::nav2_util_core
+  nav2_costmap_2d::nav2_costmap_2d_core
+  tf2::tf2
+  tf2_ros::tf2_ros
+  ${geometry_msgs_TARGETS} ${nav_msgs_TARGETS} ${sensor_msgs_TARGETS} ${std_msgs_TARGETS}
+  ${fleet_interfaces_TARGETS})
+
+pluginlib_export_plugin_description_file(nav2_core people_stop_plugin.xml)
+
+install(TARGETS pode_people_rule pode_people_stop_plugin
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin)
+install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
+install(FILES people_stop_plugin.xml DESTINATION share/${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_people_rule test/test_people_rule.cpp TIMEOUT 60)
+  target_link_libraries(test_people_rule pode_people_rule)
+  ament_add_gtest(test_people_stop test/test_people_stop.cpp TIMEOUT 60)
+  target_link_libraries(test_people_stop pode_people_stop_plugin)
+endif()
+
+ament_package()

@@ -110,6 +110,11 @@ ARGS = {
                         " disc는 구동 바퀴 간격 자리의 얇은 원판(몸 안쪽). 비면 cleaners가 있을 때 disc, 없으면 sphere"),
     "lidar_noise": ("", "라이다 거리 잡음 표준편차(m). 실물(서 있는 pode2의 scan)에서 잰 값은 0.001~0.002."
                         " 비면 cleaners가 있을 때 0.003, 없으면 모델 기본값 0.02"),
+    "people_stop": ("false", "true면 운반 로봇(cleaners 밖)의 사람 앞 정지(TT-73, pode_people_stop):"
+                             " 경로 띠 안의 지도에 없는 라이다 점 앞에서 감속 · 정지하고 /<로봇>/people_wait를"
+                             " 낸다. false면 main과 같다"),
+    "person_near": ("false", "people_stop:=true일 때 true면 /<로봇>/person_near(Bool, 비전 자리)도"
+                             " 정지 조건에 더한다"),
     "scan_filter_aisles": ("", "true면 스캔 거르개의 띠에 진열대 옆 좁은 통로(폭 0.45 m 이하)도 넣는다:"
                                " 통로의 벽·진열대 면에 붙은 라이다 점이 costmap에서 빠진다."
                                " 비면 cleaners가 있을 때 true, 없으면 false"),
@@ -385,6 +390,9 @@ def _start(context):
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
+    people = flag(value("people_stop"), "people_stop")
+    near = flag(value("person_near"), "person_near")
+    cleaner_names = set(value("cleaners").split())
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
@@ -430,7 +438,9 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra)
+                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      people_stop=people and robot not in cleaner_names,
+                                      person_near=near)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",

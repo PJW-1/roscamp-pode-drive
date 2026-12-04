@@ -1,0 +1,5 @@
+<library path="pode_people_stop_plugin">
+  <class type="pode_people_stop::PeopleStop" base_class_type="nav2_core::Controller">
+    <description>Wraps another controller and slows or stops it before unmapped lidar points (people) in the path band</description>
+  </class>
+</library>

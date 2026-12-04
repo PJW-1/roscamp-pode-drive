@@ -740,6 +740,32 @@ def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
 
 
+# ---- 사람 앞 정지(people_stop, TT-73) ----
+def test_without_people_stop_no_robot_gets_its_arguments(made):
+    actions = run(made, layout="d2")
+    assert all("people_stop" not in launch_args(i) and "person_near" not in launch_args(i)
+               for i in includes(actions, "nav2.launch.py"))
+    assert all("people_wait_topic" not in args for args, _ in _fsm_scope(actions).values())
+
+
+def test_people_stop_reaches_the_carriers_but_not_the_cleaner(made):
+    actions = run(made, layout="d2", cleaners="pode3", people_stop="true", person_near="true")
+    navs = {launch_args(i)["namespace"]: launch_args(i)
+            for i in includes(actions, "nav2.launch.py")}
+    for robot in ("pode1", "pode2"):
+        assert (navs[robot]["people_stop"], navs[robot]["person_near"]) == ("true", "true")
+    assert "people_stop" not in navs["pode3"]
+    fsm = _fsm_scope(actions)
+    assert fsm["pode1"][0]["people_wait_topic"] == "people_wait"
+    assert "people_wait_topic" not in fsm["pode3"][0]
+
+
+@pytest.mark.parametrize("name", ["people_stop", "person_near"])
+def test_a_misspelt_people_switch_stops_the_launch(made, name):
+    with pytest.raises(ValueError, match=name):
+        run(made, layout="d2", **{name: "ture"})
+
+
 # ---- 명령 유실 시험용: 관제 없이 띄우기와 pode_fsm (가) 다시 보내기 인자 ----
 def test_the_fleet_starts_by_default_and_can_be_left_off(made):
     assert made.ARGS["fleet"][0] == "true"

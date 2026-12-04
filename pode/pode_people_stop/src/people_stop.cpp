@@ -1,0 +1,451 @@
+#include "pode_people_stop/people_stop.hpp"
+
+#include <cmath>
+#include <stdexcept>
+
+#include "nav2_util/node_utils.hpp"
+#include "pluginlib/class_list_macros.hpp"
+#include "tf2/exceptions.h"
+#include "tf2_ros/buffer.h"
+
+namespace pode_people_stop
+{
+
+using nav2_util::declare_parameter_if_not_declared;
+using rclcpp::ParameterValue;
+
+namespace
+{
+constexpr char kSelf[] = "pode_people_stop::PeopleStop";
+}  // namespace
+
+PeopleStop::PeopleStop()
+: loader_("nav2_core", "nav2_core::Controller")
+{
+}
+
+nav2_core::Controller::Ptr PeopleStop::createInner(const std::string & type)
+{
+  return loader_.createSharedInstance(type);
+}
+
+// ---- 수명 주기 ----
+
+void PeopleStop::configure(
+  const rclcpp_lifecycle::LifecycleNode::WeakPtr & parent, std::string name,
+  std::shared_ptr<tf2_ros::Buffer> tf,
+  std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros)
+{
+  auto node = parent.lock();
+  if (!node) {
+    throw std::runtime_error("PeopleStop: unable to lock node");
+  }
+  name_ = name;
+  logger_ = node->get_logger();
+  clock_ = node->get_clock();
+  tf_ = tf;
+
+  // 모든 값은 <controller>.people. 아래(품은 controller는 같은 이름으로 그 값을 그대로 읽는다)
+  const std::string pre = name + ".people.";
+  const PeopleParams d;
+  auto declare = [&](const std::string & key, const ParameterValue & value) {
+      declare_parameter_if_not_declared(node, pre + key, value);
+    };
+  declare("inner_controller", ParameterValue(std::string("")));
+  declare("scan_topic", ParameterValue(std::string("scan")));
+  declare("map_topic", ParameterValue(std::string("map_fine")));
+  declare("map_frame", ParameterValue(std::string("map")));
+  declare("base_frame", ParameterValue(std::string("base_footprint")));
+  declare("wait_topic", ParameterValue(std::string("people_wait")));
+  declare("person_near", ParameterValue(false));
+  declare("person_near_topic", ParameterValue(std::string("person_near")));
+  declare("person_near_timeout_s", ParameterValue(0.5));
+  declare("peers_topic", ParameterValue(std::string("/fleet/robots")));
+  declare("peers_timeout_s", ParameterValue(3.0));
+  declare("peer_radius", ParameterValue(d.peer_radius));
+  declare("occupied_threshold", ParameterValue(65));
+  declare("tau", ParameterValue(d.tau));
+  declare("half_width", ParameterValue(d.half_width));
+  declare("front", ParameterValue(d.front));
+  declare("end_margin", ParameterValue(d.end_margin));
+  declare("cluster", ParameterValue(d.cluster));
+  declare("min_points", ParameterValue(d.min_points));
+  declare("scans", ParameterValue(d.scans));
+  declare("same_place", ParameterValue(d.same_place));
+  declare("slow_m", ParameterValue(d.slow_m));
+  declare("stop_m", ParameterValue(d.stop_m));
+  declare("min_speed", ParameterValue(d.min_speed));
+  declare("max_speed", ParameterValue(d.max_speed));
+  declare("resume_s", ParameterValue(d.resume_s));
+  declare("scan_timeout_s", ParameterValue(d.scan_timeout_s));
+  declare("publish_hz", ParameterValue(5.0));
+
+  auto get_d = [&](const std::string & key) {return node->get_parameter(pre + key).as_double();};
+  auto get_i = [&](const std::string & key) {
+      return static_cast<int>(node->get_parameter(pre + key).as_int());
+    };
+  auto get_s = [&](const std::string & key) {return node->get_parameter(pre + key).as_string();};
+
+  p_.tau = get_d("tau");
+  p_.half_width = get_d("half_width");
+  p_.front = get_d("front");
+  p_.end_margin = get_d("end_margin");
+  p_.cluster = get_d("cluster");
+  p_.min_points = get_i("min_points");
+  p_.scans = get_i("scans");
+  p_.same_place = get_d("same_place");
+  p_.slow_m = get_d("slow_m");
+  p_.stop_m = get_d("stop_m");
+  p_.min_speed = get_d("min_speed");
+  p_.max_speed = get_d("max_speed");
+  p_.resume_s = get_d("resume_s");
+  p_.scan_timeout_s = get_d("scan_timeout_s");
+  p_.peer_radius = get_d("peer_radius");
+  map_frame_ = get_s("map_frame");
+  base_frame_ = get_s("base_frame");
+  occupied_threshold_ = get_i("occupied_threshold");
+  use_person_near_ = node->get_parameter(pre + "person_near").as_bool();
+  person_near_timeout_s_ = get_d("person_near_timeout_s");
+  peers_timeout_s_ = get_d("peers_timeout_s");
+  const double hz = get_d("publish_hz");
+  if (!(hz > 0.0)) {
+    throw std::runtime_error("PeopleStop " + name + ": publish_hz must be > 0");
+  }
+  period_s_ = 1.0 / hz;
+  if (!(p_.stop_m >= 0.0 && p_.slow_m >= p_.stop_m && p_.half_width > 0.0 && p_.min_points >= 1 &&
+    p_.scans >= 1 && p_.resume_s >= 0.0 && p_.scan_timeout_s > 0.0))
+  {
+    throw std::runtime_error("PeopleStop " + name + ": need 0 <= stop_m <= slow_m, half_width > 0,"
+            " min_points >= 1, scans >= 1, resume_s >= 0, scan_timeout_s > 0");
+  }
+  gate_ = WaitGate(p_);
+
+  const std::string inner_type = get_s("inner_controller");
+  if (inner_type.empty()) {
+    throw std::runtime_error("PeopleStop " + name + ": parameter people.inner_controller is required");
+  }
+  if (inner_type == kSelf) {
+    throw std::runtime_error("PeopleStop " + name + ": inner_controller must not be PeopleStop");
+  }
+  inner_ = createInner(inner_type);
+  inner_->configure(parent, name, tf, costmap_ros);
+
+  // 나는 다른 로봇 목록에서 뺀다(namespace가 로봇 이름)
+  self_ = node->get_namespace();
+  while (!self_.empty() && self_.front() == '/') {
+    self_.erase(self_.begin());
+  }
+
+  scan_sub_ = node->create_subscription<sensor_msgs::msg::LaserScan>(
+    get_s("scan_topic"), rclcpp::SensorDataQoS(),
+    [this](sensor_msgs::msg::LaserScan::ConstSharedPtr msg) {
+      std::lock_guard<std::mutex> lock(mutex_);
+      scan_ = msg;
+      scan_new_ = true;
+      scan_received_ = clock_->now().seconds();
+    });
+  map_sub_ = node->create_subscription<nav_msgs::msg::OccupancyGrid>(
+    get_s("map_topic"), rclcpp::QoS(1).transient_local().reliable(),
+    [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg) {
+      NearTable t;
+      t.build(static_cast<int>(msg->info.width), static_cast<int>(msg->info.height),
+      msg->info.resolution, msg->info.origin.position.x, msg->info.origin.position.y,
+      msg->data, p_.tau, occupied_threshold_);
+      std::lock_guard<std::mutex> lock(mutex_);
+      table_ = std::move(t);
+    });
+  if (use_person_near_) {
+    person_sub_ = node->create_subscription<std_msgs::msg::Bool>(
+      get_s("person_near_topic"), rclcpp::QoS(10),
+      [this](std_msgs::msg::Bool::ConstSharedPtr msg) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        person_near_ = msg->data;
+        person_near_at_ = clock_->now().seconds();
+      });
+  }
+  const std::string peers_topic = get_s("peers_topic");
+  if (!peers_topic.empty()) {
+    peers_sub_ = node->create_subscription<fleet_interfaces::msg::RobotStatusArray>(
+      peers_topic, rclcpp::QoS(1).transient_local().reliable(),
+      [this](fleet_interfaces::msg::RobotStatusArray::ConstSharedPtr msg) {
+        std::vector<Circle> peers;
+        for (const auto & r : msg->robots) {
+          if (r.robot_id == self_ || (!r.kind.empty() && r.kind != r.KIND_POD) ||
+          !std::isfinite(r.x) || !std::isfinite(r.y))
+          {
+            continue;
+          }
+          peers.push_back({r.x, r.y, p_.peer_radius});
+        }
+        std::lock_guard<std::mutex> lock(mutex_);
+        peers_ = std::move(peers);
+        peers_at_ = clock_->now().seconds();
+      });
+  }
+  signal_ = signalFor(node, get_s("wait_topic"), period_s_);
+
+  RCLCPP_INFO(logger_, "%s: people stop wrapping %s (band %.3f m, slow %.2f m, stop %.2f m,"
+    " resume %.1f s, person_near %s)", name.c_str(), inner_type.c_str(), p_.half_width, p_.slow_m,
+    p_.stop_m, p_.resume_s, use_person_near_ ? "on" : "off");
+}
+
+void PeopleStop::cleanup()
+{
+  if (inner_) {
+    inner_->cleanup();
+  }
+  inner_.reset();
+  scan_sub_.reset();
+  map_sub_.reset();
+  person_sub_.reset();
+  peers_sub_.reset();
+  signal_.reset();
+}
+
+void PeopleStop::activate()
+{
+  inner_->activate();
+  if (signal_ && !activated_) {
+    std::lock_guard<std::mutex> lock(signal_->mutex);
+    ++signal_->active;
+    activated_ = true;
+  }
+}
+
+void PeopleStop::deactivate()
+{
+  reset();
+  inner_->deactivate();
+  if (signal_ && activated_) {
+    std::lock_guard<std::mutex> lock(signal_->mutex);
+    --signal_->active;
+    activated_ = false;
+  }
+}
+
+// ---- 넘기기 ----
+
+void PeopleStop::setPlan(const nav_msgs::msg::Path & path)
+{
+  inner_->setPlan(path);
+  std::vector<Point2> pts;
+  pts.reserve(path.poses.size());
+  const std::string & frame = path.header.frame_id;
+  double tx = 0.0, ty = 0.0, tyaw = 0.0;
+  const bool same = frame.empty() || frame == map_frame_;
+  if (!same && !lookup(frame, rclcpp::Time(0, 0, clock_->get_clock_type()), tx, ty, tyaw)) {
+    RCLCPP_WARN(logger_, "%s: no transform %s -> %s, people stop sees no path",
+      name_.c_str(), frame.c_str(), map_frame_.c_str());
+    path_.clear();
+    return;
+  }
+  const double c = std::cos(tyaw), s = std::sin(tyaw);
+  for (const auto & ps : path.poses) {
+    const double x = ps.pose.position.x, y = ps.pose.position.y;
+    pts.push_back(same ? Point2{x, y} : Point2{tx + c * x - s * y, ty + s * x + c * y});
+  }
+  path_ = std::move(pts);
+}
+
+bool PeopleStop::lookup(
+  const std::string & frame, const rclcpp::Time & stamp, double & x, double & y,
+  double & yaw) const
+{
+  try {
+    geometry_msgs::msg::TransformStamped t;
+    if (stamp.nanoseconds() == 0) {
+      t = tf_->lookupTransform(map_frame_, frame, tf2::TimePointZero);
+    } else {
+      try {
+        t = tf_->lookupTransform(map_frame_, frame, tf2_ros::fromRclcpp(stamp));
+      } catch (const tf2::TransformException &) {
+        t = tf_->lookupTransform(map_frame_, frame, tf2::TimePointZero);
+      }
+    }
+    x = t.transform.translation.x;
+    y = t.transform.translation.y;
+    const auto & q = t.transform.rotation;
+    yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+    return true;
+  } catch (const tf2::TransformException &) {
+    return false;
+  }
+}
+
+void PeopleStop::observe(double rx, double ry)
+{
+  sensor_msgs::msg::LaserScan::ConstSharedPtr scan;
+  std::vector<Circle> peers;
+  NearTable table;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!scan_new_) {
+      scan = nullptr;
+    } else {
+      scan = scan_;
+      scan_new_ = false;
+      table = table_;
+      const double now = clock_->now().seconds();
+      if (peers_at_ >= 0.0 && now - peers_at_ <= peers_timeout_s_) {
+        peers = peers_;
+      }
+    }
+  }
+  const auto line = bandLine(path_, rx, ry, p_.front + p_.slow_m, p_.front + p_.end_margin);
+  if (!scan) {
+    // scan 사이: 마지막 장애물 점까지의 거리를 지금 자세로 다시 잰다
+    if (filter_.obstacle()) {
+      const double d = alongBand(line, filter_.last().nearest, p_.front, p_.half_width);
+      if (d >= 0.0) {
+        filter_.setDistance(d);
+      }
+    }
+    return;
+  }
+  double lx = 0.0, ly = 0.0, lyaw = 0.0;
+  if (!lookup(scan->header.frame_id, rclcpp::Time(scan->header.stamp, clock_->get_clock_type()),
+    lx, ly, lyaw))
+  {
+    return;
+  }
+  const double c = std::cos(lyaw), s = std::sin(lyaw);
+  const double reach = p_.front + p_.slow_m + p_.half_width + 0.3;  // 띠 밖 먼 점은 일찍 버린다
+  std::vector<Point2> pts;
+  pts.reserve(scan->ranges.size());
+  for (std::size_t i = 0; i < scan->ranges.size(); ++i) {
+    const double r = scan->ranges[i];
+    if (!std::isfinite(r) || r < scan->range_min || r > scan->range_max || r > reach) {
+      continue;
+    }
+    const double a = scan->angle_min + static_cast<double>(i) * scan->angle_increment;
+    const double px = r * std::cos(a), py = r * std::sin(a);
+    pts.push_back({lx + c * px - s * py, ly + s * px + c * py});
+  }
+  const BandHit hit = findInBand(pts, table, line, peers, p_.front, p_.half_width, p_.cluster,
+      p_.min_points);
+  filter_.update(hit, p_.scans, p_.same_place);
+}
+
+geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
+  const geometry_msgs::msg::PoseStamped & pose, const geometry_msgs::msg::Twist & velocity,
+  nav2_core::GoalChecker * goal_checker)
+{
+  geometry_msgs::msg::TwistStamped cmd = inner_->computeVelocityCommands(pose, velocity,
+      goal_checker);
+  const double now = clock_->now().seconds();
+  double rx = 0.0, ry = 0.0, ryaw = 0.0;
+  const bool pose_ok = lookup(base_frame_, rclcpp::Time(0, 0, clock_->get_clock_type()), rx, ry,
+      ryaw);
+  if (pose_ok) {
+    observe(rx, ry);
+  }
+  bool scan_fresh = false, near = false, map_ready = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    scan_fresh = scan_received_ >= 0.0 && now - scan_received_ <= p_.scan_timeout_s;
+    near = use_person_near_ && person_near_ && person_near_at_ >= 0.0 &&
+      now - person_near_at_ <= person_near_timeout_s_;
+    map_ready = table_.ready();
+  }
+  const bool sensing = pose_ok && scan_fresh;
+  const Decision d = gate_.update(now, filter_.obstacle(), filter_.last().distance, near, sensing);
+
+  if (d.waiting && !last_wait_) {
+    const auto & h = filter_.last();
+    if (filter_.obstacle()) {
+      RCLCPP_INFO(logger_, "%s: people stop waits, something %.2f m ahead at (%.2f, %.2f)%s",
+        name_.c_str(), h.distance, h.nearest.x, h.nearest.y, near ? ", person_near" : "");
+    } else {
+      RCLCPP_INFO(logger_, "%s: people stop waits, person_near", name_.c_str());
+    }
+  } else if (!d.waiting && last_wait_) {
+    RCLCPP_INFO(logger_, "%s: people stop goes on, the path is clear", name_.c_str());
+  }
+  if (d.blind && !blind_logged_) {
+    RCLCPP_WARN(logger_, "%s: people stop holds the robot: %s", name_.c_str(),
+      !pose_ok ? "no map pose" : "no fresh scan");
+  }
+  blind_logged_ = d.blind;
+  if (!map_ready) {
+    RCLCPP_WARN_THROTTLE(logger_, *clock_, 5000,
+      "%s: people stop has no map yet, every scan point in the band counts", name_.c_str());
+  }
+
+  const Twist2 out = applyCap({cmd.twist.linear.x, cmd.twist.angular.z}, d.cap);
+  cmd.twist.linear.x = out.v;
+  cmd.twist.angular.z = out.w;
+  setWait(d.waiting);
+  return cmd;
+}
+
+void PeopleStop::setWait(bool waiting)
+{
+  last_wait_ = waiting;
+  if (signal_) {
+    std::lock_guard<std::mutex> lock(signal_->mutex);
+    signal_->waiting = waiting;
+  }
+}
+
+void WaitSignal::publish()
+{
+  std_msgs::msg::Bool msg;
+  {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (active <= 0 || !pub) {
+      return;  // 켜진(activate된) PeopleStop이 없으면 내지 않는다
+    }
+    msg.data = waiting;
+  }
+  pub->publish(msg);
+}
+
+std::shared_ptr<WaitSignal> PeopleStop::signalFor(
+  const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
+  double period_s)
+{
+  static std::mutex registry_mutex;
+  static std::map<std::string, std::weak_ptr<WaitSignal>> registry;
+  std::lock_guard<std::mutex> lock(registry_mutex);
+  const std::string key = std::string(node->get_fully_qualified_name()) + "|" + topic;
+  if (auto found = registry[key].lock()) {
+    return found;
+  }
+  auto signal = std::make_shared<WaitSignal>();
+  signal->pub = node->create_publisher<std_msgs::msg::Bool>(
+    topic, rclcpp::QoS(10).reliable().durability_volatile());
+  signal->pub->on_activate();  // 켜짐은 active 수로 따로 본다
+  std::weak_ptr<WaitSignal> weak = signal;
+  signal->timer = node->create_wall_timer(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(period_s)),
+    [weak]() {
+      if (auto s = weak.lock()) {
+        s->publish();
+      }
+    });
+  registry[key] = signal;
+  return signal;
+}
+
+bool PeopleStop::cancel()
+{
+  return inner_->cancel();
+}
+
+void PeopleStop::setSpeedLimit(const double & speed_limit, const bool & percentage)
+{
+  inner_->setSpeedLimit(speed_limit, percentage);
+}
+
+void PeopleStop::reset()
+{
+  inner_->reset();
+  gate_.reset();
+  filter_.clear();
+  blind_logged_ = false;
+  setWait(false);
+}
+
+}  // namespace pode_people_stop
+
+PLUGINLIB_EXPORT_CLASS(pode_people_stop::PeopleStop, nav2_core::Controller)

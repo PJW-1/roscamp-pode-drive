@@ -59,3 +59,10 @@ def test_the_follow_watch_args_default_to_the_fsm_params():
     assert float(d["follow_lost_detect_s"]) == p.follow_lost_detect_s == 1.0
     assert float(d["follow_watch_s"]) == p.follow_watch_s == 0.0
     assert int(d["follow_resend_max"]) == p.follow_resend_max == 2
+
+
+def test_the_people_wait_signal_is_off_by_default_and_reaches_the_node():
+    """사람 앞 정지(TT-73)의 기다림 신호는 비어 있으면 받지 않는다(main과 같음)."""
+    assert defaults()["people_wait_topic"] == ""
+    text = LAUNCH.read_text(encoding="utf-8")
+    assert '"people_wait_topic": ParameterValue(' in text

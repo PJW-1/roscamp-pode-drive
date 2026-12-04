@@ -43,6 +43,8 @@ ARGS = {
                                            " 검사를 켠다. 마당 goal(FollowPathGoal)은 늘 켬"),
     "mppi_auto": ("true", "false면 비교용 FollowPathMPPI(dt 0.05)를 controller 목록에 저절로"
                           " 더하지 않는다(10 Hz MPPI 단계 묶음)"),
+    "people_stop": ("false", "true면 사람 앞 정지(TT-73, pode_people_stop): 앞으로 가는 controller 셋이"
+                             " 경로 띠 안의 지도에 없는 라이다 점 앞에서 감속 · 정지한다. false면 main과 같다"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
@@ -91,6 +93,9 @@ def _start(context):
     if keep not in ("true", "false", "1", "0"):
         raise ValueError(f"plan_keep must be true or false, got {keep!r}")
     aisle = value("aisle_first").strip().lower()
+    people = value("people_stop").strip().lower()
+    if people not in ("true", "false", "1", "0"):
+        raise ValueError(f"people_stop must be true or false, got {people!r}")
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
     mask_file = value("keepout_mask_file").strip()
@@ -130,6 +135,7 @@ def _start(context):
                                    wall_band_m=float(value("wall_band_m")),
                                    plan_keep=keep in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
+                                   people_stop=people in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

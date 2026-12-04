@@ -1419,6 +1419,38 @@ def test_launch_declares_follow_wall_default_false_and_passes_it_to_nav2():
     assert "follow_wall" in _constant("NAV2_ARGS")
 
 
+@pytest.mark.parametrize("name", ["people_stop", "person_near"])
+def test_launch_declares_people_stop_default_false_and_passes_it_to_nav2(name):
+    assert _declared_default(name) == "false"
+    assert name in _constant("NAV2_ARGS")
+
+
+def test_without_people_stop_the_fsm_gets_no_people_wait_topic():
+    _need_launch()
+    acts, _ = _fsm_actions("false")
+    given, _ = _given_fsm(acts)
+    assert "people_wait_topic" not in given
+
+
+def test_people_stop_makes_the_fsm_read_people_wait():
+    _need_launch()
+    acts, ctx = _fsm_actions("false")
+    ctx.launch_configurations["people_stop"] = "true"
+    acts = _fsm_actions_with(ctx)
+    given, _ = _given_fsm(acts)
+    assert given["people_wait_topic"] == "people_wait"
+
+
+def _fsm_actions_with(ctx):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("real_pode_launch5", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    mod.horizon_cap = lambda cap, params: "0.1"
+    return mod._fsm(ctx)
+
+
 def test_a_transport_robot_keeps_the_through_controller_and_no_set_parameter():
     _need_launch()
     from launch_ros.actions import SetParameter

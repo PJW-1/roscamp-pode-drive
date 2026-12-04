@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "tools" / "nav_bench"))
 
 import metrics as mt  # noqa: E402
 import movers as mv  # noqa: E402
+import people_report as pr  # noqa: E402
 
 CONFIG = ROOT / "tools" / "nav_bench" / "scenarios.yaml"
 
@@ -91,6 +92,55 @@ def test_a_triggered_mover_waits_until_the_robot_passes_start_x(tmp_path):
     both.write_text(with_both, encoding="utf-8")
     with pytest.raises(ValueError, match="start_x"):
         mv.load(both)
+
+
+# ---- 사람 앞 정지 장면(people_stop.yaml): 서 있다 가는 사람 대역 ----
+PEOPLE = ROOT / "tools" / "nav_bench" / "people_stop.yaml"
+
+
+def test_a_holding_mover_stands_at_its_point_then_walks_back():
+    m = mv.Mover("p", "cylinder", (0.04, 0.25), ((1.0, 0.3), (1.0, 0.6), (1.0, 0.3)), 0.1,
+                 once=True, hold_s=5.0)
+    assert mv.pose_at(m, 0.2)[:2] == pytest.approx((1.0, 0.5))
+    assert mv.pose_at(m, 0.3)[:2] == pytest.approx((1.0, 0.6))
+    assert mv.pose_at(m, 0.3 + 0.5)[:2] == pytest.approx((1.0, 0.6))  # 5 s x 0.1 m/s 동안 그 자리
+    assert mv.pose_at(m, 0.3 + 0.5 + 0.1)[:2] == pytest.approx((1.0, 0.5))
+    assert mv.pose_at(m, 9.0)[:2] == pytest.approx((1.0, 0.3))  # 끝에 선다
+    plain = mv.Mover("q", "cylinder", (0.04, 0.25), m.path, 0.1, once=True)
+    assert mv.pose_at(plain, 0.4)[:2] == pytest.approx((1.0, 0.5))
+
+
+def test_a_hold_needs_a_one_way_path_and_a_point_inside_it(tmp_path):
+    base = ("movers:\n  p:\n    shape: cylinder\n    size: [0.04, 0.25]\n"
+            "    path: [[1.0, 0.3], [1.0, 0.6], [1.0, 0.3]]\n    speed: 0.1\n")
+    for extra in ("    hold_s: 2.0\n", "    once: true\n    hold_s: 2.0\n    hold_at: 2\n",
+                  "    once: true\n    hold_s: -1.0\n"):
+        bad = tmp_path / "bad.yaml"
+        bad.write_text(base + extra + "scenarios:\n  s: [p]\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="hold_s"):
+            mv.load(bad)
+
+
+def test_the_people_scenes_load_stay_off_the_shelves_and_cross_the_corridor():
+    cfg = mv.load(PEOPLE)
+    assert set(cfg["scenarios"]) == {"p_none", "p_pass", "p_stand", "p_long", "p_loop", "p_box",
+                                     "p_corridor"}
+    assert cfg["controllers"] == ["FollowPathGoal"]
+    statics = mt.arena_rects()[4:]
+    low, high = cfg["corridor_band"]
+    for m in cfg["movers"].values():
+        height = m.size[2] if m.shape == "box" else m.size[1]
+        assert height >= 0.20, m.name
+        length = mv.path_length(m.path) + m.hold_s * m.speed if len(m.path) > 1 else 0.0
+        ys = []
+        for k in range(41):
+            pose = mv.pose_at(m, length * k / 40)
+            ys.append(pose[1])
+            assert min(mv.poly_dist(mv.mover_shape(m, pose), r) for r in statics) > 0.0, m.name
+        if m.name.startswith("p_"):
+            # 사람 대역은 틈(통로 밖)에서 나와 통로 가운데를 지난다
+            assert min(ys) < low and max(ys) > (low + high) / 2, m.name
+    assert {m.hold_s for m in cfg["movers"].values()} == {0.0, 5.0, 30.0}
 
 
 # ---- 지표 ----
@@ -496,3 +546,26 @@ def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_l
         w.writerows(rows)
     unknown, _ = run("--truth-band")
     assert unknown.endswith("| 판정 불가 |")
+
+
+def test_people_report_times_the_stop_and_the_restart_around_a_standing_person():
+    cfg = mv.load(PEOPLE)
+    # 로봇: 0.1 m/s로 x 0.80 -> 0.95, t 8 s까지 서 있다가 다시 간다. 사람: (1.139, 0.58)에 서 있다가 t 7 s에 틈으로
+    truth, track, waits = [], [], []
+    for k in range(240):
+        t = 0.05 * k
+        x = min(0.80 + 0.1 * t, 0.95) if t < 8.0 else 0.95 + 0.1 * (t - 8.0)
+        truth.append([t, x, 0.58, 0.0])
+        track.append([t, [1.139, 0.58 if t < 7.0 else 0.31, 0.0]])
+        waits.append([t, 2.0 <= t < 8.0])
+    rec = {"scenario": "p_stand", "repeat": 0, "status": "SUCCEEDED", "t_start": 0.0,
+           "t_end": 11.95, "truth": truth, "movers": track, "movers_names": ["p_stand"],
+           "people_wait": waits}
+    row = pr.leg_people(rec, cfg, mt.footprint())
+    assert row["contacts"] == 0
+    assert row["person_min_m"] == pytest.approx(1.139 - 0.04 - 0.95 - 0.04, abs=0.005)
+    assert 1.5 < row["stop_s"] < 1.8  # 띠에는 처음부터 들었고 1.5 s에 선다(속도 창 0.2 s)
+    assert row["resume_s"] == pytest.approx(1.0, abs=0.15)
+    assert row["waits"] == 1 and row["wait_s"] == pytest.approx(6.0, abs=0.06)
+    empty = dict(rec, scenario="p_none", movers_names=[], people_wait=[])
+    assert pr.leg_people(empty, cfg, mt.footprint())["person_min_m"] is None

@@ -125,6 +125,41 @@ def with_mppi_timed(data: dict) -> dict:
     return data
 
 
+# ---- 사람 앞 정지(people_stop, TT-73): 고른 controller를 PeopleStop으로 감싼다 ----
+PEOPLE_STOP = "pode_people_stop::PeopleStop"
+PEOPLE_CONTROLLERS = ("FollowPath", "FollowPathThrough", "FollowPathGoal")
+PEOPLE_DEFAULT_SPEED = 0.12  # 속도 키가 없는 controller(RPP가 아닌 것)의 감속 구간 시작 속도
+
+
+def people_controllers(text: str) -> tuple[str, ...]:
+    """쉼표로 나눈 controller 이름. 비거나 같은 이름이 두 번이면 거절한다."""
+    names = tuple(n.strip() for n in text.split(",") if n.strip())
+    if not names or len(set(names)) != len(names):
+        raise ValueError(
+            f"people_stop_controllers must list distinct controller names, got {text!r}")
+    return names
+
+
+def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = False) -> dict:
+    """names의 controller마다 plugin을 PeopleStop으로 바꾸고 원래 plugin을 people.inner_controller에 둔다.
+    품은 controller는 같은 이름으로 원래 값을 그대로 읽는다. 감속 구간 시작 속도는 그 controller의
+    desired_linear_vel(없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    missing = [n for n in names if n not in controllers]
+    if missing:
+        raise ValueError(f"people_stop: no controller {', '.join(missing)}")
+    for name in names:
+        block = controllers[name]
+        if block["plugin"] == PEOPLE_STOP:
+            continue
+        people = dict(block.get("people") or {})
+        people.update(inner_controller=block["plugin"], person_near=bool(person_near),
+                      max_speed=float(block.get("desired_linear_vel", PEOPLE_DEFAULT_SPEED)))
+        block["plugin"] = PEOPLE_STOP
+        block["people"] = people
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:

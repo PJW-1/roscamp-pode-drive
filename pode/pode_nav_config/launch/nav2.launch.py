@@ -34,11 +34,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
     MPPI,
     merge,
+    people_controllers,
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
     with_mppi_timed,
     with_peers,
+    with_people_stop,
 )
 
 # ---- 경로와 노드 그룹 상수 ----
@@ -110,7 +112,8 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
+                 people=None):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -120,6 +123,9 @@ class WithOverlays(Substitution):
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
+        # (켬, controller 이름들, person_near). None이면 사람 앞 정지 없음
+        self._people = None if people is None else [normalize_to_list_of_substitutions(v)
+                                                    for v in people]
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -137,6 +143,10 @@ class WithOverlays(Substitution):
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
+        if self._people is not None:
+            on, names, near = (perform_substitutions(context, v) for v in self._people)
+            if on == "true":
+                with_people_stop(data, people_controllers(names), near == "true")
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -153,13 +163,15 @@ def generate_launch_description():
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
+    people = (Flag("people_stop", arg("people_stop")), arg("people_stop_controllers"),
+              Flag("person_near", arg("person_near")))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
     params = ParameterFile(RewrittenYaml(
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, mppi_on, people),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -322,6 +334,18 @@ def generate_launch_description():
                                           " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
+        DeclareLaunchArgument("people_stop", default_value="false",
+                              description="true면(TT-73, 운반 로봇) people_stop_controllers의"
+                                          " controller를 PeopleStop(pode_people_stop)으로 감싼다:"
+                                          " 경로 띠 안의 지도에 없는 라이다 점 앞에서 감속 · 정지하고"
+                                          " 기다리는 동안 people_wait(Bool)에 true를 낸다."
+                                          " pode_people_stop이 깔려 있어야"),
+        DeclareLaunchArgument("people_stop_controllers",
+                              default_value="FollowPath,FollowPathThrough,FollowPathGoal",
+                              description="people_stop:=true일 때 감쌀 controller(쉼표로)"),
+        DeclareLaunchArgument("person_near", default_value="false",
+                              description="people_stop:=true일 때 true면 비전 팀의"
+                                          " person_near(Bool, 임시 이름)도 정지 조건에 더한다"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

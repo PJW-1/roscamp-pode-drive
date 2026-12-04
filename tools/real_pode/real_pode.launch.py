@@ -37,13 +37,14 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed")
+             "follow_wall", "mppi_timed", "people_stop", "person_near")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
+PEOPLE_WAIT_TOPIC = "people_wait"  # 사람 앞 정지의 기다림 신호(로봇 namespace 안)
 
 
 def _fsm(context):
@@ -57,11 +58,18 @@ def _fsm(context):
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
+    people = LaunchConfiguration("people_stop", default="false").perform(context)
+    people = people.strip().lower() == "true"
+    if people:  # 사람 앞 정지: pode_fsm이 기다림 신호를 경로 앞 물체로 본다
+        given["people_wait_topic"] = PEOPLE_WAIT_TOPIC
     fsm = Path(get_package_share_directory("pode_fsm"))
     include = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(fsm / "launch" / "pode_fsm.launch.py")),
         launch_arguments=given.items())
     out = [LogInfo(msg=f"real_pode: pode_fsm horizon_cap_mps {cap}")]
+    if people:
+        out.append(LogInfo(msg="real_pode: people stop on (pode_people_stop), pode_fsm reads"
+                               f" {PEOPLE_WAIT_TOPIC}"))
     scoped = []
     if value("dock_aside") == "true":
         # 서버 이름은 계약의 절대 이름(/<ns>/dock)이라 절대 이름으로 비킨다(시뮬과 같다)
@@ -124,6 +132,13 @@ def generate_launch_description():
                               description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
                                           " TimingShim)로(nav2_mppi_controller와"
                                           " pode_timing_shim이 깔려 있어야)"),
+        DeclareLaunchArgument("people_stop", default_value="false",
+                              description="true면 사람 앞 정지(TT-73): 앞으로 가는 controller 셋을"
+                                          " PeopleStop으로 감싸고 pode_fsm이 people_wait를 본다"
+                                          "(pode_people_stop이 깔려 있어야)"),
+        DeclareLaunchArgument("person_near", default_value="false",
+                              description="people_stop:=true일 때 true면 비전의"
+                                          " person_near(Bool)도 정지 조건에 더한다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([

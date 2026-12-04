@@ -811,3 +811,63 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- 사람 앞 정지(people_stop, TT-73): 고른 controller를 PeopleStop으로 감싼다 ----
+PEOPLE = "pode_people_stop::PeopleStop"
+RPP = "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_people_stop_the_controllers_are_exactly_as_before(value):
+    more = {} if value is None else {"people_stop": value, "person_near": "true",
+                                     "people_stop_controllers": "FollowPath"}
+    base = _controllers(_expand("false")[1])
+    server = _controllers(_expand("false", **more)[1])
+    assert server == base
+    assert not [n for n, v in server.items() if isinstance(v, dict) and v.get("plugin") == PEOPLE]
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_people_stop_wraps_the_three_forward_controllers(composition):
+    _, found = _expand(composition, people_stop="true")
+    if composition == "false":
+        server = _controllers(found)
+        base = _controllers(_expand("false")[1])
+        for name in ("FollowPath", "FollowPathThrough", "FollowPathGoal"):
+            assert server[name]["plugin"] == PEOPLE
+            assert server[name]["people"]["inner_controller"] == base[name]["plugin"]
+            assert server[name]["people"]["person_near"] is False
+            assert server[name]["people"]["max_speed"] == base[name]["desired_linear_vel"]
+            rest = {k: v for k, v in server[name].items() if k not in ("plugin", "people")}
+            assert rest == {k: v for k, v in base[name].items() if k != "plugin"}
+        assert server["FollowPathReverse"] == base["FollowPathReverse"]
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        server = {r.node_name: _params(r) for r in requests}["controller_server"]
+        assert server["FollowPath.plugin"] == PEOPLE
+        assert server["FollowPath.people.inner_controller"] == RPP
+        assert server["FollowPathReverse.plugin"] == RPP
+
+
+def test_people_stop_takes_a_controller_list_and_person_near():
+    server = _controllers(_expand("false", people_stop="true", person_near="true",
+                                  people_stop_controllers=" FollowPathGoal ")[1])
+    assert server["FollowPathGoal"]["plugin"] == PEOPLE
+    assert server["FollowPathGoal"]["people"]["person_near"] is True
+    assert server["FollowPath"]["plugin"] == RPP
+
+
+@pytest.mark.parametrize("names", ["", "FollowPath,FollowPath", "NoSuchController"])
+def test_a_bad_people_stop_controller_list_stops_the_launch(names):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="people_stop"):
+        _expand("false", people_stop="true", people_stop_controllers=names)
+
+
+@pytest.mark.parametrize("name", ["people_stop", "person_near"])
+def test_a_people_switch_that_is_not_true_or_false_stops_the_launch(name):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    more = {"people_stop": "true"} if name == "person_near" else {}
+    with pytest.raises((ValueError, SubstitutionFailure), match=f"{name} must be true or false"):
+        _expand("false", **{**more, name: "yes"})

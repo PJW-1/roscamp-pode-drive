@@ -1,0 +1,79 @@
+# 사람 앞 정지(TT-73, pode_people_stop) 판의 장면. tools/nav_bench/scenarios.yaml을 베끼고 사람 대역 장면을 더했다.
+# 시연 조건(사용자 설명): 사람은 남쪽 진열대 틈(x 1.139)으로 가운데 통로를 가로질러 오간다. 통로 안 회피가 최우선이다.
+# 좌표는 map 틀(v7 경기장, 1.98 x 0.98 m)이다. 라이다 높이는 약 0.125 m라 모든 장애물을 0.20 m 이상으로 둔다.
+# 사람 대역은 반지름 0.04 m 원기둥이다(11-26 RL 판의 person과 같다. 사람 지름 0.3~0.4 m를 경기장 비율로 줄인 값).
+# 판정 기준과 실행 명령: docs/people_stop_criteria_2026-12-05.md
+
+world: arena
+robot: pode1
+controllers: [FollowPathGoal]  # 마당 Nav2 goal. people_stop:=true면 PeopleStop이 감싼다
+repeats: 10
+leg_timeout_s: 90.0  # sim 초. 넘으면 실패로 적고 goal을 취소한다
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.49, y: 0.625, yaw_deg: 110}  # O_IN
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}  # M_E. 가운데 통로(HALL)를 지난다
+park: {x: 5.0, y: 5.0}
+
+# 판정(scenarios.yaml과 같은 값)
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.404, 0.754]
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:
+# 출발 x는 사람이 띠(로봇 줄 ±0.116 m)에 들 때 로봇 몸 앞면이 사람에서 약 0.22 m(감속 구간 안, 정지 거리 밖)이게 골랐다.
+# 0.12 m/s 로봇이 사람이 띠에 닿을 때까지 가는 길이를 뺐다: p_pass 0.124 m(1.03 s), p_stand · p_long 0.185 m(1.54 s).
+# 11-26 k_cross(start_x 0.85)는 사람이 로봇 줄에 닿을 때 로봇이 이미 사람 x에 있어, 사람이 로봇 옆을 들이받는다.
+  p_pass:  # 로봇이 x 0.70을 넘으면 틈에서 올라와 로봇 줄을 건너 북쪽 끝까지 갔다가 바로 틈으로 돌아간다(띠 안 약 3 s)
+    shape: cylinder
+    size: [0.04, 0.25]  # 반지름, 높이
+    path: [[1.139, 0.31], [1.139, 0.70], [1.139, 0.31]]
+    speed: 0.15
+    once: true
+    start_x: 0.70
+  p_stand:  # 로봇이 x 0.65를 넘으면 틈에서 올라와 통로 가운데(0.58)에 5 s 서 있다가 틈으로 돌아간다
+    shape: cylinder
+    size: [0.04, 0.25]
+    path: [[1.139, 0.31], [1.139, 0.58], [1.139, 0.31]]
+    speed: 0.10
+    once: true
+    hold_s: 5.0
+    start_x: 0.65
+  p_long:  # p_stand와 같고 30 s 서 있다(멈춤 10 s를 넘긴다: 관제가 있으면 BLOCKED로 다른 길을 정할 시간)
+    shape: cylinder
+    size: [0.04, 0.25]
+    path: [[1.139, 0.31], [1.139, 0.58], [1.139, 0.31]]
+    speed: 0.10
+    once: true
+    hold_s: 30.0
+    start_x: 0.65
+  p_loop:  # 틈과 통로 북쪽 끝 사이를 쉬지 않고 오간다(scenarios.yaml의 person과 같다. 로봇을 보고 서지 않는다)
+    shape: cylinder
+    size: [0.04, 0.25]
+    path: [[1.139, 0.28], [1.139, 0.684]]
+    speed: 0.10
+  box:  # 헛멈춤 확인: 통로 북쪽 절반의 상자(scenarios.yaml의 box). 남쪽으로 0.19 m가 남는다
+    shape: box
+    size: [0.10, 0.10, 0.25]
+    path: [[1.10, 0.644]]
+    speed: 0.0
+  e_box:  # 헛멈춤 확인: 진열대 A에 붙인 작은 상자(scenarios.yaml의 e_box). 남쪽으로 0.30 m가 남는다
+    shape: box
+    size: [0.06, 0.04, 0.25]
+    path: [[0.90, 0.729]]
+    speed: 0.0
+
+scenarios:
+  p_none: []  # 사람 없음: 헛멈춤 수를 센다
+  p_pass: [p_pass]
+  p_stand: [p_stand]
+  p_long: [p_long]
+  p_loop: [p_loop]
+  p_box: [box]
+  p_corridor: [e_box]

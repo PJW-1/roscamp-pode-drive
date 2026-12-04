@@ -16,6 +16,8 @@ class Mover:
     once: bool = False
     yield_m: float = 0.0
     start_x: float | None = None  # 로봇의 x가 이 값을 넘어야 출발한다. None이면 처음부터 간다
+    hold_s: float = 0.0  # once 장애물이 path[hold_at]에 닿으면 이만큼(sim 초) 서 있다가 간다
+    hold_at: int = 1
 
 
 def load(path) -> dict:
@@ -29,10 +31,16 @@ def load(path) -> dict:
         # 양보로 서 있는 동안에는 출발했다는 것이 남지 않는다. 그래서 둘을 같이 쓰지 못하게 한다
         if m.get("start_x") is not None and float(m.get("yield_m", 0.0)) > 0.0:
             raise ValueError(f"mover {name}: start_x cannot be combined with yield_m")
+        hold_s, hold_at = float(m.get("hold_s", 0.0)), int(m.get("hold_at", 1))
+        if hold_s < 0.0:
+            raise ValueError(f"mover {name}: hold_s must be 0 or more")
+        if hold_s > 0.0 and not (m.get("once") and 0 < hold_at < len(m["path"]) - 1):
+            raise ValueError(f"mover {name}: hold_s needs once: true and hold_at inside the path")
         movers[name] = Mover(name, m["shape"], tuple(m["size"]),
                              tuple(tuple(p) for p in m["path"]), float(m["speed"]),
                              bool(m.get("once", False)), float(m.get("yield_m", 0.0)),
-                             None if m.get("start_x") is None else float(m["start_x"]))
+                             None if m.get("start_x") is None else float(m["start_x"]),
+                             hold_s, hold_at)
     for scenario, names in data["scenarios"].items():
         unknown = set(names) - set(movers)
         if unknown:
@@ -62,6 +70,12 @@ def pose_at(mover: Mover, travelled: float) -> tuple:
     if len(mover.path) == 1:
         return (mover.path[0][0], mover.path[0][1], 0.0)
     length = path_length(mover.path)
+    if mover.once and mover.hold_s > 0.0:
+        # 선 시간은 그만큼 간 길이로 친다: path[hold_at]에서 hold_s * speed 동안 같은 자리
+        at = path_length(mover.path[:mover.hold_at + 1])
+        held = mover.hold_s * mover.speed
+        s = min(travelled, length + held)
+        return point_at(mover.path, s if s <= at else max(at, s - held))
     if mover.once:
         return point_at(mover.path, min(travelled, length))
     s = travelled % (2 * length)

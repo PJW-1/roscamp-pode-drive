@@ -1,0 +1,141 @@
+"""사람 앞 정지(TT-73) 판의 지표: nav_bench 판 기록(legs/*.json)에서 사람과의 거리, 접촉, 정지 · 다시 출발 시간, 헛멈춤.
+  python3 tools/nav_bench/people_report.py --config tools/nav_bench/people_stop.yaml --legs OUT/legs --out OUT/people.csv
+판정 기준과 정의: docs/people_stop_criteria_2026-12-05.md. 사람 대역 자리와 로봇 자세는 Gazebo 참값이다.
+"""
+import argparse
+import csv
+import glob
+import json
+import math
+import sys
+from bisect import bisect_left
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import metrics as mt  # noqa: E402
+import movers as mv  # noqa: E402
+
+# 판정에 쓰는 기하(PeopleStop 기본값과 같다). 띠는 로봇 앞 곧은 띠로 어림한다(경로는 통로 안에서 거의 곧다)
+FRONT = 0.04
+HALF = 0.076
+SLOW = 0.30
+STILL_MPS = 0.01  # 이보다 느리면 섰다
+GO_MPS = 0.02  # 이보다 빠르면 다시 간다
+SPEED_WINDOW_S = 0.2
+
+
+def speeds(truth, window=SPEED_WINDOW_S):
+    """(t, 속도 m/s): window 앞 자세와의 거리 / 시간. 판 첫머리처럼 창이 반도 안 차면 속도는 None."""
+    out, j = [], 0
+    for t, x, y, _ in truth:
+        while truth[j][0] < t - window:
+            j += 1
+        dt = t - truth[j][0]
+        out.append((t, math.dist((x, y), truth[j][1:3]) / dt if dt >= window / 2 else None))
+    return out
+
+
+def mover_at(rec, k_name, t):
+    """그 시각의 mover 자세(기록에서 t 직후)."""
+    track = rec["movers"]
+    times = [m[0] for m in track]
+    k = min(bisect_left(times, t), len(times) - 1)
+    return tuple(track[k][1 + k_name])
+
+
+def in_zone(robot, pose, radius, half=HALF, front=FRONT, reach=SLOW):
+    """사람(중심이 몸 앞면 앞)이 로봇 앞 곧은 띠(몸 앞면에서 reach, 중심선에서 half) 안에 몸이 걸쳤는가."""
+    x, y, yaw = robot
+    dx, dy = pose[0] - x, pose[1] - y
+    c, s = math.cos(yaw), math.sin(yaw)
+    fx, fy = c * dx + s * dy, -s * dx + c * dy
+    return fx > front and abs(fy) <= half + radius and fx - radius - front <= reach
+
+
+def leg_people(rec, cfg, body):
+    """한 판의 사람 지표. 사람이 없는 판은 사람 칸이 None이다."""
+    t0, t1 = rec["t_start"], rec["t_end"]
+    truth = mt.within(rec["truth"], t0, t1)
+    names = rec.get("movers_names", [])
+    people = [(i, cfg["movers"][n]) for i, n in enumerate(names) if n.startswith("p_")]
+    waits = mt.within(rec.get("people_wait", []), t0, t1)
+    rises = sum(1 for a, b in zip([(0, False)] + waits, waits, strict=False) if b[1] and not a[1])
+    wait_s = sum(b[0] - a[0] for a, b in zip(waits, waits[1:], strict=False) if a[1])
+    out = {"scenario": rec["scenario"], "repeat": rec["repeat"], "status": rec["status"],
+           "waits": rises, "wait_s": wait_s, "person_min_m": None, "contacts": None,
+           "stop_s": None, "resume_s": None}
+    if not people or not truth or not rec["movers"]:
+        return out
+    dist = []
+    for t, x, y, yaw in truth:
+        shape = mv.to_world(body, x, y, yaw)
+        dist.append((t, min(mv.poly_dist(shape, mv.mover_shape(m, mover_at(rec, i, t)))
+                            for i, m in people)))
+    out["person_min_m"] = min(d for _, d in dist)
+    out["contacts"] = mt.events_below(dist, cfg["collision_m"])
+    # 정지까지: 사람이 처음 띠(감속 구간)에 든 때부터, 그 뒤 한 번 움직였던 로봇이 처음 선 때까지
+    vel = speeds(truth)
+    moved = [False] * len(vel)
+    for k, (_, v) in enumerate(vel):
+        moved[k] = (k > 0 and moved[k - 1]) or (v is not None and v > GO_MPS)
+    zone = [any(in_zone(p[1:4], mover_at(rec, i, p[0]), m.size[0]) for i, m in people)
+            for p in truth]
+    first = next((k for k, z in enumerate(zone) if z), None)
+    if first is None:
+        return out
+    stop = next((k for k in range(first, len(vel))
+                 if moved[k] and vel[k][1] is not None and vel[k][1] < STILL_MPS), None)
+    if stop is None:
+        return out
+    out["stop_s"] = vel[stop][0] - truth[first][0]
+    # 다시 출발까지: 선 뒤 사람이 띠에서 나간 때부터 다시 움직인 때까지
+    clear = next((k for k in range(stop, len(zone)) if not zone[k]), None)
+    if clear is None:
+        return out
+    go = next((k for k in range(clear, len(vel)) if vel[k][1] is not None and vel[k][1] > GO_MPS),
+              None)
+    if go is not None:
+        out["resume_s"] = vel[go][0] - truth[clear][0]
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--legs", required=True, nargs="+", help="folders with leg json files")
+    ap.add_argument("--out", required=True, help="csv file")
+    args = ap.parse_args(argv)
+    cfg = mv.load(args.config)
+    body, statics = mt.footprint(), mt.arena_rects()
+    rows = []
+    for folder in args.legs:
+        for path in sorted(glob.glob(str(Path(folder) / "*.json"))):
+            rec = json.loads(Path(path).read_text(encoding="utf-8"))
+            row = leg_people(rec, cfg, body)
+            base = mt.leg_metrics(rec, cfg, body, statics)
+            row.update(ok=base["ok"], time_s=base["time_s"], blocked=base["blocked"],
+                       collisions=base["collisions"], body_min_m=base["body_min_m"])
+            rows.append(row)
+    if not rows:
+        print("no legs", file=sys.stderr)
+        return 1
+    with open(args.out, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    for scenario in sorted({r["scenario"] for r in rows}):
+        rs = [r for r in rows if r["scenario"] == scenario]
+
+        def vals(key, rs=rs):
+            return [r[key] for r in rs if r[key] is not None]
+        mins, stops, goes = vals("person_min_m"), vals("stop_s"), vals("resume_s")
+        print(f"{scenario}: {len(rs)} legs, ok {sum(r['ok'] for r in rs)}, "
+              f"contacts {sum(vals('contacts'))}, person_min {min(mins) if mins else None}, "
+              f"stop_s max {max(stops) if stops else None}, resume_s max "
+              f"{max(goes) if goes else None}, waits {sum(r['waits'] for r in rs)}, "
+              f"blocked {sum(r['blocked'] for r in rs)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -17,7 +17,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import metrics as mt  # noqa: E402
@@ -100,6 +100,8 @@ class Bench(Node):
         self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 50)
         self.create_subscription(LaserScan, f"/{ns}/scan", self._on_scan, qos_profile_sensor_data)
         self.create_subscription(NavPath, f"/{ns}/plan", self._on_plan, 10)
+        # 사람 앞 정지(people_stop:=true)의 기다림 신호. 끈 판에서는 오지 않아 빈 목록으로 남는다
+        self.create_subscription(Bool, f"/{ns}/people_wait", self._on_people_wait, 10)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -172,6 +174,10 @@ class Bench(Node):
         if self.rec is not None and msg.poses:
             pts = [[q.pose.position.x, q.pose.position.y] for q in msg.poses]
             self.rec["plans"].append([self.now(), pts])
+
+    def _on_people_wait(self, msg):
+        if self.rec is not None:
+            self.rec["people_wait"].append([self.now(), bool(msg.data)])
 
     def _on_scan(self, msg):
         if self.rec is not None:
@@ -257,7 +263,8 @@ class Bench(Node):
 
     @staticmethod
     def new_rec():
-        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": []}
+        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": [],
+                "people_wait": []}
 
     def pose(self):
         return None if self.robot is None else [*self.robot, self.robot_yaw]

@@ -23,7 +23,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import BatteryState
-from std_msgs.msg import Float32, Header
+from std_msgs.msg import Bool, Float32, Header
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
@@ -54,6 +54,7 @@ from pode_fsm.obstacle_report import CLEAR, UNKNOWN, clear_answer, nearest_ahead
 from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_ros import OrderMaps, OrderMarkers
 from pode_fsm.params_ros import declare_fsm_params
+from pode_fsm.people_wait import PeopleWait
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
@@ -107,6 +108,9 @@ class PodeFsmNode(Node):
         declare("map_topic", "map")
         declare("keepout_mask_topic", "keepout_filter_mask")
         declare("order_markers_topic", "order_markers")
+        # 사람 앞 정지(TT-73)의 기다림 신호. 비면 받지 않는다(기본, main과 같음)
+        declare("people_wait_topic", "")
+        declare("people_wait_timeout_s", 1.0)
         plan_defaults = PlanParams()
         declare("move_plan_report", True)
         declare("move_plan_source_topic", "plan_kept")
@@ -184,6 +188,11 @@ class PodeFsmNode(Node):
         self.create_subscription(
             OccupancyGrid, get("costmap_topic").value, self._on_costmap,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE), callback_group=group)
+        self._people: PeopleWait | None = None
+        if get("people_wait_topic").value:
+            self._people = PeopleWait(float(get("people_wait_timeout_s").value))
+            self.create_subscription(Bool, get("people_wait_topic").value, self._on_people_wait,
+                                     10, callback_group=group)
         if get("battery_topic").value:
             kinds = {"BatteryState": (BatteryState, self._on_battery),
                      "Float32": (Float32, self._on_battery_percent)}
@@ -382,6 +391,10 @@ class PodeFsmNode(Node):
         if math.isfinite(msg.data):
             self._battery = min(max(float(msg.data), 0.0), 100.0)
 
+    def _on_people_wait(self, msg: Bool) -> None:
+        with self._lock:
+            self._people.see(msg.data, time.monotonic())
+
     # ---- TF로 로봇 위치와 코스트맵 변환 얻기 ----
     def _pose(self):
         if self._nm is not None:
@@ -467,7 +480,12 @@ class PodeFsmNode(Node):
     # ---- 경로 점에 장애물이 있는지 검사 ----
     def _obstacle(self, points) -> bool:
         costmap = self._costmap
-        if self._nm is not None or costmap is None or not points:
+        if self._nm is not None or not points:
+            return False
+        # 사람 앞 정지가 기다리는 동안은 앞에 물체가 있는 것으로 본다(띠가 costmap 검사보다 넓다)
+        if self._people is not None and self._people.active(time.monotonic()):
+            return True
+        if costmap is None:
             return False
         grid, frame, _ = costmap
         if frame and frame != self._map_frame:
