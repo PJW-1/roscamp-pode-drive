@@ -841,3 +841,30 @@ TEST(MatchVotes, A270DegreeScanUsesEveryDirection)
   EXPECT_GT(part.stay, 0.65 * full.stay);
   EXPECT_LT(part.move, 20);
 }
+
+// 의심 뒤 hold의 일부(0.6 s)만 scan이 오고 끊긴다: 끝 scan이 0.5 s 안이어도 새 scan이 hold만큼
+// 덮지 않았으니 확정하지 않고, 그 뒤에는 모름이다
+TEST(MatchWatch, ScansCoveringOnlyPartOfTheHoldDoNotConfirm)
+{
+  MatchWatch mw{matchParams()};
+  std::mt19937 rng(1);
+  const Pose2 body{1.0, 0.5, 0.0};
+  double suspect = -1.0;
+  bool no_progress = false, ready_late = false;
+  for (int k = 0; k * 0.05 <= 8.0 + 1e-9; ++k) {
+    const double t = k * 0.05;
+    const bool stopped = suspect >= 0.0;
+    mw.addOdom(t, stopped ? 0.0 : 0.12, 0.0, 0.05);
+    if ((!stopped || t <= suspect + 0.6 + 1e-9) && k % 2 == 0) {
+      mw.addScan(t, wallScan(body, kArena, rng, 0.01), -M_PI, 2.0 * M_PI / 640.0, 0.05, 12.0,
+        kLaser);
+    }
+    const auto s = mw.evaluate(t);
+    if (s.suspect && suspect < 0.0) {suspect = t;}
+    no_progress = no_progress || s.no_progress;
+    if (suspect >= 0.0 && t > suspect + 0.6 + 0.5 + 0.1) {ready_late = ready_late || s.ready;}
+  }
+  ASSERT_GT(suspect, 0.0);
+  EXPECT_FALSE(no_progress);
+  EXPECT_FALSE(ready_late);
+}
