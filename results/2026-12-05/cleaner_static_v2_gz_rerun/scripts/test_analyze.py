@@ -237,6 +237,15 @@ def _lap(done, extra=(), left=None, lost=(), laps_end=520.0):
     return sorted(ev)
 
 
+def _put_after(events, first, then):
+    """같은 시각 사건의 기록 차례를 정한다: then(시각, 코드)을 first(시각, 코드) 바로 뒤로 옮긴다.
+    _lap은 (시각, 코드) 순으로 정렬하므로, 관제가 낸 차례를 흉내 낼 때 쓴다."""
+    ev = list(events)
+    item = ev.pop(next(i for i, e in enumerate(ev) if tuple(e[:2]) == then))
+    ev.insert(next(i for i, e in enumerate(ev) if tuple(e[:2]) == first) + 1, item)
+    return ev
+
+
 def _mover(xy, t=5.0, removed=None):
     out = [{"t": t, "ev": "place", "ok": True}, {"t": t + 1, "ev": "model", "x": xy[0], "y": xy[1]}]
     if removed is not None:
@@ -254,7 +263,7 @@ def _facts(run, truth, events, mover, watch=None, states=None, odom=()):
 def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, failed=None,
            left_lost=None, false_alert=False, np_event=False, stuck=False, laps_end=520.0,
            no_rest=False, far_alerts=False, events_off=False, model_dx=0.0, model=True,
-           place_t=5.0, sent_at=None):
+           place_t=5.0, sent_at=None, reorder=None):
     """V1 · V3 꼴: 상자가 그대로라 rest_lines가 남긴 부분이 되고 다시 시도도 막힌다.
 
     sent_at: 첫 다시 시도 줄을 보낸 시각(기본은 다시 시도 사건 1 s 뒤). 관제는 다시 시도 사건과 같은 시각에 보낸다."""
@@ -286,6 +295,8 @@ def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, fail
     events = _lap(done, extra, left=100, lost=lost, laps_end=laps_end)
     if events_off:
         events = []
+    if reorder is not None:
+        events = reorder(events)
     mover = (_mover((box[0] + model_dx, box[1]), place_t) if model
              else [{"t": place_t, "ev": "place", "ok": True}])
     return _facts(run, _stop_before(box, gap), events, mover, watch=[(118.0, True, False, False)])
@@ -321,6 +332,14 @@ def test_rerun_v3_retry_lines_sent_at_the_same_instant_as_the_retry_event_count_
 
 def test_rerun_a_retry_line_sent_before_the_retry_event_does_not_count():
     f = _v1(sent_at=299.9)
+    assert f["retry_sent"] == []
+    assert analyze.judge(f)["checks"]["line6_retry_sent"] is False
+
+
+def test_rerun_a_retry_line_sent_at_the_same_instant_but_recorded_before_the_retry_event_does_not_count():
+    # Codex(G6 결과 검토): 같은 시각이면 기록 차례로 앞뒤를 가린다
+    f = _v1(sent_at=300.0, reorder=lambda ev: _put_after(ev, (300.0, "CLEAN_SENT"),
+                                                         (300.0, "CLEAN_OBSTACLE_RETRY")))
     assert f["retry_sent"] == []
     assert analyze.judge(f)["checks"]["line6_retry_sent"] is False
 
@@ -402,7 +421,7 @@ def test_a_bad_v3_run_fails_the_right_check(kw, failed):
 
 
 def _v2(*, retry_done=True, failed=False, left=0, rest=True, note=True, line6_done=False,
-        retry_done_at=330.0):
+        retry_done_at=330.0, reorder=None):
     pytest.importorskip("fleet_core")
     box = scenes.SCENES["line"].xy
     hit = (box[0] - 0.04, box[1])
@@ -421,7 +440,23 @@ def _v2(*, retry_done=True, failed=False, left=0, rest=True, note=True, line6_do
         extra.append((320.0, "CLEAN_OBSTACLE", "pode3", P.retry_failed_line(14, "line 6", hit, 50)))
     events = _lap(done, extra, left=left if note else None,
                   lost=["line 14 (retry of line 6)"] if left else ())
+    if reorder is not None:
+        events = reorder(events)
     return _facts("v2_1", _stop_before(box, 0.03), events, _mover(box, removed=126.0))
+
+
+def test_rerun_a_retry_line_done_at_the_retry_event_instant_before_it_was_sent_does_not_count():
+    # Codex(G6 결과 검토): 다시 시도 사건 300 s, 보냄 301 s, 끝냄 300 s(사건 뒤 차례)는 끝낸 것으로 세지 않는다
+    f = _v2(retry_done_at=300.0, reorder=lambda ev: _put_after(ev, (300.0, "CLEAN_OBSTACLE_RETRY"),
+                                                               (300.0, "CLEAN_LINE_DONE")))
+    assert f["retry_done_after"] == []
+    assert analyze.judge(f)["verdict"] == "fail"
+
+
+def test_rerun_a_retry_line_done_at_the_retry_event_instant_in_sorted_order_does_not_count():
+    f = _v2(retry_done_at=300.0)
+    assert f["retry_done_after"] == []
+    assert analyze.judge(f)["verdict"] == "fail"
 
 
 def test_a_good_v2_run_passes():
@@ -495,7 +530,7 @@ def test_missing_watch_or_state_samples_are_undetermined(kw, unknown):
 
 
 def _v7(*, resends=1, resend_early=False, failed_cells=38, deferred=True, gap=0.03, back_at=122.0,
-        failed_at=165.0, extra=()):
+        failed_at=165.0, extra=(), reorder=None):
     pytest.importorskip("fleet_core")
     box = scenes.SCENES["edge"].xy
     hit = (box[0] - 0.04, box[1])
@@ -517,8 +552,23 @@ def _v7(*, resends=1, resend_early=False, failed_cells=38, deferred=True, gap=0.
     if failed_cells is not None:
         ev.append((failed_at, "CLEAN_OBSTACLE", "pode3", P.edge_retry_failed(1, hit, failed_cells)))
     events = _lap(range(14), ev, left=failed_cells or 0, lost=["edge 1"])
+    if reorder is not None:
+        events = reorder(events)
     return _facts("v7_1", _stop_before(box, gap, t_stop=120.0, t_end=126.0), events,
                   _mover(box, 90.0))
+
+
+def test_rerun_an_edge_back_at_the_same_instant_right_after_the_deferral_counts():
+    # 재판 v7_1: CLEAN_LINE_DEFERRED edge 1과 CLEAN_EDGE_BACK이 모두 134.804 s(미룸 뒤 차례)였다
+    f = _v7(back_at=121.1, reorder=lambda ev: _put_after(ev, (121.1, "CLEAN_LINE_DEFERRED"),
+                                                         (121.1, "CLEAN_EDGE_BACK")))
+    assert f["edge_back_after_defer"] == 1
+    assert analyze.judge(f)["verdict"] == "pass", analyze.judge(f)
+
+
+def test_rerun_an_edge_back_at_the_same_instant_recorded_before_the_deferral_does_not_count():
+    f = _v7(back_at=121.1)  # 정렬하면 CLEAN_EDGE_BACK이 CLEAN_LINE_DEFERRED 앞
+    assert f["edge_back_after_defer"] == 0
 
 
 def test_a_good_v7_run_passes():
@@ -620,7 +670,7 @@ def test_v7_a_requeued_leg_sent_again_is_not_a_second_resend():
 
 
 def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0, dip=False,
-         still_end=240.0, odom=None):
+         still_end=240.0, odom=None, extra=()):
     pytest.importorskip("fleet_core")
     cyl = scenes.SCENES["r2"].xy
     stand = (1.38, 0.083)
@@ -641,10 +691,29 @@ def _v8b(no_progress_at=None, sent_after=False, edge_done=False, cyl_err=0.0, di
             ev.append((no_progress_at + 5, "CLEAN_SENT", "pode3", P.sent("edge", 2)))
     if edge_done:
         ev.append((260.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(1, 2)))
+    ev += list(extra)
     mover = _mover((cyl[0] + cyl_err, cyl[1]), 190)
     pairs = [(t, t) for t, *_ in truth["pode3"]]
     return analyze.facts_of("v8b_1", truth, odom, sorted(watch), [(200.0, "MOVING")],
                             _lap(range(14), ev, left=0), mover, pairs)
+
+
+def test_rerun_a_send_at_the_same_instant_right_after_no_progress_counts():
+    # Codex(G6 결과 검토): 진행 없음과 같은 시각이라도 그 뒤 차례로 보낸 명령은 센다
+    t = 211.5 + 0.2  # _v8b가 CLEAN_NO_PROGRESS를 내는 시각
+    f = _v8b(no_progress_at=211.5, extra=[(t, "CLEAN_SENT", "pode3", P.sent("edge", 2))])
+    assert f["sent_after_no_progress"] == 1
+    assert analyze.judge(f)["checks"]["no_sent_after_no_progress"] is False
+
+
+def test_rerun_a_send_at_the_same_instant_recorded_before_no_progress_does_not_count():
+    t = 211.5 + 0.2
+    events = _put_after(_lap(range(14), [(150.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)),
+                                         (t, "CLEAN_NO_PROGRESS", "pode3", "edge 1: at (1.38, 0.08)"),
+                                         (t, "CLEAN_SENT", "pode3", P.sent("edge", 2))], left=0),
+                        (t, "CLEAN_SENT"), (t, "CLEAN_NO_PROGRESS"))
+    assert [c for tt, c, *_ in events if tt == t] == ["CLEAN_SENT", "CLEAN_NO_PROGRESS"]
+    assert analyze.count_after(events, "CLEAN_NO_PROGRESS", "CLEAN_SENT") == 0
 
 
 def test_v8b_catches_the_wedge_in_time():

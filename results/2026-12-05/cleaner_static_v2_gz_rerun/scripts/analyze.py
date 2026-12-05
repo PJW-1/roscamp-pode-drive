@@ -187,14 +187,48 @@ def rtf(pairs):
 
 
 # ---- 사건 ----
-def numbered(events, code, kind="line", before=math.inf, after=-math.inf, since=-math.inf):
-    """code 사건(pode3)의 detail이 '<kind> <번호>'로 시작하는 번호들(after < 시각 < before, since <= 시각)."""
+def numbered(events, code, kind="line", before=math.inf, after=-math.inf):
+    """code 사건(pode3)의 detail이 '<kind> <번호>'로 시작하는 번호들(after < 시각 < before)."""
     out = set()
     for t, c, s, detail in events:
         m = WHAT.match(detail)
-        if c == code and s == CLEANER and after < t < before and since <= t and m and m.group(1) == kind:
+        if c == code and s == CLEANER and after < t < before and m and m.group(1) == kind:
             out.add(int(m.group(2)))
     return out
+
+
+# 관제는 한 처리에서 여러 사건을 같은 시각으로 낸다(예: CLEAN_OBSTACLE_RETRY와 첫 다시 시도 줄의 CLEAN_SENT,
+# CLEAN_LINE_DEFERRED와 CLEAN_EDGE_BACK). 사건 목록은 bag에 기록된 차례 그대로이므로 "어떤 사건 뒤"는
+# 시각이 아니라 기록 차례로 가린다(12-05 오후 재판 뒤 고침).
+def first_index(events, code, pred=None, before=math.inf):
+    """code 사건(pode3) 가운데 pred(detail)를 채우는 첫 사건의 기록 차례(before 전만). 없으면 None."""
+    return next((i for i, (t, c, s, d) in enumerate(events)
+                 if c == code and s == CLEANER and t < before and (pred is None or pred(d))), None)
+
+
+def count_from(events, k, code):
+    """기록 차례 k보다 뒤인 code 사건(pode3) 수. k가 None이면 0."""
+    return 0 if k is None else sum(1 for _, c, s, _ in events[k + 1:] if c == code and s == CLEANER)
+
+
+def count_after(events, first_code, code):
+    """첫 first_code 사건(pode3)보다 기록 차례가 뒤인 code 사건 수. first_code 사건이 없으면 0."""
+    return count_from(events, first_index(events, first_code), code)
+
+
+def done_after_sent(events, k, lines, before=math.inf):
+    """기록 차례 k 뒤에 보내고(CLEAN_SENT) 그 뒤에 끝낸(CLEAN_LINE_DONE) 줄 번호들(lines 가운데, before 전)."""
+    sent, done = set(), set()
+    for t, c, s, d in ([] if k is None else events[k + 1:]):
+        m = WHAT.match(d)
+        if s != CLEANER or t >= before or not m or m.group(1) != "line" or int(m.group(2)) not in lines:
+            continue
+        n = int(m.group(2))
+        if c == "CLEAN_SENT":
+            sent.add(n)
+        elif c == "CLEAN_LINE_DONE" and n in sent:
+            done.add(n)
+    return sorted(done)
 
 
 def first(events, code, source=CLEANER, after=-math.inf):
@@ -432,13 +466,13 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["rests"] = rests
     f["retries"] = len(retry_t)
     f["retry_of"] = {str(n): what for n, what in sorted(retry_of.items())}  # 다시 시도 줄 -> 원래 줄
-    # 관제는 다시 시도 사건과 같은 시각에 첫 다시 시도 줄을 보낸다(12-05 오후 재판 v1_1: 둘 다 122.5 s).
-    # 그래서 다시 시도 사건과 같은 시각의 사건도 그 뒤로 센다
-    f["retry_sent"] = sorted(numbered(events, "CLEAN_SENT", "line", before, since=retry_t[0])
-                             & set(retry_of)) if retry_t else []
-    # 다시 시도 사건 뒤(같은 시각 포함)에 끝낸 다시 시도 줄(차례를 본다)
-    f["retry_done_after"] = sorted(numbered(events, "CLEAN_LINE_DONE", "line", before, since=retry_t[0])
-                                   & set(retry_of)) if retry_t else []
+    # 첫 다시 시도 사건보다 기록 차례가 뒤인 것만 센다. 관제는 첫 다시 시도 줄을 그 사건과 같은 시각에
+    # 보낸다(12-05 오후 재판 v1_1: 둘 다 122.5 s)
+    k_retry = first_index(events, "CLEAN_OBSTACLE_RETRY", RETRY.match, before)
+    f["retry_sent"] = (sorted(numbered(events[k_retry + 1:], "CLEAN_SENT", "line", before) & set(retry_of))
+                       if k_retry is not None else [])
+    # 다시 시도 사건 뒤에 보내고 그 뒤에 끝낸 다시 시도 줄(차례를 본다)
+    f["retry_done_after"] = done_after_sent(events, k_retry, set(retry_of), before)
     f["retry_failed"] = failed
     f["cells_left"], f["left_names"], f["covered"] = lap_note(events)
     unknown = f["watch_missing"]
@@ -472,17 +506,16 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
                 f["stopped_before_object"] = True
                 break
     # V7: 처음 미룬 뒤 가장자리 선 위였는가, 큐가 빈 뒤 한 번 다시 보냈는가
-    defer_t = next((t for t, c, s, d in events if c == "CLEAN_LINE_DEFERRED" and s == CLEANER
-                    and WHAT.match(d) and WHAT.match(d).groups() == ("edge", "1")), None)
+    defer_i = first_index(events, "CLEAN_LINE_DEFERRED",
+                          lambda d: WHAT.match(d) and WHAT.match(d).groups() == ("edge", "1"))
+    defer_t = None if defer_i is None else events[defer_i][0]
     f["on_edge_after_defer"] = None
     if defer_t is not None and truth.get(CLEANER):
         _, x, y, _ = min(truth[CLEANER], key=lambda s: abs(s[0] - defer_t))
         f["on_edge_after_defer"] = _on_edge((x, y))
-    # 미룬 뒤의 후진만 센다
-    f["edge_back_after_defer"] = (0 if defer_t is None else
-                                  sum(1 for t, c, s, _ in events
-                                      if c == "CLEAN_EDGE_BACK" and s == CLEANER and t > defer_t))
-    resends, consistent = edge_resends(events, 1, defer_t)
+    # 미룬 뒤(기록 차례)의 후진만 센다. 관제는 미룸과 같은 시각에 후진을 보낸다(재판 v7_1: 134.804 s)
+    f["edge_back_after_defer"] = count_from(events, defer_i, "CLEAN_EDGE_BACK")
+    resends, consistent = edge_resends(events, 1, defer_i)
     f["edge1_resends"] = len(resends)
     f["edge1_resend_times"] = [t for t, _ in resends]
     # 가장자리 큐가 빈 뒤(미룬 다리를 다시 넣을 때) 보냈는가. 사건이 큐로 설명되지 않으면 None
@@ -497,10 +530,8 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
                                     next((t - onset for t in np_times if t >= onset), None))
     f["suspect_after_onset"] = (None if onset is None or unknown else
                                 next((t - onset for t, _, s, _ in watch if s and t >= onset), None))
-    np_event = first(events, "CLEAN_NO_PROGRESS")
-    f["sent_after_no_progress"] = (0 if np_event is None else
-                                   sum(1 for t, c, s, _ in events
-                                       if c == "CLEAN_SENT" and s == CLEANER and t > np_event))
+    # 진행 없음보다 기록 차례가 뒤인 보냄(같은 시각 포함)
+    f["sent_after_no_progress"] = count_after(events, "CLEAN_NO_PROGRESS", "CLEAN_SENT")
     # edge 1 끝점 예외는 첫 CLEAN_SENT edge 1 뒤의 참 자세만 본다(재판 기준 2절 1번)
     sent1 = next((t for t, c, s, d in events if c == "CLEAN_SENT" and s == CLEANER
                   and (m := WHAT.match(d)) and m.group(1) == "edge" and int(m.group(2)) == 1), None)
@@ -510,15 +541,15 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     return f
 
 
-def edge_resends(events, k, defer_t):
-    """cleaning.py _clean_edge의 가장자리 큐를 사건으로 되짚어, defer_t 뒤 다리 k를 다시 보낸 것들
+def edge_resends(events, k, defer_i):
+    """cleaning.py _clean_edge의 가장자리 큐를 사건으로 되짚어, 기록 차례 defer_i 뒤 다리 k를 다시 보낸 것들
     [(시각, 큐가 빈 뒤 미룬 다리를 다시 넣어 보냈는가)]과 사건이 그 큐로 설명되는지를 돌려준다.
     큐는 바퀴마다 [0, 1, 2, 3]이고 보낼 때(CLEAN_SENT) 앞에서 빠진다. 미룸(CLEAN_LINE_DEFERRED)은 기다림으로,
     포기(CLEAN_LINE_SKIPPED, 다시 막힌 retry failed)는 빠짐으로 간다. 큐가 비어야 기다림을 다시 넣는다
     (cleaning.py _clean_edge). 비키기 등으로 거둔 다리(끝 · 미룸 사건 없이 같은 다리를 다시 보냄)는
     _clean_requeue가 큐 맨 앞에 되돌린 것으로 보고 다시 보냄으로 세지 않는다."""
     queue, waiting, inflight, out, ok, refilled = list(range(EDGES)), [], None, [], True, set()
-    for t, c, s, d in events:
+    for i, (t, c, s, d) in enumerate(events):
         if s != CLEANER:
             continue
         w = WHAT.match(d)
@@ -541,7 +572,7 @@ def edge_resends(events, k, defer_t):
             else:
                 ok = False
             inflight = j
-            if j == k and defer_t is not None and t > defer_t:
+            if j == k and defer_i is not None and i > defer_i:
                 out.append((t, refill))
         elif c in ("CLEAN_EDGE_LEG_DONE", "CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED"):
             if inflight == j:
