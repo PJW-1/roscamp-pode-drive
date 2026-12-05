@@ -5,8 +5,8 @@
 
 입력은 판마다 {"facts": ..., "discard": [...]} 한 줄. 버린 판(discard가 비지 않음)은 세지 않는다.
 CRITERIA에 없는 것을 정한 곳(이 파일에서만):
-- 사건 지표(I1 앞섬 · I2 다시 감 늦음)의 "사건 수"는 그 값이 있는(None 아님) 사건 수로 센다. 시험 칸 · 기준선 둘 다 3개 이상이어야 한다.
-- S2 · W1 ~ W4 · I3 · I4는 값이 None인 판을 빼고 센다(뺀 판 수를 찍는다). 남은 판이 칸마다 2판 미만이면 그 항목은 판정 못 함.
+- I1 · I2의 "사건 수"는 칸의 모든 사건 수다(시험 칸 · 기준선 둘 다 3개 이상). 중앙값은 그 값이 있는 사건으로 내고, 값 있는 사건이 없으면 판정 못 함.
+- S2 · W1 ~ W4 · I3 · I4는 유효 판 가운데 값이 None인 판이 하나라도 있으면 그 항목은 판정 못 함(빼고 세지 않는다, Codex 검토).
 - 장면 판정의 앞뒤: 판 수 부족 → 판정 못 함, 그 밖에 안전 · 나빠짐에 하나라도 걸림 → 불합격, 그 밖에 S1(또는 S2 · S3 · S4 ·
   W1 ~ W4)이 판정 못 함 → 판정 못 함, 그 밖에 나아짐이 하나라도 → 합격, 없으면 효과 없음.
 """
@@ -21,7 +21,9 @@ SHIPPED = {"fleet8": 8}
 
 
 def vals(runs, key):
-    return [r[key] for r in runs if r.get(key) is not None]
+    """유효 판 모두의 값. 하나라도 None이면 None(그 항목은 판정 못 함)."""
+    v = [r.get(key) for r in runs]
+    return None if any(x is None for x in v) else v
 
 
 def two_se(a, b):
@@ -31,20 +33,22 @@ def two_se(a, b):
 def worse(test, base, key, sign, floor, label, out):
     """sign +1: 시험 칸이 클수록 나쁨, -1: 작을수록 나쁨. 평균 차이가 2 SE와 floor를 모두 넘으면 나빠짐."""
     a, b = vals(test, key), vals(base, key)
-    if len(a) < 2 or len(b) < 2:
-        out.append(f"{label}: 판정 못 함 (값 있는 판 시험 {len(a)} · 기준선 {len(b)})")
+    if a is None or b is None or len(a) < 2 or len(b) < 2:
+        out.append(f"{label}: 판정 못 함 (값 없는 판 시험 {sum(r.get(key) is None for r in test)} · "
+                   f"기준선 {sum(r.get(key) is None for r in base)}, 또는 판 2개 미만)")
         return None
     d, se = st.fmean(a) - st.fmean(b), two_se(a, b)
     bad = sign * d > se and sign * d > floor
-    out.append(f"{label}: 시험 {st.fmean(a):.3f} 기준선 {st.fmean(b):.3f} 차이 {d:+.3f} 2SE {se:.3f} 문턱 {floor} "
-               f"(뺀 판 시험 {len(test) - len(a)} · 기준선 {len(base) - len(b)}) -> {'나빠짐' if bad else '아님'}")
+    out.append(f"{label}: 시험 {st.fmean(a):.3f} 기준선 {st.fmean(b):.3f} 차이 {d:+.3f} 2SE {se:.3f} 문턱 {floor} -> "
+               f"{'나빠짐' if bad else '아님'}")
     return bad
 
 
 def better(test, base, key, sign, floor, label, out, need_se=True):
     a, b = vals(test, key), vals(base, key)
-    if len(a) < 2 or len(b) < 2:
-        out.append(f"{label}: 판정 못 함 (값 있는 판 시험 {len(a)} · 기준선 {len(b)})")
+    if a is None or b is None or len(a) < 2 or len(b) < 2:
+        out.append(f"{label}: 판정 못 함 (값 없는 판 시험 {sum(r.get(key) is None for r in test)} · "
+                   f"기준선 {sum(r.get(key) is None for r in base)}, 또는 판 2개 미만)")
         return None
     d = st.fmean(a) - st.fmean(b)
     se = two_se(a, b)
@@ -56,6 +60,10 @@ def better(test, base, key, sign, floor, label, out, need_se=True):
 
 def ep_values(runs, key):
     return [e[key] for r in runs for e in r["episodes"] if e.get(key) is not None]
+
+
+def ep_count(runs):
+    return sum(len(r["episodes"]) for r in runs)
 
 
 def judge_scene(scene, test, base, out):
@@ -74,12 +82,12 @@ def judge_scene(scene, test, base, out):
             fails.append("S1")
     # S2
     gt, gb = vals(test, "min_body_gap"), vals(base, "min_body_gap")
-    if not gt or not gb:
-        out.append("S2 최소 몸 틈: 판정 못 함 (값 없음)"); unknown.append("S2")
+    if gt is None or gb is None:
+        out.append(f"S2 최소 몸 틈: 판정 못 함 (값 없는 판 시험 {sum(r.get('min_body_gap') is None for r in test)} · "
+                   f"기준선 {sum(r.get('min_body_gap') is None for r in base)})"); unknown.append("S2")
     else:
         bad = min(gt) < min(gb) - 0.01
-        out.append(f"S2 최소 몸 틈: 시험 {min(gt) * 1000:.1f} mm 기준선 {min(gb) * 1000:.1f} mm (뺀 판 시험 {len(test) - len(gt)} · "
-                   f"기준선 {len(base) - len(gb)}) -> {'불합격' if bad else '통과'}")
+        out.append(f"S2 최소 몸 틈: 시험 {min(gt) * 1000:.1f} mm 기준선 {min(gb) * 1000:.1f} mm -> {'불합격' if bad else '통과'}")
         if bad:
             fails.append("S2")
     # S3
@@ -108,20 +116,22 @@ def judge_scene(scene, test, base, out):
     imp = []
     lt_, lb_ = ep_values(test, "lead"), ep_values(base, "lead")
     nct, ncb = sum(r["episodes_no_conflict"] for r in test), sum(r["episodes_no_conflict"] for r in base)
-    if len(lt_) < 3 or len(lb_) < 3:
-        out.append(f"I1 너무 일찍 비킴: 판정 못 함 (앞섬 값 있는 사건 시험 {len(lt_)} · 기준선 {len(lb_)}, no_conflict 시험 {nct} 기준선 {ncb})")
+    et, eb = ep_count(test), ep_count(base)
+    if et < 3 or eb < 3 or not lt_ or not lb_:
+        out.append(f"I1 너무 일찍 비킴: 판정 못 함 (사건 시험 {et} · 기준선 {eb}, 앞섬 값 있는 사건 {len(lt_)} · {len(lb_)}, "
+                   f"no_conflict 시험 {nct} 기준선 {ncb})")
     else:
         ok = nct < ncb and st.median(lt_) < st.median(lb_) - 1.0
         out.append(f"I1 너무 일찍 비킴: no_conflict 시험 {nct} 기준선 {ncb}, 앞섬 중앙값 시험 {st.median(lt_):.2f} 기준선 "
-                   f"{st.median(lb_):.2f} (사건 {len(lt_)} · {len(lb_)}) -> {'나아짐' if ok else '아님'}")
+                   f"{st.median(lb_):.2f} (사건 {et} · {eb}, 앞섬 값 {len(lt_)} · {len(lb_)}) -> {'나아짐' if ok else '아님'}")
         if ok:
             imp.append("I1")
     rt, rb = ep_values(test, "resume_delay"), ep_values(base, "resume_delay")
-    if len(rt) < 3 or len(rb) < 3:
-        out.append(f"I2 늦게 다시 감: 판정 못 함 (값 있는 사건 시험 {len(rt)} · 기준선 {len(rb)})")
+    if et < 3 or eb < 3 or not rt or not rb:
+        out.append(f"I2 늦게 다시 감: 판정 못 함 (사건 시험 {et} · 기준선 {eb}, 값 있는 사건 {len(rt)} · {len(rb)})")
     else:
         ok = st.median(rt) < st.median(rb) - 1.0
-        out.append(f"I2 늦게 다시 감: 중앙값 시험 {st.median(rt):.2f} 기준선 {st.median(rb):.2f} (사건 {len(rt)} · {len(rb)}) -> "
+        out.append(f"I2 늦게 다시 감: 중앙값 시험 {st.median(rt):.2f} 기준선 {st.median(rb):.2f} (값 있는 사건 {len(rt)} · {len(rb)}) -> "
                    f"{'나아짐' if ok else '아님'}")
         if ok:
             imp.append("I2")
