@@ -132,11 +132,14 @@ case $tray in
      trayw=${TRAY_WINDOWS:-}; traym=${TRAY_MAX_RANGE_M:-}
      # 창 검사는 pode_scan_filter의 parse_windows와 같다: 숫자는 소수 한 개, -180~180, 쌍은 "lo,hi"
      tnum='-?([0-9]+\.?[0-9]*|\.[0-9]+)'
-     tpair="^ *($tnum) *, *($tnum) *$"
+     tpair="^($tnum),($tnum)$"
      tcount=0
+     # 줄바꿈·탭·공백은 어디에도 받지 않는다(parse_windows와 같다). read는 첫 줄만 보므로 먼저 거른다
+     [[ $trayw =~ [[:space:]] ]] &&
+       { echo "bad TRAY_WINDOWS: no whitespace allowed"; exit 2; }
      IFS=';' read -ra tparts <<< "$trayw"
      for tp in "${tparts[@]}"; do
-       [[ $tp =~ ^\ *$ ]] && continue
+       [ -z "$tp" ] && continue
        [[ $tp =~ $tpair ]] && awk -v a="${BASH_REMATCH[1]}" -v b="${BASH_REMATCH[3]}" \
          'BEGIN { exit !(a >= -180 && a <= 180 && b >= -180 && b <= 180) }' ||
          { echo "bad TRAY_WINDOWS: use \"lo,hi;lo,hi\" in degrees within -180..180"; exit 2; }

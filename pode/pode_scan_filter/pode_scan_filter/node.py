@@ -19,6 +19,7 @@ from .wall_band import WallBand, filter_ranges, origin_yaw, parse_strips
 OCCUPIED = 65
 TF_WAIT = Duration(seconds=0.05)
 MAX_TF_AGE_S = 0.1
+TRAY_NAMESPACE = "/pode1"  # 기둥 창은 pode1으로만 쟀다
 
 
 # ---- ScanFilter 노드 생성과 정리 ----
@@ -30,6 +31,10 @@ class ScanFilter(Node):
         self.map_frame = self.declare_parameter("map_frame", "map").value
         # 자기 몸(트레이 기둥) 점 지우기: 창이 비면 꺼짐(scan을 건드리지 않는다)
         self.tray_windows = parse_windows(self.declare_parameter("tray_windows", "").value)
+        if self.tray_windows and self.get_namespace() != TRAY_NAMESPACE:
+            self.get_logger().error(f"tray_windows given in namespace {self.get_namespace()}; the "
+                                    f"windows were measured on pode1 only; tray filter off")
+            self.tray_windows = []
         self.tray_max_range_m = self.declare_parameter("tray_max_range_m", 0.0).value
         if self.tray_windows and not 0.0 < self.tray_max_range_m <= MAX_TRAY_RANGE_M:
             self.get_logger().error(f"tray_windows given but tray_max_range_m "

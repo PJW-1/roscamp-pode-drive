@@ -54,7 +54,8 @@ def test_windows_without_a_range_stay_off(make):
 
 
 def test_with_a_window_and_range_near_points_in_it_become_nan(make):
-    node, sent = make("-p", "tray_windows:=-170,-160", "-p", "tray_max_range_m:=0.12")
+    node, sent = make("-r", "__ns:=/pode1", "-p", "tray_windows:=-170,-160", "-p",
+                      "tray_max_range_m:=0.12")
     node.on_scan(_scan())
     # 입력 NaN 하나 + 창(-170..-160도, 빔 10~19) 안의 열 개
     assert sum(1 for r in sent[0].ranges if r != r) == 1 + 10
@@ -71,5 +72,15 @@ def test_a_range_above_the_bound_stays_off(make):
 
 
 def test_the_bound_itself_is_allowed(make):
-    node, _ = make("-p", "tray_windows:=-170,-160", "-p", "tray_max_range_m:=0.15")
+    node, _ = make("-r", "__ns:=/pode1", "-p", "tray_windows:=-170,-160", "-p",
+                   "tray_max_range_m:=0.15")
     assert node.tray_windows == [(-170.0, -160.0)]
+
+
+@pytest.mark.parametrize("ns", ["/", "/pode2", "/pode3", "/pode10"])
+def test_the_filter_stays_off_unless_the_namespace_is_pode1(make, ns):
+    node, sent = make("-r", f"__ns:={ns}", "-p", "tray_windows:=-170,-160", "-p",
+                      "tray_max_range_m:=0.12")
+    assert node.tray_windows == []
+    node.on_scan(_scan())
+    assert sum(1 for r in sent[0].ranges if r != r) == 1  # only the input NaN

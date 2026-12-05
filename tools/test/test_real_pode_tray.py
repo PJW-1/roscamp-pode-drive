@@ -96,7 +96,7 @@ def test_start_validates_windows_like_parse_windows(tmp_path, windows):
     assert run.returncode == 2 and "bad TRAY_WINDOWS" in run.stdout and args is None
 
 
-@pytest.mark.parametrize("windows", ["170,-170", "-180,180", ".5,10.", "-39,-26; 31,40;"])
+@pytest.mark.parametrize("windows", ["170,-170", "-180,180", ".5,10.", "-39,-26;31,40;"])
 def test_start_accepts_windows_parse_windows_accepts(tmp_path, windows):
     import sys
     sys.path.insert(0, str(KIT.parents[1] / "pode" / "pode_scan_filter"))
@@ -118,3 +118,43 @@ def test_start_allows_a_tray_range_of_exactly_15_cm(tmp_path):
     run, args = _start_args(tmp_path, {"TRAY_FILTER": "1", "TRAY_WINDOWS": "-39,-26",
                                        "TRAY_MAX_RANGE_M": "0.15"})
     assert run.returncode == 0 and "tray_max_range_m:=0.15" in args
+
+
+@pytest.mark.parametrize("windows", ["1,2\n;0,181", "1,2\n", "1, 2", " 1,2", "1,2 ", "1\t,2",
+                                     "-39,-26; 31,40", "1,2;\t3,4"])
+def test_start_refuses_any_whitespace_in_windows(tmp_path, windows):
+    run, args = _start_args(tmp_path, {"TRAY_FILTER": "1", "TRAY_WINDOWS": windows,
+                                       "TRAY_MAX_RANGE_M": "0.12"})
+    assert run.returncode == 2 and "bad TRAY_WINDOWS" in run.stdout and args is None
+
+
+def _guard(mod, ns, windows):
+    import launch
+    from launch.actions import OpaqueFunction
+    ctx = launch.LaunchContext()
+    ctx.launch_configurations.update({"namespace": ns, "tray_windows": windows})
+    [guard] = [a for a in mod.generate_launch_description().entities
+               if isinstance(a, OpaqueFunction) and a._OpaqueFunction__function.__name__ ==
+               "_tray_guard"]
+    return guard.execute(ctx)
+
+
+def _launch_module():
+    _need_launch()
+    spec = importlib.util.spec_from_file_location("real_pode_launch_guard",
+                                                  KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    return mod
+
+
+@pytest.mark.parametrize("ns", ["pode2", "pode3", "pode10", ""])
+def test_launch_refuses_tray_windows_off_pode1(ns):
+    with pytest.raises(ValueError, match="pode1"):
+        _guard(_launch_module(), ns, "-39,-26")
+
+
+@pytest.mark.parametrize("ns, windows", [("pode1", "-39,-26"), ("pode2", ""), ("pode3", "")])
+def test_launch_allows_pode1_with_windows_and_any_robot_without(ns, windows):
+    assert _guard(_launch_module(), ns, windows) in (None, [])

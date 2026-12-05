@@ -76,6 +76,13 @@ def _fsm(context):
     return out
 
 
+def _tray_guard(context):
+    # 트레이 기둥 창은 pode1으로만 쟀다: 다른 로봇에서는 launch를 시작하지 않는다(start.sh와 같은 규칙)
+    if LaunchConfiguration("tray_windows").perform(context).strip() and (
+            LaunchConfiguration("namespace").perform(context) != "pode1"):
+        raise ValueError("tray_windows is for pode1 only (the windows were measured on pode1)")
+
+
 def generate_launch_description():
     arg = LaunchConfiguration
     ns = arg("namespace")
@@ -129,6 +136,7 @@ def generate_launch_description():
         DeclareLaunchArgument("tray_max_range_m", default_value="0.0",
                               description="tray_windows 안에서 이보다 가까운 점만 지운다(m)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
+        OpaqueFunction(function=_tray_guard),
         # ---- 제조사 bringup ----
         GroupAction([
             PushRosNamespace(ns),

@@ -31,7 +31,7 @@ pode1의 lidar가 자기 몸의 트레이 기둥을 장애물로 본다. 이 거
 - 좁은 띠 거르개(`narrow_strips`)와 함께 켜도 된다. 기둥 지우기가 먼저, 띠 거르기가 그 다음이다.
 - AMCL은 원래 `scan`을 읽는다(바뀌지 않음).
 - 대가: 창 안이고 max_range보다 가까운 곳의 진짜 장애물도 costmap에 안 찍힌다. 창을 기둥만큼만 좁게, 거리를 기둥 거리보다 약간만 크게 잡는 이유다.
-- 안전 한도: `TRAY_MAX_RANGE_M`은 0.15 m 이하만 받는다. `start.sh`와 노드(`tray_mask.MAX_TRAY_RANGE_M`)가 모두 그보다 크면 거절한다(노드는 오류를 로그에 남기고 꺼진 채 뜬다). `TRAY_FILTER=1`은 pode1에서만 받는다(`start.sh`가 다른 이름은 거절한다). 창 문법은 `start.sh`와 `parse_windows`가 같다: 숫자는 소수 하나(`1e1`, `+5`, `1..2` 거절), -180~180, 쌍은 `lo,hi`.
+- 안전 한도: `TRAY_MAX_RANGE_M`은 0.15 m 이하만 받는다. `start.sh`와 노드(`tray_mask.MAX_TRAY_RANGE_M`)가 모두 그보다 크면 거절한다(노드는 오류를 로그에 남기고 꺼진 채 뜬다). `TRAY_FILTER=1`은 pode1에서만 받는다(`start.sh`가 다른 이름은 거절한다). 창 문법은 `start.sh`와 `parse_windows`가 같다: 숫자는 소수 하나(`1e1`, `+5`, `1..2` 거절), -180~180, 쌍은 `lo,hi`, 공백·탭·줄바꿈은 어디에도 거절.
 - ±180° 경계: 창 `170,180`과 `-170,-180` 같은 표기는 같은 방향이면 같은 빔을 잡는다(−180° 빔과 +180° 빔 모두). `lo > hi`는 ±180°를 지나는 창이다.
 
 ## 가려지는 자리
@@ -55,12 +55,18 @@ pode1의 lidar가 자기 몸의 트레이 기둥을 장애물로 본다. 이 거
 
 준비: 이 브랜치(`feat/tray-pillar-filter-2026-12-06`)를 pode1에 배포한다(실행서 2절 `deploy.sh`. 거르개 코드 `pode_scan_filter`가 로봇에서 빌드되고, `deploy.sh`가 `tools/real_pode` 전체를 로봇 `~/nav2fleet_real/`로 복사하므로 `tray_scan_probe.py`도 함께 간다 [확정: `tools/real_pode/deploy.sh:71`]). pode1을 자유 공간(벽·사람·다른 로봇이 0.5 m 안에 없는 곳)에 세우고, 아래 명령은 로봇의 `~/nav2fleet_real`에서 친다. 다른 로봇에는 아무것도 켜지 않는다.
 
+ROS 환경: `start.sh`가 안에서 source하는 환경은 내 셸에 남지 않는다. 로봇에서 `tray_scan_probe.py`나 `ros2` 명령(2·5·6·9단계)을 치는 셸마다 먼저 한 번 친다(`tools/real_pode/env.sh` 1행).
+```bash
+cd ~/nav2fleet_real && source env.sh
+```
+
 **측정해야 하는 값: 각도 창(`TRAY_WINDOWS`)과 거리(`TRAY_MAX_RANGE_M`). 둘 다 월요일에 잰 값만 쓴다.**
 
 1. 로봇을 평소처럼 띄운다(거르개는 끈 채). 트레이를 평소 위치에 장착한 상태로.
    ```bash
    cd ~/nav2fleet_real && ./start.sh pode1 <x> <y> <yaw>
    ```
+   **기준 기록(6단계 비교용)**: 거르개가 꺼진 지금, PC의 RViz에서 `/pode1/local_costmap/costmap`과 `/pode1/global_costmap/costmap`을 열고 로봇 뒤 몸 둘레에 기둥 때문에 찍힌 칸을 스크린샷으로 남긴다(파일 이름에 시각과 "off"). 이 기록이 없으면 4단계로 가지 않는다.
 2. 로봇이 선 채로 scan 50장을 받아 가까운 점 덩어리를 본다.
    ```bash
    python3 tray_scan_probe.py --ns pode1 --scans 50 --near 0.25
@@ -70,14 +76,15 @@ pode1의 lidar가 자기 몸의 트레이 기둥을 장애물로 본다. 이 거
    - 제안 거리가 0.15 m를 넘으면 기둥이 아닌 것이 섞인 것이다. 적용하지 말고 사용자에게 알린다.
    - 11-26 기록과 비슷한 4덩어리(약 −39~−26°, +31~+40°)가 나오는지 본다. 크게 다르면 값을 적용하지 말고 사용자에게 알린다.
 3. 같은 자리에서 `--near 0.40`으로도 한 번 돌려, 기둥 말고 가까이 찍히는 것(트레이 가장자리, 케이블)이 더 있는지 본다. 기둥이 아닌 덩어리를 창에 넣지 않는다.
+   **켜기 전 확인(문)**: 현장 책임자가 "이 확인을 한다"고 정했는가(안전 확인 하나를 느슨하게 하는 임시 시험, pode1 한정)? 아니면 여기서 멈춘다. 4단계로 가지 않는다.
 4. 로봇을 내리고(`./stop.sh`) 잰 값으로 pode1에만 켠다. 예(값은 2단계 출력으로 바꾼다):
    ```bash
    TRAY_FILTER=1 TRAY_WINDOWS="<lo,hi;lo,hi>" TRAY_MAX_RANGE_M=<m> ./start.sh pode1 <x> <y> <yaw>
    ```
-   값이 틀리면 `start.sh`가 거절한다(`bad TRAY_WINDOWS` 등). pode2·pode3는 환경변수 없이 평소대로 띄운다.
+   값이 틀리면 `start.sh`가 거절한다(`bad TRAY_WINDOWS` 등. 창에 공백·탭·줄바꿈은 어디에도 못 쓴다: `-39,-26;31,40`). `real_pode.launch.py`를 직접 띄워도 pode1이 아니면 launch가 시작을 거절하고, 노드도 `/pode1` 밖이면 오류를 남기고 꺼진 채 뜬다. pode2·pode3는 환경변수 없이 평소대로 띄운다.
 5. 거르개가 잘 떴는지 파라미터로 본다(실물 launch는 로그 수준이 warn이라 시작 INFO 줄은 안 보이고, `logs/launch_*.log`에는 옛 실행이 섞일 수 있다). 노드 이름은 `/pode1/scan_filter`다(`nav2.launch.py`의 `name="scan_filter"`, namespace pode1).
    ```bash
-   ros2 node list | grep scan_filter
+   ros2 node list | grep -x /pode1/scan_filter
    ros2 param get /pode1/scan_filter tray_windows
    ros2 param get /pode1/scan_filter tray_max_range_m
    ```
@@ -100,8 +107,12 @@ pode1의 lidar가 자기 몸의 트레이 기둥을 장애물로 본다. 이 거
    ```
    꺼진 것은 노드가 없는 것으로 확인한다(`narrow_strips`도 비었으면 거르개 노드가 안 뜬다).
    ```bash
-   ros2 node list | grep scan_filter || echo "scan_filter absent: off"
+   if names=$(ros2 node list 2>/dev/null); then
+     if printf '%s\n' "$names" | grep -qx /pode1/scan_filter; then echo "scan_filter present"
+     else echo "query ok, /pode1/scan_filter absent: off"; fi
+   else echo "ros2 query FAILED: cannot tell (source env.sh? domain?)"; fi
    ```
+   마지막 줄이 나오면 꺼졌다고 보지 않는다.
    `narrow_strips`를 쓰는 실행이면 노드는 남으므로 `ros2 param get /pode1/scan_filter tray_windows`가 빈 문자열이어야 한다.
 
 판정: 6단계에서 기둥 칸이 사라지고 7단계에서 진짜 장애물이 계속 찍히면 통과. 7단계에서 안 찍히면 즉시 끄고 창과 거리를 줄여 다시 한다.

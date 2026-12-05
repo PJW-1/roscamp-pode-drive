@@ -13,6 +13,9 @@ NUMBER = re.compile(r"-?([0-9]+\.?[0-9]*|\.[0-9]+)$")
 
 # ---- 창 목록 "lo,hi; lo,hi"(도, 라이다 scan 각) 읽기. lo > hi면 ±180도를 지나는 창 ----
 def parse_windows(text: str) -> list:
+    # 공백(줄바꿈·탭 포함)은 어디에도 받지 않는다. start.sh도 같은 규칙이다
+    if re.search(r"\s", text):
+        raise ValueError("tray windows must not contain whitespace")
     out = []
     for part in text.split(";"):
         if not part.strip():

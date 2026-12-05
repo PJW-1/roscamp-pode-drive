@@ -83,13 +83,14 @@ def test_the_input_array_is_not_modified():
 
 
 def test_parse_windows():
-    assert parse_windows("") == [] and parse_windows("  ") == []
-    assert parse_windows("-39,-26; 31, 40") == [(-39.0, -26.0), (31.0, 40.0)]
+    assert parse_windows("") == []
+    assert parse_windows("-39,-26;31,40") == [(-39.0, -26.0), (31.0, 40.0)]
     assert parse_windows("170,-170;") == [(170.0, -170.0)]
 
 
 @pytest.mark.parametrize("bad", ["1", "1,2,3", "a,b", "1,nan", "1,inf", "200,10", "1,2;x",
-                                 "1..2,3", "181,20", "1e1,2", "+5,6", "5,"])
+                                 "1..2,3", "181,20", "1e1,2", "+5,6", "5,", "-39,-26; 31,40",
+                                 "1, 2", " 1,2", "1,2 ", "1\t,2", "1,2\n;0,18", "1,2\n;0,181"])
 def test_parse_windows_refuses_bad_text(bad):
     with pytest.raises(ValueError):
         parse_windows(bad)
