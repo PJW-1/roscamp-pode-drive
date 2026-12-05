@@ -1012,8 +1012,11 @@ def test_rerun_a_far_stop_before_the_cylinder_stop_is_skipped():
     seq = (_truth_line(195, 200, 1.10, 1.20, 0.083) + _truth_line(200.1, 202, 1.20, 1.20, 0.083)
            + _truth_line(202.1, 208, 1.20, 1.37, 0.083) + _truth_line(208.1, 240, 1.37, 1.37, 0.083))
     f = _v8b_custom(seq, no_progress_at=210.0)
-    # 정지 시작은 참 속도 계산(0.1 s 앞 표본과 견줌)의 부동소수점 때문에 한 표본 늦을 수 있다
-    assert f["stuck_onset"] == pytest.approx(208.1, abs=0.15)
+    # 끼임 시작은 원기둥 앞 정지 구간의 시작 표본과 정확히 같다(Codex 1회차: 허용 오차를 표본 하나보다 작게).
+    # 그 표본은 참 속도 계산(0.1 s 앞 표본과 견줌)의 부동소수점 때문에 208.1이나 208.2 s다
+    spans = analyze.still_spans(analyze.speeds(seq), 190.0)
+    assert len(spans) == 2 and spans[0][0] < 203.0
+    assert f["stuck_onset"] == spans[1][0] and 208.05 < spans[1][0] < 208.25
     assert analyze.judge(f)["verdict"] == "pass", analyze.judge(f)
 
 
@@ -1128,3 +1131,26 @@ def test_rerun_discard_folder_names_carry_the_date(tmp_path):
     run, rc, ran, gated, judged = _boards(_fresh(tmp_path, "z"), ["v5_1"], pre={"v5_1": "P"})
     names = [p.name for p in (tmp_path / "z").glob("v5_1.discard_*")]
     assert len(names) == 1 and re.fullmatch(r"v5_1\.discard_\d{4}_\d{6}_paramstop", names[0]), names
+
+
+# ---- 재판 판정 도구 Codex 1회차 고침 ----
+
+def test_rerun_edge1_end_at_the_same_instant_as_the_send_does_not_count():
+    # "보낸 뒤": CLEAN_SENT edge 1과 같은 시각의 표본만 끝점에 있으면 예외가 아니다
+    pytest.importorskip("fleet_core")
+    from fleet_core import coverage
+    end = coverage.make_plan(analyze.site()).edges[1][-1]
+    seq = [(150.0, end[0], end[1], 0.0)] + _truth_line(200, 210, 1.20, 1.37, 0.083)         + _truth_line(210.1, 240, 1.37, 1.37, 0.083)
+    f = _v8b_custom(seq)
+    assert f["edge1_sent"] == 150.0 and f["edge1_end_reached"] is False
+
+
+def test_rerun_model_records_before_the_first_place_try_are_ignored():
+    # 놓기 시도 전 모델 기록(다른 자리)은 물체 자세 · 자세 오차에 넣지 않는다
+    cyl = scenes.SCENES["r2"].xy
+    mover = [{"t": 100.0, "ev": "model", "x": cyl[0] + 0.05, "y": cyl[1]},
+             {"t": 185.0, "ev": "place", "ok": True}, {"t": 186.0, "ev": "model", "x": cyl[0], "y": cyl[1]}]
+    seq = _truth_line(200, 210, 1.20, 1.37, 0.083) + _truth_line(210.1, 240, 1.37, 1.37, 0.083)
+    f = _v8b_custom(seq, mover=mover)
+    assert f["object"]["model_xy"] == cyl and f["object"]["model_err"] == 0.0
+    assert analyze.discard(f) == []

@@ -344,7 +344,9 @@ def object_present(mover, obj):
     놓인 시각은 ok: true인 첫 놓기 응답. 그런 응답이 없으면 첫 놓기 시도 뒤의 첫 모델 기록(재판 기준 1절)."""
     tries = [r["t"] for r in mover if r.get("ev") == "place"]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok")]
-    models = [r for r in mover if r.get("ev") == "model"] if obj is not None else []
+    # 놓기 시도 전의 모델 기록은 이 판의 물체가 아니므로 자세 · 자세 오차에 넣지 않는다(Codex 1회차)
+    models = ([r for r in mover if r.get("ev") == "model" and (not tries or r["t"] >= tries[0])]
+              if obj is not None else [])
     placed, from_model = (oks[0] if oks else None), False
     if placed is None and tries:
         placed = next((r["t"] for r in models if r["t"] >= tries[0]), None)
@@ -501,7 +503,7 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
                   and (m := WHAT.match(d)) and m.group(1) == "edge" and int(m.group(2)) == 1), None)
     f["edge1_sent"] = sent1
     f["edge1_end_reached"] = (False if sent1 is None else
-                              _reached_edge1_end([p for p in truth.get(CLEANER, []) if p[0] >= sent1]))
+                              _reached_edge1_end([p for p in truth.get(CLEANER, []) if p[0] > sent1]))
     return f
 
 
