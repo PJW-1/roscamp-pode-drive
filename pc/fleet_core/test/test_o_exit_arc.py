@@ -134,6 +134,20 @@ def test_unknown_variant_and_unknown_path_are_refused(site):
     bad["variants"]["o_exit_arc"]["nodes"] = {}
     with pytest.raises(FleetMapError, match="paths"):
         FleetMap(bad, variants=("o_exit_arc",))
+    # 갈래는 점만 바꾼다: reverse, two_way 같은 다른 속성은 받지 않는다
+    bad = copy.deepcopy(data)
+    bad["variants"]["o_exit_arc"]["paths"]["out_out"]["two_way"] = True
+    with pytest.raises(FleetMapError, match="points"):
+        FleetMap(bad, variants=("o_exit_arc",))
+
+
+def test_a_variant_keeps_the_other_settings_of_the_path(site):
+    """후진 경로(bay_in_1, reverse)의 점만 바꾼 갈래는 후진 경로로 남는다."""
+    data = yaml.safe_load((DATA / "fleet_map_v7.yaml").read_text(encoding="utf-8"))
+    data["variants"]["o_exit_arc"]["paths"]["bay_in_1"] = {"points": ["E-1", [0.12, 0.17], "P-1"]}
+    changed = FleetMap(data, variants=("o_exit_arc",)).edge("E-1", "P-1")
+    assert changed.mode == site.edge("E-1", "P-1").mode == "retreat"
+    assert changed.points == ((0.12, 0.24), (0.12, 0.17), (0.12, 0.10))
 
 
 def _exit_path(arc: bool, order_model: bool):

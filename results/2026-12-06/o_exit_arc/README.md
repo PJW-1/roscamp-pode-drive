@@ -90,11 +90,15 @@ C. RPP 흉내(`FollowPath` 값: 앞보기, |carrot 각| > 0.70 rad이면 제자�
 
 ```bash
 P=/mnt/c/Users/pjw/ros2camp/pode-drive/results/2026-12-06/o_exit_arc   # 병합된 저장소 경로에 맞춘다
-ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true \
-    gui:=false rviz:=none fleet_record:=true \
-    fleet_params_file:=$P/fleet_params_o_exit_arc_off.yaml result_dir:=<판 폴더>     # 켬 판은 ..._on.yaml
-ros2 bag record -o <판 폴더>/bag -s mcap /pode1/sim/truth /pode2/sim/truth /pode3/sim/truth \
-    /pode1/cmd_vel /pode2/cmd_vel /pode3/cmd_vel /central/events /pode1/state /pode2/state /pode3/state
+# launch와 bag 기록을 같이 띄운다(둘 다 뒤에서. results/2026-12-02/cleaner_h4/gz/run_h4.sh와 같은 방식)
+setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 \
+    sim_dock_stub:=true gui:=false rviz:=none fleet_record:=true \
+    fleet_params_file:=$P/fleet_params_o_exit_arc_off.yaml result_dir:=<판 폴더> \
+    > <판 폴더>/launch.log 2>&1 &     # 켬 판은 ..._on.yaml
+setsid ros2 bag record -o <판 폴더>/bag -s mcap /pode1/sim/truth /pode2/sim/truth /pode3/sim/truth \
+    /pode1/cmd_vel /pode2/cmd_vel /pode3/cmd_vel /central/events /pode1/state /pode2/state /pode3/state \
+    > <판 폴더>/bag.log 2>&1 &
+# 주문 8건이 SHIPPED가 되면(또는 25분) launch와 bag을 INT로 멈춘 뒤
 python3 $P/o_exit_gz.py <판 폴더> [...]
 ```
 

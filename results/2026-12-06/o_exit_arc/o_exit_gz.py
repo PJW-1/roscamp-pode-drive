@@ -5,7 +5,8 @@
   없거나 rosbag2_py가 없으면 관제가 받은 보고 자세(on_robot_state)로 잰다. 어느 쪽인지 줄마다 적는다.
 - 나섬 한 번: 관제가 O_OUT으로 가는 follow_path(MoveCmd target_id O_OUT, 또는 MoveOrderCmd 조각 end_node O_OUT)를
   그 로봇에게 처음 보낸 시각부터, 자세가 O_OUT 0.05 m 안에 들거나 30 s가 지날 때까지.
-  같은 나섬 안에서 다시 보낸 명령은 새 나섬으로 세지 않는다(로봇이 O 0.15 m 안으로 돌아온 뒤에 보낸 것만 새로 센다).
+  같은 나섬 안에서 다시 보낸 명령은 새 나섬으로 세지 않는다(로봇이 O 0.15 m 밖으로 나갔다가 다시 안으로 돌아온 뒤에
+  보낸 것만 새로 센다). 그 나섬 구간에 truth가 없으면 그 나섬만 보고 자세로 잰다.
 - 몸: nav2_params local footprint. 벽: 지도 bounds 북쪽 0.98, 서쪽 0.0(Gazebo 벽 안쪽 면과 같다).
 - 제자리 회전: 이웃한 자세 사이 이동이 2 mm 미만인데 방향이 바뀐 몫의 합(도).
 출력: 나섬마다 한 줄, 끝에 요약 JSON 한 줄(판 폴더별).
@@ -31,13 +32,16 @@ def gaps(x, y, th):
 
 def exit_starts(rows):
     """(시각, 로봇) 나섬 시작. rows는 fleet_record.jsonl 줄."""
-    last_pose, starts, open_ = {}, [], {}
+    starts, open_, left = [], {}, set()
     for r in rows:
         if r.get("in") == "on_robot_state":
             name, x, y = r["args"][0], r["args"][1], r["args"][2]
-            last_pose[name] = (x, y)
-            if math.dist((x, y), O) <= BACK_AT_O_M:
+            near = math.dist((x, y), O) <= BACK_AT_O_M
+            if not near and name in open_:
+                left.add(name)
+            elif near and name in left:  # O를 떠났다가 돌아왔다: 다음 명령은 새 나섬이다
                 open_.pop(name, None)
+                left.discard(name)
             continue
         kind, name = r.get("out"), r.get("robot")
         to_out = (kind == "MoveCmd" and r.get("target_id") == "O_OUT") or (
@@ -107,8 +111,9 @@ def one_run(folder):
     truth = truth_poses(folder / "bag", names) if (folder / "bag").is_dir() else {}
     found = []
     for t0, name in starts:
-        source = "truth" if name in truth else "reported"
-        m = measure(truth.get(name) or reported_poses(rows, name), t0)
+        source, m = "truth", measure(truth.get(name, []), t0)
+        if m is None:  # 이 나섬 구간에 truth가 없으면 보고 자세로 잰다
+            source, m = "reported", measure(reported_poses(rows, name), t0)
         if m is None:
             continue
         found.append({"robot": name, "t": round(t0, 1), "source": source, **m})

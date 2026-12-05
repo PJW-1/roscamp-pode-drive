@@ -165,7 +165,10 @@ def _paths_with(data: dict, names) -> dict:
         for path, spec in (entry.get("paths") or {}).items():
             if path not in paths:
                 raise FleetMapError(f"variant {name}: there is no path {path} to replace")
-            paths[path] = spec
+            if not isinstance(spec, dict) or set(spec) != {"points"}:
+                raise FleetMapError(f"variant {name}: path {path} may only give points, "
+                                    f"got {spec!r}")
+            paths[path] = {**paths[path], "points": spec["points"]}
     return paths
 
 
