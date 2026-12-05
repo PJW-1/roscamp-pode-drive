@@ -428,6 +428,17 @@ def test_order_whose_old_launch_log_could_not_be_deleted_does_not_read_it(tmp_pa
     assert o["summary"] is None and o["settle_summary"] is None and o["launch_log"] is None
 
 
+def test_order_that_ended_with_the_delete_stop_code_does_not_read_its_launch_log_even_without_the_log_line(tmp_path):
+    # 판 기록에 지우기 실패 줄을 쓰지 못했어도(run 로그 자리가 막힘) 끝 코드 3(orders csv)이면 남은 launch 로그를 읽지 않는다
+    (tmp_path / "robot").mkdir()
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "launch_x_o1_G.log").write_text(LOG, encoding="utf-8")
+    row = {"controller": "G", "order_tag": "x_o1_G", "shipped_at_p1": "y", "board_empty": "y", "stopped": "1",
+           "rc": "3"}
+    o = ta.order_record(row, tmp_path, [], ["SUCCEEDED"] * 2, [0.0, 0.0], [9.0], 880, 900)
+    assert o["summary"] is None and o["settle_summary"] is None and o["launch_log"] is None
+
+
 @pytest.mark.parametrize("code, key", [("S2", "S2_r1"), ("S4", "S4_r1")])
 def test_a_note_on_a_link_lost_leg_without_bag_evidence_makes_it_a_failure(tmp_path, monkeypatch, code, key):
     # 끊긴 구간에 적은 접촉(S2) · 판정 개입(S4)은 버리지 않는다: bag에 끝 상태 · 멈춤이 없어도 실패(실패가 판정 못 함을 이긴다)

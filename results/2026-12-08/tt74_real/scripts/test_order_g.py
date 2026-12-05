@@ -461,23 +461,53 @@ def test_dry_run_never_deletes_the_pid_file_of_a_real_order(tmp_path):
     assert (runs / ".fleet_t1.pid").read_text() == "12345\n"
 
 
-def test_cleanup_does_not_delete_through_a_symlinked_result_folder(tmp_path):
-    # robot/이 밖의 폴더로 가는 링크면 그 안의 같은 이름 파일 · 폴더를 지우지 않는다(지우기 실패로 본다)
+def test_a_symlinked_result_folder_stops_before_the_robot_starts(tmp_path):
+    # robot/이 밖의 폴더로 가는 링크면 띄우기 전에 멈춘다: 정리(지우기 · 가져오기)가 링크 너머를 지우거나 덮어쓰지 않는다
     outside = tmp_path / "outside"
     outside.mkdir()
-    (outside / "launch_new.log").write_text("KEEP\n")
+    for name in ("launch_new.log", "top_t1.txt"):
+        (outside / name).write_text("KEEP\n")
     (outside / "launch_t1.log").mkdir()
     (outside / "launch_t1.log" / "keep.txt").write_text("KEEP\n")
     robot_logs = tmp_path / "nav2fleet_real" / "logs"
     robot_logs.mkdir(parents=True)
     (robot_logs / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n")
+    (robot_logs / "top_t1.txt").write_text("NEW\n")
     plan = tmp_path / "results" / "x" / "y"
     plan.mkdir(parents=True)
     (plan / "robot").symlink_to(outside, target_is_directory=True)
-    run, _ = _real_run(tmp_path, stop_at_rm=False, extra={"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""})
-    assert (outside / "launch_new.log").read_text() == "KEEP\n", run.stdout + run.stderr
+    run, sent = _real_run(tmp_path, stop_at_rm=False, extra={"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""})
+    assert run.returncode == 2 and "링크" in run.stdout, run.stdout + run.stderr
+    assert "start.sh" not in sent and "bag_record" not in sent, sent
+    for name in ("launch_new.log", "top_t1.txt"):
+        assert (outside / name).read_text() == "KEEP\n", run.stdout + run.stderr
     assert (outside / "launch_t1.log" / "keep.txt").read_text() == "KEEP\n", run.stdout + run.stderr
-    assert "!!!" in run.stdout and "옛 launch 로그를 지우지 못했다" in run.stdout, run.stdout
+
+
+def test_pc_rm_logs_refuses_a_symlinked_result_folder(tmp_path):
+    # 시작 뒤에 링크로 바뀐 경우도 지우는 함수가 따로 거절한다
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "a.log").write_text("KEEP\n")
+    r = _rm_fn_script(tmp_path, f'plan={tmp_path}/p; mkdir -p "$plan"; ln -s {tmp_path}/outside "$plan/robot"\n'
+                                'out=$plan/robot; pc_rm_logs a.log; echo "rc=$?"\n')
+    assert "rc=1" in r.stdout and (tmp_path / "outside" / "a.log").read_text() == "KEEP\n", r.stdout + r.stderr
+
+
+def test_a_delete_failure_keeps_an_earlier_stop_code(tmp_path):
+    # start.sh 실패(멈춤, 1)로 끝난 판은 지우기에 실패해도 1 그대로다(0 · 130만 3으로 바꾼다)
+    robot_logs = tmp_path / "nav2fleet_real" / "logs"
+    robot_logs.mkdir(parents=True)
+    (robot_logs / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n")
+    out = tmp_path / "results" / "x" / "y" / "robot"
+    out.mkdir(parents=True)
+    (out / "launch_t1.log").write_text("OLD\n")
+    out.chmod(0o555)
+    try:
+        run, _ = _real_run(tmp_path, stop_at_rm=False, extra={"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""})
+    finally:
+        out.chmod(0o755)
+    assert "start.sh 실패" in run.stdout and "옛 launch 로그를 지우지 못했다" in run.stdout, run.stdout + run.stderr
+    assert run.returncode == 1
 
 
 # 가짜 start.sh: 운영자의 Ctrl+C처럼 order_g.sh에 INT를 보낸다(띄우는 것은 없다). order_g.sh는 130으로 끝나며 정리를 돈다

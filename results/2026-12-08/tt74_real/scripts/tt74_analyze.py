@@ -343,8 +343,9 @@ def order_record(o: dict, d: Path, notes: list[dict], status: list[str], stall: 
     runlog = runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.is_file() else ""
     flags = run_flags(runlog)
     # 파일일 때만 읽는다. 옛 로그 자리에 폴더가 남아도(가드가 띄우기 전에 멈춤) 분석을 멈추지 않고 로그 없음으로 본다.
-    # order_g.sh가 PC의 옛 launch 로그를 지우지 못했으면 남은 launch_<TAG>.log는 옛 것일 수 있어 읽지 않는다
-    stale = STALE_LOG in runlog
+    # order_g.sh가 PC의 옛 launch 로그를 지우지 못했으면 남은 launch_<TAG>.log는 옛 것일 수 있어 읽지 않는다.
+    # 판 기록에 그 줄을 쓰지 못했어도 끝 코드 3(orders csv)이면 같게 본다(다른 까닭의 3이면 요약 줄 모름으로 판정 못 함)
+    stale = STALE_LOG in runlog or o.get("rc") == "3"
     text = lp.read_text(encoding="utf-8", errors="replace") if lp.is_file() and not stale else ""
     codes = {r["code"] for r in notes if r.get("legs") == otag}
     return {"controller": ctl, "order_tag": otag, "shipped_at_p1": o["shipped_at_p1"] == "y",

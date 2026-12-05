@@ -122,6 +122,8 @@ quiet() {
 if ! dry; then
   [ -f "$WS/install/setup.bash" ] || { echo "PC 관제 작업공간이 없다: $WS"; exit 2; }
   mkdir -p "$out" "$runs"
+  # 결과 폴더가 링크면 띄우지 않는다: 정리의 지우기 · 가져오기가 링크 너머 밖의 같은 이름을 지우거나 덮어쓰지 않게
+  [ -d "$out" ] && [ ! -L "$out" ] || { echo "결과 폴더 $out이 링크이거나 폴더가 아니다. 진짜 폴더로 고친 뒤 다시 시작한다"; exit 2; }
   rs true || die "로봇 $R에 ssh가 안 된다"
   ss -lun | grep -q ':11811 ' || die "PC 디스커버리 서버(11811)가 없다. tools/real_pode/discovery_server.sh 먼저"
   rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && die "로봇에서 launch가 이미 돈다(stop.sh 먼저)"
