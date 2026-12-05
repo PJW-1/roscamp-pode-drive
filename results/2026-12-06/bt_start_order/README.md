@@ -74,3 +74,16 @@ Gazebo 잠금과 격리(도메인, `require_isolated`)는 본 세션 규칙대�
    `fleet:=false`는 관제를 띄우지 않고 로봇 셋이 IDLE이 될 때까지만 본다는 뜻이다. 바깥 시간 300초는 launch를 띄운 때부터 재고, `wait_ready`의 180초는 그 노드가 뜬 때부터 잰다. 바깥 시간을 넉넉히 잡았지만, 혹시 `wait_ready` 판정 전에 기록이 잘려도 `--idle`이 `all robots IDLE` 줄을 요구하므로 그 판은 PASS가 되지 않는다. 세 대가 IDLE이 되지 못한 판은 `wait_ready`의 실패 줄이 남아 FAIL이다. 관제까지 볼 때는 빼도 된다. 세 대의 `compute_path_keep`은 `sim_stand_in`이 내므로 `plan_keep_delay_s`는 쓰지 않는다.
    1번과 2번은 `one_pode.launch.py`라 `wait_ready`가 없다. `plan_keep_delay_s:=30`으로 늦어진 시작도 90초 안에 끝나므로 시간 상한에 걸리지 않는다. WSL에서는 서버가 31.7초에 보였고, 주행 쪽은 그 뒤 약 3초 만에 active가 됐다(`wsl/new_late.log`).
 4. 판정: 1번은 실패 표지가 나오고, 2번과 3번의 여섯 기록은 실패 표지 0, `navigation active`가 1대(2번)와 3대(3번)이면 통과다.
+
+## 고침-검토 3회 뒤 남은 지적 (12-06 Codex 3회차, 고치지 않음)
+
+주 세션이 `start_order.py` · `check_log.sh`에서 다섯을 확인했다 [확정]. 고침-검토 3회 한도로 멈추고 사용자 결정으로 넘긴다. 모두 드문 길(서비스 호출 예외, 종료와 응답이 겹침, 도구 인자 잘못)이고, 정상 시작 · 늦은 plan_keep · 실패 응답 · RESET 실패 길은 시험이 덮는다.
+
+1. STARTUP 응답의 `future.result()`가 예외를 내면 명시적 `success=false`와 같이 보고 RESET을 보낸다(`start_order.py:51`). 예외만으로는 manager 쪽 STARTUP이 진행 중인지 · 이미 성공했는지 모르므로, RESET · 다시 STARTUP이 그것과 겹칠 수 있다. 고칠 길: 응답 예외는 "모름"으로 보고 재시도 없이 ERROR로 멈춘다.
+2. 종료와 응답 완료가 겹쳐 `future.done()`이 먼저 참이면 `stopped()`를 보지 않고 결과를 처리한다(`start_order.py:42`). STARTUP 실패와 종료가 겹치면 종료 중에 RESET을 보낼 수 있다. 고칠 길: 응답 처리 전과 새 요청 전에 종료를 본다.
+3. `call_async()` 자체의 예외는 `try` 밖이라 실패 응답으로 처리되지 않고 작업이 예외로 끝난다(`start_order.py:40`).
+4. `check_log.sh --expect`에 값이 없으면 `shift 2`가 실패해 같은 자리를 끝없이 돈다. 숫자 대신 옵션이 오면 로봇 수를 보지 않고 PASS할 수 있다(`check_log.sh:14`). 판정할 때는 README 명령 그대로 `--expect <수>`를 준다.
+5. `-r`만 보므로 읽을 수 있는 폴더를 로그로 주면 `grep` · `sed`가 실패해도 기본 옵션에서 PASS가 나올 수 있다(`check_log.sh:33`). 판정할 때는 로그 파일 이름을 그대로 준다.
+
+정할 것: 1 ~ 3을 고칠지(고침-검토 4회째). 새 순서는 결함 고침이라 기본으로 켜져 있으므로, 실물에 배포하기 전에 고치기를 권한다.
+
