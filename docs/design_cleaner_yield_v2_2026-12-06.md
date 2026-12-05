@@ -53,11 +53,11 @@
 - 줄 나누기(`_clean_split`): 줄을 보내기 직전, 서 있는(주차 자리에 goal 없이 선) 운반 로봇 자리에서 `clean_conflict_reach_m`(0.18 m) 안을 지나는 줄 조각을 뺀다. 앞 조각은 그 줄로 남고, 뒤 조각은 새 줄 번호로 바로 다음에 둔다. 2.5 cm(격자 한 칸)보다 짧은 끝 조각은 함께 뺀다. 줄 전체가 둘레 안이면 나누지 않는다(지금처럼 기다리고 미룬다). 뺀 조각은 이 바퀴의 못 덮은 칸이고 다시 가지 않는다. 나눈 조각은 `clean_obstacle_skip_rest`가 꺼져 있어도 시작점 닿음 검사를 받는다: 시작점에 닿기 전에 거두면 진행점 0으로 본다(`_reach_guard`, Codex 1차: 시작점으로 가는 길이 조각 축을 지나면 덜 청소한 조각을 자르거나 끝냈다고 셀 수 있었다). 알림은 `CLEAN_LINE_SPLIT`(줄, 두 끝 좌표, 로봇, 칸 수), 바퀴 끝 `CLEAN_LAP_DONE`에 `robots split off N cells`.
 - [확정] v7에서 P-3(0.64, 0.10)에 선 로봇은 줄 12(아래 통로 서쪽 끝)와 줄 13(시작)을 모두 막았다. 켜면 줄 12는 x 1.288 → 약 0.816, 줄 13은 x 약 0.756 → 1.263을 청소한다(시험 `test_on_the_line_is_cleaned_up_to_the_robot_and_only_that_piece_is_left`, `test_on_a_line_starting_beside_the_robot_starts_past_it`).
 - 정적 장애물(`_static`): 서 있는 운반 로봇에 대해 base 검사, 띠 만남, 다가옴을 보지 않는다. 그 로봇이 쥔 지점 검사(R2)는 그대로 둔다. [확정] 처음에는 쥔 지점도 뺐는데 d2 머리 없는 판에서 두 가지가 났다. (1) 10판 가운데 5판: 집으로 가는 길을 남이 쥔 지점 둘레로 돌리는 규칙(`_home_leg`)이 안 돌아, 곧은 길이 P-2에 선 로봇 옆 0.16 m를 지나 `stands near`로 선 채 판이 멈춤(시험 `test_on_the_way_home_still_goes_round_a_parked_robot`). (2) 그 규칙만 되살린 뒤에도 1판: 도크 O에서 goal 없이 선 로봇이 쥔 X_E · O 둘레에 청소 로봇이 들어가, 그 로봇이 N_E로 물러날 때 `OBSTACLE_BEHIND`로 세 번 실패해 격리되고 판이 멈춤. 그래서 쥔 지점 검사는 되돌렸다(시험 `test_on_a_node_a_parked_robot_holds_still_holds_back_the_line_and_so_does_its_body`). 몸 + 여유(`stands near`, 0.18 m)와 그 로봇이 기다리는 지점(`waits for`) 검사는 그대로다. 줄 시작점으로 가는 길은 그 로봇 둘레 0.18 m 밖으로 돌아간다(`_static_away`, 이미 둘레 안이면 지금보다 다가가지 않는 거리).
-- 만남 시간의 거리(`_first_meet`)는 띠를 격자 한 칸(2.5 cm) 간격으로 보아, 처음 닿은 표본의 앞 표본을 쓴다(실제 드는 곳보다 늦지 않게, 최대 한 칸 이르게). [확정] Codex 1차: 처음 판은 닿은 표본을 써 최대 한 칸 늦게 잡았다.
+- 만남 시간의 거리(`_first_meet`)는 띠에서 처음 겹치는 구간 안에서, 겹치는 꺾은선 조각마다 가장 가까운 곳을 찾고 그 앞을 반씩 나눠 처음 드는 곳을 찾는다(실제 드는 곳보다 늦지 않게, 최대 반 칸(1.25 cm) 이르게). [확정] Codex 1차: 처음 판은 닿은 표본을 써 최대 한 칸 늦게 잡았다. [확정] Codex 2차: 1차 고친 판은 표본(2.5 cm) 사이에서만 닿으면 구간 처음을 돌려줘, 긴 구간에서는 여러 칸 이르게 잡았다(아래 "Codex 2차 고침").
 
 ## 5. 확인
 
-- 단위 시험: `pc/fleet_core/test/test_zone_clean_yield_v2.py`(38개), 파라미터 목록 시험 `test_params_validate.py` 갱신. [확정] fleet_core 전체 2093 passed · 7 xfailed(Windows, `PYTHONUTF8=1`, Codex 1차 고친 뒤).
+- 단위 시험: `pc/fleet_core/test/test_zone_clean_yield_v2.py`(42개), 파라미터 목록 시험 `test_params_validate.py` 갱신. [확정] fleet_core 전체 2093 passed · 7 xfailed(Codex 1차 고친 뒤), 2097 passed · 7 xfailed(Codex 2차 고친 뒤). 둘 다 Windows, `PYTHONUTF8=1`.
 - 아래 seed 1~10 표와 seed 11~30 줄은 Codex 1차 고치기 **전** 판(`7fc016bf`) 결과다. 고친 뒤 결과는 이 절 끝 표다.
 - 머리 없는 판(가짜 로봇 ZoneWorld, `tools/cleaner_defer_sweep.py`의 FLEET 판과 같은 배치: 운반 pode1(P-2) · pode2(P-3), 청소 pode3(P-1), 주문이 끝나고 첫 바퀴가 끝나거나 90 s 동안 사건이 없으면(멈춤) 끝, 상한 900 s).
 - [확정] 넷 다 끔: v7 · d2 seed 1~10, 20쌍 모두 사건 기록(시각 · 수준 · 코드 · 로봇 · 내용) 해시가 바탕 `251dc0eb`와 같다.
@@ -101,6 +101,16 @@
 | d2 | 넷 다(eta 8) | 0/30 | 332 | 0.928 | 0.154 | 0.176 |
 
 - [확정] 고치기 전 멈춘 두 판(d2 seed 4 static만, v7 seed 13 넷 다)은 이번에 멈추지 않았다. 넷 다의 바퀴 시간 줄임은 고치기 전보다 작다(v7 231 → 254 s, d2 319 → 332 s 근처, seed 범위가 달라 바로 비교는 [추측]).
+
+### Codex 2차 고침
+
+세 가지 모두 `clean_meet_eta_s`를 켰을 때만 도는 코드다. 끄면 바탕과 같다(아래 시험 `test_off_a_homing_cleaner_keeps_yield_for`, `test_off_a_home_leg_in_flight_is_not_pulled`).
+
+- [확정] Nav2 goal로 보낸 집 다리도 거둔다: 집 다리가 막히면 다음 집 다리는 Nav2 goal(`BACK_NAV`)로 간다. 이 다리도 같은 시간 문턱으로 보냈는데, `_clean_pull_home`은 `BACK`만 보아 운반 로봇이 다가와도 거두지 않았다. 고친 뒤 `BACK_NAV`도 본다. 남은 길은 다리 점(지금 자리 → 출발점 곧은 선)으로 본다. 이 다리를 보낼 때 `_clean_conflict`가 본 것과 같은 점이다. 시험 `test_on_a_home_leg_sent_as_a_nav_goal_is_pulled_too`.
+- [확정] 집 다리를 거두게 한 로봇이 지나가면 `yield_for`를 지운다: 집으로 가는 동안은 만남 검사가 지우기 전에 끝나서, 거둘 때 적은 `yield_for`가 남았다. 그러면 그 로봇의 먼 새 길도 `_meets_soon`이 곧 만남으로 보아 집 다리를 일찍 거두고 다시 보내지 못했다. 고친 뒤 집으로 가는 동안에도 집 밖과 같은 기준(그 로봇이 없거나, 지금 자리가 그 로봇의 띠 밖이고 그 로봇이 기다리는 지점을 쥐지 않음)으로 지운다(`_clean_forget_yield`). 시험 `test_on_after_a_pulled_home_leg_the_robot_passed_a_far_new_meeting_does_not_pull_again`.
+  - [추측] 집으로 가는 청소 로봇은 보통 그 로봇의 띠 밖에 있으므로, 다리를 거둔 다음 틱에 `yield_for`가 지워지는 일이 많다. 그 뒤 다리를 다시 보낼지는 시간(ETA)으로만 본다. 운반 로봇이 문턱 근처에 멈춰 있으면 다리를 보냈다 거뒀다 할 수 있다(1차에서 `yield_for`로 막으려던 떨림). 머리 없는 판으로는 아직 보지 않았다.
+- [확정] 만남 거리(`_first_meet`)를 고쳤다(4절). 1차 고친 판은 표본 사이에서만 닿으면 구간 처음을 돌려줘, 1 m 구간에서 0.436 m에 드는 경우 0 m로 잡았다. 시험 `test_the_first_meet_between_samples_on_a_long_segment_is_within_one_sample`.
+- 네 시험 모두 고치기 전 코드에서 실패(끔 시험 하나는 통과)하는 것을 보고 고쳤다. 머리 없는 판 끔 같음 확인은 다시 돌리지 못했다(판을 돌린 스크립트가 이 저장소에 없다).
 
 ## 6. Gazebo 칸 권장값 [추측]
 
