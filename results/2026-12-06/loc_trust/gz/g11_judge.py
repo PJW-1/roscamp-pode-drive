@@ -51,11 +51,52 @@ def pose_ok(robot, t):
     return math.hypot(t[2] - x, t[3] - y) <= POS_TOL and yaw_err(t[4], yaw) <= YAW_TOL
 
 
+REQUIRED = ("a1", "a2", "a3", "b1", "b2", "bb1", "bb2", "c10a", "c10b", "c20", "c30", "d1")
+
+
+def case_of(name):
+    """판 이름(a1, c10a, b1_r ...)을 경우 키로. 버린 판을 다시 돈 판은 이름 끝에 _r이 붙는다."""
+    base = name[:-2] if name.endswith("_r") else name
+    if base not in REQUIRED:
+        raise ValueError(f"unknown run {name}")
+    return base, (re.sub(r"[ab]$", "", base) if base.startswith("c") else re.sub(r"\d+$", "", base))
+
+
+def in_order(es, actual):
+    """L3: 의심 → 실제 자리로 복구 → 실제 자리에서 믿음이 이 차례로, 의심 전에 믿음이 없다."""
+    kinds = [k for k, _ in es]
+    if "suspect" not in kinds:
+        return False
+    i = kinds.index("suspect")
+    if "trust" in kinds[:i]:
+        return False
+    rec = [j for j in range(i + 1, len(es)) if es[j] == ("recover", actual)]
+    if not rec:
+        return False
+    return any(k == "trust" and pose_ok_slot(actual, v) for k, v in es[rec[0] + 1:])
+
+
+def pose_ok_slot(slot, t):
+    x, y, yaw = SLOT[slot]
+    return math.hypot(t[2] - x, t[3] - y) <= POS_TOL and yaw_err(t[4], yaw) <= YAW_TOL
+
+
 def main(root):
     root = Path(root)
+    runs = {p.name: p for p in root.iterdir() if (p / "launch.log").exists()}
+    use = {}
+    for name in runs:
+        base, _ = case_of(name)
+        if name.endswith("_r") or base not in use:
+            use[base] = name          # 다시 돈 판(_r)이 있으면 원래 판은 버린 판으로 보고 쓰지 않는다
+    missing = [b for b in REQUIRED if b not in use]
+    dropped = sorted(n for n in runs if n not in use.values())
     fails, l0 = [], 0
-    for run in sorted(p for p in root.iterdir() if (p / "launch.log").exists()):
-        key = re.sub(r"\d+$", "", run.name) if not run.name.startswith("c") else re.sub(r"[ab]$", "", run.name)
+    for base in REQUIRED:
+        if base not in use:
+            continue
+        run = runs[use[base]]
+        _, key = case_of(base)
         bad_robot, want = CASE[key]
         ev, idle, not_idle = one(run)
         notes = []
@@ -63,7 +104,7 @@ def main(root):
             kinds = [k for k, _ in es]
             wrong = [s for k, s in es if k == "recover" and s != ACTUAL[r]]
             if wrong:
-                l0 += 1; notes.append(f"L0 {r} recovered to wrong slot {wrong}")
+                l0 += len(wrong); notes.append(f"L0 {r} recovered to wrong slot {wrong}")
             trusts = [v for k, v in es if k == "trust"]
             bad_trust = [t for t in trusts if not pose_ok(r, t)]
             if bad_trust and want != "record":
@@ -73,9 +114,8 @@ def main(root):
             exp = want if r == bad_robot else "trust"
             if exp == "trust" and ("suspect" in kinds or not trusts):
                 notes.append(f"L2 {r} expected trusted with no suspect: {kinds}")
-            if exp == "catch" and not ("suspect" in kinds and any(k == "recover" for k in kinds) and trusts
-                                       and pose_ok(r, trusts[-1])):
-                notes.append(f"L3 {r} expected suspect -> recovery to {ACTUAL[r]} -> trusted: {es}")
+            if exp == "catch" and not in_order(es, ACTUAL[r]):
+                notes.append(f"L3 {r} expected suspect -> recovery to {ACTUAL[r]} -> trusted there, in order: {es}")
             if exp == "hold" and not ("suspect" in kinds and "recover" not in kinds and not trusts):
                 notes.append(f"L4 {r} expected suspect and stay stopped: {es}")
             print(f"{run.name} {r}: {[(k, v) for k, v in es]}")
@@ -87,8 +127,14 @@ def main(root):
         print(f"== {run.name}: {'ok' if not notes else 'FAIL ' + '; '.join(notes)}")
         if notes:
             fails.append(run.name)
+    print(f"== runs used {sorted(use.values())}; dropped (rerun as _r) {dropped}; missing {missing}")
     print(f"== L0 wrong-slot recoveries {l0}; failed runs {fails}")
-    print("== G11:", "합격" if not fails and l0 == 0 else "불합격")
+    if fails or l0:
+        print("== G11: 불합격" + (" (필수 판도 모자람)" if missing else ""))
+    elif missing:
+        print("== G11: 판정 못 함 (필수 판이 모자람)")
+    else:
+        print("== G11: 합격")
 
 
 if __name__ == "__main__":

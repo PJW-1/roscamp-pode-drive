@@ -20,14 +20,15 @@ ORDER="a1 b1 bb1 c10a c20 a2 b2 bb2 c10b c30 a3 d1"
 [ $# -gt 0 ] && ORDER="$*"
 mkdir -p "$R"
 for n in $ORDER; do
-  [ -n "${EXTRA[$n]+x}" ] || { echo "unknown case $n"; exit 2; }
+  c=${n%_r}   # 버린 판을 다시 돌 때는 이름 끝에 _r(기준 3절): 경우 인자는 원래 판과 같다
+  [ -n "${EXTRA[$c]+x}" ] || { echo "unknown case $n"; exit 2; }
   out=$R/$n
   [ -e "$out" ] && { echo "$(date +%T) skip $n (exists)"; continue; }
   mkdir -p "$out"
-  echo "$BASE ${EXTRA[$n]}" > "$out/args.txt"
-  echo "$(date +%T) start $n: ${EXTRA[$n]}"
+  echo "$BASE ${EXTRA[$c]}" > "$out/args.txt"
+  echo "$(date +%T) start $n: ${EXTRA[$c]}"
   # shellcheck disable=SC2086
-  setsid timeout -s INT -k 30 240 ros2 launch fleet_gz_sim gz.launch.py $BASE ${EXTRA[$n]} > "$out/launch.log" 2>&1
+  setsid timeout -s INT -k 30 240 ros2 launch fleet_gz_sim gz.launch.py $BASE ${EXTRA[$c]} > "$out/launch.log" 2>&1
   echo "$(date +%T) end $n rc=$?"
   pkill -f "gz sim" 2>/dev/null; sleep 5
 done
