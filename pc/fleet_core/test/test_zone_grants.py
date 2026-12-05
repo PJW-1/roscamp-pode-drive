@@ -143,3 +143,34 @@ def test_an_unknown_zone_or_node_is_a_programming_error():
         grants.take("pode1", zones=["NOWHERE"])
     with pytest.raises(KeyError):
         grants.take("pode1", nodes=["NOWHERE"])
+
+
+# ---- 기준선 비교용(zone_locks 끔): 구역 · 차선 · 지나는 지점은 막지 않고 서는 지점만 막는다 ----
+def make_unlocked(site=D2):
+    now = [0.0]
+    return ZoneGrants(site, lambda: now[0], follow_gap_s=4.0, locks=False), now
+
+
+def test_without_locks_zones_lanes_and_passing_nodes_never_block():
+    grants, _ = make_unlocked()
+    assert grants.take("pode1", zones=["J_W", "WORK_DOCK"], nodes=["N_W", "X_W"])
+    assert grants.take("pode2", zones=["J_W", "WORK_DOCK"], nodes=["N_W", "X_W"])
+    assert grants.take("pode1", zones=["EXPRESS"], lanes={"EXPRESS": "X_W"})
+    assert grants.take("pode2", zones=["EXPRESS"], lanes={"EXPRESS": "X_E"})
+    assert grants.take("pode3", zones=["EXPRESS"], lanes={"EXPRESS": "X_E"})
+    assert grants.blockers("pode3", zones=["J_W", "EXPRESS"], nodes=["X_W"]) == {}
+
+
+def test_without_locks_a_standing_node_still_has_one_holder():
+    grants, _ = make_unlocked()
+    assert grants.take("pode1", zones=["WORK_DOCK"], nodes=["W"])
+    assert not grants.take("pode2", zones=["WORK_DOCK"], nodes=["W"])
+    assert grants.blockers("pode2", nodes=["W", "X_W"]) == {"W": ("pode1",)}
+    assert grants.take("pode1", nodes=["W_Q"])
+    assert not grants.force("pode2", nodes=["W_Q"])
+    assert grants.force("pode2", zones=["WORK_DOCK"], nodes=["X_W"])
+
+
+def test_locks_are_on_by_default():
+    from fleet_core.common.params import load_params
+    assert load_params().zone_locks is True

@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 from fleet_core.fleet_map import LANE
+from fleet_core.fleet_map.model import WAITING_KINDS
 
 
 # ---- 허락 기록 초기화 ----
 class ZoneGrants:
-    def __init__(self, site, clock, follow_gap_s: float = 0.0):
+    def __init__(self, site, clock, follow_gap_s: float = 0.0, locks: bool = True):
         self._site = site
         self._clock = clock
         self._gap = follow_gap_s
+        # 끄면(기준선 비교용) 구역 · 차선 · 지나는 지점은 막지 않고 서는 지점(도크, 대기, 주차)만 막는다
+        self._locks = locks
         self._holders: dict[str, dict[str, float]] = {zone: {} for zone in site.zones}
         self._nodes: dict[str, str] = dict.fromkeys(site.nodes, "")
         self._direction: dict[str, str] = {}
@@ -26,13 +29,16 @@ class ZoneGrants:
                 found[zone] = others
         for node in nodes:
             holder = self._nodes[node]
-            if holder and holder != robot:
+            if holder and holder != robot and self._locked_node(node):
                 found[node] = (holder,)
         return found
 
+    def _locked_node(self, node: str) -> bool:
+        return self._locks or self._site.nodes[node].kind in WAITING_KINDS
+
     def _others_in_the_way(self, robot: str, zone: str, direction) -> tuple[str, ...]:
         holders = self._holders[zone]
-        if robot in holders:
+        if robot in holders or not self._locks:
             return ()
         spec = self._site.zones[zone]
         if spec.kind == LANE:
@@ -61,9 +67,10 @@ class ZoneGrants:
         zones, nodes = list(zones), list(nodes)
         for zone in zones:
             holders = self._holders[zone]
-            if robot not in holders and len(holders) >= self._site.zones[zone].capacity:
+            if (self._locks and robot not in holders
+                    and len(holders) >= self._site.zones[zone].capacity):
                 return False
-        if any(self._nodes[node] not in ("", robot) for node in nodes):
+        if any(self._nodes[node] not in ("", robot) and self._locked_node(node) for node in nodes):
             return False
         self._grant(robot, zones, nodes, None)
         return True
@@ -79,6 +86,8 @@ class ZoneGrants:
                     self._direction[zone] = lanes[zone]
         mine = self._held_nodes.setdefault(robot, [])
         for node in nodes:
+            if self._nodes[node] not in ("", robot):
+                continue  # 잠금 끔: 다른 로봇이 지나는 지점은 그 로봇 것으로 둔다
             if self._nodes[node] != robot:
                 self._nodes[node] = robot
                 mine.append(node)

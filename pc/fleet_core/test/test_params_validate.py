@@ -37,7 +37,7 @@ def test_the_shipped_file_loads():
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
-                                  "clean_wait_run_mode", "skip_cancel_before_move"})
+                                  "clean_wait_run_mode", "skip_cancel_before_move", "zone_locks"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 

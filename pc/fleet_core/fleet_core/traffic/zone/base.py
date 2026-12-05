@@ -36,7 +36,7 @@ class ZoneBase:
         self.params = params
         self._clock = clock
         self._next_goal_id = next_goal_id or itertools.count(1).__next__
-        self.grants = ZoneGrants(site, clock, params.lane_follow_gap_s)
+        self.grants = ZoneGrants(site, clock, params.lane_follow_gap_s, params.zone_locks)
         self.lanes = LanePolicy(params)
         self.selector = RobotSelector(site, params)
         self._robots = {name: Robot(name) for name in robots}

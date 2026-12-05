@@ -224,7 +224,7 @@ class Goals:
             eta[lane] = self._left_s(m, route, index, ARRIVE)
         want = Want(tuple(zones), tuple(nodes), lanes, since, eta)
         entered = [lane for lane in lanes if m.name not in grants.holders(lane)]
-        for lane in entered:
+        for lane in entered if self.params.zone_locks else ():
             if self.lanes.refusal(m.name, lane, want, now, self._rivals(m, lane, lanes[lane])):
                 return want
         empty = [lane for lane in entered if not grants.holders(lane)]
