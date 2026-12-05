@@ -285,3 +285,44 @@ def test_r2_bag_without_any_odom_is_unsure_not_an_exception(tmp_path, monkeypatc
     o = res["orders"][0]
     assert o["goal_status"] == ["SUCCEEDED", "SUCCEEDED"] and o["stall_far_s"] == [None, None]
     assert o["compute_ms"] == [9.0]
+
+
+# ---- 12-05 오후 Codex 1회차(f5332845 검토) ----
+A_XY, B_XY = (0.18, 0.62), (0.64, 0.24)
+
+
+def _rows2():
+    return [{"idx": "0", "status": "SUCCEEDED", "goal_x": "0.18", "goal_y": "0.62"},
+            {"idx": "1", "status": "LINK_LOST", "goal_x": "0.64", "goal_y": "0.24"}]
+
+
+def test_one_leg_before_a_link_lost_goal_whose_status_is_missing_is_caught():
+    # 앞 구간 하나(→A)의 status가 bag에서 빠지고 끊긴 goal(→B) 창만 남아 SUCCEEDED로 끝났다: 창 하나 = 앞 구간 하나
+    main, wins, lost, lost_w = ta.split_link_lost(_rows2(), [(0.0, 5.0, 4)])
+    assert lost_w == [None]
+    with pytest.raises(SystemExit):
+        ta.check_lineup(ta.attach_legs(main, wins), lambda t: B_XY, lost)
+    # 맞물린 경우(창 끝이 A)는 그대로 지나간다
+    ta.check_lineup(ta.attach_legs(main, wins), lambda t: A_XY, lost)
+
+
+def _status(uuid, st):
+    return SimpleNamespace(status_list=[SimpleNamespace(goal_info=SimpleNamespace(goal_id=SimpleNamespace(uuid=[uuid])),
+                                                        status=st)])
+
+
+def test_r1_bag_without_any_odom_is_unsure_and_keeps_a_canceled_link_lost_leg(tmp_path, monkeypatch):
+    st = "/pode2/navigate_to_pose/_action/status"
+    bag = {st: [(1.0, _status(1, 2)), (10.0, _status(1, 4)), (12.0, _status(2, 2)), (40.0, _status(2, 5))]}
+    _fake_bagio(monkeypatch, bag)
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "t").mkdir(parents=True)
+    (tmp_path / "runs" / "legs_t.csv").write_text(
+        "pc_time,tag,stack,idx,pair,controller,leg,goal_x,goal_y,cli_s,status,counted,watch,redo_of\n"
+        "x,t,A1,0,0,FollowPathGoal,start,0.18,0.62,9.0,SUCCEEDED,0,ok,\n"
+        "x,t,A1,1,1,FollowPathMPPI_G,to_e3,0.64,0.24,,LINK_LOST,1,link_lost,\n", encoding="utf-8")
+    res = ta.analyze_r1(SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1"))
+    start, lost = res["legs"]
+    assert start["rot_odom_s"] is None and start["stall_far_s"] is None and start["data_ok"] is False
+    assert lost["status"] == "CANCELED" and lost["link_lost"] is True
+    assert "S1" in tj.failed(lost)

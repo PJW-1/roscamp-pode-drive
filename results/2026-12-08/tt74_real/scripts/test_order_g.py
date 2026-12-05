@@ -192,7 +192,7 @@ def test_guard_is_killed_only_after_pause_and_stop():
 def test_leftover_guard_pid_files_stop_the_start():
     lines = _guard_lines()
     at = lambda t: next(i for i, ln in enumerate(lines) if t in ln)  # noqa: E731
-    assert at("ls logs/guard_*.pid") < at("bag_record.sh start")
+    assert at("logs/guard_*.pid") < at("bag_record.sh start")
 
 
 def _cmd(lines, key):
@@ -253,14 +253,28 @@ cmd="${@: -1}"
 printf '%s\n' "$cmd" >> "$FAKE/ssh.log"
 case "$cmd" in
   *"guard_*.pid"*) [ -n "${FAKE_GUARD_RC:-}" ] && exit "$FAKE_GUARD_RC" ;;
-  *"rm -f logs/cpu_"*) exit 1 ;;  # 가드 확인을 지나면 여기서 멈춘다(그 뒤는 이 시험 밖)
+  *"rm -f logs/cpu_"*) [ -n "${FAKE_STOP_AT_RM:-}" ] && exit 1 ;;  # 가드 확인을 지나면 여기서 멈춘다
+  *"setsid top"*) exit 0 ;;  # 가짜 로봇에서 top을 돌리지 않는다
 esac
 exec bash -c "$cmd"
 """
 
+# 가짜 scp: FAKE_SCP_FAIL이면 실패. 아니면 <호스트>:<경로>를 가짜 로봇 폴더($HOME/<경로>)에서 복사한다
+FAKE_SCP = r"""#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE/scp.log"
+[ -n "${FAKE_SCP_FAIL:-}" ] && exit 1
+args=(); for a in "$@"; do case $a in -*) ;; *) args+=("$a") ;; esac; done
+dst=${args[-1]}; rc=0
+for a in "${args[@]:0:${#args[@]}-1}"; do
+  for f in $HOME/${a#*:}; do cp -r "$f" "$dst" || rc=1; done
+done
+exit $rc
+"""
 
-def _real_run(tmp_path, guard_rc=None, leftover=False):
-    """order_g.sh를 DRY=0으로 tmp 아래 같은 깊이에 복사해 가짜 ssh · ss로 가드 확인까지 돌린다. 로봇에 닿지 않는다."""
+
+def _real_run(tmp_path, guard_rc=None, leftover=False, logs_file=False, stop_at_rm=True, extra=None):
+    """order_g.sh를 DRY=0으로 tmp 아래 같은 깊이에 복사해 가짜 ssh · ss · scp로 돌린다. 로봇에 닿지 않는다.
+    stop_at_rm이면 가드 확인 바로 뒤 명령에서 멈춘다(정리는 돌지 않는다)."""
     sdir = tmp_path / "results" / "x" / "y" / "scripts"
     sdir.mkdir(parents=True)
     shutil.copy(HERE / "order_g.sh", sdir)
@@ -271,19 +285,27 @@ def _real_run(tmp_path, guard_rc=None, leftover=False):
     ws = tmp_path / "ws"
     (ws / "install").mkdir(parents=True)
     (ws / "install" / "setup.bash").write_text("true\n")
-    (tmp_path / "nav2fleet_real" / "logs").mkdir(parents=True)
+    if logs_file:  # logs가 폴더가 아니다: ls가 오류로 실패한다
+        (tmp_path / "nav2fleet_real").mkdir(parents=True)
+        (tmp_path / "nav2fleet_real" / "logs").write_text("x\n")
+    else:
+        (tmp_path / "nav2fleet_real" / "logs").mkdir(parents=True, exist_ok=True)
     if leftover:
         (tmp_path / "nav2fleet_real" / "logs" / "guard_old.pid").write_text("99999\n")
     fb = tmp_path / "fbin"
     fb.mkdir()
     (fb / "ssh").write_text(FAKE_SSH)
+    (fb / "scp").write_text(FAKE_SCP)
     (fb / "ss").write_text("#!/bin/bash\necho 'UNCONN 0 0 0.0.0.0:11811 0.0.0.0:*'\n")
-    for f in ("ssh", "ss"):
+    for f in ("ssh", "scp", "ss"):
         (fb / f).chmod(0o755)
     env = {"PATH": f"{fb}:/usr/bin:/bin", "HOME": str(tmp_path), "FAKE": str(tmp_path), "TAG": "t1",
            "WS": str(ws), "ORDER_GUARD_S": "900", "RVIZ": "0"}
+    if stop_at_rm:
+        env["FAKE_STOP_AT_RM"] = "1"
     if guard_rc is not None:
         env["FAKE_GUARD_RC"] = str(guard_rc)
+    env.update(extra or {})
     run = subprocess.run(["bash", str(sdir / "order_g.sh"), str(sc)], env=env, capture_output=True, text=True,
                          timeout=60)
     sent = (tmp_path / "ssh.log").read_text(encoding="utf-8") if (tmp_path / "ssh.log").exists() else ""
@@ -308,3 +330,40 @@ def test_guard_check_with_a_leftover_guard_does_not_start(tmp_path):
 def test_guard_check_with_no_guard_goes_on(tmp_path):
     run, sent = _real_run(tmp_path)
     assert "rm -f logs/cpu_t1" in sent, run.stdout + run.stderr  # 가드 확인을 지나 다음 명령까지 갔다
+
+
+# ---- 12-05 오후 Codex 1회차(f5332845 검토) ----
+def test_guard_check_whose_remote_ls_fails_does_not_start(tmp_path):
+    # logs가 폴더가 아니라 ls가 오류로 실패한다: "없음"이 아니라 "모름"
+    run, sent = _real_run(tmp_path, logs_file=True)
+    assert "guard_*.pid" in sent
+    assert "rm -f logs/cpu_t1" not in sent, run.stdout + run.stderr
+    assert run.returncode == 1 and "모른다" in run.stdout
+
+
+def _cleanup_run(tmp_path, scp_fail):
+    """start.sh에서 멈춰 정리(가져오기)까지 돈다. 로봇 launch 로그는 새 요약, PC에는 같은 이름의 옛 로그가 있다."""
+    robot_logs = tmp_path / "nav2fleet_real" / "logs"
+    robot_logs.mkdir(parents=True)
+    (robot_logs / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n")
+    out = tmp_path / "results" / "x" / "y" / "robot"
+    out.mkdir(parents=True)
+    (out / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0 OLD\n")
+    extra = {"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""}
+    if scp_fail:
+        extra["FAKE_SCP_FAIL"] = "1"
+    run, _ = _real_run(tmp_path, stop_at_rm=False, extra=extra)
+    assert "start.sh 실패" in run.stdout, run.stdout + run.stderr
+    return run, out
+
+
+def test_failed_launch_log_fetch_does_not_reuse_an_old_local_log(tmp_path):
+    run, out = _cleanup_run(tmp_path, scp_fail=True)
+    assert not (out / "launch_t1.log").exists(), run.stdout
+    assert "launch 로그를 가져오지 못했다" in run.stdout
+
+
+def test_fetched_launch_log_is_the_new_one(tmp_path):
+    run, out = _cleanup_run(tmp_path, scp_fail=False)
+    assert (out / "launch_t1.log").read_text() == "delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n", \
+        run.stdout + run.stderr

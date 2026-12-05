@@ -599,3 +599,15 @@ def test_r2_extra_rpp_order_with_a_wrong_goal_count_is_unsure_even_when_eight_ar
         v = res["candidates"][c]
         assert v["r2_done"] is True  # 정상 RPP 8건은 있다
         assert v["verdict"] == "판정 못 함" and any("6.4" in u and "RPP" in u and "goal 구간" in u for u in v["unsure"])
+
+
+# ---- 12-05 오후 Codex 1회차(f5332845 검토) ----
+def test_a_link_lost_rpp_leg_without_evidence_makes_both_candidates_unsure():
+    # RPP는 두 후보가 함께 쓰므로 A1의 RPP 구간이 근거 없이 끊기면 (나)에도 6.4
+    a1 = stack("A1")
+    a1["legs"].append(_lost(RPP, status="LINK_LOST"))
+    res = tj.judge(four(A1=a1), r2_all())
+    for c in ("ga", "na"):
+        v = res["candidates"][c]
+        assert v["verdict"] == "판정 못 함" and any("6.4" in u and "연결" in u and "1208_A1:13" in u
+                                                  for u in v["unsure"]), (c, v["unsure"])

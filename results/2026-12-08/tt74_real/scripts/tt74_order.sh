@@ -84,6 +84,14 @@ settle_check() {  # 주문번호 주문TAG
     say "멈춤: 주문 $1 정착 시간 초과 timeouts=$t > settles=$s의 절반(5절). 남은 주문 · 남은 스택을 돌지 않는다(두 후보 판정 못 함 6.5)"; exit 1
   fi
 }
+# 남은 주문 TAG: tt74_judge_all.sh가 읽는 꼴(<스택>, <스택>_r, <스택>_r2)만 안내한다. _r2 뒤는 사용자에게 묻는다
+if [[ $TAG =~ _r$ ]]; then RTAG=${TAG%_r}_r2
+elif [[ $TAG =~ _r[0-9]+$ ]]; then RTAG=
+else RTAG=${TAG}_r; fi
+rest_tag() {  # 조사(은/을) -> 남은 주문 TAG 안내
+  if [ -n "$RTAG" ]; then echo "남은 주문$1 TAG=${RTAG}로"
+  else echo "남은 주문 TAG는 판정기 이름 규칙(_r · _r2)을 넘는다. 사용자에게 묻는다"; fi
+}
 say "== $TAG 시작: R2 스택 $STACK(MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN), 주문 ${SEQ[*]}, 주문 $FROM_ORDER부터 (DRY=$DRY)"
 interrupted=0
 trap 'interrupted=1' INT
@@ -94,7 +102,7 @@ for k in "${!SEQ[@]}"; do
   # Ctrl+C는 위에서 삼키므로 판 전체를 그만둘 자리를 다음 주문 앞에 둔다(이 판의 첫 주문 앞 · 마지막 주문 뒤에는 묻지 않는다)
   if [ $((k + 1)) -gt "$FROM_ORDER" ]; then
     yes_no "주문 $((k + 1))($ctl)을 시작할까(n이면 판을 멈춘다)"
-    [ "$REPLY" = y ] || { say "멈춤: 운영자가 주문 $((k + 1)) 앞에서 그만뒀다. 남은 주문은 TAG=${TAG}_r로(FROM_ORDER=$((k + 1)))"; exit 1; }
+    [ "$REPLY" = y ] || { say "멈춤: 운영자가 주문 $((k + 1)) 앞에서 그만뒀다. $(rest_tag 은)(FROM_ORDER=$((k + 1)))"; exit 1; }
   fi
   say "== 주문 $((k + 1)): controller $ctl, TAG $otag. 로봇이 P-1에 서면 Ctrl+C"
   CTL=$ctl TAG=$otag MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN SSH_MUX=$SSH_MUX OVER_SLOW_STOP=$OVER_SLOW_STOP \
@@ -123,7 +131,7 @@ for k in "${!SEQ[@]}"; do
   [ "$ctl" = G ] && settle_check $((k + 1)) "$otag"
   if [ "$board" != y ]; then
     rest=; [ $((k + 2)) -le ${#SEQ[@]} ] && rest="(FROM_ORDER=$((k + 2)))"
-    say "멈춤: central 주문판이 비지 않았다. 정리한 뒤 남은 주문을 TAG=${TAG}_r로$rest"; exit 1
+    say "멈춤: central 주문판이 비지 않았다. 정리한 뒤 $(rest_tag 을)$rest"; exit 1
   fi
 done
 say "$TAG 끝: 주문 $((${#SEQ[@]} - FROM_ORDER + 1))건"

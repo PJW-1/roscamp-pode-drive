@@ -154,6 +154,9 @@ cleanup() {
   say "throttle 끝: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
   local launch=logs/launch_LATEST.log
   dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
+  [ -n "$launch" ] || { say "!!! 로봇의 launch 로그 이름을 읽지 못했다 !!!"; launch=logs/launch_UNKNOWN.log; }
+  # 같은 이름의 옛 로컬 사본을 이 주문 로그로 쓰지 않게 먼저 지운다(가져오기가 실패하면 launch_<TAG>.log가 없다)
+  pc rm -f "$out/$(basename "$launch")"
   if [ "$BAG" = 1 ]; then
     pc setsid -w scp -q -r "$R:nav2fleet_real/bags/$TAG" "$out/"
     pc setsid -w scp -q "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
@@ -162,7 +165,11 @@ cleanup() {
   [ "$CPU_LOG" = 1 ] || cpu=()
   pc setsid -w scp -q "${cpu[@]}" "$R:nav2fleet_real/logs/top_$TAG.txt" \
     "$R:nav2fleet_real/$launch" "$out/"
-  pc cp -f "$out/$(basename "$launch")" "$out/launch_$TAG.log" || say "launch 로그를 launch_$TAG.log로 두지 못했다"
+  if dry || [ -s "$out/$(basename "$launch")" ]; then
+    pc cp -f "$out/$(basename "$launch")" "$out/launch_$TAG.log" || say "launch 로그를 launch_$TAG.log로 두지 못했다"
+  else
+    say "!!! launch 로그를 가져오지 못했다($launch). launch_$TAG.log를 두지 않는다(정착 요약 줄을 모른다) !!!"
+  fi
   say "가져온 곳: $out ($(basename "$launch") -> launch_$TAG.log)"
   dry || grep -E "timing_total|delay_comp " "$out/$(basename "$launch")" | sed -E 's/.*controller_server\]: //' | tee -a "$log"
   [ "$BAG" = 1 ] && [ "$CTL" = G ] || return 0
@@ -180,9 +187,10 @@ trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 기록 켜기 ----
 # 앞 주문의 로봇 쪽 시간 제한이 남아 있으면 이 주문의 스택을 내릴 수 있다: 시작하지 않는다.
-# 로봇이 none을 답했을 때만 남은 것이 없다고 본다. ssh 실패(255) · 원격 셸 실패는 "모름"이라 시작하지 않는다(3회차)
+# 로봇이 none을 답했을 때만 남은 것이 없다고 본다. ssh 실패(255) · 원격 셸 실패는 "모름"이라 시작하지 않는다(3회차).
+# none은 logs가 없거나, 읽히는 폴더인데 guard_*.pid가 하나도 맞지 않을 때만. logs가 폴더가 아니거나 읽히지 않으면 err(모름)
 if [ -n "$ORDER_GUARD_S" ]; then
-  gq='if ls logs/guard_*.pid 2> /dev/null | grep -q .; then echo left; else echo none; fi'
+  gq='if [ ! -e logs ] && [ ! -L logs ]; then echo none; elif [ -d logs ] && [ -r logs ] && [ -x logs ]; then for f in logs/guard_*.pid; do if [ -e "$f" ] || [ -L "$f" ]; then echo left; exit 0; fi; done; echo none; else echo err; fi'
   if dry; then rs "$gq"
   else
     ga=$(rs "$gq"); grc=$?

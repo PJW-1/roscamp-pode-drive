@@ -378,7 +378,10 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
             unsure.append(f"6.4 R2 주문 {no_odom}: goal 구간에 odom이 없어 10 s 멈춤을 모른다")
         if r2_timeout:
             unsure.append(f"6.5 R2 정착 시간 초과(timeouts > settles/2): {r2_timeout}")
-        lost = [f"{s['tag']}:{x['idx']}" for s, _, _ in mine for x in s["legs"] if x.get("link_lost") and not failed(x)]
+        # 근거 없이 끊긴 구간(D5): 후보 구간은 그 후보 스택에서, RPP 구간은 두 후보가 함께 쓰므로 모든 스택에서
+        lost = [f"{s['tag']}:{x['idx']}" for s in stacks for x in s["legs"]
+                if x.get("link_lost") and not failed(x)
+                and (x["controller"] == RPP or (x["controller"] == G and s["stack"] in names))]
         if lost:
             unsure.append(f"6.4 연결이 끊겨 끝을 모르는 구간: {lost}")
         if r2_rpp_fail:

@@ -193,11 +193,20 @@ def analyze_r1(a) -> dict:
     legs = attach_legs(rows, gwins)
     if any(x["t1"] is None for x in legs):
         raise SystemExit("a goal in the bag has no end status (bag stopped early?)")
-    poses = Poses(bag, ns)
+    try:
+        poses = Poses(bag, ns)
+    except ValueError:  # bag에 odom(또는 map→odom)이 없다: 자세로 재는 값은 None -> 판정 못 함(6절 4번)
+        poses = None
     if lost:
-        check_lineup(legs, poses.map_pose)
+        check_lineup(legs, poses.map_pose if poses else None, lost)
     for x in legs:
-        x.update(rl.leg_values(x, bag, poses, ns))
+        if poses:
+            x.update(rl.leg_values(x, bag, poses, ns))
+        else:  # 고른 controller 확인은 compute_ms로 할 수 있다. 회전 · 멈춤 · 재개입은 모른다
+            counts = {c: sum(x["t0"] <= t <= x["t1"] for t, _ in bag[f"{ns}/{c}/compute_ms"]) for c in rl.MPPI_CTLS}
+            x.update({"compute_n_l1": counts[rl.MPPI_CTLS[0]], "compute_n_g": counts[rl.MPPI_CTLS[1]],
+                      "selection_ok": rl.selection_ok(x["controller"], counts), "rot_odom_s": None,
+                      "mid_reint_cmd_s": None, "mid_reint_n": None, "stall_far_s": None})
     text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
     for x, n in zip(legs, rl.missed_counts(text, [(y["t0"], y["t1"]) for y in legs])):
         x["missed"] = n if text else None
@@ -214,9 +223,11 @@ def analyze_r1(a) -> dict:
                "controller": x["controller"], "compute": compute, "truth": truth, "cmd": cmd, "kept": kept}
         settle_vals.append(smx.leg_settle(rec))
     windows = [(x["t0"], x["t1"]) for x in legs if str(x["counted"]) == "1"]
-    hrows, _ = hc.analyze(bag_path, ns, f"{ns}/cmd_vel", "tf", f"{ns}/tf", f"{ns}/plan_kept", windows)
+    # 넘김 분류는 odom 자세가 있어야 한다. 없으면 넘김 0(6절 4번 "넘김 수 2개 미만"으로도 판정 못 함)
+    hrows = hc.analyze(bag_path, ns, f"{ns}/cmd_vel", "tf", f"{ns}/tf", f"{ns}/plan_kept", windows)[0] if poses else []
     compute_g = [(t, float(m.data)) for t, m in bag[f"{ns}/{G}/compute_ms"]]
-    amcl = [(t, m.pose.pose.position.x, m.pose.pose.position.y) for t, m in bag[f"{ns}/amcl_pose"]]
+    # D1 bag 확인은 odom 이동이 있어야 한다: 없으면 bag에서 보이지 않음(버리지 않음)
+    amcl = [(t, m.pose.pose.position.x, m.pose.pose.position.y) for t, m in bag[f"{ns}/amcl_pose"]] if poses else []
     notes_p = runs / f"notes_{a.tag}.csv"
     notes = list(csv.DictReader(notes_p.open(encoding="utf-8"))) if notes_p.exists() else []
     runlog_p = runs / f"run_{a.tag}.log"
@@ -224,8 +235,10 @@ def analyze_r1(a) -> dict:
     cpu_p = d / "robot" / f"cpu_{a.tag}.csv"
     cpu = board_cpu_mean(list(csv.DictReader(cpu_p.open(encoding="utf-8")))) if cpu_p.exists() else None
     g_windows = [(x["t0"], x["t1"]) for x in legs if str(x["counted"]) == "1" and x["controller"] == G]
-    f1 = first_call_record(compute_g, hrows, lambda t: float(np.interp(t, poses.ot, poses.ow)), g_windows)
-    res = assemble_r1(a.stack, a.tag, legs, hrows, compute_g, amcl, poses.odom_pose, notes, settle_vals, hes_vals,
+    f1 = first_call_record(compute_g, hrows, lambda t: float(np.interp(t, poses.ot, poses.ow)), g_windows) \
+        if poses else None
+    res = assemble_r1(a.stack, a.tag, legs, hrows, compute_g, amcl, poses.odom_pose if poses else None, notes,
+                      settle_vals, hes_vals,
                       flags, parse_summary(text), parse_settle(text), len(bag[f"{ns}/{G}/delay_comp_pred"]), cpu, f1)
     for r, w in zip(lost, lost_w):
         stall = None
@@ -265,23 +278,26 @@ def attach_legs(rows: list[dict], windows: list) -> list[dict]:
     return rl.attach(rows, windows)
 
 
-def check_lineup(legs: list[dict], end_xy) -> None:
+def check_lineup(legs: list[dict], end_xy, lost: list[dict] = ()) -> None:
     """끊긴 구간이 있으면 창 수만으로는 짝이 맞는지 모른다: 앞 구간 하나의 status가 bag에서 빠지고 끊긴 goal의 창이
     남으면 수가 같아져 한 칸씩 밀린다. 끊기기 전 구간은 모두 SUCCEEDED로 끝났으니(tt74_r1.sh는 실패에 멈춘다)
-    창 끝 상태가 SUCCEEDED이고, 창 끝 자세(end_xy(t1))가 앞 구간 goal(이 구간의 출발점)보다 이 구간 goal에 가까워야
-    한다. 하나라도 어긋나면 멈춘다(밀린 짝으로 판정하지 않는다)."""
+    창 끝 상태가 SUCCEEDED이고, 창 끝 자세(end_xy(t1))가 이웃 구간 goal보다 이 구간 goal에 가까워야 한다. 이웃은
+    앞 구간(이 구간의 출발점)이고, 첫 구간은 다음 구간(끊긴 구간 포함, A↔B가 번갈아 이웃 goal이 같다)이다.
+    하나라도 어긋나면 멈춘다(밀린 짝으로 판정하지 않는다). end_xy가 None(odom 없음)이면 상태만 본다."""
+    seq = list(legs) + list(lost)
     bad = []
     for k, x in enumerate(legs):
         if x.get("status") != "SUCCEEDED" or x.get("goal_status") != 4 or x.get("t1") is None:
             bad.append(f"구간 {x['idx']}: 기록 {x.get('status')}, bag 끝 상태 {x.get('goal_status')}")
             continue
-        if k == 0:
+        ref = seq[k - 1] if k > 0 else (seq[1] if len(seq) > 1 else None)
+        if end_xy is None or ref is None:
             continue
         ex, ey = end_xy(x["t1"])[:2]
         to_goal = math.hypot(ex - float(x["goal_x"]), ey - float(x["goal_y"]))
-        to_start = math.hypot(ex - float(legs[k - 1]["goal_x"]), ey - float(legs[k - 1]["goal_y"]))
-        if to_goal >= to_start:
-            bad.append(f"구간 {x['idx']}: 창 끝 자세 ({ex:.2f}, {ey:.2f})가 goal보다 출발점에 가깝다")
+        to_ref = math.hypot(ex - float(ref["goal_x"]), ey - float(ref["goal_y"]))
+        if to_goal >= to_ref:
+            bad.append(f"구간 {x['idx']}: 창 끝 자세 ({ex:.2f}, {ey:.2f})가 goal보다 이웃 구간 goal에 가깝다")
     if bad:
         raise SystemExit("legs and bag goals do not line up around the LINK_LOST leg (a goal status missing from "
                          "the bag?): " + "; ".join(bad))

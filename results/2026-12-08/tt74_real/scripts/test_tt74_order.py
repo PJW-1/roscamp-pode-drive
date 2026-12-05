@@ -197,3 +197,27 @@ def test_fake_settle_timeouts_over_half_on_the_last_order_still_stops(tmp_path):
     assert run.returncode == 1
     assert len((tmp_path / "calls.log").read_text().splitlines()) == 4
     assert "정착 시간 초과" in (runs / "run_t.log").read_text(encoding="utf-8")
+
+
+# ---- 12-05 오후 Codex 1회차(f5332845 검토): 남은 주문 TAG는 판정기 이름 규칙(_r · _r2) 안에서 ----
+def test_resume_hint_after_an_r_tag_is_r2(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "", "n"], TAG="t_r")
+    assert run.returncode == 1
+    log = (runs / "run_t_r.log").read_text(encoding="utf-8")
+    assert "남은 주문은 TAG=t_r2로(FROM_ORDER=2)" in log and "t_r_r" not in log
+
+
+def test_board_hint_after_an_r_tag_is_r2(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "n", ""], TAG="t_r")
+    assert run.returncode == 1
+    log = (runs / "run_t_r.log").read_text(encoding="utf-8")
+    assert "남은 주문을 TAG=t_r2로(FROM_ORDER=2)" in log and "t_r_r" not in log
+
+
+@pytest.mark.parametrize("answers", [["y", "y", "", "n"], ["y", "n", ""]])
+def test_resume_hint_after_an_r2_tag_asks_the_user(tmp_path, answers):
+    run, runs = _fake(tmp_path, answers, TAG="t_r2")
+    assert run.returncode == 1
+    log = (runs / "run_t_r2.log").read_text(encoding="utf-8")
+    assert "남은 주문 TAG는 판정기 이름 규칙(_r · _r2)을 넘는다. 사용자에게 묻는다(FROM_ORDER=2)" in log
+    assert "t_r2_r" not in log
