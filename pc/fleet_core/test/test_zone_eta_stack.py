@@ -164,8 +164,12 @@ def test_the_eta_to_a_node_ahead_is_the_eta_to_the_end_of_the_edge_into_it():
     route = m.route
     k = next(i for i in range(route.done, len(route.edges)) if route.edges[i].b == "Q1")
     x, y = w.site.node_pose("Q1")
-    assert t.eta_to_point("pode1", x, y, 0.05) == pytest.approx(
-        t._eta_left_s(m, route, k + 1, ARRIVE), abs=1e-6)
+    # 반지름 0.05에 처음 드는 곳은 Q1 약 0.05 m 앞이다. q_step 끝은 원호라 길을 따른 거리는
+    # 곧은 0.05 m보다 조금 길다(꺾는 점 하나 걸침, 0.2 mm 안팎)
+    speed = routes.eta_speed(w.params, route.edges[k].mode)
+    to_q1 = t._eta_left_s(m, route, k + 1, ARRIVE)
+    eta = t.eta_to_point("pode1", x, y, 0.05)
+    assert to_q1 - 0.051 / speed < eta <= to_q1 - 0.05 / speed + 1e-9
 
 
 def test_the_eta_to_a_point_beside_the_route_counts_along_the_edge():
@@ -176,6 +180,33 @@ def test_the_eta_to_a_point_beside_the_route_counts_along_the_edge():
     x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.02
     eta = t.eta_to_point("pode1", x, y, 0.05)
     assert t._eta_left_s(m, route, k, ARRIVE) < eta < t._eta_left_s(m, route, k + 1, ARRIVE)
+
+
+def _on_a_straight_edge(along_m):
+    """pode1이 (0.2, 0.62)에서 동쪽 1.5 m 곧은 고정 경로 edge 위 along_m 자리를 달린다."""
+    from fleet_core.fleet_map import FOLLOW_PATH, Edge
+    from fleet_core.traffic.zone.robots import ORDER, Goal
+    w = Harness(layout="v7", starts={"pode1": "P-2", "pode2": "P-1"})
+    w.report()
+    t = w.traffic
+    m = t._robots["pode1"]
+    a, b = (0.2, 0.62), (1.7, 0.62)
+    m.route = Route("M_E", [Edge("", "M_E", FOLLOW_PATH, "", (a, b), ("HALL",), 1.5)])
+    m.goal = Goal("move", 1, 1, "M_E", ORDER)
+    m.x, m.y = a[0] + along_m, a[1]
+    return w, t, routes.eta_speed(w.params, FOLLOW_PATH)
+
+
+def test_the_eta_is_to_the_first_entry_into_the_radius_not_to_the_projection():
+    w, t, speed = _on_a_straight_edge(0.0)
+    assert t.eta_to_point("pode1", 1.2, 0.62, 0.1) == pytest.approx(0.9 / speed)
+    # 옆으로 0.08 m 떨어진 점: 반지름 0.1에 처음 드는 곳은 투영보다 0.06 m 앞
+    assert t.eta_to_point("pode1", 1.2, 0.70, 0.1) == pytest.approx(0.94 / speed)
+
+
+def test_a_point_already_passed_outside_the_radius_has_no_eta():
+    w, t, speed = _on_a_straight_edge(1.08)  # 투영(1.0 m)을 지났고 점에서 0.113 m
+    assert t.eta_to_point("pode1", 1.2, 0.70, 0.1) is None
 
 
 def test_the_eta_is_none_off_the_route_or_without_a_route():
