@@ -910,11 +910,19 @@ def test_people_stop_ahead_and_wait_cap_are_set_only_when_asked():
                                 people_stop_wait_cap_s="20")[1]) == base
 
 
-@pytest.mark.parametrize("text", ["-1", "abc", "nan", "inf"])
-def test_a_bad_people_stop_wait_cap_stops_the_launch(text):
+@pytest.mark.parametrize("people", ["true", "false"])
+@pytest.mark.parametrize("text", ["-1", "abc", "nan", "inf", "0.5", "4.9"])
+def test_a_bad_people_stop_wait_cap_stops_the_launch(text, people):
+    # 사람 앞 정지를 꺼도 검사한다(Codex 1회차 4번). 0이 아닌 상한은 pode_fsm이 BLOCKED에 닿는 3 s + 여유 2 s =
+    # 5 s 밑이면 거절한다(Codex 1회차 2번)
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="people_stop_wait_cap_s"):
-        _expand("false", people_stop="true", people_stop_wait_cap_s=text)
+        _expand("false", people_stop=people, people_stop_wait_cap_s=text)
+
+
+def test_the_shortest_people_stop_wait_cap_is_five_seconds():
+    on = _controllers(_expand("false", people_stop="true", people_stop_wait_cap_s="5")[1])
+    assert on["FollowPath"]["people"]["wait_cap_s"] == 5.0
 
 
 # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 가므로 people_stop이 그것도 감싼다(목록에 없어도)

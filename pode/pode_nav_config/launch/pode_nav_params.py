@@ -142,6 +142,23 @@ def people_controllers(text: str) -> tuple[str, ...]:
 
 
 PEOPLE_DIAG_TOPIC = "people_diag"  # 감지 상태 기록(std_msgs/String JSON, 로봇 namespace 안)
+# 기다림 상한(wait_cap_s)의 가장 짧은 값. pode_fsm은 선 뒤 block_report_s(1.0 s) + local_wait_s(2.0 s) = 3.0 s에
+# BLOCKED로 간다(pode_fsm/params.py:20, :60, yield_moves.py _watch_yield). 그 뒤에 온 FollowPath 실패는 막힘이라
+# 복구를 다시 시작하지 않는다(core.py nav_result의 not self._blocked). 상한은 PeopleStop이 기다림을 시작한 때부터,
+# pode_fsm의 섬 시계는 속도가 0.02 m/s 밑으로 내려간 때부터 세므로 그 차이와 tick 간격에 2.0 s 여유를 둔다
+PEOPLE_WAIT_CAP_MIN_S = 5.0
+
+
+def people_wait_cap(text) -> float:
+    """launch 인자 people_stop_wait_cap_s를 숫자로. 0(끔)이거나 PEOPLE_WAIT_CAP_MIN_S 이상만 받는다."""
+    try:
+        cap = float(text)
+    except (TypeError, ValueError):
+        cap = math.nan
+    if not (math.isfinite(cap) and (cap == 0 or cap >= PEOPLE_WAIT_CAP_MIN_S)):
+        raise ValueError(f"people_stop_wait_cap_s must be 0 (off) or a number >= "
+                         f"{PEOPLE_WAIT_CAP_MIN_S}, got {text!r}")
+    return cap
 
 
 def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = False,
@@ -155,8 +172,7 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
     품은 controller는 같은 이름으로 원래 값을 그대로 읽는다. 감속 구간 시작 속도는 그 controller의
     desired_linear_vel(없으면 MPPI의 vx_max, 그것도 없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다.
     FollowPathMPPI(RotationShim -> TimingShim -> MPPI)도 같은 이름 아래 값을 그대로 읽으므로 맨 바깥에서 감싼다."""
-    if not (math.isfinite(wait_cap_s) and wait_cap_s >= 0):
-        raise ValueError(f"people_stop_wait_cap_s must be a number >= 0, got {wait_cap_s!r}")
+    people_wait_cap(wait_cap_s)
     controllers = data["controller_server"]["ros__parameters"]
     missing = [n for n in names if n not in controllers]
     if missing:

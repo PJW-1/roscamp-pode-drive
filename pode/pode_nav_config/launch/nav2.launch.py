@@ -35,6 +35,7 @@ from pode_nav_params import (  # noqa: E402
     MPPI,
     merge,
     people_controllers,
+    people_wait_cap,
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
@@ -147,16 +148,12 @@ class WithOverlays(Substitution):
         if self._people is not None:
             on, names, near, hold, diag, ahead, cap = (perform_substitutions(context, v)
                                                        for v in self._people)
+            cap_s = people_wait_cap(cap)  # 사람 앞 정지를 꺼도 틀린 값이면 멈춘다
             if on == "true":
                 chosen = people_controllers(names)
                 if mppi and MPPI not in chosen:
                     # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 간다: 목록에 없어도 감싼다
                     chosen = (*chosen, MPPI)
-                try:
-                    cap_s = float(cap)
-                except ValueError:
-                    raise ValueError(
-                        f"people_stop_wait_cap_s must be a number >= 0, got {cap!r}") from None
                 with_people_stop(data, chosen, near == "true", hold=hold == "true",
                                  diag=diag == "true", ahead=ahead == "true", wait_cap_s=cap_s)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
@@ -377,7 +374,8 @@ def generate_launch_description():
         DeclareLaunchArgument("people_stop_wait_cap_s", default_value="0",
                               description="people_stop:=true일 때 0보다 크면 한 기다림이 이 초보다 길 때"
                                           " FollowPath를 실패(PatienceExceeded)로 끝낸다. 로봇은 서 있고"
-                                          " people_wait는 참 그대로(wait_cap_s, 12-06). 0이면 끔"),
+                                          " people_wait는 참 그대로(wait_cap_s, 12-06). 0이면 끔."
+                                          " 0이 아니면 5 이상(pode_fsm이 BLOCKED에 닿는 3 s + 여유)"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),
