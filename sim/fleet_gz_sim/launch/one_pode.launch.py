@@ -45,6 +45,10 @@ ARGS = {
                           " 더하지 않는다(10 Hz MPPI 단계 묶음)"),
     "nav_smac_lattice": ("false", "true면 Nav2 planner GridBased를 Smac State Lattice"
                                   " 후보로 바꾼다(비교용). 기본 false는 NavFn(main과 같음)"),
+    "fsm_block_footprint": ("false", "true면 pode_fsm follow_path 막힘 판정에 실제 발자국을 더한다"
+                                     "(block_footprint, 시험 obstacles:=d2_side_box)"),
+    "fsm_block_footprint_margin_m": ("", "발자국 둘레 여유(m). fsm_block_footprint가 true일 때만"
+                                         " 넘긴다. 비면 pode_fsm 기본(0)"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
@@ -98,6 +102,14 @@ def _start(context):
     aisle = value("aisle_first").strip().lower()
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
+    footprint = value("fsm_block_footprint").strip().lower()
+    if footprint not in ("true", "false", "1", "0"):
+        raise ValueError(f"fsm_block_footprint must be true or false, got {footprint!r}")
+    fsm_extra = {}
+    if footprint in ("true", "1"):
+        fsm_extra["block_footprint"] = "true"
+        if value("fsm_block_footprint_margin_m").strip():
+            fsm_extra["block_footprint_margin_m"] = value("fsm_block_footprint_margin_m").strip()
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")
@@ -136,6 +148,7 @@ def _start(context):
                                    plan_keep=keep in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    smac_lattice=smac in ("true", "1"),
+                                   fsm_extra=fsm_extra,
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

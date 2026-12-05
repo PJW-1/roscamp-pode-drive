@@ -36,6 +36,10 @@ ARGS = {
     "fsm_follow_watch_s": ("", "pode_fsm follow_watch_s((가) FollowPath 다시 보내기 시간 s)."
                                " 비면 pode_fsm 기본(0, 끔)"),
     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
+    "fsm_block_footprint": ("false", "true면 운반 로봇의 pode_fsm follow_path 막힘 판정에 실제 발자국을"
+                                     " 더한다(block_footprint). 청소 로봇(cleaners)에는 넣지 않는다"),
+    "fsm_block_footprint_margin_m": ("", "발자국 둘레 여유(m). fsm_block_footprint가 true일 때만"
+                                         " 넘긴다. 비면 pode_fsm 기본(0)"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -410,6 +414,14 @@ def _start(context):
     battery = has_low_battery(data, scenario_seed)
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in ("follow_watch_s", "follow_resend_max")
                  if value(f"fsm_{name}").strip()}
+    # 발자국 막힘 판정은 운반 로봇에만(설계 2026-12-04 3절: 벽을 따라가는 청소 로봇은 헛막힘)
+    footprint_extra = {}
+    if flag(value("fsm_block_footprint"), "fsm_block_footprint"):
+        footprint_extra["block_footprint"] = "true"
+        if value("fsm_block_footprint_margin_m").strip():
+            footprint_extra["block_footprint_margin_m"] = value(
+                "fsm_block_footprint_margin_m").strip()
+    cleaners = set(value("cleaners").split())
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -434,7 +446,9 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      follow_wall=robot in walls,
+                                      fsm_extra=(fsm_extra if robot in cleaners
+                                                 else {**fsm_extra, **footprint_extra}),
                                       smac_lattice=smac)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)

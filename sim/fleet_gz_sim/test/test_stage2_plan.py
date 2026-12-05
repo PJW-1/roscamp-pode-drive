@@ -58,6 +58,17 @@ def test_a_step_against_the_map_is_refused(kind, nodes):
         sp.make_step(SITE, kind, nodes)
 
 
+def test_side_box_plan_passes_the_east_climb_both_ways_on_d2_from_n_w():
+    """발자국 막힘 판정 시험(obstacles d2_side_box).
+    상자가 놓인 N_E - X_E를 고정 경로로 오르내린다."""
+    assert sp.plan_layout("side_box") == "d2" and sp.start_node("side_box") == "N_W"
+    steps = sp.build(SITE, "side_box")
+    legs = [(s.kind, s.nodes) for s in steps]
+    assert legs[0] == (FOLLOW_PATH, ("N_W", "X_W", "X_E", "N_E"))
+    assert (FOLLOW_PATH, ("N_E", "X_E", "O")) in legs
+    assert all(kind != NAV_GOAL for kind, _ in legs)
+
+
 def test_an_unknown_plan_is_refused():
     with pytest.raises(sp.PlanError, match="stage2"):
         sp.build(SITE, "warehouse")

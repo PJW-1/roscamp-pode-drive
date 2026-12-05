@@ -29,6 +29,13 @@ PLANS = {
     # 둘을 잇는 지점 쌍이 구역 지도에 없어 계획 전용 점(PLAN_POINTS)을 쓴다
     "gap": ((NAV_GOAL, ("M_E", "GAP_N")), (NAV_GOAL, ("GAP_N", "GAP_S")),
             (NAV_GOAL, ("GAP_S", "GAP_N")), (NAV_GOAL, ("GAP_N", "M_E"))),
+    # 발자국 막힘 판정 시험(obstacles d2_side_box): 상자가 선 옆에 놓인 N_E - X_E를 고정 경로로 오르내린다
+    "side_box": (
+        (FOLLOW_PATH, ("N_W", "X_W", "X_E", "N_E")),
+        (FOLLOW_PATH, ("N_E", "X_E", "O")),
+        (RETREAT, ("O", "N_E")),
+        (FOLLOW_PATH, ("N_E", "X_E", "X_W", "N_W")),
+    ),
 }
 PLAN_LAYOUTS = {"corridor": "v7", "gap": "v7"}  # 계획의 배치(없으면 d2)
 # 계획 전용 점(Nav2 goal 자리, 이름 -> (x, y)). 이음 검사를 하지 않는다.

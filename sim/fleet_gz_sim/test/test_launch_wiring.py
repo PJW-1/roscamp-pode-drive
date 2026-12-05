@@ -765,6 +765,34 @@ def test_follow_watch_args_reach_every_pode_fsm_only_when_given(made):
                          and launch_args(i)["follow_resend_max"] == "2" for i in given)
 
 
+# ---- 발자국 막힘 판정(block_footprint, 기본 끔): 운반 로봇에만 ----
+def test_block_footprint_is_off_by_default_and_not_passed(made):
+    assert made.ARGS["fsm_block_footprint"][0] == "false"
+    assert made.ARGS["fsm_block_footprint_margin_m"][0] == ""
+    plain = includes(run(made, layout="d2", cleaners="pode3"), "pode_fsm.launch.py")
+    assert plain and all("block_footprint" not in launch_args(i)
+                         and "block_footprint_margin_m" not in launch_args(i) for i in plain)
+
+
+def test_block_footprint_reaches_only_the_transport_robots(made):
+    """설계 3절: 청소 로봇(벽 1~3 cm 추종)에는 켜지 않는다."""
+    fsm = _fsm_scope(run(made, layout="d2", cleaners="pode3", fsm_block_footprint="true",
+                         fsm_block_footprint_margin_m="0.01"))
+    for robot in ("pode1", "pode2"):
+        args, _ = fsm[robot]
+        assert args["block_footprint"] == "true" and args["block_footprint_margin_m"] == "0.01"
+    assert "block_footprint" not in fsm["pode3"][0]
+    assert "block_footprint_margin_m" not in fsm["pode3"][0]
+    every = _fsm_scope(run(made, layout="d2", fsm_block_footprint="true"))
+    assert {args["block_footprint"] for args, _ in every.values()} == {"true"}
+    assert all("block_footprint_margin_m" not in args for args, _ in every.values())
+
+
+def test_a_misspelt_block_footprint_switch_stops_the_launch(made):
+    with pytest.raises(ValueError, match="fsm_block_footprint"):
+        run(made, layout="d2", fsm_block_footprint="ture")
+
+
 def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):
     # 런치 설정은 포함된 런치에도 보인다: 빈 기본값이 pode_fsm 인자 이름과 같으면 그 기본값을 덮는다
     from ament_index_python.packages import get_package_share_directory

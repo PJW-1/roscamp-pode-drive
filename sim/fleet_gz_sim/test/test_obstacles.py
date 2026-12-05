@@ -404,6 +404,50 @@ def test_the_d2_schedule_puts_one_box_in_the_yard_and_one_in_the_express():
     assert all(o.duration_s >= 60.0 for o in schedule.obstacles)  # 막힘으로 표시될 만큼 길다
 
 
+# ---- 선 옆 상자(offset_m, 발자국 막힘 판정 시험용) -------------------------------------------
+
+def test_offset_moves_the_box_to_the_left_of_the_named_direction():
+    """offset_m은 이름 순서(from -> to) 방향의 왼쪽으로 민다. 음수면 오른쪽. 방향은 그대로."""
+    plain = obstacles.parse_schedule({"obstacles": [entry()]}, SITE).obstacles[0]
+    left = obstacles.parse_schedule({"obstacles": [entry(offset_m=0.1)]}, SITE).obstacles[0]
+    right = obstacles.parse_schedule({"obstacles": [entry(offset_m=-0.1)]}, SITE).obstacles[0]
+    # X_W -> X_E는 동쪽이라 왼쪽은 북쪽
+    assert (left.x, left.y) == pytest.approx((plain.x, plain.y + 0.1))
+    assert (right.x, right.y) == pytest.approx((plain.x, plain.y - 0.1))
+    assert left.yaw == pytest.approx(plain.yaw) and left.edge == plain.edge
+    north = obstacles.parse_schedule({"obstacles": [entry(link=["N_E", "X_E"], offset_m=-0.1)]},
+                                     SITE).obstacles[0]
+    # N_E -> X_E는 북쪽이라 오른쪽은 동쪽
+    assert (north.x, north.y) == pytest.approx((1.63 + 0.1, 0.65 + 0.5 * 0.24))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "0.1", True])
+def test_a_bad_offset_is_refused(bad):
+    with pytest.raises(obstacles.ScheduleError, match="offset_m"):
+        obstacles.parse_schedule({"obstacles": [entry(offset_m=bad)]}, SITE)
+
+
+def test_the_d2_side_box_sits_beside_the_east_climb_off_the_line_and_clear_of_the_start():
+    """d2_side_box: N_E -> X_E 선 동쪽에 몸 반폭(0.056)보다 가깝고 지금 판정 띠(약 0.04)보다 먼 면.
+    X_E에서 도는 몸(외접 0.0845)과 진열대 · 벽(스캔 거르개 0.05)에서 떨어지고,
+    시작 N_W에서 0.35 넘게 떨어진다."""
+    schedule = obstacles.load_schedule(PKG / "obstacles" / "d2_side_box.yaml", SITE)
+    [box] = schedule.obstacles
+    half = schedule.size_m[0] / 2
+    assert schedule.size_m[0] == schedule.size_m[1]
+    assert box.edge == ("N_E", "X_E") and schedule.repeat_every_s is None
+    face = abs(box.x - 1.63) - half  # 선에서 상자 면까지
+    assert 0.040 < face < 0.056
+    corner = (box.x - half, box.y + half)  # X_E 쪽 가까운 모서리
+    assert math.dist(corner, SITE.node_pose("X_E")) > 0.0845 + 0.02
+    assert math.dist((box.x, box.y), SITE.node_pose("N_W")) > 0.35
+    [(_, _, sx1, _)] = SITE.shelves
+    assert box.x - half - sx1 > 0.05 + 0.05  # 진열대 동쪽 끝에서 거르개 띠 밖
+    assert 1.98 - (box.x + half) > 0.10 and box.y - half > 0.10  # 벽에서 멀다
+    # 막힘으로 기다린 뒤 다시 갈 수 있게 pode_fsm block_timeout_s(90 s)보다 짧게 둔다
+    assert 30.0 <= box.duration_s < 90.0
+
+
 # ---- RViz 표시 --------------------------------------------------------------------------------
 
 def test_marker_specs_clear_everything_then_draw_a_box_and_label_per_placed_obstacle():

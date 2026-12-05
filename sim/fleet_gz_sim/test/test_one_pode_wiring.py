@@ -258,6 +258,28 @@ def test_a_smac_lattice_typo_starts_nothing(one):
         run(one, nav_smac_lattice="yes")
 
 
+# ---- 발자국 막힘 판정(block_footprint, 기본 끔) ----
+@pytest.mark.parametrize("over, extra", [
+    ({}, {}),
+    ({"fsm_block_footprint": "false", "fsm_block_footprint_margin_m": "0.01"}, {}),
+    ({"fsm_block_footprint": "true"}, {"block_footprint": "true"}),
+    ({"fsm_block_footprint": "true", "fsm_block_footprint_margin_m": "0.01"},
+     {"block_footprint": "true", "block_footprint_margin_m": "0.01"})])
+def test_the_block_footprint_switch_reaches_pode_fsm_and_is_off_by_default(
+        one, monkeypatch, over, extra):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    seen = {}
+    monkeypatch.setattr(launch_parts, "pode", lambda *a, **kw: seen.update(kw) or [])
+    run(one, layout="d2", **over)
+    assert (seen.get("fsm_extra") or {}) == extra
+
+
+def test_a_block_footprint_typo_starts_nothing(one):
+    with pytest.raises(ValueError, match="fsm_block_footprint"):
+        run(one, fsm_block_footprint="yes")
+
+
 def test_one_pode_passes_plan_keep_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     nav = nav_arguments(run(one))

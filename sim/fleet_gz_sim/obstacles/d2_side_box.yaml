@@ -1,0 +1,9 @@
+# 발자국 막힘 판정(pode_fsm block_footprint) 시험: N_E -> X_E 고정 경로 선 동쪽에 0.08 m 상자 하나.
+# 상자 면은 선에서 0.045 m라 몸 반폭(0.056 m)과 1.1 cm 겹치고, 지금 판정(중심선이 치명 칸 옆 칸을 지나는가)의 띠(약 0.04 m) 밖이다.
+# 시뮬 20 s부터 70 s 동안 둔다(pode_fsm block_timeout_s 90 s보다 짧아 막혀 기다린 로봇이 다시 갈 수 있다).
+#   ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=N_W obstacles:=d2_side_box fixed_line_collision_check:=true ...
+#   ros2 run fleet_gz_sim drive_check --plan side_box --wait-box 60 ...
+# 절차와 판정은 results/2026-12-06/obstacle_footprint_v2/README.md.
+size_m: [0.08, 0.08, 0.25]
+obstacles:
+  - {at_s: 20, link: [N_E, X_E], fraction: 0.4, offset_m: -0.085, duration_s: 70}
