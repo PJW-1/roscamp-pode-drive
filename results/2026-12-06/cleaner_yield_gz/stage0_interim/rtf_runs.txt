@@ -1,0 +1,13 @@
+fleet8_baseline_1 attempt 1 rc=0 {"run": "fleet8_baseline_1", "rtf": 0.9052123777440916, "discard": []}
+summarized 1 runs rc=0 -> /home/pjw/gz_runs/cleaner_yield_gz/summary_fleet8_baseline.md
+fleet8_stage0_1 attempt 1 rc=0 {"run": "fleet8_stage0_1", "rtf": 0.9333442232656134, "discard": []}
+summarized 1 runs rc=0 -> /home/pjw/gz_runs/cleaner_yield_gz/summary_fleet8_stage0.md
+fleet8_stage0_2 attempt 1 rc=3 {"run": "fleet8_stage0_2", "rtf": 0.8611451685306383, "discard": ["real-time factor 0.8611451685306383 < 0.9"]}
+fleet8_stage0_2 attempt 2 rc=0 {"run": "fleet8_stage0_2", "rtf": 0.9742452665613981, "discard": []}
+summarized 2 runs rc=0 -> /home/pjw/gz_runs/cleaner_yield_gz/summary_fleet8_stage0.md
+fleet8_baseline_2 attempt 1 rc=0 {"run": "fleet8_baseline_2", "rtf": 0.9868918274218761, "discard": []}
+summarized 2 runs rc=0 -> /home/pjw/gz_runs/cleaner_yield_gz/summary_fleet8_baseline.md
+fleet8_baseline_3 attempt 1 rc=0 {"run": "fleet8_baseline_3", "rtf": 0.9968627339685407, "discard": []}
+summarized 3 runs rc=0 -> /home/pjw/gz_runs/cleaner_yield_gz/summary_fleet8_baseline.md
+fleet8_stage0_3 attempt 1 rc=0 {"run": "fleet8_stage0_3", "rtf": 0.9982039400569065, "discard": []}
+summarized 3 runs rc=0 -> /home/pjw/gz_runs/cleaner_yield_gz/summary_fleet8_stage0.md

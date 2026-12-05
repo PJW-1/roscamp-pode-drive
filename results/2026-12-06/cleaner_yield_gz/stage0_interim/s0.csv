@@ -1,0 +1,7 @@
+run,rtf,lap_time,shipped,orders_done,n_wait,n_yield,n_home,no_conflict,lead_med,resume_delay_med,stopped_ratio,coverage_reported,coverage_truth,coverage_lower_aisle,coverage_p3_lines,min_body_gap_mm,contacts,passes,discard
+fleet8_baseline_1,0.9052,303.5,8,284.8,3,6,0,1,4.5,2.8,0.582,0.972,0.847,0.794,0.71,82.5,0,11,
+fleet8_baseline_2,0.9869,304.0,8,285.3,3,6,0,2,6.4,3.8,0.598,0.974,0.852,0.79,0.702,81.2,0,10,
+fleet8_baseline_3,0.9969,302.8,8,285.2,2,6,0,2,4.8,4.4,0.575,0.986,0.876,0.831,0.815,79.7,2,11,
+fleet8_stage0_1,0.9333,308.1,8,295.2,4,7,1,5,8.5,1.0,0.519,0.986,0.772,0.522,0.573,89.4,0,14,
+fleet8_stage0_2,0.9742,427.5,8,356.8,4,4,3,3,17.2,1.1,0.622,0.986,0.805,0.642,0.766,0.4,1,15,
+fleet8_stage0_3,0.9982,,5,,1,4,2,1,16.7,1.9,,,0.661,0.259,0.073,70.1,0,8,

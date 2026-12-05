@@ -1,0 +1,4 @@
+버린 판(세지 않음): []
+### fleet8: 시험 칸 유효 3판 ['fleet8_stage0_1', 'fleet8_stage0_2', 'fleet8_stage0_3'], 기준선 유효 3판 ['fleet8_baseline_1', 'fleet8_baseline_2', 'fleet8_baseline_3']
+판 수 부족(칸마다 4판 이상) -> 판정 못 함
+== G9b stage0 대 baseline: {'fleet8': '판정 못 함'} -> 종합 판정 못 함
