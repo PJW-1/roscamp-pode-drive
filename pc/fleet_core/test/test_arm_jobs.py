@@ -454,3 +454,41 @@ def test_not_ready_is_the_one_failure_that_is_tried_again():
     now[0] += jobs.params.arm_retry_wait_s
     jobs.on_command(ASK_FILL)
     assert cmds(jobs.take_output(), "FillCmd")
+
+
+# ---- 팔마다 다른 swap 제한 시간(swap_timeout_by_arm). 없으면 swap_timeout_s 하나가 모두에게 ----
+
+def swap_times_out_at(params, at):
+    jobs, now = arm(params)
+    jobs.on_command(ASK_SWAP)
+    jobs.take_output()
+    now[0] = at
+    jobs.check_timeouts(now[0])
+    return codes(jobs.take_output())
+
+
+def test_a_swap_uses_the_global_limit_when_no_arm_override_is_set():
+    params = load_params()
+    assert params.swap_timeout_by_arm == {}
+    assert swap_times_out_at(params, params.swap_timeout_s - 0.5) == []
+    assert swap_times_out_at(params, params.swap_timeout_s + 0.5) == ["ROBOT_TIMEOUT"]
+
+
+def test_a_swap_uses_the_override_of_its_arm_server_only():
+    from dataclasses import replace
+    params = replace(load_params(), swap_timeout_s=60.0, swap_timeout_by_arm={"arm_ship": 100.0})
+    assert swap_times_out_at(params, 90.0) == []
+    assert swap_times_out_at(params, 100.5) == ["ROBOT_TIMEOUT"]
+    other = replace(params, swap_timeout_by_arm={"arm_other": 100.0})
+    assert swap_times_out_at(other, 60.5) == ["ROBOT_TIMEOUT"], "another arm's override is ignored"
+
+
+def test_a_fill_ignores_the_swap_override():
+    from dataclasses import replace
+    params = replace(load_params(), swap_timeout_by_arm={"workcell": 1.0})
+    jobs, now = arm(params)
+    jobs.on_command(ASK_FILL)
+    jobs.take_output()
+    now[0] = 5.0
+    jobs.check_timeouts(now[0])
+    assert jobs.take_output() == []
