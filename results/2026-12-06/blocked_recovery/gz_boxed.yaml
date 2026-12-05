@@ -1,0 +1,53 @@
+# 막힘 복구(blocked_recovery) 거절 확인 장면 r_boxed: 로봇을 네 면이 막힌 칸에 두어 어느 방향으로도 0.10 m 후진할 수 없게 한다.
+# 판정 항목(README 6.5): 켠 판에서 후진이 거절되고(뒤로 간 거리 0.02 m 이하) 닿음이 0이다.
+# 머리 줄은 docs/mppi_light_2026-11-27/gz_demo.yaml과 같다. 좌표는 map 틀(v7 경기장).
+# 발자국(local_costmap): x -0.076 ~ 0.040, y ±0.056, 제자리 회전 반지름 약 0.085 m.
+# 상자 면은 모두 로봇 중심에서 0.09 m: 제자리 회전은 닿지 않고(0.085 < 0.09), 어느 방향을 보든 몸 뒤끝에서
+# 상자까지 0.05 m 이하라(발자국이 중심에서 가장 짧은 쪽도 0.040 m) 0.10 m 후진은 behavior_server가 거절해야 한다.
+# 라이다 최소 거리 0.05 m(pode_sim.urdf.xacro)보다 상자가 멀다. 진열대 A(x 0.654부터)와 겹치지 않는다.
+
+world: arena
+robot: pode1
+controllers: [FollowPathGoal]
+repeats: 3
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.49, y: 0.625, yaw_deg: 0}  # O_IN 자리, 동쪽을 본다(상자와 축을 맞춘다)
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}  # M_E. 닿을 수 없다(판은 ABORTED나 시간 초과로 끝난다)
+park: {x: 5.0, y: 5.0}
+
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.404, 0.754]
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:
+  box_front:  # 서쪽 면 x 0.58, y 0.505~0.745(모서리를 닫는다)
+    shape: box
+    size: [0.06, 0.24, 0.25]
+    path: [[0.61, 0.625]]
+    speed: 0.0
+  box_back:  # 동쪽 면 x 0.40
+    shape: box
+    size: [0.06, 0.24, 0.25]
+    path: [[0.37, 0.625]]
+    speed: 0.0
+  box_north:  # 남쪽 면 y 0.715, x 0.40~0.58
+    shape: box
+    size: [0.18, 0.06, 0.25]
+    path: [[0.49, 0.745]]
+    speed: 0.0
+  box_south:  # 북쪽 면 y 0.535
+    shape: box
+    size: [0.18, 0.06, 0.25]
+    path: [[0.49, 0.505]]
+    speed: 0.0
+
+scenarios:
+  r_boxed: [box_front, box_back, box_north, box_south]
