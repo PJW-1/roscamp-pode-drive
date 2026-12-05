@@ -34,13 +34,13 @@ pode1의 lidar가 자기 몸의 트레이 기둥을 장애물로 본다. 이 거
 
 ## 3. 월요일 현장 확인 절차
 
-준비: pode1을 자유 공간(벽·사람·다른 로봇이 0.5 m 안에 없는 곳)에 세우고, 평소 쓰는 `tools/real_pode`에서 일한다. 다른 로봇에는 아무것도 켜지 않는다.
+준비: 이 브랜치(`feat/tray-pillar-filter-2026-12-06`)를 pode1에 배포한다(실행서 2절 `deploy.sh`. 거르개 코드 `pode_scan_filter`가 로봇에서 빌드되고, `deploy.sh`가 `tools/real_pode` 전체를 로봇 `~/nav2fleet_real/`로 복사하므로 `tray_scan_probe.py`도 함께 간다 [확정: `tools/real_pode/deploy.sh:71`]). pode1을 자유 공간(벽·사람·다른 로봇이 0.5 m 안에 없는 곳)에 세우고, 아래 명령은 로봇의 `~/nav2fleet_real`에서 친다. 다른 로봇에는 아무것도 켜지 않는다.
 
 **측정해야 하는 값: 각도 창(`TRAY_WINDOWS`)과 거리(`TRAY_MAX_RANGE_M`). 둘 다 월요일에 잰 값만 쓴다.**
 
 1. 로봇을 평소처럼 띄운다(거르개는 끈 채). 트레이를 평소 위치에 장착한 상태로.
    ```bash
-   cd ~/real_pode && ./start.sh pode1 <x> <y> <yaw>
+   cd ~/nav2fleet_real && ./start.sh pode1 <x> <y> <yaw>
    ```
 2. 로봇이 선 채로 scan 50장을 받아 가까운 점 덩어리를 본다.
    ```bash
