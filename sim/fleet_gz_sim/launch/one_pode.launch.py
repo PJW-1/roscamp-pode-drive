@@ -2,6 +2,7 @@
   ros2 launch fleet_gz_sim one_pode.launch.py layout:=c start:=P-2 gui:=false rviz:=false
 주행은 drive_check나 RViz 2D Goal Pose로 시킨다. 격리 검사(isolation.py)를 통과해야 뜬다. still_pode:="x,y,yaw"는 서 있기만 하는 Pode를 놓는다.
 """
+import math
 import os
 from pathlib import Path
 
@@ -49,6 +50,10 @@ ARGS = {
                                   " 계속 보고 그 띠와 로봇 둘레 반경이 비어야 다시 간다(12-05 실패 고침)"),
     "people_stop_diag": ("false", "people_stop:=true일 때 true면 감지 상태를 /<로봇>/people_diag"
                                   "(std_msgs/String, JSON 한 줄)에 낸다"),
+    "people_stop_ahead": ("false", "people_stop_hold:=true일 때 true면 다시 출발의 둘레 검사가 띠 앞쪽,"
+                                   " 경로 가까이의 점만 센다(12-06)"),
+    "people_stop_wait_cap_s": ("0", "people_stop:=true일 때 0보다 크면 한 기다림이 이 초보다 길 때"
+                                    " FollowPath를 실패로 끝낸다(선 채로, 12-06). 0이면 끔"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
@@ -101,10 +106,18 @@ def _start(context):
     if people not in ("true", "false", "1", "0"):
         raise ValueError(f"people_stop must be true or false, got {people!r}")
     people_more = {name: value(name).strip().lower() for name in ("people_stop_hold",
-                                                                    "people_stop_diag")}
+                                                                    "people_stop_diag",
+                                                                    "people_stop_ahead")}
     for name, text in people_more.items():
         if text not in ("true", "false", "1", "0"):
             raise ValueError(f"{name} must be true or false, got {text!r}")
+    cap_text = value("people_stop_wait_cap_s").strip()
+    try:
+        people_cap = float(cap_text)
+    except ValueError:
+        people_cap = math.nan
+    if not (math.isfinite(people_cap) and people_cap >= 0):
+        raise ValueError(f"people_stop_wait_cap_s must be a number >= 0, got {cap_text!r}")
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
     mask_file = value("keepout_mask_file").strip()
@@ -147,6 +160,8 @@ def _start(context):
                                    people_stop=people in ("true", "1"),
                                    people_hold=people_more["people_stop_hold"] in ("true", "1"),
                                    people_diag=people_more["people_stop_diag"] in ("true", "1"),
+                                   people_ahead=people_more["people_stop_ahead"] in ("true", "1"),
+                                   people_wait_cap_s=people_cap,
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

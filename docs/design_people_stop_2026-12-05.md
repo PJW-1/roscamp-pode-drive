@@ -145,6 +145,7 @@
 
 - 초안의 "10~15 s 넘게 막히면 BLOCKED 보고"는 "멈춘 뒤 약 13 s에 관제가 다른 길을 정한다"로 이뤄진다. 지나가는 사람 앞에서도 `BLOCKED`가 몇 초 보고된다. 관제는 그때 `BLOCKED_WAIT`(INFO)만 남긴다(`blocked.py:49`). costmap에 잡힌 물체 앞에서 지금도 같다.
 - `people_stop`은 `pode_fsm`의 `people_wait_topic`과 함께 켠다(시뮬 `gz.launch.py`와 실물 `real_pode.launch.py`는 함께 켠다). 따로 켜면 사람 앞에서 선 채 Nav2 진행 검사(0.05 m / 10 s)에 걸려 10 s 뒤 FollowPath가 실패하고 Nav2 복구로 간다. 함께 켜면 `pode_fsm`이 1 s에 FollowPath를 거두므로 진행 검사에 닿지 않는다. 목표 허용 범위 안에서 선 것은 도착이 맞으므로 goal checker는 감싸지 않는다.
+- (12-06) 기다림 상한 `wait_cap_s`는 `people_wait`를 거짓으로 바꾸지 않는다. `pode_fsm`은 `people_wait`를 진행 타이머를 멈추는 신호가 아니라 "앞에 물체가 있다"는 근거(`_obstacle`)로 쓴다. 그래서 상한 뒤 `people_wait`를 끄면 `pode_fsm`은 길이 비었다고 보고 `block_clear_s`(1 s) 뒤 남은 경로를 다시 보낸다. 로봇은 PeopleStop 때문에 계속 서 있고 `BLOCKED`도 풀린다. 그래서 상한은 `people_wait` 참을 그대로 두고 FollowPath만 실패로 끝낸다. `pode_fsm`과 함께면 `BLOCKED`는 위 표처럼 이미 약 3 s에 나고(상한과 상관없음), 상한 뒤 받은 FollowPath가 실패해도 `nav_result`가 앞 물체(`people_wait`)를 보고 막힘으로 기다린다(`core.py`의 aborted 처리). `pode_fsm` 없이 Nav2 goal만 보내는 nav_bench에서는 상한이 FollowPath를 실패로 끝내 BT가 복구(지도 지우기 · Wait, 로봇을 움직이지 않음) 뒤 NavigateToPose를 실패로 끝낼 수 있다 [추측: Gazebo에서 보지 않았다].
 - 마당 Nav2 goal(`nav_goal`)에서는 `pode_fsm`의 진전 없음 판정(`blocked_after_s` 10 s)과 로봇단 교착 처리가 같은 `_obstacle`을 본다. Nav2 진행 검사(0.05 m / 10 s, `nav2_params.yaml:93-96`)가 FollowPath를 중단해도, 앞 물체가 있으면 `pode_fsm`은 실패로 끝내지 않고 기다린다(`core.py:263-268`).
 
 ## 6. 파라미터
@@ -167,9 +168,12 @@
 | `publish_hz` | 5.0 | `people_wait` 발행 주기(4.3절 약속). 0 이하면 configure 실패 |
 | `hold_band_on_wait` | false | 기다림 고정 띠(12-05 Gazebo `p_long` 5 실패 고침). 켜면 기다림을 시작한 때의 띠로 기다리는 동안 보고, 다시 출발은 고정 띠가 `resume_s` 비고 로봇 둘레 `resume_clear_radius_m` 안에도 지도에 없는 덩어리(`cluster` · `min_points`, 다른 로봇 자리는 뺀다)가 없을 때만이다. 기다림이 끝나면 띠는 다시 남은 경로를 따른다 |
 | `resume_clear_radius_m` | 0.27 | 둘레 반경(로봇 중심에서). 멈춘 자리에 그대로 선 사람(반지름 0.04)의 보이는 면이 모두 몸 앞면 0.04 + 정지 0.15 + 지름 0.08 안에 든다. 남쪽 틈으로 비킨 사람(12-05 판: 로봇 (0.903, 0.570), 사람 (1.139, 0.31))의 가까운 면은 0.31 m라 막지 않는다. 몸이 제자리에서 돌 때의 원(가장 먼 모서리 0.085 m)보다 크다 |
+| `resume_clear_ahead` | false | (12-06) 둘레 검사의 앞쪽 판. `hold_band_on_wait`와 함께 쓴다. 켜면 둘레 반경 안이면서 고정 띠나 지금 띠의 앞쪽(로봇을 경로에 내린 점부터 갈 방향, 띠 끝 너머는 뺌), 중심선에서 `resume_clear_half_width_m` 안인 점만 센다(`findAroundAhead`). 12-05 오후 판 TIMEOUT 다섯(옆에 서거나 오가는 사람)이 모두 둘레 조건이었다. 켜면 `around_pts`도 이 점만 센다 |
+| `resume_clear_half_width_m` | 0.12 | (12-06) 앞쪽 판의 가로 폭. 몸 반폭 0.056 + 여유 0.064. 띠 반폭 0.076보다 넓어 띠 바로 옆 사람은 계속 막고, 12-05 `p_pass` 반복 5처럼 틈에 선 사람(가까운 면이 경로에서 약 0.2 m)은 막지 않는다 [추측: 그 판의 점별 가로 거리는 재지 않았다]. 0 이하면 configure 실패 |
+| `wait_cap_s` | 0(끔) | (12-06) 기다림 상한(s). 한 기다림(시작부터 풀릴 때까지, 취소 뒤 지켜보기 포함)이 이보다 길면 계산을 `nav2_core::PatienceExceeded`로 끝낸다. controller_server가 0 속도를 내고 FollowPath를 실패(`PATIENCE_EXCEEDED`)로 끝낸다. 기다림 · gate · `people_wait` 참은 그대로라 로봇은 서 있고, 사람이 떠나 `resume_s`가 차기 전에는 다시 보낸 goal도 바로 같은 실패로 끝난다. 처음 넘을 때 감지 상태 줄에 `event` `wait_cap`을 남긴다. 음수면 configure 실패 |
 | `diag_topic` | 빈 값(끔) | 감지 상태 기록. 켜면 controller마다 이 토픽에 `std_msgs/String`으로 JSON 한 줄을 `publish_hz`로(일이 있으면 바로) 낸다. 새 메시지 꼴을 만들면 `fleet_interfaces` 같은 패키지와 nav_bench가 그 꼴에 묶이므로, 이미 쓰는 `std_msgs`에 담았다. 칸은 아래 |
 
-감지 상태 줄의 칸: `t`(초), `ctl`(controller 이름), `state`(`go` · `slow` · `stop` · `wait` · `blind`), `event`(`wait_start` · `wait_end` · `plan` · null), `cap`(허용 속도, 제한 없음은 null), `waited`, `wait_reason`(`obstacle` · `person_near`, 기다릴 때만), `end_reason`(마지막으로 풀린 까닭: `band_clear_resume_s`, `band_and_radius_clear_resume_s`, 취소 뒤 지켜보기의 `watch_…`, `watch_moved`), `person_near`, `pts` · `clu` · `hit`(마지막 scan의 띠 안 지도에 없는 점 수, 덩어리 점 수, 덩어리 있음), `obstacle` · `d` · `nearest`(거르개 뒤 판정, 거리, 점), `hold`(고정 띠 씀), `around_pts` · `around_hit` · `around_d`(둘레 반경 판정, 고정 띠를 켰을 때만 잰다), `plan_seq` · `plan_t`(받은 경로가 바뀐 번호와 시각), `band_seq`(띠를 그린 경로 번호, 고정 띠면 그때의 번호), `band`(띠의 첫 · 끝 점).
+감지 상태 줄의 칸: `t`(초), `ctl`(controller 이름), `state`(`go` · `slow` · `stop` · `wait` · `blind`), `event`(`wait_start` · `wait_end` · `wait_cap` · `watch_moved_drop_band` · `plan` · null), `cap`(허용 속도, 제한 없음은 null), `waited`, `wait_reason`(`obstacle` · `person_near`, 기다릴 때만), `end_reason`(마지막으로 풀린 까닭: `band_clear_resume_s`, `band_and_radius_clear_resume_s`, 취소 뒤 지켜보기의 `watch_…`, `watch_moved`), `person_near`, `pts` · `clu` · `hit`(마지막 scan의 띠 안 지도에 없는 점 수, 덩어리 점 수, 덩어리 있음), `obstacle` · `d` · `nearest`(거르개 뒤 판정, 거리, 점), `hold`(고정 띠 씀), `around_pts` · `around_hit` · `around_d`(둘레 반경 판정, 고정 띠를 켰을 때만 잰다), `plan_seq` · `plan_t`(받은 경로가 바뀐 번호와 시각), `band_seq`(띠를 그린 경로 번호, 고정 띠면 그때의 번호), `band`(띠의 첫 · 끝 점).
 
 - `mppi_timed:=true`(실물 MPPI 측정)면 행동 트리의 Nav2 goal 기본 controller가 `FollowPathMPPI`로 바뀐다. 그래서 `people_stop:=true`면 `people_stop_controllers`에 없어도 `FollowPathMPPI`를 감싼다. 감싸는 차례는 PeopleStop → RotationShim → TimingShim → MPPI다. 각 겹은 자기 이름(`people.*`, `primary_controller`, `timed_controller`)만 읽어 겹치지 않는다. 감속 구간 시작 속도는 `vx_max`다(시험 `test_people_stop_with_mppi_timed_also_wraps_the_goal_mppi`).
 
@@ -177,10 +181,10 @@ launch 인자(모두 기본 끔):
 
 | 파일 | 인자 | 하는 일 |
 |---|---|---|
-| `pode/pode_nav_config/launch/nav2.launch.py` | `people_stop`(false), `people_stop_controllers`(`FollowPath,FollowPathThrough,FollowPathGoal`), `person_near`(false), `people_stop_hold`(false), `people_stop_diag`(false) | 켜면 `pode_nav_params.with_people_stop`이 고른 controller의 `plugin`을 PeopleStop으로 바꾼다. `people_stop_hold`는 `hold_band_on_wait: true`, `people_stop_diag`는 `diag_topic: people_diag`를 넣는다(끄면 값을 넣지 않는다) |
+| `pode/pode_nav_config/launch/nav2.launch.py` | `people_stop`(false), `people_stop_controllers`(`FollowPath,FollowPathThrough,FollowPathGoal`), `person_near`(false), `people_stop_hold`(false), `people_stop_diag`(false), `people_stop_ahead`(false), `people_stop_wait_cap_s`(0) | 켜면 `pode_nav_params.with_people_stop`이 고른 controller의 `plugin`을 PeopleStop으로 바꾼다. `people_stop_hold`는 `hold_band_on_wait: true`, `people_stop_diag`는 `diag_topic: people_diag`, `people_stop_ahead`는 `resume_clear_ahead: true`, `people_stop_wait_cap_s`가 0보다 크면 `wait_cap_s`를 넣는다(끄면 값을 넣지 않는다. 숫자가 아니거나 음수면 launch가 멈춘다) |
 | `pode/pode_fsm/launch/pode_fsm.launch.py` | `people_wait_topic`(빈 값) | 5절 |
 | `sim/fleet_gz_sim/launch/gz.launch.py` | `people_stop`, `person_near` | 운반 로봇(`cleaners` 밖)만 켜고, 그 로봇의 `pode_fsm`에 `people_wait_topic:=people_wait`를 준다 |
-| `sim/fleet_gz_sim/launch/one_pode.launch.py` | `people_stop`, `people_stop_hold`, `people_stop_diag` | nav_bench 판용. 감지 기록을 판 기록 json(`people_diag` 키)에 담으려면 `BENCH_PEOPLE_DIAG=1`(`bench_node.py --people-diag`) |
+| `sim/fleet_gz_sim/launch/one_pode.launch.py` | `people_stop`, `people_stop_hold`, `people_stop_diag`, `people_stop_ahead`, `people_stop_wait_cap_s` | nav_bench 판용. 감지 기록을 판 기록 json(`people_diag` 키)에 담으려면 `BENCH_PEOPLE_DIAG=1`(`bench_node.py --people-diag`) |
 | `tools/real_pode/real_pode.launch.py` | `people_stop`, `person_near` | 실물. `pode_fsm`에도 `people_wait_topic`을 준다 |
 
 ## 7. 안전

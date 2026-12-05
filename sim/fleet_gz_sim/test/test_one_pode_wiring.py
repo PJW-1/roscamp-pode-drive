@@ -269,6 +269,23 @@ def test_one_pode_passes_the_people_hold_and_diag_switches_to_nav2(one):
             run(one, people_stop="true", **{name: "yes"})
 
 
+# 12-06 둘레 검사의 앞쪽 판과 기다림 상한: 같은 규칙(따로 켤 때만, 사람 앞 정지를 끄면 넘기지 않는다)
+def test_one_pode_passes_the_people_ahead_and_wait_cap_to_nav2(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    plain = nav_arguments(run(one))
+    assert "people_stop_ahead" not in plain and "people_stop_wait_cap_s" not in plain
+    off = nav_arguments(run(one, people_stop="true"))
+    assert (off["people_stop_ahead"], off["people_stop_wait_cap_s"]) == ("false", "0.0")
+    on = nav_arguments(run(one, people_stop="true", people_stop_ahead="true",
+                           people_stop_wait_cap_s="20"))
+    assert (on["people_stop_ahead"], on["people_stop_wait_cap_s"]) == ("true", "20.0")
+    with pytest.raises(ValueError, match="people_stop_ahead"):
+        run(one, people_stop="true", people_stop_ahead="yes")
+    for text in ("-1", "abc", "nan"):
+        with pytest.raises(ValueError, match="people_stop_wait_cap_s"):
+            run(one, people_stop="true", people_stop_wait_cap_s=text)
+
+
 # ---- 통로 먼저(시뮬 시험): 끄면 아무것도 바뀌지 않는다 ----
 def pode_call(one, monkeypatch, **overrides):
     """(pode()에 넘긴 인자, pode() 밖에서 더한 action)."""

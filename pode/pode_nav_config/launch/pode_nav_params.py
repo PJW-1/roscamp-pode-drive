@@ -1,5 +1,6 @@
 # ---- Nav2 파라미터 딕셔너리에 회피·피어 설정을 합치는 도우미 ----
 import copy
+import math
 
 GOAL_KEY = "follow_path_goal"
 VISION_KEY = "vision_obstacles"
@@ -144,13 +145,18 @@ PEOPLE_DIAG_TOPIC = "people_diag"  # 감지 상태 기록(std_msgs/String JSON, 
 
 
 def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = False,
-                     hold: bool = False, diag: bool = False) -> dict:
+                     hold: bool = False, diag: bool = False, ahead: bool = False,
+                     wait_cap_s: float = 0.0) -> dict:
     """names의 controller마다 plugin을 PeopleStop으로 바꾸고 원래 plugin을 people.inner_controller에 둔다.
-    hold: 기다림 고정 띠(hold_band_on_wait)를 켠다. diag: 감지 상태를 people_diag에 낸다. 끄면 값을 넣지 않는다
+    hold: 기다림 고정 띠(hold_band_on_wait)를 켠다. diag: 감지 상태를 people_diag에 낸다.
+    ahead: 둘레 검사를 띠 앞쪽 · 경로 가까이로 좁힌다(resume_clear_ahead, hold와 함께 쓴다).
+    wait_cap_s: 0보다 크면 한 기다림이 이보다 길 때 FollowPath를 실패로 끝낸다(선 채로). 끄면 값을 넣지 않는다
     (플러그인 기본값 = 끔).
     품은 controller는 같은 이름으로 원래 값을 그대로 읽는다. 감속 구간 시작 속도는 그 controller의
     desired_linear_vel(없으면 MPPI의 vx_max, 그것도 없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다.
     FollowPathMPPI(RotationShim -> TimingShim -> MPPI)도 같은 이름 아래 값을 그대로 읽으므로 맨 바깥에서 감싼다."""
+    if not (math.isfinite(wait_cap_s) and wait_cap_s >= 0):
+        raise ValueError(f"people_stop_wait_cap_s must be a number >= 0, got {wait_cap_s!r}")
     controllers = data["controller_server"]["ros__parameters"]
     missing = [n for n in names if n not in controllers]
     if missing:
@@ -167,6 +173,10 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
             people["hold_band_on_wait"] = True
         if diag:
             people["diag_topic"] = PEOPLE_DIAG_TOPIC
+        if ahead:
+            people["resume_clear_ahead"] = True
+        if wait_cap_s > 0:
+            people["wait_cap_s"] = float(wait_cap_s)
         block["plugin"] = PEOPLE_STOP
         block["people"] = people
     return data

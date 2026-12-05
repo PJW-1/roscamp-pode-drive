@@ -145,15 +145,20 @@ class WithOverlays(Substitution):
         if mppi:
             with_mppi_timed(data)
         if self._people is not None:
-            on, names, near, hold, diag = (perform_substitutions(context, v)
-                                           for v in self._people)
+            on, names, near, hold, diag, ahead, cap = (perform_substitutions(context, v)
+                                                       for v in self._people)
             if on == "true":
                 chosen = people_controllers(names)
                 if mppi and MPPI not in chosen:
                     # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 간다: 목록에 없어도 감싼다
                     chosen = (*chosen, MPPI)
+                try:
+                    cap_s = float(cap)
+                except ValueError:
+                    raise ValueError(
+                        f"people_stop_wait_cap_s must be a number >= 0, got {cap!r}") from None
                 with_people_stop(data, chosen, near == "true", hold=hold == "true",
-                                 diag=diag == "true")
+                                 diag=diag == "true", ahead=ahead == "true", wait_cap_s=cap_s)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -173,7 +178,9 @@ def generate_launch_description():
     people = (Flag("people_stop", arg("people_stop")), arg("people_stop_controllers"),
               Flag("person_near", arg("person_near")),
               Flag("people_stop_hold", arg("people_stop_hold")),
-              Flag("people_stop_diag", arg("people_stop_diag")))
+              Flag("people_stop_diag", arg("people_stop_diag")),
+              Flag("people_stop_ahead", arg("people_stop_ahead")),
+              arg("people_stop_wait_cap_s"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
     params = ParameterFile(RewrittenYaml(
@@ -363,6 +370,14 @@ def generate_launch_description():
         DeclareLaunchArgument("people_stop_diag", default_value="false",
                               description="people_stop:=true일 때 true면 감지 상태를"
                                           " people_diag(std_msgs/String, JSON 한 줄)에 낸다"),
+        DeclareLaunchArgument("people_stop_ahead", default_value="false",
+                              description="people_stop_hold:=true일 때 true면 다시 출발의 둘레 검사가"
+                                          " 고정 띠 · 지금 띠의 앞쪽, 경로에서 0.12 m 안의 점만 센다"
+                                          "(resume_clear_ahead, 12-06)"),
+        DeclareLaunchArgument("people_stop_wait_cap_s", default_value="0",
+                              description="people_stop:=true일 때 0보다 크면 한 기다림이 이 초보다 길 때"
+                                          " FollowPath를 실패(PatienceExceeded)로 끝낸다. 로봇은 서 있고"
+                                          " people_wait는 참 그대로(wait_cap_s, 12-06). 0이면 끔"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

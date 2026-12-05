@@ -867,7 +867,7 @@ def test_a_bad_people_stop_controller_list_stops_the_launch(names):
 
 
 @pytest.mark.parametrize("name", ["people_stop", "person_near", "people_stop_hold",
-                                  "people_stop_diag"])
+                                  "people_stop_diag", "people_stop_ahead"])
 def test_a_people_switch_that_is_not_true_or_false_stops_the_launch(name):
     from launch.substitutions.substitution_failure import SubstitutionFailure
     more = {"people_stop": "true"} if name != "people_stop" else {}
@@ -889,6 +889,32 @@ def test_people_stop_hold_and_diag_are_set_only_when_asked():
         assert on[name]["people"]["diag_topic"] == "people_diag"
     assert {k: v for k, v in on["FollowPath"]["people"].items()
             if k not in ("hold_band_on_wait", "diag_topic")} == off["FollowPath"]["people"]
+
+
+# 12-06 둘레 검사의 앞쪽 판과 기다림 상한: 따로 켤 때만 값을 넣는다(끄면 플러그인 기본값 = 끔)
+def test_people_stop_ahead_and_wait_cap_are_set_only_when_asked():
+    names = ("FollowPath", "FollowPathThrough", "FollowPathGoal")
+    for off_args in ({}, {"people_stop_ahead": "false", "people_stop_wait_cap_s": "0"}):
+        off = _controllers(_expand("false", people_stop="true", **off_args)[1])
+        for name in names:
+            assert "resume_clear_ahead" not in off[name]["people"]
+            assert "wait_cap_s" not in off[name]["people"]
+    on = _controllers(_expand("false", people_stop="true", people_stop_hold="true",
+                              people_stop_ahead="true", people_stop_wait_cap_s="20")[1])
+    for name in names:
+        assert on[name]["people"]["resume_clear_ahead"] is True
+        assert on[name]["people"]["wait_cap_s"] == 20.0
+    # 사람 앞 정지를 끄면 둘 다 아무것도 바꾸지 않는다
+    base = _controllers(_expand("false")[1])
+    assert _controllers(_expand("false", people_stop_ahead="true",
+                                people_stop_wait_cap_s="20")[1]) == base
+
+
+@pytest.mark.parametrize("text", ["-1", "abc", "nan", "inf"])
+def test_a_bad_people_stop_wait_cap_stops_the_launch(text):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="people_stop_wait_cap_s"):
+        _expand("false", people_stop="true", people_stop_wait_cap_s=text)
 
 
 # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 가므로 people_stop이 그것도 감싼다(목록에 없어도)
