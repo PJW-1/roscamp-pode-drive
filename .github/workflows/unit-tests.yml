@@ -1,0 +1,46 @@
+# ROS 없이 도는 순수 Python 시험만 돌리는 초안 (자세한 것은 results/2026-12-06/ci_draft/README.md)
+name: unit-tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # ROS 2 Jazzy(Ubuntu 24.04)의 Python과 같다
+          cache: pip
+          cache-dependency-path: .github/workflows/unit-tests.yml
+      - name: 시험에 필요한 패키지만 설치
+        run: python -m pip install pytest pyyaml numpy
+      - name: fleet_core
+        env:
+          PYTHONPATH: pc/fleet_core
+        run: python -m pytest pc/fleet_core -q -p no:cacheprovider
+      # WSL(ROS 없음)에서 실패 0, 파일당 60초 이하였던 것만 이름으로 넣는다
+      - name: tools
+        run: |
+          python -m pytest -q -p no:cacheprovider \
+            tools/test/test_avoid_regression.py \
+            tools/test/test_bag_record.py \
+            tools/test/test_cleaner_defer_sweep.py \
+            tools/test/test_follow_wall_bag_check.py \
+            tools/test/test_mppi_timing.py \
+            tools/test/test_nav_bench.py \
+            tools/test/test_pode_fsm_cpu_summarize.py \
+            tools/test/test_real_rviz.py \
+            tools/test/test_script_help.py \
+            tools/test/test_situations_table.py \
+            tools/test/test_step_probe.py \
+            tools/test/test_sync_nav2fleet.py \
+            tools/test/test_triage.py \
+            tools/test/test_yield_report.py
