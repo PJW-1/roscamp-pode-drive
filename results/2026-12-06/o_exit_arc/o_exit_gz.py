@@ -5,7 +5,7 @@
   없거나 rosbag2_py가 없으면 관제가 받은 보고 자세(on_robot_state)로 잰다. 어느 쪽인지 줄마다 적는다.
 - 나섬 한 번: 관제가 O_OUT으로 가는 follow_path(MoveCmd target_id O_OUT, 또는 MoveOrderCmd 조각 end_node O_OUT)를
   그 로봇에게 처음 보낸 시각부터, 자세가 O_OUT 0.05 m 안에 들거나 30 s가 지날 때까지.
-  같은 나섬 안에서 다시 보낸 명령은 새 나섬으로 세지 않는다(로봇이 O 0.15 m 밖으로 나갔다가 다시 안으로 돌아온 뒤에
+  같은 나섬 안에서 다시 보낸 명령은 새 나섬으로 세지 않는다(로봇이 O에서 0.25 m 넘게 나갔다가 다시 0.15 m 안으로 돌아온 뒤에
   보낸 것만 새로 센다). 그 나섬 구간에 truth가 없으면 그 나섬만 보고 자세로 잰다.
 - 몸: nav2_params local footprint. 벽: 지도 bounds 북쪽 0.98, 서쪽 0.0(Gazebo 벽 안쪽 면과 같다).
 - 제자리 회전: 이웃한 자세 사이 이동이 2 mm 미만인데 방향이 바뀐 몫의 합(도).
@@ -21,7 +21,7 @@ FP = [(0.040, 0.021), (0.036, 0.031), (0.029, 0.056), (-0.029, 0.056), (-0.049, 
       (0.029, -0.056), (0.036, -0.031), (0.040, -0.021)]
 NORTH, WEST = 0.98, 0.0
 O, O_OUT = (0.285, 0.882), (0.18, 0.62)
-REACH_M, LIMIT_S, BACK_AT_O_M, STILL_M = 0.05, 30.0, 0.15, 0.002
+REACH_M, LIMIT_S, BACK_AT_O_M, LEFT_O_M, STILL_M = 0.05, 30.0, 0.15, 0.25, 0.002
 
 
 def gaps(x, y, th):
@@ -36,10 +36,10 @@ def exit_starts(rows):
     for r in rows:
         if r.get("in") == "on_robot_state":
             name, x, y = r["args"][0], r["args"][1], r["args"][2]
-            near = math.dist((x, y), O) <= BACK_AT_O_M
-            if not near and name in open_:
+            gap = math.dist((x, y), O)
+            if gap > LEFT_O_M and name in open_:  # O_OUT(O에서 0.28 m) 쪽으로 다 나갔다
                 left.add(name)
-            elif near and name in left:  # O를 떠났다가 돌아왔다: 다음 명령은 새 나섬이다
+            elif gap <= BACK_AT_O_M and name in left:  # 나갔다가 돌아왔다: 다음 명령은 새 나섬이다
                 open_.pop(name, None)
                 left.discard(name)
             continue

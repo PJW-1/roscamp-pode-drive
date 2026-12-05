@@ -90,6 +90,7 @@ C. RPP 흉내(`FollowPath` 값: 앞보기, |carrot 각| > 0.70 rad이면 제자�
 
 ```bash
 P=/mnt/c/Users/pjw/ros2camp/pode-drive/results/2026-12-06/o_exit_arc   # 병합된 저장소 경로에 맞춘다
+mkdir -p <판 폴더>     # 판마다 새 폴더(bag 폴더는 ros2 bag이 만든다)
 # launch와 bag 기록을 같이 띄운다(둘 다 뒤에서. results/2026-12-02/cleaner_h4/gz/run_h4.sh와 같은 방식)
 setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 \
     sim_dock_stub:=true gui:=false rviz:=none fleet_record:=true \
