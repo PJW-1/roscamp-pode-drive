@@ -206,7 +206,7 @@ SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 apply
   - 확인할 출력: `바꾸기 전 상태`(로봇 `~/nav2fleet_real/logs/cpu_trim_before.txt`), `+` 명령 셋, `바꾼 뒤 상태`에서 `jupyter_active=inactive`, `default_target=multi-user.target`, `display_manager_active=inactive`.
   - 끝 코드: 0 끝남, 1 바꾸지 않음 또는 실패, 3 바꾸기는 끝났는데 마지막 상태 조회가 실패(ssh 실패나 systemctl 조회 오류, 인자 없이 다시 불러 상태를 본다). apply 도중 명령 하나가 실패하면 상태 파일대로 되돌리고 1로 끝난다. 출력에 `되돌리기 명령 실패:` 줄이 있으면 그 명령이 실패했다는 뜻일 뿐이고 그 항목은 이미 저장 상태일 수도 있다. 인자 없이 다시 불러 지금 상태를 보고 정한다. 로봇에 이미 있는 상태 파일이 비었거나 깨졌거나(NUL 바이트 포함) 그 자리가 보통 파일이 아니면(디렉터리 · 심볼릭 링크) apply · revert 모두 아무것도 바꾸지 않는다(그 파일을 손으로 보고 정한다).
   - 스택이 돌면 거절한다(끝 코드 1). sudo가 비밀번호를 물으면 아무것도 바꾸지 않고 끝난다. 그때는 `ssh -t $P2 'sudo -v'`로 한 번 인증한 뒤 다시 친다.
-- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager`도 저장값대로 시작 · 정지. 로봇의 상태 파일이 없거나 비었거나 깨졌으면 거절한다(끝 코드 1, 파일이 없을 때 12-04 상태로 되돌리려면 `REVERT_ASSUME_1204=1`). 한 명령이 실패해도 나머지를 마저 하고 실패한 명령을 `되돌리기 명령 실패:` 줄로 모두 찍는다(그 항목은 이미 저장값일 수도 있으니 인자 없이 다시 불러 상태를 본다). 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
+- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager`도 저장값대로 시작 · 정지. 로봇의 상태 파일이 없거나 비었거나 깨졌으면 거절한다(끝 코드 1, 파일이 없을 때 12-04 상태로 되돌리려면 `REVERT_ASSUME_1204=1`). 한 명령이 실패해도 나머지를 마저 하고 실패한 명령을 `되돌리기 명령 실패:` 줄로 모두 찍는다(그 항목은 이미 저장값일 수도 있으니 인자 없이 다시 불러 상태를 본다). 모든 명령이 성공했을 때만 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다(하나라도 실패하면 `cpu_trim_before.txt`를 그대로 둔다).
 
 ### 3.3 FollowWall amcl 판 (pode2, 계획서 `exp/real-follow-wall-amcl-2026-12-04` `d4974937` `docs/real_follow_wall_amcl_plan_2026-12-04.md` 그대로)
 

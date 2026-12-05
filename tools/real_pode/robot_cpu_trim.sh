@@ -17,7 +17,7 @@
 # 상태 파일대로 되돌리고 실패로 끝낸다(되돌리기 명령도 실패하면 그 명령을 찍는다. 그 항목은 이미 저장값일 수도 있다).
 #   SSH_MUX=1(기본)  ssh 접속 하나를 다시 쓴다(12-04 CPU 판: 새 접속마다 로봇 CPU가 몰렸다). 0이면 부를 때마다 새로 접속한다
 # 끝 코드: 0 끝남, 1 로봇 쪽 실패 · 멈춤(접속, sudo, 스택이 도는 중, 상태 이상, 명령 실패), 2 인자 오류,
-#          3 apply · revert는 끝났으나 바꾼 뒤 상태를 확인하지 못함(마지막 조회의 ssh 실패)
+#          3 apply · revert는 끝났으나 바꾼 뒤 상태를 확인하지 못함(마지막 조회의 ssh 실패나 systemctl 조회 오류)
 set -uo pipefail
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: robot_cpu_trim.sh ROBOT_HOST [show|apply|revert]"; exit 2; }
 host=$1

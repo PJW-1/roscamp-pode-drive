@@ -400,6 +400,26 @@ def test_apply_says_what_is_left_when_the_rollback_also_fails(tmp_path):
     assert _state(tmp_path) == dict(GOOD, dm="inactive")  # 나머지는 상태 파일대로
 
 
+def test_revert_with_a_failing_command_does_the_rest_and_keeps_the_saved_file(tmp_path):
+    # Codex 2회차: revert 도중 명령이 실패하면 나머지를 마저 하고, 실패한 명령을 찍고, 상태 파일을 옮기지 않는다
+    home, stub, calls = _robot(tmp_path, state=dict(jen="disabled", jac="inactive", tgt="multi-user.target",
+                                                   dm="inactive"))
+    logs = home / "nav2fleet_real" / "logs"
+    _saved(home)
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub,
+                  extra={"SYSTEMCTL_FAIL": "jupyter.service"})
+    assert run.returncode == 1, run.stdout
+    left = [line for line in run.stdout.splitlines() if line.startswith("되돌리기 명령 실패:")]
+    assert left == ["되돌리기 명령 실패: sudo -n systemctl enable jupyter.service",
+                    "되돌리기 명령 실패: sudo -n systemctl start jupyter.service"], run.stdout
+    assert "revert 실패" in run.stdout and "인자 없이 다시" in run.stdout, run.stdout
+    assert "일부만 바뀐 채다" not in run.stdout, run.stdout
+    st = _state(tmp_path)
+    assert st["tgt"] == "graphical.target" and st["dm"] == "active"  # 실패하지 않은 항목은 되돌렸다
+    assert (logs / "cpu_trim_before.txt").exists()
+    assert not list(logs.glob("cpu_trim_reverted_*.txt"))
+
+
 @pytest.mark.parametrize("mode", ["apply", "revert"])
 def test_a_systemctl_error_in_the_last_look_is_not_reported_as_confirmed(tmp_path, mode):
     home, stub, calls = _robot(tmp_path)
