@@ -234,7 +234,7 @@ export FAKE_FLOCK_SYNC=1
 run start t21 > "$root/out21" 2>&1 & s=$!
 wait_all flock_waiting; w=$?
 run stop > /dev/null 2>&1; src=$?
-recs=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
+recs=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | grep -c .)   # 빈 줄 말고 기록 줄
 for h in "${H[@]}"; do touch "$root/$h/nav2fleet_real/logs/flock_go"; done
 wait $s; rc=$?; unset FAKE_FLOCK_SYNC
 tmo=$(ls "$root"/robot-*/nav2fleet_real/logs/flock_timeout 2>/dev/null | wc -l)
@@ -273,13 +273,39 @@ check "FIFO 정지 기록에도 stop이 제때 끝나고 세 대에 stop.sh가 �
 setup
 for d in $(logs_of); do : > "$d/real_target"; ln -s real_target "$d/estop.log"; done
 trun 8 stop > "$root/out" 2>&1; rc=$?
-grown=$(cat "$root"/robot-*/nav2fleet_real/logs/real_target 2>/dev/null | wc -l)
-check "심볼릭 링크 정지 기록에는 덧붙이지 않고 알린다(rc $rc, 대상 $grown줄, stop.sh $(called)대)"   "$([ $rc = 1 ] && [ "$grown" = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+grown=$(cat "$root"/robot-*/nav2fleet_real/logs/real_target 2>/dev/null | wc -c)   # 줄바꿈 없이 덧붙어도 잡게 바이트로 센다
+check "심볼릭 링크 정지 기록에는 덧붙이지 않고 알린다(rc $rc, 대상 $grown바이트, stop.sh $(called)대)"   "$([ $rc = 1 ] && [ "$grown" = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
 # 27. 정지의 잠금 기다리기가 시간 초과로 실패하면 stop은 0이 아닌 값으로 돌아오지만 첫 stop.sh는 이미 닿았다
 setup
 FAKE_FLOCK_FAIL=1 run stop > "$root/out" 2>&1; rc=$?
 check "잠금 시간 초과면 stop이 실패로 돌아온다(rc $rc, stop.sh $(called)대)" "$([ $rc != 0 ] && [ "$(called)" -ge 3 ] && echo 0 || echo 1)"
+
+# 28. 정지 기록 끝에 줄바꿈 없는 줄(쓰다 끊긴 줄)이 있어도 새 정지 시각이 그 줄에 붙지 않는다:
+#     정지보다 먼저 불렀지만 늦게 닿은 시작은 출발하지 않고, 끊긴 줄은 그대로 남는다
+for part in x 17; do
+  setup
+  for d in $(logs_of); do printf %s "$part" > "$d/estop.log"; done
+  FAKE_START_ARRIVE=1.5 run start t28 > "$root/out28" 2>&1 & sp=$!
+  sleep 0.3; st=$(date +%s.%N); run stop > /dev/null 2>&1; src=$?
+  wait $sp; rc=$?; l=$(late "$st")
+  kept=$(for d in $(logs_of); do head -n 1 "$d/estop.log"; done | grep -cxF "$part")
+  check "끊긴 줄($part) 뒤 정지에도 늦게 닿은 시작이 출발 안 함(정지 뒤 출발 $l대, start rc $rc, stop rc $src, 끊긴 줄 그대로 $kept대)" \
+    "$([ "$l" = 0 ] && [ $rc != 0 ] && [ $src = 0 ] && none_started && [ "$kept" = 3 ] \
+       && [ "$(grep -c '출발하지 않음' "$root/out28")" = 3 ] && echo 0 || echo 1)"
+done
+
+# 29. 읽는 쪽은 빈 줄을 견딘다: 빈 줄 사이에 새 정지 기록이 있으면 출발하지 않고, 옛 기록뿐이면 출발한다
+setup
+for d in $(logs_of); do printf '\n\n4000000000000000000\n\n' > "$d/estop.log"; done
+run start t29a > "$root/out" 2>&1; rc=$?
+check "빈 줄 사이의 새 정지 기록에 출발 안 함(rc $rc)" \
+  "$([ $rc != 0 ] && none_started && [ "$(grep -c '출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+setup
+for d in $(logs_of); do printf '\n1\n\n' > "$d/estop.log"; done
+run start t29b > /dev/null 2>&1; rc=$?
+check "빈 줄과 옛 정지 기록뿐이면 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 
 # 25. start.sh가 실패하면 올라온 것을 내리고(stop.sh) 실패로 끝난다
 setup; touch "$k2/fail_start"
