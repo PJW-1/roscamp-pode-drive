@@ -3,8 +3,8 @@
 
 12-05 results/2026-12-05/cleaner_static_v2_gz_rerun/scripts/board_mover.py에서 물체 놓기를 뺀 것이다.
 시간은 모두 시뮬 시간이다.
-- 판 끝: pode3의 CLEAN_LAPS_END를 받고 장면의 ORDER_SHIPPED 수(fleet8: 8, p3park: 0)도 채운 뒤 3 s,
-  또는 시뮬 900 s.
+- 판 끝: pode3의 CLEAN_LAPS_END와 장면의 ORDER_SHIPPED 수(fleet8: 8, p3park: 0)를 모두 채운 뒤 3 s,
+  또는 시뮬 900 s(end_due).
 기록(end_watch.jsonl): event는 받은 관제 사건, end는 끝낸 까닭이다.
 """
 import argparse
@@ -16,6 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scenes  # noqa: E402
 
 HZ = 10.0
+
+
+def end_due(laps_end_t, shipped_t, need, shipped, t):
+    """판을 끝낼 까닭 또는 None. 바퀴 끝(CLEAN_LAPS_END)과 출고 need건을 모두 채운 늦은 시각에서
+    END_AFTER_S 뒤면 laps_end, 그 전에 시뮬 LIMIT_S면 limit. shipped_t는 need째 출고 시각(need 0이면 None)."""
+    if laps_end_t is not None and shipped >= need:
+        done_t = max(laps_end_t, shipped_t if need and shipped_t is not None else laps_end_t)
+        if t - done_t >= scenes.END_AFTER_S:
+            return "laps_end"
+    return "limit" if t >= scenes.LIMIT_S else None
 
 
 def plan(run: str) -> list[str]:
@@ -42,6 +52,7 @@ def run(run_name: str, out: str) -> None:
             self.log = open(Path(out) / "end_watch.jsonl", "w", encoding="utf-8")
             self.laps_end_t = None
             self.shipped = 0
+            self.shipped_t = None  # scene.shipped째 출고 시각
             self.end = None
             self.create_subscription(FleetEvent, "/central/events", self._on_event,
                                      QoSProfile(depth=200, reliability=ReliabilityPolicy.RELIABLE))
@@ -59,16 +70,13 @@ def run(run_name: str, out: str) -> None:
             self.rec(ev="event", code=m.code, source=m.source, detail=m.detail)
             if m.code == "ORDER_SHIPPED":
                 self.shipped += 1
+                if self.shipped == scene.shipped:
+                    self.shipped_t = self.now()
             if m.code == "CLEAN_LAPS_END" and m.source == scenes.CLEANER and self.laps_end_t is None:
                 self.laps_end_t = self.now()
 
         def _tick(self):
-            t = self.now()
-            done = self.laps_end_t is not None and self.shipped >= scene.shipped
-            if done and t - self.laps_end_t >= scenes.END_AFTER_S:
-                self.end = "laps_end"
-            elif t >= scenes.LIMIT_S:
-                self.end = "limit"
+            self.end = end_due(self.laps_end_t, self.shipped_t, scene.shipped, self.shipped, self.now())
 
     rclpy.init()
     node = Watch()

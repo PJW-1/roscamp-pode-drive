@@ -5,7 +5,8 @@
 # 사용: run_yield.sh <장면> <칸> <N> [첫 번호]     예: run_yield.sh fleet8 baseline 5
 #   판 이름 <장면>_<칸>_<번호>, 판 폴더 $RUNS_DIR/<판 이름>. 이미 있는 판 폴더는 덮어쓰지 않는다(멈춤).
 #   판마다 end_watch.py가 CLEAN_LAPS_END(fleet8은 출고 8건도) 3 s 뒤나 시뮬 900 s에 끝낸다(launch 상한 20분).
-#   판이 끝나면 yield_metrics.py --check로 실시간 비 < 0.9인 판을 <판>.discard_<월일>_<시각>_<시도>로 옮기고
+#   판이 끝나면 yield_metrics.py --check로 버릴 판(실시간 비 < 0.9, end_watch 끝 기록이 laps_end · limit이 아님,
+#   MEMSTOP)을 <판>.discard_<월일>_<시각>_<시도>로 옮기고
 #   같은 이름으로 다시 돈다(이름마다 세 번까지, 남은 버린 판도 센다).
 #   끝에서 이 장면 · 칸의 버리지 않은 판 폴더를 모두 읽어 summary_<장면>_<칸>.md · .csv · .jsonl을 쓴다.
 # 환경 변수
@@ -121,6 +122,14 @@ print(s, c, x.scenario, 'true' if x.local_file else 'false')" | tr -d '\r')
 
 metrics() { "$PY" "$HERE/yield_metrics.py" "$@"; }
 
+# 판 이름들의 폴더가 아직 없는가. 잠금 전에 한 번, 잠금을 쥔 뒤 다시 본다(같은 이름을 기다리던 다른 호출이 먼저 돌았을 수 있다)
+names_free() {
+  local n
+  for n in "$@"; do
+    [ ! -e "$R/$n" ] || { echo "run folder exists, not overwriting: $R/$n"; return 1; }
+  done
+}
+
 # 판을 돌리고 --check로 버릴지 본다. 0이면 다음 판, 3이면 버리고 다시, 그 밖(분석 오류)이나 설정 오류면 멈춘다(1)
 run_all() {
   local n attempt used check rc status=0
@@ -174,9 +183,9 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   n=${SCENE}_${CELL}_$i
   scenes_py "scenes.parse_run('$n'); scenes.cell_params('$CELL', '''$EXTRA_PARAMS''')" 2>/dev/null \
     || { echo "bad run name or cell: $n (EXTRA_PARAMS='$EXTRA_PARAMS')"; exit 2; }
-  [ ! -e "$R/$n" ] || { echo "run folder exists, not overwriting: $R/$n"; exit 2; }
   names+=("$n")
 done
+names_free "${names[@]}" || exit 2
 [ -f "$NAV" ] || { echo "no nav_overrides file $NAV"; exit 2; }
 [ -f "$PARAMS_SRC" ] || { echo "no params file $PARAMS_SRC"; exit 2; }
 
@@ -193,6 +202,7 @@ if [ -n "$LOCKD" ]; then
   until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
   echo "run_yield($SCENE $CELL) $$ $(date -Is)" > "$LOCKD/owner"
   trap 'rm -rf "$LOCKD"' EXIT
+  names_free "${names[@]}" || exit 2
 fi
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS

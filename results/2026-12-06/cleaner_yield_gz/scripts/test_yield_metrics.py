@@ -274,6 +274,65 @@ def test_a_close_approach_inside_an_episode_is_not_a_pass():
 
 
 # ---- 버림 · 요약 ----
+def test_body_gap_is_exact_up_to_a_useful_distance():
+    # 정사각 둘, 중심 거리 0.35: 실제 틈 0.25(근삿값 0.35 − 2 × 0.0707 = 0.209가 아니다)
+    truth = {"pode3": still(0, 5, (0.0, 0.5)), "pode1": still(0, 5, (0.35, 0.5)), "pode2": still(0, 5, (1.8, 0.1))}
+    assert facts(truth, [])["pair_min_gap"]["pode1-pode3"] == pytest.approx(0.25)
+
+
+def test_unpaired_samples_leave_contacts_unknown():
+    truth = {"pode3": still(0, 10, (0.0, 0.5), hz=1.0),
+             "pode1": [(t + 0.5, x + 0.3, y, yaw) for t, x, y, yaw in still(0, 10, (0.0, 0.5), hz=1.0)],
+             "pode2": still(0, 10, (1.8, 0.1), hz=1.0)}
+    f = facts(truth, [])
+    assert f["pair_min_gap"]["pode1-pode3"] is None
+    assert f["pair_contacts"]["pode1-pode3"] is None and f["contacts"] is None
+
+
+def test_lap_without_cleaner_samples_leaves_stopped_ratio_and_coverage_unknown():
+    truth = {"pode3": still(0, 5, (0.0, 0.0)), "pode1": still(0, 40, (1.8, 0.9)),
+             "pode2": still(0, 40, (1.8, 0.1))}
+    events = [ev(10, "CLEAN_LAP_START", "lap 1"), ev(10, "CLEAN_SENT", "line 0 to clean_line_0, holds []"),
+              ev(30, "CLEAN_LAP_DONE", "lap 1 ...")]
+    f = facts(truth, events)
+    assert f["stopped_ratio"] is None
+    assert f["coverage_truth"] is None and f["line_coverage"] is None
+
+
+def test_episode_with_a_missing_transport_track_is_unknown_not_no_conflict():
+    truth, events = crossing_run()
+    del truth["pode1"]
+    f = facts(truth, events)
+    (e,) = f["episodes"]
+    assert e["enter"] is None and e["stopped_s"] is not None
+    assert f["episodes_no_conflict"] == 0 and f["episodes_unknown"] == 1
+
+
+def test_class_uses_the_whole_open_conflict_span():
+    # 운반 로봇이 7 s에 줄 0에서 0.15 m 곁에 와 서고(겹침 구역 안), 90 s부터 줄 위를 +x로 지난다(끝까지 안 떠남)
+    truth = {"pode3": still(0, 120, (0.2, 0.0)),
+             "pode1": straight(0, 7, (0.5, 1.0), (0.5, 0.15)) + still(7, 90, (0.5, 0.15), -math.pi / 2)[1:]
+             + straight(90, 95, (0.5, 0.15), (0.9, 0.0))[1:] + straight(95, 120, (0.9, 0.0), (1.0, 0.0))[1:],
+             "pode2": still(0, 120, (1.8, 0.9))}
+    events = [ev(0, "CLEAN_SENT", "line 0 to clean_line_0, holds []"),
+              ev(5, "CLEAN_YIELD", "stops for pode1: its way meets pode1's way")]
+    (e,) = facts(truth, events)["episodes"]
+    assert e["exit"] is None
+    assert e["closest_t"] > 90 and e["class"] == "same"
+
+
+def test_passes_exclude_every_episode_window_and_keep_the_part_outside():
+    # pode1이 청소 로봇 곁 0.3 m에 0~20 s 서 있다. pode2에 대한 비키기 사건이 5~10 s:
+    # 스침은 0~5 s 앞과 10~20 s 뒤 둘로 남는다
+    truth = {"pode3": still(0, 20, (0.0, 0.0)), "pode1": still(0, 20, (0.0, 0.3)),
+             "pode2": still(0, 20, (1.8, 0.9))}
+    events = [ev(5, "CLEAN_YIELD", "stops for pode2: pode2 closes in (0.29 m)"),
+              ev(10, "CLEAN_SENT", "line 0 to clean_line_0, holds []")]
+    f = facts(truth, events)
+    spans = [(p["transport"], round(p["start"], 2), round(p["end"], 2)) for p in f["passes"]]
+    assert spans == [("pode1", 0.0, 4.95), ("pode1", 10.05, 20.0)]
+
+
 def test_solid_gap_against_walls_and_sim_shelves():
     gap = ym.solid_gap_fn()
     # 몸 뒤 끝은 −0.076 m: x 0.05에 +x 방향이면 벽(x 0)에 파고든다, x 0.086이면 0.01 m 틈
@@ -286,8 +345,25 @@ def test_solid_gap_against_walls_and_sim_shelves():
 
 
 def test_discard_below_rtf_min():
-    assert ym.discard({"rtf": 0.89}) and ym.discard({"rtf": None})
-    assert ym.discard({"rtf": 0.9}) == []
+    assert ym.discard({"rtf": 0.89, "end_why": "laps_end"}) and ym.discard({"rtf": None, "end_why": "laps_end"})
+    assert ym.discard({"rtf": 0.9, "end_why": "laps_end"}) == []
+
+
+def test_discard_runs_that_did_not_end_normally_but_keep_the_time_limit():
+    assert ym.discard({"rtf": 1.0, "end_why": "limit"}) == []  # 900 s에 못 끝냄은 결과다(교착 등)
+    assert ym.discard({"rtf": 1.0, "end_why": "interrupted"})
+    assert ym.discard({"rtf": 1.0, "end_why": None})  # end_watch 끝 기록 없음(launch가 먼저 죽음)
+    assert ym.discard({"rtf": 1.0, "end_why": "laps_end", "memstop": True})
+
+
+def test_end_watch_waits_after_both_conditions():
+    # 바퀴 끝 100 s, 여덟째 출고 110 s: 113 s에야 끝낸다
+    assert end_watch.end_due(100.0, 110.0, 8, 8, 111.0) is None
+    assert end_watch.end_due(100.0, 110.0, 8, 8, 113.0) == "laps_end"
+    assert end_watch.end_due(100.0, None, 0, 0, 103.0) == "laps_end"
+    assert end_watch.end_due(None, 50.0, 8, 8, 899.0) is None
+    assert end_watch.end_due(None, 50.0, 8, 8, scenes.LIMIT_S) == "limit"
+    assert end_watch.end_due(100.0, 90.0, 8, 7, 200.0) is None  # 출고가 모자람
 
 
 def test_summary_table_has_a_row_per_run_and_a_cell_row():
@@ -359,6 +435,13 @@ def test_write_params_sets_the_cell_values(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert "\nclean_hold_check: ahead " in text and "\nclean_base_check: ahead " in text
     assert "\nclean_max_laps: 1 " in text
+
+
+def test_names_free_refuses_an_existing_run_folder(tmp_path):
+    (tmp_path / "fleet8_baseline_2").mkdir()
+    r = bash_lib(f"R='{tmp_path.as_posix()}'; names_free fleet8_baseline_1 && echo free1; "
+                 f"names_free fleet8_baseline_1 fleet8_baseline_2 || echo taken", tmp_path)
+    assert "free1" in r.stdout and "taken" in r.stdout and "fleet8_baseline_2" in r.stdout
 
 
 def test_write_params_refuses_a_key_missing_from_the_params_file(tmp_path):

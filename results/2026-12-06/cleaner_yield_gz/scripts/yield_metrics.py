@@ -67,6 +67,7 @@ LINE_TOL_M = 0.03
 LINE_STEP_M = 0.01
 CONTACT_M = 0.005  # 12-05 analyze.py와 같음
 SAMPLE_PAIR_S = 0.05
+PAIR_EXACT_M = 0.30  # 중심 거리 − 발자국 반경 둘이 이 안이면 다각형으로 정확히 잰다
 NEAR_SOLID_M = 0.12  # 중심이 벽 · 진열대에서 이 안일 때만 몸 틈을 정확히 잰다(발자국 반경 0.085 m)
 RTF_MIN = 0.9
 CLEANER = scenes.CLEANER
@@ -201,8 +202,11 @@ def speeds(seq):
     return out
 
 
-def stopped_time(speed, t0, t1) -> float:
-    """[t0, t1]에서 속도 표본이 STOP_V 밑인 시간. 표본 i의 값은 다음 표본까지 이어진 것으로 본다."""
+def stopped_time(speed, t0, t1):
+    """[t0, t1]에서 속도 표본이 STOP_V 밑인 시간. 표본 i의 값은 다음 표본까지 이어진 것으로 본다.
+    그 안에 표본이 하나도 없으면 None(모름)."""
+    if not any(t0 <= t <= t1 for t, _ in speed):
+        return None
     total = 0.0
     for (ta, v), (tb, _) in zip(speed, speed[1:]):
         lo, hi = max(ta, t0), min(tb, t1)
@@ -330,7 +334,8 @@ def closest_time(track: Track, path, t0, t1):
 
 
 def pair_gaps(a: Track, b: Track, t0=-math.inf, t1=math.inf, fp=None):
-    """[(t, 몸 틈)]: a의 표본마다 SAMPLE_PAIR_S 안의 b 표본과. 중심 거리가 멀면 중심 거리 − 2 × 발자국 반경."""
+    """[(t, 몸 틈)]: a의 표본마다 SAMPLE_PAIR_S 안의 b 표본과. 중심 거리 − 2 × 발자국 반경이 PAIR_EXACT_M보다 크면
+    그 값(실제보다 작은 값)을 적는다."""
     fp = fp or footprint()
     reach = max(math.hypot(x, y) for x, y in fp)
     out = []
@@ -339,7 +344,7 @@ def pair_gaps(a: Track, b: Track, t0=-math.inf, t1=math.inf, fp=None):
         if q is None:
             continue
         d = math.hypot(x - q[1], y - q[2])
-        if d > 2 * reach + 0.05:
+        if d - 2 * reach > PAIR_EXACT_M:
             out.append((t, d - 2 * reach))
         else:
             out.append((t, poly_gap(body_poly(x, y, yaw, fp), body_poly(q[1], q[2], q[3], fp))))
@@ -356,7 +361,7 @@ def falls_below(gaps, limit) -> int:
 
 
 def line_coverage(cleaner: Track, events, lines, t0, t1):
-    """줄마다 참 자세 덮은 비율(정의는 모듈 설명)과 줄 길이."""
+    """줄마다 참 자세 덮은 비율(정의는 모듈 설명)과 줄 길이. 청소 다리 동안의 자세가 하나도 없으면 (None, None)."""
     spans, start = [], None
     for t, code, src, detail in events:
         if src != CLEANER or code not in LEG_END_CODES:
@@ -369,22 +374,21 @@ def line_coverage(cleaner: Track, events, lines, t0, t1):
     if start is not None:
         spans.append((start, math.inf))
     pts = [(x, y) for s0, s1 in spans for t, x, y, _ in cleaner.between(max(s0, t0), min(s1, t1))]
-    arr = np.array(pts) if pts else np.zeros((0, 2))
+    if not pts:
+        return None, None
+    arr = np.array(pts)
     cov, length = {}, {}
     for k, (a, b, *_) in enumerate(lines):
         span = math.dist(a, b)
         n = max(1, math.ceil(span / LINE_STEP_M))
         s = np.linspace(0.0, 1.0, n + 1)
         q = np.stack([a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s], axis=1)
-        if len(arr):
-            near = np.zeros(len(q), dtype=bool)
-            for chunk in range(0, len(arr), 4000):
-                d = np.hypot(q[:, None, 0] - arr[None, chunk:chunk + 4000, 0],
-                             q[:, None, 1] - arr[None, chunk:chunk + 4000, 1])
-                near |= (d <= LINE_TOL_M).any(axis=1)
-            cov[k] = float(near.mean())
-        else:
-            cov[k] = 0.0
+        near = np.zeros(len(q), dtype=bool)
+        for chunk in range(0, len(arr), 4000):
+            d = np.hypot(q[:, None, 0] - arr[None, chunk:chunk + 4000, 0],
+                         q[:, None, 1] - arr[None, chunk:chunk + 4000, 1])
+            near |= (d <= LINE_TOL_M).any(axis=1)
+        cov[k] = float(near.mean())
         length[k] = span
     return cov, length
 
@@ -403,16 +407,17 @@ def _stat(values):
 
 
 # ---- 사실 모으기(순수) ----
-def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
+def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None, end_why=None, memstop=False):
     """truth: {로봇: [(t, x, y, yaw)]}, events: [(t, code, source, detail)](기록 차례),
     pairs: pode3 참 자세의 (받은 시각, 시뮬 시각), lines: [(a, b, ...)], edges: [[점...]],
-    solid: (x, y, yaw) -> 벽 · 진열대 몸 틈 함수(None이면 재지 않음), fp: 발자국(None이면 fleet_core)."""
+    solid: (x, y, yaw) -> 벽 · 진열대 몸 틈 함수(None이면 재지 않음), fp: 발자국(None이면 fleet_core),
+    end_why: end_watch.jsonl 끝 까닭(없으면 None), memstop: 판 폴더에 MEMSTOP이 있다."""
     scene_name, cell, _ = scenes.parse_run(run)
     scene = scenes.SCENES[scene_name]
     tracks = {r: Track(truth.get(r, [])) for r in ROBOTS}
     cleaner = tracks[CLEANER]
-    f = {"run": run, "scene": scene_name, "cell": cell, "rtf": rtf(pairs),
-         "truth_missing": [r for r in ROBOTS if not tracks[r]]}
+    f = {"run": run, "scene": scene_name, "cell": cell, "rtf": rtf(pairs), "end_why": end_why,
+         "memstop": memstop, "truth_missing": [r for r in ROBOTS if not tracks[r]]}
     c_ev = [e for e in events if e[2] == CLEANER]
     lap_start = next((t for t, c, _, _ in c_ev if c == "CLEAN_LAP_START"), None)
     lap_done_ev = next(((t, d) for t, c, _, d in c_ev if c == "CLEAN_LAP_DONE"), None)
@@ -428,13 +433,12 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
     f["coverage_reported"] = float(m.group(1)) if m else None
     lap_end = lap_done if lap_done is not None else end
     sp = speeds(cleaner.seq)
-    if lap_start is not None and f["lap_time"]:
-        f["stopped_ratio"] = stopped_time(sp, lap_start, lap_done) / f["lap_time"]
-    else:
-        f["stopped_ratio"] = None
+    lap_stopped = stopped_time(sp, lap_start, lap_done) if lap_start is not None and f["lap_time"] else None
+    f["stopped_ratio"] = None if lap_stopped is None else lap_stopped / f["lap_time"]
     # 참 자세 줄 덮음
-    if lap_start is not None and cleaner:
-        cov, length = line_coverage(cleaner, events, lines, lap_start, lap_end)
+    cov, length = (line_coverage(cleaner, events, lines, lap_start, lap_end) if lap_start is not None and cleaner
+                   else (None, None))
+    if cov is not None:
         f["line_coverage"] = {str(k): round(v, 4) for k, v in cov.items()}
         f["coverage_truth"] = weighted(cov, length, cov.keys())
         f["coverage_lower_aisle"] = weighted(cov, length, scenes.LOWER_AISLE)
@@ -461,7 +465,9 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
         row["duration"] = None if ep["resume"] is None else ep["resume"] - ep["start"]
         stop_to = ep["resume"] if ep["resume"] is not None else lap_end
         row["stopped_s"] = stopped_time(sp, ep["start"], stop_to)
-        span = episode_span(tracks[first], path, ep["start"]) if path and tracks[first] else None
+        # 가려던 길이나 운반 로봇 참 자세가 없으면 겹침을 모른다(겹침 없음이 아니다)
+        row["conflict_known"] = bool(path) and bool(tracks[first])
+        span = episode_span(tracks[first], path, ep["start"]) if row["conflict_known"] else None
         row["enter"] = None if span is None else span[0]
         row["lead"] = None if span is None else span[0] - ep["start"]
         span_last = (span if last == first else
@@ -471,7 +477,7 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
                                else ep["resume"] - row["exit"])
         # 만남 꼴
         if path and tracks[first]:
-            w0, w1 = ((span[0], span[1] if span[1] is not None else span[0] + HORIZON_S) if span
+            w0, w1 = ((span[0], span[1] if span[1] is not None else end) if span
                       else (ep["start"], ep["start"] + HORIZON_S))
             tc = closest_time(tracks[first], path, w0, w1)
             row["closest_t"] = tc
@@ -490,12 +496,12 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
         tr = tracks[name]
         if not tr or not cleaner:
             continue
-        windows = [(e["start"], e["resume"] if e["resume"] is not None else end)
-                   for e in eps if name in e["transports"]]
+        windows = [(e["start"], e["resume"] if e["resume"] is not None else end) for e in eps]
         inside, cur = [], None
         for t, x, y, yaw in cleaner.seq:
             q = tr.at(t, SAMPLE_PAIR_S)
-            near = q is not None and math.hypot(x - q[1], y - q[2]) <= PASS_M
+            near = (q is not None and math.hypot(x - q[1], y - q[2]) <= PASS_M
+                    and not any(w0 <= t <= w1 for w0, w1 in windows))
             if near and cur is None:
                 cur = [t, t]
             elif near:
@@ -506,8 +512,6 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
         if cur is not None:
             inside.append(tuple(cur))
         for a, b in inside:
-            if any(a <= w1 and b >= w0 for w0, w1 in windows):
-                continue
             seg = [(math.hypot(x - q[1], y - q[2]), t, yaw) for t, x, y, yaw in cleaner.between(a, b)
                    if (q := tr.at(t, SAMPLE_PAIR_S)) is not None]
             dmin, tc, yaw = min(seg)
@@ -526,7 +530,7 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
                 continue
             gaps = pair_gaps(tracks[ra], tracks[rb], fp=fp)
             pair_min[key] = min((g for _, g in gaps), default=None)
-            pair_contacts[key] = falls_below(gaps, CONTACT_M)
+            pair_contacts[key] = falls_below(gaps, CONTACT_M) if gaps else None  # 짝지은 표본이 없으면 모름
     f["pair_min_gap"], f["pair_contacts"] = pair_min, pair_contacts
     known = [v for v in pair_min.values() if v is not None]
     f["min_body_gap"] = min(known) if known else None
@@ -536,8 +540,8 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
             if tracks[r]:
                 f["solid_contacts"][r] = falls_below([(t, solid(x, y, yaw)) for t, x, y, yaw in tracks[r].seq],
                                                      CONTACT_M)
-    counts = [v for v in [*pair_contacts.values(), *f["solid_contacts"].values()] if v is not None]
-    f["contacts"] = None if (f["truth_missing"] or not counts) else sum(counts)
+    counts = [*pair_contacts.values(), *f["solid_contacts"].values()]
+    f["contacts"] = None if (f["truth_missing"] or not counts or None in counts) else sum(counts)
     # 사건 요약
     f["episodes_by_kind"] = {k: sum(1 for e in eps if e["kind"] == k) for k in RANK}
     f["episodes_by_class"] = {}
@@ -548,7 +552,8 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None):
         f["passes_by_class"][p["class"]] = f["passes_by_class"].get(p["class"], 0) + 1
     f["lead"] = _stat([e["lead"] for e in eps])
     f["resume_delay"] = _stat([e["resume_delay"] for e in eps])
-    f["episodes_no_conflict"] = sum(1 for e in eps if e["enter"] is None)
+    f["episodes_no_conflict"] = sum(1 for e in eps if e["conflict_known"] and e["enter"] is None)
+    f["episodes_unknown"] = sum(1 for e in eps if not e["conflict_known"])
     f["episodes_no_resume"] = sum(1 for e in eps if e["resume"] is None)
     return f
 
@@ -563,8 +568,16 @@ def rtf(pairs):
 
 
 def discard(f):
-    """버릴 까닭(실시간 비 < RTF_MIN 또는 모름)."""
-    return [] if f["rtf"] is not None and f["rtf"] >= RTF_MIN else [f"real-time factor {f['rtf']} < {RTF_MIN}"]
+    """버릴 까닭: 실시간 비 < RTF_MIN 또는 모름, 판이 제대로 끝나지 않음(end_watch 끝 까닭이 laps_end · limit이
+    아님: launch가 먼저 죽음 · 끊김), 메모리 부족 멈춤(MEMSTOP). 시뮬 900 s에 못 끝낸 판(limit)은 결과라 버리지 않는다."""
+    why = []
+    if f["rtf"] is None or f["rtf"] < RTF_MIN:
+        why.append(f"real-time factor {f['rtf']} < {RTF_MIN}")
+    if f.get("end_why") not in ("laps_end", "limit"):
+        why.append(f"run did not end normally (end_watch: {f.get('end_why')})")
+    if f.get("memstop"):
+        why.append("stopped for low memory (MEMSTOP)")
+    return why
 
 
 # ---- 요약 ----
@@ -691,7 +704,13 @@ def load(run_dir: Path) -> dict:
     clock = SimClock(pairs)
     events = [(_stamp(m.stamp) or clock(t), m.code, m.source, m.detail) for t, m in bag["/central/events"]]
     plan = coverage.make_plan(load_fleet_map("v7"))
-    return facts_of(run_dir.name, truth, events, pairs, plan.lines, plan.edges, solid=solid_gap_fn())
+    # 12-05 판(board_mover.jsonl)도 같은 끝 기록을 남긴다: 옛 판을 다시 읽을 때 쓴다
+    watch = next((p for p in (run_dir / "end_watch.jsonl", run_dir / "board_mover.jsonl") if p.exists()),
+                 run_dir / "end_watch.jsonl")
+    ends = ([r for x in watch.read_text(encoding="utf-8").splitlines() if x.strip()
+             for r in [json.loads(x)] if r.get("ev") == "end"] if watch.exists() else [])
+    return facts_of(run_dir.name, truth, events, pairs, plan.lines, plan.edges, solid=solid_gap_fn(),
+                    end_why=ends[-1].get("why") if ends else None, memstop=(run_dir / "MEMSTOP").exists())
 
 
 class SimClock:
