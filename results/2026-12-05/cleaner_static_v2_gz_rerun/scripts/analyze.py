@@ -344,9 +344,10 @@ def object_present(mover, obj):
     놓인 시각은 ok: true인 첫 놓기 응답. 그런 응답이 없으면 첫 놓기 시도 뒤의 첫 모델 기록(재판 기준 1절)."""
     tries = [r["t"] for r in mover if r.get("ev") == "place"]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok")]
-    # 놓기 시도 전의 모델 기록은 이 판의 물체가 아니므로 자세 · 자세 오차에 넣지 않는다(Codex 1회차)
-    models = ([r for r in mover if r.get("ev") == "model" and (not tries or r["t"] >= tries[0])]
-              if obj is not None else [])
+    # 놓기 시도 전의 모델 기록은 이 판의 물체가 아니므로 자세 · 자세 오차에 넣지 않는다(Codex 1회차).
+    # 놓기 시도가 하나도 없으면 모델 기록도 없는 것으로 본다(자세 기록 없음으로 버림, Codex 2회차)
+    models = ([r for r in mover if r.get("ev") == "model" and r["t"] >= tries[0]]
+              if obj is not None and tries else [])
     placed, from_model = (oks[0] if oks else None), False
     if placed is None and tries:
         placed = next((r["t"] for r in models if r["t"] >= tries[0]), None)

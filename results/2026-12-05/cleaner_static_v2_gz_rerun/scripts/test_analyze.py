@@ -1154,3 +1154,23 @@ def test_rerun_model_records_before_the_first_place_try_are_ignored():
     f = _v8b_custom(seq, mover=mover)
     assert f["object"]["model_xy"] == cyl and f["object"]["model_err"] == 0.0
     assert analyze.discard(f) == []
+
+
+def test_rerun_model_records_without_any_place_try_are_discarded():
+    # Codex 2회차: 놓기 시도가 하나도 없으면 모델 기록이 있어도 이 판의 물체가 아니다 -> 자세 기록 없음으로 버림
+    cyl = scenes.SCENES["r2"].xy
+    mover = [{"t": 186.0, "ev": "model", "x": cyl[0], "y": cyl[1]}]
+    seq = _truth_line(200, 210, 1.20, 1.37, 0.083) + _truth_line(210.1, 240, 1.37, 1.37, 0.083)
+    f = _v8b_custom(seq, mover=mover)
+    assert f["object"]["placed"] is None and f["object"]["model_seen"] is False
+    assert any("object pose" in w for w in analyze.discard(f))
+
+
+def test_rerun_model_records_all_before_the_place_try_are_discarded():
+    cyl = scenes.SCENES["r2"].xy
+    mover = [{"t": 180.0, "ev": "model", "x": cyl[0], "y": cyl[1]},
+             {"t": 185.0, "ev": "place", "ok": False}]
+    seq = _truth_line(200, 210, 1.20, 1.37, 0.083) + _truth_line(210.1, 240, 1.37, 1.37, 0.083)
+    f = _v8b_custom(seq, mover=mover)
+    assert f["object"]["placed"] is None and f["object"]["model_seen"] is False
+    assert any("object pose" in w for w in analyze.discard(f))
