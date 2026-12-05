@@ -268,6 +268,7 @@ dst=${args[-1]}; rc=0
 for a in "${args[@]:0:${#args[@]}-1}"; do
   for f in $HOME/${a#*:}; do cp -r "$f" "$dst" || rc=1; done
 done
+[ -n "${FAKE_SCP_PARTIAL:-}" ] && exit 1  # 파일은 썼지만 중간에 끊긴 것처럼 1로 끝난다
 exit $rc
 """
 
@@ -341,17 +342,22 @@ def test_guard_check_whose_remote_ls_fails_does_not_start(tmp_path):
     assert run.returncode == 1 and "모른다" in run.stdout
 
 
-def _cleanup_run(tmp_path, scp_fail):
-    """start.sh에서 멈춰 정리(가져오기)까지 돈다. 로봇 launch 로그는 새 요약, PC에는 같은 이름의 옛 로그가 있다."""
+def _cleanup_run(tmp_path, scp_fail, old_tag_log=False, partial=False):
+    """start.sh에서 멈춰 정리(가져오기)까지 돈다. 로봇 launch 로그는 새 요약, PC에는 같은 이름의 옛 로그가 있다.
+    old_tag_log면 같은 TAG의 옛 launch_t1.log도 있다. partial이면 가짜 scp가 파일을 쓰고 1로 끝난다."""
     robot_logs = tmp_path / "nav2fleet_real" / "logs"
     robot_logs.mkdir(parents=True)
     (robot_logs / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n")
     out = tmp_path / "results" / "x" / "y" / "robot"
     out.mkdir(parents=True)
     (out / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0 OLD\n")
+    if old_tag_log:
+        (out / "launch_t1.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0 OLD\n")
     extra = {"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""}
     if scp_fail:
         extra["FAKE_SCP_FAIL"] = "1"
+    if partial:
+        extra["FAKE_SCP_PARTIAL"] = "1"
     run, _ = _real_run(tmp_path, stop_at_rm=False, extra=extra)
     assert "start.sh 실패" in run.stdout, run.stdout + run.stderr
     return run, out
@@ -367,3 +373,17 @@ def test_fetched_launch_log_is_the_new_one(tmp_path):
     run, out = _cleanup_run(tmp_path, scp_fail=False)
     assert (out / "launch_t1.log").read_text() == "delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n", \
         run.stdout + run.stderr
+
+
+# ---- 12-05 오후 Codex 2회차(9d6028dc 검토) ----
+def test_failed_fetch_removes_an_old_launch_log_of_the_same_tag(tmp_path):
+    run, out = _cleanup_run(tmp_path, scp_fail=True, old_tag_log=True)
+    assert not (out / "launch_t1.log").exists(), run.stdout  # 정착 확인이 옛 요약을 읽지 않고 "모름"으로 멈춘다
+    assert "launch 로그를 가져오지 못했다" in run.stdout
+
+
+def test_partial_fetch_with_a_failing_scp_is_not_used(tmp_path):
+    run, out = _cleanup_run(tmp_path, scp_fail=False, partial=True)
+    assert not (out / "launch_t1.log").exists(), run.stdout
+    assert not (out / "launch_new.log").exists(), run.stdout  # 받다 만 파일은 버린다
+    assert "launch 로그를 가져오지 못했다" in run.stdout

@@ -155,16 +155,17 @@ cleanup() {
   local launch=logs/launch_LATEST.log
   dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
   [ -n "$launch" ] || { say "!!! 로봇의 launch 로그 이름을 읽지 못했다 !!!"; launch=logs/launch_UNKNOWN.log; }
-  # 같은 이름의 옛 로컬 사본을 이 주문 로그로 쓰지 않게 먼저 지운다(가져오기가 실패하면 launch_<TAG>.log가 없다)
-  pc rm -f "$out/$(basename "$launch")"
+  # 옛 로컬 사본(같은 이름 · 같은 TAG)을 이 주문 로그로 쓰지 않게 먼저 지운다(가져오기가 실패하면 launch_<TAG>.log가 없다)
+  pc rm -f "$out/$(basename "$launch")" "$out/launch_$TAG.log"
   if [ "$BAG" = 1 ]; then
     pc setsid -w scp -q -r "$R:nav2fleet_real/bags/$TAG" "$out/"
     pc setsid -w scp -q "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
   fi
   local cpu=("$R:nav2fleet_real/logs/cpu_$TAG.*")
   [ "$CPU_LOG" = 1 ] || cpu=()
-  pc setsid -w scp -q "${cpu[@]}" "$R:nav2fleet_real/logs/top_$TAG.txt" \
-    "$R:nav2fleet_real/$launch" "$out/"
+  pc setsid -w scp -q "${cpu[@]}" "$R:nav2fleet_real/logs/top_$TAG.txt" "$out/"
+  # launch 로그는 따로 가져와 끝 코드를 본다. 0이 아니면 받다 만 파일을 버린다
+  if ! pc setsid -w scp -q "$R:nav2fleet_real/$launch" "$out/"; then pc rm -f "$out/$(basename "$launch")"; fi
   if dry || [ -s "$out/$(basename "$launch")" ]; then
     pc cp -f "$out/$(basename "$launch")" "$out/launch_$TAG.log" || say "launch 로그를 launch_$TAG.log로 두지 못했다"
   else

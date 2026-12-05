@@ -218,7 +218,7 @@ def analyze_r1(a) -> dict:
     kept = [(t, [(p.pose.position.x, p.pose.position.y) for p in m.poses]) for t, m in bag[f"{ns}/plan_kept"] if m.poses]
     settle_vals = []
     for x in legs:
-        truth = [(t, *poses.map_pose(t)) for t in odom_t if x["t0"] <= t <= x["t1"]]
+        truth = [(t, *poses.map_pose(t)) for t in odom_t if x["t0"] <= t <= x["t1"]] if poses else []
         rec = {"t_start": x["t0"], "t_end": x["t1"], "goal": {"x": float(x["goal_x"]), "y": float(x["goal_y"])},
                "controller": x["controller"], "compute": compute, "truth": truth, "cmd": cmd, "kept": kept}
         settle_vals.append(smx.leg_settle(rec))
@@ -244,7 +244,7 @@ def analyze_r1(a) -> dict:
         stall = None
         if w is not None:  # 끊긴 goal의 창(끝이 없으면 bag 끝까지)에서 그 goal 기준 10 s 멈춤
             t1 = w[1] if w[1] is not None else (odom_t[-1] if odom_t else w[0])
-            truth = [(t, *poses.map_pose(t)) for t in odom_t if w[0] <= t <= t1]
+            truth = [(t, *poses.map_pose(t)) for t in odom_t if w[0] <= t <= t1] if poses else []
             if truth:
                 stall = sm.stall_far(truth, (float(r["goal_x"]), float(r["goal_y"])), rl.STALL_WINDOW_S,
                                      rl.STALL_MOVE_M)[1]

@@ -311,9 +311,21 @@ def _status(uuid, st):
                                                         status=st)])
 
 
-def test_r1_bag_without_any_odom_is_unsure_and_keeps_a_canceled_link_lost_leg(tmp_path, monkeypatch):
+def _odom(n):
+    """odom n개(1 s 간격, 제자리). map→odom tf는 없다."""
+    q = SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0)
+    m = SimpleNamespace(pose=SimpleNamespace(pose=SimpleNamespace(position=SimpleNamespace(x=0.2, y=0.6), orientation=q)),
+                        twist=SimpleNamespace(twist=SimpleNamespace(linear=SimpleNamespace(x=0.0),
+                                                                    angular=SimpleNamespace(z=0.0))))
+    return [(float(t), m) for t in range(n)]
+
+
+# 12-05 오후 Codex 2회차(9d6028dc 검토): odom은 있고 map→odom이 없는 bag(n_odom 46)도 같은 길
+@pytest.mark.parametrize("n_odom", [0, 46])
+def test_r1_bag_without_any_odom_is_unsure_and_keeps_a_canceled_link_lost_leg(tmp_path, monkeypatch, n_odom):
     st = "/pode2/navigate_to_pose/_action/status"
-    bag = {st: [(1.0, _status(1, 2)), (10.0, _status(1, 4)), (12.0, _status(2, 2)), (40.0, _status(2, 5))]}
+    bag = {st: [(1.0, _status(1, 2)), (10.0, _status(1, 4)), (12.0, _status(2, 2)), (40.0, _status(2, 5))],
+           "/pode2/odom": _odom(n_odom)}
     _fake_bagio(monkeypatch, bag)
     (tmp_path / "runs").mkdir()
     (tmp_path / "robot" / "t").mkdir(parents=True)
@@ -324,5 +336,19 @@ def test_r1_bag_without_any_odom_is_unsure_and_keeps_a_canceled_link_lost_leg(tm
     res = ta.analyze_r1(SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1"))
     start, lost = res["legs"]
     assert start["rot_odom_s"] is None and start["stall_far_s"] is None and start["data_ok"] is False
-    assert lost["status"] == "CANCELED" and lost["link_lost"] is True
+    assert lost["status"] == "CANCELED" and lost["link_lost"] is True and lost["stall_far_s"] is None
     assert "S1" in tj.failed(lost)
+
+
+def test_r2_bag_with_odom_but_no_map_to_odom_is_unsure(tmp_path, monkeypatch):
+    st = "/pode2/navigate_to_pose/_action/status"
+    bag = {st: [(1.0, _status(1, 2)), (20.0, _status(1, 4)), (30.0, _status(2, 2)), (50.0, _status(2, 4))],
+           "/pode2/odom": _odom(60)}
+    _fake_bagio(monkeypatch, bag)
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "t_o1_G").mkdir(parents=True)
+    (tmp_path / "runs" / "orders_t.csv").write_text(
+        "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty\n"
+        "x,t,A1,1,G,t_o1_G,130,0,y,y\n", encoding="utf-8")
+    o = ta.analyze_r2(SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1"))["orders"][0]
+    assert o["goal_status"] == ["SUCCEEDED", "SUCCEEDED"] and o["stall_far_s"] == [None, None]
