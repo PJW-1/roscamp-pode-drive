@@ -11,8 +11,12 @@
 # 스택이 돈다 · 검사 오류(ssh 255, pgrep 오류) · 상태를 읽지 못함 · 상태 값이 예상 밖 · sudo가 비밀번호를 물음이면
 # 아무것도 바꾸지 않고 끝낸다. 예상 값: default target graphical · multi-user, jupyter enabled · disabled와 active · inactive,
 # display-manager active · inactive.
+# systemctl 조회는 값과 끝 코드가 맞아야 받는다(enabled 0, disabled 1, active 0, inactive 3, target 0). 안 맞으면 값 뒤에
+# "(끝 코드 N)"을 붙여 예상 밖 값이 된다. 이미 있는 상태 파일이 비었거나 깨졌으면(모르는 줄, 같은 항목 둘, 항목 빠짐) apply ·
+# revert 모두 바꾸지 않는다. apply 도중 한 명령이 실패하면 상태 파일대로 되돌리고 실패로 끝낸다(되돌리기도 실패하면 남은 것을 찍는다).
 #   SSH_MUX=1(기본)  ssh 접속 하나를 다시 쓴다(12-04 CPU 판: 새 접속마다 로봇 CPU가 몰렸다). 0이면 부를 때마다 새로 접속한다
-# 끝 코드: 0 끝남, 1 로봇 쪽 실패 · 멈춤(접속, sudo, 스택이 도는 중, 상태 이상, 명령 실패), 2 인자 오류
+# 끝 코드: 0 끝남, 1 로봇 쪽 실패 · 멈춤(접속, sudo, 스택이 도는 중, 상태 이상, 명령 실패), 2 인자 오류,
+#          3 apply · revert는 끝났으나 바꾼 뒤 상태를 확인하지 못함(마지막 조회의 ssh 실패)
 set -uo pipefail
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: robot_cpu_trim.sh ROBOT_HOST [show|apply|revert]"; exit 2; }
 host=$1
@@ -27,10 +31,13 @@ mux=()
 rs() { ssh "${mux[@]}" -o BatchMode=yes -o ConnectTimeout=5 "$host" "cd ~/nav2fleet_real || exit 3; $1"; }
 
 # 로봇 상태 한 줄씩(이름=값). revert가 이 꼴을 읽는다
-STATE='echo "jupyter_enabled=$(systemctl is-enabled jupyter.service 2>&1 | head -1)"
-echo "jupyter_active=$(systemctl is-active jupyter.service 2>&1 | head -1)"
-echo "default_target=$(systemctl get-default 2>&1 | head -1)"
-echo "display_manager_active=$(systemctl is-active display-manager.service 2>&1 | head -1)"
+# q: systemctl 조회의 첫 줄. 값과 끝 코드가 안 맞으면(값을 찍고 오류로 끝남 등) "(끝 코드 N)"을 붙인다
+STATE='q() { o=$(systemctl "$@" 2>&1); r=$?; o=$(printf "%s\n" "$o" | head -1)
+  case "$o:$r" in enabled:0|disabled:1|active:0|inactive:3|*.target:0) echo "$o" ;; *) echo "$o(끝 코드 $r)" ;; esac; }
+echo "jupyter_enabled=$(q is-enabled jupyter.service)"
+echo "jupyter_active=$(q is-active jupyter.service)"
+echo "default_target=$(q get-default)"
+echo "display_manager_active=$(q is-active display-manager.service)"
 echo "gnome_shell_procs=$(pgrep -c -x gnome-shell)"
 echo "plymouthd_procs=$(pgrep -c -x plymouthd)"'
 APPLY=(
@@ -60,9 +67,40 @@ valid() {
   case "$3" in active|inactive) ;; *) return 1 ;; esac
   case "$4" in active|inactive) ;; *) return 1 ;; esac
 }
-get() { printf "%s\n" "$1" | sed -n "s/^$2=//p" | head -1; }'
+get() { printf "%s\n" "$1" | sed -n "s/^$2=//p" | head -1; }
+# 상태 파일을 엄격히 읽어 tgt jen jac dma에 넣는다. 빈 파일, 이름=값 꼴이 아닌 줄(빈 줄 포함), 모르는 항목, 같은 항목 둘,
+# 필요한 넷 중 빠짐 · 예상 밖 값이면 이유를 찍고 1
+load() {
+  [ -f "$1" ] && [ -s "$1" ] || { echo "상태 파일 $1이 비었다"; return 1; }
+  tgt=; jen=; jac=; dma=; seen=" "
+  while IFS= read -r l || [ -n "$l" ]; do
+    k=${l%%=*}
+    case "$l" in *=*) ;; *) echo "상태 파일 $1의 형식에 안 맞는 줄: [$l]"; return 1 ;; esac
+    case "$k" in jupyter_enabled|jupyter_active|default_target|display_manager_active|gnome_shell_procs|plymouthd_procs) ;;
+      *) echo "상태 파일 $1의 모르는 항목: [$l]"; return 1 ;; esac
+    case "$seen" in *" $k "*) echo "상태 파일 $1에 같은 항목이 둘 이상: $k"; return 1 ;; esac
+    seen="$seen$k "
+    case "$k" in default_target) tgt=${l#*=} ;; jupyter_enabled) jen=${l#*=} ;;
+      jupyter_active) jac=${l#*=} ;; display_manager_active) dma=${l#*=} ;; esac
+  done < "$1"
+  valid "$tgt" "$jen" "$jac" "$dma" || {
+    echo "상태 파일 $1 값이 빠졌거나 예상 밖이다(default_target=$tgt jupyter_enabled=$jen jupyter_active=$jac display_manager_active=$dma)"
+    return 1; }
+}
+# tgt jen jac dma대로 되돌린다. 실패해도 나머지를 마저 하고, 실패한 명령을 모두 찍은 뒤 1
+restore() {
+  bad=0
+  for c in "set-default $tgt" "$([ "$jen" = enabled ] && echo enable || echo disable) jupyter.service" \
+           "$([ "$jac" = active ] && echo start || echo stop) jupyter.service" \
+           "$([ "$dma" = active ] && echo start || echo stop) display-manager.service"; do
+    echo "+ sudo -n systemctl $c"
+    sudo -n systemctl $c || { echo "되돌리지 못함: sudo -n systemctl $c"; bad=1; }
+  done
+  return $bad
+}'
 
-# apply 본문(원격). 끝 코드 13 상태를 읽지 못함 · 예상 밖, 17 상태 파일을 못 남김, 16 명령 실패
+# apply 본문(원격). 끝 코드 13 상태를 읽지 못함 · 예상 밖, 17 상태 파일을 못 남김, 19 이미 있는 상태 파일이 비었거나 깨짐,
+# 16 명령 실패(상태 파일대로 되돌림), 20 명령 실패에 되돌리기도 실패
 APPLY_BODY='st=$(
 '"$STATE"'
 )
@@ -71,19 +109,23 @@ jac=$(get "$st" jupyter_active); dma=$(get "$st" display_manager_active)
 valid "$tgt" "$jen" "$jac" "$dma" || {
   echo "멈춤: 상태를 읽지 못했거나 예상 밖이다(default_target=$tgt jupyter_enabled=$jen jupyter_active=$jac display_manager_active=$dma). 아무것도 바꾸지 않았다"
   exit 13; }
-[ -e logs/cpu_trim_before.txt ] || { printf "%s\n" "$st" > logs/cpu_trim_before.txt; } || { echo "상태 파일을 남기지 못했다"; exit 17; }
+f=logs/cpu_trim_before.txt
+if [ -e "$f" ]; then
+  load "$f" || { echo "멈춤: 이미 있는 상태 파일이 비었거나 깨져 되돌릴 기준이 없다(위 줄). 아무것도 바꾸지 않았다"; exit 19; }
+else
+  printf "%s\n" "$st" > "$f" || { echo "상태 파일을 남기지 못했다"; exit 17; }
+  load "$f" || { echo "상태 파일을 남기지 못했다(다시 읽지 못함)"; exit 17; }
+fi
 echo "== 바꾸기 전 상태(로봇 logs/cpu_trim_before.txt)"
-cat logs/cpu_trim_before.txt'
+cat "$f"'
 for c in "${APPLY[@]}"; do
-  APPLY_BODY+=$'\n'"echo \"+ $c\"; $c || { echo \"실패: $c (되돌리기: robot_cpu_trim.sh $host revert)\"; exit 16; }"
+  APPLY_BODY+=$'\n'"echo \"+ $c\"; $c || { echo \"실패: $c. 상태 파일대로 되돌린다\"; restore && exit 16; exit 20; }"
 done
 
-# revert 본문(원격): 저장한 값으로. 끝 코드 14 상태 파일이 없음, 15 상태 파일 값이 빠졌거나 예상 밖, 16 명령 실패
+# revert 본문(원격): 저장한 값으로. 끝 코드 14 상태 파일이 없음, 15 상태 파일이 비었거나 깨짐 · 값이 예상 밖, 16 명령 실패
 REVERT_BODY='f=logs/cpu_trim_before.txt
 if [ -f "$f" ]; then
-  st=$(cat "$f")
-  tgt=$(get "$st" default_target); jen=$(get "$st" jupyter_enabled)
-  jac=$(get "$st" jupyter_active); dma=$(get "$st" display_manager_active)
+  load "$f" || { echo "멈춤: 상태 파일이 비었거나 깨졌다(위 줄). 아무것도 바꾸지 않았다"; exit 15; }
 elif [ "$ASSUME_1204" = 1 ]; then
   tgt=graphical.target; jen=enabled; jac=active; dma=active
   echo "상태 파일이 없다: REVERT_ASSUME_1204=1이라 12-04에 본 상태(graphical.target, jupyter 켬 · 돎, 로그인 화면 켬)로 되돌린다"
@@ -94,12 +136,8 @@ fi
 valid "$tgt" "$jen" "$jac" "$dma" || {
   echo "멈춤: 상태 파일 값이 빠졌거나 예상 밖이다(default_target=$tgt jupyter_enabled=$jen jupyter_active=$jac display_manager_active=$dma). 아무것도 바꾸지 않았다"
   exit 15; }
-sudo -n systemctl set-default "$tgt" || exit 16
-# jupyter는 켜짐(enabled)과 돎(active)을 따로 되살린다
-if [ "$jen" = enabled ]; then sudo -n systemctl enable jupyter.service || exit 16; else sudo -n systemctl disable jupyter.service || exit 16; fi
-if [ "$jac" = active ]; then sudo -n systemctl start jupyter.service || exit 16; else sudo -n systemctl stop jupyter.service || exit 16; fi
-# 로그인 화면도 저장값대로(apply 뒤 다시 켜진 것은 끈다)
-if [ "$dma" = active ]; then sudo -n systemctl start display-manager.service || exit 16; else sudo -n systemctl stop display-manager.service || exit 16; fi
+# jupyter는 켜짐(enabled)과 돎(active)을 따로, 로그인 화면도 저장값대로(apply 뒤 다시 켜진 것은 끈다)
+restore || exit 16
 [ ! -f "$f" ] || mv "$f" "logs/cpu_trim_reverted_$(date +%Y%m%d_%H%M%S).txt"'
 
 echo "== $host 지금 상태"
@@ -130,9 +168,12 @@ case $rc in
   12) echo "sudo가 비밀번호를 묻는다: 아무것도 바꾸지 않았다. ssh -t $host로 들어가 'sudo -v'로 한 번 인증한 뒤 다시 한다"; exit 1 ;;
   18) echo "멈춤: start.sh가 시작 중이거나 다른 robot_cpu_trim이 logs/start.lock을 잡고 있다. 아무것도 바꾸지 않았다"; exit 1 ;;
   3) echo "멈춤: 로봇의 ~/nav2fleet_real이나 logs/start.lock을 열지 못했다. 아무것도 바꾸지 않았다"; exit 1 ;;
-  13|14|15|16|17) echo "$mode 실패(끝 코드 $rc, 위 줄 참고)"; exit 1 ;;
+  16) if [ "$mode" = apply ]; then echo "apply 실패: 그때까지 바꾼 것을 상태 파일대로 되돌렸다(위 줄 참고)"
+      else echo "revert 실패: 위 '되돌리지 못함' 줄이 저장값대로 되지 않은 것이다"; fi; exit 1 ;;
+  20) echo "apply 실패, 되돌리기도 실패: 로봇이 일부만 바뀐 채다. 위 '되돌리지 못함' 줄이 남은 것이다(robot_cpu_trim.sh $host로 상태를 본다)"; exit 1 ;;
+  13|14|15|17|19) echo "$mode 실패(끝 코드 $rc, 위 줄 참고)"; exit 1 ;;
   255) echo "멈춤: ssh 오류(끝 코드 255)로 스택 검사나 변경이 어디까지 갔는지 알 수 없다. robot_cpu_trim.sh $host(보여 주기)로 상태를 본다"; exit 1 ;;
   *) echo "$mode 실패(끝 코드 $rc)"; exit 1 ;;
 esac
 echo "== $host 바꾼 뒤 상태"
-rs "$STATE"
+rs "$STATE" || { r=$?; echo "${mode}는 끝났다. 바꾼 뒤 상태를 확인하지 못했다(ssh 끝 코드 $r). robot_cpu_trim.sh $host(보여 주기)로 다시 본다"; exit 3; }

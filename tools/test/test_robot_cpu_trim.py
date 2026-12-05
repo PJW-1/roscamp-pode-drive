@@ -21,6 +21,7 @@ ssh() {
   local cmd="$*"
   printf '%s|%s|%s\n' "$host" "$opts" "${cmd//$'\n'/ }" >> "$SSH_LOG"  # 원격 명령 하나 = 한 줄
   [ -n "${SSH_FAIL_MATCH:-}" ] && [[ $cmd == *"$SSH_FAIL_MATCH"* ]] && return 255  # 접속 오류 대역
+  [ -n "${SSH_FAIL_NTH:-}" ] && [ "$(wc -l < "$SSH_LOG")" = "$SSH_FAIL_NTH" ] && return 255  # N번째 접속만 오류
   HOME="$FAKE_HOME" PATH="$stub_dir:$PATH" bash -c "$*"
 }
 # Windows(Git Bash)에서 돌 때는 경로를 바꾼다
@@ -48,12 +49,20 @@ def _robot(tmp_path, running=False, sudo_ok=True, running_by_name=False, g_rc=No
     calls = tmp_path / "systemctl.log"
     g_rc = (0 if running else 1) if g_rc is None else g_rc
     f_rc = (0 if running_by_name else 1) if f_rc is None else f_rc
+    # 읽기 명령은 진짜 systemctl처럼 끝 코드를 낸다(disabled 1, inactive 3). sysstate/rc_<키>가 있으면 그 끝 코드로 끝난다.
+    # 바꾸는 명령은 그때 시작 잠금이 잡혀 있는지 lockprobe.log에 적고(원격 셸이 ~/nav2fleet_real에서 돌아 상대 경로로 연다.
+    # Git Bash의 readlink는 C:/ 꼴과 /tmp 꼴을 다르게 내므로 스크립트와 같은 꼴로 연다), SYSTEMCTL_FAIL이 들어 있으면 바꾸지 않고 실패한다
     systemctl = f'''S="{sysdir.as_posix()}"
 echo "$*" >> "{calls.as_posix()}"
+rc() {{ if [ -f $S/rc_$1 ]; then exit $(cat $S/rc_$1); fi; }}
 case $1 in
-  is-enabled) cat $S/jen;;
-  is-active) case $2 in jupyter.service) cat $S/jac;; *) cat $S/dm;; esac;;
-  get-default) cat $S/tgt;;
+  is-enabled) cat $S/jen; rc jen; [ "$(cat $S/jen)" = enabled ] || exit 1;;
+  is-active) k=dm; [ "$2" = jupyter.service ] && k=jac; cat $S/$k; rc $k; [ "$(cat $S/$k)" = active ] || exit 3;;
+  get-default) cat $S/tgt; rc tgt;;
+  *) exec 8> logs/start.lock; if flock -n 8; then echo free; else echo held; fi >> "{(tmp_path / "lockprobe.log").as_posix()}"
+    if [ -n "${{SYSTEMCTL_FAIL:-}}" ] && [[ "$*" == *"$SYSTEMCTL_FAIL"* ]]; then echo "Failed: $*" >&2; exit 1; fi;;
+esac
+case $1 in
   set-default) echo "$2" > $S/tgt;;
   enable|disable) echo "${{1}}d" > $S/jen
     if [ "$2" = --now ]; then [ "$1" = enable ] && echo active > $S/jac || echo inactive > $S/jac; fi;;
@@ -61,11 +70,30 @@ case $1 in
     case ${{@: -1}} in jupyter.service) echo $a > $S/jac;; *) echo $a > $S/dm;; esac;;
 esac
 '''
+    # pgrep 대역은 인자를 낱낱이(탭으로 갈라) 적고, 아는 꼴(-g PID, -f 패턴, -c -x 이름)이 아니면 진짜처럼 끝 코드 2로 끝난다
+    plog = (tmp_path / "pgrep.log").as_posix()
+    pgrep = f'''printf '%s\\t' "$@" >> "{plog}"; echo >> "{plog}"
+if [ $# = 2 ] && [ "$1" = -g ] && [[ $2 =~ ^[0-9]+$ ]]; then exit {g_rc}; fi
+if [ $# = 2 ] && [ "$1" = -f ]; then exit {f_rc}; fi
+if [ $# = 3 ] && [ "$1" = -c ] && [ "$2" = -x ]; then echo 1; exit 0; fi
+echo "pgrep: bad arguments: $*" >&2; exit 2
+'''
+    # flock 대역은 -n FD만 받고 실제로 잠근다: fd가 가리키는 파일 옆 <파일>.flk 디렉터리에 잡은 프로세스와 fd를 적는다.
+    # 그 프로세스가 아직 그 fd로 그 파일을 열고 있으면 잡혀 있다(끝 코드 1)
+    flock = f'''echo "$*" >> "{(tmp_path / "flock.log").as_posix()}"
+[ $# = 2 ] && [ "$1" = -n ] || {{ echo "flock: usage" >&2; exit 64; }}
+p=$(readlink /proc/self/fd/$2) || {{ echo "flock: bad fd $2" >&2; exit 1; }}
+d="$p.flk"
+if ! mkdir "$d" 2> /dev/null; then
+  read -r hp hfd < "$d/owner"
+  [ -n "$hp" ] && [ "$(readlink /proc/$hp/fd/$hfd 2> /dev/null)" = "$p" ] && exit 1
+fi
+echo "$PPID $2" > "$d/owner"
+'''
     stubs = {
         "systemctl": systemctl,
-        "pgrep": f'echo "$*" >> "{(tmp_path / "pgrep.log").as_posix()}"\n'
-                 f'case "$*" in *-g*) exit {g_rc};; *"-f "*) exit {f_rc};; *) echo 1;; esac\n',
-        "flock": f'echo "$*" >> "{(tmp_path / "flock.log").as_posix()}"\nexit ${{FLOCK_RC:-0}}\n',
+        "pgrep": pgrep,
+        "flock": flock,
         "sudo": ('[ "$1" = -n ] && shift\n' + ('exec "$@"\n' if sudo_ok else 'echo "password required" >&2; exit 1\n')),
     }
     for name, body in stubs.items():
@@ -140,18 +168,51 @@ def test_apply_checks_the_stack_and_changes_in_one_remote_shell_under_the_start_
     checks = [s for s in sent if "pgrep -g" in s]
     assert len(checks) == 1 and "systemctl disable --now jupyter.service" in checks[0]  # 검사와 변경이 한 ssh
     assert "logs/start.lock" in checks[0]
-    assert (tmp_path / "flock.log").read_text(encoding="utf-8").split() == ["-n", "9"]
-    # 스택 확인이 launch 이름 패턴으로 간다
-    assert "-f [r]os2 launch|[r]eal_pode.launch.py" in (tmp_path / "pgrep.log").read_text(encoding="utf-8")
+    assert (tmp_path / "flock.log").read_text(encoding="utf-8").splitlines()[0] == "-n 9"
+    # 바꾸는 명령마다 시작 잠금이 잡혀 있었다(다른 프로세스가 잡으려 하면 못 잡는다)
+    probes = (tmp_path / "lockprobe.log").read_text(encoding="utf-8").split()
+    assert len(probes) == 3 and set(probes) == {"held"}
+
+
+def _pgrep_calls(tmp_path):
+    return [line.split("\t")[:-1] for line in (tmp_path / "pgrep.log").read_text(encoding="utf-8").splitlines()]
+
+
+def test_stack_check_passes_pgrep_whole_arguments(tmp_path):
+    home, stub, calls = _robot(tmp_path)
+    (home / "nav2fleet_real" / "logs" / "launch.pid").write_text("4321\n", encoding="utf-8")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 0, run.stdout + run.stderr
+    got = _pgrep_calls(tmp_path)
+    assert ["-g", "4321"] in got
+    assert ["-f", "[r]os2 launch|[r]eal_pode.launch.py"] in got  # 패턴이 한 인자로 간다
+
+
+def _hold_lock(home, stub):
+    """start.sh 대역: 다른 프로세스가 logs/start.lock을 잡고 stdin이 닫힐 때까지 쥔다."""
+    stub_u = subprocess.run([BASH, "-c", 'cygpath -u "$1" 2> /dev/null || echo "$1"', "_", str(stub)],
+                            capture_output=True, text=True).stdout.strip()
+    holder = subprocess.Popen([BASH, "-c", 'exec 9> start.lock; PATH="$1:$PATH" flock -n 9 && echo ok; read -r _',
+                               "_", stub_u], cwd=home / "nav2fleet_real" / "logs",
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    assert holder.stdout.readline().strip() == "ok"
+    return holder
 
 
 def test_apply_and_revert_stop_when_start_sh_holds_the_lock(tmp_path):
     for mode in ("apply", "revert"):
         home, stub, calls = _robot(tmp_path / mode)
         _saved(home)
-        run, _ = _run(tmp_path / mode, TRIM, "pinky@robot", mode, home=home, stub=stub, extra={"FLOCK_RC": "1"})
+        holder = _hold_lock(home, stub)
+        try:
+            run, _ = _run(tmp_path / mode, TRIM, "pinky@robot", mode, home=home, stub=stub)
+        finally:
+            holder.communicate("\n", timeout=30)
         assert run.returncode == 1 and "start.sh" in run.stdout, run.stdout
         assert _mutations(calls) == []
+        # 잡은 쪽이 놓으면 다시 된다
+        run, _ = _run(tmp_path / mode, TRIM, "pinky@robot", mode, home=home, stub=stub)
+        assert run.returncode == 0, run.stdout + run.stderr
 
 
 def test_apply_refuses_while_the_stack_runs(tmp_path):
@@ -267,6 +328,82 @@ def test_revert_changes_nothing_when_the_saved_file_is_incomplete_or_odd(tmp_pat
     assert "멈춤" in run.stdout
     assert _mutations(calls) == []
     assert f.exists() and not list(f.parent.glob("cpu_trim_reverted_*.txt"))  # 상태 파일을 옮기지 않았다
+
+
+FULL = "jupyter_enabled=enabled\njupyter_active=active\ndefault_target=graphical.target\ndisplay_manager_active=active\n"
+
+
+@pytest.mark.parametrize("content", ["", "\n", "garbage\n", "jupyter_enabled=enabled\n",
+                                     FULL + "jupyter_enabled=disabled\n", FULL + "default_target=graphical.target\n",
+                                     FULL + "something=1\n", FULL + "\n", FULL.replace("=active\n", " active\n", 1)])
+def test_apply_refuses_when_the_saved_file_is_empty_or_broken(tmp_path, content):
+    home, stub, calls = _robot(tmp_path)
+    f = home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt"
+    f.write_bytes(content.encode("utf-8"))
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 1, run.stdout
+    assert "멈춤" in run.stdout and "상태 파일" in run.stdout, run.stdout
+    assert _mutations(calls) == []
+    assert f.read_bytes() == content.encode("utf-8")  # 되돌릴 기준을 덮어쓰지 않았다
+
+
+@pytest.mark.parametrize("extra_line", ["jupyter_enabled=disabled\n", "default_target=graphical.target\n"])
+def test_revert_refuses_a_saved_file_with_a_repeated_key(tmp_path, extra_line):
+    home, stub, calls = _robot(tmp_path)
+    f = home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt"
+    f.write_bytes((FULL + extra_line).encode("utf-8"))
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "revert", home=home, stub=stub)
+    assert run.returncode == 1, run.stdout
+    assert "멈춤" in run.stdout
+    assert _mutations(calls) == []
+    assert f.exists() and not list(f.parent.glob("cpu_trim_reverted_*.txt"))
+
+
+@pytest.mark.parametrize("key, value, rc", [("jen", "enabled", 1), ("jac", "active", 1), ("dm", "active", 4),
+                                            ("tgt", "graphical.target", 1), ("jen", "disabled", 4),
+                                            ("dm", "inactive", 1)])
+def test_apply_changes_nothing_when_a_systemctl_query_errors_after_printing(tmp_path, key, value, rc):
+    home, stub, calls = _robot(tmp_path, state={key: value})
+    (tmp_path / "sysstate" / f"rc_{key}").write_text(str(rc), encoding="utf-8")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub)
+    assert run.returncode == 1, run.stdout
+    assert "멈춤" in run.stdout and "상태" in run.stdout, run.stdout
+    assert _mutations(calls) == []
+    assert not (home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt").exists()
+
+
+@pytest.mark.parametrize("fail", ["disable --now jupyter.service", "set-default multi-user.target",
+                                  "stop display-manager.service"])
+def test_apply_rolls_back_to_the_saved_state_when_a_change_fails(tmp_path, fail):
+    home, stub, calls = _robot(tmp_path)
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub, extra={"SYSTEMCTL_FAIL": fail})
+    assert run.returncode == 1, run.stdout
+    assert f"실패: sudo -n systemctl {fail}" in run.stdout
+    assert "되돌렸다" in run.stdout, run.stdout
+    assert _state(tmp_path) == GOOD
+
+
+def test_apply_says_what_is_left_when_the_rollback_also_fails(tmp_path):
+    home, stub, calls = _robot(tmp_path, state=dict(dm="inactive"))
+    # 바꾸는 jupyter 끄기가 실패하고, 되돌리는 jupyter 켜기 · 시작도 실패한다
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub,
+                  extra={"SYSTEMCTL_FAIL": "jupyter.service"})
+    assert run.returncode == 1, run.stdout
+    assert "되돌리기도 실패" in run.stdout, run.stdout
+    left = [line for line in run.stdout.splitlines() if line.startswith("되돌리지 못함:")]
+    assert left == ["되돌리지 못함: sudo -n systemctl enable jupyter.service",
+                    "되돌리지 못함: sudo -n systemctl start jupyter.service"], run.stdout
+    assert _state(tmp_path) == dict(GOOD, dm="inactive")  # 나머지는 상태 파일대로
+
+
+def test_apply_tells_a_failed_last_look_apart_from_a_failed_change(tmp_path):
+    home, stub, calls = _robot(tmp_path)
+    # 접속 1 지금 상태, 2 변경, 3 바꾼 뒤 상태: 3번만 ssh 오류
+    run, sent = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub, extra={"SSH_FAIL_NTH": "3"})
+    assert len(sent) == 3
+    assert run.returncode == 3, run.stdout
+    assert "apply는 끝났다" in run.stdout and "확인하지 못했다" in run.stdout, run.stdout
+    assert _state(tmp_path) == dict(jen="disabled", jac="inactive", tgt="multi-user.target", dm="inactive")
 
 
 def test_revert_without_a_saved_file_refuses_unless_1204_is_assumed(tmp_path):
