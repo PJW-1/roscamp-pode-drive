@@ -108,7 +108,7 @@ ZoneTraffic.eta_to_point(robot: str, x: float, y: float, reach_m: float = 0.1) -
 - 새 시험 `pc/fleet_core/test/test_zone_eta_stack.py` 18개. 모두 시험을 먼저 쓰고 고치기 전에 돌려 실패를 봤다:
   출발 보정 3건 실패(값이 안 더해짐) → `96caa414`, work_early 3건 실패(파라미터 없음) → `08c47542`, ETA 창구 4건 실패(메서드 없음) → `8804a622`.
 - Codex 1회차 고침(12-06): 지적 1 새 키 없는 옛 파일 읽기(`test_params_validate.py::test_a_file_without_the_new_eta_keys_loads_with_the_defaults`, 고치기 전 `missing keys` 실패), 지적 2 버린 미리 출발 후보의 기다림 기록(`test_a_discarded_early_candidate_leaves_the_grant_waiting_record_as_off`, 고치기 전 `{'pode2': ('E-3', 'Q2')} == {}` 실패), 지적 3 반지름에 처음 드는 곳(`test_the_eta_is_to_the_first_entry_into_the_radius_not_to_the_projection` · `test_a_point_already_passed_outside_the_radius_has_no_eta`, 고치기 전 8.33 대 7.50 s, 0.0 대 None 실패). 지적 3으로 `test_the_eta_to_a_node_ahead_...`의 기대값도 "Q1까지"에서 "Q1 반지름 0.05에 처음 드는 곳까지"로 바꿨다(q_step 끝이 원호라 범위로 잰다).
-- `pc/fleet_core` 전체: `cd pc/fleet_core && PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider` 결과 2144 passed, 7 xfailed(Windows, `8804a622`).
+- `pc/fleet_core` 전체: `cd pc/fleet_core && PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider` 결과 2144 passed, 7 xfailed(Windows, `8804a622`). Codex 1회차 고침 뒤 2146 passed, 7 xfailed(`6ee4686c`). 지적 2 고침 뒤 early 갈래 80판을 다시 돌렸고 80 / 80판 사건 해시 · `orders_end`가 고치기 전과 같아 4절 숫자는 그대로다(끈 갈래는 고친 길에 닿지 않는다).
 - `test_tuck.py` 두 시험은 Windows 기본 인코딩(cp949)으로 한글 파일을 읽다 실패한다. `PYTHONUTF8=1`이면 통과한다. 이 변경과 상관없다. [확정]
 
 ## 6. 한계
