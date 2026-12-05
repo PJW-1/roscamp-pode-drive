@@ -1,6 +1,6 @@
 # 실물 관제 제안 설정. fleet_params.yaml(기본)과 아래 표시한 줄만 다르다(test_params_real이 견준다).
 # 기본값은 바뀌지 않는다. 실물에서만 `ros2 launch iponic_bringup pc.launch.py params_file:=<이 파일>`로 켠다.
-# 되돌리기: params_file를 주지 않으면 기본 fleet_params.yaml로 돌아간다. 이 파일 안에서는 battery_low_pct 줄만 0.0으로 되돌린다.
+# 되돌리기: params_file를 주지 않으면 기본 fleet_params.yaml로 돌아간다. 이 파일 안에서는 battery_low_pct 줄을 0.0으로, 끝의 swap_timeout_by_arm 줄을 지운다.
 # 설명: results/2026-12-06/fleet_config/README.md
 # 관제 정책 값. 모두 제안값이고 실측 전이다.
 basket_capacity: 4            # 바구니 하나에 담는 최대 수량(추정)
@@ -30,8 +30,10 @@ robot_timeout_settle_s: 30.0  # 시간 초과·결과 잃음(결과 모름)을 �
 arm_retry_wait_s: 2.0
 fill_timeout_s: 1200.0        # 팔 두 대가 바구니 하나를 채우는 제한 시간 (Phody 실측 뒤 다시 맞춤)
 swap_timeout_s: 60.0          # arm_ship이 바구니를 바꾸는 제한 시간
-# arm_ship 제안값 없음(12-06): 'Phony README'(한 동작 최대 45 s, 두 단계)가 이 저장소에 없어 근거를 못 찾았다. 팔마다 다르게 하려면
-# 파일 끝의 swap_timeout_by_arm 줄을 켠다. 지금은 모든 팔이 swap_timeout_s를 쓴다.
+# arm_ship 제안(12-06): 파일 끝 swap_timeout_by_arm의 arm_ship 120 s. 근거는 계획 세션이 전한 Phony README 숫자
+# (이동 하나 최대 45 s, 두 단계 → 정상 최악 90 s)다. README 원문은 이 저장소에 없다. 60 s면 정상인 느린 교환도
+# 중간에 취소(결과 모름)된다. 여유 30 s는 [추측]: 액션 보내기 · 받기, 집게, 결과 보고 몫. 길게 잡은 값의 대가는
+# 진짜 멈춘 팔을 30 s 늦게 알아채는 것뿐이다(그 뒤 robot_timeout_settle_s 30 s를 더 기다린다).
 cancel_retry_s: 1.0           # 취소한 goal 결과가 없으면 이 주기로 다시 요청
 cancel_warn_after: 38         # 결과 없이 이만큼 주기가 지나면 CANCEL_UNCONFIRMED
                               # 지터 하한(×0.8)을 곱해도 arm_cancel_wait_s·robot_timeout_settle_s 이상
@@ -131,4 +133,6 @@ clean_edge_every: 0           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 �
 clean_max_laps: 0             # 이만큼 바퀴를 마치면 집에 서서 다음 바퀴를 시작하지 않는다(CLEAN_LAPS_END). 0이면 끝없이 돈다. 관제를 띄운 동안 세고, 다시 띄우거나 reinstate면 처음부터 센다
 clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔
-# swap_timeout_by_arm: {arm_ship: 60.0}   # 예시(주석). 팔 서버 이름: 제한 시간(s). 없는 팔은 swap_timeout_s
+# 팔 서버 이름: 제한 시간(s). 없는 팔은 swap_timeout_s. 이름을 틀리게 적으면(예 arm_shp) 검사에 걸리지 않고 swap_timeout_s를 쓴다
+# 되돌리기: 이 줄을 지우거나 {}로 바꾼다(test_params_real.py의 CHANGED도 맞춘다)
+swap_timeout_by_arm: {arm_ship: 120.0}

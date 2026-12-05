@@ -2,7 +2,7 @@
 
 ## 바뀐 것
 1. **팔마다 swap 제한 시간.** 새 선택 키 `swap_timeout_by_arm`(팔 서버 이름 -> 초, 예 `{arm_ship: 60.0}`)을 넣었다. `pc/fleet_core/fleet_core/arm/jobs.py`의 `check_timeouts`가 swap 작업의 서버(`arm_ship`) 이름으로 이 표를 먼저 찾고, 없으면 지금까지처럼 `swap_timeout_s` 하나를 쓴다. 채우기(fill) 제한 시간 `fill_timeout_s`는 건드리지 않았다. 키가 없는 옛 파일도 읽힌다(OPTIONAL). 값은 이름이 문자열이고 시간이 0보다 큰 유한 숫자여야 하며, 아니면 `load_params`가 `swap_timeout_by_arm`을 말하며 거부한다.
-2. **실물 제안 설정 파일** `pc/fleet_core/fleet_core/data/fleet_params_real.yaml`을 새로 만들었다. 기본 파일과 `battery_low_pct` 한 줄(과 주석)만 다르다. `test_params_real.py`가 이를 고정한다.
+2. **실물 제안 설정 파일** `pc/fleet_core/fleet_core/data/fleet_params_real.yaml`을 새로 만들었다. 기본 파일과 `battery_low_pct` · `swap_timeout_by_arm` 두 줄(과 주석)만 다르다. `test_params_real.py`가 이를 고정한다.
 3. 시험: `test_arm_jobs.py`(팔 덮어쓰기 3개), `test_params_validate.py`(검사 9개), `test_params_real.py`(2개).
 
 ## 기본값은 그대로다
@@ -14,9 +14,12 @@
 - 그래서 제안값을 둘 자리로 `fleet_params_real.yaml`을 새로 만들었다. 실물에서 `pc.launch.py ... params_file:=<저장소>/pc/fleet_core/fleet_core/data/fleet_params_real.yaml`로 줄 때만 쓰이고, 주지 않으면 아무것도 바뀌지 않는다. 기본 launch는 고치지 않았다. 사용자가 실물 시작 절차에 이 인자를 넣을지 정해야 한다.
 
 ## 제안과 이유
-### arm_ship swap 제한 시간: 제안 없음
-- "Phony README"(동작 하나 최대 45 s, 두 단계)를 저장소에서 찾지 못했다. 찾은 범위: 저장소 전체의 `Phony`(문서 3개와 `ArmState.msg`의 이름 표기뿐), `arm/`(arm_control, arm_vision), `iponic.repos`(pinky_pro 하나뿐), `docs/`, `tools/`. 팀 저장소는 규칙상 열지 않았다. [확정]
-- 근거가 없어 숫자를 만들지 않았다. 참고로 만약 README가 맞다면 단순 계산은 45 s x 2단계 = 90 s이고 현재 60 s는 그보다 짧다 [추측: 두 단계가 순서대로 최대 시간을 쓴다고 가정]. 그러나 "최대"가 한 동작인지 한 단계인지도 확인하지 못했으므로 값은 정하지 않는다. README를 받으면 `fleet_params_real.yaml` 끝의 주석 예시 `swap_timeout_by_arm: {arm_ship: ...}`를 켜면 된다. 여유는 `robot_timeout_settle_s`(30 s)와 별개로 정해야 한다: 제한 시간이 지나면 고장이 아니라 "결과 모름"으로 취소하고 30 s 기다린다.
+### arm_ship swap 제한 시간: 120 s (실물 파일에만, 주 세션이 더함)
+- 에이전트는 "Phony README"를 저장소에서 찾지 못했다(찾은 범위: 저장소 전체의 `Phony`, `arm/`, `iponic.repos`, `docs/`, `tools/`. 팀 저장소 · Drive는 규칙상 열지 않음). 숫자는 12-06 계획 세션 지시가 전한 것이다: "Phony README(이동마다 최대 45 s, 두 단계)" [전달].
+- 계산: 정상 교환의 최악 = 45 s × 2단계 = 90 s. 지금 기본 `swap_timeout_s` 60 s는 이보다 짧아, 정상이지만 느린 교환을 중간에 취소하고 결과 모름(`ROBOT_TIMEOUT`, IR-62)으로 만든다 [확정: `arm/jobs.py` `check_timeouts`가 보낸 뒤 흐른 시간(PAUSED 뺌)이 한도를 넘으면 취소].
+- 여유 30 s(90 s의 1/3)를 더해 120 s를 제안한다. 여유는 [추측]이다: 액션 보내기 · 받기, 집게 동작, 결과 보고 몫으로 잡았고 실측이 없다. 한도를 길게 잡은 대가는 진짜 멈춘 팔을 늦게 알아채는 것이다(최대 30 s 늦음, 그 뒤 `robot_timeout_settle_s` 30 s를 더 기다려 `ARM_NO_RESULT`). 교환 중 취소는 바구니를 쥔 채 팔을 세울 수 있어 그보다 나쁘다고 보았다.
+- 팔 이름을 틀리게 적으면(예 `arm_shp`) 검사에 걸리지 않고 조용히 `swap_timeout_s`를 쓴다. 이름 검사는 지도(작업대 팔 목록)를 알아야 해 이번에 넣지 않았다.
+- README 원문(두 단계가 순서대로인지, "최대"가 이동 하나인지)을 받으면 이 값을 다시 본다.
 
 ### 배터리 하한: `battery_low_pct` 20.0 (실물 파일에만)
 - 동작 [확정]: `traffic/zone/progress.py:_note_battery`는 보고 배터리가 0보다 크고 `battery_low_pct` 이하이면 로봇에 충전 표시(`charge=True`)를 달고 `ROBOT_BATTERY_LOW`(WARN)를 남긴다. `battery_charged_pct`(80) 이상이 되면 표시를 지우고 `ROBOT_CHARGED`를 남긴다(20~80 사이에서는 변화 없음). 표시가 있는 로봇은 `calls.py:123`에서 새 호출 후보가 아니다(이미 호출을 받아 도크로 가는 중인 로봇만 예외). 값 0 이하이거나 배터리 0 이하(모르는 값)면 아무 것도 안 한다. 시험: `test_zone_plumbing.py`의 배터리 세 개.
@@ -28,7 +31,7 @@
 - 실물 파일을 안 쓰기: `params_file:=` 인자를 빼면 기본 `fleet_params.yaml`(끔)로 돌아간다. [확정]
 - 실물 파일 안에서 끄기: `pc/fleet_core/fleet_core/data/fleet_params_real.yaml`의 한 줄
   `battery_low_pct: 20.0` 을 `battery_low_pct: 0.0` 으로 바꾼다(`test_params_real.py`의 `CHANGED`도 맞춰 지운다).
-- 팔 덮어쓰기: 표를 비우거나 줄을 지우면 전과 같다. 코드 되돌리기는 이 브랜치의 커밋 되돌리기.
+- 팔 덮어쓰기: 실물 파일 끝의 `swap_timeout_by_arm: {arm_ship: 120.0}` 줄을 지우거나 `{}`로 바꾸면 전과 같다(`test_params_real.py`의 `CHANGED`도 맞춘다). 코드 되돌리기는 이 브랜치의 커밋 되돌리기.
 
 ## 확인
 - `cd pc/fleet_core; PYTHONPATH=. python -m pytest test -q` 결과는 보고에 적었다.
