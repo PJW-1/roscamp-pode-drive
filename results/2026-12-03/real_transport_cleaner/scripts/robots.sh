@@ -32,15 +32,20 @@ get_state() {
   timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null     | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "
 }
 
-# 로봇에 정지 표시가 있으면 0(stop이 이 로봇을 시작한 뒤에 다녀갔다는 뜻). ssh가 안 되면 1
-estop_set() { "${SSH[@]}" "pinky@${HOST[$1]}" 'test -e ~/nav2fleet_real/logs/estop.flag' 2> /dev/null; }
+# 로봇에 정지 표시가 없다고 확인되면 1, 그 밖(표시 있음, ssh 실패, 답이 이상함)은 0.
+# 표시가 있는지 모를 때(ssh 실패)도 0이라 다음 로봇을 켜지 않는다: 비상 정지 뒤에 켜는 길을 막는다
+estop_set() {
+  local r
+  r=$("${SSH[@]}" "pinky@${HOST[$1]}" 'if test -e ~/nav2fleet_real/logs/estop.flag; then echo SET; else echo CLEAR; fi' 2> /dev/null)
+  [ "$r" != CLEAR ]
+}
 
 # 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다
 start_seq() {
   local ns st t0 prev=
   for ns in "${ORDER[@]}"; do
     if [ -n "$prev" ] && estop_set "$prev"; then
-      echo "[$ns] $prev에 정지 표시가 있어(stop이 다녀감) 남은 로봇을 켜지 않음"; return 1
+      echo "[$ns] $prev에 정지 표시가 있거나 확인하지 못해(stop이 다녀갔거나 ssh 실패) 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1
     fi
     ( start_one "$ns" 2>&1 | sed "s/^/[$ns] /" ) || { echo "[$ns] 시작 실패: 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1; }
     t0=$SECONDS

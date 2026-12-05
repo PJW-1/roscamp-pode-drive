@@ -158,6 +158,21 @@ PATH="$root/bin_noros:/usr/bin:/bin" FAKE_ROOT="$root" IDLE_POLL=0.2 IDLE_TIMEOU
 check "ros2가 없으면 켜기 전에 멈춘다(rc $rc)"   "$([ $rc = 2 ] && none_started && [ ! -e "$root/order" ] && grep -q 'pc_env.sh' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
+# 15b. 앞 로봇의 정지 표시를 확인하는 ssh가 실패하면(표시가 있는지 모름) 다음 로봇을 켜지 않는다
+setup; touch "$root/ssh_fail_after_start_pode2"
+cat > "$root/bin_estopfail_ssh" <<'EOS'
+#!/usr/bin/env bash
+host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
+# pode2(192.168.0.201)가 IDLE이 된 뒤의 정지 표시 확인만 실패시킨다
+if [ "$h" = 192.168.0.201 ] && [[ $cmd == *estop.flag* ]] && [[ $cmd != *start.gate* ]] && grep -q 'idle pode2' "$FAKE_ROOT/order" 2>/dev/null; then
+  echo "ssh: connect to host $h: Connection timed out" >&2; exit 255; fi
+HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
+EOS
+mkdir -p "$root/bin15b"; cp "$root/bin_estopfail_ssh" "$root/bin15b/ssh"; ln -sf "$root/bin/ros2" "$root/bin15b/ros2"; chmod +x "$root/bin15b/ssh"
+PATH="$root/bin15b:$PATH" FAKE_ROOT="$root" IDLE_POLL=0.2 IDLE_TIMEOUT=5 bash "$target" start t15b > "$root/out" 2>&1; rc=$?
+check "정지 표시 확인 ssh가 실패하면 다음 로봇을 안 켬(rc $rc)"   "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
 # 16. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다
 setup
 PARALLEL=1 run start t16 > "$root/out" 2>&1; rc=$?
