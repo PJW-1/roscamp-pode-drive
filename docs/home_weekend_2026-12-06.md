@@ -156,10 +156,10 @@
 
 ## 5. PC 상태 (갱신 시각 기준)
 
-- 서브에이전트 열하나가 뒤에서 일한다(G1 로봇 쪽 · 관제 쪽 고침, G2, G3, N1 고침, N2, N4, N5, N7+N9, N10 고침, TT-74 묶음).
-- 무거운 실행 잠금(`/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`): G4 regen 재비교 칸이 칸마다 잡고 놓는다(도메인 81).
-- G4가 도는 동안 "조용히" 표시는 두지 않았다: 서브에이전트 빌드 · 시험(`nice -n 10`, `-j4`)이 같이 돌 수 있다. regen 기준은 실시간 비 0.9 미만 판을 버리고 compute는 숫자로만 적으므로, 모든 서브에이전트를 3시간 멈추는 것보다 낫다고 보았다(정한 것 8번).
-- "조용히" 표시 `.w5_quiet`: 지움.
-- worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(report, static, progress, fleet, tt74, runbook, regen2, moveplan, cleanwait, robots, firstcall, people, aisle, eta3, eta6, tt74bundle), 팀 저장소 `wt/w5-team37`.
+- 12-05 낮 마무리 때: 돌고 있는 서브에이전트 · Gazebo · 판 사슬 · 기다림 스크립트 없음(WSL `ps`로 확인). 무거운 실행 잠금 `/mnt/c/Users/pjw/ros2camp/.heavy_run.lock` 없음. "조용히" 표시 `.w5_quiet` 없음.
+- 모든 작업 브랜치가 원격과 같고 worktree는 깨끗하다(`git status -sb`로 확인). 개인 저장소는 `origin`(PJW-1/roscamp-pode-drive), 팀 저장소 새 브랜치 `feat/sync-pode-drive-on-1.5-2026-12-05`=`c468288`은 `team` 원격(addinedu-roscamp-16th/roscamp-repo-2)에 있다.
+- worktree: `C:/Users/pjw/ros2camp/wt/w5-*`(aisle, cleanwait, eta3, eta6, firstcall, fleet, g9, moveplan, n8, people, progress, regen2, report, robots, runbook, static, team37, tt74, tt74bundle, tt75gz와 비교용 분리 HEAD 몇 개). 지우지 않았다.
+- 판 기록 원본(bag, 판마다 json)은 WSL `~/gz_runs/`(regen2, cleaner_v2_gz, people_on, people_off, aisle_off, aisle_on, people_g9)에만 있다. 저장소에는 작은 파일과 분석 출력만 넣었다.
+- 사용자 지시(04:30)대로 마무리 뒤 `shutdown /s /t 60`으로 컴퓨터를 끈다.
 
 진행 중 (2026-12-05 11:58). 사용자 지시(04:30): 남은 일을 모두 마치고 결과 · 보고를 push한 뒤 컴퓨터를 끈다.
