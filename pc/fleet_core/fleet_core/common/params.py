@@ -15,7 +15,8 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
-                       "work_early", "work_early_margin_s"})
+                       "work_early", "work_early_margin_s", "follow_eta_speed_ratio",
+                       "eta_depart_s", "eta_depart_turn_rps"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",

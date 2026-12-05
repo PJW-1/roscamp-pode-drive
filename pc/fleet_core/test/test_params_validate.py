@@ -40,7 +40,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_wait_run_mode", "skip_cancel_before_move",
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "work_early",
-                                  "work_early_margin_s"})
+                                  "work_early_margin_s", "follow_eta_speed_ratio",
+                                  "eta_depart_s", "eta_depart_turn_rps"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
@@ -60,6 +61,18 @@ def test_an_old_file_without_skip_cancel_before_move_reads_as_off(tmp_path):
 def test_the_shipped_file_and_an_old_file_keep_the_plan_eta_and_the_spot_wait_off(key, tmp_path):
     assert SHIPPED[key] is False and getattr(load_params(), key) is False
     assert getattr(load_params(write(tmp_path, without(key))), key) is False
+
+
+# ---- ETA 쌓기(12-06) 새 키: 후보 3 때의 파일(새 키 없음)도 읽히고 기본값(끔)을 쓴다 ----
+NEW_ETA_KEYS = ("follow_eta_speed_ratio", "eta_depart_s", "eta_depart_turn_rps",
+                "work_early", "work_early_margin_s")
+
+
+def test_a_file_without_the_new_eta_keys_loads_with_the_defaults(tmp_path):
+    old = {k: v for k, v in SHIPPED.items() if k not in NEW_ETA_KEYS}
+    params = load_params(write(tmp_path, old))
+    for key in NEW_ETA_KEYS:
+        assert getattr(params, key) == FleetParams.__dataclass_fields__[key].default
 
 
 # ---- clean_edge_every: 가장자리 한 바퀴(FollowWall)는 기본 끔 ----
