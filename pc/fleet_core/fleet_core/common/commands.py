@@ -23,6 +23,10 @@ REJECT_NOT_READY = "NOT_READY"
 REJECT_ORDER_STATE = "ORDER_STATE"
 REJECT_LOCK_RELEASED = "LOCK_RELEASED"
 
+# 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
+START_POSE_SUSPECT = "START_POSE_SUSPECT"
+START_POSE_RECOVERED = "START_POSE_RECOVERED"
+
 
 @dataclass(frozen=True)
 class OrderRecord:

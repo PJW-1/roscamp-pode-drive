@@ -1,0 +1,86 @@
+"""시작 자리 확인(G11)을 켠 pode_fsm 노드: 스캔이 지도와 맞아야 IDLE, 아니면 LOCALIZING과 의심."""
+import math
+
+import pytest
+
+pytest.importorskip("rclpy")
+pytest.importorskip("fleet_interfaces.msg")
+pytest.importorskip("nav2_msgs.action")
+
+from conftest import CONTRACT, wait_until  # noqa: E402
+from fake_nav import FakeNav  # noqa: E402
+from fleet_interfaces.msg import RobotState  # noqa: E402
+from loc_scan_sim import ANGLE_INC, ANGLE_MIN, RANGE_MAX, RANGE_MIN, RayMap, cast  # noqa: E402
+from nav_msgs.msg import OccupancyGrid  # noqa: E402
+from probe import Probe  # noqa: E402
+from rclpy.node import Node  # noqa: E402
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
+from sensor_msgs.msg import LaserScan  # noqa: E402
+
+START = (0.35, 1.55, math.pi / 2)  # FakeNav 시작 자세(map 기준)
+
+
+def room():
+    """x 0~1.2, y 0.8~2.3 방, 벽 두께 5 cm, 1 cm 칸."""
+    res, w, h, ox, oy = 0.01, 120, 150, 0.0, 0.8
+    data = [100 if (i < 5 or i >= w - 5 or j < 5 or j >= h - 5) else 0
+            for j in range(h) for i in range(w)]
+    return {"width": w, "height": h, "resolution": res, "origin_x": ox, "origin_y": oy,
+            "data": data}
+
+
+class MapAndScan(Node):
+    def __init__(self, truth):
+        super().__init__("map_and_scan")
+        grid = room()
+        latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                             durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self._map_pub = self.create_publisher(OccupancyGrid, "map_fine", latched)
+        m = OccupancyGrid()
+        m.header.frame_id = "map"
+        m.info.resolution = grid["resolution"]
+        m.info.width, m.info.height = grid["width"], grid["height"]
+        m.info.origin.position.x, m.info.origin.position.y = grid["origin_x"], grid["origin_y"]
+        m.info.origin.orientation.w = 1.0
+        m.data = grid["data"]
+        self._map_pub.publish(m)
+        self._scan = LaserScan()
+        self._scan.header.frame_id = "base_footprint"
+        self._scan.angle_min, self._scan.angle_increment = ANGLE_MIN, ANGLE_INC
+        self._scan.angle_max = ANGLE_MIN + ANGLE_INC * 639
+        self._scan.range_min, self._scan.range_max = RANGE_MIN, RANGE_MAX
+        self._scan.ranges = [float(r) for r in cast(RayMap(grid), truth, mount=(0.0, 0.0, 0.0))]
+        self._pub = self.create_publisher(LaserScan, "scan", 10)
+        self.create_timer(0.2, self._send)
+
+    def _send(self):
+        self._scan.header.stamp = self.get_clock().now().to_msg()
+        self._pub.publish(self._scan)
+
+
+def start(harness, truth):
+    from pode_fsm.node import PodeFsmNode
+    harness.add(FakeNav(start=START))
+    harness.add(MapAndScan(truth))
+    harness.add(PodeFsmNode(parameter_overrides=harness.params(
+        robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
+        local_yield=False, loc_trust=True, loc_trust_recover=False,
+        loc_trust_settle_s=0.3)))
+    probe = harness.add(Probe())
+    assert probe.ready()
+    return probe
+
+
+def test_a_matching_scan_lets_the_robot_turn_idle(harness):
+    probe = start(harness, START)
+    assert wait_until(lambda: (s := probe.last_state()) is not None
+                      and s.state == RobotState.STATE_IDLE, 15.0)
+    assert probe.last_state().detail == ""
+
+
+def test_a_scan_from_25_cm_away_keeps_localizing_and_reports_the_suspect(harness):
+    probe = start(harness, (START[0] + 0.25, START[1], START[2]))
+    assert wait_until(lambda: (s := probe.last_state()) is not None
+                      and s.detail.startswith("START_POSE_SUSPECT"), 15.0)
+    states = {m.state for _, m in probe.states}
+    assert states == {RobotState.STATE_LOCALIZING}

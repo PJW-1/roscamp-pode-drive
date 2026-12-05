@@ -37,6 +37,8 @@ from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
+from pode_fsm.loc_trust import START_RECOVERED, InitialPose, Log
+from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
 from pode_fsm.no_motion import (
     BACKUP,
     DOCK,
@@ -61,6 +63,7 @@ from pode_fsm.server_ros import GoalServers
 # ---- 배터리 미상 값과 마커 발행 주기 ----
 UNKNOWN_BATTERY = -1.0
 MARKER_PERIOD_S = 0.5
+START_CHECK_PERIOD_S = 0.5
 
 
 # ---- Pode 상태 기계 노드 PodeFsmNode ----
@@ -116,6 +119,7 @@ class PodeFsmNode(Node):
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
         fsm_params, order_params = declare_fsm_params(self)
+        start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False)
@@ -139,6 +143,8 @@ class PodeFsmNode(Node):
             horizon_check=self._maps.check, robot_id=self.robot_id)
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
+        # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
+        self._fsm.set_start_hold(start_cfg is not None)
         self._markers = OrderMarkers(self, get("order_markers_topic").value, self._map_frame)
         self._last_state = ("", "")
         contract = load_contract(get("contract_file").value or default_contract_path())
@@ -156,9 +162,13 @@ class PodeFsmNode(Node):
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
+        self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
+        self._peer_xy: list[tuple[float, float]] = []
 
         # ---- TF, 발행자, 구독자 만들기 ----
         self._tf = Buffer()
+        self._start = (StartWatch(self, self._tf, self._base_frame, self._map_frame, start_cfg,
+                                  group) if start_cfg is not None else None)
         self._speed_pub = self.create_publisher(SpeedLimit, get("speed_limit_topic").value, 10)
         self._state_pub = self.create_publisher(
             RobotState, contract.name("robot_state", pode=self.robot_id),
@@ -224,6 +234,9 @@ class PodeFsmNode(Node):
                           callback_group=group, clock=steady)
         self.create_timer(MARKER_PERIOD_S, self._publish_markers, callback_group=group,
                           clock=steady)
+        if self._start is not None:
+            self._start_timer = self.create_timer(START_CHECK_PERIOD_S, self._check_start,
+                                                  callback_group=group, clock=steady)
         # 보조 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
         self._inputs = FrequentInputs(self, self._tf, get("odom_topic").value, self._on_odom,
                                       plan_input)
@@ -336,6 +349,7 @@ class PodeFsmNode(Node):
         peers = peers_from(msg.robots)
         with self._lock:
             self._fsm.see_peers(time.monotonic(), peers)
+            self._peer_xy = [(p.x, p.y) for p in peers if p.name != self.robot_id]
 
     def _on_odom(self, msg: Odometry) -> None:
         t = msg.twist.twist
@@ -633,6 +647,30 @@ class PodeFsmNode(Node):
                                                     time.monotonic()))
             self._log_state()
 
+    # ---- 시작 자리 확인(G11): 재기는 잠금 밖, 결과 반영은 잠금 안 ----
+    def _check_start(self) -> None:
+        with self._lock:
+            if not self._alive:
+                return
+            pose = self._pose() if self._nav_ready else None
+            peers = list(self._peer_xy)
+        out = self._start.step(time.monotonic(), pose_here(pose), peers)
+        logger = self.get_logger()
+        for item in out:
+            if isinstance(item, InitialPose):
+                self._start.send_initial_pose(item.x, item.y, item.yaw)
+            elif isinstance(item, Log):
+                (logger.warn if item.level == "warn" else logger.info)(item.text)
+        with self._lock:
+            hold = self._start.check.hold
+            self._fsm.set_start_hold(hold)
+            self._start_note = self._start.check.note
+            for item in out:
+                if isinstance(item, Log) and item.text.startswith(START_RECOVERED):
+                    self._detail = (item.text, time.monotonic() + DETAIL_S)
+        if not hold:
+            self._start_timer.cancel()
+
     # ---- 복구 상태 변화 로그 ----
     def _log_state(self) -> None:
         state = self._fsm.state()
@@ -666,6 +704,8 @@ class PodeFsmNode(Node):
             text, until = self._detail
             if time.monotonic() < until:
                 msg.detail = text
+            if self._start_note:
+                msg.detail = self._start_note
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])

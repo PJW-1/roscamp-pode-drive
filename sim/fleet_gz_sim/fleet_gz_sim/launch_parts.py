@@ -282,7 +282,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
-          fsm_extra: dict | None = None) -> list:
+          fsm_extra: dict | None = None,
+          amcl_offset: tuple[float, float, float] | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -292,9 +293,14 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     navigation_delay_s: 시험용, 0보다 크면 주행 쪽 서버만 이만큼 늦게 켠다.
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
+    amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
+    # 시험용: AMCL 시작 자세만 amcl_offset (dx, dy, dyaw rad)만큼 옮긴다. 모델은 제자리
+    start = (x, y, yaw) if amcl_offset is None else tuple(
+        float(v) + d for v, d in zip((x, y, yaw), amcl_offset, strict=True))
+    start = tuple(str(v) for v in start)
     x, y, yaw = str(x), str(y), str(yaw)
     actions = [
         *model(ns, x, y, yaw, lidar_noise, wheel_shape),
@@ -303,7 +309,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
             launch_arguments={
                 "namespace": ns, "use_sim_time": "true",
                 "map": nav_map, "map_fine": nav_map_fine, "keepout_mask": keepout_mask,
-                "initial_x": x, "initial_y": y, "initial_yaw": yaw,
+                "initial_x": start[0], "initial_y": start[1], "initial_yaw": start[2],
                 "log_level": nav_log_level,
                 "narrow_strips": narrow_strips, "wall_band_m": str(wall_band_m),
                 "peer_obstacles": "true" if peer_layer else "false", "peer_node": "false",
