@@ -125,5 +125,7 @@ clean_static_obstacle: false   # true면 줄·가장자리 다리에서 BLOCKED(
 clean_obstacle_wait_s: 10.0    # clean_static_obstacle: 장애물 앞에서 이만큼 기다린 뒤 미룬다(운반 로봇 blocked_mark_s와 같게)
 clean_obstacle_reach_m: 0.15   # clean_static_obstacle: 기억한 장애물 점에서 이 안을 지나는 줄은 보내지 않고, 다른 다리는 이 밖으로 둘러 간다
 clean_obstacle_skip_rest: false # clean_static_obstacle과 함께 켜면 clean_obstacle_wait_s 넘게 막힌 줄은 전체를 미루지 않고 남은 부분만 건너뛰어 못 덮은 칸으로 알린 뒤, 바퀴의 줄이 끝나면 한 번만 다시 간다. 가장자리 다리도 다시 시도는 한 번만(TT-75 v2). false면 12-03 동작
+clean_edge_back_limit: 3        # 가장자리 선 위에서 지나온 선을 따라 물러나기(후진)가 이만큼 거절(후진 길이 쓸기 검사를 못 지남) · 실패 · 막힘으로 끝나면 그 가장자리 다리를 이 바퀴에서 포기하고(남은 부분은 못 덮은 칸) CLEAN_EDGE_BACK_GIVEN_UP을 낸 뒤 다음 다리로 간다. 운반 로봇이 지점을 쥐어 못 보낸 것은 세지 않는다. 0이면 옛 동작(clean_retry_s마다 끝없이 다시 봄, TT-75 v3 결함 고침)
+clean_obstacle_body_check: true # clean_static_obstacle과 clean_obstacle_skip_rest를 함께 켰을 때: 미룬 줄을 다시 보낼 때 그 줄이나 줄 시작점으로 가는 길이 바퀴 시작 · 바퀴 끝 다시 시도 뒤에 본 장애물 점에서 몸 반폭 + 0.02 m(0.076 m) 안을 지나면 보내지 않고, 줄 전체를 남은 부분으로 두어 바퀴 끝에 한 번 다시 간다(다시 시도 줄이면 못 덮은 칸). CLEAN_OBSTACLE(... within the body gap ...)로 알린다. false면 옛 동작(TT-75 v3 결함 고침)
 clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔

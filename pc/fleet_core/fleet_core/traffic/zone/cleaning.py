@@ -147,6 +147,12 @@ class CleanJob:
     edge_retry: set = field(default_factory=set)
     edge_rests: dict = field(default_factory=dict)
     line_reached: bool = False
+    # TT-75 v3: 지금 가장자리 다리에서 물러나기가 거절 · 실패한 수(clean_edge_back_limit),
+    # 바퀴 시작 · 바퀴 끝 다시 시도 뒤에 본 장애물 점(미룬 줄을 다시 볼 때는 지우지 않음),
+    # 지금 다시 보는 미룬 줄(clean_obstacle_body_check)
+    edge_back_tries: int = 0
+    bodies: list = field(default_factory=list)
+    resend: set = field(default_factory=set)
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -412,7 +418,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
-        job.obstacles = []
+        job.obstacles, job.bodies = [], []
         self._rest_reset(job)
         self._edge_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
@@ -470,6 +476,7 @@ class Cleaning:
                     return None
                 # 미룬 줄을 다시 볼 때는 기억한 장애물 점을 지운다: 실제로 가서 다시 본다
                 job.queue, job.waiting, job.obstacles = sorted(job.waiting), [], []
+                job.resend = set(job.queue)
             k = job.queue[0]
             if job.wait_line == k and now < job.wait_check_at:
                 return None
@@ -481,6 +488,14 @@ class Cleaning:
                                            f"{near[1]:.2f})")
                 continue
             leg = self._line_leg(m, job, k)
+            body = self._body_refusal(m, job, k, leg) if leg is not None and k in job.resend else ""
+            if body:
+                # 다시 보는 미룬 줄이 알려진 장애물 몸 틈 안을 지난다(V3): 보내지 않고 남긴 부분으로 둔다
+                job.queue.pop(0)
+                job.resend.discard(k)
+                job.wait_line = job.wait_since = None
+                self._clean_body_skip(m, job, k, body)
+                continue
             if leg is None:
                 why = "the joined path is not clear after rounding"
             elif self._clean_off_floor(leg):
@@ -491,6 +506,7 @@ class Cleaning:
                 if why and self._clean_wait(m, job, k, why, now):
                     return None
             job.queue.pop(0)
+            job.resend.discard(k)
             job.wait_line = job.wait_since = None
             if not why:
                 return leg
@@ -529,7 +545,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
-        job.obstacles = []
+        job.obstacles, job.bodies = [], []
         self._rest_reset(job)
         self._edge_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
@@ -627,18 +643,50 @@ class Cleaning:
         i = min(range(len(trail) - 1), key=lambda j: point_segment_distance(here, trail[j],
                                                                             trail[j + 1]))
         leg = self._leg(EDGE_BACK, "clean_edge_back", [here, *trail[i::-1]], None)
-        refusal = (None if self._clean_plan.edge_clear(leg.points)
-                   else "the way back does not pass the sweep") or self._clean_take(m, leg)
+        swept = self._clean_plan.edge_clear(leg.points)
+        refusal = ((None if swept else "the way back does not pass the sweep")
+                   or self._clean_take(m, leg))
         if refusal:
             m.retry_at = now + self.params.clean_retry_s
             job.stuck_count += 1
             self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge: {refusal}, stands "
                         f"still ({job.stuck_count} times)", m.name)
+            if not swept:
+                # 운반 로봇이 쥔 지점(_clean_take)은 비켜 가면 풀리니 세지 않는다
+                self._edge_back_failed(m, job, refusal)
             return True
         self._event("INFO", "CLEAN_YIELD" if why else "CLEAN_EDGE_BACK",
                     f"backs off the edge to ({trail[0][0]:.3f}, {trail[0][1]:.3f}){why}", m.name)
         self._clean_send(m, job, leg)
         return True
+
+    def _edge_back_failed(self, m, job, why: str) -> None:
+        """물러나기 거절 · 실패를 하나 센다(TT-75 v3, V7: 거절이 15분 동안 이어졌다). clean_edge_back_limit번째면
+        지금 가장자리 다리를 이 바퀴에서 포기하고(남은 부분은 못 덮은 칸) 다음 tick에 다음 다리로 간다.
+        0이면 세기만 하고 clean_retry_s마다 끝없이 다시 본다(옛 동작)."""
+        job.edge_back_tries += 1
+        limit = self.params.clean_edge_back_limit
+        if limit <= 0 or job.edge_back_tries < limit or job.edge_trail is None:
+            return
+        plan, here = self._clean_plan, (m.x, m.y)
+        k = plan.edges.index(list(job.edge_trail))
+        job.edge_trail = None
+        for waiting in (job.edge_queue, job.edge_waiting):
+            if k in waiting:
+                waiting.remove(k)
+        rest = job.edge_rests.pop(k, None)
+        if rest is None:
+            pts = _rest_of(plan.edges[k], here)
+            rest = Rest(f"edge {k}", tuple(pts), plan.cells([pts]))
+        if k not in job.edge_skipped:
+            job.edge_skipped.append(k)
+            job.lost.append(rest)
+        m.retry_at = self._clock()
+        self._event("WARN", "CLEAN_EDGE_BACK_GIVEN_UP",
+                    f"edge {k}: cannot back off the edge {job.edge_back_tries} times ({why}), gives "
+                    f"up edge {k} this lap at ({here[0]:.3f}, {here[1]:.3f}), {rest.cells} cells "
+                    "left uncovered this lap, goes on with the next leg", m.name)
+        job.edge_back_tries = 0
 
     def _edge_note(self, job) -> str:
         if not self._clean_plan.edges or job.edge_lap != job.lap:
@@ -1482,6 +1530,49 @@ class Cleaning:
                 out.append((q, gap))
         return tuple(out)
 
+    def _body_refusal(self, m, job, k: int, leg) -> str:
+        """다시 보는 미룬 줄 k(clean_obstacle_body_check, TT-75 v3 V3): 줄이나 줄 시작점으로 가는 길이 바퀴 시작 ·
+        바퀴 끝 다시 시도 뒤에 본 장애물 점에서 몸 반폭 + OBSTACLE_SIDE_M 안을 지나면 그 까닭, 아니면 "".
+        이미 그 안에 서 있으면 가는 길은 _away처럼 지금보다 다가가는지만 본다(칸 반 오차는 허용).
+        남은 부분 건너뛰기(clean_obstacle_skip_rest)일 때만 본다: 보내지 않은 줄도 바퀴 끝에 한 번 다시 가므로
+        치운 물체를 놓치지 않는다. 12-03 동작(끔)은 미룬 줄을 다시 보내 가서 본다."""
+        p = self.params
+        if not (p.clean_static_obstacle and p.clean_obstacle_skip_rest and p.clean_obstacle_body_check):
+            return ""
+        plan, here = self._clean_plan, (m.x, m.y)
+        safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
+        way = list(leg.points[:-1])  # 줄 끝 b를 뺀 앞: 지금 자리에서 줄 시작점까지
+        for q in job.bodies:
+            if _path_gap(q, list(job.segs[k])) < safe:
+                part = "the line"
+            else:
+                d0 = math.dist(here, q)
+                limit = safe if d0 >= safe else d0 - plan.grid.res / 2
+                if len(way) < 2 or _path_gap(q, way) >= limit:
+                    continue
+                part = "the way to its start"
+            return (f"known obstacle at ({q[0]:.2f}, {q[1]:.2f}) within the body gap "
+                    f"({safe:.3f} m) of {part}")
+        return ""
+
+    def _clean_body_skip(self, m, job, k: int, why: str) -> None:
+        """몸 틈 안이라 보내지 않는 미룬 줄: 줄 전체를 남은 부분으로 두어 바퀴 끝에 한 번 다시 간다(다시 시도
+        줄이면 못 덮은 칸). 다른 남긴 부분처럼 CLEAN_OBSTACLE로 알린다."""
+        plan = self._clean_plan
+        a, b = job.segs[k]
+        retry = job.retry.get(k)
+        what = f"line {k}" if retry is None else f"line {k} (retry of {retry.what})"
+        rest = Rest(what, (a, b), plan.cells([(a, b)]))
+        place = f"({a[0]:.3f}, {a[1]:.3f})-({b[0]:.3f}, {b[1]:.3f})"
+        if retry is None:
+            job.rests.append(rest)
+            self._event("WARN", "CLEAN_OBSTACLE", f"{what}: {why}, skips the line ({place}), "
+                        f"{rest.cells} cells left, retries once at the end of the lap", m.name)
+        else:
+            job.lost.append(rest)
+            self._event("WARN", "CLEAN_OBSTACLE", f"{what}: {why}, retry failed ({place}), "
+                        f"{rest.cells} cells left uncovered this lap", m.name)
+
     def _clean_obstacle_defer(self, m, job, kind: str, k: int, why: str) -> None:
         if kind == EDGE:
             self._edge_defer(m, job, k, why)
@@ -1599,7 +1690,8 @@ class Cleaning:
             job.retry[n] = rest
             job.queue.append(n)
             names.append(f"{rest.what} as line {n}")
-        job.rests, job.obstacles = [], []
+        # 몸 틈 기억(bodies)도 지운다: 다시 시도 줄은 막혔던 자리를 지나 치워졌는지 본다(V2)
+        job.rests, job.obstacles, job.bodies = [], [], []
         self._event("INFO", "CLEAN_OBSTACLE_RETRY", f"lap {job.lap}: retries {len(names)} parts "
                     f"left by obstacles once: {', '.join(names)}", m.name)
 
@@ -1663,6 +1755,7 @@ class Cleaning:
             job.line_reached = leg.kind == LINE and self._at_line_start(m, job, leg.line)
         if leg.kind == EDGE:
             job.edge_trail = tuple(self._clean_plan.edges[leg.line])
+            job.edge_back_tries = 0
         m.phase = CLEANING
         what = f"{leg.kind} {leg.line}" if leg.kind in (LINE, DETOUR, EDGE) else leg.kind
         self._event("INFO", "CLEAN_SENT", f"{what} to {leg.target}, holds {list(leg.nodes)}",
@@ -1721,6 +1814,7 @@ class Cleaning:
             self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({reason or 'failed'}), "
                         f"stands still and tries again in {self.params.clean_retry_s:.0f} s "
                         f"({job.stuck_count} times)", m.name)
+            self._edge_back_failed(m, job, reason or "failed")
         elif leg.kind in (LINE, DETOUR):
             job.leg = None
             if leg.kind == DETOUR:
@@ -1865,6 +1959,7 @@ class Cleaning:
             if seen:
                 point = (float(seen[0]), float(seen[1]))
                 job.obstacles.append(point)
+                job.bodies.append(point)
                 why = f"obstacle at ({point[0]:.2f}, {point[1]:.2f}) for {wait:.0f} s"
             else:
                 # 로봇이 점을 알리지 않았다: 어림한 점은 기억하지 않는다(엉뚱한 줄을 미루지 않게)
@@ -1893,6 +1988,7 @@ class Cleaning:
             self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({why}), stands still "
                         f"and tries again in {self.params.clean_retry_s:.0f} s "
                         f"({job.stuck_count} times)", m.name)
+            self._edge_back_failed(m, job, why)
         else:
             job.back_nav = leg.kind in (BACK, BACK_NAV)
             m.retry_at = now + self.params.move_retry_wait_s
