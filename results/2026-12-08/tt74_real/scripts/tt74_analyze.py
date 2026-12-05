@@ -365,6 +365,9 @@ def analyze_r2(a) -> dict:
         ctl = G if o["controller"] == "G" else RPP
         otag = o["order_tag"]
         bag_path = d / "robot" / otag
+        if not bag_path.is_dir():  # 띄우기 전에 멈춘 주문 등: bag이 없다. 읽지 않고 표시해 판정 못 함(6.4)으로 보낸다
+            out.append({**order_record(o, d, notes, [], [], [], 0, 0), "no_bag": True})
+            continue
         want = {f"{ns}/navigate_to_pose/_action/status", f"{ns}/odom", f"{ns}/tf", f"{ns}/{G}/compute_ms",
                 f"{ns}/{G}/delay_comp_pred"}
         bag = read_path(bag_path, want & topics_of(bag_path))

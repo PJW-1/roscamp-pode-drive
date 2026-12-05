@@ -90,6 +90,19 @@ pc() {
   if dry; then echo "[pc] $*"; return 0; fi
   "$@"
 }
+# 결과 폴더($out) 안의 옛 로그를 이름으로만 지운다(폴더여도 그 이름 하나만). 빈 · / 경로, 이름에 /가 든 것은 거절(1).
+# 지운 뒤에도 남아 있으면 1: 부른 쪽이 옛 로그를 쓰지 않게 한다
+pc_rm_logs() {
+  case "$out" in ""|/) say "!!! 결과 폴더 경로가 비었거나 /라 지우지 않는다 !!!"; return 1 ;; esac
+  local n
+  for n in "$@"; do
+    case "$n" in ""|.|..|*/*) say "!!! 지우지 않는 이름: '$n' !!!"; return 1 ;; esac
+    if dry; then echo "[pc] rm -f $out/$n"; continue; fi
+    [ -e "$out/$n" ] || [ -L "$out/$n" ] || continue
+    rm -rf -- "$out/$n"
+    if [ -e "$out/$n" ] || [ -L "$out/$n" ]; then say "!!! 옛 $n을 지우지 못했다 !!!"; return 1; fi
+  done
+}
 quiet() {
   if dry; then echo "[pc] $*"; return 0; fi
   "$@" > /dev/null
@@ -156,7 +169,8 @@ cleanup() {
   dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
   [ -n "$launch" ] || { say "!!! 로봇의 launch 로그 이름을 읽지 못했다 !!!"; launch=logs/launch_UNKNOWN.log; }
   # 옛 로컬 사본(같은 이름 · 같은 TAG)을 이 주문 로그로 쓰지 않게 먼저 지운다(가져오기가 실패하면 launch_<TAG>.log가 없다)
-  pc rm -f "$out/$(basename "$launch")" "$out/launch_$TAG.log"
+  local stale=0
+  pc_rm_logs "$(basename "$launch")" "launch_$TAG.log" || stale=1
   if [ "$BAG" = 1 ]; then
     pc setsid -w scp -q -r "$R:nav2fleet_real/bags/$TAG" "$out/"
     pc setsid -w scp -q "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
@@ -165,8 +179,10 @@ cleanup() {
   [ "$CPU_LOG" = 1 ] || cpu=()
   pc setsid -w scp -q "${cpu[@]}" "$R:nav2fleet_real/logs/top_$TAG.txt" "$out/"
   # launch 로그는 따로 가져와 끝 코드를 본다. 0이 아니면 받다 만 파일을 버린다
-  if ! pc setsid -w scp -q "$R:nav2fleet_real/$launch" "$out/"; then pc rm -f "$out/$(basename "$launch")"; fi
-  if dry || [ -s "$out/$(basename "$launch")" ]; then
+  if [ $stale = 0 ] && ! pc setsid -w scp -q "$R:nav2fleet_real/$launch" "$out/"; then
+    pc_rm_logs "$(basename "$launch")" || stale=1
+  fi
+  if [ $stale = 0 ] && { dry || [ -s "$out/$(basename "$launch")" ]; }; then
     pc cp -f "$out/$(basename "$launch")" "$out/launch_$TAG.log" || say "launch 로그를 launch_$TAG.log로 두지 못했다"
   else
     say "!!! launch 로그를 가져오지 못했다($launch). launch_$TAG.log를 두지 않는다(정착 요약 줄을 모른다) !!!"

@@ -611,3 +611,41 @@ def test_a_link_lost_rpp_leg_without_evidence_makes_both_candidates_unsure():
         v = res["candidates"][c]
         assert v["verdict"] == "판정 못 함" and any("6.4" in u and "연결" in u and "1208_A1:13" in u
                                                   for u in v["unsure"]), (c, v["unsure"])
+
+
+# ---- 12-06 사용자 결정 ③: bag 없는 주문 줄은 판정 못 함 ----
+def _no_bag(ctl, **kw):
+    return order(ctl, order_tag="1209_A1_o9_" + ctl, no_bag=True, shipped_at_p1=False, goal_status=[], stall_far_s=[],
+                 compute_ms=[], summary=None, settle_summary=None, pred_count=0, compute_count_g=0, **kw)
+
+
+@pytest.mark.parametrize("ctl", [G, RPP])
+def test_r2_order_row_without_a_bag_is_unsure_not_a_failure(ctl):
+    r2 = r2_all()
+    r2[0]["orders"].append(_no_bag(ctl))
+    res = tj.judge(four(), r2)
+    for c in ("ga", "na") if ctl == RPP else ("ga",):  # RPP는 두 후보가 함께 쓴다. G 주문은 그 후보만
+        v = res["candidates"][c]
+        assert v["verdict"] == "판정 못 함", v
+        assert not v["fail"] and any("6.4" in u and "bag 없는 주문" in u for u in v["unsure"])
+
+
+def test_r2_order_row_without_a_bag_does_not_hide_a_real_failure():
+    r2 = r2_all()
+    r2[0]["orders"].append(_no_bag(G))
+    _orders(r2, "A1", G)[0].update(goal_status=["SUCCEEDED", "ABORTED"])
+    assert tj.judge(four(), r2)["candidates"]["ga"]["verdict"] == "탈락"
+
+
+# ---- 12-06 사용자 결정 ①: 끊긴 구간은 끝 상태 · 10 s 멈춤이 있으면 글자대로 실패 ----
+def test_a_link_lost_candidate_leg_aborted_in_the_bag_is_a_failure():
+    a1 = stack("A1")
+    a1["legs"].append(_lost(G, status="ABORTED"))
+    v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
+    assert "S1_r1" in v["fail"] and v["verdict"] == "탈락" and v["dropped"] == []
+
+
+def test_a_link_lost_leg_stall_of_exactly_ten_seconds_is_a_failure():
+    a1 = stack("A1")
+    a1["legs"].append(_lost(G, status="LINK_LOST", stall_far_s=10.0))
+    assert "S3_r1" in tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]["fail"]

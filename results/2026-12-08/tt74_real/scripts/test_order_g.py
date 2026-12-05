@@ -342,7 +342,7 @@ def test_guard_check_whose_remote_ls_fails_does_not_start(tmp_path):
     assert run.returncode == 1 and "모른다" in run.stdout
 
 
-def _cleanup_run(tmp_path, scp_fail, old_tag_log=False, partial=False):
+def _cleanup_run(tmp_path, scp_fail, old_tag_log=False, partial=False, tag_log_dir=False):
     """start.sh에서 멈춰 정리(가져오기)까지 돈다. 로봇 launch 로그는 새 요약, PC에는 같은 이름의 옛 로그가 있다.
     old_tag_log면 같은 TAG의 옛 launch_t1.log도 있다. partial이면 가짜 scp가 파일을 쓰고 1로 끝난다."""
     robot_logs = tmp_path / "nav2fleet_real" / "logs"
@@ -353,6 +353,9 @@ def _cleanup_run(tmp_path, scp_fail, old_tag_log=False, partial=False):
     (out / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0 OLD\n")
     if old_tag_log:
         (out / "launch_t1.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0 OLD\n")
+    if tag_log_dir:  # 옛 launch_t1.log 자리가 폴더다: rm -f는 실패한다
+        (out / "launch_t1.log").mkdir()
+        (out / "launch_t1.log" / "stale.txt").write_text("OLD\n")
     extra = {"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""}
     if scp_fail:
         extra["FAKE_SCP_FAIL"] = "1"
@@ -387,3 +390,32 @@ def test_partial_fetch_with_a_failing_scp_is_not_used(tmp_path):
     assert not (out / "launch_t1.log").exists(), run.stdout
     assert not (out / "launch_new.log").exists(), run.stdout  # 받다 만 파일은 버린다
     assert "launch 로그를 가져오지 못했다" in run.stdout
+
+
+# ---- 12-06 Codex 3회차 남은 지적: PC에서 옛 launch 로그를 지우지 못하는 경우 ----
+@pytest.mark.parametrize("scp_fail", [False, True])
+def test_old_launch_log_that_is_a_directory_is_removed_not_left_for_the_settle_check(tmp_path, scp_fail):
+    run, out = _cleanup_run(tmp_path, scp_fail=scp_fail, tag_log_dir=True)
+    p = out / "launch_t1.log"
+    assert not p.is_dir(), run.stdout + run.stderr  # 옛 폴더가 launch_<TAG>.log 자리에 남아 있지 않다
+    if not scp_fail:
+        assert p.is_file() and "OLD" not in p.read_text(), run.stdout
+    else:
+        assert not p.exists() and "launch 로그를 가져오지 못했다" in run.stdout
+
+
+def test_cleanup_never_deletes_outside_the_result_folder(tmp_path):
+    # out이 비었거나 /이거나 이름에 /가 있으면 지우지 않는다: 지우는 함수만 따로 불러 확인한다
+    body = (HERE / "order_g.sh").read_text(encoding="utf-8")
+    start = body.index("pc_rm_logs() {")
+    end = body.index("\n}\n", start) + 3
+    (tmp_path / "keep").write_text("x")
+    script = ('dry() { return 1; }\nsay() { echo "$*"; }\n' + body[start:end] +
+              'out=""; pc_rm_logs x.log; echo "rc=$?"\nout=/; pc_rm_logs x.log; echo "rc=$?"\n'
+              f'out={tmp_path}/o; mkdir -p "$out"; pc_rm_logs ../keep; echo "rc=$?"\n'
+              'touch "$out/a.log"; pc_rm_logs a.log; echo "rc=$? $(ls "$out" | wc -l)"\n')
+    sh = tmp_path / "t.sh"
+    sh.write_text(script, encoding="utf-8", newline="\n")
+    r = subprocess.run(["bash", str(sh)], capture_output=True, text=True, timeout=30)
+    assert r.stdout.count("rc=1") == 3 and "rc=0 0" in r.stdout, r.stdout + r.stderr
+    assert (tmp_path / "keep").exists()

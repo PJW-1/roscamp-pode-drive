@@ -85,7 +85,7 @@ def discard_reason(leg) -> str | None:
 def order_failed(o) -> list[str]:
     """R2 주문 하나의 4.1절 1 ~ 4번 실패 코드. goal 구간 상태는 SUCCEEDED만 성공."""
     out = []
-    if not o.get("shipped_at_p1") or any(g != "SUCCEEDED" for g in o.get("goal_status") or []):
+    if not o.get("no_bag") and (not o.get("shipped_at_p1") or any(g != "SUCCEEDED" for g in o.get("goal_status") or [])):
         out.append("S1")
     if o.get("s2"):
         out.append("S2")
@@ -330,7 +330,7 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
         if xo:
             # goal 구간이 bag에 없는 주문은 성공으로 치지 않는다(아래 6.4 판정 못 함)
             s1 = [bool(o.get("shipped_at_p1")) and all(g == "SUCCEEDED" for g in o.get("goal_status") or [])
-                  for o in xo]
+                  for o in xo if not o.get("no_bag")]  # bag 없는 주문은 성공도 실패도 아니다(아래 6.4)
             safety["S1_r2"] = False if not all(s1) else (None if no_goal else True)
             safety["S2_r2"] = not any(o.get("s2") for o in orders if o["controller"] == G)
             safety["S3_r2"] = not any((g or 0) >= STALL_S for o in xo for g in o.get("stall_far_s") or [])
@@ -368,6 +368,9 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
                     bad = g_process_valid(o)
                     if bad:
                         unsure.append(f"6.3 R2 주문 {o.get('order_tag', s.get('tag'))} 유효하지 않음: {'; '.join(bad)}")
+        no_bag = [o.get("order_tag", "?") for o in xo + r2_rpp if o.get("no_bag")]
+        if no_bag:
+            unsure.append(f"6.4 R2 bag 없는 주문 {no_bag}: 판 줄은 있으나 bag이 없어 판정하지 못한다")
         if no_goal:
             unsure.append(f"6.4 R2 주문 {no_goal}: Nav2 goal 구간이 bag에 없다")
         if bad_goals:

@@ -352,3 +352,15 @@ def test_r2_bag_with_odom_but_no_map_to_odom_is_unsure(tmp_path, monkeypatch):
         "x,t,A1,1,G,t_o1_G,130,0,y,y\n", encoding="utf-8")
     o = ta.analyze_r2(SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1"))["orders"][0]
     assert o["goal_status"] == ["SUCCEEDED", "SUCCEEDED"] and o["stall_far_s"] == [None, None]
+
+
+def test_r2_order_row_without_a_bag_folder_is_marked_not_an_exception(tmp_path, monkeypatch):
+    _fake_bagio(monkeypatch, {})
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot").mkdir()
+    (tmp_path / "runs" / "orders_t.csv").write_text(
+        "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty\n"
+        "x,t,A1,1,G,t_o1_G,3,1,n,n\n", encoding="utf-8")
+    a = SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1")
+    o = ta.analyze_r2(a)["orders"][0]
+    assert o["no_bag"] is True and o["goal_status"] == [] and o["order_tag"] == "t_o1_G"
