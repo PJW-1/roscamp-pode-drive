@@ -9,6 +9,7 @@
 - fleet_core 단계: `1993 passed, 7 xfailed in 118.86s`. WSL(부하 있음)의 777 s보다 훨씬 짧아 20분 상한에 여유가 크다.
 - tools 단계: `213 passed, 20 skipped, 1 warning in 32.19s`(14개 파일).
   - 로컬(WSL)은 같은 14개 파일이 218 passed · 15 skipped였다. 5개 차이는 러너에 matplotlib가 없어 그림 시험(`test_nav_bench.py` 2 · `test_step_probe.py` 3)이 `importorskip`으로 건너뛴 것이다(Codex 검토 지적, 숫자로 확인). 설치 목록에 matplotlib를 넣었다.
+  - 넣은 뒤 다시 돈 run `47561491097`: 성공, fleet_core `1993 passed, 7 xfailed in 163.33s`, tools `218 passed, 15 skipped, 1 warning in 39.25s`로 로컬과 같아졌다.
 - 트리거 `push`에 브랜치 거르개가 없다. 지금은 워크플로 파일이 이 브랜치에만 있어 이 브랜치 push에서만 돈다. main에 넣으면 main에서 갈라진 모든 브랜치의 push마다 돈다(정할 것: 그대로 둘지, `main`과 PR로 좁힐지).
 
 ## 환경
