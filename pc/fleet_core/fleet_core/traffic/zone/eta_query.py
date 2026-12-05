@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from .routes import ARRIVE, _pieces, along, eta_speed
+from .routes import ARRIVE, _nearest, _pieces, eta_speed, travel_s
 
 
 def _entry_along(pieces, x: float, y: float, reach_m: float, start: float):
@@ -45,17 +45,47 @@ class EtaQuery:
         if math.dist((m.x, m.y), (x, y)) <= reach_m:
             return 0.0
         route = m.route
-        for i in range(route.done, len(route.edges)):
+        if route.done >= len(route.edges):
+            return None
+        k, here = self._robot_on(m, route)
+        for i in range(k, len(route.edges)):
             edge = route.edges[i]
             pieces = _pieces(edge)
             if not pieces:
                 continue
-            here = along(edge, m.x, m.y) if i == route.done else 0.0
-            at = _entry_along(pieces, x, y, reach_m, here)
+            at = _entry_along(pieces, x, y, reach_m, here if i == k else 0.0)
             if at is None:
                 continue
             speed = eta_speed(self.params, edge.mode)
-            if i == route.done:
+            if i == k:
                 return self._depart_left_s(m, route, i + 1) + (at - here) / speed
-            return self._eta_left_s(m, route, i, ARRIVE) + at / speed
+            if k == route.done:
+                return self._eta_left_s(m, route, i, ARRIVE) + at / speed
+            # 조각 안 뒤 edge를 달리는 중: route.done 기준인 _eta_left_s 대신 로봇 자리부터 잰다
+            ahead = route.edges[k]
+            return ((ahead.length - here) / eta_speed(self.params, ahead.mode)
+                    + travel_s(self.params, route.edges[k + 1:i]) + at / speed)
         return None
+
+    def _robot_on(self, m, route) -> tuple[int, float]:
+        """(로봇이 있는 edge 번호, 그 edge 시작부터 로봇 자리까지 거리).
+        route.done은 조각이 끝나야 넘어가므로 지금 조각(받은 cut)의 모든 edge 꺾은선에 투영한다
+        (leg_left와 같은 방식). 조각을 모르면 보낸 끝(goal.edges)까지, 그것도 없으면 route.done edge만."""
+        done, mo, goal = route.done, m.move_order, m.goal
+        cut = (next((c for c in mo.cuts[:mo.given] if c[1] <= done < c[2]), None)
+               if mo is not None else None)
+        if cut is not None:
+            end = cut[2]
+        elif goal is not None and goal.edges > done:
+            end = goal.edges
+        else:
+            end = done + 1
+        edges = route.edges[done:min(end, len(route.edges))]
+        owner = [j for j, e in enumerate(edges) for _ in _pieces(e)]
+        pieces = [pc for e in edges for pc in _pieces(e)]
+        if not pieces:
+            return done, 0.0
+        index, s = _nearest(pieces, m.x, m.y)
+        j = owner[index]
+        before = sum(math.dist(a, b) for e in edges[:j] for a, b in _pieces(e))
+        return done + j, min(max(s - before, 0.0), edges[j].length)

@@ -29,7 +29,7 @@ ZoneTraffic.eta_to_point(robot: str, x: float, y: float, reach_m: float = 0.1) -
 ```
 
 - 뜻: `robot`이 지금 route를 따라 점 `(x, y)`의 `reach_m` 안에 처음 들 때까지 남은 **주행** 시간(s). 이미 반지름 안이면 0. 구역 · 노드 · 도크를 기다리는 시간은 넣지 않는다.
-- 계산: 그 edge 시작까지는 관제 ETA `_eta_left_s(m, route, i, ARRIVE)`(그래서 `eta_from_plan` · 출발 보정 스위치를 그대로 따른다), edge 안에서는 edge 선(nav_goal은 두 끝을 잇는 곧은 선)을 따라 반지름 원에 처음 드는 곳까지의 거리를 `eta_speed`로 나눠 더한다(점의 수선 발까지가 아니다: 곧은 길 1 m 앞 점, 반지름 0.1이면 0.9 m). 지금 edge에서는 로봇 자리 앞쪽만 보므로, 이미 지나 반지름 밖에 있는 점은 다음 edge부터 찾는다(없으면 `None`). 12-06 Codex 1회차 지적 3으로 고쳤다(처음에는 수선 발까지 재고, 수선 발을 지나 반지름 밖이면 0을 낼 수 있었다).
+- 계산: 그 edge 시작까지는 관제 ETA `_eta_left_s(m, route, i, ARRIVE)`(그래서 `eta_from_plan` · 출발 보정 스위치를 그대로 따른다), edge 안에서는 edge 선(nav_goal은 두 끝을 잇는 곧은 선)을 따라 반지름 원에 처음 드는 곳까지의 거리를 `eta_speed`로 나눠 더한다(점의 수선 발까지가 아니다: 곧은 길 1 m 앞 점, 반지름 0.1이면 0.9 m). 로봇이 있는 edge는 지금 조각(받은 cut)의 모든 edge 꺾은선에 투영해 찾고(`route.done`은 조각이 끝나야 넘어가므로), 그 자리 앞쪽만 찾는다. 이미 지나 반지름 밖에 있는 점은 `None`이다. 조각 안 뒤 edge를 달리는 중이면 뒤 edge의 시간은 `_eta_left_s` 대신 로봇 자리부터 edge 길이로 잰다(Codex 2회차 지적). 12-06 Codex 1회차 지적 3으로 고쳤다(처음에는 수선 발까지 재고, 수선 발을 지나 반지름 밖이면 0을 낼 수 있었다).
 - `None`: 로봇이 없음 · 쓸 수 없음(격리 · 끊김) · route 없음(서 있음, 주차) · route가 낡음 · 남은 route가 점의 `reach_m` 안을 지나지 않음.
 - 읽기만 한다. 시험 `test_the_eta_query_does_not_change_the_run`이 30 s 동안 매 tick 불러도 사건이 같음을 본다. [확정]
 - 청소 로봇 시간 기반 만남("운반 로봇이 겹치는 점에 T s 안에 닿을 때만 비킨다")은 `t.eta_to_point(name, x, y, reach) is not None and ... <= T`로 부르면 된다. 운반 로봇이 route 없이 서 있으면 `None`이므로 "서 있는 로봇"은 따로 다뤄야 한다. [추측] 그쪽 설계에 맞는지는 그 작업에서 정한다.

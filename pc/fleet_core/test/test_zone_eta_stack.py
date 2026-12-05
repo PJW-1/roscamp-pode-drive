@@ -197,6 +197,36 @@ def _on_a_straight_edge(along_m):
     return w, t, routes.eta_speed(w.params, FOLLOW_PATH)
 
 
+def _two_edges_in_one_piece(along_m):
+    """한 조각(seq 1)에 edge 둘 (0, 0.62) -> (1, 0.62) -> (2, 0.62). route.done은 조각이 끝나야
+    넘어가므로 로봇이 둘째 edge 위에 있어도 0이다."""
+    from fleet_core.fleet_map import FOLLOW_PATH, Edge
+    from fleet_core.traffic.zone.robots import ORDER, Goal, MoveOrder
+    w = Harness(layout="v7", starts={"pode1": "P-2", "pode2": "P-1"})
+    w.report()
+    t = w.traffic
+    m = t._robots["pode1"]
+    a, b, c = (0.0, 0.62), (1.0, 0.62), (2.0, 0.62)
+    m.route = Route("M_E", [Edge("", "X", FOLLOW_PATH, "", (a, b), ("HALL",), 1.0),
+                            Edge("X", "M_E", FOLLOW_PATH, "", (b, c), ("HALL",), 1.0)],
+                    granted=2, sent=2)
+    m.move_order = MoveOrder("pode1-1", [(1, 0, 2)], given=1)
+    m.goal = Goal("move", 1, 2, "M_E", ORDER)
+    m.x, m.y = along_m, 0.62
+    return w, t, routes.eta_speed(w.params, FOLLOW_PATH)
+
+
+def test_a_point_passed_on_an_earlier_edge_of_the_same_piece_has_no_eta():
+    w, t, speed = _two_edges_in_one_piece(1.5)
+    assert t._robots["pode1"].route.done == 0
+    assert t.eta_to_point("pode1", 1.2, 0.62, 0.1) is None
+
+
+def test_a_point_ahead_on_a_later_edge_of_the_same_piece_is_timed_from_the_robot():
+    w, t, speed = _two_edges_in_one_piece(1.5)
+    assert t.eta_to_point("pode1", 1.8, 0.62, 0.1) == pytest.approx(0.2 / speed)
+
+
 def test_the_eta_is_to_the_first_entry_into_the_radius_not_to_the_projection():
     w, t, speed = _on_a_straight_edge(0.0)
     assert t.eta_to_point("pode1", 1.2, 0.62, 0.1) == pytest.approx(0.9 / speed)
