@@ -83,3 +83,64 @@ def test_the_command_line_reads_a_legs_folder(tmp_path):
     assert [r["backups"] for r in rows] == [1]
     assert math.isclose(rows[0]["back_m"], 0.10, abs_tol=1e-6)
     assert out.read_text(encoding="utf-8").splitlines()[0].split(",") == list(br.COLUMNS)
+
+
+def test_closer_is_measured_per_obstacle():
+    # 앞 상자가 처음 0.01 m에 있어 가장 가까운 거리는 후진 내내 0.01 m 이상으로 남지만,
+    # 로봇은 뒤 벽에 0.10 m 다가간다(몸 뒤끝 0.23 → 0.13, 벽 면 0.10).
+    xs = [(k * 0.1, 0.30 if k <= 20 else max(0.20, 0.30 - 0.005 * (k - 20))) for k in range(100)]
+    vx = [(k * 0.1, -0.05 if 20 <= k < 40 else 0.0) for k in range(100)]
+    box_front = mv.rect(0.35, 0.0, 0.40, 1.0)  # 서쪽 면 0.35, 몸 앞끝 0.34에서 0.01 m
+    row = br.leg_row(_rec(xs, vx), CFG, BODY, [WALL_BEHIND, box_front])
+    assert row["body_min_back_m"] == pytest.approx(0.01, abs=1e-6)
+    assert row["closer_m"] == pytest.approx(0.10, abs=1e-6)
+
+
+LOG = [
+    "[behavior_server-7] [WARN] [100.5] [pode1.behavior_server]: "
+    "Collision Ahead - Exiting DriveOnHeading",
+    "[behavior_server-7] [WARN] [100.6] [pode1.behavior_server]: backup failed",
+    "[controller_server-5] [WARN] [101.0] [pode1.controller_server]: something else",
+    "[behavior_server-7] [WARN] [205.0] [pode1.behavior_server]: "
+    "Collision Ahead - Exiting DriveOnHeading",
+    "[behavior_server-7] [WARN] [206.0] [pode1.behavior_server]: "
+    "Collision Ahead - Exiting DriveOnHeading",
+    "[behavior_server-7] [WARN] [400.0] [pode1.behavior_server]: "
+    "Collision Ahead - Exiting DriveOnHeading",
+]
+
+
+def test_refusal_lines_go_to_the_leg_whose_wall_clock_window_holds_them():
+    stamps = br.refusal_times(LOG)
+    assert stamps == [100.5, 205.0, 206.0, 400.0]
+    xs = [(k * 0.1, 0.30) for k in range(10)]
+    legs = [dict(_rec(xs, [(0.0, 0.0)]), wall_t0=w0, wall_t1=w1)
+            for w0, w1 in [(90.0, 150.0), (200.0, 260.0), (300.0, 360.0)]]
+    rows = [br.leg_row(r, CFG, BODY, [WALL_BEHIND], refusals=stamps) for r in legs]
+    assert [r["refusals"] for r in rows] == [1, 2, 0]
+
+
+def test_refusals_are_unknown_without_a_log_or_a_wall_clock_window():
+    xs = [(k * 0.1, 0.30) for k in range(10)]
+    assert br.leg_row(_rec(xs, [(0.0, 0.0)]), CFG, BODY, [WALL_BEHIND])["refusals"] is None
+    row = br.leg_row(_rec(xs, [(0.0, 0.0)]), CFG, BODY, [WALL_BEHIND], refusals=[1.0])
+    assert row["refusals"] is None
+
+
+def test_the_command_line_reads_the_launch_logs(tmp_path):
+    cfg = tmp_path / "s.yaml"
+    cfg.write_text("movers: {}\nscenarios: {s: []}\ncollision_m: 0.005\narrive_m: 0.1\n"
+                   "goal: {x: 1.0, y: 0.5}\n", encoding="utf-8")
+    legs = tmp_path / "legs"
+    legs.mkdir()
+    xs = [(k * 0.1, 0.30) for k in range(10)]
+    for name, (w0, w1) in [("a", (90.0, 150.0)), ("b", (200.0, 260.0))]:
+        rec = dict(_rec(xs, [(0.0, 0.0)]), wall_t0=w0, wall_t1=w1)
+        (legs / f"{name}.json").write_text(json.dumps(rec), encoding="utf-8")
+    log = tmp_path / "launch_1.out"
+    log.write_text("\n".join(LOG) + "\n", encoding="utf-8")
+    out = tmp_path / "b.csv"
+    rows = br.main(["--config", str(cfg), "--legs", str(legs), "--out", str(out),
+                    "--logs", str(log)])
+    assert [r["refusals"] for r in rows] == [1, 2]
+    assert out.read_text(encoding="utf-8").splitlines()[0].split(",") == list(br.COLUMNS)
