@@ -210,6 +210,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     def dock_wait(self, goal_id: Hashable, now: float, dock_id: str) -> list:
         self._alive = max(self._alive, now)
         cmds = self._end_active(CANCELED, stop=True)
+        if self._start_hold:
+            return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         self._active = Dock(goal_id, dock_id)
         return cmds
 

@@ -138,7 +138,7 @@ def test_a_busy_true_slot_is_never_replaced_by_a_wrong_one(arena):
     busy = busy_slots(SLOTS, peer_at_p2, P.slot_busy_m)
     assert busy == {"P-2"}
     pick = pick_slot(walls, beams, SLOTS, MOUNT, [], busy, P)
-    assert pick.slot == "" and "no slot above" in pick.reason
+    assert pick.slot == "" and "P-2 is taken" in pick.reason
 
 
 def test_a_busy_neighbour_does_not_stop_recovery(arena):
@@ -170,6 +170,15 @@ def test_a_symmetric_place_is_ambiguous_and_never_recovers():
     assert score_at(walls, (2.26, 0.3, 0.0), beams)[0] >= P.threshold  # 점수로는 못 가른다
     pick = pick_slot(walls, beams, slots, MOUNT, [], set(), P)
     assert pick.slot == "" and pick.reason.startswith("ambiguous"), pick.reason
+
+
+def test_a_busy_slot_still_counts_as_the_runner_up():
+    """다른 로봇이 있다고 잘못 알려진 진짜 자리를 비교에서 빼면 같은 스캔의 틀린 자리가 뽑힌다."""
+    rays, walls = corridor()
+    slots = parse_slots("A:2.00,0.30,0;B:2.26,0.30,0")
+    beams = beams_at(rays, (2.0, 0.3, 0.0))
+    pick = pick_slot(walls, beams, slots, MOUNT, [], {"A"}, P)
+    assert pick.slot == "", pick.reason
 
 
 # ---- 시작 확인 상태 기계 ----
@@ -214,6 +223,21 @@ def test_check_recovers_a_swap_and_reports_it(v7):
     out = step_all(check, 4.1, fixed, beams, walls)
     assert not check.hold
     assert any(isinstance(o, Log) and START_RECOVERED in o.text for o in out)
+
+
+def test_the_settle_wait_counts_from_when_the_pose_was_sent(v7):
+    """후보 고르기나 발행이 늦어도 다시 놓은 뒤 settle_s를 기다린 다음에만 판정한다."""
+    rays, walls = v7
+    check = StartCheck(P, SLOTS)
+    beams = beams_at(rays, AT["P-2"])
+    step_all(check, 0.0, AT["P-1"], beams, walls)
+    out = step_all(check, 2.0, AT["P-1"], beams, walls)
+    [sent] = [o for o in out if isinstance(o, InitialPose)]
+    check.reinit_sent(5.0)
+    fixed = (sent.x, sent.y, sent.yaw)
+    assert step_all(check, 6.5, fixed, beams, walls) == [] and check.phase == REINIT
+    step_all(check, 7.1, fixed, beams, walls)
+    assert not check.hold
 
 
 def test_check_with_recovery_off_only_reports(v7):

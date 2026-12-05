@@ -241,13 +241,13 @@ class SlotPick:
 
 
 # ---- 복구 후보 고르기: 문턱을 넘고 2등보다 margin 이상 높을 때만 ----
+# 차지된 자리도 점수는 잰다: 고르지는 않지만 2등 비교에는 넣는다(보고 위치가 틀려 진짜 자리가
+# 차지된 것으로 보이면, 같은 스캔의 틀린 자리를 고르지 않게).
 def pick_slot(wall_map: WallMap, beams: Sequence[Beam], slots: Sequence[Slot],
               mount: Pose, peers: Sequence[tuple[float, float]], busy: set[str],
               p: TrustParams) -> SlotPick:
     scores = {}
     for s in slots:
-        if s.name in busy:
-            continue
         best = (-1.0, None)
         for deg in p.heading_offsets_deg:
             yaw = s.yaw + math.radians(deg)
@@ -259,11 +259,13 @@ def pick_slot(wall_map: WallMap, beams: Sequence[Beam], slots: Sequence[Slot],
                         best = (sc, base)
         scores[s.name] = best
     ranked = sorted(scores.items(), key=lambda kv: -kv[1][0])
+    text = " ".join(f"{n}={v[0]:.2f}{' busy' if n in busy else ''}" for n, v in ranked)
     if not ranked:
-        return SlotPick("", None, "no free slot to try", scores)
+        return SlotPick("", None, "no slot to try", scores)
     name, (top, pose) = ranked[0]
     second = ranked[1][1][0] if len(ranked) > 1 else 0.0
-    text = " ".join(f"{n}={v[0]:.2f}" for n, v in ranked)
+    if name in busy:
+        return SlotPick("", None, f"best slot {name} is taken by another robot ({text})", scores)
     if pose is None or top < p.threshold:
         return SlotPick("", None, f"no slot above {p.threshold:.2f} ({text})", scores)
     if top - second < p.margin:
@@ -308,6 +310,11 @@ class StartCheck:
     @property
     def hold(self) -> bool:
         return self.phase != TRUSTED
+
+    def reinit_sent(self, now: float) -> None:
+        """initialpose를 실제로 보낸 시각. settle_s는 여기서부터 센다."""
+        if self.phase == REINIT:
+            self._since = now
 
     def step(self, now: float, base: Pose | None, beams: Sequence[Beam] | None,
              wall_map: WallMap | None, mount: Pose | None,

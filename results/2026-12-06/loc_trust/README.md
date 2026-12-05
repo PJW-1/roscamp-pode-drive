@@ -15,10 +15,11 @@ Gazebo 확인은 7절의 명령으로 주 세션이 한다.
 ### 2.1 IDLE 전에 점수 재기 (로봇 쪽, `pode_fsm/loc_trust.py`)
 
 - `loc_trust:=true`면 pode_fsm은 처음부터 `set_start_hold(True)`로 막는다. 막는 동안 `state()`는
-  `LOCALIZING`이고 move · retreat · order는 `NAV_UNAVAILABLE`로 끝낸다. [확정] `test_core.py`,
+  `LOCALIZING`이고 move · retreat · order · (동작 없음) 도킹은 `NAV_UNAVAILABLE`로 끝낸다. [확정] `test_core.py`,
   `test_order.py`의 새 시험.
 - Nav2가 준비되고 자세 · 스캔 · AMCL 지도(`map_fine`)가 다 오면 `settle_s`(2 s) 기다린 뒤 지금 AMCL 자세로
-  점수를 잰다.
+  점수를 잰다. 스캔은 받은 지 1 s 안의 것만 쓴다(라이다가 멈춘 뒤 옮겨진 로봇을 옛 스캔으로 통과시키지
+  않게). 자세는 기존 `pose_timeout_s`(1 s) 안의 TF만 쓴다.
 - 점수: 지도에서 쏜 거리(기대 거리)와 잰 거리를 빔마다 비교해, 쓴 빔 가운데 차가 `hit_m` 안인 비율.
   - 쓰는 빔: 반사가 있고(inf, nan, `range_max` 이상은 뺌), 지도 벽이 `near_min_m`(0.20 m)~`use_max_m`(1.5 m)
     안에 있는 빔. 지도가 빈 곳이나 먼 곳을 보는 빔은 뺀다.
@@ -39,13 +40,16 @@ Gazebo 확인은 7절의 명령으로 주 세션이 한다.
 
 - 의심이 처음 나면 후보 자리(기본 v7 P-1 (0.12, 0.10, 90도), P-2 (0.38, 0.10, 90도), P-3 (0.64, 0.10, 90도))
   마다 방향 -40~+40도(5도 간격) × 위치 ±3 cm(3×3)를 재고 자리마다 가장 높은 점수를 남긴다.
-- 관제가 다른 로봇이 있다고 아는 자리(그 로봇이 자리에서 `slot_busy_m` 0.13 m 안)는 후보에서 뺀다.
+- 관제가 다른 로봇이 있다고 아는 자리(그 로봇이 자리에서 `slot_busy_m` 0.13 m 안)는 고르지 않는다.
+  다만 점수는 재서 2등 비교에 넣고, 차지된 자리가 1등이면 복구를 거절한다. 다른 로봇의 보고 자리가 틀려
+  진짜 자리가 차지된 것으로 보일 때 같은 스캔의 틀린 자리를 고르지 않기 위해서다.
 - 1등 자리 점수가 `threshold` 이상이고 2등 자리보다 `margin`(0.15) 이상 높을 때만 AMCL을 그 자세로
   다시 놓는다(`initialpose`, 공분산 x · y 0.03 m², 방향 5도²). 아니면 다시 놓지 않고 멈춘 채 경보를 둔다.
-- 다시 놓은 뒤 `settle_s` 기다려 다시 잰다. 통과하면 IDLE이 되고 detail에 `START_POSE_RECOVERED ...`를 3 s
+- 다시 놓은 뒤(initialpose를 보낸 시각부터) `settle_s` 기다려 다시 잰다. 보내기와 다음 재기는 같은
+  잠금 안에서 차례로 한다. 통과하면 IDLE이 되고 detail에 `START_POSE_RECOVERED ...`를 3 s
   싣는다. 못 하면 의심으로 남는다. 다시 놓기는 `max_recoveries`(1)번까지다.
 - "틀린 자리로 복구하지 않기"가 첫째 기준이라 다음을 지킨다: 문턱과 차이를 둘 다 넘어야 하고,
-  차지된 자리는 고르지 않고, 한 번만 시도한다. 남은 자리가 모두 문턱 아래면 멈춘다.
+  차지된 자리는 고르지 않되 비교에서 빼지 않고, 한 번만 시도한다. 남은 자리가 모두 문턱 아래면 멈춘다.
 
 ### 2.3 관제 쪽
 
@@ -147,13 +151,13 @@ Gazebo 확인은 7절의 명령으로 주 세션이 한다.
 
 ## 6. 시험
 
-- `pode/pode_fsm/test/test_loc_trust.py` 77개: 지도 읽기, 맞는 자리 통과(혼자 · 이웃 있음, 두 지도),
+- `pode/pode_fsm/test/test_loc_trust.py` 79개: 지도 읽기, 맞는 자리 통과(혼자 · 이웃 있음, 두 지도),
   손으로 놓은 오차 통과, 26 cm 바뀜 막기, 방향 ±10 · 20 · 30도 막기, 복구가 바뀐 자리와 방향을 찾기,
   차지된 실제 자리 대신 틀린 자리를 고르지 않기, 대칭 복도에서 복구 거절, 상태 기계(기다림 · 통과 · 복구 ·
   복구 끔 · 운영자가 고침 · 횟수 상한).
 - `test_core.py`, `test_order.py`: 막는 동안 LOCALIZING과 goal 거절.
-- `test_ros_loc_trust.py` 2개(ROS): 실제 노드에 지도 · 스캔을 주면 맞는 스캔은 IDLE, 25 cm 떨어진 스캔은
-  LOCALIZING만 내고 detail에 `START_POSE_SUSPECT`.
+- `test_ros_loc_trust.py` 3개(ROS): 실제 노드에 지도 · 스캔을 주면 맞는 스캔은 IDLE, 25 cm 떨어진 스캔은
+  LOCALIZING만 내고 detail에 `START_POSE_SUSPECT`, 스캔이 멈추면 옛 스캔으로 IDLE이 되지 않음.
 - `test_launch.py`: launch 인자 기본 꺼짐과 노드 파라미터 연결.
 - `pc/fleet_core/test/test_start_pose_note.py`: 의심 글은 ERROR 사건, 복구 글은 WARN 사건.
 - `pc/fleet_manager/test/test_adapters.py`: START_POSE_ 글을 코어에 넘김.

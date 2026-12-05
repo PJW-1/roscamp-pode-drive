@@ -1,5 +1,6 @@
 """시작 자리 확인(G11)을 켠 pode_fsm 노드: 스캔이 지도와 맞아야 IDLE, 아니면 LOCALIZING과 의심."""
 import math
+import time
 
 import pytest
 
@@ -30,7 +31,7 @@ def room():
 
 
 class MapAndScan(Node):
-    def __init__(self, truth):
+    def __init__(self, truth, scans=-1):
         super().__init__("map_and_scan")
         grid = room()
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
@@ -51,21 +52,25 @@ class MapAndScan(Node):
         self._scan.range_min, self._scan.range_max = RANGE_MIN, RANGE_MAX
         self._scan.ranges = [float(r) for r in cast(RayMap(grid), truth, mount=(0.0, 0.0, 0.0))]
         self._pub = self.create_publisher(LaserScan, "scan", 10)
+        self._left = scans  # 보낼 스캔 수, -1이면 계속
         self.create_timer(0.2, self._send)
 
     def _send(self):
+        if self._left == 0:
+            return
+        self._left -= 1
         self._scan.header.stamp = self.get_clock().now().to_msg()
         self._pub.publish(self._scan)
 
 
-def start(harness, truth):
+def start(harness, truth, scans=-1, settle_s=0.3):
     from pode_fsm.node import PodeFsmNode
     harness.add(FakeNav(start=START))
-    harness.add(MapAndScan(truth))
+    harness.add(MapAndScan(truth, scans))
     harness.add(PodeFsmNode(parameter_overrides=harness.params(
         robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
         local_yield=False, loc_trust=True, loc_trust_recover=False,
-        loc_trust_settle_s=0.3)))
+        loc_trust_settle_s=settle_s)))
     probe = harness.add(Probe())
     assert probe.ready()
     return probe
@@ -84,3 +89,11 @@ def test_a_scan_from_25_cm_away_keeps_localizing_and_reports_the_suspect(harness
                       and s.detail.startswith("START_POSE_SUSPECT"), 15.0)
     states = {m.state for _, m in probe.states}
     assert states == {RobotState.STATE_LOCALIZING}
+
+
+def test_an_old_scan_is_not_trusted(harness):
+    """라이다가 멈추면 마지막 스캔으로 통과시키지 않는다(그 사이 로봇이 옮겨졌을 수 있다)."""
+    # 스캔 3장(0.6 s)만 오고, 판정은 2 s 기다린 뒤라 그때 스캔은 1 s보다 오래되었다
+    probe = start(harness, START, scans=3, settle_s=2.0)
+    time.sleep(5.0)
+    assert {m.state for _, m in probe.states} == {RobotState.STATE_LOCALIZING}

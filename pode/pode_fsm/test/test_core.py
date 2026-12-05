@@ -120,6 +120,8 @@ def test_a_start_pose_hold_keeps_localizing_and_refuses_goals():
     assert move(fsm, "g1", 0.1) == [Finish("g1", False, NAV_UNAVAILABLE)]
     assert Finish("r1", False, NAV_UNAVAILABLE) in fsm.retreat("r1", 0.1, 0.3, 0.1)
     assert fsm.current_goal() == ""
+    assert fsm.dock_wait("d1", 0.1, "W") == [Finish("d1", False, NAV_UNAVAILABLE)]
+    assert fsm.current_goal() == ""
     fsm.set_start_hold(False)
     fsm.tick(0.2, (*P3, NORTH), STILL, no_obstacle)
     assert fsm.state() == IDLE

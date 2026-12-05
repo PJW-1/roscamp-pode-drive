@@ -37,7 +37,7 @@ from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
-from pode_fsm.loc_trust import START_RECOVERED, InitialPose, Log
+from pode_fsm.loc_trust import START_RECOVERED, Log
 from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
 from pode_fsm.no_motion import (
     BACKUP,
@@ -656,10 +656,8 @@ class PodeFsmNode(Node):
             peers = list(self._peer_xy)
         out = self._start.step(time.monotonic(), pose_here(pose), peers)
         logger = self.get_logger()
-        for item in out:
-            if isinstance(item, InitialPose):
-                self._start.send_initial_pose(item.x, item.y, item.yaw)
-            elif isinstance(item, Log):
+        for item in out:  # initialpose는 StartWatch가 이미 보냈다
+            if isinstance(item, Log):
                 (logger.warn if item.level == "warn" else logger.info)(item.text)
         with self._lock:
             hold = self._start.check.hold

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid
@@ -13,12 +14,20 @@ from sensor_msgs.msg import LaserScan
 from tf2_ros import TransformException
 
 from pode_fsm.geometry import quaternion_yaw, yaw_quaternion
-from pode_fsm.loc_trust import StartCheck, TrustParams, WallMap, beams_from_scan, parse_slots
+from pode_fsm.loc_trust import (
+    InitialPose,
+    StartCheck,
+    TrustParams,
+    WallMap,
+    beams_from_scan,
+    parse_slots,
+)
 
 V7_SLOTS = "P-1:0.12,0.10,90;P-2:0.38,0.10,90;P-3:0.64,0.10,90"
 # 다시 놓을 때 AMCL에 주는 불확실성: 자리 오차 3 cm, 방향 5도
 REINIT_XY_VAR = 0.03 ** 2
 REINIT_YAW_VAR = math.radians(5.0) ** 2
+SCAN_FRESH_S = 1.0  # 이보다 오래된 스캔은 쓰지 않는다(라이다가 멈춘 뒤 옮겨졌을 수 있다)
 
 
 # ---- 파라미터: loc_trust가 false면 None ----
@@ -58,7 +67,7 @@ class StartWatch:
         self.check = StartCheck(self.p, cfg["slots"], cfg["recover"])
         self._guard = threading.Lock()
         self._running = threading.Lock()  # 타이머가 겹쳐 불러도 한 번에 하나만 잰다
-        self._scan: LaserScan | None = None
+        self._scan: tuple[LaserScan, float] | None = None  # (스캔, 받은 시각 monotonic)
         self._map: WallMap | None = None
         self._mount = None
         self._scan_sub = node.create_subscription(LaserScan, cfg["scan_topic"], self._on_scan,
@@ -75,7 +84,7 @@ class StartWatch:
 
     def _on_scan(self, msg: LaserScan) -> None:
         with self._guard:
-            self._scan = msg
+            self._scan = (msg, time.monotonic())
 
     def _on_map(self, msg: OccupancyGrid) -> None:
         info = msg.info
@@ -110,13 +119,19 @@ class StartWatch:
 
     def _step(self, now: float, base, peers) -> list:
         with self._guard:
-            scan, walls = self._scan, self._map
+            got, walls = self._scan, self._map
+        scan = got[0] if got is not None and now - got[1] <= SCAN_FRESH_S else None
         beams = mount = None
         if scan is not None:
             mount = self._mount_pose(scan.header.frame_id)
             beams = beams_from_scan(scan.ranges, scan.angle_min, scan.angle_increment,
                                     scan.range_min, scan.range_max, self.p)
         out = self.check.step(now, base, beams, walls, mount, peers)
+        for item in out:
+            if isinstance(item, InitialPose):
+                # 다음 재기보다 먼저 보내고, 기다림은 보낸 뒤부터 센다
+                self._send_initial_pose(item.x, item.y, item.yaw)
+                self.check.reinit_sent(time.monotonic())
         if not self.check.hold and self._scan_sub is not None:
             # 다 믿었으면 스캔 · 지도 구독을 끊는다(주 실행기를 덜 깨운다)
             self._node.destroy_subscription(self._scan_sub)
@@ -126,7 +141,7 @@ class StartWatch:
                 self._scan = self._map = None
         return out
 
-    def send_initial_pose(self, x: float, y: float, yaw: float) -> None:
+    def _send_initial_pose(self, x: float, y: float, yaw: float) -> None:
         msg = PoseWithCovarianceStamped()
         msg.header.frame_id = self._map_frame
         msg.header.stamp = self._node.get_clock().now().to_msg()
