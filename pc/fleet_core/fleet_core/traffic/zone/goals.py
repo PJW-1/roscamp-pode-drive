@@ -195,11 +195,14 @@ class Goals:
                 route = self._through(m, route)
             if after:
                 route.done, route.granted = m.route.done, after
+            waited = self.grants.waiting().get(m.name) if queued == EARLY else None
             want = self._take(m, route)
             if queued == EARLY and want is not None:
                 # 미리 출발: 꼬리 자리 앞까지만. 안 되면 대기 기록 없이 다음 후보로
+                # (실패한 grants.take가 남긴 기다림 기록도 되돌린다)
                 if self._take_early(m, route, goal):
                     return route, None
+                self.grants.note_waiting(m.name, waited)
                 continue
             if want is None:
                 if queued and not m.watch.wait.queued:

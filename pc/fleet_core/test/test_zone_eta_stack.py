@@ -141,6 +141,17 @@ def test_on_the_early_base_ends_before_q2_and_q2_is_taken_only_when_it_is_free()
     assert not w.problems
 
 
+def test_a_discarded_early_candidate_leaves_the_grant_waiting_record_as_off():
+    """미리 출발 후보를 버리면(조건 안 맞음) grants의 기다림 기록도 끈 판과 같다(_held_up이 읽는다)."""
+    off = _both_to_work()
+    on = _both_to_work(work_early=True, work_early_margin_s=60.0)
+    for _ in range(400):
+        off.step()
+        on.step()
+        assert on.traffic.grants.waiting() == off.traffic.grants.waiting(), on.now
+    assert "WORK_EARLY" not in on.codes("pode2")
+
+
 def _pode1_driving_to_work():
     w = _both_to_work()
     assert w.run_until(lambda: "SEGMENT_DONE" in w.codes("pode1"), 20.0), w.log[-10:]
