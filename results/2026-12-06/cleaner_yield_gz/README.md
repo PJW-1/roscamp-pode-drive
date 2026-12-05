@@ -1,0 +1,128 @@
+# 청소 로봇 비키기 Gazebo 판과 지표 도구 (G9b-a, 2026-12-06)
+
+- 목적: 청소 로봇(pode3)이 운반 로봇(pode1, pode2)에게 비키는 방식을 고칠 때, 고치기 전(baseline)과 고친 뒤(stage 0, 그 뒤 G9b-b 칸)를 같은 장면 · 같은 지표로 견준다.
+- 실물에서 사용자가 본 것(이 도구가 재려는 것): (1) 너무 일찍 비킨다, (2) 운반 로봇이 지나간 뒤 한참 있다가 다시 간다, (3) 너무 멀리 떨어진다, (4) P-3에 로봇이 서 있으면 아래 통로 줄을 다 하지 못한다.
+- 이 폴더는 판 도구만 담는다. 관제 동작 코드(`pc/fleet_core`)는 바꾸지 않았다. 판 결과는 주 세션이 돌린 뒤 따로 적는다.
+
+## 1. 장면
+
+| 장면 | 시나리오 | 로봇 | 판 끝 |
+|---|---|---|---|
+| `fleet8` | `sim/fleet_gz_sim/scenarios/gz_v7.yaml`(주문 8건, 0 ~ 140 s에 20 s 간격) | pode1 P-3, pode2 P-2(운반), pode3 P-1(청소) | CLEAN_LAPS_END와 출고 8건을 모두 받고 3 s 뒤, 또는 시뮬 900 s |
+| `p3park` | `scripts/v7_p3_parked.yaml`(주문 0건) | 같은 출발 자리. pode1은 P-3에, pode2는 P-2에 바퀴 내내 서 있다 | CLEAN_LAPS_END 3 s 뒤, 또는 시뮬 900 s |
+
+- `fleet8`은 12-05 V6(`results/2026-12-05/cleaner_static_v2_gz_rerun`)과 같은 조건이다. 운반 로봇이 청소 줄을 가로지르고, 같은 방향으로 따라가고, 마주 오는 만남이 모두 생긴다 [확정: 12-05 V6 세 판 bag을 이 도구로 다시 읽어 셋이 모두 나왔다(7절)].
+- `p3park`에서 다른 운반 로봇(pode2)도 쉬게 한 까닭: 관제는 쉬는 운반 로봇에게 주문을 준다. pode2만 일하게 하려 해도 pode1이 주문을 받아 P-3을 떠난다. 시나리오에는 로봇 하나를 주문에서 빼는 방법이 없다(`fleet_setup.py`는 가짜 로봇에만 고장을 넣는다) [확정: `sim/fleet_gz_sim/fleet_gz_sim/fleet_setup.py` 113 ~ 127행]. 그래서 둘 다 쉬게 해 P-3에 선 로봇의 효과만 따로 잰다. 일하는 운반 로봇과의 만남은 `fleet8`이 잰다. P-2의 pode2는 가장 가까운 줄(줄 0, y 0.3125)에서 0.21 m라 관제 겹침 거리 0.18 m 밖이다 [확정: 지도 좌표로 셈].
+- P-3(0.64, 0.10)에 선 로봇은 줄 12(y 0.1375, x 0.6875 ~ 1.2875)의 서쪽 끝에서 0.06 m, 줄 13(y 0.2375)의 서쪽 끝에서 0.14 m다 [확정: `coverage.make_plan(v7)`]. 그래서 지표는 이 두 줄을 "P-3 줄"로 따로 본다.
+- 로봇 쪽 설정은 두 장면 모두 12-05 V6과 같다: `cleaner_follow_wall:=true cleaner_static_watch:=true`, `nav_overrides:=sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml`, `sim_dock_stub:=true`, headless(`scenes.LAUNCH_ARGS`).
+
+## 2. 칸
+
+모든 칸이 같은 관제 값(`scenes.BASE`, 12-05 V6과 같음): `clean_static_obstacle: true`, `clean_obstacle_skip_rest: true`, `clean_obstacle_wait_s: 5.0`, `clean_max_laps: 1`, `clean_edge_every: 0`. 그 위에 칸 값을 바꾼다.
+
+| 칸 | `clean_hold_check` | `clean_base_check` | 뜻 |
+|---|---|---|---|
+| `baseline` | `all` | `all` | 지금 기본값: 남이 쥔 지점과 base를 모두 본다 |
+| `stage0` | `ahead` | `ahead` | 운반 로봇 지금 위치에서 `clean_conflict_ahead_m`(1.0 m) 안만 본다 |
+
+- 새 칸(G9b-b의 새 플래그): 두 길이 있다. (가) `scripts/scenes.py`의 `CELLS`에 칸을 더한다. (나) 고치지 않고 `EXTRA_PARAMS="키=값 키=값"`을 넘기며 칸 이름을 새로 준다(예: `EXTRA_PARAMS="clean_hold_check=ahead clean_base_check=ahead clean_new_flag=true" run_yield.sh fleet8 g9b1 5`). 칸 이름에는 밑줄을 쓰지 않는다(판 이름 `<장면>_<칸>_<번호>`를 밑줄로 나눈다).
+- 관제는 모르는 파라미터 키를 거절한다(`params.py` `load_params`). 그래서 `run_yield.sh`는 원본 파라미터 파일(`PARAMS_SRC`)에 없는 키를 더하지 않고 멈춘다. 새 플래그 칸은 G9b-b 브랜치를 합친 코드로 빌드하고, 그 코드의 `fleet_params.yaml`을 `PARAMS_SRC`로 준다.
+- 판 폴더의 `fleet_params.yaml`은 실제로 쓴 사본이고, `run_meta.txt`에 바꾼 줄들이 남는다.
+
+## 3. 판 이름과 폴더
+
+- 판 이름 `<장면>_<칸>_<번호>`(예: `fleet8_baseline_3`). 판 폴더는 `$RUNS_DIR/<판 이름>`(기본 WSL `~/gz_runs/cleaner_yield_gz`).
+- 판 폴더: `bag/`(mcap: `/central/events`, `/podeN/state`, `/podeN/sim/truth`, `/podeN/cmd_vel`, `/pode3/odom`), `fleet_record.jsonl`(관제 기록), `fleet_params.yaml`, `end_watch.jsonl`(받은 사건과 끝낸 까닭), `run_meta.txt`, `launch.log`, `mem.txt`, `leftover_ps.txt`.
+- 실시간 비 < 0.9인 판은 `<판>.discard_<월일>_<시각>_<시도>`로 옮기고 같은 이름으로 다시 돈다(이름마다 세 번까지). 12-05 `run_boards.sh`와 같다.
+
+## 4. 지표 정의 (`scripts/yield_metrics.py`)
+
+시각은 모두 시뮬 시각, 위치는 Gazebo 참 자세(`/podeN/sim/truth`), 사건은 `/central/events`(bag에 기록된 차례)다. 상수는 파일 머리에 있다.
+
+### 4.1 비키기 사건
+
+- **연다:** 청소 로봇의 `CLEAN_YIELD`(멈춤 · 후진 · 비킬 점으로 감 · 붙어 서기 · 비키는 길 포기), `CLEAN_LINE_WAIT`, `CLEAN_LINE_DEFERRED`, `CLEAN_LINE_SKIPPED`, `CLEAN_HOME` 가운데 detail에 운반 로봇 이름(pode1, pode2)이 든 사건. 이름 없는 사건(예: 공유 구역 아님, 장애물)은 열지 않는다.
+- **종류:** 기다림(`wait`: LINE_WAIT · DEFERRED · SKIPPED) < 비킴(`yield`: CLEAN_YIELD) < 집으로(`home`: CLEAN_HOME). 사건 안에서 가장 센 것.
+- **다시 감(resume):** 연 뒤 처음 나오는 CLEAN_SENT 가운데 비키기 다리(`yield`, `edge_back`)가 아닌 것(줄 · 우회 · 가장자리 · 나가기 · 돌아오기 · 집 칸 들어가기)의 시각. 판 끝까지 없으면 None.
+- **잇기:** 다시 감 뒤 `MERGE_S` = 2.0 s 안에 다음 비키기 사건이 열리면 앞 사건에 잇는다. 운반 로봇이 다가오는 동안 관제가 같은 줄을 0.1 s마다 거두고 다시 보내는 것(12-05 V6 v6_1 120.0 ~ 120.9 s, `stops for pode2: pode2 closes in`)을 사건 하나로 센다. 이은 횟수는 `merged`.
+- **가려던 길 P:** 연 사건이 `line k: ...` 기다림이면 줄 k 전체, `edge k`면 가장자리 다리 k. 아니면 사건 시작 때 가던 다리로 정한다: 줄 · 우회 다리면 지금 자리의 줄 위 발에서 줄 끝까지, 가장자리 다리면 남은 꺾은선. 그 밖(돌아오기, 선 채)은 사건 시작 때 청소 로봇 자리 한 점.
+
+### 4.2 앞섬과 다시 감 늦음
+
+- **겹침 구역:** P에서 `CONFLICT_M` = 0.18 m 안(관제 `clean_conflict_reach_m` 기본값과 같지만, 칸이 그 값을 바꿔도 지표는 이 값으로 고정해 칸끼리 견준다).
+- **닿음 · 떠남:** 운반 로봇 중심이 겹침 구역에 들어온 시각 / 들어온 뒤 0.18 + `EXIT_MARGIN_M`(0.05) = 0.23 m 밖으로 나간 시각. 판 끝까지 안 나가면 떠남은 None.
+- **사건의 겹침 구간:** 사건 시작을 품거나, 사건 시작 뒤 `HORIZON_S` = 60 s 안에 시작하는 첫 구간.
+- **비키기 앞섬(lead)** = 닿음 − 사건 시작. 운반 로봇은 사건을 연 로봇이다. 클수록 일찍 비켰다(관찰 1). 음수면 운반 로봇이 이미 겹침 구역 안에 있었다(예: P-3에 선 로봇). 구간이 없으면 None이고 "겹침 없는 사건"(`no_conflict`)으로 센다: 운반 로봇이 60 s 안에 P 둘레 0.18 m에 오지 않았다.
+- **다시 감 늦음(resume delay)** = 다시 감 − 떠남. 운반 로봇은 다시 감 전에 마지막으로 이름이 나온 로봇(기다림 사슬에서 막는 로봇이 바뀌는 경우)이다. 클수록 늦게 다시 갔다(관찰 2). 음수면 떠나기 전에 다시 갔다(다른 줄로 갔거나 길이 겹치지 않음).
+- **사건 길이** = 다시 감 − 사건 시작. **사건 중 정지 시간** = 그 사이 청소 로봇 참 속도 < 0.01 m/s인 시간.
+- **사건 중 최소 몸 틈** = 사건 시작 ~ 다시 감 동안 청소 로봇과 사건을 연 운반 로봇의 몸 틈 최솟값(관찰 3 "너무 멀리"의 참고값).
+
+### 4.3 만남 꼴
+
+- 청소 방향 = P의 첫 점에서 끝 점 방향(P가 한 점이면 사건 시작 때 청소 로봇 몸 방향).
+- 운반 방향 = 겹침 구간(없으면 사건 시작 ~ 60 s 뒤)에서 운반 로봇이 P에 가장 가까웠던 때의 앞뒤 1 s 이동. 이동이 0.02 m 밑이면 서 있음(`stationary`).
+- 두 방향 사이 각이 45도 이하면 같은 방향(`same`), 135도 이상이면 마주 옴(`opposite`), 그 사이면 가로지름(`crossing`).
+- **비키기 없는 스침(pass):** 비키기 사건 창(사건 시작 ~ 다시 감) 밖에서 청소 로봇과 운반 로봇 중심 거리가 `PASS_M` = 0.40 m 안인 구간. 꼴은 가장 가까웠던 때의 청소 로봇 몸 방향과 운반 로봇 이동 방향으로 같은 규칙.
+
+### 4.4 판 지표
+
+- **정지 비율** = 첫 바퀴(첫 CLEAN_LAP_START ~ 첫 CLEAN_LAP_DONE) 동안 청소 로봇 참 속도 < 0.01 m/s인 시간 / 바퀴 시간. 속도는 0.1 s 넘게 떨어진 앞 표본과 견준 참 자세 속도(12-05 analyze.py와 같음).
+- **덮음(관제)** = CLEAN_LAP_DONE의 `covered X of the clean grid`(관제가 끝낸 줄로 센 값).
+- **덮음(참 자세)** = 줄마다, 줄을 0.01 m 간격 점으로 나눠 청소 로봇 중심이 0.03 m 안에 온 점의 비율. 줄 · 우회 다리를 가는 동안(CLEAN_SENT line/detour부터 다음 청소 사건 CLEAN_SENT · LINE_DONE · YIELD · HOME · LAP_DONE · EDGE_LEG_DONE · LINE_DEFERRED · OBSTACLE · NO_PROGRESS까지)의 자세만 센다(나가기 · 돌아오기 · 비키기로 지난 것은 세지 않는다). 첫 바퀴 동안만. 전체는 14줄의 길이 가중 비율.
+- **아래 통로 덮음** = 줄 9 ~ 13(가운데 진열대 남쪽, y < 0.30)의 길이 가중 덮음(참 자세). **P-3 줄 덮음** = 줄 12 · 13(관찰 4).
+- **서 있는 로봇이 움직인 거리**(p3park) = 첫 바퀴 동안 pode1이 바퀴 시작 때 자리에서 벗어난 최대 거리. 관제가 pode1을 옮기면 0이 아니다(버리지 않고 적는다).
+- **로봇 사이 최소 몸 틈** = 로봇 쌍마다 두 발자국(`fleet_core.coverage.FOOTPRINT`) 다각형 사이 최소 거리(겹치면 0)의 판 최솟값. 한 로봇의 표본마다 0.05 s 안의 상대 표본과 짝짓는다. 중심 거리가 발자국 반경 둘 + 0.05 m보다 멀면 "중심 거리 − 발자국 반경 둘"(실제보다 작은 값)로 적는다.
+- **접촉** = 몸 틈이 0.005 m 밑으로 내려간 횟수. 로봇 쌍마다, 또 로봇마다 바깥 벽 · 시뮬 진열대(`sim_shelves`)에 대해. 합이 0이어야 한다. 벽 · 진열대 몸 틈은 중심이 그것에서 0.12 m 안일 때만 다각형으로 정확히 잰다(그 밖은 몸이 닿을 수 없다).
+- **바퀴 시간** = 첫 CLEAN_LAP_DONE − 첫 CLEAN_LAP_START. **출고** = ORDER_SHIPPED 수. **출고 끝** = 출고가 장면 수(fleet8: 8)에 닿았을 때 마지막 ORDER_SHIPPED 시각.
+- **실시간 비** = pode3 참 자세의 (시뮬 구간 / bag 받은 시각 구간). 0.9 밑이면 버린다.
+
+### 4.5 출력
+
+- 판마다 한 줄 JSON(`--json`): 모든 사실과 사건 · 스침 목록.
+- 요약 표(`--summary`, Markdown): 판마다 한 줄과, 장면 · 칸마다 한 줄(사건 지표는 그 칸 모든 사건을 모은 중앙값 · 평균, 판 지표는 판 평균, 최소 몸 틈은 최솟값, 접촉은 합).
+- CSV(`--csv`): 판마다 한 줄.
+
+## 5. 돌리는 법 (주 세션)
+
+빌드는 시험할 관제 코드로 한 번 한다(이 브랜치 그대로면 baseline · stage0 모두 같은 빌드).
+
+```bash
+# WSL, 이 브랜치 worktree가 /mnt/c/Users/pjw/ros2camp/wt/w6-yieldgz일 때
+source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
+colcon build --base-paths /mnt/c/Users/pjw/ros2camp/wt/w6-yieldgz \
+  --build-base ~/gg_build/w6-yieldgz/build --install-base ~/gg_build/w6-yieldgz/install \
+  --packages-up-to fleet_gz_sim
+```
+
+판(스크립트 파일로 돌린다. 공유 잠금 `/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`을 판 묶음 내내 쥔다):
+
+```bash
+S=/mnt/c/Users/pjw/ros2camp/wt/w6-yieldgz/results/2026-12-06/cleaner_yield_gz/scripts
+# baseline, stage0 각 N판(장면 fleet8, p3park)
+BUILD_DIR=~/gg_build/w6-yieldgz DOMAIN=85 CODE_SHA=<sha> bash $S/run_yield.sh fleet8 baseline 5
+BUILD_DIR=~/gg_build/w6-yieldgz DOMAIN=85 CODE_SHA=<sha> bash $S/run_yield.sh fleet8 stage0 5
+BUILD_DIR=~/gg_build/w6-yieldgz DOMAIN=85 CODE_SHA=<sha> bash $S/run_yield.sh p3park baseline 3
+BUILD_DIR=~/gg_build/w6-yieldgz DOMAIN=85 CODE_SHA=<sha> bash $S/run_yield.sh p3park stage0 3
+# 새 플래그 칸(G9b-b를 합쳐 빌드한 뒤)
+BUILD_DIR=~/gg_build/<새 빌드> PARAMS_SRC=<그 코드>/pc/fleet_core/fleet_core/data/fleet_params.yaml \
+  EXTRA_PARAMS="clean_hold_check=ahead clean_base_check=ahead <새키>=<값>" bash $S/run_yield.sh fleet8 g9b1 5
+# 판을 더 돌릴 때는 첫 번호를 준다(예: 6번부터 5판)
+bash $S/run_yield.sh fleet8 baseline 5 6
+```
+
+- 끝나면 `$RUNS_DIR/summary_<장면>_<칸>.md`(· `.csv` · `.jsonl`)가 생긴다. 두 칸을 한 표로 보려면: `python3 $S/yield_metrics.py ~/gz_runs/cleaner_yield_gz/fleet8_baseline_{1..5} ~/gz_runs/cleaner_yield_gz/fleet8_stage0_{1..5} --summary both.md` (`PYTHONPATH`에 `pc/fleet_core`, ROS 환경과 빌드 source 필요).
+- 판 하나 시간: fleet8은 12-05 V6 세 판이 판마다 328 ~ 약 340 s(시뮬 끝 313 s 안팎) 걸렸다 [확정: `results/2026-12-05/cleaner_static_v2_gz_rerun/runs/v6_1/run_meta.txt` "end after 328s"]. 정리 · 분석을 더해 판마다 6 ~ 7분으로 본다 [추측]. p3park는 7절 맛보기 판을 보라.
+- 끝 코드: 0 모두 돎, 1 설정 · 분석 오류, 2 사용법(이미 있는 판 폴더 포함), 3 세 번 버린 이름이 있음.
+
+## 6. 파일
+
+- `scripts/scenes.py`: 장면 · 칸 · 관제 기본값 · launch 인자 · 아래 통로 / P-3 줄 번호.
+- `scripts/v7_p3_parked.yaml`: p3park 시나리오.
+- `scripts/end_watch.py`: 판 끝(12-05 `board_mover.py`에서 물체 놓기를 뺌).
+- `scripts/run_yield.sh`: N판 돌리기 · 버림 · 요약(12-05 `run_boards.sh`에서 고침).
+- `scripts/yield_metrics.py`: 지표. 몸 틈 · 실시간 비 · bag 읽기는 12-05 `analyze.py`와 같은 방법이다.
+- `scripts/test_yield_metrics.py`: 가짜 사건 · 자세로 지표를 시험한다(Gazebo 없이). Windows: `PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider test_yield_metrics.py`.
+
+## 7. 확인한 것
+
+(아래에 적는다)
