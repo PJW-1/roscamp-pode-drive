@@ -334,9 +334,10 @@ def order_record(o: dict, d: Path, notes: list[dict], status: list[str], stall: 
     ctl = G if o["controller"] == "G" else RPP
     otag = o["order_tag"]
     lp = order_launch_log(d / "robot", otag)
-    text = lp.read_text(encoding="utf-8", errors="replace") if lp.exists() else ""
+    # 파일일 때만 읽는다. 옛 로그 자리에 폴더가 남아도(가드가 띄우기 전에 멈춤) 분석을 멈추지 않고 로그 없음으로 본다
+    text = lp.read_text(encoding="utf-8", errors="replace") if lp.is_file() else ""
     runlog_p = d / "runs" / f"run_{otag}.log"
-    flags = run_flags(runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.exists() else "")
+    flags = run_flags(runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.is_file() else "")
     codes = {r["code"] for r in notes if r.get("legs") == otag}
     return {"controller": ctl, "order_tag": otag, "shipped_at_p1": o["shipped_at_p1"] == "y",
             "board_empty": o["board_empty"] == "y", "goal_status": status, "stall_far_s": stall,

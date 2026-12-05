@@ -364,3 +364,17 @@ def test_r2_order_row_without_a_bag_folder_is_marked_not_an_exception(tmp_path, 
     a = SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1")
     o = ta.analyze_r2(a)["orders"][0]
     assert o["no_bag"] is True and o["goal_status"] == [] and o["order_tag"] == "t_o1_G"
+
+
+def test_r2_order_row_with_a_folder_in_place_of_its_launch_log_is_still_judged_unsure(tmp_path, monkeypatch):
+    """옛 launch 로그 자리에 폴더가 남아도(가드가 띄우기 전에 멈춰 정리가 돌지 않음) 분석이 멈추지 않고 로그 없음으로 본다."""
+    _fake_bagio(monkeypatch, {})
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "launch_t_o1_G.log").mkdir(parents=True)
+    (tmp_path / "runs" / "run_t_o1_G.log").mkdir()
+    (tmp_path / "runs" / "orders_t.csv").write_text(
+        "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty\n"
+        "x,t,A1,1,G,t_o1_G,3,1,n,n\n", encoding="utf-8")
+    a = SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1")
+    o = ta.analyze_r2(a)["orders"][0]
+    assert o["no_bag"] is True and o["launch_log"] is None and o["settle_summary"] is None
