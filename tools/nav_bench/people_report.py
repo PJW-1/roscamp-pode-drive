@@ -65,7 +65,8 @@ def leg_people(rec, cfg, body):
     no_data = not truth or (bool(people) and not rec["movers"])
     out = {"scenario": rec["scenario"], "repeat": rec["repeat"], "status": rec["status"],
            "start_ok": rec.get("start_ok"), "no_data": no_data, "waits": rises, "wait_s": wait_s, "person_min_m": None, "contacts": None,
-           "entered": False, "stop_s": None, "resume_s": None, "closer_m": None}
+           "entered": False, "stop_s": None, "resume_s": None, "closer_m": None,
+           "resume_fixed_s": None}
     if not people or not truth or not rec["movers"]:
         return out
     dist = []
@@ -96,6 +97,7 @@ def leg_people(rec, cfg, body):
     # G5: 선 뒤 사람이 띠에 있는 동안 사람 쪽으로 더 다가간 길이(사람 거리가 준 만큼)
     held = [d for _, d in dist[stop:clear if clear is not None else len(dist)]]
     out["closer_m"] = max(0.0, held[0] - min(held)) if held else 0.0
+    out["resume_fixed_s"] = resume_fixed(rec, truth, vel, stop, people)
     if clear is None:
         return out
     go = next((k for k in range(clear, len(vel)) if vel[k][1] is not None and vel[k][1] > GO_MPS),
@@ -105,11 +107,28 @@ def leg_people(rec, cfg, body):
     return out
 
 
+def resume_fixed(rec, truth, vel, stop, people):
+    """G3 새 정의: 로봇이 선 순간의 자세로 고정한 곧은 띠에서 사람이 처음 나간 때부터, 선 뒤 처음 다시 움직인
+    (속도 0.02 m/s 넘음) 때까지. 제자리 회전은 띠를 돌리지 않는다(12-05 p_stand 9: 회전을 "나감"으로 셌다).
+    사람이 고정 띠에 있는 동안 갔으면 음수다. 사람이 끝까지 안 나갔거나 다시 가지 않았으면 None."""
+    fixed = truth[stop][1:4]
+    clear = next((k for k in range(stop, len(truth))
+                  if not any(in_zone(fixed, mover_at(rec, i, truth[k][0]), m.size[0])
+                             for i, m in people)), None)
+    go = next((k for k in range(stop + 1, len(vel))
+               if vel[k][1] is not None and vel[k][1] > GO_MPS), None)
+    if clear is None or go is None:
+        return None
+    return vel[go][0] - truth[clear][0]
+
+
 def summarize(rows):
     """장면마다 판정에 쓰는 값. 못 찾은 판은 최대값에서 빼지 않고 따로 센다(그 기준의 실패):
     not_entered 사람 장면인데 사람이 띠에 들지 않은 판(장면이 안 일어남), stop_missing 띠에 들었는데
     서지 않은 판, resume_missing 선 뒤 사람이 떠났는데(또는 끝까지 안 떠나) 다시 가지 않은 판,
-    no_data 기록이 비어 판정할 수 없는 판, start_bad 시작 자세가 틀린 판(start_ok 거짓)."""
+    no_data 기록이 비어 판정할 수 없는 판, start_bad 시작 자세가 틀린 판(start_ok 거짓).
+    resume_fixed_*: G3 새 정의(resume_fixed()). resume_fixed_missing 선 판 가운데 값이 없는 판,
+    resume_fixed_early 사람이 고정 띠에 있는 동안 간 판(음수)."""
     out = {}
     for scenario in sorted({r["scenario"] for r in rows}):
         rs = [r for r in rows if r["scenario"] == scenario]
@@ -121,6 +140,7 @@ def summarize(rows):
         stopped = [r for r in entered if r["stop_s"] is not None]
         mins, stops, goes, closer = (vals("person_min_m"), vals("stop_s"), vals("resume_s"),
                                      vals("closer_m"))
+        fixed = vals("resume_fixed_s")
         out[scenario] = {
             "legs": len(rs), "ok": sum(bool(r.get("ok")) for r in rs),
             "no_data": sum(bool(r.get("no_data")) for r in rs),
@@ -132,6 +152,9 @@ def summarize(rows):
             "resume_missing": sum(1 for r in stopped if r["resume_s"] is None),
             "resume_s_max": max(goes) if goes else None,
             "closer_m_max": max(closer) if closer else None,
+            "resume_fixed_missing": sum(1 for r in stopped if r.get("resume_fixed_s") is None),
+            "resume_fixed_s_max": max(fixed) if fixed else None,
+            "resume_fixed_early": sum(1 for v in fixed if v < 0.0),
             "waits": sum(r["waits"] for r in rs), "blocked": sum(r.get("blocked", 0) for r in rs),
         }
     return out

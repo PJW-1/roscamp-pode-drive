@@ -628,3 +628,43 @@ def test_people_report_counts_legs_without_data_and_bad_starts():
     assert s["not_entered"] == 0 and s["stop_missing"] == 0
     none = dict(good, scenario="p_none", movers_names=[], movers=[], truth=[])
     assert pr.summarize([pr.leg_people(none, cfg, body)])["p_none"]["no_data"] == 1
+
+
+def _turning_leg(go_at):
+    """12-05 p_stand 9 꼴: 로봇이 x 0.95에 서고 t 4 s에 제자리에서 yaw -0.9로 돈다. 사람은 (1.139, 0.58)에
+    t 7 s까지 서 있다가 틈으로 간다. 로봇은 go_at s에 그 방향으로 다시 간다."""
+    truth, track = [], []
+    for k in range(240):
+        t = 0.05 * k
+        yaw = 0.0 if t < 4.0 else -0.9
+        if t < go_at:
+            x, y = min(0.80 + 0.1 * t, 0.95), 0.58
+        else:
+            run = 0.1 * (t - go_at)
+            x, y = 0.95 + run * math.cos(yaw), 0.58 + run * math.sin(yaw)
+        truth.append([t, x, y, yaw])
+        track.append([t, [1.139, 0.58 if t < 7.0 else 0.31, 0.0]])
+    return {"scenario": "p_stand", "repeat": 0, "status": "SUCCEEDED", "t_start": 0.0,
+            "t_end": 11.95, "truth": truth, "movers": track, "movers_names": ["p_stand"],
+            "people_wait": []}
+
+
+def test_resume_fixed_s_times_the_restart_from_the_band_held_at_the_stop():
+    cfg = mv.load(PEOPLE)
+    body = mt.footprint()
+    # 사람이 떠나고(7 s) 1 s 뒤 간다. 곧은 띠(resume_s)는 4 s 회전을 "나감"으로 세지만 고정 띠는 세지 않는다
+    row = pr.leg_people(_turning_leg(8.0), cfg, body)
+    assert row["resume_s"] == pytest.approx(4.0, abs=0.15)
+    assert row["resume_fixed_s"] == pytest.approx(1.0, abs=0.15)
+    # 사람이 고정 띠에 그대로 있는데 간다(6 s): 음수(사람이 나가기 1 s 전에 갔다)
+    early = pr.leg_people(_turning_leg(6.0), cfg, body)
+    assert early["resume_fixed_s"] == pytest.approx(-1.0, abs=0.15)
+    # 서기만 하고 다시 가지 않는다
+    stuck = pr.leg_people(_turning_leg(99.0), cfg, body)
+    assert stuck["stop_s"] is not None and stuck["resume_fixed_s"] is None
+    s = pr.summarize([row, early, stuck])["p_stand"]
+    assert s["resume_fixed_s_max"] == pytest.approx(1.0, abs=0.15)
+    assert s["resume_fixed_missing"] == 1
+    assert s["resume_fixed_early"] == 1
+    # 기존 칸은 그대로 있다
+    assert {"resume_s", "resume_missing", "resume_s_max"} <= set(row) | set(s)
