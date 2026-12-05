@@ -5,6 +5,9 @@
 D=/mnt/c/Users/pjw/AppData/Local/Temp/claude/95f025f67f393570/ed85ca25-6e98-4e0c-9dea-520ff81b1351/scratchpad/w6/g10
 WT=/mnt/c/Users/pjw/ros2camp/wt/w6-people3
 B=$HOME/gg_build/w6-people3
+# WSL git은 Windows worktree(.git 파일의 C:/ 경로)를 읽지 못한다: Windows git을 interop로 부른다(12-06 확인)
+GIT="/mnt/c/Program Files/Git/cmd/git.exe"
+WTW=C:/Users/pjw/ros2camp/wt/w6-people3
 done_rc() { echo "G10 DONE rc=$1 $(date -Is)"; exit "$1"; }
 echo "G10 wait $(date -Is)"
 until [ -s "$D/GO" ]; do sleep 30; done
@@ -13,13 +16,17 @@ LOCKD=/mnt/c/Users/pjw/ros2camp/.heavy_run.lock
 until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
 echo "g10 chain $$ $(date -Is)" > "$LOCKD/owner"
 trap 'rm -rf "$LOCKD"' EXIT
-HEAD=$(git -C "$WT" rev-parse --short=8 HEAD)
+HEAD=$("$GIT" -C "$WTW" rev-parse --short=8 HEAD) || { echo "git failed"; done_rc 8; }
+[ -n "$HEAD" ] || { echo "git gave no HEAD"; done_rc 8; }
 echo "G10 start $(date -Is) GO $CODE worktree HEAD $HEAD"
 # 판 코드는 기준 문서가 정한 1d9c8dbc. 그 뒤 커밋과 커밋하지 않은 변경은 빌드 · 판에 쓰는 곳을 건드리지 않아야 한다
 [ "$CODE" = 1d9c8dbc ] || { echo "GO $CODE is not the criteria code 1d9c8dbc"; done_rc 8; }
 CODEPATHS="pode pc sim interfaces tools/nav_bench"
 # shellcheck disable=SC2086
-changed="$(git -C "$WT" diff --name-only "$CODE" HEAD -- $CODEPATHS)$(git -C "$WT" status --porcelain -- $CODEPATHS)"
+d1=$("$GIT" -C "$WTW" diff --name-only "$CODE" HEAD -- $CODEPATHS) || { echo "git diff failed"; done_rc 8; }
+# shellcheck disable=SC2086
+d2=$("$GIT" -C "$WTW" status --porcelain -- $CODEPATHS) || { echo "git status failed"; done_rc 8; }
+changed="$d1$d2"
 [ -z "$changed" ] || { echo "code changed after $CODE:"; echo "$changed"; done_rc 8; }
 for d in people_v3_on people_v3_off people_v3_cap; do
   [ ! -e "$HOME/gz_runs/$d" ] || { echo "$HOME/gz_runs/$d already exists: move it away first"; done_rc 8; }
