@@ -1,0 +1,84 @@
+== aisle_off f_cart: 20 legs, 0 detour-on lines in the whole run
+f_cart_FollowPathGoal_0            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_0         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_1         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_1            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_2         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_2            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_3            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_3         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_4            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_4         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_5         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_5            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_6         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_6            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_7            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_7         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_8            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_8         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_9         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_9            SUCC start_mode aisle  detour_on 0  
+== aisle_off h_block: 20 legs, 0 detour-on lines in the whole run
+h_block_FollowPathGoal_0           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_0        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_1        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_1           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_2        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_2           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_3           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_3        TIME start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_4           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_4        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_5        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_5           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_6        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_6           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_7           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_7        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_8           SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_8        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathMPPI_L1_9        SUCC start_mode aisle  detour_on 0  
+h_block_FollowPathGoal_9           SUCC start_mode aisle  detour_on 0  
+== aisle_on f_cart: 20 legs, 26 detour-on lines in the whole run
+f_cart_FollowPathGoal_0            SUCC start_mode aisle  detour_on 1  10s detour on at (0.73, 0.57) after 5.0 s without progress; 20s back to aisle mode (moved 0.42 m) at (1.15, 0.54)
+f_cart_FollowPathMPPI_L1_0         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_1         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_1            SUCC start_mode aisle  detour_on 1  10s detour on at (0.71, 0.57) after 5.0 s without progress; 19s back to aisle mode (moved 0.40 m) at (1.12, 0.54)
+f_cart_FollowPathMPPI_L1_2         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_2            SUCC start_mode aisle  detour_on 1  10s detour on at (0.72, 0.57) after 5.0 s without progress; 19s back to aisle mode (moved 0.40 m) at (1.12, 0.55)
+f_cart_FollowPathGoal_3            SUCC start_mode aisle  detour_on 1  9s detour on at (0.71, 0.57) after 5.0 s without progress; 14s back to aisle mode (moved 0.41 m) at (1.13, 0.54)
+f_cart_FollowPathMPPI_L1_3         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_4            SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_4         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_5         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_5            SUCC start_mode aisle  detour_on 1  10s detour on at (0.73, 0.57) after 5.0 s without progress; 15s back to aisle mode (moved 0.41 m) at (1.13, 0.54)
+f_cart_FollowPathMPPI_L1_6         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_6            SUCC start_mode aisle  detour_on 1  10s detour on at (0.71, 0.56) after 5.0 s without progress; 19s back to aisle mode (moved 0.41 m) at (1.12, 0.54)
+f_cart_FollowPathGoal_7            SUCC start_mode aisle  detour_on 1  10s detour on at (0.70, 0.57) after 5.0 s without progress; 18s back to aisle mode (moved 0.42 m) at (1.11, 0.54)
+f_cart_FollowPathMPPI_L1_7         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_8            SUCC start_mode aisle  detour_on 1  10s detour on at (0.73, 0.57) after 5.0 s without progress; 19s back to aisle mode (moved 0.40 m) at (1.13, 0.54)
+f_cart_FollowPathMPPI_L1_8         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathMPPI_L1_9         SUCC start_mode aisle  detour_on 0  
+f_cart_FollowPathGoal_9            SUCC start_mode aisle  detour_on 1  9s detour on at (0.70, 0.57) after 5.0 s without progress; 19s back to aisle mode (moved 0.41 m) at (1.11, 0.54)
+== aisle_on h_block: 20 legs, 42 detour-on lines in the whole run
+h_block_FollowPathGoal_0           SUCC start_mode aisle  detour_on 2  9s detour on at (0.70, 0.56) after 5.0 s without progress; 24s back to aisle mode (moved 0.40 m) at (0.74, 0.16); 41s detour on at (1.68, 0.52) after 5.0 s without progress
+h_block_FollowPathMPPI_L1_0        SUCC start_mode aisle  detour_on 1  12s detour on at (0.58, 0.58) after 5.0 s without progress; 21s back to aisle mode (moved 0.41 m) at (0.71, 0.19)
+h_block_FollowPathMPPI_L1_1        SUCC start_mode aisle  detour_on 1  12s detour on at (0.61, 0.57) after 5.0 s without progress; 22s back to aisle mode (moved 0.40 m) at (0.73, 0.19)
+h_block_FollowPathGoal_1           SUCC start_mode aisle  detour_on 1  10s detour on at (0.70, 0.57) after 5.0 s without progress; 24s back to aisle mode (moved 0.40 m) at (0.70, 0.17)
+h_block_FollowPathMPPI_L1_2        SUCC start_mode aisle  detour_on 1  10s detour on at (0.61, 0.56) after 5.0 s without progress; 21s back to aisle mode (moved 0.41 m) at (0.75, 0.18)
+h_block_FollowPathGoal_2           SUCC start_mode aisle  detour_on 1  10s detour on at (0.70, 0.57) after 5.0 s without progress; 23s back to aisle mode (moved 0.40 m) at (0.70, 0.17)
+h_block_FollowPathGoal_3           SUCC start_mode aisle  detour_on 1  9s detour on at (0.69, 0.57) after 5.0 s without progress; 23s back to aisle mode (moved 0.41 m) at (0.71, 0.17)
+h_block_FollowPathMPPI_L1_3        SUCC start_mode aisle  detour_on 1  10s detour on at (0.60, 0.58) after 5.0 s without progress; 19s back to aisle mode (moved 0.41 m) at (0.69, 0.18)
+h_block_FollowPathGoal_4           SUCC start_mode aisle  detour_on 1  9s detour on at (0.69, 0.57) after 5.0 s without progress; 24s back to aisle mode (moved 0.40 m) at (0.73, 0.17)
+h_block_FollowPathMPPI_L1_4        SUCC start_mode aisle  detour_on 1  15s detour on at (0.64, 0.55) after 5.0 s without progress; 24s back to aisle mode (moved 0.41 m) at (0.81, 0.18)
+h_block_FollowPathMPPI_L1_5        SUCC start_mode aisle  detour_on 1  12s detour on at (0.60, 0.58) after 5.0 s without progress; 22s back to aisle mode (moved 0.42 m) at (0.74, 0.19)
+h_block_FollowPathGoal_5           SUCC start_mode aisle  detour_on 1  9s detour on at (0.70, 0.57) after 5.0 s without progress; 24s back to aisle mode (moved 0.40 m) at (0.72, 0.16)
+h_block_FollowPathMPPI_L1_6        SUCC start_mode aisle  detour_on 2  13s detour on at (0.61, 0.58) after 5.0 s without progress; 23s back to aisle mode (moved 0.41 m) at (0.74, 0.20); 39s detour on at (1.67, 0.55) after 5.0 s without progress
+h_block_FollowPathGoal_6           SUCC start_mode aisle  detour_on 1  10s detour on at (0.69, 0.56) after 5.0 s without progress; 24s back to aisle mode (moved 0.41 m) at (0.77, 0.16)
+h_block_FollowPathGoal_7           SUCC start_mode aisle  detour_on 1  10s detour on at (0.70, 0.57) after 5.0 s without progress; 25s back to aisle mode (moved 0.40 m) at (0.75, 0.17)
+h_block_FollowPathMPPI_L1_7        SUCC start_mode aisle  detour_on 1  12s detour on at (0.59, 0.58) after 5.0 s without progress; 22s back to aisle mode (moved 0.40 m) at (0.74, 0.21)
+h_block_FollowPathGoal_8           SUCC start_mode aisle  detour_on 1  9s detour on at (0.72, 0.57) after 5.0 s without progress; 24s back to aisle mode (moved 0.40 m) at (0.74, 0.16)
+h_block_FollowPathMPPI_L1_8        SUCC start_mode aisle  detour_on 1  10s detour on at (0.62, 0.58) after 5.0 s without progress; 19s back to aisle mode (moved 0.40 m) at (0.68, 0.18)
+h_block_FollowPathMPPI_L1_9        SUCC start_mode aisle  detour_on 1  8s detour on at (0.54, 0.59) after 5.0 s without progress; 16s back to aisle mode (moved 0.41 m) at (0.66, 0.19)
+h_block_FollowPathGoal_9           SUCC start_mode aisle  detour_on 1  10s detour on at (0.71, 0.57) after 5.0 s without progress; 24s back to aisle mode (moved 0.40 m) at (0.75, 0.17)

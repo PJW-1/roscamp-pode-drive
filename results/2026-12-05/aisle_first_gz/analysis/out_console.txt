@@ -1,0 +1,144 @@
+# 칸별 요약 (analyze.py)
+cell	set	controller	scenario	n	success	truth_band	truth_wide	truth_none	plan_band	ok_and_band	detour_ge1	detour_ge3	detour_success	contact_legs	blocked_legs	blocked_events	rtf_lt09	rtf_min	start_detour	replaced	mean_time_ok	sd_time_ok	median_time_all	median_time_ok	median_path_all	min_body_m
+1	aisle_off	RPP	f_cart	10	10	10	0	0	6	10	0	0	0	0	0	0	0	1.000	0	9	14.186	0.840	13.922	13.922	1.146	0.035
+2	aisle_off	RPP	h_block	10	10	0	10	0	0	0	0	0	0	0	0	0	0	1.000	0	9	23.958	1.850	23.918	23.918	1.827	0.054
+3	aisle_off	MPPI L1	f_cart	10	10	9	1	0	4	9	0	0	0	0	0	0	0	1.000	0	10	17.411	3.619	17.234	17.234	1.163	0.039
+4	aisle_off	MPPI L1	h_block	10	9	0	10	0	0	0	0	0	0	0	5	17	0	1.000	0	10	40.796	17.708	41.074	30.400	1.829	0.046
+5	aisle_on	RPP	f_cart	10	10	10	0	0	10	10	9	0	0	0	7	7	0	1.000	0	9	22.790	4.029	24.128	24.128	1.144	0.017
+6	aisle_on	RPP	h_block	10	10	0	10	0	0	0	10	0	10	0	10	10	0	1.000	0	9	39.338	1.500	38.854	38.854	2.086	0.013
+7	aisle_on	MPPI L1	f_cart	10	10	10	0	0	10	10	0	0	0	0	0	0	0	1.000	0	10	14.451	1.065	14.130	14.130	1.136	0.023
+8	aisle_on	MPPI L1	h_block	10	10	0	10	0	0	0	10	0	10	0	8	8	0	1.000	0	10	37.596	2.412	37.494	37.494	1.945	0.049
+
+# 4절 실시간 비: 칸마다 0.9 미만 판 수가 2를 넘는가
+cell 1: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 2: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 3: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 4: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 5: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 6: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 7: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+cell 8: rtf<0.9 0 (min 1.000) -> 다시 돌기 없음
+
+# 5.1 끈 RPP 칸(1, 2)과 TT-55 기준선
+cell 1 f_cart: success>=9: OK
+cell 1 f_cart: contact_legs==0: OK
+cell 1 f_cart: median_time 13.92 in 14.12±15% [12.00,16.24]: OK
+cell 1 f_cart: median_path 1.146 in 1.149±10% [1.034,1.264]: OK
+cell 1 f_cart: truth_band 10 vs TT-55 10 (|diff|<=2): OK
+cell 2 h_block: success>=9: OK
+cell 2 h_block: contact_legs==0: OK
+cell 2 h_block: median_time 23.92 in 23.69±15% [20.14,27.24]: OK
+cell 2 h_block: median_path 1.827 in 1.834±10% [1.651,2.017]: OK
+cell 2 h_block: truth_band 0 vs TT-55 0 (|diff|<=2): OK
+5.1 결론: 기준선과 같은 수준
+
+# 5.2 켠 칸 판정
+[RPP] f_cart(cell 5): ok&truth_band 10/10 (>=8), success 10/10 (>=9), contact_legs 0 (==0) -> PASS
+[RPP] h_block(cell 6): success 10/10 (>=9), contact_legs 0 (==0), detour_success 10/10 success legs, success legs not detour-success 0 (==0) -> PASS
+[RPP] detour cost: on h_block mean(ok) 39.34 - off h_block mean(ok) 23.96 = 15.38 s (<=15) -> 우회는 되지만 느리다; (all-leg means 39.34 - 23.96 = 15.38)
+[RPP] cell 5: detour>=3 legs 0 (<=1 ok) -> OK; blocked legs 7 (<=2 ok) -> 멈춘 자리와 모드 적기; start_detour 0
+[RPP] cell 6: detour>=3 legs 0 (<=1 ok) -> OK; blocked legs 10 (<=2 ok) -> 멈춘 자리와 모드 적기; start_detour 0
+[RPP] 판정: 통로 먼저, 막히면 우회가 Gazebo에서 된다
+[MPPI L1] f_cart(cell 7): ok&truth_band 10/10 (>=8), success 10/10 (>=9), contact_legs 0 (==0) -> PASS
+[MPPI L1] h_block(cell 8): success 10/10 (>=9), contact_legs 0 (==0), detour_success 10/10 success legs, success legs not detour-success 0 (==0) -> PASS
+[MPPI L1] detour cost: on h_block mean(ok) 37.60 - off h_block mean(ok) 40.80 = -3.20 s (<=15) -> OK; (all-leg means 37.60 - 45.82 = -8.22)
+[MPPI L1] cell 7: detour>=3 legs 0 (<=1 ok) -> OK; blocked legs 0 (<=2 ok) -> OK; start_detour 0
+[MPPI L1] cell 8: detour>=3 legs 0 (<=1 ok) -> OK; blocked legs 8 (<=2 ok) -> 멈춘 자리와 모드 적기; start_detour 0
+[MPPI L1] 판정: 통로 먼저, 막히면 우회가 Gazebo에서 된다
+
+# 판별 (모든 칸)
+-- cell 1 aisle_off RPP f_cart
+  rep 0: SUCC ok=True t=15.94 path=1.205 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.058 blocked=0 rtf=1.000 end_err=0.040 replaced=False 
+  rep 1: SUCC ok=True t=13.83 path=1.148 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.055 blocked=0 rtf=1.000 end_err=0.042 replaced=True 
+  rep 2: SUCC ok=True t=14.45 path=1.139 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.035 blocked=0 rtf=1.000 end_err=0.045 replaced=True 
+  rep 3: SUCC ok=True t=13.36 path=1.146 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.049 blocked=0 rtf=1.000 end_err=0.040 replaced=True 
+  rep 4: SUCC ok=True t=14.52 path=1.146 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.053 blocked=0 rtf=1.000 end_err=0.037 replaced=True 
+  rep 5: SUCC ok=True t=15.12 path=1.151 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.053 blocked=0 rtf=1.000 end_err=0.037 replaced=True 
+  rep 6: SUCC ok=True t=13.25 path=1.143 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.049 blocked=0 rtf=1.000 end_err=0.047 replaced=True 
+  rep 7: SUCC ok=True t=13.73 path=1.141 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.052 blocked=0 rtf=1.000 end_err=0.048 replaced=True 
+  rep 8: SUCC ok=True t=13.65 path=1.144 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.048 blocked=0 rtf=1.000 end_err=0.047 replaced=True 
+  rep 9: SUCC ok=True t=14.02 path=1.152 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.051 blocked=0 rtf=1.000 end_err=0.043 replaced=True 
+-- cell 2 aisle_off RPP h_block
+  rep 0: SUCC ok=True t=26.17 path=1.833 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.066 blocked=0 rtf=1.000 end_err=0.038 replaced=False 
+  rep 1: SUCC ok=True t=25.20 path=1.827 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.067 blocked=0 rtf=1.000 end_err=0.033 replaced=True 
+  rep 2: SUCC ok=True t=23.99 path=1.850 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.068 blocked=0 rtf=1.000 end_err=0.029 replaced=True 
+  rep 3: SUCC ok=True t=22.69 path=1.827 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.069 blocked=0 rtf=1.000 end_err=0.038 replaced=True 
+  rep 4: SUCC ok=True t=23.85 path=1.824 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.067 blocked=0 rtf=1.000 end_err=0.036 replaced=True 
+  rep 5: SUCC ok=True t=22.93 path=1.831 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.067 blocked=0 rtf=1.000 end_err=0.036 replaced=True 
+  rep 6: SUCC ok=True t=26.84 path=1.815 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.065 blocked=0 rtf=1.000 end_err=0.041 replaced=True 
+  rep 7: SUCC ok=True t=23.53 path=1.823 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.063 blocked=0 rtf=1.000 end_err=0.038 replaced=True 
+  rep 8: SUCC ok=True t=20.33 path=1.691 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.054 blocked=0 rtf=1.000 end_err=0.058 replaced=True 
+  rep 9: SUCC ok=True t=24.06 path=1.829 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.067 blocked=0 rtf=1.000 end_err=0.030 replaced=True 
+-- cell 3 aisle_off MPPI L1 f_cart
+  rep 0: SUCC ok=True t=26.27 path=1.817 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.062 blocked=0 rtf=1.000 end_err=0.025 replaced=True 
+  rep 1: SUCC ok=True t=17.32 path=1.160 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.059 blocked=0 rtf=1.000 end_err=0.048 replaced=True 
+  rep 2: SUCC ok=True t=13.90 path=1.154 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.053 blocked=0 rtf=1.000 end_err=0.046 replaced=True 
+  rep 3: SUCC ok=True t=17.57 path=1.148 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.053 blocked=0 rtf=1.000 end_err=0.045 replaced=True 
+  rep 4: SUCC ok=True t=14.61 path=1.165 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.050 blocked=0 rtf=1.000 end_err=0.048 replaced=True 
+  rep 5: SUCC ok=True t=17.62 path=1.191 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.039 blocked=0 rtf=1.000 end_err=0.035 replaced=True 
+  rep 6: SUCC ok=True t=16.28 path=1.147 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.049 blocked=0 rtf=1.000 end_err=0.047 replaced=True 
+  rep 7: SUCC ok=True t=17.15 path=1.210 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.047 blocked=0 rtf=1.000 end_err=0.049 replaced=True 
+  rep 8: SUCC ok=True t=19.60 path=1.214 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.054 blocked=0 rtf=1.000 end_err=0.045 replaced=True 
+  rep 9: SUCC ok=True t=13.80 path=1.139 truth_band=True plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.057 blocked=0 rtf=1.000 end_err=0.043 replaced=True 
+-- cell 4 aisle_off MPPI L1 h_block
+  rep 0: SUCC ok=True t=25.07 path=1.807 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.059 blocked=0 rtf=1.000 end_err=0.036 replaced=True 
+  rep 1: SUCC ok=True t=51.75 path=1.932 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.062 blocked=2 rtf=1.000 end_err=0.036 replaced=True blocked_at 8.7s@(0.57,0.31) mode=aisle->aisle | 18.7s@(0.57,0.31) mode=aisle->aisle
+  rep 2: SUCC ok=True t=68.46 path=2.215 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.046 blocked=3 rtf=1.000 end_err=0.028 replaced=True blocked_at 8.9s@(0.59,0.32) mode=aisle->aisle | 18.9s@(0.57,0.30) mode=aisle->aisle | 43.5s@(1.26,0.20) mode=aisle->aisle
+  rep 3: TIME ok=False t=91.00 path=1.285 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.048 blocked=7 rtf=1.000 end_err=0.808 replaced=True blocked_at 5.8s@(0.53,0.41) mode=aisle->aisle | 21.3s@(0.57,0.36) mode=aisle->aisle | 33.3s@(0.58,0.34) mode=aisle->aisle | 43.3s@(0.57,0.35) mode=aisle->aisle | 53.3s@(0.58,0.35) mode=aisle->aisle | 63.3s@(0.59,0.34) mode=aisle->aisle | 73.3s@(0.60,0.33) mode=aisle->aisle
+  rep 4: SUCC ok=True t=52.21 path=1.878 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.048 blocked=2 rtf=1.000 end_err=0.038 replaced=True blocked_at 7.9s@(0.56,0.36) mode=aisle->aisle | 17.9s@(0.59,0.34) mode=aisle->aisle
+  rep 5: SUCC ok=True t=26.16 path=1.843 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.062 blocked=0 rtf=1.000 end_err=0.038 replaced=True 
+  rep 6: SUCC ok=True t=25.79 path=1.782 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.051 blocked=0 rtf=1.000 end_err=0.038 replaced=True 
+  rep 7: SUCC ok=True t=62.13 path=2.015 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.051 blocked=3 rtf=1.000 end_err=0.029 replaced=True blocked_at 5.5s@(0.56,0.37) mode=aisle->aisle | 15.5s@(0.58,0.35) mode=aisle->aisle | 25.5s@(0.59,0.33) mode=aisle->aisle
+  rep 8: SUCC ok=True t=30.40 path=1.816 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.060 blocked=0 rtf=1.000 end_err=0.037 replaced=True 
+  rep 9: SUCC ok=True t=25.20 path=1.795 truth_band=False plan_band=False detour_on=0 start=aisle contacts=0 body_min=0.051 blocked=0 rtf=1.000 end_err=0.037 replaced=True 
+-- cell 5 aisle_on RPP f_cart
+  rep 0: SUCC ok=True t=25.04 path=1.149 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.023 blocked=1 rtf=1.000 end_err=0.036 replaced=False blocked_at 4.3s@(0.69,0.57) mode=aisle->detour
+  rep 1: SUCC ok=True t=25.10 path=1.148 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.028 blocked=1 rtf=1.000 end_err=0.037 replaced=True blocked_at 4.1s@(0.68,0.57) mode=aisle->detour
+  rep 2: SUCC ok=True t=27.75 path=1.145 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.028 blocked=1 rtf=1.000 end_err=0.050 replaced=True blocked_at 4.2s@(0.67,0.57) mode=aisle->detour
+  rep 3: SUCC ok=True t=19.60 path=1.140 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.030 blocked=0 rtf=1.000 end_err=0.048 replaced=True 
+  rep 4: SUCC ok=True t=13.34 path=1.125 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.017 blocked=0 rtf=1.000 end_err=0.044 replaced=True 
+  rep 5: SUCC ok=True t=20.64 path=1.144 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.019 blocked=0 rtf=1.000 end_err=0.046 replaced=True 
+  rep 6: SUCC ok=True t=24.13 path=1.149 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.030 blocked=1 rtf=1.000 end_err=0.037 replaced=True blocked_at 4.4s@(0.68,0.57) mode=aisle->detour
+  rep 7: SUCC ok=True t=23.89 path=1.144 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.043 blocked=1 rtf=1.000 end_err=0.040 replaced=True blocked_at 4.1s@(0.65,0.57) mode=aisle->detour
+  rep 8: SUCC ok=True t=24.13 path=1.129 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.024 blocked=1 rtf=1.000 end_err=0.058 replaced=True blocked_at 4.3s@(0.68,0.57) mode=aisle->detour
+  rep 9: SUCC ok=True t=24.28 path=1.139 truth_band=True plan_band=True detour_on=1 start=aisle contacts=0 body_min=0.040 blocked=1 rtf=1.000 end_err=0.055 replaced=True blocked_at 4.0s@(0.65,0.57) mode=aisle->detour
+-- cell 6 aisle_on RPP h_block
+  rep 0: SUCC ok=True t=43.13 path=2.056 truth_band=False plan_band=False detour_on=2 start=aisle contacts=0 body_min=0.022 blocked=1 rtf=1.000 end_err=0.037 replaced=False blocked_at 3.9s@(0.66,0.57) mode=aisle->detour
+  rep 1: SUCC ok=True t=39.60 path=2.100 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.019 blocked=1 rtf=1.000 end_err=0.032 replaced=True blocked_at 4.2s@(0.66,0.57) mode=aisle->detour
+  rep 2: SUCC ok=True t=38.02 path=2.100 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.013 blocked=1 rtf=1.000 end_err=0.033 replaced=True blocked_at 4.1s@(0.66,0.57) mode=aisle->detour
+  rep 3: SUCC ok=True t=39.03 path=2.070 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.017 blocked=1 rtf=1.000 end_err=0.038 replaced=True blocked_at 4.0s@(0.66,0.58) mode=aisle->detour
+  rep 4: SUCC ok=True t=40.11 path=2.067 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.024 blocked=1 rtf=1.000 end_err=0.039 replaced=True blocked_at 4.1s@(0.66,0.57) mode=aisle->detour
+  rep 5: SUCC ok=True t=38.09 path=2.077 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.019 blocked=1 rtf=1.000 end_err=0.033 replaced=True blocked_at 4.2s@(0.66,0.57) mode=aisle->detour
+  rep 6: SUCC ok=True t=38.45 path=2.084 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.021 blocked=1 rtf=1.000 end_err=0.038 replaced=True blocked_at 4.2s@(0.66,0.57) mode=aisle->detour
+  rep 7: SUCC ok=True t=39.66 path=2.100 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.016 blocked=1 rtf=1.000 end_err=0.030 replaced=True blocked_at 4.0s@(0.66,0.58) mode=aisle->detour
+  rep 8: SUCC ok=True t=38.68 path=2.118 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.015 blocked=1 rtf=1.000 end_err=0.040 replaced=True blocked_at 4.3s@(0.67,0.57) mode=aisle->detour
+  rep 9: SUCC ok=True t=38.62 path=2.087 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.016 blocked=1 rtf=1.000 end_err=0.034 replaced=True blocked_at 4.1s@(0.66,0.57) mode=aisle->detour
+-- cell 7 aisle_on MPPI L1 f_cart
+  rep 0: SUCC ok=True t=16.29 path=1.137 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.039 blocked=0 rtf=1.000 end_err=0.048 replaced=True 
+  rep 1: SUCC ok=True t=15.30 path=1.130 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.027 blocked=0 rtf=1.000 end_err=0.048 replaced=True 
+  rep 2: SUCC ok=True t=13.90 path=1.140 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.031 blocked=0 rtf=1.000 end_err=0.045 replaced=True 
+  rep 3: SUCC ok=True t=14.98 path=1.136 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.028 blocked=0 rtf=1.000 end_err=0.050 replaced=True 
+  rep 4: SUCC ok=True t=15.68 path=1.144 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.027 blocked=0 rtf=1.000 end_err=0.036 replaced=True 
+  rep 5: SUCC ok=True t=13.00 path=1.144 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.039 blocked=0 rtf=1.000 end_err=0.033 replaced=True 
+  rep 6: SUCC ok=True t=14.34 path=1.136 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.044 blocked=0 rtf=1.000 end_err=0.044 replaced=True 
+  rep 7: SUCC ok=True t=13.50 path=1.132 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.028 blocked=0 rtf=1.000 end_err=0.037 replaced=True 
+  rep 8: SUCC ok=True t=13.92 path=1.125 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.028 blocked=0 rtf=1.000 end_err=0.051 replaced=True 
+  rep 9: SUCC ok=True t=13.61 path=1.132 truth_band=True plan_band=True detour_on=0 start=aisle contacts=0 body_min=0.023 blocked=0 rtf=1.000 end_err=0.037 replaced=True 
+-- cell 8 aisle_on MPPI L1 h_block
+  rep 0: SUCC ok=True t=35.67 path=1.859 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.057 blocked=1 rtf=1.000 end_err=0.028 replaced=True blocked_at 3.2s@(0.55,0.61) mode=aisle->detour
+  rep 1: SUCC ok=True t=38.85 path=1.920 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.049 blocked=1 rtf=1.000 end_err=0.040 replaced=True blocked_at 5.0s@(0.58,0.59) mode=aisle->detour
+  rep 2: SUCC ok=True t=37.43 path=1.946 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.065 blocked=1 rtf=1.000 end_err=0.027 replaced=True blocked_at 3.5s@(0.58,0.58) mode=aisle->detour
+  rep 3: SUCC ok=True t=36.47 path=1.952 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.064 blocked=0 rtf=1.000 end_err=0.033 replaced=True 
+  rep 4: SUCC ok=True t=40.89 path=2.051 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.071 blocked=1 rtf=1.000 end_err=0.028 replaced=True blocked_at 5.4s@(0.61,0.58) mode=aisle->detour
+  rep 5: SUCC ok=True t=39.41 path=1.944 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.068 blocked=1 rtf=1.000 end_err=0.032 replaced=True blocked_at 3.3s@(0.56,0.59) mode=aisle->detour
+  rep 6: SUCC ok=True t=40.91 path=1.958 truth_band=False plan_band=False detour_on=2 start=aisle contacts=0 body_min=0.049 blocked=1 rtf=1.000 end_err=0.025 replaced=True blocked_at 3.2s@(0.56,0.60) mode=aisle->detour
+  rep 7: SUCC ok=True t=37.56 path=1.873 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.057 blocked=1 rtf=1.000 end_err=0.035 replaced=True blocked_at 3.4s@(0.56,0.59) mode=aisle->detour
+  rep 8: SUCC ok=True t=34.71 path=1.948 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.068 blocked=1 rtf=1.000 end_err=0.035 replaced=True blocked_at 3.3s@(0.58,0.59) mode=aisle->detour
+  rep 9: SUCC ok=True t=34.08 path=1.892 truth_band=False plan_band=False detour_on=1 start=aisle contacts=0 body_min=0.069 blocked=0 rtf=1.000 end_err=0.033 replaced=True 
+
+# 빌드 확인 (launch_1.out 의 Rules 줄)
+aisle_off f_cart: Rules lines 0, mode lines 0, first: None
+aisle_off h_block: Rules lines 0, mode lines 0, first: None
+aisle_on f_cart: Rules lines 1, mode lines 52, first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait
+aisle_on h_block: Rules lines 1, mode lines 84, first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait
+rc=0

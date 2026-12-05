@@ -1,0 +1,61 @@
+5:[WARN] [1796431909.549944164] [nav_bench]: teleported to the start (reset 1)
+7:[WARN] [1796431960.504404634] [nav_bench]: teleported to the start (reset 2)
+9:[WARN] [1796432038.821400998] [nav_bench]: teleported to the start (reset 3)
+11:[WARN] [1796432090.668311285] [nav_bench]: teleported to the start (reset 4)
+13:[WARN] [1796432185.496956158] [nav_bench]: teleported to the start (reset 5)
+15:[WARN] [1796432235.253041983] [nav_bench]: teleported to the start (reset 6)
+17:[WARN] [1796432284.208614725] [nav_bench]: teleported to the start (reset 7)
+18:[INFO] [1796432375.732376431] [nav_bench]: leg h_block_FollowPathMPPI_L1_3.json: TIMEOUT 91.0 s
+19:[WARN] [1796432393.816354840] [nav_bench]: teleported to the start (reset 8)
+21:[WARN] [1796432443.953444380] [nav_bench]: teleported to the start (reset 9)
+23:[WARN] [1796432522.528391467] [nav_bench]: teleported to the start (reset 10)
+25:[WARN] [1796432575.117354237] [nav_bench]: teleported to the start (reset 11)
+27:[WARN] [1796432623.953347185] [nav_bench]: teleported to the start (reset 12)
+29:[WARN] [1796432675.969575375] [nav_bench]: teleported to the start (reset 13)
+31:[WARN] [1796432728.676305182] [nav_bench]: teleported to the start (reset 14)
+33:[WARN] [1796432778.224441812] [nav_bench]: teleported to the start (reset 15)
+35:[WARN] [1796432866.252796576] [nav_bench]: teleported to the start (reset 16)
+37:[WARN] [1796432913.368614563] [nav_bench]: teleported to the start (reset 17)
+38:[INFO] [1796432944.277421115] [nav_bench]: leg h_block_FollowPathMPPI_L1_8.json: SUCCEEDED 30.4 s
+39:[WARN] [1796432969.908548627] [nav_bench]: teleported to the start (reset 18)
+41:[WARN] [1796433021.428256947] [nav_bench]: teleported to the start (reset 19)
+43:bench h_block: 10/10 repeats, 19 resets
+   42 /home/pjw/gz_runs/aisle_off/f_cart/bench.out
+   43 /home/pjw/gz_runs/aisle_off/h_block/bench.out
+   42 /home/pjw/gz_runs/aisle_on/f_cart/bench.out
+   43 /home/pjw/gz_runs/aisle_on/h_block/bench.out
+  170 total
+f_cart start 2026-12-05T10:11:19+09:00 avail 15277MB domain 92 args aisle_first:=true nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/w5-aisle/sim/fleet_gz_sim/nav_overrides/mppi_levels_20hz.yaml lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 10/10 repeats, 19 resets
+f_cart end 2026-12-05T10:28:16+09:00
+h_block start 2026-12-05T10:31:16+09:00 avail 15272MB domain 92 args aisle_first:=true nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/w5-aisle/sim/fleet_gz_sim/nav_overrides/mppi_levels_20hz.yaml lidar_noise:=0.003
+h_block: exit 0, bench h_block: 10/10 repeats, 19 resets
+f_cart start 2026-12-05T09:33:44+09:00 avail 15276MB domain 92 args aisle_first:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/w5-aisle/sim/fleet_gz_sim/nav_overrides/mppi_levels_20hz.yaml lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 10/10 repeats, 19 resets
+f_cart end 2026-12-05T09:47:40+09:00
+h_block start 2026-12-05T09:50:40+09:00 avail 15271MB domain 92 args aisle_first:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/w5-aisle/sim/fleet_gz_sim/nav_overrides/mppi_levels_20hz.yaml lidar_noise:=0.003
+h_block: exit 0, bench h_block: 10/10 repeats, 19 resets
+h_block end 2026-12-05T10:11:19+09:00
+TIMEOUT 439.456 530.456 False 91.0000582099965
+0.0 0.49 0.625
+4.5 0.519 0.45
+9.0 0.536 0.391
+13.5 0.526 0.405
+18.0 0.546 0.379
+22.5 0.599 0.326
+27.0 0.592 0.332
+31.5 0.59 0.334
+36.0 0.561 0.367
+40.5 0.555 0.375
+45.0 0.565 0.362
+49.5 0.567 0.36
+54.0 0.575 0.353
+58.5 0.573 0.354
+63.0 0.582 0.342
+67.5 0.596 0.328
+72.0 0.597 0.327
+76.5 0.593 0.329
+81.0 0.584 0.337
+85.5 0.602 0.307
+90.0 0.934 0.165
+last 91.0 0.935 0.165

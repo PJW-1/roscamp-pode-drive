@@ -1,0 +1,2 @@
+f_cart 10 time median 14.12 path median 1.149 truth_in_band 10 plan_in_band 3 rtf [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+h_block 10 time median 23.69 path median 1.834 truth_in_band 0 plan_in_band 0 rtf [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
