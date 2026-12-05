@@ -997,6 +997,10 @@ class Cleaning:
         """만나서 비키기를 했거나 비키는 중이면 True."""
         if job.stage not in (LINES, BACK, EDGE):
             return False
+        if job.edge_stranded is not None:
+            # 서 있는 동안은 비키기 길을 못 보낸다(_clean_make_way). 메인 틱이 쓸기 검사를 지난 벗어나는
+            # 다리를 보내게 둔다. 검사를 못 지나면 _clean_edge_off가 이미 세워 두었다
+            return False
         going_out = (job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK)
                      and job.goal_id is not None)
         changed = self._yield_end_in_the_way(job) if going_out else None

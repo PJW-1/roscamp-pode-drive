@@ -527,3 +527,33 @@ def test_v7_while_still_marked_stranded_it_does_not_make_way_even_if_the_escape_
     m = w.t._robots[CLEANER_NAME]
     assert plan.edge_clear([here, plan.escape(here)])
     assert w.t._clean_make_way(m, SimpleNamespace(name="pode1"), "test") is False
+
+
+def _meeting(w, monkeypatch):
+    """운반 로봇과 만나는 중인 것으로 만든다(_clean_meeting이 늘 만남을 돌려준다)."""
+    from types import SimpleNamespace
+    other = SimpleNamespace(name="pode1")
+    monkeypatch.setattr(w.t, "_clean_meeting", lambda m, job: (other, "test"))
+
+
+def test_v7_stranded_cleaner_leaves_by_the_checked_escape_even_while_meeting_a_carrier(monkeypatch):
+    # Codex 검토((b) 3회차): 만남 처리가 True를 돌려 메인 틱이 벗어나는 다리를 못 만들던 결함
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch, refuse=False)
+    _meeting(w, monkeypatch)
+    sent = len(w.events("CLEAN_SENT"))
+    first = plan.escape(here)
+    assert first is not None
+    w.step()
+    assert len(w.events("CLEAN_SENT")) == sent + 1
+    assert [tuple(p[:2]) for p in w.moves()[-1].path[:2]] == [tuple(here), tuple(first)]
+
+
+def test_v7_stranded_cleaner_stays_while_meeting_a_carrier_if_the_escape_fails_the_sweep_check(monkeypatch):
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch)
+    _meeting(w, monkeypatch)
+    sent = len(w.events("CLEAN_SENT"))
+    for _ in range(20):
+        w.step()
+    assert len(w.events("CLEAN_SENT")) == sent and job.edge_stranded == 0
