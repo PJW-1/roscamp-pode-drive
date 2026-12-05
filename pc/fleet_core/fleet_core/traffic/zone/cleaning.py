@@ -1723,7 +1723,8 @@ class Cleaning:
     def _clean_split(self, m, job, k: int) -> None:
         """줄 k에서 서 있는 운반 로봇 둘레(clean_conflict_reach_m) 안 조각을 뺀다.
         앞 조각은 줄 k로 남고 뒤 조각은 새 줄로 바로 다음에 둔다.
-        뺀 조각은 이 바퀴의 못 덮은 칸이다(다시 가지 않는다). 줄 전체가 둘레 안이면 나누지 않는다(지금처럼 기다리고 미룬다)."""
+        뺀 조각은 이 바퀴의 못 덮은 칸이다(다시 가지 않는다).
+        줄 전체가 둘레 안이면 나누지 않는다(지금처럼 기다리고 미룬다)."""
         plan, reach = self._clean_plan, self.params.clean_conflict_reach_m
         res = plan.grid.res
         for other in self._robots.values():

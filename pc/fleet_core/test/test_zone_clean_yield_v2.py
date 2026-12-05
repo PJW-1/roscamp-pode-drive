@@ -306,7 +306,8 @@ def test_off_a_node_a_parked_robot_holds_holds_back_the_line():
 
 
 def test_on_a_node_a_parked_robot_holds_still_holds_back_the_line_and_so_does_its_body():
-    """쥔 지점 검사는 서 있는 로봇에도 그대로다(빼면 d2 seed 4에서 도크를 나오는 로봇 뒤를 막았다)."""
+    """쥔 지점 검사는 서 있는 로봇에도 그대로다.
+    빼면 d2 seed 4에서 도크를 나오는 로봇 뒤를 막았다."""
     t, c, o = _traffic(other=(0.38, 0.10), clean_parked_static=True)
     assert t.grants.force("pode1", [], ["E-2"])
     leg = t._leg(LINE, "clean_line_0", LINE_PTS, None, 0)
