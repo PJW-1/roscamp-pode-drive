@@ -18,8 +18,9 @@ Gazebo 확인은 7절의 명령으로 주 세션이 한다.
   `LOCALIZING`이고 move · retreat · order · (동작 없음) 도킹은 `NAV_UNAVAILABLE`로 끝낸다. [확정] `test_core.py`,
   `test_order.py`의 새 시험.
 - Nav2가 준비되고 자세 · 스캔 · AMCL 지도(`map_fine`)가 다 오면 `settle_s`(2 s) 기다린 뒤 지금 AMCL 자세로
-  점수를 잰다. 스캔은 받은 지 1 s 안의 것만 쓴다(라이다가 멈춘 뒤 옮겨진 로봇을 옛 스캔으로 통과시키지
-  않게). 자세는 기존 `pose_timeout_s`(1 s) 안의 TF만 쓴다.
+  점수를 잰다. 스캔은 받은 지 1 s 안이고 측정 시각(header.stamp)도 노드 시계로 1 s 안인 것만 쓴다
+  (라이다가 멈춘 뒤 옮겨진 로봇을 옛 스캔으로 통과시키지 않게). 라이다 시계가 노드 시계와 1 s 넘게 어긋나면
+  계속 LOCALIZING으로 남는다(안전한 쪽). 자세는 기존 `pose_timeout_s`(1 s) 안의 TF만 쓴다.
 - 점수: 지도에서 쏜 거리(기대 거리)와 잰 거리를 빔마다 비교해, 쓴 빔 가운데 차가 `hit_m` 안인 비율.
   - 쓰는 빔: 반사가 있고(inf, nan, `range_max` 이상은 뺌), 지도 벽이 `near_min_m`(0.20 m)~`use_max_m`(1.5 m)
     안에 있는 빔. 지도가 빈 곳이나 먼 곳을 보는 빔은 뺀다.
@@ -156,8 +157,8 @@ Gazebo 확인은 7절의 명령으로 주 세션이 한다.
   차지된 실제 자리 대신 틀린 자리를 고르지 않기, 대칭 복도에서 복구 거절, 상태 기계(기다림 · 통과 · 복구 ·
   복구 끔 · 운영자가 고침 · 횟수 상한).
 - `test_core.py`, `test_order.py`: 막는 동안 LOCALIZING과 goal 거절.
-- `test_ros_loc_trust.py` 3개(ROS): 실제 노드에 지도 · 스캔을 주면 맞는 스캔은 IDLE, 25 cm 떨어진 스캔은
-  LOCALIZING만 내고 detail에 `START_POSE_SUSPECT`, 스캔이 멈추면 옛 스캔으로 IDLE이 되지 않음.
+- `test_ros_loc_trust.py` 4개(ROS): 실제 노드에 지도 · 스캔을 주면 맞는 스캔은 IDLE, 25 cm 떨어진 스캔은
+  LOCALIZING만 내고 detail에 `START_POSE_SUSPECT`, 스캔이 멈추거나 측정 시각이 오래되면 IDLE이 되지 않음.
 - `test_launch.py`: launch 인자 기본 꺼짐과 노드 파라미터 연결.
 - `pc/fleet_core/test/test_start_pose_note.py`: 의심 글은 ERROR 사건, 복구 글은 WARN 사건.
 - `pc/fleet_manager/test/test_adapters.py`: START_POSE_ 글을 코어에 넘김.
@@ -219,4 +220,9 @@ ros2 launch fleet_gz_sim gz.launch.py layout:=v7 fsm_loc_trust:=true fsm_loc_tru
   이웃 로봇 빔 빼기와 차지된 자리 빼기가 Gazebo 시작에서는 작동하지 않는다. 이웃 빼기가 없으면 맞는 자리
   점수가 Gazebo 지도에서 최대 0.08 낮아졌고(최소 0.73), 실물 지도에서는 차이가 없었다(이웃 대부분이
   `near_min_m` 안이거나 칸막이 뒤). [확정] 스크래치 탐색, 자리마다 4판.
+- 복구 후보 고르기는 PC에서 약 1 s 걸렸다(pytest `--durations`, 자리 3 × 방향 17 × 위치 9). Pi4에서는
+  재지 않았다. 고르는 동안 쓴 스캔은 고르기 전에만 나이를 본다: 그 1 s 사이에 로봇이 옮겨지면 옛 스캔으로
+  다시 놓을 수 있다(Codex 재검토 지적). 다시 놓은 뒤 새 스캔으로 한 번 더 재서 통과해야 IDLE이 되므로
+  틀린 자세로 goal을 받지는 않는다고 본다. 발행 직전 나이 검사는 Pi4에서 고르기가 1 s를 넘으면 복구를 늘
+  막으므로 넣지 않았다. [추측]
 - 사람이 출발 자리 앞에 서 있으면 점수가 낮아져 멈추고 경보가 난다(안전한 쪽).

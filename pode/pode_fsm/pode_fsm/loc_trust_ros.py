@@ -83,6 +83,10 @@ class StartWatch:
             f"(threshold {self.p.threshold:.2f}, recover {cfg['recover']}, slots {slots})")
 
     def _on_scan(self, msg: LaserScan) -> None:
+        # 측정 시각도 본다: 늦게 도착한 옛 스캔은 받은 시각만으로는 새것처럼 보인다
+        age = (self._node.get_clock().now() - Time.from_msg(msg.header.stamp)).nanoseconds * 1e-9
+        if age > SCAN_FRESH_S:
+            return
         with self._guard:
             self._scan = (msg, time.monotonic())
 
