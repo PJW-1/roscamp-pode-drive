@@ -821,7 +821,8 @@ RPP = "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
 @pytest.mark.parametrize("value", [None, "false"])
 def test_without_people_stop_the_controllers_are_exactly_as_before(value):
     more = {} if value is None else {"people_stop": value, "person_near": "true",
-                                     "people_stop_controllers": "FollowPath"}
+                                     "people_stop_controllers": "FollowPath",
+                                     "people_stop_hold": "true", "people_stop_diag": "true"}
     base = _controllers(_expand("false")[1])
     server = _controllers(_expand("false", **more)[1])
     assert server == base
@@ -865,12 +866,29 @@ def test_a_bad_people_stop_controller_list_stops_the_launch(names):
         _expand("false", people_stop="true", people_stop_controllers=names)
 
 
-@pytest.mark.parametrize("name", ["people_stop", "person_near"])
+@pytest.mark.parametrize("name", ["people_stop", "person_near", "people_stop_hold",
+                                  "people_stop_diag"])
 def test_a_people_switch_that_is_not_true_or_false_stops_the_launch(name):
     from launch.substitutions.substitution_failure import SubstitutionFailure
-    more = {"people_stop": "true"} if name == "person_near" else {}
+    more = {"people_stop": "true"} if name != "people_stop" else {}
     with pytest.raises((ValueError, SubstitutionFailure), match=f"{name} must be true or false"):
         _expand("false", **{**more, name: "yes"})
+
+
+# 12-05 Gazebo 실패 고침(기다림 고정 띠)과 감지 상태 기록: 따로 켤 때만 값을 넣는다(끄면 플러그인 기본값 = 끔)
+def test_people_stop_hold_and_diag_are_set_only_when_asked():
+    names = ("FollowPath", "FollowPathThrough", "FollowPathGoal")
+    off = _controllers(_expand("false", people_stop="true")[1])
+    for name in names:
+        assert "hold_band_on_wait" not in off[name]["people"]
+        assert "diag_topic" not in off[name]["people"]
+    on = _controllers(_expand("false", people_stop="true", people_stop_hold="true",
+                              people_stop_diag="true")[1])
+    for name in names:
+        assert on[name]["people"]["hold_band_on_wait"] is True
+        assert on[name]["people"]["diag_topic"] == "people_diag"
+    assert {k: v for k, v in on["FollowPath"]["people"].items()
+            if k not in ("hold_band_on_wait", "diag_topic")} == off["FollowPath"]["people"]
 
 
 # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 가므로 people_stop이 그것도 감싼다(목록에 없어도)

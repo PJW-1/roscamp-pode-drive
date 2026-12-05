@@ -140,8 +140,14 @@ def people_controllers(text: str) -> tuple[str, ...]:
     return names
 
 
-def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = False) -> dict:
+PEOPLE_DIAG_TOPIC = "people_diag"  # 감지 상태 기록(std_msgs/String JSON, 로봇 namespace 안)
+
+
+def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = False,
+                     hold: bool = False, diag: bool = False) -> dict:
     """names의 controller마다 plugin을 PeopleStop으로 바꾸고 원래 plugin을 people.inner_controller에 둔다.
+    hold: 기다림 고정 띠(hold_band_on_wait)를 켠다. diag: 감지 상태를 people_diag에 낸다. 끄면 값을 넣지 않는다
+    (플러그인 기본값 = 끔).
     품은 controller는 같은 이름으로 원래 값을 그대로 읽는다. 감속 구간 시작 속도는 그 controller의
     desired_linear_vel(없으면 MPPI의 vx_max, 그것도 없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다.
     FollowPathMPPI(RotationShim -> TimingShim -> MPPI)도 같은 이름 아래 값을 그대로 읽으므로 맨 바깥에서 감싼다."""
@@ -157,6 +163,10 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
         people.update(inner_controller=block["plugin"], person_near=bool(person_near),
                       max_speed=float(block.get("desired_linear_vel",
                                                 block.get("vx_max", PEOPLE_DEFAULT_SPEED))))
+        if hold:
+            people["hold_band_on_wait"] = True
+        if diag:
+            people["diag_topic"] = PEOPLE_DIAG_TOPIC
         block["plugin"] = PEOPLE_STOP
         block["people"] = people
     return data

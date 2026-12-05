@@ -45,6 +45,10 @@ ARGS = {
                           " 더하지 않는다(10 Hz MPPI 단계 묶음)"),
     "people_stop": ("false", "true면 사람 앞 정지(TT-73, pode_people_stop): 앞으로 가는 controller 셋이"
                              " 경로 띠 안의 지도에 없는 라이다 점 앞에서 감속 · 정지한다. false면 main과 같다"),
+    "people_stop_hold": ("false", "people_stop:=true일 때 true면 기다림 고정 띠: 기다림을 시작한 때의 띠로"
+                                  " 계속 보고 그 띠와 로봇 둘레 반경이 비어야 다시 간다(12-05 실패 고침)"),
+    "people_stop_diag": ("false", "people_stop:=true일 때 true면 감지 상태를 /<로봇>/people_diag"
+                                  "(std_msgs/String, JSON 한 줄)에 낸다"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
@@ -96,6 +100,11 @@ def _start(context):
     people = value("people_stop").strip().lower()
     if people not in ("true", "false", "1", "0"):
         raise ValueError(f"people_stop must be true or false, got {people!r}")
+    people_more = {name: value(name).strip().lower() for name in ("people_stop_hold",
+                                                                    "people_stop_diag")}
+    for name, text in people_more.items():
+        if text not in ("true", "false", "1", "0"):
+            raise ValueError(f"{name} must be true or false, got {text!r}")
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
     mask_file = value("keepout_mask_file").strip()
@@ -136,6 +145,8 @@ def _start(context):
                                    plan_keep=keep in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    people_stop=people in ("true", "1"),
+                                   people_hold=people_more["people_stop_hold"] in ("true", "1"),
+                                   people_diag=people_more["people_stop_diag"] in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

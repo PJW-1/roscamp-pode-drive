@@ -74,6 +74,7 @@ public:
     scan_new_ = true;
   }
   bool waiting() const {return last_wait_;}
+  std::string diag() const {return last_diag_;}
   // 신호 타이머 한 번(내기만 빼고 WaitSignal::tick과 같다)
   std::optional<bool> idle()
   {
@@ -142,6 +143,7 @@ protected:
     laser.child_frame_id = "laser";
     laser.transform.rotation.w = 1.0;
     tf->setTransform(laser, "test", true);
+    declareMore();
     stop.configure(node, kName, tf, nullptr);
     stop.activate();
     nav_msgs::msg::Path path;
@@ -152,6 +154,21 @@ protected:
       path.poses.push_back(p);
     }
     stop.setPlan(path);
+  }
+
+  // configure 전에 파라미터를 더 넣는다(아래 고정 띠 시험)
+  virtual void declareMore() {}
+
+  // 사람 (cx, cy)의 scan을 0.1 s마다 넣으며 s 동안 계산한다. 마지막 명령을 돌려준다
+  geometry_msgs::msg::TwistStamped feedFor(double s, double cx, double cy)
+  {
+    geometry_msgs::msg::TwistStamped cmd;
+    for (int i = 0; i < static_cast<int>(s * 10.0 + 0.5); ++i) {
+      stop.feed(scanWithDisc(cx, cy, 0.04));
+      cmd = step();
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return cmd;
   }
 
   void setPose(double x, double y)
@@ -665,4 +682,142 @@ TEST_F(PeopleStopTf, AResetWithoutAPoseKeepsTheWaitUntilItGoesStale)
   }
   EXPECT_FALSE(stop.published());  // 매길 수 없어 0.5 s 신선도로 끝난다
   stop.deactivate();
+}
+
+// ---- 기다림 고정 띠(hold_band_on_wait, 12-05 Gazebo p_long 5 실패) ----
+// 로봇이 사람 앞에 서 있는 동안 전역 경로가 사람을 비켜 가는 길로 바뀌었고, 새 경로의 띠에서 사람을 놓쳐
+// 기다림이 풀렸다(추측). 고정 띠를 켜면 기다림을 시작한 때의 띠로 계속 본다
+namespace
+{
+// (0, 0)에서 (0.1, y)로 꺾어 y 줄을 따라 x 1.0까지 가는 경로(사람 (0.2, 0)을 비켜 간다)
+nav_msgs::msg::Path swerve(double y)
+{
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  auto add = [&path](double x, double yy) {
+      geometry_msgs::msg::PoseStamped p;
+      p.pose.position.x = x;
+      p.pose.position.y = yy;
+      path.poses.push_back(p);
+    };
+  add(0.0, 0.0);
+  for (int i = 0; i <= 18; ++i) {
+    add(0.1 + 0.05 * i, y);
+  }
+  return path;
+}
+}  // namespace
+
+class PeopleStopHoldTest : public PeopleStopTest
+{
+protected:
+  void declareMore() override
+  {
+    node->declare_parameter(std::string(kName) + ".people.hold_band_on_wait", true);
+  }
+};
+
+TEST_F(PeopleStopTest, WithoutHoldAPlanThatSwervesAroundThePersonEndsTheWait)
+{
+  // 지금 동작(고정 띠 끔): 새 경로의 띠에 사람이 없으면 resume_s 뒤 기다림이 풀린다
+  geometry_msgs::msg::TwistStamped cmd;
+  cmd = feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.setPlan(swerve(-0.13));
+  cmd = feedFor(1.5, 0.20, 0.0);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_GT(cmd.twist.linear.x, 0.0);
+}
+
+TEST_F(PeopleStopHoldTest, KeepsWaitingOnTheHeldBandWhenThePlanSwervesAroundThePerson)
+{
+  geometry_msgs::msg::TwistStamped cmd;
+  cmd = feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.setPlan(swerve(-0.13));
+  cmd = feedFor(1.5, 0.20, 0.0);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+  EXPECT_EQ(cmd.twist.angular.z, 0.0);
+}
+
+TEST_F(PeopleStopHoldTest, DoesNotGoWhileAPersonIsWithinTheRadiusEvenIfTheHeldBandIsClear)
+{
+  geometry_msgs::msg::TwistStamped cmd;
+  cmd = feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  // 사람이 띠 옆으로 비켰다(로봇 중심에서 가까운 면 약 0.15 m): 고정 띠는 비었지만 둘레 반경 안이다
+  cmd = feedFor(1.5, 0.12, 0.15);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+  // 멀리 떠났다: resume_s 뒤 간다
+  cmd = feedFor(1.5, 5.0, 5.0);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopHoldTest, AfterTheWaitTheBandFollowsTheNewPlanAgain)
+{
+  geometry_msgs::msg::TwistStamped cmd;
+  cmd = feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.setPlan(swerve(-0.13));
+  cmd = feedFor(1.5, 5.0, 5.0);
+  ASSERT_FALSE(stop.waiting());
+  // 새 경로 위(옛 곧은 띠에서는 옆)의 사람: 감속 구간
+  cmd = feedFor(0.2, 0.22, -0.13);
+  EXPECT_GT(cmd.twist.linear.x, 0.0);
+  EXPECT_LT(cmd.twist.linear.x, 0.12);
+}
+
+// ---- 감지 상태 기록(diag_topic) ----
+TEST_F(PeopleStopTest, WithoutADiagTopicNothingIsRecorded)
+{
+  feedFor(0.2, 0.20, 0.0);
+  EXPECT_TRUE(stop.diag().empty());
+  EXPECT_TRUE(node->get_publishers_info_by_topic("/people_diag").empty());
+}
+
+class PeopleStopDiagTest : public PeopleStopTest
+{
+protected:
+  void declareMore() override
+  {
+    node->declare_parameter(std::string(kName) + ".people.hold_band_on_wait", true);
+    node->declare_parameter(std::string(kName) + ".people.diag_topic", std::string("people_diag"));
+  }
+};
+
+TEST_F(PeopleStopDiagTest, TheDiagLineTellsTheStateTheReasonsTheBandAndThePlan)
+{
+  auto has = [this](const std::string & part) {
+      return stop.diag().find(part) != std::string::npos;
+    };
+  EXPECT_EQ(node->get_publishers_info_by_topic("/people_diag").size(), 1u);
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  EXPECT_TRUE(has("\"ctl\":\"FollowPath\"")) << stop.diag();
+  EXPECT_TRUE(has("\"state\":\"wait\"")) << stop.diag();
+  EXPECT_TRUE(has("\"event\":\"wait_start\"")) << stop.diag();
+  EXPECT_TRUE(has("\"wait_reason\":\"obstacle\"")) << stop.diag();
+  EXPECT_TRUE(has("\"hit\":true")) << stop.diag();
+  EXPECT_TRUE(has("\"hold\":true")) << stop.diag();
+  EXPECT_TRUE(has("\"around_hit\":true")) << stop.diag();
+  EXPECT_TRUE(has("\"plan_seq\":1,")) << stop.diag();
+  EXPECT_TRUE(has("\"band\":[[0.0000,0.0000],[0.3400,0.0000]]")) << stop.diag();
+  // 기다리는 동안 경로가 바뀌었다: 경로 번호는 오르고 띠는 옛 경로(1번)의 것이다
+  stop.setPlan(swerve(-0.13));
+  stop.setPlan(swerve(-0.13));  // 같은 경로를 다시 받으면 번호는 그대로
+  feedFor(0.1, 0.20, 0.0);
+  EXPECT_TRUE(has("\"event\":\"plan\"")) << stop.diag();
+  EXPECT_TRUE(has("\"plan_seq\":2,")) << stop.diag();
+  EXPECT_TRUE(has("\"band_seq\":1,")) << stop.diag();
+  // 사람이 떠났다: 풀린 까닭이 남고 띠는 새 경로를 따른다
+  feedFor(1.5, 5.0, 5.0);
+  ASSERT_FALSE(stop.waiting());
+  EXPECT_TRUE(has("\"state\":\"go\"")) << stop.diag();
+  EXPECT_TRUE(has("\"end_reason\":\"band_and_radius_clear_resume_s\"")) << stop.diag();
+  EXPECT_TRUE(has("\"hold\":false")) << stop.diag();
+  EXPECT_TRUE(has("\"band_seq\":2,")) << stop.diag();
+  EXPECT_TRUE(has("\"wait_reason\":null")) << stop.diag();
 }

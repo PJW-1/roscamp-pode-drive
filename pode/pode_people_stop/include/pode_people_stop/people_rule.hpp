@@ -84,6 +84,12 @@ BandHit findInBand(
   const std::vector<Point2> & line, const std::vector<Circle> & peers,
   double front, double half, double cluster, int min_points);
 
+// 로봇 둘레(center에서 radius 안)의 지도에 없는 점(peers 원 안은 뺀다). 가까운 점부터 보아 둘레 cluster 안에
+// min_points가 모이는 첫 점이 덩어리다(hit). distance는 center에서 그 점까지. 기다림 고정 띠의 다시 출발 검사
+BandHit findAround(
+  const std::vector<Point2> & map_points, const NearTable & table, const Point2 & center,
+  double radius, const std::vector<Circle> & peers, double cluster, int min_points);
+
 // 점 하나의 띠 위 거리(몸 앞면부터). 띠 밖이면 음수
 double alongBand(const std::vector<Point2> & line, const Point2 & p, double front, double half);
 

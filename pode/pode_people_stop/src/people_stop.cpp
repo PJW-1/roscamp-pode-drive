@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <stdexcept>
 
 #include "nav2_util/node_utils.hpp"
@@ -104,6 +105,13 @@ void PeopleStop::configure(
   declare("resume_s", ParameterValue(d.resume_s));
   declare("scan_timeout_s", ParameterValue(d.scan_timeout_s));
   declare("publish_hz", ParameterValue(5.0));
+  // 12-05 Gazebo 실패(기다리는 동안 경로가 바뀜) 고침과 기록. 둘 다 기본 끔(지금 동작 그대로)
+  declare("hold_band_on_wait", ParameterValue(false));
+  // 서 있을 때 사람(반지름 0.04)이 멈춘 그 자리에 있으면 보이는 면 전체가 몸 앞면 0.04 + 정지 0.15 + 지름 0.08
+  // = 0.27 m 안에 든다. 남쪽 틈으로 비킨 사람(12-05 판 로봇 (0.903, 0.570), 사람 (1.139, 0.31))의 가까운 면은
+  // 0.31 m라 막지 않는다. 몸이 제자리에서 돌 때 쓰는 원(가장 먼 모서리 0.085 m)보다 크다
+  declare("resume_clear_radius_m", ParameterValue(0.27));
+  declare("diag_topic", ParameterValue(std::string("")));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(pre + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -137,6 +145,11 @@ void PeopleStop::configure(
     throw std::runtime_error("PeopleStop " + name + ": publish_hz must be > 0");
   }
   period_s_ = 1.0 / hz;
+  hold_band_ = node->get_parameter(pre + "hold_band_on_wait").as_bool();
+  resume_clear_radius_m_ = get_d("resume_clear_radius_m");
+  if (!(resume_clear_radius_m_ >= 0.0)) {
+    throw std::runtime_error("PeopleStop " + name + ": resume_clear_radius_m must be >= 0");
+  }
   if (!(p_.stop_m >= 0.0 && p_.slow_m >= p_.stop_m && p_.half_width > 0.0 && p_.min_points >= 1 &&
     p_.scans >= 1 && p_.resume_s >= 0.0 && p_.scan_timeout_s > 0.0))
   {
@@ -199,10 +212,19 @@ void PeopleStop::configure(
       });
   }
   signal_ = signalFor(node, get_s("wait_topic"), period_s_);
+  const std::string diag_topic = get_s("diag_topic");
+  if (!diag_topic.empty()) {
+    // controller마다 publisher 하나(같은 토픽), 줄마다 ctl로 가른다
+    diag_pub_ = node->create_publisher<std_msgs::msg::String>(
+      diag_topic, rclcpp::QoS(50).reliable().durability_volatile());
+    diag_pub_->on_activate();
+  }
 
   RCLCPP_INFO(logger_, "%s: people stop wrapping %s (band %.3f m, slow %.2f m, stop %.2f m,"
-    " resume %.1f s, person_near %s)", name.c_str(), inner_type.c_str(), p_.half_width, p_.slow_m,
-    p_.stop_m, p_.resume_s, use_person_near_ ? "on" : "off");
+    " resume %.1f s, person_near %s, hold band %s r %.2f m, diag %s)", name.c_str(),
+    inner_type.c_str(), p_.half_width, p_.slow_m, p_.stop_m, p_.resume_s,
+    use_person_near_ ? "on" : "off", hold_band_ ? "on" : "off", resume_clear_radius_m_,
+    diag_topic.empty() ? "off" : diag_topic.c_str());
 }
 
 void PeopleStop::cleanup()
@@ -215,6 +237,7 @@ void PeopleStop::cleanup()
   map_sub_.reset();
   person_sub_.reset();
   peers_sub_.reset();
+  diag_pub_.reset();
   if (signal_) {
     signal_->leave(this);
   }
@@ -244,6 +267,7 @@ void PeopleStop::deactivate()
     blind_logged_ = false;
     watch_ = false;
     last_wait_ = false;
+    held_.clear();
   }
   if (signal_) {
     signal_->leave(this);
@@ -274,6 +298,15 @@ void PeopleStop::setPlan(const nav_msgs::msg::Path & path)
     pts.push_back(same ? Point2{x, y} : Point2{tx + c * x - s * y, ty + s * x + c * y});
   }
   std::lock_guard<std::mutex> lock(state_mutex_);
+  const bool changed = pts.size() != plan_pts_.size() ||
+    !std::equal(pts.begin(), pts.end(), plan_pts_.begin(),
+      [](const Point2 & a, const Point2 & b) {return a.x == b.x && a.y == b.y;});
+  if (changed) {
+    plan_pts_ = pts;
+    ++plan_seq_;
+    plan_at_ = clock_->now().seconds();
+    plan_event_ = true;
+  }
   path_ = std::move(pts);
   path_ok_ = true;
 }
@@ -334,7 +367,9 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   if (scan_ok_stamp_ >= 0.0 && now < scan_ok_stamp_ - kFutureS) {
     forgetScans();
   }
-  const auto line = band(rx, ry, ryaw);
+  // 고정 띠가 있으면(기다리는 중, hold_band_on_wait) 그것으로 본다
+  const auto line = held_.empty() ? band(rx, ry, ryaw) : held_;
+  line_ = line;
   if (scan) {
     const rclcpp::Time stamp(scan->header.stamp, clock_->get_clock_type());
     if (last_stamp_ >= 0.0 && stamp.seconds() < last_stamp_ - kJumpBackS) {
@@ -365,7 +400,9 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
     return;
   }
   const double c = std::cos(lyaw), s = std::sin(lyaw);
-  const double reach = p_.front + p_.slow_m + p_.half_width + 0.3;  // 띠 밖 먼 점은 일찍 버린다
+  // 띠 밖 먼 점은 일찍 버린다(둘레 검사 반경보다는 멀리 둔다)
+  const double reach = std::max(p_.front + p_.slow_m + p_.half_width + 0.3,
+      hold_band_ ? resume_clear_radius_m_ + 0.1 : 0.0);
   std::vector<Point2> pts;
   pts.reserve(scan->ranges.size());
   for (std::size_t i = 0; i < scan->ranges.size(); ++i) {
@@ -380,6 +417,11 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   const BandHit hit = findInBand(pts, table, line, peers, p_.front, p_.half_width, p_.cluster,
       p_.min_points);
   filter_.update(hit, p_.scans, p_.same_place);
+  scan_hit_ = hit;
+  if (hold_band_) {
+    around_hit_ = findAround(pts, table, {rx, ry}, resume_clear_radius_m_, peers, p_.cluster,
+        p_.min_points);
+  }
   scan_ok_stamp_ = last_stamp_;
   scan_failed_ = false;
 }
@@ -390,6 +432,8 @@ void PeopleStop::forgetScans()
   scan_ok_stamp_ = -1.0;
   scan_failed_ = false;
   filter_.clear();
+  scan_hit_ = BandHit();
+  around_hit_ = BandHit();
 }
 
 bool PeopleStop::sensing(double now) const
@@ -432,7 +476,9 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     if (pose_ok) {
       observe(rx, ry, ryaw);
     }
-    d = gate_.update(now, filter_.obstacle(), filter_.last().distance, near,
+    // 고정 띠로 기다리는 동안은 둘레 반경 안의 덩어리도 띠 안 물체로 친다(빌 때까지 다시 출발하지 않는다)
+    const bool around = hold_band_ && gate_.waiting() && around_hit_.hit;
+    d = gate_.update(now, filter_.obstacle() || around, filter_.last().distance, near,
         pose_ok && sensing(now));
     started = d.waiting && !last_wait_;
     ended = !d.waiting && last_wait_;
@@ -441,6 +487,17 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     last_wait_ = d.waiting;
     h = filter_.last();
     obstacle = filter_.obstacle();
+    if (started) {
+      wait_reason_ = obstacle ? "obstacle" : "person_near";
+      end_reason_.clear();
+      if (hold_band_) {
+        held_ = line_;
+        held_seq_ = plan_seq_;
+      }
+    } else if (ended) {
+      endWait(hold_band_ ? "band_and_radius_clear_resume_s" : "band_clear_resume_s");
+    }
+    sendDiag(now, d, near, started ? "wait_start" : ended ? "wait_end" : nullptr);
   }
 
   if (started) {
@@ -467,6 +524,79 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   cmd.twist.angular.z = out.w;
   setWait(d.waiting);
   return cmd;
+}
+
+void PeopleStop::endWait(const char * reason)
+{
+  end_reason_ = reason;
+  held_.clear();
+}
+
+namespace
+{
+std::string num(double v)
+{
+  if (!std::isfinite(v)) {
+    return "null";
+  }
+  char buf[32];
+  std::snprintf(buf, sizeof(buf), "%.4f", v);
+  return buf;
+}
+
+std::string xy(const Point2 & p)
+{
+  return "[" + num(p.x) + "," + num(p.y) + "]";
+}
+
+const char * flag(bool b)
+{
+  return b ? "true" : "false";
+}
+}  // namespace
+
+void PeopleStop::sendDiag(double now, const Decision & d, bool near, const char * event)
+{
+  if (!diag_pub_) {
+    return;
+  }
+  if (plan_event_ && !event) {
+    event = "plan";
+  }
+  const auto wall = std::chrono::steady_clock::now();
+  if (!event && std::chrono::duration<double>(wall - diag_at_).count() < period_s_ - 1e-3) {
+    return;
+  }
+  diag_at_ = wall;
+  plan_event_ = false;
+  const char * state = d.waiting ? "wait" : d.blind ? "blind" :
+    d.cap <= 0.0 ? "stop" : std::isfinite(d.cap) ? "slow" : "go";
+  const bool obstacle = filter_.obstacle();
+  const BandHit & f = filter_.last();
+  // 문자열 값은 이 코드가 정한 낱말(따옴표 · 역사선 없음)이라 따로 이스케이프하지 않는다
+  std::string s = "{\"t\":" + num(now) + ",\"ctl\":\"" + name_ + "\",\"state\":\"" + state +
+    "\",\"event\":" + (event ? "\"" + std::string(event) + "\"" : std::string("null")) +
+    ",\"cap\":" + num(d.cap) + ",\"waited\":" + num(d.waiting ? d.waited : 0.0) +
+    ",\"wait_reason\":" + (d.waiting ? "\"" + wait_reason_ + "\"" : std::string("null")) +
+    ",\"end_reason\":" + (end_reason_.empty() ? std::string("null") : "\"" + end_reason_ + "\"") +
+    ",\"person_near\":" + flag(near) +
+    ",\"pts\":" + std::to_string(scan_hit_.points) +
+    ",\"clu\":" + std::to_string(scan_hit_.cluster) +
+    ",\"hit\":" + flag(scan_hit_.hit) + ",\"obstacle\":" + flag(obstacle) +
+    ",\"d\":" + (obstacle ? num(f.distance) : std::string("null")) +
+    ",\"nearest\":" + (obstacle ? xy(f.nearest) : std::string("null")) +
+    ",\"hold\":" + flag(!held_.empty()) +
+    ",\"around_pts\":" + std::to_string(around_hit_.points) +
+    ",\"around_hit\":" + flag(around_hit_.hit) +
+    ",\"around_d\":" + (around_hit_.hit ? num(around_hit_.distance) : std::string("null")) +
+    ",\"plan_seq\":" + std::to_string(plan_seq_) + ",\"plan_t\":" + num(plan_at_) +
+    ",\"band_seq\":" + std::to_string(held_.empty() ? plan_seq_ : held_seq_) +
+    ",\"band\":" + (line_.empty() ? std::string("null") :
+    "[" + xy(line_.front()) + "," + xy(line_.back()) + "]") + "}";
+  last_diag_ = s;
+  std_msgs::msg::String msg;
+  msg.data = std::move(s);
+  diag_pub_->publish(msg);
 }
 
 void PeopleStop::setWait(bool waiting)
@@ -579,6 +709,7 @@ void PeopleStop::stopComputing()
       gate_.reset();
       filter_.clear();
       last_wait_ = false;
+      held_.clear();
       clear = true;
     }
     blind_logged_ = false;
@@ -599,15 +730,17 @@ std::optional<bool> PeopleStop::idleTick()
   if (!watch_) {
     return false;
   }
-  auto stop_watch = [this]() {
+  const double now = clock_->now().seconds();
+  const bool near = personNear(now);
+  auto stop_watch = [&](const char * reason, const Decision & d) {
       watch_ = false;
       gate_.reset();
       filter_.clear();
       last_wait_ = false;
+      endWait(reason);
+      sendDiag(now, d, near, "wait_end");
       return false;
     };
-  const double now = clock_->now().seconds();
-  const bool near = personNear(now);
   // 볼 수 없는 동안: 빈 띠 시계를 처음부터 다시 세게 하고(gate가 sensing 거짓이면 시계를 끈다) 값은 매기지 않는다
   auto blind = [&]() -> std::optional<bool> {
       gate_.update(now, filter_.obstacle(), filter_.last().distance, near, false);
@@ -622,16 +755,20 @@ std::optional<bool> PeopleStop::idleTick()
     watch_placed_ = true;
   }
   if (std::hypot(rx - watch_at_.x, ry - watch_at_.y) > kWatchMoveM) {
-    return stop_watch();
+    return stop_watch("watch_moved", Decision());
   }
   observe(rx, ry, ryaw);
   if (!sensing(now)) {
     return blind();
   }
-  const Decision d = gate_.update(now, filter_.obstacle(), filter_.last().distance, near, true);
+  const bool around = hold_band_ && gate_.waiting() && around_hit_.hit;
+  const Decision d = gate_.update(now, filter_.obstacle() || around, filter_.last().distance, near,
+      true);
   if (!d.waiting) {
-    return stop_watch();
+    return stop_watch(hold_band_ ? "watch_band_and_radius_clear_resume_s" :
+             "watch_band_clear_resume_s", d);
   }
+  sendDiag(now, d, near, nullptr);
   return true;
 }
 

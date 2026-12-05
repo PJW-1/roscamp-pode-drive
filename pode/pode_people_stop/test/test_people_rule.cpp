@@ -398,3 +398,38 @@ TEST(WaitGate, ResetForgetsTheWait)
   const auto d = g.update(0.1, false, 0.0, false, true);
   EXPECT_FALSE(d.waiting);
 }
+
+// ---- 기다림 고정 띠의 둘레 검사(12-05 Gazebo 실패: 기다리는 동안 경로가 사람을 비켜 가게 바뀜) ----
+TEST(FindAround, APersonInsideTheRadiusIsFoundWhereverItIs)
+{
+  // 띠 밖(옆) 사람: 중심 (0.12, 0.15), 로봇 중심에서 가까운 면 약 0.15 m
+  const auto h = pp::findAround(disc(0.12, 0.15, 0.04, 24), emptyTable(), {0.0, 0.0}, 0.27, {},
+      0.10, 3);
+  EXPECT_TRUE(h.hit);
+  EXPECT_GE(h.cluster, 3);
+  EXPECT_NEAR(h.distance, std::hypot(0.12, 0.15) - 0.04, 0.01);
+}
+
+TEST(FindAround, APersonOutsideTheRadiusIsNotFound)
+{
+  // 남쪽 틈으로 돌아간 사람(12-05 판: 로봇 (0.903, 0.570), 사람 (1.139, 0.31))
+  pp::NearTable t;
+  t.build(300, 150, 0.01, 0.0, 0.0, std::vector<std::int8_t>(300 * 150, 0), 0.05, 65);
+  const auto h = pp::findAround(disc(1.139, 0.31, 0.04, 24), t, {0.903, 0.570}, 0.27, {}, 0.10, 3);
+  EXPECT_FALSE(h.hit);
+  EXPECT_EQ(h.points, 0);
+}
+
+TEST(FindAround, MapPointsAnotherRobotAndStrayPointsAreLeftOut)
+{
+  pp::NearTable t;
+  std::vector<std::int8_t> data(200 * 100, 0);
+  data[50 * 200 + 65] = 100;  // 칸 (65, 50) = (0.15, 0.0) 언저리가 막혔다
+  t.build(200, 100, 0.01, -0.5, -0.5, data, 0.05, 65);
+  EXPECT_FALSE(pp::findAround(disc(0.155, 0.005, 0.02, 12), t, {0.0, 0.0}, 0.27, {}, 0.10, 3).hit);
+  const std::vector<pp::Circle> peers{{0.0, 0.18, 0.15}};
+  EXPECT_FALSE(pp::findAround(disc(0.0, 0.18, 0.04, 24), emptyTable(), {0.0, 0.0}, 0.27, peers,
+      0.10, 3).hit);
+  const std::vector<pp::Point2> stray{{0.10, 0.0}, {0.0, -0.15}};
+  EXPECT_FALSE(pp::findAround(stray, emptyTable(), {0.0, 0.0}, 0.27, {}, 0.10, 3).hit);
+}

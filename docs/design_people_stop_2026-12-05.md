@@ -165,6 +165,11 @@
 | `slow_m`, `stop_m`, `min_speed`, `max_speed` | 0.30, 0.15, 0.04, 0.12 | 거리 문턱과 허용 속도. `max_speed`는 launch가 그 controller의 `desired_linear_vel`로 넣는다 |
 | `resume_s`, `scan_timeout_s` | 1.0, 0.5 | 시각 |
 | `publish_hz` | 5.0 | `people_wait` 발행 주기(4.3절 약속). 0 이하면 configure 실패 |
+| `hold_band_on_wait` | false | 기다림 고정 띠(12-05 Gazebo `p_long` 5 실패 고침). 켜면 기다림을 시작한 때의 띠로 기다리는 동안 보고, 다시 출발은 고정 띠가 `resume_s` 비고 로봇 둘레 `resume_clear_radius_m` 안에도 지도에 없는 덩어리(`cluster` · `min_points`, 다른 로봇 자리는 뺀다)가 없을 때만이다. 기다림이 끝나면 띠는 다시 남은 경로를 따른다 |
+| `resume_clear_radius_m` | 0.27 | 둘레 반경(로봇 중심에서). 멈춘 자리에 그대로 선 사람(반지름 0.04)의 보이는 면이 모두 몸 앞면 0.04 + 정지 0.15 + 지름 0.08 안에 든다. 남쪽 틈으로 비킨 사람(12-05 판: 로봇 (0.903, 0.570), 사람 (1.139, 0.31))의 가까운 면은 0.31 m라 막지 않는다. 몸이 제자리에서 돌 때의 원(가장 먼 모서리 0.085 m)보다 크다 |
+| `diag_topic` | 빈 값(끔) | 감지 상태 기록. 켜면 controller마다 이 토픽에 `std_msgs/String`으로 JSON 한 줄을 `publish_hz`로(일이 있으면 바로) 낸다. 새 메시지 꼴을 만들면 `fleet_interfaces` 같은 패키지와 nav_bench가 그 꼴에 묶이므로, 이미 쓰는 `std_msgs`에 담았다. 칸은 아래 |
+
+감지 상태 줄의 칸: `t`(초), `ctl`(controller 이름), `state`(`go` · `slow` · `stop` · `wait` · `blind`), `event`(`wait_start` · `wait_end` · `plan` · null), `cap`(허용 속도, 제한 없음은 null), `waited`, `wait_reason`(`obstacle` · `person_near`, 기다릴 때만), `end_reason`(마지막으로 풀린 까닭: `band_clear_resume_s`, `band_and_radius_clear_resume_s`, 취소 뒤 지켜보기의 `watch_…`, `watch_moved`), `person_near`, `pts` · `clu` · `hit`(마지막 scan의 띠 안 지도에 없는 점 수, 덩어리 점 수, 덩어리 있음), `obstacle` · `d` · `nearest`(거르개 뒤 판정, 거리, 점), `hold`(고정 띠 씀), `around_pts` · `around_hit` · `around_d`(둘레 반경 판정, 고정 띠를 켰을 때만 잰다), `plan_seq` · `plan_t`(받은 경로가 바뀐 번호와 시각), `band_seq`(띠를 그린 경로 번호, 고정 띠면 그때의 번호), `band`(띠의 첫 · 끝 점).
 
 - `mppi_timed:=true`(실물 MPPI 측정)면 행동 트리의 Nav2 goal 기본 controller가 `FollowPathMPPI`로 바뀐다. 그래서 `people_stop:=true`면 `people_stop_controllers`에 없어도 `FollowPathMPPI`를 감싼다. 감싸는 차례는 PeopleStop → RotationShim → TimingShim → MPPI다. 각 겹은 자기 이름(`people.*`, `primary_controller`, `timed_controller`)만 읽어 겹치지 않는다. 감속 구간 시작 속도는 `vx_max`다(시험 `test_people_stop_with_mppi_timed_also_wraps_the_goal_mppi`).
 
@@ -172,10 +177,10 @@ launch 인자(모두 기본 끔):
 
 | 파일 | 인자 | 하는 일 |
 |---|---|---|
-| `pode/pode_nav_config/launch/nav2.launch.py` | `people_stop`(false), `people_stop_controllers`(`FollowPath,FollowPathThrough,FollowPathGoal`), `person_near`(false) | 켜면 `pode_nav_params.with_people_stop`이 고른 controller의 `plugin`을 PeopleStop으로 바꾼다 |
+| `pode/pode_nav_config/launch/nav2.launch.py` | `people_stop`(false), `people_stop_controllers`(`FollowPath,FollowPathThrough,FollowPathGoal`), `person_near`(false), `people_stop_hold`(false), `people_stop_diag`(false) | 켜면 `pode_nav_params.with_people_stop`이 고른 controller의 `plugin`을 PeopleStop으로 바꾼다. `people_stop_hold`는 `hold_band_on_wait: true`, `people_stop_diag`는 `diag_topic: people_diag`를 넣는다(끄면 값을 넣지 않는다) |
 | `pode/pode_fsm/launch/pode_fsm.launch.py` | `people_wait_topic`(빈 값) | 5절 |
 | `sim/fleet_gz_sim/launch/gz.launch.py` | `people_stop`, `person_near` | 운반 로봇(`cleaners` 밖)만 켜고, 그 로봇의 `pode_fsm`에 `people_wait_topic:=people_wait`를 준다 |
-| `sim/fleet_gz_sim/launch/one_pode.launch.py` | `people_stop` | nav_bench 판용 |
+| `sim/fleet_gz_sim/launch/one_pode.launch.py` | `people_stop`, `people_stop_hold`, `people_stop_diag` | nav_bench 판용. 감지 기록을 판 기록 json(`people_diag` 키)에 담으려면 `BENCH_PEOPLE_DIAG=1`(`bench_node.py --people-diag`) |
 | `tools/real_pode/real_pode.launch.py` | `people_stop`, `person_near` | 실물. `pode_fsm`에도 `people_wait_topic`을 준다 |
 
 ## 7. 안전

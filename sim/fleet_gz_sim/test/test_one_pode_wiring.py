@@ -254,6 +254,21 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
 
 
+# 사람 앞 정지의 기다림 고정 띠 · 감지 상태 기록(12-05 Gazebo 실패): 따로 켤 때만 켜고, 사람 앞 정지를 끄면 넘기지 않는다
+def test_one_pode_passes_the_people_hold_and_diag_switches_to_nav2(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    plain = nav_arguments(run(one))
+    assert "people_stop_hold" not in plain and "people_stop_diag" not in plain
+    off = nav_arguments(run(one, people_stop="true"))
+    assert (off["people_stop_hold"], off["people_stop_diag"]) == ("false", "false")
+    on = nav_arguments(run(one, people_stop="true", people_stop_hold="true",
+                           people_stop_diag="true"))
+    assert (on["people_stop_hold"], on["people_stop_diag"]) == ("true", "true")
+    for name in ("people_stop_hold", "people_stop_diag"):
+        with pytest.raises(ValueError, match=name):
+            run(one, people_stop="true", **{name: "yes"})
+
+
 # ---- 통로 먼저(시뮬 시험): 끄면 아무것도 바뀌지 않는다 ----
 def pode_call(one, monkeypatch, **overrides):
     """(pode()에 넘긴 인자, pode() 밖에서 더한 action)."""

@@ -21,6 +21,7 @@
 #include "rclcpp_lifecycle/lifecycle_publisher.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/string.hpp"
 
 namespace pode_people_stop
 {
@@ -87,6 +88,11 @@ protected:
   // 계산이 멈춘 동안 신호 타이머가 부른다: 지켜보는 중이면 scan으로 기다림을 다시 매긴다.
   // 매길 수 없으면(자세 · scan 없음) 값 없음(신호는 kStaleS 뒤 거짓)
   std::optional<bool> idleTick();
+  // 감지 상태 한 줄(JSON)을 만들어 diag_topic에 낸다. 일(event)이 있으면 바로, 없으면 publish_hz로
+  // 솎는다. diag_topic이 비면 아무것도 안 한다(state_mutex_를 잡은 채 부른다)
+  void sendDiag(double now, const Decision & d, bool near, const char * event);
+  // 기다림이 끝났다: 고정 띠를 놓고 까닭을 적는다(state_mutex_를 잡은 채)
+  void endWait(const char * reason);
   // 노드 이름마다 하나(같은 프로세스에 controller_server가 둘이어도 섞이지 않게)
   static std::shared_ptr<WaitSignal> signalFor(
     const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
@@ -147,6 +153,27 @@ protected:
   static constexpr double kJumpBackS = 1.0;  // 새 scan이 마지막 본 시각보다 이만큼 넘게 이르면 시계가 뒤로 간 것
   // 저장한 scan 시각과 거르개를 비운다(시계가 뒤로 갔을 때)
   void forgetScans();
+
+  // 기다림 고정 띠(hold_band_on_wait, 기본 끔). 켜면 기다림을 시작한 때의 띠(held_)로 기다리는 동안 보고,
+  // 다시 출발은 고정 띠가 resume_s 비고 로봇 둘레 resume_clear_radius_m 안에도 덩어리가 없을 때만이다
+  bool hold_band_{false};
+  double resume_clear_radius_m_{0.27};
+  std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
+  int held_seq_{0};  // held_를 그린 경로 번호
+  std::vector<Point2> line_;  // 마지막으로 본 띠
+  BandHit scan_hit_;  // 마지막 scan의 띠 판정(거르기 전)
+  BandHit around_hit_;  // 마지막 scan의 둘레 판정(hold_band_일 때만 잰다)
+  // 경로: 내용이 바뀔 때마다 번호를 하나 올린다(같은 경로를 다시 받으면 그대로)
+  std::vector<Point2> plan_pts_;
+  int plan_seq_{0};
+  double plan_at_{-1.0};
+  bool plan_event_{false};
+  std::string wait_reason_;  // obstacle | person_near
+  std::string end_reason_;  // 마지막 기다림이 풀린 까닭
+  // 감지 상태 기록(diag_topic, 기본 빈 문자열 = 끔): std_msgs/String에 JSON 한 줄
+  rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::String>::SharedPtr diag_pub_;
+  std::string last_diag_;
+  std::chrono::steady_clock::time_point diag_at_{};
 
   // 이 인스턴스의 기다림(신호 mutex로 지킨다)
   bool sig_wait_{false};

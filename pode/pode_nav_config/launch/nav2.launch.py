@@ -123,7 +123,7 @@ class WithOverlays(Substitution):
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
-        # (켬, controller 이름들, person_near). None이면 사람 앞 정지 없음
+        # (켬, controller 이름들, person_near, 고정 띠, 감지 기록). None이면 사람 앞 정지 없음
         self._people = None if people is None else [normalize_to_list_of_substitutions(v)
                                                     for v in people]
 
@@ -145,13 +145,15 @@ class WithOverlays(Substitution):
         if mppi:
             with_mppi_timed(data)
         if self._people is not None:
-            on, names, near = (perform_substitutions(context, v) for v in self._people)
+            on, names, near, hold, diag = (perform_substitutions(context, v)
+                                           for v in self._people)
             if on == "true":
                 chosen = people_controllers(names)
                 if mppi and MPPI not in chosen:
                     # mppi_timed면 Nav2 goal 다리가 FollowPathMPPI로 간다: 목록에 없어도 감싼다
                     chosen = (*chosen, MPPI)
-                with_people_stop(data, chosen, near == "true")
+                with_people_stop(data, chosen, near == "true", hold=hold == "true",
+                                 diag=diag == "true")
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -169,7 +171,9 @@ def generate_launch_description():
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     people = (Flag("people_stop", arg("people_stop")), arg("people_stop_controllers"),
-              Flag("person_near", arg("person_near")))
+              Flag("person_near", arg("person_near")),
+              Flag("people_stop_hold", arg("people_stop_hold")),
+              Flag("people_stop_diag", arg("people_stop_diag")))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
     params = ParameterFile(RewrittenYaml(
@@ -352,6 +356,13 @@ def generate_launch_description():
         DeclareLaunchArgument("person_near", default_value="false",
                               description="people_stop:=true일 때 true면 비전 팀의"
                                           " person_near(Bool, 임시 이름)도 정지 조건에 더한다"),
+        DeclareLaunchArgument("people_stop_hold", default_value="false",
+                              description="people_stop:=true일 때 true면 기다림 고정 띠"
+                                          "(hold_band_on_wait): 기다림을 시작한 때의 띠로 계속 보고,"
+                                          " 그 띠와 로봇 둘레 반경이 비어야 다시 간다(12-05 Gazebo 실패 고침)"),
+        DeclareLaunchArgument("people_stop_diag", default_value="false",
+                              description="people_stop:=true일 때 true면 감지 상태를"
+                                          " people_diag(std_msgs/String, JSON 한 줄)에 낸다"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

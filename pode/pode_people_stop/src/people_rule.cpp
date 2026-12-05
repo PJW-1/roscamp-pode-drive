@@ -256,6 +256,49 @@ double alongBand(const std::vector<Point2> & line, const Point2 & p, double fron
   return std::max(0.0, pl.s - front);
 }
 
+BandHit findAround(
+  const std::vector<Point2> & map_points, const NearTable & table, const Point2 & center,
+  double radius, const std::vector<Circle> & peers, double cluster, int min_points)
+{
+  BandHit out;
+  std::vector<std::pair<double, Point2>> inside;
+  for (const auto & p : map_points) {
+    const double d = dist(p, center);
+    if (d > radius || (table.ready() && table.near(p.x, p.y))) {
+      continue;
+    }
+    bool peer = false;
+    for (const auto & c : peers) {
+      if (std::hypot(p.x - c.x, p.y - c.y) <= c.r) {
+        peer = true;
+        break;
+      }
+    }
+    if (!peer) {
+      inside.emplace_back(d, p);
+    }
+  }
+  out.points = static_cast<int>(inside.size());
+  std::sort(inside.begin(), inside.end(),
+    [](const auto & a, const auto & b) {return a.first < b.first;});
+  for (const auto & [d, p] : inside) {
+    int n = 0;
+    for (const auto & q : inside) {
+      if (dist(q.second, p) <= cluster + 1e-12) {
+        ++n;
+      }
+    }
+    if (n >= min_points) {
+      out.hit = true;
+      out.cluster = n;
+      out.distance = d;
+      out.nearest = p;
+      break;
+    }
+  }
+  return out;
+}
+
 // ---- 이어짐(static_watch.cpp에서 옮김) ----
 
 bool ObstacleFilter::update(const BandHit & h, int k, double same)
