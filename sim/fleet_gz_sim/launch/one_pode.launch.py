@@ -37,6 +37,11 @@ ARGS = {
                             " 0.05는 D2 측정으로 고른 값(fixed_line_results.md)"),
     "plan_keep": ("true", "true(기본)면 Nav2 goal을 다시 계획할 때 길이가 비슷한 다른 길로"
                            " 바꾸지 않고 지금 길을 지킨다(pode_plan_keep). false면 main과 같다"),
+    "bt_after_plan_keep": ("true", "plan_keep:=true일 때 true(기본)면 주행 쪽 Nav2를"
+                                   " compute_path_keep 서버가 보인 뒤에 켠다. false면 예전 순서"
+                                   "(켜는 순서 경합 재현용)"),
+    "plan_keep_delay_s": ("0", "시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를 이만큼(초)"
+                               " 늦게 띄운다"),
     "aisle_first": ("false", "시뮬 시험. true면 전역 costmap 장애물 층을 끈 채 통로 안에서 지나가 보고,"
                              " 못 움직이면 aisle_first 노드가 켜서 돌아가게 한다. false면 main과 같다"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋도 충돌"
@@ -90,6 +95,9 @@ def _start(context):
     keep = value("plan_keep").strip().lower()
     if keep not in ("true", "false", "1", "0"):
         raise ValueError(f"plan_keep must be true or false, got {keep!r}")
+    bt_after = value("bt_after_plan_keep").strip().lower()
+    if bt_after not in ("true", "false", "1", "0"):
+        raise ValueError(f"bt_after_plan_keep must be true or false, got {bt_after!r}")
     aisle = value("aisle_first").strip().lower()
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
@@ -129,6 +137,8 @@ def _start(context):
                                    if on["scan_filter"] else "",
                                    wall_band_m=float(value("wall_band_m")),
                                    plan_keep=keep in ("true", "1"),
+                                   bt_after_plan_keep=bt_after in ("true", "1"),
+                                   plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]

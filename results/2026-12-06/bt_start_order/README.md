@@ -1,0 +1,72 @@
+# G12 bt_navigator 켜는 순서 고침 (2026-12-06)
+
+## 문제와 원인
+
+- [확정] 실물에서 가끔 bringup이 실패했다. bt_navigator가 activate할 때 행동 트리(`navigate_to_pose_w_replanning_and_recovery_goal_keep.xml`)를 읽고, 트리의 `ComputePathToPose`(`server_name="compute_path_keep"`)를 만들면서 그 action 서버를 `wait_for_service_timeout`(Nav2 기본 1초)만 기다린다. 서버가 없으면 예외가 나고 `Error loading XML file`이 찍히고, bt_navigator activate가 실패해 `lifecycle_manager_navigation`이 "Failed to bring up all requested nodes. Aborting bringup."으로 멈춘다(Jazzy `bt_action_node.hpp` 102~107행, `bt_action_server_impl.hpp` 203행).
+- [확정] `compute_path_keep`은 lifecycle이 아닌 rclpy 프로세스 `plan_keep`(`pode_plan_keep`)이 낸다. 옛 `nav2.launch.py`는 이 노드와 Nav2 노드를 동시에 띄우고, 주행 쪽 manager는 autostart로 controller, planner, behavior, bt_navigator를 차례로 켰다. 둘 사이에 순서가 없어서, Pi4에서 rclpy 노드가 늦게 뜨면 bt_navigator가 먼저 켜졌다.
+
+## 고침
+
+- 새 순서가 기본이다(결함 고침). `plan_keep:=true`이고 `autostart:=true`이면 `lifecycle_manager_navigation`은 autostart 없이 뜨고, launch 안의 `StartAfterServer`(`pode/pode_nav_config/launch/start_order.py`)가 `/<ns>/compute_path_keep` action 서버를 본 뒤에 `manage_nodes`로 STARTUP(0)을 보낸다. 위치 쪽(map_server, AMCL)은 전과 같이 바로 뜬다.
+- 왜 이 방법인가:
+  - Nav2 파라미터(`wait_for_service_timeout`, `bt_loop_duration` 등)와 행동 트리는 바꾸지 않는다. Nav2에는 lifecycle이 아닌 바깥 서버를 기다리는 기능이 없으므로, Nav2가 하는 대로 manager의 `manage_nodes` 서비스로 켠다. 이 방법은 이미 있던 `navigation_delay_s`(늦게 켜기)와 같은 방법이다.
+  - manager를 둘로 나누지 않았다. `pode_fsm`과 `tools/avoid_regression.sh`가 `lifecycle_manager_navigation/is_active`로 "Nav2가 켜졌는가"를 본다. bt_navigator만 다른 manager로 옮기면 bt_navigator가 실패해도 `is_active`가 참이 된다.
+  - 기다리는 일은 새 프로세스가 아니라 launch 프로세스의 ROS 노드(launch_ros, `LoadComposableNodes`와 같은 방식)로 한다. [확정] Gazebo 세 대는 LOCALHOST DDS 참여자 한도(약 32, `test_launch_wiring.py`의 예산 시험)에 가까워 로봇마다 프로세스를 하나씩 더하지 않았다.
+  - [확정] 일을 마치고 끝나는 별도 프로세스였다면 실물 묶음이 함께 내려갔을 것이다. `tools/real_pode/real_pode.launch.py` 156~158행은 프로세스가 하나라도 끝나면 launch 전체를 내린다.
+  - 주행 쪽 넷 모두가 서버를 기다린다. [추측] 정상일 때 `plan_keep`은 실물에서도 몇 초 안에 뜨므로 늦어지는 시간은 그만큼이다. WSL에서는 0.5초였다(아래).
+- `navigation_delay_s`를 함께 주면 `StartAfterServer`가 그 시간을 먼저 기다린다(STARTUP을 두 번 보내지 않는다).
+- 서버가 끝내 뜨지 않으면 주행 쪽은 켜지지 않고 5초마다 `... is not up after N s, ... waits` 경고를 찍는다. 옛 순서에서는 이때 bringup이 실패로 끝났다.
+
+### launch 인자
+
+| 인자 | 기본 | 뜻 |
+|---|---|---|
+| `bt_after_plan_keep` | `true` | `false`면 예전 순서(manager autostart, 기다리지 않음). `nav2.launch.py`, `tools/real_pode/real_pode.launch.py`, `sim/fleet_gz_sim/launch/one_pode.launch.py`에 있다 |
+| `plan_keep_delay_s` | `0` | 시험용. 0보다 크면 `nav2.launch.py`가 띄우는 `plan_keep` 노드를 이만큼(초) 늦게 띄운다(경합 재현). `nav2.launch.py`, `one_pode.launch.py`에 있다. `plan_keep_node:=false`면(Gazebo 세 대는 `sim_stand_in` 안에서 돈다) 아무 일도 하지 않는다 |
+
+## WSL 재현(Gazebo 없음, ROS_DOMAIN_ID 68)
+
+`wsl/repro.sh`로 `nav2.launch.py`(namespace pode1, `use_composition:=true`, 실물 지도 `tools/real_pode/maps/arena_v7_a.yaml`·`arena_v7_fine.yaml`)와 정적 TF 둘(map→odom→base_footprint)만 띄우고 60초 뒤 `ros2 lifecycle get`으로 상태를 읽었다. 기록은 `wsl/*.log`(색 코드를 지움).
+
+| 기록 | 코드와 인자 | 결과 |
+|---|---|---|
+| `wsl/base_late.log` | 고치기 전 main(b5b850d8). `plan_keep_node:=false`로 띄우고 `plan_keep`은 손으로 40초 뒤 | [확정] `"compute_path_keep" action server not available after waiting for 1.00s`, `Error loading XML file`, `Failed to bring up all requested nodes. Aborting bringup.` bt_navigator `inactive [2]` |
+| `wsl/old_late.log` | 고친 코드, `bt_after_plan_keep:=false plan_keep_delay_s:=30` | [확정] 위와 같은 실패. bt_navigator `inactive [2]` |
+| `wsl/new_late.log` | 고친 코드, `plan_keep_delay_s:=30`(새 순서 기본) | [확정] 5초마다 기다림 경고, `compute_path_keep is up after 31.7 s`, 그 뒤 `Activating bt_navigator`, `Managed nodes are active`, `startup succeeded`. bt_navigator `active [3]` |
+| `wsl/new_default.log` | 고친 코드, 인자 없음 | [확정] `compute_path_keep is up after 0.5 s`, `Managed nodes are active`, bt_navigator `active [3]` |
+
+`check_log.sh --expect 1`의 판정: `base_late` FAIL, `old_late` FAIL, `new_late` PASS, `new_default` PASS.
+기록 끝의 SIGSEGV와 heartbeat 오류는 repro.sh가 launch를 SIGINT 뒤 5초 만에 SIGKILL로 끝내서 생긴 것이다. 판정에 쓰는 줄은 모두 그 전에 찍혔다.
+
+## 기록 검사 도구
+
+`check_log.sh [--expect N] LOG...`는 실패 표지 넷(`Error loading XML`, `action server not available after waiting`, `Failed to change state for node: bt_navigator`, `Failed to bring up all requested nodes`)을 세고, 주행 쪽 manager가 `Managed nodes are active`를 찍은 namespace를 모은다. 표지가 하나라도 있거나 active인 로봇 수가 N보다 적으면 FAIL, 종료 코드 1이다. `Managed nodes are active`는 INFO라서 `nav_log_level:=info`로 띄워야 찍힌다(Gazebo 기본 `warn`에서는 실패 표지만 볼 수 있다).
+
+## 본 세션이 할 Gazebo 확인
+
+Gazebo 잠금과 격리(도메인, `require_isolated`)는 본 세션 규칙대로 한다. 기록마다 `check_log.sh`를 돌린다. `C=results/2026-12-06/bt_start_order/check_log.sh`.
+
+1. 예전 순서 + 늦은 길 유지 노드(오류가 나야 한다). 한 대:
+   ```bash
+   ros2 launch fleet_gz_sim one_pode.launch.py gui:=false rviz:=false nav_log_level:=info \
+       bt_after_plan_keep:=false plan_keep_delay_s:=30 2>&1 | tee old_late.log
+   # 90초 뒤 Ctrl-C
+   bash $C --expect 1 old_late.log   # 기대: FAIL, Error loading XML 1 이상
+   ```
+2. 새 순서 + 늦은 길 유지 노드(오류가 없어야 한다):
+   ```bash
+   ros2 launch fleet_gz_sim one_pode.launch.py gui:=false rviz:=false nav_log_level:=info \
+       plan_keep_delay_s:=30 2>&1 | tee new_late.log
+   # 90초 뒤 Ctrl-C
+   bash $C --expect 1 new_late.log   # 기대: PASS, 기록에 "compute_path_keep is up after 3x s"
+   ```
+3. 새 순서(기본)로 세 대 cold start 5번. 판마다 launch를 끝까지 내리고(남은 프로세스가 없는지 확인) 새로 띄운다:
+   ```bash
+   for i in 1 2 3 4 5; do
+     timeout -s INT 150 ros2 launch fleet_gz_sim gz.launch.py gui:=false rviz:=none \
+         nav_log_level:=info fleet:=false 2>&1 | tee cold_$i.log
+   done
+   bash $C --expect 3 cold_*.log     # 기대: 다섯 판 모두 PASS(bringup 실패 0)
+   ```
+   `fleet:=false`는 관제를 띄우지 않고 로봇 셋이 IDLE이 될 때까지만 본다는 뜻이다. 관제까지 볼 때는 빼도 된다. 세 대의 `compute_path_keep`은 `sim_stand_in`이 내므로 `plan_keep_delay_s`는 쓰지 않는다.
+4. 판정: 1번은 실패 표지가 나오고, 2번과 3번의 여섯 기록은 실패 표지 0, `navigation active`가 1대(2번)와 3대(3번)이면 통과다.

@@ -199,7 +199,8 @@ def test_nav2_arguments_exist_in_current_launch():
     assert passed <= _declared(NAV2_LAUNCH)
     assert {"namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
             "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
-            "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep"} <= passed
+            "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
+            "bt_after_plan_keep"} <= passed
 
 
 def test_fsm_arguments_exist_in_current_launch():
@@ -259,6 +260,21 @@ def test_launch_declares_plan_keep_default_true():
     mod.get_package_share_directory = lambda name: "/nonexistent/" + name
     decl = [a for a in mod.generate_launch_description().entities
             if isinstance(a, DeclareLaunchArgument) and a.name == "plan_keep"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "true"
+
+
+def test_launch_declares_bt_after_plan_keep_default_true():
+    # 켜는 순서 고침(G12)은 결함 고침이라 실물에서도 기본 켬. false면 예전 순서
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch4", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "bt_after_plan_keep"]
     assert len(decl) == 1
     assert "".join(t.text for t in decl[0].default_value) == "true"
 

@@ -254,6 +254,17 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
 
 
+# ---- 켜는 순서(G12): 새 순서가 기본, 예전 순서와 늦은 길 유지 노드는 시험용 ----
+def test_one_pode_passes_the_start_order_switches_to_nav2(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    nav = nav_arguments(run(one))
+    assert (nav["bt_after_plan_keep"], nav["plan_keep_delay_s"]) == ("true", "0.0")
+    nav = nav_arguments(run(one, bt_after_plan_keep="false", plan_keep_delay_s="20"))
+    assert (nav["bt_after_plan_keep"], nav["plan_keep_delay_s"]) == ("false", "20.0")
+    with pytest.raises(ValueError, match="bt_after_plan_keep"):
+        run(one, bt_after_plan_keep="no")
+
+
 # ---- 통로 먼저(시뮬 시험): 끄면 아무것도 바뀌지 않는다 ----
 def pode_call(one, monkeypatch, **overrides):
     """(pode()에 넘긴 인자, pode() 밖에서 더한 action)."""
