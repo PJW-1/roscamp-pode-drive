@@ -221,9 +221,8 @@ def left_s(params, edges, x: float, y: float) -> float:
 
 
 # ---- 서 있다 출발할 때 걸리는 시간: 고정 시간 + 첫 조각 방향으로 도는 시간 ----
-# 아직 _left_s에 이어 놓지 않았다(order_answers 쪽). 둘 다 0이면 0이다.
-# 위치(시작점 nav_goal_tolerance_m 안)만 본다. 로봇이 서 있는지는 보지 않으므로, 이을 때는
-# 서 있음(속도 · 상태)을 함께 확인해야 한다. 안 그러면 지나가는 로봇에도 더하고, 밖에서 멈췄다 출발하는 로봇에는 안 더한다.
+# 둘 다 0이면 0이다. 위치(시작점 nav_goal_tolerance_m 안)만 본다. 서 있는지는 부르는 쪽
+# (leg_eta._depart_left_s: goal 없음 또는 base 끝 대기)이 본다.
 def depart_s(params, edges, x: float, y: float, yaw: float) -> float:
     if not edges or (params.eta_depart_s <= 0.0 and params.eta_depart_turn_rps <= 0.0):
         return 0.0

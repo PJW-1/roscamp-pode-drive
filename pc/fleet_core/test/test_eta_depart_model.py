@@ -1,5 +1,5 @@
 """ETA 속도 모델 자리 셋: follow_eta_speed_ratio(고정 경로 순항 비율), eta_depart_s · eta_depart_turn_rps(서 있다 출발할 때 시간).
-기본값(1.0 · 0 · 0)이면 예전 계산과 비트 단위로 같다. depart_s는 아직 관제 ETA(_left_s)에 이어 놓지 않았다."""
+기본값(1.0 · 0 · 0)이면 예전 계산과 비트 단위로 같다. depart_s는 서 있는 로봇의 관제 ETA(_eta_left_s)에만 더한다(test_zone_eta_stack.py)."""
 import math
 from dataclasses import replace
 

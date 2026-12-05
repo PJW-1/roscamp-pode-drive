@@ -54,7 +54,7 @@ nav_speed_mps: 0.12           # 넓은 구역(Nav2 goal)의 ETA와 길 비용 �
 nav_eta_speed_ratio: 1.0      # 넓은 구역 ETA 순항 속도 = nav_speed_mps x 이 비율(0 초과 1 이하, 길 비용에는 안 씀)
 follow_speed_mps: 0.12        # 고정 경로(FollowPath) 속도
 follow_eta_speed_ratio: 1.0   # 고정 경로 ETA 순항 속도 = follow_speed_mps x 이 비율(0 초과 1 이하, 길 비용에는 안 씀)
-eta_depart_s: 0.0             # 서 있다 출발할 때 ETA에 더하는 고정 시간. 0이면 끔(routes.depart_s, 아직 _left_s에 안 이었다)
+eta_depart_s: 0.0             # 서 있다 출발할 때 ETA에 더하는 고정 시간. 0이면 끔(서 있는 로봇의 _eta_left_s에만 더한다)
 eta_depart_turn_rps: 0.0      # 서 있다 출발할 때 첫 조각 방향으로 도는 각속도(출발 회전 = 각 / 이 값). 0이면 끔
 retreat_speed_mps: 0.05       # 후진(Retreat) 속도
 nav_pass_m: 0.12              # 넓은 구역 ETA: 끝 노드 이만큼 앞에서 다음 조각으로 넘어간다(pode_fsm pass_m와 같게). 0이면 끔

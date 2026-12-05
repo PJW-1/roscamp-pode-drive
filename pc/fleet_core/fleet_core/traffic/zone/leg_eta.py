@@ -8,7 +8,8 @@ from fleet_core.fleet_map import NAV_GOAL
 from fleet_core.fleet_map.geometry import point_segment_distance
 
 from .robots import ORDER, LegLeft
-from .routes import PASS, STOP, _nearest, _pieces, eta_speed, nav_end_s, nav_stretch, travel_s
+from .routes import (PASS, STOP, _nearest, _pieces, depart_s, eta_speed, nav_end_s, nav_stretch,
+                     travel_s)
 
 
 class LegEta:
@@ -46,7 +47,22 @@ class LegEta:
 
     # ---- ETA: 켜면 nav_goal 첫 조각의 남은 거리를 보고받은 경로 길이로 잰다 ----
     # 끄면 _left_s 그대로다. 끊김 때 base 끝 시간(order_answers.py _hold_base)은 늘 _left_s를 쓴다.
+    # 출발 보정(eta_depart_s · eta_depart_turn_rps, 둘 다 0이면 끔)은 서 있는 로봇에만 더한다.
     def _eta_left_s(self, m, route, end: int, ending: str = PASS) -> float:
+        return self._plan_left_s(m, route, end, ending) + self._depart_left_s(m, route, end)
+
+    def _depart_left_s(self, m, route, end: int) -> float:
+        """서 있다 출발하는 시간(routes.depart_s). 서 있음 = 받은 이동이 없거나 base 끝에서 기다림.
+        depart_s가 남은 첫 조각 시작점 nav_goal_tolerance_m 안인지도 본다."""
+        p = self.params
+        if (p.eta_depart_s <= 0.0 and p.eta_depart_turn_rps <= 0.0) or end <= route.done:
+            return 0.0
+        mo = m.move_order
+        if m.goal is not None and not (mo is not None and mo.waiting):
+            return 0.0
+        return depart_s(p, route.edges[route.done:end], m.x, m.y, m.yaw)
+
+    def _plan_left_s(self, m, route, end: int, ending: str = PASS) -> float:
         base = self._left_s(m, route, end, ending)
         if not self.params.eta_from_plan or route is not m.route:
             return base

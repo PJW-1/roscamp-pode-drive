@@ -85,7 +85,8 @@ class FleetParams:
     # 서 있다 출발할 때 고정 시간과 도는 각속도(0이면 끔)
     # follow_eta_speed_ratio는 _left_s를 쓰는 모든 곳에 닿는다: ETA 표시, 경로 연장 · 구역 확보 시점(move_orders),
     # 통신 끊김 때 base 유지 시간(order_answers). 1.0이 아니면 이 동작도 바뀐다
-    # eta_depart_*는 routes.depart_s용이고 아직 _left_s에 이어 놓지 않았다(위치만 보므로 이을 때 서 있음도 확인)
+    # eta_depart_*는 routes.depart_s용이고 관제 ETA(_eta_left_s)에 서 있는 로봇만 더한다(leg_eta._depart_left_s).
+    # 끊김 때 base 끝 시간(_left_s)에는 안 더한다
     follow_eta_speed_ratio: float = 1.0
     eta_depart_s: float = 0.0
     eta_depart_turn_rps: float = 0.0
