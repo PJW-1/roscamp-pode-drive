@@ -478,10 +478,23 @@ def test_a_symlinked_result_folder_stops_before_the_robot_starts(tmp_path):
     (plan / "robot").symlink_to(outside, target_is_directory=True)
     run, sent = _real_run(tmp_path, stop_at_rm=False, extra={"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""})
     assert run.returncode == 2 and "링크" in run.stdout, run.stdout + run.stderr
-    assert "start.sh" not in sent and "bag_record" not in sent, sent
+    assert sent == "", sent  # 로봇에 아무 명령도 보내지 않았다
     for name in ("launch_new.log", "top_t1.txt"):
         assert (outside / name).read_text() == "KEEP\n", run.stdout + run.stderr
     assert (outside / "launch_t1.log" / "keep.txt").read_text() == "KEEP\n", run.stdout + run.stderr
+
+
+@pytest.mark.parametrize("kind", ["file", "dangling_link"])
+def test_a_result_folder_that_is_not_a_directory_stops_before_the_robot_starts(tmp_path, kind):
+    plan = tmp_path / "results" / "x" / "y"
+    plan.mkdir(parents=True)
+    if kind == "file":
+        (plan / "robot").write_text("x\n")
+    else:
+        (plan / "robot").symlink_to(tmp_path / "nowhere")
+    run, sent = _real_run(tmp_path, stop_at_rm=False, extra={"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""})
+    assert run.returncode == 2 and sent == "", run.stdout + run.stderr + sent
+    assert not (tmp_path / "nowhere").exists()
 
 
 def test_pc_rm_logs_refuses_a_symlinked_result_folder(tmp_path):
