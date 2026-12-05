@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string>
 #include <vector>
 
 namespace pode_people_stop
@@ -153,6 +154,9 @@ struct Twist2
 
 // 명령을 허용 속도로 줄인다. |v|가 cap보다 크면 v와 w를 같은 비율로(곡률 그대로), cap 0이면 (0, 0)
 Twist2 applyCap(const Twist2 & cmd, double cap);
+
+// JSON 문자열 안에 넣을 수 있게 따옴표 · 역사선 · 제어 문자(0x00~0x1f)를 바꾼다(감지 상태 기록)
+std::string jsonEscape(const std::string & s);
 
 }  // namespace pode_people_stop
 

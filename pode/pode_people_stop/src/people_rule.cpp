@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <utility>
 
 namespace pode_people_stop
@@ -400,6 +401,26 @@ Twist2 applyCap(const Twist2 & cmd, double cap)
   }
   const double k = cap / v;
   return {cmd.v * k, cmd.w * k};
+}
+
+std::string jsonEscape(const std::string & s)
+{
+  std::string out;
+  out.reserve(s.size());
+  for (const char ch : s) {
+    const unsigned char c = static_cast<unsigned char>(ch);
+    if (c == '"' || c == '\\') {
+      out += '\\';
+      out += ch;
+    } else if (c < 0x20) {
+      char buf[8];
+      std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned int>(c));
+      out += buf;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
 }  // namespace pode_people_stop

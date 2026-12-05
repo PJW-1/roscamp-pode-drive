@@ -812,6 +812,9 @@ TEST_F(PeopleStopDiagTest, TheDiagLineTellsTheStateTheReasonsTheBandAndThePlan)
   EXPECT_TRUE(has("\"event\":\"plan\"")) << stop.diag();
   EXPECT_TRUE(has("\"plan_seq\":2,")) << stop.diag();
   EXPECT_TRUE(has("\"band_seq\":1,")) << stop.diag();
+  // 두 띠의 판정을 따로 남긴다: 사람은 고정 띠에 있고 새 경로의 띠에는 없다
+  EXPECT_TRUE(has("\"held_hit\":true,")) << stop.diag();
+  EXPECT_TRUE(has("\"now_hit\":false,")) << stop.diag();
   // 사람이 떠났다: 풀린 까닭이 남고 띠는 새 경로를 따른다
   feedFor(1.5, 5.0, 5.0);
   ASSERT_FALSE(stop.waiting());
@@ -820,4 +823,82 @@ TEST_F(PeopleStopDiagTest, TheDiagLineTellsTheStateTheReasonsTheBandAndThePlan)
   EXPECT_TRUE(has("\"hold\":false")) << stop.diag();
   EXPECT_TRUE(has("\"band_seq\":2,")) << stop.diag();
   EXPECT_TRUE(has("\"wait_reason\":null")) << stop.diag();
+}
+
+// ---- 12-05 Codex 검토(고정 띠): 기다리는 동안 지금 경로의 띠도 본다 · 지켜보기 건너뛰기 · 둘레 반경 ----
+namespace
+{
+// (x0, 0)에서 -y로 1 m 가는 경로
+nav_msgs::msg::Path southFrom(double x0)
+{
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  for (int i = 0; i <= 20; ++i) {
+    geometry_msgs::msg::PoseStamped p;
+    p.pose.position.x = x0;
+    p.pose.position.y = -0.05 * i;
+    path.poses.push_back(p);
+  }
+  return path;
+}
+}  // namespace
+
+class PeopleStopHoldNoRadiusTest : public PeopleStopTest
+{
+protected:
+  void declareMore() override
+  {
+    node->declare_parameter(std::string(kName) + ".people.hold_band_on_wait", true);
+    // 둘레 검사를 빼고 띠만 본다(사람이 반경 밖에 있을 때와 같다)
+    node->declare_parameter(std::string(kName) + ".people.resume_clear_radius_m", 0.0);
+  }
+};
+
+TEST_F(PeopleStopHoldNoRadiusTest, APersonOnlyInTheNewPlansBandKeepsTheWait)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  // 경로가 바뀌고 사람이 새 경로 위(고정 띠 밖)로 옮겼다: 고정 띠는 비었지만 새 띠에 있다
+  stop.setPlan(swerve(-0.13));
+  for (int i = 0; i < 15; ++i) {
+    stop.feed(scanWithDisc(0.22, -0.13, 0.04));
+    const auto cmd = step();
+    EXPECT_TRUE(stop.waiting()) << "step " << i;
+    EXPECT_EQ(cmd.twist.linear.x, 0.0) << "step " << i;
+    sleepS(0.1);
+  }
+  // 둘 다 비면 resume_s 뒤 간다
+  const auto cmd = feedFor(1.5, 5.0, 5.0);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopHoldTest, ANewGoalAfterTheRobotMovedWhileWatchingDropsTheHeldBand)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.cancel();  // 지켜보기로 넘어간다(기준 자리 (0, 0))
+  setPose(-0.10, 0.0);  // 지켜보는 사이 물러났다(kWatchMoveM 넘게). idleTick은 아직 안 돌았다
+  stop.setPlan(southFrom(-0.10));  // 새 goal: 남쪽으로
+  // 사람은 옛 고정 띠 안(지도 (0.25, 0)), 로봇 둘레 반경 밖, 새 띠 밖
+  const auto cmd = feedFor(0.3, 0.35, 0.0);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopHoldTest, TheScanReachCoversTheRadiusWhenTheLidarIsOffCentre)
+{
+  // 라이다가 몸 중심 뒤 0.55 m에 있다(거리 상한이 라이다 원점 기준이라 둘레 점이 잘리는지 본다)
+  geometry_msgs::msg::TransformStamped laser;
+  laser.header.frame_id = "base_footprint";
+  laser.child_frame_id = "laser";
+  laser.transform.translation.x = -0.55;
+  laser.transform.rotation.w = 1.0;
+  tf->setTransform(laser, "test", true);
+  feedFor(0.2, 0.16 + 0.55, 0.0);  // 몸 앞 정지 거리 안
+  ASSERT_TRUE(stop.waiting());
+  // 띠 옆으로 비켰다: 몸 중심에서 가까운 면 약 0.23 m(반경 0.27 안), 라이다에서는 0.73 m
+  const auto cmd = feedFor(1.5, 0.20 + 0.55, 0.18);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
 }

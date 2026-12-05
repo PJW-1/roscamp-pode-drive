@@ -433,3 +433,13 @@ TEST(FindAround, MapPointsAnotherRobotAndStrayPointsAreLeftOut)
   const std::vector<pp::Point2> stray{{0.10, 0.0}, {0.0, -0.15}};
   EXPECT_FALSE(pp::findAround(stray, emptyTable(), {0.0, 0.0}, 0.27, {}, 0.10, 3).hit);
 }
+
+// ---- 감지 상태 기록의 문자열 이스케이프(12-05 Codex: ctl 이름을 그대로 넣었다) ----
+TEST(JsonEscape, QuotesBackslashesAndControlCharactersAreEscaped)
+{
+  EXPECT_EQ(pp::jsonEscape("FollowPath"), "FollowPath");
+  EXPECT_EQ(pp::jsonEscape("a\"b\\c"), "a\\\"b\\\\c");
+  EXPECT_EQ(pp::jsonEscape(std::string("x\n\t\x01\x1f", 5) + std::string(1, '\0')),
+    "x\\u000a\\u0009\\u0001\\u001f\\u0000");
+  EXPECT_EQ(pp::jsonEscape("\x20~"), " ~");  // 0x20부터는 그대로
+}

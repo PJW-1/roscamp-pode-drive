@@ -154,14 +154,22 @@ protected:
   // 저장한 scan 시각과 거르개를 비운다(시계가 뒤로 갔을 때)
   void forgetScans();
 
-  // 기다림 고정 띠(hold_band_on_wait, 기본 끔). 켜면 기다림을 시작한 때의 띠(held_)로 기다리는 동안 보고,
-  // 다시 출발은 고정 띠가 resume_s 비고 로봇 둘레 resume_clear_radius_m 안에도 덩어리가 없을 때만이다
+  // 지켜보기 기준 자리에서 kWatchMoveM 넘게 움직였는가. 기준 자리가 없으면 지금 자리로 정하고 거짓(state_mutex_)
+  bool watchMoved(double rx, double ry);
+  // 지켜보기를 끝낸다: 기다림 끝, 거르개 비움, 고정 띠를 놓고 까닭을 적는다(state_mutex_를 잡은 채)
+  void endWatch(double now, bool near, const char * reason, const Decision & d);
+
+  // 기다림 고정 띠(hold_band_on_wait, 기본 끔). 켜면 기다리는 동안 기다림을 시작한 때의 띠(held_)와 지금 경로의
+  // 띠를 둘 다 본다(어느 쪽이든 걸리면 걸림, 거리는 가까운 쪽). 다시 출발은 두 띠가 resume_s 비고 로봇 둘레
+  // resume_clear_radius_m 안에도 덩어리가 없을 때만이다
   bool hold_band_{false};
   double resume_clear_radius_m_{0.27};
   std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
   int held_seq_{0};  // held_를 그린 경로 번호
   std::vector<Point2> line_;  // 마지막으로 본 띠
-  BandHit scan_hit_;  // 마지막 scan의 띠 판정(거르기 전)
+  BandHit scan_hit_;  // 마지막 scan의 띠 판정(거르기 전, 고정 띠가 있으면 두 띠를 합친 것)
+  BandHit held_hit_;  // 마지막 scan의 고정 띠 판정(held_가 있을 때만)
+  BandHit now_hit_;  // 마지막 scan의 지금 경로 띠 판정
   BandHit around_hit_;  // 마지막 scan의 둘레 판정(hold_band_일 때만 잰다)
   // 경로: 내용이 바뀔 때마다 번호를 하나 올린다(같은 경로를 다시 받으면 그대로)
   std::vector<Point2> plan_pts_;

@@ -367,9 +367,22 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   if (scan_ok_stamp_ >= 0.0 && now < scan_ok_stamp_ - kFutureS) {
     forgetScans();
   }
-  // 고정 띠가 있으면(기다리는 중, hold_band_on_wait) 그것으로 본다
-  const auto line = held_.empty() ? band(rx, ry, ryaw) : held_;
+  // 고정 띠가 있으면(기다리는 중, hold_band_on_wait) 고정 띠와 지금 경로의 띠를 둘 다 본다
+  const auto now_line = band(rx, ry, ryaw);
+  const bool two = !held_.empty();
+  const auto & line = two ? held_ : now_line;
   line_ = line;
+  // 점 하나의 띠 위 거리: 두 띠 가운데 가까운 쪽(둘 다 밖이면 음수)
+  auto along = [&](const Point2 & p) {
+      double d = alongBand(line, p, p_.front, p_.half_width);
+      if (two) {
+        const double e = alongBand(now_line, p, p_.front, p_.half_width);
+        if (e >= 0.0 && (d < 0.0 || e < d)) {
+          d = e;
+        }
+      }
+      return d;
+    };
   if (scan) {
     const rclcpp::Time stamp(scan->header.stamp, clock_->get_clock_type());
     if (last_stamp_ >= 0.0 && stamp.seconds() < last_stamp_ - kJumpBackS) {
@@ -385,7 +398,7 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   if (!scan) {
     // scan 사이: 마지막 장애물 점까지의 거리를 지금 자세로 다시 잰다
     if (filter_.obstacle()) {
-      const double d = alongBand(line, filter_.last().nearest, p_.front, p_.half_width);
+      const double d = along(filter_.last().nearest);
       if (d >= 0.0) {
         filter_.setDistance(d);
       }
@@ -400,9 +413,10 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
     return;
   }
   const double c = std::cos(lyaw), s = std::sin(lyaw);
-  // 띠 밖 먼 점은 일찍 버린다(둘레 검사 반경보다는 멀리 둔다)
+  // 띠 밖 먼 점은 일찍 버린다(둘레 검사 반경보다는 멀리 둔다). 거리는 라이다 원점에서, 둘레는 로봇 중심에서
+  // 재므로 둘레 몫에 두 점 사이 거리를 더한다
   const double reach = std::max(p_.front + p_.slow_m + p_.half_width + 0.3,
-      hold_band_ ? resume_clear_radius_m_ + 0.1 : 0.0);
+      hold_band_ ? resume_clear_radius_m_ + std::hypot(lx - rx, ly - ry) + 0.1 : 0.0);
   std::vector<Point2> pts;
   pts.reserve(scan->ranges.size());
   for (std::size_t i = 0; i < scan->ranges.size(); ++i) {
@@ -414,8 +428,14 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
     const double px = r * std::cos(a), py = r * std::sin(a);
     pts.push_back({lx + c * px - s * py, ly + s * px + c * py});
   }
-  const BandHit hit = findInBand(pts, table, line, peers, p_.front, p_.half_width, p_.cluster,
+  now_hit_ = findInBand(pts, table, now_line, peers, p_.front, p_.half_width, p_.cluster,
       p_.min_points);
+  held_hit_ = two ? findInBand(pts, table, held_, peers, p_.front, p_.half_width, p_.cluster,
+      p_.min_points) : BandHit();
+  // 두 띠면 어느 쪽이든 걸리면 걸림, 둘 다 걸리면 가까운 쪽(둘 다 비면 고정 띠의 점 수를 남긴다)
+  const BandHit hit = !two ||
+    (now_hit_.hit && (!held_hit_.hit || now_hit_.distance < held_hit_.distance)) ?
+    now_hit_ : held_hit_;
   filter_.update(hit, p_.scans, p_.same_place);
   scan_hit_ = hit;
   if (hold_band_) {
@@ -433,6 +453,8 @@ void PeopleStop::forgetScans()
   scan_failed_ = false;
   filter_.clear();
   scan_hit_ = BandHit();
+  held_hit_ = BandHit();
+  now_hit_ = BandHit();
   around_hit_ = BandHit();
 }
 
@@ -470,9 +492,16 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     computed_at_ = std::chrono::steady_clock::now();
-    watch_ = false;
     double rx = 0.0, ry = 0.0, ryaw = 0.0;
     pose_ok = lookup(base_frame_, rclcpp::Time(0, 0, clock_->get_clock_type()), rx, ry, ryaw);
+    // 지켜보던 기다림을 새 계산이 이어받는다. 고정 띠를 켰으면 idleTick처럼 그 사이 움직였는지 먼저 본다
+    // (움직였으면 옛 고정 띠로 새 주행을 판정하지 않는다). 자세가 없으면 볼 수 있을 때까지 지켜보기를 남긴다
+    if (watch_ && (!hold_band_ || pose_ok)) {
+      if (hold_band_ && watchMoved(rx, ry)) {
+        endWatch(now, near, "watch_moved", Decision());
+      }
+      watch_ = false;
+    }
     if (pose_ok) {
       observe(rx, ry, ryaw);
     }
@@ -493,6 +522,7 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
       if (hold_band_) {
         held_ = line_;
         held_seq_ = plan_seq_;
+        held_hit_ = now_hit_;
       }
     } else if (ended) {
       endWait(hold_band_ ? "band_and_radius_clear_resume_s" : "band_clear_resume_s");
@@ -573,16 +603,20 @@ void PeopleStop::sendDiag(double now, const Decision & d, bool near, const char 
     d.cap <= 0.0 ? "stop" : std::isfinite(d.cap) ? "slow" : "go";
   const bool obstacle = filter_.obstacle();
   const BandHit & f = filter_.last();
-  // 문자열 값은 이 코드가 정한 낱말(따옴표 · 역사선 없음)이라 따로 이스케이프하지 않는다
-  std::string s = "{\"t\":" + num(now) + ",\"ctl\":\"" + name_ + "\",\"state\":\"" + state +
-    "\",\"event\":" + (event ? "\"" + std::string(event) + "\"" : std::string("null")) +
+  // controller 이름과 까닭은 jsonEscape를 지난다(state · event는 이 코드가 정한 낱말)
+  std::string s = "{\"t\":" + num(now) + ",\"ctl\":\"" + jsonEscape(name_) + "\",\"state\":\"" +
+    state + "\",\"event\":" + (event ? "\"" + std::string(event) + "\"" : std::string("null")) +
     ",\"cap\":" + num(d.cap) + ",\"waited\":" + num(d.waiting ? d.waited : 0.0) +
-    ",\"wait_reason\":" + (d.waiting ? "\"" + wait_reason_ + "\"" : std::string("null")) +
-    ",\"end_reason\":" + (end_reason_.empty() ? std::string("null") : "\"" + end_reason_ + "\"") +
+    ",\"wait_reason\":" +
+    (d.waiting ? "\"" + jsonEscape(wait_reason_) + "\"" : std::string("null")) +
+    ",\"end_reason\":" +
+    (end_reason_.empty() ? std::string("null") : "\"" + jsonEscape(end_reason_) + "\"") +
     ",\"person_near\":" + flag(near) +
     ",\"pts\":" + std::to_string(scan_hit_.points) +
     ",\"clu\":" + std::to_string(scan_hit_.cluster) +
-    ",\"hit\":" + flag(scan_hit_.hit) + ",\"obstacle\":" + flag(obstacle) +
+    ",\"hit\":" + flag(scan_hit_.hit) +
+    ",\"held_hit\":" + (held_.empty() ? std::string("null") : std::string(flag(held_hit_.hit))) +
+    ",\"now_hit\":" + flag(now_hit_.hit) + ",\"obstacle\":" + flag(obstacle) +
     ",\"d\":" + (obstacle ? num(f.distance) : std::string("null")) +
     ",\"nearest\":" + (obstacle ? xy(f.nearest) : std::string("null")) +
     ",\"hold\":" + flag(!held_.empty()) +
@@ -719,6 +753,25 @@ void PeopleStop::stopComputing()
   }
 }
 
+bool PeopleStop::watchMoved(double rx, double ry)
+{
+  if (!watch_placed_) {
+    watch_at_ = {rx, ry};
+    watch_placed_ = true;
+  }
+  return std::hypot(rx - watch_at_.x, ry - watch_at_.y) > kWatchMoveM;
+}
+
+void PeopleStop::endWatch(double now, bool near, const char * reason, const Decision & d)
+{
+  watch_ = false;
+  gate_.reset();
+  filter_.clear();
+  last_wait_ = false;
+  endWait(reason);
+  sendDiag(now, d, near, "wait_end");
+}
+
 std::optional<bool> PeopleStop::idleTick()
 {
   std::lock_guard<std::mutex> lock(state_mutex_);
@@ -733,12 +786,7 @@ std::optional<bool> PeopleStop::idleTick()
   const double now = clock_->now().seconds();
   const bool near = personNear(now);
   auto stop_watch = [&](const char * reason, const Decision & d) {
-      watch_ = false;
-      gate_.reset();
-      filter_.clear();
-      last_wait_ = false;
-      endWait(reason);
-      sendDiag(now, d, near, "wait_end");
+      endWatch(now, near, reason, d);
       return false;
     };
   // 볼 수 없는 동안: 빈 띠 시계를 처음부터 다시 세게 하고(gate가 sensing 거짓이면 시계를 끈다) 값은 매기지 않는다
@@ -750,11 +798,7 @@ std::optional<bool> PeopleStop::idleTick()
   if (!lookup(base_frame_, rclcpp::Time(0, 0, clock_->get_clock_type()), rx, ry, ryaw)) {
     return blind();
   }
-  if (!watch_placed_) {
-    watch_at_ = {rx, ry};
-    watch_placed_ = true;
-  }
-  if (std::hypot(rx - watch_at_.x, ry - watch_at_.y) > kWatchMoveM) {
+  if (watchMoved(rx, ry)) {
     return stop_watch("watch_moved", Decision());
   }
   observe(rx, ry, ryaw);
