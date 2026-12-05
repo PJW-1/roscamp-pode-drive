@@ -140,7 +140,8 @@ protected:
   bool path_ok_{true};
   double last_stamp_{-1.0};  // 마지막으로 본 scan의 header 시각(같거나 이른 scan은 새 것이 아니다)
   double scan_ok_stamp_{-1.0};  // 마지막으로 map에 놓은 scan의 header 시각
-  ObstacleFilter filter_;
+  ObstacleFilter filter_;  // 띠 거르개. 고정 띠가 있으면 고정 띠, 없으면 지금 경로의 띠
+  ObstacleFilter now_filter_;  // 고정 띠가 있는 동안만: 지금 경로의 띠(없으면 비어 있다)
   WaitGate gate_;
   bool last_wait_{false};
   bool blind_logged_{false};
@@ -158,9 +159,13 @@ protected:
   bool watchMoved(double rx, double ry);
   // 지켜보기를 끝낸다: 기다림 끝, 거르개 비움, 고정 띠를 놓고 까닭을 적는다(state_mutex_를 잡은 채)
   void endWatch(double now, bool near, const char * reason, const Decision & d);
+  // 고정 띠를 놓는다: 지금 경로 띠의 거르개를 filter_로 넘기고 held_를 비운다(기다림은 그대로, state_mutex_)
+  void dropHeld();
+  // 거르개 뒤 띠 안 물체: filter_ 또는 now_filter_, 둘 다면 가까운 쪽. 없으면 nullptr(state_mutex_)
+  const BandHit * bandObstacle() const;
 
   // 기다림 고정 띠(hold_band_on_wait, 기본 끔). 켜면 기다리는 동안 기다림을 시작한 때의 띠(held_)와 지금 경로의
-  // 띠를 둘 다 본다(어느 쪽이든 걸리면 걸림, 거리는 가까운 쪽). 다시 출발은 두 띠가 resume_s 비고 로봇 둘레
+  // 띠를 둘 다 본다(이어짐은 띠마다 거르개 하나씩, 어느 쪽이든 물체면 물체, 거리는 가까운 쪽). 다시 출발은 두 띠가 resume_s 비고 로봇 둘레
   // resume_clear_radius_m 안에도 덩어리가 없을 때만이다
   bool hold_band_{false};
   double resume_clear_radius_m_{0.27};

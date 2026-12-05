@@ -1,6 +1,7 @@
 // PeopleStop 플러그인 시험: 가짜 controller를 품고 scan · 자세를 직접 넣어 감속 · 정지 · 넘기기를 본다
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -873,17 +874,84 @@ TEST_F(PeopleStopHoldNoRadiusTest, APersonOnlyInTheNewPlansBandKeepsTheWait)
   EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
 }
 
-TEST_F(PeopleStopHoldTest, ANewGoalAfterTheRobotMovedWhileWatchingDropsTheHeldBand)
+TEST_F(PeopleStopHoldTest, ANewGoalAfterTheRobotMovedWhileWatchingDropsTheHeldBandAndWaitsOnTheNewOne)
 {
   feedFor(0.2, 0.20, 0.0);
   ASSERT_TRUE(stop.waiting());
   stop.cancel();  // 지켜보기로 넘어간다(기준 자리 (0, 0))
   setPose(-0.10, 0.0);  // 지켜보는 사이 물러났다(kWatchMoveM 넘게). idleTick은 아직 안 돌았다
   stop.setPlan(southFrom(-0.10));  // 새 goal: 남쪽으로
-  // 사람은 옛 고정 띠 안(지도 (0.25, 0)), 로봇 둘레 반경 밖, 새 띠 밖
-  const auto cmd = feedFor(0.3, 0.35, 0.0);
+  // 사람은 옛 고정 띠 안(지도 (0.25, 0)), 로봇 둘레 반경 밖, 새 띠 밖. 옛 띠는 버리지만 기다림은 지우지 않는다:
+  // 새 띠와 둘레가 resume_s 비어야 간다
+  auto cmd = feedFor(0.3, 0.35, 0.0);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+  cmd = feedFor(1.5, 0.35, 0.0);
   EXPECT_FALSE(stop.waiting());
   EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopHoldTest, ANewGoalAfterTheRobotMovedWhileWatchingKeepsWaitingForAPersonOnTheNewBand)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.cancel();
+  setPose(-0.10, 0.0);
+  stop.setPlan(southFrom(-0.10));
+  // 사람은 새 띠 위(지도 (-0.10, -0.33), 감속 구간), 로봇 둘레 반경 밖(가까운 면 0.29 m)
+  for (int i = 0; i < 20; ++i) {
+    stop.feed(scanWithDisc(0.0, -0.33, 0.04));
+    const auto cmd = step();
+    EXPECT_TRUE(stop.waiting()) << "step " << i;
+    EXPECT_EQ(cmd.twist.linear.x, 0.0) << "step " << i;
+    sleepS(0.1);
+  }
+}
+
+TEST_F(PeopleStopDiagTest, DroppingTheHeldBandAfterAMoveIsLoggedWithTheRealState)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.cancel();
+  setPose(-0.10, 0.0);
+  stop.setPlan(southFrom(-0.10));
+  stop.feed(scanWithDisc(0.35, 0.0, 0.04));
+  EXPECT_EQ(step().twist.linear.x, 0.0);
+  const std::string line = stop.diag();
+  EXPECT_NE(line.find("\"event\":\"watch_moved_drop_band\""), std::string::npos) << line;
+  EXPECT_NE(line.find("\"state\":\"wait\""), std::string::npos) << line;
+  EXPECT_NE(line.find("\"hold\":false"), std::string::npos) << line;
+}
+
+namespace
+{
+// 사람 둘(반지름 0.04)의 scan: 빔마다 가까운 쪽
+sensor_msgs::msg::LaserScan twoDiscScan(double ax, double ay, double bx, double by)
+{
+  auto a = discScan(ax, ay, 0.04);
+  const auto b = discScan(bx, by, 0.04);
+  for (std::size_t i = 0; i < a.ranges.size(); ++i) {
+    a.ranges[i] = std::min(a.ranges[i], b.ranges[i]);
+  }
+  return a;
+}
+}  // namespace
+
+TEST_F(PeopleStopHoldNoRadiusTest, ObjectsInBothBandsKeepTheWaitWhenTheCloserOneAlternates)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.setPlan(swerve(-0.13));
+  feedFor(0.3, 5.0, 5.0);  // 처음 사람이 떠났다(거르개가 "없음"이 된다)
+  // 고정 띠에만 있는 A(y 0.05)와 새 띠에만 있는 B(y -0.13). 둘 다 늘 있고 더 가까운 쪽이 scan마다 바뀐다
+  for (int i = 0; i < 20; ++i) {
+    const bool even = i % 2 == 0;
+    stop.feed(twoDiscScan(even ? 0.24 : 0.30, 0.05, even ? 0.27 : 0.22, -0.13));
+    const auto cmd = step();
+    EXPECT_EQ(cmd.twist.linear.x, 0.0) << "step " << i;
+    sleepS(0.1);
+  }
+  EXPECT_TRUE(stop.waiting());
 }
 
 TEST_F(PeopleStopHoldTest, TheScanReachCoversTheRadiusWhenTheLidarIsOffCentre)
