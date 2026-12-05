@@ -6,6 +6,6 @@ R=$HOME/gz_runs/cleaner_v2_gz_rerun
 H=/mnt/c/Users/pjw/ros2camp/wt/w5-tt75gz/results/2026-12-05/cleaner_static_v2_gz_rerun/scripts
 runs=()
 for n in v5_1 v5_2 v5_3 v8b_1 v8b_2 v1_1 v1_2 v1_3 v2_1 v2_2 v3_1 v3_2 v3_3 v7_1 v7_2 v7_3; do runs+=("$R/$n"); done
-nice -n 10 python3 "$H/analyze.py" "${runs[@]}" --json "$R/analysis_fixed.jsonl" > "$R/judge_fixed.txt" 2> "$R/judge_fixed.err"
+nice -n 10 python3 "$H/analyze.py" "${runs[@]}" --json "$R/analysis_fixed2.jsonl" > "$R/judge_fixed2.txt" 2> "$R/judge_fixed2.err"
 echo "rc=$?"
-cat "$R/judge_fixed.txt"; head -c 600 "$R/judge_fixed.err"
+cat "$R/judge_fixed2.txt"; head -c 600 "$R/judge_fixed2.err"
