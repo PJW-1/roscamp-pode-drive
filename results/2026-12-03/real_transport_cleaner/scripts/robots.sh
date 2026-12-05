@@ -36,7 +36,8 @@ get_state() {
 # 표시가 있는지 모를 때(ssh 실패)도 0이라 다음 로봇을 켜지 않는다: 비상 정지 뒤에 켜는 길을 막는다
 estop_set() {
   local r
-  r=$("${SSH[@]}" "pinky@${HOST[$1]}" 'if test -e ~/nav2fleet_real/logs/estop.flag; then echo SET; else echo CLEAR; fi' 2> /dev/null)
+  # logs 폴더를 읽고 들어갈 수 있을 때만 '표시 없음'을 믿는다(권한 문제로 test -e가 거짓이 되는 것을 CLEAR로 읽지 않는다)
+  r=$("${SSH[@]}" "pinky@${HOST[$1]}" 'L=~/nav2fleet_real/logs; if test -e $L/estop.flag; then echo SET; elif test -d $L && test -r $L && test -x $L; then echo CLEAR; else echo UNKNOWN; fi' 2> /dev/null)
   [ "$r" != CLEAR ]
 }
 

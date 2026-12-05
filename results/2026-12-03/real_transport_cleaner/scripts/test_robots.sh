@@ -165,12 +165,20 @@ cat > "$root/bin_estopfail_ssh" <<'EOS'
 host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # pode2(192.168.0.201)가 IDLE이 된 뒤의 정지 표시 확인만 실패시킨다
 if [ "$h" = 192.168.0.201 ] && [[ $cmd == *estop.flag* ]] && [[ $cmd != *start.gate* ]] && grep -q 'idle pode2' "$FAKE_ROOT/order" 2>/dev/null; then
-  echo "ssh: connect to host $h: Connection timed out" >&2; exit 255; fi
+  echo "estop_check_failed $h" >> "$FAKE_ROOT/order"; echo "ssh: connect to host $h: Connection timed out" >&2; exit 255; fi
 HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
 EOS
 mkdir -p "$root/bin15b"; cp "$root/bin_estopfail_ssh" "$root/bin15b/ssh"; ln -sf "$root/bin/ros2" "$root/bin15b/ros2"; chmod +x "$root/bin15b/ssh"
 PATH="$root/bin15b:$PATH" FAKE_ROOT="$root" IDLE_POLL=0.2 IDLE_TIMEOUT=5 bash "$target" start t15b > "$root/out" 2>&1; rc=$?
-check "정지 표시 확인 ssh가 실패하면 다음 로봇을 안 켬(rc $rc)"   "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
+check "정지 표시 확인 ssh가 실패하면 다음 로봇을 안 켬(rc $rc)"   "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && ! grep -q 'start pode1' "$root/order"      && grep -q '^idle pode2' "$root/order" && grep -q '^estop_check_failed 192.168.0.201' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 15c. 앞 로봇의 logs 폴더를 읽을 수 없으면(정지 표시가 있는지 모름) 다음 로봇을 켜지 않는다
+setup; echo STARTING > "$root/state_pode2"
+( sleep 1; chmod 000 "$k2/logs"; echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+IDLE_TIMEOUT=8 run start t15c > "$root/out" 2>&1; rc=$?
+chmod 755 "$k2/logs"
+check "앞 로봇 logs를 읽지 못하면 다음 로봇을 안 켬(rc $rc)"   "$([ $rc != 0 ] && grep -q '^idle pode2' "$root/order" && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
 # 16. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다
