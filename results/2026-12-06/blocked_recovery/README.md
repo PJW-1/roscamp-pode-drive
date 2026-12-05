@@ -172,8 +172,17 @@ done
 - pode_nav_config는 colcon test에서 두 시험 파일이 결과 파일을 내지 못했다("The test did not generate a result file"). 같은 install을 source하고 pytest로 직접 돌리면 `test_nav_config.py` `92 passed in 178.33s`, `test_nav2_launch.py` `92 passed in 74.68s`다. 둘 다 `ament_add_pytest_test`의 기본 시간 한도(60 s)를 넘는다. `test_nav_config.py`는 Windows에서 1.6 s라, WSL에서 `/mnt/c` 위 저장소를 `rglob`으로 훑는 시험이 시간을 쓰는 것으로 본다. [확정: 숫자] [추측: 원인과, main에서도 한도를 넘는지는 확인하지 않았다] 시간 한도는 늘리지 않았다.
 - Windows `python -m pytest pode/pode_nav_config/test/test_nav_config.py -q`: `91 passed, 1 skipped`(건너뛴 것은 `/opt/ros/jazzy` 트리와 견주는 시험). `pode/pode_fsm/test/test_blocked_recovery.py`: `9 passed`. [확정]
 
+### 8.1 검토 1회차 고침 뒤(2026-12-06 05시대, 같은 곳)
+
+- 고친 것: 거르개와 같이 켜기 거절, `simulate_ahead_time`을 넘긴 params 파일에서 읽기, 준 트리 모양 검사, pode_fsm 자기 대기 중의 트리 후진 알림, 오래된 odom · 새 goal, 후진 판정 도구와 `r_boxed` 장면, 6절 판정 기준의 하한.
+- 새 시험은 먼저 실패를 봤다: pode_fsm 3개(자기 대기 중 backup, 오래된 odom, 새 goal)가 `AssertionError`, `test_nav_config.py` 17개, `test_nav2_launch.py` · `test_one_pode_wiring.py`의 새 시험 4개가 실패. `test_backup_report.py`는 도구 파일이 없을 때 수집 오류로 실패한 것만 봤다(도구를 먼저 썼다). [확정]
+- `colcon build --packages-select pode_nav_config pode_fsm fleet_gz_sim`: `Summary: 3 packages finished [30.6s]`.
+- `colcon test`: pode_fsm `tests="676" failures="0" errors="0" skipped="6"`, fleet_gz_sim `tests="697" failures="0" errors="0"`.
+- 직접 pytest(WSL): `test_nav_config.py` `100 passed in 70.20s`, `test_nav2_launch.py` `96 passed in 51.10s`, `tools/test/test_backup_report.py` `7 passed`. pode_nav_config는 colcon test로 다시 돌리지 않았다(60 s 한도 문제는 위와 같다). [확정]
+
 ## 9. 남은 것
 
-- Gazebo 확인(6절)은 돌리지 않았다.
+- Gazebo 확인(6절)은 돌리지 않았다. `r_boxed` 장면과 `backup_report.py`도 실제 판 기록으로는 돌려 보지 않았다(합성 기록 시험만).
+- 실물 시작 스크립트가 스캔 거르개를 켜는지는 확인하지 않았다. 켠다면 실물에서는 지금 모양으로 `blocked_recovery`를 켤 수 없다.
 - 실물 시작 스크립트(`tools/real_pode/start.sh` 등)에는 인자를 넣지 않았다. 실물에서 켜는 것은 3절 결정 뒤의 일이다.
 - 계약 문서(`docs/Pode_계약.md`)와 `docs/STATUS.md`는 고치지 않았다(병합 때 메인 세션 몫).
