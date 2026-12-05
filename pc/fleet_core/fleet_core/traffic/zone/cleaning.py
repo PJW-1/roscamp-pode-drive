@@ -418,7 +418,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
-        job.obstacles, job.bodies = [], []
+        job.obstacles, job.bodies, job.resend = [], [], set()
         self._rest_reset(job)
         self._edge_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
@@ -482,7 +482,7 @@ class Cleaning:
                 return None
             near = self._obstacle_near(job, job.segs[k])
             if near is not None:
-                job.queue.pop(0)
+                job.resend.discard(job.queue.pop(0))
                 job.wait_line = job.wait_since = None
                 self._clean_obstacle_defer(m, job, LINE, k, f"near obstacle at ({near[0]:.2f}, "
                                            f"{near[1]:.2f})")
@@ -545,7 +545,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
-        job.obstacles, job.bodies = [], []
+        job.obstacles, job.bodies, job.resend = [], [], set()
         self._rest_reset(job)
         self._edge_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
@@ -1533,24 +1533,22 @@ class Cleaning:
     def _body_refusal(self, m, job, k: int, leg) -> str:
         """다시 보는 미룬 줄 k(clean_obstacle_body_check, TT-75 v3 V3): 줄이나 줄 시작점으로 가는 길이 바퀴 시작 ·
         바퀴 끝 다시 시도 뒤에 본 장애물 점에서 몸 반폭 + OBSTACLE_SIDE_M 안을 지나면 그 까닭, 아니면 "".
-        이미 그 안에 서 있으면 가는 길은 _away처럼 지금보다 다가가는지만 본다(칸 반 오차는 허용).
+        가는 길은 plan.clear처럼 모서리를 둥글게 바꾼 길로 보고, 이미 그 안에 서 있어도 보내지 않는다.
         남은 부분 건너뛰기(clean_obstacle_skip_rest)일 때만 본다: 보내지 않은 줄도 바퀴 끝에 한 번 다시 가므로
         치운 물체를 놓치지 않는다. 12-03 동작(끔)은 미룬 줄을 다시 보내 가서 본다."""
         p = self.params
         if not (p.clean_static_obstacle and p.clean_obstacle_skip_rest and p.clean_obstacle_body_check):
             return ""
-        plan, here = self._clean_plan, (m.x, m.y)
+        plan = self._clean_plan
         safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
-        way = list(leg.points[:-1])  # 줄 끝 b를 뺀 앞: 지금 자리에서 줄 시작점까지
+        path = plan.cov.rounded(list(leg.points), plan.radius)  # 지금 자리에서 줄 끝까지
         for q in job.bodies:
             if _path_gap(q, list(job.segs[k])) < safe:
                 part = "the line"
-            else:
-                d0 = math.dist(here, q)
-                limit = safe if d0 >= safe else d0 - plan.grid.res / 2
-                if len(way) < 2 or _path_gap(q, way) >= limit:
-                    continue
+            elif len(path) >= 2 and _path_gap(q, path) < safe:
                 part = "the way to its start"
+            else:
+                continue
             return (f"known obstacle at ({q[0]:.2f}, {q[1]:.2f}) within the body gap "
                     f"({safe:.3f} m) of {part}")
         return ""

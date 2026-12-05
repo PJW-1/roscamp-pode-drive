@@ -283,7 +283,8 @@ def test_v3_a_deferred_line_whose_way_to_the_start_crosses_the_body_gap_is_not_s
 def test_v3_a_deferred_line_clear_of_the_body_gap_is_still_sent():
     w = _world()
     # 점이 줄 3에서 0.0825 m(몸 틈 0.076 밖, v1_1 줄 7과 같은 거리)
-    job = _v3_line2_blocked(w, seen=(0.42, 0.505))
+    # 막힌 자리는 점에서 0.132 m(몸 틈 밖): 서 있는 자리가 틈 안이면 가는 길이 틈 안이라 보내지 않는다
+    job = _v3_line2_blocked(w, seen=(0.42, 0.505), here=(0.55, 0.53))
     _past_retry(w, job)
     assert _sent(w, "line 3 ")
     assert not [e for e in w.events("CLEAN_OBSTACLE") if "body gap" in e.detail]
@@ -339,3 +340,57 @@ def test_v3_a_retry_line_inside_the_known_body_gap_is_lost_not_sent():
     [note] = [e for e in _notes(w, "line 15 (retry of line 3):") if "body gap" in e.detail]
     assert "retry failed" in note.detail and note.detail.endswith("cells left uncovered this lap")
     assert "line 15 (retry of line 3)" in [r.what for r in job.lost]
+
+
+# ---- Codex 검토(12-06): 몸 틈 검사의 엄격함 · 둥근 모서리 · 다시 보는 줄 표시 ----
+class _Leg:
+    def __init__(self, points):
+        self.points = points
+
+
+def _body_check(w, k, here, points, bodies):
+    m = w.t._robots[CLEANER_NAME]
+    m.x, m.y = here
+    w.job.bodies = list(bodies)
+    return w.t._body_refusal(m, w.job, k, _Leg([here, *points]))
+
+
+def test_v3_standing_inside_the_body_gap_refuses_even_a_way_that_moves_away():
+    # 계약: 줄 시작점으로 가는 길이 몸 틈 안을 지나면 보내지 않는다(이미 안에 서 있어도)
+    w = _world()
+    from fleet_core.traffic.zone.cleaning import OBSTACLE_SIDE_M, _path_gap
+    safe = w.t._clean_plan.cov.body_half_width() + OBSTACLE_SIDE_M
+    w.to_line(3)
+    a, b = w.job.segs[3]
+    here = (a[0] + 0.30, a[1] - 0.20)
+    q = (here[0] + 0.05, here[1])  # 지금 자리에서 0.05 m, 줄과 가는 길의 나머지에서는 멀다
+    assert _path_gap(q, [a, b]) > safe
+    assert _body_check(w, 3, here, [a, b], [q]).endswith("of the way to its start")
+
+
+def test_v3_the_body_check_sees_the_rounded_corner_of_the_way():
+    # plan.clear처럼 모서리를 둥글게 바꾼 길을 본다: 꺾은선은 틈 밖이어도 둥근 모서리가 안쪽으로 들어온다
+    w = _world()
+    plan = w.t._clean_plan
+    from fleet_core.traffic.zone.cleaning import OBSTACLE_SIDE_M, _path_gap
+    safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
+    w.to_line(3)
+    a, b = w.job.segs[3]
+    here = (a[0] + 0.6, a[1] - 0.4 + 0.4)
+    corner = (a[0] + 0.6, a[1] - 0.4)
+    way = [here, corner, (a[0], a[1] - 0.4), a]
+    # 꺾은 자리 안쪽 이등분선 위의 점(두 변에서 safe보다 1.4 mm 멀다)
+    d = safe * math.sqrt(2) + 0.002
+    q = (corner[0] - d / math.sqrt(2), corner[1] + d / math.sqrt(2))
+    assert _path_gap(q, way) >= safe and _path_gap(q, [a, b]) >= safe
+    assert _path_gap(q, plan.cov.rounded(way, plan.radius)) < safe
+    assert _body_check(w, 3, here, [*way[1:], b], [q]).endswith("of the way to its start")
+
+
+def test_v3_a_new_lap_forgets_which_lines_were_being_sent_again():
+    # 다시 보는 줄 표시가 다음 바퀴로 넘어가면 처음 보내는 줄에도 몸 틈 검사가 걸린다
+    w = _world()
+    w.to_line(3)
+    w.job.resend = {3}
+    w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], w.job, w.now)
+    assert w.job.resend == set()
