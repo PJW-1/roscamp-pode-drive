@@ -1,0 +1,1 @@
+p_long: legs 10, ok 10, no_data 0, start_bad 0, contacts 4, person_min_m 0.0, not_entered 0, stop_missing 0, stop_s_max 1.6200000000000045, resume_missing 0, resume_s_max 8.604000000000013, closer_m_max 0.11403174234229321, resume_fixed_missing 1, resume_fixed_s_max 7.308, resume_fixed_early 10, waits 19, blocked 18

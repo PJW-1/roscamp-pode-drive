@@ -1,0 +1,28 @@
+p_long_FollowPathGoal_0.json: wait_start 2, wait_end 2, 사람이 서 있는 동안 wait_end 1
+  wait_end t=42.62 기다림 시작 t=17.95  plan_seq 5 -> 26 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8825, 0.5718], [1.1753, 0.4531]] (나)=True | 사람-로봇 중심 0.248 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_1.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 1
+  wait_end t=93.65 기다림 시작 t=91.20  plan_seq 55 -> 58 (가)=True | 앞 줄 hit=False pts=0 band=[[0.9, 0.575], [1.1766, 0.4687]] (나)=True | 사람-로봇 중심 0.234 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_2.json: wait_start 2, wait_end 2, 사람이 서 있는 동안 wait_end 2
+  wait_end t=166.02 기다림 시작 t=162.07  plan_seq 98 -> 101 (가)=True | 앞 줄 hit=False pts=0 band=[[0.875, 0.575], [0.5567, 0.5122]] (나)=True | 사람-로봇 중심 0.247 m, end_reason=band_clear_resume_s
+  wait_end t=173.64 기다림 시작 t=169.42  plan_seq 104 -> 107 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8671, 0.5729], [0.5509, 0.5036]] (나)=True | 사람-로봇 중심 0.247 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_3.json: wait_start 2, wait_end 2, 사람이 서 있는 동안 wait_end 2
+  wait_end t=232.02 기다림 시작 t=230.27  plan_seq 146 -> 147 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8973, 0.5744], [0.5707, 0.5293]] (나)=True | 사람-로봇 중심 0.225 m, end_reason=band_clear_resume_s
+  wait_end t=239.72 기다림 시작 t=237.82  plan_seq 153 -> 155 (가)=True | 앞 줄 hit=False pts=0 band=[[0.875, 0.575], [0.556, 0.5101]] (나)=True | 사람-로봇 중심 0.237 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_4.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 1
+  wait_end t=297.42 기다림 시작 t=294.12  plan_seq 199 -> 201 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8942, 0.5734], [0.5674, 0.525]] (나)=True | 사람-로봇 중심 0.232 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_5.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 1
+  wait_end t=366.23 기다림 시작 t=364.13  plan_seq 253 -> 255 (가)=True | 앞 줄 hit=False pts=0 band=[[0.875, 0.575], [0.5572, 0.5123]] (나)=True | 사람-로봇 중심 0.238 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_6.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 1
+  wait_end t=424.46 기다림 시작 t=421.16  plan_seq 300 -> 302 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8939, 0.5735], [0.5672, 0.5248]] (나)=True | 사람-로봇 중심 0.227 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_7.json: wait_start 2, wait_end 2, 사람이 서 있는 동안 wait_end 1
+  wait_end t=496.31 기다림 시작 t=493.01  plan_seq 358 -> 361 (가)=True | 앞 줄 hit=False pts=0 band=[[0.891, 0.5726], [0.5653, 0.5224]] (나)=True | 사람-로봇 중심 0.242 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_8.json: wait_start 2, wait_end 2, 사람이 서 있는 동안 wait_end 1
+  wait_end t=566.31 기다림 시작 t=564.01  plan_seq 393 -> 396 (가)=True | 앞 줄 hit=False pts=0 band=[[0.9056, 0.5717], [1.1859, 0.4728]] (나)=True | 사람-로봇 중심 0.235 m, end_reason=band_clear_resume_s
+p_long_FollowPathGoal_9.json: wait_start 3, wait_end 3, 사람이 서 있는 동안 wait_end 3
+  wait_end t=635.66 기다림 시작 t=632.26  plan_seq 432 -> 435 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8887, 0.5719], [0.5638, 0.5206]] (나)=True | 사람-로봇 중심 0.232 m, end_reason=band_clear_resume_s
+  wait_end t=644.52 기다림 시작 t=641.82  plan_seq 438 -> 440 (가)=True | 앞 줄 hit=False pts=0 band=[[0.875, 0.575], [0.5568, 0.5117]] (나)=True | 사람-로봇 중심 0.244 m, end_reason=band_clear_resume_s
+  wait_end t=653.06 기다림 시작 t=649.32  plan_seq 444 -> 446 (가)=True | 앞 줄 hit=False pts=0 band=[[0.8889, 0.5723], [0.565, 0.5224]] (나)=True | 사람-로봇 중심 0.244 m, end_reason=band_clear_resume_s
+판 10, 진단 없음 0, 실패 꼴 판 10: ['p_long_FollowPathGoal_0.json', 'p_long_FollowPathGoal_1.json', 'p_long_FollowPathGoal_2.json', 'p_long_FollowPathGoal_3.json', 'p_long_FollowPathGoal_4.json', 'p_long_FollowPathGoal_5.json', 'p_long_FollowPathGoal_6.json', 'p_long_FollowPathGoal_7.json', 'p_long_FollowPathGoal_8.json', 'p_long_FollowPathGoal_9.json']
+(가)(나) 채움 14: ['p_long_FollowPathGoal_0.json@42.6', 'p_long_FollowPathGoal_1.json@93.6', 'p_long_FollowPathGoal_2.json@166.0', 'p_long_FollowPathGoal_2.json@173.6', 'p_long_FollowPathGoal_3.json@232.0', 'p_long_FollowPathGoal_3.json@239.7', 'p_long_FollowPathGoal_4.json@297.4', 'p_long_FollowPathGoal_5.json@366.2', 'p_long_FollowPathGoal_6.json@424.5', 'p_long_FollowPathGoal_7.json@496.3', 'p_long_FollowPathGoal_8.json@566.3', 'p_long_FollowPathGoal_9.json@635.7', 'p_long_FollowPathGoal_9.json@644.5', 'p_long_FollowPathGoal_9.json@653.1']
+채우지 않음 0: []
+판정: 확인됨

@@ -1,0 +1,14 @@
+p_stand_FollowPathGoal_0.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_1.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_2.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_3.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_4.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_5.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_6.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_7.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_8.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+p_stand_FollowPathGoal_9.json: wait_start 1, wait_end 1, 사람이 서 있는 동안 wait_end 0
+판 10, 진단 없음 0, 실패 꼴 판 0: []
+(가)(나) 채움 0: []
+채우지 않음 0: []
+판정: 이번 판에서는 재현 안 됨

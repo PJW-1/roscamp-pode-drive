@@ -1,0 +1,5 @@
+p_loop_FollowPathGoal_0.json TIMEOUT wait from 24.16 rows 622 longest clear: band 3.45 ring 0.94 both 0.94
+p_loop_FollowPathGoal_5.json TIMEOUT wait from 548.65 rows 373 longest clear: band 2.84 ring 0.81 both 0.81
+p_loop_FollowPathGoal_7.json TIMEOUT wait from 959.05 rows 392 longest clear: band 3.05 ring 0.0 both 0.0
+p_loop_FollowPathGoal_9.json TIMEOUT wait from 1108.75 rows 399 longest clear: band 1.95 ring 0.0 both 0.0
+p_pass_FollowPathGoal_5.json TIMEOUT wait from 220.72 rows 413 longest clear: band 81.53 ring 0.0 both 0.0

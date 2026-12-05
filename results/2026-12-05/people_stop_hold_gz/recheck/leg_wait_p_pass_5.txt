@@ -1,0 +1,10 @@
+t_start 212.90800000000002 t_end 303.908 status TIMEOUT
+220.72 wait_start wait waited 0.0 hit True held True now True around_pts 49 around_hit True around_d 0.1121 end  robot (0.991, 0.54) person (1.139, 0.55) d 0.148
+230.74 None wait waited 10.02 hit False held False now False around_pts 29 around_hit True around_d 0.2311 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+240.9 None wait waited 20.176 hit False held False now False around_pts 29 around_hit True around_d 0.228 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+250.93 None wait waited 30.208 hit False held False now False around_pts 29 around_hit True around_d 0.2301 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+261.09 None wait waited 40.368 hit False held False now False around_pts 29 around_hit True around_d 0.2258 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+271.13 None wait waited 50.408 hit False held False now False around_pts 29 around_hit True around_d 0.2237 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+281.29 None wait waited 60.568 hit False held False now False around_pts 29 around_hit True around_d 0.2283 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+291.33 None wait waited 70.608 hit False held False now False around_pts 29 around_hit True around_d 0.226 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273
+301.49 None wait waited 80.768 hit False held False now False around_pts 29 around_hit True around_d 0.2294 end  robot (0.992, 0.54) person (1.139, 0.31) d 0.273

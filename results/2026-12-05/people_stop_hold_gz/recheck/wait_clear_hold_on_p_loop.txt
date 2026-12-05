@@ -1,0 +1,10 @@
+p_loop_FollowPathGoal_0.json TIMEOUT | start 24.16 band_busy_until +81.33 ring_busy_until +81.33 end +None why 판 끝까지
+p_loop_FollowPathGoal_1.json SUCCEEDED | 
+p_loop_FollowPathGoal_2.json SUCCEEDED | 
+p_loop_FollowPathGoal_3.json SUCCEEDED | 
+p_loop_FollowPathGoal_4.json SUCCEEDED | 
+p_loop_FollowPathGoal_5.json TIMEOUT | start 548.65 band_busy_until +81.68 ring_busy_until +81.68 end +None why 판 끝까지
+p_loop_FollowPathGoal_6.json SUCCEEDED | start 920.64 band_busy_until +0.0 ring_busy_until +0.0 end +1.32 why band_and_radius_clear_resume_s
+p_loop_FollowPathGoal_7.json TIMEOUT | start 959.05 band_busy_until +81.25 ring_busy_until +81.25 end +None why 판 끝까지
+p_loop_FollowPathGoal_8.json SUCCEEDED | 
+p_loop_FollowPathGoal_9.json TIMEOUT | start 1108.75 band_busy_until +78.34 ring_busy_until +78.34 end +None why 판 끝까지
