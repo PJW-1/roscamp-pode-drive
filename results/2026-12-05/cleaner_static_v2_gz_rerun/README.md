@@ -98,6 +98,6 @@
 
 ## 6. 파일
 
-- `runs/`: 판마다 판정에 쓴 작은 기록(`board_mover.jsonl`, `run_meta.txt`, `launch.log` 등). bag · `fleet_record.jsonl` · `fleet_params.yaml`은 WSL `~/gz_runs/cleaner_v2_gz_rerun/`에 둔다(12-05와 같음). `analysis.jsonl` · `judge.txt`는 판 때 도구, `analysis_fixed.jsonl` · `judge_fixed.txt`는 고친 도구 판정이다. V6: `v6_1` ~ `v6_3` 폴더, 사슬 기록 `chain_v6.log`, 판정 `analysis_after_v6.jsonl` · `judge_after_v6.txt`(run_boards.sh가 V6 세 판만 다시 판정한 출력, 이름을 바꿔 앞 판정 파일을 덮지 않음), `rtf_runs_after_v6.txt`.
+- `runs/`: 판마다 판정에 쓴 작은 기록(`board_mover.jsonl`, `run_meta.txt`, `launch.log` 등). bag · `fleet_record.jsonl` · `fleet_params.yaml`은 WSL `~/gz_runs/cleaner_v2_gz_rerun/`에 둔다(12-05와 같음). `analysis.jsonl` · `judge.txt`는 판 때 도구, `analysis_fixed.jsonl` · `judge_fixed.txt`는 고친 도구 판정이다. V6: `v6_1` ~ `v6_3` 폴더, 사슬 기록 `chain_v6.log`, 판정 `analysis_after_v6.jsonl` · `judge_after_v6.txt`(run_boards.sh가 V6 세 판만 다시 판정한 출력. 저장소 `runs/`의 앞 판정 파일은 이름을 바꿔 그대로 두었다. WSL `~/gz_runs/cleaner_v2_gz_rerun/`의 `analysis.jsonl` · `judge.txt`는 V6 판정으로 바뀌었으므로, 필수 판 판정은 저장소 사본을 보거나 `recheck/rejudge.sh`로 다시 만든다), `rtf_runs_after_v6.txt`.
 - `recheck/`: 판 뒤 확인에 쓴 스크립트(`rejudge.sh` 고친 도구로 다시 판정, `gap_when.py` 10 mm 밑 구간, `ev2.sh` 청소 사건 뽑기)와 그 출력.
 - `scripts/`: 판정 · 판 도구. 판정 도구 커밋은 `d709ba8f` · `2cb5afe6`(판 도중, Codex 1 · 2회차), `42068419` · `459064ea`(판 뒤, 2절).
