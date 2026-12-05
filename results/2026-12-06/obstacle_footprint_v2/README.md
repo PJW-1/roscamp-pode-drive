@@ -22,6 +22,8 @@ pode_fsm 코드는 바꾸지 않았다(판정 · 파라미터 · launch 인자�
 | 한 대 인자 | `sim/fleet_gz_sim/launch/one_pode.launch.py` | 같은 두 인자. 그 로봇 하나에 넘긴다 |
 | 선 옆 상자 | `sim/fleet_gz_sim/fleet_gz_sim/obstacles.py` | 장애물 일정 항목에 `offset_m`(선에서 `link` 이름 순서 방향의 왼쪽으로 민 거리, 음수면 오른쪽, 기본 0 = 지금과 같음). 유한한 수만 받는다 |
 | 일정 | `sim/fleet_gz_sim/obstacles/d2_side_box.yaml` | D2 배치 `N_E -> X_E`(고정 경로, 북쪽으로 오름)의 0.4 지점에서 동쪽으로 0.085 m, 0.08 m 상자, 시뮬 20 s부터 70 s |
+| 판정 기록 | `sim/fleet_gz_sim/fleet_gz_sim/drive_check.py` | `--raw`(기본 끔): 다리마다 실제 자세(t, x, y, yaw), 상태가 바뀐 시각 · 자세, 상자 묶음이 온 시각과 상자 자리 · 방향 · 크기를 JSON에 더 쓴다 |
+| 판정 도구 | `sim/fleet_gz_sim/fleet_gz_sim/footprint_judge.py` | 칸 A: 몸 다각형-상자 사각형 틈, 상자 옆 상태 · 실패, 유효 판. 칸 B: `events.csv`의 `LOCAL_YIELD` 일화 · `BLOCKED_WAIT` 수 |
 | 주행 계획 | `sim/fleet_gz_sim/fleet_gz_sim/stage2_plan.py` | `side_box`(D2, 시작 `N_W`): `N_W→X_W→X_E→N_E`(고정 경로, 상자 옆을 내려옴) → `N_E→X_E→O`(상자 옆을 오름) → 물러나기 `O→N_E` → `N_E→X_E→X_W→N_W`. Nav2 goal 없음 |
 
 상자 자리 [확정, 계산과 시험 `test_the_d2_side_box_sits_beside_the_east_climb_off_the_line_and_clear_of_the_start`]:
@@ -39,6 +41,8 @@ pode_fsm 코드는 바꾸지 않았다(판정 · 파라미터 · launch 인자�
   - `sim/fleet_gz_sim/test` 전체: 715 passed.
   - `pode/pode_fsm/test` 전체(한 번에): 688 passed, 6 skipped. pode_fsm 코드는 바꾸지 않았다.
   - `gz.launch.py`를 같은 검사 함수(`flag`)로 바꾼 뒤 네 시험 파일 다시: 255 passed.
+- Codex 1회차 반영(판정 도구): `test_footprint_judge.py` 12개, `test_drive_check.py`에 3개(`--raw`, `box_specs`). 먼저 써서 실패를 봤다(`test_drive_check.py` 3 failed, `footprint_judge` 모듈 없음으로 수집 실패).
+  구현 뒤 두 파일 20 passed, `sim/fleet_gz_sim/test` 전체 730 passed [확정, 출력 끝줄].
 - 헤드리스(`sim/fake_robots`)는 pode_fsm에서 `admin` · `backup` · `local_yield` · `params` · `yield_nav`만 가져다 쓰고 costmap 판정 · `node.py`는 쓰지 않는다 [확정, `grep "from pode_fsm" sim/fake_robots`]. 그래서 헤드리스 판은 이 플래그와 관계없고 돌리지 않았다(판 전 기준 U5와 같음).
 - Pi 4 숫자는 없다. PC 시간은 12-04 그대로다(`results/2026-12-04/obstacle_footprint/pc_timing/results.txt`, 원호 배치 회전 포함 p95 0.883 ms, 기준 1.0 ms에 여유가 작다).
 
@@ -50,7 +54,7 @@ pode_fsm 코드는 바꾸지 않았다(판정 · 파라미터 · launch 인자�
 
 ### 3.1 칸 A: 선 옆 상자 (D2, 한 대, 켬 5판 · 끔 5판)
 
-- 순서(10판): 끔 · 켬 · 켬 · 끔 · 끔 · 켬 · 켬 · 끔 · 끔 · 켬.
+- 순서(10판): 끔 · 켬 · 켬 · 끔 · 끔 · 켬 · 켬 · 끔 · 끔 · 켬. 버린 판은 같은 쪽으로 바로 하나 더 돌고, 버린 판과 까닭을 적는다.
 - `fixed_line_collision_check:=true`로 돈다. 실물은 고정 경로 controller 셋도 충돌 검사를 켠다 [확정, `pode/pode_nav_config/params/nav2_params.yaml:128, 163, 198` `use_collision_detection: true`]. 시뮬 기본(끔)이면 RPP가 서지 않아 상자를 밀고 지나가고, pode_fsm은 1 s 넘게 섰을 때만 판정하므로 켬 · 끔이 같아진다.
 - 판 하나(창 둘, 같은 도메인 · 같은 격리 환경):
 
@@ -59,55 +63,65 @@ pode_fsm 코드는 바꾸지 않았다(판정 · 파라미터 · launch 인자�
 ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=N_W obstacles:=d2_side_box \
   fixed_line_collision_check:=true lidar_noise:=0.003 gui:=false rviz:=false \
   fsm_block_footprint:=<true|false>
-# 창 2: 로봇이 IDLE이 되고 상자가 놓인 뒤(시뮬 20 s) 출발. 다리 한도 200 s
-ros2 run fleet_gz_sim drive_check --plan side_box --wait-box 60 --timeout 200 \
+# 창 2: 로봇이 IDLE이 되고 상자가 놓인 뒤(시뮬 20 s) 출발. 다리 한도 200 s. --raw가 판정에 필요하다
+ros2 run fleet_gz_sim drive_check --plan side_box --wait-box 60 --timeout 200 --raw \
   --json <결과 폴더>/run<번호>_<on|off>.json
-# drive_check가 끝나면 창 1을 C-c로 끝낸다
+# drive_check가 끝나면 창 1을 C-c로 끝낸다. 판정(판마다 한 줄 JSON):
+python3 -m fleet_gz_sim.footprint_judge side_box <결과 폴더>/run*_*.json
 ```
 
-- 재는 값(`drive_check` JSON, `results[0]`이 상자 옆 첫 다리 `N_W→X_W→X_E→N_E`):
-  - `box_min_m.obstacle_1`: 상자가 놓인 동안 로봇 중심과 상자 중심의 가장 짧은 거리. 상자 반변 0.04 + 몸 반폭 0.056 = **0.096 m 아래면 닿은 것으로 본다**(옆으로 지날 때의 하한. 비스듬하면 실제 틈은 더 작을 수 있어 보수적인 쪽이 아니다 [추측]).
-  - `result`, `states`, `blocked`, `recovering`, `sim_s`, `wall_s`. 판 전체는 `succeeded` / `steps`(4).
-- 유효 판: (1) `results[0].box_min_m`에 `obstacle_1`이 있다(첫 다리 동안 상자가 있었다), (2) 첫 다리 `sim_s / wall_s` ≥ 0.9. 아니면 버리고 같은 쪽 판을 하나 더 돈다(버린 판과 까닭을 적는다).
+- 판정 도구 `sim/fleet_gz_sim/fleet_gz_sim/footprint_judge.py`(`judge_leg`)가 상자 옆 첫 다리(`results[0]`, `N_W→X_W→X_E→N_E`)에서 재는 것:
+  - 몸-상자 틈: 실제 자세(`/pode1/sim/truth`)마다 local costmap 발자국 다각형(`nav2_params.yaml:323`, 시뮬도 같은 파일)과 상자 사각형(표시의 자리 · 방향 · 크기) 사이 가장 짧은 거리. 겹치면 0.
+  - "상자 옆": 몸-상자 틈 ≤ **0.20 m**(`NEAR_M`. RPP 충돌 앞보기 0.6 s × 0.12 m/s = 0.072 m보다 넉넉히).
+  - `min_gap_present_m`: 상자가 놓여 있던 동안의 가장 작은 틈.
+  - `near_states`: 상자가 놓여 있고 상자 옆일 때 상태가 `RECOVERING` 또는 `BLOCKED`로 바뀐 것(시각 · 자리 함께).
+  - `near_failure`: 다리가 성공이 아니면, 끝난 시각에 상자가 놓여 있고 끝 자세가 상자 옆이었는가.
+- 유효 판(`valid`, 하나라도 어기면 버림): (1) 첫 다리 `sim_s / wall_s` ≥ 0.9, (2) 상자 기록이 있다, (3) 로봇이 처음 상자 옆에 든 때 상자가 놓여 있었다(`box_at_approach`), (4) 첫 다리가 실패했다면 그 실패가 상자 옆 · 상자가 있던 때다(목표 거절 · 시간 초과 · 다른 자리 실패는 버림).
 - 판정:
 
 | 번호 | 무엇 | 통과 조건 |
 |---|---|---|
-| A1 | 켬이 닿지 않음 | 켬 5판 모두 첫 다리 `box_min_m.obstacle_1` ≥ 0.096 |
-| A2 | 켬이 끝까지 감 | 켬 5판 모두 `succeeded` = 4 |
-| A3 | 켬이 상자 때문에 섰음(장면이 듦) | 켬 5판 모두 첫 다리 `states`에 `RECOVERING` 또는 `BLOCKED`가 있다. 없으면 상자가 판정에 걸리지 않은 것이라 칸 A를 "장면 무효"로 적고 A4를 판정하지 않는다 |
-| A4 | 효과 | 끔 5판 가운데 3판 이상이 (첫 다리 `result` ≠ `success`) 또는 (`box_min_m.obstacle_1` < 0.096)이다 |
+| A1 | 켬이 닿지 않음 | 켬 유효 5판 모두 `min_gap_present_m` > 0 |
+| A2 | 켬이 끝까지 감 | 켬 유효 5판 모두 `succeeded` = 4 |
+| A3 | 켬이 상자 때문에 섰음(장면이 듦) | 켬 유효 5판 모두 `near_states`가 비지 않음. 못 채우면 칸 A를 "장면 무효"로 적고 A4를 판정하지 않는다 |
+| A4 | 효과 | 끔 유효 5판 가운데 3판 이상이 `near_failure` 참 또는 `min_gap_present_m` = 0 |
 
-- 읽는 법: A1~A3을 채우면 "켬이 선 옆 상자에서 안전하게 기다렸다 간다". A4까지 채우면 "끔과 다르다(효과 있음)". A4를 못 채우면 "이 장면에서는 RPP 충돌 검사만으로 끔도 같은 결과"이고 효과는 보이지 않은 것이다. A1~A3 중 하나라도 못 채우면 켜지 않는다.
+- 읽는 법: A1~A3을 채우면 "켬이 선 옆 상자에서 닿지 않고 기다렸다 간다". A4까지 채우면 "끔과 다르다(효과 있음)". A4를 못 채우면 "이 장면에서는 끔도 같은 결과"이고 효과는 보이지 않은 것이다. A1~A3 중 하나라도 못 채우면 켜지 않는다.
 - 기대 [추측]: 끔은 RPP가 "collision ahead"로 서고 FollowPath가 중단되면, pode_fsm이 복구(후진 · 다시 보내기, `recovery_attempts` 2, 회당 10 s)를 하다가 앞 판정이 거짓이라 `NAV_ABORTED`로 끝낸다. 켬은 앞 발자국이 막혀 `LOCAL_YIELD`(RECOVERING) → `BLOCKED`로 기다리다 시뮬 90 s에 상자가 치워지면 1 s 뒤 다시 보낸다.
 
 ### 3.2 칸 B: 평소 주문 회귀 (v7, 운반 3대, 켬 3판 · 끔 3판)
 
-12-04 판 전 기준 2.4절의 제안을 그대로 판정 줄로 고정한다.
+12-04 판 전 기준 2.4절의 제안을 판정 줄로 고정한다.
 
 - 순서(6판): 끔 · 켬 · 켬 · 끔 · 끔 · 켬. 시나리오 `gz_v7`(주문 8건, 3대, 청소 로봇 없음).
-- 칸 A와 같은 까닭으로 두 쪽 모두 `fixed_line_collision_check:=true`.
+- 칸 A와 같은 까닭으로 두 쪽 모두 `fixed_line_collision_check:=true`. W 도킹은 시뮬 도킹 대역(`sim_dock_stub:=true`)으로 한다. 기본(false)이면 진짜 pode_fsm이 `DOCK_UNAVAILABLE`로 도킹을 끝내 주문이 끝나지 않는다(12-05 G9).
 
 ```bash
 ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 gui:=false rviz:=none \
-  fixed_line_collision_check:=true fleet_record:=true result_dir:=<결과 폴더>/run<번호>_<on|off> \
-  fsm_block_footprint:=<true|false>
-# 시나리오 모니터가 끝나면 launch가 스스로 끝난다
+  sim_dock_stub:=true fixed_line_collision_check:=true fleet_record:=true \
+  result_dir:=<결과 폴더>/run<번호>_<on|off> fsm_block_footprint:=<true|false>
+# 시나리오 모니터가 끝나면 launch가 스스로 끝난다. 사건 수(판마다 한 줄 JSON):
+python3 -m fleet_gz_sim.footprint_judge events <결과 폴더>/run*_*/events.csv
 ```
 
-- 재는 값(`result_dir` 안): `summary.json`의 `checks.orders_shipped.value` · `checks.all_orders_finished.value`, `fleet_check.json`의 `min_distance_m`(로봇 중심 거리) · `rtf`,
-  `events.csv`에서 `code`가 `LOCAL_YIELD`인 줄 수와 `BLOCKED_WAIT`인 줄 수. 참고로 `python tools/yield_report.py <결과>/fleet_record.jsonl`의 단계별 표를 함께 붙인다.
-- 유효 판: `fleet_check.json`의 `rtf` ≥ 0.9. 아니면 버리고 같은 쪽을 하나 더 돈다.
+- 재는 값(`result_dir` 안):
+  - `summary.json`의 `checks.all_orders_finished.value`, `checks.orders_shipped.value`, `checks.orders_partial.value`, `checks.orders_canceled.value`, `checks.orders_held.value`.
+  - `fleet_check.json`의 `min_distance_m`(로봇 중심 거리)와 `real_time_factor`.
+  - `events.csv`에서 `footprint_judge events`가 센 `LOCAL_YIELD`(로봇마다 **일화 시작만**: 관제는 단계가 바뀔 때마다 한 줄, 끝날 때 `ends ...` 한 줄을 낸다, `pc/fleet_core/fleet_core/traffic/zone/blocked.py` `_note_local_yield`)와 `BLOCKED_WAIT`(일화마다 한 번, 같은 파일 `_event_once`).
+  - 참고로 `python tools/yield_report.py <결과>/fleet_record.jsonl`의 단계별 표를 붙인다.
+- 유효 판: `fleet_check.json`의 `real_time_factor` ≥ 0.9. 아니면 버리고 같은 쪽을 하나 더 돈다.
+- 판정할 수 있는 조건: 끔 3판 **모두** 정상으로 끝났다(`all_orders_finished` 참, 출고 8, 부분 · 취소 · 보류 0). 하나라도 아니면 칸 B는 판정하지 않고, 그 끔 판이 어디서 왜 막혔는지 적는다(`fixed_line_collision_check:=true` 자체가 v7 주문을 막는 경우).
 - 판정:
 
 | 번호 | 무엇 | 통과 조건 |
 |---|---|---|
-| B1 | 출고 같음 | 켬 3판 모두 `all_orders_finished` 참이고, 출고 수가 끔 3판의 최소값 이상 |
+| B1 | 주문 결과 같음 | 켬 3판 **판마다** `all_orders_finished` 참, 출고 8, 부분 0, 취소 0, 보류 0(끔과 같은 결과) |
 | B2 | 접촉 | 접촉 판(`min_distance_m` < 0.17 m, 청소 칸 기준과 같은 값) 수가 켬 ≤ 끔 |
-| B3 | 막힘 사건이 늘지 않음 | 3판 합 `LOCAL_YIELD` + `BLOCKED_WAIT`가 켬 ≤ 끔. 늘면 미달이고, 늘어난 사건마다 자리(로봇 · 시각 · 가까운 지점)와 까닭을 적는다(충전 칸 E-x ↔ P-x, 도크 줄, 급행 어디인지) |
+| B3a | LOCAL_YIELD 일화가 늘지 않음 | 3판 합 `LOCAL_YIELD` 일화 수가 켬 ≤ 끔 |
+| B3b | BLOCKED_WAIT가 늘지 않음 | 3판 합 `BLOCKED_WAIT` 수가 켬 ≤ 끔 |
 
-- 판정 불가: 끔 3판 가운데 2판 이상이 `all_orders_finished` 거짓이면(`fixed_line_collision_check:=true` 자체가 v7 주문을 못 끝내게 하는 경우) B를 판정하지 않고 그 사실과 끔 판의 막힌 자리를 적는다.
-- 칸 B는 B1~B3을 모두 채워야 "헛막힘 없음"이다.
+- B3a · B3b 가운데 하나라도 늘면 미달이고, 늘어난 사건마다 로봇 · 시각 · 가까운 지점과 까닭을 적는다(충전 칸 E-x ↔ P-x, 도크 줄, 급행 어디인지).
+- 칸 B는 B1 · B2 · B3a · B3b를 모두 채워야 "헛막힘 없음"이다.
 
 ### 3.3 종합
 
@@ -117,8 +131,9 @@ ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 gui:=false rviz
 ## 4. 이 판의 한계
 
 - Gazebo · 로봇 판은 돌리지 않았다. 3절의 기대는 모두 [추측]이다.
-- 칸 A의 접촉은 중심 거리로만 본다(상자 방향 · 몸 방향을 쓰지 않음). `drive_check`의 `box_min_m`이 중심 거리만 남기기 때문이다.
-- 칸 A의 상자 70 s와 출발 시각은 시뮬 시각 기준이다. 첫 다리에 상자가 없으면 유효 판 조건으로 버린다.
+- 칸 A의 틈은 실제 자세 표본마다 잰다. 표본 사이(0.12 m/s에서 실제 위치 약 30 Hz면 약 4 mm [추측: 주기는 재지 않음])의 움직임은 보지 않는다. 시뮬 몸의 충돌 모양은 발자국 다각형과 다를 수 있다(`wheel_shape`).
+- 상자 시각 · 상태 시각은 그 메시지를 받은 때의 마지막 실제 위치 시각으로 적는다(메시지 자체 시각이 아님). 차이는 실제 위치 주기 안이다 [추측].
+- 칸 A의 상자 70 s와 출발 시각은 시뮬 시각 기준이다. 로봇이 상자 옆에 들 때 상자가 없으면 유효 판 조건으로 버린다.
 - RPP 충돌 검사가 발자국 변 위의 치명 칸을 본다는 것은 Nav2 코드를 이 판에서 다시 읽지 않았다 [추측]. 12-04 Smac 칸에서 몸 2.3 cm 틈에 "collision ahead"가 난 것과는 맞는다.
 
 ## 5. 사용자가 정할 것
@@ -128,3 +143,11 @@ ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 gui:=false rviz
 | 1 | Pi 4 측정(판 전 기준 2.3, 로봇 접속) | 칸 A · B를 통과한 뒤에 한다 | 켜기 전에 필요하다. PC 원호 배치 p95 0.88~0.99 ms로 여유가 작다 |
 | 2 | 시뮬 기본 `fixed_line_collision_check`(지금 끔)를 이 칸처럼 켜고 볼지 | 이 칸에서만 켠다(기본은 그대로) | 실물은 켜져 있어, 끔 기본이면 고정 경로 옆 물체 장면이 실물과 다르게 돈다 |
 | 3 | 발자국 판정을 실물에서 켤지 | 지금은 켜지 않는다(12-04 결정 4번 그대로) | 1번과 칸 A · B 결과가 먼저다 |
+
+## 판 전 수정 기록
+
+- 2026-12-06, Codex 검토 1회차(`270d540d..ad6f8a80`, 판을 하나도 돌리기 전): 칸 B 명령에 `sim_dock_stub:=true`, 유효 판 칸 이름 `rtf` → `real_time_factor`,
+  A1을 중심 거리 0.096 대신 몸 다각형-상자 틈 > 0으로(중심 거리는 옆 0.085 · 앞뒤 0.080에서 0.117이어도 몸이 겹친다),
+  유효 판 · A3 · A4를 "상자가 놓여 있고 로봇이 상자 옆(틈 ≤ 0.20 m)일 때"로 좁힘(그 밖의 실패는 버리고 보충),
+  B1을 끔의 최소값 대신 끔 3판 모두 정상 + 켬 판마다 같은 결과로, B3을 `LOCAL_YIELD` 일화 · `BLOCKED_WAIT` 따로 세기로 바꿨다.
+  판정 도구 `footprint_judge.py`와 `drive_check --raw`를 더했다.
