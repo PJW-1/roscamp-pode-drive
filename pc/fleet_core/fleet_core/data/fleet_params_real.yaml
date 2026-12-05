@@ -34,7 +34,7 @@ swap_timeout_s: 60.0          # arm_ship이 바구니를 바꾸는 제한 시간
 # (이동 하나 최대 45 s, 두 단계)다. 두 이동이 순서대로라고 보고 이동 시간만 더하면 90 s다. README 원문과 실측이 없어
 # 90 s · 120 s는 보장된 상한이 아니다. 60 s면 이 가정에서 정상인 느린 교환도 중간에 취소(결과 모름)된다.
 # 여유 30 s는 [추측]: 액션 보내기 · 받기, 집게, 결과 보고 몫. 길게 잡은 대가: 진짜 멈춘 팔의 시간 초과를 지금(60 s)보다
-# 60 s 늦게 알아챈다(그 뒤 robot_timeout_settle_s 30 s를 기다리는 것은 두 값 모두 같다).
+# 60 s 늦게 알아챈다(취소 뒤 robot_timeout_settle_s 30 s 안에 결과가 없을 때만 ARM_NO_RESULT, 이 30 s는 두 값 모두 같다).
 cancel_retry_s: 1.0           # 취소한 goal 결과가 없으면 이 주기로 다시 요청
 cancel_warn_after: 38         # 결과 없이 이만큼 주기가 지나면 CANCEL_UNCONFIRMED
                               # 지터 하한(×0.8)을 곱해도 arm_cancel_wait_s·robot_timeout_settle_s 이상
