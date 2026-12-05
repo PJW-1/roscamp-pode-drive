@@ -3,6 +3,13 @@
 워크플로: `.github/workflows/unit-tests.yml` (push, pull_request, workflow_dispatch). 기준 커밋 b5b850d8.
 이 초안은 GitHub 위에서 한 번도 돌려 보지 않았다. [확정]
 
+## GitHub에서 실제로 돈 결과 (12-06, 주 세션 확인)
+
+- 이 브랜치를 push하자 `push` 트리거로 첫 실행이 돌았다: run `47561071572`, **성공**, 걸린 시간 2분 47초(ubuntu-latest).
+- fleet_core 단계: `1993 passed, 7 xfailed in 118.86s`. WSL(부하 있음)의 777 s보다 훨씬 짧아 20분 상한에 여유가 크다.
+- tools 단계: `213 passed, 20 skipped, 1 warning in 32.19s`(14개 파일).
+- 트리거 `push`에 브랜치 거르개가 없다. 지금은 워크플로 파일이 이 브랜치에만 있어 이 브랜치 push에서만 돈다. main에 넣으면 main에서 갈라진 모든 브랜치의 push마다 돈다(정할 것: 그대로 둘지, `main`과 PR로 좁힐지).
+
 ## 환경
 
 - ubuntu-latest, Python 3.12 (ROS 2 Jazzy의 Python과 같다). 저장소에 pyproject와 requirements가 없다. [확정]
