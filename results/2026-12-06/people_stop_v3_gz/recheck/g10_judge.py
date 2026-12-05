@@ -42,6 +42,15 @@ PEOPLE = ("p_pass", "p_stand", "p_long", "p_loop")
 JUDGED = ("p_none", "p_pass", "p_stand", "p_long", "p_box", "p_corridor")
 verdict = {}
 
+# 판 수(기준 1절: 켬 7장면 × 10, 끔 4장면 × 10)와 start_bad(12-05 기준: 한 장면에 3판 넘으면 그 묶음 무효)
+OFF_SCENES = ("p_none", "p_pass", "p_stand", "p_box")
+count_bad = [("켬", sc, len(legs(on, sc))) for sc in JUDGED + ("p_loop",) if len(legs(on, sc)) != 10]
+count_bad += [("끔", sc, len(legs(off, sc))) for sc in OFF_SCENES if len(legs(off, sc)) != 10]
+start_bad = [(name, sc, sum(1 for r in legs(rows, sc) if r["start_ok"] is False))
+             for name, rows, scs in (("켬", on, JUDGED + ("p_loop",)), ("끔", off, OFF_SCENES)) for sc in scs]
+void = [x for x in start_bad if x[2] > 3]
+print("== 판 수가 10이 아닌 장면(켬 · 끔):", count_bad)
+print("== start_bad(장면마다, 3 넘으면 묶음 무효):", start_bad)
 print("== 손 확인: 켬 걸린 줄", len(hc_on), "끔 걸린 줄", len(hc_off))
 for x in hc_on + hc_off:
     print("  ", x)
@@ -116,7 +125,8 @@ verdict["G4"] = all(ok >= 9 for _, ok, _ in g4)
 # G5
 rs = legs(on, "p_long")
 closer = [(int(r["repeat"]), None if r["closer_m"] is None else round(r["closer_m"], 3)) for r in rs]
-bad = [(k, c) for k, c in closer if c is None or c > 0.01]
+# 판정은 반올림하지 않은 값으로(0.0104 m가 0.010으로 통과하지 않게)
+bad = [(int(r["repeat"]), r["closer_m"]) for r in rs if r["closer_m"] is None or r["closer_m"] > 0.01]
 ok5 = sum(1 for r in rs if r["ok"])
 print("== G5 p_long closer_m(반복, 값):", closer, "0.01 넘음 또는 없음", bad, "성공", ok5, "/", len(rs))
 verdict["G5"] = not bad and ok5 >= 9
@@ -152,6 +162,7 @@ for sc in ("p_none", "p_box", "p_pass", "p_stand"):
             verdict["G8"] = ma - mb <= 2 * se
 wait_off = sum((r["waits"] or 0) for r in off)
 print("== 끔 판 waits 합(0이어야 함):", wait_off)
+off_ok = wait_off == 0
 
 # 참고 p_loop
 lp = legs(on, "p_loop")
@@ -174,4 +185,9 @@ for sc in JUDGED + ("p_loop",):
     print(f"== 상한으로 끝난 판 {sc}: {len(ab)} {ab}")
 
 print("== 판정:", {k: ("채움" if v else "미달") for k, v in verdict.items()})
-print("== 종합:", "합격" if all(verdict.values()) and len(verdict) == 9 else "불합격", f"({len(verdict)}개 기준)")
+if count_bad or void:
+    print("== 종합: 판정 못 함 (판 수 또는 start_bad 무효 묶음: 다시 돌 장면을 정한다)")
+elif not off_ok:
+    print("== 종합: 판정 못 함 (끔 기준선에 waits가 있음: 끔 묶음이 꺼진 상태가 아님)")
+else:
+    print("== 종합:", "합격" if all(verdict.values()) and len(verdict) == 9 else "불합격", f"({len(verdict)}개 기준)")
