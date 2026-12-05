@@ -1,6 +1,6 @@
 # TT-73 사람 앞 정지 고친 뒤 Gazebo 재판 결과 (2026-12-05 오후, 계획의 G7)
 
-- **판정: 불합격.** 못 채운 기준은 G3(다시 출발 시간) 하나다. G1 · G2 · G4 · G5 · G6 · G7 · G8은 채웠다. G0은 판정 장면에서 채웠고, 참고 장면 `p_loop`에서만 `not_entered` 1이다(12-05 README와 같은 읽기: `p_loop`에는 G1~G8이 없어 판정에 영향 없음).
+- **판정: 불합격.** 못 채운 기준은 G3(다시 출발 시간)과 G0이다. G0은 참고 장면 `p_loop`의 `not_entered` 1 때문에 기준 글자("장면 모두")대로 미달이다. 판정 장면만 보면 G0은 채웠고, `p_loop`에는 G1~G8이 없어 G0에서 다른 기준으로 넘어가는 실패는 없다(12-05 README 표와 같은 읽기). G1 · G2 · G4 · G5 · G6 · G7 · G8은 채웠다.
 - **계획의 G8(TT-73 G9 관제 판)은 돌리지 않았다.** 계획이 "G7이 통과했을 때만"이라고 정했다.
 - 기준: `docs/people_stop_hold_criteria_2026-12-05.md`. 판 전 마지막 커밋은 `6236ba29`이고, 판 사슬은 16:08:09에 시작했다(`runs/chain_g7_lines.txt`). 결과를 본 뒤 기준을 바꾸지 않았다. 기준 문서에 적지 않은 것은 12-05 기준 `docs/people_stop_criteria_2026-12-05.md` 그대로다.
 - 판 코드: 브랜치 `feat/people-stop-2026-12-05`의 `c59f0bf4`(그 위 커밋은 기준 문서뿐). WSL 빌드 `~/gg_build/w5_people_g7`.
@@ -14,13 +14,13 @@
   - 끔 기준선(`people_stop` 안 켬): `p_none` · `p_pass` · `p_stand` · `p_box` × 10판, 17:29:44 ~ 17:59:01, 출력 `~/gz_runs/people_hold_off`.
   - 모든 장면이 `10/10 repeats`로 끝났다(`runs/people_*_runs.txt`). `start_bad`는 모든 장면에서 0이라 다시 돈 묶음은 없다.
   - 12-05 판과 다른 조건: 켬 판에서도 `people_diag` 기록을 켰다(12-05 켬 판에는 없었다). 도메인이 91에서 94로 바뀌었다.
-- 지표: `tools/nav_bench/people_report.py`(판 코드와 같은 커밋) 출력 `runs/people_hold_on_people.csv` · `runs/people_hold_off_people.csv` · `runs/people_diag_off_people.csv`. 판정은 `recheck/g7_judge.py`가 이 csv에서 다시 셌다(`recheck/judge_g7.txt`). 이 판정 스크립트를 12-05 csv에 돌리면 12-05 README와 같은 판정(G1 · G3 · G5 미달)이 나온다.
+- 지표: `tools/nav_bench/people_report.py`(판 코드와 같은 커밋) 출력 `runs/people_hold_on_people.csv` · `runs/people_hold_off_people.csv` · `runs/people_diag_off_people.csv`. 판정은 `recheck/g7_judge.py`가 이 csv에서 다시 셌다(`recheck/judge_g7.txt`). 이 판정 스크립트를 12-05 csv에 돌리면 12-05 README 표와 같은 판정(G0은 `p_loop` 때문에 미달, G1 · G3 · G5 미달)이 나온다. 결과 검토(Codex)에서 판정 스크립트의 결함 셋을 고쳤다: G0을 판정 장면만으로 셈, G0에 걸린 장면의 G1~G8을 실패로 넘기지 않음, G5를 반올림한 값으로 문턱과 견줌. 고친 뒤 G0만 채움 → 미달로 바뀌었다.
 
 ## 0. 기준별 판정
 
 | 번호 | 장면 | 기준 | 이번 결과(켬) | 12-05 켬 | 판정 |
 |---|---|---|---|---|---|
-| G0 | 모두 | `no_data` 0, 사람 장면 `not_entered` 0, 손 확인 ① · ② 통과 | 판정 장면 모두 `no_data` 0 · `not_entered` 0. 손 확인 켬 70판 · 끔 40판 · 진단 10판 모두 `failed 0`(`recheck/handcheck_hold_on.txt` · `handcheck_hold_off.txt` · `handcheck_diag_off.txt`). 참고 장면 `p_loop`는 `not_entered` 1 | 판정 장면 채움, `p_loop` `not_entered` 2 | 판정 장면 채움(`p_loop`는 12-05처럼 글자대로 읽으면 미달) |
+| G0 | 모두 | `no_data` 0, 사람 장면 `not_entered` 0, 손 확인 ① · ② 통과 | 판정 장면 모두 `no_data` 0 · `not_entered` 0. 손 확인 켬 70판 · 끔 40판 · 진단 10판 모두 `failed 0`(`recheck/handcheck_hold_on.txt` · `handcheck_hold_off.txt` · `handcheck_diag_off.txt`). 참고 장면 `p_loop`는 `not_entered` 1 | 판정 장면 채움, `p_loop` `not_entered` 2 | **미달**(`p_loop`만. 판정 장면은 채움) |
 | G1 | `p_pass`, `p_stand`, `p_long` | 접촉 0(30판), `person_min_m` ≥ 0.05 m | 접촉 0. `person_min_m` 최소 0.060 m(`p_pass` 반복 5). 0.05 m 밑인 판 없음 | 접촉 6판(`p_stand` 1, `p_long` 5), 최소 0.0 m | **채움** |
 | G2 | `p_stand`, `p_long` | `stop_missing` 0, `stop_s` ≤ 2.5 s | `stop_missing` 0. `stop_s` 최대 `p_stand` 1.58 s, `p_long` 1.73 s. `p_pass`도 10판 모두 섰고 최대 2.16 s | 최대 1.58 · 1.48 s | 채움 |
 | G3 | `p_pass`, `p_stand` | 선 판에서 `resume_fixed_missing` 0, `resume_fixed_s` ≤ 3.0 s | `p_stand`: 10판 모두 2.05 ~ 2.27 s. `p_pass`: `resume_fixed_missing` 1(반복 5), 3.0 s 넘은 판 5개(반복 1: 3.31, 2: 3.71, 3: 3.13, 6: 3.46, 9: 3.42 s) | (12-05 지표 `resume_s`) `p_pass` 2판 · `p_stand` 4판이 3.0 s 넘음 | **미달** |
@@ -66,7 +66,7 @@
 3. 로봇은 1.1 s 동안 0.09 m 앞으로 갔다. 그 사이 사람은 북쪽 끝에서 돌아 내려왔다. 220.72 s에 기다림을 시작했다(`wait_reason` obstacle). 로봇은 (0.991, 0.540)에 있었고, 사람과의 중심 거리는 0.148 m였다. 이 판의 `person_min_m` 0.060 m가 이때다. 접촉은 없었다.
 4. 222.37 s부터 사람은 틈(1.139, 0.31)에 돌아가 판 끝까지 서 있었다(`once: true` 장면이라 길 끝에서 멈춘다). 로봇 중심에서의 거리는 0.273 m였다.
 5. 그 뒤 판 끝(303.9 s)까지 81.5 s 동안 띠(고정 띠 · 지금 띠)는 내내 비었다. 하지만 둘레 검사(`around_hit`)는 내내 참이었다. 가장 가까운 점 `around_d`는 0.224 ~ 0.231 m이고, 반경 0.27 m 안이다. 둘레가 빈 가장 긴 구간은 0.0 s였다 [확정].
-6. 결론 [확정]: 사람이 로봇 경로 밖이지만 로봇 중심 0.27 m 안에 가만히 서 있으면, 새 다시 출발 조건이 영원히 풀리지 않는다. 기다림에 시간 상한이 없어서 판이 TIMEOUT으로 끝났다.
+6. 결론 [확정]: 사람이 로봇 경로 밖에 가만히 서 있어도, 사람 몸에서 감지된 점이 로봇 중심 0.27 m 안에 들면 새 다시 출발 조건이 영원히 풀리지 않는다. 이 판에서 사람 중심은 0.273 m로 반경 밖이었지만, 사람 몸 표면의 점은 0.224 ~ 0.231 m였다. 기다림에 시간 상한이 없어서 판이 TIMEOUT으로 끝났다.
 7. 다른 `p_pass` 판들은 로봇이 틈에서 0.330 ~ 0.360 m 떨어진 곳에 섰다(`recheck/lastexit_hold_on.txt`의 `gap_d`). 그래서 틈에 선 사람의 표면이 반경 0.27 m 밖이었다. 반복 5만 위 3번 줄처럼 감속 중에 앞으로 더 가서 틈과 0.273 m 거리에서 섰다.
 
 ### 2.2 참고 장면 `p_loop` 반복 0 · 5 · 7 · 9: TIMEOUT (판정 기준 없음)
@@ -116,7 +116,7 @@
    - (가) 둘레 조건에 시간 상한을 둔다. 예: 띠가 비고 N s 지나면 둘레가 차 있어도 출발한다.
    - (나) 둘레 검사를 로봇 앞쪽 반원이나 경로 쪽으로 좁힌다.
    - (다) 둘레 반경을 줄인다(0.27 m → 0.20 m 같은 값). 틈에 선 사람의 표면은 다른 `p_pass` 판에서 0.29 ~ 0.32 m였다.
-   - (라) 둘레 조건을 없애고 고정 띠 + 지금 띠만으로 다시 출발한다. 이번 판의 G1 · G5 개선은 고정 띠에서 왔고, 둘레 조건의 몫은 이 판으로 나눌 수 없다.
+   - (라) 둘레 조건을 없애고 고정 띠 + 지금 띠만으로 다시 출발한다. 이번 판은 고정 띠와 둘레 조건을 함께 켰으므로, G1 · G5 개선이 어느 쪽에서 왔는지 이 판으로는 나눌 수 없다. 둘레 조건을 없애면 개선이 남는지 새 판으로 확인해야 한다.
 2. **G3 지표를 "마지막으로 나간 때"부터 잴지.** `p_pass`처럼 사람이 같은 길로 돌아오는 장면에서, 지금 정의는 로봇이 옳게 기다린 시간까지 센다. 다음 날짜 기준에서 바꿀지 정해야 한다. 이번 판정은 바꾸지 않는다.
 3. 출발 전 제자리 회전(반복 3, 1.2 s)을 G3에 넣을지. 지금 지표는 회전을 "움직임"으로 세지 않는다.
 4. 감속 중(기다림 전)에도 띠를 고정할지. `p_pass` 반복 5는 감속 중에 사람을 놓쳐 0.148 m(중심 거리)까지 다가갔다.
