@@ -443,3 +443,57 @@ TEST(JsonEscape, QuotesBackslashesAndControlCharactersAreEscaped)
     "x\\u000a\\u0009\\u0001\\u001f\\u0000");
   EXPECT_EQ(pp::jsonEscape("\x20~"), " ~");  // 0x20부터는 그대로
 }
+
+// ---- 둘레 검사의 앞쪽 판(12-06, resume_clear_ahead): 띠 앞쪽 · 경로 가까이의 점만 센다 ----
+namespace
+{
+// 로봇 (0, 0)에서 +x로 가는 띠(0.34 m)
+const std::vector<pp::Point2> kAheadLine{{0.0, 0.0}, {0.34, 0.0}};
+}  // namespace
+
+TEST(FindAroundAhead, APersonBesideThePathWithinTheRadiusIsNotCounted)
+{
+  // 12-05 p_pass 반복 5 꼴: 옆(가로 0.24 m, 가까운 면 0.20 m)에 선 사람. 반경 0.27 m 안이다
+  const auto pts = disc(0.12, 0.24, 0.04, 24);
+  ASSERT_TRUE(pp::findAround(pts, emptyTable(), {0.0, 0.0}, 0.27, {}, 0.10, 3).hit);
+  const auto h = pp::findAroundAhead(pts, emptyTable(), {0.0, 0.0}, 0.27, {kAheadLine}, 0.12, {},
+      0.10, 3);
+  EXPECT_FALSE(h.hit);
+  EXPECT_EQ(h.points, 0);
+}
+
+TEST(FindAroundAhead, APersonBehindTheRobotIsNotCounted)
+{
+  const auto pts = disc(-0.15, 0.0, 0.04, 24);
+  ASSERT_TRUE(pp::findAround(pts, emptyTable(), {0.0, 0.0}, 0.27, {}, 0.10, 3).hit);
+  EXPECT_FALSE(pp::findAroundAhead(pts, emptyTable(), {0.0, 0.0}, 0.27, {kAheadLine}, 0.12, {},
+      0.10, 3).hit);
+}
+
+TEST(FindAroundAhead, APersonAheadCloseToThePathIsCounted)
+{
+  // 띠 바로 옆(가로 0.15 m, 가까운 면 0.11 m): 가로 0.12 m 안의 점이 있다
+  const auto h = pp::findAroundAhead(disc(0.12, 0.15, 0.04, 24), emptyTable(), {0.0, 0.0}, 0.27,
+      {kAheadLine}, 0.12, {}, 0.10, 3);
+  EXPECT_TRUE(h.hit);
+  EXPECT_NEAR(h.distance, std::hypot(0.12, 0.15) - 0.04, 0.01);
+  // 띠 위 앞쪽 사람
+  EXPECT_TRUE(pp::findAroundAhead(disc(0.20, 0.0, 0.04, 24), emptyTable(), {0.0, 0.0}, 0.27,
+      {kAheadLine}, 0.12, {}, 0.10, 3).hit);
+  // 띠 위지만 반경 밖
+  EXPECT_FALSE(pp::findAroundAhead(disc(0.33, 0.0, 0.04, 24), emptyTable(), {0.0, 0.0}, 0.27,
+      {kAheadLine}, 0.12, {}, 0.10, 3).hit);
+}
+
+TEST(FindAroundAhead, AnyOfTheLinesCountsAndNoLineCountsNothing)
+{
+  // 고정 띠(+x)와 지금 띠(-y): 남쪽 띠 위의 사람은 둘째 띠로 센다
+  const std::vector<pp::Point2> south{{0.0, 0.0}, {0.0, -0.34}};
+  const auto pts = disc(0.0, -0.20, 0.04, 24);
+  EXPECT_FALSE(pp::findAroundAhead(pts, emptyTable(), {0.0, 0.0}, 0.27, {kAheadLine}, 0.12, {},
+      0.10, 3).hit);
+  EXPECT_TRUE(pp::findAroundAhead(pts, emptyTable(), {0.0, 0.0}, 0.27, {kAheadLine, south}, 0.12,
+      {}, 0.10, 3).hit);
+  EXPECT_FALSE(pp::findAroundAhead(pts, emptyTable(), {0.0, 0.0}, 0.27, {}, 0.12, {}, 0.10,
+      3).hit);
+}

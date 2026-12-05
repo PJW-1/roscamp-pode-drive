@@ -300,6 +300,32 @@ BandHit findAround(
   return out;
 }
 
+BandHit findAroundAhead(
+  const std::vector<Point2> & map_points, const NearTable & table, const Point2 & center,
+  double radius, const std::vector<std::vector<Point2>> & lines, double half,
+  const std::vector<Circle> & peers, double cluster, int min_points)
+{
+  std::vector<std::vector<double>> cums;
+  for (const auto & line : lines) {
+    cums.push_back(line.size() < 2 ? std::vector<double>() : lengths(line));
+  }
+  // 띠 앞쪽 · 경로 가까이의 점만 남기고 나머지는 findAround와 같다
+  std::vector<Point2> ahead;
+  for (const auto & p : map_points) {
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+      if (lines[i].size() < 2) {
+        continue;
+      }
+      const Place pl = placeOn(lines[i], cums[i], p);
+      if (!pl.outside && pl.lateral <= half) {
+        ahead.push_back(p);
+        break;
+      }
+    }
+  }
+  return findAround(ahead, table, center, radius, peers, cluster, min_points);
+}
+
 // ---- 이어짐(static_watch.cpp에서 옮김) ----
 
 bool ObstacleFilter::update(const BandHit & h, int k, double same)

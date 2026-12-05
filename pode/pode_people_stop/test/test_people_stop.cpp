@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "nav2_core/controller_exceptions.hpp"
 #include "nav2_costmap_2d/costmap_2d_ros.hpp"
 #include "pode_people_stop/people_stop.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -969,4 +970,116 @@ TEST_F(PeopleStopHoldTest, TheScanReachCoversTheRadiusWhenTheLidarIsOffCentre)
   const auto cmd = feedFor(1.5, 0.20 + 0.55, 0.18);
   EXPECT_TRUE(stop.waiting());
   EXPECT_EQ(cmd.twist.linear.x, 0.0);
+}
+
+// ---- 12-06 둘레 검사의 앞쪽 판(resume_clear_ahead)과 기다림 상한(wait_cap_s): 둘 다 기본 끔 ----
+TEST_F(PeopleStopHoldTest, ByDefaultAPersonBesideThePathWithinTheRadiusKeepsTheWait)
+{
+  // 12-05 p_pass 반복 5 꼴: 옆(가로 0.24 m, 몸 중심에서 가까운 면 약 0.23 m)에 선 사람
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  const auto cmd = feedFor(1.5, 0.12, 0.24);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+}
+
+class PeopleStopHoldAheadTest : public PeopleStopTest
+{
+protected:
+  void declareMore() override
+  {
+    node->declare_parameter(std::string(kName) + ".people.hold_band_on_wait", true);
+    node->declare_parameter(std::string(kName) + ".people.resume_clear_ahead", true);
+  }
+};
+
+TEST_F(PeopleStopHoldAheadTest, APersonBesideThePathWithinTheRadiusNoLongerKeepsTheWait)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  const auto cmd = feedFor(1.5, 0.12, 0.24);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopHoldAheadTest, APersonBehindTheRobotNoLongerKeepsTheWait)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  const auto cmd = feedFor(1.5, -0.15, 0.0);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopHoldAheadTest, APersonAheadCloseToThePathStillKeepsTheWait)
+{
+  // 띠 밖이지만 앞쪽 경로 가까이(가로 0.15 m, 가까운 면 가로 0.11 m < 0.12 m)
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  const auto cmd = feedFor(1.5, 0.12, 0.15);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_EQ(cmd.twist.linear.x, 0.0);
+}
+
+class PeopleStopCapTest : public PeopleStopTest
+{
+protected:
+  void declareMore() override
+  {
+    node->declare_parameter(std::string(kName) + ".people.wait_cap_s", 0.5);
+    node->declare_parameter(std::string(kName) + ".people.diag_topic", std::string("people_diag"));
+  }
+};
+
+TEST_F(PeopleStopCapTest, AWaitLongerThanTheCapFailsTheGoalButKeepsStandingAndSignalling)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  // 상한 0.5 s 안: 실패 없이 선다
+  EXPECT_EQ(feedFor(0.2, 0.20, 0.0).twist.linear.x, 0.0);
+  sleepS(0.3);
+  // 상한을 넘었다: 계산은 PatienceExceeded로 끝나고(controller_server가 0 속도를 내고 goal을 실패로 끝낸다)
+  // 기다림과 people_wait 참은 그대로다
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_TRUE(stop.published());
+  EXPECT_NE(stop.diag().find("\"event\":\"wait_cap\""), std::string::npos) << stop.diag();
+  EXPECT_NE(stop.diag().find("\"state\":\"wait\""), std::string::npos) << stop.diag();
+  // 사람이 떠나도 resume_s가 차기 전에는 계속 실패로 끝낸다(가지 않는다)
+  stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  // resume_s 뒤에는 보통대로 간다
+  geometry_msgs::msg::TwistStamped cmd;
+  bool threw_after_clear = false;
+  for (int i = 0; i < 15; ++i) {
+    sleepS(0.1);
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    try {
+      cmd = step();
+    } catch (const nav2_core::PatienceExceeded &) {
+      threw_after_clear = !stop.waiting();
+    }
+  }
+  EXPECT_FALSE(threw_after_clear);
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+  // 다음 기다림은 상한을 처음부터 센다
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_NO_THROW(step());
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_NO_THROW(step());
+  EXPECT_TRUE(stop.waiting());
+}
+
+TEST_F(PeopleStopTest, WithoutACapALongWaitNeverFailsTheGoal)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  for (int i = 0; i < 12; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    EXPECT_NO_THROW(step()) << "step " << i;
+    sleepS(0.1);
+  }
+  EXPECT_TRUE(stop.waiting());
 }

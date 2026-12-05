@@ -91,6 +91,14 @@ BandHit findAround(
   const std::vector<Point2> & map_points, const NearTable & table, const Point2 & center,
   double radius, const std::vector<Circle> & peers, double cluster, int min_points);
 
+// 둘레 검사의 앞쪽 판(resume_clear_ahead): findAround와 같지만 lines 가운데 하나의 띠 위(띠 시작 뒤 · 끝 너머가
+// 아니고 중심선에서 half 안)인 점만 센다. 띠는 로봇을 경로에 내린 점에서 갈 방향으로 그리므로 로봇 뒤와 경로에서
+// 먼 옆의 점은 빠진다. 줄이 없으면(점 둘 미만인 줄만 있으면) 아무 점도 세지 않는다
+BandHit findAroundAhead(
+  const std::vector<Point2> & map_points, const NearTable & table, const Point2 & center,
+  double radius, const std::vector<std::vector<Point2>> & lines, double half,
+  const std::vector<Circle> & peers, double cluster, int min_points);
+
 // 점 하나의 띠 위 거리(몸 앞면부터). 띠 밖이면 음수
 double alongBand(const std::vector<Point2> & line, const Point2 & p, double front, double half);
 

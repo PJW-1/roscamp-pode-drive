@@ -169,6 +169,14 @@ protected:
   // resume_clear_radius_m 안에도 덩어리가 없을 때만이다
   bool hold_band_{false};
   double resume_clear_radius_m_{0.27};
+  // 12-06 둘레 검사의 앞쪽 판(resume_clear_ahead, 기본 끔): 둘레 반경 안이면서 고정 띠나 지금 띠의 앞쪽, 중심선에서
+  // resume_clear_half_width_m 안인 점만 센다(옆에 서거나 오가는 사람, 로봇 뒤의 사람은 다시 출발을 막지 않는다)
+  bool resume_ahead_{false};
+  double resume_half_m_{0.12};
+  // 12-06 기다림 상한(wait_cap_s, 0 = 끔): 한 기다림이 이보다 길면 계산을 PatienceExceeded로 끝낸다(선 채로,
+  // people_wait는 참 그대로). cap_reported_: 이번 기다림에서 상한을 넘었다고 이미 적었는가
+  double wait_cap_s_{0.0};
+  bool cap_reported_{false};
   std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
   int held_seq_{0};  // held_를 그린 경로 번호
   std::vector<Point2> line_;  // 마지막으로 본 띠

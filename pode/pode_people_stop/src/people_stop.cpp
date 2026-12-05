@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "nav2_core/controller_exceptions.hpp"
 #include "nav2_util/node_utils.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "tf2/exceptions.h"
@@ -112,6 +113,15 @@ void PeopleStop::configure(
   // 0.31 m라 막지 않는다. 몸이 제자리에서 돌 때 쓰는 원(가장 먼 모서리 0.085 m)보다 크다
   declare("resume_clear_radius_m", ParameterValue(0.27));
   declare("diag_topic", ParameterValue(std::string("")));
+  // 12-06(12-05 오후 판 TIMEOUT 다섯이 모두 둘레 조건): 둘 다 기본 끔(지금 동작 그대로)
+  // 둘레 검사의 앞쪽 판: hold_band_on_wait일 때만 뜻이 있다. 가로 폭 0.12 m = 몸 반폭 0.056 + 여유 0.064.
+  // 띠 반폭(0.076)보다 넓어 띠 바로 옆의 사람은 계속 막고, 12-05 p_pass 반복 5처럼 틈에 선 사람(가까운 면이 경로에서
+  // 약 0.2 m)은 막지 않는다
+  declare("resume_clear_ahead", ParameterValue(false));
+  declare("resume_clear_half_width_m", ParameterValue(0.12));
+  // 기다림 상한(s). 0이면 끔. 넘으면 계산을 nav2_core::PatienceExceeded로 끝낸다: controller_server가 0 속도를 내고
+  // FollowPath를 실패로 끝낸다. 기다림과 people_wait 참은 그대로라 로봇은 서 있고 pode_fsm은 막힘으로 본다
+  declare("wait_cap_s", ParameterValue(0.0));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(pre + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -149,6 +159,13 @@ void PeopleStop::configure(
   resume_clear_radius_m_ = get_d("resume_clear_radius_m");
   if (!(resume_clear_radius_m_ >= 0.0)) {
     throw std::runtime_error("PeopleStop " + name + ": resume_clear_radius_m must be >= 0");
+  }
+  resume_ahead_ = node->get_parameter(pre + "resume_clear_ahead").as_bool();
+  resume_half_m_ = get_d("resume_clear_half_width_m");
+  wait_cap_s_ = get_d("wait_cap_s");
+  if (!(resume_half_m_ > 0.0) || !(wait_cap_s_ >= 0.0)) {
+    throw std::runtime_error("PeopleStop " + name +
+            ": need resume_clear_half_width_m > 0 and wait_cap_s >= 0");
   }
   if (!(p_.stop_m >= 0.0 && p_.slow_m >= p_.stop_m && p_.half_width > 0.0 && p_.min_points >= 1 &&
     p_.scans >= 1 && p_.resume_s >= 0.0 && p_.scan_timeout_s > 0.0))
@@ -221,9 +238,11 @@ void PeopleStop::configure(
   }
 
   RCLCPP_INFO(logger_, "%s: people stop wrapping %s (band %.3f m, slow %.2f m, stop %.2f m,"
-    " resume %.1f s, person_near %s, hold band %s r %.2f m, diag %s)", name.c_str(),
+    " resume %.1f s, person_near %s, hold band %s r %.2f m ahead %s w %.3f m, wait cap %.1f s,"
+    " diag %s)", name.c_str(),
     inner_type.c_str(), p_.half_width, p_.slow_m, p_.stop_m, p_.resume_s,
     use_person_near_ ? "on" : "off", hold_band_ ? "on" : "off", resume_clear_radius_m_,
+    resume_ahead_ ? "on" : "off", resume_half_m_, wait_cap_s_,
     diag_topic.empty() ? "off" : diag_topic.c_str());
 }
 
@@ -440,7 +459,15 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   scan_hit_ = !two ||
     (now_hit_.hit && (!held_hit_.hit || now_hit_.distance < held_hit_.distance)) ?
     now_hit_ : held_hit_;
-  if (hold_band_) {
+  if (hold_band_ && resume_ahead_) {
+    // 앞쪽 판: 지금 띠와(있으면) 고정 띠의 앞쪽 · 경로 가까이만
+    std::vector<std::vector<Point2>> lines{now_line};
+    if (two) {
+      lines.push_back(held_);
+    }
+    around_hit_ = findAroundAhead(pts, table, {rx, ry}, resume_clear_radius_m_, lines,
+        resume_half_m_, peers, p_.cluster, p_.min_points);
+  } else if (hold_band_) {
     around_hit_ = findAround(pts, table, {rx, ry}, resume_clear_radius_m_, peers, p_.cluster,
         p_.min_points);
   }
@@ -491,6 +518,7 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   }
   Decision d;
   bool started = false, ended = false, blind_now = false, pose_ok = false, obstacle = false;
+  bool over_cap = false, cap_first = false;
   BandHit h;
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -526,6 +554,7 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     if (started) {
       wait_reason_ = obstacle ? "obstacle" : "person_near";
       end_reason_.clear();
+      cap_reported_ = false;
       if (hold_band_) {
         held_ = line_;
         held_seq_ = plan_seq_;
@@ -535,8 +564,11 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     } else if (ended) {
       endWait(hold_band_ ? "band_and_radius_clear_resume_s" : "band_clear_resume_s");
     }
+    over_cap = wait_cap_s_ > 0.0 && d.waiting && d.waited > wait_cap_s_;
+    cap_first = over_cap && !cap_reported_;
+    cap_reported_ = cap_reported_ || over_cap;
     sendDiag(now, d, near, started ? "wait_start" : ended ? "wait_end" :
-      dropped ? "watch_moved_drop_band" : nullptr);
+      cap_first ? "wait_cap" : dropped ? "watch_moved_drop_band" : nullptr);
   }
 
   if (started) {
@@ -562,6 +594,15 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   cmd.twist.linear.x = out.v;
   cmd.twist.angular.z = out.w;
   setWait(d.waiting);
+  if (over_cap) {
+    // 기다림 상한: FollowPath를 실패로 끝내 부른 쪽(BT · pode_fsm · 관제)이 다른 길을 고르게 한다.
+    // 기다림 · gate · people_wait 참은 그대로라 사람이 떠나 resume_s가 차기 전에는 다시 보낸 goal도 여기서 끝난다
+    if (cap_first) {
+      RCLCPP_WARN(logger_, "%s: people stop waited %.1f s > wait_cap_s %.1f s, failing the goal"
+        " while standing", name_.c_str(), d.waited, wait_cap_s_);
+    }
+    throw nav2_core::PatienceExceeded("people stop waited longer than wait_cap_s");
+  }
   return cmd;
 }
 
