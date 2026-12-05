@@ -1,0 +1,4 @@
+p_none on 13.218 off 13.3 diff -0.082 SE 0.154 2SE 0.308 ok on/off 10 10
+p_box on 20.428 off 19.046 diff 1.382 SE 1.993 2SE 3.985 ok on/off 10 10
+p_pass on 17.51 off 17.374 diff 0.136 SE 0.23 2SE 0.461 ok on/off 10 10
+p_stand on 23.102 off 22.992 diff 0.11 SE 0.73 2SE 1.46 ok on/off 10 10

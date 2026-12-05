@@ -1,0 +1,24 @@
+p_none start 2026-12-05T07:40:30+09:00 avail 15233MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_none: exit 0, bench p_none: 10/10 repeats, 9 resets
+p_none end 2026-12-05T07:46:44+09:00
+p_pass start 2026-12-05T07:49:44+09:00 avail 15048MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_pass: exit 0, bench p_pass: 10/10 repeats, 9 resets
+p_pass end 2026-12-05T07:56:41+09:00
+p_stand start 2026-12-05T07:59:41+09:00 avail 15008MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_stand: exit 0, bench p_stand: 10/10 repeats, 9 resets
+p_stand end 2026-12-05T08:07:33+09:00
+p_long start 2026-12-05T08:10:33+09:00 avail 15009MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_long: exit 0, bench p_long: 10/10 repeats, 9 resets
+p_long end 2026-12-05T08:21:55+09:00
+p_loop start 2026-12-05T08:24:55+09:00 avail 15218MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_loop: exit 0, bench p_loop: 10/10 repeats, 9 resets
+p_loop end 2026-12-05T08:33:43+09:00
+p_box start 2026-12-05T08:36:43+09:00 avail 15228MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_box: exit 0, bench p_box: 10/10 repeats, 9 resets
+p_box end 2026-12-05T08:44:55+09:00
+p_corridor start 2026-12-05T08:47:55+09:00 avail 15221MB domain 91 args people_stop:=true  lidar_noise:=0.003
+p_corridor: exit 0, bench p_corridor: 10/10 repeats, 9 resets
+p_corridor end 2026-12-05T08:54:09+09:00
+p_none start 2026-12-05T08:54:09+09:00 avail 15228MB domain 91 args   lidar_noise:=0.003
+p_none: exit 0, bench p_none: 10/10 repeats, 9 resets
+p_none end 2026-12-05T09:00:29+09:00
