@@ -137,22 +137,55 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
 BLOCKED_WAIT_S = 5.0
 BLOCKED_BACKUP_M = 0.10
 BLOCKED_BACKUP_MPS = 0.05
-# behavior_server는 simulate_ahead_time(2.0 s) 동안 갈 거리까지 발자국 충돌을 미리 본다.
-# 후진 거리가 이 안이어야 움직이기 전에 끝까지 본다
-BLOCKED_BACKUP_MAX_M = 0.10
 BLOCKED_BACKUP_SLACK_S = 3.0  # 후진 시간 한도 = 거리 / 속도 + 이것(0.10 m면 pode_fsm과 같은 5 s)
+# 후진이 한 goal에 많아야 두 번(합 0.20 m)이라는 셈은 바깥 RecoveryNode 6번에 기댄다
+BLOCKED_OUTER_RETRIES = 6
 TREE_WAIT = '<Wait wait_duration="5.0"/>'
 
 
-def tree_with_blocked_recovery(text: str, wait_s: float = BLOCKED_WAIT_S,
+def behavior_look_s(data: dict) -> float:
+    """behavior_server가 후진 전에 발자국 충돌을 미리 보는 시간(simulate_ahead_time, s).
+    읽지 못하면 ValueError: Nav2 기본값을 가정하지 않는다."""
+    try:
+        value = data["behavior_server"]["ros__parameters"]["simulate_ahead_time"]
+        return float(value)
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("cannot read behavior_server simulate_ahead_time from the params file"
+                         ) from None
+
+
+def _check_recovery_shape(text: str) -> None:
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(text)
+    robins = list(root.iter("RoundRobin"))
+    waits = [c for rr in robins for c in rr if c.tag == "Wait"]
+    if len(robins) != 1 or len(waits) != 1 or len(list(root.iter("Wait"))) != 1:
+        raise ValueError("the tree must have exactly one Wait, directly inside its one recovery"
+                         " RoundRobin")
+    if list(root.iter("BackUp")):
+        raise ValueError("the tree already has a BackUp")
+    outer = [n for n in root.iter("RecoveryNode") if n.get("name") == "NavigateRecovery"]
+    if len(outer) != 1 or outer[0].get("number_of_retries") != str(BLOCKED_OUTER_RETRIES):
+        raise ValueError(f"the outer RecoveryNode NavigateRecovery must have"
+                         f" number_of_retries={BLOCKED_OUTER_RETRIES}")
+
+
+def tree_with_blocked_recovery(text: str, look_s: float, wait_s: float = BLOCKED_WAIT_S,
                                backup_m: float = BLOCKED_BACKUP_M) -> str:
     """복구 RoundRobin의 Wait 뒤에 BackUp을 더한다. 실패할 때마다 지도 지우기 → 기다림 → 후진을
     하나씩 하고, 그 뒤 PipelineSequence가 다시 계획한다. 시도 상한은 바깥 RecoveryNode 그대로다.
-    nav_goal(NavigateToPose)에만 쓴다. follow_path는 트리를 거치지 않는다(R14)."""
+    look_s: behavior_server simulate_ahead_time. 후진 거리가 속도 × look_s 안이어야 움직이기 전에
+    끝까지 발자국 충돌을 본다. nav_goal(NavigateToPose)에만 쓴다. follow_path는 트리를 거치지
+    않는다(R14)."""
+    _check_recovery_shape(text)
     if text.count(TREE_WAIT) != 1:
         raise ValueError(f"the tree must have exactly one {TREE_WAIT}")
-    if not 0.0 < backup_m <= BLOCKED_BACKUP_MAX_M:
-        raise ValueError(f"backup_m must be in (0, {BLOCKED_BACKUP_MAX_M}], got {backup_m}")
+    if backup_m <= 0.0:
+        raise ValueError(f"backup_m must be above 0, got {backup_m}")
+    if backup_m > BLOCKED_BACKUP_MPS * look_s + 1e-9:
+        raise ValueError(f"backup_m {backup_m} is longer than {BLOCKED_BACKUP_MPS} m/s x"
+                         f" simulate_ahead_time {look_s} s: the back-up would not be checked"
+                         " to its end")
     if wait_s < 0.0:
         raise ValueError(f"wait_s must not be negative, got {wait_s}")
     allowance = backup_m / BLOCKED_BACKUP_MPS + BLOCKED_BACKUP_SLACK_S

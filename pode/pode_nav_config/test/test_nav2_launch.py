@@ -858,3 +858,39 @@ def test_a_blocked_recovery_switch_that_is_not_true_or_false_stops_the_launch():
     with pytest.raises((ValueError, SubstitutionFailure),
                        match="blocked_recovery must be true or false"):
         _expand("false", blocked_recovery="yes")
+
+
+def test_blocked_recovery_refuses_a_point_dropping_scan_filter():
+    """local costmap에 static 층이 없어, 스캔 거르개가 지운 벽 점은 BackUp 충돌 검사에 보이지 않는다."""
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="narrow_strips"):
+        _expand("false", blocked_recovery="true", narrow_strips="0,0,1,1")
+    # 끈 채로는 거르개와 함께 그대로 뜬다
+    _, found = _expand("false", narrow_strips="0,0,1,1")
+    assert _recoveries(_bt_xml(found)) == ["Sequence", "Wait"]
+
+
+def _params_with_look(tmp_path, look):
+    import yaml
+    data = yaml.safe_load((PKG / "params" / "nav2_params.yaml").read_text(encoding="utf-8"))
+    server = data["behavior_server"]["ros__parameters"]
+    if look is None:
+        del server["simulate_ahead_time"]
+    else:
+        server["simulate_ahead_time"] = look
+    path = tmp_path / "nav2_params.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return str(path)
+
+
+@pytest.mark.parametrize("look", [1.0, None])
+def test_blocked_recovery_reads_the_look_ahead_from_the_params_file_given(tmp_path, look):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="simulate_ahead_time"):
+        _expand("false", blocked_recovery="true", params_file=_params_with_look(tmp_path, look))
+
+
+def test_a_shorter_look_ahead_takes_a_shorter_back_up(tmp_path):
+    _, found = _expand("false", blocked_recovery="true", blocked_backup_m="0.05",
+                       params_file=_params_with_look(tmp_path, 1.0))
+    assert _recoveries(_bt_xml(found)) == ["Sequence", "Wait", "BackUp"]

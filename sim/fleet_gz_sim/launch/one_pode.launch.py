@@ -48,7 +48,8 @@ ARGS = {
                             " 1 cm 지도와 keepout 마스크는 그대로"),
     "blocked_recovery": ("false", "true면 Nav2 goal 트리가 막혔을 때 기다린 뒤 짧게 후진하고"
                                   " 다시 계획한다(pode_nav_config). pode_fsm은 그 후진을"
-                                  " RECOVERING · backup으로 알린다. false면 main과 같다"),
+                                  " RECOVERING · backup으로 알린다. scan_filter:=false와 함께만"
+                                  " 뜬다. false면 main과 같다"),
 }
 STILL = "pode_still"
 
@@ -99,6 +100,9 @@ def _start(context):
     recovery = value("blocked_recovery").strip().lower()
     if recovery not in ("true", "false", "1", "0"):
         raise ValueError(f"blocked_recovery must be true or false, got {recovery!r}")
+    if recovery in ("true", "1") and on["scan_filter"]:
+        # 거르개가 지운 벽 점은 local costmap(static 층 없음)에 없어 후진 충돌 검사가 못 본다
+        raise ValueError("blocked_recovery:=true needs scan_filter:=false")
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")

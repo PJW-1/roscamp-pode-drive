@@ -35,6 +35,7 @@ from pode_nav_params import (  # noqa: E402
     BLOCKED_BACKUP_M,
     BLOCKED_WAIT_S,
     MPPI,
+    behavior_look_s,
     merge,
     tree_with_blocked_recovery,
     tree_with_goal_controller,
@@ -55,6 +56,8 @@ AVOIDANCE_PARAMS = Path("params") / "avoidance.yaml"
 AVOIDANCE_LAUNCH = "/launch/avoidance.launch.py"
 BT_DEFAULT = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml"
 BT_KEEP = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
+# 비어 있지 않으면 라이다 점을 costmap 전에 지우는 거르개가 뜨는 인자(blocked_recovery와 같이 못 씀)
+DROP_FILTER_ARGS = ("narrow_strips",)
 FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"  # pode_follow_wall 안
 
 
@@ -79,9 +82,11 @@ class Flag(Substitution):
 class BtXml(Substitution):
     """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
     mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다.
-    blocked_recovery면 사본의 복구에 기다림 뒤 짧은 후진을 더한다(기본 끔)."""
+    blocked_recovery면 사본의 복구에 기다림 뒤 짧은 후진을 더한다(기본 끔). 후진 충돌 검사 거리는
+    params_file의 behavior_server simulate_ahead_time으로 따지고, 점을 지우는 스캔 거르개(drops)가
+    켜져 있으면 뜨지 않는다: local costmap에 static 층이 없어 지운 벽 점은 충돌 검사에 안 보인다."""
 
-    def __init__(self, given, keep, mppi, recovery, wait_s, backup_m):
+    def __init__(self, given, keep, mppi, recovery, wait_s, backup_m, params_file, drops):
         super().__init__()
         self._given = normalize_to_list_of_substitutions(given)
         self._keep = keep
@@ -89,6 +94,9 @@ class BtXml(Substitution):
         self._recovery = recovery
         self._wait_s = normalize_to_list_of_substitutions(wait_s)
         self._backup_m = normalize_to_list_of_substitutions(backup_m)
+        self._params_file = normalize_to_list_of_substitutions(params_file)
+        self._drops = {name: normalize_to_list_of_substitutions(value)
+                       for name, value in drops.items()}
 
     def perform(self, context) -> str:
         given = perform_substitutions(context, self._given).strip()
@@ -101,8 +109,15 @@ class BtXml(Substitution):
         if mppi:
             text = tree_with_goal_controller(text, MPPI)
         if recovery:
+            dropping = [name for name, value in self._drops.items()
+                        if perform_substitutions(context, value).strip()]
+            if dropping:
+                raise ValueError(f"blocked_recovery cannot run with a point-dropping scan filter"
+                                 f" ({', '.join(dropping)} given): the back-up collision check"
+                                 f" would not see the dropped wall points")
+            look_s = behavior_look_s(_read(perform_substitutions(context, self._params_file)))
             text = tree_with_blocked_recovery(
-                text, float(perform_substitutions(context, self._wait_s)),
+                text, look_s, float(perform_substitutions(context, self._wait_s)),
                 float(perform_substitutions(context, self._backup_m)))
         with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_",
                                          delete=False, encoding="utf-8") as out:
@@ -222,8 +237,11 @@ def generate_launch_description():
         ("nav2_behaviors", "behavior_server", "behavior_server::BehaviorServer",
          "behavior_server", [], None),
         ("nav2_bt_navigator", "bt_navigator", "nav2_bt_navigator::BtNavigator", "bt_navigator",
-         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on, recovery_on,
-                                                arg("blocked_wait_s"), arg("blocked_backup_m"))}], None),
+         [{"default_nav_to_pose_bt_xml": BtXml(
+            arg("bt_xml"), keep, mppi_on, recovery_on, arg("blocked_wait_s"),
+            arg("blocked_backup_m"), arg("params_file"),
+            # 점을 지우는 스캔 거르개의 인자들(거르개가 더 생기면 여기에 더한다)
+            {name: arg(name) for name in DROP_FILTER_ARGS})}], None),
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",

@@ -892,9 +892,12 @@ TREES = ["navigate_to_pose_w_replanning_and_recovery_goal.xml",
          "navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml"]
 
 
-def _recovered(name, **kw):
+LOOK_S = 2.0  # nav2_params.yaml behavior_server simulate_ahead_time
+
+
+def _recovered(name, look_s=LOOK_S, **kw):
     text = (PKG / "bt" / name).read_text(encoding="utf-8")
-    return ET.ElementTree(ET.fromstring(owners.tree_with_blocked_recovery(text, **kw)))
+    return ET.ElementTree(ET.fromstring(owners.tree_with_blocked_recovery(text, look_s, **kw)))
 
 
 @pytest.mark.parametrize("name", TREES)
@@ -931,9 +934,59 @@ def test_blocked_recovery_changes_nothing_else_in_the_tree(name):
 def test_the_whole_back_up_is_collision_checked_before_the_robot_moves():
     """behavior_server는 simulate_ahead_time 동안 갈 거리(남은 거리까지)를 발자국으로 미리 본다.
     후진 거리가 그 안이면 처음 한 번에 끝까지 본다."""
-    look = params("behavior_server")["simulate_ahead_time"] * owners.BLOCKED_BACKUP_MPS
-    assert owners.BLOCKED_BACKUP_MAX_M == pytest.approx(look)
-    assert owners.BLOCKED_BACKUP_M <= owners.BLOCKED_BACKUP_MAX_M
+    assert owners.behavior_look_s(PARAMS) == LOOK_S
+    assert owners.BLOCKED_BACKUP_M <= LOOK_S * owners.BLOCKED_BACKUP_MPS + 1e-9
+
+
+@pytest.mark.parametrize("data", [{}, {"behavior_server": {"ros__parameters": {}}},
+                                  {"behavior_server": {"ros__parameters":
+                                                       {"simulate_ahead_time": "x"}}}])
+def test_the_look_ahead_time_must_be_readable(data):
+    with pytest.raises(ValueError, match="simulate_ahead_time"):
+        owners.behavior_look_s(data)
+
+
+def test_a_back_up_longer_than_the_look_ahead_is_refused():
+    """simulate_ahead_time 1.0 s면 0.05 m/s로 0.05 m만 미리 본다: 0.10 m 후진은 거절한다."""
+    with pytest.raises(ValueError, match="simulate_ahead_time"):
+        _recovered(TREES[0], look_s=1.0)
+    _recovered(TREES[0], look_s=1.0, backup_m=0.05)
+
+
+def _edited(change):
+    root = ET.fromstring((PKG / "bt" / TREES[0]).read_text(encoding="utf-8"))
+    change(root)
+    return ET.tostring(root, encoding="unicode")
+
+
+def _move_wait_out(root):
+    [rr] = list(root.iter("RoundRobin"))
+    [wait] = [c for c in rr if c.tag == "Wait"]
+    rr.remove(wait)
+    [seq] = [c for c in root.iter("Sequence") if c.get("name") == "ClearingActions"]
+    seq.append(wait)
+    rr.append(ET.Element("Sequence"))
+
+
+def _add_back_up(root):
+    [seq] = [c for c in root.iter("Sequence") if c.get("name") == "ClearingActions"]
+    seq.append(ET.Element("BackUp", backup_dist="0.3"))
+
+
+def _retries(n):
+    def change(root):
+        [outer] = [c for c in root.iter("RecoveryNode") if c.get("name") == "NavigateRecovery"]
+        outer.set("number_of_retries", str(n))
+    return change
+
+
+@pytest.mark.parametrize("change, why", [(_move_wait_out, "RoundRobin"),
+                                         (_add_back_up, "BackUp"),
+                                         (_retries(8), "number_of_retries"),
+                                         (_retries(4), "number_of_retries")])
+def test_a_given_tree_must_have_the_shape_the_back_up_limit_assumes(change, why):
+    with pytest.raises(ValueError, match=why):
+        owners.tree_with_blocked_recovery(_edited(change), LOOK_S)
 
 
 def test_blocked_recovery_takes_the_wait_and_the_distance():
@@ -950,9 +1003,9 @@ def test_blocked_recovery_takes_the_wait_and_the_distance():
 def test_blocked_recovery_refuses_a_back_up_it_cannot_check_or_a_negative_wait(kw):
     text = (PKG / "bt" / TREES[0]).read_text(encoding="utf-8")
     with pytest.raises(ValueError):
-        owners.tree_with_blocked_recovery(text, **kw)
+        owners.tree_with_blocked_recovery(text, LOOK_S, **kw)
 
 
 def test_blocked_recovery_needs_exactly_one_wait_in_the_recoveries():
     with pytest.raises(ValueError, match="Wait"):
-        owners.tree_with_blocked_recovery("<root/>")
+        owners.tree_with_blocked_recovery("<root/>", LOOK_S)

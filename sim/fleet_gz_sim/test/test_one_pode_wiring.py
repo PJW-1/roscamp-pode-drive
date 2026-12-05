@@ -271,7 +271,9 @@ def fsm_arguments(actions) -> dict:
 def test_blocked_recovery_reaches_nav2_and_pode_fsm(one, text, on):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     assert one.ARGS["blocked_recovery"][0] == "false"
-    actions = run(one, **({} if text is None else {"blocked_recovery": text}))
+    # 켤 때는 스캔 거르개를 꺼야 한다(아래 시험)
+    more = {} if text is None else {"blocked_recovery": text, "scan_filter": "false"}
+    actions = run(one, **more)
     assert nav_arguments(actions)["blocked_recovery"] == on
     assert fsm_arguments(actions)["blocked_recovery"] == on
 
@@ -280,6 +282,15 @@ def test_blocked_recovery_rejects_a_typo(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     with pytest.raises(ValueError, match="blocked_recovery"):
         run(one, blocked_recovery="yes")
+
+
+def test_blocked_recovery_refuses_the_scan_filter_that_drops_wall_points(one):
+    """거르개가 지운 벽 점은 local costmap(static 층 없음)에 없어 후진 충돌 검사가 못 본다."""
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    with pytest.raises(ValueError, match="scan_filter"):
+        run(one, blocked_recovery="true")
+    nav = nav_arguments(run(one, blocked_recovery="true", scan_filter="false"))
+    assert nav["narrow_strips"] == ""
 
 
 # ---- 통로 먼저(시뮬 시험): 끄면 아무것도 바뀌지 않는다 ----
