@@ -42,6 +42,9 @@ public:
     const geometry_msgs::msg::PoseStamped &, const geometry_msgs::msg::Twist &,
     nav2_core::GoalChecker *) override
   {
+    if (throw_compute) {
+      throw nav2_core::NoValidControl("fake inner failed");
+    }
     geometry_msgs::msg::TwistStamped out;
     out.twist.linear.x = 0.12;
     out.twist.angular.z = 0.3;
@@ -52,6 +55,7 @@ public:
   void reset() override {++resets;}
 
   std::string name;
+  bool throw_compute{false};
   std::size_t plan_size{0};
   int cancels{0};
   int resets{0};
@@ -1070,6 +1074,65 @@ TEST_F(PeopleStopCapTest, AWaitLongerThanTheCapFailsTheGoalButKeepsStandingAndSi
   stop.feed(scanWithDisc(0.20, 0.0, 0.04));
   EXPECT_NO_THROW(step());
   EXPECT_TRUE(stop.waiting());
+}
+
+// 12-06 Codex 1회차 1번: Nav2 Jazzy controller_server는 예외 뒤 플러그인의 reset · cancel을 부르지 않는다.
+// 상한으로 계산이 끝난 뒤에도 신호 타이머(idleTick)가 기다림과 people_wait 참을 이어 가고 gate가 사람이 떠나는 것을 센다
+TEST_F(PeopleStopCapTest, AfterTheCapThrowsTheWaitIsWatchedWithoutResetOrCancel)
+{
+  feedFor(0.3, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  sleepS(0.4);  // 상한 0.5 s를 넘긴다
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  ASSERT_THROW(step(), nav2_core::PatienceExceeded);
+  sleepS(0.3);  // 계산이 멈춘 것으로 보는 kComputeGapS(0.25 s)를 넘긴다
+  for (int i = 0; i < 3; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    EXPECT_EQ(stop.idle(), std::optional<bool>(true)) << "tick " << i;
+    EXPECT_TRUE(stop.published()) << "tick " << i;
+    sleepS(0.1);
+  }
+  // 사람이 떠났다: resume_s 뒤 신호가 거짓이 된다
+  std::optional<bool> v;
+  for (int i = 0; i < 15 && v != std::optional<bool>(false); ++i) {
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    v = stop.idle();
+    sleepS(0.1);
+  }
+  EXPECT_EQ(v, std::optional<bool>(false));
+  EXPECT_FALSE(stop.waiting());
+}
+
+// 12-06 Codex 1회차 3번: 품은 controller가 예외를 던져도 gate를 매기고 상한을 본다
+TEST_F(PeopleStopTest, AnInnerFailureDuringAWaitStillUpdatesTheGateAndKeepsTheSignal)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  stop.fake->throw_compute = true;
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::NoValidControl);
+  sleepS(0.3);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_EQ(stop.idle(), std::optional<bool>(true));  // 실패 뒤에도 기다림 신호는 참
+  // 품은 controller가 계속 실패해도 사람이 떠난 것을 센다
+  for (int i = 0; i < 13; ++i) {
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    EXPECT_THROW(step(), nav2_core::NoValidControl);
+    sleepS(0.1);
+  }
+  EXPECT_FALSE(stop.waiting());
+}
+
+TEST_F(PeopleStopCapTest, AnInnerFailurePastTheCapReportsTheCap)
+{
+  feedFor(0.3, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  sleepS(0.4);  // 상한 0.5 s를 넘긴다
+  stop.fake->throw_compute = true;
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_NE(stop.diag().find("\"event\":\"wait_cap\""), std::string::npos) << stop.diag();
 }
 
 TEST_F(PeopleStopTest, WithoutACapALongWaitNeverFailsTheGoal)

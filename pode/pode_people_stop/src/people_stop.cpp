@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <exception>
 #include <stdexcept>
 
 #include "nav2_core/controller_exceptions.hpp"
@@ -507,8 +508,14 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   const geometry_msgs::msg::PoseStamped & pose, const geometry_msgs::msg::Twist & velocity,
   nav2_core::GoalChecker * goal_checker)
 {
-  geometry_msgs::msg::TwistStamped cmd = inner_->computeVelocityCommands(pose, velocity,
-      goal_checker);
+  // 품은 controller가 실패해도 아래에서 gate를 매기고 상한을 본 뒤 그 예외를 다시 던진다(명령은 0)
+  geometry_msgs::msg::TwistStamped cmd;
+  std::exception_ptr inner_error;
+  try {
+    cmd = inner_->computeVelocityCommands(pose, velocity, goal_checker);
+  } catch (...) {
+    inner_error = std::current_exception();
+  }
   const double now = clock_->now().seconds();
   const bool near = personNear(now);
   bool map_ready = false;
@@ -594,6 +601,11 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   cmd.twist.linear.x = out.v;
   cmd.twist.angular.z = out.w;
   setWait(d.waiting);
+  if (d.waiting && (over_cap || inner_error)) {
+    // 예외로 끝나면 Nav2 Jazzy controller_server는 reset · cancel을 부르지 않는다: 기다리던 중이면 여기서
+    // 지켜보기로 넘겨 신호 타이머가 기다림(people_wait 참)과 gate를 이어 가게 한다
+    stopComputing();
+  }
   if (over_cap) {
     // 기다림 상한: FollowPath를 실패로 끝내 부른 쪽(BT · pode_fsm · 관제)이 다른 길을 고르게 한다.
     // 기다림 · gate · people_wait 참은 그대로라 사람이 떠나 resume_s가 차기 전에는 다시 보낸 goal도 여기서 끝난다
@@ -602,6 +614,9 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
         " while standing", name_.c_str(), d.waited, wait_cap_s_);
     }
     throw nav2_core::PatienceExceeded("people stop waited longer than wait_cap_s");
+  }
+  if (inner_error) {
+    std::rethrow_exception(inner_error);
   }
   return cmd;
 }
