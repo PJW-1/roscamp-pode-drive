@@ -225,20 +225,26 @@ for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | te
 ```
 
 - 확인할 출력(로봇마다): 지금 상태 여섯 줄(`jupyter_enabled=` · `jupyter_active=` · `default_target=` · `display_manager_active=` · `gnome_shell_procs=` · `plymouthd_procs=`), apply가 칠 명령 셋(`sudo -n systemctl disable --now jupyter.service`, `sudo -n systemctl set-default multi-user.target`, `sudo -n systemctl stop display-manager.service`), 마지막 줄 `보여 주기만 했다: 로봇을 바꾸지 않았다`.
-- **영상 송출 켬 / 끔 짝(월 CPU 실행):** 위 CPU 단계(보여 주기와, 따로 남기는 CPU 기록)를 로봇마다 두 번 한다. 한 번은 영상 송출을 켠 채, 한 번은 끈 채. 로봇은 한 대씩(1.0절 순서) 끝낸 뒤 다음 대로 간다. 송출 명령은 비전 파트에게 받으면 채운다(자리표시 `<VISION_STREAM_ON>` · `<VISION_STREAM_OFF>`, 0.1절).
-  - 이름 붙이기: 측정마다 기록에 `== CPU_RUN <로봇> 송출=켬` 또는 `송출=끔` 줄을 먼저 찍는다. CPU 기록 파일을 따로 남기면 이름 끝을 `_stream_on` · `_stream_off`로 한다(예: `cpu_pode2_stream_on.csv`). 짝이 하나라도 빠지면 그 로봇의 비교는 판정 못 함으로 적는다.
+- **영상 송출 켬 / 끔 짝(월 CPU 실행):** 로봇마다 영상 송출을 켠 채 60 s, 끈 채 60 s 동안 보드 CPU를 잰다. 위 `robot_cpu_trim.sh`는 서비스 상태와 프로세스 수만 보여 주고 CPU 사용률은 재지 않으므로 [확정, 12-06 Codex 검토], 재는 것은 `tools/real_pode/cpu_log.py`(1 s 간격, `--duration 60`)다. 이 파일은 배포에 들어가지 않으므로 ssh 표준 입력으로 보내 돌린다(로봇에 파일을 남기지 않고, CSV만 `~/nav2fleet_real/logs/`에 남는다). 로봇은 한 대씩(1.0절 순서) 끝낸 뒤 다음 대로 간다. 송출 명령은 비전 파트에게 받으면 채운다(자리표시 `<VISION_STREAM_ON>` · `<VISION_STREAM_OFF>`, 0.1절). 송출이 실제로 켜지고 꺼졌는지 보는 법도 비전 파트에게 함께 받는다.
+  - 이름 붙이기: 측정마다 기록에 `== CPU_RUN <로봇> 송출=켬` 또는 `송출=끔` 줄을 찍고, 로봇의 CSV 이름 끝을 `_stream_on` · `_stream_off`로 한다(예: `logs/cpu_pode2_stream_on.csv`). 송출 명령이 실패하면(끝 코드 0이 아님) `&&` 때문에 그 측정은 표식도 기록도 남지 않는다. 짝이 하나라도 빠지면 그 로봇의 비교는 판정 못 함으로 적는다.
 
 ```bash
-R=$P2   # 한 대씩. 다음 로봇은 이 R만 바꿔 같은 두 측정을 한다
-echo "== CPU_RUN $R 송출=켬 $(date +%H:%M:%S)" | tee -a ~/real_week_1207.log
-<VISION_STREAM_ON>      # 송출 명령은 비전 파트에게 받으면 채운다
-SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | tee -a ~/real_week_1207.log
-echo "== CPU_RUN $R 송출=끔 $(date +%H:%M:%S)" | tee -a ~/real_week_1207.log
-<VISION_STREAM_OFF>     # 송출 명령은 비전 파트에게 받으면 채운다
-SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | tee -a ~/real_week_1207.log
+# cpu_pair_one <ssh 대상> <로봇 이름> <켬|끔> <on|off>: 송출 명령이 성공한 뒤에만 부른다(아래 && 묶음)
+cpu_pair_one() {
+  local f=logs/cpu_$2_stream_$4.csv
+  echo "== CPU_RUN $2 송출=$3 $(date +%H:%M:%S)" | tee -a ~/real_week_1207.log
+  timeout -k 5 90 ssh $1 "cd ~/nav2fleet_real && python3 - --out $f --interval 1 --duration 60" < $RB/tools/real_pode/cpu_log.py     || { echo "!!! $2 송출=$3 CPU 기록 실패" | tee -a ~/real_week_1207.log; return 1; }
+  ssh $1 "cat ~/nav2fleet_real/$f" | python3 -c 'import csv, sys, statistics as s
+v = [float(r["cpu_pct"]) for r in csv.DictReader(sys.stdin) if r["kind"] == "board" and r["cpu_pct"]]
+print("board 평균 %.1f %% 표본 %d" % (s.mean(v), len(v)) if v else "!!! board 표본 없음")' | sed "s/^/   $2 송출=$3 /" | tee -a ~/real_week_1207.log
+}
+R=$P2; N=pode2   # 한 대씩. 다음 로봇은 R · N만 바꿔(P-2 = $P1 · pode1, P-3 = $P3 · pode3) 같은 두 측정을 한다
+<VISION_STREAM_ON> && sleep 10 && cpu_pair_one $R $N 켬 on     # 송출 명령은 비전 파트에게 받으면 채운다. 10 s는 송출이 자리 잡을 시간
+<VISION_STREAM_OFF> && sleep 10 && cpu_pair_one $R $N 끔 off   # 같은 곳
 ```
 
-  - 확인할 출력: 로봇마다 `송출=켬` · `송출=끔` 줄 한 쌍과 각 뒤의 지금 상태 여섯 줄. `<VISION_STREAM_ON>` · `<VISION_STREAM_OFF>`가 채워지기 전에는 이 묶음을 치지 않는다.
+  - 확인할 출력: 로봇마다 `== CPU_RUN <로봇> 송출=켬` 줄과 `<로봇> 송출=켬 board 평균 NN.N % 표본 60` 근처(59 ~ 61), 같은 두 줄이 `송출=끔`으로 한 번 더. `!!!`가 나오거나 표본이 50 밑이면 그 측정은 판정 못 함으로 적는다. `<VISION_STREAM_ON>` · `<VISION_STREAM_OFF>`가 채워지기 전에는 이 묶음을 치지 않는다(채우지 않은 채 치면 bash가 `<`를 입력 넘김으로 읽어 오류로 서고, `&&` 때문에 측정은 돌지 않는다).
+  - 스택 없는 단계라 `cpu_log.py`가 `no process matches component_container yet; still logging`을 찍는다. 보드 전체 CPU(`kind=board`)는 그대로 남으므로 무시한다.
 - **적용(사용자 결정 뒤에만, 판 묶음 사이에만, 0절 6번):**
 
 ```bash
@@ -532,3 +538,4 @@ for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | he
 ## 11. 바뀐 기록
 
 - 2026-12-06: 1.0절(시작 자리 표 P-1 = pode2 · P-2 = pode1 · P-3 = pode3, 한 대씩 켜고 앞 로봇이 IDLE이 된 뒤 다음 로봇, IDLE 확인 함수 `pode_wait_idle`)과 0.1절 자리표시 둘, 3.2절 영상 송출 켬 / 끔 짝 측정, 10절 자리 넷(청소 실물 · 위치 믿음 감시 · bt_navigator 시작 순서 · 트레이 기둥 라이다 거르개)을 더했다. 한 대씩 켜는 규칙에 맞춰 3.1 준비, 3.3 줄자 · 관제 앞, 4 · 5.1 · 5.2절에 IDLE 확인을 더했다. 나머지는 그대로다.
+- 2026-12-06(Codex 검토 뒤): 3.2절 송출 켬 / 끔 짝 측정을 `robot_cpu_trim.sh` 대신 `cpu_log.py` 60 s 측정으로 바꾸고, 송출 명령이 성공했을 때만 표식과 측정을 남기게 했다(`&&`).
