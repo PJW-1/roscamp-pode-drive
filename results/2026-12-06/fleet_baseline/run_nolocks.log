@@ -1,0 +1,360 @@
+nolocks default 1 196.4 None 0 0 1
+nolocks default 2 212.0 None 1 0 2
+nolocks default 3 205.0 None 0 0 1
+nolocks default 4 185.8 None 0 0 3
+nolocks default 5 204.4 None 0 0 1
+nolocks default 6 205.2 None 0 0 4
+nolocks default 7 208.8 None 0 0 1
+nolocks default 8 188.9 None 0 0 1
+nolocks default 9 181.5 None 0 0 4
+nolocks default 10 220.4 None 0 0 1
+nolocks default 11 252.6 None 0 1 2
+nolocks default 12 193.1 None 0 0 2
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks default 13 221.7 None 0 0 4
+nolocks default 14 206.5 None 0 0 1
+nolocks default 15 213.8 None 0 0 4
+nolocks default 16 186.7 None 0 0 4
+nolocks default 17 230.4 None 0 0 1
+nolocks default 18 202.6 None 0 0 1
+nolocks default 19 200.3 None 0 0 3
+nolocks default 20 214.7 None 0 0 3
+nolocks no_cleaner 1 196.9 None 0 0 1
+nolocks no_cleaner 2 212.2 None 0 0 3
+nolocks no_cleaner 3 178.3 None 0 0 2
+nolocks no_cleaner 4 178.9 None 0 0 2
+nolocks no_cleaner 5 202.7 None 0 0 2
+nolocks no_cleaner 6 202.1 None 0 0 2
+nolocks no_cleaner 7 190.9 None 0 0 2
+nolocks no_cleaner 8 173.5 None 0 0 3
+nolocks no_cleaner 9 182.2 None 0 0 3
+nolocks no_cleaner 10 192.8 None 0 0 3
+nolocks no_cleaner 11 207.9 None 0 0 2
+nolocks no_cleaner 12 193.3 None 0 0 2
+nolocks no_cleaner 13 192.9 None 0 0 2
+nolocks no_cleaner 14 189.8 None 0 0 2
+nolocks no_cleaner 15 215.7 None 0 0 3
+nolocks no_cleaner 16 182.3 None 0 0 2
+nolocks no_cleaner 17 211.8 None 0 0 2
+nolocks no_cleaner 18 176.2 None 0 0 2
+nolocks no_cleaner 19 196.4 None 0 0 3
+nolocks no_cleaner 20 213.5 None 0 0 2
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 1 226.8 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 2 217.6 None 0 0 6
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 3 224.9 None 0 0 3
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 4 237.6 None 0 0 5
+nolocks d2_default 5 244.7 None 0 0 3
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 6 240.2 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 7 246.1 None 0 0 3
+nolocks d2_default 8 224.8 None 0 0 6
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 9 222.7 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 10 255.0 None 0 0 5
+nolocks d2_default 11 237.7 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 12 241.8 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 13 235.6 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 14 229.5 None 0 0 3
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 15 251.2 None 0 0 3
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 16 254.6 None 0 0 6
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 17 245.9 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 18 227.8 None 0 0 3
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 19 248.0 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_default 20 253.4 None 0 0 3
+nolocks d2_no_cleaner 1 235.8 None 0 0 5
+nolocks d2_no_cleaner 2 247.8 None 0 0 6
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 3 235.2 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 4 237.0 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 5 249.3 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 6 237.3 None 0 0 3
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 7 241.5 None 0 0 5
+nolocks d2_no_cleaner 8 224.2 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 9 225.2 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 10 245.0 None 0 0 4
+nolocks d2_no_cleaner 11 246.0 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 12 248.4 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 13 240.6 None 0 0 4
+nolocks d2_no_cleaner 14 230.4 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 15 251.3 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 16 239.9 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 17 259.2 None 0 0 5
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_no_cleaner 18 229.2 None 0 0 4
+nolocks d2_no_cleaner 19 237.9 None 0 0 4
+nolocks d2_no_cleaner 20 254.0 None 0 0 3
+nolocks t3 1 149.4 None 0 0 5
+nolocks t3 2 166.9 None 0 0 4
+nolocks t3 3 148.3 None 0 0 5
+nolocks t3 4 136.8 None 0 0 5
+nolocks t3 5 159.1 None 0 0 4
+nolocks t3 6 155.2 None 0 0 6
+nolocks t3 7 148.3 None 0 0 5
+nolocks t3 8 135.4 None 0 0 4
+nolocks t3 9 141.2 None 0 0 4
+nolocks t3 10 159.1 None 0 0 4
+nolocks t3 11 159.9 None 0 0 5
+nolocks t3 12 145.9 None 0 0 5
+nolocks t3 13 146.9 None 0 0 5
+nolocks t3 14 143.1 None 0 0 5
+nolocks t3 15 176.5 None 0 0 4
+nolocks t3 16 144.0 None 0 0 4
+nolocks t3 17 162.4 None 0 0 5
+nolocks t3 18 143.0 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks t3 19 158.1 None 0 0 4
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks t3 20 164.3 None 0 0 6
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 1 194.8 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 2 200.3 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 3 189.2 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 4 194.8 None 0 0 13
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 5 197.7 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 6 185.9 None 0 0 12
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 7 192.6 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 8 178.1 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 9 179.5 None 0 0 12
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 10 197.5 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 11 211.6 None 0 0 10
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 12 193.0 None 0 0 12
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 13 193.4 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 14 193.2 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 15 205.2 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 16 186.7 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 17 234.7 None 0 0 11
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+nolocks d2_t3 18 189.0 None 0 0 11
+nolocks d2_t3 19 197.9 None 0 0 12
+nolocks d2_t3 20 203.1 None 0 0 12
