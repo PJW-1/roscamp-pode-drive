@@ -22,8 +22,8 @@ pode_fsm 코드는 바꾸지 않았다(판정 · 파라미터 · launch 인자�
 | 한 대 인자 | `sim/fleet_gz_sim/launch/one_pode.launch.py` | 같은 두 인자. 그 로봇 하나에 넘긴다 |
 | 선 옆 상자 | `sim/fleet_gz_sim/fleet_gz_sim/obstacles.py` | 장애물 일정 항목에 `offset_m`(선에서 `link` 이름 순서 방향의 왼쪽으로 민 거리, 음수면 오른쪽, 기본 0 = 지금과 같음). 유한한 수만 받는다 |
 | 일정 | `sim/fleet_gz_sim/obstacles/d2_side_box.yaml` | D2 배치 `N_E -> X_E`(고정 경로, 북쪽으로 오름)의 0.4 지점에서 동쪽으로 0.085 m, 0.08 m 상자, 시뮬 20 s부터 70 s |
-| 판정 기록 | `sim/fleet_gz_sim/fleet_gz_sim/drive_check.py` | `--raw`(기본 끔): 다리마다 실제 자세(t, x, y, yaw), 상태가 바뀐 시각 · 자세, 상자 묶음이 온 시각과 상자 자리 · 방향 · 크기를 JSON에 더 쓴다 |
-| 판정 도구 | `sim/fleet_gz_sim/fleet_gz_sim/footprint_judge.py` | 칸 A: 몸 다각형-상자 사각형 틈, 상자 옆 상태 · 실패, 유효 판. 칸 B: `events.csv`의 `LOCAL_YIELD` 일화 · `BLOCKED_WAIT` 수 |
+| 판정 기록 | `sim/fleet_gz_sim/fleet_gz_sim/drive_check.py` | `--raw`(기본 끔): 다리마다 실제 자세(t, x, y, yaw), 다리 시작 때 상태와 상태가 바뀐 시각(`RobotState.stamp`), 상자 묶음이 바뀐 시각(표시 `header.stamp`)과 상자 자리 · 방향 · 크기, 다리의 경로 점을 JSON에 더 쓴다 |
+| 판정 도구 | `sim/fleet_gz_sim/fleet_gz_sim/footprint_judge.py` | 칸 A: 몸 다각형-상자 사각형 틈, 상자 때문에 기다림 · 실패, 유효 판. 칸 B: `events.csv`의 `LOCAL_YIELD` 일화 · `BLOCKED_WAIT` 수 |
 | 주행 계획 | `sim/fleet_gz_sim/fleet_gz_sim/stage2_plan.py` | `side_box`(D2, 시작 `N_W`): `N_W→X_W→X_E→N_E`(고정 경로, 상자 옆을 내려옴) → `N_E→X_E→O`(상자 옆을 오름) → 물러나기 `O→N_E` → `N_E→X_E→X_W→N_W`. Nav2 goal 없음 |
 
 상자 자리 [확정, 계산과 시험 `test_the_d2_side_box_sits_beside_the_east_climb_off_the_line_and_clear_of_the_start`]:
@@ -43,6 +43,8 @@ pode_fsm 코드는 바꾸지 않았다(판정 · 파라미터 · launch 인자�
   - `gz.launch.py`를 같은 검사 함수(`flag`)로 바꾼 뒤 네 시험 파일 다시: 255 passed.
 - Codex 1회차 반영(판정 도구): `test_footprint_judge.py` 12개, `test_drive_check.py`에 3개(`--raw`, `box_specs`). 먼저 써서 실패를 봤다(`test_drive_check.py` 3 failed, `footprint_judge` 모듈 없음으로 수집 실패).
   구현 뒤 두 파일 20 passed, `sim/fleet_gz_sim/test` 전체 730 passed [확정, 출력 끝줄].
+- Codex 2회차 반영: `test_footprint_judge.py` 20개(바뀐 시각 같은 자세, 끝 자세, 막힌 뒤 실패, 걸려 있던 상태, 짧은 복구, 지나간 뒤 기다림, `NEAR_M` 근거), `test_drive_check.py`에 표시 시각 · 상태 시각 · 다리 시작 상태 · 경로 점.
+  먼저 실행: 1회차 판정 도구에 대해 `15 failed, 5 passed, 1 skipped`(Windows), drive_check `3 failed, 28 passed`(WSL). 구현 뒤 두 파일 31 passed, `sim/fleet_gz_sim/test` 전체 741 passed [확정, 출력 끝줄].
 - 헤드리스(`sim/fake_robots`)는 pode_fsm에서 `admin` · `backup` · `local_yield` · `params` · `yield_nav`만 가져다 쓰고 costmap 판정 · `node.py`는 쓰지 않는다 [확정, `grep "from pode_fsm" sim/fake_robots`]. 그래서 헤드리스 판은 이 플래그와 관계없고 돌리지 않았다(판 전 기준 U5와 같음).
 - Pi 4 숫자는 없다. PC 시간은 12-04 그대로다(`results/2026-12-04/obstacle_footprint/pc_timing/results.txt`, 원호 배치 회전 포함 p95 0.883 ms, 기준 1.0 ms에 여유가 작다).
 
@@ -72,19 +74,24 @@ python3 -m fleet_gz_sim.footprint_judge side_box <결과 폴더>/run*_*.json
 
 - 판정 도구 `sim/fleet_gz_sim/fleet_gz_sim/footprint_judge.py`(`judge_leg`)가 상자 옆 첫 다리(`results[0]`, `N_W→X_W→X_E→N_E`)에서 재는 것:
   - 몸-상자 틈: 실제 자세(`/pode1/sim/truth`)마다 local costmap 발자국 다각형(`nav2_params.yaml:323`, 시뮬도 같은 파일)과 상자 사각형(표시의 자리 · 방향 · 크기) 사이 가장 짧은 거리. 겹치면 0.
-  - "상자 옆": 몸-상자 틈 ≤ **0.20 m**(`NEAR_M`. RPP 충돌 앞보기 0.6 s × 0.12 m/s = 0.072 m보다 넉넉히).
+  - 상자가 놓여 있음: 표시 묶음의 시각으로 판단한다. 놓은 시각 · 치운 시각과 **같은 시각의 자세는 놓여 있는 쪽**으로 본다(보수적인 쪽).
+  - "상자 옆": 몸-상자 틈 ≤ **0.55 m**(`NEAR_M`). 까닭: pode_fsm 앞 판정은 앞 경로 `block_lookahead_m` 0.5 m(`pode/pode_fsm/pode_fsm/params.py`, `obstacle_watch.py` `_ahead`)의 자세에 몸을 놓아 보고, 몸 앞 끝이 중심에서 0.04 m라 0.54 m 안의 물체에 설 수 있다. 0.01 m를 더했다. RPP 충돌 앞보기(0.6 s × 0.12 m/s = 0.072 m)는 그 안에 든다.
+  - 섬: 0.5 s 창 평균 속도 < 0.02 m/s이고 회전 < 0.1 rad/s(pode_fsm `stopped_speed_mps` · `stopped_turn_rps`와 같은 값).
+  - 기다림 구간(`waits`): 상자가 놓여 있고 상자 옆이며, 그때 **걸려 있는** 상태가 `RECOVERING`/`BLOCKED`이거나 서 있는 표본이 이어진 구간. 상태는 바뀐 순간만이 아니라 다리 시작 때 상태부터 이어서 보므로, 멀리서 시작해 상자 옆으로 이어진 상태도 든다. 구간마다 시작 · 끝 시각, 길이, 시작 자리, 걸린 상태를 적는다.
+  - `blocked`: 길이 ≥ 1.0 s(pode_fsm `block_report_s`)인 기다림 구간이 있다.
+  - `passed_while_present`: 상자가 놓여 있는 동안 로봇 중심이 다리 경로 위에서 상자 자리(상자 중심을 경로에 투영한 길이)를 지났다.
+  - `box_wait`(상자 때문에 기다림): 길이 ≥ **5.0 s**인 기다림 구간이 있고(섬 1 s + LOCAL_YIELD 기다림 2 s를 넉넉히 넘김, 다른 까닭의 짧은 복구를 거름), `passed_while_present`가 거짓이다(상자가 치워지기 전에 지나가지 않았다).
+  - `box_failure`(상자 때문에 실패): 다리가 성공이 아니고, (가) 그 앞에 `blocked` 구간이 있었거나(그 사이 상자가 치워진 뒤 시간 초과로 끝나도 든다), (나) 결과 시각 `end_t`에 상자가 놓여 있고 결과 시각 이하의 마지막 자세가 상자 옆이었다. drive_check가 결과 뒤 0.3 s 더 받는 자세는 쓰지 않는다.
   - `min_gap_present_m`: 상자가 놓여 있던 동안의 가장 작은 틈.
-  - `near_states`: 상자가 놓여 있고 상자 옆일 때 상태가 `RECOVERING` 또는 `BLOCKED`로 바뀐 것(시각 · 자리 함께).
-  - `near_failure`: 다리가 성공이 아니면, 끝난 시각에 상자가 놓여 있고 끝 자세가 상자 옆이었는가.
-- 유효 판(`valid`, 하나라도 어기면 버림): (1) 첫 다리 `sim_s / wall_s` ≥ 0.9, (2) 상자 기록이 있다, (3) 로봇이 처음 상자 옆에 든 때 상자가 놓여 있었다(`box_at_approach`), (4) 첫 다리가 실패했다면 그 실패가 상자 옆 · 상자가 있던 때다(목표 거절 · 시간 초과 · 다른 자리 실패는 버림).
+- 유효 판(`valid`, 하나라도 어기면 버림): (1) 첫 다리 `sim_s / wall_s` ≥ 0.9, (2) 상자 기록과 경로 점이 있다, (3) 로봇이 처음 상자 옆에 든 때 상자가 놓여 있었다(`box_at_approach`), (4) 첫 다리가 실패했다면 `box_failure`다. 막힌 구간 없이 상자 옆이 아닌 곳에서 난 실패(목표 거절 등)만 버린다. **켬의 상자 때문인 실패는 버리지 않고 A2 미달로 센다.**
 - 판정:
 
 | 번호 | 무엇 | 통과 조건 |
 |---|---|---|
 | A1 | 켬이 닿지 않음 | 켬 유효 5판 모두 `min_gap_present_m` > 0 |
 | A2 | 켬이 끝까지 감 | 켬 유효 5판 모두 `succeeded` = 4 |
-| A3 | 켬이 상자 때문에 섰음(장면이 듦) | 켬 유효 5판 모두 `near_states`가 비지 않음. 못 채우면 칸 A를 "장면 무효"로 적고 A4를 판정하지 않는다 |
-| A4 | 효과 | 끔 유효 5판 가운데 3판 이상이 `near_failure` 참 또는 `min_gap_present_m` = 0 |
+| A3 | 켬이 상자 때문에 기다렸음(장면이 듦) | 켬 유효 5판 모두 `box_wait` 참. 못 채우면 칸 A를 "장면 무효"로 적고 A4를 판정하지 않는다 |
+| A4 | 효과 | 끔 유효 5판 가운데 3판 이상이 `box_failure` 참 또는 `min_gap_present_m` = 0 |
 
 - 읽는 법: A1~A3을 채우면 "켬이 선 옆 상자에서 닿지 않고 기다렸다 간다". A4까지 채우면 "끔과 다르다(효과 있음)". A4를 못 채우면 "이 장면에서는 끔도 같은 결과"이고 효과는 보이지 않은 것이다. A1~A3 중 하나라도 못 채우면 켜지 않는다.
 - 기대 [추측]: 끔은 RPP가 "collision ahead"로 서고 FollowPath가 중단되면, pode_fsm이 복구(후진 · 다시 보내기, `recovery_attempts` 2, 회당 10 s)를 하다가 앞 판정이 거짓이라 `NAV_ABORTED`로 끝낸다. 켬은 앞 발자국이 막혀 `LOCAL_YIELD`(RECOVERING) → `BLOCKED`로 기다리다 시뮬 90 s에 상자가 치워지면 1 s 뒤 다시 보낸다.
@@ -132,7 +139,7 @@ python3 -m fleet_gz_sim.footprint_judge events <결과 폴더>/run*_*/events.csv
 
 - Gazebo · 로봇 판은 돌리지 않았다. 3절의 기대는 모두 [추측]이다.
 - 칸 A의 틈은 실제 자세 표본마다 잰다. 표본 사이(0.12 m/s에서 실제 위치 약 30 Hz면 약 4 mm [추측: 주기는 재지 않음])의 움직임은 보지 않는다. 시뮬 몸의 충돌 모양은 발자국 다각형과 다를 수 있다(`wheel_shape`).
-- 상자 시각 · 상태 시각은 그 메시지를 받은 때의 마지막 실제 위치 시각으로 적는다(메시지 자체 시각이 아님). 차이는 실제 위치 주기 안이다 [추측].
+- 상자 · 상태 시각은 메시지 시각을 쓰고, 시각이 0이면 그때 받은 마지막 실제 위치 시각으로 적는다. pode_fsm은 `RobotState.stamp`에 그 상태와 함께 낸 자세의 TF 시각(없으면 노드 시계)을 넣는다 [확정, `pode/pode_fsm/pode_fsm/node.py:684-688`]. 그래서 상태 시각은 TF 나이만큼(pose_timeout 안) 이를 수 있다. 상자가 표시보다 먼저 · 늦게 Gazebo에서 사라지는 차이는 보지 않는다.
 - 칸 A의 상자 70 s와 출발 시각은 시뮬 시각 기준이다. 로봇이 상자 옆에 들 때 상자가 없으면 유효 판 조건으로 버린다.
 - RPP 충돌 검사가 발자국 변 위의 치명 칸을 본다는 것은 Nav2 코드를 이 판에서 다시 읽지 않았다 [추측]. 12-04 Smac 칸에서 몸 2.3 cm 틈에 "collision ahead"가 난 것과는 맞는다.
 
@@ -151,3 +158,7 @@ python3 -m fleet_gz_sim.footprint_judge events <결과 폴더>/run*_*/events.csv
   유효 판 · A3 · A4를 "상자가 놓여 있고 로봇이 상자 옆(틈 ≤ 0.20 m)일 때"로 좁힘(그 밖의 실패는 버리고 보충),
   B1을 끔의 최소값 대신 끔 3판 모두 정상 + 켬 판마다 같은 결과로, B3을 `LOCAL_YIELD` 일화 · `BLOCKED_WAIT` 따로 세기로 바꿨다.
   판정 도구 `footprint_judge.py`와 `drive_check --raw`를 더했다.
+- 2026-12-06, Codex 검토 2회차(`ad6f8a80..4e4cc71b`, 판 전): "상자 옆"을 0.20 → 0.55 m(pode_fsm 앞 판정 0.5 m + 몸 앞 0.04 m),
+  상자 시각을 표시 시각 · 상태 시각을 `RobotState.stamp`로, 바뀐 시각과 같은 자세는 상자가 있는 쪽으로,
+  끝 자세를 결과 시각 이하의 마지막 자세로, A3을 상태 바뀜 한 번 대신 "상자 옆 5 s 이상 기다리고 상자가 있는 동안 지나가지 않음"(걸려 있는 상태와 섬 포함)으로,
+  실패를 "막힌 구간 뒤이거나 상자 옆"이면 상자 때문인 실패로 세고 그 밖만 버리게 바꿨다(켬의 실패가 성공으로 바뀌어 들어오지 않게).
