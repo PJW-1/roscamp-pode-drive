@@ -8,6 +8,8 @@
 #   BENCH_REPEATS  시나리오마다 컨트롤러마다 판 수(기본은 scenarios.yaml의 repeats)
 #   BENCH_OVERRIDES  nav_overrides yaml(비교용 값 덮기). 비면 없음
 #   BENCH_LAUNCH_ARGS  one_pode.launch.py에 더 줄 인자(예: plan_keep:=true). 비면 없음
+#   BENCH_PEOPLE_DIAG  비지 않으면 bench_node가 /<로봇>/people_diag를 판 기록 json의 people_diag에 담는다
+#                     (BENCH_LAUNCH_ARGS에 people_stop:=true people_stop_diag:=true를 같이 준다)
 #   BENCH_LIDAR_NOISE  라이다 거리 잡음(m, 기본 0.003 = 학습·실물 맞춤 값). 비우면 모델 기본값 0.02
 #   BENCH_LOCK_GAP_S 잠금을 놓은 뒤 다음 시나리오 전에 쉬는 초(180 이상만 받는다. 기다리는 다른 작업이 잡게)
 # 시나리오마다 잠금을 잡고 놓는다(다른 작업이 오래 굶지 않게). 판마다의 기록은 OUT_DIR/legs/*.json이다.
@@ -70,6 +72,7 @@ for scenario in "$@"; do
     BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario python3 "$HERE/bench_node.py" \
       --config "${BENCH_CONFIG:-$HERE/scenarios.yaml}" --scenario "$scenario" --out "$OUT/legs" \
       ${BENCH_REPEATS:+--repeats $BENCH_REPEATS} ${BENCH_CONTROLLERS:+--controllers $BENCH_CONTROLLERS} \
+      ${BENCH_PEOPLE_DIAG:+--people-diag} \
       > "$R/bench.out" 2>&1
     rc=$?
     [ $rc = 0 ] || FAILED=1

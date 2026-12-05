@@ -74,7 +74,7 @@ def cpu_seconds(pid):
 
 # ---- 노드 ----
 class Bench(Node):
-    def __init__(self, cfg, scenario, out):
+    def __init__(self, cfg, scenario, out, people_diag=False):
         super().__init__("nav_bench", parameter_overrides=[Parameter("use_sim_time", value=True)])
         self.cfg, self.scenario, self.out = cfg, scenario, Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
@@ -102,6 +102,11 @@ class Bench(Node):
         self.create_subscription(NavPath, f"/{ns}/plan", self._on_plan, 10)
         # 사람 앞 정지(people_stop:=true)의 기다림 신호. 끈 판에서는 오지 않아 빈 목록으로 남는다
         self.create_subscription(Bool, f"/{ns}/people_wait", self._on_people_wait, 10)
+        # 사람 앞 정지의 감지 상태(people_stop_diag:=true). --people-diag일 때만 판 기록의 people_diag에 담는다
+        self.people_diag = people_diag
+        if people_diag:
+            self.create_subscription(String, f"/{ns}/people_diag", self._on_people_diag,
+                                     QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE))
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -178,6 +183,14 @@ class Bench(Node):
     def _on_people_wait(self, msg):
         if self.rec is not None:
             self.rec["people_wait"].append([self.now(), bool(msg.data)])
+
+    def _on_people_diag(self, msg):
+        if self.rec is not None:
+            try:
+                line = json.loads(msg.data)
+            except ValueError:
+                line = msg.data  # 읽지 못한 줄도 버리지 않는다
+            self.rec["people_diag"].append([self.now(), line])
 
     def _on_scan(self, msg):
         if self.rec is not None:
@@ -261,10 +274,12 @@ class Bench(Node):
         self.get_logger().info(f"leg {name}: {status} {t1 - t0:.1f} s")
         return status
 
-    @staticmethod
-    def new_rec():
-        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": [],
-                "people_wait": []}
+    def new_rec(self):
+        rec = {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": [],
+               "people_wait": []}
+        if self.people_diag:
+            rec["people_diag"] = []
+        return rec
 
     def pose(self):
         return None if self.robot is None else [*self.robot, self.robot_yaw]
@@ -328,13 +343,15 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--repeats", type=int)
     ap.add_argument("--controllers", nargs="+", help="replaces the config list (first drives back)")
+    ap.add_argument("--people-diag", action="store_true",
+                    help="record /<robot>/people_diag (people_stop_diag:=true) into each leg json")
     args = ap.parse_args(argv)
     cfg = mv.load(args.config)
     if args.controllers:
         cfg["controllers"] = list(args.controllers)
     repeats = args.repeats or cfg["repeats"]
     rclpy.init()
-    node = Bench(cfg, args.scenario, args.out)
+    node = Bench(cfg, args.scenario, args.out, people_diag=args.people_diag)
     node.wait(1.0)
     node.spawn()
     node.place(False)
