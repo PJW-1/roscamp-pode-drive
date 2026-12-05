@@ -700,11 +700,11 @@ class Cleaning:
 
     def _edge_stranded(self, m, job) -> bool:
         """포기한 가장자리 위에 서 있다: 다음 다리가 보낼 첫 구간(plan.escape)이 쓸기 검사(edge_clear)를 지나야
-        다음 다리로 간다(조정자 결정 (b), 쓸기 검사 없는 움직임 금지). 못 지나면 서 있고 tick마다 다시 본다."""
+        다음 다리로 간다(조정자 결정 (b), 쓸기 검사 없는 움직임 금지). 못 지나면 서 있고 tick마다 다시 본다.
+        on_edge 여유와 상관없이 본다. 표시는 그 첫 구간으로 시작하는 다리를 보낼 때 _clean_send가 지운다."""
         plan, here = self._clean_plan, (m.x, m.y)
-        first = None if not plan.on_edge(here) else plan.escape(here)
+        first = plan.escape(here)
         if first is None or plan.edge_clear([here, first]):
-            job.edge_stranded = None
             return False
         if not job.stranded_warned:
             job.stranded_warned = True
@@ -1030,6 +1030,9 @@ class Cleaning:
             return False
         if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
             return True
+        if job.edge_stranded is not None and self._edge_stranded(m, job):
+            # 포기한 가장자리 위에서 쓸기 검사 없이는 못 움직인다: 비키지 못한다(운반 로봇이 기다리지 않게)
+            return False
         if job.homing:
             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
         # 붙어 서서 기다리는 것은 옆으로 지나갈 로봇에게만이다. 쥔 지점을 기다리는 로봇에게는 비킨다
@@ -1749,6 +1752,14 @@ class Cleaning:
 
     # ---- 보내기 ----
     def _clean_send(self, m, job, leg) -> None:
+        if job.edge_stranded is not None:
+            # 포기한 가장자리 위(조정자 결정 (b)): 쓸기 검사를 지난 첫 구간 here→plan.escape로 시작하는 다리만 보낸다
+            here, first = (m.x, m.y), self._clean_plan.escape((m.x, m.y))
+            if first is not None and (len(leg.points) < 2 or math.dist(leg.points[0], here) > 1e-9
+                                      or math.dist(leg.points[1], first) > 1e-9
+                                      or not self._clean_plan.edge_clear([here, first])):
+                return
+            job.edge_stranded, job.stranded_warned = None, False
         goal_id = self._next_goal_id()
         self._tuck_drop(job)
         if leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:

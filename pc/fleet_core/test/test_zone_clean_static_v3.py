@@ -455,3 +455,65 @@ def test_v7_the_escape_checked_is_the_segment_that_would_be_sent(monkeypatch):
     first = plan.escape(here)
     assert first is not None and [tuple(here), tuple(first)] in seen
     assert [tuple(p[:2]) for p in w.moves()[-1].path[:2]] == [tuple(here), tuple(first)]
+
+
+# ---- Codex 검토((b) 1회차): 서 있는 동안 어떤 길로도 쓸기 검사 없이 움직이지 않는다 ----
+def _stranded(w, monkeypatch, refuse=True):
+    """edge 0을 포기하고 가장자리 위에 선 채(edge_stranded). refuse면 지금 자리에서 나가는 길을 모두 거절한다."""
+    job, here, pts = _edge_deferred_and_back_refused(w, monkeypatch)
+    plan = w.t._clean_plan
+    refuse_back = plan.edge_clear
+
+    def refuse_from_here(path):
+        if math.dist(path[0], w.pos[CLEANER_NAME]) < 1e-9:
+            return False
+        return refuse_back(path)
+
+    if refuse:
+        monkeypatch.setattr(plan, "edge_clear", refuse_from_here)
+    w.t._robots[CLEANER_NAME].retry_at = 0.0
+    for _ in range(round((w.params.clean_edge_back_limit * w.params.clean_retry_s + 1.0) / 0.1)):
+        w.step()
+        if w.events("CLEAN_EDGE_BACK_GIVEN_UP"):
+            break
+    assert job.edge_stranded == 0
+    return job, here, plan, refuse_back
+
+
+def test_v7_a_stranded_cleaner_does_not_make_way_even_when_homing(monkeypatch):
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch)
+    job.homing = True
+    sent = len(w.events("CLEAN_SENT"))
+    from types import SimpleNamespace
+    m, other = w.t._robots[CLEANER_NAME], SimpleNamespace(name="pode1")
+    # 비키지 못한다(False): 운반 로봇이 움직이지 않을 청소 로봇을 끝없이 기다리지 않게
+    assert w.t._clean_make_way(m, other, "test") is False
+    w.step()
+    assert len(w.events("CLEAN_SENT")) == sent and job.leg is None
+
+
+def test_v7_a_stranded_cleaner_sends_only_a_leg_that_starts_with_the_checked_escape(monkeypatch):
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch, refuse=False)
+    m = w.t._robots[CLEANER_NAME]
+    first = plan.escape(here)
+    assert first is not None
+    sent = len(w.events("CLEAN_SENT"))
+    # 쓸기 검사를 지난 첫 구간이 아닌 길(예: 붙어 서기 길)은 보내지 않는다
+    from fleet_core.traffic.zone.cleaning import LINE
+    other = w.t._leg(LINE, "clean_line_0", [here, (here[0] - 0.2, here[1] + 0.3)], None, 0)
+    w.t._clean_send(m, job, other)
+    w.out += w.t.take_output()
+    assert len(w.events("CLEAN_SENT")) == sent and job.edge_stranded == 0
+
+
+def test_v7_stranded_holds_even_inside_the_on_edge_tolerance(monkeypatch):
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch)
+    # 위치가 on_edge 여유(1 cm) 안으로 바뀌어도 벗어나는 첫 구간이 남아 있으면 검사를 지나야 한다
+    monkeypatch.setattr(plan, "on_edge", lambda p: False)
+    sent = len(w.events("CLEAN_SENT"))
+    for _ in range(20):
+        w.step()
+    assert len(w.events("CLEAN_SENT")) == sent and job.edge_stranded == 0
