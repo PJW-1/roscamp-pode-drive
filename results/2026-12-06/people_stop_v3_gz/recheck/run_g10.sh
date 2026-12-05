@@ -17,7 +17,7 @@ HEAD=$(git -C "$WT" rev-parse --short=8 HEAD)
 echo "G10 start $(date -Is) GO $CODE worktree HEAD $HEAD"
 # 판 코드는 기준 문서가 정한 1d9c8dbc. 그 뒤 커밋과 커밋하지 않은 변경은 빌드 · 판에 쓰는 곳을 건드리지 않아야 한다
 [ "$CODE" = 1d9c8dbc ] || { echo "GO $CODE is not the criteria code 1d9c8dbc"; done_rc 8; }
-CODEPATHS="pode pc sim tools/nav_bench"
+CODEPATHS="pode pc sim interfaces tools/nav_bench"
 # shellcheck disable=SC2086
 changed="$(git -C "$WT" diff --name-only "$CODE" HEAD -- $CODEPATHS)$(git -C "$WT" status --porcelain -- $CODEPATHS)"
 [ -z "$changed" ] || { echo "code changed after $CODE:"; echo "$changed"; done_rc 8; }
@@ -54,6 +54,6 @@ cell cap "$HOME/gz_runs/people_v3_cap" 5 1 "$ON people_stop_wait_cap_s:=10" p_lo
 for d in people_v3_on people_v3_off people_v3_cap; do
   python3 tools/nav_bench/people_report.py --config tools/nav_bench/people_stop.yaml \
     --legs "$HOME/gz_runs/$d/legs" --out "$HOME/gz_runs/$d/people.csv" > "$HOME/gz_runs/$d/people_report.txt" 2>&1
-  echo "people_report $d rc=$?"
+  prc=$?; echo "people_report $d rc=$prc"; [ $prc = 0 ] || cell_rc=1
 done
 done_rc $cell_rc

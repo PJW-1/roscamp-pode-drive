@@ -35,7 +35,20 @@ def failed_in(handcheck):
     return [] if k == 0 else [last[-1].strip()]
 
 
+import glob
+import json
+import os
+for path in sys.argv[1:3]:
+    if not os.path.exists(path):
+        print(f"== 종합: 판정 못 함 ({path} 없음: 그 칸의 장면이 모두 시작하지 못했거나 지표를 내지 못함)")
+        sys.exit(0)
 on, off = load(sys.argv[1]), load(sys.argv[2])
+# 12-05 기준 5절 끝: 끔 판의 people_wait 기록은 비어야 한다(G10_OFF_LEGS = 끔 칸 legs 폴더)
+off_legs = os.environ.get("G10_OFF_LEGS")
+off_wait_samples = None
+if off_legs:
+    off_wait_samples = sum(len(json.load(open(f, encoding="utf-8")).get("people_wait") or [])
+                           for f in glob.glob(os.path.join(off_legs, "*.json")))
 hc_on, hc_off = failed_in(sys.argv[3]), failed_in(sys.argv[4])
 old = load(sys.argv[5]) if len(sys.argv) > 5 else []
 PEOPLE = ("p_pass", "p_stand", "p_long", "p_loop")
@@ -162,7 +175,8 @@ for sc in ("p_none", "p_box", "p_pass", "p_stand"):
             verdict["G8"] = ma - mb <= 2 * se
 wait_off = sum((r["waits"] or 0) for r in off)
 print("== 끔 판 waits 합(0이어야 함):", wait_off)
-off_ok = wait_off == 0
+print("== 끔 판 people_wait 표본 수(0이어야 함, None = 보지 못함):", off_wait_samples)
+off_ok = wait_off == 0 and off_wait_samples == 0
 
 # 참고 p_loop
 lp = legs(on, "p_loop")
@@ -185,9 +199,11 @@ for sc in JUDGED + ("p_loop",):
     print(f"== 상한으로 끝난 판 {sc}: {len(ab)} {ab}")
 
 print("== 판정:", {k: ("채움" if v else "미달") for k, v in verdict.items()})
-if count_bad or void:
+if not verdict.get("G0"):
+    print("== 종합: 판정 못 함 (G0 실패: 기준 4절, 다른 기준을 볼 수 없음)")
+elif count_bad or void:
     print("== 종합: 판정 못 함 (판 수 또는 start_bad 무효 묶음: 다시 돌 장면을 정한다)")
 elif not off_ok:
-    print("== 종합: 판정 못 함 (끔 기준선에 waits가 있음: 끔 묶음이 꺼진 상태가 아님)")
+    print("== 종합: 판정 못 함 (끔 기준선에 waits · people_wait 표본이 있거나 보지 못함: 끔 묶음이 꺼진 상태인지 모름)")
 else:
     print("== 종합:", "합격" if all(verdict.values()) and len(verdict) == 9 else "불합격", f"({len(verdict)}개 기준)")
