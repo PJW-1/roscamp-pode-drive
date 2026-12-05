@@ -152,6 +152,12 @@ check "순서 대기 중 비상 정지 뒤 남은 로봇은 안 켬(start rc $rc
   "$([ $rc != 0 ] && [ $src = 0 ] && none_started && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
+# 16b. 한 대씩 켤 때 ros2가 없으면(pc_env.sh를 안 한 터미널) 아무 로봇도 켜지 않고 바로 실패한다
+setup; mkdir -p "$root/bin_noros"; ln -sf "$root/bin/ssh" "$root/bin_noros/ssh"
+PATH="$root/bin_noros:/usr/bin:/bin" FAKE_ROOT="$root" IDLE_POLL=0.2 IDLE_TIMEOUT=2 bash "$target" start t16b > "$root/out" 2>&1; rc=$?
+check "ros2가 없으면 켜기 전에 멈춘다(rc $rc)"   "$([ $rc = 2 ] && none_started && [ ! -e "$root/order" ] && grep -q 'pc_env.sh' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
 # 16. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다
 setup
 PARALLEL=1 run start t16 > "$root/out" 2>&1; rc=$?

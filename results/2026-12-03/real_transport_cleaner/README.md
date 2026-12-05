@@ -106,5 +106,6 @@ move_plan을 켠 Pi 4 CPU(판 구간 18:54:24~18:57:58, 1 s 표본 214개. 세 �
 - 앞 로봇을 켠 뒤 PC에서 `ros2 topic echo /<로봇>/state --qos-reliability best_effort --once --timeout 10`으로 `state:` 줄을 읽어 `IDLE`이면 다음 로봇을 켠다(2 s마다 다시 읽음, 환경 변수 `IDLE_POLL`). PC에서 이 토픽이 보여야 하므로 `ROS_DOMAIN_ID` 등 PC의 ROS 환경이 로봇과 같아야 한다. [추측: 실물에서 이 명령으로 읽히는지는 아직 로봇에서 안 해 봤다]
 - 한 대가 `IDLE_TIMEOUT`(기본 90 s) 안에 IDLE이 안 되면 거기서 멈춘다: 남은 로봇은 켜지 않고, 이유를 출력하고, 0이 아닌 값으로 끝난다. 이미 켠 로봇은 그대로 둔다(스크립트가 내리지 않는다). 내릴지 기다릴지는 운영자가 정하고, 내리려면 `robots.sh stop`을 쓴다. [확정: 시험 14번]
 - 순서 중에 `stop`이 다녀가면(켠 로봇에 정지 표시가 남아 있으면) 다음 로봇을 켜기 전에 알아채고 남은 로봇을 켜지 않는다. [확정: 시험 15번]
+- 한 대씩 켤 때 PC에 `ros2` 명령이 없으면(`SUPER=1 source tools/real_pode/pc_env.sh`를 안 한 터미널) 아무 로봇도 켜지 않고 끝 코드 2로 바로 끝난다. 이 검사가 없으면 첫 로봇만 켠 채 `IDLE_TIMEOUT`만큼 기다린 뒤 멈춘다. state를 한 번도 읽지 못하고 시간이 다 되면 pc_env.sh와 `ROS_DOMAIN_ID`를 보라는 줄을 더 찍는다. [확정: 시험 16b, 주 세션이 더함]
 - `PARALLEL=1 scripts/robots.sh start TAG`는 예전처럼 세 대를 동시에, 상태 확인 없이 켠다. `stop`은 그대로 세 대를 동시에 내린다(비상 정지). [확정: 시험 16번]
 - 시험 `scripts/test_robots.sh`는 가짜 ssh · 가짜 `ros2`를 쓴다(예전 12개 통과 + 새 4개). WSL에서 돌린다: `wsl -e bash <경로>/scripts/test_robots.sh`. 단, git worktree 폴더에서는 `md5_check 같음`이 WSL에서 worktree의 `.git` 경로를 못 읽어 실패한다(이 변경과 무관, 주 클론에서는 통과할 것으로 본다). [추측]

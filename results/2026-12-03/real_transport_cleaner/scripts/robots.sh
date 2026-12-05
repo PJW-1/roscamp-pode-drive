@@ -48,7 +48,8 @@ start_seq() {
       st=$(get_state "$ns")
       [ "$st" = IDLE ] && break
       if [ $((SECONDS - t0)) -ge "$IDLE_TIMEOUT" ]; then
-        echo "[$ns] ${IDLE_TIMEOUT}s 안에 IDLE이 안 됨(마지막 state: ${st:-읽지 못함}). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"
+        echo "[$ns] ${IDLE_TIMEOUT}s 안에 IDLE이 안 됨(마지막 state: ${st:-읽지 못함}${st:+}). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"
+        [ -z "$st" ] && echo "[$ns] state를 한 번도 읽지 못했다면 이 터미널이 SUPER=1 source tools/real_pode/pc_env.sh를 했는지, ROS_DOMAIN_ID가 로봇과 같은지 본다"
         return 1
       fi
       sleep "$IDLE_POLL"
@@ -113,7 +114,11 @@ case ${1:-} in
   start)
     TAG=${2:?usage: robots.sh start TAG}
     [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
-    if [ "${PARALLEL:-}" = 1 ]; then each start_one; else start_seq; fi ;;
+    if [ "${PARALLEL:-}" = 1 ]; then each start_one; else
+      # 한 대씩 켜려면 PC에서 /<ns>/state를 읽어야 한다. ros2가 없으면 첫 로봇만 켜고 IDLE_TIMEOUT을 기다리게 되므로 켜기 전에 멈춘다
+      command -v ros2 > /dev/null || { echo "ros2 명령이 없음: IDLE을 볼 수 없어 아무 로봇도 켜지 않음. SUPER=1 source tools/real_pode/pc_env.sh 한 터미널에서 친다"; exit 2; }
+      start_seq
+    fi ;;
   stop) each stop_one ;;
   status) each status_one ;;
   *) echo "usage: robots.sh start TAG (한 대씩, PARALLEL=1이면 동시에) | stop | status"; exit 2 ;;
