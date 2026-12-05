@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "tools" / "nav_bench"))
 
 import metrics as mt  # noqa: E402
 import movers as mv  # noqa: E402
+import people_contacts as pc  # noqa: E402
 import people_report as pr  # noqa: E402
 
 CONFIG = ROOT / "tools" / "nav_bench" / "scenarios.yaml"
@@ -751,3 +752,25 @@ def test_a_turn_in_place_counts_as_leaving_and_its_time_is_kept_apart():
     s = pr.summarize([row, slow, early])["p_pass"]
     assert early["turn_s"] == pytest.approx(1.0, abs=0.15)  # 떠남(사람이 나간 7 s)부터 앞으로 갈 때까지
     assert s["turn_s_max"] == pytest.approx(max(r["turn_s"] for r in (row, slow, early)), abs=1e-9)
+
+
+def test_people_contacts_tells_robot_speed_wait_and_person_speed_for_each_contact():
+    cfg = mv.load(PEOPLE)
+    body = mt.footprint()
+    # 로봇은 (0.95, 0.58)에 서서 기다리고, 사람은 북쪽에서 0.1 m/s로 내려와 로봇 옆구리에 닿았다가 돌아간다
+    truth, track, waits = [], [], []
+    for k in range(200):
+        t = 0.05 * k
+        truth.append([t, 0.95, 0.58, 0.0])
+        y = 0.80 - 0.1 * t if t < 2.0 else 0.60 + 0.1 * (t - 2.0)
+        track.append([t, [0.95, y, 0.0]])
+        waits.append([t, True])
+    rec = {"scenario": "p_loop", "repeat": 0, "status": "TIMEOUT", "t_start": 0.0,
+           "t_end": 9.95, "truth": truth, "movers": track, "movers_names": ["p_loop"],
+           "people_wait": waits, "people_diag": [[0.0, {"state": "wait"}]]}
+    [c] = pc.contacts(rec, cfg, body)
+    assert c["robot_mps"] == pytest.approx(0.0, abs=1e-9)
+    assert c["people_wait"] is True and c["diag_state"] == "wait"
+    assert c["person_mps"] == pytest.approx(0.1, abs=0.01)
+    assert c["min_m"] <= cfg["collision_m"] and c["until"] >= c["t"]
+    assert pc.contacts(dict(rec, movers_names=[]), cfg, body) == []
