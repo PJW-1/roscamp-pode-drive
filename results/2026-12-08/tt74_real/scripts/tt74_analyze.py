@@ -248,7 +248,7 @@ def analyze_r1(a) -> dict:
             if truth:
                 stall = sm.stall_far(truth, (float(r["goal_x"]), float(r["goal_y"])), rl.STALL_WINDOW_S,
                                      rl.STALL_MOVE_M)[1]
-        res["legs"].append(link_lost_row(r, w, stall))
+        res["legs"].append(link_lost_row(r, w, stall, note_codes(notes).get(str(r["idx"]), set())))
     return res
 
 
@@ -306,9 +306,10 @@ def check_lineup(legs: list[dict], end_xy, lost: list[dict] = ()) -> None:
 END_STATUS = {4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}
 
 
-def link_lost_row(r: dict, win=None, stall=None) -> dict:
+def link_lost_row(r: dict, win=None, stall=None, codes=frozenset()) -> dict:
     """끊긴 구간. bag에 그 goal 창이 있으면(win = (t0, t1, 끝 상태)) 끝 상태와 창 안 10 s 멈춤(stall)을 넘긴다:
-    CANCELED · ABORTED이거나 10 s 멈춤이 있으면 판정이 실패로 센다(5절 "버리지 않는 것", D5와 겹쳐도). 근거가 없으면
+    CANCELED · ABORTED이거나 10 s 멈춤이 있으면 판정이 실패로 센다(5절 "버리지 않는 것", D5와 겹쳐도). 그 구간의
+    운영자 메모(codes)도 넘긴다: S2 접촉 · S4 개입이 있으면 실패다(실패가 판정 못 함을 이긴다). 근거가 없으면
     status LINK_LOST로 두어 판정이 D5로 버리고 판정 못 함(6절 4번)으로 보낸다."""
     end = END_STATUS.get(win[2]) if win else None
     return {"idx": int(r["idx"]), "pair": r.get("pair", ""), "controller": r["controller"], "leg": r.get("leg", ""),
@@ -318,8 +319,12 @@ def link_lost_row(r: dict, win=None, stall=None) -> dict:
             "rot_odom_s": None, "stall_far_s": stall,
             "missed": None, "hes_s": None, "low_v_s": None, "q1_overshoot": None, "q4_wobble": None,
             "n_handoff": None, "w_odom_h": [], "overshoot_deg": [], "reint_s": None, "settle_s": None,
-            "settle_n": None, "compute_ms": [], "s2": False, "s4": False, "d1_note": False, "d4_note": False,
-            "d6_note": False, "d1_bag": False, "d1_jumps": [], "link_lost": True, "data_ok": False}
+            "settle_n": None, "compute_ms": [], "s2": "S2" in codes, "s4": "S4" in codes, "d1_note": "D1" in codes,
+            "d4_note": "D4" in codes, "d6_note": "D6" in codes, "d1_bag": False, "d1_jumps": [], "link_lost": True, "data_ok": False}
+
+
+# order_g.sh가 PC의 옛 launch 로그를 지우지 못하고 주문을 멈출 때 판 기록에 남기는 글
+STALE_LOG = "옛 launch 로그를 지우지 못했다"
 
 
 def order_launch_log(robot_dir: Path, otag: str) -> Path:
@@ -328,21 +333,26 @@ def order_launch_log(robot_dir: Path, otag: str) -> Path:
 
 
 def order_record(o: dict, d: Path, notes: list[dict], status: list[str], stall: list, comp: list[float],
-                 pred_n: int, comp_n: int) -> dict:
+                 pred_n: int, comp_n: int, no_bag: bool = False) -> dict:
     """orders_<TAG>.csv 줄 하나와 그 bag에서 잰 값(goal 구간 상태 · 10 s 멈춤 · 창 안 compute_ms · 예측 · 호출 수)을
     판정 스크립트가 읽는 주문 줄로. launch 로그(요약 줄)와 판 기록(2.2절 확인 · 멈춤)은 여기서 읽는다."""
     ctl = G if o["controller"] == "G" else RPP
     otag = o["order_tag"]
     lp = order_launch_log(d / "robot", otag)
-    # 파일일 때만 읽는다. 옛 로그 자리에 폴더가 남아도(가드가 띄우기 전에 멈춤) 분석을 멈추지 않고 로그 없음으로 본다
-    text = lp.read_text(encoding="utf-8", errors="replace") if lp.is_file() else ""
     runlog_p = d / "runs" / f"run_{otag}.log"
-    flags = run_flags(runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.is_file() else "")
+    runlog = runlog_p.read_text(encoding="utf-8", errors="replace") if runlog_p.is_file() else ""
+    flags = run_flags(runlog)
+    # 파일일 때만 읽는다. 옛 로그 자리에 폴더가 남아도(가드가 띄우기 전에 멈춤) 분석을 멈추지 않고 로그 없음으로 본다.
+    # order_g.sh가 PC의 옛 launch 로그를 지우지 못했으면 남은 launch_<TAG>.log는 옛 것일 수 있어 읽지 않는다
+    stale = STALE_LOG in runlog
+    text = lp.read_text(encoding="utf-8", errors="replace") if lp.is_file() and not stale else ""
     codes = {r["code"] for r in notes if r.get("legs") == otag}
     return {"controller": ctl, "order_tag": otag, "shipped_at_p1": o["shipped_at_p1"] == "y",
             "board_empty": o["board_empty"] == "y", "goal_status": status, "stall_far_s": stall,
             "s2": "S2" in codes, "s4": "S4" in codes, "param_ok": flags["param_ok"],
-            "over_slow_stop": flags["over_slow_stop"] or o.get("stopped") == "1",
+            # stopped(tt74_order.sh)는 50 ms 초과만이 아니라 모든 멈춤이다. bag 없는 주문은 판정 못 함(결정 ③)이라
+            # 멈춤을 50 ms 초과로 읽지 않는다(판 기록의 50 ms 초과 줄은 그대로 센다). bag 있는 주문은 그대로 둔다
+            "over_slow_stop": flags["over_slow_stop"] or (o.get("stopped") == "1" and not no_bag),
             "compute_ms": comp if ctl == G else [],
             "summary": parse_summary(text) if ctl == G and text else None,
             "settle_summary": parse_settle(text) if ctl == G and text else None,
@@ -367,7 +377,7 @@ def analyze_r2(a) -> dict:
         otag = o["order_tag"]
         bag_path = d / "robot" / otag
         if not bag_path.is_dir():  # 띄우기 전에 멈춘 주문 등: bag이 없다. 읽지 않고 표시해 판정 못 함(6.4)으로 보낸다
-            out.append({**order_record(o, d, notes, [], [], [], 0, 0), "no_bag": True})
+            out.append({**order_record(o, d, notes, [], [], [], 0, 0, no_bag=True), "no_bag": True})
             continue
         want = {f"{ns}/navigate_to_pose/_action/status", f"{ns}/odom", f"{ns}/tf", f"{ns}/{G}/compute_ms",
                 f"{ns}/{G}/delay_comp_pred"}

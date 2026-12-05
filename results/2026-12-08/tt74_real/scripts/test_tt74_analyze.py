@@ -378,3 +378,74 @@ def test_r2_order_row_with_a_folder_in_place_of_its_launch_log_is_still_judged_u
     a = SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1")
     o = ta.analyze_r2(a)["orders"][0]
     assert o["no_bag"] is True and o["launch_log"] is None and o["settle_summary"] is None
+
+
+# ---- 12-06 Codex 4회차(db3f33b4 검토) ----
+ORDERS_HEAD = "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty\n"
+GUARD_STOP = "10:00:00 멈춤: 로봇에 남은 주문 시간 제한(logs/guard_*.pid)이 있는지 모른다(ssh 끝 코드 255, 답 '')\n"
+
+
+@pytest.mark.parametrize("ctl", ["G", "RPP"])
+def test_r2_no_bag_order_stopped_by_the_guard_is_unsure_not_a_c1_failure(tmp_path, monkeypatch, ctl):
+    # stopped=1은 50 ms 초과만이 아니라 모든 멈춤(여기서는 띄우기 전 가드 확인)이다. bag 없는 주문은 판정 못 함(결정 ③)
+    import test_tt74_judge as tjt
+    _fake_bagio(monkeypatch, {})
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot").mkdir()
+    otag = f"1209_A1_o9_{ctl}"
+    (tmp_path / "runs" / f"run_{otag}.log").write_text(GUARD_STOP, encoding="utf-8")
+    (tmp_path / "runs" / "orders_t.csv").write_text(ORDERS_HEAD + f"x,t,A1,9,{ctl},{otag},1,1,n,n\n",
+                                                    encoding="utf-8")
+    o = ta.analyze_r2(SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1"))["orders"][0]
+    assert o["no_bag"] is True and o["over_slow_stop"] is False
+    r2 = tjt.r2_all()
+    r2[0]["orders"].append(o)
+    res = tj.judge(tjt.four(), r2)
+    for c in ("ga", "na") if ctl == "RPP" else ("ga",):
+        v = res["candidates"][c]
+        assert v["verdict"] == "판정 못 함" and not v["fail"], (c, v["fail"], v["unsure"])
+        assert any("bag 없는 주문" in u for u in v["unsure"])
+
+
+def test_r2_order_with_a_bag_keeps_reading_stopped_as_before(tmp_path):
+    # bag 있는 주문의 stopped 해석은 바꾸지 않는다(기준을 바꾸는 일이라 보고만 한다)
+    (tmp_path / "runs").mkdir()
+    row = {"controller": "RPP", "order_tag": "x_o1_RPP", "shipped_at_p1": "y", "board_empty": "y", "stopped": "1",
+           "rc": "130"}
+    assert ta.order_record(row, tmp_path, [], ["SUCCEEDED"] * 2, [0.0, 0.0], [], 0, 0)["over_slow_stop"] is True
+
+
+def test_order_whose_old_launch_log_could_not_be_deleted_does_not_read_it(tmp_path):
+    # order_g.sh가 PC의 옛 launch 로그를 지우지 못하고 멈췄다: 남은 launch_<TAG>.log의 요약 줄을 이 주문 것으로 읽지 않는다
+    (tmp_path / "robot").mkdir()
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "launch_x_o1_G.log").write_text(LOG, encoding="utf-8")
+    (tmp_path / "runs" / "run_x_o1_G.log").write_text(
+        "x 2.2절 파라미터 확인: 정착 True, regen False\n"
+        "x !!! 멈춤: PC의 옛 launch 로그를 지우지 못했다(robot/launch_x_o1_G.log 등). 끝 코드 3 !!!\n", encoding="utf-8")
+    row = {"controller": "G", "order_tag": "x_o1_G", "shipped_at_p1": "y", "board_empty": "y", "stopped": "1"}
+    o = ta.order_record(row, tmp_path, [], ["SUCCEEDED"] * 2, [0.0, 0.0], [9.0], 880, 900)
+    assert o["summary"] is None and o["settle_summary"] is None and o["launch_log"] is None
+
+
+@pytest.mark.parametrize("code, key", [("S2", "S2_r1"), ("S4", "S4_r1")])
+def test_a_note_on_a_link_lost_leg_without_bag_evidence_makes_it_a_failure(tmp_path, monkeypatch, code, key):
+    # 끊긴 구간에 적은 접촉(S2) · 판정 개입(S4)은 버리지 않는다: bag에 끝 상태 · 멈춤이 없어도 실패(실패가 판정 못 함을 이긴다)
+    import test_tt74_judge as tjt
+    st = "/pode2/navigate_to_pose/_action/status"
+    _fake_bagio(monkeypatch, {st: [(1.0, _status(1, 2)), (10.0, _status(1, 4))]})
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "t").mkdir(parents=True)
+    (tmp_path / "runs" / "legs_t.csv").write_text(
+        "pc_time,tag,stack,idx,pair,controller,leg,goal_x,goal_y,cli_s,status,counted,watch,redo_of\n"
+        "x,t,A1,0,0,FollowPathGoal,start,0.18,0.62,9.0,SUCCEEDED,0,ok,\n"
+        "x,t,A1,1,1,FollowPathMPPI_G,to_e3,0.64,0.24,,LINK_LOST,1,link_lost,\n", encoding="utf-8")
+    (tmp_path / "runs" / "notes_t.csv").write_text(
+        f"pc_time,tag,stack,pair,legs,code,text\nx,t,A1,1,1,{code},진열대에 스침\n", encoding="utf-8")
+    lost = ta.analyze_r1(SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1"))["legs"][-1]
+    assert lost["link_lost"] is True and lost["status"] == "LINK_LOST" and lost["stall_far_s"] is None
+    assert tj.failed(lost) == [code]
+    a1 = tjt.stack("A1")
+    a1["legs"].append({**lost, "idx": 13, "pair": 6})
+    v = tj.judge(tjt.four(A1=a1), tjt.r2_all())["candidates"]["ga"]
+    assert key in v["fail"] and v["verdict"] == "탈락" and v["dropped"] == []
