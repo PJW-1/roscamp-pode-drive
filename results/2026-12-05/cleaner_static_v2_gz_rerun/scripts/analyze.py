@@ -187,12 +187,12 @@ def rtf(pairs):
 
 
 # ---- 사건 ----
-def numbered(events, code, kind="line", before=math.inf, after=-math.inf):
-    """code 사건(pode3)의 detail이 '<kind> <번호>'로 시작하는 번호들(after < 시각 < before)."""
+def numbered(events, code, kind="line", before=math.inf, after=-math.inf, since=-math.inf):
+    """code 사건(pode3)의 detail이 '<kind> <번호>'로 시작하는 번호들(after < 시각 < before, since <= 시각)."""
     out = set()
     for t, c, s, detail in events:
         m = WHAT.match(detail)
-        if c == code and s == CLEANER and after < t < before and m and m.group(1) == kind:
+        if c == code and s == CLEANER and after < t < before and since <= t and m and m.group(1) == kind:
             out.add(int(m.group(2)))
     return out
 
@@ -432,10 +432,12 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["rests"] = rests
     f["retries"] = len(retry_t)
     f["retry_of"] = {str(n): what for n, what in sorted(retry_of.items())}  # 다시 시도 줄 -> 원래 줄
-    f["retry_sent"] = sorted(numbered(events, "CLEAN_SENT", "line", before, retry_t[0])
+    # 관제는 다시 시도 사건과 같은 시각에 첫 다시 시도 줄을 보낸다(12-05 오후 재판 v1_1: 둘 다 122.5 s).
+    # 그래서 다시 시도 사건과 같은 시각의 사건도 그 뒤로 센다
+    f["retry_sent"] = sorted(numbered(events, "CLEAN_SENT", "line", before, since=retry_t[0])
                              & set(retry_of)) if retry_t else []
-    # 다시 시도 사건 뒤에 끝낸 다시 시도 줄(차례를 본다)
-    f["retry_done_after"] = sorted(numbered(events, "CLEAN_LINE_DONE", "line", before, retry_t[0])
+    # 다시 시도 사건 뒤(같은 시각 포함)에 끝낸 다시 시도 줄(차례를 본다)
+    f["retry_done_after"] = sorted(numbered(events, "CLEAN_LINE_DONE", "line", before, since=retry_t[0])
                                    & set(retry_of)) if retry_t else []
     f["retry_failed"] = failed
     f["cells_left"], f["left_names"], f["covered"] = lap_note(events)

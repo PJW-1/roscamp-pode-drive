@@ -254,8 +254,10 @@ def _facts(run, truth, events, mover, watch=None, states=None, odom=()):
 def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, failed=None,
            left_lost=None, false_alert=False, np_event=False, stuck=False, laps_end=520.0,
            no_rest=False, far_alerts=False, events_off=False, model_dx=0.0, model=True,
-           place_t=5.0):
-    """V1 · V3 꼴: 상자가 그대로라 rest_lines가 남긴 부분이 되고 다시 시도도 막힌다."""
+           place_t=5.0, sent_at=None):
+    """V1 · V3 꼴: 상자가 그대로라 rest_lines가 남긴 부분이 되고 다시 시도도 막힌다.
+
+    sent_at: 첫 다시 시도 줄을 보낸 시각(기본은 다시 시도 사건 1 s 뒤). 관제는 다시 시도 사건과 같은 시각에 보낸다."""
     pytest.importorskip("fleet_core")
     box = scenes.SCENES[scene].xy
     hit = (box[0] + 0.3, box[1] + 0.3) if far_alerts else (box[0] - 0.04, box[1])
@@ -270,7 +272,7 @@ def _boxed(run, scene, rest_lines, done, *, gap=0.03, retries=1, sent=True, fail
         extra.append((300.0 + 50 * j, "CLEAN_OBSTACLE_RETRY", "pode3", P.retry(retry_of)))
     for i, (_, n) in enumerate(retry_of):
         if sent:
-            extra.append((301.0 + i, "CLEAN_SENT", "pode3", P.sent("line", n)))
+            extra.append(((301.0 if sent_at is None else sent_at) + i, "CLEAN_SENT", "pode3", P.sent("line", n)))
     for i, (what, n) in enumerate(retry_of):
         if int(what.split()[1]) in failed:
             extra.append((320.0 + i, "CLEAN_OBSTACLE", "pode3", P.retry_failed_line(n, what, hit, 50)))
@@ -300,6 +302,27 @@ def _v3(**kw):
     also = kw.pop("also_done", set())
     done = [k for k in range(14) if k not in (1, 2) or k in also]
     return _boxed("v3_1", "wide", [1, 2], done, **kw)
+
+
+def test_rerun_a_retry_line_sent_at_the_same_instant_as_the_retry_event_counts_as_sent():
+    # 12-05 오후 재판 v1_1: CLEAN_OBSTACLE_RETRY와 CLEAN_SENT line 14가 모두 122.5 s였다
+    f = _v1(sent_at=300.0)
+    assert f["retry_sent"] == [14]
+    v = analyze.judge(f)
+    assert v["checks"]["line6_retry_sent"] is True and v["verdict"] == "pass", v
+
+
+def test_rerun_v3_retry_lines_sent_at_the_same_instant_as_the_retry_event_count_as_sent():
+    f = _v3(sent_at=300.0)
+    assert f["retry_sent"] == [14, 15]
+    v = analyze.judge(f)
+    assert v["checks"]["line1_retry_sent"] is True and v["checks"]["line2_retry_sent"] is True, v
+
+
+def test_rerun_a_retry_line_sent_before_the_retry_event_does_not_count():
+    f = _v1(sent_at=299.9)
+    assert f["retry_sent"] == []
+    assert analyze.judge(f)["checks"]["line6_retry_sent"] is False
 
 
 def _failed(v):
