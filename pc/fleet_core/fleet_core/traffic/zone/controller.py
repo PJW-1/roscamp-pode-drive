@@ -7,6 +7,7 @@ from .blocked import Blocked
 from .calls import Calls
 from .cleaning import Cleaning
 from .drive import Drive
+from .eta_query import EtaQuery
 from .goal_life import GoalLife
 from .goals import Goals
 from .health import Health
@@ -25,8 +26,8 @@ from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(Calls, Goals, Turns, SpotWaits, WorkEarly, Drive, MoveOrders, LegEta, OrderAnswers,
-                  Results, Redock, Progress, Placement, Blocked, YardRetreat, Health, Watch,
+class ZoneTraffic(Calls, Goals, Turns, SpotWaits, WorkEarly, Drive, MoveOrders, LegEta, EtaQuery,
+                  OrderAnswers, Results, Redock, Progress, Placement, Blocked, YardRetreat, Health, Watch,
                   Backoff, GoalLife, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
     @property

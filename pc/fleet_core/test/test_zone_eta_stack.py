@@ -141,6 +141,51 @@ def test_on_the_early_base_ends_before_q2_and_q2_is_taken_only_when_it_is_free()
     assert not w.problems
 
 
+def _pode1_driving_to_work():
+    w = _both_to_work()
+    assert w.run_until(lambda: "SEGMENT_DONE" in w.codes("pode1"), 20.0), w.log[-10:]
+    w.step()
+    return w, w.traffic, w.traffic._robots["pode1"]
+
+
+def test_the_eta_to_a_node_ahead_is_the_eta_to_the_end_of_the_edge_into_it():
+    w, t, m = _pode1_driving_to_work()
+    route = m.route
+    k = next(i for i in range(route.done, len(route.edges)) if route.edges[i].b == "Q1")
+    x, y = w.site.node_pose("Q1")
+    assert t.eta_to_point("pode1", x, y, 0.05) == pytest.approx(
+        t._eta_left_s(m, route, k + 1, ARRIVE), abs=1e-6)
+
+
+def test_the_eta_to_a_point_beside_the_route_counts_along_the_edge():
+    w, t, m = _pode1_driving_to_work()
+    route = m.route
+    k = next(i for i in range(route.done, len(route.edges)) if route.edges[i].b == "Q1")
+    a, b = route.edges[k].points[3], route.edges[k].points[4]
+    x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.02
+    eta = t.eta_to_point("pode1", x, y, 0.05)
+    assert t._eta_left_s(m, route, k, ARRIVE) < eta < t._eta_left_s(m, route, k + 1, ARRIVE)
+
+
+def test_the_eta_is_none_off_the_route_or_without_a_route():
+    w, t, m = _pode1_driving_to_work()
+    assert t.eta_to_point("pode1", 0.285, 0.882, 0.1) is None  # 출고 O: 이 route에 없다
+    assert t.eta_to_point("pode2", *w.site.node_pose("Q1"), 0.1) is None  # route 없이 서 있다
+    assert t.eta_to_point("nobody", 0.0, 0.0) is None
+
+
+def test_the_eta_query_does_not_change_the_run():
+    plain = _both_to_work()
+    plain.run(30.0)
+    asked = _both_to_work()
+    for _ in range(300):
+        asked.step()
+        for name in ("pode1", "pode2"):
+            asked.traffic.eta_to_point(name, *asked.site.node_pose("Q2"), 0.1)
+    assert [(e.robot, e.code, e.detail) for e in asked.events] == [
+        (e.robot, e.code, e.detail) for e in plain.events]
+
+
 def test_on_a_margin_too_large_keeps_the_current_rule():
     """조건이 안 맞으면 끈 것과 사건이 같다(미리 출발 후보는 대기 기록을 남기지 않는다)."""
     off = _both_to_work()
