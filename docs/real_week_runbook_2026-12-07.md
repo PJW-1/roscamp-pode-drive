@@ -34,8 +34,35 @@
 | `<ORDER_TT74>` | R2 주문 판 스크립트 경로(기준 7절 P5). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh` | 주 세션 |
 | `<JUDGE_TT74>` | 분석 · 판정 스크립트 경로(기준 7절 P4). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh`(`source /opt/ros/jazzy/setup.bash` 뒤 bash로 부른다) | 주 세션 |
 | `<B>` | FollowWall 판 줄자 치우침(mm), 판 날 잰다 | 판 날 |
+| `<VISION_STREAM_ON>` | 영상 송출을 켜는 명령(3.2절 짝 측정). 송출 명령은 비전 파트에게 받으면 채운다 | 비전 파트 |
+| `<VISION_STREAM_OFF>` | 영상 송출을 끄는 명령(같은 곳). 위와 같다 | 비전 파트 |
 
 ## 1. 매일 아침 공통 준비
+
+### 1.0 시작 자리와 켜는 순서 (이 절을 먼저 본다)
+
+| 시작 자리 | 로봇 |
+|---|---|
+| P-1 | pode2 |
+| P-2 | pode1 |
+| P-3 | pode3 |
+
+- **규칙: 로봇은 한 대씩 켜고, 앞 로봇이 IDLE이 된 뒤 다음 로봇을 켠다.** 켜는 순서는 P-1(pode2) → P-2(pode1) → P-3(pode3)이다. 세 대를 한꺼번에 켜지 않는다.
+- IDLE 보는 법: 이 저장소에는 `robots.sh`가 없고 IDLE을 찍는 스크립트도 없다 [확정, `grep IDLE tools/real_pode/*.sh`에 나오는 줄 없음]. 로봇이 5 Hz로 보내는 `/<로봇>/state`의 `state` 필드를 본다(`tools/real_pode/README.md` 63줄의 `ros2 topic echo /pode1/state --qos-reliability best_effort --once --timeout 10`, 값 목록은 `interfaces/fleet_interfaces/msg/RobotState.msg`). 위치를 잡고 Nav2 액션 서버가 둘 다 보이면 `LOCALIZING`에서 `IDLE`로 바뀐다(`docs/Pode_계약.md` 142줄).
+- 준비: 1.2절 디스커버리 서버가 떠 있고, 이 터미널에서 `SUPER=1 source $WT/rw-main/tools/real_pode/pc_env.sh`를 했다. 아래 함수를 터미널마다 붙여 넣는다.
+
+```bash
+pode_state() { timeout -k 2 15 ros2 topic echo /$1/state --qos-reliability best_effort --once --timeout 10 2> /dev/null | sed -n 's/^state: *//p'; }   # 로봇 이름 pode1 · pode2 · pode3
+pode_wait_idle() {   # 2 s마다 최대 30번(약 60 s) 본다. IDLE이 아니면 끝 코드 1이라 `&&` 묶음이 거기서 선다
+  for i in $(seq 30); do s=$(pode_state $1); echo "$1 state=${s:-응답 없음}"; [ "$s" = IDLE ] && return 0; sleep 2; done
+  echo "!!! $1 이 IDLE이 되지 않았다. 다음 로봇을 켜지 않는다"; return 1
+}
+```
+
+- 켜는 법(로봇마다 이 순서로, 앞 로봇이 끝난 뒤에만 다음 로봇): (1) 로봇을 자기 시작 자리에 놓는다. (2) 그 로봇의 스택을 띄운다(3.3 · 4 · 5절의 `start.sh` 또는 판 스크립트). (3) `pode_wait_idle <로봇>`이 `state=IDLE`을 찍을 때까지 기다린다. (4) 그 뒤에 다음 로봇으로 간다.
+- 확인할 출력: `pode2 state=LOCALIZING`이 몇 번 나온 뒤 `pode2 state=IDLE`. 60 s가 지나도 `LOCALIZING` · `ERROR` · `응답 없음`이면 다음 로봇을 켜지 않고 그 로봇의 스택을 `pode2_down`(pode2일 때, 1.1절)이나 `stop.sh`로 내린다.
+- 이 실행서에서 스택을 띄우는 로봇은 pode2 하나뿐이다(3.3 · 4 · 5절). pode1 · pode3은 월 아침 배포 뒤 스택 없이 둔다. 둘을 더 켜야 하면 pode2가 IDLE인 것을 본 뒤 pode1, 그 다음 pode3 순서로 한 대씩 켠다.
+- 스택이 없는 단계(3.1 배포, 3.2 CPU)에는 IDLE이 없으므로 전원도 한 대씩 켜고, 로봇마다 ssh가 응답하고 1.4절이 `스택 없음`을 찍은 뒤 다음 로봇을 켠다.
 
 ### 1.1 변수와 작업 폴더
 
@@ -156,7 +183,7 @@ timeout -k 2 5 ros2 service call /pode2/navigate_to_pose/_action/cancel_goal act
 ### 3.1 main(`b5b850d8`) 3대 배포
 
 - 사용자 결정 거리 4번(pode2가 `ae89155d` + G 묶음 `1f7cf743`인 것을 main으로 맞출지)에 "맞춘다"로 답했다는 전제다. 아니면 이 절을 건너뛴다.
-- 준비: 세 대 전원, 1.1 ~ 1.4절. 배포 전 표식을 적는다.
+- 준비: 세 대 전원은 **한 대씩** 켠다(1.0절 순서 pode2 → pode1 → pode3, 로봇마다 ssh 응답과 1.4절 `스택 없음`을 본 뒤 다음 로봇), 1.1 ~ 1.4절. 배포 전 표식을 적는다.
 
 ```bash
 for R in $P1 $P2 $P3; do echo "== $R $(ssh $R 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT 2>/dev/null')"; done | tee -a ~/real_week_1207.log
@@ -197,6 +224,20 @@ for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | te
 ```
 
 - 확인할 출력(로봇마다): 지금 상태 여섯 줄(`jupyter_enabled=` · `jupyter_active=` · `default_target=` · `display_manager_active=` · `gnome_shell_procs=` · `plymouthd_procs=`), apply가 칠 명령 셋(`sudo -n systemctl disable --now jupyter.service`, `sudo -n systemctl set-default multi-user.target`, `sudo -n systemctl stop display-manager.service`), 마지막 줄 `보여 주기만 했다: 로봇을 바꾸지 않았다`.
+- **영상 송출 켬 / 끔 짝(월 CPU 실행):** 위 CPU 단계(보여 주기와, 따로 남기는 CPU 기록)를 로봇마다 두 번 한다. 한 번은 영상 송출을 켠 채, 한 번은 끈 채. 로봇은 한 대씩(1.0절 순서) 끝낸 뒤 다음 대로 간다. 송출 명령은 비전 파트에게 받으면 채운다(자리표시 `<VISION_STREAM_ON>` · `<VISION_STREAM_OFF>`, 0.1절).
+  - 이름 붙이기: 측정마다 기록에 `== CPU_RUN <로봇> 송출=켬` 또는 `송출=끔` 줄을 먼저 찍는다. CPU 기록 파일을 따로 남기면 이름 끝을 `_stream_on` · `_stream_off`로 한다(예: `cpu_pode2_stream_on.csv`). 짝이 하나라도 빠지면 그 로봇의 비교는 판정 못 함으로 적는다.
+
+```bash
+R=$P2   # 한 대씩. 다음 로봇은 이 R만 바꿔 같은 두 측정을 한다
+echo "== CPU_RUN $R 송출=켬 $(date +%H:%M:%S)" | tee -a ~/real_week_1207.log
+<VISION_STREAM_ON>      # 송출 명령은 비전 파트에게 받으면 채운다
+SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | tee -a ~/real_week_1207.log
+echo "== CPU_RUN $R 송출=끔 $(date +%H:%M:%S)" | tee -a ~/real_week_1207.log
+<VISION_STREAM_OFF>     # 송출 명령은 비전 파트에게 받으면 채운다
+SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | tee -a ~/real_week_1207.log
+```
+
+  - 확인할 출력: 로봇마다 `송출=켬` · `송출=끔` 줄 한 쌍과 각 뒤의 지금 상태 여섯 줄. `<VISION_STREAM_ON>` · `<VISION_STREAM_OFF>`가 채워지기 전에는 이 묶음을 치지 않는다.
 - **적용(사용자 결정 뒤에만, 판 묶음 사이에만, 0절 6번):**
 
 ```bash
@@ -221,6 +262,7 @@ SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 apply
 cd $WT/fw-amcl-real
 ssh $P2 'cd ~/nav2fleet_real && ./start.sh pode2 <놓은 x> <놓은 y> 1.5708'   # 정지 상태로만 쓴다(goal을 보내지 않는다)
 SUPER=1 NAV2FLEET_WS_SETUP=$HOME/gg_build/fw-amcl-real/install/setup.bash source tools/real_pode/pc_env.sh
+pode_wait_idle pode2   # 1.0절: IDLE이 된 뒤에 줄자를 잰다
 for cm in 2 3 4 6; do read -p "틈을 ${cm} cm에 맞춘 뒤 Enter"; for side in 90 270; do
   python3 results/2026-11-26/analysis/wall_front.py --ns pode2 --scans 50 --front $side --width 15 --label gap_${cm}_f${side} --out results/2026-12-04/fw_amcl_real/runs/tape.jsonl; done; done
 pode2_down   # 스택을 내리고 `내려감`을 확인한다(줄자 잴 때 중간에 그만둬도 이것부터)
@@ -238,6 +280,7 @@ pode2_down   # 스택을 내리고 `내려감`을 확인한다(줄자 잴 때 �
 ```bash
 bash results/2026-12-04/fw_amcl_real/scripts/board.sh                          # 1: 판 스위치(STOP으로 시작)
 TAG=1207_fw_off1 AMCL=0 bash results/2026-12-04/fw_amcl_real/scripts/up.sh     # 2: 로봇 올림(P-1에 손으로 놓은 뒤)
+pode_wait_idle pode2                                                           # 2: IDLE을 본 뒤에 관제를 띄운다(1.0절, 1.5절처럼 pc_env.sh를 한 터미널에서)
 TAG=1207_fw_off1 bash results/2026-12-04/fw_amcl_real/scripts/fleet.sh         # 3: 관제
 # 터미널 1에 r → 줄 14개, 가장자리 4다리, 집 → CLEAN_LAPS_END 뒤 터미널 3 Ctrl+C
 TAG=1207_fw_off1 bash results/2026-12-04/fw_amcl_real/scripts/down.sh          # 2: 로봇 내림, 기록 가져오기
@@ -292,6 +335,7 @@ for S in A1 B1 B2 A2; do
 done
 ```
 
+- 스택을 띄우는 로봇은 pode2 하나뿐이다. 스택이 뜬 뒤 `pc_env.sh`를 한 다른 터미널에서 `pode_wait_idle pode2`가 `state=IDLE`을 찍는지 본다(1.0절). IDLE이 아니면 그 스택을 돌지 않는다. pode1 · pode3은 켜지 않는다.
 - 짝마다 스크립트가 운영자 메모를 묻는다(S2 접촉 · S4 개입 · D1 위치 깨짐 · D4 외부 원인). **외부 원인(사람 · 물체가 로봇 길에 들어옴, 같은 구역에서 다른 로봇이 움직임) 때문에 멈춘 것은 개입(S4)으로 적지 말고 D4로 적는다.** 그 구간에 접촉이 있었으면 D4와 함께 S2도 적는다(D4로 버린 구간의 접촉도 안전 판정에 센다, 기준 5절). 다만 후보가 닿을 듯해서 사람이 멈췄으면 D4가 아니라 S4이고 후보의 실패로 센다(기준 4.1절 S4 · 5절 "버리지 않는 것").
 - 줄자 값(기준 5절 D2): 스크립트가 마지막 구간 뒤, 스택을 내리기 전에 O_OUT 십자 대비 로봇 중심 x y(cm)를 묻는다. 같은 순간의 `amcl_pose`와 견주기 위해서다. 스택이 내려간 뒤에는 묻지 않는다.
 - **판을 도중에 그만둘 때(접촉 · 멈춤 · Ctrl+C):** 반복을 끊고 바로 `pode2_down`(스택 · bag 내림, 1.1절)을 친다. 관제가 있으면 그 터미널에서 Ctrl+C. `내려감: launch · bag 없음`을 확인하기 전에는 로봇을 만지지 않고 다음 스택이나 배포로 가지 않는다. 스크립트가 실패로 끝났을 때도 위 반복이 `pode2_down`을 친다(이미 내려갔어도 해롭지 않다).
@@ -371,6 +415,7 @@ ssh $P2 'cd ~/nav2fleet_real && CLEANER=1 ./bag_record.sh start pode2 <TAG> && C
 ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log | head -1)"'
 ```
 
+  - IDLE 확인: `pode_wait_idle pode2`(1.0절)가 `state=IDLE`을 찍은 뒤에 관제를 띄운다. pode2 하나만 켠다.
   - 확인할 출력: `real_pode: static_watch on, pode_fsm reads FollowWall/static_watch`. 없으면 감지가 꺼진 채라 판을 돌지 않는다.
   - 관제는 `<TT75_PLAN>`의 설정 파일로 띄운다(앞 판은 `clean_static_obstacle` 기본 끔, 청소 혼자 · `clean_max_laps: 1`).
 - **판을 도중에 그만둘 때(접촉 · STOP · 감지 이상 · Ctrl+C):** 관제 터미널 Ctrl+C → `pode2_down`(`./stop.sh; ./bag_record.sh stop`과 launch · bag 없음 확인, 1.1절) → `내려감`을 확인한 뒤에만 다음 배포(5.2절 MPPI나 5.3절)로 간다. 이 판의 bag은 `pode2_down` 뒤에야 닫히므로 닫기 전에는 복사하지 않는다.
@@ -378,6 +423,7 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
+- 스택을 띄우는 로봇은 pode2 하나뿐이고, 스택이 뜬 뒤 `pode_wait_idle pode2`로 IDLE을 본다(4절, 1.0절).
 - 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `7de67ae6` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
 - **판 스크립트가 멈추는 자리(12-05 오후 고침, 집 주말 종합 보고 4절 11번과 6절 A1):**
   - 가드: 주문마다 `order_g.sh`가 로봇에 남은 가드(`logs/guard_*.pid`)를 묻고, 남았거나, 묻지 못했거나(ssh 실패), 로봇의 `logs`를 읽지 못하면 `멈춤:`을 찍고 띄우지 않는다. 그 멈춤이 나오면 연결을 확인하고 `ssh $P2 'cd ~/nav2fleet_real || exit 9; for f in logs/guard_*.pid; do [ -e "$f" ] || continue; p=$(cat "$f"); [ -n "$p" ] || { echo "읽지 못함 $f"; continue; }; kill -TERM -- -$p; sleep 2; if pgrep -g $p > /dev/null; then echo "남음 $p"; else rm -f "$f"; fi; done; set -- logs/guard_*.pid; if [ -e "$1" ]; then echo LEFT; elif [ -d logs ] && [ -r logs ]; then echo NONE; else echo ERR; fi'`를 친다. **마지막 줄이 `NONE`일 때만** 다시 부른다. `LEFT` · `ERR` · `남음` · `읽지 못함`이 나오거나 ssh가 실패하면(마지막 줄이 없음) 다시 부르지 않고 사용자에게 묻는다(남은 900 s 가드나 그 자식이 새 스택을 내릴 수 있다). 가드 멈춤은 그 주문을 띄우기 전에 나므로, 다시 부를 때는 `runs/run_<TAG>.log`의 마지막 `== 주문 N` 줄의 N을 `FROM_ORDER=N`으로, TAG는 `<TAG>_r`(이미 `_r` 판이면 `_r2`)로 한다. 이 멈춤 뒤에는 스크립트가 `FROM_ORDER`와 TAG를 찍지 않는다.
@@ -457,3 +503,31 @@ for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | he
 ## 9. 시험 (이 브랜치에서 돌린 것)
 
 - `tools/test/test_robot_cpu_trim.py`: `robot_cpu_trim.sh` · `kit_check.sh`의 `bash -n`, 가짜 ssh(셸 함수 `ssh`를 `export -f`로 바꿔 원격 명령을 가짜 로봇 HOME에서 돎)로 보여 주기(바꾸는 명령을 보내지 않음) · apply(상태 저장 뒤 셋을 끔) · 스택이 돌 때 거절(pid 파일 없이 launch 이름으로만 보일 때 포함) · 스택 검사 ssh 오류(255)에 멈춤 · sudo 비밀번호에 멈춤 · revert(jupyter enabled · active 네 조합) · 인자 오류(ssh 없이 끝 코드 2) · `SSH_MUX` 0 · 1 · 상태 파일이 비었거나 깨졌을 때 거절 · systemctl이 값을 찍고 오류로 끝날 때 거절 · apply 도중 실패 때 되돌림(되돌리기 실패 포함) · 마지막 조회 실패의 끝 코드 3 · 시작 잠금을 다른 프로세스가 쥘 때 거절, `kit_check.sh`의 같음 · 다름.
+
+## 10. 아직 채우지 않은 절 (조건이 차면 채운다)
+
+아래 넷은 내용이 아니라 자리다. 조건이 차기 전에는 판을 돌지 않는다.
+
+### 10.1 청소 실물 절
+
+- **채울 조건:** Gazebo G9와 G9b가 둘 다 통과했을 때.
+- 채울 내용: 상자 판(상자 자리 · 판 수 · TAG), 양보 · 재개 확인(yield / resume), P-3 정지 로봇 확인(P-3에 서 있는 로봇을 청소 로봇이 피해 가는지).
+
+### 10.2 위치 믿음 감시 · 시작 자리 복구 실물 확인
+
+- **채울 조건:** Gazebo G11이 통과했을 때.
+- 채울 내용: 위치 믿음 감시와 시작 자리 복구의 켬 · 끔 확인 명령, 확인할 출력, 되돌리기.
+
+### 10.3 bt_navigator 시작 순서 실물 확인
+
+- **채울 조건:** Gazebo G12가 통과했을 때.
+- 채울 내용: 시작 순서 확인 명령(1.0절 `pode_wait_idle`과 맞춘다), 확인할 출력, 되돌리기.
+
+### 10.4 트레이 기둥 라이다 거르개 확인
+
+- **채울 조건:** N15가 준비됐을 때.
+- 채울 내용: 거르개 켬 · 끔 확인 명령, 확인할 출력, 되돌리기.
+
+## 11. 바뀐 기록
+
+- 2026-12-06: 1.0절(시작 자리 표 P-1 = pode2 · P-2 = pode1 · P-3 = pode3, 한 대씩 켜고 앞 로봇이 IDLE이 된 뒤 다음 로봇, IDLE 확인 함수 `pode_wait_idle`)과 0.1절 자리표시 둘, 3.2절 영상 송출 켬 / 끔 짝 측정, 10절 자리 넷(청소 실물 · 위치 믿음 감시 · bt_navigator 시작 순서 · 트레이 기둥 라이다 거르개)을 더했다. 한 대씩 켜는 규칙에 맞춰 3.1 준비, 3.3 줄자 · 관제 앞, 4 · 5.1 · 5.2절에 IDLE 확인을 더했다. 나머지는 그대로다.
