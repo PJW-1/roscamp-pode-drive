@@ -50,6 +50,13 @@ echo "CTL=$CTL TAG=$TAG SETTLE=$MPPI_G_SETTLE REGEN=$MPPI_G_REGEN MUX=$SSH_MUX O
 echo "GUARD=${ORDER_GUARD_S:-} LINK=${LINK_WATCH:-}" >> "$FAKE/guard.log"
 runs="$(dirname "$(dirname "$(readlink -f "$0")")")/runs"
 mkdir -p "$runs"
+# G 주문이면 order_g.sh처럼 robot/launch_<TAG>.log에 정착 요약 줄을 남긴다(FAKE_SETTLE_TAG면 FAKE_SETTLE 값, FAKE_NO_LOG_TAG면 없음)
+robot="$(dirname "$runs")/robot"
+mkdir -p "$robot"
+if [ "$CTL" = G ] && [ "$TAG" != "${FAKE_NO_LOG_TAG:-}" ]; then
+  st="settles=10 timeouts=0"; [ "$TAG" = "${FAKE_SETTLE_TAG:-}" ] && st=$FAKE_SETTLE
+  echo "[component_container-1] [WARN] [1765000000.1] [pode2.controller_server]: delay_comp_settle FollowPathMPPI_G: handoffs=10 $st blocked=0 wait_s_mean=0.2" > "$robot/launch_$TAG.log"
+fi
 if [ "$TAG" = "${FAKE_STOP_TAG:-}" ]; then echo "멈춤: MPPI 호출이 50 ms를 넘었다" >> "$runs/run_$TAG.log"; exit 130; fi
 exit 130
 """
@@ -118,3 +125,75 @@ def test_dry_asks_before_orders_2_to_4_only():
     assert run.returncode == 0
     asks = [ln for ln in lines if "을 시작할까(n이면 판을 멈춘다)" in ln]
     assert [a.split("주문 ")[1].split("을")[0] for a in asks] == ["2(G)", "3(G)", "4(RPP)"]
+
+
+# ---- 12-05 Codex 3회차: 남은 주문부터(FROM_ORDER), G 주문 뒤 정착 시간 초과 확인 ----
+def test_dry_from_order_runs_the_rest_of_the_abba_table():
+    run, lines = _dry(STACK="A1", TAG="t_A1_r", FROM_ORDER="3")
+    assert run.returncode == 0, run.stdout + run.stderr
+    heads = [ln for ln in lines if ln.startswith("== 주문 ")]
+    assert heads == ["== 주문 3: controller G, TAG t_A1_r_o3_G. 로봇이 P-1에 서면 Ctrl+C",
+                     "== 주문 4: controller RPP, TAG t_A1_r_o4_RPP. 로봇이 P-1에 서면 Ctrl+C"]
+    asks = [ln for ln in lines if "을 시작할까(n이면 판을 멈춘다)" in ln]
+    assert [a.split("주문 ")[1].split("을")[0] for a in asks] == ["4(RPP)"]  # 이 판의 첫 주문 앞에는 묻지 않는다
+    assert lines[-1] == "t_A1_r 끝: 주문 2건"
+
+
+def test_dry_from_order_default_is_order_1():
+    assert _dry(STACK="B1", TAG="t")[0].stdout == _dry(STACK="B1", TAG="t", FROM_ORDER="1")[0].stdout
+
+
+@pytest.mark.parametrize("v", ["0", "5", "x", ""])
+def test_bad_from_order_is_refused(v):
+    run, _ = _dry(STACK="A1", FROM_ORDER=v)
+    assert run.returncode == 2 and "bad FROM_ORDER" in run.stdout and "[robot]" not in run.stdout
+
+
+def test_fake_from_order_2_runs_orders_2_to_4_with_their_numbers(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "y", "", "y", "y", "y", ""], TAG="t_r", FROM_ORDER="2")
+    assert run.returncode == 0, run.stdout + run.stderr
+    calls = (tmp_path / "calls.log").read_text().splitlines()
+    assert calls == [f"CTL={c} TAG=t_r_o{k}_{c} SETTLE=1 REGEN=1 MUX=1 OSS=1" for k, c in list(enumerate(GR, 1))[1:]]
+    rows = list(csv.DictReader((runs / "orders_t_r.csv").open(encoding="utf-8")))
+    assert [(r["order"], r["controller"], r["order_tag"]) for r in rows] == \
+        [("2", "RPP", "t_r_o2_RPP"), ("3", "RPP", "t_r_o3_RPP"), ("4", "G", "t_r_o4_G")]
+
+
+def test_operator_no_says_which_order_to_resume_from(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "y", "", "n"])
+    assert run.returncode == 1
+    assert "남은 주문은 TAG=t_r로(FROM_ORDER=3)" in (runs / "run_t.log").read_text(encoding="utf-8")
+
+
+def test_fake_settle_timeouts_over_half_stop_before_the_next_order(tmp_path):
+    # B1: 주문 1이 G. timeouts 6 > settles 10의 절반
+    run, runs = _fake(tmp_path, ["y", "y", ""], FAKE_SETTLE_TAG="t_o1_G", FAKE_SETTLE="settles=10 timeouts=6")
+    assert run.returncode == 1
+    assert len((tmp_path / "calls.log").read_text().splitlines()) == 1
+    log = (runs / "run_t.log").read_text(encoding="utf-8")
+    assert "정착 시간 초과" in log and "timeouts=6" in log and "settles=10" in log
+    # 그 주문의 운영자 답은 남긴다
+    assert len(list(csv.DictReader((runs / "orders_t.csv").open(encoding="utf-8")))) == 1
+
+
+def test_fake_settle_timeouts_exactly_half_go_on(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "y", "", "y", "y", "y", "", "y", "y", "y", ""],
+                      FAKE_SETTLE_TAG="t_o1_G", FAKE_SETTLE="settles=10 timeouts=5")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert len((tmp_path / "calls.log").read_text().splitlines()) == 4
+
+
+def test_fake_settle_line_missing_stops_as_unknown(tmp_path):
+    run, runs = _fake(tmp_path, ["y", "y", ""], FAKE_NO_LOG_TAG="t_o1_G")
+    assert run.returncode == 1
+    assert len((tmp_path / "calls.log").read_text().splitlines()) == 1
+    assert "정착 요약 줄을 읽지 못했다" in (runs / "run_t.log").read_text(encoding="utf-8")
+
+
+def test_fake_settle_timeouts_over_half_on_the_last_order_still_stops(tmp_path):
+    # 남은 스택을 돌지 않게(5절) 마지막 주문 뒤에도 멈춤으로 끝낸다
+    run, runs = _fake(tmp_path, ["y", "y", "", "y", "y", "y", "", "y", "y", "y", "", "y", "y", "y", ""],
+                      FAKE_SETTLE_TAG="t_o4_G", FAKE_SETTLE="settles=4 timeouts=3")
+    assert run.returncode == 1
+    assert len((tmp_path / "calls.log").read_text().splitlines()) == 4
+    assert "정착 시간 초과" in (runs / "run_t.log").read_text(encoding="utf-8")

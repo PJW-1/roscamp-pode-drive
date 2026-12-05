@@ -174,6 +174,7 @@ def analyze_r1(a) -> dict:
     import hesitation as hz
     import real_legs as rl
     import settle_metrics as smx
+    import shim_metrics as sm
     import numpy as np
     from bagio import Poses, read_path, topics_of
 
@@ -188,11 +189,13 @@ def analyze_r1(a) -> dict:
     for t in want:
         bag.setdefault(t, [])
     rows = list(csv.DictReader((runs / f"legs_{a.tag}.csv").open(encoding="utf-8")))
-    rows, gwins, lost = split_link_lost(rows, rl.goal_windows(bag[f"{ns}/navigate_to_pose/_action/status"]))
-    legs = rl.attach(rows, gwins)
+    rows, gwins, lost, lost_w = split_link_lost(rows, rl.goal_windows(bag[f"{ns}/navigate_to_pose/_action/status"]))
+    legs = attach_legs(rows, gwins)
     if any(x["t1"] is None for x in legs):
         raise SystemExit("a goal in the bag has no end status (bag stopped early?)")
     poses = Poses(bag, ns)
+    if lost:
+        check_lineup(legs, poses.map_pose)
     for x in legs:
         x.update(rl.leg_values(x, bag, poses, ns))
     text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
@@ -224,7 +227,15 @@ def analyze_r1(a) -> dict:
     f1 = first_call_record(compute_g, hrows, lambda t: float(np.interp(t, poses.ot, poses.ow)), g_windows)
     res = assemble_r1(a.stack, a.tag, legs, hrows, compute_g, amcl, poses.odom_pose, notes, settle_vals, hes_vals,
                       flags, parse_summary(text), parse_settle(text), len(bag[f"{ns}/{G}/delay_comp_pred"]), cpu, f1)
-    res["legs"] += [link_lost_row(r) for r in lost]
+    for r, w in zip(lost, lost_w):
+        stall = None
+        if w is not None:  # 끊긴 goal의 창(끝이 없으면 bag 끝까지)에서 그 goal 기준 10 s 멈춤
+            t1 = w[1] if w[1] is not None else (odom_t[-1] if odom_t else w[0])
+            truth = [(t, *poses.map_pose(t)) for t in odom_t if w[0] <= t <= t1]
+            if truth:
+                stall = sm.stall_far(truth, (float(r["goal_x"]), float(r["goal_y"])), rl.STALL_WINDOW_S,
+                                     rl.STALL_MOVE_M)[1]
+        res["legs"].append(link_lost_row(r, w, stall))
     return res
 
 
@@ -238,21 +249,57 @@ def window_stall(truth):
     return sm.stall_far(truth, truth[-1][1:3], rl.STALL_WINDOW_S, rl.STALL_MOVE_M)[1]
 
 
-def split_link_lost(rows: list[dict], windows: list) -> tuple[list[dict], list, list[dict]]:
+def split_link_lost(rows: list[dict], windows: list) -> tuple[list[dict], list, list[dict], list]:
     """연결이 끊겨 끝을 모르는 구간(status LINK_LOST, 판 스크립트가 마지막에 남김)을 떼어 낸다. 그 goal이 로봇에 닿아
-    bag에 창이 하나 더 있으면 그 창도 뗀다. 앞 구간은 그대로 맞물린다."""
+    bag에 창이 하나 더 있으면 그 창도 뗀다(끊긴 구간마다 그 창, 없으면 None). 앞 구간은 그대로 맞물린다."""
     lost = [r for r in rows if r.get("status") == "LINK_LOST"]
     main = [r for r in rows if r.get("status") != "LINK_LOST"]
+    lost_w = [None] * len(lost)
     if lost and len(windows) == len(main) + len(lost):
-        windows = windows[:len(main)]
-    return main, windows, lost
+        windows, lost_w = windows[:len(main)], windows[len(main):]
+    return main, windows, lost, lost_w
 
 
-def link_lost_row(r: dict) -> dict:
-    """끊긴 구간: 세지 않고(판정이 버림) 판정 못 함(6절 4번)으로 보낸다."""
+def attach_legs(rows: list[dict], windows: list) -> list[dict]:
+    import real_legs as rl
+    return rl.attach(rows, windows)
+
+
+def check_lineup(legs: list[dict], end_xy) -> None:
+    """끊긴 구간이 있으면 창 수만으로는 짝이 맞는지 모른다: 앞 구간 하나의 status가 bag에서 빠지고 끊긴 goal의 창이
+    남으면 수가 같아져 한 칸씩 밀린다. 끊기기 전 구간은 모두 SUCCEEDED로 끝났으니(tt74_r1.sh는 실패에 멈춘다)
+    창 끝 상태가 SUCCEEDED이고, 창 끝 자세(end_xy(t1))가 앞 구간 goal(이 구간의 출발점)보다 이 구간 goal에 가까워야
+    한다. 하나라도 어긋나면 멈춘다(밀린 짝으로 판정하지 않는다)."""
+    bad = []
+    for k, x in enumerate(legs):
+        if x.get("status") != "SUCCEEDED" or x.get("goal_status") != 4 or x.get("t1") is None:
+            bad.append(f"구간 {x['idx']}: 기록 {x.get('status')}, bag 끝 상태 {x.get('goal_status')}")
+            continue
+        if k == 0:
+            continue
+        ex, ey = end_xy(x["t1"])[:2]
+        to_goal = math.hypot(ex - float(x["goal_x"]), ey - float(x["goal_y"]))
+        to_start = math.hypot(ex - float(legs[k - 1]["goal_x"]), ey - float(legs[k - 1]["goal_y"]))
+        if to_goal >= to_start:
+            bad.append(f"구간 {x['idx']}: 창 끝 자세 ({ex:.2f}, {ey:.2f})가 goal보다 출발점에 가깝다")
+    if bad:
+        raise SystemExit("legs and bag goals do not line up around the LINK_LOST leg (a goal status missing from "
+                         "the bag?): " + "; ".join(bad))
+
+
+END_STATUS = {4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}
+
+
+def link_lost_row(r: dict, win=None, stall=None) -> dict:
+    """끊긴 구간. bag에 그 goal 창이 있으면(win = (t0, t1, 끝 상태)) 끝 상태와 창 안 10 s 멈춤(stall)을 넘긴다:
+    CANCELED · ABORTED이거나 10 s 멈춤이 있으면 판정이 실패로 센다(5절 "버리지 않는 것", D5와 겹쳐도). 근거가 없으면
+    status LINK_LOST로 두어 판정이 D5로 버리고 판정 못 함(6절 4번)으로 보낸다."""
+    end = END_STATUS.get(win[2]) if win else None
     return {"idx": int(r["idx"]), "pair": r.get("pair", ""), "controller": r["controller"], "leg": r.get("leg", ""),
-            "status": "LINK_LOST", "counted": str(r.get("counted")) == "1", "redo_of": r.get("redo_of", "") or "",
-            "cli_s": None, "t0": None, "t1": None, "selection_ok": None, "rot_odom_s": None, "stall_far_s": None,
+            "status": end if end in ("CANCELED", "ABORTED") else "LINK_LOST", "bag_status": end,
+            "counted": str(r.get("counted")) == "1", "redo_of": r.get("redo_of", "") or "",
+            "cli_s": None, "t0": win[0] if win else None, "t1": win[1] if win else None, "selection_ok": None,
+            "rot_odom_s": None, "stall_far_s": stall,
             "missed": None, "hes_s": None, "low_v_s": None, "q1_overshoot": None, "q4_wobble": None,
             "n_handoff": None, "w_odom_h": [], "overshoot_deg": [], "reint_s": None, "settle_s": None,
             "settle_n": None, "compute_ms": [], "s2": False, "s4": False, "d1_note": False, "d4_note": False,
@@ -308,12 +355,15 @@ def analyze_r2(a) -> dict:
         for t in want:
             bag.setdefault(t, [])
         wins = rl.goal_windows(bag[f"{ns}/navigate_to_pose/_action/status"])
-        poses = Poses(bag, ns)
+        try:
+            poses = Poses(bag, ns)
+        except ValueError:  # bag에 odom(또는 map→odom)이 없다: 창마다 멈춤 None -> 판정 못 함(6절 4번)
+            poses = None
         odom_t = [t for t, _ in bag[f"{ns}/odom"]]
         stall, status = [], []
         for t0, t1, st in wins:
             t1 = t1 if t1 is not None else (odom_t[-1] if odom_t else t0)
-            truth = [(t, *poses.map_pose(t)) for t in odom_t if t0 <= t <= t1]
+            truth = [(t, *poses.map_pose(t)) for t in odom_t if t0 <= t <= t1] if poses else []
             stall.append(window_stall(truth))
             status.append({4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}.get(st, "NO_RESULT"))
         comp = [(t, float(m.data)) for t, m in bag[f"{ns}/{G}/compute_ms"]]

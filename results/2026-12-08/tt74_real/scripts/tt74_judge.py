@@ -3,8 +3,9 @@
       [--out verdict.json] [--md verdict.md]
 기준: docs/tt74_real_criteria_2026-12-07.md(브랜치 docs/tt74-real-criteria-2026-12-07 21a51756).
 - 후보 (가) = 스택 A1 · A2(regen 끔), (나) = B1 · B2(regen 켬). controller는 FollowPathMPPI_G, RPP는 FollowPathGoal.
-- 버릴 구간(5절): D1(운영자 메모 + bag 확인), D4(운영자 메모), D5(selection_ok 거짓), D6(쓰로틀 메모가 붙은 구간부터
-  그 스택 끝까지). 실패(S1 ~ S4)가 난 구간은 버리지 않는다.
+- 버릴 구간(5절): D1(운영자 메모 + bag 확인), D4(운영자 메모), D5(selection_ok 거짓, 연결이 끊겨 bag에 실패 근거가
+  없는 구간), D6(쓰로틀 메모가 붙은 구간부터 그 스택 끝까지). 실패(S1 ~ S4)가 난 구간은 버리지 않는다(끊긴 구간이라도
+  bag에 CANCELED · ABORTED나 10 s 멈춤이 있으면 실패로 센다).
   D2가 난 스택(줄자 차이 0.05 m 넘음)은 세지 않지만 그 실패 · 접촉은 안전 판정에 넣는다. 버린 구간은 같은 짝의
   다시 돌기(redo_of) 구간이 같은 방향으로 메운다. 버리지 않은 짝의 다시 돌기 구간은 세지 않는다.
 - 안전(4.1): S1 성공, S2 접촉(버린 구간 · 다시 돌기 구간의 접촉도 셈), S3 10 s 멈춤(10 s 포함), S4 사람 개입, C1 계산 시간
@@ -56,7 +57,8 @@ def mean(vals):
 def failed(leg) -> list[str]:
     """4.1절 1 ~ 4번 실패 코드."""
     out = []
-    if leg.get("status") != "SUCCEEDED" and not leg.get("link_lost"):  # 끊긴 구간은 모름(6.4)이지 실패가 아니다
+    # 끊긴 구간은 bag에 끝 상태가 없으면(LINK_LOST) 모름(6.4)이지 실패가 아니다. CANCELED · ABORTED가 있으면 실패(5절)
+    if leg.get("status") != "SUCCEEDED" and not (leg.get("link_lost") and leg.get("status") == "LINK_LOST"):
         out.append("S1")
     if leg.get("s2"):
         out.append("S2")
@@ -108,8 +110,8 @@ def counted_legs(stack: dict) -> tuple[list[dict], list[dict], list[str]]:
         notes.append(f"{stack['tag']}: D6(쓰로틀) 구간 {d6_from}부터 끝까지 버린다")
 
     def why_of(leg):
-        if leg.get("link_lost"):
-            return "LINK"
+        if leg.get("link_lost") and not failed(leg):  # D5 통신 오류. 실패 근거가 있으면 버리지 않는다(5절)
+            return "D5"
         if d6_from is not None and int(leg["idx"]) >= d6_from and not failed(leg):
             return "D6"
         return discard_reason(leg)
@@ -224,9 +226,10 @@ def q_values(legs: list[dict]) -> dict:
         "q2": mean([x["rot_odom_s"] for x in legs]),
         "q3": mean([None if x["hes_s"] is None or x["low_v_s"] is None else x["hes_s"] + x["low_v_s"] for x in legs]),
         "q4": mean([x["q4_wobble"] for x in legs]),
-        "q5_sum": sum(x["missed"] for x in legs),
+        # 값이 없는 구간(실패라 센 끊긴 구간)은 합에서 뺀다. 자료가 빠진 것은 6.4로 따로 낸다
+        "q5_sum": sum(x["missed"] for x in legs if x["missed"] is not None),
         "q5": mean([x["missed"] for x in legs]),
-        "n_handoff": sum(x["n_handoff"] for x in legs),
+        "n_handoff": sum(x["n_handoff"] for x in legs if x["n_handoff"] is not None),
         "reint": mean([x.get("reint_s") for x in legs]),
         "cli_s": {d: mean([x.get("cli_s") for x in legs if x["leg"] == d]) for d in DIRS},
     }
@@ -284,6 +287,9 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
     # R2 RPP 실패(6절 6번)와 세는 RPP 주문(Nav2 goal 구간이 bag에 있는 것)
     r2_rpp_fail = [f"{o.get('order_tag', '?')}:{','.join(order_failed(o))}" for o in r2_rpp if order_failed(o)]
     r2_rpp_n = sum(1 for o in r2_rpp if len(o.get("goal_status") or []) == R2_GOALS_PER_ORDER)
+    # goal 구간 수가 2가 아닌 RPP 주문은 정상 8건이 따로 있어도 자료가 빠진 것이다(6절 4번, 두 후보 모두)
+    r2_rpp_bad_goals = [o.get("order_tag", "?") for o in r2_rpp
+                        if len(o.get("goal_status") or []) != R2_GOALS_PER_ORDER]
     # 5절 정착 시간 초과는 R2 G 주문의 요약 줄에도 같은 규칙(6절 5번)
     r2_timeout = [o.get("order_tag", s.get("tag")) for s in (r2 or []) for o in s["orders"]
                   if o["controller"] == G and settle_timeout_stop(o)]
@@ -299,7 +305,7 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
         xs = xl + [x for x in xd2 if failed(x)]  # D2 스택의 실패도 센다
         safety, reasons = {}, []
         # S1 ~ S4 (R1)
-        safety["S1_r1"] = all(x.get("status") == "SUCCEEDED" for x in xs)
+        safety["S1_r1"] = not any("S1" in failed(x) for x in xs)
         safety["S2_r1"] = not any(x.get("s2") for x in xall + xd2)  # 버린 구간 · 다시 돌기 · D2 스택 접촉도 센다
         safety["S3_r1"] = not any((x.get("stall_far_s") or 0) >= STALL_S for x in xs)
         safety["S4_r1"] = not any(x.get("s4") for x in xs)
@@ -366,11 +372,13 @@ def judge(r1: list[dict], r2: list[dict] | None = None) -> dict:
             unsure.append(f"6.4 R2 주문 {no_goal}: Nav2 goal 구간이 bag에 없다")
         if bad_goals:
             unsure.append(f"6.4 R2 주문 {bad_goals}: goal 구간 수가 {R2_GOALS_PER_ORDER}가 아니다")
+        if r2_rpp_bad_goals:
+            unsure.append(f"6.4 R2 RPP 주문 {r2_rpp_bad_goals}: goal 구간 수가 {R2_GOALS_PER_ORDER}가 아니다")
         if no_odom:
             unsure.append(f"6.4 R2 주문 {no_odom}: goal 구간에 odom이 없어 10 s 멈춤을 모른다")
         if r2_timeout:
             unsure.append(f"6.5 R2 정착 시간 초과(timeouts > settles/2): {r2_timeout}")
-        lost = [f"{s['tag']}:{x['idx']}" for s, _, _ in mine for x in s["legs"] if x.get("link_lost")]
+        lost = [f"{s['tag']}:{x['idx']}" for s, _, _ in mine for x in s["legs"] if x.get("link_lost") and not failed(x)]
         if lost:
             unsure.append(f"6.4 연결이 끊겨 끝을 모르는 구간: {lost}")
         if r2_rpp_fail:

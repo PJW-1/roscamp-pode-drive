@@ -3,6 +3,9 @@
 """
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -167,12 +170,118 @@ def test_a_link_lost_last_leg_does_not_break_the_attach():
     rows = [{"idx": "0", "status": "SUCCEEDED"}, {"idx": "1", "status": "SUCCEEDED"},
             {"idx": "2", "status": "LINK_LOST"}]
     w = [(0.0, 5.0, 4), (6.0, 9.0, 4)]
-    main, wins, lost = ta.split_link_lost(rows, w)
+    main, wins, lost, lost_w = ta.split_link_lost(rows, w)
     assert [r["idx"] for r in main] == ["0", "1"] and wins == w and [r["idx"] for r in lost] == ["2"]
+    assert lost_w == [None]
     # goal이 로봇에 닿아 bag에 창이 하나 더 있어도(끝이 없을 수 있다) 앞 구간은 그대로
-    main, wins, lost = ta.split_link_lost(rows, w + [(10.0, None, None)])
-    assert wins == w and len(main) == 2 and len(lost) == 1
+    main, wins, lost, lost_w = ta.split_link_lost(rows, w + [(10.0, None, None)])
+    assert wins == w and len(main) == 2 and len(lost) == 1 and lost_w == [(10.0, None, None)]
     row = ta.link_lost_row({"idx": "2", "pair": "1", "controller": "FollowPathMPPI_G", "leg": "to_oout",
                             "status": "LINK_LOST", "counted": "1", "redo_of": "", "cli_s": ""})
     assert row["link_lost"] is True and row["data_ok"] is False and row["counted"] is True
     assert row["status"] == "LINK_LOST" and row["compute_ms"] == []
+
+
+# ---- Codex 3회차(12-05) ----
+LOST = {"idx": "3", "pair": "1", "controller": "FollowPathMPPI_G", "leg": "to_oout", "goal_x": "0.18",
+        "goal_y": "0.62", "status": "LINK_LOST", "counted": "1", "redo_of": "", "cli_s": ""}
+
+
+@pytest.mark.parametrize("st, name", [(5, "CANCELED"), (6, "ABORTED")])
+def test_a_link_lost_leg_whose_goal_ended_badly_in_the_bag_carries_that_end(st, name):
+    # 5절: 시간 초과 · 확인된 실패는 통신 문제(D5)와 겹쳐도 버리지 않는다. bag의 끝 상태를 판정에 넘긴다
+    row = ta.link_lost_row(LOST, (10.0, 40.0, st), 0.0)
+    assert row["status"] == name and row["link_lost"] is True and (row["t0"], row["t1"]) == (10.0, 40.0)
+    assert "S1" in tj.failed(row)
+    kept, dropped, _ = tj.counted_legs({"tag": "t", "legs": [row]})
+    assert kept == [row] and dropped == []
+
+
+def test_a_link_lost_leg_that_stalled_in_the_bag_is_a_stall():
+    row = ta.link_lost_row(LOST, (10.0, None, None), 12.0)
+    assert row["status"] == "LINK_LOST" and row["stall_far_s"] == 12.0
+    assert tj.failed(row) == ["S3"]
+
+
+@pytest.mark.parametrize("win, stall", [(None, None), ((10.0, 40.0, 4), 0.0), ((10.0, None, None), 3.0)])
+def test_a_link_lost_leg_without_failure_evidence_is_still_dropped(win, stall):
+    row = ta.link_lost_row(LOST, win, stall)
+    assert row["status"] == "LINK_LOST" and tj.failed(row) == []
+    kept, dropped, _ = tj.counted_legs({"tag": "t", "legs": [row]})
+    assert kept == [] and [d["discard"] for d in dropped] == ["D5"]
+
+
+def _rows4():
+    # 출발(→A), A→B, B→A는 끝났고 B로 가던 구간 3에서 연결이 끊겼다
+    a, b = ("0.18", "0.62"), ("0.64", "0.24")
+    return [{"idx": "0", "status": "SUCCEEDED", "goal_x": a[0], "goal_y": a[1]},
+            {"idx": "1", "status": "SUCCEEDED", "goal_x": b[0], "goal_y": b[1]},
+            {"idx": "2", "status": "SUCCEEDED", "goal_x": a[0], "goal_y": a[1]},
+            {"idx": "3", "status": "LINK_LOST", "goal_x": b[0], "goal_y": b[1]}]
+
+
+def _end_xy(t):
+    # 창 끝마다 로봇이 선 자리: 0~5 s는 A, 6~9 s는 B, 10~15 s는 A, 16~20 s는 B(끊긴 goal이 로봇에서는 끝까지 감)
+    return (0.18, 0.62) if t < 5.5 or 9.5 < t < 15.5 else (0.64, 0.24)
+
+
+def test_a_missing_status_before_a_link_lost_goal_does_not_shift_the_legs():
+    w = [(0.0, 5.0, 4), (6.0, 9.0, 4), (10.0, 15.0, 4), (16.0, 20.0, 5)]
+    rows = _rows4()
+    main, wins, lost, _ = ta.split_link_lost(rows, w)
+    ta.check_lineup(ta.attach_legs(main, wins), _end_xy)  # 수가 맞으면 그대로 맞는다
+    # 구간 1의 status가 bag에서 빠졌다: 창 셋 = 앞 구간 셋과 수가 같지만 한 칸씩 밀린다
+    main, wins, lost, lost_w = ta.split_link_lost(rows, [w[0], w[2], w[3]])
+    with pytest.raises(SystemExit):
+        ta.check_lineup(ta.attach_legs(main, wins), _end_xy)
+
+
+def test_a_link_lost_goal_that_ended_succeeded_after_a_missing_status_is_caught_by_the_end_pose():
+    w = [(0.0, 5.0, 4), (10.0, 15.0, 4), (16.0, 20.0, 4)]  # 구간 1이 빠지고 끊긴 goal은 로봇에서 SUCCEEDED
+    main, wins, _, _ = ta.split_link_lost(_rows4(), w)
+    with pytest.raises(SystemExit):
+        ta.check_lineup(ta.attach_legs(main, wins), _end_xy)
+
+
+# R2 bag 읽기를 ROS 없이: bagio의 rosbag2 읽기만 가짜로 바꾼다(Poses는 그대로)
+def _status_msg(*items):
+    return SimpleNamespace(status_list=[SimpleNamespace(goal_info=SimpleNamespace(goal_id=SimpleNamespace(uuid=[u])),
+                                                        status=s) for u, s in items])
+
+
+def _fake_bagio(monkeypatch, bag):
+    import importlib
+    import types
+    try:
+        bagio = importlib.import_module("bagio")
+    except ImportError:
+        stubs = {"rosbag2_py": {}, "rclpy": {}, "rclpy.serialization": {"deserialize_message": None},
+                 "rosidl_runtime_py": {}, "rosidl_runtime_py.utilities": {"get_message": None}}
+        for name, attrs in stubs.items():
+            mod = types.ModuleType(name)
+            for k, v in attrs.items():
+                setattr(mod, k, v)
+            monkeypatch.setitem(sys.modules, name, mod)
+        monkeypatch.delitem(sys.modules, "bagio", raising=False)
+        bagio = importlib.import_module("bagio")
+        monkeypatch.setitem(sys.modules, "bagio", bagio)
+    monkeypatch.setattr(bagio, "read_path", lambda p, want: {k: list(bag.get(k, [])) for k in want})
+    monkeypatch.setattr(bagio, "topics_of", lambda p: set(bag))
+
+
+def test_r2_bag_without_any_odom_is_unsure_not_an_exception(tmp_path, monkeypatch):
+    st = "/pode2/navigate_to_pose/_action/status"
+    bag = {st: [(1.0, _status_msg((1, 2))), (20.0, _status_msg((1, 4))), (30.0, _status_msg((2, 2))),
+                (50.0, _status_msg((2, 4)))],
+           "/pode2/FollowPathMPPI_G/compute_ms": [(5.0, SimpleNamespace(data=9.0))]}
+    _fake_bagio(monkeypatch, bag)
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "robot" / "t_o1_G").mkdir(parents=True)
+    (tmp_path / "runs" / "orders_t.csv").write_text(
+        "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty\n"
+        "x,t,A1,1,G,t_o1_G,130,0,y,y\n", encoding="utf-8")
+    a = SimpleNamespace(ns="/pode2", dir=tmp_path, tag="t", stack="A1")
+    res = ta.analyze_r2(a)
+    o = res["orders"][0]
+    assert o["goal_status"] == ["SUCCEEDED", "SUCCEEDED"] and o["stall_far_s"] == [None, None]
+    assert o["compute_ms"] == [9.0]

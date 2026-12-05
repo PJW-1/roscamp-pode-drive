@@ -12,12 +12,17 @@
 #   LINK_WATCH=1(PC가 1 s마다 ping, 3번 잇달아 안 되면 바퀴를 손으로 멈추라고 찍고 판을 멈춤)로 order_g.sh를 부른다.
 # 주의: 주문마다 스택을 새로 띄운다(controller_server 프로세스가 주문마다 하나). 같은 스택 이름의 네 주문은 같은 값이다.
 # 멈춤: order_g.sh가 쓰로틀 · 50 ms 초과 · 감시 실패 · 시작 확인 실패로 멈추면(판 기록 "멈춤:") 다음 주문을 돌지 않는다.
+#   G 주문 뒤에는 그 주문의 launch 로그(../robot/launch_<주문 TAG>.log) 정착 요약 줄을 읽어 timeouts가 settles의
+#   절반을 넘으면(5절) 멈춘다. 줄을 읽지 못해도 모르므로 멈춘다(마지막 주문 뒤에도 멈춤으로 끝나 남은 스택을 띄우지 않게).
+# 남은 주문부터: FROM_ORDER=<2 ~ 4>(기본 1). ABBA 순서표의 그 번호부터 돌고 주문 TAG는 원래 번호를 쓴다.
+#   앞 판을 그만둔 뒤 TAG=<앞 TAG>_r FROM_ORDER=<남은 첫 번호>로 부른다(그만둘 때 판 기록에 찍는다).
 # 다르게: DRY=1(명령만 출력) RVIZ=0 WS=<PC 관제 작업공간> NS=pode2
 # 결과: ../robot/<TAG>_o1_<CTL> ~ <TAG>_o4_<CTL>, ../runs/orders_<TAG>.csv · notes_<TAG>.csv · run_<TAG>_o*.log
 set -uo pipefail
 STACK=${STACK:-}
 TAG=${TAG:-1209_${STACK}}
 DRY=${DRY:-0}
+FROM_ORDER=${FROM_ORDER-1}
 SSH_MUX=${SSH_MUX-1}
 OVER_SLOW_STOP=${OVER_SLOW_STOP-1}
 DOCK_STUB=${DOCK_STUB-1}
@@ -39,6 +44,7 @@ case $STACK in A*) REGEN=0 ;; B*) REGEN=1 ;; esac
 [[ $OVER_SLOW_STOP == 0 || $OVER_SLOW_STOP == 1 ]] || { echo "bad OVER_SLOW_STOP: $OVER_SLOW_STOP"; exit 2; }
 [[ $DOCK_STUB == 1 ]] || { echo "DOCK_STUB=1 only (2.4절: 관제 + 가짜 팔, 도킹 대역)"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+[[ $FROM_ORDER =~ ^[1-4]$ ]] || { echo "bad FROM_ORDER: $FROM_ORDER (1 ~ 4)"; exit 2; }
 dry() { [ "$DRY" = 1 ]; }
 say() { if dry; then echo "$*"; else echo "$(date +%T) $*" | tee -a "$runs/run_$TAG.log"; fi; }
 ask() {
@@ -63,16 +69,32 @@ if ! dry; then
   echo "pc_time,tag,stack,order,controller,order_tag,rc,stopped,shipped_at_p1,board_empty" > "$orders"
   [ -e "$notes" ] || echo "pc_time,tag,stack,order,legs,code,text" > "$notes"
 fi
-say "== $TAG 시작: R2 스택 $STACK(MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN), 주문 ${SEQ[*]} (DRY=$DRY)"
+# G 주문의 정착 시간 초과(5절): 그 주문 launch 로그의 마지막 정착 요약 줄. 넘거나 모르면 멈춘다(마지막 주문 뒤에도)
+settle_check() {  # 주문번호 주문TAG
+  local f="$plan/robot/launch_$2.log" line s t
+  if dry; then echo "[pc] 정착 확인: $f의 delay_comp_settle FollowPathMPPI_G 줄(timeouts > settles/2면 멈춤)"; return 0; fi
+  line=$(grep -a "delay_comp_settle FollowPathMPPI_G:" "$f" 2> /dev/null | tail -1)
+  s=$(sed -n 's/.* settles=\([0-9][0-9]*\).*/\1/p' <<<"$line")
+  t=$(sed -n 's/.* timeouts=\([0-9][0-9]*\).*/\1/p' <<<"$line")
+  if [ -z "$s" ] || [ -z "$t" ]; then
+    say "멈춤: 주문 $1의 정착 요약 줄을 읽지 못했다($f). 정착 시간 초과를 모르므로 남은 주문 · 남은 스택을 띄우지 않는다"; exit 1
+  fi
+  say "주문 $1 정착: settles=$s timeouts=$t"
+  if [ $((2 * t)) -gt "$s" ]; then
+    say "멈춤: 주문 $1 정착 시간 초과 timeouts=$t > settles=$s의 절반(5절). 남은 주문 · 남은 스택을 돌지 않는다(두 후보 판정 못 함 6.5)"; exit 1
+  fi
+}
+say "== $TAG 시작: R2 스택 $STACK(MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN), 주문 ${SEQ[*]}, 주문 $FROM_ORDER부터 (DRY=$DRY)"
 interrupted=0
 trap 'interrupted=1' INT
 for k in "${!SEQ[@]}"; do
+  [ $((k + 1)) -ge "$FROM_ORDER" ] || continue
   ctl=${SEQ[$k]}
   otag="${TAG}_o$((k + 1))_$ctl"
-  # Ctrl+C는 위에서 삼키므로 판 전체를 그만둘 자리를 다음 주문 앞에 둔다(마지막 주문 뒤에는 묻지 않는다)
-  if [ "$k" -gt 0 ]; then
+  # Ctrl+C는 위에서 삼키므로 판 전체를 그만둘 자리를 다음 주문 앞에 둔다(이 판의 첫 주문 앞 · 마지막 주문 뒤에는 묻지 않는다)
+  if [ $((k + 1)) -gt "$FROM_ORDER" ]; then
     yes_no "주문 $((k + 1))($ctl)을 시작할까(n이면 판을 멈춘다)"
-    [ "$REPLY" = y ] || { say "멈춤: 운영자가 주문 $((k + 1)) 앞에서 그만뒀다. 남은 주문은 TAG=${TAG}_r로"; exit 1; }
+    [ "$REPLY" = y ] || { say "멈춤: 운영자가 주문 $((k + 1)) 앞에서 그만뒀다. 남은 주문은 TAG=${TAG}_r로(FROM_ORDER=$((k + 1)))"; exit 1; }
   fi
   say "== 주문 $((k + 1)): controller $ctl, TAG $otag. 로봇이 P-1에 서면 Ctrl+C"
   CTL=$ctl TAG=$otag MPPI_G_SETTLE=1 MPPI_G_REGEN=$REGEN SSH_MUX=$SSH_MUX OVER_SLOW_STOP=$OVER_SLOW_STOP \
@@ -98,7 +120,11 @@ for k in "${!SEQ[@]}"; do
   done
   say "주문 $((k + 1)) 끝: 종료 코드 $rc, 멈춤 $stopped, SHIPPED·P-1 $shipped, 주문판 빔 $board"
   if [ $stopped = 1 ]; then say "멈춤: 주문 $((k + 1))에서 판이 멈췄다(run_$otag.log). 남은 주문을 돌지 않는다"; exit 1; fi
-  if [ "$board" != y ]; then say "멈춤: central 주문판이 비지 않았다. 정리한 뒤 남은 주문을 TAG=${TAG}_r로"; exit 1; fi
+  [ "$ctl" = G ] && settle_check $((k + 1)) "$otag"
+  if [ "$board" != y ]; then
+    rest=; [ $((k + 2)) -le ${#SEQ[@]} ] && rest="(FROM_ORDER=$((k + 2)))"
+    say "멈춤: central 주문판이 비지 않았다. 정리한 뒤 남은 주문을 TAG=${TAG}_r로$rest"; exit 1
+  fi
 done
-say "$TAG 끝: 주문 ${#SEQ[@]}건"
+say "$TAG 끝: 주문 $((${#SEQ[@]} - FROM_ORDER + 1))건"
 exit 0

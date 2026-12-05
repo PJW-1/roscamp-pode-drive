@@ -549,3 +549,53 @@ def test_a_link_lost_leg_is_not_counted_and_not_a_failure_but_makes_unsure():
     v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
     assert "S1_r1" not in v["fail"] and v["quality"]["n"] == 12
     assert v["verdict"] == "판정 못 함" and any("6.4" in u and "연결" in u for u in v["unsure"])
+
+
+# ---- Codex 3회차(12-05) ----
+def _lost(ctl, **kw):
+    return leg(13, 6, ctl, "to_e3", link_lost=True, data_ok=False, rot_odom_s=None, hes_s=None, low_v_s=None,
+               q1_overshoot=None, q4_wobble=None, missed=None, n_handoff=None, compute_ms=[], **kw)
+
+
+def test_a_link_lost_candidate_leg_canceled_in_the_bag_is_a_failure_not_dropped():
+    # 5절: 시간 초과 · 확인된 실패는 통신 문제(D5)와 겹쳐도 버리지 않는다
+    a1 = stack("A1")
+    a1["legs"].append(_lost(G, status="CANCELED"))
+    v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
+    assert "S1_r1" in v["fail"] and v["verdict"] == "탈락"
+    assert v["dropped"] == [] and not any("연결" in u for u in v["unsure"])
+
+
+def test_a_link_lost_candidate_leg_that_stalled_is_a_stall_failure():
+    a1 = stack("A1")
+    a1["legs"].append(_lost(G, status="LINK_LOST", stall_far_s=12.0))
+    v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
+    assert "S3_r1" in v["fail"] and v["verdict"] == "탈락"
+
+
+def test_a_link_lost_rpp_leg_aborted_in_the_bag_is_an_rpp_failure():
+    a1 = stack("A1")
+    a1["legs"].append(_lost(RPP, status="ABORTED"))
+    res = tj.judge(four(A1=a1), r2_all())
+    for c in ("ga", "na"):
+        assert res["candidates"][c]["verdict"] == "판정 못 함"
+        assert any(u.startswith("6.6 RPP 실패") for u in res["candidates"][c]["unsure"])
+
+
+def test_a_link_lost_leg_without_evidence_is_dropped_as_d5():
+    a1 = stack("A1")
+    a1["legs"].append(_lost(G, status="LINK_LOST"))
+    v = tj.judge(four(A1=a1), r2_all())["candidates"]["ga"]
+    assert [(d["idx"], d["why"]) for d in v["dropped"]] == [(13, "D5")]
+
+
+@pytest.mark.parametrize("n", [0, 1, 3])
+def test_r2_extra_rpp_order_with_a_wrong_goal_count_is_unsure_even_when_eight_are_fine(n):
+    r2 = r2_all()
+    r2[0]["orders"].append(order(RPP, order_tag="1209_A1_r_o4_RPP", goal_status=["SUCCEEDED"] * n,
+                                 stall_far_s=[0.0] * n))
+    res = tj.judge(four(), r2)
+    for c in ("ga", "na"):
+        v = res["candidates"][c]
+        assert v["r2_done"] is True  # 정상 RPP 8건은 있다
+        assert v["verdict"] == "판정 못 함" and any("6.4" in u and "RPP" in u and "goal 구간" in u for u in v["unsure"])

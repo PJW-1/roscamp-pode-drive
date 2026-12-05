@@ -1,6 +1,7 @@
 """order_g.sh(12-08 TT-74 사본, 원본 exp/cpu-trim-2026-12-04 0747a19c) 시험. DRY=1(명령만 찍음)로 로봇 · PC에 보낼 명령을 본다.
 ssh는 하지 않는다. 12-04 사본의 시험에 MPPI_G_SETTLE · MPPI_G_REGEN 시험을 더했다."""
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -243,3 +244,67 @@ def test_guard_that_survives_the_kill_keeps_its_pid_file(tmp_path):
         assert (tmp_path / "logs" / "guard_t1.pid").exists()
     finally:
         os.killpg(pid, 9)
+
+
+# ---- 12-05 Codex 3회차: 남은 가드를 묻는 ssh가 실패하면 "모름"으로 보고 시작하지 않는다 ----
+FAKE_SSH = r"""#!/bin/bash
+# 가짜 ssh: 마지막 인자(로봇 명령)를 적고, 가짜 로봇 폴더($HOME/nav2fleet_real)에서 그대로 돌린다
+cmd="${@: -1}"
+printf '%s\n' "$cmd" >> "$FAKE/ssh.log"
+case "$cmd" in
+  *"guard_*.pid"*) [ -n "${FAKE_GUARD_RC:-}" ] && exit "$FAKE_GUARD_RC" ;;
+  *"rm -f logs/cpu_"*) exit 1 ;;  # 가드 확인을 지나면 여기서 멈춘다(그 뒤는 이 시험 밖)
+esac
+exec bash -c "$cmd"
+"""
+
+
+def _real_run(tmp_path, guard_rc=None, leftover=False):
+    """order_g.sh를 DRY=0으로 tmp 아래 같은 깊이에 복사해 가짜 ssh · ss로 가드 확인까지 돌린다. 로봇에 닿지 않는다."""
+    sdir = tmp_path / "results" / "x" / "y" / "scripts"
+    sdir.mkdir(parents=True)
+    shutil.copy(HERE / "order_g.sh", sdir)
+    (tmp_path / "tools" / "real_pode").mkdir(parents=True)
+    (tmp_path / "tools" / "real_pode" / "pc_env.sh").write_text("true\n")
+    sc = tmp_path / "sc.yaml"
+    sc.write_text("x: 1\n")
+    ws = tmp_path / "ws"
+    (ws / "install").mkdir(parents=True)
+    (ws / "install" / "setup.bash").write_text("true\n")
+    (tmp_path / "nav2fleet_real" / "logs").mkdir(parents=True)
+    if leftover:
+        (tmp_path / "nav2fleet_real" / "logs" / "guard_old.pid").write_text("99999\n")
+    fb = tmp_path / "fbin"
+    fb.mkdir()
+    (fb / "ssh").write_text(FAKE_SSH)
+    (fb / "ss").write_text("#!/bin/bash\necho 'UNCONN 0 0 0.0.0.0:11811 0.0.0.0:*'\n")
+    for f in ("ssh", "ss"):
+        (fb / f).chmod(0o755)
+    env = {"PATH": f"{fb}:/usr/bin:/bin", "HOME": str(tmp_path), "FAKE": str(tmp_path), "TAG": "t1",
+           "WS": str(ws), "ORDER_GUARD_S": "900", "RVIZ": "0"}
+    if guard_rc is not None:
+        env["FAKE_GUARD_RC"] = str(guard_rc)
+    run = subprocess.run(["bash", str(sdir / "order_g.sh"), str(sc)], env=env, capture_output=True, text=True,
+                         timeout=60)
+    sent = (tmp_path / "ssh.log").read_text(encoding="utf-8") if (tmp_path / "ssh.log").exists() else ""
+    return run, sent
+
+
+@pytest.mark.parametrize("rc", [255, 1])
+def test_guard_check_that_cannot_reach_the_robot_does_not_start(tmp_path, rc):
+    # 255: ssh 연결 오류. 1: 원격 셸이 답 없이 실패(cd 실패 등). 둘 다 "남은 가드 없음"이 아니라 "모름"
+    run, sent = _real_run(tmp_path, guard_rc=rc)
+    assert "guard_*.pid" in sent
+    assert "rm -f logs/cpu_t1" not in sent, run.stdout + run.stderr
+    assert run.returncode == 1 and "모른다" in run.stdout
+
+
+def test_guard_check_with_a_leftover_guard_does_not_start(tmp_path):
+    run, sent = _real_run(tmp_path, leftover=True)
+    assert "rm -f logs/cpu_t1" not in sent, run.stdout + run.stderr
+    assert run.returncode == 1 and "남은 주문 시간 제한(logs/guard_*.pid)이 있다" in run.stdout
+
+
+def test_guard_check_with_no_guard_goes_on(tmp_path):
+    run, sent = _real_run(tmp_path)
+    assert "rm -f logs/cpu_t1" in sent, run.stdout + run.stderr  # 가드 확인을 지나 다음 명령까지 갔다

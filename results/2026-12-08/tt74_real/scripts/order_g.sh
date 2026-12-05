@@ -179,9 +179,19 @@ trap cleanup EXIT
 trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 기록 켜기 ----
-# 앞 주문의 로봇 쪽 시간 제한이 남아 있으면 이 주문의 스택을 내릴 수 있다: 시작하지 않는다
-if [ -n "$ORDER_GUARD_S" ] && rs 'ls logs/guard_*.pid 2> /dev/null | grep -q .' && ! dry; then
-  die "로봇에 남은 주문 시간 제한(logs/guard_*.pid)이 있다. 그 프로세스를 끄고 pid 파일을 지운 뒤 다시 시작한다"
+# 앞 주문의 로봇 쪽 시간 제한이 남아 있으면 이 주문의 스택을 내릴 수 있다: 시작하지 않는다.
+# 로봇이 none을 답했을 때만 남은 것이 없다고 본다. ssh 실패(255) · 원격 셸 실패는 "모름"이라 시작하지 않는다(3회차)
+if [ -n "$ORDER_GUARD_S" ]; then
+  gq='if ls logs/guard_*.pid 2> /dev/null | grep -q .; then echo left; else echo none; fi'
+  if dry; then rs "$gq"
+  else
+    ga=$(rs "$gq"); grc=$?
+    case "$grc:$ga" in
+      0:none) ;;
+      0:left) die "로봇에 남은 주문 시간 제한(logs/guard_*.pid)이 있다. 그 프로세스를 끄고 pid 파일을 지운 뒤 다시 시작한다" ;;
+      *) die "로봇에 남은 주문 시간 제한(logs/guard_*.pid)이 있는지 모른다(ssh 끝 코드 $grc, 답 '$ga'). 이 주문을 띄우지 않는다. 연결을 확인하고 로봇에서 logs/guard_*.pid를 본 뒤 다시 시작한다" ;;
+    esac
+  fi
 fi
 rs "rm -f logs/cpu_$TAG.pid logs/top_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
 started=1
