@@ -22,23 +22,31 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 [ "$h" = "${FAKE_DOWN:-}" ] && { echo "ssh: connect to host $h: No route to host" >&2; exit 255; }
 HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
 EOF
-chmod +x "$root/bin/ssh"
+# 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
+cat > "$root/bin/ros2" <<'EOF'
+#!/usr/bin/env bash
+ns=${3#/}; ns=${ns%%/*}; st=$(cat "$FAKE_ROOT/state_$ns" 2>/dev/null || echo IDLE)
+if [ "$st" = IDLE ]; then echo "idle $ns" >> "$FAKE_ROOT/order"; fi
+printf 'state: %s\nreason: x\n---\n' "$st"
+EOF
+chmod +x "$root/bin/ssh" "$root/bin/ros2"
 H=(192.168.0.200 192.168.0.201 192.168.0.202)
 setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
   local h k
+  rm -f "$root/order" "$root"/state_*
   chmod -R u+w "$root"/192.168.* 2>/dev/null
   for h in "${H[@]}"; do
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && exit 1; sleep "${FAKE_START_DELAY:-0}"; touch logs/started logs/start_ran; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && exit 1; sleep "${FAKE_START_DELAY:-0}"; touch logs/started logs/start_ran; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
     chmod +x "$k"/*.sh
   done
 }
-run() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$target" "$@"; }
+run() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" IDLE_POLL=0.2 bash "$target" "$@"; }
 fails=0
 check() {  # 이름 조건(0이면 통과)
   if [ "$2" = 0 ]; then echo "통과: $1"; else echo "실패: $1"; fails=$((fails + 1)); fi
@@ -64,7 +72,7 @@ run stop > /dev/null 2>&1
 
 # 4. bag 준비를 기다리는 동안 stop하면 세 대 모두 출발하지 않는다
 setup
-FAKE_BAG_DELAY=2 run start t4 > "$root/out4" 2>&1 & sp=$!
+FAKE_BAG_DELAY=2 PARALLEL=1 run start t4 > "$root/out4" 2>&1 & sp=$!
 sleep 0.7; w=$(ls "$root"/192.168.*/nav2fleet_real/logs/bag_waiting 2>/dev/null | wc -l)
 run stop > /dev/null 2>&1; src=$?; wait $sp; rc=$?
 check "bag 대기 중 비상 정지 뒤 출발 안 함(대기 $w대, start rc $rc, stop rc $src)" \
@@ -72,7 +80,7 @@ check "bag 대기 중 비상 정지 뒤 출발 안 함(대기 $w대, start rc $r
 
 # 5. start.sh가 도는 동안 stop하면 stop이 돌아왔을 때 세 대 모두 내려가 있다
 setup
-FAKE_START_DELAY=2 run start t5 > "$root/out5" 2>&1 & sp=$!
+FAKE_START_DELAY=2 PARALLEL=1 run start t5 > "$root/out5" 2>&1 & sp=$!
 sleep 0.7; run stop > /dev/null 2>&1; src=$?
 before=$(ls "$root"/192.168.*/nav2fleet_real/logs/start_ran 2>/dev/null | wc -l); down=$(none_started && echo 0 || echo 1)
 wait $sp; after=$(ls "$root"/192.168.*/nav2fleet_real/logs/start_ran 2>/dev/null | wc -l)
@@ -117,6 +125,39 @@ echo "$rec t10" > "$k1/logs/bag.pid"; sleep 0.3
 run status > "$root/out" 2>&1
 check "status가 우리 녹화기를 찾는다" "$(grep -q '\[pode1\].*bag 돎' "$root/out" && echo 0 || echo 1)"
 kill $rec 2>/dev/null
+
+# 13. 기본 start는 한 대씩: pode2 → pode1 → pode3, 앞 로봇이 IDLE이 된 뒤에 다음을 켠다(pode2는 처음에 STARTING)
+setup; echo STARTING > "$root/state_pode2"
+( sleep 1; echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+run start t13 > "$root/out" 2>&1; rc=$?
+got=$(grep -E '^(start|idle) ' "$root/order" | uniq | tr '\n' ',')
+check "start가 한 대씩 IDLE을 기다려 순서대로 켠다(rc $rc, $got)" \
+  "$([ $rc = 0 ] && [ "$got" = 'start pode2,idle pode2,start pode1,idle pode1,start pode3,idle pode3,' ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 14. 앞 로봇이 시간 안에 IDLE이 안 되면 뒤 로봇은 켜지 않고 0이 아닌 값으로 끝나며, 켠 로봇은 그대로 둔다
+setup; echo STARTING > "$root/state_pode2"
+IDLE_TIMEOUT=2 run start t14 > "$root/out" 2>&1; rc=$?
+check "IDLE 시간 초과면 뒤 로봇을 안 켜고 실패하며 앞 로봇은 그대로(rc $rc)" \
+  "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && [ ! -e "$root/192.168.0.202/nav2fleet_real/logs/started" ] \
+     && grep -q '그대로' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 15. 순서 대기 중 stop하면 남은 로봇은 켜지지 않는다(앞 로봇이 나중에 IDLE이 되어도)
+setup; echo STARTING > "$root/state_pode2"
+IDLE_TIMEOUT=20 run start t15 > "$root/out15" 2>&1 & sp=$!
+sleep 1.5; run stop > /dev/null 2>&1; src=$?
+echo IDLE > "$root/state_pode2"; wait $sp; rc=$?
+check "순서 대기 중 비상 정지 뒤 남은 로봇은 안 켬(start rc $rc, stop rc $src)" \
+  "$([ $rc != 0 ] && [ $src = 0 ] && none_started && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 16. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다
+setup
+PARALLEL=1 run start t16 > "$root/out" 2>&1; rc=$?
+check "PARALLEL=1은 세 대를 상태 확인 없이 켠다(rc $rc)" \
+  "$([ $rc = 0 ] && [ "$(grep -c '^start ' "$root/order")" = 3 ] && ! grep -q '^idle ' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 
 # 11~12. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh

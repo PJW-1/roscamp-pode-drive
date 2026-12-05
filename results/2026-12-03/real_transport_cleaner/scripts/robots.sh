@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # 판 B 로봇 셋을 PC에서 ssh로 띄우고 내린다. 시작 자리는 판 b3과 같다: 청소 pode2 P-1, 운반 pode1 P-2 · pode3 P-3(북쪽)
 #   robots.sh start 1203_tc_b1   # 로봇마다 bag → start.sh(DOCK_STUB=1, PEER_ROBOTS 셋) → cpu_log
+#                                # 한 대씩: pode2 → pode1 → pode3. 앞 로봇의 /<ns>/state가 IDLE이 된 뒤에 다음을 켠다
+#                                # (IDLE_TIMEOUT 기본 90 s 안에 IDLE이 안 되면 거기서 멈추고 0이 아닌 값으로 끝난다. 켠 로봇은 그대로 둔다)
+#                                # PARALLEL=1 robots.sh start TAG 는 예전처럼 세 대를 동시에 켠다
 #   robots.sh stop               # 세 대를 동시에 내린다(정지 표시 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status             # 로봇마다 launch · bag · cpu_log가 도는지
 # 한 대라도 실패하면(ssh 포함) 0이 아닌 값으로 끝난다. 시험: test_robots.sh
@@ -9,6 +12,9 @@ declare -A HOST=([pode1]=192.168.0.200 [pode2]=192.168.0.201 [pode3]=192.168.0.2
 declare -A POSE=([pode1]="0.38 0.10 1.5708" [pode2]="0.12 0.10 1.5708" [pode3]="0.64 0.10 1.5708")
 PEERS=pode1,pode2,pode3
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5)
+ORDER=(pode2 pode1 pode3)   # 시작 자리 순서: P-1 pode2, P-2 pode1, P-3 pode3
+IDLE_TIMEOUT=${IDLE_TIMEOUT:-90}
+IDLE_POLL=${IDLE_POLL:-2}
 
 # 로봇 셋에 같은 일을 동시에 시키고, 한 대라도 실패하면 1
 each() {
@@ -19,6 +25,37 @@ each() {
   done
   for p in "${pids[@]}"; do wait "$p" || bad=1; done
   return $bad
+}
+
+# 로봇의 /<ns>/state 문자열을 출력한다(못 읽으면 빈 문자열). 시험은 가짜 ros2로 바꾼다
+get_state() {
+  timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null     | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "
+}
+
+# 로봇에 정지 표시가 있으면 0(stop이 이 로봇을 시작한 뒤에 다녀갔다는 뜻). ssh가 안 되면 1
+estop_set() { "${SSH[@]}" "pinky@${HOST[$1]}" 'test -e ~/nav2fleet_real/logs/estop.flag' 2> /dev/null; }
+
+# 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다
+start_seq() {
+  local ns st t0 prev=
+  for ns in "${ORDER[@]}"; do
+    if [ -n "$prev" ] && estop_set "$prev"; then
+      echo "[$ns] $prev에 정지 표시가 있어(stop이 다녀감) 남은 로봇을 켜지 않음"; return 1
+    fi
+    ( start_one "$ns" 2>&1 | sed "s/^/[$ns] /" ) || { echo "[$ns] 시작 실패: 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1; }
+    t0=$SECONDS
+    while :; do
+      st=$(get_state "$ns")
+      [ "$st" = IDLE ] && break
+      if [ $((SECONDS - t0)) -ge "$IDLE_TIMEOUT" ]; then
+        echo "[$ns] ${IDLE_TIMEOUT}s 안에 IDLE이 안 됨(마지막 state: ${st:-읽지 못함}). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"
+        return 1
+      fi
+      sleep "$IDLE_POLL"
+    done
+    echo "[$ns] IDLE"
+    prev=$ns
+  done
 }
 
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 한다. 정지는 정지 표시(logs/estop.flag)를 먼저 남기고 이 잠금을 기다린 뒤 내린다.
@@ -76,8 +113,8 @@ case ${1:-} in
   start)
     TAG=${2:?usage: robots.sh start TAG}
     [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
-    each start_one ;;
+    if [ "${PARALLEL:-}" = 1 ]; then each start_one; else start_seq; fi ;;
   stop) each stop_one ;;
   status) each status_one ;;
-  *) echo "usage: robots.sh start TAG | stop | status"; exit 2 ;;
+  *) echo "usage: robots.sh start TAG (한 대씩, PARALLEL=1이면 동시에) | stop | status"; exit 2 ;;
 esac

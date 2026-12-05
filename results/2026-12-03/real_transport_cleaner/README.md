@@ -99,3 +99,12 @@ move_plan을 켠 Pi 4 CPU(판 구간 18:54:24~18:57:58, 1 s 표본 214개. 세 �
   4. md5 검사의 실행 묶음 쪽은 `md5sum`이 링크를 따라가므로, 일반 파일이 같은 내용의 링크로 바뀐 것을 잡지 못한다(패키지 쪽은 잡는다).
   5. 시험 5는 세 대가 실제로 `start.sh`에 들어갔는지 확인하지 않아, 시작이 일찍 실패해도 통과할 수 있다.
   6. cpu_log 확인은 같은 폴더에서 따로 띄운 `python3 cpu_log.py --out logs/cpu_…`와 PID 재사용을 가리지 못한다.
+
+### 3.5 로봇 시작 순서 (2026-12-06 사용자 규칙)
+
+- 사용자 규칙: "로봇은 한 대씩 켜고, 앞 로봇이 IDLE이 된 뒤 다음 로봇을 켠다." `scripts/robots.sh start TAG`가 이제 기본으로 이 순서를 따른다: 시작 자리 순서대로 pode2(P-1) → pode1(P-2) → pode3(P-3). [확정: `scripts/test_robots.sh` 13번]
+- 앞 로봇을 켠 뒤 PC에서 `ros2 topic echo /<로봇>/state --qos-reliability best_effort --once --timeout 10`으로 `state:` 줄을 읽어 `IDLE`이면 다음 로봇을 켠다(2 s마다 다시 읽음, 환경 변수 `IDLE_POLL`). PC에서 이 토픽이 보여야 하므로 `ROS_DOMAIN_ID` 등 PC의 ROS 환경이 로봇과 같아야 한다. [추측: 실물에서 이 명령으로 읽히는지는 아직 로봇에서 안 해 봤다]
+- 한 대가 `IDLE_TIMEOUT`(기본 90 s) 안에 IDLE이 안 되면 거기서 멈춘다: 남은 로봇은 켜지 않고, 이유를 출력하고, 0이 아닌 값으로 끝난다. 이미 켠 로봇은 그대로 둔다(스크립트가 내리지 않는다). 내릴지 기다릴지는 운영자가 정하고, 내리려면 `robots.sh stop`을 쓴다. [확정: 시험 14번]
+- 순서 중에 `stop`이 다녀가면(켠 로봇에 정지 표시가 남아 있으면) 다음 로봇을 켜기 전에 알아채고 남은 로봇을 켜지 않는다. [확정: 시험 15번]
+- `PARALLEL=1 scripts/robots.sh start TAG`는 예전처럼 세 대를 동시에, 상태 확인 없이 켠다. `stop`은 그대로 세 대를 동시에 내린다(비상 정지). [확정: 시험 16번]
+- 시험 `scripts/test_robots.sh`는 가짜 ssh · 가짜 `ros2`를 쓴다(예전 12개 통과 + 새 4개). WSL에서 돌린다: `wsl -e bash <경로>/scripts/test_robots.sh`. 단, git worktree 폴더에서는 `md5_check 같음`이 WSL에서 worktree의 `.git` 경로를 못 읽어 실패한다(이 변경과 무관, 주 클론에서는 통과할 것으로 본다). [추측]
