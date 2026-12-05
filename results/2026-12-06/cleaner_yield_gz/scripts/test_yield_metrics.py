@@ -333,6 +333,22 @@ def test_stopped_time_needs_an_interval_inside_the_window():
     assert ym.stopped_time(speed, 11.0, 12.0) is None
 
 
+def test_resume_delay_is_unknown_when_the_last_transport_is_not_observed():
+    truth, events = crossing_run()
+    truth["pode2"] = straight(0, 20, (0.6, -1.0), (0.6, 1.0))  # 창 끝(40 s) 둘레에 표본 없음
+    events.insert(3, ev(12, "CLEAN_LINE_WAIT", "line 0: pode2's base passes near"))
+    (e,) = facts(truth, events)["episodes"]
+    assert e["exit"] is None and e["resume_delay"] is None
+
+
+def test_check_reasons_survive_a_cut_last_line(tmp_path):
+    run = tmp_path / "fleet8_baseline_1"
+    run.mkdir()
+    (run / "end_watch.jsonl").write_text('{"t": 1, "ev": "start"}\n{"t": 30, "ev": "ev', encoding="utf-8")
+    (run / "MEMSTOP").touch()
+    assert "stopped for low memory (MEMSTOP)" in ym.pre_discard(run)
+
+
 def test_check_reasons_before_reading_the_bag(tmp_path):
     run = tmp_path / "fleet8_baseline_1"
     run.mkdir()

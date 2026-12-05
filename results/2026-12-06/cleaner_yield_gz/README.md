@@ -127,7 +127,7 @@ bash $S/run_yield.sh fleet8 baseline 5 6
 
 ### 7.1 시험
 
-`scripts/test_yield_metrics.py` 42개 통과(Windows, `PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider test_yield_metrics.py`). 가짜 사건 · 자세로 사건 열기 · 다시 감 · 잇기, 가려던 길, 앞섬 · 다시 감 늦음 수치, 세 만남 꼴과 서 있음, 겹침 없음 · 모름, 정지 비율, 참 자세 줄 덮음, 몸 틈 · 접촉, 스침 창, 버림, 판 끝 규칙, 칸 값이 실제 `load_params`를 지나는지, `run_yield.sh`의 파라미터 사본 · 폴더 확인을 본다. 관제 사건 코드 · 다리 이름 · 문구는 `cleaning.py`에서 다시 확인한다.
+`scripts/test_yield_metrics.py` 44개 통과(Windows, `PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider test_yield_metrics.py`). 가짜 사건 · 자세로 사건 열기 · 다시 감 · 잇기, 가려던 길, 앞섬 · 다시 감 늦음 수치, 세 만남 꼴과 서 있음, 겹침 없음 · 모름, 정지 비율, 참 자세 줄 덮음, 몸 틈 · 접촉, 스침 창, 버림, 판 끝 규칙, 칸 값이 실제 `load_params`를 지나는지, `run_yield.sh`의 파라미터 사본 · 폴더 확인을 본다. 관제 사건 코드 · 다리 이름 · 문구는 `cleaning.py`에서 다시 확인한다.
 
 ### 7.2 12-05 V6 세 판 bag을 다시 읽음 (Gazebo를 새로 돌리지 않음)
 

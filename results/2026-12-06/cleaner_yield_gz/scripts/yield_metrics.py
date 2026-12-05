@@ -482,7 +482,8 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None, end_w
         row["enter"] = None if span is None else span[0]
         row["lead"] = None if span is None else span[0] - ep["start"]
         span_last = (span if last == first else
-                     episode_span(tracks[last], path, ep["start"]) if path and tracks[last] else None)
+                     episode_span(tracks[last], path, ep["start"])
+                     if path and observed(tracks[last], ep["start"], end) else None)
         row["exit"] = None if span_last is None else span_last[1]
         row["resume_delay"] = (None if ep["resume"] is None or row["exit"] is None
                                else ep["resume"] - row["exit"])
@@ -583,8 +584,14 @@ def end_record(run_dir: Path):
     watch = next((p for p in (run_dir / "end_watch.jsonl", run_dir / "board_mover.jsonl") if p.exists()), None)
     if watch is None:
         return None
-    ends = [r for x in watch.read_text(encoding="utf-8").splitlines() if x.strip()
-            for r in [json.loads(x)] if r.get("ev") == "end"]
+    ends = []
+    for x in watch.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(x)
+        except json.JSONDecodeError:
+            continue  # 끊긴 판의 덜 쓴 줄
+        if isinstance(r, dict) and r.get("ev") == "end":
+            ends.append(r)
     return ends[-1].get("why") if ends else None
 
 
