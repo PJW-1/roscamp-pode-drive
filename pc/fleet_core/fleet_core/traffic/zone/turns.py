@@ -6,6 +6,8 @@ import math
 from fleet_core.fleet_map import AT_DOCK, LANE
 from fleet_core.traffic.mission import TO_OUTBOUND, TO_WORK
 
+from .work_early import EARLY
+
 
 # ---- 스테이션 도크, 대기 지점, 주차 지점 후보 내기 ----
 class Turns:
@@ -33,6 +35,9 @@ class Turns:
             for spot in self._open_spots(m, station):
                 if spot != first:
                     yield spot, True
+            early = self._early_spot(m, station)
+            if early:
+                yield early, EARLY
             if self._may_stay(m):
                 self._stay(m, station)
                 return

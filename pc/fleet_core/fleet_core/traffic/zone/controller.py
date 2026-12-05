@@ -20,11 +20,12 @@ from .results import Results
 from .spot_wait import SpotWaits
 from .turns import Turns
 from .watch import Watch
+from .work_early import WorkEarly
 from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, OrderAnswers,
+class ZoneTraffic(Calls, Goals, Turns, SpotWaits, WorkEarly, Drive, MoveOrders, LegEta, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, YardRetreat, Health, Watch,
                   Backoff, GoalLife, Cleaning, ZoneBase):
     # ---- 조회 위임 ----

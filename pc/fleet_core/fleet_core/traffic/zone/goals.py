@@ -9,6 +9,7 @@ from fleet_core.traffic.mission import TO_OUTBOUND, TO_PARK, TO_WORK
 from .base import HERE
 from .lane_policy import Want
 from .routes import ARRIVE, Route, back_edge, free_edge, needs, segment_end, speed, stretch_end
+from .work_early import EARLY
 
 TRANSIT_WAIT_S = 6.0
 STANDING_WAIT_S = 300.0
@@ -195,6 +196,11 @@ class Goals:
             if after:
                 route.done, route.granted = m.route.done, after
             want = self._take(m, route)
+            if queued == EARLY and want is not None:
+                # 미리 출발: 꼬리 자리 앞까지만. 안 되면 대기 기록 없이 다음 후보로
+                if self._take_early(m, route, goal):
+                    return route, None
+                continue
             if want is None:
                 if queued and not m.watch.wait.queued:
                     m.watch.wait.queued = True

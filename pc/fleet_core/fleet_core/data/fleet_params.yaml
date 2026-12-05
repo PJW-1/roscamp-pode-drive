@@ -130,3 +130,5 @@ eta_from_plan: false           # true면 ETA(차선 차례 · 주문 늘리기 �
 queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가장 싼 대기 자리(W에서는 O_X)를 지나가는 로봇이 곧 비울 때 다른 자리 · 주차로 가지 않고 선 자리에서 기다린다. 기본 끔
 queue_spot_soon_s: 10.0        # 그 자리를 쥔 로봇이 지나가며 그 자리에 닿을 ETA가 이 안이면 곧 비워진다고 본다
 queue_spot_wait_max_s: 20.0    # 이만큼 기다려도 안 비면 지금 규칙(빈 대기 자리, 주차)으로 간다
+work_early: false              # true면 줄 스테이션(v7 WORK)의 꼬리 자리(Q2)를 지나가는 로봇이 비울 ETA + work_early_margin_s가 내가 Q2에 닿을 ETA보다 짧을 때, 주차 · 제자리 대기 대신 Q2 앞 조각 끝까지 먼저 받아 출발한다. Q2는 비어야 잡는다. 기본 끔
+work_early_margin_s: 2.0       # 위 비교의 여유(s)

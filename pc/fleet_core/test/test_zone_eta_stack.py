@@ -77,3 +77,76 @@ def test_on_the_comm_loss_base_hold_keeps_the_eta_without_departure():
     w, t, m, route = _standing_at_p3(**DEPART)
     end = len(route.edges)
     assert t._left_s(m, route, end) == _standing_at_p3()[1]._left_s(m, route, end)
+
+
+# ---- WORK 줄 미리 출발(work_early) ----
+# 시작 직후 장면: pode1(P-2)이 Q2를 지나 Q1로 가는 동안 pode2(P-3)도 WORK를 받는다.
+# 끄면 pode2는 P-3에서 Q2가 풀릴 때까지 서 있다. 켜면 pode2가 Q2에 닿을 ETA가
+# pode1이 Q2를 비울 ETA + 여유보다 길 때 Q2 앞 마지막 조각 끝(E-3)까지 먼저 받아 출발한다.
+def _both_to_work(**changed):
+    params = replace(load_params(), **changed)
+    w = Harness(layout="v7", starts={"pode1": "P-2", "pode2": "P-3"}, params=params)
+    w.report()
+    w.call("WORK", "pode1")
+    w.now += 0.05
+    w.call("WORK", "pode2")
+    return w
+
+
+def _first_at(w, code, text, robot="pode2"):
+    """로그에서 그 로봇 · 사건 · 내용이 처음 나온 시각."""
+    for line in w.log:
+        head, _, detail = line.partition(": ")
+        parts = head.split()
+        if parts[1:3] == [robot, code] and text in detail:
+            return float(parts[0])
+    return None
+
+
+def _at_q2(w):
+    return _first_at(w, "SEGMENT_DONE", "to Q2")
+
+
+def test_off_the_second_robot_stands_at_its_bay_until_q2_is_free():
+    w = _both_to_work()
+    w.run(40.0)
+    assert "WORK_EARLY" not in w.codes("pode2")
+    assert _first_at(w, "DOCK_QUEUED", "waits at P-3") is not None
+    assert _at_q2(w) > 20.0
+    assert not w.problems
+
+
+def test_on_the_second_robot_starts_before_q2_is_free_and_gets_there_sooner():
+    off = _both_to_work()
+    off.run(40.0)
+    on = _both_to_work(work_early=True)
+    on.run(40.0)
+    early = [e.detail for e in on.events if e.robot == "pode2" and e.code == "WORK_EARLY"]
+    assert len(early) == 1 and early[0].startswith("starts for Q2 before pode1 frees it")
+    # 이 장면에서는 pode1이 사슬 E-2 -> E-3 -> Q2를 다 갈 때까지 E-3을 쥐어 이득이 작다(약 1 s)
+    assert _at_q2(on) < _at_q2(off) - 0.5
+    assert not on.problems
+
+
+def test_on_the_early_base_ends_before_q2_and_q2_is_taken_only_when_it_is_free():
+    w = _both_to_work(work_early=True)
+    t = w.traffic
+    assert w.run_until(lambda: "WORK_EARLY" in w.codes("pode2"), 20.0), w.log[-10:]
+    assert t.grants.node_holder("Q2") == "pode1"
+    m = t._robots["pode2"]
+    assert m.route.edges[m.route.granted - 1].b != "Q2"
+    assert "Q2" not in [c.target_id for c in w.legs("pode2")]
+    w.run(40.0)
+    assert _at_q2(w) is not None
+    assert not w.problems
+
+
+def test_on_a_margin_too_large_keeps_the_current_rule():
+    """조건이 안 맞으면 끈 것과 사건이 같다(미리 출발 후보는 대기 기록을 남기지 않는다)."""
+    off = _both_to_work()
+    off.run(40.0)
+    w = _both_to_work(work_early=True, work_early_margin_s=60.0)
+    w.run(40.0)
+    assert "WORK_EARLY" not in w.codes("pode2")
+    assert [(e.robot, e.code, e.detail) for e in w.events] == [
+        (e.robot, e.code, e.detail) for e in off.events]

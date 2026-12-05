@@ -14,7 +14,8 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "skip_cancel_before_move", "eta_from_plan",
-                       "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s"})
+                       "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
+                       "work_early", "work_early_margin_s"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -175,6 +176,10 @@ class FleetParams:
     queue_spot_wait: bool = False
     queue_spot_soon_s: float = 10.0  # 지나가는 로봇이 그 자리에 닿을 ETA가 이 안이면 "곧 비워짐"
     queue_spot_wait_max_s: float = 20.0  # 이만큼 기다려도 안 비면 지금 규칙(다른 자리, 주차)으로
+    # 켜면 줄 스테이션(v7 WORK)의 꼬리 자리를 지나가는 로봇이 비울 ETA + 여유가 내가 그 자리에 닿을
+    # ETA보다 짧을 때 그 자리 앞 조각 끝까지 먼저 받아 출발한다(work_early.py). 기본 끔
+    work_early: bool = False
+    work_early_margin_s: float = 2.0
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
