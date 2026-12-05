@@ -12,8 +12,9 @@
 # 아무것도 바꾸지 않고 끝낸다. 예상 값: default target graphical · multi-user, jupyter enabled · disabled와 active · inactive,
 # display-manager active · inactive.
 # systemctl 조회는 값과 끝 코드가 맞아야 받는다(enabled 0, disabled 1, active 0, inactive 3, target 0). 안 맞으면 값 뒤에
-# "(끝 코드 N)"을 붙여 예상 밖 값이 된다. 이미 있는 상태 파일이 비었거나 깨졌으면(모르는 줄, 같은 항목 둘, 항목 빠짐) apply ·
-# revert 모두 바꾸지 않는다. apply 도중 한 명령이 실패하면 상태 파일대로 되돌리고 실패로 끝낸다(되돌리기도 실패하면 남은 것을 찍는다).
+# "(끝 코드 N)"을 붙여 예상 밖 값이 된다. 이미 있는 상태 파일이 비었거나 깨졌으면(모르는 줄, 같은 항목 둘, 항목 빠짐, NUL 바이트)
+# 또는 그 자리가 보통 파일이 아니면(디렉터리, 심볼릭 링크) apply · revert 모두 바꾸지 않는다. apply 도중 한 명령이 실패하면
+# 상태 파일대로 되돌리고 실패로 끝낸다(되돌리기 명령도 실패하면 그 명령을 찍는다. 그 항목은 이미 저장값일 수도 있다).
 #   SSH_MUX=1(기본)  ssh 접속 하나를 다시 쓴다(12-04 CPU 판: 새 접속마다 로봇 CPU가 몰렸다). 0이면 부를 때마다 새로 접속한다
 # 끝 코드: 0 끝남, 1 로봇 쪽 실패 · 멈춤(접속, sudo, 스택이 도는 중, 상태 이상, 명령 실패), 2 인자 오류,
 #          3 apply · revert는 끝났으나 바꾼 뒤 상태를 확인하지 못함(마지막 조회의 ssh 실패)
@@ -72,6 +73,8 @@ get() { printf "%s\n" "$1" | sed -n "s/^$2=//p" | head -1; }
 # 필요한 넷 중 빠짐 · 예상 밖 값이면 이유를 찍고 1
 load() {
   [ -f "$1" ] && [ -s "$1" ] || { echo "상태 파일 $1이 비었다"; return 1; }
+  # bash read는 NUL을 버리므로 NUL이 하나라도 있으면 거절한다
+  [ "$(wc -c < "$1")" -eq "$(tr -d "\000" < "$1" | wc -c)" ] || { echo "상태 파일 $1에 NUL 바이트가 있다"; return 1; }
   tgt=; jen=; jac=; dma=; seen=" "
   while IFS= read -r l || [ -n "$l" ]; do
     k=${l%%=*}
@@ -87,14 +90,17 @@ load() {
     echo "상태 파일 $1 값이 빠졌거나 예상 밖이다(default_target=$tgt jupyter_enabled=$jen jupyter_active=$jac display_manager_active=$dma)"
     return 1; }
 }
-# tgt jen jac dma대로 되돌린다. 실패해도 나머지를 마저 하고, 실패한 명령을 모두 찍은 뒤 1
+# 상태 파일 자리가 있는데(-e 또는 -L) 심볼릭 링크(깨진 것 포함)이거나 보통 파일이 아니면 0
+odd_path() { [ -L "$1" ] || { [ -e "$1" ] && [ ! -f "$1" ]; }; }
+# tgt jen jac dma대로 되돌린다. 실패해도 나머지를 마저 하고, 실패한 명령을 모두 찍은 뒤 1.
+# 명령의 실패만 안다: 실패한 명령의 항목이 이미 저장값일 수도 있다
 restore() {
   bad=0
   for c in "set-default $tgt" "$([ "$jen" = enabled ] && echo enable || echo disable) jupyter.service" \
            "$([ "$jac" = active ] && echo start || echo stop) jupyter.service" \
            "$([ "$dma" = active ] && echo start || echo stop) display-manager.service"; do
     echo "+ sudo -n systemctl $c"
-    sudo -n systemctl $c || { echo "되돌리지 못함: sudo -n systemctl $c"; bad=1; }
+    sudo -n systemctl $c || { echo "되돌리기 명령 실패: sudo -n systemctl $c"; bad=1; }
   done
   return $bad
 }'
@@ -110,6 +116,7 @@ valid "$tgt" "$jen" "$jac" "$dma" || {
   echo "멈춤: 상태를 읽지 못했거나 예상 밖이다(default_target=$tgt jupyter_enabled=$jen jupyter_active=$jac display_manager_active=$dma). 아무것도 바꾸지 않았다"
   exit 13; }
 f=logs/cpu_trim_before.txt
+odd_path "$f" && { echo "멈춤: 상태 파일 자리 $f가 보통 파일이 아니다(디렉터리 · 심볼릭 링크 등). 아무것도 바꾸지 않았다"; exit 19; }
 if [ -e "$f" ]; then
   load "$f" || { echo "멈춤: 이미 있는 상태 파일이 비었거나 깨져 되돌릴 기준이 없다(위 줄). 아무것도 바꾸지 않았다"; exit 19; }
 else
@@ -124,6 +131,7 @@ done
 
 # revert 본문(원격): 저장한 값으로. 끝 코드 14 상태 파일이 없음, 15 상태 파일이 비었거나 깨짐 · 값이 예상 밖, 16 명령 실패
 REVERT_BODY='f=logs/cpu_trim_before.txt
+odd_path "$f" && { echo "멈춤: 상태 파일 자리 $f가 보통 파일이 아니다(디렉터리 · 심볼릭 링크 등). 아무것도 바꾸지 않았다"; exit 15; }
 if [ -f "$f" ]; then
   load "$f" || { echo "멈춤: 상태 파일이 비었거나 깨졌다(위 줄). 아무것도 바꾸지 않았다"; exit 15; }
 elif [ "$ASSUME_1204" = 1 ]; then
@@ -169,11 +177,16 @@ case $rc in
   18) echo "멈춤: start.sh가 시작 중이거나 다른 robot_cpu_trim이 logs/start.lock을 잡고 있다. 아무것도 바꾸지 않았다"; exit 1 ;;
   3) echo "멈춤: 로봇의 ~/nav2fleet_real이나 logs/start.lock을 열지 못했다. 아무것도 바꾸지 않았다"; exit 1 ;;
   16) if [ "$mode" = apply ]; then echo "apply 실패: 그때까지 바꾼 것을 상태 파일대로 되돌렸다(위 줄 참고)"
-      else echo "revert 실패: 위 '되돌리지 못함' 줄이 저장값대로 되지 않은 것이다"; fi; exit 1 ;;
-  20) echo "apply 실패, 되돌리기도 실패: 로봇이 일부만 바뀐 채다. 위 '되돌리지 못함' 줄이 남은 것이다(robot_cpu_trim.sh $host로 상태를 본다)"; exit 1 ;;
+      else echo "revert 실패: 위 '되돌리기 명령 실패' 줄의 명령이 실패했다. 그 항목은 이미 저장값일 수도 있다. 인자 없이 다시 불러(robot_cpu_trim.sh $host) 지금 상태를 보고 정한다"; fi; exit 1 ;;
+  20) echo "apply 실패, 되돌리기에서도 명령이 실패했다(위 '되돌리기 명령 실패' 줄). 그 항목은 이미 저장값일 수도 있다. 인자 없이 다시 불러(robot_cpu_trim.sh $host) 지금 상태를 보고 정한다"; exit 1 ;;
   13|14|15|17|19) echo "$mode 실패(끝 코드 $rc, 위 줄 참고)"; exit 1 ;;
   255) echo "멈춤: ssh 오류(끝 코드 255)로 스택 검사나 변경이 어디까지 갔는지 알 수 없다. robot_cpu_trim.sh $host(보여 주기)로 상태를 본다"; exit 1 ;;
   *) echo "$mode 실패(끝 코드 $rc)"; exit 1 ;;
 esac
 echo "== $host 바꾼 뒤 상태"
-rs "$STATE" || { r=$?; echo "${mode}는 끝났다. 바꾼 뒤 상태를 확인하지 못했다(ssh 끝 코드 $r). robot_cpu_trim.sh $host(보여 주기)로 다시 본다"; exit 3; }
+after=$(rs "$STATE") || { r=$?; echo "${mode}는 끝났다. 바꾼 뒤 상태를 확인하지 못했다(ssh 끝 코드 $r). robot_cpu_trim.sh $host(보여 주기)로 다시 본다"; exit 3; }
+echo "$after"
+# 조회 셸은 echo로 끝나 ssh만 되면 0이다. systemctl 조회 오류 표시가 하나라도 있으면 확인한 것이 아니다
+case $after in *"(끝 코드 "*)
+  echo "${mode}는 끝났다. 바꾼 뒤 상태를 확인하지 못했다(systemctl 조회 오류, 위 줄). robot_cpu_trim.sh $host(보여 주기)로 다시 본다"; exit 3 ;;
+esac

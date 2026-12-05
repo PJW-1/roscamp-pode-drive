@@ -54,7 +54,9 @@ def _robot(tmp_path, running=False, sudo_ok=True, running_by_name=False, g_rc=No
     # Git Bash의 readlink는 C:/ 꼴과 /tmp 꼴을 다르게 내므로 스크립트와 같은 꼴로 연다), SYSTEMCTL_FAIL이 들어 있으면 바꾸지 않고 실패한다
     systemctl = f'''S="{sysdir.as_posix()}"
 echo "$*" >> "{calls.as_posix()}"
-rc() {{ if [ -f $S/rc_$1 ]; then exit $(cat $S/rc_$1); fi; }}
+rc() {{ if [ -f $S/rc_$1 ]; then exit $(cat $S/rc_$1); fi
+  # rclate_<키>: 바꾸는 명령(set-default)이 한 번이라도 돈 뒤의 조회에서만 그 끝 코드로 끝난다
+  if [ -f $S/rclate_$1 ] && grep -q '^set-default' "{calls.as_posix()}"; then exit $(cat $S/rclate_$1); fi; }}
 case $1 in
   is-enabled) cat $S/jen; rc jen; [ "$(cat $S/jen)" = enabled ] || exit 1;;
   is-active) k=dm; [ "$2" = jupyter.service ] && k=jac; cat $S/$k; rc $k; [ "$(cat $S/$k)" = active ] || exit 3;;
@@ -389,11 +391,66 @@ def test_apply_says_what_is_left_when_the_rollback_also_fails(tmp_path):
     run, _ = _run(tmp_path, TRIM, "pinky@robot", "apply", home=home, stub=stub,
                   extra={"SYSTEMCTL_FAIL": "jupyter.service"})
     assert run.returncode == 1, run.stdout
-    assert "되돌리기도 실패" in run.stdout, run.stdout
-    left = [line for line in run.stdout.splitlines() if line.startswith("되돌리지 못함:")]
-    assert left == ["되돌리지 못함: sudo -n systemctl enable jupyter.service",
-                    "되돌리지 못함: sudo -n systemctl start jupyter.service"], run.stdout
+    assert "되돌리기에서도 명령이 실패했다" in run.stdout, run.stdout
+    left = [line for line in run.stdout.splitlines() if line.startswith("되돌리기 명령 실패:")]
+    assert left == ["되돌리기 명령 실패: sudo -n systemctl enable jupyter.service",
+                    "되돌리기 명령 실패: sudo -n systemctl start jupyter.service"], run.stdout
+    # 명령이 실패했다는 것만 안다: 항목이 이미 저장값일 수도 있으니 인자 없이 다시 불러 보라고 한다
+    assert "일부만 바뀐 채다" not in run.stdout and "인자 없이 다시" in run.stdout, run.stdout
     assert _state(tmp_path) == dict(GOOD, dm="inactive")  # 나머지는 상태 파일대로
+
+
+@pytest.mark.parametrize("mode", ["apply", "revert"])
+def test_a_systemctl_error_in_the_last_look_is_not_reported_as_confirmed(tmp_path, mode):
+    home, stub, calls = _robot(tmp_path)
+    if mode == "revert":
+        _saved(home)
+    (tmp_path / "sysstate" / "rclate_jac").write_text("1", encoding="utf-8")  # 바꾼 뒤 조회에서만 값을 찍고 오류
+    run, sent = _run(tmp_path, TRIM, "pinky@robot", mode, home=home, stub=stub)
+    assert len(sent) == 3
+    assert run.returncode == 3, run.stdout
+    assert f"{mode}는 끝났다" in run.stdout and "확인하지 못했다" in run.stdout, run.stdout
+
+
+def _link(path, target):
+    """심볼릭 링크를 만든다(Git Bash는 MSYS=winsymlinks:sys여야 진짜 링크로 보인다)."""
+    subprocess.run([BASH, "-c", 'MSYS=winsymlinks:sys ln -s "$1" "$2"', "_", target, path.name],
+                   cwd=path.parent, check=True)
+
+
+@pytest.mark.parametrize("mode, assume", [("apply", "0"), ("revert", "0"), ("revert", "1")])
+@pytest.mark.parametrize("kind", ["dir", "link_to_file", "broken_link"])
+def test_apply_and_revert_refuse_a_state_path_that_is_not_a_plain_file(tmp_path, mode, assume, kind):
+    home, stub, calls = _robot(tmp_path, state=dict(tgt="multi-user.target", jen="disabled", jac="inactive", dm="inactive"))
+    logs = home / "nav2fleet_real" / "logs"
+    f = logs / "cpu_trim_before.txt"
+    if kind == "dir":
+        f.mkdir()
+    elif kind == "link_to_file":
+        (logs / "real.txt").write_bytes(FULL.encode("utf-8"))
+        _link(f, "real.txt")
+    else:
+        _link(f, "nothere.txt")
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", mode, home=home, stub=stub, extra={"REVERT_ASSUME_1204": assume})
+    assert run.returncode == 1, run.stdout
+    assert "멈춤" in run.stdout and "보통 파일" in run.stdout, run.stdout
+    assert _mutations(calls) == []
+    assert not (logs / "nothere.txt").exists()  # 깨진 링크 너머에 새 파일을 쓰지 않았다
+    assert not list(logs.glob("cpu_trim_reverted_*.txt"))
+
+
+@pytest.mark.parametrize("mode", ["apply", "revert"])
+@pytest.mark.parametrize("content", [FULL.replace("jupyter_enabled=", "jupyter_enab\0led="),
+                                     FULL.replace("=enabled", "=enab\0led")])
+def test_apply_and_revert_refuse_a_state_file_with_a_nul_byte(tmp_path, mode, content):
+    home, stub, calls = _robot(tmp_path)
+    f = home / "nav2fleet_real" / "logs" / "cpu_trim_before.txt"
+    f.write_bytes(content.encode("utf-8"))
+    run, _ = _run(tmp_path, TRIM, "pinky@robot", mode, home=home, stub=stub)
+    assert run.returncode == 1, run.stdout
+    assert "멈춤" in run.stdout and "NUL" in run.stdout, run.stdout
+    assert _mutations(calls) == []
+    assert f.read_bytes() == content.encode("utf-8")
 
 
 def test_apply_tells_a_failed_last_look_apart_from_a_failed_change(tmp_path):
