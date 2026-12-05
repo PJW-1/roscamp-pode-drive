@@ -39,7 +39,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                                   "clean_wait_run_mode", "clean_static_obstacle",
                                   "clean_obstacle_wait_s", "clean_obstacle_reach_m",
-                                  "clean_obstacle_skip_rest", "skip_cancel_before_move"})
+                                  "clean_obstacle_skip_rest", "skip_cancel_before_move",
+                                  "clean_meet_eta_s", "clean_resume_pass_m", "clean_split_line",
+                                  "clean_parked_static"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
@@ -134,7 +136,7 @@ def test_zero_is_an_error_where_zero_does_not_mean_off(tmp_path, key):
 def test_zero_means_off_keys_are_the_documented_ones():
     assert ZERO_MEANS_OFF == frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s",
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
-                                        "nav_turn_rps"})
+                                        "nav_turn_rps", "clean_meet_eta_s", "clean_resume_pass_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

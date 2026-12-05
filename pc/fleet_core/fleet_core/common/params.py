@@ -15,10 +15,12 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_static_obstacle", "clean_obstacle_wait_s",
                        "clean_obstacle_reach_m", "clean_obstacle_skip_rest",
-                       "skip_cancel_before_move"})
+                       "skip_cancel_before_move", "clean_meet_eta_s", "clean_resume_pass_m",
+                       "clean_split_line", "clean_parked_static"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
-                            "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
+                            "battery_low_pct", "nav_pass_m", "nav_turn_rps", "clean_meet_eta_s",
+                            "clean_resume_pass_m"})
 # 값의 단위를 나타내는 키 끝말
 MEASURE_SUFFIXES = ("_s", "_m", "_mps", "_rps", "_pct", "_deg")
 # Pode 기본 blocked_after_s(계약에 없어 값을 따로 적는다)
@@ -158,6 +160,15 @@ class FleetParams:
     clean_obstacle_reach_m: float = 0.15
     # 켜면 오래 막힌 줄은 남은 부분만 건너뛰고 바퀴 끝에 한 번 다시 간다(TT-75 v2, clean_static_obstacle 필요)
     clean_obstacle_skip_rest: bool = False
+    # 청소 로봇 비키기 v2(12-06). 모두 끄면 12-05 동작과 같다
+    # 운반 로봇이 겹치는 곳에 이 시간 안에 닿을 때만 만남 · 겹침으로 본다(0이면 끔)
+    clean_meet_eta_s: float = 0.0
+    # 비켜 준 운반 로봇이 만남 점을 지나 이만큼 멀어지면 그 로봇의 base를 지금 자리부터만 본다(0이면 끔)
+    clean_resume_pass_m: float = 0.0
+    # 서 있는 운반 로봇 둘레(clean_conflict_reach_m)의 줄 조각만 건너뛰고 앞뒤는 청소한다
+    clean_split_line: bool = False
+    # 서 있는 운반 로봇은 몸 + 여유(clean_conflict_reach_m)만 보고 base · 띠 · 다가옴은 보지 않는다
+    clean_parked_static: bool = False
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
