@@ -1,4 +1,5 @@
-"""발자국 막힘 판정 Gazebo 칸 판정 도구: 몸-상자 틈, 상자 옆 상태 · 실패, 사건 수. ROS 없이 돈다."""
+"""발자국 막힘 판정 Gazebo 칸 판정 도구: 몸-상자 틈, 상자 때문에 기다림 · 실패, 사건 수.
+ROS 없이 돈다."""
 import math
 
 import pytest
@@ -7,6 +8,10 @@ from fleet_gz_sim import footprint_judge as fj
 # 몸: 앞 0.04, 뒤 0.08, 반폭 0.056인 사각형(시험용). 실제 판정은 nav2_params 다각형을 쓴다
 BODY = [(0.04, -0.056), (0.04, 0.056), (-0.08, 0.056), (-0.08, -0.056)]
 BOX = {"x": 1.715, "y": 0.746, "yaw": math.pi / 2, "sx": 0.08, "sy": 0.08}
+SPEC = [BOX["x"], BOX["y"], BOX["yaw"], 0.08, 0.08]
+SOUTH = -math.pi / 2
+# 상자 옆 다리의 끝 조각: 급행을 동쪽으로 X_E(1.63, 0.89)까지, 거기서 남쪽으로 N_E(1.63, 0.65)
+PATH = [[1.20, 0.89], [1.63, 0.89], [1.63, 0.65]]
 
 
 # ---- 다각형 틈 ----
@@ -22,7 +27,7 @@ def test_gap_is_zero_when_shapes_overlap_and_positive_when_apart():
 def test_gap_catches_an_offset_along_the_track_that_centre_distance_misses():
     """검토 반례: 옆 0.085 · 앞뒤 0.080이면 중심 거리 0.117(> 0.096)이지만
     몸 뒤쪽이 상자와 겹친다."""
-    pose = (1.63, 0.746 - 0.080, -math.pi / 2)  # 남쪽을 보고 상자를 0.08 지남: 뒤 0.08이 상자 쪽
+    pose = (1.63, 0.746 - 0.080, SOUTH)  # 남쪽을 보고 상자를 0.08 지남: 뒤 0.08이 상자 쪽
     assert math.dist(pose[:2], (BOX["x"], BOX["y"])) > 0.096
     assert fj.body_box_gap(pose, BODY, BOX) == 0.0
 
@@ -35,78 +40,151 @@ def test_gap_handles_a_concave_polygon_and_containment():
     assert fj.polygon_gap(notch, tiny) == 0.0 and fj.polygon_gap(tiny, notch) == 0.0
 
 
+# ---- 정한 값의 근거 ----
+def test_near_covers_the_pode_fsm_lookahead_and_the_waits_follow_its_timers():
+    params = pytest.importorskip("pode_fsm.params").FsmParams()
+    # 앞 판정은 앞 경로 0.5 m의 자세에 몸을 놓는다: 앞 끝 0.04를 더한 거리까지 막힘을 본다
+    assert fj.NEAR_M >= params.block_lookahead_m + 0.04
+    assert fj.BLOCK_MIN_S == params.block_report_s
+    assert fj.STAND_SPEED_MPS == params.stopped_speed_mps
+    assert fj.STAND_TURN_RPS == params.stopped_turn_rps
+    # 상자 때문에 기다림은 섬 1 s + LOCAL_YIELD 기다림 2 s보다 길다
+    assert fj.WAIT_MIN_S > params.block_report_s + params.local_wait_s
+
+
+# ---- 상자 기록: 바뀐 시각과 같은 시각의 자세는 상자가 있는 쪽 ----
+def test_a_pose_at_the_exact_add_or_remove_time_counts_as_box_present():
+    timeline = fj._Timeline([[5.0, {"obstacle_1": SPEC}], [60.0, {}]])
+    assert not timeline.present("obstacle_1", 4.999)
+    assert timeline.present("obstacle_1", 5.0)
+    assert timeline.present("obstacle_1", 60.0)
+    assert not timeline.present("obstacle_1", 60.001)
+
+
 # ---- 상자 옆 다리 판정 ----
 def why(out) -> str:
     return " | ".join(out["invalid"])
 
 
-def leg(truth, states=(), boxes=None, result="success", end_t=None):
-    boxes = [[5.0, {"obstacle_1": [BOX["x"], BOX["y"], BOX["yaw"], 0.08, 0.08]}], [60.0, {}]] \
-        if boxes is None else boxes
+def leg(truth, states=(), boxes=None, result="success", end_t=None, first_state="MOVING"):
+    boxes = [[5.0, {"obstacle_1": SPEC}], [60.0, {}]] if boxes is None else boxes
     return {"result": result, "sim_s": 10.0, "wall_s": 10.0,
-            "raw": {"truth": [list(p) for p in truth], "states": [list(s) for s in states],
-                    "boxes": boxes, "end_t": truth[-1][0] if end_t is None else end_t}}
+            "raw": {"truth": [list(p) for p in truth],
+                    "states": [[truth[0][0], first_state]] + [list(s) for s in states],
+                    "boxes": boxes, "path": PATH,
+                    "end_t": truth[-1][0] if end_t is None else end_t}}
 
 
-def southward(t0, y0, y1, step=0.01, dt=0.1):
+def drive(t0, y0, y1, step=0.01, dt=0.1, x=1.61):
+    """(t0, y0)에서 남쪽으로 step/dt m/s로 y1까지."""
     out, t, y = [], t0, y0
-    while y >= y1:
-        out.append((round(t, 3), 1.61, round(y, 4), -math.pi / 2))
+    while y >= y1 - 1e-9:
+        out.append((round(t, 3), x, round(y, 4), SOUTH))
         t, y = t + dt, y - step
     return out
 
 
-def test_a_leg_that_stops_beside_the_box_while_it_is_there_is_valid_and_counted():
-    truth = southward(10.0, 0.95, 0.90) + [(40.0, 1.61, 0.90, -math.pi / 2)]
-    states = [(12.0, "RECOVERING", 1.61, 0.90, -math.pi / 2),
-              (16.0, "BLOCKED", 1.61, 0.90, -math.pi / 2)]
-    out = fj.judge_leg(leg(truth, states), BODY)
-    assert out["valid"] and out["box_at_approach"]
-    assert out["min_gap_present_m"] > 0.0
-    assert [s["state"] for s in out["near_states"]] == ["RECOVERING", "BLOCKED"]
-    assert out["near_states"][0]["t"] == 12.0 and out["near_states"][0]["xy"] == [1.61, 0.9]
-    assert out["near_failure"] is False
+def stand(t0, t1, y, dt=0.1, x=1.61):
+    n = int(round((t1 - t0) / dt))
+    return [(round(t0 + i * dt, 3), x, y, SOUTH) for i in range(n + 1)]
 
 
-def test_states_far_from_the_box_or_after_it_is_gone_do_not_count():
-    truth = southward(10.0, 1.40, 0.90)
-    states = [(10.0, "RECOVERING", 1.61, 1.40, -math.pi / 2),   # 멀다
-              (70.0, "BLOCKED", 1.61, 0.90, -math.pi / 2)]      # 상자가 치워진 뒤
-    out = fj.judge_leg(leg(truth, states), BODY)
-    assert out["near_states"] == []
+def long_waits(out):
+    return [w for w in out["waits"] if w["s"] >= fj.WAIT_MIN_S]
+
+
+def test_standing_near_the_box_until_it_is_removed_is_a_box_wait():
+    truth = drive(10.0, 0.95, 0.90) + stand(10.6, 61.0, 0.89) + drive(61.1, 0.88, 0.60)
+    out = fj.judge_leg(leg(truth, [(12.0, "RECOVERING"), (16.0, "BLOCKED"), (62.0, "MOVING")]),
+                       BODY)
+    assert out["valid"] and out["box_at_approach"] and out["min_gap_present_m"] > 0.0
+    assert out["box_wait"] is True and out["passed_while_present"] is False
+    [wait] = long_waits(out)
+    assert wait["t0"] <= 12.0 and wait["t1"] == pytest.approx(60.0)
+    assert {"RECOVERING", "BLOCKED"} <= set(wait["states"]) and wait["xy0"][0] == 1.61
+
+
+def test_a_short_recovery_is_not_a_box_wait():
+    truth = drive(10.0, 0.95, 0.90) + stand(10.6, 12.6, 0.89) + drive(12.7, 0.88, 0.60)
+    out = fj.judge_leg(leg(truth, [(10.6, "RECOVERING"), (12.6, "MOVING")]), BODY)
+    assert long_waits(out) == [] and out["box_wait"] is False
+    assert out["passed_while_present"] is True  # 상자가 있는 동안 옆을 지나갔다
+
+
+def test_waiting_after_passing_the_box_while_it_is_there_is_not_a_box_wait():
+    truth = drive(10.0, 0.95, 0.60) + stand(13.6, 30.0, 0.59)
+    out = fj.judge_leg(leg(truth), BODY)
+    assert long_waits(out) and out["passed_while_present"] is True and out["box_wait"] is False
+
+
+def test_a_state_active_before_the_robot_comes_near_counts_once_it_is_near():
+    """RECOVERING으로 바뀐 것은 멀리서였고, 로봇이 그 상태로 상자 옆에 들어와 선다."""
+    truth = drive(10.0, 1.60, 1.00) + stand(16.1, 26.0, 0.99)
+    out = fj.judge_leg(leg(truth, first_state="RECOVERING"), BODY)
+    [wait] = long_waits(out)
+    assert wait["states"] == ["RECOVERING"] and out["box_wait"] is True
+
+
+def test_states_far_from_the_box_or_after_it_is_gone_make_no_wait():
+    truth = drive(10.0, 2.00, 1.95) + stand(10.6, 20.0, 1.94)  # 1 m 넘게 멀다
+    assert fj.judge_leg(leg(truth, [(11.0, "BLOCKED")]), BODY)["waits"] == []
+    late = drive(70.0, 0.95, 0.90) + stand(70.6, 80.0, 0.89)
+    assert fj.judge_leg(leg(late, [(71.0, "BLOCKED")]), BODY)["waits"] == []
 
 
 def test_a_leg_that_reaches_the_box_after_it_is_gone_is_invalid():
-    truth = southward(70.0, 0.95, 0.60)
-    out = fj.judge_leg(leg(truth), BODY)
+    out = fj.judge_leg(leg(drive(70.0, 0.95, 0.60)), BODY)
     assert not out["valid"] and "box gone" in why(out)
 
 
-def test_a_leg_without_the_box_or_never_near_it_is_invalid():
-    assert "no box" in why(fj.judge_leg(leg(southward(10, 0.95, 0.6), boxes=[]), BODY))
-    far = [(10.0, 0.30, 0.65, 0.0), (20.0, 0.50, 0.65, 0.0)]
+def test_a_leg_without_the_box_a_path_or_never_near_it_is_invalid():
+    assert "no box" in why(fj.judge_leg(leg(drive(10, 0.95, 0.6), boxes=[]), BODY))
+    no_path = leg(drive(10, 0.95, 0.6))
+    del no_path["raw"]["path"]
+    assert "no path" in why(fj.judge_leg(no_path, BODY))
+    far = [(10.0, 0.30, 0.20, 0.0), (20.0, 0.50, 0.20, 0.0)]
     assert "never near" in why(fj.judge_leg(leg(far), BODY))
 
 
 def test_contact_while_present_gives_zero_gap():
-    truth = [(10.0, 1.63, 0.95, -math.pi / 2), (11.0, 1.63, 0.80, -math.pi / 2)]
+    truth = [(10.0, 1.63, 0.95, SOUTH), (11.0, 1.63, 0.80, SOUTH)]
     out = fj.judge_leg(leg(truth, result="NAV_ABORTED"), BODY)
     assert out["min_gap_present_m"] == 0.0
 
 
-def test_a_failure_counts_near_only_beside_the_box_while_it_is_there():
-    near = fj.judge_leg(leg(southward(10, 0.95, 0.90), result="NAV_ABORTED"), BODY)
-    assert near["valid"] and near["near_failure"] is True
-    far_end = southward(10, 0.95, 0.90) + [(30.0, 1.61, 1.40, -math.pi / 2)]
-    far = fj.judge_leg(leg(far_end, result="timeout"), BODY)
-    assert far["near_failure"] is False and not far["valid"] and "failure away" in why(far)
-    late = southward(10, 0.95, 0.90) + [(70.0, 1.61, 0.90, -math.pi / 2)]
-    gone = fj.judge_leg(leg(late, result="NAV_ABORTED"), BODY)
-    assert gone["near_failure"] is False and not gone["valid"]
+def test_the_last_pose_at_the_remove_time_still_counts_for_contact():
+    truth = [(50.0, 1.63, 1.00, SOUTH), (60.0, 1.63, 0.80, SOUTH), (60.1, 1.63, 0.70, SOUTH)]
+    assert fj.judge_leg(leg(truth), BODY)["min_gap_present_m"] == 0.0
+
+
+def test_a_failure_after_a_blocked_wait_counts_even_when_the_box_is_gone_by_then():
+    """상자에 오래 막혔다가 상자가 치워진 뒤 시간 초과: 진짜 실패이고 버리지 않는다."""
+    truth = drive(10.0, 0.95, 0.90) + stand(10.6, 80.0, 0.89)
+    out = fj.judge_leg(leg(truth, [(12.0, "BLOCKED")], result="timeout"), BODY)
+    assert out["valid"] and out["blocked"] and out["box_failure"] is True
+
+
+def test_a_failure_beside_the_box_without_a_wait_counts():
+    truth = [(10.0, 1.61, 0.95, SOUTH), (10.2, 1.61, 0.90, SOUTH)]
+    out = fj.judge_leg(leg(truth, result="NAV_ABORTED"), BODY)
+    assert out["valid"] and not out["blocked"] and out["box_failure"] is True
+
+
+def test_a_failure_away_from_the_box_with_no_wait_makes_the_run_invalid():
+    truth = drive(10.0, 0.95, 0.60, step=0.05) + [(20.0, 0.50, 0.30, SOUTH)]
+    out = fj.judge_leg(leg(truth, result="NOT_ACCEPTED"), BODY)
+    assert out["box_failure"] is False and not out["valid"] and "failure away" in why(out)
+
+
+def test_the_end_pose_is_the_last_sample_at_or_before_the_result():
+    """drive_check는 결과 뒤 0.3 s 더 받는다. 그 뒤 표본으로 끝 자세를 정하지 않는다."""
+    truth = [(10.0, 1.61, 0.95, SOUTH), (10.2, 1.61, 0.90, SOUTH), (10.5, 0.50, 0.30, SOUTH)]
+    out = fj.judge_leg(leg(truth, result="NAV_ABORTED", end_t=10.2), BODY)
+    assert out["box_failure"] is True and out["valid"]
 
 
 def test_a_slow_leg_is_invalid():
-    record = leg(southward(10, 0.95, 0.90))
+    record = leg(drive(10, 0.95, 0.90))
     record["wall_s"] = 12.0  # 실시간 비 0.83
     assert "real time" in why(fj.judge_leg(record, BODY))
 

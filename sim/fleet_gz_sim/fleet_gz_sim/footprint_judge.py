@@ -1,6 +1,6 @@
 """발자국 막힘 판정(block_footprint) Gazebo 칸의 판정 도구. ROS 없이 돈다.
 칸 A(선 옆 상자): drive_check --raw JSON의 상자 옆 다리에서
-  몸-상자 틈, 상자 옆 상태, 상자 옆 실패를 본다.
+  몸-상자 틈, 상자 때문에 기다림, 상자 때문에 실패를 본다.
 칸 B(v7 회귀): 시나리오 모니터 events.csv에서 LOCAL_YIELD 일화 수와 BLOCKED_WAIT 수를 센다.
   python3 -m fleet_gz_sim.footprint_judge side_box run1_off.json run2_on.json ...
   python3 -m fleet_gz_sim.footprint_judge events <결과>/events.csv ...
@@ -14,7 +14,15 @@ import json
 import math
 from pathlib import Path
 
-NEAR_M = 0.20  # 몸-상자 틈이 이만큼 안이면 "상자 옆"(RPP 충돌 앞보기 0.6 s x 0.12 m/s보다 넉넉히)
+# 몸-상자 틈이 이만큼 안이면 "상자 옆". pode_fsm 앞 판정은 앞 경로 block_lookahead_m(0.5 m)의 자세에
+# 몸(앞 끝 0.04 m)을 놓아 보므로 0.54 m 안의 물체에 설 수 있다. 0.01 m를 더한다
+NEAR_M = 0.55
+# 섬: pode_fsm stopped_speed_mps · stopped_turn_rps와 같은 값, STAND_WINDOW_S 동안의 평균으로 본다
+STAND_SPEED_MPS = 0.02
+STAND_TURN_RPS = 0.1
+STAND_WINDOW_S = 0.5
+BLOCK_MIN_S = 1.0  # 막힌 구간: pode_fsm block_report_s(1 s 넘게 서면 앞을 본다)
+WAIT_MIN_S = 5.0  # 상자 때문에 기다림: 섬 1 s + LOCAL_YIELD 기다림 2 s를 넉넉히 넘는 길이
 MIN_RTF = 0.9
 BOX = "obstacle_1"
 STOP_STATES = ("RECOVERING", "BLOCKED")
@@ -86,7 +94,8 @@ def body_box_gap(pose, footprint, box: dict) -> float:
 
 # ---- 칸 A: 상자 옆 다리 ----
 class _Timeline:
-    """drive_check --raw의 상자 기록 [[t, {이름: [x, y, yaw, sx, sy]}], ...]."""
+    """drive_check --raw의 상자 기록 [[t, {이름: [x, y, yaw, sx, sy]}], ...](t는 표시의 시각).
+    바뀐 시각과 같은 시각은 상자가 있는 쪽으로 본다(놓은 시각 · 치운 시각 모두, 보수적인 쪽)."""
 
     def __init__(self, entries):
         self.entries = sorted(([float(t), dict(boxes)] for t, boxes in entries),
@@ -100,19 +109,61 @@ class _Timeline:
         return None
 
     def present(self, name: str, t: float) -> bool:
-        now = None
+        before = at_or_before = None
         for at, boxes in self.entries:
             if at > t:
                 break
-            now = boxes
-        return now is not None and name in now
+            if at < t:
+                before = boxes
+            at_or_before = boxes
+        return any(b is not None and name in b for b in (before, at_or_before))
+
+
+def _state_at(states, t: float) -> str | None:
+    """[[t, 상태], ...]에서 t에 걸려 있던 상태(바뀐 시각이 t 이하인 마지막)."""
+    now = None
+    for at, state in states:
+        if at > t:
+            break
+        now = state
+    return now
+
+
+def _standing(truth, i: int) -> bool:
+    t, x, y, yaw = truth[i]
+    j = i
+    while j > 0 and truth[j][0] > t - STAND_WINDOW_S:
+        j -= 1
+    dt = t - truth[j][0]
+    if dt < STAND_WINDOW_S:
+        return False  # 창을 채울 표본이 없다
+    turn = abs(math.remainder(yaw - truth[j][3], math.tau))
+    return (math.dist((x, y), truth[j][1:3]) / dt < STAND_SPEED_MPS
+            and turn / dt < STAND_TURN_RPS)
+
+
+def _along(path, point) -> float:
+    """꺾은선 path 위에서 point에 가장 가까운 자리까지의 길이."""
+    best, best_s, s = math.inf, 0.0, 0.0
+    for a, b in zip(path, path[1:], strict=False):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        u = 0.0 if length == 0 else max(0.0, min(1.0, ((point[0] - a[0]) * dx
+                                                       + (point[1] - a[1]) * dy) / length ** 2))
+        d = math.hypot(point[0] - a[0] - u * dx, point[1] - a[1] - u * dy)
+        if d < best:
+            best, best_s = d, s + u * length
+        s += length
+    return best_s
 
 
 def judge_leg(record: dict, footprint, box_name: str = BOX, near_m: float = NEAR_M) -> dict:
-    """상자 옆 다리 하나. valid가 거짓이면 invalid에 까닭(그 판은 버리고 같은 쪽을 하나 더 돈다)."""
+    """상자 옆 다리 하나. valid가 거짓이면 invalid에 까닭(그 판은 버리고 같은 쪽을 하나 더 돈다).
+    waits: 상자가 놓여 있고 상자 옆이며 (상태 RECOVERING/BLOCKED 또는 섬)인 표본이 이어진 구간."""
     raw = record["raw"]
     out = {"result": record["result"], "valid": True, "invalid": [], "box_at_approach": None,
-           "min_gap_present_m": None, "near_states": [], "near_failure": None}
+           "min_gap_present_m": None, "passed_while_present": None, "waits": [],
+           "blocked": False, "box_wait": False, "box_failure": None}
 
     def bad(reason):
         out["valid"] = False
@@ -124,32 +175,61 @@ def judge_leg(record: dict, footprint, box_name: str = BOX, near_m: float = NEAR
     boxes = _Timeline(raw.get("boxes") or [])
     box = boxes.first(box_name)
     truth = [tuple(p) for p in raw.get("truth") or []]
+    path = raw.get("path")
     if box is None:
         bad("no box during the leg")
         return out
-    gaps = [(t, body_box_gap((x, y, yaw), footprint, box)) for t, x, y, yaw in truth]
-    near = next((t for t, g in gaps if g <= near_m), None)
-    if near is None:
+    if not path or len(path) < 2:
+        bad("no path in the record")
+        return out
+    gaps = [body_box_gap(p[1:4], footprint, box) for p in truth]
+    present = [boxes.present(box_name, p[0]) for p in truth]
+    near = [g <= near_m for g in gaps]
+    first = next((i for i, n in enumerate(near) if n), None)
+    if first is None:
         bad("never near the box")
         return out
-    out["box_at_approach"] = boxes.present(box_name, near)
-    if not out["box_at_approach"]:
+    out["box_at_approach"] = present[first]
+    if not present[first]:
         bad("box gone before the robot came near")
-    present = [g for t, g in gaps if boxes.present(box_name, t)]
-    out["min_gap_present_m"] = round(min(present), 4) if present else None
-    for t, state, x, y, yaw in raw.get("states") or []:
-        if state in STOP_STATES and boxes.present(box_name, t) \
-                and body_box_gap((x, y, yaw), footprint, box) <= near_m:
-            out["near_states"].append({"t": t, "state": state, "xy": [x, y]})
+    held = [g for g, on in zip(gaps, present, strict=True) if on]
+    out["min_gap_present_m"] = round(min(held), 4) if held else None
+    s_box = _along(path, (box["x"], box["y"]))
+    out["passed_while_present"] = any(on and _along(path, p[1:3]) >= s_box
+                                      for p, on in zip(truth, present, strict=True))
+    states = sorted((float(t), str(state)) for t, state, *_ in raw.get("states") or [])
+    wait = None
+    for i, p in enumerate(truth):
+        state = _state_at(states, p[0])
+        stopped = state in STOP_STATES or _standing(truth, i)
+        if present[i] and near[i] and stopped:
+            if wait is None:
+                wait = {"t0": p[0], "t1": p[0], "xy0": [p[1], p[2]], "states": set()}
+            wait["t1"] = p[0]
+            if state in STOP_STATES:
+                wait["states"].add(state)
+        elif wait is not None:
+            out["waits"].append(wait)
+            wait = None
+    if wait is not None:
+        out["waits"].append(wait)
+    for w in out["waits"]:
+        w["s"] = round(w["t1"] - w["t0"], 3)
+        w["states"] = sorted(w["states"])
+    out["blocked"] = any(w["s"] >= BLOCK_MIN_S for w in out["waits"])
+    out["box_wait"] = (any(w["s"] >= WAIT_MIN_S for w in out["waits"])
+                       and not out["passed_while_present"])
     if record["result"] == "success":
-        out["near_failure"] = False
-    else:
-        end_t = raw.get("end_t", truth[-1][0] if truth else 0.0)
-        end = truth[-1] if truth else None
-        out["near_failure"] = bool(end is not None and boxes.present(box_name, end_t)
-                                   and body_box_gap(end[1:4], footprint, box) <= near_m)
-        if not out["near_failure"]:
-            bad("failure away from the box or after it was gone")
+        out["box_failure"] = False
+        return out
+    end_t = raw.get("end_t", truth[-1][0] if truth else 0.0)
+    ended = [i for i, p in enumerate(truth) if p[0] <= end_t]
+    near_end = bool(ended and near[ended[-1]]
+                    and boxes.present(box_name, end_t))
+    # 막힌 구간 뒤의 실패는 상자가 그 사이 치워졌어도 상자 때문인 실패로 센다
+    out["box_failure"] = out["blocked"] or near_end
+    if not out["box_failure"]:
+        bad("failure away from the box with no blocked wait before it")
     return out
 
 

@@ -105,6 +105,7 @@ class _RawNode(_FakeNode):
     """보내는 동안 자세 · 상태 · 상자 기록이 쌓이는 가짜."""
     def __init__(self):
         super().__init__()
+        self.state = type("S", (), {"state": "IDLE"})()
         self.state_log, self.box_log = [], []
         self.boxes, self.box_specs = {}, {"obstacle_1": [1.7, 0.7, 0.0, 0.08, 0.08]}
         self.truth.append((1.0, 0.0, 0.0, 0.0))  # 보내기 전 자세는 이 다리에 들지 않는다
@@ -112,7 +113,7 @@ class _RawNode(_FakeNode):
     def send(self, step):
         with self.lock:
             self.truth += [(2.0, 0.49, 0.625, 1.9), (3.0, 0.6, 0.6, 1.0)]
-            self.state_log.append((2.5, "RECOVERING", 0.49, 0.625, 1.9))
+            self.state_log.append((2.5, "RECOVERING"))
             self.box_log.append((2.8, {}))
         return {"done": True, "success": False, "reason": "NAV_ABORTED", "handle": None}
 
@@ -120,20 +121,40 @@ class _RawNode(_FakeNode):
         return self.truth[-1]
 
 
-def test_run_step_with_raw_keeps_poses_states_and_box_times_of_the_leg():
+def test_run_step_with_raw_keeps_poses_states_boxes_and_the_path_of_the_leg():
     from fleet_core.fleet_map import load_fleet_map
     from fleet_gz_sim import stage2_plan as sp
-    site = load_fleet_map("v7")
-    step = sp.build(site, "corridor")[0]
+    site = load_fleet_map("d2")
+    step = sp.build(site, "side_box")[0]
     node = _RawNode()
     out = drive_check.run_step(node, site, step, timeout=1.0, raw=True)
     raw = out["raw"]
     assert raw["truth"] == [[2.0, 0.49, 0.625, 1.9], [3.0, 0.6, 0.6, 1.0]]
-    assert raw["states"] == [[2.5, "RECOVERING", 0.49, 0.625, 1.9]]
-    # 다리 시작 때 놓여 있던 상자부터 적는다(시각은 그때 마지막 자세 시각)
+    # 다리 시작 때 걸려 있던 상태와 놓여 있던 상자부터 적는다(시각은 그때 마지막 자세 시각)
+    assert raw["states"] == [[1.0, "IDLE"], [2.5, "RECOVERING"]]
     assert raw["boxes"] == [[1.0, {"obstacle_1": [1.7, 0.7, 0.0, 0.08, 0.08]}], [2.8, {}]]
     assert raw["end_t"] == 3.0
+    assert raw["path"] == [[round(x, 4), round(y, 4)] for x, y, *_ in step.poses]
+    assert len(raw["path"]) >= 2
     assert "raw" not in drive_check.run_step(_FakeNode(), site, step, timeout=1.0)
+
+
+def test_box_changes_carry_the_marker_stamp_not_the_receive_time():
+    msg = _array(marker_specs([_Occ(1, 1.715, 0.746)], (0.08, 0.08, 0.25)))
+    for m in msg.markers:
+        m.header.stamp.sec, m.header.stamp.nanosec = 60, 500_000_000
+    assert drive_check.marker_stamp(msg) == pytest.approx(60.5)
+    assert drive_check.marker_stamp(MarkerArray()) is None
+    empty = _array(marker_specs([], (0.08, 0.08, 0.25)))  # 지우기 표시뿐이고 시각 0
+    assert drive_check.marker_stamp(empty) is None
+
+
+def test_state_changes_carry_the_state_stamp_or_fall_back_to_the_last_pose_time():
+    from fleet_interfaces.msg import RobotState
+    msg = RobotState(state="BLOCKED")
+    msg.stamp.sec, msg.stamp.nanosec = 12, 250_000_000
+    assert drive_check.state_stamp(msg, 11.0) == pytest.approx(12.25)
+    assert drive_check.state_stamp(RobotState(state="BLOCKED"), 11.0) == 11.0
 
 
 def test_raw_is_off_unless_asked():

@@ -72,6 +72,23 @@ def box_specs(msg) -> dict[str, list[float]]:
             if m.action == Marker.ADD and m.type == Marker.CUBE and m.ns == "obstacles"}
 
 
+def _seconds(stamp) -> float:
+    return stamp.sec + stamp.nanosec * 1e-9
+
+
+def marker_stamp(msg) -> float | None:
+    """상자 표시 묶음의 시각(obstacle_node가 모든 표시에 같은 sim 시각을 넣는다).
+    없거나 0이면 None."""
+    t = _seconds(msg.markers[0].header.stamp) if msg.markers else 0.0
+    return t if t > 0.0 else None
+
+
+def state_stamp(msg, fallback: float) -> float:
+    """RobotState의 시각. 0이면 fallback(그때 받은 마지막 실제 위치 시각)."""
+    t = _seconds(msg.stamp)
+    return t if t > 0.0 else fallback
+
+
 def load_footprint(path: str | None = None) -> list[tuple[float, float]] | None:
     """pode_nav_config nav2_params의 local costmap 발자국(base_footprint 틀). 못 읽으면 None."""
     import yaml
@@ -111,9 +128,9 @@ class DriveCheck(Node):
         self.boxes: dict[str, tuple[float, float]] = {}  # 지금 놓인 상자
         self.box_min: dict[str, float] = {}  # 이동마다: 상자 -> 놓인 동안 가장 짧은 거리
         self.amcl: list[tuple[float, float, float]] = []  # 이동마다: (sim t, x, y)
-        # --raw: 상태가 바뀐 때(sim t, 상태, x, y, yaw)와
-        # 상자 묶음이 온 때(sim t, 이름 -> 자리 · 크기).
-        # 시각은 그때 받은 마지막 실제 위치의 시각이다
+        # --raw: 상태가 바뀐 때(sim t, 상태)와 상자 묶음이 바뀐 때(sim t, 이름 -> 자리 · 크기).
+        # 시각은 메시지의 시각(RobotState.stamp, 표시 header.stamp),
+        # 없으면 그때 받은 마지막 실제 위치 시각
         self.state_log: list[tuple] = []
         self.box_log: list[tuple] = []
         self.box_specs: dict[str, list[float]] = {}
@@ -140,7 +157,7 @@ class DriveCheck(Node):
             if not self.states or self.states[-1] != msg.state:
                 self.states.append(msg.state)
                 if self.truth:
-                    self.state_log.append((self.truth[-1][0], msg.state, *self.truth[-1][1:]))
+                    self.state_log.append((state_stamp(msg, self.truth[-1][0]), msg.state))
 
     def _on_truth(self, msg):
         p = msg.pose.pose
@@ -162,7 +179,9 @@ class DriveCheck(Node):
             self.boxes = box_centres(msg)
             self.box_specs = box_specs(msg)
             if self.truth:
-                self.box_log.append((self.truth[-1][0], dict(self.box_specs)))
+                t = marker_stamp(msg)
+                self.box_log.append((self.truth[-1][0] if t is None else t,
+                                     dict(self.box_specs)))
 
     def _on_plan(self, msg):
         with self.lock:
@@ -222,8 +241,8 @@ def run_step(node: DriveCheck, site, step, timeout: float, raw: bool = False) ->
         node.states, node.plans, node.box_min, node.amcl = [], [], {}, []
         first = len(node.truth)
         if raw:  # 다리 시작 때 놓여 있던 상자부터 적는다
-            node.state_log = []
             start_t = node.truth[-1][0] if node.truth else 0.0
+            node.state_log = [(start_t, node.state.state)] if node.state is not None else []
             node.box_log = [(start_t, dict(node.box_specs))]
     wall = time.monotonic()
     record = node.send(step)
@@ -275,8 +294,8 @@ def run_step(node: DriveCheck, site, step, timeout: float, raw: bool = False) ->
             out["gap_corner_body_min_m"] = round(body, 3)
     if raw:
         out["raw"] = {"truth": [[round(v, 4) for v in p] for p in truth],
-                      "states": [[round(t, 4), state, *(round(v, 4) for v in pose)]
-                                 for t, state, *pose in state_log],
+                      "states": [[round(t, 4), state] for t, state in state_log],
+                      "path": [[round(p[0], 4), round(p[1], 4)] for p in step.poses or ()],
                       "boxes": [[round(t, 4), {name: [round(v, 4) for v in spec]
                                                for name, spec in boxes.items()}]
                                 for t, boxes in box_log],
