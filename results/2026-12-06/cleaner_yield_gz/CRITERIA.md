@@ -52,6 +52,14 @@
 - 판정 못 함: 2절의 판 수 부족, 또는 S1이 판정 못 함.
 - 장면 둘의 판정을 따로 적는다. 칸의 종합은 "두 장면 모두 불합격이 아니고 적어도 한 장면에서 합격"이면 합격.
 
+### 3.5 1단계 칸 (2026-12-06 주 세션, 1단계 판을 하나도 돌리기 전에 더함)
+
+- 브랜치 `exp/cleaner-yield-v2-gz-2026-12-06` = 비키기 v2 관제 코드(`feat/cleaner-yield-v2-2026-12-06` `45083391`) + 이 장면 · 지표 도구(`exp/cleaner-yield-gz-2026-12-06`). 빌드 `~/gg_build/w6-yield1gz`.
+- 칸 `stage1`: `clean_meet_eta_s: 8.0`, `clean_resume_pass_m: 0.30`, `clean_split_line: true`, `clean_parked_static: true`, `clean_hold_check: all`, `clean_base_check: all`(`scripts/scenes.py` CELLS). 값은 설계 문서 `docs/design_cleaner_yield_v2_2026-12-06.md` 5절 머리 없는 판 "넷 다(eta 8)"와 같다. hold · base 검사를 기준선과 같게 둔 까닭: 0단계(`ahead`) 결과와 섞지 않고 1단계 코드 효과만 따로 잰다.
+- 기준선: 같은 빌드에서 `baseline`을 다시 돈다(2절 "같은 빌드"). 네 플래그는 끈 채다. 0단계 판의 기준선 판은 이 견줌에 쓰지 않는다.
+- 판 수 · 순서: 0단계와 같다(fleet8 칸마다 5판, p3park 칸마다 3판, ABBA 번갈아). 판정은 2 · 3절(3.1 ~ 3.4) 그대로, 판정 도구 `scripts/g9b_judge.py --test stage1`.
+- 적을 것(판정에 쓰지 않음): `CLEAN_HOME_PULLED`(시간 문턱으로 집 다리를 거둠) · `CLEAN_LINE_SPLIT`(줄 조각 건너뜀) 사건 수. 관제 코드에 남은 지적 셋(설계 문서 "고침-검토 3회 뒤 남은 지적")은 모두 `clean_meet_eta_s`를 켤 때 걸리므로, 집 다리 보내기 · 거두기가 되풀이되는 판(같은 판에서 `CLEAN_HOME_PULLED` 3번 넘게)은 따로 적는다.
+
 ## 4. 적을 것 (판정에는 쓰지 않음)
 
 - 만남 꼴(가로지름 · 같은 방향 · 마주 옴 · 서 있음)별 사건 수와 앞섬 · 다시 감 늦음 중앙값.
@@ -65,4 +73,4 @@
 
 ## 바꾼 기록
 
-- (없음)
+- 2026-12-06, 1단계 판 전: 3.5절(1단계 칸 `stage1`)을 더했다. 0단계 판(진행 중)의 판정 규칙은 바꾸지 않았다.

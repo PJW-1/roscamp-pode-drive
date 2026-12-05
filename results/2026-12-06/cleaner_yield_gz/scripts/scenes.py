@@ -44,6 +44,10 @@ BASE = {"clean_static_obstacle": "true", "clean_obstacle_skip_rest": "true",
 CELLS = {
     "baseline": {"clean_hold_check": "all", "clean_base_check": "all"},
     "stage0": {"clean_hold_check": "ahead", "clean_base_check": "ahead"},
+    # 1단계(12-06 주 세션, 판 전): 비키기 v2 네 플래그를 머리 없는 판 "넷 다(eta 8)"와 같은 값으로 켜고,
+    # hold · base 검사는 기준선(all)과 같게 둔다(코드 효과만 따로 잰다). CRITERIA.md 3.5절
+    "stage1": {"clean_hold_check": "all", "clean_base_check": "all", "clean_meet_eta_s": "8.0",
+               "clean_resume_pass_m": "0.30", "clean_split_line": "true", "clean_parked_static": "true"},
 }
 
 # 로봇 쪽(12-05 V6과 같다): 청소 로봇 FollowWall, static_watch 켬, 끼임 판정 match
