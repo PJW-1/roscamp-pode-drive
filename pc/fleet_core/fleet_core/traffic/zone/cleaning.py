@@ -319,6 +319,7 @@ def _ahead(here, edges, limit: float) -> list:
 
 # ---- 띠를 따라 처음으로 pts에서 reach 안에 드는 곳까지 거리(clean_meet_eta_s). 안 들면 None ----
 def _first_meet(band, pts, reach: float, step: float):
+    """실제 드는 곳보다 늦지 않고, 최대 step 이르다(표본 사이에서만 닿아도)."""
     if len(band) == 1:
         return 0.0 if _path_gap(band[0], pts) <= reach else None
     walked = 0.0
@@ -327,15 +328,44 @@ def _first_meet(band, pts, reach: float, step: float):
         near = (point_segment_distance(pts[0], a, b) if len(pts) == 1
                 else min(_segments_gap(a, b, c, d) for c, d in pairwise(pts)))
         if near <= reach:
-            for n in range(math.ceil(span / step) + 1):
-                s = min(n * step, span)
-                t = s / span if span else 0.0
-                if _path_gap((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), pts) <= reach:
-                    # 실제로 드는 곳은 앞 표본과 이 표본 사이: 앞 표본을 돌려준다(늦게 잡지 않는다)
-                    return walked + max(0.0, s - step)
-            return walked  # 표본 사이에서만 닿았다: 구간 처음으로 본다(이르게 잡는다)
+            ways = pairwise(pts) if len(pts) > 1 else [(pts[0], pts[0])]
+            found = [s for c, d in ways if (s := _entry(a, b, c, d, reach, step)) is not None]
+            # 수치로 못 찾으면(스치는 꼴) 구간 처음으로 본다(이르게 잡는다)
+            return walked + (min(found) if found else 0.0)
         walked += span
     return None
+
+
+def _entry(a, b, c, d, reach: float, step: float):
+    """선분 a→b를 따라 선분 c-d에서 reach 안에 처음 드는 곳까지 거리(늦지 않게, step 안).
+    안 들면 None.
+    a→b 위 점에서 c-d까지 거리는 볼록하다: 가장 가까운 곳을 찾고, 그 앞을 반씩 나눠 찾는다."""
+    span = math.dist(a, b)
+
+    def gap(s):
+        t = s / span if span else 0.0
+        return point_segment_distance((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), c, d)
+
+    lo, hi = 0.0, span
+    while hi - lo > 1e-6:
+        m1, m2 = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+        if gap(m1) <= gap(m2):
+            hi = m2
+        else:
+            lo = m1
+    best = (lo + hi) / 2
+    if gap(best) > reach:
+        return None
+    if gap(0.0) <= reach:
+        return 0.0
+    lo, hi = 0.0, best  # gap(lo) > reach >= gap(hi)
+    while hi - lo > step / 2:
+        mid = (lo + hi) / 2
+        if gap(mid) <= reach:
+            hi = mid
+        else:
+            lo = mid
+    return lo
 
 
 # ---- 꺾은선에서 지금 자리에 가장 가까운 점부터 끝까지 ----
@@ -1056,28 +1086,36 @@ class Cleaning:
             self._event("INFO", "CLEAN_YIELD", f"gives up the way to ({end[0]:.3f}, {end[1]:.3f}) "
                         f"for {changed.name}: its way changed, that point is in it", m.name)
         if job.homing:
-            if self.params.clean_meet_eta_s > 0 and job.goal_id is not None:
-                self._clean_pull_home(m, job)
+            if self.params.clean_meet_eta_s > 0:
+                # 집 다리를 거두게 한 로봇도 지나가면 지운다(안 지우면 그 로봇의 먼 새 길도 곧 만남)
+                if job.yield_for:
+                    self._clean_forget_yield(m, job)
+                if job.goal_id is not None:
+                    self._clean_pull_home(m, job)
             return False
         if going_out and changed is None:
             return True
         other, why = self._clean_meeting(m, job)
         if other is None:
-            # 비켜 준 로봇의 남은 길에서 벗어났을 때만 만남 시계를 지운다(선 채 만남과 같은 기준)
-            last = self._robots.get(job.yield_for)
-            if last is None or self._clear_of(m, last):
-                job.yield_for, job.yield_since, job.tuck_for = "", None, ""
-                job.yield_way = None
+            self._clean_forget_yield(m, job)
             return False
         self._clean_make_way(m, other, why)
         return True
+
+    def _clean_forget_yield(self, m, job) -> None:
+        """비켜 준 로봇의 남은 길에서 벗어났을 때만 만남 시계를 지운다(선 채 만남과 같은 기준)."""
+        last = self._robots.get(job.yield_for)
+        if last is None or self._clear_of(m, last):
+            job.yield_for, job.yield_since, job.tuck_for = "", None, ""
+            job.yield_way = None
 
     def _clean_pull_home(self, m, job) -> None:
         """clean_meet_eta_s: 운반 로봇이 멀어 보낸 집 다리를, 그 로봇이 겹치는 곳에 이 시간 안에 닿게
         되면 거둔다(끔이면 보내지 않았을 다리). 그 뒤는 끔과 같다: 집 다리는 _clean_conflict로 다시 보고
         선 동안은 _clean_idle_meeting이 비킨다. 그 로봇은 yield_for로 적어 둔다(시간 문턱 떨림 막기)."""
         leg = job.leg
-        if leg is None or leg.kind != BACK:
+        # 막혀서 Nav2 goal로 다시 보낸 집 다리(BACK_NAV)도 같은 시간 문턱으로 보냈다
+        if leg is None or leg.kind not in (BACK, BACK_NAV):
             return
         rest = self._clean_rest(m, job)
         if len(rest) < 2:

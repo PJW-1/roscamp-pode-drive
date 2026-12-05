@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
-from fleet_core.traffic.zone.cleaning import BACK, LINE, LINES, Meet, _first_meet
+from fleet_core.traffic.zone.cleaning import BACK, BACK_NAV, LINE, LINES, Meet, _first_meet
 from fleet_core.traffic.zone.controller import ZoneTraffic
 from fleet_core.traffic.zone.robots import Goal, MoveOrder
 from fleet_core.traffic.zone.routes import NAV_GOAL, Route, eta_speed
@@ -464,14 +464,14 @@ def test_on_a_homing_cleaner_yields_to_a_robot_waiting_at_a_base_end_for_a_node_
     assert job.away_from == "pode1" and job.leg is not None and job.goal_id is not None
 
 
-def _home_leg_in_the_aisle(limit, at_x):
+def _home_leg_in_the_aisle(limit, at_x, kind=BACK):
     """집으로 가는 다리가 가운데 통로를 서쪽으로 가는 중이고, pode1이 at_x에서 서쪽으로 온다."""
     t, c, o = _traffic(cleaner=(1.0, AISLE_Y), other=(1.9, AISLE_Y), clean_meet_eta_s=limit)
     job = t._cleaners[CLEANER_NAME]
     _place(t, "pode1", (at_x, AISLE_Y))
     _drive(o, (at_x, AISLE_Y), (0.3, AISLE_Y))
     job.homing, job.stage = True, BACK
-    t._clean_send(c, job, t._leg(BACK, "P-1", [(1.0, AISLE_Y), (0.4, AISLE_Y)], 0.0))
+    t._clean_send(c, job, t._leg(kind, "P-1", [(1.0, AISLE_Y), (0.4, AISLE_Y)], 0.0))
     t.take_output()
     return t, c, job
 
@@ -543,3 +543,59 @@ def test_on_a_split_piece_started_from_its_start_keeps_its_progress():
     t._clean_cancel(c, job)
     t._clean_requeue(c, job)
     assert math.dist(job.segs[n][0], w.at(a, b, 0.2)) < 1e-6
+
+
+# ---- Codex 2차(12-06) ----
+def test_on_a_home_leg_sent_as_a_nav_goal_is_pulled_too():
+    """막혀서 Nav2 goal(BACK_NAV)로 다시 보낸 집 다리도 같은 시간 문턱으로 보냈으니 같이 거둔다."""
+    p = load_params()
+    speed, reach = eta_speed(p, NAV_GOAL), p.clean_conflict_reach_m
+    t, c, job = _home_leg_in_the_aisle(1.0, 1.0 + reach + 0.5 * speed, kind=BACK_NAV)
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.goal_id is None and job.homing
+    assert any(getattr(e, "code", "") == "CLEAN_HOME_PULLED" for e in t.take_output())
+
+
+def test_on_after_a_pulled_home_leg_the_robot_passed_a_far_new_meeting_does_not_pull_again():
+    """다리를 거두게 한 로봇이 지나가면 yield_for를 지운다.
+    안 지우면 그 로봇의 먼 새 길도 곧 만남으로 보았다."""
+    p = load_params()
+    speed, reach = eta_speed(p, NAV_GOAL), p.clean_conflict_reach_m
+    t, c, job = _home_leg_in_the_aisle(1.0, 1.0 + reach + 0.5 * speed)
+    o = t._robots["pode1"]
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.goal_id is None and job.yield_for == "pode1"
+    # 그 로봇은 지나가 남쪽 아래 통로에 있다(청소 로봇은 그 길 밖)
+    _place(t, "pode1", (1.66, 0.15))
+    _drive(o, (1.66, 0.15), (1.9, 0.15))
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.yield_for == ""
+    # 같은 로봇이 멀리서 다시 통로로 온다: 끔과 같이 시간으로 보아 다리를 두고 간다
+    far = 1.0 + reach + 2.0 * speed
+    _place(t, "pode1", (far, AISLE_Y))
+    _drive(o, (far, AISLE_Y), (0.3, AISLE_Y))
+    t._clean_send(c, job, t._leg(BACK, "P-1", [(1.0, AISLE_Y), (0.4, AISLE_Y)], 0.0))
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.goal_id is not None
+
+
+def test_off_a_homing_cleaner_keeps_yield_for():
+    """끔이면 집으로 가는 동안 yield_for를 건드리지 않는다(바탕과 같다)."""
+    t, c, job = _home_leg_in_the_aisle(0.0, 1.66)
+    job.yield_for = "pode1"
+    _place(t, "pode1", (1.66, 0.15))
+    _drive(t._robots["pode1"], (1.66, 0.15), (1.9, 0.15))
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.yield_for == "pode1"
+
+
+def test_the_first_meet_between_samples_on_a_long_segment_is_within_one_sample():
+    """1 m 구간에서 표본(2.5 cm) 사이에서만 닿아도 실제 드는 곳에서 한 표본 안(늦지 않게)이다."""
+    band, reach, step = [(0.0, 0.0), (1.0, 0.0)], 0.10, 0.025
+    point = (0.4375, 0.09999)
+    entry = point[0] - math.sqrt(reach ** 2 - point[1] ** 2)
+    s = _first_meet(band, [point], reach, step)
+    assert s is not None and entry - step <= s <= entry + 1e-9
+    # 두 번째 구간에서 닿으면 앞 구간 길이를 더한다
+    s2 = _first_meet([(-0.5, 0.0), *band], [point], reach, step)
+    assert entry + 0.5 - step <= s2 <= entry + 0.5 + 1e-9
