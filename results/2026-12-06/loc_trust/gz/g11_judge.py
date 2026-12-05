@@ -83,14 +83,27 @@ def pose_ok_slot(slot, t):
 
 def main(root):
     root = Path(root)
-    runs = {p.name: p for p in root.iterdir() if (p / "launch.log").exists()}
-    use = {}
-    for name in runs:
-        base, _ = case_of(name)
-        if name.endswith("_r") or base not in use:
-            use[base] = name          # 다시 돈 판(_r)이 있으면 원래 판은 버린 판으로 보고 쓰지 않는다
+    # 기준 3절 버림: launch가 뜨지 않은 판(로봇 셋 가운데 누구도 'start pose check on'을 내지 않음, launch.log 없음 포함).
+    # 원래 판이 버림이 아니면 그 판을 쓰고 _r 판은 쓰지 않는다(실패를 다시 돌아 지우지 않게). 원래 판이 버림일 때만 _r을 쓴다
+    def discarded(name):
+        log = root / name / "launch.log"
+        if not log.exists():
+            return True
+        text = log.read_text(encoding="utf-8", errors="replace")
+        return "start pose check on" not in text
+    names = sorted(p.name for p in root.iterdir() if p.is_dir())
+    runs = {n: root / n for n in names}
+    use, dropped, ignored, twice = {}, [], [], []
+    for base in REQUIRED:
+        cands = [n for n in (base, base + "_r") if n in runs]
+        valid = [n for n in cands if not discarded(n)]
+        dropped += [n for n in cands if discarded(n)]
+        if valid:
+            use[base] = valid[0]
+            ignored += valid[1:]
+        elif len(cands) == 2:
+            twice.append(base)
     missing = [b for b in REQUIRED if b not in use]
-    dropped = sorted(n for n in runs if n not in use.values())
     fails, l0 = [], 0
     for base in REQUIRED:
         if base not in use:
@@ -127,7 +140,8 @@ def main(root):
         print(f"== {run.name}: {'ok' if not notes else 'FAIL ' + '; '.join(notes)}")
         if notes:
             fails.append(run.name)
-    print(f"== runs used {sorted(use.values())}; dropped (rerun as _r) {dropped}; missing {missing}")
+    print(f"== runs used {sorted(use.values())}; discarded {dropped}; valid _r ignored (original valid) {ignored}; "
+          f"missing {missing}; discarded twice (stop, criteria 3) {twice}")
     print(f"== L0 wrong-slot recoveries {l0}; failed runs {fails}")
     if fails or l0:
         print("== G11: 불합격" + (" (필수 판도 모자람)" if missing else ""))
