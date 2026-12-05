@@ -68,3 +68,28 @@
 3. 런치·시작 충돌 무리를 합칠 순서: aisle-first부터 합칠지(15번이 정해지면).
 4. 팀 `dev` 병합(`merge/team-dev-1.5-2026-12-05`)을 언제, 느슨해진 시험 120 + 54개를 받아들이는지(주말 N8, 그 브랜치 문서 0.2절).
 5. STATUS 갱신 방식: 12-04 이후 상태를 이 표 병합과 함께 한 번에 고칠지.
+
+## 6. 12-06 추가 후보 (12-06 06시 갱신, 병합하지 않음)
+
+- 기준: 개인 `origin/main` = `b5b850d8`(그대로). 출처: **12-06** = 종합 보고 `docs/home_weekend_2026-12-06.md` 7절(브랜치 `origin/docs/home-weekend-2026-12-06`). Gazebo 칸은 이 표를 쓴 때 판 전이면 "판 전"으로 적었고, 판이 끝나면 고친다.
+- [확정] 아래 모든 브랜치를 `git merge-tree --write-tree origin/main origin/<브랜치>`로 시험했다: 모두 main과 **충돌 0**. 서로 사이의 충돌은 재지 않았다(12-06 브랜치 대부분이 런치 무리 · 관제 파라미터 무리를 건드린다 [추측: 2절 같은 무리]).
+
+| 브랜치 (끝 커밋) | 더하는 것 | 기본값 | 시험 · 결과 | Gazebo · 실물 | 위험 | 권고 |
+|---|---|---|---|---|---|---|
+| `fix/robots-sh-sequential-2026-12-06` (`e41b1b46`) | `robots.sh start`를 한 대씩(앞 로봇 IDLE 뒤 다음), `PARALLEL=1`이 예전 | 새 순서(결함 고침) | 시험 스크립트 · Codex 3회 [전달: 12-06 7.3절] | 실물 전 | [확정] 바탕이 옛 main `ae89155d`라 12-03 판 B 기록(21커밋, 기록 파일 1.8만 줄)과 12-05 `fix/robots-sh-overlap`을 품는다 | 실물 주간에 쓰므로 병합 후보 1순위. 기록 파일을 같이 넣을지 정할 것 |
+| `fix/tt74-bundle-2026-12-06` (`0f9d82c9`) | TT-74 실물 판 스크립트 고침(`results/2026-12-08/tt74_real/`만) | 해당 없음 | WSL 213 passed [전달] | 실물 판 전(12-08 · 09) | 2절 TT-74 묶음 위 | 2절 5번과 함께, 실물 판 뒤 |
+| `docs/real-week-runbook-2026-12-07` (`351c28df`) | 실행서(시작 자리 표, 한 대씩, 송출 짝, N11 문장) | 해당 없음 | 문서(Codex 검토 반영) | 해당 없음 | 없음 | 실물 판 뒤 2절 5번과 함께 |
+| `feat/fleet-config-2026-12-06` (`28c7b014`) | 팔별 교환 시간 초과 `swap_timeout_by_arm`, 실물 제안 설정 | 빈 사전 = 지금 동작 | Codex 2회 [전달] | 해당 없음 | 관제 파라미터 무리 | 끔 동작 같음, 실물 설정 제안은 사용자 결정 |
+| `feat/tray-pillar-filter-2026-12-06` (`cd3b0842`) | pode1 트레이 기둥 라이다 거르개(`TRAY_FILTER=1`) | 끔 | Codex 3회 [전달] | 월요일 측정 전 | 런치 무리(`start.sh` · `real_pode.launch.py`). 켜면 그 각도 장애물을 못 봄(안전 검사 완화) | 측정 뒤 |
+| `feat/eta-stack-2026-12-06` (`55b03190`) | ETA 출발 보정 · `work_early` · `eta_to_point` | 끔 | fleet_core 2148 passed, 끔 = 후보 3과 사건 같음 80/80 [전달] | 헤드리스만 | `eta_to_point` 결함 둘 남음. 2절 `eta-plan-wait` 위 | 이득을 못 보임: 보류 |
+| `fix/bt-start-order-2026-12-06` (`f94bc14a`) | bt_navigator를 `compute_path_keep`이 보인 뒤 STARTUP | 새 순서(결함 고침) | pode_nav_config 183 passed 등 [전달], WSL 재현 [확정: 로그 다시 판정] | Gazebo 판 전 | 남은 지적 다섯(응답 예외 · 종료 겹침 · `call_async` 예외 등) | Gazebo 통과 + 남은 1 ~ 3 고친 뒤 |
+| `feat/blocked-recovery-2026-12-06` (`3e87062d`) | 막힘 복구 기다림 → 후진 0.10 m → 다시 계획 | 끔 | WSL 109 · 96 · 40 · 11 passed [전달] | Gazebo 판 전 | 계약 3.7절과 어긋남(켜기는 사용자 결정) | Gazebo 뒤 |
+| `feat/loc-trust-2026-12-06` (`e720983a`) | 시작 자리 확인 · 복구 | 끔 | 헤드리스 표 [전달: README 5절] | Gazebo 판 전 | 실물 배율 헛경보 2/36, 남은 지적 다섯 | Gazebo 뒤, 실물 켜기는 측정 뒤 |
+| `feat/obstacle-footprint-v2-2026-12-06` (`d446389c`) | 발자국 막힘 판정 Gazebo 장면 · 판정 도구 | 끔 | 판정 도구 시험 12 [전달] | 칸 A 보류(도구 결함), 칸 B 판 전 | 216파일(판 기록 포함) | 보류 |
+| `feat/o-exit-arc-2026-12-06` (`72ba14be`) | 출고 도크 O에서 원호로 나서기 | 끔 | Codex 3회 [전달] | Gazebo 판 전 | 지도 갈래 · 관제 파라미터 | Gazebo 뒤 |
+| `feat/people-stop-v3-2026-12-06` (`4f419af9`) | TT-73 3차(앞쪽 둘레 · 시간 상한) | 끔 | gtest · 지표 [전달] | Gazebo 판 전(G10) | 2절 `people-stop` 위 | G10 합격 뒤 |
+| `feat/cleaner-static-v3-2026-12-06` (진행 중) | TT-75 관제 고침 ① · ② + 판정 도구 | 고침(결함) | 진행 중 | Gazebo 판 전(G9) | 2절 청소 정적 사슬 위 | G9 뒤 |
+| `feat/cleaner-yield-v2-2026-12-06` (`45083391`) | 청소 로봇 비키기 v2 네 동작 | 끔 | fleet_core 2097 passed, 끔 = 바탕 60/60(1회차 고침 뒤) [전달] | 1단계 Gazebo 판 전 | 남은 지적 셋(①을 켤 때만) | G9b 1단계 판 뒤 |
+
+- 뺀 것: `exp/fleet-baseline-2026-12-06`(`7c6c87c3`, 헤드리스 비교 실험), `exp/cleaner-yield-gz-2026-12-06`(`645f171c`, G9b 장면 · 지표 도구, 판 기록이 끝나면 결과만), `ci/unit-tests-draft-2026-12-06`(`74f069be`, 계획 지시: main 병합 금지, push 트리거 범위는 정할 것).
+
