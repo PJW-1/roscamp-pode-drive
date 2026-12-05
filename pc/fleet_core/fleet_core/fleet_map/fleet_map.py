@@ -1,6 +1,7 @@
 # ---- FleetMap: 지도 데이터를 읽어 검사하고 조회 제공 ----
 from __future__ import annotations
 
+import copy
 import logging
 import math
 from pathlib import Path
@@ -42,8 +43,11 @@ _log = logging.getLogger(__name__)
 
 # ---- FleetMap 생성: 구역, 노드, edge, 스테이션 읽기와 검사 ----
 class FleetMap:
-    def __init__(self, data: dict, source_text: str = ""):
+    def __init__(self, data: dict, source_text: str = "", variants=()):
         self.source_text = source_text
+        self._data = copy.deepcopy(data)
+        # 켠 지도 갈래(variants). 갈래는 이름 붙은 고정 경로의 점만 바꾼다
+        self.variants = tuple(variants)
         self.name = str(data.get("name", ""))
         self._bounds = read_rect(data.get("bounds"), "bounds")
         self.shelves = tuple(read_rect(rect, "shelf") for rect in data.get("shelves") or ())
@@ -54,7 +58,8 @@ class FleetMap:
         self.clean_regions = read_clean_regions(data.get("clean_regions"), self._bounds)
         self.zones = read_zones(data.get("zones"), self._bounds)
         self.nodes = read_nodes(data.get("nodes"), self.zones)
-        self._edges = read_edges(data.get("paths"), data.get("nav"), self.nodes, self.zones)
+        self._edges = read_edges(_paths_with(data, self.variants), data.get("nav"), self.nodes,
+                                 self.zones)
         self._all_edges = tuple(self._edges.values())
         self._from: dict[str, tuple[Edge, ...]] = {
             node: tuple(edge for (a, _), edge in self._edges.items() if a == node)
@@ -91,6 +96,10 @@ class FleetMap:
                                     f"shelf {number} {list(real)} more than any other shelf "
                                     f"(one per shelf, same order)")
         return rects
+
+    def variant(self, *names: str) -> FleetMap:
+        """같은 지도에 갈래 names를 켠 새 지도. 지도 검사는 다시 다 한다."""
+        return FleetMap(copy.deepcopy(self._data), self.source_text, (*self.variants, *names))
 
     # ---- edge와 노드 조회 ----
     def edge(self, a: str, b: str) -> Edge | None:
@@ -140,6 +149,24 @@ class FleetMap:
         if radius is not None and best_gap > radius:
             return None
         return best
+
+
+# ---- 지도 갈래: 이름 붙은 고정 경로를 갈래의 점으로 바꾼다 ----
+def _paths_with(data: dict, names) -> dict:
+    paths = dict(data.get("paths") or {})
+    table = data.get("variants") or {}
+    for name in names:
+        if name not in table:
+            raise FleetMapError(f"no map variant {name!r}; this map has {sorted(table)}")
+        entry = table[name] or {}
+        extra = sorted(set(entry) - {"paths"})
+        if extra:
+            raise FleetMapError(f"variant {name}: only paths can change, got {extra}")
+        for path, spec in (entry.get("paths") or {}).items():
+            if path not in paths:
+                raise FleetMapError(f"variant {name}: there is no path {path} to replace")
+            paths[path] = spec
+    return paths
 
 
 # ---- 지도 파일 불러오기 ----

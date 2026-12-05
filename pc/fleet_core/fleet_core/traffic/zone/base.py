@@ -32,6 +32,8 @@ LOCALIZING_GRACE_S = 1.0
 # ---- 로봇, 허락, 호출, 막힘 표시 상태 초기화 ----
 class ZoneBase:
     def __init__(self, site, params, robots, clock, next_goal_id=None, cleaners=()):
+        if params.o_exit_arc:  # G15: 출고 도크를 원호로 나서는 지도 갈래
+            site = site.variant("o_exit_arc")
         self.site = site
         self.params = params
         self._clock = clock
