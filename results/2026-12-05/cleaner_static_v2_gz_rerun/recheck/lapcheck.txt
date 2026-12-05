@@ -1,0 +1,16 @@
+v5_1 lap_done 193.5 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v5_2 lap_done 215.408 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v5_3 lap_done 174.108 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v8b_1 no LAP_DONE time order ok: True
+v8b_2 no LAP_DONE time order ok: True
+v1_1 lap_done 160.804 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v1_2 lap_done 157.816 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v1_3 lap_done 156.904 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v2_1 lap_done 154.5 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v2_2 lap_done 153.004 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v3_1 lap_done 191.212 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v3_2 lap_done 202.612 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v3_3 lap_done 210.5 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v7_1 lap_done 235.704 same-time cleaner events ['CLEAN_LAPS_END'] edge/back after lap [] time order ok: True
+v7_2 no LAP_DONE time order ok: True
+v7_3 no LAP_DONE time order ok: True
