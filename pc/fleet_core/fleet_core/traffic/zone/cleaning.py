@@ -76,6 +76,15 @@ class Rest:
     cells: int
 
 
+# ---- 비켜 준 운반 로봇과 만남 점(clean_resume_pass_m) ----
+@dataclass
+class Meet:
+    name: str
+    point: tuple
+    route: object  # 비킬 때 그 로봇의 route(바뀌거나 끝나면 이 점은 버린다)
+    reached: bool = False  # 그 로봇이 만남 점에서 arrival_tolerance_m 안에 든 적이 있다
+
+
 # ---- 청소 로봇 한 대의 바퀴 기록 ----
 @dataclass
 class CleanJob:
@@ -150,8 +159,9 @@ class CleanJob:
     line_reached: bool = False
     # 비키기 v2: 비켜 준 운반 로봇과 만남 점(clean_resume_pass_m),
     # 서 있는 로봇 둘레로 건너뛴 줄 조각(clean_split_line)
-    meet: tuple | None = None
+    meet: Meet | None = None
     splits: list = field(default_factory=list)
+    split_lines: set = field(default_factory=set)  # 나눈 조각의 줄 번호(시작점 닿음 검사를 받는다)
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -321,7 +331,8 @@ def _first_meet(band, pts, reach: float, step: float):
                 s = min(n * step, span)
                 t = s / span if span else 0.0
                 if _path_gap((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), pts) <= reach:
-                    return walked + s
+                    # 실제로 드는 곳은 앞 표본과 이 표본 사이: 앞 표본을 돌려준다(늦게 잡지 않는다)
+                    return walked + max(0.0, s - step)
             return walked  # 표본 사이에서만 닿았다: 구간 처음으로 본다(이르게 잡는다)
         walked += span
     return None
@@ -352,6 +363,7 @@ class Cleaning:
     def _clean_step(self, m) -> None:
         job, now = self._cleaners[m.name], self._clock()
         self._clean_reap(m, job)
+        self._clean_track_meet(job)
         if job.no_progress:
             # 끼임: 위치 추정을 믿을 수 없다. 운영자가 옮기고 다시 넣을 때까지(reinstate) 서 있는다
             return
@@ -944,11 +956,11 @@ class Cleaning:
         return met, why
 
     # ---- 비키기 v2(12-06): 서 있는 로봇, 시간으로 본 만남, 지난 만남 점 ----
-    @staticmethod
-    def _standing(other) -> bool:
-        """서 있는 운반 로봇: goal이 없거나 base 끝에서 다음 구간을 기다린다."""
-        mo = other.move_order
-        return other.goal is None or (mo is not None and mo.waiting)
+    def _standing(self, other) -> bool:
+        """서 있는 운반 로봇: goal 없이 주차 자리(P-*)에 서 있다(12-06 결정, yard_retreat._parked와 같다).
+        base 끝에서 기다리거나 도크에 선 로봇은 달리는 로봇 규칙을 따른다(v7 seed 13: base 끝에서
+        기다리는 로봇을 서 있다고 보아 집으로 가던 청소 로봇이 비키지 않았다)."""
+        return self._parked(other)
 
     def _static(self, other) -> bool:
         """clean_parked_static: base · 띠 · 다가옴 대신 몸 + 여유만 보는 서 있는 운반 로봇인가.
@@ -997,16 +1009,28 @@ class Cleaning:
         return _foot(here, a, b)
 
     def _passed(self, m, other) -> bool:
-        """clean_resume_pass_m: 비켜 준 그 로봇이 만남 점을 지나 그 점에서 이만큼 멀어졌고,
-        남은 길이 그 점으로 돌아오지 않는가(띠 반폭 + 몸 반지름 밖)."""
+        """clean_resume_pass_m: 비켜 준 그 로봇이 같은 route로 만남 점에 닿았다가(arrival_tolerance_m 안)
+        그 점에서 이만큼 멀어졌고, 남은 길이 그 점으로 돌아오지 않는가(띠 반폭 + 몸 반지름 밖)."""
         margin, meet = self.params.clean_resume_pass_m, self._cleaners[m.name].meet
-        if margin <= 0 or meet is None or meet[0] != other.name:
+        if (margin <= 0 or meet is None or meet.name != other.name or not meet.reached
+                or other.route is not meet.route):
             return False
-        point = meet[1]
+        point = meet.point
         if math.dist((other.x, other.y), point) < margin:
             return False
         band = self._clean_band(other, full=True)
         return band is None or _path_gap(point, band) > self._band_reach()
+
+    def _clean_track_meet(self, job) -> None:
+        """만남 점: 그 로봇이 그 점에 닿았는지 적고, route가 바뀌거나 끝나면 버린다."""
+        meet = job.meet
+        if meet is None:
+            return
+        other = self._robots.get(meet.name)
+        if other is None or other.route is None or other.route is not meet.route:
+            job.meet = None
+        elif math.dist((other.x, other.y), meet.point) <= self.params.arrival_tolerance_m:
+            meet.reached = True
 
     def _clean_rest(self, m, job) -> list:
         """지금 다리에서 아직 가지 않은 꺾은선(지금 위치부터)."""
@@ -1032,6 +1056,8 @@ class Cleaning:
             self._event("INFO", "CLEAN_YIELD", f"gives up the way to ({end[0]:.3f}, {end[1]:.3f}) "
                         f"for {changed.name}: its way changed, that point is in it", m.name)
         if job.homing:
+            if self.params.clean_meet_eta_s > 0 and job.goal_id is not None:
+                self._clean_pull_home(m, job)
             return False
         if going_out and changed is None:
             return True
@@ -1045,6 +1071,35 @@ class Cleaning:
             return False
         self._clean_make_way(m, other, why)
         return True
+
+    def _clean_pull_home(self, m, job) -> None:
+        """clean_meet_eta_s: 운반 로봇이 멀어 보낸 집 다리를, 그 로봇이 겹치는 곳에 이 시간 안에 닿게
+        되면 거둔다(끔이면 보내지 않았을 다리). 그 뒤는 끔과 같다: 집 다리는 _clean_conflict로 다시 보고
+        선 동안은 _clean_idle_meeting이 비킨다. 그 로봇은 yield_for로 적어 둔다(시간 문턱 떨림 막기)."""
+        leg = job.leg
+        if leg is None or leg.kind != BACK:
+            return
+        rest = self._clean_rest(m, job)
+        if len(rest) < 2:
+            return
+        reach = self.params.clean_conflict_reach_m
+        for other in self._robots.values():
+            if (other is m or not other.placed or other.health.fault == OUT_OF_SERVICE
+                    or other.name == job.escape_from or self._static(other)):
+                continue
+            base = self._base_near(other, rest, reach, self._passed(m, other))
+            band = self._clean_band(other) if self._band_on_legs() else None
+            if not (base or (band is not None and self._ways_meet(rest, band))):
+                continue
+            if not self._meets_soon(m, other, rest, reach):
+                continue
+            end = leg.points[-1]
+            self._clean_cancel(m, job)
+            job.yield_for = other.name
+            self._event("INFO", "CLEAN_HOME_PULLED", f"stops the way home to ({end[0]:.3f}, "
+                        f"{end[1]:.3f}): {other.name} now reaches it within "
+                        f"{self.params.clean_meet_eta_s:.1f} s", m.name)
+            return
 
     def _clean_make_way(self, m, other, why: str) -> bool:
         """청소 로봇 m을 운반 로봇 other의 길에서 비키게 한다. 비켰거나 비키러 가면 True."""
@@ -1078,7 +1133,7 @@ class Cleaning:
             return True
         line = job.leg.line if job.leg is not None and job.leg.kind == LINE else -1
         if p.clean_resume_pass_m > 0:
-            job.meet = (other.name, self._meet_point(m, other))
+            job.meet = Meet(other.name, self._meet_point(m, other), other.route)
         if job.goal_id is not None:
             self._clean_cancel(m, job)
         self._clean_requeue(m, job)
@@ -1448,7 +1503,7 @@ class Cleaning:
         a, u, span = self._axis(job.segs[k])
         if leg.kind == DETOUR and d is not None:
             s = d.s0
-        elif self.params.clean_obstacle_skip_rest and not job.line_reached:
+        elif self._reach_guard(job, k) and not job.line_reached:
             # 켬: 줄 시작점에 닿기 전이면 축 위에 서 있어도 진행점 0(줄을 끝냈다고 · 줄였다고 세지 않는다)
             s = 0.0
         else:
@@ -1626,7 +1681,7 @@ class Cleaning:
     def _rest_reset(job) -> None:
         job.rests, job.parts, job.retry, job.lost = [], [], {}, []
         job.edge_retry, job.edge_rests = set(), {}
-        job.splits = []
+        job.splits, job.split_lines = [], set()
 
     @staticmethod
     def _carried(job) -> list:
@@ -1746,11 +1801,13 @@ class Cleaning:
                 continue
             cut1 = (a[0] + u[0] * s1, a[1] + u[1] * s1) if before else a
             cut2 = (a[0] + u[0] * s2, a[1] + u[1] * s2) if after else b
+            job.split_lines.add(k)
             if before and after:
                 n = len(job.segs)
                 job.segs.append((cut2, b))
                 job.queue.insert(job.queue.index(k) + 1 if k in job.queue else 0, n)
                 job.segs[k] = (a, cut1)
+                job.split_lines.add(n)
             else:
                 job.segs[k] = (a, cut1) if before else (cut2, b)
             job.splits.append((cut1, cut2))
@@ -1759,6 +1816,11 @@ class Cleaning:
                         f"{cut2[1]:.3f}) beside {other.name} standing at ({spot[0]:.2f}, "
                         f"{spot[1]:.2f}), {plan.cells([(cut1, cut2)])} cells left uncovered",
                         m.name)
+
+    def _reach_guard(self, job, k: int) -> bool:
+        """줄 시작점에 닿기 전에 거두면 진행점 0으로 보는 줄: clean_obstacle_skip_rest면 모든 줄,
+        아니면 clean_split_line으로 나눈 조각만(시작점으로 가는 길이 조각 축을 지날 수 있다)."""
+        return self.params.clean_obstacle_skip_rest or k in job.split_lines
 
     def _split_note(self, job) -> str:
         if not self.params.clean_split_line:
@@ -1814,7 +1876,7 @@ class Cleaning:
             mode = FOLLOW_PATH
         self._set_goal(m, Goal(CLEAN, goal_id, 0, leg.target, mode))
         job.goal_id, job.leg, job.blocked_since, job.arrival_by = goal_id, leg, None, None
-        if self.params.clean_obstacle_skip_rest:
+        if self._reach_guard(job, leg.line):
             job.line_reached = leg.kind == LINE and self._at_line_start(m, job, leg.line)
         if leg.kind == EDGE:
             job.edge_trail = tuple(self._clean_plan.edges[leg.line])
@@ -1986,7 +2048,7 @@ class Cleaning:
         self._watch_outside(m)
         leg = job.leg
         # 그 다리가 살아 있을 때만 본다(거둔 뒤 재개 전에 시작점에 들어온 것은 세지 않는다)
-        if (self.params.clean_obstacle_skip_rest and leg is not None and leg.kind == LINE
+        if (leg is not None and leg.kind == LINE and self._reach_guard(job, leg.line)
                 and job.goal_id is not None and not job.line_reached):
             job.line_reached = self._at_line_start(m, job, leg.line)
         if (job.detour is not None and leg is not None and leg.kind == DETOUR

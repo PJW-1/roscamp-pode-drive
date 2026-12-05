@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
-from fleet_core.traffic.zone.cleaning import LINE, LINES
+from fleet_core.traffic.zone.cleaning import BACK, LINE, LINES, Meet, _first_meet
 from fleet_core.traffic.zone.controller import ZoneTraffic
 from fleet_core.traffic.zone.robots import Goal, MoveOrder
 from fleet_core.traffic.zone.routes import NAV_GOAL, Route, eta_speed
@@ -146,7 +146,7 @@ def _passed_east(at_x, **changes):
     t, c, o = _traffic(cleaner=(1.0, 0.75), other=(1.9, AISLE_Y), **changes)
     _place(t, "pode1", (at_x, AISLE_Y))
     _drive(o, (0.6, AISLE_Y), (1.8, AISLE_Y))
-    t._cleaners[CLEANER_NAME].meet = ("pode1", (1.0, AISLE_Y))
+    t._cleaners[CLEANER_NAME].meet = Meet("pode1", (1.0, AISLE_Y), o.route, reached=True)
     leg = t._leg(LINE, "clean_line_8", [(1.0, AISLE_Y), (0.7, AISLE_Y)], None, 8)
     return t, c, leg
 
@@ -168,7 +168,8 @@ def test_on_before_the_margin_the_line_still_waits():
 
 def test_on_only_the_robot_yielded_to_is_seen_from_where_it_is():
     t, c, leg = _passed_east(1.45, clean_resume_pass_m=0.30)
-    t._cleaners[CLEANER_NAME].meet = ("pode2", (1.0, AISLE_Y))
+    job = t._cleaners[CLEANER_NAME]
+    job.meet = replace(job.meet, name="pode2")
     assert "pode1's base passes near" in t._clean_conflict(c, leg)
 
 
@@ -176,7 +177,40 @@ def test_on_a_way_that_comes_back_to_the_point_is_not_passed():
     t, c, leg = _passed_east(1.45, clean_resume_pass_m=0.30)
     o = t._robots["pode1"]
     _drive(o, (0.6, AISLE_Y), (1.8, AISLE_Y), (1.8, 0.55), (0.9, 0.55))
+    t._cleaners[CLEANER_NAME].meet.route = o.route
     assert t._clean_conflict(c, leg) != ""
+
+
+def test_on_a_transport_that_never_came_by_the_point_has_not_passed():
+    """돌아서 다른 길로 간 로봇: 만남 점에서 멀어졌어도 그 점에 닿은 적이 없으면 지난 것이 아니다."""
+    t, c, leg = _passed_east(1.45, clean_resume_pass_m=0.30)
+    job = t._cleaners[CLEANER_NAME]
+    job.meet.reached = False
+    assert "pode1's base passes near" in t._clean_conflict(c, leg)
+    # 만남 점에서 arrival_tolerance_m 안에 든 뒤에야 지난 것으로 본다
+    _place(t, "pode1", (1.0 + t.params.arrival_tolerance_m + 0.01, AISLE_Y))
+    t._clean_track_meet(job)
+    assert not job.meet.reached
+    _place(t, "pode1", (1.0 + t.params.arrival_tolerance_m - 0.01, AISLE_Y))
+    t._clean_track_meet(job)
+    assert job.meet.reached
+    _place(t, "pode1", (1.45, AISLE_Y))
+    assert t._clean_conflict(c, leg) == ""
+
+
+def test_on_a_new_route_of_the_transport_drops_the_meeting_point():
+    t, c, leg = _passed_east(1.45, clean_resume_pass_m=0.30)
+    job, o = t._cleaners[CLEANER_NAME], t._robots["pode1"]
+    _drive(o, (0.6, AISLE_Y), (1.8, AISLE_Y))
+    # 새 경로에는 지난 점을 쓰지 않는다(바로, 그리고 다음 걸음에 지운다)
+    assert "pode1's base passes near" in t._clean_conflict(c, leg)
+    t._clean_track_meet(job)
+    assert job.meet is None
+    t, c, leg = _passed_east(1.45, clean_resume_pass_m=0.30)
+    job = t._cleaners[CLEANER_NAME]
+    t._robots["pode1"].route = None
+    t._clean_track_meet(job)
+    assert job.meet is None
 
 
 def test_yielding_keeps_the_meeting_point_only_when_on():
@@ -193,7 +227,8 @@ def test_yielding_keeps_the_meeting_point_only_when_on():
         if not kept:
             assert meet is None
         else:
-            assert meet[0] == "pode1" and math.dist(meet[1], w.pos["pode1"]) < 1e-6
+            assert meet.name == "pode1" and math.dist(meet.point, w.pos["pode1"]) < 1e-6
+            assert meet.route is t._robots["pode1"].route and not meet.reached
 
 
 # ---- 3. 줄 나누기(clean_split_line)와 4. 서 있는 로봇은 정적 장애물(clean_parked_static) ----
@@ -250,9 +285,9 @@ def test_on_a_robot_in_the_middle_leaves_both_ends_to_clean():
     t, job = w.t, w.job
     w.step()
     job.segs = list(t._clean_plan.lines)
-    a, b = job.segs[12]
-    mid = w.at(a, b, 0.3)
-    _place(t, "pode1", (mid[0], mid[1] - 0.05))
+    p3 = w.site.node_pose("P-3")
+    a, b = (0.20, p3[1] + 0.05), (1.10, p3[1] + 0.05)
+    job.segs[12] = (a, b)
     job.queue = [12, 0]
     t._clean_split(t._robots[CLEANER_NAME], job, 12)
     n = len(t._clean_plan.lines)
@@ -260,7 +295,7 @@ def test_on_a_robot_in_the_middle_leaves_both_ends_to_clean():
     assert job.segs[12][0] == a and job.segs[n][1] == b
     reach = w.params.clean_conflict_reach_m
     for q in (job.segs[12][1], job.segs[n][0]):
-        assert reach < math.dist(q, (mid[0], mid[1] - 0.05)) < reach + 0.01
+        assert reach < math.dist(q, p3) < reach + 0.01
     assert job.splits == [(job.segs[12][1], job.segs[n][0])]
 
 
@@ -319,9 +354,11 @@ def test_on_a_node_a_parked_robot_holds_still_holds_back_the_line_and_so_does_it
     assert t._clean_conflict(c, leg) == "pode1 stands near"
 
 
-def test_on_the_base_of_a_waiting_robot_does_not_hold_back_a_line():
+def test_on_the_base_of_a_robot_waiting_at_a_base_end_still_holds_back_a_line():
+    """서 있음은 goal 없이 주차 자리(P-*)에 선 로봇만이다(12-06 결정).
+    base 끝에서 기다리는 로봇은 달리는 로봇 규칙을 따른다."""
     leg_pts = [(0.9, AISLE_Y), (1.2, AISLE_Y)]
-    for on, blocked in ((False, True), (True, False)):
+    for on, blocked in ((False, True), (True, True)):
         t, c, o = _traffic(cleaner=(1.0, 0.75), other=(1.9, AISLE_Y), clean_parked_static=on)
         _place(t, "pode1", (1.6, AISLE_Y))
         _drive(o, (1.6, AISLE_Y), (0.7, AISLE_Y), waiting=True)
@@ -338,41 +375,56 @@ def test_on_the_base_of_a_moving_robot_still_holds_back_a_line():
     assert "base passes near" in why
 
 
-def test_on_standing_in_a_waiting_robots_way_is_not_a_meeting_but_a_held_node_is():
+def test_on_standing_in_the_way_of_a_robot_waiting_at_a_base_end_is_still_a_meeting():
     for on in (False, True):
         t, c, o = _traffic(cleaner=(1.0, AISLE_Y), other=(1.9, AISLE_Y), clean_parked_static=on)
         _place(t, "pode1", (1.6, AISLE_Y))
         _drive(o, (1.6, AISLE_Y), (0.7, AISLE_Y), waiting=True)
         other, _ = t._clean_meeting(c, t._cleaners[CLEANER_NAME])
-        assert (other is None) == on
+        assert other is not None
     assert t.grants.force(CLEANER_NAME, [], ["GAP_S"])
     t.grants.note_waiting("pode1", ("GAP_S",))
     other, why = t._clean_meeting(c, t._cleaners[CLEANER_NAME])
     assert other is not None and "waits for" in why
 
 
+def test_on_only_a_robot_without_a_goal_at_a_parking_spot_is_static():
+    t, c, o = _traffic(other=(0.38, 0.10), clean_parked_static=True)
+    assert o.node == "P-2" and t._static(o)
+    _place(t, "pode1", (0.36, 0.45))  # goal 없이 주차 자리 밖
+    assert not t._static(o)
+    _place(t, "pode1", (0.38, 0.10))
+    _drive(o, (0.38, 0.10), (0.38, 0.24))  # 주차 자리에 있어도 goal이 있으면
+    assert not t._static(o)
+    t2, _, o2 = _traffic(other=(0.38, 0.10))
+    assert not t2._static(o2)
+
+
 def test_on_the_way_to_a_line_goes_round_a_parked_robot():
-    """위 넓은 칸: 줄 시작점으로 가는 곧은 길 위에 서 있는 로봇이 있으면, 끔은 겹침(stands near),
-    켬은 그 몸 + 여유 밖으로 돌아가는 길을 보낸다."""
+    """d2 P-2에 goal 없이 선 로봇: 줄 시작점으로 가는 곧은 길이 그 옆을 지나면 끔은 그 로봇이 쥔
+    P-2로 막히고, 켬은 그 몸 + 여유 밖으로 돌아가는 길을 보낸다."""
     from fleet_core.traffic.zone.cleaning import _path_gap
-    spot = (0.36, 0.45)
+    site, spot = load_fleet_map("d2"), (0.38, 0.15)
     for on in (False, True):
-        w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
-                  params=replace(load_params(), clean_parked_static=on))
-        t, job = w.t, w.job
-        w.step()
+        params = replace(load_params(), clean_parked_static=on)
+        t = ZoneTraffic(site, params, ["pode2", CLEANER_NAME], lambda: 0.0,
+                        cleaners=(CLEANER_NAME,))
+        for name, xy in (("pode2", spot), (CLEANER_NAME, (0.727, 0.53))):
+            t.on_robot_state(name, *xy, 0.0, "IDLE")
+        t.tick()
+        c, job = t._robots[CLEANER_NAME], t._cleaners[CLEANER_NAME]
+        t._clean_cancel(c, job)
+        job.leg = None
         job.segs = list(t._clean_plan.lines)
-        job.segs[1] = ((0.58, 0.45), (0.58, 0.451))
-        _place(t, "pode1", spot)
-        c = t._robots[CLEANER_NAME]
-        c.x, c.y = 0.15, 0.45
+        job.segs[1] = ((0.62, 0.27), (0.62, 0.271))
+        c.x, c.y = 0.15, 0.27
         leg = t._line_leg(c, job, 1)
         assert leg is not None
         gap, why = _path_gap(spot, list(leg.points)), t._clean_conflict(c, leg)
         if on:
-            assert gap > w.params.clean_conflict_reach_m and why == ""
+            assert gap > params.clean_conflict_reach_m and why == ""
         else:
-            assert why == "pode1 stands near"
+            assert why == "P-2 is held by pode2"
 
 
 def test_on_the_way_home_still_goes_round_a_parked_robot():
@@ -392,3 +444,102 @@ def test_on_the_way_home_still_goes_round_a_parked_robot():
         t._clean_cancel(c, job)
         job.leg, job.stage = None, "back"
         assert t._clean_ready(c, t._back_leg(c, job)) is not None, on
+
+
+# ---- Codex 1차(12-06) ----
+def test_on_a_homing_cleaner_yields_to_a_robot_waiting_at_a_base_end_for_a_node_it_holds():
+    """v7 seed 13(네 가지 모두 켬)의 꼴: 집으로 가던 청소 로봇이 지점을 쥐고 서고, route가 있는
+    pode1이 base 끝에서 그 지점을 기다렸다. 두 구조(경로 없는 로봇 · 띠)가 모두 건너뛰어 판이 멈췄다.
+    여기서는 비킬 점이 있는 GAP_S로 본다(Q1 모퉁이에는 띠 밖 점이 없다)."""
+    on = {"clean_meet_eta_s": 8.0, "clean_resume_pass_m": 0.30, "clean_split_line": True,
+          "clean_parked_static": True}
+    gap_s, e3 = (1.12, 0.22), (0.64, 0.24)
+    t, c, o = _traffic(cleaner=gap_s, other=e3, **on)
+    job = t._cleaners[CLEANER_NAME]
+    assert t.grants.force(CLEANER_NAME, [], ["GAP_S"])
+    _drive(o, e3, gap_s, (1.66, 0.15), waiting=True)
+    t.grants.note_waiting("pode1", ("GAP_S",))
+    job.homing, job.stage = True, BACK
+    t._clean_idle_meeting(c, job)
+    assert job.away_from == "pode1" and job.leg is not None and job.goal_id is not None
+
+
+def _home_leg_in_the_aisle(limit, at_x):
+    """집으로 가는 다리가 가운데 통로를 서쪽으로 가는 중이고, pode1이 at_x에서 서쪽으로 온다."""
+    t, c, o = _traffic(cleaner=(1.0, AISLE_Y), other=(1.9, AISLE_Y), clean_meet_eta_s=limit)
+    job = t._cleaners[CLEANER_NAME]
+    _place(t, "pode1", (at_x, AISLE_Y))
+    _drive(o, (at_x, AISLE_Y), (0.3, AISLE_Y))
+    job.homing, job.stage = True, BACK
+    t._clean_send(c, job, t._leg(BACK, "P-1", [(1.0, AISLE_Y), (0.4, AISLE_Y)], 0.0))
+    t.take_output()
+    return t, c, job
+
+
+def test_on_a_home_leg_let_go_while_the_transport_was_far_is_pulled_when_it_comes_near():
+    p = load_params()
+    speed = eta_speed(p, NAV_GOAL)
+    reach = p.clean_conflict_reach_m
+    # 멀 때: 겹치는 곳까지 limit보다 오래 걸린다
+    t, c, job = _home_leg_in_the_aisle(1.0, 1.0 + reach + 2.0 * speed)
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.goal_id is not None
+    # 가까워지면(limit 안) 끔과 같이 그 다리를 거둔다
+    _place(t, "pode1", (1.0 + reach + 0.5 * speed, AISLE_Y))
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.goal_id is None and job.homing
+    assert any(getattr(e, "code", "") == "CLEAN_HOME_PULLED" and "pode1" in e.detail
+               for e in t.take_output())
+
+
+def test_off_a_home_leg_in_flight_is_not_pulled():
+    t, c, job = _home_leg_in_the_aisle(0.0, 1.4)
+    t._clean_watch_meeting(c, job, 0.0)
+    assert job.goal_id is not None
+
+
+def test_the_first_meet_is_never_later_than_the_real_entry():
+    """표본 사이에서 닿으면 앞 표본(닿기 전)을 돌려준다: 실제 들어오는 곳보다 늦지 않다."""
+    band, reach, step = [(0.0, 0.0), (1.0, 0.0)], 0.10, 0.07
+    s = _first_meet(band, [(0.53, 0.0)], reach, step)
+    assert 0.43 - step <= s <= 0.43 + 1e-9
+
+
+def _split_back_piece():
+    """P-3 옆 줄을 나눈 뒤의 뒤 조각 n(clean_obstacle_skip_rest는 끔)."""
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
+              params=replace(load_params(), clean_split_line=True))
+    t, job = w.t, w.job
+    w.step()
+    c = t._robots[CLEANER_NAME]
+    t._clean_cancel(c, job)
+    job.leg = None
+    job.segs = list(t._clean_plan.lines)
+    p3 = w.site.node_pose("P-3")
+    job.segs[12] = ((0.20, p3[1] + 0.05), (1.10, p3[1] + 0.05))
+    job.queue = [12, 0]
+    t._clean_split(c, job, 12)
+    n = len(t._clean_plan.lines)
+    a, b = job.segs[n]
+    return w, t, job, c, n, a, b
+
+
+def test_on_a_split_piece_cancelled_before_its_start_keeps_all_of_it():
+    w, t, job, c, n, a, b = _split_back_piece()
+    c.x, c.y = w.at(a, b, 0.2)  # 시작점에 닿기 전, 가는 길이 조각 축 위를 지난다
+    t._clean_send(c, job, t._leg(LINE, f"clean_line_{n}", [(c.x, c.y), b], None, n))
+    assert not job.line_reached
+    t._clean_cancel(c, job)
+    t._clean_requeue(c, job)
+    assert job.segs[n] == (a, b) and n not in job.done and job.queue[0] == n
+
+
+def test_on_a_split_piece_started_from_its_start_keeps_its_progress():
+    w, t, job, c, n, a, b = _split_back_piece()
+    c.x, c.y = a
+    t._clean_send(c, job, t._leg(LINE, f"clean_line_{n}", [a, b], None, n))
+    assert job.line_reached
+    c.x, c.y = w.at(a, b, 0.2)
+    t._clean_cancel(c, job)
+    t._clean_requeue(c, job)
+    assert math.dist(job.segs[n][0], w.at(a, b, 0.2)) < 1e-6

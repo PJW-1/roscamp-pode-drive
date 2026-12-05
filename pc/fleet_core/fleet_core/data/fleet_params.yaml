@@ -127,7 +127,7 @@ clean_obstacle_reach_m: 0.15   # clean_static_obstacle: 기억한 장애물 점�
 clean_obstacle_skip_rest: false # clean_static_obstacle과 함께 켜면 clean_obstacle_wait_s 넘게 막힌 줄은 전체를 미루지 않고 남은 부분만 건너뛰어 못 덮은 칸으로 알린 뒤, 바퀴의 줄이 끝나면 한 번만 다시 간다. 가장자리 다리도 다시 시도는 한 번만(TT-75 v2). false면 12-03 동작
 clean_meet_eta_s: 0.0          # 0보다 크면 운반 로봇이 겹치는 곳(남은 길을 따라 처음 겹치는 점)에 이 시간(남은 거리 / ETA 속도) 안에 닿을 때만 만남 · 줄 앞 겹침으로 본다. 비키기를 시작한 뒤에는 보지 않는다. 0이면 끔(12-05 동작)
 clean_resume_pass_m: 0.0       # 0보다 크면 비켜 준 운반 로봇이 만남 점을 지나 이만큼 멀어진 뒤에는 그 로봇의 base를 지금 자리부터 앞만 본다(지난 뒤쪽 구간이 줄을 막지 않는다). 0이면 끔
-clean_split_line: false        # true면 서 있는(goal 없음 · base 끝 대기) 운반 로봇 둘레 clean_conflict_reach_m 안의 줄 조각만 건너뛰고 앞뒤 조각은 청소한다. 건너뛴 조각은 이 바퀴의 못 덮은 칸(CLEAN_LINE_SPLIT). false면 12-05 동작
-clean_parked_static: false     # true면 서 있는 운반 로봇은 몸 + 여유(clean_conflict_reach_m)만 보고 base · 띠 · 다가옴으로 막지 않으며(쥔 지점 검사는 그대로), 줄로 가는 길은 그 둘레를 돌아간다. 기다리는 지점(waits for) 검사는 그대로. false면 12-05 동작
+clean_split_line: false        # true면 서 있는(goal 없이 주차 자리 P-*에 선) 운반 로봇 둘레 clean_conflict_reach_m 안의 줄 조각만 건너뛰고 앞뒤 조각은 청소한다. 건너뛴 조각은 이 바퀴의 못 덮은 칸(CLEAN_LINE_SPLIT). false면 12-05 동작
+clean_parked_static: false     # true면 서 있는(goal 없이 주차 자리에 선) 운반 로봇은 몸 + 여유(clean_conflict_reach_m)만 보고 base · 띠 · 다가옴으로 막지 않으며(쥔 지점 검사는 그대로), 줄로 가는 길은 그 둘레를 돌아간다. 기다리는 지점(waits for) 검사는 그대로. false면 12-05 동작
 clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔
