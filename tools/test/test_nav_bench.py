@@ -674,3 +674,80 @@ def test_resume_fixed_s_times_the_restart_from_the_band_held_at_the_stop():
     assert s["resume_fixed_early"] == 2
     # 기존 칸은 그대로 있다
     assert {"resume_s", "resume_missing", "resume_s_max"} <= set(row) | set(s)
+
+
+def _leg(person_y, robot):
+    """로봇은 x 0.80에서 0.1 m/s로 와서 0.95에 선다(1.5 s). person_y(t): (1.139, y)의 사람.
+    robot(t): 1.5 s 뒤 (x, y, yaw), None이면 (0.95, 0.58, 0.0)에 서 있다."""
+    truth, track = [], []
+    for k in range(300):
+        t = 0.05 * k
+        pose = robot(t) if t >= 1.5 else None
+        truth.append([t, *(pose or (min(0.80 + 0.1 * t, 0.95), 0.58, 0.0))])
+        track.append([t, [1.139, person_y(t), 0.0]])
+    return {"scenario": "p_pass", "repeat": 0, "status": "SUCCEEDED", "t_start": 0.0,
+            "t_end": 14.95, "truth": truth, "movers": track, "movers_names": ["p_pass"],
+            "people_wait": []}
+
+
+def _drive_from(go_at, turn_s=0.0, turn_rps=1.0):
+    """go_at s부터 turn_s 동안 제자리에서 turn_rps로 돌고, 그 뒤 그 방향으로 0.1 m/s."""
+    def robot(t):
+        if t < go_at:
+            return 0.95, 0.58, 0.0
+        yaw = turn_rps * min(t - go_at, turn_s)
+        run = 0.1 * max(0.0, t - go_at - turn_s)
+        return 0.95 + run * math.cos(yaw), 0.58 + run * math.sin(yaw), yaw
+    return robot
+
+
+def test_resume_last_s_times_the_restart_from_the_last_exit_before_the_robot_left():
+    cfg = mv.load(PEOPLE)
+    body = mt.footprint()
+    # p_pass 꼴: 띠 안(0.58) -> 북쪽으로 나감(6 s, 0.70) -> 돌아오며 다시 듦(7 s) -> 남쪽으로 나감(8 s) -> 로봇 9 s에 감
+    def back_and_forth(t):
+        return 0.58 if t < 6.0 else 0.70 if t < 7.0 else 0.58 if t < 8.0 else 0.31
+    row = pr.leg_people(_leg(back_and_forth, _drive_from(9.0)), cfg, body)
+    assert row["resume_fixed_s"] == pytest.approx(3.0, abs=0.15)  # 옛 정의: 처음 나간 때부터
+    assert row["resume_last_s"] == pytest.approx(1.0, abs=0.15)
+    assert row["resume_last_early_go"] is False
+    assert row["turn_s"] == pytest.approx(0.0, abs=1e-9)
+    # 사람이 북쪽에 나가 있는 사이(6.5 s)에 갔다: 그때까지의 마지막 나감(6 s)부터, 음수 없음
+    gap = pr.leg_people(_leg(back_and_forth, _drive_from(6.5)), cfg, body)
+    assert gap["resume_last_s"] == pytest.approx(0.5, abs=0.15)
+    assert gap["resume_last_early_go"] is False
+    # 사람이 띠에 있는 동안(5 s) 가기 시작해 계속 간다: 일찍 감, 값은 사람이 나간 때 이미 움직이고 있어 0
+    early = pr.leg_people(_leg(back_and_forth, _drive_from(5.0)), cfg, body)
+    assert early["resume_last_early_go"] is True
+    assert early["resume_last_s"] == pytest.approx(0.0, abs=0.15)
+    # 마지막으로 나간 뒤 끝까지 가지 않는다: 못 찾음
+    stuck = pr.leg_people(_leg(back_and_forth, lambda t: (0.95, 0.58, 0.0)), cfg, body)
+    assert stuck["stop_s"] is not None and stuck["resume_last_s"] is None
+    assert stuck["turn_s"] is None
+    s = pr.summarize([row, gap, early, stuck])["p_pass"]
+    assert s["resume_last_s_max"] == pytest.approx(1.0, abs=0.15)
+    assert s["resume_last_missing"] == 1
+    assert s["resume_last_early"] == 1
+    assert all(r["resume_last_s"] >= 0 for r in (row, gap, early))
+
+
+def test_a_turn_in_place_counts_as_leaving_and_its_time_is_kept_apart():
+    cfg = mv.load(PEOPLE)
+    body = mt.footprint()
+    # 사람이 7 s에 나가고 로봇은 8 s부터 1 s 동안 1 rad/s로 돈 뒤 9 s에 앞으로 간다
+    row = pr.leg_people(_leg(lambda t: 0.58 if t < 7.0 else 0.31, _drive_from(8.0, 1.0)), cfg, body)
+    assert row["resume_last_s"] == pytest.approx(1.0, abs=0.15)
+    assert row["turn_s"] == pytest.approx(1.0, abs=0.15)
+    assert row["resume_fixed_s"] == pytest.approx(2.0, abs=0.15)  # 옛 정의는 회전을 세지 않는다
+    # 0.1 rad/s 밑의 느린 돌기는 떠남이 아니다(서 있는 로봇의 yaw 흔들림)
+    slow = pr.leg_people(_leg(lambda t: 0.58 if t < 7.0 else 0.31, _drive_from(8.0, 1.0, 0.05)),
+                         cfg, body)
+    assert slow["resume_last_s"] == pytest.approx(2.0, abs=0.15)
+    assert slow["turn_s"] == pytest.approx(0.0, abs=1e-9)
+    # 사람이 띠에 있는 동안 돈다: 일찍 감
+    early = pr.leg_people(_leg(lambda t: 0.58 if t < 7.0 else 0.31, _drive_from(6.0, 2.0)), cfg,
+                          body)
+    assert early["resume_last_early_go"] is True
+    s = pr.summarize([row, slow, early])["p_pass"]
+    assert early["turn_s"] == pytest.approx(1.0, abs=0.15)  # 떠남(사람이 나간 7 s)부터 앞으로 갈 때까지
+    assert s["turn_s_max"] == pytest.approx(max(r["turn_s"] for r in (row, slow, early)), abs=1e-9)

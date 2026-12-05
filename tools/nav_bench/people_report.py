@@ -21,6 +21,9 @@ HALF = 0.076
 SLOW = 0.30
 STILL_MPS = 0.01  # 이보다 느리면 섰다
 GO_MPS = 0.02  # 이보다 빠르면 다시 간다
+# 이보다 빠르게 돌면(같은 0.2 s 창의 yaw 변화 / 시간) 제자리 회전도 떠남으로 친다(G3, resume_last_s).
+# pode_fsm이 "섰다"를 가르는 회전 문턱 stopped_turn_rps 0.1 rad/s(pode_fsm/params.py)와 같다
+TURN_RPS = 0.1
 SPEED_WINDOW_S = 0.2
 
 
@@ -32,6 +35,18 @@ def speeds(truth, window=SPEED_WINDOW_S):
             j += 1
         dt = t - truth[j][0]
         out.append((t, math.dist((x, y), truth[j][1:3]) / dt if dt >= window / 2 else None))
+    return out
+
+
+def turn_rates(truth, window=SPEED_WINDOW_S):
+    """(t, |yaw 속도| rad/s): speeds()와 같은 창. 창 안의 yaw 차이는 -pi~pi로 접는다."""
+    out, j = [], 0
+    for t, _, _, yaw in truth:
+        while truth[j][0] < t - window:
+            j += 1
+        dt = t - truth[j][0]
+        d = math.atan2(math.sin(yaw - truth[j][3]), math.cos(yaw - truth[j][3]))
+        out.append((t, abs(d) / dt if dt >= window / 2 else None))
     return out
 
 
@@ -66,7 +81,8 @@ def leg_people(rec, cfg, body):
     out = {"scenario": rec["scenario"], "repeat": rec["repeat"], "status": rec["status"],
            "start_ok": rec.get("start_ok"), "no_data": no_data, "waits": rises, "wait_s": wait_s, "person_min_m": None, "contacts": None,
            "entered": False, "stop_s": None, "resume_s": None, "closer_m": None,
-           "resume_fixed_s": None, "resume_fixed_early_go": None}
+           "resume_fixed_s": None, "resume_fixed_early_go": None,
+           "resume_last_s": None, "resume_last_early_go": None, "turn_s": None}
     if not people or not truth or not rec["movers"]:
         return out
     dist = []
@@ -98,6 +114,8 @@ def leg_people(rec, cfg, body):
     held = [d for _, d in dist[stop:clear if clear is not None else len(dist)]]
     out["closer_m"] = max(0.0, held[0] - min(held)) if held else 0.0
     out["resume_fixed_s"], out["resume_fixed_early_go"] = resume_fixed(rec, truth, vel, stop, people)
+    out["resume_last_s"], out["resume_last_early_go"], out["turn_s"] = resume_last(
+        rec, truth, vel, stop, people)
     if clear is None:
         return out
     go = next((k for k in range(clear, len(vel)) if vel[k][1] is not None and vel[k][1] > GO_MPS),
@@ -125,13 +143,53 @@ def resume_fixed(rec, truth, vel, stop, people):
     return vel[go][0] - truth[clear][0], early
 
 
+def resume_last(rec, truth, vel, stop, people):
+    """G3 12-06 정의: (resume_last_s, resume_last_early_go, turn_s).
+    고정 띠는 resume_fixed()와 같다(로봇이 선 순간(stop)의 자세로 고정한 곧은 띠, in_zone).
+    - 움직임: stop 뒤 표본 k에서 속도(0.2 s 창)가 GO_MPS 0.02 m/s를 넘거나 yaw 속도(같은 창)가
+      TURN_RPS 0.1 rad/s를 넘음. 제자리 회전도 움직임이다.
+    - 떠남 D: stop 뒤 처음으로 "움직이면서 사람이 고정 띠 밖"인 표본.
+    - 마지막 나감 E: D가 든 "사람이 고정 띠 밖" 구간의 첫 표본(D 앞에서 사람이 마지막으로 띠를 나간 때).
+      사람이 stop부터 D까지 한 번도 띠에 없었으면 stop. 사람이 나갔다 다시 들면(p_pass가 같은 길로 돌아옴)
+      다시 나간 때로 E가 옮겨 가므로 다시 든 동안 옳게 기다린 시간은 들어가지 않는다.
+    - resume_last_s = t(D) - t(E). D가 E 구간 안이므로 음수가 없다. 사람이 나간 때 이미 움직이고 있으면 0.
+      D가 없으면(마지막으로 나간 뒤 끝까지 움직이지 않음, 또는 사람이 끝까지 안 나감) None(G3에서 못 찾음).
+    - resume_last_early_go: stop 뒤 D 전(D가 없으면 끝까지)에 사람이 고정 띠 안에 있는 동안 움직인 표본이
+      있는가(제자리 회전 포함, 적기만 한다).
+    - turn_s: D부터 처음으로 속도가 GO_MPS를 넘은 표본까지의 시간(D가 회전이면 회전 시간, 바로 앞으로 가면 0).
+      D가 없거나 D 뒤 앞으로 가지 않으면 None."""
+    fixed = truth[stop][1:4]
+    rate = turn_rates(truth)
+    zone = [any(in_zone(fixed, mover_at(rec, i, truth[k][0]), m.size[0]) for i, m in people)
+            for k in range(len(truth))]
+
+    def linear(k):
+        return vel[k][1] is not None and vel[k][1] > GO_MPS
+
+    def moving(k):
+        return linear(k) or (rate[k][1] is not None and rate[k][1] > TURN_RPS)
+    go = next((k for k in range(stop + 1, len(truth)) if moving(k) and not zone[k]), None)
+    end = go if go is not None else len(truth)
+    early = any(moving(k) and zone[k] for k in range(stop + 1, end))
+    if go is None:
+        return None, early, None
+    exit_k = go
+    while exit_k > stop and not zone[exit_k - 1]:
+        exit_k -= 1
+    ahead = next((k for k in range(go, len(truth)) if linear(k)), None)
+    turn = vel[ahead][0] - vel[go][0] if ahead is not None else None
+    return vel[go][0] - truth[exit_k][0], early, turn
+
+
 def summarize(rows):
     """장면마다 판정에 쓰는 값. 못 찾은 판은 최대값에서 빼지 않고 따로 센다(그 기준의 실패):
     not_entered 사람 장면인데 사람이 띠에 들지 않은 판(장면이 안 일어남), stop_missing 띠에 들었는데
     서지 않은 판, resume_missing 선 뒤 사람이 떠났는데(또는 끝까지 안 떠나) 다시 가지 않은 판,
     no_data 기록이 비어 판정할 수 없는 판, start_bad 시작 자세가 틀린 판(start_ok 거짓).
     resume_fixed_*: G3 새 정의(resume_fixed()). resume_fixed_missing 선 판 가운데 값이 없는 판,
-    resume_fixed_early 선 뒤 사람이 고정 띠에 있는 동안 움직인 판(적기만 한다)."""
+    resume_fixed_early 선 뒤 사람이 고정 띠에 있는 동안 움직인 판(적기만 한다).
+    resume_last_*: G3 12-06 정의(resume_last()). resume_last_missing 선 판 가운데 값이 없는 판,
+    resume_last_early 일찍 감(회전 포함) 판, turn_s_max 떠남부터 앞으로 갈 때까지의 가장 긴 시간."""
     out = {}
     for scenario in sorted({r["scenario"] for r in rows}):
         rs = [r for r in rows if r["scenario"] == scenario]
@@ -143,7 +201,7 @@ def summarize(rows):
         stopped = [r for r in entered if r["stop_s"] is not None]
         mins, stops, goes, closer = (vals("person_min_m"), vals("stop_s"), vals("resume_s"),
                                      vals("closer_m"))
-        fixed = vals("resume_fixed_s")
+        fixed, last, turns = vals("resume_fixed_s"), vals("resume_last_s"), vals("turn_s")
         out[scenario] = {
             "legs": len(rs), "ok": sum(bool(r.get("ok")) for r in rs),
             "no_data": sum(bool(r.get("no_data")) for r in rs),
@@ -158,6 +216,10 @@ def summarize(rows):
             "resume_fixed_missing": sum(1 for r in stopped if r.get("resume_fixed_s") is None),
             "resume_fixed_s_max": max(fixed) if fixed else None,
             "resume_fixed_early": sum(1 for r in stopped if r.get("resume_fixed_early_go")),
+            "resume_last_missing": sum(1 for r in stopped if r.get("resume_last_s") is None),
+            "resume_last_s_max": max(last) if last else None,
+            "resume_last_early": sum(1 for r in stopped if r.get("resume_last_early_go")),
+            "turn_s_max": max(turns) if turns else None,
             "waits": sum(r["waits"] for r in rs), "blocked": sum(r.get("blocked", 0) for r in rs),
         }
     return out
