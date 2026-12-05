@@ -100,17 +100,9 @@ def run(task):
                 if still:
                     wait_s[n] += w.dt
             prev[n] = (r.x, r.y, r.yaw)
-        for a, b in combinations(names, 2):
-            gap = math.dist(w.robots[a].pose, w.robots[b].pose)
+        for a, b in combinations(names, 2):  # 가장 가까운 거리만 매 걸음(판정 아님)
             if role[a] == role[b] == "transport":
-                min_tt = min(min_tt, gap)
-            key = (a, b)
-            if key not in enc_open and gap < ENC_IN_M:
-                enc_open.add(key)
-                enc.update(now, key, True)
-            elif key in enc_open and gap > ENC_OUT_M:
-                enc_open.discard(key)
-                enc.update(now, key, False)
+                min_tt = min(min_tt, math.dist(w.robots[a].pose, w.robots[b].pose))
         reports = w.central.reports
         while n_reports < len(reports):
             order_done[reports[n_reports].order_id] = (now, reports[n_reports].status)
@@ -131,6 +123,15 @@ def run(task):
                 h.append((now, r.x, r.y, moving))
                 stuck[n] = (len(h) == win + 1 and all(s[3] for s in h)
                             and math.dist((h[0][1], h[0][2]), (r.x, r.y)) < DL_MOVE_M)
+            for a, b in combinations(names, 2):  # 마주침: CRITERIA 2절대로 0.5 s 표본에서
+                gap = math.dist(w.robots[a].pose, w.robots[b].pose)
+                key = (a, b)
+                if key not in enc_open and gap < ENC_IN_M:
+                    enc_open.add(key)
+                    enc.update(now, key, True)
+                elif key in enc_open and gap > ENC_OUT_M:
+                    enc_open.discard(key)
+                    enc.update(now, key, False)
             for a, b in combinations(names, 2):
                 on = (stuck[a] and stuck[b]
                       and math.dist(w.robots[a].pose, w.robots[b].pose) < DL_NEAR_M)
