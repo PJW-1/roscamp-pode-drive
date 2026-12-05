@@ -206,15 +206,15 @@ def speeds(seq):
 
 def stopped_time(speed, t0, t1):
     """[t0, t1]에서 속도 표본이 STOP_V 밑인 시간. 표본 i의 값은 다음 표본까지 이어진 것으로 본다.
-    그 안에 표본이 하나도 없으면 None(모름)."""
-    if not any(t0 <= t <= t1 for t, _ in speed):
-        return None
-    total = 0.0
+    표본 사이 구간이 [t0, t1]과 하나도 겹치지 않으면 None(모름)."""
+    total, seen = 0.0, False
     for (ta, v), (tb, _) in zip(speed, speed[1:]):
         lo, hi = max(ta, t0), min(tb, t1)
-        if hi > lo and v < STOP_V:
-            total += hi - lo
-    return total
+        if hi > lo:
+            seen = True
+            if v < STOP_V:
+                total += hi - lo
+    return total if seen else None
 
 
 def zone_spans(track: Track, path, t0=-math.inf, t1=math.inf):
@@ -231,6 +231,15 @@ def zone_spans(track: Track, path, t0=-math.inf, t1=math.inf):
     if start is not None:
         spans.append((start, None))
     return spans
+
+
+OBSERVED_S = 1.0  # 사건 시작과 그 뒤 창 끝 둘레 이 안에 운반 로봇 표본이 있어야 겹침을 안다
+
+
+def observed(track: Track, t, end) -> bool:
+    """운반 로봇 참 자세가 사건 시작 t와 창 끝 min(t + HORIZON_S, end) 둘레 OBSERVED_S 안에 모두 있는가."""
+    return (track.at(t, OBSERVED_S) is not None
+            and track.at(min(t + HORIZON_S, end), OBSERVED_S) is not None)
 
 
 def episode_span(track: Track, path, t):
@@ -468,7 +477,7 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None, end_w
         stop_to = ep["resume"] if ep["resume"] is not None else lap_end
         row["stopped_s"] = stopped_time(sp, ep["start"], stop_to)
         # 가려던 길이나 운반 로봇 참 자세가 없으면 겹침을 모른다(겹침 없음이 아니다)
-        row["conflict_known"] = bool(path) and bool(tracks[first])
+        row["conflict_known"] = bool(path) and observed(tracks[first], ep["start"], end)
         span = episode_span(tracks[first], path, ep["start"]) if row["conflict_known"] else None
         row["enter"] = None if span is None else span[0]
         row["lead"] = None if span is None else span[0] - ep["start"]
@@ -534,8 +543,8 @@ def facts_of(run, truth, events, pairs, lines, edges, solid=None, fp=None, end_w
             pair_min[key] = min((g for _, g in gaps), default=None)
             pair_contacts[key] = falls_below(gaps, CONTACT_M) if gaps else None  # 짝지은 표본이 없으면 모름
     f["pair_min_gap"], f["pair_contacts"] = pair_min, pair_contacts
-    known = [v for v in pair_min.values() if v is not None]
-    f["min_body_gap"] = min(known) if known else None
+    # 한 쌍이라도 모르면 판 최솟값도 모른다
+    f["min_body_gap"] = None if None in pair_min.values() or not pair_min else min(pair_min.values())
     f["solid_contacts"] = {}
     if solid is not None:
         for r in ROBOTS:
@@ -567,6 +576,21 @@ def rtf(pairs):
     pairs = sorted(pairs)
     wall = pairs[-1][0] - pairs[0][0]
     return None if wall <= 0 else (pairs[-1][1] - pairs[0][1]) / wall
+
+
+def end_record(run_dir: Path):
+    """end_watch.jsonl(12-05 판은 board_mover.jsonl)의 마지막 끝 까닭. 없으면 None."""
+    watch = next((p for p in (run_dir / "end_watch.jsonl", run_dir / "board_mover.jsonl") if p.exists()), None)
+    if watch is None:
+        return None
+    ends = [r for x in watch.read_text(encoding="utf-8").splitlines() if x.strip()
+            for r in [json.loads(x)] if r.get("ev") == "end"]
+    return ends[-1].get("why") if ends else None
+
+
+def pre_discard(run_dir: Path):
+    """bag을 열기 전에 알 수 있는 버릴 까닭(판이 제대로 끝나지 않음, MEMSTOP). 덜 쓴 bag을 열다 멈추지 않게 먼저 본다."""
+    return discard({"rtf": RTF_MIN, "end_why": end_record(run_dir), "memstop": (run_dir / "MEMSTOP").exists()})
 
 
 def discard(f):
@@ -706,13 +730,8 @@ def load(run_dir: Path) -> dict:
     clock = SimClock(pairs)
     events = [(_stamp(m.stamp) or clock(t), m.code, m.source, m.detail) for t, m in bag["/central/events"]]
     plan = coverage.make_plan(load_fleet_map("v7"))
-    # 12-05 판(board_mover.jsonl)도 같은 끝 기록을 남긴다: 옛 판을 다시 읽을 때 쓴다
-    watch = next((p for p in (run_dir / "end_watch.jsonl", run_dir / "board_mover.jsonl") if p.exists()),
-                 run_dir / "end_watch.jsonl")
-    ends = ([r for x in watch.read_text(encoding="utf-8").splitlines() if x.strip()
-             for r in [json.loads(x)] if r.get("ev") == "end"] if watch.exists() else [])
     return facts_of(run_dir.name, truth, events, pairs, plan.lines, plan.edges, solid=solid_gap_fn(),
-                    end_why=ends[-1].get("why") if ends else None, memstop=(run_dir / "MEMSTOP").exists())
+                    end_why=end_record(run_dir), memstop=(run_dir / "MEMSTOP").exists())
 
 
 class SimClock:
@@ -749,6 +768,9 @@ def main():
     a = ap.parse_args()
     kept, gone, rows = [], [], []
     for run in a.runs:
+        if a.check and (why := pre_discard(run)):
+            print(json.dumps({"run": run.name, "rtf": None, "discard": why}, ensure_ascii=False))
+            sys.exit(3)
         f = load(run)
         why = discard(f)
         if a.check:

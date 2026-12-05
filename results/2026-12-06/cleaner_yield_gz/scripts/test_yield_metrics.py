@@ -166,7 +166,8 @@ def test_conflict_window_is_limited_to_horizon_after_start():
 
 
 def test_wait_on_a_line_uses_the_whole_line_as_the_path():
-    truth = {"pode3": still(0, 40, (-0.3, 0.0)), "pode1": straight(0, 20, (0.5, -1.0), (0.5, 1.0)),
+    truth = {"pode3": still(0, 40, (-0.3, 0.0)),
+             "pode1": straight(0, 20, (0.5, -1.0), (0.5, 1.0)) + still(20, 40, (0.5, 1.0))[1:],
              "pode2": still(0, 40, (1.8, 0.9))}
     events = [ev(0, "CLEAN_LAP_START", "lap 1"),
               ev(2, "CLEAN_LINE_WAIT", "line 0: pode1's base passes near"),
@@ -306,6 +307,41 @@ def test_episode_with_a_missing_transport_track_is_unknown_not_no_conflict():
     (e,) = f["episodes"]
     assert e["enter"] is None and e["stopped_s"] is not None
     assert f["episodes_no_conflict"] == 0 and f["episodes_unknown"] == 1
+
+
+def test_episode_with_transport_samples_only_long_before_is_unknown():
+    truth, events = crossing_run()
+    truth["pode1"] = still(0, 2, (0.5, -1.0))  # 사건(5 s) 둘레에 표본 없음
+    f = facts(truth, events)
+    assert f["episodes"][0]["conflict_known"] is False
+    assert f["episodes_no_conflict"] == 0 and f["episodes_unknown"] == 1
+
+
+def test_run_min_body_gap_is_unknown_when_a_pair_is_unknown():
+    truth = {"pode3": still(0, 10, (0.0, 0.5), hz=1.0),
+             "pode1": [(t + 0.5, x + 0.3, y, yaw) for t, x, y, yaw in still(0, 10, (0.0, 0.5), hz=1.0)],
+             "pode2": still(0, 10, (0.5, 0.5), hz=1.0)}
+    f = facts(truth, [])
+    assert f["pair_min_gap"]["pode2-pode3"] is not None
+    assert f["min_body_gap"] is None
+
+
+def test_stopped_time_needs_an_interval_inside_the_window():
+    speed = [(0.0, 0.0), (10.0, 0.0)]
+    assert ym.stopped_time(speed, 2.0, 5.0) == pytest.approx(3.0)
+    assert ym.stopped_time([(9.0, 0.0)], 8.0, 10.0) is None  # 표본 하나, 이을 다음 표본 없음
+    assert ym.stopped_time(speed, 11.0, 12.0) is None
+
+
+def test_check_reasons_before_reading_the_bag(tmp_path):
+    run = tmp_path / "fleet8_baseline_1"
+    run.mkdir()
+    assert ym.pre_discard(run) == ["run did not end normally (end_watch: None)"]
+    (run / "end_watch.jsonl").write_text('{"t": 1, "ev": "start"}\n{"t": 300, "ev": "end", "why": "laps_end"}\n',
+                                         encoding="utf-8")
+    assert ym.pre_discard(run) == []
+    (run / "MEMSTOP").touch()
+    assert ym.pre_discard(run) == ["stopped for low memory (MEMSTOP)"]
 
 
 def test_class_uses_the_whole_open_conflict_span():
