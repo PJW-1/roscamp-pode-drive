@@ -1,7 +1,9 @@
-"""막힘 복구(blocked_recovery) 판정용: nav_bench 판 기록(legs/*.json)에서 후진 구간을 세고 판마다 한 줄을 쓴다.
-  python3 tools/nav_bench/backup_report.py --config <장면 yaml> --legs ~/br_on/legs --out ~/br_on/backups.csv
-후진 구간은 cmd_vel vx가 BACK_VX보다 작은 명령이 GAP_S 안의 틈으로 이어진 묶음이다. 거리는 실제 위치(sim/truth)의
-몸 방향 반대쪽 이동만 더한다(구간 끝 TAIL_S까지, 감속 포함). 몸과 장애물 거리는 report.py와 같은 몸 · 벽 · 진열대 · 움직이는 장애물로 잰다.
+"""막힘 복구(blocked_recovery) 판정용: nav_bench 판 기록(legs/*.json)에서 후진 구간을 센다.
+  python3 tools/nav_bench/backup_report.py --config <장면 yaml> --legs ~/br_on/legs \\
+      --out ~/br_on/backups.csv
+후진 구간은 cmd_vel vx가 BACK_VX보다 작은 명령이 GAP_S 안의 틈으로 이어진 묶음이다.
+거리는 실제 위치(sim/truth)의 몸 방향 반대쪽 이동만 더한다(구간 끝 TAIL_S까지, 감속 포함).
+몸과 장애물 거리는 report.py와 같은 몸 · 벽 · 진열대 · 움직이는 장애물로 잰다. 판마다 한 줄을 쓴다.
 """
 import argparse
 import csv
