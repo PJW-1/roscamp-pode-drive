@@ -53,17 +53,31 @@ def test_force_partial_with_everything_placed_is_still_partial():
                           end_reason="FORCED_PARTIAL") in o.take_output()
 
 
-def test_force_partial_on_a_hold_with_nothing_placed_returns_to_received():
+def test_force_partial_on_a_hold_with_nothing_placed_cancels():
+    # Q-27(2026-12-05, 연동 시험 R-2): 보류 · 0개도 담는 중 0개처럼 취소로 끝낸다. 접수됨으로
+    # 되돌려 같은 Pode에 바로 다시 묶지 않는다.
     o = filling()
     o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
     o.take_output()
     assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
-    out = o.take_output()
-    assert out[:3] == [ArmResetCmd("r1"), ReportTripCmd("T-1", "", "RECEIVED", {}, {}),
-                       ReleaseCmd("r1")]
-    assert isinstance(out[3], DispatchCmd) and out[3].station_id == "WORK"
-    assert o.order_of("r1") == "" and "T-1" not in o._holds and "T-1" not in o._final
-    assert not any(isinstance(c, ReportOrderCmd) for c in out)
+    assert o.take_output() == [
+        ArmResetCmd("r1"),
+        ReportOrderCmd("T-1", "r1", "CANCELED", {}, {"A": 1},
+                       "nothing could be placed, missing {'A': 1}",
+                       end_reason="OPERATOR_ABORT"),
+        ReleaseCmd("r1")]
+    assert o.order_of("r1") == "" and "T-1" not in o._holds and "T-1" in o._final
+    assert o._robots["r1"].held == ""
+
+
+def test_a_hold_cancelled_by_force_partial_is_not_dispatched_again():
+    o = filling()
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.on_trip_command("force_partial", "T-1", {})
+    o.take_output()
+    # central이 주문판에서 빼기 전에 같은 주문판이 한 번 더 와도 다시 부르지 않는다.
+    o.on_order_board("RUN", [OrderRecord("T-1", {"A": 1})])
+    assert not any(isinstance(c, (DispatchCmd, ReportTripCmd)) for c in o.take_output())
 
 
 def test_force_partial_while_filling_with_the_arm_unknown_ships_what_progress_said():

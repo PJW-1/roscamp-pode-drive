@@ -239,7 +239,7 @@ fleet ─ReportTrip(PARTIAL / CANCELLED / RECEIVED)→ apply_report → trip_cha
 ```
 일부 출고 강제 처리
 운반 건 T-20261202-0003-1 · pode2 · 주문 처리 보류
-- 담은 것만 실은 채 출고합니다. 담은 것이 없으면 접수됨으로 되돌립니다.
+- 담은 것만 실은 채 출고합니다. 담은 것이 없으면 주문을 취소합니다. 교환 중이던 건은 개수와 상관없이 일부 출고로 끝납니다. (2026-12-05 Q-27로 바꿈, 그 전은 "접수됨으로 되돌립니다")
 - 되돌릴 수 없습니다.
 - 처리 뒤 양팔 앱을 다시 켜기 전에는 [복구]를 누르지 마세요. (L-01)
 ☐ 팔이 멈췄고 작업 구역이 비었음을 확인했습니다
@@ -286,7 +286,7 @@ fleet ─ReportTrip(PARTIAL / CANCELLED / RECEIVED)→ apply_report → trip_cha
 - 응답은 곧바로(IR-60). 팔 · Pode 동작을 기다리지 않는다.
 - 받는 경우: HELD(`ARM_FAULT`, D-05b), 담는 중이면서 팔 상태 모름(D-05f-1). (2026-12-02 사용자 결정: `FLEET_RESTART` 보류는 받지 않음, #16. 7장 Q9.)
 - 거절: 모르는 운반 건 `NOT_FOUND`, 그 밖의 상태 `ORDER_STATE`. 두 값 모두 사유 코드 표에 있다.
-- 끝 보고(`ReportTrip`): 담은 수 ≥ 1 → `PARTIAL / FORCED_PARTIAL`(D-05f-4), 0개 · 담는 중 → `CANCELLED / OPERATOR_ABORT`, 0개 · HELD → `RECEIVED`(지금 되돌림 규칙, D-05f-5).
+- 끝 보고(`ReportTrip`): 담은 수 ≥ 1 → `PARTIAL / FORCED_PARTIAL`(D-05f-4), 0개 · 담는 중 → `CANCELLED / OPERATOR_ABORT`, 0개 · HELD → ~~`RECEIVED`(지금 되돌림 규칙, D-05f-5)~~ **`CANCELLED / OPERATOR_ABORT`(설계 검토 사항 Q-27, 2026-12-05: 되돌리면 같은 Pode에 바로 다시 묶여 팔이 곧장 움직임, 12-04 연동 시험 R-2)**.
 - `ReportCommand`는 `AdminCommands.local`이 처리 직후 한 번 낸다(이미 있음). 브리지까지 가는 송신은 #7에서 더한다(7장 Q2).
 - 경계(7장 Q7): 운반 중 Pode 장애 HELD(`ROBOT_FAULT`)에 오면 `ORDER_STATE`로 거절. 팔 상태가 보이는 담는 중이면 거절(앱 `OPERATOR_ABORT` 길). 모두 HELD 카드에 버튼이 보이므로 이 거절이 화면에 "거절: 상태가 맞지 않음"으로 나온다.
 
@@ -395,7 +395,7 @@ DB 트리거 `fn_notify_change`(`design/db/order_db_extra.sql` 409-450)를 고�
 - 주의: 브리지 `mode:=TEST`면 주문 접수가 503이라 웹으로 주문을 넣을 수 없다. 이 시험은 `mode:=NORMAL` + 따로 만든 시험 DB로 한다(로드맵 6장 "시험 DB는 운영 DB와 따로").
 - 구성: 브리지 · `pc/central` · fleet + 가짜 로봇(`fake_central:=false`), 가짜 작업대 고장(`scenario.faults` `arm_fail`)으로 HELD(`ARM_FAULT`)를 만든다.
 - S1 ~ S3만(처리기 전): 버튼 → "거절: 처리 없음(NOT_IMPLEMENTED)".
-- S6 뒤 (로드맵 #5 시험): HELD → 버튼 → PARTIAL(재고 빠짐, #6). HELD 0개 → 접수됨. 담는 중 · 팔 상태 모름 → 받음(버튼이 없으므로 `POST`를 직접, 또는 #7 스크립트). 이때 화면은 "fleet이 받음 · 결과 기다림"까지, `admin_action.result=ACCEPTED` · `final_result` 비어 있음이 기대값이다.
+- S6 뒤 (로드맵 #5 시험): HELD → 버튼 → PARTIAL(재고 빠짐, #6). HELD 0개 → 취소(Q-27, 2026-12-05, 그 전은 접수됨). 담는 중 · 팔 상태 모름 → 받음(버튼이 없으므로 `POST`를 직접, 또는 #7 스크립트). 이때 화면은 "fleet이 받음 · 결과 기다림"까지, `admin_action.result=ACCEPTED` · `final_result` 비어 있음이 기대값이다.
 - #7(S4) 뒤: 화면이 "처리됨"까지 감. `admin_action.final_result=ACCEPTED`. (#5 시험에서는 기대하지 않는다.)
 - 결과 모름 확인: fleet 서비스를 응답하지 않게 두면 카드에 "결과 모름 (확인 필요)", 알림 목록에 `COMMAND_UNCONFIRMED`.
 - 완료 조건(로드맵 구현 가이드 1장): 브리지 · fleet `pytest`, 가짜 시나리오가 이전처럼 통과(브리지와 함께).

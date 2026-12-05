@@ -30,7 +30,9 @@ _ALLOWED = {
     "FILLING_PAUSE": frozenset({"FILLING", "TRANSPORTING", "SHIPPED", "PARTIAL", "HELD",
                                 "CANCELLED", "RECEIVED"}),
     "TRANSPORTING": frozenset({"SHIPPED", "PARTIAL", "HELD"}),
-    "HELD": frozenset({"SHIPPED", "PARTIAL", "RECEIVED", "ASSIGNED", "FILLING", "TRANSPORTING"}),
+    # HELD → CANCELLED: 보류 · 0개 일부 출고 강제 처리는 취소로 끝남(Q-27, 2026-12-05, 연동 시험 R-2)
+    "HELD": frozenset({"SHIPPED", "PARTIAL", "RECEIVED", "ASSIGNED", "FILLING", "TRANSPORTING",
+                       "CANCELLED"}),
     "SHIPPED": frozenset(),
     "PARTIAL": frozenset(),
     "CANCELLED": frozenset(),
