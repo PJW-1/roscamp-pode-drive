@@ -153,6 +153,9 @@ class CleanJob:
     edge_back_tries: int = 0
     bodies: list = field(default_factory=list)
     resend: set = field(default_factory=set)
+    # 물러나기를 포기한 가장자리 다리(가장자리 위에 선 채). 벗어나는 첫 구간이 쓸기 검사를 지날 때까지 서 있는다
+    edge_stranded: int | None = None
+    stranded_warned: bool = False
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -184,12 +187,18 @@ class CleanPlan:
     # away: (점, 거리) 목록. 그 점들에서 그 거리 넘게 떨어진 길만 찾고, 없으면 ValueError
     def way(self, here, to, away=()) -> tuple[list, list]:
         # 빈칸 안이어도 멈춤 오차로 reach 안에 서면 가장 가까운 빈칸 중심부터 검사한다
+        first = self.escape(here)
+        pts = self.cov.transit(self.grid, self.free, here if first is None else first, to,
+                               self.radius, away)
+        return ([] if first is None else [here]) + pts, pts
+
+    def escape(self, here):
+        """way가 검사 없이 앞에 붙이는 첫 구간 here→이 점의 끝(가장 가까운 빈칸 중심). 빈칸 안이면 None."""
         cell = self.grid.cell(here)
-        inside = (cell is not None and self.free[cell[1], cell[0]]
-                  and self.cov.path_clear(self.grid, [here]))
-        first = here if inside else self.grid.centre(self.cov._nearest(self.grid, self.free, here))
-        pts = self.cov.transit(self.grid, self.free, first, to, self.radius, away)
-        return ([] if inside else [here]) + pts, pts
+        if (cell is not None and self.free[cell[1], cell[0]]
+                and self.cov.path_clear(self.grid, [here])):
+            return None
+        return self.grid.centre(self.cov._nearest(self.grid, self.free, here))
 
     def clear(self, pts) -> bool:
         return self.cov.path_clear(self.grid, self.cov.rounded(pts, self.radius))
@@ -633,7 +642,7 @@ class Cleaning:
         trail = job.edge_trail
         here = (m.x, m.y)
         if trail is None:
-            return False
+            return job.edge_stranded is not None and self._edge_stranded(m, job)
         if not self._clean_plan.on_edge(here):
             job.edge_trail = None
             return False
@@ -687,6 +696,24 @@ class Cleaning:
                     f"up edge {k} this lap at ({here[0]:.3f}, {here[1]:.3f}), {rest.cells} cells "
                     "left uncovered this lap, goes on with the next leg", m.name)
         job.edge_back_tries = 0
+        job.edge_stranded, job.stranded_warned = k, False
+
+    def _edge_stranded(self, m, job) -> bool:
+        """포기한 가장자리 위에 서 있다: 다음 다리가 보낼 첫 구간(plan.escape)이 쓸기 검사(edge_clear)를 지나야
+        다음 다리로 간다(조정자 결정 (b), 쓸기 검사 없는 움직임 금지). 못 지나면 서 있고 tick마다 다시 본다."""
+        plan, here = self._clean_plan, (m.x, m.y)
+        first = None if not plan.on_edge(here) else plan.escape(here)
+        if first is None or plan.edge_clear([here, first]):
+            job.edge_stranded = None
+            return False
+        if not job.stranded_warned:
+            job.stranded_warned = True
+            k = job.edge_stranded
+            self._event("WARN", "CLEAN_EDGE_STRANDED",
+                        f"edge {k}: gave up edge {k} but cannot leave the edge at ({here[0]:.3f}, "
+                        f"{here[1]:.3f}) without passing the sweep check, stands still and checks "
+                        "again every tick", m.name)
+        return True
 
     def _edge_note(self, job) -> str:
         if not self._clean_plan.edges or job.edge_lap != job.lap:

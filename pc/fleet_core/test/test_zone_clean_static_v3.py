@@ -394,3 +394,64 @@ def test_v3_a_new_lap_forgets_which_lines_were_being_sent_again():
     w.job.resend = {3}
     w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], w.job, w.now)
     assert w.job.resend == set()
+
+
+# ---- 조정자 결정 (b)(12-06): 포기 뒤 가장자리를 벗어나는 첫 구간도 쓸기 검사를 지나야 다음 다리로 ----
+def test_v7_after_giving_up_it_stands_still_while_the_escape_fails_the_sweep(monkeypatch):
+    w = _world(clean_edge_every=1)
+    job, here, pts = _edge_deferred_and_back_refused(w, monkeypatch)
+    plan = w.t._clean_plan
+    refuse_back = plan.edge_clear
+
+    def refuse_from_here(path):
+        # 지금 자리에서 나가는 길은 모두 거절한다(상자가 아직 있다)
+        if math.dist(path[0], w.pos[CLEANER_NAME]) < 1e-9:
+            return False
+        return refuse_back(path)
+
+    monkeypatch.setattr(plan, "edge_clear", refuse_from_here)
+    for _ in range(round((w.params.clean_edge_back_limit * w.params.clean_retry_s + 1.0) / 0.1)):
+        w.step()
+        if w.events("CLEAN_EDGE_BACK_GIVEN_UP"):
+            break
+    sent = len(w.events("CLEAN_SENT"))
+    for _ in range(50):
+        w.step()
+    assert len(w.events("CLEAN_SENT")) == sent and job.leg is None
+    [note] = w.events("CLEAN_EDGE_STRANDED")
+    assert note.level == "WARN"
+    assert note.detail == (
+        f"edge 0: gave up edge 0 but cannot leave the edge at ({here[0]:.3f}, {here[1]:.3f}) "
+        "without passing the sweep check, stands still and checks again every tick")
+    # 길이 열리면(상자를 치움) 다음 다리로 간다
+    monkeypatch.setattr(plan, "edge_clear", refuse_back)
+    for _ in range(5):
+        w.step()
+        if _sent(w, "edge 1 "):
+            break
+    assert _sent(w, "edge 1 ") and len(w.events("CLEAN_EDGE_STRANDED")) == 1
+
+
+def test_v7_the_escape_checked_is_the_segment_that_would_be_sent(monkeypatch):
+    w = _world(clean_edge_every=1)
+    job, here, pts = _edge_deferred_and_back_refused(w, monkeypatch)
+    plan = w.t._clean_plan
+    inner = plan.edge_clear
+    seen = []
+
+    def spy(path):
+        seen.append([tuple(p) for p in path])
+        return inner(path)
+
+    monkeypatch.setattr(plan, "edge_clear", spy)
+    for _ in range(round((w.params.clean_edge_back_limit * w.params.clean_retry_s + 1.0) / 0.1)):
+        w.step()
+        if w.events("CLEAN_EDGE_BACK_GIVEN_UP"):
+            break
+    for _ in range(5):
+        w.step()
+        if _sent(w, "edge 1 "):
+            break
+    first = plan.escape(here)
+    assert first is not None and [tuple(here), tuple(first)] in seen
+    assert [tuple(p[:2]) for p in w.moves()[-1].path[:2]] == [tuple(here), tuple(first)]

@@ -1469,3 +1469,43 @@ def test_v3tool_a_v7_run_that_gives_up_edge1_after_the_back_off_limit_passes():
 def test_v3tool_a_bad_v7_give_up_run_fails_the_right_check(kw, failed):
     v = analyze.judge(_v7_gave_up(**kw))
     assert v["verdict"] == "fail" and failed in _failed(v), v
+
+
+def _stranded_text(k=1, here=(1.142, 0.092)):
+    return P.render("_edge_stranded", "without passing the sweep check", k=k, here=here)
+
+
+def test_v3tool_after_give_up_the_time_until_the_next_send_is_how_long_it_stood():
+    f = _v7_gave_up()
+    assert f["edge1_left_after_give_up"] is True and f["edge1_stranded"] is False
+    assert f["edge1_stood_after_give_up_s"] == pytest.approx(0.2)
+    assert _v7()["edge1_stood_after_give_up_s"] is None
+
+
+def test_v3tool_a_v7_run_stranded_after_give_up_is_judged_by_the_existing_checks():
+    # 관제 v3 (b): 포기한 뒤 벗어나는 첫 구간이 쓸기 검사를 못 지나 판 끝까지 서 있었다. 통과 길은 없다
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES["edge"].xy
+    hit = (box[0] - 0.04, box[1])
+    refused = "cannot back off the edge: the way back does not pass the sweep, stands still"
+    ev = [(1.0, "CLEAN_LAP_START", "pode3", "lap 1, 14 lines (0 gaps)"),
+          *[(2.0 + i, "CLEAN_LINE_DONE", "pode3", P.line_done(k, i + 1)) for i, k in enumerate(range(14))],
+          (100.0, "CLEAN_SENT", "pode3", P.sent("edge", 0)),
+          (105.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(0, 1)),
+          (106.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)),
+          (121.0, "CLEAN_OBSTACLE", "pode3", P.edge_first(1, hit, 88)),
+          (121.1, "CLEAN_LINE_DEFERRED", "pode3", P.edge_deferred(1, P.why(hit))),
+          *[(121.1 + 5 * j, "CLEAN_STUCK", "pode3", f"{refused} ({j + 1} times)") for j in range(3)],
+          (131.0, "CLEAN_EDGE_BACK_GIVEN_UP", "pode3", _given_up(1, 3, 88)),
+          (131.1, "CLEAN_EDGE_STRANDED", "pode3", _stranded_text()),
+          (900.0, "CLEAN_WAIT", "pode3", "last record of the run")]
+    f = _facts("v7_2", _stop_before(box, 0.03, t_stop=120.0, t_end=126.0), ev, _mover(box, 90.0))
+    assert f["edge1_stranded"] is True and f["edge1_left_after_give_up"] is False
+    assert f["edge1_stood_after_give_up_s"] == pytest.approx(769.0)
+    v = analyze.judge(f)
+    assert v["verdict"] == "fail" and "laps_end_in_15_min" in _failed(v), v
+
+
+def test_v3tool_the_stranded_alert_text_is_the_f_string_in_cleaning_py():
+    assert _stranded_text() == ("edge 1: gave up edge 1 but cannot leave the edge at (1.142, 0.092) "
+                                "without passing the sweep check, stands still and checks again every tick")
