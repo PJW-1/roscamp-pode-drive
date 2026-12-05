@@ -91,17 +91,26 @@ pc() {
   "$@"
 }
 # 결과 폴더($out) 안의 옛 로그를 이름으로만 지운다(폴더여도 그 이름 하나만). 빈 · / 경로, 이름에 /가 든 것은 거절(1).
+# 결과 폴더가 링크이거나 진짜 폴더가 아니거나 그 실제 경로가 판 폴더($plan) 실제 경로 바로 아래가 아니면 하나도 지우지
+# 않고 1(링크 너머 밖의 같은 이름을 지우지 않는다). 이름마다 따로 본다(하나가 실패해도 나머지를 지운다).
 # 지운 뒤에도 남아 있으면 1: 부른 쪽이 옛 로그를 쓰지 않게 한다
 pc_rm_logs() {
   case "$out" in ""|/) say "!!! 결과 폴더 경로가 비었거나 /라 지우지 않는다 !!!"; return 1 ;; esac
-  local n
+  local n rc=0 ro rp
+  if ! dry; then
+    ro=$(realpath -e -- "$out" 2> /dev/null); rp=$(realpath -e -- "$plan" 2> /dev/null)
+    if [ -L "$out" ] || [ ! -d "$out" ] || [ -L "$plan" ] || [ -z "$ro" ] || [ -z "$rp" ] || [ "$ro" != "$rp/${out##*/}" ]; then
+      say "!!! 결과 폴더 $out이 판 폴더 안의 진짜 폴더가 아니다(링크 등). 지우지 않는다 !!!"; return 1
+    fi
+  fi
   for n in "$@"; do
-    case "$n" in ""|.|..|*/*) say "!!! 지우지 않는 이름: '$n' !!!"; return 1 ;; esac
+    case "$n" in ""|.|..|*/*) say "!!! 지우지 않는 이름: '$n' !!!"; rc=1; continue ;; esac
     if dry; then echo "[pc] rm -f $out/$n"; continue; fi
     [ -e "$out/$n" ] || [ -L "$out/$n" ] || continue
     rm -rf -- "$out/$n"
-    if [ -e "$out/$n" ] || [ -L "$out/$n" ]; then say "!!! 옛 $n을 지우지 못했다 !!!"; return 1; fi
+    if [ -e "$out/$n" ] || [ -L "$out/$n" ]; then say "!!! 옛 $n을 지우지 못했다 !!!"; rc=1; fi
   done
+  return $rc
 }
 quiet() {
   if dry; then echo "[pc] $*"; return 0; fi
@@ -140,7 +149,8 @@ cleanup() {
   [ $started = 1 ] || return
   dry || echo "정리 중에는 Ctrl+C가 듣지 않는다"
   for p in "${watch[@]}"; do kill "$p" 2> /dev/null; done
-  rm -f "$runs/.fleet_$TAG.pid"
+  # DRY는 지우지 않는다: 같은 TAG로 도는 진짜 주문의 관제 pid 파일일 수 있다
+  dry || rm -f "$runs/.fleet_$TAG.pid"
   say "== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지"
   quiet timeout 10 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
     nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
@@ -182,6 +192,12 @@ cleanup() {
   if [ $stale = 0 ] && ! pc setsid -w scp -q "$R:nav2fleet_real/$launch" "$out/"; then
     pc_rm_logs "$(basename "$launch")" || stale=1
   fi
+  # 옛 · 받다 만 로그가 남았다: 이 주문을 멈춤(끝 코드 3)으로 끝낸다(on_exit). tt74_order.sh는 정착 확인 · 다음 주문으로
+  # 가지 않고, 분석은 이 줄을 보고 남은 launch_<TAG>.log를 읽지 않는다(tt74_analyze.py STALE_LOG)
+  if [ $stale = 1 ]; then
+    rmfail=1
+    say "!!! 멈춤: PC의 옛 launch 로그를 지우지 못했다($out). 남은 launch 로그는 이 주문 것이 아닐 수 있다. 결과 폴더를 고친 뒤 다음 주문 !!!"
+  fi
   if [ $stale = 0 ] && { dry || [ -s "$out/$(basename "$launch")" ]; }; then
     pc cp -f "$out/$(basename "$launch")" "$out/launch_$TAG.log" || say "launch 로그를 launch_$TAG.log로 두지 못했다"
   else
@@ -199,7 +215,14 @@ cleanup() {
   pc python3 "$REPO/results/2026-12-03/mppi_0b6/sim/g_valid.py" --run "$out/${TAG}_gvalid" \
     --ns "/$NS" --name "$G" --others "$L1"
 }
-trap cleanup EXIT
+rmfail=0
+on_exit() {
+  local rc=$?
+  cleanup
+  # 옛 launch 로그를 지우지 못했으면 정상 끝 · Ctrl+C(0 · 130)도 멈춤(3)으로 끝낸다. 다른 끝 코드는 이미 멈춤이라 그대로
+  if [ "$rmfail" = 1 ] && { [ "$rc" = 0 ] || [ "$rc" = 130 ]; }; then exit 3; fi
+}
+trap on_exit EXIT
 trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 기록 켜기 ----

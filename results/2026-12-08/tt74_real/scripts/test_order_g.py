@@ -1,5 +1,6 @@
 """order_g.sh(12-08 TT-74 사본, 원본 exp/cpu-trim-2026-12-04 0747a19c) 시험. DRY=1(명령만 찍음)로 로봇 · PC에 보낼 명령을 본다.
 ssh는 하지 않는다. 12-04 사본의 시험에 MPPI_G_SETTLE · MPPI_G_REGEN 시험을 더했다."""
+import csv
 import os
 import shutil
 import subprocess
@@ -412,10 +413,146 @@ def test_cleanup_never_deletes_outside_the_result_folder(tmp_path):
     (tmp_path / "keep").write_text("x")
     script = ('dry() { return 1; }\nsay() { echo "$*"; }\n' + body[start:end] +
               'out=""; pc_rm_logs x.log; echo "rc=$?"\nout=/; pc_rm_logs x.log; echo "rc=$?"\n'
-              f'out={tmp_path}/o; mkdir -p "$out"; pc_rm_logs ../keep; echo "rc=$?"\n'
+              f'plan={tmp_path}; out=$plan/robot; mkdir -p "$out"; pc_rm_logs ../keep; echo "rc=$?"\n'
               'touch "$out/a.log"; pc_rm_logs a.log; echo "rc=$? $(ls "$out" | wc -l)"\n')
     sh = tmp_path / "t.sh"
     sh.write_text(script, encoding="utf-8", newline="\n")
     r = subprocess.run(["bash", str(sh)], capture_output=True, text=True, timeout=30)
     assert r.stdout.count("rc=1") == 3 and "rc=0 0" in r.stdout, r.stdout + r.stderr
     assert (tmp_path / "keep").exists()
+
+
+# ---- 12-06 Codex 4회차(db3f33b4 검토) ----
+def _rm_fn_script(tmp_path, tail):
+    body = (HERE / "order_g.sh").read_text(encoding="utf-8")
+    start = body.index("pc_rm_logs() {")
+    end = body.index("\n}\n", start) + 3
+    sh = tmp_path / "t.sh"
+    sh.write_text('dry() { return 1; }\nsay() { echo "$*"; }\n' + body[start:end] + tail, encoding="utf-8",
+                  newline="\n")
+    return subprocess.run(["bash", str(sh)], capture_output=True, text=True, timeout=30)
+
+
+def test_a_refused_first_name_does_not_skip_the_second(tmp_path):
+    r = _rm_fn_script(tmp_path, f'plan={tmp_path}; out=$plan/robot; mkdir -p "$out"; touch "$out/b.log"\n'
+                                'pc_rm_logs ../bad b.log; echo "rc=$? $(ls "$out" | wc -l)"\n')
+    assert "rc=1 0" in r.stdout, r.stdout + r.stderr  # 실패(1)로 알리되 둘째 이름은 지웠다
+
+
+def _write_exec(p, text):
+    p.write_text(text, encoding="utf-8", newline="\n")
+    p.chmod(0o755)
+
+
+def test_dry_run_never_deletes_the_pid_file_of_a_real_order(tmp_path):
+    # 같은 TAG로 진짜 주문이 도는 중에 DRY로 확인해도 그 주문의 관제 pid 파일(멈출 때 쓴다)을 지우지 않는다
+    sdir = tmp_path / "results" / "x" / "y" / "scripts"
+    sdir.mkdir(parents=True)
+    shutil.copy(HERE / "order_g.sh", sdir)
+    runs = tmp_path / "results" / "x" / "y" / "runs"
+    runs.mkdir()
+    (runs / ".fleet_t1.pid").write_text("12345\n")
+    sc = tmp_path / "sc.yaml"
+    sc.write_text("x: 1\n")
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "DRY": "1", "TAG": "t1", "RVIZ": "0"}
+    run = subprocess.run(["bash", str(sdir / "order_g.sh"), str(sc)], env=env, capture_output=True, text=True,
+                         timeout=60)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert (runs / ".fleet_t1.pid").read_text() == "12345\n"
+
+
+def test_cleanup_does_not_delete_through_a_symlinked_result_folder(tmp_path):
+    # robot/이 밖의 폴더로 가는 링크면 그 안의 같은 이름 파일 · 폴더를 지우지 않는다(지우기 실패로 본다)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "launch_new.log").write_text("KEEP\n")
+    (outside / "launch_t1.log").mkdir()
+    (outside / "launch_t1.log" / "keep.txt").write_text("KEEP\n")
+    robot_logs = tmp_path / "nav2fleet_real" / "logs"
+    robot_logs.mkdir(parents=True)
+    (robot_logs / "launch_new.log").write_text("delay_comp_settle FollowPathMPPI_G: settles=10 timeouts=0\n")
+    plan = tmp_path / "results" / "x" / "y"
+    plan.mkdir(parents=True)
+    (plan / "robot").symlink_to(outside, target_is_directory=True)
+    run, _ = _real_run(tmp_path, stop_at_rm=False, extra={"BAG": "0", "CPU_LOG": "0", "ORDER_GUARD_S": ""})
+    assert (outside / "launch_new.log").read_text() == "KEEP\n", run.stdout + run.stderr
+    assert (outside / "launch_t1.log" / "keep.txt").read_text() == "KEEP\n", run.stdout + run.stderr
+    assert "!!!" in run.stdout and "옛 launch 로그를 지우지 못했다" in run.stdout, run.stdout
+
+
+# 가짜 start.sh: 운영자의 Ctrl+C처럼 order_g.sh에 INT를 보낸다(띄우는 것은 없다). order_g.sh는 130으로 끝나며 정리를 돈다
+FAKE_START_INT = r"""#!/bin/bash
+p=$PPID
+while [ "$p" -gt 1 ]; do
+  if tr '\0' ' ' < /proc/$p/cmdline | grep -q 'order_g\.sh'; then kill -INT "$p"; exit 0; fi
+  p=$(awk '{print $4}' /proc/$p/stat)
+done
+exit 1
+"""
+
+
+def _order_tree(tmp_path):
+    """tt74_order.sh와 진짜 order_g.sh를 tmp 아래 같은 깊이에 두고 가짜 ssh · scp · ss와 가짜 로봇 폴더로 돌릴 환경.
+    로봇에 닿지 않는다. 가짜 start.sh가 Ctrl+C를 흉내 낸다."""
+    plan = tmp_path / "results" / "x" / "y"
+    sdir = plan / "scripts"
+    sdir.mkdir(parents=True)
+    shutil.copy(HERE / "order_g.sh", sdir)
+    shutil.copy(HERE / "tt74_order.sh", sdir)
+    (tmp_path / "tools" / "real_pode").mkdir(parents=True)
+    (tmp_path / "tools" / "real_pode" / "pc_env.sh").write_text("true\n")
+    sc = tmp_path / "results" / "2026-11-26" / "scenario"
+    sc.mkdir(parents=True)
+    (sc / "real_one_order_pode2.yaml").write_text("x: 1\n")
+    ws = tmp_path / "ws"
+    (ws / "install").mkdir(parents=True)
+    (ws / "install" / "setup.bash").write_text("true\n")
+    robot = tmp_path / "nav2fleet_real"
+    (robot / "logs").mkdir(parents=True)
+    (robot / "logs" / "launch_new.log").write_text(
+        "delay_comp_settle FollowPathMPPI_G: handoffs=10 settles=10 timeouts=9 NEW\n")
+    _write_exec(robot / "start.sh", FAKE_START_INT)
+    _write_exec(robot / "stop.sh", "#!/bin/bash\nexit 0\n")
+    _write_exec(robot / "bag_record.sh", "#!/bin/bash\nexit 0\n")
+    fb = tmp_path / "fbin"
+    fb.mkdir()
+    _write_exec(fb / "ssh", FAKE_SSH)
+    _write_exec(fb / "scp", FAKE_SCP)
+    _write_exec(fb / "ss", "#!/bin/bash\necho 'UNCONN 0 0 0.0.0.0:11811 0.0.0.0:*'\n")
+    env = {"PATH": f"{fb}:/usr/bin:/bin", "HOME": str(tmp_path), "FAKE": str(tmp_path), "WS": str(ws), "RVIZ": "0"}
+    return plan, env
+
+
+def test_old_launch_log_that_cannot_be_deleted_stops_the_order_before_the_settle_check(tmp_path):
+    # PC 결과 폴더가 읽기 전용이라 옛 launch 로그를 지우지 못한다. 운영자가 Ctrl+C로 주문을 끝내도(130) 멈춤(3)으로 끝나
+    # tt74_order.sh가 옛 요약 줄로 정착 확인을 하거나 다음 주문으로 가지 않는다
+    plan, env = _order_tree(tmp_path)
+    out = plan / "robot"
+    out.mkdir()
+    old = "delay_comp_settle FollowPathMPPI_G: handoffs=10 settles=10 timeouts=0 OLD\n"
+    (out / "launch_new.log").write_text(old)
+    (out / "launch_t_o1_G.log").write_text(old)
+    inp = tmp_path / "in.txt"
+    inp.write_text("y\ny\n\nn\n")
+    env.update(STACK="B1", TAG="t", TT74_INPUT=str(inp))
+    out.chmod(0o555)
+    try:
+        run = subprocess.run(["bash", str(plan / "scripts" / "tt74_order.sh")], env=env, capture_output=True,
+                             text=True, timeout=120)
+    finally:
+        out.chmod(0o755)
+    runs = plan / "runs"
+    log = (runs / "run_t.log").read_text(encoding="utf-8")
+    olog = (runs / "run_t_o1_G.log").read_text(encoding="utf-8")
+    assert "Ctrl+C" in olog, olog  # 운영자 Ctrl+C로 끝난 주문이다
+    assert "정착:" not in log, log + olog  # 정착 확인이 옛 요약 줄을 읽지 않았다
+    assert run.returncode == 1 and "주문 1에서 판이 멈췄다" in log, log + olog
+    # 두 이름 모두 지우려 했고 !!! 줄로 알린다
+    assert "옛 launch_new.log을 지우지 못했다" in olog and "옛 launch_t_o1_G.log을 지우지 못했다" in olog, olog
+    assert "!!! 멈춤: PC의 옛 launch 로그를 지우지 못했다" in olog, olog
+    import sys
+    sys.path.insert(0, str(HERE))
+    import tt74_analyze as ta
+    assert ta.STALE_LOG in olog  # 분석도 이 주문의 남은 launch 로그를 읽지 않는다
+    rows = list(csv.DictReader((runs / "orders_t.csv").open(encoding="utf-8")))
+    assert [(r["rc"], r["stopped"]) for r in rows] == [("3", "1")]
