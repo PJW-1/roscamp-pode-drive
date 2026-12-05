@@ -42,9 +42,15 @@ def ros():
 
 
 def _manager(helper, calls, success=True):
+    """success가 목록이면 STARTUP마다 차례로 그 값을 돌려준다(RESET은 늘 성공)."""
+    answers = list(success) if isinstance(success, (list, tuple)) else None
+
     def handle(request, response):
         calls.append((time.monotonic(), request.command))
-        response.success = success
+        if request.command != ManageLifecycleNodes.Request.STARTUP:
+            response.success = True
+        else:
+            response.success = answers.pop(0) if answers is not None else success
         return response
     return helper.create_service(ManageLifecycleNodes,
                                  "lifecycle_manager_navigation/manage_nodes", handle)
@@ -81,15 +87,50 @@ def test_the_manager_starts_only_after_the_action_server_is_up(ros):
     node.destroy_node()
 
 
-def test_a_failed_startup_is_reported(ros):
+STARTUP = ManageLifecycleNodes.Request.STARTUP
+RESET = ManageLifecycleNodes.Request.RESET
+
+
+def _server(helper):
+    return ActionServer(helper, ComputePathToPose, "compute_path_keep",
+                        lambda handle: ComputePathToPose.Result())
+
+
+def test_a_failed_startup_is_reset_and_retried_until_it_succeeds(ros):
+    """manager의 STARTUP이 실패하면 노드를 RESET하고 서버를 다시 본 뒤 다시 켠다."""
     ns, helper, executor = ros
     calls, result = [], []
-    _manager(helper, calls, success=False)
-    server = ActionServer(helper, ComputePathToPose, "compute_path_keep",
-                          lambda handle: ComputePathToPose.Result())
+    _manager(helper, calls, success=[False, True])
+    server = _server(helper)
     node, thread = _gate(ns, executor, result)
+    thread.join(timeout=20.0)
+    assert result == [True]
+    assert [c for _, c in calls] == [STARTUP, RESET, STARTUP]
+    time.sleep(2.0)
+    assert len(calls) == 3, "no second STARTUP after one succeeded"
+    server.destroy()
+    executor.remove_node(node)
+    node.destroy_node()
+
+
+def test_the_server_is_checked_again_right_before_startup(ros):
+    """서버를 본 뒤 manager를 기다리는 사이 서버가 내려가면(plan_keep respawn) 다시 기다린다."""
+    ns, helper, executor = ros
+    calls, result = [], []
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result)
+    time.sleep(2.0)  # 서버는 보였고 manager 서비스는 아직 없다
+    server.destroy()
+    time.sleep(1.0)
+    _manager(helper, calls)
+    time.sleep(3.0)
+    assert calls == [], "STARTUP must wait while compute_path_keep is down"
+    back = time.monotonic()
+    server = _server(helper)
     thread.join(timeout=15.0)
-    assert result == [False] and len(calls) == 1
+    assert result == [True]
+    [(when, command)] = calls
+    assert when >= back and command == STARTUP
     server.destroy()
     executor.remove_node(node)
     node.destroy_node()

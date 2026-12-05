@@ -17,7 +17,9 @@ POLL_S = 0.05
 
 def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: False) -> bool:
     """delay_s를 기다리고, server(절대 action 이름)가 보이면 manager(절대 이름)를 켠다.
-    node는 다른 곳에서 spin되고 있어야 한다(응답을 받으려고). manager가 성공을 돌려주면 참."""
+    STARTUP 바로 앞에서 서버를 다시 보고(plan_keep은 respawn한다), STARTUP이 실패하면
+    RESET으로 노드를 되돌린 뒤 서버를 다시 기다려 다시 켠다. 성공한 뒤에는 다시 보내지 않는다.
+    node는 다른 곳에서 spin되고 있어야 한다(응답을 받으려고). 켰으면 참, 멈추면 거짓."""
     from nav2_msgs.action import ComputePathToPose
     from nav2_msgs.srv import ManageLifecycleNodes
     from rclpy.action import ActionClient
@@ -31,29 +33,37 @@ def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: F
         time.sleep(min(POLL_S, max(0.0, end - time.monotonic())))
     action = ActionClient(node, ComputePathToPose, server)
     client = node.create_client(ManageLifecycleNodes, f"{manager}/manage_nodes")
-    try:
-        started = said = time.monotonic()
-        while not action.wait_for_server(timeout_sec=WAIT_S):
-            if stopped():
-                return False
-            if time.monotonic() - said >= LOG_EVERY_S:
-                said = time.monotonic()
-                logger.warning(f"{server} is not up after {said - started:.0f} s,"
-                               f" {manager} waits")
-        logger.info(f"{server} is up after {time.monotonic() - started:.1f} s,"
-                    f" starting {manager}")
-        while not client.wait_for_service(timeout_sec=WAIT_S):
-            if stopped():
-                return False
-        future = client.call_async(ManageLifecycleNodes.Request(
-            command=ManageLifecycleNodes.Request.STARTUP))
+
+    def call(command):
+        future = client.call_async(ManageLifecycleNodes.Request(command=command))
         end = time.monotonic() + CALL_TIMEOUT_S
         while not future.done() and time.monotonic() < end and not stopped():
             time.sleep(POLL_S)
-        ok = future.done() and future.result() is not None and future.result().success
-        (logger.info if ok else logger.error)(
-            f"{manager} startup {'succeeded' if ok else 'failed'}")
-        return ok
+        return future.done() and future.result() is not None and future.result().success
+
+    try:
+        started = said = time.monotonic()
+        while not stopped():
+            ready = (action.wait_for_server(timeout_sec=WAIT_S)
+                     and client.wait_for_service(timeout_sec=WAIT_S)
+                     and action.server_is_ready())  # STARTUP 바로 앞에서 다시 본다
+            if not ready:
+                if time.monotonic() - said >= LOG_EVERY_S:
+                    said = time.monotonic()
+                    logger.warning(f"{server} or {manager}/manage_nodes is not up after"
+                                   f" {said - started:.0f} s, {manager} waits")
+                continue
+            logger.info(f"{server} is up after {time.monotonic() - started:.1f} s,"
+                        f" starting {manager}")
+            if call(ManageLifecycleNodes.Request.STARTUP):
+                logger.info(f"{manager} startup succeeded")
+                return True
+            if stopped():
+                break
+            # 실패한 bringup은 노드를 반쯤 켠 채 둔다. RESET으로 되돌린 뒤 다시 기다린다
+            logger.error(f"{manager} startup failed, resetting and waiting for {server} again")
+            call(ManageLifecycleNodes.Request.RESET)
+        return False
     finally:
         node.destroy_client(client)
         action.destroy()

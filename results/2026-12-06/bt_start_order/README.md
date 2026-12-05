@@ -15,7 +15,10 @@
   - [확정] 일을 마치고 끝나는 별도 프로세스였다면 실물 묶음이 함께 내려갔을 것이다. `tools/real_pode/real_pode.launch.py` 156~158행은 프로세스가 하나라도 끝나면 launch 전체를 내린다.
   - 주행 쪽 넷 모두가 서버를 기다린다. [추측] 정상일 때 `plan_keep`은 실물에서도 몇 초 안에 뜨므로 늦어지는 시간은 그만큼이다. WSL에서는 0.5초였다(아래).
 - `navigation_delay_s`를 함께 주면 `StartAfterServer`가 그 시간을 먼저 기다린다(STARTUP을 두 번 보내지 않는다).
-- 서버가 끝내 뜨지 않으면 주행 쪽은 켜지지 않고 5초마다 `... is not up after N s, ... waits` 경고를 찍는다. 옛 순서에서는 이때 bringup이 실패로 끝났다.
+- `StartAfterServer`는 STARTUP 바로 앞에서 서버를 한 번 더 본다. 그 사이 서버가 내려가면(`plan_keep`은 respawn한다) 다시 기다린다. STARTUP이 실패하면 RESET(3)으로 노드를 되돌리고, 서버를 다시 기다린 뒤 다시 켠다. 한 번 성공하면 다시 보내지 않는다. [확정] 실패한 bringup 뒤 RESET과 STARTUP을 보내면 실제 Nav2(Jazzy)에서 넷 모두 `active [3]`가 됐다(`wsl/reset_retry.log`, `wsl/reset_check.sh`).
+- 서버가 끝내 뜨지 않을 때:
+  - 실물(`real_pode.launch.py`)과 한 대 Gazebo(`one_pode.launch.py`): 시간 상한이 없다. 주행 쪽은 켜지지 않은 채 5초마다 `... or .../manage_nodes is not up after N s, ... waits` 경고를 찍고, 위치 쪽만 돈다. pode_fsm은 `LOCALIZING`에 머문다. 옛 순서에서는 이때 bringup이 실패로 끝났다.
+  - 세 대 Gazebo(`gz.launch.py`): [확정] `wait_ready`(`fleet_gz_sim/stand_in_node.py` 239~271행, 기본 `timeout_s` 180초)가 세 대 모두 IDLE이 되기를 기다린다. pode_fsm은 주행 쪽이 active가 되어야 IDLE이 된다. 그래서 180초 안에 켜지지 않으면 `robots not IDLE after 180 s`를 찍고, `fleet_gz_sim: 로봇이 IDLE이 되지 않아 끝낸다`와 함께 launch 전체가 끝난다(`fleet:=false`여도 같다). 이 고침은 `wait_ready`를 바꾸지 않았다.
 
 ### launch 인자
 
@@ -40,7 +43,7 @@
 
 ## 기록 검사 도구
 
-`check_log.sh [--expect N] LOG...`는 실패 표지 넷(`Error loading XML`, `action server not available after waiting`, `Failed to change state for node: bt_navigator`, `Failed to bring up all requested nodes`)을 세고, 주행 쪽 manager가 `Managed nodes are active`를 찍은 namespace를 모은다. 표지가 하나라도 있거나 active인 로봇 수가 N보다 적으면 FAIL, 종료 코드 1이다. `Managed nodes are active`는 INFO라서 `nav_log_level:=info`로 띄워야 찍힌다(Gazebo 기본 `warn`에서는 실패 표지만 볼 수 있다).
+`check_log.sh [--expect N] LOG...`는 실패 표지 여섯(`Error loading XML`, `action server not available after waiting`, `Failed to change state for node: bt_navigator`, `Failed to bring up all requested nodes`, 그리고 `wait_ready`가 찍는 `robots not IDLE after`와 `로봇이 IDLE이 되지 않아 끝낸다`)을 세고, 주행 쪽 manager가 `Managed nodes are active`를 찍은 namespace를 모은다. 표지가 하나라도 있거나 active인 로봇 수가 N보다 적으면 FAIL, 종료 코드 1이다. `Managed nodes are active`는 INFO라서 `nav_log_level:=info`로 띄워야 찍힌다(Gazebo 기본 `warn`에서는 실패 표지만 볼 수 있다).
 
 ## 본 세션이 할 Gazebo 확인
 
@@ -63,10 +66,11 @@ Gazebo 잠금과 격리(도메인, `require_isolated`)는 본 세션 규칙대�
 3. 새 순서(기본)로 세 대 cold start 5번. 판마다 launch를 끝까지 내리고(남은 프로세스가 없는지 확인) 새로 띄운다:
    ```bash
    for i in 1 2 3 4 5; do
-     timeout -s INT 150 ros2 launch fleet_gz_sim gz.launch.py gui:=false rviz:=none \
+     timeout -s INT 240 ros2 launch fleet_gz_sim gz.launch.py gui:=false rviz:=none \
          nav_log_level:=info fleet:=false 2>&1 | tee cold_$i.log
    done
    bash $C --expect 3 cold_*.log     # 기대: 다섯 판 모두 PASS(bringup 실패 0)
    ```
-   `fleet:=false`는 관제를 띄우지 않고 로봇 셋이 IDLE이 될 때까지만 본다는 뜻이다. 관제까지 볼 때는 빼도 된다. 세 대의 `compute_path_keep`은 `sim_stand_in`이 내므로 `plan_keep_delay_s`는 쓰지 않는다.
+   `fleet:=false`는 관제를 띄우지 않고 로봇 셋이 IDLE이 될 때까지만 본다는 뜻이다. 240초는 `wait_ready`의 상한 180초보다 길게 잡은 값이다. 그래서 세 대가 IDLE이 되지 못한 판은 `wait_ready`의 실패 줄이 기록에 남고, `check_log.sh`가 FAIL로 본다. 정상이면 기록에 `all robots IDLE`이 찍힌다. 관제까지 볼 때는 빼도 된다. 세 대의 `compute_path_keep`은 `sim_stand_in`이 내므로 `plan_keep_delay_s`는 쓰지 않는다.
+   1번과 2번은 `one_pode.launch.py`라 `wait_ready`가 없다. `plan_keep_delay_s:=30`으로 늦어진 시작도 90초 안에 끝나므로 시간 상한에 걸리지 않는다. WSL에서는 서버가 31.7초에 보였고, 주행 쪽은 그 뒤 약 3초 만에 active가 됐다(`wsl/new_late.log`).
 4. 판정: 1번은 실패 표지가 나오고, 2번과 3번의 여섯 기록은 실패 표지 0, `navigation active`가 1대(2번)와 3대(3번)이면 통과다.
