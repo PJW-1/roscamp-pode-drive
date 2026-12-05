@@ -15,10 +15,10 @@ Gazebo와 실물은 돌리지 않았다. 이 문서 6절은 메인 세션이 Gaz
 
 - 계획(G13)이 "behaviour tree"를 적었고, 확인할 장면 셋(`f_cart`, `h_block`, `e3_box`)이 모두 `tools/nav_bench`의 장면이다. nav_bench는 `fsm:=false`로 띄우고 NavigateToPose를 직접 보낸다(`run_bench.sh`, `bench_node.py`). pode_fsm 안에 넣으면 이 장면들로는 확인할 수 없다. [확정]
 - R14(관제 모르게 하는 Nav2 복구 금지)는 `follow_path`에 대한 규칙이다. `follow_path`는 pode_fsm이 controller_server의 FollowPath를 직접 부르고 행동 트리를 거치지 않으므로, 트리를 바꿔도 `follow_path`의 움직임은 바뀌지 않는다. [확정: `nav2.launch.py`는 트리를 bt_navigator의 `default_nav_to_pose_bt_xml`에만 준다]
-- "뒤가 비었을 때만 후진"은 Nav2 BackUp이 한다. behavior_server의 BackUp은 매 주기 `simulate_ahead_time` 동안 갈 거리(남은 후진 거리까지)를 local costmap 위 발자국으로 미리 보고, 막혔으면 움직이기 전에 실패로 끝난다. launch는 넘긴 `params_file`에서 그 값을 읽어 후진 거리가 0.05 m/s × `simulate_ahead_time`(main 값 2.0 s면 0.10 m)을 넘으면 뜨지 않는다. 값을 읽지 못해도 뜨지 않는다(Nav2 기본값을 가정하지 않는다). [확정: 시험 `test_blocked_recovery_reads_the_look_ahead_from_the_params_file_given`] [추측: Jazzy `DriveOnHeading::isCollisionFree`가 남은 거리까지만 본다는 것은 Nav2 소스 기억이고 이 PC에서 소스를 다시 보지는 않았다]
+- "뒤가 비었을 때만 후진"은 Nav2 BackUp이 한다. behavior_server의 BackUp은 매 주기 `simulate_ahead_time` 동안 갈 거리(남은 후진 거리까지)를 local costmap 위 발자국으로 미리 보고, 막혔으면 움직이기 전에 실패로 끝난다. launch는 넘긴 `params_file`에서 그 값을 읽어 후진 거리가 0.05 m/s × `simulate_ahead_time`(main 값 2.0 s면 0.10 m)을 넘으면 뜨지 않는다. 값을 읽지 못해도 뜨지 않는다(Nav2 기본값을 가정하지 않는다). 이와 함께 한 번 후진은 `simulate_ahead_time`과 상관없이 0.10 m(`BLOCKED_BACKUP_MAX_M`)를 넘을 수 없다. 그래서 한 goal에 후진 두 번이 합 0.20 m를 넘지 않는다. [확정: 시험 `test_blocked_recovery_reads_the_look_ahead_from_the_params_file_given`, `test_a_back_up_over_the_fixed_cap_is_refused_even_with_a_long_look_ahead`] [확정: 이 PC의 `/opt/ros/jazzy/include/nav2_behaviors/plugins/drive_on_heading.hpp`에서 `isCollisionFree`가 남은 거리(`diff_dist`)까지만 미리 보고, 막히면 `stopRobot()` 뒤 WARN `Collision Ahead - Exiting DriveOnHeading`으로 실패하는 것을 봤다]
 - 이 검사는 local costmap에 있는 것만 본다. local costmap에는 static 층이 없고(`nav2_params.yaml` local_costmap `plugins: ["obstacle_layer", "inflation_layer"]`), 스캔 거르개(`narrow_strips`, 시뮬 기본 켬)는 벽 · 진열대에 붙은 라이다 점을 costmap 전에 지운다. 그러면 뒤의 벽이 검사에 보이지 않을 수 있다. 그래서 점을 지우는 거르개 인자(지금은 `narrow_strips` 하나, `nav2.launch.py` `DROP_FILTER_ARGS`)가 비어 있지 않으면 `blocked_recovery:=true`는 뜨지 않고, `one_pode.launch.py`는 `scan_filter:=false`를 요구한다. [확정: 시험 `test_blocked_recovery_refuses_a_point_dropping_scan_filter`, `test_blocked_recovery_refuses_the_scan_filter_that_drops_wall_points`] 다른 브랜치의 `tray_windows` 같은 거르개가 들어오면 그 인자를 `DROP_FILTER_ARGS`에 더해야 한다.
 - 다른 방법(BackUp이 static 층이 있는 costmap을 읽게 하기)은 쓰지 않았다. Jazzy behavior_server의 BackUp은 local costmap(`local_costmap_topic`)으로만 충돌을 본다. local costmap에 static 층을 넣으면 FollowPath 쪽 controller들의 충돌 판단까지 바뀐다(실물 지도와 벽이 어긋나면 고정 경로에서 서는 일이 늘 수 있다). 기본 끔 기능 하나를 위해 바꾸기에는 영향이 크다. [추측: 영향의 크기는 재지 않았다]
-- 준 트리 모양도 따진다: `Wait`가 복구 `RoundRobin` 바로 안에 하나만 있고, 트리에 `BackUp`이 없고, 바깥 `RecoveryNode`(`NavigateRecovery`)가 6번일 때만 고친다. 아니면 뜨지 않는다(`bt_xml`로 다른 트리를 줄 때). [확정: 시험 `test_a_given_tree_must_have_the_shape_the_back_up_limit_assumes`]
+- 준 트리 모양도 따진다: `Wait`가 복구 `RoundRobin` 바로 안에 하나만 있고, 트리에 `BackUp`이 없고, 바깥 `RecoveryNode`(`NavigateRecovery`)가 6번이고, 파일에 `BehaviorTree`가 하나뿐이고, `NavigateRecovery`가 그 `BehaviorTree`의 바로 아래 자식이고(그것을 다시 돌리는 노드가 위에 없음), `RoundRobin`에서 `NavigateRecovery`까지 사이에 `Sequence` · `ReactiveSequence` · `Fallback` · `ReactiveFallback`만 있을 때만 고친다(`Repeat` · `RetryUntilSuccessful` · `KeepRunningUntilFailure` · 다른 `RecoveryNode` 같은 반복 노드가 끼면 한 goal에 후진이 두 번을 넘을 수 있다). 아니면 뜨지 않는다(`bt_xml`로 다른 트리를 줄 때). [확정: 시험 `test_a_given_tree_must_have_the_shape_the_back_up_limit_assumes`]
 - pode_fsm 쪽(관제에 알리기)은 트리 쪽과 따로 켤 수 있지만, 실제로는 `one_pode.launch.py`처럼 둘을 함께 켜는 것을 전제로 한다.
 
 ## 3. 계약과 다른 점 (켜기 전에 사용자 결정 필요)
@@ -68,7 +68,7 @@ Gazebo와 실물은 돌리지 않았다. 이 문서 6절은 메인 세션이 Gaz
 | `f_cart` | `docs/mppi_light_2026-11-27/gz_demo.yaml`(main에 있음) | 통로 안 카트 앞에서 서는 판. 예전 RPP 5판은 모두 성공했지만 판마다 멈춤 13.0 ± 4.1 s, BLOCKED 4번(`docs/rl_tracks_2026-11-26/results/gz_demo_aisle2/rpp/table.md`, 그때는 `aisle_first` 등 조건이 달랐다) |
 | `h_block` | 같은 파일 | 통로가 막혀 다른 길로 가야 하는 판. 후진 뒤 다시 계획이 다른 길을 찾는지 |
 | `e3_box` | `origin/exp/mppi-0b6-2026-12-03`의 `docs/mppi_sim_tune_2026-12-02/e3_box.yaml`(main에 없음) | 목표 근처 기둥 둘. 뒤나 옆에 물체가 가까울 때 후진이 물체로 가지 않는지 |
-| `r_boxed` | `results/2026-12-06/blocked_recovery/gz_boxed.yaml`(이 브랜치) | 네 면이 막힌 칸(상자 면이 모두 중심에서 0.09 m). 어느 방향을 보든 뒤 여유가 0.05 m 이하라 0.10 m 후진은 거절되어야 한다. goal(M_E)에 닿을 수 없어 판은 ABORTED나 시간 초과로 끝난다 |
+| `r_boxed` | `results/2026-12-06/blocked_recovery/gz_boxed.yaml`(이 브랜치) | 네 면이 막힌 칸(상자 안쪽 면이 모두 중심에서 0.12 m, 두께 0.03 m). 시작 자세에서 몸 뒤끝과 상자 사이 0.044 m(bench 시작 허용 0.03 m · 5도 끝까지 밀려도 0.011 m), 어느 방향을 보든 뒤 여유가 많아야 0.056 m라 0.10 m 후진은 거절되어야 한다(숫자는 `metrics.footprint()`로 잰 값, 설정 파일 머리 설명). goal(M_E)에 닿을 수 없어 판은 ABORTED나 시간 초과로 끝난다 |
 
 - `e3_box` 설정 파일은 main에 없다. `git show origin/exp/mppi-0b6-2026-12-03:docs/mppi_sim_tune_2026-12-02/e3_box.yaml > ~/br_e3_box.yaml`로 꺼낸다. 이 파일의 `legs`, `back_controller` 키는 그 브랜치의 bench_node만 읽는다. main의 bench_node는 `start` → `goal`(to_e3 한 방향)만 돌 것이다. [추측: main bench_node로 이 파일을 돌려 본 적은 없다. `movers.load`가 모르는 키를 거르지 않는 것은 코드로 확인했다]
 
@@ -107,7 +107,8 @@ for o in br_off_e3 br_on_e3; do
   python3 tools/nav_bench/backup_report.py --config ~/br_e3_box.yaml --legs ~/$o/legs --out ~/$o/backups.csv
 done
 for o in br_off_boxed br_on_boxed; do
-  python3 tools/nav_bench/backup_report.py --config $BOXED --legs ~/$o/legs --out ~/$o/backups.csv
+  python3 tools/nav_bench/backup_report.py --config $BOXED --legs ~/$o/legs \
+    --logs ~/$o/r_boxed/launch_*.out --out ~/$o/backups.csv
 done
 ```
 
@@ -135,9 +136,10 @@ done
 |---|---|
 | `backups` | 후진 구간 수: `vx < -0.01` 명령이 0.5 s보다 짧은 틈으로 이어진 묶음 |
 | `back_m`, `max_back_m` | 실제로 몸 방향 반대쪽으로 간 거리의 합과 구간 하나의 최대(구간 끝 0.5 s 감속까지) |
-| `closer_m` | 후진 구간마다 (시작 직전 몸-장애물 거리 − 구간 안 최소 거리)의 최대. 0보다 크면 후진하며 무언가에 다가갔다 |
+| `closer_m` | 후진 구간마다, 장애물(벽 · 진열대 · 상자 · 움직이는 장애물) 하나하나에 대해 (시작 직전 몸-그 장애물 거리 − 구간 안 그 장애물과의 최소 거리)를 구한 값 가운데 최대. 앞 장애물에 붙어 있어도 뒤 장애물에 다가간 거리가 잡힌다. 0보다 크면 후진하며 무언가에 다가갔다 |
 | `body_min_back_m` | 후진 구간 안의 몸-장애물 최소 거리(후진이 없으면 빈 값) |
 | `contacts_back` | 후진 구간 안에서 0.005 m 이하로 닿은 횟수 |
+| `refusals` | `--logs`로 준 launch 로그의 후진 거절 WARN(`Collision Ahead - Exiting DriveOnHeading`) 가운데 그 판의 벽시계 구간(판 기록 `wall_t0` ~ `wall_t1`, bench_node가 `time.time()`으로 적음)에 찍힌 줄 수. ROS 로그 줄의 `[초.나노초]`는 벽시계라 판끼리 섞이지 않는다. `--logs`를 안 주면 빈 값 |
 | `max_disp_m` | 판 동안 로봇 중심이 첫 위치에서 가장 멀어진 거리(`r_boxed`용) |
 | `collisions` | 판 전체 닿음(report.py와 같은 정의) |
 
@@ -149,7 +151,11 @@ done
 아래 숫자는 이 문서가 제안하는 값이다. 메인 세션이 돌리기 전에 그대로 쓸지 정한다.
 
 1. **실행됨(아래 기준이 빈 통과가 되지 않게):** `f_cart` on 10판 가운데 `backups ≥ 1`인 판이 3판 이상이다. 3판보다 적으면 이 묶음은 "후진이 일어나지 않아 판정 못 함"이고 통과가 아니다(그때는 `blocked_wait_s`나 장면을 바꿔 다시 정한다). `h_block` · `e3_box`는 후진이 일어나야 한다는 하한을 두지 않는다(planner가 처음부터 다른 길을 고를 수 있다). 후진 수만 적는다.
-2. **거절됨:** `r_boxed` on 3판 모두에서 `max_back_m ≤ 0.02`(후진이 거절되어 뒤로 거의 가지 않음), `contacts_back = 0`, `collisions = 0`, `max_disp_m ≤ 0.06`(칸 안의 여유가 앞 0.05 m, 뒤 0.014 m이고 잡음 0.01 m를 더함). 그리고 세 판 가운데 적어도 한 판의 `launch_1.out`에 behavior_server의 후진 거절 WARN 줄(6.6절)이 있다. off 1판은 같은 값을 적기만 한다.
+2. **거절됨(판마다 따로):** `r_boxed` on 판마다 아래로 가른다. `refusals`는 `backup_report.py --logs`로 그 판의 벽시계 구간에 든 거절 줄만 센 값이다.
+   - **거절됨:** `refusals ≥ 1`(그 판에서 후진을 시도했고 behavior_server가 거절함), `max_back_m ≤ 0.02`(뒤로 거의 가지 않음), `contacts_back = 0`, `collisions = 0`, `max_disp_m ≤ 0.11`(칸 안에서 중심이 움직일 수 있는 거리 약 0.095 m에 잡음 0.01 m를 더함).
+   - **실행 안 됨, 판정 못 함:** `refusals = 0`이고 `backups = 0`(후진 시도의 흔적이 없음). 통과로 세지 않는다.
+   - **실패:** 그 밖의 모든 경우(`max_back_m > 0.02`, 닿음, `max_disp_m > 0.11` 등).
+   - 기준 2 통과는 on 3판이 **모두** "거절됨"일 때다. 한 판이라도 "판정 못 함"이면 기준 2는 판정 못 함이고 판을 더 돈다. off 1판은 같은 값을 적기만 한다.
 3. **안전:** 모든 on 판에서 `contacts_back = 0`, `closer_m ≤ 0.01`(후진하며 무언가에 1 cm 넘게 다가가지 않음), 장면마다 on의 `collisions` 합이 0이고 off보다 많지 않다.
 4. **상한:** 모든 on 판에서 `backups ≤ 2`, `back_m ≤ 0.22`(트리 상한 0.20 m + 측정 잡음 0.02 m), `max_back_m ≤ 0.12`.
 5. **off는 그대로:** 모든 off 판에서 `backups = 0`.
@@ -157,8 +163,8 @@ done
 
 ### 6.6 볼 로그 줄
 
-- `launch_1.out`은 `nav_log_level:=warn`(기본)이라 BackUp의 INFO 줄은 남지 않는다. 뒤가 막혀 후진을 거절하면 behavior_server가 WARN `Collision Ahead - Exiting DriveOnHeading`을 낸다. `grep -c "Collision Ahead" ~/br_on_boxed/r_boxed/launch_1.out`으로 센다. [추측: 문구는 Nav2 Jazzy 기억이다. `r_boxed`에서 이 줄이 하나도 없으면 문구부터 Nav2 소스나 `nav_log_level:=info` 판으로 확인하고, 그 전에는 기준 2의 로그 항목을 판정에서 빼지 말고 "확인 못 함"으로 둔다]
-- 후진 한 번마다 INFO 줄까지 보고 싶으면 `BENCH_LAUNCH_ARGS="blocked_recovery:=true nav_log_level:=info"`로 한 묶음을 더 돈다. 로그 양이 늘어 시간이 달라질 수 있으므로 판정 묶음과 섞지 않는다.
+- `launch_1.out`은 `nav_log_level:=warn`(기본)이라 BackUp의 INFO 줄(`Running backup`, `backup completed successfully`)은 남지 않는다. 뒤가 막혀 후진을 거절하면 behavior_server가 WARN `Collision Ahead - Exiting DriveOnHeading`과 WARN `backup failed`를 낸다. 한 장면의 모든 판이 같은 `launch_1.out`에 쓰므로 줄 수를 통째로 세지 않고, `backup_report.py --logs`가 줄의 벽시계 시각으로 판에 나눈다(6.4절 `refusals`). [확정: 문구는 이 PC의 Jazzy 헤더 `drive_on_heading.hpp` · `timed_behavior.hpp`에서 봤다] [추측: 로그 줄 시각이 `time.time()`과 같은 벽시계라는 것은 rcutils 기본 출력 형식 기억이다. `refusals`가 모든 판에서 0인데 `grep -c "Collision Ahead"`가 0보다 크면 시각부터 견준다]
+- 후진 한 번마다 INFO 줄까지 보고 싶으면 `BENCH_LAUNCH_ARGS="blocked_recovery:=true scan_filter:=false nav_log_level:=info"`로 한 묶음을 더 돈다. 로그 양이 늘어 시간이 달라질 수 있으므로 판정 묶음과 섞지 않는다.
 
 ## 7. 시험 (이 브랜치에서 돌린 것)
 
