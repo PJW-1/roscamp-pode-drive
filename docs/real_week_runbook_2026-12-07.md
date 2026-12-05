@@ -29,7 +29,7 @@
 |---|---|---|
 | `<TT75_SHA>` | 청소 정적 장애물 고침 `feat/cleaner-static-v2-2026-12-05`의 끝 커밋 | 집 세션(Gazebo 판정 통과일 때만). **12-05 결과: 없음.** Gazebo 판정이 "판정 못 함"이다(V5 3/3 합격, V8b 여섯 시도 모두 끼임 없음으로 판 없음, V1 이후 돌리지 않음; `exp/cleaner-static-v2-gz-2026-12-05` `93eb22e2`의 `results/2026-12-05/cleaner_static_v2_gz/README.md`). 그래서 5.1절은 건너뛴다 |
 | `<TT75_PLAN>` | 그 브랜치의 실물 상자 판 계획 · 판정 기준 문서 경로(상자 자리, 판 수, TAG) | 집 세션. **12-05 결과: 없음**(위 줄과 같은 까닭) |
-| `836cce1a` | TT-74 MPPI 실물 묶음(기준 문서 7절 P1 · P2: main 위 G + 정착 v3 + `MPPI_G_REGEN`). **채움:** `836cce1a`(`exp/mppi-tt74-real-bundle-2026-12-05`, 판 스크립트 고침-검토 3회 끝. 남은 지적은 집 주말 종합 보고 4절 11번) | 주 세션 |
+| `7de67ae6` | TT-74 MPPI 실물 묶음(기준 문서 7절 P1 · P2: main 위 G + 정착 v3 + `MPPI_G_REGEN`). **채움:** `7de67ae6`(`exp/mppi-tt74-real-bundle-2026-12-05`. 12-05 오전 `836cce1a`에 12-05 오후 판 스크립트 고침(가드 확인 실패는 멈춤, 끊긴 구간의 bag 근거, `FROM_ORDER`, 판 도중 정착 확인, odom · map→odom 없음은 판정 못 함, launch 로그를 못 가져오면 멈춤)과 그 고침-검토 3회를 더함. `836cce1a`와 로봇 · 관제 코드는 같고 `results/2026-12-08/tt74_real/scripts/`만 다르다. 결과와 남은 지적은 집 주말 종합 보고 6절 A1) | 주 세션 |
 | `<RUN_TT74>` | R1 판 스크립트 경로(기준 7절 P3). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_r1.sh` | 주 세션 |
 | `<ORDER_TT74>` | R2 주문 판 스크립트 경로(기준 7절 P5). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh` | 주 세션 |
 | `<JUDGE_TT74>` | 분석 · 판정 스크립트 경로(기준 7절 P4). **채움:** `$WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh`(`source /opt/ros/jazzy/setup.bash` 뒤 bash로 부른다) | 주 세션 |
@@ -268,17 +268,17 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py run 1207_fw_off1 of
 ## 4. 화 12-08: TT-74 R1 (`oe3`)
 
 - 기준: `docs/tt74_real_criteria_2026-12-07.md`(브랜치 `docs/tt74-real-criteria-2026-12-07`). 판 조건 · 판 수 · 판정 · 버릴 구간은 그 문서 2 ~ 6절을 그대로 따른다. 이 절은 명령만 적는다.
-- **전제:** 사용자 결정 거리 15 · 16번에 "두 후보를 실물에 올린다"로 답했다. `836cce1a`가 채워졌고 그 커밋에 `results/2026-12-08/tt74_real/scripts/`가 있다(기준 7절 P1 ~ P5). 하나라도 없으면 이 절을 돌지 않는다.
+- **전제:** 사용자 결정 거리 15 · 16번에 "두 후보를 실물에 올린다"로 답했다. `7de67ae6`가 채워졌고 그 커밋에 `results/2026-12-08/tt74_real/scripts/`가 있다(기준 7절 P1 ~ P5). 하나라도 없으면 이 절을 돌지 않는다.
 
 **준비**
 
 ```bash
-git -C $PD fetch origin && git -C $PD worktree add --detach $WT/rw-mppi 836cce1a
+git -C $PD fetch origin && git -C $PD worktree add --detach $WT/rw-mppi 7de67ae6
 ```
 
 - 2절로 pode2에 배포한다(`<SRC>` = `$WT/rw-mppi`). 묶음 `deploy.sh` 목록에 `pode/pode_delay_comp`가 있어야 한다: `git -C $WT/rw-mppi show HEAD:tools/real_pode/deploy.sh | grep pode_delay_comp`.
-- 확인할 출력: `kit_check.sh`가 `같음: 로봇 소스 = 836cce1a`. `ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp'`가 경로를 낸다.
-- RViz: `$WT/rw-mppi/tools/real_pode/rviz_pc.sh pode2`. 전체 창에 `plan_kept`를 더하는 `RVIZ_MPPI=1`은 `exp/mppi-0b6-2026-12-03`의 `rviz_pc.sh`에만 있고 정착 묶음에는 없다 [확정, `git grep`]. `836cce1a`에 들어 있으면 붙인다.
+- 확인할 출력: `kit_check.sh`가 `같음: 로봇 소스 = 7de67ae6`. `ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp'`가 경로를 낸다.
+- RViz: `$WT/rw-mppi/tools/real_pode/rviz_pc.sh pode2`. 전체 창에 `plan_kept`를 더하는 `RVIZ_MPPI=1`은 `exp/mppi-0b6-2026-12-03`의 `rviz_pc.sh`에만 있고 정착 묶음에는 없다 [확정, `git grep`]. `7de67ae6`에 들어 있으면 붙인다.
 - 1.5절 멈춤 명령을 터미널 둘에 쳐 둔다. 로봇을 P-1에 북쪽으로 놓는다. 온도 70 °C 아래.
 - 줄자: O_OUT (0.18, 0.62) 바닥 십자를 붙여 둔다(스택 끝 확인, 기준 5절 D2).
 
@@ -378,7 +378,7 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
-- 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `836cce1a` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
+- 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `7de67ae6` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
 - **판 스크립트가 멈추는 자리(12-05 오후 고침, 집 주말 종합 보고 4절 11번과 6절 A1):**
   - 가드: 주문마다 `order_g.sh`가 로봇에 남은 가드(`logs/guard_*.pid`)를 묻고, 남았거나, 묻지 못했거나(ssh 실패), 로봇의 `logs`를 읽지 못하면 `멈춤:`을 찍고 띄우지 않는다. 그 멈춤이 나오면 연결을 확인하고 `ssh $P2 'cd ~/nav2fleet_real; for f in logs/guard_*.pid; do p=$(cat $f); kill -TERM -- -$p; sleep 2; pgrep -g $p || rm -f $f; done; ls logs/guard_*.pid'`의 마지막 `ls`가 아무것도 내지 않을 때 남은 주문을 `FROM_ORDER`로 다시 부른다(남은 900 s 가드나 그 자식이 새 스택을 내릴 수 있다).
   - 정착: G 주문이 끝날 때마다 스크립트가 `robot/launch_<주문TAG>.log`의 정착 요약 줄을 읽는다. `timeouts`가 `settles`의 절반을 넘거나 줄을 읽지 못하면 `멈춤:`을 찍고 끝난다(마지막 주문 뒤에도). 위 반복이 `pode2_down`을 치고 남은 스택을 돌지 않는다(기준 5절, 두 후보 판정 못 함 6.5). launch 로그를 가져오지 못하면(`!!! launch 로그를 가져오지 못했다`) 정착을 모르므로 같은 멈춤이 난다. 로봇 `~/nav2fleet_real/logs/`에서 그 로그를 손으로 가져와 요약 줄을 본 뒤 남은 주문을 `FROM_ORDER`로 다시 부른다.
