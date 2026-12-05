@@ -48,7 +48,7 @@
 | P-3 | pode3 |
 
 - **규칙: 로봇은 한 대씩 켜고, 앞 로봇이 IDLE이 된 뒤 다음 로봇을 켠다.** 켜는 순서는 P-1(pode2) → P-2(pode1) → P-3(pode3)이다. 세 대를 한꺼번에 켜지 않는다.
-- IDLE 보는 법: 이 저장소에는 `robots.sh`가 없고 IDLE을 찍는 스크립트도 없다 [확정, `grep IDLE tools/real_pode/*.sh`에 나오는 줄 없음]. 로봇이 5 Hz로 보내는 `/<로봇>/state`의 `state` 필드를 본다(`tools/real_pode/README.md` 63줄의 `ros2 topic echo /pode1/state --qos-reliability best_effort --once --timeout 10`, 값 목록은 `interfaces/fleet_interfaces/msg/RobotState.msg`). 위치를 잡고 Nav2 액션 서버가 둘 다 보이면 `LOCALIZING`에서 `IDLE`로 바뀐다(`docs/Pode_계약.md` 142줄).
+- IDLE 보는 법: 이 실행서 브랜치와 main에는 IDLE을 찍는 스크립트가 없다 [확정, `grep IDLE tools/real_pode/*.sh`에 나오는 줄 없음]. 로봇이 5 Hz로 보내는 `/<로봇>/state`의 `state` 필드를 본다(`tools/real_pode/README.md` 63줄의 `ros2 topic echo /pode1/state --qos-reliability best_effort --once --timeout 10`, 값 목록은 `interfaces/fleet_interfaces/msg/RobotState.msg`). 위치를 잡고 Nav2 액션 서버가 둘 다 보이면 `LOCALIZING`에서 `IDLE`로 바뀐다(`docs/Pode_계약.md` 142줄).
 - 준비: 1.2절 디스커버리 서버가 떠 있고, 이 터미널에서 `SUPER=1 source $WT/rw-main/tools/real_pode/pc_env.sh`를 했다. 아래 함수를 터미널마다 붙여 넣는다.
 
 ```bash
@@ -61,6 +61,7 @@ pode_wait_idle() {   # 2 s마다 최대 30번(약 60 s) 본다. IDLE이 아니�
 
 - 켜는 법(로봇마다 이 순서로, 앞 로봇이 끝난 뒤에만 다음 로봇): (1) 로봇을 자기 시작 자리에 놓는다. (2) 그 로봇의 스택을 띄운다(3.3 · 4 · 5절의 `start.sh` 또는 판 스크립트). (3) `pode_wait_idle <로봇>`이 `state=IDLE`을 찍을 때까지 기다린다. (4) 그 뒤에 다음 로봇으로 간다.
 - 확인할 출력: `pode2 state=LOCALIZING`이 몇 번 나온 뒤 `pode2 state=IDLE`. 60 s가 지나도 `LOCALIZING` · `ERROR` · `응답 없음`이면 다음 로봇을 켜지 않고 그 로봇의 스택을 `pode2_down`(pode2일 때, 1.1절)이나 `stop.sh`로 내린다.
+- 세 대 기동 스크립트 `robots.sh`(브랜치 `fix/robots-sh-overlap-2026-12-05`, `results/2026-12-03/real_transport_cleaner/scripts/robots.sh`)의 `start`는 세 대를 동시에 띄운다 [확정, 같은 파일 `each start_one`]. 이 규칙과 맞지 않으므로 이번 주에는 `robots.sh start`를 쓰지 않는다. 세 대를 함께 쓰는 판(10.1절)을 채울 때 한 대씩 · IDLE 기다리기로 고친 판을 쓴다.
 - 이 실행서에서 스택을 띄우는 로봇은 pode2 하나뿐이다(3.3 · 4 · 5절). pode1 · pode3은 월 아침 배포 뒤 스택 없이 둔다. 둘을 더 켜야 하면 pode2가 IDLE인 것을 본 뒤 pode1, 그 다음 pode3 순서로 한 대씩 켠다.
 - 스택이 없는 단계(3.1 배포, 3.2 CPU)에는 IDLE이 없으므로 전원도 한 대씩 켜고, 로봇마다 ssh가 응답하고 1.4절이 `스택 없음`을 찍은 뒤 다음 로봇을 켠다.
 
