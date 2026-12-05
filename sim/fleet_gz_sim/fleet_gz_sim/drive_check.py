@@ -63,6 +63,15 @@ def box_centres(msg) -> dict[str, tuple[float, float]]:
             if m.action == Marker.ADD and m.type == Marker.CUBE and m.ns == "obstacles"}
 
 
+def box_specs(msg) -> dict[str, list[float]]:
+    """상자 표시 한 묶음에서 놓인 상자 이름 -> [x, y, yaw, 크기 x, 크기 y].
+    footprint_judge가 쓴다."""
+    return {f"obstacle_{m.id}": [m.pose.position.x, m.pose.position.y, yaw_of(m.pose.orientation),
+                                 m.scale.x, m.scale.y]
+            for m in msg.markers
+            if m.action == Marker.ADD and m.type == Marker.CUBE and m.ns == "obstacles"}
+
+
 def load_footprint(path: str | None = None) -> list[tuple[float, float]] | None:
     """pode_nav_config nav2_params의 local costmap 발자국(base_footprint 틀). 못 읽으면 None."""
     import yaml
@@ -102,6 +111,12 @@ class DriveCheck(Node):
         self.boxes: dict[str, tuple[float, float]] = {}  # 지금 놓인 상자
         self.box_min: dict[str, float] = {}  # 이동마다: 상자 -> 놓인 동안 가장 짧은 거리
         self.amcl: list[tuple[float, float, float]] = []  # 이동마다: (sim t, x, y)
+        # --raw: 상태가 바뀐 때(sim t, 상태, x, y, yaw)와
+        # 상자 묶음이 온 때(sim t, 이름 -> 자리 · 크기).
+        # 시각은 그때 받은 마지막 실제 위치의 시각이다
+        self.state_log: list[tuple] = []
+        self.box_log: list[tuple] = []
+        self.box_specs: dict[str, list[float]] = {}
         self.footprint = load_footprint()
         self.create_subscription(RobotState, contract.name("robot_state", pode=robot),
                                  self._on_state, to_ros_qos(contract.qos("robot_state")))
@@ -124,6 +139,8 @@ class DriveCheck(Node):
             self.state = msg
             if not self.states or self.states[-1] != msg.state:
                 self.states.append(msg.state)
+                if self.truth:
+                    self.state_log.append((self.truth[-1][0], msg.state, *self.truth[-1][1:]))
 
     def _on_truth(self, msg):
         p = msg.pose.pose
@@ -143,6 +160,9 @@ class DriveCheck(Node):
     def _on_boxes(self, msg):
         with self.lock:
             self.boxes = box_centres(msg)
+            self.box_specs = box_specs(msg)
+            if self.truth:
+                self.box_log.append((self.truth[-1][0], dict(self.box_specs)))
 
     def _on_plan(self, msg):
         with self.lock:
@@ -197,10 +217,14 @@ def wait_for(predicate, timeout: float, step: float = 0.05) -> bool:
     return predicate()
 
 
-def run_step(node: DriveCheck, site, step, timeout: float) -> dict:
+def run_step(node: DriveCheck, site, step, timeout: float, raw: bool = False) -> dict:
     with node.lock:
         node.states, node.plans, node.box_min, node.amcl = [], [], {}, []
         first = len(node.truth)
+        if raw:  # 다리 시작 때 놓여 있던 상자부터 적는다
+            node.state_log = []
+            start_t = node.truth[-1][0] if node.truth else 0.0
+            node.box_log = [(start_t, dict(node.box_specs))]
     wall = time.monotonic()
     record = node.send(step)
     if not wait_for(lambda: record["done"], timeout, 0.1) and record["handle"] is not None:
@@ -211,6 +235,8 @@ def run_step(node: DriveCheck, site, step, timeout: float) -> dict:
     with node.lock:
         truth, states, plans = node.truth[first:], list(node.states), list(node.plans)
         box_min, amcl = dict(node.box_min), list(node.amcl)
+        if raw:
+            state_log, box_log = list(node.state_log), list(node.box_log)
     result = "success" if record.get("success") else record.get("reason", "timeout")
     out = {"step": step.label, "result": result, "wall_s": round(wall_s, 2), "states": states,
            "blocked": states.count("BLOCKED"), "recovering": states.count("RECOVERING"),
@@ -247,6 +273,14 @@ def run_step(node: DriveCheck, site, step, timeout: float) -> dict:
                 body = out["gap_corner_min_m"] - BODY_HALF_WIDTH_M
                 out["gap_corner_body_from"] = "centre-0.056"
             out["gap_corner_body_min_m"] = round(body, 3)
+    if raw:
+        out["raw"] = {"truth": [[round(v, 4) for v in p] for p in truth],
+                      "states": [[round(t, 4), state, *(round(v, 4) for v in pose)]
+                                 for t, state, *pose in state_log],
+                      "boxes": [[round(t, 4), {name: [round(v, 4) for v in spec]
+                                               for name, spec in boxes.items()}]
+                                for t, boxes in box_log],
+                      "end_t": round((ended or (truth[-1] if truth else (0.0,)))[0], 4)}
     if step.kind == NAV_GOAL:
         out["plans"] = len(plans)
         out["plan_keepout"] = sorted({z for plan in plans for z in keepout_zones(site, plan)})
@@ -278,7 +312,7 @@ def run(args) -> dict:
         results = []
         for step in steps:
             wait_for(lambda: node.state is not None and node.state.state == "IDLE", 10.0)
-            results.append(run_step(node, site, step, args.timeout))
+            results.append(run_step(node, site, step, args.timeout, raw=args.raw))
             print(json.dumps(results[-1], ensure_ascii=False), flush=True)
             if results[-1]["result"] != "success":
                 break
@@ -319,6 +353,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                         help="계획 전용 점을 바꾼다(gap의 GAP_N, GAP_S). 여러 번")
     parser.add_argument("--contract", default=None)
     parser.add_argument("--json", default=None, help="요약을 이 파일에도 쓴다")
+    parser.add_argument("--raw", action="store_true",
+                        help="다리마다 실제 자세 · 상태 · 상자 기록을 함께 쓴다"
+                             "(footprint_judge가 읽는다. 파일이 커진다)")
     args = parser.parse_args(argv)
     args.layout, args.plan = pick_layout_plan(args.layout, args.plan)
     return args
