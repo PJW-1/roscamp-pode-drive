@@ -811,3 +811,50 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- 막힘 복구(blocked_recovery, 기본 끔): 기다림 → 후진 → 다시 계획 트리 사본 ----
+def _recoveries(tree_path):
+    import xml.etree.ElementTree as ET
+    [rr] = list(ET.parse(tree_path).getroot().iter("RoundRobin"))
+    return [child.tag for child in rr]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_without_blocked_recovery_the_tree_is_the_package_file(value, keep):
+    more = {} if value is None else {"blocked_recovery": value}
+    _, found = _expand("false", plan_keep=keep, **more)
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt"
+    assert _recoveries(tree) == ["Sequence", "Wait"]
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_blocked_recovery_backs_up_in_a_copy_of_the_chosen_tree(composition, keep):
+    _, found = _expand(composition, plan_keep=keep, blocked_recovery="true")
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name != "bt"
+    assert _recoveries(tree) == ["Sequence", "Wait", "BackUp"]
+    keep_server = 'server_name="compute_path_keep"' in Path(tree).read_text(encoding="utf-8")
+    assert keep_server is (keep == "true")
+
+
+def test_blocked_recovery_takes_its_wait_and_distance_and_goes_with_mppi_timed():
+    import xml.etree.ElementTree as ET
+    _, found = _expand("false", blocked_recovery="true", blocked_wait_s="2.0",
+                       blocked_backup_m="0.08", mppi_timed="true")
+    tree = _bt_xml(found)
+    root = ET.parse(tree).getroot()
+    [wait] = list(root.iter("Wait"))
+    [back] = list(root.iter("BackUp"))
+    assert float(wait.get("wait_duration")) == 2.0 and float(back.get("backup_dist")) == 0.08
+    assert _selector(tree) == "FollowPathMPPI"
+
+
+def test_a_blocked_recovery_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure),
+                       match="blocked_recovery must be true or false"):
+        _expand("false", blocked_recovery="yes")

@@ -254,6 +254,34 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
 
 
+# ---- 막힘 복구(blocked_recovery, 기본 끔): 트리의 후진과 pode_fsm의 알림을 함께 켠다 ----
+def fsm_arguments(actions) -> dict:
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    context = launch.LaunchContext()
+
+    def text(subs):
+        return perform_substitutions(context, normalize_to_list_of_substitutions(subs))
+    found = [{text(k): text(v) for k, v in a.launch_arguments} for a in actions
+             if type(a).__name__ == "IncludeLaunchDescription"]
+    [fsm] = [args for args in found if "heartbeat_timeout_s" in args]
+    return fsm
+
+
+@pytest.mark.parametrize("text, on", [(None, "false"), ("false", "false"), ("true", "true")])
+def test_blocked_recovery_reaches_nav2_and_pode_fsm(one, text, on):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    assert one.ARGS["blocked_recovery"][0] == "false"
+    actions = run(one, **({} if text is None else {"blocked_recovery": text}))
+    assert nav_arguments(actions)["blocked_recovery"] == on
+    assert fsm_arguments(actions)["blocked_recovery"] == on
+
+
+def test_blocked_recovery_rejects_a_typo(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    with pytest.raises(ValueError, match="blocked_recovery"):
+        run(one, blocked_recovery="yes")
+
+
 # ---- 통로 먼저(시뮬 시험): 끄면 아무것도 바뀌지 않는다 ----
 def pode_call(one, monkeypatch, **overrides):
     """(pode()에 넘긴 인자, pode() 밖에서 더한 action)."""

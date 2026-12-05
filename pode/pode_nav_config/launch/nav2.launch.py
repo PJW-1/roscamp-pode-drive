@@ -32,8 +32,11 @@ from nav2_common.launch import ReplaceString, RewrittenYaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
+    BLOCKED_BACKUP_M,
+    BLOCKED_WAIT_S,
     MPPI,
     merge,
+    tree_with_blocked_recovery,
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
@@ -75,21 +78,33 @@ class Flag(Substitution):
 
 class BtXml(Substitution):
     """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
-    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다."""
+    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다.
+    blocked_recovery면 사본의 복구에 기다림 뒤 짧은 후진을 더한다(기본 끔)."""
 
-    def __init__(self, given, keep, mppi):
+    def __init__(self, given, keep, mppi, recovery, wait_s, backup_m):
         super().__init__()
         self._given = normalize_to_list_of_substitutions(given)
         self._keep = keep
         self._mppi = mppi
+        self._recovery = recovery
+        self._wait_s = normalize_to_list_of_substitutions(wait_s)
+        self._backup_m = normalize_to_list_of_substitutions(backup_m)
 
     def perform(self, context) -> str:
         given = perform_substitutions(context, self._given).strip()
         tree = given or str(BT_KEEP if self._keep.perform(context) == "true" else BT_DEFAULT)
-        if self._mppi.perform(context) != "true":
+        mppi = self._mppi.perform(context) == "true"
+        recovery = self._recovery.perform(context) == "true"
+        if not (mppi or recovery):
             return tree
-        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), MPPI)
-        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_mppi_",
+        text = Path(tree).read_text(encoding="utf-8")
+        if mppi:
+            text = tree_with_goal_controller(text, MPPI)
+        if recovery:
+            text = tree_with_blocked_recovery(
+                text, float(perform_substitutions(context, self._wait_s)),
+                float(perform_substitutions(context, self._backup_m)))
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_",
                                          delete=False, encoding="utf-8") as out:
             out.write(text)
         return out.name
@@ -152,6 +167,7 @@ def generate_launch_description():
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
+    recovery_on = Flag("blocked_recovery", arg("blocked_recovery"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -206,7 +222,8 @@ def generate_launch_description():
         ("nav2_behaviors", "behavior_server", "behavior_server::BehaviorServer",
          "behavior_server", [], None),
         ("nav2_bt_navigator", "bt_navigator", "nav2_bt_navigator::BtNavigator", "bt_navigator",
-         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on)}], None),
+         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on, recovery_on,
+                                                arg("blocked_wait_s"), arg("blocked_backup_m"))}], None),
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",
@@ -322,6 +339,16 @@ def generate_launch_description():
                                           " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
+        DeclareLaunchArgument("blocked_recovery", default_value="false",
+                              description="true면 Nav2 goal 트리의 복구에 기다림 뒤 짧은 후진"
+                                          "(behavior_server BackUp, 충돌 검사 켬)을 더한 사본을"
+                                          " 쓴다: 실패마다 지도 지우기 → 기다림 → 후진, 그 뒤"
+                                          " 다시 계획. follow_path(FollowPath 직접)는 그대로."
+                                          " 계약 3절 7번(nav_goal 트리에 BackUp 없음)과 다르다"),
+        DeclareLaunchArgument("blocked_wait_s", default_value=str(BLOCKED_WAIT_S),
+                              description="blocked_recovery의 기다림(s)"),
+        DeclareLaunchArgument("blocked_backup_m", default_value=str(BLOCKED_BACKUP_M),
+                              description="blocked_recovery의 후진 거리(m), 0.10 이하"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

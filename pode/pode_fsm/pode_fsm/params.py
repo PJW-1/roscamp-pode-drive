@@ -64,6 +64,8 @@ class FsmParams:
     follow_lost_detect_s: float = 1.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 H2 기록(0이면 감지 끔)
     follow_watch_s: float = 0.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 다시 보냄(0이면 끔)
     follow_resend_max: int = 2  # 한 목표에 다시 보내기 상한
+    # Nav2 goal 트리의 막힘 복구 후진(pode_nav_config blocked_recovery)을 RECOVERING · backup으로 알림
+    blocked_recovery: bool = False
 
     # ---- 통신 끊김 정책 값 검사 ----
     def __post_init__(self):

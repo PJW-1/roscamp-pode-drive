@@ -59,3 +59,10 @@ def test_the_follow_watch_args_default_to_the_fsm_params():
     assert float(d["follow_lost_detect_s"]) == p.follow_lost_detect_s == 1.0
     assert float(d["follow_watch_s"]) == p.follow_watch_s == 0.0
     assert int(d["follow_resend_max"]) == p.follow_resend_max == 2
+
+
+def test_blocked_recovery_is_off_by_default_and_reaches_the_node():
+    """Nav2 goal 트리의 막힘 복구 후진을 RECOVERING · backup으로 알리기. 기본 끔."""
+    assert defaults()["blocked_recovery"] == "false"
+    text = LAUNCH.read_text(encoding="utf-8")
+    assert '"blocked_recovery": ParameterValue(LaunchConfiguration("blocked_recovery"),' in text

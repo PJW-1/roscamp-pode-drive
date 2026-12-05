@@ -17,6 +17,8 @@ class LocalYield:
 
     def local_yield_step(self) -> str:
         r = self._recovery
+        if r is None and self._tree_backing_up():
+            return BACKUP
         if r is None or not r.local:
             return ""
         if r.wait_until is not None:

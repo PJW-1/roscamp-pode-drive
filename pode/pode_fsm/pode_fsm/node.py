@@ -340,6 +340,8 @@ class PodeFsmNode(Node):
     def _on_odom(self, msg: Odometry) -> None:
         t = msg.twist.twist
         self._speed = (math.hypot(t.linear.x, t.linear.y), t.angular.z)
+        with self._lock:
+            self._fsm.see_forward_speed(t.linear.x)
 
     # ---- 따라가는 길: 줄이기는 잠금 밖, 구간 확인과 보낼지 판단은 잠금 안 ----
     def _on_plan(self, msg: Path) -> None:

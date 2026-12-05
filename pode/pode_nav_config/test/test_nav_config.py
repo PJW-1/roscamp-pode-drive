@@ -884,3 +884,75 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- 막힘 복구(blocked_recovery, 기본 끔): Nav2 goal 트리에 기다림 → 짧은 후진 → 다시 계획 ----
+TREES = ["navigate_to_pose_w_replanning_and_recovery_goal.xml",
+         "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml",
+         "navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml"]
+
+
+def _recovered(name, **kw):
+    text = (PKG / "bt" / name).read_text(encoding="utf-8")
+    return ET.ElementTree(ET.fromstring(owners.tree_with_blocked_recovery(text, **kw)))
+
+
+@pytest.mark.parametrize("name", TREES)
+def test_blocked_recovery_waits_then_backs_up_then_the_tree_replans(name):
+    tree = _recovered(name)
+    [recoveries] = list(tree.getroot().iter("RoundRobin"))
+    # 실패할 때마다 하나씩: 지도 지우기 → 기다림 → 후진, 그 뒤 PipelineSequence가 다시 계획한다
+    assert [child.tag for child in recoveries] == ["Sequence", "Wait", "BackUp"]
+    [wait] = list(tree.getroot().iter("Wait"))
+    assert float(wait.get("wait_duration")) == owners.BLOCKED_WAIT_S == 5.0  # 끈 트리와 같은 기다림
+    [back] = list(tree.getroot().iter("BackUp"))
+    assert float(back.get("backup_dist")) == owners.BLOCKED_BACKUP_M == 0.10
+    assert float(back.get("backup_speed")) == owners.BLOCKED_BACKUP_MPS == 0.05
+    assert float(back.get("time_allowance")) == 5.0
+    # 충돌 검사는 끄지 않는다(뒤가 막혔으면 behavior_server가 움직이기 전에 거절한다)
+    assert back.get("disable_collision_checks", "false") == "false"
+    assert back.get("server_name", "backup") in params("behavior_server")["behavior_plugins"]
+    assert "Spin" not in [el.tag for el in tree.iter()]
+    # 시도 상한은 바깥 RecoveryNode 6번 그대로: 후진은 한 goal에 많아야 두 번
+    [outer] = [n for n in tree.getroot().iter("RecoveryNode")
+               if n.get("name") == "NavigateRecovery"]
+    assert int(outer.get("number_of_retries")) == 6
+
+
+@pytest.mark.parametrize("name", TREES)
+def test_blocked_recovery_changes_nothing_else_in_the_tree(name):
+    tree = _recovered(name)
+    [recoveries] = list(tree.getroot().iter("RoundRobin"))
+    [back] = list(recoveries.iter("BackUp"))
+    recoveries.remove(back)
+    assert _canon(tree) == _canon(ET.parse(PKG / "bt" / name))
+
+
+def test_the_whole_back_up_is_collision_checked_before_the_robot_moves():
+    """behavior_server는 simulate_ahead_time 동안 갈 거리(남은 거리까지)를 발자국으로 미리 본다.
+    후진 거리가 그 안이면 처음 한 번에 끝까지 본다."""
+    look = params("behavior_server")["simulate_ahead_time"] * owners.BLOCKED_BACKUP_MPS
+    assert owners.BLOCKED_BACKUP_MAX_M == pytest.approx(look)
+    assert owners.BLOCKED_BACKUP_M <= owners.BLOCKED_BACKUP_MAX_M
+
+
+def test_blocked_recovery_takes_the_wait_and_the_distance():
+    tree = _recovered(TREES[0], wait_s=2.0, backup_m=0.06)
+    [wait] = list(tree.getroot().iter("Wait"))
+    [back] = list(tree.getroot().iter("BackUp"))
+    assert float(wait.get("wait_duration")) == 2.0
+    assert float(back.get("backup_dist")) == 0.06
+    assert float(back.get("time_allowance")) == pytest.approx(0.06 / 0.05 + 3.0)
+
+
+@pytest.mark.parametrize("kw", [{"backup_m": 0.11}, {"backup_m": 0.0}, {"backup_m": -0.05},
+                                {"wait_s": -1.0}])
+def test_blocked_recovery_refuses_a_back_up_it_cannot_check_or_a_negative_wait(kw):
+    text = (PKG / "bt" / TREES[0]).read_text(encoding="utf-8")
+    with pytest.raises(ValueError):
+        owners.tree_with_blocked_recovery(text, **kw)
+
+
+def test_blocked_recovery_needs_exactly_one_wait_in_the_recoveries():
+    with pytest.raises(ValueError, match="Wait"):
+        owners.tree_with_blocked_recovery("<root/>")

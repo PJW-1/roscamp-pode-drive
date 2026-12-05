@@ -132,6 +132,37 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
     return text.replace(GOAL_SELECTOR, f'default_controller="{controller}"')
 
 
+# ---- 막힘 복구(blocked_recovery, 기본 끔): Nav2 goal 트리의 복구에 짧은 후진을 더한다 ----
+# 기다림은 끈 트리와 같은 5 s, 후진 거리는 pode_fsm local_backup_m, 속도는 reverse_speed_mps와 같다
+BLOCKED_WAIT_S = 5.0
+BLOCKED_BACKUP_M = 0.10
+BLOCKED_BACKUP_MPS = 0.05
+# behavior_server는 simulate_ahead_time(2.0 s) 동안 갈 거리까지 발자국 충돌을 미리 본다.
+# 후진 거리가 이 안이어야 움직이기 전에 끝까지 본다
+BLOCKED_BACKUP_MAX_M = 0.10
+BLOCKED_BACKUP_SLACK_S = 3.0  # 후진 시간 한도 = 거리 / 속도 + 이것(0.10 m면 pode_fsm과 같은 5 s)
+TREE_WAIT = '<Wait wait_duration="5.0"/>'
+
+
+def tree_with_blocked_recovery(text: str, wait_s: float = BLOCKED_WAIT_S,
+                               backup_m: float = BLOCKED_BACKUP_M) -> str:
+    """복구 RoundRobin의 Wait 뒤에 BackUp을 더한다. 실패할 때마다 지도 지우기 → 기다림 → 후진을
+    하나씩 하고, 그 뒤 PipelineSequence가 다시 계획한다. 시도 상한은 바깥 RecoveryNode 그대로다.
+    nav_goal(NavigateToPose)에만 쓴다. follow_path는 트리를 거치지 않는다(R14)."""
+    if text.count(TREE_WAIT) != 1:
+        raise ValueError(f"the tree must have exactly one {TREE_WAIT}")
+    if not 0.0 < backup_m <= BLOCKED_BACKUP_MAX_M:
+        raise ValueError(f"backup_m must be in (0, {BLOCKED_BACKUP_MAX_M}], got {backup_m}")
+    if wait_s < 0.0:
+        raise ValueError(f"wait_s must not be negative, got {wait_s}")
+    allowance = backup_m / BLOCKED_BACKUP_MPS + BLOCKED_BACKUP_SLACK_S
+    i = text.index(TREE_WAIT)
+    indent = text[text.rindex("\n", 0, i) + 1:i]
+    return (text[:i] + f'<Wait wait_duration="{float(wait_s)}"/>\n'
+            + f'{indent}<BackUp backup_dist="{backup_m:g}" backup_speed="{BLOCKED_BACKUP_MPS:g}"'
+            + f' time_allowance="{allowance:g}"/>' + text[i + len(TREE_WAIT):])
+
+
 def _obstacle_layer(data: dict, costmap: str) -> dict:
     node = data.get(costmap, {}).get(costmap, {})
     return node.get("ros__parameters", {}).get("obstacle_layer", {})

@@ -46,6 +46,9 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    "blocked_recovery": ("false", "true면 Nav2 goal 트리가 막혔을 때 기다린 뒤 짧게 후진하고"
+                                  " 다시 계획한다(pode_nav_config). pode_fsm은 그 후진을"
+                                  " RECOVERING · backup으로 알린다. false면 main과 같다"),
 }
 STILL = "pode_still"
 
@@ -93,6 +96,9 @@ def _start(context):
     aisle = value("aisle_first").strip().lower()
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
+    recovery = value("blocked_recovery").strip().lower()
+    if recovery not in ("true", "false", "1", "0"):
+        raise ValueError(f"blocked_recovery must be true or false, got {recovery!r}")
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")
@@ -130,6 +136,7 @@ def _start(context):
                                    wall_band_m=float(value("wall_band_m")),
                                    plan_keep=keep in ("true", "1"),
                                    auto_mppi=auto_mppi in ("true", "1"),
+                                   blocked_recovery=recovery in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

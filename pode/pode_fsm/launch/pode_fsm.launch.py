@@ -54,6 +54,10 @@ def generate_launch_description():
         DeclareLaunchArgument("follow_resend_max",
                               default_value=str(FsmParams().follow_resend_max),
                               description="한 목표에 다시 보내기 상한. 넘으면 실패로 끝냄"),
+        DeclareLaunchArgument("blocked_recovery", default_value="false",
+                              description="true면 Nav2 goal 주행 중 뒤로 움직이는 동안"
+                                          "(pode_nav_config blocked_recovery 트리의 후진)"
+                                          " RECOVERING · backup으로 알린다"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -91,6 +95,8 @@ def generate_launch_description():
                     LaunchConfiguration("follow_watch_s"), value_type=float),
                 "follow_resend_max": ParameterValue(
                     LaunchConfiguration("follow_resend_max"), value_type=int),
+                "blocked_recovery": ParameterValue(LaunchConfiguration("blocked_recovery"),
+                                                   value_type=bool),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),

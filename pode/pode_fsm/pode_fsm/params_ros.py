@@ -38,12 +38,14 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
     declare("comm_loss_policy", d.comm_loss_policy)
     declare("local_yield", d.local_yield)
     declare("nav_turn_one_way", d.nav_turn_one_way)
+    declare("blocked_recovery", d.blocked_recovery)
     get = node.get_parameter
     return (
         FsmParams(**{name: float(get(name).value) for name in _FLOAT_PARAMS},
                   **{name: int(get(name).value) for name in _INT_PARAMS},
                   comm_loss_policy=str(get("comm_loss_policy").value),
                   local_yield=bool(get("local_yield").value),
-                  nav_turn_one_way=bool(get("nav_turn_one_way").value)),
+                  nav_turn_one_way=bool(get("nav_turn_one_way").value),
+                  blocked_recovery=bool(get("blocked_recovery").value)),
         OrderParams(**{name: float(get(f"order_{name}").value) for name in _ORDER_PARAMS}),
     )

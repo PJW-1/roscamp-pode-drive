@@ -103,6 +103,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._bseq = 0
         self._backup_running = False
         self._backup_unanswered: dict[int, float] = {}
+        self._vx = 0.0  # 부호 있는 앞 속도(odom). 뒤로 가면 음수
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -115,7 +116,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     def state(self) -> str:
         if not self._localized or self._nav_ready is False:
             return LOCALIZING
-        if self._recovery is not None:
+        if self._recovery is not None or self._tree_backing_up():
             return RECOVERING
         g = self._active
         if (self._blocked or self._hold_at is not None
@@ -155,6 +156,14 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
 
     def heartbeat(self, now: float) -> None:
         self._alive = max(self._alive, now)
+
+    # ---- 막힘 복구(blocked_recovery): Nav2 goal 트리의 후진을 알리기 ----
+    def see_forward_speed(self, vx: float) -> None:
+        self._vx = float(vx)
+
+    def _tree_backing_up(self) -> bool:
+        return (self.p.blocked_recovery and isinstance(self._active, NavGoal)
+                and self._recovery is None and self._vx < -self.p.stopped_speed_mps)
 
     # ---- 경로 이동 요청: 경로 연결 검사 후 Move 시작 ----
     def move(self, goal_id: Hashable, now: float, target_id: str, target: Pose,
