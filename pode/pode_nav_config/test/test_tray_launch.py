@@ -15,11 +15,11 @@ def test_tray_filter_is_off_by_default():
 
 
 def test_tray_windows_start_the_filter_without_the_inf_clearing_overlay():
-    _, found = _expand("false", tray_windows="-39,-26;31,40", tray_max_range_m="0.25")
+    _, found = _expand("false", tray_windows="-39,-26;31,40", tray_max_range_m="0.12")
     [scan_filter] = [n for n, _ in found if n.node_name == "/pode1/scan_filter"]
     given = "".join(Path(path).read_text(encoding="utf-8")
                     for path, is_file in scan_filter._Node__expanded_parameter_arguments if is_file)
-    assert "-39,-26;31,40" in given and "tray_max_range_m: 0.25" in given
+    assert "-39,-26;31,40" in given and "tray_max_range_m: 0.12" in given
     for layer in _obstacle_layers(found).values():
         assert layer["scan"]["topic"] == "/pode1/scan_filtered"
         assert not layer["scan"].get("inf_is_valid", False)

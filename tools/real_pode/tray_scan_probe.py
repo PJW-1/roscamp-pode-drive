@@ -59,8 +59,9 @@ def suggest(clusters):
         return "", 0.0
     wins = []
     for c in clusters:
-        lo = max(-180.0, c["angle_lo_deg"] - MARGIN_DEG)
-        hi = min(180.0, c["angle_hi_deg"] + MARGIN_DEG)
+        # 여유가 ±180도를 넘으면 감긴다(lo > hi인 창이 된다)
+        lo = _wrap_deg(math.radians(c["angle_lo_deg"] - MARGIN_DEG))
+        hi = _wrap_deg(math.radians(c["angle_hi_deg"] + MARGIN_DEG))
         wins.append(f"{lo:.1f},{hi:.1f}")
     return ";".join(wins), max(c["r_max"] for c in clusters) + MARGIN_M
 

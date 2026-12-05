@@ -54,10 +54,22 @@ def test_windows_without_a_range_stay_off(make):
 
 
 def test_with_a_window_and_range_near_points_in_it_become_nan(make):
-    node, sent = make("-p", "tray_windows:=-170,-160", "-p", "tray_max_range_m:=0.25")
+    node, sent = make("-p", "tray_windows:=-170,-160", "-p", "tray_max_range_m:=0.12")
     node.on_scan(_scan())
     # 입력 NaN 하나 + 창(-170..-160도, 빔 10~19) 안의 열 개
     assert sum(1 for r in sent[0].ranges if r != r) == 1 + 10
     assert all(sent[0].ranges[i] != sent[0].ranges[i] for i in range(10, 20))
     assert sent[0].ranges[9] == pytest.approx(0.1) and sent[0].ranges[20] == pytest.approx(0.1)
     assert sent[0].ranges[90] == float("inf")
+
+
+def test_a_range_above_the_bound_stays_off(make):
+    node, sent = make("-p", "tray_windows:=-170,-160", "-p", "tray_max_range_m:=0.16")
+    assert node.tray_windows == []
+    node.on_scan(_scan())
+    assert sum(1 for r in sent[0].ranges if r != r) == 1
+
+
+def test_the_bound_itself_is_allowed(make):
+    node, _ = make("-p", "tray_windows:=-170,-160", "-p", "tray_max_range_m:=0.15")
+    assert node.tray_windows == [(-170.0, -160.0)]

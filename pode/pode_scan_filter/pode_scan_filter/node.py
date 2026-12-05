@@ -12,7 +12,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from .tray_mask import drop_self_points, parse_windows
+from .tray_mask import MAX_TRAY_RANGE_M, drop_self_points, parse_windows
 from .wall_band import WallBand, filter_ranges, origin_yaw, parse_strips
 
 # ---- 상수 ----
@@ -31,8 +31,10 @@ class ScanFilter(Node):
         # 자기 몸(트레이 기둥) 점 지우기: 창이 비면 꺼짐(scan을 건드리지 않는다)
         self.tray_windows = parse_windows(self.declare_parameter("tray_windows", "").value)
         self.tray_max_range_m = self.declare_parameter("tray_max_range_m", 0.0).value
-        if self.tray_windows and not self.tray_max_range_m > 0.0:
-            self.get_logger().error("tray_windows given but tray_max_range_m <= 0; tray filter off")
+        if self.tray_windows and not 0.0 < self.tray_max_range_m <= MAX_TRAY_RANGE_M:
+            self.get_logger().error(f"tray_windows given but tray_max_range_m "
+                                    f"{self.tray_max_range_m} is not in (0, {MAX_TRAY_RANGE_M}]; "
+                                    "tray filter off")
             self.tray_windows = []
         self.band = None
         self.tf_source = ""

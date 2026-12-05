@@ -52,3 +52,12 @@ def test_suggest_adds_a_margin_and_joins_windows():
     windows, rng = suggest(find_clusters(scans, AMIN, INC, 0.25))
     assert windows == "-40.0,-34.0" and abs(rng - 0.10) < 1e-9
     assert suggest([]) == ("", 0.0)
+
+
+def test_suggest_margin_wraps_through_180_instead_of_clamping():
+    scans = _scans(**{f"b{i}": 0.1 for i in (358, 359, 0, 1)})  # 178..-179 deg
+    windows, _ = suggest(find_clusters(scans, AMIN, INC, 0.25))
+    assert windows == "177.0,-178.0"
+    scans = _scans(**{f"b{i}": 0.1 for i in range(0, 3)})  # -180..-178 deg
+    windows, _ = suggest(find_clusters(scans, AMIN, INC, 0.25))
+    assert windows == "179.0,-177.0"

@@ -126,11 +126,27 @@ trayw= traym=
 case $tray in
   0) [ -z "${TRAY_WINDOWS:-}${TRAY_MAX_RANGE_M:-}" ] ||
        { echo "TRAY_WINDOWS/TRAY_MAX_RANGE_M need TRAY_FILTER=1"; exit 2; } ;;
-  1) trayw=${TRAY_WINDOWS:-}; traym=${TRAY_MAX_RANGE_M:-}
-     win='^-?[0-9.]+,-?[0-9.]+(; *-?[0-9.]+,-?[0-9.]+)*;?$'
-     [[ $trayw =~ $win ]] || { echo "bad TRAY_WINDOWS: use \"lo,hi;lo,hi\" in degrees"; exit 2; }
-     [[ $traym =~ ^([0-9]+\.?[0-9]*|\.[0-9]+)$ && $traym =~ [1-9] ]] ||
-       { echo "bad TRAY_MAX_RANGE_M: use a positive number like 0.25"; exit 2; } ;;
+  1) # 창 값은 트레이 기둥을 pode1로만 재서 pode1에서만 켠다
+     [ "$1" = pode1 ] ||
+       { echo "TRAY_FILTER=1 is for pode1 only (the windows were measured on pode1)"; exit 2; }
+     trayw=${TRAY_WINDOWS:-}; traym=${TRAY_MAX_RANGE_M:-}
+     # 창 검사는 pode_scan_filter의 parse_windows와 같다: 숫자는 소수 한 개, -180~180, 쌍은 "lo,hi"
+     tnum='-?([0-9]+\.?[0-9]*|\.[0-9]+)'
+     tpair="^ *($tnum) *, *($tnum) *$"
+     tcount=0
+     IFS=';' read -ra tparts <<< "$trayw"
+     for tp in "${tparts[@]}"; do
+       [[ $tp =~ ^\ *$ ]] && continue
+       [[ $tp =~ $tpair ]] && awk -v a="${BASH_REMATCH[1]}" -v b="${BASH_REMATCH[3]}" \
+         'BEGIN { exit !(a >= -180 && a <= 180 && b >= -180 && b <= 180) }' ||
+         { echo "bad TRAY_WINDOWS: use \"lo,hi;lo,hi\" in degrees within -180..180"; exit 2; }
+       tcount=$((tcount + 1))
+     done
+     [ "$tcount" -gt 0 ] || { echo "bad TRAY_WINDOWS: use \"lo,hi;lo,hi\" in degrees"; exit 2; }
+     # 거리 상한 0.15 m는 pode_scan_filter의 MAX_TRAY_RANGE_M과 같다(그보다 먼 곳은 몸 밖이라 가려지면 안 된다)
+     [[ $traym =~ ^([0-9]+\.?[0-9]*|\.[0-9]+)$ ]] &&
+       awk -v v="$traym" 'BEGIN { exit !(v > 0 && v <= 0.15) }' ||
+       { echo "bad TRAY_MAX_RANGE_M: use a number above 0 and at most 0.15 (m)"; exit 2; } ;;
   *) echo "bad TRAY_FILTER: use 1 (or unset/0)"; exit 2 ;;
 esac
 mkdir -p logs || exit 1

@@ -88,7 +88,39 @@ def test_parse_windows():
     assert parse_windows("170,-170;") == [(170.0, -170.0)]
 
 
-@pytest.mark.parametrize("bad", ["1", "1,2,3", "a,b", "1,nan", "1,inf", "200,10", "1,2;x"])
+@pytest.mark.parametrize("bad", ["1", "1,2,3", "a,b", "1,nan", "1,inf", "200,10", "1,2;x",
+                                 "1..2,3", "181,20", "1e1,2", "+5,6", "5,"])
 def test_parse_windows_refuses_bad_text(bad):
     with pytest.raises(ValueError):
         parse_windows(bad)
+
+
+# ---- ±180도 경계: 같은 방향은 어느 쪽으로 적어도 맞는다 ----
+def test_a_window_ending_at_plus_180_catches_the_beam_at_minus_180():
+    out = drop_self_points(_scan(), AMIN, INC, [(170.0, 180.0)], 0.25)
+    degs = {round(math.degrees(_angle(i))) for i in _dropped(out)}
+    assert -180 in degs and 179 in degs and 170 in degs and len(degs) == 11
+
+
+def test_a_window_starting_at_minus_180_catches_the_beam_at_plus_180():
+    # angle_min -179: 마지막 빔이 +180
+    out = drop_self_points(_scan(), math.radians(-179.0), INC, [(-180.0, -170.0)], 0.25)
+    degs = {round(math.degrees(math.radians(-179.0) + INC * i)) for i in _dropped(out)}
+    assert 180 in degs or -180 in degs
+    assert len(_dropped(out)) == 11
+
+
+def test_a_non_wrapping_window_matches_beams_given_as_plus_360():
+    # angle_min 0: 빔 350..359도는 -10..-1도다
+    out = drop_self_points(_scan(), 0.0, INC, [(-10.0, -1.0)], 0.25)
+    assert _dropped(out) == set(range(350, 360))
+
+
+def test_the_full_circle_window_drops_every_near_beam():
+    out = drop_self_points(_scan(), AMIN, INC, [(-180.0, 180.0)], 0.25)
+    assert len(_dropped(out)) == 360
+
+
+def test_max_tray_range_is_bounded_at_15_cm():
+    from pode_scan_filter.tray_mask import MAX_TRAY_RANGE_M
+    assert MAX_TRAY_RANGE_M == 0.15
