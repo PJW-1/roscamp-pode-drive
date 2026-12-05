@@ -83,6 +83,9 @@ class FleetParams:
     follow_speed_mps: float = 0.12
     # ETA 속도 모델 자리(기본값이면 예전 계산과 같다): 고정 경로 순항 비율,
     # 서 있다 출발할 때 고정 시간과 도는 각속도(0이면 끔)
+    # follow_eta_speed_ratio는 _left_s를 쓰는 모든 곳에 닿는다: ETA 표시, 경로 연장 · 구역 확보 시점(move_orders),
+    # 통신 끊김 때 base 유지 시간(order_answers). 1.0이 아니면 이 동작도 바뀐다
+    # eta_depart_*는 routes.depart_s용이고 아직 _left_s에 이어 놓지 않았다(위치만 보므로 이을 때 서 있음도 확인)
     follow_eta_speed_ratio: float = 1.0
     eta_depart_s: float = 0.0
     eta_depart_turn_rps: float = 0.0
