@@ -136,10 +136,13 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
 # 기다림은 끈 트리와 같은 5 s, 후진 거리는 pode_fsm local_backup_m, 속도는 reverse_speed_mps와 같다
 BLOCKED_WAIT_S = 5.0
 BLOCKED_BACKUP_M = 0.10
+BLOCKED_BACKUP_MAX_M = 0.10  # 한 번 상한. 한 goal에 두 번이면 합 0.20 m
 BLOCKED_BACKUP_MPS = 0.05
 BLOCKED_BACKUP_SLACK_S = 3.0  # 후진 시간 한도 = 거리 / 속도 + 이것(0.10 m면 pode_fsm과 같은 5 s)
 # 후진이 한 goal에 많아야 두 번(합 0.20 m)이라는 셈은 바깥 RecoveryNode 6번에 기댄다
 BLOCKED_OUTER_RETRIES = 6
+# RoundRobin과 NavigateRecovery 사이에 둘 수 있는 노드: 자식을 다시 돌리지 않는 제어 노드
+BLOCKED_PASS_THROUGH = ("Sequence", "ReactiveSequence", "Fallback", "ReactiveFallback")
 TREE_WAIT = '<Wait wait_duration="5.0"/>'
 
 
@@ -168,6 +171,22 @@ def _check_recovery_shape(text: str) -> None:
     if len(outer) != 1 or outer[0].get("number_of_retries") != str(BLOCKED_OUTER_RETRIES):
         raise ValueError(f"the outer RecoveryNode NavigateRecovery must have"
                          f" number_of_retries={BLOCKED_OUTER_RETRIES}")
+    trees = list(root.iter("BehaviorTree"))
+    if len(trees) != 1:
+        raise ValueError("the tree file must hold exactly one BehaviorTree")
+    if outer[0] not in list(trees[0]):
+        raise ValueError("NavigateRecovery must be the BehaviorTree's direct child: nothing may"
+                         " repeat it")
+    # RoundRobin에서 NavigateRecovery까지 사이에는 한 번씩만 도는 제어 노드만 둔다
+    parent = {c: p for p in root.iter() for c in p}
+    node = parent.get(robins[0])
+    while node is not None and node is not outer[0]:
+        if node.tag not in BLOCKED_PASS_THROUGH:
+            raise ValueError(f"the recovery RoundRobin may sit only under {BLOCKED_PASS_THROUGH}"
+                             f" inside NavigateRecovery, found {node.tag}")
+        node = parent.get(node)
+    if node is None:
+        raise ValueError("the recovery RoundRobin must be inside NavigateRecovery")
 
 
 def tree_with_blocked_recovery(text: str, look_s: float, wait_s: float = BLOCKED_WAIT_S,
@@ -182,6 +201,9 @@ def tree_with_blocked_recovery(text: str, look_s: float, wait_s: float = BLOCKED
         raise ValueError(f"the tree must have exactly one {TREE_WAIT}")
     if backup_m <= 0.0:
         raise ValueError(f"backup_m must be above 0, got {backup_m}")
+    if backup_m > BLOCKED_BACKUP_MAX_M + 1e-9:
+        raise ValueError(f"backup_m {backup_m} is over {BLOCKED_BACKUP_MAX_M} m: two back-ups"
+                         f" per goal must stay within {2 * BLOCKED_BACKUP_MAX_M:g} m")
     if backup_m > BLOCKED_BACKUP_MPS * look_s + 1e-9:
         raise ValueError(f"backup_m {backup_m} is longer than {BLOCKED_BACKUP_MPS} m/s x"
                          f" simulate_ahead_time {look_s} s: the back-up would not be checked"

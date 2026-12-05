@@ -953,10 +953,24 @@ def test_a_back_up_longer_than_the_look_ahead_is_refused():
     _recovered(TREES[0], look_s=1.0, backup_m=0.05)
 
 
+def test_a_back_up_over_the_fixed_cap_is_refused_even_with_a_long_look_ahead():
+    """한 goal에 후진 두 번 합 0.20 m 이하: 미리 보는 시간이 길어도 한 번은 0.10 m까지다."""
+    with pytest.raises(ValueError, match="0.1"):
+        _recovered(TREES[0], look_s=4.0, backup_m=0.20)
+    with pytest.raises(ValueError, match="0.1"):
+        _recovered(TREES[0], look_s=4.0, backup_m=0.11)
+    _recovered(TREES[0], look_s=4.0, backup_m=0.10)
+
+
 def _edited(change):
     root = ET.fromstring((PKG / "bt" / TREES[0]).read_text(encoding="utf-8"))
     change(root)
-    return ET.tostring(root, encoding="unicode")
+    return ET.tostring(root, encoding="unicode").replace(" />", "/>")
+
+
+def test_an_unchanged_tree_through_the_editor_is_accepted():
+    """아래 모양 시험의 거절이 고친 곳 때문임을 보이는 대조."""
+    owners.tree_with_blocked_recovery(_edited(lambda root: None), LOOK_S)
 
 
 def _move_wait_out(root):
@@ -980,10 +994,50 @@ def _retries(n):
     return change
 
 
+def _wrap_outer(tag, **attrs):
+    """NavigateRecovery를 반복할 수 있는 노드로 감싼다(한 goal에 후진이 두 번을 넘을 수 있다)."""
+    def change(root):
+        [tree] = list(root.iter("BehaviorTree"))
+        [outer] = list(tree)
+        tree.remove(outer)
+        wrap = ET.SubElement(tree, tag, **attrs)
+        wrap.append(outer)
+    return change
+
+
+def _wrap_robin(tag, **attrs):
+    def change(root):
+        parent = {c: p for p in root.iter() for c in p}
+        [rr] = list(root.iter("RoundRobin"))
+        holder = parent[rr]
+        k = list(holder).index(rr)
+        holder.remove(rr)
+        wrap = ET.Element(tag, **attrs)
+        wrap.append(rr)
+        holder.insert(k, wrap)
+    return change
+
+
+def _second_tree(root):
+    ET.SubElement(root, "BehaviorTree", ID="Other").append(ET.Element("AlwaysSuccess"))
+
+
 @pytest.mark.parametrize("change, why", [(_move_wait_out, "RoundRobin"),
                                          (_add_back_up, "BackUp"),
                                          (_retries(8), "number_of_retries"),
-                                         (_retries(4), "number_of_retries")])
+                                         (_retries(4), "number_of_retries"),
+                                         (_wrap_outer("Repeat", num_cycles="3"),
+                                          "NavigateRecovery"),
+                                         (_wrap_outer("RetryUntilSuccessful", num_attempts="3"),
+                                          "NavigateRecovery"),
+                                         (_wrap_outer("KeepRunningUntilFailure"),
+                                          "NavigateRecovery"),
+                                         (_wrap_outer("RecoveryNode", number_of_retries="2"),
+                                          "NavigateRecovery"),
+                                         (_wrap_robin("Repeat", num_cycles="3"), "RoundRobin"),
+                                         (_wrap_robin("RecoveryNode", number_of_retries="2"),
+                                          "RoundRobin"),
+                                         (_second_tree, "BehaviorTree")])
 def test_a_given_tree_must_have_the_shape_the_back_up_limit_assumes(change, why):
     with pytest.raises(ValueError, match=why):
         owners.tree_with_blocked_recovery(_edited(change), LOOK_S)
