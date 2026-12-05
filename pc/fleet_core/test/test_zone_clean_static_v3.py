@@ -517,3 +517,13 @@ def test_v7_stranded_holds_even_inside_the_on_edge_tolerance(monkeypatch):
     for _ in range(20):
         w.step()
     assert len(w.events("CLEAN_SENT")) == sent and job.edge_stranded == 0
+
+
+def test_v7_while_still_marked_stranded_it_does_not_make_way_even_if_the_escape_passes(monkeypatch):
+    # Codex 검토((b) 2회차): 비키기 길은 첫 구간으로 시작하지 않아 _clean_send가 보내지 않는다. 비켰다고 하지 않는다
+    from types import SimpleNamespace
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch, refuse=False)
+    m = w.t._robots[CLEANER_NAME]
+    assert plan.edge_clear([here, plan.escape(here)])
+    assert w.t._clean_make_way(m, SimpleNamespace(name="pode1"), "test") is False

@@ -1030,8 +1030,10 @@ class Cleaning:
             return False
         if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
             return True
-        if job.edge_stranded is not None and self._edge_stranded(m, job):
-            # 포기한 가장자리 위에서 쓸기 검사 없이는 못 움직인다: 비키지 못한다(운반 로봇이 기다리지 않게)
+        if job.edge_stranded is not None:
+            # 포기한 가장자리 위: 첫 구간 here→plan.escape로 시작하는 다음 다리만 보낼 수 있다(_clean_send).
+            # 비키기 길은 그렇지 않으니 비키지 못한다(운반 로봇이 기다리지 않게). 검사가 지나면 다음 tick에 떠난다
+            self._edge_stranded(m, job)
             return False
         if job.homing:
             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
