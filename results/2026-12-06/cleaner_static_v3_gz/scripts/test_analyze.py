@@ -159,16 +159,17 @@ def test_scenes_match_the_criteria():
     for key, s in scenes.SCENES.items():
         assert written[key] in old, key
         assert s.xy == tuple(float(v) for v in written[key].strip("()").split(", ")), key
-    for g, n in scenes.COUNTS.items():
-        name = scenes.GROUPS[g].group
-        assert f"| {name} " in new and f"({n}) |" in new, g
-    assert sum(scenes.COUNTS[g] for g in scenes.ORDER) == 16 and scenes.SPARE == ["v6"]
-    # 재판 기준 3절: 순서는 12-05 그대로, 앞 단계 멈춤은 V5에만
-    assert scenes.ORDER == ["v5", "v8b", "v1", "v2", "v3", "v7"] and scenes.GATES == ("v5",)
+    # 12-06 v3 판(조정자 지시. 기준 문서 docs/cleaner_static_v3_gz_criteria_2026-12-06.md는 조정자가 쓴다):
+    # V5 한 판만 앞 단계, 순서 V5 -> V3 -> V7 -> V2 -> V1 -> V8b 13판, 여유 V6 한 판
+    assert scenes.COUNTS == {"v5": 1, "v8b": 1, "v1": 3, "v2": 2, "v3": 3, "v7": 3, "v6": 1}
+    assert scenes.ORDER == ["v5", "v3", "v7", "v2", "v1", "v8b"] and scenes.GATES == ("v5",)
+    assert scenes.runs_of(scenes.ORDER) == ["v5_1", "v3_1", "v3_2", "v3_3", "v7_1", "v7_2", "v7_3",
+                                            "v2_1", "v2_2", "v1_1", "v1_2", "v1_3", "v8b_1"]
+    assert scenes.SPARE == ["v6"] and scenes.runs_of(scenes.SPARE) == ["v6_1"]
     rerun = CRITERIA_RERUN.read_text(encoding="utf-8")
     assert "앞 단계 멈춤은 V5에만" in rerun and "0.02 m" in rerun
     assert f"{analyze.WEDGE_GAP_M} m" in rerun
-    assert scenes.board_of("v8b_2").watch == "progress"  # 감지 끔(detect: false), 12-04 G8b와 같은 길
+    assert scenes.board_of("v8b_1").watch == "progress"  # 감지 끔(detect: false), 12-04 G8b와 같은 길
     assert {g: b.edge_every for g, b in scenes.GROUPS.items() if b.edge_every} == {
         "v5": 1, "v8b": 1, "v7": 1}
     assert scenes.MANAGER == {"clean_static_obstacle": "true", "clean_obstacle_skip_rest": "true",
@@ -832,15 +833,15 @@ GATES_PASSED = {n: 0 for n in scenes.runs_of(scenes.GATES)}  # 앞서 돈 V5 · 
 
 def test_boards_run_every_board_in_order_and_judge_at_the_end(tmp_path):
     run, rc, ran, gated, judged = _boards(tmp_path, ALL)
-    assert ran == ALL and len(ran) == 16, run.stdout + run.stderr
+    assert ran == ALL and len(ran) == 13, run.stdout + run.stderr
     # 앞 단계 판은 돈 자리에서 판정하고, 묶음이 바뀔 때마다 원자료에서 다시 판정한다
-    assert gated[:6] == ["v5_1", "v5_2", "v5_3", "v5_1", "v5_2", "v5_3"]
+    assert gated[:2] == ["v5_1", "v5_1"]
     assert set(gated) == set(scenes.runs_of(scenes.GATES))
     assert rc == 0 and judged is not None and "--json" in judged
     assert all(f"{_posix(tmp_path)}/{n}" in judged for n in ALL)
 
 
-@pytest.mark.parametrize("bad, last", [("v5_2", "v5_3")])
+@pytest.mark.parametrize("bad, last", [("v5_1", "v5_1")])
 def test_boards_stop_after_a_gate_group_with_a_failed_or_undetermined_run(tmp_path, bad, last):
     run, rc, ran, gated, judged = _boards(tmp_path, ALL, gate_rc=f"{bad}=4")
     assert ran == ALL[:ALL.index(last) + 1], run.stdout + run.stderr  # 그 묶음은 마치고 다음 묶음은 안 띄움
@@ -849,8 +850,8 @@ def test_boards_stop_after_a_gate_group_with_a_failed_or_undetermined_run(tmp_pa
 
 
 def test_boards_stop_when_a_gate_run_is_discarded_three_times(tmp_path):
-    run, rc, ran, gated, judged = _boards(tmp_path, ALL[:7], check_rc="v5_3=3")
-    assert ran == ["v5_1", "v5_2", "v5_3", "v5_3", "v5_3"], run.stdout + run.stderr
+    run, rc, ran, gated, judged = _boards(tmp_path, ALL[:7], check_rc="v5_1=3")
+    assert ran == ["v5_1", "v5_1", "v5_1"], run.stdout + run.stderr
     assert rc == 5 and "no run (three discards)" in run.stdout
 
 
@@ -875,7 +876,7 @@ def test_boards_stop_on_an_analysis_error_and_still_judge_what_ran(tmp_path):
 
 
 def test_boards_stop_when_the_stall_settings_are_not_in_effect(tmp_path):
-    run, rc, ran, gated, judged = _boards(tmp_path, ["v5_1", "v5_2"], paramstop="v5_1")
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v5_1", "v3_1"], paramstop="v5_1")
     assert ran == ["v5_1"] and rc == 1 and "nav params" in run.stdout, run.stdout + run.stderr
 
 
@@ -904,7 +905,7 @@ def test_the_script_refuses_to_start_without_the_stall_file_or_with_a_bad_name(t
     run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_1'],
                          capture_output=True, text=True, timeout=60)
     assert run.returncode == 2 and "no nav_overrides file" in run.stdout, run.stdout + run.stderr
-    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_4'],
+    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_2'],
                          capture_output=True, text=True, timeout=60)
     assert run.returncode == 2 and "bad run name" in run.stdout
 
@@ -991,10 +992,10 @@ def test_v8b_alone_needs_v5_to_have_passed(tmp_path):
 
 
 def test_spare_runs_judge_an_earlier_gate_run_without_a_record_and_stop_on_it(tmp_path):
-    pre = dict(GATES_PASSED, v5_2=None)  # 판정 기록이 없는 앞선 판: 그 자리에서 판정한다
-    run, rc, ran, gated, judged = _boards(tmp_path, ["v6_1"], gate_rc="v5_2=4", pre=pre)
-    assert gated == ["v5_1", "v5_2"] and ran == [] and rc == 5, run.stdout + run.stderr
-    assert (tmp_path / "v5_2" / "gate.rc").read_text().strip() == "4"
+    pre = dict(GATES_PASSED, v5_1=None)  # 판정 기록이 없는 앞선 판: 그 자리에서 판정한다
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v6_1"], gate_rc="v5_1=4", pre=pre)
+    assert gated == ["v5_1"] and ran == [] and rc == 5, run.stdout + run.stderr
+    assert (tmp_path / "v5_1" / "gate.rc").read_text().strip() == "4"
 
 
 def test_rerun_count_includes_runs_discarded_by_earlier_calls(tmp_path):
@@ -1019,15 +1020,15 @@ one v5_1; echo "one=$?"
 
 # ---- 2회차 검토 고침(1 · 2): 앞 단계는 매번 원자료에서, PARAMSTOP 판은 합격이 아니고 다시 돈다 ----
 def test_gates_are_judged_again_from_the_raw_data_not_from_a_stored_record(tmp_path):
-    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"], gate_rc="v5_2=4", pre=GATES_PASSED)
-    assert ran == [] and rc == 5 and "v5_2" in gated, run.stdout + run.stderr
-    assert (tmp_path / "v5_2" / "gate.rc").read_text().strip() == "4"  # 기록은 새 판정으로
+    run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"], gate_rc="v5_1=4", pre=GATES_PASSED)
+    assert ran == [] and rc == 5 and "v5_1" in gated, run.stdout + run.stderr
+    assert (tmp_path / "v5_1" / "gate.rc").read_text().strip() == "4"  # 기록은 새 판정으로
 
 
 def test_a_gate_run_stopped_by_paramstop_does_not_pass_a_later_call(tmp_path):
-    pre = dict(GATES_PASSED, v5_2="P0")  # 원자료 판정은 우연히 합격이어도
+    pre = dict(GATES_PASSED, v5_1="P0")  # 원자료 판정은 우연히 합격이어도
     run, rc, ran, gated, judged = _boards(tmp_path, ["v1_2"], pre=pre)
-    assert ran == [] and rc == 5 and "v5_2" in run.stdout, run.stdout + run.stderr
+    assert ran == [] and rc == 5 and "v5_1" in run.stdout, run.stdout + run.stderr
 
 
 def test_a_run_stopped_by_paramstop_is_rerun_and_counted_as_an_attempt(tmp_path):
@@ -1054,12 +1055,12 @@ def test_the_script_accepts_a_paramstop_folder_for_a_rerun(tmp_path):
     runs = tmp_path / "runs"
     (runs / "v5_1").mkdir(parents=True)
     (runs / "v5_1" / "PARAMSTOP").touch()
-    (runs / "v5_2").mkdir()
+    (runs / "v3_1").mkdir()
     env_py = f'PY="{_posix(sys.executable)}" RUNS_DIR="{_posix(runs)}"'
     run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_1'],
                          capture_output=True, text=True, timeout=60)
     assert run.returncode == 2 and "no nav_overrides file" in run.stdout, run.stdout + run.stderr
-    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v5_2'],
+    run = subprocess.run([BASH, "-c", f'{env_py} bash "{_posix(copy / "run_boards.sh")}" v3_1'],
                          capture_output=True, text=True, timeout=60)
     assert run.returncode == 2 and "run folder exists" in run.stdout, run.stdout + run.stderr
 
@@ -1417,7 +1418,7 @@ def test_v3tool_a_line_left_by_the_body_check_counts_as_a_rest_alert():
 
 
 def _v7_gave_up(*, tries=3, stuck=3, cells=88, sent_after=False, give_before_defer=False,
-                lost=("edge 1",)):
+                lost=("edge 1",), extra=()):
     """관제 v3 V7: edge 1을 미룬 뒤 물러나기가 tries번 거절되어 edge 1을 포기하고 edge 2 · 3을 끝낸다."""
     pytest.importorskip("fleet_core")
     box = scenes.SCENES["edge"].xy
@@ -1438,6 +1439,7 @@ def _v7_gave_up(*, tries=3, stuck=3, cells=88, sent_after=False, give_before_def
           (150.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(3, 3))]
     if sent_after:
         ev.append((160.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)))
+    ev += list(extra)
     return _facts("v7_2", _stop_before(box, 0.03, t_stop=120.0, t_end=126.0),
                   _lap(range(14), ev, left=cells, lost=list(lost)), _mover(box, 90.0))
 
@@ -1509,3 +1511,12 @@ def test_v3tool_a_v7_run_stranded_after_give_up_is_judged_by_the_existing_checks
 def test_v3tool_the_stranded_alert_text_is_the_f_string_in_cleaning_py():
     assert _stranded_text() == ("edge 1: gave up edge 1 but cannot leave the edge at (1.142, 0.092) "
                                 "without passing the sweep check, stands still and checks again every tick")
+
+
+def test_v3tool_edge1_stranded_counts_only_edge_1_before_it_leaves():
+    # Codex 검토: 다른 가장자리의 서 있음이나 떠난 뒤의 사건을 edge 1의 것으로 세지 않는다
+    assert _v7_gave_up()["edge1_stranded"] is False
+    later = [(131.1, "CLEAN_EDGE_STRANDED", "pode3", _stranded_text(k=2)),
+             (160.0, "CLEAN_EDGE_STRANDED", "pode3", _stranded_text(k=1))]
+    g = _v7_gave_up(extra=later)
+    assert g["edge1_stranded"] is False

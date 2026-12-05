@@ -590,12 +590,14 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     # 관제 v3 (b): 포기한 뒤 가장자리를 벗어나는 첫 구간이 쓸기 검사를 못 지나면 서 있는다(CLEAN_EDGE_STRANDED).
     # 서 있던 시간(s) = 포기부터 그 뒤(기록 차례) 첫 CLEAN_SENT까지, 보냄이 없으면 마지막 사건 기록까지
     after = [] if g1 is None else events[g1["i"] + 1:]
-    left_t = next((t for t, c, s, _ in after if c == "CLEAN_SENT" and s == CLEANER), None)
-    f["edge1_left_after_give_up"] = None if g1 is None else left_t is not None
-    f["edge1_stood_after_give_up_s"] = (None if g1 is None else
-                                        round((events[-1][0] if left_t is None else left_t) - g1["t"], 3))
+    j = next((j for j, (_, c, s, _) in enumerate(after) if c == "CLEAN_SENT" and s == CLEANER), None)
+    f["edge1_left_after_give_up"] = None if g1 is None else j is not None
+    f["edge1_stood_after_give_up_s"] = (None if g1 is None else round(
+        (events[-1][0] if j is None else after[j][0]) - g1["t"], 3))
+    # 포기부터 떠날 때까지 edge 1의 CLEAN_EDGE_STRANDED만(다른 가장자리 · 떠난 뒤는 세지 않는다)
     f["edge1_stranded"] = None if g1 is None else any(
-        c == "CLEAN_EDGE_STRANDED" and s == CLEANER for _, c, s, _ in after)
+        c == "CLEAN_EDGE_STRANDED" and s == CLEANER and d.startswith("edge 1:")
+        for _, c, s, d in after[:j])
     # V8b: 끼임(재판 기준 1절)과 진행 없음. 12-05 정의(odom) 끼임은 적기만 한다
     onset = (wedge_onset(sp, sorted(cleaner_gaps), present[0])
              if present and real is not None and obj["shape"] == "cylinder" else None)

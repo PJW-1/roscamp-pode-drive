@@ -1,5 +1,7 @@
-"""TT-75 v2 Gazebo 재판의 장면과 판 이름(판정 기준 docs/cleaner_static_v2_gz_criteria_2026-12-05.md 1 · 3 · 4절,
-재판 기준 docs/cleaner_static_v2_gz_rerun_criteria_2026-12-05.md 3절: 앞 단계 멈춤은 V5에만).
+"""TT-75 v3 Gazebo 판(관제 v3: 가장자리 물러나기 한도 · 미룬 줄 몸 틈 검사)의 장면과 판 이름.
+기준 docs/cleaner_static_v3_gz_criteria_2026-12-06.md(조정자가 쓴다). 장면 · 묶음은 12-05 재판
+(docs/cleaner_static_v2_gz_rerun_criteria_2026-12-05.md)과 같고, 판 수 · 순서만 바꿨다:
+V5 한 판(앞 단계) -> V3 -> V7 -> V2 -> V1 -> V8b 한 판, 13판. 여유 판 V6 한 판.
 
 장면 자리 · 크기 · 놓는 때는 12-03 기준 1.1절과 같다(12-04 results/2026-12-04/cleaner_static/scripts/scenes.py).
 board_mover.py(장면 놓기), run_boards.sh(launch 인자), analyze.py(판정)가 함께 읽는다.
@@ -64,13 +66,13 @@ GROUPS = {
     "v7": Board("V7", "edge", edge_every=1),
     "v6": Board("V6", "none", fleet=True),
 }
-# 판 수(기준 3절)
-COUNTS = {"v5": 3, "v8b": 2, "v1": 3, "v2": 2, "v3": 3, "v7": 3, "v6": 3}
-# 판 순서(기준 4절). V6은 여유 판이라 all에 넣지 않고 따로 부른다(run_boards.sh spare)
-ORDER = ["v5", "v8b", "v1", "v2", "v3", "v7"]
+# 판 수(12-06 v3 판. 12-05 재판은 v5 3 · v8b 2 · v6 3)
+COUNTS = {"v5": 1, "v8b": 1, "v1": 3, "v2": 2, "v3": 3, "v7": 3, "v6": 1}
+# 판 순서(12-06 v3 판: 고친 V3 · V7을 먼저). V6은 여유 판이라 all에 넣지 않고 따로 부른다(run_boards.sh spare)
+ORDER = ["v5", "v3", "v7", "v2", "v1", "v8b"]
 SPARE = ["v6"]
-# 이 묶음의 판이 하나라도 불합격 · 판정 못 함이면 그 묶음을 마친 뒤 다음 묶음을 돌리지 않는다(기준 4절)
-GATES = ("v5",)  # 재판 기준 3절: V8b는 앞 단계가 아니다(12-05는 ("v5", "v8b"))
+# 이 묶음의 판이 하나라도 불합격 · 판정 못 함이면 그 묶음을 마친 뒤 다음 묶음을 돌리지 않는다. V5(v5_1)만
+GATES = ("v5",)
 
 
 def board_of(run_name: str) -> Board:

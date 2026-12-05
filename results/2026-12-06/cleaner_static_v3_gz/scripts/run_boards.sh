@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
-# TT-75 v2 Gazebo 재판(기준 docs/cleaner_static_v2_gz_rerun_criteria_2026-12-05.md, 그 바탕
-# docs/cleaner_static_v2_gz_criteria_2026-12-05.md 1 · 3 · 4절), 이 PC(WSL)용, headless.
-# 12-05 results/2026-12-05/cleaner_static_v2_gz/scripts/run_boards.sh에서 바꾼 것(재판 기준 2 · 3절): 앞 단계는
-# V5만(scenes.GATES), 끝 판정에서 PARAMSTOP 판 폴더는 판정하지 않고 판정 못 함(끝 코드 4), 버린 판 폴더 이름에
-# 날짜(<판>.discard_<월일>_<시각>_<시도>), 판 폴더 기본값 ~/gz_runs/cleaner_v2_gz_rerun.
-# 12-04 results/2026-12-04/cleaner_static/scripts/run_boards.sh를 v2용으로 고친 것이 12-05 판이다.
-# 사용: run_boards.sh <판 이름...>   판 이름은 <묶음>_<번호>(scenes.py: v5_1 ... v7_3, v6_1 ... v6_3).
-#       run_boards.sh all          필수 판 모두(기준 4절 순서: V5 -> V8b -> V1 -> V2 -> V3 -> V7)
-#       run_boards.sh spare        여유 판 V6 세 판(all에 들지 않는다)
+# TT-75 v3 Gazebo 판(관제 v3: 가장자리 물러나기 한도 clean_edge_back_limit · 미룬 줄 몸 틈 검사
+# clean_obstacle_body_check, 판정 도구 이 폴더 analyze.py), 이 PC(WSL)용, headless.
+# 기준 docs/cleaner_static_v3_gz_criteria_2026-12-06.md(조정자가 쓴다). 12-05 재판
+# results/2026-12-05/cleaner_static_v2_gz_rerun/scripts/run_boards.sh에서 바꾼 것: 판 수 · 순서(scenes.py),
+# 빌드 기본값 ~/gg_build/w6-tt75fix(build_v3.sh로 만든다), 판 폴더 기본값 ~/gz_runs/cleaner_v3_gz.
+# 그 밖(앞 단계 멈춤, 버린 판, PARAMSTOP, 끝 판정)은 12-05 재판과 같다.
+# 사용: run_boards.sh <판 이름...>   판 이름은 <묶음>_<번호>(scenes.py: v5_1, v3_1 ... v8b_1, v6_1).
+#       run_boards.sh all          필수 판 13판(순서 v5_1 -> v3_1..3 -> v7_1..3 -> v2_1..2 -> v1_1..3 -> v8b_1)
+#       run_boards.sh spare        여유 판 v6_1(all에 들지 않는다)
 # 판마다 board_mover.py가 물체를 놓고 치우며, CLEAN_LAPS_END(운반 판은 출고 8건도) 3 s 뒤나 시뮬 900 s에 끝낸다.
 # 판이 끝나면 analyze.py --check로 버릴 판(실시간 비 < 0.9, 물체 자세 기록 없음 · 0.01 m 넘게 다름, V8b 끼임 없음)을
-# 가려 <판>.discard_<시각>_<시도>로 옮기고 같은 이름으로 다시 돈다(까닭을 합쳐 두 번까지, 기준 1.2절).
+# 가려 <판>.discard_<월일>_<시각>_<시도>로 옮기고 같은 이름으로 다시 돈다(까닭을 합쳐 두 번까지).
 # 횟수는 판 폴더에 남은 버린 판까지 센다(따로 부른 호출도 합친다).
 # 이미 있는 판 폴더는 덮어쓰지 않는다. --check가 0 · 3 말고 다른 끝 코드(분석 오류)면 그 자리에서 멈춘다.
-# 앞 단계 멈춤(기준 4절): V5 · V8b 판은 끝나자마자 analyze.py로 판정해 gate.rc를 남긴다. 판을 띄우기 전에
-# 순서에서 그 앞의 V5 · V8b 판(여유 V6은 둘 다)을 판 폴더 전체에서 보고, 불합격 · 판정 못 함 · 판 없음이
-# 하나라도 있으면 띄우지 않는다. 판 하나나 spare를 따로 불러도 같다. 같은 묶음의 남은 판은 돈다.
+# 앞 단계 멈춤: V5 판(v5_1 한 판)은 끝나자마자 analyze.py로 판정해 gate.rc를 남긴다. 판을 띄우기 전에
+# 순서에서 그 앞의 V5 판(여유 V6도)을 판 폴더에서 보고, 불합격 · 판정 못 함 · 판 없음이면 띄우지 않는다.
+# 판 하나나 spare를 따로 불러도 같다.
 # launch나 mover가 끼임 판정 값을 읽기 전에 끝난 판도 PARAMSTOP으로 멈춘다.
 # 로봇 쪽 끼임 판정(match)은 nav_overrides로 넣고, 판마다 pode3 controller_server의 실제 값
 # (FollowWall.static_watch.progress_mode, .detect)을 읽어 run_meta.txt에 적는다. 다르거나 4분 안에 못 읽으면 멈춘다.
 # 끝에서(멈췄을 때도) 돈 판을 모두 판정해 analysis.jsonl · judge.txt에 남긴다.
 # 끝 코드: 0 모두 합격, 1 분석 오류 · 설정 오류, 4 불합격 · 판정 못 함 · 버림이 있음, 3 세 번 버린 이름이 있음,
-#          5 앞 단계(V5 · V8b) 멈춤.
-# 빌드는 12-05 판과 같은 ~/gg_build/w5_tt75gz(코드 c93fc9c5, 재판 기준 머리말)
+#          5 앞 단계(V5) 멈춤.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-W=$(cd "$HERE/../../../.." && pwd)  # 저장소 뿌리(이 파일은 results/2026-12-05/cleaner_static_v2_gz/scripts/)
-B=${BUILD_DIR:-$HOME/gg_build/w5_tt75gz}
-R=${RUNS_DIR:-$HOME/gz_runs/cleaner_v2_gz_rerun}
+W=$(cd "$HERE/../../../.." && pwd)  # 저장소 뿌리(이 파일은 results/2026-12-06/cleaner_static_v3_gz/scripts/)
+B=${BUILD_DIR:-$HOME/gg_build/w6-tt75fix}
+R=${RUNS_DIR:-$HOME/gz_runs/cleaner_v3_gz}
 DOMAIN=85
 lpid=""; bpid=""; mpid=""
 stop_group() {  # $1 = pgid
@@ -271,8 +270,8 @@ boards() {
   return $ran
 }
 
-GATES=$(scenes_py "print(' '.join(scenes.GATES))" 2>/dev/null | tr -d '\r'); GATES=${GATES:-v5 v8b}
-ORDER=$(scenes_py "print(' '.join(scenes.ORDER))" 2>/dev/null | tr -d '\r'); ORDER=${ORDER:-v5 v8b v1 v2 v3 v7}
+GATES=$(scenes_py "print(' '.join(scenes.GATES))" 2>/dev/null | tr -d '\r'); GATES=${GATES:-v5}
+ORDER=$(scenes_py "print(' '.join(scenes.ORDER))" 2>/dev/null | tr -d '\r'); ORDER=${ORDER:-v5 v3 v7 v2 v1 v8b}
 PROGRESS_MODE=$(scenes_py "print(scenes.PROGRESS_MODE)" 2>/dev/null || echo match)
 MATCH=$W/$(scenes_py "print(scenes.NAV_OVERRIDES)" 2>/dev/null)
 
@@ -307,7 +306,7 @@ grep -qi microsoft /proc/version 2>/dev/null && export GALLIUM_DRIVER=${GALLIUM_
 LOCKD=${RUN_BOARDS_LOCK-/mnt/c/Users/pjw/ros2camp/.heavy_run.lock}
 if [ -n "$LOCKD" ]; then
   until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
-  echo "run_boards(cleaner_v2_gz_rerun) $$ $(date -Is)" > "$LOCKD/owner"
+  echo "run_boards(cleaner_v3_gz) $$ $(date -Is)" > "$LOCKD/owner"
   trap 'rm -rf "$LOCKD"' EXIT
 fi
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
