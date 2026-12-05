@@ -4,6 +4,7 @@ people_report.py가 쓴 people.csv(켬 · 끔)와 손 확인 출력에서 G0 ~ G
 import ast
 import csv
 import math
+import re
 import statistics as st
 import sys
 
@@ -32,15 +33,24 @@ ALL = "*"  # 손 확인 출력을 읽지 못하면 모든 장면을 걸린 것�
 
 def failed_in(handcheck):
     """손 확인 출력 끝 줄 'legs N  failed K: [파일...]'에서 걸린 판의 장면 이름 집합.
-    끝 줄이 없거나 목록을 읽지 못하면 {ALL}(확인 못 함 = 모든 장면 걸림)."""
-    last = [l for l in open(handcheck, encoding="utf-8") if l.startswith("legs ")]
-    if not last:
-        return {ALL}
+    파일을 못 읽거나, 끝 줄이 없거나, 목록을 읽지 못하거나, 걸린 수와 목록 길이가 다르거나,
+    파일 이름이 '<장면>_FollowPathGoal_<반복>.json' 꼴이 아니면 {ALL}(확인 못 함 = 모든 장면 걸림)."""
     try:
-        files = ast.literal_eval(last[-1].split(":", 1)[1].strip())
-    except (ValueError, SyntaxError, IndexError):
+        last = [l for l in open(handcheck, encoding="utf-8") if l.startswith("legs ")]
+        head, tail = last[-1].split(":", 1)
+        k = int(head.split("failed")[1])
+        files = ast.literal_eval(tail.strip())
+    except (OSError, UnicodeDecodeError, IndexError, ValueError, SyntaxError):
         return {ALL}
-    return {f.rsplit("_FollowPathGoal", 1)[0] for f in files}
+    if not isinstance(files, list) or len(files) != k:
+        return {ALL}
+    scenes = set()
+    for f in files:
+        m = re.fullmatch(r"(.+)_FollowPathGoal_\d+\.json", str(f))
+        if not m:
+            return {ALL}
+        scenes.add(m.group(1))
+    return scenes
 
 
 on, off = load(sys.argv[1]), load(sys.argv[2])
@@ -62,7 +72,9 @@ for sc in JUDGED + ("p_loop",):
 print("== G0 (장면, 판, no_data, not_entered):", g0)
 # 12-05 기준 5절 G0: 장면 모두. 걸린 장면(no_data · not_entered · 손 확인)의 G1~G8은 모두 실패로 본다.
 bad_on = {sc for sc, n, nd, ne in g0 if nd or ne} | hc_on
-bad_off = {sc for sc in {r["scenario"] for r in off} if any(r["no_data"] for r in legs(off, sc))} | hc_off
+bad_off = {sc for sc in {r["scenario"] for r in off}
+           if any(r["no_data"] or (sc in PEOPLE and r["person_min_m"] is not None and not r["entered"])
+                  for r in legs(off, sc))} | hc_off
 
 
 def clean(scenes, off_scenes=()):
@@ -93,7 +105,8 @@ for sc in ("p_pass", "p_stand", "p_long"):
     mx = max((r["stop_s"] for r in rs if r["stop_s"] is not None), default=None)
     g2.append((sc, miss, over, None if mx is None else round(mx, 3)))
 print("== G2 (장면, stop_missing 반복, 2.5 s 넘은 판, 최대):", g2)
-verdict["G2"] = all(not over and (sc == "p_pass" or not miss) for sc, miss, over, _ in g2) and clean(("p_stand", "p_long"))
+# 12-05 기준 5절 G2의 장면은 p_stand · p_long이다. p_pass 줄은 적기만 한다.
+verdict["G2"] = all(not over and not miss for sc, miss, over, _ in g2 if sc != "p_pass") and clean(("p_stand", "p_long"))
 
 # G3 (새 정의)
 g3_ok = True
