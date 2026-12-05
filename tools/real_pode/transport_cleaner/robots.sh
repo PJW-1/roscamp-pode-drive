@@ -55,7 +55,7 @@ start_one() {
   "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
     stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
       [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
-      while read -r s <&7; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { r=0; break; }; done; exec 7<&-; return \$r; }
+      while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { r=0; break; }; done; exec 7<&-; return \$r; }
     exec 8> logs/start.gate && flock 8 || exit 1
     if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi
     ./bag_record.sh start $ns $TAG 8>&- || exit 1

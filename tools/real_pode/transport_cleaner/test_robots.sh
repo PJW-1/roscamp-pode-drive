@@ -307,6 +307,14 @@ run start t29b > /dev/null 2>&1; rc=$?
 check "빈 줄과 옛 정지 기록뿐이면 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
+# 30. 정지 기록의 마지막 줄이 이 시작 이후 시각이고 줄바꿈이 없어도 읽어서 출발하지 않는다
+setup
+for d in $(logs_of); do printf '1\n4000000000000000000' > "$d/estop.log"; done
+run start t30 > "$root/out" 2>&1; rc=$?
+check "줄바꿈 없는 마지막 줄의 새 정지 기록에 출발 안 함(rc $rc)" \
+  "$([ $rc != 0 ] && none_started && [ "$(grep -c '출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
 # 25. start.sh가 실패하면 올라온 것을 내리고(stop.sh) 실패로 끝난다
 setup; touch "$k2/fail_start"
 run start t25 > "$root/out" 2>&1; rc=$?
