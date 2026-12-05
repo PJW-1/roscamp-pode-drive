@@ -204,8 +204,9 @@ SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 apply
 ```
 
   - 확인할 출력: `바꾸기 전 상태`(로봇 `~/nav2fleet_real/logs/cpu_trim_before.txt`), `+` 명령 셋, `바꾼 뒤 상태`에서 `jupyter_active=inactive`, `default_target=multi-user.target`, `display_manager_active=inactive`.
+  - 끝 코드: 0 끝남, 1 바꾸지 않음 또는 실패, 3 바꾸기는 끝났는데 마지막 상태 조회(ssh)만 실패(인자 없이 다시 불러 상태를 본다). apply 도중 명령 하나가 실패하면 상태 파일대로 되돌리고 1로 끝난다. 출력에 `되돌리지 못함:` 줄이 있으면 그 항목은 되돌려지지 않은 것이니 인자 없이 다시 불러 상태를 보고 `revert`를 한다. 로봇에 이미 있는 상태 파일이 비었거나 깨졌으면 apply · revert 모두 아무것도 바꾸지 않는다(그 파일을 손으로 보고 정한다).
   - 스택이 돌면 거절한다(끝 코드 1). sudo가 비밀번호를 물으면 아무것도 바꾸지 않고 끝난다. 그때는 `ssh -t $P2 'sudo -v'`로 한 번 인증한 뒤 다시 친다.
-- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager`도 저장값대로 시작 · 정지. 로봇의 상태 파일이 없으면 거절한다(끝 코드 1, 12-04 상태로 되돌리려면 `REVERT_ASSUME_1204=1`). 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
+- 되돌리기: `SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $P2 revert`. 저장한 파일대로 `set-default`, jupyter는 저장한 켜짐(enabled | disabled)과 돎(active | inactive)을 따로 되살림, `display-manager`도 저장값대로 시작 · 정지. 로봇의 상태 파일이 없거나 비었거나 깨졌으면 거절한다(끝 코드 1, 파일이 없을 때 12-04 상태로 되돌리려면 `REVERT_ASSUME_1204=1`). 한 명령이 실패해도 나머지를 마저 하고 실패한 명령을 `되돌리지 못함:` 줄로 모두 찍는다. 끝에 상태 파일을 `logs/cpu_trim_reverted_<시각>.txt`로 옮긴다.
 
 ### 3.3 FollowWall amcl 판 (pode2, 계획서 `exp/real-follow-wall-amcl-2026-12-04` `d4974937` `docs/real_follow_wall_amcl_plan_2026-12-04.md` 그대로)
 
@@ -455,4 +456,4 @@ for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | he
 
 ## 9. 시험 (이 브랜치에서 돌린 것)
 
-- `tools/test/test_robot_cpu_trim.py`: `robot_cpu_trim.sh` · `kit_check.sh`의 `bash -n`, 가짜 ssh(셸 함수 `ssh`를 `export -f`로 바꿔 원격 명령을 가짜 로봇 HOME에서 돎)로 보여 주기(바꾸는 명령을 보내지 않음) · apply(상태 저장 뒤 셋을 끔) · 스택이 돌 때 거절(pid 파일 없이 launch 이름으로만 보일 때 포함) · 스택 검사 ssh 오류(255)에 멈춤 · sudo 비밀번호에 멈춤 · revert(jupyter enabled · active 네 조합) · 인자 오류(ssh 없이 끝 코드 2) · `SSH_MUX` 0 · 1, `kit_check.sh`의 같음 · 다름.
+- `tools/test/test_robot_cpu_trim.py`: `robot_cpu_trim.sh` · `kit_check.sh`의 `bash -n`, 가짜 ssh(셸 함수 `ssh`를 `export -f`로 바꿔 원격 명령을 가짜 로봇 HOME에서 돎)로 보여 주기(바꾸는 명령을 보내지 않음) · apply(상태 저장 뒤 셋을 끔) · 스택이 돌 때 거절(pid 파일 없이 launch 이름으로만 보일 때 포함) · 스택 검사 ssh 오류(255)에 멈춤 · sudo 비밀번호에 멈춤 · revert(jupyter enabled · active 네 조합) · 인자 오류(ssh 없이 끝 코드 2) · `SSH_MUX` 0 · 1 · 상태 파일이 비었거나 깨졌을 때 거절 · systemctl이 값을 찍고 오류로 끝날 때 거절 · apply 도중 실패 때 되돌림(되돌리기 실패 포함) · 마지막 조회 실패의 끝 코드 3 · 시작 잠금을 다른 프로세스가 쥘 때 거절, `kit_check.sh`의 같음 · 다름.
