@@ -15,9 +15,10 @@
 | **V2** 통로 줄 상자, 치움 | 2 | 1 합격 | **1 합격, 1 불합격** | v2_2 불합격: 상자 치우기 응답이 모두 `ok: false`라 도구가 상자를 판 끝까지 있는 것으로 셈(3.2절) |
 | **V3** 넓은 곳 줄 상자, 둠 | 3 | 0 합격 | **0 합격** | 세 판 모두 상자에 닿음(-4.9 ~ -6.0 mm), 줄 4도 끝내지 못함 |
 | **V7** 가장자리 상자, 둠 | 3 | 1 합격 | **1 합격, 2 불합격** | v7_2 · v7_3: edge 1을 미룬 뒤 후진이 거절되어 15분 동안 섬(`CLEAN_STUCK` 160 · 161번) |
+| V6(여유) 운반 2 + 청소 1, 상자 없음 | 3 | - | **3 합격** | G7 뒤 18:06 ~ 18:26에 돎. 고친 도구로 처음 판정(판 때 도구 판정 없음) |
 
 - **필수 13판(V8b · V1 · V2 · V3 · V7): 고친 도구로 합격 7, 불합격 6.** 장면 단위로는 V8b · V1 합격, V2 · V3 · V7 불합격이다(12-05 기준 3절: 모든 판에서 합격 조건을 지켜야 한다).
-- V6(여유 3판)은 돌리지 않았다. G7(필수)이 Gazebo를 쓰기 때문이다(4절).
+- **V6(여유 3판): 3 합격.** G7이 끝나고 G8(TT-73 관제 판)을 돌리지 않게 되어 Gazebo가 빈 18:06:42에 시작해 18:26:58에 끝났다(`runs/chain_v6.log`). 판정은 처음부터 고친 도구 `459064ea`로 했다(`runs/analysis_after_v6.jsonl` · `runs/judge_after_v6.txt`). 같은 코드 · 빌드(`449a7d46` 사슬, 빌드 `c93fc9c5`), 실시간 비 0.9981 ~ 0.9997, 버린 판 0, 다시 돈 판 0. 앞 단계 검사(V5 · V8b 모두 합격)를 지나 떴다.
 - 판 조건: WSL Gazebo 한 번에 하나, 실시간 비 0.9975 ~ 0.9999(모두 0.9 넘음), 버린 판 0, 다시 돈 판 0, PARAMSTOP 0. 판 사슬 14:11:42 ~ 16:07:59. V8b는 `nav_overrides/cleaner_stall_match.yaml`, `static_watch=progress`, 도메인 85. 판마다 조건은 `runs/<판>/run_meta.txt`, 사슬 기록은 `runs/chain_g6.log`.
 - 사슬의 판정 끝 코드 4는 판정 못 함이 아니라 불합격이 있다는 뜻이다(`runs/judge.txt`). 고친 도구(`459064ea`)의 판정은 `runs/analysis_fixed2.jsonl` · `runs/judge_fixed2.txt`, 처음 고친 도구(`42068419`)의 판정은 `runs/analysis_fixed.jsonl` · `runs/judge_fixed.txt`, 판 때 도구의 판정은 `runs/analysis.jsonl` · `runs/judge.txt`다. 두 고친 도구의 판정은 판마다 같고, 다른 값은 v7_1의 미룬 뒤 후진 수(1 → 2) 하나다.
 
@@ -51,6 +52,11 @@
 | v7_1 | 합격 | 0.9995 | 23.4 | 없음 | - | - | - | 0.986 | 27 | 0 | - |
 | v7_2 | 불합격 | 0.9999 | 56.9 | 없음 | - | - | - | 바퀴 안 끝남 | - | 160 | `backed_off_if_on_edge`, `clean_stuck_le_1`, `edges_0_3_done`, `laps_end_in_15_min`, edge 1 다시 보냄 · 포기 항목 넷 |
 | v7_3 | 불합격 | 0.9999 | 55.9 | 없음 | - | - | - | 바퀴 안 끝남 | - | 161 | 같음 |
+| v6_1 | 합격 | 0.9990 | - | 없음 | - | - | - | 0.986 | 0 | 0 | - |
+| v6_2 | 합격 | 0.9981 | - | 없음 | - | - | - | 0.986 | 0 | 0 | - |
+| v6_3 | 합격 | 0.9997 | - | 없음 | - | - | - | 0.986 | 0 | 0 | - |
+
+- V6 판마다(12-05 기준 표의 V6 줄: 출고 8/8, `ROBOT_ISOLATED` 0, pode3 `GOAL_FAILED` 0, 모든 로봇 접촉 0, 진행 없음 0, 운반 로봇 몸에서 0.10 m 밖 헛 알림 0): 세 판 모두 여섯 항목을 채웠다. 출고 8 · 8 · 8, 줄 0 ~ 13을 모두 끝냈고, 바퀴 시간 302.7 · 295.8 · 298.9 s, 미룬 줄 [9, 10, 11] · [9, 11] · [9, 11](모두 그 바퀴 안에 끝냄, 미룬 까닭은 보지 않음), 고정물(`solid_min_gap`)과 가장 가까운 몸 틈 17.3 ~ 24.0 mm, 물체 알림 0. v6_3에서 지켜보기 의심이 한 번(243.0 s) 있었지만 알림 · 진행 없음으로 이어지지 않았다. 판마다 값은 `runs/analysis_after_v6.jsonl`.
 
 - 물체 최소 몸 틈은 재판 기준 2절 4번대로 판마다 적는다. V8b(감지 끈 채 원기둥에 붙음): 1.6 · 1.4 mm. 12-05 시도(1.1 ~ 1.9 mm)와 같은 범위다. V8b의 접촉은 12-05 기준대로 적기만 하고 판정하지 않는다.
 - `stuck_onset_odom`(12-05 정의, 적기만)은 두 V8b 판 모두 없다. v2 동작에서 멈춘 뒤 헛돎이 1 s 안에 끝나기 때문이다(재판 기준 0절과 같은 꼴).
@@ -79,7 +85,6 @@
 
 ## 4. 못 한 것
 
-- V6(여유 3판): 돌리지 않았다. G7(필수)이 16:08부터 Gazebo를 쓰고, Gazebo는 한 번에 하나만 돈다(12-05 G0 판정).
 - v2_2 다시 돌기: 기준에 그 사유가 없어 하지 않았다(3.2절).
 - V7 거절 자리의 `edge_clear` 직접 확인, V3 줄 4 감지 띠 확인: 하지 않았다([추측]으로 둠).
 
@@ -93,6 +98,6 @@
 
 ## 6. 파일
 
-- `runs/`: 판마다 판정에 쓴 작은 기록(`board_mover.jsonl`, `run_meta.txt`, `launch.log` 등). bag · `fleet_record.jsonl` · `fleet_params.yaml`은 WSL `~/gz_runs/cleaner_v2_gz_rerun/`에 둔다(12-05와 같음). `analysis.jsonl` · `judge.txt`는 판 때 도구, `analysis_fixed.jsonl` · `judge_fixed.txt`는 고친 도구 판정이다.
+- `runs/`: 판마다 판정에 쓴 작은 기록(`board_mover.jsonl`, `run_meta.txt`, `launch.log` 등). bag · `fleet_record.jsonl` · `fleet_params.yaml`은 WSL `~/gz_runs/cleaner_v2_gz_rerun/`에 둔다(12-05와 같음). `analysis.jsonl` · `judge.txt`는 판 때 도구, `analysis_fixed.jsonl` · `judge_fixed.txt`는 고친 도구 판정이다. V6: `v6_1` ~ `v6_3` 폴더, 사슬 기록 `chain_v6.log`, 판정 `analysis_after_v6.jsonl` · `judge_after_v6.txt`(run_boards.sh가 V6 세 판만 다시 판정한 출력, 이름을 바꿔 앞 판정 파일을 덮지 않음), `rtf_runs_after_v6.txt`.
 - `recheck/`: 판 뒤 확인에 쓴 스크립트(`rejudge.sh` 고친 도구로 다시 판정, `gap_when.py` 10 mm 밑 구간, `ev2.sh` 청소 사건 뽑기)와 그 출력.
 - `scripts/`: 판정 · 판 도구. 판정 도구 커밋은 `d709ba8f` · `2cb5afe6`(판 도중, Codex 1 · 2회차), `42068419` · `459064ea`(판 뒤, 2절).

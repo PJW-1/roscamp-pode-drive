@@ -1,0 +1,3 @@
+{"run": "v6_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v6_2", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v6_3", "discard": [], "pass": true, "verdict": "pass"}

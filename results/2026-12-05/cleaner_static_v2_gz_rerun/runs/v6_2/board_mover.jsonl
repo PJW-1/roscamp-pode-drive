@@ -1,0 +1,313 @@
+{"t": 0.0, "ev": "start", "run": "v6_2", "plan": ["run v6_2: group V6, scene none, clean_edge_every 0, cleaner_static_watch true, fleet True", "end 3 s after pode3 CLEAN_LAPS_END and 8 ORDER_SHIPPED, or at sim 900 s"]}
+{"t": 8.804, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL to Q2"}
+{"t": 8.876, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-1: base to Q2, horizon to W"}
+{"t": 8.884, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+{"t": 8.888, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+{"t": 9.904, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-1 seq 1 (follow_path) to E-3"}
+{"t": 10.808, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 0: E-3 is held by pode1"}
+{"t": 17.508, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL to Q1"}
+{"t": 17.516, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-1 update 1: base to Q1"}
+{"t": 19.404, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL+WORK_DOCK to W"}
+{"t": 19.408, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-1 update 2: base to W"}
+{"t": 19.504, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-1 seq 2 (nav_goal) to Q2"}
+{"t": 19.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+{"t": 20.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-002"}
+{"t": 20.004, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "WORK is busy, waits at P-2"}
+{"t": 23.304, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-1 seq 3 (follow_path) to Q1"}
+{"t": 23.524, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (0.413, 0.537): pode2 waits for ['E-2', 'E-3'] it holds"}
+{"t": 23.536, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['O_IN', 'E-2']"}
+{"t": 25.204, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-1 seq 4 (follow_path) to W"}
+{"t": 26.336, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q2"}
+{"t": 26.344, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "WORK is busy, waits at Q2"}
+{"t": 26.348, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-8: base to Q2, horizon to W"}
+{"t": 27.404, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-8 seq 1 (follow_path) to E-2"}
+{"t": 27.704, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 0: E-2 is held by pode2"}
+{"t": 28.304, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at WORK: x -0.1 cm, y -3.8 cm, yaw 0.0 deg"}
+{"t": 28.308, "ev": "event", "code": "ORDER_BOUND", "source": "pode1", "detail": "R-001"}
+{"t": 33.404, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode1", "detail": "EXPRESS from W_X"}
+{"t": 33.408, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 33.412, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-10: base to O_X, horizon to O"}
+{"t": 37.804, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q1"}
+{"t": 37.812, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-8 update 1: base to Q1"}
+{"t": 39.504, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-8 seq 2 (nav_goal) to Q2"}
+{"t": 39.508, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL+WORK_DOCK to W"}
+{"t": 39.512, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-8 update 2: base to W"}
+{"t": 40.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-003"}
+{"t": 40.108, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['O_IN', 'E-2', 'E-3']"}
+{"t": 43.404, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-8 seq 3 (follow_path) to Q1"}
+{"t": 44.904, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 44.912, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-10 update 1: base to O"}
+{"t": 45.304, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-8 seq 4 (follow_path) to W"}
+{"t": 46.804, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-10 seq 1 (follow_path) to O_X"}
+{"t": 47.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+{"t": 47.816, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+{"t": 48.404, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at WORK: x -0.7 cm, y -3.6 cm, yaw 0.0 deg"}
+{"t": 48.408, "ev": "event", "code": "ORDER_BOUND", "source": "pode2", "detail": "R-002"}
+{"t": 50.004, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-10 seq 2 (follow_path) to O"}
+{"t": 52.504, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode2", "detail": "EXPRESS from W_X"}
+{"t": 52.512, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 52.52, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "OUTBOUND is busy, waits at O_X"}
+{"t": 52.528, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-19: base to O_X, horizon to O"}
+{"t": 53.112, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at OUTBOUND: x 4.9 cm, y -0.2 cm, yaw 0.0 deg"}
+{"t": 55.212, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+{"t": 55.22, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+{"t": 60.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-004"}
+{"t": 61.216, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "OUT_DOCK+HALL to Q2"}
+{"t": 61.224, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-22: base to Q2, horizon to W"}
+{"t": 61.224, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (0.613, 0.638): its way meets pode1's way"}
+{"t": 61.232, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['O_IN']"}
+{"t": 61.236, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-001 robot=pode1 placed=A:1,C:1 missing=-"}
+{"t": 64.408, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 2: pode1's base passes near"}
+{"t": 65.408, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-19 seq 1 (follow_path) to O_X"}
+{"t": 65.412, "ev": "event", "code": "BASE_END_WAIT", "source": "pode2", "detail": "stands at O_X, the next stretch is not taken yet"}
+{"t": 65.704, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-22 seq 1 (follow_path) to O_OUT"}
+{"t": 66.308, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 66.312, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-19 update 1: base to O"}
+{"t": 70.304, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-19 seq 2 (follow_path) to O"}
+{"t": 73.404, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at OUTBOUND: x 3.8 cm, y -0.1 cm, yaw 0.0 deg"}
+{"t": 77.504, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL to Q1"}
+{"t": 77.508, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-22 update 1: base to Q1"}
+{"t": 79.404, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-22 seq 2 (nav_goal) to Q2"}
+{"t": 79.408, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL+WORK_DOCK to W"}
+{"t": 79.412, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-22 update 2: base to W"}
+{"t": 79.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN']"}
+{"t": 80.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-005"}
+{"t": 81.508, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "OUT_DOCK+HALL to P-2"}
+{"t": 81.512, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-30: base to O_OUT, horizon to P-2"}
+{"t": 81.512, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-002 robot=pode2 placed=B:1 missing=-"}
+{"t": 83.104, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-22 seq 3 (follow_path) to Q1"}
+{"t": 83.216, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q2"}
+{"t": 83.22, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "WORK is busy, waits at Q2"}
+{"t": 83.22, "ev": "event", "code": "STANDBY_LEFT", "source": "pode2", "detail": "W is free, drops the way to P-2"}
+{"t": 83.22, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-30 update 1: base to Q2"}
+{"t": 83.224, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 2 (3/14)"}
+{"t": 83.236, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (0.638, 0.613): its way meets pode2's way"}
+{"t": 83.236, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['O_IN']"}
+{"t": 85.104, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-22 seq 4 (follow_path) to W"}
+{"t": 85.704, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-30 seq 1 (follow_path) to O_OUT"}
+{"t": 86.408, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 3: O_OUT is held by pode2"}
+{"t": 88.216, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at WORK: x -0.7 cm, y -4.1 cm, yaw 0.0 deg"}
+{"t": 88.22, "ev": "event", "code": "ORDER_BOUND", "source": "pode1", "detail": "R-003"}
+{"t": 93.404, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode1", "detail": "EXPRESS from W_X"}
+{"t": 93.412, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 93.416, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-35: base to O_X, horizon to O"}
+{"t": 97.304, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q1"}
+{"t": 97.308, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-30 update 2: base to Q1"}
+{"t": 99.208, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-30 seq 2 (nav_goal) to Q2"}
+{"t": 99.212, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL+WORK_DOCK to W"}
+{"t": 99.216, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-30 update 3: base to W"}
+{"t": 99.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']"}
+{"t": 100.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-006"}
+{"t": 102.9, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-30 seq 3 (follow_path) to Q1"}
+{"t": 104.604, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-30 seq 4 (follow_path) to W"}
+{"t": 104.804, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 104.808, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-35 update 1: base to O"}
+{"t": 106.004, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 3 (4/14)"}
+{"t": 106.008, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 106.9, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-35 seq 1 (follow_path) to O_X"}
+{"t": 107.7, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at WORK: x -1.0 cm, y -3.7 cm, yaw 0.0 deg"}
+{"t": 107.704, "ev": "event", "code": "ORDER_BOUND", "source": "pode2", "detail": "R-004"}
+{"t": 109.404, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode1: pode1 closes in (0.29 m)"}
+{"t": 109.504, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 109.604, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode1: pode1 closes in (0.28 m)"}
+{"t": 109.704, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 109.808, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "backs up for pode1 to (0.163, 0.624): pode1 closes in (0.26 m)"}
+{"t": 109.824, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_backup, holds ['O_OUT']"}
+{"t": 109.904, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-35 seq 2 (follow_path) to O"}
+{"t": 111.608, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 111.804, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode2", "detail": "EXPRESS from W_X"}
+{"t": 111.804, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 111.804, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "OUTBOUND is busy, waits at O_X"}
+{"t": 111.808, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-48: base to O_X, horizon to O"}
+{"t": 113.004, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at OUTBOUND: x 4.4 cm, y -0.6 cm, yaw 0.0 deg"}
+{"t": 115.208, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 4 (5/14)"}
+{"t": 115.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds ['O_IN']"}
+{"t": 120.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-007"}
+{"t": 120.404, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: pode2 closes in (0.29 m)"}
+{"t": 120.504, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds []"}
+{"t": 120.604, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: pode2 closes in (0.28 m)"}
+{"t": 120.704, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds []"}
+{"t": 120.804, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: pode2 closes in (0.27 m)"}
+{"t": 120.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds []"}
+{"t": 121.0, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: pode2 closes in (0.26 m)"}
+{"t": 121.104, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "OUT_DOCK+HALL to Q2"}
+{"t": 121.116, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-54: base to Q2, horizon to W"}
+{"t": 121.128, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds []"}
+{"t": 121.148, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-003 robot=pode1 placed=A:1,D:1 missing=-"}
+{"t": 121.204, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: pode2 closes in (0.26 m)"}
+{"t": 121.304, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds []"}
+{"t": 121.404, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: pode2 closes in (0.25 m)"}
+{"t": 121.5, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds []"}
+{"t": 121.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 5 (6/14)"}
+{"t": 121.912, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 6 to clean_line_6, holds ['M_E']"}
+{"t": 125.004, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-48 seq 1 (follow_path) to O_X"}
+{"t": 125.008, "ev": "event", "code": "BASE_END_WAIT", "source": "pode2", "detail": "stands at O_X, the next stretch is not taken yet"}
+{"t": 125.212, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-54 seq 1 (follow_path) to O_OUT"}
+{"t": 125.804, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 125.816, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-48 update 1: base to O"}
+{"t": 126.608, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 6 (7/14)"}
+{"t": 126.612, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E']"}
+{"t": 129.704, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-48 seq 2 (follow_path) to O"}
+{"t": 132.804, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at OUTBOUND: x 1.4 cm, y -1.1 cm, yaw 0.0 deg"}
+{"t": 134.312, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 134.316, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 137.204, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL to Q1"}
+{"t": 137.204, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-54 update 1: base to Q1"}
+{"t": 139.052, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 139.056, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 139.104, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL+WORK_DOCK to W"}
+{"t": 139.112, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-54 update 2: base to W"}
+{"t": 139.208, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-54 seq 2 (nav_goal) to Q2"}
+{"t": 140.0, "ev": "event", "code": "ORDER_ACCEPTED", "source": "central", "detail": "R-008"}
+{"t": 140.904, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "OUT_DOCK+HALL to P-2"}
+{"t": 140.912, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-66: base to O_OUT, horizon to P-2"}
+{"t": 140.916, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-004 robot=pode2 placed=C:1 missing=-"}
+{"t": 143.008, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-54 seq 3 (follow_path) to Q1"}
+{"t": 143.016, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q2"}
+{"t": 143.02, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "WORK is busy, waits at Q2"}
+{"t": 143.02, "ev": "event", "code": "STANDBY_LEFT", "source": "pode2", "detail": "W is free, drops the way to P-2"}
+{"t": 143.02, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-66 update 1: base to Q2"}
+{"t": 144.808, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-54 seq 4 (follow_path) to W"}
+{"t": 145.504, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-66 seq 1 (follow_path) to O_OUT"}
+{"t": 147.904, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at WORK: x -0.7 cm, y -4.1 cm, yaw 0.0 deg"}
+{"t": 147.908, "ev": "event", "code": "ORDER_BOUND", "source": "pode1", "detail": "R-005"}
+{"t": 153.004, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode1", "detail": "EXPRESS from W_X"}
+{"t": 153.012, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 153.012, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-70: base to O_X, horizon to O"}
+{"t": 158.704, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q1"}
+{"t": 158.712, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-66 update 2: base to Q1"}
+{"t": 159.672, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q1 is held by pode2"}
+{"t": 159.676, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode2"}
+{"t": 160.644, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-66 seq 2 (nav_goal) to Q2"}
+{"t": 160.644, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL+WORK_DOCK to W"}
+{"t": 160.648, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-66 update 3: base to W"}
+{"t": 164.404, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-66 seq 3 (follow_path) to Q1"}
+{"t": 164.604, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 164.616, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-70 update 1: base to O"}
+{"t": 166.004, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-66 seq 4 (follow_path) to W"}
+{"t": 166.504, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-70 seq 1 (follow_path) to O_X"}
+{"t": 169.104, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at WORK: x -0.2 cm, y -3.3 cm, yaw 0.0 deg"}
+{"t": 169.112, "ev": "event", "code": "ORDER_BOUND", "source": "pode2", "detail": "R-006"}
+{"t": 169.704, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-70 seq 2 (follow_path) to O"}
+{"t": 172.804, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at OUTBOUND: x 4.6 cm, y -0.7 cm, yaw 0.0 deg"}
+{"t": 173.252, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode2", "detail": "EXPRESS from W_X"}
+{"t": 173.252, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 173.252, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "OUTBOUND is busy, waits at O_X"}
+{"t": 173.256, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-78: base to O_X, horizon to O"}
+{"t": 174.352, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 180.908, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "OUT_DOCK+HALL to P-2"}
+{"t": 180.916, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-80: base to O_OUT, horizon to P-2"}
+{"t": 180.92, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-005 robot=pode1 placed=B:1,D:1 missing=-"}
+{"t": 185.008, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-80 update 1: base to P-2"}
+{"t": 185.304, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-80 seq 1 (follow_path) to O_OUT"}
+{"t": 185.808, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 185.812, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-78 update 1: base to O"}
+{"t": 186.92, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-78 seq 1 (follow_path) to O_X"}
+{"t": 190.116, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-78 seq 2 (follow_path) to O"}
+{"t": 192.404, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-80 seq 2 (nav_goal) to E-2"}
+{"t": 193.204, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at OUTBOUND: x 2.7 cm, y -0.7 cm, yaw 0.0 deg"}
+{"t": 194.712, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (10/14)"}
+{"t": 194.716, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 195.344, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-80 seq 3 (retreat) to P-2"}
+{"t": 195.344, "ev": "event", "code": "RETREAT_DONE", "source": "pode1", "detail": "stands at P-2"}
+{"t": 195.344, "ev": "event", "code": "ZONE_WAIT", "source": "pode1", "detail": "waits for Q2"}
+{"t": 195.344, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"}
+{"t": 195.348, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 198.516, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL to Q2"}
+{"t": 198.516, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-87: base to Q2, horizon to W"}
+{"t": 199.408, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-87 seq 1 (follow_path) to E-2"}
+{"t": 199.412, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.463) for pode1: its way changed, that point is in it"}
+{"t": 199.508, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q2 is held by pode1"}
+{"t": 201.3, "ev": "event", "code": "ZONE_WAIT", "source": "pode2", "detail": "waits for E-2"}
+{"t": 201.304, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-006 robot=pode2 placed=A:1 missing=-"}
+{"t": 202.412, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "OUT_DOCK+HALL to P-2"}
+{"t": 202.416, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-88: base to O_OUT, horizon to P-2"}
+{"t": 206.612, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-88 update 1: base to P-2"}
+{"t": 206.904, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-88 seq 1 (follow_path) to O_OUT"}
+{"t": 213.708, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL to Q1"}
+{"t": 213.708, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-87 update 1: base to Q1"}
+{"t": 214.104, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-88 seq 2 (nav_goal) to E-2"}
+{"t": 215.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 215.712, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.183, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 215.808, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-87 seq 2 (nav_goal) to Q2"}
+{"t": 215.812, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "HALL+WORK_DOCK to W"}
+{"t": 215.816, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-87 update 2: base to W"}
+{"t": 217.204, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-88 seq 3 (retreat) to P-2"}
+{"t": 217.208, "ev": "event", "code": "RETREAT_DONE", "source": "pode2", "detail": "stands at P-2"}
+{"t": 217.208, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "WORK is busy, waits at P-2"}
+{"t": 220.416, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 11 (1): Q1 is held by pode1"}
+{"t": 220.42, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 221.124, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.213, 0.263): pode2 waits for ['E-3'] it holds"}
+{"t": 221.128, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 221.22, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-87 seq 3 (follow_path) to Q1"}
+{"t": 221.224, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q2"}
+{"t": 221.224, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "WORK is busy, waits at Q2"}
+{"t": 221.228, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-95: base to Q2, horizon to W"}
+{"t": 221.24, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.213, 0.263) for pode2: its way changed, that point is in it"}
+{"t": 221.244, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.488): stands in pode2's way"}
+{"t": 221.244, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 222.104, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-95 seq 1 (follow_path) to E-2"}
+{"t": 222.104, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.488) for pode2: its way changed, that point is in it"}
+{"t": 222.208, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: E-3 is held by pode2"}
+{"t": 222.904, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-87 seq 4 (follow_path) to W"}
+{"t": 223.22, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.463): stands in pode2's way"}
+{"t": 223.224, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 226.0, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at WORK: x -1.7 cm, y -4.2 cm, yaw 0.0 deg"}
+{"t": 226.0, "ev": "event", "code": "ORDER_BOUND", "source": "pode1", "detail": "R-007"}
+{"t": 231.104, "ev": "event", "code": "LANE_DIRECTION_SET", "source": "pode1", "detail": "EXPRESS from W_X"}
+{"t": 231.104, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X"}
+{"t": 231.104, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-100: base to O_X, horizon to O"}
+{"t": 232.608, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL to Q1"}
+{"t": 232.616, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-95 update 1: base to Q1"}
+{"t": 234.616, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.488): stands in pode2's way"}
+{"t": 234.624, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds []"}
+{"t": 234.704, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-95 seq 2 (nav_goal) to Q2"}
+{"t": 234.704, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL+WORK_DOCK to W"}
+{"t": 234.704, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-95 update 2: base to W"}
+{"t": 235.516, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 238.604, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-95 seq 3 (follow_path) to Q1"}
+{"t": 240.204, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-95 seq 4 (follow_path) to W"}
+{"t": 242.504, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "EXPRESS+OUT_DOCK to O"}
+{"t": 242.504, "ev": "event", "code": "ORDER_UPDATED", "source": "pode1", "detail": "pode1-100 update 1: base to O"}
+{"t": 243.308, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at WORK: x -1.0 cm, y -3.7 cm, yaw 0.0 deg"}
+{"t": 243.316, "ev": "event", "code": "ORDER_BOUND", "source": "pode2", "detail": "R-008"}
+{"t": 244.608, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-100 seq 1 (follow_path) to O_X"}
+{"t": 247.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 247.312, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 247.412, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "WORK_DOCK+HALL to O_IN"}
+{"t": 247.416, "ev": "event", "code": "DOCK_QUEUED", "source": "pode2", "detail": "OUTBOUND is busy, waits at O_IN"}
+{"t": 247.424, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-109: base to O_IN, horizon to O"}
+{"t": 247.812, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-100 seq 2 (follow_path) to O"}
+{"t": 250.704, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-109 seq 1 (nav_goal) to M_E"}
+{"t": 250.904, "ev": "event", "code": "DOCKED", "source": "pode1", "detail": "at OUTBOUND: x 1.4 cm, y -0.4 cm, yaw 0.0 deg"}
+{"t": 255.704, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 255.716, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 259.012, "ev": "event", "code": "ZONE_GRANTED", "source": "pode1", "detail": "OUT_DOCK+HALL to P-2"}
+{"t": 259.016, "ev": "event", "code": "ORDER_SENT", "source": "pode1", "detail": "pode1-113: base to P-2"}
+{"t": 259.016, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-007 robot=pode1 placed=B:1,C:1 missing=-"}
+{"t": 261.212, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (13/14)"}
+{"t": 261.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 263.312, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-113 seq 1 (follow_path) to O_OUT"}
+{"t": 263.812, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "HALL+OUT_DOCK to O"}
+{"t": 263.812, "ev": "event", "code": "ORDER_UPDATED", "source": "pode2", "detail": "pode2-109 update 1: base to O"}
+{"t": 263.904, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-109 seq 2 (nav_goal) to O_IN"}
+{"t": 267.808, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-109 seq 3 (follow_path) to O"}
+{"t": 269.492, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (14/14)"}
+{"t": 270.488, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-113 seq 2 (nav_goal) to E-2"}
+{"t": 270.488, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']"}
+{"t": 270.904, "ev": "event", "code": "DOCKED", "source": "pode2", "detail": "at OUTBOUND: x 4.8 cm, y -0.9 cm, yaw 0.0 deg"}
+{"t": 273.304, "ev": "event", "code": "SEGMENT_DONE", "source": "pode1", "detail": "pode1-113 seq 3 (retreat) to P-2"}
+{"t": 273.312, "ev": "event", "code": "RETREAT_DONE", "source": "pode1", "detail": "stands at P-2"}
+{"t": 279.004, "ev": "event", "code": "ZONE_GRANTED", "source": "pode2", "detail": "OUT_DOCK+HALL to P-3"}
+{"t": 279.012, "ev": "event", "code": "ORDER_SENT", "source": "pode2", "detail": "pode2-119: base to P-3"}
+{"t": 279.012, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 279.016, "ev": "event", "code": "ORDER_SHIPPED", "source": "central", "detail": "R-008 robot=pode2 placed=D:1 missing=-"}
+{"t": 282.912, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-119 seq 1 (follow_path) to O_OUT"}
+{"t": 291.412, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-119 seq 2 (nav_goal) to E-3"}
+{"t": 291.416, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1']"}
+{"t": 294.012, "ev": "event", "code": "SEGMENT_DONE", "source": "pode2", "detail": "pode2-119 seq 3 (retreat) to P-3"}
+{"t": 294.016, "ev": "event", "code": "RETREAT_DONE", "source": "pode2", "detail": "stands at P-3"}
+{"t": 301.604, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 304.62, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 295.8 s: 14/14 lines, 2 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, obstacles left 0 cells uncovered"}
+{"t": 304.62, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+{"t": 307.652, "ev": "end", "why": "laps_end", "shipped": 8}

@@ -1,0 +1,16 @@
+V6 start 2026-12-05T18:06:42+09:00 code 449a7d4648be31b933766e847684d33e5ef82eff
+[v6_1] start 2026-12-05T18:06:55+09:00 code=449a7d4648be31b933766e847684d33e5ef82eff scene=none edge_every=0 static_watch=true fleet=true domain=85 build=/home/pjw/gg_build/w5_tt75gz nav_overrides=/mnt/c/Users/pjw/ros2camp/wt/w5-tt75gz/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v6_1] end after 328s 2026-12-05T18:12:23+09:00 mover={"t": 313.652, "ev": "end", "why": "laps_end", "shipped": 8}
+v6_1 attempt 1 rc=0 {"run": "v6_1", "rtf": 0.9989948186224968, "discard": []}
+[v6_2] start 2026-12-05T18:13:27+09:00 code=449a7d4648be31b933766e847684d33e5ef82eff scene=none edge_every=0 static_watch=true fleet=true domain=85 build=/home/pjw/gg_build/w5_tt75gz nav_overrides=/mnt/c/Users/pjw/ros2camp/wt/w5-tt75gz/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v6_2] end after 319s 2026-12-05T18:18:46+09:00 mover={"t": 307.652, "ev": "end", "why": "laps_end", "shipped": 8}
+v6_2 attempt 1 rc=0 {"run": "v6_2", "rtf": 0.9981480569182344, "discard": []}
+[v6_3] start 2026-12-05T18:19:50+09:00 code=449a7d4648be31b933766e847684d33e5ef82eff scene=none edge_every=0 static_watch=true fleet=true domain=85 build=/home/pjw/gg_build/w5_tt75gz nav_overrides=/mnt/c/Users/pjw/ros2camp/wt/w5-tt75gz/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v6_3] end after 318s 2026-12-05T18:25:08+09:00 mover={"t": 310.152, "ev": "end", "why": "laps_end", "shipped": 8}
+v6_3 attempt 1 rc=0 {"run": "v6_3", "rtf": 0.9996652001154095, "discard": []}
+{"run": "v6_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v6_2", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v6_3", "discard": [], "pass": true, "verdict": "pass"}
+judged 3 runs rc=0 -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/analysis.jsonl
+all done 2026-12-05T18:26:58+09:00
+V6 DONE 2026-12-05T18:26:58+09:00 rc=0
