@@ -140,6 +140,7 @@ class Robot:
     goal: Goal | None = None
     move_order: MoveOrder | None = None
     plan: MovePlan | None = None
+    plan_dropped: set = field(default_factory=set)  # 버리고 이미 알린 경로의 (주문, 조각)
     base_until: float = 0.0
     attempts: int = 0
     dock_tries: int = 0
