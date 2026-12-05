@@ -1266,3 +1266,206 @@ def test_rerun_model_records_all_before_the_place_try_are_discarded():
     f = _v8b_custom(seq, mover=mover)
     assert f["object"]["placed"] is None and f["object"]["model_seen"] is False
     assert any("object pose" in w for w in analyze.discard(f))
+
+
+# ---- 12-06(TT-75 v3) 판정 도구 고침 ----
+def _models(xy, t0, t1):
+    """board_mover 꼴: t0부터 t1까지 1 s마다 모델 자세 기록."""
+    n = int(round(t1 - t0))
+    return [{"t": round(t0 + i, 3), "ev": "model", "x": xy[0], "y": xy[1]} for i in range(n + 1)]
+
+
+def _v2_removal(mover, run="v2_2"):
+    """V2 꼴 판: 상자 자리에서 먼 곳을 돌다(10~60 s) 치운 뒤(110~125 s) 상자 자리를 지난다."""
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES["line"].xy
+    truth = {"pode3": _truth_line(10, 60, 0.30, 0.60, 0.30)
+             + _truth_line(110, 125, box[0] - 0.2, box[0] + 0.2, box[1])}
+    return _facts(run, truth, _lap(range(14)), mover)
+
+
+def test_v3tool_all_failed_removals_use_the_time_the_model_records_stopped():
+    # 12-05 재판 v2_2: 치우기 22번 모두 ok: false(63.152 s부터 5 s마다), 모델 기록은 63.1 s에서 끊김
+    box = scenes.SCENES["line"].xy
+    tries = [{"t": 63.152 + 5 * i, "ev": "remove", "ok": False} for i in range(21)]
+    mover = ([{"t": 7.652, "ev": "place", "ok": True}] + _models(box, 8.1, 63.1) + tries
+             + [{"t": 163.208, "ev": "end"}, {"t": 163.208, "ev": "remove", "ok": False}])
+    f = _v2_removal(mover)
+    assert f["object"]["removed"] == 63.1 and f["object"]["removed_from_model"] is True
+    # 치운 뒤 그 자리를 지난 것은 접촉이 아니다
+    assert f["contact"]["pode3"] is False and f["object_min_gap"] > 0.1
+
+
+def test_v3tool_an_ok_removal_keeps_the_response_time():
+    # 12-05 재판 v2_1: ok: true 64.352 s, 모델 기록은 64.2 s에서 끊김 -> 응답 시각 그대로
+    box = scenes.SCENES["line"].xy
+    mover = ([{"t": 7.852, "ev": "place", "ok": True}] + _models(box, 8.2, 64.2)
+             + [{"t": 64.352, "ev": "remove", "ok": True}, {"t": 157.552, "ev": "end"}])
+    f = _v2_removal(mover, "v2_1")
+    assert f["object"]["removed"] == 64.352 and f["object"]["removed_from_model"] is False
+
+
+def test_v3tool_model_records_that_stopped_before_the_first_removal_try_are_not_a_removal():
+    # 첫 치우기 시도보다 1 s 넘게 앞서 끊긴 기록은 자세 기록이 빠진 것이다(치움 아님): 판 끝까지 있다고 본다
+    box = scenes.SCENES["line"].xy
+    mover = ([{"t": 7.652, "ev": "place", "ok": True}] + _models(box, 8.1, 61.1)
+             + [{"t": 63.152, "ev": "remove", "ok": False}, {"t": 163.2, "ev": "end"}])
+    f = _v2_removal(mover)
+    assert f["object"]["removed"] is None and f["object"]["removed_from_model"] is False
+    assert f["contact"]["pode3"] is True
+
+
+def test_v3tool_a_record_gap_that_does_not_last_to_the_end_is_not_a_removal():
+    box = scenes.SCENES["line"].xy
+    # 끊김이 판 끝까지 3 s 밑(끝 직전에 치우기 시도)
+    mover = ([{"t": 7.652, "ev": "place", "ok": True}] + _models(box, 8.1, 161.1)
+             + [{"t": 161.2, "ev": "remove", "ok": False}, {"t": 163.2, "ev": "end"}])
+    f = _v2_removal(mover)
+    assert f["object"]["removed"] is None
+    # 치우기 시도가 없으면 끊겨도 치움이 아니다
+    mover = [{"t": 7.652, "ev": "place", "ok": True}] + _models(box, 8.1, 63.1) + [
+        {"t": 163.2, "ev": "end"}]
+    assert _v2_removal(mover)["object"]["removed"] is None
+
+
+def test_v3tool_the_first_lap_ends_at_the_lap_done_record_not_its_time():
+    # 남은 지적 (1): 첫 CLEAN_LAP_DONE과 같은 시각이지만 앞 차례인 끝냄은 첫 바퀴다
+    pytest.importorskip("fleet_core")
+    ev = _lap(range(13), [(500.0, "CLEAN_LINE_DONE", "pode3", P.line_done(13, 14))], left=0)
+    truth = {"pode3": _truth_line(100, 110, 1.20, 1.40, 0.638)}
+    after = _facts("v5_1", truth, ev, [])  # 정렬하면 CLEAN_LAP_DONE이 앞(뒤 차례 끝냄은 세지 않음)
+    assert 13 not in after["lines_done"]
+    before = _facts("v5_1", truth, _put_after(ev, (500.0, "CLEAN_LINE_DONE"),
+                                              (500.0, "CLEAN_LAP_DONE")), [])
+    assert 13 in before["lines_done"]
+
+
+def test_v3tool_the_first_lap_bounds_retry_records_by_record_order():
+    pytest.importorskip("fleet_core")
+    hit = (1.37, 0.64)
+    extra = [(120.0, "CLEAN_OBSTACLE", "pode3", P.skip_rest(6, hit, 52)),
+             (300.0, "CLEAN_OBSTACLE_RETRY", "pode3", P.retry([("line 6", 14)])),
+             (300.0, "CLEAN_SENT", "pode3", P.sent("line", 14)),
+             (500.0, "CLEAN_OBSTACLE", "pode3", P.retry_failed_line(14, "line 6", hit, 50))]
+    ev = _put_after(_lap(range(14), extra, left=50, lost=["line 14 (retry of line 6)"]),
+                    (300.0, "CLEAN_OBSTACLE_RETRY"), (300.0, "CLEAN_SENT"))
+    truth = {"pode3": _truth_line(100, 110, 1.20, 1.40, 0.638)}
+    f = _facts("v5_1", truth, ev, [])
+    assert f["retry_failed"] == []  # 정렬하면 CLEAN_LAP_DONE 뒤
+    g = _facts("v5_1", truth, _put_after(ev, (500.0, "CLEAN_OBSTACLE"), (500.0, "CLEAN_LAP_DONE")),
+               [])
+    assert [x["of"] for x in g["retry_failed"]] == ["line 6"]
+
+
+def test_v3tool_v7_retry_failed_at_the_resend_instant_but_recorded_after_counts():
+    # 남은 지적 (2): 다시 보냄과 같은 시각이면 기록 차례로
+    f = _v7(failed_at=151.0, reorder=lambda ev: _put_after(ev, (151.0, "CLEAN_SENT"),
+                                                           (151.0, "CLEAN_OBSTACLE")))
+    v = analyze.judge(f)
+    assert v["checks"]["edge1_retry_failed_after_resend"] is True, v
+    g = _v7(failed_at=151.0)  # 정렬하면 CLEAN_OBSTACLE이 CLEAN_SENT 앞
+    assert analyze.judge(g)["checks"]["edge1_retry_failed_after_resend"] is False
+
+
+def test_v3tool_v7_back_off_and_resend_after_the_first_lap_do_not_count():
+    # 남은 지적 (3): 첫 CLEAN_LAP_DONE(500 s) 뒤의 후진 · 다시 보냄은 세지 않는다
+    f = _v7(back_at=None, extra=[(510.0, "CLEAN_EDGE_BACK", "pode3",
+                                  "backs off the edge to (1.088, 0.138)")])
+    assert f["edge_back_after_defer"] == 0
+    assert analyze.judge(f)["checks"]["backed_off_if_on_edge"] is False
+    g = _v7(resends=0, failed_cells=None, extra=[(510.0, "CLEAN_SENT", "pode3", P.sent("edge", 1))])
+    assert g["edge1_resends"] == 0
+
+
+# ---- 관제 v3 문구 ----
+def _body_skip(k, q, part, cells, a=(0.638, 0.588), b=(0.138, 0.588)):
+    why = P.render("_body_refusal", "within the body gap", q=q, safe=0.076, part=part)
+    place = P.render("_clean_body_skip", "a[0]", a=a, b=b)
+    return P.render("_clean_body_skip", "skips the line", what=f"line {k}", why=why, place=place,
+                    rest=NS(cells=cells))
+
+
+def _given_up(k, tries, cells, why="the way back does not pass the sweep", here=(1.142, 0.092)):
+    return P.render("_edge_back_failed", "goes on with the next leg", k=k,
+                    job=NS(edge_back_tries=tries), why=why, here=here, rest=NS(cells=cells))
+
+
+def test_v3tool_patterns_match_the_v3_f_strings_in_cleaning_py():
+    for part in ("the line", "the way to its start"):
+        m = analyze.BODY_SKIP.match(_body_skip(3, (0.42, 0.52), part, 82))
+        assert m and m.groups() == ("3", "82")
+    assert analyze.AT.search(_body_skip(3, (0.42, 0.52), "the line", 82)).groups() == ("0.42", "0.52")
+    assert not analyze.SKIP_REST.match(_body_skip(3, (0.42, 0.52), "the line", 82))
+    m = analyze.GIVEN_UP.match(_given_up(1, 3, 88))
+    assert m and m.groups() == ("1", "3", "88")
+    assert analyze.GIVEN_UP.match(_given_up(1, 3, 88, why="NAV_ABORTED"))
+    text = CLEANING.read_text(encoding="utf-8")
+    changed = Phrases(text.replace("goes on with the next leg", "goes on"))
+    assert not analyze.GIVEN_UP.match(changed.render(
+        "_edge_back_failed", "goes on", k=1, job=NS(edge_back_tries=3), why="x", here=(1.0, 0.1),
+        rest=NS(cells=3)))
+
+
+def test_v3tool_a_line_left_by_the_body_check_counts_as_a_rest_alert():
+    # 관제 v3: 미룬 줄 2를 다시 보낼 때 몸 틈 안이라 보내지 않고 남긴 부분으로 둔다
+    body = _body_skip(2, (0.42, 0.52), "the line", 116, a=(0.138, 0.488), b=(0.613, 0.488))
+    f = _v3(reorder=lambda ev: [(t, c, s, body if d.startswith("line 2:") else d)
+                                for t, c, s, d in ev])
+    assert [r["line"] for r in f["rests"]] == [1, 2] and f["rests"][1]["body"] is True
+    v = analyze.judge(f)
+    assert v["checks"]["line2_rest_alert"] is True and v["verdict"] == "pass", v
+
+
+def _v7_gave_up(*, tries=3, stuck=3, cells=88, sent_after=False, give_before_defer=False,
+                lost=("edge 1",)):
+    """관제 v3 V7: edge 1을 미룬 뒤 물러나기가 tries번 거절되어 edge 1을 포기하고 edge 2 · 3을 끝낸다."""
+    pytest.importorskip("fleet_core")
+    box = scenes.SCENES["edge"].xy
+    hit = (box[0] - 0.04, box[1])
+    refused = "cannot back off the edge: the way back does not pass the sweep, stands still"
+    give_t = 119.0 if give_before_defer else 131.0
+    ev = [(100.0, "CLEAN_SENT", "pode3", P.sent("edge", 0)),
+          (105.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(0, 1)),
+          (106.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)),
+          (121.0, "CLEAN_OBSTACLE", "pode3", P.edge_first(1, hit, cells)),
+          (121.1, "CLEAN_LINE_DEFERRED", "pode3", P.edge_deferred(1, P.why(hit))),
+          *[(121.1 + 5 * j, "CLEAN_STUCK", "pode3", f"{refused} ({j + 1} times)")
+            for j in range(stuck)],
+          (give_t, "CLEAN_EDGE_BACK_GIVEN_UP", "pode3", _given_up(1, tries, cells)),
+          (131.2, "CLEAN_SENT", "pode3", P.sent("edge", 2)),
+          (140.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(2, 2)),
+          (141.0, "CLEAN_SENT", "pode3", P.sent("edge", 3)),
+          (150.0, "CLEAN_EDGE_LEG_DONE", "pode3", P.edge_done(3, 3))]
+    if sent_after:
+        ev.append((160.0, "CLEAN_SENT", "pode3", P.sent("edge", 1)))
+    return _facts("v7_2", _stop_before(box, 0.03, t_stop=120.0, t_end=126.0),
+                  _lap(range(14), ev, left=cells, lost=list(lost)), _mover(box, 90.0))
+
+
+def test_v3tool_a_v7_run_that_gives_up_edge1_after_the_back_off_limit_passes():
+    f = _v7_gave_up()
+    [g] = f["edge_back_given_up"]
+    assert (g["edge"], g["tries"], g["cells"], g["t"]) == (1, 3, 88, 131.0)
+    assert f["edge1_given_up_after_defer"] is True and f["edge1_sent_after_give_up"] == 0
+    v = analyze.judge(f)
+    assert v["verdict"] == "pass", v
+    # 포기 길에서는 물러남 · 다시 보냄 · retry failed 항목 대신 포기 항목을 본다
+    assert {"edge1_back_given_up_after_defer", "clean_stuck_le_give_up_tries",
+            "edge1_given_up_cells_gt_0", "edge1_in_left",
+            "edge1_not_sent_after_give_up"} <= set(v["checks"])
+    assert not {"backed_off_if_on_edge", "clean_stuck_le_1", "edge1_resent_once_after_queue",
+                "edge1_retry_failed", "edge1_retry_failed_after_resend",
+                "edge1_retry_failed_cells_gt_0"} & set(v["checks"])
+    # 옛 길(포기 없음)은 옛 항목 그대로
+    assert "clean_stuck_le_1" in analyze.judge(_v7())["checks"]
+
+
+@pytest.mark.parametrize("kw, failed", [
+    ({"stuck": 4}, "clean_stuck_le_give_up_tries"),
+    ({"cells": 0}, "edge1_given_up_cells_gt_0"),
+    ({"lost": ()}, "edge1_in_left"),
+    ({"sent_after": True}, "edge1_not_sent_after_give_up"),
+    ({"give_before_defer": True}, "edge1_back_given_up_after_defer")])
+def test_v3tool_a_bad_v7_give_up_run_fails_the_right_check(kw, failed):
+    v = analyze.judge(_v7_gave_up(**kw))
+    assert v["verdict"] == "fail" and failed in _failed(v), v

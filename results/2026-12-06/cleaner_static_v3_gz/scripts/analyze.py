@@ -14,6 +14,13 @@ V8b 끼임을 원기둥 몸 틈 0.02 m 안 정지로, edge 1 끝점 예외는 ed
 corner_inside와 같다(원기둥은 중심 거리 − 반지름). 시각은 모두 시뮬 시각이다.
 v2 사건 문구는 pc/fleet_core/fleet_core/traffic/zone/cleaning.py의 f-string에서 왔다. 시험
 (test_analyze.py)이 그 f-string을 그대로 그려 아래 정규식에 넣어 보므로, 문구가 바뀌면 시험이 깨진다.
+
+12-06(TT-75 v3, results/2026-12-05/cleaner_static_v2_gz_rerun/scripts에서 옮겨 고침):
+- 치우기 응답이 모두 ok: false여도 모델 기록이 끊기면 마지막 모델 기록 시각을 치운 시각으로 본다(removed_by_model).
+- "어떤 사건 뒤"를 모두 기록 차례로 가린다: 첫 바퀴 경계(첫 CLEAN_LAP_DONE), V7 retry failed가 다시 보낸 뒤인가,
+  V7 미룬 뒤 후진 · edge 1 다시 보냄은 첫 바퀴 안만(12-05 재판 README 2절 끝 남은 지적 셋).
+- 관제 v3 동작을 읽는다: 미룬 줄을 몸 틈 안이라 보내지 않고 남긴 것(BODY_SKIP, 남긴 부분으로 셈),
+  물러나기 한도에 닿아 가장자리 다리를 포기한 것(CLEAN_EDGE_BACK_GIVEN_UP, V7의 포기 길 판정).
 """
 from __future__ import annotations
 
@@ -43,6 +50,9 @@ GRID_S = 0.01  # 재판 기준 2절 2번: 12-05 정의 끼임의 창 시작 격�
 NO_PROGRESS_WITHIN = 5.0
 ARRIVE_M = 0.05  # edge 1 끝점에 닿았다고 보는 거리(Nav2 xy_goal_tolerance)
 LOOK_M = 0.30  # V7 상자 앞에서 섬: 그 정지 구간의 상자 몸 틈 최솟값 상한(감지 앞 거리)
+# board_mover는 물체가 있는 동안 Gazebo 모델 자세를 이 간격(Gazebo 시각)마다 적는다(removed_by_model)
+MODEL_PERIOD_S = 1.0
+MODEL_GAP_S = 3.0  # 모델 기록 끊김을 치움으로 보려면 끊김이 판 끝까지 이만큼 넘게 이어져야 한다(기록 셋 빠짐)
 LINES = 14  # 첫 바퀴 줄 수. 이 번호 이상은 다시 시도 줄(기준 2절)
 EDGES = 4
 ROBOTS = ("pode1", "pode2", "pode3")
@@ -62,6 +72,13 @@ RETRY_ITEM = re.compile(r"((?:line|edge) \d+) as line (\d+)")
 LEFT = re.compile(r", obstacles left (\d+) cells uncovered(?:: (.*))?$")
 LEFT_ITEM = re.compile(r"line \d+(?: \(retry of (?:line|edge) \d+\))?|edge \d+")
 COVERED = re.compile(r", covered ([\d.]+) of the clean grid, ")
+# 관제 v3 문구(cleaning.py _body_refusal · _clean_body_skip, _edge_back_failed). 시험이 f-string으로 지킨다
+BODY_SKIP = re.compile(r"^line (\d+): known obstacle at \([-\d.]+, [-\d.]+\) within the body gap "
+                       r"\([\d.]+ m\) of (?:the line|the way to its start), skips the line \(.*\), "
+                       r"(\d+) cells left, retries once at the end of the lap$")
+GIVEN_UP = re.compile(r"^edge (\d+): cannot back off the edge (\d+) times \(.*\), gives up edge \d+ "
+                      r"this lap at \([-\d.]+, [-\d.]+\), (\d+) cells left uncovered this lap, "
+                      r"goes on with the next leg$")
 _SITE = None
 
 
@@ -267,18 +284,23 @@ def rising(samples):
 def v2_records(events, before=math.inf):
     """기준 2절 v2 기록(남긴 부분, 다시 시도, 다시 시도 실패, 남은 칸, 덮은 비율). 첫 바퀴(before 전)만."""
     rests, retry_of, retry_t, failed = [], {}, [], []
-    for t, c, s, d in events:
+    for i, (t, c, s, d) in enumerate(events):
         if s != CLEANER or t >= before:
             continue
         if c == "CLEAN_OBSTACLE":
+            # i: 기록 차례(12-06, "어떤 사건 뒤"를 차례로 가린다). body: 관제 v3가 몸 틈 안이라 보내지 않고 남긴 줄
             if m := SKIP_REST.match(d):
-                rests.append({"line": int(m.group(1)), "cells": int(m.group(2)), "t": t})
+                rests.append({"line": int(m.group(1)), "cells": int(m.group(2)), "t": t, "i": i,
+                              "body": False})
+            elif m := BODY_SKIP.match(d):
+                rests.append({"line": int(m.group(1)), "cells": int(m.group(2)), "t": t, "i": i,
+                              "body": True})
             elif m := RETRY_FAILED_LINE.match(d):
                 failed.append({"line": int(m.group(1)), "of": m.group(2), "cells": int(m.group(3)),
-                               "t": t})
+                               "t": t, "i": i})
             elif m := RETRY_FAILED_EDGE.match(d):
                 failed.append({"line": None, "of": f"edge {m.group(1)}", "cells": int(m.group(2)),
-                               "t": t})
+                               "t": t, "i": i})
         elif c == "CLEAN_OBSTACLE_RETRY" and (m := RETRY.match(d)):
             retry_t.append(t)
             for what, n in RETRY_ITEM.findall(m.group(1)):
@@ -375,7 +397,9 @@ def wedge_onset(speed, gaps, t0):
 def object_present(mover, obj):
     """board_mover.jsonl에서 물체가 놓여 있던 [시작, 끝] 구간, 기록된 자세 차의 최댓값(반올림 없음),
     Gazebo가 알린 첫 모델 자세(x, y), 놓인 시각을 모델 기록에서 잡았는가. 고정 물체라 첫 자세로 잰다.
-    놓인 시각은 ok: true인 첫 놓기 응답. 그런 응답이 없으면 첫 놓기 시도 뒤의 첫 모델 기록(재판 기준 1절)."""
+    놓인 시각은 ok: true인 첫 놓기 응답. 그런 응답이 없으면 첫 놓기 시도 뒤의 첫 모델 기록(재판 기준 1절).
+    치운 시각은 ok: true인 첫 치우기 응답. 그런 응답이 없으면 removed_by_model(12-06), 끝으로 치운 시각을 모델
+    기록에서 잡았는가를 덧붙인다."""
     tries = [r["t"] for r in mover if r.get("ev") == "place"]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok")]
     # 놓기 시도 전의 모델 기록은 이 판의 물체가 아니므로 자세 · 자세 오차에 넣지 않는다(Codex 1회차).
@@ -388,9 +412,34 @@ def object_present(mover, obj):
         from_model = placed is not None
     removed = None if placed is None else next(
         (r["t"] for r in mover if r.get("ev") == "remove" and r.get("ok") and r["t"] >= placed), None)
+    removed_from_model = False
+    if placed is not None and removed is None:
+        removed = removed_by_model(mover, models, placed)
+        removed_from_model = removed is not None
     pose = (models[0]["x"], models[0]["y"]) if models else None
     err = max((math.hypot(r["x"] - obj["xy"][0], r["y"] - obj["xy"][1]) for r in models), default=0.0)
-    return placed, removed, bool(models), err, pose, from_model
+    return placed, removed, bool(models), err, pose, from_model, removed_from_model
+
+
+def removed_by_model(mover, models, placed):
+    """치우기 응답이 하나도 ok: true가 아닐 때(부르는 쪽이 본다) 모델 기록이 끊긴 시각을 치운 시각으로 본다(12-06).
+    규칙(셋 다 채워야 한다. 시각은 board_mover 기록의 t):
+    1. placed 뒤 치우기 시도(ev remove)가 하나 이상 있다.
+    2. placed 뒤 모델 기록이 하나 이상 있고, 마지막 모델 기록 t_last가 첫 치우기 시도보다 MODEL_PERIOD_S 넘게
+       앞서지 않는다. 곧 다음 기록이 와야 할 때(t_last + MODEL_PERIOD_S)가 첫 시도 뒤다: 끊김이 첫 시도 때 시작했다.
+       첫 시도 전에 이미 끊긴 것은 자세 기록이 빠진 것이지 치움이 아니다.
+    3. 끊김이 판 끝까지 이어진다: board_mover의 마지막 기록(ev end, 끝 뒤 치우기 시도 포함) − t_last ≥ MODEL_GAP_S.
+    채우면 t_last(물체를 마지막으로 본 시각)를 돌려준다. 아니면 None(판 끝까지 있다고 본다).
+    12-05 재판: v2_1은 ok: true 64.352 s, 마지막 기록 64.2 s. v2_2는 22번 모두 ok: false(첫 시도 63.152 s),
+    마지막 기록 63.1 s, 판 끝 163.208 s -> 63.1 s."""
+    tries = [r["t"] for r in mover if r.get("ev") == "remove" and r["t"] >= placed]
+    seen = [r["t"] for r in models if r["t"] >= placed]
+    if not tries or not seen:
+        return None
+    last, end = max(seen), max(r["t"] for r in mover)
+    if last + MODEL_PERIOD_S < min(tries) or end - last < MODEL_GAP_S:
+        return None
+    return last
 
 
 # ---- 사실 모으기(순수): 판정과 버림이 읽는다 ----
@@ -410,11 +459,11 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["events_missing"] = not any(s == CLEANER and c.startswith("CLEAN_") for _, c, s, _ in events)
     end = bag_end if bag_end is not None else max((t for t, *_ in truth.get(CLEANER, [])),
                                                   default=0.0)
-    placed, removed, seen, err, pose, from_model = object_present(mover, obj)
+    placed, removed, seen, err, pose, from_model, removed_from_model = object_present(mover, obj)
     # 버림 비교는 반올림하지 않은 차로 한다
     f["object"] = None if obj is None else {
         **obj, "placed": placed, "removed": removed, "model_seen": seen, "model_err": err,
-        "model_xy": pose, "placed_from_model": from_model}
+        "model_xy": pose, "placed_from_model": from_model, "removed_from_model": removed_from_model}
     present = (placed, removed if removed is not None else end) if placed is not None else None
     # 몸 틈은 Gazebo가 알린 모델 자세로 잰다. 자세 기록이 없으면 물체 쪽 접촉 · 틈은 모른다(None)
     real = None if obj is None or pose is None else {**obj, "xy": pose}
@@ -442,15 +491,18 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["object_min_gap"] = obj_min  # 반올림 전 값(판정용). 표시만 main에서 반올림
     # 사건
     lap_start = first(events, "CLEAN_LAP_START")
-    lap_done = first(events, "CLEAN_LAP_DONE")
-    before = lap_done if lap_done is not None else math.inf
+    # 첫 바퀴는 첫 CLEAN_LAP_DONE보다 기록 차례가 앞인 사건이다(12-06: 시각으로 자르면 바퀴 끝과 같은 시각인
+    # 앞 차례 사건이 빠진다). lap은 events의 앞부분이라 기록 차례(번호)가 events와 같다
+    k_lap = first_index(events, "CLEAN_LAP_DONE")
+    lap = events if k_lap is None else events[:k_lap]
+    lap_done = None if k_lap is None else events[k_lap][0]
     f["lap_start"], f["lap_done"] = lap_start, lap_done
     f["laps_end"] = first(events, "CLEAN_LAPS_END")
-    done = numbered(events, "CLEAN_LINE_DONE", "line", before)
+    done = numbered(lap, "CLEAN_LINE_DONE", "line")
     f["lines_done"] = sorted(k for k in done if k < LINES)  # 끝낸 줄
     f["retry_lines_done"] = sorted(k for k in done if k >= LINES)  # 끝낸 다시 시도 줄
-    f["lines_deferred"] = sorted(numbered(events, "CLEAN_LINE_DEFERRED", "line", before)
-                                 | numbered(events, "CLEAN_LINE_SKIPPED", "line", before))
+    f["lines_deferred"] = sorted(numbered(lap, "CLEAN_LINE_DEFERRED", "line")
+                                 | numbered(lap, "CLEAN_LINE_SKIPPED", "line"))
     f["edges_done"] = sorted(numbered(events, "CLEAN_EDGE_LEG_DONE", "edge"))
     f["edges_deferred"] = sorted(numbered(events, "CLEAN_LINE_DEFERRED", "edge"))
     hits, false = alerts(events, obj)
@@ -462,17 +514,17 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["cleaner_goal_failed"] = count(events, "GOAL_FAILED")
     f["shipped"] = count(events, "ORDER_SHIPPED", None)
     # v2 기록(기준 2절): 남긴 부분 · 다시 시도 · 다시 시도 실패 · 남은 칸 · 덮은 비율
-    rests, retry_of, retry_t, failed = v2_records(events, before)
+    rests, retry_of, retry_t, failed = v2_records(lap)
     f["rests"] = rests
     f["retries"] = len(retry_t)
     f["retry_of"] = {str(n): what for n, what in sorted(retry_of.items())}  # 다시 시도 줄 -> 원래 줄
     # 첫 다시 시도 사건보다 기록 차례가 뒤인 것만 센다. 관제는 첫 다시 시도 줄을 그 사건과 같은 시각에
     # 보낸다(12-05 오후 재판 v1_1: 둘 다 122.5 s)
-    k_retry = first_index(events, "CLEAN_OBSTACLE_RETRY", RETRY.match, before)
-    f["retry_sent"] = (sorted(numbered(events[k_retry + 1:], "CLEAN_SENT", "line", before) & set(retry_of))
+    k_retry = first_index(lap, "CLEAN_OBSTACLE_RETRY", RETRY.match)
+    f["retry_sent"] = (sorted(numbered(lap[k_retry + 1:], "CLEAN_SENT", "line") & set(retry_of))
                        if k_retry is not None else [])
     # 다시 시도 사건 뒤에 보내고 그 뒤에 끝낸 다시 시도 줄(차례를 본다)
-    f["retry_done_after"] = done_after_sent(events, k_retry, set(retry_of), before)
+    f["retry_done_after"] = done_after_sent(lap, k_retry, set(retry_of))
     f["retry_failed"] = failed
     f["cells_left"], f["left_names"], f["covered"] = lap_note(events)
     unknown = f["watch_missing"]
@@ -506,21 +558,35 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
                 f["stopped_before_object"] = True
                 break
     # V7: 처음 미룬 뒤 가장자리 선 위였는가, 큐가 빈 뒤 한 번 다시 보냈는가
-    defer_i = first_index(events, "CLEAN_LINE_DEFERRED",
+    # 미룸 · 후진 · 다시 보냄은 첫 바퀴 안(lap, 기록 차례)만 본다(12-06)
+    defer_i = first_index(lap, "CLEAN_LINE_DEFERRED",
                           lambda d: WHAT.match(d) and WHAT.match(d).groups() == ("edge", "1"))
-    defer_t = None if defer_i is None else events[defer_i][0]
+    defer_t = None if defer_i is None else lap[defer_i][0]
     f["on_edge_after_defer"] = None
     if defer_t is not None and truth.get(CLEANER):
         _, x, y, _ = min(truth[CLEANER], key=lambda s: abs(s[0] - defer_t))
         f["on_edge_after_defer"] = _on_edge((x, y))
     # 미룬 뒤(기록 차례)의 후진만 센다. 관제는 미룸과 같은 시각에 후진을 보낸다(재판 v7_1: 134.804 s)
-    f["edge_back_after_defer"] = count_from(events, defer_i, "CLEAN_EDGE_BACK")
-    resends, consistent = edge_resends(events, 1, defer_i)
+    f["edge_back_after_defer"] = count_from(lap, defer_i, "CLEAN_EDGE_BACK")
+    resends, consistent = edge_resends(lap, 1, defer_i)
     f["edge1_resends"] = len(resends)
-    f["edge1_resend_times"] = [t for t, _ in resends]
+    f["edge1_resend_times"] = [t for t, _, _ in resends]
+    f["edge1_resend_indices"] = [i for _, _, i in resends]  # 기록 차례(retry failed가 그 뒤인가)
     # 가장자리 큐가 빈 뒤(미룬 다리를 다시 넣을 때) 보냈는가. 사건이 큐로 설명되지 않으면 None
     f["edge1_resend_after_queue"] = (None if not consistent else
-                                     bool(resends) and all(refill for _, refill in resends))
+                                     bool(resends) and all(refill for _, refill, _ in resends))
+    # 관제 v3(clean_edge_back_limit): 물러나기가 한도만큼 거절 · 실패해 가장자리 다리를 포기했다(첫 바퀴)
+    f["edge_back_given_up"] = [
+        {"edge": int(m.group(1)), "tries": int(m.group(2)), "cells": int(m.group(3)), "t": t, "i": i}
+        for i, (t, c, s, d) in enumerate(lap)
+        if c == "CLEAN_EDGE_BACK_GIVEN_UP" and s == CLEANER and (m := GIVEN_UP.match(d))]
+    g1 = next((x for x in f["edge_back_given_up"] if x["edge"] == 1), None)
+    f["edge1_given_up_after_defer"] = (g1 is not None and defer_i is not None
+                                       and g1["i"] > defer_i)
+    # 포기한 뒤(기록 차례) 첫 바퀴에 edge 1을 다시 보낸 수
+    f["edge1_sent_after_give_up"] = 0 if g1 is None else sum(
+        1 for t, c, s, d in lap[g1["i"] + 1:] if c == "CLEAN_SENT" and s == CLEANER
+        and (m := WHAT.match(d)) and m.groups() == ("edge", "1"))
     # V8b: 끼임(재판 기준 1절)과 진행 없음. 12-05 정의(odom) 끼임은 적기만 한다
     onset = (wedge_onset(sp, sorted(cleaner_gaps), present[0])
              if present and real is not None and obj["shape"] == "cylinder" else None)
@@ -543,7 +609,7 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
 
 def edge_resends(events, k, defer_i):
     """cleaning.py _clean_edge의 가장자리 큐를 사건으로 되짚어, 기록 차례 defer_i 뒤 다리 k를 다시 보낸 것들
-    [(시각, 큐가 빈 뒤 미룬 다리를 다시 넣어 보냈는가)]과 사건이 그 큐로 설명되는지를 돌려준다.
+    [(시각, 큐가 빈 뒤 미룬 다리를 다시 넣어 보냈는가, 기록 차례)]과 사건이 그 큐로 설명되는지를 돌려준다.
     큐는 바퀴마다 [0, 1, 2, 3]이고 보낼 때(CLEAN_SENT) 앞에서 빠진다. 미룸(CLEAN_LINE_DEFERRED)은 기다림으로,
     포기(CLEAN_LINE_SKIPPED, 다시 막힌 retry failed)는 빠짐으로 간다. 큐가 비어야 기다림을 다시 넣는다
     (cleaning.py _clean_edge). 비키기 등으로 거둔 다리(끝 · 미룸 사건 없이 같은 다리를 다시 보냄)는
@@ -557,6 +623,12 @@ def edge_resends(events, k, defer_i):
         if c == "CLEAN_OBSTACLE" and (m := RETRY_FAILED_EDGE.match(d)):
             c, j = "CLEAN_LINE_SKIPPED", int(m.group(1))
         if j is None:
+            continue
+        if c == "CLEAN_EDGE_BACK_GIVEN_UP":
+            # 관제 v3: 물러나기 한도에 닿아 이 바퀴에서 포기한 다리(_edge_back_failed가 큐 · 기다림에서 뺀다)
+            for q in (queue, waiting):
+                if j in q:
+                    q.remove(j)
             continue
         if c == "CLEAN_SENT":
             if inflight == j:
@@ -573,7 +645,7 @@ def edge_resends(events, k, defer_i):
                 ok = False
             inflight = j
             if j == k and defer_i is not None and i > defer_i:
-                out.append((t, refill))
+                out.append((t, refill, i))
         elif c in ("CLEAN_EDGE_LEG_DONE", "CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED"):
             if inflight == j:
                 inflight = None
@@ -692,21 +764,35 @@ def judge(f):
                  false_alerts_far_from_transports_0=ev(_zero(f["false_alerts_far_from_transports"])))
     elif g == "V7":
         e1_failed = [x for x in f["retry_failed"] if x["of"] == "edge 1" and x["line"] is None]
+        resent_i = f["edge1_resend_indices"]
+        given = next((x for x in f["edge_back_given_up"] if x["edge"] == 1), None)
         c.update(object_common)
         c.update(stopped_before_object=f["stopped_before_object"],
-                 edge1_not_done=ev(1 not in f["edges_done"]),
-                 backed_off_if_on_edge=ev((not f["on_edge_after_defer"])
-                                          or f["edge_back_after_defer"] >= 1),
-                 clean_stuck_le_1=ev(f["clean_stuck"] <= 1), no_progress_0=np0,
+                 edge1_not_done=ev(1 not in f["edges_done"]), no_progress_0=np0,
                  all_lines_done=ev(set(range(LINES)) <= done),
                  edges_0_3_done=ev({0, 3} <= set(f["edges_done"])), laps_end_in_15_min=laps_end_in,
-                 edge1_deferred=ev(1 in f["edges_deferred"]),
-                 edge1_resent_once_after_queue=ev(f["edge1_resends"] == 1
-                                                  and f["edge1_resend_after_queue"]),
-                 edge1_retry_failed=ev(bool(e1_failed)),
-                 edge1_retry_failed_after_resend=ev(bool(f["edge1_resend_times"]) and any(
-                     x["t"] > f["edge1_resend_times"][0] for x in e1_failed)),
-                 edge1_retry_failed_cells_gt_0=ev(any(x["cells"] > 0 for x in e1_failed)))
+                 edge1_deferred=ev(1 in f["edges_deferred"]))
+        if given is None:
+            # 물러난 뒤 큐가 비면 한 번 다시 보내고 다시 막혀 포기하는 길(12-05 기준 그대로)
+            c.update(backed_off_if_on_edge=ev((not f["on_edge_after_defer"])
+                                              or f["edge_back_after_defer"] >= 1),
+                     clean_stuck_le_1=ev(f["clean_stuck"] <= 1),
+                     edge1_resent_once_after_queue=ev(f["edge1_resends"] == 1
+                                                      and f["edge1_resend_after_queue"]),
+                     edge1_retry_failed=ev(bool(e1_failed)),
+                     # 첫 다시 보냄보다 기록 차례가 뒤인 retry failed(12-06: 시각 비교에서 바꿈)
+                     edge1_retry_failed_after_resend=ev(bool(resent_i) and any(
+                         x["i"] > resent_i[0] for x in e1_failed)),
+                     edge1_retry_failed_cells_gt_0=ev(any(x["cells"] > 0 for x in e1_failed)))
+        else:
+            # 관제 v3 포기 길(clean_edge_back_limit): 미룬 뒤 물러나기가 한도만큼 거절 · 실패해 edge 1을 이 바퀴에서
+            # 포기하고(남은 칸) 다음 다리로 갔다. 위 길의 물러남 · 다시 보냄 · retry failed · CLEAN_STUCK ≤ 1 대신 본다
+            left = f["left_names"]
+            c.update(edge1_back_given_up_after_defer=ev(f["edge1_given_up_after_defer"]),
+                     clean_stuck_le_give_up_tries=ev(f["clean_stuck"] <= given["tries"]),
+                     edge1_given_up_cells_gt_0=ev(given["cells"] > 0),
+                     edge1_in_left=ev(None) if left is None else ev("edge 1" in left),
+                     edge1_not_sent_after_give_up=ev(f["edge1_sent_after_give_up"] == 0))
     elif g == "V8b":
         after = f["no_progress_after_onset"]
         c.update(no_progress_within_5s=(None if f["watch_missing"] else
