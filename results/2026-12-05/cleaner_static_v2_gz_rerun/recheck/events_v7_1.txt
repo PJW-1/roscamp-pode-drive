@@ -1,0 +1,53 @@
+8.1 ": "INFO", "code": "CLEAN_LAP_START", "detail": "lap 1, 14 lines (0 gaps)", "robot": "pode3"}
+8.1 ": "INFO", "code": "CLEAN_SENT", "detail": "out to clean_start, holds ['P-1', 'E-1']", "robot": "pode3"}
+10.0 ": "INFO", "code": "CLEAN_SENT", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']", "robot": "pode3"}
+15.5 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 0 (1/14)", "robot": "pode3"}
+15.5 ": "INFO", "code": "CLEAN_SENT", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']", "robot": "pode3"}
+22.9 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 1 (2/14)", "robot": "pode3"}
+22.9 ": "INFO", "code": "CLEAN_SENT", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+30.3 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 2 (3/14)", "robot": "pode3"}
+30.3 ": "INFO", "code": "CLEAN_SENT", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+37.9 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 3 (4/14)", "robot": "pode3"}
+37.9 ": "INFO", "code": "CLEAN_SENT", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+45.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 4 (5/14)", "robot": "pode3"}
+45.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 5 to clean_line_5, holds ['O_IN']", "robot": "pode3"}
+50.4 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 5 (6/14)", "robot": "pode3"}
+50.4 ": "INFO", "code": "CLEAN_SENT", "detail": "line 6 to clean_line_6, holds ['M_E']", "robot": "pode3"}
+55.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 6 (7/14)", "robot": "pode3"}
+55.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 7 to clean_line_7, holds ['M_E']", "robot": "pode3"}
+63.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 7 (8/14)", "robot": "pode3"}
+63.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 8 to clean_line_8, holds []", "robot": "pode3"}
+67.9 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 8 (9/14)", "robot": "pode3"}
+67.9 ": "INFO", "code": "CLEAN_SENT", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']", "robot": "pode3"}
+85.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 9 (10/14)", "robot": "pode3"}
+85.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']", "robot": "pode3"}
+90.3 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 10 (11/14)", "robot": "pode3"}
+90.3 ": "INFO", "code": "CLEAN_SENT", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']", "robot": "pode3"}
+98.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 11 (12/14)", "robot": "pode3"}
+98.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+103.6 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 12 (13/14)", "robot": "pode3"}
+103.6 ": "INFO", "code": "CLEAN_SENT", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+112.2 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 13 (14/14)", "robot": "pode3"}
+112.2 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+121.404 ": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 0 (1/4)", "robot": "pode3"}
+121.404 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']", "robot": "pode3"}
+134.804 ": "INFO", "code": "CLEAN_LINE_DEFERRED", "detail": "edge 1 (1): obstacle at (1.24, 0.08) for 5 s", "robot": "pode3"}
+134.804 ": "WARN", "code": "CLEAN_OBSTACLE", "detail": "edge 1: obstacle at (1.24, 0.08) for 5 s, 87 cells left from (1.150, 0.095), retries once when the edge legs are done", "robot": "pode3"}
+134.804 ": "INFO", "code": "CLEAN_EDGE_BACK", "detail": "backs off the edge to (1.088, 0.138)", "robot": "pode3"}
+134.804 ": "INFO", "code": "CLEAN_SENT", "detail": "edge_back to clean_edge_back, holds ['GAP_S']", "robot": "pode3"}
+136.1 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2']", "robot": "pode3"}
+141.212 ": "INFO", "code": "CLEAN_LINE_DEFERRED", "detail": "edge 2 (1): obstacle at (1.26, 0.11) for 5 s", "robot": "pode3"}
+141.212 ": "WARN", "code": "CLEAN_OBSTACLE", "detail": "edge 2: obstacle at (1.26, 0.11) for 5 s, 134 cells left from (1.166, 0.129), retries once when the edge legs are done", "robot": "pode3"}
+141.212 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'E-1']", "robot": "pode3"}
+171.9 ": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 3 (2/4)", "robot": "pode3"}
+171.9 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 1 to clean_edge_1, holds ['O_IN', 'GAP_S', 'Q2', 'E-1', 'E-2']", "robot": "pode3"}
+194.0 ": "WARN", "code": "CLEAN_OBSTACLE", "detail": "edge 1: obstacle at (1.25, 0.12) for 5 s, retry failed, gives up this lap, 87 cells left uncovered this lap", "robot": "pode3"}
+194.0 ": "INFO", "code": "CLEAN_EDGE_BACK", "detail": "backs off the edge to (1.088, 0.138)", "robot": "pode3"}
+194.0 ": "INFO", "code": "CLEAN_SENT", "detail": "edge_back to clean_edge_back, holds ['GAP_S']", "robot": "pode3"}
+195.5 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2']", "robot": "pode3"}
+207.9 ": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 2 (3/4)", "robot": "pode3"}
+207.9 ": "INFO", "code": "CLEAN_EDGE_DONE", "detail": "lap 1: 3/4 edge legs, skipped [1]", "robot": "pode3"}
+207.9 ": "INFO", "code": "CLEAN_SENT", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1', 'E-2']", "robot": "pode3"}
+232.4 ": "INFO", "code": "CLEAN_SENT", "detail": "bay_in to P-1, holds ['P-1', 'E-1']", "robot": "pode3"}
+235.704 ": "INFO", "code": "CLEAN_LAP_DONE", "detail": "lap 1 in 227.6 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 3/4, obstacles left 27 cells uncovered: edge 1", "robot": "pode3"}
+235.704 ": "INFO", "code": "CLEAN_LAPS_END", "detail": "1 laps done, stays at P-1", "robot": "pode3"}

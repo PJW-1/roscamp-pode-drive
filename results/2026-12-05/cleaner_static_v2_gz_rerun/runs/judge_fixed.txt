@@ -1,0 +1,16 @@
+{"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v5_2", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v5_3", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v8b_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v8b_2", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v1_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v1_2", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v1_3", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v2_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v2_2", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v3_1", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v3_2", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v3_3", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v7_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v7_2", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v7_3", "discard": [], "pass": false, "verdict": "fail"}

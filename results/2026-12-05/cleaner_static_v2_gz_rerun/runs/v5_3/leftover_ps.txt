@@ -1,0 +1,1 @@
+ 146469  146469 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch fake_robots fakes.launch.py scenario:=/mnt/c/Users/pjw/ros2camp/wt/w5-n8/pc/fleet_manager/test/fms_restart.yaml result_dir:=/tmp/pytest-of-pjw/pytest-46/test_robots_stop_without_the_f0

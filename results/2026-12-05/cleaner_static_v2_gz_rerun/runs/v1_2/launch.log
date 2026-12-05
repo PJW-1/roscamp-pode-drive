@@ -1,0 +1,216 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-05-14-51-11-608402-DESKTOP-6OULORO-156492
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz_server-1]: process started with pid [156552]
+[INFO] [parameter_bridge-2]: process started with pid [156553]
+[INFO] [robot_state_publisher-3]: process started with pid [156554]
+[INFO] [create-4]: process started with pid [156555]
+[INFO] [component_container_isolated-5]: process started with pid [156572]
+[INFO] [scan_filter-6]: process started with pid [156573]
+[INFO] [pode_fsm_node-7]: process started with pid [156574]
+[INFO] [sim_stand_in-8]: process started with pid [156576]
+[INFO] [wait_ready-9]: process started with pid [156579]
+[robot_state_publisher-3] [INFO] [1796449872.622526528] [pode3.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796449872.625485128] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[parameter_bridge-2] [INFO] [1796449872.680950428] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796449872.682153728] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796449872.685469628] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796449872.688314828] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796449872.691517228] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796449872.692685828] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796449872.694239728] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[create-4] [INFO] [1796449873.104129628] [pode3.ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 156555]
+[sim_stand_in-8] [INFO] [1796449873.306849928] [sim_stand_in]: sim stand-in: SIM DOCK STUB and truth for ['pode3']
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796449873.543445328] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[sim_stand_in-8] [INFO] [1796449873.564006628] [pode3.peer_obstacles]: pode3: bodies of [], radius 0.075 m, standing as footprint, lane 0.3 m of []
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[pode_fsm_node-7] [INFO] [1796449873.615016228] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[scan_filter-6] [WARN] [1796449876.283960628] [pode3.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[component_container_isolated-5] [WARN] [1796449876.618747528] [pode3.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-7] [INFO] [1796449879.185032628] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[wait_ready-9] [INFO] [1796449880.304786928] [wait_ready]: all robots IDLE: ['pode3']
+[INFO] [wait_ready-9]: process has finished cleanly [pid 156579]
+[INFO] [fleet_manager_node-10]: process started with pid [157459]
+[INFO] [fake_workcell_node-11]: process started with pid [157460]
+[INFO] [fake_arm_node-12]: process started with pid [157461]
+[INFO] [fake_central_node-13]: process started with pid [157462]
+[INFO] [fleet_check-14]: process started with pid [157463]
+[fleet_check-14] [INFO] [1796449881.141654828] [recovery_probe]: recovery probe for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v1_2
+[fleet_check-14] [INFO] [1796449881.210537927] [fleet_check]: fleet check for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v1_2/fleet_check.json
+[fleet_manager_node-10] [INFO] [1796449883.647910427] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-10] [INFO] [1796449883.648841427] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[parameter_bridge-2] [INFO] [1796449883.659762327] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[fleet_manager_node-10] [INFO] [1796449885.713761326] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796449891.113112351] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-10] [INFO] [1796449891.114215051] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796449898.610134660] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-10] [INFO] [1796449898.625710159] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796449905.916791997] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-10] [INFO] [1796449905.917624197] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796449913.710244141] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-10] [INFO] [1796449913.711493641] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796449920.814170432] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-10] [INFO] [1796449920.816816332] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-10] [INFO] [1796449926.109429519] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-10] [INFO] [1796449926.110348419] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796449929.205640815] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_6
+[fleet_manager_node-10] [WARN] [1796449934.219489618] [fleet_manager]: CLEAN_OBSTACLE line 6: obstacle at (1.35, 0.62) for 5 s, skips the rest (0.09-0.50 m of the line, (1.253, 0.638)-(1.663, 0.638)), 101 cells left, retries once at the end of the lap
+[fleet_manager_node-10] [INFO] [1796449934.220814018] [fleet_manager]: CLEAN_LINE_DEFERRED line 7 (1): near obstacle at (1.35, 0.62)
+[fleet_manager_node-10] [WARN] [1796449934.221312418] [fleet_manager]: CLEAN_OBSTACLE line 7: near obstacle at (1.35, 0.62), deferred (1)
+[fleet_manager_node-10] [INFO] [1796449934.222256618] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[pode_fsm_node-7] [INFO] [1796449934.225742218] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [INFO] [1796449934.408944218] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_8
+[fleet_check-14] [INFO] [1796449941.211150233] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/1595 (no zone held 0), sim 58.72 s, rtf 1.008
+[fleet_manager_node-10] [INFO] [1796449943.129336738] [fleet_manager]: CLEAN_LINE_DONE line 8 (7/14)
+[fleet_manager_node-10] [INFO] [1796449943.130155138] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796449960.009990398] [fleet_manager]: CLEAN_LINE_DONE line 9 (8/14)
+[fleet_manager_node-10] [INFO] [1796449960.017172498] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796449965.013358594] [fleet_manager]: CLEAN_LINE_DONE line 10 (9/14)
+[fleet_manager_node-10] [INFO] [1796449965.014407294] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796449973.007151168] [fleet_manager]: CLEAN_LINE_DONE line 11 (10/14)
+[fleet_manager_node-10] [INFO] [1796449973.013934168] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796449978.513821963] [fleet_manager]: CLEAN_LINE_DONE line 12 (11/14)
+[fleet_manager_node-10] [INFO] [1796449978.521061463] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796449987.134235114] [fleet_manager]: CLEAN_LINE_DONE line 13 (12/14)
+[fleet_manager_node-10] [INFO] [1796449987.143401114] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E', 'GAP_S']
+[fleet_manager_node-10] [INFO] [1796449999.313061946] [fleet_manager]: CLEAN_LINE_DONE line 7 (13/14)
+[fleet_manager_node-10] [INFO] [1796449999.313725146] [fleet_manager]: CLEAN_OBSTACLE_RETRY lap 1: retries 1 parts left by obstacles once: line 6 as line 14
+[fleet_manager_node-10] [INFO] [1796449999.317731846] [fleet_manager]: CLEAN_SENT line 14 to clean_line_14, holds ['M_E']
+[fleet_check-14] [INFO] [1796450001.211312758] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/3262 (no zone held 0), sim 118.73 s, rtf 1.004
+[fleet_manager_node-10] [INFO] [1796450004.806227273] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_14
+[pode_fsm_node-7] [INFO] [1796450009.822391999] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796450009.825776499] [fleet_manager]: CLEAN_OBSTACLE line 14 (retry of line 6): obstacle at (1.36, 0.67) for 5 s, retry failed (0.00-0.41 m of the line, (1.255, 0.638)-(1.663, 0.638)), 101 cells left uncovered this lap
+[fleet_manager_node-10] [INFO] [1796450009.837356699] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'P-1', 'E-1']
+[fleet_manager_node-10] [INFO] [1796450010.006319500] [fleet_manager]: BLOCKED_WAIT stands before something on the way to E-1
+[pode_fsm_node-7] [INFO] [1796450012.018127413] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [INFO] [1796450014.008877626] [fleet_manager]: CLEAN_SENT back_nav to clean_start, holds ['E-1', 'E-2']
+[component_container_isolated-5] [WARN] [1796450014.038711426] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-5] [WARN] [1796450014.339251928] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450014.389097729] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450014.439265029] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450014.489088429] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450014.539134230] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450014.589086730] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.089266133] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.139268634] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.239296634] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.289128935] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.339148235] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.389109735] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.439274236] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.589130537] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.639299137] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.739089738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796450015.789082538] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[fleet_manager_node-10] [INFO] [1796450027.417420537] [fleet_manager]: CLEAN_SENT back to E-1, holds ['P-1', 'E-1']
+[fleet_manager_node-10] [INFO] [1796450031.406123887] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_manager_node-10] [INFO] [1796450034.121186998] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 150.4 s: 13/15 lines, 1 deferrals, skipped [], 0 gaps, covered 0.947 of the clean grid, at P-1, obstacles left 68 cells uncovered: line 14 (retry of line 6)
+[fleet_manager_node-10] [INFO] [1796450034.121614898] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[fleet_check-14] [INFO] [1796450071.211970558] [fleet_check]: min distance None m None, stops 3 (3 while MOVING), outside held zones 0/5207 (no zone held 0), sim 188.75 s, rtf 1.003
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+[INFO] [fleet_check-14]: sending signal 'SIGINT' to process[fleet_check-14]
+[ERROR] [fake_arm_node-12]: process has died [pid 157461, exit code -2, cmd '/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/fake_robots/fake_arm_node --ros-args -r __node:=fake_arm_ship --params-file /tmp/launch_params_qilgxik0'].
+[ERROR] [fake_workcell_node-11]: process has died [pid 157460, exit code -2, cmd '/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/fake_robots/fake_workcell_node --ros-args -r __node:=fake_workcell --params-file /tmp/launch_params_szn7ndtp'].
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 156553]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 156554]
+[INFO] [fake_central_node-13]: process has finished cleanly [pid 157462]
+[INFO] [fleet_check-14]: process has finished cleanly [pid 157463]
+[INFO] [scan_filter-6]: process has finished cleanly [pid 156573]
+[INFO] [fleet_manager_node-10]: sending signal 'SIGINT' to process[fleet_manager_node-10]
+[INFO] [sim_stand_in-8]: sending signal 'SIGINT' to process[sim_stand_in-8]
+[INFO] [pode_fsm_node-7]: sending signal 'SIGINT' to process[pode_fsm_node-7]
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[INFO] [fleet_manager_node-10]: process has finished cleanly [pid 157459]
+[INFO] [gz_server-1]: sending signal 'SIGINT' to process[gz_server-1]
+[robot_state_publisher-3] [INFO] [1796450074.792558145] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[ERROR] [sim_stand_in-8]: process has died [pid 156576, exit code -2, cmd '/home/pjw/gg_build/w5_tt75gz/install/fleet_gz_sim/lib/fleet_gz_sim/sim_stand_in --ros-args -r __node:=sim_stand_in --params-file /tmp/launch_params_thb2ilei'].
+[parameter_bridge-2] [INFO] [1796450074.792603045] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[fake_arm_node-12] Traceback (most recent call last):
+[fake_arm_node-12]   File "/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/fake_robots/fake_arm_node", line 33, in <module>
+[fake_workcell_node-11] Traceback (most recent call last):
+[fake_workcell_node-11]   File "/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/fake_robots/fake_workcell_node", line 33, in <module>
+[fake_workcell_node-11]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_workcell_node')())
+[fake_workcell_node-11]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_workcell_node-11]   File "/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_workcell_node.py", line 802, in main
+[fake_workcell_node-11]     executor.shutdown()
+[fake_workcell_node-11]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 1055, in shutdown
+[fake_workcell_node-11]     success: bool = super().shutdown(timeout_sec)
+[fake_workcell_node-11]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_workcell_node-11]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 292, in shutdown
+[fake_workcell_node-11]     with self._shutdown_lock:
+[fake_workcell_node-11] KeyboardInterrupt
+[fake_workcell_node-11] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[fleet_check-14] {"min_distance_m": null, "min_distance_pair": null, "min_distance_at_s": null, "stops": 3, "stops_while_moving": 3, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 5306, "sim_span_s": 192.31, "wall_span_s": 191.82, "real_time_factor": 1.003, "keepout_depth_m": 0.0, "keepout_zone": null, "keepout_robot": null, "keepout_at_s": null, "robots": {"pode3": {"stops": 3, "stops_while_moving": 3, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 5306, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 5306}}}
+[fake_arm_node-12]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_arm_node')())
+[fake_arm_node-12]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-12]   File "/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_arm_node.py", line 203, in main
+[fake_arm_node-12]     executor.shutdown()
+[fake_arm_node-12]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 1055, in shutdown
+[fake_arm_node-12]     success: bool = super().shutdown(timeout_sec)
+[fake_arm_node-12]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-12]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 294, in shutdown
+[fake_arm_node-12]     self._guard.destroy()
+[fake_arm_node-12]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/guard_condition.py", line 41, in destroy
+[fake_arm_node-12]     self.handle.destroy_when_not_in_use()
+[fake_arm_node-12] KeyboardInterrupt
+[fake_arm_node-12] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[parameter_bridge-2] [INFO] [1796450074.793145145] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-3] [INFO] [1796450074.793269745] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [ERROR] [1796450074.966132644] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [WARN] [1796450074.966385744] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450074.966395444] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450074.966400644] [pode3.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796450074.966626544] [pode3.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-5] [WARN] [1796450074.966747144] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450074.966754944] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450074.966757644] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796450074.967008144] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-5] [WARN] [1796450074.967127144] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450074.967136344] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450074.967139144] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796450074.967357944] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [WARN] [1796450074.967476844] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450074.967485244] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450074.967487944] [pode3.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1796450074.967896944] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450074.967904944] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450074.967907544] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1796450074.968172744] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450074.968179944] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450074.968182444] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[ERROR] [pode_fsm_node-7]: process has died [pid 156574, exit code -2, cmd '/home/pjw/gg_build/w5_tt75gz/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode3 -p controller_id:=FollowWall -p static_watch_topic:=FollowWall/static_watch --params-file /tmp/launch_params_26vvl7fb -r /pode3/dock:=/pode3/dock_fsm -r /tf:=tf -r /tf_static:=tf_static'].
+[component_container_isolated-5] [ERROR] [1796450075.144806443] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [WARN] [1796450075.379811542] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796450075.379859442] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796450075.379864442] [pode3.planner_server]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796450075.380150742] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1796450075.385472642] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450075.385506942] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450075.385511542] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796450075.385854642] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-5] [WARN] [1796450075.568935841] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796450075.568982541] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796450075.568987241] [pode3.planner_server]: Unable to start transition 2 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796450075.569265841] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1796450075.569388041] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796450075.569396441] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796450075.569399341] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [gz_server-1]: process has died [pid 156552, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/w5_tt75gz/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[ERROR] [component_container_isolated-5]: process has died [pid 156572, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_slc63omt -r /tf:=tf -r /tf_static:=tf_static'].

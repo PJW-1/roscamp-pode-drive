@@ -1,0 +1,976 @@
+{"t": 0.0, "ev": "start", "run": "v7_3", "plan": ["run v7_3: group V7, scene edge, clean_edge_every 1, cleaner_static_watch true, fleet False", "place static_box (box 0.08 x 0.08 x 0.25 m) at (1.3, 0.086) after the first CLEAN_SENT 'edge 0' when every robot is 0.35 m away", "end 3 s after pode3 CLEAN_LAPS_END, or at sim 900 s"]}
+{"t": 7.604, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+{"t": 7.652, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+{"t": 9.604, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+{"t": 15.016, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+{"t": 15.016, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+{"t": 22.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+{"t": 22.504, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+{"t": 29.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 2 (3/14)"}
+{"t": 29.908, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']"}
+{"t": 37.604, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 3 (4/14)"}
+{"t": 37.608, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 44.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 4 (5/14)"}
+{"t": 44.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds ['O_IN']"}
+{"t": 50.1, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 5 (6/14)"}
+{"t": 50.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 6 to clean_line_6, holds ['M_E']"}
+{"t": 54.8, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 6 (7/14)"}
+{"t": 54.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E']"}
+{"t": 62.7, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 62.704, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 67.32, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 67.324, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 84.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (10/14)"}
+{"t": 84.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']"}
+{"t": 90.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (11/14)"}
+{"t": 90.508, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 98.1, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (12/14)"}
+{"t": 98.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 103.704, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (13/14)"}
+{"t": 103.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 112.204, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (14/14)"}
+{"t": 112.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 112.212, "ev": "trigger", "code": "CLEAN_SENT", "detail": "edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 112.252, "ev": "wait_spawn", "min_dist": 0.169}
+{"t": 117.852, "ev": "place", "name": "static_box", "ok": true, "x": 1.3, "y": 0.086}
+{"t": 117.9, "ev": "model", "tm": 117.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 118.9, "ev": "model", "tm": 118.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 119.9, "ev": "model", "tm": 119.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 120.9, "ev": "model", "tm": 120.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 121.408, "ev": "event", "code": "CLEAN_EDGE_LEG_DONE", "source": "pode3", "detail": "edge 0 (1/4)"}
+{"t": 121.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']"}
+{"t": 121.9, "ev": "model", "tm": 121.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 122.9, "ev": "model", "tm": 122.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 123.9, "ev": "model", "tm": 123.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 124.9, "ev": "model", "tm": 124.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 125.9, "ev": "model", "tm": 125.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 126.9, "ev": "model", "tm": 126.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 127.9, "ev": "model", "tm": 127.896, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 128.952, "ev": "model", "tm": 128.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 129.7, "ev": "event", "code": "BLOCKED_WAIT", "source": "pode3", "detail": "stands before something on the way to clean_edge_1"}
+{"t": 129.952, "ev": "model", "tm": 129.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 130.952, "ev": "model", "tm": 130.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 131.952, "ev": "model", "tm": 131.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 132.952, "ev": "model", "tm": 132.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 133.952, "ev": "model", "tm": 133.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 134.704, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "edge 1 (1): obstacle at (1.24, 0.11) for 5 s"}
+{"t": 134.704, "ev": "event", "code": "CLEAN_OBSTACLE", "source": "pode3", "detail": "edge 1: obstacle at (1.24, 0.11) for 5 s, 88 cells left from (1.142, 0.091), retries once when the edge legs are done"}
+{"t": 134.712, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (1 times)"}
+{"t": 134.952, "ev": "model", "tm": 134.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 135.952, "ev": "model", "tm": 135.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 136.952, "ev": "model", "tm": 136.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 137.952, "ev": "model", "tm": 137.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 138.952, "ev": "model", "tm": 138.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 139.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (2 times)"}
+{"t": 139.952, "ev": "model", "tm": 139.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 140.952, "ev": "model", "tm": 140.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 141.952, "ev": "model", "tm": 141.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 142.952, "ev": "model", "tm": 142.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 143.952, "ev": "model", "tm": 143.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 144.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (3 times)"}
+{"t": 144.952, "ev": "model", "tm": 144.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 145.952, "ev": "model", "tm": 145.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 146.952, "ev": "model", "tm": 146.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 147.952, "ev": "model", "tm": 147.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 148.952, "ev": "model", "tm": 148.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 149.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (4 times)"}
+{"t": 149.952, "ev": "model", "tm": 149.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 150.952, "ev": "model", "tm": 150.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 151.952, "ev": "model", "tm": 151.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 152.952, "ev": "model", "tm": 152.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 153.952, "ev": "model", "tm": 153.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 154.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (5 times)"}
+{"t": 154.952, "ev": "model", "tm": 154.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 155.952, "ev": "model", "tm": 155.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 156.952, "ev": "model", "tm": 156.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 157.952, "ev": "model", "tm": 157.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 158.952, "ev": "model", "tm": 158.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 159.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (6 times)"}
+{"t": 159.952, "ev": "model", "tm": 159.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 160.952, "ev": "model", "tm": 160.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 161.952, "ev": "model", "tm": 161.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 162.952, "ev": "model", "tm": 162.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 163.952, "ev": "model", "tm": 163.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 164.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (7 times)"}
+{"t": 164.952, "ev": "model", "tm": 164.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 165.952, "ev": "model", "tm": 165.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 166.952, "ev": "model", "tm": 166.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 167.952, "ev": "model", "tm": 167.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 168.952, "ev": "model", "tm": 168.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 169.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (8 times)"}
+{"t": 169.952, "ev": "model", "tm": 169.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 170.952, "ev": "model", "tm": 170.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 171.952, "ev": "model", "tm": 171.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 172.952, "ev": "model", "tm": 172.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 173.952, "ev": "model", "tm": 173.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 174.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (9 times)"}
+{"t": 174.952, "ev": "model", "tm": 174.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 175.952, "ev": "model", "tm": 175.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 176.952, "ev": "model", "tm": 176.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 177.952, "ev": "model", "tm": 177.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 178.952, "ev": "model", "tm": 178.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 179.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (10 times)"}
+{"t": 179.952, "ev": "model", "tm": 179.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 180.952, "ev": "model", "tm": 180.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 181.952, "ev": "model", "tm": 181.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 182.952, "ev": "model", "tm": 182.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 183.952, "ev": "model", "tm": 183.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 184.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (11 times)"}
+{"t": 184.952, "ev": "model", "tm": 184.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 185.952, "ev": "model", "tm": 185.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 186.952, "ev": "model", "tm": 186.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 187.952, "ev": "model", "tm": 187.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 188.952, "ev": "model", "tm": 188.936, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 189.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (12 times)"}
+{"t": 189.952, "ev": "model", "tm": 189.952, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 191.0, "ev": "model", "tm": 190.992, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 192.052, "ev": "model", "tm": 192.048, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 193.1, "ev": "model", "tm": 193.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 194.1, "ev": "model", "tm": 194.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 194.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (13 times)"}
+{"t": 195.1, "ev": "model", "tm": 195.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 196.1, "ev": "model", "tm": 196.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 197.1, "ev": "model", "tm": 197.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 198.1, "ev": "model", "tm": 198.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 199.1, "ev": "model", "tm": 199.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 199.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (14 times)"}
+{"t": 200.1, "ev": "model", "tm": 200.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 201.1, "ev": "model", "tm": 201.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 202.1, "ev": "model", "tm": 202.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 203.1, "ev": "model", "tm": 203.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 204.1, "ev": "model", "tm": 204.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 204.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (15 times)"}
+{"t": 205.1, "ev": "model", "tm": 205.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 206.1, "ev": "model", "tm": 206.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 207.1, "ev": "model", "tm": 207.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 208.1, "ev": "model", "tm": 208.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 209.1, "ev": "model", "tm": 209.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 209.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (16 times)"}
+{"t": 210.1, "ev": "model", "tm": 210.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 211.1, "ev": "model", "tm": 211.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 212.1, "ev": "model", "tm": 212.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 213.1, "ev": "model", "tm": 213.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 214.1, "ev": "model", "tm": 214.084, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 214.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (17 times)"}
+{"t": 215.1, "ev": "model", "tm": 215.1, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 216.152, "ev": "model", "tm": 216.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 217.152, "ev": "model", "tm": 217.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 218.152, "ev": "model", "tm": 218.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 219.152, "ev": "model", "tm": 219.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 219.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (18 times)"}
+{"t": 220.152, "ev": "model", "tm": 220.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 221.152, "ev": "model", "tm": 221.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 222.152, "ev": "model", "tm": 222.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 223.152, "ev": "model", "tm": 223.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 224.152, "ev": "model", "tm": 224.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 224.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (19 times)"}
+{"t": 225.152, "ev": "model", "tm": 225.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 226.152, "ev": "model", "tm": 226.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 227.152, "ev": "model", "tm": 227.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 228.152, "ev": "model", "tm": 228.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 229.152, "ev": "model", "tm": 229.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 229.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (20 times)"}
+{"t": 230.152, "ev": "model", "tm": 230.14, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 231.2, "ev": "model", "tm": 231.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 232.2, "ev": "model", "tm": 232.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 233.2, "ev": "model", "tm": 233.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 234.2, "ev": "model", "tm": 234.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 234.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (21 times)"}
+{"t": 235.2, "ev": "model", "tm": 235.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 236.2, "ev": "model", "tm": 236.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 237.2, "ev": "model", "tm": 237.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 238.2, "ev": "model", "tm": 238.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 239.2, "ev": "model", "tm": 239.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 239.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (22 times)"}
+{"t": 240.2, "ev": "model", "tm": 240.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 241.2, "ev": "model", "tm": 241.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 242.2, "ev": "model", "tm": 242.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 243.2, "ev": "model", "tm": 243.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 244.2, "ev": "model", "tm": 244.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 244.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (23 times)"}
+{"t": 245.2, "ev": "model", "tm": 245.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 246.2, "ev": "model", "tm": 246.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 247.2, "ev": "model", "tm": 247.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 248.2, "ev": "model", "tm": 248.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 249.2, "ev": "model", "tm": 249.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 249.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (24 times)"}
+{"t": 250.2, "ev": "model", "tm": 250.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 251.2, "ev": "model", "tm": 251.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 252.2, "ev": "model", "tm": 252.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 253.2, "ev": "model", "tm": 253.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 254.2, "ev": "model", "tm": 254.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 254.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (25 times)"}
+{"t": 255.2, "ev": "model", "tm": 255.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 256.2, "ev": "model", "tm": 256.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 257.2, "ev": "model", "tm": 257.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 258.2, "ev": "model", "tm": 258.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 259.2, "ev": "model", "tm": 259.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 259.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (26 times)"}
+{"t": 260.2, "ev": "model", "tm": 260.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 261.2, "ev": "model", "tm": 261.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 262.2, "ev": "model", "tm": 262.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 263.2, "ev": "model", "tm": 263.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 264.2, "ev": "model", "tm": 264.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 264.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (27 times)"}
+{"t": 265.2, "ev": "model", "tm": 265.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 266.2, "ev": "model", "tm": 266.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 267.2, "ev": "model", "tm": 267.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 268.2, "ev": "model", "tm": 268.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 269.2, "ev": "model", "tm": 269.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 269.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (28 times)"}
+{"t": 270.2, "ev": "model", "tm": 270.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 271.2, "ev": "model", "tm": 271.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 272.2, "ev": "model", "tm": 272.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 273.2, "ev": "model", "tm": 273.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 274.2, "ev": "model", "tm": 274.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 274.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (29 times)"}
+{"t": 275.2, "ev": "model", "tm": 275.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 276.2, "ev": "model", "tm": 276.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 277.2, "ev": "model", "tm": 277.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 278.2, "ev": "model", "tm": 278.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 279.2, "ev": "model", "tm": 279.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 279.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (30 times)"}
+{"t": 280.2, "ev": "model", "tm": 280.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 281.2, "ev": "model", "tm": 281.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 282.2, "ev": "model", "tm": 282.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 283.2, "ev": "model", "tm": 283.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 284.2, "ev": "model", "tm": 284.196, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 284.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (31 times)"}
+{"t": 285.252, "ev": "model", "tm": 285.232, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 286.252, "ev": "model", "tm": 286.232, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 287.252, "ev": "model", "tm": 287.232, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 288.252, "ev": "model", "tm": 288.252, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 289.252, "ev": "model", "tm": 289.252, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 289.7, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (32 times)"}
+{"t": 290.3, "ev": "model", "tm": 290.292, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 291.3, "ev": "model", "tm": 291.292, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 292.3, "ev": "model", "tm": 292.292, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 293.352, "ev": "model", "tm": 293.348, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 294.352, "ev": "model", "tm": 294.348, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 294.708, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (33 times)"}
+{"t": 295.4, "ev": "model", "tm": 295.384, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 296.4, "ev": "model", "tm": 296.384, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 297.4, "ev": "model", "tm": 297.384, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 298.452, "ev": "model", "tm": 298.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 299.452, "ev": "model", "tm": 299.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 299.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (34 times)"}
+{"t": 300.452, "ev": "model", "tm": 300.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 301.452, "ev": "model", "tm": 301.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 302.452, "ev": "model", "tm": 302.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 303.452, "ev": "model", "tm": 303.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 304.452, "ev": "model", "tm": 304.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 304.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (35 times)"}
+{"t": 305.452, "ev": "model", "tm": 305.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 306.452, "ev": "model", "tm": 306.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 307.452, "ev": "model", "tm": 307.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 308.452, "ev": "model", "tm": 308.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 309.452, "ev": "model", "tm": 309.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 309.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (36 times)"}
+{"t": 310.452, "ev": "model", "tm": 310.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 311.452, "ev": "model", "tm": 311.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 312.452, "ev": "model", "tm": 312.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 313.452, "ev": "model", "tm": 313.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 314.452, "ev": "model", "tm": 314.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 314.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (37 times)"}
+{"t": 315.452, "ev": "model", "tm": 315.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 316.452, "ev": "model", "tm": 316.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 317.452, "ev": "model", "tm": 317.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 318.452, "ev": "model", "tm": 318.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 319.452, "ev": "model", "tm": 319.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 319.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (38 times)"}
+{"t": 320.452, "ev": "model", "tm": 320.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 321.452, "ev": "model", "tm": 321.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 322.452, "ev": "model", "tm": 322.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 323.452, "ev": "model", "tm": 323.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 324.452, "ev": "model", "tm": 324.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 324.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (39 times)"}
+{"t": 325.452, "ev": "model", "tm": 325.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 326.452, "ev": "model", "tm": 326.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 327.5, "ev": "model", "tm": 327.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 328.5, "ev": "model", "tm": 328.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 329.5, "ev": "model", "tm": 329.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 329.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (40 times)"}
+{"t": 330.5, "ev": "model", "tm": 330.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 331.5, "ev": "model", "tm": 331.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 332.5, "ev": "model", "tm": 332.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 333.5, "ev": "model", "tm": 333.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 334.5, "ev": "model", "tm": 334.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 334.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (41 times)"}
+{"t": 335.5, "ev": "model", "tm": 335.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 336.5, "ev": "model", "tm": 336.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 337.5, "ev": "model", "tm": 337.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 338.5, "ev": "model", "tm": 338.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 339.5, "ev": "model", "tm": 339.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 339.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (42 times)"}
+{"t": 340.5, "ev": "model", "tm": 340.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 341.5, "ev": "model", "tm": 341.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 342.5, "ev": "model", "tm": 342.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 343.5, "ev": "model", "tm": 343.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 344.5, "ev": "model", "tm": 344.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 344.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (43 times)"}
+{"t": 345.5, "ev": "model", "tm": 345.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 346.5, "ev": "model", "tm": 346.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 347.5, "ev": "model", "tm": 347.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 348.5, "ev": "model", "tm": 348.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 349.5, "ev": "model", "tm": 349.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 349.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (44 times)"}
+{"t": 350.5, "ev": "model", "tm": 350.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 351.5, "ev": "model", "tm": 351.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 352.5, "ev": "model", "tm": 352.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 353.5, "ev": "model", "tm": 353.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 354.5, "ev": "model", "tm": 354.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 354.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (45 times)"}
+{"t": 355.5, "ev": "model", "tm": 355.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 356.5, "ev": "model", "tm": 356.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 357.5, "ev": "model", "tm": 357.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 358.5, "ev": "model", "tm": 358.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 359.5, "ev": "model", "tm": 359.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 359.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (46 times)"}
+{"t": 360.5, "ev": "model", "tm": 360.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 361.5, "ev": "model", "tm": 361.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 362.5, "ev": "model", "tm": 362.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 363.5, "ev": "model", "tm": 363.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 364.5, "ev": "model", "tm": 364.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 364.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (47 times)"}
+{"t": 365.5, "ev": "model", "tm": 365.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 366.5, "ev": "model", "tm": 366.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 367.5, "ev": "model", "tm": 367.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 368.5, "ev": "model", "tm": 368.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 369.5, "ev": "model", "tm": 369.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 369.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (48 times)"}
+{"t": 370.5, "ev": "model", "tm": 370.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 371.5, "ev": "model", "tm": 371.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 372.5, "ev": "model", "tm": 372.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 373.5, "ev": "model", "tm": 373.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 374.5, "ev": "model", "tm": 374.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 374.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (49 times)"}
+{"t": 375.5, "ev": "model", "tm": 375.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 376.5, "ev": "model", "tm": 376.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 377.5, "ev": "model", "tm": 377.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 378.5, "ev": "model", "tm": 378.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 379.5, "ev": "model", "tm": 379.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 379.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (50 times)"}
+{"t": 380.5, "ev": "model", "tm": 380.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 381.5, "ev": "model", "tm": 381.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 382.5, "ev": "model", "tm": 382.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 383.5, "ev": "model", "tm": 383.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 384.5, "ev": "model", "tm": 384.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 384.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (51 times)"}
+{"t": 385.5, "ev": "model", "tm": 385.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 386.5, "ev": "model", "tm": 386.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 387.5, "ev": "model", "tm": 387.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 388.5, "ev": "model", "tm": 388.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 389.5, "ev": "model", "tm": 389.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 389.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (52 times)"}
+{"t": 390.5, "ev": "model", "tm": 390.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 391.5, "ev": "model", "tm": 391.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 392.5, "ev": "model", "tm": 392.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 393.5, "ev": "model", "tm": 393.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 394.5, "ev": "model", "tm": 394.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 394.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (53 times)"}
+{"t": 395.5, "ev": "model", "tm": 395.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 396.5, "ev": "model", "tm": 396.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 397.5, "ev": "model", "tm": 397.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 398.5, "ev": "model", "tm": 398.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 399.5, "ev": "model", "tm": 399.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 399.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (54 times)"}
+{"t": 400.5, "ev": "model", "tm": 400.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 401.5, "ev": "model", "tm": 401.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 402.5, "ev": "model", "tm": 402.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 403.5, "ev": "model", "tm": 403.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 404.5, "ev": "model", "tm": 404.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 404.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (55 times)"}
+{"t": 405.552, "ev": "model", "tm": 405.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 406.552, "ev": "model", "tm": 406.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 407.552, "ev": "model", "tm": 407.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 408.552, "ev": "model", "tm": 408.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 409.552, "ev": "model", "tm": 409.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 409.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (56 times)"}
+{"t": 410.552, "ev": "model", "tm": 410.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 411.552, "ev": "model", "tm": 411.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 412.552, "ev": "model", "tm": 412.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 413.552, "ev": "model", "tm": 413.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 414.552, "ev": "model", "tm": 414.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 414.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (57 times)"}
+{"t": 415.552, "ev": "model", "tm": 415.548, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 416.552, "ev": "model", "tm": 416.548, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 417.552, "ev": "model", "tm": 417.548, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 418.552, "ev": "model", "tm": 418.548, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 419.6, "ev": "model", "tm": 419.584, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 419.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (58 times)"}
+{"t": 420.6, "ev": "model", "tm": 420.584, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 421.6, "ev": "model", "tm": 421.584, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 422.6, "ev": "model", "tm": 422.584, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 423.6, "ev": "model", "tm": 423.584, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 424.652, "ev": "model", "tm": 424.64, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 424.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (59 times)"}
+{"t": 425.652, "ev": "model", "tm": 425.64, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 426.652, "ev": "model", "tm": 426.64, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 427.652, "ev": "model", "tm": 427.64, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 428.652, "ev": "model", "tm": 428.64, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 429.652, "ev": "model", "tm": 429.64, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 429.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (60 times)"}
+{"t": 430.7, "ev": "model", "tm": 430.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 431.7, "ev": "model", "tm": 431.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 432.7, "ev": "model", "tm": 432.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 433.7, "ev": "model", "tm": 433.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 434.7, "ev": "model", "tm": 434.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 434.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (61 times)"}
+{"t": 435.7, "ev": "model", "tm": 435.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 436.7, "ev": "model", "tm": 436.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 437.7, "ev": "model", "tm": 437.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 438.7, "ev": "model", "tm": 438.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 439.7, "ev": "model", "tm": 439.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 439.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (62 times)"}
+{"t": 440.7, "ev": "model", "tm": 440.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 441.7, "ev": "model", "tm": 441.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 442.7, "ev": "model", "tm": 442.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 443.7, "ev": "model", "tm": 443.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 444.7, "ev": "model", "tm": 444.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 444.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (63 times)"}
+{"t": 445.7, "ev": "model", "tm": 445.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 446.7, "ev": "model", "tm": 446.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 447.7, "ev": "model", "tm": 447.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 448.7, "ev": "model", "tm": 448.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 449.7, "ev": "model", "tm": 449.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 449.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (64 times)"}
+{"t": 450.7, "ev": "model", "tm": 450.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 451.7, "ev": "model", "tm": 451.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 452.7, "ev": "model", "tm": 452.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 453.7, "ev": "model", "tm": 453.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 454.7, "ev": "model", "tm": 454.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 454.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (65 times)"}
+{"t": 455.7, "ev": "model", "tm": 455.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 456.7, "ev": "model", "tm": 456.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 457.7, "ev": "model", "tm": 457.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 458.7, "ev": "model", "tm": 458.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 459.7, "ev": "model", "tm": 459.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 459.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (66 times)"}
+{"t": 460.7, "ev": "model", "tm": 460.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 461.7, "ev": "model", "tm": 461.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 462.7, "ev": "model", "tm": 462.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 463.7, "ev": "model", "tm": 463.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 464.7, "ev": "model", "tm": 464.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 464.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (67 times)"}
+{"t": 465.7, "ev": "model", "tm": 465.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 466.7, "ev": "model", "tm": 466.696, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 467.752, "ev": "model", "tm": 467.732, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 468.752, "ev": "model", "tm": 468.752, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 469.8, "ev": "model", "tm": 469.792, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 469.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (68 times)"}
+{"t": 470.8, "ev": "model", "tm": 470.792, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 471.8, "ev": "model", "tm": 471.792, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 472.8, "ev": "model", "tm": 472.792, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 473.8, "ev": "model", "tm": 473.792, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 474.8, "ev": "model", "tm": 474.792, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 474.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (69 times)"}
+{"t": 475.852, "ev": "model", "tm": 475.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 476.852, "ev": "model", "tm": 476.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 477.852, "ev": "model", "tm": 477.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 478.852, "ev": "model", "tm": 478.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 479.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (70 times)"}
+{"t": 479.852, "ev": "model", "tm": 479.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 480.852, "ev": "model", "tm": 480.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 481.852, "ev": "model", "tm": 481.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 482.852, "ev": "model", "tm": 482.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 483.852, "ev": "model", "tm": 483.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 484.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (71 times)"}
+{"t": 484.852, "ev": "model", "tm": 484.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 485.852, "ev": "model", "tm": 485.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 486.852, "ev": "model", "tm": 486.848, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 487.9, "ev": "model", "tm": 487.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 488.9, "ev": "model", "tm": 488.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 489.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (72 times)"}
+{"t": 489.9, "ev": "model", "tm": 489.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 490.9, "ev": "model", "tm": 490.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 491.9, "ev": "model", "tm": 491.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 492.9, "ev": "model", "tm": 492.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 493.9, "ev": "model", "tm": 493.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 494.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (73 times)"}
+{"t": 494.9, "ev": "model", "tm": 494.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 495.9, "ev": "model", "tm": 495.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 496.9, "ev": "model", "tm": 496.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 497.9, "ev": "model", "tm": 497.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 498.9, "ev": "model", "tm": 498.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 499.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (74 times)"}
+{"t": 499.9, "ev": "model", "tm": 499.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 500.9, "ev": "model", "tm": 500.884, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 501.952, "ev": "model", "tm": 501.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 502.952, "ev": "model", "tm": 502.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 503.952, "ev": "model", "tm": 503.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 504.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (75 times)"}
+{"t": 504.952, "ev": "model", "tm": 504.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 505.952, "ev": "model", "tm": 505.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 506.952, "ev": "model", "tm": 506.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 507.952, "ev": "model", "tm": 507.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 508.952, "ev": "model", "tm": 508.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 509.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (76 times)"}
+{"t": 509.952, "ev": "model", "tm": 509.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 510.952, "ev": "model", "tm": 510.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 511.952, "ev": "model", "tm": 511.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 512.952, "ev": "model", "tm": 512.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 513.952, "ev": "model", "tm": 513.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 514.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (77 times)"}
+{"t": 514.952, "ev": "model", "tm": 514.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 515.952, "ev": "model", "tm": 515.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 516.952, "ev": "model", "tm": 516.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 517.952, "ev": "model", "tm": 517.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 518.952, "ev": "model", "tm": 518.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 519.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (78 times)"}
+{"t": 519.952, "ev": "model", "tm": 519.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 520.952, "ev": "model", "tm": 520.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 521.952, "ev": "model", "tm": 521.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 522.952, "ev": "model", "tm": 522.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 523.952, "ev": "model", "tm": 523.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 524.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (79 times)"}
+{"t": 524.952, "ev": "model", "tm": 524.94, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 526.0, "ev": "model", "tm": 525.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 527.0, "ev": "model", "tm": 526.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 528.0, "ev": "model", "tm": 527.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 529.0, "ev": "model", "tm": 528.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 529.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (80 times)"}
+{"t": 530.0, "ev": "model", "tm": 529.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 531.0, "ev": "model", "tm": 530.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 532.0, "ev": "model", "tm": 531.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 533.0, "ev": "model", "tm": 532.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 534.0, "ev": "model", "tm": 533.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 534.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (81 times)"}
+{"t": 535.0, "ev": "model", "tm": 534.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 536.0, "ev": "model", "tm": 535.996, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 537.052, "ev": "model", "tm": 537.052, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 538.1, "ev": "model", "tm": 538.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 539.1, "ev": "model", "tm": 539.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 539.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (82 times)"}
+{"t": 540.1, "ev": "model", "tm": 540.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 541.1, "ev": "model", "tm": 541.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 542.1, "ev": "model", "tm": 542.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 543.1, "ev": "model", "tm": 543.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 544.1, "ev": "model", "tm": 544.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 544.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (83 times)"}
+{"t": 545.1, "ev": "model", "tm": 545.092, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 546.152, "ev": "model", "tm": 546.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 547.152, "ev": "model", "tm": 547.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 548.152, "ev": "model", "tm": 548.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 549.152, "ev": "model", "tm": 549.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 549.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (84 times)"}
+{"t": 550.152, "ev": "model", "tm": 550.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 551.152, "ev": "model", "tm": 551.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 552.152, "ev": "model", "tm": 552.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 553.152, "ev": "model", "tm": 553.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 554.152, "ev": "model", "tm": 554.148, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 554.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (85 times)"}
+{"t": 555.2, "ev": "model", "tm": 555.184, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 556.2, "ev": "model", "tm": 556.184, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 557.2, "ev": "model", "tm": 557.184, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 558.2, "ev": "model", "tm": 558.184, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 559.2, "ev": "model", "tm": 559.184, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 559.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (86 times)"}
+{"t": 560.252, "ev": "model", "tm": 560.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 561.252, "ev": "model", "tm": 561.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 562.252, "ev": "model", "tm": 562.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 563.252, "ev": "model", "tm": 563.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 564.252, "ev": "model", "tm": 564.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 564.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (87 times)"}
+{"t": 565.252, "ev": "model", "tm": 565.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 566.252, "ev": "model", "tm": 566.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 567.252, "ev": "model", "tm": 567.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 568.252, "ev": "model", "tm": 568.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 569.252, "ev": "model", "tm": 569.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 569.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (88 times)"}
+{"t": 570.252, "ev": "model", "tm": 570.24, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 571.3, "ev": "model", "tm": 571.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 572.3, "ev": "model", "tm": 572.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 573.3, "ev": "model", "tm": 573.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 574.3, "ev": "model", "tm": 574.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 574.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (89 times)"}
+{"t": 575.3, "ev": "model", "tm": 575.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 576.3, "ev": "model", "tm": 576.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 577.3, "ev": "model", "tm": 577.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 578.3, "ev": "model", "tm": 578.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 579.3, "ev": "model", "tm": 579.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 579.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (90 times)"}
+{"t": 580.3, "ev": "model", "tm": 580.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 581.3, "ev": "model", "tm": 581.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 582.3, "ev": "model", "tm": 582.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 583.3, "ev": "model", "tm": 583.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 584.3, "ev": "model", "tm": 584.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 584.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (91 times)"}
+{"t": 585.3, "ev": "model", "tm": 585.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 586.3, "ev": "model", "tm": 586.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 587.3, "ev": "model", "tm": 587.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 588.3, "ev": "model", "tm": 588.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 589.3, "ev": "model", "tm": 589.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 589.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (92 times)"}
+{"t": 590.3, "ev": "model", "tm": 590.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 591.3, "ev": "model", "tm": 591.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 592.3, "ev": "model", "tm": 592.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 593.3, "ev": "model", "tm": 593.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 594.3, "ev": "model", "tm": 594.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 594.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (93 times)"}
+{"t": 595.3, "ev": "model", "tm": 595.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 596.3, "ev": "model", "tm": 596.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 597.3, "ev": "model", "tm": 597.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 598.3, "ev": "model", "tm": 598.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 599.3, "ev": "model", "tm": 599.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 599.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (94 times)"}
+{"t": 600.3, "ev": "model", "tm": 600.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 601.3, "ev": "model", "tm": 601.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 602.3, "ev": "model", "tm": 602.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 603.3, "ev": "model", "tm": 603.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 604.3, "ev": "model", "tm": 604.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 604.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (95 times)"}
+{"t": 605.3, "ev": "model", "tm": 605.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 606.3, "ev": "model", "tm": 606.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 607.3, "ev": "model", "tm": 607.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 608.3, "ev": "model", "tm": 608.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 609.3, "ev": "model", "tm": 609.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 609.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (96 times)"}
+{"t": 610.3, "ev": "model", "tm": 610.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 611.3, "ev": "model", "tm": 611.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 612.3, "ev": "model", "tm": 612.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 613.3, "ev": "model", "tm": 613.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 614.3, "ev": "model", "tm": 614.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 614.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (97 times)"}
+{"t": 615.3, "ev": "model", "tm": 615.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 616.3, "ev": "model", "tm": 616.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 617.3, "ev": "model", "tm": 617.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 618.3, "ev": "model", "tm": 618.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 619.3, "ev": "model", "tm": 619.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 619.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (98 times)"}
+{"t": 620.3, "ev": "model", "tm": 620.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 621.3, "ev": "model", "tm": 621.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 622.3, "ev": "model", "tm": 622.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 623.3, "ev": "model", "tm": 623.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 624.3, "ev": "model", "tm": 624.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 624.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (99 times)"}
+{"t": 625.3, "ev": "model", "tm": 625.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 626.3, "ev": "model", "tm": 626.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 627.3, "ev": "model", "tm": 627.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 628.3, "ev": "model", "tm": 628.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 629.3, "ev": "model", "tm": 629.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 629.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (100 times)"}
+{"t": 630.3, "ev": "model", "tm": 630.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 631.3, "ev": "model", "tm": 631.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 632.3, "ev": "model", "tm": 632.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 633.3, "ev": "model", "tm": 633.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 634.3, "ev": "model", "tm": 634.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 634.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (101 times)"}
+{"t": 635.3, "ev": "model", "tm": 635.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 636.3, "ev": "model", "tm": 636.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 637.3, "ev": "model", "tm": 637.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 638.3, "ev": "model", "tm": 638.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 639.3, "ev": "model", "tm": 639.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 639.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (102 times)"}
+{"t": 640.3, "ev": "model", "tm": 640.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 641.3, "ev": "model", "tm": 641.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 642.3, "ev": "model", "tm": 642.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 643.3, "ev": "model", "tm": 643.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 644.3, "ev": "model", "tm": 644.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 644.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (103 times)"}
+{"t": 645.3, "ev": "model", "tm": 645.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 646.3, "ev": "model", "tm": 646.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 647.3, "ev": "model", "tm": 647.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 648.3, "ev": "model", "tm": 648.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 649.3, "ev": "model", "tm": 649.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 649.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (104 times)"}
+{"t": 650.3, "ev": "model", "tm": 650.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 651.3, "ev": "model", "tm": 651.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 652.3, "ev": "model", "tm": 652.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 653.3, "ev": "model", "tm": 653.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 654.3, "ev": "model", "tm": 654.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 654.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (105 times)"}
+{"t": 655.3, "ev": "model", "tm": 655.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 656.3, "ev": "model", "tm": 656.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 657.3, "ev": "model", "tm": 657.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 658.3, "ev": "model", "tm": 658.296, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 659.352, "ev": "model", "tm": 659.332, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 659.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (106 times)"}
+{"t": 660.352, "ev": "model", "tm": 660.332, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 661.352, "ev": "model", "tm": 661.332, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 662.352, "ev": "model", "tm": 662.332, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 663.352, "ev": "model", "tm": 663.332, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 664.352, "ev": "model", "tm": 664.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 664.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (107 times)"}
+{"t": 665.352, "ev": "model", "tm": 665.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 666.352, "ev": "model", "tm": 666.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 667.352, "ev": "model", "tm": 667.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 668.352, "ev": "model", "tm": 668.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 669.352, "ev": "model", "tm": 669.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 669.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (108 times)"}
+{"t": 670.352, "ev": "model", "tm": 670.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 671.352, "ev": "model", "tm": 671.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 672.352, "ev": "model", "tm": 672.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 673.352, "ev": "model", "tm": 673.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 674.352, "ev": "model", "tm": 674.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 674.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (109 times)"}
+{"t": 675.352, "ev": "model", "tm": 675.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 676.352, "ev": "model", "tm": 676.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 677.352, "ev": "model", "tm": 677.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 678.352, "ev": "model", "tm": 678.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 679.352, "ev": "model", "tm": 679.344, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 679.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (110 times)"}
+{"t": 680.4, "ev": "model", "tm": 680.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 681.4, "ev": "model", "tm": 681.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 682.4, "ev": "model", "tm": 682.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 683.4, "ev": "model", "tm": 683.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 684.4, "ev": "model", "tm": 684.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 684.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (111 times)"}
+{"t": 685.4, "ev": "model", "tm": 685.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 686.4, "ev": "model", "tm": 686.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 687.4, "ev": "model", "tm": 687.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 688.4, "ev": "model", "tm": 688.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 689.4, "ev": "model", "tm": 689.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 689.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (112 times)"}
+{"t": 690.4, "ev": "model", "tm": 690.38, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 691.4, "ev": "model", "tm": 691.4, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 692.4, "ev": "model", "tm": 692.4, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 693.452, "ev": "model", "tm": 693.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 694.452, "ev": "model", "tm": 694.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 694.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (113 times)"}
+{"t": 695.452, "ev": "model", "tm": 695.44, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 696.5, "ev": "model", "tm": 696.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 697.5, "ev": "model", "tm": 697.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 698.5, "ev": "model", "tm": 698.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 699.5, "ev": "model", "tm": 699.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 699.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (114 times)"}
+{"t": 700.5, "ev": "model", "tm": 700.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 701.5, "ev": "model", "tm": 701.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 702.5, "ev": "model", "tm": 702.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 703.5, "ev": "model", "tm": 703.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 704.5, "ev": "model", "tm": 704.496, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 704.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (115 times)"}
+{"t": 705.552, "ev": "model", "tm": 705.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 706.552, "ev": "model", "tm": 706.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 707.552, "ev": "model", "tm": 707.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 708.552, "ev": "model", "tm": 708.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 709.552, "ev": "model", "tm": 709.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 709.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (116 times)"}
+{"t": 710.552, "ev": "model", "tm": 710.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 711.552, "ev": "model", "tm": 711.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 712.552, "ev": "model", "tm": 712.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 713.552, "ev": "model", "tm": 713.532, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 714.552, "ev": "model", "tm": 714.552, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 714.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (117 times)"}
+{"t": 715.6, "ev": "model", "tm": 715.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 716.6, "ev": "model", "tm": 716.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 717.6, "ev": "model", "tm": 717.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 718.6, "ev": "model", "tm": 718.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 719.6, "ev": "model", "tm": 719.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 719.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (118 times)"}
+{"t": 720.6, "ev": "model", "tm": 720.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 721.6, "ev": "model", "tm": 721.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 722.6, "ev": "model", "tm": 722.592, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 723.652, "ev": "model", "tm": 723.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 724.652, "ev": "model", "tm": 724.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 724.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (119 times)"}
+{"t": 725.652, "ev": "model", "tm": 725.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 726.652, "ev": "model", "tm": 726.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 727.652, "ev": "model", "tm": 727.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 728.652, "ev": "model", "tm": 728.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 729.652, "ev": "model", "tm": 729.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 729.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (120 times)"}
+{"t": 730.652, "ev": "model", "tm": 730.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 731.652, "ev": "model", "tm": 731.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 732.652, "ev": "model", "tm": 732.648, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 733.7, "ev": "model", "tm": 733.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 734.7, "ev": "model", "tm": 734.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 734.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (121 times)"}
+{"t": 735.7, "ev": "model", "tm": 735.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 736.7, "ev": "model", "tm": 736.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 737.7, "ev": "model", "tm": 737.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 738.7, "ev": "model", "tm": 738.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 739.7, "ev": "model", "tm": 739.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 739.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (122 times)"}
+{"t": 740.7, "ev": "model", "tm": 740.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 741.7, "ev": "model", "tm": 741.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 742.7, "ev": "model", "tm": 742.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 743.7, "ev": "model", "tm": 743.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 744.7, "ev": "model", "tm": 744.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 744.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (123 times)"}
+{"t": 745.7, "ev": "model", "tm": 745.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 746.7, "ev": "model", "tm": 746.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 747.7, "ev": "model", "tm": 747.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 748.7, "ev": "model", "tm": 748.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 749.7, "ev": "model", "tm": 749.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 749.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (124 times)"}
+{"t": 750.7, "ev": "model", "tm": 750.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 751.7, "ev": "model", "tm": 751.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 752.7, "ev": "model", "tm": 752.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 753.7, "ev": "model", "tm": 753.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 754.7, "ev": "model", "tm": 754.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 754.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (125 times)"}
+{"t": 755.7, "ev": "model", "tm": 755.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 756.7, "ev": "model", "tm": 756.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 757.7, "ev": "model", "tm": 757.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 758.7, "ev": "model", "tm": 758.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 759.7, "ev": "model", "tm": 759.684, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 759.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (126 times)"}
+{"t": 760.7, "ev": "model", "tm": 760.7, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 761.752, "ev": "model", "tm": 761.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 762.752, "ev": "model", "tm": 762.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 763.752, "ev": "model", "tm": 763.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 764.752, "ev": "model", "tm": 764.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 764.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (127 times)"}
+{"t": 765.752, "ev": "model", "tm": 765.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 766.752, "ev": "model", "tm": 766.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 767.752, "ev": "model", "tm": 767.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 768.752, "ev": "model", "tm": 768.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 769.752, "ev": "model", "tm": 769.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 769.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (128 times)"}
+{"t": 770.752, "ev": "model", "tm": 770.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 771.752, "ev": "model", "tm": 771.74, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 772.8, "ev": "model", "tm": 772.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 773.8, "ev": "model", "tm": 773.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 774.8, "ev": "model", "tm": 774.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 774.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (129 times)"}
+{"t": 775.8, "ev": "model", "tm": 775.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 776.8, "ev": "model", "tm": 776.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 777.8, "ev": "model", "tm": 777.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 778.8, "ev": "model", "tm": 778.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 779.8, "ev": "model", "tm": 779.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 779.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (130 times)"}
+{"t": 780.8, "ev": "model", "tm": 780.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 781.8, "ev": "model", "tm": 781.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 782.8, "ev": "model", "tm": 782.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 783.8, "ev": "model", "tm": 783.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 784.8, "ev": "model", "tm": 784.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 784.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (131 times)"}
+{"t": 785.8, "ev": "model", "tm": 785.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 786.8, "ev": "model", "tm": 786.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 787.8, "ev": "model", "tm": 787.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 788.8, "ev": "model", "tm": 788.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 789.8, "ev": "model", "tm": 789.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 789.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (132 times)"}
+{"t": 790.8, "ev": "model", "tm": 790.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 791.8, "ev": "model", "tm": 791.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 792.8, "ev": "model", "tm": 792.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 793.8, "ev": "model", "tm": 793.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 794.8, "ev": "model", "tm": 794.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 794.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (133 times)"}
+{"t": 795.8, "ev": "model", "tm": 795.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 796.8, "ev": "model", "tm": 796.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 797.8, "ev": "model", "tm": 797.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 798.8, "ev": "model", "tm": 798.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 799.8, "ev": "model", "tm": 799.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 799.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (134 times)"}
+{"t": 800.8, "ev": "model", "tm": 800.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 801.8, "ev": "model", "tm": 801.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 802.8, "ev": "model", "tm": 802.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 803.8, "ev": "model", "tm": 803.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 804.8, "ev": "model", "tm": 804.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 804.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (135 times)"}
+{"t": 805.8, "ev": "model", "tm": 805.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 806.8, "ev": "model", "tm": 806.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 807.8, "ev": "model", "tm": 807.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 808.8, "ev": "model", "tm": 808.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 809.8, "ev": "model", "tm": 809.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 809.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (136 times)"}
+{"t": 810.8, "ev": "model", "tm": 810.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 811.8, "ev": "model", "tm": 811.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 812.8, "ev": "model", "tm": 812.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 813.8, "ev": "model", "tm": 813.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 814.8, "ev": "model", "tm": 814.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 814.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (137 times)"}
+{"t": 815.8, "ev": "model", "tm": 815.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 816.8, "ev": "model", "tm": 816.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 817.8, "ev": "model", "tm": 817.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 818.8, "ev": "model", "tm": 818.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 819.8, "ev": "model", "tm": 819.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 819.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (138 times)"}
+{"t": 820.8, "ev": "model", "tm": 820.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 821.8, "ev": "model", "tm": 821.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 822.8, "ev": "model", "tm": 822.796, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 823.852, "ev": "model", "tm": 823.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 824.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (139 times)"}
+{"t": 824.852, "ev": "model", "tm": 824.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 825.852, "ev": "model", "tm": 825.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 826.852, "ev": "model", "tm": 826.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 827.852, "ev": "model", "tm": 827.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 828.852, "ev": "model", "tm": 828.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 829.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (140 times)"}
+{"t": 829.852, "ev": "model", "tm": 829.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 830.852, "ev": "model", "tm": 830.832, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 831.852, "ev": "model", "tm": 831.852, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 832.9, "ev": "model", "tm": 832.888, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 833.9, "ev": "model", "tm": 833.888, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 834.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (141 times)"}
+{"t": 834.952, "ev": "model", "tm": 834.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 835.952, "ev": "model", "tm": 835.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 836.952, "ev": "model", "tm": 836.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 837.952, "ev": "model", "tm": 837.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 838.952, "ev": "model", "tm": 838.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 839.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (142 times)"}
+{"t": 839.952, "ev": "model", "tm": 839.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 840.952, "ev": "model", "tm": 840.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 841.952, "ev": "model", "tm": 841.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 842.952, "ev": "model", "tm": 842.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 843.952, "ev": "model", "tm": 843.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 844.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (143 times)"}
+{"t": 844.952, "ev": "model", "tm": 844.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 845.952, "ev": "model", "tm": 845.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 846.952, "ev": "model", "tm": 846.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 847.952, "ev": "model", "tm": 847.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 848.952, "ev": "model", "tm": 848.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 849.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (144 times)"}
+{"t": 849.952, "ev": "model", "tm": 849.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 850.952, "ev": "model", "tm": 850.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 851.952, "ev": "model", "tm": 851.944, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 853.0, "ev": "model", "tm": 852.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 854.0, "ev": "model", "tm": 853.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 854.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (145 times)"}
+{"t": 855.0, "ev": "model", "tm": 854.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 856.0, "ev": "model", "tm": 855.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 857.0, "ev": "model", "tm": 856.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 858.0, "ev": "model", "tm": 857.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 859.0, "ev": "model", "tm": 858.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 859.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (146 times)"}
+{"t": 860.0, "ev": "model", "tm": 859.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 861.0, "ev": "model", "tm": 860.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 862.0, "ev": "model", "tm": 861.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 863.0, "ev": "model", "tm": 862.98, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 864.0, "ev": "model", "tm": 864.0, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 864.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (147 times)"}
+{"t": 865.052, "ev": "model", "tm": 865.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 866.052, "ev": "model", "tm": 866.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 867.052, "ev": "model", "tm": 867.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 868.052, "ev": "model", "tm": 868.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 869.052, "ev": "model", "tm": 869.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 869.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (148 times)"}
+{"t": 870.052, "ev": "model", "tm": 870.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 871.052, "ev": "model", "tm": 871.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 872.052, "ev": "model", "tm": 872.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 873.052, "ev": "model", "tm": 873.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 874.052, "ev": "model", "tm": 874.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 874.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (149 times)"}
+{"t": 875.052, "ev": "model", "tm": 875.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 876.052, "ev": "model", "tm": 876.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 877.052, "ev": "model", "tm": 877.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 878.052, "ev": "model", "tm": 878.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 879.052, "ev": "model", "tm": 879.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 879.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (150 times)"}
+{"t": 880.052, "ev": "model", "tm": 880.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 881.052, "ev": "model", "tm": 881.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 882.052, "ev": "model", "tm": 882.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 883.052, "ev": "model", "tm": 883.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 884.052, "ev": "model", "tm": 884.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 884.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (151 times)"}
+{"t": 885.052, "ev": "model", "tm": 885.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 886.052, "ev": "model", "tm": 886.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 887.052, "ev": "model", "tm": 887.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 888.052, "ev": "model", "tm": 888.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 889.052, "ev": "model", "tm": 889.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 889.804, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (152 times)"}
+{"t": 890.052, "ev": "model", "tm": 890.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 891.052, "ev": "model", "tm": 891.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 892.052, "ev": "model", "tm": 892.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 893.052, "ev": "model", "tm": 893.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 894.052, "ev": "model", "tm": 894.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 894.808, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (153 times)"}
+{"t": 895.052, "ev": "model", "tm": 895.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 896.052, "ev": "model", "tm": 896.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 897.052, "ev": "model", "tm": 897.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 898.052, "ev": "model", "tm": 898.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 899.052, "ev": "model", "tm": 899.04, "x": 1.3, "y": 0.086, "z": 0.0}
+{"t": 899.8, "ev": "event", "code": "CLEAN_STUCK", "source": "pode3", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (154 times)"}
+{"t": 900.0, "ev": "end", "why": "limit", "shipped": 0}
+{"t": 900.0, "ev": "remove", "name": "static_box", "ok": false}

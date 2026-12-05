@@ -1,0 +1,382 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-05-15-15-09-268313-DESKTOP-6OULORO-207481
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz_server-1]: process started with pid [207545]
+[INFO] [parameter_bridge-2]: process started with pid [207546]
+[INFO] [robot_state_publisher-3]: process started with pid [207547]
+[INFO] [create-4]: process started with pid [207548]
+[INFO] [component_container_isolated-5]: process started with pid [207572]
+[INFO] [scan_filter-6]: process started with pid [207575]
+[INFO] [pode_fsm_node-7]: process started with pid [207576]
+[INFO] [sim_stand_in-8]: process started with pid [207578]
+[INFO] [wait_ready-9]: process started with pid [207579]
+[robot_state_publisher-3] [INFO] [1796451310.259101448] [pode3.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796451310.264288948] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[parameter_bridge-2] [INFO] [1796451310.340725647] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451310.341946947] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451310.345129147] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451310.347828146] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451310.351337346] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451310.353475846] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451310.754683241] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796451310.932343739] [sim_stand_in]: sim stand-in: SIM DOCK STUB and truth for ['pode3']
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[create-4] [INFO] [1796451311.073785137] [pode3.ros_gz_sim]: Entity creation successful.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796451311.165099535] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[sim_stand_in-8] [INFO] [1796451311.187521035] [pode3.peer_obstacles]: pode3: bodies of [], radius 0.075 m, standing as footprint, lane 0.3 m of []
+[INFO] [create-4]: process has finished cleanly [pid 207548]
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[pode_fsm_node-7] [INFO] [1796451311.214402735] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[scan_filter-6] [WARN] [1796451313.923466300] [pode3.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[component_container_isolated-5] [WARN] [1796451314.494717696] [pode3.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-7] [INFO] [1796451316.536699280] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[wait_ready-9] [INFO] [1796451317.705147871] [wait_ready]: all robots IDLE: ['pode3']
+[INFO] [wait_ready-9]: process has finished cleanly [pid 207579]
+[INFO] [fleet_manager_node-10]: process started with pid [208143]
+[INFO] [fake_workcell_node-11]: process started with pid [208144]
+[INFO] [fake_arm_node-12]: process started with pid [208145]
+[INFO] [fake_central_node-13]: process started with pid [208146]
+[INFO] [fleet_check-14]: process started with pid [208147]
+[fleet_check-14] [INFO] [1796451319.068690960] [recovery_probe]: recovery probe for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v3_3
+[fleet_check-14] [INFO] [1796451319.144155260] [fleet_check]: fleet check for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v3_3/fleet_check.json
+[fleet_manager_node-10] [INFO] [1796451321.288116543] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-10] [INFO] [1796451321.289062543] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[parameter_bridge-2] [INFO] [1796451321.293935343] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[fleet_manager_node-10] [INFO] [1796451323.363848326] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451328.759537983] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-10] [INFO] [1796451328.762677783] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451333.855851565] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_1
+[fleet_manager_node-10] [WARN] [1796451338.873034744] [fleet_manager]: CLEAN_OBSTACLE line 1: obstacle at (0.41, 0.46) for 5 s, skips the rest (0.07-0.45 m of the line, (0.513, 0.413)-(0.138, 0.413)), 96 cells left, retries once at the end of the lap
+[fleet_manager_node-10] [INFO] [1796451338.875871944] [fleet_manager]: CLEAN_LINE_DEFERRED line 2 (1): near obstacle at (0.41, 0.46)
+[pode_fsm_node-7] [INFO] [1796451338.876358044] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451338.876445644] [fleet_manager]: CLEAN_OBSTACLE line 2: near obstacle at (0.41, 0.46), deferred (1)
+[fleet_manager_node-10] [INFO] [1796451338.880321744] [fleet_manager]: CLEAN_LINE_DEFERRED line 3 (1): near obstacle at (0.41, 0.46)
+[fleet_manager_node-10] [WARN] [1796451338.882385544] [fleet_manager]: CLEAN_OBSTACLE line 3: near obstacle at (0.41, 0.46), deferred (1)
+[fleet_manager_node-10] [INFO] [1796451338.888428544] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451339.055271242] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_4
+[component_container_isolated-5] [ERROR] [1796451341.512884923] [pode3.controller_server]: Failed to make progress
+[component_container_isolated-5] [WARN] [1796451341.515251523] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[pode_fsm_node-7] [INFO] [1796451341.516198423] [pode3.pode_fsm]: follow_path #9 aborted: 105 
+[pode_fsm_node-7] [INFO] [1796451344.095974603] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451344.099040303] [fleet_manager]: CLEAN_OBSTACLE line 4: obstacle at (0.40, 0.43) for 5 s, skips the rest (0.00-0.45 m of the line, (0.138, 0.663)-(0.588, 0.663)), 111 cells left, retries once at the end of the lap
+[fleet_manager_node-10] [INFO] [1796451344.105551603] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-10] [INFO] [1796451344.255307802] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_5
+[fleet_manager_node-10] [INFO] [1796451352.661960883] [fleet_manager]: CLEAN_LINE_DONE line 5 (2/14)
+[fleet_manager_node-10] [INFO] [1796451352.662804583] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796451357.459436886] [fleet_manager]: CLEAN_LINE_DONE line 6 (3/14)
+[fleet_manager_node-10] [INFO] [1796451357.460341986] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796451365.256564586] [fleet_manager]: CLEAN_LINE_DONE line 7 (4/14)
+[fleet_manager_node-10] [INFO] [1796451365.259378286] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_manager_node-10] [INFO] [1796451370.182632682] [fleet_manager]: CLEAN_LINE_DONE line 8 (5/14)
+[fleet_manager_node-10] [INFO] [1796451370.183829482] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_check-14] [INFO] [1796451379.144300483] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/1603 (no zone held 0), sim 59.47 s, rtf 1.001
+[fleet_manager_node-10] [INFO] [1796451387.159840067] [fleet_manager]: CLEAN_LINE_DONE line 9 (6/14)
+[fleet_manager_node-10] [INFO] [1796451387.160939867] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451392.259769968] [fleet_manager]: CLEAN_LINE_DONE line 10 (7/14)
+[fleet_manager_node-10] [INFO] [1796451392.265567368] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451400.059478764] [fleet_manager]: CLEAN_LINE_DONE line 11 (8/14)
+[fleet_manager_node-10] [INFO] [1796451400.060543664] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451405.560976964] [fleet_manager]: CLEAN_LINE_DONE line 12 (9/14)
+[fleet_manager_node-10] [INFO] [1796451405.571090564] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451414.087038455] [fleet_manager]: CLEAN_LINE_DONE line 13 (10/14)
+[fleet_manager_node-10] [INFO] [1796451414.087928255] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'GAP_S']
+[fleet_manager_node-10] [INFO] [1796451426.658733130] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_2
+[fleet_manager_node-10] [WARN] [1796451431.655832025] [fleet_manager]: CLEAN_OBSTACLE line 2: obstacle at (0.42, 0.52) for 5 s, skips the rest (0.00-0.48 m of the line, (0.138, 0.488)-(0.613, 0.488)), 116 cells left, retries once at the end of the lap
+[fleet_manager_node-10] [INFO] [1796451431.656295425] [fleet_manager]: CLEAN_LINE_DEFERRED line 3 (2): near obstacle at (0.42, 0.52)
+[pode_fsm_node-7] [INFO] [1796451431.659161525] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451431.684559025] [fleet_manager]: CLEAN_OBSTACLE line 3: near obstacle at (0.42, 0.52), deferred (2)
+[fleet_manager_node-10] [INFO] [1796451436.663431520] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451436.855300220] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_3
+[pode_fsm_node-7] [INFO] [1796451442.863540816] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451442.879273116] [fleet_manager]: CLEAN_OBSTACLE line 3: obstacle at (0.41, 0.52) for 5 s, skips the rest (0.18-0.50 m of the line, (0.455, 0.588)-(0.138, 0.588)), 81 cells left, retries once at the end of the lap
+[fleet_manager_node-10] [INFO] [1796451442.915604916] [fleet_manager]: CLEAN_OBSTACLE_RETRY lap 1: retries 4 parts left by obstacles once: line 1 as line 14, line 4 as line 15, line 2 as line 16, line 3 as line 17
+[fleet_manager_node-10] [INFO] [1796451442.918287616] [fleet_manager]: CLEAN_SENT line 14 to clean_line_14, holds ['O_IN', 'E-1', 'E-2']
+[fleet_manager_node-10] [INFO] [1796451443.055228016] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_14
+[fleet_manager_node-10] [WARN] [1796451448.056033914] [fleet_manager]: CLEAN_OBSTACLE line 14 (retry of line 1): obstacle at (0.41, 0.51) for 5 s, retry failed (0.00-0.38 m of the line, (0.513, 0.413)-(0.138, 0.413)), 96 cells left uncovered this lap
+[fleet_manager_node-10] [INFO] [1796451448.056611614] [fleet_manager]: CLEAN_LINE_DEFERRED line 15 (1): near obstacle at (0.41, 0.51)
+[fleet_manager_node-10] [WARN] [1796451448.062207814] [fleet_manager]: CLEAN_OBSTACLE line 15: near obstacle at (0.41, 0.51), deferred (1)
+[fleet_manager_node-10] [INFO] [1796451448.063540814] [fleet_manager]: CLEAN_LINE_DEFERRED line 16 (1): near obstacle at (0.41, 0.51)
+[fleet_manager_node-10] [WARN] [1796451448.064028314] [fleet_manager]: CLEAN_OBSTACLE line 16: near obstacle at (0.41, 0.51), deferred (1)
+[fleet_manager_node-10] [INFO] [1796451448.064676514] [fleet_manager]: CLEAN_LINE_DEFERRED line 17 (1): near obstacle at (0.41, 0.51)
+[pode_fsm_node-7] [INFO] [1796451448.066933814] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451448.067371414] [fleet_manager]: CLEAN_OBSTACLE line 17: near obstacle at (0.41, 0.51), deferred (1)
+[fleet_check-14] [INFO] [1796451449.144169813] [fleet_check]: min distance None m None, stops 3 (2 while MOVING), outside held zones 0/3548 (no zone held 0), sim 129.49 s, rtf 1.001
+[fleet_manager_node-10] [INFO] [1796451453.068230713] [fleet_manager]: CLEAN_SENT line 15 to clean_line_15, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451453.255472213] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_15
+[fleet_manager_node-10] [WARN] [1796451458.255734112] [fleet_manager]: CLEAN_OBSTACLE line 15 (retry of line 4): obstacle at (0.41, 0.48) for 5 s, retry failed (0.00-0.45 m of the line, (0.138, 0.663)-(0.588, 0.663)), 111 cells left uncovered this lap
+[fleet_manager_node-10] [INFO] [1796451458.256190012] [fleet_manager]: CLEAN_LINE_DEFERRED line 16 (2): near obstacle at (0.41, 0.48)
+[fleet_manager_node-10] [WARN] [1796451458.261708712] [fleet_manager]: CLEAN_OBSTACLE line 16: near obstacle at (0.41, 0.48), deferred (2)
+[fleet_manager_node-10] [INFO] [1796451458.263373412] [fleet_manager]: CLEAN_LINE_DEFERRED line 17 (2): near obstacle at (0.41, 0.48)
+[fleet_manager_node-10] [WARN] [1796451458.263862412] [fleet_manager]: CLEAN_OBSTACLE line 17: near obstacle at (0.41, 0.48), deferred (2)
+[pode_fsm_node-7] [INFO] [1796451458.271559612] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [INFO] [1796451463.264753603] [fleet_manager]: CLEAN_SENT line 16 to clean_line_16, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451464.456525501] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_16
+[fleet_manager_node-10] [WARN] [1796451469.455943738] [fleet_manager]: CLEAN_OBSTACLE line 16 (retry of line 2): obstacle at (0.40, 0.52) for 5 s, retry failed (0.00-0.48 m of the line, (0.138, 0.488)-(0.613, 0.488)), 116 cells left uncovered this lap
+[fleet_manager_node-10] [INFO] [1796451469.456532038] [fleet_manager]: CLEAN_LINE_DEFERRED line 17 (3): near obstacle at (0.40, 0.52)
+[pode_fsm_node-7] [INFO] [1796451469.462499138] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451469.471632938] [fleet_manager]: CLEAN_OBSTACLE line 17: near obstacle at (0.40, 0.52), deferred (3)
+[fleet_manager_node-10] [INFO] [1796451474.462722967] [fleet_manager]: CLEAN_SENT line 17 to clean_line_17, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451476.055516361] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_line_17
+[fleet_manager_node-10] [WARN] [1796451481.063802944] [fleet_manager]: CLEAN_OBSTACLE line 17 (retry of line 3): obstacle at (0.39, 0.55) for 5 s, retry failed (0.03-0.32 m of the line, (0.423, 0.588)-(0.138, 0.588)), 76 cells left uncovered this lap
+[pode_fsm_node-7] [INFO] [1796451481.064115944] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [INFO] [1796451481.071875844] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'P-1', 'E-1']
+[fleet_manager_node-10] [INFO] [1796451481.255900043] [fleet_manager]: BLOCKED_WAIT stands before something on the way to E-1
+[pode_fsm_node-7] [INFO] [1796451483.270348041] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [INFO] [1796451485.256202340] [fleet_manager]: CLEAN_SENT back_nav to clean_start, holds ['O_IN', 'E-1']
+[component_container_isolated-5] [WARN] [1796451485.299029140] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-5] [WARN] [1796451486.199341739] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.249346039] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.299328239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.349507239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.399334939] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.449360639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.499348739] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.549462039] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.599373239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.649445639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.699339139] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.749374039] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.799350439] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451486.849351639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.099332739] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.149461639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.199341639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.249482239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.299371839] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.349349639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.399554239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.449341239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.499352039] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.549367439] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.599343939] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.649364839] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.699372539] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.749343639] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.799350939] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.849347239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.899338939] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.949480739] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451487.999325339] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.049376739] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.099339439] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [ERROR] [1796451488.099420239] [pode3.controller_server]: Controller patience exceeded
+[component_container_isolated-5] [WARN] [1796451488.102043839] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-5] [WARN] [1796451488.299440738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.299644538] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.5556 Hz.
+[component_container_isolated-5] [WARN] [1796451488.299817238] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.349917738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.399898438] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-7] [INFO] [1796451488.435040038] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-5] [WARN] [1796451488.450081238] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.499901738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.549904038] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[fleet_check-14] [INFO] [1796451488.585595438] [recovery_probe]: sim_time=174.632 robot=pode3 event=start episode=1 state=RECOVERING truth_x=0.462 truth_y=0.550 truth_yaw=-1.953 amcl_x=0.397 amcl_y=0.557 amcl_yaw=-2.518 err_m=0.065 yaw_err_deg=-32.394 report_age_s=-0.020
+[component_container_isolated-5] [WARN] [1796451488.599898338] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.649936738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.699898538] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.749902438] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.799890438] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.849917038] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.899912438] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.949926538] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451488.999894438] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451489.049898738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451489.099895738] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451489.149901138] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [ERROR] [1796451489.149957138] [pode3.controller_server]: Controller patience exceeded
+[component_container_isolated-5] [WARN] [1796451489.153798038] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-5] [WARN] [1796451489.315550638] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-5] [WARN] [1796451490.118712437] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.0638 Hz
+[component_container_isolated-5] [WARN] [1796451490.139182437] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.189259637] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.239250137] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.289259037] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.339247737] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.389370337] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.439344637] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-7] [INFO] [1796451490.485886737] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[component_container_isolated-5] [WARN] [1796451490.489289337] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.539272137] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[fleet_check-14] [INFO] [1796451490.585245837] [recovery_probe]: sim_time=176.628 robot=pode3 event=end episode=1 state=BLOCKED truth_x=0.462 truth_y=0.550 truth_yaw=-1.954 amcl_x=0.397 amcl_y=0.557 amcl_yaw=-2.518 err_m=0.065 yaw_err_deg=-32.335 report_age_s=-0.004 next_state=BLOCKED duration_s=1.996 max_err_m=0.065
+[component_container_isolated-5] [WARN] [1796451490.589347137] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.639259637] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[fleet_manager_node-10] [INFO] [1796451490.656422537] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_start
+[component_container_isolated-5] [WARN] [1796451490.689275537] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.739268237] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.789352237] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.839295137] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.889327736] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.939275636] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451490.989260336] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.039306736] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.089259836] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.139254536] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.189488336] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [ERROR] [1796451491.189547936] [pode3.controller_server]: Controller patience exceeded
+[component_container_isolated-5] [WARN] [1796451491.191401736] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-5] [WARN] [1796451491.299432236] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.299629436] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5000 Hz.
+[component_container_isolated-5] [WARN] [1796451491.299796036] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.349899536] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.399878336] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.449886536] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.499886336] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.549909536] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.599983636] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.649895335] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.699919635] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.749897035] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.799908435] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.849888535] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.899881335] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.949942935] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451491.999839635] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451492.049893635] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451492.099883235] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451492.149884335] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451492.199881535] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451492.250070535] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [ERROR] [1796451492.250128035] [pode3.controller_server]: Controller patience exceeded
+[component_container_isolated-5] [WARN] [1796451492.252158135] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[fleet_check-14] [INFO] [1796451492.585661234] [recovery_probe]: sim_time=178.632 robot=pode3 event=settled episode=1 state=BLOCKED truth_x=0.462 truth_y=0.550 truth_yaw=-1.954 amcl_x=0.397 amcl_y=0.557 amcl_yaw=-2.518 err_m=0.065 yaw_err_deg=-32.326 report_age_s=-0.024
+[pode_fsm_node-7] [INFO] [1796451492.667292534] [pode3.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-7] [INFO] [1796451492.680074234] [pode3.pode_fsm]: navigate_to_pose #1 canceled: 104 
+[fleet_manager_node-10] [INFO] [1796451494.656080632] [fleet_manager]: CLEAN_SENT back_nav to clean_start, holds ['O_IN', 'E-1']
+[component_container_isolated-5] [WARN] [1796451494.698709732] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451494.748907832] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451494.798796232] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451494.848873631] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451494.898794631] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451494.948900331] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451494.998792131] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.048800431] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.098794531] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.148865431] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.198797031] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.249123931] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.298820031] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.348832531] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.398795831] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.448924631] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.498794331] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.548902231] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.598794231] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.648846530] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.698843130] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451495.749047830] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [ERROR] [1796451495.749103430] [pode3.controller_server]: Controller patience exceeded
+[component_container_isolated-5] [WARN] [1796451495.750907630] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[component_container_isolated-5] [WARN] [1796451495.899214330] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.3333 Hz.
+[component_container_isolated-5] [WARN] [1796451496.099497330] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.149520930] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.349518030] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.399503430] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.449538929] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.649522429] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.699504429] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.749511729] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.899511329] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.949547729] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451496.999532729] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.049508129] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.299511428] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.349541828] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.549518728] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.599495028] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.649511028] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.849522227] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.899493826] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.949507625] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451497.999528224] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451498.049523924] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451498.999555110] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451499.049510909] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451499.649571100] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451499.699493200] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-5] [WARN] [1796451499.749605799] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[fleet_manager_node-10] [INFO] [1796451509.195835690] [fleet_manager]: CLEAN_SENT back to E-1, holds ['P-1', 'E-1']
+[fleet_check-14] [INFO] [1796451519.144158464] [fleet_check]: min distance None m None, stops 3 (2 while MOVING), outside held zones 0/5492 (no zone held 0), sim 199.48 s, rtf 1.0
+[component_container_isolated-5] [ERROR] [1796451519.210273164] [pode3.controller_server]: Failed to make progress
+[component_container_isolated-5] [WARN] [1796451519.212277064] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[pode_fsm_node-7] [INFO] [1796451519.214945064] [pode3.pode_fsm]: follow_path #65 aborted: 105 
+[pode_fsm_node-7] [INFO] [1796451519.234740964] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[fleet_check-14] [INFO] [1796451519.385507564] [recovery_probe]: sim_time=205.432 robot=pode3 event=start episode=2 state=RECOVERING truth_x=0.169 truth_y=0.278 truth_yaw=2.255 amcl_x=0.147 amcl_y=0.256 amcl_yaw=2.279 err_m=0.031 yaw_err_deg=1.327 report_age_s=-0.004
+[pode_fsm_node-7] [INFO] [1796451520.235834264] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[fleet_check-14] [INFO] [1796451520.385251664] [recovery_probe]: sim_time=206.428 robot=pode3 event=end episode=2 state=MOVING truth_x=0.169 truth_y=0.278 truth_yaw=2.120 amcl_x=0.148 amcl_y=0.258 amcl_yaw=2.155 err_m=0.028 yaw_err_deg=1.988 report_age_s=0.004 next_state=MOVING duration_s=0.996 max_err_m=0.032
+[fleet_manager_node-10] [INFO] [1796451521.462047865] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_check-14] [INFO] [1796451522.385310465] [recovery_probe]: sim_time=208.432 robot=pode3 event=settled episode=2 state=MOVING truth_x=0.160 truth_y=0.234 truth_yaw=1.366 amcl_x=0.136 amcl_y=0.219 amcl_yaw=1.385 err_m=0.028 yaw_err_deg=1.067 report_age_s=-0.016
+[fleet_manager_node-10] [INFO] [1796451524.459287464] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 203.1 s: 10/18 lines, 9 deferrals, skipped [], 0 gaps, covered 0.780 of the clean grid, at P-1, obstacles left 234 cells uncovered: line 14 (retry of line 1), line 15 (retry of line 4), line 16 (retry of line 2), line 17 (retry of line 3)
+[fleet_manager_node-10] [INFO] [1796451524.459953764] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+[INFO] [fleet_check-14]: sending signal 'SIGINT' to process[fleet_check-14]
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 207546]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 207547]
+[INFO] [fake_central_node-13]: process has finished cleanly [pid 208146]
+[INFO] [fleet_check-14]: process has finished cleanly [pid 208147]
+[INFO] [fake_arm_node-12]: process has finished cleanly [pid 208145]
+[INFO] [scan_filter-6]: process has finished cleanly [pid 207575]
+[INFO] [fake_workcell_node-11]: process has finished cleanly [pid 208144]
+[INFO] [fleet_manager_node-10]: process has finished cleanly [pid 208143]
+[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 207576]
+[INFO] [sim_stand_in-8]: process has finished cleanly [pid 207578]
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[INFO] [gz_server-1]: sending signal 'SIGINT' to process[gz_server-1]
+[robot_state_publisher-3] [INFO] [1796451568.432194345] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[fleet_check-14] {"min_distance_m": null, "min_distance_pair": null, "min_distance_at_s": null, "stops": 5, "stops_while_moving": 2, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6861, "sim_span_s": 248.76, "wall_span_s": 248.69, "real_time_factor": 1.0, "keepout_depth_m": 0.0, "keepout_zone": null, "keepout_robot": null, "keepout_at_s": null, "robots": {"pode3": {"stops": 5, "stops_while_moving": 2, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6861, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 6861}}}
+[parameter_bridge-2] [INFO] [1796451568.432789345] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-3] [INFO] [1796451568.435301845] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [ERROR] [1796451568.512958845] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [WARN] [1796451568.606650745] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.606666445] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.606672245] [pode3.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451568.607181245] [pode3.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-5] [WARN] [1796451568.607325845] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.607336645] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.607339545] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451568.607602945] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-5] [WARN] [1796451568.607755445] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.607765245] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.607768145] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451568.608034145] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [WARN] [1796451568.608169945] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.608178345] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.608180945] [pode3.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1796451568.608448745] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.608456545] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.608458945] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1796451568.608705145] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.608712545] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.608714745] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451568.696446145] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [WARN] [1796451568.931853745] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796451568.931871745] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796451568.931875045] [pode3.planner_server]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451568.932159645] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1796451568.936266645] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451568.936281245] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451568.936284045] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451568.936565645] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-5] [WARN] [1796451569.069002645] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796451569.069018445] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796451569.069021745] [pode3.planner_server]: Unable to start transition 2 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796451569.069246545] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1796451569.069361145] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796451569.069370945] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796451569.069373745] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [gz_server-1]: process has died [pid 207545, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/w5_tt75gz/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[ERROR] [component_container_isolated-5]: process has died [pid 207572, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_6ftqjzrn -r /tf:=tf -r /tf_static:=tf_static'].

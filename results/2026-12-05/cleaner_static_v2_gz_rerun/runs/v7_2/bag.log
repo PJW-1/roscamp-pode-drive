@@ -1,0 +1,24 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796451922.584125428] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796451922.584136928] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1796451922.589724628] [rosbag2_recorder]: Starting recording to '/home/pjw/gz_runs/cleaner_v2_gz_rerun/v7_2/bag'
+[INFO] [1796451922.591183928] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796451922.591200328] [rosbag2_recorder]: Recording...
+[INFO] [1796451922.591218028] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1796451926.149985808] [rosbag2_recorder]: Subscribed to topic '/pode3/tf'
+[INFO] [1796451926.151187808] [rosbag2_recorder]: Subscribed to topic '/pode3/tf_static'
+[INFO] [1796451926.154718808] [rosbag2_recorder]: Subscribed to topic '/pode3/odom'
+[INFO] [1796451926.157099408] [rosbag2_recorder]: Subscribed to topic '/pode3/scan'
+[INFO] [1796451926.158366808] [rosbag2_recorder]: Subscribed to topic '/pode3/sim/truth'
+[INFO] [1796451926.262613608] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1796451926.995710004] [rosbag2_recorder]: Subscribed to topic '/pode3/amcl_pose'
+[INFO] [1796451927.123299903] [rosbag2_recorder]: Subscribed to topic '/pode3/cmd_vel'
+[INFO] [1796451927.126842203] [rosbag2_recorder]: Subscribed to topic '/pode3/FollowWall/state'
+[INFO] [1796451927.128525703] [rosbag2_recorder]: Subscribed to topic '/pode3/FollowWall/static_watch'
+[INFO] [1796451927.133335103] [rosbag2_recorder]: Subscribed to topic '/pode3/plan'
+[INFO] [1796451935.147234366] [rosbag2_recorder]: Subscribed to topic '/central/events'
+[INFO] [1796452859.856835208] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1796452859.856984808] [rosbag2_recorder]: Pausing recording.
+[INFO] [1796452859.857030108] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796452859.862009108] [rosbag2_recorder]: Recording stopped
+[INFO] [1796452859.870437009] [rosbag2_recorder]: Event publisher thread: Exited

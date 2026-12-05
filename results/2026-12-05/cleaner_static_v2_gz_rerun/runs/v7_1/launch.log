@@ -1,0 +1,133 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-05-15-19-57-117273-DESKTOP-6OULORO-215853
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz_server-1]: process started with pid [215913]
+[INFO] [parameter_bridge-2]: process started with pid [215914]
+[INFO] [robot_state_publisher-3]: process started with pid [215915]
+[INFO] [create-4]: process started with pid [215916]
+[INFO] [component_container_isolated-5]: process started with pid [215934]
+[INFO] [scan_filter-6]: process started with pid [215935]
+[INFO] [pode_fsm_node-7]: process started with pid [215936]
+[INFO] [sim_stand_in-8]: process started with pid [215937]
+[INFO] [wait_ready-9]: process started with pid [215940]
+[robot_state_publisher-3] [INFO] [1796451598.112373667] [pode3.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796451598.120552167] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[parameter_bridge-2] [INFO] [1796451598.160660767] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451598.161787767] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451598.164688767] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451598.166584267] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451598.168422967] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451598.169326667] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796451598.170283467] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796451598.776475671] [sim_stand_in]: sim stand-in: SIM DOCK STUB and truth for ['pode3']
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[create-4] [INFO] [1796451598.973456172] [pode3.ros_gz_sim]: Entity creation successful.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796451599.015309972] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[sim_stand_in-8] [INFO] [1796451599.038172172] [pode3.peer_obstacles]: pode3: bodies of [], radius 0.075 m, standing as footprint, lane 0.3 m of []
+[pode_fsm_node-7] [INFO] [1796451599.086023872] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [create-4]: process has finished cleanly [pid 215916]
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[scan_filter-6] [WARN] [1796451601.701187586] [pode3.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[component_container_isolated-5] [WARN] [1796451602.310651689] [pode3.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-7] [INFO] [1796451604.354303697] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[wait_ready-9] [INFO] [1796451605.574234202] [wait_ready]: all robots IDLE: ['pode3']
+[INFO] [wait_ready-9]: process has finished cleanly [pid 215940]
+[INFO] [fleet_manager_node-10]: process started with pid [216432]
+[INFO] [fake_workcell_node-11]: process started with pid [216433]
+[INFO] [fake_arm_node-12]: process started with pid [216434]
+[INFO] [fake_central_node-13]: process started with pid [216435]
+[INFO] [fleet_check-14]: process started with pid [216436]
+[fleet_check-14] [INFO] [1796451606.932790508] [recovery_probe]: recovery probe for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v7_1
+[fleet_check-14] [INFO] [1796451606.988525308] [fleet_check]: fleet check for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v7_1/fleet_check.json
+[fleet_manager_node-10] [INFO] [1796451609.748150520] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-10] [INFO] [1796451609.749086420] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[parameter_bridge-2] [INFO] [1796451609.754447520] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[fleet_manager_node-10] [WARN] [1796451610.615938724] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-10] [WARN] [1796451610.616580624] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-10] [INFO] [1796451610.712382825] [fleet_manager]: ARM_STATE_BACK arm_left state back: IDLE
+[fleet_manager_node-10] [INFO] [1796451610.712820225] [fleet_manager]: ARM_STATE_BACK arm_right state back: IDLE
+[fleet_manager_node-10] [INFO] [1796451611.617049030] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451617.116532963] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-10] [INFO] [1796451617.135346563] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[component_container_isolated-5] [WARN] [1796451620.288835003] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is inf Hz.
+[fleet_manager_node-10] [INFO] [1796451624.516562864] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-10] [INFO] [1796451624.517636964] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451631.916787078] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-10] [INFO] [1796451631.921242078] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451639.513179279] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-10] [INFO] [1796451639.523161879] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796451646.719288346] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-10] [INFO] [1796451646.720147946] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-10] [INFO] [1796451652.015890005] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-10] [INFO] [1796451652.016888505] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796451656.713032941] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-10] [INFO] [1796451656.719896941] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796451664.712680075] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-10] [INFO] [1796451664.719894875] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_check-14] [INFO] [1796451666.988738182] [fleet_check]: min distance None m None, stops 0 (0 while MOVING), outside held zones 0/1587 (no zone held 0), sim 58.46 s, rtf 1.001
+[fleet_manager_node-10] [INFO] [1796451669.532440187] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-10] [INFO] [1796451669.535027287] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451686.715793177] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-10] [INFO] [1796451686.716823077] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451691.919234400] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-10] [INFO] [1796451691.920239700] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451699.712988282] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-10] [INFO] [1796451699.717501082] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451705.217218048] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-10] [INFO] [1796451705.221184748] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451713.819320040] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-10] [INFO] [1796451713.820174640] [fleet_manager]: CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796451723.144239874] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+[fleet_manager_node-10] [INFO] [1796451723.145064374] [fleet_manager]: CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+[fleet_check-14] [INFO] [1796451726.988748011] [fleet_check]: min distance None m None, stops 0 (0 while MOVING), outside held zones 0/3250 (no zone held 0), sim 118.33 s, rtf 0.999
+[fleet_manager_node-10] [INFO] [1796451731.533497054] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_1
+[fleet_manager_node-10] [INFO] [1796451736.537510399] [fleet_manager]: CLEAN_LINE_DEFERRED edge 1 (1): obstacle at (1.24, 0.08) for 5 s
+[pode_fsm_node-7] [INFO] [1796451736.555875799] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451736.564604899] [fleet_manager]: CLEAN_OBSTACLE edge 1: obstacle at (1.24, 0.08) for 5 s, 87 cells left from (1.150, 0.095), retries once when the edge legs are done
+[fleet_manager_node-10] [INFO] [1796451736.568277199] [fleet_manager]: CLEAN_EDGE_BACK backs off the edge to (1.088, 0.138)
+[fleet_manager_node-10] [INFO] [1796451736.569117099] [fleet_manager]: CLEAN_SENT edge_back to clean_edge_back, holds ['GAP_S']
+[fleet_manager_node-10] [INFO] [1796451736.736075601] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_back
+[fleet_manager_node-10] [INFO] [1796451737.845937011] [fleet_manager]: CLEAN_SENT edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451737.935830411] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_2
+[fleet_manager_node-10] [INFO] [1796451742.977710082] [fleet_manager]: CLEAN_LINE_DEFERRED edge 2 (1): obstacle at (1.26, 0.11) for 5 s
+[pode_fsm_node-7] [INFO] [1796451742.979575882] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796451743.008087183] [fleet_manager]: CLEAN_OBSTACLE edge 2: obstacle at (1.26, 0.11) for 5 s, 134 cells left from (1.166, 0.129), retries once when the edge legs are done
+[fleet_manager_node-10] [INFO] [1796451743.013809983] [fleet_manager]: CLEAN_SENT edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'E-1']
+[fleet_manager_node-10] [INFO] [1796451743.136700885] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_3
+[component_container_isolated-5] [ERROR] [1796451772.061788486] [pode3.controller_server]: Failed to make progress
+[component_container_isolated-5] [WARN] [1796451772.063578786] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[pode_fsm_node-7] [INFO] [1796451772.064863286] [pode3.pode_fsm]: follow_path #80 aborted: 105 
+[pode_fsm_node-7] [INFO] [1796451772.103865686] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[fleet_check-14] [INFO] [1796451772.254092685] [recovery_probe]: sim_time=170.520 robot=pode3 event=start episode=1 state=RECOVERING truth_x=0.121 truth_y=0.323 truth_yaw=-0.761 amcl_x=0.094 amcl_y=0.318 amcl_yaw=-0.776 err_m=0.027 yaw_err_deg=-0.859 report_age_s=-0.024
+[pode_fsm_node-7] [INFO] [1796451773.156265978] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[fleet_check-14] [INFO] [1796451773.253898978] [recovery_probe]: sim_time=171.520 robot=pode3 event=end episode=1 state=MOVING truth_x=0.124 truth_y=0.320 truth_yaw=-0.754 amcl_x=0.098 amcl_y=0.314 amcl_yaw=-0.767 err_m=0.027 yaw_err_deg=-0.698 report_age_s=-0.016 next_state=MOVING duration_s=1.000 max_err_m=0.027
+[fleet_manager_node-10] [INFO] [1796451773.660708575] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 3 (2/4)
+[fleet_manager_node-10] [INFO] [1796451773.671727375] [fleet_manager]: CLEAN_SENT edge 1 to clean_edge_1, holds ['O_IN', 'GAP_S', 'Q2', 'E-1', 'E-2']
+[fleet_check-14] [INFO] [1796451775.253622863] [recovery_probe]: sim_time=173.520 robot=pode3 event=settled episode=1 state=MOVING truth_x=0.177 truth_y=0.315 truth_yaw=0.174 amcl_x=0.152 amcl_y=0.309 amcl_yaw=0.165 err_m=0.026 yaw_err_deg=-0.527 report_age_s=0.000
+[fleet_manager_node-10] [INFO] [1796451790.733869310] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_1
+[fleet_manager_node-10] [WARN] [1796451795.748104396] [fleet_manager]: CLEAN_OBSTACLE edge 1: obstacle at (1.25, 0.12) for 5 s, retry failed, gives up this lap, 87 cells left uncovered this lap
+[fleet_manager_node-10] [INFO] [1796451795.765226695] [fleet_manager]: CLEAN_EDGE_BACK backs off the edge to (1.088, 0.138)
+[pode_fsm_node-7] [INFO] [1796451795.765290995] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [INFO] [1796451795.816402795] [fleet_manager]: CLEAN_SENT edge_back to clean_edge_back, holds ['GAP_S']
+[fleet_manager_node-10] [INFO] [1796451795.943200793] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_back
+[fleet_check-14] [INFO] [1796451796.989093679] [fleet_check]: min distance None m None, stops 4 (3 while MOVING), outside held zones 0/5194 (no zone held 0), sim 188.32 s, rtf 1.0
+[fleet_manager_node-10] [INFO] [1796451797.262337776] [fleet_manager]: CLEAN_SENT edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796451797.346887775] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_2
+[fleet_manager_node-10] [INFO] [1796451809.683488375] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 2 (3/4)
+[fleet_manager_node-10] [INFO] [1796451809.685545075] [fleet_manager]: CLEAN_EDGE_DONE lap 1: 3/4 edge legs, skipped [1]
+[fleet_manager_node-10] [INFO] [1796451809.753108175] [fleet_manager]: CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1', 'E-2']
+[fleet_manager_node-10] [WARN] [1796451809.758590075] [fleet_manager]: tick took 111.7 ms, over the 100 ms period (4 events waited, inbox peak 6)
+[fleet_manager_node-10] [INFO] [1796451834.144533857] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_manager_node-10] [INFO] [1796451837.448335966] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 227.6 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 3/4, obstacles left 27 cells uncovered: edge 1
+[fleet_manager_node-10] [INFO] [1796451837.456897167] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[fleet_check-14] [INFO] [1796451856.989243329] [fleet_check]: min distance None m None, stops 5 (4 while MOVING), outside held zones 0/6861 (no zone held 0), sim 248.33 s, rtf 1.0

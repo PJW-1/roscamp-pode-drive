@@ -1,0 +1,343 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-05-15-42-50-900274-DESKTOP-6OULORO-222031
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz_server-1]: process started with pid [222091]
+[INFO] [parameter_bridge-2]: process started with pid [222092]
+[INFO] [robot_state_publisher-3]: process started with pid [222093]
+[INFO] [create-4]: process started with pid [222094]
+[INFO] [component_container_isolated-5]: process started with pid [222120]
+[INFO] [scan_filter-6]: process started with pid [222121]
+[INFO] [pode_fsm_node-7]: process started with pid [222122]
+[INFO] [sim_stand_in-8]: process started with pid [222123]
+[INFO] [wait_ready-9]: process started with pid [222124]
+[create-4] [INFO] [1796452971.885061758] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[robot_state_publisher-3] [INFO] [1796452971.886938057] [pode3.robot_state_publisher]: Robot initialized
+[parameter_bridge-2] [INFO] [1796452971.944545499] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796452971.945636498] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796452971.948295995] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796452971.950033694] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796452971.951877792] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796452971.952586791] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796452971.953667790] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796452972.565820680] [sim_stand_in]: sim stand-in: SIM DOCK STUB and truth for ['pode3']
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[create-4] [INFO] [1796452972.685494061] [pode3.ros_gz_sim]: Entity creation successful.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[sim_stand_in-8] [INFO] [1796452972.789494557] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[INFO] [create-4]: process has finished cleanly [pid 222094]
+[sim_stand_in-8] [INFO] [1796452972.814251432] [pode3.peer_obstacles]: pode3: bodies of [], radius 0.075 m, standing as footprint, lane 0.3 m of []
+[pode_fsm_node-7] [INFO] [1796452972.834952012] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[scan_filter-6] [WARN] [1796452975.528169289] [pode3.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[component_container_isolated-5] [WARN] [1796452975.961990089] [pode3.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-7] [INFO] [1796452978.006146788] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[wait_ready-9] [INFO] [1796452979.126390387] [wait_ready]: all robots IDLE: ['pode3']
+[INFO] [wait_ready-9]: process has finished cleanly [pid 222124]
+[INFO] [fleet_manager_node-10]: process started with pid [222333]
+[INFO] [fake_workcell_node-11]: process started with pid [222334]
+[INFO] [fake_arm_node-12]: process started with pid [222335]
+[INFO] [fake_central_node-13]: process started with pid [222336]
+[INFO] [fleet_check-14]: process started with pid [222337]
+[fleet_check-14] [INFO] [1796452979.892070051] [recovery_probe]: recovery probe for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v7_3
+[fleet_check-14] [INFO] [1796452979.951800861] [fleet_check]: fleet check for ['pode3'] -> /home/pjw/gz_runs/cleaner_v2_gz_rerun/v7_3/fleet_check.json
+[fleet_manager_node-10] [INFO] [1796452983.091070384] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-10] [INFO] [1796452983.092079984] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[parameter_bridge-2] [INFO] [1796452983.097523285] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[fleet_manager_node-10] [INFO] [1796452985.051282911] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796452990.454904365] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-10] [INFO] [1796452990.455744165] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1796452997.942995827] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-10] [INFO] [1796452997.943906227] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796453005.346806232] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-10] [INFO] [1796453005.347630032] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796453013.046204261] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-10] [INFO] [1796453013.053487361] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1796453020.246742641] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-10] [INFO] [1796453020.247575440] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-10] [INFO] [1796453025.541083952] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-10] [INFO] [1796453025.548002552] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796453030.244347250] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-10] [INFO] [1796453030.249854350] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1796453038.140125497] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-10] [INFO] [1796453038.146933797] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_check-14] [INFO] [1796453039.952000250] [fleet_check]: min distance None m None, stops 0 (0 while MOVING), outside held zones 0/1580 (no zone held 0), sim 59.98 s, rtf 1.0
+[fleet_manager_node-10] [INFO] [1796453042.761990976] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-10] [INFO] [1796453042.763272376] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796453060.246657242] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-10] [INFO] [1796453060.251274542] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796453065.943906962] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-10] [INFO] [1796453065.950605762] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1796453073.540334134] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-10] [INFO] [1796453073.545717034] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796453079.145892904] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-10] [INFO] [1796453079.146721004] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [INFO] [1796453087.647691518] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-10] [INFO] [1796453087.741136418] [fleet_manager]: CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-10] [WARN] [1796453087.743348718] [fleet_manager]: tick took 102.5 ms, over the 100 ms period (2 events waited, inbox peak 5)
+[fleet_manager_node-10] [INFO] [1796453096.964911006] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+[fleet_manager_node-10] [INFO] [1796453096.965734006] [fleet_manager]: CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+[fleet_check-14] [INFO] [1796453099.952015901] [fleet_check]: min distance None m None, stops 0 (0 while MOVING), outside held zones 0/3243 (no zone held 0), sim 119.84 s, rtf 0.999
+[fleet_manager_node-10] [INFO] [1796453105.257920497] [fleet_manager]: BLOCKED_WAIT stands before something on the way to clean_edge_1
+[fleet_manager_node-10] [INFO] [1796453110.258944897] [fleet_manager]: CLEAN_LINE_DEFERRED edge 1 (1): obstacle at (1.24, 0.11) for 5 s
+[fleet_manager_node-10] [WARN] [1796453110.268827097] [fleet_manager]: CLEAN_OBSTACLE edge 1: obstacle at (1.24, 0.11) for 5 s, 88 cells left from (1.142, 0.091), retries once when the edge legs are done
+[fleet_manager_node-10] [WARN] [1796453110.270134297] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (1 times)
+[pode_fsm_node-7] [INFO] [1796453110.272270597] [pode3.pode_fsm]: goal ended: CANCELED
+[fleet_manager_node-10] [WARN] [1796453115.257488701] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (2 times)
+[fleet_manager_node-10] [WARN] [1796453120.257510502] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (3 times)
+[fleet_manager_node-10] [WARN] [1796453125.258003557] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (4 times)
+[fleet_manager_node-10] [WARN] [1796453130.257745530] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (5 times)
+[fleet_manager_node-10] [WARN] [1796453135.257633091] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (6 times)
+[fleet_manager_node-10] [WARN] [1796453140.257538604] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (7 times)
+[fleet_manager_node-10] [WARN] [1796453145.257710202] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (8 times)
+[fleet_manager_node-10] [WARN] [1796453150.257739012] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (9 times)
+[fleet_manager_node-10] [WARN] [1796453155.257352334] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (10 times)
+[fleet_manager_node-10] [WARN] [1796453160.257406882] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (11 times)
+[fleet_manager_node-10] [WARN] [1796453165.258064733] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (12 times)
+[fleet_check-14] [INFO] [1796453169.952021881] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/5187 (no zone held 0), sim 189.83 s, rtf 0.999
+[fleet_manager_node-10] [WARN] [1796453170.257697584] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (13 times)
+[fleet_manager_node-10] [WARN] [1796453175.257276236] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (14 times)
+[fleet_manager_node-10] [WARN] [1796453180.257441185] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (15 times)
+[fleet_manager_node-10] [WARN] [1796453185.257614508] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (16 times)
+[fleet_manager_node-10] [WARN] [1796453190.257260289] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (17 times)
+[fleet_manager_node-10] [WARN] [1796453195.257518827] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (18 times)
+[fleet_manager_node-10] [WARN] [1796453200.257677311] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (19 times)
+[fleet_manager_node-10] [WARN] [1796453205.257684608] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (20 times)
+[fleet_manager_node-10] [WARN] [1796453210.257956323] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (21 times)
+[fleet_manager_node-10] [WARN] [1796453215.257577440] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (22 times)
+[fleet_manager_node-10] [WARN] [1796453220.257830959] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (23 times)
+[fleet_manager_node-10] [WARN] [1796453225.257710373] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (24 times)
+[fleet_check-14] [INFO] [1796453229.952128731] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/6854 (no zone held 0), sim 249.84 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453230.257856424] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (25 times)
+[fleet_manager_node-10] [WARN] [1796453235.257654811] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (26 times)
+[fleet_manager_node-10] [WARN] [1796453240.258272786] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (27 times)
+[fleet_manager_node-10] [WARN] [1796453245.257596178] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (28 times)
+[fleet_manager_node-10] [WARN] [1796453250.257863286] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (29 times)
+[fleet_manager_node-10] [WARN] [1796453255.257520210] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (30 times)
+[fleet_manager_node-10] [WARN] [1796453260.257507843] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (31 times)
+[fleet_manager_node-10] [WARN] [1796453265.258414192] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (32 times)
+[fleet_manager_node-10] [WARN] [1796453270.264355523] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (33 times)
+[fleet_manager_node-10] [WARN] [1796453275.358437734] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (34 times)
+[fleet_manager_node-10] [WARN] [1796453280.360690931] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (35 times)
+[fleet_manager_node-10] [WARN] [1796453285.361014130] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (36 times)
+[fleet_manager_node-10] [WARN] [1796453290.358470141] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (37 times)
+[fleet_manager_node-10] [WARN] [1796453295.359776251] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (38 times)
+[fleet_check-14] [INFO] [1796453299.952271361] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/8799 (no zone held 0), sim 319.86 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453300.360989257] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (39 times)
+[fleet_manager_node-10] [WARN] [1796453305.362650503] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (40 times)
+[fleet_manager_node-10] [WARN] [1796453310.358851423] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (41 times)
+[fleet_manager_node-10] [WARN] [1796453315.358664515] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (42 times)
+[fleet_manager_node-10] [WARN] [1796453320.362470008] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (43 times)
+[fleet_manager_node-10] [WARN] [1796453325.361485730] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (44 times)
+[fleet_manager_node-10] [WARN] [1796453330.364780793] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (45 times)
+[fleet_manager_node-10] [WARN] [1796453335.364136118] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (46 times)
+[fleet_manager_node-10] [WARN] [1796453340.358832525] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (47 times)
+[fleet_manager_node-10] [WARN] [1796453345.357991533] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (48 times)
+[fleet_manager_node-10] [WARN] [1796453350.358253885] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (49 times)
+[fleet_manager_node-10] [WARN] [1796453355.362610080] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (50 times)
+[fleet_check-14] [INFO] [1796453359.952626267] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/10465 (no zone held 0), sim 379.84 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453360.363348067] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (51 times)
+[fleet_manager_node-10] [WARN] [1796453365.360037465] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (52 times)
+[fleet_manager_node-10] [WARN] [1796453370.364421658] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (53 times)
+[fleet_manager_node-10] [WARN] [1796453375.361105452] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (54 times)
+[fleet_manager_node-10] [WARN] [1796453380.360067545] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (55 times)
+[fleet_manager_node-10] [WARN] [1796453385.360846437] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (56 times)
+[fleet_manager_node-10] [WARN] [1796453390.358289333] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (57 times)
+[fleet_manager_node-10] [WARN] [1796453395.364584634] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (58 times)
+[fleet_manager_node-10] [WARN] [1796453400.362585928] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (59 times)
+[fleet_manager_node-10] [WARN] [1796453405.359148526] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (60 times)
+[fleet_manager_node-10] [WARN] [1796453410.368430137] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (61 times)
+[fleet_manager_node-10] [WARN] [1796453415.361728851] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (62 times)
+[fleet_manager_node-10] [WARN] [1796453420.361000968] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (63 times)
+[fleet_manager_node-10] [WARN] [1796453425.361909583] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (64 times)
+[fleet_check-14] [INFO] [1796453429.952073910] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/12410 (no zone held 0), sim 449.86 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453430.360590213] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (65 times)
+[fleet_manager_node-10] [WARN] [1796453435.361903161] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (66 times)
+[fleet_manager_node-10] [WARN] [1796453440.358063672] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (67 times)
+[fleet_manager_node-10] [WARN] [1796453445.362201282] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (68 times)
+[fleet_manager_node-10] [WARN] [1796453450.360988504] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (69 times)
+[fleet_manager_node-10] [WARN] [1796453455.358388431] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (70 times)
+[fleet_manager_node-10] [WARN] [1796453460.360843959] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (71 times)
+[fleet_manager_node-10] [WARN] [1796453465.360560266] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (72 times)
+[fleet_manager_node-10] [WARN] [1796453470.357505973] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (73 times)
+[fleet_manager_node-10] [WARN] [1796453475.360919880] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (74 times)
+[fleet_manager_node-10] [WARN] [1796453480.360396586] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (75 times)
+[fleet_manager_node-10] [WARN] [1796453485.361070591] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (76 times)
+[fleet_manager_node-10] [WARN] [1796453490.361056897] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (77 times)
+[fleet_manager_node-10] [WARN] [1796453495.366162503] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (78 times)
+[fleet_check-14] [INFO] [1796453499.952149410] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/14354 (no zone held 0), sim 519.84 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453500.361106010] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (79 times)
+[fleet_manager_node-10] [WARN] [1796453505.364210014] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (80 times)
+[fleet_manager_node-10] [WARN] [1796453510.364924018] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (81 times)
+[fleet_manager_node-10] [WARN] [1796453515.357966021] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (82 times)
+[fleet_manager_node-10] [WARN] [1796453520.363485126] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (83 times)
+[fleet_manager_node-10] [WARN] [1796453525.362012432] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (84 times)
+[fleet_manager_node-10] [WARN] [1796453530.362315337] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (85 times)
+[fleet_manager_node-10] [WARN] [1796453535.363112828] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (86 times)
+[fleet_manager_node-10] [WARN] [1796453540.358533308] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (87 times)
+[fleet_manager_node-10] [WARN] [1796453545.360227563] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (88 times)
+[fleet_manager_node-10] [WARN] [1796453550.360805416] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (89 times)
+[fleet_manager_node-10] [WARN] [1796453555.361270367] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (90 times)
+[fleet_manager_node-10] [WARN] [1796453560.362949616] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (91 times)
+[fleet_manager_node-10] [WARN] [1796453565.357993676] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (92 times)
+[fleet_check-14] [INFO] [1796453569.952298177] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/16299 (no zone held 0), sim 589.86 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453570.361571278] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (93 times)
+[fleet_manager_node-10] [WARN] [1796453575.361496485] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (94 times)
+[fleet_manager_node-10] [WARN] [1796453580.360989096] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (95 times)
+[fleet_manager_node-10] [WARN] [1796453585.361613012] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (96 times)
+[fleet_manager_node-10] [WARN] [1796453590.363844526] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (97 times)
+[fleet_manager_node-10] [WARN] [1796453595.364381937] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (98 times)
+[fleet_manager_node-10] [WARN] [1796453600.358325549] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (99 times)
+[fleet_manager_node-10] [WARN] [1796453605.362399062] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (100 times)
+[fleet_manager_node-10] [WARN] [1796453610.360497078] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (101 times)
+[fleet_manager_node-10] [WARN] [1796453615.357770691] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (102 times)
+[fleet_manager_node-10] [WARN] [1796453620.357892803] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (103 times)
+[fleet_manager_node-10] [WARN] [1796453625.361815627] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (104 times)
+[fleet_manager_node-10] [WARN] [1796453630.358218348] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (105 times)
+[fleet_manager_node-10] [WARN] [1796453635.361077162] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (106 times)
+[fleet_check-14] [INFO] [1796453639.952028297] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/18243 (no zone held 0), sim 659.84 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453640.358071901] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (107 times)
+[fleet_manager_node-10] [WARN] [1796453645.361053045] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (108 times)
+[fleet_manager_node-10] [WARN] [1796453650.360822788] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (109 times)
+[fleet_manager_node-10] [WARN] [1796453655.357977924] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (110 times)
+[fleet_manager_node-10] [WARN] [1796453660.361722354] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (111 times)
+[fleet_manager_node-10] [WARN] [1796453665.363103260] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (112 times)
+[fleet_manager_node-10] [WARN] [1796453670.363872867] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (113 times)
+[fleet_manager_node-10] [WARN] [1796453675.361991575] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (114 times)
+[fleet_manager_node-10] [WARN] [1796453680.360744482] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (115 times)
+[fleet_manager_node-10] [WARN] [1796453685.362014690] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (116 times)
+[fleet_manager_node-10] [WARN] [1796453690.365122798] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (117 times)
+[fleet_manager_node-10] [WARN] [1796453695.364779506] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (118 times)
+[fleet_check-14] [INFO] [1796453699.952012613] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/19910 (no zone held 0), sim 719.86 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453700.361136414] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (119 times)
+[fleet_manager_node-10] [WARN] [1796453705.364997797] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (120 times)
+[fleet_manager_node-10] [WARN] [1796453710.358247084] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (121 times)
+[fleet_manager_node-10] [WARN] [1796453715.361865676] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (122 times)
+[fleet_manager_node-10] [WARN] [1796453720.358203368] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (123 times)
+[fleet_manager_node-10] [WARN] [1796453725.363906863] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (124 times)
+[fleet_manager_node-10] [WARN] [1796453730.358943367] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (125 times)
+[fleet_manager_node-10] [WARN] [1796453735.362045670] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (126 times)
+[fleet_manager_node-10] [WARN] [1796453740.358374272] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (127 times)
+[fleet_manager_node-10] [WARN] [1796453745.364311659] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (128 times)
+[fleet_manager_node-10] [WARN] [1796453750.361453846] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (129 times)
+[fleet_manager_node-10] [WARN] [1796453755.362318934] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (130 times)
+[fleet_check-14] [INFO] [1796453759.952029834] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/21576 (no zone held 0), sim 779.83 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453760.361887935] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (131 times)
+[fleet_manager_node-10] [WARN] [1796453765.364354739] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (132 times)
+[fleet_manager_node-10] [WARN] [1796453770.360134345] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (133 times)
+[fleet_manager_node-10] [WARN] [1796453775.361976854] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (134 times)
+[fleet_manager_node-10] [WARN] [1796453780.361231965] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (135 times)
+[fleet_manager_node-10] [WARN] [1796453785.358089860] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (136 times)
+[fleet_manager_node-10] [WARN] [1796453790.359032456] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (137 times)
+[fleet_manager_node-10] [WARN] [1796453795.360792255] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (138 times)
+[fleet_manager_node-10] [WARN] [1796453800.361041758] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (139 times)
+[fleet_manager_node-10] [WARN] [1796453805.358241964] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (140 times)
+[fleet_manager_node-10] [WARN] [1796453810.358939576] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (141 times)
+[fleet_manager_node-10] [WARN] [1796453815.361949084] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (142 times)
+[fleet_manager_node-10] [WARN] [1796453820.358162288] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (143 times)
+[fleet_manager_node-10] [WARN] [1796453825.358183986] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (144 times)
+[fleet_check-14] [INFO] [1796453829.952166185] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/23521 (no zone held 0), sim 849.85 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453830.367164186] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (145 times)
+[fleet_manager_node-10] [WARN] [1796453835.360853990] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (146 times)
+[fleet_manager_node-10] [WARN] [1796453840.364228591] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (147 times)
+[fleet_manager_node-10] [WARN] [1796453845.364735592] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (148 times)
+[fleet_manager_node-10] [WARN] [1796453850.359020696] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (149 times)
+[fleet_manager_node-10] [WARN] [1796453855.362113301] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (150 times)
+[fleet_manager_node-10] [WARN] [1796453860.358783205] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (151 times)
+[fleet_manager_node-10] [WARN] [1796453865.359177297] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (152 times)
+[fleet_manager_node-10] [WARN] [1796453870.364399472] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (153 times)
+[fleet_manager_node-10] [WARN] [1796453875.360688920] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (154 times)
+[fleet_manager_node-10] [WARN] [1796453880.361860910] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (155 times)
+[fleet_manager_node-10] [WARN] [1796453885.360676812] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (156 times)
+[fleet_manager_node-10] [WARN] [1796453890.360923514] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (157 times)
+[fleet_manager_node-10] [WARN] [1796453895.364862217] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (158 times)
+[fleet_check-14] [INFO] [1796453899.952247120] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/25465 (no zone held 0), sim 919.84 s, rtf 1.0
+[fleet_manager_node-10] [WARN] [1796453900.360617520] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (159 times)
+[fleet_manager_node-10] [WARN] [1796453905.364943322] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (160 times)
+[fleet_manager_node-10] [WARN] [1796453910.360530624] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (161 times)
+[fleet_manager_node-10] [WARN] [1796453915.361467527] [fleet_manager]: CLEAN_STUCK cannot back off the edge: the way back does not pass the sweep, stands still (162 times)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+[INFO] [fleet_check-14]: sending signal 'SIGINT' to process[fleet_check-14]
+[ERROR] [fake_arm_node-12]: process has died [pid 222335, exit code -2, cmd '/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/fake_robots/fake_arm_node --ros-args -r __node:=fake_arm_ship --params-file /tmp/launch_params_pj139vxb'].
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 222092]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 222093]
+[INFO] [fake_central_node-13]: process has finished cleanly [pid 222336]
+[INFO] [fleet_check-14]: process has finished cleanly [pid 222337]
+[INFO] [scan_filter-6]: process has finished cleanly [pid 222121]
+[INFO] [fake_workcell_node-11]: process has finished cleanly [pid 222334]
+[INFO] [sim_stand_in-8]: process has finished cleanly [pid 222123]
+[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 222122]
+[INFO] [fleet_manager_node-10]: process has finished cleanly [pid 222333]
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[INFO] [gz_server-1]: sending signal 'SIGINT' to process[gz_server-1]
+[robot_state_publisher-3] [INFO] [1796453920.283468529] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[fake_arm_node-12] Traceback (most recent call last):
+[fake_arm_node-12]   File "/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/fake_robots/fake_arm_node", line 33, in <module>
+[fake_arm_node-12]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_arm_node')())
+[fake_arm_node-12]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-12]   File "/home/pjw/gg_build/w5_tt75gz/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_arm_node.py", line 203, in main
+[fake_arm_node-12]     executor.shutdown()
+[fake_arm_node-12]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 1055, in shutdown
+[fake_arm_node-12]     success: bool = super().shutdown(timeout_sec)
+[fake_arm_node-12]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-12]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 292, in shutdown
+[fake_arm_node-12]     with self._shutdown_lock:
+[fake_arm_node-12] KeyboardInterrupt
+[fake_arm_node-12] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[parameter_bridge-2] [INFO] [1796453920.283729829] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] [INFO] [1796453920.287909629] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[fleet_check-14] {"min_distance_m": null, "min_distance_pair": null, "min_distance_at_s": null, "stops": 1, "stops_while_moving": 1, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 26030, "sim_span_s": 940.18, "wall_span_s": 940.29, "real_time_factor": 1.0, "keepout_depth_m": 0.0, "keepout_zone": null, "keepout_robot": null, "keepout_at_s": null, "robots": {"pode3": {"stops": 1, "stops_while_moving": 1, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 26030, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 26030}}}
+[robot_state_publisher-3] [INFO] [1796453920.284676629] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-5] [ERROR] [1796453920.362817729] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [WARN] [1796453920.432099429] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.432118229] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.432124429] [pode3.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.432480029] [pode3.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-5] [WARN] [1796453920.432629829] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.432640229] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.432643329] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.432855929] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-5] [WARN] [1796453920.432978929] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.432988329] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.432991129] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.433208829] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [WARN] [1796453920.433312029] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.433318529] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.433320829] [pode3.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1796453920.433573029] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.433579229] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.433581329] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1796453920.433839929] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.433847429] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.433849829] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.562290429] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [WARN] [1796453920.804288229] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796453920.804305929] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796453920.804309129] [pode3.planner_server]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.804599129] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1796453920.809156729] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.809169629] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.809172429] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.809449429] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-5] [WARN] [1796453920.956218129] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [WARN] [1796453920.956253229] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-5] [ERROR] [1796453920.956257929] [pode3.planner_server]: Unable to start transition 2 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1796453920.956501529] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1796453920.956627629] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1796453920.956636629] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1796453920.956639429] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [gz_server-1]: process has died [pid 222091, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/w5_tt75gz/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[ERROR] [component_container_isolated-5]: process has died [pid 222120, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_7rdovjsg -r /tf:=tf -r /tf_static:=tf_static'].

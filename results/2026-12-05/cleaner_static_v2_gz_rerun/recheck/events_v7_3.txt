@@ -1,0 +1,197 @@
+7.6 ": "INFO", "code": "CLEAN_LAP_START", "detail": "lap 1, 14 lines (0 gaps)", "robot": "pode3"}
+7.6 ": "INFO", "code": "CLEAN_SENT", "detail": "out to clean_start, holds ['P-1', 'E-1']", "robot": "pode3"}
+9.6 ": "INFO", "code": "CLEAN_SENT", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']", "robot": "pode3"}
+15.008 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 0 (1/14)", "robot": "pode3"}
+15.008 ": "INFO", "code": "CLEAN_SENT", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']", "robot": "pode3"}
+22.5 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 1 (2/14)", "robot": "pode3"}
+22.5 ": "INFO", "code": "CLEAN_SENT", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+29.9 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 2 (3/14)", "robot": "pode3"}
+29.9 ": "INFO", "code": "CLEAN_SENT", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+37.6 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 3 (4/14)", "robot": "pode3"}
+37.6 ": "INFO", "code": "CLEAN_SENT", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+44.8 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 4 (5/14)", "robot": "pode3"}
+44.8 ": "INFO", "code": "CLEAN_SENT", "detail": "line 5 to clean_line_5, holds ['O_IN']", "robot": "pode3"}
+50.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 5 (6/14)", "robot": "pode3"}
+50.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 6 to clean_line_6, holds ['M_E']", "robot": "pode3"}
+54.8 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 6 (7/14)", "robot": "pode3"}
+54.8 ": "INFO", "code": "CLEAN_SENT", "detail": "line 7 to clean_line_7, holds ['M_E']", "robot": "pode3"}
+62.7 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 7 (8/14)", "robot": "pode3"}
+62.7 ": "INFO", "code": "CLEAN_SENT", "detail": "line 8 to clean_line_8, holds []", "robot": "pode3"}
+67.3 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 8 (9/14)", "robot": "pode3"}
+67.3 ": "INFO", "code": "CLEAN_SENT", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']", "robot": "pode3"}
+84.8 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 9 (10/14)", "robot": "pode3"}
+84.8 ": "INFO", "code": "CLEAN_SENT", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']", "robot": "pode3"}
+90.5 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 10 (11/14)", "robot": "pode3"}
+90.5 ": "INFO", "code": "CLEAN_SENT", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']", "robot": "pode3"}
+98.1 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 11 (12/14)", "robot": "pode3"}
+98.1 ": "INFO", "code": "CLEAN_SENT", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+103.7 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 12 (13/14)", "robot": "pode3"}
+103.7 ": "INFO", "code": "CLEAN_SENT", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+112.2 ": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 13 (14/14)", "robot": "pode3"}
+112.2 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+121.4 ": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 0 (1/4)", "robot": "pode3"}
+121.4 ": "INFO", "code": "CLEAN_SENT", "detail": "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']", "robot": "pode3"}
+134.7 ": "INFO", "code": "CLEAN_LINE_DEFERRED", "detail": "edge 1 (1): obstacle at (1.24, 0.11) for 5 s", "robot": "pode3"}
+134.7 ": "WARN", "code": "CLEAN_OBSTACLE", "detail": "edge 1: obstacle at (1.24, 0.11) for 5 s, 88 cells left from (1.142, 0.091), retries once when the edge legs are done", "robot": "pode3"}
+134.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (1 times)", "robot": "pode3"}
+139.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (2 times)", "robot": "pode3"}
+144.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (3 times)", "robot": "pode3"}
+149.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (4 times)", "robot": "pode3"}
+154.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (5 times)", "robot": "pode3"}
+159.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (6 times)", "robot": "pode3"}
+164.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (7 times)", "robot": "pode3"}
+169.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (8 times)", "robot": "pode3"}
+174.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (9 times)", "robot": "pode3"}
+179.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (10 times)", "robot": "pode3"}
+184.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (11 times)", "robot": "pode3"}
+189.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (12 times)", "robot": "pode3"}
+194.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (13 times)", "robot": "pode3"}
+199.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (14 times)", "robot": "pode3"}
+204.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (15 times)", "robot": "pode3"}
+209.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (16 times)", "robot": "pode3"}
+214.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (17 times)", "robot": "pode3"}
+219.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (18 times)", "robot": "pode3"}
+224.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (19 times)", "robot": "pode3"}
+229.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (20 times)", "robot": "pode3"}
+234.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (21 times)", "robot": "pode3"}
+239.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (22 times)", "robot": "pode3"}
+244.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (23 times)", "robot": "pode3"}
+249.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (24 times)", "robot": "pode3"}
+254.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (25 times)", "robot": "pode3"}
+259.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (26 times)", "robot": "pode3"}
+264.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (27 times)", "robot": "pode3"}
+269.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (28 times)", "robot": "pode3"}
+274.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (29 times)", "robot": "pode3"}
+279.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (30 times)", "robot": "pode3"}
+284.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (31 times)", "robot": "pode3"}
+289.7 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (32 times)", "robot": "pode3"}
+294.704 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (33 times)", "robot": "pode3"}
+299.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (34 times)", "robot": "pode3"}
+304.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (35 times)", "robot": "pode3"}
+309.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (36 times)", "robot": "pode3"}
+314.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (37 times)", "robot": "pode3"}
+319.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (38 times)", "robot": "pode3"}
+324.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (39 times)", "robot": "pode3"}
+329.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (40 times)", "robot": "pode3"}
+334.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (41 times)", "robot": "pode3"}
+339.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (42 times)", "robot": "pode3"}
+344.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (43 times)", "robot": "pode3"}
+349.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (44 times)", "robot": "pode3"}
+354.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (45 times)", "robot": "pode3"}
+359.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (46 times)", "robot": "pode3"}
+364.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (47 times)", "robot": "pode3"}
+369.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (48 times)", "robot": "pode3"}
+374.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (49 times)", "robot": "pode3"}
+379.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (50 times)", "robot": "pode3"}
+384.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (51 times)", "robot": "pode3"}
+389.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (52 times)", "robot": "pode3"}
+394.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (53 times)", "robot": "pode3"}
+399.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (54 times)", "robot": "pode3"}
+404.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (55 times)", "robot": "pode3"}
+409.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (56 times)", "robot": "pode3"}
+414.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (57 times)", "robot": "pode3"}
+419.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (58 times)", "robot": "pode3"}
+424.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (59 times)", "robot": "pode3"}
+429.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (60 times)", "robot": "pode3"}
+434.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (61 times)", "robot": "pode3"}
+439.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (62 times)", "robot": "pode3"}
+444.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (63 times)", "robot": "pode3"}
+449.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (64 times)", "robot": "pode3"}
+454.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (65 times)", "robot": "pode3"}
+459.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (66 times)", "robot": "pode3"}
+464.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (67 times)", "robot": "pode3"}
+469.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (68 times)", "robot": "pode3"}
+474.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (69 times)", "robot": "pode3"}
+479.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (70 times)", "robot": "pode3"}
+484.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (71 times)", "robot": "pode3"}
+489.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (72 times)", "robot": "pode3"}
+494.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (73 times)", "robot": "pode3"}
+499.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (74 times)", "robot": "pode3"}
+504.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (75 times)", "robot": "pode3"}
+509.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (76 times)", "robot": "pode3"}
+514.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (77 times)", "robot": "pode3"}
+519.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (78 times)", "robot": "pode3"}
+524.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (79 times)", "robot": "pode3"}
+529.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (80 times)", "robot": "pode3"}
+534.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (81 times)", "robot": "pode3"}
+539.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (82 times)", "robot": "pode3"}
+544.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (83 times)", "robot": "pode3"}
+549.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (84 times)", "robot": "pode3"}
+554.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (85 times)", "robot": "pode3"}
+559.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (86 times)", "robot": "pode3"}
+564.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (87 times)", "robot": "pode3"}
+569.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (88 times)", "robot": "pode3"}
+574.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (89 times)", "robot": "pode3"}
+579.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (90 times)", "robot": "pode3"}
+584.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (91 times)", "robot": "pode3"}
+589.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (92 times)", "robot": "pode3"}
+594.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (93 times)", "robot": "pode3"}
+599.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (94 times)", "robot": "pode3"}
+604.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (95 times)", "robot": "pode3"}
+609.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (96 times)", "robot": "pode3"}
+614.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (97 times)", "robot": "pode3"}
+619.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (98 times)", "robot": "pode3"}
+624.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (99 times)", "robot": "pode3"}
+629.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (100 times)", "robot": "pode3"}
+634.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (101 times)", "robot": "pode3"}
+639.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (102 times)", "robot": "pode3"}
+644.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (103 times)", "robot": "pode3"}
+649.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (104 times)", "robot": "pode3"}
+654.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (105 times)", "robot": "pode3"}
+659.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (106 times)", "robot": "pode3"}
+664.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (107 times)", "robot": "pode3"}
+669.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (108 times)", "robot": "pode3"}
+674.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (109 times)", "robot": "pode3"}
+679.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (110 times)", "robot": "pode3"}
+684.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (111 times)", "robot": "pode3"}
+689.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (112 times)", "robot": "pode3"}
+694.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (113 times)", "robot": "pode3"}
+699.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (114 times)", "robot": "pode3"}
+704.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (115 times)", "robot": "pode3"}
+709.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (116 times)", "robot": "pode3"}
+714.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (117 times)", "robot": "pode3"}
+719.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (118 times)", "robot": "pode3"}
+724.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (119 times)", "robot": "pode3"}
+729.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (120 times)", "robot": "pode3"}
+734.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (121 times)", "robot": "pode3"}
+739.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (122 times)", "robot": "pode3"}
+744.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (123 times)", "robot": "pode3"}
+749.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (124 times)", "robot": "pode3"}
+754.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (125 times)", "robot": "pode3"}
+759.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (126 times)", "robot": "pode3"}
+764.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (127 times)", "robot": "pode3"}
+769.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (128 times)", "robot": "pode3"}
+774.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (129 times)", "robot": "pode3"}
+779.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (130 times)", "robot": "pode3"}
+784.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (131 times)", "robot": "pode3"}
+789.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (132 times)", "robot": "pode3"}
+794.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (133 times)", "robot": "pode3"}
+799.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (134 times)", "robot": "pode3"}
+804.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (135 times)", "robot": "pode3"}
+809.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (136 times)", "robot": "pode3"}
+814.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (137 times)", "robot": "pode3"}
+819.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (138 times)", "robot": "pode3"}
+824.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (139 times)", "robot": "pode3"}
+829.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (140 times)", "robot": "pode3"}
+834.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (141 times)", "robot": "pode3"}
+839.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (142 times)", "robot": "pode3"}
+844.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (143 times)", "robot": "pode3"}
+849.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (144 times)", "robot": "pode3"}
+854.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (145 times)", "robot": "pode3"}
+859.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (146 times)", "robot": "pode3"}
+864.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (147 times)", "robot": "pode3"}
+869.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (148 times)", "robot": "pode3"}
+874.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (149 times)", "robot": "pode3"}
+879.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (150 times)", "robot": "pode3"}
+884.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (151 times)", "robot": "pode3"}
+889.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (152 times)", "robot": "pode3"}
+894.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (153 times)", "robot": "pode3"}
+899.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (154 times)", "robot": "pode3"}
+904.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (155 times)", "robot": "pode3"}
+909.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (156 times)", "robot": "pode3"}
+914.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (157 times)", "robot": "pode3"}
+919.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (158 times)", "robot": "pode3"}
+924.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (159 times)", "robot": "pode3"}
+929.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (160 times)", "robot": "pode3"}
+934.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (161 times)", "robot": "pode3"}
+939.8 ": "WARN", "code": "CLEAN_STUCK", "detail": "cannot back off the edge: the way back does not pass the sweep, stands still (162 times)", "robot": "pode3"}
