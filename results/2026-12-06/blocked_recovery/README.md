@@ -136,11 +136,15 @@ for f in sorted(glob.glob("legs/*.json")):
 
 ## 7. 시험 (이 브랜치에서 돌린 것)
 
-8절에 실제 출력의 끝을 적었다.
+- 새 시험은 고치기 전에 먼저 써서 실패를 봤다: `test_nav_config.py`의 새 시험 13개가 `AttributeError`(함수 없음)로 실패, `test_blocked_recovery.py` 9개가 `TypeError`(파라미터 없음)로 실패했다. 고친 뒤 모두 통과했다. [확정]
+- 새 시험: `pode/pode_nav_config/test/test_nav_config.py`(트리 구조 · 나머지 그대로 · 충돌 검사 거리 · 값 검사), `test_nav2_launch.py`(기본 끔이면 패키지 파일 그대로, 켜면 고른 트리의 사본, `mppi_timed`와 함께, 잘못된 값 거절), `pode/pode_fsm/test/test_blocked_recovery.py`(끄면 그대로, 켜면 후진 동안만 `RECOVERING` · `backup`, `follow_path` · goal 없음 · pode_fsm 자신의 교착 처리는 바뀌지 않음), `test_launch.py`, `sim/fleet_gz_sim/test/test_one_pode_wiring.py`(두 곳에 함께 감, 오타 거절).
 
-## 8. 검증 기록
+## 8. 검증 기록 (2026-12-06 04시대, WSL, `~/gg_build/w6-recovery`, ROS_DOMAIN_ID 72)
 
-(아래 채움)
+- `colcon build --packages-up-to pode_nav_config pode_fsm fleet_gz_sim`: `Summary: 12 packages finished [3min 15s]`. [확정]
+- `colcon test`(세 패키지): pode_fsm `tests="672" failures="0" errors="0" skipped="6"`, fleet_gz_sim `tests="696" failures="0" errors="0"`. [확정]
+- pode_nav_config는 colcon test에서 두 시험 파일이 결과 파일을 내지 못했다("The test did not generate a result file"). 같은 install을 source하고 pytest로 직접 돌리면 `test_nav_config.py` `92 passed in 178.33s`, `test_nav2_launch.py` `92 passed in 74.68s`다. 둘 다 `ament_add_pytest_test`의 기본 시간 한도(60 s)를 넘는다. `test_nav_config.py`는 Windows에서 1.6 s라, WSL에서 `/mnt/c` 위 저장소를 `rglob`으로 훑는 시험이 시간을 쓰는 것으로 본다. [확정: 숫자] [추측: 원인과, main에서도 한도를 넘는지는 확인하지 않았다] 시간 한도는 늘리지 않았다.
+- Windows `python -m pytest pode/pode_nav_config/test/test_nav_config.py -q`: `91 passed, 1 skipped`(건너뛴 것은 `/opt/ros/jazzy` 트리와 견주는 시험). `pode/pode_fsm/test/test_blocked_recovery.py`: `9 passed`. [확정]
 
 ## 9. 남은 것
 
