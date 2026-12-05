@@ -41,14 +41,16 @@ def ros():
     rclpy.try_shutdown()
 
 
-def _manager(helper, calls, success=True):
-    """success가 목록이면 STARTUP마다 차례로 그 값을 돌려준다(RESET은 늘 성공)."""
+def _manager(helper, calls, success=True, reset_ok=True, answer_after_s=0.0):
+    """success가 목록이면 STARTUP마다 차례로 그 값을 돌려준다. RESET은 reset_ok.
+    answer_after_s만큼 늦게 답한다(manager가 노드를 켜는 데 오래 걸리는 것)."""
     answers = list(success) if isinstance(success, (list, tuple)) else None
 
     def handle(request, response):
         calls.append((time.monotonic(), request.command))
+        time.sleep(answer_after_s)
         if request.command != ManageLifecycleNodes.Request.STARTUP:
-            response.success = True
+            response.success = reset_ok
         else:
             response.success = answers.pop(0) if answers is not None else success
         return response
@@ -56,14 +58,25 @@ def _manager(helper, calls, success=True):
                                  "lifecycle_manager_navigation/manage_nodes", handle)
 
 
-def _gate(ns, executor, result, delay_s=0.0):
+class Log:
+    """logger 흉내: 수준별로 글을 모은다."""
+
+    def __init__(self):
+        self.lines = []
+
+    def __getattr__(self, level):
+        return lambda text: self.lines.append((level, text))
+
+
+def _gate(ns, executor, result, delay_s=0.0, module=None, logger=None, stopped=None):
     # launch에서는 launch_ros의 노드다. 여기서는 helper와 같은 executor가 spin한다
     node = rclpy.create_node("gate", namespace=ns)
     executor.add_node(node)
-    work = _module().start_after_server
+    work = (module or _module()).start_after_server
+    more = () if stopped is None else (stopped,)
     thread = threading.Thread(target=lambda: result.append(work(
         node, f"{ns}/compute_path_keep", f"{ns}/lifecycle_manager_navigation", delay_s,
-        node.get_logger())), daemon=True)
+        logger or node.get_logger(), *more)), daemon=True)
     thread.start()
     return node, thread
 
@@ -168,5 +181,59 @@ def test_stopping_the_launch_ends_the_wait_without_a_startup(ros):
     stop.set()
     thread.join(timeout=5.0)
     assert result == [False] and calls == []
+    executor.remove_node(node)
+    node.destroy_node()
+
+
+def test_a_slow_startup_is_waited_for_and_never_sent_twice(ros):
+    """manager가 오래 걸려도 같은 답을 기다린다. 시간 상한이 없으니 RESET도 둘째 STARTUP도 없다."""
+    ns, helper, executor = ros
+    calls, result, log = [], [], Log()
+    _manager(helper, calls, answer_after_s=6.0)
+    server = _server(helper)
+    module = _module()
+    module.CALL_TIMEOUT_S = 1.0  # 예전 코드의 상한(600초)을 짧게 해도 기다려야 한다
+    node, thread = _gate(ns, executor, result, module=module, logger=log)
+    thread.join(timeout=20.0)
+    assert result == [True]
+    time.sleep(2.0)
+    assert [c for _, c in calls] == [STARTUP]
+    assert any(level == "warning" and "startup" in text for level, text in log.lines)
+    server.destroy()
+    executor.remove_node(node)
+    node.destroy_node()
+
+
+def test_a_failed_reset_stops_without_another_startup(ros):
+    ns, helper, executor = ros
+    calls, result, log = [], [], Log()
+    _manager(helper, calls, success=[False, True], reset_ok=False)
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result, logger=log)
+    thread.join(timeout=15.0)
+    assert result == [False]
+    time.sleep(2.0)
+    assert [c for _, c in calls] == [STARTUP, RESET]
+    errors = [text for level, text in log.lines if level == "error"]
+    assert any("stays off" in text and "restart" in text for text in errors)
+    server.destroy()
+    executor.remove_node(node)
+    node.destroy_node()
+
+
+def test_stopping_the_launch_ends_the_wait_for_a_startup_answer(ros):
+    ns, helper, executor = ros
+    calls, result = [], []
+    _manager(helper, calls, answer_after_s=8.0)
+    server = _server(helper)
+    stop = threading.Event()
+    node, thread = _gate(ns, executor, result, stopped=stop.is_set)
+    time.sleep(2.0)
+    assert [c for _, c in calls] == [STARTUP]
+    stop.set()
+    thread.join(timeout=3.0)
+    assert not thread.is_alive() and result == [False]
+    assert [c for _, c in calls] == [STARTUP]
+    server.destroy()
     executor.remove_node(node)
     node.destroy_node()

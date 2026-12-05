@@ -11,15 +11,16 @@ from launch.action import Action
 
 WAIT_S = 1.0
 LOG_EVERY_S = 5.0
-CALL_TIMEOUT_S = 600.0  # manager가 노드 넷을 켜는 동안(실물 Pi4는 수십 초)
 POLL_S = 0.05
 
 
 def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: False) -> bool:
     """delay_s를 기다리고, server(절대 action 이름)가 보이면 manager(절대 이름)를 켠다.
-    STARTUP 바로 앞에서 서버를 다시 보고(plan_keep은 respawn한다), STARTUP이 실패하면
-    RESET으로 노드를 되돌린 뒤 서버를 다시 기다려 다시 켠다. 성공한 뒤에는 다시 보내지 않는다.
-    node는 다른 곳에서 spin되고 있어야 한다(응답을 받으려고). 켰으면 참, 멈추면 거짓."""
+    STARTUP 바로 앞에서 서버를 다시 보고(plan_keep은 respawn한다), manager의 답은 시간
+    상한 없이 기다린다(5초마다 경고). STARTUP이 실패로 답하면 RESET을 보내고, RESET이 성공으로
+    답해야 서버를 다시 기다려 다시 켠다. RESET도 실패하면 더 하지 않는다(주행 쪽은 꺼진 채).
+    성공한 뒤에는 다시 보내지 않는다. node는 다른 곳에서 spin되고 있어야 한다(응답을 받으려고).
+    켰으면 참, 멈추거나 포기하면 거짓."""
     from nav2_msgs.action import ComputePathToPose
     from nav2_msgs.srv import ManageLifecycleNodes
     from rclpy.action import ActionClient
@@ -34,12 +35,24 @@ def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: F
     action = ActionClient(node, ComputePathToPose, server)
     client = node.create_client(ManageLifecycleNodes, f"{manager}/manage_nodes")
 
-    def call(command):
+    def call(command, what):
+        """manager의 답(참·거짓). launch가 멈추면 None, 답 대신 예외면 거짓으로 본다."""
         future = client.call_async(ManageLifecycleNodes.Request(command=command))
-        end = time.monotonic() + CALL_TIMEOUT_S
-        while not future.done() and time.monotonic() < end and not stopped():
+        begun = said = time.monotonic()
+        while not future.done():
+            if stopped():
+                future.cancel()
+                return None
+            if time.monotonic() - said >= LOG_EVERY_S:
+                said = time.monotonic()
+                logger.warning(f"{manager} {what} has not answered after"
+                               f" {said - begun:.0f} s, still waiting")
             time.sleep(POLL_S)
-        return future.done() and future.result() is not None and future.result().success
+        try:
+            return bool(future.result().success)
+        except Exception as error:  # noqa: BLE001  답을 받지 못함: 다시 보내지 않는다
+            logger.error(f"{manager} {what} gave no answer: {error!r}")
+            return False
 
     try:
         started = said = time.monotonic()
@@ -55,14 +68,22 @@ def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: F
                 continue
             logger.info(f"{server} is up after {time.monotonic() - started:.1f} s,"
                         f" starting {manager}")
-            if call(ManageLifecycleNodes.Request.STARTUP):
+            started_ok = call(ManageLifecycleNodes.Request.STARTUP, "startup")
+            if started_ok is None:
+                return False
+            if started_ok:
                 logger.info(f"{manager} startup succeeded")
                 return True
-            if stopped():
-                break
-            # 실패한 bringup은 노드를 반쯤 켠 채 둔다. RESET으로 되돌린 뒤 다시 기다린다
-            logger.error(f"{manager} startup failed, resetting and waiting for {server} again")
-            call(ManageLifecycleNodes.Request.RESET)
+            # 실패한 bringup은 노드를 반쯤 켠 채 둔다. RESET이 성공해야 다시 켠다
+            logger.error(f"{manager} startup failed, resetting it")
+            reset_ok = call(ManageLifecycleNodes.Request.RESET, "reset")
+            if reset_ok is None:
+                return False
+            if not reset_ok:
+                logger.error(f"{manager} reset failed too: navigation stays off,"
+                             " restart the robot launch")
+                return False
+            logger.warning(f"{manager} reset, waiting for {server} to start it again")
         return False
     finally:
         node.destroy_client(client)
