@@ -1,0 +1,70 @@
+chain_g9 wait 07:17:40
+run_1 start 2026-12-05T11:00:16+09:00 domain 93 when start commit e4cfe386
+bag did not stop in 30 s, kill -9
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 326, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 300, in main
+    export_bag(args.export)
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 92, in export_bag
+    info = yaml.safe_load((bag / "metadata.yaml").read_text(encoding="utf-8"))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/pjw/gz_runs/people_g9/run_1/bag/metadata.yaml'
+run_1 end 2026-12-05T11:10:56+09:00 launch exit 1 () scenario FAIL: shipped 0, partial 0, held 0 of 1 in 600 s, results
+run_1: FAIL INVALID mode=None contacts=None box_min=None robot_box_after=None stop=None reroute_s=None reroute_goal=None same_as_order=None arrive=None passed_before=None passed_box=None no truth.jsonl; no people_wait.jsonl
+G9 INCOMPLETE
+run_2 start 2026-12-05T11:10:57+09:00 domain 93 when start commit e4cfe386
+bag did not stop in 30 s, kill -9
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 326, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 300, in main
+    export_bag(args.export)
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 92, in export_bag
+    info = yaml.safe_load((bag / "metadata.yaml").read_text(encoding="utf-8"))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/pjw/gz_runs/people_g9/run_2/bag/metadata.yaml'
+run_2 end 2026-12-05T11:21:37+09:00 launch exit 1 () scenario FAIL: shipped 0, partial 0, held 0 of 1 in 600 s, results
+run_2: FAIL INVALID mode=None contacts=None box_min=None robot_box_after=None stop=None reroute_s=None reroute_goal=None same_as_order=None arrive=None passed_before=None passed_box=None no truth.jsonl; no people_wait.jsonl
+G9 INCOMPLETE
+run_3 start 2026-12-05T11:21:38+09:00 domain 93 when start commit e4cfe386
+bag did not stop in 30 s, kill -9
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 326, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 300, in main
+    export_bag(args.export)
+  File "/mnt/c/Users/pjw/ros2camp/wt/w5-g9/results/2026-12-05/people_stop_g9/judge_g9.py", line 92, in export_bag
+    info = yaml.safe_load((bag / "metadata.yaml").read_text(encoding="utf-8"))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/pjw/gz_runs/people_g9/run_3/bag/metadata.yaml'
+run_3 end 2026-12-05T11:32:18+09:00 launch exit 1 () scenario FAIL: shipped 0, partial 0, held 0 of 1 in 600 s, results
+run_3: FAIL INVALID mode=None contacts=None box_min=None robot_box_after=None stop=None reroute_s=None reroute_goal=None same_as_order=None arrive=None passed_before=None passed_box=None no truth.jsonl; no people_wait.jsonl
+G9 INCOMPLETE
+run_1: FAIL INVALID mode=None contacts=None box_min=None robot_box_after=None stop=None reroute_s=None reroute_goal=None same_as_order=None arrive=None passed_before=None passed_box=None no truth.jsonl; no people_wait.jsonl
+run_2: FAIL INVALID mode=None contacts=None box_min=None robot_box_after=None stop=None reroute_s=None reroute_goal=None same_as_order=None arrive=None passed_before=None passed_box=None no truth.jsonl; no people_wait.jsonl
+run_3: FAIL INVALID mode=None contacts=None box_min=None robot_box_after=None stop=None reroute_s=None reroute_goal=None same_as_order=None arrive=None passed_before=None passed_box=None no truth.jsonl; no people_wait.jsonl
+G9 INVALID
+judge start rc=1
+G9 DONE 11:32:19

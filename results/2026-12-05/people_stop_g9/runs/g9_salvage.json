@@ -1,0 +1,113 @@
+{
+  "verdict": "INVALID",
+  "runs": [
+    {
+      "run": "run_1",
+      "path": "/home/pjw/gz_runs/people_g9/run_1",
+      "mode": "start",
+      "valid": false,
+      "invalid": [
+        "truth gap 5.444 s at the end of [1.04, 600.20] > 0.1 s"
+      ],
+      "pass": false,
+      "fails": [
+        "no stop in front of the box"
+      ],
+      "contacts": 0,
+      "box_min_m": 0.31,
+      "box_t": 1.116,
+      "contact_from_t": 1.044,
+      "robot_box_m_after": 0.463,
+      "stop_t": null,
+      "blocked_t": null,
+      "mark_t": null,
+      "mark": null,
+      "reroute_t": null,
+      "reroute_s": null,
+      "reroute": null,
+      "goal": "W",
+      "reroute_goal": null,
+      "goal_is_order_goal": null,
+      "arrive_t": null,
+      "passed_before": false,
+      "passed_box": null,
+      "south_min_y": null,
+      "people_wait": {
+        "samples": 2970,
+        "true": 0
+      }
+    },
+    {
+      "run": "run_2",
+      "path": "/home/pjw/gz_runs/people_g9/run_2",
+      "mode": "start",
+      "valid": false,
+      "invalid": [
+        "truth gap 5.544 s at the end of [1.04, 600.30] > 0.1 s"
+      ],
+      "pass": false,
+      "fails": [
+        "no stop in front of the box"
+      ],
+      "contacts": 0,
+      "box_min_m": 0.3199,
+      "box_t": 1.116,
+      "contact_from_t": 1.044,
+      "robot_box_m_after": 0.463,
+      "stop_t": null,
+      "blocked_t": null,
+      "mark_t": null,
+      "mark": null,
+      "reroute_t": null,
+      "reroute_s": null,
+      "reroute": null,
+      "goal": "W",
+      "reroute_goal": null,
+      "goal_is_order_goal": null,
+      "arrive_t": null,
+      "passed_before": false,
+      "passed_box": null,
+      "south_min_y": null,
+      "people_wait": {
+        "samples": 2969,
+        "true": 0
+      }
+    },
+    {
+      "run": "run_3",
+      "path": "/home/pjw/gz_runs/people_g9/run_3",
+      "mode": "start",
+      "valid": false,
+      "invalid": [
+        "truth gap 5.944 s at the end of [1.04, 600.70] > 0.1 s"
+      ],
+      "pass": false,
+      "fails": [
+        "no stop in front of the box"
+      ],
+      "contacts": 0,
+      "box_min_m": 0.3178,
+      "box_t": 1.116,
+      "contact_from_t": 1.044,
+      "robot_box_m_after": 0.463,
+      "stop_t": null,
+      "blocked_t": null,
+      "mark_t": null,
+      "mark": null,
+      "reroute_t": null,
+      "reroute_s": null,
+      "reroute": null,
+      "goal": "W",
+      "reroute_goal": null,
+      "goal_is_order_goal": null,
+      "arrive_t": null,
+      "passed_before": false,
+      "passed_box": null,
+      "south_min_y": null,
+      "people_wait": {
+        "samples": 2969,
+        "true": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+time_s,level,source,code,detail
+5.156000000000001,NOTE,order_board,RUN_MODE,RUN
+7.1000000000000005,INFO,pode1,ZONE_GRANTED,HALL to Q2
+7.168,INFO,pode1,ORDER_SENT,"pode1-1: base to Q2, horizon to W"
+7.172000000000001,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:
+26.204,INFO,pode1,SEGMENT_DONE,pode1-1 seq 1 (nav_goal) to M_E
+26.204,INFO,pode1,ZONE_GRANTED,HALL to Q1
+26.208000000000002,INFO,pode1,ORDER_UPDATED,pode1-1 update 1: base to Q1
+32.1,INFO,pode1,SEGMENT_DONE,pode1-1 seq 2 (nav_goal) to Q2
+32.1,INFO,pode1,ZONE_GRANTED,HALL+WORK_DOCK to W
+32.104,INFO,pode1,ORDER_UPDATED,pode1-1 update 2: base to W
+37.400000000000006,INFO,pode1,SEGMENT_DONE,pode1-1 seq 3 (follow_path) to Q1
+39.400000000000006,INFO,pode1,SEGMENT_DONE,pode1-1 seq 4 (follow_path) to W
+39.6,WARN,pode1,GOAL_RETRY,"DOCK_FAILED, attempt 1"
+41.800000000000004,WARN,pode1,GOAL_RETRY,"DOCK_FAILED, attempt 2"
+44.0,ERROR,pode1,GOAL_FAILED,DOCK_FAILED after 3 attempts
+44.008,ERROR,pode1,ROBOT_ISOLATED,"DOCK_FAILED; holds ['HALL', 'WORK_DOCK']"
+44.008,WARN,fleet_manager,NO_ROBOT_AVAILABLE,['G9-001'] wait and no robot can take them

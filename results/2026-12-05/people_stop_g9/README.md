@@ -1,5 +1,7 @@
 # TT-73 관제 판 G9 준비 (2026-12-05, 판 전)
 
+> **판 결과(12-05 11:00 ~ 11:32, 7절): G9 판정 못 함.** `start` 세 판 모두 장면이 생기지 않았다. 미리 놓인 상자를 Nav2가 처음부터 비켜 가 상자에 0.31 m보다 가까이 가지 않았고(2절 위험 그대로), 사람 앞 정지는 한 번도 서지 않았다(`people_wait` 참 0). 그 뒤 W 도킹이 세 판 모두 `DOCK_UNAVAILABLE`로 실패해 주문을 끝내지 못했다. 판 스크립트가 시뮬 도킹 대역(`sim_dock_stub:=true`)을 켜지 않은 [확정] 준비 결함이다. `entry` 참고 판은 돌리지 않았다(7.4절).
+
 기준: `docs/people_stop_criteria_2026-12-05.md` 6절(G9) · 7절. 판은 아직 돌리지 않았다. 이 폴더는 시나리오 · 실행 스크립트 · 판정 스크립트만 둔다.
 바탕 `0f2e09ed`(`feat/people-stop-2026-12-05`), 브랜치 `exp/people-stop-g9-2026-12-05`.
 
@@ -144,3 +146,39 @@ Codex 3회차(`2f9f092c..e4cfe386` 검토)가 남긴 지적이다. 고침-검토
 | 3 | `place_box.py:103` · `judge_g9.py:184` 생성 뒤 새 truth를 못 받으면 `after_truth: false`인데 판정기가 보지 않는다 | 상자가 놓이기 전 정지를 상자 앞 정지로 칠 수 있다(놓치는 실패) | 판마다 `box_placed.json`의 `after_truth`를 본다. false인 판은 무효로 적는다 |
 | 4 | `judge_g9.py:196` 새 truth 시각을 상자 시각으로 쓴다 | 생성과 새 truth 사이에 관제가 뜨거나 로봇이 움직이면 정상 start 판이 무효(거짓 무효) | 무효 까닭이 "fleet started before the box" · "moved before the box"면 관제 시작 · 첫 움직임 시각을 `sim_t_call`과 견준다. `sim_t_call` 뒤면 유효로 적는다 |
 | 5 | `place_box.py:26` start 모드 1.0 s 기다림 | 그 1 s 안에 관제가 뜨면 무효 | 4번과 같은 손 확인 |
+
+## 7. 판 결과 (12-05 11:00 ~ 11:32, 판 뒤)
+
+- 판: `run_g9.sh`를 `G9_WHEN=start`, `G9_COMMIT=e4cfe386`, 도메인 93으로 세 번(주 세션 `chain_g9.sh`, 통로 판이 끝난 뒤 바로). 빌드 `~/gg_build/w5_people`(사람 앞 정지 `0f2e09ed` 위, 관제 장면 `gz_v7_g9.yaml`).
+- 판 시각: run_1 11:00:16 ~ 11:10:56, run_2 11:10:57 ~ 11:21:37, run_3 11:21:38 ~ 11:32:18(`runs/chain_g9.log`).
+- **판정: 판정 못 함(장면이 생기지 않음 + 준비 결함 둘).** 판 전 결정 2번의 "장면이 생기지 않아 판정 못 함"에 해당한다.
+
+### 7.1 판별 결과
+
+| 판 | 상자 놓음 | 상자와 가장 가까이 | 사람 앞 정지(`people_wait` 참) | 관제 사건 | 주문 | 판정 도구 |
+|---|---|---|---|---|---|---|
+| run_1 | 시뮬 1.12 s, (0.952, 0.595), 로봇은 O_IN | 0.31 m | 0 / 2970 표본 | M_E 26.2 s → Q2 32.1 s → Q1 37.4 s → W 39.4 s, 도킹 3번 실패 → 44.0 s `GOAL_FAILED` · `ROBOT_ISOLATED` | 0/1, 600 s 시간 초과 | INVALID: 끝 truth 틈 5.44 s, `no stop in front of the box` |
+| run_2 | 같음 | 0.32 m | 0 | 같은 꼴(W 38.4 s, 43.0 s 고립) | 0/1 | 같음(틈 5.54 s) |
+| run_3 | 같음 | 0.318 m | 0 | 같은 꼴(W 39.6 s, 44.2 s 고립) | 0/1 | 같음(틈 5.94 s) |
+
+출처: `runs/run_<n>/place_box.out`, `events.csv`, `summary.json`, `runs/g9_salvage.json`.
+
+### 7.2 장면이 생기지 않은 까닭 [확정]
+
+- 상자는 주문(시뮬 약 7 s)보다 먼저(1.12 s) 놓였다. Nav2 전역 경로는 처음부터 상자를 costmap에서 보고 비켜 가는 길을 짰고, 로봇은 상자에 0.31 m보다 가까이 가지 않은 채 M_E에 닿았다(26 s). 2절에 적은 위험("미리 놓인 상자는 Nav2가 비켜 간다", 판 전 [추측])이 그대로 일어났다.
+- 그래서 사람 앞 정지는 한 번도 서지 않았고(`people_wait` 참 0), BLOCKED · `ZONE_MARKED_BLOCKED` · REROUTE도 없었다.
+
+### 7.3 준비 결함 둘 [확정]
+
+1. **도킹 대역을 켜지 않았다.** `run_g9.sh:53-55`의 launch 줄에 `sim_dock_stub:=true`가 없다. 기본값은 false다(`sim/fleet_gz_sim/launch/gz.launch.py:48`). 대역이 없으면 `pode_fsm`이 도킹 요청에 언제나 `DOCK_UNAVAILABLE`로 답한다(`pode/pode_fsm/pode_fsm/core.py:198-201`). 그래서 세 판 모두 W에서 `DOCK_FAILED`를 세 번 내고 고립됐고, 주문을 끝내지 못해 600 s까지 갔다. 판 전 headless 확인(6절)은 상자 장면만 보고 도킹까지는 보지 않아 이 결함을 잡지 못했다.
+2. **bag이 깨끗이 닫히지 않았다.** 600 s 시간 초과 뒤 launch를 끝낼 때 `ros2 bag record`가 SIGINT 뒤 30 s 안에 끝나지 않아 `kill -9`로 끝냈고(`bag did not stop in 30 s`), `metadata.yaml`이 없어 판정 도구가 bag을 읽지 못했다(첫 판정 `no truth.jsonl`). 판 뒤 `ros2 bag reindex`로 세 bag의 색인을 다시 만들어 판정 입력을 다시 만들었다(`runs/g9_salvage.sh`, 출력 `runs/run_<n>/export2.out` · `reindex.out`). 다시 만든 입력에도 끝 5.4 ~ 5.9 s의 truth가 빠져 판정 도구가 INVALID로 본다. 장면이 생기지 않은 것(위 7.2)은 이 틈과 상관없이 판 전체 기록에서 보인다.
+
+### 7.4 하지 않은 것과 까닭
+
+- 판 전 결정 3번의 `entry` 참고 세 판을 돌리지 않았다. 주 세션의 판 사슬은 첫 판정이 INVALID(bag 결함)였으므로 결정 2번의 "두 판 연속 `no stop in front of the box`" 멈춤 조건을 알아보지 못하고 `start` 세 판을 다 돌았고, `entry`로 넘어가지 않았다. 판 뒤에 다시 돌리지 않은 까닭: 위 두 결함(도킹 · bag)이 `entry` 판에도 그대로 있어, 고치지 않고 돌리면 같은 실패를 되풀이한다(주말 규칙: 같은 실패 2번이면 멈추고 적음). 고치면 판 스크립트가 바뀌므로 새 날짜 준비로 다시 해야 한다.
+- 판 전 남은 지적 1 ~ 5의 손 확인은 할 필요가 없었다(정지 · 다른 길 판정까지 가지 않음).
+
+### 7.5 정할 것
+
+1. G9를 다시 할지. 다시 한다면 고칠 것: (가) `run_g9.sh`에 `sim_dock_stub:=true`, (나) bag을 launch보다 먼저, 판 시간 초과 전에 끝내기(또는 판 끝을 주문 완료 이벤트로), (다) 상자를 `entry` 방식으로 놓기(로봇이 통로에 든 뒤). Gazebo 판 셋에 약 35분 [추측].
+2. TT-73 bench가 불합격이라(`feat/people-stop-2026-12-05`의 `results/2026-12-05/people_stop_gz/README.md`) G9보다 사람 앞 정지의 띠 문제를 먼저 고칠지.

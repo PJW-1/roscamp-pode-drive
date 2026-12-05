@@ -1,0 +1,30 @@
+{
+  "min_distance_m": null,
+  "min_distance_pair": null,
+  "min_distance_at_s": null,
+  "stops": 1,
+  "stops_while_moving": 0,
+  "outside_held_samples": 0,
+  "no_zone_held_samples": 0,
+  "zone_samples": 16465,
+  "sim_span_s": 595.4,
+  "wall_span_s": 595.4,
+  "real_time_factor": 1.0,
+  "keepout_depth_m": 2.9e-05,
+  "keepout_zone": "WORK_DOCK",
+  "keepout_robot": "pode1",
+  "keepout_at_s": 27.36,
+  "robots": {
+    "pode1": {
+      "stops": 1,
+      "stops_while_moving": 0,
+      "outside_held_samples": 0,
+      "no_zone_held_samples": 0,
+      "zone_samples": 16465,
+      "worst_outside_m": 0.0,
+      "keepout_depth_m": 2.9e-05,
+      "keepout_samples": 3,
+      "keepout_checked_samples": 832
+    }
+  }
+}

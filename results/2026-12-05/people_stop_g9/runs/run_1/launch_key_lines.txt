@@ -1,0 +1,20 @@
+[fleet_manager_node-10] [INFO] [1796436028.616758967] [fleet_manager]: ORDER_SENT pode1-1: base to Q2, horizon to W
+[fleet_manager_node-10] [INFO] [1796436047.653101805] [fleet_manager]: SEGMENT_DONE pode1-1 seq 1 (nav_goal) to M_E
+[fleet_manager_node-10] [INFO] [1796436047.663197005] [fleet_manager]: ORDER_UPDATED pode1-1 update 1: base to Q1
+[fleet_manager_node-10] [INFO] [1796436053.548715182] [fleet_manager]: SEGMENT_DONE pode1-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-10] [INFO] [1796436053.549312682] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-10] [INFO] [1796436053.556025382] [fleet_manager]: ORDER_UPDATED pode1-1 update 2: base to W
+[fleet_manager_node-10] [INFO] [1796436058.853116270] [fleet_manager]: SEGMENT_DONE pode1-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-10] [INFO] [1796436060.849001566] [fleet_manager]: SEGMENT_DONE pode1-1 seq 4 (follow_path) to W
+[pode_fsm_node-7] [INFO] [1796436060.852639966] [pode1.pode_fsm]: goal ended: DOCK_UNAVAILABLE
+[pode_fsm_node-7] [WARN] [1796436060.859319566] [pode1.pode_fsm]: dock failed: DOCK_UNAVAILABLE
+[fleet_manager_node-10] [WARN] [1796436061.052083766] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 1
+[pode_fsm_node-7] [INFO] [1796436063.052931563] [pode1.pode_fsm]: goal ended: DOCK_UNAVAILABLE
+[pode_fsm_node-7] [WARN] [1796436063.055307363] [pode1.pode_fsm]: dock failed: DOCK_UNAVAILABLE
+[fleet_manager_node-10] [WARN] [1796436063.252170362] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 2
+[pode_fsm_node-7] [INFO] [1796436065.251442460] [pode1.pode_fsm]: goal ended: DOCK_UNAVAILABLE
+[pode_fsm_node-7] [WARN] [1796436065.252961360] [pode1.pode_fsm]: dock failed: DOCK_UNAVAILABLE
+[fleet_manager_node-10] [ERROR] [1796436065.455537960] [fleet_manager]: GOAL_FAILED DOCK_FAILED after 3 attempts
+[fleet_manager_node-10] [ERROR] [1796436065.456022060] [fleet_manager]: ROBOT_ISOLATED DOCK_FAILED; holds ['HALL', 'WORK_DOCK']
+[scenario_monitor_node-15] [INFO] [1796436621.470944699] [scenario_monitor]: scenario FAIL: shipped 0, partial 0, held 0 of 1 in 600 s, results in /home/pjw/gz_runs/people_g9/run_1
+[scenario_monitor_node-15] [WARN] [1796436621.471744199] [scenario_monitor]: unexpected ERROR event ROBOT_ISOLATED
