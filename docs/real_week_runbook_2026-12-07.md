@@ -331,7 +331,7 @@ fi
 - launch 로그: `real_pode: MPPI G settle on`(A · B), `real_pode: MPPI G regen on`(B만).
 - 구간마다 고른 controller와 `compute_ms`가 맞물림(스크립트의 `selection_ok`).
 - PAUSE 뒤 로그의 요약 줄 `delay_comp FollowPathMPPI_G: calls=.. predicted=.. unknown_cmd=..`, `delay_comp_settle FollowPathMPPI_G: handoffs=.. settles=.. timeouts=..`. `timeouts`가 `settles`의 절반을 넘으면 남은 스택을 돌지 않는다(기준 5절).
-- 판정: `source /opt/ros/jazzy/setup.bash && bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2`(다시 돌린 스택이 있으면 그 TAG(`_r` 붙음)도 `--r1` 뒤에 더한다. 결과는 `results/2026-12-08/tt74_real/analysis/`. `runs/` CSV에 `LINK_LOST` 행이 있으면 그 goal의 bag 끝 상태와 멈춤을 손으로 보고, 실패면 따로 실패로 적는다(판정 도구는 그 구간을 버린다, 집 주말 종합 보고 4절 11번) → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
+- 판정: `source /opt/ros/jazzy/setup.bash && bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2`(다시 돌린 스택이 있으면 그 TAG(`_r` 붙음)도 `--r1` 뒤에 더한다. 결과는 `results/2026-12-08/tt74_real/analysis/`. `runs/` CSV의 `LINK_LOST` 행은 판정 도구가 bag에서 그 goal의 끝 상태(CANCELED · ABORTED)와 10 s 멈춤을 보고, 있으면 실패로 센다(기준 5절). 근거가 없으면 D5로 버리고 판정 못 함(6.4)이다. 분석이 `legs and bag goals do not line up`로 멈추면 그 스택 bag의 goal status가 빠진 것이니 손으로 본다 → 후보마다 안전 S1 ~ S4 · C1, 품질 W1 ~ W5, 판정(탈락 · 이김 · 판정 못 함).
 - 어림: 배포 30 ~ 40분, 스택 넷 50 ~ 65분, 다시 돌기 여유 30분, main 되돌리기 20분(기준 8.1절).
 
 **되돌리기:** 판 도중이면 1.5절(바퀴 멈춤 → `pode2_down` → goal 취소). 이어서 5.3절(main)로 가기 전에 `내려감`을 확인한다. 끝나면 5.3절(main).
@@ -379,11 +379,11 @@ ssh $P2 'grep -m1 "static_watch on" "$(ls -t ~/nav2fleet_real/logs/launch_*.log 
 ### 5.2 TT-74 R2 (`order`)와 R1 보충
 
 - 준비: 4절 준비와 같다(`$WT/rw-mppi`를 pode2에 다시 배포, `kit_check.sh` `같음`). 관제 PC 작업공간은 `836cce1a` 작업 폴더를 빌드한 것을 쓴다: `cd $WT/rw-mppi && colcon build --base-paths . --build-base ~/gg_build/rw-mppi/build --install-base ~/gg_build/rw-mppi/install --packages-up-to iponic_bringup`(관제 `pc.launch.py`와 그 의존 `fleet_manager` · `fake_robots`). 끝에 `failed`가 없어야 한다. 아래 명령은 `WS=$HOME/gg_build/rw-mppi`로 이 작업공간을 넘긴다(주지 않으면 `order_g.sh` 기본값 `~/gg_build/real-tc`, 12-03 작업공간을 쓴다). central 주문판이 비어 있어야 한다(학원 보고 4절 1 · 22번).
-- **판 스크립트에 남은 지적을 손으로 막는 확인(집 주말 종합 보고 4절 11번, 고치지 않았으면 꼭 한다):**
-  - 스택마다 시작 전: `ssh $P2 'ls ~/nav2fleet_real/logs/guard_*.pid'`가 아무것도 내지 않아야 한다. 파일이 있으면 가드는 따로 된 프로세스 그룹이므로 그룹 전체를 끈다: `ssh $P2 'cd ~/nav2fleet_real; for f in logs/guard_*.pid; do p=$(cat $f); kill -TERM -- -$p; sleep 2; pgrep -g $p || rm -f $f; done; ls logs/guard_*.pid'`. 마지막 `ls`가 아무것도 내지 않을 때만 시작한다(남은 900 s 가드나 그 자식이 새 스택을 내릴 수 있다).
-  - G 주문이 끝날 때마다: `grep delay_comp_settle results/2026-12-08/tt74_real/robot/launch_<주문TAG>.log`의 `timeouts`가 `settles`의 절반을 넘으면 다음 주문 질문에 n으로 답하고 남은 스택을 돌지 않는다(기준 5절. 스크립트는 판 도중에 이것을 보지 않는다). B1 · A2의 마지막 주문(4번)도 G인데 그 뒤에는 질문이 없다: 그때는 다음 "스택 … Enter" 물음에서 Ctrl+C로 반복을 끊고 `pode2_down`을 친다.
-  - 주문 2 ~ 4 앞에서 그만둔 뒤 다시 부르면 스크립트는 주문 1부터 돈다. 남은 주문만 돌 방법은 아직 없다. 사용자에게 묻는다.
-  - R2는 연결 끊김을 CSV 행으로 남기지 않는다. 주문 판 기록 `runs/run_<주문TAG>.log`에 `멈춤: 로봇 연결이 끊겼다`가 있으면 그 주문의 bag 끝 상태(CANCELED 등)와 멈춤을 손으로 보고, 실패면 판정 도구 결과와 따로 실패로 적는다. R1은 `runs/` CSV의 `LINK_LOST` 행으로 찾는다(4절).
+- **판 스크립트가 멈추는 자리(12-05 오후 고침, 집 주말 종합 보고 4절 11번과 6절 A1):**
+  - 가드: 주문마다 `order_g.sh`가 로봇에 남은 가드(`logs/guard_*.pid`)를 묻고, 남았거나 묻지 못하면(ssh 실패) `멈춤:`을 찍고 띄우지 않는다. 그 멈춤이 나오면 연결을 확인하고 `ssh $P2 'cd ~/nav2fleet_real; for f in logs/guard_*.pid; do p=$(cat $f); kill -TERM -- -$p; sleep 2; pgrep -g $p || rm -f $f; done; ls logs/guard_*.pid'`의 마지막 `ls`가 아무것도 내지 않을 때 남은 주문을 `FROM_ORDER`로 다시 부른다(남은 900 s 가드나 그 자식이 새 스택을 내릴 수 있다).
+  - 정착: G 주문이 끝날 때마다 스크립트가 `robot/launch_<주문TAG>.log`의 정착 요약 줄을 읽는다. `timeouts`가 `settles`의 절반을 넘거나 줄을 읽지 못하면 `멈춤:`을 찍고 끝난다(마지막 주문 뒤에도). 위 반복이 `pode2_down`을 치고 남은 스택을 돌지 않는다(기준 5절, 두 후보 판정 못 함 6.5).
+  - 다시 부르기: 주문 2 ~ 4 앞에서 그만뒀으면 스크립트가 찍은 대로 남은 주문만 돈다: `STACK=<S> TAG=1209_r2_<S>_r FROM_ORDER=<N> WS=$HOME/gg_build/rw-mppi SSH_MUX=1 OVER_SLOW_STOP=1 DOCK_STUB=1 bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_order.sh`(N은 `멈춤:` 줄의 `FROM_ORDER=N`). ABBA 순서표의 N번부터 돌고 주문 TAG는 원래 번호를 쓴다(예 `1209_r2_A2_r_o3_RPP`). 판정에는 `--r2` 뒤에 `1209_r2_<S>_r`을 더한다. `_r` 판을 또 그만두면 `_r_r`이 아니라 `_r2`를 쓴다(`tt74_judge_all.sh`의 이름 규칙이 `_r_r`을 읽지 못한다).
+  - R2는 연결 끊김을 CSV 행으로 남기지 않는다. 주문 판 기록 `runs/run_<주문TAG>.log`에 `멈춤: 로봇 연결이 끊겼다`가 있으면 그 주문의 bag 끝 상태(CANCELED 등)와 멈춤을 손으로 보고, 실패면 판정 도구 결과와 따로 실패로 적는다. R1의 `LINK_LOST` 행은 판정 도구가 bag 근거로 처리한다(4절).
 - 명령(스택 넷, 스택마다 주문 4건 = controller마다 2건 ABBA, 기준 2.4절과 0절 15번 ①):
 
 ```bash
@@ -396,7 +396,7 @@ done
 
   - 부르는 꼴과 스크립트가 하는 일(다른 트랙과 정한 약속): `STACK=<A1|B1|B2|A2> TAG=... bash tt74_order.sh`. 스크립트는 그 스택에서 주문 4건을 기준 2.4절 순서대로 돈다(A1 · B2는 RPP G G RPP, B1 · A2는 G RPP RPP G). 주문마다 스택을 새로 띄우고(`order_g.sh`), 로봇 쪽 주문 시간 제한 900 s(`ORDER_GUARD_S`)와 PC ping 감시(`LINK_WATCH=1`)를 켠다. 로봇이 P-1에 서면 운영자가 Ctrl+C로 그 주문을 끝내고, 스크립트가 묻는 결과(SHIPPED · P-1, 주문판 빔, 메모)에 답하면 다음 주문으로 간다. 스택 A는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=0`, B는 `MPPI_G_SETTLE=1 MPPI_G_REGEN=1`을 스크립트가 넘긴다. 운영자는 이 값을 따로 주지 않는다. 위 반복이 스택마다 한 번씩 부른다.
   - `OVER_SLOW_STOP=1`은 50 ms 초과에 멈추는 기본값을 명시한 것이다(기준 0절 10번).
-  - **판을 도중에 그만둘 때:** `tt74_order.sh`는 Ctrl+C를 "이 주문 끝"으로만 받고 판 전체를 끝내지 않는다. 그래서 (1) Ctrl+C로 지금 주문을 끝낸다(`order_g.sh`가 PAUSE · 스택 내림 · 가져오기를 한다). (2) 스크립트가 묻는 결과 · 메모에 답한다(접촉이면 S2). (3) 다음 주문 앞의 "주문 N을 시작할까"에 **n**으로 답한다. 스크립트가 `멈춤:`을 찍고 끝나며, 위 반복도 `pode2_down`을 치고 남은 스택을 돌지 않는다. (4) `내려감`을 확인한 뒤 5.3절. central 주문판에 남은 주문이 있으면 "주문판이 비었나"에 n으로 답해도 멈춘다. 남은 주문은 다음에 `TAG=..._r`로 돈다.
+  - **판을 도중에 그만둘 때:** `tt74_order.sh`는 Ctrl+C를 "이 주문 끝"으로만 받고 판 전체를 끝내지 않는다. 그래서 (1) Ctrl+C로 지금 주문을 끝낸다(`order_g.sh`가 PAUSE · 스택 내림 · 가져오기를 한다). (2) 스크립트가 묻는 결과 · 메모에 답한다(접촉이면 S2). (3) 다음 주문 앞의 "주문 N을 시작할까"에 **n**으로 답한다. 스크립트가 `멈춤:`을 찍고 끝나며, 위 반복도 `pode2_down`을 치고 남은 스택을 돌지 않는다. (4) `내려감`을 확인한 뒤 5.3절. central 주문판에 남은 주문이 있으면 "주문판이 비었나"에 n으로 답해도 멈춘다. 남은 주문은 다음에 `TAG=..._r FROM_ORDER=<N>`으로 돈다(N은 `멈춤:` 줄에 찍힌다).
 - 확인할 출력: 주문마다 SHIPPED와 P-1 도착, 후보 구간(E-1 → Q2, O_OUT → E-1)의 `compute_ms` 맞물림, 스택마다 요약 줄. 판정은 `bash $WT/rw-mppi/results/2026-12-08/tt74_real/scripts/tt74_judge_all.sh --r1 1208_r1_A1 1208_r1_B1 1208_r1_B2 1208_r1_A2 --r2 1209_r2_A1 1209_r2_B1 1209_r2_B2 1209_r2_A2`로 R1 · R2를 함께 낸다. **다시 돌거나 보충한 TAG(`_r`, `_r2` 붙음)는 빠짐없이 해당 `--r1` · `--r2` 뒤에 더한다**(예: R1 보충 `1208_r1_B1_r`, R2 남은 주문 `1209_r2_A2_r`). 빠뜨리면 그 구간이 판정에서 빠져 판 수가 모자란 "판정 못 함"이 나올 수 있다.
 - R1이 "판정 못 함"(구간 모자람)이었으면 같은 날 모자란 스택만 4절 명령으로 보충한다(TAG에 `_r`).
 - 되돌리기: 5.3절.
