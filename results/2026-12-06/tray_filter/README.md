@@ -55,9 +55,9 @@ pode1의 lidar가 자기 몸의 트레이 기둥을 장애물로 본다. 이 거
 
 준비: 이 브랜치(`feat/tray-pillar-filter-2026-12-06`)를 pode1에 배포한다(실행서 2절 `deploy.sh`. 거르개 코드 `pode_scan_filter`가 로봇에서 빌드되고, `deploy.sh`가 `tools/real_pode` 전체를 로봇 `~/nav2fleet_real/`로 복사하므로 `tray_scan_probe.py`도 함께 간다 [확정: `tools/real_pode/deploy.sh:71`]). pode1을 자유 공간(벽·사람·다른 로봇이 0.5 m 안에 없는 곳)에 세우고, 아래 명령은 로봇의 `~/nav2fleet_real`에서 친다. 다른 로봇에는 아무것도 켜지 않는다.
 
-ROS 환경: `start.sh`가 안에서 source하는 환경은 내 셸에 남지 않는다. 로봇에서 `tray_scan_probe.py`나 `ros2` 명령(2·5·6·9단계)을 치는 셸마다 먼저 한 번 친다(`tools/real_pode/env.sh` 1행).
+ROS 환경: `start.sh`가 안에서 source하는 환경은 내 셸에 남지 않는다. 로봇에서 `tray_scan_probe.py`나 `ros2` 명령(2·5·6·9단계)을 치는 셸마다 먼저 한 번 친다(`tools/real_pode/env.sh` 1행). 디스커버리 서버를 쓰므로 그래프 전체를 보려면 `SUPER=1`로 읽고, 앞서 뜬 ros2 daemon이 있으면 내린다(`bag_record.sh:52` · `compute_bench.sh:19`와 같은 방법). 그냥 `source env.sh`로 읽은 셸에서는 노드 조회가 실제 노드를 놓칠 수 있다.
 ```bash
-cd ~/nav2fleet_real && source env.sh
+cd ~/nav2fleet_real && SUPER=1 source env.sh && ros2 daemon stop
 ```
 
 **측정해야 하는 값: 각도 창(`TRAY_WINDOWS`)과 거리(`TRAY_MAX_RANGE_M`). 둘 다 월요일에 잰 값만 쓴다.**
@@ -106,11 +106,12 @@ cd ~/nav2fleet_real && source env.sh
    ./stop.sh && ./start.sh pode1 <x> <y> <yaw>
    ```
    꺼진 것은 노드가 없는 것으로 확인한다(`narrow_strips`도 비었으면 거르개 노드가 안 뜬다).
+   `start.sh`는 launch가 다 뜨기 전에 돌아온다. 그래서 pode1이 IDLE이 된 뒤(실행서의 IDLE 확인과 같음) 조회하고, 같은 조회에서 pode1의 다른 노드(`/pode1/controller_server`)가 보일 때만 "없음"을 믿는다. 조회가 성공해도 디스커버리 연결이 틀리면 빈 목록이 나올 수 있기 때문이다.
    ```bash
-   if names=$(ros2 node list 2>/dev/null); then
+   if names=$(ros2 node list 2>/dev/null) && printf '%s\n' "$names" | grep -qx /pode1/controller_server; then
      if printf '%s\n' "$names" | grep -qx /pode1/scan_filter; then echo "scan_filter present"
-     else echo "query ok, /pode1/scan_filter absent: off"; fi
-   else echo "ros2 query FAILED: cannot tell (source env.sh? domain?)"; fi
+     else echo "query ok (controller_server seen), /pode1/scan_filter absent: off"; fi
+   else echo "ros2 query FAILED or graph incomplete: cannot tell (SUPER=1 source env.sh? IDLE yet? domain?)"; fi
    ```
    마지막 줄이 나오면 꺼졌다고 보지 않는다.
    `narrow_strips`를 쓰는 실행이면 노드는 남으므로 `ros2 param get /pode1/scan_filter tray_windows`가 빈 문자열이어야 한다.
