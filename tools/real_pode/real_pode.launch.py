@@ -37,7 +37,7 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed")
+             "follow_wall", "mppi_timed", "tray_windows", "tray_max_range_m")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type")
@@ -124,6 +124,10 @@ def generate_launch_description():
                               description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
                                           " TimingShim)로(nav2_mppi_controller와"
                                           " pode_timing_shim이 깔려 있어야)"),
+        DeclareLaunchArgument("tray_windows", default_value="",
+                              description="자기 몸(트레이 기둥) 점 창 \"lo,hi;...\"(도, 라이다 각). 비면 꺼짐"),
+        DeclareLaunchArgument("tray_max_range_m", default_value="0.0",
+                              description="tray_windows 안에서 이보다 가까운 점만 지운다(m)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([

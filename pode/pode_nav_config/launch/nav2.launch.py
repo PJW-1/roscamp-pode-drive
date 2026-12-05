@@ -110,7 +110,8 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
+                 tray=""):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -120,6 +121,7 @@ class WithOverlays(Substitution):
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
+        self._tray = normalize_to_list_of_substitutions(tray)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -128,6 +130,9 @@ class WithOverlays(Substitution):
         with_avoidance(data, avoidance, vision)
         if perform_substitutions(context, self._mask):
             merge(data, _read(SHARE / "params" / "keepout.yaml"))
+        # 트레이 기둥 거르개만 켜면 costmap이 거른 scan을 읽기만 한다(inf_is_valid는 켜지 않는다)
+        if perform_substitutions(context, self._tray).strip():
+            merge(data, _read(SHARE / "params" / "tray_filter.yaml"))
         if perform_substitutions(context, self._strips).strip():
             merge(data, _read(SHARE / "params" / "scan_filter.yaml"))
         if perform_substitutions(context, self._peers) == "true":
@@ -148,7 +153,8 @@ def generate_launch_description():
     arg = LaunchConfiguration
     namespace = arg("namespace")
     keepout = IfCondition(NotEqualsSubstitution(arg("keepout_mask"), ""))
-    filtered = IfCondition(NotEqualsSubstitution(arg("narrow_strips"), ""))
+    filtered = IfCondition(OrSubstitution(NotEqualsSubstitution(arg("narrow_strips"), ""),
+                                          NotEqualsSubstitution(arg("tray_windows"), "")))
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
@@ -159,7 +165,7 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, mppi_on, arg("tray_windows")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -255,7 +261,10 @@ def generate_launch_description():
         package="pode_scan_filter", executable="scan_filter", name="scan_filter",
         output="screen", arguments=log, remappings=TF_REMAPS, condition=filtered,
         parameters=[{"wall_band_m": ParameterValue(arg("wall_band_m"), value_type=float),
-                     "strips": ParameterValue(arg("narrow_strips"), value_type=str)}])
+                     "strips": ParameterValue(arg("narrow_strips"), value_type=str),
+                     "tray_windows": ParameterValue(arg("tray_windows"), value_type=str),
+                     "tray_max_range_m": ParameterValue(arg("tray_max_range_m"),
+                                                        value_type=float)}])
     plan_keep = Node(
         package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
         arguments=log, respawn=True,
@@ -308,6 +317,13 @@ def generate_launch_description():
                                           " costmap이 거른 스캔을 읽는다"),
         DeclareLaunchArgument("wall_band_m", default_value="0.05",
                               description="스캔 거르개: 벽·진열대에서 이만큼 안의 점을 지운다"),
+        DeclareLaunchArgument("tray_windows", default_value="",
+                              description="자기 몸(트레이 기둥) 점 창 \"lo,hi; ...\"(도, 라이다 scan 각,"
+                                          " lo > hi면 ±180도를 지남). 주면 스캔 거르개를 띄우고"
+                                          " costmap이 거른 스캔을 읽는다. 비면 꺼짐"),
+        DeclareLaunchArgument("tray_max_range_m", default_value="0.0",
+                              description="tray_windows 안에서 이보다 가까운 점만 지운다(m)."
+                                          " 0이하면 tray_windows가 있어도 꺼짐"),
         DeclareLaunchArgument("peer_obstacles", default_value="false",
                               description="true면(임시, 주행 시험용) 다른 로봇의 몸을 두 costmap에"
                                           " 찍는 peer 층(회피 파일의 peer_layer)을 넣고, 회피"

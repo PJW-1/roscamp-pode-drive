@@ -12,6 +12,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from tf2_ros import Buffer, TransformException, TransformListener
 
+from .tray_mask import drop_self_points, parse_windows
 from .wall_band import WallBand, filter_ranges, origin_yaw, parse_strips
 
 # ---- 상수 ----
@@ -27,6 +28,12 @@ class ScanFilter(Node):
         self.band_m = self.declare_parameter("wall_band_m", 0.05).value
         self.strips = parse_strips(self.declare_parameter("strips", "").value)
         self.map_frame = self.declare_parameter("map_frame", "map").value
+        # 자기 몸(트레이 기둥) 점 지우기: 창이 비면 꺼짐(scan을 건드리지 않는다)
+        self.tray_windows = parse_windows(self.declare_parameter("tray_windows", "").value)
+        self.tray_max_range_m = self.declare_parameter("tray_max_range_m", 0.0).value
+        if self.tray_windows and not self.tray_max_range_m > 0.0:
+            self.get_logger().error("tray_windows given but tray_max_range_m <= 0; tray filter off")
+            self.tray_windows = []
         self.band = None
         self.tf_source = ""
         self.tf = Buffer()
@@ -40,7 +47,8 @@ class ScanFilter(Node):
         self.create_subscription(OccupancyGrid, "map_fine", self.on_map, latched)
         self.create_subscription(LaserScan, "scan", self.on_scan, qos_profile_sensor_data)
         self.pub = self.create_publisher(LaserScan, "scan_filtered", 5)
-        self.get_logger().info(f"wall_band_m {self.band_m}, strips {self.strips}")
+        self.get_logger().info(f"wall_band_m {self.band_m}, strips {self.strips}, tray_windows "
+                               f"{self.tray_windows}, tray_max_range_m {self.tray_max_range_m}")
 
     def destroy_node(self):
         self.listener.executor.shutdown()
@@ -96,6 +104,9 @@ class ScanFilter(Node):
 
     # ---- 스캔 필터링과 발행 ----
     def on_scan(self, scan: LaserScan):
+        if self.tray_windows:
+            scan.ranges = drop_self_points(scan.ranges, scan.angle_min, scan.angle_increment,
+                                           self.tray_windows, self.tray_max_range_m).tolist()
         pose = (self._lidar_pose(scan.header.frame_id, scan.header.stamp)
                 if self.band is not None and self.strips else None)
         if pose is not None:

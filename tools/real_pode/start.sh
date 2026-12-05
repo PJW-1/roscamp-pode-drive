@@ -11,6 +11,8 @@
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
+# pode1 트레이 기둥 점 지우기(기본 꺼짐): TRAY_FILTER=1 TRAY_WINDOWS="lo,hi;lo,hi" TRAY_MAX_RANGE_M=0.25 start.sh ...
+#   각은 라이다 scan 각(도). 값은 tray_scan_probe.py로 잰다: results/2026-12-06/tray_filter/README.md
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -29,7 +31,7 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI TRAY_FILTER; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -117,6 +119,20 @@ fi
 if [ -n "$mppi" ] && [ -n "$rlp" ]; then
   echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
 fi
+# TRAY_FILTER는 1이면 트레이 기둥 점 지우기(TRAY_WINDOWS와 TRAY_MAX_RANGE_M 필요), 비었거나 0이면 끈다.
+# 그 밖의 값은 거절한다. 꺼져 있는데 TRAY_WINDOWS나 TRAY_MAX_RANGE_M만 있으면 거절한다
+tray=${TRAY_FILTER:-0}
+trayw= traym=
+case $tray in
+  0) [ -z "${TRAY_WINDOWS:-}${TRAY_MAX_RANGE_M:-}" ] ||
+       { echo "TRAY_WINDOWS/TRAY_MAX_RANGE_M need TRAY_FILTER=1"; exit 2; } ;;
+  1) trayw=${TRAY_WINDOWS:-}; traym=${TRAY_MAX_RANGE_M:-}
+     win='^-?[0-9.]+,-?[0-9.]+(; *-?[0-9.]+,-?[0-9.]+)*;?$'
+     [[ $trayw =~ $win ]] || { echo "bad TRAY_WINDOWS: use \"lo,hi;lo,hi\" in degrees"; exit 2; }
+     [[ $traym =~ ^([0-9]+\.?[0-9]*|\.[0-9]+)$ && $traym =~ [1-9] ]] ||
+       { echo "bad TRAY_MAX_RANGE_M: use a positive number like 0.25"; exit 2; } ;;
+  *) echo "bad TRAY_FILTER: use 1 (or unset/0)"; exit 2 ;;
+esac
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -142,9 +158,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "$9" ] || extra+=(log_level:=info)
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
+  [ -z "${12}" ] || extra+=(tray_windows:="${12}" tray_max_range_m:="${13}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$trayw" "$traym" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done

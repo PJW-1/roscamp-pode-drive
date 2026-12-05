@@ -1,0 +1,17 @@
+# 트레이 기둥 거르개(launch 인자 tray_windows)만 켤 때 덧붙는다. 두 costmap 장애물 층이 거른 스캔을 읽는다.
+# 지운 빔은 NaN이라 칸을 지우지도, 장애물을 찍지도 않는다(inf_is_valid는 켜지 않는다). AMCL은 원래 scan을 쓴다.
+# 대가: 창 안에서 max_range보다 가까운 진짜 장애물도 보이지 않는다.
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      obstacle_layer:
+        scan:
+          topic: <robot_namespace>/scan_filtered
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      obstacle_layer:
+        scan:
+          topic: <robot_namespace>/scan_filtered
