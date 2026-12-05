@@ -27,9 +27,10 @@ def ready(**params):
     return fsm
 
 
-def tick(fsm, t, pose, speed=STILL, vx=0.0):
+def tick(fsm, t, pose, speed=STILL, vx=0.0, odom=True):
     fsm.heartbeat(t)
-    fsm.see_forward_speed(vx)
+    if odom:
+        fsm.see_forward_speed(vx, t)
     return fsm.tick(t, pose, speed, no_obstacle)
 
 
@@ -113,6 +114,52 @@ def test_on_the_fsms_own_yield_steps_are_kept():
         tick(fsm, t, here)
         t = round(t + 0.1, 6)
     assert fsm.state() == RECOVERING and fsm.local_yield_step() == "wait"
-    tick(fsm, 6.4, (here[0] - 0.01, 0.30, 0.0), REVERSING, vx=-0.05)
-    assert fsm.state() == RECOVERING and fsm.local_yield_step() == "wait"
     assert math.isclose(fsm.distance_remaining(here), TARGET[0] - here[0], abs_tol=1e-6)
+
+
+def _stand_in_own_wait(fsm):
+    nav(fsm)
+    for k in range(1, 51):
+        tick(fsm, k * 0.1, (START[0] + 0.012 * k, 0.30, 0.0), DRIVING, vx=0.12)
+    here = (START[0] + 0.6, 0.30, 0.0)
+    t = 5.1
+    while t <= 6.3:
+        tick(fsm, t, here)
+        t = round(t + 0.1, 6)
+    assert fsm.state() == RECOVERING and fsm.local_yield_step() == "wait"
+    return here
+
+
+def test_on_a_tree_back_up_during_the_fsms_own_wait_is_reported_as_backup():
+    """pode_fsm이 1 s 정체 뒤 자기 대기를 하는 동안에도 Nav2 goal은 돌고 있어 트리가 후진할 수 있다."""
+    fsm = ready(blocked_recovery=True, local_yield=True)
+    here = _stand_in_own_wait(fsm)
+    tick(fsm, 6.4, (here[0] - 0.01, 0.30, 0.0), REVERSING, vx=-0.05)
+    assert fsm.state() == RECOVERING and fsm.local_yield_step() == BACKUP
+
+
+def test_off_a_back_up_during_the_fsms_own_wait_keeps_the_wait_step():
+    fsm = ready(local_yield=True)
+    here = _stand_in_own_wait(fsm)
+    tick(fsm, 6.4, (here[0] - 0.01, 0.30, 0.0), REVERSING, vx=-0.05)
+    assert fsm.local_yield_step() != BACKUP
+
+
+def test_on_stale_odom_stops_the_report():
+    """odom이 0.5 s(ODOM_FRESH_S) 넘게 오지 않으면 마지막 후진 속도를 믿지 않는다."""
+    fsm = ready(blocked_recovery=True)
+    nav(fsm)
+    tick(fsm, 0.1, (0.34, 0.30, 0.0), REVERSING, vx=-0.05)
+    tick(fsm, 0.5, (0.34, 0.30, 0.0), odom=False)
+    assert fsm.state() == RECOVERING  # 0.4 s 지남: 아직 믿는다
+    tick(fsm, 0.7, (0.34, 0.30, 0.0), odom=False)
+    assert fsm.state() == MOVING and fsm.local_yield_step() == ""
+
+
+def test_on_a_new_goal_forgets_the_last_back_up_speed():
+    fsm = ready(blocked_recovery=True)
+    nav(fsm)
+    tick(fsm, 0.1, (0.34, 0.30, 0.0), REVERSING, vx=-0.05)
+    assert fsm.state() == RECOVERING
+    fsm.move("g2", 0.15, "N_E", TARGET, [], (0.34, 0.30, 0.0), mode=MODE_NAV_GOAL)
+    assert fsm.state() == MOVING and fsm.local_yield_step() == ""

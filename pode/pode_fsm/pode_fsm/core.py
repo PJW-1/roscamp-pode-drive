@@ -40,6 +40,9 @@ from pode_fsm.retreat import RETREAT_REASONS, Retreat, RetreatMoves
 from pode_fsm.yield_moves import LocalYield
 from pode_fsm.yield_nav import NavYield
 
+# 막힘 복구 알림: 이보다 오래된 odom 앞 속도는 믿지 않는다(s)
+ODOM_FRESH_S = 0.5
+
 # ---- core에서도 내보내는 명령, 상태, 결과 이름 ----
 __all__ = [
     "BLOCKED",
@@ -104,6 +107,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._backup_running = False
         self._backup_unanswered: dict[int, float] = {}
         self._vx = 0.0  # 부호 있는 앞 속도(odom). 뒤로 가면 음수
+        self._vx_at = -math.inf  # 그 odom을 받은 시각
+        self._tick_at = -math.inf  # 마지막 tick 시각
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -158,12 +163,16 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._alive = max(self._alive, now)
 
     # ---- 막힘 복구(blocked_recovery): Nav2 goal 트리의 후진을 알리기 ----
-    def see_forward_speed(self, vx: float) -> None:
-        self._vx = float(vx)
+    def see_forward_speed(self, vx: float, now: float) -> None:
+        self._vx, self._vx_at = float(vx), float(now)
 
     def _tree_backing_up(self) -> bool:
+        # pode_fsm 자신의 후진(backup_seq)이 아니면, 자기 대기 중이라도 트리의 후진으로 본다
+        r = self._recovery
         return (self.p.blocked_recovery and isinstance(self._active, NavGoal)
-                and self._recovery is None and self._vx < -self.p.stopped_speed_mps)
+                and (r is None or r.backup_seq is None)
+                and self._tick_at - self._vx_at <= ODOM_FRESH_S
+                and self._vx < -self.p.stopped_speed_mps)
 
     # ---- 경로 이동 요청: 경로 연결 검사 후 Move 시작 ----
     def move(self, goal_id: Hashable, now: float, target_id: str, target: Pose,
@@ -171,6 +180,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
              final_goal: bool = True, mode: str = "", priority: int = NO_PRIORITY,
              free_heading: bool = False) -> list:
         self._alive = max(self._alive, now)
+        self._vx, self._vx_at = 0.0, -math.inf  # 새 goal은 지난 후진 속도를 잊는다
         self._priority = int(priority)
         if self._nav_ready is False:
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
@@ -326,6 +336,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
              obstacle: Obstacle) -> list:
         # ---- 위치 갱신과 하트비트 끊김, 위치 상실 처리 ----
         self._localized = pose is not None
+        self._tick_at = now
         self._lost_contact = False
         if pose is not None:
             self._pose = pose
