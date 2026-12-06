@@ -1,0 +1,11 @@
+leg,scenario,status,ok,backups,back_m,max_back_m,closer_m,body_min_back_m,contacts_back,refusals,max_disp_m,collisions
+e3_box_FollowPathGoal_0.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5750266194822431,0
+e3_box_FollowPathGoal_1.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5625451096346764,0
+e3_box_FollowPathGoal_2.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5782758686459482,0
+e3_box_FollowPathGoal_3.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5734749159848685,0
+e3_box_FollowPathGoal_4.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5711683285923548,0
+e3_box_FollowPathGoal_5.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5727611742206156,0
+e3_box_FollowPathGoal_6.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5740366568139227,0
+e3_box_FollowPathGoal_7.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5662227057142375,0
+e3_box_FollowPathGoal_8.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5774202680764107,0
+e3_box_FollowPathGoal_9.json,e3_box,SUCCEEDED,True,0,0,0.0,0.0,,0,,0.5689973422241605,0

@@ -1,0 +1,2 @@
+leg,scenario,status,ok,backups,back_m,max_back_m,closer_m,body_min_back_m,contacts_back,refusals,max_disp_m,collisions
+r_boxed_FollowPathGoal_0.json,r_boxed,ABORTED,False,0,0,0.0,0.0,,0,0,0.005407381603793731,0

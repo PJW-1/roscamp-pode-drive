@@ -1,0 +1,6 @@
+f_cart start 2026-12-07T07:50:43+09:00 avail 15217MB domain 86 args blocked_recovery:=true scan_filter:=false  lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 10/10 repeats, 9 resets
+f_cart end 2026-12-07T07:57:26+09:00
+h_block start 2026-12-07T07:57:27+09:00 avail 15212MB domain 86 args blocked_recovery:=true scan_filter:=false  lidar_noise:=0.003
+h_block: exit 0, bench h_block: 10/10 repeats, 9 resets
+h_block end 2026-12-07T08:06:16+09:00

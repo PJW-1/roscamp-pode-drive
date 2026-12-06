@@ -1,0 +1,48 @@
+68:[behavior_server-10] [WARN] [1796599006.807904339] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+69:[behavior_server-10] [WARN] [1796599006.808019939] [pode1.behavior_server]: backup failed
+82:[behavior_server-10] [WARN] [1796599014.787780255] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+83:[behavior_server-10] [WARN] [1796599014.787823455] [pode1.behavior_server]: backup failed
+114:[behavior_server-10] [WARN] [1796599033.787557978] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+115:[behavior_server-10] [WARN] [1796599033.787627178] [pode1.behavior_server]: backup failed
+128:[behavior_server-10] [WARN] [1796599041.807517784] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+129:[behavior_server-10] [WARN] [1796599041.807559484] [pode1.behavior_server]: backup failed
+160:[behavior_server-10] [WARN] [1796599058.832072001] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+161:[behavior_server-10] [WARN] [1796599058.832133301] [pode1.behavior_server]: backup failed
+174:[behavior_server-10] [WARN] [1796599066.792061314] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+175:[behavior_server-10] [WARN] [1796599066.792102814] [pode1.behavior_server]: backup failed
+206:[behavior_server-10] [WARN] [1796599083.827082838] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+207:[behavior_server-10] [WARN] [1796599083.827141638] [pode1.behavior_server]: backup failed
+220:[behavior_server-10] [WARN] [1796599091.807034831] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+221:[behavior_server-10] [WARN] [1796599091.807079131] [pode1.behavior_server]: backup failed
+265:[behavior_server-10] [WARN] [1796599114.795360740] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+266:[behavior_server-10] [WARN] [1796599114.795411540] [pode1.behavior_server]: backup failed
+279:[behavior_server-10] [WARN] [1796599122.785346545] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+280:[behavior_server-10] [WARN] [1796599122.785395145] [pode1.behavior_server]: backup failed
+311:[behavior_server-10] [WARN] [1796599141.843234311] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+312:[behavior_server-10] [WARN] [1796599141.843290211] [pode1.behavior_server]: backup failed
+325:[behavior_server-10] [WARN] [1796599149.793303282] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+326:[behavior_server-10] [WARN] [1796599149.793345982] [pode1.behavior_server]: backup failed
+357:[behavior_server-10] [WARN] [1796599166.847993694] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+358:[behavior_server-10] [WARN] [1796599166.848039394] [pode1.behavior_server]: backup failed
+371:[behavior_server-10] [WARN] [1796599174.808157703] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+372:[behavior_server-10] [WARN] [1796599174.808200403] [pode1.behavior_server]: backup failed
+403:[behavior_server-10] [WARN] [1796599191.792889810] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+404:[behavior_server-10] [WARN] [1796599191.792947910] [pode1.behavior_server]: backup failed
+417:[behavior_server-10] [WARN] [1796599199.822984414] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+418:[behavior_server-10] [WARN] [1796599199.823036814] [pode1.behavior_server]: backup failed
+461:[behavior_server-10] [WARN] [1796599222.811766112] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+462:[behavior_server-10] [WARN] [1796599222.811822312] [pode1.behavior_server]: backup failed
+475:[behavior_server-10] [WARN] [1796599230.811679274] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+476:[behavior_server-10] [WARN] [1796599230.811721574] [pode1.behavior_server]: backup failed
+507:[behavior_server-10] [WARN] [1796599249.789552293] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+508:[behavior_server-10] [WARN] [1796599249.789592993] [pode1.behavior_server]: backup failed
+521:[behavior_server-10] [WARN] [1796599257.809480495] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+522:[behavior_server-10] [WARN] [1796599257.809513195] [pode1.behavior_server]: backup failed
+553:[behavior_server-10] [WARN] [1796599274.794647472] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+554:[behavior_server-10] [WARN] [1796599274.794688172] [pode1.behavior_server]: backup failed
+567:[behavior_server-10] [WARN] [1796599282.814572715] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+568:[behavior_server-10] [WARN] [1796599282.814613615] [pode1.behavior_server]: backup failed
+599:[behavior_server-10] [WARN] [1796599299.869771871] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+600:[behavior_server-10] [WARN] [1796599299.869828671] [pode1.behavior_server]: backup failed
+613:[behavior_server-10] [WARN] [1796599307.849908299] [pode1.behavior_server]: Collision Ahead - Exiting DriveOnHeading
+614:[behavior_server-10] [WARN] [1796599307.849957199] [pode1.behavior_server]: backup failed

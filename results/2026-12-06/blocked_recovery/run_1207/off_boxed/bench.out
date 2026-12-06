@@ -1,0 +1,12 @@
+[INFO] [1796599346.455746763] [nav_bench]: controller_server pid 156295
+[INFO] [1796599349.451132464] [nav_bench]: spawn box_front: True
+[INFO] [1796599349.453998164] [nav_bench]: spawn box_back: True
+[INFO] [1796599349.456809364] [nav_bench]: spawn box_north: True
+[INFO] [1796599349.460050564] [nav_bench]: spawn box_south: True
+[WARN] [1796599354.515353567] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796599380.651034684] [nav_bench]: leg r_boxed_FollowPathGoal_0.json: ABORTED 25.6 s
+[WARN] [1796599407.644502725] [nav_bench]: back to the start: ABORTED after 25.0 s
+[WARN] [1796599432.649878318] [nav_bench]: back to the start: ABORTED after 25.0 s
+[WARN] [1796599457.665213555] [nav_bench]: back to the start: ABORTED after 25.0 s
+[WARN] [1796599460.664047553] [nav_bench]: teleported to the start (reset 2)
+bench r_boxed: 1/1 repeats, 2 resets

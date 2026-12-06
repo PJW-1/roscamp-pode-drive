@@ -1,0 +1,134 @@
+# G13 결과 절을 쓰며 판 기록에서 다시 뽑은 값 (2026-12-07, WSL ~/gz_runs/blocked_recovery, 읽기만)
+
+## 1. 판마다 truth · cmd 표본 수, 뒤로 가는 명령(vx < -0.01) 수, 상태, 벽시계 구간 (legs/*.json)
+off f_cart_FollowPathGoal_0.json truth 361 cmd 259 neg 0 minvx 0.0 status SUCCEEDED w 1796596524.3620918 1796596537.3436244
+off f_cart_FollowPathGoal_1.json truth 391 cmd 280 neg 0 minvx 0.0 status SUCCEEDED w 1796596564.5820282 1796596578.6333098
+off f_cart_FollowPathGoal_2.json truth 376 cmd 270 neg 0 minvx 0.0 status SUCCEEDED w 1796596600.0621085 1796596613.6133008
+off f_cart_FollowPathGoal_3.json truth 368 cmd 264 neg 0 minvx 0.0 status SUCCEEDED w 1796596635.2380168 1796596648.4994063
+off f_cart_FollowPathGoal_4.json truth 370 cmd 266 neg 0 minvx 0.0 status SUCCEEDED w 1796596675.1580856 1796596688.479489
+off f_cart_FollowPathGoal_5.json truth 390 cmd 280 neg 0 minvx 0.0 status SUCCEEDED w 1796596710.126127 1796596724.1721282
+off f_cart_FollowPathGoal_6.json truth 378 cmd 271 neg 0 minvx 0.0 status SUCCEEDED w 1796596745.9181855 1796596759.509418
+off f_cart_FollowPathGoal_7.json truth 361 cmd 258 neg 0 minvx 0.0 status SUCCEEDED w 1796596781.073925 1796596794.0643375
+off f_cart_FollowPathGoal_8.json truth 365 cmd 261 neg 0 minvx 0.0 status SUCCEEDED w 1796596821.0102122 1796596834.1321385
+off f_cart_FollowPathGoal_9.json truth 383 cmd 274 neg 0 minvx 0.0 status SUCCEEDED w 1796596860.870063 1796596874.6512072
+off h_block_FollowPathGoal_0.json truth 665 cmd 479 neg 0 minvx 0.0 status SUCCEEDED w 1796596923.4588275 1796596947.420386
+off h_block_FollowPathGoal_1.json truth 672 cmd 483 neg 0 minvx 0.0 status SUCCEEDED w 1796596973.8588402 1796596998.0801876
+off h_block_FollowPathGoal_2.json truth 702 cmd 504 neg 0 minvx 0.0 status SUCCEEDED w 1796597025.0067697 1796597050.2580466
+off h_block_FollowPathGoal_3.json truth 695 cmd 499 neg 0 minvx 0.0 status SUCCEEDED w 1796597076.4148014 1796597101.4063158
+off h_block_FollowPathGoal_4.json truth 791 cmd 569 neg 0 minvx 0.0 status SUCCEEDED w 1796597128.0627904 1796597156.5440323
+off h_block_FollowPathGoal_5.json truth 642 cmd 461 neg 0 minvx 0.0 status SUCCEEDED w 1796597183.0028882 1796597206.1042466
+off h_block_FollowPathGoal_6.json truth 671 cmd 481 neg 0 minvx 0.0 status SUCCEEDED w 1796597232.44276 1796597256.5840006
+off h_block_FollowPathGoal_7.json truth 669 cmd 481 neg 0 minvx 0.0 status SUCCEEDED w 1796597282.702775 1796597306.7939687
+off h_block_FollowPathGoal_8.json truth 645 cmd 463 neg 0 minvx 0.0 status SUCCEEDED w 1796597333.0787876 1796597356.2902799
+off h_block_FollowPathGoal_9.json truth 721 cmd 518 neg 0 minvx 0.0 status SUCCEEDED w 1796597382.4748755 1796597408.436146
+on f_cart_FollowPathGoal_0.json truth 368 cmd 264 neg 0 minvx 0.0 status SUCCEEDED w 1796597462.6745508 1796597475.9060962
+on f_cart_FollowPathGoal_1.json truth 363 cmd 260 neg 0 minvx 0.0 status SUCCEEDED w 1796597497.8825638 1796597510.9538753
+on f_cart_FollowPathGoal_2.json truth 387 cmd 278 neg 0 minvx 0.0 status SUCCEEDED w 1796597532.4785187 1796597546.4097025
+on f_cart_FollowPathGoal_3.json truth 367 cmd 264 neg 0 minvx 0.0 status SUCCEEDED w 1796597574.4466712 1796597587.6580017
+on f_cart_FollowPathGoal_4.json truth 360 cmd 258 neg 0 minvx 0.0 status SUCCEEDED w 1796597614.7145152 1796597627.675637
+on f_cart_FollowPathGoal_5.json truth 368 cmd 264 neg 0 minvx 0.0 status SUCCEEDED w 1796597649.062678 1796597662.3039124
+on f_cart_FollowPathGoal_6.json truth 363 cmd 260 neg 0 minvx 0.0 status SUCCEEDED w 1796597689.2706256 1796597702.3404167
+on f_cart_FollowPathGoal_7.json truth 379 cmd 271 neg 0 minvx 0.0 status SUCCEEDED w 1796597729.4065745 1796597743.0577862
+on f_cart_FollowPathGoal_8.json truth 366 cmd 262 neg 0 minvx 0.0 status SUCCEEDED w 1796597769.8144975 1796597782.9956567
+on f_cart_FollowPathGoal_9.json truth 368 cmd 264 neg 0 minvx 0.0 status SUCCEEDED w 1796597804.49458 1796597817.7362149
+on h_block_FollowPathGoal_0.json truth 659 cmd 474 neg 0 minvx 0.0 status SUCCEEDED w 1796597863.519435 1796597887.2511966
+on h_block_FollowPathGoal_1.json truth 638 cmd 458 neg 0 minvx 0.0 status SUCCEEDED w 1796597914.2354221 1796597937.196594
+on h_block_FollowPathGoal_2.json truth 754 cmd 542 neg 0 minvx 0.0 status SUCCEEDED w 1796597963.915391 1796597991.0465498
+on h_block_FollowPathGoal_3.json truth 699 cmd 502 neg 0 minvx 0.0 status SUCCEEDED w 1796598017.223265 1796598042.3943634
+on h_block_FollowPathGoal_4.json truth 677 cmd 487 neg 0 minvx 0.0 status SUCCEEDED w 1796598068.7713046 1796598093.1625106
+on h_block_FollowPathGoal_5.json truth 664 cmd 477 neg 0 minvx 0.0 status SUCCEEDED w 1796598119.3593621 1796598143.260691
+on h_block_FollowPathGoal_6.json truth 649 cmd 467 neg 0 minvx 0.0 status SUCCEEDED w 1796598170.079371 1796598193.4508996
+on h_block_FollowPathGoal_7.json truth 636 cmd 456 neg 0 minvx 0.0 status SUCCEEDED w 1796598220.0752957 1796598242.9765327
+on h_block_FollowPathGoal_8.json truth 677 cmd 486 neg 0 minvx 0.0 status SUCCEEDED w 1796598269.4636562 1796598293.8350348
+on h_block_FollowPathGoal_9.json truth 632 cmd 454 neg 0 minvx 0.0 status SUCCEEDED w 1796598320.1593204 1796598342.9105554
+off_e3 e3_box_FollowPathGoal_0.json truth 274 cmd 197 neg 0 minvx 0.0 status SUCCEEDED w 1796598400.1913757 1796598410.0531795
+off_e3 e3_box_FollowPathGoal_1.json truth 276 cmd 198 neg 0 minvx 0.0 status SUCCEEDED w 1796598426.2913175 1796598436.23247
+off_e3 e3_box_FollowPathGoal_2.json truth 284 cmd 203 neg 0 minvx 0.0 status SUCCEEDED w 1796598452.0792964 1796598462.2803571
+off_e3 e3_box_FollowPathGoal_3.json truth 285 cmd 205 neg 0 minvx 0.0 status SUCCEEDED w 1796598478.411248 1796598488.682488
+off_e3 e3_box_FollowPathGoal_4.json truth 277 cmd 199 neg 0 minvx 0.0 status SUCCEEDED w 1796598504.7674155 1796598514.7386632
+off_e3 e3_box_FollowPathGoal_5.json truth 304 cmd 218 neg 0 minvx 0.0 status SUCCEEDED w 1796598532.3953323 1796598543.32646
+off_e3 e3_box_FollowPathGoal_6.json truth 281 cmd 201 neg 0 minvx 0.0 status SUCCEEDED w 1796598560.563231 1796598570.6849008
+off_e3 e3_box_FollowPathGoal_7.json truth 270 cmd 193 neg 0 minvx 0.0 status SUCCEEDED w 1796598587.3034391 1796598597.0445716
+off_e3 e3_box_FollowPathGoal_8.json truth 362 cmd 260 neg 0 minvx 0.0 status SUCCEEDED w 1796598613.2712836 1796598626.3026114
+off_e3 e3_box_FollowPathGoal_9.json truth 273 cmd 196 neg 0 minvx 0.0 status SUCCEEDED w 1796598641.9873273 1796598651.8285031
+on_e3 e3_box_FollowPathGoal_0.json truth 285 cmd 204 neg 0 minvx 0.0 status SUCCEEDED w 1796598696.940362 1796598707.2118912
+on_e3 e3_box_FollowPathGoal_1.json truth 279 cmd 200 neg 0 minvx 0.0 status SUCCEEDED w 1796598722.996463 1796598733.0578792
+on_e3 e3_box_FollowPathGoal_2.json truth 310 cmd 222 neg 0 minvx 0.0 status SUCCEEDED w 1796598749.0964468 1796598760.2576973
+on_e3 e3_box_FollowPathGoal_3.json truth 272 cmd 195 neg 0 minvx 0.0 status SUCCEEDED w 1796598777.4362643 1796598787.2274196
+on_e3 e3_box_FollowPathGoal_4.json truth 301 cmd 214 neg 0 minvx 0.0 status SUCCEEDED w 1796598804.3122919 1796598815.1546183
+on_e3 e3_box_FollowPathGoal_5.json truth 277 cmd 198 neg 0 minvx 0.0 status SUCCEEDED w 1796598831.3403876 1796598841.2818236
+on_e3 e3_box_FollowPathGoal_6.json truth 280 cmd 201 neg 0 minvx 0.0 status SUCCEEDED w 1796598857.920371 1796598868.0115848
+on_e3 e3_box_FollowPathGoal_7.json truth 285 cmd 205 neg 0 minvx 0.0 status SUCCEEDED w 1796598883.9085233 1796598894.1797554
+on_e3 e3_box_FollowPathGoal_8.json truth 267 cmd 192 neg 0 minvx 0.0 status SUCCEEDED w 1796598910.044414 1796598919.6655867
+on_e3 e3_box_FollowPathGoal_9.json truth 293 cmd 210 neg 0 minvx 0.0 status SUCCEEDED w 1796598936.1924694 1796598946.733604
+off_boxed r_boxed_FollowPathGoal_0.json truth 712 cmd 31 neg 0 minvx 0.0 status ABORTED w 1796599355.011817 1796599380.6436436
+on_boxed r_boxed_FollowPathGoal_0.json truth 713 cmd 34 neg 0 minvx 0.0 status ABORTED w 1796598997.185909 1796599022.8475277
+on_boxed r_boxed_FollowPathGoal_1.json truth 707 cmd 31 neg 0 minvx 0.0 status ABORTED w 1796599105.3339 1796599130.8052256
+on_boxed r_boxed_FollowPathGoal_2.json truth 709 cmd 31 neg 0 minvx 0.0 status ABORTED w 1796599213.3098793 1796599238.8214612
+
+## 2. on 묶음 bt_navigator 트리 사본 (/tmp/nav2_tree_*.xml: 만든 시각, 크기, BackUp 줄)
+2026-12-07 08:11:17.757558781 +0900 4699 /tmp/nav2_tree_37b54b2q.xml: 63:            <BackUp backup_dist="0.1" backup_speed="0.05" time_allowance="5"/>
+2026-12-07 07:50:44.301558468 +0900 4699 /tmp/nav2_tree_4a6iq_wv.xml: 63:            <BackUp backup_dist="0.1" backup_speed="0.05" time_allowance="5"/>
+2026-12-07 07:57:27.933558997 +0900 4699 /tmp/nav2_tree_679pfukw.xml: 63:            <BackUp backup_dist="0.1" backup_speed="0.05" time_allowance="5"/>
+2026-12-07 08:16:12.765558546 +0900 4699 /tmp/nav2_tree__ijmc4n7.xml: 63:            <BackUp backup_dist="0.1" backup_speed="0.05" time_allowance="5"/>
+launch_1.out 8개에서 'nav2_tree_' 또는 '.xml'이 든 줄 수 합: 0
+
+## 3. on_boxed 거절 줄(Collision Ahead)의 벽시계 시각과 판 구간(판 기록 wall_t0 ~ wall_t1)
+1796599006.807904339 판 0
+1796599014.787780255 판 0
+1796599033.787557978 판 밖(출발점 복귀 goal)
+1796599041.807517784 판 밖(출발점 복귀 goal)
+1796599058.832072001 판 밖(출발점 복귀 goal)
+1796599066.792061314 판 밖(출발점 복귀 goal)
+1796599083.827082838 판 밖(출발점 복귀 goal)
+1796599091.807034831 판 밖(출발점 복귀 goal)
+1796599114.795360740 판 1
+1796599122.785346545 판 1
+1796599141.843234311 판 밖(출발점 복귀 goal)
+1796599149.793303282 판 밖(출발점 복귀 goal)
+1796599166.847993694 판 밖(출발점 복귀 goal)
+1796599174.808157703 판 밖(출발점 복귀 goal)
+1796599191.792889810 판 밖(출발점 복귀 goal)
+1796599199.822984414 판 밖(출발점 복귀 goal)
+1796599222.811766112 판 2
+1796599230.811679274 판 2
+1796599249.789552293 판 밖(출발점 복귀 goal)
+1796599257.809480495 판 밖(출발점 복귀 goal)
+1796599274.794647472 판 밖(출발점 복귀 goal)
+1796599282.814572715 판 밖(출발점 복귀 goal)
+1796599299.869771871 판 밖(출발점 복귀 goal)
+1796599307.849908299 판 밖(출발점 복귀 goal)
+장면 로그 전체의 'Collision Ahead' 줄 수: off/f_cart=0 off/h_block=0 on/f_cart=0 on/h_block=0 off_e3/e3_box=0 on_e3/e3_box=0 off_boxed/r_boxed=0 on_boxed/r_boxed=24 
+
+## 4. f_cart: 첫 계획(plans[0])과 실제 궤적이 카트(demo_cart, x 0.78~0.92, y 0.6445~0.7335)에서 떨어진 거리, 가장 긴 0 명령 구간 s
+off f_cart_FollowPathGoal_0.json nplans 12 plan0 min-to-cart 0.113 plan0 y@cart (0.499, 0.523) truth y@cart (0.514, 0.52) truth min-to-cart(center) 0.124 longest zero-cmd s 0
+off f_cart_FollowPathGoal_1.json nplans 14 plan0 min-to-cart 0.074 plan0 y@cart (0.564, 0.57) truth y@cart (0.502, 0.509) truth min-to-cart(center) 0.134 longest zero-cmd s 0.05
+off f_cart_FollowPathGoal_2.json nplans 13 plan0 min-to-cart 0.112 plan0 y@cart (0.5, 0.522) truth y@cart (0.514, 0.519) truth min-to-cart(center) 0.125 longest zero-cmd s 0
+off f_cart_FollowPathGoal_3.json nplans 13 plan0 min-to-cart 0.118 plan0 y@cart (0.5, 0.523) truth y@cart (0.512, 0.517) truth min-to-cart(center) 0.127 longest zero-cmd s 0
+off f_cart_FollowPathGoal_4.json nplans 13 plan0 min-to-cart 0.113 plan0 y@cart (0.5, 0.523) truth y@cart (0.512, 0.519) truth min-to-cart(center) 0.125 longest zero-cmd s 0
+off f_cart_FollowPathGoal_5.json nplans 14 plan0 min-to-cart 0.12 plan0 y@cart (0.5, 0.524) truth y@cart (0.51, 0.515) truth min-to-cart(center) 0.128 longest zero-cmd s 0
+off f_cart_FollowPathGoal_6.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.575, 0.575) truth y@cart (0.514, 0.52) truth min-to-cart(center) 0.123 longest zero-cmd s 0
+off f_cart_FollowPathGoal_7.json nplans 13 plan0 min-to-cart 0.113 plan0 y@cart (0.5, 0.522) truth y@cart (0.51, 0.517) truth min-to-cart(center) 0.127 longest zero-cmd s 0
+off f_cart_FollowPathGoal_8.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.574, 0.575) truth y@cart (0.513, 0.52) truth min-to-cart(center) 0.124 longest zero-cmd s 0
+off f_cart_FollowPathGoal_9.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.575, 0.575) truth y@cart (0.508, 0.514) truth min-to-cart(center) 0.129 longest zero-cmd s 0
+on f_cart_FollowPathGoal_0.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.575, 0.575) truth y@cart (0.499, 0.508) truth min-to-cart(center) 0.135 longest zero-cmd s 0
+on f_cart_FollowPathGoal_1.json nplans 13 plan0 min-to-cart 0.08 plan0 y@cart (0.559, 0.564) truth y@cart (0.509, 0.515) truth min-to-cart(center) 0.128 longest zero-cmd s 0
+on f_cart_FollowPathGoal_2.json nplans 13 plan0 min-to-cart 0.113 plan0 y@cart (0.499, 0.523) truth y@cart (0.507, 0.512) truth min-to-cart(center) 0.132 longest zero-cmd s 0.05
+on f_cart_FollowPathGoal_3.json nplans 13 plan0 min-to-cart 0.115 plan0 y@cart (0.498, 0.521) truth y@cart (0.51, 0.515) truth min-to-cart(center) 0.127 longest zero-cmd s 0
+on f_cart_FollowPathGoal_4.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.566, 0.575) truth y@cart (0.508, 0.517) truth min-to-cart(center) 0.125 longest zero-cmd s 0
+on f_cart_FollowPathGoal_5.json nplans 13 plan0 min-to-cart 0.07 plan0 y@cart (0.57, 0.575) truth y@cart (0.509, 0.516) truth min-to-cart(center) 0.127 longest zero-cmd s 0.05
+on f_cart_FollowPathGoal_6.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.575, 0.575) truth y@cart (0.516, 0.522) truth min-to-cart(center) 0.122 longest zero-cmd s 0
+on f_cart_FollowPathGoal_7.json nplans 13 plan0 min-to-cart 0.113 plan0 y@cart (0.5, 0.522) truth y@cart (0.504, 0.513) truth min-to-cart(center) 0.131 longest zero-cmd s 0
+on f_cart_FollowPathGoal_8.json nplans 13 plan0 min-to-cart 0.069 plan0 y@cart (0.575, 0.575) truth y@cart (0.513, 0.516) truth min-to-cart(center) 0.128 longest zero-cmd s 0
+on f_cart_FollowPathGoal_9.json nplans 13 plan0 min-to-cart 0.112 plan0 y@cart (0.499, 0.522) truth y@cart (0.509, 0.517) truth min-to-cart(center) 0.127 longest zero-cmd s 0
+
+## 5. 장면별 요약(report/legs.csv), 평균 ± SE
+e3_box off n 10 ok 10 time 10.39±0.31 max 13.03 stop 0.514±0.065 blocked 0 coll 0 body_min 0.033 status {'SUCCEEDED'}
+e3_box on n 10 ok 10 time 10.26±0.15 max 11.16 stop 0.527±0.043 blocked 0 coll 0 body_min 0.035 status {'SUCCEEDED'}
+f_cart off n 10 ok 10 time 13.47±0.13 max 14.05 stop 0.338±0.066 blocked 0 coll 0 body_min 0.041 status {'SUCCEEDED'}
+f_cart on n 10 ok 10 time 13.28±0.09 max 13.93 stop 0.261±0.031 blocked 0 coll 0 body_min 0.038 status {'SUCCEEDED'}
+h_block off n 10 ok 10 time 24.74±0.50 max 28.48 stop 0.592±0.082 blocked 0 coll 0 body_min 0.060 status {'SUCCEEDED'}
+h_block on n 10 ok 10 time 24.07±0.42 max 27.13 stop 0.648±0.125 blocked 0 coll 0 body_min 0.064 status {'SUCCEEDED'}
+f_cart stop on-off -0.077 ± 0.073 (2SE 0.146)
+h_block stop on-off 0.055 ± 0.149 (2SE 0.299)
+e3_box stop on-off 0.012 ± 0.078 (2SE 0.156)
