@@ -1,0 +1,66 @@
+# i	t_sim	code	source	detail	pode3_truth_x	pode3_truth_y
+0	7.700	CLEAN_LAP_START	pode3	lap 1, 14 lines (0 gaps)	0.120	0.100
+1	7.700	CLEAN_SENT	pode3	out to clean_start, holds ['P-1', 'E-1']	0.120	0.100
+2	9.600	CLEAN_SENT	pode3	line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']	0.127	0.241
+3	15.012	CLEAN_LINE_DONE	pode3	line 0 (1/14)	0.561	0.319
+4	15.012	CLEAN_SENT	pode3	line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']	0.561	0.319
+5	22.600	CLEAN_LINE_DONE	pode3	line 1 (2/14)	0.187	0.412
+6	22.600	CLEAN_SENT	pode3	line 2 to clean_line_2, holds ['O_IN', 'O_OUT']	0.187	0.412
+7	30.000	CLEAN_LINE_DONE	pode3	line 2 (3/14)	0.589	0.489
+8	30.000	CLEAN_SENT	pode3	line 3 to clean_line_3, holds ['O_IN', 'O_OUT']	0.589	0.489
+9	37.700	CLEAN_LINE_DONE	pode3	line 3 (4/14)	0.200	0.587
+10	37.700	CLEAN_SENT	pode3	line 4 to clean_line_4, holds ['O_IN', 'O_OUT']	0.200	0.587
+11	44.900	CLEAN_LINE_DONE	pode3	line 4 (5/14)	0.559	0.661
+12	44.900	CLEAN_SENT	pode3	line 5 to clean_line_5, holds ['O_IN']	0.559	0.661
+13	50.200	CLEAN_LINE_DONE	pode3	line 5 (6/14)	1.121	0.641
+14	50.200	CLEAN_SENT	pode3	line 6 to clean_line_6, holds ['M_E']	1.121	0.641
+15	55.000	CLEAN_LINE_DONE	pode3	line 6 (7/14)	1.631	0.636
+16	55.000	CLEAN_SENT	pode3	line 7 to clean_line_7, holds ['M_E']	1.631	0.636
+17	62.700	CLEAN_LINE_DONE	pode3	line 7 (8/14)	1.207	0.532
+18	62.700	CLEAN_SENT	pode3	line 8 to clean_line_8, holds []	1.207	0.532
+19	67.500	CLEAN_LINE_DONE	pode3	line 8 (9/14)	0.697	0.529
+20	67.500	CLEAN_SENT	pode3	line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']	0.697	0.529
+21	84.500	CLEAN_LINE_DONE	pode3	line 9 (10/14)	1.823	0.243
+22	84.500	CLEAN_SENT	pode3	line 10 to clean_line_10, holds ['Q1', 'Q2']	1.823	0.243
+23	89.500	CLEAN_LINE_DONE	pode3	line 10 (11/14)	1.696	0.305
+24	89.500	CLEAN_SENT	pode3	line 11 to clean_line_11, holds ['Q1', 'Q2']	1.696	0.305
+25	97.400	CLEAN_LINE_DONE	pode3	line 11 (12/14)	1.325	0.140
+26	97.400	CLEAN_SENT	pode3	line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']	1.325	0.140
+27	103.100	CLEAN_LINE_DONE	pode3	line 12 (13/14)	0.738	0.137
+28	103.100	CLEAN_SENT	pode3	line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']	0.738	0.137
+29	111.700	CLEAN_LINE_DONE	pode3	line 13 (14/14)	1.225	0.242
+30	111.700	CLEAN_SENT	pode3	edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']	1.225	0.242
+31	120.300	CLEAN_EDGE_LEG_DONE	pode3	edge 0 (1/4)	0.720	0.114
+32	120.300	CLEAN_SENT	pode3	edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']	0.720	0.114
+33	128.300	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_1	1.159	0.100
+34	133.300	CLEAN_LINE_DEFERRED	pode3	edge 1 (1): obstacle at (1.24, 0.12) for 5 s	1.160	0.100
+35	133.300	CLEAN_OBSTACLE	pode3	edge 1: obstacle at (1.24, 0.12) for 5 s, 88 cells left from (1.146, 0.093), retries once when the edge legs are done	1.160	0.100
+36	133.300	CLEAN_EDGE_BACK	pode3	backs off the edge to (1.088, 0.138)	1.160	0.100
+37	133.300	CLEAN_SENT	pode3	edge_back to clean_edge_back, holds ['GAP_S']	1.160	0.100
+38	133.500	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_back	1.152	0.102
+39	134.600	CLEAN_SENT	pode3	edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2']	1.111	0.129
+40	134.700	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_2	1.111	0.129
+41	139.700	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_2	1.268	0.215
+42	144.716	CLEAN_LINE_DEFERRED	pode3	edge 2 (1): obstacle at (1.32, 0.12) for 5 s	1.268	0.215
+43	144.716	CLEAN_OBSTACLE	pode3	edge 2: obstacle at (1.32, 0.12) for 5 s, 134 cells left from (1.263, 0.205), retries once when the edge legs are done	1.268	0.215
+44	144.716	CLEAN_SENT	pode3	edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'E-1']	1.268	0.215
+45	144.932	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_3	1.268	0.215
+46	175.900	CLEAN_EDGE_LEG_DONE	pode3	edge 3 (2/4)	0.125	0.319
+47	175.900	CLEAN_SENT	pode3	edge 1 to clean_edge_1, holds ['O_IN', 'GAP_S', 'Q2', 'E-1', 'E-2']	0.125	0.319
+48	193.100	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_1	1.161	0.108
+49	198.100	CLEAN_OBSTACLE	pode3	edge 1: obstacle at (1.25, 0.12) for 5 s, retry failed, gives up this lap, 86 cells left uncovered this lap	1.162	0.107
+50	198.100	CLEAN_STUCK	pode3	cannot back off the edge: the way back does not pass the sweep, stands still (1 times)	1.162	0.107
+51	203.100	CLEAN_STUCK	pode3	cannot back off the edge: the way back does not pass the sweep, stands still (2 times)	1.162	0.107
+52	208.100	CLEAN_STUCK	pode3	cannot back off the edge: the way back does not pass the sweep, stands still (3 times)	1.162	0.107
+53	208.100	CLEAN_EDGE_BACK_GIVEN_UP	pode3	edge 1: cannot back off the edge 3 times (the way back does not pass the sweep), gives up edge 1 this lap at (1.160, 0.094), 86 cells left uncovered this lap, goes on with the next leg	1.162	0.107
+54	208.200	CLEAN_SENT	pode3	edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2']	1.162	0.107
+55	208.300	BLOCKED_WAIT	pode3	stands before something on the way to clean_edge_2	1.162	0.107
+56	213.308	CLEAN_OBSTACLE	pode3	edge 2: obstacle at (1.28, 0.12) for 5 s, retry failed, gives up this lap, 134 cells left uncovered this lap	1.233	0.167
+57	213.308	CLEAN_EDGE_DONE	pode3	lap 1: 2/4 edge legs, skipped [1, 2]	1.233	0.167
+58	213.308	CLEAN_SENT	pode3	back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']	1.233	0.167
+59	213.500	BLOCKED_WAIT	pode3	stands before something on the way to E-1	1.233	0.167
+60	217.500	CLEAN_SENT	pode3	back_nav to clean_start, holds ['GAP_S', 'P-2', 'P-3', 'E-1', 'E-2', 'E-3']	1.231	0.220
+61	230.900	CLEAN_SENT	pode3	back to E-1, holds ['P-1', 'E-1']	0.191	0.297
+62	249.200	CLEAN_SENT	pode3	bay_in to P-1, holds ['P-1', 'E-1']	0.176	0.265
+63	252.116	CLEAN_LAP_DONE	pode3	lap 1 in 244.4 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 2/4, obstacles left 64 cells uncovered: edge 1, edge 2	0.149	0.129
+64	252.116	CLEAN_LAPS_END	pode3	1 laps done, stays at P-1	0.149	0.129

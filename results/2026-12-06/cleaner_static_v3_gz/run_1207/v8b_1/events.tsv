@@ -1,0 +1,35 @@
+# i	t_sim	code	source	detail	pode3_truth_x	pode3_truth_y
+0	7.600	CLEAN_LAP_START	pode3	lap 1, 14 lines (0 gaps)	0.120	0.100
+1	7.600	CLEAN_SENT	pode3	out to clean_start, holds ['P-1', 'E-1']	0.120	0.100
+2	9.600	CLEAN_SENT	pode3	line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']	0.127	0.244
+3	15.000	CLEAN_LINE_DONE	pode3	line 0 (1/14)	0.555	0.325
+4	15.000	CLEAN_SENT	pode3	line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']	0.555	0.325
+5	22.400	CLEAN_LINE_DONE	pode3	line 1 (2/14)	0.198	0.405
+6	22.400	CLEAN_SENT	pode3	line 2 to clean_line_2, holds ['O_IN', 'O_OUT']	0.198	0.405
+7	29.800	CLEAN_LINE_DONE	pode3	line 2 (3/14)	0.588	0.492
+8	29.800	CLEAN_SENT	pode3	line 3 to clean_line_3, holds ['O_IN', 'O_OUT']	0.588	0.492
+9	37.400	CLEAN_LINE_DONE	pode3	line 3 (4/14)	0.202	0.581
+10	37.400	CLEAN_SENT	pode3	line 4 to clean_line_4, holds ['O_IN', 'O_OUT']	0.202	0.581
+11	44.400	CLEAN_LINE_DONE	pode3	line 4 (5/14)	0.563	0.665
+12	44.400	CLEAN_SENT	pode3	line 5 to clean_line_5, holds ['O_IN']	0.563	0.665
+13	49.700	CLEAN_LINE_DONE	pode3	line 5 (6/14)	1.130	0.647
+14	49.700	CLEAN_SENT	pode3	line 6 to clean_line_6, holds ['M_E']	1.130	0.647
+15	54.400	CLEAN_LINE_DONE	pode3	line 6 (7/14)	1.626	0.637
+16	54.400	CLEAN_SENT	pode3	line 7 to clean_line_7, holds ['M_E']	1.626	0.637
+17	62.300	CLEAN_LINE_DONE	pode3	line 7 (8/14)	1.203	0.532
+18	62.300	CLEAN_SENT	pode3	line 8 to clean_line_8, holds []	1.203	0.532
+19	66.900	CLEAN_LINE_DONE	pode3	line 8 (9/14)	0.717	0.532
+20	66.900	CLEAN_SENT	pode3	line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']	0.717	0.532
+21	83.804	CLEAN_LINE_DONE	pode3	line 9 (10/14)	1.814	0.243
+22	83.804	CLEAN_SENT	pode3	line 10 to clean_line_10, holds ['Q1', 'Q2']	1.814	0.243
+23	88.800	CLEAN_LINE_DONE	pode3	line 10 (11/14)	1.693	0.307
+24	88.800	CLEAN_SENT	pode3	line 11 to clean_line_11, holds ['Q1', 'Q2']	1.693	0.307
+25	96.900	CLEAN_LINE_DONE	pode3	line 11 (12/14)	1.326	0.134
+26	96.900	CLEAN_SENT	pode3	line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']	1.326	0.134
+27	102.404	CLEAN_LINE_DONE	pode3	line 12 (13/14)	0.733	0.139
+28	102.404	CLEAN_SENT	pode3	line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']	0.733	0.139
+29	111.000	CLEAN_LINE_DONE	pode3	line 13 (14/14)	1.230	0.242
+30	111.000	CLEAN_SENT	pode3	edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']	1.230	0.242
+31	119.200	CLEAN_EDGE_LEG_DONE	pode3	edge 0 (1/4)	0.733	0.120
+32	119.200	CLEAN_SENT	pode3	edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']	0.733	0.120
+33	128.100	CLEAN_NO_PROGRESS	pode3	edge 1: at (1.44, 0.11) the wheels turned but the scan stayed the same, stands still until the operator moves it	1.380	0.083

@@ -1,0 +1,207 @@
+{"t": 0.0, "ev": "start", "run": "v1_2", "plan": ["run v1_2: group V1, scene line, clean_edge_every 0, cleaner_static_watch true, fleet False", "place static_box (box 0.08 x 0.08 x 0.25 m) at (1.413, 0.638) after the first CLEAN_LAP_START when every robot is 0.35 m away", "end 3 s after pode3 CLEAN_LAPS_END, or at sim 900 s"]}
+{"t": 8.204, "ev": "event", "code": "CLEAN_LAP_START", "source": "pode3", "detail": "lap 1, 14 lines (0 gaps)"}
+{"t": 8.204, "ev": "trigger", "code": "CLEAN_LAP_START", "detail": "lap 1, 14 lines (0 gaps)"}
+{"t": 8.252, "ev": "place", "name": "static_box", "ok": true, "x": 1.413, "y": 0.638}
+{"t": 8.256, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "out to clean_start, holds ['P-1', 'E-1']"}
+{"t": 8.3, "ev": "model", "tm": 8.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 9.3, "ev": "model", "tm": 9.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 10.204, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']"}
+{"t": 10.3, "ev": "model", "tm": 10.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 11.3, "ev": "model", "tm": 11.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 12.3, "ev": "model", "tm": 12.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 13.3, "ev": "model", "tm": 13.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 14.3, "ev": "model", "tm": 14.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 15.3, "ev": "model", "tm": 15.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 15.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 0 (1/14)"}
+{"t": 15.508, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"}
+{"t": 16.3, "ev": "model", "tm": 16.28, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 17.3, "ev": "model", "tm": 17.292, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 18.3, "ev": "model", "tm": 18.292, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 19.352, "ev": "model", "tm": 19.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 20.352, "ev": "model", "tm": 20.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 21.352, "ev": "model", "tm": 21.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 22.352, "ev": "model", "tm": 22.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 22.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 1 (2/14)"}
+{"t": 22.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"}
+{"t": 23.352, "ev": "model", "tm": 23.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 24.352, "ev": "model", "tm": 24.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 25.352, "ev": "model", "tm": 25.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 26.352, "ev": "model", "tm": 26.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 27.352, "ev": "model", "tm": 27.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 28.352, "ev": "model", "tm": 28.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 29.352, "ev": "model", "tm": 29.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 30.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 2 (3/14)"}
+{"t": 30.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']"}
+{"t": 30.352, "ev": "model", "tm": 30.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 31.352, "ev": "model", "tm": 31.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 32.352, "ev": "model", "tm": 32.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 33.352, "ev": "model", "tm": 33.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 34.352, "ev": "model", "tm": 34.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 35.352, "ev": "model", "tm": 35.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 36.352, "ev": "model", "tm": 36.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 37.352, "ev": "model", "tm": 37.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 37.804, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 3 (4/14)"}
+{"t": 37.808, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"}
+{"t": 38.352, "ev": "model", "tm": 38.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 39.352, "ev": "model", "tm": 39.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 40.352, "ev": "model", "tm": 40.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 41.352, "ev": "model", "tm": 41.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 42.352, "ev": "model", "tm": 42.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 43.352, "ev": "model", "tm": 43.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 44.352, "ev": "model", "tm": 44.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 44.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 4 (5/14)"}
+{"t": 44.908, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 5 to clean_line_5, holds ['O_IN']"}
+{"t": 45.352, "ev": "model", "tm": 45.348, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 46.4, "ev": "model", "tm": 46.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 47.4, "ev": "model", "tm": 47.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 48.4, "ev": "model", "tm": 48.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 49.4, "ev": "model", "tm": 49.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 50.204, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 5 (6/14)"}
+{"t": 50.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 6 to clean_line_6, holds ['M_E']"}
+{"t": 50.4, "ev": "model", "tm": 50.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 51.4, "ev": "model", "tm": 51.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 52.4, "ev": "model", "tm": 52.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 53.3, "ev": "event", "code": "BLOCKED_WAIT", "source": "pode3", "detail": "stands before something on the way to clean_line_6"}
+{"t": 53.4, "ev": "model", "tm": 53.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 54.4, "ev": "model", "tm": 54.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 55.4, "ev": "model", "tm": 55.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 56.4, "ev": "model", "tm": 56.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 57.4, "ev": "model", "tm": 57.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 58.316, "ev": "event", "code": "CLEAN_OBSTACLE", "source": "pode3", "detail": "line 6: obstacle at (1.35, 0.65) for 5 s, skips the rest (0.09-0.50 m of the line, (1.255, 0.638)-(1.663, 0.638)), 101 cells left, retries once at the end of the lap"}
+{"t": 58.32, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 7 (1): near obstacle at (1.35, 0.65)"}
+{"t": 58.348, "ev": "event", "code": "CLEAN_OBSTACLE", "source": "pode3", "detail": "line 7: near obstacle at (1.35, 0.65), deferred (1)"}
+{"t": 58.352, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 58.4, "ev": "model", "tm": 58.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 58.5, "ev": "event", "code": "BLOCKED_WAIT", "source": "pode3", "detail": "stands before something on the way to clean_line_8"}
+{"t": 59.4, "ev": "model", "tm": 59.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 60.4, "ev": "model", "tm": 60.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 61.4, "ev": "model", "tm": 61.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 62.4, "ev": "model", "tm": 62.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 63.4, "ev": "model", "tm": 63.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 64.4, "ev": "model", "tm": 64.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 65.4, "ev": "model", "tm": 65.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 66.4, "ev": "model", "tm": 66.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 67.22, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (7/14)"}
+{"t": 67.224, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 67.4, "ev": "model", "tm": 67.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 68.4, "ev": "model", "tm": 68.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 69.4, "ev": "model", "tm": 69.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 70.4, "ev": "model", "tm": 70.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 71.4, "ev": "model", "tm": 71.384, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 72.452, "ev": "model", "tm": 72.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 73.452, "ev": "model", "tm": 73.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 74.452, "ev": "model", "tm": 74.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 75.452, "ev": "model", "tm": 75.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 76.452, "ev": "model", "tm": 76.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 77.452, "ev": "model", "tm": 77.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 78.452, "ev": "model", "tm": 78.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 79.452, "ev": "model", "tm": 79.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 80.452, "ev": "model", "tm": 80.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 81.452, "ev": "model", "tm": 81.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 82.452, "ev": "model", "tm": 82.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 83.452, "ev": "model", "tm": 83.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 84.204, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (8/14)"}
+{"t": 84.208, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']"}
+{"t": 84.452, "ev": "model", "tm": 84.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 85.452, "ev": "model", "tm": 85.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 86.452, "ev": "model", "tm": 86.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 87.452, "ev": "model", "tm": 87.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 88.452, "ev": "model", "tm": 88.44, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 89.208, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (9/14)"}
+{"t": 89.208, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 89.5, "ev": "model", "tm": 89.496, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 90.5, "ev": "model", "tm": 90.496, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 91.5, "ev": "model", "tm": 91.496, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 92.552, "ev": "model", "tm": 92.532, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 93.552, "ev": "model", "tm": 93.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 94.552, "ev": "model", "tm": 94.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 95.552, "ev": "model", "tm": 95.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 96.552, "ev": "model", "tm": 96.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 96.9, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (10/14)"}
+{"t": 96.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 97.552, "ev": "model", "tm": 97.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 98.552, "ev": "model", "tm": 98.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 99.552, "ev": "model", "tm": 99.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 100.552, "ev": "model", "tm": 100.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 101.552, "ev": "model", "tm": 101.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 102.404, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 102.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 102.552, "ev": "model", "tm": 102.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 103.552, "ev": "model", "tm": 103.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 104.552, "ev": "model", "tm": 104.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 105.552, "ev": "model", "tm": 105.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 106.552, "ev": "model", "tm": 106.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 107.552, "ev": "model", "tm": 107.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 108.552, "ev": "model", "tm": 108.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 109.552, "ev": "model", "tm": 109.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 110.552, "ev": "model", "tm": 110.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 110.82, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 110.824, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E', 'GAP_S']"}
+{"t": 111.552, "ev": "model", "tm": 111.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 112.552, "ev": "model", "tm": 112.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 113.552, "ev": "model", "tm": 113.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 114.552, "ev": "model", "tm": 114.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 115.552, "ev": "model", "tm": 115.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 116.552, "ev": "model", "tm": 116.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 117.552, "ev": "model", "tm": 117.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 118.552, "ev": "model", "tm": 118.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 119.552, "ev": "model", "tm": 119.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 120.552, "ev": "model", "tm": 120.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 121.552, "ev": "model", "tm": 121.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 122.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (13/14)"}
+{"t": 122.104, "ev": "event", "code": "CLEAN_OBSTACLE_RETRY", "source": "pode3", "detail": "lap 1: retries 1 parts left by obstacles once: line 6 as line 14"}
+{"t": 122.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 14 to clean_line_14, holds ['M_E']"}
+{"t": 122.552, "ev": "model", "tm": 122.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 123.552, "ev": "model", "tm": 123.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 124.552, "ev": "model", "tm": 124.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 125.552, "ev": "model", "tm": 125.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 126.552, "ev": "model", "tm": 126.548, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 127.6, "ev": "model", "tm": 127.584, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 127.9, "ev": "event", "code": "BLOCKED_WAIT", "source": "pode3", "detail": "stands before something on the way to clean_line_14"}
+{"t": 128.6, "ev": "model", "tm": 128.584, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 129.6, "ev": "model", "tm": 129.584, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 130.652, "ev": "model", "tm": 130.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 131.652, "ev": "model", "tm": 131.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 132.652, "ev": "model", "tm": 132.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 132.908, "ev": "event", "code": "CLEAN_OBSTACLE", "source": "pode3", "detail": "line 14 (retry of line 6): obstacle at (1.36, 0.63) for 5 s, retry failed (0.00-0.41 m of the line, (1.259, 0.638)-(1.663, 0.638)), 101 cells left uncovered this lap"}
+{"t": 132.944, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1']"}
+{"t": 133.1, "ev": "event", "code": "BLOCKED_WAIT", "source": "pode3", "detail": "stands before something on the way to E-1"}
+{"t": 133.652, "ev": "model", "tm": 133.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 134.652, "ev": "model", "tm": 134.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 135.652, "ev": "model", "tm": 135.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 136.652, "ev": "model", "tm": 136.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 137.1, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back_nav to clean_start, holds ['E-1', 'E-2']"}
+{"t": 137.652, "ev": "model", "tm": 137.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 138.652, "ev": "model", "tm": 138.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 139.652, "ev": "model", "tm": 139.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 140.652, "ev": "model", "tm": 140.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 141.652, "ev": "model", "tm": 141.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 142.652, "ev": "model", "tm": 142.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 143.652, "ev": "model", "tm": 143.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 144.652, "ev": "model", "tm": 144.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 145.652, "ev": "model", "tm": 145.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 146.652, "ev": "model", "tm": 146.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 147.652, "ev": "model", "tm": 147.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 148.652, "ev": "model", "tm": 148.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 149.652, "ev": "model", "tm": 149.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 150.652, "ev": "model", "tm": 150.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 151.6, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['P-1', 'E-1']"}
+{"t": 151.652, "ev": "model", "tm": 151.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 152.652, "ev": "model", "tm": 152.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 153.652, "ev": "model", "tm": 153.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 154.652, "ev": "model", "tm": 154.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 155.652, "ev": "model", "tm": 155.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 156.652, "ev": "model", "tm": 156.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 157.652, "ev": "model", "tm": 157.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 158.652, "ev": "model", "tm": 158.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 158.9, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 159.652, "ev": "model", "tm": 159.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 160.652, "ev": "model", "tm": 160.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 161.652, "ev": "model", "tm": 161.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 161.82, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 153.6 s: 13/15 lines, 1 deferrals, skipped [], 0 gaps, covered 0.948 of the clean grid, at P-1, obstacles left 67 cells uncovered: line 14 (retry of line 6)"}
+{"t": 161.82, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+{"t": 162.652, "ev": "model", "tm": 162.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 163.652, "ev": "model", "tm": 163.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 164.652, "ev": "model", "tm": 164.64, "x": 1.413, "y": 0.638, "z": 0.0}
+{"t": 164.852, "ev": "end", "why": "laps_end", "shipped": 0}
+{"t": 164.852, "ev": "remove", "name": "static_box", "ok": true}
