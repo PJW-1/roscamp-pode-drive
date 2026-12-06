@@ -20,10 +20,17 @@ rm -f "$Q/ABORT"
 GIT="/mnt/c/Program Files/Git/cmd/git.exe"
 win() { echo "C:/${1#/mnt/c/}"; }
 export ROS_DOMAIN_ID=$DOM
-LOCKD=/mnt/c/Users/pjw/ros2camp/.heavy_run.lock
-until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
-echo "gz_queue $$ $(date -Is)" > "$LOCKD/owner"
-trap 'rm -rf "$LOCKD"' EXIT
+# 12-07: 차례 사슬이 잠금을 내내 쥘 때는 GZQ_LOCK= 로 이 잠금을 끈다
+LOCKD=${GZQ_LOCK-/mnt/c/Users/pjw/ros2camp/.heavy_run.lock}
+if [ -n "$LOCKD" ]; then
+  until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
+  echo "gz_queue $$ $(date -Is)" > "$LOCKD/owner"
+  trap 'rm -rf "$LOCKD"' EXIT
+fi
+# 12-07 메모리 안전장치: 차례 사슬이 GZ_GUARD(gz_guard.sh 경로)를 주면 판마다 앞 · 뒤에서 부른다(없으면 아무것도 안 함)
+if [ -n "${GZ_GUARD:-}" ]; then . "$GZ_GUARD" || exit 1; fi
+gz_hook_pre() { if type gz_guard_pre >/dev/null 2>&1; then gz_guard_pre; else return 0; fi; }
+gz_hook_post() { if type gz_guard_post >/dev/null 2>&1; then gz_guard_post; else return 0; fi; }
 source /opt/ros/jazzy/setup.bash
 for f in $HOME/ros2_deps_ws/install/setup.bash $HOME/pinky_deps_ws/install/setup.bash; do [ -f "$f" ] && source "$f"; done
 
@@ -65,11 +72,11 @@ ours() {  # 이 도메인 환경을 가진 모든 프로세스(이 사슬의 조
 }
 leftovers() {  # 판 뒤 남은 이 도메인 프로세스: 30 s 기다림 → INT → 10 s → KILL. 그래도 남으면 1(일을 멈춘다)
   local _ ps
-  for _ in $(seq 30); do [ -z "$(ours)" ] && return 0; sleep 1; done
+  for _ in $(seq 30); do [ -z "$(ours)" ] && { gz_hook_post || return 1; return 0; }; sleep 1; done
   ps=$(ours); echo "!!! leftovers after run (domain $DOM): $(for p in $ps; do tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | cut -c1-80; echo -n ';'; done)"
   kill -INT $ps 2>/dev/null; sleep 10
   ps=$(ours); [ -n "$ps" ] && { kill -9 $ps 2>/dev/null; sleep 3; }
-  ps=$(ours); [ -z "$ps" ] && return 0
+  ps=$(ours); [ -z "$ps" ] && { gz_hook_post || return 1; return 0; }
   echo "!!! could not clear: $ps"; touch "$Q/ABORT"; return 1
 }
 
@@ -79,12 +86,14 @@ job_g11() {
   fresh "$R" || return 6
   ( envset w6-locwatch
     for n in a1 b1 bb1 c10a c20 a2 b2 bb2 c10b c30 a3 d1; do
+      gz_hook_pre || exit 75
       BUILD_DIR=$HOME/gg_build/w6-locwatch DOMAIN=$DOM bash "$D/run_g11.sh" "$R" "$n"; leftovers || exit 1
     done
     # 기준 3절: 버린 판(로봇 셋 모두 'start pose check on' 없음, 판정 도구와 같은 규칙)은 같은 경우를 _r로 한 번 더
     for n in a1 b1 bb1 c10a c20 a2 b2 bb2 c10b c30 a3 d1; do
       grep -q "start pose check on" "$R/$n/launch.log" 2>/dev/null && continue
       echo "rerun discarded $n as ${n}_r"
+      gz_hook_pre || exit 75
       BUILD_DIR=$HOME/gg_build/w6-locwatch DOMAIN=$DOM bash "$D/run_g11.sh" "$R" "${n}_r"; leftovers || exit 1
       grep -q "start pose check on" "$R/${n}_r/launch.log" 2>/dev/null && continue
       echo "!!! $n discarded twice: stop G11 runs (criteria 3)"; exit 1
@@ -101,14 +110,14 @@ job_g12() {
   ( envset w6-btorder; cd "$O" || exit 1
     okrc() { case $1 in 0|124) ;; *) echo "!!! $2 launch rc=$1 (expected 0 or 124 = ended by timeout)"; bad=1 ;; esac; }
     bad=0
-    echo "old_late start $(date +%T)"
+    gz_hook_pre || exit 75; echo "old_late start $(date +%T)"
     setsid timeout -s INT -k 30 90 ros2 launch fleet_gz_sim one_pode.launch.py gui:=false rviz:=false nav_log_level:=info \
       bt_after_plan_keep:=false plan_keep_delay_s:=30 > old_late.log 2>&1; r=$?; echo "old_late rc=$r"; okrc $r old_late; leftovers || exit 1
-    echo "new_late start $(date +%T)"
+    gz_hook_pre || exit 75; echo "new_late start $(date +%T)"
     setsid timeout -s INT -k 30 90 ros2 launch fleet_gz_sim one_pode.launch.py gui:=false rviz:=false nav_log_level:=info \
       plan_keep_delay_s:=30 > new_late.log 2>&1; r=$?; echo "new_late rc=$r"; okrc $r new_late; leftovers || exit 1
     for i in 1 2 3 4 5; do
-      echo "cold_$i start $(date +%T)"
+      gz_hook_pre || exit 75; echo "cold_$i start $(date +%T)"
       setsid timeout -s INT -k 30 300 ros2 launch fleet_gz_sim gz.launch.py gui:=false rviz:=none nav_log_level:=info \
         fleet:=false > cold_$i.log 2>&1; r=$?; echo "cold_$i rc=$r"; okrc $r cold_$i; leftovers || exit 1
     done
@@ -172,7 +181,9 @@ job_g15() {
   fresh "$O" || return 6
   ( envset w6-oexit; k=0; jrc=0
     for c in off on off on off on; do
-      k=$((k + 1)); out=$O/run${k}_$c; mkdir -p "$out"
+      k=$((k + 1)); out=$O/run${k}_$c
+      gz_hook_pre || exit 75
+      mkdir -p "$out"
       echo "run${k}_$c start $(date -Is)"
       setsid ros2 bag record -o "$out/bag" -s mcap /pode1/sim/truth /pode2/sim/truth /pode3/sim/truth \
         /pode1/cmd_vel /pode2/cmd_vel /pode3/cmd_vel /central/events /pode1/state /pode2/state /pode3/state \
@@ -206,6 +217,7 @@ job_g14b() {
     one() {  # $1 = on|off. 기준 3.2절: real_time_factor ≥ 0.9가 유효 판
       k=$((k + 1)); local c=$1 fp=false; [ "$c" = on ] && fp=true
       local out=$O/run${k}_$c
+      gz_hook_pre || exit 75
       echo "run${k}_$c start $(date -Is)"
       setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 gui:=false rviz:=none \
         sim_dock_stub:=true fixed_line_collision_check:=true fleet_record:=true \
@@ -226,6 +238,45 @@ job_g14b() {
     # shellcheck disable=SC2086
     python3 -m fleet_gz_sim.footprint_judge events $ev > "$O/events_judge.txt" 2>&1 || jrc=1
     echo "footprint_judge (valid runs only) done jrc=$jrc"; tail -8 "$O/events_judge.txt"; exit $jrc )
+}
+
+job_g14a() {  # G14 칸 A(README 3.1절): 선 옆 상자 D2, 한 대. 끔 · 켬 · 켬 · 끔 · 끔 · 켬 · 켬 · 끔 · 끔 · 켬
+  # 버린 판(footprint_judge의 valid 거짓)은 같은 쪽으로 바로 하나 더(쪽마다 2판까지: "같은 실패 2번이면 멈추고 적기")
+  build w6-footprint || return 7
+  local O=$HOME/gz_runs/footprint_a
+  fresh "$O" || return 6
+  ( envset w6-footprint; cd "$O" || exit 1; k=0; jrc=0; declare -A valid=([on]=0 [off]=0) extra=([on]=0 [off]=0)
+    one() {  # $1 = on|off
+      k=$((k + 1)); local c=$1 fp=false; [ "$c" = on ] && fp=true
+      local n=run${k}_$c
+      gz_hook_pre || exit 75
+      echo "$n start $(date -Is)"
+      setsid ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=N_W obstacles:=d2_side_box \
+        fixed_line_collision_check:=true lidar_noise:=0.003 gui:=false rviz:=false \
+        fsm_block_footprint:=$fp > "$O/$n.launch.log" 2>&1 &
+      local lp=$!
+      # drive_check가 로봇 IDLE(자세 있음)과 상자(--wait-box 60)를 기다린 뒤 출발한다. 다리 한도 200 s
+      timeout -s INT -k 30 600 ros2 run fleet_gz_sim drive_check --plan side_box --wait-box 60 --timeout 200 --raw \
+        --json "$O/$n.json" > "$O/$n.drive.log" 2>&1
+      local rc=$?; echo "$n drive_check rc=$rc $(date -Is)"
+      kill -INT -- -"$lp" 2>/dev/null
+      for _ in $(seq 30); do kill -0 "$lp" 2>/dev/null || break; sleep 1; done
+      kill -0 "$lp" 2>/dev/null && { kill -TERM -- -"$lp" 2>/dev/null; sleep 5; kill -KILL -- -"$lp" 2>/dev/null; }
+      leftovers || exit 1
+      local v
+      v=$(python3 -m fleet_gz_sim.footprint_judge side_box "$O/$n.json" 2>>"$O/judge.err" \
+          | python3 -c "import json,sys; d=json.loads(sys.stdin.readline()); print('valid' if d.get('valid') else 'DISCARDED ' + ';'.join(d.get('invalid') or []))" 2>>"$O/judge.err")
+      [ -n "$v" ] || v="DISCARDED judge error"
+      case $v in valid) valid[$c]=$((valid[$c] + 1)) ;; esac
+      echo "$n $v" | tee -a "$O/validity.txt"
+    }
+    for c in off on on off off on on off off on; do one $c; done
+    for c in off on; do
+      while [ "${valid[$c]}" -lt 5 ] && [ "${extra[$c]}" -lt 2 ]; do extra[$c]=$((extra[$c] + 1)); one $c; done
+      [ "${valid[$c]}" -ge 5 ] || { echo "!!! $c valid ${valid[$c]}/5 after 2 extra runs" | tee -a "$O/validity.txt"; jrc=1; }
+    done
+    python3 -m fleet_gz_sim.footprint_judge side_box "$O"/run*_*.json > "$O/side_box_judge.jsonl" 2>>"$O/judge.err" || jrc=1
+    echo "footprint_judge side_box done jrc=$jrc"; tail -12 "$O/side_box_judge.jsonl"; exit $jrc )
 }
 
 any=0
