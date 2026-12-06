@@ -1,0 +1,17 @@
+run CLEAN_LINE_SPLIT CLEAN_HOME_PULLED CLEAN_HOME CLEAN_LINE_DEFERRED CLEAN_LINE_SKIPPED CLEAN_OBSTACLE
+fleet8_baseline_1 0 0 0 2 0 0
+fleet8_baseline_2 0 0 0 2 0 0
+fleet8_baseline_3 0 0 0 2 0 0
+fleet8_baseline_4 0 0 0 2 0 0
+fleet8_baseline_5 0 0 0 2 0 0
+fleet8_stage1_1 0 0 0 3 0 0
+fleet8_stage1_2 0 0 0 2 0 0
+fleet8_stage1_3 0 0 0 3 0 0
+fleet8_stage1_4 0 0 0 2 0 0
+fleet8_stage1_5 0 0 0 3 0 0
+p3park_baseline_1 0 0 0 6 2 0
+p3park_baseline_2 0 0 0 6 2 0
+p3park_baseline_3 0 0 0 6 2 0
+p3park_stage1_1 2 0 0 0 0 0
+p3park_stage1_2 2 0 0 0 0 0
+p3park_stage1_3 2 0 0 0 0 0

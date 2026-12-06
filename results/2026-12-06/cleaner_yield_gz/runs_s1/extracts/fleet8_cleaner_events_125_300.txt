@@ -1,0 +1,233 @@
+== fleet8_baseline_1
+{"t": 127.208, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 6 (7/14)"}
+{"t": 127.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E']"}
+{"t": 135.012, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 135.016, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 139.732, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 139.732, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 160.272, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q1 is held by pode2"}
+{"t": 160.276, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode2"}
+{"t": 172.46, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 192.208, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (10/14)"}
+{"t": 192.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 194.936, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"}
+{"t": 194.936, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 199.204, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.463) for pode1: its way changed, that point is in it"}
+{"t": 199.308, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q2 is held by pode1"}
+{"t": 215.404, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 215.412, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.182, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 220.112, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 11 (1): Q1 is held by pode1"}
+{"t": 220.112, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 220.94, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.238, 0.238): pode2 waits for ['E-3'] it holds"}
+{"t": 220.956, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 221.088, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.238, 0.238) for pode2: its way changed, that point is in it"}
+{"t": 221.092, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.488): stands in pode2's way"}
+{"t": 221.092, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 226.708, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: E-3 is held by pode2"}
+{"t": 234.712, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 246.508, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 246.512, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 255.008, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 255.012, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 260.508, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (13/14)"}
+{"t": 260.516, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 268.884, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (14/14)"}
+{"t": 269.88, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']"}
+{"t": 278.412, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 291.124, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1', 'E-2']"}
+== fleet8_baseline_2
+{"t": 127.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 6 (7/14)"}
+{"t": 127.508, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E']"}
+{"t": 135.404, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 135.412, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 140.232, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 140.24, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 160.576, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q1 is held by pode2"}
+{"t": 160.576, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode2"}
+{"t": 175.648, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 195.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (10/14)"}
+{"t": 195.512, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 196.84, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"}
+{"t": 196.84, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 202.704, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.463) for pode1: its way changed, that point is in it"}
+{"t": 202.804, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q2 is held by pode1"}
+{"t": 203.72, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): stands in pode1's way"}
+{"t": 203.724, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 204.804, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.463) for pode1: its way changed, that point is in it"}
+{"t": 222.104, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 222.104, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.037, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 225.312, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 11 (1): Q1 is held by pode1"}
+{"t": 225.32, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 227.22, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.088, 0.263): pode2 waits for ['E-3'] it holds"}
+{"t": 227.22, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 227.344, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.088, 0.263) for pode2: its way changed, that point is in it"}
+{"t": 227.344, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.488): stands in pode2's way"}
+{"t": 227.348, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 233.516, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: E-3 is held by pode2"}
+{"t": 240.516, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 253.212, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 253.22, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 261.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 261.912, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 267.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (13/14)"}
+{"t": 267.512, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 275.88, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (14/14)"}
+{"t": 277.284, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']"}
+{"t": 285.612, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 298.016, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1']"}
+== fleet8_stage1_1
+{"t": 126.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 126.308, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 131.128, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 131.132, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q2 is held by pode1"}
+{"t": 151.776, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q1 is held by pode1"}
+{"t": 151.78, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode1"}
+{"t": 172.276, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 10 (1): Q1 is held by pode2"}
+{"t": 172.28, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q1 is held by pode2"}
+{"t": 173.24, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 191.324, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (10/14)"}
+{"t": 191.352, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 191.372, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.026, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 195.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 206.116, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 206.128, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 214.704, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 214.712, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 215.236, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 215.236, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode2 at (1.346, 0.278), 4 rows left beside: stands in pode2's way"}
+{"t": 235.72, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (2): Q1 is held by pode2"}
+{"t": 235.72, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode2"}
+{"t": 242.92, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']"}
+{"t": 250.812, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (13/14)"}
+{"t": 250.82, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 257.472, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (14/14)"}
+{"t": 263.32, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1']"}
+{"t": 271.9, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 285.352, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+== fleet8_stage1_2
+{"t": 125.704, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 6 (7/14)"}
+{"t": 125.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 7 to clean_line_7, holds ['M_E']"}
+{"t": 133.504, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 133.508, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 138.232, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 138.232, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 158.468, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q1 is held by pode2"}
+{"t": 158.468, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode2"}
+{"t": 172.548, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 192.508, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (10/14)"}
+{"t": 192.516, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 194.24, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"}
+{"t": 194.24, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 203.824, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q2 is held by pode1"}
+{"t": 213.924, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.488): stands in pode2's way"}
+{"t": 213.924, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds []"}
+{"t": 224.332, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 11 (1): Q1 is held by pode1"}
+{"t": 224.332, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: pode2 stands near"}
+{"t": 226.312, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 238.012, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 238.016, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 246.404, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 246.408, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 252.012, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (13/14)"}
+{"t": 252.012, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 260.284, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (14/14)"}
+{"t": 263.776, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']"}
+{"t": 272.22, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 284.816, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1']"}
+{"t": 294.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 297.708, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 289.9 s: 14/14 lines, 2 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, obstacles left 0 cells uncovered, robots split off 0 cells"}
+{"t": 297.708, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+== fleet8_stage1_3
+{"t": 126.604, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 126.616, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 131.532, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 131.544, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q2 is held by pode1"}
+{"t": 151.768, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q1 is held by pode1"}
+{"t": 151.768, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode1"}
+{"t": 171.776, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 10 (1): Q1 is held by pode2"}
+{"t": 171.776, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q1 is held by pode2"}
+{"t": 172.74, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 189.728, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (10/14)"}
+{"t": 189.752, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 189.764, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.028, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 193.612, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 204.012, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 204.024, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 212.608, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 212.616, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 214.644, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 214.644, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode2 at (1.344, 0.278), 4 rows left beside: stands in pode2's way"}
+{"t": 232.916, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (2): Q1 is held by pode2"}
+{"t": 232.916, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q1 is held by pode2"}
+{"t": 242.016, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']"}
+{"t": 249.612, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (13/14)"}
+{"t": 249.624, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 255.86, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (14/14)"}
+{"t": 265.508, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1']"}
+{"t": 273.22, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 286.052, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+== fleet8_stage1_4
+{"t": 132.008, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 132.012, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 136.728, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 136.732, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q2 is held by pode1"}
+{"t": 156.872, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q2 is held by pode2"}
+{"t": 156.876, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q2 is held by pode2"}
+{"t": 174.844, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 194.816, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (10/14)"}
+{"t": 194.824, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 195.848, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"}
+{"t": 195.852, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 200.608, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.463) for pode1: its way changed, that point is in it"}
+{"t": 200.704, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q2 is held by pode1"}
+{"t": 216.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 216.912, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.202, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 221.608, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 11 (1): Q1 is held by pode1"}
+{"t": 221.612, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 222.324, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.238, 0.238): pode2 waits for ['E-3'] it holds"}
+{"t": 222.324, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 222.44, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.238, 0.238) for pode2: its way changed, that point is in it"}
+{"t": 222.444, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode2 to (1.137, 0.488): stands in pode2's way"}
+{"t": 222.444, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S']"}
+{"t": 228.112, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: E-3 is held by pode2"}
+{"t": 236.312, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 248.104, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (11/14)"}
+{"t": 248.108, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 256.708, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (12/14)"}
+{"t": 256.708, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 262.208, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (13/14)"}
+{"t": 262.212, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 270.28, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (14/14)"}
+{"t": 271.184, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']"}
+{"t": 280.012, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 293.22, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1', 'E-2']"}
+== fleet8_stage1_5
+{"t": 132.204, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 7 (8/14)"}
+{"t": 132.208, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 8 to clean_line_8, holds []"}
+{"t": 137.028, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 8 (9/14)"}
+{"t": 137.028, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 9: Q1 is held by pode1"}
+{"t": 157.38, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 9 (1): Q2 is held by pode2"}
+{"t": 157.38, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q2 is held by pode2"}
+{"t": 175.652, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 194.136, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"}
+{"t": 194.14, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 201.704, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "gives up the way to (1.137, 0.463) for pode1: its way changed, that point is in it"}
+{"t": 201.812, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 10: Q2 is held by pode1"}
+{"t": 219.004, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "yield to clean_tuck, holds ['GAP_S']"}
+{"t": 219.016, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "tucks in for pode1 at (1.043, 0.278), 4 rows left beside: stands in pode1's way"}
+{"t": 222.028, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 10 (1): Q1 is held by pode1"}
+{"t": 222.028, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 11: Q1 is held by pode1"}
+{"t": 242.112, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 11 (1): Q1 is held by pode2"}
+{"t": 242.112, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 252.408, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (10/14)"}
+{"t": 252.416, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']"}
+{"t": 261.004, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (11/14)"}
+{"t": 261.012, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']"}
+{"t": 266.512, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 9 (12/14)"}
+{"t": 266.516, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']"}
+{"t": 271.508, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (13/14)"}
+{"t": 271.512, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 279.24, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (14/14)"}
+{"t": 279.24, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+{"t": 283.512, "ev": "event", "code": "CLEAN_YIELD", "source": "pode3", "detail": "stops for pode2: its way meets pode2's way"}
+{"t": 296.924, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'P-1', 'E-1']"}

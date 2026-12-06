@@ -1,0 +1,66 @@
+== p3park_baseline_3
+{"t": 89.904, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (11/14)"}
+{"t": 89.912, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 97.704, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (12/14)"}
+{"t": 97.708, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: P-3 is held by pode1"}
+{"t": 117.808, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 12 (1): P-3 is held by pode1"}
+{"t": 117.816, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 13: P-3 is held by pode1"}
+{"t": 138.004, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 13 (1): P-3 is held by pode1"}
+{"t": 143.004, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: P-3 is held by pode1"}
+{"t": 163.208, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 12 (2): P-3 is held by pode1"}
+{"t": 163.212, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 13: P-3 is held by pode1"}
+{"t": 183.208, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 13 (2): P-3 is held by pode1"}
+{"t": 188.304, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: P-3 is held by pode1"}
+{"t": 208.408, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 12 (3): P-3 is held by pode1"}
+{"t": 208.408, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 13: P-3 is held by pode1"}
+{"t": 228.404, "ev": "event", "code": "CLEAN_LINE_DEFERRED", "source": "pode3", "detail": "line 13 (3): P-3 is held by pode1"}
+{"t": 233.404, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 12: P-3 is held by pode1"}
+{"t": 253.404, "ev": "event", "code": "CLEAN_LINE_SKIPPED", "source": "pode3", "detail": "line 12 gives up this lap after 3 deferrals: P-3 is held by pode1"}
+{"t": 253.416, "ev": "event", "code": "CLEAN_LINE_WAIT", "source": "pode3", "detail": "line 13: P-3 is held by pode1"}
+{"t": 274.436, "ev": "event", "code": "CLEAN_LINE_SKIPPED", "source": "pode3", "detail": "line 13 gives up this lap after 3 deferrals: P-3 is held by pode1"}
+{"t": 274.444, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+{"t": 292.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 295.904, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 287.6 s: 12/14 lines, 8 deferrals, skipped [12, 13], 0 gaps, covered 0.841 of the clean grid, at P-1, obstacles left 0 cells uncovered"}
+{"t": 295.908, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+== p3park_stage1_1
+{"t": 90.608, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (11/14)"}
+{"t": 90.616, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 98.608, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (12/14)"}
+{"t": 98.612, "ev": "event", "code": "CLEAN_LINE_SPLIT", "source": "pode3", "detail": "line 12: skips (0.817, 0.138)-(0.688, 0.138) beside pode1 standing at (0.64, 0.10), 46 cells left uncovered"}
+{"t": 98.612, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S']"}
+{"t": 103.008, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (13/14)"}
+{"t": 103.016, "ev": "event", "code": "CLEAN_LINE_SPLIT", "source": "pode3", "detail": "line 13: skips (0.663, 0.238)-(0.757, 0.238) beside pode1 standing at (0.64, 0.10), 37 cells left uncovered"}
+{"t": 103.028, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'E-3']"}
+{"t": 110.636, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (14/14)"}
+{"t": 110.64, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+{"t": 129.204, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 132.228, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 123.7 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.970 of the clean grid, at P-1, obstacles left 0 cells uncovered, robots split off 41 cells"}
+{"t": 132.232, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+== p3park_stage1_2
+{"t": 89.816, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (11/14)"}
+{"t": 89.82, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 97.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (12/14)"}
+{"t": 97.304, "ev": "event", "code": "CLEAN_LINE_SPLIT", "source": "pode3", "detail": "line 12: skips (0.817, 0.138)-(0.688, 0.138) beside pode1 standing at (0.64, 0.10), 46 cells left uncovered"}
+{"t": 97.308, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S']"}
+{"t": 101.92, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (13/14)"}
+{"t": 101.924, "ev": "event", "code": "CLEAN_LINE_SPLIT", "source": "pode3", "detail": "line 13: skips (0.663, 0.238)-(0.757, 0.238) beside pode1 standing at (0.64, 0.10), 37 cells left uncovered"}
+{"t": 101.928, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'E-3']"}
+{"t": 110.144, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (14/14)"}
+{"t": 110.144, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+{"t": 128.604, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 131.612, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 123.7 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.970 of the clean grid, at P-1, obstacles left 0 cells uncovered, robots split off 41 cells"}
+{"t": 131.612, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
+== p3park_stage1_3
+{"t": 90.012, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 10 (11/14)"}
+{"t": 90.02, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']"}
+{"t": 98.304, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 11 (12/14)"}
+{"t": 98.308, "ev": "event", "code": "CLEAN_LINE_SPLIT", "source": "pode3", "detail": "line 12: skips (0.817, 0.138)-(0.688, 0.138) beside pode1 standing at (0.64, 0.10), 46 cells left uncovered"}
+{"t": 98.312, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 12 to clean_line_12, holds ['GAP_S']"}
+{"t": 102.708, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 12 (13/14)"}
+{"t": 102.712, "ev": "event", "code": "CLEAN_LINE_SPLIT", "source": "pode3", "detail": "line 13: skips (0.663, 0.238)-(0.757, 0.238) beside pode1 standing at (0.64, 0.10), 37 cells left uncovered"}
+{"t": 102.712, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'E-3']"}
+{"t": 110.736, "ev": "event", "code": "CLEAN_LINE_DONE", "source": "pode3", "detail": "line 13 (14/14)"}
+{"t": 110.74, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1', 'E-2']"}
+{"t": 128.904, "ev": "event", "code": "CLEAN_SENT", "source": "pode3", "detail": "bay_in to P-1, holds ['P-1', 'E-1']"}
+{"t": 132.012, "ev": "event", "code": "CLEAN_LAP_DONE", "source": "pode3", "detail": "lap 1 in 124.0 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.970 of the clean grid, at P-1, obstacles left 0 cells uncovered, robots split off 41 cells"}
+{"t": 132.016, "ev": "event", "code": "CLEAN_LAPS_END", "source": "pode3", "detail": "1 laps done, stays at P-1"}
