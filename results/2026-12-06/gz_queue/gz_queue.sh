@@ -241,42 +241,53 @@ job_g14b() {
 }
 
 job_g14a() {  # G14 칸 A(README 3.1절): 선 옆 상자 D2, 한 대. 끔 · 켬 · 켬 · 끔 · 끔 · 켬 · 켬 · 끔 · 끔 · 켬
-  # 버린 판(footprint_judge의 valid 거짓)은 같은 쪽으로 바로 하나 더(쪽마다 2판까지: "같은 실패 2번이면 멈추고 적기")
+  # 버린 판(footprint_judge의 valid 거짓)은 같은 쪽으로 바로 하나 더 돈다(README 3.1절). 쪽마다 더 도는 판은 2판까지이고,
+  # 같은 쪽에서 세 번째로 버리면 칸을 멈춘다("같은 실패 2번이면 멈추고 적기"). JSON이 없거나 판정 도구가 실패하면 도구 오류로 일을 멈춘다.
   build w6-footprint || return 7
   local O=$HOME/gz_runs/footprint_a
   fresh "$O" || return 6
-  ( envset w6-footprint; cd "$O" || exit 1; k=0; jrc=0; declare -A valid=([on]=0 [off]=0) extra=([on]=0 [off]=0)
-    one() {  # $1 = on|off
+  ( envset w6-footprint; cd "$O" || exit 1; k=0; jrc=0; last=""; declare -A valid=([on]=0 [off]=0) extra=([on]=0 [off]=0)
+    one() {  # $1 = on|off. 끝나면 last = valid | discarded | toolerr
       k=$((k + 1)); local c=$1 fp=false; [ "$c" = on ] && fp=true
-      local n=run${k}_$c
+      local n=run${k}_$c v rc lp
       gz_hook_pre || exit 75
       echo "$n start $(date -Is)"
       setsid ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=N_W obstacles:=d2_side_box \
         fixed_line_collision_check:=true lidar_noise:=0.003 gui:=false rviz:=false \
         fsm_block_footprint:=$fp > "$O/$n.launch.log" 2>&1 &
-      local lp=$!
-      # drive_check가 로봇 IDLE(자세 있음)과 상자(--wait-box 60)를 기다린 뒤 출발한다. 다리 한도 200 s
+      lp=$!
+      # drive_check가 로봇 IDLE(자세 있음)과 상자(--wait-box 60)를 기다린 뒤 출발한다. 다리 한도 200 s.
+      # 끝 코드가 0이 아니어도(다리 실패) 판 결과다. JSON이 없을 때만 도구 오류로 본다
       timeout -s INT -k 30 600 ros2 run fleet_gz_sim drive_check --plan side_box --wait-box 60 --timeout 200 --raw \
         --json "$O/$n.json" > "$O/$n.drive.log" 2>&1
-      local rc=$?; echo "$n drive_check rc=$rc $(date -Is)"
+      rc=$?; echo "$n drive_check rc=$rc $(date -Is)"
       kill -INT -- -"$lp" 2>/dev/null
       for _ in $(seq 30); do kill -0 "$lp" 2>/dev/null || break; sleep 1; done
       kill -0 "$lp" 2>/dev/null && { kill -TERM -- -"$lp" 2>/dev/null; sleep 5; kill -KILL -- -"$lp" 2>/dev/null; }
       leftovers || exit 1
-      local v
+      if [ ! -s "$O/$n.json" ]; then echo "$n TOOLERR no json (drive_check rc=$rc)" | tee -a "$O/validity.txt"; last=toolerr; return; fi
       v=$(python3 -m fleet_gz_sim.footprint_judge side_box "$O/$n.json" 2>>"$O/judge.err" \
-          | python3 -c "import json,sys; d=json.loads(sys.stdin.readline()); print('valid' if d.get('valid') else 'DISCARDED ' + ';'.join(d.get('invalid') or []))" 2>>"$O/judge.err")
-      [ -n "$v" ] || v="DISCARDED judge error"
-      case $v in valid) valid[$c]=$((valid[$c] + 1)) ;; esac
+          | python3 -c "import json,sys; d=json.loads(sys.stdin.readline()); print('valid' if d['valid'] else 'DISCARDED ' + ';'.join(d['invalid']))" 2>>"$O/judge.err")
+      if [ -z "$v" ]; then echo "$n TOOLERR judge failed (see judge.err)" | tee -a "$O/validity.txt"; last=toolerr; return; fi
       echo "$n $v" | tee -a "$O/validity.txt"
+      if [ "$v" = valid ]; then valid[$c]=$((valid[$c] + 1)); last=valid; else last=discarded; fi
     }
-    for c in off on on off off on on off off on; do one $c; done
+    for c in off on on off off on on off off on; do
+      one "$c"
+      [ "$last" = toolerr ] && { echo "!!! tool error: stop cell A"; exit 1; }
+      while [ "$last" = discarded ]; do
+        if [ "${extra[$c]}" -ge 2 ]; then
+          echo "!!! $c: third discarded run, stop cell A (same failure twice)" | tee -a "$O/validity.txt"; jrc=1; break 2
+        fi
+        extra[$c]=$((extra[$c] + 1)); one "$c"
+        [ "$last" = toolerr ] && { echo "!!! tool error: stop cell A"; exit 1; }
+      done
+    done
     for c in off on; do
-      while [ "${valid[$c]}" -lt 5 ] && [ "${extra[$c]}" -lt 2 ]; do extra[$c]=$((extra[$c] + 1)); one $c; done
-      [ "${valid[$c]}" -ge 5 ] || { echo "!!! $c valid ${valid[$c]}/5 after 2 extra runs" | tee -a "$O/validity.txt"; jrc=1; }
+      [ "${valid[$c]}" -ge 5 ] || { echo "!!! $c valid ${valid[$c]}/5" | tee -a "$O/validity.txt"; jrc=1; }
     done
     python3 -m fleet_gz_sim.footprint_judge side_box "$O"/run*_*.json > "$O/side_box_judge.jsonl" 2>>"$O/judge.err" || jrc=1
-    echo "footprint_judge side_box done jrc=$jrc"; tail -12 "$O/side_box_judge.jsonl"; exit $jrc )
+    echo "footprint_judge side_box done jrc=$jrc"; tail -14 "$O/side_box_judge.jsonl"; exit $jrc )
 }
 
 any=0

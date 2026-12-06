@@ -14,6 +14,7 @@
 GZ_PS_EXE=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 GZ_WSL_EXE=/mnt/c/Windows/System32/wsl.exe
 GZ_WATCH_PID=""
+NL=$'\n'
 
 gz_log() { echo "$(date '+%F %T') $*" >> "$GZ_GUARD_DIR/guard.log"; echo "[guard] $*"; }
 gz_win_free() {  # Windows 여유 메모리 MB, 못 읽으면 -1
@@ -39,7 +40,8 @@ gz_chain_procs() {  # 이 사슬 표지를 가진 판 프로세스. $1=all이면
       case $c in bash|sh|dash|sleep|seq|cat|tr|grep|sed|cut|awk|pgrep|tee|head|tail|date|mkdir|wc|sort|ps|flock) continue ;; esac
     fi
     env=$( { tr '\0' '\n' < "$d/environ"; } 2>/dev/null ) || continue
-    case $env in *"GZ_CHAIN=$GZ_CHAIN"*) ;; *) continue ;; esac
+    # 환경 변수 한 줄 전체가 같아야 한다(chain1207_33이 chain1207_330과 맞지 않게)
+    case "$NL$env$NL" in *"${NL}GZ_CHAIN=$GZ_CHAIN$NL"*) ;; *) continue ;; esac
     case $env in *"GZ_GUARD_WATCH=1"*) continue ;; esac
     echo "$p"
   done
@@ -104,6 +106,11 @@ gz_guard_pre() {
     timeout 30 "$GZ_WSL_EXE" -u root -e sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' >/dev/null 2>&1
     sleep "$GZ_PRE_WAIT_S"
   done
+  # 마지막 기다림 뒤에 한 번 더 읽는다
+  w=$(gz_wsl_avail); l=$(gz_win_free)
+  if [ "$w" -ge "$GZ_MIN_WSL_MB" ] && { [ "$l" -ge "$GZ_MIN_WIN_MB" ] || [ "$l" -lt 0 ]; }; then
+    gz_log "pre: ok after waiting (WSL $w MB, Windows $l MB)"; gz_watch_start; return 0
+  fi
   gz_stop "pre: memory stayed low before a run (WSL $w MB, Windows $l MB)"; return 75
 }
 gz_guard_post() {

@@ -46,6 +46,11 @@ rm -rf "$GZ_GUARD_DIR/STOP" "$GZ_GUARD_DIR"/memstop_*
 ( GZ_WATCH_S=1 gz_guard_pre >/dev/null; echo "$GZ_WATCH_PID" > "$GZ_GUARD_DIR/wpid" ); wp=$(cat "$GZ_GUARD_DIR/wpid")
 for _ in $(seq 1 10); do sleep 1; alive "$wp" || break; done
 if alive "$wp"; then bad "watcher outlived its shell"; kill "$wp"; else ok "watcher ended with its shell"; fi
+# 4d. 표지 값이 앞부분만 같은 프로세스(다른 사슬)는 건드리지 않는다
+rm -rf "$GZ_GUARD_DIR/STOP" "$GZ_GUARD_DIR"/memstop_*
+GZ_CHAIN=${GZ_CHAIN}9 setsid python3 -c "import time; time.sleep(300)" & p9=$!
+sleep 1; gz_guard_pre >/dev/null; gz_guard_post >/dev/null
+if alive $p9; then ok "prefix-only chain mark left alone"; kill $p9; else bad "killed a process of another chain (prefix match)"; fi
 # 5. 사슬 표지가 없으면 아무것도 안 함
 ( unset GZ_CHAIN; gz_guard_pre && gz_guard_post ) && ok "no chain -> no-op" || bad "no chain not a no-op"
 echo "--- guard.log"; cat "$GZ_GUARD_DIR/guard.log"
