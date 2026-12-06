@@ -248,3 +248,36 @@ def test_moving_back_and_forth_to_the_same_place_is_not_standing():
     truth = [(round(10.0 + 0.1 * i, 3), 1.61, ys[i % 5], SOUTH) for i in range(80)]
     out = fj.judge_leg(leg(truth), BODY)
     assert out["waits"] == [] and out["box_wait"] is False
+
+
+# ---- 12-07 Codex 1회차 지적 1 ~ 3 ----
+def _east_leg(x):
+    """상자 (1.0, 0.5), 경로 (0,0.5)->(2,0.5) 위에서 동쪽을 보고 선 로봇 x. 상자 중심의 경로 위 자리 1.0."""
+    box = [1.0, 0.5, 0.0, 0.08, 0.08]
+    truth = [(round(10.0 + 0.1 * i, 3), x, 0.5, 0.0) for i in range(101)]
+    record = leg(truth, boxes=[[5.0, {"obstacle_1": box}], [60.0, {}]])
+    record["raw"]["path"] = [[0.0, 0.5], [2.0, 0.5]]
+    return fj.judge_leg(record, BODY)
+
+
+def test_the_lookahead_includes_exactly_half_a_metre_and_the_box_beside_the_robot():
+    assert len(_east_leg(0.5)["waits"]) == 1  # 차이 정확히 0.5 m
+    assert len(_east_leg(1.0)["waits"]) == 1  # 차이 0, 상자 바로 옆
+    assert _east_leg(0.49)["waits"] == []  # 0.51 m
+
+
+def test_a_stop_after_passing_the_box_is_not_a_wait():
+    assert _east_leg(1.2)["waits"] == []  # 차이 -0.2 m
+
+
+def test_the_stand_window_is_exactly_the_window_length_with_sparse_samples():
+    truth = [(0.0, 0.0, 0.0, 0.0), (1.4, 0.0, 0.0, 0.0), (1.5, 0.02, 0.0, 0.0)]
+    # 마지막 0.5 s의 속도 0.04 m/s: 서 있지 않다(0.02 / 1.5로 재면 선 것으로 오판)
+    assert fj._standing(truth, 2) is False
+    assert fj._standing([(0.0, 0.0, 0.0, 0.0), (1.4, 0.0, 0.0, 0.0), (1.5, 0.0, 0.0, 0.0)], 2)
+
+
+def test_contact_in_the_samples_after_the_result_still_gives_zero_gap():
+    truth = [(10.0, 1.61, 0.95, SOUTH), (10.2, 1.61, 0.90, SOUTH), (10.4, 1.63, 0.80, SOUTH)]
+    out = fj.judge_leg(leg(truth, result="NAV_ABORTED", end_t=10.2), BODY)
+    assert out["min_gap_present_m"] == 0.0
