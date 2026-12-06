@@ -1417,6 +1417,10 @@ class Cleaning:
 
     def _clean_yield_home_now(self, m, job, other, why: str) -> bool:
         """집으로 가다 선 자리에서 그 운반 로봇에게 비킬 다리를 찾아 보낸다. 보냈으면 True."""
+        if job.edge_stranded is not None:
+            # 포기한 가장자리 위(TT-75 v3): _clean_make_way처럼 비키기 다리를 잡지도 보내지도 않는다
+            self._edge_stranded(m, job)
+            return False
         if self._clear_of(m, other):
             return False
         leg = self._clean_yield_leg(m, other)
@@ -1975,6 +1979,9 @@ class Cleaning:
                 if k in job.resend:
                     # 다시 보는 미룬 줄의 뒤 조각도 몸 틈 검사(clean_obstacle_body_check)를 받는다
                     job.resend.add(n)
+                if k in job.retry:
+                    # 다시 시도 줄의 뒤 조각도 다시 시도 줄이다: 다시 막히면 못 덮은 칸, 다음 바퀴로 넘기지 않는다
+                    job.retry[n] = job.retry[k]
             else:
                 job.segs[k] = (a, cut1) if before else (cut2, b)
             job.splits.append((cut1, cut2))

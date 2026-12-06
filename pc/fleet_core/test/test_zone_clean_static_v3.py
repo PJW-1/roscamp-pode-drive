@@ -493,6 +493,28 @@ def test_v7_a_stranded_cleaner_does_not_make_way_even_when_homing(monkeypatch):
     assert len(w.events("CLEAN_SENT")) == sent and job.leg is None
 
 
+def test_v7_a_stranded_homing_cleaner_does_not_yield_to_a_robot_waiting_for_its_node(monkeypatch):
+    # 비키기 v2 합침 검토: 집으로 가다 쥔 지점을 기다리는 로봇에게 비키는 길(_clean_idle_meeting →
+    # _clean_yield_home_now)은 _clean_make_way를 거치지 않는다. 서 있는 동안은 거기서도 비키기 다리를
+    # 잡지(지점을 쥐지) 않고 비켰다고 알리지 않는다
+    w = _world(clean_edge_every=1)
+    job, here, plan, refuse_back = _stranded(w, monkeypatch)
+    job.homing = True
+    from types import SimpleNamespace
+    m, other = w.t._robots[CLEANER_NAME], SimpleNamespace(name="pode1")
+    first = plan.escape(here) or (here[0], here[1] + 0.05)
+    monkeypatch.setattr(w.t, "_clear_of", lambda m, other: False)
+    monkeypatch.setattr(w.t, "_clean_yield_leg", lambda m, other: w.t._leg(
+        "yield", "clean_yield", [here, first], None))
+    held = set(w.t.grants.nodes_of(CLEANER_NAME))
+    yields = job.yields
+    assert w.t._clean_yield_home_now(m, job, other, "test") is False
+    out = w.t.take_output()
+    assert not [o for o in out if getattr(o, "code", "") == "CLEAN_YIELD"]
+    assert job.yields == yields and set(w.t.grants.nodes_of(CLEANER_NAME)) == held
+    assert job.edge_stranded == 0 and job.leg is None
+
+
 def test_v7_a_stranded_cleaner_sends_only_a_leg_that_starts_with_the_checked_escape(monkeypatch):
     w = _world(clean_edge_every=1)
     job, here, plan, refuse_back = _stranded(w, monkeypatch, refuse=False)

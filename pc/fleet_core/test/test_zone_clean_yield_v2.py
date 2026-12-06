@@ -299,19 +299,53 @@ def test_on_a_robot_in_the_middle_leaves_both_ends_to_clean():
     assert job.splits == [(job.segs[12][1], job.segs[n][0])]
 
 
-def test_on_the_back_piece_of_a_line_sent_again_keeps_the_body_check():
-    # TT-75 v3 합침: 다시 보는 미룬 줄을 나누면 뒤 조각도 다시 보는 줄로 남는다
-    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
-              params=replace(load_params(), clean_split_line=True))
+def _split_around_p3(**changes):
+    """pode1이 P-3에 서 있고, 줄 12를 P-3 옆을 지나는 긴 줄로 바꾼다(나누면 앞 · 뒤 두 조각)."""
+    params = replace(load_params(), clean_split_line=True, clean_static_obstacle=True,
+                     clean_obstacle_skip_rest=True, **changes)
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, params=params)
     t, job = w.t, w.job
     w.step()
     job.segs = list(t._clean_plan.lines)
     p3 = w.site.node_pose("P-3")
     job.segs[12] = ((0.20, p3[1] + 0.05), (1.10, p3[1] + 0.05))
-    job.queue, job.resend = [12, 0], {12}
-    t._clean_split(t._robots[CLEANER_NAME], job, 12)
-    n = len(t._clean_plan.lines)
-    assert job.queue == [12, n, 0] and job.resend == {12, n}
+    job.queue = [12, 0]
+    return w, t, job, len(t._clean_plan.lines)
+
+
+def test_on_the_back_piece_of_a_line_sent_again_keeps_the_body_check():
+    # TT-75 v3 합침: 다시 보는 미룬 줄을 나누면 뒤 조각도 몸 틈 검사를 받아, 알려진 장애물 몸 틈 안이면
+    # 보내지 않는다(실제 줄 고르기 _clean_line으로 본다)
+    w, t, job, n = _split_around_p3()
+    p3y = w.site.node_pose("P-3")[1] + 0.05
+    job.resend = {12}
+    job.bodies = [(0.30, p3y), (1.00, p3y)]  # 앞 조각과 뒤 조각 위에 하나씩
+    m = t._robots[CLEANER_NAME]
+    m.x, m.y = job.segs[12][0]
+    # 바꾼 줄은 청소 격자 빈칸 밖이라 길 찾기 대신 곧은 다리로 둔다(줄 고르기 차례만 본다)
+    t._line_leg = lambda m, job, k: t._leg(LINE, f"clean_line_{k}", [(m.x, m.y), *job.segs[k]],
+                                           None, k)
+    t._clean_line(m, job, w.now)
+    notes = [o.detail for o in t.take_output() if getattr(o, "code", "") == "CLEAN_OBSTACLE"]
+    assert any(d.startswith("line 12: ") and "within the body gap" in d for d in notes)
+    assert any(d.startswith(f"line {n}: ") and "within the body gap" in d for d in notes)
+    assert {r.what for r in job.rests} == {"line 12", f"line {n}"}
+
+
+def test_on_the_back_piece_of_a_retry_line_is_still_a_retry():
+    # 이미 다시 시도 줄(job.retry)을 나누면 뒤 조각도 다시 시도 줄이다: 다시 막히면 못 덮은 칸(lost)으로,
+    # 미루기 한도를 넘겨도 다음 바퀴로 넘기지 않는다
+    from fleet_core.traffic.zone.cleaning import Rest
+    w, t, job, n = _split_around_p3()
+    m = t._robots[CLEANER_NAME]
+    job.retry[12] = Rest("line 5", job.segs[12], 10)
+    t._clean_split(m, job, 12)
+    assert job.queue == [12, n, 0] and job.retry.get(n) is job.retry[12]
+    t._clean_body_skip(m, job, n, "test")
+    assert [r.what for r in job.lost] == [f"line {n} (retry of line 5)"] and job.rests == []
+    job.deferrals[n] = w.params.clean_defer_limit
+    t._clean_defer(m, job, n, "test")
+    assert n in job.skipped and len(job.lost) == 2
 
 
 def test_on_a_moving_robot_beside_the_line_is_not_split_around():
