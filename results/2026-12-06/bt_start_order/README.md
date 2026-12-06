@@ -87,3 +87,38 @@ Gazebo 잠금과 격리(도메인, `require_isolated`)는 본 세션 규칙대�
 
 정할 것: 1 ~ 3을 고칠지(고침-검토 4회째). 새 순서는 결함 고침이라 기본으로 켜져 있으므로, 실물에 배포하기 전에 고치기를 권한다.
 
+## Gazebo 결과 (12-07 03:05 ~ 03:35, 차례 사슬 G12)
+
+**판정: 합격.** 위 "본 세션이 할 Gazebo 확인" 4번 판정(판 전 기준, 이 절 앞 마지막 커밋 `f94bc14a` 12-06 05:27)을 판정 스크립트(gz_queue `job_g12`, 12-06 고침-검토 3회)가 그대로 냈다. 출력 `run_1207/judge.txt`:
+
+```
+old_late: check_log FAIL, 'Error loading XML' 1 lines (재현 = FAIL이고 1줄 이상)
+new_late: check_log PASS, 'Error loading XML' 0 lines (통과 = PASS이고 0줄)
+cold PASS 5/5
+== G12: 합격
+```
+
+### 판 조건
+
+- 판 코드: `fix/bt-start-order-2026-12-06` = `f94bc14a`(코드 끝 `1f927368`), 빌드 WSL `~/gg_build/w6-btorder`(03:05:31 ~ 03:06:13, 12 패키지, dirty 없음), 도메인 86, 판 폴더 WSL `~/gz_runs/bt_start_order/`.
+- 12-07 01:47에 시작한 하나의 차례 사슬(`docs/home-weekend-2026-12-06` 브랜치 `results/2026-12-07/gz_guard/chain_1207.sh`)의 두 번째 일. 판마다 메모리 안전장치가 판 앞 여유 메모리(WSL 15.3 GB · Windows 17 ~ 18 GB)를 확인하고 판 뒤 남은 프로세스를 정리했다. 감시자가 멈춘 판은 없다.
+- 판 일곱(벽시계): old_late 03:06:14(90 s), new_late 03:07:46(90 s), cold_1 03:09:19, cold_2 03:14:25, cold_3 03:19:32, cold_4 03:24:39, cold_5 03:29:46(각 300 s). 모두 launch 끝 코드 124(정해 둔 시간 상한으로 끝냄, 판정 스크립트가 0 또는 124를 정상으로 봄).
+
+### 결과 표
+
+| 판 | 무엇 | check_log | `Error loading XML` | 근거 줄(`run_1207/key_lines.txt`) |
+|---|---|---|---|---|
+| old_late | 예전 순서 + 길 유지 노드 30 s 늦게 | FAIL(재현됨, 기대대로) | 1줄 | pode1 bt_navigator가 BT XML을 읽지 못함 |
+| new_late | 새 순서 + 30 s 늦게 | PASS | 0줄 | `/pode1/compute_path_keep is up after 33.3 s, starting /pode1/lifecycle_manager_navigation` |
+| cold_1 ~ 5 | 새 순서 기본, 세 대 cold start | PASS 5/5 | 0줄 | 판마다 세 대 `compute_path_keep is up after 1.3 ~ 4.1 s`, `wait_ready: all robots IDLE: ['pode1', 'pode2', 'pode3']` 5판 모두 |
+
+### [확정] / [추측]
+
+- [확정] 예전 순서에서 길 유지 노드가 늦게 뜨면 bt_navigator가 BT XML을 읽지 못하는 경합이 Gazebo에서도 재현됐다(old_late 1줄).
+- [확정] 새 순서는 길 유지 노드가 33.3 s 늦게 떠도 그 뒤 주행 쪽을 켰고 오류가 없었다(new_late). 기본 cold start 다섯 판은 세 대 모두 IDLE까지 갔다.
+- [추측] 실물 Pi에서도 같은 순서로 경합이 없어질 것이다. 실물에서는 아직 보지 않았다.
+
+### 못 한 것 · 정할 것
+
+- 못 한 것: 실물 확인. main 병합은 하지 않았다(사용자가 정함).
+- 정할 것(사용자): 이 고침(`fix/bt-start-order-2026-12-06`)을 main 병합 후보로 올릴지. 남은 지적 다섯(위 절)은 고치지 않은 채다.
