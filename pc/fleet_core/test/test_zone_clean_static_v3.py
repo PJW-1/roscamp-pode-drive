@@ -544,12 +544,22 @@ def test_v7_stranded_cleaner_leaves_by_the_checked_escape_even_while_meeting_a_c
     sent = len(w.events("CLEAN_SENT"))
     first = plan.escape(here)
     assert first is not None
+    # Codex 검토(고칠 안 1회차): 보내기 전에 그 첫 구간이 쓸기 검사를 지났는지도 본다(보낸 사건 수와 함께 적어 순서를 잡음)
+    checked, sweep = [], plan.edge_clear
+    def watched(pts):
+        ok = sweep(pts)
+        checked.append(([tuple(q[:2]) for q in pts], ok, len(w.events("CLEAN_SENT"))))
+        return ok
+    monkeypatch.setattr(plan, "edge_clear", watched)
     w.step()
     assert len(w.events("CLEAN_SENT")) == sent + 1
     assert [tuple(p[:2]) for p in w.moves()[-1].path[:2]] == [tuple(here), tuple(first)]
+    assert ([tuple(here), tuple(first)], True, sent) in checked
 
 
 def test_v7_stranded_cleaner_stays_while_meeting_a_carrier_if_the_escape_fails_the_sweep_check(monkeypatch):
+    # 고치기 전에도 통과한다: 검사를 못 지나면 _clean_edge_off가 만남 처리보다 먼저 세운다. 그 차례가 바뀌어
+    # 만남 처리가 검사 없이 무언가를 보내게 되는 회귀를 잡으려는 시험이다(Codex 검토, 고칠 안 1회차)
     w = _world(clean_edge_every=1)
     job, here, plan, refuse_back = _stranded(w, monkeypatch)
     _meeting(w, monkeypatch)
