@@ -114,7 +114,8 @@ def test_a_short_recovery_is_not_a_box_wait():
 def test_waiting_after_passing_the_box_while_it_is_there_is_not_a_box_wait():
     truth = drive(10.0, 0.95, 0.60) + stand(13.6, 30.0, 0.59)
     out = fj.judge_leg(leg(truth), BODY)
-    assert long_waits(out) and out["passed_while_present"] is True and out["box_wait"] is False
+    # 12-07 앞보기 하한 0(Codex 1회차 지적 1): 상자를 이미 지난 뒤에 선 것은 상자 때문에 기다림이 아니다
+    assert out["waits"] == [] and out["passed_while_present"] is True and out["box_wait"] is False
 
 
 def test_a_state_active_before_the_robot_comes_near_counts_once_it_is_near():
