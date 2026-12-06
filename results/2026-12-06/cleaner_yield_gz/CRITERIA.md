@@ -60,6 +60,14 @@
 - 판 수 · 순서: 0단계와 같다(fleet8 칸마다 5판, p3park 칸마다 3판, ABBA 번갈아). 판정은 2 · 3절(3.1 ~ 3.4) 그대로, 판정 도구 `scripts/g9b_judge.py --test stage1`.
 - 적을 것(판정에 쓰지 않음): `CLEAN_HOME_PULLED`(시간 문턱으로 집 다리를 거둠) · `CLEAN_LINE_SPLIT`(줄 조각 건너뜀) 사건 수. 관제 코드에 남은 지적 셋(설계 문서 "고침-검토 3회 뒤 남은 지적")은 모두 `clean_meet_eta_s`를 켤 때 걸리므로, 집 다리 보내기 · 거두기가 되풀이되는 판(같은 판에서 `CLEAN_HOME_PULLED` 3번 넘게)은 따로 적는다.
 
+#### 3.5.1 서 있음 + 만남 고침을 넣음 (2026-12-07 01시대, 1단계 판을 하나도 돌리기 전에 더함)
+
+- 사용자 결정(12-07 계획 세션): `fix/cleaner-stranded-meeting-2026-12-06`(`388978c1`)을 1단계 칸에 넣어 시험한다. 결과를 본 뒤 이 결정과 아래 내용을 바꾸지 않는다.
+- 판 브랜치는 `exp/cleaner-yield-v2-strand-gz-2026-12-07`(worktree `wt/w7-yield1s`, 빌드 `~/gg_build/w7-yield1s`)로 바뀐다. `exp/cleaner-yield-v2-gz-2026-12-06`(`561a1384`)에 고침 브랜치를 merge했다(`b3a57ff4`). 고침 브랜치는 TT-75 v3 관제(`feat/cleaner-static-v3-2026-12-06`, 판 코드 `63398382`) 위에 있으므로 TT-75 v3 관제 동작(후진 거절 상한 `clean_edge_back_limit` 3, 미룬 줄 몸 틈 `clean_obstacle_body_check` 켬, 가장자리 서 있음, 만남 중 벗어나는 다리)도 함께 들어온다. 이 값들은 TT-75 v3의 기본값이고 두 칸(기준선 · stage1)에 똑같이 들어간다.
+- merge에서 더한 고침 하나: `clean_split_line`으로 나눈 미룬 줄의 뒤 조각도 몸 틈 검사를 받는다(`cleaning.py` `_clean_split`, `job.resend`). `clean_split_line`이 켜진 stage1 칸에만 걸리고, 더 일찍 서는 쪽이다.
+- 기준선도 같은 빌드다(2절 "같은 빌드"). 그러므로 이 견줌은 "TT-75 v3 + 고침 위에서 네 플래그를 켬 대 끔"이다. 0단계(TT-75 v3 없음) 결과와는 견주지 않는다.
+- 판 수 · 순서 · 판정 · 판정 도구는 3.5와 같다. 판정 도구는 `scripts/g9b_judge.py --test stage1`을 그대로 쓴다.
+
 ## 4. 적을 것 (판정에는 쓰지 않음)
 
 - 만남 꼴(가로지름 · 같은 방향 · 마주 옴 · 서 있음)별 사건 수와 앞섬 · 다시 감 늦음 중앙값.
