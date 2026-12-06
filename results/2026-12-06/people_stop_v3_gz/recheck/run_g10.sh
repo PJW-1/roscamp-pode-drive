@@ -12,18 +12,26 @@ done_rc() { echo "G10 DONE rc=$1 $(date -Is)"; exit "$1"; }
 echo "G10 wait $(date -Is)"
 until [ -s "$D/GO" ]; do sleep 30; done
 CODE=$(head -1 "$D/GO" | tr -d '\r\n ')
-LOCKD=/mnt/c/Users/pjw/ros2camp/.heavy_run.lock
-until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
-echo "g10 chain $$ $(date -Is)" > "$LOCKD/owner"
-trap 'rm -rf "$LOCKD"' EXIT
+# 12-07: 차례 사슬이 잠금을 내내 쥘 때는 G10_LOCK= 로 이 잠금을 끈다
+LOCKD=${G10_LOCK-/mnt/c/Users/pjw/ros2camp/.heavy_run.lock}
+if [ -n "$LOCKD" ]; then
+  until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
+  echo "g10 chain $$ $(date -Is)" > "$LOCKD/owner"
+  trap 'rm -rf "$LOCKD"' EXIT
+fi
 HEAD=$("$GIT" -C "$WTW" rev-parse --short=8 HEAD) || { echo "git failed"; done_rc 8; }
 [ -n "$HEAD" ] || { echo "git gave no HEAD"; done_rc 8; }
 echo "G10 start $(date -Is) GO $CODE worktree HEAD $HEAD"
 # 판 코드는 기준 문서가 정한 1d9c8dbc. 그 뒤 커밋과 커밋하지 않은 변경은 빌드 · 판에 쓰는 곳을 건드리지 않아야 한다
 [ "$CODE" = 1d9c8dbc ] || { echo "GO $CODE is not the criteria code 1d9c8dbc"; done_rc 8; }
 CODEPATHS="pode pc sim interfaces tools/nav_bench"
+# 12-07: run_bench.sh는 메모리 안전장치 고리(GZ_GUARD가 있을 때만 동작)만 더해졌어야 한다. 그 밖의 바뀐 줄이 있으면 멈춘다
 # shellcheck disable=SC2086
-d1=$("$GIT" -C "$WTW" diff --name-only "$CODE" HEAD -- $CODEPATHS) || { echo "git diff failed"; done_rc 8; }
+d1=$("$GIT" -C "$WTW" diff --name-only "$CODE" HEAD -- $CODEPATHS ':(exclude)tools/nav_bench/run_bench.sh') || { echo "git diff failed"; done_rc 8; }
+hk=$("$GIT" -C "$WTW" diff "$CODE" HEAD -- tools/nav_bench/run_bench.sh) || { echo "git diff failed"; done_rc 8; }
+hk_bad=$(printf '%s\n' "$hk" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' \
+         | grep -vE '^\+.*(GZ_GUARD|gz_guard|gz_hook_(pre|post)|12-07 메모리 안전장치)' || true)
+[ -z "$hk_bad" ] || { echo "run_bench.sh changed beyond the guard hook:"; echo "$hk_bad"; done_rc 8; }
 # shellcheck disable=SC2086
 d2=$("$GIT" -C "$WTW" status --porcelain -- $CODEPATHS) || { echo "git status failed"; done_rc 8; }
 changed="$d1$d2"
