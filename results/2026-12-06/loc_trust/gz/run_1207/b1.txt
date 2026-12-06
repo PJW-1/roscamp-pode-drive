@@ -1,0 +1,31 @@
+# b1: 원본 WSL ~/gz_runs/loc_trust_gz/b1/launch.log (305 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true amcl_start_offset:=pode3:0.26,0,0
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-03-39-55-450394-DESKTOP-6OULORO-58897
+## start pose check on (JUDGING_NOTES 1)
+78:[pode_fsm_node-7] [INFO] [1796582398.707335269] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+79:[pode_fsm_node-12] [INFO] [1796582398.725683769] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+80:[pode_fsm_node-17] [INFO] [1796582398.735982669] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+## 시작 확인 사건 ~ wait_ready 결과
+114: [pode_fsm_node-17] [INFO] [1796582405.080397343] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-7] [INFO] [1796582405.091853443] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-12] [INFO] [1796582405.357241143] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [component_container_isolated-15] [WARN] [1796582407.696155142] [pode3.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 3.160000 but the latest data is at time 3.140000, when looking up transform from frame [base_footprint] to frame [odom])
+118: [pode_fsm_node-17] [WARN] [1796582407.699100242] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.29<0.60 at (0.38, 0.10, 90 deg); stays LOCALIZING, no goals
+119: [pode_fsm_node-17] [WARN] [1796582407.699477042] [pode3.pode_fsm]: start pose recovery: AMCL set to P-1 (0.12, 0.10, 90 deg), best P-1 (P-1=1.00 P-2=0.42 P-3=0.19)
+120: [pode_fsm_node-7] [INFO] [1796582407.795326442] [pode1.pode_fsm]: start pose trusted: score 0.96 over 85 beams at (0.64, 0.10, 90 deg)
+121: [pode_fsm_node-12] [INFO] [1796582407.810516442] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+155: [wait_ready-19] [ERROR] [1796582578.413421468] [wait_ready]: robots not IDLE after 180 s: {'pode1': 'IDLE', 'pode2': 'IDLE', 'pode3': 'LOCALIZING'}
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+122: [pode_fsm_node-17] Traceback (most recent call last):
+126: [pode_fsm_node-17]   File "/home/pjw/gg_build/w6-locwatch/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 800, in main
+145: [pode_fsm_node-17]   File "/home/pjw/gg_build/w6-locwatch/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 661, in _check_start
+146: [pode_fsm_node-17]     (logger.warn if item.level == "warn" else logger.info)(item.text)
+147: [pode_fsm_node-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/impl/rcutils_logger.py", line 343, in info
+150: [pode_fsm_node-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/impl/rcutils_logger.py", line 313, in log
+151: [pode_fsm_node-17]     raise ValueError('Logger severity cannot be changed between calls.')
+152: [pode_fsm_node-17] ValueError: Logger severity cannot be changed between calls.
+153: [pode_fsm_node-17] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+154: [ERROR] [pode_fsm_node-17]: process has died [pid 58977, exit code 1, cmd '/home/pjw/gg_build/w6-locwatch/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode3 --params-file /tmp/launch_params_eiyckaak -r /tf:=tf -r /t
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-03-39-55-450394-DESKTOP-6OULORO-58897/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)
+1796582410.1900332 [ERROR] [pode_fsm_node-17]: process has died [pid 58977, exit code 1, cmd '/home/pjw/gg_build/w6-locwatch/install/pode_fs
