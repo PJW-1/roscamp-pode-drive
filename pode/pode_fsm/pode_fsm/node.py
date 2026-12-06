@@ -66,6 +66,21 @@ MARKER_PERIOD_S = 0.5
 START_CHECK_PERIOD_S = 0.5
 
 
+def emit_logs(logger, out) -> None:
+    """out 안의 Log를 그 수준으로 낸다.
+
+    rclpy 로거는 호출 자리마다 처음 쓴 심각도를 기억하고 다른 심각도면 ValueError를 내므로
+    심각도마다 호출 자리를 따로 둔다(G11 Gazebo: 복구 warn 뒤 믿음 info에서 노드가 죽었다).
+    """
+    for item in out:
+        if not isinstance(item, Log):
+            continue
+        if item.level == "warn":
+            logger.warn(item.text)
+        else:
+            logger.info(item.text)
+
+
 # ---- Pode 상태 기계 노드 PodeFsmNode ----
 class PodeFsmNode(Node):
     def __init__(self, **kwargs):
@@ -655,10 +670,7 @@ class PodeFsmNode(Node):
             pose = self._pose() if self._nav_ready else None
             peers = list(self._peer_xy)
         out = self._start.step(time.monotonic(), pose_here(pose), peers)
-        logger = self.get_logger()
-        for item in out:  # initialpose는 StartWatch가 이미 보냈다
-            if isinstance(item, Log):
-                (logger.warn if item.level == "warn" else logger.info)(item.text)
+        emit_logs(self.get_logger(), out)  # initialpose는 StartWatch가 이미 보냈다
         with self._lock:
             hold = self._start.check.hold
             self._fsm.set_start_hold(hold)
