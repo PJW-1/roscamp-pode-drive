@@ -209,3 +209,42 @@ def test_count_events_reads_events_csv(tmp_path):
                     "1.0,INFO,pode1,LOCAL_YIELD,\"stops 2 s for x, y\"\n"
                     "2.0,INFO,pode1,LOCAL_YIELD,ends IDLE after 1 s\n", encoding="utf-8")
     assert fj.count_events_csv(path) == {"LOCAL_YIELD": 1, "BLOCKED_WAIT": 0}
+
+
+# ---- 12-07 판 전 고침: README 4.1절 결함 1 ~ 4 ----
+def test_samples_after_the_result_do_not_make_a_wait_or_a_pass():
+    """drive_check는 결과 뒤 0.3 s를 더 받는다. 그 표본으로 기다림을 늘리거나 지남을 만들지 않는다."""
+    truth = drive(10.0, 0.95, 0.90) + stand(10.6, 12.2, 0.89)
+    out = fj.judge_leg(leg(truth, result="NAV_ABORTED", end_t=11.8), BODY)
+    assert out["blocked"] is False and all(w["t1"] <= 11.8 for w in out["waits"])
+    beyond = [(10.0, 1.61, 0.95, SOUTH), (10.2, 1.61, 0.90, SOUTH), (10.4, 1.61, 0.60, SOUTH)]
+    out = fj.judge_leg(leg(beyond, result="NAV_ABORTED", end_t=10.2), BODY)
+    assert out["passed_while_present"] is False
+
+
+def test_a_stop_in_the_near_band_with_the_box_beyond_the_lookahead_along_the_path_is_no_wait():
+    """README 예: 급행 (1.20, 0.89)에서 동쪽을 보고 서면 몸-상자 틈 약 0.435 m(띠 안)이지만
+    경로를 따라 상자까지 약 0.574 m(앞보기 0.5 m 밖)."""
+    truth = [(t, x, y, 0.0) for t, x, y, _ in stand(10.0, 20.0, 0.89, x=1.20)]
+    assert fj.body_box_gap((1.20, 0.89, 0.0), BODY, BOX) == pytest.approx(0.435, abs=0.01)
+    assert fj._along(PATH, (BOX["x"], BOX["y"])) == pytest.approx(0.574, abs=0.001)
+    out = fj.judge_leg(leg(truth), BODY)
+    assert out["waits"] == [] and out["box_wait"] is False
+
+
+def test_the_lookahead_matches_pode_fsm():
+    params = pytest.importorskip("pode_fsm.params").FsmParams()
+    assert fj.LOOKAHEAD_M == params.block_lookahead_m
+
+
+def test_states_with_the_same_time_keep_the_order_received():
+    truth = drive(10.0, 0.99, 0.70, step=0.01)  # 0.1 m/s로 가므로 서지 않는다
+    out = fj.judge_leg(leg(truth, [(10.5, "RECOVERING"), (10.5, "MOVING")]), BODY)
+    assert out["waits"] == []
+
+
+def test_moving_back_and_forth_to_the_same_place_is_not_standing():
+    ys = [0.89, 0.87, 0.85, 0.87, 0.89]  # 0.5 s 주기, 창 양 끝은 같은 자리, 속도 0.2 m/s
+    truth = [(round(10.0 + 0.1 * i, 3), 1.61, ys[i % 5], SOUTH) for i in range(80)]
+    out = fj.judge_leg(leg(truth), BODY)
+    assert out["waits"] == [] and out["box_wait"] is False

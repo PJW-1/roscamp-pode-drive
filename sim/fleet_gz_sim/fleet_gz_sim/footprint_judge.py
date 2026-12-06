@@ -17,6 +17,8 @@ from pathlib import Path
 # 몸-상자 틈이 이만큼 안이면 "상자 옆". pode_fsm 앞 판정은 앞 경로 block_lookahead_m(0.5 m)의 자세에
 # 몸(앞 끝 0.04 m)을 놓아 보므로 0.54 m 안의 물체에 설 수 있다. 0.01 m를 더한다
 NEAR_M = 0.55
+# 상자를 "앞"으로 보는 경로 길이: pode_fsm block_lookahead_m(상자 중심의 경로 위 자리 - 로봇의 자리)
+LOOKAHEAD_M = 0.5
 # 섬: pode_fsm stopped_speed_mps · stopped_turn_rps와 같은 값, STAND_WINDOW_S 동안의 평균으로 본다
 STAND_SPEED_MPS = 0.02
 STAND_TURN_RPS = 0.1
@@ -130,16 +132,18 @@ def _state_at(states, t: float) -> str | None:
 
 
 def _standing(truth, i: int) -> bool:
-    t, x, y, yaw = truth[i]
+    t = truth[i][0]
     j = i
     while j > 0 and truth[j][0] > t - STAND_WINDOW_S:
         j -= 1
     dt = t - truth[j][0]
     if dt < STAND_WINDOW_S:
         return False  # 창을 채울 표본이 없다
-    turn = abs(math.remainder(yaw - truth[j][3], math.tau))
-    return (math.dist((x, y), truth[j][1:3]) / dt < STAND_SPEED_MPS
-            and turn / dt < STAND_TURN_RPS)
+    # 창 안 이동 거리 · 회전의 합(앞뒤로 움직여 제자리로 와도 선 것이 아니다)
+    steps = list(zip(truth[j:i], truth[j + 1:i + 1], strict=True))
+    moved = sum(math.dist(a[1:3], b[1:3]) for a, b in steps)
+    turn = sum(abs(math.remainder(b[3] - a[3], math.tau)) for a, b in steps)
+    return moved / dt < STAND_SPEED_MPS and turn / dt < STAND_TURN_RPS
 
 
 def _along(path, point) -> float:
@@ -182,6 +186,12 @@ def judge_leg(record: dict, footprint, box_name: str = BOX, near_m: float = NEAR
     if not path or len(path) < 2:
         bad("no path in the record")
         return out
+    end_t = raw.get("end_t", truth[-1][0] if truth else 0.0)
+    # 결과 뒤 표본(drive_check가 0.3 s 더 받는다)은 틈 · 기다림 · 지남 판단에 쓰지 않는다
+    truth = [p for p in truth if p[0] <= end_t]
+    if not truth:
+        bad("no pose at or before the result")
+        return out
     gaps = [body_box_gap(p[1:4], footprint, box) for p in truth]
     present = [boxes.present(box_name, p[0]) for p in truth]
     near = [g <= near_m for g in gaps]
@@ -197,12 +207,14 @@ def judge_leg(record: dict, footprint, box_name: str = BOX, near_m: float = NEAR
     s_box = _along(path, (box["x"], box["y"]))
     out["passed_while_present"] = any(on and _along(path, p[1:3]) >= s_box
                                       for p, on in zip(truth, present, strict=True))
-    states = sorted((float(t), str(state)) for t, state, *_ in raw.get("states") or [])
+    states = sorted(((float(t), str(state)) for t, state, *_ in raw.get("states") or []),
+                    key=lambda e: e[0])  # 같은 시각은 받은 순서를 지킨다
     wait = None
     for i, p in enumerate(truth):
         state = _state_at(states, p[0])
         stopped = state in STOP_STATES or _standing(truth, i)
-        if present[i] and near[i] and stopped:
+        ahead = s_box - _along(path, p[1:3]) <= LOOKAHEAD_M  # 경로를 따라 앞 0.5 m 안(지난 뒤 포함)
+        if present[i] and near[i] and ahead and stopped:
             if wait is None:
                 wait = {"t0": p[0], "t1": p[0], "xy0": [p[1], p[2]], "states": set()}
             wait["t1"] = p[0]
@@ -222,10 +234,7 @@ def judge_leg(record: dict, footprint, box_name: str = BOX, near_m: float = NEAR
     if record["result"] == "success":
         out["box_failure"] = False
         return out
-    end_t = raw.get("end_t", truth[-1][0] if truth else 0.0)
-    ended = [i for i, p in enumerate(truth) if p[0] <= end_t]
-    near_end = bool(ended and near[ended[-1]]
-                    and boxes.present(box_name, end_t))
+    near_end = near[-1] and boxes.present(box_name, end_t)
     # 막힌 구간 뒤의 실패는 상자가 그 사이 치워졌어도 상자 때문인 실패로 센다
     out["box_failure"] = out["blocked"] or near_end
     if not out["box_failure"]:
