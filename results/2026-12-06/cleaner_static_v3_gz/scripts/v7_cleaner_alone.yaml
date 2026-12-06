@@ -1,0 +1,17 @@
+# TT-75 청소 혼자 판: pode3 한 대가 P-1에서 출발, 주문 없음. 시각은 Gazebo 시계 0부터.
+# 판 끝은 board_mover.py가 CLEAN_LAPS_END(관제 clean_max_laps: 1)를 보고 정한다(monitor:=false).
+map: v7
+seed: 65
+timeout_s: 900
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders: []
+robots:
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 0
+  orders_partial: 0
+  orders_held: 0

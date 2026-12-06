@@ -15,6 +15,7 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_static_obstacle", "clean_obstacle_wait_s",
                        "clean_obstacle_reach_m", "clean_obstacle_skip_rest",
+                       "clean_edge_back_limit", "clean_obstacle_body_check",
                        "skip_cancel_before_move", "clean_meet_eta_s", "clean_resume_pass_m",
                        "clean_split_line", "clean_parked_static"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
@@ -160,6 +161,10 @@ class FleetParams:
     clean_obstacle_reach_m: float = 0.15
     # 켜면 오래 막힌 줄은 남은 부분만 건너뛰고 바퀴 끝에 한 번 다시 간다(TT-75 v2, clean_static_obstacle 필요)
     clean_obstacle_skip_rest: bool = False
+    # 가장자리에서 물러나기가 이만큼 거절 · 실패하면 그 다리를 이 바퀴에서 포기하고 다음 다리로 간다(0이면 끝없이, TT-75 v3)
+    clean_edge_back_limit: int = 3
+    # 미룬 줄을 다시 보낼 때 알려진 장애물 점의 몸 틈 안을 지나면 보내지 않는다(TT-75 v3, skip_rest 켬일 때만)
+    clean_obstacle_body_check: bool = True
     # 청소 로봇 비키기 v2(12-06). 모두 끄면 12-05 동작과 같다
     # 운반 로봇이 겹치는 곳에 이 시간 안에 닿을 때만 만남 · 겹침으로 본다(0이면 끔)
     clean_meet_eta_s: float = 0.0
@@ -186,6 +191,9 @@ class FleetParams:
             raise ValueError(f"clean_edge_every must be 0 (off) or more, got {self.clean_edge_every}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
+        if isinstance(self.clean_edge_back_limit, int) and self.clean_edge_back_limit < 0:
+            raise ValueError("clean_edge_back_limit must be 0 (no limit) or more, "
+                             f"got {self.clean_edge_back_limit}")
         if self.clean_obstacle_skip_rest and not self.clean_static_obstacle:
             raise ValueError("clean_obstacle_skip_rest needs clean_static_obstacle")
         for name in ("clean_hold_check", "clean_base_check"):

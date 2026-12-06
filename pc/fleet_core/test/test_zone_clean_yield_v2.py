@@ -299,6 +299,21 @@ def test_on_a_robot_in_the_middle_leaves_both_ends_to_clean():
     assert job.splits == [(job.segs[12][1], job.segs[n][0])]
 
 
+def test_on_the_back_piece_of_a_line_sent_again_keeps_the_body_check():
+    # TT-75 v3 합침: 다시 보는 미룬 줄을 나누면 뒤 조각도 다시 보는 줄로 남는다
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
+              params=replace(load_params(), clean_split_line=True))
+    t, job = w.t, w.job
+    w.step()
+    job.segs = list(t._clean_plan.lines)
+    p3 = w.site.node_pose("P-3")
+    job.segs[12] = ((0.20, p3[1] + 0.05), (1.10, p3[1] + 0.05))
+    job.queue, job.resend = [12, 0], {12}
+    t._clean_split(t._robots[CLEANER_NAME], job, 12)
+    n = len(t._clean_plan.lines)
+    assert job.queue == [12, n, 0] and job.resend == {12, n}
+
+
 def test_on_a_moving_robot_beside_the_line_is_not_split_around():
     w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
               params=replace(load_params(), clean_split_line=True))
