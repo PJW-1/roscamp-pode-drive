@@ -544,17 +544,20 @@ def test_v7_stranded_cleaner_leaves_by_the_checked_escape_even_while_meeting_a_c
     sent = len(w.events("CLEAN_SENT"))
     first = plan.escape(here)
     assert first is not None
-    # Codex 검토(고칠 안 1회차): 보내기 전에 그 첫 구간이 쓸기 검사를 지났는지도 본다(보낸 사건 수와 함께 적어 순서를 잡음)
+    # Codex 검토(고칠 안 1 · 2회차): 보내기 전에 그 첫 구간이 쓸기 검사를 지났는지도 본다. w.events는 틱이 끝난 뒤에
+    # 갱신되므로, 순서는 이 틱 안에서 관제 출력 버퍼(_out)에 쌓인 청소 로봇 이동 명령 수로 잡는다(보내기 전이면 0)
+    from fleet_core.common.commands import MoveCmd
     checked, sweep = [], plan.edge_clear
     def watched(pts):
         ok = sweep(pts)
-        checked.append(([tuple(q[:2]) for q in pts], ok, len(w.events("CLEAN_SENT"))))
+        cmds = sum(isinstance(o, MoveCmd) and o.robot == CLEANER_NAME for o in w.t._out)
+        checked.append(([tuple(q[:2]) for q in pts], ok, cmds))
         return ok
     monkeypatch.setattr(plan, "edge_clear", watched)
     w.step()
     assert len(w.events("CLEAN_SENT")) == sent + 1
     assert [tuple(p[:2]) for p in w.moves()[-1].path[:2]] == [tuple(here), tuple(first)]
-    assert ([tuple(here), tuple(first)], True, sent) in checked
+    assert ([tuple(here), tuple(first)], True, 0) in checked
 
 
 def test_v7_stranded_cleaner_stays_while_meeting_a_carrier_if_the_escape_fails_the_sweep_check(monkeypatch):
