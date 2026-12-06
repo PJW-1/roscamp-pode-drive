@@ -266,9 +266,14 @@ job_g14a() {  # G14 칸 A(README 3.1절): 선 옆 상자 D2, 한 대. 끔 · 켬
       kill -0 "$lp" 2>/dev/null && { kill -TERM -- -"$lp" 2>/dev/null; sleep 5; kill -KILL -- -"$lp" 2>/dev/null; }
       leftovers || exit 1
       if [ ! -s "$O/$n.json" ]; then echo "$n TOOLERR no json (drive_check rc=$rc)" | tee -a "$O/validity.txt"; last=toolerr; return; fi
-      v=$(python3 -m fleet_gz_sim.footprint_judge side_box "$O/$n.json" 2>>"$O/judge.err" \
+      local jo
+      # 판정 도구의 끝 코드도 본다(한 줄을 낸 뒤 실패해도 도구 오류)
+      if ! jo=$(python3 -m fleet_gz_sim.footprint_judge side_box "$O/$n.json" 2>>"$O/judge.err"); then
+        echo "$n TOOLERR judge exited non-zero (see judge.err)" | tee -a "$O/validity.txt"; last=toolerr; return
+      fi
+      v=$(printf '%s\n' "$jo" \
           | python3 -c "import json,sys; d=json.loads(sys.stdin.readline()); print('valid' if d['valid'] else 'DISCARDED ' + ';'.join(d['invalid']))" 2>>"$O/judge.err")
-      if [ -z "$v" ]; then echo "$n TOOLERR judge failed (see judge.err)" | tee -a "$O/validity.txt"; last=toolerr; return; fi
+      if [ -z "$v" ]; then echo "$n TOOLERR judge output unreadable (see judge.err)" | tee -a "$O/validity.txt"; last=toolerr; return; fi
       echo "$n $v" | tee -a "$O/validity.txt"
       if [ "$v" = valid ]; then valid[$c]=$((valid[$c] + 1)); last=valid; else last=discarded; fi
     }
