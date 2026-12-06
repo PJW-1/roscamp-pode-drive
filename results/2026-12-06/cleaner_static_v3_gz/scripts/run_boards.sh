@@ -28,6 +28,10 @@ B=${BUILD_DIR:-$HOME/gg_build/w6-tt75fix}
 R=${RUNS_DIR:-$HOME/gz_runs/cleaner_v3_gz}
 DOMAIN=85
 lpid=""; bpid=""; mpid=""
+# 12-07 메모리 안전장치: 차례 사슬이 GZ_GUARD(gz_guard.sh 경로)를 주면 판마다 앞 · 뒤에서 부른다(없으면 아무것도 안 함)
+if [ -n "${GZ_GUARD:-}" ]; then . "$GZ_GUARD" || exit 1; fi
+gz_hook_pre() { if type gz_guard_pre >/dev/null 2>&1; then gz_guard_pre; else return 0; fi; }
+gz_hook_post() { if type gz_guard_post >/dev/null 2>&1; then gz_guard_post; else return 0; fi; }
 stop_group() {  # $1 = pgid
   [ -n "$1" ] || return 0
   kill -INT -- "-$1" 2>/dev/null
@@ -91,6 +95,7 @@ start_run() {
 
 one() {  # $1 = 판 이름. 판 폴더를 만들고 launch, bag, mover를 돌린다. 설정이 틀리면 1
   local n=$1 out=$R/$1
+  gz_hook_pre || { echo "[$n] memory guard: no run (see GZ_GUARD_DIR/guard.log)"; return 1; }
   read -r scene edge watch fleet < <(scenes_py "b = scenes.board_of('$n')
 print(b.scene, b.edge_every, b.watch, 'true' if b.fleet else 'false')")
   mkdir -p "$out" && cd "$out" || return 1
@@ -143,6 +148,7 @@ print(b.scene, b.edge_every, b.watch, 'true' if b.fleet else 'false')")
   sleep 3
   ps -eo pid,pgid,args | grep -E "gz sim|ros2 launch|ros2 bag|controller_server|component_container|parameter_bridge" \
     | grep -v grep >> "$out/leftover_ps.txt"
+  gz_hook_post || echo "[$n] memory guard: cleanup after the run failed (STOP set)"
   cd "$HOME"
 }
 
