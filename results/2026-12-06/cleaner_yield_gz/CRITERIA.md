@@ -67,6 +67,11 @@
 - merge에서 더한 고침 하나: `clean_split_line`으로 나눈 미룬 줄의 뒤 조각도 몸 틈 검사를 받는다(`cleaning.py` `_clean_split`, `job.resend`). `clean_split_line`이 켜진 stage1 칸에만 걸리고, 더 일찍 서는 쪽이다.
 - 기준선도 같은 빌드다(2절 "같은 빌드"). 그러므로 이 견줌은 "TT-75 v3 + 고침 위에서 네 플래그를 켬 대 끔"이다. 0단계(TT-75 v3 없음) 결과와는 견주지 않는다.
 - 판 수 · 순서 · 판정 · 판정 도구는 3.5와 같다. 판정 도구는 `scripts/g9b_judge.py --test stage1`을 그대로 쓴다.
+- 판 전 고침 둘 더(merge Codex 검토, `fa7051fa`): ① 다시 시도 줄(`job.retry`)을 `clean_split_line`으로 나누면 뒤 조각도 다시 시도 줄이다(다시 막히면 못 덮은 칸, 다음 바퀴로 넘기지 않음). ② 서 있음 표시가 있으면 집 가는 길 비키기(`_clean_yield_home_now`)도 하지 않는다(`_clean_make_way`와 같은 거절).
+- 이 장면에서 걸릴 수 있는 것과 없는 것 [확정, 코드]:
+  - 걸릴 수 없음: 공통 설정 `clean_edge_every: 0`(`scripts/scenes.py:40`)이면 `_edge_due`가 늘 거짓(`pc/fleet_core/fleet_core/traffic/zone/cleaning.py:637-640`)이라 가장자리 단계에 들어가지 않는다(`cleaning.py:540-541`). 그러므로 후진 거절 상한(`clean_edge_back_limit`), 서 있음 표시(`edge_stranded`), 만남 중 벗어나는 다리(`45b9582c`), 위 ②는 이 판에서 동작하지 않는다. **서 있음 + 만남 고침 자체는 이 판으로 시험하지 못한다.**
+  - 걸릴 수 있음: 미룬 줄 몸 틈 검사(`clean_obstacle_body_check`, 두 칸 모두). 다만 청소 로봇이 운반 로봇 둘레(`near_m`) 밖의 무언가에 5 s 넘게 막혀 장애물 점을 남겼을 때만 거절한다. 두 시나리오에는 놓는 상자가 없으므로 벽 · 진열대 · 잘못 본 물체나 `near_m` 바로 밖에 선 운반 로봇일 때다. 위 ①과 merge의 뒤 조각 몸 틈 이음은 `clean_split_line`이 켜진 stage1 칸에서만 걸린다.
+- 그러므로 이 판이 견주는 것은 "TT-75 v3 기본값과 위 고침이 들어간 코드 위에서 비키기 v2 네 플래그 켬(stage1) 대 끔(baseline)"이다. 판 코드 SHA는 이 절을 커밋한 HEAD다(사슬이 판 앞에 이 SHA 뒤로 코드 · 판 도구 · 기준이 바뀌지 않았는지 본다).
 
 ## 4. 적을 것 (판정에는 쓰지 않음)
 
