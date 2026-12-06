@@ -31,6 +31,10 @@ stop_keep_lock() {
   rest=$(mine); [ -n "$rest" ] && { kill -9 $rest 2>/dev/null; sleep 1; }
 }
 stop_all() { stop_keep_lock; unlock; }
+# 12-07 메모리 안전장치: 차례 사슬이 GZ_GUARD(gz_guard.sh 경로)를 주면 판마다 앞 · 뒤에서 부른다(없으면 아무것도 안 함)
+if [ -n "${GZ_GUARD:-}" ]; then . "$GZ_GUARD" || exit 1; fi
+gz_hook_pre() { if type gz_guard_pre >/dev/null 2>&1; then gz_guard_pre; else return 0; fi; }
+gz_hook_post() { if type gz_guard_post >/dev/null 2>&1; then gz_guard_post; else return 0; fi; }
 trap 'stop_all' EXIT
 trap 'exit 130' INT TERM
 n=$#; k=0
@@ -45,6 +49,7 @@ for scenario in "$@"; do
     [ "$HAVE_LOCK" = 1 ] || { echo "$scenario: no lock, stop"; exit 3; }
     echo "nav_bench $$ $scenario $(date -Is)" > "$LOCKD/owner"
   fi
+  gz_hook_pre || { echo "$scenario: memory guard stop (see GZ_GUARD_DIR/guard.log)" | tee -a "$OUT/runs.txt"; exit 75; }
   avail=$(free -m | awk '/Mem:/{print $7}')
   if [ "$avail" -lt 3072 ]; then echo "$scenario: only $avail MB free, stop"; exit 4; fi
   R=$OUT/$scenario; mkdir -p "$R"
@@ -78,6 +83,7 @@ for scenario in "$@"; do
     FAILED=1
   fi
   stop_all
+  gz_hook_post || echo "$scenario: memory guard cleanup failed (STOP set)" | tee -a "$OUT/runs.txt"
   echo "$scenario end $(date -Is)" | tee -a "$OUT/runs.txt"
   [ -n "$LOCKD" ] && [ "$k" -lt "$n" ] && sleep "$GAP"
 done
