@@ -1,0 +1,12 @@
+p_none start 2026-12-07T05:14:31+09:00 avail 15228MB domain 94 args   lidar_noise:=0.003
+p_none: exit 0, bench p_none: 10/10 repeats, 9 resets
+p_none end 2026-12-07T05:20:46+09:00
+p_pass start 2026-12-07T05:20:46+09:00 avail 15236MB domain 94 args   lidar_noise:=0.003
+p_pass: exit 0, bench p_pass: 10/10 repeats, 9 resets
+p_pass end 2026-12-07T05:27:36+09:00
+p_stand start 2026-12-07T05:27:37+09:00 avail 15227MB domain 94 args   lidar_noise:=0.003
+p_stand: exit 0, bench p_stand: 10/10 repeats, 9 resets
+p_stand end 2026-12-07T05:36:42+09:00
+p_box start 2026-12-07T05:36:42+09:00 avail 15233MB domain 94 args   lidar_noise:=0.003
+p_box: exit 0, bench p_box: 10/10 repeats, 9 resets
+p_box end 2026-12-07T05:45:04+09:00

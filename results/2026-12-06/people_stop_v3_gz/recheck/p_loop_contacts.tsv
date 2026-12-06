@@ -1,0 +1,9 @@
+leg	t_s	until_s	robot_mps	robot_rps	people_wait	diag_state	person_mps	min_m
+p_loop_FollowPathGoal_1.json	9.34	11.14	0.120	0.346	False	go	0.100	0.000
+p_loop_FollowPathGoal_2.json	9.47	11.27	0.025	0.752	True	wait	0.100	0.000
+p_loop_FollowPathGoal_2.json	11.85	13.68	0.000	0.000	True	wait	0.084	0.000
+p_loop_FollowPathGoal_3.json	17.38	19.32	0.003	0.206	True	wait	0.100	0.000
+p_loop_FollowPathGoal_3.json	20.08	21.98	0.000	0.008	True	wait	0.100	0.000
+p_loop_FollowPathGoal_5.json	9.54	11.30	0.000	0.000	True	wait	0.100	0.000
+p_loop_FollowPathGoal_5.json	11.84	13.54	0.001	0.008	True	wait	0.100	0.000
+p_loop_FollowPathGoal_8.json	9.40	9.76	0.120	0.030	False	go	0.100	0.000

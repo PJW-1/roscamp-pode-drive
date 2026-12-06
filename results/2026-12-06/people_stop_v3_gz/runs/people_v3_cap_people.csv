@@ -1,0 +1,6 @@
+scenario,repeat,status,start_ok,no_data,waits,wait_s,person_min_m,contacts,entered,stop_s,resume_s,closer_m,resume_fixed_s,resume_fixed_early_go,resume_last_s,resume_last_early_go,turn_s,ok,time_s,blocked,collisions,body_min_m
+p_long,0,ABORTED,True,False,1,28.400000000000002,0.15541156785315455,0,True,1.5120000000000005,,0.0,,False,,False,,False,35.092,2,0,0.10658140443988373
+p_long,1,ABORTED,True,False,1,28.0,0.14506309408544252,0,True,1.5840000000000032,,0.0,,False,,False,,False,35.06,2,0,0.10707883698371334
+p_long,2,ABORTED,True,False,1,27.60000000000001,0.15363295964167714,0,True,1.2240000000000038,,0.0,,False,,False,,False,34.18800000000002,2,0,0.10692311501779284
+p_long,3,ABORTED,True,False,1,27.804000000000002,0.15095224776480756,0,True,1.5480000000000018,,0.0,,False,,False,,False,34.5,2,0,0.09915942824944612
+p_long,4,ABORTED,True,False,1,27.804000000000002,0.16209291201509166,0,True,1.1160000000000139,,0.00012318241773312533,,False,,False,,False,34.41999999999999,2,0,0.10557962721303638

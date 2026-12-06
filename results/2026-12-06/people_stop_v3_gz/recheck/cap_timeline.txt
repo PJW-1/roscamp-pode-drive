@@ -1,0 +1,59 @@
+## 1. legs json: times from leg start (sim s). stop = cap_check.py stop; wait_start/wait_cap/wait_end = people_diag event
+people_v3_cap p_long_FollowPathGoal_0.json ABORTED dur 35.09 stop 6.73 wait_start 6.54 wait_cap 16.56 wait_end None end-stop 28.36 cap-stop 9.84 end-cap 18.53 end-wait_end None
+people_v3_cap p_long_FollowPathGoal_1.json ABORTED dur 35.06 stop 7.09 wait_start 6.92 wait_cap 17.03 wait_end None end-stop 27.97 cap-stop 9.94 end-cap 18.03 end-wait_end None
+people_v3_cap p_long_FollowPathGoal_2.json ABORTED dur 34.19 stop 6.69 wait_start 6.54 wait_cap 16.56 wait_end None end-stop 27.5 cap-stop 9.87 end-cap 17.62 end-wait_end None
+people_v3_cap p_long_FollowPathGoal_3.json ABORTED dur 34.5 stop 6.78 wait_start 6.6 wait_cap 16.66 wait_end None end-stop 27.72 cap-stop 9.88 end-cap 17.84 end-wait_end None
+people_v3_cap p_long_FollowPathGoal_4.json ABORTED dur 34.42 stop 6.74 wait_start 6.57 wait_cap 16.59 wait_end None end-stop 27.68 cap-stop 9.85 end-cap 17.83 end-wait_end None
+people_v3_on p_long_FollowPathGoal_0.json SUCCEEDED dur 45.87 stop 6.83 wait_start 6.67 wait_cap None wait_end 38.89 end-stop 39.04 cap-stop None end-cap None end-wait_end 6.98
+people_v3_on p_long_FollowPathGoal_1.json SUCCEEDED dur 47.46 stop 6.7 wait_start 6.53 wait_cap None wait_end 39.93 end-stop 40.76 cap-stop None end-cap None end-wait_end 7.53
+people_v3_on p_long_FollowPathGoal_2.json SUCCEEDED dur 46.81 stop 6.63 wait_start 6.48 wait_cap None wait_end 39.43 end-stop 40.18 cap-stop None end-cap None end-wait_end 7.38
+people_v3_on p_long_FollowPathGoal_3.json SUCCEEDED dur 46.41 stop 7.26 wait_start 7.07 wait_cap None wait_end 38.78 end-stop 39.15 cap-stop None end-cap None end-wait_end 7.62
+people_v3_on p_long_FollowPathGoal_4.json SUCCEEDED dur 46.33 stop 6.65 wait_start 6.49 wait_cap None wait_end 39.05 end-stop 39.68 cap-stop None end-cap None end-wait_end 7.28
+people_v3_on p_long_FollowPathGoal_5.json SUCCEEDED dur 46.85 stop 6.68 wait_start 6.51 wait_cap None wait_end 38.92 end-stop 40.17 cap-stop None end-cap None end-wait_end 7.92
+people_v3_on p_long_FollowPathGoal_6.json SUCCEEDED dur 45.95 stop 6.7 wait_start 6.55 wait_cap None wait_end 39.27 end-stop 39.25 cap-stop None end-cap None end-wait_end 6.68
+people_v3_on p_long_FollowPathGoal_7.json SUCCEEDED dur 48.25 stop 7.25 wait_start 7.09 wait_cap None wait_end 39.52 end-stop 41.0 cap-stop None end-cap None end-wait_end 8.72
+people_v3_on p_long_FollowPathGoal_8.json SUCCEEDED dur 46.84 stop 6.72 wait_start 6.57 wait_cap None wait_end 38.91 end-stop 40.12 cap-stop None end-cap None end-wait_end 7.93
+people_v3_on p_long_FollowPathGoal_9.json SUCCEEDED dur 47.56 stop 6.48 wait_start 6.32 wait_cap None wait_end 39.48 end-stop 41.08 cap-stop None end-cap None end-wait_end 8.08
+
+## 2. launch log (/home/pjw/gz_runs/people_v3_cap/p_long/launch_1.out): per leg, FollowPath aborts and their cause, then the BT goal result
+leg 0: follow_path aborts 14 (progress checker 1, wait_cap 13), then bt_navigator Goal failed
+leg 1: follow_path aborts 14 (progress checker 1, wait_cap 13), then bt_navigator Goal failed
+leg 2: follow_path aborts 14 (progress checker 1, wait_cap 13), then bt_navigator Goal failed
+leg 3: follow_path aborts 14 (progress checker 1, wait_cap 13), then bt_navigator Goal failed
+leg 4: follow_path aborts 14 (progress checker 1, wait_cap 13), then bt_navigator Goal failed
+
+## 3. launch log, leg 0 (wall clock s)
+38:[controller_server-8] [ERROR] [1796589940.983769099] [pode1.controller_server]: Failed to make progress
+39:[controller_server-8] [WARN] [1796589940.987021799] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+41:[controller_server-8] [WARN] [1796589941.756604100] [pode1.controller_server]: FollowPathGoal: people stop waited 10.0 s > wait_cap_s 10.0 s, failing the goal while standing
+42:[controller_server-8] [ERROR] [1796589941.756713000] [pode1.controller_server]: people stop waited longer than wait_cap_s
+43:[controller_server-8] [WARN] [1796589941.759998100] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+46:[controller_server-8] [ERROR] [1796589942.825126602] [pode1.controller_server]: people stop waited longer than wait_cap_s
+47:[controller_server-8] [WARN] [1796589942.826938202] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+48:[controller_server-8] [ERROR] [1796589942.854118202] [pode1.controller_server]: people stop waited longer than wait_cap_s
+49:[controller_server-8] [WARN] [1796589942.856184702] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+50:[controller_server-8] [ERROR] [1796589948.055242809] [pode1.controller_server]: people stop waited longer than wait_cap_s
+51:[controller_server-8] [WARN] [1796589948.056961109] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+52:[controller_server-8] [ERROR] [1796589948.255418409] [pode1.controller_server]: people stop waited longer than wait_cap_s
+53:[controller_server-8] [WARN] [1796589948.257086109] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+56:[controller_server-8] [ERROR] [1796589948.873736909] [pode1.controller_server]: people stop waited longer than wait_cap_s
+57:[controller_server-8] [WARN] [1796589948.875853709] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+58:[controller_server-8] [ERROR] [1796589949.055353309] [pode1.controller_server]: people stop waited longer than wait_cap_s
+59:[controller_server-8] [WARN] [1796589949.057489109] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+60:[controller_server-8] [ERROR] [1796589954.205158992] [pode1.controller_server]: people stop waited longer than wait_cap_s
+61:[controller_server-8] [WARN] [1796589954.207117292] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+62:[controller_server-8] [ERROR] [1796589954.254016392] [pode1.controller_server]: people stop waited longer than wait_cap_s
+63:[controller_server-8] [WARN] [1796589954.255856092] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+66:[controller_server-8] [ERROR] [1796589954.863651790] [pode1.controller_server]: people stop waited longer than wait_cap_s
+67:[controller_server-8] [WARN] [1796589954.865308990] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+68:[controller_server-8] [ERROR] [1796589955.055477689] [pode1.controller_server]: people stop waited longer than wait_cap_s
+69:[controller_server-8] [WARN] [1796589955.057169289] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+70:[controller_server-8] [ERROR] [1796589960.155013372] [pode1.controller_server]: people stop waited longer than wait_cap_s
+71:[controller_server-8] [WARN] [1796589960.157196572] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+72:[controller_server-8] [ERROR] [1796589960.255297672] [pode1.controller_server]: people stop waited longer than wait_cap_s
+73:[controller_server-8] [WARN] [1796589960.256997772] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+75:[bt_navigator-11] [ERROR] [1796589960.282949871] [pode1.bt_navigator]: Goal failed
+
+## 4. on cell p_long (cap 45): progress checker failures in the launch log
+30
+0

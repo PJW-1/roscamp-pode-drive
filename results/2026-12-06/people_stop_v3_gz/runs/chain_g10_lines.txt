@@ -1,0 +1,47 @@
+JOB g10 START 2026-12-07T04:17:56+09:00 (WSL 15258 MB, Windows 17513 MB)
+G10 wait 2026-12-07T04:17:56+09:00
+G10 start 2026-12-07T04:17:56+09:00 GO 1d9c8dbc worktree HEAD 0037fee4
+build start 04:17:57
+build end 04:18:39 rc=0
+[  PASSED  ] 37 tests.
+[  PASSED  ] 46 tests.
+== on start 2026-12-07T04:19:29+09:00
+p_none start 2026-12-07T04:19:29+09:00 avail 15247MB domain 94 args people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=45  lidar_noise:=0.003
+p_none: exit 0, bench p_none: 10/10 repeats, 9 resets
+p_none end 2026-12-07T04:25:46+09:00
+p_pass start 2026-12-07T04:25:46+09:00 avail 15241MB domain 94 args people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=45  lidar_noise:=0.003
+p_pass: exit 0, bench p_pass: 10/10 repeats, 9 resets
+p_pass end 2026-12-07T04:32:42+09:00
+p_stand start 2026-12-07T04:32:43+09:00 avail 15243MB domain 94 args people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=45  lidar_noise:=0.003
+p_stand: exit 0, bench p_stand: 10/10 repeats, 9 resets
+p_stand end 2026-12-07T04:40:22+09:00
+p_long start 2026-12-07T04:40:22+09:00 avail 15233MB domain 94 args people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=45  lidar_noise:=0.003
+p_box end 2026-12-07T05:08:17+09:00
+p_corridor start 2026-12-07T05:08:17+09:00 avail 15233MB domain 94 args people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=45  lidar_noise:=0.003
+p_corridor: exit 0, bench p_corridor: 10/10 repeats, 9 resets
+p_corridor end 2026-12-07T05:14:31+09:00
+== on end 2026-12-07T05:14:31+09:00 rc=0
+== off start 2026-12-07T05:14:31+09:00
+p_none start 2026-12-07T05:14:31+09:00 avail 15228MB domain 94 args   lidar_noise:=0.003
+p_none: exit 0, bench p_none: 10/10 repeats, 9 resets
+p_none end 2026-12-07T05:20:46+09:00
+p_pass start 2026-12-07T05:20:46+09:00 avail 15236MB domain 94 args   lidar_noise:=0.003
+p_pass: exit 0, bench p_pass: 10/10 repeats, 9 resets
+p_pass end 2026-12-07T05:27:36+09:00
+p_stand start 2026-12-07T05:27:37+09:00 avail 15227MB domain 94 args   lidar_noise:=0.003
+p_stand: exit 0, bench p_stand: 10/10 repeats, 9 resets
+p_stand end 2026-12-07T05:36:42+09:00
+p_box start 2026-12-07T05:36:42+09:00 avail 15233MB domain 94 args   lidar_noise:=0.003
+p_box: exit 0, bench p_box: 10/10 repeats, 9 resets
+p_box end 2026-12-07T05:45:04+09:00
+== off end 2026-12-07T05:45:04+09:00 rc=0
+== cap start 2026-12-07T05:45:04+09:00
+p_long start 2026-12-07T05:45:04+09:00 avail 15230MB domain 94 args people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=10  lidar_noise:=0.003
+p_long: exit 0, bench p_long: 5/5 repeats, 4 resets
+p_long end 2026-12-07T05:49:43+09:00
+== cap end 2026-12-07T05:49:44+09:00 rc=0
+people_report people_v3_on rc=0
+people_report people_v3_off rc=0
+people_report people_v3_cap rc=0
+G10 DONE rc=0 2026-12-07T05:51:18+09:00
+JOB g10 END rc=0 2026-12-07T05:51:18+09:00
