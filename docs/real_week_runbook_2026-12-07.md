@@ -3,6 +3,7 @@
 - 학원 PC(192.168.0.252, Linux) 터미널에서 위에서부터 순서대로 붙여 넣는다. 판마다 **준비 → 명령 → 확인할 출력 → 되돌리기**다.
 - 이 문서는 로봇을 만지지 않고 썼다. 명령은 가짜 실행으로만 확인했다(`robot_cpu_trim.sh` · `kit_check.sh`, 맨 끝 "시험"). 배포 · 판은 사용자가 말할 때만 한다.
 - **12-05 Codex 검토 반영:** 바꾼 절은 1.1(`pode2_down` 함수), 1.5(멈춤 명령 순서와 시간 제한), 2 · 3.1 · 5.1 · 5.3(배포를 실패하면 서는 묶음으로), 3.2(revert 설명), 3.3(그만둘 때 · `up.sh` 설명), 4(줄자 묻는 때 · 확인 · 주행 묶음 분리 · 그만둘 때), 5.2(`<ORDER_TT74>` 약속 · 그만둘 때), 9(시험)다. 스크립트는 `robot_cpu_trim.sh`(jupyter 되돌리기, 스택 검사)와 `kit_check.sh`(`같음` 뜻 표시)다.
+- **12-07 저녁 갱신(학원 1207 오후 세션):** 배포할 main을 `b5b850d8`에서 `ab591b4f`(12-07 1단계 병합 `97d5d189` + 구역 놓기 결함 고침 ①)로 바꿨다(2절 · 3.1 · 5.x의 `rw-main`, `SOURCE_COMMIT`, `kit_check.sh` 기대값). `ab591b4f`는 `origin/fix/zone-release-node-2026-12-07` 끝이고, main fast-forward는 사용자가 push한다(`git push origin ab591b4f:main`). main을 올리기 전에도 이 커밋으로 worktree를 만들 수 있다. 1단계 병합으로 기본값 둘이 바뀌었다(`loc_trust`, `eta_from_plan` 켬, `docs/STATUS.md` "12-07 바뀐 기본값"). 로봇 빌드 줄에 `source /opt/ros/jazzy/setup.bash &&`를 더했다(12-07 14시 배포 첫 시도가 이것 없이 실패, 실물 세션은 이미 이렇게 돌렸다).
 - 로봇 주소와 자리, 디스커버리 서버는 팀 `test/it-1205`의 `tools/real_pode/integration_1205/README.md`와 같다.
 
 | 로봇 | 주소 | 자리(v7, 북쪽) | 시작 좌표 |
@@ -91,12 +92,14 @@ pode2_down() {
 
 ```bash
 git -C $PD fetch origin
-git -C $PD worktree add --detach $WT/rw-main b5b850d8
+git -C $PD worktree add --detach $WT/rw-main ab591b4f
+# rw-main이 이미 있으면(12-07 낮 b5b850d8) 위 줄은 실패한다. 작업 폴더가 깨끗할 때 이것으로 옮긴다:
+# [ -z "$(git -C $WT/rw-main status --porcelain)" ] && git -C $WT/rw-main checkout --detach ab591b4f
 git -C $PD worktree add --detach $RB origin/docs/real-week-runbook-2026-12-07
 ls $WT/fw-amcl-real > /dev/null && git -C $WT/fw-amcl-real rev-parse --short HEAD   # FollowWall 판 작업 폴더(12-04에 준비)
 ```
 
-확인할 출력: `rw-main`의 `git -C $WT/rw-main rev-parse --short HEAD`가 `b5b850d8`, `fw-amcl-real`이 `d4974937`, `git -C <폴더> status --porcelain`이 빈 줄.
+확인할 출력: `rw-main`의 `git -C $WT/rw-main rev-parse --short HEAD`가 `ab591b4f`, `fw-amcl-real`이 `d4974937`, `git -C <폴더> status --porcelain`이 빈 줄.
 
 되돌리기: `git -C $PD worktree remove $WT/rw-main`(판이 모두 끝난 뒤).
 
@@ -166,7 +169,7 @@ timeout -k 2 5 ros2 service call /pode2/navigate_to_pose/_action/cancel_goal act
 ```bash
 { [ -z "$(git -C <SRC> status --porcelain)" ] \
   && <SRC>/tools/real_pode/deploy.sh <R> \
-  && ssh <R> 'cd ~/nav2fleet_ws && colcon build' \
+  && ssh <R> 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
   && ssh <R> "echo $(git -C <SRC> rev-parse --short HEAD) > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
   && $RB/tools/real_pode/kit_check.sh <R> <SRC>; } || echo "멈춤: <R> 배포 · 빌드 · 확인 중 한 단계가 실패했다. 위 출력에서 어디인지 보고 처음부터 다시 한다"
 ```
@@ -175,13 +178,13 @@ timeout -k 2 5 ros2 service call /pode2/navigate_to_pose/_action/cancel_goal act
    - `SOURCE_COMMIT`은 `colcon build`가 끝 코드 0일 때만 쓴다.
    - `kit_check.sh`의 `같음`은 로봇 **소스 파일** 내용이 HEAD와 같다는 뜻뿐이다. 빌드 · 설치물이 새것이라는 뜻이 아니다. 그래서 빌드의 끝 코드는 위 묶음의 `colcon build` 단계가 따로 막는다.
 3. 확인할 출력: `deploy.sh`가 `HEAD <SHA> -> <R>`과 `복사 끝`, `colcon build`가 `Summary: N packages finished`이고 `failed` 없음, `kit_check.sh`가 `같음: 로봇 소스 = <SHA>`(끝 코드 0), `멈춤:`이 없음.
-   - C++ 빌드가 시험 쪽에서 막히면 `ssh <R> 'cd ~/nav2fleet_ws && colcon build --cmake-args -DBUILD_TESTING=OFF'`(`docs/STATUS.md` "실물 쪽 주의").
+   - C++ 빌드가 시험 쪽에서 막히면 `ssh <R> 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build --cmake-args -DBUILD_TESTING=OFF'`(`docs/STATUS.md` "실물 쪽 주의").
    - `kit_check.sh`가 `다름`이면 판을 돌지 않는다. 배포 · 빌드를 다시 한다.
 4. 되돌리기: 앞 묶음의 작업 폴더로 같은 절차를 다시 한다. 하루 끝 되돌리기는 5.3절이다.
 
 ## 3. 월 12-07
 
-### 3.1 main(`b5b850d8`) 3대 배포
+### 3.1 main(`ab591b4f`) 3대 배포
 
 - 사용자 결정 거리 4번(pode2가 `ae89155d` + G 묶음 `1f7cf743`인 것을 main으로 맞출지)에 "맞춘다"로 답했다는 전제다. 아니면 이 절을 건너뛴다.
 - 준비: 세 대 전원은 **한 대씩** 켠다(1.0절 순서 pode2 → pode1 → pode3, 로봇마다 ssh 응답과 1.4절 `스택 없음`을 본 뒤 다음 로봇), 1.1 ~ 1.4절. 배포 전 표식을 적는다.
@@ -197,21 +200,21 @@ ok=1
 for R in $P1 $P2 $P3; do
   { [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
     && $WT/rw-main/tools/real_pode/deploy.sh $R \
-    && ssh $R 'cd ~/nav2fleet_ws && colcon build' \
-    && ssh $R "echo b5b850d8 > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+    && ssh $R 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
+    && ssh $R "echo ab591b4f > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
     && $RB/tools/real_pode/kit_check.sh $R $WT/rw-main; } || { echo "멈춤: $R (이 로봇의 배포 · 빌드 · 확인이 실패했다. 다음 로봇으로 가지 않는다)"; ok=0; break; }
 done
 # pode2(청소 로봇)에는 main의 pode_follow_wall도 손으로 보낸다(main deploy.sh 목록 밖). 위 반복이 모두 끝났을 때만
 if [ $ok = 1 ]; then
   { rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
-    && ssh $P2 'cd ~/nav2fleet_ws && colcon build --packages-select pode_follow_wall' \
+    && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build --packages-select pode_follow_wall' \
     && EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 pode_follow_wall 손 복사 · 빌드 · 확인"
 else
   echo "멈춤: 위 반복이 실패해 pode2 손 복사를 하지 않았다"
 fi
 ```
 
-- 확인할 출력: `kit_check.sh` 네 번(로봇 셋과 pode2 `EXTRA_PKGS`) 모두 `같음: 로봇 소스 = b5b850d8`. pode2에 G 묶음의 `pode_delay_comp`가 남아 있어도 main `start.sh`에는 `MPPI_G`가 없어 불러오지 않는다.
+- 확인할 출력: `kit_check.sh` 네 번(로봇 셋과 pode2 `EXTRA_PKGS`) 모두 `같음: 로봇 소스 = ab591b4f`. pode2에 G 묶음의 `pode_delay_comp`가 남아 있어도 main `start.sh`에는 `MPPI_G`가 없어 불러오지 않는다.
 - 되돌리기: 적어 둔 커밋(pode2는 `1f7cf743`, pode1 · pode3은 적은 값)의 작업 폴더를 만들어 2절을 다시 한다.
 
 ### 3.2 로봇 CPU 줄이기: 보여 주기만
@@ -407,7 +410,7 @@ git -C $WT/rw-tt75 show HEAD:tools/real_pode/deploy.sh | grep -c pode_follow_wal
   && [ -z "$(git -C $WT/rw-tt75 status --porcelain)" ] \
   && $WT/rw-tt75/tools/real_pode/deploy.sh $P2 \
   && rsync -a --no-times --checksum --delete $WT/rw-tt75/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
-  && ssh $P2 'cd ~/nav2fleet_ws && colcon build' \
+  && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
   && ssh $P2 "echo $(git -C $WT/rw-tt75 rev-parse --short HEAD) > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
   && EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-tt75 \
   && ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && python3 -c "from pode_follow_wall.msg import StaticWatch; print(\"StaticWatch ok\")"'; } || echo "멈춤: TT-75 배포 · 빌드 · 확인이 한 단계에서 실패했다. 판을 돌지 않는다. 위 출력을 보고 처음부터 다시 한다"
@@ -471,14 +474,14 @@ done
   && [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
   && $WT/rw-main/tools/real_pode/deploy.sh $P2 \
   && rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
-  && ssh $P2 'cd ~/nav2fleet_ws && colcon build' \
-  && ssh $P2 "echo b5b850d8 > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+  && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
+  && ssh $P2 "echo ab591b4f > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
   && $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main \
   && EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 main 되돌리기가 한 단계에서 실패했다. 위 출력을 보고 처음부터 다시 한다(pode2는 아직 main이 아닐 수 있다)"
 ```
 
 - 첫 단계 `pode2_down`이 스택 · bag이 내려갔음을 확인한 뒤에만 배포한다. 한 단계가 실패하면 뒤 단계(`SOURCE_COMMIT` 쓰기 포함)는 돌지 않는다(2절과 같은 묶음 꼴).
-- 확인할 출력: `내려감`, 두 `kit_check.sh` 모두 `같음: 로봇 소스 = b5b850d8`. 로봇에 `pode_delay_comp`(MPPI 묶음)가 남지만 main `start.sh`는 불러오지 않는다(G 실물 계획 5.2절과 같은 판단).
+- 확인할 출력: `내려감`, 두 `kit_check.sh` 모두 `같음: 로봇 소스 = ab591b4f`. 로봇에 `pode_delay_comp`(MPPI 묶음)가 남지만 main `start.sh`는 불러오지 않는다(G 실물 계획 5.2절과 같은 판단).
 - 되돌리기: 없다(이것이 되돌리기다).
 
 ## 6. 목 12-10: 예비와 끝 확인
@@ -492,7 +495,7 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 for R in $P1 $P2 $P3; do SSH_MUX=1 $RB/tools/real_pode/robot_cpu_trim.sh $R | head -7; done   # CPU 줄이기 상태 기록
 ```
 
-- 확인할 출력: 세 대 모두 `같음: 로봇 소스 = b5b850d8`. CPU 줄이기 상태가 사용자가 정한 대로다.
+- 확인할 출력: 세 대 모두 `같음: 로봇 소스 = ab591b4f`. CPU 줄이기 상태가 사용자가 정한 대로다.
 - 1.3절 ssh 설정 묶음을 지울지 사용자에게 묻는다.
 
 ## 7. 하루 시간 어림
