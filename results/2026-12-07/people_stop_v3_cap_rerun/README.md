@@ -58,10 +58,10 @@ cap cell: 합격
 ## 5. 남은 지적
 
 1. **켬 칸을 다시 돌지 않았다** (지시: 상한 칸만). 켬 칸(상한 45 s)에도 같은 트리 사본이 쓰인다. 켬 칸 `p_long`은 사람이 30 s 서 있어 상한 45 s에 닿지 않으므로 표지가 서지 않고 트리 동작은 지금과 같다고 본다 [추측]. 단위 시험으로는 표지가 없을 때 고친 트리의 복구 횟수가 원래 트리와 같음을 보였다(`CapTree.WithoutTheMarkerTheCappedTreeRecoversExactlyAsBefore`). 표지가 섰다가 풀리는 장면(상한 45 s를 넘는 기다림)은 켬 칸에 없다.
-2. Codex 검토(1회, `c9f8df50..24d6329d`) 지적 넷 가운데 셋을 확인하고 판 뒤 커밋 `b0ccfcd7`로 고쳤다(판 코드 `24d6329d`에는 없음, 단위 시험만 돌렸고 Gazebo로 다시 돌지 않음):
-   - 표지 경쟁: BT 조건이 표지를 실패 결과보다 늦게 받을 수 있다. 판 4에서 실제로 한 번 있었다(3절). 고침: 표지가 없으면 최대 50 ms 더 기다린다.
-   - 같은 노드의 여러 controller(FollowPath · FollowPathThrough · FollowPathGoal)가 같은 토픽에 따로 내면 다른 controller의 거짓이 덮어쓸 수 있다. 고침: 노드마다 publisher 하나, 상한에 걸린 controller가 하나라도 있으면 참.
-   - 표지가 남아 있는 동안 계획(ComputePathToPose) 실패도 바깥 복구 없이 끝난다. 고침: 바깥 문은 표지이고 FollowPath 오류 코드가 controller 복구 대상일 때만 닫는다(오류 코드는 goal마다 `cleanErrorCodes`로 0이 된다, `/opt/ros/jazzy/include/nav2_behavior_tree/bt_action_server_impl.hpp:383-388`).
+2. Codex 검토(1회, `c9f8df50..24d6329d`) 지적 넷 가운데 셋을 판 뒤 커밋 `b0ccfcd7`로 손봤다(판 코드 `24d6329d`에는 없음). **12-07 바로잡음: 그 손봄은 셋 다 모자랐다**(Codex 2회차 `24d6329d..8b8147e6`, 아래 7절과 2회차 절). 1회차 기록으로 남긴다:
+   - 표지 경쟁: BT 조건이 표지를 실패 결과보다 늦게 받을 수 있다. 판 4의 상한 실패 2번은 그 경쟁과 맞는 모양이지만 원인은 [추측]이다(로그가 보이는 것은 두 실패 사이 7 ms뿐). `b0ccfcd7`은 최대 50 ms 더 기다리게 했으나, 50 ms 안 도착은 보장되지 않고 표지가 없을 때 모든 문 tick에 지연을 더했다.
+   - 같은 노드의 여러 controller가 같은 토픽에 따로 내면 다른 controller의 거짓이 덮어쓸 수 있다. `b0ccfcd7`은 publisher를 `wait_topic`별 공유 객체에 두어, `wait_topic`이 다른 controller끼리는 여전히 publisher가 둘이었다.
+   - 표지가 남아 있는 동안 계획 실패도 바깥 복구 없이 끝난다. `b0ccfcd7`은 바깥 문에 FollowPath 오류 코드 조건을 더했으나, 같은 goal 안에서 앞선 FollowPath 실패의 코드가 남아 있으면 계획 실패를 가르지 못했다.
    - 고치지 않은 것: 트리 글 바꾸기 정규식이 주석이나 다른 Sequence에 걸릴 수 있다는 지적(P2). 정확히 한 곳만 맞아야 하고 아니면 launch를 멈추며, 우리 트리 셋은 시험으로 자리를 확인한다.
 3. 첫 launch(`try 1`)에서 Nav2가 뜨지 않았다: `controller_server`가 `failed to send response to /pode1/controller_server/change_state (timeout)`을 남기고 inactive에 머물렀다(`runs/launch_1_key_lines.txt`). run_bench가 계획대로 둘째 launch를 띄웠고 거기서는 모두 active였다. [추측] DDS 서비스 응답 경쟁(이번 고침과 무관해 보이나 확인 안 함). 판 결과에는 둘째 launch만 쓰였다.
 4. 판 사슬 첫 시도(17:21)는 `run_bench.sh: Permission denied`로 Gazebo를 띄우기 전에 멈췄다(판 0, `runs/cap1_first_try_norun.log`). 고쳐서 판 전에 커밋했다(`0079ca5e`, PLAN 3절).
@@ -77,3 +77,13 @@ cap cell: 합격
 - `PLAN.md`(판 전 계획), `run_cap_rerun.sh`(판 사슬), `rtf_probe.py`, `cap_timeline.py`(12-06 사본, 경로만 바꾸고 판 RTF를 더함, 판정에 쓰지 않음).
 - `runs/`: `cap_check.txt`, `handcheck_cap.txt`, `people.csv`, `people_report.txt`, `runs.txt`, `cap_timeline.txt`, `follow_path_aborts.txt`, `launch_2_key_lines.txt`, `launch_1_key_lines.txt`, `rtf.tsv`, `cap1_chain.log`, `cap1_first_try_norun.log`.
 - 원자료(판 기록 json · launch 로그): `/home/ane/gz_runs/a1207pm/G10/people_v3_cap1`.
+
+## 7. Codex 2회차 지적과 고침 (`f5ce2020`, 판 뒤)
+
+| 지적 | 판단 | 근거 · 고침 |
+|---|---|---|
+| P1 50 ms 대기로 표지 경쟁이 남음 | 확정 결함 | 시험 `AMarkerArrivingAfterTheFailureStillEndsWithoutRecovery`(표지를 실패 120 ms 뒤에 냄)가 `b0ccfcd7`에서 실패(FollowPath 3번). 고침: 조건은 FollowPath 오류 코드가 `PATIENCE_EXCEEDED`일 때만 표지를 보고, 표지가 없으면 `wait_s`(0.3 s)까지 기다린다. 그래도 없으면 지금처럼 복구한다(안전한 쪽). 결과와 상한 사유를 완전히 잇는 방법은 Jazzy 1.3.13에 없다: FollowPath 결과에 실리는 것은 오류 코드뿐이고 `error_msg`는 비어 있다(2절). 그래서 늦은 표지를 "복구 안 함"이 아니라 "지금처럼 복구"로 떨어뜨렸다. 상한 실패 뒤 다시 보낸 FollowPath는 곧바로 같은 상한으로 끝나므로 다음 문에서 다시 판정된다 |
+| P1 바깥 문이 앞선 FollowPath 코드 때문에 계획 실패 복구를 막음 | 확정 결함 | 시험 `APlannerFailureAfterAnEarlierFollowPathFailureStillRecoversAsBefore`(같은 트리 실행: FollowPath 상한 코드 실패 뒤 계획 실패, 그때 표지 참)가 `b0ccfcd7`에서 실패(원래 트리보다 복구가 적음). 고침: 바깥 문에 `planner_error_code="{compute_path_error_code}"`를 주고 0이 아니면 닫지 않는다. ComputePathToPose는 성공하면 코드를 NONE으로, 실패하면 결과 코드로 쓴다(1.3.13 `compute_path_to_pose_action.cpp` `on_success` · `on_aborted`) |
+| P2 공유 단위가 `wait_topic` | 확정 결함 | 시험 `ControllersWithDifferentWaitTopicsShareOneCapMarkerPublisher`가 `b0ccfcd7`에서 publisher 2개로 실패. 고침: 상한 표지 publisher를 노드 · `cap_topic`마다 하나(`CapSignal`, `wait_topic`과 따로) |
+| P2 README가 추측을 사실로 씀 | 확정(글) | 5절 2번을 바로잡았다(판 4 원인은 [추측]) |
+| P2 표지 없을 때 지연 | 확정 결함 | `b0ccfcd7`은 표지가 없으면 문마다 50 ms를 기다렸다. 고침 뒤에는 상한 실패 코드(`PATIENCE_EXCEEDED`)일 때만 기다린다. 시험 `OtherControllerFailuresWithoutTheMarkerStillRecover`가 다른 코드에서 원래 트리보다 0.1 s 넘게 늦지 않음을 본다(`b0ccfcd7`에서 실패). `failure_tolerance`가 낸 `PATIENCE_EXCEEDED`는 표지가 없으니 문마다 최대 0.3 s 늦게 복구한다(상한을 켰을 때만) |

@@ -40,3 +40,9 @@
   - 더한 것(판정에 쓰지 않음): `rtf_probe.py`가 판 내내 `/clock`과 벽시계를 적어 RTF를 낸다. 판 전 `free -m`. 단위 시험 `test_people_wait_capped`.
   - 빌드 꾸러미 묶음은 12-06과 같다(`--packages-up-to fleet_gz_sim pode_people_stop pode_fsm`, 더해 `pode_nav_config`), `MAKEFLAGS=-j2 --parallel-workers 2 --symlink-install`.
 - 결과: `README.md`(이 폴더), 작은 사본은 `runs/`.
+
+## 4. 2회차(고친 코드, 판 전에 더함)
+
+- 판 코드: `f5ce2020`(Codex 2회차 지적 고침). 판 사슬은 `run_cap_rerun.sh f5ce2020 cap2`, 원자료 `/home/ane/gz_runs/a1207pm/G10/people_v3_cap2`.
+- 칸 · 인자 · 판정 도구 · 합격 조건은 1 ~ 3절과 같다(바꾸지 않음). Gazebo 차례 이름 G10R(S2 다음), `gz.lock` 안에서 돈다.
+- RTF는 판 기록의 `(t_end − t_start) / wall_s`로 판마다 잰다(1회차와 같은 방법). 0.9 밑인 판이 있으면 그 판은 무효로 적고 다시 돈다.
