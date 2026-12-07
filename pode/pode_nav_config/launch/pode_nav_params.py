@@ -210,21 +210,26 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
 # 오류 코드 PATIENCE_EXCEEDED는 controller_server의 failure_tolerance 실패도 같아서 표지 토픽으로 가른다
 PEOPLE_CAP_BT_LIB = "pode_people_wait_capped_bt_node"
 PEOPLE_CAP_GATE = "<Inverter><PeopleWaitCapped/></Inverter>"
-# 안쪽 FollowPath 복구와 바깥 복구, 둘 다 표지일 때 건너뛴다(그 Sequence가 실패해 NavigateToPose가 끝난다)
+# 바깥 복구는 계획 실패도 맡는다: 표지이고 FollowPath 실패일 때만 건너뛴다
+PEOPLE_CAP_OUTER_GATE = ('<Inverter><Sequence><PeopleWaitCapped/><WouldAControllerRecoveryHelp '
+                         'error_code="{follow_path_error_code}"/></Sequence></Inverter>')
+# 안쪽 FollowPath 복구와 바깥 복구(그 Sequence가 실패해 NavigateToPose가 끝난다)
 _CAP_ANCHORS = (
-    re.compile(r'<Sequence>(\s*)(<WouldAControllerRecoveryHelp error_code="\{follow_path_error_code\}"/>)'),
-    re.compile(r'<Sequence>(\s*)(<Fallback>\s*<WouldAControllerRecoveryHelp )'),
+    (re.compile(r'<Sequence>(\s*)(<WouldAControllerRecoveryHelp error_code="\{follow_path_error_code\}"/>)'),
+     PEOPLE_CAP_GATE),
+    (re.compile(r'<Sequence>(\s*)(<Fallback>\s*<WouldAControllerRecoveryHelp '
+                r'error_code="\{follow_path_error_code\}"/>)'), PEOPLE_CAP_OUTER_GATE),
 )
 
 
 def tree_with_people_cap(text: str) -> str:
-    """행동 트리 글에서 FollowPath 복구 두 곳 앞에 PeopleWaitCapped 문을 넣는다. 표지가 없으면 지금과 같다."""
-    for anchor in _CAP_ANCHORS:
+    """행동 트리 글에서 FollowPath 복구 두 곳 앞에 PeopleWaitCapped 문을 넣는다. 표지가 없으면 지금과 같다.
+    바깥 복구 문은 FollowPath 오류 코드가 controller 복구 대상일 때만 닫는다(계획 실패는 그대로 복구)."""
+    for anchor, gate in _CAP_ANCHORS:
         if len(anchor.findall(text)) != 1:
             raise ValueError("PeopleWaitCapped: the tree must have exactly one "
                              f"{anchor.pattern!r}")
-        text = anchor.sub(lambda m: f"<Sequence>{m.group(1)}{PEOPLE_CAP_GATE}{m.group(1)}"
-                          f"{m.group(2)}", text)
+        text = anchor.sub(lambda m: f"<Sequence>{m.group(1)}{gate}{m.group(1)}{m.group(2)}", text)
     return text
 
 

@@ -1237,3 +1237,49 @@ TEST_F(PeopleStopCapTest, DeactivateClearsTheCapMarker)
   stop.deactivate();
   EXPECT_FALSE(stop.capped());
 }
+
+// 12-07 Codex 2번: 같은 노드의 다른 controller가 거짓을 내도 상한에 걸린 controller가 있으면 표지는 참
+TEST_F(PeopleStopCapTest, TheCapMarkerIsTrueWhileAnyControllerOfTheNodeIsCapped)
+{
+  const std::string other_name = "FollowPathGoal";
+  node->declare_parameter(other_name + ".people.inner_controller", std::string("fake::Fake"));
+  node->declare_parameter(other_name + ".people.peers_topic", std::string(""));
+  node->declare_parameter(other_name + ".people.wait_cap_s", 0.5);
+  Testable other;
+  other.configure(node, other_name, tf, nullptr);
+  other.activate();
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  for (int i = 0; i <= 20; ++i) {
+    geometry_msgs::msg::PoseStamped p;
+    p.pose.position.x = 0.05 * i;
+    path.poses.push_back(p);
+  }
+  other.setPlan(path);
+  auto other_step = [&]() {
+      return other.computeVelocityCommands(geometry_msgs::msg::PoseStamped(),
+               geometry_msgs::msg::Twist(), nullptr);
+    };
+  // 둘 다 상한에 걸린다
+  for (int i = 0; i < 3; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    other.feed(scanWithDisc(0.20, 0.0, 0.04));
+    step();
+    other_step();
+    sleepS(0.1);
+  }
+  sleepS(0.4);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  other.feed(scanWithDisc(0.20, 0.0, 0.04));
+  ASSERT_THROW(step(), nav2_core::PatienceExceeded);
+  ASSERT_THROW(other_step(), nav2_core::PatienceExceeded);
+  // 다른 controller만 꺼진다: 표지는 참 그대로
+  other.deactivate();
+  EXPECT_FALSE(other.capped());
+  EXPECT_TRUE(stop.capped());
+  EXPECT_EQ(latchedCap(node), std::optional<bool>(true));
+  // 마지막 상한이 풀리면 거짓
+  stop.deactivate();
+  EXPECT_EQ(latchedCap(node), std::optional<bool>(false));
+  other.cleanup();
+}

@@ -28,6 +28,10 @@ PeopleWaitCapped::PeopleWaitCapped(const std::string & name, const BT::NodeConfi
 BT::NodeStatus PeopleWaitCapped::tick()
 {
   exec_.spin_some();
+  if (!capped_) {
+    // 표지는 실패 결과보다 먼저 내지만 다른 DDS 메시지라 늦게 닿을 수 있다: 잠깐 더 기다린다
+    exec_.spin_once(kLateMarker);
+  }
   return capped_ ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 

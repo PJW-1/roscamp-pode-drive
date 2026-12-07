@@ -892,17 +892,26 @@ TREES = ["navigate_to_pose_w_replanning_and_recovery_goal.xml",
          "navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml"]
 
 
+def _is_gate(inv):
+    kids = [c.tag for c in inv]
+    if kids == ["PeopleWaitCapped"]:
+        return True
+    return kids == ["Sequence"] and [g.tag for g in inv[0]] == [
+        "PeopleWaitCapped", "WouldAControllerRecoveryHelp"] and inv[0][1].get(
+        "error_code") == "{follow_path_error_code}"
+
+
 def _gates(root):
-    """Inverter(PeopleWaitCapped)마다 (부모 태그, 다음 형제 태그, 할아버지 태그, 할아버지 이름)."""
+    """문(Inverter)마다 (문 모양, 부모 태그, 다음 형제 태그, 할아버지 태그, 할아버지 이름)."""
     parent = {c: p for p in root.iter() for c in p}
     out = []
     for inv in root.iter("Inverter"):
-        if [c.tag for c in inv] != ["PeopleWaitCapped"]:
+        if not _is_gate(inv):
             continue
         seq = parent[inv]
         kids = list(seq)
         nxt = kids[kids.index(inv) + 1]
-        out.append((seq.tag, nxt.tag, parent[seq].tag, parent[seq].get("name")))
+        out.append((inv[0].tag, seq.tag, nxt.tag, parent[seq].tag, parent[seq].get("name")))
     return out
 
 
@@ -912,12 +921,12 @@ def test_the_cap_gate_skips_both_controller_recoveries_and_nothing_else(name):
     capped = owners.tree_with_people_cap(text)
     root = ET.fromstring(capped)
     assert sorted(_gates(root)) == sorted([
-        ("Sequence", "WouldAControllerRecoveryHelp", "RecoveryNode", "FollowPath"),
-        ("Sequence", "Fallback", "RecoveryNode", "NavigateRecovery")])
+        ("PeopleWaitCapped", "Sequence", "WouldAControllerRecoveryHelp", "RecoveryNode",
+         "FollowPath"),
+        ("Sequence", "Sequence", "Fallback", "RecoveryNode", "NavigateRecovery")])
     # 표지를 빼면 원래 트리와 같다
     for p in list(root.iter()):
-        for inv in [c for c in p if c.tag == "Inverter" and [g.tag for g in c] ==
-                    ["PeopleWaitCapped"]]:
+        for inv in [c for c in p if c.tag == "Inverter" and _is_gate(c)]:
             p.remove(inv)
     assert _canon(ET.ElementTree(root)) == _canon(ET.ElementTree(ET.fromstring(text)))
 

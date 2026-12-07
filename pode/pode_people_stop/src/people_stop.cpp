@@ -31,6 +31,7 @@ PeopleStop::PeopleStop()
 PeopleStop::~PeopleStop()
 {
   if (signal_) {
+    signal_->setCapped(this, false);
     signal_->leave(this);
   }
 }
@@ -241,9 +242,12 @@ void PeopleStop::configure(
     diag_pub_->on_activate();
   }
   if (wait_cap_s_ > 0.0) {
-    cap_pub_ = node->create_publisher<std_msgs::msg::Bool>(
-      get_s("cap_topic"), rclcpp::QoS(1).reliable().transient_local());
-    cap_pub_->on_activate();
+    std::lock_guard<std::mutex> lock(signal_->cap_mutex);
+    if (!signal_->cap_pub) {
+      signal_->cap_pub = node->create_publisher<std_msgs::msg::Bool>(
+        get_s("cap_topic"), rclcpp::QoS(1).reliable().transient_local());
+      signal_->cap_pub->on_activate();
+    }
   }
 
   RCLCPP_INFO(logger_, "%s: people stop wrapping %s (band %.3f m, slow %.2f m, stop %.2f m,"
@@ -266,7 +270,7 @@ void PeopleStop::cleanup()
   person_sub_.reset();
   peers_sub_.reset();
   diag_pub_.reset();
-  cap_pub_.reset();
+  setCapped(false);
   if (signal_) {
     signal_->leave(this);
   }
@@ -639,10 +643,24 @@ void PeopleStop::setCapped(bool capped)
     return;
   }
   capped_ = capped;
-  if (cap_pub_) {
+  if (signal_) {
+    signal_->setCapped(this, capped);
+  }
+}
+
+void WaitSignal::setCapped(const PeopleStop * who, bool on)
+{
+  std::lock_guard<std::mutex> lock(cap_mutex);
+  capped.erase(std::remove(capped.begin(), capped.end(), who), capped.end());
+  if (on) {
+    capped.push_back(who);
+  }
+  const bool any = !capped.empty();
+  if (cap_pub && any != cap_sent) {
+    cap_sent = any;
     std_msgs::msg::Bool msg;
-    msg.data = capped;
-    cap_pub_->publish(msg);
+    msg.data = any;
+    cap_pub->publish(msg);
   }
 }
 

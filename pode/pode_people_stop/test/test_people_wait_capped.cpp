@@ -12,6 +12,7 @@
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/utils/shared_library.h"
+#include "nav2_msgs/action/compute_path_to_pose.hpp"
 #include "nav2_msgs/action/follow_path.hpp"
 #include "pode_people_stop/people_wait_capped_condition.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -27,6 +28,7 @@ struct Counts
   int follow{0};
   int clear{0};
   int wait{0};
+  int plan{0};
 };
 
 class CapTree : public ::testing::Test
@@ -55,9 +57,10 @@ protected:
     factory.registerSimpleAction("ControllerSelector", ok, selector);
     factory.registerSimpleAction("PlannerSelector", ok, selector);
     factory.registerSimpleAction("ComputePathToPose",
-      [](BT::TreeNode & n) {
-        n.setOutput<Code>("error_code_id", FollowPathResult::NONE);
-        return BT::NodeStatus::SUCCESS;
+      [this](BT::TreeNode & n) {
+        ++counts.plan;
+        n.setOutput<Code>("error_code_id", plan_code);
+        return plan_code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
       },
       {BT::InputPort<std::string>("goal"), BT::OutputPort<std::string>("path"),
         BT::InputPort<std::string>("planner_id"), BT::InputPort<std::string>("server_name"),
@@ -112,6 +115,7 @@ protected:
   BT::BehaviorTreeFactory factory;
   Counts counts;
   Code follow_code{FollowPathResult::PATIENCE_EXCEEDED};
+  Code plan_code{0};
 };
 
 const std::string kKeep = std::string(BT_DIR) +
@@ -174,4 +178,19 @@ TEST_F(CapTree, WithTheMarkerTheCappedTreeEndsAtTheFirstFailureWithoutRecovery)
     EXPECT_EQ(counts.wait, 0) << file;
     EXPECT_EQ(counts.clear, 0) << file;
   }
+}
+
+// 12-07 Codex 3번: 표지가 남아 있어도 FollowPath 실패가 아닌 계획 실패는 지금처럼 복구한다
+TEST_F(CapTree, WithTheMarkerAPlannerFailureStillRecoversAsBefore)
+{
+  plan_code = nav2_msgs::action::ComputePathToPose::Result::NO_VALID_PATH;
+  EXPECT_EQ(run(kKeep, true), BT::NodeStatus::FAILURE);
+  const Counts before = counts;
+  ASSERT_GT(before.wait, 0);
+  counts = Counts();
+  EXPECT_EQ(run(kKeepCap, true), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(counts.plan, before.plan);
+  EXPECT_EQ(counts.clear, before.clear);
+  EXPECT_EQ(counts.wait, before.wait);
+  EXPECT_EQ(counts.follow, 0);
 }

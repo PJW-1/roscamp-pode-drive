@@ -2,6 +2,7 @@
 #ifndef PODE_PEOPLE_STOP__PEOPLE_WAIT_CAPPED_CONDITION_HPP_
 #define PODE_PEOPLE_STOP__PEOPLE_WAIT_CAPPED_CONDITION_HPP_
 
+#include <chrono>
 #include <string>
 
 #include "behaviortree_cpp/condition_node.h"
@@ -26,6 +27,7 @@ public:
   BT::NodeStatus tick() override;
 
 private:
+  static constexpr std::chrono::milliseconds kLateMarker{50};
   rclcpp::Node::SharedPtr node_;
   rclcpp::CallbackGroup::SharedPtr group_;
   rclcpp::executors::SingleThreadedExecutor exec_;
