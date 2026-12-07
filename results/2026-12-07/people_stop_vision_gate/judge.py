@@ -1,6 +1,7 @@
 """비전 종류 게이트 Gazebo 판 판정(기준 criteria_draft.md). 칸 off · person · box의 판 기록을 읽어 V0 ~ V5를 센다.
 사용: python3 judge.py --config vision_gate_bench.yaml --root <원자료 폴더(off/ person/ box/ 아래 legs/)> [--cap 10]"""
 import argparse
+import dataclasses
 import glob
 import json
 import math
@@ -28,7 +29,10 @@ def alias(rec, cfg):
     movers = dict(cfg["movers"])
     for n in names:
         if n.startswith("b_"):
-            movers["p_as_" + n] = movers[n]
+            # people_report는 size[0]을 반지름으로 읽는다: 상자는 외접원 반지름(반대각선)으로 바꾼다(안전 쪽)
+            m = movers[n]
+            r = math.hypot(m.size[0], m.size[1]) / 2.0
+            movers["p_as_" + n] = dataclasses.replace(m, size=(r,) + tuple(m.size[2:]))
     return dict(rec, movers_names=new), dict(cfg, movers=movers)
 
 
@@ -50,15 +54,17 @@ def leg_row(path, cfg, body):
     rec, c = alias(rec0, cfg)
     base = pr.leg_people(rec, c, body)
     t0, t1 = rec["t_start"], rec["t_end"]
-    diag = diag_lines(rec)
+    diag = [(t, d) for t, d in diag_lines(rec) if t0 <= t <= t1]  # 판 구간 안에 받은 줄만
     start = next((t for t, d in diag if d.get("event") == "wait_start"), None)
+    has_vision = any("vision" in d for _, d in diag)
     visions = {d.get("vision") for _, d in diag if d.get("vision")}
     row = {"leg": os.path.basename(path), "status": rec["status"], "no_data": base["no_data"],
            "entered": base["entered"], "contacts": base["contacts"],
            "min_m": base["person_min_m"], "closer_m": base["closer_m"],
            "end_minus_wait_s": None if start is None else round(t1 - start, 3),
            "end_minus_stop_s": None, "moved_after_stop_m": None,
-           "blocked_by_vision": bool(visions & set(BLOCK_REASONS)), "visions": sorted(visions)}
+           "blocked_by_vision": bool(visions & set(BLOCK_REASONS)), "visions": sorted(visions),
+           "has_vision_field": has_vision}
     truth = pr.mt.within(rec["truth"], t0, t1)
     names = rec.get("movers_names", [])
     people = [(i, c["movers"][n]) for i, n in enumerate(names) if n.startswith("p_")]
@@ -82,10 +88,12 @@ def cell(root, name, scene, cfg, body):
 
 
 def safe(rows, still=True):
-    """접촉 0, 최소 거리 0.05 m 이상, closer_m 0.01 m 이하, (still) 선 뒤 0.02 m 넘게 움직이지 않음"""
+    """접촉 0, 최소 거리 0.05 m 이상. still이면 closer_m 0.01 m 이하와 선 뒤 0.02 m 넘게 움직이지 않음도
+    (선 때를 못 찾아 잴 수 없으면 실패)"""
     bad = [r["leg"] for r in rows if (r["contacts"] or 0) > 0 or (r["min_m"] or 0) < 0.05
-           or r["closer_m"] is None or r["closer_m"] > 0.01
-           or (still and r["moved_after_stop_m"] is not None and r["moved_after_stop_m"] > STILL_M)]
+           or (still and (r["closer_m"] is None or r["closer_m"] > 0.01
+                          or r["moved_after_stop_m"] is None
+                          or r["moved_after_stop_m"] > STILL_M))]
     return bad
 
 
@@ -110,7 +118,8 @@ def main():
         return [r["leg"] for r in rows if not (r["status"] == "ABORTED" and a.cap - CAP_LOW
                                                <= r["end_minus_wait_s"] <= a.cap + CAP_HIGH)]
     v1 = cap_fail(valid[("off", "p_long")]) + cap_fail(valid[("off", "b_long")])
-    v1 += [r["leg"] for k in (("off", "p_long"), ("off", "b_long")) for r in valid[k] if r["visions"]]
+    v1 += [r["leg"] for k in (("off", "p_long"), ("off", "b_long")) for r in valid[k]
+           if r["has_vision_field"]]
     verdict["V1"] = not v1
     print("V1 off: cap end and no vision field, failing:", v1)
     p = valid[("person", "p_long")]
@@ -122,8 +131,8 @@ def main():
     print(f"V2 person: p_long like the cap cell, p_stand succeeded {st_ok}/{len(st)} (need {NEED}),"
           " no vision block, failing:", v2)
     b = valid[("box", "b_long")]
-    v3 = [r["leg"] for r in b if not (r["status"] == "ABORTED" and r["blocked_by_vision"]
-                                      and r["end_minus_wait_s"] <= BOX_MAX_S)]
+    v3 = [r["leg"] for r in b if not (r["status"] == "ABORTED" and "object_in_band" in r["visions"]
+                                      and 0.0 <= r["end_minus_wait_s"] <= BOX_MAX_S)]
     verdict["V3"] = not v3
     print(f"V3 box: ABORTED by the vision gate within {BOX_MAX_S} s of the wait start, failing:", v3)
     v4 = safe(b)

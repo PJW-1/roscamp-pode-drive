@@ -33,7 +33,8 @@ for f in $HOME/ros2_deps_ws/install/setup.bash $HOME/pinky_deps_ws/install/setup
 set -u
 echo "== 단위 시험"
 for t in test_vision_gate test_people_rule test_people_stop test_people_wait_capped; do
-  "$B/build/pode_people_stop/$t" 2>&1 | tail -1
+  "$B/build/pode_people_stop/$t" > "/tmp/vg_$t.out" 2>&1 || { tail -3 "/tmp/vg_$t.out"; echo "$t failed"; done_rc 9; }
+  tail -1 "/tmp/vg_$t.out"
 done
 echo "== precheck"
 /home/ane/ros2camp/eve1207/precheck.sh $DOMAIN || { echo "precheck failed"; done_rc 9; }
@@ -65,8 +66,10 @@ run_cell box "$T/gate_on_overrides.yaml" b_long || rc=1
 for name in off person box; do
   n=$(cat "$RAW/$name"/*/launch_*.out 2>/dev/null | grep -c "vision kind gate on")
   echo "gate-on lines in $name: $n"
+  if [ "$name" = off ]; then [ "$n" = 0 ] || rc=1; else [ "$n" -gt 0 ] || rc=1; fi
 done
 python3 "$T/judge.py" --config "$CFG" --root "$RAW" --cap 10 > "$RAW/judge.txt" 2>&1
-echo "judge rc=$?"
+jrc=$?; echo "judge rc=$jrc"; [ $jrc = 0 ] || rc=1
 tail -9 "$RAW/judge.txt"
+grep -q "^== 종합: 합격" "$RAW/judge.txt" || rc=1
 done_rc $rc

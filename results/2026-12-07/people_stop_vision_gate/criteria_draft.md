@@ -27,14 +27,14 @@
 
 ## 3. 기준 (`judge.py`)
 
-"끝 − 기다림 시작" = 판의 `t_end` − 그 판 감지 기록의 첫 `wait_start` 사건 시각(둘 다 bench 시계).
+"끝 − 기다림 시작" = 판의 `t_end` − 그 판 구간(`t_start` ~ `t_end`) 안에 받은 감지 줄의 첫 `wait_start` 사건 시각(둘 다 bench 시계). 선 뒤 움직임 · `closer_m`을 보는 기준(V2 `p_long`, V4)은 선 때를 못 찾으면 실패로 센다. 상자 대역의 거리 · 띠 듦은 외접원(반지름 = 반대각선 0.057 m)으로 잰다(안전 쪽). `run_gz.sh`는 단위 시험 실패, 게이트 켬 줄 수 틀림(끔 0, 켬 > 0), 판정 실패나 오류면 0이 아닌 값으로 끝난다.
 
 | 번호 | 칸 · 장면 | 기준 | 근거 |
 |---|---|---|---|
 | V0 | 모든 칸 · 장면 | 유효 판 ≥ 4/5(자료 있음, 띠에 듦, `wait_start` 있음) | G10과 같은 몫 |
 | V1 | 끔 `p_long` · `b_long` | ABORTED이고 9.0 ≤ 끝 − 기다림 시작 ≤ 11.5 s, 감지 줄에 `vision` 칸 없음 | 끄면 지금과 같다(G10 재판 10.04 ~ 10.08 s) |
 | V2 | 사람 `p_long` · `p_stand` | `p_long`: V1과 같은 창, 접촉 0, 최소 ≥ 0.05 m, `closer_m` ≤ 0.01 m, 선 뒤 움직임 ≤ 0.02 m. `p_stand`: 성공 ≥ 4/5, 접촉 0, 최소 ≥ 0.05 m. 두 장면 모두 게이트가 막은 판(`vision` = object_in_band · robot_in_band) 0 | 사람이면 지금 TT-73과 같은 기다림 · 재출발 |
-| V3 | 상자 `b_long` | 모든 유효 판이 ABORTED, 게이트가 막음(`vision` = object_in_band), 끝 − 기다림 시작 ≤ 1.0 s | 게이트는 기다림을 시작한 계산에서 막고(단위 시험 `AnObjectInTheBandFailsTheGoalAtOnce...`), 표지가 있으면 행동 트리는 첫 실패에서 끝난다(`test_people_wait_capped` `WithTheMarkerTheCappedTreeEndsAtTheFirstFailureWithoutRecovery`). 1.0 s는 대역 10 Hz와 끊김 0.5 s를 넉넉히 덮는 값 |
+| V3 | 상자 `b_long` | 모든 유효 판이 ABORTED, 게이트가 object로 막음(`vision` = object_in_band, robot_in_band는 아님), 0 ≤ 끝 − 기다림 시작 ≤ 1.0 s | 게이트는 기다림을 시작한 계산에서 막고(단위 시험 `AnObjectInTheBandFailsTheGoalAtOnce...`), 표지가 있으면 행동 트리는 첫 실패에서 끝난다(`test_people_wait_capped` `WithTheMarkerTheCappedTreeEndsAtTheFirstFailureWithoutRecovery`). 1.0 s는 대역 10 Hz와 끊김 0.5 s를 넉넉히 덮는 값 |
 | V4 | 상자 `b_long` | 접촉 0, 최소 ≥ 0.05 m, `closer_m` ≤ 0.01 m, 선 뒤 움직임 ≤ 0.02 m | 기다리지 않아도 정지는 그대로 |
 | V5 | 상자 vs 끔 `b_long` | 상자 칸 중앙값 ≤ 끔 칸 중앙값 − 5.0 s | 목표: 지금 약 10 s → 1 s 안. 5 s는 끔 칸 값이 9 s까지 내려와도 이득이 분명하도록 둔 여유 |
 
