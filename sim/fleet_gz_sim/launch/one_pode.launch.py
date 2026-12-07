@@ -51,6 +51,9 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    "fsm_vision_detections": ("false", "시뮬 판용. true면 pode_fsm 파라미터 vision_detections를 켠다"
+                                       "(비전 판단 결과로 BLOCKED 보고의 obstacle_kind를 채움)."
+                                       " false면 main과 같다"),
 }
 STILL = "pode_still"
 
@@ -101,6 +104,9 @@ def _start(context):
     aisle = value("aisle_first").strip().lower()
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
+    vision = value("fsm_vision_detections").strip().lower()
+    if vision not in ("true", "false", "1", "0"):
+        raise ValueError(f"fsm_vision_detections must be true or false, got {vision!r}")
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")
@@ -140,6 +146,8 @@ def _start(context):
                                    bt_after_plan_keep=bt_after in ("true", "1"),
                                    plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"),
+                                   fsm_params=({"vision_detections": True}
+                                               if vision in ("true", "1") else None),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):
