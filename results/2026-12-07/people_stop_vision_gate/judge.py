@@ -132,6 +132,7 @@ def main():
           " no vision block, failing:", v2)
     b = valid[("box", "b_long")]
     v3 = [r["leg"] for r in b if not (r["status"] == "ABORTED" and "object_in_band" in r["visions"]
+                                      and "robot_in_band" not in r["visions"]
                                       and 0.0 <= r["end_minus_wait_s"] <= BOX_MAX_S)]
     verdict["V3"] = not v3
     print(f"V3 box: ABORTED by the vision gate within {BOX_MAX_S} s of the wait start, failing:", v3)

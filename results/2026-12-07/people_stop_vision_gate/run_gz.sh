@@ -52,13 +52,16 @@ run_scene() {  # 칸, overrides(빈 값 = 없음), 장면. 장면마다 Gazebo �
   local name=$1 ovr=$2 scene=$3 rc
   mkdir -p "$RAW/$name"
   echo "== $name/$scene start $(date -Is) overrides=${ovr:-none}"
+  exec 9>"$LOCK"; flock 9  # 대역도 잠금 안에서만 띄운다(남의 판에 간섭 금지)
   # shellcheck disable=SC2086
   $STANDIN > "$RAW/$name/standin_$scene.out" 2>&1 &
   standin=$!
-  BENCH_LAUNCH_ARGS="$ON" BENCH_OVERRIDES="$ovr" \
-    flock "$LOCK" bash tools/nav_bench/run_bench.sh "$RAW/$name" "$scene"
+  BENCH_LAUNCH_ARGS="$ON" BENCH_OVERRIDES="$ovr" bash tools/nav_bench/run_bench.sh "$RAW/$name" "$scene"
   rc=$?
+  # 대역이 장면 도중 죽었으면 실패
+  kill -0 "$standin" 2>/dev/null || { echo "stand-in died during $name/$scene"; rc=7; }
   kill -TERM "$standin" 2>/dev/null; wait "$standin" 2>/dev/null; standin=""
+  exec 9>&-
   echo "== $name/$scene end $(date -Is) rc=$rc"
   return $rc
 }
