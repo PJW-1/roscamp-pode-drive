@@ -1,0 +1,4 @@
+[INFO] [1796603097.485495126] [rosbag2_cpp]: Beginning reindexing bag in directory: "/home/pjw/gz_runs/o_exit_arc/run1_off/bag"
+[WARN] [1796603097.490507826] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796603097.490518726] [rosbag2_cpp]: Could not set read order on open(), falling back to file order
+[INFO] [1796603097.492943126] [rosbag2_cpp]: Reindexing complete.

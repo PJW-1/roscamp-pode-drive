@@ -1,0 +1,10 @@
+# run2_on/launch.log 에서 고른 줄(grep -nE "scenario (PASS|FAIL)|Magick|process has died|failed to terminate"). 전체 로그는 WSL ~/gz_runs/o_exit_arc/run2_on/launch.log
+622:[scenario_monitor_node-25] [INFO] [1796600781.622010363] [scenario_monitor]: scenario PASS: shipped 8, partial 0, held 0 of 8 in 217 s, results in /home/pjw/gz_runs/o_exit_arc/run2_on
+800:[component_container_isolated-15] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+801:[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+802:[ERROR] [component_container_isolated-15]: process has died [pid 165797, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pod
+803:[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+804:[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+807:[ERROR] [component_container_isolated-5]: process has died [pid 165780, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode
+808:[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+810:[ERROR] [component_container_isolated-10]: process has died [pid 165788, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pod

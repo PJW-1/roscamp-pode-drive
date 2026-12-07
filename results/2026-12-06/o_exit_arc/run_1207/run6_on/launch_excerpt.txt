@@ -1,0 +1,9 @@
+# run6_on/launch.log 에서 고른 줄(grep -nE "scenario (PASS|FAIL)|Magick|process has died|failed to terminate"). 전체 로그는 WSL ~/gz_runs/o_exit_arc/run6_on/launch.log
+583:[scenario_monitor_node-25] [INFO] [1796603027.077340033] [scenario_monitor]: scenario PASS: shipped 8, partial 0, held 0 of 8 in 216 s, results in /home/pjw/gz_runs/o_exit_arc/run6_on
+738:[component_container_isolated-15] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+739:[component_container_isolated-10] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+740:[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+741:[ERROR] [component_container_isolated-15]: process has died [pid 174758, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pod
+742:[ERROR] [component_container_isolated-10]: process has died [pid 174753, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pod
+743:[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+745:[ERROR] [component_container_isolated-5]: process has died [pid 174748, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode

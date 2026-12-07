@@ -1,0 +1,60 @@
+[WARN] [1796603101.013976529] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796603102.375998030] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796603103.548058831] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796603104.734782833] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796603105.879024734] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+[WARN] [1796603107.013455135] [rosbag2_storage_mcap]: attempted to read in receive timestamp order with no message index
+run1_off o_exit_arc=False pode1 t=56.1 [truth] 북쪽 4.56 cm, 서쪽 10.85 cm, 제자리 11.8도, 나섬 3.95 s
+run1_off o_exit_arc=False pode2 t=76.7 [truth] 북쪽 4.61 cm, 서쪽 11.65 cm, 제자리 0.0도, 나섬 3.87 s
+run1_off o_exit_arc=False pode3 t=97.5 [truth] 북쪽 4.87 cm, 서쪽 9.42 cm, 제자리 47.7도, 나섬 4.13 s
+run1_off o_exit_arc=False pode1 t=118.4 [truth] 북쪽 4.75 cm, 서쪽 12.28 cm, 제자리 14.8도, 나섬 3.96 s
+run1_off o_exit_arc=False pode2 t=138.8 [truth] 북쪽 4.48 cm, 서쪽 10.4 cm, 제자리 58.2도, 나섬 4.23 s
+run1_off o_exit_arc=False pode3 t=159.5 [truth] 북쪽 4.39 cm, 서쪽 11.29 cm, 제자리 23.5도, 나섬 3.94 s
+run1_off o_exit_arc=False pode1 t=179.3 [truth] 북쪽 4.29 cm, 서쪽 11.13 cm, 제자리 25.5도, 나섬 3.98 s
+run1_off o_exit_arc=False pode2 t=199.0 [truth] 북쪽 5.31 cm, 서쪽 9.46 cm, 제자리 58.8도, 나섬 4.08 s
+{"run": "run1_off", "o_exit_arc": false, "exits": 8, "reached": 8, "min_north_cm": 4.29, "min_west_cm": 9.42, "max_spin_deg": 58.8, "mean_exit_s": 4.02, "contacts": 0}
+run2_on o_exit_arc=True pode1 t=56.7 [truth] 북쪽 4.52 cm, 서쪽 8.77 cm, 제자리 14.8도, 나섬 4.18 s
+run2_on o_exit_arc=True pode2 t=77.4 [truth] 북쪽 4.65 cm, 서쪽 8.21 cm, 제자리 29.5도, 나섬 4.36 s
+run2_on o_exit_arc=True pode3 t=98.3 [truth] 북쪽 4.12 cm, 서쪽 8.44 cm, 제자리 16.7도, 나섬 4.3 s
+run2_on o_exit_arc=True pode1 t=118.9 [truth] 북쪽 4.97 cm, 서쪽 8.95 cm, 제자리 4.0도, 나섬 4.0 s
+run2_on o_exit_arc=True pode2 t=139.4 [truth] 북쪽 3.95 cm, 서쪽 9.52 cm, 제자리 2.0도, 나섬 4.02 s
+run2_on o_exit_arc=True pode3 t=159.8 [truth] 북쪽 5.08 cm, 서쪽 8.17 cm, 제자리 24.6도, 나섬 4.32 s
+run2_on o_exit_arc=True pode1 t=179.5 [truth] 북쪽 4.46 cm, 서쪽 8.37 cm, 제자리 5.9도, 나섬 4.35 s
+run2_on o_exit_arc=True pode2 t=200.6 [truth] 북쪽 4.4 cm, 서쪽 9.5 cm, 제자리 0.0도, 나섬 4.35 s
+{"run": "run2_on", "o_exit_arc": true, "exits": 8, "reached": 8, "min_north_cm": 3.95, "min_west_cm": 8.17, "max_spin_deg": 29.5, "mean_exit_s": 4.23, "contacts": 0}
+run3_off o_exit_arc=False pode1 t=57.2 [truth] 북쪽 3.88 cm, 서쪽 11.27 cm, 제자리 0.1도, 나섬 4.0 s
+run3_off o_exit_arc=False pode2 t=77.5 [truth] 북쪽 4.68 cm, 서쪽 12.29 cm, 제자리 5.0도, 나섬 3.79 s
+run3_off o_exit_arc=False pode3 t=97.8 [truth] 북쪽 4.6 cm, 서쪽 10.5 cm, 제자리 5.9도, 나섬 3.79 s
+run3_off o_exit_arc=False pode1 t=118.3 [truth] 북쪽 3.9 cm, 서쪽 10.69 cm, 제자리 3.9도, 나섬 4.03 s
+run3_off o_exit_arc=False pode2 t=139.0 [truth] 북쪽 4.51 cm, 서쪽 10.91 cm, 제자리 1.0도, 나섬 3.81 s
+run3_off o_exit_arc=False pode3 t=159.5 [truth] 북쪽 5.54 cm, 서쪽 10.43 cm, 제자리 7.8도, 나섬 4.05 s
+run3_off o_exit_arc=False pode1 t=179.4 [truth] 북쪽 5.49 cm, 서쪽 11.59 cm, 제자리 14.7도, 나섬 3.77 s
+run3_off o_exit_arc=False pode2 t=198.8 [truth] 북쪽 5.26 cm, 서쪽 12.32 cm, 제자리 30.0도, 나섬 3.95 s
+{"run": "run3_off", "o_exit_arc": false, "exits": 8, "reached": 8, "min_north_cm": 3.88, "min_west_cm": 10.43, "max_spin_deg": 30.0, "mean_exit_s": 3.9, "contacts": 0}
+run4_on o_exit_arc=True pode1 t=56.3 [truth] 북쪽 5.09 cm, 서쪽 8.25 cm, 제자리 46.1도, 나섬 4.43 s
+run4_on o_exit_arc=True pode2 t=77.4 [truth] 북쪽 4.2 cm, 서쪽 8.49 cm, 제자리 37.6도, 나섬 4.32 s
+run4_on o_exit_arc=True pode3 t=98.4 [truth] 북쪽 5.11 cm, 서쪽 8.33 cm, 제자리 36.3도, 나섬 4.52 s
+run4_on o_exit_arc=True pode1 t=119.2 [truth] 북쪽 4.44 cm, 서쪽 9.7 cm, 제자리 14.7도, 나섬 4.1 s
+run4_on o_exit_arc=True pode2 t=139.8 [truth] 북쪽 4.49 cm, 서쪽 8.65 cm, 제자리 44.2도, 나섬 4.31 s
+run4_on o_exit_arc=True pode3 t=160.6 [truth] 북쪽 3.87 cm, 서쪽 9.1 cm, 제자리 0.0도, 나섬 4.21 s
+run4_on o_exit_arc=True pode1 t=180.4 [truth] 북쪽 4.65 cm, 서쪽 8.85 cm, 제자리 0.0도, 나섬 4.14 s
+run4_on o_exit_arc=True pode2 t=200.3 [truth] 북쪽 4.8 cm, 서쪽 7.82 cm, 제자리 19.7도, 나섬 4.47 s
+{"run": "run4_on", "o_exit_arc": true, "exits": 8, "reached": 8, "min_north_cm": 3.87, "min_west_cm": 7.82, "max_spin_deg": 46.1, "mean_exit_s": 4.31, "contacts": 0}
+run5_off o_exit_arc=False pode1 t=56.7 [truth] 북쪽 4.41 cm, 서쪽 12.59 cm, 제자리 4.0도, 나섬 3.78 s
+run5_off o_exit_arc=False pode2 t=76.8 [truth] 북쪽 4.76 cm, 서쪽 10.42 cm, 제자리 3.9도, 나섬 3.95 s
+run5_off o_exit_arc=False pode3 t=97.5 [truth] 북쪽 4.39 cm, 서쪽 11.79 cm, 제자리 20.6도, 나섬 3.91 s
+run5_off o_exit_arc=False pode1 t=117.8 [truth] 북쪽 5.27 cm, 서쪽 12.85 cm, 제자리 5.9도, 나섬 3.74 s
+run5_off o_exit_arc=False pode2 t=138.0 [truth] 북쪽 4.69 cm, 서쪽 11.03 cm, 제자리 18.6도, 나섬 3.8 s
+run5_off o_exit_arc=False pode3 t=158.2 [truth] 북쪽 4.82 cm, 서쪽 11.01 cm, 제자리 2.0도, 나섬 3.98 s
+run5_off o_exit_arc=False pode1 t=178.4 [truth] 북쪽 4.01 cm, 서쪽 11.27 cm, 제자리 46.3도, 나섬 4.23 s
+run5_off o_exit_arc=False pode2 t=198.3 [truth] 북쪽 5.15 cm, 서쪽 11.67 cm, 제자리 26.5도, 나섬 3.95 s
+{"run": "run5_off", "o_exit_arc": false, "exits": 8, "reached": 8, "min_north_cm": 4.01, "min_west_cm": 10.42, "max_spin_deg": 46.3, "mean_exit_s": 3.92, "contacts": 0}
+run6_on o_exit_arc=True pode1 t=57.2 [truth] 북쪽 4.33 cm, 서쪽 10.07 cm, 제자리 0.1도, 나섬 4.25 s
+run6_on o_exit_arc=True pode2 t=78.0 [truth] 북쪽 4.63 cm, 서쪽 9.19 cm, 제자리 0.0도, 나섬 4.3 s
+run6_on o_exit_arc=True pode3 t=98.6 [truth] 북쪽 4.78 cm, 서쪽 8.23 cm, 제자리 32.5도, 나섬 4.29 s
+run6_on o_exit_arc=True pode1 t=119.5 [truth] 북쪽 5.18 cm, 서쪽 8.56 cm, 제자리 43.5도, 나섬 4.3 s
+run6_on o_exit_arc=True pode2 t=140.4 [truth] 북쪽 4.09 cm, 서쪽 7.74 cm, 제자리 11.8도, 나섬 4.43 s
+run6_on o_exit_arc=True pode3 t=160.6 [truth] 북쪽 3.87 cm, 서쪽 8.99 cm, 제자리 10.8도, 나섬 4.24 s
+run6_on o_exit_arc=True pode1 t=180.4 [truth] 북쪽 5.26 cm, 서쪽 9.01 cm, 제자리 3.9도, 나섬 4.32 s
+run6_on o_exit_arc=True pode2 t=200.3 [truth] 북쪽 4.93 cm, 서쪽 8.47 cm, 제자리 10.9도, 나섬 4.14 s
+{"run": "run6_on", "o_exit_arc": true, "exits": 8, "reached": 8, "min_north_cm": 3.87, "min_west_cm": 7.74, "max_spin_deg": 43.5, "mean_exit_s": 4.28, "contacts": 0}

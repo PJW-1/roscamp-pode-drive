@@ -1,0 +1,12 @@
+[ERROR] [1796603066.693423485] [rosbag2_storage]: Could not open '/home/pjw/gz_runs/o_exit_arc/run1_off/bag' with 'mcap'. Error: read failed
+[ERROR] [1796603066.693464485] [rosbag2_storage]: Could not load/open plugin with storage id: 'mcap'
+[INFO] [1796603066.693469185] [rosbag2_storage]: Available storage plugins: 'sqlite3', 'mcap', 
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/w6-oexit/results/2026-12-06/o_exit_arc/o_exit_gz.py", line 135, in <module>
+    one_run(arg)
+  File "/mnt/c/Users/pjw/ros2camp/wt/w6-oexit/results/2026-12-06/o_exit_arc/o_exit_gz.py", line 111, in one_run
+    truth = truth_poses(folder / "bag", names) if (folder / "bag").is_dir() else {}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/w6-oexit/results/2026-12-06/o_exit_arc/o_exit_gz.py", line 69, in truth_poses
+    reader.open(rosbag2_py.StorageOptions(uri=str(bag_dir), storage_id="mcap"),
+RuntimeError: No storage could be initialized for the input URI: /home/pjw/gz_runs/o_exit_arc/run1_off/bag
