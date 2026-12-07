@@ -25,9 +25,11 @@ if [ -z "${VSD_IN_LOCK:-}" ]; then
 fi
 
 # ---- 환경, 원자료 폴더, 판 로그 ----
+set +u  # ROS setup.bash는 정의 안 된 변수를 읽는다
 source /opt/ros/jazzy/setup.bash
 source /home/ane/ros2camp/eve1207/simenv.sh "$DOMAIN" || exit 1
 source "$WS_INSTALL/setup.bash"
+set -u
 [ -e "$RAW" ] && mv "$RAW" "$RAW.$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$RAW"
 exec > >(tee -a "$RAW/run.log") 2>&1
