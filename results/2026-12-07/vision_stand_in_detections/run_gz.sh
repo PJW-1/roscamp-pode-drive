@@ -25,9 +25,11 @@ if [ -z "${VSD_IN_LOCK:-}" ]; then
 fi
 
 # ---- 환경, 원자료 폴더, 판 로그 ----
+set +u  # ROS setup.bash는 정의 안 된 변수를 읽는다
 source /opt/ros/jazzy/setup.bash
 source /home/ane/ros2camp/eve1207/simenv.sh "$DOMAIN" || exit 1
 source "$WS_INSTALL/setup.bash"
+set -u
 [ -e "$RAW" ] && mv "$RAW" "$RAW.$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$RAW"
 exec > >(tee -a "$RAW/run.log") 2>&1
@@ -40,7 +42,16 @@ avail=$(free -m | awk '/Mem:/{print $7}')
 nvidia-smi --query-gpu=name,driver_version --format=csv
 env | grep -E '^(LIBGL_|GALLIUM_|MESA_|__GLX_)' || echo "(렌더링 환경 변수 없음)"
 # 받는 쪽(pode_fsm vision_detections)이 없는 install이면 판이 뜻이 없다
-if ! python3 -c "import pode_fsm.vision_kind" 2>/dev/null; then  # symlink-install이면 egg-link라 파일을 뒤질 수 없다
+# 실제로 import되는 pode_fsm.node가 WS_INSTALL의 작업 공간 안에 있고 수신 연결이 들어 있어야 한다
+if ! python3 -P -c '
+import importlib.util, os, sys
+ws = os.path.dirname(os.path.abspath(sys.argv[1]))
+spec = importlib.util.find_spec("pode_fsm.node")
+src = os.path.abspath(spec.origin) if spec and spec.origin else ""
+ok = src.startswith(ws + os.sep) and "vision_detections" in open(src, encoding="utf-8").read()
+print("pode_fsm.node:", src)
+sys.exit(0 if ok else 1)
+' "$WS_INSTALL"; then
   echo "$CASE: pode_fsm in $WS_INSTALL has no vision_detections, stop"; exit 5
 fi
 
@@ -51,7 +62,8 @@ mine() { grep -qx "$1" <<< "$(jobs -p)"; }  # 아직 살아 있는 내 자식인
 sig() { mine "$2" && kill "-$1" "$2" 2>/dev/null; }
 cleanup() {
   # 내 자식만: jobs -p에 아직 있는 PID에만 신호를 보낸다(끝난 PID 재사용 방지)
-  for p in "${PIDS[@]}"; do sig INT "$p"; done
+  # 비대화형 셸의 & 자식은 SIGINT를 무시하므로 TERM으로 끝낸다(ros2 bag record는 TERM에서 닫는다)
+  for p in "${PIDS[@]}"; do sig TERM "$p"; done
   sleep 3
   for p in "${PIDS[@]}"; do sig KILL "$p"; done
   PIDS=()
@@ -112,9 +124,9 @@ fi
 sleep 6
 
 # ---- 5. 정리 뒤 판정 ----
-sig INT "$DRIVE"
-[ "$CASE" = person ] && { sig INT "$PERSON"; for _ in $(seq 10); do mine "$PERSON" || break; sleep 1; done; }
-sig INT "$BAG"; for _ in $(seq 15); do mine "$BAG" || break; sleep 1; done
+sig TERM "$DRIVE"
+[ "$CASE" = person ] && { sig TERM "$PERSON"; for _ in $(seq 10); do mine "$PERSON" || break; sleep 1; done; }
+sig TERM "$BAG"; for _ in $(seq 15); do mine "$BAG" || break; sleep 1; done
 cleanup
 python3 "$HERE/judge.py" judge --bag "$RAW/bag" --case "$CASE" --robot $ROBOT $KILL_ARG \
   --out "$RAW/verdict.json"
