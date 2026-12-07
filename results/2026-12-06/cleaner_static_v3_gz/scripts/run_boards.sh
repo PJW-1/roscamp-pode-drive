@@ -78,6 +78,13 @@ print('\n'.join(f'{k} {v}' for k, v in m.items()))" | tr -d '\r')
 # (시험은 이 함수를 대역으로 바꿔 감시 루프만 돌린다)
 start_run() {
   local n=$1 out=$2 P=$3 scen=$4 watch=$5
+  # 12-07 학원 PC: mover가 첫 CLEAN_LAP_START보다 늦게 구독해 상자를 못 놓은 판이 잦아(v3_1 3번 중 2번)
+  # mover를 먼저 띄우고 RUN_BOARDS_MOVER_LEAD 초 뒤에 launch한다(기본: RUN_BOARDS_DOMAIN을 준 학원 PC 판은 5,
+  # 그 밖은 0 = 옛 순서와 같은 때)
+  setsid python3 "$HERE/board_mover.py" --run "$n" --out "$out" > "$out/board_mover.log" 2>&1 &
+  mpid=$!
+  local lead=${RUN_BOARDS_MOVER_LEAD:-${RUN_BOARDS_DOMAIN:+5}}
+  sleep "${lead:-0}"
   setsid timeout -s INT -k 60 20m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$scen" \
       monitor:=false sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true \
       fleet_params_file:="$P" cleaner_follow_wall:=true cleaner_static_watch:="$watch" \
@@ -89,8 +96,6 @@ start_run() {
       /pode3/odom /pode3/amcl_pose /pode3/scan /pode3/plan /pode3/tf /pode3/tf_static /tf /tf_static \
       > "$out/bag.log" 2>&1 &
   bpid=$!
-  setsid python3 "$HERE/board_mover.py" --run "$n" --out "$out" > "$out/board_mover.log" 2>&1 &
-  mpid=$!
 }
 
 one() {  # $1 = 판 이름. 판 폴더를 만들고 launch, bag, mover를 돌린다. 설정이 틀리면 1
