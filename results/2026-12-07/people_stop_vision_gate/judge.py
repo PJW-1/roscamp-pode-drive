@@ -29,10 +29,10 @@ def alias(rec, cfg):
     movers = dict(cfg["movers"])
     for n in names:
         if n.startswith("b_"):
-            # people_report는 size[0]을 반지름으로 읽는다: 상자는 외접원 반지름(반대각선)으로 바꾼다(안전 쪽)
+            # people_report는 size[0]을 반지름으로 읽는다: 상자는 외접 원기둥(반지름 = 반대각선)으로 잰다(안전 쪽)
             m = movers[n]
             r = math.hypot(m.size[0], m.size[1]) / 2.0
-            movers["p_as_" + n] = dataclasses.replace(m, size=(r,) + tuple(m.size[2:]))
+            movers["p_as_" + n] = dataclasses.replace(m, shape="cylinder", size=(r,) + tuple(m.size[2:]))
     return dict(rec, movers_names=new), dict(cfg, movers=movers)
 
 
