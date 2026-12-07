@@ -258,25 +258,26 @@ def test_off_a_robot_standing_at_p3_holds_back_the_whole_lower_line():
 
 def test_on_the_line_is_cleaned_up_to_the_robot_and_only_that_piece_is_left():
     w = _line_beside_p3(12, clean_split_line=True)
-    p3, reach = w.site.node_pose("P-3"), w.params.clean_conflict_reach_m
+    p3, reach = w.site.node_pose("P-3"), w.params.clean_split_reach_m
     a, b = w.t._clean_plan.lines[12]
     assert w.job.leg is not None and w.job.leg.kind == LINE and w.job.leg.line == 12
     end = w.job.segs[12][1]
     assert w.job.segs[12][0] == a and reach < math.dist(end, p3) < reach + 0.01
-    split = w.events("CLEAN_LINE_SPLIT")
+    # 나가며 지난 줄 0도 P-3 둘레에서 잘린다: 줄 12의 나눔만 본다
+    split = [e for e in w.events("CLEAN_LINE_SPLIT") if e.detail.startswith("line 12:")]
     assert len(split) == 1 and "pode1" in split[0].detail and "cells" in split[0].detail
     # 뒤 조각은 없다(로봇이 줄 끝 옆): 건너뛴 조각은 자른 점부터 줄 끝까지
-    assert w.job.splits == [(end, b)]
+    assert w.job.splits[-1] == (end, b)
     assert len(w.job.segs) == len(w.t._clean_plan.lines)
 
 
 def test_on_a_line_starting_beside_the_robot_starts_past_it():
     w = _line_beside_p3(13, clean_split_line=True)
-    p3, reach = w.site.node_pose("P-3"), w.params.clean_conflict_reach_m
+    p3, reach = w.site.node_pose("P-3"), w.params.clean_split_reach_m
     a, b = w.t._clean_plan.lines[13]
     start = w.job.segs[13][0]
     assert w.job.segs[13][1] == b and reach < math.dist(start, p3) < reach + 0.01
-    assert w.job.splits == [(a, start)]
+    assert w.job.splits[-1] == (a, start)
 
 
 def test_on_a_robot_in_the_middle_leaves_both_ends_to_clean():
@@ -293,7 +294,7 @@ def test_on_a_robot_in_the_middle_leaves_both_ends_to_clean():
     n = len(t._clean_plan.lines)
     assert job.queue == [12, n, 0]
     assert job.segs[12][0] == a and job.segs[n][1] == b
-    reach = w.params.clean_conflict_reach_m
+    reach = w.params.clean_split_reach_m
     for q in (job.segs[12][1], job.segs[n][0]):
         assert reach < math.dist(q, p3) < reach + 0.01
     assert job.splits == [(job.segs[12][1], job.segs[n][0])]
@@ -371,6 +372,90 @@ def test_on_a_line_wholly_beside_the_robot_is_not_split():
     before = list(job.segs)
     t._clean_split(t._robots[CLEANER_NAME], job, 12)
     assert job.segs == before and job.splits == []
+
+
+# ---- G9b 고침(12-07): 줄 나누기 둘레를 몸 틈으로, 접힌 줄 다리 ----
+MAIN_GAP_M = 0.1063  # 1단계 p3park 기준선 판 최소 몸 틈(results/2026-12-06/cleaner_yield_gz 8.3절)
+
+
+def test_the_split_reach_keeps_the_main_body_gap_whichever_way_the_bodies_turn():
+    p = load_params()
+    assert p.clean_split_reach_m - 2 * p.footprint_radius_m >= MAIN_GAP_M
+
+
+def test_on_the_ends_of_the_split_pieces_beside_p3_are_out_of_the_split_reach():
+    for k in (12, 13):
+        w = _line_beside_p3(k, clean_split_line=True)
+        p3, reach = w.site.node_pose("P-3"), w.params.clean_split_reach_m
+        for q in w.job.segs[k]:
+            assert math.dist(q, p3) > reach - 1e-6, (k, q)
+
+
+def test_on_line_0_is_cut_short_of_a_robot_standing_at_p3():
+    # 1단계 p3park 기준선 판 최솟값은 줄 0 동쪽 끝(P-3 중심 0.22 m)에서 났다: 이 둘레로는 그 끝도 자른다
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
+              params=replace(load_params(), clean_split_line=True))
+    t, job = w.t, w.job
+    w.step()
+    job.segs = list(t._clean_plan.lines)
+    t._clean_split(t._robots[CLEANER_NAME], job, 0)
+    p3 = w.site.node_pose("P-3")
+    assert math.dist(job.segs[0][1], p3) > w.params.clean_split_reach_m - 1e-6
+
+
+def test_on_the_way_between_pieces_keeps_the_split_reach_round_a_parked_robot():
+    from fleet_core.traffic.zone.cleaning import _path_gap
+    w = _line_beside_p3(12, clean_split_line=True, clean_parked_static=True)
+    t, job = w.t, w.job
+    p3, reach = w.site.node_pose("P-3"), w.params.clean_split_reach_m
+    c = t._robots[CLEANER_NAME]
+    c.x, c.y = job.segs[12][1]  # 줄 12 조각 끝에서 줄 13 조각으로
+    t._clean_split(c, job, 13)
+    leg = t._line_leg(c, job, 13)
+    assert leg is not None and _path_gap(p3, list(leg.points)) > reach - t._clean_plan.grid.res
+
+
+def _fold_world(on):
+    """1단계 fleet8 stage1_1 · 3 꼴: 줄 8 끝(0.709, 0.532)에서 줄 11(동 -> 서)을 보낸다."""
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"},
+              params=replace(load_params(), clean_split_line=on))
+    t, job = w.t, w.job
+    w.step()
+    job.segs = list(t._clean_plan.lines)
+    c = t._robots[CLEANER_NAME]
+    c.x, c.y = 0.709, 0.532
+    return t, job, c
+
+
+def _on_line_m(pts, a, b, tol=0.025, step=0.005):
+    """꺾은선 pts에서 줄 a-b 위(tol 안, a · b 끝 tol 밖)를 지나는 길이."""
+    from fleet_core.traffic.zone.cleaning import _path_gap
+    out = 0.0
+    for p, q in zip(pts, pts[1:]):
+        n = max(1, int(math.dist(p, q) / step))
+        for i in range(n):
+            x = (p[0] + (q[0] - p[0]) * (i + 0.5) / n, p[1] + (q[1] - p[1]) * (i + 0.5) / n)
+            if (_path_gap(x, [a, b]) <= tol and math.dist(x, a) > tol and math.dist(x, b) > tol):
+                out += math.dist(p, q) / n
+    return out
+
+
+def test_off_the_way_to_a_far_line_start_still_folds_over_the_line():
+    t, job, c = _fold_world(False)
+    a, b = job.segs[11]
+    leg = t._line_leg(c, job, 11)
+    assert _on_line_m(list(leg.points[:-1]), a, b) > 0.3
+
+
+def test_on_the_way_to_a_far_line_start_does_not_fold_over_the_line():
+    t, job, c = _fold_world(True)
+    a, b = t._clean_plan.lines[11]
+    leg = t._line_leg(c, job, 11)
+    assert leg is not None and leg.line == 11
+    # 줄로 가는 길은 줄 위를 지나지 않고, 마지막 구간이 줄 전체를 한 번 지난다
+    assert _on_line_m(list(leg.points[:-1]), a, b) < 0.05
+    assert {leg.points[-2], leg.points[-1]} == {a, b}
+    assert set(job.segs[11]) == {a, b} and job.segs[11][0] == leg.points[-2]
 
 
 def test_the_lap_report_names_the_cells_left_by_splits_only_when_on():
@@ -565,7 +650,8 @@ def _split_back_piece():
     job.leg = None
     job.segs = list(t._clean_plan.lines)
     p3 = w.site.node_pose("P-3")
-    job.segs[12] = ((0.20, p3[1] + 0.05), (1.10, p3[1] + 0.05))
+    # 뒤 조각이 0.2 m보다 길게(줄 나누기 둘레 clean_split_reach_m 밖)
+    job.segs[12] = ((0.20, p3[1] + 0.05), (1.25, p3[1] + 0.05))
     job.queue = [12, 0]
     t._clean_split(c, job, 12)
     n = len(t._clean_plan.lines)

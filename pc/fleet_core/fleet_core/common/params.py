@@ -17,7 +17,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_obstacle_reach_m", "clean_obstacle_skip_rest",
                        "clean_edge_back_limit", "clean_obstacle_body_check",
                        "skip_cancel_before_move", "clean_meet_eta_s", "clean_resume_pass_m",
-                       "clean_split_line", "clean_parked_static"})
+                       "clean_split_line", "clean_parked_static", "clean_split_reach_m"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps", "clean_meet_eta_s",
@@ -170,8 +170,11 @@ class FleetParams:
     clean_meet_eta_s: float = 0.0
     # 비켜 준 운반 로봇이 만남 점을 지나 이만큼 멀어지면 그 로봇의 base를 지금 자리부터만 본다(0이면 끔)
     clean_resume_pass_m: float = 0.0
-    # 서 있는 운반 로봇 둘레(clean_conflict_reach_m)의 줄 조각만 건너뛰고 앞뒤는 청소한다
+    # 서 있는 운반 로봇 둘레(clean_split_reach_m)의 줄 조각만 건너뛰고 앞뒤는 청소한다.
+    # 켜면 줄로 가는 길이 그 줄 위로 접히지 않게 줄 끝에서 거꾸로 시작할 수도 있다
     clean_split_line: bool = False
+    # 줄 나누기 둘레(중심 거리): 몸 틈 0.11 m + 두 발자국 반 대각선(footprint_radius_m × 2)
+    clean_split_reach_m: float = 0.28
     # 서 있는 운반 로봇은 몸 + 여유(clean_conflict_reach_m)만 보고 base · 띠 · 다가옴은 보지 않는다
     clean_parked_static: bool = False
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한

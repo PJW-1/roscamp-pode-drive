@@ -288,6 +288,20 @@ def _path_gap(point, pts) -> float:
     return min(point_segment_distance(point, a, b) for a, b in pairwise(pts))
 
 
+# ---- 꺾은선이 선분 a-b 위(tol 안, 두 끝 tol 밖)를 지나는 길이 ----
+def _on_seg(pts, a, b, tol: float) -> float:
+    step, out = tol / 4, 0.0
+    for p, q in pairwise(pts):
+        n = max(1, math.ceil(math.dist(p, q) / step))
+        for i in range(n):
+            f = (i + 0.5) / n
+            x = (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f)
+            if (point_segment_distance(x, a, b) <= tol and math.dist(x, a) > tol
+                    and math.dist(x, b) > tol):
+                out += math.dist(p, q) / n
+    return out
+
+
 # ---- 점을 선분에 내린 자리 ----
 def _foot(q, a, b) -> tuple:
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -812,7 +826,29 @@ class Cleaning:
             return None
         if not plan.clear([*checked, b]):
             return None
+        if self.params.clean_split_line:
+            flip = self._unfold(m, job, k, sent, away)
+            if flip is not None:
+                return flip
         return self._leg(LINE, f"clean_line_{k}", [*sent, b], None, k)
+
+    def _unfold(self, m, job, k: int, sent, away):
+        """줄 시작 a로 가는 길이 줄 위를 지나 되접히면(로봇이 앞부분을 건너뛴다) 줄 끝 b에서 거꾸로 시작한다.
+        거꾸로 가는 길이 덜 접힐 때만 줄 방향을 바꾼 다리를 돌려준다."""
+        plan = self._clean_plan
+        a, b = job.segs[k]
+        tol = plan.grid.res
+        folded = _on_seg(sent, a, b, tol)
+        if folded <= 3 * tol:
+            return None
+        try:
+            back, checked = plan.way((m.x, m.y), b, away)
+        except ValueError:
+            return None
+        if _on_seg(back, a, b, tol) >= folded or not plan.clear([*checked, a]):
+            return None
+        job.segs[k] = (b, a)
+        return self._leg(LINE, f"clean_line_{k}", [*back, a], None, k)
 
     def _out_leg(self, m):
         plan = self._clean_plan
@@ -1080,6 +1116,9 @@ class Cleaning:
         if not self.params.clean_parked_static:
             return ()
         reach, res = self.params.clean_conflict_reach_m, self._clean_plan.grid.res
+        if self.params.clean_split_line:
+            # 나눈 조각 사이를 도는 길도 줄 나누기 둘레를 지킨다
+            reach = max(reach, self.params.clean_split_reach_m)
         out = []
         for other in self._robots.values():
             if other is m or not other.placed or not self._static(other):
@@ -1944,11 +1983,11 @@ class Cleaning:
 
     # ---- 줄 나누기(clean_split_line): 서 있는 운반 로봇 둘레의 조각만 건너뛴다 ----
     def _clean_split(self, m, job, k: int) -> None:
-        """줄 k에서 서 있는 운반 로봇 둘레(clean_conflict_reach_m) 안 조각을 뺀다.
+        """줄 k에서 서 있는 운반 로봇 둘레(clean_split_reach_m) 안 조각을 뺀다.
         앞 조각은 줄 k로 남고 뒤 조각은 새 줄로 바로 다음에 둔다.
         뺀 조각은 이 바퀴의 못 덮은 칸이다(다시 가지 않는다).
         줄 전체가 둘레 안이면 나누지 않는다(지금처럼 기다리고 미룬다)."""
-        plan, reach = self._clean_plan, self.params.clean_conflict_reach_m
+        plan, reach = self._clean_plan, self.params.clean_split_reach_m
         res = plan.grid.res
         for other in self._robots.values():
             if (other is m or other.name in self._cleaners or not other.placed
