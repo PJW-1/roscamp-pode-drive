@@ -118,3 +118,10 @@ cap cell: 합격
 - 렌더링 · 메모리: RTX 2060, 580.196.07, `LIBGL_ALWAYS_SOFTWARE`·`GALLIUM_DRIVER` 없음. 판 전 available 8378 MB. Nav2는 첫 launch에서 떴다(`failed to send response` 0줄).
 - 남은 지적: 5절 1번(켬 칸 다시 안 돎), 5번(pode_fsm 경로), 정규식 지적(P2, 고치지 않음)은 그대로다. `failure_tolerance`가 낸 `PATIENCE_EXCEEDED`는 상한을 켰을 때 문마다 최대 0.3 s 늦게 복구한다(7절). Codex 3회차 검토는 주 세션이 돌린다.
 - 원자료 `/home/ane/gz_runs/a1207pm/G10/people_v3_cap2`, 작은 사본 `runs2/`.
+
+## 9. Codex 3회차(f5ce2020) 남은 지적: 고치지 않고 사용자 결정으로 둠 (12-07 22시, 주 세션)
+
+고침 · 검토 3회를 채워 규칙대로 더 고치지 않는다(`~/codex-review.md` "G10 상한 문 고침 3회차").
+
+1. [확정, 주 세션이 Nav2 헤더로 확인] 계획 요청이 응답 시간 초과로 끝나면 `compute_path_error_code`가 갱신되지 않는다(`/opt/ros/jazzy/include/nav2_behavior_tree/bt_action_node.hpp:226-233`: 결과 콜백 없이 FAILURE). 같은 goal에서 계획 성공(코드 0) → FollowPath 상한 실패(표지 참) → 다음 계획 요청 응답 시간 초과가 이어지면, 바깥 문(`pode/pode_nav_config/launch/pode_nav_params.py:215`)이 남은 0을 보고 계획 실패를 상한 실패로 보아 계획 복구를 건너뛴다. 드문 경로이고 상한은 기본 꺼짐이다. 고칠 후보: 바깥 문 앞에서 `compute_path_error_code`를 시도마다 비우기, 또는 planner 실패를 별도 블랙보드 값으로 표시. 시험: 응답 시간 초과 planner + 이전 코드 0 + 표지 참.
+2. [추측] 표지가 없는 `PATIENCE_EXCEEDED`에서 문마다 최대 0.3 s 동기 대기하는 동안 navigator가 취소를 처리하지 못한다. 취소 시간 계약을 어기는지는 확인하지 않았다.
