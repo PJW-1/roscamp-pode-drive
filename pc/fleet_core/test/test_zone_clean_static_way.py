@@ -96,11 +96,20 @@ def test_an_edge_whose_way_ends_inside_the_body_gap_is_deferred_not_sent():
     job = _lines_done(w)
     pts = w.t._clean_plan.edges[0]
     job.boxes = [(pts[0][0] + 0.03, pts[0][1])]
+    job.edge_queue = [0]  # 다른 다리는 끝낸 것으로 둔다
     w.step()
     assert not _sent(w, "edge 0 ")
     [note] = [e for e in _notes(w, "edge 0:") if "of the way to its start" in e.detail]
     assert note.level == "WARN" and note.detail.endswith("deferred (1)")
     assert 0 in job.edge_waiting
+    # 한 번만 다시 본다(Codex 12-07): 다시 볼 때도 틈 안이면 이 바퀴에서 포기하고 못 덮은 칸으로 남긴다
+    assert 0 in job.edge_retry
+    w.now = max(w.now, job.retry_at) + 0.01
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    assert not _sent(w, "edge 0 ")
+    assert [e for e in _notes(w, "edge 0:") if "retry failed, gives up this lap" in e.detail]
+    assert 0 in job.edge_skipped and "edge 0" in [r.what for r in job.lost]
 
 
 def test_a_retried_edge_whose_way_ends_inside_the_body_gap_is_given_up():
@@ -175,3 +184,36 @@ def test_a_new_lap_forgets_the_seen_points():
     w.job.boxes = [(0.42, 0.52)]
     w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], w.job, w.now)
     assert w.job.boxes == []
+
+
+def test_the_corner_into_the_line_is_checked_as_rounded():
+    # Codex 12-07: 보낸 길은 시작점 모서리를 첫 구간과 함께 둥글게 돈다(반지름 0.1 m). 꺾은선은 틈 밖이어도
+    # 모서리 곡선 안쪽의 점은 틈 안이다
+    w = _world()
+    w.to_line(3)
+    m = w.t._robots[CLEANER_NAME]
+    a, b = w.job.segs[3]
+    ux = 1.0 if b[0] > a[0] else -1.0
+    here = (a[0], a[1] - 0.4)
+    m.x, m.y = here
+    q = (a[0] + ux * 0.08, a[1] - 0.08)
+    assert _path_gap(q, [here, a]) >= _safe(w) and _path_gap(q, [a, b]) >= _safe(w)
+    w.job.boxes = [q]
+    leg = w.t._leg(LINE, "clean_line_3", [here, a, b], None, 3)
+    out, why = w.t._way_refusal(m, w.job, leg, lambda: None)
+    assert why.endswith("of the way to its start")
+
+
+def test_a_point_on_the_line_itself_does_not_refuse_the_corner():
+    # 다시 시도 줄은 막혔던 자리를 지나 치워졌는지 본다(V2): 줄 위의 점은 모서리 곡선으로 막지 않는다
+    w = _world()
+    w.to_line(3)
+    m = w.t._robots[CLEANER_NAME]
+    a, b = w.job.segs[3]
+    ux = 1.0 if b[0] > a[0] else -1.0
+    here = (a[0], a[1] - 0.4)
+    m.x, m.y = here
+    w.job.boxes = [(a[0] + ux * 0.10, a[1])]
+    leg = w.t._leg(LINE, "clean_line_3", [here, a, b], None, 3)
+    out, why = w.t._way_refusal(m, w.job, leg, lambda: None)
+    assert why == "" and out is leg

@@ -1628,9 +1628,12 @@ class Cleaning:
         out = []
         for q in job.boxes:
             limit = self._box_limit(m, q)
-            d_to = math.dist(to, q)
-            if d_to < limit:
+            if math.dist(to, q) < limit:
                 return None
+            # 길 찾기는 칸 중심으로 막으므로 to가 든 칸의 중심도 막지 않게 한다
+            cell = self._clean_plan.grid.cell(to)
+            d_to = min(math.dist(to, q), math.inf if cell is None
+                       else math.dist(self._clean_plan.grid.centre(cell), q))
             if limit <= 0:
                 continue
             gap = limit if math.dist((m.x, m.y), q) < safe else min(limit + half, d_to - 1e-6)
@@ -1642,15 +1645,26 @@ class Cleaning:
         길은 plan.clear처럼 모서리를 둥글게 바꾼 길로 본다. 시작점 자체가 틈 안이어도 까닭이다."""
         plan = self._clean_plan
         pts = list(leg.points)
-        way = pts[:-1] if leg.kind == LINE else pts[:len(pts) - len(plan.edges[leg.line]) + 1]
+        start = job.segs[leg.line][0] if leg.kind == LINE else plan.edges[leg.line][0]
+        # 시작점까지(_leg가 겹친 점을 지우므로 개수로 자르지 않고 처음 닿는 시작점을 찾는다)
+        end = next((i for i, p in enumerate(pts) if math.dist(p, start) <= 1e-6), len(pts) - 1)
+        way = pts[:end + 1]
         if len(way) < 2:
             return ""
-        path = plan.cov.rounded(way, plan.radius)
         safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
+        bare = plan.cov.rounded(way, plan.radius)
+        # 보낸 길은 시작점 모서리도 줄 · 다리 첫 구간과 함께 둥글게 돈다: 첫 구간 끝은 빼고 그 곡선까지 본다
+        first = pts[end:end + 2]
+        path = plan.cov.rounded([*way, first[-1]], plan.radius)[:-1] if len(first) == 2 else bare
         for q in job.boxes:
-            if _path_gap(q, path) < self._box_limit(m, q):
-                return (f"known obstacle at ({q[0]:.2f}, {q[1]:.2f}) within the body gap "
-                        f"({safe:.3f} m) of the way to its start")
+            limit = self._box_limit(m, q)
+            if _path_gap(q, path) >= limit:
+                continue
+            if len(first) == 2 and _path_gap(q, first) < safe and _path_gap(q, bare) >= limit:
+                # 점이 줄 · 다리 첫 구간 자체의 몸 틈 안이다(다시 시도 줄이 치웠는지 보러 가는 V2): 곡선은 보지 않는다
+                continue
+            return (f"known obstacle at ({q[0]:.2f}, {q[1]:.2f}) within the body gap "
+                    f"({safe:.3f} m) of the way to its start")
         return ""
 
     def _way_refusal(self, m, job, leg, again) -> tuple:
@@ -1672,10 +1686,13 @@ class Cleaning:
     def _edge_body_skip(self, m, job, k: int, why: str) -> None:
         """이동 길이 몸 틈 안이라 보내지 않는 가장자리 다리: 다시 시도 다리면 이 바퀴에서 포기(못 덮은 칸),
         아니면 장애물 미룸과 같이 미룬다."""
+        plan = self._clean_plan
         if k not in job.edge_retry:
+            # 장애물로 남긴 다리처럼 한 번만 다시 본다: 다시 거절되거나 미룸 한도에 닿으면 못 덮은 칸으로 남긴다
+            job.edge_retry.add(k)
+            job.edge_rests.setdefault(k, Rest(f"edge {k}", tuple(plan.edges[k]), plan.cells([plan.edges[k]])))
             self._clean_obstacle_defer(m, job, EDGE, k, why)
             return
-        plan = self._clean_plan
         rest = job.edge_rests.pop(k, None)
         if rest is None:
             rest = Rest(f"edge {k}", tuple(plan.edges[k]), plan.cells([plan.edges[k]]))
