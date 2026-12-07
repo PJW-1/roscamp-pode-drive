@@ -20,12 +20,13 @@
 - [확정] 게이트 켬 줄 수 0: Nav2 노드는 WARN 수준으로 돌아 플러그인의 INFO 줄("vision kind gate on")이 launch 출력에 나오지 않는다(controller_server의 INFO 줄은 launch 자체 줄 둘뿐). 게이트가 켜졌다는 다른 증거는 있다: 켬 칸 감지 줄에만 `vision` 칸이 있고(끔 칸은 없음, V1), 상자 5판 모두 controller_server WARN "vision kind gate: object_in_band"로 끝났다.
 - 같은 실패는 한 번이다(판 1). 그래서 코드를 고쳐 같은 기준으로 판 2를 돈다.
 
-## 고침 (9792b996)
+## 고침 (9792b996, 6fc49d0a)
 
 - 게이트가 막아도 controller_server가 넘긴 지금 속도가 `|v| < 0.01 m/s` · `|w| < 0.05 rad/s`(`visionStanding`)가 될 때까지는 기다림(명령 0)만 이어 가고, 선 뒤에 goal을 끝낸다. 서지 않으면 보통 상한(`wait_cap_s`)이 끝낸다.
 - 게이트 켬 표시 줄을 INFO → WARN(판 스크립트 검사는 그대로).
-- 시험: `test_vision_gate` `TheGoalEndsOnlyOnceTheRobotStands`, `test_people_stop` `TheGateHoldsTheRobotUntilItStandsThenFailsTheGoal`. 둘 다 고치기 전(늘 섰다고 보는 stub) 실패를 확인한 뒤 고쳤다. 고친 뒤 `test_vision_gate` 22, `test_people_rule` 37, `test_people_stop` 63, `test_people_wait_capped` 4, `test_wiring.py` 3 모두 통과.
+- (6fc49d0a, Codex 검토 지적) 막힘 판정 뒤 아직 서지 않은 동안 품은 controller가 예외를 던지면 상한 표지 없이 goal이 끝나던 것: 그동안은 품은 예외를 삼키고 명령 0으로 세운다. 시험 `AnInnerFailureWhileTheGateStopsTheRobotStillEndsAsTheGate`(고치기 전 실패 확인). 재검토 결함 없음.
+- 시험: `test_vision_gate` `TheGoalEndsOnlyOnceTheRobotStands`, `test_people_stop` `TheGateHoldsTheRobotUntilItStandsThenFailsTheGoal`. 둘 다 고치기 전(늘 섰다고 보는 stub) 실패를 확인한 뒤 고쳤다. 고친 뒤 `test_vision_gate` 22, `test_people_rule` 37, `test_people_stop` 64, `test_people_wait_capped` 4, `test_wiring.py` 3 모두 통과. `test_people_stop`은 6fc49d0a를 빌드한 직후 첫 전체 실행에서 새 시험 1건이 실패했으나(출력을 남기지 않아 줄은 모름), 이어진 전체 실행 5번(64/64)과 비전 묶음 8번 반복에서 다시 나지 않았다. 시각에 민감한 흔들림일 수 있다[추측].
 
-## 판 2 (코드 9792b996, 원자료 `/home/ane/gz_runs/eve1207/b3_r2/`)
+## 판 2 (코드 6fc49d0a, 원자료 `/home/ane/gz_runs/eve1207/b3_r2/`)
 
 (판이 끝나면 채운다)
