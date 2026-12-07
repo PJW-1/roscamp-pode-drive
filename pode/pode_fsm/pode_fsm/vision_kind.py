@@ -44,7 +44,7 @@ def kind_at(point, pose, items, params: VisionParams) -> str:
     c, s = math.cos(yaw), math.sin(yaw)
     best, best_d = UNKNOWN, math.inf
     for kind, score, bx, by in items:
-        if kind not in KINDS or score < params.score_min:
+        if kind not in KINDS or not score >= params.score_min:  # NaN도 뺀다
             continue
         # base_footprint(앞 +, 왼쪽 +) → map
         mx, my = x0 + c * bx - s * by, y0 + s * bx + c * by

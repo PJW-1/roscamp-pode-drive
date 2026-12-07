@@ -79,6 +79,11 @@ def test_low_score_is_unknown():
     assert blocked_kind((1.3, 2.0), POSE, rx, P, NOW) == UNKNOWN
 
 
+def test_nan_score_is_unknown():
+    rx = fresh(det("person", math.nan, 0.3, 0.0))
+    assert blocked_kind((1.3, 2.0), POSE, rx, P, NOW) == UNKNOWN
+
+
 def test_unknown_class_is_not_taken():
     rx = fresh(det("unknown", 0.0, 0.3, 0.0))
     assert blocked_kind((1.3, 2.0), POSE, rx, P, NOW) == UNKNOWN
