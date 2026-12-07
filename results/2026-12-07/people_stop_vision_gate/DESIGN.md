@@ -27,7 +27,7 @@
 1. 끔 → `KEEP_WAIT`(off).
 2. 받은 적 없음, 나이 < 0, 나이 > `vision_stale_s` → `KEEP_WAIT`(stale). 나이가 꼭 0.5 s면 아직 새것이다.
 3. 목록에 `camera_lost` · `scan_lost`가 있음 → `KEEP_WAIT`(그 이름).
-4. 각 판단 결과를 로봇 자세로 map에 옮기고 `alongBand`로 띠 안인지 본다. 띠 밖은 버린다.
+4. 각 판단 결과를 로봇(base_footprint) 자세로 map에 옮기고 `alongBand`로 띠 안인지 본다. 기다림 고정 띠(`hold_band_on_wait`)가 있으면 고정 띠와 지금 경로의 띠 가운데 하나라도 안이면 띠 안이다(장애물이 어느 띠에서든 올 수 있으므로). 띠 밖은 버린다.
 5. 띠 안에 `person`이 하나라도 있으면(점수와 상관없이) → `KEEP_WAIT`(person_in_band). 사람 우선.
 6. 띠 안에 `unknown`이나 다른 이름이 있으면 → `KEEP_WAIT`(unknown_in_band). 점수가 문턱 밑인 `object` · `robot`이 있으면 → `KEEP_WAIT`(low_score_in_band).
 7. 띠 안에 문턱 넘은 `object`가 있으면 `GATE_BLOCK`(object_in_band), 없고 `robot`이면 `GATE_BLOCK`(robot_in_band).
@@ -37,6 +37,7 @@
 
 ## 4. `vision/detections` 받기
 
+- 켜면 `base_frame`은 `base_footprint`여야 한다(판단 결과 좌표와 같은 틀, 아니면 configure 실패). 끄면 비전 값(`vision_stale_s`, `vision_score_min`)은 읽지도 검사하지도 않는다.
 - 스위치를 켰을 때만 `vision_topic`(기본 `vision/detections`, 노드 namespace 안 = `/podeN/vision/detections`)을 `vision_msgs/Detection3DArray`, QoS 기본(reliable, depth 5)으로 구독한다. 끄면 구독을 만들지 않는다.
 - 콜백은 판단 결과 목록(`results[0].hypothesis.class_id`, `score`, `bbox.center.position.x/y`)과 받은 `steady_clock` 시각을 `mutex_` 안에 둔다. `results`가 빈 detection은 뺀다.
 - C++이라 `vision_msgs`는 스위치와 상관없이 빌드 · 링크 의존이다. 로봇 Pi에 `ros-jazzy-vision-msgs`가 깔려 있어야 빌드된다(PC 설치 목록에는 있음, 비전 4.5). 로봇에 깔렸는지는 확인하지 않았다.

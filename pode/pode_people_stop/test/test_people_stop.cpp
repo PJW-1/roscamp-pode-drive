@@ -1419,3 +1419,63 @@ TEST_F(PeopleStopVisionTest, AnObjectBesideThePathDoesNotStartAWait)
   }
   EXPECT_FALSE(stop.waiting());
 }
+
+// 12-07 Codex 1회차: 끄면 새 값 검사도 하지 않는다, 켜면 base_frame은 base_footprint여야 한다,
+// 예외 뒤에는 지켜보기(idleTick)가 기다림 · 상한 표지를 이어 가고 물체가 치워지면 함께 푼다
+TEST(PeopleStopVisionConfig, OffIgnoresTheVisionValuesAndOnNeedsBaseFootprint)
+{
+  rclcpp::init(0, nullptr);
+  auto make = [](bool on, const std::string & base, double stale) {
+      auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("vision_config_test");
+      const std::string pre = std::string(kName) + ".people.";
+      node->declare_parameter(pre + "inner_controller", std::string("fake::Fake"));
+      node->declare_parameter(pre + "peers_topic", std::string(""));
+      node->declare_parameter(pre + "vision_kind_gate", on);
+      node->declare_parameter(pre + "vision_stale_s", stale);
+      node->declare_parameter(pre + "base_frame", base);
+      auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+      Testable stop;
+      stop.configure(node, kName, tf, nullptr);
+    };
+  EXPECT_NO_THROW(make(false, "base_footprint", 0.0));
+  EXPECT_NO_THROW(make(false, "base_link", 0.5));
+  EXPECT_THROW(make(true, "base_footprint", 0.0), std::runtime_error);
+  EXPECT_THROW(make(true, "base_link", 0.5), std::runtime_error);
+  EXPECT_NO_THROW(make(true, "base_footprint", 0.5));
+  rclcpp::shutdown();
+}
+
+TEST_F(PeopleStopVisionTest, AfterTheVisionBlockTheWatchKeepsTheWaitAndMarkerUntilTheObjectIsGone)
+{
+  stop.see(kindAhead("object"));
+  ASSERT_EQ(failAfter(1.0), 2);
+  EXPECT_EQ(latchedCap(node), std::optional<bool>(true));
+  // 계산이 멈춘 뒤(reset · cancel 없이) 신호 타이머가 기다림과 표지를 이어 간다
+  sleepS(0.3);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_EQ(stop.idle(), std::optional<bool>(true));
+  EXPECT_TRUE(stop.capped());
+  std::optional<bool> v;
+  for (int i = 0; i < 15 && v != std::optional<bool>(false); ++i) {
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    v = stop.idle();
+    sleepS(0.1);
+  }
+  ASSERT_EQ(v, std::optional<bool>(false));
+  EXPECT_FALSE(stop.capped());
+  EXPECT_EQ(latchedCap(node), std::optional<bool>(false));
+}
+
+TEST_F(PeopleStopVisionTest, TheBlockingComputationsSendNoCommand)
+{
+  // 막기 전 계산(scan 하나, 거르개 k = 2 전)은 보통대로, 막는 계산부터는 예외(controller_server가 0을 낸다)
+  stop.see(kindAhead("object"));
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_NO_THROW(step());
+  sleepS(0.1);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  // 다시 온 계산도 예외: 바퀴 명령이 나가지 않는다
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+}

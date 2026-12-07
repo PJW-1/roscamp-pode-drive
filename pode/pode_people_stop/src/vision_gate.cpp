@@ -7,7 +7,7 @@ namespace pode_people_stop
 
 VisionGateResult visionGate(
   const VisionGateParams & p, double now_s, double received_s,
-  const std::vector<VisionDetection> & detections, const std::vector<Point2> & line,
+  const std::vector<VisionDetection> & detections, const std::vector<std::vector<Point2>> & lines,
   const Point2 & robot, double yaw, double front, double half)
 {
   if (!p.enabled) {
@@ -30,7 +30,11 @@ VisionGateResult visionGate(
   bool person = false, unknown = false, low = false, object = false, other_robot = false;
   for (const auto & d : detections) {
     const Point2 m{robot.x + c * d.x - s * d.y, robot.y + s * d.x + c * d.y};
-    if (alongBand(line, m, front, half) < 0.0) {
+    bool inside = false;
+    for (const auto & line : lines) {
+      inside = inside || alongBand(line, m, front, half) >= 0.0;
+    }
+    if (!inside) {
       continue;
     }
     if (d.class_id == "person") {

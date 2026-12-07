@@ -173,12 +173,18 @@ void PeopleStop::configure(
   resume_ahead_ = node->get_parameter(pre + "resume_clear_ahead").as_bool();
   resume_half_m_ = get_d("resume_clear_half_width_m");
   wait_cap_s_ = get_d("wait_cap_s");
+  // 끄면 비전 값은 읽지도 검사하지도 않는다(지금과 같게)
   vision_.enabled = node->get_parameter(pre + "vision_kind_gate").as_bool();
-  vision_.stale_s = get_d("vision_stale_s");
-  vision_.score_min = get_d("vision_score_min");
-  if (!(vision_.stale_s > 0.0) || !(vision_.score_min >= 0.0 && vision_.score_min <= 1.0)) {
-    throw std::runtime_error("PeopleStop " + name +
-            ": need vision_stale_s > 0 and 0 <= vision_score_min <= 1");
+  if (vision_.enabled) {
+    vision_.stale_s = get_d("vision_stale_s");
+    vision_.score_min = get_d("vision_score_min");
+    // 판단 결과는 base_footprint 좌표: 자세도 같은 틀이어야 한다
+    if (!(vision_.stale_s > 0.0) || !(vision_.score_min >= 0.0 && vision_.score_min <= 1.0) ||
+      base_frame_ != "base_footprint")
+    {
+      throw std::runtime_error("PeopleStop " + name + ": vision_kind_gate needs vision_stale_s > 0,"
+              " 0 <= vision_score_min <= 1 and base_frame base_footprint");
+    }
   }
   if (!(resume_half_m_ > 0.0) || !(wait_cap_s_ >= 0.0)) {
     throw std::runtime_error("PeopleStop " + name +
@@ -443,6 +449,7 @@ void PeopleStop::observe(double rx, double ry, double ryaw)
   const bool two = !held_.empty();
   const auto & line = two ? held_ : now_line;
   line_ = line;
+  now_line_ = now_line;
   if (scan) {
     const rclcpp::Time stamp(scan->header.stamp, clock_->get_clock_type());
     if (last_stamp_ >= 0.0 && stamp.seconds() < last_stamp_ - kJumpBackS) {
@@ -575,7 +582,8 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   }
   Decision d;
   bool started = false, ended = false, blind_now = false, pose_ok = false, obstacle = false;
-  bool over_cap = false, cap_first = false;
+  bool over_cap = false, cap_first = false, vision_block = false;
+  std::string vision_why;
   BandHit h;
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -632,18 +640,25 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
         dets = vision_dets_;
         at = vision_at_;
       }
-      const VisionGateResult g = visionGate(vision_, steadyS(), at, dets, line_, {rx, ry}, ryaw,
+      // 고정 띠가 있으면 두 띠 모두(장애물이 어느 띠에서든 올 수 있다)
+      std::vector<std::vector<Point2>> lines{line_};
+      if (!held_.empty()) {
+        lines.push_back(now_line_);
+      }
+      const VisionGateResult g = visionGate(vision_, steadyS(), at, dets, lines, {rx, ry}, ryaw,
           p_.front, p_.half_width);
       vision_reason_ = g.reason;
       vision_blocked_ = g.verdict == VisionVerdict::GATE_BLOCK;
     }
-    over_cap = d.waiting && ((wait_cap_s_ > 0.0 && d.waited > wait_cap_s_) || vision_blocked_);
+    vision_block = d.waiting && vision_blocked_;
+    vision_why = vision_reason_;  // 잠금 밖 기록용 사본
+    over_cap = vision_block || (wait_cap_s_ > 0.0 && d.waiting && d.waited > wait_cap_s_);
     cap_first = over_cap && !cap_reported_;
     cap_reported_ = cap_reported_ || over_cap;
     // 예외를 던지기 전에 표지를 낸다(행동 트리가 실패 결과보다 먼저 받게)
     setCapped(cap_reported_ && d.waiting);
     sendDiag(now, d, near, started ? "wait_start" : ended ? "wait_end" :
-      cap_first ? (vision_blocked_ ? "vision_block" : "wait_cap") :
+      cap_first ? (vision_block ? "vision_block" : "wait_cap") :
       dropped ? "watch_moved_drop_band" : nullptr);
   }
 
@@ -678,14 +693,14 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   if (over_cap) {
     // 기다림 상한: FollowPath를 실패로 끝내 부른 쪽(BT · pode_fsm · 관제)이 다른 길을 고르게 한다.
     // 기다림 · gate · people_wait 참은 그대로라 사람이 떠나 resume_s가 차기 전에는 다시 보낸 goal도 여기서 끝난다
-    if (cap_first && vision_blocked_) {
+    if (cap_first && vision_block) {
       RCLCPP_WARN(logger_, "%s: people stop vision kind gate: %s, failing the goal while standing",
-        name_.c_str(), vision_reason_.c_str());
+        name_.c_str(), vision_why.c_str());
     } else if (cap_first) {
       RCLCPP_WARN(logger_, "%s: people stop waited %.1f s > wait_cap_s %.1f s, failing the goal"
         " while standing", name_.c_str(), d.waited, wait_cap_s_);
     }
-    throw nav2_core::PatienceExceeded(vision_blocked_ ?
+    throw nav2_core::PatienceExceeded(vision_block ?
             "people stop vision kind gate: object or robot in the band" :
             "people stop waited longer than wait_cap_s");
   }

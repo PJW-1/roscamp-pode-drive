@@ -195,6 +195,7 @@ protected:
   std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
   int held_seq_{0};  // held_를 그린 경로 번호
   std::vector<Point2> line_;  // 마지막으로 본 띠
+  std::vector<Point2> now_line_;  // 마지막으로 본 지금 경로의 띠(고정 띠가 없으면 line_과 같다)
   BandHit scan_hit_;  // 마지막 scan의 띠 판정(거르기 전, 고정 띠가 있으면 두 띠를 합친 것)
   BandHit held_hit_;  // 마지막 scan의 고정 띠 판정(held_가 있을 때만)
   BandHit now_hit_;  // 마지막 scan의 지금 경로 띠 판정

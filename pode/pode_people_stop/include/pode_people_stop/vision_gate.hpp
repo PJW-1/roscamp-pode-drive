@@ -36,10 +36,11 @@ struct VisionGateResult
 };
 
 // now_s · received_s는 같은 단조 시계(받은 적 없으면 received_s < 0).
-// line은 map 틀 띠 꺾은선, robot · yaw는 map 틀 로봇 자세. 띠 판정은 alongBand와 같다
+// lines는 map 틀 띠 꺾은선들(하나라도 안이면 띠 안), robot · yaw는 map 틀 base_footprint 자세.
+// 띠 판정은 alongBand와 같다
 VisionGateResult visionGate(
   const VisionGateParams & p, double now_s, double received_s,
-  const std::vector<VisionDetection> & detections, const std::vector<Point2> & line,
+  const std::vector<VisionDetection> & detections, const std::vector<std::vector<Point2>> & lines,
   const Point2 & robot, double yaw, double front, double half);
 
 }  // namespace pode_people_stop

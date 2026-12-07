@@ -31,7 +31,7 @@ struct Scene
 
   pp::VisionGateResult run(const std::vector<pp::VisionDetection> & d) const
   {
-    return pp::visionGate(g, now, received, d, line, robot, yaw, p.front, p.half_width);
+    return pp::visionGate(g, now, received, d, {line}, robot, yaw, p.front, p.half_width);
   }
 };
 
@@ -199,4 +199,22 @@ TEST(VisionGate, DetectionIsTakenFromBaseFootprintToTheMapFrame)
   EXPECT_EQ(s.run({at("object")}).verdict, pp::VisionVerdict::GATE_BLOCK);
   // base_footprint 왼쪽 +0.14는 map에서 -x 쪽: 띠 밖
   EXPECT_EQ(s.run({at("object", 0.9, 0.0, 0.14)}).verdict, pp::VisionVerdict::KEEP_WAIT);
+}
+
+TEST(VisionGate, AnyOfSeveralBandsCountsAndAPersonInTheOtherBandStillWins)
+{
+  // 기다림 고정 띠(x축)와 지금 경로의 띠(+y축)를 같이 볼 때
+  Scene s;
+  const auto turn = pp::bandLine({{0.0, 0.0}, {0.0, 2.0}}, 0.0, 0.0, s.p.front + s.p.slow_m, 0.0);
+  const std::vector<std::vector<pp::Point2>> both{s.line, turn};
+  auto run = [&](const std::vector<pp::VisionDetection> & d) {
+      return pp::visionGate(s.g, s.now, s.received, d, both, s.robot, s.yaw, s.p.front,
+               s.p.half_width);
+    };
+  // 지금 띠에만 있는 물체도 센다
+  EXPECT_EQ(run({at("object", 0.9, 0.0, 0.14)}).verdict, pp::VisionVerdict::GATE_BLOCK);
+  // 고정 띠의 물체와 지금 띠의 사람: 사람 우선
+  const auto r = run({at("object"), at("person", 0.9, 0.0, 0.14)});
+  EXPECT_EQ(r.verdict, pp::VisionVerdict::KEEP_WAIT);
+  EXPECT_STREQ(r.reason, "person_in_band");
 }
