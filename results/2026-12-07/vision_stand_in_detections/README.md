@@ -1,0 +1,65 @@
+# 비전 대역 판단 결과(vision/detections) 2026-12-07
+
+브랜치 `feat/vision-stand-in-detections-2026-12-07`(origin/main 97d5d189에서). Gazebo는 띄우지 않았다. 판은 주 세션이 이 기준을 커밋한 뒤 돈다.
+
+## 바뀐 것
+
+- `pode/pode_avoidance/pode_avoidance/vision_stand_in.py`: 파라미터 `publish_detections`(기본 false). 켜면 점구름과 같은 타이머(10 Hz)마다 `vision/detections`(`vision_msgs/Detection3DArray`, reliable, depth 5)를 회피 R10 형식으로 낸다. 끄면 발행자 · 구독이 늘지 않고 점구름도 그대로다(시험으로 확인).
+  - 상자(`CUBE` 표시) → `object`, 원기둥(`CYLINDER` 표시) → `person`, `peer_robots`의 `/<로봇>/sim/truth` → `robot`.
+  - 원뿔(`fov_deg` 70, `range_m` 1.0) 안의 것마다 하나. 위치는 원뿔 안에 든 부분의 가장 가까운 표면 점(`base_footprint`, x 앞 +, y 왼쪽 +, z 0), `score` 1.0, `bbox.size` 0, `frame_id` `base_footprint`. 시야가 비면 빈 메시지.
+  - `header.stamp` = 판단에 쓴 `/<로봇>/sim/truth`의 시각. 실물의 "판단에 쓴 영상의 시각"에 해당하는 것이 대역에서는 세계를 본 시각(자세)이고, 점구름과 같은 시각이라 맞춰 볼 수 있다. 자세가 오기 전 · 끊긴 동안에는 내지 않는다(받는 쪽은 "모름").
+  - 새 파라미터: `persons_topic`(기본 `/sim/person_markers`), `peer_robots`(쉼표 목록, 기본 빈 값).
+- `pode/pode_avoidance/pode_avoidance/vision_cone.py`: ROS 없는 판정 함수 `nearest_point`, `nearest_seen`, `detections`, `Disc`, `disc_from_marker`, `pode_box`(Pode 몸 = 발자국을 감싸는 0.116 × 0.112 m).
+- `pode/pode_avoidance/package.xml`: `vision_msgs` exec_depend. `README.md`에 판단 결과 절.
+- `sim/fleet_gz_sim/launch/one_pode.launch.py`: 인자 `fsm_vision_detections`(기본 false). true면 pode_fsm 무리 안에서만 `vision_detections` 파라미터를 켠다. `launch_parts.pode()`에 `fsm_params`(pode_fsm 무리 안 `SetParameter`)를 더했다. pode_fsm.launch.py에 그 launch 인자가 없어도 켜지게 이 방법을 골랐다(청소 로봇 `controller_id`와 같은 방식).
+- Gazebo 판 준비물(이 폴더): `criteria.md`, `run_gz.sh`, `judge.py`, `test_judge.py`, `person_stand_in.py`.
+
+## 사람 대역을 어떻게 받기로 했나
+
+- [확정] nav_bench의 사람 대역은 Gazebo 정적 모델 `bench_<이름>`일 뿐 ROS 쪽 표시가 없다. `bench_node.py`는 `/world/<world>/create`로 모델을 만들고(`spawn`, 114~124줄) `/world/<world>/set_pose_vector`로 자세를 옮기며(`push_poses`, 126~138줄), 자세는 판 JSON(`rec["movers"]`, 158줄)에만 남는다. `movers.py` `sdf()`(86~99줄)는 모양만 만든다. 그래서 비전 대역은 사람 대역을 알 길이 없다.
+- 고른 방법: 사람은 `/sim/person_markers`의 `CYLINDER` 표시(map 틀)로 받는다. 상자 표시(`/sim/obstacle_markers`)와 토픽을 나눈 까닭은 `sim_obstacles`가 매번 `DELETEALL`로 시작하는 묶음을 내서(`obstacles.py` `marker_specs`), 같은 토픽에 두면 사람 표시가 지워지기 때문이다. 두 토픽의 표시는 따로 지운다(시험).
+- 이번 판의 사람 대역은 `person_stand_in.py`가 낸다: `scenarios.yaml`의 `person`(반지름 0.04, 높이 0.25)을 `movers.sdf()` 그대로 Gazebo에 세우고, 같은 모양 · 자리를 1 Hz로 표시한다. 판은 pode_fsm이 막힘을 내야 해서 `fsm:=false`로 Nav2를 바로 모는 bench_node를 쓸 수 없다. bench_node가 이 토픽으로 움직이는 사람을 내게 하는 일은 이번 판에 필요 없어 하지 않았다(남은 것).
+- [확정] 다른 Pode는 `/<로봇>/sim/truth`(Odometry, Gazebo 실제 자세)로 얻는다. 시뮬 브리지가 로봇마다 낸다(비전 대역 · `sim_obstacles` · bench_node가 이미 쓴다).
+
+## 막힘을 만드는 법(코드에서 찾은 것)
+
+- [확정] pode_fsm BLOCKED: 고정 경로(`Move`)는 서 있음(`block_report_s` 1 s) + 앞 물체 → 자가 복구 2번 → BLOCKED(`obstacle_watch.py` `_watch_obstacle`). Nav2 goal은 10 s 동안 0.05 m 못 가면 BLOCKED(`nav_goal.py` `watch`, `blocked_after_s`). `obstacle_kind`는 BLOCKED이고 costmap에서 앞 물체를 찾았을 때만 채운다(`node.py` `_publish_state`).
+- 가장 짧은 방법: d2 배치, 고정 경로 충돌 검사 켬, 급행 가운데 상자(`d2_express_box`, 시뮬 15 s에 놓음), `drive_check --plan stage2`의 넷째 이동(N_W → X_W → X_E → N_E)이 그 자리를 지난다.
+  ```
+  ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=P-1 gui:=false rviz:=false \
+    fixed_line_collision_check:=true fsm_vision_detections:=true obstacles:=d2_express_box
+  drive_check --robot pode1 --layout d2 --plan stage2 --laps 1 --timeout 180 --wait-box 120
+  ```
+  사람 칸은 `obstacles:=` 없이 `person_stand_in.py`가 같은 자리(0.99, 0.89)에 원기둥을 세우고 `--wait-box`를 뺀다.
+- [추측] 같은 자리의 0.12 m 상자로 2026-11-12에 3/3 BLOCKED(처음 선 뒤 9.0~9.4 s, `docs/worklog_nav2base_2026-11-12.md` 2-2 표). 0.08 m 상자와 원기둥은 이번 판이 처음이다.
+- 받는 쪽 토픽은 `/pode1/state`다(contract `robot_state` = `/{pode}/state`). 지시서의 `/<로봇>/robot_state`는 없는 이름이라 바꿨다.
+
+## Gazebo 판 준비물
+
+- `run_gz.sh <object|person|off|stop>`: 잠금(`flock /home/ane/ros2camp/academy_1207_pm/gz.lock`) 안에서 `simenv.sh 61` → `precheck.sh 61`(판 로그에 남김, rc ≠ 0이면 멈춤) → `free -m`(3000 MB 미만이면 멈춤) · `nvidia-smi` · 렌더링 변수 기록 → 받는 쪽이 없는 install이면 멈춤(`pode_fsm`에 `vision_detections`가 없으면) → launch → IDLE 기다림 → 녹화(`/pode1/state`, `/pode1/vision/detections`, `/pode1/sim/truth`, `/sim/obstacle_markers`, `/sim/person_markers`) → 비전 대역 · (사람 칸) 사람 대역 · drive_check → BLOCKED 30번 연속 기다림 → (stop 칸) 대역 `kill -KILL`, 시각을 `kill_t.txt`에 → 6 s 더 → 내 PID와 launch 프로세스 무리만 정리 → `judge.py judge`.
+  - 원자료: `/home/ane/gz_runs/eve1207/b2/<칸>/`(`run.log`, `launch.out`, `bag/`, `drive.json`, `verdict.json` 등). 같은 칸을 다시 돌리면 앞 폴더는 `<칸>.<시각>`으로 옮긴다.
+  - `WS_INSTALL`: 이 갈래와 pode_fsm 수신 갈래가 함께 든 install(기본 `/home/ane/ros2camp/eve1207/ws_b2/install`, 이 갈래만 든 것이라 그대로는 5로 멈춘다).
+- `judge.py`: 녹화 → 판정. 판정 함수는 dict만 받아 녹화 없이 시험한다. `wait` 하위 명령은 run_gz.sh가 IDLE · BLOCKED를 기다릴 때 쓴다.
+- `criteria.md`: 네 칸의 숫자 기준과 근거.
+
+## 시험(도메인 64, `precheck.sh 64` rc 0 확인 뒤)
+
+| 명령 | 실제 출력 끝 줄 |
+|---|---|
+| `python3 -m pytest -q test/test_vision_cone.py` (pode/pode_avoidance) | `28 passed in 0.03s` (새 시험 10개는 구현 전 수집 오류로 실패) |
+| `python3 -m pytest -q test/test_vision_stand_in_node.py` | `12 passed in 2.04s` (구현 전 새 시험 4개 실패: `4 failed, 8 passed`) |
+| `python3 -m pytest -q test/test_one_pode_wiring.py` (sim/fleet_gz_sim) | `39 passed in 5.23s` (구현을 되돌린 상태에서 새 시험 3개 실패 확인) |
+| `python3 -m pytest -q test/test_launch_wiring.py` | `106 passed in 33.14s` |
+| `python3 -m pytest -q test_judge.py` (이 폴더, install source) | `18 passed in 0.13s` |
+| 가짜 녹화(mcap)로 `judge.py judge --case object` | `VERDICT object PASS rtf=1.0 blocked_with_point=35 ratio_object=1.0 wrong_kind=0 contact_gap_m=0.12 detection_hz=10.0` |
+
+- 빌드: `colcon build ... --packages-up-to pode_avoidance fleet_gz_sim --symlink-install`(ws_b2) `12 packages finished`.
+- `judge.py`는 시험을 구현 뒤에 썼다. 대신 상수를 느슨하게 바꾼 판정 도구 넷(비율 0.9, 여유 0.3 s, 접촉 0, 종료 뒤 개수 1)에 시험을 돌려 모두 실패하는 것을 봤다.
+- ruff가 이 PC에 없어 `pyflakes`만 돌렸다(경고 없음).
+
+## 남은 것
+
+- Gazebo 판 네 칸(주 세션). 받는 쪽(pode_fsm `vision_detections`) 갈래와 합친 install이 있어야 한다.
+- [추측] pode_fsm 수신 갈래가 stale를 어느 시계로 재는지 모른다. 기준은 시뮬 시계일 때(긴 쪽)로 잡았다.
+- `gz.launch.py vision_stand_in:=true`로 띄운 대역에는 `publish_detections`를 켤 launch 인자가 없다(`pode_nav_config/nav2.launch.py`를 거쳐야 해서 범위 밖). 이번 판은 대역을 따로 띄운다.
+- bench_node의 움직이는 사람 대역을 `/sim/person_markers`로 내는 일.
