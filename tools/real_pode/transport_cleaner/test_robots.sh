@@ -397,11 +397,33 @@ check "앞 로봇의 새 정지 기록을 보면 다음 로봇을 안 켬(rc $rc
   "$([ $rc != 0 ] && grep -q '^idle pode2' "$root/order" && ! grep -q 'start pode1' "$root/order" && grep -q '정지 기록이 있거나' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
-# 38. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다
+# 38. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다(start.sh 1.5 s 셋이 겹쳐 3 s 안에 끝남)
 setup
-PARALLEL=1 run start t38 > "$root/out" 2>&1; rc=$?
-check "PARALLEL=1은 세 대를 상태 확인 없이 켠다(rc $rc)" \
-  "$([ $rc = 0 ] && [ "$(grep -c '^start ' "$root/order")" = 3 ] && ! grep -q '^idle ' "$root/order" && echo 0 || echo 1)"
+s0=$(date +%s%N); PARALLEL=1 FAKE_START_DELAY=1.5 run start t38 > "$root/out" 2>&1; rc=$?; ms=$(( ($(date +%s%N) - s0) / 1000000 ))
+check "PARALLEL=1은 세 대를 상태 확인 없이 동시에 켠다(rc $rc, ${ms} ms)" \
+  "$([ $rc = 0 ] && [ "$(grep -c '^start ' "$root/order")" = 3 ] && ! grep -q '^idle ' "$root/order" && [ "$ms" -lt 3000 ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 39. 앞 로봇의 정지 기록이 보통 파일이 아니거나 열리지 않으면(디렉터리 · FIFO · 권한 없음) 다음 로봇을 켜지 않는다(막히지도 않는다)
+for kind in dir fifo noperm; do
+  [ $kind = noperm ] && [ "$(id -u)" = 0 ] && continue
+  setup; echo STARTING > "$root/state_pode2"
+  ( sleep 1; case $kind in dir) mkdir "$k2/logs/estop.log" ;; fifo) mkfifo "$k2/logs/estop.log" ;; noperm) : > "$k2/logs/estop.log"; chmod 000 "$k2/logs/estop.log" ;; esac
+    echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+  IDLE_TIMEOUT=8 trun 20 start t39 > "$root/out" 2>&1; rc=$?
+  check "앞 로봇 정지 기록이 $kind면 다음 로봇을 안 켬(rc $rc, 124면 막힘)" \
+    "$([ $rc != 0 ] && [ $rc != 124 ] && grep -q '^idle pode2' "$root/order" && ! grep -q 'start pode1' "$root/order" && grep -q '정지 기록이 있거나' "$root/out" && echo 0 || echo 1)"
+  chmod -R u+rwx "$k2/logs" 2>/dev/null; rm -rf "$k2/logs/estop.log"
+  run stop > /dev/null 2>&1
+done
+
+# 40. 정지가 첫 로봇에만 닿아도(둘째 로봇이 켜진 뒤) 셋째 로봇은 켜지 않는다: 켠 로봇을 모두 본다
+setup; echo STARTING > "$root/state_pode1"
+( for _ in $(seq 50); do grep -q 'start pode1' "$root/order" 2>/dev/null && break; sleep 0.1; done
+  printf '\n%s' "$(date +%s%N)" >> "$k2/logs/estop.log"; echo IDLE > "$root/state_pode1" ) > /dev/null 2>&1 &
+IDLE_TIMEOUT=8 run start t40 > "$root/out" 2>&1; rc=$?
+check "첫 로봇에만 남은 새 정지 기록(줄바꿈 없음)에도 셋째 로봇을 안 켬(rc $rc)" \
+  "$([ $rc != 0 ] && grep -q '^idle pode1' "$root/order" && ! grep -q 'start pode3' "$root/order" && grep -q 'pode2에 이 시작 뒤의 정지 기록' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름

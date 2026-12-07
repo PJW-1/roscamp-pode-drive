@@ -110,26 +110,29 @@ get_state() {
 
 # 로봇에 이 시작(T0) 이후의 정지 기록이 없다고 확인되면 1, 그 밖(기록 있음, ssh 실패, 읽지 못함)은 0.
 # 기록이 있는지 모를 때도 0이라 다음 로봇을 켜지 않는다: 비상 정지 뒤에 켜는 길을 막는다.
-# 읽는 법은 start_one의 stopped와 같고, logs 폴더를 읽고 들어갈 수 있을 때만 '기록 없음'을 믿는다
+# 읽는 법은 start_one의 stopped와 같고(열기 실패는 정지), logs 폴더를 읽고 들어갈 수 있을 때만 '기록 없음'을 믿는다
 stop_seen() {
   local r
   r=$("${SSH[@]}" "${HOST[$1]}" "L=~/nav2fleet_real/logs; f=\$L/estop.log
     if [ -e \$f ] || [ -L \$f ]; then
-      [ -f \$f ] && [ -r \$f ] || { echo UNKNOWN; exit 0; }
-      while read -r s || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { echo SET; exit 0; }; done < \$f
+      [ -f \$f ] && exec 7< \$f || { echo UNKNOWN; exit 0; }
+      while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { echo SET; exit 0; }; done
       echo CLEAR
-    elif [ -d \$L ] && [ -r \$L ] && [ -x \$L ]; then echo CLEAR; else echo UNKNOWN; fi" 2> /dev/null)
+    elif [ -d \$L ] && [ -r \$L ] && [ -x \$L ]; then echo CLEAR; else echo UNKNOWN; fi" 2> /dev/null) || return 0
   [ "$r" != CLEAR ]
 }
 
-# 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다
+# 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다.
+# 다음 로봇 전에는 이미 켠 로봇을 모두 본다(정지가 일부 로봇에만 닿았어도 남은 로봇을 켜지 않게)
 start_seq() {
-  local ns st t0 prev= order=("$CLEANER")
+  local ns st t0 done_ns started=() order=("$CLEANER")
   for ns in "${NAMES[@]}"; do [ "$ns" = "$CLEANER" ] || order+=("$ns"); done
   for ns in "${order[@]}"; do
-    if [ -n "$prev" ] && stop_seen "$prev"; then
-      echo "[$ns] $prev에 이 시작 뒤의 정지 기록이 있거나 확인하지 못해(stop이 다녀갔거나 ssh 실패) 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1
-    fi
+    for done_ns in "${started[@]}"; do
+      if stop_seen "$done_ns"; then
+        echo "[$ns] $done_ns에 이 시작 뒤의 정지 기록이 있거나 확인하지 못해(stop이 다녀갔거나 ssh 실패) 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1
+      fi
+    done
     ( start_one "$ns" 2>&1 | sed "s/^/[$ns] /" ) || { echo "[$ns] 시작 실패: 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1; }
     t0=$SECONDS
     while :; do
@@ -143,7 +146,7 @@ start_seq() {
       sleep "$IDLE_POLL"
     done
     echo "[$ns] IDLE"
-    prev=$ns
+    started+=("$ns")
   done
 }
 
