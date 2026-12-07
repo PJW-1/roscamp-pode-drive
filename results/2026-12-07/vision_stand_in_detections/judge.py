@@ -163,9 +163,8 @@ def judge(rec: dict, case: str) -> dict:
         _check(checks, "blocked_with_point_after_stop", len(after), f">= {MIN_AFTER}",
                len(after) >= MIN_AFTER)
         first = next((s for s in after if s["kind"] == "unknown"), None)
-        # 상태 타이머는 steady clock. stale는 어느 시계인지 몰라 벽시계 · 시뮬 시계 중 긴 쪽
-        limit = (None if rtf is None or rtf <= 0
-                 else STALE_S / min(rtf, 1.0) + STATE_PERIOD_S + SLACK_S)
+        # 상태 타이머도 끊김 판정(time.monotonic)도 벽시계라 RTF로 나누지 않는다
+        limit = None if rtf is None or rtf <= 0 else STALE_S + STATE_PERIOD_S + SLACK_S
         delay = None if first is None else first["t"] - kill_t
         _check(checks, "unknown_delay_s", None if delay is None else round(delay, 3),
                None if limit is None else f"<= {limit:.3f}",

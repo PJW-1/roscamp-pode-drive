@@ -121,14 +121,6 @@ def test_stop_needs_blocked_reports_after_the_stop_and_silence_from_the_stand_in
     assert failed(talking) == ["detections_after_stop"]
 
 
-def test_the_bound_grows_when_the_simulation_is_slower():
-    rec = _stop(["object"] * 30, ["object"] * 3 + ["unknown"] * 12)
-    for s in rec["states"]:
-        s["stamp"] = 100.0 + 0.95 * (s["t"] - rec["states"][0]["t"])
-    delay = next(c for c in jd.judge(rec, "stop")["checks"] if c["name"] == "unknown_delay_s")
-    assert delay["bar"] == f"<= {0.5 / 0.95 + 0.2 + 0.1:.3f}"
-
-
 def test_stop_without_a_kill_time_is_a_usage_error():
     with pytest.raises(ValueError, match="kill_t"):
         jd.judge(record(["object"] * 30), "stop")
@@ -169,6 +161,15 @@ def test_the_stop_bound_uses_the_wall_state_timer():
     rec = _stop(["object"] * 30, ["object"] * 3 + ["unknown"] * 12)
     for s in rec["states"]:
         s["stamp"] = 100.0 + 1.2 * (s["t"] - rec["states"][0]["t"])
+    delay = next(c for c in jd.judge(rec, "stop")["checks"] if c["name"] == "unknown_delay_s")
+    assert delay["bar"] == "<= 0.800"
+
+
+def test_the_stop_bound_does_not_grow_when_the_sim_runs_slow():
+    # pode_fsm은 끊김을 단조 시계(time.monotonic)로 잰다: RTF 0.9여도 한도는 0.8 s 그대로
+    rec = _stop(["object"] * 30, ["object"] * 3 + ["unknown"] * 12)
+    for s in rec["states"]:
+        s["stamp"] = 100.0 + 0.9 * (s["t"] - rec["states"][0]["t"])
     delay = next(c for c in jd.judge(rec, "stop")["checks"] if c["name"] == "unknown_delay_s")
     assert delay["bar"] == "<= 0.800"
 

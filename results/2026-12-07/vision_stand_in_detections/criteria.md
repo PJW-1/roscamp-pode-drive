@@ -29,7 +29,7 @@
 | 1 `object` 상자에 막힘 | `publish_detections:=true` | 막은 점 있는 BLOCKED 중 `obstacle_kind == object` 비율 ≥ 0.95, `person` · `robot`은 0개. `vision/detections` 받은 빈도 ≥ 8 Hz, 이웃한 두 메시지 간격 ≤ 0.3 s(첫 detection부터 막은 점 있는 BLOCKED 끝까지, BLOCKED 구간 양 끝 포함) |
 | 2 `person` 사람 대역에 막힘 | `publish_detections:=true`, `person_stand_in.py` | 같은 조건에서 `object` 자리에 `person` |
 | 3 `off` 판단 결과 끔 | `publish_detections:=false` | 막은 점 있는 BLOCKED 모두(비율 1.0) `unknown`(main과 같음). `vision/detections` 메시지 0개 |
-| 4 `stop` 대역 종료 | `publish_detections:=true`, 30번 연속 뒤 `kill -KILL` | 종료 전: 1번과 같은 조건(`object` ≥ 0.95, 다른 종류 0, ≥ 25개, ≥ 8 Hz, 간격 ≤ 0.3 s, 끝은 종료 시각). 종료 뒤: 막은 점 있는 BLOCKED ≥ 10개, 종료 시각부터 처음 `unknown`이 온 시각까지 Δ ≤ 0.5 ÷ min(RTF, 1) + 0.2 + 0.1 s(RTF 1이면 0.8 s), 처음 `unknown` 뒤로 `unknown` 아닌 것 0개, 종료 0.1 s 뒤로 받은 detection 0개 |
+| 4 `stop` 대역 종료 | `publish_detections:=true`, 30번 연속 뒤 `kill -KILL` | 종료 전: 1번과 같은 조건(`object` ≥ 0.95, 다른 종류 0, ≥ 25개, ≥ 8 Hz, 간격 ≤ 0.3 s, 끝은 종료 시각). 종료 뒤: 막은 점 있는 BLOCKED ≥ 10개, 종료 시각부터 처음 `unknown`이 온 시각까지 Δ ≤ 0.5 + 0.2 + 0.1 = 0.8 s, 처음 `unknown` 뒤로 `unknown` 아닌 것 0개, 종료 0.1 s 뒤로 받은 detection 0개 |
 
 ### 기준 숫자의 근거
 
@@ -38,11 +38,12 @@
 - 8 Hz: 대역은 10 Hz(시뮬 시계 타이머)라 벽시계로 10 × RTF ≥ 9 Hz. 1 Hz는 실행기 지연 여유.
 - 간격 0.3 s: 평균만 보면 중간의 긴 끊김을 놓친다. 주기 0.1 s의 세 배이고 받는 쪽 stale 0.5 s보다 짧아, 이보다 길면 정상 판에서도 받는 쪽이 "모름"으로 바뀔 수 있다.
 - 3번 비율 1.0: 판단 결과가 한 번도 오지 않으니 pode_fsm은 늘 "모름"이어야 한다.
-- 4번 Δ 한도 0.5 ÷ min(RTF, 1) + 0.2 + 0.1 s:
+- 4번 Δ 한도 0.5 + 0.2 + 0.1 = 0.8 s:
   - 마지막 detection은 종료 전에 받았다(받은 시각 ≤ 종료 시각).
   - pode_fsm은 마지막으로 받은 뒤 `vision_stale_s` 0.5 s가 지나면 "모름"으로 본다. 그 뒤 첫 RobotState는 `state_rate_hz` 5 Hz라 0.2 s 안에 나간다.
   - [확정] 상태 발행 타이머는 steady clock이다(`pode_fsm/node.py` 246~250줄). 그래서 0.2 s는 RTF로 나누지 않는다.
-  - [추측] stale 0.5 s를 수신 갈래가 어느 시계로 재는지 모른다. 시뮬 시계면 벽시계로 ÷ RTF, 벽시계면 0.5 s 그대로라 둘 중 긴 쪽(÷ min(RTF, 1))을 쓴다. RTF는 녹화 전체 평균이다.
+  - [확정] 수신 갈래(feat/vision-detections-rx-2026-12-07)는 받은 시각을 `time.monotonic()`으로 적고 같은 시계로 stale 0.5 s를 잰다(`pode_fsm/node.py` `_on_vision`, `_publish_state`). 그래서 0.5 s도 RTF로 나누지 않는다(판 전 주 세션이 조임).
+  - 사용자 지시의 "0.5 s 안에 unknown"은 받는 쪽이 "모름"으로 바뀌는 시각이다. 녹화에서 보는 것은 그 뒤 첫 RobotState라서 상태 주기 0.2 s와 여유 0.1 s를 더한다.
   - 0.1 s: kill 명령과 `date` 사이, 녹화 수신 지연 여유.
   - 아래 한도는 두지 않는다. 마지막 detection이 종료보다 최대 0.1 s 앞일 수 있어 0.5 s보다 짧게 나올 수 있다.
 - 종료 뒤 detection 0개(0.1 s 뒤로): 대역 프로세스가 실제로 멈췄는지 본다.
