@@ -43,7 +43,7 @@
 
 | 브랜치 | 넣지 않은 이유 · 병합 조건 |
 |---|---|
-| `merge/team-dev-1.5-2026-12-05` | 12-07 결정의 2단계(1단계 main 위에 다시 합침). 보고는 [merge_2026-12-07.md](merge_2026-12-07.md) 8절 |
+| `merge/team-dev-1.5-2026-12-05` · `merge/main-2026-12-07-1.5` | 12-07 결정의 2단계. 1단계 main 위에 다시 합친 작업 브랜치 `merge/main-2026-12-07-1.5`(`fda6f007`)는 Gazebo 합격, `shared_lane_failure` 시나리오가 2단계에서만 10판 중 4판 실패해 main에 넣지 않음. 보고는 그 브랜치의 merge_2026-12-07.md 8절 |
 | `exp/mppi-tt74-real-bundle-2026-12-05` · `fix/tt74-bundle-2026-12-06` | TT-74 실물 판(12-08 이후) 뒤. 판정 기준 문서만 12-07에 들어감 |
 | `docs/real-week-runbook-2026-12-07` | 실행서. 사용자 지시로 이번에 넣지 않음 |
 | `docs/home-weekend-2026-12-06` · `docs/academy-report-2026-12-04` · `docs/merge-candidates-2026-12-06` | 보고서. 사용자 지시로 이번에 넣지 않음 |
@@ -108,6 +108,7 @@
 
 ## 사용자가 정할 것
 
+- 12-07 2단계에서 드러난 교통 놓아 줌 결함(지금 main에도 있음): `progress.py` `_release_behind`의 node 갈래가 보고 위치가 node 5 cm 안이면 node 좌표로 재어, d2 지도에서 pode2가 N_W를 떠나 WORK_DOCK 옆 0.05 m를 지나는 동안 WORK_DOCK을 놓는다(가짜 판정 실제 거리 0.067 m). 고칠 후보: ① node 갈래를 그 node에 서 있을 때로 좁힘, ② d2의 N_W → X_W edge 구역 목록에 WORK_DOCK을 넣음. 실물 v7 지도에는 같은 모양이 없고, v7에 비슷한 자리가 있는지는 보지 않았다. 고친 뒤 2단계를 다시 판정할지도 정한다.
 - 12-07 병합에서 고치지 않고 넘긴 것: loc_trust README 9절 남은 지적 다섯(대칭 자리 · 스캔 나이 · 다른 로봇 위치 없음 · 헛경보 · 빈 주문), bt `check_log.sh` 남은 지적 4 · 5, robots.sh Codex 남은 지적 셋([merge_2026-12-07.md](merge_2026-12-07.md) 1.1 · 1.2 · 1.3).
 - 명령 유실 고침을 켤지: 실물에서 `NAV_CMD_LOST`(관제 사건 `WARN NAV_CMD_LOST`, pode_fsm 로그 `FOLLOW_LOST_H1/H2`)가 찍히면 그때 정한다(12-03 23시 사용자 결정). 원본은 pode_fsm 로그 `FOLLOW_LOST`이고, H2는 거짓 감지일 수 있으므로(위 병합 줄의 한계) 그 goal의 피드백 · 결과가 실제로 늦었는지 함께 본다. (나)는 관제 파라미터 `skip_cancel_before_move: true`로 켠다. (가)는 pode_fsm `follow_watch_s`(예: 1.0)인데, 실물 `real_pode.launch.py`가 이 인자를 pode_fsm에 넘기지 않으므로 실물에서 켜려면 그 길을 먼저 더해야 한다.
 - 팔 관제 B-01(담기 없는 작업대의 팔이 `PAUSED`여도 새 담기를 보냄, [report_2026-12-01_pre_integration.md](report_2026-12-01_pre_integration.md) 4절): 팀 저장소에서는 끝났다. 12-02에 팀 PR #28(`PAUSED` 팔과 모드가 다른 팔의 작업대 막기, 담기 없는 `PAUSED` 팔에도 [복구]가 `set_pause(false)`를 보냄, 합의 문서 Q-03)과 #29(재시작한 팔이 `PAUSED`면 [복구] 한 번에 멈춤도 풂)가 팀 `dev`에 들어갔고, OPERATOR_ABORT 팔 쪽(#30)은 주문 코어 브랜치 `feat/sprint5-order-manage`에 들어갔고, 그 브랜치는 12-03 오전 팀 PR #32(스프린트 5 PR-1)로 `dev`에 들어갔다(`dev` `0fe72a98`). 남은 정할 것: pode-drive에도 넣을지.
