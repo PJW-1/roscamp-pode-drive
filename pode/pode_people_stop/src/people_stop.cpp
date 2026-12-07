@@ -129,9 +129,6 @@ void PeopleStop::configure(
   // 비전 종류 게이트(기본 끔): 띠 안 물체로 기다릴 때 vision/detections가 object · robot이라 하면 기다리지 않고 상한처럼
   // 바로 실패로 끝낸다(선 채로). 켰을 때만 구독하고 상한 표지 publisher를 만든다. 끊김 · 문턱은 pode_fsm 갈래와 같다
   declare("vision_kind_gate", ParameterValue(false));
-  declare("vision_topic", ParameterValue(std::string("vision/detections")));
-  declare("vision_stale_s", ParameterValue(0.5));
-  declare("vision_score_min", ParameterValue(0.5));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(pre + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -173,9 +170,12 @@ void PeopleStop::configure(
   resume_ahead_ = node->get_parameter(pre + "resume_clear_ahead").as_bool();
   resume_half_m_ = get_d("resume_clear_half_width_m");
   wait_cap_s_ = get_d("wait_cap_s");
-  // 끄면 비전 값은 읽지도 검사하지도 않는다(지금과 같게)
+  // 끄면 비전 값은 선언 · 읽기 · 검사를 하지 않는다(지금과 같게)
   vision_.enabled = node->get_parameter(pre + "vision_kind_gate").as_bool();
   if (vision_.enabled) {
+    declare("vision_topic", ParameterValue(std::string("vision/detections")));
+    declare("vision_stale_s", ParameterValue(0.5));
+    declare("vision_score_min", ParameterValue(0.5));
     vision_.stale_s = get_d("vision_stale_s");
     vision_.score_min = get_d("vision_score_min");
     // 판단 결과는 base_footprint 좌표: 자세도 같은 틀이어야 한다

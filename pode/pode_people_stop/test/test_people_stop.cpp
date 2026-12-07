@@ -1442,6 +1442,17 @@ TEST(PeopleStopVisionConfig, OffIgnoresTheVisionValuesAndOnNeedsBaseFootprint)
   EXPECT_THROW(make(true, "base_footprint", 0.0), std::runtime_error);
   EXPECT_THROW(make(true, "base_link", 0.5), std::runtime_error);
   EXPECT_NO_THROW(make(true, "base_footprint", 0.5));
+  // 끄면 비전 값의 타입이 틀린 override도 막지 않는다(선언하지 않는다)
+  {
+    rclcpp::NodeOptions opts;
+    opts.parameter_overrides({{std::string(kName) + ".people.inner_controller", "fake::Fake"},
+      {std::string(kName) + ".people.peers_topic", ""},
+      {std::string(kName) + ".people.vision_stale_s", "half a second"}});
+    auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("vision_type_test", opts);
+    auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+    Testable stop;
+    EXPECT_NO_THROW(stop.configure(node, kName, tf, nullptr));
+  }
   rclcpp::shutdown();
 }
 
