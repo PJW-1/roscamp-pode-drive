@@ -176,3 +176,9 @@ def test_the_stop_bound_uses_the_wall_state_timer():
 def test_detections_that_stop_before_the_blocked_window_ends_fail():
     rec = record(["object"] * 30, det_rate=20.0, det_until=5.0)  # BLOCKED는 7.8 s까지
     assert failed(jd.judge(rec, "object")) == ["detection_max_gap_s"]
+
+
+def test_a_gap_before_the_blocked_window_still_fails():
+    rec = record(["object"] * 30, det_rate=20.0)  # BLOCKED는 1.0 s부터
+    rec["detections"] = [d for d in rec["detections"] if not 0.2 < d["t"] < 0.7]
+    assert failed(jd.judge(rec, "object")) == ["detection_max_gap_s"]

@@ -148,11 +148,11 @@ def judge(rec: dict, case: str) -> dict:
         live = [t for t in det_times if kill_t is None or t <= kill_t]
         hz = _rate(live)
         _check(checks, "detection_hz", round(hz, 2), f">= {DETECTION_HZ_MIN}", hz >= DETECTION_HZ_MIN)
-        # BLOCKED(막은 점 있음) 처음부터 끝(4번은 종료 시각)까지 양 끝 끊김도 센다
+        # 첫 detection부터 BLOCKED(막은 점 있음) 끝(4번은 종료 시각)까지, 그 구간 양 끝 끊김도 센다
         gap = math.inf
         if blocked:
             w0, w1 = blocked[0]["t"], kill_t if kill_t is not None else blocked[-1]["t"]
-            edges = [w0, *(t for t in live if w0 < t < w1), w1]
+            edges = sorted([*(t for t in live if t <= w1), w0, w1])
             gap = max(b - a for a, b in zip(edges, edges[1:], strict=False))
         _check(checks, "detection_max_gap_s", round(gap, 3), f"<= {DETECTION_MAX_GAP_S}",
                gap <= DETECTION_MAX_GAP_S)
