@@ -442,6 +442,11 @@ for bad in yes 2 false " 0"; do
   setup; LOC_TRUST=$bad run start t43 > "$root/out" 2>&1; rc=$?
   check "잘못된 LOC_TRUST('$bad')는 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
 done
+# 설정 파일의 LOC_TRUST보다 명령행이 앞선다(conf.sh: 환경에 준 값이 이긴다)
+printf 'LOC_TRUST=1\n' > "$root/lt.conf"
+setup; LOC_TRUST=0 PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/lt.conf" HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t43c > "$root/out" 2>&1; rc=$?
+check "설정 파일 LOC_TRUST=1보다 명령행 LOC_TRUST=0이 앞선다(rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "0 0 0" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
 check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
