@@ -24,6 +24,7 @@ STATE_PERIOD_S = 0.2  # pode_fsm state_rate_hz 5
 SLACK_S = 0.1  # 녹화 수신 · kill 명령 지연 여유
 LATE_DETECTION_S = 0.1  # 종료 뒤 이만큼 안의 detection은 날아오던 것으로 본다
 DETECTION_HZ_MIN = 8.0  # 10 Hz × RTF 0.9 = 9에서 여유 1
+DETECTION_MAX_GAP_S = 0.3  # 이웃한 detection 사이 최대 간격(주기 0.1 s의 세 배, stale 0.5 s보다 짧게)
 CONTACT_M = 0.005  # 몸과 장애물 면 사이 거리 하한(nav_bench collision_m과 같음)
 EXPECT = {"object": "object", "person": "person", "off": "unknown", "stop": "object"}
 DETECTING = ("object", "person", "stop")
@@ -88,8 +89,9 @@ def shape_gap(body, shape) -> float:
 def min_gap(truth, shapes) -> float | None:
     if not truth or not shapes:
         return None
-    return min(shape_gap(_world(FOOTPRINT, p["x"], p["y"], p["yaw"]), s)
-               for p in truth for s in shapes)
+    gaps = [shape_gap(_world(FOOTPRINT, p["x"], p["y"], p["yaw"]), s)
+            for s in shapes for p in truth if p["t"] >= s.get("since", -math.inf)]
+    return min(gaps) if gaps else None
 
 
 # ---- 판정 ----
@@ -146,6 +148,9 @@ def judge(rec: dict, case: str) -> dict:
         live = [t for t in det_times if kill_t is None or t <= kill_t]
         hz = _rate(live)
         _check(checks, "detection_hz", round(hz, 2), f">= {DETECTION_HZ_MIN}", hz >= DETECTION_HZ_MIN)
+        gap = max((b - a for a, b in zip(live, live[1:], strict=False)), default=math.inf)
+        _check(checks, "detection_max_gap_s", round(gap, 3), f"<= {DETECTION_MAX_GAP_S}",
+               gap <= DETECTION_MAX_GAP_S)
     else:
         _check(checks, "detection_messages", len(det_times), "== 0", not det_times)
     if case == "stop":
@@ -153,7 +158,9 @@ def judge(rec: dict, case: str) -> dict:
         _check(checks, "blocked_with_point_after_stop", len(after), f">= {MIN_AFTER}",
                len(after) >= MIN_AFTER)
         first = next((s for s in after if s["kind"] == "unknown"), None)
-        limit = None if rtf is None or rtf <= 0 else (STALE_S + STATE_PERIOD_S) / rtf + SLACK_S
+        # 상태 타이머는 steady clock. stale는 어느 시계인지 몰라 벽시계 · 시뮬 시계 중 긴 쪽
+        limit = (None if rtf is None or rtf <= 0
+                 else STALE_S / min(rtf, 1.0) + STATE_PERIOD_S + SLACK_S)
         delay = None if first is None else first["t"] - kill_t
         _check(checks, "unknown_delay_s", None if delay is None else round(delay, 3),
                None if limit is None else f"<= {limit:.3f}",
@@ -183,7 +190,7 @@ def _yaw(q) -> float:
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
-def _apply_markers(store: dict, msg) -> None:
+def _apply_markers(store: dict, msg, t: float) -> None:
     from visualization_msgs.msg import Marker
     for m in msg.markers:
         if m.action == Marker.DELETEALL:
@@ -192,10 +199,13 @@ def _apply_markers(store: dict, msg) -> None:
             continue
         p = m.pose.position
         if m.type == Marker.CUBE:
-            store[(m.ns, m.id)] = {"type": "box", "x": p.x, "y": p.y, "yaw": _yaw(m.pose.orientation),
-                                   "sx": m.scale.x, "sy": m.scale.y}
+            shape = {"type": "box", "x": p.x, "y": p.y, "yaw": _yaw(m.pose.orientation),
+                     "sx": m.scale.x, "sy": m.scale.y}
         else:
-            store[(m.ns, m.id)] = {"type": "cylinder", "x": p.x, "y": p.y, "r": m.scale.x / 2.0}
+            shape = {"type": "cylinder", "x": p.x, "y": p.y, "r": m.scale.x / 2.0}
+        # 자리 · 모양마다 처음 받은 시각부터의 자세만 접촉으로 본다(옮겨진 앞 자리도 남김)
+        key = (m.ns, m.id, *(round(v, 4) for k, v in sorted(shape.items()) if k != "type"))
+        store.setdefault(key, {**shape, "since": t})
 
 
 def load_bag(path: str, robot: str = "pode1") -> dict:
@@ -225,7 +235,7 @@ def load_bag(path: str, robot: str = "pode1") -> dict:
             rec["truth"].append({"t": t, "x": p.position.x, "y": p.position.y,
                                  "yaw": _yaw(p.orientation)})
         elif topic in ("/sim/obstacle_markers", "/sim/person_markers"):
-            _apply_markers(shapes, msg)
+            _apply_markers(shapes, msg, t)
     rec["shapes"] = list(shapes.values())
     return rec
 

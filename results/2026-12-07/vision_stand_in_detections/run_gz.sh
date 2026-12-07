@@ -48,9 +48,14 @@ fi
 PIDS=()
 LAUNCH=""
 cleanup() {
-  for p in "${PIDS[@]}"; do kill -INT "$p" 2>/dev/null; done
+  # 내 자식만: jobs -p에 아직 있는 PID에만 신호를 보낸다(끝난 PID 재사용 방지)
+  local live
+  live=$(jobs -p)
+  for p in "${PIDS[@]}"; do grep -qx "$p" <<< "$live" && kill -INT "$p" 2>/dev/null; done
   sleep 3
-  for p in "${PIDS[@]}"; do kill -KILL "$p" 2>/dev/null; done
+  live=$(jobs -p)
+  for p in "${PIDS[@]}"; do grep -qx "$p" <<< "$live" && kill -KILL "$p" 2>/dev/null; done
+  PIDS=()
   if [ -n "$LAUNCH" ] && kill -0 "$LAUNCH" 2>/dev/null; then
     kill -INT -- "-$LAUNCH" 2>/dev/null
     for _ in $(seq 30); do kill -0 "$LAUNCH" 2>/dev/null || break; sleep 1; done

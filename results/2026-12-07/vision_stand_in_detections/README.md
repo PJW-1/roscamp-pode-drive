@@ -47,15 +47,20 @@
 | 명령 | 실제 출력 끝 줄 |
 |---|---|
 | `python3 -m pytest -q test/test_vision_cone.py` (pode/pode_avoidance) | `28 passed in 0.03s` (새 시험 10개는 구현 전 수집 오류로 실패) |
-| `python3 -m pytest -q test/test_vision_stand_in_node.py` | `12 passed in 2.04s` (구현 전 새 시험 4개 실패: `4 failed, 8 passed`) |
+| `python3 -m pytest -q test/test_vision_stand_in_node.py` | `13 passed in 2.56s` (구현 전 새 시험 4개 실패: `4 failed, 8 passed`. 검수 뒤 더한 1개도 고치기 전 실패 확인) |
 | `python3 -m pytest -q test/test_one_pode_wiring.py` (sim/fleet_gz_sim) | `39 passed in 5.23s` (구현을 되돌린 상태에서 새 시험 3개 실패 확인) |
 | `python3 -m pytest -q test/test_launch_wiring.py` | `106 passed in 33.14s` |
-| `python3 -m pytest -q test_judge.py` (이 폴더, install source) | `18 passed in 0.13s` |
-| 가짜 녹화(mcap)로 `judge.py judge --case object` | `VERDICT object PASS rtf=1.0 blocked_with_point=35 ratio_object=1.0 wrong_kind=0 contact_gap_m=0.12 detection_hz=10.0` |
+| `python3 -m pytest -q test_judge.py` (이 폴더, install source) | `21 passed in 0.26s` (검수 뒤 더한 3개는 고치기 전 실패 확인) |
+| 가짜 녹화(mcap)로 `judge.py judge --case object` | `VERDICT object PASS rtf=1.0 blocked_with_point=35 ratio_object=1.0 wrong_kind=0 contact_gap_m=0.12 detection_hz=10.0 detection_max_gap_s=0.1` |
 
 - 빌드: `colcon build ... --packages-up-to pode_avoidance fleet_gz_sim --symlink-install`(ws_b2) `12 packages finished`.
 - `judge.py`는 시험을 구현 뒤에 썼다. 대신 상수를 느슨하게 바꾼 판정 도구 넷(비율 0.9, 여유 0.3 s, 접촉 0, 종료 뒤 개수 1)에 시험을 돌려 모두 실패하는 것을 봤다.
 - ruff가 이 PC에 없어 `pyflakes`만 돌렸다(경고 없음).
+
+## Codex 검수(97d5d189..0443c915) 반영
+
+- 고침: 같은 `(ns, id)` 표시가 상자 ↔ 원기둥으로 바뀌면 앞 모양이 남아 한 물체가 `object` · `person` 둘로 나가던 것. detection 평균 빈도만 보던 것에 이웃 간격 ≤ 0.3 s를 더함(기준을 조임). 접촉을 표시가 놓인 뒤 자세만으로 봄(놓이기 전 그 자리를 지난 자세로 거짓 불합격하지 않게, 옮겨진 앞 자리도 남김). 4번 한도: 상태 타이머가 steady clock이라 0.2 s를 RTF로 나누지 않음(RTF < 1에서 0.837 → 0.826 s로 조여짐, RTF 1은 0.8 s 그대로). run_gz.sh 정리가 끝난 PID에 두 번 신호를 보낼 수 있던 것(살아 있는 자식만, 한 번 정리하면 목록을 비움).
+- 고치지 않음: 가장 가까운 점이 원뿔 밖일 때 0.02 m 간격 면 점에서 고르는 것(원뿔 · 1.0 m 경계에 아주 조금 걸친 물체를 놓칠 수 있음, 판 자리는 정면이라 영향 없음). BLOCKED가 0.08 m 상자 · 원기둥으로도 나는지는 판이 보여 줌(run_gz.sh가 6으로 멈춤).
 
 ## 남은 것
 

@@ -294,3 +294,15 @@ def test_a_person_cylinder_and_another_pode_are_named_and_survive_a_box_deleteal
         assert (p.x, p.y) == pytest.approx((0.36, 0.0))
     finally:
         _stop(node, other, executor)
+
+
+def test_a_marker_that_changes_shape_under_the_same_id_is_kept_once():
+    from pode_avoidance.vision_stand_in import VisionStandIn
+    boxes, cylinders = {}, {}
+    cube = _boxes((0.9, 0.5), deleteall=False)
+    cube.markers[0].ns = "persons"
+    VisionStandIn.on_markers(cube, boxes, cylinders)
+    VisionStandIn.on_markers(_cylinder(0.9, 0.5), boxes, cylinders)
+    assert list(cylinders) == [("persons", 0)] and boxes == {}
+    VisionStandIn.on_markers(cube, boxes, cylinders)
+    assert list(boxes) == [("persons", 0)] and cylinders == {}

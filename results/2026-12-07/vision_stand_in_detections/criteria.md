@@ -20,27 +20,29 @@
 |---|---|---|
 | 실시간 비(RTF) | ≥ 0.9. 미달이면 판 **무효**(불합격 아님, 다시 돈다) | 학원 공통 규칙. RobotState `stamp`(시뮬 시각) 증가 ÷ 받은 벽시계 증가, 녹화 처음~끝 |
 | 막은 점 있는 BLOCKED 수 | ≥ 25 (4번은 대역 종료 전 ≥ 25) | 5 Hz로 5 s. 30번 연속을 기다린 뒤 끝내므로 정상이면 넘는다 |
-| 접촉 | 몸 발자국 다각형(`pode_peer_obstacles` FOOTPRINT = local costmap footprint, 실제 자세)과 놓인 상자 · 원기둥 면 사이 최소 거리 ≥ 0.005 m, 녹화 전체 | nav_bench `collision_m`과 같다 |
+| 접촉 | 몸 발자국 다각형(`pode_peer_obstacles` FOOTPRINT = local costmap footprint, 실제 자세)과 놓인 상자 · 원기둥 면 사이 최소 거리 ≥ 0.005 m. 표시의 자리 · 모양마다 처음 받은 시각부터의 자세만 본다(녹화 전체) | nav_bench `collision_m`과 같다 |
 
 ## 칸마다
 
 | 칸 | 대역 | 통과 조건 |
 |---|---|---|
-| 1 `object` 상자에 막힘 | `publish_detections:=true` | 막은 점 있는 BLOCKED 중 `obstacle_kind == object` 비율 ≥ 0.95, `person` · `robot`은 0개. `vision/detections` 받은 빈도 ≥ 8 Hz |
+| 1 `object` 상자에 막힘 | `publish_detections:=true` | 막은 점 있는 BLOCKED 중 `obstacle_kind == object` 비율 ≥ 0.95, `person` · `robot`은 0개. `vision/detections` 받은 빈도 ≥ 8 Hz, 이웃한 두 메시지 간격 ≤ 0.3 s |
 | 2 `person` 사람 대역에 막힘 | `publish_detections:=true`, `person_stand_in.py` | 같은 조건에서 `object` 자리에 `person` |
 | 3 `off` 판단 결과 끔 | `publish_detections:=false` | 막은 점 있는 BLOCKED 모두(비율 1.0) `unknown`(main과 같음). `vision/detections` 메시지 0개 |
-| 4 `stop` 대역 종료 | `publish_detections:=true`, 30번 연속 뒤 `kill -KILL` | 종료 전: 1번과 같은 조건(`object` ≥ 0.95, 다른 종류 0, ≥ 25개, ≥ 8 Hz). 종료 뒤: 막은 점 있는 BLOCKED ≥ 10개, 종료 시각부터 처음 `unknown`이 온 시각까지 Δ ≤ (0.5 + 0.2) ÷ RTF + 0.1 s(RTF 1이면 0.8 s), 처음 `unknown` 뒤로 `unknown` 아닌 것 0개, 종료 0.1 s 뒤로 받은 detection 0개 |
+| 4 `stop` 대역 종료 | `publish_detections:=true`, 30번 연속 뒤 `kill -KILL` | 종료 전: 1번과 같은 조건(`object` ≥ 0.95, 다른 종류 0, ≥ 25개, ≥ 8 Hz, 간격 ≤ 0.3 s). 종료 뒤: 막은 점 있는 BLOCKED ≥ 10개, 종료 시각부터 처음 `unknown`이 온 시각까지 Δ ≤ 0.5 ÷ min(RTF, 1) + 0.2 + 0.1 s(RTF 1이면 0.8 s), 처음 `unknown` 뒤로 `unknown` 아닌 것 0개, 종료 0.1 s 뒤로 받은 detection 0개 |
 
 ### 기준 숫자의 근거
 
 - 비율 0.95(1 · 2 · 4번): 대역 점(물체의 가장 가까운 표면 점)과 pode_fsm의 막은 점(costmap에서 앞으로 찾은 가장 가까운 칸) 차이는 칸 크기(0.025~0.05 m)와 라이다 잡음 정도라 짝짓기 한도 0.15 m(`vision_match_m`) 안이다. 그래서 거의 모두 맞아야 한다. 5 %는 BLOCKED가 시작되는 순간 · 복구 직후처럼 막은 점이 막 바뀌는 몇 칸의 여유다. [추측] 판이 보여 줘야 할 값.
 - 다른 종류 0개: 시야(1.0 m, 70°)에 그 물체 하나만 있게 자리를 골랐다(급행 가운데, 다른 로봇 없음). 하나라도 틀리면 종류 붙이기나 짝짓기가 틀린 것이다.
 - 8 Hz: 대역은 10 Hz(시뮬 시계 타이머)라 벽시계로 10 × RTF ≥ 9 Hz. 1 Hz는 실행기 지연 여유.
+- 간격 0.3 s: 평균만 보면 중간의 긴 끊김을 놓친다. 주기 0.1 s의 세 배이고 받는 쪽 stale 0.5 s보다 짧아, 이보다 길면 정상 판에서도 받는 쪽이 "모름"으로 바뀔 수 있다.
 - 3번 비율 1.0: 판단 결과가 한 번도 오지 않으니 pode_fsm은 늘 "모름"이어야 한다.
-- 4번 Δ 한도 (0.5 + 0.2) ÷ RTF + 0.1 s:
+- 4번 Δ 한도 0.5 ÷ min(RTF, 1) + 0.2 + 0.1 s:
   - 마지막 detection은 종료 전에 받았다(받은 시각 ≤ 종료 시각).
   - pode_fsm은 마지막으로 받은 뒤 `vision_stale_s` 0.5 s가 지나면 "모름"으로 본다. 그 뒤 첫 RobotState는 `state_rate_hz` 5 Hz라 0.2 s 안에 나간다.
-  - 두 시계가 시뮬 시계(`use_sim_time`)면 벽시계로는 ÷ RTF만큼 길어진다(pode_fsm 수신 갈래가 어느 시계로 재는지 모르므로 긴 쪽). [추측]
+  - [확정] 상태 발행 타이머는 steady clock이다(`pode_fsm/node.py` 246~250줄). 그래서 0.2 s는 RTF로 나누지 않는다.
+  - [추측] stale 0.5 s를 수신 갈래가 어느 시계로 재는지 모른다. 시뮬 시계면 벽시계로 ÷ RTF, 벽시계면 0.5 s 그대로라 둘 중 긴 쪽(÷ min(RTF, 1))을 쓴다. RTF는 녹화 전체 평균이다.
   - 0.1 s: kill 명령과 `date` 사이, 녹화 수신 지연 여유.
   - 아래 한도는 두지 않는다. 마지막 detection이 종료보다 최대 0.1 s 앞일 수 있어 0.5 s보다 짧게 나올 수 있다.
 - 종료 뒤 detection 0개(0.1 s 뒤로): 대역 프로세스가 실제로 멈췄는지 본다.

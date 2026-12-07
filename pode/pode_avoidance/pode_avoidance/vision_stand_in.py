@@ -100,8 +100,10 @@ class VisionStandIn(Node):
                 continue
             p, q, s = marker.pose.position, marker.pose.orientation, marker.scale
             if marker.type == Marker.CUBE:
+                cylinders.pop(key, None)  # 같은 id가 모양을 바꾸면 앞 모양은 지운다
                 boxes[key] = box_from_marker(p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z)
             elif marker.type == Marker.CYLINDER:
+                boxes.pop(key, None)
                 cylinders[key] = disc_from_marker(p.x, p.y, s.x)
 
     def on_pose(self, msg: Odometry):

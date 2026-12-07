@@ -126,7 +126,7 @@ def test_the_bound_grows_when_the_simulation_is_slower():
     for s in rec["states"]:
         s["stamp"] = 100.0 + 0.95 * (s["t"] - rec["states"][0]["t"])
     delay = next(c for c in jd.judge(rec, "stop")["checks"] if c["name"] == "unknown_delay_s")
-    assert delay["bar"] == f"<= {0.7 / 0.95 + 0.1:.3f}"
+    assert delay["bar"] == f"<= {0.5 / 0.95 + 0.2 + 0.1:.3f}"
 
 
 def test_stop_without_a_kill_time_is_a_usage_error():
@@ -149,3 +149,25 @@ def test_poly_gap_basics():
     assert jd.poly_gap(sq, [(2, 0), (3, 0), (3, 1), (2, 1)]) == pytest.approx(1.0)
     assert jd.poly_gap(sq, [(0.5, 0.5), (3, 0.5), (3, 0.6)]) == 0.0
     assert math.isclose(jd.shape_gap(sq, {"type": "cylinder", "x": 3.0, "y": 0.5, "r": 0.5}), 1.5)
+
+
+def test_a_gap_in_the_detections_fails_even_if_the_average_is_high():
+    rec = record(["object"] * 30, det_rate=20.0)
+    rec["detections"] = [d for d in rec["detections"] if not 3.0 < d["t"] < 3.5]
+    assert failed(jd.judge(rec, "object")) == ["detection_max_gap_s"]
+
+
+def test_contact_counts_only_while_the_shape_is_placed():
+    rec = record(["object"] * 30)
+    rec["truth"].insert(0, {"t": -1.0, "x": 1.0, "y": 0.0, "yaw": 0.0})  # 놓이기 전 그 자리
+    rec["shapes"][0] = {**BOX, "since": 0.0}
+    assert jd.judge(rec, "object")["verdict"] == "PASS"
+
+
+def test_the_stop_bound_uses_the_wall_state_timer():
+    # 상태 타이머는 steady clock: RTF가 1보다 크면 stale 0.5 s(벽시계 쪽이 더 김)를 쓴다
+    rec = _stop(["object"] * 30, ["object"] * 3 + ["unknown"] * 12)
+    for s in rec["states"]:
+        s["stamp"] = 100.0 + 1.2 * (s["t"] - rec["states"][0]["t"])
+    delay = next(c for c in jd.judge(rec, "stop")["checks"] if c["name"] == "unknown_delay_s")
+    assert delay["bar"] == "<= 0.800"
