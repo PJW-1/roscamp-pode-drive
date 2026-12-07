@@ -69,7 +69,7 @@ def test_a_docked_robot_is_measured_from_the_dock_without_the_margin():
 
 
 def stopped_short_of_o_out(params=P):
-    """출고를 마친 pode1이 O_OUT에 0.04 m 못 미쳐 서고, 다음 goal을 받아 제자리에서 돈다."""
+    """출고를 마친 pode1이 O_OUT에 0.04 m 못 미쳐 서고, 다음 goal을 받아 제자리에서 돈다(다음 edge 허락받음)."""
     world = Harness(layout="v7", starts={"pode1": "O", "pode2": "P-2", "pode3": "P-3"},
                     params=params)
     world.report()
@@ -92,23 +92,41 @@ def stopped_short_of_o_out(params=P):
     return world
 
 
+def held_standing(world):
+    """다음 edge 허락이 없이 선 로봇(허락을 기다림)으로 보고 셋을 처리한 뒤 쥔 구역."""
+    m = world.traffic._robots["pode1"]
+    m.route.granted = m.route.done
+    for _ in range(P.release_confirm_samples):
+        world.traffic._release_behind(m)
+    return world.view("pode1")["held"]
+
+
+@pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
+def test_a_robot_leaving_its_node_is_measured_from_its_report_even_within_the_margin(order):
+    """O_OUT 0.04 m 앞이라도 다음 edge를 허락받아 떠나는 중이면 보고 위치(구역에서 0.105 m)로 잰다."""
+    world = stopped_short_of_o_out(replace(P, use_order_model=order))
+    m = world.traffic._robots["pode1"]
+    assert m.route.done < m.route.granted
+    assert "OUT_DOCK" in world.view("pode1")["held"]
+    assert not world.problems
+
+
 @pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
 def test_a_robot_standing_within_the_margin_of_its_node_is_measured_from_the_node(order):
-    """O_OUT에 0.04 m 못 미쳐 선 로봇도 지점 좌표로 재어 출고 구역을 놓는다(지점이 구역에서 0.135 m 넘게 떨어져 있다)."""
+    """O_OUT에 0.04 m 못 미쳐 서서 허락을 기다리는 로봇은 지점 좌표로 재어 출고 구역을 놓는다(지점이 구역에서 0.135 m 넘게 떨어져 있다)."""
     world = stopped_short_of_o_out(replace(P, use_order_model=order))
-    assert "OUT_DOCK" not in world.view("pode1")["held"]
-    assert not world.problems
+    assert "OUT_DOCK" not in held_standing(world)
 
 
 @pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
 def test_a_robot_farther_than_the_margin_from_its_node_is_measured_from_its_report(order):
     world = stopped_short_of_o_out(replace(P, release_margin_m=0.03, use_order_model=order))
-    assert "OUT_DOCK" in world.view("pode1")["held"], "0.04 m from the node, 0.105 m from the zone"
+    assert "OUT_DOCK" in held_standing(world), "0.04 m from the node, 0.105 m from the zone"
 
 
 def test_a_record_made_with_zone_clear_m_measures_a_standing_robot_from_its_report():
     world = stopped_short_of_o_out(replace(P, zone_clear_m=0.11))
-    assert "OUT_DOCK" in world.view("pode1")["held"]
+    assert "OUT_DOCK" in held_standing(world)
 
 
 def test_the_margin_is_a_parameter():
@@ -245,7 +263,7 @@ def late_report_after_backing_out(order: bool):
 
 @pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
 def test_the_late_report_case_is_set_up_as_seen_in_the_field(order):
-    """아래 xfail 시험의 앞 조건. xfail이 앞 단언의 실패를 가리지 않게 따로 본다."""
+    """아래 시험의 앞 조건을 따로 본다."""
     world, held_at_done = late_report_after_backing_out(order)
     site, x_w = world.site, world.site.node_pose("X_W")
     assert "WORK_DOCK" in held_at_done
@@ -262,7 +280,6 @@ def test_the_late_report_case_is_set_up_as_seen_in_the_field(order):
         "the next goal goes up past the dock through X_W")
 
 
-@pytest.mark.xfail(strict=True, reason="남은 점: 끝낸 뒤 늦은 보고가 노드 앞이면 노드 좌표로 잰다")
 @pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
 def test_a_late_report_at_the_node_after_backing_out_does_not_free_the_dock(order):
     world, _ = late_report_after_backing_out(order)
