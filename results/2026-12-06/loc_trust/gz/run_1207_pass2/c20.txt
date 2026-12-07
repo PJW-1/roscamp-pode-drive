@@ -1,0 +1,26 @@
+# c20: 원본 WSL ~/gz_runs/loc_trust_gz/c20/launch.log (273 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true amcl_start_offset:=pode1:0,0,20
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-10-55-41-610561-DESKTOP-6OULORO-6907
+## start pose check on (JUDGING_NOTES 1)
+66:[pode_fsm_node-12] [INFO] [1796608544.746384199] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+67:[pode_fsm_node-7] [INFO] [1796608544.768160199] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+68:[pode_fsm_node-17] [INFO] [1796608544.783643200] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+## 시작 확인 사건 ~ wait_ready 결과
+114: [pode_fsm_node-7] [INFO] [1796608551.538855516] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-17] [INFO] [1796608551.612992216] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-12] [INFO] [1796608551.613149516] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-17] [INFO] [1796608553.866555320] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+118: [component_container_isolated-5] [WARN] [1796608554.222214420] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 2.892000 but the latest data is at time 2.880000, when looking up transform from frame [base_footprint] to f
+119: [pode_fsm_node-7] [WARN] [1796608554.223879520] [pode1.pode_fsm]: START_POSE_SUSPECT score=0.15<0.60 at (0.64, 0.10, 110 deg); stays LOCALIZING, no goals
+120: [pode_fsm_node-7] [WARN] [1796608554.224393520] [pode1.pode_fsm]: start pose recovery: AMCL set to P-3 (0.64, 0.10, 90 deg), best P-3 (P-3=0.96 P-2=0.31 P-1=0.28)
+121: [pode_fsm_node-12] [INFO] [1796608554.314833121] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+122: [pode_fsm_node-7] [INFO] [1796608556.342343723] [pode1.pode_fsm]: start pose trusted: score 0.98 over 84 beams at (0.64, 0.10, 90 deg)
+123: [pode_fsm_node-7] [INFO] [1796608556.342638223] [pode1.pode_fsm]: START_POSE_RECOVERED score=0.98 at (0.64, 0.10, 90 deg)
+124: [wait_ready-19] [INFO] [1796608557.463978725] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+## 1회차 결함 흔적 수(launch.log 전체): 'Logger severity cannot be changed' 0, 'ValueError' 0, 'Traceback' 0, pode_fsm 'process has died' 0
+## wait_ready 결과 줄 124, 첫 SIGINT 줄 126(240 s INT)
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## Traceback 줄과 끝 예외 줄(모두 INT 뒤인지 줄 번호로 비교)
+## pode_fsm process has died(launch.log)
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-10-55-41-610561-DESKTOP-6OULORO-6907/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)
