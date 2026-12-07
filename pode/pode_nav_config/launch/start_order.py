@@ -19,6 +19,7 @@ def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: F
     STARTUP 바로 앞에서 서버를 다시 보고(plan_keep은 respawn한다), manager의 답은 시간
     상한 없이 기다린다(5초마다 경고). STARTUP이 실패로 답하면 RESET을 보내고, RESET이 성공으로
     답해야 서버를 다시 기다려 다시 켠다. RESET도 실패하면 더 하지 않는다(주행 쪽은 꺼진 채).
+    답 대신 예외가 오면(모름) RESET도 다시 STARTUP도 하지 않고 멈춘다.
     성공한 뒤에는 다시 보내지 않는다. node는 다른 곳에서 spin되고 있어야 한다(응답을 받으려고).
     켰으면 참, 멈추거나 포기하면 거짓."""
     from nav2_msgs.action import ComputePathToPose
@@ -36,8 +37,15 @@ def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: F
     client = node.create_client(ManageLifecycleNodes, f"{manager}/manage_nodes")
 
     def call(command, what):
-        """manager의 답(참·거짓). launch가 멈추면 None, 답 대신 예외면 거짓으로 본다."""
-        future = client.call_async(ManageLifecycleNodes.Request(command=command))
+        """manager의 답(참·거짓). 보내지 못하면 거짓. launch가 멈추거나 답 대신 예외(모름)면
+        None이다: 그때는 더 보내지 않는다."""
+        if stopped():
+            return None
+        try:
+            future = client.call_async(ManageLifecycleNodes.Request(command=command))
+        except Exception as error:  # noqa: BLE001  요청이 가지 않음: 실패 답과 같다
+            logger.error(f"{manager} {what} could not be sent: {error!r}")
+            return False
         begun = said = time.monotonic()
         while not future.done():
             if stopped():
@@ -48,11 +56,14 @@ def start_after_server(node, server, manager, delay_s, logger, stopped=lambda: F
                 logger.warning(f"{manager} {what} has not answered after"
                                f" {said - begun:.0f} s, still waiting")
             time.sleep(POLL_S)
+        if stopped():
+            return None
         try:
             return bool(future.result().success)
-        except Exception as error:  # noqa: BLE001  답을 받지 못함: 다시 보내지 않는다
-            logger.error(f"{manager} {what} gave no answer: {error!r}")
-            return False
+        except Exception as error:  # noqa: BLE001  manager 쪽 상태를 모름: 다시 보내지 않는다
+            logger.error(f"{manager} {what} gave no answer: {error!r}, state unknown,"
+                         " navigation may stay off, restart the robot launch")
+            return None
 
     try:
         started = said = time.monotonic()
