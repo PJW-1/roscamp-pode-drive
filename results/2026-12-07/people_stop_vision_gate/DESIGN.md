@@ -61,8 +61,8 @@
 
 ## 7. 다음 차례
 
-1. (이 커밋) 판단 함수 · 단위 시험 · 플러그인 연결 · 연결 시험, 판 전 기준 초안과 Gazebo 판 스크립트.
-2. 주 세션이 기준 초안을 확정 · 커밋하고, 시뮬 대역(`feat/vision-stand-in-detections-2026-12-07`의 `publish_detections`)과 이름을 맞춘다.
+1. (끝남) 판단 함수 · 단위 시험 · 플러그인 연결 · 연결 시험, 판 기준(`criteria.md`)과 Gazebo 판 스크립트. 비전 대역 갈래를 합치고, nav_bench 대역을 `bench_node --markers`로 비전 대역에 보이게 했다.
+2. 주 세션이 `criteria.md`의 숫자를 확정 · 커밋한다.
 3. Gazebo nav_bench 판(끔 · 사람 · 상자 칸).
 4. 실물 연결: launch 인자(`nav2.launch.py`, `real_pode.launch.py`)에 스위치를 더하고, 상한 없이 켤 때도 행동 트리 사본을 만들지 정한다. 로봇에 `ros-jazzy-vision-msgs` 설치 확인.
 5. 관제 쪽: `obstacle_kind`로 object BLOCKED면 `blocked_mark_s`를 줄이는 안(다른 갈래, 사용자 결정).

@@ -1,7 +1,7 @@
-# 비전 종류 게이트 Gazebo 판: 판 전 기준 초안 (2026-12-07)
+# 비전 종류 게이트 Gazebo 판: 판 전 기준 (2026-12-07)
 
-- 초안이다. 판 전에 주 세션이 확정해 커밋한다. 판을 본 뒤에는 숫자와 규칙을 바꾸지 않는다.
-- 설계 `DESIGN.md`. 판 스크립트 `run_gz.sh`, 판정 `judge.py`, 장면 `vision_gate_bench.yaml`(people_stop.yaml 사본 + 상자 `b_long`), 켬 덮기 `gate_on_overrides.yaml`.
+- 상태: **주 세션 확정 대기.** 주 세션이 이 숫자를 확정해 커밋한 뒤 판을 돈다. 판을 본 뒤에는 숫자와 규칙을 바꾸지 않는다. 바꿔야 하면 까닭과 바꾸기 전 판정을 맨 아래 "바꾼 기록"에 함께 남긴다.
+- 설계 `DESIGN.md`. 판 스크립트 `run_gz.sh`, 판정 `judge.py`, 연결 시험 `test_wiring.py`, 장면 `vision_gate_bench.yaml`(people_stop.yaml 사본 + 상자 `b_long`), 켬 덮기 `gate_on_overrides.yaml`.
 
 ## 1. 지금 값 (상자 → 막힘 보고까지)
 
@@ -13,17 +13,21 @@
 
 - 상자 장면을 상자로 잰 기록은 없다. 이 판의 끔 칸 `b_long`이 그것을 잰다(V1, V5의 기준선).
 
-## 2. 칸
+## 2. 칸, 판 수, 순서, 걸리는 시간
 
-모든 칸: `people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=10`, `BENCH_PEOPLE_DIAG=1`, 장면마다 5판, 도메인 61, `lidar_noise` 0.003(run_bench 기본). 상한 10 s를 모든 칸에 주는 까닭: 행동 트리 사본(상한 표지 문)은 launch가 상한이 0이 아닐 때만 만든다. 그래서 게이트 실패도 복구 없이 끝나려면 상한이 켜져 있어야 한다(설계 5절).
+모든 칸: `people_stop:=true people_stop_hold:=true people_stop_diag:=true people_stop_ahead:=true people_stop_wait_cap_s:=10`, `BENCH_PEOPLE_DIAG=1`, `BENCH_MARKERS=1`, controller `FollowPathGoal`, 장면마다 5판, 도메인 61, `lidar_noise` 0.003(run_bench 기본). Gazebo는 `flock /home/ane/ros2camp/academy_1207_pm/gz.lock` 안에서 장면마다 하나 띄운다. 원자료 `/home/ane/gz_runs/eve1207/b3/<칸>/`.
 
-| 칸 | 덮기 | 장면 |
-|---|---|---|
-| 끔 | 없음(게이트 끔) | `p_long`(사람 대역 30 s 섬), `b_long`(같은 길 · 시각의 상자) |
-| 사람 | `gate_on_overrides.yaml`(게이트 켬) | `p_long`, `p_stand`(사람 5 s 섬 뒤 떠남) |
-| 상자 | 같음 | `b_long` |
+상한 10 s를 모든 칸에 주는 까닭: 행동 트리 사본(상한 표지 문)은 launch가 상한이 0이 아닐 때만 만든다. 그래서 게이트 실패도 복구 없이 끝나려면 상한이 켜져 있어야 한다(설계 5절).
 
-비전 대역 `vision_stand_in`(`publish_detections:=true`)을 판 내내 띄운다. 원기둥 → person, 상자 → object로 낸다고 가정한다.
+| 순서 | 칸 | 게이트 | 장면 × 판 | 보는 것 |
+|---|---|---|---|---|
+| 1 | 끔(`off`) | 끔(덮기 없음) | `p_long` × 5, `b_long` × 5 | 기준 측정: 지금 동작의 상한 끝(사람 대역 · 상자) |
+| 2 | 사람(`person`) | 켬(`gate_on_overrides.yaml`) | `p_long` × 5, `p_stand` × 5 | 지금 TT-73과 같은 기다림 · 재출발 |
+| 3 | 상자(`box`) | 켬 | `b_long` × 5 | 기다리지 않고 바로 끝남 |
+
+- 합계 장면 5번(Gazebo 5번), 판 25개.
+- 대역 표시: `bench_node --markers`가 대역 자세를 상자는 `/sim/obstacle_markers` CUBE, 원기둥은 `/sim/person_markers` CYLINDER(map 틀, reliable · transient local)로 낸다. 비전 대역 `<ws_b3 install>/pode_avoidance/lib/pode_avoidance/vision_stand_in --ros-args -r __ns:=/pode1 -p use_sim_time:=true -p publish_detections:=true`가 모양으로 상자 → object, 원기둥 → person을 낸다(`test_wiring.py`가 이 사슬을 Gazebo 없이 확인). 비전 대역은 장면마다 새로 띄우고 끝에 끈다.
+- 걸리는 시간 추정: G10 상한 칸 재판(같은 PC, `p_long` 5판, 상한 10 s)이 Nav2 다시 띄우기 1번을 포함해 벽시계 11분 21초였다(`/home/ane/gz_runs/a1207pm/G10/cap1.log` 17:29:34 → 17:40:55, RTF 0.255). 장면 하나를 8 ~ 12분으로 잡으면 5장면 **약 40 ~ 60분**이다. 상자 칸은 판이 짧아(기다림 시작 뒤 1 s 안에 끝) 조금 덜 걸린다. 판 앞 단위 · 연결 시험 약 2분.
 
 ## 3. 기준 (`judge.py`)
 
@@ -45,8 +49,11 @@
 - `pode_fsm` · 관제와 함께일 때 BLOCKED가 3 s에서 약 2 s로 당겨지는지(설계 5절 추정). nav_bench에는 `pode_fsm`이 없다.
 - 실물 비전(YOLO)의 오분류율. 대역은 늘 맞게 낸다.
 
-## 5. 판 전에 풀 일 (주 세션)
+## 5. 판 전에 확인할 것 (주 세션)
 
-1. **마커 출처 없음** [확정]: nav_bench의 움직이는 대역(`bench_node.py` `push_poses`)은 Gazebo `set_pose_vector`로만 옮기고 ROS 마커를 내지 않는다. 비전 대역은 `/sim/obstacle_markers`(상자) · `/sim/person_markers`(원기둥) 마커로만 물체를 안다(`feat/vision-stand-in-detections-2026-12-07`의 `vision_stand_in.py`). 그래서 지금 그대로면 대역이 아무것도 내지 않고, 상자 칸은 `no_kind_in_band`로 끔과 같게 끝난다. `run_gz.sh`는 `VG_MARKER_CMD`(대역 자리를 마커로 내는 명령)가 비면 멈춘다. bench_node에 마커 내기를 더하거나 따로 노드를 두어야 한다.
-2. 비전 대역 실행 이름과 인자(`VG_STANDIN_CMD` 기본값)를 그 갈래에 맞춘다. `pode_avoidance`를 `ws_b3`에 빌드해야 한다.
-3. `gate_on_overrides.yaml`이 플러그인에 닿는지는 launch 함수로 확인했다(`sim_nav_params` → `with_people_stop` 뒤 `FollowPathGoal.people`에 `vision_kind_gate: true`가 남음). 판에서는 `run_gz.sh`가 launch 출력의 "vision kind gate on" 줄 수를 칸마다 적는다(끔 0, 켬 > 0이어야 한다).
+1. `ws_b3` install(`/home/ane/ros2camp/eve1207/ws_b3/install`)이 판 코드 커밋으로 빌드됐는지. `run_gz.sh <커밋>`은 그 커밋 뒤에 `pode pc sim interfaces tools/nav_bench`가 바뀌었으면 멈춘다. 다만 install이 그 커밋으로 빌드됐는지는 보지 않는다. 판 전에 다시 빌드하면 안전하다.
+2. `gate_on_overrides.yaml`이 플러그인에 닿는지는 `test_wiring.py`가 launch 함수로 확인한다(`sim_nav_params` → `with_people_stop` 뒤 `FollowPathGoal.people`에 `vision_kind_gate: true`가 남음). 판에서는 `run_gz.sh`가 launch 출력의 "vision kind gate on" 줄 수를 칸마다 센다. 끔은 0, 켬은 1 이상이 아니면 0이 아닌 값으로 끝난다.
+
+## 바꾼 기록
+
+(없음)

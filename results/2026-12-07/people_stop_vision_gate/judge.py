@@ -1,4 +1,4 @@
-"""비전 종류 게이트 Gazebo 판 판정(기준 criteria_draft.md). 칸 off · person · box의 판 기록을 읽어 V0 ~ V5를 센다.
+"""비전 종류 게이트 Gazebo 판 판정(기준 criteria.md). 칸 off · person · box의 판 기록을 읽어 V0 ~ V5를 센다.
 사용: python3 judge.py --config vision_gate_bench.yaml --root <원자료 폴더(off/ person/ box/ 아래 legs/)> [--cap 10]"""
 import argparse
 import dataclasses
