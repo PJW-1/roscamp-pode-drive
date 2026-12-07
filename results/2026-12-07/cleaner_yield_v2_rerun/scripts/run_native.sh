@@ -25,6 +25,12 @@ for item in "${ORDER[@]}"; do
   [ -e "$R/STOP_${sc}_${ce}" ] && { log "$n: cell stopped"; continue; }
   [ -e "$R/$n" ] && { log "$n: exists, skip"; continue; }
   for try in 1 2; do
+    # run_yield.sh는 아무 gz sim이나 돌면 멈춘다: 다른 세션의 gz sim이 끝날 때까지 기다린다(2 s마다, 2시간까지)
+    w=0
+    while pgrep -f "gz sim" > /dev/null && [ $w -lt 3600 ]; do
+      [ $((w % 150)) = 0 ] && log "$n: other gz sim running ($(pgrep -af 'gz sim' | cut -c1-120 | head -1)), waiting $(date +%T)"
+      sleep 2; w=$((w + 1))
+    done
     bash "$S/run_yield.sh" "$sc" "$ce" 1 "$i"; rc=$?
     log "$n try $try rc=$rc $(date -Is)"
     [ -e "$R/STOP_ALL" ] && { log "STOP_ALL: $(cat "$R/STOP_ALL")"; exit 1; }
