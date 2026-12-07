@@ -204,8 +204,8 @@ def test_the_corner_into_the_line_is_checked_as_rounded():
     assert why.endswith("of the way to its start")
 
 
-def test_a_point_on_the_line_itself_does_not_refuse_the_corner():
-    # 다시 시도 줄은 막혔던 자리를 지나 치워졌는지 본다(V2): 줄 위의 점은 모서리 곡선으로 막지 않는다
+def test_a_point_beside_the_line_start_still_refuses_the_corner():
+    # 12-07 오후 v3_1: 줄 첫 구간 몸 틈 안의 점이라고 모서리 곡선을 빼 주면 그 곡선으로 상자 옆을 깎아 닿았다
     w = _world()
     w.to_line(3)
     m = w.t._robots[CLEANER_NAME]
@@ -213,7 +213,9 @@ def test_a_point_on_the_line_itself_does_not_refuse_the_corner():
     ux = 1.0 if b[0] > a[0] else -1.0
     here = (a[0], a[1] - 0.4)
     m.x, m.y = here
-    w.job.boxes = [(a[0] + ux * 0.10, a[1])]
+    # v3_1 줄 14: 시작 (0.505, 0.413)에서 아래로 꺾여 서쪽으로, 점 (0.41, 0.46)은 줄에서 0.0475 m, 곡선에서 0.047 m
+    w.job.boxes = [(a[0] + ux * 0.095, a[1] - 0.0475)]
+    assert _path_gap(w.job.boxes[0], [here, a]) >= _safe(w)
     leg = w.t._leg(LINE, "clean_line_3", [here, a, b], None, 3)
     out, why = w.t._way_refusal(m, w.job, leg, lambda: None)
-    assert why == "" and out is leg
+    assert why.endswith("of the way to its start")

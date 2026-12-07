@@ -1636,7 +1636,7 @@ class Cleaning:
                        else math.dist(self._clean_plan.grid.centre(cell), q))
             if limit <= 0:
                 continue
-            gap = limit if math.dist((m.x, m.y), q) < safe else min(limit + half, d_to - 1e-6)
+            gap = min(limit if math.dist((m.x, m.y), q) < safe else limit + half, d_to - 1e-6)
             out.append((q, gap))
         return tuple(out)
 
@@ -1652,16 +1652,16 @@ class Cleaning:
         if len(way) < 2:
             return ""
         safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
-        bare = plan.cov.rounded(way, plan.radius)
-        # 보낸 길은 시작점 모서리도 줄 · 다리 첫 구간과 함께 둥글게 돈다: 첫 구간 끝은 빼고 그 곡선까지 본다
-        first = pts[end:end + 2]
-        path = plan.cov.rounded([*way, first[-1]], plan.radius)[:-1] if len(first) == 2 else bare
+        # 보낸 길은 시작점 모서리도 줄 · 다리 첫 구간과 함께 둥글게 돈다: 첫 구간 끝은 빼고 그 곡선까지 본다.
+        # 첫 구간 뒤에 또 꺾이면 rounded처럼 첫 구간의 반까지만 쓴다
+        if end + 1 < len(pts):
+            a, b = pts[end], pts[end + 1]
+            nxt = b if end + 2 >= len(pts) else ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            path = plan.cov.rounded([*way, nxt], plan.radius)[:-1]
+        else:
+            path = plan.cov.rounded(way, plan.radius)
         for q in job.boxes:
-            limit = self._box_limit(m, q)
-            if _path_gap(q, path) >= limit:
-                continue
-            if len(first) == 2 and _path_gap(q, first) < safe and _path_gap(q, bare) >= limit:
-                # 점이 줄 · 다리 첫 구간 자체의 몸 틈 안이다(다시 시도 줄이 치웠는지 보러 가는 V2): 곡선은 보지 않는다
+            if _path_gap(q, path) >= self._box_limit(m, q):
                 continue
             return (f"known obstacle at ({q[0]:.2f}, {q[1]:.2f}) within the body gap "
                     f"({safe:.3f} m) of the way to its start")
