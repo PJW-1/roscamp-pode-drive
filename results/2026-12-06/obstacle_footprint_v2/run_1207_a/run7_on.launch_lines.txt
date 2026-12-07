@@ -1,0 +1,33 @@
+# 원본 launch.log에서 뽑은 줄: 로그 폴더, pode_fsm, RPP collision ahead, controller patience · 중단, 상자 놓기 · 치우기
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-09-39-49-559196-DESKTOP-6OULORO-185752
+[sim_obstacles-20] [INFO] [1796603990.734483638] [sim_obstacles]: 1 obstacles from /home/pjw/gg_build/w6-footprint/install/fleet_gz_sim/share/fleet_gz_sim/obstacles/d2_side_box.yaml, repeat every None s
+[pode_fsm_node-19] [INFO] [1796603991.080324338] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[pode_fsm_node-19] [INFO] [1796603995.957814434] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[sim_obstacles-20] [INFO] [1796604013.611516359] [sim_obstacles]: obstacle_1 on N_E->X_E at (1.71, 0.75) placed for 70 s
+[controller_server-8] [WARN] [1796604029.498293688] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.548275088] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.598351488] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.648271188] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.698321988] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.748266188] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.798309788] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.848274289] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.898248590] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.948276690] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604029.998275291] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.048272191] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.098281792] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.148263992] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.198286393] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.248270693] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.298294794] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.348267194] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.398274595] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.448280595] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796604030.498294496] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [ERROR] [1796604030.498368496] [pode1.controller_server]: Controller patience exceeded
+[controller_server-8] [WARN] [1796604030.501480096] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[pode_fsm_node-19] [INFO] [1796604030.502955696] [pode1.pode_fsm]: follow_path #1 aborted: 104 
+[pode_fsm_node-19] [INFO] [1796604030.505921296] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-19] [INFO] [1796604032.506291817] [pode1.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[sim_obstacles-20] [INFO] [1796604084.149599601] [sim_obstacles]: obstacle_1 on N_E->X_E removed

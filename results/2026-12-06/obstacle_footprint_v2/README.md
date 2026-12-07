@@ -178,3 +178,127 @@ python3 -m fleet_gz_sim.footprint_judge events <결과 폴더>/run*_*/events.csv
 
 - 2026-12-07, 판 전, 4.1절 결함 1 ~ 4 고침(사용자 결정: 고침-검토 4회째 허용), 커밋 SHA 3b3edd4e. 경로 정보는 `raw.path`(다리 계획 경로)를 썼다.
 - 2026-12-07, 판 전, Codex 1회차(`3b3edd4e..806797c0`) 지적 1 · 2 · 3 고침(앞보기 하한 0, 창 분모 0.5 s와 시작 걸친 구간 보간, 틈은 전체 표본 · 기다림과 지남만 `end_t` 이하), 4 기각(왕복 시험은 5표본 = 0.5 s 주기라 창 양 끝이 같은 자리이고 고치기 전 실패를 확인함), 커밋 SHA 78669259.
+
+## Gazebo 결과 (12-07) 칸 A
+
+칸 B(평소 주문 회귀)는 판 중, 다음 절에 적음.
+
+### 판정
+
+| 번호 | 통과 조건(3.1절) | 값 | 결과 |
+|---|---|---|---|
+| A1 | 켬 유효 5판 모두 `min_gap_present_m` > 0 | 켬 5판 0.0379 ~ 0.0465 m | 채움 |
+| A2 | 켬 유효 5판 모두 `succeeded` = 4 | 켬 5판 모두 4 | 채움 |
+| A3 | 켬 유효 5판 모두 `box_wait` 참 | 켬 5판 모두 참 | 채움 |
+| A4 | 끔 유효 5판 가운데 3판 이상 `box_failure` 참 또는 `min_gap_present_m` = 0 | 0/5(끔 5판 모두 `box_failure` 거짓, 틈 0.0346 ~ 0.0452 m) | **미달** |
+
+- 칸 A 결론: 켬은 선 옆 상자에서 닿지 않고 기다렸다 간다(A1 ~ A3 채움). 끔도 똑같이 기다렸다 갔다. **이 장면에서는 끔도 같은 결과이고, 발자국 판정의 효과는 보이지 않았다**(A4 미달, 3.1절 읽는 법).
+- 3.3절 종합(A1 ~ A3 · B1 ~ B3)은 칸 B가 끝나야 정한다. A4는 3.3절 종합 조건에 들지 않는다. 그래서 칸 B를 채우면 3.3절 글자대로는 "기본 끔으로 병합 가능, 켤 후보"가 된다. 다만 "켤 후보"의 근거인 효과는 이 판에서 보이지 않았다(아래 "사용자가 정할 것" 1번).
+- 판정 줄은 바꾸지 않았다.
+
+### 판 조건
+
+- 브랜치 `feat/obstacle-footprint-v2-2026-12-06`, 빌드 HEAD `90e4de73`(차례 사슬 로그 `build w6-footprint start 09:24:28 HEAD 90e4de73 dirty=[]`), 빌드 폴더 WSL `~/gg_build/w6-footprint`.
+- 2026-12-07 01:47에 시작한 차례 사슬의 아홉 번째 일 `g14a`. 시각은 사슬 로그(`chain1207.log`)에서 읽었다: 일 시작 09:24:28, 빌드 끝 09:25:12, 첫 판 시작 09:25:13, 마지막 판 drive_check 끝 09:49:05, 판정 도구 끝(`footprint_judge side_box done jrc=0`), 일 끝 09:49:14(`JOB g14a end rc=0`).
+- 판마다 같은 명령(3.1절 그대로): `one_pode.launch.py layout:=d2 start:=N_W obstacles:=d2_side_box fixed_line_collision_check:=true lidar_noise:=0.003 gui:=false rviz:=false fsm_block_footprint:=<true|false>`, `drive_check --plan side_box --wait-box 60 --timeout 200 --raw`. 판마다 launch를 새로 띄웠다.
+- 순서는 3.1절대로 끔 · 켬 · 켬 · 끔 · 끔 · 켬 · 켬 · 끔 · 끔 · 켬. 10판 모두 유효(`validity.txt`), 버린 판 · 더 돈 판 · 멈춘 판 없음. 메모리 안전장치는 판마다 앞 확인 `[guard] pre: ok`, 뒤 정리 `[guard] post: clean`(남은 메모리 WSL 15186 ~ 15201 MB, Windows 14903 ~ 16015 MB).
+- 판 시작(사슬 로그 `runN_* start`) · drive_check 끝(`drive_check rc`): run1_off 09:25:13 · 09:27:29, run2_on 09:27:33 · 09:29:51, run3_on 09:29:54 · 09:32:12, run4_off 09:32:15 · 09:34:32, run5_off 09:34:35 · 09:36:54, run6_on 09:37:31 · 09:39:46, run7_on 09:39:49 · 09:42:05, run8_off 09:42:08 · 09:44:25, run9_off 09:44:28 · 09:46:45, run10_on 09:46:48 · 09:49:05. drive_check 끝 코드는 모두 0.
+- 원본: WSL `~/gz_runs/footprint_a/`(판마다 `.json` · `.launch.log` · `.drive.log`, `validity.txt`, `side_box_judge.jsonl`, `judge.err` 0바이트). 작은 사본: `run_1207_a/`(아래 "사본").
+
+### 판마다 결과
+
+시각은 시뮬 시각(s). 상자는 10판 모두 시뮬 20.196 ~ 20.232 s에 놓이고 90.604 ~ 90.616 s에 치워졌다(`raw.boxes`). 첫 다리 sim/wall은 10판 모두 0.998이다(유효 판 기준 0.9 이상).
+
+| 판 | `block_footprint`(pode_fsm 파라미터 파일) | 첫 다리 sim / wall (s) | `min_gap_present_m` | 기다림 구간 t0 → t1 (길이) | 기다림 시작 자리 | RECOVERING | BLOCKED | 다시 MOVING | RPP collision 줄 | follow_path 중단 | local yield 진입 | 후진 | succeeded | `box_wait` | `box_failure` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| run1_off | false | 75.06 / 75.20 | 0.0346 | 36.432 → 90.576 (54.144) | (1.6263, 0.8425) | 37.06 | 39.06 | 93.96 | 24 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run2_on | true | 76.03 / 76.16 | 0.0403 | 36.324 → 90.576 (54.252) | (1.6207, 0.8485) | 37.40 | 39.40 | 94.32 | 31 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run3_on | true | 76.97 / 77.11 | 0.0426 | 36.180 → 90.576 (54.396) | (1.6254, 0.8561) | 36.78 | 38.78 | 94.08 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run4_off | false | 75.85 / 76.00 | 0.0452 | 36.468 → 90.612 (54.144) | (1.6242, 0.8575) | 37.04 | 39.04 | 94.14 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run5_off | false | 77.90 / 78.02 | 0.0364 | 36.324 → 90.612 (54.288) | (1.6237, 0.8426) | 37.10 | 39.10 | 93.80 | 24 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run6_on | true | 74.77 / 74.90 | 0.0379 | 36.648 → 90.576 (53.928) | (1.6196, 0.8420) | 37.20 | 39.20 | 94.10 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run7_on | true | 75.17 / 75.29 | 0.0382 | 36.576 → 90.576 (54.000) | (1.6169, 0.8396) | 37.20 | 39.20 | 93.90 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run8_off | false | 75.78 / 75.90 | 0.0434 | 36.396 → 90.576 (54.180) | (1.6222, 0.8512) | 36.98 | 38.98 | 94.48 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run9_off | false | 75.82 / 75.94 | 0.0427 | 36.252 → 90.576 (54.324) | (1.6269, 0.8561) | 36.78 | 38.78 | 93.88 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+| run10_on | true | 77.04 / 77.16 | 0.0465 | 36.324 → 90.576 (54.252) | (1.6178, 0.8529) | 36.82 | 38.82 | 93.94 | 21 | 1 (104) | 1 | 0 | 4 | 참 | 거짓 |
+
+- 열 출처: `block_footprint`는 WSL `/tmp/launch_params_*`(`run_1207_a/params_block_footprint.txt`). 틈 · 기다림 · `box_wait` · `box_failure` · succeeded는 `side_box_judge.jsonl`. RECOVERING · BLOCKED · 다시 MOVING은 첫 다리 `raw.states`(`RobotState.stamp`). RPP collision 줄 · 중단 · local yield 진입(`state MOVING -> RECOVERING wait`) · 후진(`backup #`)은 판의 `launch.log` 줄 수.
+- 10판 모두 `blocked` 참, `passed_while_present` 거짓, `box_at_approach` 참, 기다림 구간은 하나씩이고 걸린 상태는 `[BLOCKED, RECOVERING]`이다. 네 다리 모두 성공했다.
+- 켬 · 끔 평균: 처음 RECOVERING 켬 37.08 s · 끔 36.99 s, 다시 MOVING 켬 94.07 s · 끔 94.05 s, 틈 켬 0.0411 m · 끔 0.0405 m. 두 쪽의 범위가 겹치고 상태 흐름이 같다.
+- 판 하나의 흐름(10판 같음, `launch.log`): RPP가 1.0 ~ 1.55 s(벽시계) 동안 `RegulatedPurePursuitController detected collision ahead!`를 21 ~ 31줄 낸다 → `Controller patience exceeded` → `[follow_path] [ActionServer] Aborting handle.` → pode_fsm `follow_path #1 aborted: 104` → `state MOVING -> RECOVERING wait (self-recovery attempts used 1)` → 정확히 2 s 뒤 `state RECOVERING -> BLOCKED` → 상자가 치워진 뒤 3.2 ~ 3.9 s(시뮬)에 다시 MOVING. 그 뒤로 collision 줄은 없다.
+- 판정 도구의 기다림 시작(36.18 ~ 36.65 s)이 RECOVERING(36.78 ~ 37.40 s)보다 0.5 ~ 1.1 s 이르다. RPP가 먼저 서서 "섬" 표본이 이어진 때부터 세기 때문이다. 기다림 끝 90.58 ~ 90.61 s는 상자가 치워진 때다(상자가 없으면 기다림으로 세지 않는다).
+- 둘째 다리(`N_E→X_E→O`, 상자 옆을 오름)는 10판 모두 상자가 치워진 뒤 돌았다(`box_min_m` 빈칸). 상자 옆 장면은 첫 다리에서만 났다.
+
+### 까닭
+
+#### 1. 끔 · 켬은 정말 다르게 설정됐다 [확정]
+
+- 경로: launch 인자 `fsm_block_footprint` → `one_pode.launch.py:105-112`가 `true`일 때만 `fsm_extra["block_footprint"] = "true"` → `launch_parts.py:339` `fsm_args.update(fsm_extra)` → `pode_fsm.launch.py` 인자 → pode_fsm 파라미터 `block_footprint`(`params_ros.py:41, 49`, 기본 `params.py:69` False).
+- 판에서 쓴 값: launch가 `/pode1/pode_fsm`에 넘긴 파라미터 파일 10개를 WSL `/tmp`에서 찾았다. 만든 시각이 판 시작 시각과 1 s 안에서 맞고, 끔 5판은 `block_footprint: false`, 켬 5판은 `block_footprint: true`다(`run_1207_a/params_block_footprint.txt`). 두 쪽 파일은 이 줄만 다르다.
+- 판 명령도 쪽마다 다르다: `gz_queue.sh` `job_g14a`의 `fp=false; [ "$c" = on ] && fp=true` → `fsm_block_footprint:=$fp`. 빌드는 HEAD `90e4de73`, 바뀐 파일 없음(`dirty=[]`).
+- 그래서 판은 유효하다. 같은 결과는 설정 실수가 아니다.
+- pode_fsm은 시작할 때 이 값을 로그에 찍지 않는다. 노드가 실제로 읽은 값(`ros2 param get`)은 판 중에 보지 않았다. 파라미터 파일이 노드 시작 인자로 넘어가므로 같은 값이라고 본다.
+
+#### 2. 끔에서 BLOCKED가 난 까닭
+
+3.1절 끝의 기대 [추측]은 "끔은 RPP collision ahead → FollowPath 중단 → 복구 2회 → 앞 판정 거짓이라 `NAV_ABORTED`"였다. 실제 끔 흐름은 켬과 똑같이 RPP 중단 → local yield 기다림 → BLOCKED → 상자가 치워진 뒤 다시 감이었다.
+
+(가) 상태 흐름이 코드의 어느 길인가 [확정, 코드와 로그 줄]
+
+1. RPP 충돌 검사(`nav2_params.yaml:128, 163, 198` `use_collision_detection: true`, 시뮬은 `fixed_line_collision_check:=true`로 켬)가 멈춘다. 두 쪽 모두 같다. 이것은 Nav2 쪽이고 `block_footprint`와 관계없다.
+2. controller patience가 지나 FollowPath가 104로 끝난다(`Controller patience exceeded` 다음 줄).
+3. pode_fsm `core.py:261`: 중단이고 아직 막힘 표시가 없고 `_can_recover`면 `_start_attempt`. 기본 `local_yield` True(`params.py:59`)라 복구 한도는 1(`recovery.py:19`)이고, 후진 · 다시 보내기 대신 `_start_yield`(`recovery.py:41-42`, `yield_moves.py:29-41`)로 간다. 이 단계는 앞 판정을 보지 않는다. 그래서 끔 · 켬이 같이 `RECOVERING wait`가 된다. 3.1절 기대의 "복구 2회(후진 · 다시 보내기)"는 `local_yield` 끔일 때의 길이었다.
+4. `yield_moves.py:44-66` `_watch_yield`: 기다리는 2 s(`local_wait_s` 2.0, `params.py:60`) 동안 앞 판정이 1 s(`block_clear_s`, `params.py:21`) 이어서 거짓이면 다시 보낸다(56-58행). 2 s가 다 가도록 그러지 않으면 상대 로봇이 없어 후진 거리 0 → `_yield_blocked`(63-65행)로 BLOCKED. 10판 모두 정확히 2 s 뒤 BLOCKED였으므로, **끔에서도 앞 판정이 1 s 이어서 거짓인 적이 없었다**.
+5. BLOCKED에서 `obstacle_watch.py:35-51`: `waiting_since`가 있어 앞 판정을 계속 보고, 1 s 이어서 거짓이면 다시 보낸다(52-65행). 끔도 상자가 치워질 때(90.6 s)까지 약 54 s 동안 다시 보내지 않았다. 다시 보낸 뒤 RPP 중단이 또 났다면 한도 1을 다 써서, `core.py:264`에서 앞 판정이 거짓이면 `NAV_ABORTED`였을 것이다. 중단은 판마다 1번뿐이다.
+6. 끔의 앞 판정은 `node.py:481-482`: `use_footprint`가 거짓이라 `obstacle_on(grid, points)`(`costmap.py:40`)만 쓴다. 앞 경로 0.5 m(`block_lookahead_m`)를 0.02 m 간격으로 뽑은 점 가운데 하나라도 local costmap 값이 99(`INSCRIBED`, `costmap.py:8`) 이상이면 막힘이다. 4 · 5는 이 판정이 54 s 동안 거의 늘 참이었다는 뜻이다.
+
+(나) 끔의 중심선 판정이 왜 상자를 막힘으로 봤는가 [추측, 설정으로 계산. local costmap은 기록하지 않아 직접 보지 못했다]
+
+- 1절은 "면이 0.045 m인 상자는 중심선에 99를 만들지 않는다 [추측]"이라 적었다. 이 장면의 격자 정렬에서는 맞지 않았다고 본다.
+- local costmap은 `odom` 틀(`nav2_params.yaml:315`), 칸 0.025 m(320행), 굴러가는 창이다. Nav2 굴러가는 창은 처음 원점에서 칸 단위로만 옮기므로 칸 경계가 odom의 0.025 m 배수에 놓인다고 본다. 시뮬 odom 원점은 출발 자세 `N_W` (0.35, 0.65, 방향 0)라고 본다.
+- 그러면 선 x = 1.63(map)은 odom 1.28로 칸 [1.275, 1.300)에 든다. 상자 서쪽 면 x = 1.675(map)는 odom 1.325로 **칸 경계에 꼭 놓인다**. 라이다 잡음(0.003 m)과 odom 표류 몇 mm로, 면에 맞은 점의 절반쯤은 한 칸 앞 [1.300, 1.325)에 치명 칸을 만든다.
+- 그 칸 중심과 선이 든 칸 중심은 0.025 m 떨어진다. 내접 반지름은 0.040 m(발자국 앞 변)라 inflation이 선의 칸을 253(내접), 곧 OccupancyGrid 99로 만든다. 대각 이웃도 0.035 m라 99다. 그래서 상자 옆 y 0.706 ~ 0.786 구간의 중심선 점이 99가 되고 `obstacle_on`이 참이다.
+- 반대로 면에 맞은 점이 모두 [1.325, 1.350)에 들면 두 칸(0.05 m) 떨어져 비용이 약 94로 99 밑이다. 그랬다면 3.1절 기대대로 끔이 `NAV_ABORTED`로 끝났을 것이다. 매 스캔 여러 빔이 면에 맞으므로 갱신마다 앞 칸에 든 점이 하나쯤은 있었다고 본다. 10판이 모두 같은 흐름인 것과 맞는다.
+- 켬은 `node.py:489` `blocked_on(...)`(중심선 판정 OR 발자국 판정)이라 이 장면에서는 두 판정 모두 참이다. 끔 · 켬의 차이가 결과에 드러날 틈이 없었다.
+
+#### 3. 이 장면이 효과를 보여 주지 못한 까닭과 필요한 장면 [추측]
+
+- 발자국 판정이 결과를 바꾸는 것은 "RPP는 서는데(몸 발자국이 치명 칸에 걸림) 중심선 판정은 거짓"인 경우뿐이다. 이 장면은 상자 면이 칸 경계에 놓여 중심선 판정도 참이 됐다. 그래서 두 쪽 모두 RPP가 세우고 pode_fsm이 기다렸다.
+- 그 틈은 좁다. 중심선 판정이 거짓이려면 치명 칸 중심이 선의 칸 중심에서 두 칸(0.05 m) 넘게 떨어져야 하고, 몸에 닿으려면 면이 선에서 0.056 m(반폭) 안이어야 한다. 0.025 m 칸에서 이 창은 격자 정렬에 따라 0 ~ 1 cm쯤이고, 출발 자세와 표류에 따라 달라질 수 있다.
+- 효과를 보려는 장면 제안:
+  1. 상자를 선에서 조금 더 민다. 이 출발 자세의 odom 격자에서는 면이 선에서 약 0.054 ~ 0.055 m(상자 `offset_m` -0.094 ~ -0.095)이면 면 점이 모두 두 칸 밖에 든다. 몸과의 겹침은 1 ~ 2 mm로 아주 작아 RPP가 서는지부터 확인해야 한다. 한 값보다 0.050 ~ 0.058 m를 몇 단계로 나눠 도는 편이 낫다.
+  2. 판마다 local costmap(`/pode1/local_costmap/costmap`)을 함께 기록하고, 같은 격자에서 `obstacle_on`과 `blocked_on`을 다시 계산해 "어느 시각에 두 판정이 달랐는가"를 직접 센다. 그러면 RPP 동작과 떼어 효과를 잴 수 있다.
+  3. 옆 상자 대신 몸이 선 밖으로 쓸리는 곳을 쓴다: 고정 경로 꺾임(`X_E`)의 제자리 회전에서 뒤 모서리(외접 0.0845 m)가 쓸리는 자리에 상자를 둔다. 중심선은 닿지 않고 몸만 닿는다. `footprint_view`의 끝 방향 판정이 그 경우를 겨냥한다(`obstacle_watch.py:114-122`).
+
+### [확정] / [추측] 정리
+
+- [확정] 10판 모두 유효, 끔 · 켬 설정이 판마다 달랐다(파라미터 파일), A1 ~ A3 채움, A4 0/5 미달, 끔 · 켬의 상태 흐름 · 시각 · 틈이 같은 범위다.
+- [확정] 두 쪽 모두 처음 멈춤은 RPP 충돌 검사다(`detected collision ahead` → `Controller patience exceeded` → 104).
+- [확정] 중단 뒤 RECOVERING은 앞 판정을 보지 않는 local yield 길이다. 그 뒤 BLOCKED가 2 s에 나고 54 s 이어진 것은 앞 판정이 그동안 1 s 이어서 거짓인 적이 없었다는 뜻이다(코드 길).
+- [추측] 끔의 중심선 판정이 참이 된 까닭은 상자 면이 local costmap 칸 경계에 놓여 inflation 내접 비용이 선의 칸까지 온 것이다. costmap을 기록하지 않아 직접 보지 못했다.
+- [추측] 3절 장면 제안은 계산만이고 돌려 보지 않았다.
+
+### 사본
+
+`run_1207_a/`(합쳐 약 140 KB):
+- `side_box_judge.jsonl`, `validity.txt`: 원본 그대로.
+- `runN_<on|off>.drive.log`: 원본 drive.log에서 다리 줄의 `raw.truth`(실제 자세 표본, 판마다 약 2100개)를 개수 · 처음 · 끝으로 줄이고, `raw.boxes`는 바뀐 때만 남겼다. 끝의 판 json 전체 출력은 뺐다. 틈 · 기다림을 다시 계산하려면 WSL 원본 `run*.json`이 있어야 한다.
+- `runN_<on|off>.launch_lines.txt`: launch.log에서 로그 폴더, pode_fsm 줄, RPP collision 줄, controller patience · 중단, 상자 놓기 · 치우기 줄만 뽑았다.
+- `params_block_footprint.txt`: 판마다 pode_fsm 파라미터 파일의 `block_footprint` 줄과 파일 하나의 전체.
+
+### 못 한 것
+
+- local costmap을 기록하지 않아 끔의 중심선 판정이 참이 된 칸을 직접 보지 못했다(2절 (나)는 계산).
+- pode_fsm이 실제로 읽은 `block_footprint`를 `ros2 param get`으로 보지 않았다(파라미터 파일로 확인).
+- 원본 판 json(판마다 약 330 KB)은 저장소에 넣지 않았다.
+- 칸 B는 판 중이라 쓰지 않았다. 3.3절 종합은 칸 B 뒤에 정한다.
+- Pi 4 측정(5절 1번)은 하지 않았다.
+
+### 사용자가 정할 것
+
+| # | 정할 것 | 선택지 | 제안 |
+|---|---|---|---|
+| 1 | 칸 B를 채웠을 때 3.3절 종합을 어떻게 읽을지 | (가) 글자대로 "기본 끔으로 병합 가능, 켤 후보" (나) "기본 끔으로 병합 가능, 효과는 아직 못 봄, 켤 후보 아님" | (나). 기본 끔 병합은 안전하다. 켜는 근거(효과)는 이 판에서 보이지 않았다 |
+| 2 | 효과를 보는 새 장면(칸 A2)을 돌릴지 | 3절 제안 1 · 2 · 3 가운데. 판 전 기준을 먼저 커밋한다 | 2(costmap 기록과 두 판정 다시 계산)를 1(상자 0.050 ~ 0.058 m)과 함께. 3은 그다음 |
+| 3 | A4를 바꿔 다시 판정할지 | 예: "끔에서 RPP가 선 뒤 pode_fsm이 기다렸어도 효과 없음으로 보지 않는다"처럼 바꾸기 | 하지 않는다. 결과를 본 뒤 통과 쪽으로 바꾸는 것은 **기준을 느슨하게 하는 것**이다. 3.3절도 결과를 본 뒤 판정 줄을 바꾸지 않는다고 정했다 |
+| 4 | 1절 "면 0.045 m 상자는 중심선에 99를 만들지 않는다 [추측]"과 3.1절 끝 기대(복구 2회)를 고쳐 적을지 | 이 절에 적은 것으로 둠 / 1절 · 3.1절에 이 절을 가리키는 한 줄을 더함 | 1절에만 한 줄을 더한다(3절 판정 줄은 그대로). 읽는 사람이 1절만 보고 잘못 알 수 있다 |
