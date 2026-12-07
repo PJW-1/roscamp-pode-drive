@@ -36,7 +36,7 @@ ARGS = {
     "fsm_follow_watch_s": ("", "pode_fsm follow_watch_s((가) FollowPath 다시 보내기 시간 s)."
                                " 비면 pode_fsm 기본(0, 끔)"),
     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
-    "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(false, 끔)"),
+    "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(true, 켬)"),
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),

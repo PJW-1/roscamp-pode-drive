@@ -216,7 +216,8 @@ def _need_launch():
         pytest.importorskip(name)
 
 
-def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState"):
+def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState",
+                 loc_trust="true"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -231,7 +232,7 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
-        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall)
+        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust)
     return mod._fsm(ctx), ctx
 
 
@@ -459,7 +460,7 @@ def generate_launch_description():
          "horizon_cap_mps": "0.1", "battery_topic": "", "battery_type": "BatteryState",
          "params_file": {params!r},
          "dock_aside": "false", "through_controller_id": "FollowPathThrough",
-         "follow_wall": "false"}}
+         "follow_wall": "false", "loc_trust": "true"}}
     return LaunchDescription([DeclareLaunchArgument(k, default_value=v) for k, v in d.items()]
                              + [OpaqueFunction(function=mod._fsm)])
 """
@@ -1624,3 +1625,45 @@ def test_cpu_log_refuses_bad_timing(tmp_path, bad):
     run = subprocess.run([sys.executable, str(KIT / "cpu_log.py"), "--out",
                           str(tmp_path / "x.csv"), *bad], capture_output=True, text=True)
     assert run.returncode == 2
+
+
+# ---- 시작 자리 확인: 기본 켬, LOC_TRUST=0이면 loc_trust:=false ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"LOC_TRUST": ""}, []), ({"LOC_TRUST": "1"}, []),
+                                         ({"LOC_TRUST": "0"}, ["loc_trust:=false"])])
+def test_start_loc_trust(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("loc_trust:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "false", "2", " 0"])
+def test_start_refuses_bad_loc_trust(tmp_path, value):
+    run, args = _start_args(tmp_path, {"LOC_TRUST": value})
+    assert run.returncode == 2 and "bad LOC_TRUST" in run.stdout and args is None
+
+
+def test_launch_declares_loc_trust_default_true_and_passes_it_to_pode_fsm():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch_lt", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "loc_trust"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "true"
+    assert "loc_trust" in _constant("FSM_ARGS")
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_launch_hands_loc_trust_to_pode_fsm(value):
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", loc_trust=value)
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert given["loc_trust"] == value

@@ -64,7 +64,8 @@ def _launch_like_node():
     return PodeFsmNode(namespace=NS, cli_args=[
         "--ros-args", "-r", "/tf:=tf", "-r", "/tf_static:=tf_static"],
         parameter_overrides=[Parameter("contract_file", value=str(CONTRACT)),
-                             Parameter("battery_topic", value="battery")])
+                             Parameter("battery_topic", value="battery"),
+                             Parameter("loc_trust", value=False)])
 
 
 def _event_handlers(node):

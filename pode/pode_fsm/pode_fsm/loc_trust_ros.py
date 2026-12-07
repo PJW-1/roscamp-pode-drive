@@ -1,5 +1,5 @@
 # ---- 시작 자리 확인(G11)의 ROS 쪽: 스캔 · AMCL 지도, 라이다 장착 위치, initialpose 보내기 ----
-# 판단은 loc_trust.StartCheck가 한다. loc_trust:=false(기본)면 이 파일은 쓰이지 않는다.
+# 판단은 loc_trust.StartCheck가 한다. loc_trust:=false면 이 파일은 쓰이지 않는다.
 from __future__ import annotations
 
 import math
@@ -34,7 +34,7 @@ SCAN_FRESH_S = 1.0  # 이보다 오래된 스캔은 쓰지 않는다(라이다�
 def declare_loc_trust(node):
     d = TrustParams()
     declare = node.declare_parameter
-    declare("loc_trust", False)
+    declare("loc_trust", True)
     declare("loc_trust_recover", True)
     declare("loc_trust_slots", V7_SLOTS)
     declare("loc_trust_scan_topic", "scan")

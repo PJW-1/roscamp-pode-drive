@@ -56,8 +56,8 @@ def generate_launch_description():
         DeclareLaunchArgument("follow_resend_max",
                               default_value=str(FsmParams().follow_resend_max),
                               description="한 목표에 다시 보내기 상한. 넘으면 실패로 끝냄"),
-        DeclareLaunchArgument("loc_trust", default_value="false",
-                              description="시작 자리 확인(G11). true면 라이다가 지도와 맞을 때까지"
+        DeclareLaunchArgument("loc_trust", default_value="true",
+                              description="시작 자리 확인(G11, 기본 켬). true면 라이다가 지도와 맞을 때까지"
                                           " LOCALIZING으로 두고, 틀리면 START_POSE_SUSPECT를 알린다"),
         DeclareLaunchArgument("loc_trust_recover", default_value="true",
                               description="loc_trust일 때 시작 자리 후보 중 확실한 하나로만 AMCL을"

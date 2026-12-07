@@ -64,7 +64,7 @@ def test_the_follow_watch_args_default_to_the_fsm_params():
 def test_the_start_pose_check_is_off_by_default_and_reaches_the_node():
     """시작 자리 확인(G11)은 loc_trust:=true로만 켠다."""
     d = defaults()
-    assert d["loc_trust"] == "false" and d["loc_trust_recover"] == "true"
+    assert d["loc_trust"] == "true" and d["loc_trust_recover"] == "true"
     text = LAUNCH.read_text(encoding="utf-8")
     for name, kind in (("loc_trust", "bool"), ("loc_trust_recover", "bool"),
                        ("loc_trust_slots", "str"), ("loc_trust_threshold", "float")):
