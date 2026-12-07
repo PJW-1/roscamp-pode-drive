@@ -53,3 +53,8 @@
 - `run_boards.sh`: `DOMAIN=85`를 `RUN_BOARDS_DOMAIN`으로 덮을 수 있게만 바꿨다(기본 85 그대로). 빌드 · 판 폴더는 원래 있던 `BUILD_DIR` · `RUNS_DIR`, 무거운 실행 잠금은 `RUN_BOARDS_LOCK=`(끔)으로 넘긴다. WSL용 `GALLIUM_DRIVER=d3d12`는 WSL에서만 켜지므로 이 PC에서는 넣지 않는다(소프트웨어 렌더링 변수 없음). 코드 해시는 네이티브 `git`으로 읽는다(`CODE_SHA` 불필요).
 - 새 감싸기 `results/2026-12-07/cleaner_static_v3_rerun/scripts/run_g9_native.sh`: 판마다 `precheck.sh 71`, `free -m`(available < 3000 MB면 기다림), `nvidia-smi`, 렌더링 환경 변수를 `wrapper.log`에 적고, `flock academy_1207_pm/gz.lock`으로 `run_boards.sh <판>`을 부른다. 판마다 판정 도구로 틀린 항목을 보고 4절의 "같은 실패 두 번"을 가린다. 끝에 모든 판을 같은 도구로 한 번에 판정해 `analysis.jsonl` · `judge.txt`를 남긴다.
 - 판 명령(`ros2 launch fleet_gz_sim gz.launch.py ...` 인자), bag 토픽, board_mover, 버린 판 · 관문 · PARAMSTOP 규칙, 판정 도구, 기준은 바꾸지 않았다.
+
+## 바꾼 기록
+
+- 2026-12-07 18:07, 판 다시 시작 전: 첫 묶음(판 코드 `bb864c96`)의 `v5_1` 합격 · `v3_1` 불합격(접촉 -6.3 mm) 뒤 `v3_2` 도중 멈췄다. 까닭: v3_1 접촉이 관제 고침의 예외(줄 첫 구간 몸 틈 안의 점이면 시작점 모서리 곡선을 보지 않음)에서 나왔다(다시 시도 줄 14 곡선이 점 (0.41, 0.46)에서 0.047 m). 관제 고침 `c37b2f0f`로 예외를 빼고(Codex 2회차 지적과 같음), 판 폴더를 `/home/ane/gz_runs/a1207pm/g9_superseded_1807/`로 옮긴 뒤 4절의 10판을 처음부터 다시 돈다. 판정 기준 · 판정 도구(`19accb90`) · 판 목록은 바꾸지 않았다. 첫 묶음 판은 판정에 넣지 않고 결과 README에 따로 적는다.
+- 같은 때 판 스크립트: 첫 묶음 v3_1에서 board_mover가 첫 `CLEAN_LAP_START`를 놓쳐 상자를 못 놓은 버린 판이 3번 중 2번 나와, 학원 PC 판에서는 mover를 launch 5 s 전에 띄운다(`519abef3`, 장면 · 놓는 때 · 판정은 그대로).
