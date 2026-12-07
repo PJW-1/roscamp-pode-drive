@@ -16,6 +16,11 @@
 - 점: 상자의 옆면 가운데 로봇 쪽을 보는 면 위의 점(간격 `step_m`)을 내고, 그 가운데 앞쪽 카메라 원뿔 안의 것만 남깁니다. 다른 상자에 가려지는지는 보지 않습니다. 점구름이 비지 않게 먼 점 하나(1000, 1000)를 늘 함께 냅니다.
 - 파라미터: `fov_deg`(70), `range_m`(1.0), `step_m`(0.02), `rate_hz`(10, 5 이상), `frame_id`(`map` 또는 `base_footprint`, 기본 `base_footprint`), `markers_topic`, `pose_topic`(비면 `/<로봇>/sim/truth`).
 - 켜는 법: `gz.launch.py vision_stand_in:=true`(로봇마다 프로세스 하나가 늘어납니다). 켜면 비전 관측원도 켜집니다.
+- 판단 결과(`publish_detections`, 기본 false): 켜면 같은 타이머마다 `vision/detections`(`vision_msgs/Detection3DArray`, reliable, depth 5)도 냅니다(회피 R10 형식). 끄면 발행자도 구독도 늘지 않습니다.
+  - 종류: `CUBE` 표시 → `object`, `CYLINDER` 표시 → `person`, `peer_robots`(쉼표 목록, 자기 이름은 뺌)의 `/<로봇>/sim/truth` → `robot`(몸은 발자국을 감싸는 0.116 × 0.112 m 사각형).
+  - 표시는 `markers_topic`과 `persons_topic`(기본 `/sim/person_markers`) 둘에서 받습니다. 둘은 따로 지워집니다(상자 쪽 `DELETEALL`이 사람 표시를 지우지 않음).
+  - 원뿔(`fov_deg`, `range_m`) 안의 것마다 detection 하나: 위치는 원뿔 안에 든 부분의 가장 가까운 표면 점(`base_footprint`, x 앞 +, y 왼쪽 +, z 0), `score` 1.0, `bbox.size` 0, `header.frame_id`는 늘 `base_footprint`. 시야가 비면 빈 메시지를 냅니다.
+  - `header.stamp`: 판단에 쓴 `/<로봇>/sim/truth`의 시각. 실물의 "판단에 쓴 영상의 시각"에 해당하는 것이 이 대역에서는 세계를 본 시각(자세 시각)이고, 점구름과 같은 시각이라 둘을 맞춰 볼 수 있습니다. 자세가 오기 전과 자세가 끊긴 동안에는 내지 않습니다(받는 쪽은 "모름"으로 봄).
 - 틀: 기본은 `base_footprint`입니다. costmap은 점까지의 거리를 점구름 틀의 원점에서 재므로, `map` 틀로 내면 `obstacle_max_range`(1.5 m)를 지도 원점에서 재서 경기장 대부분의 점이 버려집니다(2026-11-14에 기본을 바꿈).
 
 ## 시험
