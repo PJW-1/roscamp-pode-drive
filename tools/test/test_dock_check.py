@@ -48,23 +48,42 @@ def test_result_failure_or_mismatch_fails(status, success):
 
 
 def test_quiet_needs_zero_messages():
-    assert dc.judge_quiet(0, 5.0)[1].startswith("PASS 조용함:")
-    ok, line = dc.judge_quiet(1, 5.0)
+    assert dc.judge_quiet(0, 5.0, True)[1].startswith("PASS 조용함:")
+    ok, line = dc.judge_quiet(1, 5.0, True)
     assert not ok and line.startswith("FAIL 조용함:") and "1" in line
 
 
+def test_quiet_fails_when_the_window_was_not_fully_observed():
+    ok, line = dc.judge_quiet(0, 5.0, False)
+    assert not ok and line.startswith("FAIL 조용함:") and "끝까지" in line
+
+
+def test_quiet_count_uses_only_the_window_from_the_result():
+    stamps = [9.9, 10.0, 12.0, 15.0, 15.1]  # 결과 도착 10.0, 창 5 s
+    assert dc.count_in_window(stamps, 10.0, 5.0) == 3
+    assert dc.count_in_window([9.0], 10.0, 5.0) == 0
+
+
+@pytest.mark.parametrize("value", ["0", "4.9", "-1"])
+def test_quiet_s_below_five_is_refused(value):
+    with pytest.raises(SystemExit):
+        dc.parse_args(["--robot", "pode1", "--dock", "WORK", "--quiet-s", value])
+    assert dc.parse_args(["--robot", "pode1", "--dock", "WORK", "--quiet-s", "5"]).quiet_s == 5.0
+
+
 def test_cancel_accepted_canceled_and_false_passes():
-    ok, line = dc.judge_cancel(dc.CANCEL_OK, dc.CANCELED, False)
+    ok, line = dc.judge_cancel(dc.CANCEL_OK, True, dc.CANCELED, False)
     assert ok and line.startswith("PASS 취소:")
 
 
-@pytest.mark.parametrize("code,status,success", [
-    (dc.CANCEL_OK, dc.CANCELED, True),   # 취소 뒤 success=true
-    (dc.CANCEL_OK, dc.SUCCEEDED, False),  # 취소를 받고도 성공으로 끝남
-    (2, dc.SUCCEEDED, True),             # 취소 거절
+@pytest.mark.parametrize("code,listed,status,success", [
+    (dc.CANCEL_OK, True, dc.CANCELED, True),    # 취소 뒤 success=true
+    (dc.CANCEL_OK, True, dc.SUCCEEDED, False),  # 취소를 받고도 성공으로 끝남
+    (2, True, dc.SUCCEEDED, True),              # 취소 거절
+    (dc.CANCEL_OK, False, dc.CANCELED, False),  # 응답에 내 goal_id가 없음
 ])
-def test_cancel_wrong_outcome_fails(code, status, success):
-    assert dc.judge_cancel(code, status, success)[1].startswith("FAIL 취소:")
+def test_cancel_wrong_outcome_fails(code, listed, status, success):
+    assert dc.judge_cancel(code, listed, status, success)[1].startswith("FAIL 취소:")
 
 
 def test_exit_code_is_one_when_any_line_fails():
@@ -82,6 +101,7 @@ from rclpy.action import ActionServer
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 robot, mode, name = sys.argv[1], sys.argv[2], sys.argv[3]
+log = sys.argv[4] if len(sys.argv) > 4 else "/dev/null"
 rclpy.init()
 node = Node(name)
 pub = node.create_publisher(Twist, f"/{robot}/cmd_vel", 10)
@@ -93,7 +113,16 @@ def run(handle):
         for i in range(3):
             threading.Timer(0.5 * (i + 1), lambda: pub.publish(Twist())).start()
     return Dock.Result(success=True)
-ActionServer(node, Dock, f"/{robot}/dock", execute_callback=run)
+from rclpy.action import CancelResponse, GoalResponse
+def on_goal(_req):
+    if mode == "slow":  # 목표 응답을 늦게 준다
+        time.sleep(12.0)
+    return GoalResponse.ACCEPT
+def on_cancel(_h):
+    open(log, "w").write("cancel")
+    return CancelResponse.ACCEPT
+ActionServer(node, Dock, f"/{robot}/dock", execute_callback=run, goal_callback=on_goal,
+             cancel_callback=on_cancel)
 ex = MultiThreadedExecutor(); ex.add_node(node)
 try:
     ex.spin()
@@ -159,7 +188,7 @@ def ros(tmp_path):
 
 def run_tool(env, robot, *extra, timeout=90):
     p = subprocess.run([sys.executable, str(KIT / "dock_check.py"), "--robot", robot,
-                        "--dock", "WORK", "--quiet-s", "2", *extra],
+                        "--dock", "WORK", "--quiet-s", "5", *extra],
                        env=env, capture_output=True, text=True, timeout=timeout)
     return p.returncode, p.stdout + p.stderr
 
@@ -221,3 +250,14 @@ def test_no_server_fails_and_ends(ros):
     env, _, _ = ros
     code, out = run_tool(env, f"t{os.getpid()}e", "--wait-s", "2")
     assert code == 1 and "FAIL 서버:" in out, out
+
+
+def test_late_accepted_goal_is_cancelled(ros, tmp_path):
+    env, spawn, script = ros
+    robot = f"t{os.getpid()}f"
+    log = tmp_path / "cancel.log"
+    script("fake.py", FAKE, robot, "slow", "slow_dock", str(log))
+    time.sleep(2.0)
+    code, out = run_tool(env, robot, timeout=60)
+    assert code == 1 and "FAIL 목표:" in out, out
+    assert log.exists(), "늦게 받아들여진 목표가 취소되지 않음"
