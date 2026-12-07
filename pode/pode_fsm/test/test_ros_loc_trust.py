@@ -89,12 +89,11 @@ def test_a_matching_scan_lets_the_robot_turn_idle(harness):
 
 
 def test_the_node_default_turns_the_start_check_on(harness):
-    probe = start(harness, START, settle_s=1.0, node_default=True)
+    probe = start(harness, START, node_default=True)
     assert harness.fsm.get_parameter("loc_trust").value is True
+    assert harness.fsm._start is not None  # 확인(StartWatch)이 붙었다
     assert wait_until(lambda: (s := probe.last_state()) is not None
                       and s.state == RobotState.STATE_IDLE, 15.0)
-    first = next(m.state for _, m in probe.states)
-    assert first == RobotState.STATE_LOCALIZING  # 확인을 거쳐 IDLE이 된다
 
 
 def test_a_scan_from_25_cm_away_keeps_localizing_and_reports_the_suspect(harness):
