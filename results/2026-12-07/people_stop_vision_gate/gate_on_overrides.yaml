@@ -1,0 +1,6 @@
+# 비전 종류 게이트 켬(nav_overrides). with_people_stop이 people 아래 값을 지우지 않고 더한다
+controller_server:
+  ros__parameters:
+    FollowPathGoal:
+      people:
+        vision_kind_gate: true
