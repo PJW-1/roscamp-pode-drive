@@ -15,7 +15,8 @@ from conftest import CONTRACT, wait_until  # noqa: E402
 from fleet_interfaces.msg import RobotState  # noqa: E402
 from test_ros_fsm import start  # noqa: E402
 
-TOPIC = "/pode1/vision/detections"
+# 상대 이름이라 노드 이름 공간을 따른다: 시험 노드는 "/"에, 실물은 /podeN에 뜬다
+TOPIC = "/vision/detections"
 
 
 def _peer(harness):
@@ -46,6 +47,7 @@ def test_on_subscribes_to_vision_detections_and_keeps_the_message(harness):
     _, probe = start(harness, nav=False, vision_detections=True)
     node = harness.nodes[0]
     peer = _peer(harness)
+    assert node.get_namespace() == "/"
     assert wait_until(lambda: peer.count_subscribers(TOPIC) >= 1, 5.0)
     pub = peer.create_publisher(Detection3DArray, TOPIC, QoSProfile(depth=5))
     hyp = ObjectHypothesisWithPose()

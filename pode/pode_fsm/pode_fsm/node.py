@@ -59,6 +59,7 @@ from pode_fsm.params_ros import declare_fsm_params
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
+from pode_fsm.vision_kind import VisionParams, blocked_kind, from_msg
 
 # ---- 배터리 미상 값과 마커 발행 주기 ----
 UNKNOWN_BATTERY = -1.0
@@ -133,6 +134,11 @@ class PodeFsmNode(Node):
         declare("move_plan_change_m", plan_defaults.change_m)
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
+        vision_defaults = VisionParams()
+        declare("vision_detections", False)
+        declare("vision_stale_s", vision_defaults.stale_s)
+        declare("vision_score_min", vision_defaults.score_min)
+        declare("vision_match_m", vision_defaults.match_m)
         fsm_params, order_params = declare_fsm_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
@@ -180,6 +186,13 @@ class PodeFsmNode(Node):
         self._detail = ("", -math.inf)
         self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
         self._peer_xy: list[tuple[float, float]] = []
+        # 비전 판단 결과: 끄면 None, 받은 것은 (단조 시각, 판단 결과들)
+        self._vision: VisionParams | None = None
+        self._vision_rx = None
+        if get("vision_detections").value:
+            self._vision = VisionParams(stale_s=float(get("vision_stale_s").value),
+                                        score_min=float(get("vision_score_min").value),
+                                        match_m=float(get("vision_match_m").value))
 
         # ---- TF, 발행자, 구독자 만들기 ----
         self._tf = Buffer()
@@ -219,6 +232,11 @@ class PodeFsmNode(Node):
             msg_type, callback = kinds[kind]
             self.create_subscription(msg_type, get("battery_topic").value, callback,
                                      qos_profile_sensor_data)
+        if self._vision is not None:
+            # 켰을 때만 import: 끈 로봇은 vision_msgs가 없어도 뜬다
+            from vision_msgs.msg import Detection3DArray
+            self.create_subscription(Detection3DArray, "vision/detections", self._on_vision,
+                                     QoSProfile(depth=5), callback_group=group)
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
         self._nm: NoMotion | None = None
         self._actions: SideNode | None = None
@@ -402,6 +420,11 @@ class PodeFsmNode(Node):
                                    o.orientation.w),
                     msg.info.width, msg.info.height, msg.data)
         self._costmap = (grid, msg.header.frame_id, time.monotonic())
+
+    def _on_vision(self, msg) -> None:
+        rx = (time.monotonic(), from_msg(msg))
+        with self._lock:
+            self._vision_rx = rx
 
     def _on_battery(self, msg: BatteryState) -> None:
         if not math.isnan(msg.percentage):
@@ -707,6 +730,7 @@ class PodeFsmNode(Node):
             step = self._fsm.local_yield_step()
             pose = self._pose()
             admin = self._admin
+            vision_rx = self._vision_rx
             msg = RobotState(robot_id=self.robot_id, battery=float(self._battery), state=state,
                              current_goal=goal, obstacle_x=math.nan, obstacle_y=math.nan,
                              local_yield=step, boot_id=admin.boot_id, lock=admin.lock,
@@ -720,7 +744,8 @@ class PodeFsmNode(Node):
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
-            msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
+            msg.obstacle_kind = blocked_kind(seen, pose, vision_rx, self._vision,
+                                             time.monotonic())
         if pose is not None and state != RobotState.STATE_LOCALIZING:
             msg.pose = Pose2D(x=float(pose[0]), y=float(pose[1]), theta=float(pose[2]))
             msg.stamp = pose[3]
