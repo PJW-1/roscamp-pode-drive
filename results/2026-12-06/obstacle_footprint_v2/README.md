@@ -250,7 +250,7 @@ python3 -m fleet_gz_sim.footprint_judge events <결과 폴더>/run*_*/events.csv
 3. pode_fsm `core.py:261`: 중단이고 아직 막힘 표시가 없고 `_can_recover`면 `_start_attempt`. 기본 `local_yield` True(`params.py:59`)라 복구 한도는 1(`recovery.py:19`)이고, 후진 · 다시 보내기 대신 `_start_yield`(`recovery.py:41-42`, `yield_moves.py:29-41`)로 간다. 이 단계는 앞 판정을 보지 않는다. 그래서 끔 · 켬이 같이 `RECOVERING wait`가 된다. 3.1절 기대의 "복구 2회(후진 · 다시 보내기)"는 `local_yield` 끔일 때의 길이었다.
 4. `yield_moves.py:44-66` `_watch_yield`: 기다리는 2 s(`local_wait_s` 2.0, `params.py:60`) 동안 앞 판정이 1 s(`block_clear_s`, `params.py:21`) 이어서 거짓이면 다시 보낸다(56-58행). 2 s가 다 가도록 그러지 않으면 상대 로봇이 없어 후진 거리 0 → `_yield_blocked`(63-65행)로 BLOCKED. 10판 모두 정확히 2 s 뒤 BLOCKED였으므로, **끔에서도 앞 판정이 1 s 이어서 거짓인 적이 없었다**.
 5. BLOCKED에서 `obstacle_watch.py:35-51`: `waiting_since`가 있어 앞 판정을 계속 보고, 1 s 이어서 거짓이면 다시 보낸다(52-65행). 끔도 상자가 치워질 때(90.6 s)까지 약 54 s 동안 다시 보내지 않았다. 다시 보낸 뒤 RPP 중단이 또 났다면 한도 1을 다 써서, `core.py:264`에서 앞 판정이 거짓이면 `NAV_ABORTED`였을 것이다. 중단은 판마다 1번뿐이다.
-6. 끔의 앞 판정은 `node.py:481-482`: `use_footprint`가 거짓이라 `obstacle_on(grid, points)`(`costmap.py:40`)만 쓴다. 앞 경로 0.5 m(`block_lookahead_m`)를 0.02 m 간격으로 뽑은 점 가운데 하나라도 local costmap 값이 99(`INSCRIBED`, `costmap.py:8`) 이상이면 막힘이다. 4 · 5는 이 판정이 54 s 동안 거의 늘 참이었다는 뜻이다.
+6. 끔의 앞 판정은 `node.py:481-482`: `use_footprint`가 거짓이라 `obstacle_on(grid, points)`(`costmap.py:40`)만 쓴다. 앞 경로 0.5 m(`block_lookahead_m`)를 0.02 m 간격으로 뽑은 점 가운데 하나라도 local costmap 값이 99(`INSCRIBED`, `costmap.py:8`) 이상이면 막힘이다. 4 · 5가 보여 주는 것은 이 판정이 54 s 동안 **1 s 이어서 거짓인 적이 없었다**는 것까지다. 거짓이 1 s보다 짧게 자주 끼었어도 같은 결과가 나오므로, "거의 늘 참"이었는지는 이 기록으로 알 수 없다(판정 값 자체는 기록하지 않았다).
 
 (나) 끔의 중심선 판정이 왜 상자를 막힘으로 봤는가 [추측, 설정으로 계산. local costmap은 기록하지 않아 직접 보지 못했다]
 
