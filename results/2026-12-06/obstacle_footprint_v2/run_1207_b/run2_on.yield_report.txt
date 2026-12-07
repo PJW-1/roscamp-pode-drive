@@ -1,0 +1,22 @@
+## LOCAL_YIELD 단계별 건수
+
+| 판 | wait | backup | retry | ends |
+|---|---|---|---|---|
+| footprint_b/run2_on | 0 | 0 | 0 | - |
+| 합계 | 0 | 0 | 0 | - |
+
+## HALL_YIELD 문구별 건수와 추정
+
+| 판 | 전체 | backs then stops | stops | out of the way | waits for | backs out | other | BLOCKED 전 | BLOCKED 뒤 | 관제가 먼저 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| footprint_b/run2_on | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 합계 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+사다리(마주침) 0번 가운데 사다리 시작보다 앞선 HALL_YIELD가 묶인 것은 0번이다.
+
+## 마주침별 시간 순서
+
+시각은 모두 판 시작부터의 초. HALL_YIELD는 wait 시작을 기준으로 한 차이(초)와 문구, 추정을 적는다.
+
+| 판 | 로봇 | wait | HALL_YIELD | backup | retry | BLOCKED | ends |
+|---|---|---|---|---|---|---|---|

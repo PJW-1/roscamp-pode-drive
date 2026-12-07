@@ -1,0 +1,100 @@
+
+#### run1_off fin=True ship=8 part=0 canc=0 held=0 pass=True dur=222.7 unexpected=0 viol=[]
+  mind=0.19 pair=['pode1', 'pode2'] at=214.06 rtf=0.999 sim=218.2 wall=218.31 stops=21 keepout=0.0
+  offset wall-sim 1796605585.681
+  FSM 177.46 pode3 follow_path #31 aborted: 104 :: (0.136,0.174) IDLE near E-1 0.07 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.74; pode2@(1.83,0.80) MOVING d=1.80
+  FSM 177.46 pode3 goal ended: FAILED :: (0.136,0.174) IDLE near E-1 0.07 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.74; pode2@(1.83,0.80) MOVING d=1.80
+  FSM 180.59 pode3 follow_path #32 aborted: 104 :: (0.136,0.172) MOVING near E-1 0.07 | order: pode3-75: base to P-1 | pode1@(0.33,0.89) IDLE d=0.74; pode2@(1.71,0.88) MOVING d=1.73
+  FSM 180.59 pode3 goal ended: FAILED :: (0.136,0.172) MOVING near E-1 0.07 | order: pode3-75: base to P-1 | pode1@(0.33,0.89) IDLE d=0.74; pode2@(1.71,0.88) MOVING d=1.73
+  FSM 197.01 pode1 follow_path #43 aborted: 104 :: (0.365,0.171) MOVING near E-2 0.07 | order: pode1-76: base to P-2 | pode3@(0.14,0.17) IDLE d=0.23; pode2@(0.34,0.89) IDLE d=0.72
+  FSM 197.01 pode1 goal ended: FAILED :: (0.365,0.171) MOVING near E-2 0.07 | order: pode1-76: base to P-2 | pode3@(0.14,0.17) IDLE d=0.23; pode2@(0.34,0.89) IDLE d=0.72
+  FSM 222.56 pode2 follow_path #35 aborted: 104 :: (0.618,0.147) IDLE near P-3 0.05 | order: pode2-80: base to P-3 | pode3@(0.14,0.17) IDLE d=0.48; pode1@(0.36,0.17) IDLE d=0.25
+  FSM 222.56 pode2 goal ended: FAILED :: (0.618,0.147) IDLE near P-3 0.05 | order: pode2-80: base to P-3 | pode3@(0.14,0.17) IDLE d=0.48; pode1@(0.36,0.17) IDLE d=0.25
+  MIND poses at t=214.06 (robots.csv clock): pode1(0.36,0.17) IDLE near P-2 0.07; pode2(0.52,0.28) MOVING near E-3 0.13
+
+#### run2_on fin=True ship=8 part=0 canc=0 held=0 pass=True dur=222.5 unexpected=0 viol=[]
+  mind=0.218 pair=['pode1', 'pode2'] at=214.85 rtf=1.0 sim=217.69 wall=217.74 stops=23 keepout=0.004734
+  offset wall-sim 1796605828.132
+  FSM 180.98 pode3 follow_path #32 aborted: 104 :: (0.137,0.131) MOVING near P-1 0.04 | order: pode3-68: base to P-1 | pode1@(0.33,0.88) IDLE d=0.78; pode2@(1.79,0.85) MOVING d=1.80
+  FSM 180.98 pode3 goal ended: FAILED :: (0.137,0.131) MOVING near P-1 0.04 | order: pode3-68: base to P-1 | pode1@(0.33,0.88) IDLE d=0.78; pode2@(1.79,0.85) MOVING d=1.80
+  FSM 201.83 pode1 follow_path #42 aborted: 104 :: (0.367,0.142) MOVING near P-2 0.04 | order: pode1-75: base to P-2 | pode3@(0.14,0.13) IDLE d=0.23; pode2@(0.33,0.89) IDLE d=0.75
+  FSM 201.83 pode1 goal ended: FAILED :: (0.367,0.142) MOVING near P-2 0.04 | order: pode1-75: base to P-2 | pode3@(0.14,0.13) IDLE d=0.23; pode2@(0.33,0.89) IDLE d=0.75
+  FSM 222.38 pode2 follow_path #40 aborted: 104 :: (0.628,0.146) IDLE near P-3 0.05 | order: pode2-79: base to P-3 | pode1@(0.37,0.14) IDLE d=0.26; pode3@(0.14,0.13) IDLE d=0.49
+  FSM 222.39 pode2 goal ended: FAILED :: (0.628,0.146) IDLE near P-3 0.05 | order: pode2-79: base to P-3 | pode1@(0.37,0.14) IDLE d=0.26; pode3@(0.14,0.13) IDLE d=0.49
+  MIND poses at t=214.85 (robots.csv clock): pode1(0.37,0.14) IDLE near P-2 0.04; pode2(0.52,0.30) MOVING near E-3 0.13
+
+#### run3_on fin=True ship=8 part=0 canc=0 held=0 pass=True dur=221.4 unexpected=0 viol=[]
+  mind=0.191 pair=['pode1', 'pode2'] at=214.38 rtf=1.0 sim=216.29 wall=216.3 stops=24 keepout=0.0
+  offset wall-sim 1796606069.396
+  EV 26.80 pode2 LOCAL_YIELD 'wait' :: (0.389,0.191) MOVING near E-2 0.05 | order: pode2-4: base to Q2, horizon to W | pode3@(0.12,0.10) IDLE d=0.28; pode1@(1.87,0.44) MOVING d=1.50
+  EV 28.00 pode2 LOCAL_YIELD 'ends MOVING after 1 s' :: (0.410,0.212) RECOVERING near E-2 0.04 | order: pode2-4: base to Q2, horizon to W | pode3@(0.12,0.10) IDLE d=0.31; pode1@(1.87,0.45) IDLE d=1.47
+  EV 62.40 pode3 LOCAL_YIELD 'wait' :: (1.869,0.283) RECOVERING near Q1 0.03 | order: pode3-10 update 2: base to W | pode1@(0.32,0.89) IDLE d=1.66; pode2@(0.78,0.56) MOVING d=1.12
+  EV 63.61 pode3 LOCAL_YIELD 'ends MOVING after 1 s' :: (1.869,0.283) MOVING near Q1 0.03 | order: pode3-10 update 2: base to W | pode1@(0.32,0.89) MOVING d=1.66; pode2@(0.65,0.56) MOVING d=1.25
+  FSM 26.61 pode2 state MOVING -> RECOVERING wait (self-recovery attempts used 1) :: (0.389,0.191) MOVING near E-2 0.05 | order: pode2-4: base to Q2, horizon to W | pode3@(0.12,0.10) IDLE d=0.28; pode1@(1.87,0.38) MOVING d=1.49
+  FSM 27.91 pode2 state RECOVERING -> MOVING  (self-recovery attempts used 1) :: (0.410,0.212) RECOVERING near E-2 0.04 | order: pode2-4: base to Q2, horizon to W | pode3@(0.12,0.10) IDLE d=0.31; pode1@(1.87,0.45) IDLE d=1.47
+  FSM 62.14 pode3 follow_path #3 aborted: 104 :: (1.866,0.285) MOVING near Q1 0.03 | order: pode3-10 update 2: base to W | pode1@(0.32,0.89) IDLE d=1.66; pode2@(0.86,0.55) MOVING d=1.04
+  FSM 62.18 pode3 state MOVING -> RECOVERING wait (self-recovery attempts used 1) :: (1.866,0.285) MOVING near Q1 0.03 | order: pode3-10 update 2: base to W | pode1@(0.32,0.89) IDLE d=1.66; pode2@(0.86,0.55) MOVING d=1.04
+  FSM 63.38 pode3 state RECOVERING -> MOVING  (self-recovery attempts used 1) :: (1.869,0.283) RECOVERING near Q1 0.03 | order: pode3-10 update 2: base to W | pode1@(0.32,0.89) MOVING d=1.66; pode2@(0.71,0.56) MOVING d=1.19
+  FSM 179.98 pode3 follow_path #34 aborted: 104 :: (0.138,0.170) IDLE near E-1 0.07 | order: pode3-68: base to P-1 | pode1@(0.34,0.89) IDLE d=0.75; pode2@(1.81,0.83) MOVING d=1.79
+  FSM 179.99 pode3 goal ended: FAILED :: (0.138,0.170) IDLE near E-1 0.07 | order: pode3-68: base to P-1 | pode1@(0.34,0.89) IDLE d=0.75; pode2@(1.81,0.83) MOVING d=1.79
+  FSM 199.30 pode1 follow_path #39 aborted: 104 :: (0.367,0.159) MOVING near P-2 0.06 | order: pode1-75: base to P-2 | pode3@(0.14,0.17) IDLE d=0.23; pode2@(0.32,0.89) IDLE d=0.73
+  FSM 199.30 pode1 goal ended: FAILED :: (0.367,0.159) MOVING near P-2 0.06 | order: pode1-75: base to P-2 | pode3@(0.14,0.17) IDLE d=0.23; pode2@(0.32,0.89) IDLE d=0.73
+  FSM 221.18 pode2 follow_path #38 aborted: 104 :: (0.612,0.157) MOVING near P-3 0.06 | order: pode2-79: base to P-3 | pode3@(0.14,0.17) IDLE d=0.47; pode1@(0.37,0.16) IDLE d=0.25
+  FSM 221.19 pode2 goal ended: FAILED :: (0.612,0.157) MOVING near P-3 0.06 | order: pode2-79: base to P-3 | pode3@(0.14,0.17) IDLE d=0.47; pode1@(0.37,0.16) IDLE d=0.25
+  MIND poses at t=214.38 (robots.csv clock): pode1(0.37,0.16) IDLE near P-2 0.06; pode2(0.50,0.31) MOVING near E-2 0.14
+
+#### run4_off fin=True ship=8 part=0 canc=0 held=0 pass=True dur=221.6 unexpected=0 viol=[]
+  mind=0.207 pair=['pode1', 'pode2'] at=214.31 rtf=1.001 sim=216.68 wall=216.4 stops=23 keepout=0.0
+  offset wall-sim 1796606309.272
+  EV 105.60 pode2 LOCAL_YIELD 'wait' :: (1.872,0.324) RECOVERING near Q1 0.07 | order: pode2-28 update 3: base to W | pode1@(0.85,0.89) MOVING d=1.16; pode3@(0.20,0.60) MOVING d=1.69
+  EV 106.60 pode2 LOCAL_YIELD 'ends MOVING after 1 s' :: (1.871,0.344) MOVING near Q1 0.09 | order: pode2-28 update 3: base to W | pode1@(0.71,0.88) MOVING d=1.28; pode3@(0.25,0.55) MOVING d=1.63
+  FSM 105.24 pode2 follow_path #16 aborted: 104 :: (1.875,0.319) MOVING near Q1 0.06 | order: pode2-28 update 3: base to W | pode1@(0.93,0.88) MOVING d=1.10; pode3@(0.16,0.66) MOVING d=1.75
+  FSM 105.28 pode2 state MOVING -> RECOVERING wait (self-recovery attempts used 1) :: (1.875,0.319) MOVING near Q1 0.06 | order: pode2-28 update 3: base to W | pode1@(0.93,0.88) MOVING d=1.10; pode3@(0.16,0.66) MOVING d=1.75
+  FSM 106.28 pode2 state RECOVERING -> MOVING  (self-recovery attempts used 1) :: (1.872,0.324) RECOVERING near Q1 0.07 | order: pode2-28 update 3: base to W | pode1@(0.78,0.88) MOVING d=1.23; pode3@(0.25,0.55) MOVING d=1.64
+  FSM 182.93 pode3 follow_path #29 aborted: 104 :: (0.132,0.152) IDLE near P-1 0.05 | order: pode3-67: base to P-1 | pode1@(0.33,0.89) IDLE d=0.76; pode2@(1.65,0.89) MOVING d=1.69
+  FSM 182.94 pode3 goal ended: FAILED :: (0.132,0.152) IDLE near P-1 0.05 | order: pode3-67: base to P-1 | pode1@(0.33,0.89) IDLE d=0.76; pode2@(1.65,0.89) MOVING d=1.69
+  FSM 199.07 pode1 follow_path #42 aborted: 104 :: (0.372,0.146) IDLE near P-2 0.05 | order: pode1-74: base to P-2 | pode2@(0.32,0.89) IDLE d=0.74; pode3@(0.13,0.15) IDLE d=0.24
+  FSM 199.07 pode1 goal ended: FAILED :: (0.372,0.146) IDLE near P-2 0.05 | order: pode1-74: base to P-2 | pode2@(0.32,0.89) IDLE d=0.74; pode3@(0.13,0.15) IDLE d=0.24
+  FSM 221.37 pode2 follow_path #38 aborted: 104 :: (0.614,0.148) IDLE near P-3 0.05 | order: pode2-78: base to P-3 | pode1@(0.37,0.15) IDLE d=0.24; pode3@(0.13,0.15) IDLE d=0.48
+  FSM 221.37 pode2 goal ended: FAILED :: (0.614,0.148) IDLE near P-3 0.05 | order: pode2-78: base to P-3 | pode1@(0.37,0.15) IDLE d=0.24; pode3@(0.13,0.15) IDLE d=0.48
+  MIND poses at t=214.31 (robots.csv clock): pode1(0.37,0.15) IDLE near P-2 0.05; pode2(0.49,0.31) MOVING near E-2 0.13
+
+#### run5_off fin=True ship=8 part=0 canc=0 held=0 pass=True dur=223.3 unexpected=0 viol=[]
+  mind=0.203 pair=['pode1', 'pode2'] at=216.22 rtf=1.0 sim=219.02 wall=219.03 stops=24 keepout=0.006479
+  offset wall-sim 1796606550.021
+  EV 61.70 pode3 LOCAL_YIELD 'wait' :: (1.857,0.249) RECOVERING near Q1 0.01 | order: pode3-10 update 2: base to W | pode1@(0.33,0.88) IDLE d=1.66; pode2@(0.57,0.57) MOVING d=1.33
+  EV 62.70 pode3 LOCAL_YIELD 'ends MOVING after 1 s' :: (1.857,0.249) MOVING near Q1 0.01 | order: pode3-10 update 2: base to W | pode1@(0.25,0.87) MOVING d=1.72; pode2@(0.52,0.59) MOVING d=1.38
+  EV 176.70 pode3 LOCAL_YIELD 'wait' :: (0.150,0.278) RECOVERING near E-1 0.05 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.64; pode2@(1.86,0.46) IDLE d=1.72
+  EV 178.70 pode3 LOCAL_YIELD 'ends BLOCKED after 2 s' :: (0.151,0.271) BLOCKED near E-1 0.04 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.64; pode2@(1.86,0.60) MOVING d=1.74
+  EV 178.71 pode3 BLOCKED_WAIT 'stands before something on the way to P-1' :: (0.151,0.271) BLOCKED near E-1 0.04 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.64; pode2@(1.86,0.60) MOVING d=1.74
+  FSM 61.39 pode3 follow_path #4 aborted: 104 :: (1.857,0.249) RECOVERING near Q1 0.01 | order: pode3-10 update 2: base to W | pode1@(0.33,0.88) IDLE d=1.66; pode2@(0.57,0.57) MOVING d=1.33
+  FSM 61.44 pode3 state MOVING -> RECOVERING wait (self-recovery attempts used 1) :: (1.857,0.249) RECOVERING near Q1 0.01 | order: pode3-10 update 2: base to W | pode1@(0.33,0.88) IDLE d=1.66; pode2@(0.57,0.57) MOVING d=1.33
+  FSM 62.49 pode3 state RECOVERING -> MOVING  (self-recovery attempts used 1) :: (1.857,0.249) RECOVERING near Q1 0.01 | order: pode3-10 update 2: base to W | pode1@(0.29,0.88) MOVING d=1.69; pode2@(0.54,0.58) MOVING d=1.36
+  FSM 66.14 pode3 follow_path #7 aborted: 104 :: (1.877,0.348) IDLE near Q1 0.09 | order: pode3-10 update 2: base to W | pode1@(0.18,0.64) MOVING d=1.72; pode2@(0.51,0.61) MOVING d=1.39
+  FSM 66.15 pode3 goal ended: NAV_ABORTED :: (1.877,0.348) IDLE near Q1 0.09 | order: pode3-10 update 2: base to W | pode1@(0.18,0.64) MOVING d=1.72; pode2@(0.51,0.61) MOVING d=1.39
+  FSM 176.44 pode3 state MOVING -> RECOVERING wait (self-recovery attempts used 1) :: (0.150,0.282) MOVING near E-1 0.05 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.63; pode2@(1.86,0.46) IDLE d=1.72
+  FSM 178.44 pode3 state RECOVERING -> BLOCKED  (self-recovery attempts used 1) :: (0.151,0.271) BLOCKED near E-1 0.04 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.64; pode2@(1.86,0.60) MOVING d=1.74
+  FSM 183.93 pode3 follow_path #31 aborted: 104 :: (0.130,0.161) IDLE near P-1 0.06 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.76; pode2@(1.50,0.89) MOVING d=1.55
+  FSM 183.94 pode3 goal ended: FAILED :: (0.130,0.161) IDLE near P-1 0.06 | order: pode3-68: base to P-1 | pode1@(0.33,0.89) IDLE d=0.76; pode2@(1.50,0.89) MOVING d=1.55
+  FSM 200.82 pode1 follow_path #39 aborted: 104 :: (0.385,0.146) MOVING near P-2 0.05 | order: pode1-75: base to P-2 | pode3@(0.13,0.16) IDLE d=0.26; pode2@(0.33,0.88) IDLE d=0.74
+  FSM 200.82 pode1 goal ended: FAILED :: (0.385,0.146) MOVING near P-2 0.05 | order: pode1-75: base to P-2 | pode3@(0.13,0.16) IDLE d=0.26; pode2@(0.33,0.88) IDLE d=0.74
+  FSM 223.08 pode2 follow_path #43 aborted: 104 :: (0.615,0.146) MOVING near P-3 0.05 | order: pode2-79: base to P-3 | pode3@(0.13,0.16) IDLE d=0.49; pode1@(0.38,0.15) IDLE d=0.23
+  FSM 223.08 pode2 goal ended: FAILED :: (0.615,0.146) MOVING near P-3 0.05 | order: pode2-79: base to P-3 | pode3@(0.13,0.16) IDLE d=0.49; pode1@(0.38,0.15) IDLE d=0.23
+  MIND poses at t=216.22 (robots.csv clock): pode1(0.38,0.15) IDLE near P-2 0.05; pode2(0.53,0.28) MOVING near E-3 0.12
+
+#### run6_on fin=True ship=8 part=0 canc=0 held=0 pass=True dur=228.8 unexpected=0 viol=[]
+  mind=0.223 pair=['pode1', 'pode2'] at=220.72 rtf=1.0 sim=224.82 wall=224.83 stops=24 keepout=0.001471
+  offset wall-sim 1796606792.238
+  EV 25.20 pode1 LOCAL_YIELD 'wait' :: (1.871,0.372) MOVING near Q1 0.11 | order: pode1-1 update 2: base to W | pode2@(0.44,0.22) MOVING d=1.44; pode3@(0.12,0.10) IDLE d=1.77
+  EV 27.20 pode1 LOCAL_YIELD 'ends BLOCKED after 2 s' :: (1.871,0.372) BLOCKED near Q1 0.11 | order: pode1-1 update 2: base to W | pode2@(0.60,0.21) MOVING d=1.28; pode3@(0.12,0.10) IDLE d=1.77
+  EV 27.21 pode1 BLOCKED_WAIT 'stands before something on the way to W' :: (1.871,0.372) BLOCKED near Q1 0.11 | order: pode1-1 update 2: base to W | pode2@(0.60,0.21) MOVING d=1.28; pode3@(0.12,0.10) IDLE d=1.77
+  FSM 24.87 pode1 follow_path #6 aborted: 104 :: (1.871,0.372) MOVING near Q1 0.11 | order: pode1-1 update 2: base to W | pode2@(0.38,0.20) MOVING d=1.50; pode3@(0.12,0.10) IDLE d=1.77
+  FSM 24.92 pode1 state MOVING -> RECOVERING wait (self-recovery attempts used 1) :: (1.871,0.372) MOVING near Q1 0.11 | order: pode1-1 update 2: base to W | pode2@(0.38,0.20) MOVING d=1.50; pode3@(0.12,0.10) IDLE d=1.77
+  FSM 26.92 pode1 state RECOVERING -> BLOCKED  (self-recovery attempts used 1) :: (1.871,0.372) RECOVERING near Q1 0.11 | order: pode1-1 update 2: base to W | pode2@(0.53,0.22) MOVING d=1.35; pode3@(0.12,0.10) IDLE d=1.77
+  FSM 185.28 pode3 follow_path #31 aborted: 104 :: (0.133,0.164) MOVING near P-1 0.07 | order: pode3-68: base to P-1 | pode2@(1.85,0.74) MOVING d=1.81; pode1@(0.33,0.90) IDLE d=0.76
+  FSM 185.29 pode3 goal ended: FAILED :: (0.133,0.164) MOVING near P-1 0.07 | order: pode3-68: base to P-1 | pode2@(1.85,0.74) MOVING d=1.81; pode1@(0.33,0.90) IDLE d=0.76
+  FSM 205.57 pode1 follow_path #45 aborted: 104 :: (0.375,0.151) MOVING near P-2 0.05 | order: pode1-75: base to P-2 | pode2@(0.33,0.88) IDLE d=0.73; pode3@(0.13,0.16) IDLE d=0.24
+  FSM 205.57 pode1 goal ended: FAILED :: (0.375,0.151) MOVING near P-2 0.05 | order: pode1-75: base to P-2 | pode2@(0.33,0.88) IDLE d=0.73; pode3@(0.13,0.16) IDLE d=0.24
+  FSM 228.57 pode2 follow_path #43 aborted: 104 :: (0.628,0.134) MOVING near P-3 0.04 | order: pode2-79: base to P-3 | pode3@(0.13,0.16) IDLE d=0.50; pode1@(0.37,0.15) IDLE d=0.25
+  FSM 228.57 pode2 goal ended: FAILED :: (0.628,0.134) MOVING near P-3 0.04 | order: pode2-79: base to P-3 | pode3@(0.13,0.16) IDLE d=0.50; pode1@(0.37,0.15) IDLE d=0.25
+  MIND poses at t=220.72 (robots.csv clock): pode1(0.37,0.15) IDLE near P-2 0.05; pode2(0.53,0.30) MOVING near E-3 0.13

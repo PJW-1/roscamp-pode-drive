@@ -1,0 +1,6 @@
+{"file": "/home/pjw/gz_runs/footprint_b/run1_off/events.csv", "LOCAL_YIELD": 0, "BLOCKED_WAIT": 0}
+{"file": "/home/pjw/gz_runs/footprint_b/run2_on/events.csv", "LOCAL_YIELD": 0, "BLOCKED_WAIT": 0}
+{"file": "/home/pjw/gz_runs/footprint_b/run3_on/events.csv", "LOCAL_YIELD": 2, "BLOCKED_WAIT": 0}
+{"file": "/home/pjw/gz_runs/footprint_b/run4_off/events.csv", "LOCAL_YIELD": 1, "BLOCKED_WAIT": 0}
+{"file": "/home/pjw/gz_runs/footprint_b/run5_off/events.csv", "LOCAL_YIELD": 2, "BLOCKED_WAIT": 1}
+{"file": "/home/pjw/gz_runs/footprint_b/run6_on/events.csv", "LOCAL_YIELD": 1, "BLOCKED_WAIT": 1}

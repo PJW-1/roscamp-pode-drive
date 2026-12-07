@@ -1,0 +1,42 @@
+272:[component_container_isolated-15] [ERROR] [1796606611.410621221] [pode3.controller_server]: Controller patience exceeded
+273:[component_container_isolated-15] [WARN] [1796606611.414438421] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+274:[pode_fsm_node-17] [INFO] [1796606611.415770421] [pode3.pode_fsm]: follow_path #4 aborted: 104 
+275:[pode_fsm_node-17] [INFO] [1796606611.462545721] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+282:[pode_fsm_node-17] [INFO] [1796606612.511659312] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+339:[component_container_isolated-15] [ERROR] [1796606616.161055682] [pode3.controller_server]: Controller patience exceeded
+340:[component_container_isolated-15] [WARN] [1796606616.164285182] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+342:[pode_fsm_node-17] [INFO] [1796606616.165753882] [pode3.pode_fsm]: follow_path #7 aborted: 104 
+343:[pode_fsm_node-17] [INFO] [1796606616.169721382] [pode3.pode_fsm]: goal ended: NAV_ABORTED
+555:[pode_fsm_node-17] [INFO] [1796606726.458876292] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+564:[pode_fsm_node-17] [INFO] [1796606728.459743060] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+599:[component_container_isolated-15] [ERROR] [1796606733.947785819] [pode3.controller_server]: Controller patience exceeded
+600:[component_container_isolated-15] [WARN] [1796606733.950364219] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+601:[pode_fsm_node-17] [INFO] [1796606733.955557319] [pode3.pode_fsm]: follow_path #31 aborted: 104 
+602:[pode_fsm_node-17] [INFO] [1796606733.956445319] [pode3.pode_fsm]: goal ended: FAILED
+640:[component_container_isolated-5] [ERROR] [1796606750.837675272] [pode1.controller_server]: Controller patience exceeded
+641:[component_container_isolated-5] [WARN] [1796606750.839497472] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+642:[pode_fsm_node-7] [INFO] [1796606750.840474672] [pode1.pode_fsm]: follow_path #39 aborted: 104 
+643:[pode_fsm_node-7] [INFO] [1796606750.842560572] [pode1.pode_fsm]: goal ended: FAILED
+672:[component_container_isolated-10] [ERROR] [1796606773.096685785] [pode2.controller_server]: Controller patience exceeded
+673:[component_container_isolated-10] [WARN] [1796606773.099124485] [pode2.controller_server]: [follow_path] [ActionServer] Aborting handle.
+674:[pode_fsm_node-12] [INFO] [1796606773.100293085] [pode2.pode_fsm]: follow_path #43 aborted: 104 
+675:[pode_fsm_node-12] [INFO] [1796606773.102105185] [pode2.pode_fsm]: goal ended: FAILED
+679:[scenario_monitor_node-25] [INFO] [1796606773.274891385] [scenario_monitor]: scenario PASS: shipped 8, partial 0, held 0 of 8 in 223 s, results in /home/pjw/gz_runs/footprint_b/run5_off
+681:[INFO] [launch]: process[scenario_monitor_node-25] was required: shutting down launched system
+838:[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+839:[component_container_isolated-10] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+840:[component_container_isolated-15] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+841:[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+842:[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+843:[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+844:[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+849:[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+850:[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+851:[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+852:[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+857:[ERROR] [component_container_isolated-15]: process has died [pid 7773, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params__qri
+858:[ERROR] [component_container_isolated-10]: process has died [pid 7768, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode2 -p use_sim_time:=True --params-file /tmp/launch_params_h15t
+859:[ERROR] [component_container_isolated-5]: process has died [pid 7763, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode1 -p use_sim_time:=True --params-file /tmp/launch_params__tikj
+860:[ERROR] [gz_server-1]: process has died [pid 7730, exit code -9, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/w6-footprint/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+861:[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+862:[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

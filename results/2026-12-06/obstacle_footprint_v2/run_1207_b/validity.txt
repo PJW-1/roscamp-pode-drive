@@ -1,0 +1,6 @@
+run1_off valid rtf=0.999
+run2_on valid rtf=1.0
+run3_on valid rtf=1.0
+run4_off valid rtf=1.001
+run5_off valid rtf=1.0
+run6_on valid rtf=1.0

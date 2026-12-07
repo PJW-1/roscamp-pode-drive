@@ -308,3 +308,146 @@ python3 -m fleet_gz_sim.footprint_judge events <결과 폴더>/run*_*/events.csv
 - 1차(12-07 09:49:58 ~ 10:03:43, 차례 사슬의 G14 일 뒷부분): run1_off는 실시간 비 0.41로 버린 판(`validity.txt` "run1_off DISCARDED rtf=0.41"), run2_on도 판 중 `fleet_check.json` 실시간 비 0.392였다. 같은 실패가 두 번이라 주 세션이 10:03:42에 칸 B를 멈췄다(사슬 일 기록 `g14 137`). 1차 판 폴더는 WSL `~/gz_runs/footprint_b`이고, 다시 돌 때 `.old.*`로 옮겨진다.
 - 원인 [확정]: 주 세션 판 큐 `gz_queue.sh`의 환경 스크립트에 `GALLIUM_DRIVER=d3d12`가 빠져 WSLg가 lidar를 CPU(llvmpipe)로 그렸다. 돌고 있던 `gz sim` 프로세스 환경에 `GALLIUM_DRIVER`가 없었다. 같은 v7 시나리오 G15 6판도 실시간 비 0.404 ~ 0.425였다. 12-02 v7 판(GPU)은 0.99 ~ 1.0이다(`results/2026-12-02/cleaner_v7_stuck/gz/summary_12runs.json` 등). 12-03 밤 같은 사고가 있었다.
 - 다시 돌기: 판 명령 · 순서 · 유효 판 · 판정 줄(3.2절)은 그대로이고, 환경에 `GALLIUM_DRIVER=d3d12`만 더한다(스크래치 `chain_1207b.sh` `job_g14bg`). 기준을 바꾸지 않는다.
+
+## Gazebo 결과 (12-07) 칸 B와 G14 종합
+
+칸 B 2차(GPU 환경을 더해 다시 돈 판)의 결과다. 1차(실시간 비 0.41)는 앞 절에 적었고 판정에 쓰지 않는다.
+
+### 판정
+
+판정할 수 있는 조건(3.2절): 끔 3판(run1 · run4 · run5) 모두 `all_orders_finished` 참, 출고 8, 부분 · 취소 · 보류 0. **채움**. 6판 모두 유효(실시간 비 0.999 ~ 1.001, 기준 0.9 이상)이고 버린 판 · 더 돈 판은 없다.
+
+| 번호 | 통과 조건(3.2절) | 끔 (run1 · run4 · run5) | 켬 (run2 · run3 · run6) | 결과 |
+|---|---|---|---|---|
+| B1 | 켬 판마다 `all_orders_finished` 참, 출고 8, 부분 · 취소 · 보류 0 | 3판 모두 참 · 8 · 0 · 0 · 0 | 3판 모두 참 · 8 · 0 · 0 · 0 | 채움 |
+| B2 | 접촉 판(`min_distance_m` < 0.17) 수가 켬 ≤ 끔 | `min_distance_m` 0.19 · 0.207 · 0.203, 접촉 판 0 | 0.218 · 0.191 · 0.223, 접촉 판 0 | 채움 (0 ≤ 0) |
+| B3a | 3판 합 `LOCAL_YIELD` 일화 수가 켬 ≤ 끔 | 0 · 1 · 2 = 3 | 0 · 2 · 1 = 3 | 채움 (3 ≤ 3) |
+| B3b | 3판 합 `BLOCKED_WAIT` 수가 켬 ≤ 끔 | 0 · 0 · 1 = 1 | 0 · 0 · 1 = 1 | 채움 (1 ≤ 1) |
+
+- 칸 B 결론: B1 · B2 · B3a · B3b를 모두 채웠다. **평소 주문에서 켬이 헛막힘을 늘리지 않았다("헛막힘 없음")**.
+- 값의 출처: B1은 판마다 `summary.json`의 `checks.*.value`, B2는 `fleet_check.json`의 `min_distance_m`, B3은 판정 도구 출력 `events_judge.txt`(`footprint_judge events`, 유효 판만)다. 사본 `run_1207_b/`에서 다시 읽어 맞췄다.
+- 판정 줄은 바꾸지 않았다.
+
+### G14 종합 (3.3절)
+
+- 3.3절 글자대로: A1 ~ A3(칸 A 절)과 B1 ~ B3을 모두 채웠다. 그래서 **"기본 끔으로 병합 가능, 켤 후보"**다. 켜는 것은 Pi 4 측정(판 전 기준 2.3) 뒤 사용자가 정한다.
+- **같은 자리에 적는 단서: A4 미달.** 칸 A에서 끔도 켬과 똑같이 상자 앞에서 기다렸다 갔다(A4 0/5). 이 판들에서는 발자국 판정의 **효과(끔과 다른 결과)를 한 번도 보지 못했다**. 칸 B도 켬 · 끔의 사건 수와 자리가 같았다(아래 일화 표). 그래서 "켤 후보"는 "켜도 해가 보이지 않았다"까지이고, "켜면 낫다"는 아직 근거가 없다.
+- A4는 3.3절 종합 조건에 들지 않는다. 판 전에 그렇게 정했으므로 종합은 위와 같다. 종합을 "켤 후보 아님"으로 읽을지는 사용자가 정한다(아래 "사용자가 정할 것" 1번).
+
+### 판 조건
+
+- 브랜치 `feat/obstacle-footprint-v2-2026-12-06`, 빌드 폴더 WSL `~/gg_build/w6-footprint`. 빌드 HEAD는 `f8429213`(`dirty=[]`)이다. 주 세션이 사슬 로그의 빌드 줄에서 읽었다. 이 절을 쓸 때 사슬 로그 앞부분은 터미널 경고 줄("screen size is bogus")에 덮여 그 줄이 없었고, 끝 조각 `…otprint end 10:06:17 rc=0`만 남아 있었다. 커밋 시각(`f8429213` 10:05:20, 다음 커밋 `807115ed` 10:05:57)과 맞는다. `90e4de73`(칸 A 빌드)과 `807115ed` 사이에 `pode pc sim interfaces tools` 변경은 없다(`git diff --stat` 빈 출력). 그래서 칸 A와 칸 B는 같은 코드다.
+- 차례 사슬 `chain_1207b.sh`의 일 `g14bg` = 판 큐 `gz_queue.sh`의 `job_g14b`에 `GALLIUM_DRIVER=d3d12`만 더한 것. 판 명령 · 순서 · 유효 판 · 판정은 3.2절 그대로다: `gz.launch.py layout:=v7 scenario:=gz_v7 gui:=false rviz:=none sim_dock_stub:=true fixed_line_collision_check:=true fleet_record:=true result_dir:=<판> fsm_block_footprint:=<true|false>`. 판마다 launch를 새로 띄웠고 한도는 25분이다.
+- 켬 · 끔 설정: `job_g14b`의 `fp=false; [ "$c" = on ] && fp=true` → `fsm_block_footprint:=$fp`. 칸 A처럼 WSL `/tmp`의 pode_fsm 파라미터 파일로 확인하려 했으나, 10:3x에 볼 때 그 파일들이 이미 없었다(WSL `/tmp` 소실). 판의 실제 파라미터 값은 이 판에서 직접 보지 못했다. 같은 launch 경로가 판마다 값을 바꾼다는 것은 칸 A 절 까닭 1에서 확인했다.
+- 시각(사슬 로그): 결과 폴더 옮김 10:06:17(1차 → `footprint_b.old.1207_100617_076409303`), run1_off 10:06:18 ~ 10:10:20, run2_on 10:10:21 ~ 10:14:22, run3_on 10:14:23 ~ 10:18:21, run4_off 10:18:23 ~ 10:22:22, run5_off 10:22:23 ~ 10:26:25, run6_on 10:26:26 ~ 10:30:32. `footprint_judge (valid runs only) done jrc=1`, `JOB g14b end rc=1` 10:30:33. 메모리 안전장치는 판마다 `[guard] pre: ok`, `[guard] post: clean`(WSL 15134 ~ 15279 MB, Windows 14489 ~ 18589 MB).
+- 실시간 비: 칸 B 2차는 GPU(`GALLIUM_DRIVER=d3d12`)로 `real_time_factor` 0.999 ~ 1.001이다. 칸 A는 GPU 설정 없이 돌았지만 로봇 한 대라 첫 다리 sim/wall 0.998이었다(칸 A 절 "판마다 결과"). 칸 B 1차는 세 대라 같은 빠짐으로 0.41이었다.
+
+#### jrc=1 · 일 rc=1의 까닭: 판 결과와 관계없는 끝내기 단계 (근거 줄은 사본 `runN_*.launch_lines.txt`)
+
+- [확정] 6판 모두 시나리오 모니터가 먼저 `scenario PASS: shipped 8, partial 0, held 0 of 8 in 221 ~ 229 s`를 내고 깨끗이 끝났다. 그 뒤 `process[scenario_monitor_node-25] was required: shutting down launched system`으로 launch가 끝내기를 시작한다.
+- [확정] 끝내는 동안 nav2 `component_container_isolated`가 `Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...`를 낸다(launch.log마다 3 · 3 · 3 · 3 · 3 · 1줄, run6_on만 1줄). 세 컨테이너와 `gz_server`가 SIGINT 5 s · SIGTERM 10 s 안에 끝나지 않아 SIGKILL을 받고 `process has died ... exit code -9`가 된다. 마지막 줄은 판마다 `Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running`이다.
+- [확정] run4_off만 하나 더: 끝내기 중 `pode1` pode_fsm이 `exit code -11`(SIGSEGV)로 죽었다(launch.log 840행, SIGINT를 보낸 698행 뒤). 판 중이 아니라 끝내기 중이다.
+- [확정] 판 결과와 관계없다: `summary.json` · `events.csv`는 `scenario PASS` 줄과 같은 초(run1 10:10:08)에 쓰였고, `fleet_check.json`은 1 s 안(run1 10:10:09)에 쓰였다. `fleet_check`는 6판 모두 `process has finished cleanly`다. SIGKILL은 그보다 10 ~ 15 s 뒤다(SIGINT 뒤 5 s + SIGTERM 뒤 10 s). 6판 모두 같은 순서다.
+- [추측] launch 끝 코드 1은 이 끝내기 단계(SIGKILL로 죽은 프로세스와 launch 예외)에서 나온다. launch가 1을 정한 줄을 직접 찍지는 않는다.
+- [확정] `job_g14b`는 launch 끝 코드가 0이 아니면 `jrc=1`로 둔다(`[ $rc = 0 ] || jrc=1`). 판정 도구는 실패할 때만 jrc를 바꾼다(`|| jrc=1`). `events_judge.txt`는 6줄 모두 있고 오류 줄이 없다. 그래서 jrc=1과 일 rc=1은 판 6개의 launch rc=1 때문이고, 판정 출력은 온전하다.
+
+### 판마다 결과
+
+시각은 판 시작부터의 시뮬 초(`events.csv` 시계).
+
+| 판 | 끝남 | 출고 | 부분 · 취소 · 보류 | 걸린 시간 (s) | `real_time_factor` | `min_distance_m` (쌍, 시각) | `keepout_depth_m` | LOCAL_YIELD 일화 | BLOCKED_WAIT | 그 밖 경고 사건 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| run1_off | 참 | 8 | 0 · 0 · 0 | 222.7 | 0.999 | 0.19 (pode1-pode2, 214.06) | 0.0 | 0 | 0 | GOAL_RETRY 1 · GOAL_ENDED_AT_TARGET 3 |
+| run2_on | 참 | 8 | 0 · 0 · 0 | 222.5 | 1.0 | 0.218 (pode1-pode2, 214.85) | 0.0047 | 0 | 0 | GOAL_ENDED_AT_TARGET 2 |
+| run3_on | 참 | 8 | 0 · 0 · 0 | 221.4 | 1.0 | 0.191 (pode1-pode2, 214.38) | 0.0 | 2 | 0 | GOAL_ENDED_AT_TARGET 3 |
+| run4_off | 참 | 8 | 0 · 0 · 0 | 221.6 | 1.001 | 0.207 (pode1-pode2, 214.31) | 0.0 | 1 | 0 | GOAL_ENDED_AT_TARGET 3 |
+| run5_off | 참 | 8 | 0 · 0 · 0 | 223.3 | 1.0 | 0.203 (pode1-pode2, 216.22) | 0.0065 | 2 | 1 | GOAL_RETRY 1 · GOAL_ENDED_AT_TARGET 3 |
+| run6_on | 참 | 8 | 0 · 0 · 0 | 228.8 | 1.0 | 0.223 (pode1-pode2, 220.72) | 0.0015 | 1 | 1 | GOAL_ENDED_AT_TARGET 3 |
+
+- 6판 모두 `summary.json` `pass` 참, `violations` 빈칸, `unexpected_errors` 0이다.
+- `min_distance_m`은 6판 모두 끝 무렵 같은 장면이다: pode1이 P-2 칸에 서 있고 pode2가 E-2 ~ E-3 근처를 지나 P-3 칸으로 갈 때다.
+- 끝 무렵 충전 칸 후진(`retreat`, `FollowPathReverse`)이 P-x에서 3 ~ 7 cm 앞에서 `Controller patience exceeded`로 중단돼 `goal ended: FAILED`가 판마다 3번(run1_off는 4번) 난다. 관제가 `GOAL_ENDED_AT_TARGET ... but the robot stands at P-x`로 받아 `RETREAT_DONE`이 된다. run1_off pode3의 첫 번째는 관제가 칸에 섰다고 보지 않아 `GOAL_RETRY FAILED, attempt 1` 뒤 다시 후진했다. run2_on은 세 번째(pode2 222.38 s)가 시나리오 끝(222.5 s)과 겹쳐 사건이 2개다. 켬 · 끔 모두 같은 자리 · 같은 꼴이다. `fixed_line_collision_check:=true`가 칸막이를 보고 세우는 것으로 본다 [추측]. LOCAL_YIELD · BLOCKED_WAIT에는 들지 않는다.
+- run6_on의 걸린 시간이 약 6 s 길다. 25 ~ 31 s에 pode1이 W 앞에서 BLOCKED였던 것(아래 일화 6)이 첫 주문을 늦춘 것으로 본다 [추측].
+
+### 일화 표
+
+B3이 늘지 않아 3.2절상 의무는 아니지만 남긴다. 자리는 `robots.csv`의 그 시각 자세이고, "가까운 지점"은 `fleet_map_v7.yaml` 노드 가운데 가장 가까운 것과 그 거리다. pode_fsm 줄의 벽시계 시각은 첫 `ZONE_GRANTED`(관제 로그 ↔ `events.csv`)로 맞춰 시뮬 초로 바꿨다. 가장 가까운 다른 로봇은 일화 1에서 0.28 m(pode3, P-1 칸에 서 있음), 일화 5에서 0.64 m(pode1, O에 서 있음), 나머지는 1.04 m 넘게 떨어져 있었다.
+
+| # | 판 | 로봇 | 시작 (s) | 자세 · 가까운 지점 | 하던 일 | 들어간 길 | 끝 |
+|---|---|---|---|---|---|---|---|
+| 1 | run3_on | pode2 | 26.61 RECOVERING | (0.389, 0.191), E-2 0.05 m | P-2에서 나와 Q2로 가는 Nav2 goal(seq 2 `nav_goal`. seq 1 `follow_path`는 24.30에 끝남) | Nav2 goal 정체 1 s(`yield_nav.py:28-34`). RPP collision 줄 없음 | 27.91 MOVING(1.3 s) |
+| 2 | run3_on | pode3 | 62.18 RECOVERING | (1.866, 0.285), Q1 0.03 m | Q1 → W 고정 경로(`work_in`, seq 4) | RPP `collision ahead` 61.18 ~ 62.13(20줄) → patience → `follow_path #3 aborted: 104` → local yield | 63.38 MOVING(1.2 s) |
+| 3 | run4_off | pode2 | 105.28 RECOVERING | (1.875, 0.319), Q1 0.06 m | Q1 → W(`work_in`) | RPP 102.23 ~ 105.23(45줄) → `follow_path #16 aborted: 104` → local yield | 106.28 MOVING(1.0 s) |
+| 4 | run5_off | pode3 | 61.44 RECOVERING | (1.857, 0.249), Q1 0.01 m | Q1 → W(`work_in`) | RPP 60.04 ~ 61.39(27줄) → `follow_path #4 aborted: 104` → local yield | 62.49 MOVING(1.05 s). 그 뒤 RPP가 또 세워 66.14 `follow_path #7 aborted: 104` → 한도 1을 써서 `goal ended: NAV_ABORTED` → 관제 `GOAL_RETRY NAV_ABORTED, attempt 1`(66.30) → 68.30 다시 보냄 → 69.70 W 도착 |
+| 5 | run5_off | pode3 | 176.44 RECOVERING | (0.150, 0.282), E-1 0.05 m | O_OUT에서 E-1로 가는 Nav2 goal(그다음 P-1로 후진) | Nav2 goal 정체 1 s. RPP 줄 없음 | 178.44 BLOCKED → `BLOCKED_WAIT stands before something on the way to P-1`(178.71) → 180.10 E-1 도착, 180.41 `robots.csv` MOVING |
+| 6 | run6_on | pode1 | 24.92 RECOVERING | (1.871, 0.372), Q1 0.11 m | Q1 → W(`work_in`), 판의 첫 주문 | RPP 22.32 ~ 24.87(27줄) → `follow_path #6 aborted: 104` → local yield | 26.92 BLOCKED → `BLOCKED_WAIT stands before something on the way to W`(27.21) → 늦어도 31.52에 다시 달림(RPP 줄이 다시 남) → 32.61 W 도착. `robots.csv`는 W에 설 때(32.72)까지 BLOCKED(보고만 남는 막힘 유지) |
+
+자리별로 모으면:
+
+| 자리 | 끔 | 켬 |
+|---|---|---|
+| Q1 → W 고정 경로(`work_in`), RPP가 세움 | 2건: run4 pode2(1.0 s에 다시 감), run5 pode3(1.05 s에 다시 감, 뒤에 NAV_ABORTED · 관제 다시 보냄 1번) | 2건: run3 pode3(1.2 s에 다시 감), run6 pode1(BLOCKED → BLOCKED_WAIT, BLOCKED 4.6 s 이하) |
+| 충전 칸 입구 근처 Nav2 goal 정체 | 1건: run5 pode3, E-1로 들어오다(BLOCKED → BLOCKED_WAIT) | 1건: run3 pode2, E-2에서 나가다(1.3 s에 다시 감) |
+
+- 두 쪽 모두 같은 두 곳에서 났고 수도 같다(각 2 + 1). BLOCKED_WAIT는 끔이 칸 입구, 켬이 `work_in`으로 자리가 다르다.
+- 판마다 RPP collision 줄 수는 끔 276 · 266 · 251, 켬 217 · 279 · 203이다. 대부분 끝 무렵 충전 칸 후진에서 난다.
+- `yield_report`(판마다 `run_1207_b/runN_*.yield_report.txt`): 6판 모두 `backup` 0 · `retry` 0, HALL_YIELD 0이다. 마주침은 위 일화와 같다(run3_on 2 · run4_off 1 · run5_off 2 · run6_on 1, run1_off · run2_on 0). 로봇끼리 마주쳐 물러난 일은 없다.
+
+### 까닭
+
+#### 1. 켬 판에서 발자국 판정이 막힘을 냈는가
+
+발자국 판정은 pode_fsm의 앞 판정(`node.py:481-489`, 켬이면 중심선 판정 OR 발자국 판정)에만 들어간다. 이 판정은 고정 경로(`Move`) 주행에서 쓴다: 섰을 때 막힘 시작(`obstacle_watch.py:41-45`), local yield 기다림의 풀림 · BLOCKED(`yield_moves.py:44-65`), BLOCKED의 풀림(`obstacle_watch.py:52-65`). Nav2 goal(`NavGoal`) 주행의 정체 처리(`yield_nav.py:20-55`)는 이 판정을 보지 않는다. `_watch_obstacle`도 `NavGoal`이고 막힘 표시가 없으면 판정 전에 돌아간다(`obstacle_watch.py:32-34`). pode_fsm은 두 판정 가운데 어느 쪽이 참이었는지 로그에 남기지 않는다.
+
+- 일화 1(run3_on pode2) [확정]: Nav2 goal 정체 길이라 발자국 판정이 끼지 않는다. RPP 줄도 없다.
+- 일화 2(run3_on pode3) [확정]: RPP 중단 → local yield는 끔과 같은 길(`core.py:261` → `recovery.py:41-42` → `yield_moves.py:29-41`)이고, 들어갈 때 앞 판정을 보지 않는다. 1.2 s 만에 MOVING이 됐다. `_watch_yield`는 앞 판정이 1 s(`block_clear_s`) 이어서 거짓이어야 다시 보내므로, 들어간 뒤 0.2 s 안부터 앞 판정(중심선 OR 발자국)이 내내 거짓이었다. 발자국 판정은 막힘을 내지 않았다.
+- 일화 6(run6_on pode1): 들어간 길은 끔의 일화 3 · 4와 같다 [확정]. 2 s 기다림 안에 앞 판정이 1 s 이어서 거짓인 적이 없어 BLOCKED가 됐고, 늦어도 31.52 s(BLOCKED 4.6 s 이하)에 1 s 이어서 거짓이 되어 다시 달렸다 [확정, 코드 길과 시각]. 이때 참이었던 것이 중심선 판정인지 발자국 판정인지는 **알 수 없다** [추측]. 다른 `work_in` 일화(y 0.249 ~ 0.324)보다 W 쪽으로 더 간 y 0.372에서 섰고, WORK_DOCK 사각형(y 0.395부터)까지 0.023 m다. 발자국 판정이 도크 둘레를 봤을 수도, 중심선 판정도 같이 참이었을 수도 있다.
+- 정리: 켬 3판에서 발자국 판정이 **막힘을 낸 것이 확인된 적은 없다**. 냈을 수 있는 곳은 일화 6의 BLOCKED 한 번(4.6 s 이하)뿐이다. 그 한 번의 지연은 끔의 같은 자리 일화 4와 비슷했다(첫 RPP 줄에서 W 도착까지 일화 6 10.3 s, 일화 4 9.7 s. 일화 4는 두 번째 RPP 중단 → NAV_ABORTED → 관제 다시 보냄으로 늦었다).
+
+#### 2. 켬 판 LOCAL_YIELD의 까닭
+
+- [확정, 로그 줄] 켬 LOCAL_YIELD 3건(일화 1 · 2 · 6)은 모두 끔과 같은 두 까닭이다: `work_in`에서 Nav2 RPP 충돌 검사가 세워 FollowPath가 104로 끝난 것(일화 2 · 6, 끔은 3 · 4), 충전 칸 입구 근처 Nav2 goal 정체(일화 1, 끔은 5).
+- [확정] 발자국 판정이 LOCAL_YIELD를 시작시킨 일은 없다: 고정 경로에서 섰을 때 앞 판정으로 들어가는 길(`obstacle_watch.py:44-45`)로 시작한 일화는 6판에 없다. 고정 경로 일화 넷 모두 바로 앞에 `follow_path #N aborted: 104` 줄이 있다.
+- [추측] `work_in`에서 RPP가 서는 까닭은 이 판에서 보지 않았다. 고정 경로 충돌 검사를 켠 칸(`fixed_line_collision_check:=true`)에서 W 앞 도크 구조물 · 벽을 보는 것으로 본다. 켬 · 끔 모두 같다.
+- 충전 칸 입구 Nav2 goal 정체(일화 1 · 5)의 까닭도 보지 않았다. RPP 충돌 줄이 없으므로 충돌 검사는 아니다 [확정]. Nav2가 칸 입구 근처에서 1 s 넘게 나아가지 못한 까닭(제자리 돌기, 느린 접근 등)은 [추측]이다. 일화 5는 상대 로봇이 없어 후진 거리 0 → BLOCKED가 됐다(`yield_nav.py:51-53`).
+
+### [확정] / [추측] 정리
+
+- [확정] 6판 모두 유효(실시간 비 0.999 ~ 1.001), 끔 3판이 정상이라 판정할 수 있음, B1 · B2 · B3a · B3b 채움, 칸 B "헛막힘 없음".
+- [확정] 3.3절 글자대로 G14 종합은 "기본 끔으로 병합 가능, 켤 후보"이고, A4 미달로 효과는 보지 못했다.
+- [확정] jrc=1 · 일 rc=1은 판마다 launch rc=1 때문이고, 결과 파일과 판정 출력은 그 전에 온전히 쓰였다. rc=1이 끝내기 단계(Magick SIGSEGV, SIGKILL, launch 예외)에서 정해진다는 것은 [추측].
+- [확정] 켬 LOCAL_YIELD 3건은 끔과 같은 두 까닭(RPP 중단 → local yield, Nav2 goal 정체)으로 시작했다. 일화 1 · 2에서는 발자국 판정이 막힘을 내지 않았다.
+- [추측] 일화 6의 BLOCKED 동안 참이던 것이 발자국 판정인지 중심선 판정인지 모른다.
+- [추측] `work_in` RPP 멈춤과 충전 칸 후진 FAILED의 원인(충돌 검사를 켠 시뮬에서 도크 · 칸막이를 봄).
+- 확인 못 함: 이 판의 pode_fsm 파라미터 파일(판 명령으로만 켬 · 끔을 확인).
+
+### 사본
+
+`run_1207_b/`(합쳐 약 260 KB, `fleet_record.jsonl`은 넣지 않음):
+- `events_judge.txt`, `validity.txt`: 원본 그대로.
+- `runN_<on|off>.summary.json` · `.fleet_check.json` · `.events.csv`: 원본 그대로(`footprint_judge events`를 다시 돌릴 수 있다).
+- `runN_<on|off>.yield_report.txt`: `nice -n 19 python3 tools/yield_report.py --encounters <판>/fleet_record.jsonl` 출력.
+- `runN_<on|off>.launch_lines.txt`: launch.log에서 pode_fsm 중단 · 상태 · FAILED · NAV_ABORTED 줄, `Controller patience exceeded` · `Aborting handle`, `scenario PASS`, 끝내기 줄(`was required`, `Magick`, `failed to terminate`, `process has died`, `Caught exception`)만 행 번호와 함께 뽑았다.
+- `episodes.txt`: 판마다 결과 값, LOCAL_YIELD · BLOCKED_WAIT 사건과 pode_fsm 중단 · 상태 줄마다 그 시각의 자세 · 가까운 지점 · 하던 주문 · 다른 로봇 거리. `episode_states.txt`: 일화 구간의 RPP collision 줄 묶음과 `robots.csv` 상태 바뀜. 둘 다 스크래치 분석 스크립트(`robots.csv` · `events.csv` · launch.log · `fleet_map_v7.yaml`을 읽음)의 출력이고, 스크립트는 저장소에 넣지 않았다.
+
+### 못 한 것
+
+- pode_fsm 파라미터 파일(`block_footprint`)을 이 판에서 확인하지 못했다(WSL `/tmp`에서 사라짐).
+- 일화 6에서 어느 판정이 참이었는지 보지 못했다. pode_fsm이 두 판정을 따로 기록하지 않고, local costmap도 기록하지 않았다.
+- `work_in` RPP 멈춤 · 충전 칸 후진 FAILED · 칸 입구 Nav2 정체의 원인은 따지지 않았다(켬 · 끔 같음).
+- launch rc=1이 launch 안의 어느 단계에서 정해지는지는 보지 않았다.
+- 끝내기 중 SIGSEGV(nav2 컨테이너의 Magick, run4_off pode_fsm `-11`)의 원인은 따지지 않았다.
+- Pi 4 측정(5절 1번)은 하지 않았다.
+
+### 사용자가 정할 것
+
+칸 A 절의 결정 거리를 이어서 정리한다.
+
+| # | 정할 것 | 선택지 | 제안 |
+|---|---|---|---|
+| 1 | G14 종합을 어떻게 읽을지 | (가) 3.3절 글자대로 "기본 끔으로 병합 가능, 켤 후보" (나) "기본 끔으로 병합 가능, 효과는 아직 못 봄, 켤 후보 아님" | (나). 기본 끔 병합은 A1 ~ A3 · B1 ~ B3으로 안전하다. 켜는 근거(효과)는 칸 A(A4 0/5)에서도 칸 B에서도 보이지 않았다. (나)는 판 전 기준보다 엄격하게 읽는 쪽이라 기준을 느슨하게 하지 않는다 |
+| 2 | 효과를 보는 새 장면(칸 A2)을 돌릴지 | 칸 A 절 까닭 3의 제안 1(상자를 선에서 0.050 ~ 0.058 m로 몇 단계) · 2(local costmap 기록과 두 판정 다시 계산) · 3(`X_E` 제자리 회전에서 몸 모서리만 쓸리는 자리). 판 전 기준을 먼저 커밋한다 | 2와 1을 함께. 2가 있으면 일화 6 같은 경우에도 어느 판정이 참이었는지 셀 수 있다. 3은 그다음 |
+| 3 | A4를 바꿔 다시 판정할지 | 예: "끔에서 RPP가 선 뒤 pode_fsm이 기다렸어도 효과 없음으로 보지 않는다" | 하지 않는다. 결과를 본 뒤 통과 쪽으로 바꾸는 것은 **기준을 느슨하게 하는 것**이다(3.3절: 결과를 본 뒤 판정 줄을 바꾸지 않는다) |
+| 4 | Pi 4 측정(판 전 기준 2.3, 로봇 접속) | 지금 함 / 효과를 본 뒤 함 | 1번을 (가)로 읽으면 지금 한다. (나)로 읽으면 칸 A2에서 효과를 본 뒤에 한다(켤 근거가 없으면 잴 까닭도 작다) |
+| 5 | 이 브랜치를 기본 끔으로 main에 병합할지 | 지금 병합 / 칸 A2 뒤 병합 | 병합 가능하다(3.3절). 기본 끔이라 실물 동작은 바뀌지 않는다. 시점은 사용자가 정한다 |
+| 6 | pode_fsm에 두 판정의 값을 따로 남기는 기록을 더할지 | 더함 / 안 더함 | 칸 A2의 제안 2와 함께 정한다. 없으면 일화 6 같은 BLOCKED의 까닭을 판 뒤에 가를 수 없다 |

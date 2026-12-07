@@ -1,0 +1,31 @@
+494:[component_container_isolated-15] [ERROR] [1796606009.108051535] [pode3.controller_server]: Controller patience exceeded
+495:[component_container_isolated-15] [WARN] [1796606009.110449535] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+496:[pode_fsm_node-17] [INFO] [1796606009.111567035] [pode3.pode_fsm]: follow_path #32 aborted: 104 
+497:[pode_fsm_node-17] [INFO] [1796606009.112421235] [pode3.pode_fsm]: goal ended: FAILED
+567:[component_container_isolated-5] [ERROR] [1796606029.958882347] [pode1.controller_server]: Controller patience exceeded
+568:[component_container_isolated-5] [WARN] [1796606029.960962847] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+569:[pode_fsm_node-7] [INFO] [1796606029.963578747] [pode1.pode_fsm]: follow_path #42 aborted: 104 
+570:[pode_fsm_node-7] [INFO] [1796606029.964388747] [pode1.pode_fsm]: goal ended: FAILED
+617:[component_container_isolated-10] [ERROR] [1796606050.513717801] [pode2.controller_server]: Controller patience exceeded
+618:[component_container_isolated-10] [WARN] [1796606050.515757601] [pode2.controller_server]: [follow_path] [ActionServer] Aborting handle.
+619:[pode_fsm_node-12] [INFO] [1796606050.516712201] [pode2.pode_fsm]: follow_path #40 aborted: 104 
+620:[pode_fsm_node-12] [INFO] [1796606050.519076901] [pode2.pode_fsm]: goal ended: FAILED
+624:[scenario_monitor_node-25] [INFO] [1796606050.603051801] [scenario_monitor]: scenario PASS: shipped 8, partial 0, held 0 of 8 in 222 s, results in /home/pjw/gz_runs/footprint_b/run2_on
+626:[INFO] [launch]: process[scenario_monitor_node-25] was required: shutting down launched system
+783:[component_container_isolated-15] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+784:[component_container_isolated-10] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+785:[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+786:[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+787:[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+788:[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+789:[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+794:[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+795:[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+796:[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+797:[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+802:[ERROR] [component_container_isolated-15]: process has died [pid 2936, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_6p7b
+803:[ERROR] [component_container_isolated-10]: process has died [pid 2927, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode2 -p use_sim_time:=True --params-file /tmp/launch_params_g46r
+804:[ERROR] [component_container_isolated-5]: process has died [pid 2922, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode1 -p use_sim_time:=True --params-file /tmp/launch_params__cj7w
+805:[ERROR] [gz_server-1]: process has died [pid 2893, exit code -9, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/w6-footprint/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+806:[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+807:[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
