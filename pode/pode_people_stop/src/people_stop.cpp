@@ -126,6 +126,12 @@ void PeopleStop::configure(
   // 상한 표지 토픽: 상한으로 실패시킨 기다림이 이어지는 동안 참(TRANSIENT_LOCAL, 바뀔 때만 낸다). 행동 트리가 이 값으로
   // 사람 앞 상한 실패만 복구 없이 끝낸다. wait_cap_s가 0이면 publisher를 만들지 않는다
   declare("cap_topic", ParameterValue(std::string("people_wait_cap")));
+  // 비전 종류 게이트(기본 끔): 띠 안 물체로 기다릴 때 vision/detections가 object · robot이라 하면 기다리지 않고 상한처럼
+  // 바로 실패로 끝낸다(선 채로). 켰을 때만 구독하고 상한 표지 publisher를 만든다. 끊김 · 문턱은 pode_fsm 갈래와 같다
+  declare("vision_kind_gate", ParameterValue(false));
+  declare("vision_topic", ParameterValue(std::string("vision/detections")));
+  declare("vision_stale_s", ParameterValue(0.5));
+  declare("vision_score_min", ParameterValue(0.5));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(pre + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -167,6 +173,13 @@ void PeopleStop::configure(
   resume_ahead_ = node->get_parameter(pre + "resume_clear_ahead").as_bool();
   resume_half_m_ = get_d("resume_clear_half_width_m");
   wait_cap_s_ = get_d("wait_cap_s");
+  vision_.enabled = node->get_parameter(pre + "vision_kind_gate").as_bool();
+  vision_.stale_s = get_d("vision_stale_s");
+  vision_.score_min = get_d("vision_score_min");
+  if (!(vision_.stale_s > 0.0) || !(vision_.score_min >= 0.0 && vision_.score_min <= 1.0)) {
+    throw std::runtime_error("PeopleStop " + name +
+            ": need vision_stale_s > 0 and 0 <= vision_score_min <= 1");
+  }
   if (!(resume_half_m_ > 0.0) || !(wait_cap_s_ >= 0.0)) {
     throw std::runtime_error("PeopleStop " + name +
             ": need resume_clear_half_width_m > 0 and wait_cap_s >= 0");
@@ -240,7 +253,32 @@ void PeopleStop::configure(
       diag_topic, rclcpp::QoS(50).reliable().durability_volatile());
     diag_pub_->on_activate();
   }
-  if (wait_cap_s_ > 0.0) {
+  if (vision_.enabled) {
+    vision_sub_ = node->create_subscription<vision_msgs::msg::Detection3DArray>(
+      get_s("vision_topic"), rclcpp::QoS(5),
+      [this](vision_msgs::msg::Detection3DArray::ConstSharedPtr msg) {
+        std::vector<VisionDetection> dets;
+        dets.reserve(msg->detections.size());
+        for (const auto & det : msg->detections) {
+          if (det.results.empty()) {
+            continue;  // 가설이 없는 것은 뺀다(pode_fsm vision_kind.from_msg와 같다)
+          }
+          VisionDetection v;
+          v.class_id = det.results[0].hypothesis.class_id;
+          v.score = det.results[0].hypothesis.score;
+          v.x = det.bbox.center.position.x;
+          v.y = det.bbox.center.position.y;
+          dets.push_back(std::move(v));
+        }
+        const double at = steadyS();
+        std::lock_guard<std::mutex> lock(mutex_);
+        vision_dets_ = std::move(dets);
+        vision_at_ = at;
+      });
+    RCLCPP_INFO(logger_, "%s: people stop vision kind gate on (%s, stale %.2f s, score %.2f)",
+      name.c_str(), get_s("vision_topic").c_str(), vision_.stale_s, vision_.score_min);
+  }
+  if (wait_cap_s_ > 0.0 || vision_.enabled) {
     cap_pub_ = node->create_publisher<std_msgs::msg::Bool>(
       get_s("cap_topic"), rclcpp::QoS(1).reliable().transient_local());
     cap_pub_->on_activate();
@@ -267,6 +305,7 @@ void PeopleStop::cleanup()
   peers_sub_.reset();
   diag_pub_.reset();
   cap_pub_.reset();
+  vision_sub_.reset();
   if (signal_) {
     signal_->leave(this);
   }
@@ -298,6 +337,7 @@ void PeopleStop::deactivate()
     watch_ = false;
     last_wait_ = false;
     held_.clear();
+    vision_blocked_ = false;
     setCapped(false);
   }
   if (signal_) {
@@ -572,6 +612,8 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
       wait_reason_ = obstacle ? "obstacle" : "person_near";
       end_reason_.clear();
       cap_reported_ = false;
+      vision_blocked_ = false;
+      vision_reason_.clear();
       if (hold_band_) {
         held_ = line_;
         held_seq_ = plan_seq_;
@@ -581,13 +623,28 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     } else if (ended) {
       endWait(hold_band_ ? "band_and_radius_clear_resume_s" : "band_clear_resume_s");
     }
-    over_cap = wait_cap_s_ > 0.0 && d.waiting && d.waited > wait_cap_s_;
+    // 비전 종류 게이트: 띠 안 물체로 기다리는 동안 판단 결과가 object · robot이면 상한을 넘긴 것으로 친다
+    if (vision_.enabled && d.waiting && obstacle && pose_ok && !vision_blocked_) {
+      std::vector<VisionDetection> dets;
+      double at = -1.0;
+      {
+        std::lock_guard<std::mutex> vlock(mutex_);
+        dets = vision_dets_;
+        at = vision_at_;
+      }
+      const VisionGateResult g = visionGate(vision_, steadyS(), at, dets, line_, {rx, ry}, ryaw,
+          p_.front, p_.half_width);
+      vision_reason_ = g.reason;
+      vision_blocked_ = g.verdict == VisionVerdict::GATE_BLOCK;
+    }
+    over_cap = d.waiting && ((wait_cap_s_ > 0.0 && d.waited > wait_cap_s_) || vision_blocked_);
     cap_first = over_cap && !cap_reported_;
     cap_reported_ = cap_reported_ || over_cap;
     // 예외를 던지기 전에 표지를 낸다(행동 트리가 실패 결과보다 먼저 받게)
     setCapped(cap_reported_ && d.waiting);
     sendDiag(now, d, near, started ? "wait_start" : ended ? "wait_end" :
-      cap_first ? "wait_cap" : dropped ? "watch_moved_drop_band" : nullptr);
+      cap_first ? (vision_blocked_ ? "vision_block" : "wait_cap") :
+      dropped ? "watch_moved_drop_band" : nullptr);
   }
 
   if (started) {
@@ -621,16 +678,26 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   if (over_cap) {
     // 기다림 상한: FollowPath를 실패로 끝내 부른 쪽(BT · pode_fsm · 관제)이 다른 길을 고르게 한다.
     // 기다림 · gate · people_wait 참은 그대로라 사람이 떠나 resume_s가 차기 전에는 다시 보낸 goal도 여기서 끝난다
-    if (cap_first) {
+    if (cap_first && vision_blocked_) {
+      RCLCPP_WARN(logger_, "%s: people stop vision kind gate: %s, failing the goal while standing",
+        name_.c_str(), vision_reason_.c_str());
+    } else if (cap_first) {
       RCLCPP_WARN(logger_, "%s: people stop waited %.1f s > wait_cap_s %.1f s, failing the goal"
         " while standing", name_.c_str(), d.waited, wait_cap_s_);
     }
-    throw nav2_core::PatienceExceeded("people stop waited longer than wait_cap_s");
+    throw nav2_core::PatienceExceeded(vision_blocked_ ?
+            "people stop vision kind gate: object or robot in the band" :
+            "people stop waited longer than wait_cap_s");
   }
   if (inner_error) {
     std::rethrow_exception(inner_error);
   }
   return cmd;
+}
+
+double PeopleStop::steadyS()
+{
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 void PeopleStop::setCapped(bool capped)
@@ -736,7 +803,10 @@ void PeopleStop::sendDiag(double now, const Decision & d, bool near, const char 
     ",\"plan_seq\":" + std::to_string(plan_seq_) + ",\"plan_t\":" + num(plan_at_) +
     ",\"band_seq\":" + std::to_string(held_.empty() ? plan_seq_ : held_seq_) +
     ",\"band\":" + (line_.empty() ? std::string("null") :
-    "[" + xy(line_.front()) + "," + xy(line_.back()) + "]") + "}";
+    "[" + xy(line_.front()) + "," + xy(line_.back()) + "]") +
+    // 비전 게이트를 켰을 때만 칸을 더한다(끄면 지금 줄 그대로)
+    (!vision_.enabled ? std::string() : ",\"vision\":" + (vision_reason_.empty() ?
+    std::string("null") : "\"" + jsonEscape(vision_reason_) + "\"")) + "}";
   last_diag_ = s;
   std_msgs::msg::String msg;
   msg.data = std::move(s);

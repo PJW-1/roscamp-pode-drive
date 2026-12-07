@@ -17,7 +17,7 @@
 - 조건: 스위치 켬, 이번 계산이 기다림 중(`d.waiting`), 띠 안 물체 때문(`obstacle`, `person_near` 기다림은 뺀다), 이번 기다림에서 아직 막지 않았음.
 - 판단 함수 `visionGate`(`pode/pode_people_stop/src/vision_gate.cpp`, ROS 없음)가 `GATE_BLOCK`을 주면 이번 기다림을 "상한을 이미 넘은 것"처럼 다룬다. 같은 표지를 참으로 내고 같은 `PatienceExceeded`를 던진다. 기다림 · `people_wait` 참 · 정지는 그대로다(로봇은 물체 앞에 서 있다). 물체가 치워져 띠가 `resume_s` 비면 기다림이 풀리고 보통대로 간다.
 - 기다림마다 한 번 막으면 그 기다림이 끝날 때까지 막은 채다(상한의 `cap_reported_`와 같은 방식). 막힌 뒤 다시 온 FollowPath도 첫 계산에서 같은 예외로 끝난다.
-- 감지 상태 줄(`diag_topic`)에 처음 막을 때 `event` `vision_block`, 칸 `vision`(마지막 판단 까닭, 끔이면 null)을 더한다.
+- 감지 상태 줄(`diag_topic`): 스위치를 켰을 때만 칸 `vision`(이번 기다림의 마지막 판단 까닭, 아직 없으면 null)을 더한다. 기다림을 시작한 계산에서 막으면 사건은 `wait_start`가 앞서고 막음은 `vision` 칸으로 안다. 기다림 도중 막으면 사건 `vision_block`이다. 끄면 줄은 지금과 같다.
 
 ## 3. 판단 규칙 (`visionGate`)
 
@@ -33,12 +33,12 @@
 7. 띠 안에 문턱 넘은 `object`가 있으면 `GATE_BLOCK`(object_in_band), 없고 `robot`이면 `GATE_BLOCK`(robot_in_band).
 8. 띠 안에 아무것도 없으면(라이다는 보았는데 비전은 못 봄) → `KEEP_WAIT`(no_kind_in_band).
 
-끊김 규칙과 문턱 값은 `pode_fsm`의 vision_detections 받기 갈래(`feat/vision-detections-rx-2026-12-07`)와 같게 했다. 받은 시각은 PeopleStop이 콜백에서 찍는 `steady_clock`이라 PC와 로봇 시계가 달라도 된다(회피 R10).
+끊김 규칙과 문턱은 pode_fsm vision_kind와 같은 규칙이다(`feat/vision-detections-rx-2026-12-07` `ad4c3349`의 `pode/pode_fsm/pode_fsm/vision_kind.py`: `from_msg`는 `results[0]`과 `bbox.center.position`만 읽고 결과 없는 detection은 뺀다, `is_unknown`은 나이 > `stale_s` · `camera_lost` · `scan_lost`면 모름, 점수는 `not score >= score_min`이라 NaN도 뺀다). 바탕이 달라 그 파일을 쓰지 않고 C++로 따로 두었다. 다른 점 하나: 이 게이트는 나이가 음수(받은 시각이 지금보다 뒤)여도 끊김으로 본다(단조 시계에서는 생기지 않는다). 받은 시각은 PeopleStop이 콜백에서 찍는 `steady_clock`이라 PC와 로봇 시계가 달라도 된다(회피 R10).
 
 ## 4. `vision/detections` 받기
 
 - 스위치를 켰을 때만 `vision_topic`(기본 `vision/detections`, 노드 namespace 안 = `/podeN/vision/detections`)을 `vision_msgs/Detection3DArray`, QoS 기본(reliable, depth 5)으로 구독한다. 끄면 구독을 만들지 않는다.
-- 콜백은 판단 결과 목록(`results[0].hypothesis.class_id`, `score`, `bbox.center.position.x/y`)과 받은 `steady_clock` 시각을 `mutex_` 안에 둔다. `results`가 빈 detection은 `unknown`으로 친다.
+- 콜백은 판단 결과 목록(`results[0].hypothesis.class_id`, `score`, `bbox.center.position.x/y`)과 받은 `steady_clock` 시각을 `mutex_` 안에 둔다. `results`가 빈 detection은 뺀다.
 - C++이라 `vision_msgs`는 스위치와 상관없이 빌드 · 링크 의존이다. 로봇 Pi에 `ros-jazzy-vision-msgs`가 깔려 있어야 빌드된다(PC 설치 목록에는 있음, 비전 4.5). 로봇에 깔렸는지는 확인하지 않았다.
 - 판단 결과 위치는 영상 시각의 base_footprint이고 게이트는 지금 자세로 map에 옮긴다. 기다림을 시작할 때 로봇은 0.04 m/s 밑으로 서는 중이라 0.5 s 묵은 결과라도 2 cm 안이다.
 

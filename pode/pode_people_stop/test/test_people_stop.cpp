@@ -81,6 +81,13 @@ public:
   }
   bool waiting() const {return last_wait_;}
   bool capped() const {return capped_;}
+  // 콜백 없이 판단 결과를 넣는다(age_s 전에 받은 것으로)
+  void see(const std::vector<pode_people_stop::VisionDetection> & d, double age_s = 0.0)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    vision_dets_ = d;
+    vision_at_ = steadyS() - age_s;
+  }
   std::string diag() const {return last_diag_;}
   // 신호 타이머 한 번(내기만 빼고 WaitSignal::tick과 같다)
   std::optional<bool> idle()
@@ -1236,4 +1243,179 @@ TEST_F(PeopleStopCapTest, DeactivateClearsTheCapMarker)
   ASSERT_TRUE(stop.capped());
   stop.deactivate();
   EXPECT_FALSE(stop.capped());
+}
+
+// ---- 12-07 비전 종류 게이트(vision_kind_gate) ----
+namespace
+{
+// 사람 대역 원기둥(0.20, 0)의 가장 가까운 점: base_footprint (0.16, 0)
+std::vector<pode_people_stop::VisionDetection> kindAhead(const std::string & kind, double score = 0.9)
+{
+  return {{kind, score, 0.16, 0.0}};
+}
+
+}  // namespace
+
+class PeopleStopVisionTest : public PeopleStopTest
+{
+protected:
+  void declareMore() override
+  {
+    node->declare_parameter(std::string(kName) + ".people.vision_kind_gate", true);
+    node->declare_parameter(std::string(kName) + ".people.diag_topic", std::string("people_diag"));
+  }
+  // 띠 안 물체 scan을 넣으며 PatienceExceeded가 날 때까지(최대 s) 계산한다. 난 때까지의 계산 수(안 나면 -1)
+  int failAfter(double s)
+  {
+    for (int i = 0; i < static_cast<int>(s * 10.0 + 0.5); ++i) {
+      stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+      try {
+        step();
+      } catch (const nav2_core::PatienceExceeded &) {
+        return i + 1;
+      }
+      sleepS(0.1);
+    }
+    return -1;
+  }
+};
+
+TEST_F(PeopleStopTest, WithoutTheVisionGateThereIsNoVisionSubscriptionAndAnObjectStillWaits)
+{
+  EXPECT_TRUE(node->get_subscriptions_info_by_topic("/vision/detections").empty());
+  EXPECT_TRUE(node->get_publishers_info_by_topic("/people_wait_cap").empty());
+  stop.see(kindAhead("object"));
+  for (int i = 0; i < 12; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    EXPECT_NO_THROW(step()) << "step " << i;
+    sleepS(0.1);
+  }
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_FALSE(stop.capped());
+}
+
+TEST_F(PeopleStopDiagTest, WithoutTheVisionGateTheDiagLineHasNoVisionField)
+{
+  feedFor(0.3, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  EXPECT_EQ(stop.diag().find("\"vision\""), std::string::npos) << stop.diag();
+}
+
+TEST_F(PeopleStopVisionTest, SubscribesToTheDetectionsAndPublishesTheCapMarker)
+{
+  const auto subs = node->get_subscriptions_info_by_topic("/vision/detections");
+  ASSERT_EQ(subs.size(), 1u);
+  EXPECT_EQ(subs[0].qos_profile().reliability(), rclcpp::ReliabilityPolicy::Reliable);
+  EXPECT_EQ(node->get_publishers_info_by_topic("/people_wait_cap").size(), 1u);
+}
+
+TEST_F(PeopleStopVisionTest, AnObjectInTheBandFailsTheGoalAtOnceButKeepsStandingAndSignalling)
+{
+  stop.see(kindAhead("object"));
+  // 기다림이 시작되는 계산(scan 둘째)에서 바로 실패로 끝난다
+  EXPECT_EQ(failAfter(1.0), 2);
+  EXPECT_TRUE(stop.waiting());
+  EXPECT_TRUE(stop.published());
+  EXPECT_TRUE(stop.capped());
+  // 같은 계산이면 사건은 wait_start가 앞선다. 막음은 vision 칸으로 안다
+  EXPECT_NE(stop.diag().find("\"event\":\"wait_start\""), std::string::npos) << stop.diag();
+  EXPECT_NE(stop.diag().find("\"vision\":\"object_in_band\""), std::string::npos) << stop.diag();
+  // 다시 온 goal도 서 있는 동안은 바로 같은 실패
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  // 물체가 치워져 resume_s가 차면 보통대로 간다
+  geometry_msgs::msg::TwistStamped cmd;
+  for (int i = 0; i < 15; ++i) {
+    sleepS(0.1);
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    try {
+      cmd = step();
+    } catch (const nav2_core::PatienceExceeded &) {
+    }
+  }
+  EXPECT_FALSE(stop.waiting());
+  EXPECT_FALSE(stop.capped());
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopVisionTest, ARobotInTheBandFailsTheGoalAtOnce)
+{
+  stop.see(kindAhead("robot"));
+  EXPECT_EQ(failAfter(1.0), 2);
+  EXPECT_NE(stop.diag().find("\"vision\":\"robot_in_band\""), std::string::npos) << stop.diag();
+}
+
+TEST_F(PeopleStopVisionTest, APersonUnknownLowScoreOrStaleResultKeepsTheWait)
+{
+  const std::vector<std::pair<std::vector<pode_people_stop::VisionDetection>, double>> cases{
+    {kindAhead("person"), 0.0}, {kindAhead("unknown", 0.0), 0.0}, {kindAhead("object", 0.3), 0.0},
+    {kindAhead("object"), 0.8}, {{{"camera_lost", 0.0, 0.0, 0.0}}, 0.0}};
+  for (const auto & [dets, age] : cases) {
+    stop.deactivate();
+    stop.activate();
+    stop.see(dets, age);
+    // 나이 든 결과는 시간이 가며 더 낡는다: 1 s 동안 막지 않는다
+    EXPECT_EQ(failAfter(1.0), -1) << dets[0].class_id << " age " << age;
+    EXPECT_TRUE(stop.waiting()) << dets[0].class_id;
+    EXPECT_FALSE(stop.capped());
+  }
+}
+
+TEST_F(PeopleStopVisionTest, AnObjectSeenOnlyAfterTheWaitStartedStillFailsTheGoal)
+{
+  EXPECT_EQ(failAfter(0.3), -1);
+  ASSERT_TRUE(stop.waiting());
+  // 아직 받은 결과가 없다: 끊김과 같다
+  EXPECT_NE(stop.diag().find("\"vision\":\"stale\""), std::string::npos) << stop.diag();
+  stop.see(kindAhead("object"));
+  EXPECT_EQ(failAfter(0.3), 1);
+  EXPECT_NE(stop.diag().find("\"event\":\"vision_block\""), std::string::npos) << stop.diag();
+}
+
+TEST_F(PeopleStopVisionTest, TheDetectionsTopicReachesTheGate)
+{
+  auto talker = std::make_shared<rclcpp::Node>("vision_talker");
+  auto pub = talker->create_publisher<vision_msgs::msg::Detection3DArray>(
+    "/vision/detections", rclcpp::QoS(5));
+  vision_msgs::msg::Detection3DArray msg;
+  msg.header.frame_id = "base_footprint";
+  vision_msgs::msg::Detection3D det;
+  vision_msgs::msg::ObjectHypothesisWithPose hyp;
+  hyp.hypothesis.class_id = "object";
+  hyp.hypothesis.score = 0.8;
+  det.results.push_back(hyp);
+  det.bbox.center.position.x = 0.16;
+  msg.detections.push_back(det);
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node->get_node_base_interface());
+  exec.add_node(talker);
+  // 0.1 s마다 내고 돌리며 계산한다(받는 쪽 끊김 0.5 s 안)
+  bool failed = false;
+  for (int i = 0; i < 10 && !failed; ++i) {
+    pub->publish(msg);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+    while (std::chrono::steady_clock::now() < end) {
+      exec.spin_some(std::chrono::milliseconds(10));
+    }
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    try {
+      step();
+    } catch (const nav2_core::PatienceExceeded &) {
+      failed = true;
+    }
+  }
+  EXPECT_TRUE(failed);
+  EXPECT_NE(stop.diag().find("\"vision\":\"object_in_band\""), std::string::npos) << stop.diag();
+}
+
+TEST_F(PeopleStopVisionTest, AnObjectBesideThePathDoesNotStartAWait)
+{
+  // 띠 밖 물체: 기다림도 실패도 없다(게이트는 기다림을 만들지 않는다)
+  stop.see({{"object", 0.9, 0.16, 0.20}});
+  for (int i = 0; i < 5; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.24, 0.04));
+    EXPECT_NO_THROW(step());
+    sleepS(0.1);
+  }
+  EXPECT_FALSE(stop.waiting());
 }

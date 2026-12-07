@@ -23,6 +23,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(fleet_interfaces REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
+find_package(vision_msgs REQUIRED)
 
 # 규칙(ROS 없음): 띠 · 거리 · 시각, 비전 종류 게이트
 add_library(pode_people_rule STATIC src/people_rule.cpp src/vision_gate.cpp)
@@ -47,7 +48,7 @@ target_link_libraries(pode_people_stop_plugin PUBLIC
   tf2::tf2
   tf2_ros::tf2_ros
   ${geometry_msgs_TARGETS} ${nav_msgs_TARGETS} ${sensor_msgs_TARGETS} ${std_msgs_TARGETS}
-  ${fleet_interfaces_TARGETS})
+  ${fleet_interfaces_TARGETS} ${vision_msgs_TARGETS})
 
 pluginlib_export_plugin_description_file(nav2_core people_stop_plugin.xml)
 

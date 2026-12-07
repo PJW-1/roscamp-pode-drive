@@ -17,11 +17,13 @@
 #include "nav_msgs/msg/path.hpp"
 #include "pluginlib/class_loader.hpp"
 #include "pode_people_stop/people_rule.hpp"
+#include "pode_people_stop/vision_gate.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_publisher.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/string.hpp"
+#include "vision_msgs/msg/detection3_d_array.hpp"
 
 namespace pode_people_stop
 {
@@ -181,6 +183,15 @@ protected:
   bool capped_{false};
   rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr cap_pub_;
   void setCapped(bool capped);
+  // 비전 종류 게이트(vision_kind_gate, 기본 끔): 띠 안 물체 기다림에서 판단 결과가 object · robot이면 상한을 넘긴
+  // 것처럼 바로 실패로 끝낸다(선 채로). 켰을 때만 구독한다. vision_blocked_: 이번 기다림에서 막았는가(state_mutex_)
+  VisionGateParams vision_;
+  bool vision_blocked_{false};
+  std::string vision_reason_;  // 마지막 판단 까닭(state_mutex_)
+  rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr vision_sub_;
+  std::vector<VisionDetection> vision_dets_;  // mutex_
+  double vision_at_{-1.0};  // 받은 단조 시각(s), mutex_
+  static double steadyS();
   std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
   int held_seq_{0};  // held_를 그린 경로 번호
   std::vector<Point2> line_;  // 마지막으로 본 띠
