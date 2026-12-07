@@ -577,8 +577,7 @@ class Cleaning:
                 self._clean_obstacle_defer(m, job, LINE, k, f"near obstacle at ({near[0]:.2f}, "
                                            f"{near[1]:.2f})")
                 continue
-            if self.params.clean_split_line:
-                self._clean_split(m, job, k)
+            inside = self._clean_split(m, job, k) if self.params.clean_split_line else ""
             leg = self._line_leg(m, job, k)
             body = self._body_refusal(m, job, k, leg) if leg is not None and k in job.resend else ""
             if body:
@@ -592,6 +591,11 @@ class Cleaning:
                 why = "the joined path is not clear after rounding"
             elif self._clean_off_floor(leg):
                 why = self._clean_conflict(m, leg)
+            elif inside:
+                # 줄 나누기 둘레 안에 다 드는 줄: 나누지 못하므로 그 로봇 옆에서처럼 기다린다
+                why = f"{inside} stands near"
+                if self._clean_wait(m, job, k, why, now):
+                    return None
             else:
                 leg, why = self._clean_admit(m, leg)
                 # 운반 로봇과 겹치면 다른 줄로 건너뛰지 않고 이 줄 앞에서 기다린다
@@ -848,6 +852,8 @@ class Cleaning:
         if _on_seg(back, a, b, tol) >= folded or not plan.clear([*checked, a]):
             return None
         job.segs[k] = (b, a)
+        # 새 시작점 b로 가는 길도 줄 축 가까이를 지날 수 있다: 닿기 전에 거두면 진행점 0
+        job.split_lines.add(k)
         return self._leg(LINE, f"clean_line_{k}", [*back, a], None, k)
 
     def _out_leg(self, m):
@@ -1982,11 +1988,11 @@ class Cleaning:
         return f", obstacles left {cells} cells uncovered{names}"
 
     # ---- 줄 나누기(clean_split_line): 서 있는 운반 로봇 둘레의 조각만 건너뛴다 ----
-    def _clean_split(self, m, job, k: int) -> None:
+    def _clean_split(self, m, job, k: int) -> str:
         """줄 k에서 서 있는 운반 로봇 둘레(clean_split_reach_m) 안 조각을 뺀다.
         앞 조각은 줄 k로 남고 뒤 조각은 새 줄로 바로 다음에 둔다.
         뺀 조각은 이 바퀴의 못 덮은 칸이다(다시 가지 않는다).
-        줄 전체가 둘레 안이면 나누지 않는다(지금처럼 기다리고 미룬다)."""
+        줄 전체가 둘레 안이라 나누지 못하면 그 로봇 이름을 돌려준다(부른 쪽이 기다리고 미룬다)."""
         plan, reach = self._clean_plan, self.params.clean_split_reach_m
         res = plan.grid.res
         for other in self._robots.values():
@@ -2005,7 +2011,7 @@ class Cleaning:
                 continue
             before, after = s1 >= res, span - s2 >= res
             if not (before or after):
-                continue
+                return other.name
             cut1 = (a[0] + u[0] * s1, a[1] + u[1] * s1) if before else a
             cut2 = (a[0] + u[0] * s2, a[1] + u[1] * s2) if after else b
             job.split_lines.add(k)
@@ -2029,6 +2035,7 @@ class Cleaning:
                         f"{cut2[1]:.3f}) beside {other.name} standing at ({spot[0]:.2f}, "
                         f"{spot[1]:.2f}), {plan.cells([(cut1, cut2)])} cells left uncovered",
                         m.name)
+        return ""
 
     def _reach_guard(self, job, k: int) -> bool:
         """줄 시작점에 닿기 전에 거두면 진행점 0으로 보는 줄: clean_obstacle_skip_rest면 모든 줄,

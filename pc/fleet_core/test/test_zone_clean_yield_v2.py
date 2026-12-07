@@ -458,6 +458,33 @@ def test_on_the_way_to_a_far_line_start_does_not_fold_over_the_line():
     assert set(job.segs[11]) == {a, b} and job.segs[11][0] == leg.points[-2]
 
 
+def test_on_a_flipped_line_keeps_no_progress_until_its_new_start_is_reached():
+    # 뒤집은 줄도 시작점 닿음 검사를 받는다: 새 시작점 b로 가다 거두면 진행점 0(줄 위를 지나도)
+    t, job, c = _fold_world(True)
+    t._line_leg(c, job, 11)
+    assert t._reach_guard(job, 11)
+
+
+def test_on_a_short_line_wholly_inside_the_split_reach_waits():
+    # 둘레 안에 다 드는 줄은 나누지 못한다: clean_conflict_reach_m 밖이어도 보내지 않고 기다린다
+    # (clean_parked_static 켬이면 줄로 가는 길 찾기가 둘레에 막혀 미룬다)
+    w = _line_beside_p3(12, clean_split_line=True)
+    t, job = w.t, w.job
+    p3 = w.site.node_pose("P-3")
+    t._clean_cancel(t._robots[CLEANER_NAME], job)
+    job.leg = None
+    seg = ((0.78, 0.2375), (0.86, 0.2375))  # 줄 13 축 위, P-3 동쪽
+    assert all(w.params.clean_conflict_reach_m < math.dist(q, p3) < w.params.clean_split_reach_m
+               for q in seg)
+    job.segs[12] = seg
+    job.queue = [12] + [i for i in job.queue if i != 12]
+    w.pos[CLEANER_NAME] = (1.2625, 0.2375)
+    w.out += t.take_output()
+    w.step()
+    assert job.leg is None or job.leg.line != 12
+    assert any("pode1 stands near" in e.detail for e in w.events("CLEAN_LINE_WAIT"))
+
+
 def test_the_lap_report_names_the_cells_left_by_splits_only_when_on():
     for on in (False, True):
         w = _line_beside_p3(12, clean_split_line=on)
