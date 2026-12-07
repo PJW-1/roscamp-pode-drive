@@ -134,7 +134,10 @@ def test_stub_does_not_import_psycopg():
 
 def test_rejection_note_warns_on_transitions_the_real_bridge_rejects():
     from service_bridge.tools.board_trips_stub import rejection_note
-    assert rejection_note("HELD", "CANCELLED", "T-1") == "진짜 브리지는 거절: HELD→CANCELLED (T-1)"
+    assert rejection_note("TRANSPORTING", "CANCELLED", "T-1") == (
+        "진짜 브리지는 거절: TRANSPORTING→CANCELLED (T-1)")
+    # HELD → CANCELLED는 강제 처리(force_partial · force_ship · 개발자 강제 종료)로 끝낸 0개 (Q-27)
+    assert rejection_note("HELD", "CANCELLED", "T-1") == ""
     assert rejection_note("HELD", "RECEIVED", "T-1") == ""
     assert rejection_note("RECEIVED", "RECEIVED", "T-1") == ""
 
