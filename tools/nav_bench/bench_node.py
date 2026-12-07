@@ -18,6 +18,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool, String
+from visualization_msgs.msg import Marker, MarkerArray
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import metrics as mt  # noqa: E402
@@ -38,6 +39,22 @@ STATUS = {GoalStatus.STATUS_SUCCEEDED: "SUCCEEDED", GoalStatus.STATUS_ABORTED: "
 # ---- 쿼터니언과 CPU ----
 def quat(yaw):
     return math.sin(yaw / 2), math.cos(yaw / 2)
+
+
+def marker_arrays(active, poses, stamp) -> dict:
+    """대역 표시: {토픽: MarkerArray}. 대역이 없는 토픽은 빠진다(map 틀, ns bench, id = 대역 차례)"""
+    out = {}
+    for i, m in enumerate(active):
+        spec = mv.marker_spec(m, poses[m.name])
+        k = Marker()
+        k.header.frame_id, k.header.stamp = "map", stamp
+        k.ns, k.id, k.action = "bench", i, Marker.ADD
+        k.type = Marker.CUBE if spec["type"] == "CUBE" else Marker.CYLINDER
+        k.pose.position.x, k.pose.position.y, k.pose.position.z = spec["x"], spec["y"], spec["z"]
+        k.pose.orientation.z, k.pose.orientation.w = quat(spec["yaw"])
+        k.scale.x, k.scale.y, k.scale.z = spec["scale"]
+        out.setdefault(spec["topic"], MarkerArray()).markers.append(k)
+    return out
 
 
 def yaw_of(q):
@@ -74,7 +91,7 @@ def cpu_seconds(pid):
 
 # ---- 노드 ----
 class Bench(Node):
-    def __init__(self, cfg, scenario, out, people_diag=False):
+    def __init__(self, cfg, scenario, out, people_diag=False, markers=False):
         super().__init__("nav_bench", parameter_overrides=[Parameter("use_sim_time", value=True)])
         self.cfg, self.scenario, self.out = cfg, scenario, Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
@@ -107,6 +124,11 @@ class Bench(Node):
         if people_diag:
             self.create_subscription(String, f"/{ns}/people_diag", self._on_people_diag,
                                      QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE))
+        # 비전 대역이 볼 대역 표시(--markers, 기본 끔): 상자는 /sim/obstacle_markers, 원기둥은 /sim/person_markers
+        self.marker_pubs = {}
+        if markers:
+            for topic in (mv.BOX_MARKERS, mv.PERSON_MARKERS):
+                self.marker_pubs[topic] = self.create_publisher(MarkerArray, topic, latched)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -143,6 +165,14 @@ class Bench(Node):
         ok, rep = self.gz.request(f"/world/{self.world}/set_pose_vector", req, Pose_V, Boolean, 500)
         if not (ok and rep.data):
             self.pose_errors += 1
+        self.push_markers()
+
+    def push_markers(self):
+        if not self.marker_pubs:
+            return
+        out = marker_arrays(self.active, self.poses, self.get_clock().now().to_msg())
+        for topic, msg in out.items():
+            self.marker_pubs[topic].publish(msg)
 
     def place(self, on: bool):
         for i, m in enumerate(self.active):
@@ -345,13 +375,15 @@ def main(argv=None):
     ap.add_argument("--controllers", nargs="+", help="replaces the config list (first drives back)")
     ap.add_argument("--people-diag", action="store_true",
                     help="record /<robot>/people_diag (people_stop_diag:=true) into each leg json")
+    ap.add_argument("--markers", action="store_true",
+                    help="show movers on /sim/obstacle_markers (box) and /sim/person_markers (cylinder)")
     args = ap.parse_args(argv)
     cfg = mv.load(args.config)
     if args.controllers:
         cfg["controllers"] = list(args.controllers)
     repeats = args.repeats or cfg["repeats"]
     rclpy.init()
-    node = Bench(cfg, args.scenario, args.out, people_diag=args.people_diag)
+    node = Bench(cfg, args.scenario, args.out, people_diag=args.people_diag, markers=args.markers)
     node.wait(1.0)
     node.spawn()
     node.place(False)

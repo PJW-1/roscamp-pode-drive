@@ -774,3 +774,29 @@ def test_people_contacts_tells_robot_speed_wait_and_person_speed_for_each_contac
     assert c["person_mps"] == pytest.approx(0.1, abs=0.01)
     assert c["min_m"] <= cfg["collision_m"] and c["until"] >= c["t"]
     assert pc.contacts(dict(rec, movers_names=[]), cfg, body) == []
+
+
+# ---- 12-07 비전 대역이 볼 대역 표시(bench_node --markers, 기본 끔) ----
+def test_a_box_mover_is_shown_as_a_cube_on_the_obstacle_markers():
+    box = mv.Mover("b", "box", (0.08, 0.06, 0.25), ((1.0, 0.5),), 0.0)
+    spec = mv.marker_spec(box, (1.0, 0.5, 0.3))
+    assert spec["topic"] == "/sim/obstacle_markers" and spec["type"] == "CUBE"
+    assert (spec["x"], spec["y"], spec["z"], spec["yaw"]) == (1.0, 0.5, 0.125, 0.3)
+    assert spec["scale"] == (0.08, 0.06, 0.25)
+
+
+def test_a_cylinder_mover_is_shown_as_a_cylinder_on_the_person_markers():
+    person = mv.Mover("p", "cylinder", (0.04, 0.25), ((1.139, 0.31),), 0.1)
+    spec = mv.marker_spec(person, (1.139, 0.58, 1.57))
+    assert spec["topic"] == "/sim/person_markers" and spec["type"] == "CYLINDER"
+    assert (spec["x"], spec["y"], spec["z"]) == (1.139, 0.58, 0.125)
+    # 비전 대역은 scale.x / 2를 반지름으로 읽는다(vision_cone.disc_from_marker)
+    assert spec["scale"] == (0.08, 0.08, 0.25)
+
+
+def test_the_markers_are_off_by_default_and_run_bench_turns_them_on_by_env():
+    bench = (ROOT / "tools" / "nav_bench" / "bench_node.py").read_text(encoding="utf-8")
+    assert 'ap.add_argument("--markers", action="store_true"' in bench
+    assert "markers=args.markers" in bench
+    run = (ROOT / "tools" / "nav_bench" / "run_bench.sh").read_text(encoding="utf-8")
+    assert "${BENCH_MARKERS:+--markers}" in run

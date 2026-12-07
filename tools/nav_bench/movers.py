@@ -96,6 +96,22 @@ def step(mover: Mover, travelled: float, dt: float, robot_xy, pose) -> float:
     return travelled + mover.speed * dt
 
 
+# ---- 비전 대역이 볼 표시(map 틀): 상자는 CUBE, 원기둥은 CYLINDER(비전 대역이 모양으로 종류를 가른다) ----
+BOX_MARKERS = "/sim/obstacle_markers"
+PERSON_MARKERS = "/sim/person_markers"
+
+
+def marker_spec(mover: Mover, pose) -> dict:
+    x, y, yaw = pose
+    if mover.shape == "box":
+        sx, sy, h = mover.size[0], mover.size[1], mover.size[2]
+        return {"topic": BOX_MARKERS, "type": "CUBE", "x": x, "y": y, "z": h / 2, "yaw": yaw,
+                "scale": (sx, sy, h)}
+    r, h = mover.size[0], mover.size[1]
+    return {"topic": PERSON_MARKERS, "type": "CYLINDER", "x": x, "y": y, "z": h / 2, "yaw": yaw,
+            "scale": (2 * r, 2 * r, h)}
+
+
 # ---- Gazebo 모델 ----
 def sdf(mover: Mover) -> str:
     if mover.shape == "box":
