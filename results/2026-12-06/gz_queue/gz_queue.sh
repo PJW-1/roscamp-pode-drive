@@ -55,7 +55,7 @@ build() {  # worktree이름 -> ~/gg_build/<이름>
 envset() {  # worktree이름: 빌드 install을 source한 셸
   source "$SP/env.sh"; set +u; export ROS_DOMAIN_ID=$DOM; source "$HOME/gg_build/$1/install/setup.bash"
   # WSLg는 d3d12가 없으면 lidar를 CPU로 그려 실시간 비가 0.4로 떨어진다(G14 · G15)
-  grep -qi microsoft /proc/version 2>/dev/null && export GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}
+  if grep -qi microsoft /proc/version 2>/dev/null; then export GALLIUM_DRIVER=d3d12; unset LIBGL_ALWAYS_SOFTWARE; fi
   echo "render env: GALLIUM_DRIVER=${GALLIUM_DRIVER:-} LIBGL_ALWAYS_SOFTWARE=${LIBGL_ALWAYS_SOFTWARE:-}"
 }
 ancestors() {  # 지금 셸부터 init까지
