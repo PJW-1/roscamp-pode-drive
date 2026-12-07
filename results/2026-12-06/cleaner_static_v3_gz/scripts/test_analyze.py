@@ -736,6 +736,29 @@ def test_v8b_failures(kw, failed):
     assert v["verdict"] == "fail" and failed in _failed(v), v
 
 
+def test_v8b_reads_the_robot_stuck_alert_without_a_static_watch_flag():
+    # 12-07 사용자 지시(G9 재판): 로봇이 NO_PROGRESS로 goal을 끝내 관제가 낸 CLEAN_NO_PROGRESS도 끼임 알림으로 읽는다
+    # (12-07 새벽 v8b_1: 끼임 0.444 s 뒤 CLEAN_NO_PROGRESS, static_watch no_progress 참 표본 없음)
+    f = _v8b(extra=[(210.1 + 0.444, "CLEAN_NO_PROGRESS", "pode3", "edge 1: at (1.38, 0.08)")])
+    assert f["no_progress_after_onset"] is None
+    assert f["clean_no_progress_after_onset"] == pytest.approx(0.444, abs=0.15)
+    assert f["stuck_alert_after_onset"] == f["clean_no_progress_after_onset"]
+    v = analyze.judge(f)
+    assert v["checks"]["no_progress_within_5s"] is True and v["verdict"] == "pass", v
+
+
+@pytest.mark.parametrize("at", [205.0, 216.0])
+def test_v8b_a_robot_stuck_alert_before_the_wedge_or_late_does_not_count(at):
+    f = _v8b(extra=[(at, "CLEAN_NO_PROGRESS", "pode3", "edge 1: at (1.38, 0.08)")])
+    assert analyze.judge(f)["checks"]["no_progress_within_5s"] is False
+
+
+def test_v8b_the_earlier_of_the_two_alerts_counts():
+    # static_watch no_progress(214.0)보다 CLEAN_NO_PROGRESS(211.0)가 이르면 그 시각
+    f = _v8b(no_progress_at=214.0, extra=[(211.0, "CLEAN_NO_PROGRESS", "pode3", "edge 1: x")])
+    assert f["stuck_alert_after_onset"] == pytest.approx(211.0 - f["stuck_onset"])
+
+
 def test_v8b_without_a_wedge_is_rerun():
     f = _v8b(no_progress_at=214.0)
     f["stuck_onset"] = None

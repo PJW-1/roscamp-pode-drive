@@ -605,6 +605,15 @@ def facts_of(run, truth, odom, watch, states, events, mover, pairs, bag_end=None
     f["stuck_onset_odom"] = stuck_onset_odom(sp, odom, present[0]) if present else None
     f["no_progress_after_onset"] = (None if onset is None or unknown else
                                     next((t - onset for t in np_times if t >= onset), None))
+    # 12-07 사용자 지시(G9 재판): 로봇의 끼임 알림도 읽는다. 로봇이 NO_PROGRESS로 goal을 끝내면 관제가
+    # CLEAN_NO_PROGRESS를 낸다. 끼임 시작 뒤 첫 알림까지(s). 판정은 static_watch no_progress와 이 둘 중 이른 쪽
+    np_events = [t for t, c, s, _ in events if c == "CLEAN_NO_PROGRESS" and s == CLEANER]
+    f["clean_no_progress_after_onset"] = (None if onset is None or f["events_missing"] else
+                                          next((t - onset for t in sorted(np_events) if t >= onset),
+                                               None))
+    alerts_after = [x for x in (f["no_progress_after_onset"], f["clean_no_progress_after_onset"])
+                    if x is not None]
+    f["stuck_alert_after_onset"] = min(alerts_after) if alerts_after else None
     f["suspect_after_onset"] = (None if onset is None or unknown else
                                 next((t - onset for t, _, s, _ in watch if s and t >= onset), None))
     # 진행 없음보다 기록 차례가 뒤인 보냄(같은 시각 포함)
@@ -805,9 +814,10 @@ def judge(f):
                      edge1_in_left=ev(None) if left is None else ev("edge 1" in left),
                      edge1_not_sent_after_give_up=ev(f["edge1_sent_after_give_up"] == 0))
     elif g == "V8b":
-        after = f["no_progress_after_onset"]
-        c.update(no_progress_within_5s=(None if f["watch_missing"] else
-                                        after is not None and after <= NO_PROGRESS_WITHIN),
+        # static_watch no_progress와 로봇 끼임 알림(CLEAN_NO_PROGRESS) 중 이른 쪽(12-07 사용자 지시)
+        after = f["stuck_alert_after_onset"]
+        c.update(no_progress_within_5s=(after <= NO_PROGRESS_WITHIN if after is not None else
+                                        None if f["watch_missing"] or missing else False),
                  clean_no_progress_1=ev(f["clean_no_progress"] == 1),
                  edge1_not_done=ev(1 not in f["edges_done"] or f["edge1_end_reached"]),
                  no_sent_after_no_progress=ev(f["sent_after_no_progress"] == 0))
