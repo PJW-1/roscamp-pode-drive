@@ -3,6 +3,8 @@
 브랜치 `feat/eta-plan-wait-2026-12-05`(main `b5b850d8` 위). 판정 기준은 `CRITERIA.md`(커밋 `7a86b9f2`, 판 전)다.
 Gazebo · 실물 판은 돌리지 않았다. 두 플래그는 기본 끔이고 이 결과로 기본값을 바꾸지 않았다.
 
+> 12-07 main 병합(`docs/merge_2026-12-07.md`)에서 `eta_from_plan` 기본을 **켬**으로 바꿨다(사용자 결정). `queue_spot_wait`는 끔 그대로다. 새 기본값 헤드리스 80판은 `results/2026-12-07/merge_main/headless/`.
+
 ## 1. 판정
 
 | 기준 | 비교 | 결과 | 판정 |

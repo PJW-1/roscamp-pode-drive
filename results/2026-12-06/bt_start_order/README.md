@@ -77,6 +77,8 @@ Gazebo 잠금과 격리(도메인, `require_isolated`)는 본 세션 규칙대�
 
 ## 고침-검토 3회 뒤 남은 지적 (12-06 Codex 3회차, 고치지 않음)
 
+> 12-07 main 병합에서 1 ~ 3을 시험 먼저 고쳤다(`a3be3146` · `568d4d6a`, `docs/merge_2026-12-07.md`). 4 · 5(`check_log.sh`)는 그대로다.
+
 주 세션이 `start_order.py` · `check_log.sh`에서 다섯을 확인했다 [확정]. 고침-검토 3회 한도로 멈추고 사용자 결정으로 넘긴다. 모두 드문 길(서비스 호출 예외, 종료와 응답이 겹침, 도구 인자 잘못)이고, 정상 시작 · 늦은 plan_keep · 실패 응답 · RESET 실패 길은 시험이 덮는다.
 
 1. STARTUP 응답의 `future.result()`가 예외를 내면 명시적 `success=false`와 같이 보고 RESET을 보낸다(`start_order.py:51`). 예외만으로는 manager 쪽 STARTUP이 진행 중인지 · 이미 성공했는지 모르므로, RESET · 다시 STARTUP이 그것과 겹칠 수 있다. 고칠 길: 응답 예외는 "모름"으로 보고 재시도 없이 ERROR로 멈춘다.
