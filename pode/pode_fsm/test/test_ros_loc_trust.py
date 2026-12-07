@@ -65,14 +65,17 @@ class MapAndScan(Node):
         self._pub.publish(self._scan)
 
 
-def start(harness, truth, scans=-1, settle_s=0.3, stamp_age_s=0.0):
+def start(harness, truth, scans=-1, settle_s=0.3, stamp_age_s=0.0, node_default=False):
     from pode_fsm.node import PodeFsmNode
     harness.add(FakeNav(start=START))
     harness.add(MapAndScan(truth, scans, stamp_age_s))
-    harness.add(PodeFsmNode(parameter_overrides=harness.params(
+    params = harness.params(
         robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
         local_yield=False, loc_trust=True, loc_trust_recover=False,
-        loc_trust_settle_s=settle_s)))
+        loc_trust_settle_s=settle_s)
+    if node_default:  # loc_trust를 주지 않아 노드 기본값을 쓴다
+        params = [x for x in params if x.name != "loc_trust"]
+    harness.fsm = harness.add(PodeFsmNode(parameter_overrides=params))
     probe = harness.add(Probe())
     assert probe.ready()
     return probe
@@ -83,6 +86,15 @@ def test_a_matching_scan_lets_the_robot_turn_idle(harness):
     assert wait_until(lambda: (s := probe.last_state()) is not None
                       and s.state == RobotState.STATE_IDLE, 15.0)
     assert probe.last_state().detail == ""
+
+
+def test_the_node_default_turns_the_start_check_on(harness):
+    probe = start(harness, START, settle_s=1.0, node_default=True)
+    assert harness.fsm.get_parameter("loc_trust").value is True
+    assert wait_until(lambda: (s := probe.last_state()) is not None
+                      and s.state == RobotState.STATE_IDLE, 15.0)
+    first = next(m.state for _, m in probe.states)
+    assert first == RobotState.STATE_LOCALIZING  # 확인을 거쳐 IDLE이 된다
 
 
 def test_a_scan_from_25_cm_away_keeps_localizing_and_reports_the_suspect(harness):
