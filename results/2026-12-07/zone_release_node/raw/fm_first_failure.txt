@@ -1,0 +1,2 @@
+FAILED pc/fleet_manager/test/test_scenario_integration.py::test_scenario_finishes_and_matches_the_contract[operator_recovery]
+'event_counts': {'value': {'FILL_RETRY': 0, 'FILL_FAILED': 1, 'ARM_ERROR': 1, 'ORDER_HELD': 1, 'ZONES_CLEARED': 2, 'ORDER_REQUEUED': 1, 'ROBOT_ISOLATED': 0, 'ROBOT_NOT_REPORTING': 0}, 'expected': {'FILL_RETRY': 0, 'FILL_FAILED': 1, 'ARM_ERROR': 1, 'ORDER_HELD': 1, 'ZONES_CLEARED': 2, 'ORDER_REQUEUED': 2, 'ROBOT_ISOLATED': 0, 'ROBOT_NOT_REPORTING': 0}, 'ok': False}

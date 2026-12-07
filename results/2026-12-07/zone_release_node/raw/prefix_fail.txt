@@ -1,0 +1,9 @@
+E       assert [(8.4, 0.059)...9, 0.05), ...] == []
+E       assert [(8.4, 0.059)...9, 0.05), ...] == []
+E       assert [(8.4, 0.059)...9, 0.05), ...] == []
+E       assert [(8.4, 0.059)...9, 0.05), ...] == []
+FAILED test/test_zone_release.py::test_reports_near_n_w_while_passing_the_work_dock_do_not_free_it[order_off]
+FAILED test/test_zone_release.py::test_reports_near_n_w_while_passing_the_work_dock_do_not_free_it[order_on]
+FAILED test/test_zone_release.py::test_reports_near_n_e_while_passing_the_out_dock_do_not_free_it[order_off]
+FAILED test/test_zone_release.py::test_reports_near_n_e_while_passing_the_out_dock_do_not_free_it[order_on]
+4 failed, 22 deselected in 0.33s

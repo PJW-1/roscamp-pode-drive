@@ -1,0 +1,5 @@
+HEAD adca9ba83fc8db448ca0b33d78adc21a9d3b055b ws ws_zone1_main
+run1 rc=0  1 passed in 72.16s (0:01:12)
+run2 rc=0  1 passed in 72.22s (0:01:12)
+run3 rc=0  1 passed in 71.87s (0:01:11)
+done

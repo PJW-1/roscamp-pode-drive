@@ -1,0 +1,12 @@
+HEAD adca9ba83fc8db448ca0b33d78adc21a9d3b055b
+run1 rc=0 safety={  "early": 0,  "near": 0,  "releases": 46,  "min_gap_m": 
+run2 rc=0 safety={  "early": 0,  "near": 0,  "releases": 48,  "min_gap_m": 
+run3 rc=0 safety={  "early": 0,  "near": 0,  "releases": 49,  "min_gap_m": 
+run4 rc=0 safety={  "early": 0,  "near": 0,  "releases": 48,  "min_gap_m": 
+run5 rc=0 safety={  "early": 0,  "near": 0,  "releases": 46,  "min_gap_m": 
+run6 rc=0 safety={  "early": 0,  "near": 0,  "releases": 46,  "min_gap_m": 
+run7 rc=0 safety={  "early": 0,  "near": 0,  "releases": 49,  "min_gap_m": 
+run8 rc=0 safety={  "early": 0,  "near": 0,  "releases": 43,  "min_gap_m": 
+run9 rc=0 safety={  "early": 0,  "near": 0,  "releases": 47,  "min_gap_m": 
+run10 rc=0 safety={  "early": 0,  "near": 0,  "releases": 51,  "min_gap_m":
+done
