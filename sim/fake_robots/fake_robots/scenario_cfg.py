@@ -8,7 +8,7 @@ HOLD_REASONS = ("ROBOT_FAULT", "ARM_FAULT")
 ROBOT_FAULTS = ("comm_loss", "nav_abort", "stuck", "operator_remove", "blocked", "drift",
                 "operator_reinstate", "obstacle_behind", "low_battery")
 # operator_fault_resolved: 운영자의 [장애 처리 완료]. /fleet/fault_resolved를 그 팔로 부른다
-ARM_FAULTS = ("arm_fail", "swap_partial", "operator_fault_resolved")
+ARM_FAULTS = ("arm_fail", "swap_partial", "operator_fault_resolved", "operator_abort")
 # 로봇에 묶이지 않는 고장. object: 지도에 없는 물체가 (x, y)에 duration_s 동안 있다. 관제는 모른다
 WORLD_FAULTS = ("object",)
 FAULT_TYPES = ROBOT_FAULTS + ARM_FAULTS + WORLD_FAULTS
@@ -97,8 +97,9 @@ class Fault:
     type: str = ""
     duration_s: float = 0.0
     count: int = 1
-    arm: str = ""  # arm_fail의 대상
-    after_items: int = 0  # arm_fail: 한 목표에서 몇 개를 놓은 뒤 실패하는지
+    arm: str = ""  # arm_fail · operator_abort의 대상
+    after_items: int = 0  # arm_fail · operator_abort: 한 목표에서 몇 개를 놓은 뒤 실패(멈춤)하는지
+    holding: bool = False  # operator_abort: true면 그 물건을 집어 놓는 도중에 멈춰 uncertain이 된다
     start: str | None = None  # operator_reinstate: 로봇을 다시 놓는 지점
     basket: str = "EMPTY"  # operator_reinstate: 관리자가 알리는 바구니
     target: str = ""  # nav_abort: 이 지점으로 가는 목표만 중단. 비면 모든 목표

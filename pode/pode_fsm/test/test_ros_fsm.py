@@ -13,6 +13,7 @@ from fake_nav import FakeNav  # noqa: E402
 from fleet_interfaces.action import Dock, MoveTo  # noqa: E402
 from fleet_interfaces.msg import RobotState  # noqa: E402
 from probe import WAYPOINTS, Probe, lane_goal  # noqa: E402
+from pode_fsm.contract import load_contract
 
 
 def start(harness, heartbeat_timeout_s=0.0, nav=True, beat_hz=0.0, **fsm_params):
@@ -609,3 +610,28 @@ def test_a_final_goal_replacing_a_partial_one_switches_back_to_the_normal_contro
     assert fake.controller_ids[0] == "FollowPathThrough"
     assert fake.controller_ids[-1] == "FollowPath"
     assert not fake.cancels, "the switch replaces the goal without stopping (guide 2.1)"
+
+
+CONTRACT_NAMES = load_contract(CONTRACT)
+
+
+def test_set_mode_answers_with_the_request_id_and_the_state_shows_the_mode(harness):
+    import rclpy.node
+    from fleet_interfaces.srv import SetMode
+    _, probe = start(harness, nav=False)
+    caller = harness.add(rclpy.node.Node("mode_caller"))
+    client = caller.create_client(SetMode, CONTRACT_NAMES.name("robot_set_mode", robot="pode1"))
+    assert client.wait_for_service(timeout_sec=5.0)
+
+    def call(request_id, mode):
+        future = client.call_async(SetMode.Request(request_id=request_id, mode=mode))
+        assert wait_until(future.done, 5.0)
+        return future.result()
+
+    ok = call("m-1", "TEST")
+    assert (ok.accepted, ok.reason, ok.request_id) == (True, "", "m-1")
+    bad = call("m-2", "UNKNOWN")
+    assert (bad.accepted, bad.reason, bad.request_id) == (False, "MODE_MISMATCH", "m-2")
+    assert wait_until(lambda: (s := probe.last_state()) is not None
+                      and s.last_request_id == "m-1", 3.0)
+    assert probe.last_state().mode == "TEST"

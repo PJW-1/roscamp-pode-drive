@@ -11,6 +11,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
+from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_interfaces.msg import (  # noqa: E402
     ArmState,
@@ -144,9 +145,15 @@ def test_core_calls_happen_only_inside_core_callbacks_while_running():
     threads = [threading.Thread(target=e.spin, daemon=True) for e in executors]
     for thread in threads:
         thread.start()
+    system = world.create_publisher(SystemMode, node.contract.name("system_mode"),
+                                    to_ros_qos(node.contract.qos("system_mode")))
+    need = {"tick", "on_order_board", "on_robot_state", "set_mode_blocked"}
     try:
         publish(world, "RUN", {"A": 1, "C": 2})
-        assert wait_for(lambda: world.reports), f"fills {world.fills}, swaps {world.swaps}"
+        system.publish(SystemMode(mode="TEST"))
+        # 주문 층이 배정하지 않아도 보드 · 상태 · 모드 · 틱은 코어에 닿아야 한다
+        assert wait_for(lambda: need <= {name for name, _ in list(spy.calls)}, 20.0), \
+            sorted({name for name, _ in spy.calls})
     finally:
         for executor, thread in zip(executors, threads, strict=True):
             executor.shutdown()
@@ -155,7 +162,7 @@ def test_core_calls_happen_only_inside_core_callbacks_while_running():
         node.destroy_node()
         rclpy.shutdown()
     names = {name for name, _ in spy.calls}
-    assert {"tick", "on_robot_state", "on_move_result"} <= names, sorted(names)
+    assert need <= names, sorted(names)
     outside = [name for name, inside in spy.calls if not inside]
     assert outside == []
 

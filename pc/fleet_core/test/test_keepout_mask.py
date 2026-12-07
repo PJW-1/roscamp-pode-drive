@@ -175,3 +175,39 @@ def test_the_tool_refuses_a_turned_map(tmp_path):
          "--map", str(tmp_path / "room.yaml")], capture_output=True, text=True, check=False)
     assert done.returncode == 2 and "yaw" in done.stderr
     assert not (tmp_path / "room_keepout.yaml").exists(), "no mask for a grid it cannot match"
+
+
+# ---- 로봇이 읽는 지도(tools/real_pode/maps)와 관제 지도 ----
+REAL_MAPS = REPO / "tools" / "real_pode" / "maps"
+
+
+def _robot_map(name):
+    info = yaml.safe_load((REAL_MAPS / f"{name}.yaml").read_text(encoding="utf-8"))
+    return info, (REAL_MAPS / info["image"]).read_bytes()
+
+
+def test_the_robots_load_the_keepout_mask_of_the_fleet_map():
+    """관제 지도를 바꾸면 로봇 지도도 다시 만들어 같은 PR에 넣는다."""
+    info, shipped = _robot_map("arena_v7_keepout")
+    grid = mask(load_fleet_map("v7"), *pgm_size(shipped), info["resolution"],
+                tuple(info["origin"][:2]))
+    assert pgm(grid) == shipped
+
+
+@pytest.mark.parametrize("name", ("arena_v7_a", "arena_v7_fine"))
+def test_the_robot_maps_draw_the_shelves_of_the_fleet_map(name):
+    info, data = _robot_map(name)
+    width, height = pgm_size(data)
+    pixels = data[len(data) - width * height:]
+    res = info["resolution"]
+    ox, oy = info["origin"][:2]
+
+    def cell(x, y):
+        return pixels[(height - 1 - int((y - oy) / res)) * width + int((x - ox) / res)]
+    for x0, y0, x1, y1 in load_fleet_map("v7").shelves:
+        if x1 - x0 < 0.2:
+            continue  # 정거장 칸막이
+        mid = (x0 + x1) / 2
+        assert cell(mid, (y0 + y1) / 2) == 0, (name, x0, y0)
+        assert cell(mid, y1 + 1.5 * res) == 254, (name, x0, y1)
+        assert cell(mid, y0 - 1.5 * res) == 254, (name, x0, y0)

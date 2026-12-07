@@ -150,10 +150,10 @@ def test_traffic_has_no_order_or_basket_field():
 
 
 def test_the_checks_above_can_fail():
-    """반례는 orchestrator다. 그 이름과 필드에 실제로 닿는다."""
-    assert "basket" in {n.attr for n in ast.walk(_tree("orders.orchestrator"))
-                        if isinstance(n, ast.Attribute)}
-    assert _package_imports("orders.orchestrator")[1] & ORDER_SIDE_NAMES
+    """반례는 FleetManager다. 주문 쪽 이름과 필드에 실제로 닿는다."""
+    assert ORDER_SIDE_ATTRIBUTES & {n.attr for n in ast.walk(_tree("manager"))
+                                    if isinstance(n, ast.Attribute)}
+    assert _package_imports("manager")[1] & ORDER_SIDE_NAMES
     assert {"traffic.modes", "orders.orchestrator"} <= _closure("manager")
 
 

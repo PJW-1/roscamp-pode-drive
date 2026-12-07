@@ -115,8 +115,10 @@ def test_shipped_report_removes_the_order_and_deducts(harness, tmp_path):
 def test_report_of_an_unknown_order_or_status_is_refused(harness, tmp_path):
     c = Central(harness, tmp_path)
     c.wait_ids(["O-1", "O-2"])
-    assert not c.report("nope", SHIPPED).accepted
-    assert not c.report("O-1", "LOST").accepted
+    unknown = c.report("nope", SHIPPED)
+    assert (unknown.accepted, unknown.reason) == (False, "NOT_FOUND")
+    bad = c.report("O-1", "LOST")
+    assert (bad.accepted, bad.reason) == (False, "ORDER_STATE")
     c.wait_ids(["O-1", "O-2"])
 
 

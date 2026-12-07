@@ -3,9 +3,9 @@ from core_helpers import codes
 from test_manager import make
 
 
-def test_without_an_order_handler_it_is_not_implemented():
+def test_commands_the_order_handler_does_not_know_are_not_implemented():
     core, _ = make({"r1": "P-1"})
-    assert not hasattr(core.orchestrator, "on_trip_command")
+    assert hasattr(core.orchestrator, "on_trip_command")
     assert core.on_trip_command("resume_fill", "O-001", {"A": 1}) == (
         False, "NOT_IMPLEMENTED", "주문 쪽 미구현")
 

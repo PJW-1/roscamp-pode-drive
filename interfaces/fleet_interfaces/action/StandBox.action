@@ -1,0 +1,10 @@
+# ---- goal: 박스 세우기 요청 ----
+string request_id          # 중복 요청 방지용 UUID
+string order_id            # trip_id
+---
+# ---- result: 작업 결과 ----
+bool success
+string reason
+---
+# ---- feedback: 진행 단계 ----
+string phase               # DETECTING · STANDING · VERIFYING

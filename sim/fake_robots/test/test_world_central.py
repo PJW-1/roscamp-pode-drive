@@ -109,6 +109,26 @@ def test_nothing_may_follow_a_robot_fault_hold():
     assert len(v) == 1 and c.closed_by_hand == ["O-1"]
 
 
+def test_an_arm_fault_hold_put_back_to_received_may_be_held_again():
+    """강제 출고가 담은 것 없는 ARM_FAULT 보류를 RECEIVED로 되돌린다(팀 주문 코어 Q-03). 다시 묶여
+    또 ARM_FAULT가 되는 것은 새 보류다. 되돌리기 전의 보류 보고는 기록에 남는다."""
+    c, v = central(1)
+    c.take_report(1.0, report("O-1", "HELD", {}, "ARM_FAULT"))
+    c.take_trip_report(2.0, ReportTripCmd("O-1", "", "RECEIVED", {}, {}))
+    assert c.held == {} and v == []
+    c.take_report(3.0, report("O-1", "HELD", {}, "ARM_FAULT"))
+    assert v == [] and set(c.held) == {"O-1"}
+    assert [r.hold_reason for r in c.hold_reports] == ["ARM_FAULT", "ARM_FAULT"]
+
+
+def test_without_a_put_back_the_same_hold_twice_is_still_a_violation():
+    c, v = central(1)
+    c.take_report(1.0, report("O-1", "HELD", {}, "ARM_FAULT"))
+    c.take_trip_report(2.0, ReportTripCmd("O-1", "pode1", "FILLING", {}, {}))
+    c.take_report(3.0, report("O-1", "HELD", {}, "ARM_FAULT"))
+    assert len(v) == 1 and "held twice" in v[0]
+
+
 def test_a_refused_final_keeps_the_robot_fault_hold():
     c, v = central(1)
     c.take_report(1.0, report("O-1", "HELD", {"A": 1}, "ROBOT_FAULT"))

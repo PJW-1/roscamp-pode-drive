@@ -1,0 +1,346 @@
+"""board_trips_stub: DB 없는 브리지 대역. DB 틀(pool · conn · seeded)을 쓰지 않는다."""
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+import pytest
+
+rclpy = pytest.importorskip("rclpy")
+pytest.importorskip("fleet_interfaces")
+
+from fleet_interfaces.srv import Hello, ListOpenTrips, ReportCommand, ReportTrip  # noqa: E402
+from rclpy.executors import SingleThreadedExecutor  # noqa: E402
+
+DOMAIN = 93
+
+
+def call(node, srv_type, name, req, timeout=5.0):
+    cli = node.create_client(srv_type, name)
+    assert cli.wait_for_service(timeout_sec=timeout)
+    fut = cli.call_async(req)
+    rclpy.spin_until_future_complete(node, fut, timeout_sec=timeout)
+    assert fut.done()
+    return fut.result()
+
+
+@pytest.fixture
+def stub_env(tmp_path):
+    """같은 프로세스에 대역 노드 + 클라이언트 노드. make(trips_file=None)로 대역을 띄운다."""
+    from service_bridge.tools.board_trips_stub import BoardTripsStub, load_trips
+    rclpy.init(domain_id=DOMAIN)
+    made = []
+
+    def make(trips_file=None, **kw):
+        trips = load_trips(trips_file) if trips_file else []
+        stub = BoardTripsStub(trips, **kw)
+        client = rclpy.create_node("stub_test_client")
+        ex = SingleThreadedExecutor()
+        ex.add_node(stub)
+        t = threading.Thread(target=ex.spin, daemon=True)
+        t.start()
+        made.append((ex, t, stub, client))
+        return client
+
+    try:
+        yield make
+    finally:
+        for ex, t, stub, client in made:
+            ex.shutdown(timeout_sec=2.0)
+            t.join(timeout=3)
+            stub.destroy_node()
+            client.destroy_node()
+        rclpy.shutdown()
+
+
+def hello(client, boot):
+    r = call(client, Hello, "/bridge/hello", Hello.Request(node="fleet", boot_id=boot))
+    return r.accepted, r.epoch
+
+
+def test_hello_same_boot_same_epoch_new_boot_next_epoch(stub_env):
+    c = stub_env()
+    assert hello(c, "b1") == (True, 1)
+    assert hello(c, "b1") == (True, 1)
+    assert hello(c, "b2") == (True, 2)
+
+
+def test_report_trip_is_always_applied(stub_env):
+    c = stub_env()
+    for trip_id, status in (("T-1", "FILLING"), ("zzz", "SHIPPED"), ("", "HELD")):
+        r = call(c, ReportTrip, "/bridge/report_trip",
+                 ReportTrip.Request(trip_id=trip_id, report_epoch=1, report_n=1, status=status))
+        assert (r.accepted, r.result) == (True, "APPLIED")
+
+
+def test_report_command_is_accepted(stub_env):
+    c = stub_env()
+    r = call(c, ReportCommand, "/bridge/report_command",
+             ReportCommand.Request(request_id="r1", command="set_lock", target="pode1",
+                                   result="ACCEPTED"))
+    assert r.accepted is True
+
+
+def test_list_board_trips_still_answers(stub_env, tmp_path):
+    f = tmp_path / "trips.json"
+    f.write_text(json.dumps([
+        {"trip_id": "T-1", "items": {"mentos": 1}, "submitted_at": "2026-11-28T09:00:00+00:00"},
+        {"trip_id": "T-2", "items": {"mygummy": 2}, "status": "ASSIGNED",
+         "submitted_at": "2026-11-28T09:01:00+00:00"}]))
+    c = stub_env(str(f))
+    r = call(c, ListOpenTrips, "/bridge/list_board_trips", ListOpenTrips.Request())
+    assert r.accepted and [t.trip_id for t in r.trips] == ["T-1", "T-2"]
+    assert r.trips[1].status == "ASSIGNED" and r.trips[1].items[0].count == 2
+
+
+def test_list_board_trips_empty_without_file(stub_env):
+    c = stub_env()
+    r = call(c, ListOpenTrips, "/bridge/list_board_trips", ListOpenTrips.Request())
+    assert r.accepted and list(r.trips) == []
+
+
+def test_stub_logs_that_it_is_a_stand_in():
+    env = dict(os.environ, ROS_DOMAIN_ID="94", PYTHONUNBUFFERED="1")
+    p = subprocess.Popen([sys.executable, "-m", "service_bridge.tools.board_trips_stub"],
+                         env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        out = ""
+        timer = threading.Timer(4.0, p.terminate)
+        timer.start()
+        for line in p.stdout:
+            out += line
+            if "브리지 대역(DB 없음)" in line:
+                break
+        timer.cancel()
+    finally:
+        p.terminate()
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    assert "브리지 대역(DB 없음)" in out
+
+
+def test_stub_does_not_import_psycopg():
+    r = subprocess.run(
+        [sys.executable, "-c",
+         "import sys; import service_bridge.tools.board_trips_stub; "
+         "assert 'psycopg' not in sys.modules"],
+        timeout=30)
+    assert r.returncode == 0
+
+
+def test_rejection_note_warns_on_transitions_the_real_bridge_rejects():
+    from service_bridge.tools.board_trips_stub import rejection_note
+    assert rejection_note("HELD", "CANCELLED", "T-1") == "진짜 브리지는 거절: HELD→CANCELLED (T-1)"
+    assert rejection_note("HELD", "RECEIVED", "T-1") == ""
+    assert rejection_note("RECEIVED", "RECEIVED", "T-1") == ""
+
+
+def test_stub_logs_rejected_transition_but_still_answers_applied(stub_env):
+    c = stub_env()
+    for status in ("ASSIGNED", "HELD"):
+        req = ReportTrip.Request(trip_id="T-9", status=status)
+        r = call(c, ReportTrip, "/bridge/report_trip", req)
+        assert r.accepted and r.result == "APPLIED"
+    req = ReportTrip.Request(trip_id="T-9", status="CANCELLED")
+    r = call(c, ReportTrip, "/bridge/report_trip", req)
+    assert r.accepted and r.result == "APPLIED"
+
+
+# ---- 작업 모드(SetRunMode): 새 central boot_id마다 한 번 ----
+def _run_mode_env(run_mode=None, replies=None):
+    """대역 + 가짜 SetRunMode 서버 · CentralState 발행 노드. (stub, peer, requests, publish) 반환."""
+    from fleet_core.common.contract import to_ros_qos
+    from fleet_interfaces.msg import CentralState
+    from fleet_interfaces.srv import SetRunMode
+    from service_bridge.tools.board_trips_stub import BoardTripsStub
+    from service_bridge.tools.common import load_default_contract
+
+    contract = load_default_contract()
+    stub = BoardTripsStub([], **({"run_mode": run_mode} if run_mode else {}))
+    peer = rclpy.create_node("run_mode_peer")
+    requests = []
+    answers = list(replies or [])
+
+    def on_set(request, response):
+        requests.append(request.mode)
+        response.accepted = answers.pop(0) if answers else True
+        response.reason = "" if response.accepted else "INVALID_REQUEST"
+        return response
+
+    peer.create_service(SetRunMode, contract.name("set_run_mode"), on_set)
+    pub = peer.create_publisher(CentralState, contract.name("central_state"),
+                                to_ros_qos(contract.qos("central_state")))
+    ex = SingleThreadedExecutor()
+    ex.add_node(stub)
+    ex.add_node(peer)
+
+    def publish(boot_id, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            pub.publish(CentralState(boot_id=boot_id, state="SYNCING"))
+            ex.spin_once(timeout_sec=0.2)
+
+    return stub, peer, ex, requests, publish
+
+
+@pytest.fixture
+def run_mode_env():
+    rclpy.init(domain_id=DOMAIN)
+    made = []
+
+    def make(**kw):
+        env = _run_mode_env(**kw)
+        made.append(env)
+        return env
+
+    try:
+        yield make
+    finally:
+        for stub, peer, ex, *_ in made:
+            ex.shutdown(timeout_sec=2.0)
+            stub.destroy_node()
+            peer.destroy_node()
+        rclpy.shutdown()
+
+
+def test_stub_sends_run_mode_once_per_new_boot_id(run_mode_env):
+    stub, peer, ex, requests, publish = run_mode_env()
+    publish("b1", 5.0)
+    assert requests == ["RUN"]
+    publish("b1", 2.0)
+    assert requests == ["RUN"]
+    publish("b2", 3.0)
+    assert requests == ["RUN", "RUN"]
+
+
+def test_stub_run_mode_pause_option(run_mode_env):
+    stub, peer, ex, requests, publish = run_mode_env(run_mode="PAUSE")
+    publish("b1", 3.0)
+    assert requests == ["PAUSE"]
+
+
+def test_stub_retries_after_rejection(run_mode_env):
+    stub, peer, ex, requests, publish = run_mode_env(replies=[False, True])
+    publish("b1", 4.0)
+    assert requests == ["RUN", "RUN"]
+    publish("b1", 2.0)
+    assert requests == ["RUN", "RUN"]
+
+
+def _latched_mode(client, timeout=5.0):
+    """contract system_mode QoS로 늦게 구독해 받은 /system/mode 메시지."""
+    from fleet_core.common.contract import to_ros_qos
+    from fleet_interfaces.msg import SystemMode
+    from service_bridge.tools.common import load_default_contract
+    contract = load_default_contract()
+    got = []
+    client.create_subscription(SystemMode, contract.name("system_mode"), got.append,
+                               to_ros_qos(contract.qos("system_mode")))
+    end = time.monotonic() + timeout
+    while not got and time.monotonic() < end:
+        rclpy.spin_once(client, timeout_sec=0.1)
+    assert got, "/system/mode를 받지 못함"
+    return got[0]
+
+
+def test_stub_publishes_given_mode(stub_env):
+    c = stub_env(mode="NORMAL")
+    assert _latched_mode(c).mode == "NORMAL"
+
+
+def test_stub_default_mode_is_test(stub_env):
+    c = stub_env()
+    assert _latched_mode(c).mode == "TEST"
+
+
+@pytest.mark.parametrize("bad", ["STOP", "test"])
+def test_stub_cli_rejects_unknown_mode(bad):
+    from service_bridge.tools.board_trips_stub import main
+    with pytest.raises(SystemExit) as e:
+        main(["x", "--mode", bad])
+    assert e.value.code == 2
+
+
+def test_stub_cli_rejects_stop():
+    # choices가 넓어져 STOP이 통과하는 일을 막는 시험 (STOP을 보내는 길은 만들지 않는다)
+    from service_bridge.tools.board_trips_stub import main
+    with pytest.raises(SystemExit) as e:
+        main(["board_trips_stub", "--run-mode", "STOP"])
+    assert e.value.code == 2
+
+
+def test_stub_with_real_central_runs_with_run_board():
+    pytest.importorskip("central")
+    from central.central_node import CentralNode
+    from rclpy.executors import MultiThreadedExecutor
+    from service_bridge.tools.board_trips_stub import BoardTripsStub
+
+    rclpy.init(domain_id=DOMAIN)
+    ex = MultiThreadedExecutor(num_threads=4)
+    node = CentralNode()
+    stub = BoardTripsStub([])
+    try:
+        ex.add_node(node)
+        ex.add_node(stub)
+        end = time.monotonic() + 10.0
+        while time.monotonic() < end and node._life.state != "RUNNING":
+            ex.spin_once(timeout_sec=0.1)
+        assert node._life.state == "RUNNING"
+        assert node._run_mode == "RUN"
+    finally:
+        ex.shutdown(timeout_sec=2.0)
+        stub.destroy_node()
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_stub_resends_after_no_reply():
+    """첫 요청에 답이 없으면(central이 받고 죽음) 5 s 뒤 다시 보낸다."""
+    from fleet_core.common.contract import to_ros_qos
+    from fleet_interfaces.msg import CentralState
+    from fleet_interfaces.srv import SetRunMode
+    from rclpy.callback_groups import ReentrantCallbackGroup
+    from rclpy.executors import MultiThreadedExecutor
+    from service_bridge.tools.board_trips_stub import BoardTripsStub
+    from service_bridge.tools.common import load_default_contract
+
+    rclpy.init(domain_id=DOMAIN)
+    contract = load_default_contract()
+    stub = BoardTripsStub([])
+    peer = rclpy.create_node("no_reply_peer")
+    requests = []
+
+    def on_set(request, response):
+        requests.append(request.mode)
+        if len(requests) == 1:
+            time.sleep(8.0)   # 첫 요청은 늦게 답한다(그 사이 stub은 버림)
+        response.accepted = True
+        return response
+
+    peer.create_service(SetRunMode, contract.name("set_run_mode"), on_set,
+                        callback_group=ReentrantCallbackGroup())
+    pub = peer.create_publisher(CentralState, contract.name("central_state"),
+                                to_ros_qos(contract.qos("central_state")))
+    peer_ex = MultiThreadedExecutor(num_threads=3)
+    peer_ex.add_node(peer)
+    stub_ex = SingleThreadedExecutor()
+    stub_ex.add_node(stub)
+    t = threading.Thread(target=peer_ex.spin, daemon=True)
+    t.start()
+    try:
+        end = time.monotonic() + 12.0
+        while time.monotonic() < end and len(requests) < 2:
+            pub.publish(CentralState(boot_id="b1", state="SYNCING"))
+            stub_ex.spin_once(timeout_sec=0.2)
+        assert requests == ["RUN", "RUN"]
+    finally:
+        peer_ex.shutdown(timeout_sec=10)
+        t.join(timeout=12)
+        stub_ex.shutdown(timeout_sec=2.0)
+        stub.destroy_node()
+        peer.destroy_node()
+        rclpy.shutdown()

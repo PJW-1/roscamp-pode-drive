@@ -63,6 +63,8 @@ def test_items_from_both_arms_are_placed(harness, tmp_path):
     assert result.success is True and counts(result.placed) == {"A": 2, "C": 1}
     assert result.missing == [] and result.reason == ""
     assert fb and fb[-1].feedback.placed_total == 3
+    assert counts(fb[-1].feedback.placed) == {"A": 2, "C": 1}  # 종류별 담은 수(누적 전체)
+    assert all(sum(counts(f.feedback.placed).values()) == f.feedback.placed_total for f in fb)
     assert {f.feedback.arm_id for f in fb} == {"arm_left", "arm_right"}
 
 
@@ -443,3 +445,37 @@ def test_force_on_one_arm_needs_the_test_mode_and_shows_in_its_state(harness, tm
     assert list(seen["arm_left"][-1].forced) == [], "one arm at a time"
     assert force("f3", kind="CLEAR", value="").accepted
     assert wait_until(lambda: list(seen["arm_right"][-1].forced) == [], 5.0)
+def _abort_cell(harness, tmp_path, **fault):
+    return Cell(harness, tmp_path, faults=[
+        {"at_s": 0, "arm": "arm_left", "type": "operator_abort", "count": 1, **fault}],
+        expect={"orders_shipped_min": 1})
+
+
+def test_operator_abort_returns_what_was_placed_with_the_reason(harness, tmp_path):
+    cell = _abort_cell(harness, tmp_path, after_items=1)
+    result, _ = cell.fill(A=2)
+    assert result.success is False and result.reason == "OPERATOR_ABORT"
+    assert counts(result.placed) == counts(result.placed_confirmed) == {"A": 1}
+    assert result.missing == [] and result.uncertain == []
+
+
+def test_operator_abort_while_holding_reports_the_item_as_uncertain(harness, tmp_path):
+    cell = _abort_cell(harness, tmp_path, after_items=1, holding=True)
+    result, _ = cell.fill(A=2)
+    assert result.success is False and result.reason == "OPERATOR_ABORT"
+    assert counts(result.placed) == {"A": 1} and counts(result.uncertain) == {"A": 1}
+    assert result.missing == []
+
+
+def test_operator_abort_does_not_leave_the_arm_in_error(harness, tmp_path):
+    from fake_robots.fake_workcell_node import STATE_ERROR
+    cell = _abort_cell(harness, tmp_path, after_items=0)
+    states = []
+    set_state = cell.node._set_state
+    cell.node._set_state = lambda arm, state: (states.append(state), set_state(arm, state))
+    result, _ = cell.fill(A=1)
+    assert result.reason == "OPERATOR_ABORT" and result.placed == []
+    time.sleep(1.5)
+    assert STATE_ERROR not in states
+    again, _ = cell.fill(A=1)  # 작업대가 다시 열려 있다
+    assert again.success is True

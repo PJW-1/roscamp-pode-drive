@@ -1,0 +1,238 @@
+"""보고 보내기(Hello · ReportTrip · ReportOrder, IR-41)와 /fleet/robots 주기 검사.
+
+ROS 그래프 없이 노드 메서드만 부른다.
+"""
+from collections import deque
+from functools import partial
+from types import SimpleNamespace
+
+import pytest
+
+rclpy = pytest.importorskip("rclpy")
+pytest.importorskip("fleet_interfaces")
+
+from fleet_core.common.commands import ReportOrderCmd, ReportTripCmd  # noqa: E402
+from fleet_interfaces.srv import Hello, ReportCommand, ReportOrder, ReportTrip  # noqa: E402
+from fleet_manager.fleet_manager_node import FleetManagerNode  # noqa: E402
+from fleet_manager.report_queue import COMMAND, HELLO, ORDER, TRIP, ReportQueue  # noqa: E402
+from rclpy.task import Future  # noqa: E402
+
+
+class _ReportClient:
+    """call_async가 답 없는 future를 내고 보낸 요청과 지운 요청을 적는다."""
+
+    def __init__(self):
+        self.sent = []
+        self.requests = []
+        self.removed = []
+
+    def service_is_ready(self):
+        return True
+
+    def call_async(self, request):
+        future = Future()
+        self.sent.append(future)
+        self.requests.append(request)
+        return future
+
+    def remove_pending_request(self, future):
+        self.removed.append(future)
+
+
+def report_node(limit=4):
+    events = []
+    infos = []
+    logs = SimpleNamespace(warning=print, info=infos.append)
+    node = SimpleNamespace(
+        _reports=ReportQueue("boot-1", 1.0, 10.0, 3.0, limit, rand=lambda: 0.5),
+        _report_clients={HELLO: _ReportClient(), TRIP: _ReportClient(), ORDER: _ReportClient(),
+                         COMMAND: _ReportClient()},
+        _pending={}, _not_ready_logged=set(), command_reports=deque(), infos=infos,
+        _fleet_boot_id="boot-1",
+        get_logger=lambda: logs,
+        _now=lambda: node.now, now=0.0,
+        _dispatch=lambda command, now: events.append(command.code), events=events,
+        _post=lambda handler, *args: handler(*args))  # 받은 편지함을 바로 비운 것과 같다
+    node._report_answered = partial(FleetManagerNode._report_answered, node)
+    return node
+
+
+def answer(future, response):
+    future.set_result(response)
+
+
+def hello(node, now=0.0):
+    FleetManagerNode._flush_reports(node, now)
+    answer(node._report_clients[HELLO].sent[-1], Hello.Response(accepted=True, epoch=7))
+
+
+def shipped(order_id="O-001"):
+    return ReportOrderCmd(order_id, "pode1", "SHIPPED", {"A": 1}, {}, "")
+
+
+def test_assigned_goes_to_the_bridge_after_hello():
+    node = report_node()
+    FleetManagerNode._dispatch(node, ReportTripCmd("T-1", "pode1", "ASSIGNED", {}, {}), 0.0)
+    FleetManagerNode._flush_reports(node, 0.0)
+    assert [len(c.sent) for c in node._report_clients.values()] == [1, 0, 0, 0]   # hello만
+    answer(node._report_clients[HELLO].sent[0], Hello.Response(accepted=True, epoch=7))
+    FleetManagerNode._flush_reports(node, 0.1)
+    [req] = node._report_clients[TRIP].requests
+    assert (req.trip_id, req.status, req.report_epoch, req.report_n) == ("T-1", "ASSIGNED", 7, 1)
+
+
+def test_shipped_reaches_central_after_the_bridge_accepts():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    assert node._report_clients[ORDER].sent == [], "central waits for the bridge"
+    [req] = node._report_clients[TRIP].requests
+    assert (req.trip_id, req.status) == ("O-001", "SHIPPED")
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 0.2)
+    [req] = node._report_clients[ORDER].requests
+    assert (req.order_id, req.status) == ("O-001", "SHIPPED")
+    answer(node._report_clients[ORDER].sent[0], ReportOrder.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 5.0)
+    assert [len(c.sent) for c in node._report_clients.values()] == [1, 1, 1, 0]
+    assert node.events == [] and node._pending == {}
+
+
+def test_a_refused_order_report_raises_the_event():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 0.2)
+    answer(node._report_clients[ORDER].sent[0], ReportOrder.Response(accepted=False, reason="ORDER_STATE"))
+    assert node.events == ["ORDER_REPORT_REFUSED"]
+    FleetManagerNode._flush_reports(node, 20.0)
+    assert len(node._report_clients[ORDER].sent) == 1, "a refused report is not sent again"
+
+
+def test_a_not_ready_order_report_is_sent_again_without_an_event():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 0.2)
+    answer(node._report_clients[ORDER].sent[0],
+           ReportOrder.Response(accepted=False, reason="NOT_READY"))
+    assert node.events == []
+    FleetManagerNode._flush_reports(node, 1.3)
+    assert len(node._report_clients[ORDER].requests) == 2
+    answer(node._report_clients[ORDER].sent[1], ReportOrder.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 20.0)
+    assert node.events == [] and node._pending == {}
+    assert len(node._report_clients[ORDER].requests) == 2
+
+
+def test_not_ready_is_logged_once_per_order_not_every_retry():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    now = 0.2
+    for i in range(3):  # 세 번 NOT_READY
+        FleetManagerNode._flush_reports(node, now)
+        answer(node._report_clients[ORDER].sent[i],
+               ReportOrder.Response(accepted=False, reason="NOT_READY"))
+        now += 20.0
+    assert len([m for m in node.infos if "NOT_READY" in m]) == 1
+    assert node.events == []
+
+
+def test_the_refused_event_text_omits_an_empty_reason():
+    details = []
+    node = report_node()
+    node._dispatch = lambda command, now: details.append(command.detail)
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.0)
+    node._reports.add(shipped())
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True))
+    FleetManagerNode._flush_reports(node, 0.2)
+    answer(node._report_clients[ORDER].sent[0], ReportOrder.Response(accepted=False))
+    assert len(details) == 1 and "reason=" not in details[0]
+
+
+
+def test_a_request_past_the_reply_limit_is_removed_from_its_client():
+    node = report_node()
+    client = node._report_clients[HELLO]
+    FleetManagerNode._flush_reports(node, 0.0)
+    FleetManagerNode._flush_reports(node, 2.9)
+    assert client.removed == []
+    FleetManagerNode._flush_reports(node, 3.0)
+    assert client.removed == client.sent[:1]
+    assert node._pending == {}
+
+
+def test_a_failed_reply_keeps_the_report_for_sending_again():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.0)
+    FleetManagerNode._flush_reports(node, 0.0)
+    client = node._report_clients[TRIP]
+    client.sent[0].set_exception(RuntimeError("bridge went away"))
+    FleetManagerNode._flush_reports(node, 0.9)
+    assert len(client.sent) == 1, "the first interval is 1 s"
+    FleetManagerNode._flush_reports(node, 1.0)
+    assert len(client.sent) == 2
+    assert client.requests[1].report_n == client.requests[0].report_n, "the same report again"
+
+
+@pytest.mark.parametrize("bad", ["0.0", "-5.0", ".inf"])
+def test_a_robots_rate_that_is_not_positive_is_refused(bad):
+    rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]", "-p", f"robots_hz:={bad}"])
+    try:
+        with pytest.raises(ValueError, match="robots_hz"):
+            FleetManagerNode()
+    finally:
+        rclpy.shutdown()
+
+
+def test_command_result_goes_to_the_bridge_after_hello():
+    node = report_node()
+    FleetManagerNode.report_command(node, "r-1", "force_partial", "T-1", "ACCEPTED")
+    FleetManagerNode._flush_reports(node, 0.0)
+    assert node._report_clients[COMMAND].requests == []   # hello 전에는 보내지 않는다
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.1)
+    [req] = node._report_clients[COMMAND].requests
+    assert (req.request_id, req.result) == ("r-1", "ACCEPTED")
+
+
+def test_command_result_is_sent_again_after_a_false_answer():
+    node = report_node()
+    FleetManagerNode.report_command(node, "r-1", "force_partial", "T-1", "ACCEPTED")
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[COMMAND].sent[0], ReportCommand.Response(accepted=False))
+    node.now = 1.1
+    FleetManagerNode._flush_reports(node, 1.1)
+    assert [r.request_id for r in node._report_clients[COMMAND].requests] == ["r-1", "r-1"]
+
+
+def test_command_result_is_not_sent_again_after_an_accepted_answer():
+    node = report_node()
+    FleetManagerNode.report_command(node, "r-1", "force_partial", "T-1", "ACCEPTED")
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[COMMAND].sent[0], ReportCommand.Response(accepted=True))
+    node.now = 5.0
+    FleetManagerNode._flush_reports(node, 5.0)
+    assert len(node._report_clients[COMMAND].requests) == 1
+
+
+def test_command_result_without_request_id_is_kept_locally_only():
+    node = report_node()
+    FleetManagerNode.report_command(node, "", "lock", "pode1", "ACCEPTED")
+    hello(node)
+    FleetManagerNode._flush_reports(node, 0.1)
+    assert len(node.command_reports) == 1
+    assert node._report_clients[COMMAND].requests == []

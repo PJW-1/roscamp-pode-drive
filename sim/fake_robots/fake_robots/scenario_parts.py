@@ -108,7 +108,7 @@ def _parse_fault(raw: dict, robots: dict, site) -> Fault:
         raise ScenarioError(f"unknown fault type in {raw}")
     if kind in ROBOT_FAULTS and raw.get("robot") not in robots:
         raise ScenarioError(f"fault for unknown robot in {raw}")
-    if kind in ("arm_fail", "operator_fault_resolved") and raw.get("arm") not in _arms_with(
+    if kind in ("arm_fail", "operator_fault_resolved", "operator_abort") and raw.get("arm") not in _arms_with(
             site, "fill"):
         raise ScenarioError(f"{kind} needs a workspace arm in {raw}")
     if "at_s" not in raw:
@@ -150,6 +150,7 @@ def _parse_fault(raw: dict, robots: dict, site) -> Fault:
     return Fault(float(raw["at_s"]), raw.get("robot", ""), kind,
                  float(raw.get("duration_s", 0.0)), int(raw.get("count", 1)),
                  raw.get("arm", ""), int(raw.get("after_items", 0)),
+                 holding=bool(raw.get("holding", False)),
                  start=start, basket=basket, target=target,
                  offset_m=float(raw.get("offset_m", 0.0)),
                  distance_m=float(raw.get("distance_m", 0.0)), x=x, y=y, radius_m=radius,

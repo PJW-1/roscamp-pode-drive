@@ -209,7 +209,6 @@ Isaac Lab의 로봇 응답과 무작위화 범위를 정하려고 실물 Pode의
 | `path_overlay.py` | `record`: Nav2와 관제가 모는 동안 `/<ns>/odom`, `/<ns>/amcl_pose`, `/<ns>/tf`의 map→odom을 CSV에 적는다. `overlay`: 기록을 v7 계획 경로 W→W_X→O_X→O(구역 지도 `fleet_map_v7.yaml`에서 읽음) 위에 그려 PNG로 저장하고, 모서리마다 바깥쪽으로 가장 많이 벗어난 거리(cm)와 경로 어디서든 가장 큰 옆 거리를 낸다. map→odom이 있으면 odom 자세를 그것으로 옮긴 촘촘한 궤적을, 없으면 amcl_pose를 쓴다 |
 | `scan_info.py` | `/<ns>/scan`을 몇 초 받아 빔 수, 각도 범위, 거리 범위, 주기(헤더 시각으로 셈), 유효 거리 비율을 JSON으로 낸다. Gazebo 기준값도 같이 적는다 |
 | `bringup_only.launch.py` | Nav2·pode_fsm 없이 제조사 bringup(`/<ns>` 안)과 `cmd_watchdog.py`만 띄운다. probe는 이것과 함께 쓴다 |
-| `gz_probe.launch.py`, `gz_step_probe.sh` | Gazebo Pode 한 대(Nav2 없음, 경기장 밖 빈 바닥 (5, 5))에 probe 네 묶음을 모두 돌리고 보고서를 `results/<날짜>/step_probe_gz/`에 쓴다 |
 
 ### probe 묶음과 거리 안전
 
@@ -257,15 +256,3 @@ Isaac Lab의 로봇 응답과 무작위화 범위를 정하려고 실물 Pode의
 - 실물 odom 속도는 제조사 bringup이 30 Hz마다 엔코더 차이로 계산한 값이다(바퀴 미끄러짐은 안 보인다). 바퀴 최고 100 rpm(약 0.28 m/s)에서 명령이 비율대로 잘린다.
 - `small_rot`은 양(+)의 ω만 잰다.
 - 실물 토픽 이름(`/<ns>/cmd_vel`, `/<ns>/odom`, `/<ns>/scan`, `/<ns>/amcl_pose`, `/<ns>/tf`)은 제조사 코드와 launch에서 읽은 것이고 실물에서 아직 확인하지 않았다. 처음에 `ros2 topic list`로 본다.
-
-### Gazebo에서 같은 측정
-
-작업공간을 빌드하고 source한 셸에서(도메인은 43~101, 6·12·48·50~59·61은 안 됨):
-
-```bash
-export ROS_DOMAIN_ID=63 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-tools/real_pode/gz_step_probe.sh                 # 화면 없이, 네 묶음 모두, results/<날짜>/step_probe_gz/
-GUI=true SETS="linear" PROBE_ARGS="--repeats 1" tools/real_pode/gz_step_probe.sh   # 짧게, 화면 켬
-```
-
-probe는 `--use-sim-time`으로 Gazebo 시계에 맞춰 돈다. 다른 무거운 작업이 돌면 실시간 비율이 떨어져 걸리는 시간이 늘고, 메시지 전달 지연이 시뮬 시각으로 커 보일 수 있으므로 PC가 한가할 때 잰다. Gazebo 모델은 DiffDrive 속도 ±1.0, 가속 ±2.0(이 상한은 선속도 m/s와 각속도 rad/s 모두에 걸린다. 그래서 angular 1.5 계단은 1.0에서 멈춘다), odom 30 Hz이고, 라이다 기준값은 640빔, 360°, 0.05~12 m, 10 Hz다(`sim/fleet_gz_sim/urdf/pode_sim.urdf.xacro`). 실물 값은 `scan_info.py`로 잰다.

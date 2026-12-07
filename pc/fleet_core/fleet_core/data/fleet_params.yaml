@@ -29,8 +29,11 @@ swap_timeout_s: 60.0          # arm_ship이 바구니를 바꾸는 제한 시간
 cancel_retry_s: 1.0           # 취소한 goal 결과가 없으면 이 주기로 다시 요청
 cancel_warn_after: 38         # 결과 없이 이만큼 주기가 지나면 CANCEL_UNCONFIRMED
                               # 지터 하한(×0.8)을 곱해도 arm_cancel_wait_s·robot_timeout_settle_s 이상
-report_retry_s: 2.0           # 답이 없으면 이만큼(±20%) 뒤 주문 보고를 다시 보냄
+report_retry_s: 1.0           # 주문 보고를 처음 다시 보내는 간격. 답이 없으면 이만큼 뒤부터 두 배씩(±20%),
+                              # report_retry_max_s에서 멈춤 (IR-40)
+report_retry_max_s: 10.0      # 다시 보내는 간격의 상한(IR-40)
 report_max_in_flight: 4       # 답을 기다리는 주문 보고 요청 수 상한(IR-41)
+# 아래 bridge_* 네 값은 지금 아무도 읽지 않는다(검사만). 보고 대기열은 report_retry_s · report_retry_max_s · report_max_in_flight를 쓴다
 bridge_reply_limit_s: 3.0     # 브리지 Report*·Hello 응답 한도(IR-40)
 bridge_retry_first_s: 1.0     # 브리지 재전송 첫 간격, 실패마다 두 배(±20%)
 bridge_retry_max_s: 10.0      # 브리지 재전송 간격 상한. 포기하지 않는다
