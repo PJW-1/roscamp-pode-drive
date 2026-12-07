@@ -46,9 +46,9 @@ python3 "$T/rtf_probe.py" "$OUT/rtf.tsv" > "$OUT/rtf_probe.out" 2>&1 &
 probe=$!
 echo "== cap start $(date -Is)"
 BENCH_LAUNCH_ARGS="$ON people_stop_wait_cap_s:=10" BENCH_PEOPLE_DIAG=1 BENCH_REPEATS=5 \
-  tools/nav_bench/run_bench.sh "$OUT" p_long
+  bash tools/nav_bench/run_bench.sh "$OUT" p_long  # 저장소에서 실행 비트가 없다(100644): bash로 부른다
 rc=$?; echo "== cap end $(date -Is) rc=$rc"
-kill -INT $probe 2>/dev/null; wait $probe 2>/dev/null
+kill -TERM $probe 2>/dev/null; wait $probe 2>/dev/null
 python3 "$T/rtf_probe.py" --summary "$OUT/rtf.tsv" "$OUT/legs"
 python3 tools/nav_bench/people_report.py --config tools/nav_bench/people_stop.yaml \
   --legs "$OUT/legs" --out "$OUT/people.csv" > "$OUT/people_report.txt" 2>&1

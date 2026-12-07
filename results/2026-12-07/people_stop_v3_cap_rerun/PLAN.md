@@ -36,6 +36,7 @@
   - 잠금: WSL 무거운 실행 잠금 폴더 → 이 PC 공용 `flock /home/ane/ros2camp/academy_1207_pm/gz.lock`, `BENCH_LOCK=`(run_bench 잠금 끔, 12-06 사슬과 같음).
   - 도메인 94 → 71. `simenv.sh 71`(LOCALHOST 한정, 디스커버리 서버 변수 unset), 판 전 `precheck.sh 71`.
   - 렌더링: WSL은 `GALLIUM_DRIVER=d3d12`(run_bench.sh가 WSL에서만 넣음). 이 PC는 RTX 2060 하드웨어 렌더링, 소프트웨어 렌더링 변수 없음. 판 로그에 `nvidia-smi`와 렌더링 환경 변수를 적는다.
+  - `tools/nav_bench/run_bench.sh`는 저장소에 실행 비트 없이(100644) 들어 있어 `bash`로 부른다(12-07 17:22 첫 시도 `Permission denied`, Gazebo를 띄우기 전에 멈춤. 판은 하나도 돌지 않았다).
   - 더한 것(판정에 쓰지 않음): `rtf_probe.py`가 판 내내 `/clock`과 벽시계를 적어 RTF를 낸다. 판 전 `free -m`. 단위 시험 `test_people_wait_capped`.
   - 빌드 꾸러미 묶음은 12-06과 같다(`--packages-up-to fleet_gz_sim pode_people_stop pode_fsm`, 더해 `pode_nav_config`), `MAKEFLAGS=-j2 --parallel-workers 2 --symlink-install`.
 - 결과: `README.md`(이 폴더), 작은 사본은 `runs/`.

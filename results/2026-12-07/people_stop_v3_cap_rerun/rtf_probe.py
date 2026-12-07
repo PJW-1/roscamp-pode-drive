@@ -1,5 +1,5 @@
 """실시간 비(RTF) 재기: /clock(sim 초)과 벽시계를 1 s마다 적고, 끝나면 요약한다.
-사용: rtf_probe.py <출력 tsv>            (INT로 끝낸다)
+사용: rtf_probe.py <출력 tsv>            (TERM으로 끝낸다)
       rtf_probe.py --summary <tsv> [legs 폴더]
 RTF = sim이 흐른 시간 / 벽시계가 흐른 시간. sim이 처음 흐르기 시작한 뒤의 표본만 쓴다."""
 import sys
@@ -11,6 +11,10 @@ def probe(path):
     from rclpy.qos import qos_profile_sensor_data
     from rosgraph_msgs.msg import Clock
 
+    import signal
+    stop = [False]
+    # 비대화형 셸의 배경 작업은 INT를 무시한다: TERM으로 끝낸다
+    signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__(0, True))
     rclpy.init()
     node = rclpy.create_node("g10_rtf_probe")
     last = [None]
@@ -20,7 +24,7 @@ def probe(path):
         out.write("wall\tsim\n")
         nxt = time.monotonic()
         try:
-            while rclpy.ok():
+            while rclpy.ok() and not stop[0]:
                 rclpy.spin_once(node, timeout_sec=0.05)
                 if time.monotonic() >= nxt:
                     nxt += 1.0
