@@ -1,0 +1,96 @@
+"""실패한 출고 배차는 다시 보낸다(바구니가 찬 로봇도)."""
+from dataclasses import replace
+
+from core_helpers import cmds
+from fleet_core.common.commands import DispatchCmd, OrderRecord
+from fleet_core.common.params import load_params
+from orders_and_arm import OrdersAndArm
+from stations import STATIONS
+
+O1 = OrderRecord("O-001", {"A": 1, "C": 1})
+PARAMS = replace(load_params(), dispatch_retry_wait_s=2.0, dispatch_retry_limit=3)
+
+
+def make(orders=(O1,)):
+    now = [0.0]
+    core = OrdersAndArm(STATIONS, PARAMS, ["r1", "r2"], lambda: now[0])
+    core.on_order_board("RUN", list(orders))
+    core.take_output()
+    return core, now
+
+
+def outbound(out, robot="r1"):
+    return [c for c in out if isinstance(c, DispatchCmd) and c.robot_id == robot]
+
+
+def full_basket():
+    """r1이 O-001을 채웠고 출고 스테이션으로 막 불렸다."""
+    core, now = make()
+    core.on_dispatch_result(core._open_calls[0], True, "r1")
+    core.take_output()
+    core.step("r1")
+    fill = cmds(core.take_output(), "FillCmd")[0]
+    core.on_fill_result(fill.goal_id, True, dict(fill.items), {})
+    core.step("r1")
+    goal = outbound(core.take_output())[0]
+    return core, now, goal
+
+
+def fail(core, goal, reason="NOT_AVAILABLE"):
+    core.on_dispatch_result(goal.goal_id, False, "r1", reason)
+    return core.take_output()
+
+
+def test_a_failed_outbound_dispatch_is_sent_again_after_the_wait():
+    core, now, goal = full_basket()
+    fail(core, goal)
+    core.step("r1")
+    assert not outbound(core.take_output()), "not before dispatch_retry_wait_s"
+    now[0] += PARAMS.dispatch_retry_wait_s
+    core.step("r1")
+    out = core.take_output()
+    again = outbound(out)
+    assert [(c.station_id, c.robot_id) for c in again] == [("OUTBOUND", "r1")]
+    assert again[0].goal_id != goal.goal_id
+    retry = [e for e in cmds(out, "EventOut") if e.code == "DISPATCH_RETRY"]
+    assert len(retry) == 1 and retry[0].level == "WARN" and retry[0].robot == "r1"
+    assert "NOT_AVAILABLE" in retry[0].detail
+    core.on_dispatch_result(again[0].goal_id, True, "r1")
+    core.step("r1")
+    assert cmds(core.take_output(), "SwapCmd"), "it goes on to the swap"
+    assert core.order_of("r1") == "O-001"
+
+
+def test_a_success_resets_the_count():
+    core, now, goal = full_basket()
+    for _ in range(PARAMS.dispatch_retry_limit):
+        fail(core, goal)
+        now[0] += PARAMS.dispatch_retry_wait_s
+        core.step("r1")
+        goal = outbound(core.take_output())[0]
+    core.on_dispatch_result(goal.goal_id, True, "r1")
+    assert core._robots["r1"].dispatch_failures == 0
+
+
+def test_a_cleared_robot_is_not_sent_again():
+    core, now, goal = full_basket()
+    fail(core, goal, "ROBOT_REMOVED")
+    core.on_robot_removed("r1")
+    core.take_output()
+    now[0] += PARAMS.dispatch_retry_wait_s
+    core.step("r1")
+    assert not outbound(core.take_output())
+
+
+def test_a_robot_without_a_basket_also_waits_between_tries():
+    """바구니 없이 다시 투입한 로봇은 step마다 다시 보내지 않는다."""
+    core, now = make(())
+    core.on_robot_reinstated("r1", "NONE")
+    core.step("r1")
+    goal = outbound(core.take_output())[0]
+    fail(core, goal)
+    core.step("r1")
+    assert not outbound(core.take_output())
+    now[0] += PARAMS.dispatch_retry_wait_s
+    core.step("r1")
+    assert outbound(core.take_output())
