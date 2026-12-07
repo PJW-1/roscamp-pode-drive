@@ -7,7 +7,7 @@
 ## 열 줄 요약
 
 1. **A 완료**: PR #37을 contract 1.5 위로 다시 맞추고(769a83c5 → c468288d) 시험한 뒤, 사용자 말대로 squash 병합했다(team dev 6bc5fb88, 17:59).
-2. **B1 합격**: pode_fsm 비전 판단 결과 수신(ad4c3349). 단위 · ROS 시험이 모두 통과했다.
+2. **B1 합격**: pode_fsm 비전 판단 결과 수신(ad4c3349). 단위 시험과 돌린 ROS 시험이 통과했다(`test_ros_matches_fake_pode.py` · `test_ros_no_motion.py`는 fake_robots 없는 빌드라 건너뜀).
 3. **B2 부분 합격**: Gazebo 네 칸 중 off만 합격했다. object · person · stop은 종류를 100 % 맞게 붙였지만, detection 이웃 간격(≤ 0.3 s) 하나로 불합격했다(BLOCKED 밖에서 0.40 ~ 0.57 s 끊김).
 4. **B3**: 판 1은 불합격(V4: 게이트가 로봇이 서기 전에 goal을 끝냄)이었다. 고친 뒤(9792b996, 6fc49d0a) 같은 기준으로 판 2를 건다. 판 2 결과는 아래 B3 절.
 5. **B4 합격**: dock_check 도구(076c9414), 30 passed. 실물에서는 돌리지 않았다.
@@ -56,7 +56,7 @@ A1 시험(도메인 62 · 67, localhost, `test_ros_*.py`는 한 파일씩):
 ### B1 (ad4c3349)
 
 - pode_fsm 파라미터 `vision_detections`(기본 false)를 켜면 `vision/detections`(vision_msgs/Detection3DArray, reliable depth 5)를 구독하고, BLOCKED 보고의 `obstacle_kind`를 채운다. 끊김 0.5 s(단조 시계), 점수 ≥ 0.5(NaN 거절), 짝 맞춤 0.15 m.
-- 시험: ROS 없음 677 passed, `test_ros_vision_detections.py` 4 passed, 다른 ROS 시험 파일 모두 통과. 시험을 먼저 쓰고 실패를 본 뒤 구현했다. Codex 지적(NaN 점수 통과)을 시험 먼저 고쳤다.
+- 시험: ROS 없음 677 passed, `test_ros_vision_detections.py` 4 passed, 다른 ROS 시험 파일 12개 통과. `test_ros_matches_fake_pode.py` · `test_ros_no_motion.py`는 이 빌드에 fake_robots가 없어 건너뛰었다(돌리지 않음). 시험을 먼저 쓰고 실패를 본 뒤 구현했다. Codex 지적(NaN 점수 통과)을 시험 먼저 고쳤다.
 
 ### B2 (b3c1b62c)
 
