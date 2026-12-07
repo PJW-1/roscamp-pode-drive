@@ -64,9 +64,34 @@
 - 셋째 검수(90a3d2a4..4ac86f3b) 반영: 간격 검사가 BLOCKED 앞 끊김을 빼던 것(둘째 고침에서 범위가 줄었던 것)을 첫 detection부터로 되돌림. 고치지 않음: launch 프로세스 무리 전체에 신호를 보내는 것(무리는 run_gz.sh가 setsid로 만든 launch와 그 자손뿐이라 의도한 동작). 검수 세 번째라 여기서 멈춤.
 - 고치지 않음: 가장 가까운 점이 원뿔 밖일 때 0.02 m 간격 면 점에서 고르는 것(원뿔 · 1.0 m 경계에 아주 조금 걸친 물체를 놓칠 수 있음, 판 자리는 정면이라 영향 없음). BLOCKED가 0.08 m 상자 · 원기둥으로도 나는지는 판이 보여 줌(run_gz.sh가 6으로 멈춤).
 
+## Gazebo 판 결과 (2026-12-07 저녁, 판 스크립트 11ba8d02, install = 수신 갈래 ad4c3349 + 이 갈래)
+
+판 환경: 도메인 61, localhost 한정, 헤드리스, `flock gz.lock` 안, 칸마다 잠금 뒤 precheck rc 0(실물 토픽 없음). 원자료 `/home/ane/gz_runs/eve1207/b2/<칸>/`(run.log, bag, verdict.json). 기준은 판 전 커밋(8254e881에서 4번 한도를 0.8 s로 조임) 그대로 판정했다.
+
+| 칸 | 판정 | 종류 | 막은 점 있는 BLOCKED | 접촉 틈 | detection | 떨어진 항목 |
+|---|---|---|---|---|---|---|
+| 1 object | **FAIL** | object 1.0, 다른 종류 0 | 60 | 0.092 m | 9.93 Hz, 최대 간격 0.41 s | detection_max_gap_s (≤ 0.3) |
+| 2 person | **FAIL** | person 1.0, 다른 종류 0 | 71 | 0.089 m | 9.84 Hz, 최대 간격 0.566 s | detection_max_gap_s |
+| 3 off | **PASS** | unknown 1.0 | 61 | 0.087 m | 0개 | 없음 |
+| 4 stop | **FAIL** | 종료 전 object 1.0, 다른 종류 0 | 종료 전 30, 뒤 31 | 0.093 m | 10.0 Hz, 최대 간격 0.398 s | detection_max_gap_s |
+
+- 4번 종료 뒤: 대역 `kill -KILL`부터 첫 unknown까지 **0.642 s**(한도 0.8 s), 첫 unknown 뒤 unknown 아닌 보고 0개, 종료 뒤 detection 0개. 이 항목들은 통과했다.
+- RTF는 네 칸 모두 0.989 ~ 0.997이다.
+- 떨어진 항목은 세 칸 모두 detection 이웃 간격 하나다. 같은 실패가 두 번(1 · 2번) 나서 이 검사는 다시 돌리지 않았다. 3 · 4번은 다른 성질(끔, 대역 종료)을 보는 칸이라 이미 잡힌 차례대로 돌렸다.
+- 간격이 난 자리(`gaps.py`(이 폴더)로 녹화에서 셈):
+
+| 칸 | 0.2 s 넘는 간격 (간격, 첫 detection 뒤 시각) | 막은 점 있는 BLOCKED 구간 | 그 구간 안 최대 간격 |
+|---|---|---|---|
+| 1 object | (0.41, 1.1 s), (0.216, 4.2 s), (0.283, 6.3 s) | 38.6 ~ 50.4 s | 0.110 s |
+| 2 person | (0.34, 6.9 s), (0.566, 35.7 s) | 40.7 ~ 54.7 s | 0.197 s |
+| 4 stop | (0.398, 0.1 s), (0.215, 5.6 s) | 38.8 ~ 50.8 s | 0.105 s |
+
+- [확정] 세 칸 모두 BLOCKED 구간 안의 간격은 0.2 s보다 짧았고, 받는 쪽은 그 구간에서 종류를 100 % 맞게 붙였다. 떨어진 간격은 대역이 막 뜬 뒤(1 · 4번) 또는 BLOCKED 5 s 전 주행 중(2번)에 났다.
+- [확정] 2번의 0.566 s는 받는 쪽 끊김 한도 0.5 s보다 길다. 그 순간 BLOCKED였다면 종류가 잠깐 unknown이 되었을 것이다.
+- [추측] 원인 후보: 대역은 `/<로봇>/sim/truth` 자세가 오기 전이나 끊긴 동안에는 detection을 내지 않는다(이 갈래의 설계). R10은 실물 회피 노드가 control_hz마다 빠짐없이 내기를 요구하므로, 대역도 자세가 없을 때 빈 메시지라도 내게 바꿀지 정해야 한다. 판 기준(첫 detection부터 간격 ≤ 0.3 s)은 바꾸지 않았다.
+
 ## 남은 것
 
-- Gazebo 판 네 칸(주 세션). 받는 쪽(pode_fsm `vision_detections`) 갈래와 합친 install이 있어야 한다.
-- [추측] pode_fsm 수신 갈래가 stale를 어느 시계로 재는지 모른다. 기준은 시뮬 시계일 때(긴 쪽)로 잡았다.
+- 대역이 자세를 받지 못하는 동안에도 빈 detection을 낼지(위 [추측] 원인).
 - `gz.launch.py vision_stand_in:=true`로 띄운 대역에는 `publish_detections`를 켤 launch 인자가 없다(`pode_nav_config/nav2.launch.py`를 거쳐야 해서 범위 밖). 이번 판은 대역을 따로 띄운다.
-- bench_node의 움직이는 사람 대역을 `/sim/person_markers`로 내는 일.
+- bench_node의 움직이는 대역을 마커로 내는 일은 B3 갈래(`feat/people-stop-vision-gate-2026-12-07` 4261dd5f, `--markers`)에서 했다.
