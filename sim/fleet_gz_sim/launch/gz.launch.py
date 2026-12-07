@@ -36,6 +36,10 @@ ARGS = {
     "fsm_follow_watch_s": ("", "pode_fsm follow_watch_s((가) FollowPath 다시 보내기 시간 s)."
                                " 비면 pode_fsm 기본(0, 끔)"),
     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
+    "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(false, 끔)"),
+    "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
+    "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
+                              " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -178,6 +182,22 @@ def late_of(text: str, robots) -> dict[str, float]:
     if robot not in robots or delay <= 0:
         raise ValueError(f"nav_late must be ROBOT:SECONDS with a robot of {list(robots)}: {text!r}")
     return {robot: delay}
+
+
+def amcl_offsets_of(text: str, robots) -> dict[str, tuple[float, float, float]]:
+    """amcl_start_offset '로봇:dx,dy,dyaw도;...'를 {로봇: (dx, dy, dyaw rad)}로. 틀리면 멈춘다."""
+    out = {}
+    for part in filter(None, (p.strip() for p in text.split(";"))):
+        robot, sep, nums = part.partition(":")
+        try:
+            dx, dy, deg = (float(v) for v in nums.split(","))
+        except ValueError:
+            sep = ""
+        if not sep or robot not in robots:
+            raise ValueError(f"amcl_start_offset must be ROBOT:DX,DY,DYAW_DEG[;...] with a robot"
+                             f" of {list(robots)}: {text!r}")
+        out[robot] = (dx, dy, math.radians(deg))
+    return out
 
 
 def overrides_of(path: str) -> dict | None:
@@ -404,8 +424,10 @@ def _start(context):
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
-    fsm_extra = {name: value(f"fsm_{name}").strip() for name in ("follow_watch_s", "follow_resend_max")
+    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
+    fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
+    amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -430,7 +452,8 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra)
+                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      amcl_offset=amcl_offsets.get(robot))
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",

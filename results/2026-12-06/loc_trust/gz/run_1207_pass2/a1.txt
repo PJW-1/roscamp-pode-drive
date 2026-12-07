@@ -1,0 +1,30 @@
+# a1: 원본 WSL ~/gz_runs/loc_trust_gz/a1/launch.log (294 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true 
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-10-38-53-811012-DESKTOP-6OULORO-1410
+## start pose check on (JUDGING_NOTES 1)
+65:[pode_fsm_node-12] [INFO] [1796607537.227386214] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+66:[pode_fsm_node-7] [INFO] [1796607537.228749014] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+68:[pode_fsm_node-17] [INFO] [1796607537.259573416] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+## 시작 확인 사건 ~ wait_ready 결과
+114: [pode_fsm_node-17] [INFO] [1796607544.458078954] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-7] [INFO] [1796607544.549959255] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-12] [INFO] [1796607544.606536456] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-7] [INFO] [1796607547.306033577] [pode1.pode_fsm]: start pose trusted: score 0.96 over 85 beams at (0.64, 0.10, 90 deg)
+118: [pode_fsm_node-12] [INFO] [1796607547.310488177] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+119: [pode_fsm_node-17] [INFO] [1796607547.362748177] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+120: [wait_ready-19] [INFO] [1796607548.678559078] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+## 1회차 결함 흔적 수(launch.log 전체): 'Logger severity cannot be changed' 0, 'ValueError' 0, 'Traceback' 1, pode_fsm 'process has died' 3
+## wait_ready 결과 줄 120, 첫 SIGINT 줄 146(240 s INT)
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## Traceback 줄과 끝 예외 줄(모두 INT 뒤인지 줄 번호로 비교)
+152:[sim_stand_in-18] Traceback (most recent call last):
+164:[sim_stand_in-18] KeyboardInterrupt
+## pode_fsm process has died(launch.log)
+132:[ERROR] [pode_fsm_node-17]: process has died [pid 1450, exit code -2, cmd '/home/pjw/gg_build/w6-locwatch/
+134:[ERROR] [pode_fsm_node-12]: process has died [pid 1445, exit code -2, cmd '/home/pjw/gg_build/w6-locwatch/
+143:[ERROR] [pode_fsm_node-7]: process has died [pid 1440, exit code -2, cmd '/home/pjw/gg_build/w6-locwatch/i
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-10-38-53-811012-DESKTOP-6OULORO-1410/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)
+1796607773.5596523 [ERROR] [pode_fsm_node-17]: process has died [pid 1450, exit code -2, cmd '/home/pjw/gg_bui
+1796607773.5601032 [ERROR] [pode_fsm_node-12]: process has died [pid 1445, exit code -2, cmd '/home/pjw/gg_bui
+1796607773.5747015 [ERROR] [pode_fsm_node-7]: process has died [pid 1440, exit code -2, cmd '/home/pjw/gg_buil

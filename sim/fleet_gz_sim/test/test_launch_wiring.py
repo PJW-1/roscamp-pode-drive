@@ -757,6 +757,40 @@ def test_follow_watch_args_reach_every_pode_fsm_only_when_given(made):
                          and launch_args(i)["follow_resend_max"] == "2" for i in given)
 
 
+# ---- 시작 자리 확인(G11) 시험용: pode_fsm 인자와 AMCL 시작 자세만 옮기기 ----
+def test_loc_trust_args_reach_every_pode_fsm_only_when_given(made):
+    plain = includes(run(made, layout="v7"), "pode_fsm.launch.py")
+    assert plain and all("loc_trust" not in launch_args(i)
+                         and "loc_trust_recover" not in launch_args(i) for i in plain)
+    given = includes(run(made, layout="v7", fsm_loc_trust="true",
+                         fsm_loc_trust_recover="false"), "pode_fsm.launch.py")
+    assert given and all(launch_args(i)["loc_trust"] == "true"
+                         and launch_args(i)["loc_trust_recover"] == "false" for i in given)
+
+
+def test_amcl_start_offset_moves_only_the_amcl_start(made):
+    actions = run(made, layout="v7", amcl_start_offset="pode1:0.26,0,0;pode2:0,0,-20")
+    spawned = {}
+    for create in nodes(actions, "create"):
+        a = create.kw["arguments"]
+        spawned[a[a.index("-name") + 1]] = tuple(float(a[a.index(k) + 1])
+                                                 for k in ("-x", "-y", "-Y"))
+    navs = {launch_args(i)["namespace"]: tuple(float(launch_args(i)[k]) for k in
+                                                ("initial_x", "initial_y", "initial_yaw"))
+            for i in includes(actions, "nav2.launch.py")}
+    x, y, yaw = spawned["pode1"]
+    assert navs["pode1"] == pytest.approx((x + 0.26, y, yaw))
+    x, y, yaw = spawned["pode2"]
+    assert navs["pode2"] == pytest.approx((x, y, yaw - math.radians(20)))
+    assert navs["pode3"] == pytest.approx(spawned["pode3"])
+
+
+@pytest.mark.parametrize("text", ["pode9:0.26,0,0", "pode1:0.26,0", "pode1=0.26,0,0"])
+def test_a_wrong_amcl_start_offset_stops_the_launch(made, text):
+    with pytest.raises(ValueError, match="amcl_start_offset"):
+        run(made, layout="v7", amcl_start_offset=text)
+
+
 def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):
     # 런치 설정은 포함된 런치에도 보인다: 빈 기본값이 pode_fsm 인자 이름과 같으면 그 기본값을 덮는다
     from ament_index_python.packages import get_package_share_directory
