@@ -4,13 +4,13 @@
 # 사용: run_gz.sh <판 코드 커밋 8자리> [칸 이름 ...](기본 off person box)
 # 대역 표시: bench_node --markers(BENCH_MARKERS=1)가 상자는 /sim/obstacle_markers CUBE, 원기둥은 /sim/person_markers
 # CYLINDER로 낸다. 비전 대역은 장면(run_bench 한 번)마다 새로 띄우고 끝에 TERM으로 끈다(Gazebo마다 sim 시계가 0부터)
-# 환경 변수: VG_STANDIN_CMD 비전 대역 명령(기본: ws_b3의 vision_stand_in, publish_detections:=true)
+# 환경 변수: VG_STANDIN_CMD 비전 대역 명령(기본: ws_b3의 vision_stand_in, publish_detections:=true), VG_RAW 원자료 폴더
 set -u
 CODE=${1:?code commit}
 WT=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
 T=$WT/results/2026-12-07/people_stop_vision_gate
 B=/home/ane/ros2camp/eve1207/ws_b3
-RAW=/home/ane/gz_runs/eve1207/b3
+RAW=${VG_RAW:-/home/ane/gz_runs/eve1207/b3}  # 다시 돌리는 판은 새 폴더(VG_RAW)에
 CFG=$T/vision_gate_bench.yaml
 DOMAIN=61
 LOCK=/home/ane/ros2camp/academy_1207_pm/gz.lock

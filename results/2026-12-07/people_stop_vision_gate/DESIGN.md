@@ -16,6 +16,7 @@
 - `computeVelocityCommands`의 상태 블록에서 `gate_.update` 바로 뒤, 상한 판정(`over_cap`) 앞이다.
 - 조건: 스위치 켬, 이번 계산이 기다림 중(`d.waiting`), 띠 안 물체 때문(`obstacle`, `person_near` 기다림은 뺀다), 이번 기다림에서 아직 막지 않았음.
 - 판단 함수 `visionGate`(`pode/pode_people_stop/src/vision_gate.cpp`, ROS 없음)가 `GATE_BLOCK`을 주면 이번 기다림을 "상한을 이미 넘은 것"처럼 다룬다. 같은 표지를 참으로 내고 같은 `PatienceExceeded`를 던진다. 기다림 · `people_wait` 참 · 정지는 그대로다(로봇은 물체 앞에 서 있다). 물체가 치워져 띠가 `resume_s` 비면 기다림이 풀리고 보통대로 간다.
+- (12-07 판 1 뒤 고침) 막더라도 controller_server가 넘긴 지금 속도가 `|v| < 0.01 m/s` · `|w| < 0.05 rad/s`(`visionStanding`, nav_bench `STILL_MPS`와 같은 문턱)가 될 때까지는 예외를 던지지 않고 기다림(명령 0)만 이어 간다. 판 1에서 기다림 첫 주기에 바로 던져 로봇이 0.04 m/s로 아직 움직이는 중에 goal이 끝났다(V4 미달). 서지 않으면 보통 상한(`wait_cap_s`)이 끝낸다.
 - 기다림마다 한 번 막으면 그 기다림이 끝날 때까지 막은 채다(상한의 `cap_reported_`와 같은 방식). 막힌 뒤 다시 온 FollowPath도 첫 계산에서 같은 예외로 끝난다.
 - 감지 상태 줄(`diag_topic`): 스위치를 켰을 때만 칸 `vision`(이번 기다림의 마지막 판단 까닭, 아직 없으면 null)을 더한다. 기다림을 시작한 계산에서 막으면 사건은 `wait_start`가 앞서고 막음은 `vision` 칸으로 안다. 기다림 도중 막으면 사건 `vision_block`이다. 끄면 줄은 지금과 같다.
 
