@@ -1,0 +1,267 @@
+== G9 native start 2026-12-07T18:05:06+09:00 code 618360824df896d16c56ee5fcb3a2bde3143973f runs v5_1 v3_1 v3_2 v3_3 v7_1 v7_2 v7_3 v2_1 v1_1 v8b_1
+[v5_1] pre 2026-12-07T18:05:06+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8354        3254          85        4610        7447
+Swap:           4095        2057        2038
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_454363_1796634306
+[precheck]   [WARN] [1796634307.344192581] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796634307.344201076] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8410        3182          60        4600        7391
+[precheck] Swap:           4095        2057        2038
+[v5_1] run start 2026-12-07T18:05:08+09:00
+[v5_1] start 2026-12-07T18:05:08+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=none edge_every=1 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v5_1] end after 213s 2026-12-07T18:08:41+09:00 mover={"t": 195.852, "ev": "end", "why": "laps_end", "shipped": 0}
+v5_1 attempt 1 rc=0 {"run": "v5_1", "rtf": 0.9926584791925889, "discard": []}
+{"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+judged 1 runs rc=0 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:09:34+09:00
+[v5_1] run_boards rc=0 2026-12-07T18:09:34+09:00
+[v5_1] failed checks: none
+[v3_1] pre 2026-12-07T18:09:39+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8388        3063          54        4736        7413
+Swap:           4095        2023        2072
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_464753_1796634579
+[precheck]   [WARN] [1796634579.756255965] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796634579.756264790] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8373        3078          54        4736        7428
+[precheck] Swap:           4095        2023        2072
+[v3_1] run start 2026-12-07T18:09:40+09:00
+[v3_1] start 2026-12-07T18:09:45+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=wide edge_every=0 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v3_1] end after 182s 2026-12-07T18:12:47+09:00 mover={"t": 163.252, "ev": "remove", "name": "static_box", "ok": true}
+v3_1 attempt 1 rc=0 {"run": "v3_1", "rtf": 0.9882146767515207, "discard": []}
+{"run": "v3_1", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:13:42+09:00
+[v3_1] run_boards rc=4 2026-12-07T18:13:42+09:00
+[v3_1] failed checks: contact_0,line1_retry_sent,object_gap_ge_10mm,other_lines_done
+[v3_2] pre 2026-12-07T18:13:49+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8152        3240          63        4803        7649
+Swap:           4095        2017        2078
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_472191_1796634829
+[precheck]   [WARN] [1796634830.270217341] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796634830.270226308] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8175        3217          63        4804        7626
+[precheck] Swap:           4095        2017        2078
+[v3_2] run start 2026-12-07T18:13:50+09:00
+[v3_2] start 2026-12-07T18:13:56+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=wide edge_every=0 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v3_2] end after 182s 2026-12-07T18:16:58+09:00 mover={"t": 166.652, "ev": "remove", "name": "static_box", "ok": true}
+v3_2 attempt 1 rc=0 {"run": "v3_2", "rtf": 0.9957741914814429, "discard": []}
+{"run": "v3_2", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:18:00+09:00
+[v3_2] run_boards rc=4 2026-12-07T18:18:00+09:00
+[v3_2] failed checks: line1_retry_sent,line2_retry_failed,line2_retry_in_left,other_lines_done
+[v3_3] pre 2026-12-07T18:18:07+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8330        2874          60        4988        7471
+Swap:           4095        2005        2090
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_482049_1796635087
+[precheck]   [WARN] [1796635088.301058924] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796635088.301068478] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8330        2874          60        4989        7471
+[precheck] Swap:           4095        2005        2090
+[v3_3] run start 2026-12-07T18:18:08+09:00
+[v3_3] start 2026-12-07T18:18:14+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=wide edge_every=0 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v3_3] end after 170s 2026-12-07T18:21:04+09:00 mover={"t": 157.152, "ev": "remove", "name": "static_box", "ok": true}
+v3_3 attempt 1 rc=0 {"run": "v3_3", "rtf": 0.9960250441158064, "discard": []}
+{"run": "v3_3", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:21:57+09:00
+[v3_3] run_boards rc=4 2026-12-07T18:21:57+09:00
+[v3_3] failed checks: line1_retry_sent,line2_retry_failed,line2_retry_in_left,other_lines_done
+[v7_1] pre 2026-12-07T18:22:03+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9303        1840          71        5061        6498
+Swap:           4095        1995        2100
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_489402_1796635323
+[precheck]   [WARN] [1796635324.420788772] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796635324.420803112] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        9453        1680          72        5071        6348
+[precheck] Swap:           4095        1995        2100
+[v7_1] run start 2026-12-07T18:22:05+09:00
+[v7_1] start 2026-12-07T18:23:33+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=edge edge_every=1 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v7_1] end after 915s 2026-12-07T18:38:48+09:00 mover={"t": 900.0, "ev": "remove", "name": "static_box", "ok": true}
+v7_1 attempt 1 rc=0 {"run": "v7_1", "rtf": 0.9958286051075206, "discard": []}
+{"run": "v7_1", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:43:20+09:00
+[v7_1] run_boards rc=4 2026-12-07T18:43:20+09:00
+[v7_1] failed checks: clean_stuck_le_give_up_tries,contact_0,edges_0_3_done,laps_end_in_15_min,object_gap_ge_10mm
+[v7_2] pre 2026-12-07T18:45:51+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802       10021         712         101        5501        5780
+Swap:           4095        1907        2188
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_537447_1796636751
+[precheck]   [WARN] [1796636752.583410582] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796636752.583422160] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802       10053         679         104        5504        5748
+[precheck] Swap:           4095        1907        2188
+[v7_2] run start 2026-12-07T18:45:53+09:00
+[v7_2] start 2026-12-07T18:46:04+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=edge edge_every=1 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v7_2] end after 243s 2026-12-07T18:50:07+09:00 mover={"t": 229.552, "ev": "remove", "name": "static_box", "ok": true}
+v7_2 attempt 1 rc=0 {"run": "v7_2", "rtf": 0.9949849354021136, "discard": []}
+{"run": "v7_2", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:51:37+09:00
+[v7_2] run_boards rc=4 2026-12-07T18:51:37+09:00
+[v7_2] failed checks: contact_0,object_gap_ge_10mm
+[v7_3] pre 2026-12-07T18:51:46+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9221        1456          77        5533        6580
+Swap:           4095        1821        2274
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_544933_1796637107
+[precheck]   [WARN] [1796637107.683324857] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796637107.683334649] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        9294        1383          78        5534        6507
+[precheck] Swap:           4095        1821        2274
+[v7_3] run start 2026-12-07T18:51:48+09:00
+[v7_3] start 2026-12-07T18:53:00+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=edge edge_every=1 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v7_3] end after 241s 2026-12-07T18:57:01+09:00 mover={"t": 223.752, "ev": "remove", "name": "static_box", "ok": true}
+v7_3 attempt 1 rc=0 {"run": "v7_3", "rtf": 0.9983123926945535, "discard": []}
+{"run": "v7_3", "discard": [], "pass": true, "verdict": "pass"}
+judged 1 runs rc=0 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T18:57:59+09:00
+[v7_3] run_boards rc=0 2026-12-07T18:57:59+09:00
+[v7_3] failed checks: none
+[v2_1] pre 2026-12-07T18:58:09+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9346        1294          83        5576        6455
+Swap:           4095        1814        2281
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_553820_1796637489
+[precheck]   [WARN] [1796637490.500746446] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796637490.500760106] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        9360        1279          83        5576        6441
+[precheck] Swap:           4095        1814        2281
+[v2_1] run start 2026-12-07T18:58:11+09:00
+[v2_1] start 2026-12-07T18:59:22+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=line edge_every=0 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v2_1] end after 153s 2026-12-07T19:01:55+09:00 mover={"t": 135.552, "ev": "end", "why": "laps_end", "shipped": 0}
+v2_1 attempt 1 rc=0 {"run": "v2_1", "rtf": 0.9962912011232823, "discard": []}
+{"run": "v2_1", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T19:02:46+09:00
+[v2_1] run_boards rc=4 2026-12-07T19:02:46+09:00
+[v2_1] failed checks: cells_left_0,lines_done_or_retried,retry_failed_0
+[v1_1] pre 2026-12-07T19:02:52+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9222        1381          79        5610        6579
+Swap:           4095        1812        2283
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_561276_1796637772
+[precheck]   [WARN] [1796637772.824980251] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796637772.824989549] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        9339        1261          80        5613        6462
+[precheck] Swap:           4095        1812        2283
+[v1_1] run start 2026-12-07T19:02:53+09:00
+[v1_1] start 2026-12-07T19:06:04+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=line edge_every=0 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v1_1] end after 150s 2026-12-07T19:08:34+09:00 mover={"t": 136.952, "ev": "end", "why": "laps_end", "shipped": 0}
+v1_1 attempt 1 rc=3 {"run": "v1_1", "rtf": 0.997580002674922, "discard": ["object pose not recorded or off by 0.0 m"]}
+[v1_1] start 2026-12-07T19:09:18+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=line edge_every=0 static_watch=true fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v1_1] end after 153s 2026-12-07T19:11:51+09:00 mover={"t": 135.152, "ev": "remove", "name": "static_box", "ok": true}
+v1_1 attempt 2 rc=0 {"run": "v1_1", "rtf": 0.9971184950745322, "discard": []}
+{"run": "v1_1", "discard": [], "pass": false, "verdict": "fail"}
+judged 1 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T19:12:44+09:00
+[v1_1] run_boards rc=4 2026-12-07T19:12:44+09:00
+[v1_1] failed checks: line6_retry_sent
+[v8b_1] pre 2026-12-07T19:12:50+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9180        1007          77        6022        6621
+Swap:           4095        1809        2286
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib GZ_PARTITION=a1207pm_71_454276_1796634306 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz DISPLAY=:0 GZ_IP=127.0.0.1 
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_585252_1796638370
+[precheck]   [WARN] [1796638371.139603009] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796638371.139621088] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        9204         984          77        6022        6597
+[precheck] Swap:           4095        1809        2286
+[v8b_1] run start 2026-12-07T19:12:51+09:00
+[v8b_1] start 2026-12-07T19:22:04+09:00 code=618360824df896d16c56ee5fcb3a2bde3143973f scene=r2 edge_every=1 static_watch=progress fleet=false domain=71 build=/home/ane/ros2camp/academy_1207_pm/ws_g9 nav_overrides=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a62096af7cb8fc1f5/sim/fleet_gz_sim/nav_overrides/cleaner_stall_match.yaml
+[v8b_1] end after 915s 2026-12-07T19:37:19+09:00 mover={"t": 900.0, "ev": "remove", "name": "static_person", "ok": true}
+v8b_1 attempt 1 rc=0 {"run": "v8b_1", "rtf": 0.9977938903733181, "discard": []}
+{"run": "v8b_1", "discard": [], "pass": true, "verdict": "pass"}
+judged 1 runs rc=0 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+all done 2026-12-07T19:41:43+09:00
+[v8b_1] run_boards rc=0 2026-12-07T19:41:43+09:00
+[v8b_1] failed checks: none
+judged 10 runs rc=4 -> /home/ane/gz_runs/a1207pm/g9/analysis.jsonl
+{"run": "v5_1", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v3_1", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v3_2", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v3_3", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v7_1", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v7_2", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v7_3", "discard": [], "pass": true, "verdict": "pass"}
+{"run": "v2_1", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v1_1", "discard": [], "pass": false, "verdict": "fail"}
+{"run": "v8b_1", "discard": [], "pass": true, "verdict": "pass"}
+== G9 native end 2026-12-07T19:49:18+09:00
+gz_turn -> G9b 2026-12-07T19:49:18+09:00
