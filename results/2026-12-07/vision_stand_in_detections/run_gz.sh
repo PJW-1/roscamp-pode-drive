@@ -40,7 +40,16 @@ avail=$(free -m | awk '/Mem:/{print $7}')
 nvidia-smi --query-gpu=name,driver_version --format=csv
 env | grep -E '^(LIBGL_|GALLIUM_|MESA_|__GLX_)' || echo "(렌더링 환경 변수 없음)"
 # 받는 쪽(pode_fsm vision_detections)이 없는 install이면 판이 뜻이 없다
-if ! python3 -c "import pode_fsm.vision_kind" 2>/dev/null; then  # symlink-install이면 egg-link라 파일을 뒤질 수 없다
+# 실제로 import되는 pode_fsm.node가 WS_INSTALL의 작업 공간 안에 있고 수신 연결이 들어 있어야 한다
+if ! python3 -P -c '
+import importlib.util, os, sys
+ws = os.path.dirname(os.path.abspath(sys.argv[1]))
+spec = importlib.util.find_spec("pode_fsm.node")
+src = os.path.abspath(spec.origin) if spec and spec.origin else ""
+ok = src.startswith(ws + os.sep) and "vision_detections" in open(src, encoding="utf-8").read()
+print("pode_fsm.node:", src)
+sys.exit(0 if ok else 1)
+' "$WS_INSTALL"; then
   echo "$CASE: pode_fsm in $WS_INSTALL has no vision_detections, stop"; exit 5
 fi
 
