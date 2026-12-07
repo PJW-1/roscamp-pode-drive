@@ -1,0 +1,37 @@
+[controller_server-8] [ERROR] [1796632698.609016365] [pode1.controller_server]: Failed to make progress
+[controller_server-8] [WARN] [1796632698.611755879] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-8] [WARN] [1796632699.204051665] [pode1.controller_server]: FollowPathGoal: people stop waited 10.0 s > wait_cap_s 10.0 s, failing the goal while standing
+[controller_server-8] [ERROR] [1796632699.204164653] [pode1.controller_server]: people stop waited longer than wait_cap_s
+[controller_server-8] [WARN] [1796632699.207690873] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-11] [WARN] [1796632699.237444328] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [ERROR] [1796632699.237739229] [pode1.bt_navigator]: Goal failed
+[controller_server-8] [ERROR] [1796632730.760374665] [pode1.controller_server]: Failed to make progress
+[controller_server-8] [WARN] [1796632730.772887625] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-8] [WARN] [1796632731.324569107] [pode1.controller_server]: FollowPathGoal: people stop waited 10.0 s > wait_cap_s 10.0 s, failing the goal while standing
+[controller_server-8] [ERROR] [1796632731.324648298] [pode1.controller_server]: people stop waited longer than wait_cap_s
+[controller_server-8] [WARN] [1796632731.334261643] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-11] [WARN] [1796632731.361972689] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [ERROR] [1796632731.362142861] [pode1.bt_navigator]: Goal failed
+[controller_server-8] [ERROR] [1796632764.337462441] [pode1.controller_server]: Failed to make progress
+[controller_server-8] [WARN] [1796632764.346636232] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-8] [WARN] [1796632764.517898762] [pode1.controller_server]: FollowPathGoal: people stop waited 10.0 s > wait_cap_s 10.0 s, failing the goal while standing
+[controller_server-8] [ERROR] [1796632764.517973781] [pode1.controller_server]: people stop waited longer than wait_cap_s
+[controller_server-8] [WARN] [1796632764.521914090] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-11] [WARN] [1796632764.551321835] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [ERROR] [1796632764.551459746] [pode1.bt_navigator]: Goal failed
+[controller_server-8] [ERROR] [1796632797.923519787] [pode1.controller_server]: Failed to make progress
+[controller_server-8] [WARN] [1796632797.930658625] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-8] [WARN] [1796632798.160297698] [pode1.controller_server]: FollowPathGoal: people stop waited 10.1 s > wait_cap_s 10.0 s, failing the goal while standing
+[controller_server-8] [ERROR] [1796632798.160370828] [pode1.controller_server]: people stop waited longer than wait_cap_s
+[controller_server-8] [WARN] [1796632798.163123216] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-11] [WARN] [1796632798.190564025] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [ERROR] [1796632798.190719606] [pode1.bt_navigator]: Goal failed
+[controller_server-8] [ERROR] [1796632830.535548997] [pode1.controller_server]: Failed to make progress
+[controller_server-8] [WARN] [1796632830.541386555] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-8] [WARN] [1796632831.357919634] [pode1.controller_server]: FollowPathGoal: people stop waited 10.0 s > wait_cap_s 10.0 s, failing the goal while standing
+[controller_server-8] [ERROR] [1796632831.357993374] [pode1.controller_server]: people stop waited longer than wait_cap_s
+[controller_server-8] [WARN] [1796632831.361386786] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-8] [ERROR] [1796632831.365260080] [pode1.controller_server]: people stop waited longer than wait_cap_s
+[controller_server-8] [WARN] [1796632831.367460166] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-11] [WARN] [1796632831.394483670] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [ERROR] [1796632831.394783340] [pode1.bt_navigator]: Goal failed

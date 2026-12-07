@@ -1,0 +1,11 @@
+{'leg': 'p_long_FollowPathGoal_0.json', 'status': 'ABORTED', 'no_data': False, 'entered': True, 'contacts': 0, 'person_min_m': 0.15407123193787256, 'closer_m': 0.0, 'wait_to_end_s': 9.908, 'moved_after_stop_m': 0.0, 'valid': True}
+{'leg': 'p_long_FollowPathGoal_1.json', 'status': 'ABORTED', 'no_data': False, 'entered': True, 'contacts': 0, 'person_min_m': 0.16384714227758518, 'closer_m': 0.0, 'wait_to_end_s': 9.868, 'moved_after_stop_m': 0.0, 'valid': True}
+{'leg': 'p_long_FollowPathGoal_2.json', 'status': 'ABORTED', 'no_data': False, 'entered': True, 'contacts': 0, 'person_min_m': 0.14728743679977505, 'closer_m': 0.0, 'wait_to_end_s': 9.876, 'moved_after_stop_m': 0.0, 'valid': True}
+{'leg': 'p_long_FollowPathGoal_3.json', 'status': 'ABORTED', 'no_data': False, 'entered': True, 'contacts': 0, 'person_min_m': 0.14741199419279738, 'closer_m': 0.0, 'wait_to_end_s': 9.904, 'moved_after_stop_m': 0.0, 'valid': True}
+{'leg': 'p_long_FollowPathGoal_4.json', 'status': 'ABORTED', 'no_data': False, 'entered': True, 'contacts': 0, 'person_min_m': 0.15453025868289064, 'closer_m': 0.0, 'wait_to_end_s': 9.892, 'moved_after_stop_m': 0.0, 'valid': True}
+legs 5 valid 5 (need >= 4)
+C1 ABORTED and cap-2.5 <= end-stop <= cap+1.5, failing: []
+C2 contact 0 and min >= 0.05 m, failing: []
+C3 closer_m <= 0.01 m, failing: []
+C4 moved after stop <= 0.02 m, failing: []
+cap cell: 합격

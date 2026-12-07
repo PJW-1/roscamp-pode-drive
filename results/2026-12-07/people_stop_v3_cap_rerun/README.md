@@ -1,0 +1,79 @@
+# G10 상한 칸 재판정 결과 (2026-12-07 학원 PC)
+
+- **판정: 상한 칸 합격** (C1 ~ C4를 유효 판 5/5가 채움). 판 전 계획 `PLAN.md`(커밋 `aa509570`, 판 사슬 고침 `0079ca5e`), 기준 `docs/people_stop_v3_criteria_2026-12-06.md` 3절과 판정 도구 `results/2026-12-06/people_stop_v3_gz/cap_check.py`는 바꾸지 않았다.
+- G10 종합(기준 4절 = 켬 칸 합격 그리고 상한 칸 합격): 켬 칸은 12-06 판정(합격, 도구의 G0 읽기에 기댐, `results/2026-12-06/people_stop_v3_gz/README.md` 1.3절)을 그대로 쓴다. 그 읽기라면 **G10 합격**이다. 12-05 기준 글자대로 G0에 `p_loop`를 넣으면 켬 칸이 불합격이라 G10도 불합격이다(12-06 README 9절 2번, 사용자가 정할 것). 켬 칸은 이번 코드로 다시 돌지 않았다(남은 지적 1).
+- 판 코드 `24d6329d`(고침). 사슬이 판 앞에 그 뒤 코드 경로 변경 없음을 확인했다(`worktree HEAD 0079ca5e, code 24d6329d`).
+
+## 1. 판정 도구 출력 (`runs/cap_check.txt` 끝 여섯 줄)
+
+```
+legs 5 valid 5 (need >= 4)
+C1 ABORTED and cap-2.5 <= end-stop <= cap+1.5, failing: []
+C2 contact 0 and min >= 0.05 m, failing: []
+C3 closer_m <= 0.01 m, failing: []
+C4 moved after stop <= 0.02 m, failing: []
+cap cell: 합격
+```
+
+- 손 확인(`runs/handcheck_cap.txt`): `legs 5  failed 0: []`. 유효 판에서 뺄 판 없음.
+- `people_report`(`runs/people_report.txt`): `legs 5, ok 0, contacts 0, not_entered 0, stop_missing 0, stop_s_max 1.548, closer_m_max 0.0, waits 5, blocked 5`.
+
+## 2. 무엇을 고쳤나 (판 코드 `24d6329d`)
+
+- 표지: 오류 코드가 아니라 **상한 표지 토픽** `people_wait_cap`(std_msgs/Bool, RELIABLE · TRANSIENT_LOCAL)이다. PeopleStop이 상한으로 `PatienceExceeded`를 던지기 직전에 참을 내고, 기다림이 풀리거나(계산 · 지켜보기) 꺼지면 거짓을 낸다. `wait_cap_s`가 0이면 publisher가 없다.
+- 행동 트리: 새 조건 `PeopleWaitCapped`(라이브러리 `pode_people_wait_capped_bt_node`). launch는 `people_stop:=true`이고 `people_stop_wait_cap_s`가 0이 아닐 때만 고른 트리(기본 · 길 유지 · 3 s · 준 트리)의 사본에서 안쪽 FollowPath 복구와 바깥 복구의 Sequence 맨 앞에 `Inverter(PeopleWaitCapped)`를 넣고, bt_navigator `plugin_lib_names`에 라이브러리를 더한다. 끄면 트리 파일과 bt_navigator 파라미터가 지금과 같다(시험 `test_without_a_wait_cap_the_tree_and_the_bt_libraries_are_as_before`).
+- 오류 코드만으로 가르지 않은 근거 [확정]: Nav2 Jazzy 1.3.13 `nav2_controller/src/controller_server.cpp`의 `computeAndPublishVelocity`는 controller가 `NoValidControl`을 던지고 `failure_tolerance`(우리 값 1.0 s)를 넘기면 `PatienceExceeded("Controller patience exceeded")`를 던지고, `computeControl`이 그것을 `PATIENCE_EXCEEDED`로 바꾼다. `CONTROLLER_TIMED_OUT`도 costmap 갱신 시간 초과(`costmap_update_timeout`)에 쓰인다. FollowPath 결과의 `error_msg`는 1.3.13 controller_server가 채우지 않고, BT `FollowPath` 노드에도 그 포트가 없다(`/opt/ros/jazzy/include/nav2_behavior_tree/plugins/action/follow_path_action.hpp:88-100`은 `error_code_id`만). `WouldAControllerRecoveryHelp`는 `UNKNOWN · PATIENCE_EXCEEDED · FAILED_TO_MAKE_PROGRESS · NO_VALID_CONTROL`을 복구 대상으로 본다(1.3.13 `would_a_controller_recovery_help_condition.cpp`, 12-06 README 4.3절의 [추측]이 맞았다). 오류 코드 목록은 `/opt/ros/jazzy/share/nav2_msgs/action/FollowPath.action`.
+
+## 3. 판 결과 표 (12-06 README 3.3 표와 같은 열, `runs/cap_timeline.txt` · `runs/cap_check.txt`)
+
+시각은 판 시작부터 잰 sim 초. "선 때"는 `cap_check.py` 정의, "상한 사건"은 `people_diag`의 `event: wait_cap`.
+
+| 판 | status | 판 길이 | 기다림 시작 | 선 때 | 상한 사건 | 상한 − 선 때 | 끝 − 상한 | **끝 − 선 때(C1)** | 접촉 | 최소 거리 m | closer_m | 선 뒤 움직임 m | 판 RTF |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | ABORTED | 16.23 | 6.16 | 6.32 | 16.20 | 9.87 | 0.04 | **9.91** | 0 | 0.154 | 0.0 | 0.0 | 0.99 |
+| 1 | ABORTED | 16.12 | 6.07 | 6.25 | 16.08 | 9.83 | 0.04 | **9.87** | 0 | 0.164 | 0.0 | 0.0 | 0.97 |
+| 2 | ABORTED | 16.79 | 6.73 | 6.91 | 16.76 | 9.84 | 0.03 | **9.88** | 0 | 0.147 | 0.0 | 0.0 | 0.97 |
+| 3 | ABORTED | 16.74 | 6.66 | 6.83 | 16.71 | 9.88 | 0.03 | **9.90** | 0 | 0.147 | 0.0 | 0.0 | 0.98 |
+| 4 | ABORTED | 16.65 | 6.58 | 6.76 | 16.61 | 9.86 | 0.04 | **9.89** | 0 | 0.155 | 0.0 | 0.0 | 0.99 |
+
+- C1 창 7.5 ~ 11.5 s. 12-06은 27.50 ~ 28.36 s(창 밖)였고, 이번은 9.87 ~ 9.91 s다. **끝 − 상한은 0.03 ~ 0.04 s**(12-06은 17.62 ~ 18.53 s) [확정].
+- 컨트롤러 서버 · BT 로그(`runs/follow_path_aborts.txt`, 12-06 4.1절과 같은 awk): 판 0 ~ 3은 FollowPath 실패 2번(진행 검사기 1, 상한 1) 뒤 `Goal failed`, 판 4는 3번(진행 검사기 1, 상한 2) 뒤 `Goal failed`. 12-06은 판마다 14번이었다. Wait 5 s · 바깥 지도 지우기는 한 번도 돌지 않았다.
+- 판 4의 상한 실패 2번 [확정: 로그 `runs/launch_2_key_lines.txt`, 둘 사이 7 ms] [추측: 까닭]: 안쪽 문이 표지를 실패 결과보다 늦게 받아 안쪽 복구(지역 지도 지우기 + FollowPath 다시 보냄)를 한 번 돌았고, 다시 보낸 FollowPath가 곧바로 상한으로 끝난 뒤 바깥 문이 막은 것으로 본다. Codex가 같은 경쟁을 지적했다(5절 1번). 판정에는 영향 없음(끝 − 상한 0.04 s).
+- 진행 검사기(10 s · 0.05 m)는 12-06처럼 다섯 판 모두 상한보다 약 0.6 s 먼저 FollowPath를 실패시켰고, 안쪽 복구 1번 뒤 다시 보낸 FollowPath가 상한으로 끝났다(12-06 README 9절 권고 B는 그대로 남는다).
+
+## 4. 렌더링 · RTF · 메모리 (첫 판 로그 `runs/cap1_chain.log`)
+
+| 항목 | 값 |
+|---|---|
+| GPU | `NVIDIA GeForce RTX 2060, 580.196.07`(`nvidia-smi`) |
+| 렌더링 변수 | `LIBGL_ALWAYS_SOFTWARE=<unset> GALLIUM_DRIVER=<unset>`, `DISPLAY=:0`, `GZ_IP=127.0.0.1`, 고유 `GZ_PARTITION`. bench는 `gui:=false`(서버만) |
+| RTF(판마다) | 0.97 ~ 0.99(`(t_end − t_start) / wall_s`, 판 기록 json). 모두 ≥ 0.9, 무효 판 없음 |
+| RTF(`/clock` 기록 `runs/rtf.tsv`) | Nav2가 뜬 둘째 launch 구간 sim 172.7 s / 벽 188 s = 0.919(시작 · 판 사이 포함). 첫 launch 구간 0.960 |
+| free -m(판 전) | total 15802, used 9127, available 6674 MB(`[precheck]`와 run_bench `avail 6674MB`) |
+| 도메인 | 71, LOCALHOST, precheck `OK (pode 토픽 없음)` |
+
+- `rtf_probe.py --summary`의 한 줄(`RTF 전체 0.255 ... 60 s 창 최소 -7.217`)은 틀린 값이다: 첫 launch를 끄고 둘째를 띄우며 `/clock`이 0으로 돌아간 것을 나누지 않았다. 위 표의 값은 같은 tsv를 시계가 되돌아간 곳에서 나눠 다시 셌다(판정에 쓰지 않음, 도구는 고치지 않음).
+- gz_server 로그에 `libEGL warning: egl: failed to create dri2 screen`이 있다 [추측: Mesa 쪽 탐색 경고이고 NVIDIA EGL로 렌더링했다고 보지만, gz 프로세스의 GPU 사용을 판 중에 확인하지 않았다]. 판 RTF는 0.97 이상이었다.
+
+## 5. 남은 지적
+
+1. **켬 칸을 다시 돌지 않았다** (지시: 상한 칸만). 켬 칸(상한 45 s)에도 같은 트리 사본이 쓰인다. 켬 칸 `p_long`은 사람이 30 s 서 있어 상한 45 s에 닿지 않으므로 표지가 서지 않고 트리 동작은 지금과 같다고 본다 [추측]. 단위 시험으로는 표지가 없을 때 고친 트리의 복구 횟수가 원래 트리와 같음을 보였다(`CapTree.WithoutTheMarkerTheCappedTreeRecoversExactlyAsBefore`). 표지가 섰다가 풀리는 장면(상한 45 s를 넘는 기다림)은 켬 칸에 없다.
+2. Codex 검토(1회, `c9f8df50..24d6329d`) 지적 넷 가운데 셋을 확인하고 판 뒤 커밋 `b0ccfcd7`로 고쳤다(판 코드 `24d6329d`에는 없음, 단위 시험만 돌렸고 Gazebo로 다시 돌지 않음):
+   - 표지 경쟁: BT 조건이 표지를 실패 결과보다 늦게 받을 수 있다. 판 4에서 실제로 한 번 있었다(3절). 고침: 표지가 없으면 최대 50 ms 더 기다린다.
+   - 같은 노드의 여러 controller(FollowPath · FollowPathThrough · FollowPathGoal)가 같은 토픽에 따로 내면 다른 controller의 거짓이 덮어쓸 수 있다. 고침: 노드마다 publisher 하나, 상한에 걸린 controller가 하나라도 있으면 참.
+   - 표지가 남아 있는 동안 계획(ComputePathToPose) 실패도 바깥 복구 없이 끝난다. 고침: 바깥 문은 표지이고 FollowPath 오류 코드가 controller 복구 대상일 때만 닫는다(오류 코드는 goal마다 `cleanErrorCodes`로 0이 된다, `/opt/ros/jazzy/include/nav2_behavior_tree/bt_action_server_impl.hpp:383-388`).
+   - 고치지 않은 것: 트리 글 바꾸기 정규식이 주석이나 다른 Sequence에 걸릴 수 있다는 지적(P2). 정확히 한 곳만 맞아야 하고 아니면 launch를 멈추며, 우리 트리 셋은 시험으로 자리를 확인한다.
+3. 첫 launch(`try 1`)에서 Nav2가 뜨지 않았다: `controller_server`가 `failed to send response to /pode1/controller_server/change_state (timeout)`을 남기고 inactive에 머물렀다(`runs/launch_1_key_lines.txt`). run_bench가 계획대로 둘째 launch를 띄웠고 거기서는 모두 active였다. [추측] DDS 서비스 응답 경쟁(이번 고침과 무관해 보이나 확인 안 함). 판 결과에는 둘째 launch만 쓰였다.
+4. 판 사슬 첫 시도(17:21)는 `run_bench.sh: Permission denied`로 Gazebo를 띄우기 전에 멈췄다(판 0, `runs/cap1_first_try_norun.log`). 고쳐서 판 전에 커밋했다(`0079ca5e`, PLAN 3절).
+5. 상한 뒤 pode_fsm의 동작(BLOCKED → 관제 다른 길)은 bench에 pode_fsm이 없어 여전히 보지 않았다(기준 3절 끝).
+6. 실물에는 켜지 않는다(기본 꺼짐 그대로, 12-06 사용자 결정 ⑤).
+
+## 6. 옮긴 차이 (집 PC WSL → 학원 PC 네이티브)
+
+`PLAN.md` 3절 그대로다. 요약: 경로(`/mnt/c/...`, `~/gz_runs` → worktree, `/home/ane/gz_runs/a1207pm/G10`), Windows `git.exe` → `git -C`, WSL 잠금 폴더 → `flock gz.lock`, 도메인 94 → 71(+ `simenv.sh` · `precheck.sh`), WSL `GALLIUM_DRIVER=d3d12` → 하드웨어 렌더링(변수 없음), `run_bench.sh`를 `bash`로 부름(실행 비트 없음), `rtf_probe.py` · `test_people_wait_capped` 더함. 판 명령 · 인자 · 판정 도구 · 기준은 같다.
+
+## 7. 파일
+
+- `PLAN.md`(판 전 계획), `run_cap_rerun.sh`(판 사슬), `rtf_probe.py`, `cap_timeline.py`(12-06 사본, 경로만 바꾸고 판 RTF를 더함, 판정에 쓰지 않음).
+- `runs/`: `cap_check.txt`, `handcheck_cap.txt`, `people.csv`, `people_report.txt`, `runs.txt`, `cap_timeline.txt`, `follow_path_aborts.txt`, `launch_2_key_lines.txt`, `launch_1_key_lines.txt`, `rtf.tsv`, `cap1_chain.log`, `cap1_first_try_norun.log`.
+- 원자료(판 기록 json · launch 로그): `/home/ane/gz_runs/a1207pm/G10/people_v3_cap1`.

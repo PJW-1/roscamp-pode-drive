@@ -1,0 +1,5 @@
+people_v3_cap1 p_long_FollowPathGoal_0.json ABORTED dur 16.23 stop 6.32 wait_start 6.16 wait_cap 16.2 wait_end None end-stop 9.91 cap-stop 9.87 end-cap 0.04 end-wait_end None rtf 0.99
+people_v3_cap1 p_long_FollowPathGoal_1.json ABORTED dur 16.12 stop 6.25 wait_start 6.07 wait_cap 16.08 wait_end None end-stop 9.87 cap-stop 9.83 end-cap 0.04 end-wait_end None rtf 0.97
+people_v3_cap1 p_long_FollowPathGoal_2.json ABORTED dur 16.79 stop 6.91 wait_start 6.73 wait_cap 16.76 wait_end None end-stop 9.88 cap-stop 9.84 end-cap 0.03 end-wait_end None rtf 0.97
+people_v3_cap1 p_long_FollowPathGoal_3.json ABORTED dur 16.74 stop 6.83 wait_start 6.66 wait_cap 16.71 wait_end None end-stop 9.9 cap-stop 9.88 end-cap 0.03 end-wait_end None rtf 0.98
+people_v3_cap1 p_long_FollowPathGoal_4.json ABORTED dur 16.65 stop 6.76 wait_start 6.58 wait_cap 16.61 wait_end None end-stop 9.89 cap-stop 9.86 end-cap 0.04 end-wait_end None rtf 0.99

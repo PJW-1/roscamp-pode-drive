@@ -1,0 +1,50 @@
+G10 cap cap1 start 2026-12-07T17:21:26+09:00
+worktree HEAD aa509570, code 24d6329d
+== 렌더링
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+DISPLAY=:0
+GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz
+GZ_IP=127.0.0.1
+GZ_PARTITION=a1207pm_71_305369_1796631687
+GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share
+GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ROS_DOMAIN_ID=71
+ROS_LOCALHOST_ONLY=1
+LIBGL_ALWAYS_SOFTWARE=<unset> GALLIUM_DRIVER=<unset>
+== 단위 시험
+[==========] 37 tests from 11 test suites ran. (2 ms total)
+[  PASSED  ] 37 tests.
+[==========] 50 tests from 8 test suites ran. (55421 ms total)
+[  PASSED  ] 50 tests.
+[==========] 4 tests from 1 test suite ran. (12105 ms total)
+[  PASSED  ] 4 tests.
+== precheck
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_310401_1796631755
+[precheck]   [WARN] [1796631756.342567610] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796631756.342579852] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        9246        1000          90        6007        6555
+[precheck] Swap:           4095         545        3550
+== free -m
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9247         999          90        6007        6554
+Swap:           4095         545        3550
+== cap start 2026-12-07T17:22:37+09:00
+/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a2eaef11810c58c83/results/2026-12-07/people_stop_v3_cap_rerun/run_cap_rerun.sh: line 48: tools/nav_bench/run_bench.sh: Permission denied
+== cap end 2026-12-07T17:22:37+09:00 rc=126
+RTF: 표본 부족
+people_report rc=1
+handcheck rc=0
+cap_check rc=0
+legs 0 valid 0 (need >= 4)
+C1 ABORTED and cap-2.5 <= end-stop <= cap+1.5, failing: []
+C2 contact 0 and min >= 0.05 m, failing: []
+C3 closer_m <= 0.01 m, failing: []
+C4 moved after stop <= 0.02 m, failing: []
+cap cell: 판정 못 함
+G10 CAP DONE rc=126 2026-12-07T17:27:59+09:00
