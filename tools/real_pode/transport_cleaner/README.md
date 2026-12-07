@@ -24,13 +24,19 @@
 
 ```bash
 cd tools/real_pode/transport_cleaner
-./robots.sh start 1204_tc_1      # 로봇마다 bag → start.sh(DOCK_STUB=1, PEER_ROBOTS 셋) → cpu_log
+./robots.sh start 1204_tc_1      # 한 대씩: 청소(P-1) → P-2 → P-3, 앞 로봇이 IDLE이 된 뒤 다음. 로봇마다 bag → start.sh → cpu_log
 ./robots.sh status               # 세 대 모두 launch · bag · cpu_log "돎"
 TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격으로 들어온다. Ctrl+C로 끝낸다
 ./robots.sh stop                 # 세 대를 동시에 내린다
 ./robots.sh status               # 세 대 모두 "없음"인지 확인
 ```
 
+- `start`는 기본으로 한 대씩 켠다(사용자 규칙 12-06: 로봇은 한 대씩, 앞 로봇이 IDLE이 된 뒤 다음). 순서는 시작 자리 순서(청소 로봇 P-1 → `HOSTS`의 나머지 둘 P-2 · P-3)다. 앞 로봇을 켠 뒤 PC에서 `ros2 topic echo /<로봇>/state --qos-reliability best_effort --once`로 `IDLE`을 읽어야 다음 로봇을 켜므로, `SUPER=1 source tools/real_pode/pc_env.sh`를 한 터미널에서 친다(`ros2`가 없으면 아무 로봇도 켜지 않고 2로 끝난다).
+  - `IDLE_TIMEOUT`(기본 90 s) 안에 IDLE이 안 되면 남은 로봇을 켜지 않고 0이 아닌 값으로 끝난다. 켠 로봇은 그대로 둔다(내리려면 `robots.sh stop`).
+  - 다음 로봇을 켜기 전에 앞 로봇의 정지 기록을 ssh로 본다. 이 시작 뒤의 정지 기록이 있거나, ssh가 실패하거나, `logs`를 읽지 못하면 남은 로봇을 켜지 않는다.
+  - `PARALLEL=1 ./robots.sh start TAG`는 예전처럼 세 대를 동시에, 상태 확인 없이 켠다. `stop`은 그대로 세 대를 동시에 내린다.
+  - 앞 로봇을 확인한 뒤 다음 로봇의 시작이 닿기 전(ssh 한 번 사이)에 그 로봇에 정지가 먼저 닿아도, 이 시작은 정지보다 먼저 부른 것이라 출발하지 않는다(정지 기록 규칙).
+  - 남은 빈틈: 정지 기록 확인이 원격에서 `CLEAR`를 찍은 뒤 ssh가 0이 아닌 값으로 끝나도 진행한다(`CLEAR`는 기록을 읽은 뒤에만 찍는다).
 - 관제를 띄우기 전에 세 대가 모두 IDLE이고 위치 추정이 섰는지 봅니다(RViz: `../rviz_pc.sh`). 자리가 어긋났으면 `/<로봇>/initialpose`로 다시 맞춥니다.
 - 로봇은 세 대 모두 `DOCK_STUB=1`로 뜨고, 관제는 `dock_wait_robots`에 세 대를 모두 넣습니다. 청소 로봇을 빼면 관제가 그 로봇의 보고를 버립니다(`ROBOT_NOT_REPORTING`).
 - 청소 로봇은 운반 로봇과 같은 `start.sh`로 뜹니다(RPP, FollowWall 꺼짐). 청소 여부는 관제의 `cleaners` 인자로만 정해집니다.

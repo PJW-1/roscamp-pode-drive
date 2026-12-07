@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # 운반 2 + 청소 1 실물 판의 로봇 셋을 PC에서 ssh로 띄우고 내린다(안내: README.md)
 #   robots.sh start TAG   # 로봇마다 bag → start.sh(DOCK_STUB=1, PEER_ROBOTS 셋) → cpu_log
+#                         # 한 대씩: 시작 자리 순서(P-1 청소 → P-2 → P-3). 앞 로봇의 /<ns>/state가 IDLE이 된 뒤에 다음을 켠다
+#                         # (IDLE_TIMEOUT 기본 90 s 안에 IDLE이 안 되면 거기서 멈추고 0이 아닌 값으로 끝난다. 켠 로봇은 그대로 둔다)
+#                         # PARALLEL=1 robots.sh start TAG 는 예전처럼 세 대를 동시에 켠다
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다)
@@ -32,6 +35,8 @@ place() {
 }
 PEERS=$(IFS=,; echo "${NAMES[*]}")
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5)
+IDLE_TIMEOUT=${IDLE_TIMEOUT:-90}
+IDLE_POLL=${IDLE_POLL:-2}
 
 # 로봇 셋에 같은 일을 동시에 시키고, 한 대라도 실패하면 1
 each() {
@@ -97,6 +102,51 @@ stop_one() {
     if [ $bad = 0 ]; then echo 내림; else echo "내리기 실패"; exit 1; fi'
 }
 
+# 로봇의 /<ns>/state 문자열을 출력한다(못 읽으면 빈 문자열). 시험은 가짜 ros2로 바꾼다
+get_state() {
+  timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
+    | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "
+}
+
+# 로봇에 이 시작(T0) 이후의 정지 기록이 없다고 확인되면 1, 그 밖(기록 있음, ssh 실패, 읽지 못함)은 0.
+# 기록이 있는지 모를 때도 0이라 다음 로봇을 켜지 않는다: 비상 정지 뒤에 켜는 길을 막는다.
+# 읽는 법은 start_one의 stopped와 같고, logs 폴더를 읽고 들어갈 수 있을 때만 '기록 없음'을 믿는다
+stop_seen() {
+  local r
+  r=$("${SSH[@]}" "${HOST[$1]}" "L=~/nav2fleet_real/logs; f=\$L/estop.log
+    if [ -e \$f ] || [ -L \$f ]; then
+      [ -f \$f ] && [ -r \$f ] || { echo UNKNOWN; exit 0; }
+      while read -r s || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { echo SET; exit 0; }; done < \$f
+      echo CLEAR
+    elif [ -d \$L ] && [ -r \$L ] && [ -x \$L ]; then echo CLEAR; else echo UNKNOWN; fi" 2> /dev/null)
+  [ "$r" != CLEAR ]
+}
+
+# 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다
+start_seq() {
+  local ns st t0 prev= order=("$CLEANER")
+  for ns in "${NAMES[@]}"; do [ "$ns" = "$CLEANER" ] || order+=("$ns"); done
+  for ns in "${order[@]}"; do
+    if [ -n "$prev" ] && stop_seen "$prev"; then
+      echo "[$ns] $prev에 이 시작 뒤의 정지 기록이 있거나 확인하지 못해(stop이 다녀갔거나 ssh 실패) 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1
+    fi
+    ( start_one "$ns" 2>&1 | sed "s/^/[$ns] /" ) || { echo "[$ns] 시작 실패: 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1; }
+    t0=$SECONDS
+    while :; do
+      st=$(get_state "$ns")
+      [ "$st" = IDLE ] && break
+      if [ $((SECONDS - t0)) -ge "$IDLE_TIMEOUT" ]; then
+        echo "[$ns] ${IDLE_TIMEOUT}s 안에 IDLE이 안 됨(마지막 state: ${st:-읽지 못함}). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"
+        [ -z "$st" ] && echo "[$ns] state를 한 번도 읽지 못했다면 이 터미널이 SUPER=1 source tools/real_pode/pc_env.sh를 했는지, ROS_DOMAIN_ID가 로봇과 같은지 본다"
+        return 1
+      fi
+      sleep "$IDLE_POLL"
+    done
+    echo "[$ns] IDLE"
+    prev=$ns
+  done
+}
+
 # bag은 bag_record.sh처럼 logs/bag.pid로 본다(작업 폴더와 bag 인자가 같아야 우리 녹화기)
 status_one() {
   "${SSH[@]}" "${HOST[$1]}" 'cd ~/nav2fleet_real || exit 1; p=$(cat logs/launch.pid 2>/dev/null)
@@ -113,8 +163,14 @@ case ${1:-} in
     TAG=${2:?usage: robots.sh start TAG}
     [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
     place
-    each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; } ;;
+    if [ "${PARALLEL:-}" = 1 ]; then
+      each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }
+    else
+      # 한 대씩 켜려면 PC에서 /<ns>/state를 읽어야 한다. ros2가 없으면 첫 로봇만 켜고 IDLE_TIMEOUT을 기다리게 되므로 켜기 전에 멈춘다
+      command -v ros2 > /dev/null || { echo "ros2 명령이 없음: IDLE을 볼 수 없어 아무 로봇도 켜지 않음. SUPER=1 source tools/real_pode/pc_env.sh 한 터미널에서 친다"; exit 2; }
+      start_seq || exit 1
+    fi ;;
   stop) each stop_one ;;
   status) each status_one ;;
-  *) echo "usage: robots.sh start TAG | stop | status"; exit 2 ;;
+  *) echo "usage: robots.sh start TAG (한 대씩, PARALLEL=1이면 동시에) | stop | status"; exit 2 ;;
 esac
