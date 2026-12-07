@@ -123,6 +123,9 @@ void PeopleStop::configure(
   // 기다림 상한(s). 0이면 끔. 넘으면 계산을 nav2_core::PatienceExceeded로 끝낸다: controller_server가 0 속도를 내고
   // FollowPath를 실패로 끝낸다. 기다림과 people_wait 참은 그대로라 로봇은 서 있고 pode_fsm은 막힘으로 본다
   declare("wait_cap_s", ParameterValue(0.0));
+  // 상한 표지 토픽: 상한으로 실패시킨 기다림이 이어지는 동안 참(TRANSIENT_LOCAL, 바뀔 때만 낸다). 행동 트리가 이 값으로
+  // 사람 앞 상한 실패만 복구 없이 끝낸다. wait_cap_s가 0이면 publisher를 만들지 않는다
+  declare("cap_topic", ParameterValue(std::string("people_wait_cap")));
 
   auto get_d = [&](const std::string & key) {return node->get_parameter(pre + key).as_double();};
   auto get_i = [&](const std::string & key) {
@@ -237,6 +240,11 @@ void PeopleStop::configure(
       diag_topic, rclcpp::QoS(50).reliable().durability_volatile());
     diag_pub_->on_activate();
   }
+  if (wait_cap_s_ > 0.0) {
+    cap_pub_ = node->create_publisher<std_msgs::msg::Bool>(
+      get_s("cap_topic"), rclcpp::QoS(1).reliable().transient_local());
+    cap_pub_->on_activate();
+  }
 
   RCLCPP_INFO(logger_, "%s: people stop wrapping %s (band %.3f m, slow %.2f m, stop %.2f m,"
     " resume %.1f s, person_near %s, hold band %s r %.2f m ahead %s w %.3f m, wait cap %.1f s,"
@@ -258,6 +266,7 @@ void PeopleStop::cleanup()
   person_sub_.reset();
   peers_sub_.reset();
   diag_pub_.reset();
+  cap_pub_.reset();
   if (signal_) {
     signal_->leave(this);
   }
@@ -289,6 +298,7 @@ void PeopleStop::deactivate()
     watch_ = false;
     last_wait_ = false;
     held_.clear();
+    setCapped(false);
   }
   if (signal_) {
     signal_->leave(this);
@@ -574,6 +584,8 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     over_cap = wait_cap_s_ > 0.0 && d.waiting && d.waited > wait_cap_s_;
     cap_first = over_cap && !cap_reported_;
     cap_reported_ = cap_reported_ || over_cap;
+    // 예외를 던지기 전에 표지를 낸다(행동 트리가 실패 결과보다 먼저 받게)
+    setCapped(cap_reported_ && d.waiting);
     sendDiag(now, d, near, started ? "wait_start" : ended ? "wait_end" :
       cap_first ? "wait_cap" : dropped ? "watch_moved_drop_band" : nullptr);
   }
@@ -619,6 +631,19 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     std::rethrow_exception(inner_error);
   }
   return cmd;
+}
+
+void PeopleStop::setCapped(bool capped)
+{
+  if (capped == capped_) {
+    return;
+  }
+  capped_ = capped;
+  if (cap_pub_) {
+    std_msgs::msg::Bool msg;
+    msg.data = capped;
+    cap_pub_->publish(msg);
+  }
 }
 
 void PeopleStop::endWait(const char * reason)
@@ -830,6 +855,7 @@ void PeopleStop::stopComputing()
       now_filter_.clear();
       last_wait_ = false;
       held_.clear();
+      setCapped(false);
       clear = true;
     }
     blind_logged_ = false;
@@ -853,6 +879,7 @@ void PeopleStop::endWatch(double now, bool near, const char * reason, const Deci
   watch_ = false;
   gate_.reset();
   last_wait_ = false;
+  setCapped(false);
   endWait(reason);
   filter_.clear();  // endWait가 넘긴 지금 띠의 거르개까지 비운다
   sendDiag(now, d, near, "wait_end");

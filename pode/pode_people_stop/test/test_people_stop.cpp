@@ -80,6 +80,7 @@ public:
     scan_new_ = true;
   }
   bool waiting() const {return last_wait_;}
+  bool capped() const {return capped_;}
   std::string diag() const {return last_diag_;}
   // 신호 타이머 한 번(내기만 빼고 WaitSignal::tick과 같다)
   std::optional<bool> idle()
@@ -1145,4 +1146,94 @@ TEST_F(PeopleStopTest, WithoutACapALongWaitNeverFailsTheGoal)
     sleepS(0.1);
   }
   EXPECT_TRUE(stop.waiting());
+}
+
+// ---- 12-07 상한 표지(cap_topic): 행동 트리가 사람 앞 상한 실패만 복구 없이 끝내게 한다 ----
+namespace
+{
+// 늦게 붙은 TRANSIENT_LOCAL 구독자가 받는 마지막 값(없으면 nullopt)
+std::optional<bool> latchedCap(const rclcpp_lifecycle::LifecycleNode::SharedPtr & node)
+{
+  auto listener = std::make_shared<rclcpp::Node>("people_wait_cap_listener");
+  std::optional<bool> got;
+  auto sub = listener->create_subscription<std_msgs::msg::Bool>(
+    "/people_wait_cap", rclcpp::QoS(1).reliable().transient_local(),
+    [&](std_msgs::msg::Bool::ConstSharedPtr m) {got = m->data;});
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node->get_node_base_interface());
+  exec.add_node(listener);
+  const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(800);
+  while (std::chrono::steady_clock::now() < end) {
+    exec.spin_some(std::chrono::milliseconds(10));
+  }
+  return got;
+}
+}  // namespace
+
+TEST_F(PeopleStopTest, WithoutACapThereIsNoCapMarkerTopic)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  EXPECT_FALSE(stop.capped());
+  EXPECT_TRUE(node->get_publishers_info_by_topic("/people_wait_cap").empty());
+}
+
+TEST_F(PeopleStopCapTest, TheCapMarkerIsTrueFromTheCapFailureUntilTheWaitEnds)
+{
+  feedFor(0.2, 0.20, 0.0);
+  ASSERT_TRUE(stop.waiting());
+  EXPECT_FALSE(stop.capped());  // 기다리기만 해서는 표지가 없다
+  EXPECT_EQ(latchedCap(node), std::nullopt);
+  const auto pubs = node->get_publishers_info_by_topic("/people_wait_cap");
+  ASSERT_EQ(pubs.size(), 1u);
+  EXPECT_EQ(pubs[0].qos_profile().reliability(), rclcpp::ReliabilityPolicy::Reliable);
+  EXPECT_EQ(pubs[0].qos_profile().durability(), rclcpp::DurabilityPolicy::TransientLocal);
+  sleepS(0.4);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  ASSERT_THROW(step(), nav2_core::PatienceExceeded);
+  EXPECT_TRUE(stop.capped());
+  EXPECT_EQ(latchedCap(node), std::optional<bool>(true));
+  // 사람이 떠나 기다림이 풀리면 거짓
+  for (int i = 0; i < 15 && stop.waiting(); ++i) {
+    sleepS(0.1);
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    try {
+      step();
+    } catch (const nav2_core::PatienceExceeded &) {
+    }
+  }
+  ASSERT_FALSE(stop.waiting());
+  EXPECT_FALSE(stop.capped());
+  EXPECT_EQ(latchedCap(node), std::optional<bool>(false));
+}
+
+TEST_F(PeopleStopCapTest, TheCapMarkerStaysWhileWatchingAndClearsWhenTheWatchEnds)
+{
+  feedFor(0.3, 0.20, 0.0);
+  sleepS(0.4);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  ASSERT_THROW(step(), nav2_core::PatienceExceeded);
+  sleepS(0.3);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_EQ(stop.idle(), std::optional<bool>(true));
+  EXPECT_TRUE(stop.capped());
+  std::optional<bool> v;
+  for (int i = 0; i < 15 && v != std::optional<bool>(false); ++i) {
+    stop.feed(scanWithDisc(5.0, 5.0, 0.04));
+    v = stop.idle();
+    sleepS(0.1);
+  }
+  ASSERT_EQ(v, std::optional<bool>(false));
+  EXPECT_FALSE(stop.capped());
+}
+
+TEST_F(PeopleStopCapTest, DeactivateClearsTheCapMarker)
+{
+  feedFor(0.3, 0.20, 0.0);
+  sleepS(0.4);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  ASSERT_THROW(step(), nav2_core::PatienceExceeded);
+  ASSERT_TRUE(stop.capped());
+  stop.deactivate();
+  EXPECT_FALSE(stop.capped());
 }

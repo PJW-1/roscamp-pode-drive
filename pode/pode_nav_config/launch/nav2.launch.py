@@ -37,6 +37,7 @@ from pode_nav_params import (  # noqa: E402
     people_controllers,
     people_wait_cap,
     tree_with_goal_controller,
+    tree_with_people_cap,
     with_avoidance,
     with_follow_wall,
     with_mppi_timed,
@@ -78,21 +79,31 @@ class Flag(Substitution):
 
 class BtXml(Substitution):
     """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
-    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다."""
+    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다.
+    people_stop과 0이 아닌 people_stop_wait_cap_s면 사본에 사람 앞 상한 표지 문(tree_with_people_cap)을 넣는다."""
 
-    def __init__(self, given, keep, mppi):
+    def __init__(self, given, keep, mppi, people=None, cap=None):
         super().__init__()
         self._given = normalize_to_list_of_substitutions(given)
         self._keep = keep
         self._mppi = mppi
+        self._people = people
+        self._cap = None if cap is None else normalize_to_list_of_substitutions(cap)
 
     def perform(self, context) -> str:
         given = perform_substitutions(context, self._given).strip()
         tree = given or str(BT_KEEP if self._keep.perform(context) == "true" else BT_DEFAULT)
-        if self._mppi.perform(context) != "true":
+        mppi = self._mppi.perform(context) == "true"
+        capped = (self._people is not None and self._people.perform(context) == "true" and
+                  people_wait_cap(perform_substitutions(context, self._cap)) > 0)
+        if not (mppi or capped):
             return tree
-        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), MPPI)
-        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_mppi_",
+        text = Path(tree).read_text(encoding="utf-8")
+        if mppi:
+            text = tree_with_goal_controller(text, MPPI)
+        if capped:
+            text = tree_with_people_cap(text)
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_",
                                          delete=False, encoding="utf-8") as out:
             out.write(text)
         return out.name
@@ -231,7 +242,7 @@ def generate_launch_description():
         ("nav2_behaviors", "behavior_server", "behavior_server::BehaviorServer",
          "behavior_server", [], None),
         ("nav2_bt_navigator", "bt_navigator", "nav2_bt_navigator::BtNavigator", "bt_navigator",
-         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on)}], None),
+         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on, people[0], people[6])}], None),
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",

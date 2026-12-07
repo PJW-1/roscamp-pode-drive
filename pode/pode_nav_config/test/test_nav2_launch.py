@@ -945,3 +945,57 @@ def test_people_stop_with_mppi_timed_also_wraps_the_goal_mppi(names):
 def test_without_people_stop_mppi_timed_keeps_the_mppi_unwrapped():
     server = _controllers(_expand("false", mppi_timed="true", people_stop="false")[1])
     assert server["FollowPathMPPI"]["plugin"] != PEOPLE
+
+
+# 12-07 사람 앞 상한 실패는 행동 트리가 복구하지 않는다: 상한을 켰을 때만 트리 사본과 BT 라이브러리가 바뀐다
+CAP_LIB = "pode_people_wait_capped_bt_node"
+
+
+def _navigator(found):
+    node = [n for n, _ in found][NAMES.index("bt_navigator")]
+    return _param_files(node)["pode1"]["bt_navigator"]["ros__parameters"]
+
+
+def _cap_gates(tree_path):
+    return Path(tree_path).read_text(encoding="utf-8").count("<PeopleWaitCapped/>")
+
+
+@pytest.mark.parametrize("more", [{}, {"people_stop": "false", "people_stop_wait_cap_s": "10"},
+                                  {"people_stop": "true"},
+                                  {"people_stop": "true", "people_stop_wait_cap_s": "0"}])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_without_a_wait_cap_the_tree_and_the_bt_libraries_are_as_before(more, keep):
+    _, found = _expand("false", plan_keep=keep, **more)
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt"  # 패키지의 트리 파일 그대로
+    assert "plugin_lib_names" not in _navigator(found)
+    assert _navigator(found) == _navigator(_expand("false", plan_keep=keep)[1])
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+@pytest.mark.parametrize("mppi", ["false", "true"])
+def test_a_wait_cap_gates_the_recoveries_on_the_people_cap_marker(composition, keep, mppi):
+    _, found = _expand(composition, plan_keep=keep, mppi_timed=mppi, people_stop="true",
+                       people_stop_wait_cap_s="10")
+    tree = _bt_xml(found)
+    assert _cap_gates(tree) == 2
+    text = Path(tree).read_text(encoding="utf-8")
+    assert ('server_name="compute_path_keep"' in text) is (keep == "true")
+    assert _selector(tree) == ("FollowPathMPPI" if mppi == "true" else "FollowPathGoal")
+    if composition == "false":
+        assert _navigator(found)["plugin_lib_names"] == [CAP_LIB]
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        navigator = {r.node_name: _params(r) for r in requests}["bt_navigator"]
+        assert navigator["plugin_lib_names"] == [CAP_LIB]
+
+
+def test_a_wait_cap_gates_a_given_tree_too(tmp_path):
+    given = tmp_path / "mine.xml"
+    given.write_text((PKG / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml")
+                     .read_text(encoding="utf-8"), encoding="utf-8")
+    _, found = _expand("false", bt_xml=str(given), people_stop="true",
+                       people_stop_wait_cap_s="10")
+    assert _cap_gates(_bt_xml(found)) == 2
+    assert _cap_gates(given) == 0  # 준 파일은 그대로

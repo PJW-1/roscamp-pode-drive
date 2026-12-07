@@ -1,6 +1,7 @@
 # ---- Nav2 파라미터 딕셔너리에 회피·피어 설정을 합치는 도우미 ----
 import copy
 import math
+import re
 
 GOAL_KEY = "follow_path_goal"
 VISION_KEY = "vision_obstacles"
@@ -168,7 +169,7 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
     hold: 기다림 고정 띠(hold_band_on_wait)를 켠다. diag: 감지 상태를 people_diag에 낸다.
     ahead: 둘레 검사를 띠 앞쪽 · 경로 가까이로 좁힌다(resume_clear_ahead, hold와 함께 쓴다).
     wait_cap_s: 0보다 크면 한 기다림이 이보다 길 때 FollowPath를 실패로 끝낸다(선 채로). 끄면 값을 넣지 않는다
-    (플러그인 기본값 = 끔).
+    (플러그인 기본값 = 끔). 켜면 bt_navigator에 상한 표지 BT 라이브러리(PEOPLE_CAP_BT_LIB)도 더한다.
     품은 controller는 같은 이름으로 원래 값을 그대로 읽는다. 감속 구간 시작 속도는 그 controller의
     desired_linear_vel(없으면 MPPI의 vx_max, 그것도 없으면 0.12)이다. 이미 감싼 controller는 다시 감싸지 않는다.
     FollowPathMPPI(RotationShim -> TimingShim -> MPPI)도 같은 이름 아래 값을 그대로 읽으므로 맨 바깥에서 감싼다."""
@@ -195,7 +196,36 @@ def with_people_stop(data: dict, names=PEOPLE_CONTROLLERS, person_near: bool = F
             people["wait_cap_s"] = float(wait_cap_s)
         block["plugin"] = PEOPLE_STOP
         block["people"] = people
+    if wait_cap_s > 0:
+        # 행동 트리의 상한 표지 노드(tree_with_people_cap)를 bt_navigator가 읽게 한다
+        navigator = data.setdefault("bt_navigator", {}).setdefault("ros__parameters", {})
+        libs = list(navigator.get("plugin_lib_names") or [])
+        if PEOPLE_CAP_BT_LIB not in libs:
+            libs.append(PEOPLE_CAP_BT_LIB)
+        navigator["plugin_lib_names"] = libs
     return data
+
+
+# 사람 앞 상한 표지: PeopleStop이 상한으로 FollowPath를 실패시키면 cap_topic(people_wait_cap)에 참을 낸다.
+# 오류 코드 PATIENCE_EXCEEDED는 controller_server의 failure_tolerance 실패도 같아서 표지 토픽으로 가른다
+PEOPLE_CAP_BT_LIB = "pode_people_wait_capped_bt_node"
+PEOPLE_CAP_GATE = "<Inverter><PeopleWaitCapped/></Inverter>"
+# 안쪽 FollowPath 복구와 바깥 복구, 둘 다 표지일 때 건너뛴다(그 Sequence가 실패해 NavigateToPose가 끝난다)
+_CAP_ANCHORS = (
+    re.compile(r'<Sequence>(\s*)(<WouldAControllerRecoveryHelp error_code="\{follow_path_error_code\}"/>)'),
+    re.compile(r'<Sequence>(\s*)(<Fallback>\s*<WouldAControllerRecoveryHelp )'),
+)
+
+
+def tree_with_people_cap(text: str) -> str:
+    """행동 트리 글에서 FollowPath 복구 두 곳 앞에 PeopleWaitCapped 문을 넣는다. 표지가 없으면 지금과 같다."""
+    for anchor in _CAP_ANCHORS:
+        if len(anchor.findall(text)) != 1:
+            raise ValueError("PeopleWaitCapped: the tree must have exactly one "
+                             f"{anchor.pattern!r}")
+        text = anchor.sub(lambda m: f"<Sequence>{m.group(1)}{PEOPLE_CAP_GATE}{m.group(1)}"
+                          f"{m.group(2)}", text)
+    return text
 
 
 def tree_with_goal_controller(text: str, controller: str) -> str:

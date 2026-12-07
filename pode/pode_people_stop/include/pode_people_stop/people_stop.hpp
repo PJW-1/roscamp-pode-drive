@@ -177,6 +177,10 @@ protected:
   // people_wait는 참 그대로). cap_reported_: 이번 기다림에서 상한을 넘었다고 이미 적었는가
   double wait_cap_s_{0.0};
   bool cap_reported_{false};
+  // 상한 표지(cap_topic): 상한을 넘긴 기다림이 이어지는 동안 참. 바뀔 때만 낸다(state_mutex_)
+  bool capped_{false};
+  rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr cap_pub_;
+  void setCapped(bool capped);
   std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
   int held_seq_{0};  // held_를 그린 경로 번호
   std::vector<Point2> line_;  // 마지막으로 본 띠

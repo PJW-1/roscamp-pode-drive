@@ -884,3 +884,55 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- 12-07 사람 앞 상한 실패는 복구하지 않는다(PeopleWaitCapped 표지일 때만) ----
+TREES = ["navigate_to_pose_w_replanning_and_recovery_goal.xml",
+         "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml",
+         "navigate_to_pose_w_replanning_and_recovery_goal_replan_3s.xml"]
+
+
+def _gates(root):
+    """Inverter(PeopleWaitCapped)마다 (부모 태그, 다음 형제 태그, 할아버지 태그, 할아버지 이름)."""
+    parent = {c: p for p in root.iter() for c in p}
+    out = []
+    for inv in root.iter("Inverter"):
+        if [c.tag for c in inv] != ["PeopleWaitCapped"]:
+            continue
+        seq = parent[inv]
+        kids = list(seq)
+        nxt = kids[kids.index(inv) + 1]
+        out.append((seq.tag, nxt.tag, parent[seq].tag, parent[seq].get("name")))
+    return out
+
+
+@pytest.mark.parametrize("name", TREES)
+def test_the_cap_gate_skips_both_controller_recoveries_and_nothing_else(name):
+    text = (PKG / "bt" / name).read_text(encoding="utf-8")
+    capped = owners.tree_with_people_cap(text)
+    root = ET.fromstring(capped)
+    assert sorted(_gates(root)) == sorted([
+        ("Sequence", "WouldAControllerRecoveryHelp", "RecoveryNode", "FollowPath"),
+        ("Sequence", "Fallback", "RecoveryNode", "NavigateRecovery")])
+    # 표지를 빼면 원래 트리와 같다
+    for p in list(root.iter()):
+        for inv in [c for c in p if c.tag == "Inverter" and [g.tag for g in c] ==
+                    ["PeopleWaitCapped"]]:
+            p.remove(inv)
+    assert _canon(ET.ElementTree(root)) == _canon(ET.ElementTree(ET.fromstring(text)))
+
+
+def test_a_tree_without_the_recovery_shape_is_refused():
+    with pytest.raises(ValueError, match="PeopleWaitCapped"):
+        owners.tree_with_people_cap("<root><BehaviorTree ID='MainTree'/></root>")
+
+
+def test_the_cap_gate_loads_its_bt_library_only_with_a_wait_cap():
+    off = owners.with_people_stop(copy.deepcopy(PARAMS))
+    assert "plugin_lib_names" not in off["bt_navigator"]["ros__parameters"]
+    on = owners.with_people_stop(copy.deepcopy(PARAMS), wait_cap_s=10.0)
+    assert on["bt_navigator"]["ros__parameters"]["plugin_lib_names"] == [
+        "pode_people_wait_capped_bt_node"]
+    again = owners.with_people_stop(on, wait_cap_s=10.0)
+    assert again["bt_navigator"]["ros__parameters"]["plugin_lib_names"] == [
+        "pode_people_wait_capped_bt_node"]
