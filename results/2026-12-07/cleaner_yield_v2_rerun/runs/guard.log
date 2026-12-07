@@ -1,0 +1,352 @@
+== pre 2026-12-07T19:51:24+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_663116_1796640685
+[precheck]   [WARN] [1796640685.575227948] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796640685.575236364] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8166        1669          68        6366        7635
+[precheck] Swap:           4095        1803        2292
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8166        1669          68        6366        7635
+Swap:           4095        1803        2292
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T19:57:36+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        9126        2449          68        4625        6675
+Swap:           4095        1880        2215
+== pre 2026-12-07T19:58:02+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_672374_1796641083
+[precheck]   [WARN] [1796641083.494730140] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796641083.494736736] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8102        3431          69        4668        7699
+[precheck] Swap:           4095        1880        2215
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8102        3431          69        4668        7699
+Swap:           4095        1880        2215
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:04:13+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8047        3444          57        4699        7754
+Swap:           4095        1890        2205
+== pre 2026-12-07T20:04:36+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_683238_1796641476
+[precheck]   [WARN] [1796641476.995870147] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796641476.995879497] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8036        3426          58        4729        7765
+[precheck] Swap:           4095        1890        2205
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8036        3426          58        4729        7765
+Swap:           4095        1890        2205
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:11:07+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7368        3973          60        4852        8433
+Swap:           4095        1878        2217
+== pre 2026-12-07T20:11:40+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_694206_1796641900
+[precheck]   [WARN] [1796641900.922229943] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796641900.922239981] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7562        3778          61        4854        8239
+[precheck] Swap:           4095        1877        2218
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7562        3778          61        4854        8239
+Swap:           4095        1877        2218
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:17:51+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7521        3511          60        5161        8280
+Swap:           4095        1877        2218
+== pre 2026-12-07T20:18:25+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_704790_1796642305
+[precheck]   [WARN] [1796642305.887007781] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796642305.887015954] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        8470        2519          60        5203        7331
+[precheck] Swap:           4095        1877        2218
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        8470        2519          60        5203        7331
+Swap:           4095        1877        2218
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:24:34+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7428        3505          57        5256        8373
+Swap:           4095        1877        2218
+== pre 2026-12-07T20:25:19+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_713444_1796642719
+[precheck]   [WARN] [1796642719.618202484] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796642719.618211229] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7391        3542          56        5256        8410
+[precheck] Swap:           4095        1877        2218
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7391        3542          56        5256        8410
+Swap:           4095        1877        2218
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:31:06+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7344        3550          69        5307        8457
+Swap:           4095        1877        2218
+== pre 2026-12-07T20:31:46+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_720025_1796643106
+[precheck]   [WARN] [1796643107.266208322] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796643107.266216045] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7401        3496          58        5292        8400
+[precheck] Swap:           4095        1877        2218
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7402        3496          58        5292        8399
+Swap:           4095        1877        2218
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:38:04+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7343        3514          58        5334        8458
+Swap:           4095        1877        2218
+== pre 2026-12-07T20:38:56+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_727903_1796643536
+[precheck]   [WARN] [1796643536.772674178] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796643536.772683705] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7429        3427          58        5334        8372
+[precheck] Swap:           4095        1877        2218
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7429        3427          58        5334        8372
+Swap:           4095        1877        2218
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:45:05+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7341        3454          58        5395        8460
+Swap:           4095        1876        2219
+== pre 2026-12-07T20:45:59+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_736958_1796643959
+[precheck]   [WARN] [1796643959.602727363] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796643959.602735093] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7498        3292          58        5401        8303
+[precheck] Swap:           4095        1876        2219
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7498        3292          58        5401        8303
+Swap:           4095        1876        2219
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:52:07+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7266        3468          58        5457        8535
+Swap:           4095        1876        2219
+== pre 2026-12-07T20:53:09+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_752524_1796644389
+[precheck]   [WARN] [1796644390.358583071] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796644390.358591063] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7322        3411          59        5458        8479
+[precheck] Swap:           4095        1876        2219
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7322        3412          59        5458        8479
+Swap:           4095        1876        2219
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T20:59:20+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7260        3430          57        5499        8541
+Swap:           4095        1876        2219
+== pre 2026-12-07T21:00:18+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_759136_1796644818
+[precheck]   [WARN] [1796644819.121093274] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796644819.121100626] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7308        3382          57        5500        8493
+[precheck] Swap:           4095        1876        2219
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7308        3382          57        5500        8493
+Swap:           4095        1876        2219
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T21:06:17+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7233        3419          58        5539        8569
+Swap:           4095        1876        2219
+== pre 2026-12-07T21:06:52+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_764903_1796645212
+[precheck]   [WARN] [1796645213.007842313] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796645213.007850212] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7395        3257          58        5540        8406
+[precheck] Swap:           4095        1876        2219
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7395        3257          58        5540        8406
+Swap:           4095        1876        2219
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T21:10:10+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7242        3388          57        5559        8559
+Swap:           4095        1876        2219
+== pre 2026-12-07T21:10:32+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_768506_1796645432
+[precheck]   [WARN] [1796645433.050599038] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796645433.050607256] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7426        3205          58        5560        8375
+[precheck] Swap:           4095        1876        2219
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7426        3205          58        5560        8375
+Swap:           4095        1876        2219
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T21:13:49+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7351        3259          57        5580        8450
+Swap:           4095        1875        2220
+== pre 2026-12-07T21:14:20+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_772288_1796645660
+[precheck]   [WARN] [1796645661.229202282] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796645661.229210876] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7293        3317          57        5580        8508
+[precheck] Swap:           4095        1875        2220
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7293        3317          57        5580        8508
+Swap:           4095        1875        2220
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T21:20:28+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7255        3303          56        5631        8546
+Swap:           4095        1875        2220
+== pre 2026-12-07T21:21:19+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_778572_1796646080
+[precheck]   [WARN] [1796646080.589698749] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796646080.589707507] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7295        3259          57        5635        8506
+[precheck] Swap:           4095        1875        2220
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7295        3260          57        5635        8506
+Swap:           4095        1875        2220
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T21:27:19+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7281        3236          58        5674        8520
+Swap:           4095        1875        2220
+== pre 2026-12-07T21:28:27+09:00
+code check ok 2d9e004cdcecc163ffa2a95b674ddac03b978462
+[precheck] domain=71 range=LOCALHOST GZ_PARTITION=a1207pm_71_784754_1796646507
+[precheck]   [WARN] [1796646508.338511544] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[precheck]   [WARN] [1796646508.338520014] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[precheck]   /parameter_events
+[precheck]   /rosout
+[precheck] OK (pode 토픽 없음)
+[precheck]                total        used        free      shared  buff/cache   available
+[precheck] Mem:           15802        7317        3176          59        5699        8484
+[precheck] Swap:           4095        1875        2220
+precheck rc=0
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7317        3176          59        5699        8484
+Swap:           4095        1875        2220
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+render env: DISPLAY=:0 GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz GZ_GUARD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive/.claude/worktrees/agent-a837fe804ad563cec/results/2026-12-07/cleaner_yield_v2_rerun/scripts/guard.sh GZ_IP=127.0.0.1 GZ_PARTITION=fleet_gz_71 GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib 
+== post 2026-12-07T21:31:45+09:00
+               total        used        free      shared  buff/cache   available
+Mem:           15802        7328        3144          58        5718        8473
+Swap:           4095        1875        2220

@@ -1,0 +1,18 @@
+== run_native start 2026-12-07T19:51:24+09:00 code=2d9e004cdcecc163ffa2a95b674ddac03b978462 build=/home/ane/ros2camp/academy_1207_pm/ws_g9b domain=71
+fleet8_baseline_1 try 1 rc=0 2026-12-07T19:58:02+09:00
+fleet8_stage1_1 try 1 rc=0 2026-12-07T20:04:35+09:00
+fleet8_stage1_2 try 1 rc=0 2026-12-07T20:11:39+09:00
+fleet8_baseline_2 try 1 rc=0 2026-12-07T20:18:24+09:00
+fleet8_baseline_3 try 1 rc=0 2026-12-07T20:25:18+09:00
+fleet8_stage1_3 try 1 rc=0 2026-12-07T20:31:46+09:00
+fleet8_stage1_4 try 1 rc=0 2026-12-07T20:38:55+09:00
+fleet8_baseline_4 try 1 rc=0 2026-12-07T20:45:58+09:00
+fleet8_baseline_5 try 1 rc=0 2026-12-07T20:53:09+09:00
+fleet8_stage1_5 try 1 rc=0 2026-12-07T21:00:18+09:00
+p3park_baseline_1 try 1 rc=0 2026-12-07T21:06:51+09:00
+p3park_stage1_1 try 1 rc=0 2026-12-07T21:10:31+09:00
+p3park_stage1_2 try 1 rc=0 2026-12-07T21:14:20+09:00
+p3park_baseline_2 try 1 rc=0 2026-12-07T21:21:19+09:00
+p3park_baseline_3 try 1 rc=0 2026-12-07T21:28:27+09:00
+p3park_stage1_3 try 1 rc=0 2026-12-07T21:32:27+09:00
+== run_native end 2026-12-07T21:32:27+09:00

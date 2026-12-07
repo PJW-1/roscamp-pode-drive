@@ -1,0 +1,54 @@
+fleet8_stage1_2 min pode2-pode3 t 176.94 gap 0.0 mm
+  below contact 5 mm: t 176.58 .. 177.84 (36 samples)
+  t 170.9 pode2 (0.887,0.584,-2) pode3 (1.026,0.542,168) gap 61.7
+  t 171.9 pode2 (0.893,0.584,-22) pode3 (1.003,0.545,176) gap 32.5
+  t 172.9 pode2 (0.893,0.584,-44) pode3 (1.003,0.545,176) gap 24.7
+  t 173.9 pode2 (0.893,0.584,-67) pode3 (1.003,0.545,176) gap 12.4
+  t 174.9 pode2 (0.893,0.584,-89) pode3 (1.003,0.545,176) gap 14.3
+  t 175.9 pode2 (0.893,0.584,-113) pode3 (1.003,0.545,176) gap 16.0
+  t 176.9 pode2 (0.893,0.584,-142) pode3 (1.003,0.545,176) gap 0.0
+  t 177.9 pode2 (0.858,0.576,-167) pode3 (1.008,0.545,-142) gap 13.7
+  t 178.9 pode2 (0.738,0.558,-174) pode3 (1.009,0.546,-85) gap 135.4
+  t 179.9 pode2 (0.640,0.541,-157) pode3 (1.009,0.546,-71) gap 223.0
+  t 180.9 pode2 (0.573,0.483,-130) pode3 (1.009,0.546,-71) gap 298.9
+  t 181.9 pode2 (0.538,0.416,-101) pode3 (1.009,0.546,-71) gap 319.0
+  t 182.9 pode2 (0.541,0.323,-73) pode3 (1.009,0.546,-71) gap 349.5
+events:
+  153.71 pode1 ZONE_GRANTED HALL to Q1
+  153.72 pode1 ORDER_UPDATED pode1-63 update 1: base to Q1
+  154.00 pode2 SEGMENT_DONE pode2-64 seq 2 (nav_goal) to E-2
+  155.91 pode3 CLEAN_SENT yield to clean_tuck, holds ['GAP_S']
+  155.92 pode3 CLEAN_YIELD tucks in for pode1 at (1.199, 0.278), 4 rows left beside: stands in pode1's way
+  156.01 pode1 SEGMENT_DONE pode1-63 seq 2 (nav_goal) to Q2
+  156.01 pode1 ZONE_GRANTED HALL+WORK_DOCK to W
+  156.02 pode1 ORDER_UPDATED pode1-63 update 2: base to W
+  157.20 pode2 SEGMENT_DONE pode2-64 seq 3 (retreat) to P-2
+  157.21 pode2 RETREAT_DONE stands at P-2
+  157.21 pode2 DOCK_QUEUED WORK is busy, waits at P-2
+  158.23 pode3 CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+  161.20 pode1 SEGMENT_DONE pode1-63 seq 3 (follow_path) to Q1
+  161.31 pode3 CLEAN_YIELD backs up for pode2 to (1.226, 0.214): pode2 waits for ['E-3'] it holds
+  161.31 pode3 CLEAN_SENT yield to clean_backup, holds ['GAP_S']
+  161.41 pode2 ZONE_GRANTED HALL to Q2
+  161.42 pode2 DOCK_QUEUED WORK is busy, waits at Q2
+  161.42 pode2 ORDER_SENT pode2-71: base to Q2, horizon to W
+  162.68 pode3 CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its way
+  162.82 pode2 SEGMENT_DONE pode2-71 seq 1 (follow_path) to E-2
+  163.33 pode1 SEGMENT_DONE pode1-63 seq 4 (follow_path) to W
+  163.71 pode3 CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']
+  165.60 pode2 ORDER_SENT pode2-74: base to Q2, horizon to W
+  166.40 pode1 DOCKED at WORK: x -0.4 cm, y -5.1 cm, yaw 0.0 deg
+  166.41 pode1 ORDER_BOUND R-005
+  171.50 pode1 LANE_DIRECTION_SET EXPRESS from W_X
+  171.51 pode1 ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+  171.51 pode1 ORDER_SENT pode1-76: base to O_X, horizon to O
+  172.71 pode3 BLOCKED_WAIT stands before something on the way to E-1
+  176.61 pode2 LOCAL_YIELD wait
+  176.73 pode3 CLEAN_YIELD for pode2 to (1.137, 0.488) on the way home: waits on pode2's way to W
+  176.73 pode3 CLEAN_SENT yield to clean_yield, holds []
+  176.91 pode3 BLOCKED_WAIT stands before something on the way to clean_yield
+  178.41 pode2 LOCAL_YIELD ends MOVING after 2 s
+  181.72 pode3 CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (1 times)
+  182.72 pode1 ZONE_GRANTED EXPRESS+OUT_DOCK to O
+  182.73 pode1 ORDER_UPDATED pode1-76 update 1: base to O
+  184.81 pode1 SEGMENT_DONE pode1-76 seq 1 (follow_path) to O_X
