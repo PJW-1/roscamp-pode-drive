@@ -52,6 +52,7 @@
 - 첫 판 실패: `test_scenario_finishes_and_matches_the_contract[operator_recovery]`, `ORDER_REQUEUED` 1(기대 2), 그 밖의 검사 · 안전 위반 0, 시나리오 330 s(평소 72 s). `raw/fm_first_failure.txt`.
 - [확정] 같은 묶음을 다시 돌림: 361 passed(`raw/fm_rerun.txt`). `operator_recovery`만 따로: 고침 3/3, main(`97d5d189`을 따로 빌드) 3/3 통과(`raw/oprec_*.txt`). 같은 실패가 두 번 나오지는 않았다.
 - [추측] 첫 판은 같은 PC의 Gazebo 판들과 겹쳐 부하가 컸고(부하 평균 9 안팎) 시나리오가 4.5배 느렸다. 68 s의 pode1 들어내기 때 pode1이 주문을 쥐지 않아 다시 넣기가 한 번 적었던 것으로 본다. 고침과의 관계는 확인하지 않았다.
+- [확정] 주 세션 추가 확인(19:20 ~ 19:34, Gazebo G9 판과 겹친 부하): 고침 빌드(`ws_zone1`, 머리 `585836c0`)로 `operator_recovery` 10판 10/10 통과, 모두 72 ~ 73 s(`raw/oprec_fix10.txt`). 고침 쪽 합계 13/13, main 3/3. 첫 판 실패의 원인은 밝히지 못했다. `ORDER_REQUEUED`는 로봇을 치우거나 격리할 때 그 로봇에 주문이 묶여 있으면 나는 사건이라(`pc/fleet_core/fleet_core/orders/faults.py:45`, `:89`) 구역 놓기 코드와 직접 이어지지는 않고 조작 시점에 민감하다. 판 전 기준 2절("원인을 적고, 같은 실패가 두 번이면 멈춘다")대로 같은 실패가 다시 나오지 않아 (a)를 통과로 본다.
 
 ### (b) shared_lane_failure 20판 — 합격
 
@@ -80,6 +81,7 @@
 | 대기 자리 기다림 합 | 0 | 0 | 같음 |
 
 - [확정] main 값은 merge 보고 4절(221.8 s, 조건별 같은 값)과 같다. 관제 사건 SHA-1이 main과 같은 판 51/80(적기만).
+- [확정] ETA MAE(판 전 기준에서 "적기만"): 판 도구 `run_compare.py`가 남기는 판 기록(`raw/runs_*.json`)에 ETA 값이 없어 이 판으로는 낼 수 없다. 판 도구는 기준대로 고치지 않았다.
 
 ## 4. 옮긴 차이
 
