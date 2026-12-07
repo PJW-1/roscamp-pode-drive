@@ -5,7 +5,7 @@
 # 판마다 precheck · free -m · GPU 기록, 같은 실패 두 번이면 그 장면의 남은 판을 띄우지 않음.
 # 판을 다 돌면(결과 무관) 차례 파일이 G9일 때만 G9b로 넘긴다. 설정 · precheck로 멈추면 넘기지 않는다(고쳐 다시 돈다).
 #   bash run_g9_native.sh [판 이름...]   (없으면 PLAN.md의 10판)
-set -u
+# ROS setup 스크립트가 빈 변수를 읽으므로 set -u를 쓰지 않는다
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 S=$W/results/2026-12-06/cleaner_static_v3_gz/scripts
