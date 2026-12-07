@@ -37,6 +37,8 @@ from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
+from pode_fsm.loc_trust import START_RECOVERED, Log
+from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
 from pode_fsm.no_motion import (
     BACKUP,
     DOCK,
@@ -58,10 +60,27 @@ from pode_fsm.people_wait import PeopleWait
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
+from pode_fsm.vision_kind import VisionParams, blocked_kind, from_msg
 
 # ---- 배터리 미상 값과 마커 발행 주기 ----
 UNKNOWN_BATTERY = -1.0
 MARKER_PERIOD_S = 0.5
+START_CHECK_PERIOD_S = 0.5
+
+
+def emit_logs(logger, out) -> None:
+    """out 안의 Log를 그 수준으로 낸다.
+
+    rclpy 로거는 호출 자리마다 처음 쓴 심각도를 기억하고 다른 심각도면 ValueError를 내므로
+    심각도마다 호출 자리를 따로 둔다(G11 Gazebo: 복구 warn 뒤 믿음 info에서 노드가 죽었다).
+    """
+    for item in out:
+        if not isinstance(item, Log):
+            continue
+        if item.level == "warn":
+            logger.warn(item.text)
+        else:
+            logger.info(item.text)
 
 
 # ---- Pode 상태 기계 노드 PodeFsmNode ----
@@ -119,10 +138,17 @@ class PodeFsmNode(Node):
         declare("move_plan_change_m", plan_defaults.change_m)
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
+        vision_defaults = VisionParams()
+        declare("vision_detections", False)
+        declare("vision_stale_s", vision_defaults.stale_s)
+        declare("vision_score_min", vision_defaults.score_min)
+        declare("vision_match_m", vision_defaults.match_m)
         fsm_params, order_params = declare_fsm_params(self)
+        start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False)
+            start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
         self.robot_id = get("robot_id").value
@@ -143,6 +169,8 @@ class PodeFsmNode(Node):
             horizon_check=self._maps.check, robot_id=self.robot_id)
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
+        # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
+        self._fsm.set_start_hold(start_cfg is not None)
         self._markers = OrderMarkers(self, get("order_markers_topic").value, self._map_frame)
         self._last_state = ("", "")
         contract = load_contract(get("contract_file").value or default_contract_path())
@@ -160,9 +188,20 @@ class PodeFsmNode(Node):
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
+        self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
+        self._peer_xy: list[tuple[float, float]] = []
+        # 비전 판단 결과: 끄면 None, 받은 것은 (단조 시각, 판단 결과들)
+        self._vision: VisionParams | None = None
+        self._vision_rx = None
+        if get("vision_detections").value:
+            self._vision = VisionParams(stale_s=float(get("vision_stale_s").value),
+                                        score_min=float(get("vision_score_min").value),
+                                        match_m=float(get("vision_match_m").value))
 
         # ---- TF, 발행자, 구독자 만들기 ----
         self._tf = Buffer()
+        self._start = (StartWatch(self, self._tf, self._base_frame, self._map_frame, start_cfg,
+                                  group) if start_cfg is not None else None)
         self._speed_pub = self.create_publisher(SpeedLimit, get("speed_limit_topic").value, 10)
         self._state_pub = self.create_publisher(
             RobotState, contract.name("robot_state", pode=self.robot_id),
@@ -202,6 +241,11 @@ class PodeFsmNode(Node):
             msg_type, callback = kinds[kind]
             self.create_subscription(msg_type, get("battery_topic").value, callback,
                                      qos_profile_sensor_data)
+        if self._vision is not None:
+            # 켰을 때만 import: 끈 로봇은 vision_msgs가 없어도 뜬다
+            from vision_msgs.msg import Detection3DArray
+            self.create_subscription(Detection3DArray, "vision/detections", self._on_vision,
+                                     QoSProfile(depth=5), callback_group=group)
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
         self._nm: NoMotion | None = None
         self._actions: SideNode | None = None
@@ -233,6 +277,9 @@ class PodeFsmNode(Node):
                           callback_group=group, clock=steady)
         self.create_timer(MARKER_PERIOD_S, self._publish_markers, callback_group=group,
                           clock=steady)
+        if self._start is not None:
+            self._start_timer = self.create_timer(START_CHECK_PERIOD_S, self._check_start,
+                                                  callback_group=group, clock=steady)
         # 보조 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
         self._inputs = FrequentInputs(self, self._tf, get("odom_topic").value, self._on_odom,
                                       plan_input)
@@ -345,6 +392,7 @@ class PodeFsmNode(Node):
         peers = peers_from(msg.robots)
         with self._lock:
             self._fsm.see_peers(time.monotonic(), peers)
+            self._peer_xy = [(p.x, p.y) for p in peers if p.name != self.robot_id]
 
     def _on_odom(self, msg: Odometry) -> None:
         t = msg.twist.twist
@@ -381,6 +429,11 @@ class PodeFsmNode(Node):
                                    o.orientation.w),
                     msg.info.width, msg.info.height, msg.data)
         self._costmap = (grid, msg.header.frame_id, time.monotonic())
+
+    def _on_vision(self, msg) -> None:
+        rx = (time.monotonic(), from_msg(msg))
+        with self._lock:
+            self._vision_rx = rx
 
     def _on_battery(self, msg: BatteryState) -> None:
         if not math.isnan(msg.percentage):
@@ -651,6 +704,25 @@ class PodeFsmNode(Node):
                                                     time.monotonic()))
             self._log_state()
 
+    # ---- 시작 자리 확인(G11): 재기는 잠금 밖, 결과 반영은 잠금 안 ----
+    def _check_start(self) -> None:
+        with self._lock:
+            if not self._alive:
+                return
+            pose = self._pose() if self._nav_ready else None
+            peers = list(self._peer_xy)
+        out = self._start.step(time.monotonic(), pose_here(pose), peers)
+        emit_logs(self.get_logger(), out)  # initialpose는 StartWatch가 이미 보냈다
+        with self._lock:
+            hold = self._start.check.hold
+            self._fsm.set_start_hold(hold)
+            self._start_note = self._start.check.note
+            for item in out:
+                if isinstance(item, Log) and item.text.startswith(START_RECOVERED):
+                    self._detail = (item.text, time.monotonic() + DETAIL_S)
+        if not hold:
+            self._start_timer.cancel()
+
     # ---- 복구 상태 변화 로그 ----
     def _log_state(self) -> None:
         state = self._fsm.state()
@@ -676,6 +748,7 @@ class PodeFsmNode(Node):
             step = self._fsm.local_yield_step()
             pose = self._pose()
             admin = self._admin
+            vision_rx = self._vision_rx
             msg = RobotState(robot_id=self.robot_id, battery=float(self._battery), state=state,
                              current_goal=goal, obstacle_x=math.nan, obstacle_y=math.nan,
                              local_yield=step, boot_id=admin.boot_id, lock=admin.lock,
@@ -684,10 +757,13 @@ class PodeFsmNode(Node):
             text, until = self._detail
             if time.monotonic() < until:
                 msg.detail = text
+            if self._start_note:
+                msg.detail = self._start_note
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
-            msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
+            msg.obstacle_kind = blocked_kind(seen, pose, vision_rx, self._vision,
+                                             time.monotonic())
         if pose is not None and state != RobotState.STATE_LOCALIZING:
             msg.pose = Pose2D(x=float(pose[0]), y=float(pose[1]), theta=float(pose[2]))
             msg.stamp = pose[3]

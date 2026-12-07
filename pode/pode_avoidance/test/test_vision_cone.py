@@ -3,10 +3,18 @@ import math
 
 import pytest
 from pode_avoidance.vision_cone import (
+    OBJECT,
+    PERSON,
+    ROBOT,
     Box,
+    Disc,
     box_from_marker,
+    detections,
+    disc_from_marker,
     face_points,
     make_cone,
+    nearest_point,
+    pode_box,
     seen_points,
     to_body,
     yaw_of,
@@ -102,3 +110,84 @@ def test_a_cone_must_be_a_forward_cone(fov, reach):
 def test_a_step_must_be_positive():
     with pytest.raises(ValueError, match="step_m"):
         face_points(BOX, 0.0)
+
+
+# ---- 판단 결과(종류 · 가장 가까운 표면 점) ----
+ORIGIN = (0.0, 0.0, 0.0)
+
+
+def _one(found):
+    assert len(found) == 1
+    return found[0]
+
+
+def test_nothing_in_view_gives_an_empty_list():
+    assert detections([], [], [], ORIGIN, CONE, STEP) == []
+    behind = Box(x=-0.5, y=0.0, yaw=0.0, size_x=0.12, size_y=0.12, height=0.12)
+    assert detections([behind], [Disc(0.0, 0.6, 0.04)], [], ORIGIN, CONE, STEP) == []
+
+
+def test_a_box_ahead_is_an_object_at_its_nearest_face_point():
+    kind, x, y = _one(detections([BOX], [], [], ORIGIN, CONE, STEP))
+    assert kind == OBJECT
+    assert (x, y) == pytest.approx((0.44, 0.0))
+
+
+def test_an_object_on_the_left_has_a_positive_y():
+    left = Box(x=0.5, y=0.3, yaw=0.0, size_x=0.12, size_y=0.12, height=0.12)
+    kind, x, y = _one(detections([left], [], [], ORIGIN, CONE, STEP))
+    assert (kind, x, y) == (OBJECT, pytest.approx(0.44), pytest.approx(0.24))
+    right = Box(x=0.5, y=-0.3, yaw=0.0, size_x=0.12, size_y=0.12, height=0.12)
+    assert _one(detections([right], [], [], ORIGIN, CONE, STEP))[2] == pytest.approx(-0.24)
+
+
+def test_a_cylinder_is_a_person_at_its_nearest_rim_point():
+    person = disc_from_marker(0.6, 0.0, 0.08)
+    assert person == Disc(0.6, 0.0, 0.04)
+    kind, x, y = _one(detections([], [person], [], ORIGIN, CONE, STEP))
+    assert (kind, x, y) == (PERSON, pytest.approx(0.56), pytest.approx(0.0))
+    side = Disc(0.6, 0.3, 0.04)
+    _, x, y = _one(detections([], [side], [], ORIGIN, CONE, STEP))
+    d = math.hypot(0.6, 0.3)
+    assert (x, y) == pytest.approx((0.6 * (d - 0.04) / d, 0.3 * (d - 0.04) / d))
+
+
+def test_another_pode_is_a_robot_at_its_nearest_body_point():
+    # 마주 보는 Pode(yaw pi): 몸 가운데는 바퀴 축 뒤 0.018 m, 몸 길이 0.116 m
+    peer = pode_box(0.6, 0.0, math.pi)
+    kind, x, y = _one(detections([], [], [peer], ORIGIN, CONE, STEP))
+    assert (kind, x, y) == (ROBOT, pytest.approx(0.6 + 0.018 - 0.058), pytest.approx(0.0))
+
+
+def test_outside_the_cone_or_beyond_the_range_is_left_out():
+    far = Box(x=1.2, y=0.0, yaw=0.0, size_x=0.12, size_y=0.12, height=0.12)
+    assert detections([far], [Disc(1.1, 0.0, 0.04)], [], ORIGIN, CONE, STEP) == []
+    assert len(detections([far], [], [], ORIGIN, make_cone(70.0, 1.5), STEP)) == 1
+    beside = Box(x=0.0, y=0.5, yaw=0.0, size_x=0.12, size_y=0.12, height=0.12)
+    assert detections([beside], [Disc(0.1, -0.5, 0.04)], [], ORIGIN, CONE, STEP) == []
+
+
+def test_a_long_box_half_outside_uses_the_nearest_point_inside_the_cone():
+    # 가장 가까운 점 (0.1, 0.45)은 원뿔 밖이다. 원뿔 안 부분의 가장 가까운 점은 (0.45/tan35°, 0.45)
+    long = Box(x=0.5, y=0.5, yaw=0.0, size_x=0.8, size_y=0.1, height=0.1)
+    kind, x, y = _one(detections([long], [], [], ORIGIN, CONE, STEP))
+    assert kind == OBJECT
+    assert (x, y) == pytest.approx((0.45 / math.tan(math.radians(35.0)), 0.45), abs=STEP)
+
+
+def test_each_thing_in_view_is_one_detection_nearest_first():
+    found = detections([BOX], [Disc(0.3, 0.1, 0.04)], [pode_box(0.8, -0.2, 0.0)],
+                       ORIGIN, CONE, STEP)
+    assert [kind for kind, _, _ in found] == [PERSON, OBJECT, ROBOT]
+
+
+def test_detections_are_in_the_robot_frame():
+    box = Box(x=1.0, y=2.5, yaw=0.0, size_x=0.12, size_y=0.12, height=0.12)
+    _, x, y = _one(detections([box], [], [], (1.0, 2.0, math.pi / 2), CONE, STEP))
+    assert (x, y) == pytest.approx((0.44, 0.0))
+
+
+def test_nearest_point_of_a_turned_box_and_of_a_disc():
+    turned = Box(x=1.0, y=0.0, yaw=math.pi / 4, size_x=0.2, size_y=0.2, height=0.1)
+    assert nearest_point(turned, (0.0, 0.0)) == pytest.approx((1.0 - 0.1 * math.sqrt(2.0), 0.0))
+    assert nearest_point(Disc(1.0, 1.0, 0.5), (1.0, 0.0)) == pytest.approx((1.0, 0.5))

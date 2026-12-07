@@ -38,6 +38,11 @@ ARGS = {
                             " 0.05는 D2 측정으로 고른 값(fixed_line_results.md)"),
     "plan_keep": ("true", "true(기본)면 Nav2 goal을 다시 계획할 때 길이가 비슷한 다른 길로"
                            " 바꾸지 않고 지금 길을 지킨다(pode_plan_keep). false면 main과 같다"),
+    "bt_after_plan_keep": ("true", "plan_keep:=true일 때 true(기본)면 주행 쪽 Nav2를"
+                                   " compute_path_keep 서버가 보인 뒤에 켠다. false면 예전 순서"
+                                   "(켜는 순서 경합 재현용)"),
+    "plan_keep_delay_s": ("0", "시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를 이만큼(초)"
+                               " 늦게 띄운다"),
     "aisle_first": ("false", "시뮬 시험. true면 전역 costmap 장애물 층을 끈 채 통로 안에서 지나가 보고,"
                              " 못 움직이면 aisle_first 노드가 켜서 돌아가게 한다. false면 main과 같다"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋도 충돌"
@@ -57,6 +62,9 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    "fsm_vision_detections": ("false", "시뮬 판용. true면 pode_fsm 파라미터 vision_detections를 켠다"
+                                       "(비전 판단 결과로 BLOCKED 보고의 obstacle_kind를 채움)."
+                                       " false면 main과 같다"),
 }
 STILL = "pode_still"
 
@@ -101,6 +109,9 @@ def _start(context):
     keep = value("plan_keep").strip().lower()
     if keep not in ("true", "false", "1", "0"):
         raise ValueError(f"plan_keep must be true or false, got {keep!r}")
+    bt_after = value("bt_after_plan_keep").strip().lower()
+    if bt_after not in ("true", "false", "1", "0"):
+        raise ValueError(f"bt_after_plan_keep must be true or false, got {bt_after!r}")
     aisle = value("aisle_first").strip().lower()
     people = value("people_stop").strip().lower()
     if people not in ("true", "false", "1", "0"):
@@ -120,6 +131,9 @@ def _start(context):
         raise ValueError(f"people_stop_wait_cap_s must be a number >= 0, got {cap_text!r}")
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
+    vision = value("fsm_vision_detections").strip().lower()
+    if vision not in ("true", "false", "1", "0"):
+        raise ValueError(f"fsm_vision_detections must be true or false, got {vision!r}")
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")
@@ -156,12 +170,16 @@ def _start(context):
                                    if on["scan_filter"] else "",
                                    wall_band_m=float(value("wall_band_m")),
                                    plan_keep=keep in ("true", "1"),
+                                   bt_after_plan_keep=bt_after in ("true", "1"),
+                                   plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    people_stop=people in ("true", "1"),
                                    people_hold=people_more["people_stop_hold"] in ("true", "1"),
                                    people_diag=people_more["people_stop_diag"] in ("true", "1"),
                                    people_ahead=people_more["people_stop_ahead"] in ("true", "1"),
                                    people_wait_cap_s=people_cap,
+                                   fsm_params=({"vision_detections": True}
+                                               if vision in ("true", "1") else None),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

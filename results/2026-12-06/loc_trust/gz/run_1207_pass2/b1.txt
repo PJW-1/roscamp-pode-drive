@@ -1,0 +1,41 @@
+# b1: 원본 WSL ~/gz_runs/loc_trust_gz/b1/launch.log (347 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true amcl_start_offset:=pode3:0.26,0,0
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-10-43-05-781972-DESKTOP-6OULORO-2884
+## start pose check on (JUDGING_NOTES 1)
+87:[pode_fsm_node-12] [INFO] [1796607789.113520713] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+88:[pode_fsm_node-7] [INFO] [1796607789.114999313] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+89:[pode_fsm_node-17] [INFO] [1796607789.119293413] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+## 시작 확인 사건 ~ wait_ready 결과
+110: [scan_filter-6] [WARN] [1796607792.476202071] [pode1.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 0.460000 but the earliest data is at time 1.100000, when looking up transform from frame [rplidar_link] to frame [map]
+114: [pode_fsm_node-7] [INFO] [1796607795.652981551] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-17] [INFO] [1796607795.723667852] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-12] [INFO] [1796607795.806227052] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-7] [INFO] [1796607798.207178859] [pode1.pode_fsm]: start pose trusted: score 0.96 over 85 beams at (0.64, 0.10, 90 deg)
+118: [pode_fsm_node-12] [INFO] [1796607798.210729059] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+119: [pode_fsm_node-17] [WARN] [1796607798.573257260] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.29<0.60 at (0.38, 0.10, 90 deg); stays LOCALIZING, no goals
+120: [pode_fsm_node-17] [WARN] [1796607798.573591960] [pode3.pode_fsm]: start pose recovery: AMCL set to P-1 (0.12, 0.10, 90 deg), best P-1 (P-1=1.00 P-2=0.38 P-3=0.18)
+121: [pode_fsm_node-17] [WARN] [1796607800.723352767] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.29<0.60 at (0.38, 0.10, 90 deg); stays LOCALIZING, no goals
+122: [pode_fsm_node-17] [INFO] [1796607801.726369470] [pode3.pode_fsm]: start pose trusted: score 1.00 over 50 beams at (0.12, 0.10, 90 deg)
+123: [pode_fsm_node-17] [INFO] [1796607801.726822570] [pode3.pode_fsm]: START_POSE_RECOVERED score=1.00 at (0.12, 0.10, 90 deg)
+124: [wait_ready-19] [INFO] [1796607802.842426873] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+## 1회차 결함 흔적 수(launch.log 전체): 'Logger severity cannot be changed' 0, 'ValueError' 0, 'Traceback' 4, pode_fsm 'process has died' 3
+## wait_ready 결과 줄 124, 첫 SIGINT 줄 149(240 s INT)
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## Traceback 줄과 끝 예외 줄(모두 INT 뒤인지 줄 번호로 비교)
+153:[pode_fsm_node-17] Traceback (most recent call last):
+166:[sim_stand_in-18] Traceback (most recent call last):
+179:[pode_fsm_node-12] Traceback (most recent call last):
+196:[pode_fsm_node-7] Traceback (most recent call last):
+165:[pode_fsm_node-17] KeyboardInterrupt
+178:[sim_stand_in-18] KeyboardInterrupt
+194:[pode_fsm_node-12] KeyboardInterrupt
+207:[pode_fsm_node-7] KeyboardInterrupt
+## pode_fsm process has died(launch.log)
+211:[ERROR] [pode_fsm_node-17]: process has died [pid 2952, exit code -2, cmd '/home/pjw/gg_build/w6-locwatch/
+212:[ERROR] [pode_fsm_node-7]: process has died [pid 2940, exit code -2, cmd '/home/pjw/gg_build/w6-locwatch/i
+213:[ERROR] [pode_fsm_node-12]: process has died [pid 2945, exit code -2, cmd '/home/pjw/gg_build/w6-locwatch/
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-10-43-05-781972-DESKTOP-6OULORO-2884/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)
+1796608025.6719790 [ERROR] [pode_fsm_node-17]: process has died [pid 2952, exit code -2, cmd '/home/pjw/gg_bui
+1796608025.6777608 [ERROR] [pode_fsm_node-7]: process has died [pid 2940, exit code -2, cmd '/home/pjw/gg_buil
+1796608025.6783955 [ERROR] [pode_fsm_node-12]: process has died [pid 2945, exit code -2, cmd '/home/pjw/gg_bui

@@ -37,10 +37,10 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed", "people_stop", "person_near")
+             "follow_wall", "mppi_timed", "people_stop", "person_near", "bt_after_plan_keep")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
-            "horizon_cap_mps", "battery_topic", "battery_type")
+            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
@@ -125,6 +125,11 @@ def generate_launch_description():
                               description="true면 pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다"),
         DeclareLaunchArgument("plan_keep", default_value="true",
                               description="true(기본)면 길 유지 노드(pode_plan_keep)와 _goal_keep 행동 트리를 쓴다"),
+        DeclareLaunchArgument("bt_after_plan_keep", default_value="true",
+                              description="true(기본)면 주행 쪽 Nav2를 compute_path_keep"
+                                          " 서버가 보인 뒤에 켠다(bt_navigator"
+                                          " 'Error loading XML' 경합 고침)."
+                                          " false면 예전 순서"),
         DeclareLaunchArgument("follow_wall", default_value="false",
                               description="true면 청소 로봇: Nav2에 FollowWall을 더하고 pode_fsm의"
                                           " 앞 경로를 모두 그것으로(pode_follow_wall이 깔려 있어야)"),
@@ -139,6 +144,8 @@ def generate_launch_description():
         DeclareLaunchArgument("person_near", default_value="false",
                               description="people_stop:=true일 때 true면 비전의"
                                           " person_near(Bool)도 정지 조건에 더한다"),
+        DeclareLaunchArgument("loc_trust", default_value="true",
+                              description="시작 자리 확인(pode_fsm). false면 끈다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([

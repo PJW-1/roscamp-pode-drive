@@ -281,12 +281,15 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           wall_band_m: float = 0.05, peer_layer: bool = False,
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
-          navigation_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
+          navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
+          plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
-          fsm_extra: dict | None = None, people_stop: bool = False,
+          fsm_extra: dict | None = None, fsm_params: dict | None = None,
+          people_stop: bool = False,
           person_near: bool = False, people_hold: bool = False,
           people_diag: bool = False, people_ahead: bool = False,
-          people_wait_cap_s: float = 0.0) -> list:
+          people_wait_cap_s: float = 0.0,
+          amcl_offset: tuple[float, float, float] | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -294,15 +297,25 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     plan_keep: 참(기본)이면 Nav2 goal을 다시 계획할 때 비슷한 다른 길로 바꾸지 않는다(pode_plan_keep). plan_keep_node가 거짓이면 그 노드를 sim_stand_in이 낸다.
     bt_xml: navigate_to_pose 행동 트리 파일, 비면 nav2.launch.py가 plan_keep에 따라 고른다.
     navigation_delay_s: 시험용, 0보다 크면 주행 쪽 서버만 이만큼 늦게 켠다.
+    bt_after_plan_keep: 참(기본)이면 주행 쪽을 compute_path_keep 서버가 보인 뒤에 켠다.
+      거짓이면 예전 순서.
+    plan_keep_delay_s: 시험용(켜는 순서 경합 재현), 0보다 크면 nav2.launch.py가 띄우는
+      길 유지 노드를 늦게 띄운다.
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     people_stop: 사람 앞 정지(TT-73). 앞으로 가는 controller 셋을 PeopleStop으로 감싸고 pode_fsm이
     people_wait를 본다. person_near: 그때 비전의 person_near도 정지 조건에 더한다. 끄면 인자를 넘기지 않는다.
     people_hold, people_diag: people_stop일 때 기다림 고정 띠와 감지 상태 기록(people_diag)을 켠다.
     people_ahead, people_wait_cap_s: people_stop일 때 둘레 검사의 앞쪽 판과 기다림 상한(s, 0 = 끔, 12-06).
+    amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
+    fsm_params: pode_fsm 노드 파라미터 {이름: 값}. launch 인자가 없는 것을 pode_fsm 무리 안에서만 바꾼다.
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
+    # 시험용: AMCL 시작 자세만 amcl_offset (dx, dy, dyaw rad)만큼 옮긴다. 모델은 제자리
+    start = (x, y, yaw) if amcl_offset is None else tuple(
+        float(v) + d for v, d in zip((x, y, yaw), amcl_offset, strict=True))
+    start = tuple(str(v) for v in start)
     x, y, yaw = str(x), str(y), str(yaw)
     actions = [
         *model(ns, x, y, yaw, lidar_noise, wheel_shape),
@@ -311,7 +324,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
             launch_arguments={
                 "namespace": ns, "use_sim_time": "true",
                 "map": nav_map, "map_fine": nav_map_fine, "keepout_mask": keepout_mask,
-                "initial_x": x, "initial_y": y, "initial_yaw": yaw,
+                "initial_x": start[0], "initial_y": start[1], "initial_yaw": start[2],
                 "log_level": nav_log_level,
                 "narrow_strips": narrow_strips, "wall_band_m": str(wall_band_m),
                 "peer_obstacles": "true" if peer_layer else "false", "peer_node": "false",
@@ -329,6 +342,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                    if people_stop else {}),
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
+                "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",
+                "plan_keep_delay_s": str(float(plan_keep_delay_s)),
                 "params_file": str(sim_nav_params(
                     nav / "params" / "nav2_params.yaml",
                     Path(tempfile.gettempdir()) / f"nav2_params_sim_{ns}_{os.getpid()}.yaml",
@@ -358,6 +373,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
         scoped = [SetRemap(f"/{ns}/dock", f"/{ns}/dock_fsm")] if dock_aside else []
         if follow_wall:  # pode_fsm.launch.py에 인자가 없어 이 무리에서만 바꾼다
             scoped.append(SetParameter("controller_id", FOLLOW_WALL))
+        scoped += [SetParameter(name, v) for name, v in (fsm_params or {}).items()]
         actions.append(GroupAction([*scoped, include]) if scoped else include)
     if rviz:
         actions.append(Node(package="rviz2", executable="rviz2", namespace=ns, output="log",

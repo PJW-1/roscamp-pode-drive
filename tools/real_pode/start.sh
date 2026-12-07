@@ -5,6 +5,7 @@
 # 도킹 대역을 PC에서 돌리면 DOCK_STUB=1 start.sh ...  (pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다)
 # 고정 경로 충돌 검사는 기본 꺼짐(시뮬과 같다). 켜 두려면 FIXED_LINE_CHECK=1 start.sh ...
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
+# 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
 # RL 정책 controller를 더하려면 RL_POLICY=store_arena_acd3 start.sh ...  (쓰는 controller는 그대로 RPP, log_level info)
 # RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
 # 가림이 비운 섹터 채우기: RL_POLICY=... RL_SCAN_MASK=... RL_SCAN_MASK_FILL=1 start.sh ...
@@ -76,6 +77,13 @@ case $keep in
   1) keep=true ;;
   *) echo "bad PLAN_KEEP: use 0 (or unset/1)"; exit 2 ;;
 esac
+# LOC_TRUST는 0이면 끄고(loc_trust:=false), 비었거나 1이면 launch 기본(켬). 그 밖의 값은 거절한다
+loc=${LOC_TRUST:-1}
+case $loc in
+  0) loc=false ;;
+  1) loc= ;;
+  *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
+esac
 # RL_POLICY는 정책 이름이면 RL controller 둘을 params에 더한다(이름 검사는 make_params.py). 비면 끔
 rlp=${RL_POLICY:-}
 rl=()
@@ -142,9 +150,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "$9" ] || extra+=(log_level:=info)
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
+  [ -z "${12}" ] || extra+=(loc_trust:="${12}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done

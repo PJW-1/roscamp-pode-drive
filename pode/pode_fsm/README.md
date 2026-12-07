@@ -32,6 +32,7 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보�
 | `pode_fsm/geometry.py` | 레인 폴리라인을 0.05 m 간격 경로로 펼치기, 위치 투영, 남은 선 |
 | `pode_fsm/costmap.py` | local costmap에서 경로 앞 물체 찾기 |
 | `pode_fsm/contract.py` | 계약 파일에서 이름과 QoS 읽기 |
+| `pode_fsm/vision_kind.py` | 비전 판단 결과(`vision/detections`)의 끊김 판단(`is_unknown`)과 막은 지점의 종류 고르기(`blocked_kind`). ROS를 모른다 |
 
 ## 동작
 
@@ -61,6 +62,19 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보�
 | `dock` | **pode_dock이 아직 없어** 이동을 멈추고 실패(`success=false`)를 돌려준다. 도킹을 했다고 꾸미지 않는다 | — |
 
 "물체"는 local costmap 값이 99(INSCRIBED) 이상인 칸이다. Nav2 local costmap은 `always_send_full_costmap: true`여야 한다.
+
+### 막힘 종류(`obstacle_kind`, 비전 판단 결과, 기본 끔)
+
+`vision_detections:=true`면 `vision/detections`(`vision_msgs/Detection3DArray`, 이름 공간 안, reliable depth 5)를 구독한다. **켜려면 로봇에 `ros-jazzy-vision-msgs`가 있어야 한다.** 끄면 구독도 import도 하지 않아 그 패키지가 없어도 뜬다(package.xml 의존에 넣지 않았다).
+
+| 파라미터 | 기본 | 뜻 |
+|---|---|---|
+| `vision_detections` | `false` | 켜면 구독하고 BLOCKED 보고에 종류를 싣는다 |
+| `vision_stale_s` | 0.5 | 마지막 메시지를 받은 지(노드 단조 시계) 이보다 오래면 모름 |
+| `vision_score_min` | 0.5 | 이 점수 미만의 판단 결과는 쓰지 않는다 |
+| `vision_match_m` | 0.15 | 막은 지점(map)에서 이 거리 안의 판단 결과만 맞춘다 |
+
+BLOCKED이고 막은 지점(`obstacle_x`, `obstacle_y`)이 있을 때만 쓴다. 마지막 메시지가 오래됐거나 `camera_lost` · `scan_lost`가 있으면 `unknown`. 아니면 `person` · `object` · `robot` 중 점수가 넘는 것의 위치(`base_footprint`, 앞 +, 왼쪽 +)를 로봇 자세로 map에 옮겨, `vision_match_m` 안에서 가장 가까운 것의 종류를 싣는다. 없으면 `unknown`. 끄면 지금처럼 늘 `unknown`. `header.stamp`는 보지 않는다.
 
 ## 실행
 

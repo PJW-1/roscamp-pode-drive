@@ -1,0 +1,31 @@
+# c10b: 원본 WSL ~/gz_runs/loc_trust_gz/c10b/launch.log (289 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true amcl_start_offset:=pode1:0,0,-10
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-11-12-34-817847-DESKTOP-6OULORO-12329
+## start pose check on (JUDGING_NOTES 1)
+89:[pode_fsm_node-7] [INFO] [1796609558.132151072] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+90:[pode_fsm_node-12] [INFO] [1796609558.142820872] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+91:[pode_fsm_node-17] [INFO] [1796609558.148425872] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+## 시작 확인 사건 ~ wait_ready 결과
+106: [scan_filter-16] [WARN] [1796609560.956677266] [pode3.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation at time 0.280000, but only time 1.100000 is in the buffer, when looking up transform from frame [rplidar_link] to frame [map]
+108: [scan_filter-11] [WARN] [1796609561.210711866] [pode2.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 0.360000 but the earliest data is at time 1.100000, when looking up transform from frame [rplidar_link] to frame [map]
+114: [pode_fsm_node-12] [INFO] [1796609564.698532159] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-17] [INFO] [1796609564.777727259] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-7] [INFO] [1796609564.802590159] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-17] [INFO] [1796609567.231317958] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+118: [pode_fsm_node-12] [INFO] [1796609567.250781558] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+119: [component_container_isolated-5] [WARN] [1796609568.062085158] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 3.116000 but the latest data is at time 3.100000, when looking up transform from frame [base_footprint] to f
+120: [pode_fsm_node-7] [WARN] [1796609568.064163158] [pode1.pode_fsm]: START_POSE_SUSPECT score=0.49<0.60 at (0.64, 0.10, 80 deg); stays LOCALIZING, no goals
+121: [pode_fsm_node-7] [WARN] [1796609568.066421058] [pode1.pode_fsm]: start pose recovery: AMCL set to P-3 (0.64, 0.10, 90 deg), best P-3 (P-3=0.96 P-2=0.36 P-1=0.26)
+122: [pode_fsm_node-7] [WARN] [1796609570.203147758] [pode1.pode_fsm]: START_POSE_SUSPECT score=0.42<0.60 at (0.64, 0.10, 80 deg); stays LOCALIZING, no goals
+123: [pode_fsm_node-7] [INFO] [1796609571.206128558] [pode1.pode_fsm]: start pose trusted: score 0.99 over 84 beams at (0.64, 0.10, 90 deg)
+124: [pode_fsm_node-7] [INFO] [1796609571.206464158] [pode1.pode_fsm]: START_POSE_RECOVERED score=0.99 at (0.64, 0.10, 90 deg)
+125: [wait_ready-19] [INFO] [1796609572.450790757] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+## 1회차 결함 흔적 수(launch.log 전체): 'Logger severity cannot be changed' 0, 'ValueError' 0, 'Traceback' 1, pode_fsm 'process has died' 0
+## wait_ready 결과 줄 125, 첫 SIGINT 줄 144(240 s INT)
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## Traceback 줄과 끝 예외 줄(모두 INT 뒤인지 줄 번호로 비교)
+149:[scan_filter-16] Traceback (most recent call last):
+167:[scan_filter-16] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shut
+## pode_fsm process has died(launch.log)
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-11-12-34-817847-DESKTOP-6OULORO-12329/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)

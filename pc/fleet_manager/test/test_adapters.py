@@ -174,6 +174,13 @@ def test_robot_lost_note_passes_only_the_command_loss_code():
     assert adapters.robots_to_msg([view], 0.0).robots[0].priority == 4
 
 
+def test_robot_note_also_passes_the_start_pose_codes():
+    """시작 자리 확인(G11)의 의심 · 복구 글도 코어에 넘긴다."""
+    for detail in ("START_POSE_SUSPECT score=0.31<0.60 at (0.12, 0.10, 90 deg)",
+                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)"):
+        assert adapters.robot_lost_note(RobotState(detail=detail)) == detail
+
+
 def test_a_straight_retreat_goal_copies_distance_and_speed_and_sends_no_path():
     """관제가 시키는 물러나기."""
     goal = adapters.retreat_goal(RetreatCmd("pode1", 7, 0.15, 0.08))

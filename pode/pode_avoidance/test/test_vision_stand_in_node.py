@@ -20,11 +20,12 @@ MARKER_QOS = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                         durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 
-def _running(frame="map"):
+def _running(frame="map", **extra):
     rclpy.init()
     from pode_avoidance.vision_stand_in import VisionStandIn
     node = VisionStandIn(namespace="/pode1", parameter_overrides=[
-        Parameter("rate_hz", value=20.0), Parameter("frame_id", value=frame)])
+        Parameter("rate_hz", value=20.0), Parameter("frame_id", value=frame),
+        *(Parameter(name, value=value) for name, value in extra.items())])
     other = rclpy.create_node("other_side")
     executor = SingleThreadedExecutor()
     executor.add_node(node)
@@ -178,3 +179,130 @@ def test_bad_parameters_stop_the_node(name, value):
             VisionStandIn(parameter_overrides=[Parameter(name, value=value)])
     finally:
         rclpy.try_shutdown()
+
+
+# ---- 판단 결과 vision/detections (publish_detections) ----
+def _cylinder(x, y, diameter=0.08):
+    out = MarkerArray()
+    marker = Marker()
+    marker.header.frame_id = "map"
+    marker.ns, marker.id, marker.type, marker.action = "persons", 0, Marker.CYLINDER, Marker.ADD
+    marker.pose.position.x, marker.pose.position.y, marker.pose.position.z = x, y, 0.125
+    marker.pose.orientation.w = 1.0
+    marker.scale.x = marker.scale.y = diameter
+    marker.scale.z = 0.25
+    out.markers.append(marker)
+    return out
+
+
+def _wire_detections(other):
+    from vision_msgs.msg import Detection3DArray
+    found = []
+    other.create_subscription(Detection3DArray, "/pode1/vision/detections", found.append, 10)
+    persons = other.create_publisher(MarkerArray, "/sim/person_markers", MARKER_QOS)
+    return found, persons
+
+
+def _kinds(msg):
+    return [d.results[0].hypothesis.class_id for d in msg.detections]
+
+
+def _stop(node, other, executor):
+    executor.shutdown()
+    node.destroy_node()
+    other.destroy_node()
+    rclpy.try_shutdown()
+
+
+def test_detections_are_off_by_default_and_the_cloud_is_unchanged(running):
+    node, other, executor = running
+    clouds, markers, truth = _wire(other)
+    markers.publish(_boxes((0.9, 0.5)))
+
+    def cloud_with_points():
+        truth.publish(_truth(0.4, 0.5, 0.0, 7))
+        return clouds and _points(clouds[-1])
+
+    assert _spin_until(executor, cloud_with_points)
+    assert node.detections_pub is None
+    assert other.count_publishers("/pode1/vision/detections") == 0
+
+
+def test_a_box_in_view_comes_out_as_an_object_detection():
+    pytest.importorskip("vision_msgs")
+    node, other, executor = _running(publish_detections=True)
+    try:
+        clouds, markers, truth = _wire(other)
+        found, _ = _wire_detections(other)
+        markers.publish(_boxes((0.9, 0.5)))
+        _spin_until(executor, lambda: len(node.boxes) == 1)
+
+        def latest_with_one():
+            truth.publish(_truth(0.4, 0.5, 0.0, 7))
+            return found and len(found[-1].detections) == 1
+
+        assert _spin_until(executor, latest_with_one)
+        msg = found[-1]
+        assert msg.header.frame_id == "base_footprint"
+        assert (msg.header.stamp.sec, msg.header.stamp.nanosec) == (7, 5)
+        [det] = msg.detections
+        assert _kinds(msg) == ["object"]
+        assert det.results[0].hypothesis.score == pytest.approx(1.0)
+        p = det.bbox.center.position
+        assert (p.x, p.y, p.z) == pytest.approx((0.44, 0.0, 0.0))
+        s = det.bbox.size
+        assert (s.x, s.y, s.z) == (0.0, 0.0, 0.0)
+        assert clouds and _points(clouds[-1]), "the cloud still comes out"
+    finally:
+        _stop(node, other, executor)
+
+
+def test_an_empty_view_still_sends_an_empty_detection_list():
+    pytest.importorskip("vision_msgs")
+    node, other, executor = _running(publish_detections=True)
+    try:
+        _, markers, truth = _wire(other)
+        found, _ = _wire_detections(other)
+        markers.publish(_boxes((0.9, 0.5)))
+        _spin_until(executor, lambda: False, seconds=0.5)
+        assert found == [], "no judgement before a pose arrives"
+        truth.publish(_truth(0.4, 0.5, math.pi, 3))
+        assert _spin_until(executor, lambda: found)
+        assert found[-1].detections == []
+    finally:
+        _stop(node, other, executor)
+
+
+def test_a_person_cylinder_and_another_pode_are_named_and_survive_a_box_deleteall():
+    pytest.importorskip("vision_msgs")
+    node, other, executor = _running(publish_detections=True, peer_robots="pode1,pode2")
+    try:
+        _, markers, truth = _wire(other)
+        found, persons = _wire_detections(other)
+        peer = other.create_publisher(Odometry, "/pode2/sim/truth", 10)
+        persons.publish(_cylinder(0.8, 0.5))
+        markers.publish(_boxes())  # 상자 쪽 DELETEALL은 사람 표시를 지우지 않는다
+
+        def latest_with_two():
+            truth.publish(_truth(0.4, 0.5, 0.0, 4))
+            peer.publish(_truth(1.0, 0.3, math.pi, 4))
+            return found and len(found[-1].detections) == 2
+
+        assert _spin_until(executor, latest_with_two)
+        assert _kinds(found[-1]) == ["person", "robot"]
+        p = found[-1].detections[0].bbox.center.position
+        assert (p.x, p.y) == pytest.approx((0.36, 0.0))
+    finally:
+        _stop(node, other, executor)
+
+
+def test_a_marker_that_changes_shape_under_the_same_id_is_kept_once():
+    from pode_avoidance.vision_stand_in import VisionStandIn
+    boxes, cylinders = {}, {}
+    cube = _boxes((0.9, 0.5), deleteall=False)
+    cube.markers[0].ns = "persons"
+    VisionStandIn.on_markers(cube, boxes, cylinders)
+    VisionStandIn.on_markers(_cylinder(0.9, 0.5), boxes, cylinders)
+    assert list(cylinders) == [("persons", 0)] and boxes == {}
+    VisionStandIn.on_markers(cube, boxes, cylinders)
+    assert list(boxes) == [("persons", 0)] and cylinders == {}

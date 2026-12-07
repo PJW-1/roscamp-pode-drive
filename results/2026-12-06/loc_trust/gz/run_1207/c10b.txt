@@ -1,0 +1,30 @@
+# c10b: 원본 WSL ~/gz_runs/loc_trust_gz/c10b/launch.log (310 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true amcl_start_offset:=pode1:0,0,-10
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-04-03-52-165496-DESKTOP-6OULORO-68430
+## start pose check on (JUDGING_NOTES 1)
+86:[pode_fsm_node-12] [INFO] [1796583835.487310805] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+87:[pode_fsm_node-17] [INFO] [1796583835.512373105] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+88:[pode_fsm_node-7] [INFO] [1796583835.537989905] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+## 시작 확인 사건 ~ wait_ready 결과
+114: [pode_fsm_node-12] [INFO] [1796583842.139803487] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-7] [INFO] [1796583842.145196187] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-17] [INFO] [1796583842.150908087] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-12] [INFO] [1796583844.592639981] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+118: [pode_fsm_node-17] [INFO] [1796583844.604675481] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+119: [pode_fsm_node-7] [WARN] [1796583845.018740780] [pode1.pode_fsm]: START_POSE_SUSPECT score=0.44<0.60 at (0.64, 0.10, 80 deg); stays LOCALIZING, no goals
+120: [pode_fsm_node-7] [WARN] [1796583845.019162180] [pode1.pode_fsm]: start pose recovery: AMCL set to P-3 (0.64, 0.10, 90 deg), best P-3 (P-3=0.96 P-2=0.32 P-1=0.28)
+154: [wait_ready-19] [ERROR] [1796584015.124360775] [wait_ready]: robots not IDLE after 180 s: {'pode2': 'IDLE', 'pode3': 'IDLE', 'pode1': 'LOCALIZING'}
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+121: [pode_fsm_node-7] Traceback (most recent call last):
+125: [pode_fsm_node-7]   File "/home/pjw/gg_build/w6-locwatch/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 800, in main
+144: [pode_fsm_node-7]   File "/home/pjw/gg_build/w6-locwatch/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 661, in _check_start
+145: [pode_fsm_node-7]     (logger.warn if item.level == "warn" else logger.info)(item.text)
+146: [pode_fsm_node-7]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/impl/rcutils_logger.py", line 343, in info
+149: [pode_fsm_node-7]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/impl/rcutils_logger.py", line 313, in log
+150: [pode_fsm_node-7]     raise ValueError('Logger severity cannot be changed between calls.')
+151: [pode_fsm_node-7] ValueError: Logger severity cannot be changed between calls.
+152: [pode_fsm_node-7] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+153: [ERROR] [pode_fsm_node-7]: process has died [pid 68471, exit code 1, cmd '/home/pjw/gg_build/w6-locwatch/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode1 --params-file /tmp/launch_params_mipw9803 -r /tf:=tf -r /tf
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-04-03-52-165496-DESKTOP-6OULORO-68430/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)
+1796583847.4513741 [ERROR] [pode_fsm_node-7]: process has died [pid 68471, exit code 1, cmd '/home/pjw/gg_build/w6-locwatch/install/pode_fsm

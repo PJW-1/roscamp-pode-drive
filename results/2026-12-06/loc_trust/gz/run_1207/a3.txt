@@ -1,0 +1,18 @@
+# a3: 원본 WSL ~/gz_runs/loc_trust_gz/a3/launch.log (263 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true 
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-04-10-24-216450-DESKTOP-6OULORO-71119
+## start pose check on (JUDGING_NOTES 1)
+78:[pode_fsm_node-7] [INFO] [1796584227.554930931] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+79:[pode_fsm_node-12] [INFO] [1796584227.557212431] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+80:[pode_fsm_node-17] [INFO] [1796584227.558825031] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+## 시작 확인 사건 ~ wait_ready 결과
+114: [pode_fsm_node-17] [INFO] [1796584233.645504119] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-12] [INFO] [1796584233.853937719] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-7] [INFO] [1796584233.873968019] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-17] [INFO] [1796584236.147851017] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+118: [pode_fsm_node-7] [INFO] [1796584236.628470117] [pode1.pode_fsm]: start pose trusted: score 0.96 over 85 beams at (0.64, 0.10, 90 deg)
+119: [pode_fsm_node-12] [INFO] [1796584236.656908617] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+120: [wait_ready-19] [INFO] [1796584237.876513716] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-04-10-24-216450-DESKTOP-6OULORO-71119/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)

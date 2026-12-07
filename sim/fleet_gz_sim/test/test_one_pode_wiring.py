@@ -286,6 +286,17 @@ def test_one_pode_passes_the_people_ahead_and_wait_cap_to_nav2(one):
             run(one, people_stop="true", people_stop_wait_cap_s=text)
 
 
+# ---- 켜는 순서(G12): 새 순서가 기본, 예전 순서와 늦은 길 유지 노드는 시험용 ----
+def test_one_pode_passes_the_start_order_switches_to_nav2(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    nav = nav_arguments(run(one))
+    assert (nav["bt_after_plan_keep"], nav["plan_keep_delay_s"]) == ("true", "0.0")
+    nav = nav_arguments(run(one, bt_after_plan_keep="false", plan_keep_delay_s="20"))
+    assert (nav["bt_after_plan_keep"], nav["plan_keep_delay_s"]) == ("false", "20.0")
+    with pytest.raises(ValueError, match="bt_after_plan_keep"):
+        run(one, bt_after_plan_keep="no")
+
+
 # ---- 통로 먼저(시뮬 시험): 끄면 아무것도 바뀌지 않는다 ----
 def pode_call(one, monkeypatch, **overrides):
     """(pode()에 넘긴 인자, pode() 밖에서 더한 action)."""
@@ -345,6 +356,53 @@ def test_aisle_first_rejects_a_typo(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     with pytest.raises(ValueError, match="aisle_first"):
         run(one, aisle_first="yes")
+
+
+# ---- 비전 판단 결과 받기(pode_fsm vision_detections, 시뮬 판용) ----
+def test_vision_detections_is_off_by_default_and_changes_nothing(one, monkeypatch):
+    assert one.ARGS["fsm_vision_detections"][0] == "false"
+    default, default_nodes = pode_call(one, monkeypatch)
+    off, off_nodes = pode_call(one, monkeypatch, fsm_vision_detections="false")
+    assert default["fsm_params"] is None
+    assert off == default and off_nodes == default_nodes
+
+
+def test_vision_detections_reaches_pode_and_rejects_a_typo(one, monkeypatch):
+    default, default_nodes = pode_call(one, monkeypatch)
+    on, on_nodes = pode_call(one, monkeypatch, fsm_vision_detections="true")
+    assert on.pop("fsm_params") == {"vision_detections": True}
+    default.pop("fsm_params")
+    assert on == default and on_nodes == default_nodes
+    with pytest.raises(ValueError, match="fsm_vision_detections"):
+        run(one, fsm_vision_detections="yes")
+
+
+def test_fsm_params_are_set_only_around_the_pode_fsm_include(monkeypatch):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    sets = []
+    real = launch_parts.SetParameter
+    monkeypatch.setattr(launch_parts, "SetParameter",
+                        lambda *a, **kw: sets.append(a) or real(*a, **kw))
+    sources = {}
+    real_source = launch_parts.PythonLaunchDescriptionSource
+
+    def source(path):
+        sources[Path(path).name] = real_source(path)
+        return sources[Path(path).name]
+
+    monkeypatch.setattr(launch_parts, "PythonLaunchDescriptionSource", source)
+    actions = launch_parts.pode("pode1", 0.5, 0.6, 1.9, nav_map="m.yaml", nav_map_fine="f.yaml",
+                                fsm_params={"vision_detections": True})
+    assert sets == [("vision_detections", True)]
+    [group] = [a for a in actions if type(a).__name__ == "GroupAction"]
+    inside = [a for a in group.get_sub_entities()
+              if type(a).__name__ in ("SetParameter", "IncludeLaunchDescription")]
+    assert [type(a).__name__ for a in inside] == ["SetParameter", "IncludeLaunchDescription"]
+    assert inside[1].launch_description_source is sources["pode_fsm.launch.py"]
+    sets.clear()
+    plain = launch_parts.pode("pode1", 0.5, 0.6, 1.9, nav_map="m.yaml", nav_map_fine="f.yaml")
+    assert sets == [] and not [a for a in plain if type(a).__name__ == "GroupAction"]
 
 
 # ---- keepout 마스크 바꿔 끼우기 (시뮬 시험) ----
