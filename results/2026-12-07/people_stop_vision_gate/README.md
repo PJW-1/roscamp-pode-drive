@@ -27,9 +27,9 @@
 - (6fc49d0a, Codex 검토 지적) 막힘 판정 뒤 아직 서지 않은 동안 품은 controller가 예외를 던지면 상한 표지 없이 goal이 끝나던 것: 그동안은 품은 예외를 삼키고 명령 0으로 세운다. 시험 `AnInnerFailureWhileTheGateStopsTheRobotStillEndsAsTheGate`(고치기 전 실패 확인). 재검토 결함 없음.
 - 시험: `test_vision_gate` `TheGoalEndsOnlyOnceTheRobotStands`, `test_people_stop` `TheGateHoldsTheRobotUntilItStandsThenFailsTheGoal`. 둘 다 고치기 전(늘 섰다고 보는 stub) 실패를 확인한 뒤 고쳤다. 고친 뒤 `test_vision_gate` 22, `test_people_rule` 37, `test_people_stop` 64, `test_people_wait_capped` 4, `test_wiring.py` 3 모두 통과. `test_people_stop`은 6fc49d0a를 빌드한 직후 첫 전체 실행에서 새 시험 1건이 실패했으나(출력을 남기지 않아 줄은 모름), 이어진 전체 실행 5번(64/64)과 비전 묶음 8번 반복에서 다시 나지 않았다. 시각에 민감한 흔들림일 수 있다[추측].
 
-## 판 2 (21:20 ~ 21:57, 코드 6fc49d0a, 원자료 `/home/ane/gz_runs/eve1207/b3_r2/`)
+## 판 2 (21:32 ~ 21:57, 코드 6fc49d0a, 원자료 `/home/ane/gz_runs/eve1207/b3_r2/`)
 
-판정: **불합격**(V4 미달, 판 1과 같은 항목). 게이트 켬 줄 수 검사는 맞았다(끔 0, 사람 2, 상자 1). 학원 세션 묶음이 잠금을 쥐어 20:20부터 기다렸다가 21:29 무렵 시작했다.
+판정: **불합격**(V4 미달, 판 1과 같은 항목). 게이트 켬 줄 수 검사는 맞았다(끔 0, 사람 2, 상자 1). 학원 세션 묶음이 잠금을 쥐어 20:20부터 기다렸다가 21:32에 첫 장면을 시작했다.
 
 | 칸 · 장면 | 결과 (5판) | 끝 − 기다림 시작 | 최소 거리 · 접촉 | 기준 |
 |---|---|---|---|---|
