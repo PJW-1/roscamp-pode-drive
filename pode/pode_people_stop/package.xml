@@ -22,9 +22,9 @@
   <depend>std_msgs</depend>
   <depend>fleet_interfaces</depend>
   <depend>behaviortree_cpp</depend>
+  <depend>nav2_msgs</depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
-  <test_depend>nav2_msgs</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

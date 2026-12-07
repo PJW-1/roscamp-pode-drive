@@ -1283,3 +1283,18 @@ TEST_F(PeopleStopCapTest, TheCapMarkerIsTrueWhileAnyControllerOfTheNodeIsCapped)
   EXPECT_EQ(latchedCap(node), std::optional<bool>(false));
   other.cleanup();
 }
+
+// 12-07 Codex 2회차 P2: wait_topic이 달라도 같은 노드 · 같은 cap_topic이면 publisher는 하나다
+TEST_F(PeopleStopCapTest, ControllersWithDifferentWaitTopicsShareOneCapMarkerPublisher)
+{
+  const std::string other_name = "FollowPathGoal";
+  node->declare_parameter(other_name + ".people.inner_controller", std::string("fake::Fake"));
+  node->declare_parameter(other_name + ".people.peers_topic", std::string(""));
+  node->declare_parameter(other_name + ".people.wait_cap_s", 0.5);
+  node->declare_parameter(other_name + ".people.wait_topic", std::string("people_wait_goal"));
+  Testable other;
+  other.configure(node, other_name, tf, nullptr);
+  other.activate();
+  EXPECT_EQ(node->get_publishers_info_by_topic("/people_wait_cap").size(), 1u);
+  other.cleanup();
+}

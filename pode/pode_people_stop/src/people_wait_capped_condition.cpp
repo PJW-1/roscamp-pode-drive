@@ -3,6 +3,7 @@
 #include <string>
 
 #include "behaviortree_cpp/bt_factory.h"
+#include "nav2_msgs/action/follow_path.hpp"
 
 namespace pode_people_stop
 {
@@ -28,9 +29,27 @@ PeopleWaitCapped::PeopleWaitCapped(const std::string & name, const BT::NodeConfi
 BT::NodeStatus PeopleWaitCapped::tick()
 {
   exec_.spin_some();
-  if (!capped_) {
-    // 표지는 실패 결과보다 먼저 내지만 다른 DDS 메시지라 늦게 닿을 수 있다: 잠깐 더 기다린다
-    exec_.spin_once(kLateMarker);
+  uint16_t code = 0;
+  if (!getInput("error_code", code) ||
+    code != nav2_msgs::action::FollowPath::Result::PATIENCE_EXCEEDED)
+  {
+    return BT::NodeStatus::FAILURE;  // 상한 실패 코드가 아니면 기다리지 않는다
+  }
+  uint16_t planner = 0;
+  if (getInput("planner_error_code", planner) && planner != 0) {
+    return BT::NodeStatus::FAILURE;  // 이번 실패는 계획 실패다
+  }
+  double wait_s = 0.3;
+  getInput("wait_s", wait_s);
+  // 표지는 예외를 던지기 전에 내지만 실패 결과와 다른 DDS 메시지라 늦게 닿을 수 있다
+  const auto until = std::chrono::steady_clock::now() + std::chrono::duration_cast<
+    std::chrono::nanoseconds>(std::chrono::duration<double>(wait_s));
+  while (!capped_) {
+    const auto left = until - std::chrono::steady_clock::now();
+    if (left <= std::chrono::nanoseconds(0)) {
+      break;
+    }
+    exec_.spin_once(left);
   }
   return capped_ ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }

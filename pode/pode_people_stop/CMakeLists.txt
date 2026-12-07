@@ -23,6 +23,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(fleet_interfaces REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
+find_package(nav2_msgs REQUIRED)
 
 # 규칙(ROS 없음): 띠 · 거리 · 시각
 add_library(pode_people_rule STATIC src/people_rule.cpp)
@@ -58,7 +59,7 @@ target_include_directories(pode_people_wait_capped_bt_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 target_link_libraries(pode_people_wait_capped_bt_node PUBLIC
-  behaviortree_cpp::behaviortree_cpp rclcpp::rclcpp ${std_msgs_TARGETS})
+  behaviortree_cpp::behaviortree_cpp rclcpp::rclcpp ${std_msgs_TARGETS} ${nav2_msgs_TARGETS})
 
 install(TARGETS pode_people_rule pode_people_stop_plugin pode_people_wait_capped_bt_node
   ARCHIVE DESTINATION lib
@@ -74,7 +75,6 @@ if(BUILD_TESTING)
   ament_add_gtest(test_people_stop test/test_people_stop.cpp TIMEOUT 60)
   target_link_libraries(test_people_stop pode_people_stop_plugin)
   # 상한 트리: 저장소의 트리 파일에 launch와 같은 함수(pode_nav_params.tree_with_people_cap)로 문을 넣은 사본
-  find_package(nav2_msgs REQUIRED)
   set(NAV_CONFIG_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../pode_nav_config)
   set(CAP_DIR ${CMAKE_CURRENT_BINARY_DIR}/cap_trees)
   set(CAP_TREES)

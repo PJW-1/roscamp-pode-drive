@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -59,8 +60,13 @@ protected:
     factory.registerSimpleAction("ComputePathToPose",
       [this](BT::TreeNode & n) {
         ++counts.plan;
-        n.setOutput<Code>("error_code_id", plan_code);
-        return plan_code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+        const Code code = plan_fail_from > 0 && counts.plan >= plan_fail_from ?
+        nav2_msgs::action::ComputePathToPose::Result::NO_VALID_PATH : plan_code;
+        if (code != 0 && on_plan_fail) {
+          on_plan_fail();
+        }
+        n.setOutput<Code>("error_code_id", code);
+        return code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
       },
       {BT::InputPort<std::string>("goal"), BT::OutputPort<std::string>("path"),
         BT::InputPort<std::string>("planner_id"), BT::InputPort<std::string>("server_name"),
@@ -68,6 +74,9 @@ protected:
     factory.registerSimpleAction("FollowPath",
       [this](BT::TreeNode & n) {
         ++counts.follow;
+        if (on_follow) {
+          on_follow();
+        }
         n.setOutput<Code>("error_code_id", follow_code);
         return BT::NodeStatus::FAILURE;
       },
@@ -107,7 +116,33 @@ protected:
     auto tree = factory.createTreeFromFile(file, bb);
     // TRANSIENT_LOCAL 값이 구독자에 닿을 때까지(트리 tick이 가져간다)
     std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-    return tree.tickWhileRunning(std::chrono::milliseconds(1));
+    const auto t0 = std::chrono::steady_clock::now();
+    const auto status = tree.tickWhileRunning(std::chrono::milliseconds(1));
+    tick_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (late.joinable()) {
+      late.join();
+    }
+    return status;
+  }
+
+  // 표지를 delay_ms 뒤에 낸다(실패 결과보다 늦게 닿는 표지)
+  void publishLater(int delay_ms)
+  {
+    late_pub = pub_node->create_publisher<std_msgs::msg::Bool>(
+      "people_wait_cap", rclcpp::QoS(1).reliable().transient_local());
+    late = std::thread([this, delay_ms]() {
+          std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
+          std_msgs::msg::Bool msg;
+          msg.data = true;
+          late_pub->publish(msg);
+        });
+  }
+
+  void TearDown() override
+  {
+    if (late.joinable()) {
+      late.join();
+    }
   }
 
   rclcpp::Node::SharedPtr node;
@@ -116,6 +151,12 @@ protected:
   Counts counts;
   Code follow_code{FollowPathResult::PATIENCE_EXCEEDED};
   Code plan_code{0};
+  int plan_fail_from{0};  // 0이 아니면 이 번째 계획부터 NO_VALID_PATH
+  std::function<void()> on_follow;
+  std::function<void()> on_plan_fail;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr late_pub;
+  std::thread late;
+  double tick_s{0.0};
 };
 
 const std::string kKeep = std::string(BT_DIR) +
@@ -165,8 +206,13 @@ TEST_F(CapTree, WithoutTheMarkerTheCappedTreeRecoversExactlyAsBefore)
 TEST_F(CapTree, OtherControllerFailuresWithoutTheMarkerStillRecover)
 {
   follow_code = FollowPathResult::FAILED_TO_MAKE_PROGRESS;
+  EXPECT_EQ(run(kKeep, false), BT::NodeStatus::FAILURE);
+  const double plain_s = tick_s;
+  counts = Counts();
   EXPECT_EQ(run(kKeepCap, false), BT::NodeStatus::FAILURE);
   expectFullRecovery(counts);
+  // 상한 실패 코드가 아니면 표지를 기다리지 않는다(12-07 Codex 2회차 P2: 표지 없을 때 지연)
+  EXPECT_LT(tick_s, plain_s + 0.1) << "plain " << plain_s;
 }
 
 TEST_F(CapTree, WithTheMarkerTheCappedTreeEndsAtTheFirstFailureWithoutRecovery)
@@ -193,4 +239,56 @@ TEST_F(CapTree, WithTheMarkerAPlannerFailureStillRecoversAsBefore)
   EXPECT_EQ(counts.clear, before.clear);
   EXPECT_EQ(counts.wait, before.wait);
   EXPECT_EQ(counts.follow, 0);
+}
+
+// 12-07 Codex 2회차 P1(가): 표지가 실패 결과보다 늦게 닿아도(정해진 범위 안) 복구하지 않는다
+TEST_F(CapTree, AMarkerArrivingAfterTheFailureStillEndsWithoutRecovery)
+{
+  for (const auto & file : {kKeepCap, kDefaultCap}) {
+    counts = Counts();
+    bool once = false;
+    on_follow = [&]() {
+        if (!once) {
+          once = true;
+          publishLater(120);
+        }
+      };
+    EXPECT_EQ(run(file, std::nullopt), BT::NodeStatus::FAILURE) << file;
+    EXPECT_EQ(counts.follow, 1) << file;
+    EXPECT_EQ(counts.clear, 0) << file;
+    EXPECT_EQ(counts.wait, 0) << file;
+    late_pub.reset();
+  }
+}
+
+// 12-07 Codex 2회차 P1(나): 같은 goal 안에서 FollowPath 상한 코드가 남은 뒤 계획이 실패하면, 표지가 참이어도
+// 계획 실패는 지금처럼 복구한다
+TEST_F(CapTree, APlannerFailureAfterAnEarlierFollowPathFailureStillRecoversAsBefore)
+{
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr pub;
+  auto run_case = [&](const std::string & file) {
+      counts = Counts();
+      pub.reset();
+      plan_fail_from = 2;  // 첫 계획은 되고 FollowPath가 상한 코드로 실패, 그 뒤 계획부터 실패
+      on_plan_fail = [&]() {
+          if (!pub) {
+            pub = pub_node->create_publisher<std_msgs::msg::Bool>(
+              "people_wait_cap", rclcpp::QoS(1).reliable().transient_local());
+            std_msgs::msg::Bool msg;
+            msg.data = true;
+            pub->publish(msg);
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));  // 표지가 닿게
+          }
+        };
+      EXPECT_EQ(run(file, std::nullopt), BT::NodeStatus::FAILURE) << file;
+      return counts;
+    };
+  const Counts before = run_case(kKeep);
+  ASSERT_GT(before.wait, 0);
+  ASSERT_GE(before.follow, 1);
+  const Counts after = run_case(kKeepCap);
+  EXPECT_EQ(after.plan, before.plan);
+  EXPECT_EQ(after.follow, before.follow);
+  EXPECT_EQ(after.clear, before.clear);
+  EXPECT_EQ(after.wait, before.wait);
 }

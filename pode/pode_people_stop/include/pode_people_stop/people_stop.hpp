@@ -41,13 +41,17 @@ struct WaitSignal
   rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr pub;
   rclcpp::TimerBase::SharedPtr timer;
   void tick();
-  // 상한 표지(cap_topic): 같은 노드의 PeopleStop들 가운데 상한에 걸린 것이 있으면 참. 바뀔 때만 낸다.
-  // cap_mutex는 다른 잠금 안에서 맨 나중에 잡는다(안에서 다른 잠금을 잡지 않는다)
-  std::mutex cap_mutex;
+};
+
+// 상한 표지(cap_topic): 같은 노드 · 같은 토픽의 PeopleStop들 가운데 상한에 걸린 것이 있으면 참. publisher는
+// 노드 · 토픽마다 하나이고 바뀔 때만 낸다(TRANSIENT_LOCAL). mutex는 다른 잠금 안에서 맨 나중에 잡는다
+struct CapSignal
+{
+  std::mutex mutex;
   std::vector<const PeopleStop *> capped;
-  bool cap_sent{false};
-  rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr cap_pub;
-  void setCapped(const PeopleStop * who, bool on);
+  bool sent{false};
+  rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>::SharedPtr pub;
+  void set(const PeopleStop * who, bool on);
 };
 
 class PeopleStop : public nav2_core::Controller
@@ -186,7 +190,10 @@ protected:
   bool cap_reported_{false};
   // 상한 표지(cap_topic): 상한을 넘긴 기다림이 이어지는 동안 참. 바뀔 때만 낸다(state_mutex_)
   bool capped_{false};
+  std::shared_ptr<CapSignal> cap_signal_;  // wait_cap_s가 0이면 없다
   void setCapped(bool capped);
+  static std::shared_ptr<CapSignal> capSignalFor(
+    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic);
   std::vector<Point2> held_;  // 비면 고정 띠 없음(남은 경로를 따른다)
   int held_seq_{0};  // held_를 그린 경로 번호
   std::vector<Point2> line_;  // 마지막으로 본 띠

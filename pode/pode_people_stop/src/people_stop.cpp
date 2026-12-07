@@ -30,8 +30,10 @@ PeopleStop::PeopleStop()
 
 PeopleStop::~PeopleStop()
 {
+  if (cap_signal_) {
+    cap_signal_->set(this, false);
+  }
   if (signal_) {
-    signal_->setCapped(this, false);
     signal_->leave(this);
   }
 }
@@ -242,12 +244,7 @@ void PeopleStop::configure(
     diag_pub_->on_activate();
   }
   if (wait_cap_s_ > 0.0) {
-    std::lock_guard<std::mutex> lock(signal_->cap_mutex);
-    if (!signal_->cap_pub) {
-      signal_->cap_pub = node->create_publisher<std_msgs::msg::Bool>(
-        get_s("cap_topic"), rclcpp::QoS(1).reliable().transient_local());
-      signal_->cap_pub->on_activate();
-    }
+    cap_signal_ = capSignalFor(node, get_s("cap_topic"));
   }
 
   RCLCPP_INFO(logger_, "%s: people stop wrapping %s (band %.3f m, slow %.2f m, stop %.2f m,"
@@ -271,6 +268,7 @@ void PeopleStop::cleanup()
   peers_sub_.reset();
   diag_pub_.reset();
   setCapped(false);
+  cap_signal_.reset();
   if (signal_) {
     signal_->leave(this);
   }
@@ -643,25 +641,43 @@ void PeopleStop::setCapped(bool capped)
     return;
   }
   capped_ = capped;
-  if (signal_) {
-    signal_->setCapped(this, capped);
+  if (cap_signal_) {
+    cap_signal_->set(this, capped);
   }
 }
 
-void WaitSignal::setCapped(const PeopleStop * who, bool on)
+void CapSignal::set(const PeopleStop * who, bool on)
 {
-  std::lock_guard<std::mutex> lock(cap_mutex);
+  std::lock_guard<std::mutex> lock(mutex);
   capped.erase(std::remove(capped.begin(), capped.end(), who), capped.end());
   if (on) {
     capped.push_back(who);
   }
   const bool any = !capped.empty();
-  if (cap_pub && any != cap_sent) {
-    cap_sent = any;
+  if (pub && any != sent) {
+    sent = any;
     std_msgs::msg::Bool msg;
     msg.data = any;
-    cap_pub->publish(msg);
+    pub->publish(msg);
   }
+}
+
+std::shared_ptr<CapSignal> PeopleStop::capSignalFor(
+  const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic)
+{
+  static std::mutex registry_mutex;
+  static std::map<std::string, std::weak_ptr<CapSignal>> registry;
+  std::lock_guard<std::mutex> lock(registry_mutex);
+  const std::string key = std::string(node->get_fully_qualified_name()) + "|" + topic;
+  if (auto found = registry[key].lock()) {
+    return found;
+  }
+  auto cap = std::make_shared<CapSignal>();
+  cap->pub = node->create_publisher<std_msgs::msg::Bool>(
+    topic, rclcpp::QoS(1).reliable().transient_local());
+  cap->pub->on_activate();
+  registry[key] = cap;
+  return cap;
 }
 
 void PeopleStop::endWait(const char * reason)

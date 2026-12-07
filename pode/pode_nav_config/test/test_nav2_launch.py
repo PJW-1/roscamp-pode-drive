@@ -957,7 +957,7 @@ def _navigator(found):
 
 
 def _cap_gates(tree_path):
-    return Path(tree_path).read_text(encoding="utf-8").count("<PeopleWaitCapped/>")
+    return Path(tree_path).read_text(encoding="utf-8").count("<PeopleWaitCapped ")
 
 
 @pytest.mark.parametrize("more", [{}, {"people_stop": "false", "people_stop_wait_cap_s": "10"},
