@@ -1,0 +1,9 @@
+{
+  "early": 0,
+  "near": 0,
+  "releases": 32,
+  "min_gap_m": 0.21116387101360648,
+  "min_release_m": 0.10585444437103864,
+  "radius_m": 0.08,
+  "log": []
+}
