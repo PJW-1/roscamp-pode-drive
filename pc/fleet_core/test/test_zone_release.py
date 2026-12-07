@@ -267,3 +267,65 @@ def test_the_late_report_case_is_set_up_as_seen_in_the_field(order):
 def test_a_late_report_at_the_node_after_backing_out_does_not_free_the_dock(order):
     world, _ = late_report_after_backing_out(order)
     assert "WORK_DOCK" in world.view("pode1")["held"]
+
+
+# ---- 갈림목을 떠나 도크 옆을 지나는 중 갈림목 근처 보고 ----
+# 갈림목에서 5 cm 안, 도크 쪽(보고 위치는 도크에서 0.135 m 안). 서쪽 도크 기준 값, 동쪽은 x를 뒤집는다
+NOISE = ((-0.02, 0.031), (0.0, 0.029), (-0.03, 0.02))
+DWELL = (-0.04, 0.04)  # 갈림목에 머무는 동안의 보고: 5 cm 밖, 도크 쪽
+
+
+def passing_the_dock(order: bool, start: str, station: str, fork: str, dock_zone: str):
+    """start 도크를 떠난 pode1이 fork에서 갈림목으로 올라가며 dock_zone 옆을 지날 때 보고 셋을 fork 근처로 바꾼다.
+    가짜 로봇 잡음 판(12-07 재생)처럼 fork에 머무는 동안의 보고는 5 cm 밖 도크 쪽으로 둔다.
+    돌려주는 것: (world, 바꾼 보고마다 fork 5 cm 안 · 보고만으로는 구역에 걸림인지, 몸이 구역에 붙은 채 놓은 걸음)."""
+    world = Harness(starts={"pode1": start, "pode2": "P-2", "pode3": "P-3"},
+                    params=replace(P, use_order_model=order))
+    site, bot = world.site, world.bots["pode1"]
+    fx, fy = site.node_pose(fork)
+    mirror = 1.0 if site.node_pose(start)[0] < fx else -1.0
+    real = world.inputs.on_robot_state
+    noisy, at_fork = list(NOISE), []
+    need = P.footprint_radius_m + P.release_margin_m
+
+    def report(robot, x, y, *rest, **kw):
+        node = world.traffic._robots["pode1"].node
+        if robot == "pode1" and noisy:
+            if math.dist((x, y), (fx, fy)) <= P.release_margin_m:
+                x, y = fx + mirror * DWELL[0], fy + DWELL[1]
+            elif node == fork and site.distance_to_zone(x, y, dock_zone) < 0.08:
+                dx, dy = noisy.pop(0)
+                x, y = fx + mirror * dx, fy + dy
+                at_fork.append(math.dist((x, y), (fx, fy)) <= P.release_margin_m
+                               and site.distance_to_zone(x, y, dock_zone) < need)
+        return real(robot, x, y, *rest, **kw)
+
+    world.inputs.on_robot_state = report
+    world.report()
+    world.call(station, "pode1")
+    early = []
+    while noisy or site.distance_to_zone(bot.x, bot.y, dock_zone) < need:
+        world.step()
+        gap = site.distance_to_zone(bot.x, bot.y, dock_zone)
+        if gap < P.footprint_radius_m and dock_zone not in world.view("pode1")["held"]:
+            early.append((round(world.now, 1), round(gap, 3)))
+        assert world.now < 60.0, "pode1 did not pass the dock"
+    return world, at_fork, early
+
+
+@pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
+def test_reports_near_n_w_while_passing_the_work_dock_do_not_free_it(order):
+    """d2: N_W → X_W는 WORK_DOCK 옆 0.05 m를 지난다. 그 길에서 N_W 5 cm 안 보고 셋으로 WORK_DOCK을 놓지 않는다."""
+    world, at_fork, early = passing_the_dock(order, "W", "OUTBOUND", "N_W", "WORK_DOCK")
+    assert at_fork == [True, True, True], "three reports near N_W, each still near the dock"
+    assert early == []
+    assert not world.problems
+
+
+@pytest.mark.parametrize("order", [False, True], ids=["order_off", "order_on"])
+def test_reports_near_n_e_while_passing_the_out_dock_do_not_free_it(order):
+    """d2: 대칭인 N_E → X_E는 OUT_DOCK 옆을 지난다."""
+    world, at_fork, early = passing_the_dock(order, "O", "WORK", "N_E", "OUT_DOCK")
+    assert at_fork == [True, True, True], "three reports near N_E, each still near the dock"
+    assert early == []
+    assert not world.problems
