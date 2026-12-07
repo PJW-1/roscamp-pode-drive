@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 import yaml
@@ -15,7 +15,8 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
                        "skip_cancel_before_move", "eta_from_plan",
-                       "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s"})
+                       "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
+                       "swap_timeout_by_arm"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -168,6 +169,8 @@ class FleetParams:
     queue_spot_wait: bool = False
     queue_spot_soon_s: float = 10.0  # 지나가는 로봇이 그 자리에 닿을 ETA가 이 안이면 "곧 비워짐"
     queue_spot_wait_max_s: float = 20.0  # 이만큼 기다려도 안 비면 지금 규칙(다른 자리, 주차)으로
+    # 팔 서버 이름(arm_ship) -> swap 제한 시간(s). 없는 팔은 swap_timeout_s. 기본은 비어 있다
+    swap_timeout_by_arm: dict = field(default_factory=dict)
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
@@ -223,7 +226,11 @@ def check_types(data: dict, source="params") -> None:
         if f.name not in data:
             continue
         value = data[f.name]
-        if f.type == "bool":
+        if f.name == "swap_timeout_by_arm":
+            ok = isinstance(value, dict) and all(
+                isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool)
+                and _finite(v) and v > 0 for k, v in value.items())
+        elif f.type == "bool":
             ok = isinstance(value, bool)
         elif f.type == "str":
             ok = isinstance(value, str)

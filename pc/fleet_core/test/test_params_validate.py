@@ -40,8 +40,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_wait_run_mode", "clean_wait_first_order",
                                   "skip_cancel_before_move",
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
-                                  "queue_spot_wait_max_s"})
-    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
+                                  "queue_spot_wait_max_s", "swap_timeout_by_arm"})
+    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
 # ---- skip_cancel_before_move: 이동 취소 빼기(명령 유실 H1 · H2)는 기본 끔 ----
@@ -98,7 +98,8 @@ def test_a_negative_clean_edge_every_is_an_error(tmp_path):
 
 def test_optional_keys_have_a_code_default():
     for name in OPTIONAL:
-        assert FIELDS[name].default is not dataclasses.MISSING
+        assert (FIELDS[name].default is not dataclasses.MISSING
+                or FIELDS[name].default_factory is not dataclasses.MISSING)
 
 
 @pytest.mark.parametrize("key", ["stall_s", "idle_watch_s", "silent_limit_s", "start_limit_s"])
@@ -379,3 +380,18 @@ def test_the_shipped_file_does_not_wait_for_the_first_order():
 def test_an_old_file_without_clean_wait_first_order_does_not_wait(tmp_path):
     params = load_params(write(tmp_path, without("clean_wait_first_order")))
     assert params.clean_wait_first_order is False
+
+
+def test_swap_timeout_by_arm_is_optional_and_defaults_to_empty(tmp_path):
+    assert "swap_timeout_by_arm" not in SHIPPED
+    assert load_params(write(tmp_path, SHIPPED)).swap_timeout_by_arm == {}
+    given = load_params(write(tmp_path, {**SHIPPED, "swap_timeout_by_arm": {"arm_ship": 90}}))
+    assert given.swap_timeout_by_arm == {"arm_ship": 90}
+
+
+@pytest.mark.parametrize("bad", [[1], "arm_ship", {"arm_ship": 0}, {"arm_ship": -1.0},
+                                 {"arm_ship": math.inf}, {"arm_ship": True},
+                                 {"arm_ship": "90"}, {1: 90.0}])
+def test_swap_timeout_by_arm_must_map_names_to_positive_finite_seconds(tmp_path, bad):
+    with pytest.raises(ValueError, match="swap_timeout_by_arm"):
+        load_params(write(tmp_path, {**SHIPPED, "swap_timeout_by_arm": bad}))
