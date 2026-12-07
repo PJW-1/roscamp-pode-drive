@@ -87,3 +87,34 @@ cap cell: 합격
 | P2 공유 단위가 `wait_topic` | 확정 결함 | 시험 `ControllersWithDifferentWaitTopicsShareOneCapMarkerPublisher`가 `b0ccfcd7`에서 publisher 2개로 실패. 고침: 상한 표지 publisher를 노드 · `cap_topic`마다 하나(`CapSignal`, `wait_topic`과 따로) |
 | P2 README가 추측을 사실로 씀 | 확정(글) | 5절 2번을 바로잡았다(판 4 원인은 [추측]) |
 | P2 표지 없을 때 지연 | 확정 결함 | `b0ccfcd7`은 표지가 없으면 문마다 50 ms를 기다렸다. 고침 뒤에는 상한 실패 코드(`PATIENCE_EXCEEDED`)일 때만 기다린다. 시험 `OtherControllerFailuresWithoutTheMarkerStillRecover`가 다른 코드에서 원래 트리보다 0.1 s 넘게 늦지 않음을 본다(`b0ccfcd7`에서 실패). `failure_tolerance`가 낸 `PATIENCE_EXCEEDED`는 표지가 없으니 문마다 최대 0.3 s 늦게 복구한다(상한을 켰을 때만) |
+
+## 8. 2회차(고친 코드 `f5ce2020`, 12-07 21:44 ~ 21:47)
+
+- **판정: 상한 칸 합격** (유효 판 5/5가 C1 ~ C4를 채움). 계획 `PLAN.md` 4절(`84ba3f76`, 판 전), 같은 인자 · 같은 `cap_check.py --cap 10`. 사슬이 판 앞에 `f5ce2020` 뒤 코드 경로 변경 없음을 확인했다. Gazebo 차례 G10R, `gz.lock` 안. 끝나고 `gz_turn` = DONE.
+- 판 사슬 안 단위 시험: `[  PASSED  ] 37 tests.` / `[  PASSED  ] 52 tests.` / `[  PASSED  ] 7 tests.`
+
+`runs2/cap_check.txt` 끝 여섯 줄:
+
+```
+legs 5 valid 5 (need >= 4)
+C1 ABORTED and cap-2.5 <= end-stop <= cap+1.5, failing: []
+C2 contact 0 and min >= 0.05 m, failing: []
+C3 closer_m <= 0.01 m, failing: []
+C4 moved after stop <= 0.02 m, failing: []
+cap cell: 합격
+```
+
+| 판 | status | 판 길이 | 기다림 시작 | 선 때 | 상한 사건 | 상한 − 선 때 | 끝 − 상한 | **끝 − 선 때(C1)** | 접촉 | 최소 거리 m | closer_m | 선 뒤 움직임 m | 판 RTF |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | ABORTED | 16.60 | 6.53 | 6.69 | 16.57 | 9.88 | 0.03 | **9.91** | 0 | 0.158 | 0.0 | 0.0 | 1.00 |
+| 1 | ABORTED | 16.50 | 6.43 | 6.58 | 16.47 | 9.89 | 0.03 | **9.92** | 0 | 0.151 | 0.0 | 0.0 | 1.00 |
+| 2 | ABORTED | 16.74 | 6.63 | 6.82 | 16.71 | 9.90 | 0.03 | **9.92** | 0 | 0.145 | 0.0 | 0.0 | 1.00 |
+| 3 | ABORTED | 16.77 | 6.68 | 6.85 | 16.74 | 9.89 | 0.03 | **9.92** | 0 | 0.152 | 0.0 | 0.0 | 1.00 |
+| 4 | ABORTED | 16.86 | 6.68 | 6.86 | 16.83 | 9.97 | 0.03 | **10.00** | 0 | 0.149 | 0.0 | 0.0 | 1.00 |
+
+- FollowPath 실패(`runs2/follow_path_aborts.txt`): 다섯 판 모두 2번(진행 검사기 1, 상한 1) 뒤 `Goal failed`. 1회차 판 4 같은 상한 실패 2번은 없었다. Wait 5 s · 바깥 지도 지우기는 돌지 않았다.
+- 손 확인 `legs 5  failed 0: []`. `people_report`: `contacts 0, not_entered 0, stop_missing 0, stop_s_max 1.62, waits 5`.
+- RTF: 판마다 1.00(`(t_end − t_start) / wall_s`). `/clock` 기록 전체 0.933(sim 172 s / 벽 184 s, 이번은 launch 한 번이라 시계가 되돌아가지 않음). 60 s 창 최소 0.810은 Gazebo가 뜨는 첫 구간이 든 창이다 [추측: 판 구간 밖]. 판 RTF 기준으로 무효 판 없음.
+- 렌더링 · 메모리: RTX 2060, 580.196.07, `LIBGL_ALWAYS_SOFTWARE`·`GALLIUM_DRIVER` 없음. 판 전 available 8378 MB. Nav2는 첫 launch에서 떴다(`failed to send response` 0줄).
+- 남은 지적: 5절 1번(켬 칸 다시 안 돎), 5번(pode_fsm 경로), 정규식 지적(P2, 고치지 않음)은 그대로다. `failure_tolerance`가 낸 `PATIENCE_EXCEEDED`는 상한을 켰을 때 문마다 최대 0.3 s 늦게 복구한다(7절). Codex 3회차 검토는 주 세션이 돌린다.
+- 원자료 `/home/ane/gz_runs/a1207pm/G10/people_v3_cap2`, 작은 사본 `runs2/`.

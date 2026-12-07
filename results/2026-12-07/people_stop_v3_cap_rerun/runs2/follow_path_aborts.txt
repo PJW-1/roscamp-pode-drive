@@ -1,0 +1,5 @@
+leg 0: follow_path aborts 2 (progress checker 1, wait_cap 1), then bt_navigator Goal failed
+leg 1: follow_path aborts 2 (progress checker 1, wait_cap 1), then bt_navigator Goal failed
+leg 2: follow_path aborts 2 (progress checker 1, wait_cap 1), then bt_navigator Goal failed
+leg 3: follow_path aborts 2 (progress checker 1, wait_cap 1), then bt_navigator Goal failed
+leg 4: follow_path aborts 2 (progress checker 1, wait_cap 1), then bt_navigator Goal failed

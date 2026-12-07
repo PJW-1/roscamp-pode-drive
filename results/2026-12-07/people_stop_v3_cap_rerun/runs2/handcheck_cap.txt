@@ -1,0 +1,7 @@
+file scenario repeat dur_s people_wait_n need check1 person mover_n check2
+p_long_FollowPathGoal_0.json p_long 0 16.6 86 33.2 True True 328 True
+p_long_FollowPathGoal_1.json p_long 1 16.5 82 33.0 True True 330 True
+p_long_FollowPathGoal_2.json p_long 2 16.7 84 33.5 True True 335 True
+p_long_FollowPathGoal_3.json p_long 3 16.8 84 33.5 True True 336 True
+p_long_FollowPathGoal_4.json p_long 4 16.9 84 33.7 True True 337 True
+legs 5  failed 0: []
