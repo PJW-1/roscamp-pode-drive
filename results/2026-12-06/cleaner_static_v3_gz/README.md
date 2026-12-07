@@ -235,6 +235,21 @@ v7_2: 포기 212.1 → edge 2 보냄 212.2 → 돌기 212.26 ~ 213.26 → 앞으
 | V1 | 3/3 | 3/3 | 같음 |
 | V2 | 1/2(도구 치움 시각) | 2/2 | 결정 ③으로 v2_2 치운 시각을 모델 기록에서 잡음(63.1 s) |
 
+## 8.1 여유 판 V6 (12-07 10:30 ~ 10:37, G9 판정에 넣지 않음)
+
+판 전 기준(`docs/cleaner_static_v3_gz_criteria_2026-12-06.md` 2 · 3절)대로 V6은 적기만 하고 G9 판정에 넣지 않는다. G9 판정(불합격)은 그대로다.
+
+- 판: `v6_1` 한 판. 운반 2 + 청소 1, 상자 없음(`scenes.py` `"v6": Board("V6", "none", fleet=True)`).
+- 언제 · 어떻게: 메인 사슬에서는 10:03:50에 시작했지만, 주 세션이 막 멈춘 G14 칸 B의 Gazebo가 아직 꺼지는 중이라 `run_boards.sh`가 "gz sim already running; abort"로 바로 끝났다(판 없음, 보고 7.2절 49번). 후속 사슬 `chain_1207b.sh`가 10:30:33에 다시 돌렸다. 사슬의 `g9_check`가 G9 worktree HEAD `a9b166d6`에서 판 코드(`63398382` 뒤 코드 변경 없음)와 도구를 확인했다("G9 worktree HEAD a9b166d6: code check ok"). 빌드는 G9 때 것(`~/gg_build/w6-tt75fix`), 도메인 85, `GALLIUM_DRIVER=d3d12`(`run_boards.sh:309`).
+- 메모리 안전장치: 판 앞 `pre: ok (WSL 15257 MB, Windows 16289 MB)`, 판 뒤 `post: clean`.
+- 결과 [확정, `run_1207/v6_1/analysis_v6.jsonl`]: **합격**. 실시간 비 0.9991, 버린 판 없음. 항목 6개 모두 참(`shipped_8`, `isolated_0`, `cleaner_goal_failed_0`, `contact_0`, `no_progress_0`, `false_alerts_far_from_transports_0`).
+  - 출고 8, 격리 0, 접촉 없음(몸 틈 최소 pode1 0.024 · pode2 0.020 · pode3 0.024 m), 로봇 중심 거리 최소 0.174 m(`fleet_check.json`).
+  - 청소: 바퀴 8.4 s 시작 ~ 305.8 s 끝(`laps_end`), 줄 0 ~ 13 모두 끝냄, 미룬 줄 9 · 11(그 뒤 끝냄), 다시 시도 0, 덮은 비율 0.986, 못 덮은 칸 0, `CLEAN_STUCK` 0, 진행 없음 0.
+  - 12-05 재판 V6 세 판(합격 3, 덮은 비율 0.986 · 실시간 비 0.998 ~ 1.000, `results/2026-12-05/cleaner_static_v2_gz_rerun/README.md:55-57`)과 같은 결과다.
+- 판정 도구 출력 파일: `run_boards.sh spare`가 WSL `~/gz_runs/cleaner_v3_gz/analysis.jsonl`을 V6 한 줄로 다시 썼다. G9 필수 13판의 판정은 이 폴더 `run_1207/analysis.jsonl`(13줄, 10:30 전에 복사)에 그대로 있다.
+- 읽는 법: 상자가 없는 평소 운반 + 청소에서 v3 코드가 접촉 · 서 있음 없이 바퀴를 마친다는 것만 보인다. V3 · V7 · V8b 불합격의 까닭(4절)과는 상관이 없다.
+- 사본: `run_1207/v6_1/`(`run_meta.txt`, `board_mover.jsonl`, `fleet_check.json`, `analysis_v6.jsonl`). 원자료는 WSL `~/gz_runs/cleaner_v3_gz/v6_1/`.
+
 ## 9. 파일
 
 - `run_1207/analysis.jsonl`: 판정 도구 출력(판마다 사실 · 항목 · 판정). `judge.txt`, `rtf_runs.txt`(판마다 `--check` · 관문 줄), `code_015000.txt`(사슬 시작 기록).
