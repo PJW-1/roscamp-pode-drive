@@ -17,9 +17,18 @@ from nav_msgs.msg import Odometry
 
 
 # Camera settings (same raw orientation as calibration)
-CAMERA_MATRIX_PATH = "/home/ane/pinky_pro/aruco_calibration/camera_params.npz"
-MARKER_IDS = (1, 2)
-MARKER_LENGTH = 0.03
+#CAMERA_MATRIX_PATH = "/home/ane/pinky_pro/aruco_calibration/camera_params.npz"
+import os
+from ament_index_python.packages import get_package_share_directory
+
+CAMERA_MATRIX_PATH = os.path.join(
+    get_package_share_directory("podeamr"),
+    "calibration",
+    "camera_params.npz"
+)
+
+MARKER_IDS = (0, 1, 2)
+MARKER_LENGTH = 0.05
 CAMERA_PORT = 4000
 SHOW_VIDEO = True
 GST_PIPELINE = (
@@ -391,6 +400,7 @@ class ArucoParking(Node):
 
         # Forward 거리 조정
         self.TARGET_FORWARD = 0.15
+        self.ID0_TARGET_FORWARD = 0.25
         self.FORWARD_TOLERANCE = 0.005
         self.FORWARD_ALIGN_TIME = 0.5
         self.FORWARD_TIMEOUT = 30.0
@@ -495,6 +505,8 @@ class ArucoParking(Node):
             if self.active_marker_id is None:
                 self.active_marker_id = marker_id
                 self.camera.selected_id = marker_id
+                if marker_id == 0:
+                    self.TARGET_FORWARD = self.ID0_TARGET_FORWARD
             if marker_id != self.active_marker_id:
                 return
             msg = PoseStamped()
@@ -793,7 +805,7 @@ class ArucoParking(Node):
 
             return
 
-        # Initial search before either marker ID has been selected.
+        # Initial search before any marker ID has been selected.
         if self.active_marker_id is None:
             if self.last_frame_time is None or now - self.last_frame_time > self.MARKER_TIMEOUT:
                 if self.initial_search_start is not None:
@@ -803,7 +815,7 @@ class ArucoParking(Node):
                 return
             if self.initial_search_start is None:
                 self.initial_search_start = now
-                self.get_logger().info("INITIAL SEARCH | ID 1 OR ID 2")
+                self.get_logger().info("INITIAL SEARCH | ID 0, ID 1 OR ID 2")
             elapsed = now - self.initial_search_start
             if elapsed >= self.INITIAL_SEARCH_TOTAL_TIME:
                 self.change_state("ABORTED")
@@ -814,7 +826,7 @@ class ArucoParking(Node):
             return
 
         # Initial visual approach and bounded reacquisition.
-        if self.active_marker_id == 2 and self.state in ("WAIT_MARKER", "APPROACH"):
+        if self.active_marker_id in (0, 2) and self.state in ("WAIT_MARKER", "APPROACH"):
             fresh = (self.last_marker_time is not None and
                      now - self.last_marker_time <= self.MARKER_TIMEOUT)
             if self.approach_start is not None and now - self.approach_start > self.APPROACH_TIMEOUT:
@@ -1500,7 +1512,14 @@ class ArucoParking(Node):
                     now - self.align_start_time
                     >= self.FORWARD_ALIGN_TIME
                 ):
-                    # 180도 회전 시작 방향 저장
+                    # ID 0: 전면 주차 완료 (180도 회전 및 후진 주차 생략)
+                    if self.active_marker_id == 0:
+                        self.change_state("HOLDING")
+                        self.get_logger().info("ID 0 | FRONT PARKING COMPLETE")
+                        self.stop_robot()
+                        return
+
+                    # ID 2: 기존 180도 회전 시작 방향 저장
                     self.rotate_start_yaw = self.current_yaw
 
                     self.target_yaw = self.normalize_angle(
