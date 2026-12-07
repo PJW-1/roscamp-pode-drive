@@ -68,10 +68,13 @@ class Log:
         return lambda text: self.lines.append((level, text))
 
 
-def _gate(ns, executor, result, delay_s=0.0, module=None, logger=None, stopped=None):
+def _gate(ns, executor, result, delay_s=0.0, module=None, logger=None, stopped=None,
+          faults=None, sent=None):
     # launch에서는 launch_ros의 노드다. 여기서는 helper와 같은 executor가 spin한다
     node = rclpy.create_node("gate", namespace=ns)
     executor.add_node(node)
+    if faults is not None:
+        _faulty(node, faults, sent)
     work = (module or _module()).start_after_server
     more = () if stopped is None else (stopped,)
     thread = threading.Thread(target=lambda: result.append(work(
@@ -237,3 +240,142 @@ def test_stopping_the_launch_ends_the_wait_for_a_startup_answer(ros):
     server.destroy()
     executor.remove_node(node)
     node.destroy_node()
+
+
+# ---- client 고장 넣기: 보낸 명령을 적고, 차례에 맞는 고장을 낸다 ----
+class FakeFuture:
+    """이미 끝난 future 흉내. result()는 answer()를 부른다."""
+
+    def __init__(self, answer):
+        self.answer = answer
+
+    def done(self):
+        return True
+
+    def cancel(self):
+        pass
+
+    def result(self):
+        return self.answer()
+
+
+def _faulty(node, faults, sent):
+    """node.create_client가 만든 client의 call_async를 바꾼다.
+    faults: 명령 -> 차례별 고장 목록(None이면 진짜 요청). sent에 보낸 명령을 적는다."""
+    make = node.create_client
+
+    def create_client(*args, **kwargs):
+        client = make(*args, **kwargs)
+        real = client.call_async
+
+        def call_async(request):
+            sent.append(request.command)
+            queue = faults.get(request.command, [])
+            fault = queue.pop(0) if queue else None
+            return fault(real, request) if fault else real(request)
+        client.call_async = call_async
+        return client
+    node.create_client = create_client
+
+
+def _raise_on_send(real, request):
+    raise RuntimeError("send failed")
+
+
+def _broken_answer(real, request):
+    def answer():
+        raise RuntimeError("no response")
+    return FakeFuture(answer)
+
+
+def _answer(success, then=lambda: None):
+    """success로 답하는 고장. 답을 읽을 때 then()을 부른다."""
+    def fault(real, request):
+        def answer():
+            then()
+            return ManageLifecycleNodes.Response(success=success)
+        return FakeFuture(answer)
+    return fault
+
+
+def _finish(server, executor, node):
+    server.destroy()
+    executor.remove_node(node)
+    node.destroy_node()
+
+
+def test_an_exception_for_the_startup_answer_stops_without_reset(ros):
+    """STARTUP 답 대신 예외면 모름이다: RESET도 다시 STARTUP도 없이 ERROR로 멈춘다."""
+    ns, helper, executor = ros
+    calls, result, sent, log = [], [], [], Log()
+    _manager(helper, calls)
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result, logger=log,
+                         faults={STARTUP: [_broken_answer]}, sent=sent)
+    thread.join(timeout=15.0)
+    assert result == [False]
+    time.sleep(2.0)
+    assert sent == [STARTUP] and calls == []
+    assert any(level == "error" for level, _ in log.lines)
+    _finish(server, executor, node)
+
+
+def test_an_exception_for_the_reset_answer_stops(ros):
+    ns, helper, executor = ros
+    calls, result, sent, log = [], [], [], Log()
+    _manager(helper, calls)
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result, logger=log,
+                         faults={STARTUP: [_answer(False)], RESET: [_broken_answer]}, sent=sent)
+    thread.join(timeout=15.0)
+    assert result == [False]
+    time.sleep(2.0)
+    assert sent == [STARTUP, RESET] and calls == []
+    assert any(level == "error" for level, _ in log.lines)
+    _finish(server, executor, node)
+
+
+def test_a_stop_with_an_answered_startup_sends_no_reset(ros):
+    """종료와 답이 겹쳐 future가 이미 끝났어도 종료를 먼저 본다."""
+    ns, helper, executor = ros
+    calls, result, sent = [], [], []
+    _manager(helper, calls)
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result, stopped=lambda: bool(sent),
+                         faults={STARTUP: [_answer(False)]}, sent=sent)
+    thread.join(timeout=15.0)
+    assert result == [False]
+    time.sleep(2.0)
+    assert sent == [STARTUP] and calls == []
+    _finish(server, executor, node)
+
+
+def test_a_stop_while_reading_the_answer_sends_no_reset(ros):
+    """새 요청(RESET) 바로 앞에서도 종료를 본다."""
+    ns, helper, executor = ros
+    calls, result, sent = [], [], []
+    stop = threading.Event()
+    _manager(helper, calls)
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result, stopped=stop.is_set,
+                         faults={STARTUP: [_answer(False, then=stop.set)]}, sent=sent)
+    thread.join(timeout=15.0)
+    assert result == [False]
+    time.sleep(2.0)
+    assert sent == [STARTUP] and calls == []
+    _finish(server, executor, node)
+
+
+def test_a_startup_that_cannot_be_sent_takes_the_reset_path(ros):
+    """call_async 자체가 예외면 요청이 가지 않았으니 실패 답과 같다: RESET 뒤 다시 켠다."""
+    ns, helper, executor = ros
+    calls, result, sent = [], [], []
+    _manager(helper, calls)
+    server = _server(helper)
+    node, thread = _gate(ns, executor, result,
+                         faults={STARTUP: [_raise_on_send]}, sent=sent)
+    thread.join(timeout=20.0)
+    assert result == [True]
+    assert sent == [STARTUP, RESET, STARTUP]
+    assert [c for _, c in calls] == [RESET, STARTUP]
+    _finish(server, executor, node)
