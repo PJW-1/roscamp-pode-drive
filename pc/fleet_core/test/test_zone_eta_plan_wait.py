@@ -89,7 +89,7 @@ def _base_left_s(w, m, end, ending=PASS):
 
 @pytest.mark.parametrize("end", [2, 4])
 def test_off_the_eta_ignores_the_reported_path(end):
-    w = _aisle_meeting()
+    w = _aisle_meeting(eta_from_plan=False)  # 기본은 켬
     m = w.t._robots["pode1"]
     before = w.t._eta_left_s(m, m.route, end)
     w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)

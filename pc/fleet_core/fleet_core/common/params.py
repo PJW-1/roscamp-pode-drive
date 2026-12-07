@@ -161,8 +161,8 @@ class FleetParams:
     bridge_max_in_flight: int = 4
     # 켜면 같은 tick에 새 이동이 바로 이어질 때 그 앞 이동 취소를 보내지 않는다(명령 유실 H1 · H2)
     skip_cancel_before_move: bool = False
-    # 켜면 ETA의 nav_goal 첫 조각 남은 거리를 보고받은 경로(move_plan) 길이로 잰다. 기본 끔
-    eta_from_plan: bool = False
+    # 켜면 ETA의 nav_goal 첫 조각 남은 거리를 보고받은 경로(move_plan) 길이로 잰다. 기본 켬
+    eta_from_plan: bool = True
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False

@@ -55,11 +55,15 @@ def test_an_old_file_without_skip_cancel_before_move_reads_as_off(tmp_path):
                        ).skip_cancel_before_move is False
 
 
-# ---- eta_from_plan · queue_spot_wait: 경로 ETA와 출고 대기 자리 기다리기는 기본 끔 ----
-@pytest.mark.parametrize("key", ["eta_from_plan", "queue_spot_wait"])
-def test_the_shipped_file_and_an_old_file_keep_the_plan_eta_and_the_spot_wait_off(key, tmp_path):
-    assert SHIPPED[key] is False and getattr(load_params(), key) is False
-    assert getattr(load_params(write(tmp_path, without(key))), key) is False
+# ---- eta_from_plan은 기본 켬(12-07 사용자 결정), queue_spot_wait는 기본 끔 ----
+def test_the_shipped_file_and_an_old_file_turn_the_plan_eta_on(tmp_path):
+    assert SHIPPED["eta_from_plan"] is True and load_params().eta_from_plan is True
+    assert load_params(write(tmp_path, without("eta_from_plan"))).eta_from_plan is True
+
+
+def test_the_shipped_file_and_an_old_file_keep_the_spot_wait_off(tmp_path):
+    assert SHIPPED["queue_spot_wait"] is False and load_params().queue_spot_wait is False
+    assert load_params(write(tmp_path, without("queue_spot_wait"))).queue_spot_wait is False
 
 
 # ---- clean_edge_every: 가장자리 한 바퀴(FollowWall)는 기본 끔 ----

@@ -123,3 +123,4 @@ clean_tuck_wait_s: 30.0       # 붙어 선 뒤에도 같은 운반 로봇과 처
 clean_tuck_lane_m: 0.30       # 선 청소 로봇에서 운반 로봇 쪽으로 costmap에 늘여 찍히는 띠 길이(gz.launch peer_lane_m과 같게). 띠가 운반 로봇이 갈 지점을 덮는 자리에는 붙지 않는다
 clean_edge_every: 0           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 따라 가장자리 한 바퀴를 돈다(FollowWall, 계획 6-1). 0이면 돌지 않는다(기본, 실물 줄자 확인 전)
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔
+eta_from_plan: true            # true면 ETA(차선 차례 · 주문 늘리기 · 출고 대기 자리 기다리기, 끊김 때 base 끝 시간은 빼고)의 nav_goal 첫 조각 남은 거리를 운반 로봇이 보고한 경로(move_plan) 길이로 잰다. 쓸 경로가 없거나 조각이 맞지 않으면 곧은 선(지금 조각 뒤에 nav_goal 조각이 이어지고 ETA 대상이 그 뒤까지 걸치는 경우도 곧은 선). 기본 켬(false면 곧은 선만)
