@@ -281,7 +281,8 @@ void PeopleStop::configure(
         vision_dets_ = std::move(dets);
         vision_at_ = at;
       });
-    RCLCPP_INFO(logger_, "%s: people stop vision kind gate on (%s, stale %.2f s, score %.2f)",
+    // Nav2 노드는 WARN 수준으로 돌아 INFO는 화면에 안 나온다: 켬 표시는 WARN으로
+    RCLCPP_WARN(logger_, "%s: people stop vision kind gate on (%s, stale %.2f s, score %.2f)",
       name.c_str(), get_s("vision_topic").c_str(), vision_.stale_s, vision_.score_min);
   }
   if (wait_cap_s_ > 0.0 || vision_.enabled) {
@@ -650,7 +651,9 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
       vision_reason_ = g.reason;
       vision_blocked_ = g.verdict == VisionVerdict::GATE_BLOCK;
     }
-    vision_block = d.waiting && vision_blocked_;
+    // 막아도 로봇이 선 뒤에 끝낸다(그동안은 기다림이라 명령 0). 속도는 controller_server가 넘긴 odom
+    vision_block = d.waiting && vision_blocked_ &&
+      visionStanding(vision_, velocity.linear.x, velocity.angular.z);
     vision_why = vision_reason_;  // 잠금 밖 기록용 사본
     over_cap = vision_block || (wait_cap_s_ > 0.0 && d.waiting && d.waited > wait_cap_s_);
     cap_first = over_cap && !cap_reported_;

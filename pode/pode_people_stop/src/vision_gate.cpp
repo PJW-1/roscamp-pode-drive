@@ -69,4 +69,9 @@ VisionGateResult visionGate(
   return {VisionVerdict::KEEP_WAIT, "no_kind_in_band"};
 }
 
+bool visionStanding(const VisionGateParams & p, double v, double w)
+{
+  return std::abs(v) < p.still_mps && std::abs(w) < p.still_radps;
+}
+
 }  // namespace pode_people_stop

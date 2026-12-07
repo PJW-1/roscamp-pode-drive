@@ -25,6 +25,8 @@ struct VisionGateParams
   bool enabled{false};  // vision_kind_gate
   double stale_s{0.5};  // 받은 지 이보다 오래면 끊김
   double score_min{0.5};  // object · robot으로 믿는 가장 낮은 점수
+  double still_mps{0.01};  // 막아도 이 속도 아래로 선 뒤에 goal을 끝낸다(nav_bench STILL_MPS와 같다)
+  double still_radps{0.05};
 };
 
 enum class VisionVerdict { KEEP_WAIT, GATE_BLOCK };
@@ -42,6 +44,9 @@ VisionGateResult visionGate(
   const VisionGateParams & p, double now_s, double received_s,
   const std::vector<VisionDetection> & detections, const std::vector<std::vector<Point2>> & lines,
   const Point2 & robot, double yaw, double front, double half);
+
+// 로봇이 섰는가: v · w는 controller_server가 넘긴 지금 속도
+bool visionStanding(const VisionGateParams & p, double v, double w);
 
 }  // namespace pode_people_stop
 

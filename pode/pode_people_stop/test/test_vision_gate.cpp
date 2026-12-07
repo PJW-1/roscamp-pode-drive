@@ -218,3 +218,15 @@ TEST(VisionGate, AnyOfSeveralBandsCountsAndAPersonInTheOtherBandStillWins)
   EXPECT_EQ(r.verdict, pp::VisionVerdict::KEEP_WAIT);
   EXPECT_STREQ(r.reason, "person_in_band");
 }
+
+TEST(VisionGate, TheGoalEndsOnlyOnceTheRobotStands)
+{
+  // 게이트가 막아도 controller_server가 넘긴 속도가 정지 문턱 아래일 때만 끝낸다
+  const pp::VisionGateParams p;
+  EXPECT_TRUE(pp::visionStanding(p, 0.0, 0.0));
+  EXPECT_TRUE(pp::visionStanding(p, 0.009, -0.04));
+  EXPECT_FALSE(pp::visionStanding(p, 0.011, 0.0));
+  EXPECT_FALSE(pp::visionStanding(p, -0.011, 0.0));
+  EXPECT_FALSE(pp::visionStanding(p, 0.0, 0.06));
+  EXPECT_FALSE(pp::visionStanding(p, 0.0, -0.06));
+}

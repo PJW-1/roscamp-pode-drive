@@ -201,10 +201,9 @@ protected:
     return discScan(cx, cy, r);
   }
 
-  geometry_msgs::msg::TwistStamped step()
+  geometry_msgs::msg::TwistStamped step(const geometry_msgs::msg::Twist & velocity = {})
   {
-    return stop.computeVelocityCommands(geometry_msgs::msg::PoseStamped(),
-             geometry_msgs::msg::Twist(), nullptr);
+    return stop.computeVelocityCommands(geometry_msgs::msg::PoseStamped(), velocity, nullptr);
   }
 
   rclcpp_lifecycle::LifecycleNode::SharedPtr node;
@@ -1336,6 +1335,34 @@ TEST_F(PeopleStopVisionTest, AnObjectInTheBandFailsTheGoalAtOnceButKeepsStanding
   EXPECT_FALSE(stop.waiting());
   EXPECT_FALSE(stop.capped());
   EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.12);
+}
+
+TEST_F(PeopleStopVisionTest, TheGateHoldsTheRobotUntilItStandsThenFailsTheGoal)
+{
+  stop.see(kindAhead("object"));
+  geometry_msgs::msg::Twist moving;
+  moving.linear.x = 0.04;
+  geometry_msgs::msg::Twist turning;
+  turning.angular.z = 0.3;
+  // 아직 움직이는 동안은 명령 0으로 세우기만 하고 goal을 끝내지 않는다
+  for (int i = 0; i < 5; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    geometry_msgs::msg::TwistStamped cmd;
+    EXPECT_NO_THROW(cmd = step(i < 4 ? moving : turning)) << "step " << i;
+    if (i > 0) {
+      EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.0) << "step " << i;
+      EXPECT_DOUBLE_EQ(cmd.twist.angular.z, 0.0) << "step " << i;
+    }
+    sleepS(0.1);
+  }
+  ASSERT_TRUE(stop.waiting());
+  EXPECT_FALSE(stop.capped());
+  EXPECT_EQ(stop.diag().find("\"event\":\"vision_block\""), std::string::npos) << stop.diag();
+  // 서면 바로 끝낸다
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  EXPECT_TRUE(stop.capped());
+  EXPECT_NE(stop.diag().find("\"event\":\"vision_block\""), std::string::npos) << stop.diag();
 }
 
 TEST_F(PeopleStopVisionTest, ARobotInTheBandFailsTheGoalAtOnce)
