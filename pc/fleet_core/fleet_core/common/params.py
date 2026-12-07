@@ -14,7 +14,8 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
-                       "skip_cancel_before_move"})
+                       "skip_cancel_before_move", "eta_from_plan",
+                       "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -160,6 +161,13 @@ class FleetParams:
     bridge_max_in_flight: int = 4
     # 켜면 같은 tick에 새 이동이 바로 이어질 때 그 앞 이동 취소를 보내지 않는다(명령 유실 H1 · H2)
     skip_cancel_before_move: bool = False
+    # 켜면 ETA의 nav_goal 첫 조각 남은 거리를 보고받은 경로(move_plan) 길이로 잰다. 기본 끔
+    eta_from_plan: bool = False
+    # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
+    # 선 자리에서 기다린다(spot_wait.py). 기본 끔
+    queue_spot_wait: bool = False
+    queue_spot_soon_s: float = 10.0  # 지나가는 로봇이 그 자리에 닿을 ETA가 이 안이면 "곧 비워짐"
+    queue_spot_wait_max_s: float = 20.0  # 이만큼 기다려도 안 비면 지금 규칙(다른 자리, 주차)으로
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):

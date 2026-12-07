@@ -1,0 +1,7 @@
+1123_ds_on {'samples': 337, 'legs': 28}
+1123_pode2_ds_on {'samples': 346, 'legs': 27}
+1123_ds_off {'samples': 335, 'legs': 27}
+1123_ds_off2 {'pode1': {'plans': 88, 'clock_offset_s': -0.15, 'amcl_vs_received_m': 0.010062874210020443, 'nav_samples_with_plan': 162}, 'samples': 370, 'legs': 27}
+1126_express {'pode2': {'plans': 148, 'clock_offset_s': -0.1, 'amcl_vs_received_m': 0.009223960018033174, 'nav_samples_with_plan': 40}, 'samples': 97, 'legs': 9}
+1126_run1 {'pode2': {'plans': 148, 'clock_offset_s': -0.1, 'amcl_vs_received_m': 0.010595989426333753, 'nav_samples_with_plan': 57}, 'pode1': {'plans': 80, 'clock_offset_s': -0.15, 'amcl_vs_received_m': 0.009874174124235642, 'nav_samples_with_plan': 77}, 'samples': 347, 'legs': 30}
+1126_run2 {'pode2': {'plans': 148, 'clock_offset_s': -0.14, 'amcl_vs_received_m': 0.009549817957548112, 'nav_samples_with_plan': 62}, 'pode1': {'plans': 80, 'clock_offset_s': -0.16, 'amcl_vs_received_m': 0.012708323049189165, 'nav_samples_with_plan': 59}, 'samples': 332, 'legs': 30}

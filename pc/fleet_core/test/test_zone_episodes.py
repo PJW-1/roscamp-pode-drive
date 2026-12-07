@@ -14,7 +14,8 @@ USERS = {
     "idle": {"silent.py"},
     "stall": {"goal_life.py", "watch.py"},
     "outside": {"watch.py"},
-    "wait": {"base.py", "goals.py", "silent.py", "turns.py", "views.py"},
+    # spot_wait.py: 곧 비워질 대기 자리를 기다리는 동안 _stay처럼 대기 일화를 세운다
+    "wait": {"base.py", "goals.py", "silent.py", "spot_wait.py", "turns.py", "views.py"},
     "local_episode": {"blocked.py"},
     "redock": {"calls.py", "deadlock_watch.py", "drive.py", "redock.py"},
     "blocked": {"blocked.py", "yard_retreat.py"},
