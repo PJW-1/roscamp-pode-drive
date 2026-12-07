@@ -118,7 +118,7 @@ class Progress:
         zones, nodes = self._still_needed(m) if keep_route else (set(), set())
         if m.phase == AT_STATION and m.node in site.nodes and not p.zone_clear_m:
             (x, y), gap = site.node_pose(m.node), p.footprint_radius_m + m.dock_error_m
-        elif (m.node in site.nodes and not p.zone_clear_m
+        elif (m.node in site.nodes and not p.zone_clear_m and not self._leaving(m)
               and self._gap(m, m.node) <= p.release_margin_m):
             (x, y), gap = site.node_pose(m.node), release_gap(p)
         else:
@@ -135,6 +135,12 @@ class Progress:
             if self._counted(m, NODE_KEY + node, clear):
                 grants.release_node(m.name, node)
         return released
+
+    # 허락받은 다음 edge가 남았으면 노드를 떠나는 중으로 본다(애매하면 보고 위치로 잰다)
+    @staticmethod
+    def _leaving(m) -> bool:
+        route = m.route
+        return route is not None and route.done < route.granted
 
     def _in_bay(self, m, node: str) -> bool:
         apart = math.dist(self.site.node_pose(m.node), self.site.node_pose(node))
