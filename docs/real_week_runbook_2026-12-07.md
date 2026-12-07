@@ -92,9 +92,8 @@ pode2_down() {
 
 ```bash
 git -C $PD fetch origin
-git -C $PD worktree add --detach $WT/rw-main ab591b4f
-# rw-main이 이미 있으면(12-07 낮 b5b850d8) 위 줄은 실패한다. 작업 폴더가 깨끗할 때 이것으로 옮긴다:
-# [ -z "$(git -C $WT/rw-main status --porcelain)" ] && git -C $WT/rw-main checkout --detach ab591b4f
+# rw-main이 이미 있으면(12-07 낮 b5b850d8) 깨끗할 때만 옮기고, 없으면 새로 만든다
+if [ -d $WT/rw-main ]; then [ -z "$(git -C $WT/rw-main status --porcelain)" ] && git -C $WT/rw-main checkout --detach ab591b4f || echo "멈춤: rw-main이 깨끗하지 않다"; else git -C $PD worktree add --detach $WT/rw-main ab591b4f; fi
 git -C $PD worktree add --detach $RB origin/docs/real-week-runbook-2026-12-07
 ls $WT/fw-amcl-real > /dev/null && git -C $WT/fw-amcl-real rev-parse --short HEAD   # FollowWall 판 작업 폴더(12-04에 준비)
 ```
@@ -198,7 +197,8 @@ for R in $P1 $P2 $P3; do echo "== $R $(ssh $R 'cat ~/nav2fleet_ws/src/SOURCE_COM
 ```bash
 ok=1
 for R in $P1 $P2 $P3; do
-  { [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
+  { [ "$(git -C $WT/rw-main rev-parse --short=8 HEAD)" = ab591b4f ] \
+    && [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
     && $WT/rw-main/tools/real_pode/deploy.sh $R \
     && ssh $R 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
     && ssh $R "echo ab591b4f > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
@@ -471,6 +471,7 @@ done
 
 ```bash
 { pode2_down \
+  && [ "$(git -C $WT/rw-main rev-parse --short=8 HEAD)" = ab591b4f ] \
   && [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
   && $WT/rw-main/tools/real_pode/deploy.sh $P2 \
   && rsync -a --no-times --checksum --delete $WT/rw-main/pode/pode_follow_wall/ $P2:~/nav2fleet_ws/src/pode/pode_follow_wall/ \
