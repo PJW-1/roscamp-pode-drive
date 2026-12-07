@@ -21,7 +21,8 @@ cat > "$root/bin/ssh" <<'EOF'
 host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 [ "$h" = "${FAKE_DOWN:-}" ] && { echo "ssh: connect to host $h: No route to host" >&2; exit 255; }
 [[ $cmd == *"bag_record.sh start"* ]] && sleep "${FAKE_START_ARRIVE:-0}"   # 시작 명령만 늦게 닿게 한다
-HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
+# 실제 ssh처럼 PC의 LOC_TRUST는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -40,7 +41,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -371,7 +372,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # pode2(robot-b)가 IDLE이 된 뒤의 정지 기록 확인만 실패시킨다(시작 · 정지 명령은 start.gate를 쓴다)
 if [ "$h" = robot-b ] && [[ $cmd == *estop.log* ]] && [[ $cmd != *start.gate* ]] && grep -q 'idle pode2' "$FAKE_ROOT/order" 2>/dev/null; then
   echo "estop_check_failed $h" >> "$FAKE_ROOT/order"; echo "ssh: connect to host $h: Connection timed out" >&2; exit 255; fi
-HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST bash -c "$cmd"
 EOS
 chmod +x "$root/bin35/ssh"
 PATH="$root/bin35:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 IDLE_TIMEOUT=5 bash "$target" start t35 > "$root/out" 2>&1; rc=$?
@@ -425,6 +426,24 @@ IDLE_TIMEOUT=8 run start t40 > "$root/out" 2>&1; rc=$?
 check "첫 로봇에만 남은 새 정지 기록(줄바꿈 없음)에도 셋째 로봇을 안 켬(rc $rc)" \
   "$([ $rc != 0 ] && grep -q '^idle pode1' "$root/order" && ! grep -q 'start pode3' "$root/order" && grep -q 'pode2에 이 시작 뒤의 정지 기록' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
+
+# 41~43. LOC_TRUST: 0이면 로봇 start.sh 명령에 LOC_TRUST=0을 붙이고, 없으면 붙이지 않는다. 그 밖의 값은 아무 로봇도 켜지 않는다
+lt() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/loc_trust" 2>/dev/null || echo none) "; done; echo "${out% }"; }
+setup; run start t41 > "$root/out" 2>&1; rc=$?
+check "LOC_TRUST가 없으면 로봇에 넘기지 않는다(rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "unset unset unset" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; LOC_TRUST=0 run start t42 > "$root/out" 2>&1; rc=$?
+check "LOC_TRUST=0을 세 로봇 start.sh에 넘긴다(한 대씩, rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "0 0 0" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; PARALLEL=1 LOC_TRUST=0 run start t42b > "$root/out" 2>&1; rc=$?
+check "LOC_TRUST=0을 세 로봇 start.sh에 넘긴다(PARALLEL=1, rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "0 0 0" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+for bad in yes 2 false " 0"; do
+  setup; LOC_TRUST=$bad run start t43 > "$root/out" 2>&1; rc=$?
+  check "잘못된 LOC_TRUST('$bad')는 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+done
+setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
+check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh

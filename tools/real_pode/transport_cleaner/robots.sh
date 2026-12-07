@@ -4,6 +4,7 @@
 #                         # 한 대씩: 시작 자리 순서(P-1 청소 → P-2 → P-3). 앞 로봇의 /<ns>/state가 IDLE이 된 뒤에 다음을 켠다
 #                         # (IDLE_TIMEOUT 기본 90 s 안에 IDLE이 안 되면 거기서 멈추고 0이 아닌 값으로 끝난다. 켠 로봇은 그대로 둔다)
 #                         # PARALLEL=1 robots.sh start TAG 는 예전처럼 세 대를 동시에 켠다
+#                         # LOC_TRUST=0 robots.sh start TAG 는 세 대 모두 시작 자리 확인(loc_trust, 기본 켬)을 끈다
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다)
@@ -65,7 +66,7 @@ start_one() {
     if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi
     ./bag_record.sh start $ns $TAG 8>&- || exit 1
     if stopped; then echo '정지 기록이 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
-    DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
+    ${LT}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
       || { ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 1; }
     if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
     nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
@@ -165,6 +166,12 @@ case ${1:-} in
   start)
     TAG=${2:?usage: robots.sh start TAG}
     [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+    # LOC_TRUST=0이면 로봇 start.sh 명령에 붙여 시작 자리 확인을 끈다(ssh는 PC 환경 변수를 넘기지 않는다)
+    case ${LOC_TRUST-} in
+      ''|1) LT= ;;
+      0) LT='LOC_TRUST=0 ' ;;
+      *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
+    esac
     place
     if [ "${PARALLEL:-}" = 1 ]; then
       each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }
