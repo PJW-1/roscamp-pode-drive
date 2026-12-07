@@ -26,10 +26,10 @@
 
 | 칸 | 대역 | 통과 조건 |
 |---|---|---|
-| 1 `object` 상자에 막힘 | `publish_detections:=true` | 막은 점 있는 BLOCKED 중 `obstacle_kind == object` 비율 ≥ 0.95, `person` · `robot`은 0개. `vision/detections` 받은 빈도 ≥ 8 Hz, 이웃한 두 메시지 간격 ≤ 0.3 s |
+| 1 `object` 상자에 막힘 | `publish_detections:=true` | 막은 점 있는 BLOCKED 중 `obstacle_kind == object` 비율 ≥ 0.95, `person` · `robot`은 0개. `vision/detections` 받은 빈도 ≥ 8 Hz, 이웃한 두 메시지 간격 ≤ 0.3 s(막은 점 있는 BLOCKED 처음부터 끝까지, 양 끝 포함) |
 | 2 `person` 사람 대역에 막힘 | `publish_detections:=true`, `person_stand_in.py` | 같은 조건에서 `object` 자리에 `person` |
 | 3 `off` 판단 결과 끔 | `publish_detections:=false` | 막은 점 있는 BLOCKED 모두(비율 1.0) `unknown`(main과 같음). `vision/detections` 메시지 0개 |
-| 4 `stop` 대역 종료 | `publish_detections:=true`, 30번 연속 뒤 `kill -KILL` | 종료 전: 1번과 같은 조건(`object` ≥ 0.95, 다른 종류 0, ≥ 25개, ≥ 8 Hz, 간격 ≤ 0.3 s). 종료 뒤: 막은 점 있는 BLOCKED ≥ 10개, 종료 시각부터 처음 `unknown`이 온 시각까지 Δ ≤ 0.5 ÷ min(RTF, 1) + 0.2 + 0.1 s(RTF 1이면 0.8 s), 처음 `unknown` 뒤로 `unknown` 아닌 것 0개, 종료 0.1 s 뒤로 받은 detection 0개 |
+| 4 `stop` 대역 종료 | `publish_detections:=true`, 30번 연속 뒤 `kill -KILL` | 종료 전: 1번과 같은 조건(`object` ≥ 0.95, 다른 종류 0, ≥ 25개, ≥ 8 Hz, 간격 ≤ 0.3 s, 끝은 종료 시각). 종료 뒤: 막은 점 있는 BLOCKED ≥ 10개, 종료 시각부터 처음 `unknown`이 온 시각까지 Δ ≤ 0.5 ÷ min(RTF, 1) + 0.2 + 0.1 s(RTF 1이면 0.8 s), 처음 `unknown` 뒤로 `unknown` 아닌 것 0개, 종료 0.1 s 뒤로 받은 detection 0개 |
 
 ### 기준 숫자의 근거
 

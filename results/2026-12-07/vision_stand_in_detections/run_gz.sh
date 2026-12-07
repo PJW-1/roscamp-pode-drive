@@ -47,19 +47,18 @@ fi
 # ---- 내가 띄운 것만 정리 ----
 PIDS=()
 LAUNCH=""
+mine() { grep -qx "$1" <<< "$(jobs -p)"; }  # 아직 살아 있는 내 자식인가
+sig() { mine "$2" && kill "-$1" "$2" 2>/dev/null; }
 cleanup() {
   # 내 자식만: jobs -p에 아직 있는 PID에만 신호를 보낸다(끝난 PID 재사용 방지)
-  local live
-  live=$(jobs -p)
-  for p in "${PIDS[@]}"; do grep -qx "$p" <<< "$live" && kill -INT "$p" 2>/dev/null; done
+  for p in "${PIDS[@]}"; do sig INT "$p"; done
   sleep 3
-  live=$(jobs -p)
-  for p in "${PIDS[@]}"; do grep -qx "$p" <<< "$live" && kill -KILL "$p" 2>/dev/null; done
+  for p in "${PIDS[@]}"; do sig KILL "$p"; done
   PIDS=()
-  if [ -n "$LAUNCH" ] && kill -0 "$LAUNCH" 2>/dev/null; then
+  if [ -n "$LAUNCH" ] && mine "$LAUNCH"; then
     kill -INT -- "-$LAUNCH" 2>/dev/null
-    for _ in $(seq 30); do kill -0 "$LAUNCH" 2>/dev/null || break; sleep 1; done
-    kill -KILL -- "-$LAUNCH" 2>/dev/null
+    for _ in $(seq 30); do mine "$LAUNCH" || break; sleep 1; done
+    mine "$LAUNCH" && kill -KILL -- "-$LAUNCH" 2>/dev/null
   fi
   LAUNCH=""
 }
@@ -89,7 +88,7 @@ if [ "$CASE" = person ]; then
   python3 "$HERE/person_stand_in.py" > "$RAW/person.out" 2>&1 &
   PERSON=$!; PIDS+=("$PERSON")
   sleep 5
-  kill -0 "$PERSON" 2>/dev/null || { echo "$CASE: person stand-in died"; cat "$RAW/person.out"; exit 5; }
+  mine "$PERSON" || { echo "$CASE: person stand-in died"; cat "$RAW/person.out"; exit 5; }
   cat "$RAW/person.out"
 fi
 sleep 2
@@ -106,16 +105,16 @@ fi
 # ---- 4. (stop 칸) 비전 대역을 끝낸다. 그 뒤 6 s 더 녹화 ----
 KILL_ARG=""
 if [ "$CASE" = stop ]; then
-  T=$(date +%s.%N); kill -KILL "$STANDIN"; echo "$T" > "$RAW/kill_t.txt"
+  T=$(date +%s.%N); sig KILL "$STANDIN"; echo "$T" > "$RAW/kill_t.txt"
   echo "stand-in $STANDIN killed at $T"
   KILL_ARG="--kill-t $RAW/kill_t.txt"
 fi
 sleep 6
 
 # ---- 5. 정리 뒤 판정 ----
-kill -INT "$DRIVE" 2>/dev/null
-[ "$CASE" = person ] && { kill -INT "$PERSON"; for _ in $(seq 10); do kill -0 "$PERSON" 2>/dev/null || break; sleep 1; done; }
-kill -INT "$BAG"; for _ in $(seq 15); do kill -0 "$BAG" 2>/dev/null || break; sleep 1; done
+sig INT "$DRIVE"
+[ "$CASE" = person ] && { sig INT "$PERSON"; for _ in $(seq 10); do mine "$PERSON" || break; sleep 1; done; }
+sig INT "$BAG"; for _ in $(seq 15); do mine "$BAG" || break; sleep 1; done
 cleanup
 python3 "$HERE/judge.py" judge --bag "$RAW/bag" --case "$CASE" --robot $ROBOT $KILL_ARG \
   --out "$RAW/verdict.json"

@@ -171,3 +171,8 @@ def test_the_stop_bound_uses_the_wall_state_timer():
         s["stamp"] = 100.0 + 1.2 * (s["t"] - rec["states"][0]["t"])
     delay = next(c for c in jd.judge(rec, "stop")["checks"] if c["name"] == "unknown_delay_s")
     assert delay["bar"] == "<= 0.800"
+
+
+def test_detections_that_stop_before_the_blocked_window_ends_fail():
+    rec = record(["object"] * 30, det_rate=20.0, det_until=5.0)  # BLOCKED는 7.8 s까지
+    assert failed(jd.judge(rec, "object")) == ["detection_max_gap_s"]
