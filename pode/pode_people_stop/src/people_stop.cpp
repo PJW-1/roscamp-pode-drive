@@ -583,7 +583,7 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   }
   Decision d;
   bool started = false, ended = false, blind_now = false, pose_ok = false, obstacle = false;
-  bool over_cap = false, cap_first = false, vision_block = false;
+  bool over_cap = false, cap_first = false, vision_block = false, vision_stopping = false;
   std::string vision_why;
   BandHit h;
   {
@@ -654,6 +654,7 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
     // 막아도 로봇이 선 뒤에 끝낸다(그동안은 기다림이라 명령 0). 속도는 controller_server가 넘긴 odom
     vision_block = d.waiting && vision_blocked_ &&
       visionStanding(vision_, velocity.linear.x, velocity.angular.z);
+    vision_stopping = d.waiting && vision_blocked_ && !vision_block;
     vision_why = vision_reason_;  // 잠금 밖 기록용 사본
     over_cap = vision_block || (wait_cap_s_ > 0.0 && d.waiting && d.waited > wait_cap_s_);
     cap_first = over_cap && !cap_reported_;
@@ -688,6 +689,10 @@ geometry_msgs::msg::TwistStamped PeopleStop::computeVelocityCommands(
   cmd.twist.linear.x = out.v;
   cmd.twist.angular.z = out.w;
   setWait(d.waiting);
+  if (vision_stopping && !over_cap) {
+    // 막힘은 났고 서는 중: 품은 controller 실패로 끝내지 않고 명령 0으로 세운다(서면 게이트로 끝난다)
+    inner_error = nullptr;
+  }
   if (d.waiting && (over_cap || inner_error)) {
     // 예외로 끝나면 Nav2 Jazzy controller_server는 reset · cancel을 부르지 않는다: 기다리던 중이면 여기서
     // 지켜보기로 넘겨 신호 타이머가 기다림(people_wait 참)과 gate를 이어 가게 한다

@@ -1365,6 +1365,33 @@ TEST_F(PeopleStopVisionTest, TheGateHoldsTheRobotUntilItStandsThenFailsTheGoal)
   EXPECT_NE(stop.diag().find("\"event\":\"vision_block\""), std::string::npos) << stop.diag();
 }
 
+TEST_F(PeopleStopVisionTest, AnInnerFailureWhileTheGateStopsTheRobotStillEndsAsTheGate)
+{
+  stop.see(kindAhead("object"));
+  geometry_msgs::msg::Twist moving;
+  moving.linear.x = 0.04;
+  // 기다림이 시작되는 계산(scan 둘째)까지 보통으로 계산한다
+  for (int i = 0; i < 2; ++i) {
+    stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+    EXPECT_NO_THROW(step(moving)) << "step " << i;
+    sleepS(0.1);
+  }
+  ASSERT_TRUE(stop.waiting());
+  // 서는 중에 품은 controller가 실패해도 goal을 끝내지 않고 명령 0으로 세운다
+  stop.fake->throw_compute = true;
+  geometry_msgs::msg::TwistStamped cmd;
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_NO_THROW(cmd = step(moving));
+  EXPECT_DOUBLE_EQ(cmd.twist.linear.x, 0.0);
+  EXPECT_DOUBLE_EQ(cmd.twist.angular.z, 0.0);
+  EXPECT_FALSE(stop.capped());
+  // 서면 품은 controller 실패보다 게이트가 먼저다
+  sleepS(0.1);
+  stop.feed(scanWithDisc(0.20, 0.0, 0.04));
+  EXPECT_THROW(step(), nav2_core::PatienceExceeded);
+  EXPECT_TRUE(stop.capped());
+}
+
 TEST_F(PeopleStopVisionTest, ARobotInTheBandFailsTheGoalAtOnce)
 {
   stop.see(kindAhead("robot"));
