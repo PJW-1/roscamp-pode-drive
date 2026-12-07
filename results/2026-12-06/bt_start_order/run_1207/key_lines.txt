@@ -1,0 +1,90 @@
+== old_late.log (481 lines)
+197:[lifecycle_manager-16] [INFO] [1796580375.996911854] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+227:[lifecycle_manager-12] [INFO] [1796580376.113892254] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+287:[bt_navigator-11] [ERROR] [1796580382.787722293] [pode1.bt_navigator]: Error loading XML file: /home/pjw/gg_build/w6-btorder/install/pode_nav_config/share/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml
+== new_late.log (416 lines)
+154:[lifecycle_manager-16] [INFO] [1796580468.259842733] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+165:[lifecycle_manager-12] [INFO] [1796580468.440753331] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+181:[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 33.3 s, starting /pode1/lifecycle_manager_navigation
+289:[lifecycle_manager-13] [INFO] [1796580504.045514400] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+== cold_1.log (1555 lines)
+21:[INFO] [wait_ready-19]: process started with pid [49004]
+240:[component_container_isolated-15] [INFO] [1796580562.600789109] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+243:[component_container_isolated-15] [INFO] [1796580562.605471409] [pode3.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+248:[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 1.3 s, starting /pode3/lifecycle_manager_navigation
+637:[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 4.1 s, starting /pode2/lifecycle_manager_navigation
+649:[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 4.0 s, starting /pode1/lifecycle_manager_navigation
+699:[component_container_isolated-5] [INFO] [1796580565.170895337] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+709:[component_container_isolated-5] [INFO] [1796580565.220617437] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+748:[component_container_isolated-10] [INFO] [1796580565.573211141] [pode2.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+805:[component_container_isolated-10] [INFO] [1796580565.703387842] [pode2.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+960:[component_container_isolated-15] [INFO] [1796580568.931738377] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+987:[component_container_isolated-5] [INFO] [1796580569.330096081] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+991:[component_container_isolated-10] [INFO] [1796580569.352718482] [pode2.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+996:[wait_ready-19] [INFO] [1796580570.542021115] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+997:[INFO] [wait_ready-19]: process has finished cleanly [pid 49004]
+1505:[component_container_isolated-15] [INFO] [1796580860.734551551] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+== cold_2.log (1460 lines)
+21:[INFO] [wait_ready-19]: process started with pid [50466]
+593:[component_container_isolated-15] [INFO] [1796580869.709059632] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+596:[component_container_isolated-15] [INFO] [1796580869.719560232] [pode3.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+599:[component_container_isolated-10] [INFO] [1796580869.729080632] [pode2.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+602:[component_container_isolated-10] [INFO] [1796580869.734134132] [pode2.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+610:[component_container_isolated-5] [INFO] [1796580869.744108432] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+614:[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 1.5 s, starting /pode3/lifecycle_manager_navigation
+623:[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 2.0 s, starting /pode2/lifecycle_manager_navigation
+634:[component_container_isolated-5] [INFO] [1796580869.845662432] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+647:[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 2.0 s, starting /pode1/lifecycle_manager_navigation
+994:[component_container_isolated-5] [INFO] [1796580876.311805723] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1000:[component_container_isolated-15] [INFO] [1796580876.344413723] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1003:[component_container_isolated-10] [INFO] [1796580876.345775423] [pode2.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1008:[wait_ready-19] [INFO] [1796580877.440305323] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+1009:[INFO] [wait_ready-19]: process has finished cleanly [pid 50466]
+== cold_3.log (1440 lines)
+21:[INFO] [wait_ready-19]: process started with pid [51990]
+236:[component_container_isolated-15] [INFO] [1796581176.531586995] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+239:[component_container_isolated-15] [INFO] [1796581176.551508695] [pode3.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+250:[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 1.5 s, starting /pode3/lifecycle_manager_navigation
+618:[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 3.8 s, starting /pode2/lifecycle_manager_navigation
+659:[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.8 s, starting /pode1/lifecycle_manager_navigation
+729:[component_container_isolated-10] [INFO] [1796581178.833839133] [pode2.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+742:[component_container_isolated-10] [INFO] [1796581178.892014034] [pode2.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+768:[component_container_isolated-5] [INFO] [1796581178.930727234] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+801:[component_container_isolated-5] [INFO] [1796581179.026383335] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+982:[component_container_isolated-10] [INFO] [1796581183.202140782] [pode2.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+985:[component_container_isolated-15] [INFO] [1796581183.216568782] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+988:[component_container_isolated-5] [INFO] [1796581183.241175582] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+996:[wait_ready-19] [INFO] [1796581184.376764895] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+997:[INFO] [wait_ready-19]: process has finished cleanly [pid 51990]
+== cold_4.log (1466 lines)
+21:[INFO] [wait_ready-19]: process started with pid [53542]
+587:[component_container_isolated-10] [INFO] [1796581483.465452064] [pode2.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+601:[component_container_isolated-5] [INFO] [1796581483.575535063] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+604:[component_container_isolated-5] [INFO] [1796581483.576166063] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+607:[component_container_isolated-15] [INFO] [1796581483.582726563] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+609:[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 1.5 s, starting /pode3/lifecycle_manager_navigation
+614:[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 2.0 s, starting /pode2/lifecycle_manager_navigation
+619:[component_container_isolated-10] [INFO] [1796581483.593406763] [pode2.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+630:[component_container_isolated-15] [INFO] [1796581483.611500263] [pode3.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+636:[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 2.0 s, starting /pode1/lifecycle_manager_navigation
+991:[component_container_isolated-5] [INFO] [1796581489.709726955] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+995:[component_container_isolated-10] [INFO] [1796581489.723101855] [pode2.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1000:[component_container_isolated-15] [INFO] [1796581489.758020455] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1005:[wait_ready-19] [INFO] [1796581490.931433654] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+1006:[INFO] [wait_ready-19]: process has finished cleanly [pid 53542]
+== cold_5.log (1459 lines)
+21:[INFO] [wait_ready-19]: process started with pid [55122]
+532:[component_container_isolated-15] [INFO] [1796581790.227467082] [pode3.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+593:[component_container_isolated-15] [INFO] [1796581790.341386982] [pode3.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+595:[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 2.0 s, starting /pode2/lifecycle_manager_navigation
+604:[component_container_isolated-10] [INFO] [1796581790.360001282] [pode2.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+606:[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 1.5 s, starting /pode3/lifecycle_manager_navigation
+619:[component_container_isolated-5] [INFO] [1796581790.417293781] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+626:[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 2.0 s, starting /pode1/lifecycle_manager_navigation
+658:[component_container_isolated-5] [INFO] [1796581790.556542880] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+664:[component_container_isolated-10] [INFO] [1796581790.566365080] [pode2.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+987:[component_container_isolated-10] [INFO] [1796581796.435923047] [pode2.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+991:[component_container_isolated-15] [INFO] [1796581796.455388347] [pode3.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1001:[component_container_isolated-5] [INFO] [1796581796.635730347] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+1005:[wait_ready-19] [INFO] [1796581797.664806942] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+1006:[INFO] [wait_ready-19]: process has finished cleanly [pid 55122]
