@@ -612,3 +612,26 @@ def test_load_accepts_a_path(tmp_path):
     target = tmp_path / "mine.yaml"
     target.write_text(yaml.safe_dump(SMALL), encoding="utf-8")
     assert load_fleet_map(target).name == "small"
+
+
+# ---- 길 가운데 선이 몸 반경(0.085 m) 안으로 지나는데 구역 목록에 없는 구역(경고만) ----
+def _sides(site):
+    return sorted((w.split()[3], w.split()[5], w.split()[10].rstrip(","))
+                  for w in site.side_warnings)
+
+
+def test_d2_warns_of_the_eight_paths_beside_a_dock_they_do_not_list():
+    site = load_fleet_map("d2")
+    assert _sides(site) == sorted([
+        ("N_W", "X_W", "WORK_DOCK"), ("N_E", "X_E", "OUT_DOCK"),
+        ("X_W", "X_E", "WORK_DOCK"), ("X_W", "X_E", "OUT_DOCK"),
+        ("X_E", "X_W", "WORK_DOCK"), ("X_E", "X_W", "OUT_DOCK"),
+        ("X_W", "N_W", "WORK_DOCK"), ("X_E", "N_E", "OUT_DOCK")])
+    assert all("0.050 m" in w for w in site.side_warnings), site.side_warnings
+    assert len(site.warnings) == 4, "kept apart from the shelf-end warnings"
+
+
+def test_v7_warns_of_two_paths_beside_a_zone_they_do_not_list():
+    site = load_fleet_map("v7")
+    assert _sides(site) == [("O_IN", "O", "EXPRESS"), ("W_X", "O_X", "HALL")]
+    assert site.warnings == ()

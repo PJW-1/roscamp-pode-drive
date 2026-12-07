@@ -13,6 +13,7 @@ from .checks import (
     check_reach,
     retreat_end_warnings,
     shelf_end_warnings,
+    zone_side_warnings,
 )
 from .geometry import inside, overlap_area, point_rect_distance
 from .model import WAITING_KINDS, Edge, FleetMapError
@@ -37,6 +38,7 @@ KNOWN_LAYOUTS = (*LAYOUTS, *TEST_LAYOUTS)
 BODY_CLEARANCE_M = 0.06
 SHELF_END_CLEAR_M = 0.15
 TURN_RADIUS_M = 0.10
+BODY_RADIUS_M = 0.085  # 운영 footprint_radius_m과 같은 값
 _log = logging.getLogger(__name__)
 
 
@@ -69,7 +71,9 @@ class FleetMap:
         clear = float(data.get("shelf_end_clear_m", SHELF_END_CLEAR_M))
         turn = float(data.get("turn_radius_m", TURN_RADIUS_M))
         self.warnings = tuple(shelf_end_warnings(self, clear, turn) + retreat_end_warnings(self))
-        for warning in self.warnings:
+        # 구역 목록 빠짐 경고는 따로 둔다(warnings를 보는 검사에 섞지 않음)
+        self.side_warnings = tuple(zone_side_warnings(self, BODY_RADIUS_M))
+        for warning in self.warnings + self.side_warnings:
             _log.warning("fleet map %s: %s", self.name, warning)
 
     def _read_sim_shelves(self, data: dict) -> tuple:

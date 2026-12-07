@@ -122,6 +122,21 @@ def retreat_end_warnings(site) -> list[str]:
     return out
 
 
+# ---- 길 가운데 선이 몸 반경 안으로 지나는데 구역 목록에 없는 구역 경고(동작은 바꾸지 않음) ----
+def zone_side_warnings(site, radius: float) -> list[str]:
+    out = []
+    for edge in site.edges():
+        for name, zone in site.zones.items():
+            if name in edge.zones:
+                continue
+            gap = min(segment_rect_distance(a, b, rect)
+                      for a, b in pairwise(edge.points) for rect in zone.rects)
+            if gap < radius - EPS:
+                out.append(f"path {edge.path} from {edge.a} to {edge.b} passes {gap:.3f} m from "
+                           f"{name}, inside the body radius {radius}, but does not list it")
+    return out
+
+
 # ---- 도크와 주차 노드 사이, 도크끼리 길이 있는지 검사 ----
 def check_reach(site) -> None:
     docks = sorted(site.docks)
