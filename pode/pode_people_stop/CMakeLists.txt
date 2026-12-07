@@ -24,8 +24,8 @@ find_package(std_msgs REQUIRED)
 find_package(fleet_interfaces REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 
-# 규칙(ROS 없음): 띠 · 거리 · 시각
-add_library(pode_people_rule STATIC src/people_rule.cpp)
+# 규칙(ROS 없음): 띠 · 거리 · 시각, 비전 종류 게이트
+add_library(pode_people_rule STATIC src/people_rule.cpp src/vision_gate.cpp)
 set_target_properties(pode_people_rule PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(pode_people_rule PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -71,6 +71,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_people_rule test/test_people_rule.cpp TIMEOUT 60)
   target_link_libraries(test_people_rule pode_people_rule)
+  ament_add_gtest(test_vision_gate test/test_vision_gate.cpp TIMEOUT 60)
+  target_link_libraries(test_vision_gate pode_people_rule)
   ament_add_gtest(test_people_stop test/test_people_stop.cpp TIMEOUT 60)
   target_link_libraries(test_people_stop pode_people_stop_plugin)
   # 상한 트리: 저장소의 트리 파일에 launch와 같은 함수(pode_nav_params.tree_with_people_cap)로 문을 넣은 사본
