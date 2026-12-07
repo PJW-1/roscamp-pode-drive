@@ -161,7 +161,8 @@ class FleetParams:
     clean_obstacle_skip_rest: bool = False
     # 가장자리에서 물러나기가 이만큼 거절 · 실패하면 그 다리를 이 바퀴에서 포기하고 다음 다리로 간다(0이면 끝없이, TT-75 v3)
     clean_edge_back_limit: int = 3
-    # 미룬 줄을 다시 보낼 때 알려진 장애물 점의 몸 틈 안을 지나면 보내지 않는다(TT-75 v3, skip_rest 켬일 때만)
+    # 미룬 줄을 다시 보낼 때 알려진 장애물 점의 몸 틈 안을 지나면 보내지 않는다(TT-75 v3, skip_rest 켬일 때만).
+    # 다음 줄 · 가장자리로 가는 이동 길도 이번 바퀴에 본 점의 몸 틈 밖으로 둘러 가고, 못 하면 보내지 않는다
     clean_obstacle_body_check: bool = True
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0

@@ -153,6 +153,8 @@ class CleanJob:
     edge_back_tries: int = 0
     bodies: list = field(default_factory=list)
     resend: set = field(default_factory=set)
+    # 이번 바퀴에 본 장애물 점 전부(바퀴 시작에만 지움). 다음 줄 · 가장자리로 가는 이동 길의 몸 틈 검사에 쓴다
+    boxes: list = field(default_factory=list)
     # 물러나기를 포기한 가장자리 다리(가장자리 위에 선 채). 벗어나는 첫 구간이 쓸기 검사를 지날 때까지 서 있는다
     edge_stranded: int | None = None
     stranded_warned: bool = False
@@ -427,7 +429,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
-        job.obstacles, job.bodies, job.resend = [], [], set()
+        job.obstacles, job.bodies, job.resend, job.boxes = [], [], set(), []
         self._rest_reset(job)
         self._edge_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
@@ -498,6 +500,9 @@ class Cleaning:
                 continue
             leg = self._line_leg(m, job, k)
             body = self._body_refusal(m, job, k, leg) if leg is not None and k in job.resend else ""
+            if leg is not None and not body:
+                # 줄 시작점으로 가는 이동 길도 이번 바퀴에 본 점의 몸 틈 밖으로(V3 다시 시도 줄 14)
+                leg, body = self._way_refusal(m, job, leg, lambda: self._line_leg(m, job, k, True))
             if body:
                 # 다시 보는 미룬 줄이 알려진 장애물 몸 틈 안을 지난다(V3): 보내지 않고 남긴 부분으로 둔다
                 job.queue.pop(0)
@@ -554,7 +559,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
-        job.obstacles, job.bodies, job.resend = [], [], set()
+        job.obstacles, job.bodies, job.resend, job.boxes = [], [], set(), []
         self._rest_reset(job)
         self._edge_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
@@ -594,6 +599,15 @@ class Cleaning:
                                            f"{near[1]:.2f})")
                 continue
             leg = self._edge_leg(m, k, job)
+            body = ""
+            if leg is not None:
+                # 다리 시작점으로 가는 이동 길도 이번 바퀴에 본 점의 몸 틈 밖으로(V7 포기 뒤 edge 2)
+                leg, body = self._way_refusal(m, job, leg, lambda: self._edge_leg(m, k, job, True))
+            if body:
+                job.edge_queue.pop(0)
+                job.wait_line = job.wait_since = None
+                self._edge_body_skip(m, job, k, body)
+                continue
             if leg is None:
                 why = "the joined edge path does not pass the sweep"
             elif self._clean_off_floor(leg):
@@ -608,12 +622,19 @@ class Cleaning:
                 return leg
             self._edge_defer(m, job, k, why)
 
-    def _edge_leg(self, m, k: int, job=None):
-        """지금 자리에서 다리 k의 재연결 점까지 청소 격자 위로, 이어서 가장자리 다리."""
+    def _edge_leg(self, m, k: int, job=None, boxes: bool = False):
+        """지금 자리에서 다리 k의 재연결 점까지 청소 격자 위로, 이어서 가장자리 다리.
+        boxes면 이번 바퀴에 본 점의 몸 틈도 비켜 간다."""
         plan = self._clean_plan
         pts = plan.edges[k]
+        away = self._away(m, job)
+        if boxes:
+            extra = self._box_away(m, job, pts[0])
+            if extra is None:
+                return None
+            away += extra
         try:
-            sent, checked = plan.way((m.x, m.y), pts[0], self._away(m, job))
+            sent, checked = plan.way((m.x, m.y), pts[0], away)
         except ValueError:
             return None
         if not plan.clear(checked) or not plan.edge_clear([*checked, *pts[1:]]):
@@ -725,16 +746,22 @@ class Cleaning:
         return None if why else leg
 
     # ---- 다리 만들기 ----
-    def _line_leg(self, m, job, k: int):
+    def _line_leg(self, m, job, k: int, boxes: bool = False):
+        """boxes면 이번 바퀴에 본 점의 몸 틈도 비켜 간다(붙어 선 자리의 비스듬한 길은 쓰지 않는다)."""
         plan = self._clean_plan
         a, b = job.segs[k]
-        if job.tuck_line == k and self._tucked(m, job):
+        if not boxes and job.tuck_line == k and self._tucked(m, job):
             # 붙어 선 자리에서는 줄 앞쪽 복귀점으로 비스듬히 돌아간다
             here = (m.x, m.y)
             if (tuck.clear(plan.solids, plan.grid.box, [here, a], plan.params.robot_radius_m)
                     and (math.dist(a, b) <= 1e-6 or plan.clear([a, b]))):
                 return self._leg(LINE, f"clean_line_{k}", [here, a, b], None, k)
         away = self._away(m, job)
+        if boxes:
+            extra = self._box_away(m, job, a)
+            if extra is None:
+                return None
+            away += extra
         try:
             sent, checked = plan.way((m.x, m.y), a, away)
         except ValueError:
@@ -1585,6 +1612,81 @@ class Cleaning:
                     f"({safe:.3f} m) of {part}")
         return ""
 
+    def _box_limit(self, m, q) -> float:
+        """이동 길이 점 q에서 떨어져야 할 거리: 몸 반폭 + OBSTACLE_SIDE_M. 이미 그 안에 섰으면 지금보다 다가가지 않는
+        거리(칸 반 오차 허용, _away와 같음): 갇혀 모든 다리를 막지 않게."""
+        plan = self._clean_plan
+        safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
+        d0 = math.dist((m.x, m.y), q)
+        return safe if d0 >= safe else d0 - plan.grid.res / 2
+
+    def _box_away(self, m, job, to) -> tuple:
+        """길 찾기가 비켜 갈 (이번 바퀴에 본 점, 거리). 칸 중심으로 찾으므로 칸 반을 더 비키되 가려는 점 to는 막지
+        않는다. 이미 틈 안에 섰으면 _away처럼 지금보다 다가가지 않는 거리만. to가 틈 안이면 둘러 갈 수 없어 None."""
+        safe = self._clean_plan.cov.body_half_width() + OBSTACLE_SIDE_M
+        half = self._clean_plan.grid.res / 2
+        out = []
+        for q in job.boxes:
+            limit = self._box_limit(m, q)
+            d_to = math.dist(to, q)
+            if d_to < limit:
+                return None
+            if limit <= 0:
+                continue
+            gap = limit if math.dist((m.x, m.y), q) < safe else min(limit + half, d_to - 1e-6)
+            out.append((q, gap))
+        return tuple(out)
+
+    def _way_gap(self, m, job, leg) -> str:
+        """다리의 이동 길(지금 자리 → 줄 · 가장자리 시작점)이 이번 바퀴에 본 점의 몸 틈 안을 지나면 그 까닭.
+        길은 plan.clear처럼 모서리를 둥글게 바꾼 길로 본다. 시작점 자체가 틈 안이어도 까닭이다."""
+        plan = self._clean_plan
+        pts = list(leg.points)
+        way = pts[:-1] if leg.kind == LINE else pts[:len(pts) - len(plan.edges[leg.line]) + 1]
+        if len(way) < 2:
+            return ""
+        path = plan.cov.rounded(way, plan.radius)
+        safe = plan.cov.body_half_width() + OBSTACLE_SIDE_M
+        for q in job.boxes:
+            if _path_gap(q, path) < self._box_limit(m, q):
+                return (f"known obstacle at ({q[0]:.2f}, {q[1]:.2f}) within the body gap "
+                        f"({safe:.3f} m) of the way to its start")
+        return ""
+
+    def _way_refusal(self, m, job, leg, again) -> tuple:
+        """줄 · 가장자리 다리의 이동 길 몸 틈 검사(12-07 G9, clean_obstacle_body_check). (보낼 다리, 까닭).
+        길이 틈 안을 지나면 again()으로 그 점들을 비켜 다시 만든 길을 쓰고, 그래도 안이면 까닭을 돌려준다.
+        clean_static_obstacle · clean_obstacle_skip_rest · clean_obstacle_body_check를 모두 켰을 때만 본다."""
+        p = self.params
+        if not (p.clean_static_obstacle and p.clean_obstacle_skip_rest and p.clean_obstacle_body_check
+                and job.boxes):
+            return leg, ""
+        why = self._way_gap(m, job, leg)
+        if not why:
+            return leg, ""
+        other = again()
+        if other is not None and not self._way_gap(m, job, other):
+            return other, ""
+        return leg, why
+
+    def _edge_body_skip(self, m, job, k: int, why: str) -> None:
+        """이동 길이 몸 틈 안이라 보내지 않는 가장자리 다리: 다시 시도 다리면 이 바퀴에서 포기(못 덮은 칸),
+        아니면 장애물 미룸과 같이 미룬다."""
+        if k not in job.edge_retry:
+            self._clean_obstacle_defer(m, job, EDGE, k, why)
+            return
+        plan = self._clean_plan
+        rest = job.edge_rests.pop(k, None)
+        if rest is None:
+            rest = Rest(f"edge {k}", tuple(plan.edges[k]), plan.cells([plan.edges[k]]))
+        if k in job.edge_waiting:
+            job.edge_waiting.remove(k)
+        if k not in job.edge_skipped:
+            job.edge_skipped.append(k)
+            job.lost.append(rest)
+        self._event("WARN", "CLEAN_OBSTACLE", f"edge {k}: {why}, retry failed, gives up this lap, "
+                    f"{rest.cells} cells left uncovered this lap", m.name)
+
     def _clean_body_skip(self, m, job, k: int, why: str) -> None:
         """몸 틈 안이라 보내지 않는 미룬 줄: 줄 전체를 남은 부분으로 두어 바퀴 끝에 한 번 다시 간다(다시 시도
         줄이면 못 덮은 칸). 다른 남긴 부분처럼 CLEAN_OBSTACLE로 알린다."""
@@ -1998,6 +2100,7 @@ class Cleaning:
                 point = (float(seen[0]), float(seen[1]))
                 job.obstacles.append(point)
                 job.bodies.append(point)
+                job.boxes.append(point)
                 why = f"obstacle at ({point[0]:.2f}, {point[1]:.2f}) for {wait:.0f} s"
             else:
                 # 로봇이 점을 알리지 않았다: 어림한 점은 기억하지 않는다(엉뚱한 줄을 미루지 않게)
