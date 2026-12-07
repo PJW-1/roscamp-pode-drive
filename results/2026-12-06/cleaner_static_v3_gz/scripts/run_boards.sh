@@ -26,7 +26,7 @@ HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)  # 저장소 뿌리(이 파일은 results/2026-12-06/cleaner_static_v3_gz/scripts/)
 B=${BUILD_DIR:-$HOME/gg_build/w6-tt75fix}
 R=${RUNS_DIR:-$HOME/gz_runs/cleaner_v3_gz}
-DOMAIN=85
+DOMAIN=${RUN_BOARDS_DOMAIN:-85}  # 12-07 오후 학원 PC 재판은 71(run_g9_native.sh)
 lpid=""; bpid=""; mpid=""
 # 12-07 메모리 안전장치: 차례 사슬이 GZ_GUARD(gz_guard.sh 경로)를 주면 판마다 앞 · 뒤에서 부른다(없으면 아무것도 안 함)
 if [ -n "${GZ_GUARD:-}" ]; then . "$GZ_GUARD" || exit 1; fi
