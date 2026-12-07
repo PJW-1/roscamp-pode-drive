@@ -53,6 +53,9 @@ run_scene() {  # 칸, overrides(빈 값 = 없음), 장면. 장면마다 Gazebo �
   mkdir -p "$RAW/$name"
   echo "== $name/$scene start $(date -Is) overrides=${ovr:-none}"
   exec 9>"$LOCK" && flock 9 || { echo "lock failed $LOCK"; return 6; }  #대역도 잠금 안에서만 띄운다(남의 판에 간섭 금지)
+  # 장면마다 실물 로봇 토픽이 보이면 멈춘다
+  /home/ane/ros2camp/eve1207/precheck.sh $DOMAIN > "$RAW/$name/precheck_$scene.txt" 2>&1 \
+    || { echo "precheck failed before $name/$scene"; exec 9>&-; done_rc 9; }
   # shellcheck disable=SC2086
   $STANDIN > "$RAW/$name/standin_$scene.out" 2>&1 &
   standin=$!
