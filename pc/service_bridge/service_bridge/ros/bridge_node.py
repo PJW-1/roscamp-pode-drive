@@ -228,9 +228,11 @@ class BridgeNode(Node):
     def destroy_node(self) -> None:
         # 쓰기 스레드를 비워 남은 줄을 파일에 남긴다. __init__이 도중에 실패했으면 _comm이 없을 수 있다
         comm = getattr(self, "_comm", None)
-        if comm is not None:
-            comm.close()
-        super().destroy_node()
+        try:
+            if comm is not None:
+                comm.close()
+        finally:
+            super().destroy_node()
 
     def close_servers(self) -> None:
         """끌 때 실행기를 멈추기 전에 서버부터 없앤다 (설계 6.1)."""

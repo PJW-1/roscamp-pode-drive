@@ -148,7 +148,18 @@ def test_accepted_reply_is_recorded(spin, pool, conn, seeded, comm_dir):
     bridge.destroy_node()
     lines = [x for x in comm_lines(comm_dir) if x["ref"] == key]
     assert len(lines) == 1
-    assert (lines[0]["result"], lines[0]["target"], lines[0]["attempt"]) == ("OK", trip, 1)
+    assert (lines[0]["result"], lines[0]["target"], lines[0]["attempt"]) == ("OK", "", 1)  # 주문 대상 명령은 target을 비움
+
+
+def test_robot_target_command_logs_target(spin, pool, conn, seeded, comm_dir):
+    key, _ = _place(conn, seeded, command="fault_resolved", target="arm_left")
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 8)
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir) if x["ref"] == key]
+    assert [(x["result"], x["target"]) for x in lines] == [("OK", "arm_left")]
 
 
 def test_rejected_reply_writes_final(spin, pool, conn, seeded):

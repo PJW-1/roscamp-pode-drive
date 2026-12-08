@@ -51,6 +51,9 @@ class FakeFuture:
     def add_done_callback(self, cb):
         self._cbs.append(cb)
 
+    def cancelled(self):
+        return False
+
     def result(self):
         if self._exc:
             raise self._exc
@@ -455,6 +458,16 @@ def test_on_done_never_raises(env):
 
     f = send(env)
     f.finish(Bad())        # 부른 쪽으로 예외가 새면 이 줄에서 실패
+    assert env.log.dropped_lines == 1      # 잃은 줄은 세어 둔다
+
+
+def test_cancelled_future_is_error_cancelled(env):
+    f = send(env)
+    f.cancelled = lambda: True      # result()를 읽으면 안 된다
+    f.result = lambda: (_ for _ in ()).throw(AssertionError("result() 읽음"))
+    for cb in list(f._cbs):
+        cb(f)
+    assert (env.out[-1]["result"], env.out[-1]["reason"]) == ("ERROR", "cancelled")
 
 
 def test_bad_line_dropped_alone_writer_survives(tmp_path):

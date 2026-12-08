@@ -233,8 +233,11 @@ class CentralNode(Node):
 
     def destroy_node(self):
         comm = getattr(self, "_comm", None)  # 생성자가 중간에 실패해도 안전하게
-        if comm is not None:
-            comm.close()  # 쓰기 스레드를 비운 뒤 노드를 없앤다
+        try:
+            if comm is not None:
+                comm.close()
+        finally:
+            super().destroy_node()  # 쓰기 스레드를 비운 뒤 노드를 없앤다
         super().destroy_node()
 
 

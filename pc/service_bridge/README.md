@@ -139,7 +139,9 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
 - 파라미터: `comm_log`(기본 true), `comm_log_dir`(기본 `~/iponic_logs/comm`). 시작할 때만 읽습니다.
 - 파일: `{host}_{node}_{boot_id}.jsonl`, 실행마다 새 파일입니다. 첫 줄은 머리 줄이고 그 뒤로 호출 하나에 한 줄입니다.
 - 끄기: `python -m service_bridge.main --ros-args -p comm_log:=false`. 끄면 시작할 때 WARN `comm log off (comm_log=false)`가 한 번 남습니다.
-- 칸 · 결과 값은 설계안 `reports/스프린트_6회차/통신-로그-기록-설계안.md` 3-3 · 3-4입니다(`v = 1`).
+- 칸(`v = 1`, 한 줄 = JSON 하나, 이 순서): `v`(칸 표 판) · `ts`(보낸 시각, 벽시계 ISO 8601) · `seq`(파일 안 줄 번호, 1부터) · `host` · `node` · `boot_id` · `up_s`(노드가 뜬 뒤 초) · `system_mode`(`NORMAL` · `TEST` · 받기 전 `UNKNOWN`) · `kind`(`srv` · `action`) · `side`(`client` · `server`) · `name`(contract key) · `target`(로봇 · 팔 이름. 브리지 · central이거나 대상이 주문(`trip_id`)인 관리 명령은 빈 값) · `ref`(`request_id`, 없으면 `trip_id`) · `attempt`(같은 요청의 몇 번째 보냄, 답을 받으면 1로 되돌림) · `phase`(`answer` · `drop` · `ready`) · `result` · `reason`(200자 상한) · `ms`(보낸 뒤 걸린 시간, `NOT_READY`는 빔) · `limit_ms`(그때 쓴 응답 한도).
+- `result` 값: `OK` · `REJECTED`(답을 받음, `accepted` 참 · 거짓) · `TIMEOUT`(한도를 넘겨 버림) · `SUPERSEDED`(같은 요청의 다른 시도 · 새 요청에 밀려 버림) · `CONFIRMED`(답 없이 상태 관측으로 확정) · `NOT_READY`(서버가 없어 안 보냄, 준비 상태가 false로 바뀔 때만) · `ERROR`(예외 · 취소된 호출) · `LOST`(버린다는 알림 없이 `max(limit_ms x 10, 120초)`가 지난 줄).
+- 자세한 배경은 설계안(`reports/` 사본, git에는 없음)에 있으나, 위 표만으로 읽을 수 있습니다.
 
 ## 작업 모드 (로드맵 #9)
 

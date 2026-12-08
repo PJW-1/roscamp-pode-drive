@@ -213,14 +213,16 @@ class CommandSender:
                 row.capped = True
                 continue
             client = self._clients[item.command]
-            if not self._comm.ready(client, item.command, item.target):
+            if not self._comm.ready(client, item.command):
                 continue  # 세지 않는다
             row.tries += 1
             row.client = client
             row.sent_at = now
             row.future = client.call_async(
                 convert.command_request(COMMANDS[item.command].srv, item.request_id, item.target))
-            self._comm.sent(row.future, item.command, target=item.target,
+            # 대상이 주문(trip_id)인 명령은 ref(request_id)가 이미 식별자라 target을 비운다
+            log_target = "" if COMMANDS[item.command].target_field == "trip_id" else item.target
+            self._comm.sent(row.future, item.command, target=log_target,
                             ref=item.request_id, limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
             row.future.add_done_callback(lambda _f: self._guard.trigger())
             in_flight += 1

@@ -1,4 +1,4 @@
-# ---- 서비스 호출 통신 로그: 줄 만들기 (설계안 3-2 ~ 3-4) ----
+# ---- 서비스 호출 통신 로그: 줄 만들기 (배경: 설계안 reports/ 사본 3-2 ~ 3-4, 칸 · 값은 service_bridge/README.md) ----
 # 표준 라이브러리만 쓴다(rclpy · fleet_interfaces 없음). ts는 벽시계, ms는 monotonic 차이.
 from __future__ import annotations
 
@@ -206,7 +206,9 @@ class CommLog:
         try:
             self._on_done_inner(future)
         except Exception:
-            pass        # 로그 때문에 부른 쪽 실행기 스레드가 죽으면 안 된다
+            # 로그 때문에 부른 쪽 실행기 스레드가 죽으면 안 된다. 잃은 줄은 세어 둔다
+            with self._lock:
+                self.dropped_lines += 1
 
     def _on_done_inner(self, future) -> None:
         with self._lock:
@@ -214,6 +216,9 @@ class CommLog:
             if p is None:
                 return
             ms = round((self._mono() - p.mono) * 1000.0, 3)
+            if future.cancelled():
+                self._emit(self._line(p, "answer", "ERROR", "cancelled", ms))
+                return
             try:
                 res = future.result()
             except Exception as exc:
