@@ -310,8 +310,8 @@ def test_impact_line_depends_on_status(fake_web):
     code, out, _ = run(fake_web, [], ["1", ""])
     assert "(0개면 취소됩니다)" in out
     code, out, _ = run(fake_web, [], ["2", ""])
-    assert "0개면 접수됨으로 되돌아가 다시 배차됩니다" in out
-    assert "0개면 취소됩니다" not in out
+    assert "(0개면 취소됩니다. 교환 중이던 건은 개수와 상관없이 일부 출고로 끝납니다)" in out
+    assert "접수됨으로" not in out
 
 
 def test_eof_at_prompts_is_empty_input(fake_web):

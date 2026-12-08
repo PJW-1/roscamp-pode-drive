@@ -53,18 +53,20 @@ def test_force_ship_on_an_arm_fault_hold_while_filling_ships_what_was_placed():
     assert ReportOrderCmd("T-1", "r1", PARTIAL, {"A": 1}, {"A": 1}, "") in o.take_output()
 
 
-def test_force_ship_with_nothing_placed_returns_order_to_received_and_waits():
-    """담은 것이 없으면 ReportTrip(RECEIVED)로 되돌려 대기 주문으로 두고 최종 보고는 없는지 지킨다
-    (Q-03, 명세 5장. 진짜 브리지에는 HELD -> CANCELLED 전이가 없다)."""
+def test_force_ship_with_nothing_placed_cancels():
+    """담은 것이 없으면 force_partial 0개처럼 취소(OPERATOR_ABORT)로 끝내는지 지킨다
+    (Q-27, 2026-12-05. 그 전에는 접수됨으로 되돌림)."""
     o = fault_while_filling()
     assert o.on_force_ship("T-1") == (True, "")
-    out = o.take_output()
-    assert out[:3] == [ArmResetCmd("r1"), ReportTripCmd("T-1", "", TRIP_RECEIVED, {}, {}),
-                       ReleaseCmd("r1")]
-    assert not any(isinstance(c, ReportOrderCmd) for c in out)
+    assert o.take_output() == [
+        ArmResetCmd("r1"),
+        ReportOrderCmd("T-1", "r1", CANCELED, {}, {"A": 2},
+                       "nothing could be placed, missing {'A': 2}",
+                       end_reason="OPERATOR_ABORT"),
+        ReleaseCmd("r1")]
     assert o.order_of("r1") == ""
     assert o._robots["r1"].stage == "" and o._holds == {}
-    assert "T-1" not in o._final
+    assert "T-1" in o._final
 
 
 def test_force_ship_on_a_swap_hold_resets_the_arm_and_swaps_again():

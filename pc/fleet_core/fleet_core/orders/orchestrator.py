@@ -438,17 +438,11 @@ class OrderOrchestrator:
             return False, FORCE_NOT_HELD
         del self._holds[order_id]
         rec.held = ""
-        if rec.stage == FILLING and sum(rec.order.placed.values()) == 0:
-            # 담은 것이 없으면 접수됨으로 되돌린다. 진짜 브리지에는 HELD -> CANCELLED 전이가 없어
-            # CANCELED를 내면 DB가 HELD에 남는다(Q-03, 명세 5장). v2.4의 CANCELED에서 바꿈.
-            b = rec.order
-            self._out.append(ArmResetCmd(robot))
-            self._report_received(b.order_id)
-            self._out.append(ReleaseCmd(robot))
-            rec.order = None
-            rec.stage = ""
-            self._match_calls()
-        elif rec.stage == FILLING:
+        if rec.stage == FILLING:
+            if sum(rec.order.placed.values()) == 0:
+                # 담은 것이 없으면 force_partial 0개와 같이 취소(OPERATOR_ABORT)로 끝낸다
+                # (Q-27, 2026-12-05). 그 전에는 접수됨으로 되돌렸다(Q-03).
+                rec.order.aborted = True
             self._finish_fill(robot)
         else:
             self._out.append(ArmResetCmd(robot))
@@ -485,15 +479,12 @@ class OrderOrchestrator:
             self._holds.pop(trip_id, None)
             if sum(b.placed.values()) >= 1:
                 b.forced = True
-                self._finish_fill(robot)
             else:
-                # 담은 것이 없으면 놓아 대기로 되돌린다. central에는 RECEIVED로 알린다(Q-03).
-                self._out.append(ArmResetCmd(robot))
-                self._report_received(trip_id)
-                self._out.append(ReleaseCmd(robot))
-                rec.order = None
-                rec.stage = ""
-                self._match_calls()
+                # 담은 것이 없으면 담는 중 0개처럼 취소(OPERATOR_ABORT)로 끝낸다. 접수됨으로
+                # 되돌리면 같은 Pode에 바로 다시 묶여 팔이 곧장 움직였다(Q-27, 2026-12-05,
+                # 12-04 연동 시험 R-2. 그 전 D-05f-5의 "보류 0개 → 되돌림"을 바꿈).
+                b.aborted = True
+            self._finish_fill(robot)
             return True, "", ""
         if (rec.held == "" and rec.stage == FILLING and rec.asked == ASK_FILL
                 and ARM_STATE_UNKNOWN in self._blocked.get(self._work, "")):
