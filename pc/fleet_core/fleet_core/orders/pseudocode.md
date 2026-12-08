@@ -11,9 +11,10 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 - 주문판에서 빠졌다가 같은 id로 다시 들어오면 보류 기록이 지워진 뒤라 새 주문처럼 배정될 수 있다.
 
 이 문서는 v2.4의 목표 동작이다. 1차는 주문판 처리, 작업대 호출 · 배정, 채우기, 출고 이동, 교환, 끝 상태 · 진행 보고, contract 1.0 팔 보고(일시 중지 · 재시작 · 작업대 막힘 · 늦은 결과 무시), ArmFault 보류(HELD), 서비스 정지를 구현한다.
-2026-12-02(PR-1)에 치움(`on_robot_removed`), 다시 투입(`on_robot_reinstated`), 강제 출고(`on_force_ship`, 팔 고장 보류만)를 더했다. 이동 명령(trip command)은 `contract.yaml` 0.9부터 `TripCommand`로 있고 주문 쪽 입력은 아직 받지 않는다.
+2026-12-02(PR-1)에 치움(`on_robot_removed`), 다시 투입(`on_robot_reinstated`), 강제 출고(`on_force_ship`, 팔 고장 보류만)를 더했다. 운반 건 명령(trip command)은 `contract.yaml` 0.9부터 `TripCommand`로 있고, 주문 쪽 입력 `on_trip_command`는 2026-12-08(C-04)에 더했다.
 아직 뼈대인 2차: 격리(`on_robot_isolated`), 늦은 결과의 수량 반영(ArmLate는 무시), Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고(로드맵 #15, D-20). 5장의 해당 부분이다.
 - `on_force_ship`은 `ARM_FAULT` 보류만 받고, `ROBOT_FAULT` 보류는 `NOT_READY`로 거절한다.
+- 2026-12-08(C-04)에 재배정 대기(`_parked`, H-6 · U-02), 운반 건 명령 `on_trip_command`(`force_partial` · `abort_trip`)를 더했다. 5장의 "재배정 대기"와 "운반 건 명령" 줄이다. 재배정 대기 주문은 끝나지 않아 central 주문판에 남지만 `_waiting_orders`에서 빠져 다시 배정되지 않고, 주문판에서 id가 빠지면 `on_order_board`가 지운다. 메모리에만 있어 fleet을 다시 켜면 사라진다.
 
 ## 1. 바꾸면 안 되는 접점
 
@@ -162,9 +163,19 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 사유가 `ROBOT_FAULT`면 `ROBOT_FAULT`로 거절한다.
   - 로봇이 격리됐거나, held가 아니거나, 그 주문이 더는 로봇에 없거나, stage가 FILLING·SWAPPING이 아니면 `NOT_HELD`로 거절한다.
   - 받아들이면 보류 목록에서 빼고 held를 지운다.
-    - FILLING이면 4단계 마무리를 한다. 담은 것이 있으면 출고로 가고(5단계), 없으면 취소(`CANCELED`, 끝 사유 `OPERATOR_ABORT`)로 끝내고 `ReleaseCmd`(Q-27, 2026-12-05. `force_partial` 0개와 같음. 그 전에는 `ReportTrip(RECEIVED)`로 접수됨으로 되돌렸음, Q-03).
+    - FILLING이고 담은 것이 없으면 아무것도 바꾸지 않고 `ORDER_STATE`(`FORCE_NOT_HELD`)로 거절하며 보류를 그대로 둔다(2026-12-08, C-04 P1-3. 관리자 0개는 바구니 · 쥔 상품 확인 창이 있는 `force_partial`의 재배정 대기로 모음. 그 전에는 취소(`OPERATOR_ABORT`, Q-27 2026-12-05)였고, 더 전에는 `ReportTrip(RECEIVED)`로 접수됨으로 되돌렸음, Q-03).
+    - FILLING이고 담은 것이 있으면 4단계 마무리를 하고 출고로 간다(5단계).
     - SWAPPING이면 `ArmResetCmd(robot)`. 다음 `step`에서 교환을 다시 묻는다.
   - 돌려주는 값은 `(True, "")` 또는 `(False, 사유)`. 사유 상수는 commands의 `FORCE_*`다.
+- 운반 건 명령 `on_trip_command(command, trip_id, mark_missing) -> (accepted, code, why)` (`/fleet/force_partial` · `/fleet/abort_trip`. 다른 이름은 `NOT_IMPLEMENTED`):
+  - `abort_trip`이고 재배정 대기 목록에 있으면 `_cancel_parked`: 로봇이 없으므로 `ArmResetCmd` · `ReleaseCmd` 없이 `ReportOrderCmd(CANCELED, 끝 사유 OPERATOR_ABORT)`만 내고 최종 집합에 넣는다. 받아들인다.
+  - 그 밖에는 이 주문을 묶은 로봇을 찾는다. 없으면 주문판에 있으면 `ORDER_STATE`, 아니면 `UNKNOWN_ORDER`. 재배정 대기 건의 `force_partial`도 여기서 로봇이 없어 `ORDER_STATE`로 거절된다.
+  - 보류(`ARM_FAULT`)이고 교환 중이면 팔만 `ArmResetCmd`하고 다음 `step`에서 교환을 다시 묻는다. 끝은 담은 수와 상관없이 일부 출고(`force_partial`은 `FORCED_PARTIAL`, `abort_trip`은 `OPERATOR_ABORT`).
+  - 보류(`ARM_FAULT`)이고 담는 중이거나, 팔 상태 모름으로 담기 결과가 오지 않는 중이면(`ArmDropCmd`로 버리고 진행 보고가 말한 만큼으로) 담는 중 마무리(`_end_fill_by_command`):
+    - `abort_trip`: 담은 것이 있으면 일부 출고(`OPERATOR_ABORT`), 0개면 취소(`CANCELED`, `OPERATOR_ABORT`).
+    - `force_partial`: 담은 것이 있으면 일부 출고(`FORCED_PARTIAL`), 0개면 재배정 대기(`_park`).
+  - 그 밖의 상태는 `ORDER_STATE`로 거절한다(재시작 보류 `FLEET_RESTART` 포함).
+  - 재배정 대기 `_park(robot)`(H-6): `ArmResetCmd(robot)`, 로봇 없는 `ReportTrip(FILLING_PAUSE, 담은 수, 사유 ARM_FAULT)`, 주문을 `_parked`로 옮기고 보류 기록 · 로봇의 주문 · stage를 비운 뒤 `ReleaseCmd(robot)`로 Pode를 푼다. 주문은 끝나지 않았으므로 최종 집합에 넣지 않는다. 접수됨으로 되돌리지 않아 같은 Pode에 바로 다시 묶이지 않는다(12-04 R-2). 브리지는 이 보고의 `HELD → FILLING_PAUSE`를 로봇 빈 값일 때만 받는다(`transitions.rejection`, SB-03).
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.
   `ArmResetCmd(robot, forget=True)`. basket이 `NONE`이면 1단계대로 빈 바구니를 받으러 간다.
 - 늦은 팔 결과:

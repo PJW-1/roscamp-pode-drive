@@ -1,6 +1,6 @@
 # 주문 관리 DB 설계 (ERD)
 
-- 작성일: 2026-11-18 · 고침: 2026-12-05 (5절 허용 전이 표 HELD → CANCELLED 허용: 보류 · 0개 일부 출고 강제 처리는 취소, 설계 검토 사항 Q-27, 12-04 연동 시험 R-2) · 2026-12-03 (4.14 `ws_event`에 `alert_raised` · `alert_resolved` 사건 칸과 `trip_changed`의 `hold_reason` 반영, 로드맵 #5-2) · 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
+- 작성일: 2026-11-18 · 고침: 2026-12-08 (C-04: 4.7 HELD 설명에 관리자 0개 일부 출고 강제 처리는 재배정 대기(`FILLING_PAUSE`, 로봇 비움, H-6 · U-02), 개발자 강제 종료(`abort_trip`) 0개만 취소. 5절 HELD 줄 `FILLING_PAUSE`(로봇 빈 값만) · `CANCELLED`(`OPERATOR_ABORT`만), 4.9 action `ABORT_TRIP`, `trip.reason` `OPERATOR_ABORT` 설명. 마이그레이션 `design/db/migrate/2026-12-08-admin-action-abort-trip.sql`) · 2026-12-05 (5절 허용 전이 표 HELD → CANCELLED 허용: 보류 · 0개 일부 출고 강제 처리는 취소, 설계 검토 사항 Q-27, 12-04 연동 시험 R-2) · 2026-12-03 (4.14 `ws_event`에 `alert_raised` · `alert_resolved` 사건 칸과 `trip_changed`의 `hold_reason` 반영, 로드맵 #5-2) · 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
 - 상태: 승인 (2026-11-19) · 구현 계획 `docs/superpowers/plans/2026-11-19-order-db.md` · 구현 `design/db/`
 - 산출물: `design/db/order_db.dbml` (원본), 여기서 만드는 ERD PNG(제출용)와 PostgreSQL DDL
 - 관련 문서: `docs/설계/통신_규칙.md` · `docs/설계/인터페이스_명세.md`(11-20. 결정 표 원문은 커밋 `869c359`의 `docs/통신_규칙_인터페이스_검토.md` 3장), `docs/fleet-v1_HELD_검토.md`(5장 논의 결과), `2026-11-19-close-db-discussion.md`(마감 토의 기록), `design/다이어그램_수정_요청.md`(R-15 ~ R-20)
@@ -247,7 +247,7 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 | trip_id | text | FK → trip, NULL 허용. NULL이면 주문 요약 상태의 변화 |
 | from_status | text | NULL 허용 (처음 접수) |
 | to_status | text | NOT NULL |
-| reason | text | NULL 허용. contract 사유 코드 표의 이름 (통신 규칙 #37). CHECK IN ('OUT_OF_STOCK' 결품, 'PICK_FAILED' 집기 실패, 'RECOGNITION_ERROR' 인식 오류, 'ROBOT_FAULT' Pode 장애, 'ARM_FAULT' Phody 장애, 'FLEET_RESTART' 관제 재시작 보류, 'USER_CANCEL', 'NOTHING_TO_FILL' D-14, 'STOCK_RECHECK' 마감 뒤 재고 다시 확인 거절, 'FORCED_SHIP' 강제 출고 처리, 'FORCED_PARTIAL' 일부 출고 강제 처리, 'REASSIGN' 배정됨 · 담는 중 → 접수됨 되돌림(CEN-08, 빈 바구니 Pode 장애, 담은 것 0개인 Pode · Phody 장애 — 통신 규칙 #21), 'RETURNED_TO_SHELF' 보류 → 접수됨 선반에 되돌림(D-3, R-16), 'OPERATOR_ABORT' 개발자 강제 종료(담은 것 0개면 취소됨, 1개 이상이면 일부 출고됨, 2026-12-02)) ※ |
+| reason | text | NULL 허용. contract 사유 코드 표의 이름 (통신 규칙 #37). CHECK IN ('OUT_OF_STOCK' 결품, 'PICK_FAILED' 집기 실패, 'RECOGNITION_ERROR' 인식 오류, 'ROBOT_FAULT' Pode 장애, 'ARM_FAULT' Phody 장애, 'FLEET_RESTART' 관제 재시작 보류, 'USER_CANCEL', 'NOTHING_TO_FILL' D-14, 'STOCK_RECHECK' 마감 뒤 재고 다시 확인 거절, 'FORCED_SHIP' 강제 출고 처리, 'FORCED_PARTIAL' 일부 출고 강제 처리, 'REASSIGN' 배정됨 · 담는 중 → 접수됨 되돌림(CEN-08, 빈 바구니 Pode 장애, 담은 것 0개인 Pode · Phody 장애 — 통신 규칙 #21), 'RETURNED_TO_SHELF' 보류 → 접수됨 선반에 되돌림(D-3, R-16), 'OPERATOR_ABORT' 개발자 강제 종료(`abort_trip`. 담은 것 0개면 취소됨, 1개 이상이면 일부 출고됨, 재배정 대기 건도 받아 취소됨, 2026-12-02 · 2026-12-08)) ※ |
 | robot_id | text | 관련 로봇 |
 | actor | text | NOT NULL, CHECK IN ('USER', 'ADMIN', 'SYSTEM') |
 | account_id | bigint | FK → account, NULL 허용 (USER · ADMIN일 때) |
@@ -256,7 +256,7 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 
 다이어그램 범례 "저장 값은 상태마다 하나, 사유는 detail"을 따른다: 상태는 `HELD` 하나, Pode 장애(`ROBOT_FAULT`)인지 Phody 장애(`ARM_FAULT`)인지 관제 재시작(`FLEET_RESTART`)인지는 `reason`으로 가른다. 11-20에 사유 이름을 contract 이름으로 바꿨다: `VISION_MISS` → `RECOGNITION_ERROR`, `PODE_FAULT` → `ROBOT_FAULT`, `PHODY_FAULT` → `ARM_FAULT`.
 
-- HELD는 Pode 장애 · Phody 장애 · 관제 재시작(`FLEET_RESTART`)에만 쓴다 (v2.4, CEN-06 비고, 통신 규칙 #14 · #37). 담기 도중 장애는 자동 출고하지 않고 보류 → 관리자 일부 출고 강제 처리로 끝낸다 (통신 규칙 #20). 담은 것이 0개면 보류 대신 접수됨으로 되돌려 다시 배정한다(`REASSIGN`, #21). 단 관리자가 보류 · 0개를 강제 처리로 끝내면 취소(`CANCELLED`, `OPERATOR_ABORT`)다(2026-12-05, 설계 검토 사항 Q-27). 결품으로 하나도 못 담은 운반 건은 HELD가 아니라 CANCELLED (`NOTHING_TO_FILL`, D-14).
+- HELD는 Pode 장애 · Phody 장애 · 관제 재시작(`FLEET_RESTART`)에만 쓴다 (v2.4, CEN-06 비고, 통신 규칙 #14 · #37). 담기 도중 장애는 자동 출고하지 않고 보류 → 관리자 일부 출고 강제 처리로 끝낸다 (통신 규칙 #20). 담은 것이 0개면 보류 대신 접수됨으로 되돌려 다시 배정한다(`REASSIGN`, #21). 2026-12-08 바뀜(C-04): 관리자가 일부 출고 강제 처리를 눌렀는데 담은 것이 0개면 취소하지 않고 재배정 대기로 둔다. 운반 건은 `FILLING_PAUSE`, 로봇은 빈 값(`NULL`), 사유 `ARM_FAULT`이고 Pode는 풀려 다른 주문을 받는다(H-6 · U-02). 취소(`CANCELLED`, `OPERATOR_ABORT`)는 개발자 강제 종료(`abort_trip`) 0개만이다(2026-12-05 Q-27 허용을 좁힘, 설계 검토 사항 Q-27). 결품으로 하나도 못 담은 운반 건은 HELD가 아니라 CANCELLED (`NOTHING_TO_FILL`, D-14).
 - **보류를 끝내는 길**: Pode 장애 → 강제 출고 처리(`FORCED_SHIP`) 또는 선반에 되돌림(`RETURNED_TO_SHELF`, 바구니 상품을 창고에 되돌리고 `qty_placed`를 0으로, 접수됨으로 돌아가 다시 배정). Phody 장애 → 일부 출고 강제 처리(`FORCED_PARTIAL`).
 - fleet-v1은 v2.4에 맞추기로 했다 (검토 문서 5장). 바뀌기 전까지 웹 서비스는 검토 문서 4장 규칙으로 보고를 바꿔 읽고, 원래 보고 값은 `detail`에 남긴다.
 - Phony 장애(6-7)는 상태를 바꾸지 않는다 (운반 중 유지). 장애는 `alert`에 남고, 관리자가 강제 출고 처리하면 `FORCED_SHIP`으로 출고됨 · 일부 출고됨이 된다. R-07이 결정되면 다시 본다.
@@ -325,7 +325,7 @@ action 값:
 
 | 묶음 | 값 |
 |---|---|
-| 주문 조치 | 'RESUME_FILL' 재개, 'MARK_MISSING' 보충 불가 · 못 담음, 'FORCE_SHIP' 강제 출고 처리, 'FORCE_PARTIAL' 일부 출고 강제 처리, 'RETURN_TO_SHELF' 선반에 되돌림 (D-3) |
+| 주문 조치 | 'RESUME_FILL' 재개, 'MARK_MISSING' 보충 불가 · 못 담음, 'FORCE_SHIP' 강제 출고 처리, 'FORCE_PARTIAL' 일부 출고 강제 처리, 'ABORT_TRIP' 개발자 강제 종료(2026-12-08, 이미 있는 DB는 `design/db/migrate/2026-12-08-admin-action-abort-trip.sql`), 'RETURN_TO_SHELF' 선반에 되돌림 (D-3) |
 | 로봇 조치 | 'CONFIRM_CLEAR' 운행 복귀 확인(치움), 'REINSTATE' 다시 투입 (`/fleet/reinstate`), 'FAULT_RESOLVED' 장애 처리 완료, 'RESUME_ARM' 팔 일시 정지 재개, 'ARM_RECOVER' 팔 고장 복구 ※, 'LOCK_RELEASE' 락 해제, 'LOCK_ENGAGE' 락 잠금 (PDE-08 · PHD-10) |
 | 서비스 | 'SERVICE_PAUSE', 'SERVICE_RESUME', 'ESTOP', 'ESTOP_RELEASE', 'SETTING_CHANGE' 설정 변경 (4.13) |
 | 마감 | 'CLOSE_START', 'CLOSE_CONFIRM', 'CLOSE_CANCEL' (OMS-18 · CEN-13) |
@@ -509,7 +509,7 @@ trip 1 ─ 1 trip_dispatch
   | ASSIGNED | FILLING · FILLING_PAUSE · TRANSPORTING · SHIPPED · PARTIAL · HELD · CANCELLED(D-14) · RECEIVED(되돌림 `REASSIGN`) | – |
   | FILLING · FILLING_PAUSE | 서로, TRANSPORTING · SHIPPED · PARTIAL · HELD · CANCELLED(D-14) · RECEIVED(`REASSIGN`) | ASSIGNED |
   | TRANSPORTING | SHIPPED · PARTIAL · HELD | RECEIVED · ASSIGNED · FILLING · FILLING_PAUSE · CANCELLED |
-  | HELD | SHIPPED · PARTIAL(강제 출고 처리) · RECEIVED(선반에 되돌림 · `REASSIGN`) · ASSIGNED · FILLING · TRANSPORTING(이어서 진행) · CANCELLED(담은 것 0개 일부 출고 강제 처리 `OPERATOR_ABORT`, 2026-12-05) | – |
+  | HELD | SHIPPED · PARTIAL(강제 출고 처리) · RECEIVED(선반에 되돌림 · `REASSIGN`) · ASSIGNED · FILLING · TRANSPORTING(이어서 진행) · FILLING_PAUSE(로봇 빈 값만, 재배정 대기, 2026-12-08) · CANCELLED(`OPERATOR_ABORT`만, 개발자 강제 종료 0개, 2026-12-08) | – |
   | SHIPPED · PARTIAL · CANCELLED (끝) | 같은 상태(번호만 갱신, 예: 웹이 취소됨으로 쓴 뒤 fleet의 같은 취소됨) | 다른 모든 상태 |
 
   - 지금과 같은 상태가 오면 칸(`placed` · `missing`)과 번호만 갱신하고 이력은 남기지 않는다.
