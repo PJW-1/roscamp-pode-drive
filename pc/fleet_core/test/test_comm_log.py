@@ -455,3 +455,47 @@ def test_on_done_never_raises(env):
 
     f = send(env)
     f.finish(Bad())        # 부른 쪽으로 예외가 새면 이 줄에서 실패
+
+
+def test_bad_line_dropped_alone_writer_survives(tmp_path):
+    node, log = _threaded(tmp_path)
+    try:
+        f = FakeFuture()
+        log.sent(f, "report_trip", ref="a")
+        f.finish(resp(accepted=False, reason="bad \ud800 surrogate"))
+        f = FakeFuture()
+        log.sent(f, "report_trip", ref="ok")
+        f.finish(resp(accepted=True))
+        assert _wait(lambda: any(x.get("ref") == "ok" for x in _read(log.path)))
+        assert log._writer.is_alive()
+    finally:
+        log.close()
+    assert log.dropped_lines == 1
+    assert not any(x.get("ref") == "a" for x in _read(log.path))
+    assert len([w for w in node.warnings if "bad line" in w]) == 1
+
+
+def test_sink_append_raising_once_keeps_writer(tmp_path):
+    class Flaky:
+        def __init__(self):
+            self.got = []
+            self.n = 0
+
+        def append(self, x):
+            self.n += 1
+            if self.n == 1:
+                raise RuntimeError("boom")
+            self.got.append(x)
+
+    sink = Flaky()
+    log = CommLog(FakeNode({"comm_log_dir": str(tmp_path)}), mode=lambda: "T",
+                  boot_id="b1", sink=sink)
+    try:
+        for i in range(3):
+            f = FakeFuture()
+            log.sent(f, "report_trip", ref=str(i))
+            f.finish(resp(accepted=True))
+        assert _wait(lambda: len(sink.got) >= 3)
+        assert log._writer.is_alive()
+    finally:
+        log.close()

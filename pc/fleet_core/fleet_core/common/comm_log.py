@@ -61,6 +61,7 @@ class CommLog:
         self._writer: threading.Thread | None = None
         self._file = None
         self._write_failed = False
+        self._bad_warned = False
         self._last_warn = float("-inf")
         self._closed = False
         self._host = socket.gethostname()
@@ -114,21 +115,35 @@ class CommLog:
 
     def _write(self, line: dict) -> None:
         if self._sink is not None:
-            self._sink.append(line)
+            try:
+                self._sink.append(line)
+            except Exception as e:
+                self._bad_line(e)
             return
         if self._write_failed:
             self.dropped_lines += 1
             return
         try:
+            data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
+        except (TypeError, ValueError) as e:
+            self._bad_line(e)       # 이 줄만 버린다. 뒤 줄은 계속 쓴다
+            return
+        try:
             if self._file is None:
                 os.makedirs(self.dir, exist_ok=True)
-                self._file = open(self.path, "a", encoding="utf-8")
-            self._file.write(json.dumps(line, ensure_ascii=False) + "\n")
+                self._file = open(self.path, "ab")
+            self._file.write(data)
             self._file.flush()
         except OSError as e:
             self._write_failed = True
             self.dropped_lines += 1
             self._node.get_logger().warning(f"comm log write failed: {e!r}")
+
+    def _bad_line(self, e: Exception) -> None:
+        self.dropped_lines += 1
+        if not self._bad_warned:
+            self._bad_warned = True
+            self._node.get_logger().warning(f"comm log bad line dropped: {e!r}")
 
     def _run(self) -> None:
         q = self._q
@@ -139,7 +154,10 @@ class CommLog:
             except queue.Empty:
                 line = None
             if line is not None:
-                self._write(line)
+                try:
+                    self._write(line)
+                except Exception:
+                    self.dropped_lines += 1     # 쓰기 스레드는 어떤 줄 때문에도 죽지 않는다
             if self._mono() >= next_sweep:
                 next_sweep = self._mono() + SWEEP_S
                 try:
