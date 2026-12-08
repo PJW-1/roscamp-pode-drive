@@ -15,6 +15,7 @@ fake_arms: arm_left와 arm_right는 함께 적는다(fill_basket 서버 하나�
 none은 가짜 팔 없음(셋 모두 실물)이다.
 monitor는 시뮬 전용 자세(/sim/truth)를 읽으므로 실물 시험에서는 false로 둔다.
 dock_wait_robots: 실물 로봇의 도킹을 PC가 대신 받는다(fake_robots real_dock_wait_node).
+cleaners: 청소 로봇 이름. 비면(기본) 모두 운반 로봇이다. 실물 운반 2 + 청소 1은 tools/real_pode/transport_cleaner.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction

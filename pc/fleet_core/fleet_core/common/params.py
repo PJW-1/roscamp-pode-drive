@@ -14,6 +14,7 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
+                       "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s"})

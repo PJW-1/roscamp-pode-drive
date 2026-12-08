@@ -60,7 +60,7 @@ def overlay(t, x, y, body):
 
 
 def topbar(t, x, y, w, mode, menu='현황', mark=None, estop_view=False, mode_off=False, badge=0, closing=False, dev=False):
-    """위쪽 고정 줄. mode: '실행 중' | '서비스 일시 정지'. mark: 'mode' | 'estop' | 'menu' (① 표시).
+    """위쪽 고정 줄. mode: '실행 중' | '서비스 정지'. mark: 'mode' | 'estop' | 'menu' (① 표시).
     mode_off: 작업 모드 버튼을 꺼진 모양으로. badge: 현황 메뉴 옆 알림 수. dev: 시험 모드의 개발자 (메뉴 "시험")."""
     t.v('', S_BAR, x, y, w, BAR_H)
     t.v('<b>IFP</b>', S_TXT, x + 4, y + 2, 24, BAR_H - 4)
@@ -79,7 +79,7 @@ def topbar(t, x, y, w, mode, menu='현황', mark=None, estop_view=False, mode_of
     else:
         t.v(mode + (' · 마감' if closing else ''), S_PAUSE if closing or not run else S_RUN, x + w - 218 - pw, y + 9, pw, 16)
         on = mark == 'mode'
-        txt = ('① ' if on else '') + ('⏸ 서비스 일시 정지' if run else '▶ 재시작')
+        txt = ('① ' if on else '') + ('⏸ 서비스 정지' if run else '▶ 작업 시작')
         style = S_BTN_OFF if mode_off else (S_BTN_ON if on else S_BTN)
         t.v(txt, style, x + w - 212, y + 9, 94, 16)
         if mode_off:

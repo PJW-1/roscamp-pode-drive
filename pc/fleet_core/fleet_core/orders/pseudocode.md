@@ -162,7 +162,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 사유가 `ROBOT_FAULT`면 `ROBOT_FAULT`로 거절한다.
   - 로봇이 격리됐거나, held가 아니거나, 그 주문이 더는 로봇에 없거나, stage가 FILLING·SWAPPING이 아니면 `NOT_HELD`로 거절한다.
   - 받아들이면 보류 목록에서 빼고 held를 지운다.
-    - FILLING이면 4단계 마무리를 한다. 담은 것이 있으면 출고로 가고(5단계), 없으면 `ArmResetCmd` · `ReportTrip(RECEIVED)` · `ReleaseCmd` 뒤 주문을 대기로 돌린다. 담은 것이 없으면 접수됨으로 되돌림(ReportTrip RECEIVED, Q-03 · 명세 5장). v2.4의 CANCELED에서 바꿈.
+    - FILLING이면 4단계 마무리를 한다. 담은 것이 있으면 출고로 가고(5단계), 없으면 취소(`CANCELED`, 끝 사유 `OPERATOR_ABORT`)로 끝내고 `ReleaseCmd`(Q-27, 2026-12-05. `force_partial` 0개와 같음. 그 전에는 `ReportTrip(RECEIVED)`로 접수됨으로 되돌렸음, Q-03).
     - SWAPPING이면 `ArmResetCmd(robot)`. 다음 `step`에서 교환을 다시 묻는다.
   - 돌려주는 값은 `(True, "")` 또는 `(False, 사유)`. 사유 상수는 commands의 `FORCE_*`다.
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.

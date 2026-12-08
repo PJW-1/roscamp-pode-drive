@@ -61,7 +61,7 @@
         <mxCell id="estop0-c18" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;dashed=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;spacingLeft=6;verticalAlign=top;" value="&lt;b&gt;해제 (P-05)&lt;/b&gt;&lt;br&gt;태블릿은 정지만 가능. 해제는 로그인한 관리자가 관리자 페이지에서만 하며, 주문 관리(웹)에서 권한을 확인한 뒤 estop 노드에 전달" vertex="1">
           <mxGeometry height="100" width="300" x="1240" y="450" as="geometry" />
         </mxCell>
-      <mxCell id="version-label" value="v1.4 · 2026-12-01" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
+      <mxCell id="version-label" value="v1.5 · 2026-12-08" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
     </mxGraphModel>
   </diagram>
   <diagram id="estop1" name="1. 비상정지 발생">
@@ -225,7 +225,7 @@
         <mxCell id="estop1-e38" edge="1" parent="1" source="estop1-P1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;dashed=1;strokeColor=#666666;exitX=0.5;exitY=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="estop1-S4" value="정지 보고">
           <mxGeometry relative="1" x="-0.129" as="geometry" />
         </mxCell>
-      <mxCell id="version-label" value="v1.4 · 2026-12-01" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
+      <mxCell id="version-label" value="v1.5 · 2026-12-08" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
     </mxGraphModel>
   </diagram>
   <diagram id="estop2" name="2. 현장 정리">
@@ -420,7 +420,7 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="estop2-c58" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=6;verticalAlign=top;" value="&lt;b&gt;Phody 락 해제 (SetLock, 뜻은 contract 1.0 주석)&lt;/b&gt;&lt;br&gt;평소(비상정지가 아닐 때) 락을 풀면 see_center로 이동 → 쥐고 있으면 그리퍼 열기 → 모터 힘 유지, 팔은 PAUSED로 [복구]를 기다림. 비상정지 중 락 해제 뒤 팔 상태는 미정(3번 탭 오른쪽 메모)" vertex="1"><mxGeometry x="1750" y="430" width="380" height="110" as="geometry" /></mxCell>
-      <mxCell id="version-label" value="v1.4 · 2026-12-01" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
+      <mxCell id="version-label" value="v1.5 · 2026-12-08" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
     </mxGraphModel>
   </diagram>
   <diagram id="estop3" name="3. 해제 · 재개">
@@ -485,7 +485,7 @@
         <mxCell id="estop3-N1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="정지 유지 해제&lt;br&gt;(IDLE)" vertex="1">
           <mxGeometry height="64" width="200" x="2330" y="750" as="geometry" />
         </mxCell>
-        <mxCell id="estop3-Y1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="작업 모드는 일시 정지(PAUSE) 유지 (P-11)&lt;br&gt;Pode 위치를 대기 장소로 다시 설정 · 구역 점유 비움 (P-10)" vertex="1">
+        <mxCell id="estop3-Y1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="작업 모드는 서비스 정지(PAUSE) 유지 (P-11)&lt;br&gt;Pode 위치를 대기 장소로 다시 설정 · 구역 점유 비움 (P-10)" vertex="1">
           <mxGeometry height="72" width="400" x="1130" y="858" as="geometry" />
         </mxCell>
         <mxCell id="estop3-Y2" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="비상정지 순간&lt;br&gt;주문 상태? (DB 기준, P-12)" vertex="1">
@@ -584,7 +584,7 @@
         <mxCell id="estop3-r0" parent="1" style="swimlane;startSize=44;html=1;whiteSpace=wrap;fillColor=#eeeeee;swimlaneFillColor=#fcfcfc;fontStyle=1;fontSize=13;" value="팔 PAUSED · [복구] (Q-05 · Q-21 결정, 비상정지와 별개)" vertex="1"><mxGeometry x="2570" y="220" width="520" height="880" as="geometry" /></mxCell>
         <mxCell id="estop3-r1" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" value="팔이 멈춤 조건을 만남&lt;br&gt;(거리 정지 한도 초과 · 스스로 멈춤 · 락 해제)" vertex="1"><mxGeometry x="2610" y="276" width="240" height="72" as="geometry" /></mxCell>
         <mxCell id="estop3-r2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="팔: ArmState &lt;b&gt;PAUSED&lt;/b&gt;&lt;br&gt;담기 목표 유지 · 운반 건 FILLING 그대로&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;(팔이 재시작해 목표가 사라져도 [복구] 대기, 이때는 PAUSED가 아님)&lt;/font&gt;" vertex="1"><mxGeometry x="2600" y="366" width="260" height="72" as="geometry" /></mxCell>
-        <mxCell id="estop3-r3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="관리자: &lt;b&gt;[복구]&lt;/b&gt; (옛 [팔 재개])&lt;br&gt;→ /fleet/resume_arm" vertex="1"><mxGeometry x="2600" y="460" width="260" height="56" as="geometry" /></mxCell>
+        <mxCell id="estop3-r3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="관리자: &lt;b&gt;[복구]&lt;/b&gt;&lt;br&gt;→ /fleet/resume_arm" vertex="1"><mxGeometry x="2600" y="460" width="260" height="56" as="geometry" /></mxCell>
         <mxCell id="estop3-r4" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="두 팔 락 잠김?" vertex="1"><mxGeometry x="2630" y="546" width="200" height="80" as="geometry" /></mxCell>
         <mxCell id="estop3-r5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="fleet: 거절 (LOCK_RELEASED)&lt;br&gt;락을 다시 잠근 뒤 [복구]" vertex="1"><mxGeometry x="2915" y="556" width="165" height="60" as="geometry" /></mxCell>
         <mxCell id="estop3-r6" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="담기 목표가&lt;br&gt;살아 있나?" vertex="1"><mxGeometry x="2630" y="656" width="200" height="80" as="geometry" /></mxCell>
@@ -605,7 +605,7 @@
         <mxCell id="estop3-r21" edge="1" parent="1" source="estop3-r7" target="estop3-r10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" value=""><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="2997" y="962" /></Array></mxGeometry></mxCell>
         <mxCell id="estop3-r22" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=6;verticalAlign=top;" value="[복구] = /fleet/resume_arm (명세 4.4). 팔도 락이 풀려 있으면 LOCK_RELEASED로 거절. 거리 정지는 팔이 궤적을 다시 계산해 재시도하고, 한도를 넘길 때만 PAUSED" vertex="1"><mxGeometry x="2590" y="1004" width="250" height="86" as="geometry" /></mxCell>
         <mxCell id="estop3-r23" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;dashed=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;spacingLeft=6;verticalAlign=top;" value="정하지 않음: 비상정지 해제 뒤 PAUSED인 팔을 [복구]로 이어 갈지, P-12 &quot;처음부터 다시 담기&quot;로 갈지" vertex="1"><mxGeometry x="2850" y="1004" width="225" height="86" as="geometry" /></mxCell>
-      <mxCell id="version-label" value="v1.4 · 2026-12-01" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
+      <mxCell id="version-label" value="v1.5 · 2026-12-08" style="text;html=1;fontSize=12;fontColor=#666666;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40.0" y="-16.0" width="200" height="24" as="geometry" /></mxCell></root>
     </mxGraphModel>
   </diagram>
 </mxfile>

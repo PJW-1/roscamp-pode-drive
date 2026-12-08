@@ -17,10 +17,19 @@ from nav_msgs.msg import Odometry
 
 
 # Camera settings (same raw orientation as calibration)
-CAMERA_MATRIX_PATH = "/home/ane/pinky_pro/aruco_calibration/camera_params.npz"
-MARKER_IDS = (1, 2)
-MARKER_LENGTH = 0.03
-CAMERA_PORT = 4000
+#CAMERA_MATRIX_PATH = "/home/ane/pinky_pro/aruco_calibration/camera_params.npz"
+import os
+from ament_index_python.packages import get_package_share_directory
+
+CAMERA_MATRIX_PATH = os.path.join(
+    get_package_share_directory("podeamr"),
+    "calibration",
+    "camera_params.npz"
+)
+
+MARKER_IDS = (1, 2, 3)
+MARKER_LENGTH = 0.05
+CAMERA_PORT = 4002
 SHOW_VIDEO = True
 GST_PIPELINE = (
     f'udpsrc port={CAMERA_PORT} '
@@ -391,6 +400,9 @@ class ArucoParking(Node):
 
         # Forward 거리 조정
         self.TARGET_FORWARD = 0.15
+        self.ID3_APPROACH_FORWARD = 0.10
+        self.ID3_TARGET_FORWARD = 0.18
+        self.ID3_SIDE_SKIP_TOLERANCE = 0.005
         self.FORWARD_TOLERANCE = 0.005
         self.FORWARD_ALIGN_TIME = 0.5
         self.FORWARD_TIMEOUT = 30.0
@@ -742,6 +754,15 @@ class ArucoParking(Node):
 
         if self.state in ("HOLDING", "ABORTED"):
 
+            self.get_logger().info(
+                f"STOP STATE: {self.state} | "
+                f"ID: {self.active_marker_id} | "
+                f"Forward: {self.forward} | "
+                f"Target: {self.ID3_TARGET_FORWARD} | "
+                f"Heading: {self.heading}",
+                throttle_duration_sec=1.0
+            )
+
             self.cmd_pub.publish(cmd)
             return
 
@@ -793,7 +814,7 @@ class ArucoParking(Node):
 
             return
 
-        # Initial search before either marker ID has been selected.
+        # Initial search before any marker ID has been selected.
         if self.active_marker_id is None:
             if self.last_frame_time is None or now - self.last_frame_time > self.MARKER_TIMEOUT:
                 if self.initial_search_start is not None:
@@ -803,7 +824,7 @@ class ArucoParking(Node):
                 return
             if self.initial_search_start is None:
                 self.initial_search_start = now
-                self.get_logger().info("INITIAL SEARCH | ID 1 OR ID 2")
+                self.get_logger().info("INITIAL SEARCH | ID 3, ID 1 OR ID 2")
             elapsed = now - self.initial_search_start
             if elapsed >= self.INITIAL_SEARCH_TOTAL_TIME:
                 self.change_state("ABORTED")
@@ -813,13 +834,20 @@ class ArucoParking(Node):
             self.cmd_pub.publish(cmd)
             return
 
+
         # Initial visual approach and bounded reacquisition.
-        if self.active_marker_id == 2 and self.state in ("WAIT_MARKER", "APPROACH"):
+        if self.active_marker_id in (3, 2) and self.state in ("WAIT_MARKER", "APPROACH"):
+            approach_forward = (self.ID3_APPROACH_FORWARD if self.active_marker_id == 3
+                                else self.TARGET_FORWARD)
             fresh = (self.last_marker_time is not None and
                      now - self.last_marker_time <= self.MARKER_TIMEOUT)
             if self.approach_start is not None and now - self.approach_start > self.APPROACH_TIMEOUT:
                 self.change_state("ABORTED")
             elif not fresh:
+                self.get_logger().warning(
+                    "APPROACH | MARKER LOST",
+                    throttle_duration_sec=0.5
+                )
                 self.align_start_time = None
                 if self.seen_marker:
                     if self.search_start is None:
@@ -829,7 +857,7 @@ class ArucoParking(Node):
                         self.change_state("ABORTED")
                     elif (self.last_frame_time is not None and
                           now - self.last_frame_time <= self.MARKER_TIMEOUT and
-                          self.forward > self.TARGET_FORWARD + self.FORWARD_TOLERANCE):
+                          self.forward > approach_forward + self.FORWARD_TOLERANCE):
                         cmd.angular.z = self.SEARCH_SPEED * self.search_sign * (1 if elapsed < self.SEARCH_FIRST_TIME else -1)
             else:
                 self.seen_marker = True
@@ -838,15 +866,25 @@ class ArucoParking(Node):
                     self.approach_start = now
                 self.change_state("APPROACH")
                 f, l = self.filtered_forward, self.filtered_lateral
+                self.get_logger().info(
+                    f"APPROACH DEBUG | "
+                    f"ID={self.active_marker_id} | "
+                    f"F={f:.3f} | "
+                    f"L={l:+.3f} | "
+                    f"H={self.filtered_heading:+.2f} | "
+                    f"Raw F={self.forward:.3f} | "
+                    f"Raw L={self.lateral:+.3f}",
+                    throttle_duration_sec=0.5
+                )
                 bearing = math.atan2(l, f)
                 if abs(l) > 0.001:
                     self.search_sign = -math.copysign(1.0, l)
-                if f < self.TARGET_FORWARD - self.FORWARD_TOLERANCE or self.forward < self.TARGET_FORWARD - self.FORWARD_TOLERANCE:
+                if f < approach_forward - self.FORWARD_TOLERANCE or self.forward < approach_forward - self.FORWARD_TOLERANCE:
                     self.change_state("ABORTED")
                     self.get_logger().warning("TOO CLOSE | STOP")
-                elif (abs(f-self.TARGET_FORWARD) <= self.FORWARD_TOLERANCE and
+                elif (abs(f-approach_forward) <= self.FORWARD_TOLERANCE and
                       abs(l) <= self.LATERAL_TOLERANCE and
-                      abs(self.forward-self.TARGET_FORWARD) <= self.FORWARD_TOLERANCE and
+                      abs(self.forward-approach_forward) <= self.FORWARD_TOLERANCE and
                       abs(self.lateral) <= self.LATERAL_TOLERANCE):
                     if self.align_start_time is None:
                         self.align_start_time = now
@@ -854,14 +892,25 @@ class ArucoParking(Node):
                         h = math.radians(self.filtered_heading)
                         # Right-positive camera convention; ROS yaw is left-positive.
                         self.wall_yaw = self.normalize_angle(self.current_yaw-h)
-                        side = -f*math.sin(h)
-                        self.side_distance = abs(side) + 0.01
+                        if self.active_marker_id == 3:
+                            side = l * math.cos(h) - f * math.sin(h)
+                            self.side_distance = abs(side)
+                            side_skip_tol = self.ID3_SIDE_SKIP_TOLERANCE
+                            self.get_logger().info(
+                                f"ID 3 SIDE PLAN | L={l:+.3f} | Signed Side={side:+.3f}"
+                            )
+                        else:
+                            side = -f*math.sin(h)
+                            self.side_distance = abs(side) + 0.01
+                            side_skip_tol = self.MOVE_TOLERANCE
                         self.rotate_start_yaw = self.current_yaw
                         self.target_yaw = self.normalize_angle(self.wall_yaw-math.copysign(math.pi/2, side if abs(side)>1e-6 else 1.0))
                         self.rotate_start_time = now
                         self.rotate_settle_start = None
                         self.get_logger().info(f"APPROACH COMPLETE | F={f:.3f} | H={math.degrees(h):+.2f} | Side={self.side_distance:.3f}")
-                        if self.side_distance <= self.MOVE_TOLERANCE:
+                        if self.side_distance <= side_skip_tol:
+                            if self.active_marker_id == 3:
+                                self.get_logger().info("ID 3 | SIDE MOVE SKIPPED")
                             self.final_align_start_time = now
                             self.align_start_time = None
                             self.change_state("FINAL_HEADING_ALIGN")
@@ -871,8 +920,8 @@ class ArucoParking(Node):
                     self.align_start_time = None
                     if abs(l) > self.LATERAL_TOLERANCE or abs(self.lateral) > self.LATERAL_TOLERANCE:
                         cmd.angular.z = max(-0.15, min(0.15, -1.5*bearing))
-                    if abs(bearing) < math.radians(12) and f > self.TARGET_FORWARD+self.FORWARD_TOLERANCE and self.forward > self.TARGET_FORWARD+self.FORWARD_TOLERANCE:
-                        cmd.linear.x = min(self.LINEAR_SPEED, max(0.005, f-self.TARGET_FORWARD))
+                    if abs(bearing) < math.radians(12) and f > approach_forward+self.FORWARD_TOLERANCE and self.forward > approach_forward+self.FORWARD_TOLERANCE:
+                        cmd.linear.x = min(self.LINEAR_SPEED, max(0.005, f-approach_forward))
             self.cmd_pub.publish(cmd)
             return
 
@@ -1324,6 +1373,7 @@ class ArucoParking(Node):
 
         elif self.state == "FINAL_HEADING_ALIGN":
 
+            heading_tol = self.FINAL_HEADING_TOLERANCE
             # 전진 금지
             cmd.linear.x = 0.0
 
@@ -1367,14 +1417,14 @@ class ArucoParking(Node):
             # Heading 허용 오차 이내
             if (
                 abs(error)
-                <= self.FINAL_HEADING_TOLERANCE
+                <= heading_tol
             ):
 
                 cmd.angular.z = 0.0
 
                 if (
                     abs(self.heading)
-                    <= self.FINAL_HEADING_TOLERANCE
+                    <= heading_tol
                 ):
 
                     if self.align_start_time is None:
@@ -1451,10 +1501,13 @@ class ArucoParking(Node):
                 self.cmd_pub.publish(cmd)
                 return
 
+            target_forward = (self.ID3_TARGET_FORWARD if self.active_marker_id == 3
+                              else self.TARGET_FORWARD)
+            heading_tol = self.FINAL_HEADING_TOLERANCE
             # Forward 거리 오차
             distance_error = (
                 self.filtered_forward
-                - self.TARGET_FORWARD
+                - target_forward
             )
 
             heading_error = self.filtered_heading
@@ -1462,7 +1515,7 @@ class ArucoParking(Node):
             # Heading이 틀어지면 회전부터 보정
             if (
                 abs(heading_error)
-                > self.FINAL_HEADING_TOLERANCE
+                > heading_tol
             ):
                 self.align_start_time = None
 
@@ -1482,14 +1535,14 @@ class ArucoParking(Node):
                 cmd.angular.z = 0.0
 
                 raw_distance_error = (
-                    self.forward - self.TARGET_FORWARD
+                    self.forward - target_forward
                 )
 
                 if (
                     abs(raw_distance_error)
                     > self.FORWARD_TOLERANCE
                     or abs(self.heading)
-                    > self.FINAL_HEADING_TOLERANCE
+                    > heading_tol
                 ):
                     self.align_start_time = None
 
@@ -1500,7 +1553,18 @@ class ArucoParking(Node):
                     now - self.align_start_time
                     >= self.FORWARD_ALIGN_TIME
                 ):
-                    # 180도 회전 시작 방향 저장
+                    if self.active_marker_id == 3:
+                        self.change_state("HOLDING")
+                        self.cmd_pub.publish(cmd)
+                        self.get_logger().info(
+                            f"ID 3 | FRONT PARKING COMPLETE | "
+                            f"F={self.filtered_forward:.3f} | "
+                            f"L={self.filtered_lateral:+.3f} | "
+                            f"H={self.filtered_heading:+.2f}"
+                        )
+                        return
+
+                    # ID 2: 기존 180도 회전 시작 방향 저장
                     self.rotate_start_yaw = self.current_yaw
 
                     self.target_yaw = self.normalize_angle(

@@ -128,7 +128,8 @@ def _warn(c, out):
 def ask_confirm(c, input_fn, out):
     """안전 확인 · 단계 · 사유를 묻는다. confirm dict, 그만두면 None."""
     print(f"\n{c.trip_id} · {c.pode or '-'} · {arm_text(c)} 을 일부 출고 강제 처리합니다.", file=out)
-    zero = ("0개면 접수됨으로 되돌아가 다시 배차됩니다. 교환 중이던 건은 개수와 상관없이 일부 출고로 끝납니다"
+    # 보류 0개도 취소(Q-27, 2026-12-05, 연동 시험 R-2). 교환 중 보류만 개수와 상관없이 일부 출고
+    zero = ("0개면 취소됩니다. 교환 중이던 건은 개수와 상관없이 일부 출고로 끝납니다"
             if c.status == "HELD" else "0개면 취소됩니다")
     print(f"  담은 것 {c.placed}개는 출고, 남은 {c.ordered - c.placed}개는 못 담음이 됩니다. ({zero})", file=out)
     _warn(c, out)
