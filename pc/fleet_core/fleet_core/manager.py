@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from fleet_core.arm.jobs import ArmJobs
+from fleet_core.common.cancel_skip import NAV_CMD_LOST, CancelSkip
 from fleet_core.common.commands import (
     FILL,
     FORCE_NOT_IMPLEMENTED,
@@ -16,6 +17,8 @@ from fleet_core.common.commands import (
     REJECT_NOT_STOPPED,
     REJECT_ORDER_STATE,
     REJECT_UNKNOWN_TARGET,
+    START_POSE_RECOVERED,
+    START_POSE_SUSPECT,
     SWAP,
     EventOut,
 )
@@ -63,6 +66,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self._work = next(s.id for s in site.stations.values() if s.action == FILL)
         self._outbound = next(s.id for s in site.stations.values() if s.action == SWAP)
         self._out: list = []
+        self._cancel_skip = CancelSkip()
         self._bounds = site.bounds()
         self._board: list = []
         self._rejecting: set = set()
@@ -129,6 +133,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
                                     f"run_mode {text(run_mode)} taken, orders kept as they were"):
             self._board = list(orders)
         self.traffic.on_run_mode(run_mode)
+        self.traffic.on_work_seen(bool(self._board))
         self.arm.on_run_mode(run_mode)
         self.orchestrator.on_order_board(run_mode, self._board)
         self._pump()
@@ -138,6 +143,22 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         if not self._robot_refused("move result", robot):
             self.traffic.on_move_result(robot, goal_id, success, reason, last_done_seq)
             self._pump()
+
+    # ---- 로봇이 알린 명령 유실(H1 · H2)과 시작 자리 의심(G11): 사건만 남기고 주행은 그대로 ----
+    # 시작 자리 의심 로봇은 LOCALIZING을 보고하므로 교통 층이 goal을 주지 않는다
+    def on_robot_note(self, robot, detail) -> None:
+        self._input("on_robot_note", robot, detail)
+        if self._robot_refused("robot note", robot):
+            return
+        if not isinstance(detail, str):
+            return
+        if detail.startswith(NAV_CMD_LOST):
+            self._out.append(EventOut("WARN", NAV_CMD_LOST, detail, robot))
+        elif detail.startswith(START_POSE_SUSPECT):
+            self._out.append(EventOut("ERROR", START_POSE_SUSPECT,
+                                      f"{detail}; no goals until it is placed right", robot))
+        elif detail.startswith(START_POSE_RECOVERED):
+            self._out.append(EventOut("WARN", START_POSE_RECOVERED, detail, robot))
 
     def on_move_feedback(self, robot, goal_id, last_done_seq, waiting_at_base_end,
                          horizon_warning="", distance_remaining=None) -> None:
@@ -392,6 +413,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
                 else:
                     self._step_robot(robot)
         out, self._out = self._out, []
+        out = self._cancel_skip.apply(out, self.params.skip_cancel_before_move)
         for item in out:
             self._note("out", item)
         return out

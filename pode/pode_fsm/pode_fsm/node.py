@@ -34,8 +34,11 @@ from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
 from pode_fsm.costmap import Grid, obstacle_on, to_frame
 from pode_fsm.follow_ros import FollowPathRunner
+from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
+from pode_fsm.loc_trust import START_RECOVERED, Log
+from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
 from pode_fsm.no_motion import (
     BACKUP,
     DOCK,
@@ -60,6 +63,22 @@ from pode_fsm.server_ros import GoalServers
 # ---- 배터리 미상 값과 마커 발행 주기 ----
 UNKNOWN_BATTERY = -1.0
 MARKER_PERIOD_S = 0.5
+START_CHECK_PERIOD_S = 0.5
+
+
+def emit_logs(logger, out) -> None:
+    """out 안의 Log를 그 수준으로 낸다.
+
+    rclpy 로거는 호출 자리마다 처음 쓴 심각도를 기억하고 다른 심각도면 ValueError를 내므로
+    심각도마다 호출 자리를 따로 둔다(G11 Gazebo: 복구 warn 뒤 믿음 info에서 노드가 죽었다).
+    """
+    for item in out:
+        if not isinstance(item, Log):
+            continue
+        if item.level == "warn":
+            logger.warn(item.text)
+        else:
+            logger.info(item.text)
 
 
 # ---- Pode 상태 기계 노드 PodeFsmNode ----
@@ -115,9 +134,11 @@ class PodeFsmNode(Node):
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
         fsm_params, order_params = declare_fsm_params(self)
+        start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False)
+            start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
         self.robot_id = get("robot_id").value
@@ -138,6 +159,8 @@ class PodeFsmNode(Node):
             horizon_check=self._maps.check, robot_id=self.robot_id)
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
+        # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
+        self._fsm.set_start_hold(start_cfg is not None)
         self._markers = OrderMarkers(self, get("order_markers_topic").value, self._map_frame)
         self._last_state = ("", "")
         contract = load_contract(get("contract_file").value or default_contract_path())
@@ -152,9 +175,16 @@ class PodeFsmNode(Node):
         self._costmap: tuple[Grid, str, float] | None = None
         self._battery = UNKNOWN_BATTERY
         self._admin = AdminState(self.robot_id, str(uuid.uuid4()))
+        # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
+        self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
+        self._detail = ("", -math.inf)
+        self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
+        self._peer_xy: list[tuple[float, float]] = []
 
         # ---- TF, 발행자, 구독자 만들기 ----
         self._tf = Buffer()
+        self._start = (StartWatch(self, self._tf, self._base_frame, self._map_frame, start_cfg,
+                                  group) if start_cfg is not None else None)
         self._speed_pub = self.create_publisher(SpeedLimit, get("speed_limit_topic").value, 10)
         self._state_pub = self.create_publisher(
             RobotState, contract.name("robot_state", pode=self.robot_id),
@@ -220,6 +250,9 @@ class PodeFsmNode(Node):
                           callback_group=group, clock=steady)
         self.create_timer(MARKER_PERIOD_S, self._publish_markers, callback_group=group,
                           clock=steady)
+        if self._start is not None:
+            self._start_timer = self.create_timer(START_CHECK_PERIOD_S, self._check_start,
+                                                  callback_group=group, clock=steady)
         # 보조 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
         self._inputs = FrequentInputs(self, self._tf, get("odom_topic").value, self._on_odom,
                                       plan_input)
@@ -254,7 +287,8 @@ class PodeFsmNode(Node):
             self, name("follow_path_action"), self._map_frame, self._nav_ids,
             self._through_id, self._reverse_id, get("free_heading_goal_checker_id").value,
             self._on_follow_rejected,
-            self._on_follow_result, self._on_follow_cancel, client_node=side)
+            self._on_follow_result, self._on_follow_cancel, client_node=side,
+            on_accepted=self._on_follow_accepted, on_feedback=self._on_follow_feedback)
         self._backup = BackUpRunner(self, name("backup_action"), self._on_backup_result,
                                     client_node=side)
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
@@ -331,6 +365,7 @@ class PodeFsmNode(Node):
         peers = peers_from(msg.robots)
         with self._lock:
             self._fsm.see_peers(time.monotonic(), peers)
+            self._peer_xy = [(p.x, p.y) for p in peers if p.name != self.robot_id]
 
     def _on_odom(self, msg: Odometry) -> None:
         t = msg.twist.twist
@@ -480,8 +515,10 @@ class PodeFsmNode(Node):
                                          cmd.free_heading):
                     self.get_logger().warn("follow_path server is not available")
                     self._late.append((cmd.seq, "unavailable"))
+                else:
+                    self._watch.sent(cmd.seq)
             elif isinstance(cmd, CancelNav):
-                self._follow.cancel_all()
+                self._watch.canceled(time.monotonic(), self._follow.cancel_all() or ())
             elif isinstance(cmd, BackUp):
                 self.get_logger().info(
                     f"backup #{cmd.seq} {cmd.distance_m:.3f} m (self-recovery attempts "
@@ -542,10 +579,27 @@ class PodeFsmNode(Node):
 
     def _on_follow_rejected(self, seq: int) -> None:
         with self._lock:
+            self._watch.result(seq, "rejected", time.monotonic())
             self._late.append((seq, "rejected"))
+
+    def _on_follow_accepted(self, seq: int) -> None:
+        with self._lock:
+            self._watch.accepted(seq, time.monotonic())
+
+    def _on_follow_feedback(self, seq: int) -> None:
+        with self._lock:
+            self._watch.feedback(seq)
+
+    # ---- 명령 유실 기록: WARN 로그와 detail 사유 코드 ----
+    def _note_lost(self, kind: str, seq: int, now: float) -> None:
+        self.get_logger().warn(lost_log(kind, seq))
+        self._detail = (lost_detail(kind, seq), now + DETAIL_S)
 
     def _on_follow_result(self, seq: int, outcome: str, code: int, lost: bool) -> None:
         with self._lock:
+            kind = self._watch.result(seq, outcome, time.monotonic(), lost)
+            if kind:
+                self._note_lost(kind, seq, time.monotonic())
             pose = self._pose()
             here = pose_here(pose)
             if lost:
@@ -589,6 +643,16 @@ class PodeFsmNode(Node):
             for seq in late_goal:
                 self._run(self._fsm.nav_goal_result(seq, "unavailable", now, here))
             self._note_nav_ready()
+            lost, stale = self._watch.due(now)
+            for seq in lost:
+                self._note_lost(H2, seq, now)
+            for seq in stale:
+                cmds = self._fsm.follow_stale(seq, now, here, self._obstacle)
+                again = [c.seq for c in cmds if isinstance(c, SendPath)]
+                if again:
+                    self.get_logger().warn(f"follow_path #{seq} got no feedback, resent as "
+                                           f"#{again[-1]}")
+                self._run(cmds)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
@@ -598,6 +662,25 @@ class PodeFsmNode(Node):
                 self._send_plans(self._plan.on_tick(self._fsm.nav_goal_segment(),
                                                     time.monotonic()))
             self._log_state()
+
+    # ---- 시작 자리 확인(G11): 재기는 잠금 밖, 결과 반영은 잠금 안 ----
+    def _check_start(self) -> None:
+        with self._lock:
+            if not self._alive:
+                return
+            pose = self._pose() if self._nav_ready else None
+            peers = list(self._peer_xy)
+        out = self._start.step(time.monotonic(), pose_here(pose), peers)
+        emit_logs(self.get_logger(), out)  # initialpose는 StartWatch가 이미 보냈다
+        with self._lock:
+            hold = self._start.check.hold
+            self._fsm.set_start_hold(hold)
+            self._start_note = self._start.check.note
+            for item in out:
+                if isinstance(item, Log) and item.text.startswith(START_RECOVERED):
+                    self._detail = (item.text, time.monotonic() + DETAIL_S)
+        if not hold:
+            self._start_timer.cancel()
 
     # ---- 복구 상태 변화 로그 ----
     def _log_state(self) -> None:
@@ -629,6 +712,11 @@ class PodeFsmNode(Node):
                              local_yield=step, boot_id=admin.boot_id, lock=admin.lock,
                              mode=admin.mode, forced=list(admin.forced),
                              last_request_id=admin.last_request_id)
+            text, until = self._detail
+            if time.monotonic() < until:
+                msg.detail = text
+            if self._start_note:
+                msg.detail = self._start_note
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])

@@ -493,3 +493,10 @@ def test_a_job_due_in_the_tick_that_finds_the_heartbeat_lost_ends_heartbeat_lost
     finally:
         node_mod.time.monotonic = real_monotonic
         node.destroy_node()
+
+
+def test_no_motion_skips_the_start_check_even_when_loc_trust_is_on(rclpy_session, tmp_path):
+    # 동작 없음은 라이다 · AMCL이 없다: 시작 자리 확인을 켜도 기다리지 않고 IDLE
+    state = run(rclpy_session, tmp_path, no_motion, lambda fleet: fleet.last().state,
+                loc_trust=True)
+    assert state == RobotState.STATE_IDLE

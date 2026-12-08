@@ -23,6 +23,10 @@ REJECT_NOT_READY = "NOT_READY"
 REJECT_ORDER_STATE = "ORDER_STATE"
 REJECT_LOCK_RELEASED = "LOCK_RELEASED"
 
+# 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
+START_POSE_SUSPECT = "START_POSE_SUSPECT"
+START_POSE_RECOVERED = "START_POSE_RECOVERED"
+
 
 @dataclass(frozen=True)
 class OrderRecord:
@@ -43,6 +47,8 @@ class MoveCmd:
     final_goal: bool = True
     mode: str = "follow_path"
     priority: int = -1
+    # 취소를 빼고 이 goal로 덮어쓴 앞 이동 goal 번호(skip_cancel_before_move). 못 가면 노드가 취소한다
+    replaces: tuple = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -96,6 +102,7 @@ class MoveOrderCmd:
     base: tuple = ()
     horizon: tuple = ()
     priority: int = -1
+    replaces: tuple = field(default=(), repr=False)
 
 
 # ---- 도킹, 취소, 채우기, 교환, 주문 보고 명령 ----

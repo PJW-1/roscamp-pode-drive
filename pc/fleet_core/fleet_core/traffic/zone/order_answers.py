@@ -57,6 +57,18 @@ class OrderAnswers:
             if not pts or math.dist(pts[-1], p) > 1e-9:
                 pts.append(p)
         if len(pts) >= 2:
+            mo = m.move_order
+            if mo is None or order_id != mo.id or all(c[0] != seq_id for c in mo.cuts[:mo.given]):
+                # 지금 그 로봇에 걸린 주문 · 조각이 아니면 받지 않는다. 같은 (주문, 조각)은 한 번만 알린다
+                if (order_id, seq_id) not in m.plan_dropped:
+                    if len(m.plan_dropped) >= 256:
+                        m.plan_dropped.clear()  # 오래 도는 관제에서 한없이 쌓이지 않게
+                    m.plan_dropped.add((order_id, seq_id))
+                    now_at = mo.id if mo is not None else "none"
+                    self._event("WARN", "MOVE_PLAN_STALE",
+                                f"path of order {order_id} seq {seq_id} dropped, robot holds "
+                                f"order {now_at}", m.name)
+                return
             m.plan = MovePlan(order_id, seq_id, tuple(pts), self._clock())
         elif not points and m.plan is not None and (m.plan.order_id, m.plan.seq) == (order_id,
                                                                                        seq_id):

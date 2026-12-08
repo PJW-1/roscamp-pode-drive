@@ -58,6 +58,25 @@ class MovePlan:
     at: float
 
 
+# ---- 지금 조각의 남은 거리 기록(결정에 쓰지 않는다) ----
+@dataclass(frozen=True)
+class LegLeft:
+    robot: str
+    order_id: str
+    seq: int
+    mode: str
+    straight_m: float  # 끝점을 잇는 직선(지금 ETA와 같은 거리)
+    path_m: float | None  # 보고받은 경로 또는 edge 꺾은선. 쓸 것이 없으면 None
+    source: str  # path, edge, line
+    left_m: float
+    straight_s: float
+    eta_s: float
+    # 끝 보정(nav_goal만): 다음 조각을 보냈으면 -nav_pass_m 만큼의 시간, 아니면 끝에서 도는 시간
+    end_s: float = 0.0
+    done_m: float = 0.0  # 조각을 끝냈다고 알릴 때까지 남은 거리(left_m - 넘어가는 거리)
+    done_s: float = 0.0  # eta_s + end_s (0 아래로 내려가지 않는다)
+
+
 # ---- 배차 기록 ----
 @dataclass
 class Dispatch:
@@ -140,6 +159,8 @@ class Robot:
     goal: Goal | None = None
     move_order: MoveOrder | None = None
     plan: MovePlan | None = None
+    plan_dropped: set = field(default_factory=set)  # 버리고 이미 알린 경로의 (주문, 조각)
+    spot_wait: object = None  # 곧 비워질 대기 자리 기다림 기록(spot_wait.SpotWait)
     base_until: float = 0.0
     attempts: int = 0
     dock_tries: int = 0

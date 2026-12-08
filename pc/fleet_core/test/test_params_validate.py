@@ -37,9 +37,36 @@ def test_the_shipped_file_loads():
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
-                                  "clean_wait_run_mode", "clean_band_from_plan",
-                                  "clean_plan_max_age_s", "clean_plan_off_m"})
-    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
+                                  "clean_wait_run_mode", "clean_wait_first_order",
+                                  "clean_band_from_plan", "clean_plan_max_age_s",
+                                  "clean_plan_off_m",
+                                  "skip_cancel_before_move",
+                                  "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
+                                  "queue_spot_wait_max_s", "swap_timeout_by_arm",
+                                  "report_retry_max_s"})
+    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
+
+
+# ---- skip_cancel_before_move: 이동 취소 빼기(명령 유실 H1 · H2)는 기본 끔 ----
+def test_the_shipped_file_keeps_the_cancel_before_a_move():
+    assert SHIPPED["skip_cancel_before_move"] is False
+    assert load_params().skip_cancel_before_move is False
+
+
+def test_an_old_file_without_skip_cancel_before_move_reads_as_off(tmp_path):
+    assert load_params(write(tmp_path, without("skip_cancel_before_move"))
+                       ).skip_cancel_before_move is False
+
+
+# ---- eta_from_plan은 기본 켬(12-07 사용자 결정), queue_spot_wait는 기본 끔 ----
+def test_the_shipped_file_and_an_old_file_turn_the_plan_eta_on(tmp_path):
+    assert SHIPPED["eta_from_plan"] is True and load_params().eta_from_plan is True
+    assert load_params(write(tmp_path, without("eta_from_plan"))).eta_from_plan is True
+
+
+def test_the_shipped_file_and_an_old_file_keep_the_spot_wait_off(tmp_path):
+    assert SHIPPED["queue_spot_wait"] is False and load_params().queue_spot_wait is False
+    assert load_params(write(tmp_path, without("queue_spot_wait"))).queue_spot_wait is False
 
 
 # ---- clean_edge_every: 가장자리 한 바퀴(FollowWall)는 기본 끔 ----
@@ -83,7 +110,8 @@ def test_a_negative_clean_edge_every_is_an_error(tmp_path):
 
 def test_optional_keys_have_a_code_default():
     for name in OPTIONAL:
-        assert FIELDS[name].default is not dataclasses.MISSING
+        assert (FIELDS[name].default is not dataclasses.MISSING
+                or FIELDS[name].default_factory is not dataclasses.MISSING)
 
 
 @pytest.mark.parametrize("key", ["stall_s", "idle_watch_s", "silent_limit_s", "start_limit_s"])
@@ -331,6 +359,40 @@ def test_the_lost_dock_heading_tolerance_is_a_positive_angle(tmp_path, bad):
         load_params(write(tmp_path, {**SHIPPED, "lost_dock_yaw_deg": bad}))
 
 
+# ---- clean_wait_run_mode: 기본 끔, 키 없는 옛 파일도 끔 ----
+def test_the_shipped_file_does_not_wait_for_a_run_mode():
+    assert SHIPPED["clean_wait_run_mode"] is False
+
+
+def test_an_old_file_without_clean_wait_run_mode_does_not_wait(tmp_path):
+    assert load_params(write(tmp_path, without("clean_wait_run_mode"))).clean_wait_run_mode is False
+
+
+# ---- clean_wait_first_order: 기본 끔, 키 없는 옛 파일도 끔 ----
+def test_the_shipped_file_does_not_wait_for_the_first_order():
+    assert SHIPPED["clean_wait_first_order"] is False
+
+
+def test_an_old_file_without_clean_wait_first_order_does_not_wait(tmp_path):
+    params = load_params(write(tmp_path, without("clean_wait_first_order")))
+    assert params.clean_wait_first_order is False
+
+
+def test_swap_timeout_by_arm_is_optional_and_defaults_to_empty(tmp_path):
+    assert "swap_timeout_by_arm" not in SHIPPED
+    assert load_params(write(tmp_path, SHIPPED)).swap_timeout_by_arm == {}
+    given = load_params(write(tmp_path, {**SHIPPED, "swap_timeout_by_arm": {"arm_ship": 90}}))
+    assert given.swap_timeout_by_arm == {"arm_ship": 90}
+
+
+@pytest.mark.parametrize("bad", [[1], "arm_ship", {"arm_ship": 0}, {"arm_ship": -1.0},
+                                 {"arm_ship": math.inf}, {"arm_ship": True},
+                                 {"arm_ship": "90"}, {1: 90.0}])
+def test_swap_timeout_by_arm_must_map_names_to_positive_finite_seconds(tmp_path, bad):
+    with pytest.raises(ValueError, match="swap_timeout_by_arm"):
+        load_params(write(tmp_path, {**SHIPPED, "swap_timeout_by_arm": bad}))
+
+
 def test_the_cancel_warning_waits_as_long_as_the_core_waits_for_an_arm():
     """노드의 CANCEL_UNCONFIRMED는 코어가 아직 기다리는 팔을 일찍 부르면 안 된다.
     재시도 간격이 ±20%로 흔들리므로 가장 짧은 경우로 본다(IR-41)."""
@@ -357,12 +419,3 @@ def test_report_retry_defaults_follow_ir40():
 def test_report_retry_max_is_not_below_the_first(tmp_path):
     with pytest.raises(ValueError, match="report_retry_max_s"):
         load_params(write(tmp_path, {**SHIPPED, "report_retry_s": 4.0, "report_retry_max_s": 2.0}))
-
-
-# ---- clean_wait_run_mode: 기본 끔, 키 없는 옛 파일도 끔 ----
-def test_the_shipped_file_does_not_wait_for_a_run_mode():
-    assert SHIPPED["clean_wait_run_mode"] is False
-
-
-def test_an_old_file_without_clean_wait_run_mode_does_not_wait(tmp_path):
-    assert load_params(write(tmp_path, without("clean_wait_run_mode"))).clean_wait_run_mode is False

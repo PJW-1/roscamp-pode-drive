@@ -46,6 +46,7 @@ from fleet_interfaces.msg import (
 )
 from fleet_interfaces.srv import (
     CheckClear,
+    CheckStock,
     ConfirmClear,
     ForceInput,
     Hello,
@@ -101,6 +102,8 @@ from fleet_manager.robot_calls import (
     CallParams,
     RobotCalls,
 )
+from fleet_manager.stock_check import LIMIT_S as STOCK_LIMIT_S
+from fleet_manager.stock_check import StockChecks, shortfall
 
 
 SLOW_TICK_WARN_S = 5.0  # 느린 틱 경고 사이 최소 간격
@@ -190,6 +193,8 @@ class FleetManagerNode(Node):
         self._last_zones = None
         self._last_assignments = None
         self._pode_states = {}
+        self._lost_notes: dict[str, str] = {}
+        self._replaced: dict = {}
         self._arm_states = {}
         self._arm_fed = {}
         self._arm_lost = set()  # 상태가 끊겨 코어에 알린 팔
@@ -276,6 +281,10 @@ class FleetManagerNode(Node):
                 self._swap[station.id] = ActionClient(
                     self, SwapBasket, name("swap_basket", arm=station.server),
                     callback_group=inbox)
+        # 담기 전 결품 확인: 브리지에 서버가 없으면 확인 없이 보낸다 (W-40)
+        self._stock_client = self.create_client(CheckStock, name("check_stock"),
+                                                callback_group=inbox)
+        self._stock = StockChecks()
         # 순서 HELLO · TRIP · ORDER · COMMAND. Node가 이미 self._clients를 쓰므로 다른 이름.
         # COMMAND는 /bridge/report_command(관리 명령 결과 2단계, IR-60). 다른 보고와 같이 Hello로
         # epoch를 받은 뒤에만 보내고, 답을 기다리는 요청 수 한도(IR-41)에는 세지 않는다.
@@ -388,6 +397,11 @@ class FleetManagerNode(Node):
                                      adapters.robot_report_id(msg),
                                      *adapters.robot_obstacle(msg),
                                      adapters.robot_local_yield(msg))
+            # 같은 사유는 3 s 동안 실려 오므로 바뀔 때 한 번만 넘긴다
+            note = adapters.robot_lost_note(msg)
+            if note and note != self._lost_notes.get(robot):
+                self.core.on_robot_note(robot, note)
+            self._lost_notes[robot] = note
 
     def _on_move_plan(self, robot, msg: MovePlan) -> None:
         if self.silent() or not self._reachable(robot):
@@ -737,6 +751,7 @@ class FleetManagerNode(Node):
                 self._dispatch(command, now)
             # 코어가 낸 취소 · 타임아웃을 먼저 처리한 뒤 보낸다
             self._release_fills()
+            self._step_stock_checks(time.monotonic())
             self._retry_cancels(now)
             self._flush_reports(now)
             self._publish_snapshots(now)
@@ -881,11 +896,13 @@ class FleetManagerNode(Node):
     def _dispatch(self, command, now: float) -> None:
         match command:
             case MoveCmd():
+                self._hold_replaced(command)
                 self._send(self._move[command.robot], adapters.move_goal(command),
                            (command.robot, command.goal_id), self._move_done,
                            self._robot_rejected)
             case MoveOrderCmd():
                 key = (command.robot, command.goal_id)
+                self._hold_replaced(command)
                 self._send(self._move[command.robot], adapters.move_order_goal(command), key,
                            self._move_done, self._robot_rejected,
                            feedback=partial(self._post, self._on_move_feedback, key))
@@ -922,7 +939,7 @@ class FleetManagerNode(Node):
     def _fill_or_hold(self, command) -> None:
         waiting = self._arms_waiting(command)
         if not waiting:
-            self._send_fill(command)
+            self._check_then_send(command)
             return
         self._held_fills.append(command)
         self.get_logger().info(
@@ -941,7 +958,7 @@ class FleetManagerNode(Node):
         ready = [c for c in live if not self._arms_waiting(c)]
         self._held_fills = [c for c in live if all(c is not r for r in ready)]
         for command in ready:
-            self._send_fill(command)
+            self._check_then_send(command)
 
     def _send_fill(self, command) -> None:
         server = self.site.stations[command.station_id].server
@@ -958,7 +975,89 @@ class FleetManagerNode(Node):
                 self._held_fills.remove(held)
                 self.core.on_fill_result(held.goal_id, False, {}, {}, CANCELED)
                 return True
-        return False
+        checked = self._stock.command(command.goal_id)
+        if checked is None or self.site.stations[checked.station_id].server != command.robot:
+            return False
+        self._drop_stock_future(self._stock.take(command.goal_id)[1])
+        self.core.on_fill_result(command.goal_id, False, {}, {}, CANCELED)
+        return True
+
+    # ---- 담기 전 결품 확인 (W-40 · PI-28): 모자라면 보내지 않고 OUT_OF_STOCK 결과로 끝낸다 ----
+    def _check_then_send(self, command) -> None:
+        if not self._stock_client.service_is_ready():
+            self._send_fill(command)
+            return
+        try:
+            future = self._stock_client.call_async(adapters.check_stock_request(command))
+        except Exception as exc:  # noqa: BLE001
+            self._stock_unanswered(command, f"check_stock was not sent: {exc}")
+            return
+        self._stock.ask(command, future, time.monotonic())
+        future.add_done_callback(partial(self._stock_arrived, command.goal_id))
+
+    def _stock_arrived(self, goal_id, future) -> None:
+        """3초 판정은 처리 시각이 아니라 답이 온 시각으로 한다."""
+        self._post(self._stock_answered, goal_id, future, time.monotonic())
+
+    def _stock_answered(self, goal_id, future, arrived_at: float) -> None:
+        check = self._stock.answered(goal_id, future)
+        if check is None:
+            return  # 한도가 지났거나 취소 · 포기로 버린 확인
+        command = check.command
+        if not self.core.arm.holds(goal_id):
+            # 같은 inbox 묶음에서 팔 ERROR · 초기화로 코어가 먼저 포기했다
+            self.get_logger().info(f"fill goal {goal_id} stock answer dropped: "
+                                   "the core gave the job up")
+            return
+        if arrived_at - check.asked_at > STOCK_LIMIT_S:
+            self._stock_unanswered(command, f"no stock answer within {STOCK_LIMIT_S:.0f} s")
+            return
+        try:
+            accepted, available, reason = adapters.check_stock_answer(future.result())
+        except Exception as exc:  # noqa: BLE001
+            self._stock_unanswered(command, f"check_stock got no reply: {exc}")
+            return
+        if not accepted:
+            self._stock_unanswered(command, f"check_stock refused: {reason}".rstrip())
+            return
+        short = shortfall(command.items, available)
+        if not short:
+            if self._arms_waiting(command):
+                # 확인 중 모드가 바뀌면 팔이 새 모드를 보고할 때까지 다시 잡아 둔다 (PI-20)
+                self._fill_or_hold(command)
+                return
+            self._send_fill(command)
+            return
+        text = ", ".join(f"{kind} {count}" for kind, count in sorted(short.items()))
+        self._dispatch(EventOut(
+            "WARN", FillBasket.Result.REASON_OUT_OF_STOCK,
+            f"fill goal {command.goal_id} for {command.order_id} not sent, short: {text}",
+            command.robot), self._now())
+        # 보내지 않은 담기: placed는 비고 missing은 모자란 수, 다음 판단은 주문 코어
+        self.core.on_fill_result(command.goal_id, False, {}, short,
+                                 FillBasket.Result.REASON_OUT_OF_STOCK)
+
+    def _stock_unanswered(self, command, why: str) -> None:
+        """IR-40: 다시 보내지 않고 담기를 잡아 둔 채 알린다."""
+        self._stock.hold(command)
+        self._dispatch(EventOut(
+            "WARN", "STOCK_CHECK_NO_ANSWER",
+            f"fill goal {command.goal_id} for {command.order_id} waits: {why}",
+            command.robot), self._now())
+
+    def _step_stock_checks(self, now: float) -> None:
+        for check in self._stock.expired(now):
+            self._drop_stock_future(check.future)
+            self._stock_unanswered(check.command, f"no stock answer within {STOCK_LIMIT_S:.0f} s")
+        # 팔 ERROR · 초기화로 코어가 포기한 담기는 확인도 버린다
+        for command, future in self._stock.given_up(self.core.arm.holds):
+            self._drop_stock_future(future)
+            self.get_logger().info(f"fill goal {command.goal_id} stock check dropped: "
+                                   "the core gave the job up")
+
+    def _drop_stock_future(self, future) -> None:
+        if future is not None and not future.done():
+            self._stock_client.remove_pending_request(future)
 
     def report_command(self, request_id: str, command: str, target: str, result: str,
                        reason: str = "", detail: str = "") -> None:
@@ -1017,16 +1116,31 @@ class FleetManagerNode(Node):
         # key[1] = goal_id. 메시지 → 값 바꾸기는 adapters.fill_feedback 한 곳에 둔다(종류별 placed 포함)
         self.core.on_fill_feedback(key[1], *adapters.fill_feedback(msg.feedback))
 
+    # ---- 취소를 뺀 새 이동이 못 가면 그 앞 이동 goal을 그때 취소한다 ----
+    def _hold_replaced(self, command) -> None:
+        if command.replaces:
+            self._replaced[(command.robot, command.goal_id)] = command.replaces
+
+    def _cancel_replaced(self, key) -> None:
+        now = self._now()
+        for goal_id in self._replaced.pop(key, ()):
+            self._goals.cancel((key[0], goal_id), now)
+
     def _send(self, client, goal, key, on_result, on_rejected, feedback=None) -> None:
         if not client.server_is_ready():
+            self._cancel_replaced(key)
             if on_rejected == self._robot_rejected:
                 self.core.on_goal_not_sent(key[0], key[1])
             else:
                 on_rejected(key)
             return
         self._goals.sent(key)
-        future = (client.send_goal_async(goal, feedback_callback=feedback) if feedback
-                  else client.send_goal_async(goal))
+        try:
+            future = (client.send_goal_async(goal, feedback_callback=feedback) if feedback
+                      else client.send_goal_async(goal))
+        except Exception:
+            self._cancel_replaced(key)
+            raise
         future.add_done_callback(
             partial(self._post, self._goal_response, key, on_result, on_rejected))
 
@@ -1036,12 +1150,15 @@ class FleetManagerNode(Node):
         except Exception as exc:
             self.get_logger().error(f"goal {key} failed to send: {exc}")
             self._goals.finished(key)
+            self._cancel_replaced(key)
             on_rejected(key)
             return
         if not handle.accepted:
             self._goals.finished(key)
+            self._cancel_replaced(key)
             on_rejected(key)
             return
+        self._replaced.pop(key, None)
         self._goals.accepted(key, handle)
         handle.get_result_async().add_done_callback(
             partial(self._post, self._goal_result, key, on_result, on_rejected))

@@ -20,8 +20,8 @@
 | `pc_env.sh` | PC 터미널에서 source한다. `/opt/ros/jazzy/setup.bash`와 PC 작업공간 `~/ros2camp/nav2fleet_ws/install/setup.bash`를 읽고(`ROS_SETUP`, `NAV2FLEET_WS_SETUP`로 바꿀 수 있다) `net.sh`를 읽는다. 관제 터미널은 `source tools/real_pode/pc_env.sh`, ros2 명령 터미널은 `SUPER=1 source tools/real_pode/pc_env.sh`. 작업공간 setup 파일이 없으면 경고만 내고 ROS만 읽은 채 계속한다. 그 경고가 보이면 PC 작업공간을 먼저 빌드한다(ROS setup이 없거나 실패, 작업공간 setup이 있는데 실패, `net.sh`를 못 읽으면 `return 1`). 새 bash 터미널에서 쓴다(PC 작업공간 setup이 `/opt/ros/jazzy`, `~/pinky_pro`, `~/ros2_ws`를 같이 읽어서, 다른 작업공간을 읽은 터미널이면 섞일 수 있다) |
 | `discovery_server.sh` | PC에서 실행한다. ROS를 읽고 `fastdds discovery -i 0 -p 11811`을 앞에서 돌린다. 끌 때는 Ctrl+C(이 도구는 sh, python, 서버 프로그램이 겹쳐 있어서 PID 하나에 TERM을 보내면 서버가 남을 수 있다) |
 | `rviz_pc.sh` | PC에서 `tools/real_pode/rviz_pc.sh pode1 pode2`로 RViz를 띄운다. 안에서 `SUPER=1`로 `pc_env.sh`를 읽는다. `DISCOVERY_SERVER=off tools/real_pode/rviz_pc.sh ...`도 된다. `RVIZ_MODE`로 창을 고른다: 비우면 `all`(전체 창과 로봇별 창), `overview`는 전체 창만, `robots`는 로봇별 창만 |
-| `deploy.sh ROBOT_HOST` | PC에서: 커밋된 HEAD의 패키지를 `ROBOT:~/nav2fleet_ws/src/<저장소 경로>/`에, 이 폴더(지도 포함)를 `ROBOT:~/nav2fleet_real/`에 복사한다. 빌드와 실행은 하지 않는다 |
-| `maps/` | AMCL(`map_fine`)의 기본은 도면 1 cm 지도 `arena_v7_fine`이다(2026-11-25부터, 시뮬과 같다. 근거 `docs/report_2026-11-25_amcl_map_replay.md`). `arena_real_slam`은 옛 실물 SLAM 지도(0.5 cm, 2026-11-17)로, 되돌릴 때 `map_fine:=`로 준다. 나머지는 실측 진열대로 그린 v7 지도다(개인 레포의 시뮬 도구 `fleet_gz_sim.arena --layout v7 --real`로 만들어 복사했다. 팀 레포에는 이 도구가 없다): `arena_v7_a`(전역 costmap 2.5 cm, 2026-11-17 결정), `arena_v7_keepout`, `arena_v7_fine`(1 cm 도면 지도, AMCL 기본), `arena_v7_a1`(1 cm costmap 후보, `arena_v7_a`와 같은 칠하기 규칙이라 그림은 `arena_v7_fine`과 같다. 2026-11-24 추가, launch 기본값은 그대로). `arena_v7`(5 cm)은 비교용으로 남긴다. 진열대는 2026-11-25 줄자 값으로 그렸다: 좌표는 벽 아래 단차 면 기준이고, lidar 높이 벽 면에서 잰 값에서 단차 0.006을 뺐다. A x 0.654~1.574, y 0.754~0.794, 남쪽 둘 x 0.704~1.014와 1.264~1.574, y 0.364~0.404(두께 모두 4 cm). 급행 줄은 y 0.882다(`docs/report_2026-11-25_arena_step_tape.md`) |
+| `deploy.sh ROBOT_HOST` | PC에서: 커밋된 HEAD의 패키지를 `ROBOT:~/nav2fleet_ws/src/<저장소 경로>/`에, 이 폴더(지도 포함)를 `ROBOT:~/nav2fleet_real/`에 복사한다. 빌드와 실행은 하지 않는다. `WITH_RL=1`이면 RL controller도 보내고 그것만 빌드한다(아래 "RL 정책으로 달려 보기") |
+| `maps/` | AMCL(`map_fine`)의 기본은 도면 1 cm 지도 `arena_v7_fine`이다(2026-11-25부터, 시뮬과 같다. 근거 `docs/report_2026-11-25_amcl_map_replay.md`). `arena_real_slam`은 옛 실물 SLAM 지도(0.5 cm, 2026-11-17)로, 되돌릴 때 `map_fine:=`로 준다. 나머지는 실측 진열대로 그린 v7 지도다(`python3 -m fleet_gz_sim.arena --layout v7 --real --out /tmp/real_v7`로 만들고 `/tmp/real_v7/maps/`의 지도를 복사한다): `arena_v7_a`(전역 costmap 2.5 cm, 2026-11-17 결정), `arena_v7_keepout`, `arena_v7_fine`(1 cm 도면 지도, AMCL 기본), `arena_v7_a1`(1 cm costmap 후보, `arena_v7_a`와 같은 칠하기 규칙이라 그림은 `arena_v7_fine`과 같다. 2026-11-24 추가, launch 기본값은 그대로). `arena_v7`(5 cm)은 비교용으로 남긴다. 진열대는 2026-11-25 줄자 값으로 그렸다: 좌표는 벽 아래 단차 면 기준이고, lidar 높이 벽 면에서 잰 값에서 단차 0.006을 뺐다. A x 0.654~1.574, y 0.754~0.794, 남쪽 둘 x 0.704~1.014와 1.264~1.574, y 0.364~0.404(두께 모두 4 cm). 급행 줄은 y 0.882다(`docs/report_2026-11-25_arena_step_tape.md`) |
 
 ## 왜 속도 사본이 따로 있나
 
@@ -101,6 +101,91 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
   `NO_MOTION=1 ./start.sh pode2 X Y YAW`로 바꿀 수 있다. `PEER_ROBOTS`, `DOCK_STUB`, `FIXED_LINE_CHECK`, `PLAN_KEEP`과 함께
   주면 거절한다(종료 2). 내릴 때는 `./stop.sh`.
 
+## RL 정책으로 달려 보기
+
+**이 길은 아직 로봇에서 돌려 보지 않았다.** PC에서는 스크립트를 대역 ssh·rsync·ros2로만 시험했다
+(`tools/test/test_real_pode_rl.py`). 아무것도 주지 않으면 배포와 시작은 예전과 똑같다.
+
+- `WITH_RL=1 deploy.sh HOST`: 먼저 로봇에 `onnxruntime_vendor`와 `nav2_rotation_shim_controller`가 있는지 보고, 없으면 설치 방법을 찍고 아무것도 바꾸지 않은 채 끝난다(종료 1).
+  있으면 평소 복사에 더해 `pode/pode_rl_controller`와 `sim/fleet_gz_sim/nav_overrides/follow_path_rl.yaml`을
+  `~/nav2fleet_ws/src/` 아래 같은 경로로 보내고, 로봇에서 `pode_rl_controller`만 빌드한다(`-j1`, gtest 없이 `-DBUILD_TESTING=OFF`).
+- `RL_POLICY=<정책> start.sh ...`: `make_params.py --rl-policy <정책>`이 `params/nav2_params.yaml`에 `FollowPathRL`(RotationShim으로 감싼 정책)과
+  `FollowPathRLAlone`(감싸지 않은 정책)을 더한다. 값은 모두 시뮬 파일 `follow_path_rl.yaml`에서 가져오고 `policy`만 바꾼다.
+  정책 이름이 틀리거나 폴더에 `policy.onnx`, `policy_spec.json`이 없으면 아무것도 띄우지 않는다. Nav2 `log_level`은 info로 올라간다(시간 로그가 INFO라서. Nav2 노드 전체가 올라가 기록이 늘어난다).
+- `RL_POLICY=<정책> RL_SCAN_MASK="lo,hi,lo,hi,..." start.sh ...`: RL 정책이 보는
+  scan에서 이 각도의 빔을 "반환 없음"으로 바꾼다
+  (트레이 기둥처럼 로봇이 자기 몸을 보는 각).
+  `make_params.py --rl-scan-mask`가 RL 블록 둘의 `policy` 줄 다음에
+  `scan_mask_deg: [140.0, 147.0, ...]`를 더한다.
+  기본은 꺼짐이다(비면 params가 예전과 같다).
+  값은 쉼표로 나눈 도 단위 쌍이다
+  (base 기준, 쌍마다 `-180 <= lo < hi <= 180`, 180을 넘는 구간은 둘로 나눈다).
+  틀린 값이거나 `RL_POLICY` 없이 주면 아무것도 띄우지 않는다.
+  `NO_MOTION=1`과는 같이 받지 않는다.
+  값을 넣기 전에 `docs/worklog_rl_tracks_2026-11-26.md` 29절, 31절, 33절을 읽는다
+  (넓게 가리면 정책이 크게 나빠진 Isaac 평가 결과가 있고,
+  좁게 가린 값도 실물 bag의 scan에서는 남긴 레이가 자주 비어 맞지 않았다).
+- `RL_POLICY=<정책> RL_SCAN_MASK="lo,hi,..." RL_SCAN_MASK_FILL=1 start.sh ...`:
+  가림 때문에 쓸 수 있는 레이가 하나도 남지 않은 10도 관측 섹터를
+  양쪽으로 넷 안에서 가장 가까운, 비지 않은 섹터의 값 가운데 작은 쪽으로 채운다.
+  `make_params.py --rl-scan-mask-fill`이 RL 블록 둘의 `scan_mask_deg` 줄 다음에
+  `scan_mask_fill: true`를 더한다.
+  기본은 꺼짐이다(비었거나 0이면 params가 예전과 같다).
+  1 말고 다른 값은 거절한다.
+  `RL_SCAN_MASK`가 있어야 하고, 없이 주면 아무것도 띄우지 않는다.
+  `NO_MOTION=1`과는 같이 받지 않는다.
+  값을 넣기 전에 `docs/worklog_rl_tracks_2026-11-26.md` 34절을 읽는다
+  (Isaac 평가와 실물 bag의 scan에서만 확인했고 로봇에서 돌려 본 적은 없다).
+  확인한 조합은 `RL_SCAN_MASK="138,157,-152.5,-137" RL_SCAN_MASK_FILL=1`이다
+  (Isaac 평가에서 기둥이 없는 기준보다 성공 −1.22 %p, 가리지 않는 것보다 +2.83 %p).
+  **Gazebo 닫힌 고리 확인(같은 문서 35절과 37절, 기둥이 없는 시뮬 로봇)은 두 묶음이 갈렸다: 시연 조건 시나리오의 성공이
+  첫 묶음 2/5 대 가리지 않은 대조 5/5, 다시 돌린 묶음 7/10 대 6/10. 권하지도 막지도 않는다. 쓸지는 사용자가 정한다.**
+  이 넓은 가림을 `RL_SCAN_MASK_FILL` 없이 주면 섹터 둘이 통째로 비어 정책이 깨진다
+  (Isaac 평가의 성공 52.8 → 16.7 %. 시작 로그에 `covers every ray angle of sector(s)` 경고가 찍힌다).
+- 쓰는 controller는 그대로 FollowPathGoal(RPP)이다. `controller_selector`에 이름을 보낸 뒤의 Nav2 goal(navigate_to_pose)만 RL로 간다. 고정 경로(pode_fsm의 FollowPath 등)는 늘 RPP다.
+- RL controller는 start.sh의 SPEED를 따르지 않는다. 정책의 v_max(0.12 m/s, `nav_speed.yaml`보다 커질 수 없음)까지 낸다. SPEED를 0.12보다 낮게 주면 make_params.py가 WARNING을 찍는다.
+
+순서(한 대, 바퀴를 띄운 채 시작한다):
+
+1. 로봇: 돌던 것을 내린다. `~/nav2fleet_real/stop.sh`
+2. 로봇: ONNX Runtime 확인. `source /opt/ros/jazzy/setup.bash && ros2 pkg prefix onnxruntime_vendor && ls "$(ros2 pkg prefix onnxruntime_vendor)"/opt/onnxruntime_vendor/lib/`
+   (`libonnxruntime.so`가 보여야 한다). 없으면 `sudo apt update && sudo apt install ros-jazzy-onnxruntime-vendor`.
+   인터넷이 없으면 PC에서 `ros-jazzy-onnxruntime-vendor_0.1.1-1noble.20261026.232151_arm64.deb`(packages.ros.org pool)를 받아 scp한 뒤 `sudo apt install ./<deb>`.
+   shim도 있어야 한다: `ros2 pkg prefix nav2_rotation_shim_controller`. 없으면 `sudo apt install ros-jazzy-nav2-rotation-shim-controller`.
+   두 controller가 함께 실리므로 shim이 없으면 `FollowPathRLAlone`도 못 쓰고 controller_server가 뜨지 못한다고 본다(로봇에서 확인하지 않았다).
+3. PC(저장소 루트): `WITH_RL=1 tools/real_pode/deploy.sh pinky@<로봇 주소>`. 끝에 `pode_rl_controller` 빌드 결과가 나온다.
+4. 로봇: 나머지 패키지 빌드 `cd ~/nav2fleet_ws && colcon build` (평소와 같다).
+5. 로봇: bag을 먼저 켜고 RL을 더해 시작한다.
+   ```bash
+   ~/nav2fleet_real/bag_record.sh start pode1 <판 이름>
+   RL_POLICY=store_arena_acd3 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708
+   grep -E "Failed to load|FollowPathRL" ~/nav2fleet_real/logs/launch_*.log | tail
+   ```
+   `FollowPathRL <이름>: policy store_arena_acd3 (obs 44, ...` 꼴 줄이 controller 둘 몫으로 보여야 하고 "Failed to load"가 없어야 한다.
+6. RL로 바꾸기(PC는 `SUPER=1 source tools/real_pode/pc_env.sh`, 로봇은 `source ~/nav2fleet_real/env.sh` 뒤):
+   ```bash
+   ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_local --qos-reliability reliable \
+     /pode1/controller_selector std_msgs/msg/String "{data: FollowPathRL}"
+   ```
+   그다음 보내는 Nav2 goal부터 RL이다. 감싸지 않은 정책은 `{data: FollowPathRLAlone}`. QoS 두 옵션을 빼면 구독자를 기다리며 아무것도 보내지 않는다.
+   한 번만 보내는 `--once`는 시뮬에서 오류 없이 끝나고도 먹지 않은 적이 있다. goal 하나를 보낸 뒤 8번의 로그 줄이 나오는지 보고,
+   한 번도 없으면 RL로 가지 않은 것으로 보고 다시 보낸다. 그래도 없으면 5번의 `Failed to load`와 controller_server의 오류를 본다.
+7. RPP로 되돌리기: 같은 명령에 `{data: FollowPathGoal}`. 달리던 goal 안에서 바로 바뀌는지는 모르므로 goal을 취소하고 다시 보낸다.
+   급하면 goal 취소, 그래도 움직이면 `~/nav2fleet_real/stop.sh`.
+8. 시간 로그: `grep "FollowPathRL: " "$(ls -t ~/nav2fleet_real/logs/launch_*.log | head -1)" | tail`. 가장 새 로그만 본다(예전 실행의
+   로그가 같은 폴더에 남는다). 줄 앞의 시각이 방금 보낸 goal의 것인지도 본다. 앞으로 가는 동안 1초마다
+   `N calls, infer mean/max, call mean/max ... | scan age`(제자리에서 도는 동안에는 없다), 처음 한 번 `lidar rplidar_link in base_footprint ... yaw 3.142`.
+9. 끝나면 `~/nav2fleet_real/stop.sh`, `~/nav2fleet_real/bag_record.sh stop`. 다음 판을 RPP만으로 하려면 `RL_POLICY` 없이 start.sh를 다시 띄운다.
+
+적어 둘 것: 정책 이름과 커밋(`git rev-parse --short HEAD`), `infer`/`call`의 mean·max(µs), scan age, "Control loop missed its desired rate" 횟수
+(`grep -c` 로그), 같은 시간의 `vmstat 1` CPU, ControllerException·goal 실패 횟수와 그때 로봇 자리, RPP와 같은 출발·goal에서 견준 결과, bag 이름.
+
+알려진 위험(`docs/report_2026-11-24_rl_real_prep.md`):
+
+- 실물 스캔에는 로봇 몸 뒤 왼쪽(base 기준 약 150~153°) 0.075 m에 늘 점이 보인다(로봇 자기 몸으로 보임). 학습에 없던 점이라 정책의 회전 명령이 달라질 수 있다(오프라인 재생에서 목표 ω 차이 95 % 0.34 rad/s).
+- 스캔이 CPU가 바쁠 때 0.64 s까지 끊겼다. 플러그인은 스캔이 `scan_timeout` 0.5 s보다 오래되면 그 주기에 실패를 낸다.
+- Pi 4 CPU는 RPP만으로 평균 74~81 %(합류 81~92 %)였다. 추론과 log_level info가 더해진다. Pi 4의 추론 시간은 아직 재지 않았다.
+
 ## 알려진 한계
 
 - `stop.sh`는 그룹 안 어느 프로세스의 명령줄에 `real_pode.launch.py`나, `NO_MOTION=1 start.sh`가 쓰는 인자 순서의 `pode_fsm.launch.py namespace:=… no_motion:=true initial_x:=…`가 있는지만 본다. pid가 다시 쓰인 그룹에 그런 명령이 있으면 그 그룹도 내린다.
@@ -125,6 +210,7 @@ Isaac Lab의 로봇 응답과 무작위화 범위를 정하려고 실물 Pode의
 | `path_overlay.py` | `record`: Nav2와 관제가 모는 동안 `/<ns>/odom`, `/<ns>/amcl_pose`, `/<ns>/tf`의 map→odom을 CSV에 적는다. `overlay`: 기록을 v7 계획 경로 W→W_X→O_X→O(구역 지도 `fleet_map_v7.yaml`에서 읽음) 위에 그려 PNG로 저장하고, 모서리마다 바깥쪽으로 가장 많이 벗어난 거리(cm)와 경로 어디서든 가장 큰 옆 거리를 낸다. map→odom이 있으면 odom 자세를 그것으로 옮긴 촘촘한 궤적을, 없으면 amcl_pose를 쓴다 |
 | `scan_info.py` | `/<ns>/scan`을 몇 초 받아 빔 수, 각도 범위, 거리 범위, 주기(헤더 시각으로 셈), 유효 거리 비율을 JSON으로 낸다. Gazebo 기준값도 같이 적는다 |
 | `bringup_only.launch.py` | Nav2·pode_fsm 없이 제조사 bringup(`/<ns>` 안)과 `cmd_watchdog.py`만 띄운다. probe는 이것과 함께 쓴다 |
+| `gz_probe.launch.py`, `gz_step_probe.sh` | Gazebo Pode 한 대(Nav2 없음, 경기장 밖 빈 바닥 (5, 5))에 probe 네 묶음을 모두 돌리고 보고서를 `results/<날짜>/step_probe_gz/`에 쓴다 |
 
 ### probe 묶음과 거리 안전
 
@@ -172,3 +258,15 @@ Isaac Lab의 로봇 응답과 무작위화 범위를 정하려고 실물 Pode의
 - 실물 odom 속도는 제조사 bringup이 30 Hz마다 엔코더 차이로 계산한 값이다(바퀴 미끄러짐은 안 보인다). 바퀴 최고 100 rpm(약 0.28 m/s)에서 명령이 비율대로 잘린다.
 - `small_rot`은 양(+)의 ω만 잰다.
 - 실물 토픽 이름(`/<ns>/cmd_vel`, `/<ns>/odom`, `/<ns>/scan`, `/<ns>/amcl_pose`, `/<ns>/tf`)은 제조사 코드와 launch에서 읽은 것이고 실물에서 아직 확인하지 않았다. 처음에 `ros2 topic list`로 본다.
+
+### Gazebo에서 같은 측정
+
+작업공간을 빌드하고 source한 셸에서(도메인은 43~101, 6·12·48·50~59·61은 안 됨):
+
+```bash
+export ROS_DOMAIN_ID=63 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+tools/real_pode/gz_step_probe.sh                 # 화면 없이, 네 묶음 모두, results/<날짜>/step_probe_gz/
+GUI=true SETS="linear" PROBE_ARGS="--repeats 1" tools/real_pode/gz_step_probe.sh   # 짧게, 화면 켬
+```
+
+probe는 `--use-sim-time`으로 Gazebo 시계에 맞춰 돈다. 다른 무거운 작업이 돌면 실시간 비율이 떨어져 걸리는 시간이 늘고, 메시지 전달 지연이 시뮬 시각으로 커 보일 수 있으므로 PC가 한가할 때 잰다. Gazebo 모델은 DiffDrive 속도 ±1.0, 가속 ±2.0(이 상한은 선속도 m/s와 각속도 rad/s 모두에 걸린다. 그래서 angular 1.5 계단은 1.0에서 멈춘다), odom 30 Hz이고, 라이다 기준값은 640빔, 360°, 0.05~12 m, 10 Hz다(`sim/fleet_gz_sim/urdf/pode_sim.urdf.xacro`). 실물 값은 `scan_info.py`로 잰다.

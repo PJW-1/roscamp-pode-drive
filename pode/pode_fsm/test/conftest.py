@@ -54,6 +54,7 @@ class Harness:
 
     def params(self, **values):
         from rclpy.parameter import Parameter
+        values.setdefault("loc_trust", False)  # 시작 자리 확인은 기본 켬: 따로 보는 시험만 켠다
         return [Parameter(k, value=v) for k, v in values.items()]
 
     def close(self):

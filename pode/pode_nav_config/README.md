@@ -11,7 +11,7 @@ Pode 한 대의 Nav2 설정(파라미터, BT, launch, RViz). Pode Pi에서 names
 | `params/keepout.yaml` | keepout 덧붙임(기준(사용자)). `keepout_mask`가 있을 때만 launch가 덧붙인다: global costmap의 keepout 필터와 두 서버 설정 |
 | 회피 패키지(`avoidance_package`, 기본 `pode_avoidance`) | 회피 담당의 설정(추가 지시서 3의 7-1)은 그 패키지의 `params/avoidance.yaml`이다. 키는 `follow_path_goal`(`FollowPathGoal` 컨트롤러 안의 값), `vision_obstacles`(비전 관측원의 값), `peer_layer`(peer 층) 셋뿐이다. 다른 키가 있으면 launch가 뜨지 않고 시험이 실패한다. 회피 쪽 노드는 그 패키지의 `launch/avoidance.launch.py`가 띄운다. 나머지 설정은 사용자의 것이고 `nav2_params.yaml`에 있다 |
 | `launch/pode_nav_params.py` | 두 파일을 모으는 순수 함수(`with_avoidance`, `with_peers`, `foreign_keys`). ROS 없이 돈다 |
-| `launch/nav2.launch.py` | 지도 서버 둘, AMCL, controller, planner, behavior, bt_navigator, lifecycle manager 둘. `keepout_mask`가 있으면 keepout 마스크 서버, 필터 정보 서버, 그 lifecycle manager를 더한다. `plan_keep`(기본 true, 11-26부터)이 켜져 있으면 길 유지 노드 `plan_keep`(`pode_plan_keep`)을 프로세스로 띄우고(`respawn`) 행동 트리를 `_keep` 갈래로 바꾼다. `plan_keep_node:=false`면 노드는 띄우지 않는다(다른 프로세스가 `compute_path_keep`을 낼 때. Gazebo 세 대는 `sim_stand_in` 안). `bt_xml`을 주면 그 트리를 쓴다 |
+| `launch/nav2.launch.py` | 지도 서버 둘, AMCL, controller, planner, behavior, bt_navigator, lifecycle manager 둘. `keepout_mask`가 있으면 keepout 마스크 서버, 필터 정보 서버, 그 lifecycle manager를 더한다. `plan_keep`(기본 true, 11-26부터)이 켜져 있으면 길 유지 노드 `plan_keep`(`pode_plan_keep`)을 프로세스로 띄우고(`respawn`) 행동 트리를 `_keep` 갈래로 바꾼다. `plan_keep_node:=false`면 노드는 띄우지 않는다(다른 프로세스가 `compute_path_keep`을 낼 때. Gazebo 세 대는 `sim_stand_in` 안). `bt_xml`을 주면 그 트리를 쓴다. 켜는 순서(12-06 G12): `plan_keep`이 켜져 있으면 주행 쪽 lifecycle manager는 autostart 없이 뜨고, launch 안의 `StartAfterServer`(`launch/start_order.py`)가 `compute_path_keep` 서버를 본 뒤에 켠다(bt_navigator가 트리를 읽다 `Error loading XML`로 실패하지 않게). `bt_after_plan_keep:=false`면 예전 순서다. 시험용 `plan_keep_delay_s`는 길 유지 노드를 늦게 띄운다(`results/2026-12-06/bt_start_order/README.md`) |
 | `rviz/pode_nav.rviz` | 지도, 로봇, 라이다, costmap, AMCL 입자, 따라가는 경로. `<robot_namespace>`는 띄울 때 바꾼다 |
 
 ## 구성
@@ -33,9 +33,9 @@ Pode 한 대의 Nav2 설정(파라미터, BT, launch, RViz). Pode Pi에서 names
 ## 실행
 
 ```bash
-M=tools/real_pode/maps   # 실물 키트 지도, v7 배치(1.98 x 0.99 m)
+M=sim/fleet_gz_sim/maps   # v7 배치(1.98 x 0.99 m)
 ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 \
-    map:=$M/arena_v7_a.yaml map_fine:=$M/arena_v7_fine.yaml \
+    map:=$M/arena_v7.yaml map_fine:=$M/arena_v7_fine.yaml \
     keepout_mask:=$M/arena_v7_keepout.yaml \
     initial_x:=0.12 initial_y:=0.10 initial_yaw:=1.5708   # P-1, 북쪽
 ```
@@ -48,7 +48,7 @@ ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 \
 
 `use_composition:=true`를 주면 노드 아홉(keepout이면 열둘)을 컨테이너(`component_container_isolated`) 한 프로세스에 올린다. 한 PC에 Gazebo Pode 여럿을 띄우면 LOCALHOST discovery가 볼 수 있는 프로세스 수(약 32)를 넘기 때문이다. 이름, 파라미터, TF remap은 같고 기본값(false)은 노드마다 프로세스다.
 
-실물 지도는 `tools/real_pode/maps/`에 있다(무엇이 기본인지는 `tools/real_pode/README.md`의 `maps/` 줄).
+실물 지도는 아직 없다(SLAM 뒤에 넣는다). Gazebo 지도와 한 번에 띄우는 방법은 `sim/fleet_gz_sim/README.md`.
 
 ## 시험
 

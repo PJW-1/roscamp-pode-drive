@@ -100,7 +100,7 @@ def _setup(context):
 def generate_launch_description():
     defaults = {
         "use_fake": "true",
-        "scenario": "real_three_orders",
+        "scenario": "basic_orders",
         "robots": "pode1 pode2 pode3",
         "fake_robots": "pode1 pode2 pode3",
         "fake_arms": "arm_left arm_right arm_ship",

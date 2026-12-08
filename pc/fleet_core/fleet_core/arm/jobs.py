@@ -415,7 +415,8 @@ class ArmJobs:
             if not job:
                 continue
             limit = (self.params.fill_timeout_s if job.kind == FILL
-                     else self.params.swap_timeout_s)
+                     else self.params.swap_timeout_by_arm.get(job.server,
+                                                              self.params.swap_timeout_s))
             settle = self.params.robot_timeout_settle_s
             if job.canceled_at is None and self._run_time(job, now) > limit:
                 # IR-62: 실패가 아니라 결과 모름. 작업과 로봇은 쥔 채 취소하고 결과를 기다린다
