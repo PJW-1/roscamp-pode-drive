@@ -36,6 +36,7 @@ FAULT_WORDS = {"NONE": "정상", "ERROR": "오류", "COMM_LOST": "통신 끊김"
                "OUT_OF_SERVICE": "운행 제외", "RECOVERING": "복구 중"}
 RESEND_MAX = 5      # 같은 키로 다시 보내는 횟수 (처음 한 번은 따로)
 NOTE_TRIES = 3
+DB_ENDED = ("CANCELLED", "PARTIAL", "SHIPPED")   # 강제 종료가 DB에서 끝난 운반 건 상태
 
 
 @dataclass
@@ -75,7 +76,7 @@ def http_json(method, url, body=None, headers=None, timeout=3.0):
 
 # ---- 목록 ----
 def candidates(snapshot):
-    """담는 중(FILLING) · 보류(HELD)이거나 팔 줄과 이어진 운반 건."""
+    """담는 중(FILLING) · 보류(HELD) · 재배정 대기(FILLING_PAUSE, 로봇 없음)이거나 팔 줄과 이어진 운반 건."""
     linked = {}
     for r in snapshot.get("robots", []):
         if r.get("robot_id") in ARMS and r.get("trip_id"):
@@ -83,7 +84,8 @@ def candidates(snapshot):
     out = []
     for t in snapshot.get("trips", []):
         arms = tuple(sorted(linked.get(t.get("trip_id"), ()), key=lambda a: ARMS.index(a[0])))
-        if t.get("status") not in ("FILLING", "HELD") and not arms:
+        parked = t.get("status") == "FILLING_PAUSE" and not t.get("robot_id")
+        if t.get("status") not in ("FILLING", "HELD") and not parked and not arms:
             continue
         items = t.get("items") or []
         out.append(Candidate(
@@ -165,7 +167,7 @@ def send(base, account, trip_id, confirm, key, sleep=time.sleep):
     for n in range(RESEND_MAX + 1):
         if n:
             sleep(1.0)
-        status, resp = http_json("POST", f"{base}/api/admin/commands/force_partial", body,
+        status, resp = http_json("POST", f"{base}/api/admin/commands/abort_trip", body,
                                  {"Idempotency-Key": key})
         if status not in (0, 503):
             break
@@ -180,13 +182,17 @@ def wait_result(base, request_id, limit_s=45.0, step_s=1.0, sleep=time.sleep, cl
     """final_result가 찰 때까지 읽는다. (종료 코드, 보여 줄 한 줄)."""
     start = clock()
     seen = ""
+    accepted = False
     while True:
         status, body = http_json("GET", f"{base}/api/admin/commands/{request_id}")
         if status == 200 and body:
             seen = body.get("result", "") or seen
             final = body.get("final_result", "")
             if final == "ACCEPTED":
-                return 0, f"fleet이 받음 → 처리됨. 운반 건 상태 {body.get('trip_status', '-')}"
+                # fleet이 받았어도 DB에서 끝난 것(보고가 DB에 닿은 것)을 봐야 처리됨이다
+                if body.get("trip_status") in DB_ENDED:
+                    return 0, f"fleet이 받음 → 처리됨. 운반 건 상태 {body['trip_status']}"
+                accepted = True
             if final == "REJECTED":
                 return 1, f"거절: {body.get('reason') or '-'}"
             if final in ("UNCONFIRMED", "TIMEOUT"):
@@ -197,13 +203,16 @@ def wait_result(base, request_id, limit_s=45.0, step_s=1.0, sleep=time.sleep, cl
         if clock() - start >= limit_s:
             break
         sleep(step_s)
+    if accepted:
+        return 3, ("fleet은 받았으나 DB에 반영되지 않음. 알림(LATE_REPORT)을 확인하세요. "
+                   f"request_id {request_id}. {_hint(request_id)}")
     now = f"지금 상태 {seen}" if seen else "결과를 읽지 못했습니다"
     return 3, f"결과 모름: {now}. request_id {request_id}. {_hint(request_id)}"
 
 
 # ---- main ----
 def _parser():
-    p = argparse.ArgumentParser(description="개발자 강제 종료: 담는 중 · 보류 운반 건을 일부 출고로 강제 처리")
+    p = argparse.ArgumentParser(description="개발자 강제 종료: 담는 중 · 보류 · 재배정 대기 운반 건을 끝냄(0개 취소, 1개 이상 일부 출고, 사유 OPERATOR_ABORT)")
     p.add_argument("--url", help=f"브리지 웹 주소 (기본: IPONIC_WEB_URL, 없으면 {DEFAULT_URL})")
     p.add_argument("--account", help="관리자 계정 번호 (기본: IPONIC_ADMIN_ACCOUNT)")
     p.add_argument("--trip", help="운반 건 번호 (주면 고르기를 건너뜀)")
@@ -217,7 +226,7 @@ def _parser():
 def _pick(cs, input_fn, out):
     print("진행 중인 운반 건 (팔이 담는 중):", file=out)
     for i, c in enumerate(cs, 1):
-        print(f"  {i}) {c.trip_id}  {c.status}  {c.pode or '-'}  {arm_text(c)}  담음 {c.placed} / 주문 {c.ordered}", file=out)
+        print(f"  {i}) {c.trip_id}  {c.status}{'(재배정 대기)' if c.status == 'FILLING_PAUSE' else ''}  {c.pode or '-'}  {arm_text(c)}  담음 {c.placed} / 주문 {c.ordered}", file=out)
     if len(cs) == 1:
         ans = _ask(input_fn, "번호를 고르세요 [1-1] (Enter = 1): ").strip() or "1"
     else:

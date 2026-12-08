@@ -162,6 +162,14 @@ def test_commands_and_arms_match_contract():
     assert ADMIN_ROLES == {"ADMIN", "DEV"}
 
 
+def test_abort_trip_is_recorded_as_abort_trip_once(conn, seeded, admin, held):
+    assert COMMANDS["abort_trip"].action == "ABORT_TRIP"
+    place_command(conn, AdminCommandIn("abort_trip", K1, admin, held.trip_id))
+    place_command(conn, AdminCommandIn("abort_trip", K1, admin, held.trip_id))
+    got = rows(conn, K1)
+    assert len(got) == 1 and got[0][1] == "ABORT_TRIP"
+
+
 def test_account_role(conn, seeded):
     assert intake.account_role(conn, seeded["accounts"]["admin"]) == "ADMIN"
     assert intake.account_role(conn, seeded["accounts"]["tester"]) == "USER"

@@ -84,7 +84,7 @@ def fake_web():
                              "body": json.loads(raw)})
             status, body = _next(fake.post_replies)
             if body is None:
-                body = {"request_id": self.headers.get("Idempotency-Key"), "command": "force_partial",
+                body = {"request_id": self.headers.get("Idempotency-Key"), "command": "abort_trip",
                         "target": "T-1", "result": "SENT", "reason": "", "final_result": ""}
             self._send(status, body)
 
@@ -136,6 +136,35 @@ def test_candidates_join_arm_and_trip():
     assert (c2.status, c2.arms) == ("HELD", ())
 
 
+def test_candidates_include_parked_trips():
+    snap = make_snapshot()
+    snap["trips"].append({"trip_id": "T-4", "order_id": 4, "status": "FILLING_PAUSE", "robot_id": "", "items": []})
+    snap["trips"].append({"trip_id": "T-5", "order_id": 5, "status": "FILLING_PAUSE", "robot_id": "pode_3", "items": []})
+    assert [c.trip_id for c in at.candidates(snap)] == ["T-1", "T-2", "T-4"]
+
+
+def test_list_shows_parked_trip(fake_web):
+    fake_web.snapshot["trips"].append({"trip_id": "T-3x", "order_id": 9, "status": "FILLING_PAUSE",
+                                       "robot_id": "", "items": []})
+    code, out, _ = run(fake_web, [], ["1", ""])
+    assert "재배정 대기" in out
+
+
+def test_accepted_without_db_end_is_unknown(fake_web):
+    fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "HELD"})]
+    code, out, _ = run(fake_web, ["--wait", "3"], ["1", "2", "계획 실패함"])
+    assert code == 3
+    assert "DB에 반영되지 않음" in out and "LATE_REPORT" in out and "--status" in out
+
+
+def test_accepted_then_db_end_is_ok(fake_web):
+    fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "HELD"}),
+                            (200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "CANCELLED"})]
+    code, out, _ = run(fake_web, [], ["1", "2", "계획 실패함"])
+    assert code == 0
+    assert "CANCELLED" in out
+
+
 def test_empty_input_sends_nothing(fake_web):
     code, out, _ = run(fake_web, [], ["1", ""])
     assert code == 1
@@ -159,7 +188,7 @@ def test_confirm_fields_and_via(fake_web):
     code, out, _ = run(fake_web, [], ["1", "2", "  계획 실패함  "])
     assert code == 0
     (p,) = fake_web.posts()
-    assert p["path"] == "/api/admin/commands/force_partial"
+    assert p["path"] == "/api/admin/commands/abort_trip"
     uuid.UUID(p["headers"]["Idempotency-Key"])
     assert p["body"]["via"] == "script"
     assert p["body"]["account_id"] == 3 and p["body"]["trip_id"] == "T-1"

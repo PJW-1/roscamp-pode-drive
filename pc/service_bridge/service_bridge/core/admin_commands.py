@@ -20,6 +20,7 @@ class CommandSpec:
 # 이번에 여는 명령 (설계 4.1 명령 표). contract 키와 같은 이름
 COMMANDS: dict[str, CommandSpec] = {
     "force_partial": CommandSpec("TripCommand", "trip_id", "FORCE_PARTIAL"),
+    "abort_trip": CommandSpec("TripCommand", "trip_id", "ABORT_TRIP"),
     "fault_resolved": CommandSpec("RobotCommand", "robot_id", "FAULT_RESOLVED"),
 }
 # contract placeholders.arm. core는 contract를 읽지 않으므로 시험이 같음을 지킨다.
