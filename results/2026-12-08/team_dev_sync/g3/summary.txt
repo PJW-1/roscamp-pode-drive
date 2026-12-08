@@ -1,0 +1,11 @@
+arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 122 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/arm_fault/result
+auto_isolation: scenario PASS: shipped 4, partial 0, held 0 of 4 in 249 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/auto_isolation/result
+basic_orders: scenario PASS: shipped 6, partial 0, held 0 of 6 in 230 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/basic_orders/result
+blocked_lane: scenario PASS: shipped 6, partial 0, held 0 of 6 in 261 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/blocked_lane/result
+operator_abort: scenario PASS: shipped 1, partial 2, held 0 of 4 in 129 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/operator_abort/result
+operator_recovery: scenario PASS: shipped 4, partial 0, held 0 of 4 in 323 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/operator_recovery/result
+order_burst: scenario PASS: shipped 10, partial 0, held 0 of 10 in 376 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/order_burst/result
+reinstate: scenario PASS: shipped 7, partial 0, held 0 of 7 in 359 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/reinstate/result
+shared_lane_failure: scenario PASS: shipped 6, partial 0, held 0 of 6 in 240 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/shared_lane_failure/result
+stock_shortage: scenario PASS: shipped 2, partial 2, held 0 of 7 in 184 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/stock_shortage/result
+stuck_robot: scenario PASS: shipped 2, partial 0, held 0 of 6 in 400 s, results in /home/pjw/gg_build/s1208/scen_merged/runs/stuck_robot/result

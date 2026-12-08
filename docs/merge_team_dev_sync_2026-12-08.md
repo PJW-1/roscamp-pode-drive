@@ -107,3 +107,90 @@
 - 자동 병합이 개인 소유 파일에 가져온 팀 쪽 변경: `bringup/iponic_bringup/launch/pc.launch.py` 머리말 한 줄(`cleaners` 인자 설명), `tools/real_pode/README.md` 표 한 줄(`transport_cleaner/` 안내). 둘 다 #37의 설명 줄이고 개인 판에 있는 기능을 설명한다.
 - 팀 소유 경로(`orders/`, `report_queue.py`, `pc/service_bridge`, `pc/central`, `pode/podeamr`, `design/`, `docs/superpowers`, `docs/설계`, `docs/기능_목록`, `reports/`, `AGENTS.md` · `CLAUDE.md`, `interfaces/`)는 병합 결과가 팀 `dev`와 같다 [확정: `git diff --name-only team/dev HEAD -- <경로>`]. 예외는 `orders/validate.py` 하나(개인 판에 `force_ship_problem`이 있음). 12-05 1.5 병합 2.1절에서 "main 그대로"로 정한 파일이고, `manager.py`가 이 함수를 쓴다.
 - `interfaces/`는 팀 dev와 같다. 이번 병합에서 contract는 바뀌지 않는다(1.6 그대로).
+
+## 2. 판 결과 (2026-12-08 21:37 ~ 23:06, 차례 스크립트 `drive.sh`)
+
+### 2.1 시험 사본 확인
+
+| 트리 | 사본을 뜬 때 | 사본 = 커밋 |
+|---|---|---|
+| main | 21:37 | `ab591b4f` (`git archive` 내용과 `diff -rq` 0) |
+| team | 21:37 | `babd0e6` (같은 방법, 0) |
+| merged | 21:58:32 | `47b47db9` = 그때 동기화 브랜치 끝. 다른 것은 무시 목록의 `.ruff_cache` 폴더 하나. 코드는 `77d65364` + `ea08b7e6`(중복 시험 지움)과 같고, 그 뒤 `7c793380` · `47b47db9`는 판 도구 · 이 문서만 바꿨다 |
+
+### 2.2 G1 전체 빌드: 지킴
+
+합친 트리 22개 패키지 `colcon build` rc=0(2분 21초). 바탕 main 20개, team 19개도 rc=0.
+
+### 2.3 G2 전체 시험: 지킴
+
+| 묶음 | main `ab591b4f` | team `babd0e6` | merged |
+|---|---|---|---|
+| central | 없음 | 40 통과 | 40 통과 |
+| fleet_core | 2095 통과 · 5 xfail | 1989 통과 · 7 xfail | 2193 통과 · 5 xfail |
+| fleet_manager | 361 통과 | 330 통과 | 389 통과 |
+| service_bridge | 없음 | rc=4 (psycopg 없음) | rc=4 (같음) |
+| pode_avoidance | 26 | 18 | 26 |
+| pode_compute_bench | 13 | 없음 | 13 |
+| pode_fsm | 746 통과 · 6 건너뜀 | 608 통과 · 6 건너뜀 | 747 통과 · 6 건너뜀 |
+| pode_nav_config | 188 | 161 · 2 건너뜀 | 188 |
+| pode_peer_obstacles · pode_plan_keep · pode_scan_filter | 38 · 50 · 23 | 38 · 50 · 16 | 38 · 50 · 23 |
+| fake_robots | 1254 통과 · 1 건너뜀 · 30 xfail | 881 통과 · 3 건너뜀 · **1 실패** | 1265 통과 · 1 건너뜀 · 30 xfail |
+| fleet_gz_sim | 698 | 없음 | 699 |
+| tools/test | 526 통과 · **9 실패** | 없음 | 526 통과 · **9 실패** |
+| fpcr_bench · bridge_unit · storyboard_tools · design_tools | 21 · 없음 · 없음 · 없음 | 없음 · 25 · 32 · 11 | 21 · 25 · 32 · 11 |
+| test_robots.sh | 실패 1 | 실패 1 | 실패 1 |
+| gtest | 220, 실패 0 | 62, 실패 0 | 220, 실패 0 |
+
+`compare.py` 판정(전체 판 + 다시 돈 판): 합친 트리에서 한 번이라도 실패한 시험 11개, **합친 트리에서만 실패 0, `G2 PASS`**.
+
+| 실패 | 합친 트리 | 바탕 | 원인과 확인 |
+|---|---|---|---|
+| `service_bridge` 묶음(xml 없음, rc=4) | 1/1 | team 1/1 | conftest가 `psycopg`를 import하는데 이 PC WSL에 없다. 시험 전에 끝나는 환경 실패라 다시 돌아도 같다 |
+| `test_robots.sh`(xml 없음) | 1/1 | main 1/1 · team 1/1 | `md5_check`가 파일 → 링크 바꿈을 잡는지 보는 한 건. 시험 사본에 `.git`이 없어 git 명령이 rc 128. git이 있는 WSL 사본(`git clone --shared` 뒤 checkout, `tr_git.sh`)에서는 main · merged · team · 팀 PR 트리 넷 모두 **실패 0** |
+| `tools/test`의 deploy 시험 9개(`test_real_pode.py` 2, `test_real_pode_rl.py` 7) | 4/4 | main 4/4 | 같은 원인: `git ls-files`가 rc 128. 규칙 1대로 main과 번갈아 3번씩 다시 돌았다(`rerun_tools.sh`, 23:08 ~ 23:12, 다시 돈 42판 모두 rc=1). 바탕 실패율이 같아 판정에서 빠진다. git이 있는 사본(`tr_git`)에서는 main · merged 모두 이 두 파일 94개 통과 |
+
+- `shared_lane_failure` 번갈아(규칙 3, `slf_alt.sh`): main 3/3 통과(56.0 · 56.0 · 56.4 s), merged 3/3 통과(56.1 · 55.7 · 55.3 s).
+- 지운 시험(적기만): main에만 있는 139개 가운데 133개는 12-07 2단계(`810db0fc`)에서 이미 빠졌다(팀 주문 코어 · 보고 대기열 쪽, 그때 판정). 나머지 6개는 `test_adapters.py`의 두 시험으로, 팀 판에서 매개변수가 늘어 이름이 바뀌었을 뿐 합친 트리에 있다. team에만 있는 3개(`pode_nav_config` `test_nav_config.py`의 MPPI 시험)는 12-02에 팀 저장소용으로(시뮬 파일 없이) 고쳐 쓴 판이고, 합친 트리에는 같은 내용의 개인 판 시험이 다른 이름으로 있다.
+
+### 2.4 G3 팀 `run_scenarios.sh`: 지킴
+
+`-j 3 -d 100`, 11개 모두 PASS(rc=0, 22:51 ~ 22:56).
+
+| 시나리오 | 결과 |
+|---|---|
+| arm_fault | shipped 1, partial 1, held 0 / 2, 122 s |
+| auto_isolation | shipped 4 / 4, 249 s |
+| basic_orders | shipped 6 / 6, 230 s |
+| blocked_lane | shipped 6 / 6, 261 s |
+| operator_abort | shipped 1, partial 2 / 4, 129 s |
+| operator_recovery | shipped 4 / 4, 323 s |
+| order_burst | shipped 10 / 10, 376 s |
+| reinstate | shipped 7 / 7, 359 s |
+| shared_lane_failure | shipped 6 / 6, 240 s |
+| stock_shortage | shipped 2, partial 2 / 7, 184 s |
+| stuck_robot | shipped 2 / 6, 400 s |
+
+(시간은 시뮬 시간이다. shipped가 주문 수보다 적은 시나리오는 그 시나리오의 PASS 조건이 그것이다.)
+
+### 2.5 G4 Gazebo 1판: 지킴
+
+`gz1.sh 1`(23:01 ~ 23:06, 도메인 72, `GALLIUM_DRIVER=d3d12`, 메모리 안전장치 pre WSL 15188 MB · Windows 14871 MB 여유, post 깨끗).
+
+| 기준 | 결과 |
+|---|---|
+| 1 세 대 IDLE | PASS |
+| 2 `START_POSE_SUSPECT` 0 | PASS(로그 0) |
+| 3 `Error loading XML` 0 | PASS |
+| 4 pode_fsm 죽음 0 | PASS(깨끗이 끝남 3) |
+| 5 주문 8/8 | PASS: 8건 모두 shipped, partial 0, held 0, 224.6 s |
+| 6 접촉 0 | PASS: near 0, early 0, min_gap 0.218 m, min_release 0.104 m |
+| 무효 조건 RTF | 0.976 (≥ 0.9, 유효) |
+
+사건 표(`events.csv`): INFO 230, NOTE 37, **WARN · ERROR 0**(`MOVE_PLAN_STALE` · `NAV_CMD_LOST` 0).
+
+### 2.6 판정
+
+G1 ~ G4 모두 지킴. 0.6절대로 개인 `main`을 이 브랜치 끝으로 fast-forward한다.
+
+결과 요약 파일: [`results/2026-12-08/team_dev_sync/`](../results/2026-12-08/team_dev_sync/)의 `g2/`(묶음 요약 · `compare.txt` · 다시 돈 판 · git 사본 판), `g3/`, `g4/`(판정 · 요약 · 사건 표). 판 도구는 같은 폴더의 `scripts/`.

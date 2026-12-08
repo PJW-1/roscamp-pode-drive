@@ -1,0 +1,4 @@
+main sha=ab591b4f rc=0 실패 0 dir=/home/pjw/gg_build/s1208/tr_git/main_E7gy
+merged sha=47b47db9 rc=0 실패 0 dir=/home/pjw/gg_build/s1208/tr_git/merged_JLrD
+team sha=babd0e6 rc=0 실패 0 dir=/home/pjw/gg_build/s1208/tr_git/team_PuSX
+teamsync sha=02f4a68b rc=0 실패 0 dir=/home/pjw/gg_build/s1208/tr_git/teamsync_JnW2
