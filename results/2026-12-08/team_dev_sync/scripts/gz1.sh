@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # G4: 합친 트리 빌드로 Gazebo 1판. v7 3대 cold start, gz_v7(주문 8건), sim_dock_stub:=true, 나머지 기본값.
 # 도메인 72 LOCALHOST, 고유 GZ_PARTITION, GALLIUM_DRIVER=d3d12(집 PC GPU). 무거운 실행 잠금 안에서 메모리 안전장치(12-07 gz_guard.sh)를 켠다.
-set -u
 SRC=$HOME/gg_build/s1208/merged/src
 RUN=$HOME/gg_build/s1208/gz/run${1:-1}
 GUARD_SRC=/mnt/c/Users/pjw/ros2camp/wt/w5-report/results/2026-12-07/gz_guard/gz_guard.sh

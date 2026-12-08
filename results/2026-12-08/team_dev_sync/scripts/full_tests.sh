@@ -3,7 +3,6 @@
 # 사용: full_tests.sh <main|team|merged> <트리 /mnt/c 경로> <ROS 도메인> <커밋>
 #   사본 ~/gg_build/s1208/<이름>/src(.git 뺌)에서 깨끗이 빌드하고(install이 src 안에 생겨 run_scenarios.sh가 그대로 돈다)
 #   시험 묶음마다 pytest junit xml을 out/에 남긴다. 도메인을 코드에 고정한 묶음은 잠금 하나로 트리 사이에서 한 번에 하나만 돈다.
-set -u
 NAME=$1 TREE=$2 DOM=$3 SHA=$4
 case $NAME in main|team|merged) ;; *) echo "bad name $NAME"; exit 2 ;; esac
 [ -d "$TREE" ] || { echo "no tree $TREE"; exit 2; }

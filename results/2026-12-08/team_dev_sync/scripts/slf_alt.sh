@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # shared_lane_failure를 바탕 main과 합친 트리에서 번갈아 3판씩(main, merged, main, merged, main, merged).
 # 12-07 8.6과 같은 방식. 각 트리의 빌드(~/gg_build/s1208/<이름>/src/install)를 쓴다. fleet_manager 잠금 안에서 돈다.
-set -u
 OUT=$HOME/gg_build/s1208/slf_alt
 mkdir -p "$OUT"
 ID='test/test_scenario_integration.py::test_scenario_finishes_and_matches_the_contract[shared_lane_failure]'
