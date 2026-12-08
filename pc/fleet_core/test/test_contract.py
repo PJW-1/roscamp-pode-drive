@@ -84,6 +84,7 @@ def test_entry_with_undefined_qos_profile_is_rejected(tmp_path):
 
 # ---- 계약 0.6: 팀 레포 지시서와 글자 하나까지 같다 ----
 SRV = CONTRACT.parent / "srv"
+# 요청 칸은 0.6 그대로, 1.3에서 응답에 reason만 더함
 REPORT_ORDER_0_6 = """string STATUS_SHIPPED="SHIPPED"
 string STATUS_PARTIAL="PARTIAL"
 string STATUS_HELD="HELD"
@@ -98,7 +99,10 @@ OrderItem[] placed
 OrderItem[] missing
 string detail
 ---
+string REASON_NOT_READY="NOT_READY"     # central 준비 중(RUNNING 전). fleet이 다시 보냄
+string REASON_ORDER_STATE="ORDER_STATE" # 끝 상태도 HELD도 아님. 다시 보내지 않음
 bool accepted
+string reason                           # accepted=false일 때만
 """
 
 
@@ -107,13 +111,13 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_1():
+def test_the_contract_is_version_1_6():
     import yaml
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.1
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.6
 
 
-# ---- 계약 1.1: nav_goal 구간에서 로봇이 따라가는 길 ----
-def test_contract_1_1_has_the_move_plan_topic(contract):
+# ---- 계약 1.6: nav_goal 구간에서 로봇이 따라가는 길 ----
+def test_contract_1_6_has_the_move_plan_topic(contract):
     assert contract.name("move_plan", pode="pode2") == "/pode2/move_plan"
     assert contract.type("move_plan") == "fleet_interfaces/msg/MovePlan"
     qos = contract.qos("move_plan")
@@ -121,6 +125,13 @@ def test_contract_1_1_has_the_move_plan_topic(contract):
     fake = {e.name for e in contract.expanded(include_real_only=False)}
     real = {e.name for e in contract.expanded(include_real_only=True)}
     assert "/pode1/move_plan" in real and "/pode1/move_plan" not in fake
+
+
+def test_report_order_answer_has_a_reason():
+    text = (SRV / "ReportOrder.srv").read_text(encoding="utf-8")
+    answer = text.split("---", 1)[1]
+    assert "string reason" in answer
+    assert "REASON_NOT_READY" in answer and "REASON_ORDER_STATE" in answer
 
 
 def test_contract_0_9_names_the_arms_like_the_spec(contract):
@@ -184,8 +195,8 @@ def test_reason_code_table_has_the_spec_codes(contract):
     assert {"NOT_FOUND", "LOCK_RELEASED", "HOLDING_ITEM", "MODE_MISMATCH", "NOT_READY",
             "ROBOT_TIMEOUT", "PICK_FAILED", "FLEET_RESTART", "NOTHING_TO_FILL",
             "FORCED_PARTIAL", "LATE_REPORT", "NOT_IMPLEMENTED", "NAV_UNAVAILABLE",
-            "HEARTBEAT_LOST"} <= codes
-    assert len(codes) == 34
+            "HEARTBEAT_LOST", "OPERATOR_ABORT", "INVALID_REQUEST"} <= codes
+    assert len(codes) == 36
 
 
 def test_entries_no_fake_node_opens_are_left_out_of_the_fake_check(contract):

@@ -17,7 +17,7 @@ SCENARIOS = Path(__file__).parents[1] / "scenarios"
 SIX = {"basic_orders", "order_burst", "shared_lane_failure", "stock_shortage", "stuck_robot",
        "operator_recovery", "blocked_lane", "auto_isolation", "reinstate",
        # real_*: 실물 두/세 대 시험, 가짜 로봇 없이
-       "real_two_orders", "real_three_orders", "arm_fault"}
+       "real_two_orders", "real_three_orders", "arm_fault", "operator_abort"}
 
 
 @pytest.fixture(scope="module")
@@ -762,3 +762,18 @@ def test_order_results_accept_canceled_held_and_over_capacity(site):
             "orders": [{"id": "O-1", "items": {"A": 1}}]}
     for result in ("CANCELED", "HELD", "OVER_CAPACITY"):
         parse_scenario({**data, "expect": {"order_results": {"O-1": result}}}, site)
+
+
+SHIPPED = SIX
+
+
+def test_exactly_these_scenarios_are_shipped(site):
+    assert set(shipped()) == SHIPPED
+    for f in shipped().values():
+        load_scenario(f, site_of(f, site))
+
+
+def test_only_the_stuck_robot_scenario_expects_to_run_out_of_time(site):
+    declared = {path.stem for path in SCENARIOS.glob("*.yaml")
+                if load_scenario(path, site_of(path, site)).expect.timed_out}
+    assert declared == {"stuck_robot"}

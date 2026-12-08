@@ -614,6 +614,15 @@ def test_load_accepts_a_path(tmp_path):
     assert load_fleet_map(target).name == "small"
 
 
+def test_stations_keep_the_fields_the_arm_and_the_orders_read():
+    site = build()
+    work = site.stations["WORK"]
+    assert (work.id, work.dock, work.queue, work.server, work.arms, work.action) == (
+        "WORK", "W", ("W_Q",), "workcell", ("arm_left", "arm_right"), "fill")
+    assert site.parking == ("P-1", "P-2")
+    assert site.docks == {"W", "O"}
+
+
 # ---- 길 가운데 선이 몸 반경(0.085 m) 안으로 지나는데 구역 목록에 없는 구역(경고만) ----
 def _sides(site):
     return sorted((w.split()[3], w.split()[5], w.split()[10].rstrip(","))

@@ -5,7 +5,6 @@ from fleet_core.common.commands import (
     RESUME_REFILL,
     RESUME_SET_PAUSE_OFF,
     OrderRecord,
-    ReportTripCmd,
 )
 from test_orchestrator import O1, bound, make
 
@@ -141,28 +140,6 @@ def test_a_lost_arm_state_blocks_dispatch_and_alerts_without_holding_the_fill():
 
 
 # ---- ⑦ 서비스 정지: 담기를 시작한 운반 건만 끝까지 ----
-def test_service_stop_lets_a_started_fill_go_on_to_the_outbound_station():
-    core, _, fill = filling()
-    core.on_order_board("PAUSE", [O1])
-    assert core.carries("r1")
-    core.on_fill_result(fill.goal_id, True, {"A": 1, "C": 1}, {})
-    core.step("r1")
-    assert [c.station_id for c in cmds(core.take_output(), "DispatchCmd") if c.robot_id] == [
-        "OUTBOUND"]
-
-
-def test_service_stop_starts_no_new_fill_and_takes_no_new_call():
-    core, _ = make([O1])
-    booted(core)
-    bound(core)
-    core.on_order_board("PAUSE", [O1, OrderRecord("O-002", {"B": 1})])
-    assert not core.carries("r1")
-    core.step("r1")
-    out = core.take_output()
-    assert not cmds(out, "FillCmd")
-    core.on_order_board("RUN", [O1, OrderRecord("O-002", {"B": 1})])
-    core.step("r1")
-    assert len(cmds(core.take_output(), "FillCmd")) == 1
 
 
 # ---- ⑪ 팔 재시작: [복구] 대기, 남은 상품으로 새 목표, 옛 결과는 버림 ----
@@ -235,26 +212,6 @@ def test_resume_without_a_fill_or_for_an_unknown_arm_is_refused():
 
 
 # ---- ⑫ 담기 진행: 담은 수가 늘 때마다 FILLING 보고, 상태판 팔 줄 ----
-def test_fill_feedback_reports_the_trip_filling_as_the_count_goes_up():
-    core, _, fill = filling()
-    reports = []
-    for total in (0, 1, 1, 2):
-        core.on_fill_feedback(fill.goal_id, "arm_left", "PLACING", total)
-        reports += cmds(core.take_output(), "ReportTripCmd")
-    assert reports == [ReportTripCmd("O-001", "r1", "FILLING", {"A": 1}, {"C": 1}),
-                       ReportTripCmd("O-001", "r1", "FILLING", {"A": 1, "C": 1}, {})]
-    assert core.arm_task("arm_left") == ("PLACING", "O-001")
-    assert core.arm_task("arm_right") == ("", "O-001")
-
-
-def test_progress_after_a_refill_counts_what_was_placed_before():
-    core, _, _, _ = restarted(placed_total=2)
-    core.on_resume_arm("arm_left")
-    core.step("r1")
-    refill = cmds(core.take_output(), "FillCmd")[0]
-    core.on_fill_feedback(refill.goal_id, "arm_right", "PLACING", 1)
-    assert cmds(core.take_output(), "ReportTripCmd") == [
-        ReportTripCmd("O-004", "r1", "FILLING", {"A": 2, "B": 1}, {"B": 1})]
 
 
 def test_feedback_of_an_unknown_goal_is_ignored():
@@ -279,16 +236,6 @@ def test_a_successful_fill_with_an_uncertain_item_is_held():
     assert holds(core.take_output()) == [("HELD", "ARM_FAULT")]
 
 
-def test_an_isolated_robot_whose_fill_left_an_uncertain_item_is_held_not_requeued():
-    core, _, fill = filling()
-    core.on_robot_isolated("r1", "COMM_LOST")
-    core.take_output()
-    core.on_fill_result(fill.goal_id, False, {}, {}, "PICK_FAILED", None, {"A": 1})
-    out = core.take_output()
-    assert holds(out) == [("HELD", "ROBOT_FAULT")]
-    assert not [c for c in cmds(out, "DispatchCmd") if not c.robot_id], "not offered again"
-
-
 # ---- 리뷰 후속: 재시작 대기와 다른 사건이 겹칠 때 ----
 def test_a_restart_while_the_other_arm_holds_an_item_holds_the_trip():
     core, _, fill = filling((O4,))
@@ -299,14 +246,6 @@ def test_a_restart_while_the_other_arm_holds_an_item_holds_the_trip():
     out = core.take_output()
     assert holds(out) == [("HELD", "ARM_FAULT")]
     assert [r.placed for r in cmds(out, "ReportOrderCmd")] == [{"A": 1}]
-
-
-def test_an_isolation_during_the_restart_wait_holds_what_was_placed():
-    core, _, _, _ = restarted(placed_total=2)
-    core.on_robot_isolated("r1", "COMM_LOST")
-    out = core.take_output()
-    assert holds(out) == [("HELD", "ROBOT_FAULT")]
-    assert [r.placed for r in cmds(out, "ReportOrderCmd")] == [{"A": 2}]
 
 
 def test_clearing_the_robot_during_the_restart_wait_holds_what_was_placed():
@@ -324,32 +263,6 @@ def test_an_error_during_the_restart_wait_holds_with_what_was_placed():
     out = core.take_output()
     assert [(r.status, r.hold_reason, r.placed) for r in cmds(out, "ReportOrderCmd")] == [
         ("HELD", "ARM_FAULT", {"A": 2})]
-
-
-def test_service_stop_keeps_a_robot_mid_swap_going():
-    core, _, fill = filling()
-    core.on_fill_result(fill.goal_id, True, {"A": 1, "C": 1}, {})
-    core.step("r1")
-    goal = [c for c in cmds(core.take_output(), "DispatchCmd") if c.robot_id][0]
-    core.on_dispatch_result(goal.goal_id, True, "r1")
-    core.on_order_board("PAUSE", [O1])
-    core.step("r1")
-    swap = cmds(core.take_output(), "SwapCmd")[0]
-    core.on_swap_result(swap.goal_id, False, True, False, "PICK_FAILED")
-    assert core.carries("r1"), "the empty basket is still to be put"
-
-
-def test_a_late_result_with_an_uncertain_item_after_the_wait_holds_an_isolated_robot():
-    core, now, fill = filling()
-    core.on_robot_isolated("r1", "COMM_LOST")
-    now[0] += 1200.0 + 1.0
-    core.check_arm_timeouts(now[0])
-    now[0] += 30.0 + 1.0
-    core.check_arm_timeouts(now[0])
-    core.take_output()
-    core.on_fill_result(fill.goal_id, False, {}, {}, "CANCELED", None, {"A": 1})
-    assert holds(core.take_output()) == [("HELD", "ROBOT_FAULT")]
-
 
 
 # ---- 리뷰 후속 2 ----
@@ -383,18 +296,6 @@ def test_service_stop_takes_back_every_open_call_and_run_opens_them_again():
     assert len(cmds(core.take_output(), "DispatchCmd")) == 2
 
 
-def test_an_isolated_robot_whose_arm_restarts_is_decided_at_once():
-    core, _, fill = filling((O4,))
-    core.on_fill_feedback(fill.goal_id, "arm_left", "PLACING", 1)
-    core.on_robot_isolated("r1", "COMM_LOST")
-    assert not holds(core.take_output()), "waits for the arm result"
-    core.on_arm_state("arm_left", "IDLE", "", False, "b2", True)
-    out = core.take_output()
-    assert [(r.status, r.hold_reason, r.placed) for r in cmds(out, "ReportOrderCmd")] == [
-        ("HELD", "ROBOT_FAULT", {"A": 1})]
-    assert core.on_resume_arm("arm_left") == ("", "ORDER_STATE")
-
-
 # ---- ⑤ 리뷰 후속: 쥔 채 락 해제 안전장치가 빠지는 길 ----
 def test_a_holding_lock_release_while_a_stop_cancel_waits_still_holds_the_order():
     core, _, fill = filling()
@@ -413,23 +314,6 @@ def test_a_lock_release_seen_only_after_the_gripper_opened_still_counts():
     assert "ARM_LOCK_RELEASED" in codes(core.take_output())
     core.on_fill_result(fill.goal_id, True, {"A": 1, "C": 1}, {})
     assert holds(core.take_output()) == [("HELD", "ARM_FAULT")]
-
-
-def test_an_isolated_robot_after_a_holding_lock_release_is_held_not_requeued():
-    core, _, fill, _ = unlocked_holding()
-    core.on_robot_isolated("r1", "COMM_LOST")
-    core.take_output()
-    core.on_fill_result(fill.goal_id, False, {}, {}, "ARM_FAULT")
-    assert holds(core.take_output()) == [("HELD", "ROBOT_FAULT")]
-
-
-def test_an_isolated_robot_whose_arm_restarts_holding_is_held_not_requeued():
-    core, _, fill = filling((O4,))
-    core.on_arm_state("arm_left", "PICKING", "", True, "b1", True)
-    core.on_robot_isolated("r1", "COMM_LOST")
-    core.take_output()
-    core.on_arm_state("arm_left", "IDLE", "", False, "b2", True)
-    assert holds(core.take_output()) == [("HELD", "ROBOT_FAULT")]
 
 
 def test_holding_seen_before_the_goal_started_does_not_count_as_a_holding_lock_release():

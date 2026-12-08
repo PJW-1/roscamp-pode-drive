@@ -16,7 +16,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
-                       "swap_timeout_by_arm"})
+                       "swap_timeout_by_arm", "report_retry_max_s"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -122,6 +122,7 @@ class FleetParams:
     blocked_retry_max_s: float = 300.0
     plan_split: bool = False  # 해결안 B: 지도 splits대로 Nav2 goal을 둘로 나눈다. 기록 호환: 끔
     report_max_in_flight: int = 4
+    report_retry_max_s: float = 10.0
     clean_reach_m: float = 0.18
     clean_blocked_s: float = 2.0
     clean_retry_s: float = 5.0
@@ -252,6 +253,10 @@ def check_types(data: dict, source="params") -> None:
                          f"got {data['bridge_max_in_flight']!r}")
     if data.get("bridge_retry_first_s", 0) > data.get("bridge_retry_max_s", math.inf):
         raise ValueError(f"{source}: bridge_retry_first_s must be <= bridge_retry_max_s")
+    if data.get("report_retry_max_s", 10.0) < data["report_retry_s"]:
+        max_s = data.get("report_retry_max_s", 10.0)
+        raise ValueError(f"{source}: report_retry_max_s must be >= report_retry_s, "
+                         f"got {max_s!r} < {data['report_retry_s']!r}")
 
 
 # ---- 시간·거리 값 검사: 유한, 음수 아님, 끔이 아니면 0보다 큼 ----

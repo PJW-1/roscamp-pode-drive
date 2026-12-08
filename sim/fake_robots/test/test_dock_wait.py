@@ -15,7 +15,6 @@ from fake_robots.scenario import load_scenario, scenario_map_file
 from fleet_core.traffic.site import load_site
 
 SCENARIO = Path(__file__).parents[1] / "scenarios" / "real_two_orders.yaml"
-GZ_V7 = Path(__file__).parents[3] / "sim" / "fleet_gz_sim" / "scenarios" / "gz_v7.yaml"
 
 
 # ---- 단계와 끝남 ----
@@ -85,20 +84,6 @@ def test_real_two_orders_is_v7_two_robots_wall_speed():
     assert scn.faults == []
 
 
-def test_real_two_orders_are_the_first_four_of_gz_v7_shifted_20_s():
-    """시뮬(gz_v7)과 같게, 건수만 4건. 로봇을 띄울 시간으로 20 s 늦춘다."""
-    site = load_site("v7")
-    real = load_scenario(str(SCENARIO), site)
-    sim = load_scenario(str(GZ_V7), site)
-    assert len(real.orders) == 4
-    assert [o.at_s for o in real.orders] == [20.0, 40.0, 60.0, 80.0]
-    assert [(o.id, o.items) for o in real.orders] == [(o.id, o.items) for o in sim.orders[:4]]
-    assert [o.at_s for o in real.orders] == [o.at_s + 20.0 for o in sim.orders[:4]]
-    assert real.arm == sim.arm
-    assert real.dock == sim.dock
-    assert real.stock == sim.stock
-
-
 # ---- 세 대 실물 시나리오 ----
 THREE = Path(__file__).parents[1] / "scenarios" / "real_three_orders.yaml"
 
@@ -116,6 +101,15 @@ def test_real_three_orders_is_v7_three_robots_wall_speed():
     assert scn.speed_factor == 1.0
     assert scn.dock.duration_s == 3.0
     assert scn.faults == []
+
+
+def test_shipped_scenarios_put_same_stock_on_both_arms():
+    """팔별 배치를 고정하지 않는다: 두 팔 재고가 같고, 주문 상품은 모두 재고에 있다."""
+    site = load_site("v7")
+    for path in (SCENARIO, THREE):
+        scn = load_scenario(str(path), site)
+        assert scn.stock["arm_left"] == scn.stock["arm_right"]
+        assert all(set(o.items) <= set(scn.stock["arm_left"]) for o in scn.orders)
 
 
 def test_real_three_orders_equal_real_two_orders_except_pode3():

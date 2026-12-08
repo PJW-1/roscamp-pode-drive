@@ -148,6 +148,13 @@ class ReportOrderCmd:
     missing: dict[str, int]
     detail: str
     hold_reason: str = ""  # HELD일 때만 채움
+    end_reason: str = ""  # 끝 보고(SHIPPED · PARTIAL · CANCELED)가 개발자 강제 종료 때문이면 OPERATOR_ABORT
+
+
+# 개발자 강제 종료로 담기가 끝났을 때의 이유(팔 쪽 fill_outcome.ABORT와 같은 값)
+OPERATOR_ABORT = "OPERATOR_ABORT"
+# 관리자 force_partial로 일부만 담고 출고했을 때의 끝 보고 이유 (D-05f-4)
+FORCED_PARTIAL = "FORCED_PARTIAL"
 
 
 # ---- 운반 건 진행 보고: 끝 상태는 ReportOrderCmd가 맡는다 ----
@@ -155,6 +162,7 @@ TRIP_ASSIGNED = "ASSIGNED"
 TRIP_FILLING = "FILLING"
 TRIP_TRANSPORTING = "TRANSPORTING"
 TRIP_FILLING_PAUSE = "FILLING_PAUSE"  # 관리자 [담기 재개] · [보충 불가] 대기
+TRIP_RECEIVED = "RECEIVED"  # HELD · 치움 0개 되돌림 (Q-03). TRIP_STATUSES에는 넣지 않음
 TRIP_STATUSES = (TRIP_ASSIGNED, TRIP_FILLING, TRIP_TRANSPORTING, TRIP_FILLING_PAUSE)
 
 
@@ -162,7 +170,7 @@ TRIP_STATUSES = (TRIP_ASSIGNED, TRIP_FILLING, TRIP_TRANSPORTING, TRIP_FILLING_PA
 class ReportTripCmd:
     trip_id: str  # 주문판 Order.order_id 값
     robot: str
-    status: str  # TRIP_STATUSES 중 하나
+    status: str  # TRIP_STATUSES 중 하나 또는 RECEIVED(TRIP_RECEIVED)
     placed: dict[str, int]  # 누적
     missing: dict[str, int]
     reason: str = ""  # 사유 코드, 이번 주에는 비움
@@ -360,7 +368,9 @@ class ArmFillPaused:
 @dataclass(frozen=True)
 class ArmFillProgress:
     robot: str
-    placed: dict[str, int]  # 이번 목표에서 담은 것 (goal items 순서대로 placed_total만큼)
+    # 이번 목표에서 담은 것: 마지막 feedback의 종류별 값을 목표로 자름
+    # (종류별 값이 비면 goal items 순서대로 placed_total만큼)
+    placed: dict[str, int]
 
 
 @dataclass(frozen=True)

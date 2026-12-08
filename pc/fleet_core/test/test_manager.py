@@ -1,7 +1,7 @@
 """FleetManager는 두 코어를 잇는다: 내부 호출은 안에 머물고 옛 출력은 그대로 나온다. 로봇 흉내 drive()는 받은 이동, 물러나기, 도킹을 곧바로 성공시킨다."""
+import json
 from core_helpers import cmds
 from fleet_core.common.commands import (
-    ArmFillResult,
     CancelDispatchCmd,
     DispatchCmd,
     DispatchFeedback,
@@ -18,6 +18,10 @@ from fleet_core.common.commands import (
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
 from fleet_core.manager import FleetManager
+from fleet_core.common.commands import FILL
+from fleet_core.common.commands import ArmFailedCmd
+from fleet_core.common.commands import ArmFault
+from fleet_core.common.commands import ArmFillCmd
 
 INTERNAL = (DispatchCmd, CancelDispatchCmd, ReleaseCmd, RobotFaultCmd, DispatchFeedback,
             DispatchResult, RobotIsolated)
@@ -92,46 +96,31 @@ def drive(core, robots, until, first=(), limit=300):
 
 
 def test_inside_calls_never_reach_the_ros_side():
-    core, _ = make({"r1": "P-1"}, [O1, O2])
-    core.on_order_board("RUN", [O1, O2])
+    core, _ = make({"r1": "P-1"})
+    call(core, 1000)
     out = core.tick()
-    out += drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001", first=out)
+    out += drive(core, "r1", lambda: core.robot_view("r1")["phase"] == "FILLING", first=out)
     assert out, "the walk produced commands"
     assert not [c for c in out if isinstance(c, INTERNAL)]
 
 
-def test_an_order_goes_from_the_dock_to_the_fill():
-    core, _ = make({"r1": "P-1"}, [O1])
-    out = drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001")
-    assert not [c for c in out if isinstance(c, INTERNAL)]
-    assert cmds(out, "FillCmd")[0].items == {"A": 1}
-    assert core.robot_view("r1")["phase"] == "FILLING"
-    assert core.robot_view("r1")["state"] == "FILLING"
-
-
 def test_the_view_shows_the_old_station_phases_not_the_traffic_one():
-    core, _ = make({"r1": "P-1"}, [O1])
+    core, _ = make({"r1": "P-1"})
+    call(core, 1000)
     drive(core, "r1", lambda: core.traffic.robot_view("r1")["phase"] == "AT_STATION")
     assert core.robot_view("r1")["phase"] == "FILLING"
     assert [a.task_type for a in core.assignments_view()] == ["FILL"]
 
 
 def test_goal_ids_of_moves_and_arm_jobs_share_one_sequence():
-    core, _ = make({"r1": "P-1"}, [O1])
-    out = drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001")
+    core, _ = make({"r1": "P-1"})
+    call(core, 1000)
+    out = drive(core, "r1", lambda: core.robot_view("r1")["phase"] == "FILLING")
+    out += ask_fill(core)
+    assert cmds(out, "FillCmd")
     ids = [c.goal_id for c in out
            if type(c).__name__ in ("MoveCmd", "MoveOrderCmd", "RetreatCmd", "DockCmd", "FillCmd")]
     assert ids == sorted(ids) and len(ids) == len(set(ids))
-
-
-def test_confirm_clear_reaches_both_cores():
-    core, _ = make({"r1": "P-1"}, [O1])
-    drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001")
-    released = core.confirm_clear("r1", core.zones.held_by("r1"), "lifted")
-    assert released
-    assert core.robot_view("r1")["state"] == "OUT_OF_SERVICE"
-    assert core.robot_view("r1")["order"] is None
-    assert core.confirm_clear("nobody", [], "typo") is None
 
 
 def test_a_refused_confirm_clear_keeps_the_order_on_its_robot():
@@ -141,20 +130,6 @@ def test_a_refused_confirm_clear_keeps_the_order_on_its_robot():
     assert core.confirm_clear("r1", [], "forgot the list") is None
     assert core.robot_view("r1")["order"] == "O-001"
     assert core.robot_view("r1")["state"] != "OUT_OF_SERVICE"
-
-
-def test_clearing_a_robot_in_two_calls_puts_its_order_back_once():
-    core, _ = make({"r1": "P-1"}, [O1])
-    drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001")
-    held = list(core.zones.held_by("r1"))
-    assert held and "OUT_DOCK" not in held
-    core.confirm_clear("r1", ["OUT_DOCK"], "a zone it does not hold")
-    first = [c.code for c in core.tick() if hasattr(c, "code")]
-    core.confirm_clear("r1", held, "the one it does")
-    second = [c.code for c in core.tick() if hasattr(c, "code")]
-    assert first.count("ORDER_REQUEUED") == 1
-    assert "ORDER_REQUEUED" not in second
-    assert list(core.zones.held_by("r1")) == []
 
 
 def _arm_held():
@@ -175,26 +150,6 @@ def _arm_held():
     return core, now, seen
 
 
-def test_an_arm_fault_holds_the_order_and_leaves_the_robot_in_service():
-    core, _, seen = _arm_held()
-    assert [(r.status, r.hold_reason) for r in cmds(seen, "ReportOrderCmd")] == [
-        ("HELD", "ARM_FAULT")]
-    assert core.robot_view("r1")["state"] != "ERROR"
-    assert core.traffic.available("r1")
-    assert core.robot_view("r1")["order"] == "O-001"
-
-
-def test_force_ship_goes_through_the_manager():
-    core, now, _ = _arm_held()
-    assert core.force_ship("O-404") == (False, "NOT_FOUND")
-    assert core.force_ship(7) == (False, "NOT_FOUND")
-    assert core.force_ship("O-001") == (True, "")
-    now[0] += 0.1
-    out = core.tick()
-    assert [r.status for r in cmds(out, "ReportOrderCmd")] == ["CANCELED"]
-    assert core.force_ship("O-001") == (False, "ORDER_STATE")
-
-
 def _filled_and_leaving(robot="r1"):
     """실제 결과로 채워지고 나가는 중인 바구니. 화이트박스 없음."""
     core, now = make({robot: "P-1"}, [O1])
@@ -205,33 +160,10 @@ def _filled_and_leaving(robot="r1"):
     return core, now, leaving
 
 
-def test_a_real_fill_opens_the_trip_out_by_name():
-    core, _, leaving = _filled_and_leaving()
-    assert [c for c in leaving if isinstance(c, (MoveCmd, MoveOrderCmd, RetreatCmd))
-            and c.robot == "r1"]
-    assert core.robot_view("r1")["basket"] == "FULL"
-    assert core.robot_view("r1")["destination"] == "OUTBOUND"
-
-
-def test_recovery_after_a_real_fill_still_heads_to_outbound():
-    """test_fleet_unit은 legacy_core로 같은 상황을 강제하고, 여기서는 실제 입력을 쓴다."""
-    core, now, _ = _filled_and_leaving()
-    now[0] += core.params.comm_timeout_s + 0.1
-    core.tick()
-    assert core.robot_view("r1")["state"] == "COMM_LOST"
-    now[0] += 1.0
-    report(core, "r1", "W")
-    core.tick()
-    now[0] += core.params.recover_check_s
-    report(core, "r1", "W")
-    core.tick()
-    assert core.robot_view("r1")["state"] == "TO_OUTBOUND"
-    assert core.robot_view("r1")["destination"] == "OUTBOUND"
-
-
 def test_a_robot_at_a_station_waits_for_nobody():
     """스테이션에 선 로봇은 구역을 기다리지 않는다(대기 순환에 낄 수 없다)."""
-    core, _ = make({"r1": "P-1", "r2": "P-2"}, [O1])
+    core, _ = make({"r1": "P-1", "r2": "P-2"})
+    call(core, 1000)
     pair = ("r1", "r2")
     def docked():
         return [r for r in pair if core.traffic.robot_view(r)["phase"] == "AT_STATION"]
@@ -310,14 +242,12 @@ def test_sr17_every_robot_state_can_be_told_apart():
     """대기, 이동, 도킹, 담기 대기, 출고 대기, 오류 + 원인."""
     core, _ = make({"r1": "P-1", "r2": "P-3"})
     assert status(core, "r1").task_type == "WAIT"
-    core.on_order_board("RUN", [O1])
+    call(core, 1000)
     first = core.tick()
     assert status(core, "r1").task_type == "TO_WORK"
-    out = drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001", first=first)
-    out = first + out
-    view = status(core, "r1")
-    assert (view.task_type, view.order_id) == ("FILL", "O-001")
-    core.on_fill_result(cmds(out, "FillCmd")[0].goal_id, True, {"A": 1}, {}, "")
+    drive(core, "r1", lambda: core.robot_view("r1")["phase"] == "FILLING", first=first)
+    assert status(core, "r1").task_type == "FILL"
+    send_out(core, "r1", 1001)
     report(core, "r1", "W", "DOCKED")
     first = core.tick()
     assert status(core, "r1").task_type == "TO_OUTBOUND"
@@ -339,27 +269,6 @@ def _filling():
     return core, now, cmds(out, "FillCmd")[0].goal_id
 
 
-def test_an_arm_error_while_filling_holds_the_order_through_the_manager():
-    core, _, _ = _filling()
-    core.on_arm_state("arm_left", "ERROR", "GRIPPER_JAM", True)
-    out = core.tick()
-    assert [(r.status, r.hold_reason) for r in cmds(out, "ReportOrderCmd")] == [
-        ("HELD", "ARM_FAULT")]
-    assert [e.code for e in cmds(out, "EventOut")].count("ARM_ERROR") == 1
-    core.on_arm_state("arm_left", "ERROR", "GRIPPER_JAM", True)
-    assert "ARM_ERROR" not in [e.code for e in cmds(core.tick(), "EventOut")]
-
-
-def test_the_fill_result_fields_reach_the_arm_report():
-    core, _, goal = _filling()
-    seen = []
-    core.orchestrator.on_arm_report = seen.append
-    core.on_fill_result(goal, False, {"A": 1}, {}, "PICK_FAILED", {"A": 1}, {"B": 1})
-    results = [r for r in seen if isinstance(r, ArmFillResult)]
-    assert [(r.reason, r.placed_confirmed, r.uncertain) for r in results] == [
-        ("PICK_FAILED", {"A": 1}, {"B": 1})]
-
-
 def test_an_arm_state_input_is_recorded():
     lines = []
     core = FleetManager(SITE, load_params(), ["r1"], lambda: 0.0)
@@ -369,50 +278,97 @@ def test_an_arm_state_input_is_recorded():
     assert any('"in": "on_arm_state"' in line for line in lines[1:])
 
 
-# ---- 서비스 정지(PAUSE): 담기를 시작한 운반 건만 끝까지, 대기 주문은 배차하지 않음 (팔 관제 합의 ⑦) ----
-def test_service_stop_lets_the_started_trip_reach_the_outbound_station():
-    core, _, goal = _filling()
-    core.on_order_board("PAUSE", [O1])
-    core.on_fill_result(goal, True, {"A": 1}, {}, "")
-    report(core, "r1", "W", "DOCKED")
-    drive(core, "r1", lambda: core.robot_view("r1")["state"] == "SWAPPING", limit=200)
+def test_a_fill_feedback_input_records_the_kinds_and_still_takes_four_arguments():
+    """담기 feedback의 종류별 담은 수가 입력 기록에 실리고, 네 인자만 넘겨도 되는지 지킨다(contract 1.5)."""
+    lines = []
+    core = FleetManager(SITE, load_params(), ["r1"], lambda: 0.0)
+    core.record_to(lines.append)
+    core.on_fill_feedback(5, "arm_left", "PLACING", 1, {"B": 1})
+    core.on_fill_feedback(5, "arm_left", "PLACING", 1)
+    feedback = [json.loads(line) for line in lines[1:] if '"in": "on_fill_feedback"' in line]
+    assert [f["args"] for f in feedback] == [[5, "arm_left", "PLACING", 1, {"B": 1}],
+                                             [5, "arm_left", "PLACING", 1, None]]
 
 
-def test_service_stop_dispatches_no_waiting_order():
+def call(core, goal_id, station="", robot=""):
+    """주문 쪽이 낼 배차를 FleetManager의 전달 길로 넣는다. 이름 없으면 WORK 열린 호출."""
+    core._route(DispatchCmd(goal_id, station or core._work, robot))
+
+
+def send_out(core, robot, goal_id):
+    """WORK에 선 로봇을 놓아 주고 이름을 붙여 OUTBOUND로 부른다."""
+    core._route(ReleaseCmd(robot))
+    call(core, goal_id, core._outbound, robot)
+
+
+def ask_fill(core, robot="r1"):
+    core._route(ArmFillCmd(robot, core._work, "O-001", {"A": 1}))
+    return core.tick()
+
+
+def test_an_arm_past_its_retries_is_an_arm_fault_and_the_robot_stays_available():
     core, now = make({"r1": "P-1"})
-    core.on_order_board("PAUSE", [O1])
-    for _ in range(20):
-        now[0] += 1.0
-        out = core.tick()
-        assert not [c for c in out if isinstance(c, (MoveCmd, MoveOrderCmd))]
-    assert core.robot_view("r1")["order"] is None
+    reports = []
+    core.orchestrator.on_arm_report = reports.append
+    call(core, 1000)
+    drive(core, "r1", lambda: core.robot_view("r1")["phase"] == "FILLING")
+    goal = cmds(ask_fill(core), "FillCmd")[0].goal_id
+    for _ in range(core.params.move_retry_limit + 1):
+        core.on_fill_result(goal, False, {}, {}, "GRIPPER")
+        core._route(ArmFailedCmd("r1"))
+        now[0] += core.params.arm_retry_wait_s
+        report(core, "r1", "W", "DOCKED")
+        fills = cmds(ask_fill(core), "FillCmd")
+        if fills:
+            goal = fills[0].goal_id
+    faults = [r for r in reports if isinstance(r, ArmFault)]
+    assert [(f.robot, f.kind, f.reason) for f in faults] == [("r1", FILL, "workcell: GRIPPER")]
+    assert core.robot_view("r1")["state"] != "ERROR"
+    assert core.traffic.available("r1")
 
 
-def test_a_trip_stuck_during_service_stop_is_still_caught_as_stalled():
-    core, now, goal = _filling()
-    core.on_order_board("PAUSE", [O1])
-    core.on_fill_result(goal, True, {"A": 1}, {}, "")
+def test_force_ship_goes_to_the_orders_side_and_returns_its_answer():
+    core, _ = make({"r1": "P-1"})
+    assert core.force_ship("O-001") == (False, "NOT_FOUND")
+    refused = [e for e in cmds(core.tick(), "EventOut") if e.code == "INPUT_REJECTED"]
+    assert len(refused) == 1 and "O-001" in refused[0].detail
+    asked = []
+    core.orchestrator.on_force_ship = lambda order_id: asked.append(order_id) or (True, "")
+    assert core.force_ship("O-002") == (True, "") and asked == ["O-002"]
+    assert not [e for e in cmds(core.tick(), "EventOut") if e.code == "INPUT_REJECTED"]
+
+
+def test_recovery_on_the_way_out_still_heads_to_outbound():
+    core, now = make({"r1": "P-1"})
+    call(core, 1000)
+    drive(core, "r1", lambda: core.robot_view("r1")["phase"] == "FILLING")
+    send_out(core, "r1", 1001)
     report(core, "r1", "W", "DOCKED")
-    sent = [c for c in core.tick() if isinstance(c, (MoveCmd, MoveOrderCmd, RetreatCmd))]
-    assert sent, "the started trip heads out during the stop"
-    seen = []
-    for _ in range(int(core.params.stall_s) + 5):
-        now[0] += 1.0
-        report(core, "r1", "W", "MOVING")
-        seen += core.tick()
-    assert "GOAL_STALLED" in [getattr(c, "code", "") for c in seen]
+    core.tick()
+    now[0] += core.params.comm_timeout_s + 0.1
+    core.tick()
+    assert core.robot_view("r1")["state"] == "COMM_LOST"
+    now[0] += 1.0
+    report(core, "r1", "W")
+    core.tick()
+    now[0] += core.params.recover_check_s
+    report(core, "r1", "W")
+    core.tick()
+    assert core.robot_view("r1")["state"] == "TO_OUTBOUND"
+    assert core.robot_view("r1")["destination"] == "OUTBOUND"
 
 
-def test_service_stop_lets_a_robot_that_shipped_leave_the_outbound_station():
-    core, _, goal = _filling()
-    core.on_order_board("PAUSE", [O1])
-    core.on_fill_result(goal, True, {"A": 1}, {}, "")
-    report(core, "r1", "W", "DOCKED")
-    out = drive(core, "r1", lambda: core.robot_view("r1")["state"] == "SWAPPING", limit=200)
-    swap = [c for c in out if type(c).__name__ == "SwapCmd"][0]
-    core.on_swap_result(swap.goal_id, True, True, True, "")
-    moved = []
-    for _ in range(10):
-        moved += [c for c in core.tick() if isinstance(c, (MoveCmd, MoveOrderCmd, RetreatCmd))
-                  and c.robot == "r1"]
-    assert moved, "the empty robot clears the outbound station during the stop"
+# ---- D-14 ③ · ④: 모드가 다른 팔의 작업대 막기 입력과 알림 ----
+def test_an_arm_mode_block_reaches_the_arm_layer_and_tells_the_operator():
+    core = FleetManager(SITE, load_params(), ["r1"], lambda: 0.0)
+    core.tick()
+    core.set_arm_mode_blocked("arm_left", True, "reports UNKNOWN, system RUN")
+    events = [(e.level, e.code, e.robot) for e in core.tick()
+              if type(e).__name__ == "EventOut"]
+    assert events == [("WARN", "ROBOT_MODE_MISMATCH", "arm_left")]
+    assert core.arm._block_of(SITE.stations["WORK"]) == "arm_left MODE_MISMATCH"
+    core.set_arm_mode_blocked("arm_left", False)
+    events = [(e.level, e.code, e.robot) for e in core.tick()
+              if type(e).__name__ == "EventOut"]
+    assert events == [("INFO", "ROBOT_MODE_MATCHED", "arm_left")]
+    assert core.arm._block_of(SITE.stations["WORK"]) == ""

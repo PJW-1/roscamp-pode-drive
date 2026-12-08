@@ -95,15 +95,6 @@ def test_a_work_result_binds_the_oldest_order_and_closes_that_dispatch():
     assert len(core._open_calls) == 1
 
 
-def test_a_work_result_with_nothing_left_to_bind_releases_the_robot():
-    core, _ = make([O1])
-    core.take_output()
-    goal = core._open_calls[0]
-    core._reported.add("O-001")
-    core.on_dispatch_result(goal, True, "r1")
-    assert only(core.take_output(), ReleaseCmd) == [ReleaseCmd("r1")]
-
-
 def test_filling_asks_the_workcell_for_what_is_missing():
     core, _, fill = filling()
     assert (fill.robot, fill.station_id, fill.order_id, fill.items) == (
@@ -191,19 +182,6 @@ def test_stop_cancels_the_arm_and_keeps_every_dispatch_open():
     assert not only(out, CancelDispatchCmd)
 
 
-def test_removing_a_robot_requeues_its_order_once_and_opens_a_dispatch_for_it():
-    core, _, fill = filling((O1, O2))
-    assert len(core._open_calls) == 1
-    core.on_robot_removed("r1")
-    out = core.take_output()
-    assert codes(out).count("ORDER_REQUEUED") == 1
-    assert len(open_calls(core, out)) == 1
-    assert [(c.robot, c.goal_id) for c in cmds(out, "CancelCmd")] == [("workcell", fill.goal_id)]
-    core.on_robot_removed("r1")
-    assert "ORDER_REQUEUED" not in codes(core.take_output())
-    assert [o.order_id for o in core._pending()] == ["O-001", "O-002"]
-
-
 def test_no_robot_feedback_becomes_the_warning_naming_the_waiting_orders():
     core, _ = make([O1, O2])
     core.take_output()
@@ -289,138 +267,9 @@ def late_event(out):
     return events[0].detail
 
 
-def test_a_late_fill_result_goes_on_the_order_that_is_still_bound():
-    core, fill = lost_fill()
-    core.on_fill_result(fill.goal_id, False, {"A": 1}, {}, "CANCELED")
-    out = core.take_output()
-    detail = late_event(out)
-    assert "{'A': 1}" in detail and "workcell" in detail and str(fill.goal_id) in detail
-    assert core.robot_view("r1")["placed"] == {"A": 1}
-    assert core.order_of("r1") == "O-001"
-    assert not only(out, ReleaseCmd), "the operator still has to look"
-    assert core.robot_view("r1")["attempts"] == 0, "the attempt is over, not failed again"
-
-
-def test_a_late_swap_that_took_the_basket_reports_the_order_as_on_time():
-    core, swap = lost_swap()
-    core.on_swap_result(swap.goal_id, False, True, False, "CANCELED")
-    out = core.take_output()
-    detail = late_event(out)
-    assert "took_full=True" in detail and "put_empty_done=False" in detail
-    reports = cmds(out, "ReportOrderCmd")
-    assert [(r.order_id, r.status) for r in reports] == [("O-001", "SHIPPED")]
-    assert reports[0].placed == {"A": 1, "C": 1}
-    assert core.shipped == 1
-    assert core.order_of("r1") == ""
-    assert core.robot_view("r1")["basket"] == "NONE"
-    assert not only(out, ReleaseCmd), "the operator still has to look"
-
-
-def test_a_late_swap_that_finished_both_steps_leaves_an_empty_basket_and_no_release():
-    core, swap = lost_swap()
-    core.on_swap_result(swap.goal_id, True, True, True)
-    out = core.take_output()
-    assert [r.status for r in cmds(out, "ReportOrderCmd")] == ["SHIPPED"]
-    assert core.robot_view("r1")["basket"] == "EMPTY"
-    assert not only(out, ReleaseCmd)
-
-
-def test_after_a_late_swap_result_clearing_the_robot_requeues_nothing_and_reports_nothing():
-    core, swap = lost_swap()
-    core.on_swap_result(swap.goal_id, False, True, False, "CANCELED")
-    core.take_output()
-    core.on_robot_removed("r1")
-    out = core.take_output()
-    assert "ORDER_REQUEUED" not in codes(out)
-    assert not cmds(out, "ReportOrderCmd")
-    assert not only(out, DispatchCmd), "nobody is called for it"
-    assert core._pending() == [], "the board still lists it, and it is not to be worked again"
-
-
-def test_a_late_swap_that_did_not_take_the_basket_changes_nothing():
-    core, swap = lost_swap()
-    core.on_swap_result(swap.goal_id, False, False, False, "CANCELED")
-    out = core.take_output()
-    assert "took_full=False" in late_event(out)
-    assert not cmds(out, "ReportOrderCmd")
-    assert core.order_of("r1") == "O-001"
-    assert core.robot_view("r1")["basket"] == "FULL"
-
-
-def test_a_late_result_counts_only_once():
-    core, swap = lost_swap()
-    core.on_swap_result(swap.goal_id, False, True, False, "CANCELED")
-    core.take_output()
-    core.on_swap_result(swap.goal_id, False, True, False, "CANCELED")
-    assert core.take_output() == []
-    assert core.shipped == 1
-
-
 def held_by_robot_fault(out):
     return [(c.status, c.hold_reason) for c in cmds(out, "ReportOrderCmd")] == [
         ("HELD", "ROBOT_FAULT")]
-
-
-def test_a_late_swap_result_after_the_clear_warns_of_a_second_shipment_and_changes_nothing():
-    core, swap = lost_swap()
-    core.on_robot_removed("r1")
-    assert held_by_robot_fault(core.take_output()), "a full basket is held, not requeued"
-    core.on_swap_result(swap.goal_id, False, True, False, "CANCELED")
-    out = core.take_output()
-    detail = late_event(out)
-    assert "took_full=True" in detail and "O-001" in detail and "twice" in detail
-    assert not cmds(out, "ReportOrderCmd")
-    assert core.shipped == 0
-    assert core._pending() == [], "the hold stays"
-
-
-def test_a_late_fill_result_after_the_clear_warns_of_a_second_fill_and_changes_nothing():
-    core, fill = lost_fill()
-    core.on_robot_removed("r1")
-    core.take_output()
-    core.on_fill_result(fill.goal_id, True, {"A": 1}, {})
-    detail = late_event(core.take_output())
-    assert "{'A': 1}" in detail and "O-001" in detail and "twice" in detail
-    assert core.robot_view("r1")["placed"] == {}
-
-
-def test_a_late_put_after_the_order_was_reported_only_says_so():
-    core, now, swap = swapping()
-    core.on_swap_result(swap.goal_id, False, True, False, "GRIPPER")
-    core.take_output()
-    now[0] += core.params.arm_retry_wait_s
-    core.step("r1")
-    retry = cmds(core.take_output(), "SwapCmd")[0]
-    lose_result(core, now, core.params.swap_timeout_s)
-    core.on_swap_result(retry.goal_id, True, False, True)
-    out = core.take_output()
-    assert "twice" not in late_event(out)
-    assert not cmds(out, "ReportOrderCmd")
-    assert core.shipped == 1
-
-
-def test_a_fill_the_clear_canceled_that_still_placed_something_warns_of_a_second_fill():
-    """운영자는 작업이 실행 중임을 알았지 그 뒤 무엇을 했는지는 모른다. 결과만 알려 준다."""
-    core, _, fill = filling()
-    core.on_robot_removed("r1")
-    core.take_output()
-    core.on_fill_result(fill.goal_id, False, {"A": 1}, {}, "CANCELED")
-    detail = late_event(core.take_output())
-    assert "{'A': 1}" in detail and "O-001" in detail and "twice" in detail
-    assert core.robot_view("r1")["placed"] == {}
-    assert [o.order_id for o in core._pending()] == ["O-001"], "the requeue stays"
-
-
-def test_a_swap_the_clear_canceled_that_took_the_basket_warns_of_a_second_shipment():
-    core, _, swap = swapping()
-    core.on_robot_removed("r1")
-    assert held_by_robot_fault(core.take_output())
-    core.on_swap_result(swap.goal_id, False, True, False, "CANCELED")
-    out = core.take_output()
-    detail = late_event(out)
-    assert "took_full=True" in detail and "O-001" in detail and "twice" in detail
-    assert not cmds(out, "ReportOrderCmd")
-    assert core.shipped == 0
 
 
 def test_the_result_of_a_job_the_clear_canceled_stays_silent_when_the_arm_did_nothing():

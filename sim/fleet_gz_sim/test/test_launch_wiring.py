@@ -412,8 +412,9 @@ def test_the_fleet_runs_the_layout_map_after_every_pode_is_ready(made):
         if "map_file" in params(node):
             assert params(node)["map_file"] == "d", node.kw["executable"]
     fakes = sorted(n.kw["executable"] for n in nodes(fleet) if n.kw["package"] == "fake_robots")
+    # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐 central에 간다(fleet_manager report_queue.py)
     assert fakes == sorted(["fake_workcell_node", "fake_arm_node", "fake_central_node",
-                            "scenario_monitor_node"])
+                            "fake_bridge_node", "scenario_monitor_node"])
 
 
 def test_the_fleet_params_must_run_the_zone_traffic(gz, tmp_path):
@@ -514,6 +515,17 @@ def test_the_fleet_record_is_kept_in_the_result_folder_only_when_asked(made, tmp
     with pytest.raises(ValueError, match="fleet_record"):
         run(made, fleet_record="yes")
 
+
+
+def test_the_bridge_stand_in_runs_with_the_fake_central_unless_switched_off(made):
+    """진짜 브리지(service_bridge)를 따로 띄울 때는 fake_bridge:=false로 대역을 끈다."""
+    assert made.ARGS["fake_bridge"][0] == "true"
+    on = after_wait(run(made, layout="d", scenario=scenario("gz_d")))
+    assert len(nodes(on, "fake_bridge_node")) == 1 and nodes(on, "fake_central_node")
+    off = after_wait(run(made, layout="d", scenario=scenario("gz_d"), fake_bridge="false"))
+    assert not nodes(off, "fake_bridge_node") and nodes(off, "fake_central_node")
+    with pytest.raises(ValueError, match="fake_bridge"):
+        run(made, fake_bridge="yes")
 
 def test_the_bodies_of_other_robots_stay_out_of_the_costmaps_when_switched_off(made):
     actions = run(made, peer_obstacles="false")

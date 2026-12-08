@@ -11,12 +11,9 @@ from fleet_core.common.commands import (
     ArmFillCmd,
     ArmLost,
     DispatchCmd,
-    DispatchResult,
     MoveCmd,
     MoveOrderCmd,
     OrderRecord,
-    ReleaseCmd,
-    ReportOrderCmd,
     RobotFaultCmd,
     RobotIsolated,
 )
@@ -148,24 +145,28 @@ def test_in_production_a_board_order_reaches_traffic_at_once_and_the_next_tick_p
     assert any(world.view(r)["destination"] == "WORK" for r in world.bots)
 
 
-def test_in_production_the_arm_job_starts_in_the_tick_after_the_dock_result():
-    world = _ordered_world()
-    assert world.run_until(lambda: _seen(world, ArmFillCmd), 300.0), "\n".join(world.log[-20:])
-    [(phase, n)] = [s for s in _seen(world, DispatchResult)]
-    # 도킹 결과는 on_dock_result 입력 때 주문 층에 닿고,
-    # 팔 명령은 다음 틱의 orchestrator.step이 낸다
-    assert phase == "input"
-    assert _seen(world, ArmFillCmd) == [("tick", n + 1)]
-    assert not _seen(world, RobotFaultCmd) and not _seen(world, ReleaseCmd)
-
-
 def _items(world: Harness, kind) -> list:
     """(단계, 틱 번호, 항목) 목록."""
     return [entry for entry in world.manager.seen if isinstance(entry[2], kind)]
 
 
-def test_in_production_an_arm_timeout_holds_the_order_inside_the_same_tick():
-    world = _ordered_world()
+def _filling_world() -> Harness:
+    """호출 하나로 로봇 한 대를 WORK에 세우고, 그 로봇의 채우기 팔 작업을 매니저 전달 길로
+    건넨다."""
+    world = Harness(tick_order="manager", manager_inputs=True)
+    world.step()
+    world.manager.on_order_board("RUN", [])
+    world.call()
+
+    def docked():
+        return [r for r in world.bots if world.view(r)["phase"] == "AT_STATION"]
+    assert world.run_until(docked, 300.0), "\n".join(world.log[-20:])
+    world.manager._route(ArmFillCmd(docked()[0], world.manager._work, "o1", {"red": 1}))
+    return world
+
+
+def test_in_production_an_arm_timeout_is_an_arm_fault_inside_the_same_tick():
+    world = _filling_world()
     limit = world.params.fill_timeout_s + world.params.robot_timeout_settle_s + 120.0
     # 하네스는 팔에 답하지 않으므로 채우기는 끝내 시간이 다 된다
     assert world.run_until(lambda: _seen(world, ArmFault), limit), "\n".join(world.log[-20:])
@@ -176,13 +177,13 @@ def test_in_production_an_arm_timeout_holds_the_order_inside_the_same_tick():
     # 앞서 이 로봇에 채우기 팔 작업이 있었고, 그 작업이 답 없이 끝났다
     assert asked_n < fault_n
     assert lost.robot == robot and lost.kind == FILL
-    assert fault.robot == robot and fault.kind == FILL
-    assert fault.reason == f"{lost.server} goal {lost.goal_id} never reported"
+    assert fault == ArmFault(robot, FILL, lost.server,
+                             f"{lost.server} goal {lost.goal_id} never reported")
     assert any(e.code == "ARM_NO_RESULT" and e.robot == robot for e in world.events)
-    # 팔 고장은 같은 틱 안에 주문을 보류하고 Pode는 격리하지 않는다
-    [(report_phase, report_n, report)] = _items(world, ReportOrderCmd)
-    assert (report.status, report.hold_reason) == ("HELD", "ARM_FAULT")
-    assert lost_phase == fault_phase == report_phase == "tick"
-    assert lost_n == fault_n == report_n
+    # arm.check_timeouts의 ArmFault가 ArmLost와 같은 틱에 나온다(주문 쪽 전달은 test_manager가 본다)
+    assert lost_phase == fault_phase == "tick"
+    assert lost_n == fault_n
+    assert fault_n - asked_n > 1
+    # 팔 고장은 Pode 고장이 아니다
     assert not _seen(world, RobotFaultCmd) and not _seen(world, RobotIsolated)
     assert world.traffic.available(robot)

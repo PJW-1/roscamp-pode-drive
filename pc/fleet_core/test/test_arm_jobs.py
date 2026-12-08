@@ -22,11 +22,9 @@ from fleet_core.common.commands import (
     EventOut,
     FillCmd,
     OrderRecord,
-    ReportOrderCmd,
     SwapCmd,
 )
 from fleet_core.common.params import load_params
-from fleet_core.orders.orchestrator import OrderOrchestrator
 from orders_and_arm import OrdersAndArm
 from stations import STATIONS
 
@@ -331,23 +329,6 @@ def test_an_arm_it_does_not_know_is_ignored():
 # ---- 주문 단독 ---------------------------------------------------------------------
 
 
-def test_the_orders_ask_the_arm_and_send_no_goal_themselves():
-    now = [0.0]
-    orders = OrderOrchestrator(STATIONS, load_params(), ["r1"], lambda: now[0])
-    orders.on_order_board("RUN", [O1])
-    orders.on_dispatch_result(orders._open_calls[0], True, "r1")
-    orders.take_output()
-    orders.step("r1")
-    assert orders.take_output() == [ASK_FILL]
-    orders.step("r1")
-    assert orders.take_output() == [], "one request until the arm answers"
-    orders.on_arm_report(ArmDeclined("r1"))
-    orders.step("r1")
-    assert orders.take_output() == [ASK_FILL], "asked again after a refusal"
-    orders.on_order_board("STOP", [O1])
-    assert not cmds(orders.take_output(), "CancelCmd"), "the arm side stops its own goals"
-
-
 # ---- 이은 것: 나오는 순서가 단일 orchestrator와 같다 ----------------
 
 
@@ -366,36 +347,22 @@ def joined_swapping():
     return core, now, cmds(core.take_output(), "SwapCmd")[0]
 
 
-def test_a_swap_that_took_the_basket_and_failed_reports_the_order_before_the_retry_warning():
-    core, _, swap = joined_swapping()
-    core.on_swap_result(swap.goal_id, False, True, False, "GRIPPER")
-    out = core.take_output()
-    assert [type(c) for c in out] == [ReportOrderCmd, EventOut] and codes(out) == ["SWAP_RETRY"]
+def test_a_swap_that_took_the_basket_and_failed_passes_the_take_on_before_the_retry_warning():
+    jobs, _, swap = started(ASK_SWAP)
+    jobs.on_swap_result(swap.goal_id, False, True, False, "GRIPPER")
+    jobs.on_command(ArmFailedCmd("r1"))
+    out = jobs.take_output()
+    assert [type(c) for c in out] == [ArmSwapResult, EventOut] and codes(out) == ["SWAP_RETRY"]
+    assert out[0] == ArmSwapResult("r1", True, False)
 
 
-def test_removing_a_robot_cancels_its_goal_before_the_order_is_held():
-    core, _, swap = joined_swapping()
-    core.on_robot_removed("r1")
-    out = core.take_output()
+def test_removing_a_robot_cancels_its_goal_first():
+    jobs, _, swap = started(ASK_SWAP)
+    jobs.on_command(ArmDropCmd("r1", False, "O-001", 1))
+    out = jobs.take_output()
     assert out[0] == CancelCmd("arm_ship", swap.goal_id)
-    assert isinstance(out[1], ReportOrderCmd) and out[1].hold_reason == "ROBOT_FAULT"
-
-
-def test_an_arm_error_while_filling_holds_the_order_for_the_arm():
-    now = [0.0]
-    core = OrdersAndArm(STATIONS, load_params(), ["r1"], lambda: now[0])
-    core.on_order_board("RUN", [O1])
-    core.on_dispatch_result(core._open_calls[0], True, "r1")
-    core.step("r1")
-    fill = cmds(core.take_output(), "FillCmd")[0]
-    core.on_arm_state("arm_right", "ERROR", "COLLISION", False)
-    out = core.take_output()
-    held = cmds(out, "ReportOrderCmd")
-    assert [(r.status, r.hold_reason) for r in held] == [("HELD", "ARM_FAULT")]
-    assert "ARM_ERROR" in codes(out)
-    core.on_fill_result(fill.goal_id, False, {"A": 1}, {}, "ARM_FAULT")
-    out = core.take_output()
-    assert not cmds(out, "ReportOrderCmd") and codes(out) == ["ARM_LATE_RESULT"]
+    assert out[1] == ArmLost("r1", swap.goal_id, "arm_ship", SWAP, cleared=True, order_id="O-001",
+                             bound=1)
 
 
 def test_a_fill_given_up_on_an_arm_error_is_no_longer_held():
@@ -492,3 +459,33 @@ def test_a_fill_ignores_the_swap_override():
     now[0] = 5.0
     jobs.check_timeouts(now[0])
     assert jobs.take_output() == []
+
+
+# ---- 개발자 강제 종료 OPERATOR_ABORT (D-05 · D-05a · D-07): 결과만 넘기고 고장 · 일시 중지 · 재시도 없음 ----
+@pytest.mark.parametrize(("placed", "uncertain"), [
+    ({"A": 1}, {}),        # 담은 것 1개 이상
+    ({}, {}),              # 0개
+    ({"A": 1}, {"C": 1}),  # 쥔 상품이 있어도 보류하지 않는다
+])
+def test_an_operator_abort_passes_the_result_without_a_fault_a_pause_or_a_retry(placed, uncertain):
+    jobs, now, goal = started(ASK_FILL)
+    jobs.on_fill_result(goal.goal_id, False, placed, {}, "OPERATOR_ABORT", placed, uncertain)
+    out = jobs.take_output()
+    assert cmds(out, "ArmFillResult") == [ArmFillResult(
+        "r1", False, placed, "OPERATOR_ABORT", {}, placed, uncertain)]
+    assert not cmds(out, "ArmFault") and not cmds(out, "ArmFillPaused")
+    assert codes(out) == ["FILL_ABORTED"]
+    jobs.on_command(ArmFailedCmd("r1"))
+    assert jobs.take_output() == [] and jobs.attempts("r1") == 0
+    now[0] += jobs.params.arm_retry_wait_s + 1.0
+    jobs.check_timeouts(now[0])
+    assert jobs.take_output() == []
+
+
+def test_an_operator_abort_after_the_timeout_is_held_as_before():
+    jobs, _, goal, _ = timed_out()
+    jobs.on_fill_result(goal.goal_id, False, {"A": 1}, {}, "OPERATOR_ABORT")
+    out = jobs.take_output()
+    assert cmds(out, "ArmFault") == [ArmFault(
+        "r1", FILL, "workcell", "workcell: result unknown after the timeout")]
+    assert codes(out) == ["FILL_FAILED"]
