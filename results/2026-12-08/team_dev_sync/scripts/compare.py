@@ -18,6 +18,10 @@ from pathlib import Path
 
 TREES = ("main", "team", "merged")
 PASS_RC = {"0"}
+NEED_RUNS = 4  # 전체 판 1 + 다시 돈 판 3 (문서 0.3 규칙 1 · 3)
+SLF = ("fleet_manager", "test.test_scenario_integration",
+       "test_scenario_finishes_and_matches_the_contract[shared_lane_failure]")
+INCOMPLETE: list = []
 
 
 def cases(x: Path, label: str):
@@ -48,7 +52,7 @@ def full_run(out: Path) -> dict:
     summ = out / "summary.txt"
     lines = summ.read_text(encoding="utf-8", errors="replace").splitlines() if summ.exists() else []
     if "done" not in lines:
-        res[("<tree>", "<run>", "summary.txt has no done line")] = "failed"
+        INCOMPLETE.append(f"{out}: full run not finished (no 'done' in summary.txt)")
     for ln in lines:
         m = re.match(r"^(\S+?)(?:\([^)]*\))? rc=(\d+)", ln)
         if not m or m.group(1) == "build":
@@ -58,10 +62,10 @@ def full_run(out: Path) -> dict:
             continue
         if label == "gtest":
             if not any(k[0].startswith("gtest:") and v == "failed" for k, v in res.items()):
-                res[("gtest", "<run>", f"rc={rc}")] = "failed"
+                res[("gtest", "<run>", "exit code")] = "failed"
             continue
         if not any(k[0] == label and v == "failed" for k, v in res.items()):
-            res[(label, "<run>", f"rc={rc}")] = "failed"
+            res[(label, "<run>", "exit code")] = "failed"
     return res
 
 
@@ -92,8 +96,18 @@ def main(base: Path) -> int:
     bad = sorted(k for k, sts in merged.items() if "failed" in sts)
     print(f"\nmerged tests that failed at least once: {len(bad)}")
     only = 0
+    for t in ("main", "merged"):
+        n = len(runs[t].get(SLF, []))
+        if n < NEED_RUNS:
+            INCOMPLETE.append(f"shared_lane_failure in {t}: {n} runs < {NEED_RUNS}")
     for k in bad:
         km, nm = rate(merged[k])
+        if k[1] != "<run>":
+            if nm < NEED_RUNS:
+                INCOMPLETE.append(f"{'::'.join(k)}: merged {nm} runs < {NEED_RUNS}")
+            for t in ("main", "team"):
+                if k in runs[t] and rate(runs[t][k])[1] < NEED_RUNS:
+                    INCOMPLETE.append(f"{'::'.join(k)}: {t} {rate(runs[t][k])[1]} runs < {NEED_RUNS}")
         rows, excused = [], False
         for t in ("main", "team"):
             if k in runs[t]:
@@ -110,6 +124,11 @@ def main(base: Path) -> int:
         for k in gone[:300]:
             print("  " + "::".join(k))
     print(f"\nMERGED-ONLY: {only}")
+    for line in INCOMPLETE:
+        print("INCOMPLETE  " + line)
+    if INCOMPLETE:
+        print("G2 CANNOT JUDGE YET (runs missing)" if only == 0 else "G2 FAIL (and runs missing)")
+        return 2 if only == 0 else 1
     print("G2", "PASS" if only == 0 else "FAIL")
     return 0 if only == 0 else 1
 

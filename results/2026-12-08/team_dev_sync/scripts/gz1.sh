@@ -4,6 +4,7 @@
 SRC=$HOME/gg_build/s1208/merged/src
 RUN=$HOME/gg_build/s1208/gz/run${1:-1}
 GUARD_SRC=/mnt/c/Users/pjw/ros2camp/wt/w5-report/results/2026-12-07/gz_guard/gz_guard.sh
+case $RUN in "$HOME"/gg_build/s1208/gz/run*) rm -rf "$RUN" ;; *) exit 2 ;; esac
 mkdir -p "$RUN"
 LOCKD=/mnt/c/Users/pjw/ros2camp/.heavy_run.lock
 until mkdir "$LOCKD" 2>/dev/null; do echo "lock held by $(cat "$LOCKD/owner" 2>/dev/null), waiting $(date +%T)"; sleep 60; done
