@@ -16,7 +16,7 @@
 |---|---|---|
 | main | `ab591b4f` (개인 main) | G2 바탕 |
 | team | `babd0e6` (팀 `dev`, 12-08 20:37. 지시의 `2cfa08f` 뒤 팀원 ArUco 주차 1커밋) | G2 바탕 |
-| merged | 이 브랜치의 병합 커밋 `77d65364` (판 도구 · 이 문서 커밋은 코드를 바꾸지 않음) | G1 ~ G4 |
+| merged | 합친 트리 판이 시작할 때의 이 브랜치 끝. 코드는 병합 커밋 `77d65364`에 0.7의 시험 사본 지움 하나를 더한 것(판 도구 · 이 문서 커밋은 코드를 바꾸지 않음). 실제로 복사한 커밋은 결과에 적는다 | G1 ~ G4 |
 
 - 같은 PC(집, WSL2 Ubuntu 24.04, 16코어, 메모리 16 GB, RTX 3080)에서 세 트리를 같은 스크립트로 돈다. 트리마다 `.git`을 뺀 사본 `~/gg_build/s1208/<트리>/src`를 깨끗이 빌드한다(`install`이 사본 안에 생겨 팀 `run_scenarios.sh`가 그대로 돈다).
 - ROS: 모든 실행에 `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. 시험 도메인 main 61 · team 62 · merged 63. 코드에 도메인을 고정한 묶음은 잠금으로 트리 사이에서 한 번에 하나만 돈다: fleet_manager(50 ~ 59 · 56)는 `~/.fleet_manager_tests.lock`, service_bridge(94) · fleet_gz_sim(42 · 44 · 97) · tools/test는 `~/.s1208_pinned.lock`. 실물 도메인 6, 브리지 시험 93 · 94와 겹치는 도메인은 쓰지 않는다. G3은 100 ~ 110, G4는 72.
@@ -31,11 +31,11 @@
 - 시험 범위(세 트리 같음, 트리에 없는 묶음은 건너뜀): pytest 묶음 `pc/central` · `pc/fleet_core` · `pc/fleet_manager` · `pc/service_bridge` · `pode/pode_avoidance` · `pode/pode_compute_bench` · `pode/pode_fsm` · `pode/pode_nav_config` · `pode/pode_peer_obstacles` · `pode/pode_plan_keep` · `pode/pode_scan_filter` · `sim/fake_robots` · `sim/fleet_gz_sim` · `tools/test` · `tools/fpcr_bench` · `tests/service_bridge/unit` · `design/storyboard_tools/tests` · `design/tools/tests`, `tools/real_pode/transport_cleaner/test_robots.sh`, C++ gtest가 있는 CMake 패키지(`pode_follow_wall` · `pode_timing_shim` · `pode_rl_controller` · `pode_compute_bench`, `colcon test`).
 - 뺀 것: `design/db/tests`(PostgreSQL `IFP_PG_DSN`이 있어야 돈다. 이 PC에 없음. 팀 dev와 합친 트리의 파일이 같다), `docs/*` · `learning/*` 아래 실험 기록 시험(12-07 판정 범위에도 없음).
 - 시험 이름 = 묶음 + junit classname + name(`compare.py`). 합친 트리의 실패(failure · error)마다 그 이름을 가진 바탕 트리의 결과를 본다.
-- 판정 규칙:
-  1. 합친 트리 전체 판에서 실패한 시험은 그 시험만 다시 3판씩 돈다. 합친 트리와 그 시험이 있는 바탕 트리를 번갈아 돈다.
-  2. 그 시험이 바탕 트리(전체 판 + 다시 3판)에서 한 번이라도 실패했으면 "바탕에서도 실패"로 보고 G2 판정에서 뺀다. 바탕에서 한 번도 실패하지 않았으면, 합친 트리에서 한 번만 실패했어도 "합친 트리에서만 실패"다. 바탕에 없는 시험(합친 트리에만 있음)이 실패하면 "합친 트리에서만 실패"다.
+- 판정 규칙(0.7의 판 전 고침을 넣은 판):
+  1. 합친 트리 전체 판에서 실패한 시험은 그 시험만 다시 3판씩 돈다(`rerun.sh`). 합친 트리와 그 시험이 있는 바탕 트리를 번갈아 돈다. xml 없이 종료 코드만 0이 아닌 묶음(시간 초과 · 기동 실패 · 셸 시험 실패)은 그 묶음 전체를 실패 한 번으로 센다.
+  2. 합친 트리 실패율 k/n(전체 판 + 다시 돈 판)과 그 시험이 있는 바탕 트리의 실패율을 견준다. 어느 바탕 트리의 실패율이 합친 트리 실패율 이상이면 "바탕에서도 실패"로 보고 G2 판정에서 뺀다. 그렇지 않으면, 합친 트리에서 한 번만 실패했어도 "합친 트리에서만 실패"다(예: 바탕 1/4 · 합친 4/4는 합친 트리에서만 실패). 바탕에 없는 시험(합친 트리에만 있음)이 실패하면 "합친 트리에서만 실패"다.
   3. `shared_lane_failure`(fleet_manager 시나리오 시험)는 전체 판 결과와 상관없이 12-07처럼 바탕 main과 번갈아 3판씩 더 돈다(`slf_alt.sh`). 위 2와 같은 규칙으로 본다.
-  4. "합친 트리에서만 실패" 0이면 지킴.
+  4. "합친 트리에서만 실패" 0이면 지킴. 판정은 `compare.py`(전체 판 xml · 묶음 종료 코드 · `rerun/` · `slf_alt/`를 함께 읽음)가 낸다.
 - 함께 적기만: 바탕에는 있는데 합친 트리에 없는 시험(지운 시험) 목록.
 
 ### 0.4 G3 팀 `tools/sim/run_scenarios.sh`
@@ -53,13 +53,28 @@
   3. `Error loading XML` 0줄.
   4. pode_fsm 죽음 0(`[pode_fsm_node-N]: process has died` 줄 없음).
   5. 주문 8/8: `summary.json` `all_orders_finished` 참, `orders_shipped` 8, `orders_partial` 0, `orders_held` 0.
-  6. 접촉 0: `safety.json` `near` 0(두 로봇이 몸 반지름 두 배보다 가까워진 횟수).
-- 버리는 판: 실시간 비(`fleet_check.json`) < 0.9, 같은 도메인의 남의 프로세스, 메모리 안전장치 멈춤처럼 환경 때문에 판정할 수 없으면 무효로 적고 한 번 다시 돈다. 같은 환경 문제가 두 번이면 멈춘다.
+  6. 접촉 0: `safety.json` `near` 0(두 로봇이 몸 반지름 두 배보다 가까워진 횟수), 그리고 `min_gap_m`이 있음(로봇 사이 거리를 실제로 쟀음).
+- 버리는 판: 실시간 비(`fleet_check.json`) < 0.9이거나 없음(`judge_gz.py`가 `G4 INVALID`, 종료 코드 2), 같은 도메인의 남의 프로세스, 메모리 안전장치 멈춤처럼 환경 때문에 판정할 수 없으면 무효로 적고 한 번 다시 돈다. 같은 환경 문제가 두 번이면 멈춘다.
 - 적기만: `early`, 최소 간격, 주문 완료 시각, 실시간 비, 정지 횟수, keepout 깊이, launch 종료 코드(판 끝 Nav2 컨테이너 내림으로 1이 나올 수 있음).
 
 ### 0.6 그 뒤
 
 - G1 ~ G4를 모두 채우면 개인 `main`을 이 브랜치 끝으로 fast-forward한다(사용자 허락). 하나라도 못 채우면 이 브랜치만 push하고 멈춘다(3) 팀 PR도 하지 않음).
+
+### 0.7 판 전 고침 (2026-12-08 21:42, 어떤 시험 결과도 보기 전)
+
+판 차례는 21:37에 시작했고(바탕 두 트리 빌드 · 시험 중), 합친 트리 판은 아직 시작하지 않았다. Codex 검토(1회)의 지적을 확인해 고쳤다. 모두 기준을 조이는 쪽이다.
+
+| 지적 | 고침 |
+|---|---|
+| 자동 병합이 `test_params_validate.py`에 `clean_wait_run_mode` 시험 두 함수를 한 번 더 넣었다(363 · 367행과 같은 내용이 파일 끝에) [확정] | 뒤의 사본을 지움. 병합으로 바뀐 Python 파일 전체에 같은 이름의 정의 검사(AST) → 0건 |
+| `compare.py`가 xml이 없는 실패 묶음(시간 초과 · 셸 시험 · gtest 종료 코드)을 세지 않는다 [확정] | `summary.txt` 종료 코드를 함께 읽어 실패 한 번으로 셈. `done` 줄이 없으면 실패 |
+| 다시 돈 판 · `slf_alt` 판이 판정 도구에 들어가지 않는다 [확정] | `rerun.sh`를 더하고 `compare.py`가 `rerun/` · `slf_alt/`를 함께 읽음 |
+| "바탕에서 한 번이라도 실패하면 뺌"은 바탕 간헐 실패가 합친 트리의 늘 나는 실패를 가린다 [확정] | 0.3 규칙 2를 실패율 비교로 바꿈 |
+| G4 판정기가 실시간 비 < 0.9를 무효로 하지 않고, `near`만 봐서 잰 자료가 없어도 접촉 0이 된다 [확정] | `judge_gz.py`: 실시간 비 < 0.9 또는 없으면 `G4 INVALID`(종료 코드 2), 접촉 0은 `min_gap_m`이 있을 때만 |
+| `gz1.sh` · `scen.sh`가 판정 · 실행기의 종료 코드를 넘기지 않는다 [확정] | 종료 코드를 넘김 |
+| `full_tests.sh`가 적은 커밋과 실제 복사한 트리가 같은지 보지 않는다 [확정] | 지금 도는 스크립트라 고치지 않았다(돌고 있는 bash 스크립트를 고치면 실행이 깨질 수 있음). 판 뒤 사본을 그 커밋의 `git archive`와 견주어 같음을 확인하고 결과에 적는다 |
+| `full_tests.sh`의 `colcon test` 종료 코드가 `colcon test-result`에 덮인다 [확정] | 위와 같은 까닭으로 고치지 않음. gtest는 `test-result` 종료 코드(실패가 있으면 0이 아님)와 gtest xml로 본다 |
 
 ## 1. 병합 커밋과 충돌
 

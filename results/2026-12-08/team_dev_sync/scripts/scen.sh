@@ -8,5 +8,7 @@ rm -rf "${OUT:?}"; mkdir -p "$OUT"
 cd "$SRC" || exit 3
 { date -Is; free -m | head -2; } > "$OUT/env.txt"
 bash tools/sim/run_scenarios.sh -j 3 -d 100 "$OUT/runs" > "$OUT/run.log" 2>&1
-echo "rc=$?" >> "$OUT/env.txt"
+rc=$?
+echo "rc=$rc" >> "$OUT/env.txt"
 date -Is >> "$OUT/env.txt"
+exit $rc

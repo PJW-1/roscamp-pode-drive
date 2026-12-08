@@ -25,7 +25,8 @@ def main(run: Path) -> int:
          checks.get("all_orders_finished", {}).get("value") is True
          and summary.get("orders_shipped") == 8 and summary.get("orders_partial") == 0
          and summary.get("orders_held") == 0),
-        ("6 contact 0 (safety.json near 0)", safety.get("near") == 0),
+        ("6 contact 0 (safety.json near 0, min_gap_m observed)",
+         safety.get("near") == 0 and safety.get("min_gap_m") is not None),
     ]
     for name, ok in rows:
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
@@ -40,6 +41,10 @@ def main(run: Path) -> int:
         "trusted_lines": log.count("start pose trusted"),
         "pode_fsm_finished_cleanly": len(re.findall(r"\[pode_fsm_node-\d+\]: process has finished cleanly", log)),
     }, ensure_ascii=False))
+    rtf = check.get("real_time_factor")
+    if rtf is None or rtf < 0.9:
+        print(f"G4 INVALID: real_time_factor {rtf} (< 0.9 or missing), run again (doc 0.5)")
+        return 2
     ok = all(ok for _, ok in rows)
     print("G4", "PASS" if ok else "FAIL")
     return 0 if ok else 1

@@ -419,12 +419,3 @@ def test_report_retry_defaults_follow_ir40():
 def test_report_retry_max_is_not_below_the_first(tmp_path):
     with pytest.raises(ValueError, match="report_retry_max_s"):
         load_params(write(tmp_path, {**SHIPPED, "report_retry_s": 4.0, "report_retry_max_s": 2.0}))
-
-
-# ---- clean_wait_run_mode: 기본 끔, 키 없는 옛 파일도 끔 ----
-def test_the_shipped_file_does_not_wait_for_a_run_mode():
-    assert SHIPPED["clean_wait_run_mode"] is False
-
-
-def test_an_old_file_without_clean_wait_run_mode_does_not_wait(tmp_path):
-    assert load_params(write(tmp_path, without("clean_wait_run_mode"))).clean_wait_run_mode is False
