@@ -112,7 +112,7 @@ C-03은 다음 날 이 위에 올라갑니다. 인식 부족 0개도 재배정 �
 - `design/db/order_db_extra.sql` `ck_admin_action_action`의 주문 조치에 `'ABORT_TRIP'`을 더합니다. 이미 있는 DB에 적용하는 방법은 `design/db/README.md`의 기존 절차를 따릅니다. 절차가 없으면 계획에서 정합니다.
 - `pc/service_bridge/service_bridge/tools/abort_trip.py`는 `/api/admin/commands/abort_trip`으로 보냅니다. 본문 · 다시 보내기 · 결과 읽기는 그대로입니다. 스크립트 시험의 주소 기대값도 고칩니다.
 - 같은 스크립트의 후보 목록(`candidates()`)에 "로봇 없는 담기 일시 중지(재배정 대기)" 건을 더하고, 목록에 그렇게 표시합니다. 지금은 FILLING · HELD와 팔이 이어진 건만 보입니다.
-- **결과 확인 (9장 P1-1):** `abort_trip.py`는 `final_result=ACCEPTED` 뒤에도 DB 운반 건 상태(`GET /api/admin/commands/{request_id}`의 `trip_status`)가 끝(`CANCELLED` · `PARTIAL`)이 될 때까지 기다립니다. 기다리는 한도 안에 바뀌지 않으면 "fleet은 받았으나 DB에 반영되지 않음, 알림(`LATE_REPORT`) 확인"과 종료 코드 3을 냅니다.
+- **결과 확인 (9장 P1-1):** `abort_trip.py`는 `final_result=ACCEPTED` 뒤에도 DB 운반 건 상태(`GET /api/admin/commands/{request_id}`의 `trip_status`)가 끝(`CANCELLED` · `PARTIAL`)이 될 때까지 기다립니다. 기다리는 한도 안에 바뀌지 않으면 "fleet은 받았으나 DB에 반영되지 않음, 알림(`LATE_REPORT`) 확인"과 종료 코드 3을 냅니다. (구현 확인 2026-12-08, 최종 검토: 1개 이상은 HELD → `TRANSPORTING` → 교환 끝 뒤 `PARTIAL`이라 끝까지 기다리면 정상도 3이 되기 쉬움. 그래서 `TRANSPORTING`도 DB 반영으로 보고 0을 냄. 그 밖의 상태(`HELD` · `FILLING` · `FILLING_PAUSE`)로 한도가 지나면 3이고, 안내에 "교환 중이던 건은 교환이 끝날 때까지 HELD일 수 있음"을 함께 적음)
 - **순서 (로드맵 2-2 "U-02 전환 순서"):** 스크립트 전환과 주문 코어 변경은 같은 PR에 넣습니다. 커밋을 나눈다면 스크립트 · `COMMANDS` · CHECK가 주문 코어보다 먼저입니다.
 - **배포 순서 (9장 P1-4): DB → 브리지(스크립트 포함) → fleet.**
   1. DB: 지우지 않고 CHECK만 바꿉니다(`ALTER TABLE admin_action DROP CONSTRAINT ck_admin_action_action, ADD CONSTRAINT ck_admin_action_action CHECK (...)`, 한 트랜잭션). 기존 줄은 모두 새 조건을 지킵니다. 정확한 SQL은 계획에 넣고, PR 설명에 적습니다.
@@ -124,7 +124,7 @@ C-03은 다음 날 이 위에 올라갑니다. 인식 부족 0개도 재배정 �
 ### 4-6. 웹 문구 (`pc/service_bridge/service_bridge/web/static/common/words.js`)
 
 - `CONFIRM_TEXT.force_partial` 첫 줄의 "담은 것이 없으면 주문을 취소합니다"를 재배정 대기 문구로 바꿉니다. 예: "담은 것이 없으면 주문은 재배정 대기로 남고 Pode는 풀립니다".
-- H-6은 "관리자가 바구니 빔 · 쥔 상품 정리를 확인한다"고 했습니다. 그래서 확인 상자 문구(`check`)에 "바구니가 비었고 팔이 쥔 상품이 없음"을 더합니다. 팔 장애 · 팔 상태 모름 두 길이 같은 확인 창을 씁니다(9장 P1-3). 정확한 문구는 계획에서 정하고 사용자가 봅니다.
+- H-6은 "관리자가 바구니 빔 · 쥔 상품 정리를 확인한다"고 했습니다. 그래서 확인 상자 문구(`check`)에 "바구니가 비었고 팔이 쥔 상품이 없음"을 더합니다. 팔 장애 · 팔 상태 모름 두 길이 같은 확인 창을 씁니다(9장 P1-3). (구현 확인 2026-12-08: 화면 버튼은 DB가 HELD일 때만 나와 팔 상태 모름(DB FILLING) 길은 화면 버튼이 없음. 개발자 경로는 `abort_trip`. 화면 경로는 C-03에서 다룸) 정확한 문구는 계획에서 정하고 사용자가 봅니다.
 - 확인 상자를 체크하지 않으면 보낼 수 없어야 합니다. 지금 화면이 이미 그렇게 막는지 확인하고, 막지 않으면 막습니다. 웹 시험에 넣습니다.
 - 웹 시험(`pc/service_bridge/service_bridge/web/static/test/admin.test.js`)의 문구 기대값도 고칩니다.
 
@@ -172,7 +172,7 @@ C-03은 다음 날 이 위에 올라갑니다. 인식 부족 0개도 재배정 �
 
 **스크립트 · 웹**
 - `abort_trip.py` 시험의 주소 기대값, 후보 목록에 재배정 대기 건이 나옴.
-- `abort_trip.py`: `ACCEPTED` 뒤 `trip_status`가 끝이 되면 종료 코드 0, 한도 안에 끝이 되지 않으면 종료 코드 3과 "DB에 반영되지 않음" 안내(9장 P1-1).
+- `abort_trip.py`: `ACCEPTED` 뒤 `trip_status`가 끝이거나 `TRANSPORTING`이 되면 종료 코드 0, 한도 안에 끝이 되지 않으면 종료 코드 3과 "DB에 반영되지 않음" 안내(9장 P1-1).
 - `admin.test.js`: 확인 창 문구, 확인 상자를 체크하지 않으면 보내지 않음.
 
 **하지 않는 시험**

@@ -138,3 +138,26 @@ def test_abort_trip_refuses_like_force_partial(setup):
     o, trip = refusal_setup(setup)
     assert o.on_trip_command("abort_trip", trip, {})[:2] == want
     assert o.take_output() == []
+
+
+def test_late_fill_fault_after_abort_trip_keeps_the_abort():
+    # abort_trip 뒤 같은 로봇의 늦은 FILL ArmFault가 OPERATOR_ABORT를 되돌리면 안 된다 (C-04 최종 검토 F3).
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.take_output()
+    assert o.on_trip_command("abort_trip", "T-1", {}) == (True, "", "")
+    goal = o._robots["r1"].outbound_goal
+    o.take_output()
+    b = o._robots["r1"].order
+    assert b.aborted
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "late"))
+    assert b.aborted
+    assert b.missing == {"A": 1}
+    o.take_output()
+    o.on_dispatch_result(goal, True, "r1")
+    o.step("r1")
+    o.take_output()
+    o.on_arm_report(ArmSwapResult("r1", True, True))
+    assert ReportOrderCmd("T-1", "r1", "PARTIAL", {"A": 1}, {"A": 1}, "",
+                          end_reason="OPERATOR_ABORT") in o.take_output()

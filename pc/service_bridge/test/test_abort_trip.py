@@ -154,7 +154,37 @@ def test_accepted_without_db_end_is_unknown(fake_web):
     fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "HELD"})]
     code, out, _ = run(fake_web, ["--wait", "3"], ["1", "2", "계획 실패함"])
     assert code == 3
-    assert "DB에 반영되지 않음" in out and "LATE_REPORT" in out and "--status" in out
+    assert "교환" in out and "LATE_REPORT" in out and "--status" in out
+
+
+def test_accepted_with_trip_in_progress_is_ok(fake_web):
+    # 1개 이상 담음: DB는 HELD를 벗어나 TRANSPORTING 등으로 간다. 처리됨(0)이고 지금 상태와 PARTIAL 안내
+    fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "TRANSPORTING"})]
+    code, out, _ = run(fake_web, ["--wait", "3"], ["1", "2", "계획 실패함"])
+    assert code == 0
+    assert "TRANSPORTING" in out and "PARTIAL" in out and "--status" in out
+
+
+def test_accepted_still_held_names_swap_and_late_report(fake_web):
+    fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "HELD"})]
+    code, out, _ = run(fake_web, ["--wait", "3"], ["1", "2", "계획 실패함"])
+    assert code == 3
+    assert "교환" in out and "LATE_REPORT" in out and "--status" in out
+
+
+@pytest.mark.parametrize("st", ["FILLING_PAUSE", "FILLING"])
+def test_accepted_with_non_ended_start_state_is_not_ok(fake_web, st):
+    fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": st})]
+    code, out, _ = run(fake_web, ["--wait", "3"], ["1", "2", "계획 실패함"])
+    assert code == 3
+    assert f"DB는 아직 {st}" in out and "LATE_REPORT" in out
+
+
+def test_accepted_with_empty_trip_status_keeps_waiting(fake_web):
+    fake_web.get_replies = [(200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": ""}),
+                            (200, {"result": "ACCEPTED", "final_result": "ACCEPTED", "trip_status": "PARTIAL"})]
+    code, out, _ = run(fake_web, [], ["1", "2", "계획 실패함"])
+    assert code == 0 and "PARTIAL" in out
 
 
 def test_accepted_then_db_end_is_ok(fake_web):
