@@ -214,7 +214,7 @@ G1 ~ G4 모두 지킴. 0.6절대로 개인 `main`을 이 브랜치 끝으로 fas
 | `sim/fleet_gz_sim`, `tools/nav_bench`, `results/`, `learning/`, 실험 문서 | 계획대로 개인 저장소에만 |
 | RL 시작 옵션(`start.sh` · README의 `RL_POLICY` 등) | 팀 저장소에 없는 패키지가 필요 |
 | `bridge_*` 설정 네 개 | 읽는 코드가 없음(#37과 같음) |
-| 담기 전 재고 확인(W-40) | Codex [확정], 코드로 확인함(`fleet_manager_node.py` `_stock_unanswered` · `arm/jobs.py` `check_timeouts`): 3 s 안에 답이 없으면 IR-40대로 담기를 잡아 두고 다시 보내지 않는다. 풀리는 길은 취소뿐이라, 아무도 손대지 않으면 코어의 `fill_timeout_s`(1200 s) 뒤 보내지도 않은 담기에 `ROBOT_TIMEOUT`(결과 모름)이 나고 취소로 끝난다. **개인 `main`에도 같다. 잡아 둔 담기를 무엇이 풀지(다시 묻기 · 확인 없이 보내기 · 바로 실패) 정해야 한다** |
+| 담기 전 재고 확인(W-40) | 아래는 **개인 `main`의 동작**이다(팀 `dev`에는 재고 확인 코드가 없고, 팔 모드가 준비되면 확인 없이 담기를 보낸다). Codex [확정], 코드로 확인함(`fleet_manager_node.py` `_stock_unanswered` · `_step_stock_checks`, `arm/jobs.py` `check_timeouts`): 3 s 안에 답이 없으면 IR-40대로 담기를 잡아 두고 다시 보내지 않는다. 잡은 담기는 취소, 또는 팔 ERROR · 초기화로 코어가 작업을 포기할 때만 풀린다. 그런 일이 없으면 코어의 `fill_timeout_s`(1200 s, 팔 PAUSED 시간은 빼고 셈)가 지난 뒤 보내지도 않은 담기에 `ROBOT_TIMEOUT`(결과 모름)이 나고 취소로 끝난다. **잡아 둔 담기를 무엇이 풀지(다시 묻기 · 확인 없이 보내기 · 바로 실패) 정해야 한다** |
 | `bringup/iponic_bringup/launch/pc.launch.py` | 팀 판 그대로(기본 시나리오 `real_three_orders`) |
 | `sim/fake_robots` | 팀 판 그대로 팀 시나리오 11개가 통과해 바꾸지 않음 |
 
