@@ -111,9 +111,22 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_6():
+def test_the_contract_is_version_1_7():
     import yaml
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.6
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.7
+
+
+# ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----
+def test_contract_1_7_adds_two_admin_commands_left_out_of_the_fake_check(contract):
+    fake = {e.name for e in contract.expanded(include_real_only=False)}
+    real = {e.name for e in contract.expanded(include_real_only=True)}
+    for name in ("/fleet/abort_trip", "/fleet/manual_ship"):
+        assert name in real and name not in fake
+
+
+def test_contract_1_7_lists_the_new_event_codes(contract):
+    assert contract.reason_codes["event"] == [
+        "MANUAL_SHIP_DONE", "MODE_SWITCHED", "MODE_SWITCH_INCOMPLETE", "RECOGNITION_SHORT"]
 
 
 # ---- 계약 1.6: nav_goal 구간에서 로봇이 따라가는 길 ----
@@ -169,6 +182,8 @@ SPEC_NAMES = {
     "return_to_shelf": ("/fleet/return_to_shelf", "srv/TripCommand"),
     "resume_held": ("/fleet/resume_held", "srv/TripCommand"),
     "requeue_trip": ("/fleet/requeue_trip", "srv/TripCommand"),
+    "abort_trip": ("/fleet/abort_trip", "srv/TripCommand"),
+    "manual_ship": ("/fleet/manual_ship", "srv/RobotCommand"),
 }
 
 
@@ -196,7 +211,7 @@ def test_reason_code_table_has_the_spec_codes(contract):
             "ROBOT_TIMEOUT", "PICK_FAILED", "FLEET_RESTART", "NOTHING_TO_FILL",
             "FORCED_PARTIAL", "LATE_REPORT", "NOT_IMPLEMENTED", "NAV_UNAVAILABLE",
             "HEARTBEAT_LOST", "OPERATOR_ABORT", "INVALID_REQUEST"} <= codes
-    assert len(codes) == 36
+    assert len(codes) == 40
 
 
 def test_entries_no_fake_node_opens_are_left_out_of_the_fake_check(contract):
