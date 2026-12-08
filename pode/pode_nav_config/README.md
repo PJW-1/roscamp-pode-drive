@@ -33,9 +33,9 @@ Pode 한 대의 Nav2 설정(파라미터, BT, launch, RViz). Pode Pi에서 names
 ## 실행
 
 ```bash
-M=sim/fleet_gz_sim/maps   # v7 배치(1.98 x 0.99 m)
+M=tools/real_pode/maps   # 실물 키트 지도, v7 배치(1.98 x 0.99 m)
 ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 \
-    map:=$M/arena_v7.yaml map_fine:=$M/arena_v7_fine.yaml \
+    map:=$M/arena_v7_a.yaml map_fine:=$M/arena_v7_fine.yaml \
     keepout_mask:=$M/arena_v7_keepout.yaml \
     initial_x:=0.12 initial_y:=0.10 initial_yaw:=1.5708   # P-1, 북쪽
 ```
@@ -48,7 +48,7 @@ ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 \
 
 `use_composition:=true`를 주면 노드 아홉(keepout이면 열둘)을 컨테이너(`component_container_isolated`) 한 프로세스에 올린다. 한 PC에 Gazebo Pode 여럿을 띄우면 LOCALHOST discovery가 볼 수 있는 프로세스 수(약 32)를 넘기 때문이다. 이름, 파라미터, TF remap은 같고 기본값(false)은 노드마다 프로세스다.
 
-실물 지도는 아직 없다(SLAM 뒤에 넣는다). Gazebo 지도와 한 번에 띄우는 방법은 `sim/fleet_gz_sim/README.md`.
+실물 지도는 `tools/real_pode/maps/`에 있다(무엇이 기본인지는 `tools/real_pode/README.md`의 `maps/` 줄).
 
 ## 시험
 

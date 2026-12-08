@@ -6,9 +6,6 @@
 # 고정 경로 충돌 검사는 기본 꺼짐(시뮬과 같다). 켜 두려면 FIXED_LINE_CHECK=1 start.sh ...
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
 # 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
-# RL 정책 controller를 더하려면 RL_POLICY=store_arena_acd3 start.sh ...  (쓰는 controller는 그대로 RPP, log_level info)
-# RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
-# 가림이 비운 섹터 채우기: RL_POLICY=... RL_SCAN_MASK=... RL_SCAN_MASK_FILL=1 start.sh ...
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
@@ -27,10 +24,7 @@ if [ -n "$nomo" ]; then
   [ $# -eq 1 ] || [ $# -eq 4 ] || { echo "usage: NO_MOTION=1 start.sh NAMESPACE [X Y YAW]"; exit 2; }
   # 실주행 선택은 함께 받지 않는다(PEER_ROBOTS는 비어야, 나머지는 비었거나 0이어야 한다)
   [ -z "${PEER_ROBOTS:-}" ] || { echo "NO_MOTION=1 does not take PEER_ROBOTS (no Nav2, no wheels)"; exit 2; }
-  [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
-  [ -z "${RL_SCAN_MASK:-}" ] ||
-    { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP CLEANER MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -84,25 +78,6 @@ case $loc in
   1) loc= ;;
   *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
 esac
-# RL_POLICY는 정책 이름이면 RL controller 둘을 params에 더한다(이름 검사는 make_params.py). 비면 끔
-rlp=${RL_POLICY:-}
-rl=()
-[ -z "$rlp" ] || rl=(--rl-policy "$rlp")
-# RL_SCAN_MASK는 RL 블록 둘의 scan 가림 각이다(값 검사는 make_params.py).
-# 비면 끔. RL_POLICY가 있어야 한다
-rlm=${RL_SCAN_MASK:-}
-[ -z "$rlm" ] || [ -n "$rlp" ] || { echo "RL_SCAN_MASK needs RL_POLICY"; exit 2; }
-[ -z "$rlm" ] || rl+=(--rl-scan-mask "$rlm")
-# RL_SCAN_MASK_FILL은 1이면 가림이 비운 섹터를 채우고, 비었거나 0이면 끈다.
-# 그 밖의 값은 거절한다. RL_SCAN_MASK가 있어야 한다
-rlf=${RL_SCAN_MASK_FILL:-0}
-case $rlf in
-  0) rlf= ;;
-  1) ;;
-  *) echo "bad RL_SCAN_MASK_FILL: use 1 (or unset/0)"; exit 2 ;;
-esac
-[ -z "$rlf" ] || [ -n "$rlm" ] || { echo "RL_SCAN_MASK_FILL needs RL_SCAN_MASK"; exit 2; }
-[ -z "$rlf" ] || rl+=(--rl-scan-mask-fill)
 # CLEANER는 1이면 청소 로봇(follow_wall:=true), 비었거나 0이면 운반 로봇. 그 밖의 값은 거절한다
 wall=${CLEANER:-0}
 case $wall in
@@ -121,10 +96,6 @@ esac
 if [ -n "$mppi" ] && [ -n "$wall" ]; then
   echo "MPPI=1 does not take CLEANER=1 (the cleaner drives no Nav2 goal)"; exit 2
 fi
-# MPPI 측정과 RL 시험은 한 번에 하나만: 둘 다 켜면 기본 controller가 MPPI라 RL 시작 메시지와 어긋난다
-if [ -n "$mppi" ] && [ -n "$rlp" ]; then
-  echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
-fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -133,7 +104,7 @@ if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "already running (group $(cat logs/launch.pid)); run stop.sh first"; exit 1
 fi
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
-[ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" || exit 1
+[ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed || exit 1
 source env.sh || exit 1
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
@@ -146,14 +117,12 @@ setsid bash -c 'echo $$ > logs/launch.pid
   extra=(); [ -z "$5" ] || extra=(peer_obstacles:=true peer_robots:="$5")
   [ -z "$6" ] || extra+=(dock_aside:=true)
   [ -z "$8" ] || extra+=(plan_keep:="$8")
-  # RL 시간 로그(INFO)를 보려고 Nav2 log_level을 올린다
-  [ -z "$9" ] || extra+=(log_level:=info)
-  [ -z "${10}" ] || extra+=(follow_wall:=true)
-  [ -z "${11}" ] || extra+=(mppi_timed:=true)
-  [ -z "${12}" ] || extra+=(loc_trust:="${12}")
+  [ -z "$9" ] || extra+=(follow_wall:=true)
+  [ -z "${10}" ] || extra+=(mppi_timed:=true)
+  [ -z "${11}" ] || extra+=(loc_trust:="${11}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" "$loc" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -174,5 +143,4 @@ if [ -n "$nomo" ]; then
   echo "started NO MOTION at ($2, $3, $4) (group $(cat logs/launch.pid)), log $PWD/$log"
 else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
-  [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
 fi

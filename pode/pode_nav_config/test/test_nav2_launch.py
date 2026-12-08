@@ -5,6 +5,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 
 launch = pytest.importorskip("launch")
 launch_ros = pytest.importorskip("launch_ros")
@@ -439,11 +440,16 @@ def test_the_lane_of_a_standing_robot_is_a_source_of_the_global_costmap_only():
     """선 로봇에서 늘인 띠는 계획만 본다: local costmap에 넣으면 운반 로봇이 그 앞에서 선다."""
     _, found = _expand("false", peer_obstacles="true", peer_robots="pode1,pode2,pode3")
     costmaps = _costmaps(found)
+    assert costmaps["local"]["peer_layer"]["observation_sources"] == "peers sweep"
+    assert "lane" not in costmaps["local"]["peer_layer"]
+    avoidance = yaml.safe_load((PKG.parent / "pode_avoidance" / "params" / "avoidance.yaml")
+                               .read_text(encoding="utf-8"))
+    if "lane" not in avoidance["peer_layer"]:  # 띠 관측원은 회피 담당 파일에 있을 때만 쓴다
+        assert costmaps["global"]["peer_layer"]["observation_sources"] == "peers sweep"
+        return
     assert costmaps["global"]["peer_layer"]["observation_sources"] == "peers sweep lane"
     lane = costmaps["global"]["peer_layer"]["lane"]
     assert lane["topic"] == "/pode1/peer_lane" and lane["marking"] and not lane["clearing"]
-    assert costmaps["local"]["peer_layer"]["observation_sources"] == "peers sweep"
-    assert "lane" not in costmaps["local"]["peer_layer"]
 
 
 def test_the_composed_container_carries_the_peer_layer_for_the_costmap_sub_nodes():
