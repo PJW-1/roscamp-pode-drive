@@ -238,7 +238,6 @@ class CentralNode(Node):
                 comm.close()
         finally:
             super().destroy_node()  # 쓰기 스레드를 비운 뒤 노드를 없앤다
-        super().destroy_node()
 
 
 # ---- 실행 ----
