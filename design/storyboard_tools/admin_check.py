@@ -5,9 +5,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 TAB_NAMES = ['0. 화면 구성', '1. 평상시 현황', '2. 결품 · 담기 일시 중지', '3. Pode 장애', '4. Phody 장애',
-             '5. Phony 장애', '6. 재고 · 이력', '7. 마감', '8. 서비스 일시 정지 · 재시작 · 운영 모드', '9. 비상정지',
+             '5. Phony 장애', '6. 재고 · 이력', '7. 마감', '8. 서비스 정지 · 작업 시작 · 운영 모드', '9. 비상정지',
              '10. 시험 (개발자)']
-VERSION = 'v1.4 · 2026-11-19'
+VERSION = 'v1.5 · 2026-12-08'
 COVER = ['SCR-01', 'SCR-06', 'SCR-07', 'SCR-08', 'SCR-10', 'SCR-11', 'SCR-12', 'SCR-16', 'SCR-18', 'SCR-19',
          'OMS-08', 'OMS-09', 'OMS-16', 'COM-02', 'SCR-20', 'OMS-03', 'OMS-18', 'SCR-21', 'OMS-19',
          'SCR-17', 'OMS-21', 'COM-06']
@@ -135,10 +135,10 @@ def check_estop_order(root):
     adm = lambda t: next((ln for ln in t.split('\n') if ln.startswith('관리자')), '')
     sysl = lambda t: next((ln for ln in t.split('\n') if ln.startswith('시스템')), '')
     n_rel = first(lambda t: '[비상정지 해제]' in adm(t))
-    n_hold = first(lambda t: '서비스 일시 정지' in sysl(t) and '유지' in sysl(t))
-    n_run = first(lambda t: '[재시작]' in adm(t))
+    n_hold = first(lambda t: '서비스 정지' in sysl(t) and '유지' in sysl(t))
+    n_run = first(lambda t: '[작업 시작]' in adm(t))
     if None in (n_rel, n_hold, n_run) or not (n_rel < n_hold < n_run):
-        fail(f'비상정지 순서: 해제 {n_rel}, 일시 정지 유지 {n_hold}, 재시작 {n_run}')
+        fail(f'비상정지 순서: 해제 {n_rel}, 정지 유지 {n_hold}, 작업 시작 {n_run}')
     elif '실행 중' in sysl(descs[n_rel]):
         fail('비상정지: 해제 장면에서 바로 실행 중')
 
@@ -149,7 +149,7 @@ REQUIRED_TEXT = {'0. 화면 구성': ['운영 모드(정상 운영 · 시험) ·
                  '2. 결품 · 담기 일시 중지': ['로봇으로', '락 해제', '락 잠금', '수시 조정', '☐ 현장 담당자', 'Phody 왼팔  → 락 풀림', '입고 먼저', '두 버튼 모두 꺼짐'],
                  '3. Pode 장애': ['로봇으로', '락 해제', '락 잠금', '위치를 다시 설정', '☐ 현장 담당자', '다른 로봇은 계속 운행 중'],
                  '4. Phody 장애': ['로봇으로', 'R-06', 'R-10', 'PHD-10'], '5. Phony 장애': ['로봇으로', 'R-07', 'R-10'],
-                 '8. 서비스 일시 정지 · 재시작 · 운영 모드': ['R-09', 'R-20', '시험 모드로', '시험 모드 진입 중', '열기', '진입 취소', '진입 확정',
+                 '8. 서비스 정지 · 작업 시작 · 운영 모드': ['R-09', 'R-20', '시험 모드로', '시험 모드 진입 중', '열기', '진입 취소', '진입 확정',
                                              '연결 중…', '정상 운영으로', '시험에서 멈춘 로봇', '시험 영향', '마감 확정', '운영 모드: 정상 운영',
                                              '화면 밖', '모드가 다른 로봇', '보통 복구 절차'],
                  '10. 시험 (개발자)': ['시험 주문', '시나리오 실행', '직접 주문', '조건 바꾸기', '상태 바꾸기', '강제 해제', '충전 끝내기',
@@ -160,7 +160,7 @@ REQUIRED_TEXT = {'0. 화면 구성': ['운영 모드(정상 운영 · 시험) ·
 FORBIDDEN_TEXT = ['입고 · 수정', '재고 수정', '입력한 수량은 버려짐', '마감 이전 날짜', '조치 버튼을 누르면 자동 해결', '① 해결', '현장에 사람이 있나요']
 ALERT_OK = {'주문 관리로', '로봇으로', '재고로', '확인', '간편 처리'}
 PANEL_KEY = 'shadow=1;'
-PANEL_FORBIDDEN = {'락 해제', '락 잠금', '마감', '재시작', '비상정지 해제'}
+PANEL_FORBIDDEN = {'락 해제', '락 잠금', '마감', '작업 시작', '비상정지 해제'}
 OFF_REQUIRED = {'2. 결품 · 담기 일시 중지': '락 잠금 뒤', '3. Pode 장애': '락 잠금 뒤'}
 S_ALERT_KEYS = ('fillColor=#fff2cc;strokeColor=#d6b656;fontSize=9;align=left;verticalAlign=top',
                 'fillColor=#f8cecc;strokeColor=#b85450;fontSize=9;align=left;verticalAlign=top')
@@ -262,7 +262,7 @@ def check_review_fixes(root):
 
 
 BAND_KEY = 'fillColor=#fa6800;'  # 주황 띠 "시험 모드" (admin_screen.S_BAND)
-TEST_SCENES = {'8. 서비스 일시 정지 · 재시작 · 운영 모드': {8, 9}, '10. 시험 (개발자)': None}  # None = 모든 장면
+TEST_SCENES = {'8. 서비스 정지 · 작업 시작 · 운영 모드': {8, 9}, '10. 시험 (개발자)': None}  # None = 모든 장면
 ROBOT_ROWS_10 = ['Pode 1', 'Pode 2', 'Pode 3', 'Phody 왼팔', 'Phody 오른팔', 'Phony']
 
 
