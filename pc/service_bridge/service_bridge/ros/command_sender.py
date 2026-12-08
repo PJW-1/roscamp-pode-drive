@@ -5,6 +5,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from fleet_core.common.comm_log import NULL_COMM_LOG
 from fleet_interfaces import srv
 from psycopg_pool import ConnectionPool
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -51,8 +52,9 @@ class CommandSender:
     """상태(_rows)는 _tick(한 콜백 그룹) 안에서만 바꾼다. done 콜백은 가드 조건만 울린다."""
 
     def __init__(self, node: Node, pool: ConnectionPool, contract,
-                 window_s: float = SEND_WINDOW_SEC):
+                 window_s: float = SEND_WINDOW_SEC, *, comm=NULL_COMM_LOG):
         self._node = node
+        self._comm = comm
         self._pool = pool
         self._contract = contract
         self._window_s = window_s
@@ -125,8 +127,9 @@ class CommandSender:
             elif row.future.done():  # 응답이 먼저. 시간 초과 판정보다 앞
                 self._handle_reply(request_id, row)
             elif now - row.sent_at > REPLY_TIMEOUT_SEC:
-                row.client.remove_pending_request(row.future)
-                row.future = None
+                future, row.future = row.future, None
+                row.client.remove_pending_request(future)
+                self._comm.dropped(future, "TIMEOUT")
                 # 간격은 시간 초과 시각부터 센다 (확인이 늦어도 5번이 창 안에 들게)
                 row.due = row.sent_at + REPLY_TIMEOUT_SEC + retry_delay(0)
 
@@ -210,12 +213,14 @@ class CommandSender:
                 row.capped = True
                 continue
             client = self._clients[item.command]
-            if not client.service_is_ready():
+            if not self._comm.ready(client, item.command, item.target):
                 continue  # 세지 않는다
             row.tries += 1
             row.client = client
             row.sent_at = now
             row.future = client.call_async(
                 convert.command_request(COMMANDS[item.command].srv, item.request_id, item.target))
+            self._comm.sent(row.future, item.command, target=item.target,
+                            ref=item.request_id, limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
             row.future.add_done_callback(lambda _f: self._guard.trigger())
             in_flight += 1

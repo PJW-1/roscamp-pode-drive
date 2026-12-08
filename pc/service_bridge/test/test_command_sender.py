@@ -18,6 +18,7 @@ from service_bridge.core.commands import apply_command  # noqa: E402
 from service_bridge.core.types import CommandIn, OrderLine, OrderRequest  # noqa: E402
 from service_bridge.ros import command_sender  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
+from conftest import comm_lines  # noqa: E402
 
 DOMAIN = 57
 
@@ -137,13 +138,17 @@ def _alerts(conn):
         "select count(*) from alert where code = 'COMMAND_UNCONFIRMED'").fetchone()[0]
 
 
-def test_accepted_reply_is_recorded(spin, pool, conn, seeded):
+def test_accepted_reply_is_recorded(spin, pool, conn, seeded, comm_dir):
     key, trip = _place(conn, seeded)
     fleet = FakeFleet()
     bridge = _bridge(pool)
     spin(fleet.node, bridge)
     assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 8)
     assert fleet.received == [("force_partial", key, trip)]
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir) if x["ref"] == key]
+    assert len(lines) == 1
+    assert (lines[0]["result"], lines[0]["target"], lines[0]["attempt"]) == ("OK", trip, 1)
 
 
 def test_rejected_reply_writes_final(spin, pool, conn, seeded):
@@ -174,7 +179,7 @@ def test_wake_sends_without_waiting_timer(spin, pool, conn, seeded, monkeypatch)
     assert time.monotonic() - t0 < 3.0
 
 
-def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded):
+def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded, comm_dir):
     key, trip = _place(conn, seeded)
     fleet = FakeFleet(delay=3.0)
     bridge = _bridge(pool)  # 기본 창 15 s: IR-40의 5번이 이 안에 들어야 한다
@@ -184,6 +189,9 @@ def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded)
     assert _alerts(conn) == 1
     time.sleep(1.5)
     assert len(fleet.received) == 5
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir) if x["ref"] == key and x["result"] == "TIMEOUT"]
+    assert sorted(x["attempt"] for x in lines) == [1, 2, 3, 4, 5]
 
 
 def test_no_service_is_not_counted_then_rejected(spin, pool, conn, seeded):
