@@ -157,11 +157,6 @@ class FleetParams:
     clean_wait_run_mode: bool = False
     # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
     clean_wait_first_order: bool = False
-    # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
-    bridge_reply_limit_s: float = 3.0
-    bridge_retry_first_s: float = 1.0
-    bridge_retry_max_s: float = 10.0
-    bridge_max_in_flight: int = 4
     # 켜면 같은 tick에 새 이동이 바로 이어질 때 그 앞 이동 취소를 보내지 않는다(명령 유실 H1 · H2)
     skip_cancel_before_move: bool = False
     # 켜면 ETA의 nav_goal 첫 조각 남은 거리를 보고받은 경로(move_plan) 길이로 잰다. 기본 켬
@@ -249,11 +244,6 @@ def check_types(data: dict, source="params") -> None:
     if data.get("report_max_in_flight", 1) < 1:
         raise ValueError(f"{source}: report_max_in_flight must be >= 1, "
                          f"got {data['report_max_in_flight']!r}")
-    if data.get("bridge_max_in_flight", 1) < 1:
-        raise ValueError(f"{source}: bridge_max_in_flight must be >= 1, "
-                         f"got {data['bridge_max_in_flight']!r}")
-    if data.get("bridge_retry_first_s", 0) > data.get("bridge_retry_max_s", math.inf):
-        raise ValueError(f"{source}: bridge_retry_first_s must be <= bridge_retry_max_s")
     if data.get("report_retry_max_s", 10.0) < data["report_retry_s"]:
         max_s = data.get("report_retry_max_s", 10.0)
         raise ValueError(f"{source}: report_retry_max_s must be >= report_retry_s, "

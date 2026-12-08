@@ -33,11 +33,6 @@ report_retry_s: 1.0           # 주문 보고를 처음 다시 보내는 간격.
                               # report_retry_max_s에서 멈춤 (IR-40)
 report_retry_max_s: 10.0      # 다시 보내는 간격의 상한(IR-40)
 report_max_in_flight: 4       # 답을 기다리는 주문 보고 요청 수 상한(IR-41)
-# 아래 bridge_* 네 값은 지금 아무도 읽지 않는다(검사만). 보고 대기열은 report_retry_s · report_retry_max_s · report_max_in_flight를 쓴다
-bridge_reply_limit_s: 3.0     # 브리지 Report*·Hello 응답 한도(IR-40)
-bridge_retry_first_s: 1.0     # 브리지 재전송 첫 간격, 실패마다 두 배(±20%)
-bridge_retry_max_s: 10.0      # 브리지 재전송 간격 상한. 포기하지 않는다
-bridge_max_in_flight: 4       # 답을 기다리는 브리지 보고 요청 수 상한(IR-41)
 zone_wait_warn_s: 60.0        # 한 구역을 이만큼 기다리면 경고
 deadlock_grace_s: 5.0         # 교착 두 번째 단계 전 대기
 score_same_call: -4.0         # 이미 불린 로봇은 다른 로봇이 확실히 가깝지 않으면 호출을 유지
