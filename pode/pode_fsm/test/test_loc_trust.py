@@ -24,7 +24,10 @@ from pode_fsm.loc_trust import (
     score,
 )
 
+# 시뮬 v7 1 cm 지도. 팀 저장소에는 시뮬 도구가 없어 실물 키트 사본(같은 pgm, 주석만 다름)을 읽는다
 V7 = REPO / "sim" / "fleet_gz_sim" / "maps" / "arena_v7_fine.yaml"
+if not V7.exists():
+    V7 = REPO / "tools" / "real_pode" / "maps" / "arena_v7_fine.yaml"
 REAL = REPO / "tools" / "real_pode" / "maps" / "arena_real_slam.yaml"
 SLOTS_TEXT = "P-1:0.12,0.10,90;P-2:0.38,0.10,90;P-3:0.64,0.10,90"
 P = TrustParams()
