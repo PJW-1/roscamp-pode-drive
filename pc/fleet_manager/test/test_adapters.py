@@ -156,9 +156,24 @@ def test_the_robot_state_step_is_read_and_the_status_shows_the_priority():
     msg = RobotState(state="RECOVERING", local_yield=RobotState.LOCAL_YIELD_BACKUP)
     assert adapters.robot_local_yield(msg) == "backup"
     assert adapters.robot_local_yield(RobotState()) == ""
+
+
+def test_robot_lost_note_passes_only_the_command_loss_code():
+    """pode_fsm 감지 기록(NAV_CMD_LOST)만 넘기고 다른 detail은 버린다."""
+    assert adapters.robot_lost_note(RobotState(detail="NAV_CMD_LOST H2 seq=7")) == (
+        "NAV_CMD_LOST H2 seq=7")
+    assert adapters.robot_lost_note(RobotState(detail="LOW_BATTERY")) == ""
+    assert adapters.robot_lost_note(RobotState()) == ""
     view = RobotStatusView("pode1", "MOVING", "", "", "NONE", "", "", (), 90.0, 0.0, 0.0, 0.0,
                            priority=4)
     assert adapters.robots_to_msg([view], 0.0).robots[0].priority == 4
+
+
+def test_robot_note_also_passes_the_start_pose_codes():
+    """시작 자리 확인(G11)의 의심 · 복구 글도 코어에 넘긴다."""
+    for detail in ("START_POSE_SUSPECT score=0.31<0.60 at (0.12, 0.10, 90 deg)",
+                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)"):
+        assert adapters.robot_lost_note(RobotState(detail=detail)) == detail
 
 
 def test_a_straight_retreat_goal_copies_distance_and_speed_and_sends_no_path():
@@ -237,6 +252,7 @@ def test_operator_replies_carry_the_request_id_back():
 def test_item_lists_add_up_a_kind_named_twice():
     items = [OrderItem(kind="A", count=1), OrderItem(kind="A", count=2)]
     assert adapters.from_order_items(items) == {"A": 3}
+
 
 
 def test_robot_report_reads_every_field_the_core_needs():

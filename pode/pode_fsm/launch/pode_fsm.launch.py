@@ -15,6 +15,8 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from pode_fsm.core import FsmParams
+from pode_fsm.loc_trust import TrustParams
+from pode_fsm.loc_trust_ros import V7_SLOTS
 
 
 def generate_launch_description():
@@ -44,6 +46,26 @@ def generate_launch_description():
         DeclareLaunchArgument("move_plan_source_topic", default_value="plan_kept",
                               description="nav_goal 구간 길 보고가 읽는 길 토픽. 길 유지 노드가"
                                           " 내는 plan_kept(기본), plan_keep:=false면 planner의 plan"),
+        DeclareLaunchArgument("follow_lost_detect_s",
+                              default_value=str(FsmParams().follow_lost_detect_s),
+                              description="수락된 FollowPath가 이만큼 피드백 · 결과가 없으면"
+                                          " 명령 유실(H2)로 기록(s). 0이면 H1 · H2 감지 끔"),
+        DeclareLaunchArgument("follow_watch_s", default_value=str(FsmParams().follow_watch_s),
+                              description="수락된 FollowPath가 이만큼 피드백 · 결과가 없으면"
+                                          " 취소 없이 다시 보냄(s). 0이면 끔"),
+        DeclareLaunchArgument("follow_resend_max",
+                              default_value=str(FsmParams().follow_resend_max),
+                              description="한 목표에 다시 보내기 상한. 넘으면 실패로 끝냄"),
+        DeclareLaunchArgument("loc_trust", default_value="true",
+                              description="시작 자리 확인(G11, 기본 켬). true면 라이다가 지도와 맞을 때까지"
+                                          " LOCALIZING으로 두고, 틀리면 START_POSE_SUSPECT를 알린다"),
+        DeclareLaunchArgument("loc_trust_recover", default_value="true",
+                              description="loc_trust일 때 시작 자리 후보 중 확실한 하나로만 AMCL을"
+                                          " 다시 놓는다. false면 알리기만 한다"),
+        DeclareLaunchArgument("loc_trust_slots", default_value=V7_SLOTS,
+                              description="시작 자리 후보 '이름:x,y,도;...'(v7 P-1~P-3)"),
+        DeclareLaunchArgument("loc_trust_threshold", default_value=str(TrustParams().threshold),
+                              description="이 점수 이상이면 시작 자세를 믿는다(0~1)"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -75,6 +97,16 @@ def generate_launch_description():
                     LaunchConfiguration("battery_type"), value_type=str),
                 "move_plan_source_topic": ParameterValue(
                     LaunchConfiguration("move_plan_source_topic"), value_type=str),
+                "follow_lost_detect_s": ParameterValue(
+                    LaunchConfiguration("follow_lost_detect_s"), value_type=float),
+                "follow_watch_s": ParameterValue(
+                    LaunchConfiguration("follow_watch_s"), value_type=float),
+                "follow_resend_max": ParameterValue(
+                    LaunchConfiguration("follow_resend_max"), value_type=int),
+                "loc_trust": ParameterValue(LaunchConfiguration("loc_trust"), value_type=bool),
+                "loc_trust_recover": ParameterValue(LaunchConfiguration("loc_trust_recover"), value_type=bool),
+                "loc_trust_slots": ParameterValue(LaunchConfiguration("loc_trust_slots"), value_type=str),
+                "loc_trust_threshold": ParameterValue(LaunchConfiguration("loc_trust_threshold"), value_type=float),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),

@@ -2,9 +2,13 @@
 
 가짜 로봇 없이 래퍼의 배선만 본다. 그래프에 참여하므로 로봇 네트워크와 분리된 도메인에서만 돈다.
 """
+import dataclasses
 import os
+import subprocess
+import sys
 import threading
 import time
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -14,7 +18,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_core.common.commands import EventOut, RetreatCmd  # noqa: E402
+from fleet_core.common.commands import EventOut, MoveCmd, RetreatCmd  # noqa: E402
 from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket  # noqa: E402
@@ -33,12 +37,14 @@ from fleet_interfaces.msg import (  # noqa: E402
 )
 from fleet_interfaces.srv import (  # noqa: E402
     ConfirmClear,
+    Hello,
     Reinstate,
     ReportOrder,
+    ReportTrip,
     SetMode,
     TripCommand,
 )
-from fleet_manager.fleet_manager_node import FleetManagerNode  # noqa: E402
+from fleet_manager.fleet_manager_node import FleetManagerNode, make_executor  # noqa: E402
 from fleet_manager.goal_tracker import GoalTracker  # noqa: E402
 from rclpy.action import ActionServer, CancelResponse  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
@@ -113,6 +119,9 @@ class World(Node):
         self.create_timer(0.1, self._publish_arms, callback_group=group)
         self.create_service(ReportOrder, name("report_order"), self._on_report,
                             callback_group=group)
+        # 브리지 자리: ReportOrder는 Hello 뒤 ReportTrip이 받아들여진 다음에만 간다(report_queue.py)
+        self.create_service(Hello, name("hello"), self._on_hello, callback_group=group)
+        self.create_service(ReportTrip, name("report_trip"), self._on_trip, callback_group=group)
         self._servers = [
             ActionServer(self, FillBasket, name("fill_basket"), self._on_fill,
                          callback_group=group, cancel_callback=self._on_fill_cancel),
@@ -188,6 +197,16 @@ class World(Node):
         return SwapBasket.Result(success=True, took_full=handle.request.take_full,
                                  put_empty_done=True)
 
+    @staticmethod
+    def _on_hello(_request, response):
+        response.accepted, response.epoch = True, 1
+        return response
+
+    @staticmethod
+    def _on_trip(_request, response):
+        response.accepted, response.result = True, "APPLIED"
+        return response
+
     def _on_report(self, request, response):
         self.reports.append(request)
         time.sleep(self.report_delay_s)
@@ -229,6 +248,19 @@ def wait_for(predicate, timeout_s=40.0):
             return True
         time.sleep(0.02)
     return False
+
+
+def test_an_order_goes_through_fill_and_swap_to_its_report(graph):
+    publish(graph, "RUN", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.reports), f"fills {graph.fills}, swaps {graph.swaps}"
+    report = graph.reports[0]
+    assert (report.order_id, report.robot_id, report.status) == ("O-001", "pode1", "SHIPPED")
+    assert {i.kind: i.count for i in report.placed} == {"A": 1, "C": 2}
+    assert graph.fills == [("O-001", "pode1", "WORK", {"A": 1, "C": 2})]
+    assert graph.swaps == [("O-001", True, True)]
+    seen = [(a.order_id, a.station_id, a.task_type) for array in graph.assignments for a in array]
+    assert ("O-001", "WORK", "FILL") in seen
+    assert ("O-001", "OUTBOUND", "SWAP") in seen
 
 
 def test_the_status_of_every_robot_comes_out_about_five_times_a_second(graph):
@@ -344,6 +376,35 @@ def test_a_robot_counts_only_once_its_goals_can_reach_it():
         rclpy.shutdown()
 
 
+def test_a_record_of_the_running_node_plays_back_to_the_same_commands(tmp_path):
+    """main()과 같은 실행기(make_executor)로 노드를 돌린다."""
+    record = tmp_path / "fms.jsonl"
+    rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]", "-p", "tick_hz:=50.0"])
+    node = FleetManagerNode(record=record)
+    world = World(node.contract, load_fleet_map("d2"), "P-1")
+    executors = [make_executor(), MultiThreadedExecutor(num_threads=4)]
+    executors[0].add_node(node)
+    executors[1].add_node(world)
+    threads = [threading.Thread(target=e.spin, daemon=True) for e in executors]
+    for thread in threads:
+        thread.start()
+    try:
+        publish(world, "RUN", {"A": 1, "C": 2})
+        assert wait_for(lambda: world.reports), f"fills {world.fills}, swaps {world.swaps}"
+    finally:
+        for executor, thread in zip(executors, threads, strict=True):
+            executor.shutdown()
+            thread.join(timeout=5)
+        world.destroy_node()
+        node.destroy_node()
+        rclpy.shutdown()
+    played = subprocess.run([sys.executable, str(REPLAY), str(record)], capture_output=True,
+                            text=True, timeout=120)
+    assert played.returncode == 0, played.stdout + played.stderr
+    assert "same as recorded" in played.stdout
+    assert '"out": "ReportOrderCmd"' in record.read_text(encoding="utf-8")
+
+
 def test_a_zone_that_does_not_exist_is_refused_and_the_node_lives_on(graph):
     """콜백 예외 하나로 노드 프로세스가 끝나지 않는다."""
     fms = graph.fms
@@ -355,6 +416,33 @@ def test_a_zone_that_does_not_exist_is_refused_and_the_node_lives_on(graph):
     assert wait_for(future.done, 10.0), "no reply: the callback raised"
     assert not future.result().accepted
     assert fms.core.traffic.robot_view("pode1")["fault"] == ""
+
+
+def test_a_bad_clear_gives_a_reason_and_input_rejected_and_the_ticks_go_on(graph):
+    """잘못된 치움은 거부 이유와 INPUT_REJECTED를 주고 그 뒤에도 타이머와 주문이 돈다."""
+    fms = graph.fms
+    client = graph.create_client(ConfirmClear, fms.contract.name("confirm_clear"))
+    assert client.wait_for_service(timeout_sec=10.0)
+    assert wait_for(lambda: fms.core.traffic.robot_view("pode1")["on_map"]), "never on the map"
+    graph.events.clear()
+    future = client.call_async(ConfirmClear.Request(
+        robot_id="pode1", zone_ids=["NOPE"], note="typo"))
+    assert wait_for(future.done, 10.0), "no reply: the callback raised"
+    result = future.result()
+    assert not result.accepted and result.reason == "NOT_FOUND" and "NOPE" in result.detail
+    assert wait_for(lambda: any(e.code == "INPUT_REJECTED" for e in graph.events), 10.0)
+    rejected = [e for e in graph.events if e.code == "INPUT_REJECTED"]
+    assert len(rejected) == 1 and rejected[0].level == "WARN"
+    assert not any(e.code == "CLEAR_REFUSED" for e in graph.events)
+    # 노드가 살아 있다
+    graph.status.clear()
+    assert wait_for(lambda: len(graph.status) >= 2, 10.0), "no /fleet/robots after the call"
+    second = client.call_async(ConfirmClear.Request(robot_id="pode9", zone_ids=[], note="x"))
+    assert wait_for(second.done, 10.0)
+    assert not second.result().accepted and second.result().reason == "UNKNOWN_TARGET"
+    assert "pode9" in second.result().detail
+    publish(graph, "RUN", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.reports), "the node stopped working orders"
 
 
 def test_reinstate_takes_a_cleared_robot_back_and_refuses_a_bad_call_with_a_reason(graph):
@@ -407,6 +495,114 @@ def test_a_move_plan_with_a_core_that_has_no_handler_yet_is_dropped():
                            _reachable=lambda _r: True,
                            get_logger=lambda: SimpleNamespace(warning=lambda *a, **k: None))
     FleetManagerNode._on_move_plan(node, "pode1", MovePlan(order_id="O-7", seq_id=3))
+
+
+def test_a_command_loss_note_reaches_the_core_once_per_new_code():
+    """RobotState.detail의 NAV_CMD_LOST는 바뀔 때 한 번만 코어에 넘긴다(같은 사유가 3 s 실려 온다)."""
+    notes = []
+    core = SimpleNamespace(on_robot_state=lambda *a: None,
+                           on_robot_note=lambda robot, note: notes.append((robot, note)))
+    node = SimpleNamespace(core=core, silent=lambda: False, _reachable=lambda _r: True,
+                           _pode_states={}, _lost_notes={},
+                           _mode_sync=SimpleNamespace(on_state=lambda *a: None),
+                           _observe_lock=lambda *a: None)
+    for detail in ("", "NAV_CMD_LOST H2 seq=7", "NAV_CMD_LOST H2 seq=7", "",
+                   "NAV_CMD_LOST H1 seq=9", "LOW_BATTERY"):
+        FleetManagerNode._on_robot_state(node, "pode1", RobotState(robot_id="pode1",
+                                                                    detail=detail))
+    assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
+
+
+class _Tracker:
+    def __init__(self):
+        self.cancels, self.done = [], []
+
+    def cancel(self, key, now):
+        self.cancels.append(key)
+
+    def sent(self, key):
+        pass
+
+    def finished(self, key):
+        self.done.append(key)
+
+    def accepted(self, key, handle):
+        pass
+
+
+def _replacing_node():
+    tracker = _Tracker()
+    node = SimpleNamespace(_goals=tracker, _replaced={("pode1", 9): (7, 8)}, _now=lambda: 5.0,
+                           core=SimpleNamespace(on_goal_not_sent=lambda *a: None),
+                           _robot_rejected=lambda key: None, _post=lambda *a: None,
+                           _goal_result=lambda *a: None,
+                           get_logger=lambda: SimpleNamespace(error=lambda *a: None))
+    node._cancel_replaced = partial(FleetManagerNode._cancel_replaced, node)
+    return node, tracker
+
+
+def test_a_replacing_move_that_is_rejected_cancels_the_goals_it_replaced():
+    """취소를 뺀 새 이동이 거절되면 그 앞 이동 goal을 그때 취소한다(skip_cancel_before_move)."""
+    node, tracker = _replacing_node()
+    future = SimpleNamespace(result=lambda: SimpleNamespace(accepted=False))
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected, future)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)] and not node._replaced
+
+
+def test_a_replacing_move_that_fails_to_send_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+
+    def broken():
+        raise RuntimeError("gone")
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected,
+                                    SimpleNamespace(result=broken))
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_a_replacing_move_to_a_server_that_is_not_ready_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+    client = SimpleNamespace(server_is_ready=lambda: False)
+    FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_a_replacing_move_whose_send_raises_cancels_the_goals_it_replaced():
+    node, tracker = _replacing_node()
+
+    def broken(goal, **kwargs):
+        raise RuntimeError("client gone")
+    client = SimpleNamespace(server_is_ready=lambda: True, send_goal_async=broken)
+    with pytest.raises(RuntimeError):
+        FleetManagerNode._send(node, client, None, ("pode1", 9), None, node._robot_rejected)
+    assert tracker.cancels == [("pode1", 7), ("pode1", 8)]
+
+
+def test_the_replaced_ids_stay_out_of_the_command_repr():
+    """끄면 replaces가 비고, repr에도 나오지 않아 틱 순서 비교 기록(ZONE_TICK_TRACE)이 그대로다."""
+    plain = MoveCmd("pode1", 2, "N1", 1.0, 1.0, 0.0)
+    assert "replaces" not in repr(plain)
+    assert "replaces" not in repr(dataclasses.replace(plain, replaces=(1,)))
+
+
+def test_an_accepted_replacing_move_cancels_nothing():
+    node, tracker = _replacing_node()
+    handle = SimpleNamespace(accepted=True, get_result_async=lambda: SimpleNamespace(
+        add_done_callback=lambda cb: None))
+    FleetManagerNode._goal_response(node, ("pode1", 9), None, node._robot_rejected,
+                                    SimpleNamespace(result=lambda: handle))
+    assert tracker.cancels == [] and not node._replaced
+
+
+def test_force_ship_refuses_an_order_it_does_not_know_with_the_reason(graph):
+    """강제 출고 창구(TripCommand). 모르는 주문은 NOT_FOUND로 거절한다."""
+    fms = graph.fms
+    client = graph.create_client(TripCommand, fms.contract.name("force_ship"))
+    assert client.wait_for_service(timeout_sec=10.0)
+    reply = client.call_async(TripCommand.Request(request_id="r-9", trip_id="O-NOPE"))
+    assert wait_for(reply.done, 10.0), "no reply: the callback raised"
+    assert not reply.result().accepted
+    assert reply.result().reason == "NOT_FOUND"
+    assert reply.result().request_id == "r-9"
 
 
 @pytest.mark.parametrize("answer", [(True, ""), (False, "NOT_READY"), (False, "ORDER_STATE")])
@@ -598,8 +794,58 @@ def test_the_heartbeat_goes_out_with_the_reliable_profile_of_the_contract(graph)
     assert depths == [1]
 
 
+def test_stop_cancels_the_fill_on_its_server_and_run_sends_what_remains(graph):
+    graph.hold_fill.set()
+    publish(graph, "RUN", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.fills), "the fill never reached the server"
+    publish(graph, "STOP", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.canceled_fills), "the cancel never reached the server"
+    graph.hold_fill.clear()
+    publish(graph, "RUN", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.reports), f"fills {graph.fills}"
+    assert graph.fills[1][3] == {"C": 2}, "A was placed before the stop"
+    assert graph.reports[0].status == "SHIPPED"
+
+
+def test_a_stop_answered_with_the_status_alone_is_no_failed_attempt(graph):
+    """서버가 canceled()를 부르고 reason을 비워 둬도 goal 상태로 충분하다."""
+    graph.hold_fill.set()
+    graph.fill_cancel_reason = ""
+    publish(graph, "RUN", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.fills), "the fill never reached the server"
+    publish(graph, "STOP", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.canceled_fills), "the cancel never reached the server"
+    orchestrator = graph.fms.core.orchestrator
+    assert wait_for(lambda: orchestrator.robot_view("pode1")["placed"]), "no result came in"
+    assert graph.fms.core.arm.attempts("pode1") == 0
+
+
 def events_of(world, code):
     return [e for e in world.events if e.code == code]
+
+
+def test_a_refused_cancel_is_sent_again_and_warned_about_once_until_the_result_comes(graph):
+    # 경고 주기 수는 이 시험의 대상이 아니다. 노드가 읽는 값만 줄여 10 s 안에 경고를 본다
+    fms = graph.fms
+    fms.core.params = dataclasses.replace(fms.core.params, cancel_warn_after=7)
+    graph.hold_fill.set()
+    graph.refuse_fill_cancel = True
+    publish(graph, "RUN", {"A": 1, "C": 2})
+    assert wait_for(lambda: graph.fills), "the fill never reached the server"
+    publish(graph, "STOP", {"A": 1, "C": 2})
+    assert wait_for(lambda: events_of(graph, "CANCEL_UNCONFIRMED"), 10.0), graph.fill_cancel_asks
+    assert graph.fill_cancel_asks >= 3
+    event = events_of(graph, "CANCEL_UNCONFIRMED")[0]
+    assert (event.level, event.source) == ("WARN", "workcell")
+    assert "goal" in event.detail
+    asks = graph.fill_cancel_asks
+    assert wait_for(lambda: graph.fill_cancel_asks > asks, 5.0), "it stopped trying"
+    graph.hold_fill.clear()
+    assert wait_for(lambda: not graph.fms._goals._cancels, 5.0), "the result ended nothing"
+    asks = graph.fill_cancel_asks
+    time.sleep(1.5)
+    assert graph.fill_cancel_asks == asks, "the result came, so nobody has to ask any more"
+    assert len(events_of(graph, "CANCEL_UNCONFIRMED")) == 1
 
 
 # ---- 운영 모드 (IR-73) ----
@@ -629,8 +875,31 @@ def send_system_mode(world, mode):
     return pub
 
 
+def arms_report_mode(world, mode):
+    """작업대 두 팔이 그 모드를 보고한다 (담기는 팔이 모드를 보고한 뒤 나간다)."""
+    world.arm_mode = mode
+
+
 def event_codes(world):
     return [e.code for e in list(world.events)]
+
+
+def test_nothing_is_asked_before_the_system_mode_comes(graph):
+    asked = serve_set_mode(graph)
+    publish(graph, "RUN", {"A": 1})
+    assert wait_for(lambda: graph.fills, 20.0), "the robot still takes trips without a mode"
+    assert asked == []
+
+
+def test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working(graph):
+    asked = serve_set_mode(graph)
+    arms_report_mode(graph, "TEST")
+    send_system_mode(graph, "TEST")
+    assert wait_for(lambda: asked == ["TEST"], 10.0), asked
+    assert wait_for(lambda: graph.mode == "TEST", 5.0)
+    publish(graph, "RUN", {"A": 1})
+    assert wait_for(lambda: graph.fills, 20.0)
+    assert "ROBOT_MODE_MISMATCH" not in event_codes(graph)
 
 
 def test_a_robot_that_refuses_the_mode_gets_no_new_trip(graph):

@@ -114,7 +114,7 @@ class MoveOrders:
         p = self.params
         end = m.goal.edges
         if end < route.granted:
-            left = self._left_s(m, route, end)
+            left = self._eta_left_s(m, route, end)
             if mo.waiting or left <= p.standby_lookahead_s:
                 self._send_update(m, (m.goal.id, end), self._fresh_base(m, route))
                 self._event("INFO", "ORDER_UPDATED",
@@ -122,7 +122,7 @@ class MoveOrders:
             return
         if route.granted >= len(route.edges) or (
                 not mo.waiting
-                and self._left_s(m, route, route.granted) > p.lookahead_s):
+                and self._eta_left_s(m, route, route.granted) > p.lookahead_s):
             return
         if self._refresh_horizon(m):
             return
