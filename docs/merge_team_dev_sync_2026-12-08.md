@@ -1,0 +1,86 @@
+# 팀 dev 동기화: 최신 팀 dev → 개인 main (2026-12-08 밤, 집 PC)
+
+- 지시(12-08 밤 계획 세션 "[집 1208 밤] main 정리 + 팀 dev 동기화"): 1) 개인 main을 `ab591b4f`로 올림, 2) 12-07 2단계 방식으로 최신 팀 dev를 개인 main에 합침(G1 ~ G4를 모두 채우면 개인 main에 fast-forward), 3) 개인 main → 팀 dev PR(만들기만).
+- 1) 끝: `origin/main`이 `ab591b4f`의 조상임을 `git merge-base --is-ancestor`로 확인한 뒤 `git push origin ab591b4f:main`(`97d5d189..ab591b4f`, fast-forward).
+- 작업 브랜치 `merge/team-dev-sync-2026-12-08`(바탕 `ab591b4f`), 작업 폴더 `C:\Users\pjw\ros2camp\wt\sync-1208`.
+- 이 세션은 로봇 접속 · 배포, Drive · Jira를 건드리지 않는다. 팀 저장소는 3)의 새 브랜치에만 push한다.
+- 표시: [확정] = 이 세션이 명령이나 파일로 직접 확인. [전달] = 앞 보고서의 값을 옮김.
+
+## 0. 판 전 기준 (시험 전에 커밋, 결과를 본 뒤 바꾸지 않음)
+
+판 도구는 `results/2026-12-08/team_dev_sync/scripts/`에 이 절과 같은 커밋으로 둔다.
+
+### 0.1 비교 대상과 환경
+
+| 트리 | 커밋 | 쓰임 |
+|---|---|---|
+| main | `ab591b4f` (개인 main) | G2 바탕 |
+| team | `babd0e6` (팀 `dev`, 12-08 20:37. 지시의 `2cfa08f` 뒤 팀원 ArUco 주차 1커밋) | G2 바탕 |
+| merged | 이 브랜치의 병합 커밋 `77d65364` (판 도구 · 이 문서 커밋은 코드를 바꾸지 않음) | G1 ~ G4 |
+
+- 같은 PC(집, WSL2 Ubuntu 24.04, 16코어, 메모리 16 GB, RTX 3080)에서 세 트리를 같은 스크립트로 돈다. 트리마다 `.git`을 뺀 사본 `~/gg_build/s1208/<트리>/src`를 깨끗이 빌드한다(`install`이 사본 안에 생겨 팀 `run_scenarios.sh`가 그대로 돈다).
+- ROS: 모든 실행에 `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. 시험 도메인 main 61 · team 62 · merged 63. 코드에 도메인을 고정한 묶음은 잠금으로 트리 사이에서 한 번에 하나만 돈다: fleet_manager(50 ~ 59 · 56)는 `~/.fleet_manager_tests.lock`, service_bridge(94) · fleet_gz_sim(42 · 44 · 97) · tools/test는 `~/.s1208_pinned.lock`. 실물 도메인 6, 브리지 시험 93 · 94와 겹치는 도메인은 쓰지 않는다. G3은 100 ~ 110, G4는 72.
+- 시험은 한 번에 두 트리까지 돌린다. Gazebo(G4)는 시험이 다 끝난 뒤 혼자, 무거운 실행 잠금(`C:\Users\pjw\ros2camp\.heavy_run.lock`) 안에서 12-07 메모리 안전장치(`gz_guard.sh`, 판 앞 여유 메모리 WSL 12000 MB · Windows 10000 MB, 판 중 감시, 판 뒤 판 프로세스 정리)를 켜고 돈다.
+
+### 0.2 G1 전체 빌드
+
+- `colcon build`(사본의 모든 패키지)가 종료 코드 0이고 실패 패키지 0이면 지킴.
+
+### 0.3 G2 전체 시험: 합친 트리에서만 실패하는 시험 0
+
+- 시험 범위(세 트리 같음, 트리에 없는 묶음은 건너뜀): pytest 묶음 `pc/central` · `pc/fleet_core` · `pc/fleet_manager` · `pc/service_bridge` · `pode/pode_avoidance` · `pode/pode_compute_bench` · `pode/pode_fsm` · `pode/pode_nav_config` · `pode/pode_peer_obstacles` · `pode/pode_plan_keep` · `pode/pode_scan_filter` · `sim/fake_robots` · `sim/fleet_gz_sim` · `tools/test` · `tools/fpcr_bench` · `tests/service_bridge/unit` · `design/storyboard_tools/tests` · `design/tools/tests`, `tools/real_pode/transport_cleaner/test_robots.sh`, C++ gtest가 있는 CMake 패키지(`pode_follow_wall` · `pode_timing_shim` · `pode_rl_controller` · `pode_compute_bench`, `colcon test`).
+- 뺀 것: `design/db/tests`(PostgreSQL `IFP_PG_DSN`이 있어야 돈다. 이 PC에 없음. 팀 dev와 합친 트리의 파일이 같다), `docs/*` · `learning/*` 아래 실험 기록 시험(12-07 판정 범위에도 없음).
+- 시험 이름 = 묶음 + junit classname + name(`compare.py`). 합친 트리의 실패(failure · error)마다 그 이름을 가진 바탕 트리의 결과를 본다.
+- 판정 규칙:
+  1. 합친 트리 전체 판에서 실패한 시험은 그 시험만 다시 3판씩 돈다. 합친 트리와 그 시험이 있는 바탕 트리를 번갈아 돈다.
+  2. 그 시험이 바탕 트리(전체 판 + 다시 3판)에서 한 번이라도 실패했으면 "바탕에서도 실패"로 보고 G2 판정에서 뺀다. 바탕에서 한 번도 실패하지 않았으면, 합친 트리에서 한 번만 실패했어도 "합친 트리에서만 실패"다. 바탕에 없는 시험(합친 트리에만 있음)이 실패하면 "합친 트리에서만 실패"다.
+  3. `shared_lane_failure`(fleet_manager 시나리오 시험)는 전체 판 결과와 상관없이 12-07처럼 바탕 main과 번갈아 3판씩 더 돈다(`slf_alt.sh`). 위 2와 같은 규칙으로 본다.
+  4. "합친 트리에서만 실패" 0이면 지킴.
+- 함께 적기만: 바탕에는 있는데 합친 트리에 없는 시험(지운 시험) 목록.
+
+### 0.4 G3 팀 `tools/sim/run_scenarios.sh`
+
+- 합친 트리 빌드에서 `tools/sim/run_scenarios.sh -j 3 -d 100 <결과>`를 한 번 돈다(시나리오를 주지 않아 `real_*`를 뺀 11개 전부: arm_fault · auto_isolation · basic_orders · blocked_lane · operator_abort · operator_recovery · order_burst · reinstate · shared_lane_failure · stock_shortage · stuck_robot).
+- `summary.txt`의 11줄이 모두 `scenario PASS`이면 지킴. 다시 돌리지 않는다. 실패하면 원인을 보려고 팀 dev 빌드에서 같은 시나리오를 돌릴 수 있지만 판정은 바뀌지 않는다.
+
+### 0.5 G4 Gazebo 1판
+
+- 명령: `ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true gui:=false rviz:=none result_dir:=<판 폴더>`. 그 밖의 인자는 주지 않는다(가짜 브리지 대역 켬, pode_fsm 시작 자리 확인 기본 켬, 관제 기본 `fleet_params.yaml`). v7 3대 cold start.
+- 환경: 도메인 72 LOCALHOST, 고유 `GZ_PARTITION`, `GALLIUM_DRIVER=d3d12`. 판 앞 `ros2 topic list`가 `/parameter_events` · `/rosout` 밖의 토픽을 보이면 돌지 않는다.
+- 합격(모두, `judge_gz.py`):
+  1. 3대 모두 IDLE(`all robots IDLE: ['pode1', 'pode2', 'pode3']`).
+  2. 헛경보 0: `START_POSE_SUSPECT` 0줄.
+  3. `Error loading XML` 0줄.
+  4. pode_fsm 죽음 0(`[pode_fsm_node-N]: process has died` 줄 없음).
+  5. 주문 8/8: `summary.json` `all_orders_finished` 참, `orders_shipped` 8, `orders_partial` 0, `orders_held` 0.
+  6. 접촉 0: `safety.json` `near` 0(두 로봇이 몸 반지름 두 배보다 가까워진 횟수).
+- 버리는 판: 실시간 비(`fleet_check.json`) < 0.9, 같은 도메인의 남의 프로세스, 메모리 안전장치 멈춤처럼 환경 때문에 판정할 수 없으면 무효로 적고 한 번 다시 돈다. 같은 환경 문제가 두 번이면 멈춘다.
+- 적기만: `early`, 최소 간격, 주문 완료 시각, 실시간 비, 정지 횟수, keepout 깊이, launch 종료 코드(판 끝 Nav2 컨테이너 내림으로 1이 나올 수 있음).
+
+### 0.6 그 뒤
+
+- G1 ~ G4를 모두 채우면 개인 `main`을 이 브랜치 끝으로 fast-forward한다(사용자 허락). 하나라도 못 채우면 이 브랜치만 push하고 멈춘다(3) 팀 PR도 하지 않음).
+
+## 1. 병합 커밋과 충돌
+
+| 커밋 | 내용 |
+|---|---|
+| `89b170b8` | `origin/merge/main-2026-12-07-1.5`(`810db0fc`, 12-07 2단계 + 구역 놓기 고침 재판정)를 `--no-ff`로 합침. `ab591b4f`가 `810db0fc`의 조상이라 충돌 없음, 트리는 `810db0fc`와 같다 [확정] |
+| `77d65364` | 팀 `dev` `babd0e6`을 합침. 공통 조상 `3d0e0db`(12-05 1.5 병합 때 들어온 팀 커밋) [확정: `git merge-base`] |
+
+- 팀 쪽 변경(`3d0e0db..babd0e6`): PR #36(contract 1.5 병합) · #37(개인 레포 동기화 `6bc5fb88`) · #38(ArUco 주차) · #39(보류 · 담은 것 0개 강제 처리 취소 Q-27, 연동 시험 결과) · #40(5회차 결정 문서), 팀원 업로드 · 지움, ArUco 주차 고침 2커밋. 105개 파일.
+- 충돌 21개. [확정] 모두 팀 쪽에서는 #37(`6bc5fb88`, PJW-1)만 고친 파일이고 팀원이 고친 줄은 없다(`git log 3d0e0db..team/dev -- <파일>`).
+
+| 파일 | 풀이 | 근거 |
+|---|---|---|
+| `traffic/zone/base.py` · `calls.py` · `cleaning.py` · `order_answers.py` · `robots.py`, `test_zone_clean_plan.py` · `test_zone_cleaning.py`, `pode_fsm.launch.py` · `params_ros.py` · `test_launch.py`, `transport_cleaner/` 6개(README · conf.sh · fleet.sh · md5_check.sh · robots.sh · test_robots.sh) | 개인 판 | 팀 판 blob이 개인 이력에 그대로 있다(옛 판): `54c2e4ba` · `2e1a4d3c` · `97f5ac55` · `032612d6` · `2347527c` · `53063500` · `1da64ba9` |
+| `fleet_params.yaml` | 개인 판 | 팀이 더한 줄(H4 키 3개 · clean_max_laps · clean_wait_run_mode)이 개인 판에 모두 있다. 다른 줄은 battery 주석 하나인데, 개인 판이 고친 뒤의 문구다 |
+| `test_node_wiring.py` | 개인 판 | 개인 판에만 시험이 더 있고, 팀 판과 다른 줄은 import 범위뿐이다 |
+| `sim/fake_robots/.../world/nav_goal.py` | 개인 판 | 팀이 더한 `plans` 셈이 개인 판에 있고, 개인 판은 청소 로봇 캡슐 피하기가 더 있다 |
+| `common/params.py` · `test_params_validate.py` | 둘 다 | 개인 판 + #37에만 있던 `4b13935`(12-04 팀 동기화 브랜치, "move_plan 키가 없는 옛 파라미터 파일로도 관제가 뜨게"): `OPTIONAL`에 `clean_band_from_plan` · `clean_plan_max_age_s` · `clean_plan_off_m`, 시험 `test_an_old_file_without_the_move_plan_keys_still_loads` |
+
+- **느슨해진 검사(이름을 밝힘):** `params.py`의 키 검사가 위 세 키만큼 느슨해진다(파일에 없으면 코드 기본값 true · 60.0 · 0.15를 쓴다). 팀 dev에는 12-05부터 들어 있던 것이고, 개인 main에는 빠져 있었다. 개인 판만 쓰면 3) 팀 PR이 이 호환과 그 시험을 팀에서 지운다. 그래서 둘 다 살렸다.
+- 자동 병합 뒤 고친 것: `fleet_manager_node.py`에 같은 `_on_move_plan`이 두 번 들어갔다(개인 판 자리 + #37 판 자리). 두 덩어리가 글자까지 같음을 확인하고 뒤의 것을 지웠다.
+- 자동 병합이 개인 소유 파일에 가져온 팀 쪽 변경: `bringup/iponic_bringup/launch/pc.launch.py` 머리말 한 줄(`cleaners` 인자 설명), `tools/real_pode/README.md` 표 한 줄(`transport_cleaner/` 안내). 둘 다 #37의 설명 줄이고 개인 판에 있는 기능을 설명한다.
+- 팀 소유 경로(`orders/`, `report_queue.py`, `pc/service_bridge`, `pc/central`, `pode/podeamr`, `design/`, `docs/superpowers`, `docs/설계`, `docs/기능_목록`, `reports/`, `AGENTS.md` · `CLAUDE.md`, `interfaces/`)는 병합 결과가 팀 `dev`와 같다 [확정: `git diff --name-only team/dev HEAD -- <경로>`]. 예외는 `orders/validate.py` 하나(개인 판에 `force_ship_problem`이 있음). 12-05 1.5 병합 2.1절에서 "main 그대로"로 정한 파일이고, `manager.py`가 이 함수를 쓴다.
+- `interfaces/`는 팀 dev와 같다. 이번 병합에서 contract는 바뀌지 않는다(1.6 그대로).
