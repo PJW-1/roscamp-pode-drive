@@ -156,9 +156,9 @@ export function commandText(entry) {
 export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료" };
 export const CONFIRM_TEXT = {
   force_partial: {
-    lines: ["담은 것만 실은 채 출고합니다. 담은 것이 없으면 주문을 취소합니다(교환 중이던 건은 개수와 상관없이 일부 출고).", "되돌릴 수 없습니다.",
+    lines: ["담은 것만 실은 채 출고합니다. 담은 것이 없으면 주문은 재배정 대기로 남고 Pode는 풀립니다(교환 중이던 건은 개수와 상관없이 일부 출고).", "되돌릴 수 없습니다.",
             "처리 뒤 양팔 앱을 다시 켜기 전에는 [복구]를 누르지 마세요. (L-01)"],
-    check: "팔이 멈췄고 작업 구역이 비었음을 확인했습니다",
+    check: "팔이 멈췄고 작업 구역이 비었으며, 바구니가 비었고 팔이 쥔 상품이 없음을 확인했습니다",
   },
   fault_resolved: {
     lines: ["팔 장애를 처리했다고 fleet에 알립니다.", "되돌릴 수 없습니다."],

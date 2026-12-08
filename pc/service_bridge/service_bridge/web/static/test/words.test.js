@@ -4,7 +4,7 @@ import {
   PROGRESS_STEPS, progressIndex, adminColumn, adminStatusText,
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
-  holdReasonText, alertCodeText,
+  holdReasonText, alertCodeText, CONFIRM_TEXT,
 } from "../common/words.js";
 
 test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
@@ -71,4 +71,9 @@ test("words: 알림 코드 말", () => {
   eq(alertCodeText("LOW_STOCK"), "재고 부족 주문 거절");
   eq(alertCodeText("CENTRAL_RESTART"), "central 재시작");
   eq(alertCodeText("WHATEVER"), "WHATEVER");
+});
+test("words: 일부 출고 강제 처리 확인 창은 0개를 재배정 대기로 알림", () => {
+  const t = CONFIRM_TEXT.force_partial;
+  ok(t.lines[0].includes("재배정 대기") && !t.lines[0].includes("취소"));
+  ok(t.check.includes("바구니") && t.check.includes("쥔 상품"));
 });
