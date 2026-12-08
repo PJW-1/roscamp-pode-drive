@@ -708,7 +708,7 @@ class FleetManagerNode(Node):
 
     @_core_callback
     def _on_trip_command(self, key, request, response):
-        """운반 건 명령 6개: 판단은 주문 쪽, 처리 직후 ReportCommand 한 번 (W-32)."""
+        """운반 건 명령 7개: 판단은 주문 쪽, 처리 직후 ReportCommand 한 번 (W-32)."""
         self._drain()
         command = self._command(key)
 

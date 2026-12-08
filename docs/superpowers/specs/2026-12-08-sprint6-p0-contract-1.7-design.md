@@ -27,7 +27,7 @@
 | **(B) 명령을 따로 둠: `/fleet/abort_trip`** | 형은 `TripCommand` 그대로. fleet은 `TRIP_COMMANDS`에 이름 한 줄. 주문 코어는 명령 이름으로 갈림. 주소 자체가 달라 구분이 믿을 만함 | **고름 (2026-12-08 사용자)** |
 
 (B)를 고른 까닭은 셋입니다.
-- [수동 출고 완료]도 새 명령이라 `TRIP_COMMANDS` · 브리지 `COMMANDS` · `admin_action` CHECK는 어차피 이번에 고칩니다.
+- [수동 출고 완료]도 새 명령이라(`RobotCommand`이므로 `TRIP_COMMANDS`가 아니라 노드에서 따로 서비스를 엽니다) fleet 서비스 · 브리지 `COMMANDS` · `admin_action` CHECK는 어차피 6회차에 고칩니다.
 - 박정욱 님 파일을 덜 건드립니다.
 - 메시지 형이 바뀌지 않아 다시 빌드할 범위가 작습니다.
 
