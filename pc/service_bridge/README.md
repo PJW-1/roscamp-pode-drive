@@ -132,6 +132,15 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
     기대: `final_result=ACCEPTED`, `via=script`, `stage=EXECUTE`, 운반 건 `PARTIAL` 또는 `CANCELLED`.
 11. 정리: 터미널 A · B · C에서 Ctrl+C(브리지 · central · launch). 남은 것은 `ps -eo pid,pgid,args | grep -E "service_bridge|central|fleet_manager|fake_|sim_clock" | grep -v grep`로 찾아 `kill`하고, `rm /tmp/abort_e2e.yaml`.
 
+## 통신 로그
+
+브리지가 부르는 서비스(`SubmitTrip` · 관리 명령 · `SetRunMode`)의 응답 시간 · 결과를 한 줄씩 남깁니다. 공용 라이브러리 `fleet_core.common.comm_log`를 쓰고, central도 같은 파라미터를 씁니다.
+
+- 파라미터: `comm_log`(기본 true), `comm_log_dir`(기본 `~/iponic_logs/comm`). 시작할 때만 읽습니다.
+- 파일: `{host}_{node}_{boot_id}.jsonl`, 실행마다 새 파일입니다. 첫 줄은 머리 줄이고 그 뒤로 호출 하나에 한 줄입니다.
+- 끄기: `python -m service_bridge.main --ros-args -p comm_log:=false`. 끄면 시작할 때 WARN `comm log off (comm_log=false)`가 한 번 남습니다.
+- 칸 · 결과 값은 설계안 `reports/스프린트_6회차/통신-로그-기록-설계안.md` 3-3 · 3-4입니다(`v = 1`).
+
 ## 작업 모드 (로드맵 #9)
 
 - 값: `RUN` · `PAUSE`만(`STOP`을 보내는 길은 없음). 원본은 DB `run_state`(한 줄, 처음 `PAUSE`, 줄이 없으면 코드도 `PAUSE`). `setup_db`의 seed는 `RUN`이라 시험 DB는 바로 흐르고, seed 없이 만든 DB는 [작업 시작]을 누르기 전까지 배정 · 주문이 멈춘다.
