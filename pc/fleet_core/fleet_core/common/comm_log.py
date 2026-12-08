@@ -2,7 +2,9 @@
 # 표준 라이브러리만 쓴다(rclpy · fleet_interfaces 없음). ts는 벽시계, ms는 monotonic 차이.
 from __future__ import annotations
 
+import json
 import os
+import queue
 import socket
 import threading
 import time
@@ -55,6 +57,12 @@ class CommLog:
         self._seq = 0
         self.dropped_lines = 0
         self.path: str | None = None
+        self._q: queue.Queue | None = None
+        self._writer: threading.Thread | None = None
+        self._file = None
+        self._write_failed = False
+        self._last_warn = float("-inf")
+        self._closed = False
         self._host = socket.gethostname()
         self._node_name = node.get_name()
         self.boot_id = boot_id or uuid.uuid4().hex[:12]
@@ -70,6 +78,14 @@ class CommLog:
         if not self.enabled:
             node.get_logger().warning("comm log off (comm_log=false)")
             return
+        if sink is None:
+            self.path = os.path.join(
+                self.dir, f"{self._host}_{self._node_name}_{self.boot_id}.jsonl")
+        if thread:
+            self._q = queue.Queue(maxsize=QUEUE_MAX)
+            self._writer = threading.Thread(target=self._run, name="comm_log_writer",
+                                            daemon=True)
+            self._writer.start()
         with self._lock:
             self._emit({
                 "v": V, "seq": 0, "kind": "header", "host": self._host,
@@ -79,10 +95,59 @@ class CommLog:
                 "ts": _iso(wall()),
             })
 
-    # ---- 줄 내보내기 (Task 2: 여기에 쓰기 대기열이 들어온다) ----
+    # ---- 줄 내보내기: 부르는 쪽은 대기열에 넣기만 한다(파일 쓰기는 쓰기 스레드에서만) ----
     def _emit(self, line: dict) -> None:
+        if self._q is None:
+            self._write(line)       # thread=False: 시험용 동기 쓰기
+            return
+        try:
+            self._q.put_nowait(line)
+        except queue.Full:
+            self.dropped_lines += 1
+            self._warn_throttled(f"comm log queue full: dropped {self.dropped_lines} lines")
+
+    def _warn_throttled(self, msg: str) -> None:
+        now = self._mono()
+        if now - self._last_warn >= WARN_EVERY_S:
+            self._last_warn = now
+            self._node.get_logger().warning(msg)
+
+    def _write(self, line: dict) -> None:
         if self._sink is not None:
             self._sink.append(line)
+            return
+        if self._write_failed:
+            self.dropped_lines += 1
+            return
+        try:
+            if self._file is None:
+                os.makedirs(self.dir, exist_ok=True)
+                self._file = open(self.path, "a", encoding="utf-8")
+            self._file.write(json.dumps(line, ensure_ascii=False) + "\n")
+            self._file.flush()
+        except OSError as e:
+            self._write_failed = True
+            self.dropped_lines += 1
+            self._node.get_logger().warning(f"comm log write failed: {e!r}")
+
+    def _run(self) -> None:
+        q = self._q
+        next_sweep = self._mono() + SWEEP_S
+        while True:
+            try:
+                line = q.get(timeout=SWEEP_S)
+            except queue.Empty:
+                line = None
+            if line is not None:
+                self._write(line)
+            if self._mono() >= next_sweep:
+                next_sweep = self._mono() + SWEEP_S
+                try:
+                    self.sweep()
+                except Exception:
+                    pass
+            if self._closed and q.empty():
+                return
 
     def _line(self, p: _Pending, phase: str, result: str, reason: str, ms) -> dict:
         self._seq += 1
@@ -92,7 +157,7 @@ class CommLog:
             "node": self._node_name, "boot_id": self.boot_id, "up_s": p.up_s,
             "system_mode": p.mode, "kind": "srv", "side": "client", "name": name,
             "target": target, "ref": ref, "attempt": p.attempt, "phase": phase,
-            "result": result, "reason": (reason or "")[:REASON_MAX], "ms": ms,
+            "result": result, "reason": str(reason or "")[:REASON_MAX], "ms": ms,
             "limit_ms": p.limit_ms,
         }
 
@@ -107,6 +172,7 @@ class CommLog:
         if not self.enabled:
             return
         key = (name, target, ref)
+        mode = self._mode_now()     # 사용자 함수는 락 밖에서 부른다
         with self._lock:
             n = self._attempts.pop(key, 0) + 1
             self._attempts[key] = n      # 넣은 순서를 새로 해 오래된 키가 앞에 오게 함
@@ -115,10 +181,16 @@ class CommLog:
             now_mono = self._mono()
             self._open[future] = _Pending(key, self._wall(), now_mono,
                                           round(now_mono - self._start_mono, 3),
-                                          self._mode_now(), n, limit_ms)
+                                          mode, n, limit_ms)
         future.add_done_callback(self._on_done)
 
     def _on_done(self, future) -> None:
+        try:
+            self._on_done_inner(future)
+        except Exception:
+            pass        # 로그 때문에 부른 쪽 실행기 스레드가 죽으면 안 된다
+
+    def _on_done_inner(self, future) -> None:
         with self._lock:
             p = self._open.pop(future, None)
             if p is None:
@@ -149,13 +221,14 @@ class CommLog:
         if not self.enabled:
             return ok
         key = (name, target)
+        mode = self._mode_now() if not ok else ""
         with self._lock:
             before = self._ready.get(key)
             self._ready[key] = ok
             if not ok and before is not False:
                 p = _Pending((name, target, ""), self._wall(), self._mono(),
                              round(self._mono() - self._start_mono, 3),
-                             self._mode_now(), None, 0)
+                             mode, None, 0)
                 self._emit(self._line(p, "ready", "NOT_READY", "", None))
         return ok
 
@@ -174,7 +247,22 @@ class CommLog:
         return n
 
     def close(self) -> None:
-        pass
+        """대기열을 다 쓰고 스레드를 멈춘다. 두 번 불러도 된다."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._writer is not None:
+            try:
+                self._q.put_nowait(None)     # 깨우기용. 가득 차 있으면 이미 깨어 있다
+            except queue.Full:
+                pass
+            self._writer.join(timeout=2.0)
+        f, self._file = self._file, None
+        if f is not None:
+            try:
+                f.close()
+            except OSError:
+                pass
 
 
 class _NullCommLog:

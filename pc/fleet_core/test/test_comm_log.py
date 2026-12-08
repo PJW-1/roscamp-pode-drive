@@ -290,3 +290,168 @@ def test_null_comm_log():
     NULL_COMM_LOG.dropped(f, "TIMEOUT")
     assert NULL_COMM_LOG.sweep() == 0
     NULL_COMM_LOG.close()
+
+
+# ---- Task 2: 쓰기 스레드 · 파일 · 상한 ----
+import json
+import socket
+import threading
+import time
+
+
+def _wait(cond, timeout=2.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.005)
+    return cond()
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(x) for x in f.read().splitlines() if x.endswith("}")]
+    except FileNotFoundError:
+        return []
+
+
+def _threaded(tmp_path, params=None, **kw):
+    node = FakeNode({"comm_log_dir": str(tmp_path / "logs"), **(params or {})})
+    return node, CommLog(node, mode=lambda: "TEST", boot_id="b1", **kw)
+
+
+def test_file_written_and_dir_created(tmp_path):
+    node = FakeNode({"comm_log_dir": str(tmp_path / "a" / "b")})
+    log = CommLog(node, mode=lambda: "TEST", boot_id="b1")
+    try:
+        f = FakeFuture()
+        log.sent(f, "report_trip")
+        f.finish(resp(accepted=True))
+    finally:
+        log.close()
+    assert log.path == str(tmp_path / "a" / "b" / f"{socket.gethostname()}_fake_b1.jsonl")
+    lines = _read(log.path)
+    assert [x["kind"] for x in lines] == ["header", "srv"]
+
+
+def test_dir_expanduser(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    log = CommLog(FakeNode({"comm_log_dir": "~/x"}), mode=lambda: "T", boot_id="b1")
+    log.close()
+    assert os.path.dirname(log.path) == str(tmp_path / "x")
+    assert os.path.exists(log.path)
+
+
+def test_queue_full_drops_and_warns(tmp_path, monkeypatch):
+    monkeypatch.setattr(comm_log, "QUEUE_MAX", 2)
+    gate = threading.Event()
+
+    class Blocking:
+        def __init__(self):
+            self.got = []
+
+        def append(self, x):
+            gate.wait(5)
+            self.got.append(x)
+
+    sink = Blocking()
+    node = FakeNode({"comm_log_dir": str(tmp_path)})
+    log = CommLog(node, mode=lambda: "T", boot_id="b1", sink=sink)
+    try:
+        for i in range(6):
+            f = FakeFuture()
+            log.sent(f, "report_trip", ref=str(i))
+            f.finish(resp(accepted=True))
+        assert log.dropped_lines >= 3
+        assert any("comm log queue full" in w for w in node.warnings)
+        assert len([w for w in node.warnings if "queue full" in w]) == 1
+    finally:
+        gate.set()
+        log.close()
+
+
+def test_unwritable_dir_warns_once_and_keeps_running(tmp_path):
+    blocker = tmp_path / "afile"
+    blocker.write_text("x")
+    node = FakeNode({"comm_log_dir": str(blocker)})
+    log = CommLog(node, mode=lambda: "T", boot_id="b1")
+    try:
+        for i in range(10):
+            f = FakeFuture()
+            log.sent(f, "report_trip", ref=str(i))
+            f.finish(resp(accepted=True))
+        assert _wait(lambda: log.dropped_lines >= 11)
+    finally:
+        log.close()
+    assert len([w for w in node.warnings if "comm log write failed" in w]) == 1
+
+
+def test_seq_unique_under_threads(tmp_path):
+    node, log = _threaded(tmp_path)
+
+    def work(k):
+        for i in range(500):
+            f = FakeFuture()
+            log.sent(f, "report_trip", ref=f"{k}-{i}")
+            f.finish(resp(accepted=True))
+
+    try:
+        ts = [threading.Thread(target=work, args=(k,)) for k in range(8)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+    finally:
+        log.close()
+    lines = _read(log.path)
+    assert log.dropped_lines == 0
+    assert sorted(x["seq"] for x in lines if x["kind"] == "srv") == list(range(1, 4001))
+
+
+def test_writer_sweeps_lost(tmp_path, monkeypatch):
+    monkeypatch.setattr(comm_log, "SWEEP_S", 0.05)
+    clk = Clock()
+    node, log = _threaded(tmp_path, wall=clk.wall, mono=clk.mono)
+    try:
+        log.sent(FakeFuture(), "report_trip", limit_ms=3000)
+        clk.move(comm_log.LOST_MIN_S + 1)
+        assert _wait(lambda: any(x.get("result") == "LOST" for x in _read(log.path)), 1.0)
+    finally:
+        log.close()
+
+
+def test_close_twice_ok(tmp_path):
+    node, log = _threaded(tmp_path)
+    log.close()
+    log.close()
+
+
+def test_mode_callable_runs_outside_lock(env):
+    seen = []
+
+    def mode():
+        seen.append(env.log._lock.locked())
+        return "M"
+
+    env.log._mode = mode
+    send(env)
+    env.log.ready(FakeClient(False), "submit_trip")
+    assert seen == [False, False]
+
+
+def test_non_str_reason_still_logged(env):
+    f = send(env)
+    f.finish(resp(accepted=False, reason=12345))
+    assert env.out[-1]["result"] == "REJECTED"
+    assert env.out[-1]["reason"] == "12345"
+
+
+def test_on_done_never_raises(env):
+    class Bad:
+        @property
+        def accepted(self):
+            raise RuntimeError("boom")
+
+    f = send(env)
+    f.finish(Bad())        # 부른 쪽으로 예외가 새면 이 줄에서 실패
