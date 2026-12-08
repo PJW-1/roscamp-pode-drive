@@ -150,6 +150,10 @@ class OrderOrchestrator:
         self._robots = {name: _RobotRecord() for name in robots}
         self._final = set()  # 최종 보고(SHIPPED/PARTIAL/CANCELED)를 낸 주문 id
         self._holds = {}  # 보류 주문 id -> (로봇, 사유)
+        # 재배정 대기(C-04, H-6): 로봇에서 뗀 주문 id -> 떼어 낸 주문 기록(items · placed 그대로).
+        # 끝나지 않은 주문이라 central 주문판에 남으므로 _waiting_orders에서 따로 뺀다. 메모리에만
+        # 있어 fleet을 다시 켜면 사라진다(되살리기는 RQ-F1).
+        self._parked = {}
         # 교환(SWAP) 스테이션 = OUTBOUND. _start_outbound의 DispatchCmd 목적지이자 ArmSwapCmd
         # 스테이션.
         self._outbound = next((sid for sid, st in stations.items() if st.action == SWAP), "")
@@ -176,11 +180,12 @@ class OrderOrchestrator:
         self._run_mode = run_mode
         self._board = list(orders)
         # ---- 설계 4.6 / pseudocode 2단계: 새 주문판에 없는 id는 집합 · 목록에서 지움 ----
-        # 최종 보고 집합과 보류 목록에서 지운다.
+        # 최종 보고 집합, 보류 목록, 재배정 대기 목록에서 지운다.
         # (안 지우면 같은 id가 다시 올 때 이미 끝난 주문으로 오해하고, 집합도 끝없이 커짐)
         on_board = {o.order_id for o in self._board}
         self._final &= on_board
         self._holds = {k: v for k, v in self._holds.items() if k in on_board}
+        self._parked = {k: v for k, v in self._parked.items() if k in on_board}
         # ---- 설계 4.6: held 로봇의 주문이 빠지면 로봇의 주문만 비움 ----
         # 로봇은 붙잡은 채 둔다. 풀기는 2차의 치움 몫이라 여기서 하지 않는다.
         for rec in self._robots.values():
@@ -419,7 +424,8 @@ class OrderOrchestrator:
 
         order_id: 주문 id(문자열).
         돌려주는 값: (받아들였는지, 거절 사유). 거절 사유는 commands의 FORCE_* 가운데 하나.
-        낼 수 있는 출력: ReportOrderCmd, DispatchCmd, ArmResetCmd, ReleaseCmd, EventOut.
+        담는 중 보류에 담은 것이 없으면 거절한다(FORCE_NOT_HELD, C-04 P1-3).
+        낼 수 있는 출력: ArmResetCmd, DispatchCmd, ReportTripCmd.
         """
         # pseudocode 5장: 보류 목록에 없으면 거절. 주문판이나 로봇에 있으면 NOT_HELD, 없으면 UNKNOWN.
         hold = self._holds.get(order_id)
@@ -436,28 +442,35 @@ class OrderOrchestrator:
         if (rec is None or not rec.held or rec.order is None or rec.order.order_id != order_id
                 or rec.stage not in (FILLING, SWAPPING)):
             return False, FORCE_NOT_HELD
+        if rec.stage == FILLING and sum(rec.order.placed.values()) == 0:
+            # 담은 것이 없으면 거절하고 보류를 그대로 둔다. 관리자 0개는 바구니 · 쥔 상품 확인
+            # 창이 있는 force_partial(재배정 대기)로 모은다(C-04 P1-3, H-6). 그 전에는 취소였다.
+            return False, FORCE_NOT_HELD
         del self._holds[order_id]
         rec.held = ""
         if rec.stage == FILLING:
-            if sum(rec.order.placed.values()) == 0:
-                # 담은 것이 없으면 force_partial 0개와 같이 취소(OPERATOR_ABORT)로 끝낸다
-                # (Q-27, 2026-12-05). 그 전에는 접수됨으로 되돌렸다(Q-03).
-                rec.order.aborted = True
             self._finish_fill(robot)
         else:
             self._out.append(ArmResetCmd(robot))
         return True, ""
 
     def on_trip_command(self, command, trip_id, mark_missing) -> tuple[bool, str, str]:
-        """관리자 운반 건 명령(설계 4.7). 지금은 force_partial만 받는다(D-05f-1 · 2 · 5).
+        """관리자 운반 건 명령(설계 4.7). force_partial과 abort_trip만 받는다(C-04 설계 4-1).
 
+        force_partial(관리자): 담은 것이 있으면 FORCED_PARTIAL 일부 출고, 0개면 재배정 대기(H-6).
+        abort_trip(개발자 강제 종료, U-02): 담은 것이 있으면 OPERATOR_ABORT 일부 출고, 0개면
+        OPERATOR_ABORT 취소. 재배정 대기 건도 받아 로봇 명령 없이 취소한다.
         돌려주는 값: (받아들였는지, 거절 코드, 까닭). 응답은 곧바로 하고 팔 · Pode 동작을 기다리지
         않는다(IR-60). HELD(FLEET_RESTART)는 이 처리기가 모르는 건이라 거절한다(Q9, 로드맵 #16).
         낼 수 있는 출력: ArmDropCmd, ArmResetCmd, ReportTripCmd, ReportOrderCmd, ReleaseCmd,
         DispatchCmd.
         """
-        if command != "force_partial":
+        if command not in ("force_partial", "abort_trip"):
             return False, FORCE_NOT_IMPLEMENTED, "주문 쪽 미구현"
+        abort = command == "abort_trip"
+        if abort and trip_id in self._parked:
+            self._cancel_parked(trip_id)
+            return True, "", ""
         robot = next((n for n, r in self._robots.items()
                       if r.order is not None and r.order.order_id == trip_id), None)
         if robot is None:
@@ -468,23 +481,19 @@ class OrderOrchestrator:
         b = rec.order
         if rec.held == HOLD_ARM_FAULT and rec.stage == SWAPPING:
             # 교환 중 팔 고장: 이미 찬 바구니가 출고대에 있다. 팔만 초기화하고 다음 step이 교환을
-            # 다시 묻는다(on_force_ship과 같다). 끝은 담은 수와 상관없이 FORCED_PARTIAL이다.
+            # 다시 묻는다(on_force_ship과 같다). 끝은 담은 수와 상관없이 일부 출고다.
             rec.held = ""
             self._holds.pop(trip_id, None)
-            b.forced = True
+            if abort:
+                b.aborted = True
+            else:
+                b.forced = True
             self._out.append(ArmResetCmd(robot))
             return True, "", ""
         if rec.held == HOLD_ARM_FAULT and rec.stage == FILLING:
             rec.held = ""
             self._holds.pop(trip_id, None)
-            if sum(b.placed.values()) >= 1:
-                b.forced = True
-            else:
-                # 담은 것이 없으면 담는 중 0개처럼 취소(OPERATOR_ABORT)로 끝낸다. 접수됨으로
-                # 되돌리면 같은 Pode에 바로 다시 묶여 팔이 곧장 움직였다(Q-27, 2026-12-05,
-                # 12-04 연동 시험 R-2. 그 전 D-05f-5의 "보류 0개 → 되돌림"을 바꿈).
-                b.aborted = True
-            self._finish_fill(robot)
+            self._end_fill_by_command(robot, abort)
             return True, "", ""
         if (rec.held == "" and rec.stage == FILLING and rec.asked == ASK_FILL
                 and ARM_STATE_UNKNOWN in self._blocked.get(self._work, "")):
@@ -494,17 +503,65 @@ class OrderOrchestrator:
             for item, n in b.progress.items():
                 b.placed[item] = b.placed.get(item, 0) + n
             b.progress = {}
-            if sum(b.placed.values()) >= 1:
-                b.forced = True
-            else:
-                b.aborted = True
-            self._finish_fill(robot)
+            self._end_fill_by_command(robot, abort)
             return True, "", ""
         return False, FORCE_NOT_HELD, f"{trip_id}: 지금 일부 출고를 받을 상태가 아님"
 
+    def _end_fill_by_command(self, robot, abort) -> None:
+        """담는 중인 주문을 관리자 · 개발자 명령으로 끝낸다(C-04 설계 4-1).
+
+        담은 것이 있으면 일부 출고(force_partial은 FORCED_PARTIAL, abort_trip은 OPERATOR_ABORT).
+        없으면 abort_trip은 취소(OPERATOR_ABORT), force_partial은 재배정 대기(H-6). 재배정 대기는
+        접수됨으로 되돌리지 않아 같은 Pode에 바로 다시 묶이지 않는다(12-04 R-2)."""
+        b = self._robots[robot].order
+        if abort:
+            b.aborted = True
+        elif sum(b.placed.values()) >= 1:
+            b.forced = True
+        else:
+            self._park(robot)
+            return
+        self._finish_fill(robot)
+
+    def _park(self, robot) -> None:
+        """담은 것이 없는 주문을 로봇에서 떼어 재배정 대기로 보낸다(C-04 설계 4-1, H-6).
+
+        순서는 _finish_fill의 0개 취소 길과 같고, 끝 보고 대신 로봇 없는 FILLING_PAUSE 진행 보고를
+        낸다. 사유는 원래 보류 사유 ARM_FAULT(팔 상태 모름 길도 같음). 주문은 끝나지 않았으므로
+        최종 집합에 넣지 않는다. Pode는 빈 바구니를 실은 채 보통 흐름으로 돌아간다."""
+        rec = self._robots[robot]
+        b = rec.order
+        self._out.append(ArmResetCmd(robot))
+        self._out.append(ReportTripCmd(b.order_id, "", TRIP_FILLING_PAUSE, dict(b.placed), {},
+                                       HOLD_ARM_FAULT))
+        self._parked[b.order_id] = b
+        self._holds.pop(b.order_id, None)
+        rec.order = None
+        rec.held = ""
+        rec.stage = ""
+        self._out.append(ReleaseCmd(robot))
+
+    def _cancel_parked(self, order_id) -> None:
+        """재배정 대기 주문을 개발자 강제 종료로 취소한다(C-04 설계 4-1). 로봇이 없으므로 끝 보고만
+        내고 ArmResetCmd · ReleaseCmd는 내지 않는다. 글은 _finish_fill의 0개 취소와 같은 꼴."""
+        b = self._parked.pop(order_id)
+        b.missing = self._remaining_of(b.items, b.placed)
+        self._out.append(ReportOrderCmd(b.order_id, "", CANCELED, dict(b.placed), dict(b.missing),
+                                        f"nothing could be placed, missing {b.missing}",
+                                        end_reason=OPERATOR_ABORT))
+        self._final.add(b.order_id)
+
+    def parked_orders(self) -> list[str]:
+        """재배정 대기 주문 id(넣은 순서). C-03의 [담기 재개] · [보충 불가]가 찾을 때 쓴다."""
+        return list(self._parked)
+
+    def take_parked(self, order_id) -> _Bound | None:
+        """재배정 대기 목록에서 주문 기록을 꺼내 돌려준다. 없으면 None(C-03이 씀)."""
+        return self._parked.pop(order_id, None)
+
     def _report_received(self, order_id) -> None:
         """묶었던 주문을 대기로 되돌릴 때 central에 RECEIVED를 알린다(Q-03). 브리지 DB가 담는 중 ·
-        보류에 머물지 않게 한다(치움, 강제 출고 · 일부 출고 강제 처리의 0개)."""
+        보류에 머물지 않게 한다(지금은 치움의 0개만 씀. 관리자 0개는 재배정 대기, C-04)."""
         self._out.append(ReportTripCmd(order_id, "", TRIP_RECEIVED, {}, {}))
 
     # ---- 고장 입력 ----
@@ -749,11 +806,14 @@ class OrderOrchestrator:
         self._out.append(ReportTripCmd(order.order_id, robot, TRIP_ASSIGNED, {}, {}))
 
     def _waiting_orders(self) -> list:
-        """주문판 순서대로, 묶이지 않았고 최종 보고도 보류도 아니며 용량 안인 주문(설계 4.6)."""
+        """주문판 순서대로, 묶이지 않았고 최종 보고도 보류도 재배정 대기도 아니며 용량 안인
+        주문(설계 4.6). 재배정 대기 주문은 central 주문판에 남으므로 여기서 빼지 않으면 풀려난
+        Pode에 곧바로 다시 묶인다(C-04, 12-04 R-2)."""
         bound = {r.order.order_id for r in self._robots.values() if r.order is not None}
         return [o for o in self._board
                 if o.order_id not in bound and o.order_id not in self._final
-                and o.order_id not in self._holds and o.order_id not in self._over_capacity]
+                and o.order_id not in self._holds and o.order_id not in self._parked
+                and o.order_id not in self._over_capacity]
 
     def _match_calls(self) -> None:
         """열린 WORK 호출 수를 대기 주문 수에 맞춘다. 넘치면 나중에 연 것부터 거둔다."""

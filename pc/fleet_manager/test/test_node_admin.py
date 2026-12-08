@@ -336,10 +336,12 @@ def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
     # force_partial은 주문 코어가 받는다(모르는 주문은 NOT_FOUND)
     assert call(graph, TripCommand, "force_partial", request_id="T-fp", trip_id="O-1").reason == \
         "NOT_FOUND"
-    for key in ("return_to_shelf", "resume_held", "requeue_trip", "abort_trip"):
+    for key in ("return_to_shelf", "resume_held", "requeue_trip"):
         assert call(graph, TripCommand, key, request_id=f"T-{key}", trip_id="O-1").reason == \
             "NOT_IMPLEMENTED"
-    # 개발자 강제 종료는 주문 코어가 받기 전까지 미구현으로 한 번만 보고한다(U-02, 줄 B에서 받음)
+    # 개발자 강제 종료도 주문 코어가 받는다(U-02, C-04). 모르는 주문은 NOT_FOUND로 한 번만 보고한다
+    assert call(graph, TripCommand, "abort_trip", request_id="T-abort_trip",
+                trip_id="O-1").reason == "NOT_FOUND"
     assert results(graph, "T-abort_trip") == ["REJECTED"]
 
 
