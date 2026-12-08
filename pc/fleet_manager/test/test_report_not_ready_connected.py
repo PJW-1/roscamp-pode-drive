@@ -27,6 +27,13 @@ pytestmark = pytest.mark.skipif(
     or os.environ.get("ROS_AUTOMATIC_DISCOVERY_RANGE") != "LOCALHOST",
     reason="set ROS_DOMAIN_ID (not 6) and ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST first")
 
+@pytest.fixture(autouse=True)
+def _comm_log_tmp_dir(tmp_path, monkeypatch):
+    # 진짜 CentralNode가 통신 로그를 실제 ~/iponic_logs/comm에 쓰지 않게 한다
+    import fleet_core.common.comm_log as comm_log
+    monkeypatch.setattr(comm_log, "DEFAULT_DIR", str(tmp_path / "comm"))
+
+
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                      reliability=ReliabilityPolicy.RELIABLE)
 
