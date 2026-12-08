@@ -194,3 +194,40 @@
 G1 ~ G4 모두 지킴. 0.6절대로 개인 `main`을 이 브랜치 끝으로 fast-forward한다.
 
 결과 요약 파일: [`results/2026-12-08/team_dev_sync/`](../results/2026-12-08/team_dev_sync/)의 `g2/`(묶음 요약 · `compare.txt` · 다시 돈 판 · git 사본 판), `g3/`, `g4/`(판정 · 요약 · 사건 표). 판 도구는 같은 폴더의 `scripts/`.
+
+## 3. 개인 main → 팀 dev PR (2026-12-08 23:16)
+
+- 개인 `main`: `ab591b4f` → `9ece5a83`(fast-forward, 2.6절).
+- 팀 PR: [addinedu-roscamp-16th/roscamp-repo-2#41](https://github.com/addinedu-roscamp-16th/roscamp-repo-2/pull/41), 브랜치 `sync/pode-drive-2026-12-08`(팀 `dev` `babd0e6`에서 시작, 끝 `43bbe806`), 병합하지 않음. 커밋 `9562130` → `02f4a68` → `8743dc4` → `454efb8` → `43bbe80`.
+- 범위: #37(`6bc5fb88`) 경로 ∪ 12-07 1단계 ∪ 구역 놓기 고침 경로 가운데 제 소유 파일. 81개 파일(`pc/fleet_core` 35, `pc/fleet_manager` 4, `pode/pode_fsm` 29, `pode/pode_nav_config` 7, `tools/real_pode` 6). `interfaces/` 차이 0, 다른 파트 경로(orders, report_queue, service_bridge, central, podeamr, design, docs) 0.
+
+### 3.1 팀 판을 만든 방법과 함정
+
+- **함정(다음 동기화 때도 볼 것):** 12-05 1.5 병합은 공통 조상이 없어 충돌을 개인 판으로 풀었다. 그때 팀 쪽에만 있던 PJW-1 수정(`tools/real_pode/README.md` 실물 지도 경로 `3f284b3f`, `test_nav2_launch.py`의 회피 파일 확인, `pc.launch.py` 기본 시나리오 `real_three_orders`)이 개인 `main`에서 빠졌다. 그래서 개인 판을 통째로 복사하면 팀 판이 옛 내용으로 돌아간다.
+- 그래서 파일마다 "팀 판과 가장 가까운 개인 판"을 바탕으로 3방향 병합해(바탕, 팀 `dev`, 개인 판) 팀 쪽에만 있는 내용을 살렸다(`8743dc4`).
+- 개인 `main`에는 위 팀 쪽 수정이 아직 없다. 다음 개인 쪽 정리에서 들여올 것.
+
+### 3.2 넣지 않은 것
+
+| 무엇 | 까닭 |
+|---|---|
+| `sim/fleet_gz_sim`, `tools/nav_bench`, `results/`, `learning/`, 실험 문서 | 계획대로 개인 저장소에만 |
+| RL 시작 옵션(`start.sh` · README의 `RL_POLICY` 등) | 팀 저장소에 없는 패키지가 필요 |
+| `bridge_*` 설정 네 개 | 읽는 코드가 없음(#37과 같음) |
+| 담기 전 재고 확인(W-40) | Codex [확정], 코드로 확인함(`fleet_manager_node.py` `_stock_unanswered` · `arm/jobs.py` `check_timeouts`): 3 s 안에 답이 없으면 IR-40대로 담기를 잡아 두고 다시 보내지 않는다. 풀리는 길은 취소뿐이라, 아무도 손대지 않으면 코어의 `fill_timeout_s`(1200 s) 뒤 보내지도 않은 담기에 `ROBOT_TIMEOUT`(결과 모름)이 나고 취소로 끝난다. **개인 `main`에도 같다. 잡아 둔 담기를 무엇이 풀지(다시 묻기 · 확인 없이 보내기 · 바로 실패) 정해야 한다** |
+| `bringup/iponic_bringup/launch/pc.launch.py` | 팀 판 그대로(기본 시나리오 `real_three_orders`) |
+| `sim/fake_robots` | 팀 판 그대로 팀 시나리오 11개가 통과해 바꾸지 않음 |
+
+계획 목록 밖이지만 넣은 것: 명령 유실 감지(감지 기록 켬 · 다시 보내기 끔), 이동 앞 취소 빼기(`skip_cancel_before_move`, 끔), 새 WARN `MOVE_PLAN_STALE`(끄는 설정 없음. Codex [추측]: 정상 순서에서도 날 수 있음. G4 Gazebo 판에서는 0건). PR 본문에 모두 적었다.
+
+### 3.3 팀 트리에서 다시 확인 (`43bbe80`, WSL 도메인 64 · 120 ~ 130, localhost)
+
+| 확인 | 결과 |
+|---|---|
+| 빌드 | 19개 패키지 rc=0 |
+| 전체 시험 | fleet_core 2106 통과 · 5 xfail, fleet_manager 348, central 40, pode_fsm 747 통과 · 6 건너뜀(고친 뒤 다시 돎), pode_nav_config 188 · 2 건너뜀, pode_avoidance 18, pode_peer_obstacles 38, pode_plan_keep 50, pode_scan_filter 16, bridge_unit 25 · 1 건너뜀, design 32 + 11, gtest 62 실패 0 |
+| `test_robots.sh` | git 사본(`43bbe80`)에서 실패 0 |
+| 실패, 이 PR과 무관 | `sim/fake_robots` `test_ros_workcell.py::test_an_arm_error_shows_only_after_the_result_went_out`: 팀 `dev`와 PR 트리를 번갈아 3번씩 더 돌려 둘 다 4/4 실패(`STATE_ERROR`를 5 s 안에 못 봄). 개인 판(main · merged)에서는 통과. 팀 판 `fake_workcell_node.py`가 개인 판과 588줄 다르다(팀원 수정 `a7600967` 등). 다른 파트 파일이라 이 PR에서 고치지 않음. `pc/service_bridge`: `psycopg` 없음(팀 `dev`도 같음) |
+| `tools/sim/run_scenarios.sh` | 11/11 PASS(`454efb8` 사본. 그 뒤 `43bbe80`은 시험 파일 하나만 바꿈) |
+
+- 판 중 고친 것: `test_loc_trust.py`가 팀 저장소에 없는 `sim/fleet_gz_sim/maps/arena_v7_fine.yaml`을 읽어 오류 39 · 실패 1이 났다. 시뮬 지도가 없으면 `tools/real_pode/maps/arena_v7_fine.yaml`(같은 pgm, yaml은 머리 주석만 다름)을 읽게 했다(`43bbe80`, Codex 결함 없음). 개인 판 시험은 그대로다.
