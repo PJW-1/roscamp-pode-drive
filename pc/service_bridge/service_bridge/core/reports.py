@@ -13,7 +13,7 @@ from service_bridge.core.transitions import (
     STATUSES,
     TERMINAL,
     TRIP_REASONS,
-    is_allowed,
+    rejection,
 )
 from service_bridge.core.types import ReportIn, ReportOut
 
@@ -72,8 +72,8 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
         return _late(conn, rep, order_id, "INVALID_REPORT")
 
     # 5. 허용 전이 (SB-03): 번호는 크지만 허용되지 않는 전이는 덮어쓰지 않고 LATE_REPORT
-    if not is_allowed(cur, rep.status):
-        return _late(conn, rep, order_id, "NOT_ALLOWED")
+    if (why := rejection(cur, rep.status, rep.reason, rep.robot_id)):
+        return _late(conn, rep, order_id, why)
 
     # 5-1. 끝난 건(SHIPPED · PARTIAL)의 같은 상태 보고가 담은 수를 바꾸면 반영하지 않는다.
     # 재고는 끝날 때 한 번만 빼므로 수량을 고치면 장부와 어긋난다. (CANCELLED는 웹이 먼저
@@ -91,12 +91,15 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
             (placed, missing, rep.trip_id, pid))
     set_placed = bool(rep.placed) and placed_at is None  # 처음 담은 시각만 남긴다
 
-    # 같은 상태: 번호 · 수량만 고치고 이력은 쓰지 않는다
+    # 같은 상태: 번호 · 수량만 고치고 이력은 쓰지 않는다.
+    # 담기 일시 중지 보고가 로봇을 비우면(재배정 대기) 로봇 연결도 끊는다
     if rep.status == cur:
+        clear_robot = cur == "FILLING_PAUSE" and rep.robot_id == ""
         conn.execute(
             "UPDATE trip SET report_epoch = %s, report_n = %s, "
-            "placed_at = CASE WHEN %s THEN now() ELSE placed_at END WHERE trip_id = %s",
-            (rep.epoch, rep.n, set_placed, rep.trip_id))
+            "placed_at = CASE WHEN %s THEN now() ELSE placed_at END, "
+            "robot_id = CASE WHEN %s THEN NULL ELSE robot_id END WHERE trip_id = %s",
+            (rep.epoch, rep.n, set_placed, clear_robot, rep.trip_id))
         return ReportOut(True, "APPLIED")
 
     # 상태가 바뀜: trip · 이력 · 주문 요약

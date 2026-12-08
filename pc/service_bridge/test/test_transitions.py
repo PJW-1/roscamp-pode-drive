@@ -3,7 +3,12 @@ import re
 from pathlib import Path
 
 import pytest
-from service_bridge.core.transitions import TRIP_REASONS, is_allowed, order_summary
+from service_bridge.core.transitions import (
+    TRIP_REASONS,
+    is_allowed,
+    order_summary,
+    rejection,
+)
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -17,8 +22,8 @@ ALLOWED = {
     "FILLING_PAUSE": {"FILLING", "TRANSPORTING", "SHIPPED", "PARTIAL", "HELD", "CANCELLED",
                       "RECEIVED"},
     "TRANSPORTING": {"SHIPPED", "PARTIAL", "HELD"},
-    "HELD": {"SHIPPED", "PARTIAL", "RECEIVED", "ASSIGNED", "FILLING", "TRANSPORTING",
-             "CANCELLED"},
+    "HELD": {"SHIPPED", "PARTIAL", "RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE",
+             "TRANSPORTING", "CANCELLED"},
     "SHIPPED": set(), "PARTIAL": set(), "CANCELLED": set(),
 }
 
@@ -45,3 +50,30 @@ def test_trip_reasons_match_db_check():
     sql = (REPO / "design/db/order_db_extra.sql").read_text(encoding="utf-8")
     block = sql.split("ck_status_history_reason")[1].split("ck_status_history_actor")[0]
     assert TRIP_REASONS == set(re.findall(r"'([A-Z_]+)'", block))
+
+
+# ---- 표 밖 조건(rejection) ----
+@pytest.mark.parametrize("reason, ok", [("OPERATOR_ABORT", True), ("", False), ("NOTHING_TO_FILL", False)])
+def test_rejection_held_to_cancelled_needs_operator_abort(reason, ok):
+    assert rejection("HELD", "CANCELLED", reason, "") == ("" if ok else "NOT_ALLOWED")
+
+
+@pytest.mark.parametrize("robot, ok", [("", True), ("pode1", False)])
+def test_rejection_held_to_filling_pause_needs_no_robot(robot, ok):
+    assert rejection("HELD", "FILLING_PAUSE", "ARM_FAULT", robot) == ("" if ok else "NOT_ALLOWED")
+
+
+@pytest.mark.parametrize("prev, new, reason, robot", [
+    ("FILLING", "CANCELLED", "OPERATOR_ABORT", "pode1"),
+    ("FILLING", "CANCELLED", "NOTHING_TO_FILL", "pode1"),
+    ("FILLING", "FILLING_PAUSE", "ARM_FAULT", ""),
+    ("FILLING_PAUSE", "FILLING_PAUSE", "RECOGNITION_ERROR", ""),
+    ("HELD", "ASSIGNED", "", "pode1"), ("HELD", "FILLING", "", "pode1"),
+    ("HELD", "TRANSPORTING", "", "pode1"), ("HELD", "PARTIAL", "OPERATOR_ABORT", "pode1"),
+])
+def test_rejection_keeps_normal_reports(prev, new, reason, robot):
+    assert rejection(prev, new, reason, robot) == ""
+
+
+def test_rejection_follows_the_table_first():
+    assert rejection("SHIPPED", "FILLING", "", "pode1") == "NOT_ALLOWED"

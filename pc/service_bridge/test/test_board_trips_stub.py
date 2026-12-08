@@ -134,12 +134,21 @@ def test_stub_does_not_import_psycopg():
 
 def test_rejection_note_warns_on_transitions_the_real_bridge_rejects():
     from service_bridge.tools.board_trips_stub import rejection_note
-    assert rejection_note("TRANSPORTING", "CANCELLED", "T-1") == (
-        "진짜 브리지는 거절: TRANSPORTING→CANCELLED (T-1)")
-    # HELD → CANCELLED는 강제 처리(force_partial · force_ship · 개발자 강제 종료)로 끝낸 0개 (Q-27)
-    assert rejection_note("HELD", "CANCELLED", "T-1") == ""
-    assert rejection_note("HELD", "RECEIVED", "T-1") == ""
-    assert rejection_note("RECEIVED", "RECEIVED", "T-1") == ""
+    assert rejection_note("TRANSPORTING", "CANCELLED", "", "", "T-1").startswith(
+        "진짜 브리지는 거절: TRANSPORTING→CANCELLED")
+    assert rejection_note("HELD", "RECEIVED", "", "", "T-1") == ""
+    assert rejection_note("RECEIVED", "RECEIVED", "", "", "T-1") == ""
+
+
+def test_rejection_note_checks_reason_and_robot_for_held():
+    from service_bridge.tools.board_trips_stub import rejection_note
+    # HELD → CANCELLED는 개발자 강제 종료(OPERATOR_ABORT)만 (U-02)
+    note = rejection_note("HELD", "CANCELLED", "", "", "T-1")
+    assert "진짜 브리지는 거절" in note and "사유=''" in note
+    assert rejection_note("HELD", "CANCELLED", "OPERATOR_ABORT", "", "T-1") == ""
+    # HELD → FILLING_PAUSE는 로봇을 비운 재배정 대기만 (U-03)
+    assert rejection_note("HELD", "FILLING_PAUSE", "ARM_FAULT", "pode1", "T-1") != ""
+    assert rejection_note("HELD", "FILLING_PAUSE", "ARM_FAULT", "", "T-1") == ""
 
 
 def test_stub_logs_rejected_transition_but_still_answers_applied(stub_env):

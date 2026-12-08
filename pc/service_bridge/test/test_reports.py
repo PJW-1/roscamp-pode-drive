@@ -140,7 +140,7 @@ def test_operator_abort_is_kept_as_the_history_reason(pool, conn, seeded):
 
 
 def test_held_trip_cancelled_by_operator_abort_is_applied(pool, conn, seeded):
-    """보류 · 0개 일부 출고 강제 처리 → 취소(Q-27, 2026-12-05, 연동 시험 R-2). 알림 없이 반영."""
+    """개발자 강제 종료(`abort_trip`)의 보류 · 0개 → 취소(U-02). 알림 없이 반영."""
     t = trip_of(seeded, conn, {"mentos": 1})
     rep = rep_for(t)
     assert apply_report(pool, rep(1, "FILLING"), D()) == ReportOut(True, "APPLIED")
@@ -151,6 +151,78 @@ def test_held_trip_cancelled_by_operator_abort_is_applied(pool, conn, seeded):
     assert trip_state(conn, t)[:3] == ("CANCELLED", E, 3)
     assert order_status(conn, t) == "CANCELLED"
     assert count(conn, "alert where code = 'LATE_REPORT'") == 0
+
+
+def _held(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    apply_report(pool, rep(2, "HELD", reason="ARM_FAULT"), D())
+    return t, rep
+
+
+def _robot(conn, t):
+    return conn.execute("select status, robot_id from trip where trip_id=%s", (t,)).fetchone()
+
+
+def test_held_to_filling_pause_without_robot_clears_the_robot(pool, conn, seeded):
+    t, rep = _held(pool, conn, seeded)
+    assert apply_report(pool, rep(3, "FILLING_PAUSE", reason="ARM_FAULT", robot_id=""), D()) == \
+        ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("FILLING_PAUSE", None)
+
+
+def test_held_to_filling_pause_with_a_robot_is_late_report(pool, conn, seeded):
+    t, rep = _held(pool, conn, seeded)
+    assert apply_report(pool, rep(3, "FILLING_PAUSE", reason="ARM_FAULT", robot_id="pode1"), D()) == \
+        ReportOut(True, "LATE_REPORT", "NOT_ALLOWED")
+    assert _robot(conn, t)[0] == "HELD"
+
+
+def test_held_to_cancelled_without_operator_abort_is_late_report_with_alert(pool, conn, seeded):
+    t, rep = _held(pool, conn, seeded)
+    assert apply_report(pool, rep(3, "CANCELLED", reason="NOTHING_TO_FILL"), D()) == \
+        ReportOut(True, "LATE_REPORT", "NOT_ALLOWED")
+    assert _robot(conn, t)[0] == "HELD"
+    assert count(conn, "alert where code = 'LATE_REPORT'") == 1
+
+
+def test_filling_to_filling_pause_without_robot_clears_the_robot(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    assert apply_report(pool, rep(2, "FILLING_PAUSE", reason="ARM_FAULT", robot_id=""), D()) == \
+        ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("FILLING_PAUSE", None)
+
+
+def test_same_filling_pause_without_robot_clears_the_robot_without_history(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    apply_report(pool, rep(2, "FILLING_PAUSE", reason="RECOGNITION_ERROR"), D())
+    before = count(conn, "status_history where trip_id = %s", t)
+    assert apply_report(pool, rep(3, "FILLING_PAUSE", reason="RECOGNITION_ERROR", robot_id=""),
+                        D()) == ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("FILLING_PAUSE", None)
+    assert count(conn, "status_history where trip_id = %s", t) == before
+
+
+def test_same_status_other_than_filling_pause_keeps_the_robot(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    assert apply_report(pool, rep(2, "FILLING", robot_id=""), D()) == ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("FILLING", "pode1")
+
+
+def test_fleet_restart_hold_then_operator_abort_cancel_is_applied(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    apply_report(pool, rep(2, "HELD", reason="FLEET_RESTART"), D())
+    assert apply_report(pool, rep(3, "CANCELLED", reason="OPERATOR_ABORT"), D()) == \
+        ReportOut(True, "APPLIED")
 
 
 @pytest.mark.parametrize("placed,missing", [({"mentos": 1}, {"mentos": 1}), ({"mentos": 2}, {})])
