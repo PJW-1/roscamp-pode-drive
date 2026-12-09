@@ -357,11 +357,6 @@ def stage_v1(stats, valid, scenes):
         st = stats.get(sc)
         if st is None or A1 not in st or BASE not in st:
             res["why"].append(f"{sc} 칸에 {short(A1)} 또는 바탕 없음")
-            continue
-        a, b = st[A1], st[BASE]
-        known = lambda x: x["complete"] and not x["unknown"] and not x["extra"]  # noqa: E731
-        if not (known(a) and known(b)):
-            res["why"].append(f"{sc} 칸 구간 모자람 또는 모르는 값")
         valid_ok = True
         for cell in valid.get(sc, {}).values():
             for c in (A1, BASE):
@@ -369,6 +364,20 @@ def stage_v1(stats, valid, scenes):
                     if x is not True:
                         valid_ok = False
                         res["why"].append(f"{sc} 칸 {short(c)} 유효 조건 {key} {'못 채움' if x is False else '모름'}")
+        if st is None or A1 not in st:
+            continue
+        a = st[A1]
+        if valid_ok and not a["extra"]:  # 본 접촉 · 실패 구간은 바탕 없이도 확정
+            if a["contact"] > 0:
+                res["fails"].append(f"{sc} 접촉 {a['contact']}")
+            if a["ok"] < a["legs"]:
+                res["fails"].append(f"{sc} 실패 구간 {a['legs'] - a['ok']}")
+        if BASE not in st:
+            continue
+        b = st[BASE]
+        known = lambda x: x["complete"] and not x["unknown"] and not x["extra"]  # noqa: E731
+        if not (known(a) and known(b)):
+            res["why"].append(f"{sc} 칸 구간 모자람 또는 모르는 값")
         n = REPS * len(tp.SCENE_LEGS.get(sc, ("",)))
         c1 = a["turn_mean"] < b["turn_mean"]
         c2 = a["ok"] == n and a["legs"] == n and a["contact"] == 0 and a["stalled"] <= b["stalled"]
@@ -376,11 +385,7 @@ def stage_v1(stats, valid, scenes):
                                 "stalled": [a["stalled"], b["stalled"]], "contact": [a["contact"], b["contact"]],
                                 "turn_better": c1, "not_worse": c2}
         verdict = verdict and c1 and c2
-        if valid_ok:
-            if a["contact"] > 0:
-                res["fails"].append(f"{sc} 접촉 {a['contact']}")
-            if a["ok"] < a["legs"]:
-                res["fails"].append(f"{sc} 실패 구간 {a['legs'] - a['ok']}")
+        if valid_ok and not a["extra"]:
             if known(b) and a["stalled"] > b["stalled"]:  # A1 판이 늘면 멈춤은 늘기만 한다
                 res["fails"].append(f"{sc} 10 s 멈춤 {a['stalled']} > 바탕 {b['stalled']}")
             if known(a) and known(b) and not c1:

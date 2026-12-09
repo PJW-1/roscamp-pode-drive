@@ -193,6 +193,30 @@ def test_v1_definite_fail_beats_unknown():
     assert r["adopt"] is None, r
 
 
+def test_v1_definite_fail_edges():
+    good = {BASE: {"turn": 3.0}, A1: {"turn": 2.0}}
+    full_good = va.ctl_stats(_rows([BASE, A1], **good), "e3_box", None)
+    # 바탕이 다 있고 A1 멈춤이 이미 더 많으면, A1이 모자라도 미채택
+    st = _v1_mixed({BASE: {"turn": 3.0}, A1: {"turn": 2.0, "stall": 11.0}}, good)
+    assert va.stage_v1(st, {}, SC)["adopt"] is False
+    # extra 판(정한 수보다 많음)에만 접촉이 있으면 어느 판으로 셀지 몰라 확정하지 않음
+    rows = _rows([BASE, A1], **good) + [_row(A1, d, 10, turn=2.0, contact=True) for d in DIRS]
+    st = {"oe3": va.ctl_stats(rows, "oe3", None), "e3_box": full_good}
+    r = va.stage_v1(st, {}, SC)
+    assert r["adopt"] is None, r
+    # 바탕이 없는 장면이라도 본 A1 접촉은 미채택
+    rows = [r for r in _rows([BASE, A1], **{BASE: {"turn": 3.0}, A1: {"turn": 2.0, "contact": True}})
+            if r["controller"] != BASE]
+    st = {"oe3": va.ctl_stats(rows, "oe3", None), "e3_box": full_good}
+    r = va.stage_v1(st, {}, SC)
+    assert r["adopt"] is False, r
+    # 유효 조건이 못 채움 · 모름인 칸의 접촉은 확정에 쓰지 않음
+    st = _v1_mixed({BASE: {"turn": 3.0}, A1: {"turn": 2.0, "contact": True}}, good)
+    for x in (False, None):
+        r = va.stage_v1(st, {"oe3": {"V1_oe3": {A1: {"dc": x}}}}, SC)
+        assert r["adopt"] is None, (x, r)
+
+
 def test_v1_without_a1_is_unknown():
     st = _two([BASE])
     r = va.stage_v1(st, {}, SC)
