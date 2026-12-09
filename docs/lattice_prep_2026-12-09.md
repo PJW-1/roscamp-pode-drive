@@ -5,17 +5,18 @@
 
 ## 0. 무엇이 바뀌었나 (기본 동작은 그대로)
 
-- 시작 인자 셋을 더했다. 주지 않으면 전과 같다(NavFn, 전역 costmap 사각형, padding 0.01).
+- 시작 인자 넷을 더했다. 주지 않으면 전과 같다(NavFn, 전역 costmap 사각형, padding 0.01, 해석적 확장 켬).
 
   | 인자(`nav2.launch.py` · `real_pode.launch.py`) | 실물 `start.sh` 환경 변수 | 기본 | 고르는 값 |
   |---|---|---|---|
   | `global_planner` | `PLANNER` | `navfn` | `lattice` |
   | `global_footprint` | `GLOBAL_FOOTPRINT` | `box` | `poly`(local과 같은 14점 다각형) |
   | `global_footprint_padding` | `GLOBAL_PAD` | 비움(파일 값 0.01) | 0 ~ 0.05 m |
+  | `lattice_analytic_expansion`(2차 후보, 12-09 오후 늦게) | `LATTICE_AE` | `true` / 비움(켬) | `false` / `off`(Lattice일 때만, `analytic_expansion_max_length` 0) |
   | `lattice_file`(nav2.launch.py만) | 없음 | 설치된 `params/lattice/diff_r015_res0025.json` | 다른 움직임 조각 파일 |
 
 - `start.sh`는 기본값이면 이 인자들을 launch에 넘기지 않는다. 그래서 옛 명령줄과 같다(시험 `test_start_planner_and_global_footprint`).
-- 운반 로봇만 대상이다. `PLANNER=lattice`를 `CLEANER=1`과 함께 주면 `start.sh`가 거절한다. `NO_MOTION=1`과 함께 주어도 거절한다.
+- 운반 로봇만 대상이다. `PLANNER=lattice`를 `CLEANER=1`과 함께 주면 `start.sh`가 거절한다. `NO_MOTION=1`과 함께 주어도 거절한다. `LATTICE_AE=off`는 `PLANNER=lattice` 없이 주면 거절한다.
 - 함수는 `pode/pode_nav_config/launch/pode_nav_params.py`의 `with_planner`, `with_global_footprint`다. planner 이름 `GridBased`는 그대로 둔다. 그래서 행동 트리와 관제, 길 유지 노드는 바꾸지 않는다.
 
 ## 1. 움직임 조각 (Nav2 생성 도구)
@@ -68,10 +69,11 @@ Nav2 기본값을 그대로 쓰고 다섯만 준다.
   - M_E->Q2는 padding 0에서는 `rotation_penalty` 5.0, padding 0.01에서는 `non_straight_penalty` 1.0, 두 padding 모두에서 해석적 확장 끄기와 반지름 0.05 m가 NavFn 수준으로 줄인다. 벌점 하나의 문제로 보기 어렵고, 반지름 0.15 m Dubins 해석적 확장이 붙는 자리 문제로 짐작한다(확인하지 않음).
   - 반지름 0.05 m 조각은 다른 여섯 다리를 0.1 ~ 0.25 m 늘리므로, 조각이나 해석적 확장을 바꿀지는 2차에서 정한다(결과 README의 "진단 (기준 밖): 0.5로도 남는 두 다리").
 - 한 planner_server에 Lattice 계획기를 둘 이상 올리면 안 된다. Smac Lattice의 움직임 표가 프로세스 안에서 공유되어(`static`) 값이 섞인다.
+- 2차 후보 고르기(12-09 오후 늦게, 기준 `criteria_v3.md`, 원자료 `raw_v3/`): 반지름 0.05 조각, 해석적 확장 끄기, 둘 다를 padding 0 · 0.01로 9 갈래 x 25 다리 x 20회 쟀다. 판 전 규칙으로 **해석적 확장 끔 · padding 0**을 골랐다. 실패 0, p95 11.6 ms, 길이 합 13.555 m(NavFn 13.446 m)이고, NavFn보다 0.1 m 넘게 긴 다리는 `O_OUT->O_IN`(0.622 m) 하나다. 같은 판(부하 4 ~ 9)에서 지금 설정의 p95는 28.8 ms였다. 위 표의 232.1 ms는 부하 탓이 크다. 표 전체는 결과 README의 "2차 후보 고르기" 절에 있다.
 
 ## 4. Pi 4 측정 순서 (실물 세션, 사용자)
 
-로봇에 새로 설치하지 않은 상태에서 시작한다. Lattice 갈래는 `rotation_penalty` 0.5로 잰다. 0.5는 Lattice를 고르면 저절로 들어가므로 시작 명령은 그대로다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
+로봇에 새로 설치하지 않은 상태에서 시작한다. 갈래는 셋이다: NavFn(비교 기준), 지금 Lattice 설정(padding 0), 2차 후보 고르기에서 고른 설정(해석적 확장 끔, padding 0). 고른 까닭은 결과 README의 "2차 후보 고르기" 절에 있다. Lattice 갈래는 `rotation_penalty` 0.5로 잰다. 0.5는 Lattice를 고르면 저절로 들어간다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
 
 1. 패키지 확인(로봇, 배포 전이므로 ROS 기본 환경만): `source /opt/ros/jazzy/setup.bash && ros2 pkg prefix nav2_smac_planner`. 없으면 여기서 멈춘다. 설치(`sudo apt install ros-jazzy-nav2-smac-planner`)는 사용자가 정한다.
 2. 배포는 사용자 말이 있을 때만 한다. 이 브랜치나, 이 브랜치가 병합된 main을 배포한다. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>`를 치고, 로봇에서 `cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && colcon build`를 친다. 확인(새 터미널에서 `source ~/nav2fleet_real/env.sh` 뒤): `ls $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/lattice/diff_r015_res0025.json`.
@@ -80,19 +82,19 @@ Nav2 기본값을 그대로 쓰고 다섯만 준다.
    - CPU: `python3 ~/nav2fleet_real/cpu_log.py --out ~/nav2fleet_real/logs/cpu_lattice_pi4.csv --interval 1 &` (planner_server는 Nav2 컨테이너 `component_container` 안에 있다)
    - PC에서 RViz를 띄우고 `/pode1/plan`을 본다.
    - PC에 결과 폴더를 만든다: `mkdir -p results/<날짜>/lattice_pi4` (plan_time.py는 폴더를 만들지 않는다)
-4. 갈래마다 아래를 한 번씩 한다. 순서는 `navfn` → `lattice_pad0` → `lattice_pad001`이다.
+4. 갈래마다 아래를 한 번씩 한다. 순서는 `navfn` → `lattice_pad0` → `lattice_noae_pad0`이다.
 
-   | 갈래 | 로봇 시작 명령 |
-   |---|---|
-   | `navfn` | `~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
-   | `lattice_pad0` | `PLANNER=lattice GLOBAL_FOOTPRINT=poly GLOBAL_PAD=0 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
-   | `lattice_pad001` | `PLANNER=lattice GLOBAL_FOOTPRINT=poly GLOBAL_PAD=0.01 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
+   | 갈래 | 무엇 | 로봇 시작 명령 |
+   |---|---|---|
+   | `navfn` | 지금 실물 설정(비교 기준) | `~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
+   | `lattice_pad0` | 지금 Lattice 설정 | `PLANNER=lattice GLOBAL_FOOTPRINT=poly GLOBAL_PAD=0 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
+   | `lattice_noae_pad0` | 고른 2차 후보(해석적 확장 끔) | `PLANNER=lattice GLOBAL_FOOTPRINT=poly GLOBAL_PAD=0 LATTICE_AE=off ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
 
    1. 로봇을 P-1(0.12, 0.10, 북쪽)에 두고 시작한다.
    2. 켜는 시간: 실물 launch 기록은 warn 수준이라 `Configuring` 같은 INFO 줄이 남지 않는다. 그래서 start.sh부터 planner_server가 active가 될 때까지를 잰다. start.sh를 치기 바로 전에 로봇의 다른 터미널(`cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤)에서 아래를 띄운다. `ros2` 명령 자체가 1 ~ 2 s 걸리므로 몇 초 단위로만 본다. NavFn 갈래도 같은 방법으로 재서 차이를 본다.
       `t0=$(date +%s); for i in $(seq 120); do ros2 lifecycle get /pode1/planner_server 2>/dev/null | grep -q '^active' && break; sleep 1; done; echo "$(( $(date +%s) - t0 )) s"`
       start.sh가 실패하거나, `logs/launch_*.log`에 "Failed to"가 있거나, 위 명령이 120번 안에 끝나지 않으면 그 갈래는 멈추고 기록한다.
-   3. 고른 것이 맞는지(로봇의 다른 터미널, `cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤): `ros2 param get /pode1/planner_server GridBased.plugin`, `ros2 param get /pode1/global_costmap/global_costmap footprint_padding`. Lattice 갈래는 `ros2 param get /pode1/planner_server GridBased.rotation_penalty`가 0.5여야 한다.
+   3. 고른 것이 맞는지(로봇의 다른 터미널, `cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤): `ros2 param get /pode1/planner_server GridBased.plugin`, `ros2 param get /pode1/global_costmap/global_costmap footprint_padding`. Lattice 갈래는 `ros2 param get /pode1/planner_server GridBased.rotation_penalty`가 0.5여야 한다. `ros2 param get /pode1/planner_server GridBased.analytic_expansion_max_length`는 `lattice_noae_pad0`에서 0.0, `lattice_pad0`에서 3.0(Nav2 기본)이어야 한다.
    4. 메모리: `ps -o rss= -p $(pgrep -f component_container | head -1)`를 측정 앞뒤에 적는다.
    5. PC(새 터미널, `SUPER=1 source tools/real_pode/pc_env.sh` 뒤): `python3 tools/real_pode/plan_time.py --ns pode1 --repeat 20 --label <갈래> --out results/<날짜>/lattice_pi4/<갈래>.csv; echo $? > results/<날짜>/lattice_pi4/<갈래>.rc`. 파일 이름은 갈래 이름 그대로 둔다(요약 도구가 그 이름과 끝 코드 `.rc`를 읽고, `.rc`가 0이 아니거나 없으면 "불완전"으로 적는다). 끝 코드가 0이 아니면 다음 갈래로 가지 않고 기록한다.
    6. `~/nav2fleet_real/stop.sh`

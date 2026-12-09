@@ -1709,6 +1709,31 @@ def test_no_motion_start_refuses_planner_choices(tmp_path):
     assert run.returncode == 2 and argv == []
 
 
+@pytest.mark.parametrize("extra, want", [
+    ({"PLANNER": "lattice"}, []),
+    ({"PLANNER": "lattice", "LATTICE_AE": "on"}, []),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0", "LATTICE_AE": "off"},
+     ["lattice_analytic_expansion:=false"]),
+])
+def test_start_lattice_analytic_expansion(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("lattice_")] == want
+
+
+@pytest.mark.parametrize("extra, word", [({"LATTICE_AE": "off"}, "LATTICE_AE=off needs PLANNER=lattice"),
+                                         ({"PLANNER": "lattice", "LATTICE_AE": "0"}, "bad LATTICE_AE"),
+                                         ({"PLANNER": "lattice", "LATTICE_AE": "OFF"}, "bad LATTICE_AE")])
+def test_start_refuses_bad_lattice_ae_values(tmp_path, extra, word):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and word in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_lattice_ae(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", LATTICE_AE="off")
+    assert run.returncode == 2 and argv == []
+
+
 def test_launch_declares_planner_args_with_today_s_defaults_and_passes_them_to_nav2():
     import importlib.util
     _need_launch()
@@ -1723,5 +1748,6 @@ def test_launch_declares_planner_args_with_today_s_defaults_and_passes_them_to_n
     assert decl["global_planner"] == "navfn"
     assert decl["global_footprint"] == "box"
     assert decl["global_footprint_padding"] == ""
-    for name in ("global_planner", "global_footprint", "global_footprint_padding"):
+    assert decl["lattice_analytic_expansion"] == "true"
+    for name in ("global_planner", "global_footprint", "global_footprint_padding", "lattice_analytic_expansion"):
         assert name in _constant("NAV2_ARGS")

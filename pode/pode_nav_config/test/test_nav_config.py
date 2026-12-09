@@ -983,3 +983,19 @@ def test_lattice_on_the_cleaner_is_refused():
     with pytest.raises(ValueError, match="cleaner"):
         owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json", cleaner=True)
     assert owners.with_planner(copy.deepcopy(PARAMS), "navfn", "", cleaner=True) == PARAMS
+
+
+
+def test_lattice_without_analytic_expansion_sets_only_its_max_length_to_zero():
+    # 해석적 확장 끄기(12-09 2차 후보): Smac에 끄는 값이 없어 최대 길이를 0으로 둔다
+    on = owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json")
+    off = owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json", analytic_expansion=False)
+    a, b = dict(_planner(on)), dict(_planner(off))
+    assert b.pop("analytic_expansion_max_length") == 0.0
+    assert a == b
+    assert "analytic_expansion_max_length" not in _planner(on)
+
+
+def test_analytic_expansion_off_needs_lattice():
+    with pytest.raises(ValueError, match="lattice_analytic_expansion"):
+        owners.with_planner(copy.deepcopy(PARAMS), "navfn", "", analytic_expansion=False)

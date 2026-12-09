@@ -133,14 +133,19 @@ LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
 LATTICE_KEEP = ("tolerance", "allow_unknown")
 # 제자리 회전 후 직진(NavFn + RotationShim 주행)에 맞춘다. Nav2 기본 5.0은 돌지 않고 크게 돈다
 LATTICE_ROTATION_PENALTY = 0.5
+# 해석적 확장 끄기(12-09 2차 후보): 끄는 값이 없어 최대 길이를 0으로 둔다(거리 > 0이면 시도 안 함)
+LATTICE_NO_ANALYTIC = {"analytic_expansion_max_length": 0.0}
 
 
-def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = False) -> dict:
+def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = False,
+                 analytic_expansion: bool = True) -> dict:
     """planner가 lattice면 GridBased를 SmacPlannerLattice로 바꾼다(lattice_file = 움직임 조각 json).
-    운반 로봇만 대상이라 청소 로봇(cleaner)과 함께면 거절한다."""
+    운반 로봇만 대상이라 청소 로봇(cleaner)과 함께면 거절한다. analytic_expansion=False면 해석적 확장을 끈다."""
     if planner not in PLANNERS:
         raise ValueError(f"global_planner must be one of {PLANNERS}, got {planner!r}")
     if planner == "navfn":
+        if not analytic_expansion:
+            raise ValueError("lattice_analytic_expansion:=false needs global_planner:=lattice")
         return data
     if cleaner:
         raise ValueError("global_planner:=lattice is for transport robots only, not the cleaner "
@@ -152,6 +157,8 @@ def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = Fa
     block = {"plugin": LATTICE_PLUGIN, "lattice_filepath": lattice_file,
              "allow_reverse_expansion": False, "rotation_penalty": LATTICE_ROTATION_PENALTY}
     block.update({k: old[k] for k in LATTICE_KEEP if k in old})
+    if not analytic_expansion:
+        block.update(LATTICE_NO_ANALYTIC)
     server[PLANNER_ID] = block
     return data
 

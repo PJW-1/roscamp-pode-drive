@@ -968,3 +968,15 @@ def test_global_footprint_poly_with_zero_padding_reaches_the_planner_costmap():
 def test_lattice_with_follow_wall_stops_the_launch():
     with pytest.raises(ValueError, match="cleaner"):
         _planner_node(global_planner="lattice", follow_wall="true")
+
+
+
+def test_lattice_analytic_expansion_false_reaches_the_planner():
+    off = _planner_block(_planner_node(global_planner="lattice", lattice_analytic_expansion="false"))
+    assert off["analytic_expansion_max_length"] == 0.0
+    assert "analytic_expansion_max_length" not in _planner_block(_planner_node(global_planner="lattice"))
+
+
+def test_lattice_analytic_expansion_takes_only_true_or_false():
+    with pytest.raises((ValueError, SubstitutionFailure), match="lattice_analytic_expansion"):
+        _planner_node(global_planner="lattice", lattice_analytic_expansion="off")

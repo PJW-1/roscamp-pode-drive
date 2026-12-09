@@ -115,9 +115,10 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
-                 planner, lattice_file, footprint, padding):
+                 planner, lattice_file, footprint, padding, analytic):
         super().__init__()
         self._planner = normalize_to_list_of_substitutions(planner)
+        self._analytic = normalize_to_list_of_substitutions(analytic)
         self._lattice_file = normalize_to_list_of_substitutions(lattice_file)
         self._footprint = normalize_to_list_of_substitutions(footprint)
         self._padding = normalize_to_list_of_substitutions(padding)
@@ -147,8 +148,12 @@ class WithOverlays(Substitution):
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
+        analytic = perform_substitutions(context, self._analytic).strip()
+        if analytic not in ("true", "false"):
+            raise ValueError(f"lattice_analytic_expansion must be true or false, got {analytic!r}")
         with_planner(data, perform_substitutions(context, self._planner).strip(),
-                     perform_substitutions(context, self._lattice_file).strip(), cleaner)
+                     perform_substitutions(context, self._lattice_file).strip(), cleaner,
+                     analytic == "true")
         with_global_footprint(data, perform_substitutions(context, self._footprint).strip(),
                               perform_substitutions(context, self._padding))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
@@ -176,7 +181,8 @@ def generate_launch_description():
                                                            wall_on, mppi_on,
                                                            arg("global_planner"), arg("lattice_file"),
                                                            arg("global_footprint"),
-                                                           arg("global_footprint_padding")),
+                                                           arg("global_footprint_padding"),
+                                                           arg("lattice_analytic_expansion")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -376,6 +382,9 @@ def generate_launch_description():
                                           " 운반 로봇만. 청소 로봇에는 주지 않는다)"),
         DeclareLaunchArgument("lattice_file", default_value=str(SHARE / LATTICE_PRIMITIVES),
                               description="lattice 움직임 조각 json(2.5 cm, 차동, 제자리 회전, 후진 없음)"),
+        DeclareLaunchArgument("lattice_analytic_expansion", default_value="true",
+                              description="false면 Lattice 해석적 확장을 끈다(analytic_expansion_max_length 0,"
+                                          " global_planner:=lattice일 때만)"),
         DeclareLaunchArgument("global_footprint", default_value="box",
                               description="전역 costmap 몸 모양: box(기본 사각형) | poly(local과 같은 14점)"),
         DeclareLaunchArgument("global_footprint_padding", default_value="",
