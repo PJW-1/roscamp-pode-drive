@@ -105,6 +105,10 @@ REVERSE_CONTROLLER = "FollowPathReverse"
 GOAL_CONTROLLER = "FollowPathGoal"
 # 비교용 Nav2 goal MPPI(ControllerSelector로 고를 때만 씀). 속도 상한은 vx_max
 MPPI_CONTROLLER = "FollowPathMPPI"
+MPPI_G_CONTROLLER = "FollowPathMPPI_G"  # 실물 MPPI_G=1의 G 블록(pode_nav_params.with_mppi_g)
+# nav2.launch.py가 bt_xml이 비었을 때 plan_keep에 따라 고르는 트리
+BT_DEFAULT = "navigate_to_pose_w_replanning_and_recovery_goal.xml"
+BT_KEEP = "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
 # RL 주행 정책(nav_overrides로만 띄움). 속도 상한은 max_linear_vel
 RL_PLUGIN = "pode_rl_controller::FollowPathRL"
 # ---- 회피 패키지 ----
@@ -246,6 +250,20 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
     return out
 
 
+def goal_tree(ns: str, given: str, plan_keep: bool, controller: str) -> str:
+    """nav2.launch.py가 쓸 트리(given, 비면 plan_keep에 따라)의 사본에서 Nav2 goal의 기본 controller만
+    controller로 바꿔 임시 파일에 쓰고 그 경로를 돌려준다. 바꾸기는 pode_nav_params의 것을 그대로 쓴다."""
+    nav = share("pode_nav_config")
+    if str(nav / "launch") not in sys.path:
+        sys.path.insert(0, str(nav / "launch"))
+    from pode_nav_params import tree_with_goal_controller
+    tree = Path(given) if given else nav / "bt" / (BT_KEEP if plan_keep else BT_DEFAULT)
+    out = Path(tempfile.gettempdir()) / f"nav2_tree_{controller}_{ns}_{os.getpid()}.xml"
+    out.write_text(tree_with_goal_controller(tree.read_text(encoding="utf-8"), controller),
+                   encoding="utf-8")
+    return str(out)
+
+
 def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
           wheel_shape: str = pode_model.SPHERE) -> list:
     """Pode 모델만(robot_state_publisher와 Gazebo에 놓기). Nav2와 pode_fsm은 없다.
@@ -284,7 +302,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
-          amcl_offset: tuple[float, float, float] | None = None) -> list:
+          amcl_offset: tuple[float, float, float] | None = None,
+          mppi_g: bool = False, mppi_g_settle: bool = False) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -299,7 +318,13 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
+    mppi_g: 시험용, 운반 로봇. nav2.launch.py mppi_g로 FollowPathMPPI · FollowPathMPPI_G를 더하고
+      Nav2 goal의 기본 controller를 G로 바꾼 트리를 쓴다. mppi_g_settle: G에 넘김 정착(mppi_g와 함께만).
     """
+    if mppi_g and follow_wall:
+        raise ValueError(f"{ns}: mppi_g is for transports, not the cleaner (follow_wall)")
+    if mppi_g_settle and not mppi_g:
+        raise ValueError(f"{ns}: mppi_g_settle needs mppi_g")
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
     # 시험용: AMCL 시작 자세만 amcl_offset (dx, dy, dyaw rad)만큼 옮긴다. 모델은 제자리
@@ -322,7 +347,10 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "vision_stand_in": "true" if vision_stand_in else "false",
                 "plan_keep": "true" if plan_keep else "false",
                 "plan_keep_node": "true" if plan_keep_node else "false",
-                "bt_xml": bt_xml,
+                "bt_xml": (goal_tree(ns, bt_xml, plan_keep, MPPI_G_CONTROLLER) if mppi_g
+                           else bt_xml),
+                "mppi_g": "true" if mppi_g else "false",
+                "mppi_g_settle": "true" if mppi_g_settle else "false",
                 "follow_wall": "true" if follow_wall else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),

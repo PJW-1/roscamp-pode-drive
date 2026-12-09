@@ -752,6 +752,58 @@ def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
 
 
+# ---- 운반 로봇만 MPPI G(mppi_g_robots, mppi_g_settle) ----
+G_SELECTOR = 'default_controller="FollowPathMPPI_G"'
+
+
+def _navs(actions) -> dict:
+    return {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "nav2.launch.py")}
+
+
+def _tree(name: str) -> str:
+    from ament_index_python.packages import get_package_share_directory
+    return (Path(get_package_share_directory("pode_nav_config")) / "bt" / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("keep, tree", [("true", "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"),
+                                        ("false", "navigate_to_pose_w_replanning_and_recovery_goal.xml")])
+def test_only_the_named_transports_get_mppi_g_and_a_tree_that_defaults_to_it(made, keep, tree):
+    actions = run(made, layout="v7", cleaners="pode3", cleaner_follow_wall="true",
+                  mppi_g_robots="pode1 pode2", mppi_g_settle="true", plan_keep=keep)
+    navs = _navs(actions)
+    for robot in ("pode1", "pode2"):
+        assert (navs[robot]["mppi_g"], navs[robot]["mppi_g_settle"]) == ("true", "true")
+        text = Path(navs[robot]["bt_xml"]).read_text(encoding="utf-8")
+        # 고른 트리의 사본에서 Nav2 goal 기본 controller 한 곳만 G로 바뀐다
+        assert text == _tree(tree).replace('default_controller="FollowPathGoal"', G_SELECTOR)
+        assert text.count(G_SELECTOR) == 1
+    assert (navs["pode3"]["mppi_g"], navs["pode3"]["mppi_g_settle"], navs["pode3"]["bt_xml"]) == (
+        "false", "false", "")
+
+
+def test_mppi_g_without_settle_keeps_settle_off(made):
+    navs = _navs(run(made, layout="d2", mppi_g_robots="pode1 pode2 pode3"))
+    assert {(a["mppi_g"], a["mppi_g_settle"]) for a in navs.values()} == {("true", "false")}
+
+
+def test_without_mppi_g_robots_no_robot_gets_g(made):
+    navs = _navs(run(made, layout="d2"))
+    assert {(a["mppi_g"], a["mppi_g_settle"], a["bt_xml"]) for a in navs.values()} == {
+        ("false", "false", "")}
+
+
+@pytest.mark.parametrize("over, match", [
+    ({"mppi_g_robots": "pode3", "cleaners": "pode3"}, "cleaner"),
+    ({"mppi_g_robots": "pode1 pode3", "cleaners": "pode3", "cleaner_follow_wall": "true"}, "cleaner"),
+    ({"mppi_g_robots": "pode9"}, "mppi_g_robots"),
+    ({"mppi_g_settle": "true"}, "mppi_g_settle"),
+    ({"mppi_g_robots": "pode1", "mppi_g_settle": "ture"}, "mppi_g_settle"),
+], ids=["cleaner", "cleaner_with_wall", "unknown", "settle_alone", "misspelt_settle"])
+def test_mppi_g_refuses_a_cleaner_an_unknown_robot_or_settle_alone(made, over, match):
+    with pytest.raises(ValueError, match=match):
+        run(made, layout="d2", **over)
+
+
 # ---- 명령 유실 시험용: 관제 없이 띄우기와 pode_fsm (가) 다시 보내기 인자 ----
 def test_the_fleet_starts_by_default_and_can_be_left_off(made):
     assert made.ARGS["fleet"][0] == "true"

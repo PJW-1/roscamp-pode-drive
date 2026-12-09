@@ -66,6 +66,11 @@ ARGS = {
                                      " FollowWall(pode_follow_wall)을 더하고 pode_fsm의 앞 경로를"
                                      " 모두 그것으로(through 비움). 기본 false: 청소 로봇도 RPP만"
                                      "(main과 같음, 실물 확인 전)"),
+    "mppi_g_robots": ("", "시험용. 이 운반 로봇들(띄어 씀)의 Nav2에 FollowPathMPPI와 FollowPathMPPI_G"
+                          "(실물 MPPI_G=1과 같은 블록)를 더하고 Nav2 goal 기본 controller를 G로 바꾼다."
+                          " 고정 경로 셋은 RPP 그대로. 청소 로봇은 넣지 못한다. 비면 없음"),
+    "mppi_g_settle": ("false", "true면 mppi_g_robots의 FollowPathMPPI_G에 넘김 정착을 켠다"
+                               "(실물 MPPI_G_SETTLE=1). mppi_g_robots가 있어야"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
@@ -170,6 +175,18 @@ def bt_xml_of(name: str) -> str:
     if not path.is_file():
         raise ValueError(f"nav_bt_xml: no such behavior tree file: {path}")
     return str(path)
+
+
+def mppi_g_robots_of(text: str, robots, cleaners) -> set[str]:
+    """launch 인자 mppi_g_robots: 띄어 쓴 로봇 이름. 없는 로봇이나 청소 로봇이면 launch를 멈춘다."""
+    names = set(text.split())
+    unknown = sorted(names - set(robots))
+    if unknown:
+        raise ValueError(f"mppi_g_robots: no such robot {unknown} (robots {list(robots)})")
+    cleaning = sorted(names & set(cleaners))
+    if cleaning:
+        raise ValueError(f"mppi_g_robots: {cleaning} is a cleaner, MPPI G is for transports only")
+    return names
 
 
 def late_of(text: str, robots) -> dict[str, float]:
@@ -410,6 +427,10 @@ def _start(context):
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
+    g_robots = mppi_g_robots_of(value("mppi_g_robots"), robots, value("cleaners").split())
+    g_settle = flag(value("mppi_g_settle"), "mppi_g_settle")
+    if g_settle and not g_robots:
+        raise ValueError("mppi_g_settle needs mppi_g_robots (settling is part of FollowPathMPPI_G)")
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -459,6 +480,8 @@ def _start(context):
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
                                       follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      mppi_g=robot in g_robots,
+                                      mppi_g_settle=g_settle and robot in g_robots,
                                       amcl_offset=amcl_offsets.get(robot))
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
