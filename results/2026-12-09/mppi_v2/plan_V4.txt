@@ -1,0 +1,4 @@
+# V4(기준 10.3절 4번): V3 통과 후보 G+settle+A3 + RPP, 장면마다 controller당 10판 번갈아. 판정은 시연 기준 1 ~ 5
+V4_c_moving tools/nav_bench/scenarios.yaml c_moving "FollowPathGoal FollowPathMPPI_G_settle_A3" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V3.yaml
+V4_e_corridor tools/nav_bench/scenarios.yaml e_corridor "FollowPathGoal FollowPathMPPI_G_settle_A3" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V3.yaml
+V4_f_cart docs/mppi_light_2026-11-27/gz_demo.yaml f_cart "FollowPathGoal FollowPathMPPI_G_settle_A3" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V3.yaml
