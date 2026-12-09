@@ -41,7 +41,7 @@ done < "$PLAN"
 
 foreign() {  # 이 사슬 밖의 Gazebo 서버(명령줄이 gz sim · 경로/gz sim · gzserver). 환경을 못 읽어도 남의 것으로 본다
   local p
-  for p in $(pgrep -f "(^|/)gz sim|gzserver|gz-sim-server"); do
+  for p in $(pgrep -f "(^|/| )gz sim( |$)|gzserver|gz-sim-server"); do
     [ "$p" = $$ ] && continue
     case "$(cat /proc/$p/comm 2>/dev/null)" in bash|sh|dash|pgrep|grep|timeout|flock) continue ;; esac
     { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -qx "GZ_CHAIN=$GZ_CHAIN" && continue
@@ -99,12 +99,13 @@ run_cell() {  # 칸 장면파일 장면 controller들 판수 덮어쓰기
     "$HOME/ros2camp/academy_1207_pm/precheck.sh" "$V2_DOMAIN" 2>&1
   } >> "$V2_ROOT/cell_env.log"
   "$HOME/ros2camp/academy_1207_pm/precheck.sh" "$V2_DOMAIN" > /dev/null 2>&1 || { say "$cell: precheck failed (real topics?), stop"; return 75; }
-  gz_guard_pre || { say "$cell: memory guard refused"; return 75; }
   local ms0 ms1
   ms0=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' | wc -l)
+  gz_guard_pre || { say "$cell: memory guard refused"; return 75; }
   TUNE_LOCK= TUNE_OUT_ROOT=$V2_ROOT/sim setsid bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$V2_DOMAIN" \
     "$cfg" "$scen" "$ctls" "$reps" "$RESP" "$ovr" >> "$V2_ROOT/sim_$cell.out" 2>&1 8>&- 9>&- &
   pid=$!; CELL_PID=$pid
+  [ "$(ps -o pgid= -p $pid | tr -d ' ')" = "$pid" ] || say "$cell: warning, cell is not its own process group"
   while kill -0 $pid 2>/dev/null; do
     sleep 20
     if [ -d "$out/legs" ] && early_stop "$out/legs" "$ctls"; then
@@ -112,12 +113,17 @@ run_cell() {  # 칸 장면파일 장면 controller들 판수 덮어쓰기
       touch "$out/EARLY_STOP"; kill -TERM -- -$pid 2>/dev/null; break
     fi
   done
-  wait $pid; rc=$?; CELL_PID=
-  gz_guard_post || say "$cell: guard post failed"
+  wait $pid; rc=$?
+  if kill -0 -- -$pid 2>/dev/null; then  # 우두머리가 끝난 뒤 남은 묶음
+    kill -TERM -- -$pid 2>/dev/null; sleep 10; kill -KILL -- -$pid 2>/dev/null
+  fi
+  CELL_PID=
+  gz_guard_post || { say "$cell: guard post failed (processes left), stop"; return 75; }
   ms1=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' | wc -l)
-  [ "$ms1" -gt "$ms0" ] && { say "$cell: stopped by the memory guard"; [ $rc = 0 ] && rc=1; }
-  [ -e "$out/EARLY_STOP" ] && [ $rc = 0 ] && rc=1
-  [ $rc = 0 ] && touch "$out/DONE"
+  if [ "$ms1" -gt "$ms0" ]; then say "$cell: stopped by the memory guard"; [ $rc = 0 ] && rc=1
+  elif [ -e "$out/EARLY_STOP" ]; then rc=3
+  elif [ $rc = 0 ]; then touch "$out/DONE"
+  fi
   say "$cell end rc $rc $(tail -1 "$V2_ROOT/sim_$cell.out" 2>/dev/null)"
   echo "$cell commit $COMMIT $(date -Is) rc $rc" >> "$V2_ROOT/commits.txt"
   return $rc
@@ -145,23 +151,28 @@ for pkg in fleet_gz_sim pode_delay_comp pode_timing_shim; do
   pre=$(ros2 pkg prefix $pkg 2>/dev/null)
   case "$pre" in "$V2_INSTALL"/*) ;; *) say "$pkg comes from '$pre', not $V2_INSTALL: stop"; exit 2 ;; esac
 done
-fails=0
+# run_cell 반환: 0 끝남(DONE), 3 조기 종료(다시 돌지 않음), 75 환경 멈춤, 그 밖 = 못 끝남(옮기고 다시, 두 번이면 멈춤)
+early=0
 for c in "${cells[@]}"; do
   split "$c"; set -- "${F[@]}"
+  cell=$1; d=$V2_ROOT/sim/$1
   cfg=$2; case "$cfg" in /*) ;; *) cfg=$REPO/$cfg ;; esac
   ovr=$6; case "$ovr" in /*) ;; *) ovr=$REPO/$ovr ;; esac
-  [ -e "$V2_ROOT/sim/$1/DONE" ] && { say "$1 already done, skip"; continue; }
-  if [ -e "$V2_ROOT/sim/$1" ]; then
-    n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_$1_*" | wc -l)
-    [ "$n" -ge 1 ] && { say "$1 did not finish twice: stop"; exit 1; }
-    mv "$V2_ROOT/sim/$1" "$V2_ROOT/aborted_$1_$(date +%H%M%S)"; say "$1 unfinished before: moved aside, run again"
-  fi
-  take_turn || exit 75
-  run_cell "$1" "$cfg" "$3" "$4" "$5" "$ovr"; rc=$?
+  while :; do
+    take_turn || exit 75
+    { [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ]; } && { say "$cell already finished, skip"; rc=0; break; }
+    if [ -e "$d" ]; then mv "$d" "$V2_ROOT/aborted_${cell}_$(date +%H%M%S)"; say "$cell unfinished before: moved aside"; fi
+    n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_${cell}_*" | wc -l)
+    [ "$n" -ge 2 ] && { say "$cell did not finish twice: stop"; exit 1; }
+    run_cell "$cell" "$cfg" "$3" "$4" "$5" "$ovr"; rc=$?
+    [ $rc = 75 ] && exit 75
+    [ $rc = 0 ] || [ $rc = 3 ] && break
+    say "$cell did not finish (rc $rc), run again after a rest"
+    release; sleep "$REST_S"
+  done
   release
-  [ $rc = 75 ] && exit 75
-  if [ $rc != 0 ]; then fails=$((fails + 1)); say "$1 failed rc $rc (fails $fails)"; fi
-  [ $fails -ge 2 ] && { say "two cells failed: stop"; exit 1; }
+  [ $rc = 3 ] && early=$((early + 1))
+  [ $early -ge 2 ] && { say "early stop in two cells: stage stops"; exit 1; }
   sleep "$REST_S"
 done
 say "chain done"
