@@ -6,7 +6,7 @@
 #   예: run_g.sh fleet8 g1 rpp1 rpp2 g2 g3 rpp3 rpp4 g4 g5 rpp5
 #   판 폴더 $RUNS_DIR/<판 이름>. 이미 있는 판 폴더는 덮어쓰지 않는다(멈춤).
 #   판마다 end_watch.py가 끝낸다(fleet8: CLEAN_LAPS_END와 출고 8건 뒤 3 s 또는 시뮬 900 s, d2: 출고 8건 뒤 3 s 또는 1800 s).
-#   판 뒤 g_metrics.py --check: 버릴 판(실시간 비 < 0.9, 정상 끝 아님, MEMSTOP)은 <판>.discard_<월일>_<시각>_<시도>로 옮기고
+#   판 뒤 g_metrics.py --check: 버릴 판(실시간 비 < 0.98, 정상 끝 아님, MEMSTOP)은 <판>.discard_<월일>_<시각>_<시도>로 옮기고
 #   같은 이름으로 다시 돈다(이름마다 세 번까지). g 칸 판에 접촉이 있으면 남은 판을 돌지 않고 멈춘다.
 #   끝에서 이 장면의 버리지 않은 판을 모두 읽어 summary_<장면>.md · .csv · .jsonl과 judge_<장면>.md를 쓴다.
 # 환경 변수
@@ -16,7 +16,7 @@
 #   DOMAIN      ROS_DOMAIN_ID(기본 71). simenv.sh가 GZ_PARTITION · LOCALHOST를 정한다
 #   CODE_SHA    run_meta에 적을 코드 SHA(비면 이 저장소 HEAD)
 # 끝 코드: 0 모두 돎, 1 설정 · 분석 오류(G 안 돎 포함) 또는 precheck 실패, 2 사용법, 3 세 번 버린 이름이 있음,
-#   4 조기 종료(g 칸 접촉, 또는 이 사슬에서 g 칸 10 s 멈춤 두 판째).
+#   4 조기 종료(g 칸 접촉, 또는 이 장면의 g 칸 10 s 멈춤 두 판째, 멈춤 판은 gstall_<장면>.txt에 남아 다시 띄워도 센다).
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)  # 저장소 뿌리(이 파일은 results/2026-12-09/mppi_g_fleet/scripts/)
 ACAD=/home/ane/ros2camp/academy_1207_pm
@@ -191,8 +191,11 @@ names_free() {
 
 # 판을 차례로 돈다. 끝 코드는 파일 머리의 끝 코드와 같다
 run_all() {
-  local n attempt used check rc orc status=0 gstall=0
+  local n attempt used check rc orc status=0 gstall sf
   for n in "$@"; do
+    # 같은 장면의 g 칸 멈춤 판은 파일에 남겨 사슬을 다시 띄워도 이어서 센다
+    sf=$R/gstall_${n%%_*}.txt
+    gstall=$(sort -u "$sf" 2>/dev/null | grep -c .)
     used=$(ls -d "$R/$n".discard_* 2>/dev/null | wc -l)
     if [ "$used" -ge 3 ]; then
       echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; continue
@@ -211,9 +214,10 @@ run_all() {
         5) echo "$n: SETUP ERROR: G did not run in a g run, or G is in an rpp run (criteria 3), stopping" \
              | tee -a "$R/rtf_runs.txt"
            return 1 ;;
-        6) gstall=$((gstall + 1))
+        6) grep -qx "$n" "$sf" 2>/dev/null || echo "$n" >> "$sf"
+           gstall=$(sort -u "$sf" | grep -c .)
            if [ "$gstall" -ge 2 ]; then
-             echo "$n: EARLY STOP: second g run with a 10 s stall in this chain, the rest of this scene is not run" \
+             echo "$n: EARLY STOP: second g run with a 10 s stall in this scene, the rest of this scene is not run" \
                | tee -a "$R/rtf_runs.txt"
              return 4
            fi

@@ -2,7 +2,7 @@
 """운반 로봇 MPPI G 칸 Gazebo 판 지표(2026-12-09). 판 폴더의 bag(mcap)을 읽는다.
 
     python3 g_metrics.py <판 폴더>... [--json out.jsonl] [--summary out.md] [--csv out.csv]
-    python3 g_metrics.py --check <판 폴더>   # 끝 코드 0 유효, 3 버릴 판, 4 유효한 g 칸 판에 접촉, 그 밖 분석 오류
+    python3 g_metrics.py --check <판 폴더>   # 끝 코드 0 유효, 3 버릴 판, 4 g 칸 판에 접촉, 5 설정 오류, 6 g 칸 멈춤, 그 밖 분석 오류
 
 출처: a1207/g9b(681b6a04) results/2026-12-06/cleaner_yield_gz/scripts/yield_metrics.py에서 기하 함수
 (seg_point_gap ~ poly_gap, body_poly, Track, pair_gaps, falls_below, solid_gap_fn, line_coverage, rtf, SimClock,
@@ -16,10 +16,10 @@ read_bag, end_record)를 그대로 가져왔다. 비키기 사건 지표는 뺐�
   참 자세가 없는 로봇이 있거나 짝지은 표본이 없는 쌍이 있으면 None(그래도 확인한 접촉이 있으면 그 수).
   멈춤 구간에는 상태가 바뀐 시각의 참 자세를 넣지 않는다.
 - min_body_gap: 로봇 쌍 몸 틈의 판 최솟값(m). 한 쌍이라도 모르면 None. 벽 · 진열대 최소 틈은 적기만 한다.
-- 10 s 멈춤(stalls_10s): 운반 로봇의 state가 MOVING인 구간(MOVING 표본부터 MOVING이 아닌 다음 표본까지) 안에서,
+- 10 s 멈춤(stalls_10s): 운반 로봇의 state가 MOVING · BLOCKED · RECOVERING인 구간(그 표본부터 셋이 아닌 다음 표본까지) 안에서,
   고정점(구간 첫 참 자세, 벗어나면 벗어난 자세)에서 STILL_M 안에 계속 머문 연속 구간이 STALL_S 이상이면 하나.
   구간 길이 = 고정점 시각부터 STILL_M 안의 마지막 참 자세 시각까지. 운반 로봇의 state나 참 자세가 없으면 None.
-  같은 방식으로 state가 BLOCKED · RECOVERING인 구간의 10 s 이상 머묾도 센다(blocked_10s, 적기만).
+  그 가운데 state가 BLOCKED · RECOVERING인 구간만의 10 s 이상 머묾도 따로 센다(blocked_10s, 적기만).
 - 청소 로봇 지표(바퀴 시간, 덮음)는 청소 로봇이 있는 장면(fleet8)에서만 적는다.
 - launch.log: 운반 로봇마다 "FollowPathMPPI_G"가 든 줄 수와 "delay_comp_settle"가 든 줄 수(그 로봇 이름이 든 줄).
 """
@@ -43,11 +43,12 @@ CONTACT_M = 0.005  # yield_metrics와 같음
 SAMPLE_PAIR_S = 0.05
 PAIR_EXACT_M = 0.30  # 중심 거리 − 발자국 반경 둘이 이 안이면 다각형으로 정확히 잰다
 NEAR_SOLID_M = 0.12  # 중심이 벽 · 진열대에서 이 안일 때만 몸 틈을 정확히 잰다
-RTF_MIN = 0.9
+RTF_MIN = 0.98
 STALL_S = 10.0  # 멈춤 길이 문턱(고정)
 STILL_M = 0.05  # 머묾 반경(고정)
 MOVING = ("MOVING",)
 BLOCKED = ("BLOCKED", "RECOVERING")
+STALL_STATES = MOVING + BLOCKED  # 기준 4절 J4: 이 상태들이 이어지는 동안 머문 10 s가 멈춤(WAITING · IDLE 등은 뺌)
 LINE_TOL_M = 0.03
 LINE_STEP_M = 0.01
 CLEAN_LEGS = ("line", "detour")
@@ -338,7 +339,7 @@ def facts_of(run, truth, states, events, pairs, solid=None, fp=None, lines=None,
         if not st or not tracks[r]:
             known = False
             continue
-        stalls += stalls_of(r, st, tracks[r], MOVING, end)
+        stalls += stalls_of(r, st, tracks[r], STALL_STATES, end)
         blocked += stalls_of(r, st, tracks[r], BLOCKED, end)
     f["stalls_10s"] = len(stalls) if known else None
     f["stalls"] = sorted(stalls, key=lambda s: s["start"])
@@ -388,7 +389,7 @@ def count_log(text: str, robots) -> dict:
 
 
 def read_meta(run_dir: Path) -> dict:
-    """run_meta.txt 첫 줄의 code= · build= 값(없으면 None)."""
+    """run_meta.txt 첫 줄의 code= · build= 값(없으면 None)과 param 줄(로봇마다 controller_plugins, G settle)."""
     p = run_dir / "run_meta.txt"
     text = p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
     first = text.splitlines()[0] if text else ""
@@ -396,6 +397,13 @@ def read_meta(run_dir: Path) -> dict:
     for k in ("code", "build"):
         m = re.search(rf"\b{k}=(\S+)", first)
         out[k] = m.group(1) if m else None
+    # 판 시작 약 60 s 뒤 run_g.sh param_report가 적은 줄(기준 3절 G 설정 확인)
+    out["param_plugins"], out["param_settle"] = {}, {}
+    for line in text.splitlines():
+        m = re.match(r"param (\S+) (controller_plugins|FollowPathMPPI_G\.delay_comp_settle_enabled): (.*)$", line)
+        if m:
+            key = "param_plugins" if m.group(2) == "controller_plugins" else "param_settle"
+            out[key][m.group(1)] = m.group(3).strip()
     return out
 
 
@@ -432,25 +440,39 @@ def pre_discard(run_dir: Path):
     return discard({"rtf": RTF_MIN, "end_why": end_record(run_dir), "memstop": (run_dir / "MEMSTOP").exists()})
 
 
+def _plugins_ok(text, want_g: bool) -> bool:
+    """ros2 param get controller_plugins 출력: 조회가 됐고, G가 있어야(want_g) 또는 없어야 한다."""
+    if not text or "String values are:" not in text:
+        return False
+    return ("'FollowPathMPPI_G'" in text) == want_g
+
+
 def g_setup_ok(f) -> bool:
-    """g 칸은 운반 로봇마다 G 요약 줄이 있어야 하고, rpp 칸은 G가 든 줄이 없어야 한다(기준 3절)."""
+    """기준 3절: g 칸은 운반 로봇마다 G 요약 줄 · controller_plugins의 G · settle true가 있어야 하고,
+    rpp 칸은 G가 든 줄이 없고 로봇마다 controller_plugins에 G가 없어야 한다(운반 로봇은 조회가 돼야 한다)."""
     log = f.get("mppi_log")
     if not log:
         return False
+    plugins, settle = f.get("param_plugins") or {}, f.get("param_settle") or {}
+    transports = list(log)
     if f["cell"] == "g":
-        return all(c.get(G_RAN_KEY, 0) > 0 for c in log.values())
-    return all(c.get("FollowPathMPPI_G", 0) == 0 for c in log.values())
+        return (all(c.get(G_RAN_KEY, 0) > 0 for c in log.values())
+                and all(_plugins_ok(plugins.get(r), True) for r in transports)
+                and all("Boolean value is: True" in (settle.get(r) or "") for r in transports))
+    return (all(c.get("FollowPathMPPI_G", 0) == 0 for c in log.values())
+            and all(r in plugins for r in transports)
+            and all(_plugins_ok(text, False) for text in plugins.values()))
 
 
 def check_code(f) -> int:
-    """--check 끝 코드: 3 버릴 판, 5 설정 오류(G가 안 돎 · rpp에 G), 4 유효한 g 칸 판에 접촉(조기 종료),
+    """--check 끝 코드: 4 G가 돈 g 칸 판에 접촉(버릴 판이어도, 조기 종료), 3 버릴 판, 5 설정 오류(G 안 돎 · rpp에 G),
     6 유효한 g 칸 판에 10 s 멈춤(실행기가 두 판째에 멈춘다), 0 그 밖."""
+    if f["cell"] == "g" and f["contacts"] and g_setup_ok(f):
+        return 4
     if discard(f):
         return 3
     if not g_setup_ok(f):
         return 5
-    if f["cell"] == "g" and f["contacts"]:
-        return 4
     if f["cell"] == "g" and f.get("stalls_10s"):
         return 6
     return 0

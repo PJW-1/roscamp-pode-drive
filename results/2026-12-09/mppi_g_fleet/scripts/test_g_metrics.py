@@ -95,12 +95,17 @@ def test_non_moving_state_breaks_the_span():
     assert facts(truth, st)["stalls_10s"] == 1
 
 
-def test_still_in_other_states_is_not_a_stall_but_blocked_spans_are_recorded():
+def test_blocked_and_recovering_count_as_stalls_too_and_are_also_recorded_apart():
+    # 기준 4절 J4(12-09 판 전 조임): MOVING · BLOCKED · RECOVERING 동안 머문 10 s는 모두 멈춤
     truth = far_truth(40)
     truth["pode1"] = still(0, 30, (0.5, 0.5))
     st = {"pode1": moving(0, 12, state="BLOCKED") + moving(12, 30, state="IDLE"), "pode2": [(0.0, "IDLE", "")]}
     f = facts(truth, st)
-    assert f["stalls_10s"] == 0 and f["blocked_10s"] == 1
+    assert f["stalls_10s"] == 1 and f["blocked_10s"] == 1
+    # WAITING(관제가 세움) · IDLE에서 머문 것은 세지 않는다
+    st["pode1"] = moving(0, 12, state="WAITING") + moving(12, 30, state="IDLE")
+    f = facts(truth, st)
+    assert f["stalls_10s"] == 0 and f["blocked_10s"] == 0
     st["pode1"] = moving(0, 6, state="BLOCKED") + moving(6, 13, state="RECOVERING") + [(13.0, "IDLE", "")]
     assert facts(truth, st)["blocked_10s"] == 1  # BLOCKED와 RECOVERING은 한 구간
 
@@ -206,19 +211,19 @@ G_RAN = {r: {"FollowPathMPPI_G": 5, "delay_comp_settle": 1, "timing FollowPathMP
 
 
 def test_discard_and_check_codes():
-    ok = {"rtf": 0.95, "end_why": "shipped", "memstop": False, "cell": "g", "contacts": 0,
-          "scene": "fleet8", "mppi_log": G_RAN, "stalls_10s": 0}
+    ok = {"rtf": 0.985, "end_why": "shipped", "memstop": False, "cell": "g", "contacts": 0,
+          "scene": "fleet8", "mppi_log": G_RAN, "stalls_10s": 0, **P_G}
     assert gm.discard(ok) == [] and gm.check_code(ok) == 0
     for why in ("laps_end", "limit"):
         assert gm.discard({**ok, "end_why": why}) == []
-    assert gm.discard({**ok, "rtf": 0.89}) and gm.discard({**ok, "rtf": None})
+    assert gm.discard({**ok, "rtf": 0.975}) and gm.discard({**ok, "rtf": None})
     assert gm.discard({**ok, "end_why": "interrupted"}) and gm.discard({**ok, "end_why": None})
     assert gm.check_code({**ok, "memstop": True}) == 3
     assert gm.check_code({**ok, "contacts": 1}) == 4  # g 칸 접촉 -> 조기 종료
     no_g = {r: {"FollowPathMPPI_G": 0, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0} for r in G_RAN}
-    assert gm.check_code({**ok, "contacts": 1, "cell": "rpp", "mppi_log": no_g}) == 0
+    assert gm.check_code({**ok, "contacts": 1, "cell": "rpp", "mppi_log": no_g, **P_RPP}) == 0
     assert gm.check_code({**ok, "contacts": None}) == 0
-    assert gm.check_code({**ok, "contacts": 1, "rtf": 0.5}) == 3  # 버릴 판의 접촉은 세지 않는다
+    assert gm.check_code({**ok, "contacts": 1, "rtf": 0.5}) == 4  # g 칸 접촉은 버릴 판이어도 멈춘다(12-09 조임)
 
 
 def test_count_log_attributes_lines_to_robots():
@@ -247,8 +252,13 @@ def row(run, contacts=0, gap=0.08, shipped=8, stalls=0, build="ws", code="abc", 
     n = (3 if cell == "g" else 0) if g_lines is None else g_lines
     log = {r: {"FollowPathMPPI_G": n, "delay_comp_settle": 0, "timing FollowPathMPPI_G": n}
            for r in scenes.SCENES[scene].transports}
+    robots = scenes.SCENES[scene].robots
+    plugins = "['FollowPath', 'FollowPathMPPI'" + (", 'FollowPathMPPI_G']" if cell == "g" else "]")
+    params = {"param_plugins": {r: "String values are: " + plugins for r in robots},
+              "param_settle": ({r: "Boolean value is: True" for r in scenes.SCENES[scene].transports}
+                               if cell == "g" else {})}
     return {"run": run, "scene": scene, "cell": cell, "contacts": contacts, "min_body_gap": gap,
-            "shipped": shipped, "stalls_10s": stalls, "build": build, "code": code, "mppi_log": log}
+            "shipped": shipped, "stalls_10s": stalls, "build": build, "code": code, "mppi_log": log, **params}
 
 
 def full(scene="fleet8", g=None, rpp=None):
@@ -306,8 +316,11 @@ def test_judge_reads_jsonl_and_skips_discarded_and_other_scenes(tmp_path):
     lines += [{"facts": row("fleet8_g_6", contacts=3), "discard": ["real-time factor 0.5 < 0.9"]},
               {"facts": row("d2_g_1", contacts=3), "discard": []}]
     p.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
-    rows = judge.load_rows([p], "fleet8")
+    rows, extra = judge.load_rows([p], "fleet8")
     assert len(rows) == 10 and verdict(rows)[0] == "합격"
+    # 버린 g 칸 판의 접촉은 따로 돌려주고, 판정에 넣으면 불합격(기준 5절, 12-09 조임)
+    assert [r["run"] for r in extra] == ["fleet8_g_6"]
+    assert judge.judge("fleet8", rows, [], extra)[0] == judge.FAIL
 
 
 # ---- 장면 · 칸 ----
@@ -434,7 +447,7 @@ def test_a_known_contact_counts_even_when_another_robot_is_unknown():
     del truth["pode3"]
     f = facts(truth)
     assert f["contacts"] == 1 and f["min_body_gap"] is None
-    assert gm.check_code({**f, "rtf": 1.0, "end_why": "laps_end", "mppi_log": G_RAN}) == 4
+    assert gm.check_code({**f, "rtf": 1.0, "end_why": "laps_end", "mppi_log": G_RAN, **P_G}) == 4
 
 
 def test_the_pose_at_the_moving_end_is_not_part_of_the_stall():
@@ -456,7 +469,7 @@ def test_a_span_open_to_the_record_end_keeps_its_last_pose():
 def test_judge_drops_identical_duplicates_and_refuses_conflicting_ones(tmp_path):
     p = tmp_path / "s.jsonl"
     p.write_text("".join(json.dumps({"facts": r, "discard": []}) + "\n" for r in full()[:-1]), encoding="utf-8")
-    rows = judge.load_rows([p, p], "fleet8")
+    rows, _ = judge.load_rows([p, p], "fleet8")
     assert len(rows) == 9 and verdict(rows)[0] == "판정 못 함"
     q = tmp_path / "q.jsonl"
     q.write_text(json.dumps({"facts": row("fleet8_g_1", contacts=2), "discard": []}) + "\n", encoding="utf-8")
@@ -471,8 +484,9 @@ def test_names_free_refuses_duplicate_names(tmp_path):
 
 # ---- G가 실제로 돌았는지(판 유효 조건)와 g 칸 멈춤 ----
 def _ok(**kw):
+    base = P_RPP if kw.get("cell") == "rpp" else P_G
     return {"rtf": 1.0, "end_why": "laps_end", "memstop": False, "cell": "g", "contacts": 0,
-            "scene": "fleet8", "mppi_log": G_RAN, "stalls_10s": 0, **kw}
+            "scene": "fleet8", "mppi_log": G_RAN, "stalls_10s": 0, **base, **kw}
 
 
 def test_a_g_run_without_g_timing_lines_for_a_transport_is_a_setup_error():
@@ -540,3 +554,80 @@ def test_judge_is_unknown_when_g_did_not_run_or_rpp_has_g():
     rows[-1] = row("fleet8_rpp_5", g_lines=2)
     v, _ = verdict(rows)
     assert v == judge.UNKNOWN
+
+
+# ---- 12-09 Codex 검토(기준 · 도구 추가분) 반영 ----
+P_G = {"param_plugins": {r: "String values are: ['FollowPath', 'FollowPathGoal', 'FollowPathMPPI', 'FollowPathMPPI_G']"
+                         for r in ("pode1", "pode2", "pode3")},
+       "param_settle": {r: "Boolean value is: True" for r in ("pode1", "pode2")}}
+P_RPP = {"param_plugins": {r: "String values are: ['FollowPath', 'FollowPathGoal', 'FollowPathMPPI']"
+                           for r in ("pode1", "pode2", "pode3")}, "param_settle": {}}
+
+
+def test_moving_then_blocked_in_one_place_is_one_stall():
+    truth = far_truth(40)
+    truth["pode1"] = still(0, 20, (0.5, 0.5))
+    st = {"pode1": moving(0, 6) + moving(6, 12, state="BLOCKED") + [(12.0, "IDLE", "")],
+          "pode2": [(0.0, "IDLE", "")]}
+    assert facts(truth, st)["stalls_10s"] == 1
+
+
+def test_read_meta_reads_the_param_lines(tmp_path):
+    (tmp_path / "run_meta.txt").write_text(
+        "[fleet8_g_1] start x code=abc build=/b scene=fleet8\n"
+        "param pode1 controller_plugins: String values are: ['FollowPath', 'FollowPathMPPI_G'] \n"
+        "param pode1 FollowPathMPPI_G.delay_comp_settle_enabled: Boolean value is: True \n", encoding="utf-8")
+    m = gm.read_meta(tmp_path)
+    assert m["code"] == "abc" and "'FollowPathMPPI_G'" in m["param_plugins"]["pode1"]
+    assert "True" in m["param_settle"]["pode1"]
+
+
+def test_setup_needs_the_params_as_well_as_the_log():
+    g = _ok(**P_G)
+    assert gm.check_code(g) == 0
+    assert gm.check_code({**g, "param_settle": {"pode1": "Boolean value is: True",
+                                                 "pode2": "Boolean value is: False"}}) == 5
+    assert gm.check_code({**g, "param_plugins": {"pode1": P_G["param_plugins"]["pode1"],
+                                                  "pode2": "Node not found"}}) == 5
+    assert gm.check_code({**g, "param_plugins": {}, "param_settle": {}}) == 5
+    none = {r: {"FollowPathMPPI_G": 0, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0} for r in ("pode1", "pode2")}
+    r = _ok(cell="rpp", mppi_log=none, **P_RPP)
+    assert gm.check_code(r) == 0
+    assert gm.check_code({**r, "param_plugins": {**P_RPP["param_plugins"], "pode3": P_G["param_plugins"]["pode3"]}}) == 5
+    assert gm.check_code({**r, "param_plugins": {"pode1": P_RPP["param_plugins"]["pode1"]}}) == 5  # pode2 모름
+
+
+def test_a_contact_in_a_g_run_stops_even_when_the_run_is_discarded():
+    assert gm.check_code(_ok(rtf=0.5, contacts=1, **P_G)) == 4
+    assert gm.check_code(_ok(rtf=0.5, contacts=None, **P_G)) == 3
+    assert gm.check_code(_ok(rtf=0.5, stalls_10s=1, **P_G)) == 3  # 버린 판의 멈춤은 세지 않는다
+
+
+def test_judge_fails_on_a_g_stall_even_with_too_few_runs():
+    rows = [row("fleet8_g_1"), row("fleet8_rpp_1"), row("fleet8_g_2", stalls=1)]
+    v, items = verdict(rows)
+    assert v == judge.FAIL and items["J4"] == judge.FAIL
+
+
+def test_judge_counts_a_contact_in_a_discarded_g_run(tmp_path):
+    lines = [{"facts": r, "discard": []} for r in full()]
+    lines.append({"facts": {**row("fleet8_g_6", contacts=1), "rtf": 0.5}, "discard": ["rtf 0.5"]})
+    lines.append({"facts": {**row("fleet8_rpp_6", contacts=2), "rtf": 0.5}, "discard": ["rtf 0.5"]})
+    p = tmp_path / "s.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
+    rows, extra = judge.load_rows([p], "fleet8")
+    assert [r["run"] for r in extra] == ["fleet8_g_6"]
+    v, items = judge.judge("fleet8", rows, [], extra)
+    assert v == judge.FAIL and items["J1"] == judge.FAIL
+
+
+def test_run_all_keeps_the_g_stall_count_across_restarts(tmp_path):
+    (tmp_path / "gstall_fleet8.txt").write_text("fleet8_g_1\n")
+    script = (f"R='{tmp_path}'; "
+              "one() { mkdir -p \"$R/$1\"; echo \"$1\" >> \"$R/order\"; return 0; }; "
+              "metrics() { case $2 in *_g_2) return 6 ;; *) return 0 ;; esac; }; "
+              "run_all fleet8_g_2 fleet8_rpp_2 fleet8_g_3; echo rc=$?")
+    r = bash_lib(script, tmp_path)
+    assert "rc=4" in r.stdout, r.stdout + r.stderr
+    assert (tmp_path / "order").read_text().split() == ["fleet8_g_2"]
+    assert (tmp_path / "gstall_fleet8.txt").read_text().split() == ["fleet8_g_1", "fleet8_g_2"]

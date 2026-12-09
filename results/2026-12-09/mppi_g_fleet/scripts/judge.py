@@ -28,18 +28,23 @@ PASS, FAIL, UNKNOWN = "통과", "불합격", "판정 못 함"
 
 
 def load_rows(paths, scene):
-    """유효 판들. 같은 판 이름이 두 번 나오면 내용이 같을 때만 하나로 치고, 다르면 멈춘다."""
-    rows = {}
+    """(유효 판들, 버렸지만 접촉이 있는 g 칸 판들). 같은 판 이름이 두 번 나오면 내용이 같을 때만 하나로 치고, 다르면 멈춘다."""
+    rows, extra = {}, {}
     for p in paths:
         for line in Path(p).read_text(encoding="utf-8").splitlines():
             if line.strip():
                 r = json.loads(line)
-                if r["facts"]["scene"] == scene and not r["discard"]:
-                    run = r["facts"]["run"]
-                    if run in rows and rows[run] != r["facts"]:
-                        sys.exit(f"run {run} appears twice with different facts")
-                    rows[run] = r["facts"]
-    return list(rows.values())
+                f = r["facts"]
+                if f["scene"] != scene:
+                    continue
+                into = rows if not r["discard"] else extra
+                if r["discard"] and not (f["cell"] == "g" and f.get("contacts")):
+                    continue
+                run = f["run"]
+                if run in into and into[run] != f:
+                    sys.exit(f"run {run} appears twice with different facts")
+                into[run] = f
+    return list(rows.values()), list(extra.values())
 
 
 def vals(runs, key):
@@ -47,17 +52,24 @@ def vals(runs, key):
     return None if any(x is None for x in v) else v
 
 
-def judge(scene, rows, out):
-    """장면 판정과 항목별 결과. out에 사람이 읽을 줄을 더한다."""
+def judge(scene, rows, out, discarded_contacts=()):
+    """장면 판정과 항목별 결과. out에 사람이 읽을 줄을 더한다.
+    discarded_contacts: 버렸지만 접촉이 있는 g 칸 판(기준 5절, 버려도 접촉은 불합격 근거)."""
     g = [r for r in rows if r["cell"] == "g"]
     rpp = [r for r in rows if r["cell"] == "rpp"]
     out.append(f"### {scene}: g 칸 유효 {len(g)}판 {[r['run'] for r in g]}, rpp 칸 유효 {len(rpp)}판 "
                f"{[r['run'] for r in rpp]}")
     items = {}
     gc = [r["contacts"] for r in g]
-    if any(c for c in gc if c is not None):
-        out.append(f"J1 접촉: g 칸 접촉 판 {[r['run'] for r in g if r['contacts']]} -> 불합격(조기 종료, 판 수와 무관)")
+    touched = [r["run"] for r in g if r["contacts"]] + [r["run"] for r in discarded_contacts]
+    if touched:
+        out.append(f"J1 접촉: g 칸 접촉 판 {touched} -> 불합격(조기 종료, 판 수와 무관, 버린 판 포함)")
         items["J1"] = FAIL
+        return FAIL, items
+    stalled = [r["run"] for r in g if r.get("stalls_10s")]
+    if stalled:
+        out.append(f"J4 10 s 멈춤: g 칸 멈춤 판 {stalled} -> 불합격(판 수와 무관)")
+        items["J4"] = FAIL
         return FAIL, items
     if len(g) < NEED or len(rpp) < NEED:
         out.append(f"판 수 부족(칸마다 유효 {NEED}판) -> 판정 못 함")
@@ -113,7 +125,8 @@ def main():
     ap.add_argument("--md", type=Path)
     a = ap.parse_args()
     out = []
-    verdict, items = judge(a.scene, load_rows(a.jsonl, a.scene), out)
+    rows, extra = load_rows(a.jsonl, a.scene)
+    verdict, items = judge(a.scene, rows, out, extra)
     table = ["", "| 장면 | J1 접촉 | J2 몸 틈 | J3 출고 | J4 10 s 멈춤 | 판정 |", "|---|---|---|---|---|---|",
              f"| {a.scene} | " + " | ".join(items.get(k, "-") for k in ("J1", "J2", "J3", "J4")) + f" | {verdict} |"]
     text = "\n".join(out + table) + "\n"
