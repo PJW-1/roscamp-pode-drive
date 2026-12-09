@@ -254,6 +254,20 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
 
 
+# ---- 전역 계획기(Lattice 2차 Gazebo): 기본은 실물 지금 설정(NavFn)과 같다 ----
+PLANNER_KEYS = ("global_planner", "global_footprint", "global_footprint_padding",
+                "lattice_analytic_expansion")
+
+
+def test_one_pode_passes_the_global_planner_to_nav2(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    nav = nav_arguments(run(one))
+    assert tuple(nav[k] for k in PLANNER_KEYS) == ("navfn", "box", "", "true")
+    nav = nav_arguments(run(one, global_planner="lattice", global_footprint="poly",
+                             global_footprint_padding="0", lattice_analytic_expansion="false"))
+    assert tuple(nav[k] for k in PLANNER_KEYS) == ("lattice", "poly", "0", "false")
+
+
 # ---- 켜는 순서(G12): 새 순서가 기본, 예전 순서와 늦은 길 유지 노드는 시험용 ----
 def test_one_pode_passes_the_start_order_switches_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")

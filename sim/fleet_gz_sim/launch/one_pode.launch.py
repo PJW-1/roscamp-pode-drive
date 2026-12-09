@@ -51,7 +51,14 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    # 전역 계획기: 그대로 nav2.launch.py에 넘긴다(기본은 실물 지금 설정과 같다)
+    "global_planner": ("navfn", "전역 계획기: navfn(기본) | lattice"),
+    "global_footprint": ("box", "전역 costmap 몸 모양: box(기본) | poly"),
+    "global_footprint_padding": ("", "전역 costmap padding(m). 비우면 파일 값(0.01)"),
+    "lattice_analytic_expansion": ("true", "false면 Lattice 해석적 확장을 끈다(lattice일 때만)"),
 }
+PLANNER_ARGS = ("global_planner", "global_footprint", "global_footprint_padding",
+                "lattice_analytic_expansion")
 STILL = "pode_still"
 
 
@@ -141,7 +148,8 @@ def _start(context):
                                    plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
-                                                if value("lidar_noise") else None))]
+                                                if value("lidar_noise") else None),
+                                   nav_planner={k: value(k) for k in PLANNER_ARGS})]
     if aisle in ("true", "1"):
         actions.append(launch_parts.aisle_first(ns))
     if obstacles_file:
