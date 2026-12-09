@@ -15,11 +15,12 @@ source /home/ane/ros2camp/academy_1207_pm/simenv.sh "$DOMAIN" || exit 5
 set -u
 # 실물 토픽이 보이면 멈춘다
 if timeout 15 ros2 topic list | grep -qE '^/pode[123]/'; then echo "real topics seen, stop"; exit 5; fi
-declare -A seen
+declare -A seen; fails=0
 for i in $(seq 1 "$N"); do
   out=$RAW_ROOT/run_$i
   rm -rf "$out"; mkdir -p "$out"
-  ros2 run pode_avoidance vision_stand_in --ros-args -r __ns:=/pode1 -p publish_detections:=true \
+  # ros2 run을 거치면 TERM이 노드까지 가지 않아 실행 파일을 바로 띄운다
+  "$WS_INSTALL/pode_avoidance/lib/pode_avoidance/vision_stand_in" --ros-args -r __ns:=/pode1 -p publish_detections:=true \
     > "$out/stand_in.log" 2>&1 &
   pid=$!
   python3 "$HERE/headless.py" --out "$out" | tee "$out/verdict.txt"
@@ -30,7 +31,7 @@ for i in $(seq 1 "$N"); do
     f=$(sed -n 's/.*failed=\([^ ]*\).*/\1/p' "$out/verdict.txt")
     # 조기 종료: 같은 실패 항목이 두 번이면 멈춘다
     if [ -n "${seen[$f]:-}" ]; then echo "same failure twice ($f), stop after run $i"; exit 1; fi
-    seen[$f]=1
+    seen[$f]=1; fails=$((fails + 1))
   fi
 done
-[ ${#seen[@]} = 0 ] && exit 0 || exit 1
+[ "$fails" = 0 ] && exit 0 || exit 1

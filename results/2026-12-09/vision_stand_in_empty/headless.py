@@ -89,8 +89,8 @@ def run(out_dir: str) -> int:
     end = time.monotonic() + 20.0
     while time.monotonic() < end and node.count_publishers(TOPIC) == 0:
         rclpy.spin_once(node, timeout_sec=0.1)
-    if node.count_publishers(TOPIC) == 0:
-        print("stand-in not found", file=sys.stderr)
+    if node.count_publishers(TOPIC) != 1:
+        print(f"stand-in publishers {node.count_publishers(TOPIC)}, want 1", file=sys.stderr)
         return 5
     box = Marker()
     box.header.frame_id = "map"
