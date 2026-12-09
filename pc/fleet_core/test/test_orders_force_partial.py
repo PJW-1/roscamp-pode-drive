@@ -180,7 +180,7 @@ def test_a_second_force_partial_after_the_first_is_refused():
 
 
 def test_other_trip_commands_are_not_implemented():
-    assert make().on_trip_command("resume_fill", "T-1", {"A": 1}) == (
+    assert make().on_trip_command("return_to_shelf", "T-1", {"A": 1}) == (
         False, "NOT_IMPLEMENTED", "주문 쪽 미구현")
 
 

@@ -325,10 +325,11 @@ def test_confirm_clear_and_reinstate_report_once_with_codes(graph):
 
 
 def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
+    # resume_fill은 주문 코어가 받는다(C-03). 모르는 주문은 NOT_FOUND
     reply = call(graph, TripCommand, "resume_fill", request_id="T-1", trip_id="O-1")
-    assert (reply.accepted, reply.reason) == (False, "NOT_IMPLEMENTED")
+    assert (reply.accepted, reply.reason) == (False, "NOT_FOUND")
     assert reports(graph, "T-1") == [("T-1", "resume_fill", "O-1", "REJECTED",
-                                      "NOT_IMPLEMENTED", "주문 쪽 미구현")]
+                                      "NOT_FOUND", "O-1: 모르는 주문")]
     reply = call(graph, TripCommand, "force_ship", request_id="T-2", trip_id="O-NOPE")
     # 강제 출고 판단은 주문 층 몫이다(모르는 주문은 NOT_FOUND)
     assert (reply.accepted, reply.reason) == (False, "NOT_FOUND")
