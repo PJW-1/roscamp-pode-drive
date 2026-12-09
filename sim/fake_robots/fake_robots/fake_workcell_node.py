@@ -804,7 +804,12 @@ class FakeWorkcellNode(Node):
         if run.halt.is_set():
             return  # 강제 ERROR 중에 온 목표: 집지 않고 CANCELED로 끝난다(팀 RQ-F4)
         if kinds and self._error_until[arm] == math.inf:
-            run.fail(REASON_ARM_FAULT, arm, None, show=False)  # fault_resolved 전
+            with self._state_lock:
+                # 강제 ERROR는 _forced_err와 _error_until을 한 구간에서 바꾼다. halt를 본 뒤에
+                # 끼어든 강제 ERROR도 fault_resolved 전 고장이 아니라 CANCELED 쪽이다
+                forced = arm in self._forced_err
+            if not forced:
+                run.fail(REASON_ARM_FAULT, arm, None, show=False)  # fault_resolved 전
             return
         done = 0
         for i, kind in enumerate(kinds):

@@ -433,3 +433,25 @@ def test_a_late_fault_resolved_does_not_clear_a_newer_forced_error(harness, tmp_
     last = states.last("arm_left")
     assert last.state == ArmState.STATE_ERROR and list(last.forced) == ["ERROR"]
     assert "arm_left" in cell.node._forced_err
+
+
+def test_a_worker_that_sees_a_forced_error_before_its_halt_does_not_call_it_an_arm_fault(
+        harness, tmp_path):
+    # 작업 스레드가 halt를 본 바로 뒤 강제 ERROR가 끼어든 경우: _error_until은 inf인데 halt는
+    # 아직 못 봤다. 강제 ERROR는 fault_resolved 전 고장(ARM_FAULT)이 아니라 CANCELED 쪽이다
+    from fake_robots.fake_workcell_node import _Run
+    cell = slow_cell(harness, tmp_path)
+    node = cell.node
+    with node._state_lock:
+        node._forced_err.add("arm_left")
+        node._error_until["arm_left"] = float("inf")
+    run = _Run(handle=None)
+    node._work_items(run, "arm_left", ["A"], None)
+    assert not run.fault.is_set() and run.reason == ""
+    assert cell.shelf("arm_left") == {"A": 6}, "nothing was picked"
+    # 강제가 아닌 fault_resolved 전 고장은 그대로 ARM_FAULT
+    with node._state_lock:
+        node._forced_err.discard("arm_left")
+    other = _Run(handle=None)
+    node._work_items(other, "arm_left", ["A"], None)
+    assert other.fault.is_set() and other.reason == R.REASON_ARM_FAULT
