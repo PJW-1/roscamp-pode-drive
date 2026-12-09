@@ -72,7 +72,8 @@ for scenario in "$@"; do
   if [ $ok = 1 ]; then
     sleep 5
     if [ -n "${BENCH_BAG_REGEX:-}" ]; then
-      ( BENCH_RUN=$$ ros2 bag record -s mcap --use-sim-time -o "$R/bag" -e "$BENCH_BAG_REGEX" > "$R/bag.out" 2>&1 ) &
+      # 백그라운드로 띄운 셸 아래에서는 INT가 무시된 채 물려받아져 녹화기가 metadata를 못 쓴다: 기본 처리로 되돌림
+      ( BENCH_RUN=$$ env --default-signal=INT ros2 bag record -s mcap --use-sim-time -o "$R/bag" -e "$BENCH_BAG_REGEX" > "$R/bag.out" 2>&1 ) &
       bagpid=$!
       sleep 3
       kill -0 "$bagpid" 2>/dev/null || { echo "$scenario: bag record exited early, see $R/bag.out" | tee -a "$OUT/runs.txt"; FAILED=1; }
