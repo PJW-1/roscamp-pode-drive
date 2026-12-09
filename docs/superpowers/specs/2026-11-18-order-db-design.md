@@ -1,6 +1,6 @@
 # 주문 관리 DB 설계 (ERD)
 
-- 작성일: 2026-11-18 · 고침: 2026-12-09 (C-03 ①: 4.14 `ws_event` 설명에 운반 건 트리거가 상태가 같아도 `robot_id` · 보고 번호(`report_epoch` · `report_n`)가 바뀌면 사건을 내고 `pause_reason`을 싣는다는 것, 5절 `FILLING_PAUSE → ASSIGNED`(DB 로봇이 빈 값일 때만) · 같은 상태 사유 변경 이력 한 줄, 접수 재고 검사를 가용으로, 잠금 순서에 상품별 자문 잠금 7003 자리와 잠금 표 7003 행. 마이그레이션 `design/db/migrate/2026-12-09-c03-trip-notify.sql`. 반출 사유 `LOST` · `stock_ledger.request_id` · 반출 API는 PR ②에서) · 2026-12-08 (C-04: 4.7 HELD 설명에 관리자 0개 일부 출고 강제 처리는 재배정 대기(`FILLING_PAUSE`, 로봇 비움, H-6 · U-02), 개발자 강제 종료(`abort_trip`) 0개만 취소. 5절 HELD 줄 `FILLING_PAUSE`(로봇 빈 값만) · `CANCELLED`(`OPERATOR_ABORT`만), 4.9 action `ABORT_TRIP`, `trip.reason` `OPERATOR_ABORT` 설명. 마이그레이션 `design/db/migrate/2026-12-08-admin-action-abort-trip.sql`) · 2026-12-05 (5절 허용 전이 표 HELD → CANCELLED 허용: 보류 · 0개 일부 출고 강제 처리는 취소, 설계 검토 사항 Q-27, 12-04 연동 시험 R-2) · 2026-12-03 (4.14 `ws_event`에 `alert_raised` · `alert_resolved` 사건 칸과 `trip_changed`의 `hold_reason` 반영, 로드맵 #5-2) · 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
+- 작성일: 2026-11-18 · 고침: 2026-12-09 (C-03 ①: 4.14 `ws_event` 설명에 운반 건 트리거가 상태가 같아도 `robot_id` · 보고 번호(`report_epoch` · `report_n`)가 바뀌면 사건을 내고 `pause_reason`을 싣는다는 것, 5절 `FILLING_PAUSE → ASSIGNED`(DB 로봇이 빈 값일 때만) · 같은 상태 사유 변경 이력 한 줄, 접수 재고 검사를 가용으로, 잠금 순서에 상품별 자문 잠금 7003 자리와 잠금 표 7003 행. 마이그레이션 `design/db/migrate/2026-12-09-c03-trip-notify.sql`. 반출 API는 PR ②에서) · 2026-12-09 (C-03 ②: 4.3 `stock_ledger` 반출 사유 `LOST` 분실과 `request_id` 칸(반출 API `Idempotency-Key`, 같은 키 두 번 막기). 마이그레이션 `design/db/migrate/2026-12-09-c03-stock-outbound.sql`) · 2026-12-08 (C-04: 4.7 HELD 설명에 관리자 0개 일부 출고 강제 처리는 재배정 대기(`FILLING_PAUSE`, 로봇 비움, H-6 · U-02), 개발자 강제 종료(`abort_trip`) 0개만 취소. 5절 HELD 줄 `FILLING_PAUSE`(로봇 빈 값만) · `CANCELLED`(`OPERATOR_ABORT`만), 4.9 action `ABORT_TRIP`, `trip.reason` `OPERATOR_ABORT` 설명. 마이그레이션 `design/db/migrate/2026-12-08-admin-action-abort-trip.sql`) · 2026-12-05 (5절 허용 전이 표 HELD → CANCELLED 허용: 보류 · 0개 일부 출고 강제 처리는 취소, 설계 검토 사항 Q-27, 12-04 연동 시험 R-2) · 2026-12-03 (4.14 `ws_event`에 `alert_raised` · `alert_resolved` 사건 칸과 `trip_changed`의 `hold_reason` 반영, 로드맵 #5-2) · 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
 - 상태: 승인 (2026-11-19) · 구현 계획 `docs/superpowers/plans/2026-11-19-order-db.md` · 구현 `design/db/`
 - 산출물: `design/db/order_db.dbml` (원본), 여기서 만드는 ERD PNG(제출용)와 PostgreSQL DDL
 - 관련 문서: `docs/설계/통신_규칙.md` · `docs/설계/인터페이스_명세.md`(11-20. 결정 표 원문은 커밋 `869c359`의 `docs/통신_규칙_인터페이스_검토.md` 3장), `docs/fleet-v1_HELD_검토.md`(5장 논의 결과), `2026-11-19-close-db-discussion.md`(마감 토의 기록), `design/다이어그램_수정_요청.md`(R-15 ~ R-20)
@@ -125,19 +125,20 @@
 | entry_type | text | NOT NULL, CHECK IN ('INBOUND' 입고, 'OUTBOUND' 반출, 'SHIP' 출고 차감, 'CLOSE_ADJUST' 마감 조정, 'SPOT_ADJUST' 수시 조정) |
 | change_qty | integer | NOT NULL, ≠ 0. 늘면 +, 줄면 − |
 | qty_after | integer | NOT NULL, CHECK >= 0. 트리거가 채운다 |
-| reason | text | 입고 · 반출 사유. 입고: 'REGULAR' 정기 입고, 'ADDITIONAL' 추가 입고 (비정기 입고), 'INPUT_ERROR' 입력 오류, 'OTHER' 기타. 반출: 'DAMAGED' 파손, 'EXPIRED' 유통기한, 'INPUT_ERROR', 'OTHER' |
+| reason | text | 입고 · 반출 사유. 입고: 'REGULAR' 정기 입고, 'ADDITIONAL' 추가 입고 (비정기 입고), 'INPUT_ERROR' 입력 오류, 'OTHER' 기타. 반출: 'DAMAGED' 파손, 'EXPIRED' 유통기한, 'LOST' 분실, 'INPUT_ERROR', 'OTHER' |
 | corrects_ledger_id | bigint | FK → stock_ledger, UNIQUE, NULL 허용. 사유가 `INPUT_ERROR`일 때만, 그리고 반드시 채움 (바로잡는 원래 기록) |
 | trip_id | text | FK → trip, NULL 허용 (`SHIP`일 때 반드시) |
 | count_id | bigint | FK → stock_count, NULL 허용 (`CLOSE_ADJUST` · `SPOT_ADJUST`일 때 반드시) |
 | account_id | bigint | FK → account, NULL 허용 (관리자가 넣은 기록, 늦은 출고 보고를 관리자가 확인한 출고 차감) |
 | note | text | 기타 사유 설명 등. 사유 `OTHER`면 필수 |
+| request_id | text | UNIQUE, NULL 허용. 반출 API의 `Idempotency-Key`. 같은 키로 두 번 넣는 것을 막음 (NULL은 여러 줄 가능) |
 | created_at | timestamptz | NOT NULL DEFAULT now() |
 
 CHECK:
 
 ```sql
 CHECK (entry_type <> 'INBOUND'  OR (change_qty > 0 AND reason IN ('REGULAR','ADDITIONAL','INPUT_ERROR','OTHER'))),
-CHECK (entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED','EXPIRED','INPUT_ERROR','OTHER'))),
+CHECK (entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED','EXPIRED','LOST','INPUT_ERROR','OTHER'))),
 CHECK (entry_type IN ('INBOUND','OUTBOUND') OR reason IS NULL),
 CHECK ((entry_type = 'SHIP') = (trip_id IS NOT NULL) AND (entry_type <> 'SHIP' OR change_qty < 0)),
 CHECK ((entry_type IN ('CLOSE_ADJUST','SPOT_ADJUST')) = (count_id IS NOT NULL)),

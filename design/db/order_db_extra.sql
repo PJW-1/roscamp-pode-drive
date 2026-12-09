@@ -92,7 +92,7 @@ ALTER TABLE stock_ledger
   ADD CONSTRAINT ck_stock_ledger_inbound CHECK (
     entry_type <> 'INBOUND' OR (change_qty > 0 AND reason IN ('REGULAR', 'ADDITIONAL', 'INPUT_ERROR', 'OTHER'))),
   ADD CONSTRAINT ck_stock_ledger_outbound CHECK (
-    entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED', 'EXPIRED', 'INPUT_ERROR', 'OTHER'))),
+    entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED', 'EXPIRED', 'LOST', 'INPUT_ERROR', 'OTHER'))),
   ADD CONSTRAINT ck_stock_ledger_reason_only_in_out CHECK (entry_type IN ('INBOUND', 'OUTBOUND') OR reason IS NULL),
   ADD CONSTRAINT ck_stock_ledger_ship CHECK (
     (entry_type = 'SHIP') = (trip_id IS NOT NULL) AND (entry_type <> 'SHIP' OR change_qty < 0)),
