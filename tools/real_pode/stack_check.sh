@@ -74,9 +74,10 @@ report() {
     echo "pid 파일: $pf (그 그룹은 없다: 옛 pid 파일)"
   fi
   if [ -n "$bags" ]; then echo "bag 녹화: pid $bags"; else echo "bag 녹화: 없음"; fi
-  # 그 밖의 ROS 프로세스: 우리 그룹 · bag 밖, ros2 daemon 제외. 우리 것이 아닌 pid 파일 그룹은 모두 넣는다
-  rest=$(awk -v re="$OTHER_RE" -v gs=" $groups " -v bs=" $bags " -v pf="$stale" \
-    'index(gs, " " $2 " ") == 0 && index(bs, " " $1 " ") == 0 && ($2 == pf || ($0 ~ re && $0 !~ /_ros2_daemon/))' <<< "$SNAP")
+  # 그 밖의 ROS 프로세스: 우리 그룹 · bag 밖, ros2 daemon 제외. 우리 것이 아닌 pid 파일 그룹과, 우리 것이 아닌
+  # 같은 launch · bag 녹화(작업 폴더가 다르거나 읽지 못함)는 OTHER_RE와 상관없이 넣는다
+  rest=$(awk -v re="$OTHER_RE" -v ours="$OURS_RE|$BAG_RE" -v gs=" $groups " -v bs=" $bags " -v pf="$stale" \
+    'index(gs, " " $2 " ") == 0 && index(bs, " " $1 " ") == 0 && ($2 == pf || $0 ~ ours || ($0 ~ re && $0 !~ /_ros2_daemon/))' <<< "$SNAP")
   others=0
   [ -z "$rest" ] || others=$(wc -l <<< "$rest")
   echo "그 밖의 ROS 프로세스: ${others}개"
@@ -87,7 +88,15 @@ report() {
 }
 
 if [ "$mode" = stop ]; then
-  echo "-- stop.sh"; ./stop.sh; echo "-- stop.sh 끝 코드 $?"
+  # 로봇의 stop.sh는 pid 파일 그룹의 명령 줄만 본다. 그 그룹이 살아 있는데 키트 폴더의 우리 launch가 아니면
+  # (pid 번호가 다른 폴더의 같은 launch에 다시 쓰임) stop.sh를 부르지 않는다
+  snap || { echo "!!! ps 실패: 확인 못 함"; exit 2; }
+  pf=$(cat logs/launch.pid 2> /dev/null)
+  if [ -n "$pf" ] && [ -n "$(in_groups "$pf")" ] && ! our_groups | grep -qx -- "$pf"; then
+    echo "-- stop.sh 건너뜀: pid 파일 그룹 $pf는 키트 폴더의 우리 launch가 아니다(아래 목록을 본다)"
+  else
+    echo "-- stop.sh"; ./stop.sh; echo "-- stop.sh 끝 코드 $?"
+  fi
   echo "-- bag_record.sh stop"; ./bag_record.sh stop; echo "-- bag_record.sh 끝 코드 $?"
   snap || { echo "!!! ps 실패: 확인 못 함"; exit 2; }
   left=$(our_groups | tr '\n' ' ')

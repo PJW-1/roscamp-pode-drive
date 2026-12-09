@@ -31,7 +31,7 @@
 
 1. **오래된 PID 결함 고침.** 옛 1.4절 상태 보기, `pode2_down`의 확인, 로봇의 `stop.sh`, FollowWall `up.sh`의 "이미 돈다" 검사는 모두 `logs/launch.pid`만 믿었다 [확정: `ab591b4f:tools/real_pode/stop.sh` 4 · 5줄은 pid 파일이 없거나 그 그룹이 없으면 "not running"을 찍고 끝 코드 0, 옛 실행서(`b194fb0e`) 143줄은 pid 파일 그룹이 없으면 "스택 없음", `d4974937` `up.sh` 16줄도 pid 파일 그룹만 본다]. 그래서 pid 파일이 지워졌거나 옛것이면, launch가 돌고 있어도 "내려감 · 스택 없음"으로 보이고 그 위에 스택을 또 띄울 수 있었다.
    - 고친 방법: 새 `tools/real_pode/stack_check.sh`를 ssh 표준 입력으로 보내(로봇에 두지 않는다) `ps`로 명령 줄에 `real_pode.launch.py`나 `pode_fsm.launch.py`가 있고 작업 폴더(`/proc/<pid>/cwd`)가 키트 폴더 `~/nav2fleet_real`인 프로세스의 **그룹**을 찾는다. bag 녹화기도 작업 폴더가 키트 폴더인 것만 우리 것이다(`bag_record.sh`와 같은 확인). `start.sh`가 `setsid`로 띄우므로 launch 프로세스가 그룹 우두머리다(`start.sh` 141 ~ 157줄).
-   - `pode_ps`(보기)와 `pode_down`(내리기 + 확인)이 이 스크립트를 쓴다. `pode_down`은 `stop.sh` · `bag_record.sh stop` 뒤에도 남은 우리 그룹에 TERM, 남은 bag 녹화기에 INT를 보내고 다시 본다. 그 밖의 ROS 프로세스(팀원 bringup, launch만 죽고 남은 자식)는 목록만 보여 주고 끄지 않는다.
+   - `pode_ps`(보기)와 `pode_down`(내리기 + 확인)이 이 스크립트를 쓴다. 로봇의 `stop.sh`는 pid 파일 그룹의 명령 줄만 보므로, 그 그룹이 살아 있는데 키트 폴더의 우리 launch가 아니면 `pode_down`은 `stop.sh`를 부르지 않는다(`-- stop.sh 건너뜀`). `pode_down`은 `stop.sh` · `bag_record.sh stop` 뒤에도 남은 우리 그룹에 TERM, 남은 bag 녹화기에 INT를 보내고 다시 본다. 그 밖의 ROS 프로세스(팀원 bringup, launch만 죽고 남은 자식)는 목록만 보여 주고 끄지 않는다.
    - 띄우기 전(`pode_start`, `up.sh` 앞)에도 `pode_ps`가 끝 코드 0일 때만 띄운다.
 2. **판정 스크립트.** 새 `tools/real_pode/start_judge.py`가 로봇 launch 기록 하나로 G12 · G11을 판정한다. 찾는 줄은 3.1절에 적었다.
 3. **IDLE 기다림은 옛 실행서와 같은 약 60 s다.** `pode_wait_idle`이 걸린 시간을 찍도록 고쳤고, 제한 시간을 둘째 인자나 `IDLE_S`로 바꿀 수 있게만 했다(기본 60 s). 응답 없는 조회 한 번이 최대 15 s 걸리므로 마지막 조회가 제한을 그만큼 넘길 수 있다. G12는 주행 쪽을 `compute_path_keep` 서버가 보인 뒤에 켠다. Gazebo 보통 시작에서는 그 서버가 1.3 ~ 4.1 s 뒤에 보였다(`results/2026-12-06/bt_start_order/run_1207/judge.txt`. 일부러 30 s 늦춘 판은 33.3 s). Pi 4에서 걸리는 시간은 아직 잰 적이 없다. 60 s 안에 IDLE이 안 되면 판정 줄로 어디서 섰는지 먼저 보고, 늘려서 다시 할지는 사용자가 정한다.
@@ -113,30 +113,35 @@ pode_judge() {
   return ${PIPESTATUS[0]}
 }
 
+# judge.log에는 시도마다 "== START <이름> ..." 줄과, 로봇마다 "== CELL <이름> <로봇> IDLE=<끝 코드> JUDGE=<끝 코드>" 줄을 남긴다.
+# 한 칸의 합격 = 그 이름의 마지막 START 뒤에 IDLE=0 JUDGE=0인 CELL 줄(3.1절: G12 · G11 합격과 상태 IDLE)
+
 # round5 <회차> <로봇...>: 5단계 한 회차(3.2 · 3.3절). 적은 순서대로 한 대씩 띄우고(앞 로봇 IDLE 뒤 다음) 기록을 판정한다.
 # 하나라도 합격이 아니면 그 자리에서 서고 뒤 로봇은 켜지 않는다. 켠 로봇은 그대로 둔다(출력을 보고 3.1절 규칙대로 정한 뒤 down_all)
 round5() {
   local n=$1 r s w j; shift
-  echo "== 5단계 회차 $n $(date +%H:%M:%S) 로봇 $*" | tee -a $OUT/judge.log
+  echo "== START s5_n$n $(date +%H:%M:%S) 로봇 $*" | tee -a $OUT/judge.log
   for r in "$@"; do
     s=${SLOT[$r]}
-    pode_start $r ${XY[$s]} || return 1
+    pode_start $r ${XY[$s]} || { echo "== CELL s5_n$n $r START=실패" | tee -a $OUT/judge.log; return 1; }
     pode_wait_idle $r; w=$?
     pode_judge $r s5_n$n $s; j=$?
+    echo "== CELL s5_n$n $r IDLE=$w JUDGE=$j" | tee -a $OUT/judge.log
     [ $w = 0 ] && [ $j = 0 ] || { echo "!!! 회차 $n $r: IDLE 끝 코드 $w, 판정 끝 코드 $j. 뒤 로봇은 켜지 않았다" | tee -a $OUT/judge.log; return 1; }
   done
   echo "== 회차 $n 끝: 모두 합격" | tee -a $OUT/judge.log
 }
 
-# judge_sum <이름 앞머리> <번호...> -- <로봇...>: 번호 × 로봇마다 그 기록 파일의 마지막 판정 줄을 보인다.
-# 하나라도 없거나 둘 다 합격이 아니면 끝 코드 1(다시 돈 회차는 같은 기록 파일 이름이라 마지막 줄이 이번 결과다)
+# judge_sum <이름 앞머리> <번호...> -- <로봇...>: 번호 × 로봇마다, 그 이름의 마지막 시도(START)에서 나온 CELL 줄을 보인다.
+# 칸이 없거나(시도가 그 로봇 전에 섬) IDLE=0 JUDGE=0이 아니면 끝 코드 1. 앞선 시도의 합격은 세지 않는다
 judge_sum() {
   local pre=$1 n r line rc=0 nums=() robots=(); shift
   while [ $# -gt 0 ] && [ "$1" != -- ]; do nums+=("$1"); shift; done; shift; robots=("$@")
   for n in "${nums[@]}"; do for r in "${robots[@]}"; do
-    line=$(grep "== JUDGE ns=$r " $OUT/judge.log 2> /dev/null | grep "/${pre}${n}_$r.log" | tail -1)
+    line=$(awk -v t="$pre$n" -v r="$r" '$1 == "==" && $2 == "START" && $3 == t { c = "" }
+      $1 == "==" && $2 == "CELL" && $3 == t && $4 == r { c = $0 } END { print c }' $OUT/judge.log 2> /dev/null)
     echo "$pre$n $r: ${line:-없음}"
-    [[ $line == *"G12=합격 G11=합격"* ]] || rc=1
+    [[ $line == *" IDLE=0 JUDGE=0" ]] || rc=1
   done; done
   [ $rc = 0 ] && echo "모두 합격" || echo "!!! 빠졌거나 합격이 아닌 칸이 있다"
   return $rc
@@ -212,7 +217,7 @@ for r in pode2 pode1 pode3; do $RB/tools/real_pode/kit_check.sh ${SSH[$r]} $WT/r
 | 판정 | 합격 줄(로봇 launch 기록 `~/nav2fleet_real/logs/launch_HHMMSS.log`) | 불합격 줄 |
 |---|---|---|
 | G12 | `/<로봇>/compute_path_keep is up after X s, starting /<로봇>/lifecycle_manager_navigation`과 `/<로봇>/lifecycle_manager_navigation startup succeeded`, 그리고 상태 IDLE | `Error loading XML`, `action server not available after waiting`, `Failed to change state for node: bt_navigator`, `Failed to bring up all requested nodes`, `startup failed, resetting it`, `reset failed too`, `gave no answer`, `could not be sent`, `real_pode: a process ended, shutting everything down` 중 하나라도 |
-| G11 | `start pose check on`이 있고, 첫 `start pose trusted: score S over N beams at (x, y, D deg)`가 자기 자리에서 0.05 m · 5° 안 | `START_POSE_SUSPECT`(헛경보), `start pose recovery: AMCL set to ...`, `start pose recovery refused`, 자리 밖 자세를 믿음 |
+| G11 | `start pose check on`이 있고, `start pose trusted: score S over N beams at (x, y, D deg)`가 모두 자기 자리에서 0.05 m · 5° 안 | `START_POSE_SUSPECT`(헛경보), `start pose recovery: AMCL set to ...`, `start pose recovery refused`, 자리 밖 자세를 믿음 |
 
 - 줄은 `ab591b4f` 코드에서 그대로 옮겼다: G12는 `pode/pode_nav_config/launch/start_order.py` 77 ~ 97줄(launch 쪽 기록이라 로봇 log_level과 상관없이 찍힌다), 불합격 넷은 `results/2026-12-06/bt_start_order/check_log.sh`와 같다. G11은 `pode/pode_fsm/pode_fsm/loc_trust.py` 339 ~ 367줄과 `loc_trust_ros.py` 82줄이다(`pode_fsm`은 log_level을 받지 않아 INFO가 찍힌다). 허용 오차 0.05 m · 5°는 Gazebo `g11_judge.py`와 같다.
 - `Managed nodes are active`는 보지 않는다. 실물 Nav2 log_level 기본이 `warn`이라 이 INFO 줄은 찍히지 않는다(`real_pode.launch.py` 134줄).
@@ -240,6 +245,7 @@ round5 3 pode2 pode1 pode3 && down_all pode3 pode1 pode2
   - `pode_start`: `started (speed 0.12 m/s, group <번호>), log /home/pinky/nav2fleet_real/logs/launch_HHMMSS.log`.
   - `pode_wait_idle`: `state=LOCALIZING`이 몇 번 나온 뒤 `state=IDLE (N s)`.
   - 판정: `G12 합격: /pode2/compute_path_keep X s 뒤 보임 → ... startup succeeded, 실패 표지 0, 기다림 경고 K줄`, `G11(normal) 합격: P-1 (0.12, 0.10, 90 deg)에서 믿음: score S / N beams, 의심 0`, `== JUDGE ... G12=합격 G11=합격 up_after_s=X score=S`.
+  - 칸 기록: `== CELL s5_nN <로봇> IDLE=0 JUDGE=0`(IDLE · 판정 끝 코드가 둘 다 0이어야 그 칸이 합격이다).
   - `down_all`: 로봇마다 `판정: 스택 없음`.
 - 셈(세 회차 뒤):
 
@@ -278,10 +284,11 @@ round5 3 pode2 pode3 && down_all pode3 pode2
 # swap1 <로봇> <시작 좌표로 줄 자리> <번호>: 몸은 SLOT 자리 그대로, 시작 좌표만 바꿔 띄우고 판정한 뒤 내린다
 swap1() {
   local r=$1 claim=$2 n=$3 s=${SLOT[$1]} w j
-  echo "== 자리 바꿈 S$n: $r 몸 $s, 시작 좌표 $claim(${XY[$claim]}) $(date +%H:%M:%S)" | tee -a $OUT/judge.log
-  pode_start $r ${XY[$claim]} || return 1
+  echo "== START swap_s$n $(date +%H:%M:%S) 자리 바꿈: $r 몸 $s, 시작 좌표 $claim(${XY[$claim]})" | tee -a $OUT/judge.log
+  pode_start $r ${XY[$claim]} || { echo "== CELL swap_s$n $r START=실패" | tee -a $OUT/judge.log; return 1; }
   pode_wait_idle $r; w=$?
   pode_judge $r swap_s$n $s --swap; j=$?
+  echo "== CELL swap_s$n $r IDLE=$w JUDGE=$j" | tee -a $OUT/judge.log
   pode_down ${SSH[$r]} || { echo "!!! $r 내리기 확인 실패: 다음 판으로 가지 않는다(1.4절로 본다)"; return 1; }
   [ $w = 0 ] && [ $j = 0 ]
 }
@@ -291,9 +298,10 @@ swap1 pode3 P-2 1 && swap1 pode3 P-2 2 && swap1 pode2 P-2 3
 - 확인할 출력:
   - `pode_wait_idle`: `state=LOCALIZING`이 이어지다가 `state=IDLE`. 다시 놓은 뒤 확인을 한 번 더 하므로 3절보다 몇 초 늦을 수 있다.
   - 판정: `G11(swap) 합격: START_POSE_SUSPECT → AMCL set to P-3 → (0.64, 0.10, 90 deg)에서 믿음 (score S / N beams) → START_POSE_RECOVERED`. G12도 `합격`이어야 한다.
+  - 칸 기록: `== CELL swap_sN <로봇> IDLE=0 JUDGE=0`.
   - `pode_down`: `판정: 스택 없음`.
 - (보조) 판 동안 다른 터미널에서 `ros2 topic echo /pode3/state --qos-reliability best_effort --field detail`를 띄우면, 의심하는 동안 `START_POSE_SUSPECT ...`, 다시 놓은 뒤 잠시 `START_POSE_RECOVERED ...`가 보인다(`pode_fsm/node.py` 678 ~ 681 · 718 ~ 719줄).
-- 셈: `judge_sum swap_s 1 2 -- pode3 && judge_sum swap_s 3 -- pode2`가 둘 다 `모두 합격`이면 합격이다.
+- 셈: `judge_sum swap_s 1 2 -- pode3 && judge_sum swap_s 3 -- pode2`가 둘 다 `모두 합격`이면 합격이다. 한 판을 다시 돌면 그 판의 마지막 시도만 센다.
 - 되돌리기: 없다(시작 좌표만 바꿨다). 로봇은 처음 자리 그대로다.
 
 ## 5. FollowWall amcl 판과 pode2 되돌리기 (옛 3.3 · 5.3)
@@ -454,18 +462,18 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 
 ## 10. 시험 (이 브랜치에서 돌린 것)
 
-- `tools/test/test_stack_check.py`(17개): 가짜 `ps` · `readlink`(`/proc/<pid>/cwd`) · `kill` · `sleep`과 가짜 로봇 HOME으로 본다.
+- `tools/test/test_stack_check.py`(19개): 가짜 `ps` · `readlink`(`/proc/<pid>/cwd`) · `kill` · `sleep`과 가짜 로봇 HOME으로 본다.
   - 아무것도 없음, pid 파일 없이 도는 launch 그룹, 옛 pid 파일(999), 맞는 pid 파일, 팀원 bringup만(끝 코드 3, ros2 daemon은 세지 않음), launch만 죽고 pid 파일 그룹에 자식이 남음(끝 코드 3).
   - 좀비 무시, bag 녹화기.
   - `stop`이 pid 파일이 놓친 그룹에 TERM · 남은 bag에 INT를 보내고 팀원 프로세스는 건드리지 않음, TERM 뒤에도 남으면 끝 코드 1, 아무것도 없으면 신호 없음.
-  - 키트 폴더 밖에서 띄운 같은 launch와 키트 밖 bag 녹화는 끄지 않고 끝 코드 3, pid 파일 그룹에 키트 스크립트(`cmd_watchdog.py`)만 남으면 끝 코드 3, 재부팅 뒤 옛 pid 번호를 ROS와 무관한 데몬이 쓰면 옛 pid 파일일 뿐(끝 코드 0).
+  - 키트 폴더 밖에서 띄운 같은 launch와 키트 밖 bag 녹화는 끄지 않고 끝 코드 3, pid 파일 그룹에 키트 스크립트(`cmd_watchdog.py`)만 남으면 끝 코드 3, 재부팅 뒤 옛 pid 번호를 ROS와 무관한 데몬이 쓰면 옛 pid 파일일 뿐(끝 코드 0), pid 파일 그룹이 다른 폴더의 같은 launch면 `stop`이 로봇 `stop.sh`를 부르지 않음, 키트 밖 bag 녹화는 명령 줄 경로가 낯설어도 놓치지 않음.
   - 인자 오류 · 작업 폴더 없음은 끝 코드 2.
 - `tools/test/test_start_judge.py`(19개): 가짜 launch 기록으로 본다.
   - G12 합격 · 실패 표지 · 스택 끝 · 줄 빠짐(판정 못 함) · 다른 로봇 줄 무시.
   - G11 맞는 자리 합격 · 헛경보 · 자리 밖 믿음 · 방향 360° 감김 · ANSI 색 코드.
   - 자리 바꿈 합격 · 틀린 자리로 다시 놓음 · 의심 없이 믿음 · 거절 · `START_POSE_RECOVERED` 빠짐, 인자 오류.
   - 순서: `startup succeeded`가 서버 확인 줄보다 먼저면 G12 불합격, 맞는 자리 판에서 뒤에 나온 자리 밖 믿음도 불합격, 자리 바꿈 판에서 다시 놓기가 의심보다 먼저이거나 `START_POSE_RECOVERED`가 믿음보다 먼저면 합격이 아님.
-- 두 파일 36개 모두 통과(Windows Git Bash, 12-10 01:40).
+- 두 파일 38개 모두 통과(Windows Git Bash, 12-10 01:27).
 - WSL(진짜 Linux `ps` · `/proc`)에서 같은 가짜 launch(`ros2 launch ./real_pode.launch.py`를 명령 줄에 둔 프로세스와 자식 하나)를 키트 폴더와 다른 폴더에서 하나씩 띄웠다. pid 파일을 옛 번호로 둔 채 `check`는 끝 코드 1(키트 폴더 그룹)과 다른 폴더 것을 "그 밖의 ROS 프로세스"로 냈다. `stop`은 키트 폴더 그룹에만 TERM을 보내 끝 코드 3이 됐고, 다른 폴더 것은 그대로 남았다.
 - 저장소의 Gazebo G12 기록(`ab591b4f:results/2026-12-06/bt_start_order/wsl/*.log`, pode1)에 `start_judge.py`를 돌렸다.
   - `new_late`: G12 합격, 31.7 s.
@@ -478,6 +486,7 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
   - 자리 바꿈 `swap1 pode3 P-2 1`: 시작 좌표 0.38로 띄우고 `judge_sum swap_s 1 -- pode3`가 `모두 합격`. 내리기가 실패하게 한 판은 `!!! pode3 내리기 확인 실패`와 끝 코드 1.
   - `pode_wait_idle`: 상태가 계속 LOCALIZING일 때 `IDLE_S=5`로 7 s 뒤 끝 코드 1.
   - `batt_ok`: 87.5 %는 끝 코드 0, 42 %와 읽지 못함은 끝 코드 1.
+  - 같은 회차를 다시 돌 때(12-10 01:26): 1회차 전부 합격 뒤 다시 돈 시도에서 pode2가 IDLE 시간 초과(판정 줄은 합격)로 서면 `judge_sum`이 pode2 칸 `IDLE=1`, 나머지 두 칸 `없음`으로 끝 코드 1(앞 시도의 합격을 세지 않음). 다시 전부 합격하면 `모두 합격`. 자리 바꿈 판을 다시 돌다 기록 가져오기가 실패하면 `JUDGE=2`로 끝 코드 1.
 - 로봇에서는 돌리지 않았다. 실물 `ps` 출력과 실물 launch 기록 줄은 내일 첫 `pode_ps` · 첫 판정에서 처음 확인된다.
 
 ## 11. 바뀐 기록
@@ -493,3 +502,7 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
   - `stack_check.sh`: 우리 것은 작업 폴더가 키트 폴더인 launch · bag 녹화만(팀원 것을 끄지 않음). pid 파일 그룹에 키트 · ROS 프로세스가 남으면 끝 코드 3(키트 스크립트만 남아도 "스택 없음"이 나오던 것).
   - `start_judge.py`: G12 줄 순서, 맞는 자리 판의 모든 믿음 자세, 자리 바꿈 판의 의심 → 다시 놓기 → 믿음 → `START_POSE_RECOVERED` 순서를 본다.
   - 실행서: `round5` · `judge_sum`을 1.2절로(3.3절만 쳐도 돈다), 회차 × 로봇 칸으로 세는 `judge_sum`, `swap1`이 내리기 실패에 선다, IDLE 기다림을 시간 제한으로, 줄자 전 `runs/` 만들기, FollowWall 터미널 2 묶음(스택 없음 → `up.sh` → IDLE → 배터리 판마다)과 `down.sh` 실패에도 `pode_ps`, 6판 TAG 확인, 짝 2개로 줄일 때는 사용자에게 묻기, FollowWall 준비에서 팀원 로봇을 내리지 않기.
+- 2026-12-10 새벽(Codex 재검토 뒤, 지적 4건 모두 확인):
+  - `stack_check.sh stop`: pid 파일 그룹이 살아 있는데 키트 폴더의 우리 launch가 아니면 로봇 `stop.sh`를 부르지 않는다(`stop.sh`는 명령 줄만 봐서 다른 폴더의 같은 launch에 TERM을 보낼 수 있었다).
+  - `stack_check.sh`: 우리 것이 아닌 같은 launch · bag 녹화는 `OTHER_RE`와 상관없이 "그 밖의 ROS 프로세스"로 센다(명령 줄 경로가 낯선 키트 밖 녹화기만 돌 때 "스택 없음"이 나오던 것).
+  - 실행서: 시도마다 `== START`, 로봇마다 `== CELL ... IDLE=<끝 코드> JUDGE=<끝 코드>`를 남기고, `judge_sum`은 마지막 시도의 칸만 IDLE · 판정 둘 다 0일 때 합격으로 센다(IDLE 시간 초과와 앞 시도의 합격을 합격으로 세던 것). 3.1절 표의 G11 기준도 판정 스크립트대로 "믿음 줄 모두"로 맞췄다.

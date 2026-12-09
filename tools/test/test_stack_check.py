@@ -199,3 +199,16 @@ def test_a_reused_pid_number_of_an_unrelated_daemon_is_just_an_old_pid_file(robo
     code, out, _ = run(robot, "check", SSHD + cron, pid=2345, cwd={"2345": "/"})
     assert code == 0, out
     assert "pid 파일: 2345 (그 번호의 그룹은 ROS · 키트 프로세스가 아니다: 옛 pid 파일)" in out
+
+
+def test_stop_does_not_run_stop_sh_on_a_foreign_launch_in_the_pid_file_group(robot):
+    # 로봇의 stop.sh는 명령 줄만 본다: pid 파일 그룹이 다른 폴더의 같은 launch면 stop.sh를 부르지 않는다
+    code, out, kills = run(robot, "stop", SSHD + OUR, pid=4242, cwd={"4242": "/home/pinky/team_ws"})
+    assert "-- stop.sh 건너뜀" in out and "-- stop.sh 끝 코드" not in out, out
+    assert kills == "" and code == 3, (kills, out)
+
+
+def test_a_foreign_bag_recorder_with_an_unusual_path_is_not_missed(robot):
+    bag = ["5100  5100 Sl   590 /usr/bin/python3 /usr/local/bin/ros2 bag record -a"]
+    code, out, kills = run(robot, "check", SSHD + bag, cwd={"5100": "/home/pinky/vision"})
+    assert code == 3 and "pid 5100" in out, out
