@@ -20,7 +20,7 @@
 - 그림과 DDL이 한 원본(DBML)에서 나와 서로 어긋나지 않는다.
 
 ### 하지 않는 것
-- FMS Log의 State/Event/Robot Data DB. **InfluxDB(시계열 DB)로 따로 설계**한다. 로봇 상태 · 위치 · 관제 이벤트 이력은 거기서 조회한다.
+- FMS Log의 State/Event/Robot Data DB. **로그 DB(TimescaleDB, Q-22 1차 결정 2026-12-02)로 따로 설계**한다. 로봇 상태 · 위치 · 관제 이벤트 이력은 거기서 조회한다.
 - 서비스 브리지의 자체 저장소(outbox · 중복 요청 키 · 알림 수신함, `service_bridge_test`의 SQLite)
 - 구현 계획 미포함 기능: 재고 예약(OMS-07), 취소 처리 중 · 취소 상품 처리 중(OMS-11 일부), 통계 집계(OMS-17 일부), 빈 바구니 부족(SCR-14), 새 Pode 대체 배정
 - **창고와 작업대 선반 사이를 오가는 수량.** 재고는 창고 기준 한 숫자로만 관리한다 (2절).
@@ -39,7 +39,7 @@
 11-18:
 
 - **DB 주인은 주문 관리 웹 서비스 (A안).** central(ROS 주문 처리)은 DB 없이 처리 순서를 관리하고 진행 상황을 보고한다. 결품 사전 확인처럼 central이 DB 값을 알아야 하면 서비스 브리지를 거쳐 웹 서비스에 묻는다 (기능 목록 BRG-01 노트와 같은 길). SW 아키텍처 · D-04 3차 판단과 맞다.
-- **범위는 주문 관리 DB 하나.** FMS Log는 InfluxDB.
+- **범위는 주문 관리 DB 하나.** FMS Log는 로그 DB(TimescaleDB, Q-22 1차 결정 2026-12-02).
 - **DBMS는 PostgreSQL.** 이유: `LISTEN/NOTIFY`로 상태 변경을 웹 서비스의 WS 전달(OMS-05)에 바로 잇고, 부분 인덱스 · JSONB · CHECK로 규칙을 DB에 걸 수 있다.
 - **원본은 DBML.** `design/db/order_db.dbml` 하나에서 ERD(dbdiagram.io → PNG)와 DDL(`dbml2sql --postgres`)을 만든다.
 - **이번 작업 범위는 DB만.** DBML · DDL(+ `order_db_extra.sql`) · ERD PNG와 design/README · CHANGELOG 기록, 그리고 `pc/central/README.md`의 문구 수정. 인터페이스 변경과 가짜 central 노드 수정은 관제 담당과 **별도 작업**으로 한다 (6절 목록을 넘겨줌).
@@ -608,11 +608,11 @@ trip 1 ─ 1 trip_dispatch
 - `orders.status`를 계산 뷰로 두지 않고 저장한다. 사용자 화면 조회 · `NOTIFY` · 조건부 UPDATE가 단순해진다. 운반 건 상태를 바꾸는 같은 트랜잭션에서 다시 계산하므로 어긋나지 않는다.
 - 주문 요약 규칙에서 보류를 가장 앞에 둔다. 사용자에게 "준비가 멈췄다"를 먼저 알리는 것이 맞고, 관리자 조치가 필요한 상태이기 때문이다.
 - 이력 테이블은 하나로 두고 `trip_id`가 NULL이면 주문 요약 변화로 읽는다. 사용자 화면은 NULL 줄만, 관리자 화면은 모두 본다.
-- 로봇 테이블을 두지 않는다. 로봇 목록의 원본은 `config/robots.yaml`이고, 상태는 InfluxDB · `/fleet/robots`에 있다. `robot_id`는 문자열로만 적는다.
+- 로봇 테이블을 두지 않는다. 로봇 목록의 원본은 `config/robots.yaml`이고, 상태는 로그 DB · `/fleet/robots`에 있다. `robot_id`는 문자열로만 적는다.
 - 팔 고장 복구는 `ARM_RECOVER`로 따로 둔다. fleet-v1의 명령 이름이 정해지면 맞춘다.
 - 재고 부족 기준은 상품별 칼럼으로 두고 "일괄 적용"은 전체 UPDATE로 한다.
 - 상태 · 사유 · 동작 값은 PostgreSQL ENUM 대신 `text + CHECK`. 값을 더할 때 마이그레이션이 쉽다.
-- 장애 기록(OMS-14)은 따로 테이블을 두지 않고 `status_history`(주문 쪽)와 `alert`(로봇 쪽)로 남긴다. 장애의 시계열 상세는 InfluxDB.
+- 장애 기록(OMS-14)은 따로 테이블을 두지 않고 `status_history`(주문 쪽)와 `alert`(로봇 쪽)로 남긴다. 장애의 시계열 상세는 로그 DB.
 - 재고 초과 거절은 거절된 주문을 `orders`에 넣지 않고 알림 횟수로만 남긴다.
 - 마감을 취소해도 실사 행을 남긴다 (토의자 A는 버리자고 함). 원장이 취소된 마감의 행을 가리킬 수 없으므로 재고에 섞일 길이 없다.
 - (11-20) 통신 규칙 #21 · #37의 `trip.submitted_at`은 새 칸을 만들지 않고 `trip.created_at`(운반 건을 만든 접수 시각, 되돌려도 바뀌지 않음)으로 쓴다. contract에서는 `submitted_at`이라는 이름으로 내보낸다.
