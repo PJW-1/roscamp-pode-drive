@@ -1,13 +1,14 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText } from "../common/words.js";
+import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
+  CONFIRM_TEXT, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
 export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
-const COMMAND_OF = { trip: "force_partial", robot: "fault_resolved" };
 
 export function initialState() {
-  // commands: key(trip_id · robot_id) → {requestId, command, phase, reason}
+  // commands: key(trip_id · robot_id) → {requestId, command, variant, phase, reason}
+  // variant: 같은 명령의 다른 버튼("mark_missing" = [보충 불가]), 없으면 null
   // phase: sending · waiting · accepted · done · rejected · unknown · error
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
     runMode: null, runModeApplied: false, runModeError: "" };
@@ -66,8 +67,8 @@ function setCommand(s, key, patch) {
   return { ...s, commands: { ...s.commands, [key]: { ...s.commands[key], ...patch } } };
 }
 
-export function startCommand(s, key, command, requestId) {
-  return { ...s, commands: { ...s.commands, [key]: { requestId, command, phase: "sending", reason: "" } } };
+export function startCommand(s, key, command, requestId, variant = null) {
+  return { ...s, commands: { ...s.commands, [key]: { requestId, command, variant: variant || null, phase: "sending", reason: "" } } };
 }
 
 // sending일 때만 바꾼다(결과 사건이 202보다 먼저 왔으면 그 결과를 지킴).
@@ -116,16 +117,101 @@ export function applyCommandCheck(s, key, view) {
   return s;
 }
 
-// kind "trip"(status = 운반 건 상태) · "robot"(status = fsm_state). text는 show와 무관하게 항목이 있으면 낸다
+// kind "trip"(status = 운반 건 상태) · "robot"(status = fsm_state). text는 show와 무관하게 항목이 있으면 낸다.
+// 버튼이 여럿이어도 명령 칸은 키 하나(commands[key])라 하나가 보내는 중이면 모두 꺼짐.
+// command · label은 첫 버튼(버튼 하나인 카드의 옛 모양)
 export function commandView(s, key, kind, status) {
-  const command = COMMAND_OF[kind];
-  const show = kind === "trip" ? status === "HELD" : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR";
+  const buttons = kind === "trip" ? tripButtons(s, { tripId: key, status })
+    : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR" ? [button("fault_resolved")] : [];
   const c = s.commands[key];
   return {
-    show, command, label: COMMAND_LABEL[command],
+    show: buttons.length > 0, buttons,
+    command: buttons.length ? buttons[0].command : null, label: buttons.length ? buttons[0].label : null,
     enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
     text: c ? commandText(c) : null,
+    // [보충 불가]가 받아들여지면 반출 안내 한 줄(반출 창 PR ② 전까지)
+    note: c && c.phase === "done" && c.variant === "mark_missing" ? MARK_MISSING_TEXT.stockNote : null,
   };
+}
+
+// ---- 운반 건 카드 버튼 · 창 (C-03 설계 4-5) ----
+// kind = 창 종류: force_partial · fault_resolved(확인 상자 창), resume_fill([담기 재개]), mark_missing([보충 불가] 수량 창)
+function button(kind) {
+  if (kind === "mark_missing") return { command: "resume_fill", label: MARK_MISSING_LABEL, kind };
+  return { command: kind, label: COMMAND_LABEL[kind], kind };
+}
+
+// 팔 상태 모름: arm_left · arm_right 줄이 COMM_LOST이고 이 운반 건 번호를 들고 있음
+function armUnknown(s, tripId) {
+  return !!tripId && s.robots.some(r => FAULT_RESOLVED_ARMS.includes(r.robot_id) && r.fault === "COMM_LOST" && r.trip_id === tripId);
+}
+
+// card: columns()의 카드(tripId · status만 봄). HELD · 팔 상태 모름 FILLING → [일부 출고 강제 처리],
+// FILLING_PAUSE → [담기 재개] · [보충 불가], 그 밖은 없음
+export function tripButtons(s, card) {
+  if (!card || !card.tripId) return [];
+  if (card.status === "HELD") return [button("force_partial")];
+  if (card.status === "FILLING_PAUSE") return [button("resume_fill"), button("mark_missing")];
+  if (card.status === "FILLING" && armUnknown(s, card.tripId)) return [button("force_partial")];
+  return [];
+}
+
+// 남은 수 = 주문 − 담음 − 못 담음. 0 이하인 상품은 뺌(입력 칸 없음)
+export function remainingOf(trip, products = []) {
+  const nameOf = (id) => productName(products.find(x => x.product_id === id) || { product_id: id });
+  return ((trip && trip.items) || [])
+    .map(it => ({ productId: it.product_id, name: nameOf(it.product_id),
+      remaining: (it.qty_ordered || 0) - (it.qty_placed || 0) - (it.qty_missing || 0) }))
+    .filter(r => r.remaining > 0);
+}
+
+// 입력 칸 값 → 수. 없음 · 빈 칸은 0, 숫자가 아니면 NaN(범위 밖으로 봄)
+function countOf(v) {
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return 0;
+  return Number(v);
+}
+
+// [보충 불가] 수량 창. inputs = {상품 id: 입력 값}. 모두 0 ~ 남은 수인 정수이고 합계 ≥ 1이면 valid.
+// items = 본문 mark_missing([{product_id, qty}], 0은 뺌). preview = "보낸 뒤" 글(범위 밖이 있으면 빈 글)
+export function markMissingForm(s, tripId, inputs) {
+  const t = s.trips[tripId];
+  if (!t) return { rows: [], total: 0, valid: false, preview: "", items: [] };
+  const rows = remainingOf(t, s.products).map(r => {
+    const value = countOf((inputs || {})[r.productId]);
+    return { ...r, value, ok: Number.isInteger(value) && value >= 0 && value <= r.remaining };
+  });
+  const allOk = rows.every(r => r.ok);
+  const total = rows.reduce((a, r) => a + (r.ok ? r.value : 0), 0);
+  const items = rows.filter(r => r.ok && r.value > 0).map(r => ({ product_id: r.productId, qty: r.value }));
+  return { rows, total, valid: allOk && total >= 1, preview: allOk ? afterText(t, rows) : "", items };
+}
+
+function afterText(t, rows) {
+  const left = rows.map(r => ({ name: r.name, n: r.remaining - r.value })).filter(x => x.n > 0);
+  if (left.length) return `${left.map(x => `${x.name} ${x.n}`).join(" · ")} ${t.robot_id ? MARK_MISSING_TEXT.rest : MARK_MISSING_TEXT.again}`;
+  const placed = (t.items || []).reduce((a, it) => a + (it.qty_placed || 0), 0);
+  return placed > 0 ? MARK_MISSING_TEXT.partial : MARK_MISSING_TEXT.cancel;
+}
+
+// 창 글: {lines, check(확인 상자 글, 없으면 null)}. [담기 재개]는 확인 상자 없음
+export function confirmOf(kind, card) {
+  if (kind === "resume_fill") {
+    const lines = [RESUME_FILL_TEXT.base];
+    if (card && !card.robotId) lines.push(RESUME_FILL_TEXT.reassign);
+    if (card && card.pauseReason === "ARM_FAULT") lines.push(RESUME_FILL_TEXT.armFault);
+    return { lines, check: null };
+  }
+  if (kind === "mark_missing") return { lines: [...MARK_MISSING_TEXT.lines], check: null };
+  const c = CONFIRM_TEXT[kind];
+  return c ? { lines: [...c.lines], check: c.check || null } : { lines: [], check: null };
+}
+
+// [보내기] 켜짐. form = {confirm(confirmOf 결과), checked(확인 상자), missing(markMissingForm 결과 · 수량 창만), sending}
+export function canSend(form) {
+  if (!form || form.sending) return false;
+  if (form.confirm && form.confirm.check && !form.checked) return false;
+  if (form.missing && !form.missing.valid) return false;
+  return true;
 }
 
 // ---- 열린 알림 (보기만): 최근 순, 같은 시각이면 번호 큰 것이 위 ----
@@ -200,18 +286,27 @@ export function columns(s) {
   for (const t of Object.values(s.trips)) {
     withTrip.add(t.order_id);
     const o = s.orders[t.order_id];
+    const paused = t.status === "FILLING_PAUSE";
+    const statusText = adminStatusText(t.status);
+    // 담기 일시 중지: 로봇이 비면 재배정 대기, 있으면 작업대 대기. 오른쪽 글은 pause 사유 · 팔 상태 모름
+    const headText = !paused ? statusText : t.robot_id ? PAUSE_HEAD_TEXT.bench(t.robot_id) : PAUSE_HEAD_TEXT.reassign;
+    const sideText = paused ? (pauseReasonText(t.pause_reason) || null)
+      : t.status === "FILLING" && armUnknown(s, t.trip_id) ? ARM_UNKNOWN_TEXT : null;
+    const placed = (t.items || []).reduce((a, it) => a + (it.qty_placed || 0), 0);
     rows.push({
       at: (o && o.created_at) || "", key: t.trip_id,
       status: t.status,
-      card: { tripId: t.trip_id, status: t.status, orderId: t.order_id, statusText: adminStatusText(t.status), robotId: t.robot_id || null, itemsText: itemsText(s, t.items, "qty_ordered"),
-        holdText: t.status === "HELD" ? holdReasonText(t.hold_reason) : null },
+      card: { tripId: t.trip_id, status: t.status, orderId: t.order_id, statusText, robotId: t.robot_id || null, itemsText: itemsText(s, t.items, "qty_ordered"),
+        holdText: t.status === "HELD" ? holdReasonText(t.hold_reason) : null,
+        headText, sideText, pauseReason: paused ? t.pause_reason || null : null, placedText: paused ? `담음 ${placed}` : null },
     });
   }
   for (const o of Object.values(s.orders)) {
     if (withTrip.has(o.order_id)) continue;
     rows.push({
       at: o.created_at || "", key: o.order_id, status: o.status,
-      card: { tripId: null, status: o.status, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty"), holdText: null },
+      card: { tripId: null, status: o.status, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty"), holdText: null,
+        headText: adminStatusText(o.status), sideText: null, pauseReason: null, placedText: null },
     });
   }
   rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -228,7 +323,10 @@ export function robotCards(s) {
   });
 }
 
-// ---- 재고 한 줄 ----
+// ---- 재고 한 줄: DB 재고, 가용이 다르면 "(가용 n)"을 덧붙임 ----
 export function stockLine(s) {
-  return s.products.map(p => `${productName(p)} ${p.stock_qty}`).join(" · ");
+  return s.products.map(p => {
+    const avail = p.available_qty != null && p.available_qty !== p.stock_qty ? ` (가용 ${p.available_qty})` : "";
+    return `${productName(p)} ${p.stock_qty}${avail}`;
+  }).join(" · ");
 }

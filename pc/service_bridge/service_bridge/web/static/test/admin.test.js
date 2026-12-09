@@ -2,7 +2,9 @@
 import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
-  runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems } from "../admin/state.js";
+  runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
+  tripButtons, remainingOf, markMissingForm, canSend, confirmOf } from "../admin/state.js";
+import { CONFIRM_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -356,4 +358,179 @@ test("demo: 장면 held 스냅샷에 알림 하나, many의 HELD에 hold_reason"
   eq(alertItems(h).map(x => x.title), ["재고 부족 출고"]);
   const m = SCENES.many.init("admin").data.trips.find(t => t.status === "HELD");
   eq(m.hold_reason, "ARM_FAULT");
+});
+
+// ---- C-03: 담기 일시 중지 · 재배정 대기 · 팔 상태 모름 · 가용 재고 (설계 4-5) ----
+const PM = [
+  { product_id: 1, name: "멘토스", stock_qty: 12, available_qty: 12 },
+  { product_id: 2, name: "초코바", stock_qty: 5, available_qty: 5 },
+];
+const ptrip = (robot_id, placed = [0, 0], extra = {}) => ({
+  trip_id: "T-9", order_id: "O-9", status: "FILLING_PAUSE", robot_id, pause_reason: "RECOGNITION_ERROR",
+  items: [{ product_id: 1, qty_ordered: 3, qty_placed: placed[0], qty_missing: 0 },
+          { product_id: 2, qty_ordered: 1, qty_placed: placed[1], qty_missing: 0 }],
+  ...extra,
+});
+const pst = (t, robots = []) => applyMessage(initialState(), snap({
+  stock: { items: PM }, orders: [{ order_id: "O-9", status: t.status, created_at: "1" }], trips: [t], robots,
+}));
+const cardOf = (s, id = "T-9") => [].concat(...Object.values(columns(s))).find(c => c.tripId === id);
+const labels = (s, id = "T-9") => tripButtons(s, cardOf(s, id)).map(b => b.label);
+const armRow = (robot_id, fault, trip_id) => ({ robot_id, fsm_state: "ERROR", fault, battery: 100, trip_id });
+
+test("admin: 재배정 대기 카드", () => {
+  for (const rid of [null, ""]) {
+    const s = pst(ptrip(rid));
+    const c = cardOf(s);
+    eq(c.headText, "재배정 대기 · Pode 풀림");
+    eq(c.sideText, "인식 오류");
+    eq(c.placedText, "담음 0");
+    eq(labels(s), ["담기 재개", "보충 불가"]);
+    eq(tripButtons(s, c).map(b => [b.command, b.kind]), [["resume_fill", "resume_fill"], ["resume_fill", "mark_missing"]]);
+    eq(columns(s).action.map(x => x.tripId), ["T-9"]);
+  }
+});
+
+test("admin: 작업대 대기 카드", () => {
+  const s = pst(ptrip("pode_2", [1, 1]));
+  const c = cardOf(s);
+  eq(c.headText, "담기 일시 중지 · pode_2 작업대 대기");
+  eq(c.placedText, "담음 2");
+  eq(labels(s), ["담기 재개", "보충 불가"]);
+  eq(c.statusText, "담기 일시 중지");   // 칸 색(data-status)은 그대로
+});
+
+test("admin: pause_reason 없으면 사유 글 없음, 다른 상태 카드는 머리 글 = 상태 글", () => {
+  eq(cardOf(pst(ptrip(null, [0, 0], { pause_reason: null }))).sideText, null);
+  const c = cardOf(pst({ ...ptrip("pode1"), status: "TRANSPORTING" }));
+  eq(c.headText, "운반 중"); eq(c.sideText, null); eq(c.placedText, null);
+});
+
+test("admin: 두 버튼은 같은 명령 칸, 보내는 중이면 둘 다 꺼짐", () => {
+  let s = pst(ptrip(null));
+  let v = commandView(s, "T-9", "trip", "FILLING_PAUSE");
+  eq(v.show, true); eq(v.buttons.map(b => b.label), ["담기 재개", "보충 불가"]); eq(v.enabled, true);
+  s = startCommand(s, "T-9", "resume_fill", "R-1", "mark_missing");
+  v = commandView(s, "T-9", "trip", "FILLING_PAUSE");
+  eq(v.enabled, false); eq(v.buttons.length, 2);
+});
+
+test("admin: 팔 상태 모름 버튼", () => {
+  const filling = ptrip("pode_1", [0, 0], { status: "FILLING", pause_reason: null });
+  let s = pst(filling, [armRow("arm_left", "COMM_LOST", "T-9")]);
+  eq(labels(s), ["일부 출고 강제 처리"]);
+  eq(tripButtons(s, cardOf(s))[0].command, "force_partial");
+  eq(cardOf(s).sideText, "팔 상태 모름");
+  eq(commandView(s, "T-9", "trip", "FILLING").show, true);
+  s = pst(filling, [armRow("arm_right", "COMM_LOST", "T-9")]);
+  eq(labels(s), ["일부 출고 강제 처리"]);
+  // 다른 운반 건 · 장애 없음 · 팔이 아닌 로봇이면 없음
+  for (const r of [armRow("arm_left", "COMM_LOST", "T-OTHER"), armRow("arm_left", "NONE", "T-9"), armRow("pode_1", "COMM_LOST", "T-9")]) {
+    const x = pst(filling, [r]);
+    eq(labels(x), []); eq(cardOf(x).sideText, null);
+    eq(commandView(x, "T-9", "trip", "FILLING").show, false);
+  }
+});
+
+test("admin: HELD 카드는 그대로 [일부 출고 강제 처리] 하나", () => {
+  const s = pst({ ...ptrip("pode1"), status: "HELD", hold_reason: "ARM_FAULT" });
+  eq(tripButtons(s, cardOf(s)).map(b => [b.command, b.label, b.kind]), [["force_partial", "일부 출고 강제 처리", "force_partial"]]);
+});
+
+test("admin: 남은 수 (주문 − 담음 − 못 담음)", () => {
+  const t = ptrip(null);
+  t.items[0].qty_placed = 1; t.items[0].qty_missing = 1;
+  eq(remainingOf(t, PM), [{ productId: 1, name: "멘토스", remaining: 1 }, { productId: 2, name: "초코바", remaining: 1 }]);
+  eq(remainingOf(t), [{ productId: 1, name: "상품 1", remaining: 1 }, { productId: 2, name: "상품 2", remaining: 1 }]);
+});
+
+test("admin: 남은 0인 상품은 입력 칸 없음", () => {
+  const t = ptrip("pode_2", [3, 0]);
+  eq(remainingOf(t, PM).map(r => r.productId), [2]);
+  const f = markMissingForm(pst(t), "T-9", { 1: 1 });
+  eq(f.rows.map(r => r.productId), [2]);
+  eq(f.valid, false);   // 칸 없는 상품의 입력은 보지 않음
+});
+
+test("admin: [보충 불가] 검사", () => {
+  const s = pst(ptrip(null));
+  let f = markMissingForm(s, "T-9", {});
+  eq(f.rows.map(r => [r.productId, r.name, r.remaining, r.value, r.ok]), [[1, "멘토스", 3, 0, true], [2, "초코바", 1, 0, true]]);
+  eq(f.total, 0); eq(f.valid, false);
+  eq(markMissingForm(s, "T-9", { 1: 4 }).valid, false);            // 남은 수 초과
+  eq(markMissingForm(s, "T-9", { 1: 4 }).rows[0].ok, false);
+  eq(markMissingForm(s, "T-9", { 1: -1, 2: 1 }).valid, false);     // 음수
+  eq(markMissingForm(s, "T-9", { 1: 1.5 }).valid, false);          // 정수가 아님
+  eq(markMissingForm(s, "T-9", { 1: "abc" }).valid, false);
+  f = markMissingForm(s, "T-9", { 1: 1 });
+  eq(f.total, 1); eq(f.valid, true); eq(f.items, [{ product_id: 1, qty: 1 }]);
+  f = markMissingForm(s, "T-9", { 1: "3", 2: "1" });               // 입력 칸 글자
+  eq(f.total, 4); eq(f.valid, true); eq(f.items, [{ product_id: 1, qty: 3 }, { product_id: 2, qty: 1 }]);
+  eq(markMissingForm(s, "T-9", { 1: "", 2: "1" }).valid, true);    // 빈 칸은 0
+  eq(markMissingForm(s, "NO-TRIP", { 1: 1 }), { rows: [], total: 0, valid: false, preview: "", items: [] });
+});
+
+test("admin: 보낸 뒤 글 세 갈래", () => {
+  eq(markMissingForm(pst(ptrip(null)), "T-9", { 1: 1 }).preview, "멘토스 2 · 초코바 1 다시 배정해 담음");
+  eq(markMissingForm(pst(ptrip(null)), "T-9", {}).preview, "멘토스 3 · 초코바 1 다시 배정해 담음");
+  eq(markMissingForm(pst(ptrip("pode_2")), "T-9", { 1: 1 }).preview, "멘토스 2 · 초코바 1 마저 담음");
+  eq(markMissingForm(pst(ptrip("pode_2")), "T-9", { 2: 1 }).preview, "멘토스 3 마저 담음");
+  eq(markMissingForm(pst(ptrip(null)), "T-9", { 1: 3, 2: 1 }).preview, "담을 것이 없어 주문이 취소됩니다(결품).");
+  eq(markMissingForm(pst(ptrip("pode_2", [1, 0])), "T-9", { 1: 2, 2: 1 }).preview, "담은 만큼 출고합니다(일부 출고).");
+  eq(markMissingForm(pst(ptrip(null)), "T-9", { 1: 9 }).preview, "");   // 범위 밖이면 글 없음
+});
+
+test("admin: [담기 재개] 글", () => {
+  const re = confirmOf("resume_fill", cardOf(pst(ptrip(null))));
+  ok(re.lines.includes("남은 상품을 다시 담습니다."));
+  ok(re.lines.includes("접수됨으로 돌아가 다시 배정됩니다."));
+  ok(!re.lines.includes("팔을 복구한 뒤 누르세요."));
+  eq(re.check, null);
+  const bench = confirmOf("resume_fill", cardOf(pst(ptrip("pode_2"))));
+  ok(bench.lines.includes("남은 상품을 다시 담습니다.") && !bench.lines.includes("접수됨으로 돌아가 다시 배정됩니다."));
+  const arm = confirmOf("resume_fill", cardOf(pst(ptrip("pode_2", [0, 0], { pause_reason: "ARM_FAULT" }))));
+  ok(arm.lines.includes("팔을 복구한 뒤 누르세요."));
+  eq(arm.check, null);
+  eq(confirmOf("force_partial", cardOf(pst(ptrip("pode_2")))), { lines: CONFIRM_TEXT.force_partial.lines, check: CONFIRM_TEXT.force_partial.check });
+  eq(confirmOf("mark_missing", cardOf(pst(ptrip(null)))).check, null);
+});
+
+test("admin: canSend", () => {
+  const s = pst(ptrip(null));
+  const c = cardOf(s);
+  const fp = confirmOf("force_partial", c);
+  eq(canSend({ confirm: fp, checked: false }), false);   // C-04 확인 상자 체크 전
+  eq(canSend({ confirm: fp, checked: true }), true);
+  eq(canSend({ confirm: fp, checked: true, sending: true }), false);
+  eq(canSend({ confirm: confirmOf("fault_resolved", null), checked: false }), false);
+  eq(canSend({ confirm: confirmOf("resume_fill", c), checked: false }), true);   // 확인 상자 없음
+  const mm = confirmOf("mark_missing", c);
+  eq(canSend({ confirm: mm, checked: false, missing: markMissingForm(s, "T-9", {}) }), false);
+  eq(canSend({ confirm: mm, checked: false, missing: markMissingForm(s, "T-9", { 1: 1 }) }), true);
+  eq(canSend(null), false);
+});
+
+test("admin: [보충 불가] 받아들여진 뒤 반출 안내 한 줄", () => {
+  const NOTE = "DB 재고가 실제보다 많으면 반출로 바로잡으세요(재고 화면 준비 중)";
+  const res = (variant, result, reason = "") => {
+    let s = startCommand(pst(ptrip(null)), "T-9", "resume_fill", "R-1", variant);
+    s = applyCommandReply(s, "T-9", 202, {});
+    s = applyMessage(s, { type: "command_result", data: { request_id: "R-1", command: "resume_fill", target: "T-9", result, reason, detail: "" } });
+    return commandView(s, "T-9", "trip", "FILLING_PAUSE");
+  };
+  eq(res("mark_missing", "ACCEPTED").note, NOTE);
+  eq(res("mark_missing", "ACCEPTED").text, "처리됨");
+  eq(res("mark_missing", "REJECTED", "ORDER_STATE").note, null);
+  eq(res(undefined, "ACCEPTED").note, null);
+  eq(res(undefined, "REJECTED", "팔 재시작 뒤 [복구]를 먼저 누르세요").text, "거절: 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  eq(res(undefined, "REJECTED", "INVALID_REQUEST").text, "거절: 요청이 맞지 않음(INVALID_REQUEST)");
+});
+
+test("admin: 재고 줄 가용", () => {
+  const s = applyMessage(initialState(), snap({ stock: { items: [
+    { product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 2 },
+    { product_id: 2, name: "과즙팡", stock_qty: 5, available_qty: 5 },
+  ] } }));
+  eq(stockLine(s), "미니멘토스 12 (가용 2) · 과즙팡 5");
+  eq(stockLine(applyMessage(s, { type: "stock", data: { items: [{ product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 12 }] } })), "미니멘토스 12");
 });

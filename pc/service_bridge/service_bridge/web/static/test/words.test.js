@@ -4,7 +4,7 @@ import {
   PROGRESS_STEPS, progressIndex, adminColumn, adminStatusText,
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
-  holdReasonText, alertCodeText, CONFIRM_TEXT,
+  holdReasonText, alertCodeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
 } from "../common/words.js";
 
 test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
@@ -76,4 +76,18 @@ test("words: 일부 출고 강제 처리 확인 창은 0개를 재배정 대기�
   const t = CONFIRM_TEXT.force_partial;
   ok(t.lines[0].includes("재배정 대기") && !t.lines[0].includes("취소"));
   ok(t.check.includes("바구니") && t.check.includes("쥔 상품"));
+});
+
+test("words: pause 사유 글", () => {
+  eq(pauseReasonText("RECOGNITION_ERROR"), "인식 오류");
+  eq(pauseReasonText("PICK_FAILED"), "집기 실패");
+  eq(pauseReasonText("OUT_OF_STOCK"), "결품");
+  eq(pauseReasonText("ARM_FAULT"), "팔 장애");
+  eq(pauseReasonText("WHATEVER"), "WHATEVER");
+  eq(pauseReasonText(null), "");
+  eq(pauseReasonText(""), "");
+});
+test("words: [담기 재개] · [보충 불가] 버튼 글", () => {
+  eq(COMMAND_LABEL.resume_fill, "담기 재개");
+  eq(MARK_MISSING_LABEL, "보충 불가");
 });

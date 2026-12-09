@@ -137,7 +137,7 @@ export const COMMAND_TEXT = {
 };
 export const REJECT_REASON_TEXT = {
   ORDER_STATE: "상태가 맞지 않음", NOT_FOUND: "운반 건 없음", NOT_IMPLEMENTED: "처리 없음",
-  UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨",
+  UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨", INVALID_REQUEST: "요청이 맞지 않음",
 };
 
 // 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값
@@ -153,7 +153,9 @@ export function commandText(entry) {
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
-export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료" };
+export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개" };
+// [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
+export const MARK_MISSING_LABEL = "보충 불가";
 export const CONFIRM_TEXT = {
   force_partial: {
     lines: ["담은 것만 실은 채 출고합니다. 담은 것이 없으면 주문은 재배정 대기로 남고 Pode는 풀립니다(교환 중이던 건은 개수와 상관없이 일부 출고).", "되돌릴 수 없습니다.",
@@ -165,6 +167,32 @@ export const CONFIRM_TEXT = {
     check: "팔 주변이 비었고 장애 원인을 치웠음을 확인했습니다",
   },
 };
+
+// ---- [담기 재개] · [보충 불가] 창 글 (C-03 설계 4-5) ----
+export const RESUME_FILL_TEXT = {
+  base: "남은 상품을 다시 담습니다.",
+  reassign: "접수됨으로 돌아가 다시 배정됩니다.",   // 재배정 대기(Pode 풀림)일 때
+  armFault: "팔을 복구한 뒤 누르세요.",              // 사유가 팔 장애일 때
+};
+export const MARK_MISSING_TEXT = {
+  lines: ["상품마다 이번 주문에서 더 담지 않을 수를 넣습니다(0 ~ 남은 수).", "DB 재고는 바뀌지 않습니다."],
+  again: "다시 배정해 담음",                        // 재배정 대기: 남은 상품을 다시 배정해 담음
+  rest: "마저 담음",                                // 작업대 대기: 남은 상품을 마저 담음
+  cancel: "담을 것이 없어 주문이 취소됩니다(결품).",
+  partial: "담은 만큼 출고합니다(일부 출고).",
+  stockNote: "DB 재고가 실제보다 많으면 반출로 바로잡으세요(재고 화면 준비 중)",  // 반출 창(PR ②) 전까지
+};
+
+// ---- 담기 일시 중지 카드 글 ----
+export const PAUSE_HEAD_TEXT = { reassign: "재배정 대기 · Pode 풀림", bench: (robot) => `담기 일시 중지 · ${robot} 작업대 대기` };
+export const ARM_UNKNOWN_TEXT = "팔 상태 모름";
+export const PAUSE_REASON_TEXT = { RECOGNITION_ERROR: "인식 오류", PICK_FAILED: "집기 실패", OUT_OF_STOCK: "결품", ARM_FAULT: "팔 장애" };
+
+// 사유가 없으면 빈 글, 표에 없으면 원래 값
+export function pauseReasonText(reason) {
+  if (!reason) return "";
+  return Object.hasOwn(PAUSE_REASON_TEXT, reason) ? PAUSE_REASON_TEXT[reason] : reason;
+}
 
 // ---- 보류 사유 · 열린 알림 (S10) ----
 export const HOLD_REASON_TEXT = { ARM_FAULT: "팔 장애", ROBOT_FAULT: "Pode 장애", FLEET_RESTART: "관제 재시작" };
