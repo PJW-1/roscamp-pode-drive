@@ -349,3 +349,18 @@ def test_an_expired_check_before_the_stuck_limit_does_not_give_up_the_next_line(
     [give] = w.events("CLEAN_BOX_GIVE_UP")
     assert f"line {k} is already left uncleaned, no other line given up" in give.detail
     assert nxt not in w.job.uncleaned
+
+
+def test_with_nav_quit_a_blocked_rejoin_leg_moves_on_along_the_line_without_backing_up(monkeypatch):
+    # 줄 복귀 다리는 물러나지만 않고, 줄은 7절 규칙대로 더 앞 지점으로 옮겨 다시 묻는다
+    w = World(params=_rejoin(clean_box_retry=True, clean_box_nav_quit=True, clean_box_stuck_max=3))
+    k, a, b = _blocked_on_line(w)
+    leg, cmd = _go(w)
+    here = w.at(a, b, 0.05)
+    w.job.boxes.append((here[0], here[1] + 0.05))
+    monkeypatch.setattr(w.t._clean_plan, "clear", lambda pts: False)
+    w.pos[CLEANER_NAME] = here
+    asks = len(_asks(w))
+    _blocked(w, w.params.clean_blocked_s + 0.3)
+    assert _ev(w, "CLEAN_NAV_QUIT", k) and w.events("CLEAN_REJOIN_MOVE")
+    assert len(_asks(w)) == asks + 1 and not w.events("CLEAN_STUCK")

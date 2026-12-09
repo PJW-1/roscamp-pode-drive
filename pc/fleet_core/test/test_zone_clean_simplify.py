@@ -1515,10 +1515,15 @@ def test_with_nav_quit_a_start_leg_stopped_in_a_box_gap_is_dropped_without_backi
     [quit] = _ev(w, "CLEAN_NAV_QUIT", nxt)
     assert f"from the box at ({box[0]:.3f}, {box[1]:.3f})" in quit.detail
     assert len(_ev(w, "CLEAN_LINE_RETRY_LATER", nxt)) == 1 and w.job.retry == [nxt]
-    assert box in w.job.box_left and w.job.box_stuck == 0
+    # 그 멈춤에서만 물러나지 않는다(바퀴 내내 그 상자 점을 빼지 않음)
+    assert box not in w.job.box_left and w.job.box_stuck == 0
     w.step()
     assert w.job.leg.kind == LINE_NAV and w.job.leg.line == w.job.queue[0] != nxt
-    for _ in range(3):
+    assert w.job.box_quit is False
+    w.state[CLEANER_NAME] = "MOVING"  # 다음 다리가 틈 밖으로 데려간다
+    here = w.pos[CLEANER_NAME]
+    for i in range(1, 4):
+        w.pos[CLEANER_NAME] = (here[0] - 0.05 * i, here[1] - 0.05 * i)
         w.now += w.params.clean_retry_s
         w.step()
     assert not w.events("CLEAN_STUCK") and not _retreats(w) and not w.events("CLEAN_BOX_GIVE_UP")
@@ -1549,3 +1554,17 @@ def test_with_nav_quit_a_stop_outside_any_known_gap_is_a_plain_retry():
     nxt = leg.line
     _blocked(w, w.params.clean_blocked_s + 0.3)
     assert not w.events("CLEAN_NAV_QUIT") and w.job.retry == [nxt] and w.job.box_nav
+
+
+def test_after_nav_quit_a_later_stop_in_the_same_gap_backs_up_again(monkeypatch):
+    # 검토 반영(판 전): 버린 다리 다음 다리가 계획 실패로 끝나면 그 자리에서 다시 물러나기를 본다
+    w = World(params=_retry(clean_box_nav_quit=True, clean_box_stuck_max=3))
+    k, nxt, box, _ = _nav_stop_in_gap(w, monkeypatch)
+    w.step()
+    leg = w.job.leg
+    assert leg.kind == LINE_NAV and leg.line != nxt
+    cmd = w.moves("nav_goal")[-1]
+    w.finish(cmd.goal_id, False, "NAV_FAILED")
+    w.now += w.params.clean_retry_s
+    w.step()
+    assert w.events("CLEAN_STUCK") and w.job.box_stuck == 1
