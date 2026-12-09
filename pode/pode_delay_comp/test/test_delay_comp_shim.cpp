@@ -507,6 +507,15 @@ bool isInner(const geometry_msgs::msg::TwistStamped & c)
   return c.twist.linear.x == 0.123 && c.twist.angular.z == -0.456;
 }
 
+// 안쪽 출력과 머리 · 모든 성분까지 같은지
+bool sameAsInner(const geometry_msgs::msg::TwistStamped & c)
+{
+  return c.header.frame_id == "fake_frame" && c.header.stamp.sec == 0 &&
+         c.header.stamp.nanosec == 0 && c.twist.linear.x == 0.123 && c.twist.linear.y == 0.0 &&
+         c.twist.linear.z == 0.0 && c.twist.angular.x == 0.0 && c.twist.angular.y == 0.0 &&
+         c.twist.angular.z == -0.456;
+}
+
 // 정착 명령(v3): 앞 명령에서 감속 한 걸음, 방향은 앞 명령. 예측은 보지 않는다. 0이면 0
 double settleCmd(double w_prev)
 {
@@ -1135,11 +1144,18 @@ TEST_F(ArriveTest, OffKeepsInnerCommand)
 {
   makeArrive(false);
   goalAt(0.05, 0.0);
-  EXPECT_TRUE(isInner(call(64.0, 0.0)));
+  EXPECT_TRUE(sameAsInner(call(64.0, 0.0)));
   EXPECT_TRUE(shim_->cost_yaws.empty());
   shim_->deactivate();
   EXPECT_TRUE(shim_->arriveLine().empty()) << shim_->arriveLine();
   EXPECT_TRUE(shim_->settleLine().empty()) << shim_->settleLine();
+  // 정착을 켜고 도착을 끈 경우도 goal 안쪽에서 안쪽 출력 그대로
+  makeArrive(false, true);
+  goalAt(0.05, 0.0);
+  EXPECT_TRUE(sameAsInner(call(64.0, 0.0)));
+  EXPECT_TRUE(sameAsInner(call(64.05, 0.0)));
+  shim_->deactivate();
+  EXPECT_TRUE(shim_->arriveLine().empty()) << shim_->arriveLine();
 }
 
 // R2: 0.15 m 밖이면 안쪽 명령, 검사도 하지 않는다. 경로가 없어도 안쪽 명령
@@ -1266,6 +1282,36 @@ TEST_F(ArriveTest, AngularAccelClipped)
   EXPECT_TRUE(isInner(call(64.65, 0.0)));
   goalAt(0.10, 0.0);
   EXPECT_NEAR(call(64.7, 0.0).twist.angular.z, -0.456 + kAccelStep, 1e-12);
+}
+
+// R8b: 바깥 RotationShim이 한 주기를 맡아 빈 뒤에는 지금 w에서 자른다(앞 shim 출력이 아님)
+TEST_F(ArriveTest, AccelBaseAfterMissedCycle)
+{
+  makeArrive();
+  goalAt(0.10, 1.5);
+  EXPECT_NEAR(call(64.0, 0.0).twist.angular.z, kAccelStep, 1e-12);
+  EXPECT_NEAR(call(64.10, 0.5).twist.angular.z, 0.5 + kAccelStep, 1e-12);
+}
+
+// R8c: 속도 한계도 도착 명령에 먹는다(절대값 · 백분율, 0이면 풀림). 안쪽에도 넘긴다
+TEST_F(ArriveTest, SpeedLimitCapsArrive)
+{
+  makeArrive();
+  goalAt(0.149, 0.0);
+  shim_->setSpeedLimit(0.05, false);  // min_v 0.08보다 작아도 한계를 따른다
+  EXPECT_NEAR(call(64.0, 0.0).twist.linear.x, 0.05, 1e-12);
+  shim_->setSpeedLimit(50.0, true);  // vx_max 0.12의 절반
+  EXPECT_NEAR(call(64.05, 0.0).twist.linear.x, 0.06, 1e-12);
+  shim_->setSpeedLimit(0.0, false);
+  EXPECT_NEAR(call(64.10, 0.0).twist.linear.x, 0.12, 1e-12);
+  EXPECT_EQ(shim_->fake->speed_limits, 3);
+  // 비스듬하면 곡률은 그대로: w = v · 2 sin α / d
+  shim_->setSpeedLimit(0.05, false);
+  goalAt(0.10, 0.3);
+  const double w = 0.05 * 2.0 * std::sin(0.3) / 0.10;
+  const auto c = call(65.0, w);
+  EXPECT_NEAR(c.twist.linear.x, 0.05, 1e-12);
+  EXPECT_NEAR(c.twist.angular.z, w, 1e-9);
 }
 
 // R9: 요약 줄 키(판정 도구가 arrive_cycles를 읽는다). 거리 밖으로 나갔다 오면 새로 들어감

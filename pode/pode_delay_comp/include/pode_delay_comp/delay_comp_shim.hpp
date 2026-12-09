@@ -2,6 +2,7 @@
 #ifndef PODE_DELAY_COMP__DELAY_COMP_SHIM_HPP_
 #define PODE_DELAY_COMP__DELAY_COMP_SHIM_HPP_
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <memory>
@@ -172,6 +173,7 @@ protected:
   bool have_w_prev_{false};
   double w_prev_{0.0};  // 직전 주기에 돌려준 w(가속 자르기용)
   double w_prev_t_{0.0};
+  std::atomic<double> arrive_v_cap_{0.0};  // 속도 한계(0 = 없음)
   std::size_t arrive_entries_{0};
   std::size_t arrive_cycles_{0};
   std::size_t rotate_cycles_{0};

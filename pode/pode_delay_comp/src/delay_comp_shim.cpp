@@ -439,6 +439,11 @@ bool DelayCompShim::cancel()
 void DelayCompShim::setSpeedLimit(const double & speed_limit, const bool & percentage)
 {
   inner_->setSpeedLimit(speed_limit, percentage);
+  if (arrive_.enabled) {
+    // 도착 명령도 같은 한계를 따른다. 0 이하 = 한계 없음
+    arrive_v_cap_ = speed_limit <= 0.0 ? 0.0 :
+      (percentage ? arrive_.vx_max * speed_limit / 100.0 : speed_limit);
+  }
 }
 
 void DelayCompShim::reset()
@@ -694,11 +699,15 @@ bool DelayCompShim::arriveStep(
   } else {
     v = std::min(
       std::max(arrive_.vx_max * d / arrive_.scale_dist_m, arrive_.min_v), arrive_.vx_max);
+    const double cap = arrive_v_cap_;
+    if (cap > 0.0) {
+      v = std::min(v, cap);
+    }
     w = d > 0.0 ? v * 2.0 * std::sin(alpha) / d : 0.0;
     w = std::min(std::max(w, -arrive_.wz_max), arrive_.wz_max);
   }
-  // w 변화 자르기: 바로 앞 주기에 돌려준 w 기준, 빈틈 뒤면 앞당긴 w 기준
-  const double base = have_w_prev_ && now - w_prev_t_ <= 2.0 * arrive_.dt ? w_prev_ : s.w;
+  // w 변화 자르기: 바로 앞 주기에 돌려준 w 기준. 한 주기라도 비었으면(바깥 RotationShim 등) 앞당긴 w 기준
+  const double base = have_w_prev_ && now - w_prev_t_ <= 1.5 * arrive_.dt ? w_prev_ : s.w;
   const double lim = arrive_.max_angular_accel * arrive_.dt;
   w = std::min(std::max(w, base - lim), base + lim);
   if (!rollFree(s, v, w, arrive_.check_s)) {
