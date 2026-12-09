@@ -257,6 +257,10 @@ summarize() {
   return 0
 }
 
+# 떠 있는 Gazebo: 명령줄이 "gz sim"으로 시작하는 프로세스만(다른 세션 감시 줄의 글자는 세지 않음)
+GZ_PROC='^gz sim( |$)'
+gz_running() { pgrep -f "$GZ_PROC" > /dev/null; }
+
 # 시험은 RUN_G_LIB=1로 source해 위 함수만 쓴다(Gazebo · ROS 없이)
 [ -z "${RUN_G_LIB:-}" ] || return 0
 [ $# -ge 2 ] || { echo "usage: run_g.sh <scene> <run>...   e.g. run_g.sh fleet8 g1 rpp1 rpp2 g2"; exit 2; }
@@ -278,8 +282,8 @@ exec 8>>"$HEAVY_LOCK" 9>>"$GZ_LOCK" || exit 1
 flock -n 8 || { echo "waiting for $HEAVY_LOCK $(date +%T)"; flock 8; }
 flock -n 9 || { echo "waiting for $GZ_LOCK $(date +%T)"; flock 9; }
 names_free "${names[@]}" || exit 2
-if pgrep -f "gz sim" > /dev/null; then
-  echo "gz sim already running; abort"; pgrep -af "gz sim"; exit 1
+if gz_running; then
+  echo "gz sim already running; abort"; pgrep -af "$GZ_PROC"; exit 1
 fi
 mkdir -p "$R" || exit 1
 export GZ_CHAIN=mppig_$$ GZ_GUARD_DIR=$R/guard_$$

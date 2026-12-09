@@ -657,11 +657,45 @@ def test_check_reads_the_bag_even_for_an_abnormal_end(monkeypatch, tmp_path):
 
 
 def test_check_falls_back_to_discard_only_when_the_bag_cannot_be_read(monkeypatch, tmp_path):
-    def broken(run):
-        raise RuntimeError("bag unreadable")
-    assert _main(monkeypatch, tmp_path, load=broken, pre=lambda run: ["memstop"]) == 3
-    with pytest.raises(RuntimeError):
-        _main(monkeypatch, tmp_path, load=broken, pre=lambda run: [])
+    def unreadable(run):
+        raise gm.BagUnreadable("bag unreadable")
+    monkeypatch.setattr(gm, "setup_facts", lambda run: _ok())
+    assert _main(monkeypatch, tmp_path, load=unreadable, pre=lambda run: ["memstop"]) == 3
+    with pytest.raises(gm.BagUnreadable):
+        _main(monkeypatch, tmp_path, load=unreadable, pre=lambda run: [])
+    # 설정 확인은 bag 없이도 먼저 한다(재검토 3차)
+    monkeypatch.setattr(gm, "setup_facts", lambda run: _ok(param_plugins={}))
+    assert _main(monkeypatch, tmp_path, load=unreadable, pre=lambda run: ["memstop"]) == 5
+
+
+def test_an_analysis_error_is_not_hidden_as_a_discard(monkeypatch, tmp_path):
+    def bug(run):
+        raise ZeroDivisionError("metric bug")
+    with pytest.raises(ZeroDivisionError):
+        _main(monkeypatch, tmp_path, load=bug, pre=lambda run: ["interrupted"])
+
+
+def test_load_wraps_only_the_bag_read(monkeypatch, tmp_path):
+    def no_bag(path, topics):
+        raise RuntimeError("could not open")
+    monkeypatch.setattr(gm, "read_bag", no_bag)
+    with pytest.raises(gm.BagUnreadable):
+        gm.load(tmp_path / "fleet8_g_1")
+
+
+def test_setup_facts_reads_log_and_meta_without_the_bag(tmp_path):
+    d = tmp_path / "fleet8_g_1"
+    d.mkdir()
+    (d / "launch.log").write_text("[pode1.controller_server] timing FollowPathMPPI_G calls=10\n"
+                                  "[pode2.controller_server] timing FollowPathMPPI_G calls=10\n", encoding="utf-8")
+    (d / "run_meta.txt").write_text("[fleet8_g_1] start code=abc build=/b\n" + "".join(
+        f"param {r} controller_plugins: String values are: ['FollowPath', 'FollowPathMPPI_G'] \n"
+        f"param {r} FollowPathMPPI_G.delay_comp_settle_enabled: Boolean value is: True \n"
+        for r in ("pode1", "pode2")), encoding="utf-8")
+    f = gm.setup_facts(d)
+    assert f["cell"] == "g" and gm.g_setup_ok(f)
+    (d / "launch.log").write_text("", encoding="utf-8")
+    assert not gm.g_setup_ok(gm.setup_facts(d))
 
 
 def test_judge_does_not_blame_g_for_a_run_where_g_did_not_run():
@@ -692,3 +726,22 @@ def test_run_all_remembers_a_contact_stop(tmp_path):
     assert r.stdout.splitlines().count("rc=4") == 2, r.stdout + r.stderr
     assert (tmp_path / "order").read_text().split() == ["fleet8_g_2"]
     assert "fleet8_g_2" in (tmp_path / "stop_fleet8.txt").read_text()
+
+
+def test_gz_running_sees_only_real_gz_sim_processes(tmp_path):
+    # 다른 세션의 감시 줄처럼 명령줄 가운데에 "gz sim" 글자만 든 프로세스는 Gazebo가 아니다
+    fake = subprocess.Popen([BASH, "-c", 'echo "gz sim running=1" > /dev/null; sleep 30'])
+    try:
+        r = bash_lib("gz_running && echo yes || echo no", tmp_path)
+        assert r.stdout.strip().splitlines()[-1] == "no" or subprocess.run(
+            ["pgrep", "-f", "^gz sim( |$)"], capture_output=True).returncode == 0
+        real = subprocess.Popen([BASH, "-c", 'exec -a "gz sim -r -s fake.sdf" sleep 30'])
+        try:
+            import time
+            time.sleep(0.3)
+            r = bash_lib("gz_running && echo yes || echo no", tmp_path)
+            assert r.stdout.strip().splitlines()[-1] == "yes", r.stdout + r.stderr
+        finally:
+            real.kill()
+    finally:
+        fake.kill()

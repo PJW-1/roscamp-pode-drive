@@ -536,6 +536,10 @@ def summary_md(facts, discarded=()):
 
 
 # ---- 판 폴더 읽기 ----
+class BagUnreadable(Exception):
+    """판 bag을 열거나 읽지 못함(분석 코드의 오류와 가른다)."""
+
+
 def read_bag(path, topics):
     import rosbag2_py
     from rclpy.serialization import deserialize_message
@@ -586,7 +590,10 @@ def load(run_dir: Path) -> dict:
     scene = scenes.SCENES[scene_name]
     robots = scene.robots
     topics = ["/central/events", *[f"/{r}/sim/truth" for r in robots], *[f"/{r}/state" for r in robots]]
-    bag = read_bag(run_dir / "bag", topics)
+    try:
+        bag = read_bag(run_dir / "bag", topics)
+    except Exception as e:
+        raise BagUnreadable(f"{run_dir / 'bag'}: {e}") from e
     pairs = [(t, _stamp(m.header.stamp)) for t, m in bag[f"/{robots[0]}/sim/truth"]]
     truth = {r: [(_stamp(m.header.stamp), m.pose.pose.position.x, m.pose.pose.position.y,
                   _yaw(m.pose.pose.orientation)) for _, m in bag[f"/{r}/sim/truth"]] for r in robots}
@@ -608,6 +615,15 @@ def load(run_dir: Path) -> dict:
                     log_counts=log_counts, meta=read_meta(run_dir))
 
 
+def setup_facts(run_dir: Path) -> dict:
+    """bag 없이 G 설정 확인(g_setup_ok)에 쓰는 값: 칸, launch.log 세기, run_meta."""
+    scene_name, cell = run_id(run_dir.name)
+    log = run_dir / "launch.log"
+    counts = (count_log(log.read_text(encoding="utf-8", errors="replace"), scenes.SCENES[scene_name].transports)
+              if log.exists() else None)
+    return {"cell": cell, "mppi_log": counts, **read_meta(run_dir)}
+
+
 def _json_default(v):
     return None if isinstance(v, float) and not math.isfinite(v) else str(v)
 
@@ -624,11 +640,16 @@ def main():
     for run in a.runs:
         try:
             f = load(run)
-        except Exception:
-            # bag을 못 읽을 때만 bag 없이 아는 버릴 까닭으로 버린다(비정상 끝이어도 먼저 bag을 읽어 접촉을 센다)
-            if a.check and (why := pre_discard(run)):
-                print(json.dumps({"run": run.name, "rtf": None, "discard": why}, ensure_ascii=False))
-                sys.exit(3)
+        except BagUnreadable:
+            # bag을 못 읽을 때만: 설정 확인을 먼저 하고, bag 없이 아는 버릴 까닭으로 버린다
+            # (비정상 끝이어도 먼저 bag을 읽어 접촉을 센다, 분석 코드 오류는 그대로 올린다)
+            if a.check:
+                if not g_setup_ok(setup_facts(run)):
+                    print(json.dumps({"run": run.name, "setup": "mismatch", "bag": "unreadable"}, ensure_ascii=False))
+                    sys.exit(5)
+                if why := pre_discard(run):
+                    print(json.dumps({"run": run.name, "rtf": None, "discard": why}, ensure_ascii=False))
+                    sys.exit(3)
             raise
         why = discard(f)
         if a.check:
