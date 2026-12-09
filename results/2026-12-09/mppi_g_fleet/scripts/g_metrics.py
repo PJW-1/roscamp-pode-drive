@@ -229,25 +229,27 @@ def line_coverage(cleaner: Track, cleaner_name, events, lines, t0, t1):
 
 # ---- 멈춤 ----
 def state_spans(states, want, end):
-    """states [(t, state, goal)](시각 순)에서 state가 want 안인 연속 구간 [(t0, t1)].
-    표본의 값은 다음 표본까지 이어지고, 마지막 표본은 end까지 이어진다."""
+    """states [(t, state, goal)](시각 순)에서 state가 want 안인 연속 구간 [(t0, t1, 닫힘)].
+    표본의 값은 다음 표본까지 이어지고(닫힘 True, t1은 바뀐 시각), 마지막 표본은 end까지 이어진다(닫힘 False)."""
     out, start = [], None
     for t, s, _ in states:
         if s in want and start is None:
             start = t
         elif s not in want and start is not None:
-            out.append((start, t))
+            out.append((start, t, True))
             start = None
     if start is not None:
-        out.append((start, max(end, start)))
+        out.append((start, max(end, start), False))
     return out
 
 
-def still_spans(track: Track, t0, t1):
-    """[t0, t1] 안의 참 자세를 고정점에서 STILL_M 안에 머문 연속 구간 [(시작, 끝, x, y)]으로 나눈다.
+def still_spans(track: Track, t0, t1, closed=False):
+    """[t0, t1](closed면 [t0, t1)) 안의 참 자세를 고정점에서 STILL_M 안에 머문 연속 구간 [(시작, 끝, x, y)]으로 나눈다.
     고정점은 구간 첫 자세이고, STILL_M을 벗어난 자세가 다음 고정점이다. 끝은 STILL_M 안의 마지막 자세 시각."""
     out, anchor, last = [], None, None
     for t, x, y, _ in track.between(t0, t1):
+        if closed and t >= t1:
+            break
         if anchor is not None and math.hypot(x - anchor[1], y - anchor[2]) <= STILL_M:
             last = t
             continue
@@ -263,9 +265,9 @@ def stalls_of(robot, states, track: Track, want, end):
     """state가 want인 구간 안에서 STALL_S 이상 머문 구간들(정의는 모듈 설명)."""
     ts = [s[0] for s in states]
     out = []
-    for a, b in state_spans(states, want, end):
-        # 구간 끝 시각(다음 상태로 바뀐 때)의 자세는 넣지 않는다
-        for s, e, x, y in still_spans(track, a, b - 1e-6):
+    for a, b, closed in state_spans(states, want, end):
+        # 다음 상태로 바뀐 시각의 자세는 넣지 않는다(기록 끝까지 열린 구간은 끝 자세까지 넣는다)
+        for s, e, x, y in still_spans(track, a, b, closed):
             if e - s >= STALL_S:
                 i = bisect_right(ts, s) - 1
                 goals = []

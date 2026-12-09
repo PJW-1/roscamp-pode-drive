@@ -436,6 +436,14 @@ def test_the_pose_at_the_moving_end_is_not_part_of_the_stall():
     assert facts(truth, st)["stalls_10s"] == 0
 
 
+def test_a_span_open_to_the_record_end_keeps_its_last_pose():
+    # 끝까지 MOVING, 0 ~ 10 s 같은 자리: 기록 끝 자세(10 s)까지 넣어 10 s 멈춤 하나
+    truth = far_truth(10)
+    truth["pode1"] = still(0, 10, (0.5, 0.5))
+    st = {"pode1": moving(0, 10), "pode2": [(0.0, "IDLE", "")]}
+    assert facts(truth, st)["stalls_10s"] == 1
+
+
 def test_judge_drops_identical_duplicates_and_refuses_conflicting_ones(tmp_path):
     p = tmp_path / "s.jsonl"
     p.write_text("".join(json.dumps({"facts": r, "discard": []}) + "\n" for r in full()[:-1]), encoding="utf-8")
