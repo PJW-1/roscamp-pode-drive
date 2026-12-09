@@ -7,6 +7,8 @@
   - `ruff.toml`: 린트 규칙
   - `requirements-dev.txt`: 검사 도구 버전
   - `.gitleaks.toml`: 비밀 검사 규칙
+  - `.gitleaksignore`: 비밀 검사의 오탐 예외(한 줄에 한 건. 5장 "지금 걸어 둔 예외")
+  - `tools/ci/run_ros_local.sh`: ROS 빌드 · 시험을 내 PC에서(CI의 `ros`와 같은 대상)
   - `.github/pull_request_template.md`: PR 본문의 확인 칸
   - `.github/dependabot.yml`: CI에 쓰는 GitHub Action의 새 버전 알림
   - `tools/git-hooks/pre-commit`: 내 PC에서 커밋 직전에 도는 비밀 검사
@@ -47,6 +49,17 @@ CI(Continuous Integration, 지속적 통합)는 코드를 올릴 때마다 **Git
 
 ## 3. 결과 읽기와 실패했을 때
 
+### 성공하면 이렇게 보입니다
+
+PR 화면 맨 아래(Conversation 탭)의 검사 상자입니다.
+
+![CI 성공 화면: All checks have passed, 1 skipped, 3 successful](images/ci_success.png)
+
+- **All checks have passed**: 실패(❌)가 하나도 없다는 뜻입니다. 이 상태에서 병합합니다.
+- **3 successful checks**: `changes` · `lint` · `pytest`가 초록(✅)입니다.
+- **1 skipped check**: `ros`가 회색(건너뜀)입니다. `ci-ros` 라벨을 붙이지 않았으면 이렇게 나오는 것이 정상입니다(5장).
+- **No conflicts with base branch**: `dev`와 충돌이 없다는 뜻입니다. 충돌이 있으면 먼저 풀어야 병합할 수 있습니다.
+
 ### 로그 찾는 법
 
 1. PR 화면 아래 빨간 ❌ 검사 작업 오른쪽의 **Details**를 누릅니다.
@@ -63,7 +76,7 @@ CI(Continuous Integration, 지속적 통합)는 코드를 올릴 때마다 **Git
 | `lint` › contract 준수 검사 | `[심각] C1`, `[심각] C2`, `[심각] C3`와 파일:줄 | **C1** 코드가 찾는 키가 `contract.yaml`에 없음 → 키 이름 오타인지, contract에 새 항목을 더해야 하는지 봅니다.<br>**C2** `contract.yaml` 자체가 틀림(키 중복, 없는 QoS 프로필 · 타입, QoS 값 오류: `reliability` · `durability`에 쓸 수 없는 값, `depth`가 1보다 작음) → 표시된 키나 프로필을 `contract.yaml`에서 고칩니다.<br>**C3** 인터페이스를 바꿨는데 명세 · contract 버전이 그대로 → `docs/설계/인터페이스_명세.md`와 contract의 `version` · 변경 이력을 같이 고칩니다(IR-90, `docs/설계/통신_규칙.md`의 규칙).<br>`[주의] W0`(파이썬 문법 오류라 그 파일을 읽지 못함), `[주의] W1`(7장)은 실패가 아닙니다 |
 | `pytest` | 단계 이름(예: "fleet_core")과 `FAILED test_…::…` | 그 묶음만 내 PC에서 다시 돌려 봅니다(4-2의 명령). 내가 건드리지 않은 시험이 실패하면 `dev`에서도 실패하는지 먼저 확인하고 팀 채널에 알립니다 |
 | `pytest` › DB를 쓰는 단계 | `IFP_PG_DSN이 없습니다` | CI 설정 문제입니다. CI 담당에게 알립니다 |
-| `ros` › 시험 결과 판정 | `Summary: N tests, M errors, K failures` | 같은 단계 위쪽에 실패한 시험 이름이 있습니다. 전체 로그는 실행 화면 왼쪽 **Summary** → 아래 **Artifacts**의 `colcon-logs`에 있습니다(실패했을 때만 올라가고 7일 뒤 지워짐) |
+| `ros` › 시험 결과 판정 | `Summary: N tests, M errors, K failures` | 같은 단계 위쪽에 실패한 시험 이름이 있습니다. 전체 로그는 실행 화면 왼쪽 **Summary** → 아래 **Artifacts**의 `colcon-logs`에 있습니다(실패했을 때만 올라가고 7일 뒤 지워짐).<br>⚠ **코드에 오류가 없어도 실패할 수 있습니다.** 실패 메시지가 시간 · 속도 비교(예: `assert 9.63 == 8.25 ± 0.8`, `too late`, `no result`)이면 GitHub 서버가 느려서일 가능성이 큽니다. 7장 "`ros`가 실패했어요"대로 판단합니다 |
 | 어디든 | `The job was canceled` | 같은 PR에 새로 푸시해서 앞 실행이 취소된 것입니다. 새 실행 결과를 보면 됩니다 |
 | 어디든 | 네트워크 · 내려받기 오류 | GitHub 쪽 일시 문제일 수 있습니다. 화면 오른쪽 위 **Re-run jobs** → **Re-run failed jobs**를 누릅니다 |
 
@@ -193,13 +206,37 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 | ROS 없는 시험 | `pytest` | 실행 | 관제 로직(`fleet_core`), 주문 DB, 서비스 브리지, `pode_fsm`의 계산이 맞는지. contract.yaml 형식 시험(`test_contract.py`)도 여기 | 5~6분. DB 시험은 CI가 만든 일회용 PostgreSQL을 씀. rclpy가 필요한 시험은 여기서 빼고 `ros`에서 돌림 |
 | contract 준수 | `lint` | 정적 | 코드 · 인터페이스 파일이 `contract.yaml`과 맞는지. 코드가 찾는 키가 contract에 있는지(C1), contract 자체가 맞는지(C2, QoS 값 포함), 인터페이스를 바꾼 PR에 명세 · 버전이 같이 바뀌었는지(C3, IR-90. PR과 `dev` 푸시에서만, 수동 실행은 C1 · C2만. PR에서는 GitHub가 만든 **병합 결과**를 `dev` 끝과 비교) | 1~2초, ROS 필요 없음. 걸린 것을 심각(실패) · 주의(보여 주기만) · 참고(W2, 코드에서 찾지 못한 키)로 나누고, 걸린 것이 없으면 "준수". **심각만 실패**이고, 토픽 · 서비스 · 액션 이름을 키 없이 문자열로 직접 쓴 곳(W1)은 주의로 보여 주기만 함. `arm` · `pc` · `pode` · `sim` 아래 파이썬 코드만 보고, `pode/podeamr`(Nav2 · 하드웨어 표준 토픽)와 `test` · `tests` 폴더는 보지 않음 |
 | 바뀐 파일 판단 | `changes` | — | 검사가 아니라 `ros`를 돌릴지 정하는 판단 | 수 초. 거의 실패하지 않음 |
-| ROS 빌드 · 노드 시험 | `ros` | 실행 | 패키지가 빌드되는지, 노드끼리 실제로 주고받는지(토픽 · 서비스 · 액션), C++ 시험(gtest) | 가장 느림(25~35분). 노드를 실제로 띄우므로 컴퓨터가 바쁘면 시간 초과로 가끔 흔들림 → 한 번 다시 돌려 봄. 같은 시험을 PR 전에 내 PC에서 먼저 돌림(4-3). CI에서는 `ci-ros` 라벨을 붙일 때만 |
+| ROS 빌드 · 노드 시험 | `ros` | 실행 | 패키지가 빌드되는지, 노드끼리 실제로 주고받는지(토픽 · 서비스 · 액션), C++ 시험(gtest) | 가장 느림(25~35분). 노드를 실제로 띄우고 시간(초)을 재는 시험이 많아, **코드에 오류가 없어도 GitHub 서버에서는 실패할 수 있음**(7장) → 내 PC 결과와 견줘 판단. 같은 시험을 PR 전에 내 PC에서 먼저 돌림(4-3). CI에서는 `ci-ros` 라벨을 붙일 때만 |
 | ROS 공식 린트 | 내 PC (`tools/lint_ros.sh`) | 정적 | `package.xml` 형식, `CMakeLists.txt`, C++ 코드 모양 | ROS가 깔린 PC에서만 돎. CI는 하지 않고 PR 전에 각자 돌림(4-3) |
 | 커밋 전 비밀 검사 | 내 PC (`tools/git-hooks/pre-commit`) | 정적 | gitleaks와 같음. 커밋하기 **전에** 막음 | 선택(4-4). 켜 둔 사람에게만 동작 |
+
+⚠ `ros`는 **코드에 오류가 없어도 GitHub 서버에서 실패할 수 있습니다**(시간을 재는 노드 시험. 판단 방법은 7장).
 
 **`ros`를 돌리는 법:** ROS 코드를 고쳤다면 **먼저 내 PC에서** `bash tools/ci/run_ros_local.sh`로 돌립니다(4-3). CI에서도 확인하고 싶으면 PR 화면 오른쪽 **Labels** → `ci-ros`를 고릅니다. 라벨을 붙이는 순간 CI가 다시 돌고, 이번에는 `ros`까지 돕니다. 같은 PR에 다시 푸시해도 라벨이 붙어 있는 동안은 `ros`가 계속 돕니다. 필요 없으면 라벨을 뗍니다.
 - `ci-ros` 라벨은 처음 한 번 만들어 둡니다. **Issues** 탭 → **Labels** → **New label** → 이름 `ci-ros`.
 - Actions 탭의 **Run workflow** 버튼으로도 돌릴 수 있습니다. 다만 이 버튼은 `ci.yml`이 기본 브랜치(`main`)에 들어간 뒤에만 보입니다(6장).
+
+### 지금 걸어 둔 예외 (오탐 · 알려진 실패)
+
+검사가 문제없는 것을 잘못 잡는 것(오탐)이나, 고치기 전까지 알고 두는 실패를 모아 둔 표입니다. 2026-12-09 기준입니다. 예외는 **좁게**(한 줄 · 한 건) 걸고, 걸 때는 **까닭을 그 자리에 적고 이 표에도 한 줄 더합니다.** 리뷰어는 예외를 더한 PR에서 진짜 문제를 덮지 않는지 확인합니다. 고쳐서 필요 없어진 예외는 지우고 이 표에서도 뺍니다.
+
+| 검사 | 예외 | 무엇을 | 어디에 적혀 있나 | 까닭 |
+|---|---|---|---|---|
+| gitleaks | 시험용 한 글자 비밀번호 | DSN 안의 비밀번호가 `x` 또는 `p` 한 글자이면 걸지 않음(예: CI DB `postgres:p@`) | `.gitleaks.toml`의 `[[rules.allowlists]]` | 시험 DB용 가짜 값. 두 글자 이상은 계속 잡음 |
+| gitleaks | 이미 커밋된 비밀 아닌 값 1건 | `9d43604` `pc/service_bridge/test/test_stock.py:386`의 `KEY = "6f1c…"`(시험용 멱등 키, UUID)가 `generic-api-key`로 걸림 | `.gitleaksignore`(지문 한 줄) | 비밀값이 아님. 그 한 건만 예외, 같은 파일의 다른 줄 · 새 값은 계속 검사 |
+| gitleaks | 지난 문서의 예시 접속 주소 | `docs/superpowers/` · `docs/설계/`의 옛 기록에 예시 DSN(`postgres:ifp_test@` 등)이 남아 있음 | 예외 없음 | CI는 새 커밋만 보므로 걸리지 않음. 이 파일을 다시 고쳐 커밋하면 걸리니, 그때 값을 한 글자로 바꿈 |
+| ruff | 줄 길이 | `E501`(줄이 김)은 검사하지 않음 | `ruff.toml`의 `ignore` | 600건이 넘어 나중에 `ruff format`과 함께 정리(6장) |
+| ruff | 검사하지 않는 폴더 | `design/`, `build/`, `install/`, `log/`, `.claude/` | `ruff.toml`의 `extend-exclude` | 화면 · 다이어그램 도구와 빌드 산출물 |
+| ruff | 줄 하나만 예외 | 그 줄 끝 `# noqa: 규칙번호`(예: import 전에 경로를 바꿔야 하는 시험의 `E402`, `aruco` 표기의 `E741`) | 코드의 그 줄 | 이유를 주석으로 남김. 파일 · 폴더 전체를 끄지 않음(7장) |
+| `ros` | 알려진 실패 1건 | `fake_robots`의 `test_ros_workcell.py::test_an_arm_error_shows_only_after_the_result_went_out` | 예외 없음(표시만) | 2026-12-09 기준 `dev`에서도 실패. 고칠 때까지 이 시험의 실패는 내 PR과 관계없음 |
+| `ros` | 시간 민감 시험 | GitHub 서버에서 시간 · 속도를 재는 노드 시험이 코드와 상관없이 실패할 수 있음(2026-12-09 시험에서 17건) | 예외 없음(판단 절차) | 7장 "`ros`가 실패했어요"대로 내 PC 결과와 견줘 판단 |
+| contract 준수 | 검사하지 않는 곳 | `pode/podeamr`(Nav2 · 센서 · 하드웨어 표준 토픽), `test` · `tests` 폴더 | `tools/ci/check_contract.py`의 `SKIP_PACKAGES` · `SKIP_PARTS` | contract 대상이 아님 / 시험은 일부러 틀린 키를 씀 |
+| contract 준수 | ROS 표준 이름 | `/tf`, `/tf_static`, `/cmd_vel`, `/odom`, `/scan`, `/map`, `/clock`, `/parameter_events`, `/rosout`은 W1에서 뺌 | `check_contract.py`의 `STANDARD_NAMES` | contract 밖에서 정해진 이름 |
+| contract 준수 | 남아 있는 주의(W1) 6건 | `pode_scan_filter`(`map_fine`, `scan_filtered`), `pode_peer_obstacles`(`peer_obstacles`, `peer_lane`, `peer_sweep`), `pode_avoidance`(`vision_obstacles`) | 예외 없음(주의로만 표시) | 로봇 안에서만 쓰는 토픽. 실패로 치지 않음 |
+| ROS 공식 린트 | 인터넷이 안 될 때 `package.xml` | 스키마(XSD)를 못 받으면 XML 문법만 보고 통과 | `tools/lint_ros.sh` | 파일 잘못과 인터넷 문제를 구분 |
+| ROS 공식 린트 | C++ 지적 | `ament_cpplint` 27건, `ament_uncrustify` 5파일은 개수만 보여 주고 실패로 치지 않음 | `tools/lint_ros.sh` | 이미 남아 있는 지적. 고친 파일부터 줄여 감 |
+
+예외를 더하는 방법은 검사마다 다릅니다: gitleaks는 3장 "증상별 할 일", ruff는 7장, `ros`는 7장을 따릅니다.
 
 ## 6. 이렇게 정한 이유
 
@@ -223,7 +260,7 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 | ROS 없는 시험을 따로 `pytest` 작업으로 | 모두 colcon test로 | `fleet_core` · 서비스 브리지 · 주문 DB 시험은 ROS 없이 돕니다. ROS 설치(수 분)를 기다리지 않고 바로 결과를 봅니다 |
 | 시험 묶음을 따로따로 실행 | pytest 한 번에 모든 폴더 | 폴더마다 같은 이름의 시험 파일(`test_contract.py`)이 있어, 한 번에 넘기면 시험을 모으는 단계에서 깨집니다. 따로 돌리면 어느 묶음이 실패했는지도 바로 보입니다 |
 | ROS 쪽이 바뀐 PR만 `ros` 실행 | 모든 PR에 실행 | 문서만 고친 PR이 30분을 기다릴 이유가 없습니다. 바뀐 파일은 따로 `changes` 작업에서 판단합니다. 그래서 `ros`는 건너뜀(회색, 통과로 침)으로 남고, 나중에 `ros`를 필수 검사로 정해도 문서 PR이 "대기 중"에 묶이지 않습니다 |
-| `ros`는 처음에 `ci-ros` 라벨을 붙였을 때만 | 처음부터 PR마다 | 처음 쓰는 환경이라, 걸리는 시간과 자주 나는 실패를 먼저 살핍니다. 3번 연달아 통과하면 저장소 변수 `CI_ROS_ENABLED`를 켭니다. 변수는 파일을 고치지 않고 Settings에서 켜고 끌 수 있습니다 |
+| `ros`는 처음에 `ci-ros` 라벨을 붙였을 때만 | 처음부터 PR마다 | 처음 쓰는 환경이라, 걸리는 시간과 자주 나는 실패를 먼저 살핍니다. 2026-12-09 시험에서는 GitHub 서버에서 시간을 재는 노드 시험 17건이 코드와 상관없이 실패했습니다(같은 코드가 내 PC에서는 통과). 이 시험들을 고치거나 따로 떼어 3번 연달아 통과하면 저장소 변수 `CI_ROS_ENABLED`를 켭니다. 변수는 파일을 고치지 않고 Settings에서 켜고 끌 수 있습니다 |
 | ROS 빌드 · 시험은 PR 전에 내 PC에서 먼저(`tools/ci/run_ros_local.sh`) | CI에서만 | CI의 `ros`는 25~35분이 걸리고, 실패하면 고쳐 푸시한 뒤 또 기다려야 합니다. ROS 코드를 고친 사람의 PC에는 ROS가 이미 있고, 빌드 결과를 남겨 두어 두 번째부터 빠릅니다. 고친 패키지만 골라 돌릴 수도 있습니다. 다만 PC마다 설치 상태가 달라 결과가 다를 수 있어, 필요하면 `ci-ros` 라벨로 CI에서도 확인합니다 |
 | 내 PC의 `service_bridge` 시험은 이 PC 안의 DB에서만 | `IFP_PG_DSN`이 가리키는 어디서든 | 시험 틀이 그 DB 서버에서 시험용 DB를 지우고 다시 만듭니다. 실수로 공유 · 운영 DB를 가리키면 남의 데이터를 지울 수 있어, 접속하기 전에 막습니다 |
 | 팔(`arm/`) 패키지도 ROS 검사 범위에 넣음 | 빼 둠 | 지금은 빈 패키지라 시간이 거의 들지 않고, 코드가 들어오는 날부터 바로 빌드 · 시험 · 린트가 됩니다 |
@@ -282,6 +319,19 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 2. 내 PC에만 있는 파일 · 패키지(커밋 안 한 파일, 따로 깐 패키지) → 빠진 파일은 커밋하고, 필요한 패키지는 `requirements-dev.txt`나 `pc/requirements.txt`에 넣습니다.
 3. `dev`의 최신 변경과 합치면 깨짐(CI는 `dev`와 합친 상태로 검사) → 내 브랜치에 `dev`를 합쳐 다시 돌려 봅니다.
 
+**Q. `ci-ros`를 붙였더니 `ros`가 실패했어요. 내 코드 문제인가요?**
+꼭 그렇지는 않습니다. `ros`의 노드 시험은 노드를 실제로 띄우고 "몇 초 안에 도착하는지", "속도가 맞는지"처럼 **실제 시간을 잽니다.** GitHub 서버는 내 PC보다 느리고 다른 작업과 나눠 쓰므로, 코드에 오류가 없어도 시간 조건을 넘겨 실패할 수 있습니다. 실제로 2026-12-09 시험(PR #48)에서 2,849개 중 18개가 GitHub에서 실패했지만, 같은 코드를 내 PC에서 돌리면 1개만 실패했습니다(그 1개도 `dev`에서 이미 실패하던 시험).
+
+이렇게 판단합니다.
+1. 실패한 시험의 메시지를 봅니다(3장). 시간 · 속도 비교(`assert 9.63 == 8.25 ± 0.8`, `assert 2.94 <= 2.2`, `too late`, `no result`)이면 시간 때문일 가능성이 큽니다. 값이 틀렸다는 메시지(`KeyError`, 잘못된 상태 이름 등)이면 코드 문제일 가능성이 큽니다.
+2. 같은 패키지를 내 PC에서 돌립니다: `bash tools/ci/run_ros_local.sh <실패한 패키지>`(4-3).
+   - 내 PC에서도 실패 → 코드 문제입니다. 고칩니다.
+   - 내 PC에서는 통과 → 시간 때문일 가능성이 큽니다. 3번으로.
+3. 실행 화면의 **Re-run failed jobs**로 한 번 다시 돌립니다. 통과하면 끝입니다.
+4. 그래도 시간 때문에 실패하면 PR에 "`ros` 실패는 시간 민감 시험, 내 PC 통과"와 실행 링크를 적고 CI 담당과 확인한 뒤 병합합니다. 확인 없이 ❌인 채로 병합하지 않습니다.
+
+알려진 실패: `fake_robots`의 `test_ros_workcell.py::test_an_arm_error_shows_only_after_the_result_went_out`는 2026-12-09 기준 `dev`에서도 실패합니다. 내 PR과 관계없습니다.
+
 **Q. 실패했는데 CI 자체 문제 같아요.**
 **Re-run failed jobs**로 한 번 다시 돌립니다. 그래도 같으면 PR에 이유를 적고, CI 담당과 확인한 뒤 병합합니다. 확인 없이 ❌인 채로 병합하지 않습니다.
 
@@ -325,5 +375,5 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 
 | 날짜 | 버전 | 내용 |
 |---|---|---|
-| 2026-12-09 | v1.1 | contract 준수 검사(`tools/ci/check_contract.py`, `lint` 작업)와 그 시험(`tools/ci`, `pytest` 작업), ROS 공식 린트(`tools/lint_ros.sh`, 내 PC) 추가. 5장에 검사별 역할과 특징. 가상환경 경로를 고정하지 않고 각자 켜서 쓰게 함. ROS 빌드 · 시험을 PR 전에 내 PC에서 돌리는 `tools/ci/run_ros_local.sh`(4-3). 검토 반영: 로컬 ROS 시험의 통과 조건(정상 종료 · 결과 1개 이상 · 실패 0)과 사본별 빌드 폴더, 내 PC 밖 DB 차단 · 접속 정보 숨김, 물려받은 DDS 설정 지움, 팔(`arm/`) 패키지를 검사 범위에 넣음, C2 QoS 값 검사, PR의 C3를 병합 결과로 판정, 인터넷이 안 될 때 `package.xml` 스키마 처리. gitleaks 오탐(이미 커밋된 비밀 아닌 값) 처리: `.gitleaksignore` |
+| 2026-12-09 | v1.1 | contract 준수 검사(`tools/ci/check_contract.py`, `lint` 작업)와 그 시험(`tools/ci`, `pytest` 작업), ROS 공식 린트(`tools/lint_ros.sh`, 내 PC) 추가. 5장에 검사별 역할과 특징. 가상환경 경로를 고정하지 않고 각자 켜서 쓰게 함. ROS 빌드 · 시험을 PR 전에 내 PC에서 돌리는 `tools/ci/run_ros_local.sh`(4-3). 검토 반영: 로컬 ROS 시험의 통과 조건(정상 종료 · 결과 1개 이상 · 실패 0)과 사본별 빌드 폴더, 내 PC 밖 DB 차단 · 접속 정보 숨김, 물려받은 DDS 설정 지움, 팔(`arm/`) 패키지를 검사 범위에 넣음, C2 QoS 값 검사, PR의 C3를 병합 결과로 판정, 인터넷이 안 될 때 `package.xml` 스키마 처리. gitleaks 오탐(이미 커밋된 비밀 아닌 값) 처리: `.gitleaksignore`. `ros`는 코드에 오류가 없어도 GitHub 서버에서 실패할 수 있음과 판단 방법(3 · 5 · 6 · 7장). 3장에 성공 화면 그림. 5장에 지금 걸어 둔 예외(오탐 · 알려진 실패) 표 |
 | 2026-12-09 | v1.0 | 처음 작성. 6장에 검토한 에이전트의 역할을 적음. 검사 작업 4개(`lint` · `pytest` · `changes` · `ros`), ruff는 표시만, `ros`는 `ci-ros` 라벨로 실행 |

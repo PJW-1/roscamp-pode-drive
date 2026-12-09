@@ -11,13 +11,11 @@ name: CI
 
 on:
   pull_request:
-    # [시험용 · 임시] ci/trial은 CI 시험 브랜치에만 있는 줄. 진짜 PR(chore/ci-setup)에는 넣지 않는다
-    branches: [dev, main, ci/trial]
+    branches: [dev, main]
     # labeled: PR에 ci-ros 라벨을 붙이면 ros 작업까지 돈다
     types: [opened, synchronize, reopened, labeled]
   push:
-    # [시험용 · 임시] ci/trial에 push해도 돈다
-    branches: [dev, ci/trial]
+    branches: [dev]
   # Run workflow 버튼은 이 파일이 기본 브랜치(main)에 들어간 뒤에만 보인다
   workflow_dispatch:
 
