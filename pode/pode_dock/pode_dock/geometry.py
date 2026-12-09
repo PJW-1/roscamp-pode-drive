@@ -12,10 +12,12 @@ from typing import NamedTuple
 EPS = 1e-9  # 허용 범위 경계(정확히 5 mm)가 부동소수 오차로 밖이 되지 않게
 
 # ---- R8: 지금 코드 값 → 로봇 기준(앞 + · 왼쪽 + · 반시계 +) ----
-# TODO(S3): 실물로 확인한다. 지금 값은 도킹 코드 주석에서 읽은 것이다.
+# S3 실물 확인(2026-12-09, pode3 192.168.0.201, 처리기록 10.5 · 10.6): 두 값 모두 맞음, 바꾸지 않음.
 #   lateral: "오른쪽 양수, 왼쪽 음수"(pose_callback) → 마커가 로봇 왼쪽에 보이는 양 = -lateral
+#            실물: 마커가 로봇 왼쪽으로 30 mm 가자 lateral -30.5 mm, bearing -10.8°
 #   heading: wall_yaw = yaw - h(begin_side · APPROACH 끝)
 #            → 로봇이 벽 수직 방향보다 반시계로 h만큼 돌아 있음
+#            실물: 로봇을 시계 방향으로 약 20° 돌리자 heading 중앙값 +2.3° → -23.5°
 LATERAL_TO_LEFT = -1.0
 HEADING_TO_CCW = 1.0
 
