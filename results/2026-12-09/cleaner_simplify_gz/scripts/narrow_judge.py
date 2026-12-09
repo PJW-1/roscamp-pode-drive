@@ -129,7 +129,7 @@ def judge_scene(scene, test, base):
         out.append(f"N2 교착: CLEAN_DEADLOCK {[f['n_deadlock'] for f in test]}, 900 s 안에 끝남 "
                    f"{[f['finished_in_limit'] for f in test]} -> {VERDICT[c['N2_deadlock_0']]}")
     if scenes.SCENES[scene].shipped:
-        if not test or not base:
+        if not test or not base or any(f["events_missing"] for f in test + base):
             c["N3_shipped_ge_main"] = None
             out.append(f"N3 출고: 판 수 시험 {len(test)} · 기준 {len(base)} -> 판정 못 함")
         else:
@@ -208,10 +208,10 @@ def main():
         (gone.append((run.name, why)) if why else kept.append(f))
         print(json.dumps({"run": run.name, "discard": why, **row_of(f)}, ensure_ascii=False))
     results = {}
-    for scene in scenes.SCENES:
+    # 버린 판만 있는 장면도 판정한다(판정 못 함)
+    seen = {r["facts"]["scene"] for r in rows}
+    for scene in [s for s in scenes.SCENES if s in seen]:
         runs = [f for f in kept if f["scene"] == scene]
-        if not runs:
-            continue
         results[scene] = judge_scene(scene, [f for f in runs if f["cell"] == a.test],
                                      [f for f in runs if f["cell"] == a.base])
         c, v, lines = results[scene]

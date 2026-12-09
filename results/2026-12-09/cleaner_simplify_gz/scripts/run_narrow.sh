@@ -21,8 +21,8 @@ mapfile -t LAUNCH_ARGS < <(scenes_py "print('\n'.join(scenes.LAUNCH_ARGS))")
 judge_all() {
   local d dirs=() jrc
   for d in "$R"/fleet8_* "$R"/p3park_*; do
-    case $d in *.invalid_*|*.fail_*) continue ;; esac
-    [ -d "$d/bag" ] && dirs+=("$d")
+    case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
+    [ -e "$d/DONE" ] && dirs+=("$d")
   done
   [ ${#dirs[@]} -gt 0 ] || { log "nothing to judge"; return 0; }
   python3 "$JUDGE" "${dirs[@]}" --json "$R/analysis.jsonl" --summary "$R/summary.md" > "$R/judge.txt" 2> "$R/judge.err"

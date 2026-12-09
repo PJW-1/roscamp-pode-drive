@@ -221,6 +221,13 @@ def test_narrow_n3_needs_base_and_p3park_is_na():
     assert c["N3_shipped_ge_main"] == "n/a" and v == "pass"
 
 
+def test_narrow_n3_unknown_when_base_events_missing():
+    base = nj.facts_of("fleet8_main_1", narrow_truth(), [], pairs(300), fp=FP, end_why="laps_end")
+    assert base["events_missing"] and base["shipped"] == 0
+    c, v, _ = nj.judge_scene("fleet8", [nf("fleet8_keep_1")], [base])
+    assert c["N3_shipped_ge_main"] is None and v == "undetermined"
+
+
 def test_narrow_discard():
     f = nf("fleet8_keep_1")
     assert nj.discard(f) == []
@@ -301,6 +308,9 @@ def test_write_params_stops_on_missing_key(tmp_path):
      "rtf 0.7"),
     (3, {"run": "box_1", "rtf": 0.98, "end_why": "laps_end",
          "invalid": ["box pose not recorded or off by None m"]}, "0", "fail box_pose"),
+    (3, {"run": "box_1", "rtf": 0.7, "end_why": "laps_end",
+         "invalid": ["real-time factor 0.7 < 0.9", "box pose not recorded or off by None m"]}, "0",
+     "rtf 0.7"),
     (0, {"run": "box_1", "rtf": 0.98, "end_why": "interrupted", "invalid": []}, "0", "fail end"),
     (0, {"run": "box_1", "rtf": 0.98, "end_why": "laps_end", "invalid": []}, "1", "fail memstop"),
     (3, {"run": "f", "rtf": 0.95, "discard": ["run did not end normally (end_watch: None)"]}, "0", "fail end"),
@@ -349,6 +359,7 @@ def test_run_name_reruns_invalid_then_ok(tmp_path):
     r, names = run_name_with(tmp_path, [rtf_row(), ok_row()])
     assert "rc=0" in r.stdout, r.stdout + r.stderr
     assert names == ["box_1", "box_1.invalid_1", "wrapper.log"]
+    assert (tmp_path / "runs" / "box_1" / "DONE").exists()
 
 
 def test_run_name_invalid_three_times_is_undetermined(tmp_path):
@@ -365,7 +376,15 @@ def test_run_name_same_failure_twice_stops_cell(tmp_path):
     assert "rc=0" in r2.stdout and "skipped" in r2.stdout
 
 
-def test_run_name_skips_existing_folder(tmp_path):
+def test_run_name_skips_finished_folder(tmp_path):
     (tmp_path / "runs" / "box_1").mkdir(parents=True)
+    (tmp_path / "runs" / "box_1" / "DONE").write_text("x")
     r, _ = run_name_with(tmp_path, [])
     assert "rc=0" in r.stdout and "exists, skip" in r.stdout
+
+
+def test_run_name_reruns_unfinished_folder(tmp_path):
+    (tmp_path / "runs" / "box_1").mkdir(parents=True)
+    r, names = run_name_with(tmp_path, [ok_row()])
+    assert "rc=0" in r.stdout and "unfinished folder moved aside" in r.stdout
+    assert any(n.startswith("box_1.aborted_") for n in names) and "box_1" in names

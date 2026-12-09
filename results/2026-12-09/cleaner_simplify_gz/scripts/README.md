@@ -27,7 +27,7 @@
 | `run_all_narrow.sh` | 좁은 곳 묶음 13판 | |
 | `v7_cleaner_alone.yaml` | 상자 판 시나리오(pode3 혼자, 주문 0) | G9 그대로 |
 | `v7_p3_parked.yaml` | p3park 시나리오(pode1 P-3 · pode2 P-2 서 있음, 주문 0) | G9b 그대로 |
-| `test_judges.py` | 합성 입력 pytest 35개(판정 항목, 새 사건 문구, 파라미터 사본, 재시도 · 멈춤 규칙) | |
+| `test_judges.py` | 합성 입력 pytest 38개(판정 항목, 새 사건 문구, 파라미터 사본, 재시도 · 멈춤 규칙) | |
 
 ## 3. 뺀 것과 까닭
 
@@ -51,9 +51,9 @@
 - 판마다 판 전에 `free -m`(available < 3000 MB면 기다림), `nvidia-smi --query-gpu=name,driver_version --format=csv,noheader` 한 줄, 렌더링 변수, `$A/precheck.sh <도메인>`을 `wrapper.log`에 적는다. precheck rc ≠ 0이면 `STOP_ALL`을 쓰고 멈춘다.
 - 감시 도구와 bag을 launch 전에 띄운다. 옛 G9 판 bag 가운데 첫 `CLEAN_LAP_START`를 놓친 판(v2_1)이 있어서다(G9는 mover → launch → bag 차례).
 - 판 뒤 판정 도구 `--check`로 RTF를 재서 `wrapper.log`에 적는다.
-  - RTF < 0.9: 무효. `<판>.invalid_<k>`로 옮기고 같은 이름으로 다시 돈다(이름마다 두 번까지 다시 = 세 번까지). 무효 판은 실패로 세지 않는다. 세 번 무효면 그 이름은 판정 못 함.
+  - RTF < 0.9: 무효(다른 까닭이 함께 있어도). `<판>.invalid_<k>`로 옮기고 같은 이름으로 다시 돈다(이름마다 두 번까지 다시 = 세 번까지). 무효 판은 실패로 세지 않는다. 세 번 무효면 그 이름은 판정 못 함.
   - 그 밖의 실패(설정 실패, 비정상 끝, MEMSTOP, 상자 자세 기록 없음 · 0.01 m 넘게 다름, 판정 도구 오류): `<판>.fail_<시도>`로 옮기고 한 번 더 돈다. 같은 실패가 두 번이면 `STOP_<장면>_<칸>`(상자는 `STOP_box_box`)을 쓰고 그 칸의 남은 판을 띄우지 않는다(G9b run_native.sh 방식). 다른 실패 둘이면 그 이름만 판정 못 함.
-  - 이미 있는 판 폴더는 건너뛴다(끊긴 뒤 이어 돌기).
+  - 끝까지 돈 판 폴더에는 `DONE`을 쓴다. `DONE`이 있는 폴더는 건너뛰고(끊긴 뒤 이어 돌기), 없는 폴더(끊긴 판)는 `<판>.aborted_<시각>`으로 옮겨 다시 돈다. 끝 판정은 `DONE`이 있는 폴더만 읽는다.
 - `DRY_RUN=1`: 할 명령(precheck, flock, 감시 도구, bag, launch, 판정)과 칸 파라미터 사본의 `diff -u`만 찍는다. 판 폴더 · 잠금 · 프로세스를 만들지 않는다.
 - 판정 도구는 새 사건이 하나도 없는 판(main 동작)도 같은 항목으로 판정한다. 판정 못 함(None, `undetermined`)과 불합격(`fail`)을 나눠 적는다.
 
@@ -84,7 +84,7 @@
 | N2 교착 0 | 시험 칸 판 모두 `CLEAN_DEADLOCK` 0이고 900 s 안에 끝남 |
 | N3 출고 ≥ main | fleet8: 시험 칸 출고 평균 ≥ 기준 칸 출고 평균. p3park: 해당 없음(`n/a`) |
 
-시험 칸 판이 없으면 N1 · N2, 기준 칸 판이 없으면 N3이 판정 못 함이다. [추측] 지시의 "장면별 판정"을 바뀐 동작(시험 칸)에 거는 것으로 읽었다. 기준 칸 값은 판마다 표에 남는다.
+시험 칸 판이 없으면 N1 · N2, 기준 칸 판이 없거나 어느 판이든 사건 기록이 비면 N3이 판정 못 함이다. 판이 모두 버려진 장면도 판정 못 함으로 적는다. [추측] 지시의 "장면별 판정"을 바뀐 동작(시험 칸)에 거는 것으로 읽었다. 기준 칸 값은 판마다 표에 남는다.
 
 ### 끝 코드 (G9 · G9b 도구와 같은 뜻)
 
@@ -129,7 +129,7 @@ python3 -m pytest -q test_judges.py
 
 ## 8. 확인한 것 (Gazebo 없이)
 
-- [확정] `pytest test_judges.py`: 35 passed.
+- [확정] `pytest test_judges.py`: 38 passed.
 - [확정] 옛 판에 판정 도구를 돌려 값이 나온다. 옛 도구 값과 같다.
   - `box_judge.py g9/v1_1 g9/v2_1 g9/v3_1`: v1_1 · v2_1 pass(최소 몸 틈 40.8 · 42.0 mm, G9 analysis.jsonl `object_min_gap_mm`과 같음), v3_1은 다른 자리(wide) 상자라 B0 invalid, 끝 코드 4.
   - `narrow_judge.py g9b/fleet8_baseline_1 g9b/fleet8_stage1_1 g9b/p3park_baseline_1 --test stage1 --base baseline`: fleet8_baseline_1 접촉 0, 최소 몸 틈 87.4 mm, 출고 8, 덮음 0.986 · 0.869, 바퀴 305.2 s(G9b summary와 같음). fleet8 pass, p3park은 시험 칸 판이 없어 판정 못 함, 끝 코드 4.

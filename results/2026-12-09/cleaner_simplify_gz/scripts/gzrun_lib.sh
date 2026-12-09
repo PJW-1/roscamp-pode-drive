@@ -155,7 +155,8 @@ if rc not in (0, 3):
     print("fail analyze")
 elif not why:
     print("ok")
-elif all(w.startswith("real-time factor") for w in why):
+# RTF < 0.9 판은 다른 까닭이 함께 있어도 무효(실패로 세지 않음)
+elif any(w.startswith("real-time factor") for w in why):
     print(f"rtf {r.get('rtf')}")
 else:
     def key(w):
@@ -174,12 +175,14 @@ EOF
 
 # 판 이름 하나를 돈다. 무효(RTF < 0.9)면 같은 이름으로 RTF_RETRIES번까지 다시, 그 밖의 실패(설정 · 분석 오류 ·
 # 비정상 끝 · MEMSTOP · 상자 자세)는 한 번 더 돌고, 같은 실패가 두 번이면 그 칸을 멈춘다(STOP_<칸 키>).
-# 이미 있는 판 폴더는 건너뛴다(끊긴 뒤 이어 돌기). $1 판 이름 $2 칸 $3 시나리오 $4 칸 키
+# 끝 표시(DONE)가 있는 판 폴더는 건너뛰고, 없는 폴더는 .aborted_<시각>으로 옮겨 다시 돈다. $1 판 이름 $2 칸 $3 시나리오 $4 칸 키
 run_name() {
   local n=$1 cell=$2 scen=$3 key=$4 invalid=0 fail1="" try check rc res
   [ -e "$R/STOP_ALL" ] && { log "STOP_ALL: $(cat "$R/STOP_ALL")"; return 1; }
   [ -e "$R/STOP_$key" ] && { log "[$n] skipped: $key stopped ($(cat "$R/STOP_$key"))"; return 0; }
-  [ -e "$R/$n" ] && { log "[$n] exists, skip"; return 0; }
+  [ -e "$R/$n/DONE" ] && { log "[$n] exists, skip"; return 0; }
+  # 끝 표시가 없는 폴더는 끊긴 판: 옮기고 다시 돈다
+  [ -e "$R/$n" ] && { mv "$R/$n" "$R/$n.aborted_$(date +%m%d_%H%M%S)"; log "[$n] unfinished folder moved aside"; }
   for try in 1 2 3 4 5; do
     check=""; rc=""
     pre_run "$n" || { echo "precheck rc != 0 before $n" > "$R/STOP_ALL"; log "[$n] precheck failed: stop"; return 1; }
@@ -192,7 +195,7 @@ run_name() {
     fi
     log "[$n] try $try: $res check rc=${rc:-} $check"
     case $res in
-      ok) return 0 ;;
+      ok) date -Is > "$R/$n/DONE"; return 0 ;;
       rtf*)
         invalid=$((invalid + 1))
         mv "$R/$n" "$R/$n.invalid_$invalid"

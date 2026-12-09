@@ -38,8 +38,8 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
 done
 dirs=()
 for d in "$R"/box_*; do
-  case $d in *.invalid_*|*.fail_*) continue ;; esac
-  [ -d "$d/bag" ] && dirs+=("$d")
+  case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
+  [ -e "$d/DONE" ] && dirs+=("$d")
 done
 [ ${#dirs[@]} -gt 0 ] || { log "nothing to judge"; exit $status; }
 python3 "$JUDGE" "${dirs[@]}" --json "$R/analysis.jsonl" > "$R/judge.txt" 2> "$R/judge.err"; jrc=$?
