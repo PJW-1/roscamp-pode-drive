@@ -115,18 +115,20 @@ pode_judge() {
 
 # judge.log에는 시도마다 "== START <이름> ..." 줄과, 로봇마다 "== CELL <이름> <로봇> IDLE=<끝 코드> JUDGE=<끝 코드>" 줄을 남긴다.
 # 한 칸의 합격 = 그 이름의 마지막 START 뒤에 IDLE=0 JUDGE=0인 CELL 줄(3.1절: G12 · G11 합격과 상태 IDLE)
+# jlog: judge.log에 한 줄 더하고 화면에도 찍는다. 쓰지 못하면(디스크 참 등) 끝 코드 1이고 시도를 멈춘다
+jlog() { echo "$*" | tee -a $OUT/judge.log; [ ${PIPESTATUS[1]} = 0 ] || { echo "!!! judge.log에 쓰지 못했다. 시도를 멈춘다"; return 1; }; }
 
 # round5 <회차> <로봇...>: 5단계 한 회차(3.2 · 3.3절). 적은 순서대로 한 대씩 띄우고(앞 로봇 IDLE 뒤 다음) 기록을 판정한다.
 # 하나라도 합격이 아니면 그 자리에서 서고 뒤 로봇은 켜지 않는다. 켠 로봇은 그대로 둔다(출력을 보고 3.1절 규칙대로 정한 뒤 down_all)
 round5() {
   local n=$1 r s w j; shift
-  echo "== START s5_n$n $(date +%H:%M:%S) 로봇 $*" | tee -a $OUT/judge.log
+  jlog "== START s5_n$n $(date +%H:%M:%S) 로봇 $*" || return 1
   for r in "$@"; do
     s=${SLOT[$r]}
-    pode_start $r ${XY[$s]} || { echo "== CELL s5_n$n $r START=실패" | tee -a $OUT/judge.log; return 1; }
+    pode_start $r ${XY[$s]} || { jlog "== CELL s5_n$n $r START=실패"; return 1; }
     pode_wait_idle $r; w=$?
     pode_judge $r s5_n$n $s; j=$?
-    echo "== CELL s5_n$n $r IDLE=$w JUDGE=$j" | tee -a $OUT/judge.log
+    jlog "== CELL s5_n$n $r IDLE=$w JUDGE=$j" || return 1
     [ $w = 0 ] && [ $j = 0 ] || { echo "!!! 회차 $n $r: IDLE 끝 코드 $w, 판정 끝 코드 $j. 뒤 로봇은 켜지 않았다" | tee -a $OUT/judge.log; return 1; }
   done
   echo "== 회차 $n 끝: 모두 합격" | tee -a $OUT/judge.log
@@ -139,7 +141,8 @@ judge_sum() {
   while [ $# -gt 0 ] && [ "$1" != -- ]; do nums+=("$1"); shift; done; shift; robots=("$@")
   for n in "${nums[@]}"; do for r in "${robots[@]}"; do
     line=$(awk -v t="$pre$n" -v r="$r" '$1 == "==" && $2 == "START" && $3 == t { c = "" }
-      $1 == "==" && $2 == "CELL" && $3 == t && $4 == r { c = $0 } END { print c }' $OUT/judge.log 2> /dev/null)
+      $1 == "==" && $2 == "START" && $3 == t { st = 1 }
+      st && $1 == "==" && $2 == "CELL" && $3 == t && $4 == r { c = $0 } END { print c }' $OUT/judge.log 2> /dev/null)
     echo "$pre$n $r: ${line:-없음}"
     [[ $line == *" IDLE=0 JUDGE=0" ]] || rc=1
   done; done
@@ -284,11 +287,11 @@ round5 3 pode2 pode3 && down_all pode3 pode2
 # swap1 <로봇> <시작 좌표로 줄 자리> <번호>: 몸은 SLOT 자리 그대로, 시작 좌표만 바꿔 띄우고 판정한 뒤 내린다
 swap1() {
   local r=$1 claim=$2 n=$3 s=${SLOT[$1]} w j
-  echo "== START swap_s$n $(date +%H:%M:%S) 자리 바꿈: $r 몸 $s, 시작 좌표 $claim(${XY[$claim]})" | tee -a $OUT/judge.log
-  pode_start $r ${XY[$claim]} || { echo "== CELL swap_s$n $r START=실패" | tee -a $OUT/judge.log; return 1; }
+  jlog "== START swap_s$n $(date +%H:%M:%S) 자리 바꿈: $r 몸 $s, 시작 좌표 $claim(${XY[$claim]})" || return 1
+  pode_start $r ${XY[$claim]} || { jlog "== CELL swap_s$n $r START=실패"; return 1; }
   pode_wait_idle $r; w=$?
   pode_judge $r swap_s$n $s --swap; j=$?
-  echo "== CELL swap_s$n $r IDLE=$w JUDGE=$j" | tee -a $OUT/judge.log
+  jlog "== CELL swap_s$n $r IDLE=$w JUDGE=$j" || { pode_down ${SSH[$r]}; return 1; }
   pode_down ${SSH[$r]} || { echo "!!! $r 내리기 확인 실패: 다음 판으로 가지 않는다(1.4절로 본다)"; return 1; }
   [ $w = 0 ] && [ $j = 0 ]
 }
@@ -487,6 +490,7 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
   - `pode_wait_idle`: 상태가 계속 LOCALIZING일 때 `IDLE_S=5`로 7 s 뒤 끝 코드 1.
   - `batt_ok`: 87.5 %는 끝 코드 0, 42 %와 읽지 못함은 끝 코드 1.
   - 같은 회차를 다시 돌 때(12-10 01:26): 1회차 전부 합격 뒤 다시 돈 시도에서 pode2가 IDLE 시간 초과(판정 줄은 합격)로 서면 `judge_sum`이 pode2 칸 `IDLE=1`, 나머지 두 칸 `없음`으로 끝 코드 1(앞 시도의 합격을 세지 않음). 다시 전부 합격하면 `모두 합격`. 자리 바꿈 판을 다시 돌다 기록 가져오기가 실패하면 `JUDGE=2`로 끝 코드 1.
+  - (12-10 01:28) `START` 없이 `CELL` 줄만 있는 기록은 `없음`으로 끝 코드 1. `judge.log`를 쓸 수 없게 하면(같은 이름의 폴더) `round5` · `swap1`이 `!!! judge.log에 쓰지 못했다`로 서고 로봇을 띄우지 않았다.
 - 로봇에서는 돌리지 않았다. 실물 `ps` 출력과 실물 launch 기록 줄은 내일 첫 `pode_ps` · 첫 판정에서 처음 확인된다.
 
 ## 11. 바뀐 기록
@@ -506,3 +510,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
   - `stack_check.sh stop`: pid 파일 그룹이 살아 있는데 키트 폴더의 우리 launch가 아니면 로봇 `stop.sh`를 부르지 않는다(`stop.sh`는 명령 줄만 봐서 다른 폴더의 같은 launch에 TERM을 보낼 수 있었다).
   - `stack_check.sh`: 우리 것이 아닌 같은 launch · bag 녹화는 `OTHER_RE`와 상관없이 "그 밖의 ROS 프로세스"로 센다(명령 줄 경로가 낯선 키트 밖 녹화기만 돌 때 "스택 없음"이 나오던 것).
   - 실행서: 시도마다 `== START`, 로봇마다 `== CELL ... IDLE=<끝 코드> JUDGE=<끝 코드>`를 남기고, `judge_sum`은 마지막 시도의 칸만 IDLE · 판정 둘 다 0일 때 합격으로 센다(IDLE 시간 초과와 앞 시도의 합격을 합격으로 세던 것). 3.1절 표의 G11 기준도 판정 스크립트대로 "믿음 줄 모두"로 맞췄다.
+- 2026-12-10 새벽(Codex 2차 재검토 뒤, 지적 2건 모두 확인): `judge_sum`은 그 이름의 `START` 줄이 있어야 칸을 센다. `round5` · `swap1`은 `judge.log`에 `START` · `CELL`을 쓰지 못하면 멈춘다(`jlog`).
