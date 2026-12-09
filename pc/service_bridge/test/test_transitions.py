@@ -20,7 +20,7 @@ ALLOWED = {
     "FILLING": {"FILLING_PAUSE", "TRANSPORTING", "SHIPPED", "PARTIAL", "HELD", "CANCELLED",
                 "RECEIVED"},
     "FILLING_PAUSE": {"FILLING", "TRANSPORTING", "SHIPPED", "PARTIAL", "HELD", "CANCELLED",
-                      "RECEIVED"},
+                      "RECEIVED", "ASSIGNED"},
     "TRANSPORTING": {"SHIPPED", "PARTIAL", "HELD"},
     "HELD": {"SHIPPED", "PARTIAL", "RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE",
              "TRANSPORTING", "CANCELLED"},
@@ -77,3 +77,10 @@ def test_rejection_keeps_normal_reports(prev, new, reason, robot):
 
 def test_rejection_follows_the_table_first():
     assert rejection("SHIPPED", "FILLING", "", "pode1") == "NOT_ALLOWED"
+
+
+@pytest.mark.parametrize("cur_robot, ok", [("", True), ("r1", False)])
+def test_rejection_filling_pause_to_assigned_needs_empty_current_robot(cur_robot, ok):
+    # 재배정 대기에서 접수됨 · 배정됨이 합쳐진 보고(C-03 R1)
+    assert rejection("FILLING_PAUSE", "ASSIGNED", "", "r2", cur_robot=cur_robot) == \
+        ("" if ok else "NOT_ALLOWED")

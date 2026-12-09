@@ -27,8 +27,9 @@ _ALLOWED = {
                            "HELD", "CANCELLED", "RECEIVED"}),
     "FILLING": frozenset({"FILLING_PAUSE", "TRANSPORTING", "SHIPPED", "PARTIAL", "HELD",
                           "CANCELLED", "RECEIVED"}),
+    # FILLING_PAUSE → ASSIGNED는 재배정 대기(로봇 없음)에서 접수됨 · 배정됨이 합쳐진 보고만(C-03 R1)
     "FILLING_PAUSE": frozenset({"FILLING", "TRANSPORTING", "SHIPPED", "PARTIAL", "HELD",
-                                "CANCELLED", "RECEIVED"}),
+                                "CANCELLED", "RECEIVED", "ASSIGNED"}),
     "TRANSPORTING": frozenset({"SHIPPED", "PARTIAL", "HELD"}),
     # HELD → CANCELLED는 개발자 강제 종료(OPERATOR_ABORT)만, HELD → FILLING_PAUSE는 로봇을 비운
     # 재배정 대기만(U-02 · U-03, 2026-12-08). 조건은 rejection이 가린다
@@ -48,17 +49,21 @@ def is_allowed(current: str, new: str) -> bool:
     return current == new or new in _ALLOWED[current]
 
 
-def rejection(prev: str, new: str, reason: str, robot_id: str) -> str:
+def rejection(prev: str, new: str, reason: str, robot_id: str, cur_robot: str = "") -> str:
     """보고를 반영하지 않을 이유. 반영해도 되면 빈 문자열, 아니면 "NOT_ALLOWED".
 
+    robot_id는 보고의 로봇, cur_robot은 DB 운반 건의 지금 로봇(없으면 "").
     순서: 전이 표 → HELD → CANCELLED는 사유가 OPERATOR_ABORT여야 함 →
-    HELD → FILLING_PAUSE는 로봇이 비어 있어야 함(재배정 대기).
+    HELD → FILLING_PAUSE는 로봇이 비어 있어야 함(재배정 대기) →
+    FILLING_PAUSE → ASSIGNED는 지금 로봇이 비어 있어야 함(재배정 대기).
     """
     if not is_allowed(prev, new):
         return "NOT_ALLOWED"
     if prev == "HELD" and new == "CANCELLED" and reason != "OPERATOR_ABORT":
         return "NOT_ALLOWED"
     if prev == "HELD" and new == "FILLING_PAUSE" and robot_id != "":
+        return "NOT_ALLOWED"
+    if prev == "FILLING_PAUSE" and new == "ASSIGNED" and cur_robot != "":
         return "NOT_ALLOWED"
     return ""
 
