@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""갈래 CSV를 표로: python3 summarize.py <원자료 폴더>"""
+"""갈래 CSV를 표로: python3 summarize.py <원자료 폴더> [갈래 ...] (갈래를 안 주면 셋 다)"""
 import csv
 import math
 import statistics
@@ -12,12 +12,19 @@ import plan_time as pt  # noqa: E402
 VARIANTS = ("navfn", "lattice_pad0", "lattice_pad001")
 SHORT = {"navfn": "NavFn", "lattice_pad0": "L·0", "lattice_pad001": "L·0.01"}
 INCOMPLETE = set()
+MISSING = {}
 
 
-def load(folder: Path) -> dict:
+def load(folder: Path, variants=VARIANTS) -> dict:
+    """이번 판에 돌린 갈래만 읽는다. CSV가 없는 갈래는 MISSING에 끝 코드와 함께 적는다."""
     out = {}
-    for v in VARIANTS:
+    MISSING.clear()
+    for v in variants:
         path = folder / f"{v}.csv"
+        if not path.exists():
+            rc = folder / f"{v}.rc"
+            MISSING[v] = rc.read_text().strip() if rc.exists() else "없음"
+            continue
         if path.exists():
             with open(path, encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
@@ -41,6 +48,8 @@ def table(data: dict) -> str:
              "| 갈래 | 호출 | 실패 호출 | 실패 다리 | p50 ms | p95 ms | 최대 ms | 길이 합 m |",
              "|---|---|---|---|---|---|---|---|"]
     legs = list(dict.fromkeys(r["leg"] for v in vs for r in data[v]))
+    for v, rc in MISSING.items():
+        lines.append(f"| {SHORT[v]} (결과 없음, rc={rc}) | - | - | - | - | - | - | - |")
     for v in vs:
         rows = data[v]
         s = pt.summarize(rows)
@@ -76,5 +85,9 @@ def errors(data: dict) -> str:
 
 
 if __name__ == "__main__":
-    d = load(Path(sys.argv[1]))
+    picked = sys.argv[2:] or list(VARIANTS)
+    bad = [v for v in picked if v not in VARIANTS]
+    if len(sys.argv) < 2 or bad:
+        sys.exit(f"usage: summarize.py FOLDER [{' '.join(VARIANTS)}]")
+    d = load(Path(sys.argv[1]), picked)
     print(table(d) + "\n" + errors(d))

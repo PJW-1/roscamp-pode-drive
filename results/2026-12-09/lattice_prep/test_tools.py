@@ -54,3 +54,15 @@ def test_a_variant_without_rc_0_is_marked_incomplete(tmp_path):
     text = sm.table(sm.load(tmp_path))
     assert "| NavFn | 1 |" in text
     assert "| L·0 (불완전) |" in text and "| L·0.01 (불완전) |" in text
+
+
+def test_only_the_named_variants_are_summarized_and_a_missing_csv_shows(tmp_path):
+    row = {"leg": "A->B", "ok": "True", "plan_ms": "1.0", "length_m": "0.5", "error_code": "0", "error_msg": ""}
+    _write(tmp_path, "navfn", [row], 0)
+    _write(tmp_path, "lattice_pad0", [row], 0)  # 지난 판이 남긴 것
+    (tmp_path / "lattice_pad001.rc").write_text("2\n")  # CSV 없이 실패
+    sm.INCOMPLETE.clear()
+    text = sm.table(sm.load(tmp_path, ["navfn", "lattice_pad001"]))
+    assert "L·0 |" not in text and "| L·0 " not in text
+    assert "| NavFn | 1 |" in text
+    assert "| L·0.01 (결과 없음, rc=2) |" in text

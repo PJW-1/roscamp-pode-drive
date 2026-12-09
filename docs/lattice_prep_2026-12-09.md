@@ -47,7 +47,7 @@ Nav2 기본값을 그대로 쓰고 넷만 준다.
 | `allow_unknown` | `true` | NavFn 값을 옮겼다(Nav2 기본도 true) |
 
 - "기본값 그대로"에서 벗어난 것은 `tolerance` 하나다.
-- Lattice는 켤 때 거리 휴리스틱 표를 미리 계산한다. PC(i7-10750H)에서도 planner_server 설정에 약 7 s가 걸렸다(헤드리스 판 기록). Pi 4에서는 더 길어지므로 측정 순서 4번에서 잰다.
+- Lattice는 켤 때 거리 휴리스틱 표를 미리 계산한다. PC(i7-10750H)에서도 planner_server의 Lattice 설정에 4.6 ~ 6.7 s가 걸렸다(도구 시험 6.7 s, 본판 5.1 · 4.6 s). Pi 4에서는 더 길어지므로 측정 순서 4번에서 잰다.
 
 ## 3. 헤드리스 비교 (PC)
 
@@ -60,18 +60,19 @@ Nav2 기본값을 그대로 쓰고 넷만 준다.
 | Lattice(다각형, padding 0.01) | 0 | 6.8 | 188.5 | 267.7 | 19.759 |
 
 - 두 Lattice 갈래 모두 판 전 기준(실패 다리 0, PC p95 ≤ 250 ms)을 맞아 Pi 4 측정 후보다.
-- 경로가 일곱 다리에서 0.2 ~ 1.8 m 더 길다. 진단(기준 밖)에서 원인은 Nav2 기본 `rotation_penalty: 5.0`으로 확인했다. 0.5로 낮추면 길이 합이 14.757 m, p95가 56.2 ms로 줄었다. 바꿀지는 2차에서 정한다(결과 README의 진단 절).
+- 경로가 일곱 다리에서 0.2 ~ 1.8 m 더 길다. 진단(기준 밖, Lattice 0)에서 Nav2 기본 `rotation_penalty: 5.0`을 0.5로 낮추면 다섯 다리(E-2↔E-3, O_OUT->E-3, O_IN->E-2, Q2->GAP_S)의 우회가 없어지고, 길이 합이 14.757 m, p95가 56.2 ms로 줄었다. 다만 `O_OUT->O_IN`은 그대로이고 `M_E->Q2`는 더 길어져서, 모든 우회가 이 값 때문은 아니다. 바꿀지는 2차에서 정한다(결과 README의 진단 절).
 
 ## 4. Pi 4 측정 순서 (실물 세션, 사용자)
 
-로봇에는 아무것도 설치하지 않은 상태에서 시작한다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
+로봇에 새로 설치하지 않은 상태에서 시작한다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
 
-1. 패키지 확인(로봇, `source ~/nav2fleet_real/env.sh` 뒤): `ros2 pkg prefix nav2_smac_planner`. 없으면 여기서 멈춘다. 설치(`sudo apt install ros-jazzy-nav2-smac-planner`)는 사용자가 정한다.
-2. 배포는 사용자 말이 있을 때만 한다. 이 브랜치나, 이 브랜치가 병합된 main을 배포한다. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>`를 치고, 로봇에서 `cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && colcon build`를 친다. 확인: `ls $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/lattice/diff_r015_res0025.json`.
+1. 패키지 확인(로봇, 배포 전이므로 ROS 기본 환경만): `source /opt/ros/jazzy/setup.bash && ros2 pkg prefix nav2_smac_planner`. 없으면 여기서 멈춘다. 설치(`sudo apt install ros-jazzy-nav2-smac-planner`)는 사용자가 정한다.
+2. 배포는 사용자 말이 있을 때만 한다. 이 브랜치나, 이 브랜치가 병합된 main을 배포한다. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>`를 치고, 로봇에서 `cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && colcon build`를 친다. 확인(새 터미널에서 `source ~/nav2fleet_real/env.sh` 뒤): `ls $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/lattice/diff_r015_res0025.json`.
 3. 기록을 켠다.
    - 판 bag: `~/nav2fleet_real/bag_record.sh start pode1 lattice_pi4`
    - CPU: `python3 ~/nav2fleet_real/cpu_log.py --out ~/nav2fleet_real/logs/cpu_lattice_pi4.csv --interval 1 &` (planner_server는 Nav2 컨테이너 `component_container` 안에 있다)
    - PC에서 RViz를 띄우고 `/pode1/plan`을 본다.
+   - PC에 결과 폴더를 만든다: `mkdir -p results/<날짜>/lattice_pi4` (plan_time.py는 폴더를 만들지 않는다)
 4. 갈래마다 아래를 한 번씩 한다. 순서는 `navfn` → `lattice_pad0` → `lattice_pad001`이다.
 
    | 갈래 | 로봇 시작 명령 |
@@ -81,10 +82,12 @@ Nav2 기본값을 그대로 쓰고 넷만 준다.
    | `lattice_pad001` | `PLANNER=lattice GLOBAL_FOOTPRINT=poly GLOBAL_PAD=0.01 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708` |
 
    1. 로봇을 P-1(0.12, 0.10, 북쪽)에 두고 시작한다.
-   2. 켜는 시간: `logs/launch_*.log`에서 `Configuring GridBased`부터 `Configured plugin GridBased of type SmacPlannerLattice`까지의 시각 차를 적는다. "Failed to"나 active가 되지 못한 노드가 있으면 그 갈래는 멈추고 기록한다.
+   2. 켜는 시간: 실물 launch 기록은 warn 수준이라 `Configuring` 같은 INFO 줄이 남지 않는다. 그래서 start.sh부터 planner_server가 active가 될 때까지를 잰다. start.sh를 치기 바로 전에 로봇의 다른 터미널(`cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤)에서 아래를 띄운다. `ros2` 명령 자체가 1 ~ 2 s 걸리므로 몇 초 단위로만 본다. NavFn 갈래도 같은 방법으로 재서 차이를 본다.
+      `t0=$(date +%s); for i in $(seq 120); do ros2 lifecycle get /pode1/planner_server 2>/dev/null | grep -q '^active' && break; sleep 1; done; echo "$(( $(date +%s) - t0 )) s"`
+      start.sh가 실패하거나, `logs/launch_*.log`에 "Failed to"가 있거나, 위 명령이 120번 안에 끝나지 않으면 그 갈래는 멈추고 기록한다.
    3. 고른 것이 맞는지(로봇의 다른 터미널, `cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤): `ros2 param get /pode1/planner_server GridBased.plugin`, `ros2 param get /pode1/global_costmap/global_costmap footprint_padding`.
    4. 메모리: `ps -o rss= -p $(pgrep -f component_container | head -1)`를 측정 앞뒤에 적는다.
-   5. PC(새 터미널, `SUPER=1 source tools/real_pode/pc_env.sh` 뒤): `python3 tools/real_pode/plan_time.py --ns pode1 --repeat 20 --label <갈래> --out results/<날짜>/lattice_pi4/<갈래>.csv`. 파일 이름은 갈래 이름 그대로 둔다(요약 도구가 그 이름을 읽는다).
+   5. PC(새 터미널, `SUPER=1 source tools/real_pode/pc_env.sh` 뒤): `python3 tools/real_pode/plan_time.py --ns pode1 --repeat 20 --label <갈래> --out results/<날짜>/lattice_pi4/<갈래>.csv; echo $? > results/<날짜>/lattice_pi4/<갈래>.rc`. 파일 이름은 갈래 이름 그대로 둔다(요약 도구가 그 이름과 끝 코드 `.rc`를 읽고, `.rc`가 0이 아니거나 없으면 "불완전"으로 적는다). 끝 코드가 0이 아니면 다음 갈래로 가지 않고 기록한다.
    6. `~/nav2fleet_real/stop.sh`
 5. 요약(PC): `python3 results/2026-12-09/lattice_prep/summarize.py results/<날짜>/lattice_pi4`. 계획 시간은 서버가 돌려준 `planning_time`이라 망 시간이 들어가지 않는다(망 시간까지 든 값은 CSV의 `wall_ms`).
 6. 끝나면 bag과 CPU 기록을 끄고 PC로 가져온다(`bag_record.sh stop`, `kill %1`).

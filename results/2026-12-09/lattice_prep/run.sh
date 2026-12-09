@@ -19,8 +19,11 @@ if ros2 topic list 2>/dev/null | grep -q '^/pode'; then
 fi
 mkdir -p "$out" || exit 1
 pg=
-# 내가 띄운 launch 그룹만 끈다(도중에 끊겨도)
+mp=
+# 내가 띄운 launch 그룹과 측정만 끈다(도중에 끊겨도)
 cleanup() {
+  # 뒤에서 돈 측정은 SIGINT를 무시하므로 TERM으로 끈다
+  [ -z "$mp" ] || { kill -TERM "$mp" 2>/dev/null; wait "$mp" 2>/dev/null; mp=; }
   [ -n "$pg" ] || return 0
   kill -INT -- "-$pg" 2>/dev/null
   for _ in $(seq 20); do kill -0 "$pg" 2>/dev/null || break; sleep 0.5; done
@@ -31,7 +34,8 @@ cleanup() {
 }
 trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
-for v in ${VARIANTS:-navfn lattice_pad0 lattice_pad001}; do
+variants=${VARIANTS:-navfn lattice_pad0 lattice_pad001}
+for v in $variants; do
   # 지난 판의 결과가 이번 판으로 읽히지 않게 지운다
   rm -f "$out/$v.csv" "$out/$v.table.md" "$out/$v.rss" "$out/$v.rc"
   python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml" || exit 1
@@ -48,15 +52,22 @@ for v in ${VARIANTS:-navfn lattice_pad0 lattice_pad001}; do
     # 판정에 쓰지 않는 기록: planner_server 메모리(KB)
     pp=$(pgrep -g "$pg" -f 'nav2_planner/planner_server' | head -1)
     [ -z "$pp" ] || echo "rss_kb_before $(ps -o rss= -p "$pp")" > "$out/$v.rss"
+    # 측정은 뒤에서 돌리고 wait로 기다린다(신호가 오면 trap이 바로 돈다)
     python3 "$repo/tools/real_pode/plan_time.py" --ns pode1 --repeat "$repeat" --label "$v" \
-      --out "$out/$v.csv" > "$out/$v.table.md" 2> "$out/$v.plan_time.log"
+      --out "$out/$v.csv" > "$out/$v.table.md" 2> "$out/$v.plan_time.log" &
+    mp=$!
+    wait "$mp"
     rc=$?
+    mp=
     echo "$rc" > "$out/$v.rc"
     echo "$v plan_time rc=$rc"
     [ -z "$pp" ] || echo "rss_kb_after $(ps -o rss= -p "$pp")" >> "$out/$v.rss"
   else
     echo "$v planner_server not active in 60 s"
+    echo "not_active" > "$out/$v.rc"
   fi
   cleanup || exit 4
 done
-python3 "$here/summarize.py" "$out" > "$out/summary.md" && cat "$out/summary.md"
+# 이번에 돌린 갈래만 요약한다(폴더에 남은 다른 갈래의 지난 결과는 읽지 않는다)
+# shellcheck disable=SC2086
+python3 "$here/summarize.py" "$out" $variants > "$out/summary.md" && cat "$out/summary.md"
