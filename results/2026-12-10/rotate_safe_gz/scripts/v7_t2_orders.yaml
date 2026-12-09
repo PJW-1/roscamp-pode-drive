@@ -1,0 +1,20 @@
+# 회전 안전 판 운반 장면(tfix · tnav): 운반 로봇 둘(pode1 P-3, pode2 P-2), 청소 로봇 없음, 주문 2건. 시각은 Gazebo 시계 0부터.
+# 판 끝은 cart_mover.py가 ORDER_SHIPPED 2건을 보고 정한다(monitor:=false). 카트는 cart_mover.py가 판 처음에 놓는다.
+map: v7
+seed: 65
+timeout_s: 900
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-001, items: {A: 1, C: 1}}
+  - {at_s: 20, id: R-002, items: {B: 1}}
+robots:
+  pode1: {start: P-3}
+  pode2: {start: P-2}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 2
+  orders_partial: 0
+  orders_held: 0
