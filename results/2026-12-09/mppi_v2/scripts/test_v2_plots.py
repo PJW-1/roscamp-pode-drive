@@ -63,6 +63,10 @@ def test_required_legs_from_scene(tmp_path):
     cfg = tmp_path / "s.yaml"
     cfg.write_text("legs:\n- name: a\n- name: b\nscenarios:\n  s: []\n", encoding="utf-8")
     assert vp.scene_legs(str(cfg), [{"leg": "a"}]) == ["a", "b"]
+    # 장면 파일이 없으면 기록 합집합으로 대신하지 않고 멈춤
+    import pytest
+    with pytest.raises(FileNotFoundError):
+        vp.scene_legs(str(tmp_path / "없음.yaml"), [{"leg": "a"}])
     # 장면에 legs가 없으면(한 구간 장면) 기록에 나온 이름
     cfg2 = tmp_path / "t.yaml"
     cfg2.write_text("scenarios:\n  s: []\n", encoding="utf-8")
@@ -139,3 +143,9 @@ def test_no_pick_is_null(tmp_path):
     data = json.loads((out / "C1_picks.json").read_text())
     assert data["median"][CAND] is None
     assert (out / "C1_median.png").exists()
+
+
+def test_limits_pad_shows_near_shelves():
+    leg_ = {"truth": [[0, 0.5, 0.5, 0]], "goal": {"x": 0.5, "y": 0.5}, "start_cfg": {"x": 0.5, "y": 0.5}}
+    (x0, x1), (y0, y1) = vp.trajectory_limits([[leg_]], [])
+    assert x0 <= 0.5 - vp.PAD and x1 >= 0.5 + vp.PAD and vp.PAD >= 0.2

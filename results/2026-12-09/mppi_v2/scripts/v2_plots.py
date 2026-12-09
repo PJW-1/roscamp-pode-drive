@@ -22,6 +22,7 @@ COLORS = ["tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple"]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 ARENA = os.path.join(REPO, "pc", "fleet_core", "fleet_core", "data", "fleet_map_v7.yaml")
 WALL = 0.05
+PAD = 0.2  # 궤적 둘레 여유(m): 가까운 벽 · 진열대가 보이게
 
 
 def arena_rects(path=ARENA):
@@ -36,8 +37,11 @@ def arena_rects(path=ARENA):
 
 
 def scene_legs(config, legs):
-    """완비 판에 있어야 할 구간 이름: 장면 yaml의 legs, 없으면 기록에 나온 이름."""
-    sc = yaml.safe_load(open(config, encoding="utf-8")) if config and os.path.exists(config) else {}
+    """완비 판에 있어야 할 구간 이름: 장면 yaml의 legs, legs가 없는 한 구간 장면이면 기록에 나온 이름.
+    장면 파일이 없으면 멈춤(기록 합집합으로 대신하면 빠진 구간을 못 봄)."""
+    if not config or not os.path.exists(config):
+        raise FileNotFoundError(f"장면 파일 없음: {config!r}")
+    sc = yaml.safe_load(open(config, encoding="utf-8"))
     names = [x["name"] for x in (sc or {}).get("legs") or [] if "name" in x]
     return names or sorted({d["leg"] for d in legs})
 
@@ -205,8 +209,7 @@ def trajectory_limits(columns, obs):
         ys += [p[1] for p in o["path"]]
     if not xs:
         return (0, 1), (0, 1)
-    pad = 0.1
-    return (min(xs) - pad, max(xs) + pad), (min(ys) - pad, max(ys) + pad)
+    return (min(xs) - PAD, max(xs) + PAD), (min(ys) - PAD, max(ys) + PAD)
 
 
 def plot_cell(cell, ctrls, picked, obs, mode, out_png):
@@ -259,7 +262,7 @@ def run_cell(root, cell, out, modes):
     ctrls = list(dict.fromkeys([RPP] + info["controllers"]))
     cfg = info.get("config", "")
     all_legs = scene_legs(cfg, legs)
-    obs = load_obstacles(cfg, info["scenario"]) if os.path.exists(cfg) else []
+    obs = load_obstacles(cfg, info["scenario"])
     all_picks = {}
     for mode in modes:
         picked = {}

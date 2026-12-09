@@ -522,9 +522,14 @@ def stage_v3(cands, prev=None, v1b=None):
     if prev and stall:
         v2 = prev["verdict"]["cands"]
         if v2 and all(stall_key(j) in j["failed_items"] for j in v2.values()):
-            v1b_pick = ((v1b or {}).get("verdict", {}).get("stage") or {}).get("pick")
-            if v1b_pick:
-                res["text"] += f" → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채웠지만 {short(v1b_pick)}가 시연 기준 통과라 V4로 감(10.3절 3번)"
+            st = (v1b or {}).get("verdict", {}).get("stage") or {}
+            v1b_grade = ((v1b or {}).get("verdict", {}).get("cands") or {}).get(st.get("cand"), {}).get("grade")
+            if v1b is None:
+                res["text"] += " → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b 결과를 안 받아 멈춤 여부 판정 못 함(--prev-v1b, 10.3절 3번)"
+            elif st.get("pick"):
+                res["text"] += f" → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채웠지만 {short(st['pick'])}가 시연 기준 통과라 V4로 감(10.3절 3번)"
+            elif v1b_grade != "미달":
+                res["text"] += f" → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b가 {v1b_grade or '판정 못 함'}이라 V1b 보충 먼저(10.2절)"
             else:
                 res["text"] = "같은 실패 두 번: v2 멈춤 (A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b도 통과 아님)"
                 res["same_twice"] = True

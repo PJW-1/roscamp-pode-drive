@@ -267,17 +267,18 @@ def test_v3_same_failure_twice(tmp_path):
     v2 = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"stall": 11.0}})
     prev = {"verdict": {"cands": va.judge_all(v2, {}, SC)}}
     v3 = _two([A3], {A3: {"stall": 11.0}})
-    res = va.stage_v3(va.judge_all(v3, {}, SC, demo=True), prev)
+    v1b_bad = {"verdict": {"stage": {"pick": None, "cand": V1B}, "cands": {V1B: {"grade": "미달"}}}}
+    res = va.stage_v3(va.judge_all(v3, {}, SC, demo=True), prev, v1b_bad)
     assert res.get("same_twice") and "같은 실패 두 번" in res["text"]
     # 이전 판 하나가 다른 항목이면 아님
     prev["verdict"]["cands"][C2]["failed_items"] = ["3"]
-    assert not va.stage_v3(va.judge_all(v3, {}, SC, demo=True), prev).get("same_twice")
+    assert not va.stage_v3(va.judge_all(v3, {}, SC, demo=True), prev, v1b_bad).get("same_twice")
     # A3 통과(시연 기준)
     assert va.stage_v3(va.judge_all(_two([A3]), {}, SC, demo=True), prev)["pick"] == A3
     # V3 후보가 접촉(시연 2번)으로만 못 채우면 같은 실패 아님
     v3c = _two([A3], {A3: {"contact": True}})
     prev["verdict"]["cands"][C2]["failed_items"] = ["2"]
-    assert not va.stage_v3(va.judge_all(v3c, {}, SC, demo=True), prev).get("same_twice")
+    assert not va.stage_v3(va.judge_all(v3c, {}, SC, demo=True), prev, v1b_bad).get("same_twice")
 
 
 def _one(c, scene, **kw):
@@ -496,5 +497,22 @@ def test_v3_same_twice_but_v1b_passed_goes_v4():
     res = va.stage_v3(v3, prev, v1b_ok)
     assert not res.get("same_twice") and "V4로 감" in res["text"] and "v2 멈춤" not in res["text"], res
     # V1b가 통과가 아니면 그대로 멈춤
-    res2 = va.stage_v3(v3, prev, {"verdict": {"stage": {"pick": None}}})
+    res2 = va.stage_v3(v3, prev, {"verdict": {"stage": {"pick": None, "cand": V1B}, "cands": {V1B: {"grade": "미달"}}}})
     assert res2.get("same_twice")
+
+
+def test_v3_same_twice_needs_definite_v1b_fail():
+    v2 = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"stall": 11.0}})
+    prev = {"verdict": {"cands": va.judge_all(v2, {}, SC)}}
+    v3 = va.judge_all(_two([A3], {A3: {"stall": 11.0}}), {}, SC, demo=True)
+    # V1b 결과를 안 주면 멈춤으로 단정하지 않음
+    r = va.stage_v3(v3, prev, None)
+    assert not r.get("same_twice") and "V1b" in r["text"], r
+    # V1b가 판정 못 함(보충 전)이면 멈춤이 아님
+    unk = {"verdict": {"stage": {"pick": None, "cand": V1B},
+                       "cands": {V1B: {"grade": "판정 못 함(구간 모자람)"}}}}
+    r = va.stage_v3(v3, prev, unk)
+    assert not r.get("same_twice") and "보충" in r["text"], r
+    # V1b 미달로 확정이면 멈춤
+    bad = {"verdict": {"stage": {"pick": None, "cand": V1B}, "cands": {V1B: {"grade": "미달"}}}}
+    assert va.stage_v3(v3, prev, bad).get("same_twice")
