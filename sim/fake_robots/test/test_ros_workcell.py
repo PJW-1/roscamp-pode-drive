@@ -18,7 +18,8 @@ C = load_contract(CONTRACT)
 
 
 class Cell:
-    def __init__(self, harness, tmp_path, node_params=None, **scenario):
+    def __init__(self, harness, tmp_path, node_params=None, mode="NORMAL", **scenario):
+        """mode: 관제처럼 담기 전에 두 팔에 보낼 운영 모드(IR-72). None이면 보내지 않는다."""
         import rclpy.node
         from fake_robots.fake_workcell_node import FakeWorkcellNode
         scn = write_scenario(tmp_path, **scenario)
@@ -28,6 +29,9 @@ class Cell:
         self.probe = probe
         self.client = ActionClient(probe, FillBasket, C.name("fill_basket"))
         assert self.client.wait_for_server(10.0)
+        if mode is not None:
+            for arm in ("arm_left", "arm_right"):
+                assert set_mode(probe, arm, mode, f"start-mode-{arm}").accepted
 
     def send(self, **items):
         fb = []
@@ -257,7 +261,7 @@ def arm_states(cell):
 
 
 def test_each_arm_starts_unknown_and_takes_a_mode_like_pode_fsm(harness, tmp_path):
-    cell = Cell(harness, tmp_path)
+    cell = Cell(harness, tmp_path, mode=None)
     seen = arm_states(cell)
     assert wait_until(lambda: len(seen) == 2, 5.0)
     first = seen["arm_left"][-1]
@@ -275,8 +279,9 @@ def test_each_arm_starts_unknown_and_takes_a_mode_like_pode_fsm(harness, tmp_pat
     assert again.accepted, "the same request_id gets the same answer"
 
 
-def test_with_the_mode_gate_a_fill_before_set_mode_aborts_with_mode_mismatch(harness, tmp_path):
-    cell = Cell(harness, tmp_path, node_params={"mode_gate": True})
+def test_by_default_a_fill_before_set_mode_aborts_with_mode_mismatch(harness, tmp_path):
+    """mode_gate는 기본으로 켜져 있다(IR-72)."""
+    cell = Cell(harness, tmp_path, mode=None)
     handle, _ = cell.send(A=2, C=1)
     assert handle.accepted
     result = result_of(handle)
@@ -286,7 +291,7 @@ def test_with_the_mode_gate_a_fill_before_set_mode_aborts_with_mode_mismatch(har
 
 
 def test_with_the_mode_gate_the_two_arms_must_share_one_mode(harness, tmp_path):
-    cell = Cell(harness, tmp_path, node_params={"mode_gate": True})
+    cell = Cell(harness, tmp_path, node_params={"mode_gate": True}, mode=None)
     assert set_mode(cell.probe, "arm_left", "NORMAL").accepted
     assert set_mode(cell.probe, "arm_right", "TEST").accepted
     assert cell.fill(A=1)[0].reason == "MODE_MISMATCH"
@@ -296,7 +301,7 @@ def test_with_the_mode_gate_the_two_arms_must_share_one_mode(harness, tmp_path):
 
 
 def test_without_the_mode_gate_an_unknown_mode_still_fills(harness, tmp_path):
-    cell = Cell(harness, tmp_path)
+    cell = Cell(harness, tmp_path, node_params={"mode_gate": False}, mode=None)
     assert cell.fill(A=1)[0].success is True
 
 
@@ -315,19 +320,31 @@ def test_a_failed_fill_confirms_what_it_placed_so_far(harness, tmp_path):
     assert counts(result.placed_confirmed) == {"A": 1} and result.uncertain == []
 
 
-def test_an_arm_error_shows_only_after_the_result_went_out(harness, tmp_path):
+def test_an_arm_error_shows_only_after_the_result_went_out(harness, tmp_path, monkeypatch):
+    from fake_robots import fake_workcell_node as node_mod
     from fake_robots.fake_workcell_node import STATE_ERROR
     cell = Cell(harness, tmp_path, faults=[
         {"at_s": 0, "arm": "arm_left", "type": "arm_fail", "count": 1}],
         expect={"orders_shipped_min": 1})
-    states = []
-    set_state = cell.node._set_state
-    cell.node._set_state = lambda arm, state: (states.append(state), set_state(arm, state))
+    # 순서는 서버 안에서 본다. 받는 쪽 시각은 부하가 걸리면 늦게 찍혀 순서를 가리지 못한다.
+    # 상태 표 자체에 고리를 단다(_set_state를 거치지 않고 바꾸는 길도 잡는다)
+    events = []
+
+    class Recorded(dict):
+        def __setitem__(self, arm, state):
+            events.append(state)
+            super().__setitem__(arm, state)
+    cell.node._state = Recorded(cell.node._state)
+    finish = node_mod.finish_action
+    monkeypatch.setattr(node_mod, "finish_action",
+                        lambda handle, ok: (finish(handle, ok), events.append("RESULT")))
     handle, _ = cell.send(A=1)
     res = handle.get_result_async()
     assert wait_until(res.done, 30.0)
-    assert STATE_ERROR not in states, "the fleet gets the result first and retries"
-    assert wait_until(lambda: STATE_ERROR in states, 5.0)
+    assert wait_until(lambda: STATE_ERROR in events, 5.0)
+    assert "RESULT" in events
+    assert events.index("RESULT") < events.index(STATE_ERROR), \
+        "the fleet gets the result first and retries"
 
 
 # ---- 팔마다 관리 명령 서버: set_lock · fault_resolved (IR-21 · IR-61) ----
@@ -428,22 +445,26 @@ def test_an_arm_that_stopped_during_a_slow_cancel_can_release(harness, tmp_path)
     assert result_of(handle).reason == "CANCELED"
 
 
-def test_force_on_one_arm_needs_the_test_mode_and_shows_in_its_state(harness, tmp_path):
-    cell = Cell(harness, tmp_path)
+def test_a_hook_value_shows_only_on_the_arm_that_took_it(harness, tmp_path):
+    # 강제 입력은 두 팔이 모두 TEST일 때만 받는다(요청서 2-1). 시험 훅 값은 받은 팔에만 남는다
+    cell = Cell(harness, tmp_path, mode=None)
     seen = arm_states(cell)
     assert wait_until(lambda: len(seen) == 2, 5.0)
 
-    def force(request_id, kind="CONDITION", value="1"):
+    def force(request_id, kind="CONDITION", key="unknown_items", value="Z"):
         return call(cell.probe, ForceInput, C.name("robot_force", robot="arm_right"),
-                    request_id=request_id, robot_id="arm_right", kind=kind, key="grip_fail",
+                    request_id=request_id, robot_id="arm_right", kind=kind, key=key,
                     value=value)
 
     assert (force("f1").accepted, force("f1").reason) == (False, "NOT_TEST_MODE")
     assert set_mode(cell.probe, "arm_right", "TEST", "m1").accepted
-    assert force("f2").accepted
-    assert wait_until(lambda: list(seen["arm_right"][-1].forced) == ["grip_fail"], 5.0)
-    assert list(seen["arm_left"][-1].forced) == [], "one arm at a time"
-    assert force("f3", kind="CLEAR", value="").accepted
+    assert force("f2").reason == "NOT_TEST_MODE", "the other arm is not in TEST yet"
+    assert set_mode(cell.probe, "arm_left", "TEST", "m2").accepted
+    assert force("f3", key="grip_fail", value="1").reason == "NOT_FOUND", "not in the key table"
+    assert force("f4").accepted
+    assert wait_until(lambda: list(seen["arm_right"][-1].forced) == ["unknown_items"], 5.0)
+    assert list(seen["arm_left"][-1].forced) == [], "a hook stays on its arm"
+    assert force("f5", kind="CLEAR", key="", value="").accepted
     assert wait_until(lambda: list(seen["arm_right"][-1].forced) == [], 5.0)
 def _abort_cell(harness, tmp_path, **fault):
     return Cell(harness, tmp_path, faults=[

@@ -44,6 +44,7 @@ from fleet_interfaces.srv import (  # noqa: E402
     SetMode,
     TripCommand,
 )
+from fleet_manager import fleet_manager_node  # noqa: E402
 from fleet_manager.fleet_manager_node import FleetManagerNode, make_executor  # noqa: E402
 from fleet_manager.goal_tracker import GoalTracker  # noqa: E402
 from rclpy.action import ActionServer, CancelResponse  # noqa: E402
@@ -112,10 +113,10 @@ class World(Node):
         self.create_timer(0.02, self._publish_state, callback_group=group)
         # 작업대 두 팔도 실물처럼 상태를 낸다 (3 s 없으면 상태 모름으로 작업대가 막힘)
         self.arm_mode = ""
-        self.arm_states = {"arm_left", "arm_right"} if arms else set()
+        self.arm_states = {"arm_left", "arm_right", "arm_ship"} if arms else set()
         self._arm_pubs = {arm: self.create_publisher(ArmState, name("arm_state", arm=arm),
                                                      to_ros_qos(contract.qos("arm_state")))
-                          for arm in ("arm_left", "arm_right")}
+                          for arm in ("arm_left", "arm_right", "arm_ship")}
         self.create_timer(0.1, self._publish_arms, callback_group=group)
         self.create_service(ReportOrder, name("report_order"), self._on_report,
                             callback_group=group)
@@ -168,6 +169,8 @@ class World(Node):
         return Retreat.Result(success=True)
 
     def _on_dock(self, handle):
+        for phase in ("SEARCH", "SETTLE"):
+            handle.publish_feedback(Dock.Feedback(phase=phase))
         handle.succeed()
         return Dock.Result(success=True)
 
@@ -216,17 +219,23 @@ class World(Node):
 
 @pytest.fixture
 def graph(request):
-    # indirect param {"arms": False}: 작업대 팔 상태를 처음부터 내지 않는다
+    # indirect param {"arms": False}: 팔 상태를 처음부터 내지 않는다
+    # {"mode": ""}: /system/mode를 내지 않고 로봇 · 팔도 모드 없이 시작한다(기본은 브리지 대역처럼 TEST)
     opts = getattr(request, "param", {})
     rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]", "-p", "tick_hz:=50.0"])
     node = FleetManagerNode()
     world = World(node.contract, load_fleet_map("d2"), "P-1", arms=opts.get("arms", True))
     world.fms = node
+    mode = opts.get("mode", "TEST")
+    if mode:
+        world.mode = world.arm_mode = mode
     executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(node)
     executor.add_node(world)
     thread = threading.Thread(target=executor.spin, daemon=True)
     thread.start()
+    if mode:
+        world.system_pub = send_system_mode(world, mode)
     yield world
     world.hold_fill.clear()  # 서버 스레드를 멈춘다
     executor.shutdown()
@@ -382,12 +391,14 @@ def test_a_record_of_the_running_node_plays_back_to_the_same_commands(tmp_path):
     rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]", "-p", "tick_hz:=50.0"])
     node = FleetManagerNode(record=record)
     world = World(node.contract, load_fleet_map("d2"), "P-1")
+    world.fms, world.mode, world.arm_mode = node, "TEST", "TEST"
     executors = [make_executor(), MultiThreadedExecutor(num_threads=4)]
     executors[0].add_node(node)
     executors[1].add_node(world)
     threads = [threading.Thread(target=e.spin, daemon=True) for e in executors]
     for thread in threads:
         thread.start()
+    world.system_pub = send_system_mode(world, "TEST")
     try:
         publish(world, "RUN", {"A": 1, "C": 2})
         assert wait_for(lambda: world.reports), f"fills {world.fills}, swaps {world.swaps}"
@@ -489,6 +500,19 @@ def test_a_move_plan_of_a_robot_reaches_the_core(graph, monkeypatch):
     assert got[0] == ("pode1", "O-7", 3, [(0.5, 1.25), (1.0, 1.25)])
 
 
+def test_the_dock_phases_of_a_robot_reach_the_core(graph, monkeypatch):
+    seen = []
+    real = graph.fms.core.on_dock_feedback
+
+    def spy(robot, goal_id, phase):
+        seen.append((robot, phase))
+        real(robot, goal_id, phase)
+    monkeypatch.setattr(graph.fms.core, "on_dock_feedback", spy)
+    publish(graph, "RUN", {"A": 1})
+    assert wait_for(lambda: ("pode1", "SETTLE") in seen), seen
+    assert seen.index(("pode1", "SEARCH")) < seen.index(("pode1", "SETTLE"))
+
+
 def test_a_move_plan_with_a_core_that_has_no_handler_yet_is_dropped():
     """on_move_plan이 없는 코어여도 노드는 죽지 않는다."""
     node = SimpleNamespace(core=SimpleNamespace(), silent=lambda: False,
@@ -505,12 +529,42 @@ def test_a_command_loss_note_reaches_the_core_once_per_new_code():
     node = SimpleNamespace(core=core, silent=lambda: False, _reachable=lambda _r: True,
                            _pode_states={}, _lost_notes={},
                            _mode_sync=SimpleNamespace(on_state=lambda *a: None),
-                           _observe_lock=lambda *a: None)
+                           _observe_lock=lambda *a: None, _push_mode_waits=lambda: None,
+                           _open_after_settle=lambda now: None)
     for detail in ("", "NAV_CMD_LOST H2 seq=7", "NAV_CMD_LOST H2 seq=7", "",
                    "NAV_CMD_LOST H1 seq=9", "LOW_BATTERY"):
         FleetManagerNode._on_robot_state(node, "pode1", RobotState(robot_id="pode1",
                                                                     detail=detail))
     assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
+
+
+def test_two_dock_servers_for_one_robot_that_last_are_an_error_once_until_it_is_fixed():
+    """S7-5: 대역과 도킹 노드, 또는 DOCK_STUB=1 없이 뜬 로봇 쪽 서버가 같이 있으면 Dock 서버가 둘이 된다.
+    재시작 직후 DDS에 옛 서버가 잠깐 남는 것은 알리지 않도록 DOCK_SERVER_DUP_S 동안 이어질 때만 알린다."""
+    counts = {"/pode1/dock/_action/send_goal": 2, "/pode2/dock/_action/send_goal": 1}
+    events = []
+    node = SimpleNamespace(
+        count_services=lambda name: counts.get(name, 0), _dock={"pode1": None, "pode2": None},
+        contract=SimpleNamespace(name=lambda key, pode: f"/{pode}/{key}"),
+        _dock_dupes={}, _dock_told=set(), _dock_checked_at=None,
+        _command_event=lambda level, code, detail, source: events.append((level, code, source)))
+    check, last = FleetManagerNode._check_dock_servers, fleet_manager_node.DOCK_SERVER_DUP_S
+    check(node, 0.0)
+    check(node, last - 1.0)
+    assert events == [], "a short overlap is not told"
+    check(node, last)
+    check(node, last + 3.0)
+    assert events == [("ERROR", "DOCK_SERVER_DUPLICATE", "pode1")], "once while it lasts"
+    counts["/pode1/dock/_action/send_goal"] = 1
+    check(node, last + 6.0)
+    counts["/pode1/dock/_action/send_goal"] = 2
+    check(node, last + 7.0)
+    assert len(events) == 1, "not looked at again within the interval"
+    check(node, last + 9.0)
+    check(node, 2 * last + 8.0)
+    assert len(events) == 1, "the clock starts again after it was fixed"
+    check(node, 2 * last + 10.0)
+    assert events[1:] == [("ERROR", "DOCK_SERVER_DUPLICATE", "pode1")], "again after it was fixed"
 
 
 class _Tracker:
@@ -884,13 +938,21 @@ def event_codes(world):
     return [e.code for e in list(world.events)]
 
 
-def test_nothing_is_asked_before_the_system_mode_comes(graph):
+@pytest.mark.parametrize("graph", [{"mode": ""}], indirect=True)
+def test_nothing_is_asked_and_no_trip_goes_before_the_system_mode_comes(graph):
+    """RQ-F2: 모드를 받기 전에는 배정을 닫고 로봇에 아무것도 부르지 않는다. 모드가 오면 열린다."""
     asked = serve_set_mode(graph)
+    arms_report_mode(graph, "TEST")
     publish(graph, "RUN", {"A": 1})
-    assert wait_for(lambda: graph.fills, 20.0), "the robot still takes trips without a mode"
-    assert asked == []
+    time.sleep(5.0)
+    assert graph.fills == [] and asked == []
+    pub = send_system_mode(graph, "TEST")
+    assert wait_for(lambda: asked == ["TEST"], 10.0), asked
+    assert wait_for(lambda: graph.fills, 30.0), "the trip goes once the robot reports the mode"
+    del pub
 
 
+@pytest.mark.parametrize("graph", [{"mode": ""}], indirect=True)
 def test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working(graph):
     asked = serve_set_mode(graph)
     arms_report_mode(graph, "TEST")
@@ -902,6 +964,7 @@ def test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working(graph):
     assert "ROBOT_MODE_MISMATCH" not in event_codes(graph)
 
 
+@pytest.mark.parametrize("graph", [{"mode": ""}], indirect=True)
 def test_a_robot_that_refuses_the_mode_gets_no_new_trip(graph):
     asked = serve_set_mode(graph, accept=False)
     send_system_mode(graph, "TEST")
