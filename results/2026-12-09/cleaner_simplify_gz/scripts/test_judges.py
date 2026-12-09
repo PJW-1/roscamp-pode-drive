@@ -1,0 +1,390 @@
+"""판정 도구 · 실행 스크립트 함수 시험(합성 입력, Gazebo 없이). python3 -m pytest test_judges.py"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import box_judge as bj  # noqa: E402
+import end_watch  # noqa: E402
+import gz_common as gc  # noqa: E402
+import narrow_judge as nj  # noqa: E402
+import scenes  # noqa: E402
+
+# 시험용 발자국: 0.10 x 0.10 m 정사각형(fleet_core 없이)
+FP = ((0.05, 0.05), (-0.05, 0.05), (-0.05, -0.05), (0.05, -0.05))
+C = "pode3"
+BX, BY = scenes.BOX.xy
+
+
+def pairs(t1=200.0, rate=1.0):
+    return [(t / rate, t) for t in range(0, int(t1) + 1)]
+
+
+def line_ev(t, k):
+    return (t, "CLEAN_SENT", C, f"line {k} to Q2, holds ['Q2']")
+
+
+def unc(t, k):
+    return (t, "CLEAN_LINE_UNCLEANED", C,
+            f"line {k} (1.200, 0.638)-(1.900, 0.638), 0.45 m left uncleaned: blocked 5 s, box at ({BX:.3f}, {BY:.3f})")
+
+
+def lap_done(t, extra=""):
+    return (t, "CLEAN_LAP_DONE", C, f"lap 1 in {t:.1f} s: 13/14 lines, 0 deferrals, skipped [], 0 gaps, "
+                                    f"covered 0.912 of the clean grid, at P-1{extra}")
+
+
+def mover(err=0.0, place=True):
+    rows = [{"t": 1.0, "ev": "trigger", "code": "CLEAN_LAP_START"}]
+    if place:
+        rows += [{"t": 2.0, "ev": "place", "ok": True, "x": BX, "y": BY},
+                 {"t": 2.1, "ev": "model", "tm": 2.1, "x": BX + err, "y": BY, "z": 0.125}]
+    return rows
+
+
+def far_truth(t1=200):
+    return {C: [(float(t), 0.3, 0.3, 0.0) for t in range(t1 + 1)]}
+
+
+def box_events(t_done=150.0, resend=False, stuck=False, new=True):
+    ev = [(1.0, "CLEAN_LAP_START", C, "lap 1 from P-1"), line_ev(10, 6),
+          (30.0, "BLOCKED_WAIT", C, "stands before something on the way to Q2")]
+    if new:
+        ev += [unc(35.0, 6), (35.0, "CLEAN_BOX_BACKUP", C,
+                              f"backs up 0.05 m from the box at ({BX:.3f}, {BY:.3f}) to (1.300, 0.638)")]
+    ev.append(line_ev(40, 7))
+    if resend:
+        ev.append(line_ev(60, 6))
+    if stuck:
+        ev.append((70.0, "CLEAN_STUCK", C, "cannot back off the edge"))
+    ev += [lap_done(t_done, ", uncleaned [6]" if new else ""),
+           (t_done, "CLEAN_LAPS_END", C, "1 laps done, stays at P-1")]
+    return ev
+
+
+def box_facts(**kw):
+    truth = kw.pop("truth", far_truth())
+    ev = kw.pop("events", None) or box_events(**{k: kw.pop(k) for k in list(kw) if k in
+                                                ("t_done", "resend", "stuck", "new")})
+    return bj.facts_of("box_1", truth, ev, kw.pop("pairs", pairs()), kw.pop("mover", mover()), fp=FP,
+                       end_why="laps_end")
+
+
+# ---- 상자 판 ----
+def test_box_pass_with_new_events():
+    f = box_facts()
+    j = bj.judge(f)
+    assert j["verdict"] == "pass", j
+    assert f["n_uncleaned"] == 1 and f["n_box_backup"] == 1 and f["met_box"]
+    assert f["lap_uncleaned"] == [6] and f["coverage_reported"] == 0.912
+    assert f["min_gap_mm"] > 0
+
+
+def test_box_main_behaviour_without_new_events_is_judged():
+    f = box_facts(new=False)
+    j = bj.judge(f)
+    assert j["verdict"] == "pass"
+    assert f["n_uncleaned"] == 0 and f["n_box_backup"] == 0 and f["met_box"]  # BLOCKED_WAIT로 만남
+    assert f["lap_uncleaned"] == []
+
+
+def test_box_resent_uncleaned_line_fails_b3():
+    j = bj.judge(box_facts(resend=True))
+    assert j["checks"]["B3_rest_to_end"] is False and j["verdict"] == "fail"
+
+
+def test_box_resend_after_lap_done_is_not_counted():
+    ev = box_events()
+    ev.append(line_ev(160, 6))  # 다음 바퀴
+    j = bj.judge(box_facts(events=ev))
+    assert j["checks"]["B3_rest_to_end"] is True
+
+
+def test_box_unreadable_uncleaned_detail_is_undetermined():
+    ev = box_events()
+    ev.insert(3, (36.0, "CLEAN_LINE_UNCLEANED", C, "line 6 left uncleaned"))
+    f = box_facts(events=ev)
+    assert f["uncleaned_bad_detail"] == ["line 6 left uncleaned"]
+    assert bj.judge(f)["checks"]["B3_rest_to_end"] is None
+
+
+def test_box_lap_after_limit_and_stuck_fail():
+    j = bj.judge(box_facts(t_done=901.0, stuck=True))
+    assert j["checks"]["B3_rest_to_end"] is False
+    assert j["checks"]["B2_stuck_0"] is False
+
+
+def test_box_contact_fails_b1():
+    truth = far_truth()
+    truth[C] = [(float(t), BX - 0.30 + 0.01 * t, BY, 0.0) for t in range(60)]
+    f = box_facts(truth=truth)
+    assert f["min_gap"] <= 0 or f["box_inside"]
+    assert bj.judge(f)["checks"]["B1_contact_0"] is False
+
+
+def test_box_touching_close_but_positive_gap_passes_b1():
+    truth = {C: [(float(t), BX - 0.04 - 0.05 - 0.002, BY, 0.0) for t in range(5, 100)]}
+    f = box_facts(truth=truth)
+    assert f["min_gap_mm"] == pytest.approx(2.0, abs=0.2)
+    assert bj.judge(f)["checks"]["B1_contact_0"] is True
+
+
+def test_box_invalid_rtf_and_pose():
+    assert bj.judge(box_facts(pairs=pairs(rate=0.5)))["verdict"] == "invalid"
+    assert bj.judge(box_facts(mover=mover(err=0.02)))["verdict"] == "invalid"
+    assert bj.judge(box_facts(mover=mover(place=False)))["verdict"] == "invalid"
+    assert bj.invalid(box_facts()) == []
+
+
+def test_box_no_events_is_undetermined():
+    f = bj.facts_of("box_1", far_truth(), [], pairs(), mover(), fp=FP)
+    j = bj.judge(f)
+    assert j["checks"]["B2_stuck_0"] is None and j["verdict"] == "undetermined"
+
+
+def test_box_model_before_place_try_is_ignored():
+    m = [{"t": 0.5, "ev": "model", "tm": 0.5, "x": 0.0, "y": 0.0, "z": 0.1}, *mover()]
+    placed, _, seen, err, pose = bj.box_present(m, (BX, BY))
+    assert placed == 2.0 and seen and err == 0.0 and pose == (BX, BY)
+
+
+# ---- 좁은 곳 판 ----
+def narrow_truth(t1=300, gap=1.0):
+    return {"pode1": [(float(t), 0.3, 0.3, 0.0) for t in range(t1 + 1)],
+            "pode2": [(float(t), 0.3, 0.3 + gap, 0.0) for t in range(t1 + 1)],
+            C: [(float(t), 0.3 + gap, 0.3, 0.0) for t in range(t1 + 1)]}
+
+
+def narrow_events(shipped=8, deadlock=False, t_done=250.0):
+    ev = [(1.0, "CLEAN_LAP_START", C, "lap 1 from P-1"),
+          (20.0, "CLEAN_KEEP_LINE", C, "keeps line 3 to leave pode1's way: no place to yield"),
+          (40.0, "CLEAN_HOLD", C, "holds for pode2: no place to yield (refused (base held))")]
+    if deadlock:
+        ev += [(80.0, "CLEAN_DEADLOCK", C, "pode2 and it stood still 20 s while meeting, goes home"),
+               (80.0, "CLEAN_HOME", C, "goes home to P-1: deadlock")]
+    ev += [(100.0 + i, "ORDER_SHIPPED", "fleet", f"order {i}") for i in range(shipped)]
+    ev += [lap_done(t_done), (t_done, "CLEAN_LAPS_END", C, "1 laps done")]
+    return ev
+
+
+def nf(run, **kw):
+    return nj.facts_of(run, kw.pop("truth", narrow_truth()), kw.pop("events", None) or narrow_events(**kw),
+                       pairs(300), fp=FP, end_why="laps_end", solid=lambda x, y, yaw: 0.5)
+
+
+def test_narrow_facts_and_pass():
+    f = nf("fleet8_keep_1")
+    assert f["contacts"] == 0 and f["n_keep_line"] == 1 and f["n_hold"] == 1 and f["n_deadlock"] == 0
+    assert f["finished_in_limit"] and f["shipped"] == 8 and f["min_body_gap_mm"] == pytest.approx(858.6)  # 멀면 중심 거리 − 2 × 반경(G9b)
+    c, v, _ = nj.judge_scene("fleet8", [f], [nf("fleet8_main_1")])
+    assert v == "pass" and c == {"N1_contact_0": True, "N2_deadlock_0": True, "N3_shipped_ge_main": True}
+
+
+def test_narrow_main_behaviour_without_new_events_is_judged():
+    ev = [e for e in narrow_events() if e[1] not in ("CLEAN_KEEP_LINE", "CLEAN_HOLD")]
+    f = nf("fleet8_main_1", events=ev)
+    assert f["n_keep_line"] == 0 and f["n_hold"] == 0
+    c, v, _ = nj.judge_scene("fleet8", [f], [f])
+    assert v == "pass"
+
+
+def test_narrow_deadlock_and_late_finish_fail_n2():
+    c, v, _ = nj.judge_scene("fleet8", [nf("fleet8_keep_1", deadlock=True)], [nf("fleet8_main_1")])
+    assert c["N2_deadlock_0"] is False and v == "fail"
+    late = nf("fleet8_keep_1", shipped=7)  # 주문을 다 못 끝냄
+    assert late["finished_in_limit"] is False
+    c, v, _ = nj.judge_scene("fleet8", [late], [nf("fleet8_main_1")])
+    assert c["N2_deadlock_0"] is False and c["N3_shipped_ge_main"] is False
+
+
+def test_narrow_contact_and_unknown():
+    close = nf("fleet8_keep_1", truth=narrow_truth(gap=0.09))
+    assert close["contacts"] >= 1
+    assert nj.judge_scene("fleet8", [close], [close])[0]["N1_contact_0"] is False
+    t = narrow_truth()
+    t["pode2"] = []
+    unknown = nf("fleet8_keep_1", truth=t)
+    c, v, _ = nj.judge_scene("fleet8", [unknown], [nf("fleet8_main_1")])
+    assert c["N1_contact_0"] is None and v == "undetermined"
+
+
+def test_narrow_n3_needs_base_and_p3park_is_na():
+    c, v, _ = nj.judge_scene("fleet8", [nf("fleet8_keep_1")], [])
+    assert c["N3_shipped_ge_main"] is None and v == "undetermined"
+    p = nf("p3park_keep_1", shipped=0)
+    assert p["finished_in_limit"] is True
+    c, v, _ = nj.judge_scene("p3park", [p], [])
+    assert c["N3_shipped_ge_main"] == "n/a" and v == "pass"
+
+
+def test_narrow_n3_unknown_when_base_events_missing():
+    base = nj.facts_of("fleet8_main_1", narrow_truth(), [], pairs(300), fp=FP, end_why="laps_end")
+    assert base["events_missing"] and base["shipped"] == 0
+    c, v, _ = nj.judge_scene("fleet8", [nf("fleet8_keep_1")], [base])
+    assert c["N3_shipped_ge_main"] is None and v == "undetermined"
+
+
+def test_narrow_discard():
+    f = nf("fleet8_keep_1")
+    assert nj.discard(f) == []
+    assert nj.discard({**f, "rtf": 0.8})[0].startswith("real-time factor")
+    assert nj.discard({**f, "end_why": "interrupted"})
+    assert nj.discard({**f, "memstop": True})
+
+
+def test_old_run_names_parse():
+    assert scenes.parse_run("fleet8_baseline_3") == ("fleet8", "baseline", 3)
+    with pytest.raises(KeyError):
+        scenes.box_run("v1_1")
+
+
+# ---- 사건 문구 ----
+def test_event_patterns_match_confirmed_wording():
+    k, x0, y0, x1, y1, length, px, py, x, y, d, s = 6, 1.2, 0.638, 1.9, 0.638, 0.45, 1.413, 0.638, 1.3, 0.6, 0.05, 20
+    assert gc.UNCLEANED.match(f"line {k} ({x0:.3f}, {y0:.3f})-({x1:.3f}, {y1:.3f}), {length:.2f} m left "
+                              f"uncleaned: blocked twice, box at ({px:.3f}, {py:.3f})")
+    assert gc.BOX_BACKUP.match(f"backs up {d:.2f} m from the box at ({px:.3f}, {py:.3f}) to ({x:.3f}, {y:.3f})")
+    assert gc.KEEP_LINE.match("keeps line 3 to leave pode1's way: no free place")
+    assert gc.HOLD.match("holds for pode1: no free place (all held)")
+    assert gc.DEADLOCK.match(f"pode2 and it stood still {s:.0f} s while meeting, goes home")
+    assert gc.lap_done_note(lap_done(1.0, ", uncleaned [6, 7]")[3]) == (0.912, [6, 7])
+    assert gc.lap_done_note(lap_done(1.0)[3]) == (0.912, [])
+
+
+def test_lap_done_wording_matches_main_cleaning_py():
+    src = (HERE / "../../../../pc/fleet_core/fleet_core/traffic/zone/cleaning.py").resolve().read_text()
+    assert 'f"{plan.covered([job.segs[k] for k in job.done]):.3f} of the clean grid, "' in src
+
+
+def test_end_due():
+    assert end_watch.end_due(100.0, 120.0, 8, 8, 122.0) is None
+    assert end_watch.end_due(100.0, 120.0, 8, 8, 123.0) == "laps_end"
+    assert end_watch.end_due(100.0, None, 0, 0, 103.0) == "laps_end"
+    assert end_watch.end_due(None, None, 8, 3, 900.0) == "limit"
+
+
+# ---- 실행 스크립트 함수 ----
+def lib(script):
+    return subprocess.run(["bash", "-c", f". '{HERE}/gzrun_lib.sh'; HERE='{HERE}'; {script}"],
+                          capture_output=True, text=True)
+
+
+def params_file(tmp_path, with_new=True):
+    p = tmp_path / "src.yaml"
+    body = "clean_max_laps: 0             # 바퀴\nclean_edge_every: 0 # 가장자리\n"
+    if with_new:
+        body += ("clean_box_skip: false  # 규칙 1\nclean_box_clear_m: 0.076\n"
+                 "clean_keep_line: false # 규칙 2\nclean_deadlock_s: 20.0\n")
+    p.write_text(body)
+    return p
+
+
+def test_write_params_box_and_keep(tmp_path):
+    src = params_file(tmp_path)
+    out = tmp_path / "box.yaml"
+    r = lib(f"KIND=box PARAMS_SRC='{src}' write_params '{out}' box")
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = out.read_text()
+    assert "clean_max_laps: 1             # 바퀴" in text and "clean_box_skip: true  # 규칙 1" in text
+    assert "clean_keep_line: false" in text and "clean_box_clear_m: 0.076" in text
+    out2 = tmp_path / "keep.yaml"
+    assert lib(f"KIND=narrow PARAMS_SRC='{src}' write_params '{out2}' keep").returncode == 0
+    assert "clean_keep_line: true # 규칙 2" in out2.read_text() and "clean_box_skip: false" in out2.read_text()
+
+
+def test_write_params_stops_on_missing_key(tmp_path):
+    src = params_file(tmp_path, with_new=False)
+    r = lib(f"KIND=box PARAMS_SRC='{src}' write_params '{tmp_path / 'o.yaml'}' box")
+    assert r.returncode == 1 and "clean_box_skip not in" in r.stdout
+
+
+@pytest.mark.parametrize("rc,check,memstop,want", [
+    (0, {"run": "box_1", "rtf": 0.98, "end_why": "laps_end", "invalid": []}, "0", "ok"),
+    (3, {"run": "box_1", "rtf": 0.7, "end_why": "laps_end", "invalid": ["real-time factor 0.7 < 0.9"]}, "0",
+     "rtf 0.7"),
+    (3, {"run": "box_1", "rtf": 0.98, "end_why": "laps_end",
+         "invalid": ["box pose not recorded or off by None m"]}, "0", "fail box_pose"),
+    (3, {"run": "box_1", "rtf": 0.7, "end_why": "laps_end",
+         "invalid": ["real-time factor 0.7 < 0.9", "box pose not recorded or off by None m"]}, "0",
+     "rtf 0.7"),
+    (0, {"run": "box_1", "rtf": 0.98, "end_why": "interrupted", "invalid": []}, "0", "fail end"),
+    (0, {"run": "box_1", "rtf": 0.98, "end_why": "laps_end", "invalid": []}, "1", "fail memstop"),
+    (3, {"run": "f", "rtf": 0.95, "discard": ["run did not end normally (end_watch: None)"]}, "0", "fail end"),
+    (0, {"run": "f", "rtf": 0.95, "discard": []}, "0", "ok"),
+    (1, {}, "0", "fail analyze"),
+])
+def test_classify(rc, check, memstop, want):
+    r = lib(f"classify {rc} '{json.dumps(check)}' {memstop}")
+    assert r.stdout.strip() == want, r.stdout + r.stderr
+
+
+FAKE_JUDGE = """import json, sys
+from pathlib import Path
+q = Path(sys.argv[0]).with_suffix(".queue")
+rows = json.loads(q.read_text())
+rc, out = rows.pop(0)
+q.write_text(json.dumps(rows))
+print(json.dumps(out))
+sys.exit(rc)
+"""
+
+
+def run_name_with(tmp_path, answers, setup_ok=True):
+    """run_name을 가짜 판(one) · 가짜 판정 도구로 돌린다. (결과, 판 폴더 목록)."""
+    judge = tmp_path / "judge.py"
+    judge.write_text(FAKE_JUDGE)
+    judge.with_suffix(".queue").write_text(json.dumps(answers))
+    runs = tmp_path / "runs"
+    runs.mkdir(exist_ok=True)
+    one = 'one() { mkdir -p "$R/$1"; }' if setup_ok else "one() { return 1; }"
+    r = lib(f"R='{runs}' JUDGE='{judge}' KIND=box; pre_run() {{ return 0; }}; {one}; "
+            f"run_name box_1 box scen box_box; echo rc=$?")
+    return r, sorted(p.name for p in runs.iterdir())
+
+
+def ok_row():
+    return [0, {"run": "box_1", "rtf": 0.98, "end_why": "laps_end", "invalid": []}]
+
+
+def rtf_row():
+    return [3, {"run": "box_1", "rtf": 0.7, "end_why": "laps_end",
+                "invalid": ["real-time factor 0.7 < 0.9"]}]
+
+
+def test_run_name_reruns_invalid_then_ok(tmp_path):
+    r, names = run_name_with(tmp_path, [rtf_row(), ok_row()])
+    assert "rc=0" in r.stdout, r.stdout + r.stderr
+    assert names == ["box_1", "box_1.invalid_1", "wrapper.log"]
+    assert (tmp_path / "runs" / "box_1" / "DONE").exists()
+
+
+def test_run_name_invalid_three_times_is_undetermined(tmp_path):
+    r, names = run_name_with(tmp_path, [rtf_row(), rtf_row(), rtf_row()])
+    assert "rc=3" in r.stdout and "undetermined" in r.stdout
+    assert "box_1" not in names and "STOP_box_box" not in names
+
+
+def test_run_name_same_failure_twice_stops_cell(tmp_path):
+    r, names = run_name_with(tmp_path, [], setup_ok=False)
+    assert "rc=3" in r.stdout and "same failure twice" in r.stdout
+    assert "STOP_box_box" in names
+    r2 = lib(f"R='{tmp_path / 'runs'}' KIND=box; run_name box_2 box scen box_box; echo rc=$?")
+    assert "rc=0" in r2.stdout and "skipped" in r2.stdout
+
+
+def test_run_name_skips_finished_folder(tmp_path):
+    (tmp_path / "runs" / "box_1").mkdir(parents=True)
+    (tmp_path / "runs" / "box_1" / "DONE").write_text("x")
+    r, _ = run_name_with(tmp_path, [])
+    assert "rc=0" in r.stdout and "exists, skip" in r.stdout
+
+
+def test_run_name_reruns_unfinished_folder(tmp_path):
+    (tmp_path / "runs" / "box_1").mkdir(parents=True)
+    r, names = run_name_with(tmp_path, [ok_row()])
+    assert "rc=0" in r.stdout and "unfinished folder moved aside" in r.stdout
+    assert any(n.startswith("box_1.aborted_") for n in names) and "box_1" in names

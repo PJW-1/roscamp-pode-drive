@@ -1,0 +1,81 @@
+"""청소 로봇 규칙 줄이기 Gazebo 판(2026-12-09)의 장면 · 칸 · 판 이름.
+
+상자 판(box): G9 V1 장면(results/2026-12-06/cleaner_static_v3_gz/scripts/scenes.py "line")만 남겼다.
+  상자 0.08 x 0.08 x 0.25 m를 줄 위 (1.413, 0.638)에 첫 CLEAN_LAP_START 뒤 놓고 치우지 않는다.
+  판 이름 <칸>_<번호>(예: box_1). board_mover.py · run_box.sh · box_judge.py가 읽는다.
+좁은 곳 판(narrow): G9b(results/2026-12-06/cleaner_yield_gz/scripts/scenes.py)의 fleet8 · p3park.
+  판 이름 <장면>_<칸>_<번호>(예: fleet8_keep_2). end_watch.py · run_narrow.sh · narrow_judge.py가 읽는다.
+칸 이름에는 밑줄을 쓰지 않는다.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+LIMIT_S = 900.0  # 판 상한(시뮬 초)
+END_AFTER_S = 3.0  # 끝 조건을 채운 뒤 이만큼 더 기록하고 끝낸다
+CLEANER = "pode3"
+TRANSPORTS = ("pode1", "pode2")
+
+# 모든 판이 같은 관제 값(한 바퀴, 가장자리 끔)
+BASE = {"clean_max_laps": "1", "clean_edge_every": "0"}
+# 주 세션이 더하는 새 키(기본 끔). 칸이 바꾸지 않는 키는 원본 값 그대로 둔다
+NEW_KEYS = ("clean_box_skip", "clean_box_clear_m", "clean_keep_line", "clean_deadlock_s")
+
+# launch 인자(main gz.launch.py에 있는 것만)
+LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:=pode3", "gui:=false",
+               "rviz:=none", "fleet_record:=true", "cleaner_follow_wall:=true")
+
+
+# ---- 상자 판 ----
+@dataclass(frozen=True)
+class Box:
+    name: str = "static_box"
+    xy: tuple = (1.413, 0.638)
+    half: float = 0.04
+    height: float = 0.25
+    trigger: str = "CLEAN_LAP_START"  # 이 사건 첫 번째 뒤에 놓는다
+
+
+BOX = Box()
+SPAWN_CLEAR = 0.35  # 놓기 전에 청소 로봇 중심이 놓을 점에서 이만큼 밖
+BOX_SCENARIO = "v7_cleaner_alone.yaml"  # 이 폴더의 파일
+BOX_CELLS = {"box": {"clean_box_skip": "true"}}
+
+
+def box_run(run_name: str) -> str:
+    """판 이름 <칸>_<번호> -> 칸."""
+    cell, _, num = run_name.rpartition("_")
+    if cell not in BOX_CELLS or not num.isdigit():
+        raise KeyError(run_name)
+    return cell
+
+
+# ---- 좁은 곳 판 ----
+@dataclass(frozen=True)
+class Scene:
+    scenario: str  # gz.launch scenario 인자: 이름이거나 이 폴더의 파일 이름
+    shipped: int  # 판 끝에 필요한 ORDER_SHIPPED 수(CLEAN_LAPS_END와 함께)
+    local_file: bool = False
+
+
+SCENES = {
+    "fleet8": Scene("gz_v7", 8),
+    "p3park": Scene("v7_p3_parked.yaml", 0, local_file=True),
+}
+NARROW_CELLS = {"main": {}, "keep": {"clean_keep_line": "true"}}
+
+
+def parse_run(run_name: str) -> tuple[str, str, int]:
+    """판 이름 <장면>_<칸>_<번호> -> (장면, 칸, 번호). 칸은 NARROW_CELLS에 없어도 된다(옛 판 판정용)."""
+    parts = run_name.split("_")
+    if len(parts) != 3 or parts[0] not in SCENES or not parts[1] or not parts[2].isdigit():
+        raise KeyError(run_name)
+    return parts[0], parts[1], int(parts[2])
+
+
+def cell_params(kind: str, cell: str) -> dict:
+    """칸의 관제 값: BASE + 칸 값. kind는 box 또는 narrow."""
+    cells = BOX_CELLS if kind == "box" else NARROW_CELLS
+    if cell not in cells:
+        raise KeyError(f"unknown {kind} cell {cell!r}")
+    return {**BASE, **cells[cell]}
