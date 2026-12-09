@@ -218,6 +218,9 @@ class Goals:
         since = now if m.watch.wait.since is None else m.watch.wait.since
         if m.name in self._cleaners and self._barred(zones, nodes):
             return Want(tuple(zones), tuple(nodes), lanes, since, {})
+        # 규칙 2: 이 구간이 비킬 자리 없는 청소 로봇 곁을 지나면 청소 로봇이 그 구간의 지점을 먼저 쥔다
+        if self._clean_foresee(m, route):
+            return Want(tuple(zones), tuple(nodes), lanes, since, {})
         eta = {}
         for lane in lanes:
             index = next(i for i in range(start, end) if route.edges[i].lane == lane)

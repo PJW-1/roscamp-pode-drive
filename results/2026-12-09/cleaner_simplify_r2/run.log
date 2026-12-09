@@ -1,0 +1,9 @@
+code d2a4a66e, jobs 2, 2026-12-09 15:27:10
+== main seeds 1 40  15:27:10
+== keep_a seeds 1 10 clean_keep_line=true 15:32:04
+keep_early rc=0
+== keep_b seeds 11 40 clean_keep_line=true 15:32:59
+keep rc=4
+== box seeds 1 20 clean_box_skip=true 15:36:31
+box rc=0
+== 끝 15:38:33

@@ -572,6 +572,106 @@ def test_a_transport_still_driving_to_its_wait_point_is_a_meeting(monkeypatch):
     assert met is None
 
 
+def _two_stretch_route(w, granted=1):
+    """pode1 경로: 받은 첫 구간(멈출 수 있는 지점까지, 청소 로봇에서 멂)과, 청소 로봇 곁을 지나는 받지 않은 다음 구간."""
+    t = w.t
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    here, reach = (c.x, c.y), t._band_reach()
+    stops = [n for n in t.site.nodes if t.site.can_wait(n)
+             and _path_gap(here, [(pode1.x, pode1.y), t.site.node_pose(n)]) > reach
+             and math.dist(here, t.site.node_pose(n)) > reach]
+    stop = min(stops, key=lambda n: math.dist((pode1.x, pode1.y), t.site.node_pose(n)))
+    node = _hold_node(w, avoid=(stop,))
+    e0 = SimpleNamespace(a="P-3", b=stop, points=((pode1.x, pode1.y), t.site.node_pose(stop)),
+                         zones=(), lane="", mode="nav_goal")
+    e1 = SimpleNamespace(a=stop, b=node, zones=(), lane="", mode="nav_goal",
+                         points=(t.site.node_pose(stop), here, t.site.node_pose(node)))
+    pode1.route = Route("W", [e0, e1], granted=granted)
+    return node
+
+
+def test_a_next_stretch_past_the_cleaner_with_no_place_is_held_before_it_is_taken(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    node = _two_stretch_route(w)
+    t._clean_foresee(t._robots["pode1"], t._robots["pode1"].route)
+    w.out += t.take_output()
+    holds = w.events("CLEAN_HOLD")
+    assert job.hold_node == node and job.hold_for == "pode1" and len(holds) == 1
+    assert holds[0].detail.startswith(f"holds {node} so pode1 waits before it")
+    assert t.grants.node_holder(node) == CLEANER_NAME
+    # 하던 일은 그대로다(줄을 거두지 않는다)
+    assert not w.events("CLEAN_HOME") and not w.events("CLEAN_YIELD")
+
+
+def test_foresight_leaves_it_to_yielding_when_there_is_a_place(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    _two_stretch_route(w)
+    monkeypatch.setattr(t, "_clean_yield_leg", lambda *args: object())
+    t._clean_foresee(t._robots["pode1"], t._robots["pode1"].route)
+    assert job.hold_node == ""
+
+
+def test_foresight_does_nothing_once_the_stretch_is_taken_or_with_keep_line_off(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    c = t._robots[CLEANER_NAME]
+    _two_stretch_route(w, granted=2)
+    t._clean_foresee(t._robots["pode1"], t._robots["pode1"].route)
+    assert job.hold_node == "" and c.name == CLEANER_NAME
+    w2 = World({"pode1": "P-3", CLEANER_NAME: "P-1"})
+    k2, a2, b2, _ = _east(w2)
+    w2.pos[CLEANER_NAME] = w2.at(a2, b2, 0.3)
+    w2.pos["pode1"] = w2.at(a2, b2, 0.8)
+    w2.step()
+    _no_place(monkeypatch, w2.t)
+    _two_stretch_route(w2)
+    w2.t._clean_foresee(w2.t._robots["pode1"], w2.t._robots["pode1"].route)
+    assert w2.job.hold_node == ""
+
+
+def test_a_new_route_past_the_cleaner_waits_at_its_start(monkeypatch):
+    # 새 경로를 받는 틱에 구간을 바로 받으므로, 받기 직전(goals._take)에 청소 로봇이 먼저 쥔다
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    node = _two_stretch_route(w, granted=0)
+    route = pode1.route
+    route.edges = route.edges[1:]
+    route.edges[0] = SimpleNamespace(**{**vars(route.edges[0]),
+                                        "points": ((pode1.x, pode1.y), *route.edges[0].points[1:])})
+    pode1.route = None
+    assert t._take(pode1, route) is not None
+    assert job.hold_node == node and t.grants.node_holder(node) == CLEANER_NAME
+    assert node in t.grants.waiting()["pode1"]
+    # 경로를 아직 못 받고 기다리는 동안: 서 있는 것으로 보고, 쥔 때의 경로로 길을 본다
+    met, _ = t._clean_meeting(c, job)
+    assert met is None
+    assert not t._clean_hold_watch(c, job, w.now) and job.hold_node == node
+    x, y = w.pos[CLEANER_NAME]
+    w.pos[CLEANER_NAME] = (x, y + 0.6)
+    w.report()
+    t._clean_hold_watch(c, job, w.now)
+    assert job.hold_node == "" and t.grants.node_holder(node) == ""
+
+
+def test_another_way_past_the_cleaner_is_refused_while_it_holds_for_that_transport(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    node = _two_stretch_route(w)
+    assert t._take(pode1, pode1.route) is not None and job.hold_node == node
+    # 다른 후보 경로: 쥔 지점을 비켜 청소 로봇 곁을 지난다
+    other = _hold_node(w, avoid=(node,))
+    alt = Route("W2", [SimpleNamespace(a="P-3", b=other, zones=(), lane="", mode="nav_goal",
+                                       points=((pode1.x, pode1.y), (c.x, c.y),
+                                               t.site.node_pose(other)))])
+    assert t._take(pode1, alt) is not None
+    assert t.grants.node_holder(other) != "pode1" and alt.granted == 0
+    assert t.grants.waiting()["pode1"] == (node,)
+
+
 def test_still_meeting_after_yielding_does_not_go_home_with_keep_line(monkeypatch):
     w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, _keep(clean_deadlock_s=1000.0))
     k, a, b, line = w.to_line()

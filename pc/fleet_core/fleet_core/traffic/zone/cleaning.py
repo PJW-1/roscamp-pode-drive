@@ -141,6 +141,8 @@ class CleanJob:
     hold_mark: tuple | None = None  # 쥔 때의 (청소 로봇 자리, 운반 로봇 자리)
     hold_moved: bool = False
     hold_home: float | None = None  # 쥔 채 집으로 가기 시작한 시각
+    hold_route: object = None  # 쥔 때의 그 운반 로봇 경로(경로를 아직 못 받고 기다리면 이것으로 본다)
+    foresee_seen: dict = field(default_factory=dict)  # 미리 보기: (운반 로봇, 가는 곳, 구간, edge) → 다시 볼 시각
     dead_mark: tuple | None = None
     dead_since: float | None = None
 
@@ -1063,6 +1065,7 @@ class Cleaning:
             if self.grants.take(m.name, (), [node]):
                 job.hold_node, job.hold_since = node, now
                 job.hold_mark, job.hold_moved = ((m.x, m.y), (other.x, other.y)), False
+                job.hold_route = other.route
                 self._event("INFO", "CLEAN_HOLD", f"holds {node} so {other.name} waits before it: "
                             f"{why} ({refusal}; {no})", m.name)
             else:
@@ -1099,9 +1102,66 @@ class Cleaning:
             return "", f"no free shared point before it on {other.name}'s way"
         return min(free, key=lambda n: math.dist(here, site.node_pose(n))), ""
 
-    def _near_edge(self, m, other):
-        """운반 로봇의 남은 경로(지금 자리부터 edge 꺾은선)에서 청소 로봇에 띠 거리 안으로 처음 들어오는 edge 번호."""
-        route, here, reach = other.route, (m.x, m.y), self._band_reach()
+    def _clean_foresee(self, other, route) -> bool:
+        """규칙 2 미리 보기: 운반 로봇 other가 route의 다음 구간(route.granted부터)을 받기 직전에 부른다. 그 구간이
+        다리를 가는 청소 로봇 곁을 지나고 청소 로봇이 비킬 자리가 없으면, 청소 로봇이 그 구간의 지점을 먼저 쥐어
+        운반 로봇을 그 앞에 세운다(만난 뒤에는 이미 받은 구간이라 쥘 수 없다). 청소 로봇은 하던 일을 잇는다.
+        이미 그 운반 로봇 때문에 지점을 쥐었는데 그 지점을 비켜 청소 로봇 곁을 지나는 구간이면 받지 못하게
+        True를 낸다(그 지점을 기다리는 것으로 적는다)."""
+        if not self.params.clean_keep_line or other.name in self._cleaners:
+            return False
+        now, reach = self._clock(), self._band_reach()
+        for name, job in self._cleaners.items():
+            m = self._robots.get(name)
+            if m is None or not m.placed:
+                continue
+            first = self._near_edge(m, other, route)
+            end = stretch_end(self.site, route.edges, route.granted)
+            passes = (first is not None and route.granted <= first < end
+                      and math.dist((m.x, m.y), (other.x, other.y)) > reach)
+            if job.hold_node and job.hold_for == other.name:
+                if passes and job.hold_node not in [e.b for e in route.edges[route.granted:end]]:
+                    self.grants.note_waiting(other.name, [job.hold_node])
+                    return True
+                continue
+            # 다리를 가는 중에만 미리 쥔다(서서 기다리는 중이면 서로 기다리게 될 수 있다)
+            if (not passes or job.hold_node or job.homing or job.goal_id is None
+                    or job.stage not in (LINES, EDGE) or not self.running or not m.available
+                    or self._localizing(m)):
+                continue
+            if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK, BOX_BACK):
+                continue
+            key = (other.name, route.goal, route.granted, first)
+            seen = job.foresee_seen
+            if now < seen.get(key, 0.0):
+                continue
+            seen.clear()
+            seen[key] = now + self.params.clean_retry_s
+            old, other.route = other.route, route
+            try:
+                # 비킬 자리가 있으면 main처럼 만난 뒤 비킨다(다시 볼 시각은 clean_retry_s 뒤)
+                place = (self._clean_backup_leg(m, other) is not None
+                         or self._clean_yield_leg(m, other) is not None)
+                node = "" if place else self._hold_point(m, other)[0]
+            finally:
+                other.route = old
+            if not node:
+                continue
+            if not self.grants.take(m.name, (), [node]):
+                self.grants.stop_waiting(m.name)
+                continue
+            job.hold_node, job.hold_for, job.hold_since = node, other.name, now
+            job.hold_mark, job.hold_moved = ((m.x, m.y), (other.x, other.y)), False
+            job.hold_route = route
+            self._event("INFO", "CLEAN_HOLD", f"holds {node} so {other.name} waits before it: "
+                        f"its next stretch passes it (no place out of its way)", m.name)
+        return False
+
+    def _near_edge(self, m, other, route=None):
+        """운반 로봇의 남은 경로(지금 자리부터 edge 꺾은선)에서 청소 로봇에 띠 거리 안으로 처음 들어오는 edge 번호.
+        route를 주면 그 경로로 본다(아직 받지 않은 새 경로)."""
+        route = other.route if route is None else route
+        here, reach = (m.x, m.y), self._band_reach()
         if route is None:
             return None
         prev = (other.x, other.y)
@@ -1124,7 +1184,7 @@ class Cleaning:
         route = other.route
         return (bool(job.hold_node) and other.name == job.hold_for
                 and job.hold_node in self._wanted(other)
-                and route is not None and route.done >= route.granted
+                and (route is None or route.done >= route.granted)
                 and math.dist((m.x, m.y), (other.x, other.y)) > self._band_reach())
 
     def _clean_hold_watch(self, m, job, now: float) -> bool:
@@ -1140,10 +1200,14 @@ class Cleaning:
             why = "at home"
         elif self.grants.node_holder(node) != m.name:
             why = "no longer held"
-        elif other is None or other.route is None or node not in other.route.nodes_left():
-            why = f"{job.hold_for} no longer passes it"
-        elif self._near_edge(m, other) is None:
-            why = f"out of {other.name}'s way"
+        else:
+            route = None if other is None else other.route
+            if route is None and other is not None and node in self._wanted(other):
+                route = job.hold_route  # 새 경로를 아직 못 받고 그 지점을 기다린다
+            if route is None or node not in route.nodes_left():
+                why = f"{job.hold_for} no longer passes it"
+            elif self._near_edge(m, other, route) is None:
+                why = f"out of {other.name}'s way"
         if why:
             self._clean_hold_drop(m, job, why)
             return False
@@ -1181,7 +1245,7 @@ class Cleaning:
         if not node:
             return
         job.hold_node, job.hold_since, job.hold_mark, job.hold_moved = "", None, None, False
-        job.hold_home = None
+        job.hold_home, job.hold_route = None, None
         if self.grants.node_holder(node) != m.name:
             return
         if release and not (job.goal_id is not None and job.leg is not None
