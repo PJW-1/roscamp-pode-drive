@@ -110,7 +110,11 @@ run_cell() {  # 칸 장면파일 장면 controller들 판수 덮어쓰기
     sleep 20
     if [ -d "$out/legs" ] && early_stop "$out/legs" "$ctls"; then
       say "$cell: early stop (first 3 legs of every controller failed the same way)"
-      touch "$out/EARLY_STOP"; kill -TERM -- -$pid 2>/dev/null; break
+      touch "$out/EARLY_STOP"; kill -TERM -- -$pid 2>/dev/null
+      local k=0
+      while kill -0 $pid 2>/dev/null && [ $k -lt 60 ]; do sleep 1; k=$((k + 1)); done
+      kill -KILL -- -$pid 2>/dev/null
+      break
     fi
   done
   wait $pid; rc=$?
@@ -120,7 +124,7 @@ run_cell() {  # 칸 장면파일 장면 controller들 판수 덮어쓰기
   CELL_PID=
   gz_guard_post || { say "$cell: guard post failed (processes left), stop"; return 75; }
   ms1=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' | wc -l)
-  if [ "$ms1" -gt "$ms0" ]; then say "$cell: stopped by the memory guard"; [ $rc = 0 ] && rc=1
+  if [ "$ms1" -gt "$ms0" ]; then say "$cell: stopped by the memory guard"; rm -f "$out/EARLY_STOP"; [ $rc = 0 ] && rc=1
   elif [ -e "$out/EARLY_STOP" ]; then rc=3
   elif [ $rc = 0 ]; then touch "$out/DONE"
   fi
@@ -158,12 +162,14 @@ for c in "${cells[@]}"; do
   cell=$1; d=$V2_ROOT/sim/$1
   cfg=$2; case "$cfg" in /*) ;; *) cfg=$REPO/$cfg ;; esac
   ovr=$6; case "$ovr" in /*) ;; *) ovr=$REPO/$ovr ;; esac
+  tries=0
   while :; do
+    { [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ]; } && { say "$cell already finished, skip"; continue 2; }
     take_turn || exit 75
-    { [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ]; } && { say "$cell already finished, skip"; rc=0; break; }
     if [ -e "$d" ]; then mv "$d" "$V2_ROOT/aborted_${cell}_$(date +%H%M%S)"; say "$cell unfinished before: moved aside"; fi
     n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_${cell}_*" | wc -l)
-    [ "$n" -ge 2 ] && { say "$cell did not finish twice: stop"; exit 1; }
+    [ "$n" -ge 2 ] || [ "$tries" -ge 2 ] && { say "$cell did not finish twice: stop"; exit 1; }
+    tries=$((tries + 1))
     run_cell "$cell" "$cfg" "$3" "$4" "$5" "$ovr"; rc=$?
     [ $rc = 75 ] && exit 75
     [ $rc = 0 ] || [ $rc = 3 ] && break
