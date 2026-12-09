@@ -264,10 +264,8 @@ def test_an_empty_view_still_sends_an_empty_detection_list():
         _, markers, truth = _wire(other)
         found, _ = _wire_detections(other)
         markers.publish(_boxes((0.9, 0.5)))
-        _spin_until(executor, lambda: False, seconds=0.5)
-        assert found == [], "no judgement before a pose arrives"
         truth.publish(_truth(0.4, 0.5, math.pi, 3))
-        assert _spin_until(executor, lambda: found)
+        assert _spin_until(executor, lambda: found and found[-1].header.stamp.sec == 3)
         assert found[-1].detections == []
     finally:
         _stop(node, other, executor)
@@ -306,3 +304,66 @@ def test_a_marker_that_changes_shape_under_the_same_id_is_kept_once():
     assert list(cylinders) == [("persons", 0)] and boxes == {}
     VisionStandIn.on_markers(cube, boxes, cylinders)
     assert list(boxes) == [("persons", 0)] and cylinders == {}
+
+
+def _gaps(times):
+    return [b - a for a, b in zip(times, times[1:])]
+
+
+def test_empty_lists_keep_coming_at_the_rate_before_any_pose():
+    pytest.importorskip("vision_msgs")
+    from vision_msgs.msg import Detection3DArray
+    node, other, executor = _running(publish_detections=True)
+    try:
+        clouds, markers, _ = _wire(other)
+        got = []
+        other.create_subscription(Detection3DArray, "/pode1/vision/detections",
+                                  lambda m: got.append((time.monotonic(), m)), 10)
+        markers.publish(_boxes((0.9, 0.5)))
+        _spin_until(executor, lambda: False, seconds=1.0)
+        assert len(got) >= 12, "20 Hz 1 s면 열 몇 개"
+        assert max(_gaps([t for t, _ in got][1:])) <= 0.15
+        msgs = [m for _, m in got]
+        assert all(m.detections == [] for m in msgs)
+        assert all(m.header.frame_id == "base_footprint" for m in msgs)
+        assert all(m.header.stamp.sec or m.header.stamp.nanosec for m in msgs), "시각은 비우지 않는다"
+        assert clouds == [], "점구름은 자세 없이 내지 않는다(그대로)"
+    finally:
+        _stop(node, other, executor)
+
+
+def test_a_pose_dropout_sends_empty_lists_and_detections_come_back_with_the_pose():
+    pytest.importorskip("vision_msgs")
+    from vision_msgs.msg import Detection3DArray
+    node, other, executor = _running(publish_detections=True)
+    try:
+        _, markers, truth = _wire(other)
+        got = []
+        other.create_subscription(Detection3DArray, "/pode1/vision/detections",
+                                  lambda m: got.append((time.monotonic(), m)), 10)
+        markers.publish(_boxes((0.9, 0.5)))
+        _spin_until(executor, lambda: len(node.boxes) == 1)
+
+        def with_pose(seconds, sec):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                truth.publish(_truth(0.4, 0.5, 0.0, sec))
+                executor.spin_once(timeout_sec=0.01)
+
+        with_pose(0.5, 7)
+        assert got and len(got[-1][1].detections) == 1
+        drop_from = len(got)
+        _spin_until(executor, lambda: False, seconds=0.6)  # 자세 끊김
+        dropped = got[drop_from:]
+        assert len(dropped) >= 8
+        assert all(m.detections == [] for _, m in dropped[1:])
+        assert all(m.header.frame_id == "base_footprint" for _, m in dropped)
+        back_from = len(got)
+        with_pose(0.5, 9)
+        back = got[back_from:]
+        assert back and len(back[-1][1].detections) == 1
+        assert (back[-1][1].header.stamp.sec, back[-1][1].header.stamp.nanosec) == (9, 5)
+        times = [t for t, _ in got]
+        assert max(_gaps(times[1:])) <= 0.15, "끊김 동안에도 주기대로"
+    finally:
+        _stop(node, other, executor)

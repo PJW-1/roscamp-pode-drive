@@ -20,7 +20,7 @@
   - 종류: `CUBE` 표시 → `object`, `CYLINDER` 표시 → `person`, `peer_robots`(쉼표 목록, 자기 이름은 뺌)의 `/<로봇>/sim/truth` → `robot`(몸은 발자국을 감싸는 0.116 × 0.112 m 사각형).
   - 표시는 `markers_topic`과 `persons_topic`(기본 `/sim/person_markers`) 둘에서 받습니다. 둘은 따로 지워집니다(상자 쪽 `DELETEALL`이 사람 표시를 지우지 않음).
   - 원뿔(`fov_deg`, `range_m`) 안의 것마다 detection 하나: 위치는 원뿔 안에 든 부분의 가장 가까운 표면 점(`base_footprint`, x 앞 +, y 왼쪽 +, z 0), `score` 1.0, `bbox.size` 0, `header.frame_id`는 늘 `base_footprint`. 시야가 비면 빈 메시지를 냅니다.
-  - `header.stamp`: 판단에 쓴 `/<로봇>/sim/truth`의 시각. 실물의 "판단에 쓴 영상의 시각"에 해당하는 것이 이 대역에서는 세계를 본 시각(자세 시각)이고, 점구름과 같은 시각이라 둘을 맞춰 볼 수 있습니다. 자세가 오기 전과 자세가 끊긴 동안에는 내지 않습니다(받는 쪽은 "모름"으로 봄).
+  - `header.stamp`: 판단에 쓴 `/<로봇>/sim/truth`의 시각. 실물의 "판단에 쓴 영상의 시각"에 해당하는 것이 이 대역에서는 세계를 본 시각(자세 시각)이고, 점구름과 같은 시각이라 둘을 맞춰 볼 수 있습니다. 자세가 오기 전과 자세가 끊긴 동안(지난 주기 뒤 새 자세가 없을 때)에도 같은 주기로 빈 목록을 냅니다. 이때 `header.stamp`는 노드 시계(시뮬에서는 시뮬 시각), `frame_id`는 그대로 `base_footprint`입니다. 점구름은 자세가 없으면 그대로 내지 않습니다.
 - 틀: 기본은 `base_footprint`입니다. costmap은 점까지의 거리를 점구름 틀의 원점에서 재므로, `map` 틀로 내면 `obstacle_max_range`(1.5 m)를 지도 원점에서 재서 경기장 대부분의 점이 버려집니다(2026-11-14에 기본을 바꿈).
 
 ## 시험

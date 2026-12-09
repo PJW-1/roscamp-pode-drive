@@ -118,6 +118,11 @@ class VisionStandIn(Node):
 
     def publish(self):
         if not self.fresh:
+            if self.detections_pub is not None:
+                # 자세가 없거나 끊긴 동안에도 빈 판단 결과를 주기대로 낸다
+                from vision_msgs.msg import Detection3DArray
+                header = Header(stamp=self.get_clock().now().to_msg(), frame_id=DETECTION_FRAME)
+                self.detections_pub.publish(Detection3DArray(header=header))
             return
         self.fresh = False
         points = seen_points(list(self.boxes.values()), self.pose, self.cone, self.step_m)
