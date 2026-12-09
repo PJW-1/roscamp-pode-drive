@@ -175,32 +175,39 @@ def odom_p50(run: Path, cache: Path, enabled: bool):
 
 
 def fill_missing(root: Path, cell: str, used, info):
-    """merge_cell은 실시간 비로 버린 판만 보충한다. (controller, 방향)마다 REPS판이 안 되면 보충 칸의 판(실시간 비 0.9 이상,
-    아직 안 쓴 것)으로 더 채운다(기준 2절 2번 · 5절). 채운 수는 info["filled"]에."""
+    """merge_cell은 실시간 비로 버린 판만 보충한다. controller마다 완비 판(모든 방향을 가진 판)이 REPS개가 안 되면
+    보충 칸의 완비 판(모든 방향이 실시간 비 0.9 이상, 아직 안 쓴 것)을 판째로 더한다(기준 2절 2번 · 5절).
+    한 방향만 있는 판(짝 없음)이 있으면 그 controller는 채우지 않고 info["orphans"]에 적는다(판정 못 함으로 남김)."""
+    info["filled"], info["orphans"] = {}, {}
     top_dir = root / f"{cell}_r1"
     if not top_dir.is_dir():
-        info["filled"] = {}
         return used
-    legs = tp.SCENE_LEGS.get(sa.cell_scene(root / cell), ("",))
-    have = collections.Counter((r["controller"], r["leg"]) for r, _ in used)
-    seen = {(src, r["controller"], r["repeat"] % 100, r["leg"]) for r, src in used}
-    top = sorted(a4.load_legs(top_dir), key=lambda r: (r["controller"], r["repeat"], r["leg"]))
-    filled = collections.Counter()
+    legs = set(tp.SCENE_LEGS.get(sa.cell_scene(root / cell), ("",)))
+    top = a4.load_legs(top_dir)
     for c in sa.cell_ctls(root / cell):
-        for d in legs:
-            for r in top:
-                if have[(c, d)] >= REPS:
-                    break
-                if r["controller"] != c or r["leg"] != d or (f"{cell}_r1", c, r["repeat"], d) in seen:
-                    continue
-                x = a4.rtf(r)
-                if x is None or x < sa.RTF_MIN:
-                    continue
-                used.append((dict(r, repeat=200 + r["repeat"]), f"{cell}_r1"))
-                seen.add((f"{cell}_r1", c, r["repeat"], d))
-                have[(c, d)] += 1
-                filled[f"{c}:{d}"] += 1
-    info["filled"] = dict(filled)
+        have = collections.defaultdict(set)
+        for r, src in used:
+            if r["controller"] == c:
+                have[(src, r["repeat"])].add(r["leg"])
+        orphan = sorted(f"{k[0]}:{k[1]}" for k, v in have.items() if not legs <= v)
+        if orphan:
+            info["orphans"][c] = orphan
+            continue
+        need = REPS - len(have)
+        if need <= 0:
+            continue
+        used_top = {k[1] % 100 for k in have if k[0] == f"{cell}_r1"}
+        cand = collections.defaultdict(list)
+        for r in top:
+            if r["controller"] == c:
+                cand[r["repeat"]].append(r)
+        reps = [n for n in sorted(cand) if n not in used_top and {r["leg"] for r in cand[n]} >= legs
+                and all((x := a4.rtf(r)) is not None and x >= sa.RTF_MIN for r in cand[n])][:need]
+        for n in reps:
+            for r in cand[n]:
+                if r["leg"] in legs:
+                    used.append((dict(r, repeat=200 + n), f"{cell}_r1"))
+        info["filled"][c] = reps
     return used
 
 
@@ -222,6 +229,20 @@ def cell_rows(root: Path, cell: str):
         row["source"] = src
         rows.append(row)
     return scen, rows, info, used
+
+
+def scope_rpp_valid(v, used):
+    """RPP 유효 조건은 RPP 판을 실제로 가져온 칸만 남긴다."""
+    rpp_src = {src for r, src in used if r["controller"] == RPP}
+    for src, x in v.items():
+        if src not in rpp_src:
+            x.pop(RPP, None)
+    return v
+
+
+def expect_v2(listed):
+    """V2는 세 후보가 모두 칸에 있어야 한다. 없는 꼴은 자리표로 넣어 판정 못 함이 되게 한다."""
+    return list(listed) + [f"(빠짐){suf}" for suf in V2_ORDER if not any(c.endswith(suf) for c in listed)]
 
 
 def cell_valid(root: Path, out_cell: Path, cell: str, scen: str, ros: bool):
@@ -496,7 +517,8 @@ def tables(stage, headline, cells, cands, valid, stalls):
                      f" | {f2(s['comp_p50'])} · {f2(s['comp_p95'])} · {f2(s['comp_max'])} ({s['comp_over50']})"
                      f" | {s['missed'] if s['missed'] is not None else '모름'} / {s['missed_legs']} |")
         L += ["", f"- 실시간 비: 버린 판 {len(info['dropped'])}개 {info['dropped'] or ''}, 붙인 판 {info['added'] or '없음'},"
-              f" 못 채운 판 {dict(info['short']) or '없음'}, 실시간 비를 모르는 구간 {info['legs_without_rtf']}"]
+              f" 못 채운 판 {dict(info['short']) or '없음'}, 실시간 비를 모르는 구간 {info['legs_without_rtf']}",
+              f"- 모자란 판 보충: {info.get('filled') or '없음'}, 짝 없는 판(채우지 않음) {info.get('orphans') or '없음'}"]
         if stalls.get(cell):
             L += ["", "10 s 멈춤 구간 (자리 = 멈춤 창 가운데 시각의 참값, 목표 앞 = E-3 목표 0.30 m 안):", "",
                   "| controller | 방향 | 판 | x | y | goal까지 m | E-3 목표 앞 | 멈춤 s | BLOCKED |", "|---|---|---|---|---|---|---|---|---|"]
@@ -539,9 +561,12 @@ def main(argv=None):
         cells[cell] = (scen, st, info)
         stats[scen] = st
         valid[scen] = cell_valid(root, co, cell, scen, not a.no_handoff)
+        scope_rpp_valid(valid[scen], used)
         cfg = sa.mt_cfg(scen)
         stalls[cell] = [{**p, "source": s} for (rec, s), row in zip(used, rows)
                         if (p := sx.stall_place(rec, row, cfg)) is not None]
+    if stage == "V2":
+        listed = expect_v2(listed)
     cands = judge_all(stats, valid, scenes, listed)
     prev = json.loads(a.prev.read_text(encoding="utf-8")) if a.prev else None
     if stage == "V1":

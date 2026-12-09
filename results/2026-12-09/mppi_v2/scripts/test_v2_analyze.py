@@ -298,17 +298,53 @@ def _leg(ctl, leg, rep, wall=10.0):
             "scenario": "oe3"}
 
 
-def test_fill_missing_from_supplement(tmp_path, monkeypatch):
+def test_fill_missing_whole_repeats(tmp_path, monkeypatch):
     for d in ("V2_oe3", "V2_oe3_r1"):
         (tmp_path / d / "legs").mkdir(parents=True)
     monkeypatch.setattr(va.sa, "cell_scene", lambda d: "oe3")
     monkeypatch.setattr(va.sa, "cell_ctls", lambda d: [RPP, C1])
-    main = [(_leg(c, l, r), "V2_oe3") for c in (RPP, C1) for l in DIRS for r in range(10)
-            if not (c == C1 and l == "to_e3" and r >= 8)]  # C1 to_e3 두 판 빠짐
-    for i, (c, l) in enumerate([(C1, "to_e3"), (C1, "to_e3"), (C1, "to_e3")]):
-        (tmp_path / "V2_oe3_r1" / "legs" / f"{i}.json").write_text(json.dumps(_leg(c, l, i, wall=20.0 if i == 0 else 10.0)))
+    # C1은 8판만(8, 9번 판 통째로 없음)
+    main = [(_leg(c, l, r), "V2_oe3") for c in (RPP, C1) for l in DIRS for r in range(10) if not (c == C1 and r >= 8)]
+    top = [_leg(C1, l, 0, wall=20.0 if l == "to_e3" else 10.0) for l in DIRS]  # 0번: 한 방향 실시간 비 0.5 → 안 씀
+    top += [_leg(C1, l, n) for n in (1, 2, 3) for l in DIRS]
+    top += [_leg(C1, "to_e3", 4)]  # 짝 없음 → 안 씀
+    for i, r in enumerate(top):
+        (tmp_path / "V2_oe3_r1" / "legs" / f"{i}.json").write_text(json.dumps(r))
     info = {}
     used = va.fill_missing(tmp_path, "V2_oe3", list(main), info)
-    got = [r for r, s in used if s == "V2_oe3_r1"]
-    assert len(got) == 2 and all(r["repeat"] in (201, 202) for r in got)  # 실시간 비 0.5인 0번은 안 씀
-    assert info["filled"] == {f"{C1}:to_e3": 2}
+    got = sorted((r["repeat"], r["leg"]) for r, s in used if s == "V2_oe3_r1")
+    assert got == [(201, "to_e3"), (201, "to_oout"), (202, "to_e3"), (202, "to_oout")]
+    assert info["filled"] == {C1: [1, 2]} and info["orphans"] == {}
+    from collections import Counter
+    rows = [r for r, _ in used if r["controller"] == C1]
+    assert va.tp.complete(rows, va.tp.SCENE_LEGS["oe3"], 10) and len(rows) == 20
+
+
+def test_fill_missing_skips_orphan_controller(tmp_path, monkeypatch):
+    for d in ("V2_oe3", "V2_oe3_r1"):
+        (tmp_path / d / "legs").mkdir(parents=True)
+    monkeypatch.setattr(va.sa, "cell_scene", lambda d: "oe3")
+    monkeypatch.setattr(va.sa, "cell_ctls", lambda d: [C1])
+    main = [(_leg(C1, l, r), "V2_oe3") for l in DIRS for r in range(10) if not (l == "to_e3" and r == 9)]
+    for i, l in enumerate(DIRS):
+        (tmp_path / "V2_oe3_r1" / "legs" / f"{i}.json").write_text(json.dumps(_leg(C1, l, 1)))
+    info = {}
+    used = va.fill_missing(tmp_path, "V2_oe3", list(main), info)
+    assert len(used) == len(main) and info["orphans"] == {C1: ["V2_oe3:9"]}
+
+
+def test_expect_v2_adds_missing_candidate():
+    got = va.expect_v2([C1, C2])
+    assert got[-1] == "(빠짐)_A2p" and len(got) == 3
+    st = _two([C1, C2])
+    cands = va.judge_all(st, {}, SC, got)
+    assert cands["(빠짐)_A2p"]["grade"].startswith("판정 못 함") and va.stage_v2(cands)["text"].startswith("판정 못 함")
+
+
+def test_scope_rpp_valid_only_used_sources():
+    v = {"V2_oe3": {RPP: {"odom": True}, C1: {"dc": True}}, "V2_oe3_r1": {RPP: {"odom": False}, C1: {"dc": True}}}
+    used = [({"controller": RPP}, "V2_oe3"), ({"controller": C1}, "V2_oe3_r1")]
+    out = va.scope_rpp_valid(v, used)
+    assert RPP in out["V2_oe3"] and RPP not in out["V2_oe3_r1"] and C1 in out["V2_oe3_r1"]
+    st = _two([C1])
+    assert _judge(st, valid={"oe3": out})["grade"] == "통과"
