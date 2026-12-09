@@ -1206,3 +1206,31 @@ def test_a_deferred_line_gets_a_new_time_limit_when_it_comes_back(monkeypatch):
     w.now += w.params.clean_box_nav_s + 1.0
     w.step()
     assert not _late(w, nxt)
+    # 돌아와 다시 보내면 그때부터 새 기한이 선다(그사이 보낸 다른 줄은 거둔다)
+    t._clean_cancel(m, job)
+    job.leg = None
+    job.retry_at = 0.0
+    job.queue = [nxt] + [i for i in job.queue if i != nxt]
+    if nxt in job.waiting:
+        job.waiting.remove(nxt)
+    m.retry_at = 0.0
+    leg2, _ = _start_leg(w)
+    assert leg2.line == nxt and job.nav_until == pytest.approx(w.now + w.params.clean_box_nav_s)
+
+
+def test_standing_at_the_start_with_no_goal_when_the_limit_passes_is_not_a_skip():
+    w = World(params=_nav())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    t, job = w.t, w.job
+    m = t._robots[CLEANER_NAME]
+    w.pos[CLEANER_NAME] = job.segs[nxt][0]
+    t._clean_lost(m, cmd.goal_id)
+    # 다음 처리 전에 기한이 지나도 이미 시작점이면 건너뛰지 않고 줄을 보낸다
+    m.retry_at = job.nav_until + 1.0
+    w.now = job.nav_until + 0.5
+    w.step()
+    w.now = m.retry_at
+    w.step()
+    assert not _late(w, nxt) and job.leg.kind == LINE and job.leg.line == nxt

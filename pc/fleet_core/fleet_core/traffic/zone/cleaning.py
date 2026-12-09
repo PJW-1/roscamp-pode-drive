@@ -686,6 +686,8 @@ class Cleaning:
         if job.nav_until is None or now < job.nav_until or job.arrival_by is not None:
             return False
         k, job.nav_until = job.nav_line, None
+        if 0 <= k < len(job.segs) and math.dist((m.x, m.y), job.segs[k][0]) <= self.params.arrival_tolerance_m:
+            return False  # 이미 시작점: 건너뛰지 않고 줄을 고정 경로로 보낸다
         if job.goal_id is not None and job.leg is not None and job.leg.kind == LINE_NAV:
             self._clean_cancel(m, job)
             job.leg = None
