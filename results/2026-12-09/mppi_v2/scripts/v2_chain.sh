@@ -39,11 +39,13 @@ while IFS= read -r line; do
 done < "$PLAN"
 [ ${#cells[@]} -gt 0 ] || { echo "no cells in $PLAN"; exit 2; }
 
-foreign() {  # 이 사슬 밖의 gz sim
+foreign() {  # 이 사슬 밖의 Gazebo 서버(명령줄이 gz sim · 경로/gz sim · gzserver). 환경을 못 읽어도 남의 것으로 본다
   local p
-  for p in $(pgrep -f "^gz sim"); do
+  for p in $(pgrep -f "(^|/)gz sim|gzserver|gz-sim-server"); do
+    [ "$p" = $$ ] && continue
+    case "$(cat /proc/$p/comm 2>/dev/null)" in bash|sh|dash|pgrep|grep|timeout|flock) continue ;; esac
     { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -qx "GZ_CHAIN=$GZ_CHAIN" && continue
-    [ -r "/proc/$p/environ" ] && echo "$p"
+    echo "$p"
   done
 }
 release() { flock -u 8 2>/dev/null; flock -u 9 2>/dev/null; exec 8>&- 9>&-; }
@@ -98,29 +100,46 @@ run_cell() {  # 칸 장면파일 장면 controller들 판수 덮어쓰기
   } >> "$V2_ROOT/cell_env.log"
   "$HOME/ros2camp/academy_1207_pm/precheck.sh" "$V2_DOMAIN" > /dev/null 2>&1 || { say "$cell: precheck failed (real topics?), stop"; return 75; }
   gz_guard_pre || { say "$cell: memory guard refused"; return 75; }
-  TUNE_LOCK= TUNE_OUT_ROOT=$V2_ROOT/sim bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$V2_DOMAIN" \
+  local ms0 ms1
+  ms0=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' | wc -l)
+  TUNE_LOCK= TUNE_OUT_ROOT=$V2_ROOT/sim setsid bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$V2_DOMAIN" \
     "$cfg" "$scen" "$ctls" "$reps" "$RESP" "$ovr" >> "$V2_ROOT/sim_$cell.out" 2>&1 8>&- 9>&- &
-  pid=$!
+  pid=$!; CELL_PID=$pid
   while kill -0 $pid 2>/dev/null; do
     sleep 20
     if [ -d "$out/legs" ] && early_stop "$out/legs" "$ctls"; then
       say "$cell: early stop (first 3 legs of every controller failed the same way)"
-      kill -INT $pid 2>/dev/null; touch "$out/EARLY_STOP"; break
+      touch "$out/EARLY_STOP"; kill -TERM -- -$pid 2>/dev/null; break
     fi
   done
-  wait $pid; rc=$?
+  wait $pid; rc=$?; CELL_PID=
   gz_guard_post || say "$cell: guard post failed"
+  ms1=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' | wc -l)
+  [ "$ms1" -gt "$ms0" ] && { say "$cell: stopped by the memory guard"; [ $rc = 0 ] && rc=1; }
+  [ -e "$out/EARLY_STOP" ] && [ $rc = 0 ] && rc=1
+  [ $rc = 0 ] && touch "$out/DONE"
   say "$cell end rc $rc $(tail -1 "$V2_ROOT/sim_$cell.out" 2>/dev/null)"
   echo "$cell commit $COMMIT $(date -Is) rc $rc" >> "$V2_ROOT/commits.txt"
   return $rc
 }
 
+split() {  # 계획 한 줄을 셸 따옴표 규칙으로 나눈다(명령 치환 없이)
+  mapfile -t F < <(python3 -c 'import shlex, sys; print("\n".join(shlex.split(sys.argv[1])))' "$1")
+  [ ${#F[@]} -eq 6 ] || { echo "bad plan line: $1"; exit 2; }
+}
 if [ $DRY = 1 ]; then
-  for c in "${cells[@]}"; do eval "set -- $c"; echo "cell $1 cfg $2 scen $3 ctls [$4] reps $5 ovr $6"; done
+  for c in "${cells[@]}"; do split "$c"; set -- "${F[@]}"; echo "cell $1 cfg $2 scen $3 ctls [$4] reps $5 ovr $6"; done
   exit 0
 fi
 set +u; source "$V2_ENV"; source "$V2_INSTALL/local_setup.bash"; set -u
 source "$HERE/gz_guard.sh"
+CELL_PID=
+cleanup() {  # 사슬이 어떻게 끝나든 칸 묶음 · 감시자를 정리하고 잠금을 놓는다
+  [ -n "$CELL_PID" ] && { kill -TERM -- -"$CELL_PID" 2>/dev/null; sleep 15; kill -KILL -- -"$CELL_PID" 2>/dev/null; }
+  gz_watch_stop 2>/dev/null; release
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 say "chain $$ plan $PLAN commit $COMMIT domain $ROS_DOMAIN_ID install $V2_INSTALL"
 for pkg in fleet_gz_sim pode_delay_comp pode_timing_shim; do
   pre=$(ros2 pkg prefix $pkg 2>/dev/null)
@@ -128,10 +147,15 @@ for pkg in fleet_gz_sim pode_delay_comp pode_timing_shim; do
 done
 fails=0
 for c in "${cells[@]}"; do
-  eval "set -- $c"
+  split "$c"; set -- "${F[@]}"
   cfg=$2; case "$cfg" in /*) ;; *) cfg=$REPO/$cfg ;; esac
   ovr=$6; case "$ovr" in /*) ;; *) ovr=$REPO/$ovr ;; esac
-  [ -e "$V2_ROOT/sim/$1/runs.txt" ] && { say "$1 already has runs.txt, skip"; continue; }
+  [ -e "$V2_ROOT/sim/$1/DONE" ] && { say "$1 already done, skip"; continue; }
+  if [ -e "$V2_ROOT/sim/$1" ]; then
+    n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_$1_*" | wc -l)
+    [ "$n" -ge 1 ] && { say "$1 did not finish twice: stop"; exit 1; }
+    mv "$V2_ROOT/sim/$1" "$V2_ROOT/aborted_$1_$(date +%H%M%S)"; say "$1 unfinished before: moved aside, run again"
+  fi
   take_turn || exit 75
   run_cell "$1" "$cfg" "$3" "$4" "$5" "$ovr"; rc=$?
   release
