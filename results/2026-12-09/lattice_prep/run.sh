@@ -18,12 +18,18 @@ if ros2 topic list 2>/dev/null | grep -q '^/pode'; then
   echo "pode topics visible on domain $ROS_DOMAIN_ID: stop"; exit 3
 fi
 mkdir -p "$out" || exit 1
+# 지난 요약이 이번 판으로 읽히지 않게 지운다
+rm -f "$out/summary.md"
 pg=
 mp=
 # 내가 띄운 launch 그룹과 측정만 끈다(도중에 끊겨도)
 cleanup() {
   # 뒤에서 돈 측정은 SIGINT를 무시하므로 TERM으로 끈다
   [ -z "$mp" ] || { kill -TERM "$mp" 2>/dev/null; wait "$mp" 2>/dev/null; mp=; }
+  # mp를 적기 전에 신호가 온 경우: 이 셸이 띄운 측정을 찾아 끈다
+  pkill -TERM -P $$ -f plan_time.py 2>/dev/null
+  # launch도 같다: setsid가 그대로 실행되므로 자식 PID가 곧 그룹 번호다
+  [ -n "$pg" ] || pg=$(pgrep -P $$ -f bench.launch.py | head -1)
   [ -n "$pg" ] || return 0
   kill -INT -- "-$pg" 2>/dev/null
   for _ in $(seq 20); do kill -0 "$pg" 2>/dev/null || break; sleep 0.5; done
@@ -38,7 +44,9 @@ variants=${VARIANTS:-navfn lattice_pad0 lattice_pad001}
 for v in $variants; do
   # 지난 판의 결과가 이번 판으로 읽히지 않게 지운다
   rm -f "$out/$v.csv" "$out/$v.table.md" "$out/$v.rss" "$out/$v.rc"
-  python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml" || exit 1
+  if ! python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml"; then
+    echo "params_failed" > "$out/$v.rc"; echo "$v params failed"; continue
+  fi
   setsid ros2 launch "$here/bench.launch.py" params:="$out/$v.params.yaml" > "$out/$v.launch.log" 2>&1 < /dev/null &
   pg=$!
   ok=
