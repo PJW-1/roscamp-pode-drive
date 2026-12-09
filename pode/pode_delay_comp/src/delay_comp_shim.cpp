@@ -9,6 +9,7 @@
 #include "nav2_costmap_2d/cost_values.hpp"
 #include "nav2_costmap_2d/footprint_collision_checker.hpp"
 #include "nav2_util/node_utils.hpp"
+#include "nav2_util/robot_utils.hpp"
 #include "pluginlib/class_list_macros.hpp"
 
 namespace pode_delay_comp
@@ -84,6 +85,7 @@ void DelayCompShim::configure(
   declare_parameter_if_not_declared(node, n + "delay_comp_history_s", ParameterValue(1.0));
   declare_parameter_if_not_declared(node, n + "summary_level", ParameterValue(std::string("info")));
   declare_parameter_if_not_declared(node, n + "delay_comp_settle_enabled", ParameterValue(false));
+  declare_parameter_if_not_declared(node, n + "delay_comp_arrive_enabled", ParameterValue(false));
 
   const std::string inner_type = node->get_parameter(n + "inner_controller").as_string();
   enabled_ = node->get_parameter(n + "delay_comp_enabled").as_bool();
@@ -146,10 +148,67 @@ void DelayCompShim::configure(
   }
   settle_ = st;
   costmap_ros_ = costmap_ros;
+  tf_ = tf;
+
+  // 도착 단계(기본 끔). 수치는 켰을 때만 선언 · 읽는다
+  Arrive ar;
+  ar.enabled = node->get_parameter(n + "delay_comp_arrive_enabled").as_bool();
+  if (ar.enabled) {
+    if (!enabled_) {
+      throw std::runtime_error(
+        "DelayCompShim " + name + ": delay_comp_arrive_enabled needs delay_comp_enabled");
+    }
+    const auto num = [&](const char * key, double def, double hi) {
+        const std::string k = n + "delay_comp_arrive_" + key;
+        declare_parameter_if_not_declared(node, k, ParameterValue(def));
+        const double v = node->get_parameter(k).as_double();
+        if (!(v > 0.0 && v <= hi)) {
+          throw std::runtime_error(
+            "DelayCompShim " + name + ": delay_comp_arrive_" + key + " must be in (0, " +
+            std::to_string(hi) + "]");
+        }
+        return v;
+      };
+    ar.dist_m = num("dist_m", 0.15, 1.0);
+    ar.min_v = num("min_v", 0.08, 1.0);
+    ar.scale_dist_m = num("scale_dist_m", 0.10, 1.0);
+    ar.rotate_min_angle = num("rotate_min_angle", 0.7, M_PI);
+    ar.rotate_w = num("rotate_w", 1.0, 5.0);
+    ar.max_angular_accel = num("max_angular_accel", 3.2, 50.0);
+    ar.check_s = num("check_s", 0.5, 5.0);
+    declare_parameter_if_not_declared(node, "controller_frequency", ParameterValue(20.0));
+    const double hz = node->get_parameter("controller_frequency").as_double();
+    if (!(hz > 0.0)) {
+      throw std::runtime_error("DelayCompShim " + name + ": controller_frequency must be > 0");
+    }
+    ar.dt = 1.0 / hz;
+  }
 
   // 안쪽 controller는 같은 이름으로: 그 파라미터를 그대로 읽는다
   inner_ = createInner(inner_type);
   inner_->configure(parent, name, tf, costmap_ros);
+
+  if (ar.enabled) {
+    // 속도 한계 · 변환 허용 시간은 안쪽(MPPI)이 선언한 값, 없으면 도착 단계 값
+    const auto own = [&](const char * key, const char * fallback, double def) {
+        const std::string k = n + key;
+        if (node->has_parameter(k)) {
+          return node->get_parameter(k).as_double();
+        }
+        const std::string f = n + fallback;
+        declare_parameter_if_not_declared(node, f, ParameterValue(def));
+        return node->get_parameter(f).as_double();
+      };
+    ar.vx_max = own("vx_max", "delay_comp_arrive_vx_max", 0.12);
+    ar.wz_max = own("wz_max", "delay_comp_arrive_wz_max", 1.0);
+    ar.transform_tolerance = own(
+      "transform_tolerance", "delay_comp_arrive_transform_tolerance", 0.1);
+    if (!(ar.vx_max >= ar.min_v && ar.wz_max > 0.0 && ar.transform_tolerance >= 0.0)) {
+      throw std::runtime_error(
+        "DelayCompShim " + name + ": arrive needs vx_max >= delay_comp_arrive_min_v, wz_max > 0");
+    }
+  }
+  arrive_ = ar;
 
   {
     std::lock_guard<std::mutex> lock(hist_mutex_);
@@ -183,6 +242,14 @@ void DelayCompShim::configure(
         "%s: handoff settle on (|w| < %.2f rad/s, max %.2f s, decel %.2f rad/s^2, gap %.3f s, "
         "dt %.3f s)", name.c_str(), settle_.w_thresh, settle_.max_s, settle_.decel, settle_.gap_s,
         settle_.dt);
+    }
+    if (arrive_.enabled) {
+      RCLCPP_INFO(logger_,
+        "%s: arrive stage on (goal within %.2f m, v %.2f~%.2f m/s, scale %.2f m, rotate over "
+        "%.2f rad at %.2f rad/s, w max %.2f rad/s, accel %.2f rad/s^2, check %.2f s)",
+        name.c_str(), arrive_.dist_m, arrive_.min_v, arrive_.vx_max, arrive_.scale_dist_m,
+        arrive_.rotate_min_angle, arrive_.rotate_w, arrive_.wz_max, arrive_.max_angular_accel,
+        arrive_.check_s);
     }
   } else {
     RCLCPP_INFO(logger_, "%s: delay compensation for %s off (pass-through)",
@@ -238,6 +305,13 @@ void DelayCompShim::deactivate()
     last_settle_line_ = buf;
     logSummary(last_settle_line_);
   }
+  if (arrive_.enabled) {
+    std::snprintf(buf, sizeof(buf),
+      "delay_comp_arrive %s: entries=%zu arrive_cycles=%zu rotate_cycles=%zu blocked_cycles=%zu",
+      plugin_name_.c_str(), arrive_entries_, arrive_cycles_, rotate_cycles_, arrive_blocked_);
+    last_arrive_line_ = buf;
+    logSummary(last_arrive_line_);
+  }
 }
 
 // ---- 넘기기 ----
@@ -245,6 +319,15 @@ void DelayCompShim::deactivate()
 void DelayCompShim::setPlan(const nav_msgs::msg::Path & path)
 {
   inner_->setPlan(path);
+  if (arrive_.enabled) {
+    have_goal_ = !path.poses.empty();
+    if (have_goal_) {
+      goal_ = path.poses.back();
+      if (goal_.header.frame_id.empty()) {
+        goal_.header.frame_id = path.header.frame_id;
+      }
+    }
+  }
 }
 
 geometry_msgs::msg::TwistStamped DelayCompShim::computeVelocityCommands(
@@ -305,8 +388,10 @@ geometry_msgs::msg::TwistStamped DelayCompShim::computeVelocityCommands(
   }
   if (!moved) {
     auto out = inner_->computeVelocityCommands(pose, velocity, goal_checker);
-    if (settle_.enabled) {
-      settleStep(now, s0, r, out);  // 예측 구간 0: r.state = s0
+    // 예측 구간 0: r.state = s0
+    const bool settled = settle_.enabled && settleStep(now, s0, r, out);
+    if (arrive_.enabled) {
+      arriveCycle(settled, now, r.state, pose.header.frame_id, out);
     }
     return out;
   }
@@ -336,8 +421,9 @@ geometry_msgs::msg::TwistStamped DelayCompShim::computeVelocityCommands(
   }
 
   auto out = inner_->computeVelocityCommands(pose_pred, vel_pred, goal_checker);
-  if (settle_.enabled) {
-    settleStep(now, s0, r, out);
+  const bool settled = settle_.enabled && settleStep(now, s0, r, out);
+  if (arrive_.enabled) {
+    arriveCycle(settled, now, r.state, pose.header.frame_id, out);
   }
   return out;
 }
@@ -456,6 +542,12 @@ bool DelayCompShim::settleStep(
       out.twist.angular.z = w_cmd;
     }
   }
+  settleNoteOut(out);
+  return settling_;
+}
+
+void DelayCompShim::settleNoteOut(const geometry_msgs::msg::TwistStamped & out)
+{
   have_out_ = true;
   {
     std::lock_guard<std::mutex> lock(hist_mutex_);
@@ -463,7 +555,6 @@ bool DelayCompShim::settleStep(
   }
   out_v_ = out.twist.linear.x;
   out_w_ = out.twist.angular.z;
-  return settling_;
 }
 
 void DelayCompShim::settleFinish(double now, double w_pred, bool timeout, bool /*blocked*/)
@@ -545,6 +636,110 @@ double DelayCompShim::footprintCost(double x, double y, double yaw)
     cost = nav2_costmap_2d::FREE_SPACE;
   }
   return cost;
+}
+
+// ---- 도착 단계 ----
+
+void DelayCompShim::arriveCycle(
+  bool settled, double now, const State & s, const std::string & frame,
+  geometry_msgs::msg::TwistStamped & out)
+{
+  // 정착이 먼저: 정착 명령을 낸 주기에는 끼지 않는다
+  if (!settled && arriveStep(now, s, frame, out) && settle_.enabled) {
+    settleNoteOut(out);  // 도착 회전(v 0)을 다음 주기에 넘김으로 보지 않게
+  }
+  have_w_prev_ = true;
+  w_prev_ = out.twist.angular.z;
+  w_prev_t_ = now;
+}
+
+bool DelayCompShim::arriveStep(
+  double now, const State & s, const std::string & frame, geometry_msgs::msg::TwistStamped & out)
+{
+  if (!have_goal_) {
+    arrive_in_ = false;
+    return false;
+  }
+  geometry_msgs::msg::PoseStamped g = goal_;
+  if (!g.header.frame_id.empty() && !frame.empty() && g.header.frame_id != frame) {
+    // goal은 멈춰 있으니 가장 늦은 변환으로
+    geometry_msgs::msg::PoseStamped in = goal_;
+    in.header.stamp = builtin_interfaces::msg::Time();
+    if (!tf_ ||
+      !nav2_util::transformPoseInTargetFrame(in, g, *tf_, frame, arrive_.transform_tolerance))
+    {
+      arrive_in_ = false;
+      return false;
+    }
+  }
+  const double dx = g.pose.position.x - s.x;
+  const double dy = g.pose.position.y - s.y;
+  const double d = std::hypot(dx, dy);
+  if (!(d <= arrive_.dist_m)) {
+    arrive_in_ = false;
+    return false;
+  }
+  if (!arrive_in_) {
+    arrive_in_ = true;
+    std::lock_guard<std::mutex> lock(stats_mutex_);
+    ++arrive_entries_;
+  }
+  // α: 앞당긴 자세의 방향과 goal 쪽 방향의 차이
+  const double alpha = d > 0.0 ? std::remainder(std::atan2(dy, dx) - s.yaw, 2.0 * M_PI) : 0.0;
+  const bool rotate = std::abs(alpha) > arrive_.rotate_min_angle;
+  double v = 0.0;
+  double w = 0.0;
+  if (rotate) {
+    w = std::copysign(arrive_.rotate_w, alpha);
+  } else {
+    v = std::min(
+      std::max(arrive_.vx_max * d / arrive_.scale_dist_m, arrive_.min_v), arrive_.vx_max);
+    w = d > 0.0 ? v * 2.0 * std::sin(alpha) / d : 0.0;
+    w = std::min(std::max(w, -arrive_.wz_max), arrive_.wz_max);
+  }
+  // w 변화 자르기: 바로 앞 주기에 돌려준 w 기준, 빈틈 뒤면 앞당긴 w 기준
+  const double base = have_w_prev_ && now - w_prev_t_ <= 2.0 * arrive_.dt ? w_prev_ : s.w;
+  const double lim = arrive_.max_angular_accel * arrive_.dt;
+  w = std::min(std::max(w, base - lim), base + lim);
+  if (!rollFree(s, v, w, arrive_.check_s)) {
+    std::lock_guard<std::mutex> lock(stats_mutex_);
+    ++arrive_blocked_;
+    return false;
+  }
+  {
+    std::lock_guard<std::mutex> lock(stats_mutex_);
+    ++arrive_cycles_;
+    if (rotate) {
+      ++rotate_cycles_;
+    }
+  }
+  out.twist = geometry_msgs::msg::Twist();
+  out.twist.linear.x = v;
+  out.twist.angular.z = w;
+  return true;
+}
+
+bool DelayCompShim::rollFree(const State & s, double v, double w, double t)
+{
+  const int n = std::max(1, static_cast<int>(std::ceil(
+      std::max(std::abs(w) * t / 0.05, std::abs(v) * t / 0.01) - 1e-9)));
+  for (int k = 0; k <= n; ++k) {
+    const double tk = t * k / n;
+    const double yaw = s.yaw + w * tk;
+    double x = s.x;
+    double y = s.y;
+    if (std::abs(w) < 1e-9) {
+      x += v * tk * std::cos(s.yaw);
+      y += v * tk * std::sin(s.yaw);
+    } else {
+      x += v / w * (std::sin(yaw) - std::sin(s.yaw));
+      y -= v / w * (std::cos(yaw) - std::cos(s.yaw));
+    }
+    if (footprintCost(x, y, yaw) >= nav2_costmap_2d::LETHAL_OBSTACLE) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // ---- 기록 ----

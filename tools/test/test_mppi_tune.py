@@ -549,6 +549,7 @@ def _flat(block):
     ("G+settle+A2p", {"PathAlignCritic.threshold_to_consider": 0.10,
                       "PathAngleCritic.threshold_to_consider": 0.10}),
     ("G+settle+A1+A2_40", {"max_angular_accel": 3.2, "time_steps": 40}),
+    ("G+settle+A3", {"delay_comp_arrive_enabled": True}),
 ])
 def test_v2_candidates_change_only_their_values_over_g_settle(spec, changed):
     body = yaml.safe_load(tune.render(["G+settle", spec]))["controller_server"]["ros__parameters"]
@@ -560,4 +561,5 @@ def test_v2_candidates_change_only_their_values_over_g_settle(spec, changed):
     assert base["PathFollowCritic.threshold_to_consider"] == 0.5
     assert base["delay_comp_settle_enabled"] is True
     diff = {k: v for k, v in cand.items() if base.get(k) != v}
-    assert diff == changed and set(cand) == set(base)
+    # 바탕에 없던 키는 후보 값 키뿐이다(A3)
+    assert diff == changed and set(cand) == set(base) | set(changed)
