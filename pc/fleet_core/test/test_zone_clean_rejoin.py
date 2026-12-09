@@ -102,9 +102,9 @@ def test_no_answer_leaves_the_rest_uncleaned_from_where_it_stopped():
     k, a, b = _blocked_on_line(w)
     _answer(w, NO_ANSWER)
     [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
-    assert "and the robot did not answer the clear check, box at (" in ev.detail
+    assert "and the robot did not answer the clear check in time, box at (" in ev.detail
     assert w.job.segs[k][1] == pytest.approx(w.at(a, b, 0.1))
-    assert w.job.rejoin is None
+    assert k not in w.job.rejoins
 
 
 def test_a_silent_robot_counts_as_no_answer_after_the_wait():
@@ -134,7 +134,8 @@ def test_a_late_answer_for_an_old_check_is_ignored():
     first = _asks(w)[-1]
     _answer(w, BLOCKED_AT)
     _answer(w, CLEAR, first)  # 이미 답한 번호
-    assert not w.events("CLEAN_REJOIN") and w.job.rejoin.check == _asks(w)[-1].check_id
+    [r] = w.job.rejoins.values()
+    assert not w.events("CLEAN_REJOIN") and r.check == _asks(w)[-1].check_id
 
 
 # ---- 복귀 ----
@@ -152,7 +153,7 @@ def test_a_clear_point_becomes_the_line_start_by_a_nav_goal_then_the_rest_follow
     w.step()
     line = w.job.leg
     assert line.kind == LINE and line.line == k and line.points[-1] == pytest.approx(b)
-    assert w.job.rejoin is None
+    assert k not in w.job.rejoins
 
 
 def test_a_blocked_rejoin_leg_looks_beyond_the_newly_seen_face():
@@ -194,7 +195,7 @@ def test_after_the_moves_a_failed_rejoin_leg_is_a_failed_start_leg():
     [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
     assert ev.detail.startswith(f"line {k} ({cmd.x:.3f}, {cmd.y:.3f})")
     assert "Nav2 goal to the line start failed" in ev.detail and ", box at (" in ev.detail
-    assert not w.events("CLEAN_REJOIN_MOVE") and w.job.rejoin is None
+    assert not w.events("CLEAN_REJOIN_MOVE") and k not in w.job.rejoins
 
 
 def test_with_retry_on_a_failed_rejoin_leg_waits_for_the_lap_end():
@@ -225,10 +226,69 @@ def test_a_new_lap_forgets_the_rejoin():
     _blocked_on_line(w)
     job = w.job
     w.t._clean_start_lap(w.t._robots[CLEANER_NAME], job, w.now + 1.0)
-    assert job.rejoin is None and job.rejoined == []
+    assert job.rejoins == {} and job.rejoined == [] and job.cleaned == []
 
 
 def test_mark_book_checks_still_reach_the_mark_book():
     w = World(params=_rejoin())
     _blocked_on_line(w)
     assert w.t._rejoin_answer(CLEANER_NAME, 1, CLEAR) is False
+
+
+# ---- 첫 검토 반영 ----
+def test_giving_up_the_box_gap_while_asking_leaves_the_rejoin_line_not_the_next():
+    w = World(params=_rejoin(clean_box_stuck_max=1))
+    k, a, b = _blocked_on_line(w)
+    nxt = w.job.queue[0]
+    w.job.box_stuck = 1
+    m = w.t._robots[CLEANER_NAME]
+    w.t._box_give_up(m, w.job, [w.job.rejoins[k].box])
+    w.out += w.t.take_output()
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "and cannot leave the box gap after 1 tries, box at (" in ev.detail
+    assert not _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (") and nxt in w.job.queue
+    assert k not in w.job.rejoins
+
+
+def test_a_clear_answer_after_the_wait_counts_as_no_answer():
+    w = World(params=_rejoin())
+    k, _, _ = _blocked_on_line(w)
+    ask = _asks(w)[-1]
+    w.now += REJOIN_ANSWER_S + 0.1  # 후진 중이라 줄을 고르지 않는 사이 시간이 지났다
+    _answer(w, CLEAR, ask)
+    assert not w.events("CLEAN_REJOIN")
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "did not answer the clear check" in ev.detail
+
+
+def test_the_cleaned_front_of_a_rejoined_line_stays_in_the_lap_coverage(monkeypatch):
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    _go(w)
+    assert w.job.cleaned == [(a, pytest.approx(w.at(a, b, 0.1)))]
+    seen = []
+    plan = w.t._clean_plan
+    monkeypatch.setattr(type(plan), "covered", lambda self, segs: seen.append(list(segs)) or 0.5)
+    w.job.done.append(k)
+    w.t._clean_lap_report(w.t._robots[CLEANER_NAME], w.job, "at P-1")
+    assert (a, pytest.approx(w.at(a, b, 0.1))) in seen[-1]
+
+
+def test_a_second_line_rejoin_keeps_the_first_lines_state():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    _go(w)
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    # 첫 줄 복귀 다리가 미뤄진 사이 다른 줄 j가 줄 위에서 막혔다
+    w.t._clean_cancel(m, job)
+    job.leg = None
+    job.queue.remove(k)
+    job.waiting.append(k)
+    lines = w.t._clean_plan.lines
+    j = next(i for i, (c, d) in enumerate(lines) if i != k and math.dist(c, d) >= 0.5 and c[0] < d[0])
+    c, d = job.segs[j]
+    w.pos[CLEANER_NAME] = w.at(c, d, 0.1)
+    w.report(obstacle=(*w.at(c, d, 0.2), "unknown"))
+    w.t._clean_box(m, job, j, "blocked for 2 s")
+    w.out += w.t.take_output()
+    assert set(job.rejoins) == {k, j} and job.rejoins[k].going and job.rejoins[j].check
