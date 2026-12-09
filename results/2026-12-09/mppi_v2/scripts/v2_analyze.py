@@ -528,10 +528,11 @@ def stage_v3(cands, prev=None, v1b=None):
                 res["text"] += " → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b 결과를 안 받아 멈춤 여부 판정 못 함(--prev-v1b, 10.3절 3번)"
             elif st.get("pick"):
                 res["text"] += f" → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채웠지만 {short(st['pick'])}가 시연 기준 통과라 V4로 감(10.3절 3번)"
-            elif v1b_grade != "미달":
+            elif v1b_grade != "미달" and not v1b.get("after_fill"):
                 res["text"] += f" → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b가 {v1b_grade or '판정 못 함'}이라 V1b 보충 먼저(10.2절)"
             else:
-                res["text"] = "같은 실패 두 번: v2 멈춤 (A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b도 통과 아님)"
+                res["text"] = ("같은 실패 두 번: v2 멈춤 (A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b도 통과 아님"
+                               + (": 보충 뒤에도 판정 못 함)" if v1b_grade != "미달" else ")"))
                 res["same_twice"] = True
     return res
 
@@ -737,7 +738,7 @@ def main(argv=None):
     L = tables(stage, headline, cells, {} if stage == "V1" else cands, valid, stalls, demo_ref)
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    dump = {"stage": stage, "verdict": {"headline": headline, "stage": res, "cands": cands, "demo_ref": demo_ref}, "valid": valid,
+    dump = {"stage": stage, "after_fill": a.after_fill, "verdict": {"headline": headline, "stage": res, "cands": cands, "demo_ref": demo_ref}, "valid": valid,
             "stalls": stalls,
             "cells": {k: {"scen": s, "merge": i, "stats": st} for k, (s, st, i) in cells.items()}}
     (out / "summary.json").write_text(json.dumps(dump, ensure_ascii=False, indent=1, default=str), encoding="utf-8")

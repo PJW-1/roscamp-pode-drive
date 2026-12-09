@@ -513,6 +513,9 @@ def test_v3_same_twice_needs_definite_v1b_fail():
                        "cands": {V1B: {"grade": "판정 못 함(구간 모자람)"}}}}
     r = va.stage_v3(v3, prev, unk)
     assert not r.get("same_twice") and "보충" in r["text"], r
+    # 보충 뒤에도 판정 못 함이면 통과로 치지 않고 멈춤(10.2절)
+    unk["after_fill"] = True
+    assert va.stage_v3(v3, prev, unk).get("same_twice")
     # V1b 미달로 확정이면 멈춤
     bad = {"verdict": {"stage": {"pick": None, "cand": V1B}, "cands": {V1B: {"grade": "미달"}}}}
     assert va.stage_v3(v3, prev, bad).get("same_twice")
