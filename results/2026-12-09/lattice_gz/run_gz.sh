@@ -13,6 +13,7 @@
 # 멈춤: 한 칸에 같은 실패가 두 번(4), 불완전 launch(Nav2가 안 뜸 · 판 기록 5개 못 채움)가 사슬 전체에서 두 번(3),
 #       메모리 모자람(5). 첫 불완전 launch는 기록을 <칸>.try1로 옮기고 그 칸을 한 번 더 돈다.
 #       멈추면 OUT_DIR/STOPPED에 까닭을 남기고, 그 폴더로 다시 돌리면 거절한다(6). 불완전 launch 수는 <칸>.try* 수로 이어 센다.
+#       done 없이 남은 칸(앞 사슬이 launch 도중 끊김)도 불완전 launch로 센다.
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -118,6 +119,12 @@ for item in $ORDER; do
   cell=$OUT/${scene}__$var
   [ -f "$cell/done" ] && { say "$item 이미 끝남, 건너뜀"; continue; }
   args=$(launch_args "$var") || { say "모르는 설정 $var"; exit 2; }
+  if [ -d "$cell" ]; then  # done 없이 남은 칸 = 앞 사슬이 launch 도중 끊김. 불완전 launch로 센다
+    broken=$((broken + 1))
+    [ $broken -ge 2 ] && stop_chain 3 "$item 끊긴 launch가 남아 있고 불완전 launch가 두 번째(기록은 $cell 에 남김)"
+    say "$item 끊긴 launch 기록을 ${cell}.try$broken 로 옮기고 이 칸을 다시 돈다"
+    mv "$cell" "${cell}.try$broken"
+  fi
   while :; do
     run_cell "$scene" "$var" "$cell" "$args"; rc=$?
     [ $rc = 5 ] && stop_chain 5 "$item 메모리 모자람"

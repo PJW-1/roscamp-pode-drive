@@ -26,7 +26,7 @@ LABEL = {"oo_oi": "O_OUT→O_IN", "me_q2": "M_E→Q2", "oi_me": "O_IN→M_E",
 REPEATS = 5
 RTF_MIN = 0.8   # 이보다 낮은 판은 유효하지 않다(판정에 쓰지 않음)
 NEAR_M = 0.15   # 목표 근처: 실제 위치가 goal에서 이 거리 안
-TRUTH_GAP_S = 1.0  # 참값 기록이 판 처음 · 끝 · 중간에서 이보다 길게 비면 그 판은 유효하지 않다
+TRUTH_GAP_S = 0.2  # 참값(30 Hz)이 판 처음 · 끝 · 중간에서 이보다 길게 비면 그 판은 유효하지 않다
 
 
 def cell_dir(out: Path, scene: str, variant: str) -> Path:

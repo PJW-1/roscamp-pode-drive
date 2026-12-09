@@ -80,11 +80,11 @@ def test_failures_are_named_by_kind():
 
 def test_a_gap_in_the_truth_record_makes_a_run_invalid():
     rec = rec_for("oi_me")
-    rec["truth"] = rec["truth"][:20] + rec["truth"][35:]  # 1.5 s 빈 곳
+    rec["truth"] = rec["truth"][:20] + rec["truth"][23:]  # 0.3 s 빈 곳(참값은 30 Hz)
     r = gs.run_row(rec, gs.load_cfg("oi_me"), gs.mt.footprint(), gs.mt.arena_rects())
     assert r["truth_covered"] is False and r["valid"] is False
     rec = rec_for("oi_me")
-    rec["truth"] = rec["truth"][:-15]  # 끝 1.5 s가 없다
+    rec["truth"] = rec["truth"][:-3]  # 끝 0.3 s가 없다
     r = gs.run_row(rec, gs.load_cfg("oi_me"), gs.mt.footprint(), gs.mt.arena_rects())
     assert r["truth_covered"] is False and r["valid"] is False
     assert row()["truth_covered"] is True
@@ -214,3 +214,20 @@ def test_a_stopped_chain_refuses_to_run_again_on_the_same_folder(tmp_path):
 def test_the_chain_checks_the_install_before_launching(tmp_path):
     rc, _, args = chain(tmp_path, broken=0, GZ_CHECK_INSTALL="1")  # 빈 설치에는 fleet_gz_sim이 없다
     assert rc == 2 and args == []
+
+
+def test_an_interrupted_cell_counts_as_a_broken_launch(tmp_path):
+    out = tmp_path / "out"
+    half = gs.cell_dir(out, "oo_oi", "navfn") / "legs"  # 앞 사슬이 launch 도중 끊겨 done 없이 남은 칸
+    half.mkdir(parents=True)
+    (half / "oo_oi_FollowPathGoal_0.json").write_text("{}")
+    rc, out, _ = chain(tmp_path, broken=0)
+    assert rc == 0
+    assert (out / "oo_oi__navfn.try1" / "legs" / "oo_oi_FollowPathGoal_0.json").exists()
+    assert (gs.cell_dir(out, "oo_oi", "navfn") / "done").exists()
+    # 이미 불완전 launch가 하나 있으면, 끊긴 칸은 두 번째라서 멈춘다
+    out2 = tmp_path / "again" / "out"
+    (out2 / "me_q2__navfn.try1").mkdir(parents=True)
+    (gs.cell_dir(out2, "oo_oi", "navfn") / "legs").mkdir(parents=True)
+    rc, _, args = chain(tmp_path / "again", broken=0)
+    assert rc == 3 and args == []
