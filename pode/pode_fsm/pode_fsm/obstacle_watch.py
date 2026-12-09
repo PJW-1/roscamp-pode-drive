@@ -95,6 +95,9 @@ class ObstacleWatch:
             g.blocked_since = now
         g.ahead_stopped = True
         self._mark_blocked(pose)
+        # 새 정지: 앞 goal에서 남은 풀림 시계와 막힌 자리를 이 자리로 바꾼다
+        self._clear_since = None
+        self._blocked_at = (float(pose[0]), float(pose[1]))
         self._ahead_point = hit
         if not self._nav_running:
             return []

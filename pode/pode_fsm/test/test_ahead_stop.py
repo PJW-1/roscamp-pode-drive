@@ -153,9 +153,42 @@ def test_a_new_line_after_the_fleet_takes_the_blocked_one_still_stops_and_report
     cmds = fsm.move("g2", 2.3, "clean_line_7", (0.10, 0.30, 3.14159), [here[:2], (0.10, 0.30)], here)
     assert [c for c in cmds if isinstance(c, SendPath)]
     assert fsm.ahead_point() is None  # 앞 goal의 점은 새 goal에 알리지 않는다
-    wall_west = lambda pts: any(p[0] <= 0.35 for p in pts)  # noqa: E731
+    wall_west = lambda pts: any(p[0] <= 0.35 for p in pts)  # noqa: E731 - 시험용 짧은 판정
     fsm.heartbeat(2.4)
     out = [c for c in fsm.tick(2.4, here, DRIVING, wall_west) if not isinstance(c, LimitSpeed)]
     assert [type(c) for c in out] == [CancelNav]
     x, _ = fsm.ahead_point()
     assert x == pytest.approx(0.35, abs=0.011)
+
+
+def at(fsm, t, x, seen=clear, speed=DRIVING):
+    fsm.heartbeat(t)
+    return [c for c in fsm.tick(t, (x, 0.30, 0.0), speed, seen) if not isinstance(c, LimitSpeed)]
+
+
+def test_a_new_stop_starts_its_own_clear_timer():
+    fsm, _ = started(ahead_stop=True)
+    tick(fsm, 0.1, 0.46, box)
+    fsm.cancel("g1", 2.2)
+    at(fsm, 2.3, 0.46, clear, STILL)  # 앞 goal의 상자가 사라짐: 풀림 시계가 돈다
+    here = (0.46, 0.30, 0.0)
+    fsm.move("g2", 2.4, "clean_line_7", (1.00, 0.30, 0.0), [here[:2], (1.00, 0.30)], here)
+    assert [type(c) for c in at(fsm, 2.5, 0.46, box)] == [CancelNav]  # 새 상자에 섬
+    at(fsm, 2.6, 0.46, clear, STILL)
+    assert not [c for c in at(fsm, 3.4, 0.46, clear, STILL) if isinstance(c, SendPath)]  # 2.6부터 1 s 전
+    assert [c for c in at(fsm, 3.7, 0.46, clear, STILL) if isinstance(c, SendPath)]
+
+
+def test_a_new_stop_holds_its_report_at_its_own_place():
+    fsm, _ = started(ahead_stop=True)
+    tick(fsm, 0.1, 0.46, box)
+    fsm.cancel("g1", 2.2)
+    at(fsm, 2.3, 0.80, box, STILL)  # 앞 goal의 막힘이 남은 채 0.34 m 옮김
+    here = (0.80, 0.30, 0.0)
+    fsm.move("g3", 2.4, "clean_line_8", (1.40, 0.30, 0.0), [here[:2], (1.40, 0.30)], here)
+    far = lambda pts: any(0.92 <= p[0] <= 0.95 for p in pts)  # noqa: E731 - 시험용 짧은 판정
+    assert [type(c) for c in at(fsm, 2.5, 0.80, far)] == [CancelNav]
+    at(fsm, 2.6, 0.80, clear, STILL)
+    assert [c for c in at(fsm, 3.7, 0.80, clear, STILL) if isinstance(c, SendPath)]
+    at(fsm, 3.8, 0.80, clear)
+    assert fsm.state() == BLOCKED  # 새로 선 자리에서 보고 유지(unblock_m 안)
