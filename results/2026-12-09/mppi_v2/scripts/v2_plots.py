@@ -19,6 +19,27 @@ RTF_MIN = 0.9
 R1_OFFSET = 200
 W_MIN = 0.02
 COLORS = ["tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple"]
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+ARENA = os.path.join(REPO, "pc", "fleet_core", "fleet_core", "data", "fleet_map_v7.yaml")
+WALL = 0.05
+
+
+def arena_rects(path=ARENA):
+    """경기장 벽 · 진열대 [(x0, y0, x1, y1)] (metrics.arena_rects와 같은 자료)."""
+    if not os.path.exists(path):
+        return []
+    d = yaml.safe_load(open(path, encoding="utf-8"))
+    x0, y0, x1, y1 = d["bounds"]
+    walls = [(x0 - WALL, y0 - WALL, x1 + WALL, y0), (x0 - WALL, y1, x1 + WALL, y1 + WALL),
+             (x0 - WALL, y0, x0, y1), (x1, y0, x1 + WALL, y1)]
+    return walls + [tuple(r) for r in d.get("sim_shelves", d["shelves"])]
+
+
+def scene_legs(config, legs):
+    """완비 판에 있어야 할 구간 이름: 장면 yaml의 legs, 없으면 기록에 나온 이름."""
+    sc = yaml.safe_load(open(config, encoding="utf-8")) if config and os.path.exists(config) else {}
+    names = [x["name"] for x in (sc or {}).get("legs") or [] if "name" in x]
+    return names or sorted({d["leg"] for d in legs})
 
 
 def short_name(ctrl):
@@ -80,7 +101,8 @@ def pick_repeat(runs_c, all_legs, mode):
     if mode == "worst":
         return max(ok, key=lambda a: (a[0], -a[1]))[1]
     ok.sort()
-    return ok[(len(ok) - 1) // 2][1]
+    mid = ok[(len(ok) - 1) // 2][0]
+    return min(rep for t, rep in ok if t == mid)  # 가운데 시간이 같으면 작은 판 번호
 
 
 def find_handovers(cmd):
@@ -115,7 +137,13 @@ def sorted_legs(lg):
 
 
 def draw_obstacles(ax, obs):
+    for x0, y0, x1, y1 in arena_rects():  # 벽 · 진열대
+        ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="0.85", ec="0.5", lw=0.6, zorder=0))
     for o in obs:
+        if o["moving"]:  # 움직이는 장애물은 판마다 자리가 달라 경로(점선)만
+            ax.plot([p[0] for p in o["path"]], [p[1] for p in o["path"]],
+                    ":", color="0.3", lw=1.2, zorder=1, label="움직이는 장애물 경로")
+            continue
         x, y = o["path"][0]
         kw = dict(fc="0.6", ec="k", alpha=0.7, lw=0.8, zorder=1)
         if o["shape"] == "box":
@@ -123,9 +151,8 @@ def draw_obstacles(ax, obs):
             ax.add_patch(Rectangle((x - sx / 2, y - sy / 2), sx, sy, **kw))
         else:
             ax.add_patch(Circle((x, y), o["size"][0], **kw))
-        if o["moving"]:
-            ax.plot([p[0] for p in o["path"]], [p[1] for p in o["path"]],
-                    ":", color="0.3", lw=1.2, zorder=1)
+    if any(o["moving"] for o in obs):
+        ax.legend(loc="upper right", fontsize=7)
 
 
 def draw_traj(ax, legs, obs):
@@ -190,6 +217,10 @@ def plot_cell(cell, ctrls, picked, obs, mode, out_png):
     fig = plt.figure(figsize=(4.6 * n, 9))
     gs = fig.add_gridspec(3, n, height_ratios=[3, 1, 1])
     tmax = max([d["t_end"] - legs[0]["t_start"] for legs in cols if legs for d in legs] or [1])
+    vs = [p[1] for legs in cols for d in legs for p in d["cmd"]] or [0.0, 1.0]
+    ws = [p[2] for legs in cols for d in legs for p in d["cmd"]] or [-1.0, 1.0]
+    vlim = (min(vs) - 0.01, max(vs) + 0.01)  # 열마다 같은 세로축
+    wlim = (min(ws) - 0.1, max(ws) + 0.1)
     for j, (c, legs) in enumerate(zip(ctrls, cols)):
         ax = fig.add_subplot(gs[0, j])
         axv = fig.add_subplot(gs[1, j])
@@ -204,6 +235,8 @@ def plot_cell(cell, ctrls, picked, obs, mode, out_png):
         draw_traj(ax, legs, obs)
         draw_cmd(axv, axw, legs, legs[0]["t_start"])
         axv.set_xlim(0, tmax)
+        axv.set_ylim(*vlim)
+        axw.set_ylim(*wlim)
         ax.set_title(column_title(c, picked[c][0], legs), fontsize=8)
     fig.suptitle(f"{cell} / {mode}")
     fig.tight_layout()
@@ -223,9 +256,9 @@ def run_cell(root, cell, out, modes):
     info = parse_cell_txt(os.path.join(root, cell, "cell.txt"))
     legs = load_legs(root, cell)
     runs = group_runs(legs)
-    all_legs = sorted({d["leg"] for d in legs})
     ctrls = list(dict.fromkeys([RPP] + info["controllers"]))
     cfg = info.get("config", "")
+    all_legs = scene_legs(cfg, legs)
     obs = load_obstacles(cfg, info["scenario"]) if os.path.exists(cfg) else []
     all_picks = {}
     for mode in modes:

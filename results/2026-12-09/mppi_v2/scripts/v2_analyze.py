@@ -504,7 +504,8 @@ def pick_v2(res, cands, stats):
     return res
 
 
-def stage_v3(cands, prev=None):
+def stage_v3(cands, prev=None, v1b=None):
+    """prev = V2 summary, v1b = V1b summary(10.3절 3번: V1b 통과면 5절 멈춤 대신 V4)."""
     res = {"rule": "A3 통과 여부"}
     a3 = {c: j for c, j in cands.items() if "_A3" in c}
     res["a3"] = list(a3)
@@ -521,8 +522,12 @@ def stage_v3(cands, prev=None):
     if prev and stall:
         v2 = prev["verdict"]["cands"]
         if v2 and all(stall_key(j) in j["failed_items"] for j in v2.values()):
-            res["text"] = "같은 실패 두 번: v2 멈춤 (A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움)"
-            res["same_twice"] = True
+            v1b_pick = ((v1b or {}).get("verdict", {}).get("stage") or {}).get("pick")
+            if v1b_pick:
+                res["text"] += f" → A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채웠지만 {short(v1b_pick)}가 시연 기준 통과라 V4로 감(10.3절 3번)"
+            else:
+                res["text"] = "같은 실패 두 번: v2 멈춤 (A2 · A2'와 A3가 모두 10 s 멈춤으로 못 채움, V1b도 통과 아님)"
+                res["same_twice"] = True
     return res
 
 
@@ -666,6 +671,7 @@ def main(argv=None):
                     help="V2/summary.json V1b/summary.json [V3/summary.json]: 10.3절 3번 V4 후보를 찍고 끝")
     ap.add_argument("--cells", nargs="*")
     ap.add_argument("--prev", type=Path, help="V3: V2의 summary.json")
+    ap.add_argument("--prev-v1b", type=Path, help="V3: V1b의 summary.json(10.3절 3번 멈춤 예외)")
     ap.add_argument("--no-handoff", action="store_true", help="넘김 꼴 · bag odom 간격을 건너뜀(ROS 없이)")
     ap.add_argument("--after-fill", action="store_true", help="V2: 보충 칸을 채운 뒤. 판정 못 함은 통과로 치지 않음")
     a = ap.parse_args(argv)
@@ -716,7 +722,8 @@ def main(argv=None):
     elif stage == "V1b":
         res = stage_v1b(cands, stats, scenes)
     elif stage == "V3":
-        res = stage_v3(cands, prev)
+        v1b = json.loads(a.prev_v1b.read_text(encoding="utf-8")) if a.prev_v1b else None
+        res = stage_v3(cands, prev, v1b)
     else:
         res = stage_v4(cands, scenes)
     if demo and a.after_fill is False and "판정 못 함" in res["text"]:

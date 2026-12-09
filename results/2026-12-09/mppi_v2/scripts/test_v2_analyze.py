@@ -486,3 +486,15 @@ def test_pick_v4():
     assert va.pick_v4(summ(C1, C1, [10.0]), summ(V1B, V1B, [10.0])) == C1
     # V3 통과가 먼저
     assert va.pick_v4(v2, v1b, summ(A3, A3, [20.0])) == A3
+
+
+def test_v3_same_twice_but_v1b_passed_goes_v4():
+    v2 = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"stall": 11.0}})
+    prev = {"verdict": {"cands": va.judge_all(v2, {}, SC)}}
+    v3 = va.judge_all(_two([A3], {A3: {"stall": 11.0}}), {}, SC, demo=True)
+    v1b_ok = {"verdict": {"stage": {"pick": V1B}}}
+    res = va.stage_v3(v3, prev, v1b_ok)
+    assert not res.get("same_twice") and "V4로 감" in res["text"] and "v2 멈춤" not in res["text"], res
+    # V1b가 통과가 아니면 그대로 멈춤
+    res2 = va.stage_v3(v3, prev, {"verdict": {"stage": {"pick": None}}})
+    assert res2.get("same_twice")

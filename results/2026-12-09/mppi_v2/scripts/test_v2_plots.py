@@ -54,7 +54,26 @@ def test_median_and_worst():
 
 def test_median_tie_smaller_repeat():
     legs = both_legs(CAND, 5, 10) + both_legs(CAND, 2, 10) + both_legs(CAND, 7, 10)
-    assert vp.pick_repeat(runs_of(legs), ["a", "b"], "median") == 5
+    assert vp.pick_repeat(runs_of(legs), ["a", "b"], "median") == 2  # 가운데 시간이 같으면 작은 판 번호
+    legs = both_legs(CAND, 9, 5) + both_legs(CAND, 4, 10) + both_legs(CAND, 3, 10) + both_legs(CAND, 1, 20)
+    assert vp.pick_repeat(runs_of(legs), ["a", "b"], "median") == 3
+
+
+def test_required_legs_from_scene(tmp_path):
+    cfg = tmp_path / "s.yaml"
+    cfg.write_text("legs:\n- name: a\n- name: b\nscenarios:\n  s: []\n", encoding="utf-8")
+    assert vp.scene_legs(str(cfg), [{"leg": "a"}]) == ["a", "b"]
+    # 장면에 legs가 없으면(한 구간 장면) 기록에 나온 이름
+    cfg2 = tmp_path / "t.yaml"
+    cfg2.write_text("scenarios:\n  s: []\n", encoding="utf-8")
+    assert vp.scene_legs(str(cfg2), [{"leg": ""}]) == [""]
+    # 모든 판에 b가 없으면 고를 판 없음
+    assert vp.pick_repeat(runs_of([leg(CAND, 0, "a", 10)]), ["a", "b"], "median") is None
+
+
+def test_arena_rects():
+    rects = vp.arena_rects()
+    assert len(rects) >= 4 and all(r[2] > r[0] and r[3] > r[1] for r in rects)
 
 
 def test_low_rtf_excluded():
