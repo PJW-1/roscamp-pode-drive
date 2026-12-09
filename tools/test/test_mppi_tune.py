@@ -529,3 +529,35 @@ def test_the_settle_file_g_block_is_the_0b6_g_block():
     new = yaml.safe_load((nav / "mppi_settle.yaml").read_text(encoding="utf-8"))
     key = "FollowPathMPPI_G"
     assert new["controller_server"]["ros__parameters"][key] == old["controller_server"]["ros__parameters"][key]
+
+
+# ---- 12-09 MPPI v2 ----
+def _flat(block):
+    out = {}
+    for k, v in block.items():
+        if isinstance(v, dict):
+            out.update({f"{k}.{n}": x for n, x in v.items()})
+        else:
+            out[k] = v
+    return out
+
+
+@pytest.mark.parametrize("spec, changed", [
+    ("G+settle+A1", {"max_angular_accel": 3.2}),
+    ("G+settle+A2_40", {"time_steps": 40}),
+    ("G+settle+A2_30", {"time_steps": 30}),
+    ("G+settle+A2p", {"PathAlignCritic.threshold_to_consider": 0.10,
+                      "PathAngleCritic.threshold_to_consider": 0.10}),
+    ("G+settle+A1+A2_40", {"max_angular_accel": 3.2, "time_steps": 40}),
+])
+def test_v2_candidates_change_only_their_values_over_g_settle(spec, changed):
+    body = yaml.safe_load(tune.render(["G+settle", spec]))["controller_server"]["ros__parameters"]
+    base = _flat(body["FollowPathMPPI_G_settle"])
+    cand = _flat(body[tune.controller_name(spec)])
+    assert base["max_angular_accel"] == 2.0 and base["time_steps"] == 56
+    assert base["PathAlignCritic.threshold_to_consider"] == 0.25
+    assert base["PathAngleCritic.threshold_to_consider"] == 0.25
+    assert base["PathFollowCritic.threshold_to_consider"] == 0.5
+    assert base["delay_comp_settle_enabled"] is True
+    diff = {k: v for k, v in cand.items() if base.get(k) != v}
+    assert diff == changed and set(cand) == set(base)

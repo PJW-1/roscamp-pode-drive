@@ -53,6 +53,12 @@ CANDIDATES = {
     "t078": {"delay_comp_tau_s": 0.078},
     # 12-04 넘김 정착(docs/mppi_settle_design_2026-12-04.md): G 위에 겹친다(G+settle). 값은 설계 기본값
     "settle": {"delay_comp_settle_enabled": True},
+    # 12-09 MPPI v2(docs/mppi_v2_criteria_2026-12-09.md): G+settle 위에 하나씩 겹친다
+    "A1": {"max_angular_accel": 3.2},  # RotationShim 회전 가속(RPP와 같게)
+    "A2_40": {"time_steps": 40},  # 내다보는 단계 2.0 s
+    "A2_30": {"time_steps": 30},  # 내다보는 단계 1.5 s
+    # Path 계열 critic 가운데 문턱이 0.25인 둘(PathFollow는 0.5라 그대로)
+    "A2p": {"PathAlignCritic.threshold_to_consider": 0.10, "PathAngleCritic.threshold_to_consider": 0.10},
 }
 
 
