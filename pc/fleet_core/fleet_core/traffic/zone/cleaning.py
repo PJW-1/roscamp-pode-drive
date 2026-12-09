@@ -866,7 +866,9 @@ class Cleaning:
         held = set(self.grants.nodes_of(m.name))
         moving = job.goal_id is not None
         rest = self._clean_rest(m, job) if moving and self._band_on_legs() else []
-        met, why = None, ""
+        # 규칙 2로 이어 가는 줄이면 그 상대 말고 다른 만남도 찾는다(앞 로봇이 뒤 로봇을 가리지 않게)
+        keeping = job.keep_goal is not None and job.goal_id == job.keep_goal
+        met, why, more = None, "", None
         for other in self._robots.values():
             if (other is m or other.name in self._cleaners or not other.placed
                     or other.health.fault == OUT_OF_SERVICE):
@@ -879,21 +881,28 @@ class Cleaning:
             last = None
             if seen_at is not None and now - seen_at <= 2 * p.move_retry_wait_s:
                 last = math.dist(here, before)  # 오래된 자리는 쓰지 않는다
-            if met is not None:
+            if met is not None and (not keeping or more is not None):
                 continue
             wanted = [n for n in self._wanted(other) if n in held]
             band = self._clean_band(other)
+            hit = ""
             if wanted:
-                met, why = other, f"{other.name} waits for {wanted} it holds"
+                hit = f"{other.name} waits for {wanted} it holds"
             elif not moving and band is not None and _path_gap(here, band) <= self._band_reach():
-                met, why = other, f"stands in {other.name}'s way"
+                hit = f"stands in {other.name}'s way"
             elif band is not None and len(rest) >= 2 and self._ways_meet(rest, band):
-                met, why = other, f"its way meets {other.name}'s way"
+                hit = f"its way meets {other.name}'s way"
             elif (other.goal is not None and last is not None
                   and gap <= p.clean_yield_near_m and gap < last - 1e-3):
                 # 서 있을 때도 본다: 다가오는 동안 새 다리를 보내지 않고 기다린다
-                met, why = other, f"{other.name} closes in ({gap:.2f} m)"
-        return met, why
+                hit = f"{other.name} closes in ({gap:.2f} m)"
+            if not hit:
+                continue
+            if met is None:
+                met, why = other, hit
+            if keeping and other.name != job.keep_for and more is None:
+                more = (other, hit)
+        return more if more is not None else (met, why)
 
     def _clean_rest(self, m, job) -> list:
         """지금 다리에서 아직 가지 않은 꺾은선(지금 위치부터)."""

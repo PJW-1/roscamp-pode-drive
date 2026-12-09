@@ -112,8 +112,8 @@ def _all(*values):
 VERDICT = {True: "pass", False: "fail", None: "undetermined"}
 
 
-def judge_scene(scene, test, base):
-    """(항목 {이름: True/False/None/"n/a"}, 판정, 설명 줄들)."""
+def judge_scene(scene, test, base, need=0):
+    """(항목 {이름: True/False/None/"n/a"}, 판정, 설명 줄들). 시험 칸 유효 판이 need보다 적으면 불합격이 아닌 한 판정 못 함."""
     out, c = [], {}
     if not test:
         c["N1_contact_0"] = c["N2_deadlock_0"] = None
@@ -141,6 +141,9 @@ def judge_scene(scene, test, base):
         c["N3_shipped_ge_main"] = "n/a"
         out.append("N3 출고: 해당 없음(주문 없음)")
     v = VERDICT[_all(*(x for x in c.values() if x != "n/a"))]
+    if v != "fail" and len(test) < need:
+        v = "undetermined"
+        out.append(f"시험 칸 유효 판 {len(test)} < {need} -> 판정 못 함")
     return c, v, out
 
 
@@ -191,12 +194,20 @@ def main():
     ap.add_argument("--test", default="keep")
     ap.add_argument("--base", default="main")
     ap.add_argument("--check", action="store_true", help="버릴 판이면 끝 코드 3")
+    ap.add_argument("--scenes", default="", help="판정할 장면(쉼표). 유효 판이 없는 장면은 판정 못 함")
+    ap.add_argument("--need", type=int, default=5, help="장면마다 있어야 할 시험 칸 유효 판 수(기준 5)")
     a = ap.parse_args()
     if a.check:
         run = a.runs[0]
         pre = discard({"rtf": gc.RTF_MIN, "end_why": gc.end_record(run), "memstop": (run / "MEMSTOP").exists()})
-        f = None if pre else load(run)
-        why = pre or discard(f)
+        # 비정상 끝 · MEMSTOP 판도 bag을 읽어 RTF를 잰다(RTF가 낮으면 실패가 아니라 무효). bag을 못 읽으면 앞 까닭만
+        try:
+            f = load(run)
+        except Exception:
+            if not pre:
+                raise
+            f = None
+        why = pre if f is None else discard(f)
         print(json.dumps({"run": run.name, "rtf": None if f is None else f["rtf"], "discard": why},
                          ensure_ascii=False))
         sys.exit(3 if why else 0)
@@ -209,11 +220,11 @@ def main():
         print(json.dumps({"run": run.name, "discard": why, **row_of(f)}, ensure_ascii=False))
     results = {}
     # 버린 판만 있는 장면도 판정한다(판정 못 함)
-    seen = {r["facts"]["scene"] for r in rows}
+    seen = {r["facts"]["scene"] for r in rows} | {x for x in a.scenes.split(",") if x}
     for scene in [s for s in scenes.SCENES if s in seen]:
         runs = [f for f in kept if f["scene"] == scene]
         results[scene] = judge_scene(scene, [f for f in runs if f["cell"] == a.test],
-                                     [f for f in runs if f["cell"] == a.base])
+                                     [f for f in runs if f["cell"] == a.base], a.need)
         c, v, lines = results[scene]
         print(json.dumps({"scene": scene, "test": a.test, "base": a.base, "verdict": v, "checks": c},
                          ensure_ascii=False))

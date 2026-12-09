@@ -35,12 +35,16 @@ judge() {  # 판정 이름, 나머지는 headless_judge.py 인자
 }
 sweep main "1 40"
 sweep keep_a "1 10" clean_keep_line=true
-if judge keep_early keep --early "$OUT/main.json" "$OUT/keep_a.json"; then
-  sweep keep_b "11 40" clean_keep_line=true
-  judge keep keep "$OUT/main.json" "$OUT/keep_a.json" "$OUT/keep_b.json" || true
-else
-  echo "== H-A 일찍 멈춤: KA1이 seed 1~10에서 깨짐, keep 11~40 안 돌림 → 불합격" | tee -a "$LOG"
-fi
+rc=0
+judge keep_early keep --early "$OUT/main.json" "$OUT/keep_a.json" || rc=$?
+case $rc in
+  0)
+    sweep keep_b "11 40" clean_keep_line=true
+    judge keep keep "$OUT/main.json" "$OUT/keep_a.json" "$OUT/keep_b.json" || true ;;
+  4) echo "== H-A 일찍 멈춤: KA1이 seed 1~10에서 깨짐, keep 11~40 안 돌림 → 불합격" | tee -a "$LOG" ;;
+  *) echo "== 멈춤: 일찍 멈춤 판정이 입력 오류 · 예외(rc=$rc)로 끝남, 판정하지 않음" | tee -a "$LOG"
+     exit 2 ;;
+esac
 sweep box "1 20" clean_box_skip=true
 judge box box "$OUT/main.json" "$OUT/box.json" || true
 echo "== 끝 $(date +%T)" | tee -a "$LOG"

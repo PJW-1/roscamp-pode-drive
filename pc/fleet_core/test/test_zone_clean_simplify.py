@@ -526,3 +526,40 @@ def test_a_kept_line_is_checked_again_for_another_transport(monkeypatch):
     w.out += t.take_output()
     assert _cancels(w, goal) and job.goal_id != goal
     assert any("pode2" in e.detail for e in w.events("CLEAN_HOLD") + w.events("CLEAN_KEEP_LINE"))
+
+
+def test_a_second_transport_met_while_keeping_is_not_hidden_by_the_first(monkeypatch):
+    w = World({"pode1": "P-3", "pode2": "P-2", CLEANER_NAME: "P-1"}, _keep())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    w.pos["pode1"] = w.at(a, b, 0.0)
+    w.step()
+    _no_place(monkeypatch, w.t)
+    t, job = w.t, w.job
+    c = t._robots[CLEANER_NAME]
+    assert t._clean_make_way(c, t._robots["pode1"], "test")
+    w.out += t.take_output()
+    goal = job.goal_id
+    assert goal == job.keep_goal and job.keep_for == "pode1"
+    # 두 운반 로봇 모두 청소 로봇이 쥔 지점을 기다린다: 앞 로봇(pode1)이 뒤 로봇을 가리면 안 된다
+    real = t.grants.nodes_of
+    monkeypatch.setattr(t.grants, "nodes_of",
+                        lambda name: ("Q1",) if name == CLEANER_NAME else real(name))
+    monkeypatch.setattr(t, "_wanted", lambda other: ["Q1"])
+    met, _ = t._clean_meeting(c, job)
+    assert met is not None and met.name == "pode2"
+    w.state[CLEANER_NAME] = "MOVING"
+    w.step()
+    assert _cancels(w, goal)
+
+
+def test_with_keep_line_off_the_first_met_transport_is_still_the_one(monkeypatch):
+    w = World({"pode1": "P-3", "pode2": "P-2", CLEANER_NAME: "P-1"})
+    k, a, b, line = _east(w)
+    t, job = w.t, w.job
+    real = t.grants.nodes_of
+    monkeypatch.setattr(t.grants, "nodes_of",
+                        lambda name: ("Q1",) if name == CLEANER_NAME else real(name))
+    monkeypatch.setattr(t, "_wanted", lambda other: ["Q1"])
+    met, why = t._clean_meeting(t._robots[CLEANER_NAME], job)
+    assert met.name == "pode1" and why == "pode1 waits for ['Q1'] it holds"

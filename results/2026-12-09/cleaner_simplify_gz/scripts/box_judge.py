@@ -159,6 +159,7 @@ def main():
     ap.add_argument("runs", nargs="+", type=Path)
     ap.add_argument("--json", type=Path)
     ap.add_argument("--check", action="store_true", help="무효 판이면 끝 코드 3")
+    ap.add_argument("--need", type=int, default=5, help="G-B 합격에 있어야 할 유효 판 수(기준 5)")
     a = ap.parse_args()
     rows, bad = [], 0
     for run in a.runs:
@@ -183,8 +184,14 @@ def main():
     if a.json:
         a.json.write_text("".join(json.dumps(r, ensure_ascii=False, default=_json_default) + "\n" for r in rows),
                           encoding="utf-8")
+    # G-B 종합: 불합격 판이 있으면 불합격, 유효 판이 need보다 적으면 판정 못 함
+    overall = "fail" if bad else ("undetermined" if len(rows) < a.need else "pass")
+    print(json.dumps({"overall": overall, "valid": len(rows), "need": a.need, "bad": bad},
+                     ensure_ascii=False))
     if bad:
         sys.exit(4)
+    if overall == "undetermined":
+        sys.exit(3)
 
 
 if __name__ == "__main__":

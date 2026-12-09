@@ -19,13 +19,19 @@ mapfile -t LAUNCH_ARGS < <(scenes_py "print('\n'.join(scenes.LAUNCH_ARGS))")
 
 # 판 폴더의 판을 모두 판정한다(run_all_narrow.sh도 부른다)
 judge_all() {
-  local d dirs=() jrc
+  local d sc dirs=() jrc tried=""
   for d in "$R"/fleet8_* "$R"/p3park_*; do
+    [ -e "$d" ] || continue
+    # 돌려 본 장면은 유효 판이 없어도 판정한다(판정 못 함)
+    sc=$(basename "$d" | cut -d_ -f1)
+    case ",$tried," in *",$sc,"*) ;; *) tried="$tried,$sc" ;; esac
     case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
     [ -e "$d/DONE" ] && dirs+=("$d")
   done
-  [ ${#dirs[@]} -gt 0 ] || { log "nothing to judge"; return 0; }
-  python3 "$JUDGE" "${dirs[@]}" --json "$R/analysis.jsonl" --summary "$R/summary.md" > "$R/judge.txt" 2> "$R/judge.err"
+  [ -n "$tried" ] || { log "nothing to judge"; return 0; }
+  [ ${#dirs[@]} -gt 0 ] || { log "no valid run in ${tried#,}: undetermined"; return 3; }
+  python3 "$JUDGE" "${dirs[@]}" --scenes "${tried#,}" --json "$R/analysis.jsonl" --summary "$R/summary.md" \
+    > "$R/judge.txt" 2> "$R/judge.err"
   jrc=$?
   cat "$R/judge.txt" >> "$R/wrapper.log"
   log "judged ${#dirs[@]} runs rc=$jrc -> $R/summary.md"

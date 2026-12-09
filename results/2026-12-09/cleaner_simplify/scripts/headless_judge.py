@@ -32,7 +32,8 @@ def event(r, code) -> int:
 
 
 def hit_limit(r) -> bool:
-    return r.get("stalled_at") is None and r["t_end"] >= LIMIT_S - 0.5
+    """900 s에 닿은 판(서로 막힘이 함께 있어도 센다)."""
+    return r["t_end"] >= LIMIT_S - 1e-6
 
 
 def mean(values):
@@ -107,14 +108,12 @@ def judge_box(base: list, test: list) -> list:
     return out
 
 
-def main(argv=None) -> int:
+def main(argv=None, layouts=LAYOUTS, seeds=None) -> int:
+    """layouts · seeds는 시험에서만 줄인다(명령 줄로는 기준 문서의 배치 · seed 수를 줄일 수 없다)."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("mode", choices=("keep", "box"))
     ap.add_argument("main_json", type=Path)
     ap.add_argument("test_json", type=Path, nargs="+", help="시험 칸 json(seed를 나눠 돈 여러 개)")
-    ap.add_argument("--seeds", type=int,
-                    help="배치마다 seed 1~N이 다 있어야 한다(기본 keep 40, box 20, --early 10)")
-    ap.add_argument("--layouts", default=",".join(LAYOUTS), help="있어야 할 배치(쉼표)")
     ap.add_argument("--early", action="store_true",
                     help="H-A 일찍 멈춤: seed 1~10의 KA1만 본다")
     ap.add_argument("--md", type=Path)
@@ -122,8 +121,8 @@ def main(argv=None) -> int:
     if args.early and args.mode != "keep":
         print("--early는 keep에만 쓴다", file=sys.stderr)
         return 2
-    seeds = args.seeds or (EARLY_SEEDS if args.early else EXPECT[args.mode])
-    want = {(layout, seed) for layout in args.layouts.split(",") for seed in range(1, seeds + 1)}
+    seeds = seeds or (EARLY_SEEDS if args.early else EXPECT[args.mode])
+    want = {(layout, seed) for layout in layouts for seed in range(1, seeds + 1)}
     base, test = fleet_runs(args.main_json), {}
     for path in args.test_json:
         runs = fleet_runs(path)
