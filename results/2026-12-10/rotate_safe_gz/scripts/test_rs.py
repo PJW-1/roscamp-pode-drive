@@ -218,8 +218,16 @@ def test_transport_pass_and_orders():
 
 
 def test_transport_unfinished_orders_fail_r4():
+    # tfix는 R4를 적기만 한다(12-10 판 전 기준). 판정하는 장면이면 깨진다
     c = rj.judge(transport_run(shipped=(150.0,)))["checks"]
-    assert c["R4_done"] is False
+    assert c["R4_done"] == "n/a"
+    import dataclasses
+    old = scenes.RS_SCENES["tfix"]
+    scenes.RS_SCENES["tfix"] = dataclasses.replace(old, expect_done=True)
+    try:
+        assert rj.judge(transport_run(shipped=(150.0,)))["checks"]["R4_done"] is False
+    finally:
+        scenes.RS_SCENES["tfix"] = old
 
 
 def test_transport_blocked_by_a_peer_is_not_false():
@@ -484,6 +492,13 @@ def test_switch_counts_and_ahead_stops():
     assert rj.ahead_stops(lines) == {"E-3": 2, "Q2": 1}
 
 
-def test_run_cell_off_refuses_overrides():
+def test_run_cell_off_refuses_pode_fsm_overrides_only():
     r = run_cell("lap", "off", "1", PODE_FSM_OVERRIDES="rotate_guard=true")
-    assert r.returncode == 2 and "cell off takes no overrides" in r.stdout
+    assert r.returncode == 2 and "cell off takes no pode_fsm overrides" in r.stdout
+    r = run_cell("lap", "off", "1", GZ_LAUNCH_EXTRA="fsm_set:=rotate_guard=true")
+    assert r.returncode == 2 and "cell off takes no fsm_ launch args" in r.stdout
+
+
+def test_tfix_records_done_only():
+    assert scenes.RS_SCENES["tfix"].expect_done is False
+    assert all(s.expect_done for k, s in scenes.RS_SCENES.items() if k != "tfix")

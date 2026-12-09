@@ -40,7 +40,13 @@ for r in ${ROBOTS//,/ }; do TOPICS="$TOPICS /$r/state /$r/sim/truth /$r/cmd_vel 
 # 칸 new 덮어쓰기
 ok_kv() { case $1 in *=*) ;; *) return 1 ;; esac; case $1 in *[!A-Za-z0-9_.=-]*|=*|*=) return 1 ;; esac; }
 EXTRA_LAUNCH=(); PARAM_EXTRA=""; PARAM_DIFF=""
-if [ "$CELL" = main ] || [ "$CELL" = off ]; then
+if [ "$CELL" = off ]; then
+  # off: new와 같은 관제 값 · launch 덧붙임을 받고 pode_fsm 새 동작만 뺀다
+  [ -z "${PODE_FSM_OVERRIDES:-}${PODE_FSM_ROBOTS:-}" ] \
+    || { echo "cell off takes no pode_fsm overrides (PODE_FSM_OVERRIDES, PODE_FSM_ROBOTS)"; exit 2; }
+  case " ${GZ_LAUNCH_EXTRA:-} " in *" fsm_"*) echo "cell off takes no fsm_ launch args"; exit 2 ;; esac
+fi
+if [ "$CELL" = main ]; then
   [ -z "${FLEET_PARAM_OVERRIDES:-}${PODE_FSM_OVERRIDES:-}${PODE_FSM_ROBOTS:-}${GZ_LAUNCH_EXTRA:-}" ] \
     || { echo "cell $CELL takes no overrides (FLEET_PARAM_OVERRIDES, PODE_FSM_OVERRIDES, PODE_FSM_ROBOTS, GZ_LAUNCH_EXTRA)"; exit 2; }
 else

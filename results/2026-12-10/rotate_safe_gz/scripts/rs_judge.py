@@ -263,7 +263,9 @@ def judge(f):
         c["R2_blocked_at_cart"] = "n/a"
     c["R3_false_blocked_0"] = (False if f["n_false_blocked"] > 0 else
                                None if st_missing or f["n_blocked_unknown"] else True)
-    if f["events_missing"]:
+    if not sc.expect_done:
+        c["R4_done"] = "n/a"
+    elif f["events_missing"]:
         c["R4_done"] = None
     elif sc.cleaner:
         c["R4_done"] = f["lap_done"] is not None and f["lap_done"] <= scenes.LIMIT_S
