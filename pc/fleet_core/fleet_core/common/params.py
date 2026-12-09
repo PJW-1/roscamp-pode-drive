@@ -172,8 +172,8 @@ class FleetParams:
     clean_box_stuck_max: int = 0
     # 시작점 전에 막힌 줄(Nav2 다리 실패, 줄 앞에서 막힘)은 바퀴 끝에 가까운 것부터 Nav2 goal로 한 번 더 간다. 기본 끔
     clean_box_retry: bool = False
-    # 시작점 Nav2 다리가 BLOCKED로 서면 그 멈춤에서는 상자 몸 틈에서 물러나지 않고 그 다리를 버린다(줄은 바퀴 끝 재시도로).
-    # clean_box_nav · clean_box_retry도 켜야 함. 기본 끔
+    # 시작점 Nav2 다리가 BLOCKED로 서면 그 멈춤에서는 상자 몸 틈에서 물러나지 않고 그 다리를 버린다(줄은 바퀴 끝 재시도로,
+    # 줄 복귀 다리는 줄 복귀 옮김이 먼저). clean_box_nav · clean_box_retry도 켜야 함. 기본 끔
     clean_box_nav_quit: bool = False
     # 줄 위에서 막히면 같은 줄의 상자 너머 지점을 로봇 costmap(CheckClear)으로 골라 Nav2 goal로 가서 남은 줄을 잇는다
     # (clean_box_nav도 켜야 함). 기본 끔
