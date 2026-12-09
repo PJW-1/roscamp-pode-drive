@@ -63,7 +63,7 @@ class PodeGoals:
             if self._active is not None:
                 self._end(self._active, False, MoveTo.Result.REASON_CANCELED)
             self._active = goal
-            self._last_beat = time.monotonic()  # 목표가 왔으면 누군가 있다는 뜻
+            self._beats.beat(time.monotonic())  # 목표가 왔으면 누군가 있다는 뜻
             goal.start_at = t
             if cmd is not None:
                 self._start_order(goal, cmd)

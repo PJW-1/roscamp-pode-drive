@@ -14,7 +14,8 @@ class PodeReport:
             t = self._sc.now()
             self._truth_pub.publish(RobotState(
                 robot_id=self.robot_id,
-                pose=Pose2D(x=self._motion.x, y=self._motion.y, theta=self._motion.yaw)))
+                pose=Pose2D(x=self._motion.x, y=self._motion.y, theta=self._motion.yaw),
+                stamp=self.get_clock().now().to_msg()))
             if self._unreachable():
                 self._reports.clear()  # 못 나간 보고는 링크와 함께 사라진다
                 return
