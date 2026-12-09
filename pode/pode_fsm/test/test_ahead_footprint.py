@@ -6,7 +6,7 @@ import math
 import pytest
 
 from pode_fsm.core import BLOCKED, MOVING, CancelNav, FsmParams, LimitSpeed, PodeFsm, SendPath
-from pode_fsm.costmap import CostmapQuery, Grid, lethal_in, obstacle_on
+from pode_fsm.costmap import CostmapQuery, Grid, from_frame, lethal_in, obstacle_on, to_frame
 
 DRIVING = (0.12, 0.0)
 STILL = (0.0, 0.0)
@@ -65,8 +65,8 @@ def test_body_check_stops_for_a_lethal_cell_beside_the_path():
     assert not stops(tick(fsm, 0.1, 0.30, SIDE_BOX))  # 상자까지 멀다
     assert [type(c) for c in tick(fsm, 0.2, 0.46, SIDE_BOX)] == [CancelNav]
     assert fsm.state() == BLOCKED
-    x, y = fsm.ahead_point()  # 알리는 점은 경로 위 점
-    assert y == pytest.approx(0.30) and 0.55 <= x <= 0.61
+    # 알리는 점은 경로 위 점이 아니라 걸린 LETHAL 칸 중심(관제가 상자 자리로 쓴다)
+    assert fsm.ahead_point() == pytest.approx((0.60, 0.35))
 
 
 def test_a_wall_farther_than_the_margin_does_not_stop():
@@ -115,7 +115,7 @@ def test_sample_heading_follows_the_path_round_a_corner():
     # 0.05 m 옆 벽에는 선다
     assert [type(c) for c in tick(fsm, 0.2, 0.38, west_of_north_leg(0.45))] == [CancelNav]
     x, y = fsm.ahead_point()
-    assert x > 0.45 and y > 0.32  # 꺾인 뒤 경로 위 점
+    assert x == pytest.approx(0.45) and 0.40 <= y <= 0.90  # 벽 칸
 
 
 def test_lethal_in_counts_cell_centres_inside_the_widened_shape():
@@ -124,6 +124,37 @@ def test_lethal_in_counts_cell_centres_inside_the_widened_shape():
     grid = Grid(RES, -RES / 2, -RES / 2, 0.0, W, H, data)
     square = [(0.55, 0.25), (0.65, 0.25), (0.65, 0.34), (0.55, 0.34)]
     assert lethal_in(grid, [square], 0.0) is None
-    assert lethal_in(grid, [square], 0.011) == 0
+    k, cell = lethal_in(grid, [square], 0.011)
+    assert k == 0 and cell == pytest.approx((0.60, 0.35))
     far = [(0.0, 0.0), (0.1, 0.0), (0.1, 0.1)]
-    assert lethal_in(grid, [far, square], 0.011) == 1
+    assert lethal_in(grid, [far, square], 0.011)[0] == 1
+
+
+def test_lethal_in_reports_the_hit_cell_nearest_the_shape_centre():
+    data = [0] * (W * H)
+    for x, y in ((0.60, 0.40), (0.60, 0.35), (0.65, 0.40)):
+        data[round(y / RES) * W + round(x / RES)] = 100
+    grid = Grid(RES, -RES / 2, -RES / 2, 0.0, W, H, data)
+    body = [(0.50, 0.25), (0.70, 0.25), (0.70, 0.45), (0.50, 0.45)]  # 가운데 (0.60, 0.35)
+    assert lethal_in(grid, [body], 0.0)[1] == pytest.approx((0.60, 0.35))
+
+
+def test_lethal_in_point_is_in_the_shape_frame_on_a_turned_grid():
+    # 격자 원점이 (1.0, 2.0)에서 90도 돈 격자: 격자 칸 (i, j) 중심의 바깥 좌표로 알린다
+    yaw = math.pi / 2
+    data = [0] * (W * H)
+    data[4 * W + 6] = 100  # 격자 안 (6.5, 4.5) 칸
+    grid = Grid(RES, 1.0, 2.0, yaw, W, H, data)
+    gx, gy = 6.5 * RES, 4.5 * RES
+    want = (1.0 - gy, 2.0 + gx)
+    box = [(want[0] - 0.02, want[1] - 0.02), (want[0] + 0.02, want[1] - 0.02),
+           (want[0] + 0.02, want[1] + 0.02), (want[0] - 0.02, want[1] + 0.02)]
+    k, cell = lethal_in(grid, [box], 0.0)
+    assert k == 0 and cell == pytest.approx(want)
+
+
+def test_from_frame_undoes_to_frame():
+    tf = (0.3, -0.2, 0.7)
+    pts = [(1.0, 2.0), (-0.5, 0.25)]
+    back = from_frame(to_frame(pts, tf), tf)
+    assert [v for q in back for v in q] == pytest.approx([v for q in pts for v in q])

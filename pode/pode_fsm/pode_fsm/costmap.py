@@ -25,6 +25,11 @@ class Grid:
         c, s = math.cos(-self.origin_yaw), math.sin(-self.origin_yaw)
         return c * dx - s * dy, s * dx + c * dy
 
+    def world(self, gx: float, gy: float) -> tuple[float, float]:
+        """local의 역: 격자 안 좌표를 격자 프레임 좌표로."""
+        c, s = math.cos(self.origin_yaw), math.sin(self.origin_yaw)
+        return self.origin_x + c * gx - s * gy, self.origin_y + s * gx + c * gy
+
     def cost_at(self, x: float, y: float) -> int | None:
         gx, gy = self.local(x, y)
         i, j = math.floor(gx / self.resolution), math.floor(gy / self.resolution)
@@ -39,6 +44,14 @@ def to_frame(points: Sequence[Sequence[float]],
     tx, ty, yaw = tf
     c, s = math.cos(yaw), math.sin(yaw)
     return [(tx + c * px - s * py, ty + s * px + c * py) for px, py in points]
+
+
+def from_frame(points: Sequence[Sequence[float]],
+               tf: tuple[float, float, float]) -> list[tuple[float, float]]:
+    """to_frame의 역."""
+    tx, ty, yaw = tf
+    c, s = math.cos(yaw), math.sin(yaw)
+    return [(c * (px - tx) + s * (py - ty), -s * (px - tx) + c * (py - ty)) for px, py in points]
 
 
 def obstacle_on(grid: Grid, points: Sequence[Sequence[float]],
@@ -70,12 +83,15 @@ def _edge_dist(x: float, y: float, poly: Sequence[tuple[float, float]]) -> float
 
 
 def lethal_in(grid: Grid, shapes: Sequence[Sequence[Sequence[float]]], margin: float,
-              threshold: int = LETHAL) -> int | None:
-    """중심이 margin만큼 넓힌 다각형 안에 드는 비용 threshold 이상 칸이 있는 첫 다각형 번호."""
+              threshold: int = LETHAL) -> tuple[int, tuple[float, float]] | None:
+    """중심이 margin만큼 넓힌 다각형 안에 드는 비용 threshold 이상 칸이 있는 첫 다각형 번호와,
+    그 다각형 가운데에 가장 가까운 그런 칸의 중심(입력 프레임). 없으면 None."""
     r = grid.resolution
     for k, shape in enumerate(shapes):
         poly = [grid.local(x, y) for x, y in shape]
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+        best = None
         i0, i1 = max(0, math.floor((min(xs) - margin) / r)), min(grid.width - 1, math.floor((max(xs) + margin) / r))
         j0, j1 = max(0, math.floor((min(ys) - margin) / r)), min(grid.height - 1, math.floor((max(ys) + margin) / r))
         for j in range(j0, j1 + 1):
@@ -84,14 +100,19 @@ def lethal_in(grid: Grid, shapes: Sequence[Sequence[Sequence[float]]], margin: f
                     continue
                 cx, cy = (i + 0.5) * r, (j + 0.5) * r
                 if _inside(cx, cy, poly) or _edge_dist(cx, cy, poly) <= margin:
-                    return k
+                    d = (cx - mx) ** 2 + (cy - my) ** 2
+                    if best is None or d < best[0]:
+                        best = (d, cx, cy)
+        if best is not None:
+            return k, grid.world(best[1], best[2])
     return None
 
 
 # ---- 점 질의(호출)와 몸 모양 질의(lethal_in)를 함께 내는 콜러블 ----
 class CostmapQuery:
     def __init__(self, points: Callable[[Sequence[Sequence[float]]], bool],
-                 shapes: Callable[[Sequence[Sequence[Sequence[float]]], float], int | None]):
+                 shapes: Callable[[Sequence[Sequence[Sequence[float]]], float],
+                                  tuple[int, tuple[float, float]] | None]):
         self._points = points
         self.lethal_in = shapes
 
