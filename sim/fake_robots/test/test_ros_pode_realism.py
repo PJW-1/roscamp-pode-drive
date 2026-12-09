@@ -94,14 +94,14 @@ def test_the_last_nav_goal_segment_goes_to_its_end_and_turns_there(harness, tmp_
     end = SITE.node_pose("N_W")
     handle = nav_order(p, [nav_seg(1, yaw=math.pi)])
     wait = move_wait(path_m("P-1", "N_W"), clock=FAST_CLOCK) + turn_wait(math.pi)
-    end = time.monotonic() + wait
+    deadline = time.monotonic() + wait
     res = result_of(handle, wait).result
     assert res.success is True
 
     def facing(yaw):
         return abs(math.remainder(yaw - math.pi, math.tau)) < 1e-6
     # 결과보다 늦게 닿는 진실 자세가 있다. 같은 기한 안에서 기다린다
-    assert wait_until(lambda: facing(seen[-1][3]), max(end - time.monotonic(), 0.0))
+    assert wait_until(lambda: facing(seen[-1][3]), max(deadline - time.monotonic(), 0.0))
     at_end = [(w, yaw) for w, x, y, yaw in seen if math.dist((x, y), end) < 1e-6]
     assert at_end and facing(at_end[-1][1])
     approach = math.atan2(end[1] - SITE.node_pose("P-1")[1], end[0] - SITE.node_pose("P-1")[0])

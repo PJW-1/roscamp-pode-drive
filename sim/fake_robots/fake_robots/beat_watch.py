@@ -2,7 +2,8 @@
 
 이 노드가 멈춰 있는 사이(틱 사이가 STALL_GAP_S보다 벌어짐) 기한이 지났거나 곧 지나면,
 깨어난 뒤 WAKE_GRACE_S만큼 밀린 하트비트를 더 기다린다. 보내는 쪽이 같은 프로세스에 있으면(시험)
-그쪽도 멈춰 있었다. 이 틈은 하트비트 한 구간에 한 번만 주어, 틱이 계속 늦어도 판정은 미뤄지지 않는다.
+그쪽도 멈춰 있었다. 이 틈은 하트비트 한 구간에 한 번만 주어,
+틱이 계속 늦어도 판정은 미뤄지지 않는다.
 """
 from __future__ import annotations
 
@@ -22,7 +23,8 @@ class BeatWatch:
         self._wait_until = None
 
     def tick(self, now: float) -> None:
-        woke = now - self._last_tick > STALL_GAP_S
+        # 틱 사이에 하트비트를 받았으면 그 뒤로는 멈추지 않았다
+        woke = now - self._last_tick > STALL_GAP_S and self._last_beat <= self._last_tick
         self._last_tick = now
         if (woke and self._wait_until is None and self.timeout_s > 0
                 and self._last_beat + self.timeout_s < now + WAKE_GRACE_S):

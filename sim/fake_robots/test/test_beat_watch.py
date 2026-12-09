@@ -91,6 +91,16 @@ def test_a_stall_before_the_beat_gives_no_extra_time():
     assert w.lost(ticks(w, 1.51, 1.51))
 
 
+def test_a_beat_received_during_the_gap_gets_no_wait_even_with_a_short_timeout():
+    # 시간 초과가 틈보다 짧아도, 틱 사이에 받은 하트비트 뒤로는 멈춘 적이 없다
+    w = BeatWatch(0.2, now=0.0)
+    w.tick(0.05)
+    w.beat(1.0)
+    w.tick(1.01)
+    assert not w.lost(ticks(w, 1.06, 1.16))
+    assert w.lost(ticks(w, 1.21, 1.21))
+
+
 def test_small_tick_delays_still_count():
     # 틱이 조금씩 늦는 것은 멈춤이 아니다
     w = BeatWatch(0.5, now=0.0)
