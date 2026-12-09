@@ -209,3 +209,31 @@ def test_long_legs_count_only_legs_more_than_0_1_m_longer_than_navfn(tmp_path):
     t = sm.totals(sm.load(tmp_path, ["navfn", "lattice_pad0"]))
     assert t["lattice_pad0"]["long_legs"] == 1
     assert t["navfn"]["long_legs"] == 0
+
+
+def test_pick_refuses_an_incomplete_or_failing_navfn_reference():
+    assert pc.pick({"navfn": _t(13.0, complete=False), "lattice_pad0": _t(13.1)})[0] is None
+    assert pc.pick({"navfn": _t(13.0, failed=1), "lattice_pad0": _t(13.1)})[0] is None
+
+
+def test_pick_skips_a_candidate_whose_length_sum_is_nan():
+    chosen, why = pc.pick({"navfn": _t(13.0), "lattice_pad0": _t(float("nan")), "lattice_r005_pad0": _t(13.4)})
+    assert chosen == "lattice_r005_pad0"
+    assert why["lattice_pad0"] == "길이 합 없음"
+
+
+def test_long_legs_are_unknown_when_a_leg_has_no_length(tmp_path):
+    def rows(lengths):
+        return [{"leg": f"L{i}", "ok": "True" if x else "False", "plan_ms": "1.0", "length_m": str(x or 0),
+                 "error_code": "0" if x else "5", "error_msg": ""} for i, x in enumerate(lengths)]
+    _write(tmp_path, "navfn", rows([1.0, None]), "0")
+    _write(tmp_path, "lattice_pad0", rows([1.5, 1.0]), "0")
+    t = sm.totals(sm.load(tmp_path, ["navfn", "lattice_pad0"]))
+    assert t["lattice_pad0"]["long_legs"] is None
+
+
+def test_without_names_only_variants_run_in_that_folder_are_read(tmp_path):
+    rows = [{"leg": "L0", "ok": "True", "plan_ms": "1.0", "length_m": "1.0", "error_code": "0", "error_msg": ""}]
+    _write(tmp_path, "navfn", rows, "0")
+    (tmp_path / "lattice_pad0.rc").write_text("not_active\n")
+    assert sm.variants_in(tmp_path) == ["navfn", "lattice_pad0"]

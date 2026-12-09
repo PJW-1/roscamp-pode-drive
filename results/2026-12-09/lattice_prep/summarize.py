@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""갈래 CSV를 표로: python3 summarize.py <원자료 폴더> [갈래 ...] (갈래를 안 주면 셋 다)"""
+"""갈래 CSV를 표로: python3 summarize.py <원자료 폴더> [갈래 ...] (갈래를 안 주면 그 폴더에서 돈 갈래)"""
 import csv
 import math
 import statistics
@@ -19,6 +19,11 @@ SHORT = {"navfn": "NavFn", "lattice_pad0": "L·0", "lattice_pad001": "L·0.01",
 LONG_M = 0.1
 INCOMPLETE = set()
 MISSING = {}
+
+
+def variants_in(folder: Path) -> list:
+    """그 폴더에서 돈 갈래(CSV나 끝 코드가 있는 것)만, VARIANTS 순서로."""
+    return [v for v in VARIANTS if (folder / f"{v}.csv").exists() or (folder / f"{v}.rc").exists()]
 
 
 def load(folder: Path, variants=VARIANTS) -> dict:
@@ -63,10 +68,11 @@ def totals(data: dict) -> dict:
         per_leg = list(lengths[v].values())
         total = sum(per_leg) if per_leg and not any(math.isnan(x) for x in per_leg) else float("nan")
         long_legs = None
-        if "navfn" in lengths:
+        # 어느 쪽이든 길이가 없는 다리가 있으면 셀 수 없다("-")
+        if "navfn" in lengths and not any(math.isnan(lengths[v][leg]) or math.isnan(lengths["navfn"][leg])
+                                          for leg in legs):
             nav = lengths["navfn"]
-            long_legs = sum(1 for leg in legs if not math.isnan(lengths[v][leg]) and not math.isnan(nav[leg])
-                            and round(lengths[v][leg] - nav[leg], 6) > LONG_M)
+            long_legs = sum(1 for leg in legs if round(lengths[v][leg] - nav[leg], 6) > LONG_M)
         out[v] = {"calls": s["calls"], "fail": s["fail"], "failed_legs": len(failed), "p50": s["p50_ms"],
                   "p95": s["p95_ms"], "max": max(ms) if ms else None, "length": total, "long_legs": long_legs,
                   "complete": v not in INCOMPLETE}
@@ -111,9 +117,11 @@ def errors(data: dict) -> str:
 
 
 if __name__ == "__main__":
-    picked = sys.argv[2:] or list(VARIANTS)
+    if len(sys.argv) < 2:
+        sys.exit(f"usage: summarize.py FOLDER [{' '.join(VARIANTS)}]")
+    picked = sys.argv[2:] or variants_in(Path(sys.argv[1]))
     bad = [v for v in picked if v not in VARIANTS]
-    if len(sys.argv) < 2 or bad:
+    if bad:
         sys.exit(f"usage: summarize.py FOLDER [{' '.join(VARIANTS)}]")
     d = load(Path(sys.argv[1]), picked)
     print(table(d) + "\n" + errors(d))
