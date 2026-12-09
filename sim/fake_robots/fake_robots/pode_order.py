@@ -139,7 +139,7 @@ class PodeOrder:
             goal.target_id = cmd.base[-1].end_node
         old.abort_at = None  # 고장 일정은 새 goal이 가져갔다
         self._active = goal
-        self._last_beat = time.monotonic()
+        self._beats.beat(time.monotonic())
         old.last_done = run.done_seq
         old.finish(False, SUPERSEDED)
 

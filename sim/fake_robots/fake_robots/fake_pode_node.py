@@ -25,6 +25,7 @@ from std_msgs.msg import Header
 from fake_robots import fake_admin
 from fake_robots.ahead import seen, where_now, yields
 from fake_robots.battery import Battery
+from fake_robots.beat_watch import BeatWatch
 from fake_robots.common import (
     TRUTH_TOPIC,
     ScenarioClock,
@@ -97,7 +98,7 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         # pass_m), 아니면 끝에 서서 이 각속도로 목표 방향으로 돈다(RPP). 값은 관제 파일에서 읽는다
         self._pass_m = float(params["nav_pass_m"])
         self._turn_rps = float(params["nav_turn_rps"])
-        self._last_beat = time.monotonic()
+        self._beats = BeatWatch(self._beat_timeout, time.monotonic())
 
         self._state_pub = self.create_publisher(
             RobotState, contract.name("robot_state", pode=self.robot_id),
@@ -188,11 +189,11 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
 
     def _on_heartbeat(self, _msg) -> None:
         if not self._faults.comms_down(self._sc.now()):
-            self._last_beat = time.monotonic()
+            self._beats.beat(time.monotonic())
 
     def _heartbeat_lost(self) -> bool:
         """실제 시계. 프로세스를 감시하는 것이고, 부하가 걸리면 시뮬 시간이 앞서가기 때문이다."""
-        return 0 < self._beat_timeout < time.monotonic() - self._last_beat
+        return self._beats.lost(time.monotonic())
 
     # ---- 목표 처리 ----
 
@@ -209,6 +210,7 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
 
     def _tick(self) -> None:
         with self._lock:
+            self._beats.tick(time.monotonic())
             t = self._sc.now()
             dt, self._last_t = t - self._last_t, t
             goal = self._active
