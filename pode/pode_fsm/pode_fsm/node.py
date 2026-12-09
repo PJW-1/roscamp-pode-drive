@@ -509,7 +509,7 @@ class PodeFsmNode(Node):
             points = to_frame(points, tf)
         return obstacle_on(grid, points)
 
-    def _lethal_in(self, shapes, margin):
+    def _lethal_in(self, shapes, margin, centres=None):
         costmap = self._costmap
         if self._nm is not None or costmap is None or not shapes:
             return None
@@ -520,7 +520,8 @@ class PodeFsmNode(Node):
             if tf is None:
                 return None
             shapes = [to_frame(shape, tf) for shape in shapes]
-        hit = lethal_in(grid, shapes, margin)
+            centres = to_frame(centres, tf) if centres else None
+        hit = lethal_in(grid, shapes, margin, centres=centres)
         if hit is None or tf is None:
             return hit
         return hit[0], from_frame([hit[1]], tf)[0]  # 알리는 칸은 지도 프레임으로

@@ -23,7 +23,7 @@ def seen(cells):
         data[round(y / RES) * W + round(x / RES)] = cost
     grid = Grid(RES, -RES / 2, -RES / 2, 0.0, W, H, data)
     return CostmapQuery(lambda pts: obstacle_on(grid, pts),
-                        lambda shapes, margin: lethal_in(grid, shapes, margin))
+                        lambda shapes, margin, centres=None: lethal_in(grid, shapes, margin, centres=centres))
 
 
 CLEAR = seen({})
@@ -158,3 +158,22 @@ def test_from_frame_undoes_to_frame():
     pts = [(1.0, 2.0), (-0.5, 0.25)]
     back = from_frame(to_frame(pts, tf), tf)
     assert [v for q in back for v in q] == pytest.approx([v for q in pts for v in q])
+
+
+def test_lethal_in_measures_nearness_from_the_given_centre_not_the_vertex_mean():
+    # 뒤가 긴 몸: 꼭짓점 평균은 (0.55, 0.35), 로봇 중심은 (0.60, 0.35)
+    data = [0] * (W * H)
+    for x in (0.525, 0.65):
+        data[round(0.35 / RES) * W + round(x / RES)] = 100
+    grid = Grid(RES, -RES / 2, -RES / 2, 0.0, W, H, data)
+    body = [(0.66, 0.30), (0.66, 0.40), (0.44, 0.40), (0.44, 0.30)]
+    assert lethal_in(grid, [body], 0.0)[1] == pytest.approx((0.525, 0.35))
+    assert lethal_in(grid, [body], 0.0, centres=[(0.60, 0.35)])[1] == pytest.approx((0.65, 0.35))
+
+
+def test_the_body_check_reports_the_cell_nearest_the_robot_centre():
+    # 발자국은 뒤가 길다(앞 0.040, 뒤 0.076): 몸 앞 칸과 몸 뒤 칸이 함께 걸리면 앞 칸이 로봇 중심에 가깝다
+    fsm, _ = started(ahead_footprint=True, ahead_stop_m=0.0)
+    cells = seen({(0.475, 0.35): 100, (0.375, 0.35): 100})  # 로봇 x 0.44: 앞 0.035, 뒤 0.065
+    assert stops(tick(fsm, 0.1, 0.44, cells))
+    assert fsm.ahead_point() == pytest.approx((0.475, 0.35))

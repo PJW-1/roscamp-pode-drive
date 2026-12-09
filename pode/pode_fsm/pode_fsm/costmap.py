@@ -83,14 +83,15 @@ def _edge_dist(x: float, y: float, poly: Sequence[tuple[float, float]]) -> float
 
 
 def lethal_in(grid: Grid, shapes: Sequence[Sequence[Sequence[float]]], margin: float,
-              threshold: int = LETHAL) -> tuple[int, tuple[float, float]] | None:
+              threshold: int = LETHAL,
+              centres: Sequence[Sequence[float]] | None = None) -> tuple[int, tuple[float, float]] | None:
     """중심이 margin만큼 넓힌 다각형 안에 드는 비용 threshold 이상 칸이 있는 첫 다각형 번호와,
-    그 다각형 가운데에 가장 가까운 그런 칸의 중심(입력 프레임). 없으면 None."""
+    그 다각형의 기준점(centres[k], 없으면 꼭짓점 평균)에 가장 가까운 그런 칸의 중심(입력 프레임). 없으면 None."""
     r = grid.resolution
     for k, shape in enumerate(shapes):
         poly = [grid.local(x, y) for x, y in shape]
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+        mx, my = grid.local(*centres[k][:2]) if centres else (sum(xs) / len(xs), sum(ys) / len(ys))
         best = None
         i0, i1 = max(0, math.floor((min(xs) - margin) / r)), min(grid.width - 1, math.floor((max(xs) + margin) / r))
         j0, j1 = max(0, math.floor((min(ys) - margin) / r)), min(grid.height - 1, math.floor((max(ys) + margin) / r))
@@ -111,8 +112,7 @@ def lethal_in(grid: Grid, shapes: Sequence[Sequence[Sequence[float]]], margin: f
 # ---- 점 질의(호출)와 몸 모양 질의(lethal_in)를 함께 내는 콜러블 ----
 class CostmapQuery:
     def __init__(self, points: Callable[[Sequence[Sequence[float]]], bool],
-                 shapes: Callable[[Sequence[Sequence[Sequence[float]]], float],
-                                  tuple[int, tuple[float, float]] | None]):
+                 shapes: Callable[..., tuple[int, tuple[float, float]] | None]):
         self._points = points
         self.lethal_in = shapes
 

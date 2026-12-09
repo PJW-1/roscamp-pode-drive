@@ -1379,3 +1379,23 @@ def test_a_new_lap_forgets_the_retry_lines():
     job.retried.append(3)
     w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], job, w.now + 1.0)
     assert job.retry == [] and job.retried == []
+
+
+def test_a_known_box_gap_on_the_way_to_the_start_waits_for_the_lap_end(monkeypatch):
+    w = World(params=_retry())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    # 시작점 Nav2 다리는 닿았고, 줄 차례에 알려진 상자 틈만 고정 경로를 막는다
+    real = w.t._line_leg
+    monkeypatch.setattr(w.t, "_line_leg", lambda m, job, q, boxes=True:
+                        None if boxes and q == nxt else real(m, job, q, boxes=boxes))
+    w.pos[CLEANER_NAME] = w.job.segs[nxt][0]
+    w.finish(cmd.goal_id)
+    for _ in range(20):
+        if _ev(w, "CLEAN_LINE_RETRY_LATER", nxt):
+            break
+        w.step()
+    assert len(_ev(w, "CLEAN_LINE_RETRY_LATER", nxt)) == 1
+    assert "a known box gap blocks the way, box at (" in _ev(w, "CLEAN_LINE_RETRY_LATER", nxt)[0].detail
+    assert w.job.retry == [nxt] and not _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")

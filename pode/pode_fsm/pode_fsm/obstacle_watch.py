@@ -92,9 +92,10 @@ class ObstacleWatch:
 
     def _ahead_hit(self, g: Move, pose: Sequence[float], obstacle: Obstacle) -> Point | None:
         if self._by_body(obstacle):
-            # 표본 자세마다 넓힌 발자국 안의 LETHAL 칸, 알리는 점은 걸린 표본 몸 가운데에 가장 가까운 그 칸
+            # 표본 자세마다 넓힌 발자국 안의 LETHAL 칸, 알리는 점은 걸린 표본의 로봇 중심에 가장 가까운 그 칸
             poses = self._ahead_poses(g, pose, self.p.ahead_stop_m)
-            hit = obstacle.lethal_in([self._body_at(q) for q in poses], self.p.ahead_margin_m)
+            hit = obstacle.lethal_in([self._body_at(q) for q in poses], self.p.ahead_margin_m,
+                                     [(float(q[0]), float(q[1])) for q in poses])
             return None if hit is None else (float(hit[1][0]), float(hit[1][1]))
         for p in self._ahead(g, pose, self.p.ahead_stop_m):
             if obstacle([p]):

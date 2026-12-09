@@ -484,8 +484,9 @@ class Cleaning:
                 job.queue.pop(0)
                 job.wait_line = job.wait_since = None
                 box = min(job.boxes, key=lambda q: _path_gap(q, [(m.x, m.y), job.segs[k][0]]))
-                self._clean_uncleaned(m, job, k, 0.0, "a known box gap blocks the way, box at "
-                                      f"({box[0]:.3f}, {box[1]:.3f})")
+                why, where = "a known box gap blocks the way", f", box at ({box[0]:.3f}, {box[1]:.3f})"
+                if not self._retry_later(m, job, k, why + where):
+                    self._clean_uncleaned(m, job, k, 0.0, why + self._retried_note(job, k) + where)
                 continue
             if leg is None:
                 why = "the joined path is not clear after rounding"
