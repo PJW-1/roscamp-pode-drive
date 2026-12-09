@@ -33,6 +33,7 @@ ROTATE_90, MOVE_LATERAL, RETURN_ROTATE = "ROTATE_90", "MOVE_LATERAL", "RETURN_RO
 FINAL_HEADING_ALIGN, ADJUST_FORWARD = "FINAL_HEADING_ALIGN", "ADJUST_FORWARD"
 ROTATE_180, REVERSE_PARKING = "ROTATE_180", "REVERSE_PARKING"
 SETTLE = "SETTLE"
+MEASURE = "MEASURE"         # dry_run(S4): 움직이지 않고 재기만
 
 # ---- 고정 값 ----
 START_TIMEOUT_S = 1.0     # R2
@@ -152,6 +153,12 @@ class DockFsm:
         self._still_since: float | None = None
         self._init_id1()
         self._init_park()
+        # dry_run MEASURE(S4)
+        self._measured: list[g.MarkerValues] = []
+        # 마지막으로 센 영상 시각(같은 영상을 두 번 세지 않음)
+        self._measured_stamp: float | None = None
+        if params.dry_run:
+            self.phase = MEASURE
 
     # ================= 바깥에서 부르는 것 =================
     def step(self, now: float, odom: Odom | None, frame: Frame | None,
@@ -166,10 +173,16 @@ class DockFsm:
         if now - self.start > self.p.goal_timeout_s:   # R14
             self._fail(TIMEOUT)
             return self._stopping()
-        if self.marker_id is not None:
-            self._ingest(now, odom, frame)
-        cmd = self._dispatch(now, odom, frame)
-        if self._stop_left > 0:                # 이번 주기에 실패함
+        if self.p.dry_run:
+            cmd = self._measure(now, odom, frame)
+            if cmd is not None and cmd != ZERO:
+                # dry_run은 0 속도만 낸다(D2). 이 줄에 오면 코드 잘못이므로 노드가 멈추고 끝낸다
+                raise RuntimeError(f"dry_run produced a non-zero command {cmd}")
+        else:
+            if self.marker_id is not None:
+                self._ingest(now, odom, frame)
+            cmd = self._dispatch(now, odom, frame)
+        if self._stop_left > 0:                # 이번 주기에 끝남(실패, 또는 dry_run 측정 끝)
             return self._stopping()
         if self._pending is not None:          # 이번 주기에 성공함(SETTLE이 이미 0을 냄)
             self.result, self._pending = self._pending, None
@@ -291,6 +304,73 @@ class DockFsm:
             return ZERO
         sign = -1.0 if elapsed < self.p.initial_search_first_time_s else 1.0
         return Command(0.0, self.p.initial_search_speed * sign)
+
+    # ================= dry_run MEASURE (S4, 도킹 문서 4.3 dry_run · R5b-1의 재기) =================
+    # 움직이지 않는다: 매 주기 0 속도, 끝날 때 0 속도 3번, 그 뒤로는 내지 않는다(D2 · R11).
+    # 찾기 회전(R4)을 하지 않는다. 목표를 받은 시각을 멈춘 시각으로 본다.
+    # 성공(success=true)은 "측정에 성공함"이다. 오차는 R8의 (나)만이고 목표 거리는 마커 ID별 값(D1).
+    def _measure_target(self) -> float:
+        p = self.p
+        if self.marker_id == 1:
+            return p.target_forward_side_m
+        if self.marker_id == 3:
+            return p.target_forward_front_m
+        return p.target_forward_park_m
+
+    def _measure(self, now, odom, frame) -> Command:
+        p = self.p
+        self._note_frame(frame)
+        late = now - self.start > START_TIMEOUT_S
+        # R2: 처음 1 s 안에 odom과 영상이 와야 한다. 한 번 왔다가 끊기면 바로 실패(R13)
+        if not self._odom_fresh(now, odom):
+            if self._had_odom or late:
+                self._fail(ODOM_LOST)
+            return ZERO
+        self._had_odom = True
+        if not self._frame_fresh(now):
+            if self._had_frame or late:
+                self._fail(CAMERA_LOST)
+            return ZERO
+        self._had_frame = True
+        if (frame is not None
+                and g.in_measure_window(frame.stamp, self.start, p.settle_s)   # 멈춘 뒤 settle_s
+                and (self._measured_stamp is None or frame.stamp > self._measured_stamp)
+                and now - frame.stamp <= p.image_timeout_s):                   # 오래된 영상 안 씀
+            self._measured_stamp = frame.stamp
+            if self.marker_id is None:                       # R3: 처음 본 마커로 고정
+                pose = g.select_marker(frame.markers, self.allowed)
+                if pose is not None:
+                    self.marker_id = pose.marker_id
+            else:
+                pose = g.pose_of(frame.markers, self.marker_id)
+            values = g.marker_values(pose) if pose is not None else None
+            if values is not None:
+                self._measured.append(values)
+                self._last_values, self._last_target = values, self._measure_target()
+        if len(self._measured) >= p.measure_frames:
+            self._measure_done()
+            return ZERO
+        if now >= self.start + p.settle_s + p.measure_timeout_s:
+            if len(self._measured) >= p.measure_min_frames:
+                self._measure_done()
+            else:
+                self._fail(MARKER_NOT_FOUND)
+            return ZERO
+        return ZERO
+
+    def _measure_done(self) -> None:
+        """모은 값의 성분별 중앙값으로 결과. 0 속도 3번 뒤에 돌려준다."""
+        values = g.median_values(self._measured)
+        origin = g.Pose2(0.0, 0.0, 0.0)
+        ideal = g.ideal_wall_pose(origin, values.forward, values.lateral, values.heading,
+                                  self._measure_target())
+        ex, ey, eyaw = g.end_pose_error(origin, ideal)
+        self._pending = Result(True, ex * 100.0, ey * 100.0, math.degrees(eyaw), "", self.phase)
+        self._stop_left = STOP_REPEATS
+
+    @property
+    def measured_count(self) -> int:
+        return len(self._measured)
 
     # ================= R7 SETTLE =================
     def _enter_settle(self, now) -> None:

@@ -314,3 +314,187 @@ def test_frame_from_marker_values_is_consistent():
     v = g.marker_values(make_pose(1, 0.123, -0.004, math.radians(-7.0)))
     assert math.isclose(v.forward, 0.123) and math.isclose(v.lateral, -0.004)
     assert math.isclose(math.degrees(v.heading), -7.0, abs_tol=1e-9)
+
+
+# ================= dry_run MEASURE (S4) =================
+DRY = dataclasses.replace(DockParams(), dry_run=True)
+T0 = 100.0
+
+
+def dry_sim(marker_id=2, forward=0.15, heading_deg=0.0, left_offset=0.0, **changes):
+    p = dataclasses.replace(DRY, **changes)
+    return sim_facing(marker_id, forward, heading_deg, left_offset, params=p)
+
+
+def assert_dry_commands(sim):
+    """dry_run: 낸 명령은 모두 0이고, 끝날 때 0이 3번, 그 뒤로는 내지 않는다."""
+    cmds = [c for _, _, c in sim.log]
+    assert all(c is None or c == ZERO for c in cmds)
+    last = max(i for i, c in enumerate(cmds) if c is not None)
+    assert cmds[last - 2:last + 1] == [ZERO, ZERO, ZERO]
+    for _ in range(20):
+        assert sim.tick().cmd is None
+
+
+@pytest.mark.parametrize("marker_id, target", [(1, 0.10), (2, 0.15), (3, 0.18)])
+def test_dry_run_measure_success(marker_id, target):
+    # 0.20 m 앞, 왼쪽 1 cm, 반시계 4°: 마커 ID별 목표 거리로 오차(R8 (나))를 낸다(D1)
+    sim = dry_sim(marker_id, 0.20, heading_deg=4.0, left_offset=0.01)
+    result = sim.run(seconds=5)
+    assert result.success and result.reason == "" and result.phase == "MEASURE"
+    assert sim.phases() == ["MEASURE"]
+    assert sim.fsm.marker_id == marker_id and sim.fsm.measured_count == 8
+    # 기대값: 이상적 자세(마커 면에 수직, target 거리)에서 로봇이 벗어난 양
+    h = math.radians(4.0)
+    rx, ry = -0.20 * math.cos(h), -0.20 * math.sin(h) + 0.01   # 로봇 위치(마커가 원점)
+    dx, dy = rx - (-target), ry
+    assert result.error_x_cm == pytest.approx(dx * 100, abs=1e-6)
+    assert result.error_y_cm == pytest.approx(dy * 100, abs=1e-6)
+    assert result.error_yaw_deg == pytest.approx(4.0, abs=1e-6)
+    # 멈춘 뒤 0.4 s부터 20 Hz로 8장 → 약 0.75 s에 측정 끝, 0 속도 3번 뒤 결과
+    assert 0.75 <= sim.t - T0 <= 0.95
+    assert_dry_commands(sim)
+
+
+def frame_at(stamp, forward, marker_id=2):
+    return F.Frame(stamp, (make_pose(marker_id, forward, 0.0, 0.0),))
+
+
+def odom_at(stamp):
+    return F.Odom(stamp, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def drive(fsm, frames, until, latency=0.0, cancel_at=None):
+    """20 Hz 제어 주기. frames: 시각 → Frame 함수(None이면 영상 없음). 결과와 명령 목록."""
+    cmds = []
+    t = T0
+    frame = None
+    while t <= until:
+        new = frames(t - latency)
+        if new is not None:
+            frame = new
+        step = fsm.step(t, odom_at(t), frame, cancel_at is not None and t >= cancel_at)
+        cmds.append(step.cmd)
+        if step.result is not None:
+            return step.result, t, cmds
+        t = round(t + DT, 6)
+    return None, t, cmds
+
+
+def test_dry_run_window_drops_frames_before_settle():
+    # 멈춘 뒤 0.4 s 안의 영상(0.30 m)은 버리고, 그 뒤 영상(0.15 m)만 센다
+    fsm = F.DockFsm(DRY, "WORK", T0)
+    result, _, _ = drive(fsm, lambda t: frame_at(t, 0.30 if t < T0 + 0.4 - 1e-9 else 0.15),
+                         until=T0 + 5)
+    assert result.success and result.error_x_cm == pytest.approx(0.0, abs=1e-6)
+
+
+def test_dry_run_frame_from_before_goal_is_not_counted():
+    # 목표 전에 받은 영상 하나가 계속 최신으로 남아 있으면: 세지 않고, 0.3 s 뒤 CAMERA_LOST
+    fsm = F.DockFsm(DRY, "WORK", T0)
+    old = frame_at(T0 - 0.1, 0.15)
+    result, t, cmds = drive(fsm, lambda t: old, until=T0 + 5)
+    assert result.reason == "CAMERA_LOST" and fsm.measured_count == 0
+    assert t - T0 <= 0.25 + 3 * DT
+    assert all(c is None or c == ZERO for c in cmds)
+
+
+def test_dry_run_counts_each_frame_once():
+    # 영상은 10 Hz, 제어는 20 Hz: 같은 영상을 두 주기 보지만 한 번만 센다.
+    # 두 번 셌다면 4장째(0.7 s)에 끝났을 것이다
+    fsm = F.DockFsm(DRY, "WORK", T0)
+
+    def frames(t):
+        k = round((t - T0) / 0.1, 6)
+        return frame_at(t, 0.15) if k == int(k) else None
+
+    result, t, _ = drive(fsm, frames, until=T0 + 5)
+    assert result.success and fsm.measured_count == 8
+    assert t - T0 >= 0.4 + 0.7   # 8번째 영상은 1.1 s, 그 뒤 0 속도 3번
+
+
+def test_dry_run_stale_frame_is_not_used():
+    # 받은 지 0.35 s 지난 영상(image_timeout_s 0.3 s 초과)만 오면 세지 않고 CAMERA_LOST
+    fsm = F.DockFsm(DRY, "WORK", T0)
+    result, _, _ = drive(fsm, lambda t: frame_at(t, 0.15), until=T0 + 5, latency=0.35)
+    assert result.reason == "CAMERA_LOST" and fsm.measured_count == 0
+
+
+@pytest.mark.parametrize("seen, ok", [(4, False), (5, True), (7, True)])
+def test_dry_run_min_frames(seen, ok):
+    # 2 s 안에 마커가 보인 영상이 seen장뿐(나머지 영상에는 마커 없음)
+    fsm = F.DockFsm(DRY, "WORK", T0)
+    shown = {round(T0 + 0.5 + 0.2 * i, 6) for i in range(seen)}
+
+    def frames(t):
+        t = round(t, 6)
+        return frame_at(t, 0.15) if t in shown else F.Frame(t, ())
+
+    result, t, cmds = drive(fsm, frames, until=T0 + 5)
+    assert fsm.measured_count == seen
+    if ok:
+        assert result.success
+    else:
+        assert not result.success and result.reason == "MARKER_NOT_FOUND"
+    # 측정 시간(0.4 s + 2.0 s)이 끝날 때 판정
+    assert 2.4 <= t - T0 <= 2.4 + 3 * DT
+    assert all(c is None or c == ZERO for c in cmds)
+
+
+def test_dry_run_no_rotation_without_marker():
+    # 마커가 보이지 않아도 찾기 회전(R4)을 하지 않는다
+    p = dataclasses.replace(DRY)
+    sim = Sim([Marker(2, -1.0, 0.0, 0.0)], params=p)   # 뒤에 있어 보이지 않음
+    result = sim.run(seconds=5)
+    assert result.reason == "MARKER_NOT_FOUND" and result.phase == "MEASURE"
+    assert (result.error_x_cm, result.error_y_cm, result.error_yaw_deg) == (0.0, 0.0, 0.0)
+    assert_dry_commands(sim)
+
+
+@pytest.mark.parametrize("sensor, reason, limit", [("camera", "CAMERA_LOST", 0.3),
+                                                   ("odom", "ODOM_LOST", 0.5)])
+def test_dry_run_sensor_lost_while_measuring(sensor, reason, limit):
+    sim = dry_sim(2, 0.15, measure_frames=100)   # 다 모으기 전에 끊는다
+    for _ in range(12):                            # 0.6 s: 측정 중
+        sim.tick()
+    assert sim.fsm.measured_count > 0
+    setattr(sim, f"{sensor}_on", False)
+    lost_at = sim.t
+    result = sim.run(seconds=3)
+    assert result.reason == reason and not result.success
+    assert sim.t - lost_at <= limit + 4 * DT
+    # 오차 칸은 마지막 측정값(R9): 0.15 m에서 목표 0.15 m → 0
+    assert result.error_x_cm == pytest.approx(0.0, abs=1e-6)
+    assert_dry_commands(sim)
+
+
+@pytest.mark.parametrize("missing, reason", [("odom", "ODOM_LOST"), ("camera", "CAMERA_LOST")])
+def test_dry_run_start_needs_odom_and_camera(missing, reason):
+    sim = dry_sim(2, 0.15)
+    setattr(sim, f"{missing}_on", False)
+    result = sim.run(seconds=3)
+    assert result.reason == reason
+    assert 1.0 <= sim.t - T0 <= 1.0 + 5 * DT
+    assert_dry_commands(sim)
+
+
+def test_dry_run_cancel():
+    sim = dry_sim(2, 0.15)
+    result = sim.run(seconds=3, cancel_at=T0 + 0.2)
+    assert result.reason == "CANCELED" and not result.success
+    assert_dry_commands(sim)
+
+
+def test_dry_run_goal_timeout():
+    sim = dry_sim(2, 0.15, goal_timeout_s=0.3)
+    result = sim.run(seconds=3)
+    assert result.reason == "TIMEOUT"
+    assert_dry_commands(sim)
+
+
+def test_dry_run_never_sends_motion(monkeypatch):
+    # 코드가 잘못되어 0이 아닌 명령이 나오면 내보내지 않고 예외로 멈춘다(노드가 0 속도 3번 후 끝냄)
+    fsm = F.DockFsm(DRY, "WORK", T0)
+    monkeypatch.setattr(fsm, "_measure", lambda *a: F.Command(0.01, 0.0))
+    with pytest.raises(RuntimeError, match="non-zero"):
+        fsm.step(T0, odom_at(T0), frame_at(T0, 0.15))
