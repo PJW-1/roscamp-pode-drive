@@ -33,13 +33,13 @@ class LidarDistance(Node):
         self.LEFT_ANGLE_MIN = -170.0
         self.LEFT_ANGLE_MAX = -130.0
         self.LEFT_RANGE_MIN = 0.04
-        self.LEFT_RANGE_MAX = 0.07
+        self.LEFT_RANGE_MAX = 0.09
 
         # 오른쪽 볼트 필터 범위 (로봇 기준)
         self.RIGHT_ANGLE_MIN = 130.0
         self.RIGHT_ANGLE_MAX = 170.0
         self.RIGHT_RANGE_MIN = 0.04
-        self.RIGHT_RANGE_MAX = 0.07
+        self.RIGHT_RANGE_MAX = 0.09
 
         self.get_logger().info(
             'LiDAR Bolt Filter Started | '
