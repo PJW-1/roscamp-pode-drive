@@ -19,8 +19,8 @@ class TrafficApi(Protocol):
 
     # ---- 로봇 상태 보고와 운영 입력 ----
     def on_robot_state(self, robot, x, y, yaw, state, battery=0.0, obstacle=None,
-                       local_yield="") -> None:
-        """로봇 상태 보고를 받아 지도에 올리고 위치를 따라간다."""
+                       local_yield="", detail="") -> None:
+        """로봇 상태 보고를 받아 지도에 올리고 위치를 따라간다. ERROR를 처음 보고하면 격리한다(detail은 사건 글)."""
 
     def on_clear_check(self, robot, check_id, answer) -> None:
         """막힘 지점 확인(CheckClear)의 답을 받는다."""
@@ -66,6 +66,9 @@ class TrafficApi(Protocol):
     def on_retreat_result(self, robot, goal_id, success, reason="") -> None:
         """물러나기 goal 결과를 받는다."""
 
+    def on_dock_feedback(self, robot, goal_id, phase) -> None:
+        """도킹 goal의 진행 단계를 받는다. 새 단계면 멈춤 시계를 다시 센다."""
+
     def on_dock_result(self, robot, goal_id, success, error_x_cm=0.0, error_y_cm=0.0,
                        error_yaw_deg=0.0) -> None:
         """도킹 goal 결과를 받는다."""
@@ -82,6 +85,12 @@ class TrafficApi(Protocol):
 
     def set_mode_blocked(self, robot, blocked: bool) -> bool:
         """운영 모드가 다른 로봇을 새 호출에서 빼거나 되돌린다. 바뀌었으면 True."""
+
+    def set_mode_wait(self, robot, waiting: bool) -> bool:
+        """로봇 모드가 시스템 모드와 맞기 전이면 새 goal을 내지 않고 새 호출에서 뺀다. 바뀌었으면 True."""
+
+    def set_dispatch_open(self, open_: bool) -> bool:
+        """배정을 열거나 닫는다. 닫히면 열린 호출에 응할 로봇을 고르지 않는다. 바뀌었으면 True."""
 
     def set_lock_released(self, robot, released: bool) -> bool:
         """락이 풀린 로봇을 새 호출에서 빼거나 되돌린다. 바뀌었으면 True."""

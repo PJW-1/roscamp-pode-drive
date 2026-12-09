@@ -60,6 +60,8 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         scenario = load_scenario_param(self, site)
         cfg = scenario.robots[self.robot_id]
         self._cfg, self._dock_cfg = cfg, scenario.dock
+        # 스테이션(dock_id)마다 처음 실패할 도킹 수
+        self._dock_fails_left = dict(scenario.dock.fails.get(self.robot_id, {}))
         self._rng = random.Random(f"{scenario.seed}-{self.robot_id}")
         self._faults = FaultSchedule(scenario.faults, self.robot_id)
         # 충전 자리는 주차 지점이다. low_battery가 없으면 늘 90
@@ -84,7 +86,9 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         self._active: _Goal | None = None
         self._goals: dict[bytes, _Goal] = {}
         self._rest = RobotState.STATE_IDLE
-        self._admin = fake_admin.FakeAdmin(self.robot_id, str(uuid.uuid4()))  # 락 · 모드 · 요청 번호
+        # 락 · 모드 · 요청 번호 · 강제 입력(nav_fail · ERROR)
+        self._admin = fake_admin.FakeAdmin(self.robot_id, str(uuid.uuid4()),
+                                           keys=fake_admin.PODE_KEYS)
         self._last_t = self._sc.now()
         params = load_params_param(self)
         timeout = float(self.get_parameter("heartbeat_timeout_s").value)
@@ -215,6 +219,8 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
                 return
             if self._removed:
                 self._put_back(self._faults.put_back(t))
+            if fake_admin.ERROR in self._admin.forced_values:
+                return  # 강제 ERROR: 바퀴만 멈춘다. 목표 취소는 관제 격리가 한다
             # order는 조각을 달릴 때만 가는 중이다(base 끝 대기는 서 있는 로봇). 물체 자리는
             # 조각을 시작할 때 잡는다(pode_order._start_segment)
             moving = (goal is not None and not goal.done.is_set() and goal.kind == "move"
@@ -234,11 +240,15 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
                     self._end(goal, *out)
             elif goal.kind == "retreat":
                 self._retreat_step(t, dt, goal)
-            elif t >= goal.end_at:
+            elif t >= goal.end_at and not goal.handle.is_cancel_requested:
+                # 취소를 받은 도킹은 실행 쪽이 CANCELED로 끝낸다(실패 수를 쓰지 않음)
                 e = self._dock_cfg.error_cm
                 goal.error = (self._rng.gauss(e, 0.1 * e), self._rng.gauss(e, 0.1 * e),
                               self._rng.gauss(0.5, 0.1))
-                self._end(goal, True)
+                fails = self._dock_fails_left.get(goal.target_id, 0) > 0
+                if fails:
+                    self._dock_fails_left[goal.target_id] -= 1
+                self._end(goal, not fails)
 
     def _move_step(self, t: float, dt: float, goal: _Goal):
         """이동 한 틱. 끝나면 (성공, 이유), 아니면 None. order 조각도 이것으로 달린다."""
