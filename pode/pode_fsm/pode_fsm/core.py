@@ -97,6 +97,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._clear_since: float | None = None
         self._blocked_points: list[Point] | None = None
         self._blocked_at: Point | None = None
+        self._ahead_point: Point | None = None
         self._hold_at: Point | None = None
         self._hold_since: float | None = None
         self._recovery: Recovery | None = None
@@ -150,6 +151,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             return 0.0
         s = self._track(g, pose) if pose is not None else g.s
         return max(0.0, g.route.length - s)
+
+    def ahead_point(self) -> Point | None:
+        """앞길 정지(ahead_stop)를 일으킨 경로 위 막힌 점(지도 좌표). 막힘이 풀리면 None."""
+        return self._ahead_point if self._blocked else None
 
     def is_running(self, goal_id: Hashable) -> bool:
         return self._active is not None and self._active.goal_id == goal_id
@@ -248,6 +253,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         if not isinstance(g, Move) or seq != g.seq:
             return []
         g.nav_running = False
+        if outcome == "canceled" and g.ahead_stopped:
+            return []
         if self._recovery is not None and (self._recovery.backup_seq is not None
                                            or self._recovery.wait_until is not None):
             return []

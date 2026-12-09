@@ -68,6 +68,9 @@ ARGS = {
                                      "(main과 같음, 실물 확인 전)"),
     "battery_low_pct": ("", "관제 battery_low_pct(0~100). 주면 그 값을 넣은 파라미터 사본"
                             "(result_dir/fleet_params.yaml)으로 돈다. 비우면 파일 그대로"),
+    "cleaner_ahead_stop": ("false", "true면 청소 로봇(cleaners)의 pode_fsm이 청소 줄을 달리는 중에도"
+                                    " 앞길 costmap(경로 중심선, 비용 INSCRIBED 이상)이 막히면 서서 BLOCKED"
+                                    "(ahead_stop). 기본 false: main과 같음"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
                                            " Through, Reverse)도 충돌 검사를 켠다. 마당은 늘 켬"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
@@ -410,6 +413,8 @@ def _start(context):
     peers = flag(value("peer_obstacles"), "peer_obstacles")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
+    aheads = (set(value("cleaners").split())
+              if flag(value("cleaner_ahead_stop"), "cleaner_ahead_stop") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -458,7 +463,8 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      follow_wall=robot in walls, ahead_stop=robot in aheads,
+                                      fsm_extra=fsm_extra,
                                       amcl_offset=amcl_offsets.get(robot))
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)

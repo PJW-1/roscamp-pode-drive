@@ -704,6 +704,7 @@ class PodeFsmNode(Node):
     def _publish_state(self) -> None:
         with self._lock:
             state, goal = self._fsm.state(), self._fsm.current_goal()
+            ahead = self._fsm.ahead_point()
             step = self._fsm.local_yield_step()
             pose = self._pose()
             admin = self._admin
@@ -717,7 +718,8 @@ class PodeFsmNode(Node):
                 msg.detail = text
             if self._start_note:
                 msg.detail = self._start_note
-        seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
+        # 앞길 정지로 섰으면 경로 위 막힌 점을, 아니면 앞 띠에서 가장 가까운 칸을 알린다
+        seen = (ahead or self._obstacle_ahead(pose)) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
             msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN

@@ -752,6 +752,28 @@ def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
 
 
+# ---- 청소 로봇: 앞길 정지(cleaner_ahead_stop) ----
+def test_only_the_cleaner_gets_ahead_stop_when_switched_on(made):
+    actions = run(made, layout="d2", cleaners="pode3", cleaner_ahead_stop="true")
+    fsm = _fsm_scope(actions)
+    assert fsm["pode3"][1] == [("ahead_stop", True)]
+    assert fsm["pode1"][1] == [] and fsm["pode2"][1] == []
+    both = _fsm_scope(run(made, layout="d2", cleaners="pode3", cleaner_follow_wall="true",
+                          cleaner_ahead_stop="true"))
+    assert both["pode3"][1] == [("controller_id", "FollowWall"), ("ahead_stop", True)]
+
+
+@pytest.mark.parametrize("over", [{}, {"cleaners": "pode3"}, {"cleaner_ahead_stop": "true"}],
+                         ids=["no_cleaner", "cleaner_default", "switch_without_cleaner"])
+def test_ahead_stop_stays_off_by_default_or_without_a_cleaner(made, over):
+    assert all(sets == [] for _, sets in _fsm_scope(run(made, layout="d2", **over)).values())
+
+
+def test_a_misspelt_ahead_stop_switch_stops_the_launch(made):
+    with pytest.raises(ValueError, match="cleaner_ahead_stop"):
+        run(made, cleaners="pode3", cleaner_ahead_stop="ture")
+
+
 # ---- 명령 유실 시험용: 관제 없이 띄우기와 pode_fsm (가) 다시 보내기 인자 ----
 def test_the_fleet_starts_by_default_and_can_be_left_off(made):
     assert made.ARGS["fleet"][0] == "true"

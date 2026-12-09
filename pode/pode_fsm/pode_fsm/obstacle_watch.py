@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
+from pode_fsm.commands import CancelNav
 from pode_fsm.geometry import Point, rounded_at
 from pode_fsm.records import Move
 from pode_fsm.recovery import Obstacle
@@ -29,6 +30,11 @@ class ObstacleWatch:
             return []
         if self._hold_at is not None:
             self._watch_hold(now, g, pose, obstacle)
+        # ---- 청소 줄: 달리는 중에도 앞길이 막히면 선다(odom 속도와 상관없이) ----
+        if moving_goal and self._ahead_stop_on(g):
+            hit = self._ahead_hit(g, pose, obstacle)
+            if hit is not None:
+                return self._stop_ahead(g, now, pose, hit)
         if not moving_goal and not (self._blocked and self._blocked_points):
             self._blocked, self._clear_since = False, None
             return []
@@ -58,12 +64,39 @@ class ObstacleWatch:
             # 보고만 BLOCKED로 남긴다(판단에는 쓰지 않음)
             self._hold_at, self._hold_since = self._blocked_at, self._clear_since
         self._blocked, self._clear_since, self._blocked_points = False, None, None
+        self._ahead_point = None
         if moving_goal:
             g.blocked_since = None
+            g.ahead_stopped = False
         if waiting:
             g.waiting_since = None
             return self._send_rest(g, now, pose)
         return []
+
+    # ---- 앞길 정지(ahead_stop): 청소 줄을 달리는 중 경로 위 가까운 점이 막힘 ----
+    def _ahead_stop_on(self, g: Move) -> bool:
+        return (self.p.ahead_stop and g.nav_running and g.waiting_since is None
+                and not self._blocked and self._recovery is None
+                and g.target_id.startswith(self.p.ahead_stop_prefix))
+
+    def _ahead_hit(self, g: Move, pose: Sequence[float], obstacle: Obstacle) -> Point | None:
+        n = int(self.p.ahead_stop_m / self.p.block_sample_m + 1e-9) + 1
+        for p in self._ahead(g, pose)[:n]:
+            if obstacle([p]):
+                return (float(p[0]), float(p[1]))
+        return None
+
+    def _stop_ahead(self, g: Move, now: float, pose: Sequence[float], hit: Point) -> list:
+        g.waiting_since = now
+        if g.blocked_since is None:
+            g.blocked_since = now
+        g.ahead_stopped = True
+        self._mark_blocked(pose)
+        self._ahead_point = hit
+        if not self._nav_running:
+            return []
+        self._nav_running = g.nav_running = False
+        return [CancelNav()]
 
     # ---- 막힘 표시와 보고용 막힘 유지(hold) ----
     def _mark_blocked(self, pose) -> None:

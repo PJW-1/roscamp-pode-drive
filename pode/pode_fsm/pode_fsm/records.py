@@ -29,6 +29,7 @@ class Move:
     handover_since: float | None = None
     free_heading: bool = False
     resends: int = 0  # 피드백이 없어 다시 보낸 수
+    ahead_stopped: bool = False  # 앞길이 막혀 스스로 취소함(그 취소 결과는 버린다)
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----

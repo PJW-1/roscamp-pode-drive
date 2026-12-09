@@ -24,6 +24,10 @@ class FsmParams:
     block_lookahead_m: float = 0.5
     block_timeout_s: float = 90.0
     block_sample_m: float = 0.02
+    # 청소 줄(ahead_stop_prefix로 시작하는 목표)을 달리는 중에도 앞길 costmap을 보고 막히면 서서 BLOCKED(기본 끔)
+    ahead_stop: bool = False
+    ahead_stop_m: float = 0.15  # 로봇 위치에서 경로를 따라 이만큼 안의 점이 막히면 선다
+    ahead_stop_prefix: str = "clean_line_"
     path_step_m: float = 0.05
     turn_radius_m: float = 0.10
     join_min_off_m: float = 0.02
