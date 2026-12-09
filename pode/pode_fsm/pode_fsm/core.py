@@ -436,7 +436,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     def _send_rest(self, g: Move, now: float, pose: Sequence[float] | None = None) -> list:
         if pose is not None:
             g.s = max(self._track(g, pose), g.s_floor)
-        if pose is not None and g.fix is None and self._guard_on(g):
+        if g.fix is not None:  # 회전 안전 옮기기 중에는 다리 경로를 보내지 않는다
+            return []
+        if pose is not None and self._guard_on(g):
             rest, _, _ = joined_rest(g.route, g.s, self.p.turn_radius_m, pose,
                                      self.p.join_min_off_m, self.p.join_slope)
             held = self._guard_move_send(g, now, pose, rest)

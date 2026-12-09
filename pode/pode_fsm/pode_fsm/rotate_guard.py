@@ -16,6 +16,9 @@ from pode_fsm.sweep import Site, Spot, _carrot, find_spot, turn_sites
 
 STOP, GO, TURN, HOLD = "stop", "go", "turn", "hold"
 _PASS_M = 0.02  # 회전 자리를 이만큼 지나면 본 것으로 친다
+_NO_PLAN_S = 2.0  # Nav2 goal을 보낸 뒤 이만큼 계획이 없으면 기록(no_plan)
+_PLAN_END_M = 0.10  # 받은 계획의 끝이 goal에서 이만큼 안이어야 그 goal의 계획으로 받는다
+_WAY_STEP_M = 0.01  # 옮기는 길 감시 표본 간격(곧은 길 자리 찾기와 같음)
 
 
 # ---- 진행 중 옮기기 기록 ----
@@ -28,6 +31,9 @@ class TurnFix:
     hit: Point | None = None
     seq: int = -1  # go · turn 단계의 FollowPath seq(보내기 전 -1: 어떤 결과와도 맞지 않음)
     allowance: float = 0.0
+    way: Polyline | None = None  # go 단계에서 보낸 곧은 길(감시용)
+    way_yaw: float | None = None  # 그 길에서 몸 방향(None이면 길 방향)
+    way_side: float = 1.0  # 가는 쪽(+1 앞, -1 뒤)
     turn_to: float | None = None  # 앞 자리(corner · end)에서 돌 방향
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
@@ -42,6 +48,8 @@ def _xy(p: Sequence[float] | None) -> str:
 
 
 class RotateGuard:
+    _guard_blind = False  # 마지막 질의 중 costmap · tf를 몰라 보지 못한 것이 있었나
+
     # ---- 켜짐과 빼는 목록 ----
     def _skip_ids(self) -> set[str]:
         return set(self.p.guard_skip_ids.split())
@@ -58,17 +66,39 @@ class RotateGuard:
                side: float = 0.0):
         q = getattr(self._seen, "sweep", None)
         if q is None:
-            return False
-        if op == "body":  # 곧은 길 표본 사이(0.01 m)를 덮으려고 여유에 0.005를 더한다
-            return q("body", x, y, a, 0.0, self.p.rotate_guard_margin_m + 0.005, 0.0, True, side)
-        return q(op, x, y, a, b, self.p.rotate_guard_margin_m, self.p.rotate_guard_extra_rad)
+            v = False
+        elif op == "body":  # 곧은 길 표본 사이(0.01 m)를 덮으려고 여유에 0.005를 더한다
+            v = q("body", x, y, a, 0.0, self.p.rotate_guard_margin_m + 0.005, 0.0, True, side)
+        else:
+            v = q(op, x, y, a, b, self.p.rotate_guard_margin_m, self.p.rotate_guard_extra_rad)
+        if v is False:
+            self._guard_blind = True
+        return v
 
     @staticmethod
     def _hit(v) -> bool:
         return v is not None and v is not False
 
-    def _glog(self, g, text: str) -> Log:
-        return Log("info", f"ROTATE_GUARD {text} leg={g.target_id}")
+    def _glog(self, g, kind: str, site: str | None, text: str = "") -> Log:
+        where = f" site={site}" if site else ""
+        tail = f" {text}" if text else ""
+        return Log("info", f"ROTATE_GUARD kind={kind}{where} leg={g.target_id}{tail}")
+
+    def _note_once(self, g, kind: str, site: str | None = None) -> list:
+        if kind in g.guard_notes:
+            return []
+        g.guard_notes.add(kind)
+        return [self._glog(g, kind, site)]
+
+    def _blind_notes(self, g) -> list:
+        if not self._guard_blind:
+            return []
+        self._guard_blind = False
+        return self._note_once(g, "no_costmap")
+
+    def _still(self, speed) -> bool:
+        lin, ang = speed
+        return abs(lin) < self.p.stopped_speed_mps and abs(ang) < self.p.stopped_turn_rps
 
     # ---- 보낼 경로의 회전 자리(두 앞보기로 본 것을 합침) ----
     def _sites_of(self, points: Sequence[Point], robot_yaw: float | None,
@@ -109,9 +139,11 @@ class RotateGuard:
     # ---- Nav2 goal 보내기(모든 NavGoal 보내기가 여기를 지난다): 출발 자리 한 바퀴 검사(R4) ----
     def _send_goal(self, g: NavGoal, now: float, pose: Sequence[float] | None,
                    skip_disc: bool = False) -> list:
+        if g.fix is not None:  # 옮기기 중에는 보내지 않는다(끝나면 _resume_fix가 보낸다)
+            return []
         g.plan, g.plan_seq, g.sites = None, 0, []
-        g.ahead_stopped, g.clear_since = False, None
-        if self._guard_on(g) and not skip_disc and pose is not None and g.fix is None:
+        g.ahead_stopped, g.clear_since, g.sent_at = False, None, now
+        if self._guard_on(g) and not skip_disc and pose is not None:
             hit = self._sweep("disc", float(pose[0]), float(pose[1]))
             if self._hit(hit):
                 st = Site("nav_start", 0.0, float(pose[0]), float(pose[1]), float(pose[2]),
@@ -127,6 +159,9 @@ class RotateGuard:
         if not (self._guard_on(g) or self._nav_ahead_on(g)) or not points:
             return
         pts = [(float(p[0]), float(p[1])) for p in points]
+        # 앞 goal의 늦은 계획은 끝이 이 goal 자리가 아니다
+        if math.dist(pts[-1], (float(g.target[0]), float(g.target[1]))) > _PLAN_END_M:
+            return
         g.plan, g.plan_seq = Polyline(pts), g.seq
         g.sites = (self._sites_of(pts, None, float(g.target[2]), nav=True)
                    if self._guard_on(g) else [])
@@ -138,17 +173,20 @@ class RotateGuard:
             label = {"start": "R7", "corner": "R5", "end": "R6"}[st.kind]
         fx = TurnFix(st.kind, label, STOP, now, hit=hit)
         g.fix = fx
-        cmds: list = [self._glog(g, f"kind=blocked site={label} at={_xy((st.x, st.y))} "
-                                    f"from={st.yaw_from:.2f} to={_yaw_text(st.yaw_to if st.kind != 'nav_start' else None)} "
-                                    f"hit={_xy(hit)}")]
+        r = self._recovery
+        if isinstance(g, NavGoal) and r is not None and r.local and r.backup_seq is None:
+            self._recovery = None  # 양보 기다림은 접는다(옮긴 뒤 goal을 다시 보낸다)
+        to = _yaw_text(st.yaw_to if st.kind != "nav_start" else None)
+        cmds: list = [self._glog(g, "blocked", label, f"at={_xy((st.x, st.y))} from={st.yaw_from:.2f} "
+                                                      f"to={to} hit={_xy(hit)}")]
         return cmds + self._stop_motion(g)
 
     def _r7_fix(self, g, now: float, pose, b: float, hit) -> list:
         st = Site("start", 0.0, float(pose[0]), float(pose[1]), float(pose[2]), b, float(pose[2]))
         cmds = self._begin_fix(g, now, st, hit, nav=self._is_nav(g))
         g.fix.site = "R7"
-        cmds[0] = self._glog(g, f"kind=blocked site=R7 at={_xy(pose)} from={float(pose[2]):.2f} "
-                                f"to={b:.2f} hit={_xy(hit)}")
+        cmds[0] = self._glog(g, "blocked", "R7", f"at={_xy(pose)} from={float(pose[2]):.2f} "
+                                                 f"to={b:.2f} hit={_xy(hit)}")
         return cmds
 
     def _stop_motion(self, g) -> list:
@@ -162,22 +200,62 @@ class RotateGuard:
 
     # ---- 매 주기: 앞 회전 자리 감시(R2 · R3 · R5 · R6), 흉내가 못 본 회전(R7), 옮기기 진행 ----
     def _watch_guard(self, now: float, g, pose, speed) -> list:
+        cmds = self._guard_step(now, g, pose, speed)
+        return self._blind_notes(g) + cmds
+
+    def _guard_step(self, now: float, g, pose, speed) -> list:
         fx = g.fix
         if fx is None:
-            return self._guard_scan(now, g, pose, speed) if self._guard_on(g) else []
+            r = self._recovery  # 후진 · 기다림 복구 중에는 새로 보지 않는다(복구가 끝나면 보낼 때 본다)
+            if not self._guard_on(g) or (r is not None and (r.backup_seq is not None
+                                                            or not r.local)):
+                return []
+            return self._guard_scan(now, g, pose, speed)
+        wait = self.p.retreat_stop_wait_s
         if fx.phase == STOP:
-            if pose is not None and (self._motion_ended(now, speed)
-                                     or now - fx.phase_since > self.p.retreat_stop_wait_s):
+            # 몸이 섰을 때만 계획한다. 취소 결과가 오지 않으면 wait 뒤에는 결과 없이 간다
+            if pose is None:
+                return []
+            if self._still(speed) and (not self._driving(now) or now - fx.phase_since > wait):
                 return self._plan_fix(g, now, pose)
+            if now - fx.phase_since > 3.0 * wait:
+                return self._hold_fix(g, now, pose, "not_stopped")
             return []
         if fx.phase in (GO, TURN):
             if now - fx.phase_since > fx.allowance:
                 return self._hold_fix(g, now, pose, f"{fx.phase}_timeout")
+            hit = self._fix_way_hit(fx, pose)
+            if self._hit(hit):
+                fx.hit = hit
+                return self._hold_fix(g, now, pose, f"{fx.phase}_blocked")
             return []
-        if fx.phase == HOLD and pose is not None and now - fx.phase_since >= self.p.block_clear_s:
+        if (fx.phase == HOLD and pose is not None and self._still(speed)
+                and now - fx.phase_since >= self.p.block_clear_s):
             fx.phase_since = now
             return self._plan_fix(g, now, pose)
         return []
+
+    def _fix_way_hit(self, fx: TurnFix, pose):
+        """옮기는 동안 남은 길(go: 몸 모양, turn: 남은 회전 영역)에 새로 걸린 칸."""
+        if pose is None:
+            return None
+        x, y, yaw = (float(v) for v in pose[:3])
+        if fx.phase == TURN:
+            return None if fx.turn_to is None else self._sweep("turn", x, y, yaw, fx.turn_to)
+        line = fx.way
+        if line is None or line.length <= 0.0:
+            return None
+        s0 = line.project((x, y))[0]
+        s1 = min(line.length, s0 + self.p.ahead_stop_m)
+        n = math.ceil((s1 - s0) / _WAY_STEP_M - 1e-9)
+        for k in range(1, n + 1):
+            s = min(s1, s0 + k * _WAY_STEP_M)
+            qx, qy = line.point_at(s)
+            a = fx.way_yaw if fx.way_yaw is not None else line.heading_at(s)
+            hit = self._sweep("body", qx, qy, a, side=fx.way_side)
+            if self._hit(hit):
+                return hit
+        return None
 
     def _guard_line(self, g, pose):
         """지금 달리는 길(고정 경로는 보낸 경로, Nav2 goal은 받은 계획)과 그 위 로봇 자리."""
@@ -194,6 +272,9 @@ class RotateGuard:
             return []
         got = self._guard_line(g, pose)
         if got is None:
+            if isinstance(g, NavGoal) and g.seq != 0 and not g.ahead_stopped:
+                notes = (self._note_once(g, "no_plan", "R5") if now - g.sent_at >= _NO_PLAN_S else [])
+                return notes + self._r7_blind(now, g, pose, speed)
             return []
         line, s_now = got
         found = self._blocked_site(g.sites, s_now, self.p.rotate_guard_look_m)
@@ -210,6 +291,16 @@ class RotateGuard:
         b = math.atan2(c[1] - y, c[0] - x)
         if abs(math.remainder(b - yaw, math.tau)) <= 0.1:
             return []
+        hit = self._sweep("turn", x, y, yaw, b)
+        return self._r7_fix(g, now, pose, b, hit) if self._hit(hit) else []
+
+    def _r7_blind(self, now: float, g, pose, speed) -> list:
+        """계획을 받기 전 R7: 제자리로 돌고 있으면 도는 쪽으로 앞으로 돌 만큼(각속도 x 1.5 s, 0.5 ~ 3 rad)을 본다."""
+        lin, ang = speed
+        if abs(lin) >= self.p.stopped_speed_mps or abs(ang) < self.p.stopped_turn_rps:
+            return []
+        x, y, yaw = (float(v) for v in pose[:3])
+        b = yaw + math.copysign(min(3.0, max(0.5, abs(ang) * 1.5)), ang)
         hit = self._sweep("turn", x, y, yaw, b)
         return self._r7_fix(g, now, pose, b, hit) if self._hit(hit) else []
 
@@ -283,7 +374,9 @@ class RotateGuard:
         pts = [(x, y), end]
         poses = poses_backing(pts, self.p.path_step_m) if back else poses_along(pts, yaw,
                                                                                  self.p.path_step_m)
-        log = self._glog(g, f"kind=shift site={g.fix.site} d={spot.d:+.3f} spot={_xy((spot.x, spot.y))}")
+        fx = g.fix
+        fx.way, fx.way_yaw, fx.way_side = Polyline(pts), yaw, sign
+        log = self._glog(g, "shift", fx.site, f"d={spot.d:+.3f} spot={_xy((spot.x, spot.y))}")
         return [log] + self._send_fix_path(g, now, poses, reverse=back, free_heading=not back,
                                            phase=GO, allowance=(d + extra) / 0.03 + 8.0)
 
@@ -341,9 +434,10 @@ class RotateGuard:
             pts = line.sample(0.0, s_q, self.p.path_step_m) if s_q > 0.01 else []
         else:
             pts = [*line.sample(0.0, st.s, self.p.path_step_m), (spot.x, spot.y)]
-        log = self._glog(g, f"kind=shift site={fx.site} d={spot.d:+.3f} spot={_xy((spot.x, spot.y))}")
+        log = self._glog(g, "shift", fx.site, f"d={spot.d:+.3f} spot={_xy((spot.x, spot.y))}")
         if len(pts) < 2:
             return [log] + self._turn_here(g, now, pose)
+        fx.way, fx.way_yaw, fx.way_side = Polyline(pts), None, 1.0
         poses = poses_along(pts, st.u, self.p.path_step_m)
         length = Polyline(pts).length
         return [log] + self._send_fix_path(g, now, poses, reverse=False, free_heading=True,
@@ -375,7 +469,7 @@ class RotateGuard:
             if math.dist(pose[:2], g.target[:2]) <= self.p.arrival_tolerance_m:
                 g.fix = None
                 self._unblock_fix(g)
-                return [self._glog(g, "kind=done site=" + fx.site)] + self._arrive(g)
+                return [self._glog(g, "done", fx.site)] + self._arrive(g)
             return self._hold_fix(g, now, pose, "far_from_target")
         return self._resume_fix(g, now, pose)
 
@@ -397,7 +491,7 @@ class RotateGuard:
         fx = g.fix
         g.fix = None
         self._unblock_fix(g)
-        cmds = [self._glog(g, "kind=done site=" + fx.site)]
+        cmds = [self._glog(g, "done", fx.site)]
         if isinstance(g, Move):
             if fx.s_after is not None:
                 g.s_floor = max(g.s_floor, fx.s_after)
@@ -414,10 +508,11 @@ class RotateGuard:
     def _hold_fix(self, g, now: float, pose, why: str) -> list:
         fx = g.fix
         first = not fx.held
-        fx.phase, fx.phase_since, fx.held = HOLD, now, True
+        # 보낸 옮기기 경로는 버린다: 늦게 온 그 결과(성공 포함)가 HOLD를 풀지 못하게
+        fx.phase, fx.phase_since, fx.held, fx.seq = HOLD, now, True, -1
         cmds: list = []
         if first:
-            cmds.append(self._glog(g, f"kind=no_spot site={fx.site} why={why} at={_xy(pose)}"))
+            cmds.append(self._glog(g, "no_spot", fx.site, f"why={why} at={_xy(pose)}"))
         if pose is not None:
             self._mark_blocked(pose)
         self._ahead_point = fx.hit if self._hit(fx.hit) else None

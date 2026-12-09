@@ -158,14 +158,14 @@ def test_nav_start_full_disc_spot_for_boxq_5():
 
 
 def test_spot_goes_forward_when_the_back_way_is_walled():
-    # 바로 뒤에 벽: 뒤쪽 길이 막혀 앞으로 찾는다
-    wall = (0.95, 0.96, 0.3, 0.7)
-    block = (1.08, 1.10, 0.52, 0.56)  # 오른쪽 앞 비스듬히 작은 물체: 돌면 닿고 앞으로 가면 빈다
-    grid = raster([wall, block])
+    # 바로 뒤 벽(몸 뒤 끝에서 1 cm): 돌면 뒤 모서리가 닿고, 뒤로는 더 가까워져 앞으로 찾는다
+    grid = raster([(0.93, 0.94, 0.3, 0.7)])
     x, y, a, b = 1.035, 0.5, 0.0, math.pi / 2
     assert sweep_hit(grid, REACH, x, y, a, b, 0.005, 0.15) is not None
+    assert body_hit(grid, REACH, x, y, a, 0.01, centre=True) is None
     spot = spot_for(grid, x, y, a, b, a)
-    assert spot is None or spot.d > 0.0
+    assert spot is not None and spot.d > 0.0
+    assert sweep_hit(grid, REACH, spot.x, spot.y, a, b, 0.005, 0.15) is None
 
 
 def test_no_spot_when_boxed_in():

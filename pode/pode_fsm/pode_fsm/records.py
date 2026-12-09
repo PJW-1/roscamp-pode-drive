@@ -36,6 +36,7 @@ class Move:
     fixes: int = 0
     sites: list = field(default_factory=list)
     s_floor: float = -math.inf
+    guard_notes: set = field(default_factory=set)  # 회전 안전 한 번만 남기는 기록(no_costmap)
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----

@@ -95,7 +95,7 @@ def test_r1_does_not_turn_at_boxq_5_shifts_back_then_turns():
     # 멈춘 것을 확인한 뒤 뒤로 곧게 옮긴다(후진, 방향 그대로)
     cmds = tick(fsm, 0.2, BOXQ5)
     [go] = paths(cmds)
-    assert go.reverse and logs(cmds, "kind=shift site=R1 d=-")
+    assert go.reverse and logs(cmds, "kind=shift site=R1 leg=E-1 d=-")
     end = go.poses[-1]
     back = (BOXQ5[0] - end[0]) * math.cos(BOXQ5[2]) + (BOXQ5[1] - end[1]) * math.sin(BOXQ5[2])
     assert 0.04 <= back <= 0.20 + 0.02 and all(abs(p[2] - BOXQ5[2]) < 1e-6 for p in go.poses)
@@ -135,10 +135,13 @@ def test_skip_list_leg_is_not_guarded():
     assert len(paths(cmds)) == 1 and not logs(cmds)
 
 
-def test_unknown_costmap_does_not_hold_the_robot():
+def test_unknown_costmap_does_not_hold_the_robot_and_says_so_once():
     fsm = fsm_at(BOXQ5, NO_SWEEP, **ON)
     cmds = fsm.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
     assert len(paths(cmds)) == 1
+    notes = logs(tick(fsm, 0.2, BOXQ5, NO_SWEEP, DRIVING), "kind=no_costmap")
+    assert notes == ["ROTATE_GUARD kind=no_costmap leg=E-1"]
+    assert not logs(tick(fsm, 0.3, BOXQ5, NO_SWEEP, DRIVING), "no_costmap")
 
 
 def test_r3_end_turn_next_to_the_cart_turns_short_of_the_target_and_arrives():
@@ -244,3 +247,107 @@ def test_ahead_all_legs_on_a_nav_goal_plan_stops_and_resends_when_clear():
     tick(fsm, 1.0, (0.50, 0.30, 0.0), CLEAR)
     cmds = tick(fsm, 2.1, (0.50, 0.30, 0.0), CLEAR)
     assert [c for c in cmds if isinstance(c, SendNavGoal)] and fsm.state() != BLOCKED
+
+
+# ---- 코드 검토(12-10) 지적: 멈춤 확인, 옮기는 길 감시, 늦은 결과, 계획 없는 R7, 지난 계획 ----
+def blocked_r1():
+    fsm = fsm_at(BOXQ5, **ON)
+    fsm.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
+    return fsm
+
+
+def test_stop_phase_never_plans_while_the_robot_still_turns():
+    fsm = blocked_r1()
+    turning = (0.0, 0.8)
+    for t in (0.2, 2.0, 3.5, 4.0):
+        assert not paths(tick(fsm, t, BOXQ5, speed=turning))
+    [go] = paths(tick(fsm, 4.1, BOXQ5))
+    assert go.reverse
+
+
+def test_stop_phase_holds_blocked_when_the_robot_never_stops():
+    fsm = blocked_r1()
+    cmds = []
+    for k in range(1, 120):
+        cmds += tick(fsm, 0.1 * k, BOXQ5, speed=(0.0, 0.8))
+    assert not paths(cmds) and logs(cmds, "why=not_stopped") and fsm.state() == BLOCKED
+
+
+def go_sent():
+    fsm = blocked_r1()
+    [go] = paths(tick(fsm, 0.2, BOXQ5))
+    return fsm, go
+
+
+def test_go_path_is_watched_by_body_and_holds_on_a_new_obstacle():
+    fsm, go = go_sent()
+    end = go.poses[-1]
+    # 옮기는 길 끝 바로 뒤(지나온 쪽)에 새 물체
+    bx = end[0] - 0.10 * math.cos(BOXQ5[2])
+    by = end[1] - 0.10 * math.sin(BOXQ5[2])
+    late = seen([CART, SHELF, (bx - 0.01, bx + 0.01, by - 0.01, by + 0.01)])
+    cmds = tick(fsm, 0.3, BOXQ5, late, speed=(-0.03, 0.0))
+    assert any(isinstance(c, CancelNav) for c in cmds) and logs(cmds, "why=go_blocked")
+    assert fsm.state() == BLOCKED
+    # 다시 계획한 길은 그 물체 앞에서 끝나고, 감시도 그 길을 막혔다고 보지 않는다(계획과 감시가 같은 기준)
+    [again] = paths(tick(fsm, 2.0, BOXQ5, late))
+    assert again.reverse and math.dist(again.poses[-1][:2], BOXQ5[:2]) < math.dist(end[:2], BOXQ5[:2])
+    for k in range(1, 4):
+        cmds = tick(fsm, 2.0 + 0.1 * k, BOXQ5, late, speed=(-0.03, 0.0))
+        assert not any(isinstance(c, CancelNav) for c in cmds)
+
+
+def test_go_path_watch_is_quiet_when_the_way_stays_clear():
+    fsm, _ = go_sent()
+    for k in range(1, 6):
+        cmds = tick(fsm, 0.2 + 0.1 * k, BOXQ5, speed=(-0.03, 0.0))
+        assert not any(isinstance(c, CancelNav) for c in cmds) and not logs(cmds, "no_spot")
+
+
+def test_a_late_success_of_a_timed_out_fix_path_does_not_resume():
+    fsm, go = go_sent()
+    cmds = tick(fsm, 60.0, BOXQ5)
+    assert logs(cmds, "why=go_timeout") and fsm.state() == BLOCKED
+    late = real(fsm.nav_result(go.seq, "succeeded", 60.1, BOXQ5, CARTED))
+    assert not paths(late) and not [c for c in late if isinstance(c, Finish)]
+    assert fsm.state() == BLOCKED
+
+
+def test_no_send_while_a_fix_is_running():
+    fsm = fsm_at(BOXQ5, **ON)
+    fsm.move("g", 0.1, "clean_start_9", (0.9, 0.2, 0.0), [], BOXQ5, mode="nav_goal")
+    g = fsm._active
+    assert g.fix is not None
+    assert fsm._send_goal(g, 0.15, BOXQ5) == []
+    mv = blocked_r1()
+    assert mv._active.fix is not None and mv._send_rest(mv._active, 0.15, BOXQ5) == []
+
+
+def nav_sent(start=(1.10, 0.25, -0.37), target=(0.9, 0.2, 0.0)):
+    fsm = fsm_at(start, CLEAR, **ON)
+    cmds = real(fsm.move("g", 0.1, "clean_start_9", target, [], start, mode="nav_goal"))
+    assert [c for c in cmds if isinstance(c, SendNavGoal)]
+    return fsm
+
+
+def test_r7_watches_a_nav_goal_turn_before_any_plan_arrives():
+    fsm = nav_sent()
+    cmds = tick(fsm, 0.5, BOXQ5, speed=(0.0, -1.3))
+    assert logs(cmds, "kind=blocked site=R7") and any(isinstance(c, CancelNavGoal) for c in cmds)
+
+
+def test_no_plan_is_noted_once_per_goal():
+    fsm = nav_sent()
+    assert not logs(tick(fsm, 1.0, (1.10, 0.25, -0.37), CLEAR, DRIVING), "no_plan")
+    notes = logs(tick(fsm, 2.5, (1.10, 0.25, -0.37), CLEAR, DRIVING), "no_plan")
+    assert notes == ["ROTATE_GUARD kind=no_plan site=R5 leg=clean_start_9"]
+    assert not logs(tick(fsm, 3.0, (1.10, 0.25, -0.37), CLEAR, DRIVING), "no_plan")
+
+
+def test_a_plan_that_does_not_end_at_the_goal_is_not_taken():
+    fsm = nav_sent()
+    g = fsm._active
+    fsm.nav_plan([(1.10, 0.25), (1.30, 0.40), (1.50, 0.60)])  # 앞 goal의 늦은 계획
+    assert g.plan is None
+    fsm.nav_plan([(1.10, 0.25), (1.00, 0.22), (0.9, 0.2)])
+    assert g.plan is not None and g.plan_seq == g.seq
