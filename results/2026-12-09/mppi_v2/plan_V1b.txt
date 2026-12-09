@@ -1,0 +1,3 @@
+# V1b(사용자 결정, 기준 10절): 바탕 G_settle에서 RotationShim angular_dist_threshold 0.25 → 0.5, max_angular_accel 2.0 → 3.2 + RPP, 장면마다 10판(방향마다), 칸 안에서 번갈아. 판정은 10절 시연 기준
+V1b_oe3 docs/mppi_sim_tune_2026-12-02/oe3.yaml oe3 "FollowPathGoal FollowPathMPPI_G_settle_V1b" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V1b.yaml
+V1b_e3box docs/mppi_sim_tune_2026-12-02/e3_box.yaml e3_box "FollowPathGoal FollowPathMPPI_G_settle_V1b" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V1b.yaml

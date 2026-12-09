@@ -61,6 +61,8 @@ CANDIDATES = {
     "A2p": {"PathAlignCritic.threshold_to_consider": 0.10, "PathAngleCritic.threshold_to_consider": 0.10},
     # DelayCompShim 도착 단계(기준 문서 8절). 수치는 코드 기본값
     "A3": {"delay_comp_arrive_enabled": True},
+    # V1b(기준 문서 10절, 사용자 결정): RotationShim 넘김 각도 넓히기 + 회전 가속 RPP와 같게
+    "V1b": {"angular_dist_threshold": 0.5, "max_angular_accel": 3.2},
 }
 
 
