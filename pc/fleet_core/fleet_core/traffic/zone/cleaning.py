@@ -671,7 +671,7 @@ class Cleaning:
             return None
         here, (a, b) = (m.x, m.y), job.segs[k]
         if math.dist(here, a) <= p.arrival_tolerance_m:
-            job.box_nav = False
+            job.box_nav, job.nav_until = False, None
             return None
         # 쥘 지점은 상자를 모르는 지도 길로 고른다(Nav2 길과 비슷하게)
         try:
@@ -1785,6 +1785,8 @@ class Cleaning:
 
     # ---- 미루기와 포기 ----
     def _clean_defer(self, m, job, k: int, why: str) -> None:
+        if k == job.nav_line:
+            job.nav_until = None  # 미룬 줄은 돌아오면 시작점 상한을 새로 센다
         count = job.deferrals.get(k, 0) + 1
         job.deferrals[k] = count
         job.retry_at = self._clock() + self.params.clean_retry_s
@@ -1825,10 +1827,8 @@ class Cleaning:
             mode = FOLLOW_PATH
         self._set_goal(m, Goal(CLEAN, goal_id, 0, leg.target, mode))
         job.goal_id, job.leg, job.blocked_since, job.arrival_by = goal_id, leg, None, None
-        if leg.kind != LINE_NAV:
-            job.nav_until = None
-        elif job.nav_until is None or job.nav_line != leg.line:
-            # 멈춤 감시 등으로 다시 보내도 상한은 줄마다 처음 보낸 때부터 센다
+        if leg.kind == LINE_NAV and (job.nav_until is None or job.nav_line != leg.line):
+            # 다시 보내거나 사이에 다른 다리가 끼어도 상한은 줄마다 처음 보낸 때부터 센다
             job.nav_line, job.nav_until = leg.line, self._clock() + self.params.clean_box_nav_s
         if leg.kind == EDGE:
             job.edge_trail = tuple(self._clean_plan.edges[leg.line])

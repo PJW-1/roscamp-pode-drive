@@ -1152,3 +1152,57 @@ def test_a_successful_backup_resets_the_stuck_count():
     w.t.on_retreat_result(CLEANER_NAME, back.goal_id, True)
     w.out += w.t.take_output()
     assert w.job.box_stuck == 0
+
+
+# ---- 판 전 검토(Codex 12-09 저녁) 반영: 시작점 Nav2 goal 시간 상한 ----
+def test_another_leg_in_between_does_not_restart_the_line_start_time_limit(monkeypatch):
+    w = World(params=_nav())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    first = w.job.nav_until
+    t, job = w.t, w.job
+    m = t._robots[CLEANER_NAME]
+    # 운반 로봇을 만나 거두고 다른 다리(비키기 등)를 보낸 뒤 같은 줄로 돌아와도 상한은 그대로다
+    t._clean_cancel(m, job)
+    other = t._leg("yield", "clean_yield", [(m.x, m.y), (m.x + 0.1, m.y)], None)
+    t._clean_send(m, job, other)
+    w.out += t.take_output()
+    t._clean_lost(m, job.goal_id)
+    m.retry_at = 0.0
+    w.now += 3.0
+    leg2, _ = _start_leg(w)
+    assert leg2.line == leg.line and w.job.nav_until == first
+
+
+def test_reaching_the_start_without_a_result_clears_the_time_limit():
+    w = World(params=_nav())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt, limit = leg.line, w.params.clean_box_nav_s
+    t, job = w.t, w.job
+    m = t._robots[CLEANER_NAME]
+    # 결과 없이 goal을 잃었지만 이미 시작점에 있다: 줄을 고정 경로로 보내고 기한은 지운다
+    w.pos[CLEANER_NAME] = job.segs[nxt][0]
+    t._clean_lost(m, cmd.goal_id)
+    m.retry_at = 0.0
+    w.step()
+    assert job.leg.kind == LINE and job.leg.line == nxt and job.nav_until is None
+    w.now += limit + 1.0
+    w.step()
+    assert not _late(w, nxt)
+
+
+def test_a_deferred_line_gets_a_new_time_limit_when_it_comes_back(monkeypatch):
+    w = World(params=_nav())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    t, job = w.t, w.job
+    m = t._robots[CLEANER_NAME]
+    t._clean_cancel(m, job)
+    job.queue.remove(nxt)
+    t._clean_defer(m, job, nxt, "test")
+    assert job.nav_until is None
+    w.now += w.params.clean_box_nav_s + 1.0
+    w.step()
+    assert not _late(w, nxt)
