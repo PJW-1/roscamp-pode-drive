@@ -39,16 +39,19 @@ if [ -n "$DRY_RUN" ]; then
   dry "python3 $JUDGE <run folders> --json $R/analysis.jsonl > $R/judge.txt"
   exit 0
 fi
-early_cell() {  # $1 칸
-  local dirs out rc
+early_cell() {  # $1 칸. 끝난 판 목록이 지난번과 같으면 다시 보지 않는다(오류는 판 목록마다 한 번만 센다)
+  local dirs out rc key
   mapfile -t dirs < <(done_dirs "$1")
   [ ${#dirs[@]} -ge 2 ] || return 0
+  key=$(printf '%s ' "${dirs[@]##*/}")
+  [ "$key" = "$(cat "$R/early_last_$1" 2>/dev/null)" ] && return 0
+  echo "$key" > "$R/early_last_$1"
   out=$(python3 "$JUDGE" --early "${dirs[@]}" 2>>"$R/judge.err"); rc=$?
   out=${out##*$'\n'}
   if [ $rc = 5 ]; then
     echo "early stop: $out" > "$R/STOP_ahead_$1"; log "[ahead] $1: same item failed in two runs: $out -> stop"
   elif [ $rc != 0 ]; then
-    echo "$(date -Is) rc=$rc" >> "$R/early_err_$1"
+    echo "$(date -Is) rc=$rc runs: $key" >> "$R/early_err_$1"
     if [ "$(wc -l < "$R/early_err_$1")" -ge 2 ]; then
       echo "early check failed twice (rc=$rc, judge.err)" > "$R/STOP_ahead_$1"
       log "[ahead] $1: early check failed twice (rc=$rc) -> stop"
@@ -59,6 +62,7 @@ early_cell() {  # $1 칸
   return 0
 }
 status=0
+rm -f "$R"/early_last_* "$R"/early_err_*  # 일찍 멈춤 판정 오류는 이번 실행 안에서만 센다
 batch_lock || exit 1
 log "== ahead start $(date -Is) order ${ORDER[*]}"
 for n in "${ORDER[@]}"; do

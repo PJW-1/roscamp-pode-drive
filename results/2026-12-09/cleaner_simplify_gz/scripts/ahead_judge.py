@@ -78,8 +78,9 @@ def max_gap(times, t0=-math.inf, t1=math.inf):
 
 
 def exact_gap(rect, x, y, yaw, fp=None):
-    """몸 발자국과 상자 사이 몸 틈(먼 자리도 근삿값 없이 셈)."""
-    return float(gc.rect_gap(gc.body_pts(x, y, yaw, fp=fp), rect))
+    """몸 발자국 다각형과 상자 사이 몸 틈(변과 변의 거리로 정확히 셈, 겹치면 0)."""
+    x0, y0, x1, y1 = rect
+    return gc.poly_gap(gc.body_poly(x, y, yaw, fp), [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
 
 
 def facts_of(run, cell, truth, events, pairs, mover, states, lines=None, end_why=None, fp=None):
@@ -87,7 +88,9 @@ def facts_of(run, cell, truth, events, pairs, mover, states, lines=None, end_why
     f = bj.facts_of(run, truth, events, pairs, mover, lines=lines, end_why=end_why, fp=fp)
     f["cell"] = cell
     seq = sorted(truth.get(CLEANER) or [])
-    end = max((q[0] for q in seq), default=None)
+    # 판 끝: 참 자세 · 사건 · board_mover 끝 기록 중 가장 늦은 시각(참 자세가 일찍 끊겨도 창이 줄지 않게)
+    ends = [q[0] for q in seq[-1:]] + [e[0] for e in events[-1:]] + [r["t"] for r in mover if r.get("ev") == "end"]
+    end = max(ends, default=None)
     t0 = f["lap_start"] if f["lap_start"] is not None else (seq[0][0] if seq else None)
     t1 = f["lap_done"] if f["lap_done"] is not None else end
     f["state_max_gap"] = (math.inf if t0 is None or t1 is None else max_gap([t for t, _ in states], t0, t1))
@@ -139,8 +142,10 @@ def judge(f):
         return {"checks": c, "pass": False, "verdict": "invalid"}
     ev_missing, st_missing = f["events_missing"], f["states_missing"]
     if f["cell"] == "boxa":
-        c["A1_contact_0"] = (None if f["min_gap"] is None or f["truth_max_gap"] is None
-                             or f["truth_max_gap"] > TRUTH_GAP_S else f["min_gap"] > 0 and not f["box_inside"])
+        # 본 접촉은 자료가 끊겨도 불합격, 접촉을 못 봤으면 끊김이 있을 때 판정 못 함
+        touched = f["min_gap"] is not None and (f["min_gap"] <= 0 or f["box_inside"])
+        c["A1_contact_0"] = (False if touched else None if f["min_gap"] is None or f["truth_max_gap"] is None
+                             or f["truth_max_gap"] > TRUTH_GAP_S else True)
         g = f["blocked_gap"]
         c["A2_blocked_at_box"] = (None if st_missing else False if not f["blocked_after_place"] else
                                   None if g is None else 0 < g <= BOX_NEAR_M)
@@ -151,7 +156,9 @@ def judge(f):
                                None if f["uncleaned_bad_detail"] else True)
         c["A5_stuck_0"] = None if ev_missing else f["clean_stuck"] == 0
     else:
-        false_0 = None if st_missing or ev_missing else (f["n_blocked"] == 0 and f["n_uncleaned"] == 0)
+        # 본 BLOCKED · 못 닦음은 자료가 끊겨도 불합격
+        seen = f["n_blocked"] > 0 or f["n_uncleaned"] > 0
+        false_0 = False if seen else None if st_missing or ev_missing else True
         if f["cell"] == "lapa":
             c["L1_false_blocked_0"] = false_0
         c["L2_lap_done"] = None if ev_missing else (_lap_in_time(f) and f["clean_stuck"] == 0)

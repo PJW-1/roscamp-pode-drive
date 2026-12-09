@@ -880,3 +880,20 @@ def test_ahead_cells_launch_and_box():
     assert scenes.launch_args("box") == scenes.LAUNCH_ARGS
     assert scenes.cell_params("box", "lapm") == scenes.BASE
     assert scenes.cell_params("box", "lapa")["clean_box_skip"] == "true"
+
+
+def test_ahead_truth_ending_early_without_a_remove_record_is_undetermined():
+    mv = [*mover(), {"t": 153.0, "ev": "end", "why": "laps_end"}]
+    f = aj.facts_of("boxa_1", "boxa", near_truth(t1=100.0), box_events(), pairs(), mv, states_of(BLOCK_AT_BOX),
+                    fp=FP, end_why="laps_end")
+    assert aj.judge(f)["checks"]["A1_contact_0"] is None
+
+
+def test_ahead_an_observed_failure_stays_a_failure_despite_data_gaps():
+    hit = ahead_facts(truth=near_truth(x_stop=1.33, skip=(20.0, 21.0)))
+    assert aj.judge(hit)["checks"]["A1_contact_0"] is False
+    spans = [(0.0, "MOVING"), (50.0, "BLOCKED"), (52.0, "MOVING")]
+    lap = ahead_facts("lapa", states=states_of(spans, skip=(80.0, 83.0)), events=lap_events())
+    assert aj.judge(lap)["checks"]["L1_false_blocked_0"] is False
+    no_ev = ahead_facts("lapa", spans=spans, events=[])
+    assert aj.judge(no_ev)["checks"]["L1_false_blocked_0"] is False
