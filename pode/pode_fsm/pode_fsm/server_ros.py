@@ -144,8 +144,10 @@ class GoalServers:
         # ---- goal 상태 정하고 결과 메시지 돌려주기 ----
         with self._lock:
             self._slots.pop(key, None)
-        if kind == "dock" and self._nm is not None and slot.success and phase != "DONE":
-            handle.publish_feedback(Dock.Feedback(phase="DONE"))
+        if kind == "dock" and self._nm is not None and slot.success:
+            # 루프가 늦게 돌아 건너뛴 단계까지 차례대로 내고 DONE으로 끝낸다
+            for step in dock_phases_between(phase, "DONE"):
+                handle.publish_feedback(Dock.Feedback(phase=step))
         if slot.success:
             handle.succeed()
         elif handle.is_cancel_requested:

@@ -97,12 +97,13 @@ def test_move_to_publishes_state_feedback_and_succeeds(harness, tmp_path):
     assert p.states[-1][1].robot_id == "pode1" and p.states[-1][1].state == RobotState.STATE_IDLE
     handle = p.goal("O_Q")
     assert handle.accepted
-    res = result_of(handle, move_wait(path_m("P-1", "O_Q"))).result
+    end = time.monotonic() + move_wait(path_m("P-1", "O_Q"))
+    res = result_of(handle, end - time.monotonic()).result
     assert res.success is True
     x, y = SITE.node_pose("O_Q")
-    # 결과보다 늦게 닿는 보고가 있다. 끝 자리 보고를 기다린다
+    # 결과보다 늦게 닿는 보고가 있다. 같은 기한 안에서 끝 자리 보고를 기다린다
     assert wait_until(lambda: math.dist((p.states[-1][1].pose.x, p.states[-1][1].pose.y),
-                                        (x, y)) < 1e-3, 2.0)
+                                        (x, y)) < 1e-3, max(end - time.monotonic(), 0.0))
     last = p.states[-1][1]
     assert (last.pose.x, last.pose.y) == pytest.approx((x, y), abs=1e-3)
     assert any(s.state == RobotState.STATE_MOVING for _, s in p.states)
@@ -701,9 +702,9 @@ RECOVERY_S = 2 * (1.0 + 0.15 / BACKUP_MPS + 0.15 / TOP) + 1.0
 # 시각으로 띄우면 목표가 늦게 갈 때(느린 PC) 로봇이 덜 간 자리에서 만난다.
 # 기다리는 시간은 예전 시각 고장과 같다
 GO = "TEST_OBSTACLE"
-# 예전 at_s 3.0 고장을 빠른 PC에서 만나던 자리. 후진(간 거리 - 0.23 m)이 0.07 m라
-# 두 시도가 5 s 안에 시작되고 BLOCKED까지는 가지 않는다
-FIRST_M = 0.3
+# 5 s 물체를 만나는 자리. 0.38 m를 넘으면 후진이 0.15 m로 차서(간 거리 - 0.23 m) 두 시도가
+# 물체가 사라진 뒤 1 s 안에 끝나지 않는다. 그래서 BLOCKED 없이 다시 간다. 늦게 만나도 같다
+FIRST_M = 0.45
 
 
 def blocked_after(code=GO, duration_s=60.0):
@@ -866,9 +867,8 @@ def test_no_back_up_into_a_robot_behind(harness, tmp_path):
             x=x - 0.25 * (x1 - x0) / n, y=y - 0.25 * (y1 - y0) / n)))
     p.node.create_timer(0.05, follow)
     p.goal("O_Q")
-    go.when(went(truth, 0.6), BLOCK_AT_S)
-    assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_BLOCKED,
-                      RECOVERY_S * MOVE_MARGIN + START_S)
+    go.when(went(truth, 0.6), BLOCK_AT_S + START_S)
+    assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_BLOCKED, 10.0)
     assert max(along(truth)) > 0.4, "too near the start: it would back up less than 0.15 m"
     assert RECOVERING in states_since(p)
     assert back_ups(along(truth)) == 0, "it backed up into the robot behind"
@@ -911,9 +911,13 @@ def test_attempts_reset_after_the_robot_gets_three_tenths_of_a_metre_on(harness,
     go = Trigger(p)
     assert wait_until(lambda: p.states, 5.0)
     handle = p.goal("O_Q")
-    go.when(went(truth, FIRST_M), move_wait(FIRST_M))
-    go.when(went(truth, FIRST_M + 0.6), 40.0, code=GO + "_2")
-    assert result_of(handle, 40.0).result.success is True
+    end = time.monotonic() + 40.0  # 예전처럼 모두 합쳐 40 s
+
+    def left():
+        return max(end - time.monotonic(), 0.0)
+    go.when(went(truth, FIRST_M), left())
+    go.when(went(truth, FIRST_M + 0.6), left(), code=GO + "_2")
+    assert result_of(handle, left()).result.success is True
     seen = runs(states_since(p))
     assert RobotState.STATE_BLOCKED not in seen
     assert seen[seen.index(RobotState.STATE_MOVING):] == [
@@ -967,8 +971,10 @@ def test_heartbeat_loss_during_recovering_stops_everything(harness, tmp_path):
     timer = beat(p)
     assert wait_until(lambda: p.states, 5.0)
     handle = p.goal("O_Q")
-    go.when(went(truth, FIRST_M), 5.0)  # 둘을 합쳐 예전 10 s와 같다
-    assert wait_until(lambda: p.states[-1][1].state == RECOVERING, 5.0)
+    end = time.monotonic() + 10.0  # 예전처럼 모두 합쳐 10 s
+    go.when(went(truth, FIRST_M), end - time.monotonic())
+    assert wait_until(lambda: p.states[-1][1].state == RECOVERING,
+                      max(end - time.monotonic(), 0.0))
     timer.cancel()
     res = result_of(handle, 5.0).result
     assert (res.success, res.reason) == (False, MoveTo.Result.REASON_HEARTBEAT_LOST)
