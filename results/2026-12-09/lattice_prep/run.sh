@@ -26,9 +26,13 @@ for v in ${VARIANTS:-navfn lattice_pad0 lattice_pad001}; do
   if [ -n "$ok" ]; then
     # costmap(1 Hz)이 지도와 keepout 마스크를 받을 때까지
     sleep 5
+    # 판정에 쓰지 않는 기록: planner_server 메모리(KB)
+    pp=$(pgrep -g "$pg" -f 'nav2_planner/planner_server' | head -1)
+    [ -z "$pp" ] || echo "rss_kb_before $(ps -o rss= -p "$pp")" > "$out/$v.rss"
     python3 "$repo/tools/real_pode/plan_time.py" --ns pode1 --repeat "$repeat" --label "$v" \
       --out "$out/$v.csv" > "$out/$v.table.md" 2> "$out/$v.plan_time.log"
     echo "$v plan_time rc=$?"
+    [ -z "$pp" ] || echo "rss_kb_after $(ps -o rss= -p "$pp")" >> "$out/$v.rss"
   else
     echo "$v planner_server not active in 60 s"
   fi
