@@ -73,6 +73,8 @@ Nav2 기본값을 그대로 쓰고 다섯만 준다.
 
 ## 4. Pi 4 측정 순서 (실물 세션, 사용자)
 
+**2차 Gazebo 결과(12-10 00:29): Lattice `lattice_noae_pad0` 실패**([결과 README](../results/2026-12-09/lattice_gz/README.md)). O_OUT→O_IN 5판 가운데 1판이 10 s 멈춤을 어겼다(목표 남쪽 0.24 m에서 제자리 회전을 오감). 나머지 두 장면과 NavFn 세 칸은 통과했다. 판 기준대로 실물 주행 짧은 판 순서는 넣지 않았다. 아래 Pi 4 측정은 Lattice를 더 볼 때(결과 README "판 뒤" 제안 2 · 3)만 한다.
+
 측정 로봇은 **pode3**(192.168.0.202, 자리 P-3)이다. pode2는 오늘 FollowWall 판에 쓴다. 로봇에 새로 설치하지 않은 상태에서 시작한다. 갈래는 셋이다: NavFn(비교 기준), 지금 Lattice 설정(padding 0), 2차 후보 고르기에서 고른 설정(해석적 확장 끔, padding 0). 고른 까닭은 결과 README의 "2차 후보 고르기" 절에 있다. Lattice 갈래는 `rotation_penalty` 0.5로 잰다. 0.5는 Lattice를 고르면 저절로 들어간다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
 
 1. 패키지 확인(로봇, 배포 전이므로 ROS 기본 환경만): `source /opt/ros/jazzy/setup.bash && ros2 pkg prefix nav2_smac_planner`. 없으면 여기서 멈춘다. 설치(`sudo apt install ros-jazzy-nav2-smac-planner`)는 사용자가 정한다.
@@ -127,4 +129,4 @@ Nav2 기본값을 그대로 쓰고 다섯만 준다.
 
    확인: `kit_check.sh`가 `같음: 로봇 소스 = <main 커밋>`, 로봇에 `params/lattice/`가 없다(`deploy.sh`가 패키지를 `--delete`로 보낸다): `ssh $P3 'ls ~/nav2fleet_ws/src/pode/pode_nav_config/params/lattice 2>&1 | head -1'`가 `No such file or directory`.
 
-제안(사용자가 정함): Pi 4에서 Lattice 갈래가 실패 다리 0이고 p95 ≤ 1 s(행동 트리 재계획 1 Hz)이면 2차(Gazebo 주행 비교)로 넘긴다.
+제안(사용자가 정함): Pi 4에서 Lattice 갈래가 실패 다리 0이고 p95 ≤ 1 s(행동 트리 재계획 1 Hz)이면 계획 시간은 실물에서 문제가 없다고 본다. 2차 Gazebo 주행 비교는 Pi 4보다 먼저 돌렸다(이 절 머리의 결과).

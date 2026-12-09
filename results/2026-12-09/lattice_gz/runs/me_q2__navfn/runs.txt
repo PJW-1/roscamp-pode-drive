@@ -1,0 +1,3 @@
+me_q2 start 2026-12-10T00:19:29+09:00 avail 10450MB domain 75 args   lidar_noise:=0.003
+me_q2: exit 0, bench me_q2: 5/5 repeats, 5 resets
+me_q2 end 2026-12-10T00:22:01+09:00

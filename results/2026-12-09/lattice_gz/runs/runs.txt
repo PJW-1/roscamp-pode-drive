@@ -1,0 +1,24 @@
+2026-12-09 17:07:31 앞 차례 882277 끝을 기다림
+--- HOLD 지움 2026-12-10 00:09:38 (v2 끝 00:09 ros2camp-c5, 청소 판 끝 21:59 ros2camp-52). 지운 HOLD 내용:
+2026-12-09 23:17:34 c5: V3 통과 → V4 세 칸(c_moving 23:17 시작 → e_corridor → f_cart, 도메인 88), 00:15 전후 끝 예상
+2026-12-09 21:59:50 새 청소 판 끝 받음(ros2camp-52, 21:59, 사용자 결정 전까지 잠금 다시 안 쥠). 남은 것: v2 끝(ros2camp-c5)만
+2026-12-09 20:48:17 c5: V2 끝(통과 없음), V3 두 칸 붙음 → 남은 v2 = V1b_oe3, V1b_e3box, V3_oe3, V3_e3box (+통과 시 V4 세 칸). v2 끝은 자정 넘을 수 있음
+고침 2026-12-09 20:17:57: ros2camp-52가 청소 Gazebo 묶음 하나 더(50분쯤, 20:3x 대기열) 돈다고 알림. 새 '청소 판 끝' + 'v2 끝' 둘 다 받아야 지움
+청소 판 끝 받음 2026-12-09 19:47:27 (ros2camp-52, 19:46 잠금 놓음). 남은 것: MPPI v2(ros2camp-c5) 끝 알림 대기 (V3/V4 붙으면 그것까지)
+청소 판(ros2camp-52) 끝 + MPPI v2(ros2camp-c5) 끝 알림 둘 다 대기 2026-12-09 17:24:23 (관제주행 메인 12-09 17:2x 순서: 청소 → MPPI v2 → Lattice)
+2026-12-10 00:10:33 fleet_gz_sim가 /home/ane/gg_build/lattice-1209/install에서 오지 않는다
+2026-12-10 00:10:59 사슬 다시 띄움: 앞 사슬은 17:07에 빌드 전 설치를 source해서 fleet_gz_sim 경로가 없었다(설치 확인이 잡음)
+2026-12-10 00:11:01 시작 460d0a7c 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
+2026-12-10 00:11:01 oo_oi:navfn launch 시작 (여유 10221 MB, 부하 2.89 3.57 4.14) 인자: 없음
+2026-12-10 00:13:17 oo_oi:navfn 끝 rc 0, 판 기록 5개 (oo_oi end 2026-12-10T00:13:15+09:00)
+2026-12-10 00:13:18 oo_oi:lattice_noae_pad0 launch 시작 (여유 10405 MB, 부하 2.04 3.35 4.01) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0 lattice_analytic_expansion:=false
+2026-12-10 00:16:54 oo_oi:lattice_noae_pad0 끝 rc 0, 판 기록 5개 (oo_oi end 2026-12-10T00:16:52+09:00)
+2026-12-10 00:16:57 me_q2:lattice_noae_pad0 launch 시작 (여유 10425 MB, 부하 1.09 2.21 3.41) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0 lattice_analytic_expansion:=false
+2026-12-10 00:19:28 me_q2:lattice_noae_pad0 끝 rc 0, 판 기록 5개 (me_q2 end 2026-12-10T00:19:26+09:00)
+2026-12-10 00:19:29 me_q2:navfn launch 시작 (여유 10450 MB, 부하 2.02 2.62 3.41) 인자: 없음
+2026-12-10 00:22:03 me_q2:navfn 끝 rc 0, 판 기록 5개 (me_q2 end 2026-12-10T00:22:01+09:00)
+2026-12-10 00:22:05 oi_me:navfn launch 시작 (여유 10392 MB, 부하 2.16 2.40 3.20) 인자: 없음
+2026-12-10 00:25:27 oi_me:navfn 끝 rc 0, 판 기록 5개 (oi_me end 2026-12-10T00:25:25+09:00)
+2026-12-10 00:25:29 oi_me:lattice_noae_pad0 launch 시작 (여유 10434 MB, 부하 2.82 2.82 3.23) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0 lattice_analytic_expansion:=false
+2026-12-10 00:29:19 oi_me:lattice_noae_pad0 끝 rc 0, 판 기록 5개 (oi_me end 2026-12-10T00:29:16+09:00)
+2026-12-10 00:29:43 모두 끝. 요약 /home/ane/gz_runs/lattice_gz_2026-12-09/summary.md
