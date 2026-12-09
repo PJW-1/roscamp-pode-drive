@@ -39,6 +39,21 @@ NEED, BASE_NEED = 5, 2  # 장면마다 시험 칸 · fleet8 기준 칸 유효 �
 ROBOTS = (*scenes.TRANSPORTS, CLEANER)
 
 
+def transport_wait(events):
+    """운반 로봇이 구역 · 지점을 기다린 시간 합(s, 적기만): ZONE_WAIT "waits for"부터 그 로봇의 다음 ZONE_GRANTED까지.
+    끝까지 못 받으면 마지막 사건 시각까지."""
+    since, total = {}, 0.0
+    for t, c, s, d in events:
+        if s not in scenes.TRANSPORTS:
+            continue
+        if c == "ZONE_WAIT" and d.startswith("waits for") and s not in since:
+            since[s] = t
+        elif c == "ZONE_GRANTED" and s in since:
+            total += t - since.pop(s)
+    last = events[-1][0] if events else 0.0
+    return total + sum(max(0.0, last - t0) for t0 in since.values())
+
+
 def facts_of(run, truth, events, pairs, lines=None, solid=None, fp=None, end_why=None, memstop=False):
     """truth: {로봇: [(t, x, y, yaw)]}, events: [(t, code, source, detail)](기록 차례), pairs: 시계 쌍,
     lines: 청소 줄(None이면 참 덮음을 재지 않음), solid: (x, y, yaw) -> 벽 · 진열대 몸 틈(None이면 재지 않음)."""
@@ -64,6 +79,7 @@ def facts_of(run, truth, events, pairs, lines=None, solid=None, fp=None, end_why
                       ("n_keep_line", "CLEAN_KEEP_LINE"), ("n_hold", "CLEAN_HOLD")):
         f[key] = gc.count(events, code, CLEANER)
     f["n_stuck"] = gc.count(events, "CLEAN_STUCK", CLEANER)
+    f["transport_wait_s"] = round(transport_wait(events), 1)
     # 로봇 사이 몸 틈 · 접촉
     pair_min, pair_contacts = {}, {}
     for i, ra in enumerate(ROBOTS):
@@ -157,6 +173,12 @@ def judge_scene(scene, test, base, need=0, base_need=0):
     else:
         c["N3_shipped_ge_main"] = "n/a"
         out.append("N3 출고: 해당 없음(주문 없음)")
+    # 적기만 하는 값(판정에 넣지 않음): 시험 칸 · 기준 칸 평균
+    for name, key in (("CLEAN_HOLD 수", "n_hold"), ("운반 대기 합 s", "transport_wait_s")):
+        a = statistics.fmean(f[key] for f in test) if test else None
+        b = statistics.fmean(f[key] for f in base) if base else None
+        out.append(f"적기만, {name} 평균: 시험 {'-' if a is None else f'{a:.1f}'} "
+                   f"기준 {'-' if b is None else f'{b:.1f}'}")
     v = VERDICT[_all(*(x for x in c.values() if x != "n/a"))]
     if v != "fail" and len(test) < need:
         v = "undetermined"
@@ -165,7 +187,8 @@ def judge_scene(scene, test, base, need=0, base_need=0):
 
 
 COLUMNS = ("run", "rtf", "contacts", "min_body_gap_mm", "n_deadlock", "finished_in_limit", "shipped",
-           "n_home", "n_keep_line", "n_hold", "n_stuck", "coverage_reported", "coverage_truth", "lap_time")
+           "n_home", "n_keep_line", "n_hold", "n_stuck", "transport_wait_s", "coverage_reported",
+           "coverage_truth", "lap_time")
 
 
 def row_of(f):
@@ -175,7 +198,7 @@ def row_of(f):
             "min_body_gap_mm": f["min_body_gap_mm"], "n_deadlock": f["n_deadlock"],
             "finished_in_limit": f["finished_in_limit"], "shipped": f["shipped"], "n_home": f["n_home"],
             "n_keep_line": f["n_keep_line"], "n_hold": f["n_hold"], "n_stuck": f["n_stuck"],
-            "coverage_reported": f["coverage_reported"], "coverage_truth": r(f["coverage_truth"]),
+            "transport_wait_s": f["transport_wait_s"], "coverage_reported": f["coverage_reported"], "coverage_truth": r(f["coverage_truth"]),
             "lap_time": r(f["lap_time"], 1)}
 
 

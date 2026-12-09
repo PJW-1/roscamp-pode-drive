@@ -186,6 +186,24 @@ def test_narrow_facts_and_pass():
     assert v == "pass" and c == {"N1_contact_0": True, "N2_deadlock_0": True, "N3_shipped_ge_main": True}
 
 
+def test_narrow_transport_wait_is_recorded_per_run_and_per_scene():
+    ev = narrow_events() + [(50.0, "ZONE_WAIT", "pode1", "waits for O_IN"),
+                            (55.0, "ZONE_WAIT", "pode1", "has waited 5 s for O_IN"),
+                            (62.5, "ZONE_GRANTED", "pode1", "AISLE to O_IN"),
+                            (70.0, "ZONE_GRANTED", "pode2", "AISLE to W"),
+                            (240.0, "ZONE_WAIT", "pode2", "waits for N_W")]
+    ev.sort(key=lambda e: e[0])
+    f = nf("fleet8_keep_1", events=ev)
+    # pode1 12.5 s(받을 때까지) + pode2 10 s(끝까지 못 받음, 마지막 사건 250 s까지)
+    assert f["transport_wait_s"] == pytest.approx(22.5) and nj.row_of(f)["transport_wait_s"] == 22.5
+    base = nf("fleet8_main_1")
+    assert base["transport_wait_s"] == 0.0
+    c, v, lines = nj.judge_scene("fleet8", [f], [base])
+    assert v == "pass"  # 적기만 한다
+    assert "적기만, CLEAN_HOLD 수 평균: 시험 1.0 기준 1.0" in lines
+    assert "적기만, 운반 대기 합 s 평균: 시험 22.5 기준 0.0" in lines
+
+
 def test_narrow_main_behaviour_without_new_events_is_judged():
     ev = [e for e in narrow_events() if e[1] not in ("CLEAN_KEEP_LINE", "CLEAN_HOLD")]
     f = nf("fleet8_main_1", events=ev)
