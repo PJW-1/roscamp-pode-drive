@@ -884,3 +884,93 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- 전역 계획기 Lattice 고르기와 전역 costmap 다각형(12-09 1차 준비, 기본은 그대로) ----
+LATTICE_FILE = PKG / "params" / "lattice" / "diff_r015_res0025.json"
+
+
+def _planner(data):
+    return data["planner_server"]["ros__parameters"]["GridBased"]
+
+
+def test_navfn_is_the_default_and_with_planner_navfn_changes_nothing():
+    assert _planner(PARAMS)["plugin"] == "nav2_navfn_planner::NavfnPlanner"
+    data = copy.deepcopy(PARAMS)
+    assert owners.with_planner(data, "navfn", "") == PARAMS
+
+
+def test_lattice_swaps_only_the_gridbased_plugin_and_keeps_the_navfn_tolerance():
+    data = owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x/prims.json")
+    block = _planner(data)
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert block["lattice_filepath"] == "/x/prims.json"
+    assert block["allow_reverse_expansion"] is False
+    assert block["tolerance"] == _planner(PARAMS)["tolerance"] == 0.05
+    assert block["allow_unknown"] == _planner(PARAMS)["allow_unknown"]
+    # 나머지는 Nav2 기본값: 다른 키를 넣지 않는다
+    assert set(block) == {"plugin", "lattice_filepath", "allow_reverse_expansion", "tolerance",
+                          "allow_unknown"}
+    assert data["planner_server"]["ros__parameters"]["planner_plugins"] == ["GridBased"]
+    rest = copy.deepcopy(data)
+    del rest["planner_server"]
+    base = copy.deepcopy(PARAMS)
+    del base["planner_server"]
+    assert rest == base
+
+
+@pytest.mark.parametrize("planner", ["", "smac", "Lattice", "navfn "])
+def test_an_unknown_planner_is_refused(planner):
+    with pytest.raises(ValueError, match="global_planner"):
+        owners.with_planner(copy.deepcopy(PARAMS), planner, "/x.json")
+
+
+def test_lattice_without_a_primitive_file_is_refused():
+    with pytest.raises(ValueError, match="primitive"):
+        owners.with_planner(copy.deepcopy(PARAMS), "lattice", "")
+
+
+def _global(data):
+    return data["global_costmap"]["global_costmap"]["ros__parameters"]
+
+
+def test_box_is_the_default_global_footprint_and_box_changes_nothing():
+    assert _global(PARAMS)["footprint"] == "[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]"
+    assert _global(PARAMS)["footprint_padding"] == 0.01
+    assert owners.with_global_footprint(copy.deepcopy(PARAMS), "box", "") == PARAMS
+
+
+@pytest.mark.parametrize("padding, want", [("", 0.01), ("0", 0.0), ("0.01", 0.01), (" 0.0 ", 0.0)])
+def test_poly_uses_the_local_14_point_polygon_and_the_given_padding(padding, want):
+    data = owners.with_global_footprint(copy.deepcopy(PARAMS), "poly", padding)
+    local = PARAMS["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    assert _global(data)["footprint"] == local
+    assert len(yaml.safe_load(local)) == 14
+    assert _global(data)["footprint_padding"] == want
+
+
+@pytest.mark.parametrize("shape, padding", [("polygon", ""), ("", ""), ("poly", "0.2"),
+                                            ("poly", "-0.01"), ("box", "x")])
+def test_a_bad_global_footprint_or_padding_is_refused(shape, padding):
+    with pytest.raises(ValueError):
+        owners.with_global_footprint(copy.deepcopy(PARAMS), shape, padding)
+
+
+def test_the_primitive_file_is_diff_drive_at_2_5_cm_with_in_place_turns_and_no_reverse():
+    import json
+    data = json.loads(LATTICE_FILE.read_text(encoding="utf-8"))
+    meta = data["lattice_metadata"]
+    assert meta["motion_model"] == "diff"
+    assert meta["grid_resolution"] == 0.025
+    assert meta["grid_resolution"] == _global(PARAMS)["resolution"]
+    assert meta["num_of_headings"] == 16
+    assert meta["number_of_trajectories"] == len(data["primitives"])
+    turns = [p for p in data["primitives"] if p["arc_length"] == 0 and p["straight_length"] == 0]
+    assert turns, "제자리 회전 조각이 있어야 한다"
+    angles = meta["heading_angles"]
+    for prim in data["primitives"]:
+        x0, y0, _ = prim["poses"][0]
+        x1, y1, _ = prim["poses"][-1]
+        heading = angles[prim["start_angle_index"]]
+        # 끝점이 시작 방향 앞쪽(후진 없음)
+        assert (x1 - x0) * math.cos(heading) + (y1 - y0) * math.sin(heading) >= -1e-9, prim["trajectory_id"]

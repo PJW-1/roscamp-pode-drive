@@ -929,3 +929,36 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- 전역 계획기 고르기와 전역 costmap 다각형(12-09, 기본은 navfn · box 그대로) ----
+def _planner_block(node):
+    return _param_files(node)["pode1"]["planner_server"]["ros__parameters"]["GridBased"]
+
+
+def _planner_node(**more):
+    _, found = _expand("false", **more)
+    return {node.node_name.split("/")[-1]: node for node, _ in found}["planner_server"]
+
+
+def test_by_default_the_planner_is_navfn_and_the_global_footprint_is_the_box():
+    node = _planner_node()
+    assert _planner_block(node)["plugin"] == "nav2_navfn_planner::NavfnPlanner"
+    glob = _global_costmap(node)
+    assert glob["footprint"].startswith("[[0.06, 0.06]")
+    assert glob["footprint_padding"] == 0.01
+
+
+def test_global_planner_lattice_loads_smac_lattice_with_the_installed_primitives():
+    node = _planner_node(global_planner="lattice")
+    block = _planner_block(node)
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert block["lattice_filepath"].endswith("params/lattice/diff_r015_res0025.json")
+    assert block["tolerance"] == 0.05
+
+
+def test_global_footprint_poly_with_zero_padding_reaches_the_planner_costmap():
+    node = _planner_node(global_footprint="poly", global_footprint_padding="0")
+    glob = _global_costmap(node)
+    assert glob["footprint"].startswith("[[0.040, 0.021]")
+    assert glob["footprint_padding"] == 0.0

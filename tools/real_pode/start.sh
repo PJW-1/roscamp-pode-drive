@@ -12,6 +12,8 @@
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
+# 전역 계획기 Lattice(운반 로봇만, 12-09 1차 준비)는 PLANNER=lattice start.sh ...  (nav2_smac_planner가 깔려 있어야)
+#   전역 costmap 몸 모양을 local 다각형으로: GLOBAL_FOOTPRINT=poly, 여유: GLOBAL_PAD=0 또는 0.01(비우면 파일 값)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -30,6 +32,8 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
+  [ -z "${PLANNER:-}${GLOBAL_FOOTPRINT:-}${GLOBAL_PAD:-}" ] ||
+    { echo "NO_MOTION=1 does not take PLANNER/GLOBAL_FOOTPRINT/GLOBAL_PAD (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -125,6 +129,26 @@ fi
 if [ -n "$mppi" ] && [ -n "$rlp" ]; then
   echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
 fi
+# PLANNER는 navfn(비었을 때와 같음) 또는 lattice. 그 밖의 값은 거절한다
+planner=${PLANNER:-navfn}
+case $planner in
+  navfn|lattice) ;;
+  *) echo "bad PLANNER: use lattice (or unset/navfn)"; exit 2 ;;
+esac
+# 청소 로봇은 Nav2 goal 경로를 쓰지 않아 Lattice 대상이 아니다(운반 로봇만)
+if [ "$planner" = lattice ] && [ -n "$wall" ]; then
+  echo "PLANNER=lattice does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+gfoot=${GLOBAL_FOOTPRINT:-box}
+case $gfoot in
+  box|poly) ;;
+  *) echo "bad GLOBAL_FOOTPRINT: use poly (or unset/box)"; exit 2 ;;
+esac
+gpad=${GLOBAL_PAD:-}
+case $gpad in
+  ''|0|0.0|0.0[0-5]|0.0[0-4][0-9]|0.05) ;;
+  *) echo "bad GLOBAL_PAD: use 0 ~ 0.05 (m) or unset"; exit 2 ;;
+esac
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -151,10 +175,14 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
   [ -z "${12}" ] || extra+=(loc_trust:="${12}")
+  # 기본(navfn · box · 파일 값)이면 인자를 넘기지 않아 옛 명령과 같다
+  [ "${13}" = navfn ] || extra+=(global_planner:="${13}")
+  [ "${14}" = box ] || extra+=(global_footprint:="${14}")
+  [ -z "${15}" ] || extra+=(global_footprint_padding:="${15}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
   _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" \
-  > "$log" 2>&1 < /dev/null 9>&- &
+  "$planner" "$gfoot" "$gpad" > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
 if [ ! -s logs/launch.pid ]; then

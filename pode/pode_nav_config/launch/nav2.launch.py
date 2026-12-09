@@ -37,8 +37,10 @@ from pode_nav_params import (  # noqa: E402
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
+    with_global_footprint,
     with_mppi_timed,
     with_peers,
+    with_planner,
 )
 from start_order import StartAfterServer  # noqa: E402
 
@@ -53,7 +55,8 @@ AVOIDANCE_PARAMS = Path("params") / "avoidance.yaml"
 AVOIDANCE_LAUNCH = "/launch/avoidance.launch.py"
 BT_DEFAULT = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml"
 BT_KEEP = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
-FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"  # pode_follow_wall 안
+FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"
+LATTICE_PRIMITIVES = Path("params") / "lattice" / "diff_r015_res0025.json"  # pode_follow_wall 안
 
 
 # ---- 파라미터 읽기와 launch 치환 클래스 ----
@@ -111,8 +114,13 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
+                 planner, lattice_file, footprint, padding):
         super().__init__()
+        self._planner = normalize_to_list_of_substitutions(planner)
+        self._lattice_file = normalize_to_list_of_substitutions(lattice_file)
+        self._footprint = normalize_to_list_of_substitutions(footprint)
+        self._padding = normalize_to_list_of_substitutions(padding)
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
         self._mask = normalize_to_list_of_substitutions(mask)
@@ -138,6 +146,10 @@ class WithOverlays(Substitution):
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
+        with_planner(data, perform_substitutions(context, self._planner).strip(),
+                     perform_substitutions(context, self._lattice_file).strip())
+        with_global_footprint(data, perform_substitutions(context, self._footprint).strip(),
+                              perform_substitutions(context, self._padding))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -160,7 +172,10 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, mppi_on,
+                                                           arg("global_planner"), arg("lattice_file"),
+                                                           arg("global_footprint"),
+                                                           arg("global_footprint_padding")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -355,6 +370,15 @@ def generate_launch_description():
                                           " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
+        DeclareLaunchArgument("global_planner", default_value="navfn",
+                              description="전역 계획기: navfn(기본) | lattice(Smac State Lattice,"
+                                          " 운반 로봇만. 청소 로봇에는 주지 않는다)"),
+        DeclareLaunchArgument("lattice_file", default_value=str(SHARE / LATTICE_PRIMITIVES),
+                              description="lattice 움직임 조각 json(2.5 cm, 차동, 제자리 회전, 후진 없음)"),
+        DeclareLaunchArgument("global_footprint", default_value="box",
+                              description="전역 costmap 몸 모양: box(기본 사각형) | poly(local과 같은 14점)"),
+        DeclareLaunchArgument("global_footprint_padding", default_value="",
+                              description="비우면 파일 값(0.01), 아니면 그 값(m). 예: 0 또는 0.01"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

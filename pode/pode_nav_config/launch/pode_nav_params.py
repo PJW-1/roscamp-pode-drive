@@ -125,6 +125,51 @@ def with_mppi_timed(data: dict) -> dict:
     return data
 
 
+# ---- 전역 계획기 고르기: navfn(기본) 또는 Smac State Lattice(운반 로봇만) ----
+PLANNERS = ("navfn", "lattice")
+PLANNER_ID = "GridBased"  # 행동 트리와 관제가 부르는 이름은 그대로 둔다
+LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
+# 막힌 goal 대체점 범위는 NavFn과 같게 둔다. 나머지는 Nav2 기본값
+LATTICE_KEEP = ("tolerance", "allow_unknown")
+
+
+def with_planner(data: dict, planner: str, lattice_file: str) -> dict:
+    """planner가 lattice면 GridBased를 SmacPlannerLattice로 바꾼다(lattice_file = 움직임 조각 json)."""
+    if planner not in PLANNERS:
+        raise ValueError(f"global_planner must be one of {PLANNERS}, got {planner!r}")
+    if planner == "navfn":
+        return data
+    if not lattice_file:
+        raise ValueError("lattice needs a motion primitive file")
+    server = data["planner_server"]["ros__parameters"]
+    old = server[PLANNER_ID]
+    block = {"plugin": LATTICE_PLUGIN, "lattice_filepath": lattice_file,
+             "allow_reverse_expansion": False}
+    block.update({k: old[k] for k in LATTICE_KEEP if k in old})
+    server[PLANNER_ID] = block
+    return data
+
+
+# ---- 전역 costmap 몸 모양: box(기본 사각형) 또는 poly(local과 같은 다각형) ----
+FOOTPRINTS = ("box", "poly")
+
+
+def with_global_footprint(data: dict, shape: str, padding: str = "") -> dict:
+    """shape가 poly면 global_costmap 발자국을 local_costmap 다각형으로 바꾼다.
+    padding이 비면 파일 값 그대로, 아니면 그 값(m)으로 둔다."""
+    if shape not in FOOTPRINTS:
+        raise ValueError(f"global_footprint must be one of {FOOTPRINTS}, got {shape!r}")
+    glob = data["global_costmap"]["global_costmap"]["ros__parameters"]
+    if shape == "poly":
+        glob["footprint"] = data["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    if str(padding).strip():
+        value = float(padding)
+        if not 0.0 <= value <= 0.05:
+            raise ValueError(f"global_footprint_padding must be 0 ~ 0.05 m, got {value}")
+        glob["footprint_padding"] = value
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:

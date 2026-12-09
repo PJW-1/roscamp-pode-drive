@@ -1667,3 +1667,61 @@ def test_launch_hands_loc_trust_to_pode_fsm(value):
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["loc_trust"] == value
+
+
+# ---- 전역 계획기 Lattice(PLANNER=lattice, 운반 로봇만)와 전역 costmap 다각형 ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []),
+    ({"PLANNER": "navfn", "GLOBAL_FOOTPRINT": "box"}, []),
+    ({"PLANNER": "lattice"}, ["global_planner:=lattice"]),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0"},
+     ["global_planner:=lattice", "global_footprint:=poly", "global_footprint_padding:=0"]),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0.01"},
+     ["global_planner:=lattice", "global_footprint:=poly", "global_footprint_padding:=0.01"]),
+])
+def test_start_planner_and_global_footprint(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("global_")] == want
+
+
+@pytest.mark.parametrize("extra, word", [({"PLANNER": "smac"}, "bad PLANNER"),
+                                         ({"PLANNER": "Lattice"}, "bad PLANNER"),
+                                         ({"GLOBAL_FOOTPRINT": "round"}, "bad GLOBAL_FOOTPRINT"),
+                                         ({"GLOBAL_PAD": "0.2"}, "bad GLOBAL_PAD"),
+                                         ({"GLOBAL_PAD": "-0.01"}, "bad GLOBAL_PAD"),
+                                         ({"GLOBAL_PAD": "1;rm"}, "bad GLOBAL_PAD")])
+def test_start_refuses_bad_planner_values(tmp_path, extra, word):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and word in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_start_refuses_lattice_on_the_cleaner(tmp_path):
+    # 청소 로봇은 Lattice 대상이 아니다(운반 로봇만)
+    run, args = _start_args(tmp_path, {"PLANNER": "lattice", "CLEANER": "1"})
+    assert run.returncode == 2 and "PLANNER=lattice" in run.stdout and "CLEANER" in run.stdout
+    assert args is None
+
+
+def test_no_motion_start_refuses_planner_choices(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", PLANNER="lattice")
+    assert run.returncode == 2 and argv == []
+
+
+def test_launch_declares_planner_args_with_today_s_defaults_and_passes_them_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch_lat", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = {a.name: "".join(t.text for t in a.default_value)
+            for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument)}
+    assert decl["global_planner"] == "navfn"
+    assert decl["global_footprint"] == "box"
+    assert decl["global_footprint_padding"] == ""
+    for name in ("global_planner", "global_footprint", "global_footprint_padding"):
+        assert name in _constant("NAV2_ARGS")
