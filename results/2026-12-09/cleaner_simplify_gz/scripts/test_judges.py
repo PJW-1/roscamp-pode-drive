@@ -1089,3 +1089,13 @@ def test_stage2_group():
     rows = [_row("boxj", "pass")] * 5 + [_row("boxr", "fail")] * 2
     out = aj.overall_of(rows, full=True, groups=("G-J",))
     assert out == {"G-J": ("pass", 5)}
+
+
+# ---- 상자 놓기 신호: 바퀴 시작 사건을 놓쳐도 첫 나가기 다리로 놓는다(2단계 판부터) ----
+def test_board_mover_triggers_on_the_lap_start_or_the_first_out_leg():
+    import board_mover as bm
+    t = scenes.CART.trigger
+    assert bm.is_trigger(t, C, "lap 1, 14 lines (0 gaps)", t)
+    assert bm.is_trigger("CLEAN_SENT", C, "out to clean_start, holds ['P-1', 'E-1']", t)
+    assert not bm.is_trigger("CLEAN_SENT", C, "line 0 to clean_line_0, holds []", t)
+    assert not bm.is_trigger("CLEAN_SENT", "pode1", "out to clean_start, holds []", t)

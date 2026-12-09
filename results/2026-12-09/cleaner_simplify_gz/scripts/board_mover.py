@@ -39,6 +39,15 @@ def plan(run: str) -> list[str]:
             f"end {scenes.END_AFTER_S:.0f} s after {scenes.CLEANER} CLEAN_LAPS_END, or at sim {scenes.LIMIT_S:.0f} s"]
 
 
+def is_trigger(code: str, source: str, detail: str, trigger: str) -> bool:
+    """상자를 놓을 신호: trigger 사건. trigger가 바퀴 시작이면 그 바로 뒤 청소 로봇의 첫 나가기 다리도 받는다
+    (구독이 맞기 전에 바퀴 시작 사건이 지나간 판이 있었다, 12-09 boxr_2 첫 시도)."""
+    if code == trigger:
+        return True
+    return (trigger == "CLEAN_LAP_START" and code == "CLEAN_SENT" and source == scenes.CLEANER
+            and detail.startswith("out to "))
+
+
 def sdf(b) -> str:
     geom = f"<box><size>{2 * b.half} {2 * b.hy} {b.height}</size></box>"
     return (f"<?xml version='1.0'?><sdf version='1.9'><model name='{b.name}'>"
@@ -108,7 +117,7 @@ def run(run_name: str, out: str) -> None:
             self.rec(ev="event", code=m.code, source=m.source, detail=m.detail)
             if m.code == "CLEAN_LAPS_END" and m.source == scenes.CLEANER and self.laps_end_t is None:
                 self.laps_end_t = self.now()
-            if self.state == "wait_event" and m.code == box.trigger and place_box:
+            if self.state == "wait_event" and is_trigger(m.code, m.source, m.detail, box.trigger) and place_box:
                 self.state = "wait_spawn"
                 self.rec(ev="trigger", code=m.code, detail=m.detail)
 
