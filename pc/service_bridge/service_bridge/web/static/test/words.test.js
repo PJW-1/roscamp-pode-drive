@@ -50,6 +50,14 @@ test("words: 명령 거절 사유 말", () => {
   eq(commandText({ phase: "accepted" }), "fleet이 받음 · 결과 기다림");
 });
 
+test("words: 거절 까닭(detail)은 사유 글 뒤에 붙임", () => {
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "팔 재시작 뒤 [복구]를 먼저 누르세요" }),
+    "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "" }), "거절: 상태가 맞지 않음(ORDER_STATE)");
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE" }), "거절: 상태가 맞지 않음(ORDER_STATE)");
+  eq(commandText({ phase: "done", reason: "", detail: "무엇이든" }), "처리됨");   // 거절일 때만 붙임
+});
+
 test("words: 주문 503 SERVICE_PAUSED", () => {
   eq(rejectMessage(503, { code: "SERVICE_PAUSED" }, {}), { text: "운영 준비 중입니다.", action: "paused" });
   eq(noticeText({ kind: "SERVICE_PAUSED", message: "아무 말" }), SERVICE_PAUSED_TEXT);

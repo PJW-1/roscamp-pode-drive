@@ -4,8 +4,8 @@ import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  confirmOf, markMissingForm, canSend,
-  missingTarget, outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "./state.js";
+  confirmOf, markMissingForm, canSend, sendPayload,
+  outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -23,7 +23,8 @@ let source = null;
 // 관리자 계정: 주소의 ?account=, 데모면 1. 없으면 버튼 대신 안내
 const accountId = params.account || (params.demo ? 1 : null);
 // 열린 확인 창: {key, target("trip" · "robot"), command, kind(창 종류), card, requestId(창을 열 때 만든 UUID),
-//   confirm(confirmOf), inputs({상품 id: 입력 값}, 수량 창만), locked(한 번 보낸 뒤 수량 고정), sending}
+//   confirm(confirmOf), inputs({상품 id: 입력 값}, 수량 창만), locked(한 번 보낸 뒤 수량 고정), sending,
+//   sent(처음 보낼 때 만든 {body, sentMissing, preview}: 같은 키로 다시 보낼 때 그대로 씀)}
 let dlg = null;
 
 const COLS = [
@@ -98,16 +99,18 @@ function buildMissingRows() {
 // 창의 [보내기] 켜짐 · "보낸 뒤" 글 · 범위 밖 칸 표시. 판단은 state.js(canSend · markMissingForm)
 function dialogForm() {
   const missing = dlg.kind === "mark_missing" ? markMissingForm(s, dlg.key, dlg.inputs) : null;
-  return { confirm: dlg.confirm, checked: $("dlg-check").checked, missing, sending: dlg.sending };
+  return { confirm: dlg.confirm, checked: $("dlg-check").checked, missing, sending: dlg.sending, locked: dlg.locked };
 }
 function refreshDialog() {
   if (!dlg) return;
   const form = dialogForm();
   if (form.missing) {
-    $("dlg-preview").textContent = form.missing.preview ? `보낸 뒤: ${form.missing.preview}` : "0 ~ 남은 수 안의 정수를 넣으세요.";
+    // 한 번 보낸 뒤(잠김)는 처음 보낸 본문의 글을 보이고 범위 표시를 하지 않음(지금 남은 수와 다를 수 있음)
+    const preview = dlg.sent ? dlg.sent.preview : form.missing.preview;
+    $("dlg-preview").textContent = preview ? `보낸 뒤: ${preview}` : "0 ~ 남은 수 안의 정수를 넣으세요.";
     const okOf = Object.fromEntries(form.missing.rows.map(r => [String(r.productId), r.ok]));
     for (const input of $("dlg-rows").querySelectorAll("input")) {
-      input.classList.toggle("bad", okOf[input.dataset.product] === false);
+      input.classList.toggle("bad", !dlg.locked && okOf[input.dataset.product] === false);
       input.disabled = dlg.locked;
     }
   }
@@ -136,15 +139,15 @@ async function sendCommand() {
   const form = dialogForm();
   if (!canSend(form)) return;
   const d = dlg;
-  const { key, target, command, kind, requestId } = d;
-  const body = { account_id: accountId, [target === "trip" ? "trip_id" : "robot_id"]: key, via: "button" };
-  if (kind === "mark_missing") body.mark_missing = form.missing.items;
-  // [보충 불가]: 보낸 뒤 기대하는 못 담음 수를 처음 보낼 때 한 번 셈(같은 키로 다시 보내도 그대로). 받아들여지면 반출 창이 씀
-  if (kind === "mark_missing" && !d.sentMissing) d.sentMissing = missingTarget(s.trips[key], form.missing.items);
-  d.sending = true; d.locked = kind === "mark_missing";
+  const { key, command, kind, requestId } = d;
+  // 본문 · 보낸 뒤 기대하는 못 담음 수는 처음 보낼 때 한 번 만들어 창에 둠(같은 키로 다시 보내도 그대로).
+  // 기대하는 못 담음 수는 받아들여지면 반출 창이 씀
+  d.sent = sendPayload(s, d, form, accountId);
+  const body = d.sent.body;
+  d.sending = true; d.locked = true;
   refreshDialog();
   $("dlg-error").hidden = true;
-  s = startCommand(s, key, command, requestId, kind === "mark_missing" ? "mark_missing" : null, d.sentMissing || null);
+  s = startCommand(s, key, command, requestId, kind === "mark_missing" ? "mark_missing" : null, d.sent.sentMissing);
   render();
   const res = await source.postCommand(command, body, requestId);
   d.sending = false;

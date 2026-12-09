@@ -92,9 +92,9 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
             (placed, missing, rep.trip_id, pid))
     set_placed = bool(rep.placed) and placed_at is None  # 처음 담은 시각만 남긴다
 
-    # 같은 상태: 번호 · 수량만 고치고 이력은 쓰지 않는다.
+    # 같은 상태: 번호 · 수량을 고친다. 이력은 사유가 바뀔 때만 한 줄(from = to) 써서
+    # 화면의 중지 · 보류 사유가 따라가게 한다(C-03 R5). 사유가 같거나 없으면 이력을 쓰지 않는다.
     # 담기 일시 중지 보고가 로봇을 비우면(재배정 대기) 로봇 연결도 끊는다.
-    # 사유만 바뀌면(같은 상태) 이력 한 줄(from = to)을 써서 화면의 중지 사유가 따라가게 한다(C-03 R5)
     if rep.status == cur:
         clear_robot = cur == "FILLING_PAUSE" and rep.robot_id == ""
         conn.execute(

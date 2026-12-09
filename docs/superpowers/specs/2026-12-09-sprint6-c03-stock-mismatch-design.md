@@ -156,7 +156,7 @@ Phody RQ-H6은 이 일(PR ①)이 들어간 뒤 켭니다.
 - `stock_ledger`에 `OUTBOUND`(`change_qty = −qty`, `reason`, `account_id`, `note`) 한 줄. `stock_qty`는 기존 트리거가 고칩니다. `trip_id` 칸은 출고(`SHIP`) 전용 CHECK가 있어 쓰지 않고, 운반 건 번호는 `note` 앞에 붙입니다(예: `"T-1027-1 보충 불가: …"`).
 - 같은 요청 두 번 막기: `stock_ledger`에 `request_id text UNIQUE`(NULL 허용)를 더하고 `Idempotency-Key`를 넣습니다. 같은 키 · 같은 본문이면 처음 결과, 다른 본문이면 `409`.
 - **뺄 수 상한 = 가용**(접수 검사와 같은 공용 함수: `stock_qty − Σ(끝나지 않은 운반 건의 qty_ordered − qty_missing)`). 재고는 출고 때만 빠지므로, [보충 불가] 직후에는 바구니에 담긴 상품과 다른 진행 건이 잡은 수가 아직 `stock_qty`에 들어 있습니다. 예: DB 5, 실제 2, 2개를 담고 3개 [보충 불가] → 가용 3이 맞는 뺄 수입니다. 5를 빼면 출고 때 `NEGATIVE_STOCK`이 납니다(검토 확인 2026-12-09, 내 판단). 가용은 같은 트랜잭션에서 다시 계산해 검사합니다.
-- 거절: 마감 중(트리거 `check_violation`) → `409 CLOSING`, 가용 초과 → `422 OVER_AVAILABLE`(본문에 지금 가용), 재고가 0 아래로 감(`ck_stock_ledger_qty_after`) → `422 STOCK_SHORT`, 사유가 목록 밖 → `400`. 성공은 `200`(`{ledger_id, stock_qty}`)이고 동기로 끝납니다(fleet을 거치지 않음).
+- 거절: 마감 중(트리거 `check_violation`) → `409 CLOSING`, 가용 초과 → `422 OVER_AVAILABLE`(본문에 지금 가용), 재고가 0 아래로 감(`ck_stock_ledger_qty_after`) → `422 STOCK_SHORT`, 사유가 목록 밖 → `400`. 성공은 `200`(`{ledger_id, stock_qty, available_qty}`, `available_qty`는 계획이 더한 구현 세부 · 사용자 확인 2026-12-09)이고 동기로 끝납니다(fleet을 거치지 않음).
 - 성공하면 지금 주문 접수 뒤처럼 `stock` 메시지를 관리자 · 고객에 보냅니다(`_send_stock`).
 
 ### 4-4. DB (`design/db/`)

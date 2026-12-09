@@ -39,6 +39,8 @@ COMMANDS: dict[str, CommandSpec] = {
 # fleet의 fault_resolved 대상은 arm_left · arm_right뿐이고 arm_ship은 fleet이 거절한다(판단은 fleet 몫, IR-60)
 ARMS = frozenset({"arm_left", "arm_right", "arm_ship"})
 ADMIN_ROLES = frozenset({"ADMIN", "DEV"})
+# mark_missing 수의 상한: TripCommand.mark_missing[].count(OrderItem.count)가 int32
+MISSING_QTY_MAX = 2**31 - 1
 
 # 보내기 창 (Q-09 임시 값, 설계 4.3)
 SEND_WINDOW_SEC = 15.0
@@ -277,7 +279,8 @@ def kinds_of_products(conn: psycopg.Connection,
                       items: list[tuple[int, int]]) -> dict[str, int] | PlaceError:
     """mark_missing 줄(product_id, qty)을 kind → 수로 바꾼다. 같은 상품은 더한다.
 
-    모르는 상품은 422, qty < 1은 400. 범위(담은 수 · 주문 수 대비)는 보지 않는다(주문 코어 몫, IR-60).
+    모르는 상품은 422, qty < 1 · 더한 수가 int32를 넘으면(MISSING_QTY_MAX) 400.
+    범위(담은 수 · 주문 수 대비)는 보지 않는다(주문 코어 몫, IR-60).
     """
     if any(qty < 1 for _pid, qty in items):
         return PlaceError(400, "BAD_REQUEST", "mark_missing의 qty는 1 이상")
@@ -289,4 +292,6 @@ def kinds_of_products(conn: psycopg.Connection,
     out: dict[str, int] = {}
     for pid, qty in items:
         out[kinds[pid]] = out.get(kinds[pid], 0) + qty
+    if any(n > MISSING_QTY_MAX for n in out.values()):
+        return PlaceError(400, "BAD_REQUEST", f"mark_missing의 qty는 {MISSING_QTY_MAX} 이하")
     return out

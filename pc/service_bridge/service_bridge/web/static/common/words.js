@@ -146,9 +146,9 @@ export function commandRejectText(reason) {
   return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
 }
 
-// 결과 글 한 줄: entry = {phase, reason}
+// 결과 글 한 줄: entry = {phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙임
 export function commandText(entry) {
-  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason);
+  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail ? ` · ${entry.detail}` : "");
   if (entry.phase === "error") return `보내지 못함: ${entry.reason}`;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }

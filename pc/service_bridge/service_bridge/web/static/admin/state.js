@@ -95,16 +95,17 @@ export function commandsToCheck(s) {
   return Object.entries(s.commands).filter(([, c]) => c.phase === "waiting").map(([key, c]) => ({ key, requestId: c.requestId }));
 }
 
-function finalPhase(result, reason) {
-  if (result === "ACCEPTED") return { phase: "done", reason: "" };
-  if (result === "REJECTED") return { phase: "rejected", reason: reason || "" };
-  if (result === "UNCONFIRMED" || result === "TIMEOUT") return { phase: "unknown", reason: "" };
+// detail = fleet이 보낸 거절 까닭 글(TripCommand.detail). command_result 사건에만 있고 30초 확인(GET)에는 없음
+function finalPhase(result, reason, detail = "") {
+  if (result === "ACCEPTED") return { phase: "done", reason: "", detail: "" };
+  if (result === "REJECTED") return { phase: "rejected", reason: reason || "", detail: detail || "" };
+  if (result === "UNCONFIRMED" || result === "TIMEOUT") return { phase: "unknown", reason: "", detail: "" };
   return null;
 }
 
 function applyCommandResult(s, d) {
   const key = Object.keys(s.commands).find(k => s.commands[k].requestId === d.request_id);
-  const p = key !== undefined && finalPhase(d.result, d.reason);
+  const p = key !== undefined && finalPhase(d.result, d.reason, d.detail);
   return p ? setCommand(s, key, p) : s;
 }
 
@@ -208,12 +209,25 @@ export function confirmOf(kind, card) {
   return c ? { lines: [...c.lines], check: c.check || null } : { lines: [], check: null };
 }
 
-// [보내기] 켜짐. form = {confirm(confirmOf 결과), checked(확인 상자), missing(markMissingForm 결과 · 수량 창만), sending}
+// [보내기] 켜짐. form = {confirm(confirmOf 결과), checked(확인 상자), missing(markMissingForm 결과 · 수량 창만), sending,
+//   locked(한 번 보낸 뒤 같은 키로 다시 보내는 중)}. 잠긴 창은 처음 본문을 그대로 보내므로 남은 수 상한을 다시 보지 않는다
+//   (첫 202를 잃었는데 실제로 반영돼 남은 수가 줄어도 같은 키로 다시 보낼 수 있어야 명령이 끝남)
 export function canSend(form) {
   if (!form || form.sending) return false;
   if (form.confirm && form.confirm.check && !form.checked) return false;
-  if (form.missing && !form.missing.valid) return false;
+  if (form.missing && !form.locked && !form.missing.valid) return false;
   return true;
+}
+
+// 확인 창 보내기 본문. d = 열린 창({key, target, kind, sent}), form = {missing(markMissingForm 결과 · 수량 창만)}.
+// d.sent(처음 보낼 때 저장한 값)가 있으면 그대로 돌려준다: 같은 키로 다시 보낼 때 본문을 지금 상태로 다시 만들지 않음.
+// 처음이면 {body, sentMissing(보낸 뒤 기대하는 못 담음 수, [보충 불가]만), preview("보낸 뒤" 글)}을 만든다
+export function sendPayload(s, d, form, accountId) {
+  if (d.sent) return d.sent;
+  const body = { account_id: accountId, [d.target === "trip" ? "trip_id" : "robot_id"]: d.key, via: "button" };
+  if (d.kind !== "mark_missing") return { body, sentMissing: null, preview: "" };
+  body.mark_missing = form.missing.items;
+  return { body, sentMissing: missingTarget(s.trips[d.key], form.missing.items), preview: form.missing.preview };
 }
 
 // ---- 재고 반출 창 (C-03 설계 4-5 · 10장 R4, PR ②) ----

@@ -687,6 +687,21 @@ def test_mark_missing_errors(client, conn, seeded):
     assert _admin_actions(conn) == before and client.wake_cmd.count == 0
 
 
+
+def test_mark_missing_qty_over_int32_is_400(client, conn, seeded):
+    """TripCommand.mark_missing[].count는 int32: 넘는 수는 접수 전에 400 (DB에 남기지 않음)."""
+    trip = _held(client, conn, seeded)
+    pid = seeded["products"]["mentos"]
+    before = _admin_actions(conn)
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 2**31}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    # 줄마다는 상한 안이어도 같은 상품을 더한 수가 넘으면 400
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 2**31 - 1}, {"product_id": pid, "qty": 1}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == before and client.wake_cmd.count == 0
+
 # ---- POST /api/admin/run_mode (로드맵 #9) ----
 def _run(client, seeded, mode="PAUSE", key=None, account="admin", raw=None):
     body = raw if raw is not None else {"account_id": seeded["accounts"][account], "mode": mode}

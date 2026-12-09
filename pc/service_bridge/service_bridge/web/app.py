@@ -17,13 +17,13 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import LockNotAvailable, QueryCanceled
 from psycopg_pool import ConnectionPool, PoolTimeout, TooManyRequests
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
-from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminCommandIn,
-                                                check_key, kinds_of_products, place_command,
-                                                read_command)
+from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_QTY_MAX,
+                                                AdminCommandIn, check_key, kinds_of_products,
+                                                place_command, read_command)
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
@@ -111,6 +111,13 @@ class _Item(BaseModel):
     qty: int
 
 
+class _MissingItem(BaseModel):
+    """관리 명령 mark_missing 줄. TripCommand에 int32로 실리므로 qty 상한을 둔다(넘으면 400)."""
+    model_config = ConfigDict(strict=True)
+    product_id: int
+    qty: int = Field(le=MISSING_QTY_MAX)
+
+
 class _OrderBody(BaseModel):
     model_config = ConfigDict(strict=True)
     account_id: int
@@ -130,7 +137,7 @@ class _CommandBody(BaseModel):
     robot_id: str | None = None
     via: Literal["button", "script"] = "button"
     confirm: dict | None = None
-    mark_missing: list[_Item] | None = None  # resume_fill 전용
+    mark_missing: list[_MissingItem] | None = None  # resume_fill 전용
 
 
 class _OutboundBody(BaseModel):

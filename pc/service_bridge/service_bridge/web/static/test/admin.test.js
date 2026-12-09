@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, remainingOf, markMissingForm, canSend, confirmOf,
-  missingTarget, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
+  missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
@@ -207,6 +207,20 @@ test("admin: 결과가 202보다 먼저 와도 결과를 지킴", () => {
     const v = commandView(s, "T-1", "trip", "HELD");
     eq(v.text, text); eq(v.enabled, true);
   }
+});
+test("admin: 거절 까닭(detail)이 결과 글에 나옴 · 30초 확인은 코드 글만", () => {
+  const dmsg = (reason, detail) => ({ type: "command_result", data: { request_id: "R-1", command: "force_partial", target: "T-1", result: "REJECTED", reason, detail } });
+  let s = applyMessage(sent(), dmsg("ORDER_STATE", "팔 재시작 뒤 [복구]를 먼저 누르세요"));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  s = applyMessage(sent(), dmsg("INVALID_REQUEST", "멘토스 뺀 수 3가 남은 수 2보다 큼"));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 요청이 맞지 않음(INVALID_REQUEST) · 멘토스 뺀 수 3가 남은 수 2보다 큼");
+  // 30초 GET은 DB에 detail이 없음: 코드 글만
+  const g = applyCommandCheck(sent(), "T-1", { result: "REJECTED", final_result: "REJECTED", reason: "ORDER_STATE" });
+  eq(commandView(g, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
+  // 다시 누르면(새 키) 앞 거절 까닭은 남지 않음
+  s = applyMessage(startCommand(s, "T-1", "force_partial", "R-2"), { type: "command_result",
+    data: { request_id: "R-2", command: "force_partial", target: "T-1", result: "REJECTED", reason: "ORDER_STATE", detail: "" } });
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
 });
 test("admin: 30초 확인이 실패하면 결과 모름", () => {
   for (const view of [null, undefined]) {
@@ -513,10 +527,10 @@ test("admin: canSend", () => {
 
 test("admin: [보충 불가] 받아들여지면 반출 창을 엶 (안내 한 줄 대신)", () => {
   const SENT = { 1: 1 };
-  const res = (variant, result, reason = "") => {
+  const res = (variant, result, reason = "", detail = "") => {
     const s0 = startCommand(pst(ptrip(null)), "T-9", "resume_fill", "R-1", variant, variant ? SENT : null);
     const s1 = applyCommandReply(s0, "T-9", 202, {});
-    const s2 = applyMessage(s1, { type: "command_result", data: { request_id: "R-1", command: "resume_fill", target: "T-9", result, reason, detail: "" } });
+    const s2 = applyMessage(s1, { type: "command_result", data: { request_id: "R-1", command: "resume_fill", target: "T-9", result, reason, detail } });
     return { prev: s1, next: s2, view: commandView(s2, "T-9", "trip", "FILLING_PAUSE") };
   };
   let r = res("mark_missing", "ACCEPTED");
@@ -528,7 +542,8 @@ test("admin: [보충 불가] 받아들여지면 반출 창을 엶 (안내 한 �
   eq(outboundToOpen(r.prev, r.next), []);              // 거절이면 열지 않음
   r = res(undefined, "ACCEPTED");
   eq(outboundToOpen(r.prev, r.next), []);              // [담기 재개]는 열지 않음
-  eq(res(undefined, "REJECTED", "팔 재시작 뒤 [복구]를 먼저 누르세요").view.text, "거절: 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  eq(res(undefined, "REJECTED", "ORDER_STATE", "팔 재시작 뒤 [복구]를 먼저 누르세요").view.text,
+    "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
   eq(res(undefined, "REJECTED", "INVALID_REQUEST").view.text, "거절: 요청이 맞지 않음(INVALID_REQUEST)");
   // 30초 확인(GET)으로 done이 되어도 엶
   const w = applyCommandReply(startCommand(pst(ptrip(null)), "T-9", "resume_fill", "R-2", "mark_missing", SENT), "T-9", 202, {});
@@ -553,6 +568,30 @@ const ost = (t) => applyMessage(initialState(), snap({
   stock: { items: PO }, orders: [{ order_id: "O-9", status: t.status, created_at: "1" }], trips: [t],
 }));
 const withMissing = (t, missing) => ({ ...t, items: t.items.map((it, i) => ({ ...it, qty_missing: missing[i] })) });
+
+test("admin: [보충 불가] 다시 보내기는 처음 본문 그대로 · 상한을 다시 보지 않음", () => {
+  const s0 = pst(ptrip("pode_2"));
+  const d = { key: "T-9", target: "trip", kind: "mark_missing", inputs: { 1: 3 } };
+  const f0 = markMissingForm(s0, "T-9", d.inputs);
+  const p0 = sendPayload(s0, d, { missing: f0 }, 7);
+  eq(p0.body, { account_id: 7, trip_id: "T-9", via: "button", mark_missing: [{ product_id: 1, qty: 3 }] });
+  eq(p0.sentMissing, { 1: 3 });
+  eq(p0.preview, f0.preview);
+  // 첫 202를 망 오류로 잃었는데 실제로 반영됨: 남은 수가 줄어 지금 상태로는 범위 밖
+  const s1 = applyMessage(s0, { type: "trip_changed", data: withMissing(ptrip("pode_2"), [3, 0]) });
+  const f1 = markMissingForm(s1, "T-9", d.inputs);
+  eq(f1.valid, false);
+  const mm = confirmOf("mark_missing", cardOf(s1));
+  eq(canSend({ confirm: mm, missing: f1 }), false);                 // 처음 보내기는 상한을 봄
+  eq(canSend({ confirm: mm, missing: f1, locked: true }), true);     // 한 번 보낸 뒤(잠김)는 보지 않음
+  eq(canSend({ confirm: mm, missing: f1, locked: true, sending: true }), false);
+  eq(sendPayload(s1, { ...d, sent: p0 }, { missing: f1 }, 7), p0);               // 같은 키 = 같은 본문
+  // [담기 재개]: mark_missing 없음
+  const r = sendPayload(s0, { key: "T-9", target: "trip", kind: "resume_fill" }, { missing: null }, 7);
+  eq(r, { body: { account_id: 7, trip_id: "T-9", via: "button" }, sentMissing: null, preview: "" });
+  eq(sendPayload(s0, { key: "arm_left", target: "robot", kind: "fault_resolved" }, { missing: null }, 7).body,
+    { account_id: 7, robot_id: "arm_left", via: "button" });
+});
 
 test("admin: 반출 창은 뺀 수 반영 뒤 켜짐", () => {
   const SENT = { 1: 1 };
