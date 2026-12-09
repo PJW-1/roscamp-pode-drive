@@ -18,6 +18,7 @@ V2_INSTALL=${V2_INSTALL:-$HOME/gg_build/mppi-v2/install}
 V2_ROOT=${V2_ROOT:-$HOME/gz_runs/mppi_v2_2026-12-09}
 V2_DOMAIN=${V2_DOMAIN:-88}
 YIELD_GAP_S=${YIELD_GAP_S:-300}
+LOAD_MAX=${LOAD_MAX:-8}  # 1분 평균 load가 이보다 크면 기다림(남의 CPU 일이 실시간 비를 깎음)
 REST_S=${REST_S:-120}
 LOCK_A=$HOME/ros2camp/.heavy_run.lock
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
@@ -50,7 +51,7 @@ foreign() {  # 이 사슬 밖의 Gazebo 서버(명령줄이 gz sim · 경로/gz 
 }
 release() { flock -u 8 2>/dev/null; flock -u 9 2>/dev/null; exec 8>&- 9>&-; }
 take_turn() {  # 남의 Gazebo가 없고 300 s 비었고 잠금 둘을 기다리지 않고 잡을 수 있을 때까지
-  local last=0 noted=0 now f
+  local last=0 noted=0 lnoted=0 now f load
   while :; do
     [ -e "$GZ_GUARD_DIR/STOP" ] && { say "STOP set: $(cat "$GZ_GUARD_DIR/STOP")"; return 75; }
     now=$(date +%s); f=$(foreign)
@@ -59,6 +60,11 @@ take_turn() {  # 남의 Gazebo가 없고 300 s 비었고 잠금 둘을 기다리
       noted=1; last=$now; sleep 30; continue
     fi
     if [ $last -gt 0 ] && [ $((now - last)) -lt "$YIELD_GAP_S" ]; then sleep 30; continue; fi
+    load=$(cut -d' ' -f1 /proc/loadavg)
+    if awk -v l="$load" -v m="$LOAD_MAX" 'BEGIN{exit !(l > m)}'; then
+      [ "$lnoted" = 0 ] && say "yield: load $load > $LOAD_MAX, waiting"
+      lnoted=1; sleep 60; continue
+    fi
     exec 8>>"$LOCK_A" 9>>"$LOCK_B"
     if flock -n 8 && flock -n 9; then
       [ -z "$(foreign)" ] && { [ $noted = 1 ] && say "yield: turn is mine"; return 0; }
