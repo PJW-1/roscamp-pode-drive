@@ -20,7 +20,7 @@ TRANSPORTS = ("pode1", "pode2")
 BASE = {"clean_max_laps": "1", "clean_edge_every": "0"}
 # 주 세션이 더하는 새 키(기본 끔). 칸이 바꾸지 않는 키는 원본 값 그대로 둔다
 NEW_KEYS = ("clean_box_skip", "clean_box_clear_m", "clean_keep_line", "clean_deadlock_s",
-            "clean_box_nav", "clean_box_nav_s", "clean_box_stuck_max", "clean_box_retry")
+            "clean_box_nav", "clean_box_nav_s", "clean_box_stuck_max", "clean_box_retry", "clean_box_rejoin")
 
 # launch 인자(main gz.launch.py에 있는 것만)
 LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:=pode3", "gui:=false",
@@ -45,7 +45,7 @@ class Box:
 BOX = Box()
 # 시연 카트 크기(12-09 저녁 사용자): 가로(x, 줄 방향) 0.12, 세로(y) 0.10(0.08~0.10 중 큰 값), 라이다(0.125)보다 높게
 CART = Box(half=0.06, half_y=0.05)
-CART_CELLS = ("boxf", "boxr")
+CART_CELLS = ("boxf", "boxr", "boxj")
 
 
 def box_for(cell: str) -> Box:
@@ -62,14 +62,17 @@ BOX_SCENARIO = "v7_cleaner_alone.yaml"  # 이 폴더의 파일
 STAGE1 = {"clean_box_skip": "true", "clean_box_nav": "true", "clean_box_stuck_max": "3"}
 # 1단계 고침 2(기준 문서 6절): 1단계 값 + 바퀴 끝 재시도. boxr 카트 상자, lapr 상자 없음
 STAGE1B = {**STAGE1, "clean_box_retry": "true"}
+# 2단계 줄 복귀(기준 문서 7절): 1단계 고침 2 값 + 줄 복귀. boxj 카트 상자
+STAGE2 = {**STAGE1B, "clean_box_rejoin": "true"}
 BOX_CELLS = {"box": {"clean_box_skip": "true"}, "boxa": {"clean_box_skip": "true"},
              "lapa": {"clean_box_skip": "true"}, "lapm": {}, "boxf": STAGE1, "lapf": STAGE1,
-             "boxr": STAGE1B, "lapr": STAGE1B}
+             "boxr": STAGE1B, "lapr": STAGE1B, "boxj": STAGE2}
 NO_BOX_CELLS = ("lapa", "lapm", "lapf", "lapr")
 FOOTPRINT_STOP = ("cleaner_ahead_stop:=true", "cleaner_ahead_footprint:=true")
 CELL_LAUNCH = {"boxa": ("cleaner_ahead_stop:=true",), "lapa": ("cleaner_ahead_stop:=true",),
-               "boxf": FOOTPRINT_STOP, "lapf": FOOTPRINT_STOP, "boxr": FOOTPRINT_STOP, "lapr": FOOTPRINT_STOP}
-AHEAD_CELLS = ("boxa", "lapa", "lapm", "boxf", "lapf", "boxr", "lapr")  # ahead_judge.py가 판정하는 칸
+               "boxf": FOOTPRINT_STOP, "lapf": FOOTPRINT_STOP, "boxr": FOOTPRINT_STOP, "lapr": FOOTPRINT_STOP,
+               "boxj": FOOTPRINT_STOP}
+AHEAD_CELLS = ("boxa", "lapa", "lapm", "boxf", "lapf", "boxr", "lapr", "boxj")  # ahead_judge.py가 판정하는 칸
 
 
 def launch_args(cell: str) -> tuple:

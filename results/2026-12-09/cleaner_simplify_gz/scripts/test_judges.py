@@ -1046,3 +1046,46 @@ def test_stage1b_lapr_and_groups():
         + [_row("boxf", "fail")] * 2
     out = aj.overall_of(rows, full=True, groups=("G-R", "G-LR"))
     assert out.keys() == {"G-R", "G-LR"} and out["G-R"] == ("pass", 5) and out["G-LR"][0] == "pass"
+
+
+# ---- 2단계 줄 복귀 칸(boxj, 기준 문서 7절): 1단계 고침 2 값 + 줄 복귀 ----
+def test_stage2_cell_adds_the_rejoin_key():
+    assert scenes.box_for("boxj") is scenes.CART
+    assert "cleaner_ahead_footprint:=true" in scenes.launch_args("boxj")
+    p = scenes.cell_params("box", "boxj")
+    assert p["clean_box_rejoin"] == "true" and p["clean_box_retry"] == "true" and p["clean_box_nav"] == "true"
+    assert "clean_box_rejoin" not in scenes.cell_params("box", "boxr")
+    assert "boxj" not in scenes.NO_BOX_CELLS and "clean_box_rejoin" in scenes.NEW_KEYS
+
+
+def _rejoin_ev(k, lo, hi, t):
+    return [(t, "CLEAN_REJOIN", C, f"line {k}: rejoins at ({hi:.3f}, 0.638) by a Nav2 goal, clear on the "
+                                   "robot's costmap, box at (1.353, 0.638)"),
+            (t, "CLEAN_LINE_SKIPPED", C, f"line {k} ({lo:.3f}, 0.638)-({hi:.3f}, 0.638), {hi - lo:.2f} m "
+                                         "skipped around the box, box at (1.353, 0.638)")]
+
+
+def test_stage2_a_rejoined_box_line_is_not_required_to_be_uncleaned():
+    ev = boxf_events(skipped=(7,))
+    ev[3:3] = _rejoin_ev(6, 1.30, 1.58, 34.0)
+    f = ahead_facts("boxj", events=ev)
+    assert f["uncleaned_lines"] == [7] and 6 in f["done_lines"]
+    assert f["skipped_parts"] == [(6, pytest.approx(0.28))] and f["n_rejoin"] == 1
+    assert aj.judge(f)["verdict"] == "pass"
+    assert aj.judge(ahead_facts("boxj", events=boxf_events(skipped=())))["verdict"] == "pass"
+    # boxr는 그대로 상자 줄을 못 닦음으로 적어야 한다
+    assert aj.judge(ahead_facts("boxr", events=ev))["checks"]["A3_line_skipped"] is False
+
+
+def test_stage2_boxj_keeps_the_other_items():
+    for skipped in ((8,), (6, 8)):
+        c = aj.judge(ahead_facts("boxj", events=boxf_events(skipped=skipped)))["checks"]
+        assert c["A3_line_skipped"] is False, skipped
+    assert aj.judge(ahead_facts("boxj", events=boxf_events(missing=(9,))))["checks"]["A4_rest_to_end"] is False
+    assert set(aj.EARLY["boxj"]) == set(aj.BOX_KEYS)
+
+
+def test_stage2_group():
+    rows = [_row("boxj", "pass")] * 5 + [_row("boxr", "fail")] * 2
+    out = aj.overall_of(rows, full=True, groups=("G-J",))
+    assert out == {"G-J": ("pass", 5)}

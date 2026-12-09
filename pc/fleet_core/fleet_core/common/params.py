@@ -20,7 +20,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
                        "clean_deadlock_s", "clean_box_nav", "clean_box_nav_s",
-                       "clean_box_stuck_max", "clean_box_retry"})
+                       "clean_box_stuck_max", "clean_box_retry", "clean_box_rejoin",
+                       "clean_box_rejoin_moves"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -169,6 +170,10 @@ class FleetParams:
     clean_box_stuck_max: int = 0  # 상자 몸 틈에서 못 물러남(CLEAN_STUCK)을 이만큼 되풀이하면 다음 줄을 못 닦음으로 넘긴다. 0이면 상한 없음
     # 시작점 전에 막힌 줄(Nav2 다리 실패, 줄 앞에서 막힘)은 바퀴 끝에 가까운 것부터 Nav2 goal로 한 번 더 간다. 기본 끔
     clean_box_retry: bool = False
+    # 줄 위에서 막히면 같은 줄의 상자 너머 지점을 로봇 costmap(CheckClear)으로 골라 Nav2 goal로 가서 남은 줄을 잇는다
+    # (clean_box_nav도 켜야 함). 기본 끔
+    clean_box_rejoin: bool = False
+    clean_box_rejoin_moves: int = 2  # 너머 지점 Nav2 goal이 막히면 줄을 따라 더 앞 지점으로 옮기는 횟수
     # 규칙 2(좁은 곳): 켜면 비킬 자리가 없어도 집으로 가지 않고 지금 줄을 잇거나 선다. 기본 끔
     clean_keep_line: bool = False
     clean_deadlock_s: float = 20.0  # 규칙 2 교착 감시: 만난 채 둘 다 이만큼 서 있으면 집으로 간다
@@ -198,6 +203,8 @@ class FleetParams:
             raise ValueError(f"clean_edge_every must be 0 (off) or more, got {self.clean_edge_every}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
+        if isinstance(self.clean_box_rejoin_moves, int) and self.clean_box_rejoin_moves < 0:
+            raise ValueError(f"clean_box_rejoin_moves must be 0 or more, got {self.clean_box_rejoin_moves}")
         if isinstance(self.clean_box_stuck_max, int) and self.clean_box_stuck_max < 0:
             raise ValueError("clean_box_stuck_max must be 0 (no limit) or more, "
                              f"got {self.clean_box_stuck_max}")

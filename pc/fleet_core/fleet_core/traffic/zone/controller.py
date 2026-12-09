@@ -46,6 +46,8 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, Ord
 
     # ---- 막힘 표시 확인 응답 ----
     def on_clear_check(self, robot, check_id, answer) -> None:
+        if self._rejoin_answer(robot, check_id, answer):
+            return
         said = self._mark_book.answer(robot, check_id, answer)
         if said is not None:
             self._event(*said, robot)

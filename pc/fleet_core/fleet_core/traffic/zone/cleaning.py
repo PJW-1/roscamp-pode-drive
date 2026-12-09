@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
-from itertools import pairwise
+from itertools import count, pairwise
 
 from fleet_core import tuck
-from fleet_core.common.commands import MoveCmd
+from fleet_core.common.commands import CLEAR, NO_ANSWER, CheckClearCmd, MoveCmd
 from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
 from fleet_core.fleet_map.geometry import (
     point_segment_distance,
@@ -39,6 +39,8 @@ TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
 YIELD_TRIES = 40  # 비킬 점 후보 가운데 A* 경로를 찾아 볼 개수(가까운 순)
 BOX_BACK = "box_back"  # 규칙 1: 상자 몸 틈 밖으로 똑바로 물러나는 후진
+REJOIN_ANSWER_S = 3.0  # 줄 복귀: CheckClear 답을 이만큼 못 받으면 답 없음으로 본다
+_REJOIN_IDS = count(1_000_000_001).__next__  # 줄 복귀 CheckClear 번호(막힘 표시 번호와 겹치지 않게)
 DEADLOCK_MOVE_M = 0.05  # 규칙 2 교착 감시: 두 로봇 모두 이만큼 넘게 움직이지 않으면 서 있는 것으로 본다
 # ---- 겹침 검사 대상(clean_hold_check, clean_base_check): 전부, 가까운 앞쪽만, 끔 ----
 ALL, AHEAD, OFF = "all", "ahead", "off"
@@ -65,6 +67,22 @@ class Detour:
     s_back: float
     moves: int = 0
     trail: list = field(default_factory=list)
+
+
+# ---- 줄 복귀 하나(clean_box_rejoin): 막힌 줄, 원래 시작점, 막힌 진행점, 묻는 후보, 기다리는 확인 ----
+@dataclass
+class Rejoin:
+    line: int
+    a: tuple
+    s0: float
+    s: float
+    why: str
+    box: tuple
+    check: int = 0
+    asked_at: float = 0.0
+    moves: int = 0
+    going: bool = False  # 고른 지점으로 Nav2 goal을 보냈다(새 시작점)
+    skipped_to: float | None = None  # 건너뜀으로 적은 끝 진행 거리
 
 
 # ---- 청소 로봇 한 대의 바퀴 기록 ----
@@ -139,6 +157,9 @@ class CleanJob:
     # 바퀴 끝에 다시 갈 줄(시작점 전에 막힘), 이미 다시 간 줄
     retry: list = field(default_factory=list)
     retried: list = field(default_factory=list)
+    # 줄 복귀: 지금 하는 것, 이 바퀴에 복귀한 줄
+    rejoin: Rejoin | None = None
+    rejoined: list = field(default_factory=list)
     # 규칙 2(좁은 곳): 이어 가는 줄 goal과 그 상대, 서서 기다리는 줄 · 상대 · 다시 볼 시각,
     # 운반 로봇을 세우려고 쥔 지점과 쥔 시각, 교착 감시 기준과 시각
     keep_goal: int | None = None
@@ -419,6 +440,7 @@ class Cleaning:
         job.uncleaned, job.boxes = [], []
         job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
         job.retry, job.retried = [], []
+        job.rejoin, job.rejoined = None, []
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
@@ -457,6 +479,8 @@ class Cleaning:
 
     def _clean_line(self, m, job, now: float):
         while True:
+            if self._rejoin_waits(m, job, now):
+                return None
             if not job.queue:
                 if not job.waiting:
                     if self._retry_next(m, job):
@@ -540,6 +564,7 @@ class Cleaning:
         job.uncleaned, job.boxes = [], []
         job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
         job.retry, job.retried = [], []
+        job.rejoin, job.rejoined = None, []
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
@@ -717,6 +742,8 @@ class Cleaning:
     def _nav_skip(self, m, job, k: int, why: str) -> None:
         """시작점까지 못 간 줄 k를 통째로 못 닦음으로 적는다(재시도면 바퀴 끝으로 미룬다). 다음 다리도 Nav2 goal로 간다."""
         here, job.nav_until = (m.x, m.y), None
+        if self._rejoin_move(m, job, k, why):
+            return
         if (self.params.clean_box_retry and 0 <= k < len(job.segs)
                 and math.dist(here, job.segs[k][0]) <= self.params.arrival_tolerance_m):
             return  # 도착 허용 안: 건너뛰지 않고 줄을 고정 경로로 보낸다
@@ -1892,6 +1919,8 @@ class Cleaning:
             job.nav_line, job.nav_until = leg.line, self._clock() + self.params.clean_box_nav_s
         if leg.kind == EDGE:
             job.edge_trail = tuple(self._clean_plan.edges[leg.line])
+        if leg.kind == LINE and job.rejoin is not None and job.rejoin.line == leg.line:
+            job.rejoin = None  # 새 시작점에 닿아 남은 줄을 보냈다
         m.phase = CLEANING
         what = (f"{leg.kind} {leg.line}" if leg.kind in (LINE, DETOUR, EDGE, LINE_NAV)
                 else leg.kind)
@@ -2211,10 +2240,130 @@ class Cleaning:
         on_line = off <= p.arrival_tolerance_m / 2 and along >= -p.arrival_tolerance_m / 2
         s = min(max(along, 0.0), span) if on_line else 0.0
         where = f", box at ({point[0]:.3f}, {point[1]:.3f})"
-        if on_line or not self._retry_later(m, job, k, f"{why} on the way to its start{where}"):
+        if on_line and self._rejoin_on() and k not in job.rejoined:
+            self._rejoin_start(m, job, k, s, point, why)
+        elif on_line or not self._retry_later(m, job, k, f"{why} on the way to its start{where}"):
             self._clean_uncleaned(m, job, k, s, why + self._retried_note(job, k) + where)
         job.box_nav = True
         self._clean_box_backup(m, job, point)
+
+    # ---- 줄 복귀(clean_box_rejoin): 상자 너머 후보를 로봇 costmap으로 골라 Nav2 goal로 가서 남은 줄을 잇는다 ----
+    def _rejoin_on(self) -> bool:
+        p = self.params
+        return p.clean_box_skip and p.clean_box_nav and p.clean_box_rejoin
+
+    def _rejoin_start(self, m, job, k: int, s: float, point, why: str) -> None:
+        a, u, _ = self._axis(job.segs[k])
+        s_obs = max(self._along(a, u, point), s)
+        job.rejoin = Rejoin(k, a, s, s_obs + self.params.check_radius_m, why, point)
+        job.rejoined.append(k)
+        self._rejoin_ask(m, job)
+
+    def _rejoin_ask(self, m, job) -> None:
+        """후보(정적 지도 빈칸, 본 상자에서 check_radius_m 밖)를 줄을 따라 골라 로봇에게 묻는다. 없으면 못 닦음."""
+        r = job.rejoin
+        a, b = r.a, job.segs[r.line][1]
+        _, u, span = self._axis((a, b))
+        s = self._rejoin_s(job, a, u, span, r.s)
+        if s is None:
+            self._rejoin_fail(m, job, "no clear point beyond the box on the line")
+            return
+        r.s, r.check, r.asked_at = s, _REJOIN_IDS(), self._clock()
+        q = (a[0] + u[0] * s, a[1] + u[1] * s)
+        self._out.append(CheckClearCmd(m.name, r.check, q[0], q[1], self.params.check_radius_m))
+
+    def _rejoin_s(self, job, a, u, span: float, s: float):
+        plan, reach = self._clean_plan, self.params.check_radius_m
+        while s <= span + 1e-9:
+            q = (a[0] + u[0] * s, a[1] + u[1] * s)
+            cell = plan.grid.cell(q)
+            if (cell is not None and plan.free[cell[1], cell[0]]
+                    and all(math.dist(q, box) >= reach - 1e-9 for box in job.boxes)):
+                return min(s, span)
+            s += plan.grid.res
+        return None
+
+    def _rejoin_waits(self, m, job, now: float) -> bool:
+        """확인 답을 기다리는 동안은 다른 줄로 가지 않는다. REJOIN_ANSWER_S가 지나면 답 없음으로 본다."""
+        r = job.rejoin
+        if r is None or not r.check:
+            return False
+        if now - r.asked_at < REJOIN_ANSWER_S:
+            return True
+        self._rejoin_answer(m.name, r.check, NO_ANSWER)
+        return self._rejoin_waits(m, job, now)
+
+    def _rejoin_answer(self, robot, check_id, answer) -> bool:
+        """줄 복귀 확인 답이면 처리하고 True. 비었으면 그 지점으로, 막힘 · 모름이면 한 칸 앞, 답 없음이면 못 닦음."""
+        job = self._cleaners.get(robot)
+        r = job.rejoin if job is not None else None
+        if r is None or not r.check or r.check != check_id:
+            return False
+        m = self._robots[robot]
+        r.check = 0
+        if answer == CLEAR:
+            self._rejoin_go(m, job)
+        elif answer == NO_ANSWER:
+            self._rejoin_fail(m, job, "the robot did not answer the clear check")
+        else:
+            r.s += self._clean_plan.grid.res
+            self._rejoin_ask(m, job)
+        return True
+
+    def _rejoin_go(self, m, job) -> None:
+        """고른 지점을 줄의 새 시작점으로 두고 맨 앞에 넣는다(다음 다리는 Nav2 goal). 건너뛴 구간을 적는다."""
+        r = job.rejoin
+        k = r.line
+        a, b = r.a, job.segs[k][1]
+        _, u, _ = self._axis((a, b))
+        lo = r.s0 if r.skipped_to is None else r.skipped_to
+        p0, q = (a[0] + u[0] * lo, a[1] + u[1] * lo), (a[0] + u[0] * r.s, a[1] + u[1] * r.s)
+        job.segs[k] = (q, b)
+        r.skipped_to, r.going = r.s, True
+        for left in (job.queue, job.waiting):
+            if k in left:
+                left.remove(k)
+        job.queue.insert(0, k)
+        job.box_nav = True
+        where = f", box at ({r.box[0]:.3f}, {r.box[1]:.3f})"
+        self._event("INFO", "CLEAN_REJOIN", f"line {k}: rejoins at ({q[0]:.3f}, {q[1]:.3f}) by a Nav2 goal, "
+                    f"clear on the robot's costmap{where}", m.name)
+        self._event("INFO", "CLEAN_LINE_SKIPPED", f"line {k} ({p0[0]:.3f}, {p0[1]:.3f})-({q[0]:.3f}, "
+                    f"{q[1]:.3f}), {r.s - lo:.2f} m skipped around the box{where}", m.name)
+
+    def _rejoin_move(self, m, job, k: int, why: str) -> bool:
+        """복귀 지점 Nav2 goal이 막히면 본 장애물 너머(없으면 한 칸 앞)부터 다시 고른다. 횟수를 다 쓰면 False."""
+        r = job.rejoin
+        if r is None or r.line != k or not r.going:
+            return False
+        if r.moves >= self.params.clean_box_rejoin_moves:
+            job.rejoin = None
+            return False
+        a, u, _ = self._axis((r.a, job.segs[k][1]))
+        s, reach = r.s + self._clean_plan.grid.res, self.params.check_radius_m
+        seen = m.report.obstacle
+        # 줄 축 가까이(check_radius_m 안)에서 새로 본 면만 상자로 보고 그 너머부터 고른다
+        if seen and abs((seen[0] - a[0]) * u[1] - (seen[1] - a[1]) * u[0]) <= reach:
+            point = (float(seen[0]), float(seen[1]))
+            job.boxes.append(point)
+            s = max(s, self._along(a, u, point) + reach)
+        r.moves, r.going, r.s = r.moves + 1, False, s
+        for left in (job.queue, job.waiting):
+            if k in left:
+                left.remove(k)
+        self._event("INFO", "CLEAN_REJOIN_MOVE", f"line {k}: {why} on the way to the rejoin point, "
+                    f"looks further along the line ({r.moves} times)", m.name)
+        self._rejoin_ask(m, job)
+        return True
+
+    def _rejoin_fail(self, m, job, why: str) -> None:
+        """복귀 지점을 못 골랐다: 막힌 진행점(이미 건너뛴 구간 뒤)부터 끝까지 못 닦음으로 적는다."""
+        r, job.rejoin = job.rejoin, None
+        k = r.line
+        _, u, _ = self._axis((r.a, job.segs[k][1]))
+        s = max(r.s0 - self._along(r.a, u, job.segs[k][0]), 0.0)
+        where = f", box at ({r.box[0]:.3f}, {r.box[1]:.3f})"
+        self._clean_uncleaned(m, job, k, s, f"{r.why} and {why}{self._retried_note(job, k)}{where}")
 
     def _clean_uncleaned(self, m, job, k: int, s: float, why: str) -> None:
         """줄 k의 s부터 끝까지를 못 닦음으로 적고 이 바퀴에 다시 보내지 않는다. 닦은 앞부분만 줄로 남긴다."""

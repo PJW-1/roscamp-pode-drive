@@ -1,0 +1,234 @@
+# ---- 줄 복귀(clean_box_rejoin): 줄 위에서 막히면 상자 너머 지점을 로봇 costmap으로 골라 남은 줄을 잇는다 ----
+import math
+from dataclasses import replace
+
+import pytest
+from test_zone_clean_simplify import _blocked, _box, _ev, _east
+from test_zone_cleaning import CLEANER_NAME, World
+
+from fleet_core.common.commands import BLOCKED_AT, CLEAR, NO_ANSWER, UNKNOWN, CheckClearCmd
+from fleet_core.common.params import load_params
+from fleet_core.traffic.zone.cleaning import LINE, LINE_NAV, REJOIN_ANSWER_S
+
+
+def _rejoin(**kw):
+    return _box(clean_box_nav=True, clean_box_rejoin=True, **kw)
+
+
+def _asks(w):
+    return [o for o in w.out if isinstance(o, CheckClearCmd) and o.robot == CLEANER_NAME]
+
+
+def _answer(w, answer, ask=None):
+    ask = ask or _asks(w)[-1]
+    w.t.on_clear_check(CLEANER_NAME, ask.check_id, answer)
+    w.out += w.t.take_output()
+
+
+def _blocked_on_line(w, s=0.1, box=0.2):
+    """동쪽 줄(0.5 m) s에서 box의 상자로 막힌 상태(몸 틈 밖이라 물러나지 않음)."""
+    k, a, b, _ = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, s)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, box), "unknown"))
+    w.state[CLEANER_NAME] = "MOVING"
+    return k, a, b
+
+
+def _s_of(a, b, q):
+    return ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / math.dist(a, b)
+
+
+def _go(w):
+    """비었다는 답을 받고 다음 tick에 보낸 복귀 지점 Nav2 다리와 그 MoveCmd."""
+    _answer(w, CLEAR)
+    w.step()
+    leg = w.job.leg
+    assert leg is not None and leg.kind == LINE_NAV
+    return leg, w.moves("nav_goal")[-1]
+
+
+# ---- 파라미터와 기본 끔 ----
+def test_the_rejoin_keys_are_off_by_default():
+    p = load_params()
+    assert p.clean_box_rejoin is False and p.clean_box_rejoin_moves == 2
+
+
+def test_rejoin_moves_must_not_be_negative():
+    with pytest.raises(ValueError):
+        replace(load_params(), clean_box_rejoin_moves=-1)
+
+
+def test_with_rejoin_off_a_line_box_is_uncleaned_without_asking():
+    w = World(params=_box(clean_box_nav=True))
+    k, _, _ = _blocked_on_line(w)
+    assert w.job.uncleaned == [k] and not _asks(w)
+
+
+def test_rejoin_needs_the_nav_goal_leg():
+    w = World(params=_box(clean_box_rejoin=True))
+    k, _, _ = _blocked_on_line(w)
+    assert w.job.uncleaned == [k] and not _asks(w)
+
+
+# ---- 묻기 ----
+def test_a_line_box_asks_the_robot_beyond_it_instead_of_giving_up():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    [ask] = _asks(w)
+    assert k not in w.job.uncleaned and k in w.job.rejoined
+    assert ask.radius_m == pytest.approx(w.params.check_radius_m)
+    assert _s_of(a, b, (ask.x, ask.y)) == pytest.approx(0.2 + w.params.check_radius_m, abs=1e-6)
+    assert abs(ask.y - a[1]) < 1e-9  # 줄 위의 점
+    sent = len(w.moves())
+    for _ in range(5):
+        w.step()
+    assert len(w.moves()) == sent  # 답을 기다리는 동안 다른 줄로 가지 않는다
+
+
+@pytest.mark.parametrize("answer", [BLOCKED_AT, UNKNOWN])
+def test_a_blocked_or_unknown_answer_asks_one_cell_further(answer):
+    w = World(params=_rejoin())
+    _, a, b = _blocked_on_line(w)
+    first = _asks(w)[-1]
+    _answer(w, answer)
+    second = _asks(w)[-1]
+    assert second.check_id != first.check_id
+    step = w.t._clean_plan.grid.res
+    assert _s_of(a, b, (second.x, second.y)) - _s_of(a, b, (first.x, first.y)) == pytest.approx(step)
+
+
+def test_no_answer_leaves_the_rest_uncleaned_from_where_it_stopped():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    _answer(w, NO_ANSWER)
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "and the robot did not answer the clear check, box at (" in ev.detail
+    assert w.job.segs[k][1] == pytest.approx(w.at(a, b, 0.1))
+    assert w.job.rejoin is None
+
+
+def test_a_silent_robot_counts_as_no_answer_after_the_wait():
+    w = World(params=_rejoin())
+    k, _, _ = _blocked_on_line(w)
+    for _ in range(round(REJOIN_ANSWER_S / 0.1) + 2):
+        w.step()
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "did not answer the clear check" in ev.detail
+
+
+def test_no_clear_point_before_the_line_end_is_uncleaned():
+    w = World(params=_rejoin())
+    k, a, b, _ = _east(w)
+    span = math.dist(a, b)
+    w.pos[CLEANER_NAME] = w.at(a, b, span - 0.2)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, span - 0.05), "unknown"))
+    w.state[CLEANER_NAME] = "MOVING"
+    assert not _asks(w)
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "and no clear point beyond the box on the line, box at (" in ev.detail
+
+
+def test_a_late_answer_for_an_old_check_is_ignored():
+    w = World(params=_rejoin())
+    _blocked_on_line(w)
+    first = _asks(w)[-1]
+    _answer(w, BLOCKED_AT)
+    _answer(w, CLEAR, first)  # 이미 답한 번호
+    assert not w.events("CLEAN_REJOIN") and w.job.rejoin.check == _asks(w)[-1].check_id
+
+
+# ---- 복귀 ----
+def test_a_clear_point_becomes_the_line_start_by_a_nav_goal_then_the_rest_follows():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    ask = _asks(w)[-1]
+    leg, cmd = _go(w)
+    assert leg.line == k and (cmd.x, cmd.y) == pytest.approx((ask.x, ask.y))
+    [skip] = _ev(w, "CLEAN_LINE_SKIPPED", k)
+    assert "0.20 m skipped around the box, box at (" in skip.detail
+    assert len(_ev(w, "CLEAN_REJOIN", k)) == 1 and not w.job.uncleaned
+    w.pos[CLEANER_NAME] = (cmd.x, cmd.y)
+    w.finish(cmd.goal_id)
+    w.step()
+    line = w.job.leg
+    assert line.kind == LINE and line.line == k and line.points[-1] == pytest.approx(b)
+    assert w.job.rejoin is None
+
+
+def test_a_blocked_rejoin_leg_looks_beyond_the_newly_seen_face():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    _, cmd = _go(w)
+    seen = w.at(a, b, 0.32)
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(23):
+        w.step(obstacle=(*seen, "unknown"))
+    w.state[CLEANER_NAME] = "MOVING"
+    assert len(_ev(w, "CLEAN_REJOIN_MOVE", k)) == 1
+    ask = _asks(w)[-1]
+    assert _s_of(a, b, (ask.x, ask.y)) == pytest.approx(0.32 + w.params.check_radius_m, abs=1e-6)
+    _answer(w, CLEAR)
+    skips = _ev(w, "CLEAN_LINE_SKIPPED", k)
+    assert len(skips) == 2 and "0.12 m skipped" in skips[1].detail  # 0.30 → 0.42, 겹치지 않음
+
+
+def test_a_face_seen_off_the_line_moves_one_cell_only():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    _, cmd = _go(w)
+    off = (w.at(a, b, 0.4)[0], a[1] + 0.3)
+    w.state[CLEANER_NAME] = "BLOCKED"
+    for _ in range(23):
+        w.step(obstacle=(*off, "unknown"))
+    ask = _asks(w)[-1]
+    step = w.t._clean_plan.grid.res
+    assert _s_of(a, b, (ask.x, ask.y)) == pytest.approx(0.30 + step, abs=1e-6)
+    assert off not in w.job.boxes
+
+
+def test_after_the_moves_a_failed_rejoin_leg_is_a_failed_start_leg():
+    w = World(params=_rejoin(clean_box_rejoin_moves=0))
+    k, a, b = _blocked_on_line(w)
+    _, cmd = _go(w)
+    w.finish(cmd.goal_id, False, "NAV_FAILED")
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert ev.detail.startswith(f"line {k} ({cmd.x:.3f}, {cmd.y:.3f})")
+    assert "Nav2 goal to the line start failed" in ev.detail and ", box at (" in ev.detail
+    assert not w.events("CLEAN_REJOIN_MOVE") and w.job.rejoin is None
+
+
+def test_with_retry_on_a_failed_rejoin_leg_waits_for_the_lap_end():
+    w = World(params=_rejoin(clean_box_rejoin_moves=0, clean_box_retry=True))
+    k, _, _ = _blocked_on_line(w)
+    _, cmd = _go(w)
+    w.finish(cmd.goal_id, False, "NAV_FAILED")
+    assert w.job.retry == [k] and not _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+
+
+def test_a_rejoined_line_blocked_again_is_uncleaned():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    _, cmd = _go(w)
+    w.pos[CLEANER_NAME] = (cmd.x, cmd.y)
+    w.finish(cmd.goal_id)
+    w.step()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.38)
+    n = len(_asks(w))
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.48), "unknown"))
+    assert len(_asks(w)) == n
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert ev.detail.startswith(f"line {k} ({w.at(a, b, 0.38)[0]:.3f}")
+
+
+def test_a_new_lap_forgets_the_rejoin():
+    w = World(params=_rejoin())
+    _blocked_on_line(w)
+    job = w.job
+    w.t._clean_start_lap(w.t._robots[CLEANER_NAME], job, w.now + 1.0)
+    assert job.rejoin is None and job.rejoined == []
+
+
+def test_mark_book_checks_still_reach_the_mark_book():
+    w = World(params=_rejoin())
+    _blocked_on_line(w)
+    assert w.t._rejoin_answer(CLEANER_NAME, 1, CLEAR) is False

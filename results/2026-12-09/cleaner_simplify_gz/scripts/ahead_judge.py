@@ -11,6 +11,8 @@ lapm 상자 없음 + main 값(덮음 비교 기준). 1단계(기준 문서 5절)
 A3는 SKIP_OK[칸]만 허용하고(boxf는 줄 6 · 7), boxf A4는 못 닦은 줄 밖의 모든 줄이 CLEAN_LINE_DONE이어야 한다.
 1단계 고침 2(기준 문서 6절): boxr · lapr는 1단계 값 + 바퀴 끝 재시도이고 boxf · lapf와 같은 항목으로 판정한다.
 바퀴 끝 재시도로 닦은 줄은 CLEAN_LINE_UNCLEANED가 없으니 못 닦은 줄이 아니다.
+2단계 줄 복귀(기준 문서 7절): boxj는 1단계 고침 2 값 + 줄 복귀이고 boxr 항목으로 판정하되, A3는 상자 줄(줄 6)이
+못 닦음에 없어도 된다(못 닦은 줄이 SKIP_OK 안이면 합격). 건너뛴 구간(CLEAN_LINE_SKIPPED)과 복귀 횟수는 적기만 한다.
 항목(합격 True · 불합격 False · 판정 못 함 None):
 - V 유효: 실시간 비 ≥ 0.9. 못 재거나 boxa 상자 모델 자세가 없거나 놓은 자리와 0.01 m 밖이면 실행기는 실패로 센다
   (gzrun_lib classify: 같은 실패 두 번이면 칸을 멈춤). 실시간 비 < 0.9만 무효(같은 이름으로 다시).
@@ -28,7 +30,7 @@ A3는 SKIP_OK[칸]만 허용하고(boxf는 줄 6 · 7), boxf A4는 못 닦은 �
   L2 바퀴 끝: 바퀴 1의 CLEAN_LAP_DONE이 900 s 안, CLEAN_STUCK 0.
 종합(--full이면 --groups의 빠진 종합은 판정 못 함): G-A = boxa 유효 판 NEED_A 개가 모두 합격. G-L = lapa 유효 판
 NEED_L 개가 L1 · L2 합격이고 lapa 참 덮음 평균 ≥ lapm 참 덮음 평균(lapm은 L2 합격 유효 판 NEED_M 개).
-G-F · G-LF는 boxf · lapf로, G-R · G-LR는 boxr · lapr로 같은 셈. 무효 판은 세지 않는다.
+G-F · G-LF는 boxf · lapf로, G-R · G-LR는 boxr · lapr로, G-J는 boxj로 같은 셈. 무효 판은 세지 않는다.
 """
 from __future__ import annotations
 
@@ -53,16 +55,20 @@ TRUTH_GAP_S = 0.5  # 상자가 놓인 동안 참 자세 간격 상한(약 25 Hz,
 CLEANER = scenes.CLEANER
 STATE_TOPIC = f"/{CLEANER}/state"
 BOX_KEYS = ("A1_contact_0", "A2_blocked_at_box", "A3_line_skipped", "A4_rest_to_end", "A5_stuck_0")
-EARLY = {"boxa": BOX_KEYS, "boxf": BOX_KEYS, "boxr": BOX_KEYS, "lapa": ("L1_false_blocked_0", "L2_lap_done"),
+EARLY = {"boxa": BOX_KEYS, "boxf": BOX_KEYS, "boxr": BOX_KEYS, "boxj": BOX_KEYS,
+         "lapa": ("L1_false_blocked_0", "L2_lap_done"),
          "lapf": ("L1_false_blocked_0", "L2_lap_done"), "lapr": ("L1_false_blocked_0", "L2_lap_done"),
          "lapm": ("L2_lap_done",)}
 # 못 닦아도 되는 줄: boxa는 상자 줄만. boxf 카트(y 0.588~0.688)는 줄 7(y 0.537) 몸 띠(반폭 0.056)와 5 mm 겹친다
-SKIP_OK = {"boxa": {BOX_LINE}, "boxf": {BOX_LINE, 7}, "boxr": {BOX_LINE, 7}}
+SKIP_OK = {"boxa": {BOX_LINE}, "boxf": {BOX_LINE, 7}, "boxr": {BOX_LINE, 7}, "boxj": {BOX_LINE, 7}}
+REJOIN_CELLS = ("boxj",)  # 상자 줄을 이어 닦을 수 있는 칸(A3가 상자 줄의 못 닦음을 요구하지 않음)
+REST_CELLS = ("boxf", "boxr", "boxj")  # A4가 못 닦은 줄 밖의 모든 줄의 CLEAN_LINE_DONE을 요구하는 칸
 N_LINES = 14  # v7 청소 줄 수
 # 종합: 이름 -> (종류, 칸)
 GROUPS = {"G-A": ("box", "boxa"), "G-F": ("box", "boxf"), "G-L": ("lap", "lapa"), "G-LF": ("lap", "lapf"),
-          "G-R": ("box", "boxr"), "G-LR": ("lap", "lapr")}
+          "G-R": ("box", "boxr"), "G-LR": ("lap", "lapr"), "G-J": ("box", "boxj")}
 DONE = re.compile(r"^line (\d+) \(")
+SKIPPED = re.compile(r"^line (\d+) \(.*\), ([0-9.]+) m skipped around the box")
 
 
 def blocked_starts(states):
@@ -118,6 +124,10 @@ def facts_of(run, cell, truth, events, pairs, mover, states, lines=None, end_why
     lap = events if k_lap is None else events[:k_lap]
     f["done_lines"] = sorted({int(m.group(1)) for _, c, s, d in lap
                               if c == "CLEAN_LINE_DONE" and s == CLEANER and (m := DONE.match(d))})
+    f["skipped_parts"] = [(int(m.group(1)), float(m.group(2))) for _, c, s, d in lap
+                          if c == "CLEAN_LINE_SKIPPED" and s == CLEANER and (m := SKIPPED.match(d))]
+    f["n_rejoin"] = sum(1 for _, c, s, _ in lap if c == "CLEAN_REJOIN" and s == CLEANER)
+    f["n_rejoin_move"] = sum(1 for _, c, s, _ in lap if c == "CLEAN_REJOIN_MOVE" and s == CLEANER)
     f["blocked_gap"], f["blocked_after_place"], f["uncleaned_far"], f["truth_max_gap"] = None, False, [], None
     b = f["box"]
     if cell in scenes.NO_BOX_CELLS or b["model_xy"] is None or b["placed"] is None:
@@ -171,9 +181,9 @@ def judge(f):
                                   None if g is None else 0 < g <= BOX_NEAR_M)
         skipped = set(f["uncleaned_lines"])
         c["A3_line_skipped"] = (None if ev_missing or f["uncleaned_bad_detail"] else
-                                BOX_LINE in skipped and skipped <= SKIP_OK[f["cell"]])
-        # boxf · boxr: 못 닦은 줄 밖의 줄은 모두 끝까지 닦았다(CLEAN_LINE_DONE)
-        rest_done = f["cell"] not in ("boxf", "boxr") or set(f["done_lines"]) | skipped >= set(range(N_LINES))
+                                (BOX_LINE in skipped or f["cell"] in REJOIN_CELLS) and skipped <= SKIP_OK[f["cell"]])
+        # boxf · boxr · boxj: 못 닦은 줄 밖의 줄은 모두 끝까지 닦았다(CLEAN_LINE_DONE)
+        rest_done = f["cell"] not in REST_CELLS or set(f["done_lines"]) | skipped >= set(range(N_LINES))
         c["A4_rest_to_end"] = (None if ev_missing else
                                False if not _lap_in_time(f) or f["uncleaned_resent"] or not rest_done else
                                None if f["uncleaned_bad_detail"] else True)
@@ -259,7 +269,8 @@ def main():
     ap.add_argument("--check", action="store_true", help="무효 판이면 끝 코드 3")
     ap.add_argument("--early", action="store_true", help="같은 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5")
     ap.add_argument("--full", action="store_true", help="--groups 중 빠진 종합을 판정 못 함으로 센다")
-    ap.add_argument("--groups", default="G-A,G-L", help="이번 묶음의 종합(쉼표로). 1단계는 G-F,G-LF, 고침 2는 G-R,G-LR")
+    ap.add_argument("--groups", default="G-A,G-L",
+                    help="이번 묶음의 종합(쉼표로). 1단계는 G-F,G-LF, 고침 2는 G-R,G-LR, 2단계는 G-J")
     a = ap.parse_args()
     groups = tuple(g for g in a.groups.split(",") if g)
     if not groups or any(g not in GROUPS for g in groups):
@@ -289,7 +300,8 @@ def main():
                           "clean_stuck": f["clean_stuck"], "lap_done": f["lap_done"],
                           "lap_time": _r(f["lap_time"], 1),
                           "n_box_backup": f["n_box_backup"], "coverage_reported": f["coverage_reported"],
-                          "coverage_truth": _r(f["coverage_truth"], 4)}, ensure_ascii=False))
+                          "coverage_truth": _r(f["coverage_truth"], 4), "skipped_parts": f["skipped_parts"],
+                          "n_rejoin": f["n_rejoin"], "n_rejoin_move": f["n_rejoin_move"]}, ensure_ascii=False))
     if a.early:
         broken = early_broken(rows)
         print(json.dumps({"early_stop": broken}, ensure_ascii=False))
@@ -299,7 +311,8 @@ def main():
                           encoding="utf-8")
     overall = overall_of(rows, full=a.full, groups=groups)
     print(json.dumps({"overall": {k: list(v) for k, v in overall.items()},
-                      "need": {"boxa": NEED_A, "boxf": NEED_A, "boxr": NEED_A, "lapa": NEED_L, "lapf": NEED_L,
+                      "need": {"boxa": NEED_A, "boxf": NEED_A, "boxr": NEED_A, "boxj": NEED_A, "lapa": NEED_L,
+                               "lapf": NEED_L,
                                "lapr": NEED_L, "lapm": NEED_M}},
                      ensure_ascii=False))
     verdicts = [v[0] for v in overall.values()]
