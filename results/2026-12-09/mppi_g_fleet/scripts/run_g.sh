@@ -191,11 +191,17 @@ names_free() {
 
 # 판을 차례로 돈다. 끝 코드는 파일 머리의 끝 코드와 같다
 run_all() {
-  local n attempt used check rc orc status=0 gstall sf
+  local n attempt used check rc orc status=0 gstall sf stop
   for n in "$@"; do
     # 같은 장면의 g 칸 멈춤 판은 파일에 남겨 사슬을 다시 띄워도 이어서 센다
-    sf=$R/gstall_${n%%_*}.txt
+    sf=$R/gstall_${n%%_*}.txt stop=$R/stop_${n%%_*}.txt
     gstall=$(sort -u "$sf" 2>/dev/null | grep -c .)
+    # 이미 조기 종료한 장면(접촉, 멈춤 두 판)은 다시 띄워도 더 돌지 않는다
+    if [ -s "$stop" ] || [ "$gstall" -ge 2 ]; then
+      echo "$n: EARLY STOP (earlier): $(cat "$stop" 2>/dev/null || echo "g stalls $gstall"), not run" \
+        | tee -a "$R/rtf_runs.txt"
+      return 4
+    fi
     used=$(ls -d "$R/$n".discard_* 2>/dev/null | wc -l)
     if [ "$used" -ge 3 ]; then
       echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; continue
@@ -210,6 +216,7 @@ run_all() {
         3) mv "$R/$n" "$R/$n.discard_$(date +%m%d_%H%M%S)_$attempt"
            if [ "$attempt" = 3 ]; then echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; fi ;;
         4) echo "$n: EARLY STOP: contact in a g run, the rest of this scene is not run" | tee -a "$R/rtf_runs.txt"
+           echo "contact in $n" >> "$stop"
            return 4 ;;
         5) echo "$n: SETUP ERROR: G did not run in a g run, or G is in an rpp run (criteria 3), stopping" \
              | tee -a "$R/rtf_runs.txt"
@@ -219,6 +226,7 @@ run_all() {
            if [ "$gstall" -ge 2 ]; then
              echo "$n: EARLY STOP: second g run with a 10 s stall in this scene, the rest of this scene is not run" \
                | tee -a "$R/rtf_runs.txt"
+             echo "second g stall in $n" >> "$stop"
              return 4
            fi
            break ;;

@@ -465,14 +465,15 @@ def g_setup_ok(f) -> bool:
 
 
 def check_code(f) -> int:
-    """--check 끝 코드: 4 G가 돈 g 칸 판에 접촉(버릴 판이어도, 조기 종료), 3 버릴 판, 5 설정 오류(G 안 돎 · rpp에 G),
+    """--check 끝 코드(이 차례로): 5 설정 오류(G 안 돎 · rpp에 G, 버릴 판이어도), 4 g 칸 판에 접촉(버릴 판이어도, 조기 종료),
+    3 버릴 판,
     6 유효한 g 칸 판에 10 s 멈춤(실행기가 두 판째에 멈춘다), 0 그 밖."""
-    if f["cell"] == "g" and f["contacts"] and g_setup_ok(f):
+    if not g_setup_ok(f):
+        return 5
+    if f["cell"] == "g" and f["contacts"]:
         return 4
     if discard(f):
         return 3
-    if not g_setup_ok(f):
-        return 5
     if f["cell"] == "g" and f.get("stalls_10s"):
         return 6
     return 0
@@ -621,10 +622,14 @@ def main():
     a = ap.parse_args()
     kept, gone, rows = [], [], []
     for run in a.runs:
-        if a.check and (why := pre_discard(run)):
-            print(json.dumps({"run": run.name, "rtf": None, "discard": why}, ensure_ascii=False))
-            sys.exit(3)
-        f = load(run)
+        try:
+            f = load(run)
+        except Exception:
+            # bag을 못 읽을 때만 bag 없이 아는 버릴 까닭으로 버린다(비정상 끝이어도 먼저 bag을 읽어 접촉을 센다)
+            if a.check and (why := pre_discard(run)):
+                print(json.dumps({"run": run.name, "rtf": None, "discard": why}, ensure_ascii=False))
+                sys.exit(3)
+            raise
         why = discard(f)
         if a.check:
             print(json.dumps({"run": run.name, "rtf": f["rtf"], "contacts": f["contacts"], "discard": why},

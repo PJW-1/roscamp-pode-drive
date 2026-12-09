@@ -505,8 +505,11 @@ def test_an_rpp_run_with_g_in_the_log_is_a_setup_error():
     assert gm.check_code(_ok(cell="rpp", mppi_log=None)) == 5
 
 
-def test_a_discarded_run_is_discarded_before_the_setup_check():
-    assert gm.check_code(_ok(rtf=0.5, mppi_log=None)) == 3
+def test_the_setup_check_comes_before_the_discard():
+    # 기준 3절 · 5절: 설정 오류는 버릴 판이어도 첫 번에 사슬을 멈춘다(12-09 재검토 2차)
+    assert gm.check_code(_ok(rtf=0.5, mppi_log=None)) == 5
+    assert gm.check_code(_ok(rtf=0.5, param_plugins={}, param_settle={})) == 5
+    assert gm.check_code(_ok(rtf=0.5)) == 3
 
 
 def test_a_g_stall_gives_its_own_code_and_a_contact_wins():
@@ -631,3 +634,61 @@ def test_run_all_keeps_the_g_stall_count_across_restarts(tmp_path):
     assert "rc=4" in r.stdout, r.stdout + r.stderr
     assert (tmp_path / "order").read_text().split() == ["fleet8_g_2"]
     assert (tmp_path / "gstall_fleet8.txt").read_text().split() == ["fleet8_g_1", "fleet8_g_2"]
+
+
+# ---- 12-09 Codex 재검토 2차 반영 ----
+def _main(monkeypatch, run_dir, load=None, pre=None):
+    if load is not None:
+        monkeypatch.setattr(gm, "load", load)
+    if pre is not None:
+        monkeypatch.setattr(gm, "pre_discard", pre)
+    monkeypatch.setattr(sys, "argv", ["g_metrics.py", "--check", str(run_dir)])
+    with pytest.raises(SystemExit) as e:
+        gm.main()
+    return e.value.code
+
+
+def test_check_reads_the_bag_even_for_an_abnormal_end(monkeypatch, tmp_path):
+    # 비정상 끝 · MEMSTOP이어도 bag을 읽어 G가 돈 판의 접촉을 놓치지 않는다
+    f = _ok(end_why="interrupted", memstop=True, contacts=1)
+    assert _main(monkeypatch, tmp_path, load=lambda run: f, pre=lambda run: ["interrupted"]) == 4
+    assert _main(monkeypatch, tmp_path, load=lambda run: {**f, "contacts": 0},
+                 pre=lambda run: ["interrupted"]) == 3
+
+
+def test_check_falls_back_to_discard_only_when_the_bag_cannot_be_read(monkeypatch, tmp_path):
+    def broken(run):
+        raise RuntimeError("bag unreadable")
+    assert _main(monkeypatch, tmp_path, load=broken, pre=lambda run: ["memstop"]) == 3
+    with pytest.raises(RuntimeError):
+        _main(monkeypatch, tmp_path, load=broken, pre=lambda run: [])
+
+
+def test_judge_does_not_blame_g_for_a_run_where_g_did_not_run():
+    bad = {**row("fleet8_g_2", contacts=1, stalls=1), "param_plugins": {}}
+    rows = [row("fleet8_g_1"), row("fleet8_rpp_1"), bad]
+    v, items = verdict(rows)
+    assert v == judge.UNKNOWN and "J1" not in items and "J4" not in items
+    extra = [{**row("fleet8_g_6", contacts=1), "param_settle": {}}]
+    v, items = judge.judge("fleet8", full(), [], extra)
+    assert "J1" not in items or items["J1"] != judge.FAIL
+
+
+def test_run_all_refuses_a_scene_already_stopped(tmp_path):
+    (tmp_path / "gstall_fleet8.txt").write_text("fleet8_g_1\nfleet8_g_2\n")
+    script = (f"R='{tmp_path}'; "
+              "one() { echo \"$1\" >> \"$R/order\"; return 0; }; metrics() { return 0; }; "
+              "run_all fleet8_g_3 fleet8_rpp_3; echo rc=$?")
+    r = bash_lib(script, tmp_path)
+    assert "rc=4" in r.stdout and not (tmp_path / "order").exists(), r.stdout + r.stderr
+
+
+def test_run_all_remembers_a_contact_stop(tmp_path):
+    script = (f"R='{tmp_path}'; "
+              "one() { mkdir -p \"$R/$1\"; echo \"$1\" >> \"$R/order\"; return 0; }; "
+              "metrics() { case $2 in *_g_2) return 4 ;; *) return 0 ;; esac; }; "
+              "run_all fleet8_g_2 fleet8_rpp_2; echo rc=$?; run_all fleet8_rpp_2 fleet8_g_3; echo rc=$?")
+    r = bash_lib(script, tmp_path)
+    assert r.stdout.splitlines().count("rc=4") == 2, r.stdout + r.stderr
+    assert (tmp_path / "order").read_text().split() == ["fleet8_g_2"]
+    assert "fleet8_g_2" in (tmp_path / "stop_fleet8.txt").read_text()

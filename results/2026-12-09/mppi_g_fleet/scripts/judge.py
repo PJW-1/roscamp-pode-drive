@@ -61,12 +61,14 @@ def judge(scene, rows, out, discarded_contacts=()):
                f"{[r['run'] for r in rpp]}")
     items = {}
     gc = [r["contacts"] for r in g]
-    touched = [r["run"] for r in g if r["contacts"]] + [r["run"] for r in discarded_contacts]
+    # 불합격 근거는 G가 실제로 돈 판에서만 센다(설정이 어긋난 판은 아래에서 판정 못 함)
+    ran = [r for r in g if g_setup_ok(r)]
+    touched = [r["run"] for r in ran if r["contacts"]] + [r["run"] for r in discarded_contacts if g_setup_ok(r)]
     if touched:
         out.append(f"J1 접촉: g 칸 접촉 판 {touched} -> 불합격(조기 종료, 판 수와 무관, 버린 판 포함)")
         items["J1"] = FAIL
         return FAIL, items
-    stalled = [r["run"] for r in g if r.get("stalls_10s")]
+    stalled = [r["run"] for r in ran if r.get("stalls_10s")]
     if stalled:
         out.append(f"J4 10 s 멈춤: g 칸 멈춤 판 {stalled} -> 불합격(판 수와 무관)")
         items["J4"] = FAIL
