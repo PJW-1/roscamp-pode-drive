@@ -1207,7 +1207,8 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+            "pode/pode_delay_comp")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1517,8 +1518,59 @@ def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
     assert "mppi_timed" in _constant("NAV2_ARGS")
 
 
+# ---- 실물 G 판: MPPI_G=1 -> mppi_g:=true (L1 + G를 더하고 기본 controller는 RPP 그대로) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"MPPI_G": ""}, []), ({"MPPI_G": "0"}, []),
+                                         ({"MPPI_G": "1"}, ["mppi_g:=true"])])
+def test_start_mppi_g(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_g:=")] == want
+    assert not [a for a in args if a.startswith("mppi_timed:=")]  # 트리는 바꾸지 않는다
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi_g(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI_G": value})
+    assert run.returncode == 2 and "bad MPPI_G" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("other", ["MPPI", "CLEANER"])
+def test_start_refuses_mppi_g_with_mppi_or_the_cleaner(tmp_path, other):
+    # MPPI=1은 기본 controller를 MPPI로 바꾸므로, G 판(기본 RPP)과 함께 켜지 않는다
+    run, args = _start_args(tmp_path, {"MPPI_G": "1", other: "1"})
+    assert run.returncode == 2 and "MPPI_G=1" in run.stdout and other in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_mppi_g(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_G="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_g_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch6", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_g"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_g" in _constant("NAV2_ARGS")
+
+
 def test_deploy_copies_the_timing_shim_package():
     assert "pode/pode_timing_shim" in _deploy_packages()
+
+
+def test_deploy_copies_the_delay_comp_package():
+    # 실물 G 판(FollowPathMPPI_G)이 DelayCompShim을 불러온다
+    assert "pode/pode_delay_comp" in _deploy_packages()
 
 
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
@@ -1667,3 +1719,126 @@ def test_launch_hands_loc_trust_to_pode_fsm(value):
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["loc_trust"] == value
+
+
+# ---- 넘김 정착: MPPI_G=1 MPPI_G_SETTLE=1 -> mppi_g_settle:=true (MPPI_G=1과 함께만) ----
+@pytest.mark.parametrize("extra, want", [({"MPPI_G": "1"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": ""}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": "0"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": "1"},
+                                          ["mppi_g_settle:=true"])])
+def test_start_mppi_g_settle(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_g_settle:=")] == want
+    assert [a for a in args if a.startswith("mppi_g:=")] == ["mppi_g:=true"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"MPPI_G_SETTLE": "0"}])
+def test_start_without_settle_passes_the_same_args(tmp_path, extra):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    run, args = _start_args(tmp_path / "a", {"MPPI_G": "1", **extra})
+    run0, args0 = _start_args(tmp_path / "b", {"MPPI_G": "1"})
+    assert run.returncode == run0.returncode == 0
+    assert args == args0
+
+
+@pytest.mark.parametrize("extra", [{"MPPI_G_SETTLE": "1"}, {"MPPI_G_SETTLE": "1", "MPPI_G": "0"},
+                                   {"MPPI_G_SETTLE": "1", "MPPI": "1"}])
+def test_start_refuses_settle_without_mppi_g(tmp_path, extra):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and "MPPI_G_SETTLE=1 needs MPPI_G=1" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi_g_settle(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI_G": "1", "MPPI_G_SETTLE": value})
+    assert run.returncode == 2 and "bad MPPI_G_SETTLE" in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_mppi_g_settle(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_G_SETTLE="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_g_settle_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch7", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_g_settle"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_g_settle" in _constant("NAV2_ARGS")
+
+
+# ---- 잡음 다시 만들기: MPPI_G=1 MPPI_G_REGEN=1 -> mppi_g_regen:=true (MPPI_G=1과 함께만) ----
+@pytest.mark.parametrize("extra, want", [({"MPPI_G": "1"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_REGEN": ""}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_REGEN": "0"}, []),
+                                         ({"MPPI_G": "1", "MPPI_G_REGEN": "1"},
+                                          ["mppi_g_regen:=true"]),
+                                         ({"MPPI_G": "1", "MPPI_G_SETTLE": "1",
+                                           "MPPI_G_REGEN": "1"}, ["mppi_g_regen:=true"])])
+def test_start_mppi_g_regen(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_g_regen:=")] == want
+    assert [a for a in args if a.startswith("mppi_g:=")] == ["mppi_g:=true"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"MPPI_G_REGEN": ""}, {"MPPI_G_REGEN": "0"}])
+def test_start_without_regen_passes_the_same_args(tmp_path, extra):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    base = {"MPPI_G": "1", "MPPI_G_SETTLE": "1"}
+    run, args = _start_args(tmp_path / "a", {**base, **extra})
+    run0, args0 = _start_args(tmp_path / "b", base)
+    assert run.returncode == run0.returncode == 0
+    assert args == args0
+
+
+@pytest.mark.parametrize("extra", [{"MPPI_G_REGEN": "1"}, {"MPPI_G_REGEN": "1", "MPPI_G": "0"},
+                                   {"MPPI_G_REGEN": "1", "MPPI": "1"}])
+def test_start_refuses_regen_without_mppi_g(tmp_path, extra):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and "MPPI_G_REGEN=1 needs MPPI_G=1" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi_g_regen(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI_G": "1", "MPPI_G_REGEN": value})
+    assert run.returncode == 2 and "bad MPPI_G_REGEN" in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_mppi_g_regen(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_G_REGEN="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_g_regen_default_false_and_logs_it():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument, LogInfo
+    spec = importlib.util.spec_from_file_location("real_pode_launch8", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    entities = mod.generate_launch_description().entities
+    decl = [a for a in entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_g_regen"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_g_regen" in _constant("NAV2_ARGS")
+    msgs = ["".join(getattr(t, "text", "") for t in a.msg)
+            for a in entities if isinstance(a, LogInfo)]
+    assert any(m.startswith("real_pode: MPPI G regen on") for m in msgs)

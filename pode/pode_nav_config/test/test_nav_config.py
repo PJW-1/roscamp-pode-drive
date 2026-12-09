@@ -709,10 +709,13 @@ def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
     assert controller.get("default_controller") == "FollowPathGoal"
     assert controller.get("topic_name") == "controller_selector"
     repo = PKG.parents[1]
+    # bench_node는 시뮬에서 고르고, test_bag_record는 G 실물 판 bag에 그 토픽을 담는지만 본다
+    allowed = {(repo / "tools" / "nav_bench" / "bench_node.py").resolve(),
+               (repo / "tools" / "test" / "test_bag_record.py").resolve()}
     talkers = [path for top in ("pc", "pode", "sim", "tools")
                for path in (repo / top).rglob("*.py")
                if path.resolve() != Path(__file__).resolve()
-               and path.resolve() != (repo / "tools" / "nav_bench" / "bench_node.py").resolve()
+               and path.resolve() not in allowed
                and "controller_selector" in path.read_text(encoding="utf-8", errors="ignore")]
     assert talkers == []
 
@@ -884,3 +887,130 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- 실물 G 판(MPPI_G=1): L1(FollowPathMPPI)과 지연 보상 G(FollowPathMPPI_G)를 함께, 기본은 RPP ----
+SIM_G = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_0b6.yaml")
+                       .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][
+    "FollowPathMPPI_G"]
+
+
+def _g(data=None):
+    return owners.with_mppi_g(copy.deepcopy(data or PARAMS))["controller_server"][
+        "ros__parameters"]
+
+
+def test_mppi_g_adds_l1_then_g_last_and_leaves_the_other_controllers():
+    before = params("controller_server")
+    after = _g()
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowPathMPPI",
+                                           "FollowPathMPPI_G"]
+    names = ("controller_plugins", "FollowPathMPPI", "FollowPathMPPI_G")
+    assert {k: v for k, v in after.items() if k not in names} \
+        == {k: v for k, v in before.items() if k not in names}
+
+
+def test_mppi_g_keeps_the_l1_block_of_the_l1_run():
+    # L1 값은 12-02 실물 L1(MPPI=1)과 같다
+    assert _g()["FollowPathMPPI"] == _timed()["FollowPathMPPI"]
+
+
+def test_the_real_g_differs_from_the_real_l1_only_in_the_delay_comp_keys():
+    server = _g()
+    l1, g = server["FollowPathMPPI"], server["FollowPathMPPI_G"]
+    assert set(g) - set(l1) == {"inner_controller", "delay_comp_enabled", "delay_comp_delay_s",
+                                "delay_comp_tau_s", "delay_comp_use_stamp_age"}
+    assert {k for k in l1 if l1[k] != g[k]} == {"timed_controller"}
+    assert g["primary_controller"] == "pode_timing_shim::TimingShim"
+    assert g["timed_controller"] == "pode_delay_comp::DelayCompShim"
+    assert g["inner_controller"] == "nav2_mppi_controller::MPPIController"
+    assert (g["delay_comp_enabled"], g["delay_comp_delay_s"], g["delay_comp_tau_s"],
+            g["delay_comp_use_stamp_age"]) == (True, 0.055, 0.065, True)
+    assert g["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
+
+
+def test_the_real_g_is_the_sim_g_block():
+    assert _g()["FollowPathMPPI_G"] == SIM_G
+
+
+def test_the_real_g_follows_a_lower_followpath_speed():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"]["desired_linear_vel"] = 0.08
+    server = _g(data)
+    assert server["FollowPathMPPI"]["vx_max"] == server["FollowPathMPPI_G"]["vx_max"] == 0.08
+
+
+def test_adding_mppi_g_twice_lists_each_once():
+    data = copy.deepcopy(PARAMS)
+    owners.with_mppi_g(data)
+    again = owners.with_mppi_g(data)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowPathMPPI") == 1
+    assert again["controller_plugins"].count("FollowPathMPPI_G") == 1
+    assert again["FollowPathMPPI"]["timed_controller"] == "nav2_mppi_controller::MPPIController"
+
+
+# ---- 넘김 정착(MPPI_G=1 MPPI_G_SETTLE=1): G의 DelayCompShim에 정착만 켠다 ----
+def _g_settle(data=None):
+    return owners.with_mppi_g_settle(owners.with_mppi_g(copy.deepcopy(data or PARAMS)))[
+        "controller_server"]["ros__parameters"]
+
+
+def test_settle_differs_from_the_real_g_only_in_the_settle_switch():
+    g, gs = _g(), _g_settle()
+    assert {k: v for k, v in gs.items() if k != "FollowPathMPPI_G"} \
+        == {k: v for k, v in g.items() if k != "FollowPathMPPI_G"}
+    block = gs["FollowPathMPPI_G"]
+    assert set(block) - set(g["FollowPathMPPI_G"]) == {"delay_comp_settle_enabled"}
+    assert block["delay_comp_settle_enabled"] is True
+    assert {k: v for k, v in block.items() if k != "delay_comp_settle_enabled"} \
+        == g["FollowPathMPPI_G"]
+    # 나머지 정착 값은 DelayCompShim 기본값(0.3 · 0.4 · 2.0 · 0.075)을 쓴다: 따로 적지 않는다
+    assert not [k for k in block if k.startswith("delay_comp_settle_") and
+                k != "delay_comp_settle_enabled"]
+
+
+def test_the_real_g_without_settle_has_no_settle_key():
+    assert not [k for k in _g()["FollowPathMPPI_G"] if k.startswith("delay_comp_settle")]
+
+
+def test_settle_without_the_real_g_is_refused():
+    with pytest.raises(ValueError, match="mppi_g_settle needs mppi_g"):
+        owners.with_mppi_g_settle(copy.deepcopy(PARAMS))
+
+
+# ---- 잡음 다시 만들기(MPPI_G=1 MPPI_G_REGEN=1): controller 목록의 MPPI 블록 모두에 regen ----
+MPPI_BLOCKS = ("FollowPathMPPI", "FollowPathMPPI_G")
+
+
+def _g_regen(settle=False):
+    data = owners.with_mppi_g(copy.deepcopy(PARAMS))
+    if settle:
+        owners.with_mppi_g_settle(data)
+    return owners.with_mppi_g_regen(data)["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("settle", [False, True])
+def test_regen_differs_from_its_base_only_in_regenerate_noises_of_mppi_blocks(settle):
+    base = _g_settle() if settle else _g()
+    regen = _g_regen(settle)
+    assert regen["controller_plugins"] == base["controller_plugins"]
+    assert {k: v for k, v in regen.items() if k not in MPPI_BLOCKS} \
+        == {k: v for k, v in base.items() if k not in MPPI_BLOCKS}
+    for name in MPPI_BLOCKS:
+        assert base[name]["regenerate_noises"] is False
+        assert regen[name]["regenerate_noises"] is True
+        assert {k: v for k, v in regen[name].items() if k != "regenerate_noises"} \
+            == {k: v for k, v in base[name].items() if k != "regenerate_noises"}
+
+
+def test_regen_turns_on_every_listed_mppi_block_and_no_rpp():
+    regen = _g_regen()
+    on = [n for n in regen["controller_plugins"] if regen[n].get("regenerate_noises") is True]
+    assert on == list(MPPI_BLOCKS)
+
+
+def test_regen_without_the_real_g_is_refused():
+    with pytest.raises(ValueError, match="mppi_g_regen needs mppi_g"):
+        owners.with_mppi_g_regen(copy.deepcopy(PARAMS))
+    with pytest.raises(ValueError, match="mppi_g_regen needs mppi_g"):
+        owners.with_mppi_g_regen(owners.with_mppi_timed(copy.deepcopy(PARAMS)))

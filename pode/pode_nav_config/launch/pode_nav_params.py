@@ -125,6 +125,65 @@ def with_mppi_timed(data: dict) -> dict:
     return data
 
 
+# ---- 실물 G 판(MPPI_G=1): L1에 DelayCompShim을 끼운 FollowPathMPPI_G를 더한다 ----
+MPPI_G = "FollowPathMPPI_G"
+DELAY_COMP = "pode_delay_comp::DelayCompShim"
+# 시뮬 후보 G(tools/nav_bench/mppi_tune.py)와 같은 값. 시험이 시뮬 G 블록과 견준다
+DELAY_COMP_G = {"delay_comp_enabled": True, "delay_comp_delay_s": 0.055,
+                "delay_comp_tau_s": 0.065, "delay_comp_use_stamp_age": True}
+
+
+def with_mppi_g(data: dict) -> dict:
+    """with_mppi_timed의 L1(FollowPathMPPI)에 더해, 같은 블록에서 TimingShim과 MPPI 사이에만
+    DelayCompShim을 끼운 FollowPathMPPI_G를 controller 목록 끝에 더한다. 트리는 바꾸지 않는다."""
+    with_mppi_timed(data)
+    controllers = data["controller_server"]["ros__parameters"]
+    block = copy.deepcopy(controllers[MPPI])
+    block.update(DELAY_COMP_G, timed_controller=DELAY_COMP, inner_controller=MPPI_PLUGIN)
+    controllers[MPPI_G] = block
+    if MPPI_G not in controllers["controller_plugins"]:
+        controllers["controller_plugins"] = [*controllers["controller_plugins"], MPPI_G]
+    return data
+
+
+# ---- 넘김 정착(MPPI_G=1 MPPI_G_SETTLE=1): G의 DelayCompShim에 정착만 켠다(docs/mppi_settle_design_2026-12-04.md) ----
+# 나머지 정착 값(문턱 0.3 · 최대 0.4 s · 감속 2.0 · 빈틈 0.075 s)은 DelayCompShim 기본값 그대로다(시뮬 G_settle과 같다)
+DELAY_COMP_SETTLE = {"delay_comp_settle_enabled": True}
+
+
+def with_mppi_g_settle(data: dict) -> dict:
+    """with_mppi_g가 더한 FollowPathMPPI_G에 정착을 켠다. G가 없으면 거절한다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    if MPPI_G not in controllers.get("controller_plugins", []) or MPPI_G not in controllers:
+        raise ValueError("mppi_g_settle needs mppi_g (FollowPathMPPI_G is not there)")
+    controllers[MPPI_G].update(DELAY_COMP_SETTLE)
+    return data
+
+
+# ---- 잡음 다시 만들기(MPPI_G=1 MPPI_G_REGEN=1): controller 목록의 MPPI 블록 모두에 regen을 켠다 ----
+# 잡음 엔진은 프로세스에 하나라, regen 있는 MPPI와 없는 MPPI를 한 controller_server에 두지 않는다
+# (docs/tt74_real_criteria_2026-12-07.md 0절 2번)
+MPPI_REGEN = {"regenerate_noises": True}
+WRAPPER_KEYS = ("primary_controller", "timed_controller", "inner_controller")
+
+
+def _wraps_mppi(block) -> bool:
+    return isinstance(block, dict) and any(block.get(k) == MPPI_PLUGIN for k in WRAPPER_KEYS)
+
+
+def with_mppi_g_regen(data: dict) -> dict:
+    """with_mppi_g가 더한 controller 목록에서 MPPI를 품은 블록 모두에 regenerate_noises를 켠다.
+    G가 없으면 거절한다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    listed = controllers.get("controller_plugins", [])
+    if MPPI_G not in listed or MPPI_G not in controllers:
+        raise ValueError("mppi_g_regen needs mppi_g (FollowPathMPPI_G is not there)")
+    for name in listed:
+        if _wraps_mppi(controllers.get(name)):
+            controllers[name].update(MPPI_REGEN)
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:
