@@ -8,6 +8,7 @@
 #include <mutex>
 #include <string>
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "geometry_msgs/msg/twist_stamped.hpp"
 #include "nav2_core/controller.hpp"
@@ -68,6 +69,18 @@ protected:
   void settleFinish(double now, double w_pred, bool timeout, bool blocked);
   // 정착을 끝내고 이 시각까지 받은 명령으로는 시작하지 않는다(reset · cancel)
   void settleStop();
+  // 정착: 이 shim이 돌려준 명령을 남긴다(다음 주기 넘김 판단용)
+  void settleNoteOut(const geometry_msgs::msg::TwistStamped & out);
+  // 도착: s에서 (v, w)로 t초 굴린 자리들(1 cm · 0.05 rad 이하 간격)이 걸리지 않으면 참
+  bool rollFree(const State & s, double v, double w, double t);
+  // 도착 단계 판단과 명령. 도착 명령을 내면 참이고 out을 바꾼다
+  bool arriveStep(
+    double now, const State & s, const std::string & frame,
+    geometry_msgs::msg::TwistStamped & out);
+  // 도착 단계 한 주기(켰을 때만 부른다): 정착 명령을 낸 주기는 건너뛰고, 돌려줄 w를 남긴다
+  void arriveCycle(
+    bool settled, double now, const State & s, const std::string & frame,
+    geometry_msgs::msg::TwistStamped & out);
 
   std::string plugin_name_;
   rclcpp::Logger logger_{rclcpp::get_logger("DelayCompShim")};
@@ -112,6 +125,7 @@ protected:
     double dt{0.05};
   } settle_;
   std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros_;
+  std::shared_ptr<tf2_ros::Buffer> tf_;
   bool have_last_call_{false};
   double last_call_{0.0};
   double reset_time_{-1e300};
@@ -135,6 +149,34 @@ protected:
   double w_start_sum_{0.0};
   double w_end_sum_{0.0};
   std::string last_settle_line_;
+
+  // 도착 단계(docs/mppi_v2_criteria_2026-12-09.md 8절). 상태는 계산 스레드에서만 쓴다
+  struct Arrive
+  {
+    bool enabled{false};
+    double dist_m{0.15};
+    double min_v{0.08};
+    double scale_dist_m{0.10};
+    double rotate_min_angle{0.7};
+    double rotate_w{1.0};
+    double max_angular_accel{3.2};
+    double check_s{0.5};
+    double vx_max{0.12};
+    double wz_max{1.0};
+    double transform_tolerance{0.1};
+    double dt{0.05};
+  } arrive_;
+  bool have_goal_{false};
+  geometry_msgs::msg::PoseStamped goal_;
+  bool arrive_in_{false};  // 직전 주기가 도착 거리 안이었다
+  bool have_w_prev_{false};
+  double w_prev_{0.0};  // 직전 주기에 돌려준 w(가속 자르기용)
+  double w_prev_t_{0.0};
+  std::size_t arrive_entries_{0};
+  std::size_t arrive_cycles_{0};
+  std::size_t rotate_cycles_{0};
+  std::size_t arrive_blocked_{0};
+  std::string last_arrive_line_;
 };
 
 }  // namespace pode_delay_comp

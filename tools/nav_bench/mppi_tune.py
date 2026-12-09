@@ -59,6 +59,8 @@ CANDIDATES = {
     "A2_30": {"time_steps": 30},  # 내다보는 단계 1.5 s
     # Path 계열 critic 가운데 문턱이 0.25인 둘(PathFollow는 0.5라 그대로)
     "A2p": {"PathAlignCritic.threshold_to_consider": 0.10, "PathAngleCritic.threshold_to_consider": 0.10},
+    # DelayCompShim 도착 단계(기준 문서 8절). 수치는 코드 기본값
+    "A3": {"delay_comp_arrive_enabled": True},
 }
 
 

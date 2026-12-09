@@ -111,6 +111,7 @@ public:
   }
   const std::string & summaryLine() const {return last_summary_line_;}
   const std::string & settleLine() const {return last_settle_line_;}
+  const std::string & arriveLine() const {return last_arrive_line_;}
   // 시각 t에 명령 토픽으로 받은 것처럼 기록한다
   void inject(double t, double v, double w)
   {
@@ -1095,6 +1096,300 @@ TEST(Configure, RejectsBadSettleParameters)
   EXPECT_NO_THROW(shim.configure(node, "X", tf, nullptr));
 }
 
+// ---- 도착 단계(docs/mppi_v2_criteria_2026-12-09.md 8절) ----
+
+namespace
+{
+constexpr double kAccelStep = 3.2 * 0.05;  // 회전 가속 3.2 rad/s² × 주기 0.05 s
+}  // namespace
+
+class ArriveTest : public SettleTest
+{
+protected:
+  // 지연 0 · 나이 끔: 예측 구간 0이라 앞당긴 자세 = 받은 자세(1, 2, yaw 0.3)
+  void makeArrive(bool arrive = true, bool settle = false, std::vector<rclcpp::Parameter> extra = {})
+  {
+    const std::string n = kName;
+    std::vector<rclcpp::Parameter> p{{n + ".delay_comp_delay_s", 0.0},
+      {n + ".delay_comp_use_stamp_age", false}, {n + ".delay_comp_arrive_enabled", arrive}};
+    p.insert(p.end(), extra.begin(), extra.end());
+    makeSettle(settle, p);
+  }
+
+  // 받은 자세에서 거리 d, 방향 차이 alpha인 끝점을 가진 경로를 넘긴다
+  void goalAt(double d, double alpha, const std::string & frame = "odom")
+  {
+    nav_msgs::msg::Path path;
+    path.header.frame_id = frame;
+    path.poses.resize(2);
+    path.poses[0].pose.position.x = 1.0;
+    path.poses[0].pose.position.y = 2.0;
+    path.poses[1].pose.position.x = 1.0 + d * std::cos(0.3 + alpha);
+    path.poses[1].pose.position.y = 2.0 + d * std::sin(0.3 + alpha);
+    shim_->setPlan(path);
+  }
+};
+
+// R1: 끄면(기본) goal 안쪽에서도 안쪽 명령 그대로, 충돌 검사도 도착 줄도 없음
+TEST_F(ArriveTest, OffKeepsInnerCommand)
+{
+  makeArrive(false);
+  goalAt(0.05, 0.0);
+  EXPECT_TRUE(isInner(call(64.0, 0.0)));
+  EXPECT_TRUE(shim_->cost_yaws.empty());
+  shim_->deactivate();
+  EXPECT_TRUE(shim_->arriveLine().empty()) << shim_->arriveLine();
+  EXPECT_TRUE(shim_->settleLine().empty()) << shim_->settleLine();
+}
+
+// R2: 0.15 m 밖이면 안쪽 명령, 검사도 하지 않는다. 경로가 없어도 안쪽 명령
+TEST_F(ArriveTest, OutsideUsesInner)
+{
+  makeArrive();
+  EXPECT_TRUE(isInner(call(64.0, 0.0)));
+  goalAt(0.151, 0.0);
+  EXPECT_TRUE(isInner(call(64.05, 0.0)));
+  EXPECT_TRUE(shim_->cost_yaws.empty());
+  shim_->deactivate();
+  EXPECT_EQ(shim_->arriveLine(),
+    "delay_comp_arrive FollowPathMPPI: entries=0 arrive_cycles=0 rotate_cycles=0 "
+    "blocked_cycles=0");
+}
+
+// R3: 안이면 도착 명령 v = clamp(vx_max · d / 0.10, 0.08, 0.12), w = v · 2 sin α / d. 안쪽도 부른다
+TEST_F(ArriveTest, InsideArriveCommand)
+{
+  makeArrive();
+  goalAt(0.149, 0.0);  // 경계 바로 안(0.15는 부동소수로 넘칠 수 있다)
+  auto c = call(64.0, 0.0);
+  EXPECT_EQ(shim_->fake->computes, 1);
+  EXPECT_EQ(c.header.frame_id, "fake_frame");
+  EXPECT_NEAR(c.twist.linear.x, 0.12, 1e-12);
+  EXPECT_NEAR(c.twist.angular.z, 0.0, 1e-9);
+  EXPECT_EQ(c.twist.linear.y, 0.0);
+  // 가까우면 min_v, 비스듬하면 pure pursuit 회전(가속 범위 안이 되게 지금 w를 맞춘다)
+  goalAt(0.06, 0.3);
+  const double w = 0.08 * 2.0 * std::sin(0.3) / 0.06;
+  c = call(65.0, w);
+  EXPECT_NEAR(c.twist.linear.x, 0.08, 1e-12);
+  EXPECT_NEAR(c.twist.angular.z, w, 1e-9);
+  // 중간: 0.12 · 0.08 / 0.10 = 0.096, |w| ≤ wz_max 1.0
+  goalAt(0.08, -0.6);
+  c = call(66.0, -1.0);
+  EXPECT_NEAR(c.twist.linear.x, 0.096, 1e-12);
+  EXPECT_NEAR(c.twist.angular.z, -1.0, 1e-12);
+  // 충돌 검사: 앞당긴 자세에서 시작, 0.05 rad 이하 간격으로 0.5 s 굴린 자리
+  ASSERT_GE(shim_->cost_yaws.size(), 11u);
+  EXPECT_NEAR(shim_->cost_yaws.back(), 0.3 - 0.5, 1e-9);
+}
+
+// R4: |α| > 0.7이면 제자리 회전 v 0, w = sign(α) · 1.0
+TEST_F(ArriveTest, LargeAlphaRotatesInPlace)
+{
+  for (const double a : {1.5, -1.5, 3.0}) {
+    makeArrive();
+    goalAt(0.10, a);
+    const double w = std::copysign(1.0, a);
+    const auto c = call(64.0, w);
+    EXPECT_EQ(c.twist.linear.x, 0.0) << a;
+    EXPECT_NEAR(c.twist.angular.z, w, 1e-12) << a;
+    shim_->deactivate();
+    EXPECT_NE(shim_->arriveLine().find("entries=1 arrive_cycles=1 rotate_cycles=1 "),
+      std::string::npos) << shim_->arriveLine();
+  }
+  // 경계 0.7 이하는 주행
+  makeArrive();
+  goalAt(0.10, 0.69);
+  EXPECT_GT(call(64.0, 1.0).twist.linear.x, 0.0);
+}
+
+// R5: 굴린 자리가 걸리면 그 주기는 안쪽 명령
+TEST_F(ArriveTest, BlockedUsesInner)
+{
+  makeArrive();
+  goalAt(0.10, 0.0);
+  // 앞으로 6 cm 안에 벽: 처음 자리는 비고 굴린 끝자리만 걸린다
+  shim_->cost_fn = [](double x, double, double) {return x > 1.0 + 0.05 ? 254.0 : 0.0;};
+  EXPECT_TRUE(isInner(call(64.0, 0.0)));
+  EXPECT_GT(shim_->cost_xs.size(), 1u);
+  shim_->cost_fn = nullptr;
+  EXPECT_FALSE(isInner(call(64.05, 0.0)));
+  shim_->deactivate();
+  EXPECT_EQ(shim_->arriveLine(),
+    "delay_comp_arrive FollowPathMPPI: entries=1 arrive_cycles=1 rotate_cycles=0 "
+    "blocked_cycles=1");
+}
+
+// R6: 정착 중이면 정착 명령이 먼저, 도착 단계는 그 주기에 끼지 않는다
+TEST_F(ArriveTest, SettleComesFirst)
+{
+  makeArrive(true, true);
+  goalAt(0.10, 0.0);
+  rotation(63.95, 0.8);
+  const auto c = call(64.0, 0.8);
+  EXPECT_EQ(c.twist.linear.x, 0.0);
+  EXPECT_NEAR(c.twist.angular.z, 0.8 - kDecelStep, 1e-12);
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=1 settles=1 "), std::string::npos)
+    << shim_->settleLine();
+  EXPECT_NE(shim_->arriveLine().find("entries=0 arrive_cycles=0 "), std::string::npos)
+    << shim_->arriveLine();
+}
+
+// R7: 도착 회전(v 0)이 명령 토픽으로 돌아와도 빈틈 뒤 넘김으로 보지 않는다
+TEST_F(ArriveTest, OwnArriveSpinIsNotHandoff)
+{
+  makeArrive(true, true);
+  goalAt(0.10, 1.5);
+  auto c = call(64.0, 1.0);
+  ASSERT_EQ(c.twist.linear.x, 0.0);
+  shim_->inject(64.01, c.twist.linear.x, c.twist.angular.z);
+  c = call(64.1, 1.0);  // 빈틈 0.1 s > 0.075 s
+  EXPECT_EQ(c.twist.linear.x, 0.0);
+  EXPECT_NEAR(c.twist.angular.z, 1.0, 1e-12);
+  shim_->deactivate();
+  EXPECT_NE(shim_->settleLine().find("handoffs=0 settles=0 "), std::string::npos)
+    << shim_->settleLine();
+}
+
+// R8: w 변화는 주기마다 3.2 · 0.05로 자른다. 바로 앞 주기면 그 출력, 빈틈 뒤면 앞당긴 w 기준
+TEST_F(ArriveTest, AngularAccelClipped)
+{
+  makeArrive();
+  goalAt(0.10, 1.5);
+  EXPECT_NEAR(call(64.0, 0.0).twist.angular.z, kAccelStep, 1e-12);
+  EXPECT_NEAR(call(64.05, 0.0).twist.angular.z, 2.0 * kAccelStep, 1e-12);
+  EXPECT_NEAR(call(64.10, 0.0).twist.angular.z, 3.0 * kAccelStep, 1e-12);
+  EXPECT_NEAR(call(64.6, 0.0).twist.angular.z, kAccelStep, 1e-12);  // 빈틈 0.5 s
+  // 안쪽 명령(−0.456)에서 넘어올 때도 그 출력에서 자른다
+  goalAt(0.5, 0.0);
+  EXPECT_TRUE(isInner(call(64.65, 0.0)));
+  goalAt(0.10, 0.0);
+  EXPECT_NEAR(call(64.7, 0.0).twist.angular.z, -0.456 + kAccelStep, 1e-12);
+}
+
+// R9: 요약 줄 키(판정 도구가 arrive_cycles를 읽는다). 거리 밖으로 나갔다 오면 새로 들어감
+TEST_F(ArriveTest, SummaryLine)
+{
+  makeArrive();
+  goalAt(0.3, 0.0);
+  call(64.0, 0.0);
+  goalAt(0.10, 0.0);
+  call(64.05, 0.0);
+  goalAt(0.10, 1.5);
+  call(64.10, 1.0);
+  goalAt(0.3, 0.0);
+  call(64.15, 0.0);
+  goalAt(0.10, 0.0);
+  shim_->cost_fn = [](double, double, double) {return 254.0;};
+  call(64.20, 0.0);
+  shim_->deactivate();
+  const std::regex line(
+    R"(^delay_comp_arrive FollowPathMPPI: entries=2 arrive_cycles=2 rotate_cycles=1 )"
+    R"(blocked_cycles=1$)");
+  EXPECT_TRUE(std::regex_match(shim_->arriveLine(), line)) << shim_->arriveLine();
+}
+
+// R10: 거리는 앞당긴 자세 기준
+TEST_F(ArriveTest, UsesPredictedPose)
+{
+  const std::string n = kName;
+  makeSettle(false, {{n + ".delay_comp_arrive_enabled", true}});  // 지연 0.055 s, 나이 0.02 s
+  for (int k = 6; k >= 0; --k) {
+    shim_->inject(63.95 - 0.05 * k, 0.12, 0.0);
+  }
+  goalAt(0.155, 0.0);  // 받은 자세에서는 밖, 앞당기면 약 1 cm 다가와 안
+  shim_->fake_now = 64.0;
+  auto v = vel();
+  v.linear.x = 0.12;
+  v.angular.z = 0.0;
+  const auto c = shim_->computeVelocityCommands(pose(63.98), v, nullptr);
+  EXPECT_FALSE(isInner(c));
+  ASSERT_FALSE(shim_->cost_xs.empty());
+  EXPECT_GT(shim_->cost_xs.front(), 1.005);  // 검사도 앞당긴 자리에서 시작
+}
+
+// R11: 경로가 다른 틀이면 tf로 바꾼다. 변환이 없으면 안쪽 명령
+TEST_F(ArriveTest, GoalInOtherFrame)
+{
+  makeArrive();
+  tf_->setUsingDedicatedThread(true);
+  goalAt(0.10, 0.0, "map");
+  EXPECT_TRUE(isInner(call(64.0, 0.0)));
+  geometry_msgs::msg::TransformStamped t;
+  t.header.frame_id = "odom";
+  t.child_frame_id = "map";
+  t.transform.translation.x = 0.5;  // map 원점이 odom에서 0.5 m 앞
+  t.transform.rotation.w = 1.0;
+  tf_->setTransform(t, "test", true);
+  EXPECT_TRUE(isInner(call(64.05, 0.0)));  // odom에서 goal이 0.5 m 더 멀다
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  path.poses.resize(1);
+  path.poses[0].pose.position.x = 1.0 + 0.1 * std::cos(0.3) - 0.5;
+  path.poses[0].pose.position.y = 2.0 + 0.1 * std::sin(0.3);
+  shim_->setPlan(path);
+  const auto c = call(65.0, 0.0);  // 빈틈 뒤라 가속 기준은 앞당긴 w 0
+  EXPECT_NEAR(c.twist.linear.x, 0.12, 1e-9);
+  EXPECT_NEAR(c.twist.angular.z, 0.0, 1e-9);
+}
+
+// R12: 속도 한계는 안쪽이 선언한 vx_max를 읽는다
+TEST_F(ArriveTest, ReadsInnerSpeedLimit)
+{
+  const std::string n = kName;
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{n + ".inner_controller", std::string("fake::Ctl")},
+      {n + ".delay_comp_enabled", true}, {n + ".delay_comp_delay_s", 0.0},
+      {n + ".delay_comp_use_stamp_age", false}, {n + ".delay_comp_arrive_enabled", true}});
+  node_ = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_arrive_vx", opts);
+  node_->declare_parameter(n + ".vx_max", 0.2);
+  tf_ = std::make_shared<tf2_ros::Buffer>(node_->get_clock());
+  shim_ = std::make_shared<Probe>();
+  shim_->configure(node_, kName, tf_, nullptr);
+  shim_->activate();
+  goalAt(0.149, 0.0);  // 경계 바로 안(0.15는 부동소수로 넘칠 수 있다)
+  EXPECT_NEAR(call(64.0, 0.0).twist.linear.x, 0.2, 1e-12);
+  EXPECT_FALSE(node_->has_parameter(n + ".delay_comp_arrive_vx_max"));
+  EXPECT_TRUE(node_->has_parameter(n + ".delay_comp_arrive_wz_max"));
+}
+
+TEST(Configure, ArriveParameters)
+{
+  const rclcpp::Parameter in{"X.inner_controller", std::string("fake::Ctl")};
+  const rclcpp::Parameter dc{"X.delay_comp_enabled", true};
+  const rclcpp::Parameter on{"X.delay_comp_arrive_enabled", true};
+  const std::vector<std::vector<rclcpp::Parameter>> bad{
+    {in, on},  // 지연 보상 없이 켬
+    {in, dc, on, {"X.delay_comp_arrive_dist_m", 0.0}},
+    {in, dc, on, {"X.delay_comp_arrive_min_v", 0.0}},
+    {in, dc, on, {"X.delay_comp_arrive_min_v", 0.13}},  // vx_max 0.12보다 큼
+    {in, dc, on, {"X.delay_comp_arrive_scale_dist_m", 0.0}},
+    {in, dc, on, {"X.delay_comp_arrive_rotate_min_angle", 3.2}},
+    {in, dc, on, {"X.delay_comp_arrive_rotate_w", 0.0}},
+    {in, dc, on, {"X.delay_comp_arrive_max_angular_accel", 0.0}},
+    {in, dc, on, {"X.delay_comp_arrive_check_s", 0.0}},
+  };
+  for (std::size_t i = 0; i < bad.size(); ++i) {
+    rclcpp::NodeOptions opts;
+    opts.parameter_overrides(bad[i]);
+    auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(
+      "dc_bad_arrive_" + std::to_string(i), opts);
+    auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+    Probe shim;
+    EXPECT_THROW(shim.configure(node, "X", tf, nullptr), std::runtime_error) << i;
+  }
+  // 끄면 수치는 선언하지 않는다(타입이 틀린 덮어쓰기로 실패하지 않는다)
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({in, dc, {"X.delay_comp_arrive_dist_m", std::string("abc")}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_arrive_off_types", opts);
+  auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  Probe shim;
+  EXPECT_NO_THROW(shim.configure(node, "X", tf, nullptr));
+  EXPECT_FALSE(node->has_parameter("X.delay_comp_arrive_dist_m"));
+  EXPECT_TRUE(node->has_parameter("X.delay_comp_arrive_enabled"));
+}
+
 // ---- controller_server처럼 이름으로 ----
 
 TEST(Plugin, LoadsByName)
@@ -1106,7 +1401,7 @@ TEST(Plugin, LoadsByName)
   });
 }
 
-// 14 · S10: RotationShim → TimingShim → DelayCompShim → MPPI를 같은 이름으로 겹쳐 불러온다(정착 끔 · 켬)
+// 14 · S10: RotationShim → TimingShim → DelayCompShim → MPPI를 같은 이름으로 겹쳐 불러온다(정착 · 도착 끔 · 켬)
 class NestedTest : public ::testing::TestWithParam<bool> {};
 
 TEST_P(NestedTest, NestedRotationTimingDelayCompMppi)
@@ -1126,6 +1421,7 @@ TEST_P(NestedTest, NestedRotationTimingDelayCompMppi)
     {n + ".rotate_to_heading_angular_vel", 1.0},
     {n + ".max_angular_accel", 3.2},
     {n + ".delay_comp_settle_enabled", settle},
+    {n + ".delay_comp_arrive_enabled", settle},  // 켬: MPPI의 vx_max · wz_max를 읽는다
   });
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("dc_nested" + tag, opts);
   auto tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
