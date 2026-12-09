@@ -8,7 +8,7 @@ Gazebo 새 판 없이 G-B 원자료와 코드만 읽었다. 코드는 고치지 
 
 ## 1. 상자가 scan과 로컬 costmap에 언제부터 보였나
 
-- [확정] scan: 세 판 모두 상자를 놓은 직후(box_1 11.4 s, box_2 12.0 s, invalid_1 12.6 s, 1.36 m 앞)부터 보였고, 줄 6을 가는 동안 닿을 때까지 끊기지 않았다.
+- [확정] scan: 세 판 모두 상자를 놓은 직후(box_1 11.4 s, box_2 12.0 s, invalid_1 12.6 s, 1.36 m 앞)부터 보였다. box_1은 줄 6을 가는 47~53 s 동안 모든 scan에 상자 쪽 빔이 있었다(`box_scan_window.py`). box_2 · invalid_1은 이 구간을 따로 보지 않았다.
   - 예: box_1 51.0 s에 상자 쪽 빔이 0.256 m를 쟀다(상자 중심까지 0.296 m, 앞면은 그보다 0.04 m 가깝다).
   - 라이다는 `rplidar_link`가 `base_link`에 대해 yaw 180도이고 높이는 바닥에서 약 0.125 m다(bag `tf_static`). 상자 높이 0.25 m보다 낮다.
 - [추측] 로컬 costmap: bag에 없어 직접 보지 못했다. 들어가는 값으로는 칸이 찍혔어야 한다.
@@ -26,7 +26,7 @@ Gazebo 새 판 없이 G-B 원자료와 코드만 읽었다. 코드는 고치지 
 - [확정] 충돌 검사는 꺼져 있었다. 꺼진 경로는 다음과 같다.
   1. 판에 `fixed_line_collision_check` 인자가 없어 기본값 false가 쓰였다(`gz.launch.py:71`, `run_meta.txt`).
   2. 그래서 `sim_nav_params`가 FollowPath · Through · Reverse의 `use_collision_detection`을 false로 만든다(`launch_parts.py:221-223`). 생성 파일에서도 FollowPath가 False였다.
-  3. 이어서 `with_follow_wall`이 FollowWall.rpp의 `use_collision_detection`을 FollowPath 값으로 덮는다(`pode/pode_nav_config/launch/pode_nav_params.py:84`, `:92-93`). `cleaner_follow_wall.yaml`에 적힌 `true`는 이때 덮여 쓰이지 않는다.
+  3. 이어서 `with_follow_wall`이 FollowWall.rpp의 `use_collision_detection`을 FollowPath 값으로 덮는다(`pode/pode_nav_config/launch/pode_nav_params.py:84`, `:92-93`). `cleaner_follow_wall.yaml`에 적힌 `true`는 이때 덮어써져 효과가 없다.
   - 실행 중 FollowWall 값을 덤프한 기록은 없다. 결론은 코드 경로로 낸 것이다.
 - [확정] FollowWall 자체에는 앞 물체에 서는 기능이 없다.
   - FollowWall이 하는 일은 옆 벽 거리를 재서 경로를 최대 0.02 m 옮기는 것뿐이다(`cleaner_follow_wall.yaml`, `follow_wall.cpp`).
@@ -48,7 +48,7 @@ Gazebo 새 판 없이 G-B 원자료와 코드만 읽었다. 코드는 고치지 
 - [확정] pode_fsm의 막힘 감시도 돌지 않았다.
   - 이 감시는 로봇이 서 있거나(odom 속도 < 0.02 m/s가 1 s, `pode_fsm/obstacle_watch.py:20-40`, `params.py:18-20`) FollowPath가 중단된 뒤에만 costmap 앞길을 본다.
   - 그런데 속도는 odom twist에서 읽는다(`node.py:370-372`). 헛돌던 동안 odom twist는 0.12로 나왔다.
-  - 결과적으로 BLOCKED를 만드는 길이 하나도 열리지 않았다. 규칙 1(`clean_box_skip`)은 BLOCKED가 와야 걸린다.
+  - 결과적으로 이 판들에서는 BLOCKED가 나지 않았다. FollowPath가 중단되면 복구나 `follow_stale` 길로 BLOCKED가 날 수 있지만, 바퀴가 헛돌아 FollowPath가 성공으로 끝나서 그 길도 열리지 않았다. 규칙 1(`clean_box_skip`)은 BLOCKED가 와야 걸린다.
 - [추측] RPP의 비용 감속(`use_cost_regulated_linear_velocity_scaling`)은 로봇이 선 칸의 비용만 본다. `cost_scaling_dist`가 0.05 m라서, 앞에 있는 상자에는 거의 줄지 않는다(bag에서도 줄지 않음).
 
 ## 4. 박힌 동안 AMCL이 앞으로 가서 줄을 다 닦음으로 끝낸 일
@@ -92,7 +92,7 @@ Gazebo 새 판 없이 G-B 원자료와 코드만 읽었다. 코드는 고치지 
   - 가장자리 다리가 상자 쪽으로 갔다.
   - `c37b2f0f`의 첫 구간 예외 제거로 V1 · V2가 회귀했다.
   - 로봇 쪽 감지가 놓쳐 닿은 판이 있었는지는 이번에 판별 자료까지 열어 보지 않았다.
-- simplify의 규칙 1은 "BLOCKED가 온다"를 전제로 한다. 그런데 지금 HEAD에서는 고정 경로 위 정적 상자가 BLOCKED를 만들 길이 없다. G-B에서 "판정 못 함(BLOCKED 안 옴)"이 나온 직접 까닭이 이것이다.
+- simplify의 규칙 1은 "BLOCKED가 온다"를 전제로 한다. 그런데 지금 HEAD에서는 고정 경로 위 정적 상자에 닿아 바퀴가 헛도는 동안 FollowPath가 성공으로 끝나므로 BLOCKED가 나지 않는다(FollowPath가 중단되면 복구 · `follow_stale` 길로 날 수는 있다). G-B에서 "판정 못 함(BLOCKED 안 옴)"이 나온 직접 까닭이 이것이다.
 
 ## 6. 고칠 방법 후보
 
@@ -100,8 +100,15 @@ Gazebo 새 판 없이 G-B 원자료와 코드만 읽었다. 코드는 고치지 
 
 | 후보 | 하는 일 | 비용 | 위험 |
 |---|---|---|---|
-| A. pode_fsm 앞길 검사를 주행 중에도 | 지금 서 있을 때만 도는 앞길 costmap 검사(`obstacle_on`: 경로 중심선 0.5 m를 2 cm 간격으로 보고 비용 ≥ INSCRIBED)를 청소 줄 다리에서는 주행 중에도 돌린다. 막힌 점이 코 앞 일정 거리 안이면 FollowPath를 멈추고 BLOCKED로 둔다. 장애물 점 보고는 지금 길(`_obstacle_ahead`)을 쓴다 | 작음. Python(pode_fsm)만 바꾸고, 시험 몇 개와 G-B 5판, 벽 따라가기 기준판이 필요하다 | 벽은 줄 중심선에서 0.066~0.086 m인데, AMCL 옆 오차 2~3.5 cm만큼 경로가 벽 쪽으로 밀리면 INSCRIBED 칸에 닿아 거짓으로 설 수 있다. 서는 거리는 costmap 갱신 주기와 0.12 m/s에 묶인다. 라이다에 안 보이는 낮은 물체는 못 잡는다 |
+| A. pode_fsm 앞길 검사를 주행 중에도 | 지금 서 있을 때만 도는 앞길 costmap 검사(`obstacle_on`: 경로 중심선 0.5 m를 2 cm 간격으로 보고 비용 ≥ INSCRIBED)를 청소 줄 다리에서는 주행 중에도 돌린다. 막힌 점이 코 앞 일정 거리 안이면 FollowPath를 멈추고 BLOCKED로 둔다. `obstacle_on`은 참 · 거짓만 내므로 경로를 따라 막힌 점까지의 거리 셈과 상태 전이 코드가 새로 든다. 장애물 점 보고도 지금 길(`_obstacle_ahead`, 앞 띠 반폭 0.12 m에서 가장 가까운 칸이라 진열대를 알릴 수 있다) 대신 경로 위 막힌 점으로 바꿔야 한다 | 작음. Python(pode_fsm)만 바꾸고, 시험 몇 개와 G-B 5판, 벽 따라가기 기준판이 필요하다 | AMCL 옆 오차만큼 경로가 벽 쪽으로 밀리면 INSCRIBED 칸에 닿아 거짓으로 설 수 있다(판 전 점검 결과는 7절). 서는 거리는 costmap 갱신 주기와 0.12 m/s에 묶인다. 라이다에 안 보이는 낮은 물체는 못 잡는다 |
 | B. v3 로봇 쪽만 옮기기 | v3의 `static_watch`(지도 차분 · 감속 · 0.06 m 정지)와 pode_fsm BLOCKED 보고, 끼임 `match`만 가져오고 관제 쪽은 simplify 규칙 1을 쓴다 | 큼. C++ 약 900줄과 pode_fsm +112줄을 b5b850d8 바탕에서 지금 main으로 옮겨야 하고, 빌드와 V 장면 판이 필요하다 | 옮길 때 충돌이 날 수 있다. Pi 4 CPU(주기마다 scan 처리)를 재지 않았다. v3 로봇 쪽만 따로 검증한 판은 없다. 끼임 판정은 12-04에 제자리 회전 중 거짓 의심을 낸 적이 있다 |
-| C. FollowWall만 충돌 검사 켜기 | `with_follow_wall`이 FollowPath 값을 복사하지 않고, 청소 로봇 FollowWall.rpp의 `use_collision_detection`만 true로 둔다 | 아주 작음. 설정 몇 줄과 판이 필요하다 | 높음. 벽을 1~3 cm로 따라가는 다리와 모퉁이에서 거짓 `collision ahead` 이력이 있다(v3 설계 · fixed_line_results). 보는 거리가 당근까지(0.10~0.25 m, 0.6 s × 0.12 = 0.07 m)라 코 앞 약 3 cm에서 선다 |
+| C. FollowWall만 충돌 검사 켜기 | `with_follow_wall`이 FollowPath 값을 복사하지 않고, 청소 로봇 FollowWall.rpp의 `use_collision_detection`만 true로 둔다 | 아주 작음. 설정 몇 줄과 판이 필요하다 | 높음. 벽을 1~3 cm로 따라가는 다리와 모퉁이에서 거짓 `collision ahead` 이력이 있다(v3 설계 · fixed_line_results). 보는 거리가 당근까지(0.10~0.25 m, 0.6 s × 0.12 = 0.07 m)로 짧다 |
 
 더할 수 있는 것: 낮은 물체처럼 라이다에 안 보이는 것에 닿을 때를 대비해 끼임 감지를 둘 수 있다(v2/v3 `match`, 또는 "odom은 가는데 scan 앞 거리가 안 줄어듦"). 끼임이 감지된 다리는 성공으로 끝내지 않는다. 닿는 일 자체는 막지 못하고, 줄을 거짓으로 끝내는 일만 막는다.
+
+## 7. 그 뒤 (12-09 저녁, 사용자 결정: 후보 A)
+
+- 코드: `pode_fsm` 파라미터 `ahead_stop`(기본 false = main), `ahead_stop_m` 0.15, `ahead_stop_prefix` `clean_line_`. 시뮬 `gz.launch.py cleaner_ahead_stop:=true`(청소 로봇만). 커밋 57fc2fa4 · 5e03baaf · de3b0153(검토 두 차례 반영).
+- 판 전 점검(거짓 멈춤): v7 청소 줄 14개 중심선은 모두 벽 · 진열대에서 0.113 m 이상 떨어져 있다(가장 가까운 곳: 줄 4와 진열대 0.113 m, 스캔 거르개 띠 안 · 줄 9~11과 동쪽 벽 0.117 m, 띠 밖). INSCRIBED 칸은 면에서 내접 반경 0.040 + costmap 칸 0.025 m 안이고, AMCL 옆 오차 0.035 m까지 더해도 0.100 m다. 그래서 AMCL 옆 오차로 거짓 멈춤이 날 줄은 없다고 본다(`line_clearance.py`, 학원 PC 스크래치).
+- 판 기준: `docs/cleaner_simplify_criteria_2026-12-09.md` 4절. 결과: `ahead_stop.md`.
+- 다음 일로 남김: 끼임 감지(odom은 가는데 scan 앞 거리가 줄지 않음). 앞길 정지는 라이다에 보이는 물체만 잡으므로, 낮은 물체에 닿았을 때 줄을 거짓으로 끝내는 일은 여전히 남는다.

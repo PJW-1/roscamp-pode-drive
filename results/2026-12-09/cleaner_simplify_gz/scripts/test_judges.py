@@ -735,15 +735,32 @@ def test_narrow_early_stop_on_the_same_item_failing_twice_in_keep_runs(monkeypat
 import ahead_judge as aj  # noqa: E402 - 위 모듈들과 같은 경로
 
 
-def near_truth(x_stop=1.20, t1=200):
-    """줄 6을 동쪽으로 오다 x_stop에서 섬(몸 앞 0.05 m, 상자 서쪽 면 1.373)."""
-    return {C: [(float(t), min(1.0 + 0.01 * t, x_stop), BY, 0.0) for t in range(t1 + 1)]}
+def near_truth(x_stop=1.20, t1=200.0, step=0.1, skip=None):
+    """줄 6을 동쪽으로 오다 x_stop에서 섬(몸 앞 0.05 m, 상자 서쪽 면 1.373). skip=(a, b)면 그 사이 기록 없음."""
+    n = int(t1 / step)
+    return {C: [(k * step, min(1.0 + 0.01 * k * step, x_stop), BY, 0.0) for k in range(n + 1)
+                if not (skip and skip[0] < k * step < skip[1])]}
 
 
-def ahead_facts(cell="boxa", states=((32.0, "BLOCKED"), (40.0, "MOVING")), events=None, truth=None, **kw):
+def states_of(spans, t1=200.0, step=0.2, skip=None):
+    """spans [(시작, 상태)]를 5 Hz 상태 기록으로. skip=(a, b)면 그 사이 기록 없음."""
+    out = []
+    for k in range(int(t1 / step) + 1):
+        t = k * step
+        if skip and skip[0] < t < skip[1]:
+            continue
+        out.append((t, [st for t0, st in spans if t0 <= t][-1]))
+    return out
+
+
+BLOCK_AT_BOX = [(0.0, "MOVING"), (32.0, "BLOCKED"), (36.0, "IDLE"), (40.0, "MOVING")]
+
+
+def ahead_facts(cell="boxa", spans=None, states=None, events=None, truth=None, **kw):
     ev = events if events is not None else box_events(**kw)
+    st = states if states is not None else states_of(spans or BLOCK_AT_BOX)
     return aj.facts_of(f"{cell}_1", cell, truth or near_truth(), ev, pairs(), mover(place=cell == "boxa"),
-                       list(states), fp=FP, end_why="laps_end")
+                       st, fp=FP, end_why="laps_end")
 
 
 def lap_events(t_done=150.0, extra=()):
@@ -752,36 +769,56 @@ def lap_events(t_done=150.0, extra=()):
 
 
 def test_ahead_boxa_pass():
-    r = aj.judge(ahead_facts())
+    f = ahead_facts()
+    r = aj.judge(f)
     assert r["verdict"] == "pass", r["checks"]
     assert set(r["checks"]) == {"V_valid", *aj.EARLY["boxa"]}
+    assert f["blocked_gap"] == pytest.approx(1.373 - 1.25, abs=0.002)
+
+
+def test_ahead_blocked_gap_is_exact_not_the_far_approximation():
+    # 중심 틈 0.31 m: box_gap 근삿값(중심 틈 − 반경 0.071)은 0.239로 0.25 밑, 실제 몸 틈은 0.26 m
+    f = ahead_facts(truth=near_truth(x_stop=1.063))
+    assert f["blocked_gap"] > aj.BOX_NEAR_M
+    assert aj.judge(f)["checks"]["A2_blocked_at_box"] is False
 
 
 def test_ahead_boxa_blocked_far_from_the_box_fails_a2():
-    assert aj.judge(ahead_facts(truth=far_truth()))["checks"]["A2_blocked_at_box"] is False
+    truth = {C: [(k * 0.1, 0.3, 0.3, 0.0) for k in range(2001)]}
+    assert aj.judge(ahead_facts(truth=truth))["checks"]["A2_blocked_at_box"] is False
 
 
 def test_ahead_boxa_no_blocked_after_the_box_fails_a2_and_no_state_is_undetermined():
-    assert aj.judge(ahead_facts(states=[(0.5, "BLOCKED"), (0.9, "MOVING")]))["checks"]["A2_blocked_at_box"] is False
+    early = [(0.0, "BLOCKED"), (0.9, "MOVING")]
+    assert aj.judge(ahead_facts(spans=early))["checks"]["A2_blocked_at_box"] is False
     assert aj.judge(ahead_facts(states=[]))["checks"]["A2_blocked_at_box"] is None
 
 
-def test_ahead_boxa_needs_the_box_line_and_no_far_box_point():
+def test_ahead_state_or_truth_gaps_are_undetermined():
+    holed = ahead_facts(states=states_of(BLOCK_AT_BOX, skip=(31.0, 38.0)))
+    assert aj.judge(holed)["checks"]["A2_blocked_at_box"] is None
+    lap = ahead_facts("lapa", states=states_of([(0.0, "MOVING")], skip=(50.0, 53.0)), events=lap_events())
+    assert aj.judge(lap)["checks"]["L1_false_blocked_0"] is None
+    blind = ahead_facts(truth=near_truth(skip=(20.0, 21.0)))
+    assert aj.judge(blind)["checks"]["A1_contact_0"] is None
+
+
+def test_ahead_boxa_only_the_box_line_may_be_skipped():
     no6 = [e if e[1] != "CLEAN_LINE_UNCLEANED" else unc(35.0, 7) for e in box_events()]
     assert aj.judge(ahead_facts(events=no6))["checks"]["A3_line_skipped"] is False
-    far = (36.0, "CLEAN_LINE_UNCLEANED", C,
-           "line 2 (0.138, 0.488)-(0.613, 0.488), 0.40 m left uncleaned: blocked 2 s, box at (0.300, 0.488)")
-    ev = box_events()
-    ev.insert(5, far)
-    f = ahead_facts(events=ev)
-    assert f["uncleaned_far"] == [{"line": 2, "box": (0.3, 0.488)}]
-    assert aj.judge(f)["checks"]["A3_line_skipped"] is False
+    for extra in (unc(36.0, 7),  # 상자 곁 줄이라도 다른 줄이면 불합격(사용자 지시 "그 줄은 건너뛰고 남은 줄 끝까지")
+                  (36.0, "CLEAN_LINE_UNCLEANED", C, "line 2 (0.138, 0.488)-(0.613, 0.488), 0.40 m left uncleaned:"
+                   " blocked 2 s, box at (0.300, 0.488)")):
+        ev = box_events()
+        ev.insert(5, extra)
+        assert aj.judge(ahead_facts(events=ev))["checks"]["A3_line_skipped"] is False
 
 
 def test_ahead_boxa_resend_late_lap_and_stuck_fail():
     c = aj.judge(ahead_facts(resend=True, stuck=True))["checks"]
     assert c["A4_rest_to_end"] is False and c["A5_stuck_0"] is False
-    assert aj.judge(ahead_facts(t_done=950.0))["checks"]["A4_rest_to_end"] is False
+    late = ahead_facts(t_done=950.0, truth=near_truth(t1=960.0), states=states_of(BLOCK_AT_BOX, t1=960.0))
+    assert aj.judge(late)["checks"]["A4_rest_to_end"] is False
 
 
 def test_ahead_boxa_contact_fails_a1():
@@ -789,15 +826,17 @@ def test_ahead_boxa_contact_fails_a1():
 
 
 def test_ahead_lap_cells():
-    ok = ahead_facts("lapa", states=[(5.0, "MOVING")], events=lap_events())
+    moving = [(0.0, "MOVING")]
+    ok = ahead_facts("lapa", spans=moving, events=lap_events())
     assert aj.judge(ok)["verdict"] == "pass"
-    bad = ahead_facts("lapa", states=[(5.0, "MOVING"), (50.0, "BLOCKED"), (52.0, "MOVING")], events=lap_events())
+    bad = ahead_facts("lapa", spans=[*moving, (50.0, "BLOCKED"), (52.0, "MOVING")], events=lap_events())
     assert aj.judge(bad)["checks"]["L1_false_blocked_0"] is False
-    unc_only = ahead_facts("lapa", states=[(5.0, "MOVING")], events=lap_events(extra=[unc(35.0, 6)]))
+    unc_only = ahead_facts("lapa", spans=moving, events=lap_events(extra=[unc(35.0, 6)]))
     assert aj.judge(unc_only)["checks"]["L1_false_blocked_0"] is False
-    ref = aj.judge(ahead_facts("lapm", states=[(5.0, "MOVING"), (50.0, "BLOCKED")], events=lap_events()))
+    ref = aj.judge(ahead_facts("lapm", spans=[*moving, (50.0, "BLOCKED")], events=lap_events()))
     assert ref["verdict"] == "pass" and "L1_false_blocked_0" not in ref["checks"]
-    late = aj.judge(ahead_facts("lapm", states=[(5.0, "MOVING")], events=lap_events(t_done=950.0)))
+    late = aj.judge(ahead_facts("lapm", states=states_of(moving, t1=960.0), truth=near_truth(t1=960.0),
+                                events=lap_events(t_done=950.0)))
     assert late["checks"]["L2_lap_done"] is False
 
 
@@ -818,6 +857,14 @@ def test_ahead_overall():
     short = [_row("lapa", "pass")] * 5 + [_row("lapm", "pass")] * 2 + [_row("lapm", "fail")]
     assert aj.overall_of(short)["G-L"][0] == "undetermined"
     assert "G-L" not in aj.overall_of(a) and "G-A" not in aj.overall_of(lap)
+    assert aj.overall_of(a, full=True)["G-L"][0] == "undetermined"
+    assert aj.overall_of(lap, full=True)["G-A"][0] == "undetermined"
+
+
+def test_ahead_max_gap_counts_the_window_edges():
+    assert aj.max_gap([1.0, 2.0], 0.0, 5.0) == 3.0
+    assert aj.max_gap([], 0.0, 5.0) == float("inf")  # 기록이 없으면 끊긴 것으로 본다
+    assert aj.max_gap([1.0, 1.5, 3.0]) == 1.5
 
 
 def test_ahead_early_is_per_cell():

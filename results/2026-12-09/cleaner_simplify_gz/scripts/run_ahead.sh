@@ -3,9 +3,10 @@
 # 사용: run_ahead.sh            판 폴더 $RUNS_DIR/<칸>_<번호>(기본 /home/ane/gz_runs/simplify1209/ahead)
 #   차례: boxa 1~5, 그다음 lapa · lapm을 엇갈려(lapa_1 lapm_1 lapm_2 lapa_2 lapa_3 lapm_3 lapa_4 lapa_5).
 #   그 밖의 환경 변수는 gzrun_lib.sh(DRY_RUN=1이면 할 일만 찍는다).
-#   판마다 끝나면 같은 칸의 끝난 판을 ahead_judge.py --early로 보고, 같은 항목이 두 판 깨졌으면 그 칸을 멈춘다.
-#   끝에서 돈 판을 모두 ahead_judge.py로 판정해 analysis.jsonl · judge.txt에 남긴다.
-# 끝 코드: 0 모두 합격, 1 설정 · precheck 멈춤, 3 판정 못 함, 4 불합격.
+#   판마다 끝나면 같은 칸의 끝난 판을 ahead_judge.py --early로 보고, 같은 항목이 두 판 깨졌거나
+#   일찍 멈춤 판정 자체가 두 번 오류면 그 칸을 멈춘다.
+#   끝에서 돈 판을 모두 ahead_judge.py --full로 판정해 analysis.jsonl · judge.txt에 남긴다(빠진 종합은 판정 못 함).
+# 끝 코드: 0 모두 합격, 1 설정 · precheck 멈춤, 3 판정 못 함(판이 없음 포함), 4 불합격.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 KIND=box
@@ -47,7 +48,13 @@ early_cell() {  # $1 칸
   if [ $rc = 5 ]; then
     echo "early stop: $out" > "$R/STOP_ahead_$1"; log "[ahead] $1: same item failed in two runs: $out -> stop"
   elif [ $rc != 0 ]; then
-    log "[ahead] $1 early check rc=$rc (judge.err), going on"
+    echo "$(date -Is) rc=$rc" >> "$R/early_err_$1"
+    if [ "$(wc -l < "$R/early_err_$1")" -ge 2 ]; then
+      echo "early check failed twice (rc=$rc, judge.err)" > "$R/STOP_ahead_$1"
+      log "[ahead] $1: early check failed twice (rc=$rc) -> stop"
+    else
+      log "[ahead] $1 early check rc=$rc (judge.err), going on once"
+    fi
   fi
   return 0
 }
@@ -65,8 +72,8 @@ done
 batch_unlock
 dirs=()
 for c in boxa lapa lapm; do mapfile -t -O "${#dirs[@]}" dirs < <(done_dirs "$c"); done
-[ ${#dirs[@]} -gt 0 ] || { log "nothing to judge"; exit $status; }
-python3 "$JUDGE" "${dirs[@]}" --json "$R/analysis.jsonl" > "$R/judge.txt" 2> "$R/judge.err"; jrc=$?
+[ ${#dirs[@]} -gt 0 ] || { log "nothing to judge"; exit 3; }
+python3 "$JUDGE" "${dirs[@]}" --full --json "$R/analysis.jsonl" > "$R/judge.txt" 2> "$R/judge.err"; jrc=$?
 cat "$R/judge.txt" >> "$R/wrapper.log"
 log "judged ${#dirs[@]} runs rc=$jrc -> $R/judge.txt"
 log "== ahead end $(date -Is)"

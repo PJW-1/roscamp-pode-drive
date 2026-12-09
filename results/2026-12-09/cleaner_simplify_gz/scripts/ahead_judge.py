@@ -8,18 +8,21 @@
 칸(판 이름 <칸>_<번호>): boxa 상자 + 앞길 정지 + 규칙 1, lapa 상자 없음 + 앞길 정지 + 규칙 1,
 lapm 상자 없음 + main 값(덮음 비교 기준).
 항목(합격 True · 불합격 False · 판정 못 함 None):
-- V 유효: 실시간 비 ≥ 0.9(못 재면 무효). boxa는 상자 모델 자세 기록이 있고 놓은 자리와 0.01 m 안.
+- V 유효: 실시간 비 ≥ 0.9. 못 재거나 boxa 상자 모델 자세가 없거나 놓은 자리와 0.01 m 밖이면 실행기는 실패로 센다
+  (gzrun_lib classify: 같은 실패 두 번이면 칸을 멈춤). 실시간 비 < 0.9만 무효(같은 이름으로 다시).
+- 자료 끊김: 상태 시각 간격(시뮬 초)이 STATE_GAP_S를 넘으면 상태로 세는 항목(A2 · L1)은 판정 못 함,
+  상자가 놓인 동안 참 자세 간격이 TRUTH_GAP_S를 넘으면 A1은 판정 못 함. 상태 시각은 bag 받은 시각을 시뮬 시계로
+  바꾼 값이다(RobotState.stamp는 자세 시각이라 쓰지 않음).
 - boxa
   A1 접촉 0: 상자가 놓인 동안 몸 틈 > 0, 상자 모서리가 몸 안에 들지 않음(box_judge B1과 같다).
-  A2 상자 앞 BLOCKED: 놓인 뒤 첫 /pode3/state BLOCKED 때 참 몸 틈이 0 초과 BOX_NEAR_M 이하.
-  A3 그 줄 건너뜀: 바퀴 1에 상자 줄(BOX_LINE)의 CLEAN_LINE_UNCLEANED가 있고, 모든 UNCLEANED의 상자 점이
-     상자 면에서 BOX_NEAR_M 안(먼 점이면 거짓 멈춤).
+  A2 상자 앞 BLOCKED: 놓인 뒤 첫 /pode3/state BLOCKED 때 참 몸 틈(근삿값 아닌 정확한 셈)이 0 초과 BOX_NEAR_M 이하.
+  A3 그 줄만 건너뜀: 바퀴 1의 CLEAN_LINE_UNCLEANED 줄이 상자 줄(BOX_LINE) 하나뿐이다(다른 줄이 있으면 불합격).
   A4 남은 줄 끝까지: 바퀴 1의 CLEAN_LAP_DONE이 900 s 안, 알린 줄을 같은 바퀴에 다시 보내지 않음(box_judge B3).
   A5 갇힘 0: CLEAN_STUCK 0.
 - lapa · lapm
   L1 거짓 BLOCKED 0: /pode3/state BLOCKED로 들어간 횟수 0, CLEAN_LINE_UNCLEANED 0(lapm은 적기만).
   L2 바퀴 끝: 바퀴 1의 CLEAN_LAP_DONE이 900 s 안, CLEAN_STUCK 0.
-종합: G-A = boxa 유효 판 NEED_A 개가 모두 합격. G-L = lapa 유효 판 NEED_L 개가 L1 · L2 합격이고
+종합(--full이면 빠진 종합은 판정 못 함): G-A = boxa 유효 판 NEED_A 개가 모두 합격. G-L = lapa 유효 판 NEED_L 개가 L1 · L2 합격이고
 lapa 참 덮음 평균 ≥ lapm 참 덮음 평균(lapm은 L2 합격 유효 판 NEED_M 개). 무효 판은 세지 않는다.
 """
 from __future__ import annotations
@@ -38,7 +41,9 @@ import scenes  # noqa: E402 - 같은 폴더 모듈(경로를 넣은 뒤)
 
 NEED_A, NEED_L, NEED_M = 5, 5, 3  # 기준 문서 4절. 명령 줄로 바꾸지 않는다
 BOX_LINE = 6  # 상자 (1.413, 0.638)가 놓인 청소 줄(v7 계획, 줄 6 중심선 위)
-BOX_NEAR_M = 0.25  # 상자 면에서 이 안의 BLOCKED · 상자 점만 상자 탓으로 본다
+BOX_NEAR_M = 0.25  # 상자 면에서 이 안의 BLOCKED만 상자 앞 정지로 본다
+STATE_GAP_S = 1.5  # 상태 기록 간격 상한(5 Hz 발행, 학원 G-B bag 최대 0.52 s)
+TRUTH_GAP_S = 0.5  # 상자가 놓인 동안 참 자세 간격 상한(약 25 Hz, 학원 G-B bag 최대 0.36 s)
 CLEANER = scenes.CLEANER
 STATE_TOPIC = f"/{CLEANER}/state"
 EARLY = {"boxa": ("A1_contact_0", "A2_blocked_at_box", "A3_line_skipped", "A4_rest_to_end", "A5_stuck_0"),
@@ -63,27 +68,47 @@ def box_face_gap(point, rect):
     return math.hypot(dx, dy)
 
 
+def max_gap(times, t0=-math.inf, t1=math.inf):
+    """[t0, t1] 안 시각들의 가장 긴 간격(양 끝 포함, 시각이 없으면 inf)."""
+    ts = sorted(t for t in times if t0 <= t <= t1)
+    if not ts or not (math.isfinite(t0) and math.isfinite(t1)):
+        return max((b - a for a, b in zip(ts, ts[1:])), default=math.inf)
+    edges = [t0, *ts, t1]
+    return max(b - a for a, b in zip(edges, edges[1:]))
+
+
+def exact_gap(rect, x, y, yaw, fp=None):
+    """몸 발자국과 상자 사이 몸 틈(먼 자리도 근삿값 없이 셈)."""
+    return float(gc.rect_gap(gc.body_pts(x, y, yaw, fp=fp), rect))
+
+
 def facts_of(run, cell, truth, events, pairs, mover, states, lines=None, end_why=None, fp=None):
     """box_judge.facts_of 사실 + 상태(BLOCKED) · 상자 줄 사실. states: [(t, state)]."""
     f = bj.facts_of(run, truth, events, pairs, mover, lines=lines, end_why=end_why, fp=fp)
     f["cell"] = cell
-    f["states_missing"] = not states
+    seq = sorted(truth.get(CLEANER) or [])
+    end = max((q[0] for q in seq), default=None)
+    t0 = f["lap_start"] if f["lap_start"] is not None else (seq[0][0] if seq else None)
+    t1 = f["lap_done"] if f["lap_done"] is not None else end
+    f["state_max_gap"] = (math.inf if t0 is None or t1 is None else max_gap([t for t, _ in states], t0, t1))
+    f["states_missing"] = not states or f["state_max_gap"] > STATE_GAP_S
     starts = blocked_starts(states)
     f["blocked_starts"] = starts
     f["n_blocked"] = len(starts)
     f["uncleaned_lines"] = [u["line"] for u in f["uncleaned"]]
-    f["blocked_gap"], f["blocked_after_place"], f["uncleaned_far"] = None, False, []
+    f["blocked_gap"], f["blocked_after_place"], f["uncleaned_far"], f["truth_max_gap"] = None, False, [], None
     b = f["box"]
     if cell in scenes.NO_BOX_CELLS or b["model_xy"] is None or b["placed"] is None:
         return f
     rect = gc.box_rect(b["model_xy"], scenes.BOX.half)
+    removed = b["removed"] if b["removed"] is not None else end
+    f["truth_max_gap"] = (math.inf if removed is None else max_gap([q[0] for q in seq], b["placed"], removed))
     first = next((t for t in starts if t >= b["placed"]), None)
     f["blocked_after_place"] = first is not None
-    seq = sorted(truth.get(CLEANER) or [])
     if first is not None and seq:
-        t, x, y, yaw = min(seq, key=lambda s: abs(s[0] - first))
-        if abs(t - first) <= 0.5:
-            f["blocked_gap"] = gc.box_gap(rect, x, y, yaw, fp)[0]
+        t, x, y, yaw = min(seq, key=lambda q: abs(q[0] - first))
+        if abs(t - first) <= TRUTH_GAP_S:
+            f["blocked_gap"] = exact_gap(rect, x, y, yaw, fp)
     for u in f["uncleaned"]:
         if u["box"] is None or box_face_gap(u["box"], rect) > BOX_NEAR_M:
             f["uncleaned_far"].append({"line": u["line"], "box": u["box"]})
@@ -114,12 +139,13 @@ def judge(f):
         return {"checks": c, "pass": False, "verdict": "invalid"}
     ev_missing, st_missing = f["events_missing"], f["states_missing"]
     if f["cell"] == "boxa":
-        c["A1_contact_0"] = None if f["min_gap"] is None else (f["min_gap"] > 0 and not f["box_inside"])
+        c["A1_contact_0"] = (None if f["min_gap"] is None or f["truth_max_gap"] is None
+                             or f["truth_max_gap"] > TRUTH_GAP_S else f["min_gap"] > 0 and not f["box_inside"])
         g = f["blocked_gap"]
         c["A2_blocked_at_box"] = (None if st_missing else False if not f["blocked_after_place"] else
                                   None if g is None else 0 < g <= BOX_NEAR_M)
         c["A3_line_skipped"] = (None if ev_missing or f["uncleaned_bad_detail"] else
-                                BOX_LINE in f["uncleaned_lines"] and not f["uncleaned_far"])
+                                set(f["uncleaned_lines"]) == {BOX_LINE})
         c["A4_rest_to_end"] = (None if ev_missing else
                                False if not _lap_in_time(f) or f["uncleaned_resent"] else
                                None if f["uncleaned_bad_detail"] else True)
@@ -140,14 +166,15 @@ def load(run_dir: Path) -> dict:
     truth, events, pairs = gc.load_bag(run_dir, (CLEANER,), CLEANER)
     raw = gc.read_bag(run_dir / "bag", [STATE_TOPIC])[STATE_TOPIC]
     clock = gc.SimClock(pairs)
-    states = [(gc._stamp(m.stamp) or clock(t), m.state) for t, m in raw]
+    states = [(clock(t), m.state) for t, m in raw]  # stamp는 자세 시각이라 받은 시각을 쓴다
     mover = gc.read_jsonl(run_dir / "board_mover.jsonl")
     return facts_of(run_dir.name, cell, truth, events, pairs, mover, states, lines=gc.clean_plan().lines,
                     end_why=gc.end_record(run_dir))
 
 
-def overall_of(rows):
-    """{G-A: (판정, 유효 수), G-L: (판정, 유효 수, lapa 평균, lapm 평균)}. 칸이 없으면 그 종합은 빠진다."""
+def overall_of(rows, full=False):
+    """{G-A: (판정, 유효 수), G-L: (판정, 유효 수, lapa 평균, lapm 평균)}. 칸이 없으면 그 종합은 빠지고,
+    full이면 빠진 종합을 판정 못 함으로 넣는다."""
     by = {c: [r for r in rows if r["facts"]["cell"] == c and r["verdict"] != "invalid"]
           for c in scenes.AHEAD_CELLS}
     out = {}
@@ -170,6 +197,9 @@ def overall_of(rows):
         else:
             v = "pass" if mean_a >= mean_m else "fail"
         out["G-L"] = (v, len(la), mean_a, mean_m)
+    if full:
+        out.setdefault("G-A", ("undetermined", 0))
+        out.setdefault("G-L", ("undetermined", 0, None, None))
     return out
 
 
@@ -194,6 +224,7 @@ def main():
     ap.add_argument("--json", type=Path)
     ap.add_argument("--check", action="store_true", help="무효 판이면 끝 코드 3")
     ap.add_argument("--early", action="store_true", help="같은 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5")
+    ap.add_argument("--full", action="store_true", help="G-A · G-L 중 빠진 종합을 판정 못 함으로 센다")
     a = ap.parse_args()
     names = [r.resolve().name for r in a.runs]
     if len(set(names)) != len(names):
@@ -211,7 +242,8 @@ def main():
         rows.append(row)
         print(json.dumps({"run": run.name, "verdict": row["verdict"], "checks": row["checks"],
                           "rtf": _r(f["rtf"], 4), "min_gap_mm": f["min_gap_mm"],
-                          "n_blocked": f["n_blocked"],
+                          "n_blocked": f["n_blocked"], "state_max_gap": _r(f["state_max_gap"], 2),
+                          "truth_max_gap": _r(f["truth_max_gap"], 2),
                           "blocked_gap_mm": None if f["blocked_gap"] is None else round(f["blocked_gap"] * 1000, 1),
                           "uncleaned_lines": f["uncleaned_lines"], "uncleaned_far": f["uncleaned_far"],
                           "clean_stuck": f["clean_stuck"], "lap_done": f["lap_done"],
@@ -225,7 +257,7 @@ def main():
     if a.json:
         a.json.write_text("".join(json.dumps(r, ensure_ascii=False, default=bj._json_default) + "\n" for r in rows),
                           encoding="utf-8")
-    overall = overall_of(rows)
+    overall = overall_of(rows, full=a.full)
     print(json.dumps({"overall": {k: list(v) for k, v in overall.items()},
                       "need": {"boxa": NEED_A, "lapa": NEED_L, "lapm": NEED_M}}, ensure_ascii=False))
     verdicts = [v[0] for v in overall.values()]
