@@ -34,7 +34,7 @@ class FsmParams:
     ahead_stop_prefix: str = "clean_line_"
     # 앞길 정지와 풀림을 몸 모양으로 본다: 경로 표본 자세의 넓힌 발자국 안에 LETHAL 칸이 있으면 막힘(기본 끔)
     ahead_footprint: bool = False
-    ahead_margin_m: float = 0.01  # 발자국을 바깥으로 이만큼 넓힌다
+    ahead_margin_m: float = 0.005  # 발자국을 바깥으로 이만큼 넓힌다
     footprint: tuple[tuple[float, float], ...] = FOOTPRINT
     path_step_m: float = 0.05
     turn_radius_m: float = 0.10
