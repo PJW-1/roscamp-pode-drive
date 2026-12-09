@@ -106,7 +106,7 @@ c_moving(23:17 ~ 23:34) · e_corridor(23:36 ~ 23:49) · f_cart(23:51 ~ 00:07), �
 
 - c_moving 판 4: A3가 움직이는 장애물(사람 · 카트)과 닿았다(몸 거리 0 m, 라이다 최소 0.05 m). 다른 판도 RPP보다 장애물에 가깝게 지나간다(판 5 0.026 m).
 - f_cart 판 2: A3가 남쪽 통로 끝(goal 약 0.4 m 앞, 북쪽으로 꺾는 자리)에서 v가 ±0.05 m/s로 오가며 35 s 넘게 기었다(BLOCKED 2번, 61.2 s). V1에서 본 goal 앞 멈춤과 같은 꼴이다. `V4/plots/V4_f_cart_worst.png`.
-- 회전 · 지나침 · 휘청임은 세 장면 모두 RPP와 같거나 낫다.
+- 회전과 지나침은 c_moving · f_cart에서 RPP보다 작지만, e_corridor에서는 RPP보다 크다(회전 2.98 vs 2.80 s, 지나침 6.8 vs 4.6°, 시연 기준 상한 안). 휘청임은 세 장면 모두 RPP보다 작다.
 
 ## 실행 기록
 
@@ -148,9 +148,13 @@ c_moving(23:17 ~ 23:34) · e_corridor(23:36 ~ 23:49) · f_cart(23:51 ~ 00:07), �
 ## 다시 돌리려면
 
 ```bash
+# 새로 돌리기: 사슬은 DONE이 있는 칸을 건너뛰므로 새 원자료 자리(V2_ROOT)를 준다
 cd ~/ros2camp/wt/mppi-v2-1209
-bash results/2026-12-09/mppi_v2/scripts/v2_chain.sh results/2026-12-09/mppi_v2/plan_V4.txt   # 양보 · 잠금 · 메모리 안전장치 그대로
+R=~/gz_runs/mppi_v2_rerun_$(date +%m%d)
+V2_ROOT=$R bash results/2026-12-09/mppi_v2/scripts/v2_chain.sh results/2026-12-09/mppi_v2/plan_V4.txt   # 양보 · 잠금 · 메모리 안전장치 그대로
 source /opt/ros/jazzy/setup.bash
-python3 results/2026-12-09/mppi_v2/scripts/v2_analyze.py --root ~/gz_runs/mppi_v2_2026-12-09/sim --stage V4 --out results/2026-12-09/mppi_v2/V4
-python3 results/2026-12-09/mppi_v2/scripts/v2_plots.py --root ~/gz_runs/mppi_v2_2026-12-09/sim --cells V4_c_moving V4_e_corridor V4_f_cart --out results/2026-12-09/mppi_v2/V4/plots --pick both
+python3 results/2026-12-09/mppi_v2/scripts/v2_analyze.py --root $R/sim --stage V4 --out /tmp/v2_rerun/V4
+python3 results/2026-12-09/mppi_v2/scripts/v2_plots.py --root $R/sim --cells V4_c_moving V4_e_corridor V4_f_cart --out /tmp/v2_rerun/V4/plots --pick both
+
+# 이번 결과를 다시 분석만 하기: --root ~/gz_runs/mppi_v2_2026-12-09/sim, --out results/2026-12-09/mppi_v2/V4
 ```
