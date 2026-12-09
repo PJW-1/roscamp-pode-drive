@@ -28,8 +28,10 @@ HAVE_LOCK=0
 FAILED=0
 mine() { for p in /proc/[0-9]*; do { tr '\0' '\n' < "$p/environ"; } 2>/dev/null | grep -qx "BENCH_RUN=$$" && echo "${p#/proc/}"; done; }
 unlock() { [ "$HAVE_LOCK" = 1 ] && rm -rf "$LOCKD"; HAVE_LOCK=0; }
-stop_keep_lock() {
-  rest=$(mine); [ -n "$rest" ] && { kill -INT $rest 2>/dev/null; sleep 10; }
+stop_keep_lock() {  # INT 뒤 모두 끝날 때까지 BENCH_STOP_WAIT_S(40) 기다림: bag 녹화기가 metadata를 쓸 시간
+  local i
+  rest=$(mine); [ -n "$rest" ] && kill -INT $rest 2>/dev/null
+  for i in $(seq "${BENCH_STOP_WAIT_S:-40}"); do [ -z "$(mine)" ] && break; sleep 1; done
   rest=$(mine); [ -n "$rest" ] && { kill -9 $rest 2>/dev/null; sleep 1; }
 }
 stop_all() { stop_keep_lock; unlock; }
