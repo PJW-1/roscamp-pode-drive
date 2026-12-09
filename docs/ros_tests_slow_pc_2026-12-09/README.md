@@ -133,5 +133,6 @@
 - 새 시험 4건은 고치기 전 코드에서 모두 실패, 고친 코드에서 통과.
 - 최종 판(13836467 = dev a1d17495 + 2단계, 잠금 안): fake_robots 전체 b1 932 통과, 18건 파일 b3 152 통과, pode_fsm 전체 b3 748 통과, 시나리오 19개(dev의 dock_fail_* 2개 포함) 모두 PASS. `force_arm_error`에서 강제 지움과 두 팔 [장애 처리 완료]가 모두 받아들여졌다.
 - Codex 2회: 1차 3건(양팔 강제 시험이 TEST + UNKNOWN을 더는 보지 않던 것, 거절 시험이 액션 상태를 보지 않던 것, CLEAR와 [장애 처리 완료] 간격이 실제 0.4 s뿐이던 것) 모두 고침. 2차 결함 없음.
-- #44 [수동 출고 완료]는 F-21 제안대로 돈다: 응답(`fleet_manager_node.py` `_on_manual_ship`)에는 접수 판단만, 완료는 `MANUAL_SHIP_DONE` 사건(기록용), 같은 `request_id`는 거절이었어도 처음 답 그대로(`admin.py` `_once`, 시험 `test_manual_ship_judges_the_place_and_answers_a_repeat_the_same`).
+- #44 [수동 출고 완료]의 fleet 쪽은 F-21 제안대로 짜여 있다: 응답(`fleet_manager_node.py` `_on_manual_ship`)에는 접수 판단만, 완료는 `MANUAL_SHIP_DONE` 사건(기록용), 같은 `request_id`는 거절이었어도 처음 답 그대로(`admin.py` `_once`).
+  다만 주문 쪽 `orchestrator.on_manual_ship`이 아직 없어 지금 팀 dev에서는 요청이 `NOT_IMPLEMENTED`("주문 쪽 미구현")로 거절된다(`manager.py` `on_manual_ship`, 시험 `test_manual_ship_is_not_implemented_until_the_order_side_takes_it`). 받음 쪽 동작은 주문 쪽 함수를 대역으로 넣은 시험(`test_manual_ship_judges_the_place_and_answers_a_repeat_the_same`)으로만 확인된다.
 - 남은 일(문서 주인 몫): 통신 규칙 IR-72의 "그 전까지 가짜 로봇은 모드를 받기 전 목표를 거절하지 않는다" 문장이 이제 가짜 로봇 쪽은 낡았다(pode_fsm 쪽은 그대로 맞음, RQ-F5).
