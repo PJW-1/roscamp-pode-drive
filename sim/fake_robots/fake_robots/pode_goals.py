@@ -9,6 +9,7 @@ from fleet_interfaces.msg import RobotState
 from rclpy.action import CancelResponse, GoalResponse
 
 from fake_robots.ahead import PathWatch
+from fake_robots.dock_wait import dock_phases_between
 from fake_robots.motion import abort_at_shutdown, drifted, finish_action, noisy_pose, path_gap
 from fake_robots.nav_goal_drive import NavGoalDrive
 from fake_robots.pode_goal import NAV_ABORT_DELAY_S, _Goal
@@ -62,7 +63,7 @@ class PodeGoals:
             if self._active is not None:
                 self._end(self._active, False, MoveTo.Result.REASON_CANCELED)
             self._active = goal
-            self._last_beat = time.monotonic()  # 목표가 왔으면 누군가 있다는 뜻
+            self._beats.beat(time.monotonic())  # 목표가 왔으면 누군가 있다는 뜻
             goal.start_at = t
             if kind == "move" and self._moves(cmd) and self._admin.take_nav_fail():
                 # 강제 nav_fail: 움직이지 않고 그 자리에서 Nav2 중단으로 끝낸다
@@ -170,10 +171,10 @@ class PodeGoals:
                                 last_done_seq_id=order.done_seq if order is not None else 0,
                                 waiting_at_base_end=order is not None and order.waiting))
                 elif goal.kind == "dock":
-                    phase = self._dock_phase(goal)
-                    if phase != last_phase:
-                        last_phase = phase
+                    # 마지막으로 낸 단계 다음부터 지금 단계까지 차례대로(늦게 깨도 건너뛰지 않음)
+                    for phase in dock_phases_between(last_phase, self._dock_phase(goal)):
                         handle.publish_feedback(Dock.Feedback(phase=phase))
+                        last_phase = phase
             time.sleep(0.02)
         if handle.is_cancel_requested and not goal.done.is_set():
             with self._lock:
@@ -183,6 +184,10 @@ class PodeGoals:
         if not self._running():
             abort_at_shutdown(handle)
             return action_type.Result()
+        if goal.kind == "dock" and goal.success:
+            # 루프보다 도킹이 먼저 끝났으면 남은 단계를 결과 전에 차례대로 낸다
+            for phase in dock_phases_between(last_phase, "DONE"):
+                handle.publish_feedback(Dock.Feedback(phase=phase))
         self._goals.pop(bytes(handle.goal_id.uuid), None)
         result = self._result(goal, action_type)
         finish_action(handle, goal.success)

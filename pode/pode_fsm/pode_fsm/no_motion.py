@@ -138,6 +138,15 @@ def dock_phase(elapsed: float, duration: float) -> str:
     return "APPROACH" if done < 0.5 else "ALIGN" if done < 1.0 else "DONE"
 
 
+DOCK_PHASES = ("APPROACH", "ALIGN", "DONE")
+
+
+def dock_phases_between(last: str, now: str) -> list[str]:
+    """last 다음부터 now까지 낼 단계. 늦게 깨어 구간을 건너뛰어도 차례대로 모두 낸다."""
+    start = DOCK_PHASES.index(last) + 1 if last else 0
+    return list(DOCK_PHASES[start:DOCK_PHASES.index(now) + 1])
+
+
 # ---- 도킹 이름 확인: 거리는 보지 않고, 모르는 이름이면 경고 문구만 돌려준다 ----
 def dock_warning(dock_id: str, known) -> str | None:
     if dock_id in known:

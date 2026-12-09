@@ -8,6 +8,7 @@ from fake_robots.dock_wait import (
     dock_done,
     dock_outcome,
     dock_phase,
+    dock_phases_between,
     dock_wait_problems,
     pose_fresh,
 )
@@ -23,6 +24,14 @@ def test_phase_goes_approach_align_done():
     assert dock_phase(1.4, 3.0) == "APPROACH"
     assert dock_phase(1.6, 3.0) == "ALIGN"
     assert dock_phase(3.0, 3.0) == "DONE"
+
+
+def test_a_late_wake_still_sends_every_phase_in_order():
+    # 부하로 늦게 깨어 ALIGN 구간을 통째로 건너뛰어도 소식은 차례대로 다 낸다
+    assert dock_phases_between("", "APPROACH") == ["APPROACH"]
+    assert dock_phases_between("APPROACH", "DONE") == ["ALIGN", "DONE"]
+    assert dock_phases_between("", "DONE") == ["APPROACH", "ALIGN", "DONE"]
+    assert dock_phases_between("ALIGN", "ALIGN") == []
 
 
 def test_done_only_after_the_wait():

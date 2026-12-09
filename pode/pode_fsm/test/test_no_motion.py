@@ -12,6 +12,7 @@ from pode_fsm.no_motion import (
     NoMotion,
     NoMotionParams,
     dock_phase,
+    dock_phases_between,
     dock_warning,
 )
 from pode_fsm.results import CANCELED, DOCKED, DOCKING, HEARTBEAT_LOST, IDLE, Finish
@@ -92,6 +93,13 @@ def test_backup_goes_straight_back_along_the_heading():
     nm.step(clock.t + 1.0)
     assert math.dist(nm.pose[:2], (1.0, 0.8)) < 1e-9
     assert nm.pose[2] == math.pi / 2
+
+
+def test_a_late_wake_still_sends_every_phase_before_done():
+    # 동작 없음 도킹은 DONE을 결과 직전에 따로 낸다. 건너뛴 ALIGN은 차례대로 낸다
+    assert dock_phases_between("APPROACH", "DONE") == ["ALIGN", "DONE"]
+    assert dock_phases_between("", "ALIGN") == ["APPROACH", "ALIGN"]
+    assert dock_phases_between("APPROACH", "APPROACH") == []
 
 
 def test_dock_phases_match_the_pc_dock_stand_in():
