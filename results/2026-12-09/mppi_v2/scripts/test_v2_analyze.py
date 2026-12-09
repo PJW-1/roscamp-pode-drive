@@ -254,3 +254,61 @@ def test_slow_rtf_leg_replaced_by_supplement_cell(tmp_path):
     used, info = va.a4.merge_cell(tmp_path, "C")
     assert info["dropped"] == [(C1, 0)] and info["added"] == {C1: [0]}
     assert sorted((r["repeat"], s) for r, s in used if r["leg"] == "to_e3") == [(1, "C"), (100, "C_r1")]
+
+
+def test_skip_counts_reads_controller_from_file_name(tmp_path):
+    for name, n in (("summary_V2_oe3_FollowPathGoal.json", 2), ("summary_V2_oe3_r1_FollowPathMPPI_G_settle_A2_40.json", 1),
+                    ("summary_V2_oe3_FollowPathMPPI_G_settle_A2_40.json", 3)):
+        (tmp_path / name).write_text(json.dumps({"skipped": {"window_short": n, "no_path": 1, "outside_windows": 9}}))
+    sk = va.skip_counts(tmp_path)
+    assert sk[RPP] == 3 and sk[C1] == 6
+
+
+def test_missing_candidate_is_unknown():
+    st = _two([C1, C2], {C2: {"time_s": 8.0}})
+    cands = va.judge_all(st, {}, SC, [C1, C2, C3])
+    assert cands[C3]["grade"].startswith("판정 못 함")
+    assert va.stage_v2(cands)["text"].startswith("판정 못 함")
+
+
+def test_v3_without_a3_is_unknown():
+    res = va.stage_v3(va.judge_all(_two([BASE]), {}, SC))
+    assert res["text"].startswith("판정 못 함") and "pick" not in res
+
+
+def test_v4_needs_one_same_candidate_in_every_scene():
+    sc = ("c_moving", "e_corridor")
+    one = lambda c, scene: _stats([c], scene=scene, rows=[_row(c, "", r) for r in range(10)])
+    ok = {"c_moving": one(C1, "c_moving"), "e_corridor": one(C1, "e_corridor")}
+    assert va.stage_v4(ok, {}, sc)["text"] == "통과"
+    diff = {"c_moving": one(C1, "c_moving"), "e_corridor": one(C2, "e_corridor")}
+    assert va.stage_v4(diff, {}, sc)["text"] == "판정 못 함"
+    empty = {"c_moving": one(C1, "c_moving"), "e_corridor": {}}
+    assert va.stage_v4(empty, {}, sc)["text"] == "판정 못 함"
+
+
+def test_rpp_invalid_odom_blocks_pass():
+    st = _two([C1])
+    valid = {"oe3": {"V2_oe3_r1": {RPP: {"odom": False}}}}
+    assert _judge(st, valid=valid)["grade"].startswith("판정 못 함")
+
+
+def _leg(ctl, leg, rep, wall=10.0):
+    return {"controller": ctl, "leg": leg, "repeat": rep, "t_start": 0.0, "t_end": 10.0, "wall_s": wall,
+            "scenario": "oe3"}
+
+
+def test_fill_missing_from_supplement(tmp_path, monkeypatch):
+    for d in ("V2_oe3", "V2_oe3_r1"):
+        (tmp_path / d / "legs").mkdir(parents=True)
+    monkeypatch.setattr(va.sa, "cell_scene", lambda d: "oe3")
+    monkeypatch.setattr(va.sa, "cell_ctls", lambda d: [RPP, C1])
+    main = [(_leg(c, l, r), "V2_oe3") for c in (RPP, C1) for l in DIRS for r in range(10)
+            if not (c == C1 and l == "to_e3" and r >= 8)]  # C1 to_e3 두 판 빠짐
+    for i, (c, l) in enumerate([(C1, "to_e3"), (C1, "to_e3"), (C1, "to_e3")]):
+        (tmp_path / "V2_oe3_r1" / "legs" / f"{i}.json").write_text(json.dumps(_leg(c, l, i, wall=20.0 if i == 0 else 10.0)))
+    info = {}
+    used = va.fill_missing(tmp_path, "V2_oe3", list(main), info)
+    got = [r for r, s in used if s == "V2_oe3_r1"]
+    assert len(got) == 2 and all(r["repeat"] in (201, 202) for r in got)  # 실시간 비 0.5인 0번은 안 씀
+    assert info["filled"] == {f"{C1}:to_e3": 2}

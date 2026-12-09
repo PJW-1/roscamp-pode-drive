@@ -85,8 +85,10 @@ def skip_counts(hd: Path):
             sk = json.loads(f.read_text(encoding="utf-8")).get("skipped", {})
         except (OSError, ValueError):
             continue
-        ctl = f.stem[len("summary_"):].split("_", 1)[1] if "_" in f.stem[len("summary_"):] else ""
-        out[ctl] += int(sk.get("window_short", 0)) + int(sk.get("no_path", 0))
+        i = f.stem.find("_FollowPath")
+        if i < 0:
+            continue
+        out[f.stem[i + 1:]] += int(sk.get("window_short", 0)) + int(sk.get("no_path", 0))
     return out
 
 
@@ -172,6 +174,56 @@ def odom_p50(run: Path, cache: Path, enabled: bool):
     return json.loads(cache.read_text(encoding="utf-8"))["odom_interval"]["p50"]
 
 
+def fill_missing(root: Path, cell: str, used, info):
+    """merge_cell은 실시간 비로 버린 판만 보충한다. (controller, 방향)마다 REPS판이 안 되면 보충 칸의 판(실시간 비 0.9 이상,
+    아직 안 쓴 것)으로 더 채운다(기준 2절 2번 · 5절). 채운 수는 info["filled"]에."""
+    top_dir = root / f"{cell}_r1"
+    if not top_dir.is_dir():
+        info["filled"] = {}
+        return used
+    legs = tp.SCENE_LEGS.get(sa.cell_scene(root / cell), ("",))
+    have = collections.Counter((r["controller"], r["leg"]) for r, _ in used)
+    seen = {(src, r["controller"], r["repeat"] % 100, r["leg"]) for r, src in used}
+    top = sorted(a4.load_legs(top_dir), key=lambda r: (r["controller"], r["repeat"], r["leg"]))
+    filled = collections.Counter()
+    for c in sa.cell_ctls(root / cell):
+        for d in legs:
+            for r in top:
+                if have[(c, d)] >= REPS:
+                    break
+                if r["controller"] != c or r["leg"] != d or (f"{cell}_r1", c, r["repeat"], d) in seen:
+                    continue
+                x = a4.rtf(r)
+                if x is None or x < sa.RTF_MIN:
+                    continue
+                used.append((dict(r, repeat=200 + r["repeat"]), f"{cell}_r1"))
+                seen.add((f"{cell}_r1", c, r["repeat"], d))
+                have[(c, d)] += 1
+                filled[f"{c}:{d}"] += 1
+    info["filled"] = dict(filled)
+    return used
+
+
+def cell_rows(root: Path, cell: str):
+    """settle_analyze.cell_rows와 같고, 모자란 판 보충(fill_missing)을 더함."""
+    scen = sa.cell_scene(root / cell)
+    cfg = {**sa.mt_cfg(scen), "cmd_period_s": 0.05}
+    body, statics = sa.mt.footprint(), sa.mt.arena_rects()
+    used, info = a4.merge_cell(root, cell)
+    used = fill_missing(root, cell, used, info)
+    missed, rows = {}, []
+    for rec, src in used:
+        if src not in missed:
+            missed[src] = sa.tr.cell_missed(root / src / "legs")
+        row = sa.mt.leg_metrics(rec, cfg, body, statics, missed=missed[src])
+        row.update(sa.stm.leg_settle(rec))
+        row["compute_ms"] = [c[2] for c in rec.get("compute", [])
+                             if c[1] == rec["controller"] and rec["t_start"] <= c[0] <= rec["t_end"]]
+        row["source"] = src
+        rows.append(row)
+    return scen, rows, info, used
+
+
 def cell_valid(root: Path, out_cell: Path, cell: str, scen: str, ros: bool):
     """{칸 폴더: {controller: {항목: True · False · None(모름)}}}. 본 칸과 보충 칸(있으면)을 따로 본다."""
     out = {}
@@ -182,6 +234,8 @@ def cell_valid(root: Path, out_cell: Path, cell: str, scen: str, ros: bool):
         text = sa.launch_text(run)
         p50 = odom_p50(run, out_cell / f"valid_odom_{src}.json", ros)
         v = {}
+        if RPP in sa.cell_ctls(root / src):  # RPP 값도 판정에 쓰므로 odom 간격만 본다
+            v[RPP] = {"odom": None if p50 is None else gv.ODOM_LO <= p50 <= gv.ODOM_HI}
         for c in (c for c in sa.cell_ctls(root / src) if c != RPP):
             summ = gv.parse_summary(text, c)
             val = gv.valid(summ, p50) if summ is not None else None
@@ -248,9 +302,10 @@ def judge_cand(cand, stats, valid, scenes):
                 if k not in out["failed_items"]:
                     out["failed_items"].append(k)
         for cell in valid.get(sc, {}).values():
-            for key, x in cell.get(cand, {}).items():
-                if x is not True:
-                    out["why"].append(f"{sc} 칸 {short(cand)} 유효 조건 {key} {'못 채움' if x is False else '모름'}")
+            for c in (cand, RPP):
+                for key, x in cell.get(c, {}).items():
+                    if x is not True:
+                        out["why"].append(f"{sc} 칸 {short(c)} 유효 조건 {key} {'못 채움' if x is False else '모름'}")
     out["failed_items"].sort()
     out["grade"] = "미달" if out["failed"] else (f"판정 못 함({out['why'][0]})" if out["why"] else "통과")
     if not out["failed"] and not out["why"] and not out["scenes"]:
@@ -343,8 +398,11 @@ def pick_v2(res, cands, stats):
 
 def stage_v3(cands, prev=None):
     res = {"rule": "A3 통과 여부"}
-    a3 = {c: j for c, j in cands.items() if "_A3" in c} or cands
+    a3 = {c: j for c, j in cands.items() if "_A3" in c}
     res["a3"] = list(a3)
+    if not a3:
+        res["text"] = "판정 못 함(A3 후보 없음)"
+        return res
     passed = [c for c, j in a3.items() if j["grade"] == "통과"]
     if passed:
         res["pick"], res["text"] = passed[0], f"A3 통과: {short(passed[0])}"
@@ -385,6 +443,10 @@ def stage_v4(stats, valid, scenes):
         int(v["ok"].split("/")[0]) < 0.9 * int(v["ok"].split("/")[1]) or v["stalled"] >= 2)]
     gs = [v["grade"] for v in res["per_cell"].values()]
     miss = [sc for sc in scenes if sc not in stats]
+    per = {sc: [c for c in stats.get(sc, {}) if c != RPP] for sc in scenes}
+    miss += [sc for sc, cs in per.items() if sc in stats and len(cs) != 1]
+    if len({cs[0] for cs in per.values() if len(cs) == 1}) > 1:
+        miss.append("장면마다 후보가 다름")
     res["text"] = ("미달(접촉)" if any(g.startswith("미달") for g in gs) else
                    "통과" if gs and not miss and all(g == "통과" for g in gs) else "판정 못 함")
     if res["quality"]:
@@ -427,7 +489,7 @@ def tables(stage, headline, cells, cands, valid, stalls):
         for c, s in st.items():
             tt = ", ".join(f"{d} {f2(a4.mean_se(x['times'])[0], 1)} ± {f2(a4.mean_se(x['times'])[1], 1)}"
                            for d, x in s["dir"].items())
-            ov = "모름" if s["over_mean"] is None else f"{f2(s['over_mean'], 1)} ({s['handoff_n']})"
+            ov = "모름" if s["over_mean"] is None else f"{f2(s['over_mean'], 1)} ({s['handoff_n']}, 뺌 {s.get('handoff_skip')})"
             L.append(f"| {short(c)} | {s['legs']} | {s['ok']}/{s['legs']} | {s['stalled']} | {s['contact']}"
                      f" | {s['unknown']} | {'예' if s['complete'] and not s['extra'] else '아니오'}"
                      f" | {f2(s['turn_mean'])} | {ov} | {tt} | {f2(s['reint_mean'])}"
@@ -456,12 +518,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root, out, stage = a.root.resolve(), a.out.resolve(), a.stage
     scenes = STAGE_SCENES[stage]
-    cells, stats, valid, stalls = {}, {}, {}, {}
+    cells, stats, valid, stalls, listed = {}, {}, {}, {}, []
     for cell in a.cells or STAGE_CELLS[stage]:
         if not (root / cell / "legs").is_dir():
             print(f"{cell}: 칸 원본 없음, 건너뜀")
             continue
-        scen, rows, info, used = sa.cell_rows(root, cell)
+        scen, rows, info, used = cell_rows(root, cell)
+        listed += [c for c in sa.cell_ctls(root / cell) if c != RPP and c not in listed]
         co = out / cell
         co.mkdir(parents=True, exist_ok=True)
         if rows:
@@ -479,7 +542,7 @@ def main(argv=None):
         cfg = sa.mt_cfg(scen)
         stalls[cell] = [{**p, "source": s} for (rec, s), row in zip(used, rows)
                         if (p := sx.stall_place(rec, row, cfg)) is not None]
-    cands = judge_all(stats, valid, scenes)
+    cands = judge_all(stats, valid, scenes, listed)
     prev = json.loads(a.prev.read_text(encoding="utf-8")) if a.prev else None
     if stage == "V1":
         res = stage_v1(stats, valid, scenes)
