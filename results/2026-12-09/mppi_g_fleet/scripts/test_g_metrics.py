@@ -358,7 +358,8 @@ def test_scene_params_only_change_existing_keys_and_load():
 
 # ---- run_g.sh (Gazebo · ROS 없이 함수만) ----
 def bash_lib(script, tmp_path):
-    cmd = f"export PY='{sys.executable}' RUN_G_LIB=1; source '{HERE / 'run_g.sh'}'; {script}"
+    # 판 앞 부하 관문은 시험에서 끈다(PC 부하와 무관하게, 관문 시험은 스스로 LOAD_MAX를 준다)
+    cmd = f"export PY='{sys.executable}' RUN_G_LIB=1 LOAD_MAX=1000000; source '{HERE / 'run_g.sh'}'; {script}"
     return subprocess.run([BASH, "-c", cmd], capture_output=True, text=True, cwd=tmp_path)
 
 
@@ -781,3 +782,18 @@ def test_param_finish_waits_a_bounded_time_and_appends_what_it_has(tmp_path):
     assert "param pode1" in (tmp_path / "run_meta.txt").read_text()
     r = bash_lib(f"param_finish '' '{tmp_path}'; echo rc=$?", tmp_path)
     assert "rc=0" in r.stdout
+
+
+def test_load_wait_waits_until_the_load_is_low_twice_in_a_row(tmp_path):
+    # 12-09 14:26~14:48: 다른 세션 부하(load1 평균 37 · 54)로 실시간 비 0.94 · 0.85, 판 앞 부하 관문
+    la = tmp_path / "loadavg"
+    la.write_text("40.00 30.00 20.00 3/900 1\n")
+    flip = subprocess.Popen([BASH, "-c", f"sleep 1.5; echo '5.00 9.00 9.00 1/900 1' > '{la}'"])
+    import time
+    t0 = time.time()
+    r = bash_lib(f"LOADAVG='{la}' LOAD_MAX=16 LOAD_PAUSE=0.5 load_wait fleet8_g_1; echo rc=$?", tmp_path)
+    flip.wait()
+    assert "rc=0" in r.stdout and time.time() - t0 >= 1.5, r.stdout + r.stderr
+    assert "waiting for load1 < 16" in r.stdout
+    r = bash_lib(f"LOADAVG='{la}' LOAD_MAX=16 LOAD_PAUSE=0.1 load_wait fleet8_g_1; echo rc=$?", tmp_path)
+    assert r.stdout.strip() == "rc=0"  # 처음부터 낮으면 말없이 지나간다

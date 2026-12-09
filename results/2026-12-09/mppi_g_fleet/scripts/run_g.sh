@@ -145,9 +145,27 @@ param_report() {
   done
 }
 
+# 판 앞: 1분 부하가 LOAD_MAX(기본 16) 밑으로 연달아 두 번 보일 때까지 기다린다
+# (12-09 다른 세션 부하로 실시간 비가 떨어져 판을 버렸다. 12-07 같은 장면 판 시작 부하는 6 ~ 19)
+load_wait() {  # $1 판 이름
+  local l ok=0 said=""
+  while [ "$ok" -lt 2 ]; do
+    l=$(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}")
+    if awk -v l="$l" -v m="${LOAD_MAX:-16}" 'BEGIN {exit !(l < m)}'; then
+      ok=$((ok + 1))
+    else
+      ok=0
+      [ -n "$said" ] || { echo "[$1] waiting for load1 < ${LOAD_MAX:-16} (now $l) $(date +%T)"; said=1; }
+    fi
+    [ "$ok" -ge 2 ] || sleep "${LOAD_PAUSE:-30}"
+  done
+  [ -z "$said" ] || echo "[$1] load1 $l, starting $(date +%T)"
+}
+
 # 판 하나. 0 돎, 1 설정 오류, 2 precheck 실패(사슬을 멈춘다)
 one() {
   local n=$1 out=$R/$1 scene cell t0 el avail rss plog="" ppid_="" before after args=()
+  load_wait "$n" | tee -a "$R/rtf_runs.txt"
   gz_guard_pre || { echo "[$n] memory guard: no run (see $GZ_GUARD_DIR/guard.log)"; return 1; }
   read -r scene cell < <(scenes_py "s, c, _ = scenes.parse_run('$n'); print(s, c)")
   mkdir -p "$out" || return 1
