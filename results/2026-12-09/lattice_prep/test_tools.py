@@ -1,5 +1,6 @@
 """헤드리스 계획기 판 도구: 파라미터 갈래와 요약(ROS 없이)."""
 import csv
+import math
 import importlib.util
 from pathlib import Path
 
@@ -66,3 +67,48 @@ def test_only_the_named_variants_are_summarized_and_a_missing_csv_shows(tmp_path
     assert "L·0 |" not in text and "| L·0 " not in text
     assert "| NavFn | 1 |" in text
     assert "| L·0.01 (결과 없음, rc=2) |" in text
+
+
+dd = _mod("diag_detour")
+
+
+def test_padding_moves_each_point_outward_like_nav2_pad_footprint():
+    got = dd.padded([(0.04, -0.02), (0.0, 0.05)], 0.01)
+    want = [(0.05, -0.03), (0.0, 0.06)]
+    assert all(math.isclose(a, b) for p, q in zip(got, want) for a, b in zip(p, q))
+
+
+def test_line_cells_cover_both_ends_without_gaps():
+    cells = dd.line_cells(0, 0, 3, 1)
+    assert cells[0] == (0, 0) and cells[-1] == (3, 1) and len(cells) == 4
+    assert dd.line_cells(2, 2, 2, -1) == [(2, 2), (2, 1), (2, 0), (2, -1)]
+
+
+def _grid(lethal=(), inscribed=()):
+    data = [0] * 100
+    for x, y in lethal:
+        data[y * 10 + x] = 254
+    for x, y in inscribed:
+        data[y * 10 + x] = 253
+    return dd.Grid(10, 10, 0.1, 0.0, 0.0, data)
+
+
+def test_check_pose_follows_the_smac_rule():
+    square = [(0.1, 0.1), (0.1, -0.1), (-0.1, -0.1), (-0.1, 0.1)]
+    assert dd.check_pose(_grid(), square, 0.55, 0.55, 0.0) is None
+    assert dd.check_pose(_grid(inscribed=[(5, 5)]), square, 0.55, 0.55, 0.0)[0] == "center cost"
+    assert dd.check_pose(_grid(lethal=[(6, 5)]), square, 0.55, 0.55, 0.0)[0] == "outline lethal"
+    # 외곽선 안쪽(중심 아님)의 254는 외곽선이 지나지 않으면 보지 않는다(Smac과 같음)
+    big = [(0.3, 0.3), (0.3, -0.3), (-0.3, -0.3), (-0.3, 0.3)]
+    assert dd.check_pose(_grid(lethal=[(6, 5)]), big, 0.55, 0.55, 0.0) is None
+    assert dd.check_pose(_grid(), square, 0.95, 0.55, 0.0)[0] == "footprint outside map"
+
+
+def test_rotate_straight_rotate_turns_in_place_then_goes_straight():
+    poses = dd.rotate_straight_rotate(0.0, 0.0, math.pi / 2, 1.0, 0.0, math.pi / 2)
+    assert poses[0] == (0.0, 0.0, math.pi / 2)
+    turn = poses[:5]  # 90° = 22.5° 칸 넷
+    assert all(p[:2] == (0.0, 0.0) for p in turn) and math.isclose(turn[-1][2], 0.0, abs_tol=1e-12)
+    assert [round(math.degrees(p[2]), 1) for p in turn] == [90.0, 67.5, 45.0, 22.5, 0.0]
+    assert all(math.isclose(p[2], 0.0, abs_tol=1e-12) for p in poses if 0.0 < p[0] < 1.0)
+    assert math.isclose(poses[-1][2], math.pi / 2)

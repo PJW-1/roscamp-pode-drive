@@ -1,0 +1,37 @@
+[WARN] [1796796113.788541292] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796796113.788589627] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+active [3]
+load: 40.33 35.48 40.16
+costmap 92x52 res 0.02500000037252903 origin (-0.15, -0.15) lethal 1690 inscribed 441
+
+=== O_OUT->O_IN  start (0.18, 0.62, 1°) goal (0.49, 0.625, 110°)
+lattice: code 0 len 0.993 m, 4.2 ms
+  lattice path collisions (sanity, expect 0): 0
+navfn: code 0 len 0.315 m
+  navfn path: 24 poses, 0 in collision
+  rotate-straight-rotate: 34 poses, 0 in collision
+  Lat5 {'rotation_penalty': 5.0}: code 0 len 0.993 m, 0.9 ms
+  LatCost0 {'cost_penalty': 0.0}: code 0 len 0.993 m, 1.1 ms
+  LatNs1 {'non_straight_penalty': 1.0}: code 0 len 0.993 m, 1.1 ms
+  LatCh0 {'change_penalty': 0.0}: code 0 len 0.993 m, 1.0 ms
+
+=== M_E->Q2  start (1.645, 0.55, -88°) goal (1.66, 0.15, 0°)
+lattice: code 0 len 1.213 m, 34.1 ms
+  lattice path collisions (sanity, expect 0): 0
+navfn: code 0 len 0.430 m
+  navfn path: 28 poses, 12 in collision
+    pose (1.704, 0.462, -109°): outline lethal at (1.738, 0.413) cost 254
+    pose (1.700, 0.450, -90°): outline lethal at (1.738, 0.413) cost 254
+    pose (1.700, 0.425, -90°): outline lethal at (1.738, 0.388) cost 254
+    pose (1.700, 0.400, -90°): outline lethal at (1.738, 0.363) cost 254
+    pose (1.700, 0.375, -90°): outline lethal at (1.738, 0.338) cost 254
+    pose (1.700, 0.350, -90°): outline lethal at (1.763, 0.338) cost 254
+  rotate-straight-rotate: 41 poses, 0 in collision
+  Lat5 {'rotation_penalty': 5.0}: code 0 len 1.213 m, 35.1 ms
+  LatCost0 {'cost_penalty': 0.0}: code 0 len 1.213 m, 10.9 ms
+  LatNs1 {'non_straight_penalty': 1.0}: code 0 len 1.213 m, 37.5 ms
+  LatCh0 {'change_penalty': 0.0}: code 0 len 1.213 m, 10.9 ms
+load: 41.18 35.74 40.22
+rotation_penalty 5.0: calls 125 fail 0 p50 3.2 p95 76.2 max 126.4 ms, length sum 14.713 m
+rotation_penalty 0.5: calls 125 fail 0 p50 3.4 p95 74.4 max 113.8 ms, length sum 14.713 m
+load: 42.88 36.29 40.36

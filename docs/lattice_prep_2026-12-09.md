@@ -37,7 +37,7 @@
 
 ## 2. Lattice 파라미터
 
-Nav2 기본값을 그대로 쓰고 넷만 준다.
+Nav2 기본값을 그대로 쓰고 다섯만 준다.
 
 | 키 | 값 | 까닭 |
 |---|---|---|
@@ -45,26 +45,30 @@ Nav2 기본값을 그대로 쓰고 넷만 준다.
 | `allow_reverse_expansion` | `false` | 후진 없음(기본도 false지만 적어 둔다) |
 | `tolerance` | 0.05 | NavFn 값을 옮겼다. Nav2 기본은 0.25다. 막힌 goal을 대신할 점을 찾는 범위가 NavFn과 같아야 관제의 막힌 goal 처리가 바뀌지 않는다 |
 | `allow_unknown` | `true` | NavFn 값을 옮겼다(Nav2 기본도 true) |
+| `rotation_penalty` | 0.5 | 12-09 오후 사용자 결정. 우리 로봇은 제자리에서 돈 뒤 곧게 간다(NavFn + RotationShim). Nav2 기본 5.0이면 돌지 않고 크게 원을 그리며 돈다(첫 판 진단) |
 
-- "기본값 그대로"에서 벗어난 것은 `tolerance` 하나다.
+- Nav2 기본값에서 벗어난 것은 `tolerance`와 `rotation_penalty` 둘이다. 둘 다 Lattice를 고를 때만 들어가고, 계획기 기본(NavFn)은 그대로다.
 - Lattice는 켤 때 거리 휴리스틱 표를 미리 계산한다. PC(i7-10750H)에서도 planner_server의 Lattice 설정에 4.6 ~ 6.7 s가 걸렸다(도구 시험 6.7 s, 본판 5.1 · 4.6 s). Pi 4에서는 더 길어지므로 측정 순서 4번에서 잰다.
 
 ## 3. 헤드리스 비교 (PC)
 
-판 기준, 도구, 결과는 `results/2026-12-09/lattice_prep/`에 있다(`criteria.md`가 판 전 커밋이다). 25 다리 x 20회 결과는 아래와 같다.
+판 기준, 도구, 결과는 `results/2026-12-09/lattice_prep/`에 있다. 지금 기본(`rotation_penalty` 0.5)으로 다시 잰 25 다리 x 20회 결과는 아래와 같다(기준 `criteria_v2.md`, 판 전 커밋 `49e88e7b`, 원자료 `raw_v2/`).
 
 | 갈래 | 실패 다리 | p50 ms | p95 ms | 최대 ms | 길이 합 m |
 |---|---|---|---|---|---|
-| NavFn(사각형, padding 0.01) | 0 | 0.1 | 0.2 | 5.0 | 13.446 |
-| Lattice(다각형, padding 0) | 0 | 5.1 | 170.8 | 228.2 | 17.990 |
-| Lattice(다각형, padding 0.01) | 0 | 6.8 | 188.5 | 267.7 | 19.759 |
+| NavFn(사각형, padding 0.01) | 0 | 0.1 | 0.2 | 6.1 | 13.446 |
+| Lattice(다각형, padding 0) | 0 | 7.3 | 232.1 | 431.6 | 14.757 |
+| Lattice(다각형, padding 0.01) | 0 | 7.8 | 178.3 | 401.3 | 14.352 |
 
 - 두 Lattice 갈래 모두 판 전 기준(실패 다리 0, PC p95 ≤ 250 ms)을 맞아 Pi 4 측정 후보다.
-- 경로가 일곱 다리에서 0.2 ~ 1.8 m 더 길다. 진단(기준 밖, Lattice 0)에서 Nav2 기본 `rotation_penalty: 5.0`을 0.5로 낮추면 다섯 다리(E-2↔E-3, O_OUT->E-3, O_IN->E-2, Q2->GAP_S)의 우회가 없어지고, 길이 합이 14.757 m, p95가 56.2 ms로 줄었다. 다만 `O_OUT->O_IN`은 그대로이고 `M_E->Q2`는 더 길어져서, 모든 우회가 이 값 때문은 아니다. 바꿀지는 2차에서 정한다(결과 README의 진단 절).
+- 이 판은 다른 세션들의 판과 함께 돌아 PC load가 63 ~ 75였다. 시간은 부풀려졌지만 경로는 부하와 무관하게 같다. 같은 부하에서 5.0과 0.5를 번갈아 잰 진단에서는 0.5가 조금 빨랐다(p95 32.1 → 25.9 ms).
+- Nav2 기본 5.0일 때의 첫 판(기준 `criteria.md`)은 길이 합이 17.990 m(padding 0), 19.759 m(padding 0.01)였다. 0.5에서는 NavFn보다 0.1 m 넘게 긴 다리가 둘(`O_OUT->O_IN`, `M_E->Q2`)만 남는다.
+- 진단(기준 밖): 이 두 다리는 다각형 몸으로도 닿지 않는 짧은 길(제자리 회전 → 직진)이 있는데도 돌아간다. 다른 벌점 넷을 바꿔도 그대로이고, 조각의 최소 회전 반지름(0.15 m)을 0.05 m로 줄이면 NavFn 수준이 된다. 그래서 원인은 최소 회전 반지름이다. 다만 반지름 0.05 m 조각은 다른 여섯 다리를 0.1 ~ 0.25 m 늘리므로, 조각을 바꿀지는 2차에서 정한다(결과 README의 "진단 (기준 밖): 0.5로도 남는 두 다리").
+- 한 planner_server에 Lattice 계획기를 둘 이상 올리면 안 된다. Smac Lattice의 움직임 표가 프로세스 안에서 공유되어(`static`) 값이 섞인다.
 
 ## 4. Pi 4 측정 순서 (실물 세션, 사용자)
 
-로봇에 새로 설치하지 않은 상태에서 시작한다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
+로봇에 새로 설치하지 않은 상태에서 시작한다. Lattice 갈래는 `rotation_penalty` 0.5로 잰다. 0.5는 Lattice를 고르면 저절로 들어가므로 시작 명령은 그대로다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
 
 1. 패키지 확인(로봇, 배포 전이므로 ROS 기본 환경만): `source /opt/ros/jazzy/setup.bash && ros2 pkg prefix nav2_smac_planner`. 없으면 여기서 멈춘다. 설치(`sudo apt install ros-jazzy-nav2-smac-planner`)는 사용자가 정한다.
 2. 배포는 사용자 말이 있을 때만 한다. 이 브랜치나, 이 브랜치가 병합된 main을 배포한다. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>`를 치고, 로봇에서 `cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && colcon build`를 친다. 확인(새 터미널에서 `source ~/nav2fleet_real/env.sh` 뒤): `ls $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/lattice/diff_r015_res0025.json`.
@@ -85,7 +89,7 @@ Nav2 기본값을 그대로 쓰고 넷만 준다.
    2. 켜는 시간: 실물 launch 기록은 warn 수준이라 `Configuring` 같은 INFO 줄이 남지 않는다. 그래서 start.sh부터 planner_server가 active가 될 때까지를 잰다. start.sh를 치기 바로 전에 로봇의 다른 터미널(`cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤)에서 아래를 띄운다. `ros2` 명령 자체가 1 ~ 2 s 걸리므로 몇 초 단위로만 본다. NavFn 갈래도 같은 방법으로 재서 차이를 본다.
       `t0=$(date +%s); for i in $(seq 120); do ros2 lifecycle get /pode1/planner_server 2>/dev/null | grep -q '^active' && break; sleep 1; done; echo "$(( $(date +%s) - t0 )) s"`
       start.sh가 실패하거나, `logs/launch_*.log`에 "Failed to"가 있거나, 위 명령이 120번 안에 끝나지 않으면 그 갈래는 멈추고 기록한다.
-   3. 고른 것이 맞는지(로봇의 다른 터미널, `cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤): `ros2 param get /pode1/planner_server GridBased.plugin`, `ros2 param get /pode1/global_costmap/global_costmap footprint_padding`.
+   3. 고른 것이 맞는지(로봇의 다른 터미널, `cd ~/nav2fleet_real && SUPER=1 source env.sh` 뒤): `ros2 param get /pode1/planner_server GridBased.plugin`, `ros2 param get /pode1/global_costmap/global_costmap footprint_padding`. Lattice 갈래는 `ros2 param get /pode1/planner_server GridBased.rotation_penalty`가 0.5여야 한다.
    4. 메모리: `ps -o rss= -p $(pgrep -f component_container | head -1)`를 측정 앞뒤에 적는다.
    5. PC(새 터미널, `SUPER=1 source tools/real_pode/pc_env.sh` 뒤): `python3 tools/real_pode/plan_time.py --ns pode1 --repeat 20 --label <갈래> --out results/<날짜>/lattice_pi4/<갈래>.csv; echo $? > results/<날짜>/lattice_pi4/<갈래>.rc`. 파일 이름은 갈래 이름 그대로 둔다(요약 도구가 그 이름과 끝 코드 `.rc`를 읽고, `.rc`가 0이 아니거나 없으면 "불완전"으로 적는다). 끝 코드가 0이 아니면 다음 갈래로 가지 않고 기록한다.
    6. `~/nav2fleet_real/stop.sh`

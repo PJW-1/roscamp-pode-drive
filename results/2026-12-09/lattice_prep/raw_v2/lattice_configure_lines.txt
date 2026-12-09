@@ -1,0 +1,4 @@
+[planner_server-4] [INFO] [1796795243.480916913] [pode1.planner_server]: Configuring GridBased of type SmacPlannerLattic
+[planner_server-4] [INFO] [1796795246.713818305] [pode1.planner_server]: Configured plugin GridBased of type SmacPlanner
+[planner_server-4] [INFO] [1796795172.613914270] [pode1.planner_server]: Configuring GridBased of type SmacPlannerLattic
+[planner_server-4] [INFO] [1796795177.971366438] [pode1.planner_server]: Configured plugin GridBased of type SmacPlanner
