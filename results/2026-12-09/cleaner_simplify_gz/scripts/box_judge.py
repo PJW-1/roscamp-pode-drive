@@ -57,7 +57,7 @@ def box_present(mover, box_xy):
 def facts_of(run, truth, events, pairs, mover, lines=None, end_why=None, fp=None):
     """truth: {pode3: [(t, x, y, yaw)]}, events: [(t, code, source, detail)](기록 차례), pairs: 시계 쌍,
     mover: board_mover.jsonl 줄들, lines: 청소 줄 [(a, b, ...)](None이면 참 덮음을 재지 않음)."""
-    box = scenes.BOX
+    box = scenes.box_for(run.rpartition("_")[0])
     seq = sorted(truth.get(CLEANER) or [])
     f = {"run": run, "rtf": gc.rtf(pairs), "end_why": end_why, "truth_missing": not seq}
     f["events_missing"] = not any(s == CLEANER and c.startswith("CLEAN_") for _, c, s, _ in events)
@@ -68,7 +68,7 @@ def facts_of(run, truth, events, pairs, mover, lines=None, end_why=None, fp=None
     end = max((s[0] for s in seq), default=0.0)
     f["min_gap"], f["box_inside"] = None, None
     if pose is not None and placed is not None and seq:
-        rect = gc.box_rect(pose, box.half)
+        rect = gc.box_rect(pose, box.half, box.hy)
         t1 = removed if removed is not None else end
         least, inside = math.inf, False
         for t, x, y, yaw in seq:

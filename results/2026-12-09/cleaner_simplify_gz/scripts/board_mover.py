@@ -26,7 +26,7 @@ GZ_PY = ("/opt/ros/jazzy/opt/gz_transport_vendor/lib/python",
 
 def plan(run: str) -> list[str]:
     cell = scenes.box_run(run)
-    b = scenes.BOX
+    b = scenes.box_for(cell)
     params = ", ".join(f"{k} {v}" for k, v in scenes.cell_params("box", cell).items())
     if cell in scenes.NO_BOX_CELLS:
         return [f"run {run}: cell {cell} ({params}; launch {' '.join(scenes.CELL_LAUNCH.get(cell, ()))})",
@@ -34,14 +34,13 @@ def plan(run: str) -> list[str]:
                 f"end {scenes.END_AFTER_S:.0f} s after {scenes.CLEANER} CLEAN_LAPS_END,"
                 f" or at sim {scenes.LIMIT_S:.0f} s"]
     return [f"run {run}: cell {cell} ({params})",
-            f"place {b.name} (box {2 * b.half} x {2 * b.half} x {b.height} m) at {b.xy} after the first"
+            f"place {b.name} (box {2 * b.half} x {2 * b.hy} x {b.height} m) at {b.xy} after the first"
             f" {b.trigger} when {scenes.CLEANER} is {scenes.SPAWN_CLEAR} m away, never removed",
             f"end {scenes.END_AFTER_S:.0f} s after {scenes.CLEANER} CLEAN_LAPS_END, or at sim {scenes.LIMIT_S:.0f} s"]
 
 
 def sdf(b) -> str:
-    s = 2 * b.half
-    geom = f"<box><size>{s} {s} {b.height}</size></box>"
+    geom = f"<box><size>{2 * b.half} {2 * b.hy} {b.height}</size></box>"
     return (f"<?xml version='1.0'?><sdf version='1.9'><model name='{b.name}'>"
             f"<static>true</static><link name='link'><pose>0 0 {b.height / 2} 0 0 0</pose>"
             f"<collision name='c'><geometry>{geom}</geometry></collision>"
@@ -65,7 +64,7 @@ def run(run_name: str, out: str) -> None:
     from gz.transport13 import Node as GzNode
 
     place_box = scenes.box_run(run_name) not in scenes.NO_BOX_CELLS
-    box = scenes.BOX
+    box = scenes.box_for(scenes.box_run(run_name))
 
     class Mover(Node):
         def __init__(self):

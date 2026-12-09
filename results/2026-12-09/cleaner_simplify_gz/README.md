@@ -8,7 +8,8 @@
 | 판 | 상태 | 까닭 |
 |---|---|---|
 | G-B 상자 5판(규칙 1) | **기준 판정 불합격(일찍 멈춤), 규칙 1은 판정 못 함(BLOCKED 안 옴)** | 코드 37b2b2ed. 14:48:27에 잠금을 쥐고 14:57:14에 놓았다. box_1(RTF 0.906) 최소 몸 틈 −7.2 mm, box_2(RTF 0.981) −9.1 mm로 B1(접촉 0)이 두 판에서 깨져 멈췄다(`STOP_box_box`). 두 판 모두 `met_box` false, `CLEAN_LINE_UNCLEANED` · `CLEAN_BOX_BACKUP` 0으로 관제에 BLOCKED가 오지 않아 규칙 1이 걸릴 기회가 없었다 |
-| 앞길 정지(후보 A) 13판: boxa 5 · lapa 5 · lapm 3 | **판 전 기준 커밋, 순서 기다림** | 사용자 결정(12-09 저녁). 원인 `static_avoid_cause.md`, 기준 `docs/cleaner_simplify_criteria_2026-12-09.md` 4절, 실행 `scripts/run_ahead.sh`, 판정 `scripts/ahead_judge.py`, 결과 `ahead_stop.md` |
+| 앞길 정지(후보 A): boxa 2판에서 멈춤 | **불합격, 일찍 멈춤** | boxa_1 · boxa_2 같은 네 항목(A1 · A3 · A4 · A5) 실패: 줄 7로 가는 고정 경로가 상자 남쪽 면에 닿고(−7.8~−7.9 mm) 상자 틈 갇힘 175번. 나머지 판은 사용자 결정으로 돌리지 않음. 결과 `ahead_stop.md` |
+| 1단계 고침 13판: boxf 5(카트 상자) · lapf 5 · lapm 3 | **판 전 기준 커밋** | 사용자 결정(12-09 저녁): 몸 모양 앞길 검사 + 막힌 뒤 다음 줄 시작점 Nav2 goal + 갇힘 상한. 기준 `docs/cleaner_simplify_criteria_2026-12-09.md` 5절, 실행 `scripts/run_stage1.sh`, 결과 `stage1.md` |
 | G-N 좁은 곳 10판 + main 2판(규칙 2) | **돌리지 않음(규칙 2 접음)** | 규칙 2를 (나)로 고친 뒤 헤드리스 H-A가 두 번 불합격했다(`../cleaner_simplify/README.md` 끝). 사용자 지시대로 규칙 2를 접었으므로 G-N은 돌리지 않는다. 판정 도구에는 CLEAN_HOLD 수와 운반 대기 시간을 적기만 하는 칸을 넣어 두었다(fac5cfba) |
 
 13:35에 시작한 첫 G-B 묶음은 판 도구의 Gazebo 확인(`pgrep -f "gz sim"`)이 다른 세션 셸 명령 줄의 글자에 걸려 MPPI 사슬과 서로 막혔으므로 14:25에 멈췄다(유효 판 0, `stopped_1335/`). 판 도구를 고친 뒤(아래) 다시 돌았다.
@@ -36,6 +37,12 @@
 - 실물 기본값도 고정 경로 충돌 검사가 꺼져 있다. `tools/real_pode/make_params.py`의 `write_params(..., fixed_line_check=False)`가 Nav2 사본의 FollowPath · Through · Reverse `use_collision_detection`을 false로 만들고, 청소 로봇 FollowWall은 이 값을 복사한다(`pode/pode_nav_config/launch/pode_nav_params.py` `FOLLOW_WALL_COPIED`).
 - 운반 로봇의 고정 경로 다리도 같다. 지도에 없는 물체가 고정 경로 위에 있으면 RPP는 서지 않고 그대로 간다. G-B Gazebo에서 청소 로봇이 0.12 m/s로 상자에 박은 것과 같은 경로다(`static_avoid_cause.md` 2 · 3절).
 - 앞길 정지(`ahead_stop`)는 청소 줄 다리(`clean_line_*`)만 보며 기본 끔이다. 운반 로봇 고정 경로는 이번 일에서 다루지 않는다.
+
+## 1단계 코드에 남은 검토 지적 (세 번째 재검토 뒤, 고치지 않음)
+
+- 시작점 Nav2 다리(`LINE_NAV`)는 쥘 지점을 상자를 모르는 지도 길로 고른다. Nav2가 다른 통로로 돌면 그 통로 지점은 쥐지 않는다(기존 우회 다리 `DETOUR`와 같은 한계). 운반 로봇과 함께 도는 장면 전에 다시 봐야 한다.
+- 시작점 Nav2 다리의 상한(그 줄에 처음 보낸 때부터 60 s)은 성공 결과 뒤 도착 확인(`arrival_settle_s` 1 s) 동안 보지 않는다. 상한 직후 한 처리 주기 안에 온 성공도 줄로 이어진다. Nav2가 시작점에 닿았다고 알린 경우라 고치지 않았다.
+- 상한 때 시작점에 서 있어 기한을 지운 뒤 goal을 결과 없이 잃고 시작점을 벗어나면, 같은 줄에 새 기한이 선다. 매번 시작점에 다시 닿아야 생기는 경로라 끝없는 되풀이로 보지 않았다.
 
 ## 앞길 정지 판정 도구에 남은 검토 지적 (세 번째 검토 뒤, 고치지 않음)
 

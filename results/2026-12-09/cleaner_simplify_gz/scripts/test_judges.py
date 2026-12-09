@@ -759,7 +759,8 @@ BLOCK_AT_BOX = [(0.0, "MOVING"), (32.0, "BLOCKED"), (36.0, "IDLE"), (40.0, "MOVI
 def ahead_facts(cell="boxa", spans=None, states=None, events=None, truth=None, **kw):
     ev = events if events is not None else box_events(**kw)
     st = states if states is not None else states_of(spans or BLOCK_AT_BOX)
-    return aj.facts_of(f"{cell}_1", cell, truth or near_truth(), ev, pairs(), mover(place=cell == "boxa"),
+    return aj.facts_of(f"{cell}_1", cell, truth or near_truth(), ev, pairs(),
+                       mover(place=cell not in scenes.NO_BOX_CELLS),
                        st, fp=FP, end_why="laps_end")
 
 
@@ -897,3 +898,92 @@ def test_ahead_an_observed_failure_stays_a_failure_despite_data_gaps():
     assert aj.judge(lap)["checks"]["L1_false_blocked_0"] is False
     no_ev = ahead_facts("lapa", spans=spans, events=[])
     assert aj.judge(no_ev)["checks"]["L1_false_blocked_0"] is False
+
+
+# ---- 1단계 칸(boxf · lapf, 기준 문서 5절) ----
+def done_ev(t, k):
+    return (t, "CLEAN_LINE_DONE", C, f"line {k} ({k + 1}/14)")
+
+
+def boxf_events(skipped=(6, 7), missing=(), t_done=150.0):
+    """줄 0~13 가운데 skipped는 못 닦음, missing은 끝 기록 없음, 나머지는 CLEAN_LINE_DONE."""
+    ev = [(1.0, "CLEAN_LAP_START", C, "lap 1 from P-1"), line_ev(10, 6),
+          (30.0, "BLOCKED_WAIT", C, "stands before something on the way to Q2")]
+    ev += [unc(35.0 + k, k) for k in skipped]
+    ev += [done_ev(50.0 + k, k) for k in range(14) if k not in skipped and k not in missing]
+    ev += [lap_done(t_done, f", uncleaned {list(skipped)}"), (t_done, "CLEAN_LAPS_END", C, "1 laps done, stays at P-1")]
+    return ev
+
+
+def test_stage1_cells_box_and_launch():
+    assert scenes.box_for("boxf") is scenes.CART and scenes.box_for("boxa") is scenes.BOX
+    assert (2 * scenes.CART.half, 2 * scenes.CART.hy) == pytest.approx((0.12, 0.10))
+    assert scenes.CART.height > 0.125 and scenes.CART.xy == scenes.BOX.xy
+    for cell in ("boxf", "lapf"):
+        args = scenes.launch_args(cell)
+        assert "cleaner_ahead_stop:=true" in args and "cleaner_ahead_footprint:=true" in args
+        p = scenes.cell_params("box", cell)
+        assert p["clean_box_skip"] == "true" and p["clean_box_nav"] == "true" and p["clean_box_stuck_max"] == "3"
+    assert "lapf" in scenes.NO_BOX_CELLS and "boxf" not in scenes.NO_BOX_CELLS
+    assert "cleaner_ahead_footprint:=true" not in scenes.launch_args("boxa")
+
+
+def test_stage1_mover_places_the_cart_size():
+    import board_mover as bm
+    assert "<size>0.12 0.1 0.25</size>" in bm.sdf(scenes.CART)
+    assert "<size>0.08 0.08 0.25</size>" in bm.sdf(scenes.BOX)
+    assert "box 0.12 x 0.1 x 0.25 m" in bm.plan("boxf_1")[1]
+
+
+def test_stage1_boxf_pass_uses_the_cart_faces():
+    f = ahead_facts("boxf", events=boxf_events())
+    r = aj.judge(f)
+    assert r["verdict"] == "pass", r["checks"]
+    # 카트 서쪽 면 1.353, 몸 앞 1.25
+    assert f["blocked_gap"] == pytest.approx(1.353 - 1.25, abs=0.002)
+    assert aj.judge(ahead_facts("boxf", events=boxf_events(skipped=(6,))))["verdict"] == "pass"
+
+
+def test_stage1_boxf_only_lines_6_and_7_may_be_skipped():
+    for skipped in ((7,), (6, 8), (6, 7, 2)):
+        c = aj.judge(ahead_facts("boxf", events=boxf_events(skipped=skipped)))["checks"]
+        assert c["A3_line_skipped"] is False, skipped
+    # boxa는 그대로 줄 6만
+    ev = box_events()
+    ev.insert(5, unc(36.0, 7))
+    assert aj.judge(ahead_facts(events=ev))["checks"]["A3_line_skipped"] is False
+
+
+def test_stage1_boxf_every_other_line_must_be_done():
+    c = aj.judge(ahead_facts("boxf", events=boxf_events(missing=(9,))))["checks"]
+    assert c["A4_rest_to_end"] is False and c["A3_line_skipped"] is True
+
+
+def test_stage1_boxf_contact_with_the_cart_fails_a1():
+    # x 1.31에서 몸 앞 1.36: 옛 상자(서쪽 면 1.373)에는 안 닿지만 카트(1.353)에는 닿는다
+    assert aj.judge(ahead_facts("boxf", events=boxf_events(),
+                                truth=near_truth(x_stop=1.31)))["checks"]["A1_contact_0"] is False
+    assert aj.judge(ahead_facts(truth=near_truth(x_stop=1.31)))["checks"]["A1_contact_0"] is True
+
+
+def test_stage1_lapf_is_judged_like_lapa():
+    moving = [(0.0, "MOVING")]
+    assert aj.judge(ahead_facts("lapf", spans=moving, events=lap_events()))["verdict"] == "pass"
+    bad = ahead_facts("lapf", spans=[*moving, (50.0, "BLOCKED"), (52.0, "MOVING")], events=lap_events())
+    assert aj.judge(bad)["checks"]["L1_false_blocked_0"] is False
+
+
+def test_stage1_overall_groups():
+    f = [_row("boxf", "pass")] * 5
+    lap = [_row("lapf", "pass", 0.90)] * 5 + [_row("lapm", "pass", 0.90)] * 3
+    g = ("G-F", "G-LF")
+    out = aj.overall_of([*f, *lap], groups=g)
+    assert out["G-F"] == ("pass", 5) and out["G-LF"][0] == "pass"
+    assert "G-A" not in out and "G-L" not in out
+    assert aj.overall_of([*f, *lap], full=True, groups=g).keys() == {"G-F", "G-LF"}
+    low = [_row("lapf", "pass", 0.899)] * 5 + [_row("lapm", "pass", 0.90)] * 3
+    assert aj.overall_of(low, groups=g)["G-LF"][0] == "fail"
+    assert aj.overall_of(f[:4], full=True, groups=g)["G-LF"][0] == "undetermined"
+    # 옛 묶음(기본 groups)은 lapm만으로 G-LF를 부르지 않는다
+    old = [_row("lapa", "pass", 0.90)] * 5 + [_row("lapm", "pass", 0.90)] * 3
+    assert "G-LF" not in aj.overall_of(old)

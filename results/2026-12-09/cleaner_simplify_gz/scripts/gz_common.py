@@ -116,8 +116,9 @@ def corner_inside(poly, r) -> bool:
     return any(in_poly(poly, c) for c in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)))
 
 
-def box_rect(xy, half):
-    return (xy[0] - half, xy[1] - half, xy[0] + half, xy[1] + half)
+def box_rect(xy, half, half_y=None):
+    hy = half if half_y is None else half_y
+    return (xy[0] - half, xy[1] - hy, xy[0] + half, xy[1] + hy)
 
 
 def box_gap(rect, x, y, yaw, fp=None):

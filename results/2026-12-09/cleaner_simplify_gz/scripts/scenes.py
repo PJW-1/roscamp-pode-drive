@@ -19,7 +19,8 @@ TRANSPORTS = ("pode1", "pode2")
 # 모든 판이 같은 관제 값(한 바퀴, 가장자리 끔)
 BASE = {"clean_max_laps": "1", "clean_edge_every": "0"}
 # 주 세션이 더하는 새 키(기본 끔). 칸이 바꾸지 않는 키는 원본 값 그대로 둔다
-NEW_KEYS = ("clean_box_skip", "clean_box_clear_m", "clean_keep_line", "clean_deadlock_s")
+NEW_KEYS = ("clean_box_skip", "clean_box_clear_m", "clean_keep_line", "clean_deadlock_s",
+            "clean_box_nav", "clean_box_nav_s", "clean_box_stuck_max")
 
 # launch 인자(main gz.launch.py에 있는 것만)
 LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:=pode3", "gui:=false",
@@ -31,21 +32,40 @@ LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:
 class Box:
     name: str = "static_box"
     xy: tuple = (1.413, 0.638)
-    half: float = 0.04
+    half: float = 0.04  # x 반폭
     height: float = 0.25
     trigger: str = "CLEAN_LAP_START"  # 이 사건 첫 번째 뒤에 놓는다
+    half_y: float | None = None  # y 반폭(None이면 half)
+
+    @property
+    def hy(self) -> float:
+        return self.half if self.half_y is None else self.half_y
 
 
 BOX = Box()
+# 시연 카트 크기(12-09 저녁 사용자): 가로(x, 줄 방향) 0.12, 세로(y) 0.10(0.08~0.10 중 큰 값), 라이다(0.125)보다 높게
+CART = Box(half=0.06, half_y=0.05)
+CART_CELLS = ("boxf",)
+
+
+def box_for(cell: str) -> Box:
+    """칸이 쓰는 상자(카트 칸은 CART, 그 밖은 옛 BOX)."""
+    return CART if cell in CART_CELLS else BOX
+
 SPAWN_CLEAR = 0.35  # 놓기 전에 청소 로봇 중심이 놓을 점에서 이만큼 밖
 BOX_SCENARIO = "v7_cleaner_alone.yaml"  # 이 폴더의 파일
 # 앞길 정지 판(12-09 저녁, 기준 문서 4절): boxa 상자 + 앞길 정지 + 규칙 1, lapa 상자 없음 + 앞길 정지 + 규칙 1,
 # lapm 상자 없음 + main 값(앞길 정지 끔, 규칙 1 끔)
+# 1단계(12-09 저녁, 기준 문서 5절): boxf 카트 상자 + 몸 모양 앞길 정지 + 규칙 1 + 막힌 뒤 Nav2 다리 + 갇힘 상한 3,
+# lapf 상자 없음 + 같은 값
+STAGE1 = {"clean_box_skip": "true", "clean_box_nav": "true", "clean_box_stuck_max": "3"}
 BOX_CELLS = {"box": {"clean_box_skip": "true"}, "boxa": {"clean_box_skip": "true"},
-             "lapa": {"clean_box_skip": "true"}, "lapm": {}}
-NO_BOX_CELLS = ("lapa", "lapm")
-CELL_LAUNCH = {"boxa": ("cleaner_ahead_stop:=true",), "lapa": ("cleaner_ahead_stop:=true",)}
-AHEAD_CELLS = ("boxa", "lapa", "lapm")  # ahead_judge.py가 판정하는 칸
+             "lapa": {"clean_box_skip": "true"}, "lapm": {}, "boxf": STAGE1, "lapf": STAGE1}
+NO_BOX_CELLS = ("lapa", "lapm", "lapf")
+FOOTPRINT_STOP = ("cleaner_ahead_stop:=true", "cleaner_ahead_footprint:=true")
+CELL_LAUNCH = {"boxa": ("cleaner_ahead_stop:=true",), "lapa": ("cleaner_ahead_stop:=true",),
+               "boxf": FOOTPRINT_STOP, "lapf": FOOTPRINT_STOP}
+AHEAD_CELLS = ("boxa", "lapa", "lapm", "boxf", "lapf")  # ahead_judge.py가 판정하는 칸
 
 
 def launch_args(cell: str) -> tuple:
