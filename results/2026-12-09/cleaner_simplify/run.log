@@ -1,0 +1,8 @@
+code 70e3ffb3, jobs 4, 2026-12-09 13:21:19
+== main seeds 1 40  13:21:19
+== keep_a seeds 1 10 clean_keep_line=true 13:24:57
+keep_early rc=4
+== H-A 일찍 멈춤: KA1이 seed 1~10에서 깨짐, keep 11~40 안 돌림 → 불합격
+== box seeds 1 20 clean_box_skip=true 13:25:34
+box rc=0
+== 끝 13:26:55

@@ -1,0 +1,15 @@
+closest 0.1514 m at 58.9 s: pode3 (0.233, 0.478), pode1 (0.235, 0.629)
+   33.3 CLEAN_LINE_DONE pode3: line 0 (1/14)
+   39.3 CLEAN_LINE_DONE pode3: line 1 (2/14)
+   42.7 CLEAN_YIELD pode3: backs up for pode2 to (0.233, 0.478): its way meets pode2's way
+   45.8 CLEAN_LINE_WAIT pode3: line 2: O_IN is held by pode2
+   51.2 ZONE_GRANTED pode1: OUT_DOCK+HALL to Q2
+   51.2 ORDER_SENT pode1: pode1-24: base to Q2, horizon to W
+   51.2 CLEAN_HOLD pode3: holds for pode1: stands in pode1's way (no place out of its way; not on a line)
+   54.3 SEGMENT_DONE pode1: pode1-24 seq 1 (follow_path) to O_OUT
+   61.2 CLEAN_YIELD pode3: backs up for pode1 to (0.128, 0.473): stands in pode1's way
+   66.1 CLEAN_HOLD pode3: holds for pode2: pode2 waits for ['O_OUT'] it holds (no place out of its way; not on a line)
+   76.1 CLEAN_YIELD pode3: goes for pode2 to (0.138, 0.338): pode2 waits for ['O_OUT'] it holds
+   77.6 CLEAN_LINE_DEFERRED pode3: line 2 (1): pode2's base passes near
+   77.6 CLEAN_LINE_WAIT pode3: line 3: O_OUT is held by pode2
+   77.8 CLEAN_HOLD pode3: holds for pode2: stands in pode2's way (no place out of its way; not on a line)
