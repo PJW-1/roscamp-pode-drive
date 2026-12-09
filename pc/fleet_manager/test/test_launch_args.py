@@ -117,12 +117,41 @@ def test_the_bridge_stub_comes_with_the_fake_central_unless_turned_off():
         return [" ".join(sub.text for part in a.cmd for sub in part if hasattr(sub, "text"))
                 for a in found]
 
-    assert stubs() == ["python3 -m service_bridge.tools.board_trips_stub"]
-    assert stubs(bridge_stub="true") == ["python3 -m service_bridge.tools.board_trips_stub"]
-    assert stubs(bridge_stub="false") == []
-    assert stubs(fake_central="false") == []
-    assert stubs(use_fake="false") == []
+    stub = ["python3 -m service_bridge.tools.board_trips_stub"]
+    # 기본은 가짜 브리지(fake_bridge_node)가 /system/mode TEST를 낸다.
+    # Hello · ReportTrip 서버가 둘이 되지 않게 그때는 대역을 띄우지 않는다
+    assert stubs() == []
+    assert stubs(fake_bridge="false") == stub
+    assert stubs(fake_bridge="false", bridge_stub="true") == stub
+    assert stubs(fake_bridge="false", bridge_stub="false") == []
+    assert stubs(fake_bridge="false", fake_central="false") == []
+    assert stubs(fake_bridge="false", use_fake="false") == []
+    assert "fake_bridge" in declared
 
+
+def test_the_fake_bridge_is_forwarded_to_the_fake_launch():
+    """기본 실행의 /system/mode TEST는 가짜 브리지가 낸다.
+
+    가짜 브리지가 모드를 내는지는 fake_robots test_ros_fake_bridge가 본다.
+    """
+    try:
+        get_package_share_directory("fake_robots")
+    except PackageNotFoundError:
+        pytest.skip("fake_robots is not built in this workspace")
+    module = _pc_launch()
+    for given, expected in (({}, "true"), ({"fake_bridge": "false"}, "false")):
+        context = LaunchContext()
+        context.launch_configurations.update({
+            "use_fake": "true", "use_sim_clock": "true", "scenario": "basic_orders",
+            "robots": "pode1", "fake_robots": "pode1", "fake_arms": "arm_left", "result_dir": "/x",
+            "record": "", "fake_central": "true", **FILES, **given})
+        include = next(a for a in module._setup(context) if type(a) is IncludeLaunchDescription)
+
+        def text(value, context=context):
+            return perform_substitutions(context, normalize_to_list_of_substitutions(value))
+
+        forwarded = {text(k): text(v) for k, v in include.launch_arguments}
+        assert forwarded["fake_bridge"] == expected
 
 def _pc_launch():
     spec = importlib.util.spec_from_file_location("pc_launch", PC_LAUNCH)
