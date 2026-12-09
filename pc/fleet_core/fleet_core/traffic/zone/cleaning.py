@@ -337,6 +337,7 @@ class Cleaning:
     def _clean_step(self, m) -> None:
         job, now = self._cleaners[m.name], self._clock()
         self._clean_reap(m, job)
+        self._rejoin_waits(m, job, now)  # 후진 중에도 답 없음 만료를 본다
         if self._clean_hold_watch(m, job, now):
             return
         if self._clean_nav_late(m, job, now):
@@ -701,7 +702,8 @@ class Cleaning:
     def _line_nav_leg(self, m, job, k: int):
         """규칙 1로 막힌 뒤 줄 k 시작점까지 Nav2 goal 다리. 끄거나 이미 시작점이면 None."""
         p = self.params
-        if not (p.clean_box_skip and p.clean_box_nav and job.box_nav):
+        going = k in job.rejoins and job.rejoins[k].going  # 복귀 줄은 공통 표시와 따로 Nav2 goal로 간다
+        if not (p.clean_box_skip and p.clean_box_nav and (job.box_nav or going)):
             return None
         here, (a, b) = (m.x, m.y), job.segs[k]
         if math.dist(here, a) <= p.arrival_tolerance_m:
@@ -2293,7 +2295,7 @@ class Cleaning:
         r = self._rejoin_asking(job)
         if r is None:
             return False
-        if now - r.asked_at < REJOIN_ANSWER_S:
+        if now - r.asked_at < REJOIN_ANSWER_S - 1e-9:
             return True
         self._rejoin_answer(m.name, r.check, NO_ANSWER)
         return self._rejoin_waits(m, job, now)
@@ -2307,7 +2309,7 @@ class Cleaning:
             return False
         m = self._robots[robot]
         r.check = 0
-        if self._clock() - r.asked_at > REJOIN_ANSWER_S:
+        if self._clock() - r.asked_at >= REJOIN_ANSWER_S - 1e-9:  # 기다림 만료와 같은 경계
             answer = NO_ANSWER
         if answer == CLEAR:
             self._rejoin_go(m, job, r)

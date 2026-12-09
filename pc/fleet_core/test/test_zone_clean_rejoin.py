@@ -292,3 +292,41 @@ def test_a_second_line_rejoin_keeps_the_first_lines_state():
     w.t._clean_box(m, job, j, "blocked for 2 s")
     w.out += w.t.take_output()
     assert set(job.rejoins) == {k, j} and job.rejoins[k].going and job.rejoins[j].check
+
+
+# ---- 두 번째 검토 반영 ----
+def test_no_answer_expires_even_while_backing_up():
+    w = World(params=_rejoin())
+    k, a, b, _ = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.15), "unknown"))  # 몸 틈 안: 후진을 보낸다
+    w.state[CLEANER_NAME] = "MOVING"
+    assert w.job.leg is not None and w.job.leg.kind == "box_back"
+    for _ in range(round(REJOIN_ANSWER_S / 0.1) + 2):
+        w.step()  # 후진 goal은 끝나지 않았다
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "did not answer the clear check in time" in ev.detail
+
+
+def test_an_answer_at_exactly_the_wait_counts_as_no_answer():
+    w = World(params=_rejoin())
+    k, _, _ = _blocked_on_line(w)
+    [r] = w.job.rejoins.values()
+    w.now = r.asked_at + REJOIN_ANSWER_S
+    _answer(w, CLEAR)
+    assert not w.events("CLEAN_REJOIN") and _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+
+
+def test_a_deferred_rejoin_line_still_goes_by_a_nav_goal():
+    w = World(params=_rejoin())
+    k, a, b = _blocked_on_line(w)
+    ask = _asks(w)[-1]
+    _go(w)
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    w.t._clean_cancel(m, job)
+    job.leg = None
+    job.box_nav = False  # 다른 줄의 시작점 Nav2 다리가 끝나 공통 표시가 꺼졌다
+    w.step()
+    leg = job.leg
+    assert leg is not None and leg.kind == LINE_NAV and leg.line == k
+    assert w.moves("nav_goal")[-1].x == pytest.approx(ask.x) and k in job.rejoins
