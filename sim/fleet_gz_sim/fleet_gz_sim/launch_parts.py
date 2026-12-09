@@ -284,7 +284,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False, ahead_stop: bool = False,
           ahead_footprint: bool = False, fsm_extra: dict | None = None,
-          amcl_offset: tuple[float, float, float] | None = None) -> list:
+          amcl_offset: tuple[float, float, float] | None = None,
+          fsm_set: dict | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -301,6 +302,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     ahead_stop: 청소 로봇. pode_fsm이 청소 줄을 달리는 중에도 앞길 costmap이 막히면 서서 BLOCKED.
     ahead_footprint: 청소 로봇. 앞길 정지를 경로 중심점 대신 몸 모양(발자국 + 여유) 안 LETHAL 칸으로 본다.
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
+    fsm_set: pode_fsm 파라미터 이름 → 값. 이 로봇 무리에서만 SetParameter로 넣는다(회전 안전 등).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -361,6 +363,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
             scoped.append(SetParameter("ahead_stop", True))
         if ahead_footprint:
             scoped.append(SetParameter("ahead_footprint", True))
+        for name, val in (fsm_set or {}).items():
+            scoped.append(SetParameter(name, val))
         actions.append(GroupAction([*scoped, include]) if scoped else include)
     if rviz:
         actions.append(Node(package="rviz2", executable="rviz2", namespace=ns, output="log",

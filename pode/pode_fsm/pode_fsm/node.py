@@ -32,7 +32,14 @@ from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
-from pode_fsm.costmap import CostmapQuery, Grid, lethal_in_frame, obstacle_on, to_frame
+from pode_fsm.costmap import (
+    CostmapQuery,
+    Grid,
+    from_frame,
+    lethal_in_frame,
+    obstacle_on,
+    to_frame,
+)
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -56,6 +63,8 @@ from pode_fsm.obstacle_report import CLEAR, UNKNOWN, clear_answer, nearest_ahead
 from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_ros import OrderMaps, OrderMarkers
 from pode_fsm.params_ros import declare_fsm_params
+from pode_fsm.sweep import Reach
+from pode_fsm.sweep import query as sweep_query
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
@@ -174,7 +183,8 @@ class PodeFsmNode(Node):
         self._speed = (0.0, 0.0)
         self._costmap: tuple[Grid, str, float] | None = None
         # 상태 기계에 넘기는 costmap 질의(점 검사 + 몸 모양 LETHAL 검사)
-        self._seen = CostmapQuery(self._obstacle, self._lethal_in)
+        self._reach = Reach(fsm_params.footprint)
+        self._seen = CostmapQuery(self._obstacle, self._lethal_in, self._sweep)
         self._battery = UNKNOWN_BATTERY
         self._admin = AdminState(self.robot_id, str(uuid.uuid4()))
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
@@ -204,6 +214,9 @@ class PodeFsmNode(Node):
             self._plan_pub = self.create_publisher(
                 MovePlan, contract.name("move_plan", pode=self.robot_id),
                 to_ros_qos(contract.qos("move_plan")))
+            plan_input = (get("move_plan_source_topic").value, self._on_plan)
+        elif fsm_params.rotate_guard or fsm_params.ahead_all_legs:
+            # 회전 안전 · 넓힌 앞길 검사는 보고를 꺼도 계획을 받는다
             plan_input = (get("move_plan_source_topic").value, self._on_plan)
         self.create_subscription(Header, contract.name("heartbeat"), self._on_heartbeat,
                                  to_ros_qos(contract.qos("heartbeat")), callback_group=group)
@@ -378,8 +391,10 @@ class PodeFsmNode(Node):
         if msg.header.frame_id and msg.header.frame_id != self._map_frame:
             return
         with self._lock:
+            # 회전 안전 · 넓힌 앞길 검사용 계획(줄이지 않은 점)
+            self._fsm.nav_plan([(s.pose.position.x, s.pose.position.y) for s in msg.poses])
             segment = self._fsm.nav_goal_segment()
-        if segment is None:
+        if segment is None or self._plan is None:
             return
         p = self._plan.p
         points = reduce_path([(s.pose.position.x, s.pose.position.y) for s in msg.poses],
@@ -521,6 +536,24 @@ class PodeFsmNode(Node):
                 return None
         return lethal_in_frame(grid, shapes, margin, centres, tf)  # 알리는 칸은 지도 프레임으로
 
+    def _sweep(self, op, x, y, a=0.0, b=0.0, margin=0.0, extra=0.0, centre=False, side=0.0):
+        """회전 안전 질의(지도 프레임). None 빔, 지도 프레임 점 걸림, False 모름(costmap · tf 없음)."""
+        costmap = self._costmap
+        if self._nm is not None or costmap is None:
+            return False
+        grid, frame, _ = costmap
+        tf = None
+        if frame and frame != self._map_frame:
+            tf = self._costmap_tf(frame)
+            if tf is None:
+                return False
+            (x, y), = to_frame([(x, y)], tf)
+            a, b = a + tf[2], b + tf[2]
+        hit = sweep_query(grid, self._reach, op, x, y, a, b, margin, extra, centre, side)
+        if hit is None or tf is None:
+            return hit
+        return from_frame([hit], tf)[0]
+
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:
         for cmd in cmds:
@@ -559,6 +592,8 @@ class PodeFsmNode(Node):
                 self._servers.finish(cmd.goal_id, cmd.success, cmd.reason, cmd.last_done_seq_id)
                 if not cmd.success:
                     self.get_logger().info(f"goal ended: {cmd.reason}")
+            elif isinstance(cmd, Log):
+                emit_logs(self.get_logger(), [cmd])
 
     def _clear_costmap(self) -> None:
         if not self._clear.service_is_ready():

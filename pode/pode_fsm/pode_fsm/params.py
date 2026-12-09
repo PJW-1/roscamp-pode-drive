@@ -36,6 +36,24 @@ class FsmParams:
     ahead_footprint: bool = False
     ahead_margin_m: float = 0.005  # 발자국을 바깥으로 이만큼 넓힌다
     footprint: tuple[tuple[float, float], ...] = FOOTPRINT
+    # 모든 다리 앞길 검사(기본 끔): ahead_stop · ahead_footprint와 함께 켜면 접두어와 상관없이
+    # guard_skip_ids에 없는 모든 고정 경로 · Nav2 goal 다리에 앞길 정지를 건다(접두어 규칙은 그대로)
+    ahead_all_legs: bool = False
+    # 회전 안전(기본 끔): 제자리로 돌 자리에서 몸이 쓸고 지나갈 영역을 로컬 costmap으로 보고,
+    # 막혔으면 들어온 방향을 따라 뒤(먼저) · 앞으로 곧게 옮긴 뒤 돈다. 자리가 없으면 서서 BLOCKED
+    rotate_guard: bool = False
+    rotate_guard_margin_m: float = 0.005  # 위치 · 라이다 오차 여유
+    rotate_guard_extra_rad: float = 0.15  # 도는 구간 양 끝을 넓히는 각(넘침 · 흔들림)
+    rotate_guard_min_rad: float = 0.70  # 고정 경로 RPP rotate_to_heading_min_angle
+    rotate_guard_nav_min_rad: float = 0.25  # Nav2 goal(FollowPathGoal, avoidance.yaml)
+    rotate_guard_goal_yaw_rad: float = 0.12  # general_goal_checker yaw
+    rotate_guard_lookahead_min_m: float = 0.10  # RPP 앞보기 범위 두 끝
+    rotate_guard_lookahead_max_m: float = 0.25
+    rotate_guard_look_m: float = 0.30  # 앞 회전 자리를 다시 보는 거리
+    rotate_guard_step_m: float = 0.005  # 옮길 자리 찾기 간격
+    rotate_guard_shift_max_m: float = 0.20  # 옮길 자리 찾기 상한(앞뒤 각각)
+    rotate_guard_max_fixes: int = 3  # 한 다리에서 옮기기 상한
+    guard_skip_ids: str = "W O P-1 P-2 P-3"  # 회전 안전과 넓힌 앞길 검사를 끄는 목표(일부러 붙는 다리)
     path_step_m: float = 0.05
     turn_radius_m: float = 0.10
     join_min_off_m: float = 0.02

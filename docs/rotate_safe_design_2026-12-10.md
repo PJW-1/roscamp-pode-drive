@@ -46,7 +46,7 @@
 ## 4. 옮길 자리 찾기
 
 - 입력: 회전 자리 P, 들어오는 방향 u(R1 · R4는 로봇 방향, 그 밖은 자리 바로 앞 경로 방향), 도는 각 a → b.
-- 후보: 먼저 지나온 쪽 P − k·d·u, 그다음 앞쪽 P + k·d·u (d = `rotate_guard_step_m` 0.005, k·d ≤ `rotate_guard_shift_max_m` 0.10).
+- 후보: 먼저 지나온 쪽 P − k·d·u, 그다음 앞쪽 P + k·d·u (d = `rotate_guard_step_m` 0.005, k·d ≤ `rotate_guard_shift_max_m` 0.20).
 - 후보 Q가 되려면 (가) Q에서 a → b 회전 영역이 비고, (나) P에서 Q까지 곧게 가는 길(방향 a 그대로)의 정지 발자국이 모두 비어야 한다. (나)는 k를 늘려 가며 새로 더해진 자세만 본다.
 - 뒤쪽에서 (나)가 처음 막히면 그 쪽 찾기를 멈추고 앞쪽으로 넘어간다.
 - 둘 다 없으면 자리 없음(`no_spot`)이다.
@@ -54,6 +54,8 @@
 - 찾기는 늘 실제로 선 자세에서 한다. 앞 자리(R2 · R3 · R5 · R6)가 막힌 것을 보면 먼저 경로를 취소하고 멈춘 것을 확인한 뒤(`_driving`이 거짓, 속도가 멈춤 기준 아래), 그 자세와 남은 경로로 회전 자리를 다시 계산하고 찾는다(검토 지적 3).
 - 끝 자리(R3 · R6): Q는 경로 위 목표 쪽 끝에서 `min(rotate_guard_shift_max_m, arrival_tolerance_m − 0.05)` 안만 찾는다(0.05는 앞 경로 목표 확인 xy 허용).
 - 곧게 가는 길의 정지 발자국은 0.01 m 간격으로 보므로, 그 사이를 덮으려고 정지 발자국 여유에 간격의 반(0.005)을 더한다(검토 지적 9).
+- 곧게 가는 길 검사는 지금 앞길 검사와 같은 칸 중심 기준이고, 가는 쪽 반평면(몸 방향 기준 앞으로 가면 x > 0, 뒤로 가면 x < 0)의 칸만 본다. 서 있는 자리 옆에 이미 붙은 칸은 곧게 가면 볼록한 몸에서 빠져나가므로 보지 않는다(구현 중 단위 시험에서, 보수적 칸 모델로는 `boxq_5` 선 자리 자체가 몸과 겹친다고 나와 뒤로 한 걸음도 못 가는 문제가 나와 바꿈).
+- 앞 자리(R2 · R3 · R5 · R6)의 뒤쪽 후보는 로봇이 경로를 따라 닿는 자리라 길 검사를 하지 않고, 로봇과 자리 사이(`back_max` = 자리까지 남은 길)에서만 찾는다.
 
 ## 5. 실행: 옮기기 → 돌기 → 이어 가기
 
@@ -104,10 +106,10 @@
 | `rotate_guard_min_rad` | 0.70 | 고정 경로 출발 · 꺾임 회전 자리 문턱(FollowPath RPP `rotate_to_heading_min_angle`) |
 | `rotate_guard_nav_min_rad` | 0.25 | Nav2 goal 출발 · 꺾임 문턱(FollowPathGoal, `avoidance.yaml`) |
 | `rotate_guard_goal_yaw_rad` | 0.12 | 끝 회전 자리 문턱(`general_goal_checker` yaw) |
-| `rotate_guard_lookahead_m` | 0.10 0.25 | RPP 앞보기 흉내(두 값 모두로 본다) |
+| `rotate_guard_lookahead_min_m`, `rotate_guard_lookahead_max_m` | 0.10, 0.25 | RPP 앞보기 흉내(두 값 모두로 본다) |
 | `rotate_guard_look_m` | 0.30 | 앞 회전 자리를 다시 보는 거리 |
 | `rotate_guard_step_m` | 0.005 | 옮길 자리 찾기 간격 |
-| `rotate_guard_shift_max_m` | 0.10 | 옮길 자리 찾기 상한(앞뒤 각각). 도착 허용 0.15보다 작아야 한다 |
+| `rotate_guard_shift_max_m` | 0.20 | 옮길 자리 찾기 상한(앞뒤 각각). 끝 자리는 `arrival_tolerance_m − 0.05` = 0.10으로 더 줄인다. 단위 시험에서 `boxq_2`는 보수적 칸 모델로 칸 정렬 40가지 중 절반이 0.145~0.175 m를 물러나야 해서 0.10에서 0.20으로 올렸다 |
 | `rotate_guard_max_fixes` | 3 | 한 다리에서 옮기기 상한 |
 | `ahead_all_legs` | false | B 켜기(`ahead_stop` · `ahead_footprint`와 함께) |
 | `guard_skip_ids` | `W O P-1 P-2 P-3` | A · B를 끄는 목표 이름 |

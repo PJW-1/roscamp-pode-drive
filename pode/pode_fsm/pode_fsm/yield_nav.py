@@ -94,7 +94,7 @@ class NavYield:
 
     def _nav_follow_again(self, g: NavGoal, r: Recovery, now: float, pose) -> list:
         r.backup_seq, r.follow_since = None, now
-        return self._goals.send(g, now, pose)
+        return self._send_goal(g, now, pose)
 
     def _nav_backup_result(self, g: NavGoal, now: float, pose) -> list:
         self._backup_running = False
@@ -107,7 +107,7 @@ class NavYield:
             if self._backup_running:
                 self._backup_running = False
                 cmds.append(CancelBackUp())
-            cmds += self._goals.send(g, now, pose)
+            cmds += self._send_goal(g, now, pose)
         self._recovery = None
         here = (float(pose[0]), float(pose[1])) if pose is not None else None
         self._goals.mark_blocked(g, here)

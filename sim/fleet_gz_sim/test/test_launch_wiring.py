@@ -854,3 +854,20 @@ def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):
     assert "follow_watch_s" in fsm_args
     empty = {name for name, (default, _) in gz.ARGS.items() if default == ""}
     assert not empty & fsm_args
+
+
+def test_fsm_set_reaches_every_robot_or_only_the_named_ones(made):
+    text = "rotate_guard=true ahead_all_legs=true rotate_guard_max_fixes=2 " \
+           "rotate_guard_margin_m=0.01 guard_skip_ids=W,O"
+    want = [("rotate_guard", True), ("ahead_all_legs", True), ("rotate_guard_max_fixes", 2),
+            ("rotate_guard_margin_m", 0.01), ("guard_skip_ids", "W O")]
+    fsm = _fsm_scope(run(made, layout="d2", fsm_set=text))
+    assert all(sets == want for _, sets in fsm.values())
+    only = _fsm_scope(run(made, layout="d2", fsm_set=text, fsm_set_robots="pode3"))
+    assert only["pode3"][1] == want and only["pode1"][1] == [] and only["pode2"][1] == []
+
+
+def test_fsm_set_off_by_default_and_rejects_a_broken_item(made):
+    assert all(sets == [] for _, sets in _fsm_scope(run(made, layout="d2")).values())
+    with pytest.raises(ValueError, match="fsm_set"):
+        run(made, layout="d2", fsm_set="rotate_guard")

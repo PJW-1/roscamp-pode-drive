@@ -125,9 +125,12 @@ def lethal_in_frame(grid: Grid, shapes, margin: float, centres,
 # ---- 점 질의(호출)와 몸 모양 질의(lethal_in)를 함께 내는 콜러블 ----
 class CostmapQuery:
     def __init__(self, points: Callable[[Sequence[Sequence[float]]], bool],
-                 shapes: Callable[..., tuple[int, tuple[float, float]] | None]):
+                 shapes: Callable[..., tuple[int, tuple[float, float]] | None],
+                 sweep: Callable[..., object] | None = None):
         self._points = points
         self.lethal_in = shapes
+        if sweep is not None:  # 회전 안전: sweep.query와 같은 인자, 지도 프레임. None 빔, 점 걸림, False 모름
+            self.sweep = sweep
 
     def __call__(self, points) -> bool:
         return self._points(points)

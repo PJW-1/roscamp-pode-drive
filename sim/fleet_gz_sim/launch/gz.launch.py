@@ -74,6 +74,10 @@ ARGS = {
     "cleaner_ahead_footprint": ("false", "true면 청소 로봇 앞길 정지를 경로 중심점 대신 몸 모양(발자국 +"
                                          " ahead_margin_m) 안 LETHAL 칸으로 본다(ahead_footprint)."
                                          " cleaner_ahead_stop과 함께 쓴다. 기본 false"),
+    "fsm_set": ("", "pode_fsm 파라미터 덮어쓰기(띄어 쓴 키=값, 예: rotate_guard=true ahead_all_legs=true)."
+                    " true/false는 bool, 점 없는 수는 int, 점 있는 수는 float, 그 밖은 문자열(쉼표는 띄어쓰기로,"
+                    " 예: guard_skip_ids=W,O). 비면 바꾸지 않음(main과 같음)"),
+    "fsm_set_robots": ("", "fsm_set을 줄 로봇 이름(띄어 씀). 비면 모든 로봇"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
                                            " Through, Reverse)도 충돌 검사를 켠다. 마당은 늘 켬"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
@@ -136,6 +140,25 @@ ARMS = "arm_left arm_right arm_ship"
 def pass_value(name: str, text: str, cleaners: str) -> str:
     """나란히 지나기에 쓰는 인자 값. 비었으면 청소 로봇이 있는지에 따라 PASS_DEFAULTS에서 고른다."""
     return text.strip() or PASS_DEFAULTS[name][0 if cleaners.strip() else 1]
+
+
+def fsm_set_of(text: str) -> dict:
+    """'키=값 키=값'을 pode_fsm SetParameter 값으로. 형식이 틀리면 멈춘다."""
+    out: dict = {}
+    for item in text.split():
+        key, sep, raw = item.partition("=")
+        if not sep or not key or not raw:
+            raise ValueError(f"fsm_set: expected key=value, got {item!r}")
+        if raw in ("true", "false"):
+            out[key] = raw == "true"
+        elif raw.lstrip("-").isdigit():
+            out[key] = int(raw)
+        else:
+            try:
+                out[key] = float(raw) if "." in raw else raw.replace(",", " ")
+            except ValueError:
+                out[key] = raw.replace(",", " ")
+    return out
 
 
 def flag(text: str, name: str) -> bool:
@@ -420,6 +443,8 @@ def _start(context):
               if flag(value("cleaner_ahead_stop"), "cleaner_ahead_stop") else set())
     bodies = (set(value("cleaners").split())
               if flag(value("cleaner_ahead_footprint"), "cleaner_ahead_footprint") else set())
+    fsm_set = fsm_set_of(value("fsm_set"))
+    fsm_set_robots = set(value("fsm_set_robots").split())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -471,6 +496,8 @@ def _start(context):
                                       follow_wall=robot in walls, ahead_stop=robot in aheads,
                                       ahead_footprint=robot in bodies,
                                       fsm_extra=fsm_extra,
+                                      fsm_set=(fsm_set if not fsm_set_robots
+                                               or robot in fsm_set_robots else {}),
                                       amcl_offset=amcl_offsets.get(robot))
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)

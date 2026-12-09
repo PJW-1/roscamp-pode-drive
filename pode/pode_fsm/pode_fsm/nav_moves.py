@@ -31,7 +31,7 @@ class NavGoalMoves:
         self._stopped_since = None
         self._blocked, self._clear_since, self._blocked_points = False, None, None
         self._drop_hold()
-        return cmds if wait else cmds + self._goals.send(g, now, pose)
+        return cmds if wait else cmds + self._send_goal(g, now, pose)
 
     def _driving(self, now: float) -> bool:
         return (self._nav_running or self._nav_busy(now) or self._backup_busy(now)
@@ -46,14 +46,14 @@ class NavGoalMoves:
     @staticmethod
     def _handing_over(g) -> bool:
         if isinstance(g, NavGoal):
-            return g.seq == 0
+            return g.seq == 0 and g.fix is None
         return getattr(g, "handover_since", None) is not None
 
     def _hand_over(self, now: float, g, pose, speed) -> list:
         since = g.since if isinstance(g, NavGoal) else g.handover_since
         if self._motion_ended(now, speed):
             if isinstance(g, NavGoal):
-                return self._goals.send(g, now, pose)
+                return self._send_goal(g, now, pose)
             g.handover_since = None
             if (pose is not None and g.route.project((float(pose[0]), float(pose[1])))[1]
                     > self.p.connect_tolerance_m):
@@ -80,6 +80,8 @@ class NavGoalMoves:
         g = self._active
         if not isinstance(g, NavGoal) or seq != g.seq:
             return []
+        if g.fix is not None or g.ahead_stopped:  # 회전 안전 · 앞길 정지로 스스로 취소한 goal
+            return []
         r = self._recovery
         if r is not None and r.local and r.backup_seq is not None:
             return []
@@ -91,7 +93,7 @@ class NavGoalMoves:
                 return [Finish(g.goal_id, True, "")] + self._end_active("", stop=True)
             g.far_successes += 1
             if g.far_successes <= self.p.far_success_limit:
-                return self._goals.send(g, now, pose)
+                return self._send_goal(g, now, pose)
         if outcome == "unavailable":
             return self._end_active(NAV_UNAVAILABLE, stop=True)
         return self._end_active(NAV_ABORTED, stop=True)

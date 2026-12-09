@@ -37,6 +37,7 @@ from pode_fsm.results import (
     Finish,
 )
 from pode_fsm.retreat import RETREAT_REASONS, Retreat, RetreatMoves
+from pode_fsm.rotate_guard import RotateGuard
 from pode_fsm.yield_moves import LocalYield
 from pode_fsm.yield_nav import NavYield
 
@@ -67,7 +68,8 @@ __all__ = [
 
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
-class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, ObstacleWatch):
+class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, ObstacleWatch,
+              RotateGuard):
     def __init__(self, params: FsmParams, robot_id: str = ""):
         self.p = params
         self.robot_id = robot_id
@@ -106,6 +108,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._bseq = 0
         self._backup_running = False
         self._backup_unanswered: dict[int, float] = {}
+        self._seen: Obstacle | None = None  # 마지막 tick의 costmap 질의(회전 안전이 보낼 때 쓴다)
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -154,6 +157,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
 
     def ahead_point(self) -> Point | None:
         """앞길 정지(ahead_stop)를 일으킨 경로 위 막힌 점(지도 좌표). 막힘이 풀리면 None."""
+        g = self._active
+        if isinstance(g, NavGoal) and g.ahead_stopped and g.blocked:
+            return self._ahead_point
         return self._ahead_point if self._blocked else None
 
     def is_running(self, goal_id: Hashable) -> bool:
@@ -243,6 +249,14 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
                    obstacle: Obstacle, error_code: int = 0) -> list:
         self._nav_live.pop(seq, None)
         g = self._active
+        fx = getattr(g, "fix", None)
+        if fx is not None:  # 회전 안전 옮기기 중: 그 경로 결과만 받고, 취소한 다리 경로 결과는 버린다
+            if seq == fx.seq:
+                self._nav_running = False
+                return self._fix_result(g, now, pose, outcome)
+            if isinstance(g, Move) and seq == g.seq:
+                g.nav_running = False
+            return []
         if isinstance(g, Retreat):
             if g.route is None or g.seq == 0 or seq != g.seq:
                 return []
@@ -333,6 +347,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         # ---- 위치 갱신과 하트비트 끊김, 위치 상실 처리 ----
         self._localized = pose is not None
         self._lost_contact = False
+        self._seen = obstacle
         if pose is not None:
             self._pose = pose
         cmds: list = []
@@ -345,14 +360,26 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             cmds += self._end_active(NAV_ABORTED, stop=True)
             g = None
         if isinstance(g, Move) and pose is not None:
-            g.s = self._track(g, pose)
+            g.s = max(self._track(g, pose), g.s_floor)
         # ---- goal 넘겨받기와 NavGoal 감시, 로봇단 교착 처리 ----
         if self._handing_over(g):
             cmds += self._hand_over(now, g, pose, speed)
             if self._handing_over(self._active):
                 return cmds + self._limit_speed()
             g = self._active
+        # ---- 회전 안전: 옮기는 동안은 다른 감시 · 재전송을 쉰다(하트비트 · 자세 상실 · 막힘 시간 초과만) ----
+        if isinstance(g, (Move, NavGoal)) and (g.fix is not None or self._guard_on(g)):
+            cmds += self._watch_guard(now, g, pose, speed)
+            g = self._active
+            if isinstance(g, (Move, NavGoal)) and g.fix is not None:
+                if (isinstance(g, Move) and g.blocked_since is not None
+                        and now - g.blocked_since >= self.p.block_timeout_s):
+                    cmds += self._end_active(TIMEOUT, stop=True)
+                return cmds + self._limit_speed()
         if isinstance(g, NavGoal):
+            cmds += self._watch_nav_ahead(now, g, pose)
+            g = self._active
+        if isinstance(g, NavGoal) and not g.ahead_stopped:
             self._goals.watch(g, now, pose)
             if self.p.local_yield:
                 cmds += self._watch_nav_yield(now, g, pose, speed)
@@ -408,7 +435,13 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     # ---- 남은 경로를 이어 SendPath 보내기 ----
     def _send_rest(self, g: Move, now: float, pose: Sequence[float] | None = None) -> list:
         if pose is not None:
-            g.s = self._track(g, pose)
+            g.s = max(self._track(g, pose), g.s_floor)
+        if pose is not None and g.fix is None and self._guard_on(g):
+            rest, _, _ = joined_rest(g.route, g.s, self.p.turn_radius_m, pose,
+                                     self.p.join_min_off_m, self.p.join_slope)
+            held = self._guard_move_send(g, now, pose, rest)
+            if held is not None:
+                return held
         self._seq += 1
         g.seq = self._seq
         g.nav_running = True

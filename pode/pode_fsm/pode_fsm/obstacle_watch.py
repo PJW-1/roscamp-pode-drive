@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from pode_fsm.commands import CancelNav
 from pode_fsm.geometry import Point, Pose, rounded_at
+from pode_fsm.loc_trust import Log
 from pode_fsm.records import Move
 from pode_fsm.recovery import Obstacle
 
@@ -34,7 +35,11 @@ class ObstacleWatch:
         if moving_goal and self._ahead_stop_on(g):
             hit = self._ahead_hit(g, pose, obstacle)
             if hit is not None:
-                return self._stop_ahead(g, now, pose, hit)
+                cmds = self._stop_ahead(g, now, pose, hit)
+                if not g.target_id.startswith(self.p.ahead_stop_prefix):  # 넓힌 쪽(ahead_all_legs)으로 섬
+                    cmds = [Log("info", f"AHEAD_STOP leg={g.target_id} "
+                                        f"hit=({hit[0]:.3f},{hit[1]:.3f})"), *cmds]
+                return cmds
         if not moving_goal and not (self._blocked and self._blocked_points):
             self._blocked, self._clear_since = False, None
             return []
@@ -82,10 +87,13 @@ class ObstacleWatch:
 
     # ---- 앞길 정지(ahead_stop): 청소 줄을 달리는 중 경로 위 가까운 점이 막힘 ----
     def _ahead_stop_on(self, g: Move) -> bool:
-        # 앞 goal의 막힘 보고가 남아 있어도 이 goal의 길은 본다
+        # 앞 goal의 막힘 보고가 남아 있어도 이 goal의 길은 본다.
+        # 접두어 규칙은 그대로 두고, ahead_all_legs는 빼는 목록에 없는 다리로 넓힌다(몸 모양 검사와 함께만)
+        named = g.target_id.startswith(self.p.ahead_stop_prefix)
+        wide = (self.p.ahead_all_legs and self.p.ahead_footprint
+                and g.target_id not in self.p.guard_skip_ids.split())
         return (self.p.ahead_stop and g.nav_running and g.waiting_since is None
-                and not g.ahead_stopped and self._recovery is None
-                and g.target_id.startswith(self.p.ahead_stop_prefix))
+                and not g.ahead_stopped and self._recovery is None and (named or wide))
 
     def _by_body(self, obstacle: Obstacle) -> bool:
         return self.p.ahead_stop and self.p.ahead_footprint and hasattr(obstacle, "lethal_in")

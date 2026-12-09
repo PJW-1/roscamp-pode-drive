@@ -1,8 +1,9 @@
 # ---- 상태 기계 내부 goal 기록 자료형 ----
 from __future__ import annotations
 
+import math
 from collections.abc import Hashable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pode_fsm.geometry import Polyline, Pose
 
@@ -30,6 +31,11 @@ class Move:
     free_heading: bool = False
     resends: int = 0  # 피드백이 없어 다시 보낸 수
     ahead_stopped: bool = False  # 앞길이 막혀 스스로 취소함(그 취소 결과는 버린다)
+    # 회전 안전: 진행 중 옮기기(TurnFix), 이 다리에서 옮긴 수, 보낸 경로의 회전 자리, 꺾임 뒤 진행 위치 하한
+    fix: object | None = None
+    fixes: int = 0
+    sites: list = field(default_factory=list)
+    s_floor: float = -math.inf
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----

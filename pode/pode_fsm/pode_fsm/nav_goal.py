@@ -45,6 +45,14 @@ class NavGoal:
     held_at: Point | None = None  # 보고용 막힘을 켠 자리
     trail: list[Point] = field(default_factory=list)
     driven: float = 0.0
+    # 회전 안전 · 넓힌 앞길 검사: 받은 계획(seq를 붙임), 그 회전 자리, 진행 중 옮기기, 옮긴 수, 앞길 정지
+    plan: object | None = None
+    plan_seq: int = 0
+    sites: list = field(default_factory=list)
+    fix: object | None = None
+    fixes: int = 0
+    ahead_stopped: bool = False
+    clear_since: float | None = None
 
 
 # ---- 자세에서 방향 꺼내기 ----
