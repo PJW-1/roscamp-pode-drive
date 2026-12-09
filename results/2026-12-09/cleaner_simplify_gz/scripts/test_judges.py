@@ -257,7 +257,10 @@ def test_event_patterns_match_confirmed_wording():
 
 def test_lap_done_wording_matches_main_cleaning_py():
     src = (HERE / "../../../../pc/fleet_core/fleet_core/traffic/zone/cleaning.py").resolve().read_text()
-    assert 'f"{plan.covered([job.segs[k] for k in job.done]):.3f} of the clean grid, "' in src
+    # 이 브랜치는 못 닦은 줄의 닦은 앞부분도 덮음에 넣는다(segs). 문구는 COVERED · LAP_UNCLEANED와 맞아야 한다
+    assert 'f"{plan.covered(segs):.3f} of the clean grid, "' in src
+    assert 'left = f", uncleaned {sorted(job.uncleaned)}" if job.uncleaned else ""' in src
+    assert gc.LAP_UNCLEANED.search("lap 1 in 9.0 s: covered 0.900 of the clean grid, at P-1, uncleaned [3, 5]")
 
 
 def test_end_due():
@@ -388,3 +391,88 @@ def test_run_name_reruns_unfinished_folder(tmp_path):
     r, names = run_name_with(tmp_path, [ok_row()])
     assert "rc=0" in r.stdout and "unfinished folder moved aside" in r.stdout
     assert any(n.startswith("box_1.aborted_") for n in names) and "box_1" in names
+
+
+
+# ---- 판 수 · 장면 · RTF 검사(주 세션 12-09 검토 반영) ----
+def test_narrow_scene_with_fewer_valid_test_runs_is_undetermined_unless_failed():
+    keep = [nf(f"fleet8_keep_{i}") for i in range(1, 4)]
+    c, v, lines = nj.judge_scene("fleet8", keep, [nf("fleet8_main_1")], need=5)
+    assert v == "undetermined" and any("3 < 5" in x for x in lines)
+    bad = keep + [nf("fleet8_keep_4", deadlock=True)]
+    assert nj.judge_scene("fleet8", bad, [nf("fleet8_main_1")], need=5)[1] == "fail"
+    five = [nf(f"fleet8_keep_{i}") for i in range(1, 6)]
+    assert nj.judge_scene("fleet8", five, [nf("fleet8_main_1")], need=5)[1] == "pass"
+
+
+def _narrow_main(monkeypatch, tmp_path, names, *args):
+    facts = {n: nf(n, shipped=0) if n.startswith("p3park") else nf(n) for n in names}
+    monkeypatch.setattr(nj, "load", lambda run: facts[run.name])
+    out = tmp_path / "summary.md"
+    monkeypatch.setattr(sys, "argv", ["narrow_judge.py", *[str(tmp_path / n) for n in names],
+                                      "--summary", str(out), *args])
+    try:
+        nj.main()
+        rc = 0
+    except SystemExit as e:
+        rc = e.code
+    return rc, out.read_text()
+
+
+def test_narrow_tried_scene_without_valid_runs_is_undetermined(monkeypatch, tmp_path):
+    names = [f"fleet8_keep_{i}" for i in range(1, 6)] + ["fleet8_main_1"]
+    rc, text = _narrow_main(monkeypatch, tmp_path, names, "--scenes", "fleet8,p3park")
+    assert rc == 4 and "## p3park: undetermined" in text and "## fleet8: pass" in text
+    rc, text = _narrow_main(monkeypatch, tmp_path, names, "--scenes", "fleet8")
+    assert rc in (0, None) and "p3park" not in text
+
+
+def test_narrow_check_measures_rtf_even_after_an_abnormal_end(monkeypatch, tmp_path, capsys):
+    run = tmp_path / "fleet8_keep_1"
+    run.mkdir()
+    f = {**nf("fleet8_keep_1"), "rtf": 0.7, "end_why": "interrupted"}
+    monkeypatch.setattr(nj, "load", lambda r: f)
+    monkeypatch.setattr(gc, "end_record", lambda r: "interrupted")
+    monkeypatch.setattr(sys, "argv", ["narrow_judge.py", str(run), "--check"])
+    with pytest.raises(SystemExit) as e:
+        nj.main()
+    assert e.value.code == 3
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert out["rtf"] == 0.7 and any(w.startswith("real-time factor") for w in out["discard"])
+
+
+def test_narrow_check_without_a_readable_bag_keeps_the_end_reason(monkeypatch, tmp_path, capsys):
+    run = tmp_path / "fleet8_keep_1"
+    run.mkdir()
+
+    def broken(r):
+        raise OSError("no bag")
+    monkeypatch.setattr(nj, "load", broken)
+    monkeypatch.setattr(gc, "end_record", lambda r: "interrupted")
+    monkeypatch.setattr(sys, "argv", ["narrow_judge.py", str(run), "--check"])
+    with pytest.raises(SystemExit) as e:
+        nj.main()
+    assert e.value.code == 3
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert out["rtf"] is None and any("did not end normally" in w for w in out["discard"])
+
+
+def test_box_overall_needs_five_valid_passing_runs(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(bj, "load", lambda run: box_facts())
+
+    def run(n):
+        monkeypatch.setattr(sys, "argv", ["box_judge.py", *[str(tmp_path / f"box_{i}")
+                                                            for i in range(1, n + 1)]])
+        try:
+            bj.main()
+            rc = 0
+        except SystemExit as e:
+            rc = e.code
+        return rc, json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    rc, overall = run(4)
+    assert rc == 3 and overall["overall"] == "undetermined" and overall["valid"] == 4
+    rc, overall = run(5)
+    assert rc == 0 and overall["overall"] == "pass"
+    monkeypatch.setattr(bj, "load", lambda r: box_facts(stuck=True))
+    rc, overall = run(2)
+    assert rc == 4 and overall["overall"] == "fail"
