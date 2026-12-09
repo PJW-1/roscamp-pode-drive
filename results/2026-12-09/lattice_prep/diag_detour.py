@@ -147,6 +147,18 @@ def scan(grid, footprint, poses):
     return [(p, h) for p, h in hits if h]
 
 
+def sweep_one(set_param, plan, name, value, base):
+    """값 하나를 바꿔 한 번 계획하고 되돌린다. 계획이 멈춰도 되돌리고, 바꾸기 · 되돌리기가 실패하면 진단을 멈춘다."""
+    if not set_param(name, value):
+        raise SystemExit(f"{name}={value}: set failed")
+    try:
+        result = plan()
+    finally:
+        if not set_param(name, base):
+            raise SystemExit(f"{name}: restore to {base} failed, later results would be wrong")
+    return result
+
+
 # ---- ROS 쪽 ----
 def run(variant, legs):
     import rclpy
@@ -244,11 +256,8 @@ def run(variant, legs):
             for (x, y, a), (why, where, v) in hits[:6]:
                 print(f"    pose ({x:.3f}, {y:.3f}, {math.degrees(a):.0f}°): {why} at ({where[0]:.3f}, {where[1]:.3f}) cost {v}")
         for pname, value in SWEEP:
-            ok = set_param(pname, value)
-            code, pts, _, ms = plan(leg, "GridBased")
-            back = set_param(pname, base[pname])
-            label = Path(value).name if isinstance(value, str) else value
-            print(f"  {pname}={label} (set {ok}, restored {back}): code {code} len {pt.path_length(pts):.3f} m,"
+            code, pts, _, ms = sweep_one(set_param, lambda: plan(leg, "GridBased"), pname, value, base[pname])
+            print(f"  {pname}={value} (set True, restored True): code {code} len {pt.path_length(pts):.3f} m,"
                   f" {ms:.1f} ms")
         code, pts, _, ms = plan(leg, "GridBased")
         print(f"  after restore: code {code} len {pt.path_length(pts):.3f} m")

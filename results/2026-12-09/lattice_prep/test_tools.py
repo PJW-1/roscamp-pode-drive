@@ -112,3 +112,43 @@ def test_rotate_straight_rotate_turns_in_place_then_goes_straight():
     assert [round(math.degrees(p[2]), 1) for p in turn] == [90.0, 67.5, 45.0, 22.5, 0.0]
     assert all(math.isclose(p[2], 0.0, abs_tol=1e-12) for p in poses if 0.0 < p[0] < 1.0)
     assert math.isclose(poses[-1][2], math.pi / 2)
+
+
+def test_a_sweep_value_is_restored_even_when_the_plan_stops():
+    calls = []
+
+    def set_param(name, value):
+        calls.append((name, value))
+        return True
+
+    def plan():
+        raise SystemExit("planner_server down")
+
+    try:
+        dd.sweep_one(set_param, plan, "cost_penalty", 0.0, 2.0)
+    except SystemExit:
+        pass
+    assert calls == [("cost_penalty", 0.0), ("cost_penalty", 2.0)]
+
+
+def test_a_failed_restore_stops_the_diagnosis():
+    def set_param(name, value):
+        return value == 0.0  # 바꾸기는 되고 되돌리기는 실패
+
+    try:
+        dd.sweep_one(set_param, lambda: (0, [(0, 0), (1, 0)], [], 1.0), "cost_penalty", 0.0, 2.0)
+    except SystemExit as e:
+        assert "restore" in str(e)
+    else:
+        raise AssertionError("failed restore did not stop")
+
+
+def test_a_value_that_does_not_set_stops_before_planning():
+    planned = []
+    try:
+        dd.sweep_one(lambda n, v: v != 0.0, lambda: planned.append(1), "cost_penalty", 0.0, 2.0)
+    except SystemExit as e:
+        assert "set" in str(e)
+    else:
+        raise AssertionError("failed set did not stop")
+    assert planned == []
