@@ -47,6 +47,7 @@ def draw(ax, run_dir: Path, data, view=None):
         x0, y0, x1, y1 = rect
         ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, color="#a0522d", alpha=0.85, zorder=3))
     truth, events, f, log_lines = data
+    sca = None
     t_end = max((s[-1][0] for s in truth.values() if s), default=1.0)
     for r in sc.robots:
         seq = truth.get(r) or []
@@ -76,7 +77,7 @@ def draw(ax, run_dir: Path, data, view=None):
     else:
         ax.set_xlim(bx0 - 0.02, bx1 + 0.02)
         ax.set_ylim(by0 - 0.02, by1 + 0.02)
-    return sca if truth else None
+    return sca
 
 
 def load(run_dir: Path):

@@ -33,9 +33,11 @@ def test_invalid_runs_are_left_out_and_fails_and_stops_count():
     st = cs.cell_stats(rows)
     assert st["cartq_new"]["valid"] == 2 and st["cartq_new"]["min_gap_mm"] == -3.0
     assert cs.cell_verdicts(st)["cartq_new"][0] == "fail"
-    ok = cs.cell_stats([row("cartw_new_1"), row("cartw_new_2")])
+    ok = cs.cell_stats([row("cartw_new_1"), row("cartw_new_2"), row("cartw_new_3")])
     assert cs.cell_verdicts(ok)["cartw_new"][0] == "pass"
     assert cs.cell_verdicts(ok, {"cartw_new"})["cartw_new"][0] == "fail"
+    few = cs.cell_stats([row("cartw_new_1"), row("cartw_new_2")])
+    assert cs.cell_verdicts(few)["cartw_new"][0] == "undetermined"
 
 
 def test_markdown_lists_guard_and_switch_sums():

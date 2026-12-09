@@ -10,6 +10,8 @@ S=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 SHA=${1:?usage: run_all.sh <commit>}
 REPO=/mnt/c/Users/pjw/ros2camp/pode-drive
 R=$HOME/gz_runs/rs1210
+export RUNS_DIR=$R  # run_cell.sh도 같은 판 폴더를 쓴다(STOP_ALL · 무효 판을 여기서 센다)
+[ -z "${DRY_RUN:-}" ] || { echo "run_all.sh does not take DRY_RUN (use run_cell.sh with DRY_RUN=1)"; exit 2; }
 NEW=$HOME/gg_build/rs1210/new/src/install
 BASE=$HOME/gg_build/rs1210/base/src/install
 LOG=$R/run_all.log
@@ -42,6 +44,13 @@ cell() {  # <장면> <칸> <N> [환경 변수=값 ...]
   ninv=$(find "$R" -maxdepth 1 -name "${scene}_${c}_*.invalid_*" | wc -l)
   say "cell ${scene}_$c end rc=$rc invalid=$ninv"
   RCS="$RCS ${scene}_$c=$rc"
+  # 끝 코드 1(설정 · precheck 멈춤) · 2(사용법)는 판을 못 돈 것이다: 큐를 멈춘다
+  if [ "$rc" = 1 ] || [ "$rc" = 2 ]; then
+    say "cell ${scene}_$c could not run (rc=$rc): stop the queue"
+    echo "setup rc=$rc in ${scene}_$c" >> "$R/STOP_ALL"
+    exit 3
+  fi
+  [ -e "$R/STOP_ALL" ] && { say "STOP_ALL written during ${scene}_$c: stop the queue"; exit 3; }
   if [ "$ninv" -ge 3 ]; then
     say "real-time factor stays low (3 invalid runs in ${scene}_$c): stop the queue"
     echo "rtf low in ${scene}_$c" > "$R/STOP_ALL"

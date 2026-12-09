@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 COVER_TOL = 0.005
+MIN_VALID = 3  # 판정하는 칸(new)에 필요한 유효 판 수(criteria.md 5절)
 ITEMS = ("R1_contact_0", "R2_blocked_at_cart", "R3_false_blocked_0", "R4_done", "R5_stuck_0")
 SWITCH_KEYS = ("uncleaned", "box_backup", "line_nav", "retry_later", "retry", "give_up", "nav_quit")
 
@@ -85,6 +86,9 @@ def cell_verdicts(stats, stopped=()):
         if k in stopped:
             verdict = "fail"
             why.append("stopped early (same item failed in two runs)")
+        elif k.endswith("_new") and s["valid"] < MIN_VALID and verdict == "pass":
+            verdict = "undetermined"
+            why.append(f"only {s['valid']} valid runs (< {MIN_VALID})")
         if k == "lap_new":
             for ref in ("lap_off", "lap_main"):
                 mine, other = s["covers"], stats.get(ref, {}).get("covers", [])
