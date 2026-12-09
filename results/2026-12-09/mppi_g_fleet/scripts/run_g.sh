@@ -108,18 +108,30 @@ start_run() {
   wpid=$!
 }
 
+# 파라미터 하나: 값이 나올 때까지 세 번 묻는다(--no-daemon 조회는 발견을 놓칠 수 있다). rcl 경고 줄은 뺀다
+param_get() {  # $1 노드 $2 이름
+  local out i
+  for i in 1 2 3; do
+    out=$(timeout 25 ros2 param get --no-daemon --spin-time 3 --timeout 10 "$1" "$2" 2>&1 \
+            | grep -v '\[rcl\]' | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
+    case $out in *"value is:"*|*"values are:"*) break ;; esac
+    [ "$i" = 3 ] || sleep "${PARAM_PAUSE:-2}"
+  done
+  echo "$out"
+}
+
 # 판 시작 약 60 s 뒤 한 번: 로봇마다 controller_plugins, g 칸이면 운반 로봇마다 settle 값을 적는다
 param_report() {
   local scene=$1 cell=$2 r robots transports
   robots=$(scenes_py "print(' '.join(scenes.SCENES['$scene'].robots))")
   transports=$(scenes_py "print(' '.join(scenes.SCENES['$scene'].transports))")
   for r in $robots; do
-    echo "param $r controller_plugins: $(timeout 20 ros2 param get --no-daemon "/$r/controller_server" controller_plugins 2>&1 | tr '\n' ' ')"
+    echo "param $r controller_plugins: $(param_get "/$r/controller_server" controller_plugins)"
   done
   [ "$cell" = g ] || return 0
   for r in $transports; do
-    echo "param $r FollowPathMPPI_G.delay_comp_settle_enabled: $(timeout 20 ros2 param get --no-daemon \
-      "/$r/controller_server" FollowPathMPPI_G.delay_comp_settle_enabled 2>&1 | tr '\n' ' ')"
+    echo "param $r FollowPathMPPI_G.delay_comp_settle_enabled: $(param_get "/$r/controller_server" \
+      FollowPathMPPI_G.delay_comp_settle_enabled)"
   done
 }
 

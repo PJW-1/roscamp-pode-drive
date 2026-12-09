@@ -745,3 +745,25 @@ def test_gz_running_sees_only_real_gz_sim_processes(tmp_path):
             real.kill()
     finally:
         fake.kill()
+
+
+def test_param_get_retries_until_a_value_and_drops_rcl_warnings(tmp_path):
+    # 판 1회차(12-09 13:28): --no-daemon 조회가 발견을 놓쳐 "Node not found"가 났다
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "ros2"
+    fake.write_text("#!/bin/bash\n"
+                    "echo x >> \"$CALLS\"\n"
+                    "echo '[WARN] [1.2] [rcl]: ROS_LOCALHOST_ONLY is deprecated' >&2\n"
+                    "[ $(wc -l < \"$CALLS\") -ge 3 ] && echo \"Boolean value is: True\" || echo 'Node not found'\n")
+    fake.chmod(0o755)
+    calls = tmp_path / "calls"
+    r = bash_lib(f"export PATH='{bin_dir}':$PATH CALLS='{calls}' PARAM_PAUSE=0; "
+                 "param_get /pode1/controller_server x", tmp_path)
+    assert r.stdout.strip() == "Boolean value is: True", r.stdout + r.stderr
+    assert len(calls.read_text().split()) == 3
+    calls.unlink()
+    fake.write_text("#!/bin/bash\necho x >> \"$CALLS\"\necho 'Node not found'\n")
+    r = bash_lib(f"export PATH='{bin_dir}':$PATH CALLS='{calls}' PARAM_PAUSE=0; "
+                 "param_get /pode1/controller_server x", tmp_path)
+    assert "Node not found" in r.stdout and len(calls.read_text().split()) == 3
