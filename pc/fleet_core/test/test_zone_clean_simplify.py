@@ -1399,3 +1399,45 @@ def test_a_known_box_gap_on_the_way_to_the_start_waits_for_the_lap_end(monkeypat
     assert len(_ev(w, "CLEAN_LINE_RETRY_LATER", nxt)) == 1
     assert "a known box gap blocks the way, box at (" in _ev(w, "CLEAN_LINE_RETRY_LATER", nxt)[0].detail
     assert w.job.retry == [nxt] and not _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+
+
+def _known_box_gap(w, monkeypatch):
+    """시작점 Nav2 다리가 닿은 뒤 그 줄의 고정 경로를 알려진 상자 틈만 막는다. 그 줄."""
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    real = w.t._line_leg
+    monkeypatch.setattr(w.t, "_line_leg", lambda m, job, q, boxes=True:
+                        None if boxes and q == nxt else real(m, job, q, boxes=boxes))
+    w.pos[CLEANER_NAME] = w.job.segs[nxt][0]
+    w.finish(cmd.goal_id)
+    for _ in range(20):
+        if _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (") or _ev(w, "CLEAN_LINE_RETRY_LATER", nxt):
+            break
+        w.step()
+    return nxt
+
+
+def test_with_retry_off_a_known_box_gap_keeps_the_old_wording(monkeypatch):
+    w = World(params=_nav())
+    nxt = _known_box_gap(w, monkeypatch)
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+    assert ev.detail.split(" uncleaned: ")[1].startswith("a known box gap blocks the way, box at (")
+    assert not w.events("CLEAN_LINE_RETRY_LATER")
+
+
+def test_a_retried_line_blocked_by_a_known_box_gap_again_is_uncleaned(monkeypatch):
+    w = World(params=_retry())
+    nxt = _known_box_gap(w, monkeypatch)
+    assert w.job.retry == [nxt]
+    m = w.t._robots[CLEANER_NAME]
+    if w.job.goal_id is not None:  # 같은 tick에 보낸 다음 줄 goal은 거둔다
+        w.t._clean_lost(m, w.job.goal_id)
+        w.job.leg = None
+    w.job.retry, w.job.retried = [], [nxt]  # 바퀴 끝 재시도에서 시작점에 섰다
+    w.job.queue, w.job.waiting = [nxt], []
+    m.retry_at = 0.0
+    w.step()
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+    assert "a known box gap blocks the way after the lap-end retry, box at (" in ev.detail
+    assert ev.detail.endswith(")") and nxt in w.job.uncleaned

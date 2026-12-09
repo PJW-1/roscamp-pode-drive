@@ -32,7 +32,7 @@ from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
-from pode_fsm.costmap import CostmapQuery, Grid, from_frame, lethal_in, obstacle_on, to_frame
+from pode_fsm.costmap import CostmapQuery, Grid, lethal_in_frame, obstacle_on, to_frame
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -519,12 +519,7 @@ class PodeFsmNode(Node):
             tf = self._costmap_tf(frame)
             if tf is None:
                 return None
-            shapes = [to_frame(shape, tf) for shape in shapes]
-            centres = to_frame(centres, tf) if centres else None
-        hit = lethal_in(grid, shapes, margin, centres=centres)
-        if hit is None or tf is None:
-            return hit
-        return hit[0], from_frame([hit[1]], tf)[0]  # 알리는 칸은 지도 프레임으로
+        return lethal_in_frame(grid, shapes, margin, centres, tf)  # 알리는 칸은 지도 프레임으로
 
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:

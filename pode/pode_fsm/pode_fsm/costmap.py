@@ -109,6 +109,19 @@ def lethal_in(grid: Grid, shapes: Sequence[Sequence[Sequence[float]]], margin: f
     return None
 
 
+def lethal_in_frame(grid: Grid, shapes, margin: float, centres,
+                    tf: tuple[float, float, float] | None) -> tuple[int, tuple[float, float]] | None:
+    """지도 프레임 다각형 · 기준점을 tf(지도 -> costmap 프레임, None이면 같은 프레임)로 옮겨 lethal_in을 보고,
+    걸린 칸 중심은 지도 프레임으로 되돌린다."""
+    if tf is not None:
+        shapes = [to_frame(shape, tf) for shape in shapes]
+        centres = to_frame(centres, tf) if centres else None
+    hit = lethal_in(grid, shapes, margin, centres=centres)
+    if hit is None or tf is None:
+        return hit
+    return hit[0], from_frame([hit[1]], tf)[0]
+
+
 # ---- 점 질의(호출)와 몸 모양 질의(lethal_in)를 함께 내는 콜러블 ----
 class CostmapQuery:
     def __init__(self, points: Callable[[Sequence[Sequence[float]]], bool],

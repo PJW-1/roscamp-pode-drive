@@ -6,7 +6,7 @@ import math
 import pytest
 
 from pode_fsm.core import BLOCKED, MOVING, CancelNav, FsmParams, LimitSpeed, PodeFsm, SendPath
-from pode_fsm.costmap import CostmapQuery, Grid, from_frame, lethal_in, obstacle_on, to_frame
+from pode_fsm.costmap import CostmapQuery, Grid, from_frame, lethal_in, lethal_in_frame, obstacle_on, to_frame
 
 DRIVING = (0.12, 0.0)
 STILL = (0.0, 0.0)
@@ -177,3 +177,19 @@ def test_the_body_check_reports_the_cell_nearest_the_robot_centre():
     cells = seen({(0.475, 0.35): 100, (0.375, 0.35): 100})  # 로봇 x 0.44: 앞 0.035, 뒤 0.065
     assert stops(tick(fsm, 0.1, 0.44, cells))
     assert fsm.ahead_point() == pytest.approx((0.475, 0.35))
+
+
+def test_lethal_in_frame_picks_by_robot_centre_and_answers_in_the_map_frame():
+    # costmap은 odom 프레임(로컬 costmap), 지도 -> odom 변환은 이동 + 회전
+    tf = (0.5, -0.3, 0.6)
+    front, rear, centre = (0.65, 0.35), (0.525, 0.35), (0.60, 0.35)
+    data = [0] * (160 * 160)
+    grid = Grid(RES, -1.0, -1.0, 0.0, 160, 160, data)
+    for x, y in to_frame([front, rear], tf):
+        data[math.floor((y + 1.0) / RES) * 160 + math.floor((x + 1.0) / RES)] = 100
+    body = [(0.67, 0.30), (0.67, 0.40), (0.44, 0.40), (0.44, 0.30)]  # 뒤가 긴 몸(꼭짓점 평균 x 0.555)
+    k, cell = lethal_in_frame(grid, [body], 0.02, [centre], tf)
+    assert k == 0 and math.dist(cell, front) <= RES
+    _, cell = lethal_in_frame(grid, [body], 0.02, None, tf)
+    assert math.dist(cell, rear) <= RES
+    assert lethal_in_frame(grid, [body], 0.02, [centre], None) is None  # 같은 프레임으로 보면 칸이 다른 자리
