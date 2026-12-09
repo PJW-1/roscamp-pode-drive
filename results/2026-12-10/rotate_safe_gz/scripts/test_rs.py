@@ -376,13 +376,18 @@ def test_run_cell_passes_pode_fsm_keys_as_one_fsm_set_arg(tmp_path):
     (tmp_path / "p.yaml").write_text("clean_max_laps: 0\nclean_edge_every: 3\n")
     env = dict(BUILD_DIR=str(tmp_path), PARAMS_SRC=str(tmp_path / "p.yaml"), RUNS_DIR=str(tmp_path / "runs"),
                PODE_FSM_OVERRIDES="rotate_guard=true loc_trust=0.5 guard_d=0.2", PODE_FSM_ROBOTS="pode1,pode2")
-    (gzl / "gz.launch.py").write_text('DeclareLaunchArgument("fsm_set")\n')
+    # 주석 · LaunchConfiguration에만 있는 이름은 선언이 아니다
+    (gzl / "gz.launch.py").write_text('DeclareLaunchArgument("fsm_set")\n# "fsm_set_robots"\n'
+                                      'LaunchConfiguration("fsm_set_robots")\n')
     r = run_cell("tnav", "new", "1", **env)
     assert r.returncode == 1 and "launch arg fsm_set_robots is not declared" in r.stdout, r.stdout + r.stderr
-    (gzl / "gz.launch.py").write_text('DeclareLaunchArgument("fsm_set")\nDeclareLaunchArgument("fsm_set_robots")\n')
+    # ARGS 표 키(main 꼴)와 작은따옴표 선언은 받는다
+    (gzl / "gz.launch.py").write_text('ARGS = {\n    "fsm_set": ("", "x"),\n}\n'
+                                      "DeclareLaunchArgument('fsm_set_robots', default_value='')\n")
     r = run_cell("tnav", "new", "1", **env)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "fsm_loc_trust:=0.5 fsm_set:=rotate_guard=true guard_d=0.2 fsm_set_robots:=pode1,pode2" in r.stdout
+    args = [ln[len("DRY: launch arg: "):] for ln in r.stdout.splitlines() if ln.startswith("DRY: launch arg: ")]
+    assert args == ["fsm_loc_trust:=0.5", "fsm_set:=rotate_guard=true guard_d=0.2", "fsm_set_robots:=pode1,pode2"]
     r = run_cell("tnav", "main", "1", **{**env, "PODE_FSM_OVERRIDES": ""})
     assert r.returncode == 2 and "cell main takes no overrides" in r.stdout
     r = run_cell("tnav", "new", "1", **{**env, "PODE_FSM_ROBOTS": "pode1;x"})

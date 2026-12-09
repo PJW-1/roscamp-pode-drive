@@ -73,11 +73,14 @@ prepare || exit 1
 # pode_fsm 덮어쓰기를 받는 launch 인자가 설치본에 있는가(없으면 ros2 launch가 모르는 인자를 말없이 버린다)
 if [ -n "${fsm_rest:-}" ]; then
   GZL=$BUILD_DIR/fleet_gz_sim/share/fleet_gz_sim/launch/gz.launch.py
+  # 선언 꼴: ARGS 표의 줄 머리 키 "이름": (...) 또는 DeclareLaunchArgument("이름" (주석 · LaunchConfiguration은 아님)
   for arg in fsm_set ${PODE_FSM_ROBOTS:+fsm_set_robots}; do
-    grep -q "\"$arg\"" "$GZL" 2>/dev/null \
+    grep -qE "^[[:space:]]*[\"']$arg[\"'][[:space:]]*:|DeclareLaunchArgument\([[:space:]]*(name[[:space:]]*=[[:space:]]*)?[\"']$arg[\"']" "$GZL" 2>/dev/null \
       || { echo "launch arg $arg is not declared in $GZL: pode_fsm keys ($fsm_rest) cannot be passed"; exit 1; }
   done
 fi
+# DRY_RUN: 덧붙인 launch 인자를 한 줄에 하나씩(빈칸 든 fsm_set 값이 한 인자인지 보인다)
+[ -n "${DRY_RUN:-}" ] && for a in "${EXTRA_LAUNCH[@]}"; do dry "launch arg: $a"; done
 KEY=${SCENE}_$CELL
 done_dirs() {
   local d
