@@ -124,7 +124,9 @@ def test_a_forced_arm_error_cancels_the_fill_holding_and_stays_until_resolved(ha
         assert set_mode(cell.probe, arm, "TEST").accepted
     handle, fb = cell.send(A=3)
     assert handle.accepted
-    assert wait_until(lambda: fb, 10.0), "one item placed"
+    # 진행 소식은 단계마다 온다(개인 판 작업대). 담은 수로 첫 상품이 놓였는지 본다
+    assert wait_until(lambda: any(f.feedback.placed_total >= 1 for f in fb), 10.0), \
+        "one item placed"
     after = len(seen["arm_left"])
     picked = lambda: [m.state for m in seen["arm_left"][after:]]  # noqa: E731
     assert wait_until(lambda: "PICKING" in picked(), 5.0)

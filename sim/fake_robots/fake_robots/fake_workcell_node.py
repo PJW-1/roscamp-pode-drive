@@ -332,6 +332,8 @@ class FakeWorkcellNode(Node):
         with self._state_lock:
             for a in self._arms:
                 self._forced_err.add(a)
+                # 그 전에 요청해 늦게 반영되는 fault_resolved는 이 고장을 풀지 않는다
+                self._fault_gen[a] += 1
                 self._error_until[a] = math.inf
                 self._state[a] = STATE_ERROR
             if self._run is not None:  # 결과 직전 _run 비우기와 같은 잠금
@@ -799,6 +801,8 @@ class FakeWorkcellNode(Node):
                     abort: tuple[int, bool] | None = None) -> None:
         # 상품마다 CAPTURING → PICKING → TO_BASKET → PLACING → RETURNING
         q = self._cfg.seconds_per_item / 4
+        if run.halt.is_set():
+            return  # 강제 ERROR 중에 온 목표: 집지 않고 CANCELED로 끝난다(팀 RQ-F4)
         if kinds and self._error_until[arm] == math.inf:
             run.fail(REASON_ARM_FAULT, arm, None, show=False)  # fault_resolved 전
             return
