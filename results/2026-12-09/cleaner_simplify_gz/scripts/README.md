@@ -48,7 +48,9 @@
 - 경로: `A=/home/ane/ros2camp/academy_1207_pm`, `BUILD_DIR` 기본 `$A/ws_simplify/install`(설치본 폴더 자체, `local_setup.bash`를 source), `RUNS_DIR` 기본 `/home/ane/gz_runs/simplify1209/box` · `/home/ane/gz_runs/simplify1209/narrow`, 도메인 기본 61. ROS 환경은 `simenv.sh <도메인>`(localhost, 고유 GZ_PARTITION)을 쓰고, launch · bag · 감시 도구가 같은 GZ_PARTITION을 물려받는다.
 - `PARAMS_SRC` 기본: 설치본에서 import한 `fleet_core` 꾸러미의 `data/fleet_params.yaml`. 칸 키가 원본에 없으면 멈춘다(main 빌드로 `box` · `keep` 칸을 돌리면 멈춤, `main` 칸은 돈다).
 - `gz.lock`은 장면 하나(판 묶음) 단위로 쥔다(12-09 오후, 사용자 지시). `run_box.sh`는 5판 묶음, `run_narrow.sh`는 부른 묶음, `run_all_narrow.sh`는 장면(fleet8 7판, p3park 5판)마다 쥐고, 묶음이 끝나면 판정 전에 놓는다. 장면 사이에는 `PASS_S`(기본 90 s) 쉬어 다른 세션에 차례를 준다.
-- 잠금은 비어 있고 실제 `gz sim` 프로세스(`pgrep -f '^gz sim( |$)'`)가 없을 때만 쥔다. 잠금을 얻었는데 남의 `gz sim`이 돌면 바로 놓고 기다린다. 기다리는 동안은 잠금을 쥐지 않는다. 묶음 안에서 앞 판의 `gz sim`이 아직 내려가는 중이면 2분까지 기다리고, 그래도 남아 있으면 그 판을 설정 실패로 센다. 잠금 fd는 Gazebo · bag · 감시 도구에 넘기지 않는다.
+- 잠금은 비어 있고, 메모리가 되고(MemAvailable ≥ 3000 MB), 실제 `gz sim` 프로세스(`pgrep -f '^gz sim( |$)'`)가 없을 때만 쥔다. 잠금을 얻었는데 남의 `gz sim`이 돌면 바로 놓고 기다린다. 묶음 안에서도 메모리가 모자라거나 다른 `gz sim`이 돌면(앞 판이 내려가는 중 포함) 잠금을 놓고 기다린 뒤 다시 쥔다(`lock_pause`). 기다리는 동안은 잠금을 쥐지 않는다.
+- 남의 차례는 끝까지 기다린다(10분마다 기록). 옛 도구의 30분 제한(넘으면 설정 실패, 두 번이면 칸 멈춤)은 뺐다. 번갈아 쓰기에서는 남의 묶음이 30분을 넘는 것이 정상이라, 제한이 있으면 차례를 기다린 것만으로 판이 실패로 세진다.
+- 부모(`run_all_narrow.sh`)가 쥔 잠금은 fd 9를 넘겨받은 자식(`run_narrow.sh`)만 이어 쓴다. `GZ_LOCK_HELD`가 부모 PID이고 fd 9가 `gz.lock`을 가리키며 쥘 수 있을 때만이다. 판(`one`)도 같은 확인을 통과해야 Gazebo를 띄운다. 잠금 fd는 precheck · Gazebo · bag · 감시 도구에 넘기지 않는다.
 - 옛 확인 `pgrep -f "gz sim"`은 남의 셸 명령 줄 안의 글자에도 걸려, 12-09 13:35 G-B 묶음이 MPPI 사슬과 서로 막혔다(`../README.md`).
 - 판마다 판 전에 `free -m`(available < 3000 MB면 기다림), `nvidia-smi --query-gpu=name,driver_version --format=csv,noheader` 한 줄, 렌더링 변수, `$A/precheck.sh <도메인>`을 `wrapper.log`에 적는다. precheck rc ≠ 0이면 `STOP_ALL`을 쓰고 멈춘다.
 - 감시 도구와 bag을 launch 전에 띄운다. 옛 G9 판 bag 가운데 첫 `CLEAN_LAP_START`를 놓친 판(v2_1)이 있어서다(G9는 mover → launch → bag 차례).

@@ -67,21 +67,33 @@ on_signal() {
   exit 130
 }
 
-# 장면 묶음 잠금: gz.lock이 비고 다른 gz sim이 없을 때만 쥔다. 기다리는 동안은 쥐지 않는다.
-# 부모가 이미 쥐었으면(GZ_LOCK_HELD) 그대로 쓴다. 놓기는 쥔 셸만 한다
-batch_lock() {
-  [ -n "${GZ_LOCK_HELD:-}" ] && [ "$GZ_LOCK_HELD" = "$PPID" ] && return 0
-  unset GZ_LOCK_HELD
-  local said=""
-  exec 9>>"$LOCK" || return 1
+# 장면 묶음 잠금: gz.lock이 비고, 메모리가 되고(MemAvailable ≥ 3000 MB), 다른 gz sim이 없을 때만 쥔다.
+# 기다리는 동안은 쥐지 않는다. 남의 차례는 끝까지 기다린다(시간 제한 없음, 10분마다 기록)
+mem_ok() { [ "$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)" -ge 3000 ]; }
+take_when_free() {  # fd 9가 gz.lock에 열려 있을 때. $1 기록 머리
+  local said="" next=0
   while :; do
-    if flock -n 9; then
-      pgrep -f "$GZ_RE" > /dev/null || break
+    if mem_ok && flock -n 9; then
+      pgrep -f "$GZ_RE" > /dev/null || return 0
       flock -u 9
     fi
-    [ -n "$said" ] || { log "[$KIND] waiting for gz.lock and no other gz sim, holding nothing $(date +%T)"; said=1; }
+    if [ $SECONDS -ge $next ]; then
+      log "$1 waiting for gz.lock, memory and no other gz sim, holding nothing $(date +%T)"
+      next=$((SECONDS + 600))
+    fi
     sleep "$LOCK_POLL_S"
   done
+}
+# fd 9가 gz.lock을 가리키고 이 셸이(부모가 넘긴 같은 fd로) 쥐고 있는가. 남이 쥐었으면 거짓
+lock_ok() {
+  [ "$(readlink "/proc/$BASHPID/fd/9" 2>/dev/null)" = "$(readlink -f "$LOCK")" ] && flock -n 9
+}
+# 부모가 쥐고 fd 9를 넘겼으면(GZ_LOCK_HELD = 부모 PID) 그대로 쓴다. 놓기는 쥔 셸만 한다
+batch_lock() {
+  if [ -n "${GZ_LOCK_HELD:-}" ] && [ "$GZ_LOCK_HELD" = "$PPID" ] && lock_ok; then return 0; fi
+  unset GZ_LOCK_HELD
+  exec 9>>"$LOCK" || return 1
+  take_when_free "[$KIND]"
   export GZ_LOCK_HELD=$BASHPID
   log "[$KIND] gz.lock taken $(date +%T)"
 }
@@ -91,20 +103,26 @@ batch_unlock() {
   unset GZ_LOCK_HELD
   log "[$KIND] gz.lock released $(date +%T)"
 }
+# 묶음 안에서 기다릴 때(메모리, 남은 gz sim): 놓고 기다린 뒤 다시 쥔다.
+# 부모가 넘긴 fd 9는 부모와 같은 열린 파일이라 부모 몫도 함께 놓였다가 다시 쥐어진다(부모는 자식을 기다리는 중)
+lock_pause() {
+  flock -u 9
+  log "$1 gz.lock released while waiting $(date +%T)"
+  take_when_free "$1"
+  log "$1 gz.lock taken again $(date +%T)"
+}
 
-# 판 전: 메모리(available ≥ 3000 MB까지 기다림), free -m, GPU 한 줄, 렌더링 변수, precheck. precheck rc ≠ 0이면 1
+# 판 전: 메모리(available ≥ 3000 MB까지 잠금을 놓고 기다림), free -m, GPU 한 줄, 렌더링 변수, precheck. precheck rc ≠ 0이면 1
 pre_run() {
-  local n=$1 avail rc
-  while avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); [ "$avail" -lt 3000 ]; do
-    log "[$n] available ${avail} MB < 3000, waiting $(date +%T)"; sleep 30
-  done
+  local n=$1 rc
+  mem_ok || lock_pause "[$n] memory below 3000 MB:"
   {
     echo "[$n] pre $(date -Is)"
     free -m
     echo "gpu: $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>&1 | head -1)"
     echo "render env: $(env | grep -E '^(LIBGL|GALLIUM|MESA|__GLX|__NV|DISPLAY|WAYLAND|QT_QPA|OGRE|GZ_)' | sort | tr '\n' ' ')"
   } >> "$R/wrapper.log" 2>&1
-  "$A/precheck.sh" "$DOMAIN" >> "$R/wrapper.log" 2>&1; rc=$?
+  "$A/precheck.sh" "$DOMAIN" 9>&- >> "$R/wrapper.log" 2>&1; rc=$?
   log "[$n] precheck rc=$rc"
   [ "$rc" = 0 ]
 }
@@ -112,16 +130,13 @@ pre_run() {
 # 판 하나: 판 폴더, 파라미터 사본, launch · bag · 감시 도구, 메모리 기록. 묶음 잠금(batch_lock) 안에서 돈다. 설정이 틀리면 1
 # start_cmds는 부르는 쪽이 정한다: LAUNCH_CMD(배열), WATCH_CMD(배열), WATCH_LEAD(초)
 one() {
-  local n=$1 cell=$2 scen=$3 out=$R/$1 t0 el avail rss w=0
+  local n=$1 cell=$2 scen=$3 out=$R/$1 t0 el avail rss
   mkdir -p "$out" || return 1
   local P=$out/fleet_params.yaml
   write_params "$P" "$cell" >> "$out/run_meta.txt" 2>&1 || { log "[$n] params copy failed"; return 1; }
-  [ -n "${GZ_LOCK_HELD:-}" ] || { log "[$n] gz.lock not held"; return 1; }
-  # 앞 판의 gz sim이 아직 내려가는 중이면 2분까지 기다린다
-  while pgrep -f "$GZ_RE" > /dev/null; do
-    [ $w -ge 60 ] && { log "[$n] a gz sim still runs 2 min after the last run"; return 1; }
-    sleep 2; w=$((w + 1))
-  done
+  lock_ok || { log "[$n] gz.lock not held"; return 1; }
+  # 다른 gz sim이 돌면(앞 판이 내려가는 중이거나 남의 판) 잠금을 놓고 기다린다
+  if pgrep -f "$GZ_RE" > /dev/null; then lock_pause "[$n] another gz sim runs:"; fi
   t0=$(date +%s)
   echo "[$n] start $(date -Is) code=$CODE kind=$KIND cell=$cell scenario=$scen domain=$DOMAIN build=$BUILD_DIR" \
        "params_src=$PARAMS_SRC gz_partition=$GZ_PARTITION" >> "$out/run_meta.txt"

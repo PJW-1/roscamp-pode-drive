@@ -409,8 +409,9 @@ def test_gz_pattern_matches_only_real_gz_sim(args, hit):
 
 
 def lock_lib(tmp_path, script):
+    # LOCK은 source 뒤에 바꾼다(lib가 실제 gz.lock으로 정한다). 메모리는 된다고 둔다
     lock = tmp_path / "gz.lock"
-    return lib(f"R='{tmp_path}' KIND=box LOCK='{lock}' LOCK_POLL_S=1; {script}"), lock
+    return lib(f"R='{tmp_path}' KIND=box LOCK='{lock}' LOCK_POLL_S=1; mem_ok() {{ return 0; }}; {script}"), lock
 
 
 def test_batch_lock_waits_holding_nothing_while_another_holds(tmp_path):
@@ -436,27 +437,75 @@ def test_batch_lock_lets_go_while_another_gz_sim_runs(tmp_path):
     assert "gz.lock taken" in r.stdout
 
 
+def test_batch_lock_waits_for_memory_holding_nothing(tmp_path):
+    r, _ = lock_lib(tmp_path, "m=0; mem_ok() { m=$((m + 1)); [ $m -gt 2 ]; }; pgrep() { return 1; }; "
+                              "sleep() { flock -n \"$LOCK\" true && echo free-while-waiting; }; "
+                              "batch_lock; echo mem=$m")
+    assert r.stdout.count("free-while-waiting") == 2 and "mem=3" in r.stdout, r.stdout + r.stderr
+
+
 def test_batch_lock_ignores_held_mark_from_a_non_parent(tmp_path):
     r, _ = lock_lib(tmp_path, "pgrep() { return 1; }; GZ_LOCK_HELD=1; batch_lock; "
                               "[ \"$GZ_LOCK_HELD\" = \"$BASHPID\" ] && echo own")
     assert "gz.lock taken" in r.stdout and "own" in r.stdout, r.stdout + r.stderr
 
 
-def test_child_uses_parent_lock_and_does_not_release_it(tmp_path):
+def child_script(tmp_path, body):
     lock = tmp_path / "gz.lock"
-    child = (f". '{HERE}/gzrun_lib.sh'; R='{tmp_path}' KIND=box; batch_lock; echo child-ok; batch_unlock; "
-             "flock -n 9 true; flock -n \"$LOCK\" true && echo released-by-child")
-    r, _ = lock_lib(tmp_path, f"pgrep() {{ return 1; }}; batch_lock; LOCK='{lock}' bash -c \"{child}\"; "
+    return (f". '{HERE}/gzrun_lib.sh'; R='{tmp_path}' KIND=box LOCK='{lock}' LOCK_POLL_S=1; "
+            f"mem_ok() {{ return 0; }}; pgrep() {{ return 1; }}; {body}")
+
+
+def test_child_uses_parent_lock_and_does_not_release_it(tmp_path):
+    child = child_script(tmp_path, "batch_lock; echo child-ok; batch_unlock; "
+                                   "flock -n \\\"$LOCK\\\" true && echo released-by-child")
+    r, _ = lock_lib(tmp_path, f"pgrep() {{ return 1; }}; batch_lock; bash -c \"{child}\"; "
                               "flock -n \"$LOCK\" true && echo outside-got-it; echo done")
     assert "child-ok" in r.stdout and "done" in r.stdout, r.stdout + r.stderr
     assert "released-by-child" not in r.stdout and "outside-got-it" not in r.stdout
     assert r.stdout.count("gz.lock taken") == 1
 
 
+def test_child_with_the_mark_but_no_lock_fd_takes_the_lock_itself(tmp_path):
+    # 환경 변수만 맞추고 잠금 fd가 없으면 건너뛰지 않는다: 남이 쥔 동안 기다린다
+    lock = tmp_path / "gz.lock"
+    holder = subprocess.Popen(["flock", str(lock), "sleep", "3"])
+    time.sleep(0.5)
+    child = child_script(tmp_path, "batch_lock; echo child-has-it")
+    t0 = time.time()
+    r, _ = lock_lib(tmp_path, f"export GZ_LOCK_HELD=$BASHPID; bash -c \"{child}\"")
+    holder.wait()
+    assert time.time() - t0 >= 2 and "child-has-it" in r.stdout, r.stdout + r.stderr
+    assert "holding nothing" in r.stdout and "gz.lock taken" in r.stdout
+
+
+def test_lock_pause_lets_go_and_takes_again(tmp_path):
+    r, _ = lock_lib(tmp_path, "pgrep() { return 1; }; batch_lock; m=0; mem_ok() { m=$((m + 1)); [ $m -gt 1 ]; }; "
+                              "sleep() { flock -n \"$LOCK\" true && echo free-while-waiting; }; "
+                              "lock_pause '[box_1] test:'; flock -n \"$LOCK\" true || echo held-again")
+    assert "free-while-waiting" in r.stdout and "held-again" in r.stdout, r.stdout + r.stderr
+    assert "released while waiting" in r.stdout and "taken again" in r.stdout
+
+
+def test_pre_run_memory_wait_lets_go_and_precheck_gets_no_lock_fd(tmp_path):
+    (tmp_path / "precheck.sh").write_text("#!/bin/bash\n[ -e /proc/$$/fd/9 ] && echo PRECHECK-HAS-FD9\nexit 0\n")
+    (tmp_path / "precheck.sh").chmod(0o755)
+    # pre_run이 한 번, 기다리며 한 번 메모리 부족을 본다
+    r, _ = lock_lib(tmp_path, f"pgrep() {{ return 1; }}; batch_lock; A='{tmp_path}'; m=0; "
+                              "mem_ok() { m=$((m + 1)); [ $m -gt 2 ]; }; "
+                              "sleep() { flock -n \"$LOCK\" true && echo free-while-waiting; }; "
+                              "pre_run box_1; echo rc=$?")
+    log = (tmp_path / "wrapper.log").read_text()
+    assert "rc=0" in r.stdout and "free-while-waiting" in r.stdout, r.stdout + r.stderr
+    assert "PRECHECK-HAS-FD9" not in log and "precheck rc=0" in log
+
+
 def test_one_refuses_without_the_scene_lock(tmp_path):
     src = params_file(tmp_path)
-    r = lib(f"R='{tmp_path}' KIND=box PARAMS_SRC='{src}'; unset GZ_LOCK_HELD; one box_1 box scen; echo rc=$?")
-    assert "rc=1" in r.stdout and "gz.lock not held" in r.stdout, r.stdout + r.stderr
+    for mark in ("unset GZ_LOCK_HELD", "export GZ_LOCK_HELD=$BASHPID"):
+        r = lib(f"R='{tmp_path}' KIND=box PARAMS_SRC='{src}' LOCK='{tmp_path / 'gz.lock'}'; {mark}; "
+                "one box_1 box scen; echo rc=$?")
+        assert "rc=1" in r.stdout and "gz.lock not held" in r.stdout, (mark, r.stdout + r.stderr)
 
 
 # ---- 판 수 · 장면 · RTF 검사(주 세션 12-09 검토 반영) ----
