@@ -77,13 +77,26 @@ def overshoot_deg(hrows):
     return [math.degrees(x) for x in v if x is not None]
 
 
+def skip_counts(hd: Path):
+    """controller마다 분석기가 뺀 넘김 수(경로 없음 · 짧은 창). summary_<칸>_<controller>.json에서."""
+    out = collections.Counter()
+    for f in sorted(hd.glob("summary_*.json")):
+        try:
+            sk = json.loads(f.read_text(encoding="utf-8")).get("skipped", {})
+        except (OSError, ValueError):
+            continue
+        ctl = f.stem[len("summary_"):].split("_", 1)[1] if "_" in f.stem[len("summary_"):] else ""
+        out[ctl] += int(sk.get("window_short", 0)) + int(sk.get("no_path", 0))
+    return out
+
+
 # ---- 칸 통계 ----
 def order_of(rows):
     ctls = list(dict.fromkeys(r["controller"] for r in rows))
     return sorted(ctls, key=lambda c: c != RPP)
 
 
-def ctl_stats(rows, scen, handoffs=None):
+def ctl_stats(rows, scen, handoffs=None, skips=None):
     """controller마다 통계. handoffs = {controller: 넘김 줄} 또는 None(안 돌림 → 지나침 모름)."""
     legs = tp.SCENE_LEGS.get(scen, ("",))
     out = {}
@@ -100,6 +113,7 @@ def ctl_stats(rows, scen, handoffs=None):
              "turn_mean": mean(r["turn_s"] for r in rs),
              "over_mean": None if ov is None else (mean(ov) if ov else 0.0),
              "handoff_n": None if ov is None else len(ov),
+             "handoff_skip": None if ov is None else (skips or {}).get(c, 0),
              "times": [r["time_s"] for r in rs if r["ok"]],
              "reint_mean": mean(r["reint_s"] for r in rs) if mppi else None,
              "missed": None if any(r.get("missed_loops") is None for r in fast) else sum(r["missed_loops"] for r in fast),
@@ -218,6 +232,8 @@ def judge_cand(cand, stats, valid, scenes):
                 out["why"].append(f"{sc} 칸 4번: 구간 모자람 또는 모르는 값(후보 또는 RPP)")
             elif s["over_mean"] is None or r["over_mean"] is None:
                 out["why"].append(f"{sc} 칸 4번: 지나침을 안 셈(--no-handoff)")
+            elif s["handoff_n"] == 0:
+                out["why"].append(f"{sc} 칸 4번: {short(cand)} 잰 넘김 0개(뺀 넘김 {s.get('handoff_skip')}), 지나침 모름")
             else:
                 over_ok = s["over_mean"] <= r["over_mean"]
                 turn_ok = s["turn_mean"] <= r["turn_mean"]
@@ -256,7 +272,7 @@ def judge_all(stats, valid, scenes, cands=None):
 
 # ---- 쌓는 규칙 (2절) ----
 def stage_v1(stats, valid, scenes):
-    """A1 채택: 두 장면 모두 turn_s 평균이 더 작고, 성공은 같거나 많고, 멈춤 · 접촉은 같거나 적다."""
+    """A1 채택(기준 2절 1번): 두 장면 모두 성공 20/20, 접촉 0, 10 s 멈춤이 바탕보다 많지 않음, turn_s 평균이 바탕보다 작음."""
     res = {"rule": "A1 채택", "per_scene": {}, "why": []}
     verdict = True
     for sc in scenes:
@@ -272,8 +288,9 @@ def stage_v1(stats, valid, scenes):
                 for key, x in cell.get(c, {}).items():
                     if x is not True:
                         res["why"].append(f"{sc} 칸 {short(c)} 유효 조건 {key} {'못 채움' if x is False else '모름'}")
-        c1, c2 = a["turn_mean"] < b["turn_mean"], (a["ok"] >= b["ok"] and a["stalled"] <= b["stalled"]
-                                                  and a["contact"] <= b["contact"])
+        n = REPS * len(tp.SCENE_LEGS.get(sc, ("",)))
+        c1 = a["turn_mean"] < b["turn_mean"]
+        c2 = a["ok"] == n and a["legs"] == n and a["contact"] == 0 and a["stalled"] <= b["stalled"]
         res["per_scene"][sc] = {"turn": [a["turn_mean"], b["turn_mean"]], "ok": [a["ok"], b["ok"]],
                                 "stalled": [a["stalled"], b["stalled"]], "contact": [a["contact"], b["contact"]],
                                 "turn_better": c1, "not_worse": c2}
@@ -286,31 +303,40 @@ def stage_v1(stats, valid, scenes):
     return res
 
 
-def stage_v2(cands):
-    """cands = judge_all 결과."""
+V2_ORDER = ("_A2_40", "_A2_30", "_A2p")
+
+
+def v2_rank(c):
+    return next((i for i, suf in enumerate(V2_ORDER) if c.endswith(suf)), len(V2_ORDER))
+
+
+def stage_v2(cands, after_fill=False):
+    """cands = judge_all 결과. 판정 못 함이 있으면 보충 칸 먼저(after_fill이면 통과로 치지 않고 넘어감)."""
     res = {"rule": "A2 · A2' 고르기"}
     passed = [c for c, j in cands.items() if j["grade"] == "통과"]
-    res["passed"] = passed
+    unsure = [c for c, j in cands.items() if j["grade"] not in ("통과", "미달")]
+    res["passed"], res["unsure"] = passed, unsure
+    if not cands:
+        res["text"] = "판정 못 함(후보 없음)"
+        return res
+    if unsure and not after_fill:
+        res["text"] = "판정 못 함: 보충 칸 먼저(" + ", ".join(short(c) for c in unsure) + ")"
+        return res
     if passed:
         res["pick"] = None
         res["text"] = "통과 후보 있음"
         return res
-    unsure = [c for c, j in cands.items() if j["grade"] != "미달"]
-    if unsure or not cands:
-        res["text"] = "판정 못 함(후보 가운데 판정 못 함이 있음)" if cands else "판정 못 함(후보 없음)"
-        return res
-    only4 = [c for c, j in cands.items() if j["failed_items"] == ["4"]]
-    res["text"] = "A3 안 돎, 통과 후보 없음" if only4 else "A3를 돈다"
-    res["only4"] = only4
+    res["text"] = "A3를 돈다(A2 · A2' 가운데 통과 없음)"
     return res
 
 
 def pick_v2(res, cands, stats):
-    """통과 후보 가운데 두 장면 구간 시간 평균이 가장 작은 것."""
-    if res.get("passed"):
+    """통과 후보 가운데 두 장면 구간 시간 평균이 가장 작은 것. 같으면 turn_s 평균, 그래도 같으면 A2_40 → A2_30 → A2p."""
+    if res.get("passed") and res.get("text") == "통과 후보 있음":
         times = {c: pooled_time(c, stats) for c in res["passed"]}
+        turns = {c: mean(st[c]["turn_mean"] for st in stats.values() if c in st) for c in res["passed"]}
         res["times"] = times
-        res["pick"] = min(times, key=times.get)
+        res["pick"] = min(res["passed"], key=lambda c: (times[c], turns[c], v2_rank(c)))
         res["text"] = f"고름: {short(res['pick'])} (구간 시간 평균 {f2(times[res['pick']], 1)} s)"
     return res
 
@@ -355,10 +381,14 @@ def stage_v4(stats, valid, scenes):
                 g = "통과"
             res["per_cell"][f"{sc}:{c}"] = {"grade": g, "ok": f"{s['ok']}/{s['legs']}", "stalled": s["stalled"],
                                             "contact": s["contact"], "time_mean": mean(s["times"])}
+    res["quality"] = [k for k, v in res["per_cell"].items() if "time_mean" in v and (
+        int(v["ok"].split("/")[0]) < 0.9 * int(v["ok"].split("/")[1]) or v["stalled"] >= 2)]
     gs = [v["grade"] for v in res["per_cell"].values()]
     miss = [sc for sc in scenes if sc not in stats]
     res["text"] = ("미달(접촉)" if any(g.startswith("미달") for g in gs) else
                    "통과" if gs and not miss and all(g == "통과" for g in gs) else "판정 못 함")
+    if res["quality"]:
+        res["text"] += " / 장애물 장면 주행 품질 문제: " + ", ".join(res["quality"])
     return res
 
 
@@ -422,6 +452,7 @@ def main(argv=None):
     ap.add_argument("--cells", nargs="*")
     ap.add_argument("--prev", type=Path, help="V3: V2의 summary.json")
     ap.add_argument("--no-handoff", action="store_true", help="넘김 꼴 · bag odom 간격을 건너뜀(ROS 없이)")
+    ap.add_argument("--after-fill", action="store_true", help="V2: 보충 칸을 채운 뒤. 판정 못 함은 통과로 치지 않음")
     a = ap.parse_args(argv)
     root, out, stage = a.root.resolve(), a.out.resolve(), a.stage
     scenes = STAGE_SCENES[stage]
@@ -435,12 +466,13 @@ def main(argv=None):
         co.mkdir(parents=True, exist_ok=True)
         if rows:
             sa.write_csv(co / "v2_legs.csv", rows)
-        handoffs = None
+        handoffs, skips = None, None
         if not a.no_handoff:
             hd = co / "handoff"
             hd.mkdir(exist_ok=True)
             handoffs = classify(root, scen, used, hd)
-        st = ctl_stats(rows, scen, handoffs)
+            skips = skip_counts(hd)
+        st = ctl_stats(rows, scen, handoffs, skips)
         cells[cell] = (scen, st, info)
         stats[scen] = st
         valid[scen] = cell_valid(root, co, cell, scen, not a.no_handoff)
@@ -452,7 +484,7 @@ def main(argv=None):
     if stage == "V1":
         res = stage_v1(stats, valid, scenes)
     elif stage == "V2":
-        res = pick_v2(stage_v2(cands), cands, stats)
+        res = pick_v2(stage_v2(cands, a.after_fill), cands, stats)
     elif stage == "V3":
         res = stage_v3(cands, prev)
     else:

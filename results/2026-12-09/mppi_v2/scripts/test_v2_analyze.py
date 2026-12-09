@@ -78,12 +78,16 @@ def test_item4_equal_passes():
     assert j["grade"] == "통과", j
 
 
-def test_no_handoffs_means_zero_overshoot():
+def test_no_handoffs_cand_unknown_rpp_zero():
+    # 후보의 잰 넘김 0개 → 4번 모름(기준 3절), RPP 0개 → RPP 지나침 0
     rows = _rows([C1])
-    st = va.ctl_stats(rows, "oe3", {RPP: [], C1: []})
-    assert st[C1]["over_mean"] == 0.0 and st[RPP]["over_mean"] == 0.0 and st[C1]["handoff_n"] == 0
+    st = va.ctl_stats(rows, "oe3", {RPP: [], C1: []}, {C1: 3})
+    assert st[C1]["handoff_n"] == 0 and st[C1]["handoff_skip"] == 3 and st[RPP]["over_mean"] == 0.0
     j = _judge({"oe3": st, "e3_box": va.ctl_stats(rows, "e3_box", {RPP: [], C1: []})})
-    assert j["grade"] == "통과"
+    assert j["grade"].startswith("판정 못 함") and j["scenes"]["oe3"]["items"]["4"] is None
+    st2 = va.ctl_stats(rows, "oe3", {RPP: [], C1: _hand((0.0,))})
+    j2 = _judge({"oe3": st2, "e3_box": va.ctl_stats(rows, "e3_box", {RPP: [], C1: _hand((0.0,))})})
+    assert j2["grade"] == "통과"
 
 
 def test_no_handoff_flag_makes_item4_unknown():
@@ -154,9 +158,14 @@ def test_v1_adopt_and_not():
     assert va.stage_v1(st, {}, SC)["adopt"] is True
     assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 3.0}), {}, SC)["adopt"] is False  # 같으면 미채택
     assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 2.0, "contact": True}), {}, SC)["adopt"] is False
-    r = va.stage_v1(_two_with({"turn": 3.0, "stall": 11.0}, {"turn": 2.0}), {}, SC)
-    assert r["adopt"] is True  # 멈춤이 같거나 적으면 채택
-    assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 2.0, "ok": False}), {}, SC)["adopt"] is False
+    # 멈춤: 바탕과 같으면 채택(둘 다 멈춤이 있어도), 바탕보다 많으면 미채택
+    both = _two_with({"turn": 3.0, "stall": 11.0}, {"turn": 2.0, "stall": 11.0})
+    assert va.stage_v1(both, {}, SC)["adopt"] is True
+    assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 2.0, "stall": 11.0}), {}, SC)["adopt"] is False
+    # 성공 20/20은 절대 기준: 바탕도 같이 실패해도 미채택
+    assert va.stage_v1(_two_with({"turn": 3.0, "ok": False}, {"turn": 2.0, "ok": False}), {}, SC)["adopt"] is False
+    # 바탕에 접촉이 있어도 A1은 접촉 0이어야 함
+    assert va.stage_v1(_two_with({"turn": 3.0, "contact": True}, {"turn": 2.0, "contact": True}), {}, SC)["adopt"] is False
 
 
 def test_v1_without_a1_is_unknown():
@@ -175,13 +184,34 @@ def test_v2_pick_fastest_among_passes():
 
 def test_v2_run_a3_when_no_123():
     st = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"ok": False}})
-    assert va.stage_v2(va.judge_all(st, {}, SC))["text"] == "A3를 돈다"
+    assert va.stage_v2(va.judge_all(st, {}, SC))["text"].startswith("A3를 돈다")
 
 
-def test_v2_skip_a3_when_only_item4_fails():
+def test_v2_run_a3_when_only_item4_fails():
+    # 809a94d7: A2 · A2' 가운데 통과가 없으면 A3를 돈다(④만 못 채워도)
     st = _two([C1, C2], {C1: {"turn": 2.5}, C2: {"stall": 11.0}})
     cands = va.judge_all(st, {}, SC)
-    assert va.stage_v2(cands)["text"] == "A3 안 돎, 통과 후보 없음"
+    assert va.stage_v2(cands)["text"].startswith("A3를 돈다")
+
+
+def test_v2_unsure_needs_fill_first():
+    rows = [r for r in _rows([C1, C2], **{C2: {"time_s": 8.0}}) if not (r["controller"] == C1 and r["repeat"] == 9)]
+    st = {"oe3": _stats([C1, C2], rows=rows), "e3_box": _stats([C1, C2], scene="e3_box")}
+    cands = va.judge_all(st, {}, SC)
+    assert cands[C1]["grade"].startswith("판정 못 함") and cands[C2]["grade"] == "통과"
+    r = va.stage_v2(cands)
+    assert r["text"].startswith("판정 못 함: 보충 칸 먼저") and va.pick_v2(r, cands, st).get("pick") is None
+    r2 = va.pick_v2(va.stage_v2(cands, after_fill=True), cands, st)
+    assert r2["pick"] == C2
+    # 보충 뒤에도 모두 판정 못 함 · 미달이면 A3
+    cands[C2]["grade"] = "미달"
+    assert va.stage_v2(cands, after_fill=True)["text"].startswith("A3를 돈다")
+
+
+def test_v2_tie_break():
+    st = _two([C1, C2, C3], {C1: {"turn": 2.0}, C2: {"turn": 1.5}, C3: {"turn": 1.5}})
+    cands = va.judge_all(st, {}, SC)
+    assert va.pick_v2(va.stage_v2(cands), cands, st)["pick"] == C2  # 시간 같음 → 회전 작음 → A2_30이 A2p 앞
 
 
 def test_v3_same_failure_twice(tmp_path):
@@ -203,6 +233,12 @@ def test_v4_contact_zero_passes():
     assert va.stage_v4(st, {}, sc)["text"] == "통과"
     st2 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, contact=r == 0) for r in range(10)])}
     assert va.stage_v4(st2, {}, sc)["text"].startswith("미달")
+    # 접촉 0이면 통과는 그대로, 성공 9/10 미만이나 10 s 멈춤 2판 이상은 품질 문제로 덧붙임
+    st3 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, ok=r > 1) for r in range(10)])}
+    r3 = va.stage_v4(st3, {}, sc)
+    assert r3["text"].startswith("통과") and "주행 품질 문제" in r3["text"]
+    st4 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, ok=r > 0) for r in range(10)])}
+    assert "주행 품질" not in va.stage_v4(st4, {}, sc)["text"]
 
 
 def test_slow_rtf_leg_replaced_by_supplement_cell(tmp_path):
