@@ -46,7 +46,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "report_retry_max_s",
                                   "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
                                   "clean_deadlock_s", "clean_box_nav", "clean_box_nav_s",
-                                  "clean_box_stuck_max"})
+                                  "clean_box_stuck_max", "clean_box_retry"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 

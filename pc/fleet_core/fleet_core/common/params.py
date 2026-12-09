@@ -20,7 +20,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
                        "clean_deadlock_s", "clean_box_nav", "clean_box_nav_s",
-                       "clean_box_stuck_max"})
+                       "clean_box_stuck_max", "clean_box_retry"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -167,6 +167,8 @@ class FleetParams:
     clean_box_nav: bool = False
     clean_box_nav_s: float = 60.0  # 그 Nav2 goal 시간 상한. 넘으면 거두고 그 줄을 못 닦음으로 적는다
     clean_box_stuck_max: int = 0  # 상자 몸 틈에서 못 물러남(CLEAN_STUCK)을 이만큼 되풀이하면 다음 줄을 못 닦음으로 넘긴다. 0이면 상한 없음
+    # 시작점 전에 막힌 줄(Nav2 다리 실패, 줄 앞에서 막힘)은 바퀴 끝에 가까운 것부터 Nav2 goal로 한 번 더 간다. 기본 끔
+    clean_box_retry: bool = False
     # 규칙 2(좁은 곳): 켜면 비킬 자리가 없어도 집으로 가지 않고 지금 줄을 잇거나 선다. 기본 끔
     clean_keep_line: bool = False
     clean_deadlock_s: float = 20.0  # 규칙 2 교착 감시: 만난 채 둘 다 이만큼 서 있으면 집으로 간다

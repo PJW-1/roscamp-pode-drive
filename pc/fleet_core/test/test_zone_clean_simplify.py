@@ -1234,3 +1234,148 @@ def test_standing_at_the_start_with_no_goal_when_the_limit_passes_is_not_a_skip(
     w.now = m.retry_at
     w.step()
     assert not _late(w, nxt) and job.leg.kind == LINE and job.leg.line == nxt
+
+
+# ---- 시작점 전에 막힌 줄은 바퀴 끝에 Nav2 goal로 한 번 더(clean_box_retry) ----
+def _retry(**kw):
+    return _nav(clean_box_retry=True, **kw)
+
+
+def _ev(w, code, k):
+    return [e for e in w.events(code) if e.detail.startswith(f"line {k}")]
+
+
+def _failed_start(w):
+    """상자로 막힌 뒤 다음 줄 시작점 Nav2 goal이 실패한 상태. (상자 줄, 실패한 줄)."""
+    k, _, _ = _boxed(w)
+    leg, cmd = _start_leg(w)
+    w.finish(cmd.goal_id, False, "NAV_FAILED")
+    return k, leg.line
+
+
+def _lap_end(w):
+    """남은 줄을 다 끝낸 것처럼 비우고 다음 다리를 받는다."""
+    w.job.queue, w.job.waiting = [], []
+    w.t._robots[CLEANER_NAME].retry_at = 0.0
+    w.step()
+
+
+def test_the_retry_key_is_off_by_default():
+    assert load_params().clean_box_retry is False
+
+
+def test_with_retry_a_failed_start_waits_for_the_lap_end_instead_of_uncleaned():
+    w = World(params=_retry())
+    k, nxt = _failed_start(w)
+    ev = _ev(w, "CLEAN_LINE_RETRY_LATER", nxt)
+    assert len(ev) == 1 and "Nav2 goal to the line start failed (NAV_FAILED)" in ev[0].detail
+    assert w.job.retry == [nxt] and nxt not in w.job.queue
+    assert w.job.uncleaned == [k] and not _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+
+
+def test_at_the_lap_end_the_retry_goes_by_nav2_and_then_cleans_the_line():
+    w = World(params=_retry())
+    _, nxt = _failed_start(w)
+    _lap_end(w)
+    assert len(_ev(w, "CLEAN_LINE_RETRY", nxt)) == 1 and w.job.stage != "back"
+    leg = w.job.leg
+    assert leg.kind == LINE_NAV and leg.target == f"clean_start_{nxt}"
+    cmd = w.moves("nav_goal")[-1]
+    start = w.job.segs[nxt][0]
+    w.pos[CLEANER_NAME] = start
+    w.finish(cmd.goal_id)
+    w.step()
+    assert w.job.leg.kind == LINE and w.job.leg.line == nxt
+    w.pos[CLEANER_NAME] = w.job.segs[nxt][1]
+    w.finish(w.moves("follow_path")[-1].goal_id)
+    for _ in range(15):  # 도착 확인
+        w.step()
+    assert nxt in w.job.done and nxt not in w.job.uncleaned and w.job.retry == []
+
+
+def test_a_retry_that_fails_again_is_left_uncleaned_and_not_tried_a_third_time():
+    w = World(params=_retry())
+    _, nxt = _failed_start(w)
+    _lap_end(w)
+    w.finish(w.moves("nav_goal")[-1].goal_id, False, "NAV_FAILED")
+    ev = _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+    assert len(ev) == 1 and "after the lap-end retry, box at (" in ev[0].detail
+    assert ev[0].detail.endswith(")") and nxt in w.job.uncleaned and w.job.retry == []
+    w.t._robots[CLEANER_NAME].retry_at = 0.0
+    w.step()
+    assert w.job.stage == "back" and len(_ev(w, "CLEAN_LINE_RETRY", nxt)) == 1
+
+
+def test_lap_end_retries_go_nearest_start_first():
+    w = World(params=_retry())
+    _, nxt = _failed_start(w)
+    segs = w.job.segs
+    here = w.pos[CLEANER_NAME]
+    far = max((q for q in range(len(segs)) if q != nxt), key=lambda q: math.dist(here, segs[q][0]))
+    w.job.retry = [far, nxt] if math.dist(here, segs[nxt][0]) < math.dist(here, segs[far][0]) else [nxt, far]
+    near = min(w.job.retry, key=lambda q: math.dist(here, segs[q][0]))
+    _lap_end(w)
+    assert w.job.leg.line == near and w.job.retry == [q for q in (far, nxt) if q != near]
+
+
+def test_a_line_blocked_on_the_way_to_its_start_waits_for_the_lap_end():
+    w = World(params=_retry())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, -0.11)  # 시작점 0.11 m 앞(줄에 들어서기 전)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.3), "unknown"))
+    assert len(_ev(w, "CLEAN_LINE_RETRY_LATER", k)) == 1
+    assert w.job.retry == [k] and k not in w.job.uncleaned
+
+
+def test_a_line_blocked_on_the_line_is_still_uncleaned_with_retry_on():
+    w = World(params=_retry())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.45), "unknown"))
+    assert w.job.uncleaned == [k] and w.job.retry == []
+
+
+def test_with_retry_a_start_leg_blocked_within_arrival_goes_on_as_the_line():
+    w = World(params=_retry())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    start = w.job.segs[nxt][0]
+    w.pos[CLEANER_NAME] = (start[0], start[1] + 0.05)  # 도착 허용 안
+    _blocked(w, w.params.clean_blocked_s + 0.3)
+    assert _cancels(w, cmd.goal_id)
+    assert not _ev(w, "CLEAN_LINE_RETRY_LATER", nxt) and not _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+    w.state[CLEANER_NAME] = "MOVING"
+    w.t._robots[CLEANER_NAME].retry_at = 0.0
+    w.step()
+    assert w.job.leg.kind == LINE and w.job.leg.line == nxt
+
+
+def test_a_refuge_keeps_the_lap_open_for_pending_retries():
+    w = World(params=_retry())
+    _, nxt = _failed_start(w)
+    t, job, m = w.t, w.job, w.t._robots[CLEANER_NAME]
+    job.queue, job.waiting, job.skipped, job.gaps = [], [], [], []
+    job.homing, job.stage = True, "back"
+    t._clean_leg_done(m, job, t._leg("bay_in", "P-1", [(0.12, 0.24), (0.12, 0.10)], None))
+    w.out += t.take_output()
+    assert job.refuge and not w.events("CLEAN_LAP_DONE") and job.retry == [nxt]
+
+
+def test_a_lap_report_marks_pending_retries_uncleaned():
+    w = World(params=_retry())
+    _, nxt = _failed_start(w)
+    w.t._clean_lap_report(w.t._robots[CLEANER_NAME], w.job, "at P-1")
+    w.out += w.t.take_output()
+    ev = _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
+    assert len(ev) == 1 and "the lap ended before its lap-end retry, box at (" in ev[0].detail
+    assert w.job.retry == [] and nxt in w.job.uncleaned
+
+
+def test_a_new_lap_forgets_the_retry_lines():
+    w = World(params=_retry())
+    _failed_start(w)
+    job = w.job
+    job.retried.append(3)
+    w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], job, w.now + 1.0)
+    assert job.retry == [] and job.retried == []

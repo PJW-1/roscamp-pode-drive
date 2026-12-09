@@ -136,6 +136,9 @@ class CleanJob:
     nav_until: float | None = None
     box_left: list = field(default_factory=list)
     box_stuck: int = 0
+    # 바퀴 끝에 다시 갈 줄(시작점 전에 막힘), 이미 다시 간 줄
+    retry: list = field(default_factory=list)
+    retried: list = field(default_factory=list)
     # 규칙 2(좁은 곳): 이어 가는 줄 goal과 그 상대, 서서 기다리는 줄 · 상대 · 다시 볼 시각,
     # 운반 로봇을 세우려고 쥔 지점과 쥔 시각, 교착 감시 기준과 시각
     keep_goal: int | None = None
@@ -415,6 +418,7 @@ class Cleaning:
         job.waiting, job.deferrals, job.done, job.skipped = [], {}, [], []
         job.uncleaned, job.boxes = [], []
         job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
+        job.retry, job.retried = [], []
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
@@ -455,6 +459,8 @@ class Cleaning:
         while True:
             if not job.queue:
                 if not job.waiting:
+                    if self._retry_next(m, job):
+                        continue
                     if self._edge_due(job):
                         job.stage = EDGE
                         return None
@@ -532,6 +538,7 @@ class Cleaning:
         job.waiting, job.deferrals, job.done, job.skipped = [], {}, [], []
         job.uncleaned, job.boxes = [], []
         job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
+        job.retry, job.retried = [], []
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
@@ -707,13 +714,63 @@ class Cleaning:
         return True
 
     def _nav_skip(self, m, job, k: int, why: str) -> None:
-        """시작점까지 못 간 줄 k를 통째로 못 닦음으로 적는다. 다음 다리도 Nav2 goal로 간다."""
+        """시작점까지 못 간 줄 k를 통째로 못 닦음으로 적는다(재시도면 바퀴 끝으로 미룬다). 다음 다리도 Nav2 goal로 간다."""
         here, job.nav_until = (m.x, m.y), None
+        if (self.params.clean_box_retry and 0 <= k < len(job.segs)
+                and math.dist(here, job.segs[k][0]) <= self.params.arrival_tolerance_m):
+            return  # 도착 허용 안: 건너뛰지 않고 줄을 고정 경로로 보낸다
+        where = self._box_note(m, job)
+        if self._retry_later(m, job, k, why + where):
+            return
+        self._clean_uncleaned(m, job, k, 0.0, why + self._retried_note(job, k) + where)
+
+    @staticmethod
+    def _box_note(m, job) -> str:
+        """이 바퀴에 본 상자 점 가운데 가장 가까운 것(못 닦음 문구 끝). 없으면 빈 문자열."""
         known = job.boxes or job.box_left
-        if known:
-            box = min(known, key=lambda q: math.dist(here, q))
-            why = f"{why}, box at ({box[0]:.3f}, {box[1]:.3f})"
-        self._clean_uncleaned(m, job, k, 0.0, why)
+        if not known:
+            return ""
+        box = min(known, key=lambda q: math.dist((m.x, m.y), q))
+        return f", box at ({box[0]:.3f}, {box[1]:.3f})"
+
+    # ---- 바퀴 끝 재시도(clean_box_retry): 시작점 전에 막힌 줄은 한 번만 다시 간다 ----
+    def _retry_later(self, m, job, k: int, why: str) -> bool:
+        p = self.params
+        if not (p.clean_box_retry and p.clean_box_nav) or k in job.retried or k in job.retry:
+            return False
+        for left in (job.queue, job.waiting):
+            if k in left:
+                left.remove(k)
+        job.retry.append(k)
+        self._event("INFO", "CLEAN_LINE_RETRY_LATER", f"line {k}: {why}, tries again at the end of the lap",
+                    m.name)
+        return True
+
+    @staticmethod
+    def _retried_note(job, k: int) -> str:
+        return " after the lap-end retry" if k in job.retried else ""
+
+    def _retry_next(self, m, job) -> bool:
+        """남은 줄이 없으면 미룬 줄 가운데 지도 길로 가장 가까운 시작점을 Nav2 goal로 보낼 줄로 넣는다."""
+        if not job.retry:
+            return False
+        here = (m.x, m.y)
+        k = min(job.retry, key=lambda q: self._way_len(here, job.segs[q][0]))
+        job.retry.remove(k)
+        job.retried.append(k)
+        job.queue.append(k)
+        job.box_nav = True
+        self._event("INFO", "CLEAN_LINE_RETRY", f"line {k}: tries again from ({here[0]:.3f}, {here[1]:.3f}) "
+                    "by a Nav2 goal to its start", m.name)
+        return True
+
+    def _way_len(self, here, to) -> float:
+        try:
+            pts, _ = self._clean_plan.way(here, to)
+        except ValueError:
+            return math.dist(here, to)
+        pts = [here, *pts, to]
+        return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
 
     # ---- 규칙 1: 이 바퀴에 본 상자 점의 몸 틈(길은 이 밖으로 짠다) ----
     def _box_away(self, job) -> list:
@@ -1934,7 +1991,7 @@ class Cleaning:
             return
         elif leg.kind == BACK and self._clean_plan.in_edge is not None:
             job.stage = BAY_IN
-        elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps
+        elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps or job.retry
                              or (self._edge_due(job) and (job.edge_queue or job.edge_waiting))):
             self._clean_refuge(m, job)
         else:
@@ -1959,6 +2016,9 @@ class Cleaning:
 
     def _clean_lap_report(self, m, job, where: str) -> None:
         plan = self._clean_plan
+        for k in list(job.retry):  # 다시 가기 전에 바퀴가 끝났다
+            job.retry.remove(k)
+            self._clean_uncleaned(m, job, k, 0.0, "the lap ended before its lap-end retry" + self._box_note(m, job))
         deferred = sum(job.deferrals.values())
         # 못 닦은 줄은 닦은 앞부분만 덮음에 넣는다
         segs = [job.segs[k] for k in job.done] + [
@@ -2149,7 +2209,9 @@ class Cleaning:
         job.boxes.append(point)
         on_line = off <= p.arrival_tolerance_m / 2 and along >= -p.arrival_tolerance_m / 2
         s = min(max(along, 0.0), span) if on_line else 0.0
-        self._clean_uncleaned(m, job, k, s, f"{why}, box at ({point[0]:.3f}, {point[1]:.3f})")
+        where = f", box at ({point[0]:.3f}, {point[1]:.3f})"
+        if on_line or not self._retry_later(m, job, k, f"{why} on the way to its start{where}"):
+            self._clean_uncleaned(m, job, k, s, why + self._retried_note(job, k) + where)
         job.box_nav = True
         self._clean_box_backup(m, job, point)
 
