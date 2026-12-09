@@ -44,7 +44,10 @@ class ObstacleWatch:
         if not (self._blocked or waiting or stood):
             return []
         # ---- 장애물이 보이면 복구 시도 또는 막힘 표시 ----
-        points = self._ahead(g, pose) if moving_goal else self._blocked_points
+        if not moving_goal:
+            points = self._blocked_points
+        else:  # 앞길 정지로 섰으면 그 거리만 본다(더 먼 물체는 다시 달리다 또 선다)
+            points = self._ahead(g, pose, self.p.ahead_stop_m if g.ahead_stopped else None)
         if obstacle(points):
             self._clear_since = None
             if stood and moving_goal and not self._blocked and self._can_recover(pose):
@@ -75,13 +78,13 @@ class ObstacleWatch:
 
     # ---- 앞길 정지(ahead_stop): 청소 줄을 달리는 중 경로 위 가까운 점이 막힘 ----
     def _ahead_stop_on(self, g: Move) -> bool:
+        # 앞 goal의 막힘 보고가 남아 있어도 이 goal의 길은 본다
         return (self.p.ahead_stop and g.nav_running and g.waiting_since is None
-                and not self._blocked and self._recovery is None
+                and not g.ahead_stopped and self._recovery is None
                 and g.target_id.startswith(self.p.ahead_stop_prefix))
 
     def _ahead_hit(self, g: Move, pose: Sequence[float], obstacle: Obstacle) -> Point | None:
-        n = int(self.p.ahead_stop_m / self.p.block_sample_m + 1e-9) + 1
-        for p in self._ahead(g, pose)[:n]:
+        for p in self._ahead(g, pose, self.p.ahead_stop_m):
             if obstacle([p]):
                 return (float(p[0]), float(p[1]))
         return None
@@ -128,13 +131,15 @@ class ObstacleWatch:
                                s_max=g.s + self.p.track_ahead_m)
         return s
 
-    def _ahead(self, g: Move, pose: Sequence[float]) -> list[Point]:
+    def _ahead(self, g: Move, pose: Sequence[float], length: float | None = None) -> list[Point]:
+        """경로를 따라 앞 length(기본 block_lookahead_m)까지, 양 끝을 넣어 block_sample_m 이하 간격의 점."""
+        length = self.p.block_lookahead_m if length is None else length
         line = g.sent
         if line is None:
             s = self._track(g, pose)
-            return g.route.sample(s, s + self.p.block_lookahead_m, self.p.block_sample_m)
+            return g.route.sample(s, s + length, self.p.block_sample_m)
         gone = rounded_at(g.route, self._track(g, pose), self.p.turn_radius_m) - g.sent_from
         at = min(g.sent_lead + max(gone, 0.0), line.length)
         low = 0.0 if gone < 0.0 else at - self.p.track_back_m
         s, _ = line.project(pose[:2], s_min=low, s_max=at + self.p.track_back_m)
-        return line.sample(s, s + self.p.block_lookahead_m, self.p.block_sample_m)
+        return line.sample(s, s + length, self.p.block_sample_m)

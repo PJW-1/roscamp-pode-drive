@@ -110,3 +110,52 @@ def test_a_new_goal_after_the_fleet_takes_the_line_keeps_the_report_until_clear(
     tick(fsm, 0.1, 0.46, box)
     fsm.cancel("g1", 2.2)
     assert fsm.state() == BLOCKED and fsm.ahead_point() is not None
+
+
+def beyond(x0):
+    """경로 위 x0부터 앞이 모두 막힘."""
+    return lambda points: any(p[0] >= x0 - 1e-9 and abs(p[1] - 0.30) <= 0.03 for p in points)
+
+
+def test_a_cell_exactly_ahead_stop_m_ahead_stops_and_one_just_past_does_not():
+    fsm, _ = started(ahead_stop=True)
+    assert tick(fsm, 0.1, 0.40, beyond(0.561)) == []
+    assert [type(c) for c in tick(fsm, 0.2, 0.40, beyond(0.55))] == [CancelNav]
+
+
+def test_ahead_stop_m_longer_than_block_lookahead_is_checked_whole():
+    fsm, _ = started(ahead_stop=True, ahead_stop_m=0.6)
+    assert [type(c) for c in tick(fsm, 0.1, 0.30, beyond(0.85))] == [CancelNav]
+
+
+def test_any_result_of_its_own_canceled_follow_path_is_ignored():
+    fsm, send = started(ahead_stop=True)
+    tick(fsm, 0.1, 0.46, box)
+    assert fsm.nav_lost(send.seq, 0.2, (0.46, 0.30, 0.0), clear) == []
+    assert fsm.nav_result(send.seq, "aborted", 0.3, (0.46, 0.30, 0.0), clear) == []
+    assert fsm.state() == BLOCKED and fsm.is_running("g1")
+
+
+def test_clearing_looks_only_as_far_as_the_stop_distance():
+    fsm, send = started(ahead_stop=True)
+    tick(fsm, 0.1, 0.46, box)
+    far = beyond(0.80)  # 0.34 m 앞은 아직 막힘(block_lookahead_m 0.5 안), 0.15 m 안은 트임
+    tick(fsm, 0.3, 0.46, far, STILL)
+    cmds = tick(fsm, 1.4, 0.46, far, STILL)
+    assert [c for c in cmds if isinstance(c, SendPath)]
+
+
+def test_a_new_line_after_the_fleet_takes_the_blocked_one_still_stops_and_reports_its_own_point():
+    fsm, _ = started(ahead_stop=True)
+    tick(fsm, 0.1, 0.46, box)
+    fsm.cancel("g1", 2.2)
+    here = (0.46, 0.30, 3.14159)
+    cmds = fsm.move("g2", 2.3, "clean_line_7", (0.10, 0.30, 3.14159), [here[:2], (0.10, 0.30)], here)
+    assert [c for c in cmds if isinstance(c, SendPath)]
+    assert fsm.ahead_point() is None  # 앞 goal의 점은 새 goal에 알리지 않는다
+    wall_west = lambda pts: any(p[0] <= 0.35 for p in pts)  # noqa: E731
+    fsm.heartbeat(2.4)
+    out = [c for c in fsm.tick(2.4, here, DRIVING, wall_west) if not isinstance(c, LimitSpeed)]
+    assert [type(c) for c in out] == [CancelNav]
+    x, _ = fsm.ahead_point()
+    assert x == pytest.approx(0.35, abs=0.011)

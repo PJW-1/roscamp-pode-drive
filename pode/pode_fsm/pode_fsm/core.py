@@ -199,6 +199,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         g.s_start = g.s
         self._active = g
         self._stopped_since = None
+        self._ahead_point = None
         if handover:
             g.handover_since = now
             return cmds
@@ -253,7 +254,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         if not isinstance(g, Move) or seq != g.seq:
             return []
         g.nav_running = False
-        if outcome == "canceled" and g.ahead_stopped:
+        if g.ahead_stopped:  # 스스로 취소한 FollowPath: 결과(유실로 온 aborted 포함)는 버린다
             return []
         if self._recovery is not None and (self._recovery.backup_seq is not None
                                            or self._recovery.wait_until is not None):
