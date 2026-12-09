@@ -140,10 +140,11 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
     for r in sc.robots:
         for t in entries(states.get(r, []), "BLOCKED"):
             q = tracks[r].at(t, TRUTH_GAP_S)
-            row = {"robot": r, "t": round(t, 2), "cart_gap": None, "peer_gap": None, "pose": None, "peer_missing": 0}
+            row = {"robot": r, "t": round(t, 2), "cart_gap": None, "peer_gap": None, "pose": None, "peer_missing": 0,
+                   "after_place": rect is not None and f["cart_window"][0] <= t}  # 반올림 전 시각으로 비교
             if q is not None:
                 row["pose"] = [round(q[1], 3), round(q[2], 3)]
-                if rect is not None and f["cart_window"][0] <= t:
+                if row["after_place"]:
                     row["cart_gap"] = round(exact_gap(rect, q[1], q[2], q[3], fp), 4)
                 peers = [tracks[p].at(t, gc.SAMPLE_PAIR_S) for p in sc.robots if p != r]
                 pg = [gc.poly_gap(gc.body_poly(q[1], q[2], q[3], fp), gc.body_poly(p[1], p[2], p[3], fp))
@@ -153,7 +154,6 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
             blocked.append(row)
     f["blocked"] = sorted(blocked, key=lambda b: b["t"])
     f["n_blocked"] = len(blocked)
-    placed_t = f["cart_window"][0] if rect is not None else None
 
     def near_cart(b):
         return b["cart_gap"] is not None and b["cart_gap"] <= BOX_NEAR_M
@@ -168,8 +168,7 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
     f["n_blocked_unknown"] = sum(1 for b in blocked if b["pose"] is None
                                  or (not near_cart(b) and not near_peer(b) and b["peer_missing"]))
     # 카트가 놓인 뒤 자세를 몰라 카트 앞인지 모르는 진입(R2를 판정 못 함으로)
-    f["n_blocked_cart_unknown"] = sum(1 for b in blocked if b["pose"] is None and placed_t is not None
-                                      and b["t"] >= placed_t)
+    f["n_blocked_cart_unknown"] = sum(1 for b in blocked if b["pose"] is None and b["after_place"])
     f["n_error"] = sum(len(entries(states.get(r, []), "ERROR")) for r in sc.robots)
     # 끝남
     f["events_missing"] = not events

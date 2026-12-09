@@ -90,6 +90,9 @@ heavy_take() {
 }
 heavy_release() {
   [ -n "$HEAVY_HELD" ] || return 0
+  # 어느 길로 끝나든(정상, 신호, 오류 exit) 남은 gz sim이 사라지기를 먼저 기다린다. 이 셸이 끝나면 커널이 잠금을 풀므로
+  # 끝까지 쥘 수는 없다: 5분 넘게 남으면 LEFTOVER_GZ 표지를 남긴다(사람이 확인)
+  wait_no_gz 300 || echo "$(date -Is) gz sim left after release: $(pgrep -f "$GZ_RE" | tr '\n' ' ')" >> "$R/LEFTOVER_GZ"
   flock -u 8; exec 8>&-
   HEAVY_HELD=""
   log "[$KIND] heavy lock released $(date +%T)"
@@ -156,7 +159,7 @@ batch_lock() {
 }
 batch_unlock() {
   [ "${GZ_LOCK_HELD:-}" = "$BASHPID" ] || return 0
-  wait_no_gz 300
+  wait_no_gz 300 || echo "$(date -Is) gz sim left at unlock: $(pgrep -f "$GZ_RE" | tr '\n' ' ')" >> "$R/LEFTOVER_GZ"
   flock -u 9; exec 9>&-
   unset GZ_LOCK_HELD
   log "[$KIND] gz.lock released $(date +%T)"

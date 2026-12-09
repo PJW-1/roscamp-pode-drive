@@ -350,7 +350,8 @@ def test_unlock_waits_for_a_leftover_gz_sim(tmp_path):
     r = lib(f"R='{tmp_path}' KIND=rs LOCK='{tmp_path / 'gz.lock'}' LOCK_POLL_S=1; mem_ok() {{ return 0; }}; "
             "pgrep() { return 1; }; batch_lock; n=0; pgrep() { n=$((n + 1)); [ $n -le 2 ]; }; sleep() { :; }; "
             "batch_unlock; echo polls=$n", HEAVY_LOCK=str(tmp_path / "h.lock"))
-    assert "polls=3" in r.stdout and "gz.lock released" in r.stdout, r.stdout + r.stderr
+    # batch_unlock이 세 번(둘은 남음, 셋째 없음), heavy_release가 한 번 더 본다
+    assert "polls=4" in r.stdout and "gz.lock released" in r.stdout, r.stdout + r.stderr
 
 
 def test_batch_lock_takes_heavy_outside_gz_lock_and_releases_both(tmp_path):
@@ -379,3 +380,50 @@ def test_run_cell_main_refuses_overrides_and_bad_entries():
     for key in ("clean_max_laps", "clean_edge_every"):
         r = run_cell("cartn", "new", "1", FLEET_PARAM_OVERRIDES=f"clean_box_skip=true {key}=2")
         assert r.returncode == 2 and f"cannot change the common key {key}" in r.stdout
+
+
+def test_blocked_just_after_placement_uses_the_unrounded_time():
+    # 놓기 50.002, BLOCKED 50.004(기록은 50.0으로 반올림): 놓인 뒤 자세 모르는 진입이라 R2는 불합격이 아니라 판정 못 함
+    truth = {"pode3": [q for q in still(CX, 0.60) if not 49.6 <= q[0] <= 50.6]}
+    st = {"pode3": [(t, "MOVING") for t in range(0, 50)] + [(50.004, "BLOCKED")]
+          + [(float(t), "MOVING") for t in range(51, 300)]}
+    f = facts("cartn_new_1", truth, clean_events(), st, mover((CX, CY), t_place=50.002))
+    assert f["blocked"][0]["t"] == 50.0 and f["n_blocked_cart_unknown"] == 1
+    assert rj.judge(f)["checks"]["R2_blocked_at_cart"] is None
+
+
+def test_heavy_release_waits_for_a_leftover_gz_sim_on_any_exit(tmp_path):
+    heavy = tmp_path / "h.lock"
+    r = lib(f"R='{tmp_path}' KIND=rs LOCK_POLL_S=1; pgrep() {{ return 1; }}; heavy_take; n=0; "
+            "pgrep() { n=$((n + 1)); [ $n -le 2 ]; }; sleep() { :; }; trap 'heavy_release; echo polls=$n' EXIT; "
+            "exit 1", HEAVY_LOCK=str(heavy))
+    assert "polls=3" in r.stdout and "heavy lock released" in r.stdout, r.stdout + r.stderr
+    r = lib(f"R='{tmp_path}' KIND=rs LOCK_POLL_S=1; pgrep() {{ return 1; }}; heavy_take; "
+            "pgrep() { echo 4242; }; SECONDS=0; sleep() { SECONDS=$((SECONDS + 400)); }; heavy_release",
+            HEAVY_LOCK=str(heavy))
+    assert "4242" in (tmp_path / "LEFTOVER_GZ").read_text(), r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("ros2_rc", [1, 124])  # 124 = timeout이 끊은 때
+def test_precheck_fails_when_the_topic_list_fails(tmp_path, ros2_rc):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "ros2").write_text(f"#!/bin/bash\necho 'some error'\nexit {ros2_rc}\n")
+    (bin_dir / "ros2").chmod(0o755)
+    env_file = tmp_path / "env.sh"
+    env_file.write_text("")
+    r = subprocess.run(["bash", str(HERE / "precheck.sh"), "79"], capture_output=True, text=True,
+                       env={**os.environ, "W6_ENV": str(env_file), "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+    assert r.returncode == 6 and "topic list failed" in r.stdout, r.stdout + r.stderr
+    (bin_dir / "ros2").write_text("#!/bin/bash\nprintf '/parameter_events\\n/rosout\\n/x/state\\n'\n")
+    r = subprocess.run(["bash", str(HERE / "precheck.sh"), "79"], capture_output=True, text=True,
+                       env={**os.environ, "W6_ENV": str(env_file), "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+    assert r.returncode == 5 and "/x/state" in r.stdout
+
+
+def test_precheck_failure_stops_the_run(tmp_path):
+    (tmp_path / "precheck.sh").write_text("#!/bin/bash\nexit 6\n")
+    (tmp_path / "precheck.sh").chmod(0o755)
+    r = lib(f"R='{tmp_path}' KIND=rs A='{tmp_path}'; mem_ok() {{ return 0; }}; run_name lap_main_1 main scen lap_main; "
+            "echo rc=$?")
+    assert "rc=1" in r.stdout and (tmp_path / "STOP_ALL").exists(), r.stdout + r.stderr
