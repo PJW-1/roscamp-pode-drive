@@ -978,5 +978,6 @@ def test_lattice_analytic_expansion_false_reaches_the_planner():
 
 
 def test_lattice_analytic_expansion_takes_only_true_or_false():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="lattice_analytic_expansion"):
         _planner_node(global_planner="lattice", lattice_analytic_expansion="off")
