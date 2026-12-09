@@ -28,6 +28,11 @@ def plan(run: str) -> list[str]:
     cell = scenes.box_run(run)
     b = scenes.BOX
     params = ", ".join(f"{k} {v}" for k, v in scenes.cell_params("box", cell).items())
+    if cell in scenes.NO_BOX_CELLS:
+        return [f"run {run}: cell {cell} ({params}; launch {' '.join(scenes.CELL_LAUNCH.get(cell, ()))})",
+                "no box in this cell",
+                f"end {scenes.END_AFTER_S:.0f} s after {scenes.CLEANER} CLEAN_LAPS_END,"
+                f" or at sim {scenes.LIMIT_S:.0f} s"]
     return [f"run {run}: cell {cell} ({params})",
             f"place {b.name} (box {2 * b.half} x {2 * b.half} x {b.height} m) at {b.xy} after the first"
             f" {b.trigger} when {scenes.CLEANER} is {scenes.SPAWN_CLEAR} m away, never removed",
@@ -59,7 +64,7 @@ def run(run_name: str, out: str) -> None:
     from gz.msgs10.pose_v_pb2 import Pose_V
     from gz.transport13 import Node as GzNode
 
-    scenes.box_run(run_name)
+    place_box = scenes.box_run(run_name) not in scenes.NO_BOX_CELLS
     box = scenes.BOX
 
     class Mover(Node):
@@ -104,7 +109,7 @@ def run(run_name: str, out: str) -> None:
             self.rec(ev="event", code=m.code, source=m.source, detail=m.detail)
             if m.code == "CLEAN_LAPS_END" and m.source == scenes.CLEANER and self.laps_end_t is None:
                 self.laps_end_t = self.now()
-            if self.state == "wait_event" and m.code == box.trigger:
+            if self.state == "wait_event" and m.code == box.trigger and place_box:
                 self.state = "wait_spawn"
                 self.rec(ev="trigger", code=m.code, detail=m.detail)
 

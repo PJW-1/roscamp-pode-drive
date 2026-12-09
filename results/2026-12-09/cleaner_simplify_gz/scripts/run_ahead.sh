@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# 앞길 정지 판(2026-12-09 저녁, 기준 문서 4절): 칸 boxa · lapa · lapm을 정한 차례로 한 묶음(gz.lock 한 번)에 돈다.
+# 사용: run_ahead.sh            판 폴더 $RUNS_DIR/<칸>_<번호>(기본 /home/ane/gz_runs/simplify1209/ahead)
+#   차례: boxa 1~5, 그다음 lapa · lapm을 엇갈려(lapa_1 lapm_1 lapm_2 lapa_2 lapa_3 lapm_3 lapa_4 lapa_5).
+#   그 밖의 환경 변수는 gzrun_lib.sh(DRY_RUN=1이면 할 일만 찍는다).
+#   판마다 끝나면 같은 칸의 끝난 판을 ahead_judge.py --early로 보고, 같은 항목이 두 판 깨졌으면 그 칸을 멈춘다.
+#   끝에서 돈 판을 모두 ahead_judge.py로 판정해 analysis.jsonl · judge.txt에 남긴다.
+# 끝 코드: 0 모두 합격, 1 설정 · precheck 멈춤, 3 판정 못 함, 4 불합격.
+HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+W=$(cd "$HERE/../../../.." && pwd)
+KIND=box
+R=${RUNS_DIR:-/home/ane/gz_runs/simplify1209/ahead}
+JUDGE=$HERE/ahead_judge.py
+WATCH=$HERE/board_mover.py
+WATCH_LEAD=5
+TOPICS="/central/events /pode3/state /pode3/FollowWall/state /pode3/cmd_vel /pode3/sim/truth /pode3/odom \
+/pode3/amcl_pose /pode3/scan /pode3/plan /pode3/tf /pode3/tf_static /tf /tf_static \
+/pode3/local_costmap/costmap /pode3/local_costmap/costmap_updates"
+ORDER=(boxa_1 boxa_2 boxa_3 boxa_4 boxa_5 lapa_1 lapm_1 lapm_2 lapa_2 lapa_3 lapm_3 lapa_4 lapa_5)
+. "$HERE/gzrun_lib.sh"
+SCEN=$HERE/$(scenes_py "print(scenes.BOX_SCENARIO)")
+[ -f "$SCEN" ] || { echo "no scenario $SCEN"; exit 2; }
+mkdir -p "$R" 2>/dev/null
+prepare || exit 1
+cell_of() { echo "${1%_*}"; }
+set_launch() { mapfile -t LAUNCH_ARGS < <(scenes_py "print('\n'.join(scenes.launch_args('$1')))"); }
+done_dirs() {  # $1 칸: 끝 표시가 있는 그 칸 판 폴더들
+  local d
+  for d in "$R"/"$1"_*; do
+    case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
+    [ -e "$d/DONE" ] && echo "$d"
+  done
+}
+if [ -n "$DRY_RUN" ]; then
+  for c in boxa lapa lapm; do dry_params "$c" || exit 1; done
+  for n in "${ORDER[@]}"; do set_launch "$(cell_of "$n")"; dry_name "$n" "$(cell_of "$n")" "$SCEN"; done
+  dry "after each run: python3 $JUDGE --early <done runs of that cell>  (rc 5 -> STOP_ahead_<cell>)"
+  dry "python3 $JUDGE <run folders> --json $R/analysis.jsonl > $R/judge.txt"
+  exit 0
+fi
+early_cell() {  # $1 칸
+  local dirs out rc
+  mapfile -t dirs < <(done_dirs "$1")
+  [ ${#dirs[@]} -ge 2 ] || return 0
+  out=$(python3 "$JUDGE" --early "${dirs[@]}" 2>>"$R/judge.err"); rc=$?
+  out=${out##*$'\n'}
+  if [ $rc = 5 ]; then
+    echo "early stop: $out" > "$R/STOP_ahead_$1"; log "[ahead] $1: same item failed in two runs: $out -> stop"
+  elif [ $rc != 0 ]; then
+    log "[ahead] $1 early check rc=$rc (judge.err), going on"
+  fi
+  return 0
+}
+status=0
+batch_lock || exit 1
+log "== ahead start $(date -Is) order ${ORDER[*]}"
+for n in "${ORDER[@]}"; do
+  c=$(cell_of "$n")
+  set_launch "$c"
+  run_name "$n" "$c" "$SCEN" "ahead_$c"; rc=$?
+  [ $rc = 1 ] && exit 1
+  [ $rc = 3 ] && status=3
+  early_cell "$c"
+done
+batch_unlock
+dirs=()
+for c in boxa lapa lapm; do mapfile -t -O "${#dirs[@]}" dirs < <(done_dirs "$c"); done
+[ ${#dirs[@]} -gt 0 ] || { log "nothing to judge"; exit $status; }
+python3 "$JUDGE" "${dirs[@]}" --json "$R/analysis.jsonl" > "$R/judge.txt" 2> "$R/judge.err"; jrc=$?
+cat "$R/judge.txt" >> "$R/wrapper.log"
+log "judged ${#dirs[@]} runs rc=$jrc -> $R/judge.txt"
+log "== ahead end $(date -Is)"
+[ $jrc != 0 ] && exit $jrc
+exit $status

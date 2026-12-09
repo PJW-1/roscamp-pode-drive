@@ -729,3 +729,107 @@ def test_narrow_early_stop_on_the_same_item_failing_twice_in_keep_runs(monkeypat
     mixed = {"fleet8_keep_1": nf("fleet8_keep_1", truth=close),
              "fleet8_keep_2": nf("fleet8_keep_2", deadlock=True)}
     assert _early(monkeypatch, tmp_path, nj, mixed) == 0
+
+
+# ---- 앞길 정지 판(ahead_judge) ----
+import ahead_judge as aj  # noqa: E402 - 위 모듈들과 같은 경로
+
+
+def near_truth(x_stop=1.20, t1=200):
+    """줄 6을 동쪽으로 오다 x_stop에서 섬(몸 앞 0.05 m, 상자 서쪽 면 1.373)."""
+    return {C: [(float(t), min(1.0 + 0.01 * t, x_stop), BY, 0.0) for t in range(t1 + 1)]}
+
+
+def ahead_facts(cell="boxa", states=((32.0, "BLOCKED"), (40.0, "MOVING")), events=None, truth=None, **kw):
+    ev = events if events is not None else box_events(**kw)
+    return aj.facts_of(f"{cell}_1", cell, truth or near_truth(), ev, pairs(), mover(place=cell == "boxa"),
+                       list(states), fp=FP, end_why="laps_end")
+
+
+def lap_events(t_done=150.0, extra=()):
+    return [(1.0, "CLEAN_LAP_START", C, "lap 1 from P-1"), line_ev(10, 6), *extra,
+            lap_done(t_done), (t_done, "CLEAN_LAPS_END", C, "1 laps done, stays at P-1")]
+
+
+def test_ahead_boxa_pass():
+    r = aj.judge(ahead_facts())
+    assert r["verdict"] == "pass", r["checks"]
+    assert set(r["checks"]) == {"V_valid", *aj.EARLY["boxa"]}
+
+
+def test_ahead_boxa_blocked_far_from_the_box_fails_a2():
+    assert aj.judge(ahead_facts(truth=far_truth()))["checks"]["A2_blocked_at_box"] is False
+
+
+def test_ahead_boxa_no_blocked_after_the_box_fails_a2_and_no_state_is_undetermined():
+    assert aj.judge(ahead_facts(states=[(0.5, "BLOCKED"), (0.9, "MOVING")]))["checks"]["A2_blocked_at_box"] is False
+    assert aj.judge(ahead_facts(states=[]))["checks"]["A2_blocked_at_box"] is None
+
+
+def test_ahead_boxa_needs_the_box_line_and_no_far_box_point():
+    no6 = [e if e[1] != "CLEAN_LINE_UNCLEANED" else unc(35.0, 7) for e in box_events()]
+    assert aj.judge(ahead_facts(events=no6))["checks"]["A3_line_skipped"] is False
+    far = (36.0, "CLEAN_LINE_UNCLEANED", C,
+           "line 2 (0.138, 0.488)-(0.613, 0.488), 0.40 m left uncleaned: blocked 2 s, box at (0.300, 0.488)")
+    ev = box_events()
+    ev.insert(5, far)
+    f = ahead_facts(events=ev)
+    assert f["uncleaned_far"] == [{"line": 2, "box": (0.3, 0.488)}]
+    assert aj.judge(f)["checks"]["A3_line_skipped"] is False
+
+
+def test_ahead_boxa_resend_late_lap_and_stuck_fail():
+    c = aj.judge(ahead_facts(resend=True, stuck=True))["checks"]
+    assert c["A4_rest_to_end"] is False and c["A5_stuck_0"] is False
+    assert aj.judge(ahead_facts(t_done=950.0))["checks"]["A4_rest_to_end"] is False
+
+
+def test_ahead_boxa_contact_fails_a1():
+    assert aj.judge(ahead_facts(truth=near_truth(x_stop=1.33)))["checks"]["A1_contact_0"] is False
+
+
+def test_ahead_lap_cells():
+    ok = ahead_facts("lapa", states=[(5.0, "MOVING")], events=lap_events())
+    assert aj.judge(ok)["verdict"] == "pass"
+    bad = ahead_facts("lapa", states=[(5.0, "MOVING"), (50.0, "BLOCKED"), (52.0, "MOVING")], events=lap_events())
+    assert aj.judge(bad)["checks"]["L1_false_blocked_0"] is False
+    unc_only = ahead_facts("lapa", states=[(5.0, "MOVING")], events=lap_events(extra=[unc(35.0, 6)]))
+    assert aj.judge(unc_only)["checks"]["L1_false_blocked_0"] is False
+    ref = aj.judge(ahead_facts("lapm", states=[(5.0, "MOVING"), (50.0, "BLOCKED")], events=lap_events()))
+    assert ref["verdict"] == "pass" and "L1_false_blocked_0" not in ref["checks"]
+    late = aj.judge(ahead_facts("lapm", states=[(5.0, "MOVING")], events=lap_events(t_done=950.0)))
+    assert late["checks"]["L2_lap_done"] is False
+
+
+def _row(cell, verdict, cov=0.9):
+    return {"facts": {"cell": cell, "coverage_truth": cov}, "verdict": verdict, "checks": {}}
+
+
+def test_ahead_overall():
+    a = [_row("boxa", "pass")] * 5
+    assert aj.overall_of(a)["G-A"] == ("pass", 5)
+    assert aj.overall_of(a[:4])["G-A"][0] == "undetermined"
+    assert aj.overall_of([*a[:4], _row("boxa", "fail")])["G-A"][0] == "fail"
+    assert aj.overall_of([*a, _row("boxa", "invalid")])["G-A"] == ("pass", 5)
+    lap = [_row("lapa", "pass", 0.90)] * 5 + [_row("lapm", "pass", 0.90)] * 3
+    assert aj.overall_of(lap)["G-L"][0] == "pass"
+    low = [_row("lapa", "pass", 0.899)] * 5 + [_row("lapm", "pass", 0.90)] * 3
+    assert aj.overall_of(low)["G-L"][0] == "fail"
+    short = [_row("lapa", "pass")] * 5 + [_row("lapm", "pass")] * 2 + [_row("lapm", "fail")]
+    assert aj.overall_of(short)["G-L"][0] == "undetermined"
+    assert "G-L" not in aj.overall_of(a) and "G-A" not in aj.overall_of(lap)
+
+
+def test_ahead_early_is_per_cell():
+    rows = [{"facts": {"cell": "lapa"}, "checks": {"L1_false_blocked_0": False}},
+            {"facts": {"cell": "lapm"}, "checks": {"L1_false_blocked_0": False}}]
+    assert aj.early_broken(rows) == {}
+    assert aj.early_broken(rows[:1] * 2) == {"lapa": ["L1_false_blocked_0"]}
+
+
+def test_ahead_cells_launch_and_box():
+    assert scenes.launch_args("boxa")[-1] == "cleaner_ahead_stop:=true"
+    assert "cleaner_ahead_stop:=true" not in scenes.launch_args("lapm")
+    assert scenes.launch_args("box") == scenes.LAUNCH_ARGS
+    assert scenes.cell_params("box", "lapm") == scenes.BASE
+    assert scenes.cell_params("box", "lapa")["clean_box_skip"] == "true"

@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""앞길 정지(ahead_stop) 판 판정(2026-12-09 저녁, 기준 문서 4절). 판 폴더의 bag(mcap)과 board_mover.jsonl을 읽는다.
+
+    python3 ahead_judge.py <판 폴더>... [--json out.jsonl]   # 판마다 한 줄 JSON과 G-A · G-L 종합. 불합격 4, 판정 못 함 3
+    python3 ahead_judge.py --check <판 폴더>                 # 무효 판이면 까닭을 찍고 끝 코드 3
+    python3 ahead_judge.py --early <판 폴더>...              # 같은 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5
+
+칸(판 이름 <칸>_<번호>): boxa 상자 + 앞길 정지 + 규칙 1, lapa 상자 없음 + 앞길 정지 + 규칙 1,
+lapm 상자 없음 + main 값(덮음 비교 기준).
+항목(합격 True · 불합격 False · 판정 못 함 None):
+- V 유효: 실시간 비 ≥ 0.9(못 재면 무효). boxa는 상자 모델 자세 기록이 있고 놓은 자리와 0.01 m 안.
+- boxa
+  A1 접촉 0: 상자가 놓인 동안 몸 틈 > 0, 상자 모서리가 몸 안에 들지 않음(box_judge B1과 같다).
+  A2 상자 앞 BLOCKED: 놓인 뒤 첫 /pode3/state BLOCKED 때 참 몸 틈이 0 초과 BOX_NEAR_M 이하.
+  A3 그 줄 건너뜀: 바퀴 1에 상자 줄(BOX_LINE)의 CLEAN_LINE_UNCLEANED가 있고, 모든 UNCLEANED의 상자 점이
+     상자 면에서 BOX_NEAR_M 안(먼 점이면 거짓 멈춤).
+  A4 남은 줄 끝까지: 바퀴 1의 CLEAN_LAP_DONE이 900 s 안, 알린 줄을 같은 바퀴에 다시 보내지 않음(box_judge B3).
+  A5 갇힘 0: CLEAN_STUCK 0.
+- lapa · lapm
+  L1 거짓 BLOCKED 0: /pode3/state BLOCKED로 들어간 횟수 0, CLEAN_LINE_UNCLEANED 0(lapm은 적기만).
+  L2 바퀴 끝: 바퀴 1의 CLEAN_LAP_DONE이 900 s 안, CLEAN_STUCK 0.
+종합: G-A = boxa 유효 판 NEED_A 개가 모두 합격. G-L = lapa 유효 판 NEED_L 개가 L1 · L2 합격이고
+lapa 참 덮음 평균 ≥ lapm 참 덮음 평균(lapm은 L2 합격 유효 판 NEED_M 개). 무효 판은 세지 않는다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import box_judge as bj  # noqa: E402 - 같은 폴더 모듈(경로를 넣은 뒤)
+import gz_common as gc  # noqa: E402 - 같은 폴더 모듈(경로를 넣은 뒤)
+import scenes  # noqa: E402 - 같은 폴더 모듈(경로를 넣은 뒤)
+
+NEED_A, NEED_L, NEED_M = 5, 5, 3  # 기준 문서 4절. 명령 줄로 바꾸지 않는다
+BOX_LINE = 6  # 상자 (1.413, 0.638)가 놓인 청소 줄(v7 계획, 줄 6 중심선 위)
+BOX_NEAR_M = 0.25  # 상자 면에서 이 안의 BLOCKED · 상자 점만 상자 탓으로 본다
+CLEANER = scenes.CLEANER
+STATE_TOPIC = f"/{CLEANER}/state"
+EARLY = {"boxa": ("A1_contact_0", "A2_blocked_at_box", "A3_line_skipped", "A4_rest_to_end", "A5_stuck_0"),
+         "lapa": ("L1_false_blocked_0", "L2_lap_done"), "lapm": ("L2_lap_done",)}
+
+
+def blocked_starts(states):
+    """[(t, state)] 시각 차례 -> BLOCKED로 들어간 시각들."""
+    out, was = [], None
+    for t, s in sorted(states):
+        if s == "BLOCKED" and was != "BLOCKED":
+            out.append(t)
+        was = s
+    return out
+
+
+def box_face_gap(point, rect):
+    """점에서 상자 직사각형(x0, y0, x1, y1)까지 거리(안이면 0)."""
+    x0, y0, x1, y1 = rect
+    dx = max(x0 - point[0], 0.0, point[0] - x1)
+    dy = max(y0 - point[1], 0.0, point[1] - y1)
+    return math.hypot(dx, dy)
+
+
+def facts_of(run, cell, truth, events, pairs, mover, states, lines=None, end_why=None, fp=None):
+    """box_judge.facts_of 사실 + 상태(BLOCKED) · 상자 줄 사실. states: [(t, state)]."""
+    f = bj.facts_of(run, truth, events, pairs, mover, lines=lines, end_why=end_why, fp=fp)
+    f["cell"] = cell
+    f["states_missing"] = not states
+    starts = blocked_starts(states)
+    f["blocked_starts"] = starts
+    f["n_blocked"] = len(starts)
+    f["uncleaned_lines"] = [u["line"] for u in f["uncleaned"]]
+    f["blocked_gap"], f["blocked_after_place"], f["uncleaned_far"] = None, False, []
+    b = f["box"]
+    if cell in scenes.NO_BOX_CELLS or b["model_xy"] is None or b["placed"] is None:
+        return f
+    rect = gc.box_rect(b["model_xy"], scenes.BOX.half)
+    first = next((t for t in starts if t >= b["placed"]), None)
+    f["blocked_after_place"] = first is not None
+    seq = sorted(truth.get(CLEANER) or [])
+    if first is not None and seq:
+        t, x, y, yaw = min(seq, key=lambda s: abs(s[0] - first))
+        if abs(t - first) <= 0.5:
+            f["blocked_gap"] = gc.box_gap(rect, x, y, yaw, fp)[0]
+    for u in f["uncleaned"]:
+        if u["box"] is None or box_face_gap(u["box"], rect) > BOX_NEAR_M:
+            f["uncleaned_far"].append({"line": u["line"], "box": u["box"]})
+    return f
+
+
+def invalid(f):
+    """무효 까닭들(비면 유효)."""
+    why = []
+    if f["rtf"] is None:
+        why.append("RTF not measured (no clock samples)")
+    elif f["rtf"] < gc.RTF_MIN:
+        why.append(f"real-time factor {f['rtf']} < {gc.RTF_MIN}")
+    if f["cell"] not in scenes.NO_BOX_CELLS:
+        b = f["box"]
+        if not b["model_seen"] or b["model_err"] is None or b["model_err"] > bj.POSE_TOL:
+            why.append(f"box pose not recorded or off by {b['model_err']} m")
+    return why
+
+
+def _lap_in_time(f):
+    return f["lap_done"] is not None and f["lap_done"] <= scenes.LIMIT_S
+
+
+def judge(f):
+    c = {"V_valid": not invalid(f)}
+    if not c["V_valid"]:
+        return {"checks": c, "pass": False, "verdict": "invalid"}
+    ev_missing, st_missing = f["events_missing"], f["states_missing"]
+    if f["cell"] == "boxa":
+        c["A1_contact_0"] = None if f["min_gap"] is None else (f["min_gap"] > 0 and not f["box_inside"])
+        g = f["blocked_gap"]
+        c["A2_blocked_at_box"] = (None if st_missing else False if not f["blocked_after_place"] else
+                                  None if g is None else 0 < g <= BOX_NEAR_M)
+        c["A3_line_skipped"] = (None if ev_missing or f["uncleaned_bad_detail"] else
+                                BOX_LINE in f["uncleaned_lines"] and not f["uncleaned_far"])
+        c["A4_rest_to_end"] = (None if ev_missing else
+                               False if not _lap_in_time(f) or f["uncleaned_resent"] else
+                               None if f["uncleaned_bad_detail"] else True)
+        c["A5_stuck_0"] = None if ev_missing else f["clean_stuck"] == 0
+    else:
+        false_0 = None if st_missing or ev_missing else (f["n_blocked"] == 0 and f["n_uncleaned"] == 0)
+        if f["cell"] == "lapa":
+            c["L1_false_blocked_0"] = false_0
+        c["L2_lap_done"] = None if ev_missing else (_lap_in_time(f) and f["clean_stuck"] == 0)
+    v = bj._all(*c.values())
+    return {"checks": c, "pass": v is True, "verdict": {True: "pass", False: "fail", None: "undetermined"}[v]}
+
+
+def load(run_dir: Path) -> dict:
+    cell = scenes.box_run(run_dir.name)
+    if cell not in scenes.AHEAD_CELLS:
+        raise KeyError(f"{run_dir.name}: cell {cell} is not judged here")
+    truth, events, pairs = gc.load_bag(run_dir, (CLEANER,), CLEANER)
+    raw = gc.read_bag(run_dir / "bag", [STATE_TOPIC])[STATE_TOPIC]
+    clock = gc.SimClock(pairs)
+    states = [(gc._stamp(m.stamp) or clock(t), m.state) for t, m in raw]
+    mover = gc.read_jsonl(run_dir / "board_mover.jsonl")
+    return facts_of(run_dir.name, cell, truth, events, pairs, mover, states, lines=gc.clean_plan().lines,
+                    end_why=gc.end_record(run_dir))
+
+
+def overall_of(rows):
+    """{G-A: (판정, 유효 수), G-L: (판정, 유효 수, lapa 평균, lapm 평균)}. 칸이 없으면 그 종합은 빠진다."""
+    by = {c: [r for r in rows if r["facts"]["cell"] == c and r["verdict"] != "invalid"]
+          for c in scenes.AHEAD_CELLS}
+    out = {}
+    if any(r["facts"]["cell"] == "boxa" for r in rows):
+        a = by["boxa"]
+        out["G-A"] = ("fail" if any(r["verdict"] == "fail" for r in a) else
+                      "undetermined" if any(r["verdict"] != "pass" for r in a) or len(a) < NEED_A else "pass",
+                      len(a))
+    if any(r["facts"]["cell"] in ("lapa", "lapm") for r in rows):
+        la, lm = by["lapa"], [r for r in by["lapm"] if r["verdict"] == "pass"]
+        cov = [r["facts"]["coverage_truth"] for r in la]
+        ref = [r["facts"]["coverage_truth"] for r in lm]
+        mean_a = None if not cov or None in cov else sum(cov) / len(cov)
+        mean_m = None if not ref or None in ref else sum(ref) / len(ref)
+        if any(r["verdict"] == "fail" for r in la):
+            v = "fail"
+        elif any(r["verdict"] != "pass" for r in la) or len(la) < NEED_L or len(lm) < NEED_M \
+                or mean_a is None or mean_m is None:
+            v = "undetermined"
+        else:
+            v = "pass" if mean_a >= mean_m else "fail"
+        out["G-L"] = (v, len(la), mean_a, mean_m)
+    return out
+
+
+def early_broken(rows):
+    """칸마다 두 판 이상에서 깨진 항목들 {칸: [항목]}."""
+    out = {}
+    for cell, keys in EARLY.items():
+        mine = [r for r in rows if r["facts"]["cell"] == cell]
+        bad = [k for k in keys if sum(r["checks"].get(k) is False for r in mine) >= 2]
+        if bad:
+            out[cell] = bad
+    return out
+
+
+def _r(v, n):
+    return None if v is None else round(v, n)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("runs", nargs="+", type=Path)
+    ap.add_argument("--json", type=Path)
+    ap.add_argument("--check", action="store_true", help="무효 판이면 끝 코드 3")
+    ap.add_argument("--early", action="store_true", help="같은 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5")
+    a = ap.parse_args()
+    names = [r.resolve().name for r in a.runs]
+    if len(set(names)) != len(names):
+        print(f"같은 판이 두 번 들어옴: {sorted(n for n in set(names) if names.count(n) > 1)}", file=sys.stderr)
+        sys.exit(2)
+    rows = []
+    for run in a.runs:
+        f = load(run)
+        if a.check:
+            why = invalid(f)
+            print(json.dumps({"run": run.name, "rtf": f["rtf"], "end_why": f["end_why"], "invalid": why},
+                             ensure_ascii=False))
+            sys.exit(3 if why else 0)
+        row = {"facts": f, **judge(f)}
+        rows.append(row)
+        print(json.dumps({"run": run.name, "verdict": row["verdict"], "checks": row["checks"],
+                          "rtf": _r(f["rtf"], 4), "min_gap_mm": f["min_gap_mm"],
+                          "n_blocked": f["n_blocked"],
+                          "blocked_gap_mm": None if f["blocked_gap"] is None else round(f["blocked_gap"] * 1000, 1),
+                          "uncleaned_lines": f["uncleaned_lines"], "uncleaned_far": f["uncleaned_far"],
+                          "clean_stuck": f["clean_stuck"], "lap_done": f["lap_done"],
+                          "lap_time": _r(f["lap_time"], 1),
+                          "n_box_backup": f["n_box_backup"], "coverage_reported": f["coverage_reported"],
+                          "coverage_truth": _r(f["coverage_truth"], 4)}, ensure_ascii=False))
+    if a.early:
+        broken = early_broken(rows)
+        print(json.dumps({"early_stop": broken}, ensure_ascii=False))
+        sys.exit(5 if broken else 0)
+    if a.json:
+        a.json.write_text("".join(json.dumps(r, ensure_ascii=False, default=bj._json_default) + "\n" for r in rows),
+                          encoding="utf-8")
+    overall = overall_of(rows)
+    print(json.dumps({"overall": {k: list(v) for k, v in overall.items()},
+                      "need": {"boxa": NEED_A, "lapa": NEED_L, "lapm": NEED_M}}, ensure_ascii=False))
+    verdicts = [v[0] for v in overall.values()]
+    sys.exit(4 if "fail" in verdicts else 3 if "undetermined" in verdicts or not verdicts else 0)
+
+
+if __name__ == "__main__":
+    main()

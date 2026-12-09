@@ -39,7 +39,18 @@ class Box:
 BOX = Box()
 SPAWN_CLEAR = 0.35  # 놓기 전에 청소 로봇 중심이 놓을 점에서 이만큼 밖
 BOX_SCENARIO = "v7_cleaner_alone.yaml"  # 이 폴더의 파일
-BOX_CELLS = {"box": {"clean_box_skip": "true"}}
+# 앞길 정지 판(12-09 저녁, 기준 문서 4절): boxa 상자 + 앞길 정지 + 규칙 1, lapa 상자 없음 + 앞길 정지 + 규칙 1,
+# lapm 상자 없음 + main 값(앞길 정지 끔, 규칙 1 끔)
+BOX_CELLS = {"box": {"clean_box_skip": "true"}, "boxa": {"clean_box_skip": "true"},
+             "lapa": {"clean_box_skip": "true"}, "lapm": {}}
+NO_BOX_CELLS = ("lapa", "lapm")
+CELL_LAUNCH = {"boxa": ("cleaner_ahead_stop:=true",), "lapa": ("cleaner_ahead_stop:=true",)}
+AHEAD_CELLS = ("boxa", "lapa", "lapm")  # ahead_judge.py가 판정하는 칸
+
+
+def launch_args(cell: str) -> tuple:
+    """칸의 launch 인자: 모든 판 공통 + 칸 몫."""
+    return (*LAUNCH_ARGS, *CELL_LAUNCH.get(cell, ()))
 
 
 def box_run(run_name: str) -> str:
