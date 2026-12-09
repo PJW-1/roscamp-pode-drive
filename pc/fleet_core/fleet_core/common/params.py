@@ -21,7 +21,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
                        "clean_deadlock_s", "clean_box_nav", "clean_box_nav_s",
                        "clean_box_stuck_max", "clean_box_retry", "clean_box_rejoin",
-                       "clean_box_rejoin_moves"})
+                       "clean_box_rejoin_moves", "clean_box_nav_quit"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -167,9 +167,14 @@ class FleetParams:
     # 규칙 1에서 막힌 뒤 다음 줄 시작점까지는 Nav2 goal로 간다(실시간 costmap). 기본 끔
     clean_box_nav: bool = False
     clean_box_nav_s: float = 60.0  # 그 Nav2 goal 시간 상한. 넘으면 거두고 그 줄을 못 닦음으로 적는다
-    clean_box_stuck_max: int = 0  # 상자 몸 틈에서 못 물러남(CLEAN_STUCK)을 이만큼 되풀이하면 다음 줄을 못 닦음으로 넘긴다. 0이면 상한 없음
+    # 상자 몸 틈에서 못 물러남(CLEAN_STUCK)을 이만큼 되풀이하면 그 틈은 그만 물러나고,
+    # 막힌 다리의 줄이 남았으면 그 줄만 못 닦음으로 넘긴다. 0이면 상한 없음
+    clean_box_stuck_max: int = 0
     # 시작점 전에 막힌 줄(Nav2 다리 실패, 줄 앞에서 막힘)은 바퀴 끝에 가까운 것부터 Nav2 goal로 한 번 더 간다. 기본 끔
     clean_box_retry: bool = False
+    # 시작점 Nav2 다리가 BLOCKED로 서면 상자 몸 틈에서 물러나지 않고 그 다리를 버린다(줄은 바퀴 끝 재시도로).
+    # clean_box_nav · clean_box_retry도 켜야 함. 기본 끔
+    clean_box_nav_quit: bool = False
     # 줄 위에서 막히면 같은 줄의 상자 너머 지점을 로봇 costmap(CheckClear)으로 골라 Nav2 goal로 가서 남은 줄을 잇는다
     # (clean_box_nav도 켜야 함). 기본 끔
     clean_box_rejoin: bool = False

@@ -1099,3 +1099,44 @@ def test_board_mover_triggers_on_the_lap_start_or_the_first_out_leg():
     assert bm.is_trigger("CLEAN_SENT", C, "out to clean_start, holds ['P-1', 'E-1']", t)
     assert not bm.is_trigger("CLEAN_SENT", C, "line 0 to clean_line_0, holds []", t)
     assert not bm.is_trigger("CLEAN_SENT", "pode1", "out to clean_start, holds []", t)
+
+
+# ---- 1단계 고침 3 칸(boxq · lapq, 기준 문서 8절): 1단계 고침 2 값 + Nav2 다리 바로 버림 ----
+def test_stage1c_cells_add_the_nav_quit_key():
+    assert scenes.box_for("boxq") is scenes.CART
+    for cell in ("boxq", "lapq"):
+        assert "cleaner_ahead_footprint:=true" in scenes.launch_args(cell)
+        p = scenes.cell_params("box", cell)
+        assert p["clean_box_nav_quit"] == "true" and p["clean_box_retry"] == "true"
+        assert p["clean_box_nav"] == "true" and p["clean_box_stuck_max"] == "3"
+        assert "clean_box_rejoin" not in p or p["clean_box_rejoin"] != "true"
+    assert "clean_box_nav_quit" not in scenes.cell_params("box", "boxr")
+    assert "lapq" in scenes.NO_BOX_CELLS and "boxq" not in scenes.NO_BOX_CELLS
+    assert "clean_box_nav_quit" in scenes.NEW_KEYS
+
+
+def test_stage1c_boxq_is_judged_like_boxr():
+    assert aj.judge(ahead_facts("boxq", events=boxf_events()))["verdict"] == "pass"
+    for skipped in ((7,), (6, 8), (6, 7, 9)):
+        c = aj.judge(ahead_facts("boxq", events=boxf_events(skipped=skipped)))["checks"]
+        assert c["A3_line_skipped"] is False, skipped
+    assert aj.judge(ahead_facts("boxq", events=boxf_events(missing=(9,))))["checks"]["A4_rest_to_end"] is False
+
+
+def test_stage1c_lapq_and_groups():
+    moving = [(0.0, "MOVING")]
+    assert aj.judge(ahead_facts("lapq", spans=moving, events=lap_events()))["verdict"] == "pass"
+    bad = ahead_facts("lapq", spans=[*moving, (50.0, "BLOCKED"), (52.0, "MOVING")], events=lap_events())
+    assert aj.judge(bad)["checks"]["L1_false_blocked_0"] is False
+    rows = [_row("boxq", "pass")] * 5 + [_row("lapq", "pass", 0.9)] * 5 + [_row("lapm", "pass", 0.9)] * 3 \
+        + [_row("boxr", "fail")] * 2 + [_row("lapr", "pass", 0.1)] * 5
+    out = aj.overall_of(rows, full=True, groups=("G-Q", "G-LQ"))
+    assert out.keys() == {"G-Q", "G-LQ"} and out["G-Q"] == ("pass", 5) and out["G-LQ"][0] == "pass"
+    # 덮음 허용 오차 0.005(G-LQ만, 판 전 사용자 결정)
+
+    def lq(cov):
+        rows = [_row("lapq", "pass", cov)] * 5 + [_row("lapm", "pass", 0.9)] * 3
+        return aj.overall_of(rows, full=True, groups=("G-LQ",))["G-LQ"][0]
+    assert lq(0.896) == "pass" and lq(0.8952) == "pass" and lq(0.894) == "fail" and lq(0.89) == "fail"
+    lr = [_row("lapr", "pass", 0.899)] * 5 + [_row("lapm", "pass", 0.9)] * 3
+    assert aj.overall_of(lr, full=True, groups=("G-LR",))["G-LR"][0] == "fail"  # G-LR는 오차 없음 그대로

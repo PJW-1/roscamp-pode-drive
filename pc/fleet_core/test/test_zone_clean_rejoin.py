@@ -330,3 +330,22 @@ def test_a_deferred_rejoin_line_still_goes_by_a_nav_goal():
     leg = job.leg
     assert leg is not None and leg.kind == LINE_NAV and leg.line == k
     assert w.moves("nav_goal")[-1].x == pytest.approx(ask.x) and k in job.rejoins
+
+
+# ---- 갇힘 상한은 막힌 다리의 줄만(12-09 밤): 세 번째 검토 지적 ----
+def test_an_expired_check_before_the_stuck_limit_does_not_give_up_the_next_line(monkeypatch):
+    w = World(params=_rejoin(clean_box_stuck_max=2))
+    k, a, b, _ = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    monkeypatch.setattr(w.t._clean_plan, "clear", lambda pts: False)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.15), "unknown"))  # 몸 틈 안인데 뒤가 막힘
+    w.state[CLEANER_NAME] = "IDLE"
+    assert w.job.rejoins[k].check and w.job.box_stuck == 1
+    nxt = w.job.queue[0]
+    for _ in range(round(2 * w.params.clean_retry_s / 0.1) + 2):
+        w.step()
+    [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{k} (")
+    assert "did not answer the clear check in time" in ev.detail  # 만료가 상한보다 먼저
+    [give] = w.events("CLEAN_BOX_GIVE_UP")
+    assert f"line {k} is already left uncleaned, no other line given up" in give.detail
+    assert nxt not in w.job.uncleaned

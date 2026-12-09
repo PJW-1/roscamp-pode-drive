@@ -13,6 +13,7 @@ A3는 SKIP_OK[칸]만 허용하고(boxf는 줄 6 · 7), boxf A4는 못 닦은 �
 바퀴 끝 재시도로 닦은 줄은 CLEAN_LINE_UNCLEANED가 없으니 못 닦은 줄이 아니다.
 2단계 줄 복귀(기준 문서 7절): boxj는 1단계 고침 2 값 + 줄 복귀이고 boxr 항목으로 판정하되, A3는 상자 줄(줄 6)이
 못 닦음에 없어도 된다(못 닦은 줄이 SKIP_OK 안이면 합격). 건너뛴 구간(CLEAN_LINE_SKIPPED)과 복귀 횟수는 적기만 한다.
+1단계 고침 3(기준 문서 8절): boxq · lapq는 1단계 고침 2 값 + Nav2 다리 바로 버림이고 boxr · lapr와 같은 항목으로 판정한다.
 항목(합격 True · 불합격 False · 판정 못 함 None):
 - V 유효: 실시간 비 ≥ 0.9. 못 재거나 boxa 상자 모델 자세가 없거나 놓은 자리와 0.01 m 밖이면 실행기는 실패로 센다
   (gzrun_lib classify: 같은 실패 두 번이면 칸을 멈춤). 실시간 비 < 0.9만 무효(같은 이름으로 다시).
@@ -30,7 +31,8 @@ A3는 SKIP_OK[칸]만 허용하고(boxf는 줄 6 · 7), boxf A4는 못 닦은 �
   L2 바퀴 끝: 바퀴 1의 CLEAN_LAP_DONE이 900 s 안, CLEAN_STUCK 0.
 종합(--full이면 --groups의 빠진 종합은 판정 못 함): G-A = boxa 유효 판 NEED_A 개가 모두 합격. G-L = lapa 유효 판
 NEED_L 개가 L1 · L2 합격이고 lapa 참 덮음 평균 ≥ lapm 참 덮음 평균(lapm은 L2 합격 유효 판 NEED_M 개).
-G-F · G-LF는 boxf · lapf로, G-R · G-LR는 boxr · lapr로, G-J는 boxj로 같은 셈. 무효 판은 세지 않는다.
+G-F · G-LF는 boxf · lapf로, G-R · G-LR는 boxr · lapr로, G-J는 boxj로, G-Q · G-LQ는 boxq · lapq로 같은 셈.
+덮음 비교는 COVER_TOL만큼 허용한다(G-LQ 0.005, 그 밖은 0). 무효 판은 세지 않는다.
 """
 from __future__ import annotations
 
@@ -55,18 +57,23 @@ TRUTH_GAP_S = 0.5  # 상자가 놓인 동안 참 자세 간격 상한(약 25 Hz,
 CLEANER = scenes.CLEANER
 STATE_TOPIC = f"/{CLEANER}/state"
 BOX_KEYS = ("A1_contact_0", "A2_blocked_at_box", "A3_line_skipped", "A4_rest_to_end", "A5_stuck_0")
-EARLY = {"boxa": BOX_KEYS, "boxf": BOX_KEYS, "boxr": BOX_KEYS, "boxj": BOX_KEYS,
+EARLY = {"boxa": BOX_KEYS, "boxf": BOX_KEYS, "boxr": BOX_KEYS, "boxj": BOX_KEYS, "boxq": BOX_KEYS,
          "lapa": ("L1_false_blocked_0", "L2_lap_done"),
          "lapf": ("L1_false_blocked_0", "L2_lap_done"), "lapr": ("L1_false_blocked_0", "L2_lap_done"),
+         "lapq": ("L1_false_blocked_0", "L2_lap_done"),
          "lapm": ("L2_lap_done",)}
 # 못 닦아도 되는 줄: boxa는 상자 줄만. boxf 카트(y 0.588~0.688)는 줄 7(y 0.537) 몸 띠(반폭 0.056)와 5 mm 겹친다
-SKIP_OK = {"boxa": {BOX_LINE}, "boxf": {BOX_LINE, 7}, "boxr": {BOX_LINE, 7}, "boxj": {BOX_LINE, 7}}
+SKIP_OK = {"boxa": {BOX_LINE}, "boxf": {BOX_LINE, 7}, "boxr": {BOX_LINE, 7}, "boxj": {BOX_LINE, 7},
+           "boxq": {BOX_LINE, 7}}
 REJOIN_CELLS = ("boxj",)  # 상자 줄을 이어 닦을 수 있는 칸(A3가 상자 줄의 못 닦음을 요구하지 않음)
-REST_CELLS = ("boxf", "boxr", "boxj")  # A4가 못 닦은 줄 밖의 모든 줄의 CLEAN_LINE_DONE을 요구하는 칸
+REST_CELLS = ("boxf", "boxr", "boxj", "boxq")  # A4가 못 닦은 줄 밖의 모든 줄의 CLEAN_LINE_DONE을 요구하는 칸
 N_LINES = 14  # v7 청소 줄 수
 # 종합: 이름 -> (종류, 칸)
 GROUPS = {"G-A": ("box", "boxa"), "G-F": ("box", "boxf"), "G-L": ("lap", "lapa"), "G-LF": ("lap", "lapf"),
-          "G-R": ("box", "boxr"), "G-LR": ("lap", "lapr"), "G-J": ("box", "boxj")}
+          "G-R": ("box", "boxr"), "G-LR": ("lap", "lapr"), "G-J": ("box", "boxj"),
+          "G-Q": ("box", "boxq"), "G-LQ": ("lap", "lapq")}
+# 덮음 비교 허용 오차(칸 평균 ≥ lapm 평균 − 이 값). G-LQ만, 사용자 결정 12-09 밤(판 전): 1b 차이 0.0040이 흩어짐 안
+COVER_TOL = {"G-LQ": 0.005}
 DONE = re.compile(r"^line (\d+) \(")
 SKIPPED = re.compile(r"^line (\d+) \(.*\), ([0-9.]+) m skipped around the box")
 
@@ -182,7 +189,7 @@ def judge(f):
         skipped = set(f["uncleaned_lines"])
         c["A3_line_skipped"] = (None if ev_missing or f["uncleaned_bad_detail"] else
                                 (BOX_LINE in skipped or f["cell"] in REJOIN_CELLS) and skipped <= SKIP_OK[f["cell"]])
-        # boxf · boxr · boxj: 못 닦은 줄 밖의 줄은 모두 끝까지 닦았다(CLEAN_LINE_DONE)
+        # boxf · boxr · boxj · boxq: 못 닦은 줄 밖의 줄은 모두 끝까지 닦았다(CLEAN_LINE_DONE)
         rest_done = f["cell"] not in REST_CELLS or set(f["done_lines"]) | skipped >= set(range(N_LINES))
         c["A4_rest_to_end"] = (None if ev_missing else
                                False if not _lap_in_time(f) or f["uncleaned_resent"] or not rest_done else
@@ -192,7 +199,7 @@ def judge(f):
         # 본 BLOCKED · 못 닦음은 자료가 끊겨도 불합격
         seen = f["n_blocked"] > 0 or f["n_uncleaned"] > 0
         false_0 = False if seen else None if st_missing or ev_missing else True
-        if f["cell"] in ("lapa", "lapf", "lapr"):
+        if f["cell"] in ("lapa", "lapf", "lapr", "lapq"):
             c["L1_false_blocked_0"] = false_0
         c["L2_lap_done"] = None if ev_missing else (_lap_in_time(f) and f["clean_stuck"] == 0)
     v = bj._all(*c.values())
@@ -239,7 +246,7 @@ def overall_of(rows, full=False, groups=("G-A", "G-L")):
                     or mean_a is None or mean_m is None:
                 v = "undetermined"
             else:
-                v = "pass" if mean_a >= mean_m else "fail"
+                v = "pass" if mean_a >= mean_m - COVER_TOL.get(name, 0.0) else "fail"
             out[name] = (v, len(la), mean_a, mean_m)
     if full:
         for name in groups:
@@ -270,7 +277,8 @@ def main():
     ap.add_argument("--early", action="store_true", help="같은 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5")
     ap.add_argument("--full", action="store_true", help="--groups 중 빠진 종합을 판정 못 함으로 센다")
     ap.add_argument("--groups", default="G-A,G-L",
-                    help="이번 묶음의 종합(쉼표로). 1단계는 G-F,G-LF, 고침 2는 G-R,G-LR, 2단계는 G-J")
+                    help="이번 묶음의 종합(쉼표로). 1단계는 G-F,G-LF, 고침 2는 G-R,G-LR, 2단계는 G-J, "
+                         "고침 3은 G-Q,G-LQ")
     a = ap.parse_args()
     groups = tuple(g for g in a.groups.split(",") if g)
     if not groups or any(g not in GROUPS for g in groups):
@@ -311,9 +319,8 @@ def main():
                           encoding="utf-8")
     overall = overall_of(rows, full=a.full, groups=groups)
     print(json.dumps({"overall": {k: list(v) for k, v in overall.items()},
-                      "need": {"boxa": NEED_A, "boxf": NEED_A, "boxr": NEED_A, "boxj": NEED_A, "lapa": NEED_L,
-                               "lapf": NEED_L,
-                               "lapr": NEED_L, "lapm": NEED_M}},
+                      "need": {"boxa": NEED_A, "boxf": NEED_A, "boxr": NEED_A, "boxj": NEED_A, "boxq": NEED_A,
+                               "lapa": NEED_L, "lapf": NEED_L, "lapr": NEED_L, "lapq": NEED_L, "lapm": NEED_M}},
                      ensure_ascii=False))
     verdicts = [v[0] for v in overall.values()]
     sys.exit(4 if "fail" in verdicts else 3 if "undetermined" in verdicts or not verdicts else 0)

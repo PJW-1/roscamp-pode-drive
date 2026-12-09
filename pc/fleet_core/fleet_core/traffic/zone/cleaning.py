@@ -148,12 +148,14 @@ class CleanJob:
     # 규칙 1(상자): 이 바퀴에 못 닦은 줄, 이 바퀴에 본 상자 점
     uncleaned: list = field(default_factory=list)
     boxes: list = field(default_factory=list)
-    # 막힌 뒤 다음 줄 시작점을 Nav2 goal로 갈지, 그 goal 시간 상한, 물러나기를 그만둔 상자 점, 못 물러난 횟수
+    # 막힌 뒤 다음 줄 시작점을 Nav2 goal로 갈지, 그 goal 시간 상한, 물러나기를 그만둔 상자 점, 못 물러난 횟수,
+    # 마지막으로 막힌 다리의 줄(갇힘 상한 때 포기할 줄)
     box_nav: bool = False
     nav_line: int = -1
     nav_until: float | None = None
     box_left: list = field(default_factory=list)
     box_stuck: int = 0
+    box_line: int | None = None
     # 바퀴 끝에 다시 갈 줄(시작점 전에 막힘), 이미 다시 간 줄
     retry: list = field(default_factory=list)
     retried: list = field(default_factory=list)
@@ -441,6 +443,7 @@ class Cleaning:
         job.waiting, job.deferrals, job.done, job.skipped = [], {}, [], []
         job.uncleaned, job.boxes = [], []
         job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
+        job.box_line = None
         job.retry, job.retried = [], []
         job.rejoins, job.rejoined, job.cleaned = {}, [], []
         job.detour = None
@@ -565,6 +568,7 @@ class Cleaning:
         job.waiting, job.deferrals, job.done, job.skipped = [], {}, [], []
         job.uncleaned, job.boxes = [], []
         job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
+        job.box_line = None
         job.retry, job.retried = [], []
         job.rejoins, job.rejoined, job.cleaned = {}, [], []
         job.detour = None
@@ -742,18 +746,41 @@ class Cleaning:
         self._nav_skip(m, job, leg.line, f"no movement for {limit:.0f} s on the way to the line start")
         return True
 
-    def _nav_skip(self, m, job, k: int, why: str) -> None:
-        """시작점까지 못 간 줄 k를 통째로 못 닦음으로 적는다(재시도면 바퀴 끝으로 미룬다). 다음 다리도 Nav2 goal로 간다."""
+    def _nav_skip(self, m, job, k: int, why: str, quit: bool = False) -> None:
+        """시작점까지 못 간 줄 k를 통째로 못 닦음으로 적는다(재시도면 바퀴 끝으로 미룬다). 다음 다리도 Nav2 goal로 간다.
+
+        quit이면(BLOCKED로 선 Nav2 다리, clean_box_nav_quit) 아는 상자 몸 틈 안이어도 물러나지 않는다.
+        """
         here, job.nav_until = (m.x, m.y), None
+        job.box_line = k
+        arrived = (self.params.clean_box_retry and 0 <= k < len(job.segs)
+                   and math.dist(here, job.segs[k][0]) <= self.params.arrival_tolerance_m)
+        if quit and not arrived:
+            self._box_leave(m, job, k)
         if self._rejoin_move(m, job, k, why):
             return
-        if (self.params.clean_box_retry and 0 <= k < len(job.segs)
-                and math.dist(here, job.segs[k][0]) <= self.params.arrival_tolerance_m):
+        if arrived:
             return  # 도착 허용 안: 건너뛰지 않고 줄을 고정 경로로 보낸다
         where = self._box_note(m, job)
         if self._retry_later(m, job, k, why + where):
             return
         self._clean_uncleaned(m, job, k, 0.0, why + self._retried_note(job, k) + where)
+
+    def _nav_quit_on(self) -> bool:
+        p = self.params
+        return p.clean_box_skip and p.clean_box_nav and p.clean_box_retry and p.clean_box_nav_quit
+
+    def _box_leave(self, m, job, k: int) -> None:
+        """지금 선 자리를 품은 아는 상자 몸 틈에서는 물러나지 않는다(그 틈은 그만 물러남으로 적음)."""
+        here, need = (m.x, m.y), self.params.clean_box_clear_m
+        inside = [q for q in job.boxes if math.dist(here, q) <= need and q not in job.box_left]
+        job.box_nav = True
+        if not inside:
+            return
+        job.box_left.extend(inside)
+        box = min(inside, key=lambda q: math.dist(here, q))
+        self._event("INFO", "CLEAN_NAV_QUIT", f"line {k}: gives up the Nav2 leg without backing up "
+                    f"from the box at ({box[0]:.3f}, {box[1]:.3f})", m.name)
 
     @staticmethod
     def _box_note(m, job) -> str:
@@ -1997,6 +2024,8 @@ class Cleaning:
             self._goal_failed(m, reason or "failed")
 
     def _clean_leg_done(self, m, job, leg) -> None:
+        if leg.kind != BOX_BACK:
+            job.box_line = None
         if leg.kind == OUT:
             job.stage = LINES
         elif leg.kind == LINE:
@@ -2143,7 +2172,7 @@ class Cleaning:
             self._edge_defer(m, job, leg.line, why)
         elif leg.kind == LINE_NAV:
             job.leg = None
-            self._nav_skip(m, job, leg.line, why)
+            self._nav_skip(m, job, leg.line, why, quit=self._nav_quit_on())
         elif leg.kind in (EDGE_BACK, BOX_BACK):
             job.leg = None
             job.stuck_count += 1
@@ -2240,6 +2269,7 @@ class Cleaning:
             self._clean_defer(m, job, k, f"{why} by {blocker}")
             return
         job.boxes.append(point)
+        job.box_line = k
         on_line = off <= p.arrival_tolerance_m / 2 and along >= -p.arrival_tolerance_m / 2
         s = min(max(along, 0.0), span) if on_line else 0.0
         where = f", box at ({point[0]:.3f}, {point[1]:.3f})"
@@ -2433,24 +2463,43 @@ class Cleaning:
         return True
 
     def _box_give_up(self, m, job, inside) -> None:
-        """상한만큼 못 물러났으면 그 틈은 그만 물러나고, 가려던 줄을 못 닦음으로 넘긴다."""
+        """상한만큼 못 물러났으면 그 틈은 그만 물러난다. 막힌 다리의 줄이 아직 남았으면 그 줄만 못 닦음으로 넘긴다.
+
+        그 줄이 이미 못 닦음 · 바퀴 끝 재시도로 넘어갔으면 다른 줄은 건드리지 않는다.
+        """
         box = min(inside, key=lambda q: math.dist((m.x, m.y), q))
         tries = job.box_stuck
         job.box_left.extend(inside)
         job.box_stuck, job.box_nav = 0, True
-        asking = self._rejoin_asking(job)  # 확인을 기다리는 복귀 줄이 가려던 줄이다
-        k = (asking.line if asking is not None else
-             job.queue[0] if job.stage == LINES and job.queue else None)
-        what = f", line {k} left uncleaned" if k is not None else ""
+        asking = self._rejoin_asking(job)  # 확인을 기다리는 복귀 줄이 막힌 줄이다
+        k = asking.line if asking is not None else job.box_line
+        open_line = asking is not None or k in job.queue or k in job.waiting
+        job.box_line = None
+        if k is None:
+            what = ""
+        elif open_line:
+            what = f", line {k} left uncleaned"
+        else:
+            what = f", line {k} {self._line_fate(job, k)}, no other line given up"
         self._event("WARN", "CLEAN_BOX_GIVE_UP", f"cannot leave the box gap at ({box[0]:.3f}, "
                     f"{box[1]:.3f}) after {tries} tries{what}", m.name)
         if asking is not None:
             asking.check = 0
             self._rejoin_fail(m, job, asking, f"cannot leave the box gap after {tries} tries")
-        elif k is not None:
+        elif open_line:
             job.rejoins.pop(k, None)
             self._clean_uncleaned(m, job, k, 0.0, f"cannot leave the box gap after {tries} tries, "
                                   f"box at ({box[0]:.3f}, {box[1]:.3f})")
+
+    @staticmethod
+    def _line_fate(job, k: int) -> str:
+        if k in job.retry:
+            return "already waits for the lap-end retry"
+        if k in job.uncleaned:
+            return "is already left uncleaned"
+        if k in job.done:
+            return "is already done"
+        return "is no longer in the queue"
 
     def _box_back_leg(self, m, here, end) -> tuple:
         """(후진 다리, 못 가는 까닭). 뒤가 막힘, 공유 구역 밖, 다른 로봇, 남이 쥔 지점에 다가감이면 까닭."""

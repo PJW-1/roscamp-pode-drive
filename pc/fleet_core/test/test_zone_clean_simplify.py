@@ -1122,7 +1122,8 @@ def test_with_no_stuck_limit_it_keeps_trying_to_back_out(monkeypatch):
     assert w.job.box_stuck == 5 and not w.events("CLEAN_BOX_GIVE_UP")
 
 
-def test_at_the_stuck_limit_the_next_line_is_left_uncleaned_and_backing_up_stops(monkeypatch):
+def test_at_the_stuck_limit_backing_up_stops_and_no_other_line_is_given_up(monkeypatch):
+    # 12-09 밤 사용자 결정: 상한에서는 막힌 다리의 줄만 포기한다(그 줄은 이미 못 닦음)
     w = World(params=_nav(clean_box_stuck_max=2))
     k = _stuck_in_gap(w, monkeypatch)
     nxt = w.job.queue[0]
@@ -1132,11 +1133,12 @@ def test_at_the_stuck_limit_the_next_line_is_left_uncleaned_and_backing_up_stops
     w.now += w.params.clean_retry_s
     w.step()
     give = w.events("CLEAN_BOX_GIVE_UP")
-    assert len(give) == 1 and f"after 2 tries, line {nxt} left uncleaned" in give[0].detail
-    assert w.job.uncleaned[:2] == [k, nxt]
+    assert len(give) == 1
+    assert f"after 2 tries, line {k} is already left uncleaned, no other line given up" in give[0].detail
+    assert w.job.uncleaned == [k] and w.job.queue[0] == nxt
     stuck = len(w.events("CLEAN_STUCK"))
-    # 그 상자 틈에서는 더 물러나지 않고, 다음 다리는 Nav2 goal로 간다
-    assert w.job.leg is not None and w.job.leg.kind == LINE_NAV
+    # 그 상자 틈에서는 더 물러나지 않고, 다음 줄 다리는 Nav2 goal로 간다
+    assert w.job.leg is not None and w.job.leg.kind == LINE_NAV and w.job.leg.line == nxt
     for _ in range(3):
         w.now += w.params.clean_retry_s
         w.step()
@@ -1441,3 +1443,109 @@ def test_a_retried_line_blocked_by_a_known_box_gap_again_is_uncleaned(monkeypatc
     [ev] = _ev(w, "CLEAN_LINE_UNCLEANED", f"{nxt} (")
     assert "a known box gap blocks the way after the lap-end retry, box at (" in ev.detail
     assert ev.detail.endswith(")") and nxt in w.job.uncleaned
+
+
+# ---- 갇힘 상한은 막힌 다리의 줄만, Nav2 다리 바로 버림(clean_box_nav_quit) (12-09 밤 사용자 결정) ----
+def _nav_stop_in_gap(w, monkeypatch, at_start=False):
+    """상자 뒤 다음 줄 시작점 Nav2 다리가 아는 상자 몸 틈 안에서 BLOCKED로 선 상태(뒤는 막힘).
+
+    at_start면 시작점 도착 허용 안에서 선다. (상자 줄, 다리 줄, 상자 점, 다리 MoveCmd).
+    """
+    k, a, b = _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    start = w.job.segs[nxt][0]
+    here = (start[0], start[1] + 0.05) if at_start else w.pos[CLEANER_NAME]
+    assert (math.dist(here, start) <= w.params.arrival_tolerance_m) == at_start
+    box = (here[0] + 0.05, here[1])
+    w.job.boxes.append(box)
+    monkeypatch.setattr(w.t._clean_plan, "clear", lambda pts: False)
+    w.pos[CLEANER_NAME] = here
+    _blocked(w, w.params.clean_blocked_s + 0.3)
+    w.state[CLEANER_NAME] = "IDLE"
+    return k, nxt, box, cmd
+
+
+def test_at_the_stuck_limit_a_line_waiting_for_the_lap_end_leaves_the_next_line_alone(monkeypatch):
+    # boxr_5: 시작점 다리가 상자 몸 틈에서 서서 줄은 바퀴 끝으로 미뤘고, 못 물러남이 상한에 닿았다
+    w = World(params=_retry(clean_box_stuck_max=2))
+    k, nxt, box, _ = _nav_stop_in_gap(w, monkeypatch)
+    assert w.job.retry == [nxt] and w.job.box_stuck == 1
+    after = w.job.queue[0]
+    for _ in range(2):
+        w.now += w.params.clean_retry_s
+        w.step()
+    [give] = w.events("CLEAN_BOX_GIVE_UP")
+    assert f"line {nxt} already waits for the lap-end retry, no other line given up" in give.detail
+    assert w.job.uncleaned == [k] and w.job.retry == [nxt] and w.job.queue[0] == after
+    assert w.job.leg.kind == LINE_NAV and w.job.leg.line == after and w.job.box_line is None
+
+
+def test_at_the_stuck_limit_a_blocked_line_still_in_the_queue_is_the_one_given_up(monkeypatch):
+    # 시작점 도착 허용 안에서 선 다리는 줄로 이어 가려고 큐에 남는다
+    w = World(params=_retry(clean_box_stuck_max=1))
+    k, nxt, box, _ = _nav_stop_in_gap(w, monkeypatch, at_start=True)
+    assert nxt in w.job.queue and w.job.box_stuck == 1
+    w.now += w.params.clean_retry_s
+    w.step()
+    [give] = w.events("CLEAN_BOX_GIVE_UP")
+    assert f"after 1 tries, line {nxt} left uncleaned" in give.detail
+    assert w.job.uncleaned == [k, nxt]
+
+
+def test_a_finished_leg_forgets_the_blocked_line():
+    w = World(params=_nav())
+    k, a, b = _boxed(w)
+    assert w.job.box_line == k
+    leg, cmd = _start_leg(w)
+    w.pos[CLEANER_NAME] = w.job.segs[leg.line][0]
+    w.finish(cmd.goal_id)
+    w.step()
+    assert w.job.leg.kind == LINE and w.job.box_line is None
+
+
+def test_the_nav_quit_key_is_off_by_default():
+    assert load_params().clean_box_nav_quit is False
+
+
+def test_with_nav_quit_a_start_leg_stopped_in_a_box_gap_is_dropped_without_backing_up(monkeypatch):
+    w = World(params=_retry(clean_box_nav_quit=True, clean_box_stuck_max=3))
+    k, nxt, box, cmd = _nav_stop_in_gap(w, monkeypatch)
+    assert _cancels(w, cmd.goal_id)
+    [quit] = _ev(w, "CLEAN_NAV_QUIT", nxt)
+    assert f"from the box at ({box[0]:.3f}, {box[1]:.3f})" in quit.detail
+    assert len(_ev(w, "CLEAN_LINE_RETRY_LATER", nxt)) == 1 and w.job.retry == [nxt]
+    assert box in w.job.box_left and w.job.box_stuck == 0
+    w.step()
+    assert w.job.leg.kind == LINE_NAV and w.job.leg.line == w.job.queue[0] != nxt
+    for _ in range(3):
+        w.now += w.params.clean_retry_s
+        w.step()
+    assert not w.events("CLEAN_STUCK") and not _retreats(w) and not w.events("CLEAN_BOX_GIVE_UP")
+
+
+def test_with_nav_quit_off_the_same_stop_still_backs_up_first(monkeypatch):
+    w = World(params=_retry(clean_box_stuck_max=3))
+    k, nxt, box, _ = _nav_stop_in_gap(w, monkeypatch)
+    assert not w.events("CLEAN_NAV_QUIT") and w.job.box_stuck == 1 and box not in w.job.box_left
+
+
+def test_nav_quit_does_nothing_without_the_lap_end_retry(monkeypatch):
+    w = World(params=_nav(clean_box_nav_quit=True, clean_box_stuck_max=3))
+    k, nxt, box, _ = _nav_stop_in_gap(w, monkeypatch)
+    assert not w.events("CLEAN_NAV_QUIT") and w.job.box_stuck == 1 and nxt in w.job.uncleaned
+
+
+def test_with_nav_quit_a_stop_within_arrival_still_goes_on_as_the_line(monkeypatch):
+    w = World(params=_retry(clean_box_nav_quit=True))
+    k, nxt, box, _ = _nav_stop_in_gap(w, monkeypatch, at_start=True)
+    assert not w.events("CLEAN_NAV_QUIT") and box not in w.job.box_left and nxt in w.job.queue
+
+
+def test_with_nav_quit_a_stop_outside_any_known_gap_is_a_plain_retry():
+    w = World(params=_retry(clean_box_nav_quit=True))
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    _blocked(w, w.params.clean_blocked_s + 0.3)
+    assert not w.events("CLEAN_NAV_QUIT") and w.job.retry == [nxt] and w.job.box_nav

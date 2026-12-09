@@ -131,9 +131,10 @@ clean_box_clear_m: 0.076       # 상자 몸 틈(몸 반폭 + 여유): 보고된 
 clean_box_nav: false          # 규칙 1 막힌 뒤 다리: true면 다음 줄 시작점까지 고정 경로 대신 Nav2 goal(계획기 + 실시간 costmap)로 간다. 계획 실패 · BLOCKED · 시간 상한이면 그 줄을 못 닦음으로 적는다
 clean_box_nav_s: 60.0         # 그 Nav2 goal 시간 상한
 clean_box_retry: false        # 규칙 1 바퀴 끝 재시도: true면(clean_box_nav도 켜야 함) 시작점 전에 막힌 줄(Nav2 다리 실패 · 줄 앞에서 막힘)을 바로 못 닦음으로 적지 않고 바퀴 끝에 가까운 것부터 Nav2 goal로 한 번 더 간다. 또 실패하면 못 닦음. 시작점 도착 허용 안에서 막힌 Nav2 다리는 줄로 이어 간다
+clean_box_nav_quit: false     # 규칙 1 Nav2 다리 바로 버림: true면(clean_box_nav · clean_box_retry도 켜야 함) 시작점 Nav2 다리(줄 복귀 다리 포함)가 BLOCKED로 clean_blocked_s 서면 그 자리가 아는 상자 몸 틈 안이어도 물러나기 · 다시 물러나기 없이 그 다리를 버리고(CLEAN_NAV_QUIT), 그 줄은 바퀴 끝 재시도로 넘긴다. 시작점 도착 허용 안이면 지금처럼 줄로 이어 간다. false면 지금과 같다
 clean_box_rejoin: false       # 규칙 1 줄 복귀: true면(clean_box_nav도 켜야 함) 줄 위에서 막혔을 때 남은 부분을 바로 못 닦음으로 적지 않고, 같은 줄의 상자 너머 후보를 앞으로 걸으며 로봇에게 CheckClear(check_radius_m)로 묻는다. 빈 지점이 나오면 거기까지 Nav2 goal로 가서 남은 줄을 고정 경로로 잇고 건너뛴 구간을 CLEAN_LINE_SKIPPED로 적는다. 빈 지점이 없으면 못 닦음
 clean_box_rejoin_moves: 2     # 줄 복귀 Nav2 goal이 막히면(새로 보인 면) 줄을 따라 더 앞 지점으로 옮기는 횟수. 다 쓰면 시작점 다리 실패와 같다(재시도 · 못 닦음)
-clean_box_stuck_max: 0        # 상자 몸 틈에서 못 물러남(CLEAN_STUCK)이 이만큼 되풀이되면 그 틈은 그만 물러나고 다음 줄을 못 닦음으로 넘긴다. 0이면 상한 없음
+clean_box_stuck_max: 0        # 상자 몸 틈에서 못 물러남(CLEAN_STUCK)이 이만큼 되풀이되면 그 틈은 그만 물러난다. 막힌 다리의 줄이 아직 남아 있으면 그 줄만 못 닦음으로 넘기고, 이미 못 닦음 · 바퀴 끝 재시도로 넘어갔으면 다른 줄은 건드리지 않는다. 0이면 상한 없음
 clean_keep_line: false         # 규칙 2(좁은 곳): true면 비킬 자리가 없거나 비킨 뒤에도 만날 때 집으로 가지 않는다. 지금 줄이 운반 로봇에서 멀어지며 그 길 밖에서 끝나고 집으로 피하는 다리와 같은 겹침 검사를 통과하면 그 줄을 이어 가고(CLEAN_KEEP_LINE), 아니면 그 운반 로봇 길에서 청소 로봇에 가까이 오기 전 구간의 지점을 쥐어 구역 예약으로 그 앞에 세우고 선다(CLEAN_HOLD). 쥘 지점이 없으면 지금처럼 집으로 간다. false면 지금과 같다
 clean_deadlock_s: 20.0         # 규칙 2 교착 감시: 만난 채(지점을 쥔 채 포함) 청소 로봇과 운반 로봇이 둘 다 이만큼 서 있으면 CLEAN_DEADLOCK을 내고 집으로 간다. 지점을 쥔 채 이만큼 지나도 그 길에서 못 벗어나면 집으로 간다
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔
