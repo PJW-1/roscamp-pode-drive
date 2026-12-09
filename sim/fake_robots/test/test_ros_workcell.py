@@ -315,19 +315,26 @@ def test_a_failed_fill_confirms_what_it_placed_so_far(harness, tmp_path):
     assert counts(result.placed_confirmed) == {"A": 1} and result.uncertain == []
 
 
-def test_an_arm_error_shows_only_after_the_result_went_out(harness, tmp_path):
+def test_an_arm_error_shows_only_after_the_result_went_out(harness, tmp_path, monkeypatch):
+    from fake_robots import fake_workcell_node as node_mod
     from fake_robots.fake_workcell_node import STATE_ERROR
     cell = Cell(harness, tmp_path, faults=[
         {"at_s": 0, "arm": "arm_left", "type": "arm_fail", "count": 1}],
         expect={"orders_shipped_min": 1})
-    states = []
+    # 순서는 서버 안에서 본다. 받는 쪽 시각은 부하가 걸리면 늦게 찍혀 순서를 가리지 못한다
+    events = []
     set_state = cell.node._set_state
-    cell.node._set_state = lambda arm, state: (states.append(state), set_state(arm, state))
+    cell.node._set_state = lambda arm, state: (events.append(state), set_state(arm, state))
+    finish = node_mod.finish_action
+    monkeypatch.setattr(node_mod, "finish_action",
+                        lambda handle, ok: (events.append("RESULT"), finish(handle, ok)))
     handle, _ = cell.send(A=1)
     res = handle.get_result_async()
     assert wait_until(res.done, 30.0)
-    assert STATE_ERROR not in states, "the fleet gets the result first and retries"
-    assert wait_until(lambda: STATE_ERROR in states, 5.0)
+    assert wait_until(lambda: STATE_ERROR in events, 5.0)
+    assert "RESULT" in events
+    assert events.index("RESULT") < events.index(STATE_ERROR), \
+        "the fleet gets the result first and retries"
 
 
 # ---- 팔마다 관리 명령 서버: set_lock · fault_resolved (IR-21 · IR-61) ----

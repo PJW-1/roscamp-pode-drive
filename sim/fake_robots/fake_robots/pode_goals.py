@@ -9,6 +9,7 @@ from fleet_interfaces.msg import RobotState
 from rclpy.action import CancelResponse, GoalResponse
 
 from fake_robots.ahead import PathWatch
+from fake_robots.dock_wait import dock_phases_between
 from fake_robots.motion import abort_at_shutdown, drifted, finish_action, noisy_pose, path_gap
 from fake_robots.nav_goal_drive import NavGoalDrive
 from fake_robots.pode_goal import NAV_ABORT_DELAY_S, _Goal
@@ -161,10 +162,9 @@ class PodeGoals:
                                 last_done_seq_id=order.done_seq if order is not None else 0,
                                 waiting_at_base_end=order is not None and order.waiting))
                 elif goal.kind == "dock":
-                    phase = self._dock_phase(goal)
-                    if phase != last_phase:
-                        last_phase = phase
+                    for phase in dock_phases_between(last_phase, self._dock_phase(goal)):
                         handle.publish_feedback(Dock.Feedback(phase=phase))
+                        last_phase = phase
             time.sleep(0.02)
         if handle.is_cancel_requested and not goal.done.is_set():
             with self._lock:
