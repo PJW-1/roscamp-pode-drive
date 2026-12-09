@@ -50,14 +50,33 @@ prepare || exit 1
 if [ -n "$DRY_RUN" ]; then
   dry_params "$CELL" || exit 1
   for i in $(seq "$FIRST" $((FIRST + N - 1))); do dry_name "${SCENE}_${CELL}_$i" "$CELL" "$SCEN"; done
+  [ "$CELL" = keep ] && dry "after each keep run: python3 $JUDGE --early <done ${SCENE}_keep runs>  (rc 5 -> STOP_${SCENE}_keep, stop)"
   dry "python3 $JUDGE <run folders> --json $R/analysis.jsonl --summary $R/summary.md > $R/judge.txt"
   exit 0
 fi
+# 일찍 멈춤: 같은 항목(N1 · N2)이 이 장면 keep 두 판에서 깨지면 남은 keep 판을 돌리지 않는다(STOP_<장면>_keep)
+early_narrow() {
+  local d dirs=() out rc
+  for d in "$R/${SCENE}_keep_"*; do
+    case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
+    [ -e "$d/DONE" ] && dirs+=("$d")
+  done
+  [ ${#dirs[@]} -ge 2 ] || return 0
+  out=$(python3 "$JUDGE" --early "${dirs[@]}" 2>>"$R/judge.err"); rc=$?
+  out=${out##*$'\n'}
+  if [ $rc = 5 ]; then
+    echo "early stop: $out" > "$R/STOP_${SCENE}_keep"; log "[$SCENE] same item failed in two keep runs: $out -> stop"
+    return 1
+  fi
+  [ $rc = 0 ] || log "[$SCENE] early check rc=$rc (judge.err), going on"
+  return 0
+}
 status=0
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   run_name "${SCENE}_${CELL}_$i" "$CELL" "$SCEN" "${SCENE}_$CELL"; rc=$?
   [ $rc = 1 ] && exit 1
   [ $rc = 3 ] && status=3
+  if [ "$CELL" = keep ]; then early_narrow || break; fi
 done
 [ -n "${NO_JUDGE:-}" ] && exit $status
 judge_all; jrc=$?

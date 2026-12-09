@@ -4,16 +4,20 @@
     python3 narrow_judge.py <판 폴더>... [--json out.jsonl] [--summary out.md] [--test keep] [--base main]
         # 판마다 한 줄 JSON, 장면별 판정. 장면 판정이 하나라도 합격이 아니면(불합격 · 판정 못 함) 끝 코드 4
     python3 narrow_judge.py --check <판 폴더>   # 버릴 판이면 까닭을 찍고 끝 코드 3
+    python3 narrow_judge.py --early <판 폴더>... # 장면마다 같은 항목(N1 · N2)이 시험 칸 두 판에서 깨졌으면 끝 코드 5
 
 판 폴더 이름은 <장면>_<칸>_<번호>(scenes.parse_run). 버릴 판(G9b와 같다): 실시간 비 < 0.9, end_watch 끝 까닭이
 laps_end · limit이 아님, MEMSTOP. 버린 판은 세지 않는다.
 판마다 내는 값: 접촉 수(로봇 쌍 + 벽 · 진열대), 로봇 사이 최소 몸 틈 mm, CLEAN_DEADLOCK 수, 900 s 안에 바퀴와
 주문을 끝냈는가, 출고 수, CLEAN_HOME · CLEAN_KEEP_LINE · CLEAN_HOLD 수, 덮음(관제 · 참).
 장면별 판정(시험 칸 --test, 기준 칸 --base):
-- N1 접촉 합 0: 시험 칸 판의 접촉 합이 0. 모르는 판이 있으면 판정 못 함.
-- N2 교착 0: 시험 칸 판 모두 CLEAN_DEADLOCK 0이고 900 s 안에 끝남.
-- N3 출고 ≥ main: fleet8에서 시험 칸 출고 평균 ≥ 기준 칸 출고 평균. p3park은 해당 없음(주문 없음).
-시험 칸 판이 없거나(N1 · N2 · N3) 기준 칸 판이 없으면(N3) 판정 못 함. 새 사건이 하나도 없는 판(main 동작)도 판정한다.
+- N1 접촉 합 0(로봇 쌍 + 벽 · 진열대): 접촉이 확인된 판이 있으면 불합격, 아니면 모르는 판이 있을 때 판정 못 함.
+- N2 교착 0: 시험 칸 판 모두 CLEAN_DEADLOCK 0이고 900 s 안에 끝남. 깨진 판이 확인되면 불합격, 아니면 사건이
+  빠진 판이 있을 때 판정 못 함.
+- N3 출고 ≥ main: fleet8에서 시험 칸 출고 평균 ≥ 기준 칸 출고 평균. 기준 칸 유효 판이 BASE_NEED(2)보다 적으면
+  판정 못 함. p3park은 해당 없음(주문 없음).
+시험 칸 유효 판이 NEED(5)보다 적으면 불합격이 아닌 한 판정 못 함. --scenes로 준 장면은 유효 판이 없어도
+판정 못 함으로 적는다. 같은 판 이름이 두 번 들어오면 입력 오류(끝 코드 2). 새 사건이 하나도 없는 판(main 동작)도 판정한다.
 접촉 · 몸 틈 · 참 덮음 셈은 G9b yield_metrics.py(gz_common)와 같다.
 """
 from __future__ import annotations
@@ -31,6 +35,7 @@ import gz_common as gc  # noqa: E402
 import scenes  # noqa: E402
 
 CLEANER = scenes.CLEANER
+NEED, BASE_NEED = 5, 2  # 장면마다 시험 칸 · fleet8 기준 칸 유효 판 수(기준 문서 2절). 명령 줄로 바꾸지 않는다
 ROBOTS = (*scenes.TRANSPORTS, CLEANER)
 
 
@@ -94,7 +99,10 @@ def facts_of(run, truth, events, pairs, lines=None, solid=None, fp=None, end_why
 
 def discard(f):
     why = []
-    if f["rtf"] is None or f["rtf"] < gc.RTF_MIN:
+    # RTF를 못 잰 판은 낮은 RTF의 증거가 없으므로 무효(다시 돌기)가 아니라 실패로 센다
+    if f["rtf"] is None:
+        why.append("RTF not measured (no clock samples)")
+    elif f["rtf"] < gc.RTF_MIN:
         why.append(f"real-time factor {f['rtf']} < {gc.RTF_MIN}")
     if f.get("end_why") not in ("laps_end", "limit"):
         why.append(f"run did not end normally (end_watch: {f.get('end_why')})")
@@ -112,7 +120,15 @@ def _all(*values):
 VERDICT = {True: "pass", False: "fail", None: "undetermined"}
 
 
-def judge_scene(scene, test, base, need=0):
+def n1_broken(f):
+    return f["contacts"] is not None and f["contacts"] > 0
+
+
+def n2_broken(f):
+    return not f["events_missing"] and (f["n_deadlock"] > 0 or not f["finished_in_limit"])
+
+
+def judge_scene(scene, test, base, need=0, base_need=0):
     """(항목 {이름: True/False/None/"n/a"}, 판정, 설명 줄들). 시험 칸 유효 판이 need보다 적으면 불합격이 아닌 한 판정 못 함."""
     out, c = [], {}
     if not test:
@@ -120,18 +136,19 @@ def judge_scene(scene, test, base, need=0):
         out.append("시험 칸 판 없음 -> N1 · N2 판정 못 함")
     else:
         ct = [f["contacts"] for f in test]
-        c["N1_contact_0"] = None if None in ct else sum(ct) == 0
+        # 확인된 실패는 다른 판의 빠진 자료에 가려지지 않는다
+        c["N1_contact_0"] = (False if any(n1_broken(f) for f in test) else
+                             None if None in ct else True)
         out.append(f"N1 접촉: 판마다 {ct} -> {VERDICT[c['N1_contact_0']]}")
-        if any(f["events_missing"] for f in test):
-            c["N2_deadlock_0"] = None
-        else:
-            c["N2_deadlock_0"] = all(f["n_deadlock"] == 0 and f["finished_in_limit"] for f in test)
+        c["N2_deadlock_0"] = (False if any(n2_broken(f) for f in test) else
+                              None if any(f["events_missing"] for f in test) else True)
         out.append(f"N2 교착: CLEAN_DEADLOCK {[f['n_deadlock'] for f in test]}, 900 s 안에 끝남 "
                    f"{[f['finished_in_limit'] for f in test]} -> {VERDICT[c['N2_deadlock_0']]}")
     if scenes.SCENES[scene].shipped:
-        if not test or not base or any(f["events_missing"] for f in test + base):
+        if (not test or not base or len(base) < base_need
+                or any(f["events_missing"] for f in test + base)):
             c["N3_shipped_ge_main"] = None
-            out.append(f"N3 출고: 판 수 시험 {len(test)} · 기준 {len(base)} -> 판정 못 함")
+            out.append(f"N3 출고: 판 수 시험 {len(test)} · 기준 {len(base)}(필요 {base_need}) -> 판정 못 함")
         else:
             a = statistics.fmean(f["shipped"] for f in test)
             b = statistics.fmean(f["shipped"] for f in base)
@@ -195,8 +212,13 @@ def main():
     ap.add_argument("--base", default="main")
     ap.add_argument("--check", action="store_true", help="버릴 판이면 끝 코드 3")
     ap.add_argument("--scenes", default="", help="판정할 장면(쉼표). 유효 판이 없는 장면은 판정 못 함")
-    ap.add_argument("--need", type=int, default=5, help="장면마다 있어야 할 시험 칸 유효 판 수(기준 5)")
+    ap.add_argument("--early", action="store_true",
+                    help="장면마다 같은 항목(N1 · N2)이 시험 칸 두 판에서 깨졌으면 끝 코드 5")
     a = ap.parse_args()
+    names = [r.resolve().name for r in a.runs]
+    if len(set(names)) != len(names):
+        print(f"같은 판이 두 번 들어옴: {sorted(n for n in set(names) if names.count(n) > 1)}", file=sys.stderr)
+        sys.exit(2)
     if a.check:
         run = a.runs[0]
         pre = discard({"rtf": gc.RTF_MIN, "end_why": gc.end_record(run), "memstop": (run / "MEMSTOP").exists()})
@@ -218,13 +240,23 @@ def main():
         rows.append({"facts": f, "discard": why})
         (gone.append((run.name, why)) if why else kept.append(f))
         print(json.dumps({"run": run.name, "discard": why, **row_of(f)}, ensure_ascii=False))
+    if a.early:
+        stop = {}
+        for scene in sorted({f["scene"] for f in kept}):
+            test = [f for f in kept if f["scene"] == scene and f["cell"] == a.test]
+            broken = [k for k, fn in (("N1_contact_0", n1_broken), ("N2_deadlock_0", n2_broken))
+                      if sum(fn(f) for f in test) >= 2]
+            if broken:
+                stop[scene] = broken
+        print(json.dumps({"early_stop": stop}, ensure_ascii=False))
+        sys.exit(5 if stop else 0)
     results = {}
     # 버린 판만 있는 장면도 판정한다(판정 못 함)
     seen = {r["facts"]["scene"] for r in rows} | {x for x in a.scenes.split(",") if x}
     for scene in [s for s in scenes.SCENES if s in seen]:
         runs = [f for f in kept if f["scene"] == scene]
         results[scene] = judge_scene(scene, [f for f in runs if f["cell"] == a.test],
-                                     [f for f in runs if f["cell"] == a.base], a.need)
+                                     [f for f in runs if f["cell"] == a.base], NEED, BASE_NEED)
         c, v, lines = results[scene]
         print(json.dumps({"scene": scene, "test": a.test, "base": a.base, "verdict": v, "checks": c},
                          ensure_ascii=False))

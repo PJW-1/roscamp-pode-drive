@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """상자 판 판정(2026-12-09). 판 폴더의 bag(mcap)과 board_mover.jsonl을 읽는다.
 
-    python3 box_judge.py <판 폴더>... [--json out.jsonl]   # 판마다 한 줄 JSON. 하나라도 불합격 · 판정 못 함 · 무효면 끝 코드 4
+    python3 box_judge.py <판 폴더>... [--json out.jsonl]   # 판마다 한 줄 JSON과 G-B 종합. 불합격 4, 판정 못 함 3
     python3 box_judge.py --check <판 폴더>                 # 무효 판(B0)이면 까닭을 찍고 끝 코드 3
+    python3 box_judge.py --early <판 폴더>...              # 같은 항목(B1 · B2 · B3)이 두 판에서 깨졌으면 끝 코드 5
+
+G-B 종합: 무효 판은 세지 않는다. 불합격 판이 있으면 불합격, 판정 못 함 판이 있거나 유효 판이 NEED(5)보다
+적으면 판정 못 함, 아니면 합격. 같은 판 이름이 두 번 들어오면 입력 오류(끝 코드 2).
 
 항목(합격 True · 불합격 False · 판정 못 함 None):
 - B0 유효: 실시간 비 ≥ 0.9, 상자 모델 자세 기록이 있고 놓은 자리와 0.01 m 안. 아니면 무효(판정하지 않음).
@@ -27,6 +31,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gz_common as gc  # noqa: E402
 import scenes  # noqa: E402
+
+NEED = 5  # G-B 합격에 있어야 할 유효 판 수(기준 문서 2절). 명령 줄로 바꾸지 않는다
+EARLY = ("B1_contact_0", "B2_stuck_0", "B3_rest_to_end")
 
 POSE_TOL = 0.01
 CLEANER = scenes.CLEANER
@@ -110,7 +117,10 @@ def facts_of(run, truth, events, pairs, mover, lines=None, end_why=None, fp=None
 def invalid(f):
     """B0 무효 까닭들(비면 유효)."""
     why = []
-    if f["rtf"] is None or f["rtf"] < gc.RTF_MIN:
+    # RTF를 못 잰 판은 낮은 RTF의 증거가 없으므로 무효(다시 돌기)가 아니라 실패로 센다
+    if f["rtf"] is None:
+        why.append("RTF not measured (no clock samples)")
+    elif f["rtf"] < gc.RTF_MIN:
         why.append(f"real-time factor {f['rtf']} < {gc.RTF_MIN}")
     b = f["box"]
     if not b["model_seen"] or b["model_err"] is None or b["model_err"] > POSE_TOL:
@@ -154,14 +164,33 @@ def _json_default(v):
     return None if isinstance(v, float) and not math.isfinite(v) else str(v)
 
 
+def overall_of(rows):
+    """G-B 종합(무효 판 빼고): fail · undetermined · pass."""
+    valid = [r for r in rows if r["verdict"] != "invalid"]
+    if any(r["verdict"] == "fail" for r in valid):
+        return "fail", len(valid)
+    if any(r["verdict"] != "pass" for r in valid) or len(valid) < NEED:
+        return "undetermined", len(valid)
+    return "pass", len(valid)
+
+
+def early_broken(rows):
+    """두 판 이상에서 깨진 항목들."""
+    return [k for k in EARLY if sum(r["checks"].get(k) is False for r in rows) >= 2]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+", type=Path)
     ap.add_argument("--json", type=Path)
     ap.add_argument("--check", action="store_true", help="무효 판이면 끝 코드 3")
-    ap.add_argument("--need", type=int, default=5, help="G-B 합격에 있어야 할 유효 판 수(기준 5)")
+    ap.add_argument("--early", action="store_true", help="같은 항목이 두 판에서 깨졌으면 끝 코드 5")
     a = ap.parse_args()
-    rows, bad = [], 0
+    names = [r.resolve().name for r in a.runs]
+    if len(set(names)) != len(names):
+        print(f"같은 판이 두 번 들어옴: {sorted(n for n in set(names) if names.count(n) > 1)}", file=sys.stderr)
+        sys.exit(2)
+    rows = []
     for run in a.runs:
         f = load(run)
         if a.check:
@@ -171,7 +200,6 @@ def main():
             sys.exit(3 if why else 0)
         row = {"facts": f, **judge(f)}
         rows.append(row)
-        bad += row["verdict"] != "pass"
         print(json.dumps({"run": run.name, "verdict": row["verdict"], "checks": row["checks"],
                           "rtf": None if f["rtf"] is None else round(f["rtf"], 4),
                           "min_gap_mm": f["min_gap_mm"], "clean_stuck": f["clean_stuck"],
@@ -181,17 +209,17 @@ def main():
                           "coverage_truth": None if f["coverage_truth"] is None else round(f["coverage_truth"], 4),
                           "lap_time": None if f["lap_time"] is None else round(f["lap_time"], 1)},
                          ensure_ascii=False))
+    if a.early:
+        broken = early_broken(rows)
+        print(json.dumps({"early_stop": broken}, ensure_ascii=False))
+        sys.exit(5 if broken else 0)
     if a.json:
         a.json.write_text("".join(json.dumps(r, ensure_ascii=False, default=_json_default) + "\n" for r in rows),
                           encoding="utf-8")
-    # G-B 종합: 불합격 판이 있으면 불합격, 유효 판이 need보다 적으면 판정 못 함
-    overall = "fail" if bad else ("undetermined" if len(rows) < a.need else "pass")
-    print(json.dumps({"overall": overall, "valid": len(rows), "need": a.need, "bad": bad},
-                     ensure_ascii=False))
-    if bad:
-        sys.exit(4)
-    if overall == "undetermined":
-        sys.exit(3)
+    overall, valid = overall_of(rows)
+    print(json.dumps({"overall": overall, "valid": valid, "need": NEED,
+                      "fail": sum(r["verdict"] == "fail" for r in rows)}, ensure_ascii=False))
+    sys.exit({"fail": 4, "undetermined": 3, "pass": 0}[overall])
 
 
 if __name__ == "__main__":

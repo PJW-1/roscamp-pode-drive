@@ -27,14 +27,33 @@ prepare || exit 1
 if [ -n "$DRY_RUN" ]; then
   dry_params "$CELL" || exit 1
   for i in $(seq "$FIRST" $((FIRST + N - 1))); do dry_name "box_$i" "$CELL" "$SCEN"; done
+  dry "after each run: python3 $JUDGE --early <done runs>  (rc 5 -> STOP_box_$CELL, stop)"
   dry "python3 $JUDGE <run folders> --json $R/analysis.jsonl > $R/judge.txt"
   exit 0
 fi
+# 일찍 멈춤: 같은 항목(B1 · B2 · B3)이 두 판에서 깨지면 남은 판을 돌리지 않는다(STOP_box_<칸>)
+early_box() {
+  local d dirs=() out rc
+  for d in "$R"/box_*; do
+    case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
+    [ -e "$d/DONE" ] && dirs+=("$d")
+  done
+  [ ${#dirs[@]} -ge 2 ] || return 0
+  out=$(python3 "$JUDGE" --early "${dirs[@]}" 2>>"$R/judge.err"); rc=$?
+  out=${out##*$'\n'}
+  if [ $rc = 5 ]; then
+    echo "early stop: $out" > "$R/STOP_box_$CELL"; log "[box] same item failed in two runs: $out -> stop"
+    return 1
+  fi
+  [ $rc = 0 ] || log "[box] early check rc=$rc (judge.err), going on"
+  return 0
+}
 status=0
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   run_name "box_$i" "$CELL" "$SCEN" "box_$CELL"; rc=$?
   [ $rc = 1 ] && exit 1
   [ $rc = 3 ] && status=3
+  early_box || break
 done
 dirs=()
 for d in "$R"/box_*; do

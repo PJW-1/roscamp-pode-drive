@@ -420,7 +420,7 @@ def _narrow_main(monkeypatch, tmp_path, names, *args):
 
 
 def test_narrow_tried_scene_without_valid_runs_is_undetermined(monkeypatch, tmp_path):
-    names = [f"fleet8_keep_{i}" for i in range(1, 6)] + ["fleet8_main_1"]
+    names = [f"fleet8_keep_{i}" for i in range(1, 6)] + ["fleet8_main_1", "fleet8_main_2"]
     rc, text = _narrow_main(monkeypatch, tmp_path, names, "--scenes", "fleet8,p3park")
     assert rc == 4 and "## p3park: undetermined" in text and "## fleet8: pass" in text
     rc, text = _narrow_main(monkeypatch, tmp_path, names, "--scenes", "fleet8")
@@ -476,3 +476,90 @@ def test_box_overall_needs_five_valid_passing_runs(monkeypatch, tmp_path, capsys
     monkeypatch.setattr(bj, "load", lambda r: box_facts(stuck=True))
     rc, overall = run(2)
     assert rc == 4 and overall["overall"] == "fail"
+
+
+
+# ---- 세 번째 검토 반영: 판 수는 명령 줄로 못 줄임, 같은 판 두 번, 확인된 실패 우선, 일찍 멈춤 ----
+def test_judges_take_no_run_count_option(monkeypatch, tmp_path):
+    for mod, name in ((bj, "box_judge.py"), (nj, "narrow_judge.py")):
+        monkeypatch.setattr(sys, "argv", [name, str(tmp_path / "box_1"), "--need", "1"])
+        with pytest.raises(SystemExit) as e:
+            mod.main()
+        assert e.value.code == 2
+
+
+def test_the_same_run_twice_is_an_input_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(bj, "load", lambda run: box_facts())
+    monkeypatch.setattr(nj, "load", lambda run: nf(run.name))
+    for mod, n in ((bj, "box_1"), (nj, "fleet8_keep_1")):
+        monkeypatch.setattr(sys, "argv", ["j.py", *[str(tmp_path / n)] * 5])
+        with pytest.raises(SystemExit) as e:
+            mod.main()
+        assert e.value.code == 2
+
+
+def test_box_overall_does_not_count_invalid_runs_as_failures():
+    ok = {"verdict": "pass", "checks": {}}
+    assert bj.overall_of([ok] * 4 + [{"verdict": "invalid", "checks": {}}]) == ("undetermined", 4)
+    assert bj.overall_of([ok] * 5 + [{"verdict": "invalid", "checks": {}}]) == ("pass", 5)
+    assert bj.overall_of([ok] * 5 + [{"verdict": "undetermined", "checks": {}}])[0] == "undetermined"
+    assert bj.overall_of([ok] * 4 + [{"verdict": "fail", "checks": {}}])[0] == "fail"
+
+
+def test_unmeasured_rtf_is_not_a_low_rtf():
+    f = box_facts()
+    why = bj.invalid({**f, "rtf": None})
+    assert why and not any(w.startswith("real-time factor") for w in why)
+    g = nf("fleet8_keep_1")
+    why = nj.discard({**g, "rtf": None})
+    assert why and not any(w.startswith("real-time factor") for w in why)
+
+
+def test_a_known_failure_is_not_hidden_by_missing_data_in_another_run():
+    t = narrow_truth()
+    t["pode2"] = []
+    unknown = nf("fleet8_keep_1", truth=t)
+    close = nf("fleet8_keep_2", truth=narrow_truth(gap=0.09))
+    c, v, _ = nj.judge_scene("fleet8", [unknown, close], [nf("fleet8_main_1")])
+    assert c["N1_contact_0"] is False and v == "fail"
+    no_events = nj.facts_of("fleet8_keep_3", narrow_truth(), [], pairs(300), fp=FP, end_why="laps_end")
+    dead = nf("fleet8_keep_4", deadlock=True)
+    c, v, _ = nj.judge_scene("fleet8", [no_events, dead], [nf("fleet8_main_1")])
+    assert c["N2_deadlock_0"] is False and v == "fail"
+
+
+def test_n3_needs_two_main_runs():
+    keep = [nf(f"fleet8_keep_{i}") for i in range(1, 6)]
+    c, v, _ = nj.judge_scene("fleet8", keep, [nf("fleet8_main_1")], need=5, base_need=2)
+    assert c["N3_shipped_ge_main"] is None and v == "undetermined"
+    c, v, _ = nj.judge_scene("fleet8", keep, [nf("fleet8_main_1"), nf("fleet8_main_2")],
+                             need=5, base_need=2)
+    assert v == "pass"
+
+
+def _early(monkeypatch, tmp_path, mod, facts):
+    monkeypatch.setattr(mod, "load", lambda run: facts[run.name])
+    monkeypatch.setattr(sys, "argv", ["j.py", *[str(tmp_path / n) for n in facts], "--early"])
+    with pytest.raises(SystemExit) as e:
+        mod.main()
+    return e.value.code
+
+
+def test_box_early_stop_on_the_same_item_failing_twice(monkeypatch, tmp_path):
+    one = {"box_1": box_facts(stuck=True), "box_2": box_facts()}
+    assert _early(monkeypatch, tmp_path, bj, one) == 0
+    two = {"box_1": box_facts(stuck=True), "box_2": box_facts(stuck=True)}
+    assert _early(monkeypatch, tmp_path, bj, two) == 5
+
+
+def test_narrow_early_stop_on_the_same_item_failing_twice_in_keep_runs(monkeypatch, tmp_path):
+    close = narrow_truth(gap=0.09)
+    one = {"fleet8_keep_1": nf("fleet8_keep_1", truth=close), "fleet8_keep_2": nf("fleet8_keep_2"),
+           "fleet8_main_1": nf("fleet8_main_1", truth=close)}
+    assert _early(monkeypatch, tmp_path, nj, one) == 0
+    two = {"fleet8_keep_1": nf("fleet8_keep_1", truth=close),
+           "fleet8_keep_2": nf("fleet8_keep_2", truth=close)}
+    assert _early(monkeypatch, tmp_path, nj, two) == 5
+    mixed = {"fleet8_keep_1": nf("fleet8_keep_1", truth=close),
+             "fleet8_keep_2": nf("fleet8_keep_2", deadlock=True)}
+    assert _early(monkeypatch, tmp_path, nj, mixed) == 0
