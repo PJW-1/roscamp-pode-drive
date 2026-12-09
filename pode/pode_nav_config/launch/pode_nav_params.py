@@ -129,8 +129,10 @@ def with_mppi_timed(data: dict) -> dict:
 PLANNERS = ("navfn", "lattice")
 PLANNER_ID = "GridBased"  # 행동 트리와 관제가 부르는 이름은 그대로 둔다
 LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
-# 막힌 goal 대체점 범위는 NavFn과 같게 둔다. 나머지는 Nav2 기본값
+# 막힌 goal 대체점 범위는 NavFn과 같게 둔다
 LATTICE_KEEP = ("tolerance", "allow_unknown")
+# 제자리 회전 후 직진(NavFn + RotationShim 주행)에 맞춘다. Nav2 기본 5.0은 돌지 않고 크게 돈다
+LATTICE_ROTATION_PENALTY = 0.5
 
 
 def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = False) -> dict:
@@ -148,7 +150,7 @@ def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = Fa
     server = data["planner_server"]["ros__parameters"]
     old = server[PLANNER_ID]
     block = {"plugin": LATTICE_PLUGIN, "lattice_filepath": lattice_file,
-             "allow_reverse_expansion": False}
+             "allow_reverse_expansion": False, "rotation_penalty": LATTICE_ROTATION_PENALTY}
     block.update({k: old[k] for k in LATTICE_KEEP if k in old})
     server[PLANNER_ID] = block
     return data

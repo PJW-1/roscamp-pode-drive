@@ -41,11 +41,13 @@ cleanup() {
 trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
 variants=${VARIANTS:-navfn lattice_pad0 lattice_pad001}
+# 한 갈래라도 끝까지 못 돌면 판 전체 끝 코드를 1로 둔다
+fail=0
 for v in $variants; do
   # 지난 판의 결과가 이번 판으로 읽히지 않게 지운다
   rm -f "$out/$v.csv" "$out/$v.table.md" "$out/$v.rss" "$out/$v.rc"
   if ! python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml"; then
-    echo "params_failed" > "$out/$v.rc"; echo "$v params failed"; continue
+    echo "params_failed" > "$out/$v.rc"; echo "$v params failed"; fail=1; continue
   fi
   setsid ros2 launch "$here/bench.launch.py" params:="$out/$v.params.yaml" > "$out/$v.launch.log" 2>&1 < /dev/null &
   pg=$!
@@ -69,13 +71,17 @@ for v in $variants; do
     mp=
     echo "$rc" > "$out/$v.rc"
     echo "$v plan_time rc=$rc"
+    [ "$rc" -eq 0 ] || fail=1
     [ -z "$pp" ] || echo "rss_kb_after $(ps -o rss= -p "$pp")" >> "$out/$v.rss"
   else
     echo "$v planner_server not active in 60 s"
     echo "not_active" > "$out/$v.rc"
+    fail=1
   fi
   cleanup || exit 4
 done
 # 이번에 돌린 갈래만 요약한다(폴더에 남은 다른 갈래의 지난 결과는 읽지 않는다)
 # shellcheck disable=SC2086
-python3 "$here/summarize.py" "$out" $variants > "$out/summary.md" && cat "$out/summary.md"
+python3 "$here/summarize.py" "$out" $variants > "$out/summary.md" || fail=1
+cat "$out/summary.md"
+exit "$fail"

@@ -909,8 +909,10 @@ def test_lattice_swaps_only_the_gridbased_plugin_and_keeps_the_navfn_tolerance()
     assert block["tolerance"] == _planner(PARAMS)["tolerance"] == 0.05
     assert block["allow_unknown"] == _planner(PARAMS)["allow_unknown"]
     # 나머지는 Nav2 기본값: 다른 키를 넣지 않는다
+    # 제자리 회전 후 직진(NavFn + RotationShim과 같은 주행)이 되게 회전 벌점을 낮춘다
+    assert block["rotation_penalty"] == 0.5
     assert set(block) == {"plugin", "lattice_filepath", "allow_reverse_expansion", "tolerance",
-                          "allow_unknown"}
+                          "allow_unknown", "rotation_penalty"}
     assert data["planner_server"]["ros__parameters"]["planner_plugins"] == ["GridBased"]
     rest = copy.deepcopy(data)
     del rest["planner_server"]

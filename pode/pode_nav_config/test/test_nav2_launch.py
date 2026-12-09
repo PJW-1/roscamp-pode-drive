@@ -955,6 +955,7 @@ def test_global_planner_lattice_loads_smac_lattice_with_the_installed_primitives
     assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
     assert block["lattice_filepath"].endswith("params/lattice/diff_r015_res0025.json")
     assert block["tolerance"] == 0.05
+    assert block["rotation_penalty"] == 0.5
 
 
 def test_global_footprint_poly_with_zero_padding_reaches_the_planner_costmap():
