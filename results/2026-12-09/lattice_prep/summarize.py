@@ -11,6 +11,7 @@ import plan_time as pt  # noqa: E402
 
 VARIANTS = ("navfn", "lattice_pad0", "lattice_pad001")
 SHORT = {"navfn": "NavFn", "lattice_pad0": "L·0", "lattice_pad001": "L·0.01"}
+INCOMPLETE = set()
 
 
 def load(folder: Path) -> dict:
@@ -23,6 +24,10 @@ def load(folder: Path) -> dict:
             for r in rows:
                 r["ok"] = r["ok"] == "True"
             out[v] = rows
+            rc = folder / f"{v}.rc"
+            if not rc.exists() or rc.read_text().strip() != "0":
+                # plan_time이 끝까지 돌지 못한 갈래: 표에 불완전으로 적는다
+                INCOMPLETE.add(v)
     return out
 
 
@@ -43,7 +48,8 @@ def table(data: dict) -> str:
         failed = [leg for leg in legs if any(not r["ok"] for r in rows if r["leg"] == leg)]
         per_leg = [pt.summarize([r for r in rows if r["leg"] == leg])["length_m"] for leg in legs]
         total = sum(per_leg) if not any(math.isnan(x) for x in per_leg) else float("nan")
-        lines.append(f"| {SHORT[v]} | {s['calls']} | {s['fail']} | {len(failed)} | {_f(s['p50_ms'], '.1f')} | "
+        mark = " (불완전)" if v in INCOMPLETE else ""
+        lines.append(f"| {SHORT[v]}{mark} | {s['calls']} | {s['fail']} | {len(failed)} | {_f(s['p50_ms'], '.1f')} | "
                      f"{_f(s['p95_ms'], '.1f')} | {_f(max(ms) if ms else None, '.1f')} | {_f(total, '.3f')} |")
     head = " | ".join(f"길이 {SHORT[v]}" for v in vs) + " | " + " | ".join(f"p95 {SHORT[v]}" for v in vs)
     lines += ["", "## 다리별 (길이 m 중앙값, p95 ms, 실패는 `실패 n/호출`)", "",

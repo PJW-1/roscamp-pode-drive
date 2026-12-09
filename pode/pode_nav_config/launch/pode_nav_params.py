@@ -133,12 +133,16 @@ LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
 LATTICE_KEEP = ("tolerance", "allow_unknown")
 
 
-def with_planner(data: dict, planner: str, lattice_file: str) -> dict:
-    """planner가 lattice면 GridBased를 SmacPlannerLattice로 바꾼다(lattice_file = 움직임 조각 json)."""
+def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = False) -> dict:
+    """planner가 lattice면 GridBased를 SmacPlannerLattice로 바꾼다(lattice_file = 움직임 조각 json).
+    운반 로봇만 대상이라 청소 로봇(cleaner)과 함께면 거절한다."""
     if planner not in PLANNERS:
         raise ValueError(f"global_planner must be one of {PLANNERS}, got {planner!r}")
     if planner == "navfn":
         return data
+    if cleaner:
+        raise ValueError("global_planner:=lattice is for transport robots only, not the cleaner "
+                         "(follow_wall:=true)")
     if not lattice_file:
         raise ValueError("lattice needs a motion primitive file")
     server = data["planner_server"]["ros__parameters"]

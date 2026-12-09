@@ -141,13 +141,14 @@ class WithOverlays(Substitution):
             merge(data, _read(SHARE / "params" / "scan_filter.yaml"))
         if perform_substitutions(context, self._peers) == "true":
             with_peers(data, avoidance)
-        if perform_substitutions(context, self._follow_wall) == "true":
+        cleaner = perform_substitutions(context, self._follow_wall) == "true"
+        if cleaner:
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
         with_planner(data, perform_substitutions(context, self._planner).strip(),
-                     perform_substitutions(context, self._lattice_file).strip())
+                     perform_substitutions(context, self._lattice_file).strip(), cleaner)
         with_global_footprint(data, perform_substitutions(context, self._footprint).strip(),
                               perform_substitutions(context, self._padding))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",

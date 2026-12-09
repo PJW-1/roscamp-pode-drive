@@ -122,21 +122,34 @@ def measure(ns: str, planner_id: str, repeat: int, timeout_s: float, label: str,
                    "wall_ms": "", "length_m": "", "poses": 0}
             sent = client.send_goal_async(goal)
             rclpy.spin_until_future_complete(node, sent, timeout_sec=timeout_s)
+            if not sent.done():
+                # 수락 여부를 모르면 서버에 계산이 남았을 수 있어 뒤 호출이 섞인다: 여기서 그친다
+                row["error_msg"] = "send timeout (stopped)"
+                rows.append(row)
+                return _close(node, rows, stuck=True)
             handle = sent.result()
-            if handle is None or not handle.accepted:
-                row["error_msg"] = "not accepted or timeout"
+            if not handle.accepted:
+                row["error_msg"] = "not accepted"
                 rows.append(row)
                 leg_rows.append(row)
                 continue
             done = handle.get_result_async()
             rclpy.spin_until_future_complete(node, done, timeout_sec=timeout_s)
             row["wall_ms"] = round((time.monotonic() - t0) * 1000.0, 2)
-            answer = done.result()
-            if answer is None:
-                row["error_msg"] = "result timeout"
+            if not done.done():
+                # 시간을 넘긴 계획은 취소하고, 끝난 것을 본 뒤에만 다음 호출로 간다
+                cancel = handle.cancel_goal_async()
+                rclpy.spin_until_future_complete(node, cancel, timeout_sec=timeout_s)
+                rclpy.spin_until_future_complete(node, done, timeout_sec=timeout_s)
+                if not done.done():
+                    row["error_msg"] = "result timeout, cancel not confirmed (stopped)"
+                    rows.append(row)
+                    return _close(node, rows, stuck=True)
+                row["error_msg"] = "result timeout (canceled)"
                 rows.append(row)
                 leg_rows.append(row)
                 continue
+            answer = done.result()
             res = answer.result
             pts = [(p.pose.position.x, p.pose.position.y) for p in res.path.poses]
             row.update(error_code=res.error_code, error_msg=getattr(res, "error_msg", ""),
@@ -146,6 +159,13 @@ def measure(ns: str, planner_id: str, repeat: int, timeout_s: float, label: str,
             row["ok"] = res.error_code == 0 and len(pts) > 1
             rows.append(row)
             leg_rows.append(row)
+    return _close(node, rows)
+
+
+def _close(node, rows: list[dict], stuck: bool = False) -> list[dict]:
+    import rclpy
+    if stuck:
+        node.get_logger().error("a call did not finish: measurement stopped, later calls not run")
     node.destroy_node()
     rclpy.shutdown()
     return rows
@@ -181,6 +201,8 @@ def main(argv=None):
         w.writeheader()
         w.writerows(rows)
     print(report(rows))
+    if any(str(r["error_msg"]).endswith("(stopped)") for r in rows):
+        sys.exit(3)
 
 
 if __name__ == "__main__":

@@ -962,3 +962,8 @@ def test_global_footprint_poly_with_zero_padding_reaches_the_planner_costmap():
     glob = _global_costmap(node)
     assert glob["footprint"].startswith("[[0.040, 0.021]")
     assert glob["footprint_padding"] == 0.0
+
+
+def test_lattice_with_follow_wall_stops_the_launch():
+    with pytest.raises(ValueError, match="cleaner"):
+        _planner_node(global_planner="lattice", follow_wall="true")

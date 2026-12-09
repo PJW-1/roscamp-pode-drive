@@ -974,3 +974,10 @@ def test_the_primitive_file_is_diff_drive_at_2_5_cm_with_in_place_turns_and_no_r
         heading = angles[prim["start_angle_index"]]
         # 끝점이 시작 방향 앞쪽(후진 없음)
         assert (x1 - x0) * math.cos(heading) + (y1 - y0) * math.sin(heading) >= -1e-9, prim["trajectory_id"]
+
+
+def test_lattice_on_the_cleaner_is_refused():
+    # 운반 로봇만: 청소 로봇(follow_wall)과 함께면 launch가 멈춘다
+    with pytest.raises(ValueError, match="cleaner"):
+        owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json", cleaner=True)
+    assert owners.with_planner(copy.deepcopy(PARAMS), "navfn", "", cleaner=True) == PARAMS

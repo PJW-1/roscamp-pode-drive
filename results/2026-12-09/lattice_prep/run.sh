@@ -9,12 +9,31 @@ repeat=${1:-20}
 out=${OUT:-$HOME/gz_runs/lattice-prep-1209}
 case ${ROS_DOMAIN_ID:-} in ''|6|81|84) echo "use simenv.sh <sim domain> first"; exit 2 ;; esac
 [ "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" = LOCALHOST ] || { echo "need LOCALHOST discovery"; exit 2; }
+# 디스커버리 서버 · 정적 피어가 남아 있으면 도메인이 달라도 실물 망과 섞일 수 있다
+for var in ROS_DISCOVERY_SERVER ROS_STATIC_PEERS ROS_SUPER_CLIENT; do
+  [ -z "${!var:-}" ] || { echo "$var is set: use simenv.sh"; exit 2; }
+done
 # 실물 토픽이 보이면 멈춘다
 if ros2 topic list 2>/dev/null | grep -q '^/pode'; then
   echo "pode topics visible on domain $ROS_DOMAIN_ID: stop"; exit 3
 fi
 mkdir -p "$out" || exit 1
+pg=
+# 내가 띄운 launch 그룹만 끈다(도중에 끊겨도)
+cleanup() {
+  [ -n "$pg" ] || return 0
+  kill -INT -- "-$pg" 2>/dev/null
+  for _ in $(seq 20); do kill -0 "$pg" 2>/dev/null || break; sleep 0.5; done
+  kill -KILL -- "-$pg" 2>/dev/null
+  wait "$pg" 2>/dev/null
+  pgrep -g "$pg" > /dev/null && { echo "leftover processes in group $pg"; pg=; return 1; }
+  pg=
+}
+trap 'cleanup; exit 130' INT TERM
+trap cleanup EXIT
 for v in ${VARIANTS:-navfn lattice_pad0 lattice_pad001}; do
+  # 지난 판의 결과가 이번 판으로 읽히지 않게 지운다
+  rm -f "$out/$v.csv" "$out/$v.table.md" "$out/$v.rss" "$out/$v.rc"
   python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml" || exit 1
   setsid ros2 launch "$here/bench.launch.py" params:="$out/$v.params.yaml" > "$out/$v.launch.log" 2>&1 < /dev/null &
   pg=$!
@@ -31,16 +50,13 @@ for v in ${VARIANTS:-navfn lattice_pad0 lattice_pad001}; do
     [ -z "$pp" ] || echo "rss_kb_before $(ps -o rss= -p "$pp")" > "$out/$v.rss"
     python3 "$repo/tools/real_pode/plan_time.py" --ns pode1 --repeat "$repeat" --label "$v" \
       --out "$out/$v.csv" > "$out/$v.table.md" 2> "$out/$v.plan_time.log"
-    echo "$v plan_time rc=$?"
+    rc=$?
+    echo "$rc" > "$out/$v.rc"
+    echo "$v plan_time rc=$rc"
     [ -z "$pp" ] || echo "rss_kb_after $(ps -o rss= -p "$pp")" >> "$out/$v.rss"
   else
     echo "$v planner_server not active in 60 s"
   fi
-  # 내가 띄운 launch 그룹만 끈다
-  kill -INT -- "-$pg" 2>/dev/null
-  for _ in $(seq 20); do kill -0 "$pg" 2>/dev/null || break; sleep 0.5; done
-  kill -KILL -- "-$pg" 2>/dev/null
-  wait "$pg" 2>/dev/null
-  pgrep -g "$pg" > /dev/null && { echo "leftover processes in group $pg"; exit 4; }
+  cleanup || exit 4
 done
 python3 "$here/summarize.py" "$out" > "$out/summary.md" && cat "$out/summary.md"
