@@ -15,7 +15,7 @@ FleetManager가 이 클래스를 하나 만들어 아래 입력 함수를 부르
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fleet_core.common.commands import (
     CANCELED,
@@ -104,6 +104,8 @@ class _Bound:
     missing_before_abort: dict[str, int] | None = None  # 강제 종료 표시 전의 missing(되돌릴 값)
     # 관리자 force_partial로 담은 만큼만 출고하는지. 켜지면 끝 보고가 PARTIAL, end_reason FORCED_PARTIAL
     forced: bool = False
+    # 지금 담기 목표로 팔에 요청한 품목별 수(_remaining 값). RECOGNITION_SHORT 사건의 need에 쓴다.
+    asked_items: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -328,6 +330,15 @@ class OrderOrchestrator:
                 # 재시도 여부는 ArmJobs가 정한다(NOT_READY만). 여기서는 알리기만 하고 missing은
                 # 건드리지 않는다.
                 self._out.append(ArmFailedCmd(report.robot))
+                if report.reason == "RECOGNITION_ERROR":
+                    # U-13: 요청한 수와 못 담은 수를 사건으로 남긴다. 이 수는 확정된 missing
+                    # (DB qty_missing)이 아니므로 b.missing에 넣지 않는다.
+                    def fmt(d):
+                        return " ".join(f"{k}={v}" for k, v in sorted(d.items()))
+                    self._out.append(EventOut(
+                        "WARN", "RECOGNITION_SHORT",
+                        f"{b.order_id}: need {fmt(b.asked_items)}, short {fmt(report.missing)}",
+                        report.robot))
         elif isinstance(report, ArmFillProgress):
             b = rec.order
             # asked fill일 때만: 결과로 progress를 비운 뒤 늦게 온 진행이 되살아나 placed를 두 번
@@ -345,8 +356,15 @@ class OrderOrchestrator:
             # 두어 step이 다시 묻지 않게 한다. missing은 order.missing만 싣는다(팔 결과의 missing
             # 확정은 [보충 불가]라 2차). 풀 길이는 1차에 없다.
             rec.asked = ASK_PAUSED
-            if rec.order is not None:
-                self._report_trip(report.robot, TRIP_FILLING_PAUSE, report.reason)
+            b = rec.order
+            if b is not None:
+                # C-03: 인식 부족인데 하나도 못 담았으면 Pode를 붙잡아 두지 않고 재배정 대기로
+                # 보낸다(담은 합계 = placed + progress). 그 밖에는 Pode 작업대 대기다.
+                if (report.reason == "RECOGNITION_ERROR"
+                        and sum(b.placed.values()) + sum(b.progress.values()) == 0):
+                    self._park(report.robot, report.reason)
+                else:
+                    self._report_trip(report.robot, TRIP_FILLING_PAUSE, report.reason)
         elif isinstance(report, ArmFillPlaced):
             # 팔 관제 합의 ⑪: 팔 재시작으로 목표가 사라졌다. 담은 수는 바로 더해 이후 고장 ·
             # 보류에도 빠지지 않게 한다. 담기를 묻고 있거나(fill) 일시 중지(paused)였던 로봇만: 그
@@ -617,6 +635,7 @@ class OrderOrchestrator:
         self._holds.pop(b.order_id, None)
         rec.order = None
         rec.held = ""
+        rec.asked = ""  # 작업대 대기(paused)에서 온 길도 비운다
         rec.stage = ""
         self._out.append(ReleaseCmd(robot))
 
@@ -749,6 +768,7 @@ class OrderOrchestrator:
             if not b.reported_filling:
                 b.reported_filling = True
                 self._report_trip(robot, TRIP_FILLING)
+            b.asked_items = dict(remaining)
             self._out.append(ArmFillCmd(robot, self._work, b.order_id, remaining))
             return
         self._finish_fill(robot)

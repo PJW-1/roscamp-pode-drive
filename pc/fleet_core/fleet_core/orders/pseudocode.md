@@ -4,7 +4,7 @@
 길, 구역, 도킹은 교통 층이 맡고 팔 goal의 시간 초과와 재시도는 ArmJobs가 맡는다.
 주문 코어는 입력 함수로만 듣고 `take_output()`으로만 말한다. 명령은 모두 `common/commands.py`에 있다.
 
-동작 기준은 설계 v2.4(주문 보류, 2026-11-19)다. 보고 상태 가운데 끝은 SHIPPED, PARTIAL, CANCELED 셋이다.
+동작 기준은 설계 v2.4(주문 보류, 2026-11-19)다. 2026-12-09(C-03)에 `resume_fill` · 뺀 수 이어받기 · 0개 인식 부족 재배정 대기 · `RECOGNITION_SHORT`를 더했다. 보고 상태 가운데 끝은 SHIPPED, PARTIAL, CANCELED 셋이다.
 HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 다시 배정하지 않는다.
 - `ARM_FAULT` 보류: 주문이 로봇에 묶인 채로 운영자의 강제 출고나 치움을 기다린다.
 - `ROBOT_FAULT` 보류: 주문은 로봇에서 이미 떨어졌고 강제 출고도 거절한다. 주문판에서 그 id가 빠질 때까지 보류로 남는다.
@@ -175,6 +175,14 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - `abort_trip`: 담은 것이 있으면 일부 출고(`OPERATOR_ABORT`), 0개면 취소(`CANCELED`, `OPERATOR_ABORT`).
     - `force_partial`: 담은 것이 있으면 일부 출고(`FORCED_PARTIAL`), 0개면 재배정 대기(`_park`).
   - 그 밖의 상태는 `ORDER_STATE`로 거절한다(재시작 보류 `FLEET_RESTART` 포함).
+  - `resume_fill`([담기 재개] · [보충 불가], C-03)은 두 갈래다. 둘 다 `mark_missing`(관리자가 못 담는다고 표시한 수)을 확정된 뺀 수 `b.missing`에 더한다.
+    - 재배정 대기 건: `_parked`에서 꺼내 뺀 수를 `_carry_missing[주문 id]`에 두고, 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`로 접수됨에 되돌린다. 다음에 어느 Pode에 묶여도 `_bind`가 `_carry_missing`을 새 `_Bound.missing`으로 이어받아 줄인 수만 요청한다. 다 뺐으면 끝 보고만 낸다(로봇 명령 없음).
+    - Pode 작업대 대기(`asked == paused`) 건: 같은 로봇에서 `asked`를 비워 다음 `step`이 줄인 수만 다시 묻게 한다. 남은 것이 없으면 출고로 간다.
+    - 첫 담기 전에 치운 다시 묶인 Pode(`on_robot_removed`, 담은 것 0개)도 `b.missing`을 `_carry_missing`에 되돌리고 접수됨 보고에 싣는다.
+  - 재배정 대기 `_park(robot, reason)`의 사유 기본값은 `ARM_FAULT`이고, 0개 인식 부족에서는 `RECOGNITION_ERROR`를 싣는다. 보고의 missing은 `b.missing`이며 기록(`_parked`)에 남아 꺼낼 때 이어진다. 작업대 대기에서 온 길이라 `asked`도 비운다.
+  - 담기 실패 결과(`ArmFillResult`)의 `reason == RECOGNITION_ERROR`이면 `EventOut(WARN, RECOGNITION_SHORT, "주문 id: need 품목=수 …, short 품목=수 …", robot)`을 낸다(품목 이름순, 0개 · 1개 이상 모두). need는 담기 요청 때 `b.asked_items`에 둔 `_remaining` 값, short는 결과의 `missing`이다. 이 수는 확정된 뺀 수가 아니라 `b.missing`에 넣지 않는다.
+  - `ArmFillPaused`의 사유가 `RECOGNITION_ERROR`이고 담은 합계(placed + progress)가 0이면 `_park(robot, RECOGNITION_ERROR)`(`ArmResetCmd`, 로봇 없는 `FILLING_PAUSE`, `ReleaseCmd`). 1개 이상이거나 다른 사유면 `asked = paused`와 `FILLING_PAUSE` 보고(Pode 작업대 대기)다.
+  - 모든 운반 건 보고(FILLING · FILLING_PAUSE · RECEIVED · TRANSPORTING 등)가 확정된 뺀 수 `b.missing`을 `missing`으로 싣는다.
   - 재배정 대기 `_park(robot)`(H-6): `ArmResetCmd(robot)`, 로봇 없는 `ReportTrip(FILLING_PAUSE, 담은 수, 사유 ARM_FAULT)`, 주문을 `_parked`로 옮기고 보류 기록 · 로봇의 주문 · stage를 비운 뒤 `ReleaseCmd(robot)`로 Pode를 푼다. 주문은 끝나지 않았으므로 최종 집합에 넣지 않는다. 접수됨으로 되돌리지 않아 같은 Pode에 바로 다시 묶이지 않는다(12-04 R-2). 브리지는 이 보고의 `HELD → FILLING_PAUSE`를 로봇 빈 값일 때만 받는다(`transitions.rejection`, SB-03).
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.
   `ArmResetCmd(robot, forget=True)`. basket이 `NONE`이면 1단계대로 빈 바구니를 받으러 간다.

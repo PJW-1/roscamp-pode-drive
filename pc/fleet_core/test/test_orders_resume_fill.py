@@ -10,6 +10,7 @@ from fleet_core.common.commands import (
     ArmResetCmd,
     ArmSwapCmd,
     DispatchCmd,
+    EventOut,
     OrderRecord,
     ReleaseCmd,
     ReportOrderCmd,
@@ -251,3 +252,70 @@ def test_canceled_after_a_paused_mark_missing_frees_the_robot_for_the_next_order
     o.take_output()
     o.step("r1")
     assert ArmFillCmd("r1", "WORK", "T-2", {"B": 1}) in o.take_output()
+
+
+def test_recognition_error_with_nothing_placed_parks_the_order():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillResult("r1", False, {}, reason="RECOGNITION_ERROR", missing={"A": 1}))
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "RECOGNITION_ERROR", ""))
+    out = o.take_output()
+    assert ReportTripCmd("T-1", "", "FILLING_PAUSE", {}, {}, "RECOGNITION_ERROR") in out
+    assert ArmResetCmd("r1") in out and ReleaseCmd("r1") in out
+    assert o.parked_orders() == ["T-1"]
+    assert o._robots["r1"].asked == ""
+
+
+def test_recognition_error_after_something_placed_waits_at_the_station():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, reason="RECOGNITION_ERROR", missing={"A": 1}))
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "RECOGNITION_ERROR", ""))
+    out = o.take_output()
+    assert ReportTripCmd("T-1", "r1", "FILLING_PAUSE", {"A": 1}, {}, "RECOGNITION_ERROR") in out
+    assert not any(isinstance(c, ReleaseCmd) for c in out)
+    assert o.parked_orders() == []
+    assert o._robots["r1"].asked == "paused"
+
+
+def test_pick_failed_with_nothing_placed_waits_at_the_station():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillResult("r1", False, {}, reason="PICK_FAILED"))
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "PICK_FAILED", ""))
+    out = o.take_output()
+    assert not any(isinstance(c, ReleaseCmd) for c in out)
+    assert o.parked_orders() == []
+    assert o._robots["r1"].asked == "paused"
+
+
+def test_recognition_short_event_lists_need_and_short():
+    for placed in ({}, {"A": 1}):
+        o = filling(OrderRecord("T-1", {"A": 2}))
+        o.on_arm_report(ArmFillResult("r1", False, dict(placed), reason="RECOGNITION_ERROR",
+                                      missing={"A": 1}))
+        assert EventOut("WARN", "RECOGNITION_SHORT", "T-1: need A=2, short A=1", "r1") in o.take_output()
+    o = filling(OrderRecord("T-1", {"B": 1, "A": 2}))
+    o.on_arm_report(ArmFillResult("r1", False, {}, reason="RECOGNITION_ERROR", missing={"B": 1, "A": 1}))
+    assert EventOut("WARN", "RECOGNITION_SHORT", "T-1: need A=2 B=1, short A=1 B=1", "r1") in o.take_output()
+    # 성공 결과 · 다른 사유에는 사건이 없다
+    for res in (ArmFillResult("r1", True, {"A": 2}), ArmFillResult("r1", False, {}, reason="PICK_FAILED")):
+        o = filling(OrderRecord("T-1", {"A": 2}))
+        o.on_arm_report(res)
+        assert not any(isinstance(c, EventOut) and c.code == "RECOGNITION_SHORT" for c in o.take_output())
+
+
+def test_recognition_short_missing_is_not_confirmed_as_missing():
+    o = filling(OrderRecord("T-1", {"A": 2}))
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, reason="RECOGNITION_ERROR", missing={"A": 1}))
+    assert o._robots["r1"].order.missing == {}
+
+
+def test_repark_keeps_the_marked_missing():
+    o = parked()
+    o.on_trip_command("resume_fill", "T-1", {"B": 1})
+    o.take_output()
+    rebind(o)
+    o.on_arm_report(ArmFillResult("r1", False, {}, reason="RECOGNITION_ERROR", missing={"A": 2}))
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "RECOGNITION_ERROR", ""))
+    out = o.take_output()
+    assert ReportTripCmd("T-1", "", "FILLING_PAUSE", {}, {"B": 1}, "RECOGNITION_ERROR") in out
+    assert o.on_trip_command("resume_fill", "T-1", {}) == (True, "", "")
+    assert o.take_output() == [ReportTripCmd("T-1", "", "RECEIVED", {}, {"B": 1})]
