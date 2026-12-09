@@ -1,0 +1,2 @@
+# V2_oe3는 16:47에 끝남. 17:05 청소 판에 양보하려고 사슬을 멈춰서, 남은 칸만(plan_V2.txt와 같은 줄)
+V2_e3box docs/mppi_sim_tune_2026-12-02/e3_box.yaml e3_box "FollowPathGoal FollowPathMPPI_G_settle_A2_40 FollowPathMPPI_G_settle_A2_30 FollowPathMPPI_G_settle_A2p" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V2.yaml
