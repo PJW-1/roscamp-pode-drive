@@ -49,9 +49,9 @@
 | `tfix` ③ | pode1 · pode2, 주문 2 | (1.20, 0.882) 급행 차선(W_X -> O_X, follow_path) 가운데, 차선을 막음 | 판 처음 | `ORDER_SHIPPED` 2 |
 | `tnav` ④ | pode1 · pode2, 주문 2 | (0.86, 0.1375): E-3 -> Q2(nav_goal) 다리가 카트와 진열대 사이 0.1765 m 통로를 지나야 함 | 판 처음 | `ORDER_SHIPPED` 2 |
 
-칸: `main`(설치본 기본값, 덮어쓰기 금지), `new`(`FLEET_PARAM_OVERRIDES`, `PODE_FSM_OVERRIDES`, `GZ_LAUNCH_EXTRA`, `run_cell.sh` 머리말). 두 칸 모두 관제 값 `clean_max_laps: 1`, `clean_edge_every: 0`(12-09와 같다). 청소 장면 launch 인자는 `lapm` 칸과 같다.
+칸: `main`(설치본 기본값, 덮어쓰기 금지), `new`(`FLEET_PARAM_OVERRIDES`, `PODE_FSM_OVERRIDES`, `PODE_FSM_ROBOTS`, `GZ_LAUNCH_EXTRA`, `run_cell.sh` 머리말). 두 칸 모두 관제 값 `clean_max_laps: 1`, `clean_edge_every: 0`(12-09와 같다). 청소 장면 launch 인자는 `lapm` 칸과 같다.
 
-`PODE_FSM_OVERRIDES`: main `gz.launch.py`는 pode_fsm 인자로 `fsm_follow_watch_s` · `fsm_follow_resend_max` · `fsm_loc_trust` · `fsm_loc_trust_recover`만 받는다. 이 넷은 그 인자로 넘기고, 그 밖의 키는 launch 인자 `fsm_overrides:=키=값,...`(이름은 `PODE_FSM_ARG`)로 모아 넘긴다. 설치본 `gz.launch.py`가 그 인자를 선언하지 않으면 판을 띄우지 않고 멈춘다(받는 코드는 주 세션 몫).
+`PODE_FSM_OVERRIDES`: main `gz.launch.py`는 pode_fsm 인자로 `fsm_follow_watch_s` · `fsm_follow_resend_max` · `fsm_loc_trust` · `fsm_loc_trust_recover`만 받는다. 이 넷은 그 인자로 넘기고, 그 밖의 키는 빈칸으로 이어 launch 인자 한 개 `fsm_set:="키=값 키=값"`으로 넘긴다. `PODE_FSM_ROBOTS="pode1,pode2"`를 주면 `fsm_set_robots:=`로 받을 로봇을 고른다. 설치본 `gz.launch.py`가 쓰는 인자(`fsm_set`, 주면 `fsm_set_robots`)를 선언하지 않으면 판을 띄우지 않고 멈춘다(받는 코드는 주 세션 몫). 값은 영문 · 숫자 · `_ . -`만 받는다.
 
 판정(`rs_judge.py`, 셈은 `ahead_judge.py`와 같다):
 

@@ -370,6 +370,25 @@ def run_cell(*args, **env):
                           env={**os.environ, "DRY_RUN": "1", "CODE": "test", **env})
 
 
+def test_run_cell_passes_pode_fsm_keys_as_one_fsm_set_arg(tmp_path):
+    gzl = tmp_path / "fleet_gz_sim/share/fleet_gz_sim/launch"
+    gzl.mkdir(parents=True)
+    (tmp_path / "p.yaml").write_text("clean_max_laps: 0\nclean_edge_every: 3\n")
+    env = dict(BUILD_DIR=str(tmp_path), PARAMS_SRC=str(tmp_path / "p.yaml"), RUNS_DIR=str(tmp_path / "runs"),
+               PODE_FSM_OVERRIDES="rotate_guard=true loc_trust=0.5 guard_d=0.2", PODE_FSM_ROBOTS="pode1,pode2")
+    (gzl / "gz.launch.py").write_text('DeclareLaunchArgument("fsm_set")\n')
+    r = run_cell("tnav", "new", "1", **env)
+    assert r.returncode == 1 and "launch arg fsm_set_robots is not declared" in r.stdout, r.stdout + r.stderr
+    (gzl / "gz.launch.py").write_text('DeclareLaunchArgument("fsm_set")\nDeclareLaunchArgument("fsm_set_robots")\n')
+    r = run_cell("tnav", "new", "1", **env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "fsm_loc_trust:=0.5 fsm_set:=rotate_guard=true guard_d=0.2 fsm_set_robots:=pode1,pode2" in r.stdout
+    r = run_cell("tnav", "main", "1", **{**env, "PODE_FSM_OVERRIDES": ""})
+    assert r.returncode == 2 and "cell main takes no overrides" in r.stdout
+    r = run_cell("tnav", "new", "1", **{**env, "PODE_FSM_ROBOTS": "pode1;x"})
+    assert r.returncode == 2 and "bad PODE_FSM_ROBOTS" in r.stdout
+
+
 def test_run_cell_main_refuses_overrides_and_bad_entries():
     r = run_cell("cartn", "main", "1", FLEET_PARAM_OVERRIDES="clean_box_skip=true")
     assert r.returncode == 2 and "cell main takes no overrides" in r.stdout

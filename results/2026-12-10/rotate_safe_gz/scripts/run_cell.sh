@@ -7,9 +7,10 @@
 #     FLEET_PARAM_OVERRIDES="키=값 ..."  관제 파라미터 사본에서 바꿀 키(원본에 없는 키면 멈춤, 공통 값
 #                                        clean_max_laps · clean_edge_every는 바꿀 수 없음)
 #     PODE_FSM_OVERRIDES="키=값 ..."     pode_fsm 파라미터. gz.launch.py에 이미 있는 follow_watch_s · follow_resend_max ·
-#                                        loc_trust · loc_trust_recover는 fsm_<키>:=값으로, 그 밖은 모아 launch 인자
-#                                        <PODE_FSM_ARG>:=키=값,키=값(기본 PODE_FSM_ARG=fsm_overrides)으로 넘긴다.
-#                                        설치본 gz.launch.py가 그 인자를 선언하지 않으면 멈춘다(main 코드에는 없음)
+#                                        loc_trust · loc_trust_recover는 fsm_<키>:=값으로, 그 밖은 빈칸으로 이어 launch 인자
+#                                        한 개 fsm_set:="키=값 키=값"으로 넘긴다.
+#                                        설치본 gz.launch.py가 fsm_set을 선언하지 않으면 멈춘다(main 코드에는 없음)
+#     PODE_FSM_ROBOTS="pode1,pode2"      fsm_set을 받을 로봇(launch 인자 fsm_set_robots, 비우면 launch 기본값)
 #     GZ_LAUNCH_EXTRA="이름:=값 ..."     launch 인자 덧붙임(예: cleaner_ahead_stop:=true cleaner_ahead_footprint:=true)
 #   무거운 작업 잠금(HEAVY_LOCK) · gz.lock을 이 묶음 단위로 쥐고, 판마다 메모리 · precheck · GPU · RTF를 wrapper.log에 적는다.
 #   칸 new는 판마다 rs_judge.py --early로 같은 항목이 두 판 깨졌는지 보고, 깨졌으면 STOP_<장면>_new를 쓰고 멈춘다.
@@ -40,8 +41,8 @@ for r in ${ROBOTS//,/ }; do TOPICS="$TOPICS /$r/state /$r/sim/truth /$r/cmd_vel 
 ok_kv() { case $1 in *=*) ;; *) return 1 ;; esac; case $1 in *[!A-Za-z0-9_.=-]*|=*|*=) return 1 ;; esac; }
 EXTRA_LAUNCH=(); PARAM_EXTRA=""; PARAM_DIFF=""
 if [ "$CELL" = main ]; then
-  [ -z "${FLEET_PARAM_OVERRIDES:-}${PODE_FSM_OVERRIDES:-}${GZ_LAUNCH_EXTRA:-}" ] \
-    || { echo "cell main takes no overrides (FLEET_PARAM_OVERRIDES, PODE_FSM_OVERRIDES, GZ_LAUNCH_EXTRA)"; exit 2; }
+  [ -z "${FLEET_PARAM_OVERRIDES:-}${PODE_FSM_OVERRIDES:-}${PODE_FSM_ROBOTS:-}${GZ_LAUNCH_EXTRA:-}" ] \
+    || { echo "cell main takes no overrides (FLEET_PARAM_OVERRIDES, PODE_FSM_OVERRIDES, PODE_FSM_ROBOTS, GZ_LAUNCH_EXTRA)"; exit 2; }
 else
   for kv in ${FLEET_PARAM_OVERRIDES:-}; do
     ok_kv "$kv" || { echo "bad FLEET_PARAM_OVERRIDES entry: $kv"; exit 2; }
@@ -54,9 +55,14 @@ else
   for kv in ${PODE_FSM_OVERRIDES:-}; do
     ok_kv "$kv" || { echo "bad PODE_FSM_OVERRIDES entry: $kv"; exit 2; }
     case $FSM_LAUNCH_KEYS in *" ${kv%%=*} "*) EXTRA_LAUNCH+=("fsm_${kv%%=*}:=${kv#*=}") ;;
-      *) fsm_rest="${fsm_rest:+$fsm_rest,}$kv" ;; esac
+      *) fsm_rest="${fsm_rest:+$fsm_rest }$kv" ;; esac
   done
-  [ -n "$fsm_rest" ] && EXTRA_LAUNCH+=("${PODE_FSM_ARG:-fsm_overrides}:=$fsm_rest")
+  [ -n "$fsm_rest" ] && EXTRA_LAUNCH+=("fsm_set:=$fsm_rest")
+  if [ -n "${PODE_FSM_ROBOTS:-}" ]; then
+    case $PODE_FSM_ROBOTS in *[!A-Za-z0-9_,]*) echo "bad PODE_FSM_ROBOTS: $PODE_FSM_ROBOTS"; exit 2 ;; esac
+    [ -n "$fsm_rest" ] || { echo "PODE_FSM_ROBOTS needs PODE_FSM_OVERRIDES keys for fsm_set"; exit 2; }
+    EXTRA_LAUNCH+=("fsm_set_robots:=$PODE_FSM_ROBOTS")
+  fi
   for a in ${GZ_LAUNCH_EXTRA:-}; do
     case $a in *:=*) ;; *) echo "bad GZ_LAUNCH_EXTRA entry: $a"; exit 2 ;; esac
     EXTRA_LAUNCH+=("$a")
@@ -67,8 +73,10 @@ prepare || exit 1
 # pode_fsm 덮어쓰기를 받는 launch 인자가 설치본에 있는가(없으면 ros2 launch가 모르는 인자를 말없이 버린다)
 if [ -n "${fsm_rest:-}" ]; then
   GZL=$BUILD_DIR/fleet_gz_sim/share/fleet_gz_sim/launch/gz.launch.py
-  grep -q "\"${PODE_FSM_ARG:-fsm_overrides}\"" "$GZL" 2>/dev/null \
-    || { echo "launch arg ${PODE_FSM_ARG:-fsm_overrides} is not declared in $GZL: pode_fsm keys ($fsm_rest) cannot be passed"; exit 1; }
+  for arg in fsm_set ${PODE_FSM_ROBOTS:+fsm_set_robots}; do
+    grep -q "\"$arg\"" "$GZL" 2>/dev/null \
+      || { echo "launch arg $arg is not declared in $GZL: pode_fsm keys ($fsm_rest) cannot be passed"; exit 1; }
+  done
 fi
 KEY=${SCENE}_$CELL
 done_dirs() {
