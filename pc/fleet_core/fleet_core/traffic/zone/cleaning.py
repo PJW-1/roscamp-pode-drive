@@ -140,6 +140,7 @@ class CleanJob:
     hold_since: float | None = None
     hold_mark: tuple | None = None  # 쥔 때의 (청소 로봇 자리, 운반 로봇 자리)
     hold_moved: bool = False
+    hold_home: float | None = None  # 쥔 채 집으로 가기 시작한 시각
     dead_mark: tuple | None = None
     dead_since: float | None = None
 
@@ -1128,15 +1129,15 @@ class Cleaning:
 
     def _clean_hold_watch(self, m, job, now: float) -> bool:
         """쥔 지점: 청소 로봇이 그 운반 로봇의 길에서 벗어나거나 그 로봇이 그 지점을 더는 지나지 않으면 놓는다
-        (집으로 가는 중에도 같다). 교착 감시: clean_deadlock_s 넘게 그 로봇을 세운 채 길에서 못 벗어나면 놓고
-        집으로 간다(집으로 갔으면 True)."""
+        (집으로 가는 중에도 같다, 그때는 clean_deadlock_s 뒤 놓는다). 교착 감시: clean_deadlock_s 넘게 그 로봇을
+        세운 채 길에서 못 벗어나면 쥔 채 집으로 간다(집으로 갔으면 True)."""
         node = job.hold_node
         if not node:
             return False
         other = self._robots.get(job.hold_for)
         why = ""
-        if job.stage not in (LINES, BACK, EDGE):
-            why = "no longer cleaning lines"
+        if job.stage == HOME:
+            why = "at home"
         elif self.grants.node_holder(node) != m.name:
             why = "no longer held"
         elif other is None or other.route is None or node not in other.route.nodes_left():
@@ -1147,7 +1148,13 @@ class Cleaning:
             self._clean_hold_drop(m, job, why)
             return False
         if job.homing:
-            return False  # 이미 집으로 가는 중: 길에서 벗어나면 위에서 놓는다
+            # 이미 집으로 가는 중: 길에서 벗어나면 위에서 놓는다. 집 다리를 못 보내 갇혀도 끝없이 세우지 않는다
+            if job.hold_home is None:
+                job.hold_home = now
+            if now - job.hold_home >= self.params.clean_deadlock_s:
+                self._clean_hold_drop(m, job, f"still in its way {now - job.hold_home:.0f} s "
+                                      "after going home")
+            return False
         here, there = job.hold_mark
         if (math.dist(here, (m.x, m.y)) > DEADLOCK_MOVE_M
                 or math.dist(there, (other.x, other.y)) > DEADLOCK_MOVE_M):
@@ -1174,6 +1181,7 @@ class Cleaning:
         if not node:
             return
         job.hold_node, job.hold_since, job.hold_mark, job.hold_moved = "", None, None, False
+        job.hold_home = None
         if self.grants.node_holder(node) != m.name:
             return
         if release and not (job.goal_id is not None and job.leg is not None

@@ -521,22 +521,37 @@ def test_going_home_keeps_the_held_point_until_out_of_the_way(monkeypatch):
     t, job = w.t, w.job
     c = t._robots[CLEANER_NAME]
     t._clean_go_home(c, job, "test", "")
-    w.out += t.take_output()
-    homes = len(w.events("CLEAN_HOME"))
     assert job.homing
     assert not t._clean_hold_watch(c, job, w.now)
     assert job.hold_node == node and t.grants.node_holder(node) == CLEANER_NAME
-    # 이미 집으로 가는 중이면 시간 상한으로 다시 집으로 보내지 않는다
-    w.now += w.params.clean_deadlock_s + 1.0
+    # 집 자리로 들어가는 단계도 아직 그 길 위면 쥔다
+    job.stage = "bay_in"
     assert not t._clean_hold_watch(c, job, w.now)
-    w.out += t.take_output()
-    assert len(w.events("CLEAN_HOME")) == homes and not w.events("CLEAN_DEADLOCK")
+    assert job.hold_node == node
     x, y = w.pos[CLEANER_NAME]
     w.pos[CLEANER_NAME] = (x, y + 0.6)
     w.report()
     t._clean_hold_watch(c, job, w.now)
     assert job.hold_node == ""
     assert t.grants.node_holder(node) != CLEANER_NAME or node in job.leg.nodes
+
+
+def test_going_home_lets_go_after_clean_deadlock_s_without_sending_home_again(monkeypatch):
+    w, node, _ = _holding(monkeypatch)
+    t, job = w.t, w.job
+    c = t._robots[CLEANER_NAME]
+    t._clean_go_home(c, job, "test", "")
+    w.out += t.take_output()
+    homes = len(w.events("CLEAN_HOME"))
+    start, limit = w.now, w.params.clean_deadlock_s
+    assert not t._clean_hold_watch(c, job, start)
+    # 집 다리를 못 보내 그 자리에 갇혀도 운반 로봇을 끝없이 세우지 않는다
+    assert not t._clean_hold_watch(c, job, start + limit - 0.5)
+    assert job.hold_node == node
+    assert not t._clean_hold_watch(c, job, start + limit + 0.5)
+    w.out += t.take_output()
+    assert job.hold_node == "" and "after going home" in w.events("CLEAN_HOLD_END")[-1].detail
+    assert len(w.events("CLEAN_HOME")) == homes and not w.events("CLEAN_DEADLOCK")
 
 
 def test_a_transport_still_driving_to_its_wait_point_is_a_meeting(monkeypatch):
