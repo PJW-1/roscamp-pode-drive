@@ -1,5 +1,6 @@
 """판정 도구 · 실행 스크립트 함수 시험(합성 입력, Gazebo 없이). python3 -m pytest test_judges.py"""
 import json
+import re
 import subprocess
 import sys
 import time
@@ -498,6 +499,39 @@ def test_pre_run_memory_wait_lets_go_and_precheck_gets_no_lock_fd(tmp_path):
     log = (tmp_path / "wrapper.log").read_text()
     assert "rc=0" in r.stdout and "free-while-waiting" in r.stdout, r.stdout + r.stderr
     assert "PRECHECK-HAS-FD9" not in log and "precheck rc=0" in log
+
+
+def test_lock_pause_with_a_limit_gives_up_without_the_lock(tmp_path):
+    # 앞 판의 gz sim이 2분 넘게 남는 경우와 같은 꼴: 상한을 넘으면 1, 잠금은 쥐지 않은 채
+    r, _ = lock_lib(tmp_path, "pgrep() { return 1; }; batch_lock; pgrep() { return 0; }; "
+                              "lock_pause '[box_1] another gz sim runs:' 2; echo rc=$?; "
+                              "flock -n \"$LOCK\" true && echo not-held")
+    assert "rc=1" in r.stdout and "still not free after 2 s" in r.stdout, r.stdout + r.stderr
+    assert "not-held" in r.stdout
+
+
+def test_parent_regains_the_lock_a_child_let_go_of(tmp_path):
+    # 자식이 잠금을 놓고 기다리다 끝났고 그 사이 남이 쥐었다: 부모는 남이 놓을 때까지 쥐지 않고 기다린 뒤 다시 쥔다
+    lock = tmp_path / "gz.lock"
+    child = f"flock -u 9; (flock -n '{lock}' sleep 2 &); sleep 0.3"
+    t0 = time.time()
+    r, _ = lock_lib(tmp_path, f"pgrep() {{ return 1; }}; batch_lock; bash -c \"{child}\"; "
+                              "lock_regain '[narrow fleet8]'; echo regained; "
+                              "flock -n \"$LOCK\" true && echo outside-got-it")
+    assert time.time() - t0 >= 1.5 and "regained" in r.stdout, r.stdout + r.stderr
+    assert "released while waiting" in r.stdout and "taken again" in r.stdout
+    assert "outside-got-it" not in r.stdout
+
+
+def test_child_retakes_a_lost_parent_lock_on_the_same_fd(tmp_path):
+    lock = tmp_path / "gz.lock"
+    child = child_script(tmp_path, "batch_lock; echo child-ok")
+    r, _ = lock_lib(tmp_path, f"pgrep() {{ return 1; }}; batch_lock; flock -u 9; "
+                              f"(flock -n '{lock}' sleep 2 &); sleep 0.3; bash -c \"{child}\"; "
+                              "flock -n \"$LOCK\" true && echo outside-got-it; echo done")
+    assert "child-ok" in r.stdout and "taken again" in r.stdout, r.stdout + r.stderr
+    assert "outside-got-it" not in r.stdout
+    assert len(re.findall(r"gz\.lock taken \d", r.stdout)) == 1  # 자식은 새로 쥐지 않고 같은 fd로 다시 쥔다
 
 
 def test_one_refuses_without_the_scene_lock(tmp_path):

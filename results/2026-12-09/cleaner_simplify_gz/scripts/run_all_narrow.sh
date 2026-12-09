@@ -17,6 +17,8 @@ for item in "${PLAN[@]}"; do
   # shellcheck disable=SC2086
   NO_JUDGE=1 bash "$HERE/run_narrow.sh" $item; rc=$?
   [ $rc = 1 ] || [ $rc = 2 ] && exit $rc
+  # 자식이 잠금을 놓고 기다리다 끝났으면 다음 판 전에 다시 쥔다
+  [ -n "$DRY_RUN" ] || lock_regain "[narrow $sc]"
   [ $rc = 3 ] && status=3
 done
 [ -n "$DRY_RUN" ] && exit 0

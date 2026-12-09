@@ -70,13 +70,14 @@ on_signal() {
 # 장면 묶음 잠금: gz.lock이 비고, 메모리가 되고(MemAvailable ≥ 3000 MB), 다른 gz sim이 없을 때만 쥔다.
 # 기다리는 동안은 쥐지 않는다. 남의 차례는 끝까지 기다린다(시간 제한 없음, 10분마다 기록)
 mem_ok() { [ "$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)" -ge 3000 ]; }
-take_when_free() {  # fd 9가 gz.lock에 열려 있을 때. $1 기록 머리
-  local said="" next=0
+take_when_free() {  # fd 9가 gz.lock에 열려 있을 때. $1 기록 머리, $2 기다릴 상한(초, 없으면 끝까지). 넘으면 1(쥐지 않음)
+  local next=0 until=$((SECONDS + ${2:-0}))
   while :; do
     if mem_ok && flock -n 9; then
       pgrep -f "$GZ_RE" > /dev/null || return 0
       flock -u 9
     fi
+    [ -n "${2:-}" ] && [ $SECONDS -ge $until ] && return 1
     if [ $SECONDS -ge $next ]; then
       log "$1 waiting for gz.lock, memory and no other gz sim, holding nothing $(date +%T)"
       next=$((SECONDS + 600))
@@ -88,9 +89,13 @@ take_when_free() {  # fd 9가 gz.lock에 열려 있을 때. $1 기록 머리
 lock_ok() {
   [ "$(readlink "/proc/$BASHPID/fd/9" 2>/dev/null)" = "$(readlink -f "$LOCK")" ] && flock -n 9
 }
-# 부모가 쥐고 fd 9를 넘겼으면(GZ_LOCK_HELD = 부모 PID) 그대로 쓴다. 놓기는 쥔 셸만 한다
+# 부모가 쥐고 fd 9를 넘겼으면(GZ_LOCK_HELD = 부모 PID) 그 fd를 쓴다: 쥐고 있고 다른 gz sim이 없으면 그대로,
+# 아니면 같은 fd로 놓고 기다려 다시 쥔다(새로 열면 부모가 쥔 잠금을 자기가 기다리게 된다). 놓기는 쥔 셸만 한다
 batch_lock() {
-  if [ -n "${GZ_LOCK_HELD:-}" ] && [ "$GZ_LOCK_HELD" = "$PPID" ] && lock_ok; then return 0; fi
+  if [ -n "${GZ_LOCK_HELD:-}" ] && [ "$GZ_LOCK_HELD" = "$PPID" ] \
+      && [ "$(readlink "/proc/$BASHPID/fd/9" 2>/dev/null)" = "$(readlink -f "$LOCK")" ]; then
+    lock_regain "[$KIND]"; return 0
+  fi
   unset GZ_LOCK_HELD
   exec 9>>"$LOCK" || return 1
   take_when_free "[$KIND]"
@@ -105,11 +110,17 @@ batch_unlock() {
 }
 # 묶음 안에서 기다릴 때(메모리, 남은 gz sim): 놓고 기다린 뒤 다시 쥔다.
 # 부모가 넘긴 fd 9는 부모와 같은 열린 파일이라 부모 몫도 함께 놓였다가 다시 쥐어진다(부모는 자식을 기다리는 중)
+# $2: 기다릴 상한(초). 넘으면 1(잠금을 쥐지 않은 채)
 lock_pause() {
   flock -u 9
   log "$1 gz.lock released while waiting $(date +%T)"
-  take_when_free "$1"
+  take_when_free "$1" "${2:-}" || { log "$1 still not free after ${2} s $(date +%T)"; return 1; }
   log "$1 gz.lock taken again $(date +%T)"
+}
+# 쥐고 있고 다른 gz sim이 없으면 그대로, 아니면 놓고 기다려 다시 쥔다(자식이 놓은 채 끝났을 때 부모가 부른다)
+lock_regain() {
+  lock_ok && ! pgrep -f "$GZ_RE" > /dev/null && return 0
+  lock_pause "$1 regain:"
 }
 
 # 판 전: 메모리(available ≥ 3000 MB까지 잠금을 놓고 기다림), free -m, GPU 한 줄, 렌더링 변수, precheck. precheck rc ≠ 0이면 1
@@ -135,8 +146,10 @@ one() {
   local P=$out/fleet_params.yaml
   write_params "$P" "$cell" >> "$out/run_meta.txt" 2>&1 || { log "[$n] params copy failed"; return 1; }
   lock_ok || { log "[$n] gz.lock not held"; return 1; }
-  # 다른 gz sim이 돌면(앞 판이 내려가는 중이거나 남의 판) 잠금을 놓고 기다린다
-  if pgrep -f "$GZ_RE" > /dev/null; then lock_pause "[$n] another gz sim runs:"; fi
+  # 다른 gz sim이 돌면(앞 판이 내려가는 중이거나 남의 판) 잠금을 놓고 2분까지 기다린다. 넘으면 설정 실패(옛 도구와 같음)
+  if pgrep -f "$GZ_RE" > /dev/null; then
+    lock_pause "[$n] another gz sim runs:" 120 || return 1
+  fi
   t0=$(date +%s)
   echo "[$n] start $(date -Is) code=$CODE kind=$KIND cell=$cell scenario=$scen domain=$DOMAIN build=$BUILD_DIR" \
        "params_src=$PARAMS_SRC gz_partition=$GZ_PARTITION" >> "$out/run_meta.txt"
