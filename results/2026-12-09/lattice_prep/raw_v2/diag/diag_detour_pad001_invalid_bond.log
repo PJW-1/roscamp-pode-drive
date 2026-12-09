@@ -1,0 +1,31 @@
+active [3]
+load: 12.83 20.03 29.73
+costmap 92x52 res 0.02500000037252903 origin (-0.15, -0.15) lethal 1690 inscribed 441
+lattice params now: {'rotation_penalty': 0.5, 'cost_penalty': 2.0, 'non_straight_penalty': 1.05, 'change_penalty': 0.05, 'analytic_expansion_max_length': 3.0}
+
+=== O_OUT->O_IN  start (0.18, 0.62, 1°) goal (0.49, 0.625, 110°)
+lattice: code 0 len 0.607 m, 3.6 ms
+  lattice path collisions (sanity, expect 0): 7
+navfn: code 0 len 0.315 m
+  navfn path: 24 poses, 0 in collision
+  rotate-straight-rotate: 34 poses, 1 in collision
+    pose (0.490, 0.625, 23°): outline lethal at (0.513, 0.713) cost 254
+  rotation_penalty=5.0 (set True, restored True): code 0 len 0.898 m, 1.1 ms
+  cost_penalty=0.0 (set True, restored True): code 0 len 0.607 m, 0.9 ms
+  non_straight_penalty=1.0 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  change_penalty=0.0 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  analytic_expansion_max_length=0.05 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  after restore: code 0 len 0.000 m
+
+=== M_E->Q2  start (1.645, 0.55, -88°) goal (1.66, 0.15, 0°)
+lattice: code 0 len 0.000 m, 0.0 ms
+  lattice path collisions (sanity, expect 0): 0
+navfn: code 0 len 0.000 m
+  navfn path: 0 poses, 0 in collision
+  rotate-straight-rotate: 41 poses, 0 in collision
+  rotation_penalty=5.0 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  cost_penalty=0.0 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  non_straight_penalty=1.0 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  change_penalty=0.0 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  analytic_expansion_max_length=0.05 (set True, restored True): code 0 len 0.000 m, 0.0 ms
+  after restore: code 0 len 0.000 m

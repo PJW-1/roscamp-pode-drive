@@ -8,7 +8,9 @@
    규칙(nav2_smac_planner GridCollisionChecker::inCollision): 중심 칸 >= 253이면 충돌,
    아니면 다각형 외곽선이 지나는 칸(LineIterator) 중 254가 있으면 충돌. 지도 밖도 충돌.
 2. Lattice 값을 하나씩 바꿔(cost_penalty 0, non_straight_penalty 1.0, change_penalty 0, 그리고 덧붙인
-   analytic_expansion_max_length 0.05, 반지름 0.05 m 조각) 다시 계획하고 되돌린다.
+   analytic_expansion_max_length 0.05) 다시 계획하고 되돌린다.
+   조각 파일(lattice_filepath)은 실행 중에 바꾸지 않는다. Smac은 static 조각 목록을 비우지 않고 뒤에 덧붙여
+   옛 조각을 계속 쓴다(jazzy node_lattice.cpp initMotionModel). 반지름을 바꾼 조각은 판을 따로 띄워 잰다.
    Lattice 계획기는 하나만 둔다. 한 프로세스에 둘 이상 올리면 값이 섞인다(12-09 진단에서 5.0과 0.5가 같은 경로).
    값을 바꿀 때마다 Smac이 휴리스틱 표를 다시 계산하므로(PC 5 s, 부하가 크면 더) 기다림을 길게 둔다.
 """
@@ -26,10 +28,9 @@ sys.path.insert(0, str(REPO / "tools" / "real_pode"))
 import plan_time as pt  # noqa: E402
 
 INSCRIBED, LETHAL = 253, 254
-R005 = HERE / "diag_r005" / "diff_r005_res0025.json"
 # (이름, 바꿀 값, 되돌릴 값). None이면 지금 값을 읽어 되돌린다
 SWEEP = [("rotation_penalty", 5.0), ("cost_penalty", 0.0), ("non_straight_penalty", 1.0),
-         ("change_penalty", 0.0), ("analytic_expansion_max_length", 0.05), ("lattice_filepath", str(R005))]
+         ("change_penalty", 0.0), ("analytic_expansion_max_length", 0.05)]
 
 
 def _bench_params():
@@ -149,6 +150,7 @@ def scan(grid, footprint, poses):
 # ---- ROS 쪽 ----
 def run(variant, legs):
     import rclpy
+    from action_msgs.msg import GoalStatus
     from geometry_msgs.msg import PoseStamped
     from nav2_msgs.action import ComputePathToPose
     from nav2_msgs.msg import Costmap
@@ -208,8 +210,16 @@ def run(variant, legs):
         g.planner_id, g.use_start = planner_id, True
         f = client.send_goal_async(g)
         rclpy.spin_until_future_complete(node, f, timeout_sec=60)
+        # 받지 않았거나 성공이 아니면 진단을 멈춘다(빈 경로를 길이 0으로 적지 않게)
+        if not f.done() or f.result() is None or not f.result().accepted:
+            raise SystemExit(f"{planner_id}: goal not accepted (planner_server down?)")
         r = f.result().get_result_async()
         rclpy.spin_until_future_complete(node, r, timeout_sec=60)
+        if not r.done() or r.result() is None:
+            raise SystemExit(f"{planner_id}: no result in 60 s")
+        if r.result().status != GoalStatus.STATUS_SUCCEEDED or not r.result().result.path.poses:
+            raise SystemExit(f"{planner_id}: status {r.result().status}, code {r.result().result.error_code},"
+                             f" {len(r.result().result.path.poses)} poses")
         res = r.result().result
         pts = [(p.pose.position.x, p.pose.position.y) for p in res.path.poses]
         yaws = [2 * math.atan2(p.pose.orientation.z, p.pose.orientation.w) for p in res.path.poses]
