@@ -101,6 +101,16 @@ def test_a_beat_received_during_the_gap_gets_no_wait_even_with_a_short_timeout()
     assert w.lost(ticks(w, 1.21, 1.21))
 
 
+def test_a_stall_right_after_a_beat_still_waits():
+    # 하트비트를 받은 바로 뒤에 멈췄다(목표 접수도 하트비트다). 멈춤은 그 하트비트부터 센다
+    w = BeatWatch(0.5, now=0.0)
+    w.tick(0.05)
+    w.beat(0.06)
+    w.tick(1.0)
+    assert not w.lost(ticks(w, 1.0, 1.0 + WAKE_GRACE_S - TICK))
+    assert w.lost(ticks(w, 1.0 + WAKE_GRACE_S, 1.0 + WAKE_GRACE_S))
+
+
 def test_small_tick_delays_still_count():
     # 틱이 조금씩 늦는 것은 멈춤이 아니다
     w = BeatWatch(0.5, now=0.0)

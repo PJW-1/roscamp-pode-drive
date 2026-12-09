@@ -23,8 +23,8 @@ class BeatWatch:
         self._wait_until = None
 
     def tick(self, now: float) -> None:
-        # 틱 사이에 하트비트를 받았으면 그 뒤로는 멈추지 않았다
-        woke = now - self._last_tick > STALL_GAP_S and self._last_beat <= self._last_tick
+        # 노드가 마지막으로 돈 때(틱이나 하트비트 받기)부터 멈춘 시간을 본다
+        woke = now - max(self._last_tick, self._last_beat) > STALL_GAP_S
         self._last_tick = now
         if (woke and self._wait_until is None and self.timeout_s > 0
                 and self._last_beat + self.timeout_s < now + WAKE_GRACE_S):
