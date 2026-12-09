@@ -1,0 +1,220 @@
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import v2_analyze as va  # noqa: E402
+
+RPP, BASE, A1 = va.RPP, va.BASE, va.A1
+C1, C2, C3, A3 = BASE + "_A2_40", BASE + "_A2_30", BASE + "_A2p", BASE + "_A3"
+DIRS = ("to_e3", "to_oout")
+
+
+def _row(ctl, leg, rep, time_s=10.0, ok=True, turn=2.0, contact=False, blocked=0, stall=0.0):
+    return {"controller": ctl, "leg": leg, "repeat": rep, "ok": ok, "time_s": time_s, "turn_s": turn,
+            "body_min_m": 0.0 if contact else 0.05, "blocked": blocked, "stall_far_s": stall, "rtf": 1.0,
+            "missed_loops": 0, "compute_ms": [5.0, 6.0], "reint_s": 0.5 if ctl != RPP else None}
+
+
+def _rows(ctls, **per):
+    """per = {controller: {열: 값}}. 방향마다 10판."""
+    rows = []
+    for c in (RPP, *ctls):
+        for d in DIRS:
+            for r in range(10):
+                rows.append(_row(c, d, r, **per.get(c, {})))
+    return rows
+
+
+def _hand(over_deg):
+    return [{"overshoot_size": str(v * 3.141592653589793 / 180)} for v in over_deg]
+
+
+def _stats(ctls, per=None, rpp_over=(5.0,), over=None, scene="oe3", rows=None):
+    rows = rows or _rows(ctls, **(per or {}))
+    over = over or {}
+    h = {RPP: _hand(rpp_over), **{c: _hand(over.get(c, (1.0,))) for c in ctls}}
+    return va.ctl_stats(rows, scene, h)
+
+
+SC = ("oe3", "e3_box")
+
+
+def _two(ctls, per=None, **kw):
+    return {"oe3": _stats(ctls, per, **kw), "e3_box": _stats(ctls, per, scene="e3_box", **kw)}
+
+
+def _judge(stats, cand=C1, valid=None):
+    return va.judge_cand(cand, stats, valid or {}, SC)
+
+
+def test_pass_all_four():
+    j = _judge(_two([C1]))
+    assert j["grade"] == "통과", j
+
+
+def test_each_item_fails():
+    # 1 성공
+    j = _judge(_two([C1], {C1: {"ok": False}}))
+    assert j["grade"] == "미달" and j["failed_items"] == ["1"]
+    # 2 10 s 멈춤
+    j = _judge(_two([C1], {C1: {"stall": 11.0}}))
+    assert j["failed_items"] == ["2"]
+    # 3 접촉
+    j = _judge(_two([C1], {C1: {"contact": True}}))
+    assert j["failed_items"] == ["3"]
+    # 4 지나침이 RPP보다 큼
+    j = _judge(_two([C1], over={C1: (6.0,)}))
+    assert j["grade"] == "미달" and j["failed_items"] == ["4"]
+    # 4 회전 시간이 RPP보다 큼(RPP 2.0, 후보 2.1)
+    j = _judge(_two([C1], {C1: {"turn": 2.1}}))
+    assert j["grade"] == "미달" and j["failed_items"] == ["4"]
+    assert j["scenes"]["oe3"]["detail"]["turn_ok"] is False
+
+
+def test_item4_equal_passes():
+    j = _judge(_two([C1], {C1: {"turn": 2.0}}, over={C1: (5.0,)}))
+    assert j["grade"] == "통과", j
+
+
+def test_no_handoffs_means_zero_overshoot():
+    rows = _rows([C1])
+    st = va.ctl_stats(rows, "oe3", {RPP: [], C1: []})
+    assert st[C1]["over_mean"] == 0.0 and st[RPP]["over_mean"] == 0.0 and st[C1]["handoff_n"] == 0
+    j = _judge({"oe3": st, "e3_box": va.ctl_stats(rows, "e3_box", {RPP: [], C1: []})})
+    assert j["grade"] == "통과"
+
+
+def test_no_handoff_flag_makes_item4_unknown():
+    st = va.ctl_stats(_rows([C1]), "oe3", None)
+    j = _judge({"oe3": st, "e3_box": va.ctl_stats(_rows([C1]), "e3_box", None)})
+    assert j["grade"].startswith("판정 못 함") and j["scenes"]["oe3"]["items"]["4"] is None
+
+
+def test_classify_runs_for_rpp(tmp_path, monkeypatch):
+    called = []
+
+    def fake_run(cmd, **kw):
+        called.append(cmd[cmd.index("--out") + 1])
+        Path(cmd[cmd.index("--out") + 1]).write_text("overshoot_size\n0.1\n", encoding="utf-8")
+
+        class P:
+            returncode, stdout, stderr = 0, "", ""
+        return P()
+
+    monkeypatch.setattr(va.subprocess, "run", fake_run)
+    used = [({"controller": c, "repeat": 0, "t_start": 0, "t_end": 1}, "cell") for c in (RPP, C1)]
+    out = va.classify(tmp_path, "oe3", used, tmp_path)
+    assert set(out) == {RPP, C1} and any(RPP in p for p in called)
+    assert abs(va.overshoot_deg(out[RPP])[0] - 5.7296) < 1e-3
+
+
+def test_short_legs_cannot_judge_but_real_failure_is_miss():
+    rows = [r for r in _rows([C1]) if not (r["controller"] == C1 and r["repeat"] >= 5)]
+    j = _judge(_two([C1], rows=rows))
+    assert j["grade"].startswith("판정 못 함")
+    # 같은 모자람에 접촉이 있으면 미달
+    rows2 = [dict(r, body_min_m=0.0) if r["controller"] == C1 and r["repeat"] == 0 else r for r in rows]
+    j = _judge(_two([C1], rows=rows2))
+    assert j["grade"] == "미달" and j["failed_items"] == ["3"]
+
+
+def test_invalid_cell_is_not_judged_but_failure_wins():
+    valid = {"oe3": {"V2_oe3": {C1: {"dc": False, "settle": True}}}}
+    assert _judge(_two([C1]), valid=valid)["grade"].startswith("판정 못 함")
+    j = _judge(_two([C1], {C1: {"contact": True}}), valid=valid)
+    assert j["grade"] == "미달"
+
+
+def test_a3_valid_needs_arrive_line():
+    valid = {"oe3": {"V3_oe3": {A3: {"dc": True, "settle": True, "arrive": None}}}}
+    assert _judge(_two([A3]), A3, valid)["grade"].startswith("판정 못 함")
+    valid = {"oe3": {"V3_oe3": {A3: {"dc": True, "settle": True, "arrive": True}}}}
+    assert _judge(_two([A3]), A3, valid)["grade"] == "통과"
+
+
+def test_parse_arrive_and_settle():
+    t = f"x delay_comp_arrive {A3}: enters=3 arrive_cycles=42 rotate=1\nbar delay_comp_settle {BASE}: handoffs=4 settles=2"
+    assert va.arrive_state(t, A3) is True
+    assert va.parse_kv(f"delay_comp_arrive {A3}: arrive_cycles 0", "delay_comp_arrive", A3)["arrive_cycles"] == 0
+    assert va.arrive_state(f"delay_comp_arrive {A3}: arrive_cycles 0", A3) is False
+    assert va.arrive_state("nothing", A3) is None
+    assert va.settle_state(t, BASE) is True
+    assert va.settle_state(t, A1) is None  # 이름이 접두어여도 다른 줄이다
+
+
+def _two_with(base_per, a1_per):
+    rows = _rows([BASE, A1], **{BASE: base_per, A1: a1_per})
+    return {sc: va.ctl_stats(rows, sc, None) for sc in SC}
+
+
+def test_v1_adopt_and_not():
+    st = _two_with({"turn": 3.0}, {"turn": 2.0})
+    assert va.stage_v1(st, {}, SC)["adopt"] is True
+    assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 3.0}), {}, SC)["adopt"] is False  # 같으면 미채택
+    assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 2.0, "contact": True}), {}, SC)["adopt"] is False
+    r = va.stage_v1(_two_with({"turn": 3.0, "stall": 11.0}, {"turn": 2.0}), {}, SC)
+    assert r["adopt"] is True  # 멈춤이 같거나 적으면 채택
+    assert va.stage_v1(_two_with({"turn": 3.0}, {"turn": 2.0, "ok": False}), {}, SC)["adopt"] is False
+
+
+def test_v1_without_a1_is_unknown():
+    st = _two([BASE])
+    r = va.stage_v1(st, {}, SC)
+    assert r["adopt"] is None and r["text"].startswith("모름")
+
+
+def test_v2_pick_fastest_among_passes():
+    per = {C1: {"time_s": 9.0}, C2: {"time_s": 8.0}, C3: {"time_s": 7.0, "contact": True}}
+    st = _two([C1, C2, C3], per)
+    cands = va.judge_all(st, {}, SC)
+    res = va.pick_v2(va.stage_v2(cands), cands, st)
+    assert res["pick"] == C2 and res["passed"] == [C1, C2]
+
+
+def test_v2_run_a3_when_no_123():
+    st = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"ok": False}})
+    assert va.stage_v2(va.judge_all(st, {}, SC))["text"] == "A3를 돈다"
+
+
+def test_v2_skip_a3_when_only_item4_fails():
+    st = _two([C1, C2], {C1: {"turn": 2.5}, C2: {"stall": 11.0}})
+    cands = va.judge_all(st, {}, SC)
+    assert va.stage_v2(cands)["text"] == "A3 안 돎, 통과 후보 없음"
+
+
+def test_v3_same_failure_twice(tmp_path):
+    v2 = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"stall": 11.0}})
+    prev = {"verdict": {"cands": va.judge_all(v2, {}, SC)}}
+    v3 = _two([A3], {A3: {"stall": 11.0}})
+    res = va.stage_v3(va.judge_all(v3, {}, SC), prev)
+    assert res.get("same_twice") and "같은 실패 두 번" in res["text"]
+    # 이전 판 하나가 다른 항목이면 아님
+    prev["verdict"]["cands"][C2]["failed_items"] = ["3"]
+    assert not va.stage_v3(va.judge_all(v3, {}, SC), prev).get("same_twice")
+    # A3 통과
+    assert va.stage_v3(va.judge_all(_two([A3]), {}, SC), prev)["pick"] == A3
+
+
+def test_v4_contact_zero_passes():
+    sc = ("c_moving",)
+    st = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r) for r in range(10)])}
+    assert va.stage_v4(st, {}, sc)["text"] == "통과"
+    st2 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, contact=r == 0) for r in range(10)])}
+    assert va.stage_v4(st2, {}, sc)["text"].startswith("미달")
+
+
+def test_slow_rtf_leg_replaced_by_supplement_cell(tmp_path):
+    def leg(ctl, rep, leg_, wall):
+        return {"controller": ctl, "repeat": rep, "leg": leg_, "scenario": "oe3", "t_start": 0.0, "t_end": 10.0,
+                "wall_s": wall}
+
+    for cell, legs in (("C", [leg(C1, 0, d, 20.0) for d in DIRS] + [leg(C1, 1, d, 10.0) for d in DIRS]),
+                       ("C_r1", [leg(C1, 0, d, 10.0) for d in DIRS])):
+        (tmp_path / cell / "legs").mkdir(parents=True)
+        for i, r in enumerate(legs):
+            (tmp_path / cell / "legs" / f"{i}.json").write_text(json.dumps(r), encoding="utf-8")
+    used, info = va.a4.merge_cell(tmp_path, "C")
+    assert info["dropped"] == [(C1, 0)] and info["added"] == {C1: [0]}
+    assert sorted((r["repeat"], s) for r, s in used if r["leg"] == "to_e3") == [(1, "C"), (100, "C_r1")]
