@@ -108,7 +108,7 @@ COMMAND_REPORTS_KEPT = 100  # 최근 관리 명령 결과를 기억하는 수(�
 POD_MOVING = (RobotState.STATE_MOVING, RobotState.STATE_DOCKING, RobotState.STATE_RECOVERING)
 ARM_STOPPED = (ArmState.STATE_IDLE, ArmState.STATE_PAUSED, ArmState.STATE_ERROR)
 TRIP_COMMANDS = ("resume_fill", "force_ship", "force_partial", "return_to_shelf", "resume_held",
-                 "requeue_trip")
+                 "requeue_trip", "abort_trip")
 # 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd,
 # COMMAND는 CommandReport). 받는 쪽: HELLO · TRIP · COMMAND는 브리지, ORDER는 central.
 # COMMAND(관리 명령 결과, 로드맵 #7)는 report_command()가 넣은 그대로 보낸다. request_id · stamp를
@@ -715,7 +715,7 @@ class FleetManagerNode(Node):
 
     @_core_callback
     def _on_trip_command(self, key, request, response):
-        """운반 건 명령 6개: 판단은 주문 쪽, 처리 직후 ReportCommand 한 번 (W-32)."""
+        """운반 건 명령 7개: 판단은 주문 쪽, 처리 직후 ReportCommand 한 번 (W-32)."""
         self._drain()
         command = self._command(key)
 
