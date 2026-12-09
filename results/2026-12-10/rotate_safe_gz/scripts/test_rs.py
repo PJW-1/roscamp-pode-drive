@@ -452,3 +452,38 @@ def test_precheck_failure_stops_the_run(tmp_path):
     r = lib(f"R='{tmp_path}' KIND=rs A='{tmp_path}'; mem_ok() {{ return 0; }}; run_name lap_main_1 main scen lap_main; "
             "echo rc=$?")
     assert "rc=1" in r.stdout and (tmp_path / "STOP_ALL").exists(), r.stdout + r.stderr
+
+
+# ---- 12-10 주 세션: 칸 ① cartq, 칸 off, 청소 스위치 · 넓힌 앞길 정지 셈 ----
+def test_cartq_is_the_12_09_cart_spot_and_off_is_a_plain_cell():
+    sc = scenes.RS_SCENES["cartq"]
+    assert sc.cart == scenes.BOX.xy and sc.cleaner and sc.expect_block and sc.trigger == "CLEAN_LAP_START"
+    assert scenes.rs_cart_rect("cartq") == pytest.approx((1.353, 0.588, 1.473, 0.688))
+    assert scenes.rs_run("lap_off_2") == ("lap", "off", 2)
+    assert scenes.cell_params("rs", "off") == scenes.BASE
+
+
+def test_guard_distance_sums_back_and_forward_shifts_as_lengths():
+    log = ["[pode3.pode_fsm]: ROTATE_GUARD kind=shift site=R1 leg=E-1 d=-0.075 spot=(1,1)",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=shift site=R3 leg=E-1 d=+0.020 spot=(1,1)"]
+    g = rj.rotate_guard(log)
+    assert g["d_sum"] == 0.095 and g["d_by_kind"] == {"shift": 0.095}
+
+
+def test_switch_counts_and_ahead_stops():
+    ev = [(1.0, "CLEAN_SENT", "pode3", "line_nav 7 to clean_start_8, holds []"),
+          (2.0, "CLEAN_SENT", "pode3", "line 7 to clean_line_7, holds []"),
+          (3.0, "CLEAN_LINE_UNCLEANED", "pode3", "x"), (4.0, "CLEAN_NAV_QUIT", "pode3", "x"),
+          (5.0, "CLEAN_LINE_RETRY_LATER", "pode3", "x"), (6.0, "CLEAN_LINE_RETRY", "pode3", "x"),
+          (7.0, "CLEAN_BOX_GIVE_UP", "pode3", "x"), (8.0, "CLEAN_BOX_BACKUP", "pode3", "x"),
+          (9.0, "CLEAN_NAV_QUIT", "pode1", "other robot")]
+    assert rj.switch_counts(ev, "pode3") == {"line_nav": 1, "uncleaned": 1, "nav_quit": 1, "retry_later": 1,
+                                             "retry": 1, "give_up": 1, "box_backup": 1}
+    lines = ["[pode1.pode_fsm]: AHEAD_STOP leg=E-3 hit=(0.86,0.19)", "x AHEAD_STOP leg=Q2 hit=(1,1)",
+             "AHEAD_STOP leg=E-3 hit=(0.8,0.2)", "ROTATE_GUARD kind=blocked"]
+    assert rj.ahead_stops(lines) == {"E-3": 2, "Q2": 1}
+
+
+def test_run_cell_off_refuses_overrides():
+    r = run_cell("lap", "off", "1", PODE_FSM_OVERRIDES="rotate_guard=true")
+    assert r.returncode == 2 and "cell off takes no overrides" in r.stdout

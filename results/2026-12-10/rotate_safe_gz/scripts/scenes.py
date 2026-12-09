@@ -144,6 +144,9 @@ T2_SCENARIO = "v7_t2_orders.yaml"
 RS_SCENES = {
     # 카트 없는 한 바퀴(lapm 칸과 같은 관제 값 · launch 인자). 도구 확인 · 덮음 기준
     "lap": RsScene(BOX_SCENARIO, (CLEANER,), None, "CLEAN_LAP_START", 0, True, False),
+    # ① 지금 자리(12-09 boxq와 같은 자리 · 크기): 줄 6 위 (1.413, 0.638). 카트 x 1.353 ~ 1.473, y 0.588 ~ 0.688,
+    #   남쪽 진열대(동) 위 면 y 0.404까지 0.184 m 틈(줄 7이 지나고 몸 띠와 5 mm 겹침). boxq_2 · boxq_5가 이 틈에서 돌다 닿았다
+    "cartq": RsScene(BOX_SCENARIO, (CLEANER,), (1.413, 0.638), "CLEAN_LAP_START", 0, True, True),
     # (가) 서쪽 홀 가운데 줄 2 위. 카트 x 0.315 ~ 0.435, y 0.4375 ~ 0.5375. 가장 가까운 고체: 남쪽 진열대(서) 북서 모서리
     #     (0.704, 0.404)까지 0.271 m, 그다음 서쪽 벽 0.315, 주차 칸막이 위 끝(y 0.1) 0.3375, 위 벽 0.4425(모두 0.27 m 넘는 넓은 곳).
     #     줄 1 · 줄 3 몸 띠와 6 mm씩 겹친다(그 두 줄도 카트에 막힐 수 있다)
@@ -162,7 +165,9 @@ RS_SCENES = {
     #   0.1875 안: Nav2가 카트와 진열대 사이 0.1765 m 통로(몸 중심 y 0.2435 ~ 0.308)로 짜거나 진열대 서쪽 끝을 돌아간다
     "tnav": RsScene(T2_SCENARIO, TRANSPORTS, (0.86, 0.1375), "start", 2, False, False),
 }
-RS_CELLS = ("main", "new")  # main: 새 동작 끔(설치본 기본값). new: 환경 변수 덮어쓰기(run_cell.sh 머리말)
+# main: 바탕 빌드 기본값. off: 새 빌드 기본값(새 동작 끔, main과 같은 규칙). new: 환경 변수 덮어쓰기(run_cell.sh 머리말)
+RS_CELLS = ("main", "new", "off")
+PLAIN_CELLS = ("main", "off")  # 덮어쓰기를 받지 않는 칸
 CART_CLEAR = 0.05  # start 놓기: 모든 로봇의 중심과 카트 사각형 거리가 발자국 반경(0.085) + 이 값 넘을 때
 REACH = 0.085  # 발자국 반경(fleet_core.coverage.FOOTPRINT 꼭짓점 최대 거리 0.0844를 올림)
 TRANSPORT_LAUNCH = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "gui:=false", "rviz:=none",

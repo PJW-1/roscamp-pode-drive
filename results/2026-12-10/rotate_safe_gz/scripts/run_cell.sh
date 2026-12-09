@@ -40,9 +40,9 @@ for r in ${ROBOTS//,/ }; do TOPICS="$TOPICS /$r/state /$r/sim/truth /$r/cmd_vel 
 # 칸 new 덮어쓰기
 ok_kv() { case $1 in *=*) ;; *) return 1 ;; esac; case $1 in *[!A-Za-z0-9_.=-]*|=*|*=) return 1 ;; esac; }
 EXTRA_LAUNCH=(); PARAM_EXTRA=""; PARAM_DIFF=""
-if [ "$CELL" = main ]; then
+if [ "$CELL" = main ] || [ "$CELL" = off ]; then
   [ -z "${FLEET_PARAM_OVERRIDES:-}${PODE_FSM_OVERRIDES:-}${PODE_FSM_ROBOTS:-}${GZ_LAUNCH_EXTRA:-}" ] \
-    || { echo "cell main takes no overrides (FLEET_PARAM_OVERRIDES, PODE_FSM_OVERRIDES, PODE_FSM_ROBOTS, GZ_LAUNCH_EXTRA)"; exit 2; }
+    || { echo "cell $CELL takes no overrides (FLEET_PARAM_OVERRIDES, PODE_FSM_OVERRIDES, PODE_FSM_ROBOTS, GZ_LAUNCH_EXTRA)"; exit 2; }
 else
   for kv in ${FLEET_PARAM_OVERRIDES:-}; do
     ok_kv "$kv" || { echo "bad FLEET_PARAM_OVERRIDES entry: $kv"; exit 2; }

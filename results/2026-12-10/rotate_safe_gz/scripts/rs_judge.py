@@ -68,10 +68,40 @@ def rotate_guard(lines):
         d = GUARD_D.search(rest)
         if d:
             v = float(d.group(1))
-            d_sum += v
-            d_by_kind[kind] = d_by_kind.get(kind, 0.0) + v
+            d_sum += abs(v)  # 옮긴 거리(앞뒤 모두 양수로)
+            d_by_kind[kind] = d_by_kind.get(kind, 0.0) + abs(v)
     return {"n": n, "by_kind": dict(by_kind), "by_robot": dict(by_robot), "d_sum": round(d_sum, 4),
             "d_by_kind": {k: round(v, 4) for k, v in d_by_kind.items()}, "no_spot": by_kind.get("no_spot", 0)}
+
+
+# 청소 관제 고침 3 스위치가 켜진 표지(적기만): 사건 코드 -> 세는 이름. CLEAN_SENT는 Nav2 다리(line_nav)만
+SWITCH_EVENTS = {"CLEAN_LINE_UNCLEANED": "uncleaned", "CLEAN_BOX_BACKUP": "box_backup",
+                 "CLEAN_LINE_RETRY_LATER": "retry_later", "CLEAN_LINE_RETRY": "retry",
+                 "CLEAN_BOX_GIVE_UP": "give_up", "CLEAN_NAV_QUIT": "nav_quit"}
+AHEAD = re.compile(r"\bAHEAD_STOP leg=(\S+)")
+
+
+def switch_counts(events, robot):
+    """청소 로봇 사건 -> {세는 이름: 수}. line_nav는 CLEAN_SENT 중 Nav2 다리."""
+    out = Counter()
+    for _, code, src, detail in events:
+        if src != robot:
+            continue
+        if code in SWITCH_EVENTS:
+            out[SWITCH_EVENTS[code]] += 1
+        elif code == "CLEAN_SENT" and str(detail).startswith("line_nav "):
+            out["line_nav"] += 1
+    return dict(out)
+
+
+def ahead_stops(lines):
+    """launch.log의 넓힌 앞길 정지 줄(접두어 밖 다리) 수 {다리: 수}."""
+    out = Counter()
+    for line in lines:
+        m = AHEAD.search(line)
+        if m:
+            out[m.group(1)] += 1
+    return dict(out)
 
 
 def entries(states, value):
@@ -188,6 +218,8 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
         cov, length = gc.line_coverage(tracks[scenes.CLEANER], events, lines, t0, t1, scenes.CLEANER)
         f["coverage_truth"] = None if cov is None else gc.weighted(cov, length, cov.keys())
     f["rotate_guard"] = rotate_guard(log_lines)
+    f["ahead_stops"] = ahead_stops(log_lines)
+    f["switches"] = switch_counts(events, scenes.CLEANER) if sc.cleaner else {}
     return f
 
 
@@ -265,7 +297,8 @@ def summary(rows):
         f = r["facts"]
         s = out.setdefault(f"{f['scene']}_{f['cell']}", {"n": 0, "pass": 0, "fail": 0, "undetermined": 0,
                                                          "invalid": 0, "item_fail": {}, "guard": {},
-                                                         "guard_d_sum": 0.0, "no_spot": 0})
+                                                         "guard_d_sum": 0.0, "no_spot": 0, "switches": {},
+                                                         "ahead_stops": 0})
         s["n"] += 1
         s[r["verdict"]] += 1
         for k, v in r["checks"].items():
@@ -276,6 +309,9 @@ def summary(rows):
             s["guard"][k] = s["guard"].get(k, 0) + v
         s["guard_d_sum"] = round(s["guard_d_sum"] + g["d_sum"], 4)
         s["no_spot"] += g["no_spot"]
+        for k, v in f.get("switches", {}).items():
+            s["switches"][k] = s["switches"].get(k, 0) + v
+        s["ahead_stops"] += sum(f.get("ahead_stops", {}).values())
     return out
 
 
@@ -323,7 +359,8 @@ def main():
                           "lap_done": _r(f["lap_done"], 1), "lap_time": _r(f["lap_time"], 1),
                           "coverage_truth": _r(f["coverage_truth"], 4),
                           "state_max_gap": _r(f["state_max_gap"], 2), "truth_max_gap": _r(f["truth_max_gap"], 2),
-                          "rotate_guard": f["rotate_guard"], "blocked": f["blocked"]}, ensure_ascii=False))
+                          "rotate_guard": f["rotate_guard"], "ahead_stops": f["ahead_stops"],
+                          "switches": f["switches"], "blocked": f["blocked"]}, ensure_ascii=False))
     if a.early:
         broken = early_broken(rows)
         print(json.dumps({"early_stop": broken}, ensure_ascii=False))
