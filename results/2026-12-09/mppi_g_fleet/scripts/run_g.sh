@@ -197,6 +197,8 @@ one() {
     avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
     rss=$(ps -eo rss,args | awk '/gz sim/ && !/awk/ {s+=$1} END {print int(s/1024)}')
     echo "$el $avail $rss $(cut -d' ' -f1 /proc/loadavg)" >> "$out/mem.txt"
+    # 60 s마다 CPU를 많이 쓰는 프로세스(실시간 비가 떨어진 판의 까닭을 보려고, 기록만)
+    [ $(( el % 60 )) -ge 10 ] || { echo "--- t=$el"; ps -eo pcpu,pid,comm --sort=-pcpu | sed -n '2,9p'; } >> "$out/top.txt"
     if [ "$avail" -lt 1500 ]; then
       echo "[$n] MEMSTOP MemAvailable ${avail} MB" | tee -a "$out/run_meta.txt"; touch "$out/MEMSTOP"; break
     fi
