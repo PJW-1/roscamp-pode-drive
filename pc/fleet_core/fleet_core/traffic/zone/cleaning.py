@@ -25,7 +25,7 @@ from fleet_core.traffic.mission import (
 )
 
 from .robots import Goal
-from .routes import heading, retreat_command
+from .routes import heading, retreat_command, stretch_end
 
 # ---- 역할과 바퀴 단계 ----
 CLEANER, TRANSPORT = "cleaner", "transport"
@@ -129,13 +129,17 @@ class CleanJob:
     # 규칙 1(상자): 이 바퀴에 못 닦은 줄, 이 바퀴에 본 상자 점
     uncleaned: list = field(default_factory=list)
     boxes: list = field(default_factory=list)
-    # 규칙 2(좁은 곳): 이어 가는 줄 goal과 그 상대, 서서 기다리는 줄 · 상대 · 다시 볼 시각 · 알림, 교착 감시 기준과 시각
+    # 규칙 2(좁은 곳): 이어 가는 줄 goal과 그 상대, 서서 기다리는 줄 · 상대 · 다시 볼 시각,
+    # 운반 로봇을 세우려고 쥔 지점과 쥔 시각, 교착 감시 기준과 시각
     keep_goal: int | None = None
     keep_for: str = ""
     hold_line: int = -1
     hold_for: str = ""
     hold_until: float = 0.0
-    hold_noted: bool = False
+    hold_node: str = ""
+    hold_since: float | None = None
+    hold_mark: tuple | None = None  # 쥔 때의 (청소 로봇 자리, 운반 로봇 자리)
+    hold_moved: bool = False
     dead_mark: tuple | None = None
     dead_since: float | None = None
 
@@ -298,6 +302,8 @@ class Cleaning:
     def _clean_step(self, m) -> None:
         job, now = self._cleaners[m.name], self._clock()
         self._clean_reap(m, job)
+        if self._clean_hold_watch(m, job, now):
+            return
         if job.goal_id is not None:
             if job.arrival_by is not None:
                 self._clean_arrival(m, job, now)
@@ -883,6 +889,8 @@ class Cleaning:
                 last = math.dist(here, before)  # 오래된 자리는 쓰지 않는다
             if met is not None and (not keeping or more is not None):
                 continue
+            if self._parked_by_hold(m, job, other):
+                continue  # 규칙 2: 쥔 지점 앞에 서서 기다리는 운반 로봇은 만남으로 보지 않는다
             wanted = [n for n in self._wanted(other) if n in held]
             band = self._clean_band(other)
             hit = ""
@@ -934,7 +942,6 @@ class Cleaning:
         other, why = self._clean_meeting(m, job)
         if other is None:
             job.dead_mark = job.dead_since = None
-            job.hold_noted = False
             # 비켜 준 로봇의 남은 길에서 벗어났을 때만 만남 시계를 지운다(선 채 만남과 같은 기준)
             last = self._robots.get(job.yield_for)
             if last is None or self._clear_of(m, last):
@@ -1024,9 +1031,10 @@ class Cleaning:
         job.away_from = other.name
         return True
 
-    # ---- 규칙 2(좁은 곳): 비킬 자리가 없으면 집으로 가지 않고 지금 줄을 이어 가거나 선다 ----
+    # ---- 규칙 2(좁은 곳): 비킬 자리가 없으면 지금 줄을 이어 가거나, 운반 로봇 길의 지점을 쥐어 그 앞에 세운다 ----
     def _clean_keep_or_hold(self, m, job, other, line: int, why: str, refusal: str) -> bool:
-        """지금 줄이 운반 로봇에서 멀어지며 그 길 밖에서 끝나면 그 줄을 이어 간다. 아니면 서서 기다린다."""
+        """지금 줄이 운반 로봇에서 멀어지며 그 길 밖에서 끝나면 그 줄을 이어 간다. 아니면 그 로봇 길에서 청소 로봇에
+        가까이 오기 전 구간의 지점을 쥐어 구역 예약으로 그 앞에 세우고 선다. 쥘 지점도 없으면 main처럼 집으로 간다."""
         k = line if line >= 0 else job.hold_line
         leg, no = None, "not on a line"
         if k >= 0 and job.queue and job.queue[0] == k:
@@ -1037,21 +1045,134 @@ class Cleaning:
                 # 집으로 피하는 다리와 같은 겹침 검사 뒤 쥔다
                 leg, no = self._clean_admit(m, leg, other.name)
         if not no:
+            self._clean_hold_drop(m, job, f"keeps line {k}")
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
-            job.hold_line, job.hold_noted = -1, False
+            job.hold_line = -1
             self._event("INFO", "CLEAN_KEEP_LINE", f"keeps line {k} to leave {other.name}'s way: "
                         f"{why}", m.name)
             self._clean_send(m, job, leg)
             job.keep_goal, job.keep_for = job.goal_id, other.name
             return True
+        node, none = self._hold_point(m, other)
+        now = self._clock()
+        if node and (node != job.hold_node or other.name != job.hold_for):
+            self._clean_hold_drop(m, job, f"holds {node} for {other.name} instead")
+            if self.grants.take(m.name, (), [node]):
+                job.hold_node, job.hold_since = node, now
+                job.hold_mark, job.hold_moved = ((m.x, m.y), (other.x, other.y)), False
+                self._event("INFO", "CLEAN_HOLD", f"holds {node} so {other.name} waits before it: "
+                            f"{why} ({refusal}; {no})", m.name)
+            else:
+                self.grants.stop_waiting(m.name)
+                node, none = "", f"cannot take {node}"
+        if not node:
+            self._clean_hold_drop(m, job, f"no point to hold for {other.name}")
+            return self._clean_go_home(
+                m, job, f"cannot yield to {other.name}: {refusal}; {no}; {none}", other.name)
         job.hold_line, job.hold_for = k, other.name
-        job.hold_until = self._clock() + self.params.clean_retry_s
-        if not job.hold_noted:
-            job.hold_noted = True
-            self._event("INFO", "CLEAN_HOLD", f"holds for {other.name}: {why} ({refusal}; {no})",
-                        m.name)
+        job.hold_until = now + self.params.clean_retry_s
         return True
+
+    def _hold_point(self, m, other) -> tuple[str, str]:
+        """운반 로봇 other의 남은 경로에서 청소 로봇에 띠 거리 안으로 처음 들어오는 edge를 찾고, 그 edge가 든 구간
+        (운반 로봇이 한 번에 받는 묶음)에서 청소 로봇이 쥘 수 있는 지점 가운데 청소 로봇에 가장 가까운 것.
+        그 구간을 못 받으면 운반 로봇은 앞 구간 끝(띠 밖)에서 기다린다. (지점, 못 고른 까닭)."""
+        route, site = other.route, self.site
+        if route is None:
+            return "", f"{other.name} has no route"
+        here = (m.x, m.y)
+        if math.dist((other.x, other.y), here) <= self._band_reach():
+            return "", f"{other.name} is already near"
+        first = self._near_edge(m, other)
+        if first is None:
+            return "", f"{other.name}'s route does not pass near"
+        if first < route.granted:
+            return "", f"{other.name} already holds the way past it"
+        start = route.granted
+        while (end := stretch_end(site, route.edges, start)) <= first:
+            start = end
+        free = [edge.b for edge in route.edges[start:end] if self._holdable(m, edge.b)]
+        if not free:
+            return "", f"no free shared point before it on {other.name}'s way"
+        return min(free, key=lambda n: math.dist(here, site.node_pose(n))), ""
+
+    def _near_edge(self, m, other):
+        """운반 로봇의 남은 경로(지금 자리부터 edge 꺾은선)에서 청소 로봇에 띠 거리 안으로 처음 들어오는 edge 번호."""
+        route, here, reach = other.route, (m.x, m.y), self._band_reach()
+        if route is None:
+            return None
+        prev = (other.x, other.y)
+        for j in range(route.done, len(route.edges)):
+            pts = route.edges[j].points
+            if _path_gap(here, [prev, *pts[1:]] if j == route.done else pts) <= reach:
+                return j
+            prev = tuple(pts[-1])
+        return None
+
+    def _holdable(self, m, node: str) -> bool:
+        spec = self.site.nodes.get(node)
+        if spec is None or spec.zone is None or self.site.zones[spec.zone].kind != SHARED:
+            return False
+        return self.grants.node_holder(node) in ("", m.name)
+
+    def _parked_by_hold(self, m, job, other) -> bool:
+        """규칙 2로 쥔 지점을 기다리며 띠 거리 밖에 서 있는 운반 로봇인가(가까워지면 다시 만남이다)."""
+        return (bool(job.hold_node) and other.name == job.hold_for
+                and job.hold_node in self._wanted(other)
+                and math.dist((m.x, m.y), (other.x, other.y)) > self._band_reach())
+
+    def _clean_hold_watch(self, m, job, now: float) -> bool:
+        """쥔 지점: 청소 로봇이 그 운반 로봇의 길에서 벗어나거나 그 로봇이 그 지점을 더는 지나지 않으면 놓는다.
+        교착 감시: clean_deadlock_s 넘게 그 로봇을 세운 채 길에서 못 벗어나면 놓고 집으로 간다(집으로 갔으면 True)."""
+        node = job.hold_node
+        if not node:
+            return False
+        other = self._robots.get(job.hold_for)
+        why = ""
+        if job.homing or job.stage not in (LINES, BACK, EDGE):
+            why = "no longer cleaning lines"
+        elif self.grants.node_holder(node) != m.name:
+            why = "no longer held"
+        elif other is None or other.route is None or node not in other.route.nodes_left():
+            why = f"{job.hold_for} no longer passes it"
+        elif self._near_edge(m, other) is None:
+            why = f"out of {other.name}'s way"
+        if why:
+            self._clean_hold_drop(m, job, why)
+            return False
+        here, there = job.hold_mark
+        if (math.dist(here, (m.x, m.y)) > DEADLOCK_MOVE_M
+                or math.dist(there, (other.x, other.y)) > DEADLOCK_MOVE_M):
+            job.hold_moved = True
+        held = now - job.hold_since
+        if held < self.params.clean_deadlock_s:
+            return False
+        name = other.name
+        if not job.hold_moved:
+            # 교착 감시(기준 문서와 같은 정의): 두 로봇 모두 clean_deadlock_s 동안 움직이지 않았다
+            self._event("WARN", "CLEAN_DEADLOCK", f"{name} and it stood still {held:.0f} s "
+                        "while meeting, goes home", m.name)
+            why = f"deadlock with {name} (held {node})"
+        else:
+            # 움직였지만 그 로봇의 길에서 못 벗어났다: 더 세우지 않고 main처럼 집으로 간다
+            why = f"held {node} for {name} {held:.0f} s and is still in its way"
+        self._clean_hold_drop(m, job, "held too long")
+        self._clean_go_home(m, job, why, name)
+        return True
+
+    def _clean_hold_drop(self, m, job, why: str) -> None:
+        """규칙 2로 쥔 지점을 놓는다. 지금 다리가 쓰는 지점이면 다리 끝에서 놓는다."""
+        node, name = job.hold_node, job.hold_for
+        if not node:
+            return
+        job.hold_node, job.hold_since, job.hold_mark, job.hold_moved = "", None, None, False
+        if self.grants.node_holder(node) != m.name:
+            return
+        if not (job.goal_id is not None and job.leg is not None and node in job.leg.nodes):
+            self.grants.release_node(m.name, node)
+            job.entered.discard(node)
+        self._event("INFO", "CLEAN_HOLD_END", f"lets go of {node} for {name}: {why}", m.name)
 
     def _keep_refusal(self, m, leg, other) -> str:
         """_clean_admit 앞에 더 보는 까닭: 공유 구역 밖, 남이 쥔 지점, 그 운반 로봇에게 다가감, 그 길 안에서 끝남."""
@@ -2052,6 +2173,8 @@ class Cleaning:
         그 지점 둘레를 지나야만 나갈 수 있는 막다른 자리에서는 놓지 않는다(놓으면 남이 입구에 선다)."""
         reach, here, plan = self.params.clean_reach_m, (m.x, m.y), self._clean_plan
         for node in self.grants.nodes_of(m.name):
+            if node == job.hold_node:
+                continue  # 규칙 2로 쥔 지점은 _clean_hold_watch가 놓는다
             if self._gap(m, node) <= reach:
                 job.entered.add(node)
             elif node in job.entered or ended:

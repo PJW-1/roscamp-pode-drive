@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fleet_core.common.commands import CancelCmd, RetreatCmd
@@ -268,6 +269,25 @@ def _keep_world(monkeypatch, pode1_s, k=None, s=0.3):
     return w, k, a, b, line
 
 
+def _hold_node(w, avoid=()):
+    """청소 로봇이 쥘 수 있는 공유 지점 가운데 청소 로봇에 가장 가까운 것(avoid는 뺀다)."""
+    t = w.t
+    c = t._robots[CLEANER_NAME]
+    cands = [n for n in t.site.nodes if n not in avoid and t._holdable(c, n)]
+    return min(cands, key=lambda n: math.dist((c.x, c.y), t.site.node_pose(n)))
+
+
+def _route_through_cleaner(w, granted=0, node=None, avoid=()):
+    """pode1에 청소 로봇 자리를 지나 node로 가는 경로(edge 하나)를 준다. 그 지점을 쥐면 pode1은 그 앞에서 기다린다."""
+    t = w.t
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    node = node or _hold_node(w, avoid)
+    pts = ((pode1.x, pode1.y), (c.x, c.y), tuple(t.site.node_pose(node)))
+    edge = SimpleNamespace(a="P-3", b=node, points=pts, zones=(), lane="", mode="nav_goal")
+    pode1.route = Route("W", [edge], granted=granted)
+    return node
+
+
 def test_with_keep_line_off_no_place_still_goes_home(monkeypatch):
     w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, replace(load_params(), clean_tuck_rows=0))
     k, a, b, line = _east(w)
@@ -276,7 +296,7 @@ def test_with_keep_line_off_no_place_still_goes_home(monkeypatch):
     _no_place(monkeypatch, w.t)
     assert w.t._clean_make_way(w.t._robots[CLEANER_NAME], w.t._robots["pode1"], "test")
     w.out += w.t.take_output()
-    assert w.events("CLEAN_HOME") and not w.events("CLEAN_KEEP_LINE")
+    assert w.events("CLEAN_HOME") and not w.events("CLEAN_KEEP_LINE") and not w.events("CLEAN_HOLD")
 
 
 def test_no_place_keeps_the_line_going_away_from_the_transport(monkeypatch):
@@ -310,22 +330,117 @@ def test_the_kept_line_holds_its_nodes_so_the_transport_waits(monkeypatch):
     assert nodes and all(t.grants.node_holder(n) == CLEANER_NAME for n in nodes)
 
 
-def test_a_line_that_closes_in_on_the_transport_holds_instead(monkeypatch):
+def test_a_line_that_closes_in_holds_a_point_so_the_transport_waits_before_it(monkeypatch):
     w, k, a, b, line = _keep_world(monkeypatch, 0.8)
     t, job = w.t, w.job
     c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    node = _route_through_cleaner(w)
     assert t._clean_make_way(c, pode1, "test")
     w.out += t.take_output()
     assert not w.events("CLEAN_HOME") and not w.events("CLEAN_KEEP_LINE")
     holds = w.events("CLEAN_HOLD")
-    assert len(holds) == 1 and "holds for pode1" in holds[0].detail
+    assert len(holds) == 1 and holds[0].detail.startswith(f"holds {node} so pode1 waits before it")
     assert "closes in on pode1" in holds[0].detail
-    assert job.goal_id is None and job.queue[0] == k
-    # 같은 만남에서는 한 번만 알린다
+    assert job.goal_id is None and job.queue[0] == k and job.hold_node == node
+    # 구역 예약: pode1은 그 지점을 받지 못하고 기다린다
+    assert t.grants.node_holder(node) == CLEANER_NAME
+    assert not t.grants.take("pode1", (), [node]) and node in t.grants.waiting()["pode1"]
+    # 같은 지점이면 다시 알리지 않는다
     w.now += w.params.clean_retry_s + 0.1
     t._clean_make_way(c, pode1, "test")
     w.out += t.take_output()
     assert len(w.events("CLEAN_HOLD")) == 1
+
+
+def test_with_no_point_to_hold_it_goes_home_like_main(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    assert t._robots["pode1"].route is None
+    assert t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
+    w.out += t.take_output()
+    home = w.events("CLEAN_HOME")
+    assert len(home) == 1 and "cannot yield to pode1: no place out of its way" in home[0].detail
+    assert "closes in on pode1" in home[0].detail and "pode1 has no route" in home[0].detail
+    assert job.homing and not w.events("CLEAN_HOLD") and job.hold_node == ""
+
+
+def test_no_point_when_the_transport_already_holds_the_way_past_it(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t = w.t
+    _route_through_cleaner(w, granted=1)
+    # 집으로 가는 다리를 못 보내면 main과 같이 False(갇힘 기록)다. 여기서는 정한 동작만 본다
+    t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
+    w.out += t.take_output()
+    assert "pode1 already holds the way past it" in w.events("CLEAN_HOME")[0].detail
+    assert not w.events("CLEAN_HOLD")
+
+
+def _holding(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    node = _route_through_cleaner(w)
+    t = w.t
+    assert t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
+    w.out += t.take_output()
+    assert w.job.hold_node == node
+    return w, node, (a, b)
+
+
+def test_the_held_point_is_let_go_once_the_cleaner_is_out_of_the_way(monkeypatch):
+    w, node, (a, b) = _holding(monkeypatch)
+    t, job = w.t, w.job
+    c = t._robots[CLEANER_NAME]
+    assert not t._clean_hold_watch(c, job, w.now)
+    assert t.grants.node_holder(node) == CLEANER_NAME
+    # 경로에서 띠 거리 밖으로
+    x, y = w.pos[CLEANER_NAME]
+    w.pos[CLEANER_NAME] = (x, y + 0.6)
+    w.report()
+    assert not t._clean_hold_watch(c, job, w.now)
+    w.out += t.take_output()
+    end = w.events("CLEAN_HOLD_END")
+    assert len(end) == 1 and "out of pode1's way" in end[0].detail
+    assert t.grants.node_holder(node) == "" and job.hold_node == ""
+
+
+def test_the_held_point_is_let_go_when_the_transport_no_longer_passes_it(monkeypatch):
+    w, node, _ = _holding(monkeypatch)
+    t, job = w.t, w.job
+    _route_through_cleaner(w, node=_hold_node(w, avoid=(node,)))
+    assert not t._clean_hold_watch(t._robots[CLEANER_NAME], job, w.now)
+    w.out += t.take_output()
+    assert "pode1 no longer passes it" in w.events("CLEAN_HOLD_END")[0].detail
+    assert t.grants.node_holder(node) == ""
+
+
+def test_a_transport_waiting_for_the_held_point_is_not_a_meeting(monkeypatch):
+    w, node, _ = _holding(monkeypatch)
+    t, job = w.t, w.job
+    c = t._robots[CLEANER_NAME]
+    assert not t.grants.take("pode1", (), [node])
+    met, _ = t._clean_meeting(c, job)
+    assert met is None
+    # 쥔 지점을 놓으면 그 기다림은 다시 만남이다(다른 지점을 쥔 것으로 바꿔 본다)
+    job.hold_node = _hold_node(w, avoid=(node,))
+    met, why = t._clean_meeting(c, job)
+    assert met is not None and met.name == "pode1" and why == f"pode1 waits for ['{node}'] it holds"
+
+
+def test_a_waiting_transport_the_cleaner_comes_close_to_is_a_meeting_again(monkeypatch):
+    w, node, _ = _holding(monkeypatch)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    assert not t.grants.take("pode1", (), [node])
+    w.pos[CLEANER_NAME] = (pode1.x - 0.2, pode1.y)
+    w.report()
+    met, why = t._clean_meeting(c, job)
+    assert met is not None and met.name == "pode1"
+
+
+def test_a_goal_end_does_not_let_go_of_the_held_point(monkeypatch):
+    w, node, _ = _holding(monkeypatch)
+    t, job = w.t, w.job
+    t._clean_release(t._robots[CLEANER_NAME], job, ended=True)
+    assert t.grants.node_holder(node) == CLEANER_NAME
 
 
 def test_a_line_that_ends_in_the_transport_way_holds(monkeypatch):
@@ -335,6 +450,7 @@ def test_a_line_that_ends_in_the_transport_way_holds(monkeypatch):
     # pode1의 남은 길이 줄 끝을 지난다
     pode1.goal = Goal("move", 900, 0, "W", "nav_goal")
     monkeypatch.setattr(t, "_clean_band", lambda other, full=False: [w.pos["pode1"], b])
+    _route_through_cleaner(w)
     assert t._clean_make_way(t._robots[CLEANER_NAME], pode1, "test")
     w.out += t.take_output()
     assert not w.events("CLEAN_KEEP_LINE")
@@ -343,6 +459,7 @@ def test_a_line_that_ends_in_the_transport_way_holds(monkeypatch):
 
 def test_holding_tries_again_only_every_clean_retry_s(monkeypatch):
     w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    _route_through_cleaner(w)
     t, job = w.t, w.job
     c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
     calls = []
@@ -360,16 +477,20 @@ def test_holding_tries_again_only_every_clean_retry_s(monkeypatch):
 
 def test_holding_keeps_the_line_once_the_transport_has_moved_behind(monkeypatch):
     w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    node = _route_through_cleaner(w)
     t, job = w.t, w.job
     c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
     t._clean_make_way(c, pode1, "test")
-    assert job.goal_id is None
+    assert job.goal_id is None and job.hold_node == node
     w.pos["pode1"] = w.at(a, b, 0.0)
     w.report("pode1")
     w.now += w.params.clean_retry_s + 0.1
     assert t._clean_make_way(c, pode1, "test")
     w.out += t.take_output()
     assert w.events("CLEAN_KEEP_LINE") and job.leg.line == k
+    # 줄을 이으면 쥔 지점은 놓는다(그 줄이 쓰는 지점이면 줄 끝에서)
+    assert job.hold_node == "" and w.events("CLEAN_HOLD_END")
+    assert node in job.leg.nodes or t.grants.node_holder(node) == ""
 
 
 def test_still_meeting_after_yielding_does_not_go_home_with_keep_line(monkeypatch):
@@ -390,6 +511,7 @@ def test_still_meeting_after_yielding_does_not_go_home_with_keep_line(monkeypatc
 
 def test_the_deadlock_watch_sends_the_cleaner_home(monkeypatch):
     w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    node = _route_through_cleaner(w)
     t, job = w.t, w.job
     pode1 = t._robots["pode1"]
     monkeypatch.setattr(t, "_clean_meeting", lambda m, job: (pode1, "test"))
@@ -403,10 +525,12 @@ def test_the_deadlock_watch_sends_the_cleaner_home(monkeypatch):
     dead = w.events("CLEAN_DEADLOCK")
     assert len(dead) == 1 and dead[0].detail.startswith("pode1 and it stood still")
     assert w.events("CLEAN_HOME") and job.homing
+    assert t.grants.node_holder(node) != CLEANER_NAME or node in job.leg.nodes
 
 
 def test_the_deadlock_clock_starts_again_when_the_transport_moves(monkeypatch):
     w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    _route_through_cleaner(w)
     t = w.t
     pode1 = t._robots["pode1"]
     monkeypatch.setattr(t, "_clean_meeting", lambda m, job: (pode1, "test"))
@@ -419,7 +543,11 @@ def test_the_deadlock_clock_starts_again_when_the_transport_moves(monkeypatch):
     w.pos["pode1"] = (x + 0.1, y)
     for _ in range(round((limit - 2.0) / 0.1)):
         w.step()
-    assert not w.events("CLEAN_DEADLOCK") and not w.events("CLEAN_HOME")
+    # 교착은 아니다. 다만 쥔 지점으로 clean_deadlock_s 넘게 세운 채 길에서 못 벗어났으니 main처럼 집으로 간다
+    assert not w.events("CLEAN_DEADLOCK")
+    home = w.events("CLEAN_HOME")
+    assert len(home) == 1 and "for pode1" in home[0].detail
+    assert "is still in its way" in home[0].detail
 
 
 def test_the_deadlock_watch_is_off_with_keep_line_off(monkeypatch):
@@ -483,6 +611,7 @@ def test_a_kept_line_must_leave_the_transport_way_for_good(monkeypatch):
     band = [(mid[0], mid[1] + 0.6), (mid[0], mid[1] - 0.6)]
     assert _path_gap(b, band) > t._band_reach()
     monkeypatch.setattr(t, "_clean_band", lambda other, full=False: band)
+    _route_through_cleaner(w)
     assert t._clean_make_way(t._robots[CLEANER_NAME], pode1, "test")
     w.out += t.take_output()
     assert not w.events("CLEAN_KEEP_LINE")
@@ -500,6 +629,7 @@ def test_a_kept_line_does_not_pass_a_node_the_transport_waits_for(monkeypatch):
     monkeypatch.setattr(t, "_wanted", lambda other: [wanted] if other.name == "pode1" else [])
     # 띠는 따로 본다(다른 시험). 여기서는 기다리는 지점만 본다
     monkeypatch.setattr(t, "_clean_band", lambda other, full=False: None)
+    _route_through_cleaner(w, avoid=(wanted,))
     assert t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
     w.out += t.take_output()
     assert not w.events("CLEAN_KEEP_LINE")
@@ -522,10 +652,13 @@ def test_a_kept_line_is_checked_again_for_another_transport(monkeypatch):
     # 이어 가는 줄 앞에 다른 운반 로봇이 들어선다
     w.pos["pode2"] = w.at(a, b, 0.9)
     w.report("pode2")
-    assert t._clean_make_way(c, t._robots["pode2"], "test")
+    # 쥘 지점이 없어 집으로 가는데 집 다리를 못 보내면 main과 같이 False다
+    t._clean_make_way(c, t._robots["pode2"], "test")
     w.out += t.take_output()
     assert _cancels(w, goal) and job.goal_id != goal
-    assert any("pode2" in e.detail for e in w.events("CLEAN_HOLD") + w.events("CLEAN_KEEP_LINE"))
+    # 다시 본 결과: 줄 잇기 · 지점 쥐기 · (쥘 지점이 없으면) 집으로 가기 가운데 하나가 pode2를 두고 정해진다
+    seen = w.events("CLEAN_HOLD") + w.events("CLEAN_KEEP_LINE") + w.events("CLEAN_HOME")
+    assert any("pode2" in e.detail for e in seen)
 
 
 def test_a_second_transport_met_while_keeping_is_not_hidden_by_the_first(monkeypatch):

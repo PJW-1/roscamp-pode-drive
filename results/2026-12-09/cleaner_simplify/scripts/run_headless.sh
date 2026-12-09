@@ -6,8 +6,9 @@
 set -eo pipefail
 JOBS="${1:-4}"
 ROOT="$(git rev-parse --show-toplevel)"
-OUT="$ROOT/results/2026-12-09/cleaner_simplify"
-S="$OUT/scripts"
+OUT="${OUT:-$ROOT/results/2026-12-09/cleaner_simplify}"  # 결과 폴더(두 번째 판은 cleaner_simplify_r2)
+S="$ROOT/results/2026-12-09/cleaner_simplify/scripts"
+mkdir -p "$OUT"
 set +u
 source /opt/ros/jazzy/setup.bash
 source /home/ane/ros2camp/academy_1207_pm/simenv.sh 62

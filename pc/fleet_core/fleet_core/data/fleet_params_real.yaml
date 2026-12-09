@@ -138,8 +138,8 @@ clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_m
 clean_wait_first_order: false  # true면 주문판(/central/orders)에 첫 주문이 보이기 전에는 바퀴를 시작하지 않고 집에서 기다린다(CLEAN_WAIT_ORDER). 한 번 보면 주문판이 비어도 다시 기다리지 않는다
 clean_box_skip: false          # 규칙 1(상자): true면 줄에서 BLOCKED(운반 로봇 탓 아님)로 clean_blocked_s 서면 우회 · 다시 시도 없이 남은 부분을 못 닦음(CLEAN_LINE_UNCLEANED)으로 적고 다음 줄로 간다. 상자 몸 틈 안이면 똑바로 물러나고(CLEAN_BOX_BACKUP), 이 바퀴에 줄 · 비킬 점 · 집으로 가는 길은 상자 몸 틈 밖으로 짠다(집 길은 대안이 없으면 지금처럼). false면 지금과 같다
 clean_box_clear_m: 0.076       # 상자 몸 틈(몸 반폭 + 여유): 보고된 장애물 점에서 로봇 중심까지 이 거리 안이면 물러나고, 길은 이 밖으로 짠다
-clean_keep_line: false         # 규칙 2(좁은 곳): true면 비킬 자리가 없거나 비킨 뒤에도 만날 때 집으로 가지 않는다. 지금 줄이 운반 로봇에서 멀어지며 그 길 밖에서 끝나고 집으로 피하는 다리와 같은 겹침 검사를 통과하면 그 줄을 이어 가고(CLEAN_KEEP_LINE), 아니면 선다(CLEAN_HOLD). 운반 로봇은 청소 로봇이 쥔 지점을 기다린다. false면 지금과 같다
-clean_deadlock_s: 20.0         # 규칙 2 교착 감시: 만난 채 청소 로봇과 운반 로봇이 둘 다 이만큼 서 있으면 CLEAN_DEADLOCK을 내고 집으로 간다(옛 동작)
+clean_keep_line: false         # 규칙 2(좁은 곳): true면 비킬 자리가 없거나 비킨 뒤에도 만날 때 집으로 가지 않는다. 지금 줄이 운반 로봇에서 멀어지며 그 길 밖에서 끝나고 집으로 피하는 다리와 같은 겹침 검사를 통과하면 그 줄을 이어 가고(CLEAN_KEEP_LINE), 아니면 그 운반 로봇 길에서 청소 로봇에 가까이 오기 전 구간의 지점을 쥐어 구역 예약으로 그 앞에 세우고 선다(CLEAN_HOLD). 쥘 지점이 없으면 지금처럼 집으로 간다. false면 지금과 같다
+clean_deadlock_s: 20.0         # 규칙 2 교착 감시: 만난 채(지점을 쥔 채 포함) 청소 로봇과 운반 로봇이 둘 다 이만큼 서 있으면 CLEAN_DEADLOCK을 내고 집으로 간다. 지점을 쥔 채 이만큼 지나도 그 길에서 못 벗어나면 집으로 간다
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔
 eta_from_plan: true            # true면 ETA(차선 차례 · 주문 늘리기 · 출고 대기 자리 기다리기, 끊김 때 base 끝 시간은 빼고)의 nav_goal 첫 조각 남은 거리를 운반 로봇이 보고한 경로(move_plan) 길이로 잰다. 쓸 경로가 없거나 조각이 맞지 않으면 곧은 선(지금 조각 뒤에 nav_goal 조각이 이어지고 ETA 대상이 그 뒤까지 걸치는 경우도 곧은 선). 기본 켬(false면 곧은 선만)
 queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가장 싼 대기 자리(W에서는 O_X)를 지나가는 로봇이 곧 비울 때 다른 자리 · 주차로 가지 않고 선 자리에서 기다린다. 기본 끔
