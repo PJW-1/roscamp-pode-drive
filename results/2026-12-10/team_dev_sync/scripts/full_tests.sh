@@ -26,17 +26,19 @@ echo "build rc=$brc packages=$(wc -l < "$OUT/packages.txt") $(grep -E '^Summary:
 [ "$brc" = 0 ] || { echo "BUILD FAILED"; date -Is >> "$OUT/env.txt"; exit 4; }
 # shellcheck disable=SC1091
 source install/setup.bash
-run_py() {  # <이름> <cwd> <대상> [잠금]
-  local label=$1 cwd=$2 tgt=$3 lock=${4:-} rc
+run_py() {  # <이름> <cwd> <대상> [잠금] [잠금 2]
+  local label=$1 cwd=$2 tgt=$3 lock=${4:-} lock2=${5:-} rc
   if [ ! -e "$SRC/$cwd/$tgt" ]; then echo "$label absent" >> "$OUT/summary.txt"; return; fi
   local cmd=(timeout -k 30 5400 nice -n 10 python3 -m pytest -q -p no:cacheprovider -o junit_family=xunit2
              "--junitxml=$OUT/$label.xml" "$tgt")
-  if [ -n "$lock" ]; then (cd "$SRC/$cwd" && flock "$lock" "${cmd[@]}") > "$OUT/$label.log" 2>&1
+  if [ -n "$lock2" ]; then (cd "$SRC/$cwd" && flock "$lock" flock "$lock2" "${cmd[@]}") > "$OUT/$label.log" 2>&1
+  elif [ -n "$lock" ]; then (cd "$SRC/$cwd" && flock "$lock" "${cmd[@]}") > "$OUT/$label.log" 2>&1
   else (cd "$SRC/$cwd" && "${cmd[@]}") > "$OUT/$label.log" 2>&1; fi
   rc=$?
   echo "$label rc=$rc $(grep -E '(passed|failed|error|no tests ran)' "$OUT/$label.log" | tail -1)" >> "$OUT/summary.txt"
 }
-run_py central pc/central test
+# central 시험은 도메인 57 ~ 66을 코드에 고정한다(fleet_manager 50 ~ 59 · 62, service_bridge 57 ~ 59 · 66과 겹침)
+run_py central pc/central test "$LOCK_FM" "$LOCK_PIN"
 run_py fleet_core pc/fleet_core test
 run_py fleet_manager pc/fleet_manager test "$LOCK_FM"
 run_py service_bridge pc/service_bridge test "$LOCK_PIN"

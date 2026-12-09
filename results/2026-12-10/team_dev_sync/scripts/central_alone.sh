@@ -5,7 +5,7 @@
 # 원래 결과(central.xml · central.log · summary 줄)는 <트리>/out_invalid/에 그대로 옮겨 둔다.
 # 사용: central_alone.sh <main|merged>   (무거운 실행 잠금 안에서)
 T=$1
-case $T in main) DOM=61 ;; merged) DOM=63 ;; *) echo "bad tree"; exit 2 ;; esac
+case $T in main) DOM=31 ;; merged) DOM=33 ;; *) echo "bad tree"; exit 2 ;; esac
 B=$HOME/gg_build/s1210
 SRC=$B/$T/src OUT=$B/$T/out INV=$B/$T/out_invalid
 [ -f "$OUT/central.xml" ] || { echo "no full-run central.xml"; exit 2; }

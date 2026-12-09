@@ -11,13 +11,13 @@ log "start main=$1 team=$2 merged=$3"
 for t in "main:$1" "team:$2" "merged:$3"; do
   bash "$S/prep_tree.sh" "${t%%:*}" "${t#*:}" >> "$B/chain.log" 2>&1 || { log "prep failed $t"; exit 3; }
 done
-bash "$S/full_tests.sh" merged 63 "$3" > "$B/full_merged.out" 2>&1 &
+bash "$S/full_tests.sh" merged 33 "$3" > "$B/full_merged.out" 2>&1 &
 pm=$!
-bash "$S/full_tests.sh" main 61 "$1" > "$B/full_main.out" 2>&1 &
+bash "$S/full_tests.sh" main 31 "$1" > "$B/full_main.out" 2>&1 &
 pb=$!
 wait $pm; log "full merged rc=$?"
 wait $pb; log "full main rc=$?"
-bash "$S/full_tests.sh" team 62 "$2" > "$B/full_team.out" 2>&1; log "full team rc=$?"
+bash "$S/full_tests.sh" team 32 "$2" > "$B/full_team.out" 2>&1; log "full team rc=$?"
 bash "$S/slf_alt.sh" > "$B/slf_alt.out" 2>&1; log "slf_alt rc=$?"
 python3 "$S/compare.py" "$B" > "$B/compare.txt" 2>&1; log "compare rc=$?"
 bash "$S/scen.sh" merged > "$B/scen.out" 2>&1; log "G3 scen rc=$?"

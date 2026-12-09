@@ -3,9 +3,9 @@
 # 사용: rerun.sh <main|team|merged> <묶음> <pytest 대상(cwd 기준, 예: test/test_x.py::test_y)> <번호>
 #       rerun.sh <트리> gtest:<xml 이름> <CMake 패키지> <번호>   (C++ gtest: 그 패키지의 colcon test를 한 번)
 T=$1 L=$2 ID=$3 N=$4
-case $T in main) DOM=61 ;; team) DOM=62 ;; merged) DOM=63 ;; *) echo "bad tree"; exit 2 ;; esac
+case $T in main) DOM=31 ;; team) DOM=32 ;; merged) DOM=33 ;; *) echo "bad tree"; exit 2 ;; esac
 case $L in
-  central) C=pc/central ;; fleet_core) C=pc/fleet_core ;; fleet_manager) C=pc/fleet_manager; K=$HOME/.fleet_manager_tests.lock ;;
+  central) C=pc/central; K=$HOME/.fleet_manager_tests.lock; K2=$HOME/.s1210_pinned.lock ;; fleet_core) C=pc/fleet_core ;; fleet_manager) C=pc/fleet_manager; K=$HOME/.fleet_manager_tests.lock ;;
   service_bridge) C=pc/service_bridge; K=$HOME/.s1210_pinned.lock ;;
   pode_avoidance|pode_compute_bench|pode_fsm|pode_nav_config|pode_peer_obstacles|pode_plan_keep|pode_scan_filter) C=pode/$L ;;
   fake_robots) C=sim/fake_robots ;; fleet_gz_sim) C=sim/fleet_gz_sim; K=$HOME/.s1210_pinned.lock ;;
@@ -38,7 +38,8 @@ case $L in
   *)
     cmd=(timeout -k 30 3600 nice -n 10 python3 -m pytest -q -p no:cacheprovider -o junit_family=xunit2
          "--junitxml=$X" "$ID")
-    if [ -n "${K:-}" ]; then flock "$K" "${cmd[@]}"; else "${cmd[@]}"; fi > "$OUT/${T}__${L}__${N}.log" 2>&1
+    if [ -n "${K2:-}" ]; then flock "$K" flock "$K2" "${cmd[@]}"
+    elif [ -n "${K:-}" ]; then flock "$K" "${cmd[@]}"; else "${cmd[@]}"; fi > "$OUT/${T}__${L}__${N}.log" 2>&1
     rc=$?
     python3 /mnt/c/Users/pjw/ros2camp/wt/sync-1210/results/2026-12-10/team_dev_sync/scripts/fix_xml.py "$X" "$ID" "$rc"
     ;;
