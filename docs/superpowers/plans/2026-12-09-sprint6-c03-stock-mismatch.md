@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 문서 · 주석 · 커밋 메시지 · 화면 글은 한국어. 사람 이름을 문서에 새로 쓰지 않는다(이미 있는 담당자 표기는 그대로).
-- **contract · 메시지 형을 바꾸지 않는다.** `/fleet/resume_fill`(`TripCommand`, `mark_missing: OrderItem[]`)은 contract 1.6에 있다.
+- **contract · 메시지 형을 바꾸지 않는다.** `/fleet/resume_fill`(`TripCommand`, `mark_missing: OrderItem[]`)은 contract 0.9부터 있다.
 - 재배정 대기 = `FILLING_PAUSE` + `robot_id` 빈 값. 새 상태 · 새 사유 코드를 만들지 않는다.
 - 거절 코드: 대상이 맞지 않음 `ORDER_STATE`, 모르는 주문 `NOT_FOUND`, 뺀 수가 잘못됨 `INVALID_REQUEST`(명세 2.2 공통 코드).
 - 팔 재시작 대기(`ASK_RESUME`) 거절 까닭 글: `팔 재시작 뒤 [복구]를 먼저 누르세요`.

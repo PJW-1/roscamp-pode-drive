@@ -3,7 +3,7 @@
 - 상태: **승인 (2026-12-09 사용자, 검토자 확인 · 9장 검토 의견을 10장대로 반영한 뒤).** 2장은 사용자가 정함. "내 판단"으로 적은 것은 고칠 수 있음.
 - 근거: `reports/스프린트_6회차/주문-운영-로드맵.md` v0.10 1장 C-03 · 4-2 줄 B · U-13, Phody 개발 요청(사람용) 7-3 · 7-4 · H-5 · H-6 · Q7 · Q8, C-04 설계(`2026-12-08-sprint6-c04-held-reassign-design.md`) 3장 · 9장, 기능 목록 SCR-08 · SCR-09 · SCR-12 · SCR-18 · OMS-13
 - 기준: `feat/sprint6-order-manage` `df2d2f5` (C-04 끝 `c7840e2` 위에 통신 기록 붙이기 · 로드맵 v0.10 · fleet 개발 요청 10판. contract 1.7, 인터페이스 명세 v0.12)
-- 크기: 큼 (주문 코어 · 브리지 · DB(CHECK · 컬럼 · 트리거) · 관리자 화면 · 문서). **contract · 메시지 형 변경 없음** (`/fleet/resume_fill` · `TripCommand.mark_missing`은 contract 1.6에 있음)
+- 크기: 큼 (주문 코어 · 브리지 · DB(CHECK · 컬럼 · 트리거) · 관리자 화면 · 문서). **contract · 메시지 형 변경 없음** (`/fleet/resume_fill` · `TripCommand.mark_missing`은 contract 0.9부터 있음)
 - 줄: B (C-04 → **C-03** → C-07). PR은 둘로 나눕니다(8장).
 
 ## 1. 의도

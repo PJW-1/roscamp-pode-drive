@@ -167,7 +167,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - FILLING이고 담은 것이 있으면 4단계 마무리를 하고 출고로 간다(5단계).
     - SWAPPING이면 `ArmResetCmd(robot)`. 다음 `step`에서 교환을 다시 묻는다.
   - 돌려주는 값은 `(True, "")` 또는 `(False, 사유)`. 사유 상수는 commands의 `FORCE_*`다.
-- 운반 건 명령 `on_trip_command(command, trip_id, mark_missing) -> (accepted, code, why)` (`/fleet/force_partial` · `/fleet/abort_trip`. 다른 이름은 `NOT_IMPLEMENTED`):
+- 운반 건 명령 `on_trip_command(command, trip_id, mark_missing) -> (accepted, code, why)` (`/fleet/force_partial` · `/fleet/abort_trip` · `/fleet/resume_fill`. 다른 이름은 `NOT_IMPLEMENTED`):
   - `abort_trip`이고 재배정 대기 목록에 있으면 `_cancel_parked`: 로봇이 없으므로 `ArmResetCmd` · `ReleaseCmd` 없이 `ReportOrderCmd(CANCELED, 끝 사유 OPERATOR_ABORT)`만 내고 최종 집합에 넣는다. 받아들인다.
   - 그 밖에는 이 주문을 묶은 로봇을 찾는다. 없으면 주문판에 있으면 `ORDER_STATE`, 아니면 `UNKNOWN_ORDER`. 재배정 대기 건의 `force_partial`도 여기서 로봇이 없어 `ORDER_STATE`로 거절된다.
   - 보류(`ARM_FAULT`)이고 교환 중이면 팔만 `ArmResetCmd`하고 다음 `step`에서 교환을 다시 묻는다. 끝은 담은 수와 상관없이 일부 출고(`force_partial`은 `FORCED_PARTIAL`, `abort_trip`은 `OPERATOR_ABORT`).
@@ -177,13 +177,15 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 그 밖의 상태는 `ORDER_STATE`로 거절한다(재시작 보류 `FLEET_RESTART` 포함).
   - `resume_fill`([담기 재개] · [보충 불가], C-03)은 두 갈래다. 둘 다 `mark_missing`(관리자가 못 담는다고 표시한 수)을 확정된 뺀 수 `b.missing`에 더한다.
     - 재배정 대기 건: `_parked`에서 꺼내 뺀 수를 `_carry_missing[주문 id]`에 두고, 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`로 접수됨에 되돌린다. 다음에 어느 Pode에 묶여도 `_bind`가 `_carry_missing`을 새 `_Bound.missing`으로 이어받아 줄인 수만 요청한다. 다 뺐으면 끝 보고만 낸다(로봇 명령 없음).
-    - Pode 작업대 대기(`asked == paused`) 건: 같은 로봇에서 `asked`를 비워 다음 `step`이 줄인 수만 다시 묻게 한다. 남은 것이 없으면 출고로 간다.
+    - Pode 작업대 대기(`asked == paused`) 건: `asked`를 비우고, 남은 것이 있으면 `ArmResetCmd(robot)`를 내 다음 `step`이 줄인 수만 새 담기 목표로 묻게 하며 운반 건 FILLING을 보고한다(막힘 표시 `r.blocked`는 `ArmResetCmd`로만 지워지므로 이 명령이 꼭 필요하다. 없으면 `ArmDeclined`가 되풀이된다). 남은 것이 없으면 `_finish_fill`로 간다(담은 것 1개 이상이면 `PARTIAL` 출고, 0개면 취소하고 Pode를 풂).
+    - `asked == resume`(팔 재시작 대기)이면 `ORDER_STATE`("팔 재시작 뒤 [복구]를 먼저 누르세요"). 담는 중 · 보류 · 배정 전(주문판에만 있음) 건은 `ORDER_STATE`, 모르는 주문 · 끝나서 주문판에서 빠진 주문은 `NOT_FOUND`. 뺀 수가 모르는 상품이거나 0 이하이거나 남은 수(주문 − 담음 − 뺌)보다 크면 상태를 바꾸기 전에 `INVALID_REQUEST`(`REJECT_INVALID_REQUEST`)로 거절한다.
+    - 다 뺀 재배정 대기 건은 끝 사유 없이 `CANCELED`로 끝낸다(`report_queue`가 `NOTHING_TO_FILL`로 채움).
     - 첫 담기 전에 치운 다시 묶인 Pode(`on_robot_removed`, 담은 것 0개)도 `b.missing`을 `_carry_missing`에 되돌리고 접수됨 보고에 싣는다.
-  - 재배정 대기 `_park(robot, reason)`의 사유 기본값은 `ARM_FAULT`이고, 0개 인식 부족에서는 `RECOGNITION_ERROR`를 싣는다. 보고의 missing은 `b.missing`이며 기록(`_parked`)에 남아 꺼낼 때 이어진다. 작업대 대기에서 온 길이라 `asked`도 비운다.
+  - 재배정 대기 `_park(robot, reason=HOLD_ARM_FAULT)`의 사유 기본값은 `ARM_FAULT`이고, 0개 인식 부족에서는 `RECOGNITION_ERROR`를 싣는다. 보고의 missing은 `b.missing`이며 기록(`_parked`)에 남아 꺼낼 때 이어진다. 작업대 대기에서 온 길이라 `asked`도 비운다.
   - 담기 실패 결과(`ArmFillResult`)의 `reason == RECOGNITION_ERROR`이면 `EventOut(WARN, RECOGNITION_SHORT, "주문 id: need 품목=수 …, short 품목=수 …", robot)`을 낸다(품목 이름순, 0개 · 1개 이상 모두). need는 담기 요청 때 `b.asked_items`에 둔 `_remaining` 값, short는 결과의 `missing`이다. 이 수는 확정된 뺀 수가 아니라 `b.missing`에 넣지 않는다.
   - `ArmFillPaused`의 사유가 `RECOGNITION_ERROR`이고 담은 합계(placed + progress)가 0이면 `_park(robot, RECOGNITION_ERROR)`(`ArmResetCmd`, 로봇 없는 `FILLING_PAUSE`, `ReleaseCmd`). 1개 이상이거나 다른 사유면 `asked = paused`와 `FILLING_PAUSE` 보고(Pode 작업대 대기)다.
   - 모든 운반 건 보고(FILLING · FILLING_PAUSE · RECEIVED · TRANSPORTING 등)가 확정된 뺀 수 `b.missing`을 `missing`으로 싣는다.
-  - 재배정 대기 `_park(robot)`(H-6): `ArmResetCmd(robot)`, 로봇 없는 `ReportTrip(FILLING_PAUSE, 담은 수, 사유 ARM_FAULT)`, 주문을 `_parked`로 옮기고 보류 기록 · 로봇의 주문 · stage를 비운 뒤 `ReleaseCmd(robot)`로 Pode를 푼다. 주문은 끝나지 않았으므로 최종 집합에 넣지 않는다. 접수됨으로 되돌리지 않아 같은 Pode에 바로 다시 묶이지 않는다(12-04 R-2). 브리지는 이 보고의 `HELD → FILLING_PAUSE`를 로봇 빈 값일 때만 받는다(`transitions.rejection`, SB-03).
+  - 재배정 대기 `_park(robot, reason)`(H-6): `ArmResetCmd(robot)`, 로봇 없는 `ReportTrip(FILLING_PAUSE, 담은 수, 사유 reason)`(기본 `ARM_FAULT`, 0개 인식 부족은 `RECOGNITION_ERROR`), 주문을 `_parked`로 옮기고 보류 기록 · 로봇의 주문 · stage를 비운 뒤 `ReleaseCmd(robot)`로 Pode를 푼다. 주문은 끝나지 않았으므로 최종 집합에 넣지 않는다. 접수됨으로 되돌리지 않아 같은 Pode에 바로 다시 묶이지 않는다(12-04 R-2). 브리지는 이 보고의 `HELD → FILLING_PAUSE`를 로봇 빈 값일 때만 받는다(`transitions.rejection`, SB-03).
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.
   `ArmResetCmd(robot, forget=True)`. basket이 `NONE`이면 1단계대로 빈 바구니를 받으러 간다.
 - 늦은 팔 결과:
