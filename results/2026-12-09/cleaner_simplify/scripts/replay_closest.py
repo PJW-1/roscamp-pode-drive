@@ -21,14 +21,30 @@ def main(argv) -> int:
     robots[S.CLEANER] = "P-1"
     w = ZoneWorld(layout=layout, seed=seed, robots=robots, overrides=extra, cleaners=(S.CLEANER,))
     best = (math.inf, None, None, None, None)
-    while w.t < S.LIMIT_S and not (w.orders_done() and w.t > best[1] + 60 if best[1] else False):
+    # 끝 조건 · 거리 셈은 cleaner_defer_sweep.run_one과 같게 둔다
+    last_event, orders_end, lap_done, seen = 0.0, None, False, 0
+    while w.t < S.LIMIT_S:
+        n_events = len(w.events)
         w.step()
+        if len(w.events) > n_events:
+            last_event = w.t
+        elif w.t - last_event > S.STALL_S:
+            break
+        if orders_end is None and w.orders_done():
+            orders_end = w.t
+        if not lap_done:
+            lap_done = any(e.code == "CLEAN_LAP_DONE" for _, e in w.events[seen:])
+            seen = len(w.events)
         c = w.robots[S.CLEANER]
         for n in S.TRANSPORTS:
             r = w.robots[n]
+            if r.removed:
+                continue
             d = math.dist((c.x, c.y), (r.x, r.y))
             if d < best[0]:
                 best = (d, w.t, n, (round(c.x, 3), round(c.y, 3)), (round(r.x, 3), round(r.y, 3)))
+        if orders_end is not None and lap_done:
+            break
     d, t0, n, here, there = best
     print(f"closest {d:.4f} m at {t0:.1f} s: {S.CLEANER} {here}, {n} {there}")
     for t, e in w.events:
