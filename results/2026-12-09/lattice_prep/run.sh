@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# 헤드리스 계획기 판: 갈래마다 bench.launch.py를 띄우고 plan_time.py로 25 다리 x REPEAT회를 잰다.
+#   source ~/ros2camp/academy_1207_pm/simenv.sh 75; source <install>/setup.bash; bash run.sh [REPEAT]
+# 원자료: $OUT(기본 ~/gz_runs/lattice-prep-1209)/<갈래>.{csv,table.md,launch.log,params.yaml}
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../../.." && pwd)
+repeat=${1:-20}
+out=${OUT:-$HOME/gz_runs/lattice-prep-1209}
+case ${ROS_DOMAIN_ID:-} in ''|6|81|84) echo "use simenv.sh <sim domain> first"; exit 2 ;; esac
+[ "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" = LOCALHOST ] || { echo "need LOCALHOST discovery"; exit 2; }
+# 실물 토픽이 보이면 멈춘다
+if ros2 topic list 2>/dev/null | grep -q '^/pode'; then
+  echo "pode topics visible on domain $ROS_DOMAIN_ID: stop"; exit 3
+fi
+mkdir -p "$out" || exit 1
+for v in ${VARIANTS:-navfn lattice_pad0 lattice_pad001}; do
+  python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml" || exit 1
+  setsid ros2 launch "$here/bench.launch.py" params:="$out/$v.params.yaml" > "$out/$v.launch.log" 2>&1 < /dev/null &
+  pg=$!
+  ok=
+  for _ in $(seq 60); do
+    if ros2 lifecycle get /pode1/planner_server 2>/dev/null | grep -q '^active'; then ok=1; break; fi
+    sleep 1
+  done
+  if [ -n "$ok" ]; then
+    # costmap(1 Hz)이 지도와 keepout 마스크를 받을 때까지
+    sleep 5
+    python3 "$repo/tools/real_pode/plan_time.py" --ns pode1 --repeat "$repeat" --label "$v" \
+      --out "$out/$v.csv" > "$out/$v.table.md" 2> "$out/$v.plan_time.log"
+    echo "$v plan_time rc=$?"
+  else
+    echo "$v planner_server not active in 60 s"
+  fi
+  # 내가 띄운 launch 그룹만 끈다
+  kill -INT -- "-$pg" 2>/dev/null
+  for _ in $(seq 20); do kill -0 "$pg" 2>/dev/null || break; sleep 0.5; done
+  kill -KILL -- "-$pg" 2>/dev/null
+  wait "$pg" 2>/dev/null
+  pgrep -g "$pg" > /dev/null && { echo "leftover processes in group $pg"; exit 4; }
+done
+python3 "$here/summarize.py" "$out" > "$out/summary.md" && cat "$out/summary.md"
