@@ -160,3 +160,29 @@ def test_bad_arguments(tmp_path):
     p = subprocess.run([sys.executable, str(JUDGE), str(tmp_path / "none.log"), "--ns", "pode2", "--slot", "P-1"],
                        capture_output=True, text=True, encoding="utf-8", env=ENV)
     assert p.returncode == 2
+
+
+def test_g12_startup_before_server_line_is_not_pass(tmp_path):
+    lines = [g12_ok()[2], g12_ok()[1], check_on(), trusted("0.12", "0.10", "90")]
+    code, out = run(tmp_path, lines, "--ns", "pode2", "--slot", "P-1")
+    assert code != 0 and "G12 합격" not in out, out
+
+
+def test_normal_any_trusted_off_slot_fails(tmp_path):
+    lines = g12_ok() + [check_on(), trusted("0.12", "0.10", "90"), trusted("0.30", "0.10", "90")]
+    code, out = run(tmp_path, lines, "--ns", "pode2", "--slot", "P-1")
+    assert code == 1 and "P-1이 아닌 자세를 믿음" in out, out
+
+
+def test_swap_recovery_before_suspect_is_not_pass(tmp_path):
+    lines = g12_ok("pode3") + [check_on("pode3"), recovery("P-3", "pode3"), suspect("0.38", "0.10", "90", "pode3"),
+                               recovered("pode3"), trusted("0.64", "0.10", "90", "pode3")]
+    code, out = run(tmp_path, lines, "--ns", "pode3", "--slot", "P-3", "--swap")
+    assert code != 0 and "G11(swap) 합격" not in out, out
+
+
+def test_swap_recovered_before_trusted_is_not_pass(tmp_path):
+    lines = g12_ok("pode3") + [check_on("pode3"), suspect("0.38", "0.10", "90", "pode3"), recovery("P-3", "pode3"),
+                               recovered("pode3"), trusted("0.64", "0.10", "90", "pode3")]
+    code, out = run(tmp_path, lines, "--ns", "pode3", "--slot", "P-3", "--swap")
+    assert code != 0 and "G11(swap) 합격" not in out, out

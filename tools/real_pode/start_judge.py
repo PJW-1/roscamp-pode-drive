@@ -63,7 +63,8 @@ def judge_g12(lines, ns):
     manager = f"/{ns}/lifecycle_manager_navigation"
     up = re.compile(re.escape(server) + r" is up after ([\d.]+) s, starting " + re.escape(manager))
     up_s = None
-    succeeded = False
+    succeeded = False  # 서버 확인 줄 뒤에 나온 startup succeeded만 센다
+    early = False      # 서버 확인 줄보다 먼저 나온 startup succeeded(순서가 거꾸로)
     waits = 0
     markers = {}
     ended = False
@@ -72,7 +73,10 @@ def judge_g12(lines, ns):
         if m and up_s is None:
             up_s = float(m.group(1))
         if f"{manager} startup succeeded" in ln:
-            succeeded = True
+            if up_s is None:
+                early = True
+            else:
+                succeeded = True
         if f"{server} or {manager}/manage_nodes is not up after" in ln:
             waits += 1
         for mk in G12_MARKERS:
@@ -85,6 +89,8 @@ def judge_g12(lines, ns):
     if markers or ended:
         why = [f"{k} {v}줄" for k, v in markers.items()] + (["스택이 끝남"] if ended else [])
         return FAIL, "실패 표지: " + ", ".join(why), info
+    if early:
+        return FAIL, f"{manager} startup succeeded가 {server} 확인 줄보다 먼저 나왔다(켜는 순서를 입증하지 못함)", info
     if up_s is None and not succeeded:
         return UNKNOWN, f"{server} 기다림 결과 줄이 없다(기록이 잘렸거나 아직 켜는 중, 기다림 경고 {waits}줄)", info
     if up_s is None or not succeeded:
@@ -132,6 +138,7 @@ def judge_g11(lines, slot, swap):
     if wrong:
         return FAIL, f"틀린 자리로 다시 놓음: AMCL set to {', '.join(wrong)} (몸은 {slot})", info
     refused = [v for k, v in ev if k == "refused"]
+    off = [(s, p) for s, _, p in trusted if not near(p, slot)]  # 자리 밖 믿음은 어느 때든 실패(Gazebo L1)
     if not swap:
         if "suspect" in kinds or "recovery" in kinds or refused:
             what = [f"START_POSE_SUSPECT {v}" for k, v in ev if k == "suspect"]
@@ -140,9 +147,9 @@ def judge_g11(lines, slot, swap):
             return FAIL, "맞는 자리인데 의심이 났다(헛경보): " + "; ".join(what), info
         if not trusted:
             return UNKNOWN, "'start pose trusted' 줄이 없다(아직 LOCALIZING이거나 기록이 잘림)", info
+        if off:
+            return FAIL, f"{slot}이 아닌 자세를 믿음: {fmt_pose(off[0][1])} score {off[0][0]:.2f}", info
         score, beams, pose = trusted[0]
-        if not near(pose, slot):
-            return FAIL, f"{slot}이 아닌 자세를 믿음: {fmt_pose(pose)} score {score:.2f}", info
         return PASS, f"{slot} {fmt_pose(pose)}에서 믿음: score {score:.2f} / {beams} beams, 의심 0", info
     # 자리 바꿈 판: 의심 → 몸이 선 자리로 다시 놓음 → 그 자리에서 믿음 → RECOVERED
     first = next((k for k in kinds if k in ("trusted", "suspect")), None)
@@ -153,17 +160,20 @@ def judge_g11(lines, slot, swap):
         return FAIL, f"의심 없이 시작 좌표를 믿음: {fmt_pose(pose)} score {score:.2f}", info
     if refused:
         return FAIL, "다시 놓기 거절: " + "; ".join(refused), info
-    if "recovery" not in kinds:
+    if off:
+        return FAIL, f"{slot}이 아닌 자세를 믿음: {fmt_pose(off[0][1])} score {off[0][0]:.2f}", info
+    i_s = kinds.index("suspect")
+    if "recovery" in kinds[:i_s]:
+        return FAIL, "START_POSE_SUSPECT보다 먼저 다시 놓기 줄이 나왔다(순서가 틀림)", info
+    if "recovery" not in kinds[i_s:]:
         return UNKNOWN, "START_POSE_SUSPECT 뒤 다시 놓기 줄이 없다(아직 고르는 중이거나 기록이 잘림)", info
-    after = kinds.index("recovery")
-    later = [v for k, v in ev[after:] if k == "trusted"]
-    if not later:
+    i_r = kinds.index("recovery", i_s)
+    i_t = next((i for i in range(i_r + 1, len(kinds)) if kinds[i] == "trusted"), None)
+    if i_t is None:
         return UNKNOWN, f"{slot}로 다시 놓은 뒤 'start pose trusted' 줄이 없다", info
-    score, beams, pose = later[0]
-    if not near(pose, slot):
-        return FAIL, f"다시 놓은 뒤 {slot}이 아닌 자세를 믿음: {fmt_pose(pose)}", info
-    if "recovered" not in kinds[after:]:
-        return FAIL, "다시 놓고 믿었는데 START_POSE_RECOVERED 줄이 없다", info
+    score, beams, pose = ev[i_t][1]
+    if "recovered" not in kinds[i_t + 1:]:
+        return FAIL, "다시 놓고 믿은 뒤 START_POSE_RECOVERED 줄이 없다(없거나 믿음보다 먼저 나옴)", info
     return PASS, (f"START_POSE_SUSPECT → AMCL set to {slot} → {fmt_pose(pose)}에서 믿음 "
                   f"(score {score:.2f} / {beams} beams) → START_POSE_RECOVERED"), info
 

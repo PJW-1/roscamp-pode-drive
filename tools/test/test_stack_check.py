@@ -30,6 +30,12 @@ PS = r'''#!/usr/bin/env bash
 d=$FAKE_PS
 if [ -e "$d/killed" ]; then cat "$d/after"; else cat "$d/before"; fi
 '''
+# readlink 대역(/proc/<pid>/cwd만 쓴다): FAKE_PS/cwd에 "pid 경로"가 있으면 그 경로, 없으면 키트 폴더
+READLINK = r'''#!/usr/bin/env bash
+p=${1#/proc/}; p=${p%%/*}
+w=$(awk -v p="$p" '$1 == p { print $2 }' "$FAKE_PS/cwd" 2> /dev/null)
+if [ -n "$w" ]; then echo "$w"; else (cd "$HOME/nav2fleet_real" && pwd -P); fi
+'''
 
 
 @pytest.fixture
@@ -46,6 +52,9 @@ def robot(tmp_path):
     ps = stub / "ps"
     ps.write_text(PS, encoding="utf-8", newline="\n")
     ps.chmod(0o755)
+    rl = stub / "readlink"
+    rl.write_text(READLINK, encoding="utf-8", newline="\n")
+    rl.chmod(0o755)
     fake = tmp_path / "ps"
     fake.mkdir()
     return {"home": home, "kit": kit, "stub": stub, "ps": fake, "kill_log": tmp_path / "kill.log"}
@@ -57,7 +66,8 @@ def unix(p: Path) -> str:
     return subprocess.run(["cygpath", "-u", str(p)], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def run(robot, mode, before, after=None, pid=None):
+def run(robot, mode, before, after=None, pid=None, cwd=None):
+    (robot["ps"] / "cwd").write_text("".join(f"{p} {w}\n" for p, w in (cwd or {}).items()), encoding="utf-8")
     (robot["ps"] / "before").write_text("\n".join(before) + "\n", encoding="utf-8")
     (robot["ps"] / "after").write_text("\n".join(after if after is not None else before) + "\n", encoding="utf-8")
     if pid is not None:
@@ -161,3 +171,31 @@ def test_bad_mode_and_missing_kit(robot):
     shutil.rmtree(robot["kit"])
     code, out, _ = run(robot, "check", SSHD)
     assert code == 2 and "~/nav2fleet_real 없음" in out, out
+
+
+def test_a_launch_from_another_folder_is_not_ours(robot):
+    # 같은 launch 파일이라도 키트 폴더 밖에서 띄운 것(팀원)은 끄지 않고 목록에만 둔다
+    code, out, kills = run(robot, "stop", SSHD + OUR, cwd={"4242": "/home/pinky/team_ws"})
+    assert kills == "", kills
+    assert code == 3 and "우리 스택: 그룹 없음" in out and "pid 4242 그룹 4242" in out, out
+
+
+def test_a_bag_recorder_from_another_folder_is_not_ours(robot):
+    code, out, kills = run(robot, "stop", SSHD + BAG, cwd={"5100": "/home/pinky/vision"})
+    assert kills == "", kills
+    assert code == 3 and "bag 녹화: 없음" in out and "pid 5100" in out, out
+
+
+def test_only_a_kit_script_left_in_the_pid_file_group(robot):
+    watchdog = ["4270  4242 S    598 python3 /home/pinky/nav2fleet_real/cmd_watchdog.py /pode2/cmd_vel"]
+    code, out, _ = run(robot, "check", SSHD + watchdog, pid=4242)
+    assert code == 3, out
+    assert "!!! pid 파일: 4242 그룹이 살아 있는데" in out and "cmd_watchdog.py" in out
+
+
+def test_a_reused_pid_number_of_an_unrelated_daemon_is_just_an_old_pid_file(robot):
+    # 재부팅 뒤 옛 pid 번호를 ROS와 무관한 데몬이 쓰면 옛 pid 파일일 뿐이다(시작을 막지 않는다)
+    cron = ["2345  2345 Ss   100 /usr/sbin/cron -f -P"]
+    code, out, _ = run(robot, "check", SSHD + cron, pid=2345, cwd={"2345": "/"})
+    assert code == 0, out
+    assert "pid 파일: 2345 (그 번호의 그룹은 ROS · 키트 프로세스가 아니다: 옛 pid 파일)" in out

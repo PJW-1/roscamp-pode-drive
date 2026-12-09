@@ -6,9 +6,11 @@
 #                                                            # 우리 launch 그룹과 bag 녹화기도 내리고 다시 본다
 # 까닭: stop.sh · 옛 1.4절 확인은 logs/launch.pid만 믿는다. pid 파일이 없거나 옛것이면 launch가 돌아도
 # "not running" · "스택 없음"이 나온다(12-09 실행서 결함).
-# 우리 그룹 = 명령 줄에 real_pode.launch.py나 pode_fsm.launch.py가 있는 프로세스의 그룹(start.sh가 setsid로 띄워
-# launch 프로세스가 그룹 우두머리다). 그 밖의 ROS 프로세스(팀원 bringup, launch만 죽고 남은 자식)는 보여 주기만
-# 하고 끄지 않는다.
+# 우리 그룹 = 명령 줄에 real_pode.launch.py나 pode_fsm.launch.py가 있고 작업 폴더(/proc/PID/cwd)가 이 키트
+# 폴더인 프로세스의 그룹(start.sh가 키트 폴더로 cd한 뒤 setsid로 띄워 launch 프로세스가 그룹 우두머리다).
+# 우리 bag 녹화 = 작업 폴더가 키트 폴더인 ros2 bag record(bag_record.sh와 같은 확인).
+# 그 밖의 ROS 프로세스(팀원 bringup · 녹화, 다른 폴더에서 띄운 launch, launch만 죽고 남은 자식)는 보여 주기만
+# 하고 끄지 않는다. pid 파일 그룹이 살아 있는데 우리 launch가 아니면 그 그룹 전체를 그 밖의 것으로 센다.
 # 끝 코드: 0 우리 그룹 · bag 녹화 없음, 그 밖의 ROS 프로세스도 없음("스택 없음")
 #          1 우리 그룹이나 bag 녹화가 돈다("스택 돎". stop이면 내리지 못했다)
 #          3 우리 것은 없는데 그 밖의 ROS 프로세스가 돈다(사람이 목록을 보고 정한다)
@@ -20,9 +22,10 @@ case $mode in
   *) echo "usage: ssh ROBOT bash -s check|stop < stack_check.sh"; exit 2 ;;
 esac
 cd ~/nav2fleet_real 2> /dev/null || { echo "!!! ~/nav2fleet_real 없음: 확인 못 함"; exit 2; }
+here=$(pwd -P)
 OURS_RE='real_pode[.]launch[.]py|pode_fsm[.]launch[.]py'
 BAG_RE='ros2 bag record'
-OTHER_RE=${STACK_CHECK_OTHER_RE:-'ros2 (launch|run)|/opt/ros/|/install/|component_container'}
+OTHER_RE=${STACK_CHECK_OTHER_RE:-'ros2 (launch|run)|/opt/ros/|/install/|component_container|nav2fleet_real'}
 SNAP=
 
 # ps 한 번으로 본다(좀비 제외, -ww: 명령 줄을 자르지 않는다). 줄: pid pgid etimes args
@@ -31,12 +34,23 @@ snap() {
     || return 1
   [ -n "$SNAP" ]
 }
-our_groups() { awk -v re="$OURS_RE" '$0 ~ re { print $2 }' <<< "$SNAP" | sort -un; }
-bag_pids() { awk -v re="$BAG_RE" '$0 ~ re { print $1 }' <<< "$SNAP"; }
+mine() { [ "$(readlink "/proc/$1/cwd" 2> /dev/null)" = "$here" ]; }   # 키트 폴더에서 돈 프로세스인가
+our_groups() {
+  awk -v re="$OURS_RE" '$0 ~ re { print $1, $2 }' <<< "$SNAP" | while read -r p g; do mine "$p" && echo "$g"; done | sort -un
+}
+bag_pids() { awk -v re="$BAG_RE" '$0 ~ re { print $1 }' <<< "$SNAP" | while read -r p; do mine "$p" && echo "$p"; done; }
 in_groups() { awk -v gs=" $* " 'index(gs, " " $2 " ") > 0' <<< "$SNAP"; }
+kitlike() {   # 표준 입력 줄(pid pgid etimes args) 가운데 ROS 프로세스이거나 키트 폴더에서 돈 것이 있는가
+  local p g t args
+  while read -r p g t args; do
+    [[ $args =~ $OTHER_RE ]] && return 0
+    mine "$p" && return 0
+  done
+  return 1
+}
 
 report() {
-  local groups bags pf others g n lead rest
+  local groups bags pf stale= others g n lead rest
   groups=$(our_groups | tr '\n' ' '); groups=${groups% }
   bags=$(bag_pids | tr '\n' ' '); bags=${bags% }
   for g in $groups; do
@@ -51,15 +65,18 @@ report() {
     echo "pid 파일: 없음"
   elif [[ " $groups " == *" $pf "* ]]; then
     echo "pid 파일: $pf (위 그룹과 같다)"
-  elif [ -n "$(in_groups "$pf")" ]; then
+  elif in_groups "$pf" | kitlike; then
+    stale=$pf
     echo "!!! pid 파일: $pf 그룹이 살아 있는데 우리 launch가 아니다(옛 pid 파일이거나 launch만 죽고 자식이 남음). 아래 목록을 본다"
+  elif [ -n "$(in_groups "$pf")" ]; then
+    echo "pid 파일: $pf (그 번호의 그룹은 ROS · 키트 프로세스가 아니다: 옛 pid 파일)"
   else
     echo "pid 파일: $pf (그 그룹은 없다: 옛 pid 파일)"
   fi
   if [ -n "$bags" ]; then echo "bag 녹화: pid $bags"; else echo "bag 녹화: 없음"; fi
-  # 그 밖의 ROS 프로세스: 우리 그룹 · bag 밖, ros2 daemon · ps 자신 제외
-  rest=$(awk -v re="$OTHER_RE" -v gs=" $groups " -v bs=" $bags " \
-    'index(gs, " " $2 " ") == 0 && index(bs, " " $1 " ") == 0 && $0 ~ re && $0 !~ /_ros2_daemon/' <<< "$SNAP")
+  # 그 밖의 ROS 프로세스: 우리 그룹 · bag 밖, ros2 daemon 제외. 우리 것이 아닌 pid 파일 그룹은 모두 넣는다
+  rest=$(awk -v re="$OTHER_RE" -v gs=" $groups " -v bs=" $bags " -v pf="$stale" \
+    'index(gs, " " $2 " ") == 0 && index(bs, " " $1 " ") == 0 && ($2 == pf || ($0 ~ re && $0 !~ /_ros2_daemon/))' <<< "$SNAP")
   others=0
   [ -z "$rest" ] || others=$(wc -l <<< "$rest")
   echo "그 밖의 ROS 프로세스: ${others}개"
