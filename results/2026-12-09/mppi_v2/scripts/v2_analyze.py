@@ -348,8 +348,10 @@ def judge_all(stats, valid, scenes, cands=None):
 
 # ---- 쌓는 규칙 (2절) ----
 def stage_v1(stats, valid, scenes):
-    """A1 채택(기준 2절 1번): 두 장면 모두 성공 20/20, 접촉 0, 10 s 멈춤이 바탕보다 많지 않음, turn_s 평균이 바탕보다 작음."""
-    res = {"rule": "A1 채택", "per_scene": {}, "why": []}
+    """A1 채택(기준 2절 1번): 두 장면 모두 성공 20/20, 접촉 0, 10 s 멈춤이 바탕보다 많지 않음, turn_s 평균이 바탕보다 작음.
+
+    유효한 칸에서 확정된 미달(본 접촉 · 실패 구간, 다 있는 장면의 회전 · 멈춤)은 다른 장면을 몰라도 미채택이다(4절과 같은 뜻)."""
+    res = {"rule": "A1 채택", "per_scene": {}, "why": [], "fails": []}
     verdict = True
     for sc in scenes:
         st = stats.get(sc)
@@ -357,12 +359,15 @@ def stage_v1(stats, valid, scenes):
             res["why"].append(f"{sc} 칸에 {short(A1)} 또는 바탕 없음")
             continue
         a, b = st[A1], st[BASE]
-        if not (a["complete"] and b["complete"]) or a["unknown"] or b["unknown"] or a["extra"] or b["extra"]:
+        known = lambda x: x["complete"] and not x["unknown"] and not x["extra"]  # noqa: E731
+        if not (known(a) and known(b)):
             res["why"].append(f"{sc} 칸 구간 모자람 또는 모르는 값")
+        valid_ok = True
         for cell in valid.get(sc, {}).values():
             for c in (A1, BASE):
                 for key, x in cell.get(c, {}).items():
                     if x is not True:
+                        valid_ok = False
                         res["why"].append(f"{sc} 칸 {short(c)} 유효 조건 {key} {'못 채움' if x is False else '모름'}")
         n = REPS * len(tp.SCENE_LEGS.get(sc, ("",)))
         c1 = a["turn_mean"] < b["turn_mean"]
@@ -371,7 +376,19 @@ def stage_v1(stats, valid, scenes):
                                 "stalled": [a["stalled"], b["stalled"]], "contact": [a["contact"], b["contact"]],
                                 "turn_better": c1, "not_worse": c2}
         verdict = verdict and c1 and c2
-    if res["why"]:
+        if valid_ok:
+            if a["contact"] > 0:
+                res["fails"].append(f"{sc} 접촉 {a['contact']}")
+            if a["ok"] < a["legs"]:
+                res["fails"].append(f"{sc} 실패 구간 {a['legs'] - a['ok']}")
+            if known(b) and a["stalled"] > b["stalled"]:  # A1 판이 늘면 멈춤은 늘기만 한다
+                res["fails"].append(f"{sc} 10 s 멈춤 {a['stalled']} > 바탕 {b['stalled']}")
+            if known(a) and known(b) and not c1:
+                res["fails"].append(f"{sc} 회전 s 평균 {f2(a['turn_mean'])} ≥ 바탕 {f2(b['turn_mean'])}")
+    if res["fails"]:
+        res["adopt"] = False
+        res["text"] = "A1 미채택(바탕 그대로): " + ", ".join(res["fails"])
+    elif res["why"]:
         res["adopt"], res["text"] = None, f"모름({res['why'][0]})"
     else:
         res["adopt"] = verdict

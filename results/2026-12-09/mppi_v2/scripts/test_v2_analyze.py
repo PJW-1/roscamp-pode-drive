@@ -168,6 +168,31 @@ def test_v1_adopt_and_not():
     assert va.stage_v1(_two_with({"turn": 3.0, "contact": True}, {"turn": 2.0, "contact": True}), {}, SC)["adopt"] is False
 
 
+def _v1_mixed(short_per, full_per, drop=(9,)):
+    """oe3는 A1 판이 모자라고(drop), e3_box는 다 있음."""
+    short_rows = [r for r in _rows([BASE, A1], **short_per) if not (r["controller"] == A1 and r["repeat"] in drop)]
+    full = _rows([BASE, A1], **full_per)
+    return {"oe3": va.ctl_stats(short_rows, "oe3", None), "e3_box": va.ctl_stats(full, "e3_box", None)}
+
+
+def test_v1_definite_fail_beats_unknown():
+    good = {BASE: {"turn": 3.0}, A1: {"turn": 2.0}}
+    # 다 있는 장면에서 회전 시간이 바탕보다 작지 않으면, 다른 장면을 몰라도 미채택
+    r = va.stage_v1(_v1_mixed(good, {BASE: {"turn": 3.0}, A1: {"turn": 3.5}}), {}, SC)
+    assert r["adopt"] is False and r["text"].startswith("A1 미채택"), r
+    # 모자란 장면이라도 본 접촉 · 실패 구간은 미채택
+    r = va.stage_v1(_v1_mixed({BASE: {"turn": 3.0}, A1: {"turn": 2.0, "contact": True}}, good), {}, SC)
+    assert r["adopt"] is False, r
+    r = va.stage_v1(_v1_mixed({BASE: {"turn": 3.0}, A1: {"turn": 2.0, "ok": False}}, good), {}, SC)
+    assert r["adopt"] is False, r
+    # 다 있는 장면이 모두 좋고 한 장면이 모자라면 여전히 모름
+    r = va.stage_v1(_v1_mixed(good, good), {}, SC)
+    assert r["adopt"] is None and r["text"].startswith("모름"), r
+    # 모자란 장면의 회전 시간이 나빠도 모자라면 확정하지 않음(모름)
+    r = va.stage_v1(_v1_mixed({BASE: {"turn": 3.0}, A1: {"turn": 3.5}}, good), {}, SC)
+    assert r["adopt"] is None, r
+
+
 def test_v1_without_a1_is_unknown():
     st = _two([BASE])
     r = va.stage_v1(st, {}, SC)
