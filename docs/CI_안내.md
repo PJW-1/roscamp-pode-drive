@@ -60,7 +60,7 @@ CI(Continuous Integration, 지속적 통합)는 코드를 올릴 때마다 **Git
 |---|---|---|
 | `lint` › ruff check | `F841`, `I001` 같은 규칙 번호와 파일:줄 | 내 PC에서 가상환경을 켜고 `ruff check --fix <파일>`을 먼저 돌립니다. 남은 것은 규칙 번호를 [ruff 규칙 목록](https://docs.astral.sh/ruff/rules/)에서 찾아 고칩니다 |
 | `lint` › gitleaks | `leaks found`와 규칙 이름(값은 `REDACTED`로 가려짐) | 진짜 비밀번호: 고치지 말고 팀 채널에 바로 알립니다. 가짜 값: 비밀번호를 한 글자(`x` 또는 `p`)로 바꿉니다 |
-| `lint` › contract 준수 검사 | `[심각] C1`, `[심각] C2`, `[심각] C3`와 파일:줄 | **C1** 코드가 찾는 키가 `contract.yaml`에 없음 → 키 이름 오타인지, contract에 새 항목을 더해야 하는지 봅니다.<br>**C2** `contract.yaml` 자체가 틀림(키 중복, 없는 QoS · 타입) → 표시된 키를 `contract.yaml`에서 고칩니다.<br>**C3** 인터페이스를 바꿨는데 명세 · contract 버전이 그대로 → `docs/설계/인터페이스_명세.md`와 contract의 `version` · 변경 이력을 같이 고칩니다(IR-90, `docs/설계/통신_규칙.md`의 규칙).<br>`[주의] W0`(파이썬 문법 오류라 그 파일을 읽지 못함), `[주의] W1`(7장)은 실패가 아닙니다 |
+| `lint` › contract 준수 검사 | `[심각] C1`, `[심각] C2`, `[심각] C3`와 파일:줄 | **C1** 코드가 찾는 키가 `contract.yaml`에 없음 → 키 이름 오타인지, contract에 새 항목을 더해야 하는지 봅니다.<br>**C2** `contract.yaml` 자체가 틀림(키 중복, 없는 QoS 프로필 · 타입, QoS 값 오류: `reliability` · `durability`에 쓸 수 없는 값, `depth`가 1보다 작음) → 표시된 키나 프로필을 `contract.yaml`에서 고칩니다.<br>**C3** 인터페이스를 바꿨는데 명세 · contract 버전이 그대로 → `docs/설계/인터페이스_명세.md`와 contract의 `version` · 변경 이력을 같이 고칩니다(IR-90, `docs/설계/통신_규칙.md`의 규칙).<br>`[주의] W0`(파이썬 문법 오류라 그 파일을 읽지 못함), `[주의] W1`(7장)은 실패가 아닙니다 |
 | `pytest` | 단계 이름(예: "fleet_core")과 `FAILED test_…::…` | 그 묶음만 내 PC에서 다시 돌려 봅니다(4-2의 명령). 내가 건드리지 않은 시험이 실패하면 `dev`에서도 실패하는지 먼저 확인하고 팀 채널에 알립니다 |
 | `pytest` › DB를 쓰는 단계 | `IFP_PG_DSN이 없습니다` | CI 설정 문제입니다. CI 담당에게 알립니다 |
 | `ros` › 시험 결과 판정 | `Summary: N tests, M errors, K failures` | 같은 단계 위쪽에 실패한 시험 이름이 있습니다. 전체 로그는 실행 화면 왼쪽 **Summary** → 아래 **Artifacts**의 `colcon-logs`에 있습니다(실패했을 때만 올라가고 7일 뒤 지워짐) |
@@ -139,10 +139,12 @@ bash tools/ci/run_ros_local.sh fleet_manager central   # 내가 고친 패키지
 bash tools/ci/run_ros_local.sh                         # CI의 `ros`와 같은 패키지 전부 (20~35분)
 ```
 
-- 마지막 줄에 `run_ros_local: 통과`가 나오면 됩니다. 실패하면 위쪽에 실패한 시험 이름이 있고, 전체 로그 위치도 함께 알려 줍니다.
-- 빌드 결과는 저장소 밖 `~/.cache/iponic_ci`에 둡니다. 내 작업 공간(`$IPONIC_WS`)의 `build` · `install`은 건드리지 않습니다.
-- 시험 환경은 CI와 같습니다: 도메인 42, 이 PC 안에서만 찾기(`LOCALHOST`), 디스커버리 서버 끔. 그래서 실물 로봇이나 다른 팀원의 PC와 섞이지 않습니다. 실물 로봇을 돌리는 중이면 끝난 뒤에 돌립니다(노드 시험이 컴퓨터를 많이 씁니다).
-- `service_bridge` 시험은 DB가 필요합니다. [개발 규칙](개발_규칙.md)대로 DB를 준비했으면(`~/.pg_service.conf`의 `ifp_test_admin`) 그것을 쓰고, 없으면 `service_bridge` 시험만 건너뜁니다.
+- 마지막 줄이 `run_ros_local: 통과 — 시험 N개`이면 됩니다. **colcon test가 정상으로 끝나고, 이번에 돌린 시험 결과가 1개 이상이고, 실패가 0일 때만** 통과입니다. 지난 실행의 결과는 시험 전에 지우므로 섞이지 않습니다.
+- 실패는 까닭을 나눠 보여 줍니다: `colcon test가 비정상으로 끝났습니다`(시험을 시작하지 못함), `시험 결과가 하나도 없습니다`, `실패한 시험이 있습니다`(위쪽에 시험 이름). 셋 다 로그 위치를 함께 알려 줍니다.
+- 시험이 없는 패키지(예: 지금의 `arm_control`)와 건너뛴 `service_bridge` 시험은 통과 줄 끝 괄호에 따로 적힙니다.
+- 빌드 결과는 저장소 밖 `~/.cache/iponic_ci/<저장소 폴더 이름>-<번호>`에 둡니다. 저장소 사본(worktree · clone)마다 따로 두어, 다른 사본의 파일로 시험하는 일이 없습니다. 내 작업 공간(`$IPONIC_WS`)의 `build` · `install`은 건드리지 않습니다.
+- 시험 환경은 CI와 같습니다: 도메인 42, 이 PC 안에서만 찾기(`LOCALHOST`), 디스커버리 서버 끔. 터미널에서 물려받은 디스커버리 · Fast DDS 설정(`ROS_DISCOVERY_SERVER`, `FASTDDS_ENVIRONMENT_FILE` 등)은 시작할 때 지우고 무엇을 지웠는지 알려 줍니다. 그래서 실물 로봇이나 다른 팀원의 PC와 섞이지 않습니다. 실물 로봇을 돌리는 중이면 끝난 뒤에 돌립니다(노드 시험이 컴퓨터를 많이 씁니다).
+- `service_bridge` 시험은 DB가 필요하고, 시험이 그 DB 서버에서 시험용 DB(`sb_tmpl` 등)를 **지우고 다시 만듭니다.** 그래서 **이 PC 안의 DB(localhost · 소켓)일 때만** 시험합니다. [개발 규칙](개발_규칙.md)대로 DB를 준비했으면(`~/.pg_service.conf`의 `ifp_test_admin`) 그것을 씁니다. DB가 없거나 `IFP_PG_DSN`이 다른 PC의 DB를 가리키면 `service_bridge` 시험만 건너뛰고 까닭을 알려 줍니다. 접속 정보(비밀번호 등)는 화면에 찍지 않습니다.
 - CI와 다른 점: 패키지 설치(rosdep · pip)는 하지 않고 내 PC에 깔린 것으로 돕니다. 모자란 것이 있으면 맨 앞 점검에서 알려 줍니다. PC마다 설치 상태가 달라 결과가 CI와 다를 수 있으니, 꼭 확인하고 싶으면 PR에 `ci-ros` 라벨을 붙여 CI에서도 돌립니다(5장).
 
 **ROS 공식 린트.** `package.xml`, `CMakeLists.txt`, C++ 코드를 고쳤다면 PR을 열기 전에 ROS 공식 린트(ament_lint)를 돌립니다. CI는 이 검사를 하지 않습니다(6장).
@@ -154,6 +156,7 @@ bash tools/lint_ros.sh --cpp    # C++ 지적을 줄마다 보기
 ```
 
 - `package.xml`(`ament_xmllint`)이나 `CMakeLists.txt`(`ament_lint_cmake`)에서 걸리면 "고칠 것이 있습니다"로 끝납니다. 고친 뒤 PR을 엽니다.
+- `package.xml`은 인터넷에서 스키마(XSD)를 받아 검사합니다. 인터넷이 안 되면 "스키마(XSD)를 내려받지 못했습니다"가 나오고, 스키마 없이 XML 문법만 봅니다. 문법이 맞으면 통과로 두니, 인터넷이 될 때 한 번 더 돌립니다.
 - C++ 결과(`ament_cpplint`, `ament_uncrustify`)는 이미 남아 있는 지적이 많아 개수만 보여 주고, 실패로 치지 않습니다. 내가 고친 파일의 지적은 같이 고치면 좋습니다.
 
 ### 4-4. (선택) gitleaks 설치와 커밋 전 검사 켜기
@@ -174,8 +177,8 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 |---|---|---|---|
 | `lint` | ruff 린트(지금은 표시만), contract 준수 검사, gitleaks 비밀 검사(새 커밋만) | `dev` · `main`으로 여는 PR, `dev` 푸시 | 1~2분 |
 | `pytest` | ROS 없이 도는 시험 6묶음: 서비스 브리지 단위(DB 없음), `pode_fsm` 순수 시험, 주문 DB, 서비스 브리지(DB 사용, PostgreSQL 16), `fleet_core`(계약 시험 포함), CI 도구 시험(`tools/ci`) | 위와 같음 | 5~6분 |
-| `changes` | ROS 쪽 파일(`pc/`, `pode/`, `sim/`, `interfaces/`, `design/db/`, `bringup/`, `config/`, `requirements-dev.txt`, `.github/workflows/`)이 바뀌었는지 판단. PR이 아니면(`dev` 푸시) 늘 "바뀜"으로 봄 | 위와 같음 | 수 초 |
-| `ros` | ROS 2 Jazzy 컨테이너에서 rosdep → colcon build → colcon test(노드 시험, C++ gtest) | **지금은 필요할 때만**: PR에 `ci-ros` 라벨을 붙이면 돎. 나중에 `CI_ROS_ENABLED`를 켜면 ROS 쪽이 바뀐 PR과 모든 `dev` 푸시에서 돎(6장) | 25~35분 |
+| `changes` | ROS 쪽 파일(`arm/`, `pc/`, `pode/`, `sim/`, `interfaces/`, `design/db/`, `bringup/`, `config/`, `requirements-dev.txt`, `.github/workflows/`)이 바뀌었는지 판단. PR이 아니면(`dev` 푸시) 늘 "바뀜"으로 봄 | 위와 같음 | 수 초 |
+| `ros` | ROS 2 Jazzy 컨테이너에서 rosdep → colcon build → colcon test(노드 시험, C++ gtest). 대상: `fleet_manager` `central` `service_bridge` `fake_robots` `pode_fsm` `pode_nav_config` `pode_follow_wall` `pode_timing_shim` `arm_control` `arm_vision`(빌드는 이들이 쓰는 패키지까지). `tools/ci/run_ros_local.sh`도 같은 목록 | **지금은 필요할 때만**: PR에 `ci-ros` 라벨을 붙이면 돎. 나중에 `CI_ROS_ENABLED`를 켜면 ROS 쪽이 바뀐 PR과 모든 `dev` 푸시에서 돎(6장) | 25~35분 |
 
 `lint`, `pytest`, `changes`는 동시에 돌고, `ros`는 `changes`가 끝나기를 기다렸다가 돕니다.
 
@@ -188,7 +191,7 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 | ruff | `lint` | 정적 | 파이썬의 흔한 실수: 안 쓰는 변수 · import, import 순서, 실수하기 쉬운 문법 | 몇 초면 끝나고 ROS가 필요 없음. 잘못 걸리는 일(오탐)이 거의 없고 대부분 `ruff check --fix`로 자동 수정됨. 지금은 표시만 |
 | gitleaks | `lint` | 정적 | 비밀번호 · 키 · 토큰이 커밋에 들어가는 것 | 이번 PR의 새 커밋만 봄. 찾은 값은 가려서(`REDACTED`) 보여 줌. 걸리면 이력에 남은 것이라 혼자 해결하기 어려움(3장) |
 | ROS 없는 시험 | `pytest` | 실행 | 관제 로직(`fleet_core`), 주문 DB, 서비스 브리지, `pode_fsm`의 계산이 맞는지. contract.yaml 형식 시험(`test_contract.py`)도 여기 | 5~6분. DB 시험은 CI가 만든 일회용 PostgreSQL을 씀. rclpy가 필요한 시험은 여기서 빼고 `ros`에서 돌림 |
-| contract 준수 | `lint` | 정적 | 코드 · 인터페이스 파일이 `contract.yaml`과 맞는지. 코드가 찾는 키가 contract에 있는지(C1), contract 자체가 맞는지(C2), 인터페이스를 바꾼 PR에 명세 · 버전이 같이 바뀌었는지(C3, IR-90. PR과 `dev` 푸시에서만, 수동 실행은 C1 · C2만) | 1~2초, ROS 필요 없음. 걸린 것을 심각(실패) · 주의(보여 주기만) · 참고(W2, 코드에서 찾지 못한 키)로 나누고, 걸린 것이 없으면 "준수". **심각만 실패**이고, 토픽 · 서비스 · 액션 이름을 키 없이 문자열로 직접 쓴 곳(W1)은 주의로 보여 주기만 함. `pc` · `pode` · `sim` 아래 파이썬 코드만 보고, `pode/podeamr`(Nav2 · 하드웨어 표준 토픽)와 `test` · `tests` 폴더는 보지 않음 |
+| contract 준수 | `lint` | 정적 | 코드 · 인터페이스 파일이 `contract.yaml`과 맞는지. 코드가 찾는 키가 contract에 있는지(C1), contract 자체가 맞는지(C2, QoS 값 포함), 인터페이스를 바꾼 PR에 명세 · 버전이 같이 바뀌었는지(C3, IR-90. PR과 `dev` 푸시에서만, 수동 실행은 C1 · C2만. PR에서는 GitHub가 만든 **병합 결과**를 `dev` 끝과 비교) | 1~2초, ROS 필요 없음. 걸린 것을 심각(실패) · 주의(보여 주기만) · 참고(W2, 코드에서 찾지 못한 키)로 나누고, 걸린 것이 없으면 "준수". **심각만 실패**이고, 토픽 · 서비스 · 액션 이름을 키 없이 문자열로 직접 쓴 곳(W1)은 주의로 보여 주기만 함. `arm` · `pc` · `pode` · `sim` 아래 파이썬 코드만 보고, `pode/podeamr`(Nav2 · 하드웨어 표준 토픽)와 `test` · `tests` 폴더는 보지 않음 |
 | 바뀐 파일 판단 | `changes` | — | 검사가 아니라 `ros`를 돌릴지 정하는 판단 | 수 초. 거의 실패하지 않음 |
 | ROS 빌드 · 노드 시험 | `ros` | 실행 | 패키지가 빌드되는지, 노드끼리 실제로 주고받는지(토픽 · 서비스 · 액션), C++ 시험(gtest) | 가장 느림(25~35분). 노드를 실제로 띄우므로 컴퓨터가 바쁘면 시간 초과로 가끔 흔들림 → 한 번 다시 돌려 봄. 같은 시험을 PR 전에 내 PC에서 먼저 돌림(4-3). CI에서는 `ci-ros` 라벨을 붙일 때만 |
 | ROS 공식 린트 | 내 PC (`tools/lint_ros.sh`) | 정적 | `package.xml` 형식, `CMakeLists.txt`, C++ 코드 모양 | ROS가 깔린 PC에서만 돎. CI는 하지 않고 PR 전에 각자 돌림(4-3) |
@@ -222,6 +225,8 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 | ROS 쪽이 바뀐 PR만 `ros` 실행 | 모든 PR에 실행 | 문서만 고친 PR이 30분을 기다릴 이유가 없습니다. 바뀐 파일은 따로 `changes` 작업에서 판단합니다. 그래서 `ros`는 건너뜀(회색, 통과로 침)으로 남고, 나중에 `ros`를 필수 검사로 정해도 문서 PR이 "대기 중"에 묶이지 않습니다 |
 | `ros`는 처음에 `ci-ros` 라벨을 붙였을 때만 | 처음부터 PR마다 | 처음 쓰는 환경이라, 걸리는 시간과 자주 나는 실패를 먼저 살핍니다. 3번 연달아 통과하면 저장소 변수 `CI_ROS_ENABLED`를 켭니다. 변수는 파일을 고치지 않고 Settings에서 켜고 끌 수 있습니다 |
 | ROS 빌드 · 시험은 PR 전에 내 PC에서 먼저(`tools/ci/run_ros_local.sh`) | CI에서만 | CI의 `ros`는 25~35분이 걸리고, 실패하면 고쳐 푸시한 뒤 또 기다려야 합니다. ROS 코드를 고친 사람의 PC에는 ROS가 이미 있고, 빌드 결과를 남겨 두어 두 번째부터 빠릅니다. 고친 패키지만 골라 돌릴 수도 있습니다. 다만 PC마다 설치 상태가 달라 결과가 다를 수 있어, 필요하면 `ci-ros` 라벨로 CI에서도 확인합니다 |
+| 내 PC의 `service_bridge` 시험은 이 PC 안의 DB에서만 | `IFP_PG_DSN`이 가리키는 어디서든 | 시험 틀이 그 DB 서버에서 시험용 DB를 지우고 다시 만듭니다. 실수로 공유 · 운영 DB를 가리키면 남의 데이터를 지울 수 있어, 접속하기 전에 막습니다 |
+| 팔(`arm/`) 패키지도 ROS 검사 범위에 넣음 | 빼 둠 | 지금은 빈 패키지라 시간이 거의 들지 않고, 코드가 들어오는 날부터 바로 빌드 · 시험 · 린트가 됩니다 |
 | 내 PC 실행은 Docker 없이 설치된 ROS로 | CI와 같은 Docker 이미지 | 이미지 내려받기(약 1GB)와 Docker 준비 없이 바로 쓸 수 있습니다. 대신 CI와 같은 환경값(도메인 42 · `LOCALHOST`)을 스크립트가 맞춰 줍니다 |
 | `ros` 시험을 차례로(sequential) | 패키지 동시 실행 | 여러 패키지의 시험이 같은 도메인 번호(예: 57)를 씁니다. 동시에 돌리면 서로 메시지가 섞입니다 |
 | `ros`에 `ROS_DOMAIN_ID=42`, `LOCALHOST` 지정 | 지정하지 않음 | 노드 시험은 세 조건이 모두 맞을 때만 돕니다: 실물 망(도메인 6)이 아님, LOCALHOST로 묶임, 디스커버리 서버 없음. 조건이 맞지 않으면 실패 없이 조용히 건너뜁니다. 지정하지 않으면 초록인데 실제로는 시험을 안 한 상태가 됩니다 |
@@ -235,7 +240,7 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 | 줄 길이(E501) 검사 끔 | 100자 유지 / 120자로 올림 | 100자로 두면 걸리는 줄이 600건 넘고, 120자로 올려도 126건이 남습니다. 줄 길이는 나중에 자동 서식 맞춤(`ruff format`)을 들일 때 한 번에 맞춥니다 |
 | `ruff format --check`는 넣지 않음 | 지금 넣음 | 거의 모든 파일이 바뀌어 스프린트 중에는 충돌이 너무 큽니다. 스프린트가 끝난 뒤 한 번에 합니다 |
 | `design/` 폴더 제외 | 포함 | 화면 · 다이어그램 도구라 제품 코드와 규칙이 다릅니다. 단 `design/db`의 **시험**은 `pytest` 작업에서 돌립니다 |
-| ruff를 당분간 표시만(결과는 보여 주지만 ❌로 만들지 않음) | 처음부터 실패 처리 | 지금 92건이 남아 있어, 처음부터 실패 처리하면 모든 PR이 ❌가 됩니다. 늘 ❌인 검사는 사람들이 무시하게 됩니다. 정리 PR에서 92건을 고치고, 같은 PR에서 실패 처리로 바꿉니다 |
+| ruff를 당분간 표시만(결과는 보여 주지만 ❌로 만들지 않음) | 처음부터 실패 처리 | 지금 90여 건이 남아 있어(2026-12-09 `dev` 기준 94건. `dev`가 바뀌면 달라짐), 처음부터 실패 처리하면 모든 PR이 ❌가 됩니다. 늘 ❌인 검사는 사람들이 무시하게 됩니다. 정리 PR에서 그때 남은 것을 모두 고치고, 같은 PR에서 실패 처리로 바꿉니다 |
 | 정리 PR은 연동 시험 뒤 | CI와 같이 바로 | 정리가 파일 60개를 건드립니다. 병합이 몰리는 날(12-11)에 충돌이 크고, 시험 직전에 코드를 흔들게 됩니다 |
 | CI 파일과 정리를 PR 두 개로 | 한 PR | CI 파일은 코드를 건드리지 않아 충돌 없이 바로 병합할 수 있습니다. 정리는 팀이 한꺼번에 `dev`를 합치는 날로 모읍니다 |
 | 도구 버전을 `requirements-dev.txt`에 고정 | 고정하지 않음 / `pc/requirements.txt`에 넣음 | 버전이 다르면 "내 PC에선 되는데 CI만 실패"가 생깁니다. `pc/requirements.txt`는 관제 PC 실행용 목록이라 따로 둡니다 |
@@ -246,6 +251,7 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 |---|---|---|
 | CI는 통신 규칙(IR-nn) 전체 대신 **contract 준수**만 검사 | 통신 규칙 전체를 심각 · 주의로 나눠 판정 | 통신 규칙 중에는 설계 의도라 기계가 가리기 어려운 것이 많아 오탐이 납니다. contract 준수는 "원본 파일과 맞는가"라서 판정이 분명합니다. 코드가 이미 `contract.name("hello")`처럼 키로 이름을 찾는 구조라 기계로 확인하기 좋습니다 |
 | C1 · C2 · C3(심각)은 처음부터 실패 처리 | ruff처럼 당분간 표시만 | 2026-12-09 기준 심각이 0건이라 바로 실패 처리해도 PR이 막히지 않습니다. 새로 틀린 것만 잡습니다 |
+| PR의 C3는 GitHub가 만든 병합 결과로 판정 | PR 브랜치 끝과 비교 | `dev`와 PR이 따로 같은 버전 번호(예: 1.7 → 1.8)로 올리면, 브랜치 끝만 보면 둘 다 올린 것처럼 보이지만 합친 결과는 `dev`와 버전이 같습니다. 실제로 병합될 내용으로 판정해야 이 경우를 잡습니다 |
 | 토픽 · 서비스 · 액션 이름을 키 없이 문자열로 직접 쓴 곳(W1)은 주의만 | 심각으로 실패 | 로봇 안에서만 쓰는 토픽(`scan_filtered` 등)처럼 contract 대상이 아닌 경우가 섞여 있습니다(2026-12-09 기준 6건) |
 | `pode/podeamr`와 `test` · `tests` 폴더는 검사하지 않음. ROS 표준 이름(`/tf`, `/cmd_vel`, `/odom`, `/scan`, `/map`, `/clock` 등)은 W1에서 뺌 | 모두 검사 | `podeamr`는 Nav2 · 센서 · 하드웨어 표준 토픽을 쓰는 실물 패키지라 contract 대상이 아닙니다. 시험 코드는 일부러 틀린 키를 넣어 보기도 합니다. 표준 이름은 contract 밖에서 정해진 이름입니다 |
 | 코드를 글자로 찾지 않고 `ast`(파이썬 문법 구조)로 읽음 | grep(글자 찾기) | `name = self.contract.name` 뒤 `name("zones")`처럼 별명으로 부르거나 `self._qos("zones")`처럼 감싼 함수로 불러도 키를 찾아냅니다. 주석 속 글자에는 속지 않습니다. 다만 키를 글자 그대로 넘길 때만 찾고, 변수나 f-string으로 만든 키는 못 찾아 W2(참고)로 보입니다 |
@@ -319,5 +325,5 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 
 | 날짜 | 버전 | 내용 |
 |---|---|---|
-| 2026-12-09 | v1.1 | contract 준수 검사(`tools/ci/check_contract.py`, `lint` 작업)와 그 시험(`tools/ci`, `pytest` 작업), ROS 공식 린트(`tools/lint_ros.sh`, 내 PC) 추가. 5장에 검사별 역할과 특징. 가상환경 경로를 고정하지 않고 각자 켜서 쓰게 함. ROS 빌드 · 시험을 PR 전에 내 PC에서 돌리는 `tools/ci/run_ros_local.sh`(4-3) |
+| 2026-12-09 | v1.1 | contract 준수 검사(`tools/ci/check_contract.py`, `lint` 작업)와 그 시험(`tools/ci`, `pytest` 작업), ROS 공식 린트(`tools/lint_ros.sh`, 내 PC) 추가. 5장에 검사별 역할과 특징. 가상환경 경로를 고정하지 않고 각자 켜서 쓰게 함. ROS 빌드 · 시험을 PR 전에 내 PC에서 돌리는 `tools/ci/run_ros_local.sh`(4-3). 검토 반영: 로컬 ROS 시험의 통과 조건(정상 종료 · 결과 1개 이상 · 실패 0)과 사본별 빌드 폴더, 내 PC 밖 DB 차단 · 접속 정보 숨김, 물려받은 DDS 설정 지움, 팔(`arm/`) 패키지를 검사 범위에 넣음, C2 QoS 값 검사, PR의 C3를 병합 결과로 판정, 인터넷이 안 될 때 `package.xml` 스키마 처리 |
 | 2026-12-09 | v1.0 | 처음 작성. 6장에 검토한 에이전트의 역할을 적음. 검사 작업 4개(`lint` · `pytest` · `changes` · `ros`), ruff는 표시만, `ros`는 `ci-ros` 라벨로 실행 |

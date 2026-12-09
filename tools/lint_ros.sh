@@ -6,6 +6,7 @@
 #
 # 판정
 #   ament_xmllint (package.xml), ament_lint_cmake (CMakeLists.txt): 걸리면 종료 코드 1
+#     (인터넷이 안 돼 스키마를 못 받으면 XML 문법만 보고, 그것이 맞으면 통과로 둠)
 #   ament_cpplint, ament_uncrustify (C++): 지금 남은 지적이 있어 수만 보여 줌(종료 코드에 넣지 않음)
 # 파이썬은 ament_flake8 · ament_pep257 대신 ruff를 쓴다(규칙이 겹치고 기본 설정이 우리와 달라 결과가 넘침).
 set -u
@@ -25,7 +26,7 @@ fi
 
 SHOW_CPP=0
 [ "${1:-}" = "--cpp" ] && SHOW_CPP=1
-DIRS=(pc pode sim interfaces bringup)
+DIRS=(arm pc pode sim interfaces bringup)
 LOG=$(mktemp -d)
 trap 'rm -rf "$LOG"' EXIT
 fail=0
@@ -36,7 +37,30 @@ mapfile -t CPP_PKGS < <(find "${DIRS[@]}" \( -name '*.cpp' -o -name '*.hpp' -o -
   | cut -d/ -f1-2 | sort -u)
 
 echo "== package.xml (${#XMLS[@]}개): ament_xmllint"
-if ament_xmllint "${XMLS[@]}" >"$LOG/xml" 2>&1; then echo "   통과"; else cat "$LOG/xml"; fail=1; fi
+if ament_xmllint "${XMLS[@]}" >"$LOG/xml" 2>&1; then
+  echo "   통과"
+elif grep -qE 'failed to load external entity|Failed to locate the main schema' "$LOG/xml"; then
+  # 인터넷이 안 되면 package.xml이 가리키는 스키마(XSD)를 못 받아 "invalid"가 된다. 파일 잘못과 구분한다
+  echo "   스키마(XSD)를 내려받지 못했습니다(인터넷 연결 확인). 스키마 없이 XML 문법만 다시 봅니다"
+  i=0
+  for f in "${XMLS[@]}"; do
+    i=$((i + 1)); mkdir -p "$LOG/noschema/$i"
+    sed '/<?xml-model/d' "$f" >"$LOG/noschema/$i/package.xml"
+  done
+  if ament_xmllint "$LOG"/noschema/*/package.xml >"$LOG/xml2" 2>&1; then
+    echo "   XML 문법은 통과(스키마 검사는 못 함. 인터넷이 될 때 다시 돌리세요)"
+  else
+    # 임시 경로를 원래 파일 이름으로 바꿔 보여 준다
+    i=0; cp "$LOG/xml2" "$LOG/xml3"
+    for f in "${XMLS[@]}"; do
+      i=$((i + 1))
+      sed -i -E "s#[^ ':]*noschema/$i/package\.xml#$f#g" "$LOG/xml3"
+    done
+    grep -vE '^$' "$LOG/xml3"; fail=1
+  fi
+else
+  cat "$LOG/xml"; fail=1
+fi
 
 echo "== CMakeLists.txt (${#CMAKE_PKGS[@]}개 패키지): ament_lint_cmake"
 if ament_lint_cmake "${CMAKE_PKGS[@]}" >"$LOG/cmake" 2>&1; then echo "   통과"; else cat "$LOG/cmake"; fail=1; fi

@@ -11,11 +11,13 @@ name: CI
 
 on:
   pull_request:
-    branches: [dev, main]
+    # [시험용 · 임시] ci/trial은 CI 시험 브랜치에만 있는 줄. 진짜 PR(chore/ci-setup)에는 넣지 않는다
+    branches: [dev, main, ci/trial]
     # labeled: PR에 ci-ros 라벨을 붙이면 ros 작업까지 돈다
     types: [opened, synchronize, reopened, labeled]
   push:
-    branches: [dev]
+    # [시험용 · 임시] ci/trial에 push해도 돈다
+    branches: [dev, ci/trial]
   # Run workflow 버튼은 이 파일이 기본 브랜치(main)에 들어간 뒤에만 보인다
   workflow_dispatch:
 
@@ -64,14 +66,14 @@ jobs:
       - name: contract 준수 검사 (tools/ci/check_contract.py)
         env:
           EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
         run: |
           pip install "$(grep -E '^PyYAML==' requirements-dev.txt)"
           if [ "$EVENT" = pull_request ]; then
-            python tools/ci/check_contract.py --base "$PR_BASE" --head "$PR_HEAD"
+            # PR에서는 GitHub가 만든 병합 결과(HEAD)를 기준 브랜치 끝(HEAD^1)과 비교한다.
+            # 브랜치 끝끼리 비교하면 dev와 PR이 같은 버전 번호로 따로 올린 경우를 놓친다
+            python tools/ci/check_contract.py --base HEAD^1 --head HEAD
           elif [ "$EVENT" = push ] && [ -n "$PUSH_BEFORE" ] \
                && [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ] \
                && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
@@ -167,7 +169,8 @@ jobs:
 
       - name: 서비스 브리지, DB 사용 (pc/service_bridge/test, rclpy 시험은 ros 작업에서)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python -m pytest pc/service_bridge/test -q -rs
+        # 시험 틀(conftest)이 fleet_core를 읽는다(service_bridge는 fleet_core에 기댐, package.xml)
+        run: PYTHONPATH=pc/fleet_core python -m pytest pc/service_bridge/test -q -rs
 
       - name: fleet_core (계약 시험 포함)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
@@ -201,7 +204,7 @@ jobs:
           fi
           git diff --name-only "${PR_BASE}...${PR_HEAD}" > changed.txt
           echo "바뀐 파일 $(wc -l < changed.txt)개"
-          if grep -qE '^(pc/|pode/|sim/|interfaces/|design/db/|bringup/|config/|requirements-dev\.txt$|\.github/workflows/)' changed.txt; then
+          if grep -qE '^(arm/|pc/|pode/|sim/|interfaces/|design/db/|bringup/|config/|requirements-dev\.txt$|\.github/workflows/)' changed.txt; then
             echo "ros=true" >> "$GITHUB_OUTPUT"
           else
             echo "ROS 쪽 변경 없음 (문서 등) → ros 작업 건너뜀"
@@ -245,6 +248,7 @@ jobs:
       PKGS: >-
         fleet_manager central service_bridge fake_robots
         pode_fsm pode_nav_config pode_follow_wall pode_timing_shim
+        arm_control arm_vision
     defaults:
       run:
         shell: bash

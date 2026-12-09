@@ -12,7 +12,8 @@ interfaces/fleet_interfaces/contract.yaml과 어긋나는 곳을 찾는다.
 
 검사
   C1 심각  코드가 contract에서 찾는 키(contract.name("hello") 등)가 contract.yaml에 없음
-  C2 심각  contract.yaml 자체가 틀림: 키 중복, 없는 QoS 프로필, 없는 fleet_interfaces 타입 파일
+  C2 심각  contract.yaml 자체가 틀림: 키 중복, 없는 QoS 프로필, QoS 값 오류(reliability · durability · depth),
+           없는 fleet_interfaces 타입 파일
   C3 심각  (--base를 주었을 때) 인터페이스(.msg/.srv/.action, contract 내용)를 바꾼 PR에
            명세 · contract version이 같이 바뀌지 않음 (IR-90). 커밋된 것만 비교한다
   W0 주의  파이썬 문법 오류라 파일을 읽지 못함
@@ -42,9 +43,12 @@ SPEC = "docs/설계/인터페이스_명세.md"
 IFACE_DIR = "interfaces/fleet_interfaces"
 IFACE_KINDS = ("msg", "srv", "action")
 SECTIONS = ("topics", "services", "actions")
+# QoS 프로필에 쓸 수 있는 값 (fleet_core.common.contract.to_ros_qos가 ROS 이름으로 바꿀 수 있는 것)
+RELIABILITY = {"reliable", "best_effort", "system_default", "best_available"}
+DURABILITY = {"volatile", "transient_local", "system_default", "best_available"}
 
 # 검사할 코드 폴더. 시험 코드는 일부러 틀린 키를 쓰기도 하므로 뺀다.
-SCAN_ROOTS = ("pc", "pode", "sim")
+SCAN_ROOTS = ("arm", "pc", "pode", "sim")
 SKIP_PARTS = {"test", "tests", "build", "install", "log", "__pycache__"}
 # Nav2 · 센서 · 하드웨어 표준 토픽을 쓰는 실물 패키지는 contract 대상이 아니다.
 SKIP_PACKAGES = {"pode/podeamr"}
@@ -100,7 +104,24 @@ def contract_keys(data: dict) -> list[tuple[str, dict]]:
 
 def check_contract_file(repo: Path, data: dict) -> list[Finding]:
     found: list[Finding] = []
-    profiles = set((data.get("qos_profiles") or {}).keys())
+    raw_profiles = data.get("qos_profiles") or {}
+    profiles = set(raw_profiles.keys())
+    for name, prof in raw_profiles.items():
+        if not isinstance(prof, dict):
+            found.append(Finding("심각", "C2", CONTRACT, 0, f"QoS 프로필 `{name}`의 형식이 틀렸습니다"))
+            continue
+        rel, dur, depth = prof.get("reliability"), prof.get("durability"), prof.get("depth")
+        if rel not in RELIABILITY:
+            found.append(Finding("심각", "C2", CONTRACT, 0,
+                                 f"QoS 프로필 `{name}`의 reliability `{rel}`는 쓸 수 없는 값입니다. "
+                                 f"쓸 수 있는 값: {', '.join(sorted(RELIABILITY))}"))
+        if dur not in DURABILITY:
+            found.append(Finding("심각", "C2", CONTRACT, 0,
+                                 f"QoS 프로필 `{name}`의 durability `{dur}`는 쓸 수 없는 값입니다. "
+                                 f"쓸 수 있는 값: {', '.join(sorted(DURABILITY))}"))
+        if isinstance(depth, bool) or not isinstance(depth, int) or depth < 1:
+            found.append(Finding("심각", "C2", CONTRACT, 0,
+                                 f"QoS 프로필 `{name}`의 depth `{depth}`는 1 이상의 정수여야 합니다"))
     seen: set[str] = set()
     for key, entry in contract_keys(data):
         if key in seen:

@@ -104,6 +104,15 @@ actions: []
     assert "두 번" in out          # 키 중복
 
 
+def test_bad_qos_values_are_serious(tmp_path):
+    bad = CONTRACT.replace("{reliability: best_effort, durability: volatile, depth: 5}",
+                           "{reliability: reliabel, durability: volatile, depth: 0}")
+    code, out = run(make_repo(tmp_path, contract=bad))
+    assert code == 1
+    assert "reliability `reliabel`" in out and "depth `0`" in out
+    assert "durability `" not in out  # 맞는 durability는 걸리지 않음
+
+
 def test_literal_name_is_only_a_warning_and_standard_names_are_ignored(tmp_path):
     node = NODE_OK + (
         "\ndef f(n):\n"
@@ -225,6 +234,30 @@ def test_version_is_compared_as_text_not_float(tmp_path):
 def test_lowered_version_is_serious(tmp_path):
     code, out = _bump(tmp_path, "1.6", "1.5")
     assert code == 1 and "1.6 → 1.5" in out
+
+
+def test_pr_is_judged_on_the_merge_result_not_the_branch_head(tmp_path):
+    """dev와 PR이 따로 1.0 → 1.1로 올리면, 브랜치 끝만 보면 통과지만 병합 결과는 버전이 그대로다."""
+    root = _diff_repo(tmp_path)  # work 브랜치
+    c = root / "interfaces/fleet_interfaces/contract.yaml"
+    spec = root / "docs/설계/인터페이스_명세.md"
+    c.write_text(c.read_text().replace("version: 1.0", "version: 1.1")
+                 .replace("/bridge/hello", "/bridge/hello_pr"))
+    spec.write_text("# 명세\nPR 변경\n")
+    commit_all(root, "pr change")
+    git(root, "switch", "-q", "dev")
+    c.write_text(c.read_text().replace("version: 1.0", "version: 1.1")
+                 .replace("RobotState, qos: STATE}", "RobotState, qos: STATE}\n  - {key: extra, name: /extra, type: fleet_interfaces/msg/RobotState, qos: STATE}"))
+    spec.write_text("# 명세\ndev 변경\n")
+    commit_all(root, "dev change")
+    code, _ = run(root, "--base", "dev", "--head", "work")  # 예전 방식: 브랜치 끝 비교
+    assert code == 0
+    # GitHub가 PR마다 만드는 병합 커밋(첫 부모 = 기준 브랜치 끝)을 흉내 낸다
+    git(root, "switch", "-q", "--detach", "dev")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-X", "theirs",
+        "-m", "merge", "work")
+    code, out = run(root, "--base", "HEAD^1", "--head", "HEAD")
+    assert code == 1 and "1.1 → 1.1" in out
 
 
 def test_missing_contract_is_serious(tmp_path):
