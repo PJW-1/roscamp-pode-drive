@@ -1,0 +1,8 @@
+code 8991f8eb, jobs 2, 2026-12-09 16:10:34
+== main seeds 1 40  16:10:34
+== keep_a seeds 1 10 clean_keep_line=true 16:13:56
+keep_early rc=4
+== H-A 일찍 멈춤: KA1이 seed 1~10에서 깨짐, keep 11~40 안 돌림 → 불합격
+== box seeds 1 20 clean_box_skip=true 16:14:48
+box rc=0
+== 끝 16:16:39

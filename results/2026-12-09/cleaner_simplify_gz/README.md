@@ -3,12 +3,12 @@
 - 기준: `docs/cleaner_simplify_criteria_2026-12-09.md` 2절(판 전 커밋, Gazebo 판 전에 N1을 조인 기록 있음).
 - 판 도구: `scripts/`(사용법 · 가져온 곳 · 끝 코드는 `scripts/README.md`). 빌드: `/home/ane/ros2camp/academy_1207_pm/ws_simplify`(이 브랜치, `fleet_core`는 작업 폴더를 링크로 가리킴). 도메인 61, `gz.lock` 안에서 한 번에 하나.
 
-## 상태 (12-09 15:40)
+## 상태 (12-09 16:25)
 
 | 판 | 상태 | 까닭 |
 |---|---|---|
 | G-B 상자 5판(규칙 1) | **기준 판정 불합격(일찍 멈춤), 규칙 1은 판정 못 함(BLOCKED 안 옴)** | 코드 37b2b2ed. 14:48:27에 잠금을 쥐고 14:57:14에 놓았다. box_1(RTF 0.906) 최소 몸 틈 −7.2 mm, box_2(RTF 0.981) −9.1 mm로 B1(접촉 0)이 두 판에서 깨져 멈췄다(`STOP_box_box`). 두 판 모두 `met_box` false, `CLEAN_LINE_UNCLEANED` · `CLEAN_BOX_BACKUP` 0으로 관제에 BLOCKED가 오지 않아 규칙 1이 걸릴 기회가 없었다 |
-| G-N 좁은 곳 10판 + main 2판(규칙 2) | 돌리지 않음 | 헤드리스 H-A 합격 뒤에만 돈다. 규칙 2를 (나)로 고친 뒤 헤드리스를 다시 돈다(`../cleaner_simplify_r2/`) |
+| G-N 좁은 곳 10판 + main 2판(규칙 2) | **돌리지 않음(규칙 2 접음)** | 규칙 2를 (나)로 고친 뒤 헤드리스 H-A가 두 번 불합격했다(`../cleaner_simplify/README.md` 끝). 사용자 지시대로 규칙 2를 접었으므로 G-N은 돌리지 않는다. 판정 도구에는 CLEAN_HOLD 수와 운반 대기 시간을 적기만 하는 칸을 넣어 두었다(fac5cfba) |
 
 13:35에 시작한 첫 G-B 묶음은 판 도구의 Gazebo 확인(`pgrep -f "gz sim"`)이 다른 세션 셸 명령 줄의 글자에 걸려 MPPI 사슬과 서로 막혔으므로 14:25에 멈췄다(유효 판 0, `stopped_1335/`). 판 도구를 고친 뒤(아래) 다시 돌았다.
 
