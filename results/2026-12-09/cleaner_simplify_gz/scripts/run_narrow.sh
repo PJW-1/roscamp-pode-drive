@@ -2,7 +2,8 @@
 # 좁은 곳 판(2026-12-09): 장면 fleet8(gz_v7, 주문 8건) · p3park(v7_p3_parked.yaml), 칸 main(새 키 끔) · keep(clean_keep_line: true).
 # 사용: run_narrow.sh <장면> <칸> <N> [첫 번호]     예: run_narrow.sh fleet8 keep 3     판 이름 <장면>_<칸>_<번호>
 #   RUNS_DIR 기본 /home/ane/gz_runs/simplify1209/narrow. 그 밖의 환경 변수는 gzrun_lib.sh.
-#   판마다 precheck · free -m · GPU · RTF를 wrapper.log에 적고, gz.lock을 쥔 채 Gazebo를 돌린다.
+#   gz.lock은 이 묶음 단위로(run_all_narrow.sh가 부르면 장면 단위로 부모가) 비고 다른 gz sim이 없을 때 쥐고,
+#   묶음이 끝나면 판정 전에 놓는다(기다리는 동안은 쥐지 않음). 판마다 precheck · free -m · GPU · RTF를 wrapper.log에 적는다.
 #   끝에서 판 폴더의 판을 모두 narrow_judge.py로 판정해 analysis.jsonl · summary.md · judge.txt에 남긴다.
 # 끝 코드: 0 모두 합격, 1 설정 · precheck 멈춤, 2 사용법, 3 판정 못 한 이름이 있음, 4 장면 판정이 합격이 아님.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
@@ -72,12 +73,14 @@ early_narrow() {
   return 0
 }
 status=0
+batch_lock || exit 1
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   run_name "${SCENE}_${CELL}_$i" "$CELL" "$SCEN" "${SCENE}_$CELL"; rc=$?
   [ $rc = 1 ] && exit 1
   [ $rc = 3 ] && status=3
   if [ "$CELL" = keep ]; then early_narrow || break; fi
 done
+batch_unlock
 [ -n "${NO_JUDGE:-}" ] && exit $status
 judge_all; jrc=$?
 log "== narrow $SCENE $CELL end $(date -Is)"

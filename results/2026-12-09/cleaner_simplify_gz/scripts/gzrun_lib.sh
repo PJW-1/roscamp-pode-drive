@@ -12,6 +12,8 @@ BUILD_DIR=${BUILD_DIR:-$A/ws_simplify/install}
 DOMAIN=${DOMAIN:-61}
 LOCK=$A/gz.lock
 RTF_RETRIES=2  # 실시간 비 < 0.9 판은 같은 이름으로 이만큼 다시 돈다
+GZ_RE='^gz sim( |$)'  # 실제 gz sim 프로세스만(남의 셸 명령 줄 안의 글자는 안 잡음)
+LOCK_POLL_S=${LOCK_POLL_S:-20}
 lpid=""; bpid=""; wpid=""
 
 log() { if [ -n "$DRY_RUN" ]; then echo "$*"; else echo "$*" | tee -a "$R/wrapper.log"; fi; }
@@ -65,6 +67,31 @@ on_signal() {
   exit 130
 }
 
+# 장면 묶음 잠금: gz.lock이 비고 다른 gz sim이 없을 때만 쥔다. 기다리는 동안은 쥐지 않는다.
+# 부모가 이미 쥐었으면(GZ_LOCK_HELD) 그대로 쓴다. 놓기는 쥔 셸만 한다
+batch_lock() {
+  [ -n "${GZ_LOCK_HELD:-}" ] && [ "$GZ_LOCK_HELD" = "$PPID" ] && return 0
+  unset GZ_LOCK_HELD
+  local said=""
+  exec 9>>"$LOCK" || return 1
+  while :; do
+    if flock -n 9; then
+      pgrep -f "$GZ_RE" > /dev/null || break
+      flock -u 9
+    fi
+    [ -n "$said" ] || { log "[$KIND] waiting for gz.lock and no other gz sim, holding nothing $(date +%T)"; said=1; }
+    sleep "$LOCK_POLL_S"
+  done
+  export GZ_LOCK_HELD=$BASHPID
+  log "[$KIND] gz.lock taken $(date +%T)"
+}
+batch_unlock() {
+  [ "${GZ_LOCK_HELD:-}" = "$BASHPID" ] || return 0
+  flock -u 9; exec 9>&-
+  unset GZ_LOCK_HELD
+  log "[$KIND] gz.lock released $(date +%T)"
+}
+
 # 판 전: 메모리(available ≥ 3000 MB까지 기다림), free -m, GPU 한 줄, 렌더링 변수, precheck. precheck rc ≠ 0이면 1
 pre_run() {
   local n=$1 avail rc
@@ -82,20 +109,17 @@ pre_run() {
   [ "$rc" = 0 ]
 }
 
-# 판 하나: 판 폴더, 파라미터 사본, launch · bag · 감시 도구, 메모리 기록. gz.lock을 쥔 채 돈다. 설정이 틀리면 1
+# 판 하나: 판 폴더, 파라미터 사본, launch · bag · 감시 도구, 메모리 기록. 묶음 잠금(batch_lock) 안에서 돈다. 설정이 틀리면 1
 # start_cmds는 부르는 쪽이 정한다: LAUNCH_CMD(배열), WATCH_CMD(배열), WATCH_LEAD(초)
 one() {
   local n=$1 cell=$2 scen=$3 out=$R/$1 t0 el avail rss w=0
   mkdir -p "$out" || return 1
   local P=$out/fleet_params.yaml
   write_params "$P" "$cell" >> "$out/run_meta.txt" 2>&1 || { log "[$n] params copy failed"; return 1; }
-  exec 9>>"$LOCK"
-  log "[$n] waiting for gz.lock $(date +%T)"
-  flock 9
-  # 잠금을 쥔 뒤에도 다른 gz sim이 돌면 30분까지 기다린다
-  while pgrep -f "gz sim" > /dev/null; do
-    [ $w -ge 900 ] && { log "[$n] other gz sim still running after 30 min"; flock -u 9; exec 9>&-; return 1; }
-    [ $((w % 150)) = 0 ] && log "[$n] other gz sim running, waiting $(date +%T)"
+  [ -n "${GZ_LOCK_HELD:-}" ] || { log "[$n] gz.lock not held"; return 1; }
+  # 앞 판의 gz sim이 아직 내려가는 중이면 2분까지 기다린다
+  while pgrep -f "$GZ_RE" > /dev/null; do
+    [ $w -ge 60 ] && { log "[$n] a gz sim still runs 2 min after the last run"; return 1; }
     sleep 2; w=$((w + 1))
   done
   t0=$(date +%s)
@@ -119,7 +143,7 @@ one() {
   while kill -0 $lpid 2>/dev/null && kill -0 $wpid 2>/dev/null; do
     el=$(( $(date +%s) - t0 ))
     avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-    rss=$(ps -eo rss,args | awk '/gz sim/ && !/awk/ {s+=$1} END {print int(s/1024)}')
+    rss=$(ps -eo rss,args | awk '$2 == "gz" && $3 == "sim" {s+=$1} END {print int(s/1024)}')
     echo "$el $avail $rss $(cut -d' ' -f1 /proc/loadavg)" >> "$out/mem.txt"
     if [ "$avail" -lt 1500 ]; then
       echo "[$n] MEMSTOP MemAvailable ${avail} MB" >> "$out/run_meta.txt"; touch "$out/MEMSTOP"; break
@@ -132,7 +156,6 @@ one() {
   sleep 3
   ps -eo pid,pgid,args | grep -E "gz sim|ros2 launch|ros2 bag|controller_server|component_container|parameter_bridge" \
     | grep -v grep >> "$out/leftover_ps.txt"
-  flock -u 9; exec 9>&-
   { echo "[$n] post $(date -Is)"; free -m; } >> "$R/wrapper.log" 2>&1
 }
 
@@ -221,7 +244,7 @@ dry_name() {
   dry "[$n] wait until MemAvailable >= 3000 MB; log free -m, nvidia-smi --query-gpu=name,driver_version --format=csv,noheader, render env"
   dry "[$n] $A/precheck.sh $DOMAIN  (rc != 0 -> STOP_ALL)"
   dry "[$n] mkdir $R/$n; write_params $R/$n/fleet_params.yaml (cell $cell)"
-  dry "[$n] flock $LOCK  (held until the run ends)"
+  dry "[$n] inside the scene lock: $LOCK taken once per scene when free and no other gz sim runs (holding nothing while waiting), released when the scene ends"
   dry "[$n] setsid python3 $WATCH --run $n --out $R/$n &"
   dry "[$n] setsid ros2 bag record -o $R/$n/bag -s mcap $TOPICS &"
   dry "[$n] sleep $WATCH_LEAD"

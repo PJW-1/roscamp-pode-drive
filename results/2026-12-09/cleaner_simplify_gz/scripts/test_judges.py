@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -392,6 +393,70 @@ def test_run_name_reruns_unfinished_folder(tmp_path):
     assert "rc=0" in r.stdout and "unfinished folder moved aside" in r.stdout
     assert any(n.startswith("box_1.aborted_") for n in names) and "box_1" in names
 
+
+
+# ---- gz.lock 장면 단위 잠금 · gz sim 찾기(12-09 오후) ----
+@pytest.mark.parametrize("args,hit", [
+    ("gz sim -r -s -v 2 /x/world.sdf", True),
+    ("gz sim", True),
+    ("/bin/bash -c source snap.sh && pgrep -f \"gz sim\" > /dev/null", False),
+    ("bash -c for _ in 1; do pgrep -f '^gz sim( |$)'; done", False),
+    ("gz simulator", False),
+])
+def test_gz_pattern_matches_only_real_gz_sim(args, hit):
+    r = lib(f"printf '%s\\n' \"{args}\" | grep -qE \"$GZ_RE\"; echo rc=$?")
+    assert ("rc=0" in r.stdout) == hit, r.stdout + r.stderr
+
+
+def lock_lib(tmp_path, script):
+    lock = tmp_path / "gz.lock"
+    return lib(f"R='{tmp_path}' KIND=box LOCK='{lock}' LOCK_POLL_S=1; {script}"), lock
+
+
+def test_batch_lock_waits_holding_nothing_while_another_holds(tmp_path):
+    lock = tmp_path / "gz.lock"
+    holder = subprocess.Popen(["flock", str(lock), "sleep", "3"])
+    time.sleep(0.5)
+    t0 = time.time()
+    r, _ = lock_lib(tmp_path, "pgrep() { return 1; }; batch_lock; echo held=$GZ_LOCK_HELD; "
+                              "flock -n \"$LOCK\" true && echo outside-got-it; batch_unlock; "
+                              "flock -n \"$LOCK\" true && echo free-after-unlock")
+    holder.wait()
+    assert time.time() - t0 >= 2, r.stdout
+    assert "holding nothing" in r.stdout and "gz.lock taken" in r.stdout, r.stdout + r.stderr
+    assert "outside-got-it" not in r.stdout and "free-after-unlock" in r.stdout
+
+
+def test_batch_lock_lets_go_while_another_gz_sim_runs(tmp_path):
+    # 잠금을 얻어도 남의 gz sim이 돌면 놓고 기다린다: 기다리는 동안 밖에서 잠금을 얻을 수 있어야 한다
+    r, _ = lock_lib(tmp_path, "n=0; pgrep() { n=$((n + 1)); [ $n -le 2 ]; }; "
+                              "sleep() { flock -n \"$LOCK\" true && echo free-while-waiting; }; "
+                              "batch_lock; echo calls=$n")
+    assert r.stdout.count("free-while-waiting") == 2 and "calls=3" in r.stdout, r.stdout + r.stderr
+    assert "gz.lock taken" in r.stdout
+
+
+def test_batch_lock_ignores_held_mark_from_a_non_parent(tmp_path):
+    r, _ = lock_lib(tmp_path, "pgrep() { return 1; }; GZ_LOCK_HELD=1; batch_lock; "
+                              "[ \"$GZ_LOCK_HELD\" = \"$BASHPID\" ] && echo own")
+    assert "gz.lock taken" in r.stdout and "own" in r.stdout, r.stdout + r.stderr
+
+
+def test_child_uses_parent_lock_and_does_not_release_it(tmp_path):
+    lock = tmp_path / "gz.lock"
+    child = (f". '{HERE}/gzrun_lib.sh'; R='{tmp_path}' KIND=box; batch_lock; echo child-ok; batch_unlock; "
+             "flock -n 9 true; flock -n \"$LOCK\" true && echo released-by-child")
+    r, _ = lock_lib(tmp_path, f"pgrep() {{ return 1; }}; batch_lock; LOCK='{lock}' bash -c \"{child}\"; "
+                              "flock -n \"$LOCK\" true && echo outside-got-it; echo done")
+    assert "child-ok" in r.stdout and "done" in r.stdout, r.stdout + r.stderr
+    assert "released-by-child" not in r.stdout and "outside-got-it" not in r.stdout
+    assert r.stdout.count("gz.lock taken") == 1
+
+
+def test_one_refuses_without_the_scene_lock(tmp_path):
+    src = params_file(tmp_path)
+    r = lib(f"R='{tmp_path}' KIND=box PARAMS_SRC='{src}'; unset GZ_LOCK_HELD; one box_1 box scen; echo rc=$?")
+    assert "rc=1" in r.stdout and "gz.lock not held" in r.stdout, r.stdout + r.stderr
 
 
 # ---- 판 수 · 장면 · RTF 검사(주 세션 12-09 검토 반영) ----

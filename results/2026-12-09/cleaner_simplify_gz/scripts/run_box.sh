@@ -2,7 +2,8 @@
 # 상자 판(2026-12-09): 상자 0.08 x 0.08 x 0.25 m를 줄 위 (1.413, 0.638)에 놓고 치우지 않는다. 칸 box(clean_box_skip: true).
 # 사용: run_box.sh <N> [첫 번호]     예: run_box.sh 5      판 이름 box_<번호>, 판 폴더 $RUNS_DIR/box_<번호>
 #   RUNS_DIR 기본 /home/ane/gz_runs/simplify1209/box. 그 밖의 환경 변수는 gzrun_lib.sh.
-#   판마다 precheck · free -m · GPU · RTF를 wrapper.log에 적고, gz.lock을 쥔 채 Gazebo를 돌린다.
+#   gz.lock은 장면(5판 묶음) 단위로, 비고 다른 gz sim이 없을 때 쥐고 판이 끝나면 판정 전에 놓는다(기다리는 동안은 쥐지 않음).
+#   판마다 precheck · free -m · GPU · RTF를 wrapper.log에 적는다.
 #   끝에서 돈 판을 모두 box_judge.py로 판정해 analysis.jsonl · judge.txt에 남긴다.
 # 끝 코드: 0 모두 합격, 1 설정 · precheck 멈춤, 2 사용법, 3 판정 못 한 이름이 있음, 4 불합격 · 판정 못 함 · 무효가 있음.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
@@ -49,12 +50,14 @@ early_box() {
   return 0
 }
 status=0
+batch_lock || exit 1
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   run_name "box_$i" "$CELL" "$SCEN" "box_$CELL"; rc=$?
   [ $rc = 1 ] && exit 1
   [ $rc = 3 ] && status=3
   early_box || break
 done
+batch_unlock
 dirs=()
 for d in "$R"/box_*; do
   case $d in *.invalid_*|*.fail_*|*.aborted_*) continue ;; esac
