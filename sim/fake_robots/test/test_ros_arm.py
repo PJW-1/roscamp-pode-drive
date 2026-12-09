@@ -150,8 +150,13 @@ def test_sim_clock_runs_at_speed_factor(harness):
     probe.create_subscription(Clock, "/clock", lambda m: stamps.append(
         (time.monotonic(), m.clock.sec + m.clock.nanosec * 1e-9)), 10)
     assert wait_until(lambda: stamps, 5.0)
-    time.sleep(1.0)
-    (w0, s0), (w1, s1) = stamps[0], stamps[-1]
+    assert wait_until(lambda: stamps[-1][0] - stamps[0][0] >= 1.0, 10.0)
+    # 받은 시각은 실행기가 밀린 만큼 늦다. 앞뒤 삼분의 일에서 가장 덜 늦게 받은 것끼리 견준다
+    third = max(len(stamps) // 3, 1)
+
+    def least_late(part):
+        return min(part, key=lambda ws: ws[0] - ws[1] / 10.0)
+    (w0, s0), (w1, s1) = least_late(stamps[:third]), least_late(stamps[-third:])
     assert (s1 - s0) / (w1 - w0) == pytest.approx(10.0, rel=0.25)
 
 
