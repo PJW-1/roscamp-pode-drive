@@ -17,5 +17,6 @@ setup(
     zip_safe=True,
     entry_points={'console_scripts': [
         'dock_server = pode_dock.dock_server:main',
+        'aruco_probe = pode_dock.aruco_probe:main',
     ]},
 )
