@@ -54,7 +54,8 @@ CLEAN_LEGS = ("line", "detour")
 LEG_END_CODES = ("CLEAN_SENT", "CLEAN_LINE_DONE", "CLEAN_YIELD", "CLEAN_HOME", "CLEAN_LAP_DONE",
                  "CLEAN_EDGE_LEG_DONE", "CLEAN_LINE_DEFERRED", "CLEAN_OBSTACLE", "CLEAN_NO_PROGRESS")
 COVERED = re.compile(r", covered ([\d.]+) of the clean grid")
-LOG_KEYS = ("FollowPathMPPI_G", "delay_comp_settle")
+LOG_KEYS = ("FollowPathMPPI_G", "delay_comp_settle", "timing FollowPathMPPI_G")
+G_RAN_KEY = "timing FollowPathMPPI_G"  # TimingShim 요약(10 s마다 warn): G가 실제로 계산했다는 표
 
 
 # ---- 기하(yield_metrics 그대로) ----
@@ -431,12 +432,27 @@ def pre_discard(run_dir: Path):
     return discard({"rtf": RTF_MIN, "end_why": end_record(run_dir), "memstop": (run_dir / "MEMSTOP").exists()})
 
 
+def g_setup_ok(f) -> bool:
+    """g 칸은 운반 로봇마다 G 요약 줄이 있어야 하고, rpp 칸은 G가 든 줄이 없어야 한다(기준 3절)."""
+    log = f.get("mppi_log")
+    if not log:
+        return False
+    if f["cell"] == "g":
+        return all(c.get(G_RAN_KEY, 0) > 0 for c in log.values())
+    return all(c.get("FollowPathMPPI_G", 0) == 0 for c in log.values())
+
+
 def check_code(f) -> int:
-    """--check 끝 코드: 3 버릴 판, 4 유효한 g 칸 판에 접촉이 있음(조기 종료), 0 그 밖."""
+    """--check 끝 코드: 3 버릴 판, 5 설정 오류(G가 안 돎 · rpp에 G), 4 유효한 g 칸 판에 접촉(조기 종료),
+    6 유효한 g 칸 판에 10 s 멈춤(실행기가 두 판째에 멈춘다), 0 그 밖."""
     if discard(f):
         return 3
+    if not g_setup_ok(f):
+        return 5
     if f["cell"] == "g" and f["contacts"]:
         return 4
+    if f["cell"] == "g" and f.get("stalls_10s"):
+        return 6
     return 0
 
 

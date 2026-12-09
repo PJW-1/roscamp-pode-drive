@@ -11,7 +11,7 @@
 - J4 10 s 멈춤: g 칸 10 s 멈춤 합이 0. None인 판이 있으면 판정 못 함.
 - 판 수: 칸마다 유효 NEED판. 모자라면 판정 못 함. 단 g 칸 유효 판에 접촉이 있으면(조기 종료) 판 수와 무관하게 불합격.
 - 장면 판정(이 파일에서 정한 앞뒤): g 칸 접촉 → 불합격, 판 수 부족 → 판정 못 함, 두 칸의 빌드(run_meta build · code)가
-  섞임 → 판정 못 함, 걸린 항목 하나라도 → 불합격, 판정 못 한 항목이 있으면 → 판정 못 함, 넷 모두 통과 → 합격.
+  섞임 → 판정 못 함, G 설정이 칸과 맞지 않는 판(기준 3절) → 판정 못 함, 걸린 항목 하나라도 → 불합격, 판정 못 한 항목이 있으면 → 판정 못 함, 넷 모두 통과 → 합격.
 끝 코드: 0 합격, 1 불합격, 2 판정 못 함.
 """
 import argparse
@@ -19,6 +19,9 @@ import json
 import statistics as st
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from g_metrics import g_setup_ok  # noqa: E402
 
 NEED = 5
 PASS, FAIL, UNKNOWN = "통과", "불합격", "판정 못 함"
@@ -62,6 +65,11 @@ def judge(scene, rows, out):
     builds = {(r.get("build"), r.get("code")) for r in rows if r.get("build") or r.get("code")}
     if len(builds) > 1:
         out.append(f"빌드가 섞임 {sorted(map(str, builds))} -> 판정 못 함")
+        return UNKNOWN, items
+    # 기준 3절: g 칸은 G가 실제로 돌았고 rpp 칸에는 G가 없어야 한다
+    bad = [r["run"] for r in rows if not g_setup_ok(r)]
+    if bad:
+        out.append(f"G 설정이 칸과 맞지 않는 판 {bad} -> 판정 못 함")
         return UNKNOWN, items
     # J1
     if any(c is None for c in gc):

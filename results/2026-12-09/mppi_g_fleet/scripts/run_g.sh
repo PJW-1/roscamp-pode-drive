@@ -15,7 +15,8 @@
 #   RUNS_DIR    판 폴더 뿌리(기본 /home/ane/gz_runs/mppi_g_fleet_2026-12-09)
 #   DOMAIN      ROS_DOMAIN_ID(기본 71). simenv.sh가 GZ_PARTITION · LOCALHOST를 정한다
 #   CODE_SHA    run_meta에 적을 코드 SHA(비면 이 저장소 HEAD)
-# 끝 코드: 0 모두 돎, 1 설정 · 분석 오류 또는 precheck 실패, 2 사용법, 3 세 번 버린 이름이 있음, 4 g 칸 접촉으로 조기 종료.
+# 끝 코드: 0 모두 돎, 1 설정 · 분석 오류(G 안 돎 포함) 또는 precheck 실패, 2 사용법, 3 세 번 버린 이름이 있음,
+#   4 조기 종료(g 칸 접촉, 또는 이 사슬에서 g 칸 10 s 멈춤 두 판째).
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)  # 저장소 뿌리(이 파일은 results/2026-12-09/mppi_g_fleet/scripts/)
 ACAD=/home/ane/ros2camp/academy_1207_pm
@@ -190,7 +191,7 @@ names_free() {
 
 # 판을 차례로 돈다. 끝 코드는 파일 머리의 끝 코드와 같다
 run_all() {
-  local n attempt used check rc orc status=0
+  local n attempt used check rc orc status=0 gstall=0
   for n in "$@"; do
     used=$(ls -d "$R/$n".discard_* 2>/dev/null | wc -l)
     if [ "$used" -ge 3 ]; then
@@ -207,6 +208,16 @@ run_all() {
            if [ "$attempt" = 3 ]; then echo "$n: no run (three discards)" | tee -a "$R/rtf_runs.txt"; status=3; fi ;;
         4) echo "$n: EARLY STOP: contact in a g run, the rest of this scene is not run" | tee -a "$R/rtf_runs.txt"
            return 4 ;;
+        5) echo "$n: SETUP ERROR: G did not run in a g run, or G is in an rpp run (criteria 3), stopping" \
+             | tee -a "$R/rtf_runs.txt"
+           return 1 ;;
+        6) gstall=$((gstall + 1))
+           if [ "$gstall" -ge 2 ]; then
+             echo "$n: EARLY STOP: second g run with a 10 s stall in this chain, the rest of this scene is not run" \
+               | tee -a "$R/rtf_runs.txt"
+             return 4
+           fi
+           break ;;
         *) echo "$n: g_metrics --check failed (rc=$rc), stopping; see $R/$n/check.err" | tee -a "$R/rtf_runs.txt"
            return 1 ;;
       esac

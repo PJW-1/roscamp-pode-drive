@@ -201,8 +201,13 @@ def test_end_due_d2_ends_on_shipped_alone_with_a_longer_limit():
     assert "CLEAN_LAPS_END" in " ".join(end_watch.plan("fleet8_rpp_1"))
 
 
+G_RAN = {r: {"FollowPathMPPI_G": 5, "delay_comp_settle": 1, "timing FollowPathMPPI_G": 4}
+         for r in ("pode1", "pode2")}
+
+
 def test_discard_and_check_codes():
-    ok = {"rtf": 0.95, "end_why": "shipped", "memstop": False, "cell": "g", "contacts": 0}
+    ok = {"rtf": 0.95, "end_why": "shipped", "memstop": False, "cell": "g", "contacts": 0,
+          "scene": "fleet8", "mppi_log": G_RAN, "stalls_10s": 0}
     assert gm.discard(ok) == [] and gm.check_code(ok) == 0
     for why in ("laps_end", "limit"):
         assert gm.discard({**ok, "end_why": why}) == []
@@ -210,7 +215,8 @@ def test_discard_and_check_codes():
     assert gm.discard({**ok, "end_why": "interrupted"}) and gm.discard({**ok, "end_why": None})
     assert gm.check_code({**ok, "memstop": True}) == 3
     assert gm.check_code({**ok, "contacts": 1}) == 4  # g 칸 접촉 -> 조기 종료
-    assert gm.check_code({**ok, "contacts": 1, "cell": "rpp"}) == 0
+    no_g = {r: {"FollowPathMPPI_G": 0, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0} for r in G_RAN}
+    assert gm.check_code({**ok, "contacts": 1, "cell": "rpp", "mppi_log": no_g}) == 0
     assert gm.check_code({**ok, "contacts": None}) == 0
     assert gm.check_code({**ok, "contacts": 1, "rtf": 0.5}) == 3  # 버릴 판의 접촉은 세지 않는다
 
@@ -223,8 +229,8 @@ def test_count_log_attributes_lines_to_robots():
             "[x] [pode11.controller_server]: FollowPathMPPI_G\n"
             "no robot FollowPathMPPI_G\n")
     c = gm.count_log(text, ("pode1", "pode2"))
-    assert c == {"pode1": {"FollowPathMPPI_G": 1, "delay_comp_settle": 1},
-                 "pode2": {"FollowPathMPPI_G": 1, "delay_comp_settle": 0}}
+    assert c == {"pode1": {"FollowPathMPPI_G": 1, "delay_comp_settle": 1, "timing FollowPathMPPI_G": 0},
+                 "pode2": {"FollowPathMPPI_G": 1, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0}}
 
 
 def test_summary_rows_and_group_values():
@@ -236,10 +242,13 @@ def test_summary_rows_and_group_values():
 
 
 # ---- 판정 ----
-def row(run, contacts=0, gap=0.08, shipped=8, stalls=0, build="ws", code="abc"):
+def row(run, contacts=0, gap=0.08, shipped=8, stalls=0, build="ws", code="abc", g_lines=None):
     scene, cell, _ = scenes.parse_run(run)
+    n = (3 if cell == "g" else 0) if g_lines is None else g_lines
+    log = {r: {"FollowPathMPPI_G": n, "delay_comp_settle": 0, "timing FollowPathMPPI_G": n}
+           for r in scenes.SCENES[scene].transports}
     return {"run": run, "scene": scene, "cell": cell, "contacts": contacts, "min_body_gap": gap,
-            "shipped": shipped, "stalls_10s": stalls, "build": build, "code": code}
+            "shipped": shipped, "stalls_10s": stalls, "build": build, "code": code, "mppi_log": log}
 
 
 def full(scene="fleet8", g=None, rpp=None):
@@ -425,7 +434,7 @@ def test_a_known_contact_counts_even_when_another_robot_is_unknown():
     del truth["pode3"]
     f = facts(truth)
     assert f["contacts"] == 1 and f["min_body_gap"] is None
-    assert gm.check_code({**f, "rtf": 1.0, "end_why": "laps_end"}) == 4
+    assert gm.check_code({**f, "rtf": 1.0, "end_why": "laps_end", "mppi_log": G_RAN}) == 4
 
 
 def test_the_pose_at_the_moving_end_is_not_part_of_the_stall():
@@ -458,3 +467,76 @@ def test_judge_drops_identical_duplicates_and_refuses_conflicting_ones(tmp_path)
 def test_names_free_refuses_duplicate_names(tmp_path):
     r = bash_lib(f"R='{tmp_path}'; names_free fleet8_g_1 fleet8_rpp_1 fleet8_g_1 || echo dup", tmp_path)
     assert "dup" in r.stdout and "fleet8_g_1" in r.stdout
+
+
+# ---- G가 실제로 돌았는지(판 유효 조건)와 g 칸 멈춤 ----
+def _ok(**kw):
+    return {"rtf": 1.0, "end_why": "laps_end", "memstop": False, "cell": "g", "contacts": 0,
+            "scene": "fleet8", "mppi_log": G_RAN, "stalls_10s": 0, **kw}
+
+
+def test_a_g_run_without_g_timing_lines_for_a_transport_is_a_setup_error():
+    log = {**G_RAN, "pode2": {"FollowPathMPPI_G": 0, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0}}
+    assert gm.check_code(_ok(mppi_log=log)) == 5
+    assert gm.check_code(_ok(mppi_log=None)) == 5
+    # 접촉이 있어도 G가 안 돈 판이면 설정 오류가 먼저다
+    assert gm.check_code(_ok(mppi_log=log, contacts=1)) == 5
+
+
+def test_an_rpp_run_with_g_in_the_log_is_a_setup_error():
+    none = {r: {"FollowPathMPPI_G": 0, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0}
+            for r in ("pode1", "pode2")}
+    assert gm.check_code(_ok(cell="rpp", mppi_log=none)) == 0
+    assert gm.check_code(_ok(cell="rpp", mppi_log=G_RAN)) == 5
+    assert gm.check_code(_ok(cell="rpp", mppi_log=None)) == 5
+
+
+def test_a_discarded_run_is_discarded_before_the_setup_check():
+    assert gm.check_code(_ok(rtf=0.5, mppi_log=None)) == 3
+
+
+def test_a_g_stall_gives_its_own_code_and_a_contact_wins():
+    assert gm.check_code(_ok(stalls_10s=1)) == 6
+    assert gm.check_code(_ok(stalls_10s=1, contacts=1)) == 4
+    assert gm.check_code(_ok(stalls_10s=None)) == 0
+    none = {r: {"FollowPathMPPI_G": 0, "delay_comp_settle": 0, "timing FollowPathMPPI_G": 0}
+            for r in ("pode1", "pode2")}
+    assert gm.check_code(_ok(cell="rpp", mppi_log=none, stalls_10s=2)) == 0
+
+
+def test_count_log_counts_g_timing_lines_per_robot():
+    text = ("[controller_server-12] [WARN] [1.0] [pode1.controller_server]: timing FollowPathMPPI_G n=200\n"
+            "[controller_server-30] [WARN] [1.0] [pode2.controller_server]: timing FollowPathMPPI n=3\n")
+    c = gm.count_log(text, ("pode1", "pode2"))
+    assert c["pode1"]["timing FollowPathMPPI_G"] == 1 and c["pode2"]["timing FollowPathMPPI_G"] == 0
+
+
+def test_run_all_stops_at_the_second_g_stall_and_on_a_setup_error(tmp_path):
+    # g 칸 멈춤(6)은 첫 판은 이어 가고 두 판째에 멈춘다(4). rpp 칸은 6을 받지 않는다
+    script = (f"R='{tmp_path}'; "
+              "one() { mkdir -p \"$R/$1\"; echo \"$1\" >> \"$R/order\"; return 0; }; "
+              "metrics() { case $2 in *_g_1|*_g_2) return 6 ;; *) return 0 ;; esac; }; "
+              "run_all fleet8_g_1 fleet8_rpp_1 fleet8_g_2 fleet8_rpp_2; echo rc=$?")
+    r = bash_lib(script, tmp_path)
+    assert "rc=4" in r.stdout and "second g run with a 10 s stall" in r.stdout, r.stdout + r.stderr
+    assert (tmp_path / "order").read_text().split() == ["fleet8_g_1", "fleet8_rpp_1", "fleet8_g_2"]
+    # 설정 오류(5)는 사슬을 멈춘다(1)
+    s2 = tmp_path / "s2"
+    s2.mkdir()
+    script = (f"R='{s2}'; "
+              "one() { mkdir -p \"$R/$1\"; echo \"$1\" >> \"$R/order\"; return 0; }; "
+              "metrics() { return 5; }; run_all fleet8_g_1 fleet8_rpp_1; echo rc=$?")
+    r = bash_lib(script, s2)
+    assert "rc=1" in r.stdout and "SETUP ERROR" in r.stdout, r.stdout + r.stderr
+    assert (s2 / "order").read_text().split() == ["fleet8_g_1"]
+
+
+def test_judge_is_unknown_when_g_did_not_run_or_rpp_has_g():
+    rows = full()
+    rows[0] = row("fleet8_g_1", g_lines=0)
+    v, _ = verdict(rows)
+    assert v == judge.UNKNOWN
+    rows = full()
+    rows[-1] = row("fleet8_rpp_5", g_lines=2)
+    v, _ = verdict(rows)
+    assert v == judge.UNKNOWN
