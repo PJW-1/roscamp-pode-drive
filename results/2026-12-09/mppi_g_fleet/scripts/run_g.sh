@@ -120,7 +120,17 @@ param_get() {  # $1 노드 $2 이름
   echo "$out"
 }
 
-# 판 시작 약 60 s 뒤 한 번: 로봇마다 controller_plugins, g 칸이면 운반 로봇마다 settle 값을 적는다
+# 판 끝: 배경 조회(param_report)를 PARAM_WAIT(기본 30) s까지 기다렸다가 결과를 run_meta에 붙인다
+param_finish() {  # $1 조회 pid(비면 조회 안 함) $2 판 폴더
+  local i
+  [ -n "$1" ] || return 0
+  for i in $(seq 1 "${PARAM_WAIT:-30}"); do kill -0 "$1" 2>/dev/null || break; sleep 1; done
+  kill "$1" 2>/dev/null
+  cat "$2/params.txt" >> "$2/run_meta.txt" 2>/dev/null
+  return 0
+}
+
+# 판 시작 약 60 s 뒤 한 번(배경): 로봇마다 controller_plugins, g 칸이면 운반 로봇마다 settle 값을 적는다
 param_report() {
   local scene=$1 cell=$2 r robots transports
   robots=$(scenes_py "print(' '.join(scenes.SCENES['$scene'].robots))")
@@ -137,7 +147,7 @@ param_report() {
 
 # 판 하나. 0 돎, 1 설정 오류, 2 precheck 실패(사슬을 멈춘다)
 one() {
-  local n=$1 out=$R/$1 scene cell t0 el avail rss plog="" before after args=()
+  local n=$1 out=$R/$1 scene cell t0 el avail rss plog="" ppid_="" before after args=()
   gz_guard_pre || { echo "[$n] memory guard: no run (see $GZ_GUARD_DIR/guard.log)"; return 1; }
   read -r scene cell < <(scenes_py "s, c, _ = scenes.parse_run('$n'); print(s, c)")
   mkdir -p "$out" || return 1
@@ -173,10 +183,12 @@ one() {
       echo "[$n] MEMSTOP MemAvailable ${avail} MB" | tee -a "$out/run_meta.txt"; touch "$out/MEMSTOP"; break
     fi
     if [ -z "$plog" ] && [ "$el" -ge 60 ]; then
-      plog=1; param_report "$scene" "$cell" >> "$out/run_meta.txt"
+      plog=1; param_report "$scene" "$cell" > "$out/params.txt" 2>&1 &
+      ppid_=$!
     fi
     sleep 10
   done
+  param_finish "$ppid_" "$out"; ppid_=""
   echo "[$n] end after $(( $(date +%s) - t0 ))s $(date -Is) watch=$(tail -1 "$out/end_watch.jsonl" 2>/dev/null)" \
     | tee -a "$out/run_meta.txt"
   stop_group $wpid; stop_group $bpid; stop_group $lpid

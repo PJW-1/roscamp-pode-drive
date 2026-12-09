@@ -12,7 +12,7 @@ log() { echo "$(date -Is) $*" | tee -a "$R/chain.log"; }
 
 if [ -n "${1:-}" ]; then
   log "waiting for pid $1 to end before taking the locks: $(ps -o args= -p "$1" | cut -c1-80)"
-  while kill -0 "$1" 2>/dev/null; do sleep 20; done
+  while [ -e "/proc/$1" ]; do sleep 20; done  # kill -0은 신호 권한이 없으면 살아 있어도 실패한다
 fi
 exec 8>>/home/ane/ros2camp/.heavy_run.lock 9>>/home/ane/ros2camp/academy_1207_pm/gz.lock || exit 1
 # 둘 다 한 번에 얻을 때만 쥔다. 하나만 얻으면 놓고 기다린다(기다리는 동안 남의 헤드리스 작업을 막지 않게)

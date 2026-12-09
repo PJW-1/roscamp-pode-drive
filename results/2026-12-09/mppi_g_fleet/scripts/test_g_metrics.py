@@ -767,3 +767,17 @@ def test_param_get_retries_until_a_value_and_drops_rcl_warnings(tmp_path):
     r = bash_lib(f"export PATH='{bin_dir}':$PATH CALLS='{calls}' PARAM_PAUSE=0; "
                  "param_get /pode1/controller_server x", tmp_path)
     assert "Node not found" in r.stdout and len(calls.read_text().split()) == 3
+
+
+def test_param_finish_waits_a_bounded_time_and_appends_what_it_has(tmp_path):
+    # 조회는 배경에서 돌고, 판 끝에서는 PARAM_WAIT s까지만 기다린다(판 끝 처리를 늦추지 않게)
+    (tmp_path / "run_meta.txt").write_text("[x] start\n")
+    (tmp_path / "params.txt").write_text("param pode1 controller_plugins: Node not found\n")
+    import time
+    t0 = time.time()
+    r = bash_lib(f"sleep 60 & p=$!; PARAM_WAIT=1 param_finish $p '{tmp_path}'; kill -0 $p 2>/dev/null && echo alive || echo gone",
+                 tmp_path)
+    assert time.time() - t0 < 10 and r.stdout.strip().endswith("gone"), r.stdout + r.stderr
+    assert "param pode1" in (tmp_path / "run_meta.txt").read_text()
+    r = bash_lib(f"param_finish '' '{tmp_path}'; echo rc=$?", tmp_path)
+    assert "rc=0" in r.stdout
