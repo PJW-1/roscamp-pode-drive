@@ -995,3 +995,54 @@ def test_stage1_overall_counts_only_the_chosen_groups():
         + [_row("lapm", "pass", 0.9)] * 3 + [_row("lapa", "undetermined")]
     out = aj.overall_of(mixed, full=True, groups=("G-F", "G-LF"))
     assert out.keys() == {"G-F", "G-LF"} and out["G-F"][0] == "pass" and out["G-LF"][0] == "pass"
+
+
+# ---- 1단계 고침 2 칸(boxr · lapr, 기준 문서 6절): 결함 고침 + 바퀴 끝 재시도 ----
+def test_stage1b_cells_add_the_retry_key():
+    assert scenes.box_for("boxr") is scenes.CART
+    for cell in ("boxr", "lapr"):
+        assert "cleaner_ahead_footprint:=true" in scenes.launch_args(cell)
+        p = scenes.cell_params("box", cell)
+        assert p["clean_box_retry"] == "true" and p["clean_box_nav"] == "true" and p["clean_box_stuck_max"] == "3"
+    assert "clean_box_retry" not in scenes.cell_params("box", "boxf")
+    assert "lapr" in scenes.NO_BOX_CELLS and "boxr" not in scenes.NO_BOX_CELLS
+    assert "clean_box_retry" in scenes.NEW_KEYS
+
+
+def test_stage1b_boxr_is_judged_like_boxf():
+    assert aj.judge(ahead_facts("boxr", events=boxf_events()))["verdict"] == "pass"
+    for skipped in ((7,), (6, 8)):
+        c = aj.judge(ahead_facts("boxr", events=boxf_events(skipped=skipped)))["checks"]
+        assert c["A3_line_skipped"] is False, skipped
+    assert aj.judge(ahead_facts("boxr", events=boxf_events(missing=(9,))))["checks"]["A4_rest_to_end"] is False
+
+
+def test_stage1b_a_line_cleaned_by_the_lap_end_retry_is_not_skipped():
+    # 줄 8: 시작점 전에 막혀 미뤘다가(CLEAN_LINE_RETRY_LATER) 바퀴 끝에 닦았다(CLEAN_LINE_DONE)
+    ev = boxf_events()
+    ev.insert(5, (40.0, "CLEAN_LINE_RETRY_LATER", C,
+                  "line 8: blocked for 2 s on the way to its start, box at (1.363, 0.588), "
+                  "tries again at the end of the lap"))
+    ev.insert(-2, (140.0, "CLEAN_LINE_RETRY", C, "line 8: tries again from (0.700, 0.240) by a Nav2 goal to its start"))
+    f = ahead_facts("boxr", events=ev)
+    assert f["uncleaned_lines"] == [6, 7] and 8 in f["done_lines"]
+    assert aj.judge(f)["verdict"] == "pass"
+
+
+def test_stage1b_retry_uncleaned_details_parse():
+    for why in ("Nav2 goal to the line start failed (NAV_FAILED) after the lap-end retry",
+                "blocked for 2 s after the lap-end retry", "the lap ended before its lap-end retry"):
+        d = f"line 8 (1.163, 0.537)-(0.663, 0.537), 0.50 m left uncleaned: {why}, box at (1.363, 0.588)"
+        [u] = gc.uncleaned_lines([(1.0, "CLEAN_LINE_UNCLEANED", C, d)], C)
+        assert u["line"] == 8 and u["box"] == pytest.approx((1.363, 0.588)), why
+
+
+def test_stage1b_lapr_and_groups():
+    moving = [(0.0, "MOVING")]
+    assert aj.judge(ahead_facts("lapr", spans=moving, events=lap_events()))["verdict"] == "pass"
+    bad = ahead_facts("lapr", spans=[*moving, (50.0, "BLOCKED"), (52.0, "MOVING")], events=lap_events())
+    assert aj.judge(bad)["checks"]["L1_false_blocked_0"] is False
+    rows = [_row("boxr", "pass")] * 5 + [_row("lapr", "pass", 0.9)] * 5 + [_row("lapm", "pass", 0.9)] * 3 \
+        + [_row("boxf", "fail")] * 2
+    out = aj.overall_of(rows, full=True, groups=("G-R", "G-LR"))
+    assert out.keys() == {"G-R", "G-LR"} and out["G-R"] == ("pass", 5) and out["G-LR"][0] == "pass"
