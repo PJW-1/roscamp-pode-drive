@@ -41,7 +41,8 @@ ROBOTS = (*scenes.TRANSPORTS, CLEANER)
 
 def transport_wait(events):
     """운반 로봇이 구역 · 지점을 기다린 시간 합(s, 적기만): ZONE_WAIT "waits for"부터 그 로봇의 다음 ZONE_GRANTED까지.
-    끝까지 못 받으면 마지막 사건 시각까지."""
+    끝까지 못 받으면 마지막 사건 시각까지. 사건 사이 시간이라 ZONE_GRANTED 없이 대기가 풀리는 길(통신 두절,
+    경로 바꾸기 실패)에서는 실제 대기보다 길게 나온다."""
     since, total = {}, 0.0
     for t, c, s, d in events:
         if s not in scenes.TRANSPORTS:
@@ -174,7 +175,7 @@ def judge_scene(scene, test, base, need=0, base_need=0):
         c["N3_shipped_ge_main"] = "n/a"
         out.append("N3 출고: 해당 없음(주문 없음)")
     # 적기만 하는 값(판정에 넣지 않음): 시험 칸 · 기준 칸 평균
-    for name, key in (("CLEAN_HOLD 수", "n_hold"), ("운반 대기 합 s", "transport_wait_s")):
+    for name, key in (("CLEAN_HOLD 수", "n_hold"), ("운반 대기 합 s(사건 사이, 부풀 수 있음)", "transport_wait_s")):
         a = statistics.fmean(f[key] for f in test) if test else None
         b = statistics.fmean(f[key] for f in base) if base else None
         out.append(f"적기만, {name} 평균: 시험 {'-' if a is None else f'{a:.1f}'} "

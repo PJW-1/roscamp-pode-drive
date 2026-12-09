@@ -201,7 +201,7 @@ def test_narrow_transport_wait_is_recorded_per_run_and_per_scene():
     c, v, lines = nj.judge_scene("fleet8", [f], [base])
     assert v == "pass"  # 적기만 한다
     assert "적기만, CLEAN_HOLD 수 평균: 시험 1.0 기준 1.0" in lines
-    assert "적기만, 운반 대기 합 s 평균: 시험 22.5 기준 0.0" in lines
+    assert "적기만, 운반 대기 합 s(사건 사이, 부풀 수 있음) 평균: 시험 22.5 기준 0.0" in lines
 
 
 def test_narrow_main_behaviour_without_new_events_is_judged():
