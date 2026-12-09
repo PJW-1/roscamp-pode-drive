@@ -312,13 +312,15 @@ def test_arm_ship_force_needs_the_test_mode_and_shows_in_its_state(harness, tmp_
         assert wait_until(fut.done, 5.0)
         return fut.result()
 
-    def force(request_id, kind="CONDITION", value="1"):
+    def force(request_id, kind="CONDITION", key="swap_fail", value="TAKE_FULL"):
         return ask(ForceInput, request_id=request_id, robot_id="arm_ship", kind=kind,
-                   key="grip_fail", value=value)
+                   key=key, value=value)
 
+    # 키 표는 팀 요청서 2-1 · 2-2(출고 팔 swap_fail TAKE_FULL | PUT_EMPTY). 그 밖의 키는 NOT_FOUND
     assert force("f1").reason == "NOT_TEST_MODE"
     assert ask(SetMode, request_id="m1", mode="TEST").accepted
-    assert force("f2").accepted
-    assert wait_until(lambda: list(seen[-1].forced) == ["grip_fail"], 5.0)
-    assert force("f3", kind="CLEAR", value="").accepted
+    assert force("f2", key="grip_fail", value="1").reason == "NOT_FOUND"
+    assert force("f3").accepted
+    assert wait_until(lambda: list(seen[-1].forced) == ["swap_fail"], 5.0)
+    assert force("f4", kind="CLEAR", value="").accepted
     assert wait_until(lambda: list(seen[-1].forced) == [], 5.0)

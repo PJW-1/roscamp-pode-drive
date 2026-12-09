@@ -14,7 +14,7 @@
 |---|---|---|
 | main | `a3c92276` (개인 main, 12-09 12:58) | G2 바탕 |
 | team | `e175296c` (팀 `dev`, 12-09 22:31, #56) | G2 바탕 |
-| merged | 판이 시작할 때의 이 브랜치 끝. 코드는 커밋 `c7fded4d`까지이고, 이 절과 판 도구 커밋은 코드를 바꾸지 않는다. 실제로 꺼낸 커밋은 결과에 적는다 | G1 ~ G4 |
+| merged | 판이 시작할 때의 이 브랜치 끝. 코드는 첫 판 차례 때 커밋 `c7fded4d`까지, 두 번째 판 차례 때 `adb6577b`까지(0.4절)이고, 이 절과 판 도구 커밋은 코드를 바꾸지 않는다. 실제로 꺼낸 커밋은 결과에 적는다 | G1 ~ G4 |
 
 - 같은 PC(집, WSL2 Ubuntu, 16코어, 메모리 16 GB, RTX 3080)에서 세 트리를 같은 스크립트로 돈다.
 - 12-08과 다른 점 1(조임): 시험 사본은 `.git`을 뺀 rsync 사본이 아니라 개인 레포 저장소에서 `git clone --shared` 뒤 그 커밋을 꺼낸 WSL 사본(`prep_tree.sh`, LF, `.git` 있음)이다. 12-08에서 `.git`이 없어 세 트리 모두 실패한 `tools/test` deploy 시험 9개와 `test_robots.sh`가 이번에는 실제로 돈다.
@@ -92,9 +92,41 @@
 - `tools/real_pode/transport_cleaner/` 스크립트 넷(`fleet.sh` · `md5_check.sh` · `robots.sh` · `test_robots.sh`): 개인 `main`에서 실행 권한이 빠져 있었다(100644). 팀 판(100755)대로 되살렸다.
 - 느린 PC 시험 고침: `fix/ros-tests-slow-pc-2026-12-09`의 기록 문서 `docs/ros_tests_slow_pc_2026-12-09/README.md`만 가져왔다. 코드는 팀 #55 · #56 판이다. 그 브랜치가 고친 코드 17개 파일 가운데 9개는 팀 판과 같다. 나머지 8개의 차이는 팀에만 있는 기능(RQ-F4 nav_fail, 모드 전 거절) 쪽과 개인 판에만 있는 시험 · 주석 쪽이다. 그 브랜치의 고침(예: `test_ros_arm.py`의 `least_late`, `test_ros_workcell.py`의 서버 안 순서 확인, `dock_wait.py`의 `dock_phases_between`)은 합친 트리에 모두 있다.
 
+- `sim/fake_robots/test/test_ros_arm.py`: 개인 시험 `test_arm_ship_force_needs_the_test_mode_and_shows_in_its_state`도 출고 팔에 키 표에 없는 `grip_fail`을 받으라고 요구했다(미리 보기에서 실패). 팀 키 표(`swap_fail` TAKE_FULL | PUT_EMPTY)로 받고, `grip_fail`은 NOT_FOUND인지 보도록 바꿨다. **바뀐 검사(이름을 밝힘):** 위 작업대 시험과 같은 까닭이며 명세 쪽으로 바꾼 것이다.
+
 ### 1.4 판단한 것과 알려진 차이
 
 - 양팔 강제 입력은 팀 요청서 2-1 · 2-2를 따랐다(두 팔 모두 TEST일 때만 받음, 양팔 키 ERROR는 어느 팔로 받아도 두 팔 모두에 걸고 지움). 개인 판 시험 훅 아홉은 키 표에 "값은 훅이 확인"으로 넣어 같은 규칙(두 팔 TEST)을 따르고, 값은 받은 팔에만 남긴다. 명세가 답을 주므로 "어느 쪽이 맞는지 애매한 충돌"로 보지 않았다.
-- 강제 ERROR가 걸린 동안 새로 온 담기 목표: 팀 판은 CANCELED로 끝낸다. 합친 판은 개인 판 규칙("fault_resolved 전의 팔에 온 목표는 ARM_FAULT")이 먼저 걸려 ARM_FAULT로 끝난다. 양쪽 시험 모두 이 경우를 보지 않는다. 관제는 팔 ERROR를 보면 새 담기를 보내지 않으므로 보통 흐름에서는 나지 않는다.
+- 강제 ERROR가 걸린 동안 새로 온 담기 목표: 처음 합친 판은 개인 판 규칙("fault_resolved 전의 팔에 온 목표는 ARM_FAULT")이 먼저 걸려 ARM_FAULT로 끝났다. Codex 1회차 지적대로 팀 판처럼 CANCELED로 끝나게 고쳤다(1.5절).
 - 팀 `tools/sim/run_scenarios.sh`는 대역을 따로 띄우고 `bridge_stub:=false`를 준다. 개인 판 `pc.launch.py`는 가짜 브리지도 띄우므로 이 스크립트로 돌면 브리지가 둘이다(0.3절). 12-08 G3도 같았다.
 - 무거운 실행 잠금 `~/ros2camp/.heavy_run.lock`은 이제 `flock` 파일이다. 12-08 `gz1.sh`, 12-02 `run_h4.sh`처럼 같은 경로를 `mkdir`로 잡는 옛 스크립트는 이 파일이 있으면 끝없이 기다린다. 12-09 이후 스크립트는 `flock`을 쓴다.
+
+### 1.5 Codex 1회차 (01:11 ~ 01:17)와 고침 `adb6577b`
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| 늦게 반영되는 `fault_resolved`(`fault_resolved_delay_s` > 0)가 그 사이 새로 건 강제 ERROR까지 지운다 | [확정] 재현함(새 시험이 고치기 전 실패: 1.5 s 뒤 IDLE) | 강제 ERROR를 걸 때 고장 세대 `_fault_gen`도 올림. 시험 `test_a_late_fault_resolved_does_not_clear_a_newer_forced_error` |
+| 강제 ERROR 중에 온 담기가 CANCELED가 아니라 ARM_FAULT로 끝난다 | [확정] 재현함 | 작업 스레드가 개인 판 ARM_FAULT 검사보다 `halt`를 먼저 봄. 시험 `test_a_fill_sent_during_a_forced_error_ends_canceled_without_picking` |
+| 놓기가 끝난 직후 강제 ERROR가 오면 그 상품은 놓은 것으로 센다 | 결함 아님 | 놓기를 마친 뒤 온 ERROR라 놓은 것이 맞다. 팀 판도 같은 자리(`sleep_until` 성공 뒤)에서 같다 |
+| 개인 훅 키가 `/force` 키 표에 있어 요청서 2-1의 "표에 없는 키는 NOT_FOUND"와 어긋난다 | 판단 거리 | 1.4절 첫 항목대로 훅을 키 표의 확장 키로 둠. 명세 키(ERROR)와 표에 없는 키(예: PAUSED · grip_fail)는 팀 판과 같이 답한다. 보고서의 사용자 결정 거리로 올림 |
+| 팀 시험 `test_ros_force.py`의 "한 개 담음" 대기가 개인 판 작업대의 단계별 진행 소식 때문에 너무 일찍 풀린다 | [확정] 재현함(KeyError `arm_left`) | 기다림을 `placed_total ≥ 1`로 바꿈(시험의 뜻 그대로) |
+| 하트비트 정지 시험(`test_ros_pode.py`)의 상한이 "요청부터"가 아니라 "첫 MOVING부터"로 바뀌었다 | [확정] 팀 #55에서 온 변경 | 사용자 지시대로 코드는 팀 판. **느슨해진 검사(이름을 밝힘):** 요청 뒤 MOVING까지 늦어지는 회귀는 이 시험이 잡지 못한다. 하한(요청부터 ≥ 0.8 × 기한)은 그대로 |
+
+같이 고친 것(첫 판과 미리 보기에서 드러남):
+
+- `mode_gate` 기본 켬(#56) 때문에 개인 재시작 시험 둘(`test_a_restart_drops_the_goal_silently_and_comes_back_fresh` · `test_a_late_result_finishes_the_old_goal_after_the_restart`)이 재시작 뒤 담기를 MODE_MISMATCH로 받았다. 실물처럼 재시작 뒤 관제가 모드를 다시 보내는 단계를 시험에 넣었다(IR-72). 기준을 낮춘 것은 아니다.
+- 팀 S7-1이 `dock_stall_s` 기본값을 15 → 130 s로 바꿨다. "기본값과 `plan_split`만 다른 파일"이어야 하는 개인 비교용 사본 `docs/plan_flip_2026-11-24/fleet_params_plan_split.yaml`도 130.0으로 맞췄다(첫 판 fleet_core 실패 1건).
+
+### 1.6 Codex 2회차 (01:24)와 고침 `47a80322`
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| 작업 스레드가 `halt`를 본 바로 뒤 강제 ERROR가 끼어들면 `_error_until == inf`를 읽고 여전히 ARM_FAULT로 끝낸다 | [확정] 새 시험(작업 스레드 함수를 바로 부름)이 고치기 전 실패 | inf를 보면 `_forced_err`로 강제인지 가른다(강제 ERROR는 두 값을 한 잠금 구간에서 바꾼다). 강제면 집지 않고 돌아가 결과는 `halt`로 CANCELED. 강제가 아닌 fault_resolved 전 고장은 그대로 ARM_FAULT. 시험 `test_a_worker_that_sees_a_forced_error_before_its_halt_does_not_call_it_an_arm_fault` |
+| 비교용 YAML(`fleet_params_plan_split.yaml`)에 기본 파일의 키 여섯 개(`clean_*` 셋, `queue_spot_*` 셋)가 없다 | 고치지 않음 | 로더가 채우는 값이 기본 파일 값과 같아 비교 결과가 같다. 이번 병합 전부터 없던 키이고, 동작이나 읽는 사람의 판단을 바꾸지 않는다 |
+
+### 1.7 Codex 3회차 (01:28): 고치지 않고 사용자에게 물음
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| 작업 스레드가 `halt`를 본 뒤 강제 ERROR가 들어오고, 스레드가 `_error_until == inf`를 읽은 바로 뒤 강제 값 지우기(CLEAR)와 `fault_resolved`까지 처리되면 `_forced_err`가 비어 ARM_FAULT로 끝난다 | [확정] 논리로는 맞음. 강제 ERROR · CLEAR · fault_resolved 세 서비스 호출이 인접한 두 줄 사이에 모두 들어가야 하므로 실제로는 거의 나지 않는다. 재현 시험은 만들지 않았다 | 같은 변경의 고침 · 검토 세 번째라 전역 규칙대로 더 고치지 않고 사용자에게 묻는다. 고칠 방안: `halt`와 `_error_until`을 `_state_lock` 한 구간에서 같이 읽는다. 강제 ERROR는 같은 잠금 안에서 `halt`를 세우고 `halt`는 지워지지 않으므로, 잠금 안에서 본 `halt`가 서 있으면 CANCELED, 아니면 그때의 `_error_until`로 판단한다 |
+| 2회차 새 시험은 작업 스레드 함수를 바로 불러 `halt` 설정과 최종 CANCELED는 보지 않는다 | 시험의 범위 지적 | 끝까지의 결과(CANCELED, 집지 않음)는 `test_a_fill_sent_during_a_forced_error_ends_canceled_without_picking`이 본다. 고치지 않음 |
