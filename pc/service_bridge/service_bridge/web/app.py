@@ -27,7 +27,9 @@ from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminComm
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
-from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
+from service_bridge.core.stock import check_outbound, outbound, read_available
+from service_bridge.core.types import (OrderLine, OrderRequest, OutboundRequest, PlaceError,
+                                       PlaceOk)
 from service_bridge.web.hub import Client, Hub
 from service_bridge.web.listener import run_listener
 
@@ -129,6 +131,17 @@ class _CommandBody(BaseModel):
     via: Literal["button", "script"] = "button"
     confirm: dict | None = None
     mark_missing: list[_Item] | None = None  # resume_fill 전용
+
+
+class _OutboundBody(BaseModel):
+    """재고 반출 본문(C-03 설계 4-3). 한 요청 = 한 상품."""
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    product_id: int
+    qty: int
+    reason: str                   # LOST · DAMAGED · EXPIRED · OTHER
+    note: str | None = None
+    trip_id: str | None = None    # [보충 불가]에서 온 반출이면 그 운반 건
 
 
 def create_app(pool: ConnectionPool, dsn: str, mode: str,
@@ -429,6 +442,45 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         applied = (not out.changed
                    and run_mode.latest() == RunModeView(out.run_mode, True))
         return {"run_mode": out.run_mode, "changed": out.changed, "applied": applied}
+
+    # ---- POST /api/admin/stock/outbound · GET /api/admin/stock/available (C-03 설계 4-3, PR ②) ----
+    @app.post("/api/admin/stock/outbound")
+    def post_stock_outbound(body: _OutboundBody,
+                            idempotency_key: str | None = Header(default=None)):
+        # fleet을 거치지 않고 동기로 끝낸다. 시험 모드도 받는다(관리 명령과 같음)
+        error = check_key(idempotency_key)
+        if error:
+            raise ApiError(error)
+        req = OutboundRequest(body.account_id, body.product_id, body.qty, body.reason,
+                              body.note, body.trip_id)
+        error = check_outbound(req)
+        if error:
+            raise ApiError(error)
+        try:
+            with pool.connection() as conn:
+                current_account(conn, body.account_id, ADMIN_ROLES)
+            with pool.connection() as conn:
+                res = outbound(conn, req, idempotency_key)
+        except BUSY_ERRORS:
+            raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                           {"Retry-After": "1"}) from None
+        if isinstance(res, PlaceError):
+            raise ApiError(res)
+        if not res.replayed:
+            # 재고 · 가용이 줄었다: 관리자 · 고객에 stock을 다시 보낸다(다시 온 요청은 쓴 것이 없음)
+            _send_stock()
+        return {"ledger_id": res.ledger_id, "stock_qty": res.stock_qty,
+                "available_qty": res.available_qty}
+
+    @app.get("/api/admin/stock/available")
+    def get_stock_available(product_id: int):
+        # 반출 창이 다시 읽을 때. 화면 표시용이라 잠그지 않는다
+        with pool.connection() as conn:
+            view = read_available(conn, product_id)
+        if view is None:
+            raise ApiError(PlaceError(404, "UNKNOWN_PRODUCT", "모르는 상품",
+                                      {"product_id": product_id}))
+        return view
 
     @app.get("/api/admin/commands/{request_id}")
     def get_admin_command(request_id: str):

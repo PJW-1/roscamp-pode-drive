@@ -911,3 +911,124 @@ def test_unconfirmed_command_alert_reaches_admin_ws(client, conn, seeded):
         got = {m["type"]: m for m in drain(wa, 0.7)}
         assert got["command_result"]["data"]["result"] == "UNCONFIRMED"
         assert got["alert_raised"]["data"]["code"] == "COMMAND_UNCONFIRMED"
+
+
+# ---- POST /api/admin/stock/outbound · GET /api/admin/stock/available (C-03 설계 4-3, PR ②) ----
+def _out_body(seeded, kind="mentos", qty=2, reason="LOST", account="admin", **extra):
+    return {"account_id": seeded["accounts"][account], "product_id": seeded["products"][kind],
+            "qty": qty, "reason": reason, "note": "찾지 못함", **extra}
+
+
+def _outbound(client, body, key=None, headers=None):
+    return client.post("/api/admin/stock/outbound", json=body,
+                       headers={"Idempotency-Key": key or str(uuid.uuid4())}
+                       if headers is None else headers)
+
+
+def _out_rows(conn):
+    return conn.execute(
+        "SELECT product_id, change_qty, reason, account_id, note FROM stock_ledger "
+        "WHERE request_id IS NOT NULL ORDER BY ledger_id").fetchall()
+
+
+def test_outbound_200_and_stock_sent(client, conn, seeded):
+    pid = seeded["products"]["mentos"]
+    _post(client, _body(seeded, items=(("mentos", 2),)))  # 가용 18
+    acc = seeded["accounts"]["tester2"]
+    with client.websocket_connect("/ws/admin") as wa, \
+            client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        recv(wa), recv(wc)
+        drain(wa, 0.3), drain(wc, 0.3)  # 접수 뒤 늦게 온 것은 버린다
+        r = _outbound(client, _out_body(seeded, qty=3, trip_id="T-1027-1"))
+        assert r.status_code == 200
+        body = r.json()
+        assert set(body) == {"ledger_id", "stock_qty", "available_qty"}
+        assert (body["stock_qty"], body["available_qty"]) == (17, 15)
+        for ws in (wa, wc):
+            m = recv_until(ws, "stock")
+            a = [i for i in m["data"]["items"] if i["product_id"] == pid]
+            assert [(i["stock_qty"], i["available_qty"]) for i in a] == [(17, 15)]
+    assert _out_rows(conn) == [(pid, -3, "LOST", seeded["accounts"]["admin"],
+                                "T-1027-1 보충 불가: 찾지 못함")]
+
+
+def test_outbound_replay_same_answer(client, conn, seeded):
+    key = str(uuid.uuid4())
+    body = _out_body(seeded)
+    r1 = _outbound(client, body, key)
+    r2 = _outbound(client, body, key)
+    assert (r1.status_code, r2.status_code) == (200, 200)
+    assert r1.json() == r2.json()
+    assert len(_out_rows(conn)) == 1
+    r3 = _outbound(client, {**body, "qty": 1}, key)
+    assert (r3.status_code, r3.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
+    assert len(_out_rows(conn)) == 1
+
+
+@pytest.mark.parametrize("case, status, code", [
+    ("no_key", 400, "BAD_REQUEST"), ("not_uuid", 400, "BAD_REQUEST"),
+    ("input_error", 400, "BAD_REQUEST"), ("unknown_reason", 400, "BAD_REQUEST"),
+    ("zero_qty", 400, "BAD_REQUEST"), ("other_without_note", 400, "BAD_REQUEST"),
+    ("extra_field", 400, "BAD_REQUEST"), ("string_qty", 400, "BAD_REQUEST"),
+    ("unknown_account", 404, "UNKNOWN_ACCOUNT"), ("user_account", 403, "NOT_ADMIN"),
+    ("unknown_product", 422, "UNKNOWN_PRODUCT"), ("over_available", 422, "OVER_AVAILABLE"),
+    ("closing", 409, "CLOSING"),
+])
+def test_outbound_errors(client, conn, seeded, case, status, code):
+    body, headers = _out_body(seeded), None
+    if case == "no_key":
+        headers = {}
+    elif case == "not_uuid":
+        headers = {"Idempotency-Key": "abc"}
+    elif case == "input_error":
+        body["reason"] = "INPUT_ERROR"
+    elif case == "unknown_reason":
+        body["reason"] = "STOLEN"
+    elif case == "zero_qty":
+        body["qty"] = 0
+    elif case == "other_without_note":
+        body.update(reason="OTHER", note=None)
+    elif case == "extra_field":
+        body["bogus"] = 1
+    elif case == "string_qty":
+        body["qty"] = "2"
+    elif case == "unknown_account":
+        body["account_id"] = 999999
+    elif case == "user_account":
+        body["account_id"] = seeded["accounts"]["tester"]
+    elif case == "unknown_product":
+        body["product_id"] = 99999
+    elif case == "over_available":
+        body["qty"] = 21
+    elif case == "closing":
+        conn.execute("INSERT INTO stock_close (started_by, close_kind) VALUES (%s, 'MANUAL')",
+                     (seeded["accounts"]["admin"],))
+    r = _outbound(client, body, headers=headers)
+    assert (r.status_code, r.json()["code"]) == (status, code)
+    if case == "over_available":
+        assert r.json()["detail"]["available_qty"] == 20
+    assert _out_rows(conn) == []
+
+
+def test_outbound_busy_is_503(client, seeded, monkeypatch):
+    from service_bridge.web import app as app_mod
+
+    def busy(*_a, **_k):
+        raise psycopg.errors.LockNotAvailable("lock")
+    monkeypatch.setattr(app_mod, "outbound", busy)
+    r = _outbound(client, _out_body(seeded))
+    assert r.status_code == 503
+    assert r.json()["code"] == "BUSY"
+    assert r.headers["Retry-After"] == "1"
+
+
+def test_get_available(client, seeded):
+    pid = seeded["products"]["mentos"]
+    _post(client, _body(seeded, items=(("mentos", 2),)))
+    r = client.get(f"/api/admin/stock/available?product_id={pid}")
+    assert r.status_code == 200
+    assert r.json() == {"product_id": pid, "stock_qty": 20, "available_qty": 18}
+    r = client.get("/api/admin/stock/available?product_id=99999")
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_PRODUCT")
+    r = client.get("/api/admin/stock/available")
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
