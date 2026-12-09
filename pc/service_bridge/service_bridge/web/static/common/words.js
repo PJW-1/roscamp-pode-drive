@@ -180,8 +180,56 @@ export const MARK_MISSING_TEXT = {
   rest: "마저 담음",                                // 작업대 대기: 남은 상품을 마저 담음
   cancel: "담을 것이 없어 주문이 취소됩니다(결품).",
   partial: "담은 만큼 출고합니다(일부 출고).",
-  stockNote: "DB 재고가 실제보다 많으면 반출로 바로잡으세요(재고 화면 준비 중)",  // 반출 창(PR ②) 전까지
 };
+
+// ---- 재고 반출 창 (C-03 설계 4-5, PR ②) ----
+// 사유 넷. 입력 실수(INPUT_ERROR)는 고칠 원래 기록을 골라야 해서 넣지 않음. 값은 브리지 OUTBOUND_REASONS와 같음
+export const OUTBOUND_REASONS = [
+  { value: "LOST", label: "분실" }, { value: "DAMAGED", label: "파손" },
+  { value: "EXPIRED", label: "유통기한" }, { value: "OTHER", label: "기타" },
+];
+export const OUTBOUND_TEXT = {
+  title: "재고 반출 등록",
+  stockButton: "반출",                                      // 재고 줄 버튼
+  headTrip: (tripId) => `운반 건 ${tripId} 보충 불가 뒤`,
+  headStock: "재고 줄에서 연 반출",
+  missing: "실제로 없는 상품이면 DB 재고를 빼 주세요.",
+  skip: "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",   // [보충 불가]에서 열었을 때만
+  held: "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요.",
+  cols: ["상품", "DB 재고", "진행 중", "뺄 수 (최대 = 가용)", "사유", "결과"],
+  pick: "상품 고르기",
+  note: "메모",
+  noteNeeded: "사유가 기타면 메모를 적어 주세요.",
+  rangeHint: "뺄 수는 1 ~ 가용 안의 정수로 넣으세요.",
+  waiting: "결품 수 반영을 기다리는 중",                   // 명령 결과가 운반 건 보고보다 먼저 옴(R4)
+  slow: "30초 안에 반영되지 않았습니다. [다시 읽기]를 누르세요.",
+  reading: "가용 재고를 다시 읽는 중",
+  readFail: "가용 재고를 읽지 못했습니다. [다시 읽기]를 누르세요.",
+  reread: "다시 읽기",
+  send: "반출 등록",
+  skipButton: "건너뛰기",
+  close: "닫기",
+  sending: "보내는 중",
+  done: (stock, avail) => `등록됨 · 재고 ${stock} (가용 ${avail})`,
+};
+const OUTBOUND_ERROR_TEXT = {
+  STOCK_SHORT: "재고가 0 아래로 감", CLOSING: "마감 중에는 반출할 수 없음",
+  IDEMPOTENCY_CONFLICT: "같은 키로 다른 내용이 이미 쓰임", NOT_ADMIN: "관리자 계정이 아님",
+  UNKNOWN_ACCOUNT: "계정을 찾지 못함", UNKNOWN_PRODUCT: "모르는 상품", BAD_REQUEST: "요청이 맞지 않음",
+};
+
+// 반출 한 줄의 실패 글. retry(망 오류 · 503 · 5xx)면 같은 줄을 다시 보내라고 덧붙임
+export function outboundErrorText(status, body, retry) {
+  const code = (body && body.code) || "";
+  if (retry) {
+    const why = status === 0 ? "서버에 닿지 못함" : status === 503 ? "서버가 바쁨" : String(code || status);
+    return `보내지 못함: ${why} · 같은 줄을 다시 보내세요`;
+  }
+  const d = (body && body.detail) || {};
+  if (code === "OVER_AVAILABLE") return `거절: 가용 ${d.available_qty}보다 많이 뺄 수 없음(${code})`;
+  if (Object.hasOwn(OUTBOUND_ERROR_TEXT, code)) return `거절: ${OUTBOUND_ERROR_TEXT[code]}(${code})`;
+  return `거절: ${code || status}`;
+}
 
 // ---- 담기 일시 중지 카드 글 ----
 export const PAUSE_HEAD_TEXT = { reassign: "재배정 대기 · Pode 풀림", bench: (robot) => `담기 일시 중지 · ${robot} 작업대 대기` };

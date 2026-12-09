@@ -1,14 +1,17 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
 import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
-  CONFIRM_TEXT, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText } from "../common/words.js";
+  CONFIRM_TEXT, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
+  OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
+export const OUTBOUND_WAIT_MS = 30000;              // 반출 창이 뺀 수 반영을 이만큼 기다려도 안 되면 [다시 읽기]
 export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
 
 export function initialState() {
-  // commands: key(trip_id · robot_id) → {requestId, command, variant, phase, reason}
+  // commands: key(trip_id · robot_id) → {requestId, command, variant, phase, reason, sentMissing}
   // variant: 같은 명령의 다른 버튼("mark_missing" = [보충 불가]), 없으면 null
+  // sentMissing: [보충 불가]가 보낸 뒤 기대하는 qty_missing {상품 id: 수}(missingTarget), 없으면 null
   // phase: sending · waiting · accepted · done · rejected · unknown · error
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
     runMode: null, runModeApplied: false, runModeError: "" };
@@ -67,8 +70,9 @@ function setCommand(s, key, patch) {
   return { ...s, commands: { ...s.commands, [key]: { ...s.commands[key], ...patch } } };
 }
 
-export function startCommand(s, key, command, requestId, variant = null) {
-  return { ...s, commands: { ...s.commands, [key]: { requestId, command, variant: variant || null, phase: "sending", reason: "" } } };
+export function startCommand(s, key, command, requestId, variant = null, sentMissing = null) {
+  return { ...s, commands: { ...s.commands, [key]: { requestId, command, variant: variant || null, phase: "sending", reason: "",
+    sentMissing: sentMissing || null } } };
 }
 
 // sending일 때만 바꾼다(결과 사건이 202보다 먼저 왔으면 그 결과를 지킴).
@@ -129,8 +133,6 @@ export function commandView(s, key, kind, status) {
     command: buttons.length ? buttons[0].command : null, label: buttons.length ? buttons[0].label : null,
     enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
     text: c ? commandText(c) : null,
-    // [보충 불가]가 받아들여지면 반출 안내 한 줄(반출 창 PR ② 전까지)
-    note: c && c.phase === "done" && c.variant === "mark_missing" ? MARK_MISSING_TEXT.stockNote : null,
   };
 }
 
@@ -212,6 +214,118 @@ export function canSend(form) {
   if (form.confirm && form.confirm.check && !form.checked) return false;
   if (form.missing && !form.missing.valid) return false;
   return true;
+}
+
+// ---- 재고 반출 창 (C-03 설계 4-5 · 10장 R4, PR ②) ----
+const TERMINAL_TRIP = ["SHIPPED", "PARTIAL", "CANCELLED"];
+const REASON_VALUES = OUTBOUND_REASONS.map(r => r.value);
+
+// [보충 불가]를 보낼 때: 보낸 뒤 기대하는 qty_missing = 보낼 때의 qty_missing + 뺀 수. items = 본문 mark_missing.
+// 뺀 수는 더하는 값(markMissingForm의 범위가 남은 수)이라 앞서 뺀 수가 있으면 그만큼 높게 기다린다
+export function missingTarget(trip, items) {
+  const now = (pid) => (((trip && trip.items) || []).find(it => it.product_id === pid) || {}).qty_missing || 0;
+  return Object.fromEntries((items || []).map(it => [it.product_id, now(it.product_id) + it.qty]));
+}
+
+// prev → next 사이에 받아들여진(done) [보충 불가] 명령: 반출 창을 열 것 [{tripId, sentMissing}].
+// command_result로 오든 30초 확인(GET)으로 오든 같다. 거절 · [담기 재개]는 열지 않음
+export function outboundToOpen(prev, next) {
+  const out = [];
+  for (const [key, c] of Object.entries(next.commands)) {
+    if (c.phase !== "done" || c.variant !== "mark_missing" || !c.sentMissing) continue;
+    const p = prev.commands[key];
+    if (p && p.requestId === c.requestId && p.phase === "done") continue;
+    out.push({ tripId: key, sentMissing: c.sentMissing });
+  }
+  return out;
+}
+
+// R4: 명령 결과와 운반 건 보고는 따로 오므로, 그 운반 건의 qty_missing이 기대한 수에 닿았거나 운반 건이
+// 끝 상태일 때만 등록을 켠다. 재고 줄에서 연 창(tripId null)은 기다릴 것이 없음. 모르는 운반 건은 기다림
+export function outboundReady(s, tripId, sentMissing) {
+  if (!tripId) return true;
+  const t = s.trips[tripId];
+  if (!t) return false;
+  if (TERMINAL_TRIP.includes(t.status)) return true;
+  return Object.entries(sentMissing || {}).every(([pid, want]) => {
+    const it = (t.items || []).find(x => x.product_id === Number(pid));
+    return !!it && (it.qty_missing || 0) >= want;
+  });
+}
+
+// 뺄 수 칸 값 → 수. 빈 칸 · 없음은 null(무효)
+function qtyOf(v) {
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return null;
+  return Number(v);
+}
+
+// 반출 창. o = {tripId(null = 재고 줄에서 엶), sentMissing, products(줄마다 상품 id, 없으면 sentMissing의 상품 ·
+//   재고 줄이면 고르는 줄 하나), inputs([{productId(고르는 줄만), qty, reason}]), note, available({상품 id: 다시 읽은 가용}),
+//   done([줄 등록됨]), locked([같은 키로 다시 보낼 줄: 망 오류 · 503 · 5xx 뒤 잠김]), waitedMs(창을 연 뒤 지난 시간),
+//   readFailed(가용 다시 읽기 실패)}
+// 돌려줌: rows, choices(고르는 줄의 상품 목록), lines(창 글), ready(R4), needRead([다시 읽을 상품 id]),
+//   reread([다시 읽기] 보임), status(기다림 글, 없으면 ""), noteMissing, valid([반출 등록] 켜짐), items(보낼 줄)
+export function outboundForm(s, o = {}) {
+  const tripId = o.tripId || null;
+  const inputs = o.inputs || [];
+  const available = o.available || {};
+  const note = (o.note || "").trim();
+  const ids = o.products || (tripId ? Object.keys(o.sentMissing || {}).map(Number).sort((a, b) => a - b) : [null]);
+  const rows = ids.map((id, i) => {
+    const inp = inputs[i] || {};
+    const pick = id === null;
+    const productId = pick ? (inp.productId == null || inp.productId === "" ? null : Number(inp.productId)) : id;
+    const p = productId === null ? null : s.products.find(x => x.product_id === productId);
+    const stockQty = p ? p.stock_qty : null;
+    const fresh = productId !== null && Object.hasOwn(available, productId);
+    const avail = fresh ? available[productId] : p ? (p.available_qty != null ? p.available_qty : p.stock_qty) : null;
+    const value = qtyOf(inp.qty);
+    const reason = inp.reason || REASON_VALUES[0];
+    // 잠긴 줄은 가용 상한을 보지 않는다: 첫 요청이 커밋됐으면 가용이 그만큼 줄어 있어도 같은 키로 처음 결과를
+    // 받아야 하고, 커밋되지 않았으면 서버가 다시 판단한다(칸이 잠겨 고칠 수도 없음)
+    const locked = !!(o.locked || [])[i];
+    const qtyOk = avail !== null && Number.isInteger(value) && value >= 1 && (locked || value <= avail);
+    const reasonOk = REASON_VALUES.includes(reason) && (reason !== "OTHER" || note !== "");
+    return { productId, pick, name: productId === null ? "" : productName(p || { product_id: productId }),
+      stockQty, held: stockQty !== null && avail !== null ? Math.max(0, stockQty - avail) : null, available: avail,
+      value, reason, fresh, done: !!(o.done || [])[i], locked, ok: !!p && qtyOk && reasonOk };
+  });
+  const ready = outboundReady(s, tripId, o.sentMissing);
+  const pending = rows.filter(r => !r.done);
+  // 서버에서 가용을 다시 읽어야 등록을 켠다. [보충 불가]에서 연 창은 R4가 된 뒤, 재고 줄 창은 상품을 고른 뒤
+  const needRead = ready ? pending.filter(r => r.productId !== null && !r.fresh).map(r => r.productId) : [];
+  const slow = !ready && (o.waitedMs || 0) >= OUTBOUND_WAIT_MS;
+  const readFailed = ready && !!o.readFailed;
+  const status = !ready ? (slow ? OUTBOUND_TEXT.slow : OUTBOUND_TEXT.waiting)
+    : readFailed ? OUTBOUND_TEXT.readFail : needRead.length ? OUTBOUND_TEXT.reading : "";
+  return {
+    rows, lines: tripId ? [OUTBOUND_TEXT.missing, OUTBOUND_TEXT.skip, OUTBOUND_TEXT.held] : [OUTBOUND_TEXT.missing, OUTBOUND_TEXT.held],
+    choices: s.products.map(p => ({ productId: p.product_id, name: productName(p) })),
+    ready, needRead, reread: slow || readFailed, status,
+    noteMissing: pending.some(r => r.reason === "OTHER") && note === "",
+    valid: ready && pending.length > 0 && pending.every(r => r.ok) && needRead.length === 0,
+    items: pending.filter(r => r.ok).map(r => ({ index: rows.indexOf(r), product_id: r.productId, qty: r.value, reason: r.reason })),
+  };
+}
+
+// 반출 한 줄 답 → {done, retry, text, availableQty}. 200 = 등록됨(새 재고 · 가용). 망 오류 · 503 · 5xx는 써졌는지
+// 모르므로 retry(같은 본문 · 같은 키로 다시). availableQty = 답에 실린 지금 가용(OVER_AVAILABLE의 detail 포함), 없으면 null
+export function outboundResult(status, body) {
+  if (status === 200 && body) {
+    return { done: true, retry: false, text: OUTBOUND_TEXT.done(body.stock_qty, body.available_qty), availableQty: body.available_qty };
+  }
+  const retry = status === 0 || status >= 500;
+  const d = body && body.detail;
+  return { done: false, retry, text: outboundErrorText(status, body, retry),
+    availableQty: d && d.available_qty != null ? d.available_qty : null };
+}
+
+// 줄의 Idempotency-Key. prev = 그 줄이 지난번에 쓴 {key, sig, done}. 아직 등록 안 됐고 본문이 같으면 같은 키
+// (망 오류 · 503 다시 보내기는 처음 결과를 다시 받음), 본문이 바뀌었거나 이미 등록됐으면 새 키
+export function outboundKey(prev, body, newKey) {
+  const sig = JSON.stringify(body);
+  if (prev && !prev.done && prev.sig === sig) return { key: prev.key, sig, done: false };
+  return { key: newKey(), sig, done: false };
 }
 
 // ---- 열린 알림 (보기만): 최근 순, 같은 시각이면 번호 큰 것이 위 ----
