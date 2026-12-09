@@ -59,7 +59,7 @@ CI(Continuous Integration, 지속적 통합)는 코드를 올릴 때마다 **Git
 | 어디서 | 보이는 것 | 할 일 |
 |---|---|---|
 | `lint` › ruff check | `F841`, `I001` 같은 규칙 번호와 파일:줄 | 내 PC에서 가상환경을 켜고 `ruff check --fix <파일>`을 먼저 돌립니다. 남은 것은 규칙 번호를 [ruff 규칙 목록](https://docs.astral.sh/ruff/rules/)에서 찾아 고칩니다 |
-| `lint` › gitleaks | `leaks found`와 규칙 이름(값은 `REDACTED`로 가려짐) | 진짜 비밀번호: 고치지 말고 팀 채널에 바로 알립니다. 가짜 값: 비밀번호를 한 글자(`x` 또는 `p`)로 바꿉니다 |
+| `lint` › gitleaks | `leaks found`와 규칙 이름(값은 `REDACTED`로 가려짐) | 진짜 비밀번호: 고치지 말고 팀 채널에 바로 알립니다.<br>가짜 비밀번호: 한 글자(`x` 또는 `p`)로 바꿉니다.<br>비밀이 아닌 값(예: 시험용 UUID 키)이 걸림: 아직 커밋 전이면 그 줄 끝에 `# gitleaks:allow`를 붙입니다. 이미 커밋됐으면 로그의 `Fingerprint:` 값(커밋:파일:규칙:줄)을 저장소 맨 위 `.gitleaksignore`에 한 줄로 더하고, 바로 위 줄에 까닭을 적습니다. 리뷰어가 진짜 비밀이 아닌지 확인합니다 |
 | `lint` › contract 준수 검사 | `[심각] C1`, `[심각] C2`, `[심각] C3`와 파일:줄 | **C1** 코드가 찾는 키가 `contract.yaml`에 없음 → 키 이름 오타인지, contract에 새 항목을 더해야 하는지 봅니다.<br>**C2** `contract.yaml` 자체가 틀림(키 중복, 없는 QoS 프로필 · 타입, QoS 값 오류: `reliability` · `durability`에 쓸 수 없는 값, `depth`가 1보다 작음) → 표시된 키나 프로필을 `contract.yaml`에서 고칩니다.<br>**C3** 인터페이스를 바꿨는데 명세 · contract 버전이 그대로 → `docs/설계/인터페이스_명세.md`와 contract의 `version` · 변경 이력을 같이 고칩니다(IR-90, `docs/설계/통신_규칙.md`의 규칙).<br>`[주의] W0`(파이썬 문법 오류라 그 파일을 읽지 못함), `[주의] W1`(7장)은 실패가 아닙니다 |
 | `pytest` | 단계 이름(예: "fleet_core")과 `FAILED test_…::…` | 그 묶음만 내 PC에서 다시 돌려 봅니다(4-2의 명령). 내가 건드리지 않은 시험이 실패하면 `dev`에서도 실패하는지 먼저 확인하고 팀 채널에 알립니다 |
 | `pytest` › DB를 쓰는 단계 | `IFP_PG_DSN이 없습니다` | CI 설정 문제입니다. CI 담당에게 알립니다 |
@@ -325,5 +325,5 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 
 | 날짜 | 버전 | 내용 |
 |---|---|---|
-| 2026-12-09 | v1.1 | contract 준수 검사(`tools/ci/check_contract.py`, `lint` 작업)와 그 시험(`tools/ci`, `pytest` 작업), ROS 공식 린트(`tools/lint_ros.sh`, 내 PC) 추가. 5장에 검사별 역할과 특징. 가상환경 경로를 고정하지 않고 각자 켜서 쓰게 함. ROS 빌드 · 시험을 PR 전에 내 PC에서 돌리는 `tools/ci/run_ros_local.sh`(4-3). 검토 반영: 로컬 ROS 시험의 통과 조건(정상 종료 · 결과 1개 이상 · 실패 0)과 사본별 빌드 폴더, 내 PC 밖 DB 차단 · 접속 정보 숨김, 물려받은 DDS 설정 지움, 팔(`arm/`) 패키지를 검사 범위에 넣음, C2 QoS 값 검사, PR의 C3를 병합 결과로 판정, 인터넷이 안 될 때 `package.xml` 스키마 처리 |
+| 2026-12-09 | v1.1 | contract 준수 검사(`tools/ci/check_contract.py`, `lint` 작업)와 그 시험(`tools/ci`, `pytest` 작업), ROS 공식 린트(`tools/lint_ros.sh`, 내 PC) 추가. 5장에 검사별 역할과 특징. 가상환경 경로를 고정하지 않고 각자 켜서 쓰게 함. ROS 빌드 · 시험을 PR 전에 내 PC에서 돌리는 `tools/ci/run_ros_local.sh`(4-3). 검토 반영: 로컬 ROS 시험의 통과 조건(정상 종료 · 결과 1개 이상 · 실패 0)과 사본별 빌드 폴더, 내 PC 밖 DB 차단 · 접속 정보 숨김, 물려받은 DDS 설정 지움, 팔(`arm/`) 패키지를 검사 범위에 넣음, C2 QoS 값 검사, PR의 C3를 병합 결과로 판정, 인터넷이 안 될 때 `package.xml` 스키마 처리. gitleaks 오탐(이미 커밋된 비밀 아닌 값) 처리: `.gitleaksignore` |
 | 2026-12-09 | v1.0 | 처음 작성. 6장에 검토한 에이전트의 역할을 적음. 검사 작업 4개(`lint` · `pytest` · `changes` · `ros`), ruff는 표시만, `ros`는 `ci-ros` 라벨로 실행 |
