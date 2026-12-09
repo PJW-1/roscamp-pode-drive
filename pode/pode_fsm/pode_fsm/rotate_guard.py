@@ -48,7 +48,7 @@ def _xy(p: Sequence[float] | None) -> str:
 
 
 class RotateGuard:
-    _guard_blind = False  # 마지막 질의 중 costmap · tf를 몰라 보지 못한 것이 있었나
+    _guard_blind = None  # costmap · tf를 몰라 보지 못한 질의를 한 goal(기록 전)
 
     # ---- 켜짐과 빼는 목록 ----
     def _skip_ids(self) -> set[str]:
@@ -71,8 +71,8 @@ class RotateGuard:
             v = q("body", x, y, a, 0.0, self.p.rotate_guard_margin_m + 0.005, 0.0, True, side)
         else:
             v = q(op, x, y, a, b, self.p.rotate_guard_margin_m, self.p.rotate_guard_extra_rad)
-        if v is False:
-            self._guard_blind = True
+        if v is False and self._guard_blind is None:
+            self._guard_blind = self._active
         return v
 
     @staticmethod
@@ -90,11 +90,9 @@ class RotateGuard:
         g.guard_notes.add(kind)
         return [self._glog(g, kind, site)]
 
-    def _blind_notes(self, g) -> list:
-        if not self._guard_blind:
-            return []
-        self._guard_blind = False
-        return self._note_once(g, "no_costmap")
+    def _blind_notes(self) -> list:
+        b, self._guard_blind = self._guard_blind, None
+        return [] if b is None or not hasattr(b, "guard_notes") else self._note_once(b, "no_costmap")
 
     def _still(self, speed) -> bool:
         lin, ang = speed
@@ -174,8 +172,9 @@ class RotateGuard:
         fx = TurnFix(st.kind, label, STOP, now, hit=hit)
         g.fix = fx
         r = self._recovery
-        if isinstance(g, NavGoal) and r is not None and r.local and r.backup_seq is None:
-            self._recovery = None  # 양보 기다림은 접는다(옮긴 뒤 goal을 다시 보낸다)
+        if r is not None and r.backup_seq is None:
+            # 기다림 · 다시 주행 단계의 복구는 접는다: 옮기는 동안 그 시간이 흘러 옮긴 뒤 보낸 길을 끊지 않게
+            self._recovery = None
         to = _yaw_text(st.yaw_to if st.kind != "nav_start" else None)
         cmds: list = [self._glog(g, "blocked", label, f"at={_xy((st.x, st.y))} from={st.yaw_from:.2f} "
                                                       f"to={to} hit={_xy(hit)}")]
@@ -201,14 +200,13 @@ class RotateGuard:
     # ---- 매 주기: 앞 회전 자리 감시(R2 · R3 · R5 · R6), 흉내가 못 본 회전(R7), 옮기기 진행 ----
     def _watch_guard(self, now: float, g, pose, speed) -> list:
         cmds = self._guard_step(now, g, pose, speed)
-        return self._blind_notes(g) + cmds
+        return self._blind_notes() + cmds
 
     def _guard_step(self, now: float, g, pose, speed) -> list:
         fx = g.fix
         if fx is None:
-            r = self._recovery  # 후진 · 기다림 복구 중에는 새로 보지 않는다(복구가 끝나면 보낼 때 본다)
-            if not self._guard_on(g) or (r is not None and (r.backup_seq is not None
-                                                            or not r.local)):
+            r = self._recovery  # 후진 중에는 새로 보지 않는다(후진이 끝나면 보낼 때 본다)
+            if not self._guard_on(g) or (r is not None and r.backup_seq is not None):
                 return []
             return self._guard_scan(now, g, pose, speed)
         wait = self.p.retreat_stop_wait_s
@@ -247,7 +245,7 @@ class RotateGuard:
             return None
         s0 = line.project((x, y))[0]
         s1 = min(line.length, s0 + self.p.ahead_stop_m)
-        n = math.ceil((s1 - s0) / _WAY_STEP_M - 1e-9)
+        n = max(1, math.ceil((s1 - s0) / _WAY_STEP_M - 1e-9))  # 끝을 지나도 끝 자리는 본다
         for k in range(1, n + 1):
             s = min(s1, s0 + k * _WAY_STEP_M)
             qx, qy = line.point_at(s)

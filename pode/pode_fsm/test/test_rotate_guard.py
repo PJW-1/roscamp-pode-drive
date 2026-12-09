@@ -351,3 +351,36 @@ def test_a_plan_that_does_not_end_at_the_goal_is_not_taken():
     assert g.plan is None
     fsm.nav_plan([(1.10, 0.25), (1.00, 0.22), (0.9, 0.2)])
     assert g.plan is not None and g.plan_seq == g.seq
+
+
+# ---- 코드 재검토(12-10) 지적: 복구 접기, 길 끝 감시, no_costmap 귀속 ----
+def test_a_fix_started_by_a_recovery_resend_folds_the_recovery():
+    from pode_fsm.records import Recovery
+    fsm = fsm_at(BOXQ5, CLEAR, **ON)
+    fsm.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
+    tick(fsm, 0.2, BOXQ5, CARTED)
+    g = fsm._active
+    r = Recovery(stuck_s=0.0)
+    fsm._recovery = r
+    cmds = real(fsm._follow_again(g, r, 0.3, BOXQ5))
+    assert not paths(cmds) and logs(cmds, "kind=blocked site=R1") and fsm._recovery is None
+
+
+def test_go_watch_still_checks_the_end_when_the_robot_is_past_it():
+    fsm, go = go_sent()
+    end = go.poses[-1]
+    c, s = math.cos(BOXQ5[2]), math.sin(BOXQ5[2])
+    past = (end[0] - 0.01 * c, end[1] - 0.01 * s, BOXQ5[2])
+    bx, by = end[0] - 0.09 * c, end[1] - 0.09 * s
+    late = seen([CART, SHELF, (bx - 0.01, bx + 0.01, by - 0.01, by + 0.01)])
+    cmds = tick(fsm, 0.3, past, late, speed=(-0.03, 0.0))
+    assert logs(cmds, "why=go_blocked")
+
+
+def test_no_costmap_note_names_the_goal_that_was_checked():
+    fsm = fsm_at(BOXQ5, NO_SWEEP, **ON)
+    fsm.move("g1", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
+    far = (BOXQ5[0] + 0.5 * math.cos(-0.37), BOXQ5[1] + 0.5 * math.sin(-0.37))
+    fsm.move("g2", 0.15, "E-2", (*far, -0.37), [BOXQ5[:2], far], BOXQ5)
+    notes = logs(tick(fsm, 0.2, BOXQ5, CLEAR, DRIVING), "no_costmap")
+    assert "ROTATE_GUARD kind=no_costmap leg=E-1" in notes
