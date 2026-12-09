@@ -283,7 +283,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False, ahead_stop: bool = False,
-          fsm_extra: dict | None = None,
+          ahead_footprint: bool = False, fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
@@ -299,6 +299,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     ahead_stop: 청소 로봇. pode_fsm이 청소 줄을 달리는 중에도 앞길 costmap이 막히면 서서 BLOCKED.
+    ahead_footprint: 청소 로봇. 앞길 정지를 경로 중심점 대신 몸 모양(발자국 + 여유) 안 LETHAL 칸으로 본다.
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     """
     nav = share("pode_nav_config")
@@ -358,6 +359,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
             scoped.append(SetParameter("controller_id", FOLLOW_WALL))
         if ahead_stop:  # 같은 까닭으로 이 무리에서만 켠다
             scoped.append(SetParameter("ahead_stop", True))
+        if ahead_footprint:
+            scoped.append(SetParameter("ahead_footprint", True))
         actions.append(GroupAction([*scoped, include]) if scoped else include)
     if rviz:
         actions.append(Node(package="rviz2", executable="rviz2", namespace=ns, output="log",

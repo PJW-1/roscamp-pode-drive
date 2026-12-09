@@ -769,6 +769,22 @@ def test_ahead_stop_stays_off_by_default_or_without_a_cleaner(made, over):
     assert all(sets == [] for _, sets in _fsm_scope(run(made, layout="d2", **over)).values())
 
 
+def test_the_footprint_switch_adds_ahead_footprint_only_to_the_cleaner(made):
+    fsm = _fsm_scope(run(made, layout="d2", cleaners="pode3", cleaner_ahead_stop="true",
+                         cleaner_ahead_footprint="true"))
+    assert fsm["pode3"][1] == [("ahead_stop", True), ("ahead_footprint", True)]
+    assert fsm["pode1"][1] == [] and fsm["pode2"][1] == []
+    alone = _fsm_scope(run(made, layout="d2", cleaners="pode3", cleaner_ahead_footprint="true"))
+    assert alone["pode3"][1] == [("ahead_footprint", True)]
+    off = _fsm_scope(run(made, layout="d2", cleaners="pode3", cleaner_ahead_stop="true"))
+    assert off["pode3"][1] == [("ahead_stop", True)]
+
+
+def test_a_misspelt_footprint_switch_stops_the_launch(made):
+    with pytest.raises(ValueError, match="cleaner_ahead_footprint"):
+        run(made, cleaners="pode3", cleaner_ahead_footprint="ture")
+
+
 def test_a_misspelt_ahead_stop_switch_stops_the_launch(made):
     with pytest.raises(ValueError, match="cleaner_ahead_stop"):
         run(made, cleaners="pode3", cleaner_ahead_stop="ture")

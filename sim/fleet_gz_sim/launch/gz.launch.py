@@ -71,6 +71,9 @@ ARGS = {
     "cleaner_ahead_stop": ("false", "true면 청소 로봇(cleaners)의 pode_fsm이 청소 줄을 달리는 중에도"
                                     " 앞길 costmap(경로 중심선, 비용 INSCRIBED 이상)이 막히면 서서 BLOCKED"
                                     "(ahead_stop). 기본 false: main과 같음"),
+    "cleaner_ahead_footprint": ("false", "true면 청소 로봇 앞길 정지를 경로 중심점 대신 몸 모양(발자국 +"
+                                         " ahead_margin_m) 안 LETHAL 칸으로 본다(ahead_footprint)."
+                                         " cleaner_ahead_stop과 함께 쓴다. 기본 false"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋(FollowPath,"
                                            " Through, Reverse)도 충돌 검사를 켠다. 마당은 늘 켬"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
@@ -415,6 +418,8 @@ def _start(context):
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     aheads = (set(value("cleaners").split())
               if flag(value("cleaner_ahead_stop"), "cleaner_ahead_stop") else set())
+    bodies = (set(value("cleaners").split())
+              if flag(value("cleaner_ahead_footprint"), "cleaner_ahead_footprint") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
@@ -464,6 +469,7 @@ def _start(context):
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
                                       follow_wall=robot in walls, ahead_stop=robot in aheads,
+                                      ahead_footprint=robot in bodies,
                                       fsm_extra=fsm_extra,
                                       amcl_offset=amcl_offsets.get(robot))
     if value("rviz") == "fleet":

@@ -31,6 +31,7 @@ from .routes import heading, retreat_command, stretch_end
 CLEANER, TRANSPORT = "cleaner", "transport"
 HOME, OUT, LINES, BACK, BAY_IN = "home", "out", "lines", "back", "bay_in"
 LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
+LINE_NAV = "line_nav"  # 규칙 1 막힌 뒤 다음 줄 시작점까지 Nav2 goal
 EDGE, EDGE_BACK = "edge", "edge_back"  # 가장자리 한 바퀴 단계·다리, 가장자리에서 물러나는 후진
 EDGE_OFF_M = 0.01  # 원 검사 거리보다 이만큼 넘게 벽에 붙어 있으면 가장자리 선 위로 본다
 BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것의 목표 이름
@@ -129,6 +130,12 @@ class CleanJob:
     # 규칙 1(상자): 이 바퀴에 못 닦은 줄, 이 바퀴에 본 상자 점
     uncleaned: list = field(default_factory=list)
     boxes: list = field(default_factory=list)
+    # 막힌 뒤 다음 줄 시작점을 Nav2 goal로 갈지, 그 goal 시간 상한, 물러나기를 그만둔 상자 점, 못 물러난 횟수
+    box_nav: bool = False
+    nav_line: int = -1
+    nav_until: float | None = None
+    box_left: list = field(default_factory=list)
+    box_stuck: int = 0
     # 규칙 2(좁은 곳): 이어 가는 줄 goal과 그 상대, 서서 기다리는 줄 · 상대 · 다시 볼 시각,
     # 운반 로봇을 세우려고 쥔 지점과 쥔 시각, 교착 감시 기준과 시각
     keep_goal: int | None = None
@@ -307,6 +314,8 @@ class Cleaning:
         self._clean_reap(m, job)
         if self._clean_hold_watch(m, job, now):
             return
+        if self._clean_nav_late(m, job, now):
+            return
         if job.goal_id is not None:
             if job.arrival_by is not None:
                 self._clean_arrival(m, job, now)
@@ -405,6 +414,7 @@ class Cleaning:
         job.queue = list(range(len(job.segs)))
         job.waiting, job.deferrals, job.done, job.skipped = [], {}, [], []
         job.uncleaned, job.boxes = [], []
+        job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
@@ -462,8 +472,9 @@ class Cleaning:
             k = job.queue[0]
             if job.wait_line == k and now < job.wait_check_at:
                 return None
-            leg = self._line_leg(m, job, k)
-            if leg is None and self._box_blocks_line(m, job, k):
+            nav = self._line_nav_leg(m, job, k)
+            leg = nav or self._line_leg(m, job, k)
+            if nav is None and leg is None and self._box_blocks_line(m, job, k):
                 job.queue.pop(0)
                 job.wait_line = job.wait_since = None
                 box = min(job.boxes, key=lambda q: _path_gap(q, [(m.x, m.y), job.segs[k][0]]))
@@ -479,6 +490,10 @@ class Cleaning:
                 # 운반 로봇과 겹치면 다른 줄로 건너뛰지 않고 이 줄 앞에서 기다린다
                 if why and self._clean_wait(m, job, k, why, now):
                     return None
+            if nav is not None and not why:
+                # 줄은 큐에 남긴다: 시작점에 닿으면 줄을 고정 경로로 보낸다
+                job.wait_line = job.wait_since = None
+                return leg
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
             if not why:
@@ -516,6 +531,7 @@ class Cleaning:
         job.queue = first + [k for k in range(len(job.segs)) if k not in first]
         job.waiting, job.deferrals, job.done, job.skipped = [], {}, [], []
         job.uncleaned, job.boxes = [], []
+        job.box_nav, job.box_left, job.box_stuck, job.nav_until = False, [], 0, None
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
@@ -647,6 +663,55 @@ class Cleaning:
         if not plan.clear([*checked, b]):
             return None
         return self._leg(LINE, f"clean_line_{k}", [*sent, b], None, k)
+
+    def _line_nav_leg(self, m, job, k: int):
+        """규칙 1로 막힌 뒤 줄 k 시작점까지 Nav2 goal 다리. 끄거나 이미 시작점이면 None."""
+        p = self.params
+        if not (p.clean_box_skip and p.clean_box_nav and job.box_nav):
+            return None
+        here, (a, b) = (m.x, m.y), job.segs[k]
+        if math.dist(here, a) <= p.arrival_tolerance_m:
+            job.box_nav = False
+            return None
+        # 쥘 지점은 상자를 모르는 지도 길로 고른다(Nav2 길과 비슷하게)
+        try:
+            pts, _ = self._clean_plan.way(here, a)
+        except ValueError:
+            pts = [here, a]
+        yaw = heading(a, b) if math.dist(a, b) > 1e-6 else m.yaw
+        return self._leg(LINE_NAV, f"clean_start_{k}", [*pts, a], yaw, k)
+
+    def _clean_nav_late(self, m, job, now: float) -> bool:
+        """시작점 Nav2 goal이 시간 상한(그 줄에 처음 보낸 때부터)을 넘으면 거두고 그 줄을 못 닦음으로 적는다."""
+        if job.nav_until is None or now < job.nav_until or job.arrival_by is not None:
+            return False
+        k, job.nav_until = job.nav_line, None
+        if job.goal_id is not None and job.leg is not None and job.leg.kind == LINE_NAV:
+            self._clean_cancel(m, job)
+            job.leg = None
+        if k in job.queue or k in job.waiting:
+            self._nav_skip(m, job, k, f"not at the line start in {self.params.clean_box_nav_s:.0f} s")
+        return True
+
+    def _clean_nav_stalled(self, m, goal, limit: float) -> bool:
+        """멈춤 감시가 거둔 goal이 시작점 Nav2 goal이면 다시 보내지 않고 그 줄을 건너뛴다."""
+        job = self._cleaners.get(m.name)
+        if job is None or job.goal_id != goal.id or job.leg is None or job.leg.kind != LINE_NAV:
+            return False
+        leg = job.leg
+        job.goal_id, job.arrival_by, job.leg = None, None, None
+        self._clean_release(m, job, ended=True)
+        self._nav_skip(m, job, leg.line, f"no movement for {limit:.0f} s on the way to the line start")
+        return True
+
+    def _nav_skip(self, m, job, k: int, why: str) -> None:
+        """시작점까지 못 간 줄 k를 통째로 못 닦음으로 적는다. 다음 다리도 Nav2 goal로 간다."""
+        here, job.nav_until = (m.x, m.y), None
+        known = job.boxes or job.box_left
+        if known:
+            box = min(known, key=lambda q: math.dist(here, q))
+            why = f"{why}, box at ({box[0]:.3f}, {box[1]:.3f})"
+        self._clean_uncleaned(m, job, k, 0.0, why)
 
     # ---- 규칙 1: 이 바퀴에 본 상자 점의 몸 틈(길은 이 밖으로 짠다) ----
     def _box_away(self, job) -> list:
@@ -1744,7 +1809,7 @@ class Cleaning:
                             sum(math.dist(a, b) for a, b in pairwise(pts)))
             self._out.append(retreat_command(self.params, m.name, goal_id, [edge], m.x, m.y))
             mode = RETREAT
-        elif leg.kind in (DETOUR, BACK_NAV):
+        elif leg.kind in (DETOUR, BACK_NAV, LINE_NAV):
             (x, y), yaw = leg.points[-1], leg.end_yaw
             # controller는 goal마다 고르지 않는다(청소 로봇 Nav2 설정이 정한다)
             self._out.append(MoveCmd(m.name, goal_id, leg.target, x, y, yaw, (), True, NAV_GOAL,
@@ -1760,10 +1825,16 @@ class Cleaning:
             mode = FOLLOW_PATH
         self._set_goal(m, Goal(CLEAN, goal_id, 0, leg.target, mode))
         job.goal_id, job.leg, job.blocked_since, job.arrival_by = goal_id, leg, None, None
+        if leg.kind != LINE_NAV:
+            job.nav_until = None
+        elif job.nav_until is None or job.nav_line != leg.line:
+            # 멈춤 감시 등으로 다시 보내도 상한은 줄마다 처음 보낸 때부터 센다
+            job.nav_line, job.nav_until = leg.line, self._clock() + self.params.clean_box_nav_s
         if leg.kind == EDGE:
             job.edge_trail = tuple(self._clean_plan.edges[leg.line])
         m.phase = CLEANING
-        what = f"{leg.kind} {leg.line}" if leg.kind in (LINE, DETOUR, EDGE) else leg.kind
+        what = (f"{leg.kind} {leg.line}" if leg.kind in (LINE, DETOUR, EDGE, LINE_NAV)
+                else leg.kind)
         self._event("INFO", "CLEAN_SENT", f"{what} to {leg.target}, holds {list(leg.nodes)}",
                     m.name)
 
@@ -1812,9 +1883,14 @@ class Cleaning:
             self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({reason or 'failed'}), "
                         f"stands still and tries again in {self.params.clean_retry_s:.0f} s "
                         f"({job.stuck_count} times)", m.name)
+        elif leg.kind == LINE_NAV:
+            job.leg = None
+            self._nav_skip(m, job, leg.line,
+                           f"Nav2 goal to the line start failed ({reason or 'failed'})")
         elif leg.kind == BOX_BACK:
             job.leg = None
             job.stuck_count += 1
+            job.box_stuck += 1
             m.retry_at = self._clock() + self.params.clean_retry_s
             self._event("WARN", "CLEAN_STUCK", "cannot back out of the box gap "
                         f"({reason or 'failed'}), stands still and tries again in "
@@ -1845,7 +1921,9 @@ class Cleaning:
         elif leg.kind == EDGE_BACK:
             job.edge_trail = None
         elif leg.kind == BOX_BACK:
-            pass
+            job.box_stuck = 0
+        elif leg.kind == LINE_NAV:
+            job.box_nav, job.nav_until = False, None
         elif leg.kind == BACK_NAV:
             job.back_nav = False
         elif leg.kind == YIELD:
@@ -1968,9 +2046,14 @@ class Cleaning:
             # 가장자리에서는 우회하지 않는다: 미루고 지나온 선을 따라 물러난다
             job.leg = None
             self._edge_defer(m, job, leg.line, why)
+        elif leg.kind == LINE_NAV:
+            job.leg = None
+            self._nav_skip(m, job, leg.line, why)
         elif leg.kind in (EDGE_BACK, BOX_BACK):
             job.leg = None
             job.stuck_count += 1
+            if leg.kind == BOX_BACK:
+                job.box_stuck += 1
             m.retry_at = now + self.params.clean_retry_s
             what = "back off the edge" if leg.kind == EDGE_BACK else "back out of the box gap"
             self._event("WARN", "CLEAN_STUCK", f"cannot {what} ({why}), stands still "
@@ -2065,6 +2148,7 @@ class Cleaning:
         on_line = off <= p.arrival_tolerance_m / 2 and along >= -p.arrival_tolerance_m / 2
         s = min(max(along, 0.0), span) if on_line else 0.0
         self._clean_uncleaned(m, job, k, s, f"{why}, box at ({point[0]:.3f}, {point[1]:.3f})")
+        job.box_nav = True
         self._clean_box_backup(m, job, point)
 
     def _clean_uncleaned(self, m, job, k: int, s: float, why: str) -> None:
@@ -2102,6 +2186,7 @@ class Cleaning:
                 return
             break
         job.stuck_count += 1
+        job.box_stuck += 1
         m.retry_at = self._clock() + p.clean_retry_s
         self._event("WARN", "CLEAN_STUCK", f"cannot back out of the box gap at ({point[0]:.3f}, "
                     f"{point[1]:.3f}): {why}, stands still and tries again in "
@@ -2112,11 +2197,29 @@ class Cleaning:
         if not self.params.clean_box_skip or job.stage not in (LINES, EDGE):
             return False
         here, need = (m.x, m.y), self.params.clean_box_clear_m
-        inside = [q for q in job.boxes if math.dist(here, q) <= need]
+        inside = [q for q in job.boxes if math.dist(here, q) <= need and q not in job.box_left]
         if not inside:
+            return False
+        cap = self.params.clean_box_stuck_max
+        if cap and job.box_stuck >= cap:
+            self._box_give_up(m, job, inside)
             return False
         self._clean_box_backup(m, job, min(inside, key=lambda q: math.dist(here, q)))
         return True
+
+    def _box_give_up(self, m, job, inside) -> None:
+        """상한만큼 못 물러났으면 그 틈은 그만 물러나고, 가려던 줄을 못 닦음으로 넘긴다."""
+        box = min(inside, key=lambda q: math.dist((m.x, m.y), q))
+        tries = job.box_stuck
+        job.box_left.extend(inside)
+        job.box_stuck, job.box_nav = 0, True
+        k = job.queue[0] if job.stage == LINES and job.queue else None
+        what = f", line {k} left uncleaned" if k is not None else ""
+        self._event("WARN", "CLEAN_BOX_GIVE_UP", f"cannot leave the box gap at ({box[0]:.3f}, "
+                    f"{box[1]:.3f}) after {tries} tries{what}", m.name)
+        if k is not None:
+            self._clean_uncleaned(m, job, k, 0.0, f"cannot leave the box gap after {tries} tries, "
+                                  f"box at ({box[0]:.3f}, {box[1]:.3f})")
 
     def _box_back_leg(self, m, here, end) -> tuple:
         """(후진 다리, 못 가는 까닭). 뒤가 막힘, 공유 구역 밖, 다른 로봇, 남이 쥔 지점에 다가감이면 까닭."""

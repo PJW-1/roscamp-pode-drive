@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from fleet_core.common.commands import CancelCmd, RetreatCmd
 from fleet_core.common.params import check_measures, load_params
-from fleet_core.traffic.zone.cleaning import BOX_BACK, LINE, _path_gap
+from fleet_core.traffic.zone.cleaning import BOX_BACK, LINE, LINE_NAV, _path_gap
 from fleet_core.traffic.zone.robots import Goal
 from fleet_core.traffic.zone.routes import Route
 from test_zone_cleaning import CLEANER_NAME, World, _blocked
@@ -936,3 +936,219 @@ def test_with_keep_line_off_the_first_met_transport_is_still_the_one(monkeypatch
     monkeypatch.setattr(t, "_wanted", lambda other: ["Q1"])
     met, why = t._clean_meeting(t._robots[CLEANER_NAME], job)
     assert met.name == "pode1" and why == "pode1 waits for ['Q1'] it holds"
+
+
+# ---- 막힌 뒤 다음 줄 시작점은 Nav2 goal로(clean_box_nav), 상자 틈 갇힘 상한(clean_box_stuck_max) ----
+def _nav(**kw):
+    return _box(clean_box_nav=True, **kw)
+
+
+def _boxed(w):
+    """동쪽 줄 0.3에서 0.45의 상자로 막혀 못 닦음으로 적힌 상태(몸 틈 밖이라 물러나지 않음)."""
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.45), "unknown"))
+    assert w.job.uncleaned == [k] and not _retreats(w)
+    w.state[CLEANER_NAME] = "MOVING"
+    return k, a, b
+
+
+def _start_leg(w):
+    """다음 tick에 보낸 다음 줄 시작점 다리와 그 MoveCmd."""
+    w.step()
+    leg = w.job.leg
+    assert leg is not None and leg.kind == LINE_NAV
+    return leg, w.moves("nav_goal")[-1]
+
+
+def test_the_box_nav_keys_are_off_by_default():
+    p = load_params()
+    assert p.clean_box_nav is False and p.clean_box_stuck_max == 0
+    assert p.clean_box_nav_s == pytest.approx(60.0)
+
+
+def test_box_nav_measures_must_be_valid():
+    with pytest.raises(ValueError, match="clean_box_nav_s"):
+        check_measures(replace(load_params(), clean_box_nav_s=0.0))
+    with pytest.raises(ValueError, match="clean_box_stuck_max"):
+        replace(load_params(), clean_box_stuck_max=-1)
+
+
+def test_with_box_nav_off_the_next_line_still_goes_as_a_fixed_path():
+    w = World(params=_box())
+    k, a, b = _boxed(w)
+    w.step()
+    assert w.job.leg.kind == LINE and not w.moves("nav_goal")
+
+
+def test_after_a_box_the_next_line_start_is_a_nav2_goal():
+    w = World(params=_nav())
+    k, a, b = _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    start, end = w.job.segs[nxt]
+    assert nxt != k and leg.target == f"clean_start_{nxt}"
+    assert math.dist((cmd.x, cmd.y), start) < 1e-6 and cmd.path == ()
+    assert cmd.yaw == pytest.approx(math.atan2(end[1] - start[1], end[0] - start[0]))
+    # 줄은 큐에 남는다(시작점에 닿은 뒤 줄로 보낸다)
+    assert w.job.queue[0] == nxt and nxt not in w.job.uncleaned
+
+
+def test_after_reaching_the_start_the_line_itself_goes_as_a_fixed_path():
+    w = World(params=_nav())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    start = w.job.segs[nxt][0]
+    w.pos[CLEANER_NAME] = start
+    w.finish(cmd.goal_id)
+    w.step()
+    assert w.job.leg.kind == LINE and w.job.leg.line == nxt
+    fixed = w.moves("follow_path")[-1]
+    assert fixed.target_id == f"clean_line_{nxt}" and math.dist(fixed.path[0][:2], start) < 1e-6
+    # 다음 줄부터는 다시 고정 경로로 간다
+    assert w.job.box_nav is False
+
+
+def test_a_failed_nav2_start_leaves_that_line_uncleaned_and_tries_the_next_by_nav2():
+    w = World(params=_nav())
+    k, a, b = _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    w.finish(cmd.goal_id, False, "NAV_FAILED")
+    ev = [e for e in w.events("CLEAN_LINE_UNCLEANED") if e.detail.startswith(f"line {nxt} (")]
+    assert len(ev) == 1 and "Nav2 goal to the line start failed (NAV_FAILED)" in ev[0].detail
+    assert ", box at (" in ev[0].detail
+    assert w.job.uncleaned == [k, nxt] and nxt not in w.job.queue
+    # 아직 상자 곁: 그다음 줄 시작점도 Nav2 goal로 간다
+    w.t._robots[CLEANER_NAME].retry_at = 0.0
+    leg2, _ = _start_leg(w)
+    assert leg2.line not in (k, nxt)
+
+
+def _late(w, k):
+    return [e for e in w.events("CLEAN_LINE_UNCLEANED") if e.detail.startswith(f"line {k} (")]
+
+
+def test_a_nav2_start_leg_over_its_time_limit_is_withdrawn_and_skipped():
+    w = World(params=_nav())
+    k, a, b = _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt, limit = leg.line, w.params.clean_box_nav_s
+    t0 = w.job.nav_until - limit  # 처음 보낸 때(상자 BLOCKED 동안 이미 보냈을 수 있다)
+    here = w.pos[CLEANER_NAME]
+    # 조금씩 움직이지만(멈춤 감시에 안 걸림) 시작점에 닿지 못한다
+    n = 0
+    while not _late(w, nxt) and w.now < t0 + 2 * limit:
+        n += 1
+        w.pos[CLEANER_NAME] = (here[0], here[1] + 0.06 * (n % 2))
+        w.now += 0.4
+        w.step()
+    ev = _late(w, nxt)
+    assert not w.events("GOAL_STALLED")
+    assert len(ev) == 1 and f"not at the line start in {limit:.0f} s" in ev[0].detail
+    assert t0 + limit <= w.now <= t0 + limit + 0.6
+    assert _cancels(w, cmd.goal_id) and nxt in w.job.uncleaned and nxt not in w.job.queue
+
+
+def test_a_resent_nav2_start_leg_keeps_the_first_time_limit():
+    w = World(params=_nav())
+    _boxed(w)
+    leg, cmd = _start_leg(w)
+    first = w.job.nav_until
+    # 결과 없이 거둔 goal(유실)은 같은 줄로 다시 보내도 상한을 새로 세지 않는다
+    w.t._clean_lost(w.t._robots[CLEANER_NAME], cmd.goal_id)
+    w.t._robots[CLEANER_NAME].retry_at = 0.0
+    w.now += 5.0
+    leg2, cmd2 = _start_leg(w)
+    assert leg2.line == leg.line and cmd2.goal_id != cmd.goal_id
+    assert w.job.nav_until == first and first < w.now + w.params.clean_box_nav_s - 4.0
+
+
+def test_a_stalled_nav2_start_leg_is_skipped_without_retries():
+    w = World(params=_nav())
+    k, a, b = _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    while not _late(w, nxt) and w.now < 60.0:
+        w.now += 0.4
+        w.step()
+    ev = _late(w, nxt)
+    assert len(ev) == 1 and "no movement for 12 s on the way to the line start" in ev[0].detail
+    assert w.events("GOAL_STALLED") and not w.events("GOAL_RETRY")
+    assert not w.events("ROBOT_ISOLATED") and nxt in w.job.uncleaned
+
+
+def test_a_blocked_nav2_start_leg_is_withdrawn_and_skipped():
+    w = World(params=_nav())
+    k, a, b = _boxed(w)
+    leg, cmd = _start_leg(w)
+    nxt = leg.line
+    _blocked(w, w.params.clean_blocked_s + 0.3)
+    assert _cancels(w, cmd.goal_id)
+    ev = [e for e in w.events("CLEAN_LINE_UNCLEANED") if e.detail.startswith(f"line {nxt} (")]
+    assert len(ev) == 1 and "blocked for" in ev[0].detail and nxt in w.job.uncleaned
+
+
+def test_a_new_lap_forgets_the_box_nav_state():
+    w = World(params=_nav())
+    _boxed(w)
+    job = w.job
+    job.box_left.append((9.0, 9.0))
+    job.box_stuck = 2
+    assert job.box_nav
+    w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], job, w.now + 1.0)
+    assert job.box_nav is False and job.box_left == [] and job.box_stuck == 0
+
+
+def _stuck_in_gap(w, monkeypatch):
+    """뒤가 막혀 상자 몸 틈에서 못 물러나는 상태(CLEAN_STUCK 1번)."""
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    monkeypatch.setattr(w.t._clean_plan, "clear", lambda pts: False)
+    _blocked(w, 0.1)
+    _blocked(w, 2.2, obstacle=(*w.at(a, b, 0.35), "unknown"))
+    assert w.job.box_stuck == 1 and not _retreats(w)
+    w.state[CLEANER_NAME] = "IDLE"
+    return k
+
+
+def test_with_no_stuck_limit_it_keeps_trying_to_back_out(monkeypatch):
+    w = World(params=_box())
+    _stuck_in_gap(w, monkeypatch)
+    for _ in range(4):
+        w.now += w.params.clean_retry_s
+        w.step()
+    assert w.job.box_stuck == 5 and not w.events("CLEAN_BOX_GIVE_UP")
+
+
+def test_at_the_stuck_limit_the_next_line_is_left_uncleaned_and_backing_up_stops(monkeypatch):
+    w = World(params=_nav(clean_box_stuck_max=2))
+    k = _stuck_in_gap(w, monkeypatch)
+    nxt = w.job.queue[0]
+    w.now += w.params.clean_retry_s
+    w.step()
+    assert w.job.box_stuck == 2 and not w.events("CLEAN_BOX_GIVE_UP")
+    w.now += w.params.clean_retry_s
+    w.step()
+    give = w.events("CLEAN_BOX_GIVE_UP")
+    assert len(give) == 1 and f"after 2 tries, line {nxt} left uncleaned" in give[0].detail
+    assert w.job.uncleaned[:2] == [k, nxt]
+    stuck = len(w.events("CLEAN_STUCK"))
+    # 그 상자 틈에서는 더 물러나지 않고, 다음 다리는 Nav2 goal로 간다
+    assert w.job.leg is not None and w.job.leg.kind == LINE_NAV
+    for _ in range(3):
+        w.now += w.params.clean_retry_s
+        w.step()
+    assert len(w.events("CLEAN_STUCK")) == stuck and w.job.box_stuck == 0
+
+
+def test_a_successful_backup_resets_the_stuck_count():
+    w = World(params=_box(clean_box_stuck_max=3))
+    _in_box_back(w)
+    back = _retreats(w)[0]
+    w.job.box_stuck = 2
+    w.pos[CLEANER_NAME] = w.job.leg.points[-1]
+    w.t.on_retreat_result(CLEANER_NAME, back.goal_id, True)
+    w.out += w.t.take_output()
+    assert w.job.box_stuck == 0

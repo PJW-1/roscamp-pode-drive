@@ -47,7 +47,7 @@ class Watch:
         if end is not None:
             self._arrived_anyway(m, STALLED, end, goal)
             m.retry_at = now + p.arrival_settle_s
-        else:
+        elif not self._clean_nav_stalled(m, goal, limit):
             self._goal_failed(m, STALLED)
 
     # ---- 잡은 구역 밖 로봇 경고와 그 자리 구역 잡기 ----
