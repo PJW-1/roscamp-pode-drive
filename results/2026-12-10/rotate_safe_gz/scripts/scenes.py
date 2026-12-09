@@ -138,7 +138,6 @@ class RsScene:
     shipped: int  # 판 끝에 필요한 ORDER_SHIPPED 수(청소 장면 0)
     cleaner: bool  # 청소 로봇 장면(CLEAN_LAPS_END로 끝, 바퀴 끝 · CLEAN_STUCK을 본다)
     expect_block: bool  # 카트 앞 BLOCKED를 판정 항목으로 보는가(아니면 적기만)
-    expect_done: bool = True  # R4 끝남을 판정 항목으로 보는가(아니면 적기만)
 
 
 T2_SCENARIO = "v7_t2_orders.yaml"
@@ -160,8 +159,7 @@ RS_SCENES = {
     # ③ 급행 차선(W_X -> O_X, follow_path express, y 0.882) 가운데. 카트 y 0.832 ~ 0.932: 북쪽 진열대 위 면(0.794)까지
     #   0.038, 위 벽까지 0.048이라 차선이 막힌다. 지도 최단 길에서 W -> O는 W -> W_X -> O_X -> O(모두 follow_path)라
     #   출고하러 가는 운반 로봇은 모두 이 차선을 지난다
-    #   카트가 차선을 다 막으므로 출고 끝(R4)은 관제의 길 바꾸기에 달려 적기만 한다(12-10 판 전 기준)
-    "tfix": RsScene(T2_SCENARIO, TRANSPORTS, (1.20, 0.882), "start", 2, False, True, False),
+    "tfix": RsScene(T2_SCENARIO, TRANSPORTS, (1.20, 0.882), "start", 2, False, True),
     # ④ (나)와 같은 카트 자리. P-3 · P-2 -> W의 최단 길은 E-3 -> Q2(nav_goal, 지도 v7 HALL 자유 연결, plan_split 기본 끔이라
     #   나누지 않음). 곧은 선 E-3 (0.64, 0.24) -> Q2 (1.66, 0.15)는 x 0.86에서 y 약 0.221이라 몸 아래 끝 0.165가 카트 위 끝
     #   0.1875 안: Nav2가 카트와 진열대 사이 0.1765 m 통로(몸 중심 y 0.2435 ~ 0.308)로 짜거나 진열대 서쪽 끝을 돌아간다
