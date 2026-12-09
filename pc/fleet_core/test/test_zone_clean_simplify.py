@@ -1,0 +1,436 @@
+"""청소 로봇 규칙 줄이기(12-09): 규칙 1 상자(clean_box_skip), 규칙 2 좁은 곳(clean_keep_line).
+
+교통 층(ZoneTraffic)만 v7 지도로 세우고 보고와 결과를 손으로 넣는다(test_zone_cleaning의 World).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+import pytest
+from fleet_core.common.commands import CancelCmd, RetreatCmd
+from fleet_core.common.params import check_measures, load_params
+from fleet_core.traffic.zone.cleaning import BOX_BACK, LINE, _path_gap
+from fleet_core.traffic.zone.robots import Goal
+from fleet_core.traffic.zone.routes import Route
+from test_zone_cleaning import CLEANER_NAME, World, _blocked
+
+
+def _box(**kw):
+    return replace(load_params(), clean_box_skip=True, **kw)
+
+
+def _keep(**kw):
+    return replace(load_params(), clean_keep_line=True, clean_tuck_rows=0, **kw)
+
+
+def _cancels(w, goal_id):
+    return [o for o in w.out if isinstance(o, CancelCmd) and o.goal_id == goal_id]
+
+
+def _retreats(w):
+    return [o for o in w.out if isinstance(o, RetreatCmd) and o.robot == CLEANER_NAME]
+
+
+def _east(w, k=None):
+    """동쪽으로 가는 줄의 시작점에 선다. 보고 yaw가 0이라 몸 방향이 줄 방향이다."""
+    k, a, b, line = w.to_line(w.east_line() if k is None else k)
+    assert abs(b[1] - a[1]) < 1e-9 and b[0] > a[0]
+    return k, a, b, line
+
+
+# ---- 파라미터 ----
+def test_the_new_keys_are_loaded_and_off_by_default():
+    p = load_params()
+    assert p.clean_box_skip is False and p.clean_keep_line is False
+    assert p.clean_box_clear_m == pytest.approx(0.076)
+    assert p.clean_deadlock_s == pytest.approx(20.0)
+
+
+@pytest.mark.parametrize("key", ["clean_box_clear_m", "clean_deadlock_s"])
+def test_the_new_measures_must_be_positive(key):
+    with pytest.raises(ValueError, match=key):
+        check_measures(replace(load_params(), **{key: 0.0}))
+
+
+# ---- 규칙 1: 상자 ----
+def test_with_box_skip_off_a_blocked_line_still_detours():
+    w = World()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.25), "unknown"))
+    assert w.events("CLEAN_DETOUR") and not w.events("CLEAN_LINE_UNCLEANED")
+
+
+def test_a_blocked_line_is_not_retried_and_its_rest_is_left_uncleaned():
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    here = w.at(a, b, 0.3)
+    w.pos[CLEANER_NAME] = here
+    seen = w.at(a, b, 0.45)
+    _blocked(w, 2.3, obstacle=(*seen, "unknown"))
+    assert _cancels(w, line.goal_id)
+    assert not w.events("CLEAN_DETOUR") and not w.moves("nav_goal")
+    ev = w.events("CLEAN_LINE_UNCLEANED")
+    assert len(ev) == 1 and ev[0].detail.startswith(f"line {k} (")
+    assert f"box at ({seen[0]:.3f}, {seen[1]:.3f})" in ev[0].detail
+    job = w.job
+    assert job.uncleaned == [k]
+    assert k not in job.queue and k not in job.waiting and k not in job.skipped
+    # 닦은 부분만 줄로 남는다(덮음 보고에 쓴다)
+    assert job.segs[k][0] == a and math.dist(job.segs[k][1], here) < 1e-6
+    assert len(job.boxes) == 1 and math.dist(job.boxes[0], seen) < 1e-9
+    # 이미 몸 틈 밖이라 물러나지 않는다
+    assert not w.events("CLEAN_BOX_BACKUP") and not _retreats(w)
+    # 다음 줄로 가고, 이 바퀴에 줄 k를 다시 보내지 않는다
+    w.state[CLEANER_NAME] = "MOVING"
+    for _ in range(3):
+        w.step()
+    assert job.leg is not None and job.leg.kind == LINE and job.leg.line != k
+    assert not w.events("CLEAN_LINE_DEFERRED")
+
+
+def test_a_transport_at_the_blocking_point_is_deferred_as_before():
+    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, _box())
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    w.pos["pode1"] = w.at(a, b, 0.3)
+    w.state["pode1"] = "MOVING"
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.2), "unknown"))
+    assert not w.events("CLEAN_LINE_UNCLEANED") and w.job.boxes == []
+    assert any(f"line {k} (1): blocked for 2 s by pode1" in e.detail
+               for e in w.events("CLEAN_LINE_DEFERRED"))
+
+
+def test_inside_the_body_gap_it_backs_straight_out_then_goes_on():
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    here = w.at(a, b, 0.3)
+    w.pos[CLEANER_NAME] = here
+    box = w.at(a, b, 0.35)
+    _blocked(w, 2.3, obstacle=(*box, "unknown"))
+    clear, res = w.params.clean_box_clear_m, w.t._clean_plan.grid.res
+    back = _retreats(w)
+    assert len(back) == 1 and len(w.events("CLEAN_BOX_BACKUP")) == 1
+    job = w.job
+    assert job.leg.kind == BOX_BACK
+    end = job.leg.points[-1]
+    # 똑바로 뒤로(줄 반대쪽), 몸 틈 밖까지, 한 칸 넘게 더 가지 않는다
+    assert abs(end[1] - here[1]) < 1e-9 and end[0] < here[0]
+    assert clear < math.dist(end, box) <= clear + res + 1e-9
+    assert math.dist(back[0].path[-1][:2], end) < 1e-6
+    w.pos[CLEANER_NAME] = end
+    w.state[CLEANER_NAME] = "IDLE"
+    w.t.on_retreat_result(CLEANER_NAME, back[0].goal_id, True)
+    w.out += w.t.take_output()
+    w.step()
+    assert job.leg is not None and job.leg.kind == LINE and job.leg.line != k
+    # 다음 줄로 가는 길은 상자 몸 틈 밖을 지난다(줄 자체 전까지)
+    nxt = w.moves("follow_path")[-1]
+    start = job.segs[job.leg.line][0]
+    pts = [pt[:2] for pt in nxt.path]
+    upto = next(i for i, pt in enumerate(pts) if math.dist(pt, start) < 1e-6)
+    assert _path_gap(box, pts[:upto + 1]) > clear
+
+
+def test_a_failed_backup_is_a_clean_stuck_and_it_backs_up_again_before_any_line():
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.35), "unknown"))
+    back = _retreats(w)[0]
+    w.t.on_retreat_result(CLEANER_NAME, back.goal_id, False, "RETREAT_FAILED")
+    w.out += w.t.take_output()
+    assert w.events("CLEAN_STUCK") and w.job.stuck_count == 1
+    assert w.job.stage == "lines" and w.job.leg is None
+    w.state[CLEANER_NAME] = "IDLE"
+    lines = len(w.moves("follow_path"))
+    w.step()
+    assert len(_retreats(w)) == 1 and len(w.moves("follow_path")) == lines
+    # clean_retry_s 뒤 몸 틈 밖으로 다시 물러나고, 나온 뒤에야 다음 줄을 짠다
+    w.now += w.params.clean_retry_s
+    w.step()
+    again = _retreats(w)
+    assert len(again) == 2 and w.job.leg.kind == BOX_BACK
+    assert len(w.moves("follow_path")) == lines and not w.job.uncleaned[1:]
+    w.pos[CLEANER_NAME] = w.job.leg.points[-1]
+    w.t.on_retreat_result(CLEANER_NAME, again[-1].goal_id, True)
+    w.out += w.t.take_output()
+    w.step()
+    assert w.job.leg is not None and w.job.leg.kind == LINE
+
+
+def test_no_room_behind_is_a_clean_stuck_without_a_backup(monkeypatch):
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    plan = w.t._clean_plan
+    monkeypatch.setattr(plan, "clear", lambda pts: False)
+    _blocked(w, 0.1)
+    _blocked(w, 2.2, obstacle=(*w.at(a, b, 0.35), "unknown"))
+    assert not _retreats(w) and w.events("CLEAN_LINE_UNCLEANED")
+    assert any("box gap" in e.detail for e in w.events("CLEAN_STUCK"))
+    # 몸 틈 안에 선 동안은 줄을 보내지 않고 clean_retry_s마다 다시 본다
+    lines = len(w.moves("follow_path"))
+    w.state[CLEANER_NAME] = "IDLE"
+    for _ in range(10):
+        w.step()
+    assert len(w.moves("follow_path")) == lines and w.job.stuck_count == 1
+    w.now += w.params.clean_retry_s
+    w.step()
+    assert w.job.stuck_count == 2 and w.job.uncleaned == [k]
+
+
+def test_ways_to_the_next_lines_keep_out_of_known_box_gaps(monkeypatch):
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    plan, seen = w.t._clean_plan, []
+    real = plan.way
+
+    def spy(here, to, away=()):
+        seen.append(tuple(away))
+        return real(here, to, away)
+
+    monkeypatch.setattr(plan, "way", spy)
+    w.job.boxes.append((9.0, 9.0))
+    w.t._line_leg(w.t._robots[CLEANER_NAME], w.job, w.job.queue[0])
+    assert seen and ((9.0, 9.0), w.params.clean_box_clear_m) in seen[-1]
+
+
+def test_box_gaps_are_not_used_with_box_skip_off(monkeypatch):
+    w = World()
+    k, a, b, line = _east(w)
+    plan, seen = w.t._clean_plan, []
+    real = plan.way
+    monkeypatch.setattr(plan, "way", lambda here, to, away=(): seen.append(tuple(away))
+                        or real(here, to, away))
+    w.job.boxes.append((9.0, 9.0))
+    w.t._line_leg(w.t._robots[CLEANER_NAME], w.job, w.job.queue[0])
+    assert seen == [()]
+
+
+def test_a_line_only_reached_through_a_box_gap_is_left_uncleaned():
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    job = w.job
+    w.t._cancel_goal(w.t._robots[CLEANER_NAME])
+    job.goal_id, job.leg = None, None
+    nxt = job.queue[0]
+    job.boxes.append(job.segs[nxt][0])  # 그 줄 시작점이 몸 틈 안
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    ev = [e for e in w.events("CLEAN_LINE_UNCLEANED") if e.detail.startswith(f"line {nxt} (")]
+    assert ev and nxt in job.uncleaned and nxt not in job.waiting
+    assert job.leg is None or job.leg.line != nxt
+
+
+def test_the_lap_report_names_uncleaned_lines_and_counts_their_cleaned_part():
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.45), "unknown"))
+    job = w.job
+    plan = w.t._clean_plan
+    w.t._clean_lap_report(w.t._robots[CLEANER_NAME], job, "test")
+    w.out += w.t.take_output()
+    detail = w.events("CLEAN_LAP_DONE")[-1].detail
+    assert detail.endswith(f", uncleaned [{k}]")
+    part = plan.covered([job.segs[k]])
+    assert part > 0.0 and f"covered {part:.3f} of" in detail
+
+
+def test_a_new_lap_forgets_boxes_and_uncleaned_lines():
+    w = World(params=_box())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.45), "unknown"))
+    job = w.job
+    assert job.boxes and job.uncleaned
+    w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], job, w.now + 1.0)
+    assert job.boxes == [] and job.uncleaned == []
+
+
+# ---- 규칙 2: 좁은 곳 ----
+def _no_place(monkeypatch, t):
+    monkeypatch.setattr(t, "_clean_yield_leg", lambda *args: None)
+    monkeypatch.setattr(t, "_clean_backup_leg", lambda *args: None)
+    monkeypatch.setattr(t, "_clear_of", lambda *args: False)
+
+
+def _keep_world(monkeypatch, pode1_s, k=None, s=0.3):
+    """동쪽 줄 s 자리에 선 청소 로봇과 같은 줄 pode1_s 자리의 운반 로봇. 비킬 곳은 없다."""
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, _keep())
+    k, a, b, line = _east(w, k)
+    w.pos[CLEANER_NAME] = w.at(a, b, s)
+    w.pos["pode1"] = w.at(a, b, pode1_s)
+    w.step()
+    _no_place(monkeypatch, w.t)
+    return w, k, a, b, line
+
+
+def test_with_keep_line_off_no_place_still_goes_home(monkeypatch):
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, replace(load_params(), clean_tuck_rows=0))
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    w.step()
+    _no_place(monkeypatch, w.t)
+    assert w.t._clean_make_way(w.t._robots[CLEANER_NAME], w.t._robots["pode1"], "test")
+    w.out += w.t.take_output()
+    assert w.events("CLEAN_HOME") and not w.events("CLEAN_KEEP_LINE")
+
+
+def test_no_place_keeps_the_line_going_away_from_the_transport(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.0)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    assert t._clean_make_way(c, pode1, "test")
+    w.out += t.take_output()
+    assert not w.events("CLEAN_HOME") and not job.homing
+    ev = w.events("CLEAN_KEEP_LINE")
+    assert len(ev) == 1 and ev[0].detail.startswith(f"keeps line {k} to leave pode1's way")
+    assert job.leg.kind == LINE and job.leg.line == k and k not in job.queue
+    move = w.moves("follow_path")[-1]
+    pts = [pt[:2] for pt in move.path]
+    assert math.dist(pts[0], w.at(a, b, 0.3)) < 1e-6 and math.dist(pts[-1], b) < 1e-6
+    # 그 줄을 가는 동안은 다시 만나도 거두지 않는다
+    goal = job.goal_id
+    before = len([o for o in w.out if isinstance(o, CancelCmd)])
+    assert t._clean_make_way(c, pode1, "test")
+    w.out += t.take_output()
+    assert job.goal_id == goal
+    assert len([o for o in w.out if isinstance(o, CancelCmd)]) == before
+
+
+def test_the_kept_line_holds_its_nodes_so_the_transport_waits(monkeypatch):
+    # 줄 9는 Q1 · Q2 옆을 지난다
+    w, k, a, b, line = _keep_world(monkeypatch, 0.0, k=9, s=0.1)
+    t = w.t
+    assert t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
+    nodes = t._cleaners[CLEANER_NAME].leg.nodes
+    assert nodes and all(t.grants.node_holder(n) == CLEANER_NAME for n in nodes)
+
+
+def test_a_line_that_closes_in_on_the_transport_holds_instead(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    assert t._clean_make_way(c, pode1, "test")
+    w.out += t.take_output()
+    assert not w.events("CLEAN_HOME") and not w.events("CLEAN_KEEP_LINE")
+    holds = w.events("CLEAN_HOLD")
+    assert len(holds) == 1 and "holds for pode1" in holds[0].detail
+    assert "closes in on pode1" in holds[0].detail
+    assert job.goal_id is None and job.queue[0] == k
+    # 같은 만남에서는 한 번만 알린다
+    w.now += w.params.clean_retry_s + 0.1
+    t._clean_make_way(c, pode1, "test")
+    w.out += t.take_output()
+    assert len(w.events("CLEAN_HOLD")) == 1
+
+
+def test_a_line_that_ends_in_the_transport_way_holds(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.0)
+    t = w.t
+    pode1 = t._robots["pode1"]
+    # pode1의 남은 길이 줄 끝을 지난다
+    pode1.goal = Goal("move", 900, 0, "W", "nav_goal")
+    monkeypatch.setattr(t, "_clean_band", lambda other, full=False: [w.pos["pode1"], b])
+    assert t._clean_make_way(t._robots[CLEANER_NAME], pode1, "test")
+    w.out += t.take_output()
+    assert not w.events("CLEAN_KEEP_LINE")
+    assert "ends in pode1's way" in w.events("CLEAN_HOLD")[0].detail
+
+
+def test_holding_tries_again_only_every_clean_retry_s(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    calls = []
+    real = t._line_leg
+    monkeypatch.setattr(t, "_line_leg", lambda *args, **kw: calls.append(1) or real(*args, **kw))
+    t._clean_make_way(c, pode1, "test")
+    first = len(calls)
+    w.now += 1.0
+    t._clean_make_way(c, pode1, "test")
+    assert len(calls) == first
+    w.now += w.params.clean_retry_s
+    t._clean_make_way(c, pode1, "test")
+    assert len(calls) > first and job.goal_id is None
+
+
+def test_holding_keeps_the_line_once_the_transport_has_moved_behind(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    t._clean_make_way(c, pode1, "test")
+    assert job.goal_id is None
+    w.pos["pode1"] = w.at(a, b, 0.0)
+    w.report("pode1")
+    w.now += w.params.clean_retry_s + 0.1
+    assert t._clean_make_way(c, pode1, "test")
+    w.out += t.take_output()
+    assert w.events("CLEAN_KEEP_LINE") and job.leg.line == k
+
+
+def test_still_meeting_after_yielding_does_not_go_home_with_keep_line(monkeypatch):
+    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, _keep(clean_deadlock_s=1000.0))
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    w.step()
+    pode1 = w.t._robots["pode1"]
+    monkeypatch.setattr(w.t, "_clean_meeting", lambda m, job: (pode1, "test"))
+    monkeypatch.setattr(w.t, "_clear_of", lambda *args: False)
+    for _ in range(round((w.params.clean_yield_wait_s * 2 + 0.5) / 0.1)):
+        w.step()
+        if w.job.goal_id is not None and w.job.leg.kind != LINE:
+            w.pos[CLEANER_NAME] = w.job.leg.points[-1]
+            w.finish(w.job.goal_id)
+    assert w.events("CLEAN_YIELD") and not w.events("CLEAN_HOME") and not w.job.homing
+
+
+def test_the_deadlock_watch_sends_the_cleaner_home(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    pode1 = t._robots["pode1"]
+    monkeypatch.setattr(t, "_clean_meeting", lambda m, job: (pode1, "test"))
+    w.state[CLEANER_NAME] = "IDLE"
+    limit = w.params.clean_deadlock_s
+    for _ in range(round((limit - 1.0) / 0.1)):
+        w.step()
+    assert w.events("CLEAN_HOLD") and not w.events("CLEAN_DEADLOCK")
+    for _ in range(round(2.0 / 0.1)):
+        w.step()
+    dead = w.events("CLEAN_DEADLOCK")
+    assert len(dead) == 1 and dead[0].detail.startswith("pode1 and it stood still")
+    assert w.events("CLEAN_HOME") and job.homing
+
+
+def test_the_deadlock_clock_starts_again_when_the_transport_moves(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t = w.t
+    pode1 = t._robots["pode1"]
+    monkeypatch.setattr(t, "_clean_meeting", lambda m, job: (pode1, "test"))
+    monkeypatch.setattr(t, "_keep_refusal", lambda *args: "test hold")
+    w.state[CLEANER_NAME] = "IDLE"
+    limit = w.params.clean_deadlock_s
+    for _ in range(round((limit - 2.0) / 0.1)):
+        w.step()
+    x, y = w.pos["pode1"]
+    w.pos["pode1"] = (x + 0.1, y)
+    for _ in range(round((limit - 2.0) / 0.1)):
+        w.step()
+    assert not w.events("CLEAN_DEADLOCK") and not w.events("CLEAN_HOME")
+
+
+def test_the_deadlock_watch_is_off_with_keep_line_off(monkeypatch):
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, replace(load_params(), clean_tuck_rows=0))
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    w.step()
+    pode1 = w.t._robots["pode1"]
+    pode1.route = Route("W", [])
+    monkeypatch.setattr(w.t, "_clean_meeting", lambda m, job: (pode1, "test"))
+    monkeypatch.setattr(w.t, "_clear_of", lambda *args: True)
+    for _ in range(round((w.params.clean_deadlock_s + 2.0) / 0.1)):
+        w.step()
+    assert not w.events("CLEAN_DEADLOCK")

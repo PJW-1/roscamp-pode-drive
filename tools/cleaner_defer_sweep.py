@@ -70,8 +70,11 @@ CAUSES = [("R1", "not a shared zone"), ("R2", " is held by "), ("R3", " stands n
 CAUSE_NAMES = [c for c, _ in CAUSES] + ["other"]
 TRANSPORT_BLOCK = {"BLOCKED", "BLOCKED_WAIT", "BLOCK_CONFIRMED", "ZONE_MARKED_BLOCKED"}
 TRANSPORT_YIELD = {"HALL_YIELD", "LOCAL_YIELD", "ZONE_WAIT", "RETREAT_WAIT", "BASE_END_WAIT"}
-# 청소 로봇 비키기(4-6)와 줄 앞 기다림 사건: 판 전체에서 센다. BACKUP은 후진으로 비킨 CLEAN_YIELD
-CLEAN_YIELD_CODES = ("CLEAN_YIELD", "BACKUP", "CLEAN_HOME", "CLEAN_STUCK", "CLEAN_LINE_WAIT")
+# 청소 로봇 비키기(4-6)와 줄 앞 기다림 사건: 판 전체에서 센다. BACKUP은 후진으로 비킨 CLEAN_YIELD.
+# 뒤 다섯은 규칙 줄이기(12-09)의 상자 · 좁은 곳 사건
+CLEAN_YIELD_CODES = ("CLEAN_YIELD", "BACKUP", "CLEAN_HOME", "CLEAN_STUCK", "CLEAN_LINE_WAIT",
+                     "CLEAN_LINE_UNCLEANED", "CLEAN_BOX_BACKUP", "CLEAN_KEEP_LINE", "CLEAN_HOLD",
+                     "CLEAN_DEADLOCK")
 LAP = re.compile(r"lap 1 in ([\d.]+) s: (\d+)/(\d+) lines, (\d+) deferrals, skipped \[([^\]]*)\]"
                  r".*covered ([\d.]+)")
 

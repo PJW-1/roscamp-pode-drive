@@ -17,7 +17,9 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
-                       "swap_timeout_by_arm", "report_retry_max_s"})
+                       "swap_timeout_by_arm", "report_retry_max_s",
+                       "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
+                       "clean_deadlock_s"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
@@ -157,6 +159,12 @@ class FleetParams:
     clean_wait_run_mode: bool = False
     # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
     clean_wait_first_order: bool = False
+    # 규칙 1(상자): 켜면 막힌 줄은 다시 시도하지 않고 남은 부분을 못 닦음으로 적는다. 기본 끔
+    clean_box_skip: bool = False
+    clean_box_clear_m: float = 0.076  # 상자 몸 틈(몸 반폭 + 여유). 이 안이면 똑바로 물러나고, 길은 이 밖으로 짠다
+    # 규칙 2(좁은 곳): 켜면 비킬 자리가 없어도 집으로 가지 않고 지금 줄을 잇거나 선다. 기본 끔
+    clean_keep_line: bool = False
+    clean_deadlock_s: float = 20.0  # 규칙 2 교착 감시: 만난 채 둘 다 이만큼 서 있으면 집으로 간다
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
