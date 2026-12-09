@@ -302,8 +302,8 @@ def test_no_place_keeps_the_line_going_away_from_the_transport(monkeypatch):
 
 
 def test_the_kept_line_holds_its_nodes_so_the_transport_waits(monkeypatch):
-    # 줄 9는 Q1 · Q2 옆을 지난다
-    w, k, a, b, line = _keep_world(monkeypatch, 0.0, k=9, s=0.1)
+    # 줄 9는 Q1 · Q2 옆을 지난다. 운반 로봇은 0.25 m 뒤(clean_conflict_reach_m 밖)
+    w, k, a, b, line = _keep_world(monkeypatch, 0.0, k=9, s=0.25)
     t = w.t
     assert t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
     nodes = t._cleaners[CLEANER_NAME].leg.nodes
@@ -434,3 +434,95 @@ def test_the_deadlock_watch_is_off_with_keep_line_off(monkeypatch):
     for _ in range(round((w.params.clean_deadlock_s + 2.0) / 0.1)):
         w.step()
     assert not w.events("CLEAN_DEADLOCK")
+
+
+# ---- 판 전 검토(Codex 12-09) 반영 ----
+def _in_box_back(w):
+    """상자 몸 틈 안에서 BLOCKED → 후진 다리를 보낸 상태."""
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    _blocked(w, 2.3, obstacle=(*w.at(a, b, 0.35), "unknown"))
+    assert w.job.leg.kind == BOX_BACK
+    return k, a, b
+
+
+def test_a_blocked_box_backup_is_a_clean_stuck_and_waits_clean_retry_s():
+    w = World(params=_box())
+    _in_box_back(w)
+    back = _retreats(w)[0]
+    t0 = w.now
+    _blocked(w, w.params.clean_blocked_s + 0.5)
+    assert _cancels(w, back.goal_id)
+    stuck = [e for e in w.events("CLEAN_STUCK") if "box gap" in e.detail]
+    assert stuck and w.job.stuck_count == 1 and w.job.leg is None
+    assert w.t._robots[CLEANER_NAME].retry_at >= t0 + w.params.clean_retry_s - 0.01
+
+
+def test_a_running_box_backup_is_not_cut_by_a_meeting(monkeypatch):
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, _box())
+    _in_box_back(w)
+    t, job = w.t, w.job
+    goal = job.goal_id
+    pode1 = t._robots["pode1"]
+    monkeypatch.setattr(t, "_clean_meeting", lambda m, job: (pode1, "test"))
+    w.state[CLEANER_NAME] = "MOVING"
+    for _ in range(5):
+        w.step()
+    assert job.goal_id == goal and job.leg.kind == BOX_BACK and not _cancels(w, goal)
+    assert not w.events("CLEAN_YIELD") and not w.events("CLEAN_HOME")
+
+
+def test_a_kept_line_must_leave_the_transport_way_for_good(monkeypatch):
+    # 줄 가운데를 가로지르는 운반 로봇 길: 끝은 길 밖이어도 잇지 않는다
+    # 줄 9(0.6 m): 청소 로봇 0.05, 운반 로봇은 그 뒤 0.3 m, 길은 0.25에서 가로지르고 끝(0.6)과는 0.35 m
+    w, k, a, b, line = _keep_world(monkeypatch, -0.25, k=9, s=0.05)
+    t = w.t
+    pode1 = t._robots["pode1"]
+    pode1.goal = Goal("move", 900, 0, "W", "nav_goal")
+    mid = w.at(a, b, 0.25)
+    band = [(mid[0], mid[1] + 0.6), (mid[0], mid[1] - 0.6)]
+    assert _path_gap(b, band) > t._band_reach()
+    monkeypatch.setattr(t, "_clean_band", lambda other, full=False: band)
+    assert t._clean_make_way(t._robots[CLEANER_NAME], pode1, "test")
+    w.out += t.take_output()
+    assert not w.events("CLEAN_KEEP_LINE")
+    assert "pode1's way" in w.events("CLEAN_HOLD")[0].detail
+
+
+def test_a_kept_line_does_not_pass_a_node_the_transport_waits_for(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.0, k=9, s=0.25)
+    t = w.t
+    leg = t._line_leg(t._robots[CLEANER_NAME], w.job, k)
+    wanted = leg.nodes[-1]
+    # 청소 로봇이 쥔 지점을 기다리는 것은 막지 않는다(지나가면 놓는다). 안 쥔 지점만 막는다
+    t.grants.release_node(CLEANER_NAME, wanted)
+    assert t.grants.node_holder(wanted) == ""
+    monkeypatch.setattr(t, "_wanted", lambda other: [wanted] if other.name == "pode1" else [])
+    # 띠는 따로 본다(다른 시험). 여기서는 기다리는 지점만 본다
+    monkeypatch.setattr(t, "_clean_band", lambda other, full=False: None)
+    assert t._clean_make_way(t._robots[CLEANER_NAME], t._robots["pode1"], "test")
+    w.out += t.take_output()
+    assert not w.events("CLEAN_KEEP_LINE")
+    assert f"waits for ['{wanted}']" in w.events("CLEAN_HOLD")[0].detail
+
+
+def test_a_kept_line_is_checked_again_for_another_transport(monkeypatch):
+    w = World({"pode1": "P-3", "pode2": "P-2", CLEANER_NAME: "P-1"}, _keep())
+    k, a, b, line = _east(w)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.3)
+    w.pos["pode1"] = w.at(a, b, 0.0)
+    w.step()
+    _no_place(monkeypatch, w.t)
+    t, job = w.t, w.job
+    c = t._robots[CLEANER_NAME]
+    assert t._clean_make_way(c, t._robots["pode1"], "test")
+    w.out += t.take_output()
+    goal = job.goal_id
+    assert goal == job.keep_goal
+    # 이어 가는 줄 앞에 다른 운반 로봇이 들어선다
+    w.pos["pode2"] = w.at(a, b, 0.9)
+    w.report("pode2")
+    assert t._clean_make_way(c, t._robots["pode2"], "test")
+    w.out += t.take_output()
+    assert _cancels(w, goal) and job.goal_id != goal
+    assert any("pode2" in e.detail for e in w.events("CLEAN_HOLD") + w.events("CLEAN_KEEP_LINE"))

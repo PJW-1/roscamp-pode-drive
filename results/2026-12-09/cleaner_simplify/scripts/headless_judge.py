@@ -4,7 +4,9 @@
     python3 headless_judge.py box main.json box.json --md out.md     # H-B 규칙 1
 
 입력은 tools/cleaner_defer_sweep.py --json 출력 두 개(main 칸, 시험 칸). 배치(v7, d2)마다
-fleet 판만 seed로 짝지어 본다(main은 시험 칸의 seed만 쓴다). 끝 코드: 0 합격, 4 불합격, 2 입력 오류.
+fleet 판만 seed로 짝지어 본다(main은 시험 칸의 seed만 쓴다). 배치 v7 · d2마다 seed 1~N
+(keep 40, box 20)이 하나도 빠지지 않아야 한다. --early는 H-A 일찍 멈춤(seed 1~10, KA1만).
+끝 코드: 0 합격, 4 불합격, 2 입력 오류.
 """
 from __future__ import annotations
 
@@ -14,6 +16,9 @@ import sys
 from pathlib import Path
 
 LIMIT_S = 900.0
+LAYOUTS = ("v7", "d2")
+EXPECT = {"keep": 40, "box": 20}  # 기준 문서 1절의 seed 수
+EARLY_SEEDS = 10
 
 
 def fleet_runs(path: Path) -> dict:
@@ -106,17 +111,41 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("mode", choices=("keep", "box"))
     ap.add_argument("main_json", type=Path)
-    ap.add_argument("test_json", type=Path)
+    ap.add_argument("test_json", type=Path, nargs="+", help="시험 칸 json(seed를 나눠 돈 여러 개)")
+    ap.add_argument("--seeds", type=int,
+                    help="배치마다 seed 1~N이 다 있어야 한다(기본 keep 40, box 20, --early 10)")
+    ap.add_argument("--layouts", default=",".join(LAYOUTS), help="있어야 할 배치(쉼표)")
+    ap.add_argument("--early", action="store_true",
+                    help="H-A 일찍 멈춤: seed 1~10의 KA1만 본다")
     ap.add_argument("--md", type=Path)
     args = ap.parse_args(argv)
-    base, test = fleet_runs(args.main_json), fleet_runs(args.test_json)
-    if not test or not set(test) <= set(base):
-        print(f"seed 짝이 맞지 않음: main {sorted(base)} test {sorted(test)}", file=sys.stderr)
+    if args.early and args.mode != "keep":
+        print("--early는 keep에만 쓴다", file=sys.stderr)
+        return 2
+    seeds = args.seeds or (EARLY_SEEDS if args.early else EXPECT[args.mode])
+    want = {(layout, seed) for layout in args.layouts.split(",") for seed in range(1, seeds + 1)}
+    base, test = fleet_runs(args.main_json), {}
+    for path in args.test_json:
+        runs = fleet_runs(path)
+        if set(runs) & set(test):
+            print(f"{path.name}: 같은 (배치, seed)가 두 번 있음", file=sys.stderr)
+            return 2
+        test.update(runs)
+    if set(test) != want or not want <= set(base):
+        print(f"(배치, seed)가 기준과 다름: 기준 {len(want)}판, 시험 {len(test)}판, "
+              f"빠짐 시험 {sorted(want - set(test))} main {sorted(want - set(base))}, "
+              f"남음 {sorted(set(test) - want)}", file=sys.stderr)
         return 2
     # main 판은 시험 칸과 같은 (배치, seed)만 쓴다
     base = {k: base[k] for k in test}
-    judge = judge_keep if args.mode == "keep" else judge_box
-    head = f"# 헤드리스 판정 {args.mode}: {args.test_json.name} 대 {args.main_json.name}"
+    if args.early:
+        def judge(b, t):
+            return [x for x in judge_keep(b, t) if x[0].startswith("KA1")]
+    else:
+        judge = judge_keep if args.mode == "keep" else judge_box
+    names = " + ".join(p.name for p in args.test_json)
+    head = (f"# 헤드리스 판정 {args.mode}{' 일찍 멈춤(KA1)' if args.early else ''}: "
+            f"{names} 대 {args.main_json.name}")
     lines, ok_all = [head, ""], True
     for layout in sorted({k[0] for k in base}):
         keys = sorted(k for k in base if k[0] == layout)

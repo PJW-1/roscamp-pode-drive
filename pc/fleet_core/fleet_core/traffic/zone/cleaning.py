@@ -129,8 +129,9 @@ class CleanJob:
     # 규칙 1(상자): 이 바퀴에 못 닦은 줄, 이 바퀴에 본 상자 점
     uncleaned: list = field(default_factory=list)
     boxes: list = field(default_factory=list)
-    # 규칙 2(좁은 곳): 이어 가는 줄 goal, 서서 기다리는 줄 · 상대 · 다시 볼 시각 · 알림, 교착 감시 기준과 시각
+    # 규칙 2(좁은 곳): 이어 가는 줄 goal과 그 상대, 서서 기다리는 줄 · 상대 · 다시 볼 시각 · 알림, 교착 감시 기준과 시각
     keep_goal: int | None = None
+    keep_for: str = ""
     hold_line: int = -1
     hold_for: str = ""
     hold_until: float = 0.0
@@ -908,7 +909,7 @@ class Cleaning:
         """만나서 비키기를 했거나 비키는 중이면 True."""
         if job.stage not in (LINES, BACK, EDGE):
             return False
-        going_out = (job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK)
+        going_out = (job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK, BOX_BACK)
                      and job.goal_id is not None)
         changed = self._yield_end_in_the_way(job) if going_out else None
         if changed is not None:
@@ -941,7 +942,8 @@ class Cleaning:
             return False
         if job.stage not in (LINES, BACK, EDGE):
             return False
-        if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
+        if (job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK, BOX_BACK)
+                and job.goal_id is not None):
             return True
         if job.homing:
             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
@@ -950,7 +952,8 @@ class Cleaning:
             # 규칙 2: 교착 감시, 이어 가는 줄은 거두지 않음, 선 채로는 clean_retry_s마다 다시 봄
             if self._clean_deadlock(m, job, other, why, now):
                 return True
-            if job.goal_id is not None and job.goal_id == job.keep_goal:
+            if (job.goal_id is not None and job.goal_id == job.keep_goal
+                    and job.keep_for == other.name):
                 return True
             if job.goal_id is None and now < job.hold_until and job.hold_for == other.name:
                 return True
@@ -1022,10 +1025,8 @@ class Cleaning:
             no = ("the joined path is not clear" if leg is None
                   else self._keep_refusal(m, leg, other))
             if not no:
-                if self.params.clean_hold_check != ALL:
-                    held = self.grants.node_holder
-                    leg = replace(leg, nodes=tuple(n for n in leg.nodes if held(n) in ("", m.name)))
-                no = self._clean_take(m, leg)
+                # 집으로 피하는 다리와 같은 겹침 검사 뒤 쥔다
+                leg, no = self._clean_admit(m, leg, other.name)
         if not no:
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
@@ -1033,7 +1034,7 @@ class Cleaning:
             self._event("INFO", "CLEAN_KEEP_LINE", f"keeps line {k} to leave {other.name}'s way: "
                         f"{why}", m.name)
             self._clean_send(m, job, leg)
-            job.keep_goal = job.goal_id
+            job.keep_goal, job.keep_for = job.goal_id, other.name
             return True
         job.hold_line, job.hold_for = k, other.name
         job.hold_until = self._clock() + self.params.clean_retry_s
@@ -1044,8 +1045,8 @@ class Cleaning:
         return True
 
     def _keep_refusal(self, m, leg, other) -> str:
-        """이어 갈 줄을 보낼 수 없는 까닭: 공유 구역 밖, 남이 쥔 지점, 그 운반 로봇에게 다가감, 그 길 안에서 끝남, 다른 로봇."""
-        pts, reach = leg.points, self.params.clean_conflict_reach_m
+        """_clean_admit 앞에 더 보는 까닭: 공유 구역 밖, 남이 쥔 지점, 그 운반 로봇에게 다가감, 그 길 안에서 끝남."""
+        pts = leg.points
         if self._clean_off_floor(leg):
             return "the line leaves the shared floor"
         for node in leg.nodes:
@@ -1057,13 +1058,6 @@ class Cleaning:
         band = self._clean_band(other, full=True)
         if band is not None and _path_gap(pts[-1], band) <= self._band_reach():
             return f"the line ends in {other.name}'s way"
-        for o in self._robots.values():
-            if o is m or o is other or not o.placed or o.health.fault == OUT_OF_SERVICE:
-                continue
-            if _path_gap((o.x, o.y), pts) <= reach:
-                return f"{o.name} stands near"
-            if self._base_near(o, pts, reach):
-                return f"{o.name}'s base passes near"
         return ""
 
     def _clean_deadlock(self, m, job, other, why: str, now: float) -> bool:
@@ -1759,11 +1753,12 @@ class Cleaning:
             # 가장자리에서는 우회하지 않는다: 미루고 지나온 선을 따라 물러난다
             job.leg = None
             self._edge_defer(m, job, leg.line, why)
-        elif leg.kind == EDGE_BACK:
+        elif leg.kind in (EDGE_BACK, BOX_BACK):
             job.leg = None
             job.stuck_count += 1
             m.retry_at = now + self.params.clean_retry_s
-            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({why}), stands still "
+            what = "back off the edge" if leg.kind == EDGE_BACK else "back out of the box gap"
+            self._event("WARN", "CLEAN_STUCK", f"cannot {what} ({why}), stands still "
                         f"and tries again in {self.params.clean_retry_s:.0f} s "
                         f"({job.stuck_count} times)", m.name)
         else:

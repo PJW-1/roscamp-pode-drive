@@ -43,8 +43,18 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "skip_cancel_before_move",
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
-                                  "report_retry_max_s"})
+                                  "report_retry_max_s",
+                                  "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
+                                  "clean_deadlock_s"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
+
+
+# ---- 청소 규칙 줄이기(12-09): 키가 없는 옛 파일은 두 규칙 모두 끔으로 읽는다 ----
+def test_an_old_file_without_the_clean_simplify_keys_reads_as_off(tmp_path):
+    keys = ("clean_box_skip", "clean_box_clear_m", "clean_keep_line", "clean_deadlock_s")
+    data = {k: v for k, v in SHIPPED.items() if k not in keys}
+    p = load_params(write(tmp_path, data))
+    assert p.clean_box_skip is False and p.clean_keep_line is False
 
 
 # ---- skip_cancel_before_move: 이동 취소 빼기(명령 유실 H1 · H2)는 기본 끔 ----
