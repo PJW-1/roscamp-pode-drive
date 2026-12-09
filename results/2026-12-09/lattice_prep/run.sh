@@ -45,7 +45,7 @@ variants=${VARIANTS:-navfn lattice_pad0 lattice_pad001}
 fail=0
 for v in $variants; do
   # 지난 판의 결과가 이번 판으로 읽히지 않게 지운다
-  rm -f "$out/$v.csv" "$out/$v.table.md" "$out/$v.rss" "$out/$v.rc"
+  rm -f "$out/$v.csv" "$out/$v.table.md" "$out/$v.rss" "$out/$v.rc" "$out/$v.load"
   if ! python3 "$here/bench_params.py" "$v" > "$out/$v.params.yaml"; then
     echo "params_failed" > "$out/$v.rc"; echo "$v params failed"; fail=1; continue
   fi
@@ -62,6 +62,8 @@ for v in $variants; do
     # 판정에 쓰지 않는 기록: planner_server 메모리(KB)
     pp=$(pgrep -g "$pg" -f 'nav2_planner/planner_server' | head -1)
     [ -z "$pp" ] || echo "rss_kb_before $(ps -o rss= -p "$pp")" > "$out/$v.rss"
+    # 판정에 쓰지 않는 기록: PC 부하(1 · 5 · 15분 평균)
+    echo "load_before $(cut -d' ' -f1-3 /proc/loadavg)" > "$out/$v.load"
     # 측정은 뒤에서 돌리고 wait로 기다린다(신호가 오면 trap이 바로 돈다)
     python3 "$repo/tools/real_pode/plan_time.py" --ns pode1 --repeat "$repeat" --label "$v" \
       --out "$out/$v.csv" > "$out/$v.table.md" 2> "$out/$v.plan_time.log" &
@@ -73,6 +75,7 @@ for v in $variants; do
     echo "$v plan_time rc=$rc"
     [ "$rc" -eq 0 ] || fail=1
     [ -z "$pp" ] || echo "rss_kb_after $(ps -o rss= -p "$pp")" >> "$out/$v.rss"
+    echo "load_after $(cut -d' ' -f1-3 /proc/loadavg)" >> "$out/$v.load"
   else
     echo "$v planner_server not active in 60 s"
     echo "not_active" > "$out/$v.rc"

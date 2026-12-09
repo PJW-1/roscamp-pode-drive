@@ -9,8 +9,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "real_pode"))
 import plan_time as pt  # noqa: E402
 
-VARIANTS = ("navfn", "lattice_pad0", "lattice_pad001")
-SHORT = {"navfn": "NavFn", "lattice_pad0": "L·0", "lattice_pad001": "L·0.01"}
+VARIANTS = ("navfn", "lattice_pad0", "lattice_pad001", "lattice_r005_pad0", "lattice_r005_pad001",
+            "lattice_noae_pad0", "lattice_noae_pad001", "lattice_r005_noae_pad0", "lattice_r005_noae_pad001")
+SHORT = {"navfn": "NavFn", "lattice_pad0": "L·0", "lattice_pad001": "L·0.01",
+         "lattice_r005_pad0": "r05·0", "lattice_r005_pad001": "r05·0.01",
+         "lattice_noae_pad0": "AE끔·0", "lattice_noae_pad001": "AE끔·0.01",
+         "lattice_r005_noae_pad0": "r05+AE끔·0", "lattice_r005_noae_pad001": "r05+AE끔·0.01"}
+# NavFn보다 이만큼 넘게 길면 "긴 다리"로 센다
+LONG_M = 0.1
 INCOMPLETE = set()
 MISSING = {}
 
@@ -42,24 +48,44 @@ def _f(x, fmt):
     return "-" if x is None or (isinstance(x, float) and math.isnan(x)) else format(x, fmt)
 
 
-def table(data: dict) -> str:
+def totals(data: dict) -> dict:
+    """갈래마다 합계: 호출, 실패 호출, 실패 다리, p50 · p95 · 최대 ms, 길이 합, NavFn보다 LONG_M 넘게 긴 다리 수."""
     vs = [v for v in VARIANTS if v in data]
-    lines = ["## 갈래 합계", "",
-             "| 갈래 | 호출 | 실패 호출 | 실패 다리 | p50 ms | p95 ms | 최대 ms | 길이 합 m |",
-             "|---|---|---|---|---|---|---|---|"]
     legs = list(dict.fromkeys(r["leg"] for v in vs for r in data[v]))
-    for v, rc in MISSING.items():
-        lines.append(f"| {SHORT[v]} (결과 없음, rc={rc}) | - | - | - | - | - | - | - |")
+    lengths = {v: {leg: pt.summarize([r for r in data[v] if r["leg"] == leg])["length_m"] for leg in legs}
+               for v in vs}
+    out = {}
     for v in vs:
         rows = data[v]
         s = pt.summarize(rows)
         ms = [float(r["plan_ms"]) for r in rows if r["ok"]]
         failed = [leg for leg in legs if any(not r["ok"] for r in rows if r["leg"] == leg)]
-        per_leg = [pt.summarize([r for r in rows if r["leg"] == leg])["length_m"] for leg in legs]
-        total = sum(per_leg) if not any(math.isnan(x) for x in per_leg) else float("nan")
-        mark = " (불완전)" if v in INCOMPLETE else ""
-        lines.append(f"| {SHORT[v]}{mark} | {s['calls']} | {s['fail']} | {len(failed)} | {_f(s['p50_ms'], '.1f')} | "
-                     f"{_f(s['p95_ms'], '.1f')} | {_f(max(ms) if ms else None, '.1f')} | {_f(total, '.3f')} |")
+        per_leg = list(lengths[v].values())
+        total = sum(per_leg) if per_leg and not any(math.isnan(x) for x in per_leg) else float("nan")
+        long_legs = None
+        if "navfn" in lengths:
+            nav = lengths["navfn"]
+            long_legs = sum(1 for leg in legs if not math.isnan(lengths[v][leg]) and not math.isnan(nav[leg])
+                            and round(lengths[v][leg] - nav[leg], 6) > LONG_M)
+        out[v] = {"calls": s["calls"], "fail": s["fail"], "failed_legs": len(failed), "p50": s["p50_ms"],
+                  "p95": s["p95_ms"], "max": max(ms) if ms else None, "length": total, "long_legs": long_legs,
+                  "complete": v not in INCOMPLETE}
+    return out
+
+
+def table(data: dict) -> str:
+    vs = [v for v in VARIANTS if v in data]
+    lines = ["## 갈래 합계", "",
+             f"| 갈래 | 호출 | 실패 호출 | 실패 다리 | p50 ms | p95 ms | 최대 ms | 길이 합 m | NavFn보다 {LONG_M} m 넘게 긴 다리 |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    legs = list(dict.fromkeys(r["leg"] for v in vs for r in data[v]))
+    for v, rc in MISSING.items():
+        lines.append(f"| {SHORT[v]} (결과 없음, rc={rc}) | - | - | - | - | - | - | - | - |")
+    for v, t in totals(data).items():
+        mark = " (불완전)" if not t["complete"] else ""
+        lines.append(f"| {SHORT[v]}{mark} | {t['calls']} | {t['fail']} | {t['failed_legs']} | {_f(t['p50'], '.1f')} | "
+                     f"{_f(t['p95'], '.1f')} | {_f(t['max'], '.1f')} | {_f(t['length'], '.3f')} | "
+                     f"{'-' if t['long_legs'] is None else t['long_legs']} |")
     head = " | ".join(f"길이 {SHORT[v]}" for v in vs) + " | " + " | ".join(f"p95 {SHORT[v]}" for v in vs)
     lines += ["", "## 다리별 (길이 m 중앙값, p95 ms, 실패는 `실패 n/호출`)", "",
               f"| 다리 | {head} | 실패 |", "|---" * (1 + 2 * len(vs) + 1) + "|"]

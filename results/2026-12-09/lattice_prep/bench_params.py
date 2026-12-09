@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""헤드리스 계획기 판의 파라미터 파일을 stdout에 낸다: python3 bench_params.py navfn|lattice_pad0|lattice_pad001
+"""헤드리스 계획기 판의 파라미터 파일을 stdout에 낸다: python3 bench_params.py <갈래>
 
 실물과 같은 nav2_params.yaml + keepout.yaml에 계획기 · 전역 몸 모양 고르기만 바꾼다.
 라이다가 없으므로 global_costmap에서 obstacle_layer만 뺀다(static + keepout + inflation).
@@ -14,10 +14,17 @@ REPO = Path(__file__).resolve().parents[3]
 PKG = REPO / "pode" / "pode_nav_config"
 MAPS = REPO / "tools" / "real_pode" / "maps"
 LATTICE = PKG / "params" / "lattice" / "diff_r015_res0025.json"
-# 갈래: (계획기, 전역 몸 모양, padding — 비면 파일 값 0.01)
-VARIANTS = {"navfn": ("navfn", "box", ""),
-            "lattice_pad0": ("lattice", "poly", "0"),
-            "lattice_pad001": ("lattice", "poly", "0.01")}
+# 2차 후보(진단에서 만든 반지름 0.05 m 조각, 같은 생성 도구)
+LATTICE_R005 = Path(__file__).resolve().parent / "diag_r005" / "diff_r005_res0025.json"
+# 해석적 확장 끄기: Smac에 끄는 값이 없어 최대 길이를 0으로 둔다(거리 > 0이면 시도하지 않음)
+NO_AE = {"analytic_expansion_max_length": 0.0}
+# 갈래: (계획기, 전역 몸 모양, padding — 비면 파일 값 0.01, 조각 파일, Lattice에 더 줄 값)
+VARIANTS = {"navfn": ("navfn", "box", "", LATTICE, {})}
+for _pad, _tag in (("0", "pad0"), ("0.01", "pad001")):
+    VARIANTS[f"lattice_{_tag}"] = ("lattice", "poly", _pad, LATTICE, {})
+    VARIANTS[f"lattice_r005_{_tag}"] = ("lattice", "poly", _pad, LATTICE_R005, {})
+    VARIANTS[f"lattice_noae_{_tag}"] = ("lattice", "poly", _pad, LATTICE, NO_AE)
+    VARIANTS[f"lattice_r005_noae_{_tag}"] = ("lattice", "poly", _pad, LATTICE_R005, NO_AE)
 NODES = ("map_server", "keepout_mask_server", "costmap_filter_info_server", "planner_server",
          "global_costmap")
 
@@ -36,8 +43,9 @@ def build(variant: str, ns: str = "pode1") -> dict:
     glob = data["global_costmap"]["global_costmap"]["ros__parameters"]
     glob["plugins"] = [p for p in glob["plugins"] if p != "obstacle_layer"]
     glob.pop("obstacle_layer", None)
-    planner, shape, padding = VARIANTS[variant]
-    owners.with_planner(data, planner, str(LATTICE))
+    planner, shape, padding, lattice, extra = VARIANTS[variant]
+    owners.with_planner(data, planner, str(lattice))
+    data["planner_server"]["ros__parameters"][owners.PLANNER_ID].update(extra)
     owners.with_global_footprint(data, shape, padding)
     data["map_server"]["ros__parameters"]["yaml_filename"] = str(MAPS / "arena_v7_a.yaml")
     data["keepout_mask_server"]["ros__parameters"]["yaml_filename"] = str(MAPS / "arena_v7_keepout.yaml")

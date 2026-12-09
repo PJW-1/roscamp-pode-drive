@@ -152,3 +152,60 @@ def test_a_value_that_does_not_set_stops_before_planning():
     else:
         raise AssertionError("failed set did not stop")
     assert planned == []
+
+
+pc = _mod("pick_candidate")
+
+
+def _t(length, p95=10.0, failed=0, complete=True):
+    return {"length": length, "p95": p95, "failed_legs": failed, "complete": complete}
+
+
+def test_pick_skips_failed_incomplete_and_slow_variants():
+    chosen, why = pc.pick({"navfn": _t(13.0), "lattice_pad0": _t(13.1, failed=1),
+                           "lattice_pad001": _t(13.1, complete=False), "lattice_r005_pad0": _t(13.1, p95=251.0),
+                           "lattice_noae_pad0": _t(15.0)})
+    assert chosen == "lattice_noae_pad0"
+    assert why["lattice_pad0"].startswith("실패 다리")
+    assert why["lattice_pad001"] == "끝까지 못 돎"
+    assert why["lattice_r005_pad0"].startswith("p95")
+
+
+def test_pick_takes_the_length_closest_to_navfn_then_the_lower_p95_within_0_1_m():
+    base = {"navfn": _t(13.0)}
+    far = pc.pick({**base, "lattice_pad0": _t(13.30, p95=5.0), "lattice_r005_pad0": _t(13.15, p95=50.0)})[0]
+    assert far == "lattice_r005_pad0"
+    tie = pc.pick({**base, "lattice_pad0": _t(13.20, p95=5.0), "lattice_r005_pad0": _t(13.15, p95=50.0)})[0]
+    assert tie == "lattice_pad0"
+
+
+def test_pick_returns_none_when_nothing_qualifies_or_navfn_is_missing():
+    assert pc.pick({"navfn": _t(13.0), "lattice_pad0": _t(13.0, failed=2)})[0] is None
+    assert pc.pick({"lattice_pad0": _t(13.0)})[0] is None
+
+
+def test_new_variants_change_only_the_lattice_file_or_the_analytic_expansion():
+    now = bp.build("lattice_pad0")["pode1"]
+    for v, file_changes, ae in (("lattice_r005_pad0", True, False), ("lattice_noae_pad0", False, True),
+                                ("lattice_r005_noae_pad0", True, True)):
+        new = bp.build(v)["pode1"]
+        a = dict(now["planner_server"]["ros__parameters"]["GridBased"])
+        b = dict(new["planner_server"]["ros__parameters"]["GridBased"])
+        assert (a.pop("lattice_filepath") != b.pop("lattice_filepath")) == file_changes
+        assert (b.pop("analytic_expansion_max_length", None) == 0.0) == ae
+        assert a == b
+        assert {k: x for k, x in new.items() if k != "planner_server"} == \
+            {k: x for k, x in now.items() if k != "planner_server"}
+    assert bp.build("lattice_r005_pad001")["pode1"]["global_costmap"]["global_costmap"]["ros__parameters"][
+        "footprint_padding"] == 0.01
+
+
+def test_long_legs_count_only_legs_more_than_0_1_m_longer_than_navfn(tmp_path):
+    def rows(lengths):
+        return [{"leg": f"L{i}", "ok": "True", "plan_ms": "1.0", "length_m": str(x), "error_code": "0",
+                 "error_msg": ""} for i, x in enumerate(lengths)]
+    _write(tmp_path, "navfn", rows([1.0, 1.0, 1.0]), "0")
+    _write(tmp_path, "lattice_pad0", rows([1.05, 1.2, 1.1]), "0")
+    t = sm.totals(sm.load(tmp_path, ["navfn", "lattice_pad0"]))
+    assert t["lattice_pad0"]["long_legs"] == 1
+    assert t["navfn"]["long_legs"] == 0
