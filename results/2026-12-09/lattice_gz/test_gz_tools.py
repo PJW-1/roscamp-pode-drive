@@ -78,6 +78,18 @@ def test_failures_are_named_by_kind():
     assert "접촉" in row(dy=-0.2)["fails"]  # 남쪽 진열대를 지나가게 밀면 몸이 닿는다
 
 
+def test_a_gap_in_the_truth_record_makes_a_run_invalid():
+    rec = rec_for("oi_me")
+    rec["truth"] = rec["truth"][:20] + rec["truth"][35:]  # 1.5 s 빈 곳
+    r = gs.run_row(rec, gs.load_cfg("oi_me"), gs.mt.footprint(), gs.mt.arena_rects())
+    assert r["truth_covered"] is False and r["valid"] is False
+    rec = rec_for("oi_me")
+    rec["truth"] = rec["truth"][:-15]  # 끝 1.5 s가 없다
+    r = gs.run_row(rec, gs.load_cfg("oi_me"), gs.mt.footprint(), gs.mt.arena_rects())
+    assert r["truth_covered"] is False and r["valid"] is False
+    assert row()["truth_covered"] is True
+
+
 def test_low_rtf_or_moved_start_makes_a_run_invalid():
     assert row(rtf=0.79)["valid"] is False
     assert row(rtf=0.8)["valid"] is True
@@ -90,6 +102,8 @@ def fake(fails=(), valid=True):
 
 def test_verdict_needs_five_valid_clean_runs():
     assert gs.verdict([fake()] * 5) == "통과"
+    assert gs.verdict([fake()] * 5, complete=False) == "판정 불가"  # launch가 끝나지 않은 칸
+    assert gs.verdict([fake()] * 4 + [fake(["접촉"])], complete=False) == "실패"
     assert gs.verdict([fake()] * 4) == "판정 불가"
     assert gs.verdict([fake()] * 4 + [fake(valid=False)]) == "판정 불가"
     assert gs.verdict([fake()] * 4 + [fake(["접촉"])]) == "실패"
@@ -121,6 +135,7 @@ def test_summary_and_plots_from_cell_folders(tmp_path, capsys):
             legs.mkdir(parents=True)
             for i in range(5):
                 (legs / f"{scene}_FollowPathGoal_{i}.json").write_text(json.dumps(rec_for(scene)))
+            (legs.parent / "done").touch()  # run_gz.sh가 launch를 마치고 남기는 표지
     assert gs.main([str(tmp_path)]) == 0
     text = capsys.readouterr().out
     assert "Lattice 갈래 판정: **통과**" in text
@@ -148,22 +163,24 @@ for i in range(5):
 """
 
 
-def chain(tmp_path, broken):
+def chain(tmp_path, broken, **extra):
     import os
     import subprocess
     stub, writer = tmp_path / "stub.sh", tmp_path / "write.py"
     stub.write_text(STUB)
     writer.write_text(WRITER % str(HERE))
     (tmp_path / "broken").write_text(str(broken))
-    env = dict(os.environ, RUN_BENCH=str(stub), WRITE_RECS=str(writer),
+    env = dict(os.environ, RUN_BENCH=str(stub), WRITE_RECS=str(writer), GZ_CHECK_INSTALL="0",
                BROKEN_FILE=str(tmp_path / "broken"), ARGS_FILE=str(tmp_path / "args"),
                LOCK_A=str(tmp_path / "a.lock"), LOCK_B=str(tmp_path / "b.lock"), MIN_START_MB="0",
                GZ_INSTALL=str(tmp_path))  # 없는 설치: setup.bash source가 실패해도 사슬은 간다
+    env.update(extra)
     (tmp_path / "setup.bash").write_text("")
     out = tmp_path / "out"
     rc = subprocess.run(["bash", str(HERE / "run_gz.sh"), str(out)], env=env, capture_output=True,
                         text=True, timeout=600).returncode
-    return rc, out, (tmp_path / "args").read_text().splitlines()
+    args = tmp_path / "args"
+    return rc, out, (args.read_text().splitlines() if args.exists() else [])
 
 
 def test_chain_runs_six_cells_with_the_planner_args_and_summarizes(tmp_path):
@@ -184,3 +201,16 @@ def test_chain_retries_one_broken_launch_then_stops_on_the_second(tmp_path):
     rc, out, _ = chain(tmp_path / "again", broken=2)
     assert rc == 3
     assert not (out / "oo_oi__navfn" / "done").exists()
+
+
+def test_a_stopped_chain_refuses_to_run_again_on_the_same_folder(tmp_path):
+    rc, out, _ = chain(tmp_path, broken=2)
+    assert rc == 3 and (out / "STOPPED").exists()
+    rc, _, args = chain(tmp_path, broken=0)  # 같은 폴더, 이번에는 bench가 멀쩡해도
+    assert rc == 6
+    assert len(args) == 2  # 앞 사슬의 launch 둘뿐, 새 launch 없음
+
+
+def test_the_chain_checks_the_install_before_launching(tmp_path):
+    rc, _, args = chain(tmp_path, broken=0, GZ_CHECK_INSTALL="1")  # 빈 설치에는 fleet_gz_sim이 없다
+    assert rc == 2 and args == []

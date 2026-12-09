@@ -26,6 +26,7 @@ LABEL = {"oo_oi": "O_OUT→O_IN", "me_q2": "M_E→Q2", "oi_me": "O_IN→M_E",
 REPEATS = 5
 RTF_MIN = 0.8   # 이보다 낮은 판은 유효하지 않다(판정에 쓰지 않음)
 NEAR_M = 0.15   # 목표 근처: 실제 위치가 goal에서 이 거리 안
+TRUTH_GAP_S = 1.0  # 참값 기록이 판 처음 · 끝 · 중간에서 이보다 길게 비면 그 판은 유효하지 않다
 
 
 def cell_dir(out: Path, scene: str, variant: str) -> Path:
@@ -64,6 +65,16 @@ def near_goal(rec: dict, cfg: dict) -> dict:
     return out
 
 
+def truth_covered(rec: dict) -> bool:
+    """참값 기록이 판 전체를 덮는지(처음 · 끝 · 중간 빈 곳이 TRUTH_GAP_S 이하)."""
+    t0, t1 = rec["t_start"], rec["t_end"]
+    ts = [p[0] for p in mt.within(rec["truth"], t0, t1)]
+    if not ts:
+        return False
+    gaps = [ts[0] - t0, t1 - ts[-1], *(b - a for a, b in zip(ts, ts[1:], strict=False))]
+    return max(gaps) <= TRUTH_GAP_S
+
+
 def first_plan_m(rec: dict) -> float | None:
     plans = mt.within(rec.get("plans", []), rec["t_start"], rec["t_end"])
     return mv.path_length([tuple(p) for p in plans[0][1]]) if plans else None
@@ -73,7 +84,9 @@ def run_row(rec: dict, cfg: dict, body, statics) -> dict:
     m = mt.leg_metrics(rec, cfg, body, statics)
     m.update(near_goal(rec, cfg))
     m["plan_m"] = first_plan_m(rec)
-    m["valid"] = bool(m["start_ok"]) and m["rtf"] is not None and m["rtf"] >= RTF_MIN
+    m["truth_covered"] = truth_covered(rec)
+    m["valid"] = (bool(m["start_ok"]) and m["rtf"] is not None and m["rtf"] >= RTF_MIN
+                  and m["truth_covered"])
     m["fails"] = fail_kinds(m)
     return m
 
@@ -99,12 +112,13 @@ def repeated(rows: list[dict]) -> list[str]:
     return sorted(k for k, n in seen.items() if n >= 2)
 
 
-def verdict(rows: list[dict]) -> str:
-    """통과: 유효한 판 REPEATS개가 모두 꼭 채울 것을 채움. 실패: 유효한 판 하나라도 어김. 그 밖은 판정 불가."""
+def verdict(rows: list[dict], complete: bool = True) -> str:
+    """통과: launch가 끝났고(complete) 유효한 판 REPEATS개가 모두 꼭 채울 것을 채움.
+    실패: 유효한 판 하나라도 어김. 그 밖은 판정 불가."""
     valid = [r for r in rows if r["valid"]]
     if any(r["fails"] for r in valid):
         return "실패"
-    if len(rows) == REPEATS and len(valid) == REPEATS:
+    if complete and len(rows) == REPEATS and len(valid) == REPEATS:
         return "통과"
     return "판정 불가"
 
@@ -118,6 +132,11 @@ def fmt(v, digits=2):
     return "-" if v is None else f"{v:.{digits}f}"
 
 
+def cell_complete(out: Path, scene: str, variant: str) -> bool:
+    """run_gz.sh가 그 칸의 launch를 끝까지 마치고 남긴 표지(done)가 있는지."""
+    return (cell_dir(out, scene, variant) / "done").exists()
+
+
 def cell_rows(out: Path, scene: str, variant: str) -> list[dict]:
     cfg = load_cfg(scene)
     body, statics = mt.footprint(), mt.arena_rects()
@@ -125,18 +144,19 @@ def cell_rows(out: Path, scene: str, variant: str) -> list[dict]:
 
 
 def table(out: Path) -> tuple[str, dict]:
-    lines = ["| 장면 | 설정 | 판(유효) | 성공 | 접촉 판 | 10 s 멈춤 | 판정 | 시간 s 평균 | 실제 길이 m 평균 | 첫 계획 길이 m 평균 "
+    lines = ["| 장면 | 설정 | launch 끝 | 판(유효) | 성공 | 접촉 판 | 10 s 멈춤 | 판정 | 시간 s 평균 | 실제 길이 m 평균 | 첫 계획 길이 m 평균 "
              "| 목표 근처 s 평균 | 근처 제자리 회전 s 평균 | 근처 wz 부호 바뀜 평균 | 끝 방향 오차 ° 평균 | rtf 최소 | 다시 보냄 |",
-             "|" + "---|" * 16]
+             "|" + "---|" * 17]
     verdicts = {}
     for scene in SCENES:
         for variant in VARIANTS:
             rows = cell_rows(out, scene, variant)
-            v = verdict(rows)
+            done = cell_complete(out, scene, variant)
+            v = verdict(rows, done)
             verdicts[(scene, variant)] = v
             valid = [r for r in rows if r["valid"]]
             lines.append(
-                f"| {LABEL[scene]} | {LABEL[variant]} | {len(rows)}({len(valid)}) "
+                f"| {LABEL[scene]} | {LABEL[variant]} | {'예' if done else '아니오'} | {len(rows)}({len(valid)}) "
                 f"| {sum(r['ok'] for r in rows)} | {sum(1 for r in rows if r['collisions'])} "
                 f"| {sum(r['blocked'] for r in rows)} | {v} "
                 f"| {fmt(mean(r['time_s'] for r in rows), 1)} | {fmt(mean(r['path_m'] for r in rows), 3)} "
