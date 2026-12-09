@@ -378,6 +378,7 @@ def test_run_cell_passes_pode_fsm_keys_as_one_fsm_set_arg(tmp_path):
                PODE_FSM_OVERRIDES="rotate_guard=true loc_trust=0.5 guard_d=0.2", PODE_FSM_ROBOTS="pode1,pode2")
     # 주석 · LaunchConfiguration에만 있는 이름은 선언이 아니다
     (gzl / "gz.launch.py").write_text('DeclareLaunchArgument("fsm_set")\n# "fsm_set_robots"\n'
+                                      '    # DeclareLaunchArgument("fsm_set_robots")\n'
                                       'LaunchConfiguration("fsm_set_robots")\n')
     r = run_cell("tnav", "new", "1", **env)
     assert r.returncode == 1 and "launch arg fsm_set_robots is not declared" in r.stdout, r.stdout + r.stderr

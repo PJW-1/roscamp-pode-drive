@@ -75,7 +75,7 @@ if [ -n "${fsm_rest:-}" ]; then
   GZL=$BUILD_DIR/fleet_gz_sim/share/fleet_gz_sim/launch/gz.launch.py
   # 선언 꼴: ARGS 표의 줄 머리 키 "이름": (...) 또는 DeclareLaunchArgument("이름" (주석 · LaunchConfiguration은 아님)
   for arg in fsm_set ${PODE_FSM_ROBOTS:+fsm_set_robots}; do
-    grep -qE "^[[:space:]]*[\"']$arg[\"'][[:space:]]*:|DeclareLaunchArgument\([[:space:]]*(name[[:space:]]*=[[:space:]]*)?[\"']$arg[\"']" "$GZL" 2>/dev/null \
+    grep -qE "^[[:space:]]*[\"']$arg[\"'][[:space:]]*:|^[^#]*DeclareLaunchArgument\([[:space:]]*(name[[:space:]]*=[[:space:]]*)?[\"']$arg[\"']" "$GZL" 2>/dev/null \
       || { echo "launch arg $arg is not declared in $GZL: pode_fsm keys ($fsm_rest) cannot be passed"; exit 1; }
   done
 fi
