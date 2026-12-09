@@ -987,3 +987,11 @@ def test_stage1_overall_groups():
     # 옛 묶음(기본 groups)은 lapm만으로 G-LF를 부르지 않는다
     old = [_row("lapa", "pass", 0.90)] * 5 + [_row("lapm", "pass", 0.90)] * 3
     assert "G-LF" not in aj.overall_of(old)
+
+
+def test_stage1_overall_counts_only_the_chosen_groups():
+    # 옛 boxa 판이 섞여 들어와도 고르지 않은 G-A는 종합에 넣지 않는다
+    mixed = [_row("boxf", "pass")] * 5 + [_row("boxa", "fail")] + [_row("lapf", "pass", 0.9)] * 5 \
+        + [_row("lapm", "pass", 0.9)] * 3 + [_row("lapa", "undetermined")]
+    out = aj.overall_of(mixed, full=True, groups=("G-F", "G-LF"))
+    assert out.keys() == {"G-F", "G-LF"} and out["G-F"][0] == "pass" and out["G-LF"][0] == "pass"

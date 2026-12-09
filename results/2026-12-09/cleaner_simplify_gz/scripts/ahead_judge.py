@@ -199,13 +199,15 @@ def load(run_dir: Path) -> dict:
 
 
 def overall_of(rows, full=False, groups=("G-A", "G-L")):
-    """{G-A · G-F: (판정, 유효 수), G-L · G-LF: (판정, 유효 수, 칸 평균, lapm 평균)}. 칸 판이 없으면 그 종합은 빠지고,
-    full이면 groups 가운데 빠진 종합을 판정 못 함으로 넣는다. lapm 판은 groups 안의 덮음 종합만 부른다."""
+    """groups 안의 종합만: {G-A · G-F: (판정, 유효 수), G-L · G-LF: (판정, 유효 수, 칸 평균, lapm 평균)}.
+    칸 판이 없으면 그 종합은 빠지고, full이면 빠진 종합을 판정 못 함으로 넣는다."""
     by = {c: [r for r in rows if r["facts"]["cell"] == c and r["verdict"] != "invalid"]
           for c in scenes.AHEAD_CELLS}
     cells = {r["facts"]["cell"] for r in rows}
     out = {}
     for name, (kind, cell) in GROUPS.items():
+        if name not in groups:  # 고르지 않은 종합은 그 칸 판이 섞여 와도 넣지 않는다
+            continue
         if kind == "box" and cell in cells:
             a = by[cell]
             out[name] = ("fail" if any(r["verdict"] == "fail" for r in a) else
