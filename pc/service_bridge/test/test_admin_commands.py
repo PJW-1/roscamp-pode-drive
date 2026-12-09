@@ -308,3 +308,31 @@ def test_pending_sends_marks_expired_rows(conn, seeded, admin, held):
     assert pending_sends(conn, 15.0) == [
         SendItem(kb, "force_partial", trip_b, True),
         SendItem(ka, "force_partial", held.trip_id, False)]
+
+
+# ---- resume_fill · mark_missing (C-03 설계 4-3) ----
+def test_resume_fill_actions_follow_mark_missing(conn, seeded, admin, held):
+    k2 = str(uuid.uuid4())
+    place_command(conn, AdminCommandIn("resume_fill", K1, admin, held.trip_id))
+    place_command(conn, AdminCommandIn("resume_fill", k2, admin, held.trip_id,
+                                       mark_missing={"mentos": 2}))
+    got = {r[0]: r[1:] for r in conn.execute(
+        "SELECT request_id, action, payload FROM admin_action").fetchall()}
+    assert got[K1][0] == "RESUME_FILL" and got[k2][0] == "MARK_MISSING"
+    assert got[k2][1]["mark_missing"] == {"mentos": 2}
+    assert pending_sends(conn, 15.0) == [
+        SendItem(K1, "resume_fill", held.trip_id, False, {}),
+        SendItem(k2, "resume_fill", held.trip_id, False, {"mentos": 2})]
+    assert read_command(conn, k2).command == "resume_fill"
+
+
+def test_resume_fill_same_key_other_mark_missing_is_409(conn, seeded, admin, held):
+    place_command(conn, AdminCommandIn("resume_fill", K1, admin, held.trip_id,
+                                       mark_missing={"mentos": 1}))
+    same = place_command(conn, AdminCommandIn("resume_fill", K1, admin, held.trip_id,
+                                              mark_missing={"mentos": 1}))
+    assert isinstance(same, AdminCommandView) and same.replayed
+    for other in ({"mentos": 2}, {}):
+        err = place_command(conn, AdminCommandIn("resume_fill", K1, admin, held.trip_id,
+                                                 mark_missing=other))
+        assert isinstance(err, PlaceError) and err.status == 409

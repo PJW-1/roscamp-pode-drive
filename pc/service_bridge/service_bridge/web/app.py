@@ -22,7 +22,8 @@ from pydantic import BaseModel, ConfigDict
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminCommandIn,
-                                                check_key, place_command, read_command)
+                                                check_key, kinds_of_products, place_command,
+                                                read_command)
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
@@ -127,6 +128,7 @@ class _CommandBody(BaseModel):
     robot_id: str | None = None
     via: Literal["button", "script"] = "button"
     confirm: dict | None = None
+    mark_missing: list[_Item] | None = None  # resume_fill 전용
 
 
 def create_app(pool: ConnectionPool, dsn: str, mode: str,
@@ -334,11 +336,17 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         target = getattr(body, spec.target_field)
         if not target:
             raise ApiError(PlaceError(400, "BAD_REQUEST", f"{spec.target_field}가 없음"))
-        req = AdminCommandIn(command, idempotency_key, body.account_id, target,
-                             body.via, body.confirm)
+        if body.mark_missing is not None and command != "resume_fill":
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "mark_missing은 resume_fill에만 쓴다"))
         try:
             with pool.connection() as conn:
-                current_account(conn, req.account_id, ADMIN_ROLES)
+                current_account(conn, body.account_id, ADMIN_ROLES)
+                kinds = kinds_of_products(
+                    conn, [(i.product_id, i.qty) for i in body.mark_missing or []])
+                if isinstance(kinds, PlaceError):
+                    raise ApiError(kinds)
+            req = AdminCommandIn(command, idempotency_key, body.account_id, target,
+                                 body.via, body.confirm, kinds)
             with pool.connection() as conn:
                 res = place_command(conn, req)
         except BUSY_ERRORS:

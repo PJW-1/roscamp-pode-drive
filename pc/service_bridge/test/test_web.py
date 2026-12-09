@@ -611,6 +611,54 @@ def test_get_admin_command(client, conn, seeded):
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
 
 
+def _action_row(conn, key):
+    return conn.execute("SELECT action, payload FROM admin_action WHERE request_id = %s",
+                        (key,)).fetchone()
+
+
+def test_resume_fill_without_mark_missing_is_resume_fill(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    k1, k2 = str(uuid.uuid4()), str(uuid.uuid4())
+    assert _cmd(client, seeded, "resume_fill", k1, trip_id=trip).status_code == 202
+    assert _cmd(client, seeded, "resume_fill", k2, trip_id=trip, mark_missing=[]).status_code == 202
+    assert _action_row(conn, k1)[0] == "RESUME_FILL"
+    assert _action_row(conn, k2)[0] == "RESUME_FILL"
+    assert client.wake_cmd.count == 2
+
+
+def test_resume_fill_mark_missing_is_mark_missing(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    key = str(uuid.uuid4())
+    pid = seeded["products"]["mentos"]
+    r = _cmd(client, seeded, "resume_fill", key, trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 1}])
+    assert r.status_code == 202 and r.json()["command"] == "resume_fill"
+    action, payload = _action_row(conn, key)
+    assert action == "MARK_MISSING" and payload["mark_missing"] == {"mentos": 1}
+    # 같은 키 같은 본문은 다시 답, 다른 mark_missing은 409
+    assert _cmd(client, seeded, "resume_fill", key, trip_id=trip,
+                mark_missing=[{"product_id": pid, "qty": 1}]).status_code == 202
+    r = _cmd(client, seeded, "resume_fill", key, trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 2}])
+    assert (r.status_code, r.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_mark_missing_errors(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    pid = seeded["products"]["mentos"]
+    before = _admin_actions(conn)
+    r = _cmd(client, seeded, "force_partial", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 1}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": 999999, "qty": 1}])
+    assert (r.status_code, r.json()["code"]) == (422, "UNKNOWN_PRODUCT")
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 0}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == before and client.wake_cmd.count == 0
+
+
 # ---- POST /api/admin/run_mode (로드맵 #9) ----
 def _run(client, seeded, mode="PAUSE", key=None, account="admin", raw=None):
     body = raw if raw is not None else {"account_id": seeded["accounts"][account], "mode": mode}
