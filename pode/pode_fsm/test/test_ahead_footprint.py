@@ -1,0 +1,129 @@
+"""ahead_footprint: 앞길 정지를 몸 모양(넓힌 발자국 안의 LETHAL 칸)으로 본다. ROS 없이 돈다.
+
+경로 중심 칸은 비용이 낮아도 몸 옆면에 걸리는 물체에 선다(Gazebo 상자 옆면 접촉)."""
+import math
+
+import pytest
+
+from pode_fsm.core import BLOCKED, MOVING, CancelNav, FsmParams, LimitSpeed, PodeFsm, SendPath
+from pode_fsm.costmap import CostmapQuery, Grid, lethal_in, obstacle_on
+
+DRIVING = (0.12, 0.0)
+STILL = (0.0, 0.0)
+START = (0.20, 0.30, 0.0)
+TARGET = (1.00, 0.30, 0.0)
+RES = 0.025
+W, H = 80, 50
+
+
+def seen(cells):
+    """{(x, y): 비용} 칸을 가진 0.025 m 격자. 칸 중심은 0.025 m 배수 자리."""
+    data = [0] * (W * H)
+    for (x, y), cost in cells.items():
+        data[round(y / RES) * W + round(x / RES)] = cost
+    grid = Grid(RES, -RES / 2, -RES / 2, 0.0, W, H, data)
+    return CostmapQuery(lambda pts: obstacle_on(grid, pts),
+                        lambda shapes, margin: lethal_in(grid, shapes, margin))
+
+
+CLEAR = seen({})
+# 경로(y 0.30) 옆 0.05 m에 상자 칸, 중심 쪽 칸은 팽창 비용만
+SIDE_BOX = seen({(0.60, 0.35): 100, (0.60, 0.325): 94})
+
+
+def wall(y):
+    return seen({(RES * k, y): 100 for k in range(65)})
+
+
+def tick(fsm, t, x, obstacle=CLEAR, speed=DRIVING):
+    fsm.heartbeat(t)
+    return [c for c in fsm.tick(t, (x, 0.30, 0.0), speed, obstacle) if not isinstance(c, LimitSpeed)]
+
+
+def started(route=(START[:2], TARGET[:2]), target=TARGET, **kw):
+    fsm = PodeFsm(FsmParams(**{"ahead_stop": True, **kw}), robot_id="pode3")
+    fsm.tick(0.0, START, STILL, CLEAR)
+    cmds = fsm.move("g1", 0.0, "clean_line_6", target, list(route), START)
+    [send] = [c for c in cmds if isinstance(c, SendPath)]
+    return fsm, send
+
+
+def stops(cmds):
+    return any(isinstance(c, CancelNav) for c in cmds)
+
+
+def test_off_by_default_the_centre_check_misses_the_box_beside():
+    fsm, _ = started()
+    assert FsmParams().ahead_footprint is False
+    for k, x in enumerate((0.40, 0.46, 0.52, 0.58)):
+        assert not stops(tick(fsm, 0.1 * (k + 1), x, SIDE_BOX))
+    assert fsm.state() == MOVING
+
+
+def test_body_check_stops_for_a_lethal_cell_beside_the_path():
+    fsm, _ = started(ahead_footprint=True)
+    assert not stops(tick(fsm, 0.1, 0.30, SIDE_BOX))  # 상자까지 멀다
+    assert [type(c) for c in tick(fsm, 0.2, 0.46, SIDE_BOX)] == [CancelNav]
+    assert fsm.state() == BLOCKED
+    x, y = fsm.ahead_point()  # 알리는 점은 경로 위 점
+    assert y == pytest.approx(0.30) and 0.55 <= x <= 0.61
+
+
+def test_a_wall_farther_than_the_margin_does_not_stop():
+    fsm, _ = started(ahead_footprint=True)
+    for k, x in enumerate((0.30, 0.50, 0.70, 0.90)):
+        assert not stops(tick(fsm, 0.1 * (k + 1), x, wall(0.375)))  # 중심선에서 0.075 m
+        assert not stops(tick(fsm, 0.1 * (k + 1) + 0.05, x, wall(0.225)))
+    assert fsm.state() == MOVING
+
+
+def test_margin_widens_the_body():
+    fsm, _ = started(ahead_footprint=True, ahead_margin_m=0.02)  # 반폭 0.056 + 0.02 > 0.075
+    assert [type(c) for c in tick(fsm, 0.1, 0.30, wall(0.375))] == [CancelNav]
+
+
+def test_clears_by_the_body_check_and_resends_after_the_cell_goes():
+    fsm, send = started(ahead_footprint=True)
+    tick(fsm, 0.1, 0.46, SIDE_BOX)
+    fsm.nav_result(send.seq, "canceled", 0.15, (0.46, 0.30, 0.0), CLEAR)
+    tick(fsm, 0.3, 0.46, CLEAR, STILL)
+    [again] = [c for c in tick(fsm, 1.4, 0.46, CLEAR, STILL) if isinstance(c, SendPath)]
+    assert again.seq != send.seq and fsm.ahead_point() is None
+
+
+def test_stays_stopped_while_the_cell_beside_remains():
+    fsm, send = started(ahead_footprint=True)
+    tick(fsm, 0.1, 0.46, SIDE_BOX)
+    fsm.nav_result(send.seq, "canceled", 0.15, (0.46, 0.30, 0.0), SIDE_BOX)
+    for k in range(1, 40):
+        assert not [c for c in tick(fsm, 0.1 + 0.1 * k, 0.46, SIDE_BOX, STILL) if isinstance(c, SendPath)]
+        assert fsm.state() == BLOCKED
+
+
+CORNER = (START[:2], (0.50, 0.30), (0.50, 0.90))
+NORTH = (0.50, 0.90, math.pi / 2)
+
+
+def west_of_north_leg(x):
+    return seen({(x, 0.40 + RES * k): 100 for k in range(21)})
+
+
+def test_sample_heading_follows_the_path_round_a_corner():
+    # 북쪽 다리 서쪽 0.075 m 벽: 몸이 북쪽을 보면 안 닿고, 동쪽을 본 채면 몸 뒤가 닿는다
+    fsm, _ = started(CORNER, NORTH, ahead_footprint=True, ahead_stop_m=0.35)
+    assert not stops(tick(fsm, 0.1, 0.38, west_of_north_leg(0.425)))
+    # 0.05 m 옆 벽에는 선다
+    assert [type(c) for c in tick(fsm, 0.2, 0.38, west_of_north_leg(0.45))] == [CancelNav]
+    x, y = fsm.ahead_point()
+    assert x > 0.45 and y > 0.32  # 꺾인 뒤 경로 위 점
+
+
+def test_lethal_in_counts_cell_centres_inside_the_widened_shape():
+    data = [0] * (W * H)
+    data[round(0.35 / RES) * W + round(0.60 / RES)] = 100
+    grid = Grid(RES, -RES / 2, -RES / 2, 0.0, W, H, data)
+    square = [(0.55, 0.25), (0.65, 0.25), (0.65, 0.34), (0.55, 0.34)]
+    assert lethal_in(grid, [square], 0.0) is None
+    assert lethal_in(grid, [square], 0.011) == 0
+    far = [(0.0, 0.0), (0.1, 0.0), (0.1, 0.1)]
+    assert lethal_in(grid, [far, square], 0.011) == 1

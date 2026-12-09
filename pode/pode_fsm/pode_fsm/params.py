@@ -4,6 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 COMM_LOSS_POLICIES = ("stop", "base_end")
+# 로봇 몸 다각형(base_link 기준, m)
+FOOTPRINT = ((0.040, 0.021), (0.036, 0.031), (0.029, 0.056), (-0.029, 0.056), (-0.049, 0.049),
+             (-0.071, 0.042), (-0.076, 0.037), (-0.076, -0.037), (-0.071, -0.042), (-0.049, -0.049),
+             (-0.029, -0.056), (0.029, -0.056), (0.036, -0.031), (0.040, -0.021))
 
 
 # ---- 주행, 막힘, 후진, 복구, 양보 설정 기본값 ----
@@ -28,6 +32,10 @@ class FsmParams:
     ahead_stop: bool = False
     ahead_stop_m: float = 0.15  # 로봇 위치에서 경로를 따라 이만큼 안의 점이 막히면 선다
     ahead_stop_prefix: str = "clean_line_"
+    # 앞길 정지와 풀림을 몸 모양으로 본다: 경로 표본 자세의 넓힌 발자국 안에 LETHAL 칸이 있으면 막힘(기본 끔)
+    ahead_footprint: bool = False
+    ahead_margin_m: float = 0.01  # 발자국을 바깥으로 이만큼 넓힌다
+    footprint: tuple[tuple[float, float], ...] = FOOTPRINT
     path_step_m: float = 0.05
     turn_radius_m: float = 0.10
     join_min_off_m: float = 0.02
@@ -74,3 +82,5 @@ class FsmParams:
         if self.comm_loss_policy not in COMM_LOSS_POLICIES:
             raise ValueError(f"comm_loss_policy must be one of {COMM_LOSS_POLICIES}, "
                              f"got {self.comm_loss_policy!r}")
+        if len(self.footprint) < 3:
+            raise ValueError(f"footprint needs at least 3 points, got {len(self.footprint)}")

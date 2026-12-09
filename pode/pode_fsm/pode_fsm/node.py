@@ -32,7 +32,7 @@ from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
-from pode_fsm.costmap import Grid, obstacle_on, to_frame
+from pode_fsm.costmap import CostmapQuery, Grid, lethal_in, obstacle_on, to_frame
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -173,6 +173,8 @@ class PodeFsmNode(Node):
         self._late_goal: list[int] = []
         self._speed = (0.0, 0.0)
         self._costmap: tuple[Grid, str, float] | None = None
+        # 상태 기계에 넘기는 costmap 질의(점 검사 + 몸 모양 LETHAL 검사)
+        self._seen = CostmapQuery(self._obstacle, self._lethal_in)
         self._battery = UNKNOWN_BATTERY
         self._admin = AdminState(self.robot_id, str(uuid.uuid4()))
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
@@ -507,6 +509,18 @@ class PodeFsmNode(Node):
             points = to_frame(points, tf)
         return obstacle_on(grid, points)
 
+    def _lethal_in(self, shapes, margin):
+        costmap = self._costmap
+        if self._nm is not None or costmap is None or not shapes:
+            return None
+        grid, frame, _ = costmap
+        if frame and frame != self._map_frame:
+            tf = self._costmap_tf(frame)
+            if tf is None:
+                return None
+            shapes = [to_frame(shape, tf) for shape in shapes]
+        return lethal_in(grid, shapes, margin)
+
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:
         for cmd in cmds:
@@ -603,10 +617,10 @@ class PodeFsmNode(Node):
             pose = self._pose()
             here = pose_here(pose)
             if lost:
-                cmds = self._fsm.nav_lost(seq, time.monotonic(), here, self._obstacle)
+                cmds = self._fsm.nav_lost(seq, time.monotonic(), here, self._seen)
             else:
                 cmds = self._fsm.nav_result(seq, outcome, time.monotonic(), here,
-                                            self._obstacle, code)
+                                            self._seen, code)
             self._run(cmds)
 
     def _on_follow_cancel(self, seq: int) -> None:
@@ -635,7 +649,7 @@ class PodeFsmNode(Node):
             now = time.monotonic()
             late, self._late = self._late, []
             for seq, outcome in late:
-                self._run(self._fsm.nav_result(seq, outcome, now, here, self._obstacle))
+                self._run(self._fsm.nav_result(seq, outcome, now, here, self._seen))
             late_backup, self._late_backup = self._late_backup, []
             for seq, outcome in late_backup:
                 self._run(self._fsm.backup_result(seq, outcome, now, here))
@@ -647,13 +661,13 @@ class PodeFsmNode(Node):
             for seq in lost:
                 self._note_lost(H2, seq, now)
             for seq in stale:
-                cmds = self._fsm.follow_stale(seq, now, here, self._obstacle)
+                cmds = self._fsm.follow_stale(seq, now, here, self._seen)
                 again = [c.seq for c in cmds if isinstance(c, SendPath)]
                 if again:
                     self.get_logger().warn(f"follow_path #{seq} got no feedback, resent as "
                                            f"#{again[-1]}")
                 self._run(cmds)
-            self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
+            self._run(self._fsm.tick(now, here, self._speed, self._seen))
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
                 self._step_no_motion(now)

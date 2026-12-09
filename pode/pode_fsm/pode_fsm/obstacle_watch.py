@@ -5,7 +5,7 @@ import math
 from collections.abc import Sequence
 
 from pode_fsm.commands import CancelNav
-from pode_fsm.geometry import Point, rounded_at
+from pode_fsm.geometry import Point, Pose, rounded_at
 from pode_fsm.records import Move
 from pode_fsm.recovery import Obstacle
 
@@ -48,7 +48,11 @@ class ObstacleWatch:
             points = self._blocked_points
         else:  # 앞길 정지로 섰으면 그 거리만 본다(더 먼 물체는 다시 달리다 또 선다)
             points = self._ahead(g, pose, self.p.ahead_stop_m if g.ahead_stopped else None)
-        if obstacle(points):
+        if moving_goal and g.ahead_stopped and self._by_body(obstacle):
+            seen = self._ahead_hit(g, pose, obstacle) is not None  # 선 방식 그대로 풀림을 본다
+        else:
+            seen = obstacle(points)
+        if seen:
             self._clear_since = None
             if stood and moving_goal and not self._blocked and self._can_recover(pose):
                 return self._start_attempt(g, now, pose)
@@ -83,7 +87,15 @@ class ObstacleWatch:
                 and not g.ahead_stopped and self._recovery is None
                 and g.target_id.startswith(self.p.ahead_stop_prefix))
 
+    def _by_body(self, obstacle: Obstacle) -> bool:
+        return self.p.ahead_stop and self.p.ahead_footprint and hasattr(obstacle, "lethal_in")
+
     def _ahead_hit(self, g: Move, pose: Sequence[float], obstacle: Obstacle) -> Point | None:
+        if self._by_body(obstacle):
+            # 표본 자세마다 넓힌 발자국 안의 LETHAL 칸, 알리는 점은 그 표본의 경로 위 점
+            poses = self._ahead_poses(g, pose, self.p.ahead_stop_m)
+            k = obstacle.lethal_in([self._body_at(q) for q in poses], self.p.ahead_margin_m)
+            return None if k is None else (float(poses[k][0]), float(poses[k][1]))
         for p in self._ahead(g, pose, self.p.ahead_stop_m):
             if obstacle([p]):
                 return (float(p[0]), float(p[1]))
@@ -136,13 +148,35 @@ class ObstacleWatch:
 
     def _ahead(self, g: Move, pose: Sequence[float], length: float | None = None) -> list[Point]:
         """경로를 따라 앞 length(기본 block_lookahead_m)까지, 양 끝을 넣어 block_sample_m 이하 간격의 점."""
+        line, s = self._ahead_from(g, pose)
         length = self.p.block_lookahead_m if length is None else length
+        return line.sample(s, s + length, self.p.block_sample_m)
+
+    def _ahead_poses(self, g: Move, pose: Sequence[float], length: float) -> list[Pose]:
+        """_ahead와 같은 점에 그 자리 경로 방향을 붙인 자세."""
+        line, s = self._ahead_from(g, pose)
+        s1 = min(s + length, line.length)
+        s0 = min(max(s, 0.0), s1)
+        n = max(1, math.ceil((s1 - s0) / self.p.block_sample_m - 1e-9))
+        out = []
+        for i in range(n + 1):
+            d = s0 + (s1 - s0) * i / n
+            x, y = line.point_at(d)
+            out.append((x, y, line.heading_at(d)))
+        return out
+
+    def _body_at(self, pose: Pose) -> list[Point]:
+        x, y, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        return [(x + c * fx - s * fy, y + s * fx + c * fy) for fx, fy in self.p.footprint]
+
+    def _ahead_from(self, g: Move, pose: Sequence[float]):
+        """앞길을 볼 선(보낸 경로, 없으면 전체 경로)과 그 위 현재 거리."""
         line = g.sent
         if line is None:
-            s = self._track(g, pose)
-            return g.route.sample(s, s + length, self.p.block_sample_m)
+            return g.route, self._track(g, pose)
         gone = rounded_at(g.route, self._track(g, pose), self.p.turn_radius_m) - g.sent_from
         at = min(g.sent_lead + max(gone, 0.0), line.length)
         low = 0.0 if gone < 0.0 else at - self.p.track_back_m
         s, _ = line.project(pose[:2], s_min=low, s_max=at + self.p.track_back_m)
-        return line.sample(s, s + length, self.p.block_sample_m)
+        return line, s
