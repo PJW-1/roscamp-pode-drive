@@ -13,7 +13,8 @@ read_bag, end_record)를 그대로 가져왔다. 비키기 사건 지표는 뺐�
 사건은 /central/events다.
 - 접촉: 로봇 쌍 몸 틈(발자국 fleet_core.coverage.FOOTPRINT 다각형 사이 거리)이 CONTACT_M 밑으로 내려간 횟수와,
   로봇마다 벽 · 진열대(load_fleet_map(<배치>)의 bounds와 sim_shelves) 몸 틈이 CONTACT_M 밑으로 내려간 횟수의 합.
-  참 자세가 없는 로봇이 있거나 짝지은 표본이 없는 쌍이 있으면 None.
+  참 자세가 없는 로봇이 있거나 짝지은 표본이 없는 쌍이 있으면 None(그래도 확인한 접촉이 있으면 그 수).
+  멈춤 구간에는 상태가 바뀐 시각의 참 자세를 넣지 않는다.
 - min_body_gap: 로봇 쌍 몸 틈의 판 최솟값(m). 한 쌍이라도 모르면 None. 벽 · 진열대 최소 틈은 적기만 한다.
 - 10 s 멈춤(stalls_10s): 운반 로봇의 state가 MOVING인 구간(MOVING 표본부터 MOVING이 아닌 다음 표본까지) 안에서,
   고정점(구간 첫 참 자세, 벗어나면 벗어난 자세)에서 STILL_M 안에 계속 머문 연속 구간이 STALL_S 이상이면 하나.
@@ -263,7 +264,8 @@ def stalls_of(robot, states, track: Track, want, end):
     ts = [s[0] for s in states]
     out = []
     for a, b in state_spans(states, want, end):
-        for s, e, x, y in still_spans(track, a, b):
+        # 구간 끝 시각(다음 상태로 바뀐 때)의 자세는 넣지 않는다
+        for s, e, x, y in still_spans(track, a, b - 1e-6):
             if e - s >= STALL_S:
                 i = bisect_right(ts, s) - 1
                 goals = []
@@ -322,8 +324,10 @@ def facts_of(run, truth, states, events, pairs, solid=None, fp=None, lines=None,
                 f["solid_contacts"][r] = falls_below(g, CONTACT_M)
                 f["solid_min_gap"][r] = min(v for _, v in g)
     counts = [*pair_contacts.values(), *f["solid_contacts"].values()]
-    f["contacts"] = (None if solid is None or f["truth_missing"] or not counts or None in counts
-                     else sum(counts))
+    # 확인한 접촉이 있으면 모르는 쌍이 있어도 그 수를 적는다(조기 종료 · J1 불합격). 없을 때만 모르면 None
+    known = sum(c for c in counts if c is not None)
+    unknown = solid is None or bool(f["truth_missing"]) or not counts or None in counts
+    f["contacts"] = known if known > 0 else (None if unknown else 0)
     # 운반 로봇 멈춤
     stalls, blocked, known = [], [], True
     for r in scene.transports:

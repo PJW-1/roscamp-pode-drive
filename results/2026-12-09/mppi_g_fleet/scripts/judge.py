@@ -25,14 +25,18 @@ PASS, FAIL, UNKNOWN = "통과", "불합격", "판정 못 함"
 
 
 def load_rows(paths, scene):
-    rows = []
+    """유효 판들. 같은 판 이름이 두 번 나오면 내용이 같을 때만 하나로 치고, 다르면 멈춘다."""
+    rows = {}
     for p in paths:
         for line in Path(p).read_text(encoding="utf-8").splitlines():
             if line.strip():
                 r = json.loads(line)
                 if r["facts"]["scene"] == scene and not r["discard"]:
-                    rows.append(r["facts"])
-    return rows
+                    run = r["facts"]["run"]
+                    if run in rows and rows[run] != r["facts"]:
+                        sys.exit(f"run {run} appears twice with different facts")
+                    rows[run] = r["facts"]
+    return list(rows.values())
 
 
 def vals(runs, key):

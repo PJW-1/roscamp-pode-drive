@@ -415,3 +415,38 @@ def test_one_stops_the_chain_when_precheck_fails(tmp_path):
     assert not (tmp_path / "runs" / "fleet8_g_1").exists()
     (moved,) = (tmp_path / "runs").glob("fleet8_g_1.precheck_fail_*")
     assert "domain 77" in (moved / "precheck.txt").read_text()
+
+
+# ---- 검토 반영 ----
+def test_a_known_contact_counts_even_when_another_robot_is_unknown():
+    truth = far_truth(20)
+    truth["pode1"] = straight(0, 10, (1.2, 0.8), (0.998, 0.5)) + straight(10, 20, (0.998, 0.5), (1.3, 0.5))[1:]
+    truth["pode2"] = still(0, 20, (0.9, 0.5))
+    del truth["pode3"]
+    f = facts(truth)
+    assert f["contacts"] == 1 and f["min_body_gap"] is None
+    assert gm.check_code({**f, "rtf": 1.0, "end_why": "laps_end"}) == 4
+
+
+def test_the_pose_at_the_moving_end_is_not_part_of_the_stall():
+    # MOVING 0 ~ 10 s, 10 s에 IDLE: 10 s 자세는 세지 않으므로 MOVING 중 머문 길이는 10 s 밑
+    truth = far_truth(40)
+    truth["pode1"] = still(0, 30, (0.5, 0.5))
+    st = {"pode1": moving(0, 10) + [(10.0, "IDLE", "")], "pode2": [(0.0, "IDLE", "")]}
+    assert facts(truth, st)["stalls_10s"] == 0
+
+
+def test_judge_drops_identical_duplicates_and_refuses_conflicting_ones(tmp_path):
+    p = tmp_path / "s.jsonl"
+    p.write_text("".join(json.dumps({"facts": r, "discard": []}) + "\n" for r in full()[:-1]), encoding="utf-8")
+    rows = judge.load_rows([p, p], "fleet8")
+    assert len(rows) == 9 and verdict(rows)[0] == "판정 못 함"
+    q = tmp_path / "q.jsonl"
+    q.write_text(json.dumps({"facts": row("fleet8_g_1", contacts=2), "discard": []}) + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        judge.load_rows([p, q], "fleet8")
+
+
+def test_names_free_refuses_duplicate_names(tmp_path):
+    r = bash_lib(f"R='{tmp_path}'; names_free fleet8_g_1 fleet8_rpp_1 fleet8_g_1 || echo dup", tmp_path)
+    assert "dup" in r.stdout and "fleet8_g_1" in r.stdout

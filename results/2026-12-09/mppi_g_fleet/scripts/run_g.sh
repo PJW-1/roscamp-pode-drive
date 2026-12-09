@@ -180,7 +180,9 @@ one() {
 metrics() { "$PY" "$HERE/g_metrics.py" "$@"; }
 
 names_free() {
-  local n
+  local n dup
+  dup=$(printf '%s\n' "$@" | sort | uniq -d)
+  [ -z "$dup" ] || { echo "run name given twice: $dup"; return 1; }
   for n in "$@"; do
     [ ! -e "$R/$n" ] || { echo "run folder exists, not overwriting: $R/$n"; return 1; }
   done
