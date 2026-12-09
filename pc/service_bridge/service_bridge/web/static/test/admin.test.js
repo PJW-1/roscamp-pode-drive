@@ -616,6 +616,10 @@ test("admin: 반출 창은 뺀 수 반영 뒤 켜짐", () => {
   eq(f.needRead, [1]);
   f = outboundForm(s, { tripId: "T-9", sentMissing: SENT, inputs: [{ qty: "1" }], available: { 1: 3 } });
   eq(f.valid, true); eq(f.needRead, []); eq(f.status, "");
+  // 건너뛴 줄(빈 칸)의 가용은 읽지 않아도 됨
+  f = outboundForm(s, { tripId: null, products: [1, 2], inputs: [{ qty: "1" }, { qty: "" }], available: { 1: 3 } });
+  eq([f.ready, f.needRead, f.valid], [true, [], true]);
+  eq(f.rows.map(r => r.skip), [false, true]);   // 화면이 "빼지 않음"을 보이는 줄
   // 뺀 수가 둘이면 둘 다 반영돼야 함
   eq(outboundReady(s, "T-9", { 1: 1, 2: 1 }), false);
   // 운반 건이 끝 상태면 켜짐
@@ -648,7 +652,18 @@ test("admin: 반출 줄 검사", () => {
   eq(outboundForm(s, { tripId: null, products: [1], inputs: [{ qty: "1", reason: "OTHER" }], note: "바닥에 없음", available: AV }).valid, true);
   // 줄이 여럿이면 모두 맞아야 켜짐, 이미 등록된 줄은 보지 않음
   const two = (inputs, done = []) => outboundForm(s, { tripId: null, products: [1, 2], inputs, done, available: AV });
-  eq(two([{ qty: "1" }, { qty: "" }]).valid, false);
+  // 빈 칸 = 그 줄 건너뜀(사용자 결정 2026-12-09): 채운 줄이 하나 이상이고 채운 줄이 모두 맞으면 켜짐
+  eq(two([{ qty: "1" }, { qty: "" }]).valid, true);
+  eq(two([{ qty: "1" }, { qty: "" }]).items, [{ index: 0, product_id: 1, qty: 1, reason: "LOST" }]);   // 보낼 줄에 빈 줄이 빠짐
+  eq(two([{ qty: "1" }, { qty: "  " }]).rows.map(r => r.skip), [false, true]);
+  eq(two([{ qty: "" }, { qty: "5" }]).items.map(i => i.index), [1]);
+  eq(two([{ qty: "" }, { qty: "" }]).valid, false);                   // 둘 다 비면 보낼 줄 없음
+  eq(two([{ qty: "1" }, { qty: "9" }]).valid, false);                 // 채운 줄이 무효(가용 초과)
+  eq(two([{ qty: "1" }, { qty: "0" }]).valid, false);
+  eq(two([{ qty: "1" }, { qty: "-1" }]).valid, false);
+  eq(two([{ qty: "1" }, { qty: "1.5" }]).valid, false);
+  eq(two([{ qty: "x" }, { qty: "5" }]).valid, false);                 // 정수 아님은 비운 것이 아님
+  eq(two([{ qty: "" }, { qty: "5" }], [true, false]).rows.map(r => r.skip), [false, false]);   // 등록된 줄은 건너뜀이 아님
   eq(two([{ qty: "1" }, { qty: "5" }]).valid, true);
   eq(two([{ qty: "" }, { qty: "5" }], [true, false]).valid, true);
   eq(two([{ qty: "" }, { qty: "5" }], [true, false]).items, [{ index: 1, product_id: 2, qty: 5, reason: "LOST" }]);

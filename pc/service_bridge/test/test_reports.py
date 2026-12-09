@@ -326,6 +326,49 @@ def test_cancelled_same_status_with_other_missing_is_applied(pool, conn, seeded)
     assert count(conn, "alert") == 0
 
 
+# ---- C-03: 같은 상태 보고에 다른 로봇이 실려 오면 DB 로봇을 고침 (사용자 결정 2026-12-09) ----
+def test_same_assigned_with_other_robot_updates_the_robot_without_history(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "ASSIGNED", robot_id="r1"), D())
+    before = count(conn, "status_history where trip_id = %s", t)
+    assert apply_report(pool, rep(2, "ASSIGNED", robot_id="r2"), D()) == ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("ASSIGNED", "r2")
+    assert count(conn, "status_history where trip_id = %s", t) == before
+
+
+def test_same_filling_pause_waiting_then_robot_sets_the_robot(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    apply_report(pool, rep(2, "FILLING_PAUSE", reason="PICK_FAILED", robot_id=""), D())
+    assert _robot(conn, t) == ("FILLING_PAUSE", None)
+    assert apply_report(pool, rep(3, "FILLING_PAUSE", reason="PICK_FAILED", robot_id="r2"), D()) == \
+        ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("FILLING_PAUSE", "r2")
+
+
+def test_same_status_other_reason_and_robot_writes_history_with_the_new_robot(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    apply_report(pool, rep(2, "FILLING_PAUSE", reason="PICK_FAILED", robot_id=""), D())
+    apply_report(pool, rep(3, "FILLING_PAUSE", reason="RECOGNITION_ERROR", robot_id="r2"), D())
+    assert _robot(conn, t) == ("FILLING_PAUSE", "r2")
+    assert conn.execute("select robot_id from status_history where trip_id=%s order by history_id desc limit 1",
+                        (t,)).fetchone()[0] == "r2"
+
+
+def test_same_terminal_status_with_other_robot_keeps_the_robot(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING"), D())
+    apply_report(pool, rep(2, "SHIPPED", placed={"mentos": 1}), D())
+    assert apply_report(pool, rep(3, "SHIPPED", robot_id="r2", placed={"mentos": 1}), D()) == \
+        ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("SHIPPED", "pode1")
+
+
 # ---- C-03: 재배정 대기에서 합쳐진 보고 · 같은 상태 사유 (R1 · R5) ----
 def _waiting(pool, conn, seeded, missing=None):
     """재배정 대기(FILLING_PAUSE, 로봇 비움) 운반 건."""

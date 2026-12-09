@@ -278,7 +278,7 @@ function qtyOf(v) {
 //   done([줄 등록됨]), locked([같은 키로 다시 보낼 줄: 망 오류 · 503 · 5xx 뒤 잠김]), waitedMs(창을 연 뒤 지난 시간),
 //   readFailed(가용 다시 읽기 실패)}
 // 돌려줌: rows, choices(고르는 줄의 상품 목록), lines(창 글), ready(R4), needRead([다시 읽을 상품 id]),
-//   reread([다시 읽기] 보임), status(기다림 글, 없으면 ""), noteMissing, valid([반출 등록] 켜짐), items(보낼 줄)
+//   reread([다시 읽기] 보임), status(기다림 글, 없으면 ""), noteMissing, valid([반출 등록] 켜짐: 채운 줄 1개 이상 · 채운 줄 모두 맞음), items(보낼 줄 = 채운 줄만)
 export function outboundForm(s, o = {}) {
   const tripId = o.tripId || null;
   const inputs = o.inputs || [];
@@ -302,10 +302,12 @@ export function outboundForm(s, o = {}) {
     const reasonOk = REASON_VALUES.includes(reason) && (reason !== "OTHER" || note !== "");
     return { productId, pick, name: productId === null ? "" : productName(p || { product_id: productId }),
       stockQty, held: stockQty !== null && avail !== null ? Math.max(0, stockQty - avail) : null, available: avail,
-      value, reason, fresh, done: !!(o.done || [])[i], locked, ok: !!p && qtyOk && reasonOk };
+      value, reason, fresh, done: !!(o.done || [])[i], locked, skip: !(o.done || [])[i] && value === null,
+      ok: !!p && qtyOk && reasonOk };
   });
   const ready = outboundReady(s, tripId, o.sentMissing);
-  const pending = rows.filter(r => !r.done);
+  // 빈 칸 = 그 줄은 빼지 않음(건너뜀, 사용자 결정 2026-12-09). 채운 줄만 검사하고 보냄. 0 · 음수 · 정수 아님은 채운 줄이라 무효
+  const pending = rows.filter(r => !r.done && !r.skip);
   // 서버에서 가용을 다시 읽어야 등록을 켠다. [보충 불가]에서 연 창은 R4가 된 뒤, 재고 줄 창은 상품을 고른 뒤
   const needRead = ready ? pending.filter(r => r.productId !== null && !r.fresh).map(r => r.productId) : [];
   const slow = !ready && (o.waitedMs || 0) >= OUTBOUND_WAIT_MS;

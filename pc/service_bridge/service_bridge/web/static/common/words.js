@@ -210,6 +210,7 @@ export const OUTBOUND_TEXT = {
   skipButton: "건너뛰기",
   close: "닫기",
   sending: "보내는 중",
+  skipped: "빼지 않음",                                    // 뺄 수를 비운 줄(보내기 전부터 결과 칸)
   done: (stock, avail) => `등록됨 · 재고 ${stock} (가용 ${avail})`,
 };
 const OUTBOUND_ERROR_TEXT = {

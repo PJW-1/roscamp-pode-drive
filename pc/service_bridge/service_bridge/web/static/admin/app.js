@@ -218,7 +218,7 @@ function buildOutboundRows() {
     } else name.textContent = r.name;
     const qty = h("input", "dlg-num ob-qty");
     qty.type = "number"; qty.min = "1"; qty.step = "1"; qty.value = "";
-    qty.oninput = () => { ob.inputs[i].qty = qty.value; refreshOutbound(); };
+    qty.oninput = () => { ob.inputs[i].qty = qty.value; delete ob.results[i]; refreshOutbound(); };   // 옛 거절 글은 지움(비우면 "빼지 않음")
     const why = h("select", "ob-reason");
     why.append(...OUTBOUND_REASONS.map(x => new Option(x.label, x.value)));
     why.onchange = () => { ob.inputs[i].reason = why.value; refreshOutbound(); };
@@ -252,7 +252,8 @@ function refreshOutbound() {
     if (pick) pick.disabled = lock;
     const res = tr.querySelector(".ob-res");
     const out = ob.results[i];
-    res.textContent = out ? out.text : "";
+    // 비운 줄은 보내기 전부터 "빼지 않음"(깜빡 비운 칸을 [반출 등록] 전에 알아보게)
+    res.textContent = out ? out.text : r.skip ? OUTBOUND_TEXT.skipped : "";
     res.className = "ob-res" + (out ? (out.done ? " ok" : " bad") : "");
   }
   // 다시 보낼 줄(망 오류 · 503)이 있으면 메모도 고정(같은 키 = 같은 본문)

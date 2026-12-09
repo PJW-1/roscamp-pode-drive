@@ -95,13 +95,16 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
     # 같은 상태: 번호 · 수량을 고친다. 이력은 사유가 바뀔 때만 한 줄(from = to) 써서
     # 화면의 중지 · 보류 사유가 따라가게 한다(C-03 R5). 사유가 같거나 없으면 이력을 쓰지 않는다.
     # 담기 일시 중지 보고가 로봇을 비우면(재배정 대기) 로봇 연결도 끊는다.
+    # 보고에 로봇이 있고 DB와 다르면(끝 상태 제외) 그 로봇으로 고친다: 대기열이 밀린 보고를 합치면
+    # 상태는 같고 로봇만 바뀐 보고가 온다. 상태가 안 바뀌므로 이력 줄은 새로 쓰지 않는다(사용자 결정 2026-12-09).
     if rep.status == cur:
         clear_robot = cur == "FILLING_PAUSE" and rep.robot_id == ""
+        set_robot = (cur not in TERMINAL and rep.robot_id != "" and rep.robot_id != (cur_robot or ""))
         conn.execute(
             "UPDATE trip SET report_epoch = %s, report_n = %s, "
             "placed_at = CASE WHEN %s THEN now() ELSE placed_at END, "
-            "robot_id = CASE WHEN %s THEN NULL ELSE robot_id END WHERE trip_id = %s",
-            (rep.epoch, rep.n, set_placed, clear_robot, rep.trip_id))
+            "robot_id = CASE WHEN %s THEN NULL WHEN %s THEN %s ELSE robot_id END WHERE trip_id = %s",
+            (rep.epoch, rep.n, set_placed, clear_robot, set_robot, rep.robot_id, rep.trip_id))
         reason, detail = _history_reason(rep)
         if reason is not None:
             last = conn.execute(
@@ -113,7 +116,7 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
                     "reason, robot_id, actor, detail) "
                     "VALUES (%s, %s, %s, %s, %s, %s, 'SYSTEM', %s)",
                     (order_id, rep.trip_id, cur, cur, reason,
-                     None if clear_robot else cur_robot, detail))
+                     None if clear_robot else (rep.robot_id if set_robot else cur_robot), detail))
         return ReportOut(True, "APPLIED")
 
     # 상태가 바뀜: trip · 이력 · 주문 요약
