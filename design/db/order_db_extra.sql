@@ -428,8 +428,16 @@ BEGIN
       'status', NEW.status)::text);
     RETURN NULL;
   END IF;
+  -- 운반 건은 상태 말고도 로봇 · 보고 번호가 바뀌면 사건을 남긴다(재배정 대기 화면 · C-03). 그 밖의 칸만 바뀐 갱신은 건너뛴다.
+  -- (plpgsql은 식을 쓸 때 그 표에 없는 칼럼을 NEW에서 찾으면 오류라서, 운반 건 칼럼 비교는 trip일 때만 도는 IF 안에 둔다.)
   IF TG_OP = 'UPDATE' AND NEW.status IS NOT DISTINCT FROM OLD.status THEN
-    RETURN NULL;
+    IF TG_TABLE_NAME <> 'trip' THEN
+      RETURN NULL;
+    ELSIF NEW.robot_id IS NOT DISTINCT FROM OLD.robot_id
+          AND NEW.report_epoch IS NOT DISTINCT FROM OLD.report_epoch
+          AND NEW.report_n IS NOT DISTINCT FROM OLD.report_n THEN
+      RETURN NULL;
+    END IF;
   END IF;
 
   IF TG_TABLE_NAME = 'orders' THEN
@@ -444,6 +452,8 @@ BEGIN
                 'qty_placed', ti.qty_placed, 'qty_missing', ti.qty_missing) ORDER BY ti.product_id)
               FROM trip_item ti WHERE ti.trip_id = t.trip_id), '[]'::jsonb),
              'hold_reason', CASE WHEN t.status = 'HELD' THEN
+               (SELECT h.reason FROM status_history h WHERE h.trip_id = t.trip_id ORDER BY h.history_id DESC LIMIT 1) END,
+             'pause_reason', CASE WHEN t.status = 'FILLING_PAUSE' THEN
                (SELECT h.reason FROM status_history h WHERE h.trip_id = t.trip_id ORDER BY h.history_id DESC LIMIT 1) END)
       INTO ev_data FROM trip t WHERE t.trip_id = NEW.trip_id;
   ELSE

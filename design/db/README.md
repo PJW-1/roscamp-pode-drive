@@ -14,7 +14,7 @@
 | `compose.yaml` | 시험용 PostgreSQL 16 (127.0.0.1:55432만 열림, 비밀번호는 `secrets/` 파일, 내리면 데이터 사라짐) |
 | `tools/gen_sql.sh` | Docker(`node:20-alpine`)로 `@dbml/cli` 12.1.0의 `dbml2sql` 실행 |
 | `tests/` | pytest 시험 |
-| `migrate/` | 이미 있는 DB에 적용하는 변경 SQL(날짜 순). 새로 만드는 DB는 필요 없음 |
+| `migrate/` | 이미 있는 DB에 적용하는 변경 SQL(날짜 순). 새로 만드는 DB는 필요 없음. `2026-12-09-c03-trip-notify.sql`: `fn_notify_change`를 바꿔 운반 건 사건 조건(로봇 · 보고 번호) · `pause_reason` 추가(C-03) |
 
 DB에 적용하는 순서: `order_db.sql` → `order_db_extra.sql`.
 

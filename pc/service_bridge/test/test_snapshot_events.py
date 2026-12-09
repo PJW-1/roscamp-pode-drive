@@ -217,6 +217,23 @@ def test_admin_snapshot_trip_hold_reason(conn, seeded):
     assert trip == ev
 
 
+def test_admin_snapshot_trip_pause_reason(conn, seeded):
+    res = _place(conn, seeded, "tester", "k1")
+    tid = res.trip_ids[0]
+    with conn.transaction():
+        conn.execute("UPDATE trip SET status='FILLING_PAUSE' WHERE trip_id=%s", (tid,))
+        conn.execute("INSERT INTO status_history (order_id, trip_id, from_status, to_status, reason, actor) "
+                     "VALUES (%s, %s, 'FILLING', 'FILLING_PAUSE', 'OUT_OF_STOCK', 'SYSTEM')",
+                     (res.order_id, tid))
+    snap = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
+    trip, = [t for t in snap["trips"] if t["trip_id"] == tid]
+    _, ev = conn.execute("SELECT type, data FROM ws_event WHERE type='trip_changed' AND data->>'trip_id'=%s "
+                         "ORDER BY seq DESC LIMIT 1", (tid,)).fetchone()
+    assert trip["pause_reason"] == "OUT_OF_STOCK" == ev["pause_reason"]
+    assert trip["hold_reason"] is None
+    assert trip == ev
+
+
 def test_customer_snapshot_has_no_alerts_or_hold_reason(conn, seeded):
     res = _place(conn, seeded, "tester", "k1")
     _alert(conn, "A")
