@@ -672,6 +672,66 @@ def test_another_way_past_the_cleaner_is_refused_while_it_holds_for_that_transpo
     assert t.grants.waiting()["pode1"] == (node,)
 
 
+def test_a_refused_way_names_the_held_point_in_its_want(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t = w.t
+    c, pode1 = t._robots[CLEANER_NAME], t._robots["pode1"]
+    node = _two_stretch_route(w)
+    t._take(pode1, pode1.route)
+    other = _hold_node(w, avoid=(node,))
+    alt = Route("W2", [SimpleNamespace(a="P-3", b=other, zones=(), lane="", mode="nav_goal",
+                                       points=((pode1.x, pode1.y), (c.x, c.y),
+                                               t.site.node_pose(other)))])
+    want = t._take(pode1, alt)
+    assert want is not None and node in want.nodes
+
+
+def test_foresight_tries_again_at_once_when_it_found_no_point_to_hold(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    pode1 = t._robots["pode1"]
+    node = _two_stretch_route(w)
+    real = t._hold_point
+    monkeypatch.setattr(t, "_hold_point", lambda m, other: ("", "test"))
+    t._clean_foresee(pode1, pode1.route)
+    assert job.hold_node == ""
+    # 쥘 지점이 없던 것은 다시 볼 시각을 미루지 않는다(그 지점이 곧 풀릴 수 있다)
+    monkeypatch.setattr(t, "_hold_point", real)
+    t._clean_foresee(pode1, pode1.route)
+    assert job.hold_node == node
+
+
+def test_foresight_looks_at_the_whole_merged_stretch(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t, job = w.t, w.job
+    pode1 = t._robots["pode1"]
+    node = _two_stretch_route(w, granted=0)
+    # 첫 구간 끝까지만 보면 청소 로봇 곁 edge(1번)는 다음 구간이다
+    t._clean_foresee(pode1, pode1.route)
+    assert job.hold_node == ""
+    # _take가 두 구간을 합쳐 받으면 그 끝까지 본다
+    t._clean_foresee(pode1, pode1.route, 2)
+    assert job.hold_node == node
+
+
+def test_foresight_does_not_mix_in_the_current_nav_plan(monkeypatch):
+    w, k, a, b, line = _keep_world(monkeypatch, 0.8)
+    t = w.t
+    pode1 = t._robots["pode1"]
+    _two_stretch_route(w)
+    route, before, plan = pode1.route, Route("OLD", []), object()
+    pode1.route, pode1.plan = before, plan
+    seen = []
+
+    def look(m, other):
+        seen.append((other.route, other.plan))
+
+    monkeypatch.setattr(t, "_clean_backup_leg", look)
+    t._clean_foresee(pode1, route)
+    assert seen == [(route, None)]
+    assert pode1.route is before and pode1.plan is plan
+
+
 def test_still_meeting_after_yielding_does_not_go_home_with_keep_line(monkeypatch):
     w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, _keep(clean_deadlock_s=1000.0))
     k, a, b, line = w.to_line()

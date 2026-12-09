@@ -1102,27 +1102,28 @@ class Cleaning:
             return "", f"no free shared point before it on {other.name}'s way"
         return min(free, key=lambda n: math.dist(here, site.node_pose(n))), ""
 
-    def _clean_foresee(self, other, route) -> bool:
+    def _clean_foresee(self, other, route, end: int | None = None) -> str:
         """규칙 2 미리 보기: 운반 로봇 other가 route의 다음 구간(route.granted부터)을 받기 직전에 부른다. 그 구간이
         다리를 가는 청소 로봇 곁을 지나고 청소 로봇이 비킬 자리가 없으면, 청소 로봇이 그 구간의 지점을 먼저 쥐어
         운반 로봇을 그 앞에 세운다(만난 뒤에는 이미 받은 구간이라 쥘 수 없다). 청소 로봇은 하던 일을 잇는다.
         이미 그 운반 로봇 때문에 지점을 쥐었는데 그 지점을 비켜 청소 로봇 곁을 지나는 구간이면 받지 못하게
-        True를 낸다(그 지점을 기다리는 것으로 적는다)."""
+        그 지점을 낸다(그 지점을 기다리는 것으로 적는다). end: _take가 합쳐 받는 구간의 끝."""
         if not self.params.clean_keep_line or other.name in self._cleaners:
-            return False
+            return ""
         now, reach = self._clock(), self._band_reach()
         for name, job in self._cleaners.items():
             m = self._robots.get(name)
             if m is None or not m.placed:
                 continue
             first = self._near_edge(m, other, route)
-            end = stretch_end(self.site, route.edges, route.granted)
+            if end is None:
+                end = stretch_end(self.site, route.edges, route.granted)
             passes = (first is not None and route.granted <= first < end
                       and math.dist((m.x, m.y), (other.x, other.y)) > reach)
             if job.hold_node and job.hold_for == other.name:
                 if passes and job.hold_node not in [e.b for e in route.edges[route.granted:end]]:
                     self.grants.note_waiting(other.name, [job.hold_node])
-                    return True
+                    return job.hold_node
                 continue
             # 다리를 가는 중에만 미리 쥔다(서서 기다리는 중이면 서로 기다리게 될 수 있다)
             if (not passes or job.hold_node or job.homing or job.goal_id is None
@@ -1135,16 +1136,20 @@ class Cleaning:
             seen = job.foresee_seen
             if now < seen.get(key, 0.0):
                 continue
-            seen.clear()
-            seen[key] = now + self.params.clean_retry_s
-            old, other.route = other.route, route
+            # 받으려는 경로로 본다. 지금 달리는 조각의 실제 경로(plan)는 그 경로와 맞지 않으므로 쓰지 않는다
+            old = other.route, other.plan
+            other.route, other.plan = route, None
             try:
-                # 비킬 자리가 있으면 main처럼 만난 뒤 비킨다(다시 볼 시각은 clean_retry_s 뒤)
                 place = (self._clean_backup_leg(m, other) is not None
                          or self._clean_yield_leg(m, other) is not None)
                 node = "" if place else self._hold_point(m, other)[0]
             finally:
-                other.route = old
+                other.route, other.plan = old
+            if place:
+                # 비킬 자리가 있으면 main처럼 만난 뒤 비킨다. 이 판단만 clean_retry_s 동안 다시 하지 않는다
+                seen.clear()
+                seen[key] = now + self.params.clean_retry_s
+                continue
             if not node:
                 continue
             if not self.grants.take(m.name, (), [node]):
@@ -1155,7 +1160,7 @@ class Cleaning:
             job.hold_route = route
             self._event("INFO", "CLEAN_HOLD", f"holds {node} so {other.name} waits before it: "
                         f"its next stretch passes it (no place out of its way)", m.name)
-        return False
+        return ""
 
     def _near_edge(self, m, other, route=None):
         """운반 로봇의 남은 경로(지금 자리부터 edge 꺾은선)에서 청소 로봇에 띠 거리 안으로 처음 들어오는 edge 번호.
