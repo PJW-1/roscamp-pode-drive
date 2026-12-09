@@ -1045,7 +1045,8 @@ class Cleaning:
                 # 집으로 피하는 다리와 같은 겹침 검사 뒤 쥔다
                 leg, no = self._clean_admit(m, leg, other.name)
         if not no:
-            self._clean_hold_drop(m, job, f"keeps line {k}")
+            # 이어 가는 줄이 그 지점을 지날 수 있다: 바로 놓지 않고 줄의 다른 지점처럼 _clean_release가 놓는다
+            self._clean_hold_drop(m, job, f"keeps line {k}, lets go with the line", release=False)
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
             job.hold_line = -1
@@ -1117,20 +1118,24 @@ class Cleaning:
         return self.grants.node_holder(node) in ("", m.name)
 
     def _parked_by_hold(self, m, job, other) -> bool:
-        """규칙 2로 쥔 지점을 기다리며 띠 거리 밖에 서 있는 운반 로봇인가(가까워지면 다시 만남이다)."""
+        """규칙 2로 쥔 지점을 기다리며 받은 구간을 다 쓰고 띠 거리 밖에 서 있는 운반 로봇인가.
+        아직 앞 구간을 달리거나 가까워지면 다시 만남이다."""
+        route = other.route
         return (bool(job.hold_node) and other.name == job.hold_for
                 and job.hold_node in self._wanted(other)
+                and route is not None and route.done >= route.granted
                 and math.dist((m.x, m.y), (other.x, other.y)) > self._band_reach())
 
     def _clean_hold_watch(self, m, job, now: float) -> bool:
-        """쥔 지점: 청소 로봇이 그 운반 로봇의 길에서 벗어나거나 그 로봇이 그 지점을 더는 지나지 않으면 놓는다.
-        교착 감시: clean_deadlock_s 넘게 그 로봇을 세운 채 길에서 못 벗어나면 놓고 집으로 간다(집으로 갔으면 True)."""
+        """쥔 지점: 청소 로봇이 그 운반 로봇의 길에서 벗어나거나 그 로봇이 그 지점을 더는 지나지 않으면 놓는다
+        (집으로 가는 중에도 같다). 교착 감시: clean_deadlock_s 넘게 그 로봇을 세운 채 길에서 못 벗어나면 놓고
+        집으로 간다(집으로 갔으면 True)."""
         node = job.hold_node
         if not node:
             return False
         other = self._robots.get(job.hold_for)
         why = ""
-        if job.homing or job.stage not in (LINES, BACK, EDGE):
+        if job.stage not in (LINES, BACK, EDGE):
             why = "no longer cleaning lines"
         elif self.grants.node_holder(node) != m.name:
             why = "no longer held"
@@ -1141,6 +1146,8 @@ class Cleaning:
         if why:
             self._clean_hold_drop(m, job, why)
             return False
+        if job.homing:
+            return False  # 이미 집으로 가는 중: 길에서 벗어나면 위에서 놓는다
         here, there = job.hold_mark
         if (math.dist(here, (m.x, m.y)) > DEADLOCK_MOVE_M
                 or math.dist(there, (other.x, other.y)) > DEADLOCK_MOVE_M):
@@ -1157,19 +1164,20 @@ class Cleaning:
         else:
             # 움직였지만 그 로봇의 길에서 못 벗어났다: 더 세우지 않고 main처럼 집으로 간다
             why = f"held {node} for {name} {held:.0f} s and is still in its way"
-        self._clean_hold_drop(m, job, "held too long")
+        # 집으로 가는 동안에도 그 길에서 벗어날 때까지 쥔다(위에서 놓는다)
         self._clean_go_home(m, job, why, name)
         return True
 
-    def _clean_hold_drop(self, m, job, why: str) -> None:
-        """규칙 2로 쥔 지점을 놓는다. 지금 다리가 쓰는 지점이면 다리 끝에서 놓는다."""
+    def _clean_hold_drop(self, m, job, why: str, release: bool = True) -> None:
+        """규칙 2로 쥔 지점을 놓는다. 지금 다리가 쓰는 지점이거나 release가 거짓이면 다리 끝에서 놓는다."""
         node, name = job.hold_node, job.hold_for
         if not node:
             return
         job.hold_node, job.hold_since, job.hold_mark, job.hold_moved = "", None, None, False
         if self.grants.node_holder(node) != m.name:
             return
-        if not (job.goal_id is not None and job.leg is not None and node in job.leg.nodes):
+        if release and not (job.goal_id is not None and job.leg is not None
+                            and node in job.leg.nodes):
             self.grants.release_node(m.name, node)
             job.entered.discard(node)
         self._event("INFO", "CLEAN_HOLD_END", f"lets go of {node} for {name}: {why}", m.name)
