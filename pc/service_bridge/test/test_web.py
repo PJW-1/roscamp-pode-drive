@@ -307,10 +307,38 @@ def test_stock_sent_after_order(client, conn, seeded):
             m = recv_until(ws, "stock")
             assert "seq" not in m
             a = [i for i in m["data"]["items"] if i["product_id"] == seeded["products"]["mentos"]]
-            # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty}
-            assert [(i["product_id"], i["kind"], i["stock_qty"]) for i in a] == [
-                (seeded["products"]["mentos"], "mentos", 18)]
-            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty"}
+            # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty, available_qty}
+            assert [(i["product_id"], i["kind"], i["stock_qty"], i["available_qty"]) for i in a] == [
+                (seeded["products"]["mentos"], "mentos", 18, 16)]
+            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
+
+
+def test_stock_sent_after_trip_changed(client, conn, seeded):
+    # 운반 건이 끝 상태가 되면(여기서는 취소) 가용이 돌아오므로 stock을 다시 보낸다 (C-03 설계 4-3)
+    pid = seeded["products"]["mentos"]
+    acc = seeded["accounts"]["tester2"]
+    oid = _post(client, _body(seeded, items=(("mentos", 2),))).json()["order_id"]
+    with client.websocket_connect("/ws/admin") as wa, \
+            client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        recv(wa), recv(wc)
+        drain(wa, 0.3), drain(wc, 0.3)  # 접수 뒤 늦게 온 것은 버린다
+        conn.execute("UPDATE trip SET status = 'CANCELLED' WHERE order_id = %s", (oid,))
+        for ws in (wa, wc):
+            m = recv_until(ws, "stock")
+            a = [i for i in m["data"]["items"] if i["product_id"] == pid]
+            assert [(i["stock_qty"], i["available_qty"]) for i in a] == [(20, 20)]
+
+
+def test_stock_resend_coalesced_and_skipped_when_same(client, conn, seeded):
+    # 가용이 그대로인 운반 건 사건(로봇만 바뀜)은 stock을 다시 보내지 않는다.
+    # 접수 하나는 stock 한 번(접수 뒤 보내기와 trip_changed 사건이 한 번으로 묶임)
+    acc = seeded["accounts"]["tester2"]
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        recv(wc)
+        oid = _post(client, _body(seeded, items=(("mentos", 2),))).json()["order_id"]
+        assert [m["type"] for m in drain(wc, 0.7)] == ["stock"]
+        conn.execute("UPDATE trip SET robot_id = 'pode1' WHERE order_id = %s", (oid,))
+        assert drain(wc, 0.7) == []
 
 
 def test_robots_throttled(client, seeded):

@@ -1,9 +1,12 @@
 # ---- 출고 · 일부 출고 때 재고 빼기 (로드맵 #6, OMS-06 · E9 · E10, ROS 의존 없음) ----
 import logging
+from collections.abc import Sequence
 
 import psycopg
 from psycopg import errors
 from psycopg.types.json import Jsonb
+
+from service_bridge.core.transitions import TERMINAL
 
 log = logging.getLogger(__name__)
 
@@ -12,6 +15,61 @@ log = logging.getLogger(__name__)
 _SHORT_CONSTRAINTS = ("ck_product_stock_qty", "ck_stock_ledger_qty_after")
 # 모자랄 때 지금 재고를 다시 읽고 넣어 보는 횟수. 그사이 다른 출고가 재고를 또 줄이면 다시 함
 _SHORT_TRIES = 2
+
+
+# ---- 가용 재고 (C-03 설계 4-3) ----
+# 가용 = DB 재고 − 끝나지 않은 운반 건이 잡아 둔 수(주문 수 − [보충 불가]로 뺀 수).
+# 끝나지 않은 = TERMINAL 밖(재배정 대기 · 보류 포함). 출고된 건은 이미 재고에서 빠져 세지 않는다
+_AVAILABLE_SQL = """SELECT p.product_id, p.stock_qty - COALESCE((
+    SELECT sum(ti.qty_ordered - ti.qty_missing) FROM trip_item ti JOIN trip t USING (trip_id)
+    WHERE ti.product_id = p.product_id AND t.status <> ALL(%(term)s)), 0)
+  FROM product p {where} ORDER BY p.product_id"""
+
+
+# ---- 상품별 가용 잠금 (R2, 사용자 결정 2026-12-09) ----
+# advisory 잠금 키의 첫 칸. (PRODUCT_LOCK, product_id) 두 키 꼴로 상품마다 하나
+PRODUCT_LOCK = 7003
+
+
+def lock_products(conn: psycopg.Connection, product_ids: Sequence[int]) -> None:
+    """가용을 보고 판단하기 전에 상품마다 트랜잭션 advisory 잠금 (7003, product_id)를 잡는다.
+
+    부르는 쪽 트랜잭션 안에서 부르고, 커밋 · 되돌림 때 함께 풀린다.
+
+    - 왜 상품 줄 FOR UPDATE가 아닌가: G2 뒤 접수 · 관리자 계정을 포함해 어떤 서비스 계정에도 product
+      수정 권한이 없다(Q25-4, 2026-12-01 결정, 권한 표. 재고는 원장 → DEFINER 트리거로만 바뀜). PostgreSQL에서
+      줄 잠금 절(FOR UPDATE · NO KEY UPDATE · SHARE · KEY SHARE)은 모두 UPDATE 권한을 요구해,
+      G2 뒤에는 42501로 접수가 깨진다. advisory 잠금은 표 권한이 필요 없다.
+    - 키 공간: 두 정수 키 꼴 pg_advisory_xact_lock(7003, product_id)는 pg_locks에서
+      (classid 7003, objid product_id, objsubid 2)로, 한 키 꼴 7001(마감) · 7002(주문 번호,
+      objsubid 1)과 다른 공간이다. order_db_extra.sql의 마감 확정 검사(objsubid = 1인 7001)와도 겹치지 않는다.
+    - 하는 일: 같은 상품의 접수와 반출(PR ②)을 상품마다 한 줄로 세워, 가용 확인과 예약 · 원장 기록이
+      같은 잠금 아래 있게 한다(10장 R2). 다른 상품끼리는 서로 기다리지 않는다.
+    - 잠금 순서: SB-05(7001 공유 → orders → trip → 원장 행)의 "원장 행" 단계 자리다. 둘 이상의
+      상품을 잡는 트랜잭션끼리 교착하지 않게 겹치는 번호를 빼고 product_id 오름차순으로 잡는다.
+    - 출고(ship_stock)는 잡지 않는다: 출고는 stock_qty와 잡아 둔 수(끝나지 않은 운반 건)를 함께 줄여
+      가용이 그대로라 판단에 끼지 않는다.
+    - 접수끼리는 지금도 7002(주문 번호, 커밋까지 쥠)로 한 줄로 선다. 그래서 이 잠금이 실제로 막는 것은
+      접수 대 반출이다. 7002를 없애도 접수끼리의 가용 판단은 이 잠금이 지킨다.
+    """
+    for pid in sorted(set(product_ids)):
+        conn.execute("SELECT pg_advisory_xact_lock(%s, %s)", (PRODUCT_LOCK, pid))
+
+
+def available(conn: psycopg.Connection,
+              product_ids: Sequence[int] | None = None) -> dict[int, int]:
+    """{product_id: 가용}. product_ids가 None이면 모든 상품, 모르는 번호는 빠진다.
+
+    계산만 한다. 접수 · 반출처럼 가용으로 판단하는 쪽은 부르기 전에 lock_products로 잡는다
+    (R2, 잠금 순서 SB-05).
+    """
+    params: dict = {"term": sorted(TERMINAL)}
+    where = ""
+    if product_ids is not None:
+        where = "WHERE p.product_id = ANY(%(ids)s)"
+        params["ids"] = list(product_ids)
+    return {pid: int(q) for pid, q in
+            conn.execute(_AVAILABLE_SQL.format(where=where), params).fetchall()}
 
 
 # ---- 입구 ----

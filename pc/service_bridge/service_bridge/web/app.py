@@ -167,6 +167,43 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
 
     hub = Hub(build_snapshot)
 
+    # ---- stock 다시 보내기: 접수 뒤 · trip_changed 사건 뒤 (C-03 설계 4-3) ----
+    # 가용은 운반 건이 끝나거나(취소 · 출고) 못 담은 수가 바뀔 때 늘어난다. 요청은 이벤트 루프에서만 받고
+    # 일꾼 하나가 차례로 읽고 보낸다(늦게 읽은 값이 먼저 보낸 값 뒤에 가지 않게). 일꾼이 도는 동안 온
+    # 요청은 한 번 더 읽기로 묶고, 지난번 보낸 값과 같으면 보내지 않는다(같은 접수의 사건이 여럿이어도 한 번)
+    # closing: 끝내는 중이면 새 일꾼을 띄우지 않는다
+    stock_push = {"dirty": False, "task": None, "sent": None, "closing": False}
+
+    def _read_stock() -> dict:
+        with pool.connection() as conn:
+            return snapshot.stock(conn)
+
+    async def _stock_worker() -> None:
+        try:
+            while stock_push["dirty"]:
+                stock_push["dirty"] = False
+                try:
+                    data = await asyncio.to_thread(_read_stock)
+                    if data == stock_push["sent"]:
+                        continue
+                    msg = envelope("stock", data, _now())
+                    await hub.deliver([Outgoing("admin", None, msg),
+                                       Outgoing("customer", None, msg)])
+                    stock_push["sent"] = data
+                except Exception:
+                    # 다음 요청(접수 · 사건) 때 다시 읽는다
+                    log.exception("stock 보내기 실패")
+        finally:
+            stock_push["task"] = None
+
+    def request_stock() -> None:
+        """stock을 다시 보내 달라고 한다. 이벤트 루프 스레드에서만 부른다."""
+        if stock_push["closing"]:
+            return
+        stock_push["dirty"] = True
+        if stock_push["task"] is None:
+            stock_push["task"] = asyncio.create_task(_stock_worker())
+
     # ---- LISTEN이 받은 사건 하나: 읽기 → 나누기 → 보내기 ----
     def _read(seq: int):
         with pool.connection() as conn:
@@ -188,6 +225,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             log.warning("ws_event seq %d 줄이 없음", seq)
             return
         event_type, data = row
+        if event_type == "trip_changed":
+            # 가용이 바뀌었을 수 있다: 같은 때 여러 사건이 와도 한 번 읽어 보낸다
+            request_stock()
         outgoings = route(event_type, seq, data, _now())
         if not outgoings:
             log.debug("보내지 않는 사건 %s seq %d", event_type, seq)
@@ -236,12 +276,19 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             yield
         finally:
             stop.set()
+            # 끝내는 동안 들어온 사건 · 접수가 새 stock 일꾼을 띄우지 않게 먼저 막는다
+            stock_push["closing"] = True
             hub.close_all()
             ticker.cancel()
             try:
                 await asyncio.wait_for(listener, 2)
             except (TimeoutError, asyncio.CancelledError):
                 pass
+            # 리스너가 멈춘 뒤 남은 일꾼을 거둔다
+            pending_stock = stock_push["task"]
+            if pending_stock is not None:
+                pending_stock.cancel()
+                await asyncio.gather(pending_stock, return_exceptions=True)
             await asyncio.gather(ticker, return_exceptions=True)
             robots.bind(None)
             central.bind(None)
@@ -311,14 +358,10 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         return {"order_id": res.order_id, "status": "RECEIVED", "trip_ids": list(res.trip_ids)}
 
     def _send_stock() -> None:
-        # 접수는 이미 커밋됨: 재고 보내기 실패가 202를 바꾸지 않게 로그만 남긴다
+        # 접수는 이미 커밋됨: 재고 보내기 실패가 202를 바꾸지 않게 로그만 남긴다.
+        # 요청 스레드(FastAPI 스레드 풀)에서 이벤트 루프의 일꾼에게 넘긴다(읽기 · 보내기는 일꾼이 함)
         try:
-            with pool.connection() as conn:
-                data = snapshot.stock(conn)
-            msg = envelope("stock", data, _now())
-            # 요청 스레드(FastAPI 스레드 풀)에서 이벤트 루프로 넘겨 보낸다
-            anyio.from_thread.run(hub.deliver, [Outgoing("admin", None, msg),
-                                                Outgoing("customer", None, msg)])
+            anyio.from_thread.run_sync(request_stock)
         except Exception:
             log.exception("주문 뒤 stock 보내기 실패")
 

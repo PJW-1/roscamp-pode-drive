@@ -314,3 +314,65 @@ def test_ship_is_allowed_during_a_close(pool, conn, seeded):
     assert ship(pool, t, "SHIPPED", {"mentos": 2}) == APPLIED
     assert ship_rows(conn, t) == [(p["mentos"], -2, 18, None)]
     assert stock(conn, p["mentos"]) == 18
+
+
+# ---- 가용 재고 available (C-03 설계 4-3, R2) ----
+def set_trip(conn, trip, status, missing=None):
+    """시험 틀: 운반 건 상태와 상품별 qty_missing을 DB에 바로 쓴다(전이 규칙을 거치지 않음)."""
+    conn.execute("update trip set status = %s where trip_id = %s", (status, trip))
+    for pid, q in (missing or {}).items():
+        conn.execute("update trip_item set qty_missing = %s where trip_id = %s and product_id = %s",
+                     (q, trip, pid))
+
+
+def test_available_subtracts_unfinished_trips(conn, seeded):
+    # 재고 10, 끝나지 않은 운반 건 8개(재배정 대기 4 중 못 담음 2, 보류 4) → 잡힌 6, 가용 4
+    p = seeded["products"]
+    lower_stock(conn, p["mentos"], 10)
+    paused = trip_of(seeded, conn, {"mentos": 4})
+    set_trip(conn, paused, "FILLING_PAUSE", {p["mentos"]: 2})
+    set_trip(conn, trip_of(seeded, conn, {"mentos": 4}), "HELD")
+    # 끝난 건(출고 · 일부 출고 · 취소)은 세지 않는다
+    set_trip(conn, trip_of(seeded, conn, {"mentos": 3}), "CANCELLED")
+    set_trip(conn, trip_of(seeded, conn, {"mentos": 2}), "SHIPPED")
+    set_trip(conn, trip_of(seeded, conn, {"mentos": 1}), "PARTIAL")
+    assert stock_mod.available(conn, [p["mentos"]]) == {p["mentos"]: 4}
+    # 상품을 고르지 않으면 모든 상품. 운반 건이 없는 상품은 재고 그대로
+    every = stock_mod.available(conn)
+    assert set(every) == set(p.values())
+    assert every[p["mentos"]] == 4 and every[p["mygummy"]] == 20
+
+
+def test_available_counts_each_unfinished_status(conn, seeded):
+    p = seeded["products"]
+    for status in ("RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE", "TRANSPORTING", "HELD"):
+        set_trip(conn, trip_of(seeded, conn, {"mygummy": 1}), status)
+    assert stock_mod.available(conn, [p["mygummy"]]) == {p["mygummy"]: 14}
+
+
+def test_lock_products_takes_per_product_advisory_locks(conn, seeded, test_db):
+    # 상품마다 (7003, product_id) 트랜잭션 advisory 잠금: 쥔 동안 다른 연결은 같은 상품을 못 잡고,
+    # 다른 상품 · 한 키 7003은 잡는다. 트랜잭션이 끝나면 풀린다 (2026-12-09 사용자 결정)
+    from conftest import _dsn
+    p = seeded["products"]
+    other = psycopg.connect(_dsn(test_db), autocommit=True)
+
+    def try_lock(*key):
+        return other.execute(
+            f"SELECT pg_try_advisory_xact_lock({', '.join(['%s'] * len(key))})", key).fetchone()[0]
+    try:
+        with conn.transaction():
+            # 순서 · 겹침이 섞여 들어와도 된다
+            stock_mod.lock_products(conn, [p["mygummy"], p["mentos"], p["mygummy"]])
+            held = conn.execute(
+                "SELECT classid, objid, objsubid FROM pg_locks WHERE locktype = 'advisory' "
+                "AND pid = pg_backend_pid() ORDER BY objid").fetchall()
+            assert held == sorted([(7003, p["mentos"], 2), (7003, p["mygummy"], 2)],
+                                  key=lambda r: r[1])
+            assert try_lock(7003, p["mentos"]) is False
+            assert try_lock(7003, p["mygummy"]) is False
+            assert try_lock(7003, p["choco_bar"]) is True
+            assert try_lock(7003) is True  # 한 키 공간(7001 · 7002와 같은 곳)과 겹치지 않음
+        assert try_lock(7003, p["mentos"]) is True
+    finally:
+        other.close()

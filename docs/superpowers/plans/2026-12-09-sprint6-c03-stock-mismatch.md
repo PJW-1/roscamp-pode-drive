@@ -4,7 +4,7 @@
 
 **Goal:** 담기 일시 중지 건을 관리자가 [담기 재개] · [보충 불가]로 끝내고, 재배정 대기를 화면에 보이며, 접수 · 고객 화면 재고를 가용으로 맞추고(PR ①), [보충 불가] 뒤 재고 반출을 등록하게 한다(PR ②).
 
-**Architecture:** 주문 코어(`orchestrator.py`)가 `resume_fill`을 받아 재배정 대기 · 작업대 대기 두 길을 처리하고, 뺀 수를 `_carry_missing`과 모든 운반 건 보고에 실어 다시 묶을 때 뺀다. 브리지는 명령을 받아(`admin_action.payload`) `TripCommand.mark_missing`으로 보내고, 합쳐진 보고 전이 · 같은 상태 사유 변경 · 가용 계산(상품 줄 잠금)을 맡는다. 관리자 웹은 판단을 `state.js` 순수 함수로 두고 `app.js`가 창을 그린다.
+**Architecture:** 주문 코어(`orchestrator.py`)가 `resume_fill`을 받아 재배정 대기 · 작업대 대기 두 길을 처리하고, 뺀 수를 `_carry_missing`과 모든 운반 건 보고에 실어 다시 묶을 때 뺀다. 브리지는 명령을 받아(`admin_action.payload`) `TripCommand.mark_missing`으로 보내고, 합쳐진 보고 전이 · 같은 상태 사유 변경 · 가용 계산(상품별 자문 잠금)을 맡는다. 관리자 웹은 판단을 `state.js` 순수 함수로 두고 `app.js`가 창을 그린다.
 
 **Tech Stack:** Python 3(fleet_core 순수 파이썬, 브리지 FastAPI + psycopg 3 + PostgreSQL), ROS 2(fleet_manager 시험만), 바닐라 JS(ES 모듈, 헤드리스 시험).
 
@@ -19,7 +19,7 @@
 - 팔 재시작 대기(`ASK_RESUME`) 거절 까닭 글: `팔 재시작 뒤 [복구]를 먼저 누르세요`.
 - 인식 부족 사건: `EventOut("WARN", "RECOGNITION_SHORT", detail, robot)`. 이번 촬영의 모자란 수는 `missing`(DB `qty_missing`)에 넣지 않는다(U-13).
 - 가용 = `stock_qty − Σ(끝나지 않은 운반 건의 qty_ordered − qty_missing)`. "끝나지 않은" = `transitions.TERMINAL` 밖(재배정 대기 · 보류 포함).
-- 잠금 순서(SB-05, 예외 없음): 7001 공유 → orders → trip → 원장 행. 상품 줄(`product`) `FOR UPDATE`는 원장 행 단계에서 `product_id` 순으로 잡는다.
+- 잠금 순서(SB-05, 예외 없음): 7001 공유 → orders → trip → 원장 행. 상품 잠금은 원장 행 단계에서 `product_id` 순으로 잡는다. **자문 잠금 `pg_advisory_xact_lock(7003, product_id)`을 쓰고 상품 줄 `FOR UPDATE`는 쓰지 않는다**(사용자 결정 2026-12-09: Q25-4로 G2 뒤 `product` 수정 권한이 없고 모든 행 잠금 절이 그 권한을 요구함). 공용 도우미 `stock.lock_products(conn, product_ids)`.
 - 반출 사유: `LOST`(분실) · `DAMAGED`(파손) · `EXPIRED`(유통기한) · `OTHER`(기타). `INPUT_ERROR`는 화면에 넣지 않는다.
 - 관리 명령 `action`: `mark_missing`이 비면 `RESUME_FILL`, 있으면 `MARK_MISSING`(DB CHECK에 이미 있음).
 - **커밋:** 과제마다 커밋 전 훅 절차를 따른다. 커밋할 파일을 경로로 하나씩 `git add`(`git add -A` · `.` 금지) → 훅이 요구하면 `decision-scout`(문서 · 계획 · 남의 fleet 코드) · `spec-reviewer`(명세 · DB `.dbml` · `design/README.md`)를 돌리고 [확인 필요] · [사용자 결정 필요] · [담당자 협의 필요]를 컨트롤러에게 알림 → `bash /home/ane/dev_ws/roscamp-repo-2/.claude/hooks/precommit-review.sh --mark` → `git commit`(다른 명령과 `&&`로 묶지 않음). 커밋 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -291,9 +291,9 @@ def test_repark_keeps_the_marked_missing():
   - `test_snapshot_events.py`: 스냅샷 · `stock` 메시지에 `available_qty`.
   - `test_web.py`: `trip_changed` 사건 뒤 관리자 · 고객에 `stock` 메시지가 감(가용 변경 반영).
 - [ ] **Step 2: 실패 확인.**
-- [ ] **Step 3: 구현** — 접수 순서: 7001 공유 → 키 확인 → 계정 · 상품 · 한도(재고 비교는 여기서 하지 않음) → 주문 · 운반 건 넣기 → `SELECT 1 FROM product WHERE product_id = ANY(%s) ORDER BY product_id FOR UPDATE` → `available()`(방금 넣은 것 포함) → 어느 상품이든 < 0이면 `_Rollback(PlaceError(422, …, short))`, 본문 `stock_qty` 자리에 `가용 + 이번 주문 수`. `LOW_STOCK` 알림 세기(`_count_low_stock`)는 거절 뒤 지금처럼. 웹: `on_seq`에서 `event_type == "trip_changed"`면 `_send_stock`을 비동기로 부름(같은 틱 여러 사건은 한 번으로 묶어도 됨).
+- [ ] **Step 3: 구현** — 접수 순서: 7001 공유 → 키 확인 → 계정 · 상품 · 한도(재고 비교는 여기서 하지 않음) → 주문 · 운반 건 넣기 → `stock.lock_products()`(자문 잠금, 처음 안의 `FOR UPDATE`에서 바꿈) → `available()`(방금 넣은 것 포함) → 어느 상품이든 < 0이면 `_Rollback(PlaceError(422, …, short))`, 본문 `stock_qty` 자리에 `가용 + 이번 주문 수`. `LOW_STOCK` 알림 세기(`_count_low_stock`)는 거절 뒤 지금처럼. 웹: `on_seq`에서 `event_type == "trip_changed"`면 `_send_stock`을 비동기로 부름(같은 틱 여러 사건은 한 번으로 묶어도 됨).
 - [ ] **Step 4: 통과 확인** — 브리지 전체.
-- [ ] **Step 5: 커밋** — `feat(bridge): 가용 재고 — 접수 상품 줄 잠금 · available_qty · 다시 보내기 (C-03 R2)`.
+- [ ] **Step 5: 커밋** — `feat(bridge): 가용 재고 — 접수 상품별 자문 잠금 · available_qty · 다시 보내기 (C-03 R2)`.
 
 ### Task 7: 관리자 · 고객 화면 (설계 4-5, 반출 창 제외)
 
@@ -332,7 +332,7 @@ def test_repark_keeps_the_marked_missing():
 - Modify: `reports/스프린트_6회차/개발요청_Phody_시험모드_2026-12-07_사람용.md` · `_AI용.md` 7-4, `개발요청_fleet_시험모드_재시작복구_2026-12-07_사람용.md` · `_AI용.md` 7장(설계 4-6 표의 고칠 글, 판 올림)
 
 - [ ] **Step 1:** 설계 4-6 표대로 고침. 명세는 contract 변경 없음을 판 이력에 적음. 개발 요청 문서는 "주문판 items를 줄여 보냄" → "주문 코어가 뺀 수를 지니고 다시 묶을 때 뺌(주문판 그대로)", 인식 부족 · 재고 부족 화면 알림 → C-09a.
-  - **SB-05 해석 주석(사용자 확인 2026-12-09):** SB-05 결정 본문은 고치지 않는다. 주문 DB 설계 "잠금 순서"와 브리지 조사 SB-05 줄에 "해석: 상품 줄(`product`) `FOR UPDATE` = 원장 행 단계, `product_id` 순(접수 · 반출, C-03)" 한 줄을 더한다.
+  - **SB-05 해석 주석(사용자 확인 2026-12-09):** SB-05 결정 본문은 고치지 않는다. 주문 DB 설계 "잠금 순서"와 브리지 조사 SB-05 줄에 "해석: 접수 · 반출의 상품별 자문 잠금 `(7003, product_id)` = 원장 행 단계, `product_id` 순(C-03). `FOR UPDATE`를 쓰지 않는 까닭(Q25-4)도 함께. 주문 DB 설계 잠금 표(7001 · 7002 행이 있는 곳)에 7003 행(두 정수 키 `(7003, product_id)`, 상품별 · 배타, 접수 · 반출, 막는 것은 접수와 반출의 겹침)을 더함" 한 줄을 더한다.
   - **계획이 더한 구현 세부(사용자 확인 2026-12-09):** 명세 · 브리지 조사에 적는다 — 코어 상수 `REJECT_INVALID_REQUEST`, 관리 명령 오류 `422 UNKNOWN_PRODUCT` · `qty < 1`은 `400`. (반출 응답 `available_qty` · `GET /api/admin/stock/available`은 Task 12 문서 단계에서.)
   - 로드맵은 "초안 판 올림"으로만 표기하고 C-03 줄을 확정으로 적지 않는다.
 - [ ] **Step 2:** `grep -n "주문판 \`items\`" reports/스프린트_6회차/*.md`로 옛 문구가 남지 않았는지 확인.
@@ -378,7 +378,7 @@ def test_repark_keeps_the_marked_missing():
   - 가용 초과 → 422 `OVER_AVAILABLE`(본문에 가용). 재고가 0 아래로 감(`ck_stock_ledger_qty_after`) → 422 `STOCK_SHORT`(설계 4-3). 마감 중 → 409 `CLOSING`. 사유 `INPUT_ERROR` · 모르는 값 → 400. 역할 없음 → 403. 키 없음 → 400.
   - **동시:** 가용 3에 반출 2와 주문 2를 두 연결로 겹쳐 넣으면 하나만 통과.
 - [ ] **Step 2: 실패 확인.**
-- [ ] **Step 3: 구현** — 한 트랜잭션: 7001 공유 → 키 확인(`stock_ledger.request_id`) → 상품 줄 `FOR UPDATE` → `available()` → 원장 넣기. 오류는 제약 이름 · `check_violation` 문구로 가림(접수의 `BUSY_ERRORS` · `ApiError` 틀을 따름).
+- [ ] **Step 3: 구현** — 한 트랜잭션: 7001 공유 → 키 확인(`stock_ledger.request_id`) → `stock.lock_products()`(Task 6 자문 잠금) → `available()` → 원장 넣기. 오류는 제약 이름 · `check_violation` 문구로 가림(접수의 `BUSY_ERRORS` · `ApiError` 틀을 따름).
 - [ ] **Step 4: 통과 확인** — 브리지 전체.
 - [ ] **Step 5: 커밋** — `feat(bridge): 재고 반출 API (C-03 ②)`.
 
