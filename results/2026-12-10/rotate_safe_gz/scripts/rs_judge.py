@@ -12,9 +12,11 @@
 - R1 접촉 0: 카트가 놓인 동안 판정 로봇마다 참 자세 발자국과 카트 사이 몸 틈 > 0, 카트 모서리가 몸 안에 들지 않음.
   본 접촉은 자료가 끊겨도 불합격. 접촉을 못 봤고 참 자세 간격이 TRUTH_GAP_S를 넘으면 판정 못 함. 카트 없는 장면은 n/a(None 아님).
 - R2 카트 앞 BLOCKED(scenes.RsScene.expect_block 장면만, 아니면 적기만): 놓인 뒤 판정 로봇의 /<로봇>/state BLOCKED 진입 가운데
-  그 순간 참 몸 틈(정확한 셈)이 0 초과 BOX_NEAR_M 이하인 것이 하나라도 있다.
+  그 순간 참 몸 틈(정확한 셈)이 0 초과 BOX_NEAR_M 이하인 것이 하나라도 있다. 그런 진입이 없고 놓인 뒤 자세를 모르는
+  진입이 있으면 판정 못 함.
 - R3 거짓 BLOCKED 0: BLOCKED 진입 가운데 카트에서 BOX_NEAR_M 밖이고(카트가 없거나 아직 안 놓였으면 카트 조건은 참)
-  다른 판정 로봇과 몸 틈이 PEER_NEAR_M 밖인 것이 0. 그 순간 참 자세가 없는 진입은 판정 못 함(본 거짓이 없을 때).
+  다른 판정 로봇과 몸 틈이 PEER_NEAR_M 밖인 것이 0. 그 순간 자기 참 자세나 다른 로봇 자세가 없는 진입은
+  판정 못 함(본 거짓이 없을 때).
 - R4 끝남: 청소 장면은 첫 CLEAN_LAP_DONE이 시뮬 900 s 안, 운반 장면은 ORDER_SHIPPED 수가 장면 수에 900 s 안에 닿음.
 - R5 갇힘 0: 청소 장면은 CLEAN_STUCK 0, 모든 장면에서 판정 로봇의 ERROR 상태 진입 0.
 적기만: launch.log의 ROTATE_GUARD 줄 수(kind= 값별, 로봇별), d= 합(옮긴 거리, kind별 합과 전체 합), kind=no_spot 수,
@@ -138,7 +140,7 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
     for r in sc.robots:
         for t in entries(states.get(r, []), "BLOCKED"):
             q = tracks[r].at(t, TRUTH_GAP_S)
-            row = {"robot": r, "t": round(t, 2), "cart_gap": None, "peer_gap": None, "pose": None}
+            row = {"robot": r, "t": round(t, 2), "cart_gap": None, "peer_gap": None, "pose": None, "peer_missing": 0}
             if q is not None:
                 row["pose"] = [round(q[1], 3), round(q[2], 3)]
                 if rect is not None and f["cart_window"][0] <= t:
@@ -147,14 +149,27 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
                 pg = [gc.poly_gap(gc.body_poly(q[1], q[2], q[3], fp), gc.body_poly(p[1], p[2], p[3], fp))
                       for p in peers if p is not None]
                 row["peer_gap"] = round(min(pg), 4) if pg else None
+                row["peer_missing"] = sum(p is None for p in peers)  # 그 순간 자세가 없는 다른 로봇 수
             blocked.append(row)
     f["blocked"] = sorted(blocked, key=lambda b: b["t"])
     f["n_blocked"] = len(blocked)
+    placed_t = f["cart_window"][0] if rect is not None else None
+
+    def near_cart(b):
+        return b["cart_gap"] is not None and b["cart_gap"] <= BOX_NEAR_M
+
+    def near_peer(b):
+        return b["peer_gap"] is not None and b["peer_gap"] <= PEER_NEAR_M
+
     f["n_blocked_at_cart"] = sum(1 for b in blocked if b["cart_gap"] is not None and 0 < b["cart_gap"] <= BOX_NEAR_M)
-    f["n_false_blocked"] = sum(1 for b in blocked if b["pose"] is not None
-                               and (b["cart_gap"] is None or b["cart_gap"] > BOX_NEAR_M)
-                               and (b["peer_gap"] is None or b["peer_gap"] > PEER_NEAR_M))
-    f["n_blocked_unknown"] = sum(1 for b in blocked if b["pose"] is None)
+    # 거짓: 자세를 알고, 카트에서 멀고, 다른 로봇과도 멀다고 확인된 진입(다른 로봇 자세가 하나라도 없으면 모름)
+    f["n_false_blocked"] = sum(1 for b in blocked if b["pose"] is not None and not near_cart(b)
+                               and not near_peer(b) and not b["peer_missing"])
+    f["n_blocked_unknown"] = sum(1 for b in blocked if b["pose"] is None
+                                 or (not near_cart(b) and not near_peer(b) and b["peer_missing"]))
+    # 카트가 놓인 뒤 자세를 몰라 카트 앞인지 모르는 진입(R2를 판정 못 함으로)
+    f["n_blocked_cart_unknown"] = sum(1 for b in blocked if b["pose"] is None and placed_t is not None
+                                      and b["t"] >= placed_t)
     f["n_error"] = sum(len(entries(states.get(r, []), "ERROR")) for r in sc.robots)
     # 끝남
     f["events_missing"] = not events
@@ -211,7 +226,8 @@ def judge(f):
                              or f["truth_max_gap"] > TRUTH_GAP_S else True)
     st_missing = f["states_missing"]
     if sc.expect_block:
-        c["R2_blocked_at_cart"] = True if f["n_blocked_at_cart"] > 0 else None if st_missing else False
+        c["R2_blocked_at_cart"] = (True if f["n_blocked_at_cart"] > 0 else
+                                   None if st_missing or f["n_blocked_cart_unknown"] else False)
     else:
         c["R2_blocked_at_cart"] = "n/a"
     c["R3_false_blocked_0"] = (False if f["n_false_blocked"] > 0 else

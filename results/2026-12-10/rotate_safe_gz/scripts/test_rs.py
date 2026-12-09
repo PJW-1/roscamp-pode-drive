@@ -60,7 +60,10 @@ def test_scene_cart_gaps_match_the_notes():
     # 지금 자리 줄 6 카트와 남쪽 진열대 틈 0.184
     assert round((0.638 - scenes.CART.hy) - south_shelf_w_top, 3) == 0.184
     x0, y0, x1, y1 = scenes.rs_cart_rect("cartw")
-    assert min(x0, y0 - 0.1, north_wall - y1) > 0.3  # (가) 넓은 곳
+    # (가) 넓은 곳: 가장 가까운 고체는 남쪽 진열대(서) 북서 모서리 (0.704, 0.404), 0.271 m
+    shelf_corner = ((0.704 - x1) ** 2 + (y0 - 0.404) ** 2) ** 0.5
+    assert round(shelf_corner, 3) == 0.271
+    assert shelf_corner < min(x0, y0 - 0.1, north_wall - y1) and min(x0, y0 - 0.1, north_wall - y1) > 0.3
     x0, y0, x1, y1 = scenes.rs_cart_rect("tfix")
     assert round(y0 - 0.794, 3) == 0.038 and round(north_wall - y1, 3) == 0.048  # 급행 차선이 막힘
     assert scenes.RS_SCENES["tnav"].cart == scenes.RS_SCENES["cartn"].cart
@@ -228,6 +231,28 @@ def test_transport_blocked_by_a_peer_is_not_false():
     assert g["n_false_blocked"] == 1
 
 
+def test_peer_pose_missing_at_a_far_blocked_is_undetermined_not_false():
+    f = transport_run(p2=(0.38, 0.10), p2_blocked=(60, 65))
+    f2 = rj.facts_of("tfix_new_1", {"pode1": [q for q in still(TX + 0.14, TY) if not 59.0 <= q[0] <= 61.0],
+                                    "pode2": still(0.38, 0.10)},
+                     [(t, "ORDER_SHIPPED", "central", "R") for t in (150.0, 250.0)], pairs(),
+                     mover((TX, TY), t_place=1.0), {"pode1": states_of((0, 40, "MOVING"), (40, 45, "BLOCKED"),
+                                                                       (45, 300, "MOVING")),
+                                                    "pode2": states_of((0, 60, "MOVING"), (60, 65, "BLOCKED"),
+                                                                       (65, 300, "MOVING"))}, (), fp=FP)
+    assert f["n_false_blocked"] == 1  # 다른 로봇 자세가 있으면 거짓으로 센다
+    assert f2["n_false_blocked"] == 0 and f2["n_blocked_unknown"] == 1
+    assert rj.judge(f2)["checks"]["R3_false_blocked_0"] is None
+
+
+def test_blocked_pose_missing_after_placement_makes_r2_undetermined():
+    truth = {"pode3": [q for q in still(CX, 0.60) if not 49.0 <= q[0] <= 51.0]}  # BLOCKED 순간 자세 없음
+    st = {"pode3": states_of((0, 50, "MOVING"), (50, 55, "BLOCKED"), (55, 300, "MOVING"))}
+    f = facts("cartn_new_1", truth, clean_events(), st, mover((CX, CY)))
+    c = rj.judge(f)["checks"]
+    assert f["n_blocked_cart_unknown"] == 1 and c["R2_blocked_at_cart"] is None and c["R3_false_blocked_0"] is None
+
+
 def test_tnav_does_not_require_blocked_at_cart():
     f2 = rj.facts_of("tnav_main_1", {"pode1": still(0.86, 0.30), "pode2": still(0.38, 0.1)},
                      [(t, "ORDER_SHIPPED", "central", "R") for t in (100.0, 200.0)], pairs(),
@@ -275,39 +300,66 @@ def test_write_params_extra_for_new_cell(tmp_path):
     assert r.returncode == 1 and "no_such_key not in" in r.stdout
 
 
-def test_heavy_lock_dir_style_waits_for_another_owner_and_cleans_up(tmp_path):
+def test_heavy_lock_waits_for_an_old_mkdir_lock_then_uses_a_flock_file(tmp_path):
     heavy = tmp_path / ".heavy_run.lock"
     heavy.mkdir()
     (heavy / "owner").write_text("someone 1\n")
     holder = subprocess.Popen(["bash", "-c", f"sleep 2; rm -f '{heavy}/owner'; rmdir '{heavy}'"])
     t0 = time.time()
     r = lib(f"R='{tmp_path}' KIND=rs LOCK_POLL_S=1; heavy_take; echo held=$HEAVY_HELD; "
-            f"cat '{heavy}/owner'; flock -n '{heavy}' true || echo flock-busy; heavy_release; "
-            f"[ -e '{heavy}' ] || echo gone", HEAVY_LOCK=str(heavy))
+            f"[ -f '{heavy}' ] && echo is-file; flock -n '{heavy}' true || echo flock-busy; heavy_release; "
+            f"flock -n '{heavy}' true && echo free-after; [ -f '{heavy}' ] && echo file-kept", HEAVY_LOCK=str(heavy))
     holder.wait()
     assert time.time() - t0 >= 1.5, r.stdout
-    assert "waiting for" in r.stdout and "someone" in r.stdout and "held=dir" in r.stdout, r.stdout + r.stderr
-    assert "rs1210 rs" in r.stdout and "flock-busy" in r.stdout and "gone" in r.stdout
+    assert "mkdir lock, owner: someone" in r.stdout and "held=1" in r.stdout, r.stdout + r.stderr
+    assert "is-file" in r.stdout and "flock-busy" in r.stdout and "free-after" in r.stdout and "file-kept" in r.stdout
 
 
-def test_heavy_lock_file_style_uses_flock(tmp_path):
+def test_heavy_lock_waits_for_a_flock_holder(tmp_path):
     heavy = tmp_path / ".heavy_run.lock"
-    heavy.write_text("")
     holder = subprocess.Popen(["flock", str(heavy), "sleep", "2"])
     time.sleep(0.3)
-    r = lib(f"R='{tmp_path}' KIND=rs LOCK_POLL_S=1; heavy_take; echo held=$HEAVY_HELD; heavy_release; "
-            f"[ -f '{heavy}' ] && echo file-kept", HEAVY_LOCK=str(heavy))
+    t0 = time.time()
+    r = lib(f"R='{tmp_path}' KIND=rs LOCK_POLL_S=1; heavy_take; echo held=$HEAVY_HELD; heavy_release",
+            HEAVY_LOCK=str(heavy))
     holder.wait()
-    assert "held=file" in r.stdout and "file-kept" in r.stdout, r.stdout + r.stderr
+    assert time.time() - t0 >= 1.0 and "flock held" in r.stdout and "held=1" in r.stdout, r.stdout + r.stderr
+
+
+def test_heavy_lock_is_freed_when_the_holder_dies(tmp_path):
+    heavy = tmp_path / ".heavy_run.lock"
+    p = subprocess.Popen(["bash", "-c", f". '{HERE}/gzrun_lib.sh'; R='{tmp_path}' KIND=rs; heavy_take; sleep 30"],
+                         env={**os.environ, "HEAVY_LOCK": str(heavy)})
+    time.sleep(1.5)
+    assert subprocess.run(["flock", "-n", str(heavy), "true"]).returncode != 0
+    p.kill()
+    p.wait()
+    time.sleep(0.3)
+    assert subprocess.run(["flock", "-n", str(heavy), "true"]).returncode == 0
+
+
+def test_real_run_refuses_an_empty_heavy_lock(tmp_path):
+    (tmp_path / "local_setup.bash").write_text("")
+    (tmp_path / "p.yaml").write_text("clean_max_laps: 0\n")
+    r = lib(f"R='{tmp_path}/runs' KIND=rs W='{tmp_path}' BUILD_DIR='{tmp_path}' PARAMS_SRC='{tmp_path}/p.yaml'; "
+            "prepare; echo rc=$?", HEAVY_LOCK="")
+    assert "rc=1" in r.stdout and "HEAVY_LOCK is empty" in r.stdout, r.stdout + r.stderr
+
+
+def test_unlock_waits_for_a_leftover_gz_sim(tmp_path):
+    r = lib(f"R='{tmp_path}' KIND=rs LOCK='{tmp_path / 'gz.lock'}' LOCK_POLL_S=1; mem_ok() {{ return 0; }}; "
+            "pgrep() { return 1; }; batch_lock; n=0; pgrep() { n=$((n + 1)); [ $n -le 2 ]; }; sleep() { :; }; "
+            "batch_unlock; echo polls=$n", HEAVY_LOCK=str(tmp_path / "h.lock"))
+    assert "polls=3" in r.stdout and "gz.lock released" in r.stdout, r.stdout + r.stderr
 
 
 def test_batch_lock_takes_heavy_outside_gz_lock_and_releases_both(tmp_path):
     heavy = tmp_path / ".heavy_run.lock"
     r = lib(f"R='{tmp_path}' KIND=rs LOCK='{tmp_path / 'gz.lock'}' LOCK_POLL_S=1; mem_ok() {{ return 0; }}; "
-            "pgrep() { return 1; }; batch_lock; [ -d \"$HEAVY_LOCK\" ] && echo heavy-held; batch_unlock; "
-            "[ -e \"$HEAVY_LOCK\" ] || echo heavy-gone", HEAVY_LOCK=str(heavy))
+            "pgrep() { return 1; }; batch_lock; flock -n \"$HEAVY_LOCK\" true || echo heavy-held; batch_unlock; "
+            "flock -n \"$HEAVY_LOCK\" true && echo heavy-free", HEAVY_LOCK=str(heavy))
     out = r.stdout
-    assert "heavy-held" in out and "heavy-gone" in out, out + r.stderr
+    assert "heavy-held" in out and "heavy-free" in out, out + r.stderr
     assert out.index("heavy lock taken") < out.index("gz.lock taken")
     assert out.index("gz.lock released") < out.index("heavy lock released")
 
@@ -324,3 +376,6 @@ def test_run_cell_main_refuses_overrides_and_bad_entries():
     assert r.returncode == 2 and "bad PODE_FSM_OVERRIDES" in r.stdout
     r = run_cell("cartx", "main", "1")
     assert r.returncode == 2 and "bad scene or cell" in r.stdout
+    for key in ("clean_max_laps", "clean_edge_every"):
+        r = run_cell("cartn", "new", "1", FLEET_PARAM_OVERRIDES=f"clean_box_skip=true {key}=2")
+        assert r.returncode == 2 and f"cannot change the common key {key}" in r.stdout

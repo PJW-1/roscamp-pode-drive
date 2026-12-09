@@ -65,37 +65,43 @@ setup_env() {
   export GZ_PARTITION GZ_IP
 }
 
-# 무거운 작업 잠금(HEAVY_LOCK). 이 PC의 다른 도구(gz1.sh, nav_bench, fpcr_bench, RL queue.sh)는 같은 경로를 mkdir 폴더
-# 잠금(안에 owner 파일)으로 쓴다. 그래서 폴더를 만들어 쥐고(owner를 적음), 그 폴더를 flock으로도 쥔다(flock으로 같은 경로를
-# 잡는 도구도 기다리게). 경로가 보통 파일이면(flock 파일 잠금을 쓰는 도구가 만든 것) 그 파일을 flock으로 쥔다.
+# 무거운 작업 잠금(HEAVY_LOCK): 파일을 flock으로 쥔다(12-10 다른 세션의 `flock ~/ros2camp/.heavy_run.lock ...`과 같은 꼴).
+# 파일은 지우지 않는다(지우면 기다리던 쪽이 지운 inode를 쥘 수 있다). 프로세스가 죽으면 커널이 잠금을 푼다.
+# 경로가 폴더면 옛 도구(12-08 gz1.sh, nav_bench, fpcr_bench, RL queue.sh)의 mkdir 폴더 잠금을 쥔 것이므로 사라질 때까지 기다린다.
+# 반대로 이 파일이 있는 동안 옛 mkdir 도구는 mkdir이 실패해 계속 기다린다(이미 다른 세션이 파일을 만들어 둔 상태다).
 # 쥘 때까지 기다린다(10분마다 기록). fd 8을 쓰고, 판 프로세스에는 넘기지 않는다
 heavy_take() {
   [ -n "$HEAVY_LOCK" ] || return 0
   [ -n "$HEAVY_HELD" ] && return 0
   local next=0
   while :; do
-    if [ -f "$HEAVY_LOCK" ]; then
-      exec 8<"$HEAVY_LOCK" && flock -n 8 && { HEAVY_HELD=file; break; }
-      exec 8<&-
-    elif mkdir "$HEAVY_LOCK" 2>/dev/null; then
-      echo "rs1210 $KIND $$ $(date -Is)" > "$HEAVY_LOCK/owner"
-      if exec 8<"$HEAVY_LOCK" && flock -n 8; then HEAVY_HELD=dir; break; fi
-      exec 8<&-; rm -f "$HEAVY_LOCK/owner"; rmdir "$HEAVY_LOCK" 2>/dev/null
+    if [ ! -d "$HEAVY_LOCK" ] && exec 8>>"$HEAVY_LOCK"; then
+      flock -n 8 && break
+      exec 8>&-
     fi
     if [ $SECONDS -ge $next ]; then
-      log "[$KIND] waiting for $HEAVY_LOCK (owner: $(cat "$HEAVY_LOCK/owner" 2>/dev/null || echo '?')) $(date +%T)"
+      log "[$KIND] waiting for $HEAVY_LOCK ($( [ -d "$HEAVY_LOCK" ] && echo "mkdir lock, owner: $(cat "$HEAVY_LOCK/owner" 2>/dev/null)" || echo 'flock held')) $(date +%T)"
       next=$((SECONDS + 600))
     fi
     sleep "$LOCK_POLL_S"
   done
-  log "[$KIND] heavy lock taken ($HEAVY_HELD) $(date +%T)"
+  HEAVY_HELD=1
+  log "[$KIND] heavy lock taken $(date +%T)"
 }
 heavy_release() {
   [ -n "$HEAVY_HELD" ] || return 0
-  flock -u 8; exec 8<&-
-  if [ "$HEAVY_HELD" = dir ]; then rm -f "$HEAVY_LOCK/owner"; rmdir "$HEAVY_LOCK"; fi
+  flock -u 8; exec 8>&-
   HEAVY_HELD=""
   log "[$KIND] heavy lock released $(date +%T)"
+}
+# 잠금을 놓기 전에 남은 진짜 gz sim이 끝나기를 $1초까지 기다린다(마지막 판 뒤에도 남은 시뮬레이터와 겹치지 않게)
+wait_no_gz() {
+  local until=$((SECONDS + ${1:-300}))
+  while pgrep -f "$GZ_RE" > /dev/null; do
+    [ $SECONDS -ge $until ] && { log "[$KIND] gz sim still running after ${1:-300} s: $(pgrep -f "$GZ_RE" | tr '\n' ' ')"; return 1; }
+    sleep 5
+  done
+  return 0
 }
 
 stop_group() {  # $1 = pgid
@@ -150,6 +156,7 @@ batch_lock() {
 }
 batch_unlock() {
   [ "${GZ_LOCK_HELD:-}" = "$BASHPID" ] || return 0
+  wait_no_gz 300
   flock -u 9; exec 9>&-
   unset GZ_LOCK_HELD
   log "[$KIND] gz.lock released $(date +%T)"
@@ -358,9 +365,11 @@ prepare() {
     return 0
   fi
   [ -f "$BUILD_DIR/local_setup.bash" ] || { echo "no build at $BUILD_DIR"; return 1; }
+  # 실제 판은 무거운 작업 잠금 없이 돌지 않는다(빈 HEAVY_LOCK은 함수 시험에서만)
+  [ -n "$HEAVY_LOCK" ] || { echo "HEAVY_LOCK is empty: a real run needs the shared heavy lock"; return 1; }
   mkdir -p "$R" || return 1
   setup_env || return 1
   trap on_signal INT TERM HUP
-  trap heavy_release EXIT  # 폴더 잠금은 프로세스가 끝나도 남으므로 끝날 때 꼭 지운다(쥐었을 때만)
+  trap heavy_release EXIT  # 끝날 때 기록을 남기며 놓는다(죽어도 커널이 flock을 푼다)
   log "== $KIND start $(date -Is) code $CODE build $BUILD_DIR params $PARAMS_SRC domain $DOMAIN partition $GZ_PARTITION"
 }

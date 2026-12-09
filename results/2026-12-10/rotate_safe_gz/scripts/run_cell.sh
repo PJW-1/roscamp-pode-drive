@@ -4,7 +4,8 @@
 #   RUNS_DIR 기본 ~/gz_runs/rs1210. 그 밖의 환경 변수(BUILD_DIR, DOMAIN 74, HEAVY_LOCK, GZ_LOCK, A, DRY_RUN)는 gzrun_lib.sh.
 #   칸 main: 설치본 기본값 그대로(새 동작 끔). 아래 덮어쓰기 환경 변수를 주면 사용법 오류.
 #   칸 new: 아래 덮어쓰기를 받는다(값은 영문 · 숫자 · _ . - 만).
-#     FLEET_PARAM_OVERRIDES="키=값 ..."  관제 파라미터 사본에서 바꿀 키(원본에 없는 키면 멈춤)
+#     FLEET_PARAM_OVERRIDES="키=값 ..."  관제 파라미터 사본에서 바꿀 키(원본에 없는 키면 멈춤, 공통 값
+#                                        clean_max_laps · clean_edge_every는 바꿀 수 없음)
 #     PODE_FSM_OVERRIDES="키=값 ..."     pode_fsm 파라미터. gz.launch.py에 이미 있는 follow_watch_s · follow_resend_max ·
 #                                        loc_trust · loc_trust_recover는 fsm_<키>:=값으로, 그 밖은 모아 launch 인자
 #                                        <PODE_FSM_ARG>:=키=값,키=값(기본 PODE_FSM_ARG=fsm_overrides)으로 넘긴다.
@@ -42,7 +43,12 @@ if [ "$CELL" = main ]; then
   [ -z "${FLEET_PARAM_OVERRIDES:-}${PODE_FSM_OVERRIDES:-}${GZ_LAUNCH_EXTRA:-}" ] \
     || { echo "cell main takes no overrides (FLEET_PARAM_OVERRIDES, PODE_FSM_OVERRIDES, GZ_LAUNCH_EXTRA)"; exit 2; }
 else
-  for kv in ${FLEET_PARAM_OVERRIDES:-}; do ok_kv "$kv" || { echo "bad FLEET_PARAM_OVERRIDES entry: $kv"; exit 2; }; done
+  for kv in ${FLEET_PARAM_OVERRIDES:-}; do
+    ok_kv "$kv" || { echo "bad FLEET_PARAM_OVERRIDES entry: $kv"; exit 2; }
+    # 모든 칸 공통 값(scenes.BASE: 한 바퀴, 가장자리 끔)은 바꾸지 않는다(칸끼리 같은 조건으로 비교)
+    case " clean_max_laps clean_edge_every " in *" ${kv%%=*} "*)
+      echo "FLEET_PARAM_OVERRIDES cannot change the common key ${kv%%=*}"; exit 2 ;; esac
+  done
   PARAM_EXTRA=${FLEET_PARAM_OVERRIDES:-}
   fsm_rest=""
   for kv in ${PODE_FSM_OVERRIDES:-}; do
