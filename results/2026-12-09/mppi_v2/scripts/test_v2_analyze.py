@@ -267,27 +267,36 @@ def test_v3_same_failure_twice(tmp_path):
     v2 = _two([C1, C2], {C1: {"stall": 11.0}, C2: {"stall": 11.0}})
     prev = {"verdict": {"cands": va.judge_all(v2, {}, SC)}}
     v3 = _two([A3], {A3: {"stall": 11.0}})
-    res = va.stage_v3(va.judge_all(v3, {}, SC), prev)
+    res = va.stage_v3(va.judge_all(v3, {}, SC, demo=True), prev)
     assert res.get("same_twice") and "같은 실패 두 번" in res["text"]
     # 이전 판 하나가 다른 항목이면 아님
     prev["verdict"]["cands"][C2]["failed_items"] = ["3"]
-    assert not va.stage_v3(va.judge_all(v3, {}, SC), prev).get("same_twice")
-    # A3 통과
-    assert va.stage_v3(va.judge_all(_two([A3]), {}, SC), prev)["pick"] == A3
+    assert not va.stage_v3(va.judge_all(v3, {}, SC, demo=True), prev).get("same_twice")
+    # A3 통과(시연 기준)
+    assert va.stage_v3(va.judge_all(_two([A3]), {}, SC, demo=True), prev)["pick"] == A3
+    # V3 후보가 접촉(시연 2번)으로만 못 채우면 같은 실패 아님
+    v3c = _two([A3], {A3: {"contact": True}})
+    prev["verdict"]["cands"][C2]["failed_items"] = ["2"]
+    assert not va.stage_v3(va.judge_all(v3c, {}, SC, demo=True), prev).get("same_twice")
 
 
-def test_v4_contact_zero_passes():
+def _one(c, scene, **kw):
+    rows = [_row(RPP, "", r) for r in range(10)] + [_row(c, "", r, **kw) for r in range(10)]
+    return _stats([c], scene=scene, rows=rows)
+
+
+def test_v4_demo_criteria():
     sc = ("c_moving",)
-    st = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r) for r in range(10)])}
-    assert va.stage_v4(st, {}, sc)["text"] == "통과"
-    st2 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, contact=r == 0) for r in range(10)])}
-    assert va.stage_v4(st2, {}, sc)["text"].startswith("미달")
-    # 접촉 0이면 통과는 그대로, 성공 9/10 미만이나 10 s 멈춤 2판 이상은 품질 문제로 덧붙임
-    st3 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, ok=r > 1) for r in range(10)])}
-    r3 = va.stage_v4(st3, {}, sc)
-    assert r3["text"].startswith("통과") and "주행 품질 문제" in r3["text"]
-    st4 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r, ok=r > 0) for r in range(10)])}
-    assert "주행 품질" not in va.stage_v4(st4, {}, sc)["text"]
+    st = {"c_moving": _one(C1, "c_moving")}
+    r = va.stage_v4(va.judge_all(st, {}, sc, demo=True), sc)
+    assert r["text"].endswith("통과") and r["pick"] == C1, r
+    # 성공 9/10이면 미달(시연 기준 1번)
+    st2 = {"c_moving": _one(C1, "c_moving", ok=False)}
+    r2 = va.stage_v4(va.judge_all(st2, {}, sc, demo=True), sc)
+    assert "미달" in r2["text"] and r2["pick"] is None
+    # RPP가 없으면 4번 모름 → 판정 못 함
+    st3 = {"c_moving": _stats([C1], scene="c_moving", rows=[_row(C1, "", r) for r in range(10)])}
+    assert "판정 못 함" in va.stage_v4(va.judge_all(st3, {}, sc, demo=True), sc)["text"]
 
 
 def test_slow_rtf_leg_replaced_by_supplement_cell(tmp_path):
@@ -327,13 +336,10 @@ def test_v3_without_a3_is_unknown():
 
 def test_v4_needs_one_same_candidate_in_every_scene():
     sc = ("c_moving", "e_corridor")
-    one = lambda c, scene: _stats([c], scene=scene, rows=[_row(c, "", r) for r in range(10)])
-    ok = {"c_moving": one(C1, "c_moving"), "e_corridor": one(C1, "e_corridor")}
-    assert va.stage_v4(ok, {}, sc)["text"] == "통과"
-    diff = {"c_moving": one(C1, "c_moving"), "e_corridor": one(C2, "e_corridor")}
-    assert va.stage_v4(diff, {}, sc)["text"] == "판정 못 함"
-    empty = {"c_moving": one(C1, "c_moving"), "e_corridor": {}}
-    assert va.stage_v4(empty, {}, sc)["text"] == "판정 못 함"
+    ok = {"c_moving": _one(C1, "c_moving"), "e_corridor": _one(C1, "e_corridor")}
+    assert va.stage_v4(va.judge_all(ok, {}, sc, demo=True), sc)["text"].endswith("통과")
+    diff = {"c_moving": _one(C1, "c_moving"), "e_corridor": _one(C2, "e_corridor")}
+    assert va.stage_v4(va.judge_all(diff, {}, sc, demo=True), sc)["text"].startswith("판정 못 함")
 
 
 def test_rpp_invalid_odom_blocks_pass():
@@ -397,3 +403,86 @@ def test_scope_rpp_valid_only_used_sources():
     assert RPP in out["V2_oe3"] and RPP not in out["V2_oe3_r1"] and C1 in out["V2_oe3_r1"]
     st = _two([C1])
     assert _judge(st, valid={"oe3": out})["grade"] == "통과"
+
+
+V1B = BASE + "_V1b"
+
+
+def test_wobble_counts_flips_after_handoff():
+    # 제자리 회전 뒤 넘김(0.2 s), 2 s 안에서 + (작은 w 건너뜀) - + → 2회, 2.5 s는 창 밖
+    cmd = [[0.0, 0.0, 1.0], [0.1, 0.0, 1.0], [0.2, 0.1, 0.3], [0.3, 0.1, 0.01], [0.4, 0.1, -0.2],
+           [0.5, 0.1, 0.2], [2.5, 0.1, -0.3]]
+    assert va.wobble(cmd) == [2]
+    # v 0 · w 0 뒤 출발은 넘김 아님
+    assert va.wobble([[0.0, 0.0, 0.0], [0.1, 0.1, 0.5], [0.2, 0.1, -0.5]]) == []
+    # 넘김 뒤 셀 명령이 없으면 0회, 3절과 같이 아주 작은 w도 회전 조각
+    assert va.wobble([[0.0, 0.0, 0.005], [0.1, 0.1, 0.0]]) == [0]
+    # 넘김 두 번
+    cmd2 = [[0.0, 0.0, 1.0], [0.1, 0.1, 0.5], [0.2, 0.1, -0.5], [3.0, 0.0, -1.0], [3.1, 0.1, -0.4]]
+    assert va.wobble(cmd2) == [1, 0]
+
+
+def test_ctl_stats_wobble():
+    rows = _rows([V1B])
+    for r in rows:
+        r["wobble"] = [1, 0] if r["controller"] == V1B else []
+    st = va.ctl_stats(rows, "oe3", None)
+    assert st[V1B]["wob_n"] == 40 and st[V1B]["wob_mean"] == 0.5 and st[V1B]["wob_any"] == 0.5
+    assert st[RPP]["wob_n"] == 0 and st[RPP]["wob_mean"] is None
+    assert va.ctl_stats(_rows([V1B]), "oe3", None)[V1B]["wob_n"] is None  # 기록이 없으면 모름
+
+
+def test_demo_bounds():
+    j = va.judge_cand(C1, _two([C1], {C1: {"turn": 2.9}}), {}, SC, demo=True)  # RPP 2.0 + 1.0 안
+    assert j["grade"] == "통과", j
+    j = va.judge_cand(C1, _two([C1], {C1: {"turn": 3.1}}), {}, SC, demo=True)
+    assert j["grade"] == "미달" and j["failed_items"] == ["4"]
+    j = va.judge_cand(C1, _two([C1], over={C1: (14.0,)}), {}, SC, demo=True)  # RPP 5°보다 커도 15° 안
+    assert j["grade"] == "통과"
+    j = va.judge_cand(C1, _two([C1], over={C1: (16.0,)}), {}, SC, demo=True)
+    assert j["failed_items"] == ["5"]
+    assert va.judge_cand(C1, _two([C1], {C1: {"contact": True}}), {}, SC, demo=True)["failed_items"] == ["2"]
+    assert va.judge_cand(C1, _two([C1], {C1: {"stall": 11.0}}), {}, SC, demo=True)["failed_items"] == ["3"]
+    assert va.judge_cand(C1, _two([C1], {C1: {"ok": False}}), {}, SC, demo=True)["failed_items"] == ["1"]
+    # 잰 넘김 0개면 5번 모름, RPP가 없어도 5번은 판정
+    j = va.judge_cand(C1, _two([C1], over={C1: ()}), {}, SC, demo=True)
+    assert j["grade"].startswith("판정 못 함")
+    # 4절(기존)로는 같은 회전 2.9가 미달
+    assert va.judge_cand(C1, _two([C1], {C1: {"turn": 2.9}}), {}, SC)["grade"] == "미달"
+
+
+def test_stage_v1b_and_ask_07():
+    st = _two([V1B], {V1B: {"turn": 2.5}})
+    for sc in st:
+        st[sc][V1B]["wob_mean"] = 0.2
+    cands = va.judge_all(st, {}, SC, demo=True)
+    r = va.stage_v1b(cands, st, SC)
+    assert r["pick"] == V1B and r.get("ask_07") is True, r
+    for sc in st:
+        st[sc][V1B]["wob_mean"] = 0.8
+    assert not va.stage_v1b(cands, st, SC).get("ask_07")
+    # 회전이 RPP 이하면 묻지 않음
+    st_fast = _two([V1B], {V1B: {"turn": 1.5}})
+    for sc in st_fast:
+        st_fast[sc][V1B]["wob_mean"] = 0.0
+    assert not va.stage_v1b(va.judge_all(st_fast, {}, SC, demo=True), st_fast, SC).get("ask_07")
+    st2 = _two([V1B], {V1B: {"contact": True}})
+    r2 = va.stage_v1b(va.judge_all(st2, {}, SC, demo=True), st2, SC)
+    assert r2["pick"] is None and "미달" in r2["text"]
+    assert va.stage_v1b({}, {}, SC)["text"].startswith("판정 못 함")
+
+
+def test_pick_v4():
+    def summ(pick, cand, times, turn=2.0):
+        st = {cand: {"times": times, "turn_mean": turn}} if cand else {}
+        return {"verdict": {"stage": {"pick": pick}}, "cells": {"c": {"stats": st}}}
+    v2 = summ(C1, C1, [10.0, 12.0])
+    v1b = summ(V1B, V1B, [9.0, 11.0])
+    assert va.pick_v4(v2, v1b) == V1B
+    assert va.pick_v4(summ(None, C1, [1.0]), v1b) == V1B
+    assert va.pick_v4(summ(None, None, []), summ(None, V1B, [1.0])) is None
+    # 같으면 회전, 그래도 같으면 V2 후보
+    assert va.pick_v4(summ(C1, C1, [10.0]), summ(V1B, V1B, [10.0], turn=1.0)) == V1B
+    assert va.pick_v4(summ(C1, C1, [10.0]), summ(V1B, V1B, [10.0])) == C1
+    # V3 통과가 먼저
+    assert va.pick_v4(v2, v1b, summ(A3, A3, [20.0])) == A3
