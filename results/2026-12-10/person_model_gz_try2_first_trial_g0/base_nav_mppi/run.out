@@ -1,0 +1,46 @@
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+[INFO] [1796898369.085416140] [person_gz_run]: base_nav_mppi trial 0: NAV_ABORTED 24.7 s rtf 1.00 failed ['G0']
+[INFO] [1796898388.187147628] [person_gz_run]: base_nav_mppi trial 1:  15.6 s rtf 1.00 failed []
+Traceback (most recent call last):
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 563, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 94, in main
+    return run.loop(args.trials or cell.trials)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 528, in loop
+    rec = self.trial(k, params)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 462, in trial
+    start_ok = self.teleport() or self.teleport()
+               ^^^^^^^^^^^^^^^
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 404, in teleport
+    self.wait(0.5)
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 193, in wait
+    self.spin(TICK_S)
+  File "/home/ane/ros2camp/wt/person-model-gz/tools/person_model_gz/person_run.py", line 197, in spin
+    rclpy.spin_once(self, timeout_sec=timeout)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 226, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 781, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+KeyboardInterrupt

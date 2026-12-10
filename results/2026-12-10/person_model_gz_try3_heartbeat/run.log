@@ -1,0 +1,36 @@
+2026-12-10 19:40:43 person_gz 3411844 domain 97 out /home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz repo 42b8816f exp/person-model-gz-2026-12-10
+2026-12-10 19:40:43 mppi overrides /home/ane/ros2camp/wt/person-model-gz/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz
+GZ_PARTITION=person_gz_3411844
+GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share
+GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib
+RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ROS_DISTRO=jazzy
+ROS_DOMAIN_ID=97
+ROS_PYTHON_VERSION=3
+ROS_VERSION=2
+__GLX_VENDOR_LIBRARY_NAME=nvidia
+__NV_PRIME_RENDER_OFFLOAD=1
+               total        used        free      shared  buff/cache   available
+Mem:           15801        6089        1746         123        8420        9712
+Swap:           4095        1394        2701
+2026-12-10 19:40:43 base_nav_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-10 19:41:56 base_nav_rpp: person_run exit 0, base_nav_rpp: 3 trials, 0 discarded
+2026-12-10 19:41:58 base_nav_mppi launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true nav_overrides:=/home/ane/ros2camp/wt/person-model-gz/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 fsm_controller_id:=FollowPathMPPI_G_settle_A3_e_f
+2026-12-10 19:43:22 base_nav_mppi: person_run exit 0, base_nav_mppi: 3 trials, 0 discarded
+2026-12-10 19:43:23 base_fp_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-10 19:44:34 base_fp_rpp: person_run exit 0, base_fp_rpp: 3 trials, 0 discarded
+2026-12-10 19:44:36 base_fp_mppi launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true nav_overrides:=/home/ane/ros2camp/wt/person-model-gz/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 fsm_controller_id:=FollowPathMPPI_G_settle_A3_e_f
+2026-12-10 19:45:56 base_fp_mppi: person_run exit 0, base_fp_mppi: 3 trials, 0 discarded
+2026-12-10 19:45:57 p_leave_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-10 19:46:51 p_leave_rpp: person_run exit 6, [ERROR] [1796899611.604745759] [person_gz_run]: Gazebo remove failed
+2026-12-10 19:46:52 p_leave_rpp: same failure twice G0: stop all and report
+base_nav_rpp	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+base_nav_mppi	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+base_fp_rpp	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+base_fp_mppi	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+p_leave_rpp	FAIL	2/10 discarded 0	G0:FAIL G1:FAIL G2:FAIL G3:FAIL G6:FAIL early_stop=same failure twice G0
+cells 5, failed 1, missing 0

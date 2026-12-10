@@ -1,0 +1,34 @@
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+[ERROR] [1796899587.585232027] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899588.087147797] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899588.588758953] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899589.090567092] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899589.592285816] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899590.093760604] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899590.595280591] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899591.097162991] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899594.101347513] [person_gz_run]: Gazebo remove failed
+[INFO] [1796899594.569113369] [person_gz_run]: p_leave_rpp trial 0: HEARTBEAT_LOST 5.7 s rtf 0.69 failed ['G0']
+[ERROR] [1796899601.679182415] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899602.180962983] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899602.682990548] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899603.184358171] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899603.685720453] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899604.187370740] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899604.688863030] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899605.190581546] [person_gz_run]: Gazebo set_pose_vector failed
+[ERROR] [1796899608.191840174] [person_gz_run]: Gazebo remove failed
+[INFO] [1796899608.603323037] [person_gz_run]: p_leave_rpp trial 1: HEARTBEAT_LOST 5.1 s rtf 0.67 failed ['G0']
+p_leave_rpp: early stop: same failure twice G0
+[ERROR] [1796899611.604745759] [person_gz_run]: Gazebo remove failed

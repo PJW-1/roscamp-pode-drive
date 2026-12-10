@@ -1,0 +1,565 @@
+{
+ "base_mean_s": {
+  "rpp": 13.245333333333335,
+  "mppi": 14.201333333333338
+ },
+ "cells": {
+  "base_nav_rpp": {
+   "cell": "base_nav_rpp",
+   "planned": 3,
+   "judged": 3,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G9": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_rpp/trial_2.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "pass": true
+  },
+  "base_nav_mppi": {
+   "cell": "base_nav_mppi",
+   "planned": 3,
+   "judged": 3,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G9": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_mppi/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_mppi/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_mppi/trial_2.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "pass": true
+  },
+  "base_fp_rpp": {
+   "cell": "base_fp_rpp",
+   "planned": 3,
+   "judged": 3,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G9": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_fp_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_fp_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_fp_rpp/trial_2.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "pass": true
+  },
+  "base_fp_mppi": {
+   "cell": "base_fp_mppi",
+   "planned": 3,
+   "judged": 3,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    },
+    "G9": {
+     "pass": true,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_fp_mppi/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_fp_mppi/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_fp_mppi/trial_2.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "pass": true
+  },
+  "p_leave_rpp": {
+   "cell": "p_leave_rpp",
+   "planned": 10,
+   "judged": 2,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": false,
+     "fails": 2
+    },
+    "G1": {
+     "pass": false,
+     "fails": 2,
+     "allow": 0
+    },
+    "G2": {
+     "pass": false,
+     "fails": 2,
+     "allow": 0
+    },
+    "G3": {
+     "pass": false,
+     "fails": 2,
+     "allow": 0
+    },
+    "G6": {
+     "pass": false,
+     "fails": 2,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/p_leave_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       false,
+       "missing scene_errors 8"
+      ],
+      "contact": [
+       null,
+       false
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/p_leave_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       false,
+       "missing scene_errors 8"
+      ],
+      "contact": [
+       null,
+       false
+      ]
+     }
+    }
+   ],
+   "early_stop": "same failure twice G0",
+   "pass": false
+  }
+ },
+ "missing": [
+  "p_leave_mppi",
+  "p_stay_rpp",
+  "p_stay_mppi",
+  "cart_rpp",
+  "cart_mppi",
+  "p_stay_fp_rpp",
+  "p_stay_fp_mppi",
+  "p_noroom_rpp",
+  "p_noroom_mppi",
+  "v_cut_rpp",
+  "v_cut_mppi",
+  "base_voff_nav_rpp",
+  "base_voff_nav_mppi",
+  "base_voff_fp_rpp",
+  "base_voff_fp_mppi",
+  "v_off_fp_rpp",
+  "v_off_fp_mppi",
+  "v_off_rpp",
+  "v_off_mppi",
+  "ref_off_rpp",
+  "ref_off_mppi"
+ ]
+}

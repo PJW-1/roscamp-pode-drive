@@ -1,0 +1,25 @@
+2026-12-10 19:15:32 person_gz 3317265 domain 144 out /home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz repo 6b7d64a4 exp/person-model-gz-2026-12-10
+2026-12-10 19:15:32 mppi overrides /home/ane/ros2camp/wt/person-model-gz/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz
+GZ_PARTITION=person_gz_3317265
+GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share
+GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib
+RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ROS_DISTRO=jazzy
+ROS_DOMAIN_ID=144
+ROS_PYTHON_VERSION=3
+ROS_VERSION=2
+__GLX_VENDOR_LIBRARY_NAME=nvidia
+__NV_PRIME_RENDER_OFFLOAD=1
+               total        used        free      shared  buff/cache   available
+Mem:           15801        6296        2290         110        7657        9505
+Swap:           4095        1394        2701
+2026-12-10 19:15:32 base_nav_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-10 19:15:34 base_nav_rpp: Nav2 did not come up, see /home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_rpp/launch.out
+2026-12-10 19:15:34 base_nav_rpp did not finish (rc 2), once more
+2026-12-10 19:15:34 base_nav_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-10 19:15:37 base_nav_rpp: Nav2 did not come up, see /home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/base_nav_rpp/launch.out
+2026-12-10 19:15:37 base_nav_rpp did not finish twice (rc 2): stop

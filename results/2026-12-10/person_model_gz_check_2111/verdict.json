@@ -1,0 +1,143 @@
+{
+ "base_mean_s": {
+  "rpp": null,
+  "mppi": null
+ },
+ "cells": {
+  "p_leave_rpp": {
+   "cell": "p_leave_rpp",
+   "planned": 10,
+   "judged": 2,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G2": {
+     "pass": false,
+     "fails": 1,
+     "allow": 0
+    },
+    "G3": {
+     "pass": false,
+     "fails": 2,
+     "allow": 0
+    },
+    "G6": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/../person_model_gz_check_2111/p_leave_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "min gap 0.182 m"
+      ],
+      "G2": [
+       true,
+       "side 0.008 m, ahead 0.602 m"
+      ],
+      "G3": [
+       false,
+       "PERSON_PLAN"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "detour_controllers": [
+       null,
+       [
+        "FollowPathGoal"
+       ]
+      ]
+     }
+    },
+    {
+     "file": "/home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/../person_model_gz_check_2111/p_leave_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "min gap 0.195 m"
+      ],
+      "G2": [
+       false,
+       "side 0.022 m before stopping"
+      ],
+      "G3": [
+       false,
+       "PERSON_PLAN"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "detour_controllers": [
+       null,
+       [
+        "FollowPathGoal"
+       ]
+      ]
+     }
+    }
+   ],
+   "early_stop": "same failure twice G3",
+   "prior": [],
+   "prior_fails": {},
+   "pass": false
+  }
+ },
+ "missing": [
+  "base_nav_rpp",
+  "base_nav_mppi",
+  "base_fp_rpp",
+  "base_fp_mppi",
+  "p_leave_mppi",
+  "p_stay_rpp",
+  "p_stay_mppi",
+  "cart_rpp",
+  "cart_mppi",
+  "p_stay_fp_rpp",
+  "p_stay_fp_mppi",
+  "p_noroom_rpp",
+  "p_noroom_mppi",
+  "v_cut_rpp",
+  "v_cut_mppi",
+  "base_voff_nav_rpp",
+  "base_voff_nav_mppi",
+  "base_voff_fp_rpp",
+  "base_voff_fp_mppi",
+  "v_off_fp_rpp",
+  "v_off_fp_mppi",
+  "v_off_rpp",
+  "v_off_mppi",
+  "ref_off_rpp",
+  "ref_off_mppi"
+ ]
+}

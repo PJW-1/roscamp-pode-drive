@@ -1,0 +1,24 @@
+2026-12-10 21:11:30 person_gz 3897117 domain 97 out /home/ane/ros2camp/wt/person-model-gz/results/2026-12-10/person_model_gz/../person_model_gz_check_2111 repo 5c321e03 exp/person-model-gz-2026-12-10
+2026-12-10 21:11:30 mppi overrides /home/ane/ros2camp/wt/person-model-gz/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+name, driver_version
+NVIDIA GeForce RTX 2060, 580.196.07
+GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz
+GZ_PARTITION=person_gz_3897117
+GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share
+GZ_SIM_SYSTEM_PLUGIN_PATH=/opt/ros/jazzy/lib
+RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ROS_DISTRO=jazzy
+ROS_DOMAIN_ID=97
+ROS_PYTHON_VERSION=3
+ROS_VERSION=2
+__GLX_VENDOR_LIBRARY_NAME=nvidia
+__NV_PRIME_RENDER_OFFLOAD=1
+               total        used        free      shared  buff/cache   available
+Mem:           15801        5885        2077         101        8272        9916
+Swap:           4095        1371        2724
+2026-12-10 21:11:30 p_leave_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-10 21:12:56 p_leave_rpp: person_run exit 6, p_leave_rpp: early stop: same failure twice G3
+2026-12-10 21:12:57 p_leave_rpp: same failure twice G3: stop all and report
+p_leave_rpp	FAIL	2/10 discarded 0	G0:ok G1:FAIL G2:FAIL G3:FAIL G6:FAIL early_stop=same failure twice G3
+cells 1, failed 1, missing 0
