@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# 사람 모형 Gazebo 판 사슬(잠금 차례 1번, 사용자 12-10 저녁). 두 잠금(무거운 작업 · Gazebo)을 기다려 잡고
+# 사슬이 끝날 때까지 쥔다. 1 빌드(이 작업 트리) -> 2 순수 시험 -> 3 헤드리스(test_ros_person_watch.py)
+# -> CTL/GO 기다림(판 전 Codex 검토 확인) -> 4 Gazebo 판(run_person_gz.sh) -> 두 잠금을 놓는다.
+# 1~3이 실패하거나 CTL/NO_GO가 생기면 4를 돌지 않는다. GO 뒤에도 지킬 경로가 빌드한 커밋과 같아야 4를 돈다.
+#   go.sh CTL_DIR      (CTL_DIR: 사슬 기록 go.log · 빌드 · 시험 기록과 GO 파일 자리, 저장소 밖)
+# 환경 변수: BUILD(기본 ~/gg_build/person-model-gz), HEADLESS_DOMAIN(기본 143), GZ_DOMAIN(기본 144)
+# 끝 코드: 4의 끝 코드(run_person_gz.sh), 그 전에 멈추면 2 · 8 · 9
+set -u
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+CTL=$(readlink -f "${1:?CTL_DIR}")
+BUILD=${BUILD:-$HOME/gg_build/person-model-gz}
+HD=${HEADLESS_DOMAIN:-143}
+GD=${GZ_DOMAIN:-144}
+mkdir -p "$CTL"
+LOG=$CTL/go.log
+say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+LOCK_A=$HOME/ros2camp/.heavy_run.lock
+LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
+say "두 잠금을 기다림"
+exec 8>>"$LOCK_A" 9>>"$LOCK_B"
+flock 8 && flock 9 || { say "flock 실패"; exit 2; }
+say "LOCKS TAKEN"
+finish() { flock -u 8; flock -u 9; exec 8>&- 9>&-; say "LOCKS RELEASED ($1)"; exit "$2"; }
+trap 'finish "신호로 끊김" 130' INT TERM
+
+set +u
+source /opt/ros/jazzy/setup.bash
+[ -f "$HOME/pinky_deps_ws/install/setup.bash" ] && source "$HOME/pinky_deps_ws/install/setup.bash"
+set -u
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE
+GUARD="pode sim tools interfaces"
+changed() {  # 지킬 경로에 커밋 안 된 변경이 있거나 빌드한 커밋과 다르면 그 목록
+  # shellcheck disable=SC2086
+  { git -C "$ROOT" status --porcelain -- $GUARD; git -C "$ROOT" diff --name-only "$BUILT" HEAD -- $GUARD; } | head -5
+}
+BUILT=$(git -C "$ROOT" rev-parse HEAD)
+[ -z "$(changed)" ] || finish "빌드 전 커밋 안 된 변경: $(changed | tr '\n' ' ')" 2
+
+say "1 빌드 $(git -C "$ROOT" rev-parse --short HEAD) -> $BUILD"
+( cd "$ROOT" && timeout 2400 nice -n 5 colcon build --base-paths . --build-base "$BUILD/build" \
+    --install-base "$BUILD/install" \
+    --packages-up-to fleet_gz_sim pode_fsm pode_timing_shim pode_delay_comp pode_plan_keep \
+    --cmake-args -DBUILD_TESTING=OFF ) > "$CTL/build.log" 2>&1 || finish "빌드 실패, $CTL/build.log" 2
+say "빌드 끝: $(grep -E 'Summary' "$CTL/build.log" | tail -1)"
+set +u; source "$BUILD/install/setup.bash"; set -u
+
+say "2 순수 시험"
+( cd "$ROOT/pode/pode_fsm" && PYTHONPATH=$PWD:${PYTHONPATH:-} timeout 1200 python3 -m pytest -q \
+    -p no:cacheprovider $(ls test/test_*.py | grep -v test_ros_) ) > "$CTL/test_fsm.log" 2>&1 \
+  || finish "pode_fsm 순수 시험 실패, $CTL/test_fsm.log" 2
+( cd "$ROOT" && PYTHONPATH=$ROOT/sim/fleet_gz_sim:$ROOT/tools:$ROOT/pode/pode_nav_config:$ROOT/pode/pode_nav_config/launch:${PYTHONPATH:-} \
+    timeout 1200 python3 -m pytest -q -p no:cacheprovider \
+    tools/test/test_person_model_gz.py sim/fleet_gz_sim/test/test_launch_wiring.py \
+    sim/fleet_gz_sim/test/test_one_pode_wiring.py sim/fleet_gz_sim/test/test_lidar_near.py \
+    sim/fleet_gz_sim/test/test_cmd_response.py pode/pode_nav_config/test ) > "$CTL/test_sim.log" 2>&1 \
+  || finish "sim · 도구 순수 시험 실패, $CTL/test_sim.log" 2
+say "순수 시험 끝: fsm $(tail -1 "$CTL/test_fsm.log"), sim $(tail -1 "$CTL/test_sim.log")"
+
+say "3 헤드리스(도메인 $HD)"
+( cd "$ROOT/pode/pode_fsm" && ROS_DOMAIN_ID=$HD PYTHONPATH=$PWD:${PYTHONPATH:-} timeout 1200 \
+    python3 -m pytest -q -p no:cacheprovider test/test_ros_person_watch.py ) > "$CTL/headless.log" 2>&1 \
+  || finish "헤드리스 실패, $CTL/headless.log" 2
+say "헤드리스 끝: $(tail -1 "$CTL/headless.log")"
+
+say "검토 기다림: $CTL/GO 또는 $CTL/NO_GO"
+while [ ! -e "$CTL/GO" ] && [ ! -e "$CTL/NO_GO" ]; do sleep 10; done
+[ -e "$CTL/NO_GO" ] && finish "NO_GO: $(cat "$CTL/NO_GO")" 8
+[ -z "$(changed)" ] || finish "빌드 뒤 코드가 바뀜($(changed | tr '\n' ' ')): go.sh를 다시 돌린다" 9
+OUT=$ROOT/results/$(date +%F)/person_model_gz
+say "GO: $(cat "$CTL/GO") (커밋 $(git -C "$ROOT" rev-parse --short HEAD)) -> $OUT"
+
+say "4 Gazebo 판(도메인 $GD)"
+bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$OUT"
+rc=$?
+say "Gazebo 판 끝 rc $rc"
+cp "$CTL"/go.log "$CTL"/test_*.log "$CTL"/headless.log "$OUT"/ 2>/dev/null
+finish "모두 끝 (판 rc $rc)" "$rc"
