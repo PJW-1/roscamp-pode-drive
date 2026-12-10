@@ -39,7 +39,14 @@ def lines(path: Path) -> list[dict]:
 
 def full(vals: list) -> bool:
     """판정에 쓰는 값이 판마다 모두 있고 유한한 수인가(N판 이상)."""
-    return len(vals) >= N and all(isinstance(v, (int, float)) and math.isfinite(v) for v in vals)
+    return len(vals) >= N and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                                  for v in vals)
+
+
+def distinct(rows: list[dict], key=lambda x: x.get("run")) -> bool:
+    """판마다 이름이 있고 같은 판이 두 번 들어 있지 않은가."""
+    names = [key(x) for x in rows]
+    return all(n is not None for n in names) and len(set(names)) == len(names)
 
 
 def worst_max(vals: list):
@@ -54,7 +61,9 @@ def g4(r: Path) -> dict:
     runs = lines(r / "g4" / "judge.jsonl")
     valid = [x for x in runs if x.get("verdict") in ("PASS", "FAIL")]
     times = [((x.get("record") or {}).get("orders") or {}).get("duration_s") for x in valid]
-    return {"original": None if len(valid) < N else all(x["verdict"] == "PASS" for x in valid),
+    # 무효 판(INVALID)만 빼고, 판정 값이 없거나 모르는 판 · 같은 판 두 번은 장면을 판정 불가로 만든다
+    odd = any(x.get("verdict") not in ("PASS", "FAIL", "INVALID") for x in runs) or not distinct(valid)
+    return {"original": None if len(valid) < N or odd else all(x["verdict"] == "PASS" for x in valid),
             "failed_original": any(x["verdict"] == "FAIL" for x in valid),
             "values": {"time_s": times}, "worst": {"time_s": worst_max(times)}, "valid": len(valid)}
 
@@ -65,7 +74,8 @@ def lap(r: Path) -> dict:
     done = [(x.get("facts") or {}).get("lap_done") for x in valid]
     cover = [(x.get("facts") or {}).get("coverage_truth") for x in valid]
     # 무효 판(invalid, 실시간 비 미달)만 빼고, 판정 불가 · 판정 값이 없거나 모르는 판은 장면을 판정 불가로 만든다
-    undetermined = any(x.get("verdict") not in ("pass", "fail", "invalid") for x in runs)
+    undetermined = (any(x.get("verdict") not in ("pass", "fail", "invalid") for x in runs)
+                    or not distinct(valid, key=lambda x: (x.get("facts") or {}).get("run")))  # rs_judge는 facts.run에 적음
     return {"original": None if len(valid) < N or undetermined else all(x["verdict"] == "pass" for x in valid),
             "failed_original": any(x["verdict"] == "fail" for x in valid),
             "values": {"lap_done_s": done, "cover": cover},
@@ -78,7 +88,8 @@ def h4(r: Path) -> dict:
     runs = [x for x in found if not x.get("summary")]
     o_in = [x.get("cleaner_o_in_s") for x in runs]
     verdict = total and total.get("verdict")
-    return {"original": None if verdict not in ("pass", "fail") or len(runs) < N else verdict == "pass",
+    return {"original": None if verdict not in ("pass", "fail") or len(runs) < N or not distinct(runs)
+            else verdict == "pass",
             "failed_original": verdict == "fail",
             "values": {"o_in_s": o_in}, "worst": {"o_in_s": worst_max(o_in)}, "valid": len(runs)}
 
@@ -90,7 +101,7 @@ def cart(r: Path) -> dict:
     times = [x.get("time_s") for x in runs]
     verdict = total and total.get("verdict")
     original = {"통과": True, "실패": False}.get(verdict)
-    if original is True and len(runs) < N:
+    if original is True and (len(runs) < N or not distinct(runs, key=lambda x: (x.get("cell"), x.get("run")))):
         original = None
     return {"original": original, "failed_original": verdict == "실패",
             "values": {"time_s": times}, "worst": {"time_mean_s": mean_all(times)}, "valid": len(runs)}
@@ -168,7 +179,7 @@ def judge(scene: str, r: Path, base_r: Path | None) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", type=Path)
-    ap.add_argument("--scene", nargs="*", default=["cart", "lap", "g4", "h4"])
+    ap.add_argument("--scene", nargs="+", choices=sorted(READ), default=["cart", "lap", "g4", "h4"])
     ap.add_argument("--base", type=Path)
     ap.add_argument("--json", type=Path)
     a = ap.parse_args(argv)
