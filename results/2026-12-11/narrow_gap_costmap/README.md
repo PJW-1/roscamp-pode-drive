@@ -59,17 +59,17 @@
 
 [확정] 셋째 판(3_on)에서 세 로봇의 pode_fsm이 모두 "process has died … exit code -2"로 기록됐다(`gazebo/h4/3_on/launch_end.txt`). 셋 다 판이 끝나는 순간이다. 원본 H4 실행기(`results/2026-12-02/cleaner_h4/gz/run_h4.sh:100-104`, 이 회귀의 `scripts/h4/run_h4.sh`도 같은 셈)는 출고 8건과 청소 한 바퀴가 끝나면 "stop: ships 8, laps 1"을 적고 launch의 프로세스 묶음 전체에 SIGINT를 보낸다. 3_on의 `run_meta.txt`에 그 줄이 있고, launch.log에서 "user interrupted with ctrl-c (SIGINT)"가 세 번 찍힌 뒤 pode_fsm 셋이 -2(SIGINT)로 끝났다.
 
-[확정] 첫째 · 둘째 판은 실행기가 끊기 전에 launch가 스스로 끝났다("launch exit 1 after 329 s · 325 s", stop 줄 없음). 이때 pode_fsm 셋은 "finished cleanly"다. 셋째 판은 실행기 멈춤 조건이 먼저 찼다. 원본 12-02 판에서도 이 멈춤은 정상 경로다(`results/2026-12-02/cleaner_h4/gz/summary_h4.json`의 4_on 등, `remeasure/gz/run_meta_2_on.txt`).
+[확정] 첫째 · 둘째 판은 실행기가 끊기 전에 launch가 스스로 끝났다("launch exit 1 after 329 s · 325 s", stop 줄 없음, `gazebo/h4/*/run_meta.txt`). 이때 pode_fsm 셋과 fleet_check는 "finished cleanly"다(`gazebo/h4/1_on/launch_end.txt` · `2_on/launch_end.txt`, launch.log 전체에서 뽑음). 셋째 판은 실행기 멈춤 조건이 먼저 찼다. 원본 12-02 판에서도 이 멈춤은 정상 경로다(`results/2026-12-02/cleaner_h4/gz/summary_h4.json`의 4_on 등, `remeasure/gz/run_meta_2_on.txt`).
 
-[확정] 같은 모양(launch가 SIGINT로 끊긴 판에서 pode_fsm -2)은 이 costmap 이전 코드의 판에서도 나왔다: 12-07 `cleaner_yield_gz_s1/fleet8_baseline_1` · `loc_trust_gz/a1` · `b1`, 12-10 `rs1210/lap_off_1` · `rs1210b/cartw_new_2` 등(WSL `~/gz_runs`). 이번 큐의 청소 한 바퀴 lap_main_1(-2) · lap_main_2(-6)도 끊는 순간에 pode_fsm이 그렇게 끝났다. 청소 한 바퀴의 원래 기준에는 이 항목이 없다.
+[확정, 근거는 WSL 원자료에서 뽑아 옮김] 같은 모양(launch가 SIGINT로 끊긴 판에서 pode_fsm -2)은 이 costmap 이전 코드의 판에서도 나왔다: 12-07 `cleaner_yield_gz_s1/fleet8_baseline_1` · `loc_trust_gz/a1` · `b1`, 12-10 `rs1210/lap_off_1` · `rs1210b/cartw_new_2` 등. WSL `~/gz_runs` 아래 pode_fsm이 -2로 끝난 판 50개는 모두 launch.log에 "user interrupted"가 있다(`gazebo/old_runs_pode_fsm_exit2.txt`). 이번 큐의 청소 한 바퀴 lap_main_1(-2) · lap_main_2(-6)도 끊는 순간에 pode_fsm이 그렇게 끝났다(`gazebo/lap/pode_fsm_end.txt`). 청소 한 바퀴의 원래 기준에는 이 항목이 없다.
 
-[확정] 3_on에는 `safety.json` · `summary.json` · `events.csv`가 없다. fleet_check도 같은 SIGINT로 -2로 끝나 끝날 때 쓰는 파일을 남기지 못했다. 그래서 G4 판정기의 near · min_gap이 비었다. near는 이 회귀에서 기록만 하므로 판정에는 영향이 없다.
+[확정] 3_on 원자료 폴더에는 `safety.json` · `summary.json` · `events.csv`가 없고, 1_on · 2_on에는 있다(`gazebo/h4/run_files.txt`). 3_on의 fleet_check는 -2로 끝났다(`gazebo/h4/3_on/launch_end.txt`). 그래서 G4 판정기의 near · min_gap이 비었다. near는 이 회귀에서 기록만 하므로 판정에는 영향이 없다. [추측] fleet_check가 SIGINT로 끊겨 끝날 때 쓰는 파일을 남기지 못한 것으로 보인다.
 
 [추측] 이 죽음은 실행기가 판을 끊는 방식에서 생긴 것이고, costmap 설정(nav 매개변수 · 지도)과는 관계가 없다. pode_fsm 코드는 이번 변경에 없다. 다만 "pode_fsm 죽음 0"은 판 전에 커밋한 H4 항목이고(`criteria.md` 1절), 이 셈은 실행기가 끊은 죽음과 실제 죽음을 가리지 않는다. 그 항목을 판 전에 더할 때 이 경로를 보지 못한 것은 기준을 만든 쪽(창 3)의 실수다. 결과를 본 뒤 기준을 바꾸지 않으므로 판정은 불합격 그대로다.
 
 ### 사용자가 정할 것
 
-1. 셋째 판의 pode_fsm 죽음을 실행기가 판을 끊을 때 생긴 것으로 보고 이 결과로 main 병합을 승인할지. 병합하면 feat 브랜치를 그대로 main에 넣고(main이 2c2475de6 그대로면 빨리 감기), 창 1 · 창 2의 Gazebo(잠금 2 ~ 8번)가 풀린다.
+1. 셋째 판의 pode_fsm 죽음을 실행기가 판을 끊을 때 생긴 것으로 보고 이 결과로 개인 레포(pode-drive) main 병합을 승인할지. 승인하면 이 브랜치를 pode-drive main에 넣고, 창 1 · 창 2의 Gazebo(잠금 2 ~ 8번)가 풀린다. 팀 레포의 `dev` → `main` 규칙(`docs/브랜치_운영_안내.md`)은 팀 저장소 규칙이라 여기에는 걸리지 않으며, 팀 레포에는 아무것도 올리지 않는다.
 2. 아니면 H4 실행기가 판을 끝내는 방법을 바꾼 뒤(예: 묶음 전체가 아니라 launch 프로세스에만 SIGINT를 보내 launch가 자식을 차례로 끄게 함) H4 3판을 다시 돌릴지. 이것은 판 전 기준 · 도구를 바꾸는 일이라 사용자 승인이 필요하다.
 3. H4 진열대 틈 2.4 mm(셋째 판)를 실물 시연 전에 따로 볼지. 기준(0 초과)은 지났다.
 

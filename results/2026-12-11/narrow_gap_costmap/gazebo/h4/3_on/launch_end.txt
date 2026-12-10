@@ -1,21 +1,7 @@
-[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
-[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
-[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
-[INFO] [parameter_bridge-2]: process has finished cleanly [pid 175570]
-[ERROR] [fake_arm_node-22]: process has died [pid 176883, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fake_robots/lib/fake_robots/fake_arm_node --ros-args -r __node:=fake_arm_ship --params-file /tmp/launch_params_z2v3s_he'].
-[INFO] [robot_state_publisher-8]: process has finished cleanly [pid 175635]
-[INFO] [robot_state_publisher-13]: process has finished cleanly [pid 175653]
-[ERROR] [scan_filter-16]: process has died [pid 175676, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/pode_scan_filter/lib/pode_scan_filter/scan_filter --ros-args --log-level warn --ros-args -r __node:=scan_filter -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_znjcb4hk -r /tf:=tf -r /tf_static:=tf_static'].
-[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 175571]
-[ERROR] [fake_workcell_node-21]: process has died [pid 176882, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fake_robots/lib/fake_robots/fake_workcell_node --ros-args -r __node:=fake_workcell --params-file /tmp/launch_params__zp01w7r'].
-[ERROR] [fake_central_node-23]: process has died [pid 176884, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fake_robots/lib/fake_robots/fake_central_node --ros-args -r __node:=fake_central --params-file /tmp/launch_params_l61l1j1l'].
-[ERROR] [fake_bridge_node-24]: process has died [pid 176885, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fake_robots/lib/fake_robots/fake_bridge_node --ros-args -r __node:=fake_bridge --params-file /tmp/launch_params_aq2eo_e0'].
-[ERROR] [scenario_monitor_node-26]: process has died [pid 176890, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fake_robots/lib/fake_robots/scenario_monitor_node --ros-args -r __node:=scenario_monitor --params-file /tmp/launch_params_l6gt_cd9'].
-[ERROR] [fleet_check-25]: process has died [pid 176889, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fleet_gz_sim/lib/fleet_gz_sim/fleet_check --ros-args -r __node:=fleet_check --params-file /tmp/launch_params_i6z0bxte'].
-[ERROR] [pode_fsm_node-17]: process has died [pid 175678, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode3 --params-file /tmp/launch_params_ilmj4_a9 -r /pode3/dock:=/pode3/dock_fsm -r /tf:=tf -r /tf_static:=tf_static'].
-[ERROR] [pode_fsm_node-12]: process has died [pid 175646, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode2 --params-file /tmp/launch_params_qw1ryzj8 -r /pode2/dock:=/pode2/dock_fsm -r /tf:=tf -r /tf_static:=tf_static'].
-[ERROR] [pode_fsm_node-7]: process has died [pid 175622, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode1 --params-file /tmp/launch_params_ful3yg0a -r /pode1/dock:=/pode1/dock_fsm -r /tf:=tf -r /tf_static:=tf_static'].
-[INFO] [scan_filter-11]: process has finished cleanly [pid 175640]
-[ERROR] [fleet_manager_node-20]: process has died [pid 176881, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fleet_manager/lib/fleet_manager/fleet_manager_node --record /home/pjw/gz_runs/ngc1211/h4/3_on/fleet_record.jsonl --ros-args -r __node:=fleet_manager --params-file /tmp/launch_params_a5qf8r8c'].
-[INFO] [scan_filter-6]: process has finished cleanly [pid 175612]
-[ERROR] [sim_stand_in-18]: process has died [pid 175689, exit code -2, cmd '/home/pjw/gg_build/ngc1211/new/src/install/fleet_gz_sim/lib/fleet_gz_sim/sim_stand_in --ros-args -r __node:=sim_stand_in --params-file /tmp/launch_params_bu8bjri6'].
+550:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+551:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+552:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+567:[ERROR] [fleet_check-25]: process has died [pid 176889, exit code -2]
+568:[ERROR] [pode_fsm_node-17]: process has died [pid 175678, exit code -2]
+569:[ERROR] [pode_fsm_node-12]: process has died [pid 175646, exit code -2]
+570:[ERROR] [pode_fsm_node-7]: process has died [pid 175622, exit code -2]
