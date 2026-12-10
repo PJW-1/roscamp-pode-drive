@@ -9,7 +9,7 @@ R은 run_all.sh의 판 폴더(R/g4/judge.jsonl, R/h4/judge.jsonl, R/lap/analysis
   fail_original 원래 기준을 어김(옛 main 판으로 구제하지 않음)
   fail_bound    원래 기준은 합격이나 시간 · 덮음이 기존 값 허용 범위를 넘음(옛 main 3판과 견줘야 함)
   undetermined  판이 모자라거나, 판정 불가인 판이 있거나, 판정에 쓰는 값이 빠진 판이 있음
---base를 주면 fail_bound 장면을 옛 main 판(같은 구조의 폴더, 유효 판 3개 · 값이 모두 있어야 함)과 같은 허용 범위로 다시 본다.
+--base를 주면 fail_bound 장면을 옛 main 판(같은 구조의 폴더, 판정 불가가 아니고 유효 판 3개 · 값이 모두 있어야 함)과 같은 허용 범위로 다시 본다.
 끝 코드: 0 모두 pass, 4 fail_original 있음, 5 fail_bound만 있음(--base 없이), 3 undetermined 있음(4가 우선) 또는 입력을 읽지 못함.
 허용 범위는 criteria.md 2절 표에 적은 값과 (기존 값 × 1.05) 가운데 더 엄격한 쪽이다.
 """
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import traceback
 from pathlib import Path
@@ -37,8 +38,8 @@ def lines(path: Path) -> list[dict]:
 
 
 def full(vals: list) -> bool:
-    """판정에 쓰는 값이 판마다 모두 있는가(N판 이상)."""
-    return len(vals) >= N and all(v is not None for v in vals)
+    """판정에 쓰는 값이 판마다 모두 있고 유한한 수인가(N판 이상)."""
+    return len(vals) >= N and all(isinstance(v, (int, float)) and math.isfinite(v) for v in vals)
 
 
 def worst_max(vals: list):
@@ -60,11 +61,11 @@ def g4(r: Path) -> dict:
 
 def lap(r: Path) -> dict:
     runs = lines(r / "lap" / "analysis_lap_main.jsonl")
-    judged = [x for x in runs if x.get("verdict") in ("pass", "fail", "undetermined")]
-    valid = [x for x in judged if x["verdict"] in ("pass", "fail")]
+    valid = [x for x in runs if x.get("verdict") in ("pass", "fail")]
     done = [(x.get("facts") or {}).get("lap_done") for x in valid]
     cover = [(x.get("facts") or {}).get("coverage_truth") for x in valid]
-    undetermined = any(x["verdict"] == "undetermined" for x in judged)
+    # 무효 판(invalid, 실시간 비 미달)만 빼고, 판정 불가 · 판정 값이 없거나 모르는 판은 장면을 판정 불가로 만든다
+    undetermined = any(x.get("verdict") not in ("pass", "fail", "invalid") for x in runs)
     return {"original": None if len(valid) < N or undetermined else all(x["verdict"] == "pass" for x in valid),
             "failed_original": any(x["verdict"] == "fail" for x in valid),
             "values": {"lap_done_s": done, "cover": cover},
@@ -150,7 +151,7 @@ def judge(scene: str, r: Path, base_r: Path | None) -> dict:
         base = READ[scene](base_r)
         res["base_values"] = base["values"]
         res["base_valid_runs"] = base["valid"]
-        if base["valid"] < N or any(v is None for v in base["worst"].values()):
+        if base["original"] is None or base["valid"] < N or any(v is None for v in base["worst"].values()):
             res["base_result"] = "base runs missing or incomplete"
             res["result"] = "undetermined"
             return res

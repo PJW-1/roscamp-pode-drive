@@ -100,3 +100,28 @@ def test_a_broken_input_is_undetermined_not_a_crash(tmp_path):
     p.parent.mkdir(parents=True)
     p.write_text("{not json\n", encoding="utf-8")
     assert regress.main([str(tmp_path), "--scene", "g4"]) == 3
+
+
+def test_an_undetermined_base_cannot_rescue(tmp_path):
+    new, base = tmp_path / "new", tmp_path / "base"
+    put(new, "lap/analysis_lap_main.jsonl", [lap_row(done=140.0)] * 3)
+    put(base, "lap/analysis_lap_main.jsonl", [lap_row(done=139.0)] * 3 + [lap_row(verdict="undetermined")])
+    assert regress.judge("lap", new, base)["result"] == "undetermined"
+    put(new, "h4/judge.jsonl", h4_rows(o_in=(97.0, 80.0, 80.0)))
+    put(base, "h4/judge.jsonl", h4_rows(o_in=(96.0, 80.0, 80.0))[:-1])  # 종합 줄 없음
+    assert regress.judge("h4", new, base)["result"] == "undetermined"
+
+
+def test_a_lap_row_without_a_known_verdict_is_undetermined(tmp_path):
+    put(tmp_path, "lap/analysis_lap_main.jsonl", [lap_row()] * 3 + [{"facts": {}}])
+    assert regress.judge("lap", tmp_path, None)["result"] == "undetermined"
+    put(tmp_path, "lap/analysis_lap_main.jsonl", [lap_row()] * 3 + [lap_row(verdict="odd")])
+    assert regress.judge("lap", tmp_path, None)["result"] == "undetermined"
+
+
+def test_a_non_finite_value_is_undetermined(tmp_path):
+    p = tmp_path / "g4" / "judge.jsonl"
+    p.parent.mkdir(parents=True)
+    p.write_text('{"verdict": "PASS", "record": {"orders": {"duration_s": 220.0}}}\n' * 2
+                 + '{"verdict": "PASS", "record": {"orders": {"duration_s": NaN}}}\n', encoding="utf-8")
+    assert regress.judge("g4", tmp_path, None)["result"] == "undetermined"
