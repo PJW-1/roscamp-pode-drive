@@ -77,4 +77,19 @@
 
 ## 판 전 확인(이 브랜치, 12-11)
 
-빌드 `~/gg_build/pm1211`(go.sh 1~3단계를 잠금 · Gazebo 없이 손으로, 헤드리스 도메인 143 · LOCALHOST).
+빌드 `~/gg_build/pm1211`(go.sh 1~3단계를 잠금 · Gazebo 없이 손으로, 헤드리스 도메인 143 · LOCALHOST). 병합 `114fe064`에서 12-11 02:46~02:54:
+
+| 단계 | 결과 |
+|---|---|
+| 빌드(`--packages-up-to fleet_gz_sim pode_fsm pode_timing_shim pode_delay_comp pode_plan_keep`) | 14 packages finished |
+| pode_fsm 순수 전체(`test_ros_` 제외) | 745 passed, 1 xfailed(판 1 다시 돌리기, 위 설명) |
+| 그중 사람 시험(`test_person_watch` · `test_person_ros` · `test_person_replay_1210`) | 86 passed, 1 xfailed |
+| sim · 도구 순수(go.sh 2단계와 같은 목록, 사람 판정 도구 시험 포함) | 481 passed |
+| 헤드리스 `test_ros_person_watch.py`(`docs/person_model_headless_2026-12-10.md` 1절 10개) | 10 passed (95.0 s) |
+
+헤드리스 로그의 폭 줄(예): `PERSON_STOP kind=person along=0.64 at=(0.35,2.35) width=0.12`,
+`PERSON_RESUME kind=person after=1.6s width=0.12`, `PERSON_STOP kind=person along=0.57 at=(0.35,2.33) by=lidar`.
+헤드리스는 고정 경로 · 가짜 Nav2(Nav2 길 `plan`을 내지 않음)라 넓힌 폭 0.27 m 줄은 나오지 않는다. 0.27 m 줄은 순수 시험이 본다.
+
+고치기 전 코드(`9691913c`)에 새 시험을 돌리면 7개가 실패했다(12-11 02:3x): 폭 0.12 m로 다시 가기, STOP 줄 폭, 멀어지는 사람 미룸 둘,
+파라미터 선언, 판 0 다시 돌리기, 판 1 미룸 시각. 검토 반영 시험(재시도 · 카트 · 라이다 · 우회 실패)도 각각 고치기 전에 실패를 확인했다.
