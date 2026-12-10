@@ -14,6 +14,7 @@
 #   HOLD_MAX_S  HOLD_FILE을 기다리는 최대 초(1800, 넘으면 놓음). 사슬을 시작할 때 옛 HOLD_FILE은 지운다
 #   GATE_CMD    칸이 끝날 때마다(일찍 끝난 칸 · 다시 시작할 때 이미 끝난 칸도) "GATE_CMD 칸"을 돌린다(기준 11.5 · 11.6절).
 #               0 = 뒤 칸을 돈다(GATE_SKIP_FILE에 적힌 칸은 건너뜀), 0이 아니면 뒤 칸을 돌지 않고 끝낸다(잠금 쥠은 HOLD_FILE대로)
+#   BENCH_BAG_REGEX 칸 bag에 남길 토픽 정규식(비우지 않으면 그 값, 기본은 아래 export 줄)
 #   NEXT_HOLDER 우선 모드에서 HOLD_FILE 뒤 잠금을 놓을 때 알리는 다음 차례(chain.log "hold: v2 holder released both locks")
 #   FOREIGN_MAX_S 우선 모드에서 잠금을 잡은 뒤 남의 Gazebo가 끝나기를 기다리는 최대 초(900, 넘으면 놓고 멈춤)
 set -u
@@ -40,7 +41,7 @@ LOCK_A=$HOME/ros2camp/.heavy_run.lock
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072
 export ODOM_HZ=30 ANGULAR_ACCEL=20
-export BENCH_BAG_REGEX='^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'
+export BENCH_BAG_REGEX=${BENCH_BAG_REGEX:-'^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'}
 export GZ_CHAIN=mppiv2_$$ GZ_GUARD_DIR=$V2_ROOT/guard
 export GZ_MIN_WSL_MB=4500 GZ_WATCH_WSL_MB=1500 GZ_PRE_TRIES=10 GZ_PRE_WAIT_S=60
 unset GIT_DIR GIT_WORK_TREE
