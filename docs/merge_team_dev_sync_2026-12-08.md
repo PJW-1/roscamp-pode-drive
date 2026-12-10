@@ -206,6 +206,7 @@ G1 ~ G4 모두 지킴. 0.6절대로 개인 `main`을 이 브랜치 끝으로 fas
 - **함정(다음 동기화 때도 볼 것):** 12-05 1.5 병합은 공통 조상이 없어 충돌을 개인 판으로 풀었다. 그때 팀 쪽에만 있던 PJW-1 수정(`tools/real_pode/README.md` 실물 지도 경로 `3f284b3f`, `test_nav2_launch.py`의 회피 파일 확인, `pc.launch.py` 기본 시나리오 `real_three_orders`)이 개인 `main`에서 빠졌다. 그래서 개인 판을 통째로 복사하면 팀 판이 옛 내용으로 돌아간다.
 - 그래서 파일마다 "팀 판과 가장 가까운 개인 판"을 바탕으로 3방향 병합해(바탕, 팀 `dev`, 개인 판) 팀 쪽에만 있는 내용을 살렸다(`8743dc4`).
 - 개인 `main`에는 위 팀 쪽 수정이 아직 없다. 다음 개인 쪽 정리에서 들여올 것.
+  - **2026-12-09 들여옴**(`chore/team-only-fixes-2026-12-09`): `pc.launch.py` 기본 시나리오 `real_three_orders`, `test_nav2_launch.py`의 회피 파일 확인(팀 판 그대로), `pode/pode_nav_config/README.md`의 실물 키트 지도 경로. `tools/real_pode/README.md`의 "지도 도구는 팀 레포에 없다" 문장은 개인 저장소에는 도구가 있으므로 들여오지 않았다.
 
 ### 3.2 넣지 않은 것
 

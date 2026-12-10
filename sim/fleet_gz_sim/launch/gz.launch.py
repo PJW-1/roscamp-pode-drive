@@ -47,8 +47,8 @@ ARGS = {
     "fleet_params_file": ("", "관제 파라미터 파일. 비우면 설치된 fleet_params.yaml, 경로 없는"
                               " 이름이면 fleet_core/data/<이름>.yaml"),
     "monitor": ("true", "시나리오 판정. 끝나면 launch를 끝낸다"),
-    "fake_bridge": ("true", "가짜 central과 함께 브리지 대역(Hello · ReportTrip)을 띄운다."
-                            " 진짜 브리지를 따로 띄울 때는 false"),
+    "fake_bridge": ("true", "가짜 central과 함께 브리지 대역(Hello · ReportTrip ·"
+                            " /system/mode TEST)을 띄운다. 진짜 브리지를 따로 띄울 때는 false"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)."
                       " 비면 장애물 없음. d2_yard_express는 마당 하나, 급행 하나"),
     "sim_dock_stub": ("false", "true면 시뮬 전용 도킹 대역: 도크 지점 근처면 몇 초 뒤 성공."

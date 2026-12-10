@@ -1140,8 +1140,8 @@ class Cleaning:
     def _clean_make_way(self, m, other, why: str) -> bool:
         """청소 로봇 m을 운반 로봇 other의 길에서 비키게 한다. 비켰거나 비키러 가면 True."""
         job, now, p = self._cleaners[m.name], self._clock(), self.params
-        if not self.running or not m.available or self._localizing(m):
-            return False
+        if not self.running or not m.available or m.mode_wait or self._localizing(m):
+            return False  # 모드가 맞기 전 청소 로봇에는 비킬 goal도 내지 않는다 (RQ-F2)
         if job.stage not in (LINES, BACK, EDGE):
             return False
         if (job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK, BOX_BACK)
@@ -1918,6 +1918,8 @@ class Cleaning:
 
     # ---- 보내기 ----
     def _clean_send(self, m, job, leg) -> None:
+        if m.mode_wait:
+            return  # 모드가 맞기 전에는 청소 goal을 내지 않는다. 맞은 뒤 다음 차례에 다시 고른다 (RQ-F2)
         goal_id = self._next_goal_id()
         job.box_quit = False
         self._tuck_drop(job)
@@ -2155,8 +2157,8 @@ class Cleaning:
             # 보고만 잠시 남은 것(hold): 진행점이 나아갔으니 기다림을 끝낸다
             job.blocked_since, job.blocked_at = now, s
             return
-        if now - job.blocked_since < self.params.clean_blocked_s:
-            return
+        if now - job.blocked_since < self.params.clean_blocked_s or m.mode_wait:
+            return  # 모드가 맞기 전에는 우회 goal을 내지 않고 그대로 기다린다 (RQ-F2)
         self._clean_cancel(m, job)
         why = f"blocked for {self.params.clean_blocked_s:.0f} s"
         if leg.kind == LINE:

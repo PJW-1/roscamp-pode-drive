@@ -1,9 +1,15 @@
-"""FakeBridge: 브리지 대역. 시험과 골라 쓰는 실행에서 Hello와 Report*를 받기만 한다."""
+"""FakeBridge: 브리지 대역. 시험과 골라 쓰는 실행에서 Hello와 Report*를 받기만 한다.
+
+브리지처럼 켜질 때 운영 모드(/system/mode, 파라미터 system_mode, 기본 TEST)를 한 번 낸다.
+관제는 모드를 받기 전에는 배정을 닫는다(RQ-F2). 비우면 내지 않는다.
+"""
 from __future__ import annotations
 
 import threading
 
 import rclpy
+from fleet_core.common.contract import to_ros_qos
+from fleet_interfaces.msg import SystemMode
 from fleet_interfaces.srv import (
     CheckStock,
     Hello,
@@ -17,10 +23,18 @@ from rclpy.node import Node
 from fake_robots.common import load_contract_param
 
 
+def check_mode(mode: str) -> str:
+    """system_mode 파라미터: TEST, NORMAL, 또는 빈 값(내지 않음)."""
+    if mode not in ("", SystemMode.MODE_TEST, SystemMode.MODE_NORMAL):
+        raise ValueError(f"system_mode must be TEST, NORMAL or empty, not {mode!r}")
+    return mode
+
+
 class FakeBridgeNode(Node):
     def __init__(self, parameter_overrides=None, **kwargs):
         super().__init__("fake_bridge", parameter_overrides=parameter_overrides, **kwargs)
-        name = load_contract_param(self).name
+        contract = load_contract_param(self)
+        name = contract.name
         self._lock = threading.Lock()
         self._epochs: dict[str, int] = {}  # boot_id -> epoch. 같은 boot_id는 같은 epoch
         self._last_n: dict[str, tuple[int, int]] = {}  # trip_id -> 반영한 (epoch, n)
@@ -42,6 +56,13 @@ class FakeBridgeNode(Node):
         self.create_service(ReportEvent, name("report_event"), self._report_event)
         self.create_service(ReportCommand, name("report_command"), self._report_command)
         self.create_service(CheckStock, name("check_stock"), self._check_stock)
+        self.declare_parameter("system_mode", SystemMode.MODE_TEST)
+        mode = check_mode(self.get_parameter("system_mode").value)
+        self._mode_pub = None
+        if mode:  # LATCHED: 늦게 뜬 관제도 받는다
+            self._mode_pub = self.create_publisher(
+                SystemMode, name("system_mode"), to_ros_qos(contract.qos("system_mode")))
+            self._mode_pub.publish(SystemMode(mode=mode, stamp=self.get_clock().now().to_msg()))
 
     def _hello(self, request, response):
         with self._lock:

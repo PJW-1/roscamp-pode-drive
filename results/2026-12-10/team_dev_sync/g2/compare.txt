@@ -1,0 +1,23 @@
+main: 6553 tests (full run) {'passed': 6508, 'skipped': 44, 'failed': 1}
+team: 4701 tests (full run) {'passed': 4683, 'skipped': 17, 'failed': 1}
+merged: 6686 tests (full run) {'passed': 6641, 'skipped': 44, 'failed': 1}
+
+merged tests that failed at least once: 1
+  BASE-ALSO  service_bridge::<run>::exit code  merged 1/1  main 1/1  team 1/1
+
+in main but not in merged: 7
+  fake_robots::test.test_ros_workcell::test_force_on_one_arm_needs_the_test_mode_and_shows_in_its_state
+  fake_robots::test.test_ros_workcell::test_with_the_mode_gate_a_fill_before_set_mode_aborts_with_mode_mismatch
+  fleet_core::test.test_contract::test_the_contract_is_version_1_6
+  fleet_manager::test.test_mode_wiring::test_a_fill_goes_at_once_while_the_system_mode_is_unknown
+  fleet_manager::test.test_node_wiring::test_a_robot_that_refuses_the_mode_gets_no_new_trip
+  fleet_manager::test.test_node_wiring::test_nothing_is_asked_before_the_system_mode_comes
+  fleet_manager::test.test_node_wiring::test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working
+
+in team but not in merged: 3
+  pode_nav_config::test.test_nav_config::test_the_mppi_limits_match_isaac_and_gazebo
+  pode_nav_config::test.test_nav_config::test_the_mppi_limits_match_the_goal_controller
+  pode_nav_config::test.test_nav_config::test_the_real_mppi_values_are_the_sim_l1_block
+
+MERGED-ONLY: 0
+G2 PASS
