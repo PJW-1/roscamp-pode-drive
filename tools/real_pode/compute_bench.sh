@@ -90,7 +90,7 @@ nav2=$(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/nav2_params
 bench=$(ros2 pkg prefix pode_compute_bench)/lib/pode_compute_bench
 echo "결과 폴더 $out (약 $(( (WARMUP + N) * 6 / 20 + (WARMUP + N) * 2 / 10 + 30 )) 초)"
 set +e
-"$bench/compute_bench" --nav2-params "$nav2" --map "$here/maps/arena_v7_a.yaml" --out "$out" \
+"$bench/compute_bench" --nav2-params "$nav2" --map "$here/maps/arena_v7_a1.yaml" --out "$out" \
   --n "$N" --warmup "$WARMUP" > "$out/bench.log" 2>&1
 code=$?
 set -e
