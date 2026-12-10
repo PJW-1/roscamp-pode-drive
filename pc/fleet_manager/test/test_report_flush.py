@@ -273,3 +273,30 @@ def test_command_result_without_request_id_is_kept_locally_only():
     FleetManagerNode._flush_reports(node, 0.1)
     assert len(node.command_reports) == 1
     assert node._report_clients[COMMAND].requests == []
+
+
+# ---- RQ-F1 · C-01 ③: ReportTrip 답의 reason ----
+def _trip_answered(response):
+    node = report_node()
+    seen = []
+    node._dispatch = lambda command, now: seen.append((command.level, command.code, command.source))
+    hello(node)
+    FleetManagerNode._dispatch(node, ReportTripCmd("T-1", "pode1", "ASSIGNED", {}, {}), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], response)
+    return node, seen
+
+
+def test_a_report_from_another_epoch_is_an_error_event():
+    node, seen = _trip_answered(
+        ReportTrip.Response(accepted=True, result="LATE_REPORT", reason="STALE_EPOCH"))
+    assert seen == [("ERROR", "STALE_EPOCH", "pode1")]
+    FleetManagerNode._flush_reports(node, 5.0)
+    assert len(node._report_clients[TRIP].sent) == 1, "accepted: not sent again"
+
+
+@pytest.mark.parametrize("reason", ["", "NOT_ALLOWED", "INVALID_REPORT"])
+def test_other_late_reports_raise_no_error_event(reason):
+    _, seen = _trip_answered(
+        ReportTrip.Response(accepted=True, result="LATE_REPORT", reason=reason))
+    assert seen == []

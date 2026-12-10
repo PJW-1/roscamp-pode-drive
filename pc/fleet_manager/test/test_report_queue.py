@@ -466,10 +466,20 @@ def test_held_and_progress_reports_are_not_handed_out():
     assert q.take_applied() == []
 
 
-def test_a_held_report_answered_late_still_goes_to_central():
+def test_a_held_report_answered_late_is_not_sent_to_central():
+    """RQ-F1 · C-01 ③: 브리지가 반영하지 않은 HELD(옛 세대 STALE_EPOCH 등)를 central에 넘기지 않는다."""
     q = ready_queue()
     q.add(ReportOrderCmd("T-1", "pode1", HELD, {}, {"A": 1}, "", HOLD_ROBOT_FAULT))
     [t] = q.due(1.0, READY)
     q.answer(t.key, 1.0, True, reason="LATE_REPORT")
+    assert q.due(1.1, READY) == []
+    assert q.take_applied() == []
+
+
+def test_a_held_report_applied_still_goes_to_central():
+    q = ready_queue()
+    q.add(ReportOrderCmd("T-1", "pode1", HELD, {}, {"A": 1}, "", HOLD_ROBOT_FAULT))
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, True, reason="APPLIED")
     [o] = q.due(1.1, READY)
     assert o.kind == ORDER

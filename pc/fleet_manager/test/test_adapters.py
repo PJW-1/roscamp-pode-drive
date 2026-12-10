@@ -214,11 +214,30 @@ def test_swap_goal_copies_every_field(take_full):
     assert (goal.take_full, goal.put_empty) == (take_full, True)
 
 
-def test_report_trip_answer_carries_the_result():
+def test_report_trip_answer_carries_the_result_and_the_reason():
     assert adapters.report_trip_answer(
-        ReportTrip.Response(accepted=True, result="DUPLICATE")) == (True, "DUPLICATE")
+        ReportTrip.Response(accepted=True, result="DUPLICATE")) == (True, "DUPLICATE", "")
     assert adapters.report_trip_answer(
-        ReportTrip.Response(accepted=False, result="")) == (False, "")
+        ReportTrip.Response(accepted=False, result="")) == (False, "", "")
+    assert adapters.report_trip_answer(ReportTrip.Response(
+        accepted=True, result="LATE_REPORT", reason="STALE_EPOCH")) == (
+            True, "LATE_REPORT", "STALE_EPOCH")
+
+
+def test_open_trips_answer_turns_each_trip_into_a_plain_record():
+    from fleet_interfaces.msg import OpenTrip, OrderItem
+    from fleet_interfaces.srv import ListOpenTrips
+    held = OpenTrip(trip_id="T-1", order_id="O-1", status="HELD", reason="FLEET_RESTART",
+                    robot_id="pode1", items=[OrderItem(kind="A", count=2)],
+                    placed=[OrderItem(kind="A", count=1)], missing=[])
+    accepted, reason, trips = adapters.open_trips_answer(
+        ListOpenTrips.Response(accepted=True, trips=[held]))
+    assert (accepted, reason) == (True, "")
+    assert trips == [{"trip_id": "T-1", "status": "HELD", "reason": "FLEET_RESTART",
+                      "robot_id": "pode1", "items": {"A": 2}, "placed": {"A": 1},
+                      "missing": {}}]
+    assert adapters.open_trips_answer(
+        ListOpenTrips.Response(accepted=False, reason="DB_ERROR")) == (False, "DB_ERROR", [])
 
 
 def test_report_request_copies_every_field():
