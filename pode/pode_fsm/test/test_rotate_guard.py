@@ -401,10 +401,12 @@ def r3_skewed(yaw_off):
     return fsm, near, cart, target
 
 
-def turn_hit_at(base, spot):
-    """base와 같되, spot에서 제자리로 도는 질의만 걸리는 costmap."""
+def turn_hit_at(base, spot, asked=None):
+    """base와 같되, spot에서 제자리로 도는 질의만 걸리는 costmap. asked에 그 질의의 (시작각, 끝각)을 모은다."""
     def sweep(op, x, y, a=0.0, b=0.0, margin=0.0, extra=0.0, centre=False, side=0.0):
         if op == "turn" and math.dist((x, y), spot) < 1e-6:
+            if asked is not None:
+                asked.append((a, b))
             return (x + 0.07, y)
         return base.sweep(op, x, y, a, b, margin, extra, centre, side)
     return CostmapQuery(base, base.lethal_in, sweep)
@@ -435,17 +437,46 @@ def test_go_path_close_to_the_heading_goes_without_aiming():
 
 def test_aim_turn_into_something_holds_blocked():
     fsm, near, cart, _ = r3_skewed(0.96)
-    cmds = tick(fsm, 1.2, near, turn_hit_at(cart, near[:2]))
+    asked = []
+    cmds = tick(fsm, 1.2, near, turn_hit_at(cart, near[:2], asked))
     assert not paths(cmds) and logs(cmds, "why=aim_blocked")
     assert fsm.state() == BLOCKED
+    # 지금 몸 방향에서 GO 길 첫 방향(북쪽)까지를 물었다
+    assert asked and abs(asked[0][0] - near[2]) < 1e-9 and abs(asked[0][1] - math.pi / 2) < 1e-6
 
 
 def test_aim_turn_is_watched_and_holds_on_a_new_obstacle():
     fsm, near, cart, _ = r3_skewed(0.96)
     [aim] = paths(tick(fsm, 1.2, near, cart))
     mid = (near[0], near[1], near[2] - 0.3)
-    cmds = tick(fsm, 1.3, mid, turn_hit_at(cart, near[:2]), speed=(0.0, -0.5))
+    asked = []
+    cmds = tick(fsm, 1.3, mid, turn_hit_at(cart, near[:2], asked), speed=(0.0, -0.5))
     assert any(isinstance(c, CancelNav) for c in cmds) and logs(cmds, "why=aim_blocked")
+    # 감시는 남은 회전(지금 방향 → GO 길 첫 방향)만 본다
+    assert asked and abs(asked[0][0] - mid[2]) < 1e-9 and abs(asked[0][1] - math.pi / 2) < 1e-6
     assert fsm.state() == BLOCKED
     # 늦게 온 돌기 성공은 HOLD를 풀지 못한다
     assert not paths(real(fsm.nav_result(aim.seq, "succeeded", 1.4, mid, cart)))
+
+
+def test_nav_goal_plan_fix_aims_first_like_cartq_new_1():
+    # Nav2 goal(R6 끝 회전) 계획에서 옮길 때도 같다: 선 자세가 길과 0.96 rad 어긋나면 먼저 돈다
+    start = (1.30, 0.20, math.pi / 2)
+    target = (1.30, 0.53, math.pi)
+    cart = seen([CART])
+    fsm = fsm_at(start, cart, **ON)
+    assert [c for c in real(fsm.move("g", 0.1, "clean_start_9", target, [], start, mode="nav_goal"))
+            if isinstance(c, SendNavGoal)]
+    fsm.nav_plan([(1.30, 0.20 + 0.01 * k) for k in range(33)] + [target[:2]])
+    near = (1.30, 0.30, math.pi / 2 + 0.96)
+    cmds = tick(fsm, 1.0, near, cart, speed=DRIVING)
+    assert any(isinstance(c, CancelNavGoal) for c in cmds) and logs(cmds, "site=R6")
+    assert not [c for c in fsm.nav_goal_result(1, "canceled", 1.1, near) if isinstance(c, Finish)]
+    [aim] = paths(tick(fsm, 1.2, near, cart))
+    assert len(aim.poses) == 1 and not aim.free_heading and abs(aim.poses[0][2] - math.pi / 2) < 1e-6
+    here = (near[0], near[1], math.pi / 2)
+    [go] = paths(real(fsm.nav_result(aim.seq, "succeeded", 2.0, here, cart)))
+    assert go.free_heading and len(go.poses) > 1
+    end = (go.poses[-1][0], go.poses[-1][1], math.pi / 2)
+    [turn] = paths(real(fsm.nav_result(go.seq, "succeeded", 4.0, end, cart)))
+    assert len(turn.poses) == 1 and abs(turn.poses[0][2] - math.pi) < 1e-9
