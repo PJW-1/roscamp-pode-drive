@@ -5,10 +5,11 @@ import uuid
 
 import pytest
 import yaml
+from fleet_interfaces.srv import Reinstate
 
 from service_bridge.core import intake
 from service_bridge.core.admin_commands import (
-    ADMIN_ROLES, ARMS, COMMANDS, PODES, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
+    ADMIN_ROLES, ARMS, BASKETS, COMMANDS, PODES, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
     AdminCommandIn, AdminCommandView, SendItem, check_key, pending_sends, place_command,
     read_command, record_not_sent, record_reply, record_unconfirmed)
 from service_bridge.core.commands import apply_command
@@ -215,7 +216,7 @@ def test_account_role(conn, seeded):
 # ---- Task 1 리뷰 보완: 명령 표 밖의 action 행 ----
 def test_row_with_other_action_is_conflict_and_unreadable(conn, seeded, admin, held):
     conn.execute("INSERT INTO admin_action (account_id, action, trip_id, request_id, result) "
-                 "VALUES (%s, 'FORCE_SHIP', %s, %s, 'SENT')", (admin, held.trip_id, K1))
+                 "VALUES (%s, 'RETURN_TO_SHELF', %s, %s, 'SENT')", (admin, held.trip_id, K1))
     out = place_command(conn, AdminCommandIn("force_partial", K1, admin, held.trip_id))
     assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "IDEMPOTENCY_CONFLICT")
     assert read_command(conn, K1) is None
@@ -372,3 +373,42 @@ def test_resume_fill_same_key_other_mark_missing_is_409(conn, seeded, admin, hel
         err = place_command(conn, AdminCommandIn("resume_fill", K1, admin, held.trip_id,
                                                  mark_missing=other))
         assert isinstance(err, PlaceError) and err.status == 409
+
+
+def test_baskets_match_the_reinstate_srv():
+    assert (Reinstate.Request.BASKET_EMPTY, Reinstate.Request.BASKET_NONE) == BASKETS
+
+
+@pytest.mark.parametrize("command, action", [("force_ship", "FORCE_SHIP"),
+                                              ("requeue_trip", "REQUEUE_TRIP")])
+def test_force_ship_and_requeue_trip_are_placed_for_a_trip(conn, seeded, admin, held,
+                                                           command, action):
+    v = place_command(conn, AdminCommandIn(command, K1, admin, held.trip_id))
+    assert (v.command, v.target, v.result) == (command, held.trip_id, "SENT")
+    assert rows(conn, K1) == [(admin, action, held.trip_id, held.order_id, "pode2", "SENT", None,
+                               {"via": "button", "confirm": None})]
+
+
+def test_reinstate_is_placed_for_a_pode_with_its_basket(conn, seeded, admin):
+    v = place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="EMPTY"))
+    assert (v.command, v.target, v.result) == ("reinstate", "pode1", "SENT")
+    assert rows(conn, K1) == [(admin, "REINSTATE", None, None, "pode1", "SENT", None,
+                               {"via": "button", "confirm": None, "basket": "EMPTY"})]
+
+
+def test_reinstate_to_an_arm_is_unknown_robot(conn, seeded, admin):
+    err = place_command(conn, AdminCommandIn("reinstate", K1, admin, "arm_left", basket="EMPTY"))
+    assert (err.status, err.code, err.message) == (404, "UNKNOWN_ROBOT", "Pode 이름이 아님")
+    assert rows(conn) == []
+
+
+def test_reinstate_same_key_other_basket_is_409(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="EMPTY"))
+    err = place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="NONE"))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")
+    assert len(rows(conn)) == 1
+
+
+def test_pending_sends_carries_the_basket(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="NONE"))
+    assert pending_sends(conn, 15.0) == [SendItem(K1, "reinstate", "pode1", False, {}, "NONE")]

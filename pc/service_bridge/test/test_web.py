@@ -607,6 +607,28 @@ def test_admin_command_errors(client, conn, seeded, case, status, code):
     assert client.wake_cmd.count == 0
 
 
+def test_reinstate_without_basket_is_400(client, conn, seeded):
+    r = _cmd(client, seeded, command="reinstate", robot_id="pode2")
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == 0
+    assert client.wake_cmd.count == 0
+
+
+def test_basket_on_other_command_is_400(client, conn, seeded):
+    r = _cmd(client, seeded, command="manual_ship", robot_id="pode2", basket="EMPTY")
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == 0
+    assert client.wake_cmd.count == 0
+
+
+def test_admin_command_reinstate_202(client, conn, seeded):
+    key = str(uuid.uuid4())
+    r = _cmd(client, seeded, command="reinstate", key=key, robot_id="pode2", basket="NONE")
+    assert r.status_code == 202
+    assert r.json()["result"] == "SENT" and r.json()["command"] == "reinstate"
+    assert client.wake_cmd.count == 1
+
+
 def test_admin_command_in_test_mode_is_accepted(client_test_mode, conn, seeded):
     # 접수 API는 시험 모드에서 막히므로 운반 건이 필요 없는 로봇 명령으로 본다 (D-05e)
     r = _cmd(client_test_mode, seeded, command="fault_resolved", robot_id="arm_left")
