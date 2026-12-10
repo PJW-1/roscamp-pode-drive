@@ -1,0 +1,46 @@
+{
+ "n_runs": 2,
+ "o_runs": 1,
+ "items": {
+  "2a": true,
+  "2b": false,
+  "3": true,
+  "4": true,
+  "lap": true,
+  "runs": false,
+  "valid": true,
+  "5": true,
+  "1": true
+ },
+ "pass": false,
+ "criteria_sha256": "1fc808e6eab0dd1fde269834842bce7d0ed41766266ff8aa9ee031b76ff15af0",
+ "per_run": {
+  "1_O": {
+   "valid": true,
+   "2a": true,
+   "2b": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "2_N": {
+   "valid": true,
+   "2a": true,
+   "2b": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "3_N": {
+   "valid": true,
+   "2a": true,
+   "2b": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  }
+ }
+}

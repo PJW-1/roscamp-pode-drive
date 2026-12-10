@@ -1,0 +1,16 @@
+== wait locks 2026-12-10T18:08:12+09:00
+== locks held 2026-12-10T18:08:12+09:00
+== headless 2026-12-10T18:08:12+09:00
+[gap 0.04] start 2026-12-10T18:08:13+09:00
+[gap 0.04] end 126s 2026-12-10T18:10:19+09:00
+{"edge_done": "lap 1: 4/4 edge legs, skipped []", "edge_done_skipped_none": true, "edge_legs_sent": ["clean_edge_0", "clean_edge_1", "clean_edge_2", "clean_edge_3"], "laps_end": true, "edge_path_wall_min_m": 0.09599999900000022, "want_m": 0.096, "pass": true}
+[gap 0.03] start 2026-12-10T18:10:20+09:00
+[gap 0.03] end 126s 2026-12-10T18:12:26+09:00
+{"edge_done": "lap 1: 4/4 edge legs, skipped []", "edge_done_skipped_none": true, "edge_legs_sent": ["clean_edge_0", "clean_edge_1", "clean_edge_2", "clean_edge_3"], "laps_end": true, "edge_path_wall_min_m": 0.085999999, "want_m": 0.086, "pass": true}
+== gazebo 2026-12-10T18:12:28+09:00
+criteria sha256 1fc808e6eab0dd1fde269834842bce7d0ed41766266ff8aa9ee031b76ff15af0: mem_min_mb 1500, watch_interval_s 10, run_timeout_min 15, rtf_retries 2, gap O 0.03 N 0.04
+[1_O] start 2026-12-10T18:12:28+09:00 cell=O domain=61 args: layout:=v7 scenario:=/home/ane/ros2camp/wt/fw-gap4-1210/results/2026-12-10/fw_gap4/scripts/gz_v7_cleaner_solo.yaml sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true fleet_params_file:=/home/ane/gz_runs/fw_gap4_1210/1_O/fleet_params.yaml end_after_clean_laps:=1 cleaner_follow_wall:=true fixed_line_collision_check:=false cleaner_follow_wall_options:=amcl lidar_near_filter:=true result_dir:=/home/ane/gz_runs/fw_gap4_1210/1_O
+[1_O] launch exit 1 after 191s 2026-12-10T18:15:39+09:00
+1_O try 0 rtf 0.9962592270345718 | [1_O] launch exit 1 after 191s 2026-12-10T18:15:39+09:00
+[2_N] start 2026-12-10T18:16:17+09:00 cell=N domain=61 args: layout:=v7 scenario:=/home/ane/ros2camp/wt/fw-gap4-1210/results/2026-12-10/fw_gap4/scripts/gz_v7_cleaner_solo.yaml sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true fleet_params_file:=/home/ane/gz_runs/fw_gap4_1210/2_N/fleet_params.yaml end_after_clean_laps:=1 cleaner_follow_wall:=true fixed_line_collision_check:=false cleaner_follow_wall_options:=amcl gap4 lidar_near_filter:=true result_dir:=/home/ane/gz_runs/fw_gap4_1210/2_N
+== end rc 130 2026-12-10T18:18:39+09:00

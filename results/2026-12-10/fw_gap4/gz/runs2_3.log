@@ -1,0 +1,20 @@
+== wait locks 2026-12-10T20:25:20+09:00
+== locks held 2026-12-10T20:25:20+09:00
+== gazebo run 2 2026-12-10T20:25:20+09:00
+criteria sha256 1fc808e6eab0dd1fde269834842bce7d0ed41766266ff8aa9ee031b76ff15af0: mem_min_mb 1500, watch_interval_s 10, run_timeout_min 15, rtf_retries 2, gap O 0.03 N 0.04
+[2_N] start 2026-12-10T20:25:20+09:00 cell=N domain=61 args: layout:=v7 scenario:=/home/ane/ros2camp/wt/fw-gap4-1210/results/2026-12-10/fw_gap4/scripts/gz_v7_cleaner_solo.yaml sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true fleet_params_file:=/home/ane/gz_runs/fw_gap4_1210/2_N/fleet_params.yaml end_after_clean_laps:=1 cleaner_follow_wall:=true fixed_line_collision_check:=false cleaner_follow_wall_options:=amcl gap4 lidar_near_filter:=true result_dir:=/home/ane/gz_runs/fw_gap4_1210/2_N
+[2_N] launch exit 1 after 191s 2026-12-10T20:28:31+09:00
+2_N try 0 rtf 0.9888137744635508 | [2_N] launch exit 1 after 191s 2026-12-10T20:28:31+09:00
+all done rc 0 2026-12-10T20:29:10+09:00
+== gazebo run 3 2026-12-10T20:29:10+09:00
+criteria sha256 1fc808e6eab0dd1fde269834842bce7d0ed41766266ff8aa9ee031b76ff15af0: mem_min_mb 1500, watch_interval_s 10, run_timeout_min 15, rtf_retries 2, gap O 0.03 N 0.04
+[3_N] start 2026-12-10T20:29:10+09:00 cell=N domain=61 args: layout:=v7 scenario:=/home/ane/ros2camp/wt/fw-gap4-1210/results/2026-12-10/fw_gap4/scripts/gz_v7_cleaner_solo.yaml sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true fleet_params_file:=/home/ane/gz_runs/fw_gap4_1210/3_N/fleet_params.yaml end_after_clean_laps:=1 cleaner_follow_wall:=true fixed_line_collision_check:=false cleaner_follow_wall_options:=amcl gap4 lidar_near_filter:=true result_dir:=/home/ane/gz_runs/fw_gap4_1210/3_N
+[3_N] launch exit 1 after 191s 2026-12-10T20:32:21+09:00
+3_N try 0 rtf 0.9942244820395609 | [3_N] launch exit 1 after 191s 2026-12-10T20:32:21+09:00
+STOP all after 3_N (5.4) 2026-12-10T20:33:00+09:00
+all done rc 0 2026-12-10T20:33:00+09:00
+== gazebo run 4 2026-12-10T20:33:00+09:00
+criteria sha256 1fc808e6eab0dd1fde269834842bce7d0ed41766266ff8aa9ee031b76ff15af0: mem_min_mb 1500, watch_interval_s 10, run_timeout_min 15, rtf_retries 2, gap O 0.03 N 0.04
+earlier runs stopped all (5.4); not starting new runs
+all done rc 3 2026-12-10T20:33:00+09:00
+== run_gap4 rc 3 at run 4; stop 2026-12-10T20:33:00+09:00
