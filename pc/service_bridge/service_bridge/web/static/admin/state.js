@@ -1,5 +1,5 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
+import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
   CONFIRM_TEXT, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText } from "../common/words.js";
 
@@ -7,6 +7,7 @@ import { adminStatusText, adminColumn, robotWord, productName, centralText, CENT
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
 export const OUTBOUND_WAIT_MS = 30000;              // 반출 창이 뺀 수 반영을 이만큼 기다려도 안 되면 [다시 읽기]
 export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
+export const MANUAL_SHIP_ARM = "arm_ship";          // [수동 출고 완료]가 붙는 출고 팔 카드 키(명령 칸 키 · 본문 대상은 고른 Pode)
 
 export function initialState() {
   // commands: key(trip_id · robot_id) → {requestId, command, variant, phase, reason, sentMissing}
@@ -127,14 +128,26 @@ export function applyCommandCheck(s, key, view) {
 // command · label은 첫 버튼(버튼 하나인 카드의 옛 모양)
 export function commandView(s, key, kind, status) {
   const buttons = kind === "trip" ? tripButtons(s, { tripId: key, status })
-    : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR" ? [button("fault_resolved")] : [];
+    : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR" ? [button("fault_resolved")]
+    : key === MANUAL_SHIP_ARM ? [button("manual_ship")] : [];   // 출고 팔 카드는 상태와 상관없이 늘 [수동 출고 완료]
   const c = s.commands[key];
   return {
     show: buttons.length > 0, buttons,
     command: buttons.length ? buttons[0].command : null, label: buttons.length ? buttons[0].label : null,
     enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
-    text: c ? commandText(c) : null,
+    text: c ? (manualShipLine(s, c) || commandText(c)) : null,
   };
+}
+
+// [수동 출고 완료]를 받은 뒤 출고 팔 카드의 Pode 기준 진행 줄. 그 밖의 명령 · 단계는 null(기존 글)
+function manualShipLine(s, c) {
+  if (c.command !== "manual_ship") return null;
+  if (c.phase === "accepted") return manualShipText.accepted;
+  if (c.phase !== "done") return null;
+  const v = c.variant || {};
+  const t = v.tripId ? s.trips[v.tripId] : null;
+  if (t && (t.status === "SHIPPED" || t.status === "PARTIAL")) return manualShipText.applied(v.pode);
+  return manualShipText.working(v.pode, v.tripId);
 }
 
 // ---- 운반 건 카드 버튼 · 창 (C-03 설계 4-5) ----
@@ -209,12 +222,26 @@ export function confirmOf(kind, card) {
   return c ? { lines: [...c.lines], check: c.check || null } : { lines: [], check: null };
 }
 
+// ---- [수동 출고 완료] 창 (C-05 설계 6장) ----
+// Pode 이름 = 받은 로봇 가운데 kind가 POD인 것(받은 순서). pode = 고른 Pode(없으면 null).
+// 고른 Pode에 묶인 끝나지 않은 운반 건과 예정 결과 글(실제 결과는 주문 코어가 정함)
+export function manualShipForm(s, pode = null) {
+  const podes = s.robots.filter(r => r.kind === "POD").map(r => r.robot_id);
+  const t = pode ? Object.values(s.trips).find(x => x.robot_id === pode && !TERMINAL_TRIP.includes(x.status)) : null;
+  const tripId = t ? t.trip_id : null;
+  const partial = t ? (t.items || []).some(it => (it.qty_missing || 0) > 0 || (it.qty_placed || 0) < (it.qty_ordered || 0)) : false;
+  const lines = t ? [`실은 건: ${tripId} · ${adminStatusText(t.status)} → ${partial ? manualShipText.partial : manualShipText.shipped}`]
+    : [manualShipText.none];
+  return { podes, pode: pode || null, tripId, lines };
+}
+
 // [보내기] 켜짐. form = {confirm(confirmOf 결과), checked(확인 상자), missing(markMissingForm 결과 · 수량 창만), sending,
 //   locked(한 번 보낸 뒤 같은 키로 다시 보내는 중)}. 잠긴 창은 처음 본문을 그대로 보내므로 남은 수 상한을 다시 보지 않는다
 //   (첫 202를 잃었는데 실제로 반영돼 남은 수가 줄어도 같은 키로 다시 보낼 수 있어야 명령이 끝남)
 export function canSend(form) {
   if (!form || form.sending) return false;
   if (form.confirm && form.confirm.check && !form.checked) return false;
+  if (form.kind === "manual_ship" && !form.pode) return false;   // Pode를 골라야 보냄
   if (form.missing && !form.locked && !form.missing.valid) return false;
   return true;
 }
@@ -225,6 +252,10 @@ export function canSend(form) {
 export function sendPayload(s, d, form, accountId) {
   if (d.sent) return d.sent;
   const body = { account_id: accountId, [d.target === "trip" ? "trip_id" : "robot_id"]: d.key, via: "button" };
+  if (d.kind === "manual_ship") {   // 대상은 카드 키(arm_ship)가 아니라 고른 Pode
+    body.robot_id = form.pode;
+    return { body, sentMissing: null, preview: "", variant: { pode: form.pode, tripId: manualShipForm(s, form.pode).tripId } };
+  }
   if (d.kind !== "mark_missing") return { body, sentMissing: null, preview: "" };
   body.mark_missing = form.missing.items;
   return { body, sentMissing: missingTarget(s.trips[d.key], form.missing.items), preview: form.missing.preview };
