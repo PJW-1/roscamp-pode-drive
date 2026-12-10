@@ -123,6 +123,7 @@ clean_tuck_clear_m: 0.03      # 붙어 설 때 몸 옆면과 벽·진열대 면 
 clean_tuck_wait_s: 30.0       # 붙어 선 뒤에도 같은 운반 로봇과 처음 만난 때부터 이만큼 지나도록 만나면 집 자리로 간다
 clean_tuck_lane_m: 0.30       # 선 청소 로봇에서 운반 로봇 쪽으로 costmap에 늘여 찍히는 띠 길이(gz.launch peer_lane_m과 같게). 띠가 운반 로봇이 갈 지점을 덮는 자리에는 붙지 않는다
 clean_edge_every: 0           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 따라 가장자리 한 바퀴를 돈다(FollowWall, 계획 6-1). 0이면 돌지 않는다(기본, 실물 줄자 확인 전)
+clean_edge_corner_radius_m: 0  # 가장자리 다리에서 두 바깥 벽의 가장자리 선이 만나는 안쪽 모서리 점을 이 반지름(m) 원호로 보낸다(gap4 계획 8.2). 0이면 꺾인 점(기본). 0이 아니면 0.10~0.15만 받는다
 clean_max_laps: 0             # 이만큼 바퀴를 마치면 집에 서서 다음 바퀴를 시작하지 않는다(CLEAN_LAPS_END). 0이면 끝없이 돈다. 관제를 띄운 동안 세고, 다시 띄우거나 reinstate면 처음부터 센다
 clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
 clean_wait_first_order: false  # true면 주문판(/central/orders)에 첫 주문이 보이기 전에는 바퀴를 시작하지 않고 집에서 기다린다(CLEAN_WAIT_ORDER). 한 번 보면 주문판이 비어도 다시 기다리지 않는다
