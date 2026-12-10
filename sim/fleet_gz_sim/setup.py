@@ -26,6 +26,7 @@ setup(
         'fleet_check = fleet_gz_sim.fleet_check_node:main',
         'sim_stand_in = fleet_gz_sim.stand_in_node:main',
         'wait_ready = fleet_gz_sim.stand_in_node:wait_ready',
+        'cmd_response = fleet_gz_sim.cmd_response_node:main',
         'sim_obstacles = fleet_gz_sim.obstacle_node:main',
         'fleet_view = fleet_gz_sim.fleet_view_node:main',
         'recovery_probe = fleet_gz_sim.recovery_probe_node:main',

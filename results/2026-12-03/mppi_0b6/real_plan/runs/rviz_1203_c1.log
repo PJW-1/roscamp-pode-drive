@@ -1,0 +1,34 @@
+[INFO] [1796296407.969566873] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796296407.969692397] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796296407.997093717] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796296408.048388465] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796296408.048486706] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1796296408.095536953] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1796296417.949685624] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296416.970 for reason 'discarding message because the queue is full'
+[INFO] [1796296420.484288435] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296419.399 for reason 'discarding message because the queue is full'
+[INFO] [1796296422.390066997] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[INFO] [1796296422.401217819] [rviz2]: Trying to create a map of size 92 x 52 using 1 swatches
+[ERROR] [1796296422.422686147] [rviz2]: rviz/glsl120/indexed_8bit_image.vert
+rviz/glsl120/indexed_8bit_image.frag
+ GLSL link result : 
+active samplers with a different type refer to the same texture image unit
+[ERROR] [1796296422.432341183] [rviz2]: rviz/glsl120/indexed_8bit_image.vert
+rviz/glsl120/indexed_8bit_image.frag
+ GLSL link result : 
+active samplers with a different type refer to the same texture image unit
+[WARN] [1796296423.062334704] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1796296423.070376400] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296421.972 for reason 'discarding message because the queue is full'
+[ERROR] [1796296423.871607342] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796296423.862362 but the latest data is at time 1796296423.843261, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796296428.896821717] [rviz2]: Trying to create a map of size 120 x 120 using 1 swatches
+[INFO] [1796296465.725128037] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296422.868 for reason 'discarding message because the queue is full'
+[ERROR] [1796296567.456292281] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1796296567.455121 but the latest data is at time 1796296567.450040, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796296694.877879502] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296693.915 for reason 'discarding message because the queue is full'
+[INFO] [1796296697.405278248] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296696.295 for reason 'discarding message because the queue is full'
+[INFO] [1796296699.445774121] [rviz]: Message Filter dropping message: frame 'odom' at time 1796296580.099 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[WARN] [1796296699.446637379] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[ERROR] [1796296699.446969131] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796296699.294610 but the earliest data is at time 1796296700.190046, when looking up transform from frame [rplidar_link] to frame [map]
+[ERROR] [1796296699.447101519] [rviz2]: Lookup would require extrapolation into the past.  Requested time 1796296699.190046 but the earliest data is at time 1796296700.190046, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1796296699.999502221] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296698.688 for reason 'discarding message because the queue is full'
+[INFO] [1796296709.532209290] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1796296699.401 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1796296956.882317786] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1796296956.882704984] [rclcpp]: signal_handler(SIGINT/SIGTERM)

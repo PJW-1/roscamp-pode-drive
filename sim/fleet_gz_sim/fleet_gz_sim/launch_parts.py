@@ -38,9 +38,11 @@ def share(package: str) -> Path:
     return Path(get_package_share_directory(package))
 
 
-def bridge_args(ns: str, near_filter: bool = False) -> tuple[list[str], list[tuple[str, str]]]:
+def bridge_args(ns: str, near_filter: bool = False,
+                cmd_response: bool = False) -> tuple[list[str], list[tuple[str, str]]]:
     """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다).
-    near_filter면 라이다를 /<ns>/scan_gz로 내고 lidar_near_filter()가 /<ns>/scan을 낸다."""
+    near_filter면 라이다를 /<ns>/scan_gz로 내고 lidar_near_filter()가 /<ns>/scan을 낸다.
+    cmd_response면 cmd_vel 쌍의 ROS 쪽이 /<ns>/cmd_vel_gz(cmd_response 노드의 출력)가 된다."""
     pairs = [
         ("scan", "scan_gz" if near_filter else "scan", "sensor_msgs/msg/LaserScan", "[",
          "gz.msgs.LaserScan"),
@@ -54,6 +56,8 @@ def bridge_args(ns: str, near_filter: bool = False) -> tuple[list[str], list[tup
     for gz_name, ros_name, ros_type, direction, gz_type in pairs:
         gz_topic = f"/model/{ns}/{gz_name}"
         args.append(f"{gz_topic}@{ros_type}{direction}{gz_type}")
+        if cmd_response and gz_name == "cmd_vel":
+            ros_name = "cmd_vel_gz"
         remaps.append((gz_topic, f"/{ns}/{ros_name}"))
     return args, remaps
 
@@ -78,11 +82,22 @@ def world(gui: bool, world_file: str) -> list:
     return actions
 
 
-def bridge(robots, near_filter: bool = False) -> Node:
+def cmd_response_nodes(ns: str, spec: str) -> list:
+    """spec이 비면 없음. 아니면 cmd_response 노드 하나(형식은 cmd_response.parse_spec)."""
+    if not spec.strip():
+        return []
+    from fleet_gz_sim.cmd_response import parse_spec
+    parse_spec(spec)  # 틀린 값이면 Gazebo를 띄우기 전에 멈춘다
+    return [Node(package="fleet_gz_sim", executable="cmd_response", name="cmd_response",
+                 namespace=ns, output="screen",
+                 parameters=[{"use_sim_time": True, "robot": ns, "spec": spec}])]
+
+
+def bridge(robots, near_filter: bool = False, cmd_response: bool = False) -> Node:
     """Gazebo 시계와 모든 로봇의 토픽을 잇는 브리지 프로세스 하나. /clock은 한 번만 넣는다."""
     args, remaps = ["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"], []
     for ns in robots:
-        robot_args, robot_remaps = bridge_args(ns, near_filter)
+        robot_args, robot_remaps = bridge_args(ns, near_filter, cmd_response)
         args += robot_args
         remaps += robot_remaps
     return Node(package="ros_gz_bridge", executable="parameter_bridge", name="gz_bridge",
@@ -255,15 +270,26 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
 
 
 def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
-          wheel_shape: str = pode_model.SPHERE) -> list:
+          wheel_shape: str = pode_model.SPHERE, *, angular_accel: float | None = None,
+          odom_hz: float | None = None) -> list:
     """Pode 모델만(robot_state_publisher와 Gazebo에 놓기). Nav2와 pode_fsm은 없다.
     lidar_noise: 라이다 거리 잡음 표준편차(m). None이면 모델 기본값(0.02).
     wheel_shape: 바퀴 충돌 모양. sphere는 제조사 모델 그대로, disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
+    angular_accel: DiffDrive 각가속도 한계(rad/s², 0보다 커야). None이면 모델 기본(선속도와 같은 2.0).
+    odom_hz: DiffDrive odom · odom TF 주기(Hz, 0보다 커야). None이면 플러그인 기본(50 Hz).
     """
     if wheel_shape not in pode_model.SHAPES:
         raise ValueError(f"wheel_shape must be one of {pode_model.SHAPES}, got {wheel_shape!r}")
     me = share("fleet_gz_sim")
     noise = "" if lidar_noise is None else f" lidar_noise:={float(lidar_noise)}"
+    if angular_accel is not None:
+        if not (math.isfinite(float(angular_accel)) and float(angular_accel) > 0):
+            raise ValueError(f"angular_accel must be finite and > 0, got {angular_accel!r}")
+        noise += f" angular_accel:={float(angular_accel)}"
+    if odom_hz is not None:
+        if not (math.isfinite(float(odom_hz)) and float(odom_hz) > 0):
+            raise ValueError(f"odom_hz must be finite and > 0, got {odom_hz!r}")
+        noise += f" odom_hz:={float(odom_hz)}"
     xacro = ("xacro " if wheel_shape == pode_model.SPHERE
              else f"{sys.executable} -m fleet_gz_sim.pode_model {wheel_shape} ")
     description = ParameterValue(
@@ -305,7 +331,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None, fsm_params: dict | None = None,
-          amcl_offset: tuple[float, float, float] | None = None) -> list:
+          amcl_offset: tuple[float, float, float] | None = None,
+          angular_accel: float | None = None, odom_hz: float | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -317,7 +344,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
       거짓이면 예전 순서.
     plan_keep_delay_s: 시험용(켜는 순서 경합 재현), 0보다 크면 nav2.launch.py가 띄우는
       길 유지 노드를 늦게 띄운다.
-    wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
+    wheel_shape, angular_accel, odom_hz: 바퀴 충돌 모양, 각가속도 한계, odom 주기(model()).
+      auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     vision_detections: 비전 대역이 vision/detections도 낸다(대역은 저절로 켜짐).
@@ -332,7 +360,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     start = tuple(str(v) for v in start)
     x, y, yaw = str(x), str(y), str(yaw)
     actions = [
-        *model(ns, x, y, yaw, lidar_noise, wheel_shape),
+        *model(ns, x, y, yaw, lidar_noise, wheel_shape, angular_accel=angular_accel, odom_hz=odom_hz),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),
             launch_arguments={

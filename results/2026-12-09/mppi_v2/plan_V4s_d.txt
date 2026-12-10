@@ -1,0 +1,4 @@
+# A3d(기준 11.5절): A3 + RotationShim angular_disengage_threshold 0.15. 순서 V4s_two → V4s_wide → V4s_hall, 각 10판. RPP는 V4s_two · V4s_wide · V4s_hall 칸을 다시 씀
+V4s_two_d docs/mppi_v2_v4s_two_2026-12-10.yaml v4s_two "FollowPathMPPI_G_settle_A3_d" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_d.yaml
+V4s_wide_d docs/mppi_v2_v4s_2026-12-10.yaml v4s_wide "FollowPathMPPI_G_settle_A3_d" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_d.yaml
+V4s_hall_d docs/mppi_v2_v4s_2026-12-10.yaml v4s_hall "FollowPathMPPI_G_settle_A3_d" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_d.yaml

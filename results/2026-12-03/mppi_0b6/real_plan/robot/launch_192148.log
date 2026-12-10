@@ -1,0 +1,119 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-03-19-21-50-061732-raspi-17394
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: MPPI G on, FollowPathMPPI and FollowPathMPPI_G added, default controller stays FollowPathGoal
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [robot_state_publisher-1]: process started with pid [17494]
+[INFO] [joint_state_publisher-2]: process started with pid [17495]
+[INFO] [sllidar_node-3]: process started with pid [17496]
+[INFO] [bringup-4]: process started with pid [17497]
+[INFO] [battery_publisher-5]: process started with pid [17498]
+[INFO] [cmd_watchdog-6]: process started with pid [17499]
+[INFO] [component_container_isolated-7]: process started with pid [17500]
+[INFO] [plan_keep-8]: process started with pid [17501]
+[INFO] [pode_fsm_node-9]: process started with pid [17502]
+[robot_state_publisher-1] [INFO] [1796293315.108724442] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1796293315.514010556] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-3] [INFO] [1796293316.030027486] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1796293316.030371855] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1796293316.030419411] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1796293316.031415778] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1796293316.031604592] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1796293316.310163929] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796293320.659381518] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1796293320.667892432] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1796293320.671159884] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1796293320.673616635] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1796293320.680440907] [pode2.pinky_bringup]: 2. Initializing motors...
+[cmd_watchdog-6] [INFO] [1796293320.756748695] [cmd_watchdog]: watching /pode2/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[joint_state_publisher-2] [INFO] [1796293321.252585584] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796293321.721192143] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[joint_state_publisher-2] [INFO] [1796293321.737177754] [pode2.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796293322.738555573] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1796293322.746396064] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1796293322.755062645] [pode2.pinky_bringup]: Initial Encoder read: L=2897, R=272. Controller is responsive.
+[bringup-4] [INFO] [1796293323.066813680] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[pode_fsm_node-9] [INFO] [1796293327.894587868] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[component_container_isolated-7] [WARN] [1796293329.459148581] [pode2.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-9] [INFO] [1796293332.344684473] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[component_container_isolated-7] [WARN] [1796293360.986984771] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-7] [WARN] [1796293383.995630507] [pode2.controller_server]: timing FollowPathMPPI: n=1 p50=11.00 p95=11.00 max=11.00 over_slow=0 window_s=54.5 slow_ms=50.0 total_n=1
+[component_container_isolated-7] [WARN] [1796293384.350921297] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8004 Hz.
+[component_container_isolated-7] [WARN] [1796293385.920436067] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1758 Hz.
+[component_container_isolated-7] [WARN] [1796293390.924987504] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9626 Hz.
+[component_container_isolated-7] [WARN] [1796293394.516310642] [pode2.controller_server]: timing FollowPathMPPI: n=69 p50=11.23 p95=20.41 max=25.08 over_slow=0 window_s=10.5 slow_ms=50.0 total_n=70
+[component_container_isolated-7] [WARN] [1796293406.885736751] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9422 Hz.
+[component_container_isolated-7] [WARN] [1796293410.000070896] [pode2.controller_server]: timing FollowPathMPPI: n=57 p50=13.23 p95=21.54 max=22.27 over_slow=0 window_s=15.5 slow_ms=50.0 total_n=127
+[component_container_isolated-7] [WARN] [1796293410.005102138] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.5269 Hz.
+[component_container_isolated-7] [WARN] [1796293410.056476550] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5245 Hz.
+[component_container_isolated-7] [WARN] [1796293415.962198084] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.0510 Hz.
+[component_container_isolated-7] [WARN] [1796293416.217636595] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1463 Hz.
+[component_container_isolated-7] [WARN] [1796293420.028112297] [pode2.controller_server]: timing FollowPathMPPI: n=79 p50=8.79 p95=15.32 max=37.29 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=206
+[component_container_isolated-7] [WARN] [1796293438.544387150] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2194 Hz.
+[component_container_isolated-7] [WARN] [1796293439.550927914] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4798 Hz.
+[component_container_isolated-7] [WARN] [1796293442.089025840] [pode2.controller_server]: timing FollowPathMPPI_G: n=1 p50=14.23 p95=14.23 max=14.23 over_slow=0 window_s=112.6 slow_ms=50.0 total_n=1
+[component_container_isolated-7] [WARN] [1796293442.656752681] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3624 Hz.
+[component_container_isolated-7] [WARN] [1796293453.250065468] [pode2.controller_server]: timing FollowPathMPPI_G: n=144 p50=11.36 p95=21.54 max=30.94 over_slow=0 window_s=11.2 slow_ms=50.0 total_n=145
+[component_container_isolated-7] [ERROR] [1796293456.670990481] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[component_container_isolated-7] [WARN] [1796293464.022962366] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9695 Hz.
+[component_container_isolated-7] [WARN] [1796293465.618404415] [pode2.controller_server]: timing FollowPathMPPI_G: n=46 p50=10.51 p95=16.00 max=19.14 over_slow=0 window_s=12.4 slow_ms=50.0 total_n=191
+[component_container_isolated-7] [WARN] [1796293468.923649427] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 25.1402 Hz.
+[component_container_isolated-7] [WARN] [1796293525.951181241] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.0496 Hz.
+[component_container_isolated-7] [WARN] [1796293526.007570339] [pode2.controller_server]: timing FollowPathMPPI_G: n=97 p50=10.81 p95=23.71 max=34.19 over_slow=0 window_s=60.4 slow_ms=50.0 total_n=288
+[component_container_isolated-7] [WARN] [1796293526.012266564] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.4211 Hz.
+[component_container_isolated-7] [WARN] [1796293526.080079289] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9372 Hz.
+[component_container_isolated-7] [WARN] [1796293527.980579915] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0085 Hz.
+[component_container_isolated-7] [WARN] [1796293529.932341547] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.8584 Hz.
+[component_container_isolated-7] [WARN] [1796293532.783878892] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5928 Hz.
+[component_container_isolated-7] [WARN] [1796293533.939377356] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5699 Hz.
+[component_container_isolated-7] [WARN] [1796293533.994211126] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2941 Hz.
+[component_container_isolated-7] [WARN] [1796293536.153230827] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7844 Hz.
+[component_container_isolated-7] [WARN] [1796293537.347502654] [pode2.controller_server]: timing FollowPathMPPI_G: n=73 p50=12.84 p95=30.72 max=43.85 over_slow=0 window_s=11.3 slow_ms=50.0 total_n=361
+[component_container_isolated-7] [WARN] [1796293548.985164814] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9101 Hz.
+[component_container_isolated-7] [WARN] [1796293550.992015734] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.8750 Hz.
+[component_container_isolated-7] [WARN] [1796293551.998883774] [pode2.controller_server]: timing FollowPathMPPI_G: n=38 p50=15.46 p95=25.15 max=26.51 over_slow=0 window_s=14.7 slow_ms=50.0 total_n=399
+[component_container_isolated-7] [WARN] [1796293552.000135103] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2969 Hz.
+[component_container_isolated-7] [WARN] [1796293555.155446790] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2644 Hz.
+[bringup-4] [WARN] [1796293611.992883271] [pode2.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[component_container_isolated-7] [WARN] [1796293617.026173848] [pode2.controller_server]: timing FollowPathMPPI: n=24 p50=10.94 p95=14.22 max=16.62 over_slow=0 window_s=197.0 slow_ms=50.0 total_n=230
+[component_container_isolated-7] [WARN] [1796293617.392010490] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6766 Hz.
+[component_container_isolated-7] [WARN] [1796293626.092295457] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0700 Hz.
+[component_container_isolated-7] [WARN] [1796293627.053753231] [pode2.controller_server]: timing FollowPathMPPI: n=76 p50=10.40 p95=20.22 max=22.38 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=306
+[component_container_isolated-7] [WARN] [1796293628.995249955] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0317 Hz.
+[component_container_isolated-7] [WARN] [1796293630.548328079] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9456 Hz.
+[component_container_isolated-7] [WARN] [1796293631.449994340] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4850 Hz.
+[component_container_isolated-7] [WARN] [1796293633.257474719] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.5107 Hz.
+[component_container_isolated-7] [WARN] [1796293644.917049135] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0659 Hz.
+[component_container_isolated-7] [WARN] [1796293648.955169371] [pode2.controller_server]: timing FollowPathMPPI: n=45 p50=10.27 p95=18.09 max=19.98 over_slow=0 window_s=21.9 slow_ms=50.0 total_n=351
+[component_container_isolated-7] [WARN] [1796293653.619901390] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1397 Hz.
+[component_container_isolated-7] [WARN] [1796293656.821937764] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3407 Hz.
+[component_container_isolated-7] [WARN] [1796293658.922570077] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1173 Hz.
+[component_container_isolated-7] [WARN] [1796293660.242886610] [pode2.controller_server]: timing FollowPathMPPI: n=87 p50=9.57 p95=16.90 max=31.47 over_slow=0 window_s=11.3 slow_ms=50.0 total_n=438
+[component_container_isolated-7] [WARN] [1796293719.246516008] [pode2.controller_server]: timing FollowPathMPPI: n=14 p50=8.80 p95=15.87 max=15.87 over_slow=0 window_s=59.0 slow_ms=50.0 total_n=452
+[component_container_isolated-7] [WARN] [1796293719.323251054] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 23.0756 Hz.
+[component_container_isolated-7] [WARN] [1796293723.129246216] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3832 Hz.
+[component_container_isolated-7] [WARN] [1796293723.292925530] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.7934 Hz.
+[component_container_isolated-7] [WARN] [1796293724.348106012] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4200 Hz.
+[component_container_isolated-7] [WARN] [1796293725.948851747] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2455 Hz.
+[component_container_isolated-7] [WARN] [1796293738.190679508] [pode2.controller_server]: timing FollowPathMPPI: n=115 p50=11.98 p95=21.31 max=40.16 over_slow=0 window_s=18.9 slow_ms=50.0 total_n=567
+[component_container_isolated-7] [WARN] [1796293738.263284568] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8375 Hz.
+[component_container_isolated-7] [WARN] [1796293739.068047207] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3647 Hz.
+[component_container_isolated-7] [WARN] [1796293745.022733198] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0539 Hz.
+[component_container_isolated-7] [WARN] [1796293748.234267502] [pode2.controller_server]: timing FollowPathMPPI: n=92 p50=9.71 p95=19.99 max=45.40 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=659
+[component_container_isolated-7] [WARN] [1796293775.591950753] [pode2.controller_server]: timing FollowPathMPPI_G: n=93 p50=11.41 p95=20.26 max=30.33 over_slow=0 window_s=223.6 slow_ms=50.0 total_n=492
+[component_container_isolated-7] [WARN] [1796293775.695686037] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.6945 Hz.
+[component_container_isolated-7] [WARN] [1796293776.052177471] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5714 Hz.
+[component_container_isolated-7] [WARN] [1796293791.988442712] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0461 Hz.
+[component_container_isolated-7] [WARN] [1796293794.616319916] [pode2.controller_server]: timing FollowPathMPPI_G: n=119 p50=12.39 p95=27.50 max=36.18 over_slow=0 window_s=19.0 slow_ms=50.0 total_n=611
+[component_container_isolated-7] [WARN] [1796293798.491373613] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1977 Hz.

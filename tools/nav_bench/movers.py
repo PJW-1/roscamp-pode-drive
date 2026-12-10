@@ -38,7 +38,29 @@ def load(path) -> dict:
         if unknown:
             raise ValueError(f"scenario {scenario} names unknown movers {sorted(unknown)}")
     data["movers"] = movers
+    legs_of(data)
     return data
+
+
+def legs_of(cfg: dict) -> list[dict]:
+    """잴 구간 목록. legs가 없으면 start → goal 하나다.
+    구간 키: name, start, goal, chain(앞 구간이 성공하면 그 자리에서 출발), teleport(매번 출발점으로 옮김)."""
+    if not cfg.get("legs"):
+        return [{"name": "", "start": cfg["start"], "goal": cfg["goal"]}]
+    out, names = [], set()
+    for i, leg in enumerate(cfg["legs"]):
+        for key in ("name", "start", "goal"):
+            if key not in leg:
+                raise ValueError(f"leg {i}: {key} is required")
+        if leg["name"] in names or not str(leg["name"]).isidentifier():
+            raise ValueError(f"leg {i}: name {leg['name']!r} must be a new identifier")
+        if leg.get("chain") and leg.get("teleport"):
+            raise ValueError(f"leg {leg['name']}: chain and teleport cannot be combined")
+        if leg.get("chain") and i == 0:
+            raise ValueError(f"leg {leg['name']}: the first leg cannot chain")
+        names.add(leg["name"])
+        out.append(dict(leg))
+    return out
 
 
 # ---- 길 위의 자리 ----

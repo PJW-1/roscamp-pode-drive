@@ -179,7 +179,9 @@ def totals_table(rows, cfg):
 def paired(rows, scenario, a, b, col):
     """같은 반복 번호끼리 b - a 차이 -> (평균, SE, 짝 수). 둘 다 성공한 판만(시간)."""
     def by(ctl):
-        return {r["repeat"]: r for r in rows if r["scenario"] == scenario and r["controller"] == ctl
+        # 구간이 여럿인 장면은 (반복, 구간)끼리 짝짓는다
+        return {(r["repeat"], r.get("leg", "")): r for r in rows
+                if r["scenario"] == scenario and r["controller"] == ctl
                 and (r["ok"] or col != "time_s") and r.get(col) is not None}
     ra, rb = by(a), by(b)
     d = [rb[k][col] - ra[k][col] for k in sorted(set(ra) & set(rb))]

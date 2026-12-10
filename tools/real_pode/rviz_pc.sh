@@ -3,6 +3,7 @@
 #   rviz_pc.sh pode1 pode2                            # 전체 창 1개 + 로봇별 창 2개
 #   RVIZ_MODE=overview rviz_pc.sh pode1 pode2 pode3   # 전체 창만
 #   RVIZ_MODE=robots rviz_pc.sh pode1 pode2           # 로봇별 창만
+#   RVIZ_MPPI=1 rviz_pc.sh pode1                      # MPPI 판: 전체 창에 plan_kept, transformed_global_plan을 더한다
 #   DISCOVERY_SERVER=off rviz_pc.sh pode1 pode2       # 서버 없이 예전처럼
 # 환경은 PC 관제와 같다(pc_env.sh). 전체 그래프를 봐야 해서 슈퍼 클라이언트로 붙는다
 set -eu
@@ -10,10 +11,12 @@ set -eu
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUPER=1 source "$HERE/pc_env.sh" || exit 1
 MODE="${RVIZ_MODE:-all}"
+MPPI_ARG=()
+[ "${RVIZ_MPPI:-0}" = 1 ] && MPPI_ARG=(--mppi)
 TMP="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$TMP"' EXIT INT TERM
 if [ "$MODE" != robots ]; then
-  python3 "$HERE/rviz_config.py" overview "$@" > "$TMP/overview.rviz"
+  python3 "$HERE/rviz_config.py" overview "${MPPI_ARG[@]}" "$@" > "$TMP/overview.rviz"
   # map 틀이 있어야 해서 첫 로봇의 TF를 읽는다
   rviz2 -d "$TMP/overview.rviz" --ros-args -r "/tf:=/$1/tf" -r "/tf_static:=/$1/tf_static" &
 fi

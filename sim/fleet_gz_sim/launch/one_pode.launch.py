@@ -58,6 +58,12 @@ ARGS = {
                                    " 실물 pode2 측정(12-10)처럼 눌러 읽게 바꾼다"),
     "fsm_controller_id": ("", "시뮬 비교용. 비면 그대로(FollowPath). 주면 pode_fsm 파라미터"
                               " controller_id(고정 경로 끝 다리의 controller)를 이 값으로"),
+    "cmd_response": ("", "시뮬 전용. 비면 끔. v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06,"
+                         "v_deadband=0 형식(초, m/s; 적지 않은 키는 0)이면 /<ns>/cmd_vel을"
+                         " 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를 Gazebo에 넘긴다"),
+    "sim_angular_accel": ("", "시뮬 전용. 비면 모델 기본(DiffDrive 각가속도 한계 = 선가속도 한계 2.0)."
+                              " rad/s² 값이면 각가속도 한계만 그 값으로(응답 노드가 실물 회전 반응을 맡을 때)"),
+    "sim_odom_hz": ("", "시뮬 전용. 비면 DiffDrive 기본(odom 50 Hz). Hz 값이면 odom · odom TF 주기를 그 값으로(실물 30 Hz 비교)"),
 }
 STILL = "pode_still"
 
@@ -141,8 +147,10 @@ def _start(context):
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
+    response = launch_parts.cmd_response_nodes(ns, value("cmd_response"))
     actions = [*launch_parts.world(on["gui"], arena.world),
-               launch_parts.bridge([ns], near in ("true", "1")),
+               launch_parts.bridge([ns], near in ("true", "1"), cmd_response=bool(response)),
+               *response,
                *launch_parts.pode(ns, x, y, yaw, nav_map=arena.nav_map,
                                    nav_map_fine=arena.nav_map_fine,
                                    keepout_mask=((mask_file or arena.keepout_mask)
@@ -162,7 +170,11 @@ def _start(context):
                                    vision_detections=detections in ("true", "1"),
                                    fsm_params=fsm_params or None,
                                    lidar_noise=(float(value("lidar_noise"))
-                                                if value("lidar_noise") else None))]
+                                                if value("lidar_noise") else None),
+                                   angular_accel=(float(value("sim_angular_accel"))
+                                                  if value("sim_angular_accel") else None),
+                                   odom_hz=(float(value("sim_odom_hz"))
+                                            if value("sim_odom_hz") else None))]
     if near in ("true", "1"):
         actions.append(launch_parts.lidar_near_filter(ns))
     if aisle in ("true", "1"):

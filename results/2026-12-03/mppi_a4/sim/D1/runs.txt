@@ -1,0 +1,3 @@
+oe3 start 2026-12-03T04:27:45+09:00 avail 15331MB domain 62 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/mppi-a4/sim/fleet_gz_sim/nav_overrides/mppi_a4.yaml lidar_noise:=0.003
+oe3: exit 0, bench oe3: 10/10 repeats, 50 resets
+oe3 end 2026-12-03T04:59:50+09:00

@@ -1,0 +1,54 @@
+[
+ {
+  "leg": "",
+  "controller": "FollowPathMPPI_G",
+  "repeat": "4",
+  "status": "SUCCEEDED",
+  "time_s": 48.3,
+  "start_s": 16.86,
+  "still_s": 11.59,
+  "left_s": 19.8,
+  "to_end_m": 0.613,
+  "cmd_v_abs": 0.0233,
+  "cmd_w_abs": 0.3276
+ },
+ {
+  "leg": "",
+  "controller": "FollowPathMPPI_G",
+  "repeat": "7",
+  "status": "SUCCEEDED",
+  "time_s": 47.2,
+  "start_s": 10.04,
+  "still_s": 17.06,
+  "left_s": 20.09,
+  "to_end_m": 1.108,
+  "cmd_v_abs": 0.0092,
+  "cmd_w_abs": 0.0597
+ },
+ {
+  "leg": "",
+  "controller": "FollowPathMPPI_L1",
+  "repeat": "4",
+  "status": "SUCCEEDED",
+  "time_s": 61.5,
+  "start_s": 16.23,
+  "still_s": 18.86,
+  "left_s": 26.39,
+  "to_end_m": 1.135,
+  "cmd_v_abs": 0.0169,
+  "cmd_w_abs": 0.0645
+ },
+ {
+  "leg": "",
+  "controller": "FollowPathMPPI_L1",
+  "repeat": "5",
+  "status": "SUCCEEDED",
+  "time_s": 28.1,
+  "start_s": 12.77,
+  "still_s": 10.33,
+  "left_s": 5.03,
+  "to_end_m": 0.625,
+  "cmd_v_abs": 0.0215,
+  "cmd_w_abs": 0.3494
+ }
+]

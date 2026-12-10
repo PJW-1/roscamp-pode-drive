@@ -1,0 +1,17 @@
+[
+ {
+  "leg": "to_oout",
+  "controller": "FollowPathMPPI_L1",
+  "repeat": "3",
+  "status": "SUCCEEDED",
+  "time_s": 17.8,
+  "still_to_goal_m": 0.558,
+  "end_to_goal_m": 0.062,
+  "start_s": 0.02,
+  "still_s": 13.03,
+  "left_s": 4.78,
+  "to_end_m": 0.503,
+  "cmd_v_abs": 0.0046,
+  "cmd_w_abs": 0.5676
+ }
+]

@@ -1,0 +1,176 @@
+t,t_local,cat,label
+1796296678.000,20:17:58.00,run_log,"== 1203_c2 시작: pode2 주문 판(controller G, 로봇 bag 0), 시나리오 real_one_order_pode2.yaml (DRY=0)"
+1796296679.000,20:17:59.00,run_log,"로봇 코드: 1f7cf743 (main ae89155d + MPPI G bundle, exp/mppi-g-real-bundle-2026-12-03)"
+1796296679.000,20:17:59.00,run_log,"!!! 50 ms 초과에 멈추지 않는다(OVER_SLOW_STOP=0, 사용자 결정). 쓰로틀 비트에는 멈춘다 !!!"
+1796296679.000,20:17:59.00,run_log,throttle 시작: throttled=0x0 temp=58.9'C 
+1796296684.000,20:18:04.00,run_log,Nav2가 뜨기를 기다린다(최대 180 s)
+1796296691.235,20:18:11.23,log_sllidar_node,"INFO SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0"
+1796296691.629,20:18:11.62,others_bump,그 밖 300 코어 % (보드 100 %)
+1796296691.748,20:18:11.74,log_sllidar_node,INFO SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+1796296691.748,20:18:11.74,log_sllidar_node,INFO Firmware Ver: 1.02
+1796296691.748,20:18:11.74,log_sllidar_node,INFO Hardware Rev: 18
+1796296691.748,20:18:11.74,log_sllidar_node,INFO SLLidar health status : 0
+1796296691.748,20:18:11.74,log_sllidar_node,INFO SLLidar health status : OK.
+1796296691.837,20:18:11.83,log_other_node,INFO Robot initialized
+1796296691.914,20:18:11.91,log_sllidar_node,"INFO current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10"
+1796296692.629,20:18:12.62,others_bump,그 밖 306 코어 % (보드 100 %)
+1796296693.629,20:18:13.62,others_bump,그 밖 311 코어 % (보드 100 %)
+1796296694.629,20:18:14.62,others_bump,그 밖 313 코어 % (보드 100 %)
+1796296695.298,20:18:15.29,log_cmd_watchdog,INFO watching /pode2/cmd_vel
+1796296695.522,20:18:15.52,log_other_node,INFO Waiting for robot_description to be published on the robot_description topic...
+1796296695.634,20:18:15.63,others_bump,그 밖 278 코어 % (보드 100 %)
+1796296695.934,20:18:15.93,log_other_node,"INFO Got description, configuring robot"
+1796296696.639,20:18:16.63,others_bump,그 밖 247 코어 % (보드 99 %)
+1796296696.781,20:18:16.78,log_pinky_bringup,INFO Initializing Pinky Bringup Node with Dynamixel...
+1796296696.802,20:18:16.80,log_pinky_bringup,INFO Wheel radius: 0.027
+1796296696.814,20:18:16.81,log_pinky_bringup,INFO Wheel separation: 0.0961
+1796296696.820,20:18:16.81,log_pinky_bringup,INFO 1. Opening serial port...
+1796296696.829,20:18:16.82,log_pinky_bringup,INFO 2. Initializing motors...
+1796296697.639,20:18:17.63,others_bump,그 밖 177 코어 % (보드 94 %)
+1796296697.863,20:18:17.86,log_pinky_bringup,INFO Waiting for motors to be ready...
+1796296698.872,20:18:18.87,log_pinky_bringup,INFO 3. Setting initial RPM to zero...
+1796296698.883,20:18:18.88,log_pinky_bringup,INFO 4. Reading initial encoder values...
+1796296698.894,20:18:18.89,log_pinky_bringup,"INFO Initial Encoder read: L=3077, R=939. Controller is responsive."
+1796296699.080,20:18:19.07,log_pinky_bringup,INFO Pinky Bringup with Dynamixel has been started successfully.
+1796296700.134,20:18:20.13,log_pode_fsm,INFO pode_fsm for pode2 ready
+1796296700.639,20:18:20.63,others_bump,그 밖 215 코어 % (보드 94 %)
+1796296701.953,20:18:21.95,log_controller_server,WARN Parameter controller_server.verbose not found
+1796296703.930,20:18:23.92,log_pode_fsm,INFO follow_path and navigate_to_pose servers are ready and Nav2 is active
+1796296708.639,20:18:28.63,others_bump,그 밖 188 코어 % (보드 78 %)
+1796296709.639,20:18:29.63,others_bump,그 밖 207 코어 % (보드 81 %)
+1796296712.000,20:18:32.00,run_log,"controller: String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'F"
+1796296714.000,20:18:34.00,run_log,트리: String value is: /home/pinky/nav2fleet_ws/install/pode_nav_config/share/pode_nav_confi
+1796296720.000,20:18:40.00,run_log,배터리: 93.31999969482422
+1796296720.000,20:18:40.00,run_log,고름: FollowPathMPPI_G
+1796296725.000,20:18:45.00,run_log,== 관제 시작(작업공간 /home/ane/gg_build/real-tc). 20 s 뒤 주문 R-001. 로봇이 P-1에 서면 Ctrl+C
+1796296729.137,20:18:49.13,fleet_other,"real_dock_wait: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own "
+1796296740.639,20:19:00.63,others_bump,그 밖 214 코어 % (보드 86 %)
+1796296741.639,20:19:01.63,others_bump,그 밖 192 코어 % (보드 79 %)
+1796296748.776,20:19:08.77,fleet_cmd,MoveOrderCmd
+1796296748.818,20:19:08.81,fleet,ZONE_GRANTED HALL to Q2
+1796296748.821,20:19:08.82,fleet,"ORDER_SENT pode2-1: base to Q2, horizon to W"
+1796296749.072,20:19:09.07,robot_state,pode2 IDLE->MOVING
+1796296749.922,20:19:09.92,log_controller_server,WARN No progress checker was specified in parameter 'current_progress_checker'. Server will use
+1796296749.975,20:19:09.97,fleet_in,on_move_plan
+1796296749.976,20:19:09.97,fleet,SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-1
+1796296751.822,20:19:11.82,g_leg,G 구간 0 첫 호출
+1796296751.827,20:19:11.82,timing_window,창 줄(늦게 찍힘) n=1 max=16.97 over=0 win=49.9
+1796296751.829,20:19:11.82,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8045 Hz.
+1796296752.000,20:19:12.00,run_log,G 확인: FollowPathMPPI_G/compute_ms가 왔다(G가 Nav2 goal을 몬다)
+1796296752.333,20:19:12.33,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7242 Hz.
+1796296753.573,20:19:13.57,fleet_in,on_move_plan
+1796296753.592,20:19:13.59,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4325 Hz.
+1796296754.673,20:19:14.67,fleet_in,on_move_plan
+1796296757.324,20:19:17.32,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3526 Hz.
+1796296757.654,20:19:17.65,others_bump,그 밖 226 코어 % (보드 97 %)
+1796296757.767,20:19:17.76,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.2872 Hz.
+1796296757.925,20:19:17.92,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7958 Hz.
+1796296758.181,20:19:18.18,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.6748 Hz.
+1796296758.659,20:19:18.65,others_bump,그 밖 174 코어 % (보드 90 %)
+1796296759.187,20:19:19.18,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0899 Hz.
+1796296760.291,20:19:20.29,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4857 Hz.
+1796296761.858,20:19:21.85,timing_window,창 줄(늦게 찍힘) n=196 max=66.84 over=2 win=10.0
+1796296762.478,20:19:22.47,fleet_cmd,MoveOrderCmd
+1796296762.487,20:19:22.48,fleet,ZONE_GRANTED HALL to Q1
+1796296762.491,20:19:22.49,fleet,ORDER_UPDATED pode2-1 update 1: base to Q1
+1796296762.535,20:19:22.53,log_pode_fsm,INFO goal ended: SUPERSEDED
+1796296762.575,20:19:22.57,fleet_in,on_move_result
+1796296764.297,20:19:24.29,g_leg,G 구간 0 끝 호출
+1796296764.374,20:19:24.37,fleet_in,on_move_plan
+1796296764.486,20:19:24.48,fleet_cmd,MoveOrderCmd
+1796296764.491,20:19:24.49,fleet,SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+1796296764.491,20:19:24.49,fleet,ZONE_GRANTED HALL+WORK_DOCK to W
+1796296764.493,20:19:24.49,fleet,ORDER_UPDATED pode2-1 update 2: base to W
+1796296764.546,20:19:24.54,log_pode_fsm,INFO goal ended: SUPERSEDED
+1796296764.573,20:19:24.57,fleet_in,on_move_result
+1796296768.379,20:19:28.37,fleet,SEGMENT_DONE pode2-1 seq 3 (follow_path) to Q1
+1796296771.474,20:19:31.47,fleet_in,on_move_result
+1796296771.476,20:19:31.47,fleet_cmd,DockCmd
+1796296771.484,20:19:31.48,fleet,SEGMENT_DONE pode2-1 seq 4 (follow_path) to W
+1796296771.673,20:19:31.67,robot_state,pode2 MOVING->IDLE
+1796296774.521,20:19:34.52,fleet_other,"real_dock_wait: pode2: dock WORK ok (1.9, -3.3) cm"
+1796296774.574,20:19:34.57,fleet_in,on_dock_result
+1796296774.575,20:19:34.57,fleet_cmd,FillCmd
+1796296774.576,20:19:34.57,fleet,"DOCKED at WORK: x 1.9 cm, y -3.3 cm, yaw 0.0 deg"
+1796296774.578,20:19:34.57,fleet,ORDER_BOUND R-001
+1796296774.659,20:19:34.65,others_bump,그 밖 217 코어 % (보드 86 %)
+1796296775.000,20:19:35.00,run_log,기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 1개). OVER_SLOW_STOP=0이라 계속 간다
+1796296777.675,20:19:37.67,fleet_cmd,ReportTripCmd
+1796296778.675,20:19:38.67,fleet_cmd,ReportTripCmd
+1796296779.674,20:19:39.67,fleet_in,on_fill_result
+1796296779.676,20:19:39.67,fleet_cmd,MoveOrderCmd
+1796296779.684,20:19:39.68,fleet,LANE_DIRECTION_SET EXPRESS from W_X
+1796296779.689,20:19:39.68,fleet,ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+1796296779.695,20:19:39.69,fleet,"ORDER_SENT pode2-6: base to O_X, horizon to O"
+1796296779.876,20:19:39.87,robot_state,pode2 IDLE->MOVING
+1796296790.659,20:19:50.65,others_bump,그 밖 203 코어 % (보드 87 %)
+1796296791.072,20:19:51.07,fleet_cmd,MoveOrderCmd
+1796296791.076,20:19:51.07,fleet,ZONE_GRANTED EXPRESS+OUT_DOCK to O
+1796296791.077,20:19:51.07,fleet,ORDER_UPDATED pode2-6 update 1: base to O
+1796296791.200,20:19:51.19,log_pode_fsm,INFO goal ended: SUPERSEDED
+1796296791.273,20:19:51.27,fleet_in,on_move_result
+1796296791.659,20:19:51.65,others_bump,그 밖 205 코어 % (보드 85 %)
+1796296793.377,20:19:53.37,fleet,SEGMENT_DONE pode2-6 seq 1 (follow_path) to O_X
+1796296796.374,20:19:56.37,fleet_in,on_move_result
+1796296796.374,20:19:56.37,fleet_cmd,DockCmd
+1796296796.375,20:19:56.37,fleet,SEGMENT_DONE pode2-6 seq 2 (follow_path) to O
+1796296796.474,20:19:56.47,robot_state,pode2 MOVING->IDLE
+1796296799.409,20:19:59.40,fleet_other,"real_dock_wait: pode2: dock OUTBOUND ok (4.3, 1.5) cm"
+1796296799.473,20:19:59.47,fleet_in,on_dock_result
+1796296799.473,20:19:59.47,fleet_cmd,SwapCmd
+1796296799.474,20:19:59.47,fleet,"DOCKED at OUTBOUND: x 4.3 cm, y 1.5 cm, yaw 0.0 deg"
+1796296807.572,20:20:07.57,fleet_in,on_swap_result
+1796296807.573,20:20:07.57,fleet_cmd,ReportOrderCmd
+1796296807.573,20:20:07.57,fleet_cmd,MoveOrderCmd
+1796296807.576,20:20:07.57,fleet,ZONE_GRANTED OUT_DOCK+HALL to P-1
+1796296807.581,20:20:07.58,fleet,ORDER_SENT pode2-10: base to P-1
+1796296807.669,20:20:07.66,others_bump,그 밖 232 코어 % (보드 92 %)
+1796296807.674,20:20:07.67,robot_state,pode2 IDLE->MOVING
+1796296811.952,20:20:11.95,g_leg,G 구간 1 첫 호출
+1796296811.955,20:20:11.95,timing_window,창 줄(늦게 찍힘) n=50 max=18.52 over=0 win=50.1
+1796296811.974,20:20:11.97,fleet_in,on_move_plan
+1796296812.075,20:20:12.07,fleet,SEGMENT_DONE pode2-10 seq 1 (follow_path) to O_OUT
+1796296813.126,20:20:13.12,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3992 Hz.
+1796296816.140,20:20:16.13,g_leg,G 구간 1 끝 호출
+1796296816.175,20:20:16.17,fleet_in,on_move_plan
+1796296819.993,20:20:19.99,log_pode_fsm,INFO state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+1796296820.072,20:20:20.07,robot_state,pode2 MOVING->RECOVERING
+1796296820.077,20:20:20.07,fleet,LOCAL_YIELD wait
+1796296820.847,20:20:20.84,log_pode_fsm,INFO state RECOVERING -> MOVING  (self-recovery attempts used 0)
+1796296820.871,20:20:20.87,fleet_in,on_move_plan
+1796296820.872,20:20:20.87,robot_state,pode2 RECOVERING->MOVING
+1796296820.876,20:20:20.87,fleet,LOCAL_YIELD ends MOVING after 1 s
+1796296820.974,20:20:20.97,fleet,SEGMENT_DONE pode2-10 seq 2 (nav_goal) to E-1
+1796296823.669,20:20:23.66,others_bump,그 밖 189 코어 % (보드 83 %)
+1796296824.372,20:20:24.37,fleet_in,on_move_result
+1796296824.378,20:20:24.37,fleet,SEGMENT_DONE pode2-10 seq 3 (retreat) to P-1
+1796296824.380,20:20:24.37,fleet,RETREAT_DONE stands at P-1
+1796296824.473,20:20:24.47,robot_state,pode2 MOVING->IDLE
+1796296824.669,20:20:24.66,others_bump,그 밖 226 코어 % (보드 88 %)
+1796296836.243,20:20:36.24,log_controller_server,WARN delay_comp FollowPathMPPI_G: calls=330 predicted=330 unknown_cmd=0 stamp_bad=0 horizon_ms_
+1796296836.243,20:20:36.24,log_controller_server,WARN timing_total FollowPathMPPI_G: n=330 p50=10.90 p95=21.50 max=66.84 over_slow=2 span_s=64.3
+1796296836.243,20:20:36.24,log_controller_server,WARN timing_total FollowPathMPPI: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms
+1796296840.669,20:20:40.66,others_bump,그 밖 216 코어 % (보드 78 %)
+1796296841.669,20:20:41.66,others_bump,그 밖 173 코어 % (보드 61 %)
+1796296845.669,20:20:45.66,others_bump,그 밖 193 코어 % (보드 72 %)
+1796296846.000,20:20:46.00,run_log,Ctrl+C
+1796296846.000,20:20:46.00,run_log,== 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지
+1796296849.310,20:20:49.31,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.310,20:20:49.31,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.310,20:20:49.31,log_bt_navigator,"ERROR Unable to start transition 4 from current state inactive: Transition is not registered., a"
+1796296849.313,20:20:49.31,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.313,20:20:49.31,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.313,20:20:49.31,log_behavior_server,"ERROR Unable to start transition 4 from current state inactive: Transition is not registered., a"
+1796296849.319,20:20:49.31,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.319,20:20:49.31,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.319,20:20:49.31,log_planner_server,"ERROR Unable to start transition 4 from current state inactive: Transition is not registered., a"
+1796296849.321,20:20:49.32,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.322,20:20:49.32,log_other_node,WARN No transition matching 4 found for current state inactive
+1796296849.322,20:20:49.32,log_controller_server,"ERROR Unable to start transition 4 from current state inactive: Transition is not registered., a"
+1796296849.669,20:20:49.66,others_bump,그 밖 181 코어 % (보드 66 %)
+1796296850.674,20:20:50.67,others_bump,그 밖 341 코어 % (보드 93 %)
+1796296851.679,20:20:51.67,others_bump,그 밖 346 코어 % (보드 100 %)
+1796296877.000,20:21:17.00,run_log,stop.sh가 실패했다. 한 번 더 내린다
+1796296878.000,20:21:18.00,run_log,!!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+1796296881.000,20:21:21.00,run_log,throttle 끝: throttled=0x0 temp=67.6'C 
+1796296884.000,20:21:24.00,run_log,가져온 곳: /home/ane/ros2camp/wt/mppi-0b6-run/results/2026-12-03/mppi_0b6/real_plan/robot (lau

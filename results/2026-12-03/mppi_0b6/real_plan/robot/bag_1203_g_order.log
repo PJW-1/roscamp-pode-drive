@@ -1,0 +1,31 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796294138.939105147] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796294138.939152309] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1796294138.954408173] [rosbag2_recorder]: Starting recording to 'bags/1203_g_order'
+[INFO] [1796294138.962606680] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796294138.962797294] [rosbag2_recorder]: Recording...
+[INFO] [1796294138.962674489] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1796294149.904809231] [rosbag2_recorder]: Subscribed to topic '/pode2/tf'
+[INFO] [1796294149.928014743] [rosbag2_recorder]: Subscribed to topic '/pode2/tf_static'
+[INFO] [1796294150.452990965] [rosbag2_recorder]: Subscribed to topic '/pode2/scan'
+[INFO] [1796294152.750068244] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1796294156.732690613] [rosbag2_recorder]: Subscribed to topic '/pode2/plan_kept'
+[INFO] [1796294157.757510488] [rosbag2_recorder]: Subscribed to topic '/pode2/particle_cloud'
+[INFO] [1796294157.789535552] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1796294158.336026823] [rosbag2_recorder]: Subscribed to topic '/pode2/local_costmap/published_footprint'
+[INFO] [1796294158.385452880] [rosbag2_recorder]: Subscribed to topic '/pode2/local_costmap/costmap'
+[INFO] [1796294158.458301215] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1796294159.213016401] [rosbag2_recorder]: Subscribed to topic '/pode2/odom'
+[INFO] [1796294160.740903606] [rosbag2_recorder]: Subscribed to topic '/pode2/transformed_global_plan'
+[INFO] [1796294160.784888932] [rosbag2_recorder]: Subscribed to topic '/pode2/optimal_trajectory'
+[INFO] [1796294160.801116165] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI/compute_ms'
+[INFO] [1796294161.339867890] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI_G/delay_comp_pred'
+[INFO] [1796294161.351067314] [rosbag2_recorder]: Subscribed to topic '/pode2/FollowPathMPPI_G/compute_ms'
+[INFO] [1796294162.276586574] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[WARN] [1796294163.471645218] [rosbag2_cpp]: Message definition for topic '/pode2/navigate_to_pose/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1796294163.486260730] [rosbag2_recorder]: Subscribed to topic '/pode2/navigate_to_pose/_action/status'
+[INFO] [1796294187.151584170] [rosbag2_recorder]: Subscribed to topic '/pode2/controller_selector'
+[INFO] [1796294283.233980124] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1796294283.234670523] [rosbag2_recorder]: Pausing recording.
+[INFO] [1796294283.234902971] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796294283.270908930] [rosbag2_recorder]: Recording stopped
+[INFO] [1796294283.305377416] [rosbag2_recorder]: Event publisher thread: Exited

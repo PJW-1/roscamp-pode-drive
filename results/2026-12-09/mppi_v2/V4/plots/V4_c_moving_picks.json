@@ -1,0 +1,46 @@
+{
+ "median": {
+  "FollowPathGoal": {
+   "repeat": 2,
+   "legs": {
+    "": {
+     "status": "SUCCEEDED",
+     "time_s": 24.408,
+     "rtf": 1.0
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A3": {
+   "repeat": 6,
+   "legs": {
+    "": {
+     "status": "SUCCEEDED",
+     "time_s": 28.22,
+     "rtf": 1.0
+    }
+   }
+  }
+ },
+ "worst": {
+  "FollowPathGoal": {
+   "repeat": 7,
+   "legs": {
+    "": {
+     "status": "SUCCEEDED",
+     "time_s": 40.708,
+     "rtf": 1.0
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A3": {
+   "repeat": 1,
+   "legs": {
+    "": {
+     "status": "SUCCEEDED",
+     "time_s": 30.96,
+     "rtf": 1.0
+    }
+   }
+  }
+ }
+}

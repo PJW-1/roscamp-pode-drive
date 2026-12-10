@@ -1,0 +1,742 @@
+{
+ "stage": "V4s_f",
+ "after_fill": false,
+ "verdict": {
+  "headline": "V4s_f V4s_f 시연 기준(A3f, RPP는 오늘 칸, 11.6절): G_settle_A3_e_f 미달 (못 채움 v4s_hall:4)",
+  "stage": {
+   "rule": "V4s_f 시연 기준(A3f, RPP는 오늘 칸, 11.6절)",
+   "pick": null,
+   "stop": true,
+   "text": "G_settle_A3_e_f 미달 (못 채움 v4s_hall:4)",
+   "unsure": false
+  },
+  "cands": {
+   "FollowPathMPPI_G_settle_A3_e_f": {
+    "scenes": {
+     "v4s_wide": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.2212000000000103,
+        2.6087999999999822
+       ],
+       "over": [
+        2.761319538533432,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.1764705882352942,
+      "wob_n": 17
+     },
+     "v4s_two": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.4639999999999986,
+        3.231999999999986
+       ],
+       "over": [
+        6.448134433201711,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.7647058823529411,
+      "wob_n": 17
+     },
+     "v4s_hall": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": false,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        7.927999999999997,
+        5.6464000000000665
+       ],
+       "over": [
+        9.938861304268118,
+        null
+       ],
+       "turn_ok": false,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.7804878048780488,
+      "wob_n": 41
+     }
+    },
+    "why": [],
+    "failed": [
+     "v4s_hall:4"
+    ],
+    "failed_items": [
+     "4"
+    ],
+    "mode": "demo",
+    "grade": "미달"
+   }
+  },
+  "demo_ref": null
+ },
+ "valid": {
+  "v4s_wide": {
+   "V4s_wide_f": {
+    "FollowPathMPPI_G_settle_A3_e_f": {
+     "dc": true,
+     "settle": true,
+     "arrive": true
+    }
+   },
+   "V4s_wide": {
+    "FollowPathGoal": {
+     "odom": true
+    }
+   }
+  },
+  "v4s_two": {
+   "V4s_two_f": {
+    "FollowPathMPPI_G_settle_A3_e_f": {
+     "dc": true,
+     "settle": true,
+     "arrive": true
+    }
+   },
+   "V4s_two": {
+    "FollowPathGoal": {
+     "odom": true
+    }
+   }
+  },
+  "v4s_hall": {
+   "V4s_hall_f": {
+    "FollowPathMPPI_G_settle_A3_e_f": {
+     "dc": true,
+     "settle": true,
+     "arrive": true
+    }
+   },
+   "V4s_hall": {
+    "FollowPathGoal": {
+     "odom": true
+    }
+   }
+  }
+ },
+ "stalls": {
+  "V4s_wide_f": [],
+  "V4s_two_f": [],
+  "V4s_hall_f": []
+ },
+ "passruns": {
+  "V4s_wide_f": [],
+  "V4s_two_f": [
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 0,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06428269002164191,
+    "time_s": 14.228000000000002
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 1,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06458333697804164,
+    "time_s": 14.903999999999996
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 2,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06333245589032747,
+    "time_s": 14.859999999999985
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 3,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05670866245728777,
+    "time_s": 14.308000000000021
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 4,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05910621786446672,
+    "time_s": 13.95999999999998
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 5,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05938370211892064,
+    "time_s": 14.507999999999981
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 6,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.058763393756648165,
+    "time_s": 15.408000000000015
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 7,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06202581632988402,
+    "time_s": 14.107999999999947
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 8,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05817646521726116,
+    "time_s": 14.307999999999993
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 9,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06412860074223745,
+    "time_s": 13.807999999999993
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 0,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.033968823821580174,
+    "time_s": 14.360000000000003
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 1,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.055840783891599216,
+    "time_s": 15.560000000000002
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 2,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.0541170042719318,
+    "time_s": 15.356000000000009
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 3,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05347565044292898,
+    "time_s": 14.408000000000001
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 4,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.04054129714663051,
+    "time_s": 15.136000000000024
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 5,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06043091659428461,
+    "time_s": 14.704000000000008
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 6,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.04803441899869149,
+    "time_s": 14.244
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 7,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06138288481983105,
+    "time_s": 14.839999999999975
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 8,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05616367354055113,
+    "time_s": 15.567999999999984
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3_e_f",
+    "repeat": 9,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06788212142980388,
+    "time_s": 14.851999999999975
+   }
+  ],
+  "V4s_hall_f": []
+ },
+ "cells": {
+  "V4s_wide_f": {
+   "scen": "v4s_wide",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0,
+    "filled": {},
+    "orphans": {}
+   },
+   "stats": {
+    "FollowPathGoal": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 2.6087999999999822,
+     "over_mean": 1.9968725075899452,
+     "handoff_n": 25,
+     "handoff_skip": 0,
+     "wob_n": 25,
+     "wob_mean": 1.6,
+     "wob_any": 1.0,
+     "times": [
+      14.912000000000003,
+      13.408000000000001,
+      13.707999999999998,
+      13.108000000000004,
+      13.799999999999955,
+      14.259999999999991,
+      13.51600000000002,
+      13.563999999999965,
+      13.460000000000036,
+      13.360000000000014
+     ],
+     "gap_min": 0.04925099702984975,
+     "gap_max": 0.05946035626086694,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": null,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": null,
+     "comp_p95": null,
+     "comp_max": null,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        14.912000000000003,
+        13.408000000000001,
+        13.707999999999998,
+        13.108000000000004,
+        13.799999999999955,
+        14.259999999999991,
+        13.51600000000002,
+        13.563999999999965,
+        13.460000000000036,
+        13.360000000000014
+       ],
+       "reint_mean": null
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A3_e_f": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 3.2212000000000103,
+     "over_mean": 2.761319538533432,
+     "handoff_n": 17,
+     "handoff_skip": 0,
+     "wob_n": 17,
+     "wob_mean": 1.1764705882352942,
+     "wob_any": 1.0,
+     "times": [
+      15.96,
+      12.704,
+      15.959999999999994,
+      14.207999999999998,
+      13.307999999999993,
+      15.307999999999993,
+      12.808000000000021,
+      13.259999999999991,
+      13.95999999999998,
+      14.507999999999981
+     ],
+     "gap_min": 0.03665842308785951,
+     "gap_max": 0.05944214898893022,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": 0.6218000000000017,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": 1.5021369457244873,
+     "comp_p95": 2.119018077850342,
+     "comp_max": 6.575891971588135,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        15.96,
+        12.704,
+        15.959999999999994,
+        14.207999999999998,
+        13.307999999999993,
+        15.307999999999993,
+        12.808000000000021,
+        13.259999999999991,
+        13.95999999999998,
+        14.507999999999981
+       ],
+       "reint_mean": 0.6218000000000017
+      }
+     }
+    }
+   }
+  },
+  "V4s_two_f": {
+   "scen": "v4s_two",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0,
+    "filled": {},
+    "orphans": {}
+   },
+   "stats": {
+    "FollowPathGoal": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 3.231999999999986,
+     "over_mean": 6.282633001976617,
+     "handoff_n": 38,
+     "handoff_skip": 0,
+     "wob_n": 38,
+     "wob_mean": 1.605263157894737,
+     "wob_any": 0.9736842105263158,
+     "times": [
+      14.228000000000002,
+      14.903999999999996,
+      14.859999999999985,
+      14.308000000000021,
+      13.95999999999998,
+      14.507999999999981,
+      15.408000000000015,
+      14.107999999999947,
+      14.307999999999993,
+      13.807999999999993
+     ],
+     "gap_min": 0.039347516097849256,
+     "gap_max": 0.05619147543215103,
+     "passby_n": 10,
+     "aisles": {
+      "가운데": 10
+     },
+     "cart_gap_min": 0.05670866245728777,
+     "cart_gap_max": 0.06458333697804164,
+     "reint_mean": null,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": null,
+     "comp_p95": null,
+     "comp_max": null,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        14.228000000000002,
+        14.903999999999996,
+        14.859999999999985,
+        14.308000000000021,
+        13.95999999999998,
+        14.507999999999981,
+        15.408000000000015,
+        14.107999999999947,
+        14.307999999999993,
+        13.807999999999993
+       ],
+       "reint_mean": null
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A3_e_f": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 3.4639999999999986,
+     "over_mean": 6.448134433201711,
+     "handoff_n": 17,
+     "handoff_skip": 0,
+     "wob_n": 17,
+     "wob_mean": 0.7647058823529411,
+     "wob_any": 0.7647058823529411,
+     "times": [
+      14.360000000000003,
+      15.560000000000002,
+      15.356000000000009,
+      14.408000000000001,
+      15.136000000000024,
+      14.704000000000008,
+      14.244,
+      14.839999999999975,
+      15.567999999999984,
+      14.851999999999975
+     ],
+     "gap_min": 0.033968823821580174,
+     "gap_max": 0.0536663530062641,
+     "passby_n": 10,
+     "aisles": {
+      "가운데": 10
+     },
+     "cart_gap_min": 0.033968823821580174,
+     "cart_gap_max": 0.06788212142980388,
+     "reint_mean": 0.4778000000000005,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": 1.7954679727554321,
+     "comp_p95": 3.139681100845337,
+     "comp_max": 9.262928009033203,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        14.360000000000003,
+        15.560000000000002,
+        15.356000000000009,
+        14.408000000000001,
+        15.136000000000024,
+        14.704000000000008,
+        14.244,
+        14.839999999999975,
+        15.567999999999984,
+        14.851999999999975
+       ],
+       "reint_mean": 0.4778000000000005
+      }
+     }
+    }
+   }
+  },
+  "V4s_hall_f": {
+   "scen": "v4s_hall",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0,
+    "filled": {},
+    "orphans": {}
+   },
+   "stats": {
+    "FollowPathGoal": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 5.6464000000000665,
+     "over_mean": 4.661932488417136,
+     "handoff_n": 56,
+     "handoff_skip": 0,
+     "wob_n": 56,
+     "wob_mean": 1.5178571428571428,
+     "wob_any": 0.8035714285714286,
+     "times": [
+      16.152,
+      24.50800000000001,
+      18.348000000000013,
+      16.40799999999996,
+      15.720000000000027,
+      16.20799999999997,
+      16.29200000000003,
+      24.660000000000082,
+      14.568000000000211,
+      25.160000000000082
+     ],
+     "gap_min": 0.03625355936848812,
+     "gap_max": 0.06893359275819642,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": null,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": null,
+     "comp_p95": null,
+     "comp_max": null,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        16.152,
+        24.50800000000001,
+        18.348000000000013,
+        16.40799999999996,
+        15.720000000000027,
+        16.20799999999997,
+        16.29200000000003,
+        24.660000000000082,
+        14.568000000000211,
+        25.160000000000082
+       ],
+       "reint_mean": null
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A3_e_f": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 7.927999999999997,
+     "over_mean": 9.938861304268118,
+     "handoff_n": 41,
+     "handoff_skip": 0,
+     "wob_n": 41,
+     "wob_mean": 0.7804878048780488,
+     "wob_any": 0.6829268292682927,
+     "times": [
+      28.692000000000004,
+      25.456000000000003,
+      17.76400000000001,
+      26.368000000000023,
+      29.903999999999996,
+      15.372000000000014,
+      30.43599999999998,
+      36.32400000000001,
+      28.772000000000048,
+      18.560000000000002
+     ],
+     "gap_min": 0.02798247984097001,
+     "gap_max": 0.05435053745123598,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": 2.92819999999998,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": 1.977578043937683,
+     "comp_p95": 4.37502908706665,
+     "comp_max": 19.22847557067871,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        28.692000000000004,
+        25.456000000000003,
+        17.76400000000001,
+        26.368000000000023,
+        29.903999999999996,
+        15.372000000000014,
+        30.43599999999998,
+        36.32400000000001,
+        28.772000000000048,
+        18.560000000000002
+       ],
+       "reint_mean": 2.92819999999998
+      }
+     }
+    }
+   }
+  }
+ }
+}

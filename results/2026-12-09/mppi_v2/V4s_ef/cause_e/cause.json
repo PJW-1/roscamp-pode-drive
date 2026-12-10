@@ -1,0 +1,1447 @@
+{
+ "V4s_wide_e": {
+  "keeper_note": "",
+  "sum": {
+   "FollowPathMPPI_G_settle_A3_e": {
+    "legs": 10,
+    "dur_s": 150.5,
+    "src": {
+     "spot_shim": 938,
+     "spot_mppi": 110,
+     "rot_eps": 29,
+     "rot_single": 0,
+     "interject": 0
+    },
+    "shim_n": 140,
+    "bands": {
+     "le_0.15": 82,
+     "0.15_0.20": 13,
+     "0.20_0.25": 4,
+     "0.25_0.3925": 8,
+     "gt_0.3925": 33
+    },
+    "shim_med": 0.13,
+    "keeper": {
+     "decisions": 151,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "lane_switch": 0,
+     "abort": 0,
+     "other_detail": {
+      "fresh/short_rest": 1
+     }
+    }
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 14.66,
+    "src": {
+     "spot_shim": 90,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 92,
+      "mppi": 200,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 0,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.131,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 14.21,
+    "src": {
+     "spot_shim": 83,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 84,
+      "mppi": 199,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 1,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.139,
+    "keeper": {
+     "decisions": 14,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 13.99,
+    "src": {
+     "spot_shim": 77,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 79,
+      "mppi": 200,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.20": 1,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.116,
+    "keeper": {
+     "decisions": 14,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "other_detail": {
+      "fresh/short_rest": 1
+     },
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 2,
+      "same": 12
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 13.76,
+    "src": {
+     "spot_shim": 74,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 76,
+      "mppi": 198,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 3,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.145,
+    "keeper": {
+     "decisions": 14,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 16.9,
+    "src": {
+     "spot_shim": 115,
+     "spot_mppi": 19,
+     "rot_eps": 5,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 116,
+      "mppi": 221,
+      "zero": 1
+     }
+    },
+    "shim_n": 16,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 1,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 4,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.173,
+    "keeper": {
+     "decisions": 17,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 16
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 15.96,
+    "src": {
+     "spot_shim": 104,
+     "spot_mppi": 12,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 105,
+      "mppi": 213,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 2,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.145,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 15.66,
+    "src": {
+     "spot_shim": 103,
+     "spot_mppi": 16,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 103,
+      "mppi": 209,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 2,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.157,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 14.36,
+    "src": {
+     "spot_shim": 85,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 86,
+      "mppi": 200,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 2,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.107,
+    "keeper": {
+     "decisions": 14,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 14.62,
+    "src": {
+     "spot_shim": 93,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 94,
+      "mppi": 197,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 10,
+     "0.15_0.20": 0,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.085,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_e",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 16.41,
+    "src": {
+     "spot_shim": 114,
+     "spot_mppi": 17,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 114,
+      "mppi": 213,
+      "zero": 1
+     }
+    },
+    "shim_n": 16,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.20": 1,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 5
+    },
+    "shim_med": 0.124,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   }
+  ]
+ },
+ "V4s_two_e": {
+  "keeper_note": "",
+  "sum": {
+   "FollowPathMPPI_G_settle_A3_e": {
+    "legs": 10,
+    "dur_s": 156.3,
+    "src": {
+     "spot_shim": 932,
+     "spot_mppi": 98,
+     "rot_eps": 27,
+     "rot_single": 1,
+     "interject": 0
+    },
+    "shim_n": 143,
+    "bands": {
+     "le_0.15": 63,
+     "0.15_0.20": 19,
+     "0.20_0.25": 17,
+     "0.25_0.3925": 13,
+     "gt_0.3925": 31
+    },
+    "shim_med": 0.164,
+    "keeper": {
+     "decisions": 156,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "lane_switch": 0,
+     "abort": 0,
+     "other_detail": {
+      "fresh/short_rest": 1
+     }
+    }
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 15.06,
+    "src": {
+     "spot_shim": 81,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 83,
+      "mppi": 217,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 4,
+     "0.15_0.20": 1,
+     "0.20_0.25": 5,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.218,
+    "keeper": {
+     "decisions": 15,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "other_detail": {
+      "fresh/short_rest": 1
+     },
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 2,
+      "same": 12,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 16.21,
+    "src": {
+     "spot_shim": 102,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 104,
+      "mppi": 219,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.20": 2,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.209,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 16.01,
+    "src": {
+     "spot_shim": 91,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 93,
+      "mppi": 226,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 3,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.157,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 16.61,
+    "src": {
+     "spot_shim": 106,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 107,
+      "mppi": 224,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.20": 2,
+     "0.20_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.193,
+    "keeper": {
+     "decisions": 17,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14,
+      "keep": 2
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 15.86,
+    "src": {
+     "spot_shim": 100,
+     "spot_mppi": 12,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 103,
+      "mppi": 213,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 1,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.183,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 15.01,
+    "src": {
+     "spot_shim": 82,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 84,
+      "mppi": 215,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.20": 4,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.169,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 15.16,
+    "src": {
+     "spot_shim": 90,
+     "spot_mppi": 10,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 92,
+      "mppi": 210,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 1,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.149,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 12,
+      "keep": 2
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 15.67,
+    "src": {
+     "spot_shim": 98,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 100,
+      "mppi": 216,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 2,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.147,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 15.51,
+    "src": {
+     "spot_shim": 88,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 88,
+      "mppi": 221,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 3,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.15,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_e",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 15.21,
+    "src": {
+     "spot_shim": 94,
+     "spot_mppi": 12,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 0,
+     "labels": {
+      "rot": 95,
+      "mppi": 208,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 0,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.137,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "keep": 3,
+      "same": 11
+     }
+    }
+   }
+  ]
+ },
+ "V4s_hall_e": {
+  "keeper_note": "",
+  "sum": {
+   "FollowPathMPPI_G_settle_A3_e": {
+    "legs": 10,
+    "dur_s": 225.9,
+    "src": {
+     "spot_shim": 1662,
+     "spot_mppi": 171,
+     "rot_eps": 43,
+     "rot_single": 0,
+     "interject": 0
+    },
+    "shim_n": 204,
+    "bands": {
+     "le_0.15": 82,
+     "0.15_0.20": 18,
+     "0.20_0.25": 22,
+     "0.25_0.3925": 24,
+     "gt_0.3925": 58
+    },
+    "shim_med": 0.202,
+    "keeper": {
+     "decisions": 223,
+     "switch": 12,
+     "blocked": 6,
+     "cleared": 0,
+     "other": 6,
+     "lane_switch": 9,
+     "abort": 0,
+     "other_detail": {
+      "shorter/the new plan is clearly shorter": 3,
+      "fresh/short_rest": 3
+     }
+    }
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 29.31,
+    "src": {
+     "spot_shim": 205,
+     "spot_mppi": 22,
+     "rot_eps": 5,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 207,
+      "mppi": 378,
+      "zero": 1
+     }
+    },
+    "shim_n": 26,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.20": 2,
+     "0.20_0.25": 4,
+     "0.25_0.3925": 4,
+     "gt_0.3925": 7
+    },
+    "shim_med": 0.226,
+    "keeper": {
+     "decisions": 29,
+     "switch": 1,
+     "blocked": 1,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 1,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "keep": 1,
+      "blocked": 1,
+      "same": 26
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 27.16,
+    "src": {
+     "spot_shim": 201,
+     "spot_mppi": 23,
+     "rot_eps": 5,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 201,
+      "mppi": 341,
+      "zero": 1
+     }
+    },
+    "shim_n": 23,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.20": 1,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 5,
+     "gt_0.3925": 8
+    },
+    "shim_med": 0.287,
+    "keeper": {
+     "decisions": 27,
+     "switch": 1,
+     "blocked": 1,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 1,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "blocked": 1,
+      "same": 25
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 14.76,
+    "src": {
+     "spot_shim": 82,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 83,
+      "mppi": 211,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 2,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.096,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 12,
+      "keep": 2
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 16.46,
+    "src": {
+     "spot_shim": 103,
+     "spot_mppi": 13,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 105,
+      "mppi": 223,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.20": 2,
+     "0.20_0.25": 1,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.173,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "keep": 7,
+      "same": 8
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 19.66,
+    "src": {
+     "spot_shim": 182,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 185,
+      "mppi": 207,
+      "zero": 1
+     }
+    },
+    "shim_n": 19,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.20": 1,
+     "0.20_0.25": 0,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 8
+    },
+    "shim_med": 0.158,
+    "keeper": {
+     "decisions": 19,
+     "switch": 2,
+     "blocked": 1,
+     "cleared": 0,
+     "other": 1,
+     "other_detail": {
+      "shorter/the new plan is clearly shorter": 1
+     },
+     "lane_switch": 2,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "blocked": 1,
+      "same": 15,
+      "shorter": 1,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 28.01,
+    "src": {
+     "spot_shim": 193,
+     "spot_mppi": 33,
+     "rot_eps": 7,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 193,
+      "mppi": 366,
+      "zero": 1
+     }
+    },
+    "shim_n": 24,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.20": 2,
+     "0.20_0.25": 3,
+     "0.25_0.3925": 4,
+     "gt_0.3925": 6
+    },
+    "shim_med": 0.204,
+    "keeper": {
+     "decisions": 27,
+     "switch": 1,
+     "blocked": 1,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 1,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "blocked": 1,
+      "same": 25
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 17.91,
+    "src": {
+     "spot_shim": 139,
+     "spot_mppi": 14,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 139,
+      "mppi": 218,
+      "zero": 1
+     }
+    },
+    "shim_n": 17,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.20": 3,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 6
+    },
+    "shim_med": 0.2,
+    "keeper": {
+     "decisions": 18,
+     "switch": 2,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 2,
+     "other_detail": {
+      "shorter/the new plan is clearly shorter": 1,
+      "fresh/short_rest": 1
+     },
+     "lane_switch": 1,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 2,
+      "same": 15,
+      "shorter": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 17.01,
+    "src": {
+     "spot_shim": 118,
+     "spot_mppi": 13,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 124,
+      "mppi": 215,
+      "zero": 1
+     }
+    },
+    "shim_n": 16,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.20": 1,
+     "0.20_0.25": 4,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.212,
+    "keeper": {
+     "decisions": 17,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "other_detail": {
+      "fresh/short_rest": 1
+     },
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 2,
+      "same": 12,
+      "keep": 3
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 22.92,
+    "src": {
+     "spot_shim": 223,
+     "spot_mppi": 12,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 229,
+      "mppi": 228,
+      "zero": 1
+     }
+    },
+    "shim_n": 21,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.20": 2,
+     "0.20_0.25": 2,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 7
+    },
+    "shim_med": 0.233,
+    "keeper": {
+     "decisions": 23,
+     "switch": 3,
+     "blocked": 1,
+     "cleared": 0,
+     "other": 2,
+     "other_detail": {
+      "shorter/the new plan is clearly shorter": 1,
+      "fresh/short_rest": 1
+     },
+     "lane_switch": 2,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 2,
+      "blocked": 1,
+      "same": 16,
+      "shorter": 1,
+      "keep": 3
+     }
+    }
+   },
+   {
+    "cell": "V4s_hall_e",
+    "scenario": "v4s_hall",
+    "controller": "FollowPathMPPI_G_settle_A3_e",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 32.71,
+    "src": {
+     "spot_shim": 216,
+     "spot_mppi": 26,
+     "rot_eps": 6,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 217,
+      "mppi": 436,
+      "zero": 1
+     }
+    },
+    "shim_n": 29,
+    "bands": {
+     "le_0.15": 16,
+     "0.15_0.20": 2,
+     "0.20_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 7
+    },
+    "shim_med": 0.138,
+    "keeper": {
+     "decisions": 32,
+     "switch": 1,
+     "blocked": 1,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 1,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "blocked": 1,
+      "same": 30
+     }
+    }
+   }
+  ]
+ }
+}

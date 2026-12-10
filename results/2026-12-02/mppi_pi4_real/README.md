@@ -9,6 +9,7 @@
 - **주행 품질: 나쁘다.** 처음 설정은 RotationShim이 새 경로(약 1 s)마다 끼어들어 멈춤 · 제자리 회전이 잦았다.
   `rotate_to_heading_once: true`로 바꾸자 끊김은 없어졌지만 한 구간에서 목표 8 cm 앞에 멈춰 120 s 시간 초과로 끝났다.
 - 다음: 실물 기본 controller는 RPP 그대로. 시뮬에서 RotationShim 문턱 · 검사 방식과 MPPI 경로 추종 가중치를 하나씩 바꿔 맞춘다(사용자 결정 12-02).
+- **12-02 오후 bag 분석으로 바뀐 것**([analysis/ab_analysis.md](analysis/ab_analysis.md)): 아래 원인 추정 가운데 E-3 멈춤은 장애물 국소 최소보다 goal 접근 critic(goal 0.25 m 안에서 GoalAngle이 Goal을 누름) 쪽이 유력하다. 오른쪽 반사 무리는 P-3 쪽이 아니라 map (0.50, 0.09)이고, 성공한 E-3 도착 7번에도 있었다. 재개입의 각도는 경로 옆 오프셋 · AMCL 보정이 아니라 머리 방향 오차에서 왔다. 다음 계획은 `docs/mppi_sim_tune_criteria_2026-12-02.md`.
 
 ## 판
 

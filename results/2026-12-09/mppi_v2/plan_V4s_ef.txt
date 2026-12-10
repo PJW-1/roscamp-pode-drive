@@ -1,0 +1,7 @@
+# A3e → A3f(기준 11.6절): 후보마다 V4s_wide → V4s_two → V4s_hall, 각 10판. 미달 장면이 나오면 그 후보의 남은 칸은 판정이 건너뛰게 하고 다음 후보로. 먼저 세 장면을 통과한 후보에서 멈춤. RPP는 V4s_wide · V4s_two · V4s_hall 칸을 다시 씀
+V4s_wide_e docs/mppi_v2_v4s_2026-12-10.yaml v4s_wide "FollowPathMPPI_G_settle_A3_e" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+V4s_two_e docs/mppi_v2_v4s_two_2026-12-10.yaml v4s_two "FollowPathMPPI_G_settle_A3_e" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+V4s_hall_e docs/mppi_v2_v4s_2026-12-10.yaml v4s_hall "FollowPathMPPI_G_settle_A3_e" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+V4s_wide_f docs/mppi_v2_v4s_2026-12-10.yaml v4s_wide "FollowPathMPPI_G_settle_A3_e_f" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+V4s_two_f docs/mppi_v2_v4s_two_2026-12-10.yaml v4s_two "FollowPathMPPI_G_settle_A3_e_f" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+V4s_hall_f docs/mppi_v2_v4s_2026-12-10.yaml v4s_hall "FollowPathMPPI_G_settle_A3_e_f" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
