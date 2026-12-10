@@ -348,6 +348,7 @@ def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
 
 # ---- [수동 출고 완료] (RQ-F8): 접수 판단만 ReportCommand, 같은 번호는 한 번 ----
 def test_manual_ship_is_not_implemented_until_the_order_side_takes_it(graph):
+    graph.fms.core.orchestrator.on_manual_ship = None   # 주문 쪽이 아직 받지 않는 경우
     reply = call(graph, RobotCommand, "manual_ship", request_id="M-1", robot_id="pode1")
     assert (reply.accepted, reply.reason, reply.request_id) == (False, "NOT_IMPLEMENTED", "M-1")
     assert reports(graph, "M-1") == [("M-1", "manual_ship", "pode1", "REJECTED",

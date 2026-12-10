@@ -99,3 +99,9 @@ test("words: [담기 재개] · [보충 불가] 버튼 글", () => {
   eq(COMMAND_LABEL.resume_fill, "담기 재개");
   eq(MARK_MISSING_LABEL, "보충 불가");
 });
+test("words: [수동 출고 완료] 창 글", () => {
+  eq(COMMAND_LABEL.manual_ship, "수동 출고 완료");
+  ok(CONFIRM_TEXT.manual_ship.lines[0].includes("[락 해제]"));
+  ok(CONFIRM_TEXT.manual_ship.lines[0].includes("비상정지"));
+  eq(CONFIRM_TEXT.manual_ship.check, null);
+});

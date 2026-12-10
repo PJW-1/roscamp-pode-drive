@@ -3,9 +3,9 @@ import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  tripButtons, remainingOf, markMissingForm, canSend, confirmOf,
+  tripButtons, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
-import { CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
+import { adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -196,7 +196,7 @@ test("admin: 팔 ERROR 카드에만 장애 처리 완료", () => {
   eq(v.show, true); eq(v.label, "장애 처리 완료"); eq(v.command, "fault_resolved"); eq(v.text, null);
   eq(commandView(s, "pode1", "robot", "ERROR").show, false);
   eq(commandView(s, "arm_right", "robot", "ERROR").show, true);
-  eq(commandView(s, "arm_ship", "robot", "ERROR").show, false); // fleet이 늘 거절하는 대상
+  eq(commandView(s, "arm_ship", "robot", "ERROR").command, "manual_ship"); // 출고 팔은 장애 처리 완료가 아니라 수동 출고 완료
   eq(commandView(s, "arm_left", "robot", "IDLE").show, false);
 });
 
@@ -741,4 +741,63 @@ test("admin: 재고 줄 가용", () => {
   ] } }));
   eq(stockLine(s), "미니멘토스 12 (가용 2) · 과즙팡 5");
   eq(stockLine(applyMessage(s, { type: "stock", data: { items: [{ product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 12 }] } })), "미니멘토스 12");
+});
+
+// ---- [수동 출고 완료] (C-05 설계 6장) ----
+const PODES = [{ robot_id: "pode1", fsm_state: "IDLE", kind: "POD" }, { robot_id: "pode2", fsm_state: "IDLE", kind: "POD" },
+  { robot_id: "pode3", fsm_state: "IDLE", kind: "POD" }, { robot_id: "arm_ship", fsm_state: "IDLE", kind: "ARM" }];
+
+test("admin: 출고 팔 카드는 늘 [수동 출고 완료]", () => {
+  const s = applyMessage(initialState(), snap({ robots: [{ robot_id: "arm_ship", fsm_state: "IDLE", kind: "ARM" }, { robot_id: "arm_left", fsm_state: "IDLE", kind: "ARM" }] }));
+  eq(commandView(s, "arm_ship", "robot", "IDLE").buttons[0].command, "manual_ship");
+  eq(commandView(s, "arm_ship", "robot", "IDLE").buttons[0], { command: "manual_ship", label: "수동 출고 완료", kind: "manual_ship" });
+  eq(commandView(s, "arm_ship", "robot", "ERROR").buttons[0].command, "manual_ship");
+  eq(commandView(s, "arm_left", "robot", "IDLE").buttons, []);
+});
+
+test("admin: 수동 출고 창 — 고른 Pode의 건과 예정 결과", () => {
+  const full = { ...trip("T-12", "O-1", "TRANSPORTING", "pode2"), items: [{ product_id: 1, qty_ordered: 2, qty_placed: 2, qty_missing: 0 }] };   // 다 담은 건
+  const s = applyMessage(initialState(), snap({ robots: PODES, trips: [full] }));
+  eq(manualShipForm(s, "pode2"), { podes: ["pode1", "pode2", "pode3"], pode: "pode2", tripId: "T-12",
+    lines: ["실은 건: T-12 · " + adminStatusText("TRANSPORTING") + " → 출고(SHIPPED) 예정"] });
+  eq(manualShipForm(s, "pode1"), { podes: ["pode1", "pode2", "pode3"], pode: "pode1", tripId: null, lines: ["실은 건 없음 — Pode만 풂"] });
+  eq(manualShipForm(s).pode, null);
+  // 못 담은 것이 있거나 덜 담았으면 일부 출고 예정, 끝난 건은 건으로 치지 않음
+  const part = applyMessage(s, { type: "trip_changed", data: { ...trip("T-12", "O-1", "TRANSPORTING", "pode2"), items: [{ product_id: 1, qty_ordered: 2, qty_placed: 1, qty_missing: 1 }] } });
+  ok(manualShipForm(part, "pode2").lines[0].endsWith("일부 출고(PARTIAL) 예정"));
+  const end = applyMessage(s, { type: "trip_changed", data: trip("T-12", "O-1", "SHIPPED", "pode2") });
+  eq(manualShipForm(end, "pode2").tripId, null);
+});
+
+test("admin: Pode를 고르기 전에는 보낼 수 없음", () => {
+  const confirm = confirmOf("manual_ship", null);
+  eq(canSend({ confirm, kind: "manual_ship", pode: null, sending: false }), false);
+  eq(canSend({ confirm, kind: "manual_ship", pode: "pode2", sending: false }), true);
+  eq(canSend({ confirm, kind: "manual_ship", pode: "pode2", sending: true }), false);
+});
+
+test("admin: 보낼 본문의 대상은 고른 Pode", () => {
+  const s = applyMessage(initialState(), snap({ robots: PODES, trips: [trip("T-12", "O-1", "TRANSPORTING", "pode2")] }));
+  const p = sendPayload(s, { kind: "manual_ship", target: "robot", key: "arm_ship" }, { pode: "pode2" }, 3);
+  eq(p.body, { account_id: 3, robot_id: "pode2", via: "button" });
+  eq(p.variant, { pode: "pode2", tripId: "T-12" });
+});
+
+test("admin: 수동 출고 진행 줄", () => {
+  let s = applyMessage(initialState(), snap({ robots: PODES, trips: [trip("T-12", "O-1", "TRANSPORTING", "pode2")] }));
+  s = startCommand(s, "arm_ship", "manual_ship", "R-9", { pode: "pode2", tripId: "T-12" });
+  s = applyCommandReply(s, "arm_ship", 202, {});
+  eq(commandView(s, "arm_ship", "robot", "IDLE").text, "보내는 중…");
+  s = applyMessage(s, { type: "command_result", data: { request_id: "R-9", command: "manual_ship", target: "pode2", result: "ACCEPTED", reason: "", detail: "" } });
+  eq(commandView(s, "arm_ship", "robot", "IDLE").text, "pode2 수동 출고 처리 중 (T-12)");
+  s = applyMessage(s, { type: "trip_changed", data: trip("T-12", "O-1", "SHIPPED", "pode2") });
+  eq(commandView(s, "arm_ship", "robot", "IDLE").text, "pode2 출고 반영됨, Pode 풀림은 현장 확인");
+  // 건 없이 받음
+  let n = startCommand(applyMessage(initialState(), snap({ robots: PODES })), "arm_ship", "manual_ship", "R-8", { pode: "pode1", tripId: null });
+  n = applyMessage(applyCommandReply(n, "arm_ship", 202, {}), { type: "command_result", data: { request_id: "R-8", result: "ACCEPTED", reason: "", detail: "" } });
+  eq(commandView(n, "arm_ship", "robot", "IDLE").text, "pode1 수동 출고 처리 중");
+  // 거절은 기존 표시
+  let r = startCommand(n, "arm_ship", "manual_ship", "R-7", { pode: "pode1", tripId: null });
+  r = applyMessage(applyCommandReply(r, "arm_ship", 202, {}), { type: "command_result", data: { request_id: "R-7", result: "REJECTED", reason: "NOT_READY", detail: "" } });
+  eq(commandView(r, "arm_ship", "robot", "IDLE").text, "거절: 준비 안 됨(NOT_READY)");
 });

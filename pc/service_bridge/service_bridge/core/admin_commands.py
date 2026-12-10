@@ -15,6 +15,7 @@ class CommandSpec:
     srv: str            # "TripCommand" · "RobotCommand" (fleet_interfaces/srv 이름)
     target_field: str   # "trip_id" · "robot_id"
     actions: tuple[str, ...]  # admin_action.action 후보. 첫째가 기본
+    targets: frozenset[str] = frozenset()  # 로봇 명령이 받는 이름. 빈 값이면 trip 명령
 
     @property
     def action(self) -> str:
@@ -28,16 +29,21 @@ def action_of(command: str, mark_missing: dict[str, int]) -> str:
     return COMMANDS[command].action
 
 
+# contract placeholders.arm. core는 contract를 읽지 않으므로 시험이 같음을 지킨다.
+# fleet의 fault_resolved 대상은 arm_left · arm_right뿐이고 arm_ship은 fleet이 거절한다(판단은 fleet 몫, IR-60)
+ARMS = frozenset({"arm_left", "arm_right", "arm_ship"})
+# config/robots.yaml의 type: pode. core는 설정을 읽지 않으므로 시험이 같음을 지킨다(ARMS와 같은 방식)
+PODES = frozenset({"pode1", "pode2", "pode3"})
+
 # 이번에 여는 명령 (설계 4.1 명령 표). contract 키와 같은 이름
 COMMANDS: dict[str, CommandSpec] = {
     "force_partial": CommandSpec("TripCommand", "trip_id", ("FORCE_PARTIAL",)),
     "abort_trip": CommandSpec("TripCommand", "trip_id", ("ABORT_TRIP",)),
     "resume_fill": CommandSpec("TripCommand", "trip_id", ("RESUME_FILL", "MARK_MISSING")),
-    "fault_resolved": CommandSpec("RobotCommand", "robot_id", ("FAULT_RESOLVED",)),
+    "fault_resolved": CommandSpec("RobotCommand", "robot_id", ("FAULT_RESOLVED",), targets=ARMS),
+    # 수동 출고 완료(C-05): 대상은 Pode. fleet이 /fleet/manual_ship으로 받는다
+    "manual_ship": CommandSpec("RobotCommand", "robot_id", ("MANUAL_SHIP",), targets=PODES),
 }
-# contract placeholders.arm. core는 contract를 읽지 않으므로 시험이 같음을 지킨다.
-# fleet의 fault_resolved 대상은 arm_left · arm_right뿐이고 arm_ship은 fleet이 거절한다(판단은 fleet 몫, IR-60)
-ARMS = frozenset({"arm_left", "arm_right", "arm_ship"})
 ADMIN_ROLES = frozenset({"ADMIN", "DEV"})
 # mark_missing 수의 상한: TripCommand.mark_missing[].count(OrderItem.count)가 int32
 MISSING_QTY_MAX = 2**31 - 1
@@ -132,8 +138,9 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
         order_id, robot_id = row
         trip_id = req.target
     else:
-        if req.target not in ARMS:
-            return PlaceError(404, "UNKNOWN_ROBOT", "팔 이름이 아님")
+        if req.target not in spec.targets:
+            return PlaceError(404, "UNKNOWN_ROBOT",
+                              "팔 이름이 아님" if spec.targets is ARMS else "Pode 이름이 아님")
         robot_id = req.target
     payload = {"via": req.via, "confirm": req.confirm}
     if req.mark_missing:
