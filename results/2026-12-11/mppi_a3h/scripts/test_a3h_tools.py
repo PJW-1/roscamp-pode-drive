@@ -142,8 +142,12 @@ def test_a_supplement_cell_without_the_1cm_map_is_flagged(tmp_path):
         (tmp_path / name).mkdir()
         (tmp_path / name / "cell.txt").write_text(
             "cell x\n" + ("launch_extra nav_map_variant:=a1\n" if extra else ""), encoding="utf-8")
-    assert aj.bad_cond_cells(tmp_path, [({}, "A3h_two"), ({}, "A3h_two_r1")]) == ["A3h_two_r1"]
-    assert aj.bad_cond_cells(tmp_path, [({}, "A3h_two")]) == []
+    used = [({"controller": aj.H1}, "A3h_two"), ({"controller": aj.H2}, "A3h_two_r1")]
+    assert aj.bad_cond_cells(tmp_path, used) == {"A3h_two_r1": [aj.H2]}  # 그 칸 기록을 쓴 controller만
+    assert aj.bad_cond_cells(tmp_path, used[:1]) == {}
+    # 비교 기준(RPP · A3g) 기록이 그 칸에서 나왔으면 두 후보 모두 판정 못 함
+    used.append(({"controller": aj.A3G}, "A3h_two_r1"))
+    assert set(aj.bad_cond_cells(tmp_path, used)["A3h_two_r1"]) == {aj.H2, aj.A3G, aj.H1}
 
 
 def test_pick_the_faster_passing_candidate_or_a3g():

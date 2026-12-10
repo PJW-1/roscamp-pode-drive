@@ -113,8 +113,16 @@ def unseen_why(used_all, c):
 
 
 def bad_cond_cells(root: Path, used):
-    """판정에 쓴 기록이 나온 칸(보충 칸 포함) 가운데 1 cm 지도 인자가 없는 칸."""
-    return sorted({src for _, src in used if not cell_cond_ok(root / src)})
+    """판정에 쓴 기록이 나온 칸(보충 칸 포함) 가운데 1 cm 지도 인자가 없는 칸 → {칸: 판정 못 함이 되는 controller}.
+    그 칸 기록을 쓴 controller만, 다만 비교 기준(RPP · A3g) 기록이 있으면 두 후보도."""
+    out = {}
+    for rec, src in used:
+        if not cell_cond_ok(root / src):
+            out.setdefault(src, set()).add(rec["controller"])
+    for ctls in out.values():
+        if ctls & {RPP, A3G}:
+            ctls.update(CANDS)
+    return {src: sorted(ctls) for src, ctls in out.items()}
 
 
 def grade(demo, s_ok, r_ok):
@@ -164,8 +172,8 @@ def gather(root: Path, out: Path, handoff: bool):
         valid[sc] = {}
         for cell in cells:
             _, r, _, u = va.cell_rows(root, cell)
-            for bad in bad_cond_cells(root, u):
-                valid[sc][f"{bad}_cond"] = {c: {"narrow_gap_map": False} for c in (RPP, A3G, *CANDS)}
+            for bad, ctls in bad_cond_cells(root, u).items():
+                valid[sc][f"{bad}_cond"] = {c: {"narrow_gap_map": False} for c in ctls}
             rows, used = rows + r, used + u
             co = out / cell
             co.mkdir(parents=True, exist_ok=True)
