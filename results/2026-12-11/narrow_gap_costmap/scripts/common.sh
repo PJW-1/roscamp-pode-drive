@@ -16,11 +16,11 @@ export R HEAVY_LOCK W6_ENV
 # shellcheck disable=SC1091
 . "$NGC_DIR/heavy_lock.sh"
 
-# 무거운 작업 잠금을 이 실행의 조상(flock $HEAVY_LOCK ...)이 쥐고 있는가. 남이 쥔 잠금이나 안 쥔 잠금이면 멈춘다
+# 무거운 작업 잠금을 바깥 flock $HEAVY_LOCK ...이 잠근 fd(물려받음)로 쥐고 있는가(heavy_lock.sh). 남이 쥔 잠금이나 바깥 flock 없음이면 멈춘다
 heavy_check() {
   [ "${HEAVY_LOCK_HELD:-}" = 1 ] || { echo "HEAVY_LOCK_HELD=1 is not set: run inside flock $HEAVY_LOCK"; return 1; }
   [ -f "$HEAVY_LOCK" ] || { echo "no lock file $HEAVY_LOCK"; return 1; }
-  heavy_lock_mine "$HEAVY_LOCK" || { echo "$HEAVY_LOCK is not held by this run's flock (free or held by another job)"; return 1; }
+  heavy_lock_mine "$HEAVY_LOCK" || { echo "$HEAVY_LOCK is not held through this run's flock fd (no outer flock, or another job holds it)"; return 1; }
 }
 
 need_build() {
