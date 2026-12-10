@@ -25,7 +25,7 @@ git fetch origin
 git worktree add ~/ros2camp/wt/fw-gap4-1210 exp/fw-gap4-2026-12-10   # 이미 있으면 그 작업 트리에서 git pull --ff-only
 ```
 
-- 작업 트리를 다른 자리에 두면 빌드 스크립트가 쓰는 `W`를 알려 준다(`export W=<작업 트리>`). 사슬(`chain_gap4.sh`)은 자기 자리에서 작업 트리를 찾는다.
+- 작업 트리는 `~/ros2camp/wt/fw-gap4-1210`에 두는 것이 가장 쉽다(빌드 스크립트 기본값, 아래 명령도 이 경로를 쓴다). 다른 자리에 두면 아래 명령의 경로를 모두 그 자리로 바꾸고, 사슬을 부르기 전에 같은 셸에서 `export W=<작업 트리>`를 한다. 내보내지 않으면 빌드 스크립트는 기본 경로를 빌드한다.
 
 ### 2. 있어야 하는 것
 
@@ -40,7 +40,7 @@ mkdir -p ~/gg_build/fw-gap4-1210
 cp ~/ros2camp/wt/fw-gap4-1210/results/2026-12-10/fw_gap4/scripts/build_gap4.sh ~/gg_build/fw-gap4-1210/build.sh
 ```
 
-- 사슬이 `$B/build.sh`를 부른다(`B` 기본 `~/gg_build/fw-gap4-1210`). 빌드는 `fleet_gz_sim`, `pode_follow_wall`, `iponic_bringup`까지이고, 끝나면 `built_commit.txt`에 HEAD를 적는다. 판 스크립트는 이 값이 HEAD가 아니거나 작업 트리가 깨끗하지 않았으면 판을 시작하지 않는다.
+- 사슬이 `$B/build.sh`를 부른다(`B` 기본 `~/gg_build/fw-gap4-1210`). 빌드는 `fleet_gz_sim`, `pode_follow_wall`, `iponic_bringup`까지다. 빌드가 성공한 뒤에만 `built_commit.txt`(빌드를 시작할 때의 HEAD)와 `built_dirty.txt`를 남기고, 실패하면 두 기록을 지운다. 헤드리스 · 판 스크립트는 이 값이 HEAD가 아니거나 작업 트리가 깨끗하지 않았으면 시작하지 않는다.
 
 ### 4. 잠금과 도메인
 
@@ -70,4 +70,4 @@ bash results/2026-12-10/fw_gap4/scripts/chain_gap4.sh 2>&1 | tee ~/gz_runs/chain
 ### 7. 12-10 판 데이터
 
 - bag과 판 폴더는 학원 PC `~/gz_runs/fw_gap4_1210`(114 MB)에 있고 git에는 없다. 숫자와 셈 결과는 `gz/`, `breakdown/`에 있다. 집에서 bag을 다시 셈하려면 이 폴더를 옮겨야 한다(아직 옮기지 않았다).
-- 나눠 보기 다시 돌리기(ROS와 빌드를 `source`한 셸에서): `PYTHONPATH=<작업 트리>/pc/fleet_core python3 scripts/breakdown_2b.py <판 폴더>... --csv <출력.csv>`, `R=<판 폴더의 부모> python3 scripts/est_vs_truth_edge2.py 2_N 3_N`.
+- 나눠 보기 다시 돌리기(작업 트리 맨 위에서, ROS와 빌드를 `source`한 셸에서): `PYTHONPATH=$PWD/pc/fleet_core python3 results/2026-12-10/fw_gap4/scripts/breakdown_2b.py <판 폴더>... --csv <출력.csv>`, `R=<판 폴더의 부모> PYTHONPATH=$PWD/pc/fleet_core python3 results/2026-12-10/fw_gap4/scripts/est_vs_truth_edge2.py 2_N 3_N`. 띠는 판 이름의 칸(O · N)에 맞는 라이다 띠로 가른다.

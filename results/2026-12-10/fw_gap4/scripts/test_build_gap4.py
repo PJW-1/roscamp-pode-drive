@@ -1,0 +1,54 @@
+"""build_gap4.sh 시험: 빌드가 성공했을 때만 빌드 기록(built_commit.txt, built_dirty.txt)을 남긴다.
+
+가짜 colcon(PATH 앞)과 빈 겹쳐 쓰기 설치(가짜 HOME)로 돌린다. 작업 트리 W는 이 저장소다.
+"""
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+SCRIPT = HERE / "build_gap4.sh"
+
+
+def _run(tmp_path: Path, colcon_rc: int, before: str | None = None) -> tuple[int, Path]:
+    home = tmp_path / "home"
+    for sub in ("pinky_pro/install", "ros2_ws/install"):
+        (home / sub).mkdir(parents=True, exist_ok=True)
+        (home / sub / "local_setup.bash").write_text("", encoding="utf-8")
+    fake = tmp_path / "bin"
+    fake.mkdir(exist_ok=True)
+    (fake / "colcon").write_text(f"#!/bin/sh\nexit {colcon_rc}\n", encoding="utf-8")
+    (fake / "colcon").chmod(0o755)
+    b = tmp_path / "b"
+    b.mkdir(exist_ok=True)
+    if before is not None:
+        (b / "built_commit.txt").write_text(before, encoding="utf-8")
+        (b / "built_dirty.txt").write_text("", encoding="utf-8")
+    env = {**os.environ, "HOME": str(home), "W": str(REPO), "B": str(b),
+           "PATH": f"{fake}:{os.environ['PATH']}"}
+    rc = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=120).returncode
+    return rc, b
+
+
+def _head() -> str:
+    return subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+@pytest.mark.skipif(not Path("/opt/ros/jazzy/setup.bash").exists(), reason="ROS 2 Jazzy 없음")
+def test_failed_build_leaves_no_record(tmp_path):
+    rc, b = _run(tmp_path, colcon_rc=1, before="0" * 40 + "\n")
+    assert rc != 0
+    assert not (b / "built_commit.txt").exists()
+    assert not (b / "built_dirty.txt").exists()
+
+
+@pytest.mark.skipif(not Path("/opt/ros/jazzy/setup.bash").exists(), reason="ROS 2 Jazzy 없음")
+def test_successful_build_records_head(tmp_path):
+    rc, b = _run(tmp_path, colcon_rc=0)
+    assert rc == 0
+    assert (b / "built_commit.txt").read_text(encoding="utf-8").strip() == _head()
+    assert (b / "built_dirty.txt").exists()

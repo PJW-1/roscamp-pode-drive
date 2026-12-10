@@ -9,9 +9,17 @@ source "$HOME/pinky_pro/install/local_setup.bash"
 source "$HOME/ros2_ws/install/local_setup.bash"
 set -u
 cd "$B"
-git -C "$W" rev-parse HEAD > "$B/built_commit.txt"
-git -C "$W" status --porcelain > "$B/built_dirty.txt"
-nice -n 5 colcon build --base-paths "$W" --build-base "$B/build" --install-base "$B/install" \
+# 빌드 기록은 빌드가 성공한 뒤에만 남긴다(실패하면 옛 설치물이 HEAD 검사를 통과하지 않게)
+rm -f "$B/built_commit.txt" "$B/built_dirty.txt"
+git -C "$W" rev-parse HEAD > "$B/built_commit.tmp"
+git -C "$W" status --porcelain > "$B/built_dirty.tmp"
+if ! nice -n 5 colcon build --base-paths "$W" --build-base "$B/build" --install-base "$B/install" \
   --packages-up-to fleet_gz_sim pode_follow_wall iponic_bringup --packages-skip-regex 'learning.*' \
-  --parallel-workers 3 > "$B/build.log" 2>&1
+  --parallel-workers 3 > "$B/build.log" 2>&1; then
+  tail -5 "$B/build.log"
+  echo "build failed; no build record"
+  exit 1
+fi
+mv "$B/built_dirty.tmp" "$B/built_dirty.txt"
+mv "$B/built_commit.tmp" "$B/built_commit.txt"
 tail -5 "$B/build.log"

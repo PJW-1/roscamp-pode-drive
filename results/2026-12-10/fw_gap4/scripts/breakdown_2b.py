@@ -90,12 +90,17 @@ def samples(run: Path) -> list[dict]:
             k = max(0, int(np.searchsorted(pt, t)) - 1)
             s = float(cum[min(k, len(cum) - 1)])
             cmd = at(ct, cv, t)
+            lidar = st.measured_dist - pr
+            llo, lhi = c["lidar_band"]
             out.append({
                 "run": run.name, "leg": leg, "t": round(t - t0, 3), "s_m": round(s, 3), "leg_len_m": round(total, 3),
                 "pos": position_class(s, total),
                 "corner": near_corner(p[1], p[2], A.X0, A.Y0, A.X1, A.Y1),
                 "wall": wall, "x": round(p[1], 3), "y": round(p[2], 3),
-                "truth_gap_mm": round(tgap * 1000, 1), "lidar_gap_mm": round((st.measured_dist - pr) * 1000, 1),
+                "truth_gap_mm": round(tgap * 1000, 1), "lidar_gap_mm": round(lidar * 1000, 1),
+                # 띠는 그 판 칸의 라이다 띠로, 반올림 전 값으로 판정 도구와 같게 가른다
+                "band": "below" if lidar < llo else ("above" if lidar > lhi else "in"),
+                "lidar_band_mm": f"{llo * 1000:.0f}-{lhi * 1000:.0f}",
                 "error_mm": round(st.error * 1000, 1), "filtered_error_mm": round(st.filtered_error * 1000, 1),
                 "applied_shift_mm": round(st.applied_shift * 1000, 2), "angle_diff_deg": round(math.degrees(st.angle_diff), 2),
                 "fit_rms_mm": round(st.fit_rms * 1000, 2),
@@ -105,15 +110,9 @@ def samples(run: Path) -> list[dict]:
     return out
 
 
-def band_of(mm: float, lo: float, hi: float) -> str:
-    return "below" if mm < lo * 1000 else ("above" if mm > hi * 1000 else "in")
-
-
 def summarize(rows: list[dict]) -> str:
-    lo, hi = G.CELLS["N"]["lidar_band"]
-    lines = []
-    for r in rows:
-        r["band"] = band_of(r["lidar_gap_mm"], lo, hi)
+    bands = sorted({r["lidar_band_mm"] for r in rows})
+    lines = [f"lidar band (mm, per cell): {', '.join(bands)}"]
     n = len(rows)
     for key in ("leg", "pos", "corner", "wall"):
         groups: dict = {}

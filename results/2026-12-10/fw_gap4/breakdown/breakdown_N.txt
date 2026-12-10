@@ -1,3 +1,4 @@
+lidar band (mm, per cell): 33-50
 by leg:
   edge 0     n  73  below   0  above   0  below share 0%
   edge 1     n  76  below   0  above   0  below share 0%
