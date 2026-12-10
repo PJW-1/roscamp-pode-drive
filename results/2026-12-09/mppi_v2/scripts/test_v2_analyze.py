@@ -686,3 +686,47 @@ def test_v4s_two_unknown_pass_is_not_called_short():
     st["v4s_two"][A3]["passby_n"] = None
     r = va.stage_v4s_two(va.judge_all(st, {}, sc, demo=True), st, sc)
     assert "카트 옆 통과 판 모름" in r["text"] and "미만" not in r["text"] and r["stop"]
+
+
+# ---- 11.5절 A3d ----
+def test_v4s_d_registered_with_rpp_reuse():
+    assert va.STAGE_CELLS["V4s_d"] == ["V4s_two_d", "V4s_wide_d", "V4s_hall_d"]
+    assert va.STAGE_SCENES["V4s_d"] == ("v4s_two", "v4s_wide", "v4s_hall")
+    assert va.REF_RPP == {"V4s_two_d": "V4s_two", "V4s_wide_d": "V4s_wide", "V4s_hall_d": "V4s_hall"}
+    assert "V4s_d" in va.DEMO_STAGES and va.V4SD_MAIN.endswith("_A3_d")
+
+
+def _d_cand(failed=(), grade="통과"):
+    return {va.V4SD_MAIN: {"grade": grade, "failed": list(failed), "why": [], "scenes": {}}}
+
+
+def _d_stats(n_a3d=10, n_rpp=10, legs=10):
+    return {"v4s_two": {va.V4SD_MAIN: {"passby_n": n_a3d, "legs": legs}, va.RPP: {"passby_n": n_rpp, "legs": legs}}}
+
+
+def test_v4s_d_pass_and_definite_fail_stops():
+    ok = va.stage_v4s_d(_d_cand(), _d_stats(), ("v4s_two",))
+    assert ok["pick"] == va.V4SD_MAIN and not ok["stop"]
+    bad = va.stage_v4s_d(_d_cand(["v4s_two:3"], "미달"), _d_stats(), ("v4s_two",))
+    assert bad["stop"] and bad["pick"] is None
+
+
+def test_v4s_d_passby_lack_stops_and_short_runs_wait():
+    lack = va.stage_v4s_d(_d_cand(), _d_stats(n_a3d=5), ("v4s_two",))
+    assert lack["stop"] and "8/10 미만" in lack["text"]
+    wait = va.stage_v4s_d(_d_cand(), _d_stats(n_a3d=7, legs=8), ("v4s_two",))
+    assert not wait["stop"] and wait["unsure"]
+
+
+def test_v4s_d_passby_only_on_the_two_cart_scene():
+    res = va.stage_v4s_d(_d_cand(), {"v4s_wide": {va.V4SD_MAIN: {"passby_n": None, "legs": 10}}}, ("v4s_wide",))
+    assert res["pick"] == va.V4SD_MAIN
+
+
+def test_gate_stops_on_fail_or_stop():
+    import v2_gate as vg
+    summ = lambda res, cands: {"verdict": {"stage": res, "cands": cands, "headline": ""}}  # noqa: E731
+    assert vg.decide(summ({"stop": False}, _d_cand())) == 0
+    assert vg.decide(summ({"stop": True}, _d_cand())) == 1
+    assert vg.decide(summ({"stop": False}, _d_cand(["v4s_two:3"], "미달"))) == 1
+    assert vg.decide(summ({"stop": False}, _d_cand(grade="판정 못 함(x)"))) == 0
