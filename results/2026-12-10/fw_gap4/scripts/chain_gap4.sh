@@ -4,10 +4,6 @@
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 B=${B:-$HOME/gg_build/fw-gap4-1210}
-# 단위 시험 기록과 헤드리스 결과는 커밋마다 새 폴더(앞 커밋의 결과를 덮지 않는다)
-REV=$(git -C "$W" rev-parse --short HEAD) || exit 1
-L=${L:-$HOME/gz_runs/fw_gap4_1210_unit_$REV}
-HR=${HR:-$HOME/gz_runs/fw_gap4_1210_headless_$REV}
 step() { echo "== $1 $(date -Is)"; }
 step "wait locks"
 exec 8> "$HOME/ros2camp/.heavy_run.lock" || exit 1
@@ -17,6 +13,11 @@ flock 7 || { echo "gz lock failed; stop"; exit 1; }
 step "locks held"
 st=$(git -C "$W" status --porcelain) || { echo "git status failed; stop"; exit 1; }
 [ -z "$st" ] || { echo "worktree dirty; stop"; exit 1; }
+# 단위 시험 기록과 헤드리스 결과는 커밋마다 새 폴더(앞 커밋의 결과를 덮지 않는다). 잠금을 잡은 뒤 HEAD로 정한다
+REV=$(git -C "$W" rev-parse --short HEAD) || exit 1
+L=${L:-$HOME/gz_runs/fw_gap4_1210_unit_$REV}
+HR=${HR:-$HOME/gz_runs/fw_gap4_1210_headless_$REV}
+echo "rev $REV unit $L headless $HR"
 step "build"
 bash "$B/build.sh" || { echo "build failed; stop"; exit 1; }
 step "unit tests"
