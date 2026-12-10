@@ -395,3 +395,5 @@ def test_only_an_amcl_pose_received_after_the_initialpose_counts():
     assert pr.fresh_amcl_error((0.2, 0.4), 5.0, (0.2, 0.41), after=6.0) is None
     assert pr.fresh_amcl_error((0.2, 0.4), 5.0, None, after=4.0) is None
     assert abs(pr.fresh_amcl_error((0.2, 0.4), 5.0, (0.2, 0.41), after=4.0) - 0.01) < 1e-9
+    # 순번으로 센다: initialpose 때 순번과 같으면 그 전에 받은 값이다
+    assert pr.fresh_amcl_error((0.2, 0.4), 5, (0.2, 0.41), after=5) is None
