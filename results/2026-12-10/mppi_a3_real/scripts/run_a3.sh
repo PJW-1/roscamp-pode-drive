@@ -367,7 +367,8 @@ check_cell() {  # 칸 계획기
     pcheck "$cell" "$lc" footprint rec -
     pcheck "$cell" "$gc" footprint same "$pv"
   else
-    pcheck "$cell" "$gc" footprint_padding rec -
+    # NavFn은 파일 값(0.01)이어야 한다
+    pcheck "$cell" "$gc" footprint_padding num 0.01
     pcheck "$cell" "$gc" footprint rec -
   fi
 }

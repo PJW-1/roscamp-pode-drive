@@ -204,7 +204,7 @@ def test_params_checked_before_each_cell_with_cell_values():
         ]
         navfn = common + [
             "[pc] ros2 param get /pode2/planner_server GridBased.plugin (str nav2_navfn_planner::NavfnPlanner)",
-            "[pc] ros2 param get /pode2/global_costmap/global_costmap footprint_padding (rec -)",
+            "[pc] ros2 param get /pode2/global_costmap/global_costmap footprint_padding (num 0.01)",
             "[pc] ros2 param get /pode2/global_costmap/global_costmap footprint (rec -)",
         ]
         lattice = common + [
