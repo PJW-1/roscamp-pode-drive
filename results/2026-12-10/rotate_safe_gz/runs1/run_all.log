@@ -1,0 +1,595 @@
+2026-12-10T01:41:53+09:00 build new 957f5e8217af1b199d312364063257de8661936b (waiting for /home/pjw/ros2camp/.heavy_run.lock)
+2026-12-10T01:46:10+09:00 build new 3f176389961768b60862f535462c3b9b8b4b3989 (waiting for /home/pjw/ros2camp/.heavy_run.lock)
+2026-12-10T01:48:26+09:00 build new fd481a6fba9ff497404a5dc54775ce70e2059204 (waiting for /home/pjw/ros2camp/.heavy_run.lock)
+2026-12-10T11:49:29+09:00 build new fd481a6fba9ff497404a5dc54775ce70e2059204 (waiting for /home/pjw/ros2camp/.heavy_run.lock)
+build rc=0 sha=fd481a6fba9ff497404a5dc54775ce70e2059204 packages=22 Summary: 22 packages finished [1min 39s]
+install: /home/pjw/gg_build/rs1210/new/src/install
+2026-12-10T13:38:09+09:00 build new done
+2026-12-10T13:38:09+09:00 cell cartq_new x5 start (BUILD_DIR=/home/pjw/gg_build/rs1210/new/src/install FLEET_PARAM_OVERRIDES=clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true GZ_LAUNCH_EXTRA=cleaner_ahead_stop:=true cleaner_ahead_footprint:=true PODE_FSM_OVERRIDES=rotate_guard=true ahead_all_legs=true)
+== rs start 2026-12-10T13:38:10+09:00 code fd481a6fba9ff497404a5dc54775ce70e2059204 build /home/pjw/gg_build/rs1210/new/src/install params /home/pjw/gg_build/rs1210/new/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_85029
+[rs] heavy lock taken 13:38:10
+[rs] gz.lock taken 13:38:10
+== rs cartq_new start 2026-12-10T13:38:10+09:00 overrides: fleet: clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true; launch: fsm_set:=rotate_guard=true ahead_all_legs=true cleaner_ahead_stop:=true cleaner_ahead_footprint:=true
+[cartq_new_1] precheck rc=0
+[cartq_new_1] run start (try 1) 2026-12-10T13:38:15+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[cartq_new_1] try 1: ok check rc=0 {"run": "cartq_new_1", "rtf": 0.9992497911183452, "end_why": "laps_end", "invalid": []}
+[cartq_new_2] precheck rc=0
+[cartq_new_2] run start (try 1) 2026-12-10T13:41:55+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[cartq_new_2] try 1: ok check rc=0 {"run": "cartq_new_2", "rtf": 0.9994706545761562, "end_why": "laps_end", "invalid": []}
+[cartq_new_3] precheck rc=0
+[cartq_new_3] run start (try 1) 2026-12-10T13:45:30+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[cartq_new_3] try 1: ok check rc=0 {"run": "cartq_new_3", "rtf": 0.9994064183183097, "end_why": "laps_end", "invalid": []}
+[cartq_new_4] precheck rc=0
+[cartq_new_4] run start (try 1) 2026-12-10T13:49:56+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[cartq_new_4] try 1: ok check rc=0 {"run": "cartq_new_4", "rtf": 1.0009478999680241, "end_why": "laps_end", "invalid": []}
+[cartq_new_5] precheck rc=0
+[cartq_new_5] run start (try 1) 2026-12-10T13:54:01+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[cartq_new_5] try 1: ok check rc=0 {"run": "cartq_new_5", "rtf": 1.001182836431298, "end_why": "laps_end", "invalid": []}
+[rs] gz.lock released 13:58:24
+[rs] heavy lock released 13:58:24
+[cartq_new] judged 5 runs rc=4 -> /home/pjw/gz_runs/rs1210/judge_cartq_new.txt
+== rs cartq_new end 2026-12-10T13:58:28+09:00
+2026-12-10T13:58:28+09:00 cell cartq_new end rc=4 invalid=0
+2026-12-10T13:58:28+09:00 cell lap_new x5 start (BUILD_DIR=/home/pjw/gg_build/rs1210/new/src/install FLEET_PARAM_OVERRIDES=clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true GZ_LAUNCH_EXTRA=cleaner_ahead_stop:=true cleaner_ahead_footprint:=true PODE_FSM_OVERRIDES=rotate_guard=true ahead_all_legs=true)
+== rs start 2026-12-10T13:58:29+09:00 code fd481a6fba9ff497404a5dc54775ce70e2059204 build /home/pjw/gg_build/rs1210/new/src/install params /home/pjw/gg_build/rs1210/new/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_89221
+[rs] heavy lock taken 13:58:29
+[rs] gz.lock taken 13:58:29
+== rs lap_new start 2026-12-10T13:58:29+09:00 overrides: fleet: clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true; launch: fsm_set:=rotate_guard=true ahead_all_legs=true cleaner_ahead_stop:=true cleaner_ahead_footprint:=true
+[lap_new_1] precheck rc=0
+[lap_new_1] run start (try 1) 2026-12-10T13:58:33+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_new_1] try 1: ok check rc=0 {"run": "lap_new_1", "rtf": 1.0000000581241015, "end_why": "laps_end", "invalid": []}
+[lap_new_2] precheck rc=0
+[lap_new_2] run start (try 1) 2026-12-10T14:01:46+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_new_2] try 1: ok check rc=0 {"run": "lap_new_2", "rtf": 1.0004164874690735, "end_why": "laps_end", "invalid": []}
+[lap_new_3] precheck rc=0
+[lap_new_3] run start (try 1) 2026-12-10T14:05:00+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_new_3] try 1: ok check rc=0 {"run": "lap_new_3", "rtf": 1.0000815149305762, "end_why": "laps_end", "invalid": []}
+[lap_new_4] precheck rc=0
+[lap_new_4] run start (try 1) 2026-12-10T14:08:21+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_new_4] try 1: ok check rc=0 {"run": "lap_new_4", "rtf": 1.0000009117865085, "end_why": "laps_end", "invalid": []}
+[lap_new_5] precheck rc=0
+[lap_new_5] run start (try 1) 2026-12-10T14:12:08+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_new_5] try 1: ok check rc=0 {"run": "lap_new_5", "rtf": 1.0000116713477811, "end_why": "laps_end", "invalid": []}
+[rs] gz.lock released 14:16:00
+[rs] heavy lock released 14:16:00
+[lap_new] judged 5 runs rc=0 -> /home/pjw/gz_runs/rs1210/judge_lap_new.txt
+== rs lap_new end 2026-12-10T14:16:03+09:00
+2026-12-10T14:16:03+09:00 cell lap_new end rc=0 invalid=0
+2026-12-10T14:16:03+09:00 cell lap_off x3 start (BUILD_DIR=/home/pjw/gg_build/rs1210/new/src/install FLEET_PARAM_OVERRIDES=clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true GZ_LAUNCH_EXTRA=cleaner_ahead_stop:=true cleaner_ahead_footprint:=true)
+== rs start 2026-12-10T14:16:04+09:00 code fd481a6fba9ff497404a5dc54775ce70e2059204 build /home/pjw/gg_build/rs1210/new/src/install params /home/pjw/gg_build/rs1210/new/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_92911
+[rs] heavy lock taken 14:16:04
+[rs] gz.lock taken 14:16:04
+== rs lap_off start 2026-12-10T14:16:04+09:00 overrides: fleet: clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true; launch: cleaner_ahead_stop:=true cleaner_ahead_footprint:=true
+[lap_off_1] precheck rc=0
+[lap_off_1] run start (try 1) 2026-12-10T14:16:08+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_off_1] try 1: ok check rc=0 {"run": "lap_off_1", "rtf": 1.0000001243521421, "end_why": "laps_end", "invalid": []}
+[lap_off_2] precheck rc=0
+[lap_off_2] run start (try 1) 2026-12-10T14:19:21+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_off_2] try 1: ok check rc=0 {"run": "lap_off_2", "rtf": 1.0018944739421474, "end_why": "laps_end", "invalid": []}
+[lap_off_3] precheck rc=0
+[lap_off_3] run start (try 1) 2026-12-10T14:22:34+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_off_3] try 1: ok check rc=0 {"run": "lap_off_3", "rtf": 0.9999995063766245, "end_why": "laps_end", "invalid": []}
+[rs] gz.lock released 14:25:42
+[rs] heavy lock released 14:25:42
+[lap_off] judged 3 runs rc=0 -> /home/pjw/gz_runs/rs1210/judge_lap_off.txt
+== rs lap_off end 2026-12-10T14:25:44+09:00
+2026-12-10T14:25:44+09:00 cell lap_off end rc=0 invalid=0
+2026-12-10T14:25:44+09:00 cell lap_main x3 start (BUILD_DIR=/home/pjw/gg_build/rs1210/base/src/install)
+== rs start 2026-12-10T14:25:45+09:00 code fd481a6fba9ff497404a5dc54775ce70e2059204 build /home/pjw/gg_build/rs1210/base/src/install params /home/pjw/gg_build/rs1210/base/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_95036
+[rs] heavy lock taken 14:25:45
+[rs] gz.lock taken 14:25:45
+== rs lap_main start 2026-12-10T14:25:45+09:00 overrides: none
+[lap_main_1] precheck rc=0
+[lap_main_1] run start (try 1) 2026-12-10T14:25:49+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_main_1] try 1: ok check rc=0 {"run": "lap_main_1", "rtf": 0.9999986857060184, "end_why": "laps_end", "invalid": []}
+[lap_main_2] precheck rc=0
+[lap_main_2] run start (try 1) 2026-12-10T14:29:02+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_main_2] try 1: ok check rc=0 {"run": "lap_main_2", "rtf": 1.0018299338189198, "end_why": "laps_end", "invalid": []}
+[lap_main_3] precheck rc=0
+[lap_main_3] run start (try 1) 2026-12-10T14:32:25+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[lap_main_3] try 1: ok check rc=0 {"run": "lap_main_3", "rtf": 1.0019300555825696, "end_why": "laps_end", "invalid": []}
+[rs] gz.lock released 14:35:33
+[rs] heavy lock released 14:35:33
+[lap_main] judged 3 runs rc=0 -> /home/pjw/gz_runs/rs1210/judge_lap_main.txt
+== rs lap_main end 2026-12-10T14:35:35+09:00
+2026-12-10T14:35:35+09:00 cell lap_main end rc=0 invalid=0
+2026-12-10T14:35:35+09:00 cell tfix_new x5 start (BUILD_DIR=/home/pjw/gg_build/rs1210/new/src/install PODE_FSM_OVERRIDES=rotate_guard=true ahead_stop=true ahead_footprint=true ahead_all_legs=true)
+== rs start 2026-12-10T14:35:36+09:00 code fd481a6fba9ff497404a5dc54775ce70e2059204 build /home/pjw/gg_build/rs1210/new/src/install params /home/pjw/gg_build/rs1210/new/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_97101
+[rs] heavy lock taken 14:35:36
+[rs] gz.lock taken 14:35:36
+== rs tfix_new start 2026-12-10T14:35:36+09:00 overrides: fleet: none; launch: fsm_set:=rotate_guard=true ahead_stop=true ahead_footprint=true ahead_all_legs=true
+[tfix_new_1] precheck rc=0
+[tfix_new_1] run start (try 1) 2026-12-10T14:35:41+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[tfix_new_1] try 1: ok check rc=0 {"run": "tfix_new_1", "rtf": 0.9998752569184597, "end_why": "limit", "invalid": []}
+[tfix_new_2] precheck rc=0
+[tfix_new_2] run start (try 1) 2026-12-10T14:51:52+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+[tfix_new_2] try 1: ok check rc=0 {"run": "tfix_new_2", "rtf": 1.0002464601719125, "end_why": "limit", "invalid": []}
+[tfix_new] same item failed in two runs: {"early_stop": {"tfix_new": ["R3_false_blocked_0", "R4_done"]}} -> stop
+[rs] gz.lock released 15:08:06
+[rs] heavy lock released 15:08:06
+[tfix_new] judged 2 runs rc=4 -> /home/pjw/gz_runs/rs1210/judge_tfix_new.txt
+== rs tfix_new end 2026-12-10T15:08:14+09:00
+2026-12-10T15:08:14+09:00 cell tfix_new end rc=4 invalid=0
+2026-12-10T15:08:14+09:00 cell tnav_new x5 start (BUILD_DIR=/home/pjw/gg_build/rs1210/new/src/install PODE_FSM_OVERRIDES=rotate_guard=true ahead_stop=true ahead_footprint=true ahead_all_legs=true)
+== rs start 2026-12-10T15:08:15+09:00 code fd481a6fba9ff497404a5dc54775ce70e2059204 build /home/pjw/gg_build/rs1210/new/src/install params /home/pjw/gg_build/rs1210/new/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_100039
+[rs] heavy lock taken 15:08:15
+[rs] gz.lock taken 15:08:15
+== rs tnav_new start 2026-12-10T15:08:15+09:00 overrides: fleet: none; launch: fsm_set:=rotate_guard=true ahead_stop=true ahead_footprint=true ahead_all_legs=true
+[tnav_new_1] precheck rc=0
+[tnav_new_1] run start (try 1) 2026-12-10T15:08:19+09:00
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+your 131072x1 screen size is bogus. expect trouble
+Hangup
+2026-12-10T15:13:08+09:00 queue parent stopped by hand when lap_main started (user decision 12-10: fix the GO arc, run the other cells again with the fixed code); lap_main runs on
+2026-12-10T15:13:29+09:00 correction: the queue parent was stopped during tnav_new run 1 (not at lap_main start; lap_main had ended at 14:35). run_cell for tnav_new runs on to its end.
+[rs] heavy lock released 15:14:19
