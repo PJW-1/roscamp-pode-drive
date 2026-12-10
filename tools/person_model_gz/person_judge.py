@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """사람 모형 · 카트 Gazebo 판 판정(docs/person_model_gz_criteria_2026-12-10.md 4 · 5절). 순수 파이썬.
-  person_judge.py ROOT [--out ROOT/verdict.json]
+  person_judge.py ROOT [--out ROOT/verdict.json] [--partial]
 ROOT/<칸>/trial_*.json(person_run.py 기록)을 읽어 칸마다 G0 ~ G12를 판정한다.
 시간: 로그 줄 사이 간격(G4 · G5 · G10 · G11 기다림)은 pode_fsm이 쓰는 벽시계(rosout stamp),
 움직임이 끼는 시간(G2 · G3 · G6 · G7 · G10 섬)은 시뮬 시간이다.
-종료 코드: 0 판정한 칸 모두 통과, 1 실패 있음, 2 기록 없음.
+종료 코드: 0 모든 칸(--partial이면 기록 있는 칸) 통과, 1 실패나 빠진 칸 있음, 2 기록 없음.
 """
 from __future__ import annotations
 
@@ -54,7 +54,8 @@ RULES = {
     "ref_off": [],
 }
 NEEDED = ("truth", "cmd", "states", "logs", "result", "t0", "t1", "object", "footprint",
-          "zone_rects", "params", "events", "rtf")
+          "zone_rects", "params", "events", "rtf", "start_ok", "amcl_start_err_m", "scene_errors")
+AMCL_START_M = 0.03  # 판 시작 때 AMCL과 참 자세 차이(person_run AMCL_TOL_M)
 
 
 # ---- 로그 줄 ----
@@ -140,7 +141,8 @@ def plan_at(rec, t):
     """원래 길: follow_path는 그 경로, nav_goal은 t 때 받은 가장 최근 Nav2 전역 길."""
     if rec["leg"] == cl.FOLLOW_PATH:
         return rec["route"]
-    plans = rec.get("plans_kept") or rec.get("plans") or []
+    # /plan과 /plan_kept 중 t까지 받은 가장 최근 것
+    plans = sorted((rec.get("plans_kept") or []) + (rec.get("plans") or []), key=lambda p: p[0])
     k = bisect_right([p[0] for p in plans], t) - 1
     return plans[k][1] if k >= 0 and len(plans[k][1]) >= 2 else None
 
@@ -342,7 +344,7 @@ def g9(rec):
 
 def g10(rec):
     cut = rec["events"].get("vision_cut")
-    if cut is None:
+    if cut is None or not rec["events"].get("vision_cut_pids"):
         return False, "vision not cut"
     if first(rec, "PERSON_FALLBACK", cut):
         return False, "PERSON_FALLBACK after the cut"
@@ -380,6 +382,15 @@ def missing(rec) -> list[str]:
     if not out and rec.get("leg") == cl.NAV_GOAL and not (rec.get("plans_kept") or
                                                          rec.get("plans")):
         out.append("plans")
+    if not out:
+        out += [k for k in ("cmd", "states", "footprint") if not rec[k]]
+        if not rec["start_ok"]:
+            out.append("start_ok")
+        err = rec["amcl_start_err_m"]
+        if err is None or err > AMCL_START_M:
+            out.append(f"amcl_start_err_m {err}")
+        if rec["scene_errors"]:
+            out.append(f"scene_errors {rec['scene_errors']}")
     return out
 
 
@@ -412,9 +423,11 @@ def failed(verdict) -> list[str]:
 
 
 # ---- 조기 종료(5절) ----
-def early_stop(verdicts, discards: int) -> str:
-    """칸을 멈출 까닭. 없으면 빈 문자열. verdicts는 버리지 않은 판의 판정(차례대로)."""
-    if any("G1" in failed(v) and "contact" in v["G1"][1] for v in verdicts):
+def early_stop(verdicts, discards: int, discarded_verdicts=()) -> str:
+    """칸을 멈출 까닭. 없으면 빈 문자열. verdicts는 버리지 않은 판의 판정(차례대로).
+    접촉은 RTF로 버린 판(discarded_verdicts)에서 나와도 멈춘다."""
+    if any("G1" in failed(v) and "contact" in v["G1"][1]
+           for v in [*verdicts, *discarded_verdicts]):
         return "contact"
     if len(verdicts) >= 3:
         common = set(failed(verdicts[0])) & set(failed(verdicts[1])) & set(failed(verdicts[2]))
@@ -444,9 +457,10 @@ def judge_cell(cell_id: str, recs: list[dict], base_mean=None) -> dict:
     cell = cl.cell_by_id(cell_id)
     kept = [r for r in recs if not discarded(r)]
     trials = [judge_trial(r, base_mean) for r in kept]
+    dropped = [judge_trial(r, base_mean) for r in recs if discarded(r)]
     out = {"cell": cell_id, "planned": cell.trials, "judged": len(trials),
            "discarded": len(recs) - len(kept), "criteria": {}, "trials": [],
-           "early_stop": early_stop(trials, len(recs) - len(kept))}
+           "early_stop": early_stop(trials, len(recs) - len(kept), dropped)}
     for r, v in zip(kept, trials, strict=True):
         out["trials"].append({"file": r.get("_file"), "verdict": v})
     unjudged = sum(1 for v in trials if failed(v) == ["G0"])
@@ -472,13 +486,16 @@ def judge_root(root: Path) -> dict:
     for c in cl.cells():
         if c.id in found:
             cells[c.id] = judge_cell(c.id, found[c.id], bases[c.ctl])
-    return {"base_mean_s": bases, "cells": cells}
+    missing_cells = [c.id for c in cl.cells() if c.id not in found]
+    return {"base_mean_s": bases, "cells": cells, "missing": missing_cells}
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root")
     ap.add_argument("--out", default="")
+    ap.add_argument("--partial", action="store_true",
+                    help="기록 없는 칸을 실패로 세지 않는다(--only로 일부만 돈 때)")
     args = ap.parse_args(argv)
     root = Path(args.root)
     result = judge_root(root)
@@ -495,8 +512,11 @@ def main(argv=None) -> int:
         bad += c["pass"] is False
         stop = f" early_stop={c['early_stop']}" if c["early_stop"] else ""
         print(f"{cid}\t{mark}\t{c['judged']}/{c['planned']} discarded {c['discarded']}\t{crit}{stop}")
-    print(f"cells {len(result['cells'])}, failed {bad}")
-    return 1 if bad else 0
+    gone = [] if args.partial else result["missing"]
+    if gone:
+        print(f"no records for {len(gone)} cells: {' '.join(gone)}")
+    print(f"cells {len(result['cells'])}, failed {bad}, missing {len(gone)}")
+    return 1 if bad or gone else 0
 
 
 if __name__ == "__main__":

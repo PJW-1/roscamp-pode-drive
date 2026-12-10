@@ -54,3 +54,5 @@ python3 tools/person_model_gz/person_judge.py results/<날>/person_model_gz # �
 
 로그 줄 사이(기다림 `wait_s` · `cart_settle_s`)는 pode_fsm이 쓰는 벽시계(rosout stamp)로, 움직임이 끼는 시간은 시뮬 시간으로 잰다.
 목표 도착 = MoveTo 성공 + 참 자세가 목표 0.10 m 안. 접촉 = 발자국과 물체 외곽 0.005 m 이하(nav_bench `collision_m`).
+G0(판정할 수 없음): 필드 빠짐, `truth` · `cmd` · `states` · `footprint` 빔, nav_goal 다리에 Nav2 길 없음, `start_ok` 거짓,
+시작 AMCL 오차 없음이나 0.03 m 넘음, Gazebo 장면 사건 실패(`scene_errors`). `--only`로 돈 때만 판정이 `--partial`(빠진 칸을 실패로 세지 않음).

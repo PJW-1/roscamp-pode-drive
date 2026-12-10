@@ -273,18 +273,32 @@ def _runner_class():
             p.name = f"bench_{MODEL}"
             p.position.x, p.position.y = x, y
             p.orientation.w = 1.0
-            self.gz_call("set_pose_vector", req, self._msgs["Pose_V"], 500)
+            if not self.gz_call("set_pose_vector", req, self._msgs["Pose_V"], 500):
+                self.scene_error("set_pose_vector")
+                return False
             self.obj_xy = (x, y)
             self.send_marker()
+            return True
 
         def remove_object(self):
             if not self.obj_on:
-                return
+                return True
             req = self._msgs["Entity"]()
             req.name, req.type = f"bench_{MODEL}", self._msgs["Entity"].MODEL
-            self.gz_call("remove", req, self._msgs["Entity"])
+            if not self.gz_call("remove", req, self._msgs["Entity"]):
+                self.scene_error("remove")
+                return False
             self.obj_on = False
             self.send_marker()
+            return True
+
+        # 장면 사건이 Gazebo에서 안 됐다: 판은 G0(판정할 수 없음)
+        def scene_error(self, what):
+            rec = self.rec
+            if rec is not None:
+                rec["scene_errors"] += 1
+                rec["events"].setdefault("errors", []).append([self.now(), what])
+            self.get_logger().error(f"Gazebo {what} failed")
 
         def send_marker(self):
             Marker, MarkerArray = self._msgs["Marker"], self._msgs["MarkerArray"]
@@ -344,18 +358,21 @@ def _runner_class():
                     dy = cl.LEAVE_MPS * max(0.0, t - self.leave_t)
                     self.leave_t = t
                     y = min(self.obj_xy[1] + dy, cl.LEAVE_TO[1])
-                    self.move_object(cl.LEAVE_TO[0], y)
-                    if y >= cl.LEAVE_TO[1]:
+                    if self.move_object(cl.LEAVE_TO[0], y) and y >= cl.LEAVE_TO[1]:
                         ev["leave_end"] = t
-                if s.motion == cl.REMOVE and self.obj_on \
+                if s.motion == cl.REMOVE and "remove_tried" not in ev \
                         and t >= self.stop_t + cl.REMOVE_AFTER_S:
-                    self.remove_object()
-                    ev["model_removed"] = t
-                if s.motion == cl.VISION_CUT and ev.get("vision_cut") is None \
+                    ev["remove_tried"] = t
+                    if self.remove_object():
+                        ev["model_removed"] = t
+                if s.motion == cl.VISION_CUT and "vision_cut_pids" not in ev \
                         and t >= self.stop_t + cl.CUT_AFTER_S:
-                    ev["vision_cut"] = t
-                    self.vision(False)
-                    ev["vision_cut_pids"] = len(self.stopped_pids)
+                    # 멈춘 프로세스가 없으면 끊긴 것이 아니다: 시각을 적지 않는다
+                    ev["vision_cut_pids"] = len(self.stopped_pids) if self.vision(False) else 0
+                    if ev["vision_cut_pids"]:
+                        ev["vision_cut"] = t
+                    else:
+                        self.scene_error("vision cut (no stand-in process)")
             if s.obj is not None:
                 track = self.rec["object_track"]
                 if not track or t - track[-1][0] >= TICK_S - 1e-6:
@@ -458,7 +475,7 @@ def _runner_class():
                         "object": {"kind": s.obj, "shape": shape, "size": size,
                                    "pose": [*(s.obj_xy or (0.0, 0.0)), 0.0]},
                         "object_track": [], "footprint": self.footprint,
-                        "zone_rects": self.zone_rects, "params": params}
+                        "zone_rects": self.zone_rects, "params": params, "scene_errors": 0}
             self.gz_last = -math.inf
             t0, w0 = self.now(), time.monotonic()
             self.rec["t0"] = t0
@@ -504,20 +521,21 @@ def _runner_class():
             params = self.fsm_params()
             base = pj.base_mean_of(pj.load_cell(self.out.parent / cl.base_cell_id(self.cell.ctl))) \
                 if (self.out.parent / cl.base_cell_id(self.cell.ctl)).is_dir() else None
-            verdicts, discards, k = [], 0, 0
+            verdicts, dropped, discards, k = [], [], 0, 0
             while len(verdicts) < want:
                 rec = self.trial(k, params)
                 (self.out / f"trial_{k}.json").write_text(json.dumps(rec), encoding="utf-8")
                 k += 1
                 if pj.discarded(rec):
                     discards += 1
+                    dropped.append(pj.judge_trial(rec, base))
                 else:
                     verdicts.append(pj.judge_trial(rec, base))
                 v = verdicts[-1] if verdicts and not pj.discarded(rec) else {}
                 self.get_logger().info(f"{self.cell.id} trial {k - 1}: {rec['result']['reason']} "
                                        f"{rec['t1'] - rec['t0']:.1f} s rtf {rec['rtf']:.2f} "
                                        f"failed {pj.failed(v) if v else 'discarded'}")
-                why = pj.early_stop(verdicts, discards)
+                why = pj.early_stop(verdicts, discards, dropped)
                 if why:
                     load = Path("/proc/loadavg").read_text().strip()
                     (self.out / "EARLY_STOP").write_text(f"{why}\nloadavg {load}\n",

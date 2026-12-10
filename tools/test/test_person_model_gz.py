@@ -63,6 +63,7 @@ def make(scene="p_stay", leg="nav_goal", detour_y=0.60, plan_gap=3.3, stop=True,
                      "PERSON_DETOUR kind=person length=1.50 controller=FollowPathGoal")]
         if cut:
             events["vision_cut"] = STOP_T + cl.CUT_AFTER_S
+            events["vision_cut_pids"] = 1
         if fallback_after_cut:
             logs.append(log(STOP_T + cl.CUT_AFTER_S + 0.6,
                             "PERSON_FALLBACK why=vision_lost count=1"))
@@ -85,6 +86,7 @@ def make(scene="p_stay", leg="nav_goal", detour_y=0.60, plan_gap=3.3, stop=True,
         "object_track": [], "footprint": BODY, "zone_rects": D2_HALL,
         "params": {"wait_s": 3.0, "cart_settle_s": 1.2, "stop_m": 0.65},
         "result": {"done": True, "success": True, "reason": ""},
+        "start_ok": True, "amcl_start_err_m": 0.01, "scene_errors": 0,
     }
 
 
@@ -262,3 +264,44 @@ def test_run_refuses_a_domain_outside_140s():
                           "--out", "/nonexistent/person"], capture_output=True, text=True,
                          timeout=60)
     assert out.returncode != 0 and "140" in out.stderr
+
+
+# ---- 검토 뒤 더함: 판정할 수 없는 판, 끊기 실패, 길 고르기, 칸 빠짐 ----
+@pytest.mark.parametrize("key, value", [("cmd", []), ("states", []), ("footprint", []),
+                                        ("start_ok", False), ("amcl_start_err_m", None),
+                                        ("amcl_start_err_m", 0.05), ("scene_errors", 1)])
+def test_an_empty_record_or_a_bad_start_is_g0(key, value):
+    rec = make()
+    rec[key] = value
+    assert pj.failed(pj.judge_trial(rec, BASE_MEAN)) == ["G0"]
+
+
+def test_a_vision_cut_that_stopped_no_process_fails_g10():
+    rec = make("v_cut", cut=True)
+    rec["events"]["vision_cut_pids"] = 0
+    assert failed(rec) == {"G10"}
+
+
+def test_the_latest_of_plan_and_plan_kept_is_the_original_path():
+    rec = make()
+    rec["plans_kept"] = [[0.0, [[0.20, 0.30], [1.70, 0.30]]]]
+    rec["plans"] = [[0.5, [[0.20, 0.40], [1.70, 0.40]]]]
+    assert pj.plan_at(rec, 1.0) == [[0.20, 0.40], [1.70, 0.40]]
+    assert pj.plan_at(rec, 0.2) == [[0.20, 0.30], [1.70, 0.30]]
+
+
+def test_a_contact_in_a_discarded_trial_still_stops_the_cell():
+    ok = pj.judge_trial(make(), BASE_MEAN)
+    hit = pj.judge_trial(make(detour_y=0.44), BASE_MEAN)
+    assert pj.early_stop([ok], 1, [hit]) == "contact"
+
+
+def test_missing_cells_fail_the_whole_judgement_unless_partial(tmp_path):
+    cell = tmp_path / "p_stay_fp_rpp"
+    cell.mkdir()
+    for k in range(5):
+        (cell / f"trial_{k}.json").write_text(json.dumps(make("p_stay_fp", leg="follow_path")))
+    result = pj.judge_root(tmp_path)
+    assert "base_nav_rpp" in result["missing"] and len(result["missing"]) == 25
+    assert pj.main([str(tmp_path)]) == 1
+    assert pj.main([str(tmp_path), "--partial"]) == 0

@@ -138,5 +138,5 @@ for line in "${CELLS[@]}"; do
   done
 done
 say "all cells done"
-python3 "$HERE/person_judge.py" "$OUT" | tee -a "$LOG"
+python3 "$HERE/person_judge.py" "$OUT" ${ONLY[0]:+--partial} | tee -a "$LOG"
 exit "${PIPESTATUS[0]}"
