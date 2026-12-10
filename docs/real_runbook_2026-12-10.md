@@ -462,6 +462,9 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py judge
   - "A3f로 배포해": `V=f`. NavFn 칸 둘.
   - "A3e로 배포해": `V=e`. NavFn 칸 둘. 기록에 "시뮬 hall 회전 미달, 사용자 결정으로 실물 확인"을 적는다.
 - **칸 조건(criteria.md):** rpp_lattice는 라티스 4차(RPP) 시뮬 통과, mppi_lattice는 MPPI(A3f) + 라티스 합친 시뮬 확인 통과일 때만 돈다. 조건을 채운 칸만 `CELLS=<칸>`으로 돈다.
+- **오늘(12-10 저녁 사용자 결정):** "A3f로 배포해". `V=f`, 칸은 `C=navfn`(rpp_navfn → mppi_navfn) 둘뿐이다. 라티스 칸 둘은 돌지 않는다(라티스 4차 미달: M_E → Q2 5판 가운데 1판이 진열대 모서리에 닿음, 라티스는 시연에서 빠짐).
+  - 순서: 7.5.1 배포 → 7.5.1b 시작 판정(띄우기만) → 보고하고 멈춤 → 사용자가 "시작해"라고 하면 7.5.2 · 7.5.3.
+  - 최종 규칙(criteria.md): A3f가 실물 기준을 채우면 시연은 MPPI(A3f) + NavFn, 못 채우면 RPP + NavFn이다.
 
 ### 7.5.1 [사용자 확인] pode2에 4칸 키트 배포
 
@@ -479,6 +482,35 @@ ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode
 ```
 
 - 확인할 출력: `판정: 스택 없음`, `kit_check.sh`의 `같음: 로봇 소스 = <A3C>`(패키지 목록에 `pode/pode_delay_comp`가 들어 있다), 경로 세 줄, 그리고 0보다 큰 수 세 줄(A3f · A3e 블록 이름, start.sh 선택지, keeper 판단 토픽).
+
+### 7.5.1b 배포 뒤 시작 판정 (띄우기만, 주행 없음)
+
+- pode2 몸이 P-1에 북쪽으로 서 있어야 한다. 판과 같은 명령(`MPPI_A3=$V`, NavFn)으로 띄워 G12 · G11을 판정하고, 들어간 파라미터 · 배터리 · 온도를 본 뒤 내린다. goal은 보내지 않는다.
+
+```bash
+T0=a3${V}_deploy
+jlog "== START $T0 $(date +%H:%M:%S) 배포 뒤 시작 판정(띄우기만): pode2 몸 P-1, MPPI_A3=$V, 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+if pode_ps $P2 > $OUT/ps_before_$T0.txt; then
+  out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && MPPI_A3=$V ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
+  LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
+  pode_wait_idle pode2 180; w=$?
+  pode_judge pode2 $T0 P-1; j=$?
+  jlog "== CELL $T0 pode2 IDLE=$w JUDGE=$j"
+  batt_ok pode2
+  B=FollowPathMPPI_G_settle_A3_e; [ $V = f ] && B+=_f
+  for q in "controller_server controller_plugins" "controller_server $B.angular_disengage_threshold" "controller_server $B.max_angular_accel" \
+           "bt_navigator default_nav_to_pose_bt_xml" "planner_server GridBased.plugin" "global_costmap/global_costmap footprint_padding"; do
+    set -- $q; echo "$2 = $(timeout 15 ros2 param get /pode2/$1 $2 2>&1 | tail -1)"; done
+  ssh $P2 'vcgencmd measure_temp; vcgencmd get_throttled'
+  pode_down $P2
+else cat $OUT/ps_before_$T0.txt; echo "멈춤: pode2에 스택이 이미 있거나 확인하지 못했다. 띄우지 않았다"; fi
+```
+
+- 확인할 출력:
+  - `CELL ... IDLE=0 JUDGE=0`, 배터리 50 % 이상.
+  - controller 목록에 `$B`와 `FollowPathGoal`, 풀림 문턱 `0.2`, 회전 가속 `3.2`(A3e면 `2.0`), 트리 이름 `nav2_tree_mppi_a3${V}_`, `nav2_navfn_planner::NavfnPlanner`, padding `0.01`.
+  - 온도 70 °C 이하, 마지막에 `판정: 스택 없음`.
+- 되돌리기: 마지막 `pode_down`이 내린다.
 
 ### 7.5.2 판 전
 
@@ -630,3 +662,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 오후(Codex 3차 검토 뒤, 사용자 결정 "세 개 고치고 끝"): 7.5.4는 시각 대신 실행 번호(`RUN_ID`)로 이번 실행의 표식을 가린다. 스크립트는 IDLE을 읽은 조회에서 바로 표식을 쓰고, launch 로그 가져오기가 성공했을 때만 표식에 적는다.
 - 2026-12-10 저녁(사용자 지시): 7.5절을 MPPI(A3f · A3e) · 라티스 실물 4칸으로 바꿨다. 배포 신호 셋, 칸 조건, `CELLS`로 칸 고르기, launch마다 시작 판정, 되돌릴 때 r005 조각 설치본도 지운다.
 - 2026-12-10 저녁(Codex 검토 뒤): 7.5.3은 칸(`C`) · 꼬리(`R`)를 따로 정하고 TAG를 스크립트에 넘긴다. 판 사이에 pode2를 P-1로 옮긴다. 되돌림의 설치본 지우기 실패가 체인을 멈춘다.
+- 2026-12-10 저녁(사용자 결정 "A3f로 배포해"): 7.5절에 오늘 칸(NavFn 둘), 최종 규칙, 7.5.1b 배포 뒤 시작 판정(띄우기만)을 더했다.
