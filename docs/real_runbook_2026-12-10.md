@@ -485,7 +485,7 @@ ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode
 ### 7.5.3 판 (어림 25 ~ 30분: 구간 31개, 고르기, 띄우기 · 내리기)
 
 ```bash
-jlog "== START a3_1210 $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 cat ~/nav2fleet_ws/src/SOURCE_COMMIT)"
+jlog "== START a3_1210 $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
 $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$?"
 ```
 
@@ -498,7 +498,10 @@ $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$?
 ```bash
 L=$(ls -t $A3/results/2026-12-10/mppi_a3_real/robot/launch_*.log | head -1); echo "$L"
 python3 $RB/tools/real_pode/start_judge.py "$L" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
-jlog "== CELL a3_1210 pode2 IDLE=<스크립트가 IDLE을 보고 다리를 시작했으면 0, 아니면 1> JUDGE=$j"
+# 구간 기록에 한 줄이라도 있으면 스크립트가 IDLE을 보고 다리를 시작했다(IDLE=0), 없으면 1
+LEGS=$A3/results/2026-12-10/mppi_a3_real/runs/legs_1210_a3.csv
+i=1; [ -s "$LEGS" ] && [ "$(wc -l < "$LEGS")" -ge 2 ] && i=0
+jlog "== CELL a3_1210 pode2 IDLE=$i JUDGE=$j"
 ```
 
 ### 7.5.5 [사용자 확인] pode2를 main `ab591b4f`로 되돌리기 (판이 끝나거나 그만둔 뒤 바로)
