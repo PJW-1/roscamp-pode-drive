@@ -4,5 +4,5 @@
 set -u
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 export BENCH_BAG_REGEX='^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|global_costmap/costmap|global_costmap/costmap_updates|local_costmap/costmap|local_costmap/costmap_updates|scan|scan_filtered|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'
-export PRIORITY=1 HOLD_FILE= GATE_CMD= NEXT_HOLDER=${NEXT_HOLDER:-none}
+export PRIORITY=1 HOLD_FILE= GATE_CMD= NEXT_HOLDER=${NEXT_HOLDER:-청소(ros2camp-52)}
 exec bash "$here/v2_chain.sh" "$here/../plan_D_hall.txt"

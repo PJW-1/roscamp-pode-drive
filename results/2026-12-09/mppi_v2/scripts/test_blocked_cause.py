@@ -30,25 +30,156 @@ def test_grid_lethal_near_uses_cell_centres():
     assert g.lethal_near(0.1375, 0.0375, 0.07) == []  # 0.1 m
 
 
-def test_classify_rules():
-    base = {"first_plan_value": 0, "blockers": [{"d_surface": 0.01}], "needed_outside": False, "outside_points": []}
-    assert bc.classify(base) == "가"
-    assert bc.classify({**base, "first_plan_value": 99}) == "둘 다 아님"
-    assert bc.classify({**base, "first_plan_value": None}) == "모름"
-    out = {**base, "blockers": [{"d_surface": 0.05}], "needed_outside": True}
-    shifted = [{"shift": 0.03, "truth_d": 0.01, "w": 1.0}] * 3
-    assert bc.classify({**out, "outside_points": shifted}) == "나"
-    noisy = [{"shift": 0.005, "truth_d": 0.05, "w": 1.0}] * 3
-    assert bc.classify({**out, "outside_points": noisy}) == "둘 다 아님"
-    still = [{"shift": 0.03, "truth_d": 0.01, "w": 0.0}] * 3
-    assert bc.classify({**out, "outside_points": still}) == "둘 다 아님"
-    assert bc.classify({**out, "outside_points": []}) == "모름"
-    # 바깥 칸이 있어도 표면 칸만으로 막히면 (가)
-    assert bc.classify({**base, "blockers": [{"d_surface": 0.05}, {"d_surface": 0.0}], "needed_outside": False}) == "가"
-
-
 def test_conclusion_needs_two_thirds():
     assert bc.conclude([]) == "결론 없음(막힘 판단 0)"
     assert bc.conclude(["모름", "모름"]) == "결론 없음(모두 모름)"
     assert bc.conclude(["가", "가", "가", "나", "모름"]) == "가"
     assert bc.conclude(["가", "가", "나"]) == "둘 다 아님(섞임)"
+
+
+# ---- Codex 검토(12-10) 지적 시험 ----
+def _grid(cells, w=10, h=10, res=0.025):
+    d = [0] * (w * h)
+    for (mx, my), v in cells.items():
+        d[my * w + mx] = v
+    return bc.Grid(0.0, 0.0, 0.0, res, w, h, d)
+
+
+def test_pick_cell_handles_two_decimal_rounding():
+    # 막힌 칸 (4, 4)는 x 0.100~0.125. 판단 좌표 0.10은 (4, ·)이지만 실제 점 0.0996은 (3, ·)
+    g = _grid({(3, 4): 99})
+    assert g.pick_blocked(0.10, 0.11) == (3, 4)
+    assert _grid({}).pick_blocked(0.10, 0.11) is None
+
+
+def test_lethal_near_exact_inscribed_radius():
+    g = _grid({(7, 4): 100})  # 막힌 칸 (4, 4)에서 3칸 = 0.075 m
+    assert g.lethal_near_cell((4, 4), 0.07) == []
+    g2 = _grid({(6, 4): 100})  # 0.05 m
+    assert len(g2.lethal_near_cell((4, 4), 0.07)) == 1
+
+
+def test_unknown_cell_is_not_lethal():
+    g = _grid({(5, 4): -1})
+    assert g.lethal_near_cell((4, 4), 0.07) == []
+    assert g.value_cell((5, 4)) == -1
+
+
+def _it(**kw):
+    base = {"first_plan_value": 0, "blocked_cell": (4, 4), "blockers": [], "outside": []}
+    base.update(kw)
+    return base
+
+
+def _pt(truth_d=0.01, w=1.0, time_m=0.03, rest_m=0.005, still_m=0.002):
+    return {"shift": time_m, "truth_d": truth_d, "w": w, "time_m": time_m, "rest_m": rest_m, "still_m": still_m}
+
+
+def test_classify_common_rules():
+    assert bc.classify(_it(blocked_cell=None)) == "모름"
+    assert bc.classify(_it(first_plan_value=None)) == "모름"
+    assert bc.classify(_it(first_plan_value=-1)) == "모름"
+    surf = [{"d_surface": 0.0}]
+    assert bc.classify(_it(first_plan_value=99, blockers=surf)) == "둘 다 아님"
+    assert bc.classify(_it(blockers=[])) == "둘 다 아님"
+    assert bc.classify(_it(blockers=surf + [{"d_surface": 0.05}])) == "가"
+
+
+def test_classify_b_needs_every_outside_cell_skewed():
+    out = [{"d_surface": 0.05}, {"d_surface": 0.06}]
+    good = {"points": [_pt()] * 3}
+    bad = {"points": [_pt(truth_d=0.05)] * 3}  # 참값 자리도 표면 밖 = 잡음
+    assert bc.classify(_it(blockers=out, outside=[good, good])) == "나"
+    assert bc.classify(_it(blockers=out, outside=[good, bad])) == "둘 다 아님"
+    # 자료가 빠진 점(ω 없음)은 세지 않고, 자료가 다 있는 점이 없는 칸이 있으면 모름
+    nodata = {"points": [_pt(w=None)] * 3}
+    assert bc.classify(_it(blockers=out, outside=[good, nodata])) == "모름"
+    mixed = {"points": [_pt(w=None)] * 5 + [_pt()]}
+    assert bc.classify(_it(blockers=out, outside=[good, mixed])) == "나"
+
+
+def test_classify_b_needs_time_explained_shift():
+    out = [{"d_surface": 0.05}]
+    amcl = {"points": [_pt(time_m=0.005, rest_m=0.03)] * 3}  # 시간으로 설명되지 않는 차이 = 자세 오차
+    yaw = {"points": [_pt(still_m=0.02)] * 3}  # 멈춰 있을 때도 yaw가 틀림 = AMCL yaw 오차
+    still = {"points": [_pt(w=0.0)] * 3}
+    for c in (amcl, yaw, still):
+        assert bc.classify(_it(blockers=out, outside=[c])) == "둘 다 아님"
+
+
+def test_time_fit_separates_delay_from_offset():
+    ts = [i * 0.01 for i in range(301)]
+    truth = [(0.5, 0.5, 1.5 * t) for t in ts]  # 제자리 1.5 rad/s
+    lidar = (-0.017, 0.0, math.pi)
+    t0 = 1.5
+    late = bc.compose(bc.interp(ts, truth, t0 - 0.05), lidar)
+    tau, res = bc.time_fit(ts, truth, lidar, late, t0)
+    assert abs(tau + 0.05) < 0.006 and res < 0.002
+    # 빔에 수직인 평행 이동(자세 오차)은 시간으로 흡수되지 않음
+    shifted = bc.compose((0.5, 0.53, 1.5 * t0), lidar)
+    tau2, res2 = bc.time_fit(ts, truth, lidar, shifted, t0)
+    assert abs(tau2) < 0.011 and res2 > 0.02
+
+
+def test_conclude_without_decision_topic():
+    assert bc.conclude([], decision_topic=False) == "결론 없음(판단 토픽 없음)"
+
+
+# ---- 합성 자료로 판단 하나 전체 ----
+CART = (0.85, 0.684, 0.12, 0.10)  # 남쪽 면 y 0.634
+LIDAR = (-0.017, 0.0, math.pi)
+
+
+def _world(lethal, delay=0.0, offset=(0.0, 0.0)):
+    """0.5 s까지 멈춤, 뒤로 제자리 1.5 rad/s. TF odom→base = 참값(t - delay), map→odom = offset. 판단 5.0 s."""
+    ts = [i * 0.01 for i in range(601)]
+    truth = [(t, 0.49, 0.625, 1.5 * max(0.0, t - 0.5), 0.0 if t < 0.5 else 1.5) for t in ts]
+    tf = bc.TfBuffer()
+    tf.add("base_footprint", "laser", 0.0, LIDAR, static=True)
+    for t in ts:
+        tf.add("map", "odom", t, (offset[0], offset[1], 0.0))
+        tp = bc.interp(ts, [q[1:4] for q in truth], max(0.0, t - delay))
+        tf.add("odom", "base_footprint", t, tp)
+    tf.done()
+    w, h = 80, 80
+
+    def grid(t, cells):
+        d = [0] * (w * h)
+        for (mx, my), v in cells.items():
+            d[my * w + mx] = v
+        return bc.Grid(t, 0.0, 0.0, 0.025, w, h, d)
+    grids = [grid(0.8, {}), grid(3.8, {}), grid(4.8, {**{c: 100 for c in lethal}, (34, 23): 99})]
+    # 참값으로 보면 카트 남쪽 면(0.8625, 0.636)에 맞는 빔 하나(4.5 s)
+    st = 4.5
+    Tt = bc.compose(bc.interp(ts, [q[1:4] for q in truth], st), LIDAR)
+    px, py = 0.8625, 0.636
+    c, s = math.cos(Tt[2]), math.sin(Tt[2])
+    lx, ly = c * (px - Tt[0]) + s * (py - Tt[1]), -s * (px - Tt[0]) + c * (py - Tt[1])
+    scan = [(st, "laser", math.atan2(ly, lx), 0.01, [math.hypot(lx, ly)], 0.05, 8.0)]
+    # 멈춰 있던 구간(0~0.5 s)의 scan: 정지 yaw 오차 계산용
+    odom = list(truth)
+    scan += [(t, "laser", 0.0, 0.01, [], 0.05, 8.0) for t in (0.1, 0.2, 0.3)]
+    scan.sort(key=lambda q: q[0])
+    data = {"costmap": grids, "scan": scan, "truth": [q[:4] for q in truth], "odom": odom}
+    rec = {"t_start": 0.0, "t_end": 6.0, "plans": [(1.0, None)]}
+    yaw0 = bc.still_yaw(data, tf, 0.0, 6.0)
+    return bc.one_decision(rec, 5.0, 0.86, 0.585, data, tf, CART, yaw0)  # 면에서 0.049 m
+
+
+def test_one_decision_surface_cell_is_a():
+    it = _world({(34, 25): 100})
+    assert it["blocked_cell"] == (34, 23) and it["first_plan_value"] == 0 and it["label"] == "가"
+
+
+def test_one_decision_delayed_tf_while_turning_is_b():
+    it = _world({(34, 24): 100}, delay=0.05)
+    pts = it["outside"][0]["points"]
+    assert pts and abs(pts[0]["tau"] + 0.05) < 0.006 and pts[0]["truth_d"] <= 0.02
+    assert it["label"] == "나", it
+
+
+def test_one_decision_pose_offset_is_neither():
+    it = _world({(34, 24): 100}, offset=(0.0, -0.025))
+    pts = it["outside"][0]["points"]
+    assert pts and pts[0]["rest_m"] > pts[0]["time_m"]
+    assert it["label"] == "둘 다 아님", it
