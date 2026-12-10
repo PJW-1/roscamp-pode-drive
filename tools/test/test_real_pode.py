@@ -1734,6 +1734,36 @@ def test_no_motion_start_refuses_lattice_ae(tmp_path):
     assert run.returncode == 2 and argv == []
 
 
+# LATTICE_PRIM=r005: Lattice 조각을 최소 회전 반지름 0.05 m 판으로 고른다(12-10 Pi 4 측정)
+@pytest.mark.parametrize("extra, want", [
+    ({"PLANNER": "lattice", "LATTICE_PRIM": ""}, []),
+    ({"PLANNER": "lattice", "LATTICE_PRIM": "r005"}, ["lattice_primitives:=r005"]),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0", "LATTICE_AE": "off", "LATTICE_PRIM": "r005"},
+     ["lattice_analytic_expansion:=false", "lattice_primitives:=r005"]),
+])
+def test_start_lattice_primitives(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("lattice_")] == want
+
+
+@pytest.mark.parametrize("extra, word", [({"LATTICE_PRIM": "r005"}, "LATTICE_PRIM=r005 needs PLANNER=lattice"),
+                                         ({"PLANNER": "navfn", "LATTICE_PRIM": "r005"},
+                                          "LATTICE_PRIM=r005 needs PLANNER=lattice"),
+                                         ({"PLANNER": "lattice", "LATTICE_PRIM": "r015"}, "bad LATTICE_PRIM"),
+                                         ({"PLANNER": "lattice", "LATTICE_PRIM": "R005"}, "bad LATTICE_PRIM"),
+                                         ({"PLANNER": "lattice", "LATTICE_PRIM": "r005;x"}, "bad LATTICE_PRIM")])
+def test_start_refuses_bad_lattice_prim_values(tmp_path, extra, word):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and word in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_lattice_prim(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", LATTICE_PRIM="r005")
+    assert run.returncode == 2 and "LATTICE_PRIM" in run.stdout and argv == []
+
+
 def test_launch_declares_planner_args_with_today_s_defaults_and_passes_them_to_nav2():
     import importlib.util
     _need_launch()
@@ -1749,5 +1779,7 @@ def test_launch_declares_planner_args_with_today_s_defaults_and_passes_them_to_n
     assert decl["global_footprint"] == "box"
     assert decl["global_footprint_padding"] == ""
     assert decl["lattice_analytic_expansion"] == "true"
-    for name in ("global_planner", "global_footprint", "global_footprint_padding", "lattice_analytic_expansion"):
+    assert decl["lattice_primitives"] == ""
+    for name in ("global_planner", "global_footprint", "global_footprint_padding", "lattice_analytic_expansion",
+                 "lattice_primitives"):
         assert name in _constant("NAV2_ARGS")

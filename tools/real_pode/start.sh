@@ -15,6 +15,7 @@
 # 전역 계획기 Lattice(운반 로봇만, 12-09 1차 준비)는 PLANNER=lattice start.sh ...  (nav2_smac_planner가 깔려 있어야)
 #   전역 costmap 몸 모양을 local 다각형으로: GLOBAL_FOOTPRINT=poly, 여유: GLOBAL_PAD=0 또는 0.01(비우면 파일 값)
 #   Lattice 해석적 확장 끄기(2차 후보): LATTICE_AE=off (PLANNER=lattice일 때만)
+#   Lattice 조각을 최소 회전 반지름 0.05 m 판으로(12-10 3차 후보): LATTICE_PRIM=r005 (PLANNER=lattice일 때만)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -33,8 +34,8 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  [ -z "${PLANNER:-}${GLOBAL_FOOTPRINT:-}${GLOBAL_PAD:-}${LATTICE_AE:-}" ] ||
-    { echo "NO_MOTION=1 does not take PLANNER/GLOBAL_FOOTPRINT/GLOBAL_PAD/LATTICE_AE (no Nav2, no wheels)"; exit 2; }
+  [ -z "${PLANNER:-}${GLOBAL_FOOTPRINT:-}${GLOBAL_PAD:-}${LATTICE_AE:-}${LATTICE_PRIM:-}" ] ||
+    { echo "NO_MOTION=1 does not take PLANNER/GLOBAL_FOOTPRINT/GLOBAL_PAD/LATTICE_AE/LATTICE_PRIM (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -159,6 +160,15 @@ esac
 if [ "$lae" = off ] && [ "$planner" != lattice ]; then
   echo "LATTICE_AE=off needs PLANNER=lattice"; exit 2
 fi
+# LATTICE_PRIM은 비었을 때(파일 값과 같음) 또는 r005. r005는 Lattice일 때만 받는다
+lprim=${LATTICE_PRIM:-}
+case $lprim in
+  ''|r005) ;;
+  *) echo "bad LATTICE_PRIM: use r005 (or unset)"; exit 2 ;;
+esac
+if [ -n "$lprim" ] && [ "$planner" != lattice ]; then
+  echo "LATTICE_PRIM=r005 needs PLANNER=lattice"; exit 2
+fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -190,10 +200,11 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ "${14}" = box ] || extra+=(global_footprint:="${14}")
   [ -z "${15}" ] || extra+=(global_footprint_padding:="${15}")
   [ "${16}" = on ] || extra+=(lattice_analytic_expansion:=false)
+  [ -z "${17}" ] || extra+=(lattice_primitives:="${17}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
   _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" \
-  "$planner" "$gfoot" "$gpad" "$lae" > "$log" 2>&1 < /dev/null 9>&- &
+  "$planner" "$gfoot" "$gpad" "$lae" "$lprim" > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
 if [ ! -s logs/launch.pid ]; then
