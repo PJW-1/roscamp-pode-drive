@@ -271,6 +271,10 @@ def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
     ]
 
 
+# 사람 감시를 비전 판단 결과로 켜는 pode_fsm 파라미터(launch 인자가 없어 SetParameter로)
+PERSON_WATCH_PARAMS = {"person_watch": True, "person_vision_topic": "vision/detections"}
+
+
 def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: str = "",
           heartbeat_timeout_s="1.5", nav_log_level="warn", fsm=True, rviz=False,
           dock_aside=False, nav_composition=False, through_controller_id=THROUGH_CONTROLLER,
@@ -278,12 +282,12 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           nav_overrides: dict | None = None, lidar_noise: float | None = None,
           fixed_line_check: bool = True, narrow_strips: str = "",
           wall_band_m: float = 0.05, peer_layer: bool = False,
-          avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
+          avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False, vision_detections: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
-          fsm_extra: dict | None = None,
+          fsm_extra: dict | None = None, fsm_params: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
@@ -299,6 +303,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
+    vision_detections: 비전 대역이 vision/detections도 낸다(대역은 저절로 켜짐).
+    fsm_params: pode_fsm 노드 파라미터 {이름: 값}. launch 인자가 없는 것을 pode_fsm 무리 안에서만 바꾼다.
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -319,7 +325,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "narrow_strips": narrow_strips, "wall_band_m": str(wall_band_m),
                 "peer_obstacles": "true" if peer_layer else "false", "peer_node": "false",
                 "avoidance_package": avoidance_package,
-                "vision_stand_in": "true" if vision_stand_in else "false",
+                "vision_stand_in": "true" if vision_stand_in or vision_detections else "false",
+                "vision_detections": "true" if vision_detections else "false",
                 "plan_keep": "true" if plan_keep else "false",
                 "plan_keep_node": "true" if plan_keep_node else "false",
                 "bt_xml": bt_xml,
@@ -355,6 +362,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
         scoped = [SetRemap(f"/{ns}/dock", f"/{ns}/dock_fsm")] if dock_aside else []
         if follow_wall:  # pode_fsm.launch.py에 인자가 없어 이 무리에서만 바꾼다
             scoped.append(SetParameter("controller_id", FOLLOW_WALL))
+        scoped += [SetParameter(name, v) for name, v in (fsm_params or {}).items()]
         actions.append(GroupAction([*scoped, include]) if scoped else include)
     if rviz:
         actions.append(Node(package="rviz2", executable="rviz2", namespace=ns, output="log",

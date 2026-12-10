@@ -13,6 +13,7 @@
   <exec_depend>sensor_msgs_py</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>vision_msgs</exec_depend>
   <exec_depend>pode_peer_obstacles</exec_depend>
   <test_depend>python3-pytest</test_depend>
   <test_depend>builtin_interfaces</test_depend>

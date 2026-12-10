@@ -82,6 +82,10 @@ ARGS = {
                                              " 바꿀 수 있다"),
     "vision_stand_in": ("false", "true면 로봇마다 임시 비전 대역(회피 패키지)이 상자 표시와 실제"
                                  " 자세로 /<로봇>/vision_obstacles를 내고 비전 관측원을 켠다"),
+    "vision_detections": ("false", "true면 비전 대역이 /<로봇>/vision/detections(Detection3DArray)도 낸다"
+                                   "(대역은 저절로 켜짐)"),
+    "fsm_person_watch": ("false", "true면 pode_fsm 파라미터 person_watch=true,"
+                                  " person_vision_topic=vision/detections를 켠다"),
     "fleet_record": ("false", "true면 관제 기록(fleet_manager --record)을"
                               " result_dir/fleet_record.jsonl에 남긴다. tools/triage,"
                               " tools/avoid_regression.py, tools/replay.py가 읽는다"),
@@ -411,6 +415,9 @@ def _start(context):
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
+    detections = flag(value("vision_detections"), "vision_detections")
+    fsm_params = (launch_parts.PERSON_WATCH_PARAMS
+                  if flag(value("fsm_person_watch"), "fsm_person_watch") else None)
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
@@ -451,7 +458,8 @@ def _start(context):
                                       wall_band_m=float(value("wall_band_m")),
                                       peer_layer=peers, nav_overrides=nav_overrides,
                                       avoidance_package=value("avoidance_package"),
-                                      vision_stand_in=stand_in,
+                                      vision_stand_in=stand_in, vision_detections=detections,
+                                      fsm_params=fsm_params,
                                       plan_keep=keep, plan_keep_node=False, bt_xml=bt_xml,
                                       navigation_delay_s=late.get(robot, 0.0),
                                       wheel_shape=passing("wheel_shape"),

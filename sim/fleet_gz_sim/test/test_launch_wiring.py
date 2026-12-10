@@ -592,6 +592,32 @@ def test_the_vision_stand_in_can_be_turned_on_for_every_robot(made):
         run(made, vision_stand_in="on")
 
 
+def test_vision_detections_is_off_by_default_and_turns_the_stand_in_on_for_every_robot(made):
+    assert made.ARGS["vision_detections"][0] == "false"
+    for nav in includes(run(made), "nav2.launch.py"):
+        assert launch_args(nav)["vision_detections"] == "false"
+        assert launch_args(nav)["vision_stand_in"] == "false"
+    navs = includes(run(made, vision_detections="true"), "nav2.launch.py")
+    assert [launch_args(nav)["vision_detections"] for nav in navs] == ["true"] * 3
+    assert [launch_args(nav)["vision_stand_in"] for nav in navs] == ["true"] * 3
+    with pytest.raises(ValueError, match="vision_detections"):
+        run(made, vision_detections="on")
+
+
+def test_fsm_person_watch_sets_pode_fsm_parameters_only_when_true(made):
+    def fsm_sets(actions):
+        return [(a.args[0], a.args[1]) for a in flat(actions)
+                if isinstance(a, Made) and a.kind == "SetParameter"
+                and a.args[0] in ("person_watch", "person_vision_topic")]
+    assert made.ARGS["fsm_person_watch"][0] == "false"
+    assert fsm_sets(run(made)) == []
+    assert fsm_sets(run(made, fsm_person_watch="false")) == []
+    assert sorted(fsm_sets(run(made, fsm_person_watch="true"))) == sorted(
+        [("person_watch", True), ("person_vision_topic", "vision/detections")] * 3)
+    with pytest.raises(ValueError, match="fsm_person_watch"):
+        run(made, fsm_person_watch="on")
+
+
 def test_an_unknown_avoidance_package_stops_the_launch(made):
     from ament_index_python.packages import PackageNotFoundError
     with pytest.raises(PackageNotFoundError):

@@ -326,6 +326,66 @@ def test_aisle_first_rejects_a_typo(one):
         run(one, aisle_first="yes")
 
 
+# ---- 비전 대역 판단 결과와 pode_fsm 사람 감시(시뮬 판용) ----
+def test_vision_args_are_off_by_default_and_change_nothing(one, monkeypatch):
+    assert one.ARGS["vision_detections"][0] == "false"
+    assert one.ARGS["fsm_person_watch"][0] == "false"
+    default, default_nodes = pode_call(one, monkeypatch)
+    off, off_nodes = pode_call(one, monkeypatch, vision_detections="false",
+                               fsm_person_watch="false")
+    assert default["fsm_params"] is None and default["vision_detections"] is False
+    assert off == default and off_nodes == default_nodes
+
+
+def test_vision_detections_reaches_pode_and_rejects_a_typo(one, monkeypatch):
+    default, default_nodes = pode_call(one, monkeypatch)
+    on, on_nodes = pode_call(one, monkeypatch, vision_detections="true")
+    assert on.pop("vision_detections") is True
+    default.pop("vision_detections")
+    assert on == default and on_nodes == default_nodes
+    with pytest.raises(ValueError, match="vision_detections"):
+        run(one, vision_detections="yes")
+
+
+def test_fsm_person_watch_sets_the_two_pode_fsm_parameters(one, monkeypatch):
+    default, default_nodes = pode_call(one, monkeypatch)
+    on, on_nodes = pode_call(one, monkeypatch, fsm_person_watch="true")
+    assert on.pop("fsm_params") == {"person_watch": True,
+                                    "person_vision_topic": "vision/detections"}
+    default.pop("fsm_params")
+    assert on == default and on_nodes == default_nodes
+    with pytest.raises(ValueError, match="fsm_person_watch"):
+        run(one, fsm_person_watch="yes")
+
+
+def test_fsm_params_are_set_only_around_the_pode_fsm_include(monkeypatch):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    sets = []
+    real = launch_parts.SetParameter
+    monkeypatch.setattr(launch_parts, "SetParameter",
+                        lambda *a, **kw: sets.append(a) or real(*a, **kw))
+    sources = {}
+    real_source = launch_parts.PythonLaunchDescriptionSource
+
+    def source(path):
+        sources[Path(path).name] = real_source(path)
+        return sources[Path(path).name]
+
+    monkeypatch.setattr(launch_parts, "PythonLaunchDescriptionSource", source)
+    actions = launch_parts.pode("pode1", 0.5, 0.6, 1.9, nav_map="m.yaml", nav_map_fine="f.yaml",
+                                fsm_params={"person_watch": True})
+    assert sets == [("person_watch", True)]
+    [group] = [a for a in actions if type(a).__name__ == "GroupAction"]
+    inside = [a for a in group.get_sub_entities()
+              if type(a).__name__ in ("SetParameter", "IncludeLaunchDescription")]
+    assert [type(a).__name__ for a in inside] == ["SetParameter", "IncludeLaunchDescription"]
+    assert inside[1].launch_description_source is sources["pode_fsm.launch.py"]
+    sets.clear()
+    plain = launch_parts.pode("pode1", 0.5, 0.6, 1.9, nav_map="m.yaml", nav_map_fine="f.yaml")
+    assert sets == [] and not [a for a in plain if type(a).__name__ == "GroupAction"]
+
+
 # ---- keepout 마스크 바꿔 끼우기 (시뮬 시험) ----
 
 def test_keepout_mask_file_replaces_only_the_mask(one, monkeypatch, tmp_path):

@@ -51,6 +51,9 @@ ARGS = {
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
+    "vision_detections": ("false", "true면 비전 대역이 vision/detections도 낸다(대역은 저절로 켜짐)"),
+    "fsm_person_watch": ("false", "true면 pode_fsm 파라미터 person_watch=true,"
+                                  " person_vision_topic=vision/detections를 켠다"),
 }
 STILL = "pode_still"
 
@@ -101,6 +104,12 @@ def _start(context):
     aisle = value("aisle_first").strip().lower()
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
+    detections = value("vision_detections").strip().lower()
+    if detections not in ("true", "false", "1", "0"):
+        raise ValueError(f"vision_detections must be true or false, got {detections!r}")
+    watch = value("fsm_person_watch").strip().lower()
+    if watch not in ("true", "false", "1", "0"):
+        raise ValueError(f"fsm_person_watch must be true or false, got {watch!r}")
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")
@@ -140,6 +149,9 @@ def _start(context):
                                    bt_after_plan_keep=bt_after in ("true", "1"),
                                    plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"),
+                                   vision_detections=detections in ("true", "1"),
+                                   fsm_params=(launch_parts.PERSON_WATCH_PARAMS
+                                               if watch in ("true", "1") else None),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]
     if aisle in ("true", "1"):

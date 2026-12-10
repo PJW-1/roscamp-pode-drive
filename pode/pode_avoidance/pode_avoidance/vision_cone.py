@@ -98,3 +98,83 @@ def to_body(points, pose) -> list[tuple[float, float, float]]:
         dx, dy = x - pose[0], y - pose[1]
         out.append((c * dx + s * dy, -s * dx + c * dy, z))
     return out
+
+
+# ---- 판단 결과: 종류와 원뿔 안의 가장 가까운 표면 점 ----
+OBJECT, PERSON, ROBOT = "object", "person", "robot"
+# Pode 몸을 감싸는 사각형(base_footprint 틀, pode_peer_obstacles FOOTPRINT의 앞뒤 · 옆 끝)
+PODE_FRONT_M, PODE_REAR_M, PODE_HALF_WIDTH_M, PODE_HEIGHT_M = 0.040, -0.076, 0.056, 0.20
+
+
+@dataclass(frozen=True)
+class Disc:
+    x: float
+    y: float
+    radius: float
+
+
+def disc_from_marker(x: float, y: float, scale_x: float) -> Disc:
+    return Disc(x, y, scale_x / 2.0)
+
+
+def pode_box(x: float, y: float, yaw: float) -> Box:
+    mid = (PODE_FRONT_M + PODE_REAR_M) / 2.0
+    return Box(x + mid * math.cos(yaw), y + mid * math.sin(yaw), yaw,
+               PODE_FRONT_M - PODE_REAR_M, 2.0 * PODE_HALF_WIDTH_M, PODE_HEIGHT_M)
+
+
+def nearest_point(shape, xy) -> tuple[float, float]:
+    """상자 발자국이나 원 위에서 xy에 가장 가까운 점(안이면 xy 그대로)."""
+    if isinstance(shape, Disc):
+        dx, dy = xy[0] - shape.x, xy[1] - shape.y
+        d = math.hypot(dx, dy)
+        if d <= shape.radius:
+            return (xy[0], xy[1])
+        return (shape.x + dx * shape.radius / d, shape.y + dy * shape.radius / d)
+    c, s = math.cos(shape.yaw), math.sin(shape.yaw)
+    dx, dy = xy[0] - shape.x, xy[1] - shape.y
+    lx = min(max(c * dx + s * dy, -shape.size_x / 2.0), shape.size_x / 2.0)
+    ly = min(max(-s * dx + c * dy, -shape.size_y / 2.0), shape.size_y / 2.0)
+    return (shape.x + c * lx - s * ly, shape.y + s * lx + c * ly)
+
+
+def _rim_points(disc: Disc, step_m: float, toward) -> list[tuple[float, float]]:
+    count = max(8, math.ceil(2.0 * math.pi * disc.radius / step_m))
+    out = []
+    for k in range(count):
+        a = 2.0 * math.pi * k / count
+        nx, ny = math.cos(a), math.sin(a)
+        if (toward[0] - disc.x) * nx + (toward[1] - disc.y) * ny > 0.0:
+            out.append((disc.x + disc.radius * nx, disc.y + disc.radius * ny))
+    return out
+
+
+def nearest_seen(shape, pose, cone: Cone, step_m: float):
+    """원뿔 안에 든 부분의 가장 가까운 점. 가장 가까운 점이 원뿔 밖이면 면 점에서 고른다."""
+    best = nearest_point(shape, pose[:2])
+    if in_cone(best, pose, cone):
+        return best
+    if isinstance(shape, Disc):
+        points = _rim_points(shape, step_m, pose)
+    else:
+        points = [(x, y) for x, y, _ in face_points(shape, step_m, toward=pose)]
+    points = [p for p in points if in_cone(p, pose, cone)]
+    if not points:
+        return None
+    return min(points, key=lambda p: math.hypot(p[0] - pose[0], p[1] - pose[1]))
+
+
+def detections(boxes, persons, robots, pose, cone: Cone, step_m: float):
+    """원뿔 안의 것마다 (종류, 앞 x, 왼쪽 y)를 가까운 순으로. 로봇 틀(base_footprint)."""
+    found = []
+    for kind, shapes in ((OBJECT, boxes), (PERSON, persons), (ROBOT, robots)):
+        for shape in shapes:
+            point = nearest_seen(shape, pose, cone, step_m)
+            if point is not None:
+                found.append((math.hypot(point[0] - pose[0], point[1] - pose[1]), kind, point))
+    found.sort(key=lambda item: item[0])
+    out = []
+    for _, kind, (x, y) in found:
+        [(bx, by, _)] = to_body([(x, y, 0.0)], pose)
+        out.append((kind, bx, by))
+    return out

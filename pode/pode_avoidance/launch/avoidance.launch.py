@@ -17,6 +17,7 @@ ARGS = {
     "peer_robots": "",
     "vision_obstacles": "false",
     "vision_stand_in": "false",
+    "vision_detections": "false",
 }
 
 
@@ -65,7 +66,10 @@ def generate_launch_description():
         package="pode_avoidance", executable="vision_stand_in", name="vision_stand_in",
         output="screen", arguments=log,
         condition=IfCondition(Flag("vision_stand_in", arg("vision_stand_in"))),
-        parameters=[{"robot_id": ParameterValue(namespace, value_type=str)}])
+        parameters=[{"robot_id": ParameterValue(namespace, value_type=str),
+                     "publish_detections": ParameterValue(
+                         Flag("vision_detections", arg("vision_detections")), value_type=bool),
+                     "peer_robots": ParameterValue(arg("peer_robots"), value_type=str)}])
     return LaunchDescription([
         *(DeclareLaunchArgument(name, default_value=value) for name, value in ARGS.items()),
         SetParameter("use_sim_time", arg("use_sim_time")),
