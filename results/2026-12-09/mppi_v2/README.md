@@ -9,7 +9,7 @@
   2. 주말: V4s_hall 장치를 고친 재시험(아래 "다음에 볼 것" 첫 줄). 잠금 줄에는 넣지 않았다.
   3. 보지 않은 것: 원인 확인 판 A3f 판 7의 75 s 정지, 사슬 검토 지적 둘(아래 "A3e · A3f 준비 코드 검토 지적").
 - **집 PC에서 이어 하는 법:**
-  - `git fetch origin && git switch exp/mppi-v2-2026-12-09`(또는 worktree). 도구 시험: `cd results/2026-12-09/mppi_v2/real_1210 && source /opt/ros/jazzy/setup.bash && python3 -m pytest -q test_stall_split.py`(11개), `cd ../scripts && python3 -m pytest -q`(분석 · 막힌 칸 도구, 109개).
+  - `git fetch origin && git switch exp/mppi-v2-2026-12-09`(또는 worktree). 도구 시험: `cd results/2026-12-09/mppi_v2/real_1210 && source /opt/ros/jazzy/setup.bash && python3 -m pytest -q test_stall_split.py`(13개), `cd ../scripts && python3 -m pytest -q`(분석 · 막힌 칸 도구, 109개).
   - 원자료는 git 밖이라 학원 PC에만 있다: 시뮬 `~/gz_runs/mppi_v2_2026-12-09/`(1.6 GB, 도메인 88 칸들), 실물 `~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot` · `runs`(423 MB, 실물 세션 것). 표를 다시 만들려면 이 폴더를 같은 자리로 복사한다. 숫자만 볼 때는 git의 `summary.md` · `stall_split.md` · JSON으로 충분하다.
   - 시뮬 칸을 새로 돌리려면 아래 "다시 돌리려면" 절(빌드 `~/gg_build/mppi-v2/install`을 집 PC에서 다시 빌드, 도메인은 남과 겹치지 않게).
 

@@ -83,3 +83,18 @@ def test_handoff_pieces_match_find_handoffs_and_pair_by_index():
 def test_parse_exclude():
     assert ss.parse_exclude(["t1:9,10, 12", "t2:3"]) == {"t1": {"9", "10", "12"}, "t2": {"3"}}
     assert ss.parse_exclude([]) == {}
+
+
+def test_parse_exclude_rejects_bad_forms_and_normalizes_idx():
+    import pytest
+    assert ss.parse_exclude(["t:09"]) == {"t": {"9"}}
+    for bad in (["t9"], ["t:9 10"], [":9"], ["t:"], ["t:-1"]):
+        with pytest.raises(ValueError):
+            ss.parse_exclude(bad)
+
+
+def test_check_skip_requires_known_idx():
+    import pytest
+    ss.check_skip("t", {"9"}, ["8", "9"])
+    with pytest.raises(ValueError):
+        ss.check_skip("t", {"99"}, ["8", "9"])

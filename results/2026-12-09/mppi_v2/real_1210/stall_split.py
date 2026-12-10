@@ -217,12 +217,22 @@ def scan_min(scans: list, st: list, t: float) -> tuple:
 
 # ---- 한 판 ----
 def parse_exclude(items: list[str]) -> dict[str, set[str]]:
-    """["TAG:9,10", ...] → {TAG: {"9", "10"}}: 판정에서 뺀 구간(legs CSV idx)."""
+    """["TAG:9,10", ...] → {TAG: {"9", "10"}}: 판정에서 뺀 구간(legs CSV idx). 형식이 틀리면 ValueError."""
     out: dict[str, set[str]] = {}
     for it in items:
-        tag, _, ids = it.partition(":")
-        out.setdefault(tag, set()).update(x.strip() for x in ids.split(",") if x.strip())
+        tag, sep, ids = it.partition(":")
+        parts = [x.strip() for x in ids.split(",")]
+        if not sep or not tag.strip() or not parts or any(not x.isdigit() for x in parts):
+            raise ValueError(f"--exclude 형식은 TAG:IDX[,IDX...](IDX는 0 이상 정수): {it!r}")
+        out.setdefault(tag.strip(), set()).update(str(int(x)) for x in parts)
     return out
+
+
+def check_skip(tag: str, skip: set, idxs: list) -> None:
+    """뺄 구간이 그 판의 legs CSV idx에 모두 있어야 한다."""
+    unknown = set(skip) - set(idxs)
+    if unknown:
+        raise ValueError(f"{tag}: legs CSV에 없는 구간 {sorted(unknown, key=int)}")
 
 
 def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL, skip: set = frozenset()) -> dict:
@@ -232,6 +242,7 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL, sk
     status = [(t, [(bytes(s.goal_info.goal_id.uuid), s.status) for s in m.status_list])
               for t, m in data[T["navigate_to_pose/_action/status"]]]
     pairs = cs.map_legs(cs.goal_windows(status), cs.read_legs(root / "runs" / f"legs_{tag}.csv"))
+    check_skip(tag, skip, [r["idx"] for r, _ in pairs])
     P = cs.Poses(data[T["odom"]], data[T["tf"]])
     cmd = [(t, m.linear.x, m.angular.z) for t, m in data[T["cmd_vel"]]]
     ct = [t for t, _ in data[T[f"{ctl}/compute_ms"]]]
@@ -476,7 +487,12 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if any(len(x) not in (2, 3) for x in a.run):
         ap.error("--run은 TAG LAUNCH [CTL]")
-    ex = parse_exclude(a.exclude)
+    try:
+        ex = parse_exclude(a.exclude)
+    except ValueError as e:
+        ap.error(str(e))
+    if set(ex) - {x[0] for x in a.run}:
+        ap.error(f"--exclude의 TAG가 --run에 없다: {sorted(set(ex) - {x[0] for x in a.run})}")
     runs = [analyse(a.root, x[0], a.root / x[1], ctl=x[2] if len(x) == 3 else CTL, skip=ex.get(x[0], frozenset()))
             for x in a.run]
     L = ["# 실물 MPPI 멈칫 나누기 (stall_split.py, 12-02 실물 분석 방식)", ""]
