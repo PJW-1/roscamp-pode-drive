@@ -38,6 +38,7 @@ from fleet_interfaces.msg import (  # noqa: E402
 from fleet_interfaces.srv import (  # noqa: E402
     ConfirmClear,
     Hello,
+    ListOpenTrips,
     Reinstate,
     ReportOrder,
     ReportTrip,
@@ -123,6 +124,9 @@ class World(Node):
                             callback_group=group)
         # 브리지 자리: ReportOrder는 Hello 뒤 ReportTrip이 받아들여진 다음에만 간다(report_queue.py)
         self.create_service(Hello, name("hello"), self._on_hello, callback_group=group)
+        # 재시작 복구 목록(RQ-F1): 진행 건 없음. 받기 전에는 배정이 닫혀 있다
+        self.create_service(ListOpenTrips, name("list_open_trips"), self._on_list_open,
+                            callback_group=group)
         self.create_service(ReportTrip, name("report_trip"), self._on_trip, callback_group=group)
         self._servers = [
             ActionServer(self, FillBasket, name("fill_basket"), self._on_fill,
@@ -211,6 +215,11 @@ class World(Node):
     @staticmethod
     def _on_hello(_request, response):
         response.accepted, response.epoch = True, 1
+        return response
+
+    @staticmethod
+    def _on_list_open(_request, response):
+        response.accepted = True
         return response
 
     @staticmethod

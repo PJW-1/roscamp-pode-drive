@@ -168,6 +168,10 @@ class OrderOrchestrator:
         # 끝나지 않은 주문이라 central 주문판에 남으므로 _waiting_orders에서 따로 뺀다. 메모리에만
         # 있어 fleet을 다시 켜면 사라진다(되살리기는 RQ-F1).
         self._parked = {}
+        # 재시작 뒤 브리지 목록으로 되살린 보류: 운반 건 id -> (원래 로봇, 사유). 다시 묶지 않는다.
+        # 주문판에서 잠시 빠져도 지우지 않는다(on_order_board의 _holds 정리와 수명이 다름, RQ-F1 주의).
+        # 푸는 관리자 처리(F-14 버튼)는 아직 없다(C-01 ② 묶음)
+        self._revived = {}
         # 확정된 뺀 수([보충 불가])를 다시 묶을 때까지 지니는 곳: 주문 id -> {상품: 수}. 재배정 대기에서
         # 꺼낼 때와 다시 묶인 Pode를 첫 담기 전에 치울 때 넣고, _bind가 꺼내 새 _Bound에 채운다.
         # 주문판에 없는 id는 on_order_board가 지운다(C-03 설계 4-1).
@@ -227,6 +231,30 @@ class OrderOrchestrator:
                     f"{order.order_id}: {n} items exceed the basket capacity of {capacity}"))
         self._over_capacity = over
         self._match_calls()
+
+    def on_open_trips(self, trips) -> list[str]:
+        """fleet 재시작 뒤 브리지 목록(list_open_trips)을 받는다(RQ-F1 4 · 6번, C-01 ③).
+
+        trips: dict(trip_id · status · reason · robot_id · items · placed · missing) 목록, 접수 순.
+        HELD는 사유와 상관없이 되살린 보류로 두고 다시 묶지 않는다. 로봇 없는 FILLING_PAUSE는
+        재배정 대기(_parked)로 둔다. RECEIVED는 주문판대로 다시 배정하고, 확정된 뺀 수(missing)는
+        다음 묶기에 이어 준다. 돌려주는 값: HELD 건에 적힌 원래 로봇(바구니 확인 대기에 걸 Pode).
+        낼 수 있는 출력: DispatchCmd, CancelDispatchCmd.
+        """
+        held_robots = []
+        for t in trips:
+            trip_id, status, robot = t["trip_id"], t["status"], t["robot_id"]
+            if status == HELD:
+                self._revived[trip_id] = (robot, t["reason"])
+                if robot:
+                    held_robots.append(robot)
+            elif status == TRIP_FILLING_PAUSE and not robot:
+                self._parked[trip_id] = _Bound(trip_id, dict(t["items"]), dict(t["placed"]),
+                                               dict(t["missing"]), {}, False)
+            elif status == TRIP_RECEIVED and t["missing"]:
+                self._carry_missing[trip_id] = dict(t["missing"])
+        self._match_calls()
+        return held_robots
 
     def on_dispatch_feedback(self, goal_id, robot_id, phase) -> None:
         """교통 층이 호출의 진행을 알릴 때 불린다.
@@ -1015,6 +1043,7 @@ class OrderOrchestrator:
         return [o for o in self._board
                 if o.order_id not in bound and o.order_id not in self._final
                 and o.order_id not in self._holds and o.order_id not in self._parked
+                and o.order_id not in self._revived
                 and o.order_id not in self._over_capacity]
 
     def _match_calls(self) -> None:

@@ -35,7 +35,7 @@ _CANCELLED = "CANCELLED"  # 브리지 ReportTrip 철자 (주문판은 CANCELED)
 NOTHING_TO_FILL = "NOTHING_TO_FILL"
 # central가 ReportOrder를 거절하며 돌려주는 사유 중 다시 보낼 것 (ReportOrder.REASON_NOT_READY와 같은 값)
 NOT_READY = "NOT_READY"
-# 브리지 ReportTrip 응답 result 값 (ROS 없이 값만). LATE_REPORT는 central에 보내지 않음(C-05)
+# 브리지 ReportTrip 응답 result 값 (ROS 없이 값만). LATE_REPORT는 central에 보내지 않음(C-05 · RQ-F1)
 APPLIED, DUPLICATE, LATE_REPORT = "APPLIED", "DUPLICATE", "LATE_REPORT"
 _FINAL = (SHIPPED, PARTIAL, CANCELED)  # 브리지에 알리는 끝 상태 (주문판 철자)
 
@@ -191,12 +191,11 @@ class ReportQueue:
         if kind == HELLO:
             self._epoch = epoch
         elif kind == TRIP and isinstance(request.origin, ReportOrderCmd):
-            # 브리지가 받은 끝 상태는 take_applied로 꺼내 준다. 끝 상태가 LATE_REPORT면
-            # central에 보내지 않고, 그 밖(HELD 포함)은 central에 알림
-            is_final = request.origin.status in _FINAL
-            if is_final:
+            # 브리지가 받은 끝 상태는 take_applied로 꺼내 준다. LATE_REPORT(DB에 반영 안 됨)는
+            # 끝 상태 · HELD 모두 central에 보내지 않고(C-05 · RQ-F1), 그 밖은 central에 알림
+            if request.origin.status in _FINAL:
                 self._applied.append((request.origin.order_id, reason))
-            if not (is_final and reason == LATE_REPORT):
+            if reason != LATE_REPORT:
                 self._put(ORDER, slot_id[1], request.origin)
         if slot.waiting is None:
             del self._slots[slot_id]  # 할 일이 없는 칸은 지움. 다음 보고가 오면 새로 만듦

@@ -19,6 +19,7 @@ COMM_LOST = "COMM_LOST"
 RECOVERING = "RECOVERING"
 PLACEMENT_CONFLICT = "PLACEMENT_CONFLICT"
 NO_FAULT = "NONE"
+BASKET_CHECK = "BASKET_CHECK"  # RobotStatus.fault_reason: 재시작 뒤 바구니 확인 대기, fault가 NONE일 때만 (contract 1.8)
 # ---- 로봇이 보고하는 주행 상태와 묶음 ----
 SELF_RECOVERING = "RECOVERING"
 ON_A_GOAL = ("MOVING", "DOCKING", SELF_RECOVERING)

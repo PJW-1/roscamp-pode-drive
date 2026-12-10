@@ -33,6 +33,40 @@ def orders_problem(orders) -> str:
     return ""
 
 
+# ---- 재시작 목록 검사 (RQ-F1, adapters.open_trips_answer가 만드는 dict) ----
+def _counts_problem(trip_id, name, counts, least) -> str:
+    if not isinstance(counts, dict):
+        return f"trip {trip_id} {name} is not a mapping"
+    for kind, count in counts.items():
+        if not _name(kind) or not isinstance(count, int) or isinstance(count, bool) or count < least:
+            return f"trip {trip_id} {name} has {shown(kind)}={shown(count)}"
+    return ""
+
+
+def open_trips_problem(trips) -> str:
+    if not isinstance(trips, (list, tuple)):
+        return f"trips is a {type(trips).__name__}, not a list"
+    seen = set()
+    for t in trips:
+        trip_id = t.get("trip_id") if isinstance(t, dict) else None
+        if not _name(trip_id):
+            return f"a trip has the id {shown(trip_id)}"
+        if trip_id in seen:
+            return f"trip {trip_id} is listed twice"
+        seen.add(trip_id)
+        for key in ("status", "reason", "robot_id"):
+            if not isinstance(t.get(key), str):
+                return f"trip {trip_id} {key} is {shown(t.get(key))}"
+        if not t["status"]:
+            return f"trip {trip_id} has no status"
+        problem = (_counts_problem(trip_id, "items", t.get("items"), 1)
+                   or _counts_problem(trip_id, "placed", t.get("placed"), 0)
+                   or _counts_problem(trip_id, "missing", t.get("missing"), 0))
+        if problem:
+            return problem
+    return ""
+
+
 # ---- 강제 출고 입력 검사 ----
 def force_ship_problem(order_id) -> str:
     if not _name(order_id):

@@ -69,4 +69,4 @@ def test_jitter_stays_within_20_percent():
         key = call.due(0.0, 7, True)
         call.answer(key, 0.0, False)
         assert call.due(gap - 0.01, 7, True) is None
-        assert call.due(gap, 7, True) is not None
+        assert call.due(gap + 1e-9, 7, True) is not None

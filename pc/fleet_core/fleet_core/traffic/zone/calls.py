@@ -75,6 +75,14 @@ class Calls:
         m = self._robots.get(robot)
         return m is not None and m.lock_released
 
+    # ---- 재시작 뒤 바구니 확인 대기도 새 호출을 받지 않는다. 하던 일 · 구역은 그대로 (RQ-F1 · C-01 ③) ----
+    def set_basket_check(self, robot, waiting: bool) -> bool:
+        m = self._robots.get(robot)
+        if m is None or m.basket_check == waiting:
+            return False
+        m.basket_check = waiting
+        return True
+
     def on_run_mode(self, run_mode) -> None:
         if run_mode == STOP and self._run_mode != STOP:
             for m in self._robots.values():
@@ -155,7 +163,7 @@ class Calls:
         node = m.route.goal if m.route is not None and m.phase == TO_PARK else m.node
         eligible = (self.available(m.name) and not m.hold and not m.mode_blocked
                     and not m.mode_wait and not m.manual_hold and self._dispatch_open
-                    and not m.lock_released
+                    and not m.lock_released and not m.basket_check
                     and m.dispatch is None and not stopped
                     and not self._localizing(m)
                     and (not m.report.charge or (m.called and self._committed(m))))

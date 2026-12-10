@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from fleet_core.common.commands import ZoneView
-from fleet_core.traffic.mission import _COMM_REASON, NO_FAULT, OUT_OF_SERVICE
+from fleet_core.traffic.mission import _COMM_REASON, BASKET_CHECK, NO_FAULT, OUT_OF_SERVICE
 
 
 class ZoneViews:
@@ -70,10 +70,15 @@ class ZoneViews:
         want = self._wants.get(robot)
         blockers = (self.grants.blockers(robot, want.zones, want.nodes, want.lanes)
                     if want is not None else {})
+        fault = m.health.fault or m.health.comm or NO_FAULT
+        reason = m.health.fault_reason or _COMM_REASON.get(m.health.comm, "")
+        # 바구니 확인 대기는 따로 들고 있다가 여기서만 합친다. 고장 사유가 먼저 (contract 1.8 robot_status)
+        if not reason and fault == NO_FAULT and m.basket_check:
+            reason = BASKET_CHECK
         return {
             "fsm_state": m.report.robot_state,
-            "fault": m.health.fault or m.health.comm or NO_FAULT,
-            "fault_reason": m.health.fault_reason or _COMM_REASON.get(m.health.comm, ""),
+            "fault": fault,
+            "fault_reason": reason,
             "wait_zone": m.watch.wait.key[0] if m.watch.wait.key else "",
             "wait_robots": tuple(sorted({name for group in blockers.values() for name in group})),
             "battery": m.report.battery, "x": m.x, "y": m.y, "yaw": m.yaw,

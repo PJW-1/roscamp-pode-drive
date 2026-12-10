@@ -183,6 +183,8 @@ class Robot:
     mode_wait: bool = False  # 로봇 모드가 시스템 모드와 맞기 전: 새 goal과 새 호출을 보류 (RQ-F2)
     manual_hold: bool = False  # 수동 출고 승인 대기: 새 goal·order 늘리기·새 호출을 보류, 하던 goal은 그대로 (C-05)
     lock_released: bool = False  # 락이 풀려 새 호출에서 뺌 (W-34)
+    # 재시작 뒤 바구니 확인 대기: 새 호출에서만 뺌. 지도 · 구역은 그대로, [다시 투입]으로 풂 (RQ-F1 · C-01 ③)
+    basket_check: bool = False
     asked_at: float | None = None
     asked_gap: float = 0.0
     # ---- 구역 놓기, 양보와 물러나기, 감시 기록 ----

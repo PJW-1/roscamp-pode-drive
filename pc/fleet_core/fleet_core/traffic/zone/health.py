@@ -113,6 +113,8 @@ class Health:
         m = self._robots.get(robot)
         if m is None:
             return f"no such robot {robot}"
+        if self._basket_waiting(m):
+            return ""  # 바구니 확인 대기는 구역 · OUT_OF_SERVICE 조건 없이 받는다 (RQ-F1 · C-01 ③)
         if m.health.fault != OUT_OF_SERVICE:
             return f"{robot} is {m.state}, not {OUT_OF_SERVICE}"
         held = self.grants.held_by(robot)
@@ -120,10 +122,18 @@ class Health:
             return f"{robot} still holds {list(held)}, confirm_clear them first"
         return ""
 
+    @staticmethod
+    def _basket_waiting(m) -> bool:
+        """fault NONE인 바구니 확인 대기(fault_reason BASKET_CHECK로 보이는 로봇, contract 1.8 Reinstate)."""
+        return m.basket_check and not m.health.fault and not m.health.comm
+
     def reinstate(self, robot) -> bool:
         if self.reinstate_refusal(robot):
             return False
         old = self._robots[robot]
+        if self._basket_waiting(old):
+            old.basket_check = False  # 지도 · 구역 · 하던 goal은 그대로, 새 호출만 다시 받는다
+            return True
         heard = old.report
         self._robots[robot] = Robot(robot, x=old.x, y=old.y, yaw=old.yaw,
                                     report=Report(heard.robot_state, heard.battery, heard.charge,

@@ -406,8 +406,21 @@ def report_trip_request(report) -> ReportTrip.Request:
     )
 
 
-def report_trip_answer(response) -> tuple[bool, str]:
-    return bool(response.accepted), str(response.result)
+def report_trip_answer(response) -> tuple[bool, str, str]:
+    """(accepted, result, reason). reason은 LATE_REPORT의 까닭(STALE_EPOCH 등, contract 1.8 late_report)."""
+    return bool(response.accepted), str(response.result), str(response.reason)
+
+
+# ---- 재시작 복구 목록 (RQ-F1 4번): OpenTrip -> 주문 코어 입력(기록 · 재생되는 dict) ----
+def open_trips_answer(response) -> tuple[bool, str, list[dict]]:
+    """(accepted, reason, trips). 거절이면 trips는 빈 목록."""
+    if not response.accepted:
+        return False, str(response.reason), []
+    trips = [{"trip_id": t.trip_id, "status": t.status, "reason": t.reason,
+              "robot_id": t.robot_id, "items": from_order_items(t.items),
+              "placed": from_order_items(t.placed), "missing": from_order_items(t.missing)}
+             for t in response.trips]
+    return True, str(response.reason), trips
 
 
 def report_command_request(report) -> ReportCommand.Request:

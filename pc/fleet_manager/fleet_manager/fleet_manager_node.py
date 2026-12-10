@@ -50,6 +50,7 @@ from fleet_interfaces.srv import (
     ConfirmClear,
     ForceInput,
     Hello,
+    ListOpenTrips,
     Reinstate,
     ReportCommand,
     ReportOrder,
@@ -83,6 +84,7 @@ from fleet_manager.admin import (
 from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
 from fleet_manager.mode_sync import ModeSync
+from fleet_manager.open_trips import DONE, STALE, OpenTripsCall
 from fleet_manager.order_goals import apply_overrides
 from fleet_manager.report_queue import (
     COMMAND,
@@ -108,6 +110,12 @@ from fleet_manager.stock_check import StockChecks, shortfall
 
 SLOW_TICK_WARN_S = 5.0  # 느린 틱 경고 사이 최소 간격
 GATE_MODE = "mode"  # 배정을 닫는 이유: /system/mode를 아직 못 받음 (RQ-F2)
+GATE_RECOVERY = "recovery"  # 배정을 닫는 이유: 재시작 복구 목록을 아직 못 받음 (RQ-F1)
+RECOVERY_WAIT_LOG_S = 5.0  # 목록을 받기 전 RECOVERY_WAIT 로그 간격
+# list_open_trips 답 한도와 다시 부르는 간격 1 → 2 → 4 → 8 → 10초(±20%) (RQ-F1 3번)
+LIST_REPLY_LIMIT_S, LIST_RETRY_FIRST_S, LIST_RETRY_MAX_S = 3.0, 1.0, 10.0
+INVALID_REQUEST = "INVALID_REQUEST"  # 목록 세대 번호 불일치 (F-11)
+STALE_EPOCH = "STALE_EPOCH"  # ReportTrip LATE_REPORT 까닭: 지금 세대가 아닌 보고 (contract 1.8 late_report)
 MODE_WAIT_LOG_S = 5.0  # 모드를 받기 전 MODE_WAIT 로그 간격
 MODE_SETTLE_S = 2.0  # 모드를 받은 뒤 Pode가 모두 맞추길 기다리는 한도. 지나면 배정을 연다 (RQ-F2)
 DOCK_SERVER_CHECK_S = 2.0  # 로봇마다 Dock 서버가 하나인지 보는 간격 (S7-5)
@@ -309,8 +317,14 @@ class FleetManagerNode(Node):
         arms = list(self.contract.placeholders.get("arm", []))
         self._mode_sync = ModeSync(robots, arms)
         # 모드를 받기 전에는 배정을 닫고, 로봇 모드가 맞기 전에는 그 Pode에 새 goal을 내지 않는다 (RQ-F2)
-        self._gate = {GATE_MODE}
+        # 재시작 복구 목록을 받아 주문 코어에 넣기 전에도 배정을 닫는다 (RQ-F1 1번)
+        self._gate = {GATE_MODE, GATE_RECOVERY}
         self.core.set_dispatch_gate(self._gate)
+        self._list_client = self.create_client(ListOpenTrips, name("list_open_trips"),
+                                               callback_group=inbox)
+        self._open_trips = OpenTripsCall(LIST_RETRY_FIRST_S, LIST_RETRY_MAX_S, LIST_REPLY_LIMIT_S)
+        self._list_future = None
+        self._recovery_logged_at: float | None = None
         self._push_mode_waits()
         self._mode_wait_logged_at: float | None = None
         self._mode_came_at: float | None = None  # 시스템 모드를 받거나 바뀐 때 (배정 열기 기다림)
@@ -836,6 +850,7 @@ class FleetManagerNode(Node):
             self._step_stock_checks(time.monotonic())
             self._retry_cancels(now)
             self._flush_reports(now)
+            self._step_recovery(time.monotonic())
             self._publish_snapshots(now)
         ended = time.monotonic()
         took = ended - started
@@ -926,7 +941,14 @@ class FleetManagerNode(Node):
             if send.kind == HELLO:
                 accepted, epoch = adapters.hello_answer(response)
             elif send.kind == TRIP:
-                accepted, reason = adapters.report_trip_answer(response)
+                accepted, reason, late = adapters.report_trip_answer(response)
+                if accepted and late == STALE_EPOCH:
+                    # 브리지가 지금 세대가 아니라며 반영하지 않음: 다른 fleet 세션이 있다 (C-01)
+                    self._dispatch(EventOut(
+                        "ERROR", STALE_EPOCH,
+                        f"ReportTrip {send.payload.trip_id} epoch {send.payload.epoch} "
+                        f"answered {reason} {late}: not applied in DB; another fleet session holds "
+                        "the bridge, keep one fleet per DB", send.payload.robot), now)
             elif send.kind == COMMAND:
                 # 브리지는 DB에 쓴 뒤 답한다. 처음 반영 · 같은 결과 다시 옴 · 늦은 결과는 모두
                 # accepted=true이고(판정은 브리지 로그 · DB에만), false는 DB 오류 · 브리지 내부 예외뿐이다.
@@ -963,6 +985,54 @@ class FleetManagerNode(Node):
                                     f"{f'(reason={reason}) ' if reason else ''}"
                                     f"nobody will work or report it now",
                                     refused.robot), now)
+
+    # ---- 재시작 복구: Hello epoch로 list_open_trips를 불러 주문 코어에 넣고 배정을 연다 (RQ-F1 2 · 3번) ----
+    def _step_recovery(self, now: float) -> None:
+        call = self._open_trips
+        if call.done:
+            return
+        if self._recovery_logged_at is None or now - self._recovery_logged_at >= RECOVERY_WAIT_LOG_S:
+            self._recovery_logged_at = now
+            self.get_logger().info("RECOVERY_WAIT list: dispatch closed until list_open_trips "
+                                   "answers (RQ-F1)")
+        if call.expire(now) is not None:
+            self._list_client.remove_pending_request(self._list_future)
+            self.get_logger().info(f"list_open_trips: no reply in {LIST_REPLY_LIMIT_S:.0f} s, "
+                                   "will call again")
+        epoch = self._reports.epoch
+        key = call.due(now, epoch, self._list_client.service_is_ready())
+        if key is None:
+            return
+        self._list_future = self._list_client.call_async(ListOpenTrips.Request(epoch=epoch))
+        self._list_future.add_done_callback(partial(self._post, self._open_trips_answered, key,
+                                                    epoch))
+
+    def _open_trips_answered(self, key, epoch, future) -> None:
+        try:
+            accepted, reason, trips = adapters.open_trips_answer(future.result())
+        except Exception as exc:  # noqa: BLE001
+            accepted, reason, trips = None, f"no reply ({exc})", []
+        verdict = self._open_trips.answer(key, time.monotonic(), accepted)
+        if verdict == STALE:
+            return  # 이미 버린 요청의 늦은 답
+        if verdict != DONE:
+            if reason == INVALID_REQUEST:
+                # 두 번호는 브리지 로그에 남는다(답에 칸이 없음). 자동 Hello는 하지 않는다 (F-11)
+                self.get_logger().error(
+                    f"list_open_trips refused INVALID_REQUEST for epoch {epoch}: the bridge has "
+                    "another fleet session; keep one fleet per DB and restart this fleet. "
+                    "Dispatch stays closed, calling again")
+            else:
+                self.get_logger().info(f"list_open_trips not taken ({reason}), will call again")
+            return
+        self.core.on_open_trips(trips)
+        self._gate.discard(GATE_RECOVERY)
+        self.core.set_dispatch_gate(self._gate)
+        held = sorted({t["robot_id"] for t in trips if t["status"] == "HELD" and t["robot_id"]})
+        state = f"closed by {', '.join(sorted(self._gate))}" if self._gate else "opens"
+        self.get_logger().info(
+            f"list_open_trips epoch {epoch}: {len(trips)} open trips, basket check {held}, "
+            f"dispatch {state}")
 
     def _publish_snapshots(self, now: float) -> None:
         zones = self.core.zones_view()

@@ -78,10 +78,11 @@ class TrafficApi(Protocol):
         """지정 구역을 놓고 로봇을 OUT_OF_SERVICE로 만든다. 거절하면 None, 사유는 clear_reason · clear_moving."""
 
     def reinstate_refusal(self, robot) -> str:
-        """치운 로봇을 다시 투입할 수 없는 이유를 돌려준다(없으면 빈 값)."""
+        """치운 로봇 · 바구니 확인 대기 로봇을 다시 투입할 수 없는 이유를 돌려준다(없으면 빈 값)."""
 
     def reinstate(self, robot) -> bool:
-        """치운 로봇을 다시 투입한다. 거절되면 False, 받아들이면 이후 보고에서 배치를 시도한다."""
+        """치운 로봇을 다시 투입한다. 거절되면 False, 받아들이면 이후 보고에서 배치를 시도한다.
+        바구니 확인 대기 로봇은 지도에 둔 채 대기 표시만 푼다."""
 
     def set_mode_blocked(self, robot, blocked: bool) -> bool:
         """운영 모드가 다른 로봇을 새 호출에서 빼거나 되돌린다. 바뀌었으면 True."""
@@ -103,6 +104,9 @@ class TrafficApi(Protocol):
 
     def lock_released(self, robot) -> bool:
         """락이 풀려 있는지."""
+
+    def set_basket_check(self, robot, waiting: bool) -> bool:
+        """재시작 뒤 바구니 확인 대기 Pode를 새 호출에서 빼거나 되돌린다(구역은 그대로). 바뀌었으면 True."""
 
     def end_charge(self, robot) -> bool:
         """충전 중인 로봇이 다시 일을 받게 한다. 바뀌었으면 True."""

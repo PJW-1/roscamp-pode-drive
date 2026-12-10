@@ -100,6 +100,15 @@ def test_reinstate_with_no_basket_keeps_the_pode_off_orders():
     assert core.robot_view("r1")["order"] is None
 
 
+def test_reinstate_refuses_a_basket_check_pode_that_has_a_fault():
+    """contract 1.8 Reinstate: 받는 것은 fault NONE인 바구니 확인 대기뿐이다."""
+    core, _ = make({"r1": "P-1"}, [HELD_ORDER])
+    core.on_open_trips([HELD_R1])
+    core.traffic.on_robot_fault("r1", "NAV_ABORTED")
+    assert core.reinstate("r1", "EMPTY") is False
+    assert core.last_reinstate_code == "NOT_READY"
+
+
 def test_reinstate_still_refuses_a_working_pode_with_no_basket_check():
     core, _ = make({"r1": "P-1"})
     core.on_open_trips([])
@@ -144,6 +153,7 @@ def test_a_paused_trip_with_no_robot_waits_for_resume_fill():
     assert core.orchestrator.parked_orders() == ["O-001"]
     accepted, _, _ = core.on_trip_command("resume_fill", "O-001")
     assert accepted is True
+    core.on_order_board("RUN", [O1])  # 주문판은 1초마다 다시 온다
     drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001")
 
 
