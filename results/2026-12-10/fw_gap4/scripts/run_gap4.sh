@@ -32,11 +32,16 @@ for n in "${picks[@]}"; do
   [[ $n =~ ^([1-9]|10)$ ]] || { echo "bad run number: $n"; exit 2; }
   [ ! -e "$R/${n}_${ORDER[$((n - 1))]}" ] || { echo "run folder exists, not overwriting: $R/${n}_${ORDER[$((n - 1))]}"; exit 2; }
 done
-# 기준: 커밋한 파일 값만. 다르게 주어지면 판을 시작하지 않는다
+# 앞선 호출이 모두 멈췄으면(감시 죽음, 남은 무리, 기준 바뀜) 새 판을 시작하지 않는다
+refuse_if_stopped "$R" || exit 2
+# 기준: 커밋한 파일 값만. 다르게 주어지면 판을 시작하지 않는다.
+# 감시 · 판 스크립트는 HEAD에서 꺼낸 사본을 읽고, 판정 도구는 스스로 HEAD와 대조한다
 refuse_overrides || exit 2
-criteria_committed "$W" "$CRIT" || exit 2
-read_criteria "$CRIT" || { echo "cannot read criteria from $CRIT"; exit 2; }
-CRIT_LINE="criteria $(sha256sum "$CRIT" | cut -c1-16): mem_min_mb $C_MEM_MIN_MB, watch_interval_s $C_WATCH_INTERVAL_S, run_timeout_min $C_RUN_TIMEOUT_MIN, rtf_retries $C_RTF_RETRIES, gap O $C_GAP_O N $C_GAP_N"
+mkdir -p "$R"
+CRIT_SNAP=$R/criteria_used_$(date +%H%M%S).json
+snapshot_criteria "$W" "$CRIT" "$CRIT_SNAP" || exit 2
+read_criteria "$CRIT_SNAP" || { echo "cannot read criteria from $CRIT_SNAP"; exit 2; }
+CRIT_LINE="criteria sha256 $CRIT_SHA: mem_min_mb $C_MEM_MIN_MB, watch_interval_s $C_WATCH_INTERVAL_S, run_timeout_min $C_RUN_TIMEOUT_MIN, rtf_retries $C_RTF_RETRIES, gap O $C_GAP_O N $C_GAP_N"
 echo "$CRIT_LINE"
 
 if [ "${LOCKS_INHERITED:-0}" = 1 ]; then
@@ -67,7 +72,6 @@ unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT 
 [ "$(cat "$B/built_commit.txt")" = "$(git -C "$W" rev-parse HEAD)" ] && [ ! -s "$B/built_dirty.txt" ] \
   || { echo "build $B is not HEAD $(git -C "$W" rev-parse --short HEAD) (or was dirty); rebuild first"; exit 1; }
 { echo "code $(git -C "$W" rev-parse HEAD)"; echo "built $(cat "$B/built_commit.txt")"; echo "$CRIT_LINE"; } > "$R/code_$(date +%H%M%S).txt"
-cp "$CRIT" "$R/criteria_used_$(date +%H%M%S).json"
 
 one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
   out=$R/$1
@@ -100,17 +104,25 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
   guard_run "$HERE/watch_run.sh" "$lpid" "$out" "$t0" "$1" "$C_WATCH_INTERVAL_S" "$C_MEM_MIN_MB" || watch_dead=1
   wait $lpid; rc=$?
   echo "[$1] launch exit $rc after $(( $(date +%s) - t0 ))s $(date -Is)" | tee -a "$out/run_meta.txt"
-  stop_group $bpid
-  stop_group $lpid
+  # 무리가 정말 없어졌는지 본다. 남으면 다음 판을 시작하지 않는다
+  left=""
+  stop_group "$bpid" || left="$left bag"
+  stop_group "$lpid" || left="$left launch"
   sleep 3
   ps -eo pid,pgid,args | grep -E "gz sim|ros2 launch|ros2 bag|controller_server|component_container|parameter_bridge|lidar_near" \
     | grep -v grep >> "$out/leftover_ps.txt"
   cd "$R" || return 1
+  [ -z "$left" ] || { echo "[$1] LEFTOVER groups still alive after KILL:$left" | tee -a "$out/run_meta.txt"; return 8; }
   [ $watch_dead = 0 ] || return 7
 }
 
 # 판정 파일은 비어 있어도 만든다(첫 판부터 멈춰도 judge가 못 채움을 낸다)
 touch "$R/analysis.jsonl"
+stop_all() {  # $1 = 까닭. 다음 호출도 새 판을 시작하지 않게 표시를 남기고 끝낸다
+  echo "STOP all: $1 $(date -Is)" | tee -a "$R/runs.txt"
+  mark_stop "$R" "$1"
+  finish 6
+}
 finish() {  # $1 = 끝 코드. 어느 길로 끝나든 판정을 다시 쓴다
   python3 "$HERE/analyze_gap4.py" judge "$R/analysis.jsonl" > "$R/judge.json" 2>> "$R/analyze.err"
   echo "all done rc $1 $(date -Is)" | tee -a "$R/runs.txt"
@@ -129,25 +141,32 @@ for n in "${picks[@]}"; do
   if [ "$cell" = O ] && [ $skip_o = 1 ]; then echo "$name skipped: O cell stopped (5.4)" | tee -a "$R/runs.txt"; continue; fi
   kept=0
   for try in $(seq 0 "$C_RTF_RETRIES"); do
+    # 판마다: 기준 파일이 시작 때와 같고, 다른 gz sim이 없어야 시작한다
+    criteria_unchanged "$W" "$CRIT" "$CRIT_SHA" || stop_all "criteria file changed before $name"
+    if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then stop_all "gz sim running before $name"; fi
     one "$name" "$cell"; orc=$?
+    [ "$orc" != 8 ] || stop_all "leftover process groups after $name"
     row=$(python3 "$HERE/analyze_gap4.py" run "$R/$name" 2>> "$R/analyze.err")
     # 셈이 깨지면 판을 더 돌지 않는다(같은 판을 버리고 다시 돌지 않게)
     [ -n "$row" ] || { echo "$name ANALYZE FAILED, stopping (see analyze.err) $(date -Is)" | tee -a "$R/runs.txt"; finish 4; }
     rtf=$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(r.get("rtf"))' "$row" 2>/dev/null)
+    # 셈에 쓴 기준이 시작 때 사본과 같아야 한다
+    rsha=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("criteria_sha256"))' "$row" 2>/dev/null)
+    [ "$rsha" = "$CRIT_SHA" ] || stop_all "analysis of $name used other criteria ($rsha)"
     echo "$name try $try rtf $rtf | $(grep 'launch exit' "$R/$name/run_meta.txt")" | tee -a "$R/runs.txt"
     # 접촉 · 메모리 멈춤 · 감시 멈춤 판은 실시간 비가 낮아도 버리지 않는다
     if [ "$(python3 "$HERE/analyze_gap4.py" disposition "$row")" = keep ]; then
       echo "$row" >> "$R/analysis.jsonl"; kept=1; break
     fi
     # 감시 없이 돈 판은 버리지 않는다(위에서 keep). 여기 오면 안 되지만, 와도 다시 돌지 않는다
-    [ "$orc" != 7 ] || { echo "$name WATCHSTOP but not kept; stopping" | tee -a "$R/runs.txt"; finish 6; }
+    [ "$orc" != 7 ] || stop_all "$name WATCHSTOP but not kept"
     echo "$name try $try DISCARDED (rtf below the criteria or not measured)" | tee -a "$R/runs.txt"
     mv "$R/$name" "$R/$name.discard_$(date +%H%M%S)"
   done
   # 세 번 모두 실시간 비를 못 채우면 PC 문제로 보고 멈춘다(판 수가 모자라 판정은 못 채움)
   [ $kept = 1 ] || { echo "$name NO VALID RUN after $((C_RTF_RETRIES + 1)) tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; finish 5; }
   # 감시가 죽은 판 뒤에는 남은 판을 돌지 않는다
-  [ "$orc" != 7 ] || { echo "STOP all after $name: watcher died (WATCHSTOP) $(date -Is)" | tee -a "$R/runs.txt"; finish 6; }
+  [ "$orc" != 7 ] || stop_all "watcher died in $name (WATCHSTOP)"
   verdict=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl") \
     || { echo "STOP: cannot read analysis.jsonl after $name" | tee -a "$R/runs.txt"; finish 4; }
   case $verdict in

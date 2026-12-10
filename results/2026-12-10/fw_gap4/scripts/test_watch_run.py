@@ -166,3 +166,27 @@ def test_a_failed_read_is_retried(tmp_path):
     lp.wait(timeout=10)
     assert len((tmp_path / "ros2_calls").read_text().split()) >= 4
     assert "Double value is" not in (tmp_path / "out" / "params_live.txt").read_text()
+
+
+def test_checks_keep_the_interval_on_a_monotonic_deadline(tmp_path):
+    meminfo(tmp_path, 8000)
+    ros2 = fake_ros2(tmp_path, 'echo "Double value is: 0.04"')
+    lp = launch(6)
+    watch(tmp_path, lp, ros2)
+    lp.wait(timeout=10)
+    lines = (tmp_path / "out" / "mem.txt").read_text().splitlines()
+    assert "mono_s" in lines[0]
+    mono = [float(ln.split()[4]) for ln in lines[1:]]
+    gaps = [b - a for a, b in zip(mono, mono[1:])]
+    # 정수 초 반올림으로 간격이 늘지 않는다(간격 1 s + 작업 여유)
+    assert len(mono) >= 5 and max(gaps) <= 1.15, gaps
+
+
+def test_a_bad_run_pgid_is_refused(tmp_path):
+    meminfo(tmp_path, 8000)
+    out = tmp_path / "out"
+    out.mkdir()
+    for pg in ("0", "1", "x", "-5", ""):
+        r = subprocess.run(["bash", str(WATCH), pg, str(out), str(int(time.time())), "t1", "1", "1500"],
+                           capture_output=True, text=True, timeout=20)
+        assert r.returncode == 2, pg

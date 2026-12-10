@@ -98,7 +98,7 @@ def test_bad_criteria_values_are_refused(tmp_path):
 
 def test_environment_overrides_are_refused():
     for var in ("WATCH_INTERVAL", "MEM_MIN_MB", "MEMINFO", "ROS2", "NVIDIA_SMI", "PARAM_AFTER_S", "GPU_AFTER_S",
-                "STOP_WAIT_S"):
+                "STOP_WAIT_S", "BASH_ENV", "ENV"):
         r = sh("refuse_overrides", env=dict(CLEAN_ENV, **{var: "1"}))
         assert r.returncode != 0 and var in r.stdout, var
     assert sh("refuse_overrides").returncode == 0
@@ -117,3 +117,69 @@ def test_an_uncommitted_criteria_file_is_refused(tmp_path):
     assert sh(f'criteria_committed "{repo}" "{repo}/c.json"').returncode != 0
     (repo / "d.json").write_text("{}\n")
     assert sh(f'criteria_committed "{repo}" "{repo}/d.json"').returncode != 0
+
+
+def test_stop_group_reports_a_group_that_survives():
+    # kill을 막아 신호가 듣지 않는 무리를 흉내 낸다
+    r = sh('''
+setsid sleep 30 &
+lp=$!
+kill() { :; }
+stop_group "$lp" 1
+echo "rc=$?"
+builtin kill -KILL -- "-$lp"
+''', timeout=40)
+    assert "rc=1" in r.stdout, r.stdout + r.stderr
+
+
+def test_stop_group_confirms_a_stopped_group():
+    r = sh('''
+setsid sleep 30 &
+lp=$!
+stop_group "$lp" 1
+echo "rc=$?"
+''')
+    assert "rc=0" in r.stdout, r.stdout + r.stderr
+
+
+def test_stop_group_never_signals_pgid_0_or_1_or_garbage():
+    r = sh('kill() { echo "SIGNALLED $*"; }; for g in 0 1 -3 x 1x; do stop_group "$g" 1; echo "rc=$?"; done')
+    assert "SIGNALLED" not in r.stdout and r.stdout.count("rc=2") == 5, r.stdout
+
+
+def _repo(tmp_path, text):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    g = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "c.json").write_text(text)
+    subprocess.run([*g, "add", "c.json"], check=True)
+    subprocess.run([*g, "commit", "-qm", "c"], check=True)
+    return repo
+
+
+def test_the_snapshot_is_the_committed_blob(tmp_path):
+    import hashlib
+    repo = _repo(tmp_path, '{"a": 1}\n')
+    snap = tmp_path / "snap.json"
+    r = sh(f'snapshot_criteria "{repo}" "{repo}/c.json" "{snap}" && echo "sha=$CRIT_SHA"')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert snap.read_text() == '{"a": 1}\n'
+    assert f"sha={hashlib.sha256(snap.read_bytes()).hexdigest()}" in r.stdout
+    (repo / "c.json").write_text('{"a": 2}\n')
+    assert sh(f'snapshot_criteria "{repo}" "{repo}/c.json" "{tmp_path}/s2.json"').returncode != 0
+
+
+def test_criteria_unchanged_catches_an_edit_during_the_runs(tmp_path):
+    import hashlib
+    repo = _repo(tmp_path, '{"a": 1}\n')
+    sha = hashlib.sha256(b'{"a": 1}\n').hexdigest()
+    assert sh(f'criteria_unchanged "{repo}" "{repo}/c.json" {sha}').returncode == 0
+    (repo / "c.json").write_text('{"a": 2}\n')
+    assert sh(f'criteria_unchanged "{repo}" "{repo}/c.json" {sha}').returncode != 0
+
+
+def test_a_stop_marker_blocks_new_runs(tmp_path):
+    assert sh(f'refuse_if_stopped "{tmp_path}"').returncode == 0
+    r = sh(f'mark_stop "{tmp_path}" "watcher died in 3_N"; refuse_if_stopped "{tmp_path}"')
+    assert r.returncode != 0 and "watcher died in 3_N" in r.stdout

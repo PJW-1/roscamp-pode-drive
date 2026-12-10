@@ -14,6 +14,7 @@ import importlib.util
 import json
 import math
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,9 +22,11 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 
 # ---- 기준 값: 커밋한 기준 파일 criteria_gap4.json(계획서 5절)에서만 읽는다 ----
+# 한 번 읽은 바이트로 해시와 값을 같이 만든다. 명령 줄 실행은 이 바이트가 HEAD의 커밋 내용과 같을 때만 한다
 _CRIT_PATH = HERE / "criteria_gap4.json"
-CRITERIA_SHA256 = hashlib.sha256(_CRIT_PATH.read_bytes()).hexdigest()
-CRIT = json.loads(_CRIT_PATH.read_text(encoding="utf-8"))
+_CRIT_BYTES = _CRIT_PATH.read_bytes()
+CRITERIA_SHA256 = hashlib.sha256(_CRIT_BYTES).hexdigest()
+CRIT = json.loads(_CRIT_BYTES.decode("utf-8"))
 # 칸: 띠(참 자세), 라이다 띠(보수적 셈), 표본 고르기(몸 중심–벽), 관제 틈 = FollowWall target_gap
 CELLS = {k: {"band": tuple(v["band"]), "lidar_band": tuple(v["lidar_band"]), "pick_m": v["pick_m"], "gap_m": v["gap_m"]}
          for k, v in CRIT["cells"].items()}
@@ -273,7 +276,7 @@ def run_items(r: dict) -> dict:
 
     return {
         "valid": bool(r.get("setting_ok")) and bool(r.get("filter_ok")) and not r.get("memstop")
-                 and not r.get("watchstop")
+                 and not r.get("watchstop") and r.get("criteria_sha256") == CRITERIA_SHA256
                  and at_least(r.get("rtf"), RTF_MIN),
         "2a": at_least(r.get("edge_truth_in_band"), GAP_RATIO),
         "2b": at_least(r.get("edge_lidar_seen_frac"), SEEN_MIN) and at_least(r.get("edge_lidar_in_band"), GAP_RATIO),
@@ -304,9 +307,9 @@ def judge(runs: list[dict]) -> dict:
 
 
 def stop_after(runs: list[dict]) -> str:
-    """5.4: 접촉이 한 판이라도 나면 'all'. N 칸에서 같은 항목이 두 판 못 채우면 'all'.
-    O 칸에서 같은 항목이 두 판 못 채우면 'O'(O 칸만 멈춤). 아니면 ''."""
-    if any(r.get("contact") is not False for r in runs):
+    """5.4: 접촉이 한 판이라도 나면 'all'. 감시가 죽은 판(WATCHSTOP)이 한 판이라도 있어도 'all'.
+    N 칸에서 같은 항목이 두 판 못 채우면 'all'. O 칸에서 같은 항목이 두 판 못 채우면 'O'(O 칸만 멈춤). 아니면 ''."""
+    if any(r.get("contact") is not False or r.get("watchstop") for r in runs):
         return "all"
     for cell, out in (("N", "all"), ("O", "O")):
         fails: dict[str, int] = {}
@@ -325,10 +328,27 @@ def _rows(path: Path) -> list[dict]:
     return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
+def criteria_committed(data: bytes | None = None) -> bool:
+    """기준 바이트(기본: 읽어 둔 것)가 HEAD에 커밋된 criteria_gap4.json과 같으면 True."""
+    data = _CRIT_BYTES if data is None else data
+    try:
+        rel = subprocess.run(["git", "-C", str(HERE), "ls-files", "--full-name", "--error-unmatch", _CRIT_PATH.name],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        head = subprocess.run(["git", "-C", str(HERE), "show", f"HEAD:{rel}"],
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return head == data
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         print(__doc__)
+        return 2
+    # 기준은 커밋한 파일 값만: 다르면 셈도 판정도 하지 않는다
+    if not criteria_committed():
+        print(f"refusing: {_CRIT_PATH} differs from the committed file (HEAD)", file=sys.stderr)
         return 2
     cmd, rest = argv[0], argv[1:]
     if cmd == "run":

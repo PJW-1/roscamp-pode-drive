@@ -79,7 +79,8 @@ def good(name, **kw):
          "rtf": 0.99, "edge_truth_in_band": 0.95, "edge_lidar_seen_frac": 0.9, "edge_lidar_in_band": 0.95,
          "far_line_shift_nonzero_frac": 0.0, "edge_spin_max_s": 1.5, "contact": False, "monitor_pass": True,
          "lap_skipped_none": True, "edge_skipped_none": True,
-         "edge_legs_sent": ["edge 0", "edge 1", "edge 2", "edge 3"], "clean_stuck": 0}
+         "edge_legs_sent": ["edge 0", "edge 1", "edge 2", "edge 3"], "clean_stuck": 0,
+         "criteria_sha256": G.CRITERIA_SHA256}
     r.update(kw)
     return r
 
@@ -210,3 +211,24 @@ def test_a_run_without_its_watcher_is_kept_and_invalid():
     out = G.judge(full(**{"3_N": {"watchstop": True}}))
     assert out["items"]["valid"] is False and not out["pass"]
     assert G.stop_after([good("2_N", watchstop=True), good("3_N", watchstop=True)]) == "all"
+
+
+def test_one_watchstop_stops_all_runs():
+    assert G.stop_after([good("2_N", watchstop=True)]) == "all"
+    assert G.stop_after([good("1_O", watchstop=True)]) == "all"
+
+
+def test_runs_judged_with_other_criteria_are_invalid():
+    out = G.judge(full(**{"2_N": {"criteria_sha256": "0" * 64}}))
+    assert out["items"]["valid"] is False and not out["pass"]
+    rows = full()
+    del rows[0]["criteria_sha256"]
+    assert G.judge(rows)["items"]["valid"] is False
+
+
+def test_the_judge_refuses_criteria_that_differ_from_the_commit(monkeypatch):
+    assert G.criteria_committed() is True
+    assert G.criteria_committed(G._CRIT_BYTES.replace(b'"gap_ratio": 0.90', b'"gap_ratio": 0.50')) is False
+    monkeypatch.setattr(G, "_CRIT_BYTES", G._CRIT_BYTES + b" ")
+    for cmd in (["stop", "/nonexistent"], ["judge", "/nonexistent"], ["run", "/nonexistent"]):
+        assert G.main(cmd) == 2
