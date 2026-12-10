@@ -711,7 +711,9 @@ def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
     repo = PKG.parents[1]
     # bench_node는 시뮬에서 고르고, test_bag_record는 G 실물 판 bag에 그 토픽을 담는지만 본다
     allowed = {(repo / "tools" / "nav_bench" / "bench_node.py").resolve(),
-               (repo / "tools" / "test" / "test_bag_record.py").resolve()}
+               (repo / "tools" / "test" / "test_bag_record.py").resolve(),
+               # 사람 모형 Gazebo 판 도구: MPPI 칸에서 bench_node처럼 controller를 고른다
+               (repo / "tools" / "person_model_gz" / "person_run.py").resolve()}
     talkers = [path for top in ("pc", "pode", "sim", "tools")
                for path in (repo / top).rglob("*.py")
                if path.resolve() != Path(__file__).resolve()
