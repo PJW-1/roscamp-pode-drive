@@ -486,7 +486,7 @@ ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode
 
 ```bash
 jlog "== START a3_${TAG:-1210_a3} $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
-A3T0=$(date +%s); $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$?"
+export RUN_ID=$(date +%s%N); $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID"
 ```
 
 - 접촉이 보이면 그 터미널에서 Ctrl+C로 끊는다(정리 단계가 RPP로 되돌리고 내린다). 접촉은 다리 번호와 함께 알려 준다. 판정의 접촉은 이 값으로 센다.
@@ -497,15 +497,15 @@ A3T0=$(date +%s); $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "=
 
 - 스크립트가 남기는 표식으로 판정한다. `runs/launch_<TAG>.txt`는 이 판에서 새로 생긴 launch 로그의 경로이고, `runs/idle_<TAG>.txt`는 IDLE과 controller · 트리 확인을 통과한 시각이다.
 - 같은 TAG의 표식이 이미 있으면 스크립트가 아무것도 띄우지 않고 멈춘다. 그래서 TAG 하나에는 띄운 판이 하나뿐이다. 다시 돌릴 때는 `TAG=1210_a3b`처럼 TAG를 바꾸고, 7.5.4도 그 TAG로 한 번 한다.
-- 표식이 이번 실행(7.5.3의 `A3T0`) 뒤에 생긴 것일 때만 판정한다. 거절된 재실행이 이전 판의 표식으로 새 줄을 적지 않게 하기 위해서다.
+- 표식 첫 칸의 실행 번호가 이번 실행(7.5.3의 `RUN_ID`)과 같을 때만 판정한다. 거절된 재실행은 표식을 건드리지 않으므로, 이전 판의 표식으로 새 줄을 적지 않는다.
 
 ```bash
 T=${TAG:-1210_a3}; R3=$A3/results/2026-12-10/mppi_a3_real/runs
-new() { [ -e "$1" ] && [ "$(stat -c %Y "$1")" -ge "${A3T0:?7.5.3의 A3T0가 없다}" ]; }
-if [ -s $R3/launch_$T.txt ] && new $R3/launch_$T.txt; then
-  L=$(cat $R3/launch_$T.txt); echo "$L"
+mine() { [ -s "$1" ] && [ "$(cut -d' ' -f1 "$1")" = "${RUN_ID:?7.5.3의 RUN_ID가 없다}" ]; }
+if mine $R3/launch_$T.txt; then
+  L=$(cut -d' ' -f2- $R3/launch_$T.txt); echo "$L"
   python3 $RB/tools/real_pode/start_judge.py "$L" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
-  i=1; new $R3/idle_$T.txt && i=0
+  i=1; mine $R3/idle_$T.txt && i=0
   jlog "== CELL a3_$T pode2 IDLE=$i JUDGE=$j"
 else
   echo "판 $T: 이번 실행에서 생긴 launch 로그 표식이 없다(거절됐거나 start.sh 전에 멈췄거나 가져오기 실패). $R3/run_$T.log를 보고 띄웠으면 로봇 logs/에서 launch 로그를 찾아 손으로 판정한다"
@@ -607,3 +607,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 오후(학원, 사용자 지시): 7.5절 MPPI A3 실물 판 실행 순서(배포 [사용자 확인] → 판 → main 되돌림 [사용자 확인]). V4s_two에서 A3가 통과일 때만 돈다.
 - 2026-12-10 오후(Codex 재검토 뒤): 7.5.4는 스크립트가 남기는 표식(`launch_<TAG>.txt`, `idle_<TAG>.txt`)으로 판정한다. 이전 판의 기록이나, 첫 구간 기록 전에 멈춘 판을 잘못 세지 않게 했다.
 - 2026-12-10 오후(Codex 2차 재검토 뒤): 7.5.4는 이번 실행(`A3T0`) 뒤에 생긴 표식만 센다. 스크립트는 IDLE을 보자마자 표식을 쓰고, 지난 launch 로그 조회가 실패하면 띄우지 않으며, 이 판에서 새로 가져온 로그만 표식에 적는다.
+- 2026-12-10 오후(Codex 3차 검토 뒤, 사용자 결정 "세 개 고치고 끝"): 7.5.4는 시각 대신 실행 번호(`RUN_ID`)로 이번 실행의 표식을 가린다. 스크립트는 IDLE을 읽은 조회에서 바로 표식을 쓰고, launch 로그 가져오기가 성공했을 때만 표식에 적는다.
