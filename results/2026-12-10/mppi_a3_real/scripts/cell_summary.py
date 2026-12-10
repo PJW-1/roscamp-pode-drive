@@ -38,6 +38,9 @@ GRID_N = int(round(WINDOW / GRID_DT)) + 1
 JOIN = 0.15
 SAMPLE = 0.15
 EPS = 1e-9
+# 구간 기록이 끊겼다고 볼 틈(s): odom, map→odom, cmd_vel
+ODOM_GAP_S, MAP_GAP_S, CMD_GAP_S = 0.5, 2.0, 3.0
+STARTED = {1, 2}  # ACCEPTED, EXECUTING
 
 
 def sign(x: float) -> int:
@@ -230,13 +233,26 @@ def side_pass(track: list, xr=(CART[0], CART[1]), band=BAND) -> tuple[bool, str]
     return False, "x 범위를 지나지 않음"
 
 
+def gap_reason(ts: list, t0: float, t1: float, gap: float):
+    """[t0, t1]을 표본이 틈 gap 안으로 덮으면 None, 아니면 까닭."""
+    lo, hi = bisect.bisect_left(ts, t0 - gap), bisect.bisect_right(ts, t1 + gap)
+    w = ts[lo:hi]
+    if not w:
+        return "창 안 표본 없음"
+    if w[0] > t0 + gap or w[-1] < t1 - gap:
+        return "창 앞이나 끝 표본 없음"
+    big = max((b - a for a, b in zip(w, w[1:])), default=0.0)
+    return f"표본 틈 {big:.1f} s" if big > gap else None
+
+
 # ---- 구간 창 ----
 def goal_windows(status_msgs: list) -> list[dict]:
-    """status_msgs [(t, [(uuid, status)])] → goal마다 처음 보인 시각부터 끝 상태까지."""
+    """status_msgs [(t, [(uuid, status)])] → goal마다 처음 보인 시각부터 끝 상태까지.
+    처음 본 상태가 시작(ACCEPTED · EXECUTING)이 아니면 ok가 거짓(창 모름)."""
     goals: dict[bytes, dict] = {}
     for t, lst in status_msgs:
         for uid, st in lst:
-            g = goals.setdefault(uid, {"t0": t, "t1": None, "status": None})
+            g = goals.setdefault(uid, {"t0": t, "t1": None, "status": None, "ok": st in STARTED})
             if g["t1"] is None and st in TERMINAL:
                 g["t1"], g["status"] = t, TERMINAL[st]
     return sorted(goals.values(), key=lambda g: g["t0"])
@@ -339,12 +355,21 @@ class Poses:
         return [(t, *self.map_pose(t)) for t in ts]
 
 
-def leg_overshoots(hand_t: list, t0: float, t1: float, t_last: float, kept: list, P: Poses) -> list[float]:
-    """구간 창 안 넘김마다 overshoot_size(rad). 창 1.5 s가 bag 끝을 넘거나 경로가 없으면 뺀다."""
+def leg_overshoots(hand_t: list, t0: float, t1: float, t_last: float, kept: list, P: Poses,
+                   cmd_t: list = ()) -> list[float]:
+    """구간 창 안 넘김마다 overshoot_size(rad). 창 1.5 s가 bag 끝을 넘거나 경로가 없으면 뺀다.
+    경로는 격자와 창 안 cmd 시각 모두에서 있어야 한다(원본과 같음)."""
     kt = [t for t, _ in kept]
+
+    def has_path(t):
+        q = bisect.bisect_right(kt, t) - 1
+        return q >= 0 and len(kept[q][1]) >= 2
+
     out = []
     for th in hand_t:
         if not (t0 <= th <= t1) or th + WINDOW > t_last:
+            continue
+        if not all(has_path(t) for t in cmd_t if th <= t <= th + WINDOW + EPS):
             continue
         e = []
         for k in range(GRID_N):
@@ -391,6 +416,7 @@ def summarize(legs_csv: Path, bag: Path, cell: str, ns: str = "/pode2") -> tuple
             except ValueError:
                 notes.append(f"keeper 판단 JSON 못 읽음: {m.data[:60]!r}")
     hand = find_handoffs(cmd) if cmd else []
+    cmd_t = [c[0] for c in cmd] if cmd else []
     t_last = min(cmd[-1][0], P.ot[-1]) if (cmd and P) else 0.0
     out = []
     for r, g in pairs:
@@ -400,10 +426,17 @@ def summarize(legs_csv: Path, bag: Path, cell: str, ns: str = "/pode2") -> tuple
         goal = PTS[r["to"]]
         o = {"idx": r["idx"], "kind": r["kind"], "ctl": r["ctl"], "from": r["from"], "to": r["to"],
              "status": r["status"], "bag_status": g["status"] or "끝 없음", "t0": t0, "t1": t1, "why": []}
+        if not g["ok"]:
+            o["why"].append("bag에 시작 상태 없음(창 모름)")
+            out.append(o)
+            continue
         if t1 is None:
             o["why"].append("bag에 끝 상태 없음")
             t1 = g["t1"] = (P.ot[-1] if P else t0)
-        tr = P.track(t0, t1) if P else None
+        cover = None
+        if P:
+            cover = gap_reason(P.ot, t0, t1, ODOM_GAP_S) or gap_reason(P.mt, t0, t1, MAP_GAP_S)
+        tr = P.track(t0, t1) if (P and cover is None) else None
         if tr:
             ex, ey = tr[-1][1], tr[-1][2]
             o["end_d"] = math.hypot(ex - goal[0], ey - goal[1])
@@ -414,13 +447,14 @@ def summarize(legs_csv: Path, bag: Path, cell: str, ns: str = "/pode2") -> tuple
             if r["kind"] == "cart":
                 o["side_pass"], o["side_why"] = side_pass([(t, x, y) for t, x, y, _ in tr])
         else:
-            o["why"].append(f"자세 모름({pose_why})")
-        if cmd is not None:
+            o["why"].append(f"자세 모름({pose_why or cover})")
+        cmd_cover = gap_reason(cmd_t, t0, t1, CMD_GAP_S) if cmd is not None else T["cmd_vel"]
+        if cmd_cover is None:
             o["turn_s"] = turn_s([c for c in cmd if t0 <= c[0] <= t1], t0, t1)
         else:
-            o["why"].append(f"turn_s 모름({T['cmd_vel']})")
-        if cmd is not None and kept is not None and P:
-            o["ov"] = leg_overshoots(hand, t0, t1, t_last, kept, P)
+            o["why"].append(f"turn_s 모름({cmd_cover})")
+        if cmd is not None and kept is not None and tr:
+            o["ov"] = leg_overshoots(hand, t0, t1, t_last, kept, P, cmd_t)
         else:
             o["why"].append(f"넘김 모름({T['cmd_vel']} · {T['plan_kept']} · 자세)")
         if dec is not None and tr:

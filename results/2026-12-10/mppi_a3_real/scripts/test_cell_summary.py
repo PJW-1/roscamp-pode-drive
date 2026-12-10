@@ -109,3 +109,33 @@ def test_read_legs_with_and_without_header(tmp_path):
 def test_shim_angle_left_positive():
     path = [(0.0, 0.0), (0.0, 0.2)]
     assert cs.shim_angle(path, (0.0, 0.0, 0.0)) == pytest.approx(math.pi / 2)
+
+
+# ---- 기록이 빠진 구간은 모름(Codex 검토) ----
+def test_gap_reason_needs_samples_across_the_whole_window():
+    ts = [i * 0.1 for i in range(101)]  # 0 ~ 10 s
+    assert cs.gap_reason(ts, 1.0, 9.0, 0.5) is None
+    assert cs.gap_reason([], 1.0, 9.0, 0.5)
+    assert cs.gap_reason([t for t in ts if t < 5.0], 1.0, 9.0, 0.5)   # 끝쪽 빠짐
+    assert cs.gap_reason([t for t in ts if t > 3.0], 1.0, 9.0, 0.5)   # 앞쪽 빠짐
+    assert cs.gap_reason([t for t in ts if not 4.0 < t < 6.0], 1.0, 9.0, 0.5)  # 가운데 빠짐
+
+
+def test_goal_window_without_a_start_status_is_not_ok():
+    a, b = b"a" * 16, b"b" * 16
+    st = [(1.0, [(a, 2)]), (5.0, [(a, 4)]), (6.0, [(a, 4), (b, 4)])]
+    g = cs.goal_windows(st)
+    assert [w["ok"] for w in g] == [True, False]
+
+
+class _P:
+    def map_pose(self, t):
+        return (0.0, 0.0, 0.0)
+
+
+def test_overshoot_drops_a_handoff_with_no_path_at_a_cmd_time():
+    th = 1.0
+    path = [(0.0, 0.0), (1.0, 0.0)]
+    kept = [(0.0, path), (th + 0.012, []), (th + 0.03, path)]
+    assert cs.leg_overshoots([th], 0.0, 5.0, 10.0, kept, _P()) != []
+    assert cs.leg_overshoots([th], 0.0, 5.0, 10.0, kept, _P(), cmd_t=[th + 0.02]) == []
