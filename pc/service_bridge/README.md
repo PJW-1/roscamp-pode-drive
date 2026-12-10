@@ -209,7 +209,7 @@ python3 -m http.server 8765 -d pc/service_bridge/service_bridge/web/static
 - 시험 페이지를 headless chromium으로 한 번에 돌리기: `bash pc/service_bridge/service_bridge/web/static/test/run_headless.sh` (실패 0이면 종료 코드 0).
   - 위 명령은 모두 저장소 루트에서 실행합니다.
   - `run_headless.sh`는 `/snap/bin/chromium`이 있어야 돕니다.
-- 장면 이름 (`?demo=<이름>`): `normal` · `stock` · `busy` · `maintenance` · `reconnect` · `race` · `many`.
+- 장면 이름 (`?demo=<이름>`): `normal` · `stock` · `busy` · `maintenance` · `reconnect` · `race` · `many` · `held` · `recovery`.
   - 고객 화면은 일곱 장면을 모두 씁니다.
-  - 관리자 화면은 `normal` · `maintenance` · `reconnect` · `many` · `held`(보류 카드 · 관리 명령 버튼 흐름 · 알림 목록. 결과 모름이 되면 알림 `COMMAND_UNCONFIRMED`가 뜸)만 씁니다. 나머지는 `normal`로 떨어집니다.
+  - 관리자 화면은 `normal` · `maintenance` · `reconnect` · `many` · `held`(보류 카드 · 관리 명령 버튼 흐름 · 알림 목록. 결과 모름이 되면 알림 `COMMAND_UNCONFIRMED`가 뜸) · `recovery`(fleet 재시작 뒤 떨어진 보류 버튼 · 바구니 확인 대기 Pode [다시 투입])만 씁니다. 나머지는 `normal`로 떨어집니다.
 - 실제 서버 주소: `http://localhost:8000/customer/?account=<account_id 숫자>` (관리자는 `/admin/`). 브리지의 웹이 `static/`을 `/`에 마운트해 내줍니다(N-07). `/`는 고객 화면으로 넘어갑니다.
