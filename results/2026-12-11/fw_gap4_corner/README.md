@@ -4,6 +4,8 @@
 - 도구: `results/2026-12-10/fw_gap4/scripts/`의 `--corner`(사슬 `chain_gap4.sh --corner`, 헤드리스 `headless_gap4.sh --corner`, 판 `run_gap4.sh --corner`, 셈 · 판정 `analyze_gap4.py --corner`), 기준 파일 `criteria_gap4_corner.json`. 돌리는 법은 `results/2026-12-10/fw_gap4/README.md`의 "집 PC에서 이어 돌리는 법"에 적었다.
 - 12-10 판(칸 O · N) 폴더와 겹치지 않게 이 폴더와 판 폴더 `~/gz_runs/fw_gap4_corner_1211*`를 쓴다.
 - main에 병합하지 않고 배포하지 않는다.
+- **지금 상태(12-11 03:41): Gazebo 판(O 5판 · N2 5판, 잠금 순서 7번)은 돌지 않았다.** 집 PC Gazebo 잠금 순서(사용자 12-11)는 "좁은 틈 costmap이 main에 들어가기 전에는 Gazebo 판을 시작하지 않는다"이다. 창 3의 좁은 틈 costmap 회귀(잠금 1번)가 12-11 03:37에 H4 셋째 판의 판 전 항목 "pode_fsm 죽음 0"으로 불합격 처리되어(실행기가 판을 끝낼 때 보낸 SIGINT로 끝 코드 −2가 남은 것으로 보이나 판 전 기준대로 불합격) main에 병합되지 않았다. 그래서 이 판은 사용자 결정 전까지 돌지 않는다. 판 전 준비(코드 · 단위 시험 · 헤드리스 · Codex 검토와 고침 `130741f5a`)는 끝났다.
+  돌리는 법(집 PC): 이 worktree에서 사슬을 부르면 배포 도구 시험 둘(3절)이 WSL git 때문에 실패해 단위 시험에서 멈춘다. `git clone --shared /mnt/c/Users/pjw/ros2camp/pode-drive/.git <WSL 폴더> -b exp/fw-gap4-2026-12-10`으로 받은 WSL 클론에서 `bash results/2026-12-10/fw_gap4/scripts/chain_gap4.sh --corner`를 돌리고(빌드 폴더 `W`는 사슬이 자기 작업 트리를 넘긴다), 결과를 이 worktree로 옮겨 커밋한다.
 
 ## 1. 만든 것 (계획서 8.5의 1 · 2)
 
