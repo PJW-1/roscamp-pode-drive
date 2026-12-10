@@ -282,3 +282,15 @@
 - **잠금(사용자 순서 16:40의 1번):** 우선 모드로 두 잠금을 쥐고 후보 판정이 날 때까지 놓지 않는다. 판 중간에는 끊지 않는다. 판정이 나면 바로 보고하고 놓는다(다음 라티스 4차, chain.log의 "hold: v2 holder released both locks" 줄).
 - **V3 확인 판(통과 후보가 있을 때, 사용자 순서의 3번 차례, 이 잠금에서는 돌지 않음):** 통과한 후보로 V3 장면 각 10판, 판정은 같은 시연 기준. 사용자 글에는 "oe3 · e3_side"로 적혔지만 V3 장면은 oe3 · e3_box다(위 V3). 돌리기 전에 사용자에게 알리고 정한다.
 - **멈추는 규칙(사용자):** 두 후보 모두 미달이면 이번 시연은 RPP로 가고, MPPI는 더 고치지 않고 결과 정리(측정 → 원인 → 고침 기록)로 넘어간다.
+
+### 11.7 A3f + Lattice 합친 짧은 확인 (사용자 결정 12-10 17:3x, 판 전)
+
+- **돌리는 조건:** A3f가 11.6절 세 장면을 모두 통과하고, 라티스 세션의 4차(설정 `lattice_r005_noae_pad001`)도 라티스 세션 판정으로 통과했을 때만 돈다. 둘 중 하나라도 아니면 돌지 않는다.
+- **빌드:** 합친 브랜치 `exp/mppi-a3f-lattice-2026-12-10` = `exp/mppi-v2-2026-12-09` + `feat/lattice-hall-2026-12-09`(merge). 따로 install(`~/gg_build/a3f-lattice/install`)에 colcon build 하고, 빌드는 잠금 안에서 한다. 합친 뒤 MPPI 쪽 순수 단위 시험과 Lattice 쪽 순수 단위 시험이 통과해야 판을 돈다.
+- **칸 설정:** controller `FollowPathMPPI_G_settle_A3_e_f`(덮어쓰기 `sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml`). launch 인자는 라티스 4차 설정 그대로 `global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info`(라티스 `results/2026-12-10/lattice_gz4/run_gz.sh`의 `launch_args`).
+- **파라미터 확인(칸마다):** 칸이 뜬 뒤 planner_server의 계획기 플러그인, global costmap의 `footprint_padding`, Lattice 조각 파일 경로 · 해석적 확장, controller_server의 A3f 값(`angular_disengage_threshold` 0.20, `max_angular_accel` 3.2)을 `ros2 param get`으로 읽어 칸 폴더에 남긴다. 이 값이 위 설정과 다르면 그 칸은 무효이고 사슬을 멈춘다.
+- **장면 · 판 수:** V4s_wide → V4s_two → V4s_hall → oo_oi, 장면마다 5판(확인용). oo_oi는 라티스 4차 장면 파일(`results/2026-12-10/lattice_gz4/scenes/oo_oi.yaml`, O_OUT → O_IN)을 쓴다.
+- **판정:** 10.2절 시연 기준 다섯 그대로(성공 전부 · 접촉 0 · 10 s 멈춤 0, 회전 ≤ RPP + 1.0 s, 지나침 평균 ≤ 15°). 회전 한도의 RPP 값은 오늘 같은 장면의 RPP + NavFn 결과를 쓴다: V4s 세 장면은 이 문서의 칸 `V4s_wide` · `V4s_two` · `V4s_hall`, oo_oi는 라티스 4차 칸 `oo_oi__navfn`(4차에 없으면 3차 칸, 그때는 적는다). V4s_two의 카트 옆 통과 판은 5판 가운데 4판 이상(11.3절 8/10과 같은 비율), 아니면 판정 못 함이고 멈추고 보고한다. 한 장면이라도 미달이면 멈춘다.
+- **기록:** 명령 출처별 끼어듦(11.5절), keeper 판단 까닭(11.5절), 출발 전 제자리 회전 시간(goal을 보낸 뒤 참값이 0.02 m 넘게 움직일 때까지의 시간과 그 안의 제자리 회전 시간, 라티스 4차 `gz_summary.py`의 `start_turn`과 같은 정의).
+- **잠금:** 사용자 순서(17:25)의 3번(라티스 4차 바로 다음). A3f의 V3 확인 판은 4번이다.
+- **보고:** A3f 판정과 이 확인 결과를 나오는 대로 따로 보고하고 멈춘다. 실물 · 배포 · main은 건드리지 않는다.
