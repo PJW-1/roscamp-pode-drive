@@ -4,7 +4,7 @@ import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  confirmOf, markMissingForm, canSend, sendPayload,
+  confirmOf, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
@@ -71,6 +71,7 @@ function openConfirm(d) {
   $("dlg-check-text").textContent = confirm.check || "";
   $("dlg-check").checked = false;
   buildMissingRows();
+  buildPodeRows();
   $("dlg-error").hidden = true;
   refreshDialog();
   $("dlg").showModal();
@@ -96,10 +97,30 @@ function buildMissingRows() {
   }));
 }
 
+// [수동 출고 완료] Pode 고르기: 받은 Pode 이름마다 라디오(이름 dlg-pode). 고르면 dlg.pode를 두고 글을 다시 그림
+function buildPodeRows() {
+  const box = $("dlg-podes");
+  const manual = dlg.kind === "manual_ship";
+  box.hidden = !manual;
+  if (!manual) { box.replaceChildren(); return; }
+  const form = manualShipForm(s, dlg.pode);
+  const legend = h("legend", null, "Pode");
+  const rows = form.podes.map(name => {
+    const label = h("label", "dlg-pode");
+    const radio = h("input");
+    radio.type = "radio"; radio.name = "dlg-pode"; radio.value = name;
+    radio.onchange = () => { dlg.pode = name; refreshDialog(); };
+    label.append(radio, h("span", null, ` ${name}`));
+    return label;
+  });
+  box.replaceChildren(legend, ...(rows.length ? rows : [h("span", "dlg-error", "Pode 목록을 받지 못했습니다.")]));
+}
+
 // 창의 [보내기] 켜짐 · "보낸 뒤" 글 · 범위 밖 칸 표시. 판단은 state.js(canSend · markMissingForm)
 function dialogForm() {
   const missing = dlg.kind === "mark_missing" ? markMissingForm(s, dlg.key, dlg.inputs) : null;
-  return { confirm: dlg.confirm, checked: $("dlg-check").checked, missing, sending: dlg.sending, locked: dlg.locked };
+  return { confirm: dlg.confirm, checked: $("dlg-check").checked, missing, sending: dlg.sending, locked: dlg.locked,
+    kind: dlg.kind, pode: dlg.pode || null };
 }
 function refreshDialog() {
   if (!dlg) return;
@@ -113,6 +134,12 @@ function refreshDialog() {
       input.classList.toggle("bad", !dlg.locked && okOf[input.dataset.product] === false);
       input.disabled = dlg.locked;
     }
+  }
+  if (dlg.kind === "manual_ship") {
+    // 고른 Pode의 건 · 예정 결과 글을 안전 문구 앞에 보임. 한 번 보낸 뒤(잠김)는 라디오를 끔
+    const ms = manualShipForm(s, dlg.pode);
+    $("dlg-lines").replaceChildren(...[...ms.lines, ...dlg.confirm.lines].map(t => h("li", null, t)));
+    for (const r of $("dlg-podes").querySelectorAll("input")) { r.disabled = dlg.locked; r.checked = r.value === dlg.pode; }
   }
   $("dlg-send").disabled = !canSend(form);
 }
@@ -147,7 +174,7 @@ async function sendCommand() {
   d.sending = true; d.locked = true;
   refreshDialog();
   $("dlg-error").hidden = true;
-  s = startCommand(s, key, command, requestId, kind === "mark_missing" ? "mark_missing" : null, d.sent.sentMissing);
+  s = startCommand(s, key, command, requestId, kind === "mark_missing" ? "mark_missing" : d.sent.variant || null, d.sent.sentMissing);
   render();
   const res = await source.postCommand(command, body, requestId);
   d.sending = false;

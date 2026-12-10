@@ -10,9 +10,16 @@ from service_bridge.core.intake import place_order
 from service_bridge.core.reports import apply_report
 from service_bridge.core.types import (
     OrderLine, OrderRequest, OutboundOk, OutboundRequest, PlaceError, PlaceOk, ReportOut)
-from test_reports import D, count, rep_for, trip_of
+from test_reports import D, E, count, rep_for, trip_of
 
 APPLIED = ReportOut(True, "APPLIED")
+
+
+@pytest.fixture(autouse=True)
+def session(conn):
+    """보고는 지금 세대와 같은 번호만 반영하므로 보고 시험 기본 번호(E=7)로 세션 줄을 둔다 (C-01)."""
+    conn.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', %s, 'b-test')",
+                 (E,))
 
 
 # ---- 시험 틀 ----

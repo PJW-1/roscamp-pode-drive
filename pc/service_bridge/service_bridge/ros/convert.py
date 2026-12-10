@@ -125,6 +125,7 @@ def open_trip(t: BoardTrip) -> OpenTrip:
 def robots(msg: RobotStatusArray) -> list[dict]:
     return [
         {"robot_id": r.robot_id, "fsm_state": r.fsm_state, "fault": r.fault,
-         "battery": float(r.battery), "x": float(r.x), "y": float(r.y), "trip_id": r.order_id}
+         "battery": float(r.battery), "x": float(r.x), "y": float(r.y), "trip_id": r.order_id,
+         "kind": r.kind}
         for r in msg.robots
     ]

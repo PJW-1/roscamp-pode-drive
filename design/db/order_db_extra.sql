@@ -51,7 +51,7 @@ ALTER TABLE admin_action
     -- 주문 조치
     'RESUME_FILL', 'MARK_MISSING', 'FORCE_SHIP', 'FORCE_PARTIAL', 'ABORT_TRIP', 'RETURN_TO_SHELF',
     -- 로봇 조치
-    'CONFIRM_CLEAR', 'REINSTATE', 'FAULT_RESOLVED', 'RESUME_ARM', 'ARM_RECOVER', 'LOCK_RELEASE', 'LOCK_ENGAGE',
+    'CONFIRM_CLEAR', 'REINSTATE', 'FAULT_RESOLVED', 'RESUME_ARM', 'ARM_RECOVER', 'LOCK_RELEASE', 'LOCK_ENGAGE', 'MANUAL_SHIP',
     -- 서비스
     'SERVICE_PAUSE', 'SERVICE_RESUME', 'ESTOP', 'ESTOP_RELEASE', 'SETTING_CHANGE',
     -- 마감
@@ -149,6 +149,16 @@ WHERE t.status IN ('ASSIGNED', 'FILLING', 'FILLING_PAUSE', 'TRANSPORTING', 'HELD
         SELECT 1 FROM trip s
         WHERE s.order_id = t.order_id AND s.trip_id <> t.trip_id
           AND s.status NOT IN ('RECEIVED', 'CANCELLED')));
+
+-- 마감 · 모드 전환을 막는 운반 건 (마감 설계 C-2 (가) · 9-1, 6회차 C-15): 묶여서 진행 · 보류 중인 건만.
+-- v_in_flight와 달리 시작된 나뉜 주문의 남은 접수 건(RECEIVED)은 넣지 않는다. 정지(PAUSE) 중에는 fleet이
+-- 그 건을 묶지 않으므로, 넣으면 기다림이 끝나지 않는다(G-2). 칼럼은 v_in_flight와 같게 둔다.
+-- 재배정 대기(로봇 없는 FILLING_PAUSE)도 여기에 남는다. 모드 전환은 빼고(U-12) 마감은 미정이라 부르는 쪽이 가린다.
+-- 2026-12-10: 모드 전환 조건(브리지 core blocking.py)만 쓴다. fn_close_guard는 7회차 마감 구현에서 이 뷰로 바꾼다.
+CREATE VIEW v_close_blocking AS
+SELECT t.trip_id, t.order_id, t.status, t.robot_id, t.placed_at
+FROM trip t
+WHERE t.status IN ('ASSIGNED', 'FILLING', 'FILLING_PAUSE', 'TRANSPORTING', 'HELD');
 
 -- == Task 4: 재고 원장 트리거 ==
 

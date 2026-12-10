@@ -1,13 +1,13 @@
 # service_bridge
 
-주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에 반영)이고, central이 켜질 때 주문판을 다시 세우는 `/bridge/list_board_trips`(`ListOpenTrips`) 서버입니다. 네 서버는 DB 첫 연결이 된 뒤에 열립니다. `/system/mode`를 발행하고, `/central/state`(central 단계 · `boot_id`)를 구독합니다. central이 `RUNNING`이고 그 값을 3초 안에 받았을 때만 운반 건을 보냅니다. `/fleet/robots`(관리자 화면 로봇 상태)도 구독합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
+주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에 반영)이고, central이 켜질 때 주문판을 다시 세우는 `/bridge/list_board_trips`(`ListOpenTrips`)와 fleet이 `Hello` 뒤 끝나지 않은 운반 건을 받는 `/bridge/list_open_trips`(`ListOpenTrips`, 세대 번호 확인) 서버입니다. 다섯 서버는 DB 첫 연결이 된 뒤에 열립니다. `/system/mode`를 발행하고, `/central/state`(central 단계 · `boot_id`)를 구독합니다. central이 `RUNNING`이고 그 값을 3초 안에 받았을 때만 운반 건을 보냅니다. `/fleet/robots`(관리자 화면 로봇 상태)도 구독합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
 
 - `service_bridge/core/`: ROS 없는 판단 코드(DB 트랜잭션, 상태 전이, 재시도). `pytest`만으로 시험합니다.
 - `service_bridge/ros/`: rclpy 노드와 어댑터.
 - `service_bridge/web/`: FastAPI 앱(REST · WS · LISTEN 사건 전달). ROS를 부르지 않습니다.
 - `service_bridge/web/static/`: 고객 · 관리자 화면 파일. 웹이 `/`에 내줍니다(고객 `/customer/`, 관리자 `/admin/`, 주소에 `?account=<id>`). 화면 시험은 `web/static/test/run_headless.sh`.
 - `service_bridge/main.py`: `bridge` 진입점. 웹(uvicorn)은 메인 스레드, 노드 실행기는 뒷 스레드에서 돕니다.
-- `service_bridge/ros/command_sender.py`: 관리 명령을 fleet(`/fleet/force_partial` · `/fleet/fault_resolved`)으로 보내는 타이머(아래 "관리 명령").
+- `service_bridge/ros/command_sender.py`: 관리 명령을 fleet(`/fleet/force_partial` · `/fleet/fault_resolved` · `/fleet/manual_ship` 등)으로 보내는 타이머(아래 "관리 명령").
 - `service_bridge/tools/`: 시험 도구(`setup_db`, `check_db`, `submit_trip`, `fake_fleet`, `order`, `ws_watch`).
 
 central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
@@ -30,7 +30,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
 | 운반 건 직접 넘기기 | `python -m service_bridge.tools.submit_trip --items mentos:1,mygummy:1` (central만 손으로 볼 때는 `board_trips_stub`과 함께: `python -m service_bridge.tools.board_trips_stub [--trips FILE.json]`. 2단계부터는 브리지가 직접 넘기므로 브리지와 같이 쓰면 같은 건을 두고 겹칠 수 있음) |
 | 개발자 강제 종료 (로드맵 #7) | `python3 pc/service_bridge/service_bridge/tools/abort_trip.py --account <관리자 계정> [--url http://<브리지 PC>:8000]` |
-| fleet 대역 | `python -m service_bridge.tools.fake_fleet` |
+| fleet 대역 | `python -m service_bridge.tools.fake_fleet` (주문판 `run_mode`가 `RUN`일 때만 새 운반 건을 묶고, 정지 중에는 묶은 건만 끝냄) |
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
 
@@ -38,13 +38,36 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 
 손으로 한 바퀴: 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, `ws_watch --account <tester id>`를 켠 뒤 `order --account <tester id> --items <mentos의 product_id>:2`를 부릅니다. `ws_watch`에 `접수됨` → `준비 중` → `출고 중` → `출고 완료`가 보이면 됩니다. id는 `setup_db`가 출력합니다.
 
+## `list_open_trips` (fleet용)와 세대 막기
+
+- `/bridge/list_open_trips`는 fleet이 `Hello`로 받은 `epoch`를 실어 부릅니다. 지금 세대(`bridge_session`)와 다르거나(번호 0 포함) 세션이 없으면 `accepted=false`, `reason="INVALID_REQUEST"`, 빈 목록으로 답하고 WARN 한 줄을 남깁니다: `list_open_trips 거절: 받은 epoch N, 지금 epoch M (INVALID_REQUEST)`(세션이 없으면 M 자리에 "없음"). 읽는 동안 세션 줄을 `FOR SHARE`로 잡고(REPEATABLE READ), 직렬화 실패(40001)는 한 번 다시 합니다.
+- `Hello`가 세션 줄을 잠근 채 0.5초(`lock_timeout`)를 넘기면 목록이 `DB_ERROR`로 답할 수 있습니다. 옛 세대에 목록을 주지는 않으며, fleet은 `DB_ERROR`를 다시 부르기로 처리합니다.
+- 보고(`ReportTrip`)도 맨 앞에서 같은 줄을 `FOR SHARE`로 읽습니다. 보고의 `epoch`가 지금 세대와 다르거나 세션이 없으면 아무것도 바꾸지 않고 `accepted=true`, `result=LATE_REPORT`, 사유 `STALE_EPOCH`로 답하고 알림을 남깁니다(`event_id` = `LATE:<trip>:<epoch>:<n>`, DB에 없는 건이면 `trip_id`는 비움). 판정 순서는 세대 막기 → 번호 비교 → 값 검사 → 전이 검사입니다.
+- fleet 재시작 `Hello`: 배정됨은 접수됨으로 되돌리고(`robot_id` 비움, 이력 사유 `FLEET_RESTART`), 로봇 없는 담기 일시 중지는 그대로 두며, 담는 중 · 로봇 있는 일시 중지 · 운반 중은 `HELD`로 씁니다. 번호는 `(새 epoch, 0)`입니다.
+
+### 대역(`board_trips_stub`)의 `list_open_trips` 옵션
+
+대역은 `/bridge/list_open_trips`에도 답합니다(`Hello` 전에는 늘 `INVALID_REQUEST`). 대역의 `ReportTrip`에는 세대 막기가 없습니다.
+
+| 옵션 | 뜻 | 예 |
+|---|---|---|
+| `--open-trips FILE` | 목록으로 돌려줄 운반 건 JSON(없으면 `--trips` 목록) | `--open-trips open.json` |
+| `--list-delay SEC` | 목록 답을 이 초만큼 늦춤 | `--list-delay 3` |
+| `--list-reject N` | 처음 N번을 `DB_ERROR`로 거절(fleet의 다시 부르기 시험) | `--list-reject 2` |
+| `--list-no-reply` | 목록 요청에 답하지 않음(다른 서버는 그대로 답함) | `--list-no-reply` |
+| `--list-wrong-epoch` | 늘 `INVALID_REQUEST`(번호 불일치)로 답함 | `--list-wrong-epoch` |
+
+```
+python -m service_bridge.tools.board_trips_stub --open-trips open.json --list-reject 2 --list-delay 1
+```
+
 ## 관제 fleet과 붙일 때
 
 `fake_fleet`은 관제의 `fleet_manager_node`를 대신하므로 진짜 fleet과 같이 켜지 않습니다. `sim/fake_robots` 런치도 `fake_central:=false`로 띄웁니다(central은 `pc/central`의 것을 씀).
 
 ## 관리 명령 (로드맵 #5)
 
-- 경로(웹): `POST /api/admin/commands/{command}`(`force_partial` · `fault_resolved`만 열림, 그 밖은 404 `UNKNOWN_COMMAND`)와 `GET /api/admin/commands/{request_id}`. POST는 `Idempotency-Key` 헤더(UUID)가 필수이고 그 값이 그대로 `request_id`다. 본문은 `{account_id, trip_id 또는 robot_id, via(button · script), confirm}`. 같은 키로 다시 보내면 같은 답을 주고 아무것도 다시 쓰지 않는다. 202는 `admin_action` 줄을 `SENT`로 커밋했다는 뜻이고, 결과는 `GET`이나 WS `command_result`로 본다. 요청 · 응답 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
+- 경로(웹): `POST /api/admin/commands/{command}`(`force_partial` · `fault_resolved` · `abort_trip` · `resume_fill` · `manual_ship`만 열림, 그 밖은 404 `UNKNOWN_COMMAND`. `manual_ship`은 [수동 출고 완료], 대상은 Pode(`RobotCommand`, 아니면 404 `UNKNOWN_ROBOT` "Pode 이름이 아님"), fleet `/fleet/manual_ship`으로 감. 배포 순서 DB 마이그레이션 → 브리지 → fleet)와 `GET /api/admin/commands/{request_id}`. POST는 `Idempotency-Key` 헤더(UUID)가 필수이고 그 값이 그대로 `request_id`다. 본문은 `{account_id, trip_id 또는 robot_id, via(button · script), confirm}`. 같은 키로 다시 보내면 같은 답을 주고 아무것도 다시 쓰지 않는다. 202는 `admin_action` 줄을 `SENT`로 커밋했다는 뜻이고, 결과는 `GET`이나 WS `command_result`로 본다. 요청 · 응답 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
 - 보내기(`ros/command_sender.py`): DB는 1초마다 읽고(웹이 접수 뒤 깨우면 바로), 응답 시간 초과 · 다시 보내기는 0.1초 타이머가 놓치지 않게 본다. 같은 `request_id`로 한 번에 2 s 응답을 기다리고 5번까지 다시 보내며(IR-40), 접수 뒤 15 s(보내기 창) 안에서만 보낸다. 응답이 없으면 결과 모름(`UNCONFIRMED`) + 알림 `COMMAND_UNCONFIRMED`, 서비스가 한 번도 준비되지 않았으면 거절(`REJECTED`). 브리지가 켜질 때 창이 지난 `SENT` 줄은 결과 모름으로 쓸어 내고 창 안의 줄은 이어서 보낸다. fleet은 처리가 끝나면 `ReportCommand`로 결과를 보내고(로드맵 #7), 화면은 최종 결과(처리됨 · 거절 · 결과 모름)를 보인다. fleet이 답하지 못하면 포기 없이 다시 보낸다.
 - 관리자 화면: 실제 서버에서는 `http://localhost:8000/admin/?account=<account_id>`로 연다. 관리 명령은 `ADMIN` · `DEV` 계정만 보내고(그 밖은 403), 보류(HELD) 운반 건 카드에 [일부 출고 강제 처리], 팔 카드에 [장애 처리 완료] 버튼이 뜬다. 보류 카드에는 사유가 함께 보이고(`hold_reason`, 예: "주문 처리 보류 · 팔 장애"), 왼쪽 알림 칸에는 열린 알림 목록이 보인다(보기만, 닫기 버튼은 없음, Q-08). 가짜 데이터로는 `/admin/?demo=held`(보류 카드 · 알림 `NEGATIVE_STOCK` · `COMMAND_UNCONFIRMED` 장면).
 - 한계: fleet이 다시 켜지면 `RequestCache`(256건 · 600 s)가 사라진다(SB-17). `FLEET_RESTART` · `ROBOT_FAULT` 보류는 `force_partial`이 받지 않는다(#16 · #15).
@@ -142,6 +165,14 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
 - 칸(`v = 1`, 한 줄 = JSON 하나, 이 순서): `v`(칸 표 판) · `ts`(보낸 시각, 벽시계 ISO 8601) · `seq`(파일 안 줄 번호, 1부터) · `host` · `node` · `boot_id` · `up_s`(노드가 뜬 뒤 초) · `system_mode`(`NORMAL` · `TEST` · 받기 전 `UNKNOWN`) · `kind`(`srv` · `action`) · `side`(`client` · `server`) · `name`(contract key) · `target`(로봇 · 팔 이름. 브리지 · central이거나 대상이 주문(`trip_id`)인 관리 명령은 빈 값) · `ref`(`request_id`, 없으면 `trip_id`) · `attempt`(같은 요청의 몇 번째 보냄, 답을 받으면 1로 되돌림) · `phase`(`answer` · `drop` · `ready`) · `result` · `reason`(200자 상한) · `ms`(보낸 뒤 걸린 시간, `NOT_READY`는 빔) · `limit_ms`(그때 쓴 응답 한도).
 - `result` 값: `OK` · `REJECTED`(답을 받음, `accepted` 참 · 거짓) · `TIMEOUT`(한도를 넘겨 버림) · `SUPERSEDED`(같은 요청의 다른 시도 · 새 요청에 밀려 버림) · `CONFIRMED`(답 없이 상태 관측으로 확정) · `NOT_READY`(서버가 없어 안 보냄, 준비 상태가 false로 바뀔 때만) · `ERROR`(예외 · 취소된 호출) · `LOST`(버린다는 알림 없이 `max(limit_ms x 10, 120초)`가 지난 줄).
 - 자세한 배경은 설계안(`reports/` 사본, git에는 없음)에 있으나, 위 표만으로 읽을 수 있습니다.
+
+## Hello 로그
+
+fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> boot_id=<id> -> 첫 세션 | 같은 boot_id 다시 보냄 | 새 세션 (이전 boot_id=<id>, epoch <n>), epoch <n>`(뒤의 epoch가 fleet에 돌려준 값). 진행 중 건이 있어 보류하면 WARN(`fleet 재시작: …`)이 바로 앞에 붙습니다. 거절 · DB 오류는 이 줄 없이 ERROR만 남습니다.
+
+`bridge`는 시작할 때 `service_bridge` 로거를 INFO로 stderr에 내보냅니다(`[INFO] [시각] [로거]: 내용`, 이 로거만 설정하고 `propagate`는 끔). 이 설정이 없으면 INFO가 버려집니다.
+
+`늦은 보고 <사유>: …` WARN은 알림(`LATE_REPORT`)이 커밋된 뒤에만 한 번 찍히고 끝에 `알림 저장 event_id=LATE:<trip>:<epoch>:<n>`이 붙습니다. 알림 저장이 실패하면 WARN 없이 같은 (trip, epoch, n)으로 ERROR `보고 반영 실패`만 남습니다.
 
 ## 작업 모드 (로드맵 #9)
 

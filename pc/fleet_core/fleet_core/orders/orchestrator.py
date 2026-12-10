@@ -24,6 +24,8 @@ from fleet_core.common.commands import (
     FORCE_NOT_HELD,
     FORCE_NOT_IMPLEMENTED,
     REJECT_INVALID_REQUEST,
+    REJECT_NOT_READY,
+    REJECT_ORDER_STATE,
     FORCE_ROBOT_FAULT,
     FORCE_UNKNOWN_ORDER,
     FORCED_PARTIAL,
@@ -59,6 +61,7 @@ from fleet_core.common.commands import (
     CancelDispatchCmd,
     DispatchCmd,
     EventOut,
+    ManualShipReleaseCmd,
     ReleaseCmd,
     ReportOrderCmd,
     ReportTripCmd,
@@ -107,6 +110,14 @@ class _Bound:
     forced: bool = False
     # 지금 담기 목표로 팔에 요청한 품목별 수(_remaining 값). RECOGNITION_SHORT 사건의 need에 쓴다.
     asked_items: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class _LastFinal:
+    """로봇이 마지막으로 낸 끝 보고(수동 출고 C-05). acked는 브리지가 그 보고를 받았다는 표시."""
+    order_id: str
+    status: str
+    acked: bool = False
 
 
 @dataclass
@@ -165,6 +176,12 @@ class OrderOrchestrator:
         # 교환(SWAP) 스테이션 = OUTBOUND. _start_outbound의 DispatchCmd 목적지이자 ArmSwapCmd
         # 스테이션.
         self._outbound = next((sid for sid, st in stations.items() if st.action == SWAP), "")
+        # 수동 출고(C-05): 로봇 -> (건, SHIPPED/PARTIAL). 끝 보고 승인을 기다리는 동안 그 Pode는
+        # step이 아무것도 묻지 않는다. 승인(on_report_applied)이 오면 풀고 ManualShipReleaseCmd를 낸다.
+        self._manual = {}
+        # 로봇 -> 마지막 끝 보고. 빈 바구니 놓기까지 끝난 뒤 수동 출고가 들어와도 보고 승인을 기다릴지
+        # 가리는 데 쓴다. 메모리에만 있다.
+        self._last_final = {}
         self._blocked = {}  # 막힌 스테이션 id -> 막힘 글(설계 4.5). ArmStationBlocked가 넣고 뺀다
         self._out = []
 
@@ -300,6 +317,10 @@ class OrderOrchestrator:
         # 설계 4.4: 모르는 로봇 이름은 무시.
         rec = self._robots.get(getattr(report, "robot", None))
         if rec is None:
+            return
+        # 설계 3-3: 수동 출고 승인을 기다리는 Pode의 팔 보고는 이미 사람이 끝낸 일이라 버린다.
+        if report.robot in self._manual and isinstance(
+                report, (ArmSwapResult, ArmFault, ArmDeclined, ArmLost)):
             return
         if isinstance(report, ArmDeclined):
             # 설계 4.4: 팔이 거절하면 asked만 비워 다음 step이 다시 묻게 한다. 보고는 내지 않는다.
@@ -670,6 +691,7 @@ class OrderOrchestrator:
         rec = self._robots.get(robot)
         if rec is None:
             return
+        self._manual.pop(robot, None)
         b = rec.order
         # 1. 기다리던 팔 작업은 버린다. 버린 작업의 늦은 결과는 asked가 비어 무시된다.
         if rec.asked:
@@ -712,6 +734,8 @@ class OrderOrchestrator:
         """
         if robot not in self._robots:
             return
+        self._manual.pop(robot, None)
+        # _last_final은 일부러 지우지 않는다: 승인 전 끝 보고는 승인될 때까지 report_queue가 다시 보낸다.
         # pseudocode 5장: 기록을 새로 만든다. bound는 이어 가야 치우기 전 묶음의 늦은 결과가
         # 새 묶음과 헷갈리지 않는다.
         old = self._robots[robot]
@@ -726,6 +750,75 @@ class OrderOrchestrator:
         낼 수 있는 출력: ArmStopCmd, ArmDropCmd, EventOut(ORDER_REQUEUED), DispatchCmd,
         CancelDispatchCmd.
         """
+        self._manual.pop(robot, None)
+
+    # ---- 수동 출고 완료(C-05) ----
+    def on_manual_ship(self, robot) -> tuple[bool, str, str]:
+        """관리자가 [수동 출고 완료]를 눌렀을 때 FleetManager가 부른다. (받음, 거절 코드, 글)을 돌려준다.
+
+        건이 출고 쪽에 있으면 끝 보고를 내고 그 보고의 승인(on_report_applied)을 기다린다. 승인이
+        오면 Pode를 비우고 ManualShipReleaseCmd를 낸다. 건이 이미 없으면 마지막 끝 보고의 승인
+        여부에 따라 기다리거나 바로 비운다.
+        낼 수 있는 출력: ReportOrderCmd, ManualShipReleaseCmd.
+        """
+        rec = self._robots.get(robot)
+        if rec is None:
+            return False, REJECT_ORDER_STATE, f"{robot} is not a transport robot"
+        if robot in self._manual:
+            return False, REJECT_NOT_READY, "manual ship pending"
+        b = rec.order
+        if b is not None:
+            if rec.basket == FULL and rec.stage in ("", SWAPPING):
+                status = PARTIAL if b.missing or b.aborted or b.forced else SHIPPED
+                rec.asked = ""
+                order_id = b.order_id
+                self._report_final(robot, status, "manual_ship")
+                self._manual[robot] = (order_id, status)
+                return True, "", f"{order_id} {status}"
+            return (False, REJECT_ORDER_STATE,
+                    f"{b.order_id} is not on the outbound side "
+                    f"(stage {rec.stage or 'idle'}, basket {rec.basket})")
+        last = self._last_final.get(robot)
+        rec.basket = EMPTY
+        rec.stage = rec.asked = rec.held = ""
+        if last is not None and not last.acked and last.status in (SHIPPED, PARTIAL):
+            self._manual[robot] = (last.order_id, last.status)
+            return True, "", f"{last.order_id} {last.status} pending"
+        self._free_after_manual(rec)
+        self._out.append(ManualShipReleaseCmd(robot, "", ""))
+        return True, "", "no order"
+
+    def on_report_applied(self, order_id, result) -> None:
+        """브리지가 끝 보고를 받았을 때 부른다(report_queue.take_applied). result는 판단에 쓰지 않는다.
+
+        어느 값이든 승인이다(APPLIED · DUPLICATE · LATE_REPORT). 수동 출고를 기다리던 Pode면 비우고
+        ManualShipReleaseCmd를 한 번 낸다.
+        낼 수 있는 출력: ManualShipReleaseCmd, DispatchCmd, CancelDispatchCmd(_match_calls가 열린 호출을 맞출 때).
+        """
+        for last in self._last_final.values():
+            if last.order_id == order_id:
+                last.acked = True
+        for robot, (pending, status) in list(self._manual.items()):
+            if pending != order_id:
+                continue
+            self._free_after_manual(self._robots[robot])
+            del self._manual[robot]
+            self._out.append(ManualShipReleaseCmd(robot, order_id, status))
+            self._match_calls()
+
+    @staticmethod
+    def _free_after_manual(rec) -> None:
+        """수동 출고로 풀 Pode를 빈 바구니의 쉬는 로봇으로 되돌리고 출고 호출 기록도 비운다.
+
+        풀기(end_manual_hold)가 거둔 출고 호출의 DispatchResult(CANCELED)는 outbound_goal이 비어
+        있어야 실패로 세지 않는다(설계 3-1 · 4-3). 승인 뒤 풀기와 건 없는 즉시 풀기가 함께 쓴다.
+        """
+        rec.basket = EMPTY
+        rec.stage = rec.asked = rec.held = ""
+        rec.outbound_goal = None
+        rec.dispatch_failures = 0
+        rec.dispatch_retry_at = None
+        rec.dispatch_reason = ""
 
     # ---- tick마다 로봇별 진행 ----
     def step(self, robot) -> None:
@@ -735,6 +828,8 @@ class OrderOrchestrator:
         낼 수 있는 출력: ArmFillCmd, ArmSwapCmd, ArmResetCmd, DispatchCmd, ReleaseCmd,
         ReportOrderCmd, RobotFaultCmd, EventOut.
         """
+        if robot in self._manual:
+            return
         rec = self._robots.get(robot)
         # 설계 4.2: held면 멈춤, asked가 있으면 팔 답을 기다림. 모르는 로봇은 무시.
         if rec is None or rec.held or rec.asked:
@@ -874,6 +969,7 @@ class OrderOrchestrator:
                                         end_reason=(OPERATOR_ABORT if b.aborted
                                                     else FORCED_PARTIAL if b.forced else "")))
         self._final.add(b.order_id)
+        self._last_final[robot] = _LastFinal(b.order_id, status)
         self._holds.pop(b.order_id, None)
         rec.order = None
         rec.held = ""
@@ -893,7 +989,11 @@ class OrderOrchestrator:
         """묶을 자격(설계 4.3): 주문이 없고, held가 아니고, 쉬는 중(stage "")이고, 바구니가 비어
         있다."""
         return (rec.order is None and rec.held == "" and rec.stage == ""
-                and rec.basket == EMPTY)
+                and rec.basket == EMPTY and not self._is_manual(rec))
+
+    def _is_manual(self, rec) -> bool:
+        """수동 출고 승인을 기다리는 로봇의 기록인지(C-05). 기다리는 동안은 새 주문을 묶지 않는다."""
+        return any(self._robots[r] is rec for r in self._manual)
 
     def _bind(self, robot, order) -> None:
         """대기 주문 하나를 로봇에 묶고 알린다(설계 4.3, pseudocode 2단계)."""

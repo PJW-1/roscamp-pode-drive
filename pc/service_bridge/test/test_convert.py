@@ -21,7 +21,13 @@ def test_robots_renames_order_id():
         battery=50.0, x=1.5, y=2.5)])
     out = convert.robots(msg)
     assert out == [{"robot_id": "pode1", "fsm_state": "MOVING", "fault": "NONE",
-                    "battery": 50.0, "x": 1.5, "y": 2.5, "trip_id": "T-1"}]
+                    "battery": 50.0, "x": 1.5, "y": 2.5, "trip_id": "T-1", "kind": ""}]
+
+
+def test_robots_carry_the_kind():
+    msg = RobotStatusArray(robots=[RobotStatus(robot_id="pode1", kind="POD"),
+                                   RobotStatus(robot_id="arm_ship", kind="ARM")])
+    assert [r["kind"] for r in convert.robots(msg)] == ["POD", "ARM"]
 
 
 def test_report_in_carries_stamp():

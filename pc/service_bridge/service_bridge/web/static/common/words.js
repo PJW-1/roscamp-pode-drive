@@ -153,7 +153,7 @@ export function commandText(entry) {
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
-export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개" };
+export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개", manual_ship: "수동 출고 완료" };
 // [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
 export const MARK_MISSING_LABEL = "보충 불가";
 export const CONFIRM_TEXT = {
@@ -162,10 +162,25 @@ export const CONFIRM_TEXT = {
             "처리 뒤 양팔 앱을 다시 켜기 전에는 [복구]를 누르지 마세요. (L-01)"],
     check: "팔이 멈췄고 작업 구역이 비었으며, 바구니가 비었고 팔이 쥔 상품이 없음을 확인했습니다",
   },
+  manual_ship: {   // C-05 설계 6장. 확인 상자는 없음(Pode 고르기가 확인 몫)
+    lines: ["바구니를 만지기 전에 출고 팔을 [락 해제]하거나 비상정지로 멈추고, 팔과 Pode가 멈췄는지 확인하세요.",
+            "찬 바구니를 출고대로 옮기고 빈 바구니를 올린 뒤 누르세요."],
+    check: null,
+  },
   fault_resolved: {
     lines: ["팔 장애를 처리했다고 fleet에 알립니다.", "되돌릴 수 없습니다."],
     check: "팔 주변이 비었고 장애 원인을 치웠음을 확인했습니다",
   },
+};
+
+// ---- [수동 출고 완료] 창 · 진행 글 (C-05 설계 6장) ----
+export const manualShipText = {
+  none: "실은 건 없음 — Pode만 풂",
+  shipped: "출고(SHIPPED) 예정",
+  partial: "일부 출고(PARTIAL) 예정",
+  accepted: "접수됨, 출고 반영 뒤 Pode가 풀립니다",
+  working: (pode, tripId) => `${pode} 수동 출고 처리 중${tripId ? ` (${tripId})` : ""}`,
+  applied: (pode) => `${pode} 출고 반영됨, Pode 풀림은 현장 확인`,
 };
 
 // ---- [담기 재개] · [보충 불가] 창 글 (C-03 설계 4-5) ----
