@@ -1,0 +1,196 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-10-18-52-38-591675-ane-GP75-Leopard-10SEK-3203266
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[WARN] [1796896359.190747581] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796896359.190760103] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [gz_server-1]: process started with pid [3203339]
+[INFO] [parameter_bridge-2]: process started with pid [3203340]
+[INFO] [cmd_response-3]: process started with pid [3203341]
+[INFO] [robot_state_publisher-4]: process started with pid [3203342]
+[INFO] [create-5]: process started with pid [3203345]
+[INFO] [map_server-6]: process started with pid [3203346]
+[INFO] [map_server-7]: process started with pid [3203348]
+[INFO] [amcl-8]: process started with pid [3203350]
+[INFO] [controller_server-9]: process started with pid [3203351]
+[INFO] [planner_server-10]: process started with pid [3203352]
+[INFO] [behavior_server-11]: process started with pid [3203353]
+[INFO] [bt_navigator-12]: process started with pid [3203360]
+[INFO] [lifecycle_manager-13]: process started with pid [3203361]
+[INFO] [lifecycle_manager-14]: process started with pid [3203363]
+[INFO] [map_server-15]: process started with pid [3203365]
+[INFO] [costmap_filter_info_server-16]: process started with pid [3203374]
+[INFO] [lifecycle_manager-17]: process started with pid [3203375]
+[INFO] [scan_filter-18]: process started with pid [3203380]
+[INFO] [plan_keep-19]: process started with pid [3203381]
+[robot_state_publisher-4] [WARN] [1796896359.360089624] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[robot_state_publisher-4] [WARN] [1796896359.360100797] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-6] [WARN] [1796896359.421074870] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-6] [WARN] [1796896359.421088747] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[amcl-8] [WARN] [1796896359.423235112] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[amcl-8] [WARN] [1796896359.423253645] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[create-5] [WARN] [1796896359.428449793] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[create-5] [WARN] [1796896359.428466992] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[planner_server-10] [WARN] [1796896359.436290759] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[planner_server-10] [WARN] [1796896359.436306558] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-14] [WARN] [1796896359.439941141] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-14] [WARN] [1796896359.439958837] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-17] [WARN] [1796896359.440222478] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-17] [WARN] [1796896359.440234657] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-13] [WARN] [1796896359.443289838] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-13] [WARN] [1796896359.443304820] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[behavior_server-11] [WARN] [1796896359.447024684] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[behavior_server-11] [WARN] [1796896359.447040508] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[parameter_bridge-2] [WARN] [1796896359.453857289] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[parameter_bridge-2] [WARN] [1796896359.453880066] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-7] [WARN] [1796896359.460628220] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-7] [WARN] [1796896359.460644190] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[controller_server-9] [WARN] [1796896359.460742717] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[controller_server-9] [WARN] [1796896359.460754920] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[bt_navigator-12] [WARN] [1796896359.464875138] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[bt_navigator-12] [WARN] [1796896359.464896275] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[costmap_filter_info_server-16] [INFO] [1796896359.476017025] [costmap_filter_info_server]: This is costmap filter info publisher
+[costmap_filter_info_server-16] [WARN] [1796896359.477657001] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[costmap_filter_info_server-16] [WARN] [1796896359.477665833] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-15] [WARN] [1796896359.485252320] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-15] [WARN] [1796896359.485268682] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[robot_state_publisher-4] [INFO] [1796896359.757379676] [pode1.robot_state_publisher]: Robot initialized
+[cmd_response-3] [WARN] [1796896359.768923280] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[cmd_response-3] [WARN] [1796896359.768933962] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[parameter_bridge-2] [INFO] [1796896359.886620351] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796896359.891965462] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[create-5] [INFO] [1796896359.905309072] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[parameter_bridge-2] [INFO] [1796896359.913404245] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796896359.928538573] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796896359.936689409] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796896359.943750158] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796896359.954346346] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[scan_filter-18] [WARN] [1796896360.026802549] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[scan_filter-18] [WARN] [1796896360.026831442] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[plan_keep-19] [WARN] [1796896360.178767303] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[plan_keep-19] [WARN] [1796896360.178779745] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[create-5] [INFO] [1796896360.178832433] [pode1.ros_gz_sim]: Entity creation successful.
+[INFO] [create-5]: process has finished cleanly [pid 3203345]
+[plan_keep-19] [INFO] [1796896360.335643790] [pode1.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 79: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 79: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[parameter_bridge-2] [INFO] [1796896362.130161563] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[scan_filter-18] [WARN] [1796896362.787588024] [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.3 s, starting /pode1/lifecycle_manager_navigation
+[controller_server-9] [WARN] [1796896365.314152826] [pode1.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[amcl-8] [WARN] [1796896377.248116771] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 14.456000 but the latest data is at time 14.436000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1796896378.241423418] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 15.452000 but the latest data is at time 15.444000, when looking up transform from frame [base_footprint] to frame [odom])
+[controller_server-9] [WARN] [1796896380.773016314] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-9] [WARN] [1796896381.295249532] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=1 p50=1.66 p95=1.66 max=1.66 over_slow=0 window_s=16.0 slow_ms=50.0 total_n=1
+[controller_server-9] [WARN] [1796896394.555471056] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=97 p50=1.41 p95=1.97 max=2.77 over_slow=0 window_s=13.3 slow_ms=50.0 total_n=98
+[controller_server-9] [WARN] [1796896410.226510796] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f: no recent command on the command topic, holding velocity in prediction
+[controller_server-9] [WARN] [1796896410.228123246] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=79 p50=1.94 p95=2.89 max=7.23 over_slow=0 window_s=15.7 slow_ms=50.0 total_n=177
+[controller_server-9] [WARN] [1796896411.950880885] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896412.000653991] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896412.050845042] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896412.103818547] [pode1.controller_server]: Optimizer fail to compute path
+[planner_server-10] [WARN] [1796896414.318163915] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.39) to (1.66, 0.15): "Start occupied"
+[planner_server-10] [WARN] [1796896414.318266428] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896414.355699514] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896414.355941542] [pode1.bt_navigator]: Goal failed
+[controller_server-9] [WARN] [1796896421.404755980] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=91 p50=2.13 p95=8.63 max=10.09 over_slow=0 window_s=11.2 slow_ms=50.0 total_n=268
+[controller_server-9] [WARN] [1796896429.468523677] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f: no recent command on the command topic, holding velocity in prediction
+[controller_server-9] [WARN] [1796896431.142286993] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896431.192435979] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896431.241969896] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896431.292468116] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896431.440530752] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=70 p50=1.56 p95=3.56 max=4.05 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=338
+[planner_server-10] [WARN] [1796896432.530943698] [pode1.planner_server]: GridBased plugin failed to plan from (1.64, 0.39) to (1.66, 0.15): "Start occupied"
+[planner_server-10] [WARN] [1796896432.531008677] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896432.568448446] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-12] [WARN] [1796896432.568567971] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896432.568655901] [pode1.bt_navigator]: Goal failed
+[planner_server-10] [WARN] [1796896434.569425632] [pode1.planner_server]: GridBased plugin failed to plan from (1.64, 0.39) to (1.65, 0.55): "Start occupied"
+[planner_server-10] [WARN] [1796896434.569480828] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896434.607828002] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896434.607983898] [pode1.bt_navigator]: Goal failed
+[planner_server-10] [WARN] [1796896434.615748485] [pode1.planner_server]: GridBased plugin failed to plan from (1.64, 0.39) to (1.65, 0.55): "Start occupied"
+[planner_server-10] [WARN] [1796896434.615795776] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896434.649402275] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896434.649509017] [pode1.bt_navigator]: Goal failed
+[planner_server-10] [WARN] [1796896434.652922064] [pode1.planner_server]: GridBased plugin failed to plan from (1.64, 0.39) to (1.65, 0.55): "Start occupied"
+[planner_server-10] [WARN] [1796896434.652977886] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896434.691084801] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896434.691188911] [pode1.bt_navigator]: Goal failed
+[amcl-8] [WARN] [1796896434.692564073] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 71.864000 but the latest data is at time 71.856000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1796896435.691042710] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 72.864000 but the latest data is at time 72.828000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1796896436.691131144] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 73.864000 but the latest data is at time 73.836000, when looking up transform from frame [base_footprint] to frame [odom])
+[controller_server-9] [WARN] [1796896442.253959116] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=35 p50=1.84 p95=2.28 max=2.34 over_slow=0 window_s=10.8 slow_ms=50.0 total_n=373
+[controller_server-9] [WARN] [1796896444.125613333] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896444.176557159] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896444.225767614] [pode1.controller_server]: Optimizer fail to compute path
+[controller_server-9] [WARN] [1796896444.275938756] [pode1.controller_server]: Optimizer fail to compute path
+[planner_server-10] [WARN] [1796896445.373729172] [pode1.planner_server]: GridBased plugin failed to plan from (1.63, 0.37) to (1.66, 0.15): "Start occupied"
+[planner_server-10] [WARN] [1796896445.373794830] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896445.422313977] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-12] [WARN] [1796896445.422445168] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896445.422541920] [pode1.bt_navigator]: Goal failed
+[planner_server-10] [WARN] [1796896447.421353063] [pode1.planner_server]: GridBased plugin failed to plan from (1.63, 0.35) to (1.65, 0.55): "Start occupied"
+[planner_server-10] [WARN] [1796896447.421405817] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896447.459725968] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896447.459861495] [pode1.bt_navigator]: Goal failed
+[planner_server-10] [WARN] [1796896447.463599195] [pode1.planner_server]: GridBased plugin failed to plan from (1.63, 0.35) to (1.65, 0.55): "Start occupied"
+[planner_server-10] [WARN] [1796896447.463648620] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896447.501029031] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896447.501137939] [pode1.bt_navigator]: Goal failed
+[planner_server-10] [WARN] [1796896447.505186660] [pode1.planner_server]: GridBased plugin failed to plan from (1.63, 0.35) to (1.65, 0.55): "Start occupied"
+[planner_server-10] [WARN] [1796896447.505239714] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [WARN] [1796896447.543006129] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-12] [ERROR] [1796896447.543107949] [pode1.bt_navigator]: Goal failed
+[amcl-8] [WARN] [1796896447.544512007] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 84.716000 but the latest data is at time 84.708000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1796896448.543197040] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 85.716000 but the latest data is at time 85.680000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1796896449.547372441] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 86.716000 but the latest data is at time 86.688000, when looking up transform from frame [base_footprint] to frame [odom])
+[controller_server-9] [WARN] [1796896453.089956384] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f: no recent command on the command topic, holding velocity in prediction
+[controller_server-9] [WARN] [1796896453.092460952] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=64 p50=1.48 p95=3.38 max=6.56 over_slow=0 window_s=10.8 slow_ms=50.0 total_n=437
+[controller_server-9] [WARN] [1796896466.310818131] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=101 p50=1.53 p95=2.51 max=3.51 over_slow=0 window_s=13.2 slow_ms=50.0 total_n=538
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [plan_keep-19]: sending signal 'SIGINT' to process[plan_keep-19]
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 3203340]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 3203361]
+[INFO] [costmap_filter_info_server-16]: process has finished cleanly [pid 3203374]
+[INFO] [map_server-15]: process has finished cleanly [pid 3203365]
+[INFO] [map_server-7]: process has finished cleanly [pid 3203348]
+[INFO] [map_server-6]: process has finished cleanly [pid 3203346]
+[INFO] [robot_state_publisher-4]: process has finished cleanly [pid 3203342]
+[INFO] [lifecycle_manager-17]: process has finished cleanly [pid 3203375]
+[INFO] [amcl-8]: process has finished cleanly [pid 3203350]
+[INFO] [behavior_server-11]: process has finished cleanly [pid 3203353]
+[INFO] [lifecycle_manager-14]: process has finished cleanly [pid 3203363]
+[INFO] [cmd_response-3]: process has finished cleanly [pid 3203341]
+[INFO] [gz_server-1]: process has finished cleanly [pid 3203339]
+[INFO] [bt_navigator-12]: process has finished cleanly [pid 3203360]
+[INFO] [scan_filter-18]: process has finished cleanly [pid 3203380]
+[INFO] [planner_server-10]: process has finished cleanly [pid 3203352]
+[INFO] [plan_keep-19]: process has finished cleanly [pid 3203381]
+[INFO] [controller_server-9]: process has finished cleanly [pid 3203351]
+[parameter_bridge-2] [INFO] [1796896479.347080422] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-4] [INFO] [1796896479.347455206] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-9] [WARN] [1796896479.347712102] [pode1.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e_f: calls=631 predicted=631 unknown_cmd=6 stamp_bad=1 horizon_ms_mean=72.4 dyaw_abs_mean=0.0207 predict_us_mean=25.7 predict_us_max=155.1 predict_over_500us=0
+[controller_server-9] [WARN] [1796896479.347758241] [pode1.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e_f: handoffs=17 settles=17 timeouts=0 blocked=0 wait_s_mean=0.278 wait_s_max=0.432 w_start_abs_mean=0.723 w_end_abs_mean=0.243
+[controller_server-9] [WARN] [1796896479.347765880] [pode1.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e_f: entries=6 arrive_cycles=123 rotate_cycles=17 blocked_cycles=0
+[controller_server-9] [WARN] [1796896479.347825070] [pode1.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e_f: n=631 p50=1.70 p95=4.00 max=10.09 over_slow=0 span_s=91.8 slow_ms=50.0
+[controller_server-9] [WARN] [1796896479.347854323] [pode1.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e: calls=0 predicted=0 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=0.0 dyaw_abs_mean=0.0000 predict_us_mean=0.0 predict_us_max=0.0 predict_over_500us=0
+[controller_server-9] [WARN] [1796896479.347863834] [pode1.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e: handoffs=0 settles=0 timeouts=0 blocked=0 wait_s_mean=0.000 wait_s_max=0.000 w_start_abs_mean=0.000 w_end_abs_mean=0.000
+[controller_server-9] [WARN] [1796896479.347870200] [pode1.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e: entries=0 arrive_cycles=0 rotate_cycles=0 blocked_cycles=0
+[controller_server-9] [WARN] [1796896479.347880371] [pode1.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

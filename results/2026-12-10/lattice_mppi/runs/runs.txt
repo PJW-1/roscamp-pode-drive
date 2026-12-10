@@ -1,0 +1,6 @@
+2026-12-10 18:52:38 판 전 확인: me_q2: S자 (동쪽 끝 x 1.696(출발 x 1.645), 서쪽 끝 x 1.590(도착 x 1.660); 4차 첫 계획과 거리 0.023 m, 기록만) e3q2_cart_side: 카트 남쪽 통과 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240; 4차 첫 계획과 거리 0.000 m, 기록만) 
+2026-12-10 18:52:38 시작 05c4bbc1 도메인 75 설치 /home/ane/gg_build/lattice-mppi-1210/install
+2026-12-10 18:52:38 me_q2 launch 시작 (여유 9787 MB, 부하 2.66 4.57 5.62) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 덮어쓰기: sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+2026-12-10 18:54:44 me_q2 끝 rc 0, 판 기록 5개 (me_q2 end 2026-12-10T18:54:42+09:00)
+2026-12-10 18:54:45 판정 me_q2 실패 (판 5, 유효하지 않은 판 없음, 어긴 판 1: 실패(ABORTED) · 접촉; 2: 실패(ABORTED) · 접촉; 3: 실패(ABORTED) · 접촉)
+2026-12-10 18:54:45 me_q2 실패: 라티스를 닫는다(시연은 NavFn). 뒤 장면은 돌지 않음, 사슬 멈춤

@@ -1,0 +1,18 @@
+[WARN] [1796896373.390322572] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796896373.390349976] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [1796896373.499326290] [nav_bench]: controller_server pid 3203351
+[WARN] [1796896380.241493676] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796896396.963969018] [nav_bench]: leg me_q2_FollowPathMPPI_G_settle_A3_e_f_0.json: SUCCEEDED 16.2 s
+[INFO] [1796896414.360509669] [nav_bench]: leg me_q2_FollowPathMPPI_G_settle_A3_e_f_1.json: ABORTED 4.2 s
+[INFO] [1796896432.570432460] [nav_bench]: leg me_q2_FollowPathMPPI_G_settle_A3_e_f_2.json: ABORTED 3.2 s
+[WARN] [1796896434.608489572] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796896434.650368076] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796896434.692128485] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796896437.691348258] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796896445.425289967] [nav_bench]: leg me_q2_FollowPathMPPI_G_settle_A3_e_f_3.json: ABORTED 5.2 s
+[WARN] [1796896447.460352745] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796896447.502325262] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796896447.544069791] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796896450.548127157] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796896462.422170807] [nav_bench]: leg me_q2_FollowPathMPPI_G_settle_A3_e_f_4.json: SUCCEEDED 9.4 s
+bench me_q2: 5/5 repeats, 3 resets
