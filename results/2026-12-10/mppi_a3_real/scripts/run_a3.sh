@@ -3,6 +3,7 @@
 # 바탕: 12-03 run_g.sh(c2ee1dc3). 디스커버리 서버가 PC에서 먼저 돌아야 한다.
 # 칸 = controller(RPP, MPPI) × 전역 계획기(NavFn, Lattice). 순서는 고정(사용자 지시):
 #   CELLS=navfn: rpp_navfn, mppi_navfn | lattice: rpp_lattice, mppi_lattice | all: 넷 다(NavFn 먼저)
+#   또는 칸 하나: rpp_navfn | mppi_navfn | rpp_lattice | mppi_lattice
 # 온도 확인(70 °C 넘으면 끝 코드 2) → 판 bag · CPU 기록 → 계획기마다 한 번 띄움
 # → 자리 잡기(RPP, P-1 → O_OUT) → 칸마다 [온도 · 변수 확인 → 묶음 3개]. 한 묶음(controller C) =
 #   C: O_OUT → E-3 (trip), E-3 → Q2 (cart) | RPP: Q2 → E-3 (return, 판정 밖) | C: E-3 → O_OUT (trip)
@@ -20,10 +21,12 @@ V=${MPPI_A3:-}
 [[ $V == f || $V == e ]] || { echo "bad MPPI_A3: '${V}' (f|e)"; exit 2; }
 CELLS=${CELLS:-navfn}
 case $CELLS in
-  navfn) LAUNCHES=(navfn) ;;
-  lattice) LAUNCHES=(lattice) ;;
-  all) LAUNCHES=(navfn lattice) ;;
-  *) echo "bad CELLS: $CELLS (navfn|lattice|all)"; exit 2 ;;
+  navfn) LAUNCHES=(navfn); WANT="rpp_navfn mppi_navfn" ;;
+  lattice) LAUNCHES=(lattice); WANT="rpp_lattice mppi_lattice" ;;
+  all) LAUNCHES=(navfn lattice); WANT="rpp_navfn mppi_navfn rpp_lattice mppi_lattice" ;;
+  rpp_navfn|mppi_navfn) LAUNCHES=(navfn); WANT=$CELLS ;;
+  rpp_lattice|mppi_lattice) LAUNCHES=(lattice); WANT=$CELLS ;;
+  *) echo "bad CELLS: $CELLS (navfn|lattice|all|rpp_navfn|mppi_navfn|rpp_lattice|mppi_lattice)"; exit 2 ;;
 esac
 TAG=${TAG:-1210_${CELLS}_a3$V}
 # 실행 번호: 표식에 적어 실행서 7.5.4가 이번 실행의 표식인지 가린다(비면 지금 시각)
@@ -149,7 +152,10 @@ fetch_launch() {  # 계획기 L의 새 launch 로그를 따로 가져와, 이 �
   fi
   dst="$out/$(basename "$name")"
   dry || [ -e "$dst" ] || fresh=1
-  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/$name" "$out/" && fetched=1
+  # 같은 이름의 PC 파일이 이미 있으면 덮어쓰지 않는다
+  if dry || [ "$fresh" = 1 ]; then
+    pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/$name" "$out/" && fetched=1
+  fi
   dry && return
   if [ "$fresh" = 1 ] && [ "$fetched" = 1 ] && [ -s "$dst" ]; then
     echo "$RUN_ID $dst" > "$(mark launch "$L")"
@@ -442,6 +448,7 @@ for L in "${LAUNCHES[@]}"; do
   first=1
   for ctl in "$RPP" "$BLK"; do
     if [ "$ctl" = "$RPP" ]; then cell=rpp_$L; else cell=mppi_$L; fi
+    [[ " $WANT " == *" $cell "* ]] || continue
     cool_down "$cell"
     check_cell "$cell" "$L"
     if [ $first = 1 ]; then
@@ -454,6 +461,6 @@ for L in "${LAUNCHES[@]}"; do
   done
   prev=$L
 done
-say "$TAG 끝: 칸 $((2 * ${#LAUNCHES[@]}))개, 칸마다 묶음 $BLOCKS개 모두 SUCCEEDED"
+say "$TAG 끝: 칸 $WANT, 칸마다 묶음 $BLOCKS개 모두 SUCCEEDED"
 pause 12  # TimingShim 요약 창 하나가 더 지나게
 exit 0

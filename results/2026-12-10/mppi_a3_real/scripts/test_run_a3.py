@@ -612,3 +612,19 @@ def test_no_launch_mark_when_local_log_already_there(tmp_path):
     run, _ = _run(tmp_path, BLOCKS="1")
     assert run.returncode == 0, run.stdout + run.stderr
     assert not (tmp_path / "runs" / "launch_dup_navfn.txt").exists()
+    # 이미 있던 PC 파일은 덮어쓰지 않는다(가져오기를 건너뛴다)
+    assert (tmp_path / "robot" / "launch_1.log").read_text() == "old\n"
+
+
+# ---- 칸 하나만: 시뮬 조건을 채운 칸만 돌 수 있게(예: 라티스 4차만 통과하면 rpp_lattice) ----
+def test_single_cell_runs_only_that_cell_on_its_planner():
+    for cell, planner in (("rpp_navfn", "navfn"), ("mppi_navfn", "navfn"),
+                          ("rpp_lattice", "lattice"), ("mppi_lattice", "lattice")):
+        run, lines = _dry(CELLS=cell)
+        assert run.returncode == 0, run.stdout + run.stderr
+        cells = {m.group(1) for m in map(re.compile(r"^구간 \d+ 칸 (\S+) ").match, lines) if m} - {"-"}
+        assert cells == {cell}, (cell, cells)
+        starts = [ln for ln in lines if "./start.sh" in ln]
+        assert len(starts) == 1 and ("PLANNER=lattice" in starts[0]) is (planner == "lattice")
+        assert any(f"== {cell} 변수 확인" in ln for ln in lines)
+        assert any(f"1210_{cell}_a3f" in ln for ln in lines)
