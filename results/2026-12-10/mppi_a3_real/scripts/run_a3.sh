@@ -308,15 +308,16 @@ leg() {  # 칸 계획기 controller kind 출발 도착
       elif [ "$c" = "$ctl" ]; then watch="missing:$c"; fi
     done
     rm -rf -- "$tmp"
+    known_ids+=" $(sed -n 's/.*Goal accepted with ID: \([0-9a-f]*\).*/\1/p' <<<"$res" | head -1)"
     # goal 응답이 없으면 로봇이 시작하지 않은 goal이다(12-10 기본 주행 구간 1: 응답 보내기 시간 초과).
     # 로봇에 실행 중 goal이 없을 때만 한 번 다시 보낸다
     if [ $try = 1 ] && [ "$st" = NO_RESULT ] && ! grep -q -e "Goal accepted" -e "Goal finished" <<<"$res"; then
-      if no_active_goal; then
+      if safe_to_resend; then
         say "구간 $idx: goal 응답이 없어 로봇이 시작하지 않았다. 한 번 다시 보낸다"
         echo "$idx" >> "$runs/resent_$TAG.txt"
         try=2; continue
       fi
-      say "구간 $idx: goal 응답이 없고 로봇에 실행 중 goal이 있거나 확인하지 못했다. 다시 보내지 않는다"
+      say "구간 $idx: goal 응답이 없고 로봇에 실행 중이거나 모르는 goal이 있다(또는 확인하지 못했다). 다시 보내지 않는다"
     fi
     break
   done
@@ -327,13 +328,23 @@ leg() {  # 칸 계획기 controller kind 출발 도착
   [ "$watch" = ok ] || die "구간 $((idx - 1))에서 고른 controller와 계산 기록이 맞지 않는다($watch)"
 }
 
-# ---- 로봇에 실행 중(ACCEPTED · EXECUTING · CANCELING) goal이 없으면 0. 읽지 못하면 1 ----
-no_active_goal() {
-  local s
+# ---- 다시 보내도 되는지: 로봇 action 상태의 goal이 모두 이번 판에서 받아들여진 것(known_ids)이고
+#      실행 중(ACCEPTED · EXECUTING · CANCELING)이 없으면 0. 모르는 goal이 있거나 읽지 못하면 1 ----
+known_ids=
+safe_to_resend() {
+  local s g id st
   s=$(timeout 15 ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable \
-    "/$NS/navigate_to_pose/_action/status" action_msgs/msg/GoalStatusArray 2>&1) || return 1
-  grep -q "status_list" <<<"$s" || return 1
-  ! grep -qE "^[[:space:]]*status: [123][[:space:]]*$" <<<"$s"
+    "/$NS/navigate_to_pose/_action/status" action_msgs/msg/GoalStatusArray 2> /dev/null) || return 1
+  g=$(python3 -c 'import sys, yaml
+d = next(yaml.safe_load_all(sys.stdin.read()))
+for x in d["status_list"] or []:
+    print(bytes(x["goal_info"]["goal_id"]["uuid"]).hex(), x["status"])' <<<"$s") || return 1
+  while read -r id st; do
+    [ -n "$id" ] || continue
+    [[ $st == [123] ]] && return 1
+    [[ " $known_ids " == *" $id "* ]] || return 1
+  done <<<"$g"
+  return 0
 }
 # ---- 칸 사이(로봇 멈춤): 온도 · throttle을 적고, 70 °C 넘으면 식을 때까지 기다린다(시간 제한 없음) ----
 cool_down() {

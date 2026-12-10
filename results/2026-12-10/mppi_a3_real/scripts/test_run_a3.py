@@ -445,10 +445,17 @@ case "$*" in
     [ "$(cat $S/sel 2> /dev/null)" = "$b" ] && echo "data: 1.0" ;;
   *"/pode2/state"*) echo IDLE ;;
   *battery*) echo 90.0 ;;
-  *_action/status*) echo "status_list:"; [ -n "${FAKE_ACTIVE:-}" ] && echo "  status: 2"; echo "---" ;;
-  *send_goal*) n=$(cat $S/sent 2> /dev/null || echo 0); echo $((n + 1)) > $S/sent
-    if [ "$n" -lt "${FAKE_NOACCEPT:-0}" ]; then echo "Waiting for an action server to become available..."; echo "Sending goal:"; exit 124; fi
-    echo "Goal accepted with ID: 1"; echo "Goal finished with status: ${FAKE_STATUS:-SUCCEEDED}" ;;
+  *_action/status*) echo "status_list:"
+    for id in $(cat $S/robot_ids 2> /dev/null); do
+      printf -- "- goal_info:\n    goal_id:\n      uuid:\n      - %d\n  status: 4\n" $((16#$id)); done
+    [ -n "${FAKE_ACTIVE:-}" ] && printf -- "- goal_info:\n    goal_id:\n      uuid:\n      - 250\n  status: 2\n"
+    echo "---" ;;
+  *send_goal*) n=$(cat $S/sent 2> /dev/null || echo 0); echo $((n + 1)) > $S/sent; id=$(printf '%02x' $((n + 1)))
+    if [ "$n" -lt "${FAKE_NOACCEPT:-0}" ] || [ "$n" = "${FAKE_NOACCEPT_AT:-x}" ]; then
+      [ -n "${FAKE_LOST:-}" ] && echo $id >> $S/robot_ids  # 로봇은 받아 실행했지만 응답이 오지 않음
+      echo "Waiting for an action server to become available..."; echo "Sending goal:"; exit 124; fi
+    echo $id >> $S/robot_ids
+    echo "Goal accepted with ID: $id"; echo "Goal finished with status: ${FAKE_STATUS:-SUCCEEDED}" ;;
   "param get "*)
     case "$4" in
       controller_plugins) echo "String values are: ['FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e', 'FollowPathMPPI_G_settle_A3_e_f']" ;;
@@ -719,3 +726,17 @@ def test_no_resend_while_the_robot_has_an_active_goal(tmp_path):
     run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1", FAKE_ACTIVE="1")
     assert run.returncode == 1
     assert len(_sent(calls)) == 1 and "다시 보내지 않는다" in run.stdout
+
+
+def test_no_resend_when_the_robot_ran_the_goal_but_the_answer_was_lost(tmp_path):
+    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1", FAKE_LOST="1")
+    assert run.returncode == 1
+    assert len(_sent(calls)) == 1 and "다시 보내지 않는다" in run.stdout
+
+
+def test_resend_after_accepted_legs_when_only_known_goals_are_on_the_robot(tmp_path):
+    # 구간 0 · 1은 받아들여지고, 구간 2 첫 시도만 응답 없음
+    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="0", FAKE_NOACCEPT_AT="2")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert len(_sent(calls)) == 5 + 1
+    assert (tmp_path / "runs" / "resent_dup.txt").read_text().split() == ["2"]
