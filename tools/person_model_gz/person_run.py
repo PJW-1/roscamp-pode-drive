@@ -620,14 +620,17 @@ def _runner_class():
             params = self.fsm_params()
             base = pj.base_mean_of(pj.load_cell(self.out.parent / cl.base_cell_id(self.cell.ctl))) \
                 if (self.out.parent / cl.base_cell_id(self.cell.ctl)).is_dir() else None
-            prior = pj.prior_verdicts(self.out.parent, self.cell.id, base)
-            why = pj.early_stop([], 0, (), prior)  # 앞 시도만으로 이미 멈출 때는 한 판도 안 돈다
+            prior, prior_dropped = pj.prior_split(pj.prior_records(self.out.parent, self.cell.id), base)
+            # 앞 시도만으로 이미 멈출 때는 한 판도 안 돈다(버린 판의 접촉 · 수도 센다)
+            why = pj.early_stop([], len(prior_dropped), prior_dropped, prior)
             if why:
                 return pj.record_early_stop(self.out, why)
             verdicts, dropped, discards, k = [], [], 0, 0
             while len(verdicts) < want:
                 rec = self.trial(k, params)
-                (self.out / f"trial_{k}.json").write_text(json.dumps(rec), encoding="utf-8")
+                part = self.out / f".trial_{k}.json.part"  # 쓰다 끊겨도 잘린 기록이 남지 않게
+                part.write_text(json.dumps(rec), encoding="utf-8")
+                os.replace(part, self.out / f"trial_{k}.json")
                 k += 1
                 if pj.discarded(rec):
                     discards += 1
@@ -638,7 +641,8 @@ def _runner_class():
                 self.get_logger().info(f"{self.cell.id} trial {k - 1}: {rec['result']['reason']} "
                                        f"{rec['t1'] - rec['t0']:.1f} s rtf {rec['rtf']:.2f} "
                                        f"failed {pj.failed(v) if v else 'discarded'}")
-                why = pj.early_stop(verdicts, discards, dropped, prior)
+                why = pj.early_stop(verdicts, discards + len(prior_dropped),
+                                    dropped + prior_dropped, prior)
                 if why:
                     return pj.record_early_stop(self.out, why)
             print(f"{self.cell.id}: {len(verdicts)} trials, {discards} discarded", flush=True)

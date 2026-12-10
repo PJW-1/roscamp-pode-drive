@@ -19,3 +19,10 @@ def mute(conn):
         if conn.recv() is None:
             return
         time.sleep(3600)
+
+
+def die(conn):
+    """요청을 받자마자 죽는다."""
+    import os
+    conn.recv()
+    os._exit(3)

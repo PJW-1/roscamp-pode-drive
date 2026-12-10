@@ -355,7 +355,7 @@ def test_failures_of_an_aborted_attempt_count_toward_the_same_failure_twice(tmp_
     (tmp_path / "aborted_p_leave_rpp_190000").mkdir()
     (tmp_path / "aborted_p_leave_rpp_190000" / "trial_0.json").write_text(
         json.dumps(nowait), encoding="utf-8")
-    prior = pj.prior_verdicts(tmp_path, "p_stay_rpp", BASE_MEAN)
+    prior, _ = pj.prior_split(pj.prior_records(tmp_path, "p_stay_rpp"), BASE_MEAN)
     assert [pj.failed(v) for v in prior] == [["G4"]]
     now = pj.judge_trial(make(plan_gap=0.5), BASE_MEAN)
     assert pj.early_stop([now], 0, prior=prior) == "same failure twice G4"
@@ -530,5 +530,38 @@ def test_a_mute_helper_is_replaced_and_the_call_fails():
         ok, _, d, _, (n_tick, _) = _call_with_heartbeat(client, 200)
         assert not ok and d < 6.0 and n_tick > 50
         assert client.pid != first and client.alive()
+    finally:
+        client.close()
+
+
+def test_the_helper_knows_every_request_type_it_is_sent(monkeypatch):
+    import gz_helper
+    from gz.msgs10.boolean_pb2 import Boolean
+    from gz.msgs10.entity_factory_pb2 import EntityFactory
+    from gz.msgs10.entity_pb2 import Entity
+    from gz.msgs10.pose_v_pb2 import Pose_V
+    monkeypatch.setenv("GZ_PARTITION", f"person_gz_types_{os.getpid()}")
+    monkeypatch.setenv("GZ_IP", "127.0.0.1")
+    client = gz_helper.GzClient()
+    try:
+        first = client.pid
+        for req in (EntityFactory(sdf="<sdf/>"), Entity(name="x"), Pose_V()):
+            ok, _ = client.request("/world/nope_person_test/x", req, Boolean, 100)
+            assert ok is False
+        assert client.pid == first and client.alive()  # 타입을 몰라 죽고 다시 뜬 것이 아니다
+    finally:
+        client.close()
+
+
+def test_a_dead_helper_is_started_again():
+    import fake_gz_helper
+    import gz_helper
+    from gz.msgs10.boolean_pb2 import Boolean
+    from gz.msgs10.pose_v_pb2 import Pose_V
+    client = gz_helper.GzClient(target=fake_gz_helper.die)
+    try:
+        first = client.pid
+        ok, _ = client.request("/world/x/set_pose_vector", Pose_V(), Boolean, 200)
+        assert ok is False and client.pid != first and client.alive()
     finally:
         client.close()

@@ -53,7 +53,8 @@ say "2 순수 시험"
   || finish "pode_fsm 순수 시험 실패, $CTL/test_fsm.log" 2
 ( cd "$ROOT" && PYTHONPATH=$ROOT/sim/fleet_gz_sim:$ROOT/tools:$ROOT/pode/pode_nav_config:$ROOT/pode/pode_nav_config/launch:${PYTHONPATH:-} \
     timeout 1200 python3 -m pytest -q -p no:cacheprovider \
-    tools/test/test_person_model_gz.py sim/fleet_gz_sim/test/test_launch_wiring.py \
+    tools/test/test_person_model_gz.py tools/test/test_person_model_gz_crash.py \
+    sim/fleet_gz_sim/test/test_launch_wiring.py \
     sim/fleet_gz_sim/test/test_one_pode_wiring.py sim/fleet_gz_sim/test/test_lidar_near.py \
     sim/fleet_gz_sim/test/test_cmd_response.py pode/pode_nav_config/test ) > "$CTL/test_sim.log" 2>&1 \
   || finish "sim · 도구 순수 시험 실패, $CTL/test_sim.log" 2
