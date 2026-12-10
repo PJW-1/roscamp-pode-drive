@@ -18,7 +18,7 @@ merged tests that failed at least once: 22
   BASE-ALSO  log_recorder::::test.test_node  merged 1/1  main absent  team 1/1
   BASE-ALSO  log_recorder::::test.test_writer  merged 1/1  main absent  team 1/1
   BASE-ALSO  log_recorder::::test.test_writer_db  merged 1/1  main absent  team 1/1
-  BASE-ALSO  pode_fsm::test.test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode  merged 1/1  main 0/1  team 1/1
+  BASE-ALSO  pode_fsm::test.test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode  merged 4/4  main 0/4  team 4/4
   BASE-ALSO  service_bridge::<run>::exit code  merged 1/1  main 1/1  team 1/1
   MERGED-ONLY  tools_test::test.test_real_pode::test_kit_map_images_are_the_pinned_measured_maps  merged 4/4  main 0/4  team absent
   MERGED-ONLY  tools_test::test.test_real_pode::test_no_motion_start_uses_the_robots_parking_spot[pode1-P-1]  merged 4/4  main 0/4  team absent
@@ -46,7 +46,4 @@ INCOMPLETE  log_recorder::::test.test_writer: merged 1 runs < 4
 INCOMPLETE  log_recorder::::test.test_writer: team 1 runs < 4
 INCOMPLETE  log_recorder::::test.test_writer_db: merged 1 runs < 4
 INCOMPLETE  log_recorder::::test.test_writer_db: team 1 runs < 4
-INCOMPLETE  pode_fsm::test.test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode: merged 1 runs < 4
-INCOMPLETE  pode_fsm::test.test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode: main 1 runs < 4
-INCOMPLETE  pode_fsm::test.test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode: team 1 runs < 4
 G2 FAIL (and runs missing)

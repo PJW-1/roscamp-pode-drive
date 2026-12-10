@@ -95,7 +95,7 @@
 | G1 빌드 | 지킴 | 세 트리 모두 `colcon build` rc 0 |
 | G2 전체 시험 | **못 지킴** | 합친 트리에서만 실패 14건. 9건은 개인 쪽 낡은 파일(고침 `261c0218`), 5건은 ZoneWorld가 `dock_front` 앞 자리 도킹을 흉내 내지 못함(결정 필요) |
 | G3 팀 시나리오 | 지킴 | `real_*`를 뺀 21개 모두 첫 판 `scenario PASS` |
-| G5 수동 출고 | 지킴 | 세 경우 모두 a ~ f 지킴 |
+| G5 수동 출고 | 0.5절 조건으로 지킴(한 칸은 대체) | 찬 바구니 못 뺌 · 빈 바구니 못 놓음은 a ~ f 지킴. 0.2절의 "출고 팔 ERROR"는 가짜 팔로 만들 수 없어 0.5절에서 "락 풀림"으로 바꿔 돌았고 그 칸도 지킴. 출고 팔 ERROR 자체는 확인하지 못함 |
 | G4 Gazebo | 돌지 않음 | 잠금 순서 1번(좁은 틈 costmap)이 main에 들어가지 못해(창 3, 03:37) Gazebo 판을 시작하지 않는다는 12-11 규칙대로 |
 
 ### 2.1 G1 빌드
@@ -128,7 +128,7 @@
 
 - 세 트리 모두 실패하거나 바탕에서도 실패해 G2에서 빼는 것(BASE-ALSO):
   - `service_bridge`(세 트리), `log_ingest` · `log_recorder` 3건 · `design_db` · `design_logdb`(바탕 team에도 있음): 모두 이 PC WSL에 `psycopg`가 없어 conftest 단계에서 끝났다(`ModuleNotFoundError: No module named 'psycopg'`). 시험 몸통이 돌지 않았으므로 고정 도메인 노드도 뜨지 않았다.
-  - `pode_fsm test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`: 팀 트리 `d5016ddb`에서도 같은 실패다. main에서는 통과한다. 원인은 2.5절 1번(팀 #61의 회귀).
+  - `pode_fsm test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`: 팀 트리 `d5016ddb`에서도 같은 실패다(다시 돌기까지 merged 4/4 · team 4/4 · main 0/4). main에서는 통과한다. 원인은 2.5절 1번(팀 #61의 회귀).
 - `shared_lane_failure` 번갈아 3판(`g2/slf_alt.out`): main · merged 모두 3/3 통과(각 56 s 안팎).
 - 이름이 바뀌어 main에만 있는 6건: 팀이 이름을 바꾼 것이다. `test_the_contract_is_version_1_7` → `…_1_8`(#62), `test_v7_warns_of_two_paths_beside_a_zone_they_do_not_list` → `…four_paths…`(#61, 새 경로 `express_front` · `out_front` 두 개의 경고를 팀이 시험으로 받아들임), `test_orders_force_partial`의 "cancels" 세 건 → "parks_the_order" 등 · `test_force_ship_with_nothing_placed_cancels` → `…is_refused`(#57의 C-04 · C-03 커밋 `a264190e` · `5b7fd231`: 0개 인식 부족은 취소가 아니라 재배정 대기).
 - 바탕 team에만 있는 3건(`pode_nav_config`의 MPPI 값 시험): 12-10 역동기화 때 개인 main이 MPPI L1 값으로 바꾸며 이미 갈라진 것이고, 팀이 그 뒤 이 파일을 바꾸지 않아 이번 병합과는 상관없다.
@@ -146,7 +146,7 @@
 | 10 ~ 13 | fake_robots `test_world_cleaner` 4건 | ZoneWorld가 `dock_front` 앞 자리 도킹을 흉내 내지 못함(2.5절 2번) | 결정 필요 |
 | 14 | fake_robots `test_world_local_yield::test_with_the_real_fleet…` | 같음 | 결정 필요 |
 
-- **다시 돌기(04:25 ~ 04:30, `g2/rerun_summary.txt` · `g2/compare2.txt`):** 14건마다 merged와 main을 번갈아 3판씩 더 돌았다. 첫 판까지 합쳐 14건 모두 merged 4/4 실패 · main 0/4 실패라 간헐 실패가 아니다. `compare.py` 판정은 `G2 FAIL`이다. BASE-ALSO 가운데 `log_recorder` 3건은 다시 돌지 않았다(`psycopg`가 없어 conftest에서 끝나므로 결과가 같음, 기준의 "실패한 시험은 번갈아 3판"에서 뺀 것). `pode_fsm` 1건은 merged · team · main을 번갈아 3판씩 돌았다(아래 2.2 끝).
+- **다시 돌기(04:25 ~ 04:30, `g2/rerun_summary.txt` · `g2/compare2.txt`):** 14건마다 merged와 main을 번갈아 3판씩 더 돌았다. 첫 판까지 합쳐 14건 모두 merged 4/4 실패 · main 0/4 실패라 간헐 실패가 아니다. `compare.py` 판정은 `G2 FAIL`이다. BASE-ALSO 가운데 `log_recorder` 3건은 다시 돌지 않았다(`psycopg`가 없어 conftest에서 끝나므로 결과가 같음, 기준의 "실패한 시험은 번갈아 3판"에서 뺀 것). `pode_fsm` 1건은 04:30 ~ 04:36에 merged · team · main을 번갈아 3판씩 더 돌았다: merged 4/4 실패, team 4/4 실패, main 0/4 실패. 팀 트리의 실패율이 합친 트리와 같아 BASE-ALSO로 빠지고, 원인은 팀 #61이다(2.5절 1번). `compare2.txt`의 `G2 FAIL (and runs missing)`에서 "runs missing"은 다시 돌지 않은 `log_recorder` 3건뿐이다.
 - 1 ~ 9는 모두 개인 전용 파일(팀 트리에 없는 시험 · 세계)이 팀 #61의 도크 좌표를 따라가지 못한 것이다. 고친 뒤(서브에이전트 사본, 도메인 39) fleet_core `2390 passed, 5 xfailed`, fleet_gz_sim `699 passed`, tools/test `545 passed, 1 skipped`, pode_fsm `1 failed, 747 passed`(실패는 BASE-ALSO 그 건)였다. 느슨하게 만든 검사는 없다.
 - 10 ~ 14도 개인 전용 시험(팀 트리에 없음)이지만, 원인은 팀 공유 코드(`sim/fake_robots`의 ZoneWorld)에 있다.
 
