@@ -542,6 +542,32 @@ def test_the_turn_at_a_bend_keeps_the_rotation_area_check():
     assert asked and abs(asked[0][0]) < 1e-9 and abs(asked[0][1] - math.pi / 2) < 1e-6
 
 
+def test_after_an_aim_a_piece_heading_that_moved_is_checked_and_aimed_again():
+    # Codex 검토(12-11): AIM 뒤 실제 자리에서 조각 끝 방향이 바뀌면 그 방향도 회전 영역을 보고 돈다
+    fsm, near, cart, _ = bent_fix()
+    [go1] = paths(tick(fsm, 1.2, near, cart))
+    [aim] = paths(real(fsm.nav_result(go1.seq, "succeeded", 3.0, (*BEND, 0.0), cart)))
+    moved = (BEND[0] + 0.03, BEND[1], math.pi / 2)  # 조각 끝(북쪽 약 0.15 m) 방향이 약 0.2 rad 바뀐 자리
+    asked = []
+    fsm._seen = turn_hit_at(cart, moved[:2], asked)  # 결과가 오는 때 그 자리 회전만 걸리는 costmap
+    cmds = real(fsm.nav_result(aim.seq, "succeeded", 4.0, moved, cart))
+    assert not paths(cmds) and logs(cmds, "why=aim_blocked") and asked and abs(asked[0][0] - moved[2]) < 1e-9
+
+
+def test_reaching_the_cap_from_hold_is_logged():
+    # Codex 검토(12-11): no_spot로 선 뒤 다시 찾다 상한을 넘으면 why=max_fixes도 남긴다(3회차 기준에서 센다)
+    boxed = seen([(0.90, 1.70, 0.43, 0.44), (0.90, 1.70, 0.60, 0.61)])
+    pose = (1.30, 0.52, 0.0)
+    target = (1.30, 0.20, -math.pi / 2)
+    fsm = fsm_at(pose, boxed, **ON)
+    fsm.move("g", 0.1, "E-1", target, [pose[:2], target[:2]], pose)
+    cmds = tick(fsm, 0.2, pose, boxed)
+    assert logs(cmds, "why=no_spot")
+    for k in range(1, 6):
+        cmds += tick(fsm, 0.2 + 1.1 * k, pose, boxed)
+    assert len(logs(cmds, "why=max_fixes")) == 1 and fsm.state() == BLOCKED
+
+
 def test_a_go_piece_a_little_off_the_heading_still_turns_in_place_first():
     # cartq_new_4: 첫 마디가 몸 방향과 약 0.2 rad 달라 돌지 않고 호를 그렸다고 본다. 목표 확인 yaw(0.12)보다 크면 돈다
     fsm, near, cart, _ = r3_skewed(0.15)

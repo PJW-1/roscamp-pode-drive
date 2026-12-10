@@ -41,6 +41,7 @@ class TurnFix:
     turn_to: float | None = None  # 앞 자리(corner · end)에서 돌 방향
     aim_to: float | None = None  # AIM: 다음 곧은 조각 방향
     ends: list = field(default_factory=list)  # 남은 곧은 조각 끝(꺾는 점들과 옮길 자리)
+    why: str = ""  # 마지막으로 서서 BLOCKED가 된 까닭(기록)
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
 
@@ -493,7 +494,8 @@ class RotateGuard:
     # ---- 옮기는 길(앞 자리): 꺾는 점마다 끊어 "제자리 돌기(AIM) → 곧은 조각(GO)"을 차례로 보낸다 ----
     # RPP는 rotate_to_heading_min_angle 아래에서 돌며 나아가 호를 그리고, GO 길 감시는 몸이 길 위에 있다고 본다
     # (12-10 cartq 두 번 접촉). 곧은 조각만 보내면 꺾는 점에서 호가 생기지 않고, 도는 자리마다 회전 영역을 본다.
-    def _next_piece(self, g, now: float, pose) -> list:
+    def _next_piece(self, g, now: float, pose, after_aim: bool = False) -> list:
+        """after_aim: 방금 돈 뒤라면 목표 확인 yaw 안의 남은 차이는 다시 돌지 않는다(같은 자리 되풀이 방지)."""
         fx = g.fix
         x, y, yaw = (float(v) for v in pose[:3])
         while fx.ends and math.dist((x, y), fx.ends[0]) < _PIECE_MIN_M:
@@ -503,7 +505,10 @@ class RotateGuard:
         end = fx.ends[0]
         head = math.atan2(end[1] - y, end[0] - x)
         diff = abs(math.remainder(head - yaw, math.tau))
-        if diff > self.p.rotate_guard_aim_rad:
+        limit = self.p.rotate_guard_aim_rad
+        if after_aim:
+            limit = max(limit, self.p.rotate_guard_goal_yaw_rad)
+        if diff > limit:
             hit = self._sweep("turn", x, y, yaw, head)
             if self._hit(hit):
                 fx.hit = hit
@@ -550,11 +555,9 @@ class RotateGuard:
         if outcome != "succeeded" or pose is None:
             return self._hold_fix(g, now, pose, f"{fx.phase}_{outcome}")
         if fx.phase == AIM:
+            # 선 실제 자리에서 조각 끝 방향을 다시 본다(바뀌었으면 그 방향도 회전 영역을 보고 돈다)
             fx.aim_to = None
-            if math.dist(pose[:2], fx.ends[0]) < _PIECE_MIN_M:  # 돌다 조각 끝에 닿았으면 다음 조각으로
-                fx.ends.pop(0)
-                return self._next_piece(g, now, pose)
-            return self._send_piece(g, now, pose)
+            return self._next_piece(g, now, pose, after_aim=True)
         if fx.phase == GO:
             if fx.ends:
                 fx.ends.pop(0)
@@ -601,9 +604,9 @@ class RotateGuard:
     # ---- 자리 없음 · 실패: 서서 BLOCKED, block_clear_s마다 다시 본다 ----
     def _hold_fix(self, g, now: float, pose, why: str) -> list:
         fx = g.fix
-        first = not fx.held
+        first = not fx.held or why != fx.why  # 서 있는 동안 까닭이 바뀌면(예: max_fixes) 다시 남긴다
         # 보낸 옮기기 경로는 버린다: 늦게 온 그 결과(성공 포함)가 HOLD를 풀지 못하게
-        fx.phase, fx.phase_since, fx.held, fx.seq = HOLD, now, True, -1
+        fx.phase, fx.phase_since, fx.held, fx.seq, fx.why = HOLD, now, True, -1, why
         fx.aim_to, fx.ends = None, []
         cmds: list = []
         if first:
