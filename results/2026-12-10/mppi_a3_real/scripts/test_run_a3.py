@@ -107,8 +107,8 @@ def test_order_temp_bag_cpu_start_drive_cleanup():
     bag_stop = at("[robot] ./bag_record.sh stop")
     fetch = at("nav2fleet_real/bags/1210_a3")
     logs = at("nav2fleet_real/logs/cpu_1210_a3.*")
-    assert temp < bag < cpu < start < tree < first < back < pause < stop < cpu_stop < bag_stop < fetch <= logs
-    assert "launch_" in lines[logs]
+    launch = at("nav2fleet_real/logs/launch_")
+    assert temp < bag < cpu < start < tree < first < back < pause < stop < cpu_stop < bag_stop < fetch <= logs < launch
 
 
 def test_blocks_option_shortens_and_tag_is_used():
@@ -214,12 +214,24 @@ def test_old_marks_refuse_a_rerun_with_the_same_tag(tmp_path):
 
 
 def test_idle_mark_is_written_as_soon_as_idle_is_seen():
-    # IDLE을 본 판은 그 뒤 controller · 트리 확인이 실패해도 IDLE=0이다
+    # IDLE을 본 판은 같은 조회의 실패 줄이나 그 뒤 controller · 트리 확인 실패로 멈춰도 IDLE=0이다
     src = SCRIPT.read_text()
-    seen = src.index('[ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"\n'
-                     '  date +%T > "$idle_mark"\n  check_stack\n')
+    mark = src.index('[ "$st" = IDLE ] && echo "$RUN_ID $(date +%T)" > "$idle_mark"')
+    fail = src.index('rs \'grep -q -E "Failed to load|process has died"')
+    ok = src.index('[ "$st" = IDLE ] && { ok=1; break; }')
     drive = src.index('select_ctl "$RPP"\nleg 0 ')
-    assert seen < drive
+    assert mark < fail < ok < drive
+    assert src.count('> "$idle_mark"') == 1
+
+
+def test_marks_carry_the_run_id_and_bad_ids_are_refused():
+    src = SCRIPT.read_text()
+    assert 'echo "$RUN_ID $out/$(basename "$launch")" > "$launch_mark"' in src
+    run, lines = _dry(RUN_ID="r1")
+    assert run.returncode == 0 and any("실행 번호 r1" in ln for ln in lines)
+    for bad in ("a b", "x;y", ""):
+        run, _ = _dry(RUN_ID=bad)
+        assert run.returncode == 2, bad
 
 
 def test_launch_mark_names_only_a_new_launch_log_of_this_run():
@@ -231,6 +243,9 @@ def test_launch_mark_names_only_a_new_launch_log_of_this_run():
     assert before < launched < start
     body = src[src.index("cleanup() {"):src.index("trap cleanup EXIT")]
     assert '[ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ "$fresh" = 1 ]' in body
+    # 가져오기가 끝까지 성공한 로그만(중간에 끊긴 scp는 덜 받은 파일을 남긴다)
+    assert 'scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/$launch" "$out/" && fetched=1' in body
+    assert '[ "$fetched" = 1 ]' in body
     # 가져오기 전에 같은 이름의 PC 파일이 없어야 이 판에서 가져온 로그다
     assert body.index('[ -e "$out/$(basename "$launch")" ] || fresh=1') < body.index("scp")
     assert body.index("scp") < body.index('> "$launch_mark"')

@@ -13,6 +13,8 @@ set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
 NS=${NS:-pode2}
 TAG=${TAG:-1210_a3}
+# 실행 번호: 표식에 적어 실행서 7.5.4가 이번 실행의 표식인지 가린다(비면 지금 시각)
+RUN_ID=${RUN_ID-$(date +%s%N)}
 DRY=${DRY:-0}
 PC_SIM=${PC_SIM:-0}
 RVIZ=${RVIZ:-1}
@@ -50,6 +52,7 @@ declare -A PYAW=([P-1]=90 [O_OUT]=dir [E-3]=90 [Q2]=0)
 ORDER=("${ORDER[@]:0:$BLOCKS}")
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+[[ $RUN_ID =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad RUN_ID: $RUN_ID"; exit 2; }
 [[ $DRY_TEMP =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad DRY_TEMP: $DRY_TEMP"; exit 2; }
 [[ $SPEED =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "bad SPEED: $SPEED"; exit 2; }
 dry() { [ "$DRY" = 1 ]; }
@@ -140,12 +143,13 @@ cleanup() {
   local fresh=0
   dry || [ -e "$out/$(basename "$launch")" ] || fresh=1
   pc setsid -w scp -q "${SSH_OPTS[@]}" -r "$R:nav2fleet_real/bags/$TAG" "$out/"
-  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" \
-    "$R:nav2fleet_real/$launch" "$out/"
+  local fetched=0
+  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
+  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/$launch" "$out/" && fetched=1
   if ! dry; then
     if [ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ "$fresh" = 1 ] \
-      && [ -s "$out/$(basename "$launch")" ]; then
-      echo "$out/$(basename "$launch")" > "$launch_mark"
+      && [ "$fetched" = 1 ] && [ -s "$out/$(basename "$launch")" ]; then
+      echo "$RUN_ID $out/$(basename "$launch")" > "$launch_mark"
     else
       say "!!! 이 판의 새 launch 로그가 없다(start.sh 전에 멈췄거나 못 가져옴). 시작 판정은 손으로 한다 !!!"
     fi
@@ -190,7 +194,7 @@ elif ! dry; then
   [ "${ROS_DOMAIN_ID:-}" = 6 ] || die "ROS_DOMAIN_ID가 6이 아니다(${ROS_DOMAIN_ID:-없음})"
   echo "tag,idx,block,ctl,kind,from,to,cli_s,status,compute_ms" > "$legs"
 fi
-say "== $TAG 시작: $NS 속도 $SPEED, 묶음 ${#ORDER[@]}개 (DRY=$DRY)"
+say "== $TAG 시작: $NS 속도 $SPEED, 묶음 ${#ORDER[@]}개 (DRY=$DRY), 실행 번호 $RUN_ID"
 dry || sim || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
 say "throttle 시작: $(rs 'vcgencmd get_throttled' | tr '\n' ' ')"
 
@@ -296,12 +300,12 @@ else
   end=$((SECONDS + 180))
   while [ $SECONDS -lt $end ]; do
     st=$(timeout 8 ros2 topic echo "/$NS/state" --once --qos-reliability best_effort --field state 2> /dev/null | head -1)
+    [ "$st" = IDLE ] && echo "$RUN_ID $(date +%T)" > "$idle_mark"
     rs 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && die "launch 로그에 실패 줄이 있다"
     [ "$st" = IDLE ] && { ok=1; break; }
     sleep 5
   done
   [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
-  date +%T > "$idle_mark"
   check_stack
   say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
 fi
