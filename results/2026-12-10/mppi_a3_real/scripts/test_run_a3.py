@@ -213,21 +213,26 @@ def test_old_marks_refuse_a_rerun_with_the_same_tag(tmp_path):
         assert not (case / "calls.log").exists()
 
 
-def test_idle_mark_is_written_after_the_stack_check_and_before_driving():
+def test_idle_mark_is_written_as_soon_as_idle_is_seen():
+    # IDLE을 본 판은 그 뒤 controller · 트리 확인이 실패해도 IDLE=0이다
     src = SCRIPT.read_text()
-    check = src.index('  check_stack\n  date +%T > "$idle_mark"\n')
+    seen = src.index('[ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"\n'
+                     '  date +%T > "$idle_mark"\n  check_stack\n')
     drive = src.index('select_ctl "$RPP"\nleg 0 ')
-    assert check < drive
+    assert seen < drive
 
 
 def test_launch_mark_names_only_a_new_launch_log_of_this_run():
     src = SCRIPT.read_text()
-    before = src.index("launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1')")
+    before = src.index("launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1') \\\n"
+                       "  || die")
     launched = src.index("\nlaunched=1\n")
     start = src.index('rs "MPPI_A3=1 ./start.sh')
     assert before < launched < start
     body = src[src.index("cleanup() {"):src.index("trap cleanup EXIT")]
-    assert '[ "$launched" = 1 ] && [ "$launch" != "$launch_before" ]' in body
+    assert '[ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ "$fresh" = 1 ]' in body
+    # 가져오기 전에 같은 이름의 PC 파일이 없어야 이 판에서 가져온 로그다
+    assert body.index('[ -e "$out/$(basename "$launch")" ] || fresh=1') < body.index("scp")
     assert body.index("scp") < body.index('> "$launch_mark"')
 
 

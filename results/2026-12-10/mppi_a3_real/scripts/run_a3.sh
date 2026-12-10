@@ -137,11 +137,14 @@ cleanup() {
   local launch=logs/launch_LATEST.log
   dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
   pc mkdir -p "$out"
+  local fresh=0
+  dry || [ -e "$out/$(basename "$launch")" ] || fresh=1
   pc setsid -w scp -q "${SSH_OPTS[@]}" -r "$R:nav2fleet_real/bags/$TAG" "$out/"
   pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" \
     "$R:nav2fleet_real/$launch" "$out/"
   if ! dry; then
-    if [ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ -s "$out/$(basename "$launch")" ]; then
+    if [ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ "$fresh" = 1 ] \
+      && [ -s "$out/$(basename "$launch")" ]; then
       echo "$out/$(basename "$launch")" > "$launch_mark"
     else
       say "!!! 이 판의 새 launch 로그가 없다(start.sh 전에 멈췄거나 못 가져옴). 시작 판정은 손으로 한다 !!!"
@@ -258,7 +261,8 @@ rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv -
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
 
 # ---- 띄우기 ----
-dry || launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1')
+dry || launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1') \
+  || die "로봇의 지난 launch 로그를 읽지 못했다(ssh?)"
 launched=1
 rs "MPPI_A3=1 ./start.sh $NS ${PX[P-1]} ${PY[P-1]} 1.5708 $SPEED" || die "start.sh 실패"
 if [ "$RVIZ" = 1 ]; then
@@ -297,8 +301,8 @@ else
     sleep 5
   done
   [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
-  check_stack
   date +%T > "$idle_mark"
+  check_stack
   say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
 fi
 
