@@ -398,6 +398,20 @@ def test_the_follow_runner_names_the_goal_checker_of_each_kind_of_path(
     assert (goal.controller_id, goal.goal_checker_id) == want
 
 
+def test_a_named_controller_beats_the_through_controller(monkeypatch):
+    """사람 모형 우회 길: through가 있어도 따로 준 controller로 간다."""
+    _patch_client(monkeypatch, "pode_fsm.follow_ros")
+    from pode_fsm.follow_ros import FollowPathRunner
+    runner = FollowPathRunner(
+        FakeNode(), "follow_path", "map", ("FollowPath", "goal", "progress"), "Through",
+        ("Reverse", "back"), "", lambda s: None, lambda s, o, c, lost: None, lambda s: None)
+    assert runner.send(1, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], False, False, False,
+                       "FollowPathGoal")
+    assert runner._client.goals[-1].controller_id == "FollowPathGoal"
+    assert runner.send(2, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], False, False)
+    assert runner._client.goals[-1].controller_id == "Through"
+
+
 # ---- 명령 유실 감지용: 수락 알림과 seq마다 첫 피드백 ----
 def _watched_runner(monkeypatch, events, feedback=True):
     _patch_client(monkeypatch, "pode_fsm.follow_ros")

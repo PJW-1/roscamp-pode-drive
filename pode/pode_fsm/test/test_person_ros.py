@@ -77,6 +77,7 @@ def inputs(tf, owner=None):
         threading.RLock()
     p._tf, p._map, p._warned, p._pending = tf, "map", set(), None
     p.unused = {"tf_late": 0, "replaced": 0, "no_tf": 0}
+    p._logged, p._logged_at, p._now = dict(p.unused), None, time.monotonic
     return p
 
 
@@ -180,3 +181,19 @@ def test_unusable_detections_are_counted_by_cause():
     missing = inputs(Tf(error=LookupException("no frame")))
     missing._on_vision(message())
     assert missing.unused == {"tf_late": 0, "replaced": 0, "no_tf": 1}
+
+
+def test_the_last_unused_count_reaches_the_log_after_the_throttle():
+    clock = [10.0]
+    p = inputs(Tf(error=LookupException("no frame")))
+    p._now = lambda: clock[0]
+    p._on_vision(message())
+    assert p._owner.infos[-1].startswith("person watch: vision unused tf_late=0 replaced=0 no_tf=1")
+    clock[0] = 11.0
+    p._on_vision(message())  # 5 s 안: 아직 남기지 않는다
+    assert len(p._owner.infos) == 1
+    clock[0] = 15.5
+    p.poll()  # 감지가 없어도 tick이 밀린 횟수를 남긴다
+    assert p._owner.infos[-1].startswith("person watch: vision unused tf_late=0 replaced=0 no_tf=2")
+    p.poll()
+    assert len(p._owner.infos) == 2

@@ -10,6 +10,7 @@ from pode_fsm.person_watch import PersonParams, Seen, kind_of, parse_zones
 # ---- ROS 파라미터 이름 ----
 _FLOAT = ("wait_s", "cart_settle_s", "stop_m", "corridor_m", "clear_s", "stale_s", "score_min",
           "rejoin_m", "detour_max_m", "retry_s", "plan_timeout_s", "plan_fresh_s")
+UNUSED_LOG_S = 5.0  # 비전을 못 쓴 횟수를 남기는 가장 짧은 간격
 _WORDS = {"classes": "person_classes", "cart_classes": "cart_classes",
           "lost_classes": "lost_classes", "no_detour_prefixes": "no_detour_prefixes"}
 
@@ -54,6 +55,7 @@ class PersonInputs:
         self._pending = None  # 감지 시각의 TF가 아직 없어 기다리는 메시지
         # 비전을 못 쓴 감지 수: TF 늦음으로 버림, TF를 기다리다 다음 감지에 덮임, 틀을 못 풂
         self.unused = {"tf_late": 0, "replaced": 0, "no_tf": 0}
+        self._logged, self._logged_at, self._now = dict(self.unused), None, time.monotonic
         owner.create_subscription(Detection3DArray, names["vision"], self._on_vision, 5)
         owner.create_subscription(Path, names["plan"], self._on_plan, 1)
         side = client_node or owner
@@ -93,10 +95,20 @@ class PersonInputs:
 
     def _count(self, cause: str) -> None:
         self.unused[cause] += 1
+        self._flush()
+
+    # 바뀐 횟수를 UNUSED_LOG_S에 한 번까지 남긴다. tick마다 불러 마지막 횟수도 남긴다
+    def _flush(self) -> None:
+        if self.unused == self._logged:
+            return
+        now = self._now()
+        if self._logged_at is not None and now - self._logged_at < UNUSED_LOG_S:
+            return
         u = self.unused
         self._owner.get_logger().info(
             f"person watch: vision unused tf_late={u['tf_late']} replaced={u['replaced']} "
-            f"no_tf={u['no_tf']} (lidar only meanwhile)", throttle_duration_sec=5.0)
+            f"no_tf={u['no_tf']} (lidar only meanwhile)")
+        self._logged, self._logged_at = dict(u), now
 
     # 노드 tick마다도 부른다: 기다리던 메시지의 TF가 왔으면 넣는다
     def poll(self) -> None:
@@ -105,6 +117,7 @@ class PersonInputs:
 
     def _poll(self) -> None:
         from rclpy.time import Time
+        self._flush()
         msg = self._pending
         if msg is None:
             return

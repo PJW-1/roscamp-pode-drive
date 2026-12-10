@@ -37,6 +37,7 @@ pode_fsm 노드를 실제로 띄우고, 가짜 Nav2(`test/fake_nav.py`, FollowPa
 |---|---|---|
 | pode_fsm 순수 시험 전체(`test_ros_*` 제외) | 254f584a | 712 passed (10.0 s). 사람 모형 판단 `test_person_watch.py` 49개, 감지 변환 `test_person_ros.py` 5개 포함 |
 | 같음 | 2a5c29f3(사용자 결정 반영) | 716 passed (11.4 s). 우회 controller, 감지 경쟁, 비전 못 쓴 횟수 시험 넷 더함 |
+| 같음 | Codex 지적 둘 고친 뒤 | 718 passed (11.7 s). 밀린 횟수 로그, through가 있어도 우회 controller가 이기는지(FollowPathRunner) 시험 더함. 헤드리스 우회 · 카트 시험은 `through_controller_id`를 `FollowPathThrough`로 두고 우회가 `FollowPathGoal`로 가는지 본다 |
 | sim 배선 `sim/fleet_gz_sim/test -k "person or vision"` | 254f584a | 8 passed |
 | sim 배선 `test_launch_wiring.py` · `test_one_pode_wiring.py` 전체 | 2a5c29f3 | 149 passed (대역 비전 `peer_robots` 배선 포함) |
 

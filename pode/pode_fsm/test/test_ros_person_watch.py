@@ -157,7 +157,7 @@ def test_a_person_who_leaves_within_the_wait_lets_the_robot_go_on_the_same_path(
 
 @pytest.mark.parametrize("mode", MODES)
 def test_a_person_who_stays_is_passed_by_a_detour_after_the_wait(harness, mode):
-    fake, vision, probe = start(harness)
+    fake, vision, probe = start(harness, through_controller_id="FollowPathThrough")
     track = place(fake, vision)
     h = probe.send(line_goal(mode))
     assert blocked_with(probe, RobotState.OBSTACLE_PERSON)
@@ -169,13 +169,16 @@ def test_a_person_who_stays_is_passed_by_a_detour_after_the_wait(harness, mode):
     assert res.result.success is True
     assert len(fake.plans) == 1
     assert 0.15 <= track.min, track.min  # 코스트맵 팽창 0.15 밖으로 지났다
-    assert "FollowPathGoal" in fake.controller_ids  # 우회 길은 충돌 검사가 켜진 controller로
+    # 우회 길은 through가 있어도 충돌 검사가 켜진 controller로
+    assert "FollowPathGoal" in fake.controller_ids
+    assert "FollowPathThrough" not in fake.controller_ids
     track.on = False
 
 
 @pytest.mark.parametrize("mode", MODES)
 def test_a_cart_is_passed_by_a_detour_without_the_person_wait(harness, mode):
-    fake, vision, probe = start(harness, person_wait_s=5.0, person_cart_classes="cart")
+    fake, vision, probe = start(harness, person_wait_s=5.0, person_cart_classes="cart",
+                                through_controller_id="FollowPathThrough")
     track = place(fake, vision, kind="cart")
     h = probe.send(line_goal(mode))
     assert blocked_with(probe, RobotState.OBSTACLE_OBJECT)
@@ -186,6 +189,7 @@ def test_a_cart_is_passed_by_a_detour_without_the_person_wait(harness, mode):
     res = probe.result(h, timeout=20.0)
     assert res.result.success is True and track.min >= 0.15
     assert "FollowPathGoal" in fake.controller_ids
+    assert "FollowPathThrough" not in fake.controller_ids
     track.on = False
 
 
