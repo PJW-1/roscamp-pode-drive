@@ -8,6 +8,7 @@ ROS · fastapi · psycopg · uvicorn에 기대지 않는다(fleet PC에는 apt �
 import argparse
 import fcntl
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -101,6 +102,7 @@ class State:
         self.initialized = initialized
         self.files: Dict[str, dict] = files if files is not None else {}
         self.last_failure = ""      # 계속 모드가 WARN에 적을 마지막 실패 사유
+        self.quiet = False          # 쉬는 중이면 같은 실패를 다시 적지 않음(DEBUG)
 
     @classmethod
     def load(cls, path: Path) -> "State":
@@ -148,7 +150,8 @@ def http_send(server_url: str, timeout_s: float = 10.0) -> Send:
                 status, raw = r.status, r.read()
         except urllib.error.HTTPError as e:
             status, raw = e.code, e.read()
-        except (urllib.error.URLError, OSError):     # 시간 초과 · 연결 거부 포함
+        except (urllib.error.URLError, OSError, http.client.HTTPException,
+                ValueError):                         # 시간 초과 · 연결 거부 · 끊긴 응답 포함
             return 0, None
         try:
             js = json.loads(raw)
@@ -220,7 +223,7 @@ def _in_range(raw: bytes, cfg: SenderConfig) -> bool:
             and (cfg.until is None or ts < cfg.until))
 
 
-def _collect(f, offset: int, cfg: SenderConfig, deferred: bool):
+def _collect(f, offset: int, cfg: SenderConfig, now: float, stale_s: float):
     """offset부터 보낼 줄을 묶는다. (줄들, 소화한 끝 위치, 오래된 끝 줄 또는 None)."""
     f.seek(offset)
     pos = end = offset
@@ -232,7 +235,8 @@ def _collect(f, offset: int, cfg: SenderConfig, deferred: bool):
         if not raw:
             break
         if not raw.endswith(b"\n"):
-            if not deferred:                # 노드가 죽어 끊긴 줄
+            # 끝 줄을 만난 이 순간의 mtime으로 판단(읽기 전 stat은 낡을 수 있음)
+            if os.fstat(f.fileno()).st_mtime < now - stale_s:   # 노드가 죽어 끊긴 줄
                 inc = _Line(pos, pos + len(raw), raw)
             break
         if lines and total + len(raw) > MAX_BODY:
@@ -250,6 +254,11 @@ class _Ctx:
     def __init__(self, cfg, state, send, key):
         self.cfg, self.state, self.send, self.key = cfg, state, send, key
         self.rejected_path = cfg.state_file.parent / "rejected.jsonl"
+
+
+def _flog(state: State, level: int, msg: str, *args) -> None:
+    """실패 로그. 쉬는 중이면 같은 실패를 다시 적지 않는다(DEBUG)."""
+    log.log(logging.DEBUG if state.quiet else level, msg, *args)
 
 
 def _fail(ctx: _Ctx, why: str) -> bool:
@@ -298,8 +307,9 @@ def _post(ctx: _Ctx, name: str, lines: List[_Line], end_offset: int) -> bool:
     status, js = ctx.send(body, token)
     if status == 200:
         if not _valid_200(js, len(lines)):
-            log.error("%s: 200 응답의 모양이나 건수가 맞지 않음(보낸 줄 %d), 위치를 넘기지 않음",
-                      name, len(lines))
+            _flog(ctx.state, logging.ERROR,
+                  "%s: 200 응답의 모양이나 건수가 맞지 않음(보낸 줄 %d), 위치를 넘기지 않음",
+                  name, len(lines))
             return _fail(ctx, "200 응답 건수 불일치")
         recs = [_record(name, lines[r["line"] - 1], str(r.get("reason", "")))
                 for r in js["rejected"]]
@@ -322,12 +332,12 @@ def _post(ctx: _Ctx, name: str, lines: List[_Line], end_offset: int) -> bool:
     if status == 401:
         reason = js.get("reason") if isinstance(js, dict) else None
         if reason == "clock":
-            log.warning("서버가 시계 차이로 거절함(서버 시각 %s)",
-                        js.get("server_time", "알 수 없음"))
+            _flog(ctx.state, logging.WARNING, "서버가 시계 차이로 거절함(서버 시각 %s)",
+                  js.get("server_time", "알 수 없음"))
         else:
-            log.warning("서버가 토큰을 거절함 reason=%s", reason)
+            _flog(ctx.state, logging.WARNING, "서버가 토큰을 거절함 reason=%s", reason)
         return _fail(ctx, f"401 {reason}")
-    log.warning("보내기 실패 status=%s", status)
+    _flog(ctx.state, logging.WARNING, "보내기 실패 status=%s", status)
     return _fail(ctx, "연결 실패" if status == 0 else f"HTTP {status}")
 
 
@@ -344,10 +354,9 @@ def _process_file(ctx: _Ctx, path: Path, now: float, stale_s: float) -> bool:
             log.info("%s: 다른 파일로 보고 처음부터 읽음", name)
         e = ctx.state.files[name] = {"dev": st.st_dev, "ino": st.st_ino,
                                      "head": head, "offset": 0}
-    deferred = st.st_mtime >= now - stale_s
     with open(path, "rb") as f:
         while True:
-            lines, end, inc = _collect(f, e["offset"], ctx.cfg, deferred)
+            lines, end, inc = _collect(f, e["offset"], ctx.cfg, now, stale_s)
             if lines:
                 if not _post(ctx, name, lines, end):
                     return False
@@ -392,7 +401,7 @@ def run_once(cfg: SenderConfig, state: State, send: Send, now: float,
                 return False
         return True
     except (OSError, ValueError) as e:
-        log.error("주기 실패: %s: %s", type(e).__name__, e)
+        _flog(state, logging.ERROR, "주기 실패: %s: %s", type(e).__name__, e)
         state.last_failure = type(e).__name__
         return False
 
@@ -405,7 +414,14 @@ def run_forever(cfg: SenderConfig, state: State, send: Send, *,
     n = 0
     while cycles is None or n < cycles:
         n += 1
-        if run_once(cfg, state, send, clock()):
+        state.quiet = failures >= cfg.pause_after_failures
+        try:
+            ok = run_once(cfg, state, send, clock())
+        except Exception as e:      # 예상 못 한 오류도 루프를 끝내지 않음(위치는 그대로)
+            state.last_failure = type(e).__name__
+            _flog(state, logging.ERROR, "주기 중 예상 못 한 오류: %s", type(e).__name__)
+            ok = False
+        if ok:
             if failures >= cfg.pause_after_failures:
                 log.info("보내기가 다시 됨, 다시 보내기 시작(실패 %d번 뒤)", failures)
             failures = 0

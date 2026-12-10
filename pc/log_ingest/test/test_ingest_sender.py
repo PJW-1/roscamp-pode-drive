@@ -363,6 +363,65 @@ def test_pause_after_failures(env, caplog):
              and "다시 보내기 시작" in r.getMessage()]
     assert len(warns) == 1 and len(infos) == 1
     assert "5분" in warns[0].getMessage()
+    # 쉬기 시작한 뒤(WARN 이후)로 WARNING 이상은 그 WARN 하나뿐, 다음 실패는 다시 적지 않음
+    loud = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert loud[-1] is warns[0]
+
+
+def test_run_forever_survives_unexpected_error(env, caplog):
+    write(env, "a.jsonl", 1)
+    start(env)
+    write(env, "a.jsonl", 1, start=2, mode="a")
+    caplog.set_level(logging.INFO, logger="log_ingest.sender")
+    n = {"c": 0}
+
+    def send(body, token):
+        n["c"] += 1
+        if n["c"] == 1:
+            raise RuntimeError("secret-body-and-token")
+        return 200, {"inserted": 1, "duplicate": 0, "rejected": []}
+
+    sleeps = []
+    run_forever(env, State.load(env.state_file), send, sleep=sleeps.append,
+                cycles=2)
+    assert sleeps == [10, 5]
+    assert offset_of(env, "a.jsonl") == (env.comm_log_dir / "a.jsonl").stat().st_size
+    errs = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errs) == 1 and "secret" not in errs[0].getMessage()
+
+
+def test_http_send_swallows_http_errors(monkeypatch):
+    import http.client
+    import urllib.request
+    for exc in (http.client.IncompleteRead(b"x"), http.client.BadStatusLine("x"),
+                http.client.LineTooLong("x"), ValueError("bad")):
+        def boom(*a, _e=exc, **k):
+            raise _e
+        monkeypatch.setattr(urllib.request, "urlopen", boom)
+        assert http_send("http://127.0.0.1:1")(b"x\n", "t") == (0, None)
+
+
+def test_incomplete_line_mtime_race(env, monkeypatch):
+    """stat 때는 오래된 파일이었는데 읽기 직전 쓰는 쪽이 반쪽 줄을 붙인 경우."""
+    from log_ingest import sender
+    write(env, "a.jsonl", 1)
+    start(env)
+    p = env.comm_log_dir / "a.jsonl"
+    old = time.time() - 600
+    os.utime(p, (old, old))
+    real = sender._head_of
+
+    def head_then_append(path):
+        h = real(path)                      # stat 뒤, 읽기 앞
+        with open(p, "a") as fh:
+            fh.write('{"v":1,"seq":')
+        return h
+    monkeypatch.setattr(sender, "_head_of", head_then_append)
+    before = offset_of(env, "a.jsonl")
+    f = Fake()
+    assert go(env, f, now=time.time())
+    assert f.bodies == [] and rejected(env) == []
+    assert offset_of(env, "a.jsonl") == before
 
 
 def _once_env(env, n):
