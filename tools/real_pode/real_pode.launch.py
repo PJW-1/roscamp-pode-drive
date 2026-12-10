@@ -132,7 +132,7 @@ def generate_launch_description():
         DeclareLaunchArgument("mppi_a3", default_value="false",
                               description="true면 실물 A3 판: Nav2 goal을 FollowPathMPPI_G_settle_A3"
                                           "(시뮬 v2 후보 그대로)로. RPP(FollowPathGoal)는 남아"
-                                          " controller_selector로 고른다(pode_timing_shim과"
+                                          " 선택 토픽으로 고른다(pode_timing_shim과"
                                           " pode_delay_comp이 깔려 있어야)"),
         DeclareLaunchArgument("loc_trust", default_value="true",
                               description="시작 자리 확인(pode_fsm). false면 끈다"),

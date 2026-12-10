@@ -709,10 +709,13 @@ def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
     assert controller.get("default_controller") == "FollowPathGoal"
     assert controller.get("topic_name") == "controller_selector"
     repo = PKG.parents[1]
+    # bench_node는 시뮬에서 고르고, test_bag_record는 A3 실물 판 bag에 그 토픽을 담는지만 본다
+    allowed = {(repo / "tools" / "nav_bench" / "bench_node.py").resolve(),
+               (repo / "tools" / "test" / "test_bag_record.py").resolve()}
     talkers = [path for top in ("pc", "pode", "sim", "tools")
                for path in (repo / top).rglob("*.py")
                if path.resolve() != Path(__file__).resolve()
-               and path.resolve() != (repo / "tools" / "nav_bench" / "bench_node.py").resolve()
+               and path.resolve() not in allowed
                and "controller_selector" in path.read_text(encoding="utf-8", errors="ignore")]
     assert talkers == []
 
