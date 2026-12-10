@@ -114,8 +114,9 @@ def run_row(rec: dict, cfg: dict, body, statics) -> dict:
     m["kept_plans_n"] = len(mt.within(rec.get("kept_plans", []), rec["t_start"], rec["t_end"]))
     m["keep_recorded"] = "keep_log" in rec
     m["truth_covered"] = truth_covered(rec)
+    # 3차에서 더 조임(판 전, Codex 지적): 장애물(카트) 위치 설정이 한 번이라도 실패한 판은 유효하지 않다
     m["valid"] = (bool(m["start_ok"]) and m["rtf"] is not None and m["rtf"] >= RTF_MIN
-                  and m["truth_covered"])
+                  and m["truth_covered"] and m["pose_errors"] == 0)
     m["fails"] = fail_kinds(m)
     return m
 

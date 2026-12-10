@@ -180,6 +180,15 @@ def test_low_rtf_or_moved_start_makes_a_run_invalid():
     assert row(start_ok=False)["valid"] is False
 
 
+def test_a_failed_obstacle_placement_makes_a_run_invalid():
+    # 카트를 놓지 못했으면 기록상 위치와 실제가 달라 접촉 0을 믿을 수 없다
+    rec = rec_for("e3q2_cart")
+    rec["pose_errors"] = 1
+    r = gs.run_row(rec, gs.load_cfg("e3q2_cart"), gs.mt.footprint(), gs.mt.arena_rects())
+    assert r["fails"] == [] and r["valid"] is False
+    assert row("e3q2_cart")["valid"] is True
+
+
 def fake(fails=(), valid=True):
     return {"fails": list(fails), "valid": valid}
 
