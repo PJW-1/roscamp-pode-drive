@@ -1,0 +1,264 @@
+"""사람 모형 Gazebo 판 도구: 칸 목록, 판정(가짜 기록), 실행 스크립트 --dry-run."""
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "tools" / "person_model_gz"
+sys.path.insert(0, str(TOOL))
+
+import person_cells as cl  # noqa: E402
+import person_judge as pj  # noqa: E402
+
+D2_HALL = [[0.0, 0.0, 1.98, 0.775], [0.0, 0.775, 0.5, 0.79], [1.48, 0.775, 1.98, 0.79]]
+BODY = [[0.07, 0.06], [0.07, -0.06], [-0.07, -0.06], [-0.07, 0.06]]
+WALL0 = 1000.0  # 벽시계 = 시뮬 + 1000
+STOP_T = 1.45
+BASE_MEAN = 15.0
+
+
+# ---- 가짜 기록 ----
+def track(points, speed=0.1, t=0.0, hz=50):
+    """[(x, y) 또는 ('wait', 초)]를 speed로 따라간 [(t, x, y, yaw)]."""
+    rows, here = [], points[0]
+    rows.append([t, here[0], here[1], 0.0])
+    for p in points[1:]:
+        if p[0] == "wait":
+            end = t + p[1]
+            while t + 1 / hz <= end:
+                t += 1 / hz
+                rows.append([t, here[0], here[1], 0.0])
+            t = end
+            continue
+        n = max(1, int(math.dist(here, p) / speed * hz))
+        for k in range(1, n + 1):
+            f = k / n
+            rows.append([t + f * math.dist(here, p) / speed,
+                         here[0] + f * (p[0] - here[0]), here[1] + f * (p[1] - here[1]), 0.0])
+        t, here = rows[-1][0], p
+    return rows
+
+
+def log(t, text):
+    return [t, t + WALL0, text]
+
+
+def make(scene="p_stay", leg="nav_goal", detour_y=0.60, plan_gap=3.3, stop=True,
+         by_lidar=False, cut=False, fallback_after_cut=False):
+    s = cl.SCENES[scene]
+    stop_x = 0.35
+    logs, events = [], {}
+    if stop:
+        go = STOP_T + plan_gap + 0.3
+        pts = [(0.20, 0.40), (stop_x, 0.40), ("wait", go - 1.5),
+               (0.55, detour_y), (1.30, detour_y), (1.50, 0.40), (1.70, 0.40)]
+        by = " by=lidar" if by_lidar else ""
+        logs += [log(STOP_T, f"PERSON_STOP kind=person along=0.61 at=(1.00,0.40){by}"),
+                 log(STOP_T + plan_gap, "PERSON_PLAN kind=person try=1 to=(1.34,0.40)"),
+                 log(STOP_T + plan_gap + 0.1,
+                     "PERSON_DETOUR kind=person length=1.50 controller=FollowPathGoal")]
+        if cut:
+            events["vision_cut"] = STOP_T + cl.CUT_AFTER_S
+        if fallback_after_cut:
+            logs.append(log(STOP_T + cl.CUT_AFTER_S + 0.6,
+                            "PERSON_FALLBACK why=vision_lost count=1"))
+    else:  # 서지 않고 비켜 지나감
+        pts = [(0.20, 0.40), (0.70, 0.40), (0.85, 0.55), (1.15, 0.55), (1.30, 0.40),
+               (1.70, 0.40)]
+    rows = track(pts)
+    t1 = rows[-1][0]
+    if stop:
+        logs.append(log(t1 - 2.0, f"PERSON_REJOIN kind=person after={t1 - 2.0 - STOP_T:.1f}s"))
+    shape, size = cl.obj_shape("person")
+    return {
+        "cell": f"{scene}_rpp", "scene": scene, "leg": leg, "ctl": "rpp", "trial": 0,
+        "layout": "d2", "start": list(s.start), "goal": list(s.goal),
+        "route": [list(p) for p in s.route], "t0": 0.0, "t1": t1, "rtf": 1.0,
+        "truth": rows, "cmd": [[r[0], 0.1, 0.0] for r in rows],
+        "states": [[0.0, "MOVING", ""]], "plans": [[0.0, [[0.20, 0.40], [1.70, 0.40]]]],
+        "plans_kept": [], "logs": logs, "events": events,
+        "object": {"kind": "person", "shape": shape, "size": size, "pose": [1.00, 0.40, 0.0]},
+        "object_track": [], "footprint": BODY, "zone_rects": D2_HALL,
+        "params": {"wait_s": 3.0, "cart_settle_s": 1.2, "stop_m": 0.65},
+        "result": {"done": True, "success": True, "reason": ""},
+    }
+
+
+def failed(rec):
+    return set(pj.failed(pj.judge_trial(rec, BASE_MEAN)))
+
+
+# ---- 기준 문서 1-1의 넷: 틀린 셋만 걸린다 ----
+def test_a_normal_detour_passes_everything():
+    v = pj.judge_trial(make(), BASE_MEAN)
+    assert pj.failed(v) == [], v
+    assert v["detour_controllers"][1] == ["FollowPathGoal"]
+
+
+def test_a_contact_fails_g1():
+    bad = failed(make(detour_y=0.44))
+    assert "G1" in bad
+    assert "contact" in pj.judge_trial(make(detour_y=0.44), BASE_MEAN)["G1"][1]
+
+
+def test_a_detour_without_waiting_fails_g4():
+    assert failed(make(plan_gap=0.5)) == {"G4"}
+
+
+def test_a_detour_outside_the_zone_fails_g6():
+    assert failed(make(detour_y=0.80)) == {"G6"}
+
+
+# ---- 비전 끊김 넷: 실패 둘만 걸린다 ----
+def test_v_cut_standing_then_detour_after_wait_passes():
+    assert failed(make("v_cut", cut=True)) == set()
+
+
+def test_v_cut_with_fallback_fails_g10():
+    assert failed(make("v_cut", cut=True, fallback_after_cut=True)) == {"G10"}
+
+
+def test_v_off_fp_stopping_by_lidar_passes():
+    rec = make("v_off_fp", leg="follow_path", by_lidar=True)
+    assert failed(rec) == set()
+
+
+def test_v_off_fp_passing_without_stop_fails_g11():
+    bad = failed(make("v_off_fp", leg="follow_path", stop=False))
+    assert {"G2", "G11a", "G11b"} <= bad
+    assert "G1" not in bad and "G6" not in bad
+
+
+# ---- 그 밖 ----
+def test_a_stop_without_by_lidar_fails_g11a_only():
+    assert failed(make("v_off_fp", leg="follow_path")) == {"G11a"}
+
+
+def test_a_missing_field_is_g0_only():
+    rec = make()
+    del rec["truth"]
+    assert pj.judge_trial(rec) == {"G0": [False, "missing truth"]}
+
+
+def test_a_nav_goal_leg_without_plans_is_g0():
+    rec = make()
+    rec["plans"] = []
+    assert pj.failed(pj.judge_trial(rec)) == ["G0"]
+
+
+def test_g2_uses_the_latest_nav2_plan_on_nav_goal_legs():
+    rec = make()
+    rec["truth"] = [[t, x, y + (0.05 if t < 1.0 else 0.0), yaw] for t, x, y, yaw in rec["truth"]]
+    assert "G2" in failed(rec)  # 곧은 길에서 5 cm
+    # 그 순간 받은 길이 그 줄이고, 1.0 s에 곧은 길을 다시 받는다
+    rec["plans"] = [[0.0, [[0.20, 0.45], [0.90, 0.45]]], [1.0, [[0.20, 0.40], [1.70, 0.40]]]]
+    assert "G2" not in failed(rec)
+
+
+def test_mppi_trials_below_rtf_09_are_discarded_and_counted(tmp_path):
+    cell = tmp_path / "p_stay_mppi"
+    cell.mkdir()
+    for k in range(10):
+        rec = make()
+        rec.update(cell="p_stay_mppi", ctl="mppi", trial=k)
+        (cell / f"trial_{k}.json").write_text(json.dumps(rec))
+    slow = make()
+    slow.update(cell="p_stay_mppi", ctl="mppi", trial=10, rtf=0.85)
+    (cell / "trial_10.json").write_text(json.dumps(slow))
+    out = pj.judge_cell("p_stay_mppi", pj.load_cell(cell), BASE_MEAN)
+    assert out["discarded"] == 1 and out["judged"] == 10
+    assert out["pass"] is True
+
+
+def test_cell_rules_allow_one_failure_where_the_criteria_say_so(tmp_path):
+    recs = [make() for _ in range(9)] + [make(plan_gap=0.5)]
+    out = pj.judge_cell("p_stay_rpp", recs, BASE_MEAN)
+    assert out["criteria"]["G4"] == {"pass": True, "fails": 1, "allow": 1}
+    recs[0] = make(plan_gap=0.5)
+    assert pj.judge_cell("p_stay_rpp", recs, BASE_MEAN)["pass"] is False
+
+
+def test_a_cell_with_fewer_trials_than_planned_does_not_pass():
+    assert pj.judge_cell("p_stay_rpp", [make()] * 5, BASE_MEAN)["pass"] is False
+
+
+def test_early_stop_on_contact_and_on_three_same_failures():
+    ok = pj.judge_trial(make(), BASE_MEAN)
+    hit = pj.judge_trial(make(detour_y=0.44), BASE_MEAN)
+    nowait = pj.judge_trial(make(plan_gap=0.5), BASE_MEAN)
+    assert pj.early_stop([ok, hit], 0) == "contact"
+    assert pj.early_stop([nowait] * 3, 0) == "first 3 failed G4"
+    assert pj.early_stop([ok, nowait, nowait], 0) == ""
+    assert pj.early_stop([ok], 4).startswith("more than 3")
+
+
+def test_g3_needs_the_person_to_leave_and_the_robot_to_restart():
+    rec = make("p_leave")
+    rec["logs"] = [r for r in rec["logs"] if "PERSON_STOP" in r[2]]
+    rec["logs"].append(log(5.0, "PERSON_RESUME kind=person after=3.5s"))
+    rec["truth"] = track([(0.20, 0.40), (0.35, 0.40), ("wait", 5.0 - 1.5), (1.70, 0.40)])
+    rec["t1"] = rec["truth"][-1][0]
+    rec["events"] = {"leave_start": STOP_T + 1.5, "leave_end": STOP_T + 3.5}
+    rec["object_track"] = [[STOP_T + 1.5 + k * 0.1, 1.0, 0.40 + 0.015 * k] for k in range(21)]
+    v = pj.judge_trial(rec, BASE_MEAN)
+    assert v["G3"][0] is True, v["G3"]
+    rec["events"] = {}
+    assert pj.judge_trial(rec, BASE_MEAN)["G3"][0] is False
+
+
+# ---- 칸 목록 ----
+def test_every_cell_and_trial_count_of_section_3():
+    got = {c.id: c.trials for c in cl.cells()}
+    assert len(got) == 26
+    assert got["p_leave_rpp"] == got["p_stay_mppi"] == got["cart_rpp"] == 10
+    assert got["p_stay_fp_mppi"] == got["v_off_fp_rpp"] == 5
+    for name in ("p_noroom", "v_cut", "v_off", "ref_off"):
+        assert got[f"{name}_rpp"] == got[f"{name}_mppi"] == 3
+    for name in ("base", "base_voff"):
+        for leg in ("nav", "fp"):
+            assert got[f"{name}_{leg}_rpp"] == got[f"{name}_{leg}_mppi"] == 3
+    order = [c.scene.name for c in cl.cells()]
+    assert [n for i, n in enumerate(order) if n not in order[:i]] == cl.ORDER
+    assert [c.ctl for c in cl.cells()][:2] == ["rpp", "mppi"]
+
+
+def test_launch_args_turn_on_the_near_filter_and_mppi_only_in_mppi_cells():
+    rpp = cl.launch_args(cl.cell_by_id("p_stay_rpp"))
+    assert "lidar_near_filter:=true" in rpp and not any("nav_overrides" in a for a in rpp)
+    mppi = cl.launch_args(cl.cell_by_id("p_stay_mppi"), "/x.yaml")
+    assert {"nav_overrides:=/x.yaml", "mppi_auto:=false",
+            f"fsm_controller_id:={cl.MPPI_CONTROLLER}"} <= set(mppi)
+    with pytest.raises(ValueError):
+        cl.launch_args(cl.cell_by_id("p_stay_mppi"))
+    voff = cl.launch_args(cl.cell_by_id("v_off_fp_rpp"))
+    assert "vision_detections:=false" in voff and "fsm_person_watch:=true" in voff
+    assert "fsm_person_watch:=false" in cl.launch_args(cl.cell_by_id("ref_off_rpp"))
+
+
+def test_every_scene_route_stays_in_hall():
+    for s in cl.SCENES.values():
+        rects = D2_HALL if s.layout == "d2" else None
+        if rects:
+            assert all(pj.zone_out(rects, p) == 0.0 for p in s.route)
+
+
+def test_dry_run_lists_every_cell_and_starts_nothing():
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "141",
+                          "--out", "/nonexistent/person"], capture_output=True, text=True,
+                         timeout=60)
+    assert out.returncode == 0, out.stderr
+    for c in cl.cells():
+        assert f"cell {c.id} trials {c.trials}" in out.stdout
+    assert "ros2 launch fleet_gz_sim one_pode.launch.py" in out.stdout
+    assert not Path("/nonexistent/person").exists()
+
+
+def test_run_refuses_a_domain_outside_140s():
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "61",
+                          "--out", "/nonexistent/person"], capture_output=True, text=True,
+                         timeout=60)
+    assert out.returncode != 0 and "140" in out.stderr
