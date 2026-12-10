@@ -143,6 +143,10 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
 - `result` 값: `OK` · `REJECTED`(답을 받음, `accepted` 참 · 거짓) · `TIMEOUT`(한도를 넘겨 버림) · `SUPERSEDED`(같은 요청의 다른 시도 · 새 요청에 밀려 버림) · `CONFIRMED`(답 없이 상태 관측으로 확정) · `NOT_READY`(서버가 없어 안 보냄, 준비 상태가 false로 바뀔 때만) · `ERROR`(예외 · 취소된 호출) · `LOST`(버린다는 알림 없이 `max(limit_ms x 10, 120초)`가 지난 줄).
 - 자세한 배경은 설계안(`reports/` 사본, git에는 없음)에 있으나, 위 표만으로 읽을 수 있습니다.
 
+## Hello 로그
+
+fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> boot_id=<id> -> 첫 세션 | 같은 boot_id 다시 보냄 | 새 세션 (이전 boot_id=<id>, epoch <n>), epoch <n>`(뒤의 epoch가 fleet에 돌려준 값). 진행 중 건이 있어 보류하면 WARN(`fleet 재시작: …`)이 바로 앞에 붙습니다. 거절 · DB 오류는 이 줄 없이 ERROR만 남습니다.
+
 ## 작업 모드 (로드맵 #9)
 
 - 값: `RUN` · `PAUSE`만(`STOP`을 보내는 길은 없음). 원본은 DB `run_state`(한 줄, 처음 `PAUSE`, 줄이 없으면 코드도 `PAUSE`). `setup_db`의 seed는 `RUN`이라 시험 DB는 바로 흐르고, seed 없이 만든 DB는 [작업 시작]을 누르기 전까지 배정 · 주문이 멈춘다.

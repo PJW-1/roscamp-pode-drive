@@ -445,15 +445,21 @@ def test_same_held_other_reason_writes_one_history_row(pool, conn, seeded):
     assert count(conn, "status_history where trip_id = %s", t) == before + 1
 
 
-def test_invalid_report_opens_one_visible_alert_12_07(pool, conn, seeded):
-    """12-07 R-29 재현: 주문 2개인데 3개 담았다는 TRANSPORTING 보고. 알림(LATE_REPORT)이 다른 연결에서도 보인다."""
-    t = trip_of(seeded, conn, {"mentos": 2})
+def test_invalid_reports_1207_sequence_open_two_alerts(pool, conn, seeded):
+    """12-07 R-29 재현: 주문 {mentos 2, choco_bar 1}에 mentos 3을 담았다는 보고가 (6)에 TRANSPORTING,
+    (7)에 PARTIAL로 연달아 온다. 둘 다 INVALID_REPORT로 버려지고 알림은 번호별로 두 건(event_id가 다름),
+    운반 건 상태 · 번호는 (5)에서 그대로다."""
+    t = trip_of(seeded, conn, {"mentos": 2, "choco_bar": 1})
     rep = rep_for(t)
     for n, st in enumerate(["ASSIGNED", "FILLING"], 1):
         assert apply_report(pool, rep(n, st), D()) == ReportOut(True, "APPLIED")
-    out = apply_report(pool, rep(3, "TRANSPORTING", placed={"mentos": 3}), D())
-    assert out == ReportOut(True, "LATE_REPORT", "INVALID_REPORT")
-    with pool.connection() as other:  # 커밋돼 다른 연결에서 보여야 한다
-        row = other.execute("select level, code, detail->>'late_reason' from alert "
-                            "where trip_id = %s", (t,)).fetchone()
-    assert row == ("WARN", "LATE_REPORT", "INVALID_REPORT")
+    before = trip_state(conn, t)
+    late = ReportOut(True, "LATE_REPORT", "INVALID_REPORT")
+    assert apply_report(pool, rep(6, "TRANSPORTING", placed={"mentos": 3}), D()) == late
+    assert apply_report(pool, rep(7, "PARTIAL", placed={"mentos": 3}, missing={"choco_bar": 1}),
+                        D()) == late
+    assert trip_state(conn, t) == before
+    rows = conn.execute("select level, code, event_id from alert where trip_id = %s "
+                        "order by event_id", (t,)).fetchall()
+    assert rows == [("WARN", "LATE_REPORT", f"LATE:{t}:{E}:6"),
+                    ("WARN", "LATE_REPORT", f"LATE:{t}:{E}:7")]
