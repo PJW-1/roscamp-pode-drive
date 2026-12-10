@@ -1,0 +1,112 @@
+2_N tf map->odom 1708 odom->base 8543 amcl_pose 833
+  t+ 2.01 truth (1.4667,0.1429,  25.7°) est-truth dx  +3.9 dy -14.4 mm dyaw +0.71° | map->odom age 0.10 s | fw meas 0.1426 exp 0.1271 err +15.4 shift +12.9 | v 0.000 w -1.000
+  t+ 2.26 truth (1.4665,0.1428,  11.3°) est-truth dx  -0.9 dy -14.9 mm dyaw -0.74° | map->odom age 0.04 s | fw meas 0.1426 exp 0.1292 err +13.4 shift +14.0 | v 0.000 w -1.000
+  t+ 2.51 truth (1.4779,0.1437,   0.1°) est-truth dx  -8.3 dy -15.7 mm dyaw -0.77° | map->odom age 0.09 s | fw meas 0.1437 exp 0.1286 err +15.0 shift +13.6 | v 0.051 w -0.480
+  t+ 2.76 truth (1.4908,0.1431,  -5.9°) est-truth dx  +0.2 dy -14.5 mm dyaw -1.75° | map->odom age 0.05 s | fw meas 0.1430 exp 0.1274 err +15.5 shift +14.3 | v 0.069 w -0.480
+  t+ 3.01 truth (1.5113,0.1396, -12.8°) est-truth dx  +1.9 dy -15.0 mm dyaw -1.41° | map->odom age 0.00 s | fw meas 0.1411 exp 0.1246 err +16.5 shift +15.0 | v 0.108 w -0.480
+  t+ 3.26 truth (1.5399,0.1314, -18.2°) est-truth dx  +5.1 dy -17.9 mm dyaw -1.64° | map->odom age 0.06 s | fw meas 0.1326 exp 0.1161 err +16.4 shift +15.5 | v 0.120 w -0.126
+  t+ 3.51 truth (1.5686,0.1218, -18.0°) est-truth dx  +3.5 dy -18.1 mm dyaw -1.32° | map->odom age 0.08 s | fw meas 0.1253 exp 0.1037 err +21.5 shift +17.0 | v 0.120 w 0.187
+  t+ 3.76 truth (1.5976,0.1132, -14.7°) est-truth dx  +3.3 dy -16.4 mm dyaw -0.75° | map->odom age 0.04 s | fw meas 0.1144 exp 0.0942 err +20.2 shift +18.3 | v 0.120 w 0.258
+  t+ 4.01 truth (1.6270,0.1064, -11.3°) est-truth dx  +5.2 dy -15.1 mm dyaw -0.67° | map->odom age 0.01 s | fw meas 0.1056 exp 0.0900 err +15.6 shift +18.4 | v 0.120 w 0.201
+  t+ 4.26 truth (1.6568,0.1013,  -8.4°) est-truth dx  +6.8 dy -16.7 mm dyaw -0.83° | map->odom age 0.05 s | fw meas 0.1025 exp 0.0856 err +16.9 shift +17.7 | v 0.120 w 0.199
+  t+ 4.51 truth (1.6868,0.0976,  -5.3°) est-truth dx  -0.2 dy -16.1 mm dyaw -1.13° | map->odom age 0.09 s | fw meas 0.0990 exp 0.0807 err +18.3 shift +17.6 | v 0.120 w 0.218
+  t+ 4.76 truth (1.7169,0.0955,  -2.6°) est-truth dx  +1.3 dy -18.0 mm dyaw -1.11° | map->odom age 0.05 s | fw meas 0.0960 exp 0.0788 err +17.2 shift +17.5 | v 0.120 w 0.158
+  t+ 5.01 truth (1.7472,0.0947,  -0.3°) est-truth dx  -0.2 dy -18.5 mm dyaw -1.23° | map->odom age 0.09 s | fw meas 0.0951 exp 0.0762 err +18.9 shift +17.6 | v 0.120 w 0.185
+  t+ 5.26 truth (1.7731,0.0953,   3.3°) est-truth dx  +1.6 dy -20.5 mm dyaw -0.78° | map->odom age 0.03 s | fw meas 0.0949 exp 0.0764 err +18.6 shift +18.0 | v 0.120 w 0.442
+  t+ 5.51 truth (1.7965,0.0979,  10.1°) est-truth dx  -0.3 dy -20.4 mm dyaw -1.17° | map->odom age 0.09 s | fw meas 0.0970 exp 0.0769 err +20.1 shift +18.7 | v 0.072 w 0.480
+  t+ 5.76 truth (1.8117,0.1015,  17.1°) est-truth dx  -5.8 dy -21.7 mm dyaw -1.29° | map->odom age 0.01 s | fw meas 0.1012 exp 0.0814 err +19.7 shift +19.2 | v 0.054 w 0.480
+  t+ 6.01 truth (1.8238,0.1059,  24.0°) est-truth dx  -5.6 dy -20.3 mm dyaw -1.39° | map->odom age 0.07 s | fw meas 0.1057 exp 0.0842 err +21.5 shift +19.5 | v 0.050 w 0.482
+  t+ 6.26 truth (1.8358,0.1121,  31.0°) est-truth dx -10.6 dy -23.5 mm dyaw -2.08° | map->odom age 0.03 s | fw meas 0.1134 exp 0.0912 err +22.2 shift +20.0 | v 0.052 w 0.480
+  t+ 6.51 truth (1.8469,0.1196,  37.9°) est-truth dx  -6.1 dy -19.5 mm dyaw -2.18° | map->odom age 0.05 s | fw meas 0.1198 exp 0.0967 err +23.1 shift +20.0 | v 0.056 w 0.480
+  t+ 6.76 truth (1.8557,0.1271,  43.8°) est-truth dx  -2.9 dy -17.6 mm dyaw -1.20° | map->odom age 0.12 s | fw meas 0.0000 exp 0.0000 err  +0.0 shift  +0.0 | v 0.051 w 0.480
+  t+ 7.01 truth (1.8643,0.1363,  50.8°) est-truth dx  -3.8 dy -23.5 mm dyaw -1.84° | map->odom age 0.04 s | fw meas 0.1193 exp 0.1240 err  -4.7 shift  +0.0 | v 0.051 w 0.480
+  t+ 7.26 truth (1.8721,0.1470,  57.7°) est-truth dx  -0.5 dy -23.3 mm dyaw -2.38° | map->odom age 0.10 s | fw meas 0.1123 exp 0.1135 err  -1.2 shift  +0.0 | v 0.054 w 0.480
+  t+ 7.51 truth (1.8787,0.1588,  64.6°) est-truth dx  -1.3 dy -24.9 mm dyaw -2.55° | map->odom age 0.05 s | fw meas 0.1025 exp 0.1029 err  -0.4 shift  +0.0 | v 0.052 w 0.480
+  t+ 7.76 truth (1.8837,0.1712,  71.6°) est-truth dx  +5.3 dy -18.0 mm dyaw -2.14° | map->odom age 0.09 s | fw meas 0.0979 exp 0.0969 err  +1.1 shift  +0.0 | v 0.056 w 0.480
+  t+ 8.01 truth (1.8868,0.1823,  77.5°) est-truth dx  +9.7 dy -14.3 mm dyaw -1.58° | map->odom age 0.03 s | fw meas 0.0929 exp 0.0868 err  +6.2 shift  +0.0 | v 0.051 w 0.480
+  t+ 8.26 truth (1.8889,0.1951,  84.4°) est-truth dx +12.2 dy -17.2 mm dyaw -1.61° | map->odom age 0.08 s | fw meas 0.0914 exp 0.0816 err  +9.8 shift  +0.0 | v 0.051 w 0.480
+  t+ 8.51 truth (1.8894,0.2078,  91.4°) est-truth dx +14.8 dy -14.2 mm dyaw -1.77° | map->odom age 0.03 s | fw meas 0.0903 exp 0.0780 err +12.3 shift  +7.3 | v 0.052 w 0.480
+  t+ 8.76 truth (1.8883,0.2206,  98.4°) est-truth dx +13.6 dy -16.2 mm dyaw -1.28° | map->odom age 0.08 s | fw meas 0.0916 exp 0.0765 err +15.1 shift +10.2 | v 0.050 w 0.511
+  t+ 9.01 truth (1.8857,0.2329, 105.8°) est-truth dx +17.0 dy  -6.5 mm dyaw -0.24° | map->odom age 0.03 s | fw meas 0.0946 exp 0.0800 err +14.6 shift +11.8 | v 0.050 w 0.502
+  t+ 9.26 truth (1.8815,0.2448, 113.7°) est-truth dx +19.2 dy  -6.5 mm dyaw +0.03° | map->odom age 0.06 s | fw meas 0.0972 exp 0.0816 err +15.6 shift +13.4 | v 0.050 w 0.604
+  t+ 9.51 truth (1.8756,0.2559, 122.6°) est-truth dx +19.0 dy  -4.4 mm dyaw -0.83° | map->odom age 0.01 s | fw meas 0.1035 exp 0.0852 err +18.3 shift +14.8 | v 0.050 w 0.590
+  t+ 9.76 truth (1.8682,0.2661, 130.9°) est-truth dx +18.8 dy  -1.9 mm dyaw +0.05° | map->odom age 0.06 s | fw meas 0.1091 exp 0.0932 err +15.9 shift +15.0 | v 0.050 w 0.577
+  t+10.01 truth (1.8593,0.2751, 139.0°) est-truth dx +23.0 dy  -6.7 mm dyaw -0.40° | map->odom age 0.10 s | fw meas 0.1188 exp 0.1012 err +17.6 shift +16.1 | v 0.050 w 0.564
+  t+10.26 truth (1.8509,0.2817, 145.8°) est-truth dx +17.5 dy  -2.3 mm dyaw +0.95° | map->odom age 0.05 s | fw meas 0.1258 exp 0.1086 err +17.2 shift +17.3 | v 0.050 w 0.518
+  t+10.51 truth (1.8401,0.2881, 153.5°) est-truth dx +15.0 dy  -0.2 mm dyaw +0.26° | map->odom age 0.09 s | fw meas 0.1344 exp 0.1221 err +12.3 shift +16.7 | v 0.050 w 0.554
+  t+10.76 truth (1.8285,0.2929, 162.2°) est-truth dx +15.3 dy  +1.1 mm dyaw +1.16° | map->odom age 0.05 s | fw meas 0.1489 exp 0.1352 err +13.7 shift +15.9 | v 0.050 w 0.688
+  t+11.01 truth (1.8173,0.2957, 171.9°) est-truth dx +16.4 dy  +3.3 mm dyaw +0.73° | map->odom age 0.10 s | fw meas 0.1549 exp 0.1471 err  +7.8 shift +15.2 | v 0.000 w 0.843
+3_N tf map->odom 1705 odom->base 8536 amcl_pose 831
+  t+ 2.01 truth (1.4703,0.1479,  26.7°) est-truth dx  +0.8 dy -20.2 mm dyaw -1.26° | map->odom age 0.01 s | fw meas 0.1483 exp 0.1312 err +17.1 shift +15.5 | v 0.000 w -1.000
+  t+ 2.26 truth (1.4701,0.1478,  12.2°) est-truth dx  +2.7 dy -18.0 mm dyaw -1.18° | map->odom age 0.06 s | fw meas 0.1474 exp 0.1281 err +19.3 shift +16.9 | v 0.000 w -1.000
+  t+ 2.51 truth (1.4801,0.1489,   2.4°) est-truth dx  +6.8 dy -13.8 mm dyaw -0.59° | map->odom age 0.01 s | fw meas 0.1487 exp 0.1306 err +18.1 shift +17.5 | v 0.050 w -0.546
+  t+ 2.76 truth (1.4928,0.1486,  -4.9°) est-truth dx  +9.8 dy -12.4 mm dyaw -0.81° | map->odom age 0.06 s | fw meas 0.1486 exp 0.1332 err +15.4 shift +17.6 | v 0.053 w -0.480
+  t+ 3.01 truth (1.5065,0.1466, -11.9°) est-truth dx +10.7 dy -10.3 mm dyaw -0.85° | map->odom age 0.11 s | fw meas 0.1464 exp 0.1341 err +12.3 shift +15.6 | v 0.065 w -0.480
+  t+ 3.26 truth (1.5258,0.1412, -18.8°) est-truth dx  +7.8 dy -11.6 mm dyaw -0.67° | map->odom age 0.06 s | fw meas 0.1426 exp 0.1302 err +12.4 shift +13.6 | v 0.110 w -0.480
+  t+ 3.51 truth (1.5536,0.1303, -23.0°) est-truth dx  +5.4 dy -10.0 mm dyaw +0.28° | map->odom age 0.01 s | fw meas 0.1291 exp 0.1190 err +10.1 shift +12.7 | v 0.120 w 0.023
+  t+ 3.76 truth (1.5816,0.1188, -21.1°) est-truth dx  +6.4 dy -10.1 mm dyaw +0.51° | map->odom age 0.05 s | fw meas 0.1206 exp 0.1086 err +11.9 shift +12.6 | v 0.120 w 0.215
+  t+ 4.01 truth (1.6101,0.1088, -17.1°) est-truth dx  -1.3 dy  -8.8 mm dyaw -0.02° | map->odom age 0.01 s | fw meas 0.1090 exp 0.0994 err  +9.7 shift +11.9 | v 0.120 w 0.321
+  t+ 4.26 truth (1.6392,0.1011, -12.3°) est-truth dx  +0.6 dy  -7.5 mm dyaw +0.70° | map->odom age 0.06 s | fw meas 0.1028 exp 0.0921 err +10.7 shift +11.2 | v 0.120 w 0.342
+  t+ 4.51 truth (1.6690,0.0958,  -7.9°) est-truth dx  -1.5 dy  -8.4 mm dyaw -0.15° | map->odom age 0.01 s | fw meas 0.0952 exp 0.0888 err  +6.3 shift  +9.8 | v 0.120 w 0.249
+  t+ 4.76 truth (1.6991,0.0926,  -4.4°) est-truth dx  -0.5 dy  -8.6 mm dyaw -0.10° | map->odom age 0.04 s | fw meas 0.0933 exp 0.0847 err  +8.6 shift  +8.9 | v 0.120 w 0.217
+  t+ 5.01 truth (1.7293,0.0911,  -1.2°) est-truth dx  -3.0 dy  -8.0 mm dyaw -0.41° | map->odom age 0.01 s | fw meas 0.0907 exp 0.0826 err  +8.1 shift  +8.9 | v 0.120 w 0.182
+  t+ 5.26 truth (1.7595,0.0912,   1.6°) est-truth dx  -5.8 dy  -9.7 mm dyaw -0.60° | map->odom age 0.07 s | fw meas 0.0911 exp 0.0830 err  +8.1 shift  +8.7 | v 0.120 w 0.241
+  t+ 5.51 truth (1.7893,0.0932,   7.0°) est-truth dx  -6.0 dy -12.0 mm dyaw -0.62° | map->odom age 0.11 s | fw meas 0.0925 exp 0.0831 err  +9.4 shift  +9.0 | v 0.109 w 0.480
+  t+ 5.76 truth (1.8095,0.0968,  13.9°) est-truth dx  -3.5 dy -10.7 mm dyaw -0.37° | map->odom age 0.04 s | fw meas 0.0960 exp 0.0848 err +11.2 shift  +9.5 | v 0.064 w 0.480
+  t+ 6.01 truth (1.8228,0.1009,  20.8°) est-truth dx  -3.7 dy -15.0 mm dyaw -0.86° | map->odom age 0.01 s | fw meas 0.1006 exp 0.0899 err +10.8 shift +10.1 | v 0.050 w 0.480
+  t+ 6.26 truth (1.8346,0.1062,  27.8°) est-truth dx  -7.7 dy -18.0 mm dyaw -1.05° | map->odom age 0.06 s | fw meas 0.1051 exp 0.0908 err +14.4 shift +12.0 | v 0.051 w 0.480
+  t+ 6.51 truth (1.8455,0.1127,  35.0°) est-truth dx  -7.9 dy -18.7 mm dyaw -1.37° | map->odom age 0.09 s | fw meas 0.1150 exp 0.0948 err +20.2 shift +13.6 | v 0.050 w 0.489
+  t+ 6.76 truth (1.8556,0.1206,  42.0°) est-truth dx  -6.9 dy -20.8 mm dyaw -1.52° | map->odom age 0.06 s | fw meas 0.1206 exp 0.1031 err +17.6 shift +15.3 | v 0.051 w 0.480
+  t+ 7.01 truth (1.8632,0.1282,  48.2°) est-truth dx  -2.0 dy -19.6 mm dyaw -1.06° | map->odom age 0.01 s | fw meas 0.0000 exp 0.0000 err  +0.0 shift  +0.0 | v 0.050 w 0.480
+  t+ 7.26 truth (1.8715,0.1385,  55.1°) est-truth dx  +2.3 dy -17.1 mm dyaw -0.90° | map->odom age 0.06 s | fw meas 0.1103 exp 0.1113 err  -1.0 shift  +0.0 | v 0.050 w 0.480
+  t+ 7.51 truth (1.8781,0.1492,  62.1°) est-truth dx  +3.4 dy -17.2 mm dyaw -0.42° | map->odom age 0.11 s | fw meas 0.1008 exp 0.1010 err  -0.2 shift  +0.0 | v 0.050 w 0.491
+  t+ 7.76 truth (1.8834,0.1607,  69.1°) est-truth dx  +7.6 dy -17.8 mm dyaw -0.83° | map->odom age 0.06 s | fw meas 0.0969 exp 0.0917 err  +5.2 shift  +0.0 | v 0.052 w 0.480
+  t+ 8.01 truth (1.8873,0.1730,  76.0°) est-truth dx  +9.7 dy -18.6 mm dyaw -1.35° | map->odom age 0.01 s | fw meas 0.0927 exp 0.0851 err  +7.6 shift  +0.0 | v 0.052 w 0.480
+  t+ 8.26 truth (1.8898,0.1862,  83.0°) est-truth dx +10.5 dy -17.2 mm dyaw -0.98° | map->odom age 0.05 s | fw meas 0.0908 exp 0.0801 err +10.6 shift  +5.9 | v 0.056 w 0.480
+  t+ 8.51 truth (1.8907,0.2006,  89.9°) est-truth dx +11.7 dy -17.4 mm dyaw -0.73° | map->odom age 0.11 s | fw meas 0.0898 exp 0.0786 err +11.3 shift  +7.9 | v 0.058 w 0.480
+  t+ 8.76 truth (1.8899,0.2151,  96.9°) est-truth dx +11.0 dy -13.8 mm dyaw -0.95° | map->odom age 0.05 s | fw meas 0.0903 exp 0.0791 err +11.3 shift  +9.6 | v 0.057 w 0.480
+  t+ 9.01 truth (1.8875,0.2286, 103.8°) est-truth dx +12.0 dy -15.3 mm dyaw -1.65° | map->odom age 0.09 s | fw meas 0.0923 exp 0.0811 err +11.1 shift +10.2 | v 0.051 w 0.480
+  t+ 9.26 truth (1.8843,0.2389, 110.1°) est-truth dx +11.5 dy -20.2 mm dyaw -0.68° | map->odom age 0.02 s | fw meas 0.0958 exp 0.0837 err +12.1 shift +10.8 | v 0.050 w 0.525
+  t+ 9.51 truth (1.8793,0.2505, 117.8°) est-truth dx +11.5 dy -16.9 mm dyaw -0.60° | map->odom age 0.08 s | fw meas 0.0990 exp 0.0890 err +10.0 shift +10.9 | v 0.050 w 0.530
+  t+ 9.76 truth (1.8727,0.2614, 125.0°) est-truth dx +12.0 dy -18.2 mm dyaw -1.33° | map->odom age 0.02 s | fw meas 0.1070 exp 0.0955 err +11.5 shift +10.9 | v 0.050 w 0.502
+  t+10.01 truth (1.8650,0.2713, 132.2°) est-truth dx +13.8 dy -18.4 mm dyaw -1.58° | map->odom age 0.07 s | fw meas 0.1129 exp 0.1028 err +10.1 shift +10.7 | v 0.050 w 0.497
+  t+10.26 truth (1.8560,0.2801, 139.5°) est-truth dx +18.6 dy -22.4 mm dyaw -1.48° | map->odom age 0.02 s | fw meas 0.1225 exp 0.1103 err +12.1 shift +11.0 | v 0.050 w 0.499
+  t+10.51 truth (1.8456,0.2881, 146.4°) est-truth dx +16.4 dy -20.0 mm dyaw -1.55° | map->odom age 0.07 s | fw meas 0.1312 exp 0.1157 err +15.5 shift +12.3 | v 0.057 w 0.480
+  t+10.76 truth (1.8333,0.2953, 153.4°) est-truth dx +12.5 dy -16.3 mm dyaw -1.27° | map->odom age 0.02 s | fw meas 0.1462 exp 0.1306 err +15.6 shift +13.6 | v 0.054 w 0.480
+  t+11.01 truth (1.8234,0.2997, 159.5°) est-truth dx +10.7 dy -14.4 mm dyaw -0.42° | map->odom age 0.07 s | fw meas 0.1564 exp 0.1446 err +11.8 shift +12.7 | v 0.000 w 0.690
+  t+11.26 truth (1.8232,0.2998, 170.9°) est-truth dx +11.9 dy -17.9 mm dyaw +0.21° | map->odom age 0.02 s | fw meas 0.1505 exp 0.1453 err  +5.2 shift +10.9 | v 0.000 w 1.000
+1_O tf map->odom 1687 odom->base 8436 amcl_pose 801
+  t+ 2.01 truth (1.5485,0.1326, -22.5°) est-truth dx  -2.2 dy -14.5 mm dyaw -0.99° | map->odom age 0.10 s | fw meas 0.1363 exp 0.1179 err +18.4 shift +16.6 | v 0.120 w -0.315
+  t+ 2.26 truth (1.5761,0.1203, -24.3°) est-truth dx  +0.9 dy -16.5 mm dyaw -1.20° | map->odom age 0.04 s | fw meas 0.1222 exp 0.1042 err +18.0 shift +17.1 | v 0.120 w 0.106
+  t+ 2.51 truth (1.6039,0.1085, -20.8°) est-truth dx  -0.7 dy -16.5 mm dyaw -1.30° | map->odom age 0.09 s | fw meas 0.1133 exp 0.0920 err +21.3 shift +18.3 | v 0.120 w 0.320
+  t+ 2.76 truth (1.6284,0.1002, -16.5°) est-truth dx  +2.7 dy -16.8 mm dyaw -0.69° | map->odom age 0.03 s | fw meas 0.1009 exp 0.0824 err +18.5 shift +18.7 | v 0.120 w 0.361
+  t+ 3.01 truth (1.6577,0.0929, -11.4°) est-truth dx  +6.0 dy -15.4 mm dyaw -0.12° | map->odom age 0.08 s | fw meas 0.0950 exp 0.0759 err +19.1 shift +18.8 | v 0.120 w 0.327
+  t+ 3.26 truth (1.6875,0.0880,  -7.2°) est-truth dx  +4.9 dy -16.3 mm dyaw -0.56° | map->odom age 0.03 s | fw meas 0.0887 exp 0.0727 err +16.0 shift +18.2 | v 0.120 w 0.222
+  t+ 3.51 truth (1.7176,0.0850,  -4.1°) est-truth dx  +3.0 dy -15.9 mm dyaw -0.33° | map->odom age 0.07 s | fw meas 0.0867 exp 0.0685 err +18.2 shift +17.9 | v 0.120 w 0.206
+  t+ 3.76 truth (1.7478,0.0836,  -1.5°) est-truth dx  +5.4 dy -16.1 mm dyaw -0.16° | map->odom age 0.02 s | fw meas 0.0856 exp 0.0676 err +18.0 shift +18.0 | v 0.120 w 0.151
+  t+ 4.01 truth (1.7781,0.0835,   1.8°) est-truth dx  +3.9 dy -16.1 mm dyaw -0.24° | map->odom age 0.07 s | fw meas 0.0859 exp 0.0673 err +18.6 shift +18.2 | v 0.120 w 0.397
+  t+ 4.26 truth (1.8026,0.0855,   8.5°) est-truth dx  +3.9 dy -17.1 mm dyaw -0.59° | map->odom age 0.12 s | fw meas 0.0881 exp 0.0690 err +19.1 shift +18.5 | v 0.078 w 0.480
+  t+ 4.51 truth (1.8158,0.0881,  14.5°) est-truth dx  +3.3 dy -13.8 mm dyaw -0.00° | map->odom age 0.04 s | fw meas 0.0906 exp 0.0717 err +18.8 shift +18.8 | v 0.053 w 0.480
+  t+ 4.77 truth (1.8280,0.0920,  21.5°) est-truth dx  +3.9 dy -11.2 mm dyaw +0.08° | map->odom age 0.01 s | fw meas 0.0935 exp 0.0783 err +15.2 shift +18.0 | v 0.050 w 0.488
+  t+ 5.02 truth (1.8395,0.0972,  28.6°) est-truth dx  +2.0 dy -12.3 mm dyaw +0.03° | map->odom age 0.08 s | fw meas 0.0959 exp 0.0858 err +10.1 shift +15.6 | v 0.050 w 0.511
+  t+ 5.26 truth (1.8502,0.1039,  35.8°) est-truth dx  -2.4 dy -13.8 mm dyaw -0.63° | map->odom age 0.00 s | fw meas 0.1056 exp 0.0935 err +12.1 shift +14.3 | v 0.050 w 0.484
+  t+ 5.51 truth (1.8603,0.1121,  42.8°) est-truth dx  +0.2 dy -11.5 mm dyaw -0.70° | map->odom age 0.04 s | fw meas 0.1116 exp 0.1001 err +11.5 shift +13.0 | v 0.053 w 0.480
+  t+ 5.76 truth (1.8683,0.1202,  48.7°) est-truth dx  -2.8 dy -13.7 mm dyaw -0.13° | map->odom age 0.10 s | fw meas 0.1189 exp 0.1144 err  +4.4 shift +10.6 | v 0.063 w 0.480
+  t+ 6.02 truth (1.8781,0.1327,  55.7°) est-truth dx  -0.3 dy  -9.6 mm dyaw -0.08° | map->odom age 0.03 s | fw meas 0.1021 exp 0.1053 err  -3.3 shift  +5.5 | v 0.062 w 0.480
+  t+ 6.26 truth (1.8855,0.1449,  62.6°) est-truth dx  +1.3 dy  -9.6 mm dyaw +0.12° | map->odom age 0.09 s | fw meas 0.0963 exp 0.0949 err  +1.3 shift  +0.0 | v 0.053 w 0.480
+  t+ 6.51 truth (1.8909,0.1568,  69.5°) est-truth dx  +4.9 dy -10.6 mm dyaw -0.35° | map->odom age 0.04 s | fw meas 0.0902 exp 0.0882 err  +2.0 shift  +0.0 | v 0.052 w 0.480
+  t+ 6.76 truth (1.8947,0.1691,  76.5°) est-truth dx  +4.1 dy -11.5 mm dyaw -0.00° | map->odom age 0.08 s | fw meas 0.0867 exp 0.0803 err  +6.4 shift  +0.0 | v 0.051 w 0.480
+  t+ 7.01 truth (1.8970,0.1822,  83.4°) est-truth dx  +5.9 dy  -9.9 mm dyaw -0.17° | map->odom age 0.02 s | fw meas 0.0848 exp 0.0790 err  +5.8 shift  +0.0 | v 0.055 w 0.480
+  t+ 7.26 truth (1.8978,0.1963,  90.3°) est-truth dx  +6.7 dy  -4.3 mm dyaw +0.35° | map->odom age 0.10 s | fw meas 0.0847 exp 0.0766 err  +8.1 shift  +5.5 | v 0.056 w 0.480
+  t+ 7.51 truth (1.8970,0.2098,  97.3°) est-truth dx  +7.2 dy  -4.3 mm dyaw -0.36° | map->odom age 0.04 s | fw meas 0.0869 exp 0.0764 err +10.5 shift  +7.3 | v 0.050 w 0.497
+  t+ 7.76 truth (1.8946,0.2222, 104.6°) est-truth dx  +7.7 dy  -9.1 mm dyaw -0.53° | map->odom age 0.07 s | fw meas 0.0888 exp 0.0782 err +10.6 shift  +8.7 | v 0.050 w 0.522
+  t+ 8.01 truth (1.8906,0.2342, 112.3°) est-truth dx  +7.6 dy -13.1 mm dyaw -0.24° | map->odom age 0.02 s | fw meas 0.0919 exp 0.0809 err +11.0 shift  +9.5 | v 0.050 w 0.500
+  t+ 8.26 truth (1.8852,0.2456, 119.3°) est-truth dx +10.3 dy -18.4 mm dyaw -0.88° | map->odom age 0.06 s | fw meas 0.0937 exp 0.0869 err  +6.8 shift  +9.2 | v 0.051 w 0.480
+  t+ 8.51 truth (1.8792,0.2551, 125.2°) est-truth dx  +9.5 dy -18.8 mm dyaw +0.34° | map->odom age 0.02 s | fw meas 0.1005 exp 0.0917 err  +8.8 shift  +8.5 | v 0.055 w 0.480
+  t+ 8.76 truth (1.8703,0.2663, 132.2°) est-truth dx  +8.1 dy -17.1 mm dyaw +0.04° | map->odom age 0.08 s | fw meas 0.1070 exp 0.0999 err  +7.1 shift  +8.4 | v 0.059 w 0.480
+  t+ 9.01 truth (1.8600,0.2765, 139.1°) est-truth dx  +9.2 dy -17.0 mm dyaw -0.17° | map->odom age 0.03 s | fw meas 0.1191 exp 0.1123 err  +6.8 shift  +7.9 | v 0.056 w 0.480
+  t+ 9.26 truth (1.8494,0.2848, 146.0°) est-truth dx +10.5 dy -16.6 mm dyaw -0.56° | map->odom age 0.07 s | fw meas 0.1275 exp 0.1212 err  +6.3 shift  +7.2 | v 0.053 w 0.480
+  t+ 9.51 truth (1.8376,0.2918, 153.0°) est-truth dx  +9.3 dy -14.9 mm dyaw -0.63° | map->odom age 0.02 s | fw meas 0.1399 exp 0.1314 err  +8.5 shift  +7.6 | v 0.054 w 0.480
+  t+ 9.76 truth (1.8256,0.2971, 160.0°) est-truth dx +11.2 dy -14.8 mm dyaw -0.95° | map->odom age 0.07 s | fw meas 0.1507 exp 0.1445 err  +6.2 shift  +7.6 | v 0.050 w 0.520
+  t+10.01 truth (1.8242,0.2976, 170.3°) est-truth dx +10.0 dy -10.3 mm dyaw -0.54° | map->odom age 0.02 s | fw meas 0.1486 exp 0.1452 err  +3.4 shift  +8.3 | v 0.000 w 0.962
+rc 0

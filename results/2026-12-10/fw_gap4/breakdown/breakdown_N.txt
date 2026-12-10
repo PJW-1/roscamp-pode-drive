@@ -1,0 +1,23 @@
+by leg:
+  edge 0     n  73  below   0  above   0  below share 0%
+  edge 1     n  76  below   0  above   0  below share 0%
+  edge 2     n 118  below  35  above   4  below share 30%
+  edge 3     n  60  below   0  above   0  below share 0%
+by pos:
+  end        n  95  below  29  above   0  below share 31%
+  middle     n 229  below   6  above   1  below share 3%
+  start      n   3  below   0  above   3  below share 0%
+by corner:
+  False      n 250  below   0  above   4  below share 0%
+  True       n  77  below  35  above   0  below share 45%
+by wall:
+  E          n  45  below  35  above   0  below share 78%
+  S          n 222  below   0  above   4  below share 0%
+  W          n  60  below   0  above   0  below share 0%
+total n 327, below 35, above 4
+episodes (band, run, leg, t s, s m / leg m, pos, corner, wall, n, lidar min, truth min, err range mm, shift mm, w range):
+  above 2_N edge 2 t 3.8-3.9 s 0.14/0.62 start corner=False wall=S n=4 lidar 51.3 truth 48.1 err 19.7..21.5 shift 18.3..18.84 w 0.219..0.265
+  below 2_N edge 2 t 7.9-8.4 s 0.47/0.62 middle corner=True wall=E n=10 lidar 31.6 truth 32.0 err 5.7..10.2 shift 0.0..5.61 w 0.48..0.484
+  below 2_N edge 2 t 8.8-9.0 s 0.51/0.62 end corner=True wall=E n=4 lidar 32.3 truth 31.9 err 13.4..15.4 shift 10.68..11.52 w 0.494..0.514
+  below 3_N edge 2 t 8.0-9.1 s 0.46/0.62 middle corner=True wall=E n=21 lidar 31.0 truth 30.8 err 7.4..12.5 shift 0.0..10.38 w 0.48..0.503
+rc 0
