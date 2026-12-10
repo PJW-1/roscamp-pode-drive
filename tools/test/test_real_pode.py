@@ -21,12 +21,12 @@ NAV2_LAUNCH = ROOT / "pode" / "pode_nav_config" / "launch" / "nav2.launch.py"
 FSM_LAUNCH = ROOT / "pode" / "pode_fsm" / "launch" / "pode_fsm.launch.py"
 FORWARD = ("FollowPath", "FollowPathThrough")
 FIXED_LINE = ("FollowPath", "FollowPathThrough", "FollowPathReverse")
-# 전역 costmap 지도 2.5 cm(arena_v7_a), 위치 추정 1 cm, keepout
-MAPS = ("arena_v7_a", "arena_v7_fine", "arena_v7_keepout")
+# 전역 costmap 지도 1 cm(arena_v7_a1, 2.5 cm arena_v7_a도 남김), 위치 추정 1 cm, keepout
+MAPS = ("arena_v7_a", "arena_v7_a1", "arena_v7_fine", "arena_v7_keepout")
 # 위치 추정도 v7 도면 1 cm 지도(시뮬과 같다). 옛 SLAM 지도는 map_fine 인자로 고른다
 AMCL_MAP = "arena_v7_fine"
 OLD_SLAM_MAP = "arena_real_slam"
-LAUNCH_MAPS = ("arena_v7_a", AMCL_MAP, "arena_v7_keepout")
+LAUNCH_MAPS = ("arena_v7_a1", AMCL_MAP, "arena_v7_keepout")
 # 실물 키트 지도 그림의 SHA-256. 지도를 일부러 바꿀 때만 같이 고친다
 KIT_MAP_SHA256 = {
     "arena_v7.pgm": "6435e48dd37ec706cbb932955d23e069d9c3bdaa09e22dbe14ebc65aaf7545c3",
