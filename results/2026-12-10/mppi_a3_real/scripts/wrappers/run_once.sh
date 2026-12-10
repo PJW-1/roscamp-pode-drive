@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 source "$(dirname "$0")/env_rb.sh"
 A3=$WT/mppi-a3-real-1210; V=f
 export WAIT_GO=0 BAG_COSTMAP=1 BLOCKS=1 RVIZ=0 ORDER=abba TEMP_MAX=78 START=O_OUT

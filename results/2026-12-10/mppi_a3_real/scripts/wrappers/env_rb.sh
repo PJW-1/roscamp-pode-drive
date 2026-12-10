@@ -3,7 +3,7 @@ PD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive   # 학원 PC의 pode-
 WT=/home/ane/ros2camp/wt
 P1=pinky@192.168.0.200; P2=pinky@192.168.0.201; P3=pinky@192.168.0.202
 RB=$WT/rw-runbook-1210   # 이 실행서 브랜치: stack_check.sh, start_judge.py, kit_check.sh, robot_cpu_trim.sh
-OUT=$HOME/real_1210; mkdir -p $OUT   # 오늘 기록과 가져온 launch 기록
+OUT=${OUT:-$HOME/real_$(date +%m%d)}; mkdir -p $OUT   # 오늘 기록과 가져온 launch 기록
 SUPER=1 source $WT/rw-main/tools/real_pode/pc_env.sh
 declare -A SSH=([pode1]=$P1 [pode2]=$P2 [pode3]=$P3)
 declare -A SLOT=([pode2]=P-1 [pode1]=P-2 [pode3]=P-3)

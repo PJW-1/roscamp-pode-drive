@@ -3,11 +3,12 @@
   python3 speed_vs_clearance.py motion/<TAG> [...]
 주행 중(cmd vx > 0.01)인 cmd_vel만 센다. controller는 selector.csv의 마지막 고름을 따른다."""
 import bisect
+import math
 import csv
 import statistics
 import sys
 
-BINS = [(0.0, 0.10), (0.10, 0.15), (0.15, 0.20), (0.20, 0.30), (0.30, 9.0)]
+BINS = [(0.0, 0.10), (0.10, 0.15), (0.15, 0.20), (0.20, 0.30), (0.30, math.inf)]
 
 
 def rows(path):
@@ -36,7 +37,7 @@ def main(dirs):
             c = float(scan[j]["all"])
             b = next(k for k, (lo, hi) in enumerate(BINS) if lo <= c < hi)
             out.setdefault(short(sel[i][1]), {}).setdefault(b, []).append(vx)
-    print("controller | " + " | ".join(f"{lo:.2f}~{hi:.2f} m" for lo, hi in BINS))
+    print("controller | " + " | ".join(f"{lo:.2f}~{hi:.2f} m" if hi != math.inf else f">= {lo:.2f} m" for lo, hi in BINS))
     for ctl, d in sorted(out.items()):
         cells = [f"{statistics.fmean(d[k]):.3f} ({len(d[k])})" if k in d else "-" for k in range(len(BINS))]
         print(f"{ctl} | " + " | ".join(cells))
