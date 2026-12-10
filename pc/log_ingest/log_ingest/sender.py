@@ -30,6 +30,7 @@ log = logging.getLogger("log_ingest.sender")
 
 Send = Callable[[bytes, str], Tuple[int, Optional[dict]]]
 
+DEFAULT_PRIVATE_KEY = "~/.config/iponic/log_ingest/sender_key.pem"
 DEFAULT_COMM_DIR = "~/iponic_logs/comm"
 DEFAULT_STATE_FILE = "~/.local/state/iponic/log_ingest_sender.json"
 MAX_DELAY_S = 60.0
@@ -68,13 +69,13 @@ def _aware(value, name: str) -> Optional[datetime]:
 def load_sender_config(path: Path) -> SenderConfig:
     with open(path, "rb") as f:
         t = tomllib.load(f)
-    for k in ("server_url", "sub", "private_key"):
+    for k in ("server_url", "sub"):
         if not isinstance(t.get(k), str) or not t[k]:
             raise ValueError(f"설정에 {k}가 없음")
     return SenderConfig(
         server_url=t["server_url"].rstrip("/"),
         sub=t["sub"],
-        private_key=Path(t["private_key"]).expanduser(),
+        private_key=Path(t.get("private_key", DEFAULT_PRIVATE_KEY)).expanduser(),
         comm_log_dir=Path(t.get("comm_log_dir", DEFAULT_COMM_DIR)).expanduser(),
         state_file=Path(t.get("state_file", DEFAULT_STATE_FILE)).expanduser(),
         interval_s=float(t.get("interval_s", 5.0)),

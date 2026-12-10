@@ -35,11 +35,13 @@ source install/setup.bash
 로그 DB는 비밀번호 · 표 · 계정을 먼저 갖춰야 합니다(`design/logdb/README.md`).
 
 ```bash
-bash tools/db/setup_logdb_secrets.sh                    # comm_ingest 비밀번호 · ~/.pgpass · ~/.pg_service.conf [ifp_log_ingest]
-bash tools/logdb/migrate.sh                              # 이미 돌고 있는 볼륨에 002 적용(먼저 pg_dump 백업, 행 수 대조)
-docker compose -f design/logdb/compose.yaml up -d        # 로그 DB 켜기(새 볼륨이면 compose가 002를 알아서 적용)
+bash tools/db/setup_logdb_secrets.sh                    # 1) comm_ingest 비밀번호 · ~/.pgpass · ~/.pg_service.conf [ifp_log_ingest]
+docker compose -f design/logdb/compose.yaml up -d        # 2) 로그 DB가 떠 있어야 함(이미 떠 있으면 그대로)
+bash tools/logdb/migrate.sh                              # 3) 이미 돌고 있는 볼륨에 002 적용(먼저 pg_dump 백업, 행 수 대조)
+docker compose -f design/logdb/compose.yaml up -d        # 4) 새 비밀번호 파일이 컨테이너에 보이도록 한 번 더(볼륨은 그대로)
 ```
 
+- `migrate.sh`는 컨테이너 안에서 `psql` · `pg_dump`를 돌리므로 **컨테이너가 먼저 떠 있어야** 합니다. 새 볼륨이면 2)에서 compose가 002를 알아서 적용하므로 3)은 필요 없습니다.
 - 기존 볼륨에는 `migrate.sh`를 씁니다. 백업은 `~/iponic_backups/logdb/`에 남습니다.
 - `docker compose ... down -v`는 쓰지 않습니다(로그를 모두 지움).
 
@@ -107,7 +109,7 @@ journalctl -u log-ingest -f
 
 12-12에는 `listen = ["127.0.0.1"]`이라 LAN에서 닿지 않습니다. fleet PC를 붙일 때만 아래처럼 합니다.
 
-1. `listen`에 관제 PC의 LAN 주소를 더합니다: `listen = ["127.0.0.1", "<관제 PC LAN 주소>"]`.
+1. `listen`에 관제 PC의 LAN 주소를 더합니다: `listen = ["127.0.0.1", "<관제 PC LAN 주소>"]`. `listen` · `port`를 바꾸면 **받는 서비스를 다시 띄워야** 적용됩니다(등록 목록과 달리 자동으로 다시 읽지 않음).
 2. 포트를 fleet PC에만 엽니다(ufw 예):
 
    ```bash
@@ -167,7 +169,7 @@ pause_s = 300                                    # 기본 300
 # until = "..."                                  # 선택
 ```
 
-필수는 `server_url` · `sub` · `private_key`입니다. 나머지는 기본값이 있습니다.
+필수는 `server_url` · `sub`입니다. `private_key`를 안 적으면 `~/.config/iponic/log_ingest/sender_key.pem`을 씁니다. 나머지도 기본값이 있습니다.
 
 ## 3. 보내는 도구 실행
 
@@ -268,7 +270,7 @@ PYTHONPATH=pc/log_ingest python3 -m log_ingest.sender --config <설정> --from-s
 
 2. 시작 전에 시험용 폴더를 **비웁니다**(옛 파일이 없어야 줄 수가 맞습니다).
 3. 받는 서비스를 먼저 띄우고(1-3), 보내는 도구를 띄웁니다. 그다음 노드를 띄웁니다.
-4. 시험이 끝나고 노드를 끄면, 보내는 도구가 남은 줄을 보낼 때까지 한 주기(5초 안팎) 기다린 뒤 `--once`를 한 번 돌려 남은 것을 확인합니다.
+4. 시험이 끝나고 노드를 끄면, 보내는 도구가 남은 줄을 보낼 때까지 한 주기(5초 안팎) 기다립니다. 계속 도는 도구가 떠 있는 동안에는 `--once`를 돌릴 수 없습니다(같은 상태 파일 잠금, 종료 코드 2). 남은 줄까지 확실히 보내려면 먼저 계속 도는 도구를 멈추고(Ctrl-C, systemd면 `systemctl stop`) 같은 설정으로 `--once`를 한 번 돌립니다.
 5. 줄 수를 맞춰 봅니다. **파일 줄 수 − 머리 줄(파일마다 1줄) = DB 줄 수**입니다.
 
    ```bash
@@ -285,11 +287,11 @@ PYTHONPATH=pc/log_ingest python3 -m log_ingest.sender --config <설정> --from-s
 ## 5. fleet PC: 시험 뒤 지난 기록 보내기 (12-27 전)
 
 1. 2-1 ~ 2-3을 합니다(`sub = "fleet"`). 관제 담당이 공개키를 등록하고 `listen` · 방화벽을 엽니다(1-5).
-2. 설정의 `since`를 **시험을 시작하기 전 시각**으로 적습니다(시간대 오프셋 포함). 시험 줄이 모두 범위 안에 들어와야 합니다.
+2. 설정의 `since`를 **시험을 시작하기 전 시각**으로 적습니다(시간대 오프셋 포함). 시험 줄이 모두 범위 안에 들어와야 합니다. 이 PC에 상태 파일이 이미 있으면 `since`만으로는 옛 줄을 보내지 않으므로, 한 번만 `--from-start`를 함께 씁니다(`since` 범위 안에서 처음부터 보냄).
 3. `--once`로 한 번 보냅니다.
 
    ```bash
-   PYTHONPATH=pc/log_ingest python3 -m log_ingest.sender --config ~/.config/iponic/log_ingest/sender.toml --once
+   PYTHONPATH=pc/log_ingest python3 -m log_ingest.sender --config ~/.config/iponic/log_ingest/sender.toml --once --from-start
    echo $?       # 0이면 모두 보냄
    ```
 

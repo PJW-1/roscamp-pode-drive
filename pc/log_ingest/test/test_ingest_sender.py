@@ -535,3 +535,13 @@ def test_no_server_libs():
     r = subprocess.run([sys.executable, "-c", code], env=env,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_config_private_key_default_and_required_fields(tmp_path):
+    p = tmp_path / "c.toml"
+    p.write_text('server_url = "http://x:8090"\nsub = "s"\n')
+    c = load_sender_config(p)
+    assert c.private_key == Path("~/.config/iponic/log_ingest/sender_key.pem").expanduser()
+    p.write_text('sub = "s"\n')
+    with pytest.raises(ValueError):
+        load_sender_config(p)

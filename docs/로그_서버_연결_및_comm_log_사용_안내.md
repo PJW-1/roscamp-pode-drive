@@ -538,7 +538,7 @@ print(dict(c))'
 | 요청 경로 · 포트 · 본문 형식 · 응답 모양 | 있음(코드) | 아래 "요청 · 응답" 표 |
 | 보내는 도구 | 있음(`pc/log_ingest`) | 각 PC에서 새 줄만 읽어 묶음으로 보내고, 보낸 위치를 PC 쪽 상태 파일에 기억합니다. 표준 라이브러리 + `python3-jwt` · `python3-cryptography`만 씁니다(F-24) |
 | DB `comm_log` 표 | 있음(`design/logdb/migrations/002_comm_log.sql`, 스키마 판 2) | 유일 색인 `(boot_id, node, seq, ts)`, 계정 `comm_ingest`(INSERT만) |
-| 키 파일 형식 · 저장 위치 | 있음(코드) | PEM(Ed25519). 개인키는 홈 아래 저장소 밖 폴더(700), 파일 600, 암호 없음. 기본 `~/.config/iponic/log_ingest/sender_key.pem`(설정 `private_key`로 바꿈) |
+| 키 파일 형식 · 저장 위치 | 있음(코드) | PEM(Ed25519). 개인키는 홈 아래 저장소 밖 폴더(700), 파일 600, 암호 없음. 기본 `~/.config/iponic/log_ingest/sender_key.pem`(설정에 `private_key`를 안 적으면 이 경로, 적으면 그 경로) |
 | 서버 주소 · 포트 · 등록 이름 | 저장소 밖으로 따로 전달 | 저장소에 넣지 않습니다. 이 문서에서는 `<서버 주소>` · `<포트>` · `<등록 이름>`으로 씁니다 |
 | 12-12 | 정함(사용자 2026-12-10) | 관제 PC의 브리지 · central 기록만 보냅니다(`control`, `127.0.0.1`). fleet PC는 시험 뒤 12-27 전에 자기 키로 보냅니다. 원본 설계안의 CL-01 "12-12까지 jsonl만"과 다르게 바뀐 점입니다 |
 | `ts` 받는 범위 | 정함(사용자 2026-12-10) | 받은 시각 기준 **지난 15일 ~ 1일 뒤**, 시간대 오프셋 필수. 설계안 3-7의 ±7일을 넓혔습니다. 12-12 줄은 **12-27 전에** 보내야 합니다 |
@@ -682,7 +682,7 @@ PyJWT로 서명 · 확인하는 예는 부록 A에 있습니다(받는 서비스
 | 원본 | 옮긴 뒤에도 원본을 지우지 않습니다. jsonl이 원본입니다 |
 | 1차 분석 | DB 없이 jsonl로 바로 해도 됩니다(설계안 3-8 결과 표) |
 
-**DB에서의 중복 방지(K-1)는 `comm_ingest`로 직접 로그인해 임시 DB에서 시험했습니다.** 같은 줄은 `(boot_id, node, seq, ts)` 유일 색인과 `INSERT … ON CONFLICT DO NOTHING`으로 걸러져 `duplicate`로 셉니다(INSERT 권한만으로 됨). 서버로 보낸 뒤에는 분석 전에 jsonl 줄 수 − 머리 줄과 DB 줄 수를 맞춰 보고, 모자라면 `--from-start`로 처음부터 다시 보냅니다.
+**DB에서의 중복 방지(K-1):** 시험은 임시 DB에서 `SET ROLE comm_ingest`로 합니다. 실제 계정으로 직접 로그인해 넣기 · 중복이 되는지는 실제 DB에 002를 적용할 때(설치 절차) 확인합니다. 같은 줄은 `(boot_id, node, seq, ts)` 유일 색인과 `INSERT … ON CONFLICT DO NOTHING`으로 걸러져 `duplicate`로 셉니다(INSERT 권한만으로 됨). 서버로 보낸 뒤에는 분석 전에 jsonl 줄 수 − 머리 줄과 DB 줄 수를 맞춰 보고, 모자라면 `--from-start`로 처음부터 다시 보냅니다.
 
 ---
 
