@@ -9,4 +9,4 @@
 
 **Gazebo 판(cartq · cartw · cartn 각 5판, 잠금 순서 6번)은 돌지 않았다.** 집 PC Gazebo 잠금 순서(사용자 12-11)는 "좁은 틈 costmap이 main에 들어가기 전에는 Gazebo 판을 시작하지 않는다"이다. 창 3의 좁은 틈 costmap 회귀(잠금 1번)가 12-11 03:37에 H4 셋째 판의 판 전 항목 "pode_fsm 죽음 0"으로 불합격 처리되어(실행기가 판을 끝낼 때 보낸 SIGINT로 끝 코드 −2가 남은 것으로 보이나 판 전 기준대로 불합격) main에 병합되지 않았다. 그래서 이 판은 사용자 결정 전까지 돌지 않는다.
 
-돌릴 때: costmap이 main에 들어가면 그 main을 이 브랜치에 merge하고 push한 뒤, WSL에서 `bash results/2026-12-11/rotate_safe_gz/run_round3.sh <merge 뒤 커밋>`. 스크립트는 `/mnt/c/Users/pjw/ros2camp/pode-drive`(WSL git이 읽을 수 있는 본 저장소)에서 커밋을 찾으므로 Windows worktree 문제는 없다.
+돌릴 때: costmap이 main에 들어가면 그 main을 이 브랜치에 merge하고 push한 뒤, WSL에서 이 작업 트리 루트로 가서(`cd /mnt/c/Users/pjw/ros2camp/wt/rotsafe-1210`) `bash results/2026-12-11/rotate_safe_gz/run_round3.sh <merge 뒤 커밋>`. 스크립트 자체는 이 작업 트리에 있고, 빌드할 커밋은 `/mnt/c/Users/pjw/ros2camp/pode-drive`(WSL git이 읽을 수 있는 본 저장소)에서 찾으므로 Windows worktree 문제는 없다.
