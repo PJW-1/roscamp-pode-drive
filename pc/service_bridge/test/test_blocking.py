@@ -1,8 +1,17 @@
 """남은 운반 건 · 막힌 이유 blocking_trips (6회차 C-15, 마감 설계 9-1) 시험: 실제 PostgreSQL 시험 DB."""
+import pytest
 from service_bridge.core.blocking import BlockingTrip, blocking_trips
 from service_bridge.core.reports import apply_report
 from service_bridge.tools.trips import insert_trip
-from test_reports import D, rep_for, trip_of
+from test_reports import D, E, rep_for, trip_of
+
+
+
+@pytest.fixture(autouse=True)
+def session(conn):
+    """보고는 지금 세대와 같은 번호만 반영하므로 보고 시험 기본 번호(E=7)로 세션 줄을 둔다 (C-01)."""
+    conn.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', %s, 'b-test')",
+                 (E,))
 
 
 def _order_of(conn, trip):

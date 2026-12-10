@@ -356,3 +356,102 @@ def test_stub_resends_after_no_reply():
         stub.destroy_node()
         peer.destroy_node()
         rclpy.shutdown()
+
+
+# ---- fleet 재시작 복구용 /bridge/list_open_trips (C-01) ----
+def _trip_file(path, trip_id):
+    path.write_text(json.dumps([
+        {"trip_id": trip_id, "items": {"mentos": 1}, "submitted_at": "2026-11-28T09:00:00+00:00"}]))
+    return str(path)
+
+
+def _list_open(client, epoch, timeout=5.0):
+    return call(client, ListOpenTrips, "/bridge/list_open_trips",
+                ListOpenTrips.Request(epoch=epoch), timeout=timeout)
+
+
+def test_open_trips_with_current_epoch(stub_env, tmp_path):
+    from service_bridge.tools.board_trips_stub import load_trips
+    trips_f = _trip_file(tmp_path / "t.json", "T-1")
+    open_f = _trip_file(tmp_path / "o.json", "T-9")
+    c = stub_env(trips_f, open_trips=load_trips(open_f))
+    assert hello(c, "b1") == (True, 1)
+    r = _list_open(c, 1)
+    assert r.accepted and [t.trip_id for t in r.trips] == ["T-9"]
+    r = call(c, ListOpenTrips, "/bridge/list_board_trips", ListOpenTrips.Request())
+    assert [t.trip_id for t in r.trips] == ["T-1"]
+
+
+def test_open_trips_default_to_board_trips(stub_env, tmp_path):
+    c = stub_env(_trip_file(tmp_path / "t.json", "T-1"))
+    assert hello(c, "b1") == (True, 1)
+    r = _list_open(c, 1)
+    assert r.accepted and [t.trip_id for t in r.trips] == ["T-1"]
+
+
+@pytest.mark.parametrize("epoch", [0, 2])
+def test_open_trips_reject_other_epoch(stub_env, tmp_path, epoch):
+    c = stub_env(_trip_file(tmp_path / "t.json", "T-1"))
+    assert hello(c, "b1") == (True, 1)
+    r = _list_open(c, epoch)
+    assert (r.accepted, r.reason, list(r.trips)) == (False, "INVALID_REQUEST", [])
+
+
+def test_open_trips_wrong_epoch_option(stub_env, tmp_path):
+    c = stub_env(_trip_file(tmp_path / "t.json", "T-1"), list_wrong_epoch=True)
+    assert hello(c, "b1") == (True, 1)
+    r = _list_open(c, 1)
+    assert (r.accepted, r.reason, list(r.trips)) == (False, "INVALID_REQUEST", [])
+
+
+def test_open_trips_reject_n_times(stub_env):
+    c = stub_env(list_reject=2)
+    assert hello(c, "b1") == (True, 1)
+    for _ in range(2):
+        r = _list_open(c, 1)
+        assert (r.accepted, r.reason) == (False, "DB_ERROR")
+    assert _list_open(c, 1).accepted is True
+
+
+def test_open_trips_delay(stub_env):
+    c = stub_env(list_delay=1.0)
+    assert hello(c, "b1") == (True, 1)
+    t0 = time.monotonic()
+    r = _list_open(c, 1)
+    assert r.accepted and time.monotonic() - t0 >= 0.9
+
+
+def test_no_reply_list_does_not_block_other_servers(stub_env):
+    c = stub_env(list_no_reply=True)
+    cli = c.create_client(ListOpenTrips, "/bridge/list_open_trips")
+    assert cli.wait_for_service(timeout_sec=5.0)
+    assert hello(c, "b1") == (True, 1)
+    fut = cli.call_async(ListOpenTrips.Request(epoch=1))
+    rclpy.spin_until_future_complete(c, fut, timeout_sec=1.5)
+    assert not fut.done()    # 답이 오지 않는다
+    assert hello(c, "b1") == (True, 1)   # 그동안 다른 서버는 바로 답한다
+    r = call(c, ReportTrip, "/bridge/report_trip",
+             ReportTrip.Request(trip_id="T-1", report_epoch=1, report_n=1, status="FILLING"),
+             timeout=2.0)
+    assert (r.accepted, r.result) == (True, "APPLIED")
+    cli.remove_pending_request(fut)
+
+
+def test_stub_cli_list_options():
+    from service_bridge.tools.board_trips_stub import build_parser
+    o = build_parser().parse_args(
+        ["--open-trips", "f.json", "--list-delay", "1.5", "--list-reject", "2",
+         "--list-no-reply", "--list-wrong-epoch"])
+    assert (o.open_trips, o.list_delay, o.list_reject, o.list_no_reply, o.list_wrong_epoch) == (
+        "f.json", 1.5, 2, True, True)
+    d = build_parser().parse_args([])
+    assert (d.open_trips, d.list_delay, d.list_reject, d.list_no_reply, d.list_wrong_epoch) == (
+        None, 0.0, 0, False, False)
+
+
+@pytest.mark.parametrize("epoch", [0, 1])
+def test_open_trips_rejected_before_hello(stub_env, tmp_path, epoch):
+    # 세션이 없으면(Hello 전) 요청 번호와 상관없이 거절 (진짜 브리지와 같음)
+    c = stub_env(_trip_file(tmp_path / "t.json", "T-1"))
+    r = _list_open(c, epoch)
+    assert (r.accepted, r.reason, list(r.trips)) == (False, "INVALID_REQUEST", [])

@@ -17,7 +17,7 @@ from rclpy.exceptions import ParameterException
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 
-from service_bridge.core.board_trips import list_board_trips
+from service_bridge.core.board_trips import list_board_trips, list_open_trips
 from service_bridge.core.central_watch import VIEW_LOST, CentralWatch, record_central_restart
 from service_bridge.core.admin_commands import SEND_WINDOW_SEC
 from service_bridge.core.commands import apply_command
@@ -133,6 +133,10 @@ class BridgeNode(Node):
             self.create_service(
                 ReportCommand, self._contract.name("report_command"), self._on_command,
                 callback_group=MutuallyExclusiveCallbackGroup()),
+            # fleet이 재시작 뒤 세대 번호로 부른다 (C-01, IR-71)
+            self.create_service(
+                ListOpenTrips, self._contract.name("list_open_trips"), self._on_list_open_trips,
+                callback_group=MutuallyExclusiveCallbackGroup()),
             # central이 켜질 때 주문판을 다시 세우려고 부른다 (설계 6.3)
             self.create_service(
                 ListOpenTrips, self._contract.name("list_board_trips"), self._on_list_board_trips,
@@ -156,7 +160,7 @@ class BridgeNode(Node):
         self._probe_timer.cancel()
         self.destroy_timer(self._probe_timer)
         self._probe_timer = None
-        self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · list_board_trips 서버 열림, 운반 건 넘기기 · 관리 명령 보내기 · 작업 모드 보내기 시작")
+        self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · list_open_trips · list_board_trips 서버 열림, 운반 건 넘기기 · 관리 명령 보내기 · 작업 모드 보내기 시작")
 
     @property
     def mode(self) -> str:
@@ -266,6 +270,18 @@ class BridgeNode(Node):
                 f"ReportTrip 처리 중 예외: trip_id={request.trip_id} "
                 f"({request.report_epoch}, {request.report_n})\n{traceback.format_exc()}")
             response.accepted, response.result, response.reason = False, "", "DB_ERROR"
+        return response
+
+    def _on_list_open_trips(self, request, response):
+        deadline = time.monotonic() + REQUEST_BUDGET_SEC
+        try:
+            out = list_open_trips(self._pool, request.epoch, deadline)
+            response.accepted, response.reason = out.accepted, out.reason
+            response.trips = [convert.open_trip(t) for t in out.trips]
+        except Exception:
+            self.get_logger().error(
+                f"list_open_trips 처리 중 예외: epoch={request.epoch}\n{traceback.format_exc()}")
+            response.accepted, response.trips, response.reason = False, [], "DB_ERROR"
         return response
 
     def _on_list_board_trips(self, request, response):

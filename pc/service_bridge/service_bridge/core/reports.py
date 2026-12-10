@@ -6,6 +6,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from service_bridge.core.hello import NODE
 from service_bridge.core.order_sync import recompute_order_summary
 from service_bridge.core.retry import run_tx_guarded
 from service_bridge.core.stock import ship_stock
@@ -46,13 +47,22 @@ def apply_report(pool: ConnectionPool, rep: ReportIn, deadline: float) -> Report
 
 # ---- 보고 판정과 반영 (한 트랜잭션) ----
 def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
+    # 0. 세대 막기 (C-01): 가장 먼저 지금 세대를 공유로 잠그고 읽는다. Hello는 이 줄을 FOR UPDATE로
+    # 잡으므로, 재시작 처리가 끝나기 전에는 기다렸다가 새 번호를 본다.
+    # 세션이 없거나 보고의 epoch가 다르면 아무것도 바꾸지 않는다(모르는 건이어도 NOT_FOUND보다 앞)
+    sess = conn.execute(
+        "SELECT epoch FROM bridge_session WHERE node = %s FOR SHARE", (NODE,)).fetchone()
+    stale = sess is None or rep.epoch != sess[0]
+
     # 1. 잠금 없이 order_id (orders를 trip보다 먼저 잠그려면 order_id가 먼저 있어야 함)
     row = conn.execute("SELECT order_id FROM trip WHERE trip_id = %s", (rep.trip_id,)).fetchone()
-    if row is None:
+    order_id = row[0] if row else None
+    if stale:
+        return _late(conn, rep, order_id, "STALE_EPOCH")
+    if order_id is None:
         return _late(conn, rep, None, "NOT_FOUND")
-    order_id = row[0]
 
-    # 2. 잠금 순서 (SB-05): 7001 공유 → orders → trip.
+    # 2. 잠금 순서 (SB-05): bridge_session 공유 → 7001 공유 → orders → trip.
     # 원장에 쓸 수 있는 트랜잭션은 모두 이 순서로 잡으므로 서로 교착하지 않는다
     conn.execute("SELECT pg_advisory_xact_lock_shared(%s)", (LOCK_LEDGER,))
     order_cur = conn.execute(
@@ -62,7 +72,7 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
         "WHERE trip_id = %s FOR UPDATE", (rep.trip_id,)).fetchone()
 
     # 3. 번호 비교 (SB-01): 같거나 작은 (epoch, n)은 아무것도 바꾸지 않고 DUPLICATE.
-    # 재전송이나 재시작 전의 늦은 보고다. 번호가 아직 없으면(NULL) 무엇보다 작다
+    # 같은 epoch 안의 재전송이다(옛 epoch 보고는 앞의 세대 막기가 이미 막았다). 번호가 아직 없으면(NULL) 무엇보다 작다
     if last_epoch is not None and (rep.epoch, rep.n) <= (last_epoch, last_n):
         return ReportOut(True, "DUPLICATE")
 
@@ -207,7 +217,7 @@ def _late(conn: psycopg.Connection, rep: ReportIn, order_id: str | None,
           why: str) -> ReportOut:
     """LATE_REPORT 알림을 연다. 상태 · 수량 · 번호는 그대로.
 
-    why는 NOT_FOUND(모르는 건) · INVALID_REPORT(잘못된 값) · NOT_ALLOWED(허용 안 되는 전이).
+    why는 STALE_EPOCH(지금 세대가 아닌 보고, C-01) · NOT_FOUND(모르는 건) · INVALID_REPORT(잘못된 값) · NOT_ALLOWED(허용 안 되는 전이).
     번호를 올리지 않으므로 같은 보고가 다시 올 수 있어, event_id "LATE:{trip}:{e}:{n}"로
     알림을 하나만 연다. alert.trip_id는 trip을 참조하므로 모르는 건이면 비운다.
     """

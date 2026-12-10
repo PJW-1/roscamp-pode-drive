@@ -1,7 +1,11 @@
 # ---- 브리지 대역(DB 없음): 브리지 없이 central · fleet · 가짜 시나리오를 돌릴 때 쓴다 ----
 #     python -m service_bridge.tools.board_trips_stub [--trips FILE.json] [--run-mode RUN|PAUSE] [--mode TEST|NORMAL]
+#         [--open-trips FILE.json] [--list-delay SEC] [--list-reject N] [--list-no-reply] [--list-wrong-epoch]
 # 하는 일: /system/mode 한 번 발행(기본 TEST, --mode NORMAL),
 #          /bridge/list_board_trips(FILE.json 또는 빈 목록),
+#          /bridge/list_open_trips(fleet 재시작 복구용. hello로 받은 epoch와 같을 때만 --open-trips 파일
+#            (없으면 --trips와 같은 목록)을 돌려준다. 시험 옵션: --list-delay 지연, --list-reject N번 DB_ERROR,
+#            --list-no-reply 답 없음, --list-wrong-epoch 늘 INVALID_REQUEST),
 #          /bridge/hello(epoch는 메모리: 같은 boot_id는 같은 값, 새 boot_id는 하나 큼),
 #          /bridge/report_trip(늘 APPLIED, 한 줄 로그. 진짜 브리지가 거절할 전이면 WARN), /bridge/report_command(늘 accepted),
 #          /central/state를 보고 새 boot_id마다 /central/set_run_mode를 한 번 보냄(기본 RUN, --run-mode PAUSE.
@@ -25,7 +29,9 @@ from fleet_interfaces.msg import CentralState, OpenTrip, OrderItem, SystemMode
 from fleet_interfaces.srv import (Hello, ListOpenTrips, ReportCommand, ReportTrip,
                                   SetRunMode)
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
+from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
+from rclpy.task import Future
 
 from service_bridge.core.transitions import rejection
 from service_bridge.tools.common import load_default_contract
@@ -72,9 +78,17 @@ def rejection_note(prev: str, new: str, reason: str, robot_id: str, trip_id: str
 # ---- 노드 ----
 class BoardTripsStub(Node):
     def __init__(self, trips: list[OpenTrip], run_mode: str = "RUN", mode: str = "TEST",
-                 **kwargs):
+                 *, open_trips: list[OpenTrip] | None = None, list_delay: float = 0.0,
+                 list_reject: int = 0, list_no_reply: bool = False,
+                 list_wrong_epoch: bool = False, **kwargs):
         super().__init__("board_trips_stub", **kwargs)
         self._trips = trips
+        # fleet 복구용 목록. 없으면 central용과 같은 목록(진짜 브리지도 두 목록 내용이 같다)
+        self._open_trips = trips if open_trips is None else open_trips
+        self._list_delay = list_delay
+        self._list_reject = list_reject          # 남은 DB_ERROR 거절 횟수
+        self._list_no_reply = list_no_reply
+        self._list_wrong_epoch = list_wrong_epoch
         self._run_mode = run_mode
         self._mode = mode
         self._mode_done: str | None = None   # accepted=True를 받은 마지막 boot_id
@@ -91,6 +105,11 @@ class BoardTripsStub(Node):
         self._mode_pub.publish(
             SystemMode(mode=self._mode, stamp=self.get_clock().now().to_msg()))
         self.create_service(ListOpenTrips, contract.name("list_board_trips"), self._on_list)
+        # 기다리는 list_open_trips 콜백이 기본 그룹(상호 배제)을 잡고 있으면 hello · report_trip ·
+        # 지연 타이머까지 멈춘다. 따로 재진입 그룹을 둔다.
+        self._list_group = ReentrantCallbackGroup()
+        self.create_service(ListOpenTrips, contract.name("list_open_trips"),
+                            self._on_list_open, callback_group=self._list_group)
         self.create_service(Hello, contract.name("hello"), self._on_hello)
         self.create_service(ReportTrip, contract.name("report_trip"), self._on_report_trip)
         self.create_service(ReportCommand, contract.name("report_command"),
@@ -100,8 +119,19 @@ class BoardTripsStub(Node):
         self.create_subscription(
             CentralState, contract.name("central_state"), self._on_central_state,
             to_ros_qos(contract.qos("central_state")))
+        opts = []
+        if list_delay > 0:
+            opts.append(f"지연 {list_delay:g} s")
+        if list_reject > 0:
+            opts.append(f"거절 {list_reject}번")
+        if list_no_reply:
+            opts.append("답 없음")
+        if list_wrong_epoch:
+            opts.append("늘 번호 불일치")
         self.get_logger().info(
-            f"브리지 대역(DB 없음): list_board_trips {len(trips)}건 · hello · report_trip · "
+            f"브리지 대역(DB 없음): list_board_trips {len(trips)}건 · "
+            f"list_open_trips {len(self._open_trips)}건"
+            f"{' (' + ', '.join(opts) + ')' if opts else ''} · hello · report_trip · "
             f"report_command 서버 열림, mode {self._mode} 발행. 진짜 브리지와 같은 도메인 금지")
 
     def _on_central_state(self, msg):
@@ -145,6 +175,40 @@ class BoardTripsStub(Node):
         response.reason = ""
         return response
 
+    async def _on_list_open(self, request, response):
+        # 기다림은 rclpy Future로 한다(실행기 스레드를 막으면 hello · report_trip도 멈춘다)
+        if self._list_no_reply:
+            self.get_logger().warning("list_open_trips 답 없음 옵션: 응답을 보내지 않음")
+            await Future()   # 아무도 채우지 않는다
+        if self._list_delay > 0:
+            fut = Future()
+            timer = None
+
+            def fire():
+                timer.cancel()
+                self.destroy_timer(timer)
+                fut.set_result(None)
+
+            timer = self.create_timer(self._list_delay, fire,
+                                      callback_group=self._list_group)
+            await fut
+        if self._list_reject > 0:
+            self._list_reject -= 1
+            response.accepted, response.reason = False, "DB_ERROR"
+            response.trips = []
+            return response
+        if self._list_wrong_epoch or self._epoch == 0 or request.epoch != self._epoch:
+            self.get_logger().warning(
+                f"list_open_trips 거절: 받은 epoch {request.epoch}, 지금 epoch "
+                f"{self._epoch if self._epoch else '없음'} (INVALID_REQUEST)")
+            response.accepted, response.reason = False, "INVALID_REQUEST"
+            response.trips = []
+            return response
+        response.accepted = True
+        response.trips = list(self._open_trips)
+        response.reason = ""
+        return response
+
     def _on_hello(self, request, response):
         epoch = self._boots.get(request.boot_id)
         if epoch is None:
@@ -179,7 +243,7 @@ class BoardTripsStub(Node):
 
 
 # ---- 실행 ----
-def main(args=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="브리지 대역(DB 없음)")
     parser.add_argument("--trips", help="목록으로 돌려줄 운반 건 JSON 파일")
     parser.add_argument("--run-mode", choices=("RUN", "PAUSE"), default="RUN",
@@ -187,11 +251,30 @@ def main(args=None) -> int:
     parser.add_argument("--mode", choices=(SystemMode.MODE_TEST, SystemMode.MODE_NORMAL),
                         default=SystemMode.MODE_TEST,
                         help="/system/mode로 한 번 발행할 값 (기본 TEST)")
+    parser.add_argument("--open-trips", help="list_open_trips(fleet용)로 돌려줄 JSON 파일 "
+                                             "(없으면 --trips와 같은 목록)")
+    parser.add_argument("--list-delay", type=float, default=0.0,
+                        help="list_open_trips 답을 이 초만큼 늦춤 (기본 0)")
+    parser.add_argument("--list-reject", type=int, default=0,
+                        help="list_open_trips를 처음 N번 DB_ERROR로 거절 (기본 0)")
+    parser.add_argument("--list-no-reply", action="store_true",
+                        help="list_open_trips에 답하지 않음")
+    parser.add_argument("--list-wrong-epoch", action="store_true",
+                        help="list_open_trips가 늘 INVALID_REQUEST(번호 불일치)로 답함")
+    return parser
+
+
+def main(args=None) -> int:
+    parser = build_parser()
     ros_args = rclpy.utilities.remove_ros_args(args if args is not None else sys.argv)
     opts = parser.parse_args(ros_args[1:])
     trips = load_trips(opts.trips) if opts.trips else []
     rclpy.init(args=args)
-    node = BoardTripsStub(trips, run_mode=opts.run_mode, mode=opts.mode)
+    open_trips = load_trips(opts.open_trips) if opts.open_trips else None
+    node = BoardTripsStub(trips, run_mode=opts.run_mode, mode=opts.mode,
+                          open_trips=open_trips, list_delay=opts.list_delay,
+                          list_reject=opts.list_reject, list_no_reply=opts.list_no_reply,
+                          list_wrong_epoch=opts.list_wrong_epoch)
     executor = SingleThreadedExecutor()
     executor.add_node(node)
     try:

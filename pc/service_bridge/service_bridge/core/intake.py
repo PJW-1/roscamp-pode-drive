@@ -135,7 +135,8 @@ def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceO
                 "INSERT INTO trip_item (trip_id, product_id, qty_ordered) VALUES (%s, %s, %s)",
                 (trip_id, line.product_id, line.qty))
         conn.execute("INSERT INTO trip_dispatch (trip_id) VALUES (%s)", (trip_id,))
-    # 6. 가용 재고 (R2): 잠금 순서(SB-05, 7001 → orders → trip → 원장 행)를 지키려고 주문 · 운반 건을
+    # 6. 가용 재고 (R2): 잠금 순서(SB-05, 7001 → orders → trip → 원장 행. 보고 트랜잭션은 그 앞에
+    # bridge_session을 공유로 잡는다(C-01), 접수는 잡지 않는다)를 지키려고 주문 · 운반 건을
     # 넣은 뒤 상품별 advisory 잠금(7003, product_id)을 상품 번호 순으로 잡고, 방금 넣은 운반 건까지 센
     # 가용이 0보다 작으면 되돌린다. 같은 상품을 노리는 다른 접수 · 반출은 이 잠금에서 기다렸다가
     # 이 주문까지 보고 판단한다. 상품 줄 FOR UPDATE를 쓰지 않는 까닭은 lock_products 설명(Q25-4 · G2)
