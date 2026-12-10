@@ -453,6 +453,73 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py judge
   - 회전이 나는 세 곳(출발 방향 맞추기 · 크게 꺾이는 곳 · 도착 방향 맞추기)을 보는 짧은 장면과 판 기준(판 전에 커밋).
   - **[사용자 확인]** main `ab591b4f`로 되돌림.
 
+## 7.5 MPPI A3 실물 판 (MPPI 세션의 V4s_two에서 A3가 통과일 때만)
+
+- 계획 · 시뮬과 다른 점: `exp/mppi-a3-real-2026-12-10`의 `docs/mppi_a3_real_plan_2026-12-10.md`. 판정 기준(판 전 고정): 같은 브랜치 `results/2026-12-10/mppi_a3_real/criteria.md`.
+- 작업 폴더: `A3=$WT/mppi-a3-real-1210`(그 브랜치). 로봇 pode2, 몸은 P-1 (0.12, 0.10, 북쪽).
+- V4s_two가 미달이거나 판정 못 함이면 이 절 전체를 건너뛴다.
+
+### 7.5.1 [사용자 확인] pode2에 A3 배포
+
+```bash
+A3=$WT/mppi-a3-real-1210; A3C=$(git -C $A3 rev-parse --short=8 HEAD); echo "배포할 커밋 $A3C"
+ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT'   # 배포 전 표식: ab591b4f여야 한다(적어 둔다)
+{ pode_down $P2 \
+  && [ -z "$(git -C $A3 status --porcelain)" ] \
+  && $A3/tools/real_pode/deploy.sh $P2 \
+  && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
+  && ssh $P2 "echo $A3C > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+  && $RB/tools/real_pode/kit_check.sh $P2 $A3; } || echo "멈춤: pode2 A3 배포 · 빌드 · 확인 중 한 단계가 실패했다(pode2는 main도 A3도 아닐 수 있다. 7.5.5로 되돌린다)"
+ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp && ls $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/mppi_a3.yaml && grep -c MPPI_A3 ~/nav2fleet_real/start.sh'
+```
+
+- 확인할 출력: `판정: 스택 없음`, `kit_check.sh`의 `같음: 로봇 소스 = <A3C>`(패키지 목록에 `pode/pode_delay_comp`가 들어 있다), 경로 두 줄과 0보다 큰 수 한 줄.
+
+### 7.5.2 판 전
+
+1. 시연 카트(0.12 × 0.10 × 0.25 m)를 놓는다. map x 0.799 ~ 0.919, y 0.264 ~ 0.364(가운데 (0.859, 0.314))다. 0.12 m 면을 x 방향으로, 남쪽 서쪽 진열대(W) 남쪽 면에 붙이고, 진열대 양 끝에서 0.095 m씩 안쪽에 둔다. 남은 틈(카트 남쪽 면 ~ 남쪽 벽)은 0.264 m다.
+2. pode2 몸을 P-1에 북쪽으로 둔다. 디스커버리 서버(1.3절)가 떠 있어야 한다.
+3. 온도: `ssh $P2 vcgencmd measure_temp`가 70 °C 이하여야 한다(넘으면 스크립트가 띄우지 않는다. 식힌 뒤 다시).
+4. 명령 순서만 본다: `DRY=1 $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh | less`
+
+### 7.5.3 판 (어림 25 ~ 30분: 구간 31개, 고르기, 띄우기 · 내리기)
+
+```bash
+jlog "== START a3_1210 $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 cat ~/nav2fleet_ws/src/SOURCE_COMMIT)"
+$A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$?"
+```
+
+- 접촉이 보이면 그 터미널에서 Ctrl+C로 끊는다(정리 단계가 RPP로 되돌리고 내린다). 접촉은 다리 번호와 함께 알려 준다. 판정의 접촉은 이 값으로 센다.
+- 한 구간이라도 SUCCEEDED가 아니면 스크립트가 멈추고 정리한다. 다시 돌릴지는 사용자가 정한다.
+- 기록: 구간 기록 `$A3/results/2026-12-10/mppi_a3_real/runs/`, 가져온 bag · CPU · launch 로그 `$A3/results/2026-12-10/mppi_a3_real/robot/`.
+
+### 7.5.4 시작 판정 (판 뒤, 오늘 규칙)
+
+```bash
+L=$(ls -t $A3/results/2026-12-10/mppi_a3_real/robot/launch_*.log | head -1); echo "$L"
+python3 $RB/tools/real_pode/start_judge.py "$L" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
+jlog "== CELL a3_1210 pode2 IDLE=<스크립트가 IDLE을 보고 다리를 시작했으면 0, 아니면 1> JUDGE=$j"
+```
+
+### 7.5.5 [사용자 확인] pode2를 main `ab591b4f`로 되돌리기 (판이 끝나거나 그만둔 뒤 바로)
+
+```bash
+{ pode_down $P2 \
+  && [ "$(git -C $WT/rw-main rev-parse --short=8 HEAD)" = ab591b4f ] \
+  && [ -z "$(git -C $WT/rw-main status --porcelain)" ] \
+  && $WT/rw-main/tools/real_pode/deploy.sh $P2 \
+  && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
+  && ssh $P2 "echo ab591b4f > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
+  && ssh $P2 'rm -f ~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params/mppi_a3.yaml' \
+  && $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 main 되돌리기가 한 단계에서 실패했다. 위 출력을 보고 처음부터 다시 한다(pode2는 아직 main이 아닐 수 있다)"
+ssh $P2 'ls ~/nav2fleet_ws/src/pode/pode_nav_config/params/mppi_a3.yaml ~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params/mppi_a3.yaml 2>&1; grep -c MPPI_A3 ~/nav2fleet_real/start.sh'
+```
+
+- 확인할 출력: `판정: 스택 없음`, `같음: 로봇 소스 = ab591b4f`, `ls` 두 줄 모두 `No such file`, 마지막 수 `0`.
+- `colcon build`는 소스에서 사라진 파일을 설치 폴더에서 지우지 않는다(12-10 라티스 되돌리기에서 `params/lattice` json 4개가 남았다). 그래서 `mppi_a3.yaml` 설치본을 손으로 지운다.
+- main `deploy.sh`는 `pode_delay_comp`를 보내지 않으므로 이 브랜치의 `pode_delay_comp` 소스 · 설치본은 남는다. main은 그것을 쓰지 않는다(12-03 G 묶음 뒤에도 옛 소스가 남아 있었다).
+- 되돌리기: 없다(이것이 되돌리기다).
+
 ## 8. 하루 끝 확인
 
 ```bash
@@ -526,3 +593,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 새벽(Codex 2차 재검토 뒤, 지적 2건 모두 확인): `judge_sum`은 그 이름의 `START` 줄이 있어야 칸을 센다. `round5` · `swap1`은 `judge.log`에 `START` · `CELL`을 쓰지 못하면 멈춘다(`jlog`).
 - 2026-12-10 오후(학원, 사용자 지시): `pode_down`이 `stop.sh` · `bag_record.sh stop` 뒤 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 pid 파일 그룹이 살아 있음) 신호를 더 보내지 않고 3 s마다 `pode_ps`로 최대 30 s 더 본 뒤, 그래도 남으면 실패한다. 4절 자리 바꿈 세 판 모두 pid 파일 그룹의 `joint_state_publisher`가 로봇 `stop.sh`의 20 s 대기를 넘겨 남았다가 곧 스스로 끝나, 내리기 확인이 실패로 서던 것이다. 로봇의 `stop.sh`는 바꾸지 않았다.
 - 2026-12-10 오후(Codex 검토 뒤, 지적 3건 중 2건 고침): 그룹 줄은 끝 코드 3일 때만 본다(줄을 찍은 뒤 ssh가 끊겨도 기다리던 것). 다시 보는 조회는 남은 시간을 시간 제한으로 써서 모두 30 s 안에 끝낸다(마지막 조회가 최대 20 s 더 걸려 늦은 0을 받을 수 있던 것). 옛 pid 번호를 다른 프로세스가 다시 쓴 경우에도 기다리지만, 0은 다시 본 조회가 `스택 없음`일 때만 나오므로 고치지 않았다.
+- 2026-12-10 오후(학원, 사용자 지시): 7.5절 MPPI A3 실물 판 실행 순서(배포 [사용자 확인] → 판 → main 되돌림 [사용자 확인]). V4s_two에서 A3가 통과일 때만 돈다.
