@@ -191,11 +191,12 @@ class ReportQueue:
         if kind == HELLO:
             self._epoch = epoch
         elif kind == TRIP and isinstance(request.origin, ReportOrderCmd):
-            # 브리지가 받은 끝 상태는 take_applied로 꺼내 주고, LATE_REPORT가 아니면
-            # (끝 상태 · HELD를) central에 알림
-            if request.origin.status in _FINAL:
+            # 브리지가 받은 끝 상태는 take_applied로 꺼내 준다. 끝 상태가 LATE_REPORT면
+            # central에 보내지 않고, 그 밖(HELD 포함)은 central에 알림
+            is_final = request.origin.status in _FINAL
+            if is_final:
                 self._applied.append((request.origin.order_id, reason))
-            if reason != LATE_REPORT:
+            if not (is_final and reason == LATE_REPORT):
                 self._put(ORDER, slot_id[1], request.origin)
         if slot.waiting is None:
             del self._slots[slot_id]  # 할 일이 없는 칸은 지움. 다음 보고가 오면 새로 만듦

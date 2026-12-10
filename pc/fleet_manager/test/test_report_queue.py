@@ -426,10 +426,11 @@ def _final_answered(q, result, status=SHIPPED):
     q.answer(t.key, 1.0, True, reason=result)
 
 
+@pytest.mark.parametrize("status", [SHIPPED, PARTIAL, CANCELED])
 @pytest.mark.parametrize("result", ["APPLIED", "DUPLICATE", "LATE_REPORT", ""])
-def test_an_accepted_final_report_is_handed_out_once(result):
+def test_an_accepted_final_report_is_handed_out_once(result, status):
     q = ready_queue()
-    _final_answered(q, result)
+    _final_answered(q, result, status)
     assert q.take_applied() == [("T-1", result)]
     assert q.take_applied() == []
 
@@ -463,3 +464,12 @@ def test_held_and_progress_reports_are_not_handed_out():
     for s in q.due(1.0, READY):
         q.answer(s.key, 1.0, True, reason="APPLIED")
     assert q.take_applied() == []
+
+
+def test_a_held_report_answered_late_still_goes_to_central():
+    q = ready_queue()
+    q.add(ReportOrderCmd("T-1", "pode1", HELD, {}, {"A": 1}, "", HOLD_ROBOT_FAULT))
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, True, reason="LATE_REPORT")
+    [o] = q.due(1.1, READY)
+    assert o.kind == ORDER
