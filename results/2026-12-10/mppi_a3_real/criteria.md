@@ -83,7 +83,7 @@
 - 휘청임: 10.2절 정의(넘김 뒤 2.0 s 동안 명령 w의 부호가 바뀐 수).
 - "Control loop missed its desired rate" 경고 수: launch 로그, 구간 창마다.
 - 계산 시간: MPPI 블록 `compute_ms`의 p50 · p95 · 최대 · 50 ms 초과 수(`tools/mppi_timing/timing_report.py`).
-- keeper가 길을 바꿈(판마다 요약에 적는다): `/pode2/plan_keep/decision` 판단 가운데 `had_kept`와 `took_new`가 모두 참이고, 까닭이 새 goal(`goal_changed`)이 아닌 판단이다. 구간마다 그 수, 판단(`verdict`) · 까닭(`why`), goal을 보낸 뒤 걸린 시간을 적는다.
+- keeper가 길을 바꿈(판마다 요약에 적는다): `/pode2/plan_keep/decision` 판단 가운데 `took_new`가 참이고 `verdict`가 `blocked` · `shorter` · `silent` · `off` 가운데 하나인 판단이다. `same`(같은 길의 새 계획)과 `fresh`(새 goal이나 지킬 길이 없음)는 길을 바꾼 것이 아니므로 세지 않는다. 구간마다 그 수, 판단(`verdict`) · 까닭(`why`), goal을 보낸 뒤 걸린 시간을 적는다.
   - **출발 직후:** 그 구간 goal을 보낸 뒤, 로봇(AMCL)이 출발 자리에서 0.05 m 넘게 움직이기 전에 나온 바꿈이다. 시뮬 V4s_hall에서 본 경우(goal 뒤 1.1 ~ 2.1 s, 출발점에서 제자리 회전하는 동안 `blocked`)가 여기에 든다.
 - 전역 경로 통로: 카트 다리마다 `/pode2/plan` · `/pode2/plan_kept`가 카트 x 범위에서 지나는 통로(남쪽 · 가운데)와 그것이 바뀐 횟수, 같은 창의 keeper 판단(`/pode2/plan_keep/decision`) 줄. 카트가 남쪽 통로에만 있어 전역 경로가 두 통로를 오가는지 보려는 것이다.
 - 칸마다 확인한 파라미터: `runs/params_<TAG>.csv`(controller 목록, MPPI 블록 풀림 문턱 · 회전 가속, 트리, 계획기 플러그인, 조각 파일, 해석적 확장 길이, 전역 padding · 몸 모양).
