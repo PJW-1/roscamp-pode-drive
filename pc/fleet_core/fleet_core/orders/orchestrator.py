@@ -1,10 +1,9 @@
 # ---- OrderOrchestrator: 주문판을 받아 로봇에 주문을 묶고 진행하는 자리 ----
 """주문 처리. 주문판 처리, 배정 응답, 채우기 · 출고 · 교환 step, 팔 보고(`on_arm_report`: 결과 ·
 진행 · 일시 중지 · 재시작 · 팔 고장 · 작업대 막힘), 조회(`order_of` · `robot_view`)가 채워져 있다.
-강제 출고(팔 고장 보류만. `on_force_ship`), 치움(`on_robot_removed`), 다시 투입
-(`on_robot_reinstated`)도 채워져 있다.
-격리(`on_robot_isolated`)와 Pode 장애(ROBOT_FAULT) 보류의 강제 출고는 2차 범위(설계 2절
-"범위 밖", 로드맵 #15)라 몸통이 비어 있다.
+강제 출고(`on_force_ship`. 로봇에서 떨어진 보류에는 보고만 냄, orders/recovery.py), 치움
+(`on_robot_removed`), 다시 투입(`on_robot_reinstated`)도 채워져 있다.
+격리(`on_robot_isolated`)는 2차 범위(설계 2절 "범위 밖", 로드맵 #15)라 몸통이 비어 있다.
 서비스 정지(`run_mode == "PAUSE"`, 설계 4.8)에서는 이미 묶인 주문만 끝까지 진행하고
 새 일(작업대 호출 · 묶기 · 빈 바구니 받으러 가기)은 막는다(`service_paused`).
 흐름은 같은 폴더의 pseudocode.md에 있다.
@@ -25,7 +24,6 @@ from fleet_core.common.commands import (
     REJECT_INVALID_REQUEST,
     REJECT_NOT_READY,
     REJECT_ORDER_STATE,
-    FORCE_ROBOT_FAULT,
     FORCE_UNKNOWN_ORDER,
     FORCED_PARTIAL,
     GATE_MODE_SWITCH,
@@ -173,6 +171,9 @@ class OrderOrchestrator(OrderRecovery):
         # 로봇에서 떨어진 보류(설계 5-1): 주문 id -> _DetachedHold(품목별 주문 · 담은 · 뺀 · uncertain 수).
         # 치움(on_robot_removed)이 담은 것이 있는 주문을 Pode에서 떼며 넣는다.
         self._detached = {}
+        # 재시작 · 모드 전환 뒤 되살린 떨어진 보류의 id(설계 5-2 2번, on_recover가 채움). 버튼 보고의 답이
+        # LATE_REPORT면 이 보류만 풀지 않는다(5-2 6번).
+        self._revived: set[str] = set()
         # 재배정 대기(C-04, H-6): 로봇에서 뗀 주문 id -> 떼어 낸 주문 기록(items · placed 그대로).
         # 끝나지 않은 주문이라 central 주문판에 남으므로 _waiting_orders에서 따로 뺀다. 메모리에만
         # 있어 fleet을 다시 켜면 사라진다(되살리기는 RQ-F1).
@@ -505,31 +506,28 @@ class OrderOrchestrator(OrderRecovery):
 
         order_id: 주문 id(문자열).
         돌려주는 값: (받아들였는지, 거절 사유). 거절 사유는 commands의 FORCE_* 가운데 하나.
-        담는 중 보류에 담은 것이 없으면 거절한다(FORCE_NOT_HELD, C-04 P1-3).
-        낼 수 있는 출력: ArmResetCmd, DispatchCmd, ReportTripCmd.
+        담는 중 보류에 담은 것(담은 수 + uncertain)이 없으면 거절한다(FORCE_NOT_HELD, C-04 P1-3).
+        로봇에서 떨어진 보류(`_detached`, 치움 · 격리 · 되살림)는 끝 보고만 낸다(설계 5-1 · 5-2 9번).
+        낼 수 있는 출력: ArmResetCmd, DispatchCmd, ReportTripCmd, ReportOrderCmd.
         """
         if self._recovering():
             return False, REJECT_NOT_READY
+        if order_id in self._detached:
+            return self._detached_command("force_ship", order_id)[:2]
         # pseudocode 5장: 보류 목록에 없으면 거절. 주문판이나 로봇에 있으면 NOT_HELD, 없으면 UNKNOWN.
         hold = self._holds.get(order_id)
         if hold is None:
-            if order_id in self._detached:
-                # 로봇에서 떨어진 보류(치움): 보고만 내는 버튼 길은 아직 없어 거절한다(설계 5-1).
-                return False, FORCE_ROBOT_FAULT
-            known = (order_id in self._detached
-                     or any(o.order_id == order_id for o in self._board)
+            known = (any(o.order_id == order_id for o in self._board)
                      or any(r.order is not None and r.order.order_id == order_id
                             for r in self._robots.values()))
             return False, FORCE_NOT_HELD if known else FORCE_UNKNOWN_ORDER
-        robot, reason = hold
-        if reason == HOLD_ROBOT_FAULT:
-            return False, FORCE_ROBOT_FAULT
+        robot, _reason = hold
         rec = self._robots.get(robot)
         # 격리 검사는 격리 처리(#15)가 들어오면 여기에 더한다(지금 기록에는 격리 표시가 없다).
         if (rec is None or not rec.held or rec.order is None or rec.order.order_id != order_id
                 or rec.stage not in (FILLING, SWAPPING)):
             return False, FORCE_NOT_HELD
-        if rec.stage == FILLING and sum(rec.order.placed.values()) == 0:
+        if rec.stage == FILLING and _count(rec.order.placed, rec.order.uncertain) == 0:
             # 담은 것이 없으면 거절하고 보류를 그대로 둔다. 관리자 0개는 바구니 · 쥔 상품 확인
             # 창이 있는 force_partial(재배정 대기)로 모은다(C-04 P1-3, H-6). 그 전에는 취소였다.
             return False, FORCE_NOT_HELD
@@ -542,22 +540,28 @@ class OrderOrchestrator(OrderRecovery):
         return True, ""
 
     def on_trip_command(self, command, trip_id, mark_missing) -> tuple[bool, str, str]:
-        """관리자 운반 건 명령(설계 4.7). force_partial · abort_trip · resume_fill만 받는다.
+        """관리자 운반 건 명령(설계 4.7). force_partial · abort_trip · resume_fill · requeue_trip만 받는다.
 
         force_partial(관리자): 담은 것이 있으면 FORCED_PARTIAL 일부 출고, 0개면 재배정 대기(H-6).
         abort_trip(개발자 강제 종료, U-02): 담은 것이 있으면 OPERATOR_ABORT 일부 출고, 0개면
         OPERATOR_ABORT 취소. 재배정 대기 건도 받아 로봇 명령 없이 취소한다.
         resume_fill(C-03 설계 4-1): 재배정 대기와 Pode 작업대 대기만 받는다. mark_missing이 빈 값이면
         [담기 재개], 있으면 [보충 불가](_resume_fill).
+        로봇에서 떨어진 보류(`_detached`)의 force_partial · requeue_trip은 보고만 낸다(설계 5-1,
+        `_detached_command`). requeue_trip은 이 보류만 받는다.
         돌려주는 값: (받아들였는지, 거절 코드, 까닭). 응답은 곧바로 하고 팔 · Pode 동작을 기다리지
         않는다(IR-60). HELD(FLEET_RESTART)는 이 처리기가 모르는 건이라 거절한다(Q9, 로드맵 #16).
         낼 수 있는 출력: ArmDropCmd, ArmResetCmd, ReportTripCmd, ReportOrderCmd, ReleaseCmd,
         DispatchCmd.
         """
-        if command not in ("force_partial", "abort_trip", "resume_fill"):
+        if command not in ("force_partial", "abort_trip", "resume_fill", "requeue_trip"):
             return False, FORCE_NOT_IMPLEMENTED, "주문 쪽 미구현"
         if self._recovering():
             return False, REJECT_NOT_READY, "recovering after a fleet restart"
+        if command in ("force_partial", "requeue_trip") and trip_id in self._detached:
+            return self._detached_command(command, trip_id)
+        if command == "requeue_trip":
+            return self._requeue_unknown(trip_id)
         if command == "resume_fill":
             return self._resume_fill(trip_id, mark_missing)
         abort = command == "abort_trip"
@@ -837,12 +841,14 @@ class OrderOrchestrator(OrderRecovery):
         return True, "", "no order"
 
     def on_report_applied(self, order_id, result) -> None:
-        """브리지가 끝 보고를 받았을 때 부른다(report_queue.take_applied). result는 판단에 쓰지 않는다.
+        """브리지가 끝 보고 · RECEIVED 보고를 받았을 때 부른다(report_queue.take_applied).
 
-        어느 값이든 승인이다(APPLIED · DUPLICATE · LATE_REPORT). 수동 출고를 기다리던 Pode면 비우고
-        ManualShipReleaseCmd를 한 번 낸다.
+        먼저 떨어진 보류의 버튼 보고인지 본다(`_detached_applied`: 되살린 보류만 result를 가림).
+        그 밖은 result를 판단에 쓰지 않고 어느 값이든 승인이다(APPLIED · DUPLICATE · LATE_REPORT).
+        수동 출고를 기다리던 Pode면 비우고 ManualShipReleaseCmd를 한 번 낸다.
         낼 수 있는 출력: ManualShipReleaseCmd, DispatchCmd, CancelDispatchCmd(_match_calls가 열린 호출을 맞출 때).
         """
+        self._detached_applied(order_id, result)
         for last in self._last_final.values():
             if last.order_id == order_id:
                 last.acked = True

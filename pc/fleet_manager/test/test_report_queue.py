@@ -466,6 +466,25 @@ def test_held_and_progress_reports_are_not_handed_out():
     assert q.take_applied() == []
 
 
+@pytest.mark.parametrize("result", ["APPLIED", "DUPLICATE", "LATE_REPORT"])
+def test_an_accepted_received_report_is_handed_out_once(result):
+    q = ready_queue()
+    q.add(ReportTripCmd("T-1", "", "RECEIVED", {}, {"A": 1}))
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, True, reason=result)
+    assert q.take_applied() == [("T-1", result)] and q.take_applied() == []
+    assert q.due(1.1, READY) == []  # central에 보내지 않음
+
+
+def test_a_failed_received_report_is_not_handed_out():
+    q = ready_queue()
+    q.add(ReportTripCmd("T-1", "", "RECEIVED", {}, {"A": 1}))
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, False, reason="")
+    assert q.take_applied() == []
+    assert [s.kind for s in q.due(3.0, READY)] == [TRIP]
+
+
 def test_a_held_report_answered_late_still_goes_to_central():
     q = ready_queue()
     q.add(ReportOrderCmd("T-1", "pode1", HELD, {}, {"A": 1}, "", HOLD_ROBOT_FAULT))

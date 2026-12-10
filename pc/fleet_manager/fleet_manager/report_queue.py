@@ -7,6 +7,8 @@
 - 켜지면 Hello부터. epoch를 받기 전에는 ReportTrip · ReportOrder를 내보내지 않는다(F-06).
 - ReportTripCmd는 ReportTrip 하나. ReportOrderCmd(끝 상태 · HELD)는 먼저 ReportTrip으로
   브리지에 알리고, 그 보고가 accepted=true를 받은 뒤에야 ReportOrder로 central에 보낸다(F-10).
+- 브리지가 받은 끝 보고의 답은 take_applied로 주문 코어에 넘긴다. RECEIVED 보고의 답도 take_applied로
+  넘긴다(되살린 보류 [접수됨으로 되돌림] 승인, C-01). HELD · 진행 보고는 넘기지 않는다.
 - 관리 명령 결과(ReportCommand)는 request_id마다 칸 하나. 역시 epoch가 생긴 뒤에만 내고,
   답 없음 · accepted=false면 포기 없이 다시 보낸다. 동시 한도(IR-41)에는 세지 않고 report_n도
   늘리지 않는다. 잠정 결과(UNCONFIRMED)를 보내는 중에 최종 결과가 오면 기다리는 자리에 두었다가
@@ -24,7 +26,15 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from fleet_core.common.commands import CANCELED, HELD, PARTIAL, SHIPPED, ReportOrderCmd
+from fleet_core.common.commands import (
+    CANCELED,
+    HELD,
+    PARTIAL,
+    SHIPPED,
+    TRIP_RECEIVED,
+    ReportOrderCmd,
+    ReportTripCmd,
+)
 
 from fleet_manager.goal_tracker import _factor
 
@@ -113,7 +123,7 @@ class ReportQueue:
         self._next_key = 0
         self._slots: dict[tuple, _Slot] = {(HELLO, ""): _Slot(HELLO, sending=boot_id)}
         self._requests: dict[int, _Request] = {}
-        self._applied: list[tuple[str, str]] = []  # 브리지가 받은 끝 보고 (order_id, result)
+        self._applied: list[tuple[str, str]] = []  # 브리지가 받은 끝 · RECEIVED 보고 (order_id, result)
 
     @property
     def epoch(self) -> int | None:
@@ -198,6 +208,11 @@ class ReportQueue:
                 self._applied.append((request.origin.order_id, reason))
             if not (is_final and reason == LATE_REPORT):
                 self._put(ORDER, slot_id[1], request.origin)
+        elif (kind == TRIP and isinstance(request.origin, ReportTripCmd)
+              and request.origin.status == TRIP_RECEIVED):
+            # 접수됨으로 되돌린 보고의 답도 넘긴다(떨어진 보류 requeue_trip의 승인, C-01).
+            # 운반 건 보고라 central에는 보내지 않는다(지금과 같음)
+            self._applied.append((request.origin.trip_id, reason))
         if slot.waiting is None:
             del self._slots[slot_id]  # 할 일이 없는 칸은 지움. 다음 보고가 오면 새로 만듦
         if kind == ORDER and accepted is False:
@@ -205,8 +220,9 @@ class ReportQueue:
         return None
 
     def take_applied(self) -> list[tuple[str, str]]:
-        """브리지가 받아 준(accepted=true) 끝 보고의 (order_id, result)를 받은 순서로 돌려주고 비운다.
-        result는 ReportTrip 답의 reason 그대로(빈 값 포함). HELD · 진행 보고는 넣지 않는다."""
+        """브리지가 받아 준(accepted=true) 끝 보고 · RECEIVED 보고의 (order_id, result)를 받은 순서로
+        돌려주고 비운다. result는 ReportTrip 답의 reason 그대로(빈 값 포함). HELD · 진행 보고
+        (ASSIGNED · FILLING · FILLING_PAUSE · TRANSPORTING)는 넣지 않는다."""
         out, self._applied = self._applied, []
         return out
 

@@ -7,13 +7,13 @@
 동작 기준은 설계 v2.4(주문 보류, 2026-11-19)다. 2026-12-09(C-03)에 `resume_fill` · 뺀 수 이어받기 · 0개 인식 부족 재배정 대기 · `RECOGNITION_SHORT`를 더했다. 보고 상태 가운데 끝은 SHIPPED, PARTIAL, CANCELED 셋이다.
 HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 다시 배정하지 않는다.
 - `ARM_FAULT` 보류: 주문이 로봇에 묶인 채로 운영자의 강제 출고나 치움을 기다린다.
-- `ROBOT_FAULT` 보류: 주문은 로봇에서 이미 떨어졌고 강제 출고도 거절한다. 주문판에서 그 id가 빠질 때까지 보류로 남는다.
+- `ROBOT_FAULT` 보류: 주문은 로봇에서 이미 떨어졌다(로봇에서 떨어진 보류 `_detached`). 관리자 버튼은 보고만 낸다(5장 "떨어진 보류의 버튼"). 주문판에서 그 id가 빠질 때까지 보류로 남는다.
 - 주문판에서 빠졌다가 같은 id로 다시 들어오면 보류 기록이 지워진 뒤라 새 주문처럼 배정될 수 있다.
 
 이 문서는 v2.4의 목표 동작이다. 1차는 주문판 처리, 작업대 호출 · 배정, 채우기, 출고 이동, 교환, 끝 상태 · 진행 보고, contract 1.0 팔 보고(일시 중지 · 재시작 · 작업대 막힘 · 늦은 결과 무시), ArmFault 보류(HELD), 서비스 정지를 구현한다.
 2026-12-02(PR-1)에 치움(`on_robot_removed`), 다시 투입(`on_robot_reinstated`), 강제 출고(`on_force_ship`, 팔 고장 보류만)를 더했다. 운반 건 명령(trip command)은 `contract.yaml` 0.9부터 `TripCommand`로 있고, 주문 쪽 입력 `on_trip_command`는 2026-12-08(C-04)에 더했다.
-아직 뼈대인 2차: 격리(`on_robot_isolated`), 늦은 결과의 수량 반영(ArmLate는 무시), Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고(로드맵 #15, D-20). 5장의 해당 부분이다.
-- `on_force_ship`은 `ARM_FAULT` 보류만 받고, `ROBOT_FAULT` 보류는 `NOT_READY`로 거절한다.
+아직 뼈대인 2차: 격리(`on_robot_isolated`), 늦은 결과의 수량 반영(ArmLate는 무시)(로드맵 #15, D-20). 5장의 해당 부분이다. 치움으로 생긴 Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고는 2026-12-10(C-01 ② · C-02)에 더했다.
+- `on_force_ship`은 로봇에 묶인 보류(`ARM_FAULT`)와 로봇에서 떨어진 보류(`_detached`, 치움으로 생긴 `ROBOT_FAULT` 포함)를 받는다. 떨어진 보류에는 끝 보고만 낸다(2026-12-10, C-01 ② · C-02, 5장 "떨어진 보류의 버튼").
 - 2026-12-08(C-04)에 재배정 대기(`_parked`, H-6 · U-02), 운반 건 명령 `on_trip_command`(`force_partial` · `abort_trip`)를 더했다. 5장의 "재배정 대기"와 "운반 건 명령" 줄이다. 재배정 대기 주문은 끝나지 않아 central 주문판에 남지만 `_waiting_orders`에서 빠져 다시 배정되지 않고, 주문판에서 id가 빠지면 `on_order_board`가 지운다. 메모리에만 있어 fleet을 다시 켜면 사라진다.
 
 ## 1. 바꾸면 안 되는 접점
@@ -162,16 +162,32 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 아니면 held = `ARM_FAULT`. 주문이 있으면 HELD(`ARM_FAULT`, reason) 보고를 한다. 주문은 로봇에 묶인 채로 둔다.
   - 출고 보고 뒤 빈 바구니를 넣다가 고장 나면 주문이 없으므로 Pode만 붙잡는다.
 - 강제 출고 `on_force_ship(order_id) -> (accepted, reason)` (운영자가 `/fleet/force_ship`을 부르면 manager를 거쳐 온다):
-  - 로봇에서 떨어진 보류(`_detached`)는 아직 `ROBOT_FAULT`(`NOT_READY`)로 거절한다(보고만 내는 버튼 길은 C-01 설계 5-1).
+  - 로봇에서 떨어진 보류(`_detached`)면 아래 "떨어진 보류의 버튼"의 `force_ship` 줄로 간다.
   - 보류 목록에 없으면 거절. 주문판이나 로봇에 있는 주문이면 `NOT_HELD`, 없으면 `UNKNOWN_ORDER`.
-  - 사유가 `ROBOT_FAULT`면 `ROBOT_FAULT`로 거절한다.
   - 로봇이 격리됐거나, held가 아니거나, 그 주문이 더는 로봇에 없거나, stage가 FILLING·SWAPPING이 아니면 `NOT_HELD`로 거절한다.
   - 받아들이면 보류 목록에서 빼고 held를 지운다.
-    - FILLING이고 담은 것이 없으면 아무것도 바꾸지 않고 `ORDER_STATE`(`FORCE_NOT_HELD`)로 거절하며 보류를 그대로 둔다(2026-12-08, C-04 P1-3. 관리자 0개는 바구니 · 쥔 상품 확인 창이 있는 `force_partial`의 재배정 대기로 모음. 그 전에는 취소(`OPERATOR_ABORT`, Q-27 2026-12-05)였고, 더 전에는 `ReportTrip(RECEIVED)`로 접수됨으로 되돌렸음, Q-03).
+    - FILLING이고 담은 것(담은 수 + `uncertain`)이 없으면 아무것도 바꾸지 않고 `ORDER_STATE`(`FORCE_NOT_HELD`)로 거절하며 보류를 그대로 둔다(2026-12-08, C-04 P1-3. 관리자 0개는 바구니 · 쥔 상품 확인 창이 있는 `force_partial`의 재배정 대기로 모음. 그 전에는 취소(`OPERATOR_ABORT`, Q-27 2026-12-05)였고, 더 전에는 `ReportTrip(RECEIVED)`로 접수됨으로 되돌렸음, Q-03).
     - FILLING이고 담은 것이 있으면 4단계 마무리를 하고 출고로 간다(5단계).
     - SWAPPING이면 `ArmResetCmd(robot)`. 다음 `step`에서 교환을 다시 묻는다.
   - 돌려주는 값은 `(True, "")` 또는 `(False, 사유)`. 사유 상수는 commands의 `FORCE_*`다.
-- 운반 건 명령 `on_trip_command(command, trip_id, mark_missing) -> (accepted, code, why)` (`/fleet/force_partial` · `/fleet/abort_trip` · `/fleet/resume_fill`. 다른 이름은 `NOT_IMPLEMENTED`):
+- 떨어진 보류의 버튼 (`_detached`에 있는 건, 설계 C-01 5-1 · 5-2 4 · 6 · 9번, `orders/recovery.py`의 `_detached_command`):
+  - 보고만 낸다. `_finish_fill` · `_start_outbound` · `ArmResetCmd` · `ReleaseCmd` · `DispatchCmd`를 내지 않는다(떼어 낸 뒤에는 바구니 · 팔 상태를 모름). 바구니 실물은 관리자가 처리하고 Pode는 [다시 투입]으로 푼다.
+  - 주문 코어는 보류 직전 상태를 모르므로 담은 수 `n = 담은 수 + uncertain`만 본다.
+
+    | 명령 | 받는 때 | 내는 것 | 답을 기다리는 상태(`pending`) |
+    |---|---|---|---|
+    | `force_ship` | `n >= 1` | `ReportOrderCmd(id, 원래 로봇, 남은 것(주문 − 담음) 없으면 SHIPPED 아니면 PARTIAL, 담음, 주문 − 담음, "force_ship")`, 끝 사유 없음 | 그 상태 |
+    | `force_partial` | `n >= 1` | `ReportOrderCmd(id, 원래 로봇, PARTIAL, 담음, 주문 − 담음, "force_partial", 끝 사유 FORCED_PARTIAL)` | `PARTIAL` |
+    | `requeue_trip` | `n == 0` | 로봇 없는 `ReportTrip(RECEIVED, 확정된 뺀 수)` | `RECEIVED` |
+
+  - 표와 맞지 않거나 이미 답을 기다리는 중(`pending`이 있음, 두 번 누름 · 재전송)이면 `ORDER_STATE`로 거절하고 아무것도 내지 않는다.
+  - `requeue_trip`은 떨어진 보류만 받는다. 그 밖에 주문판 · 로봇 · 로봇에 묶인 보류 · 재배정 대기에 있는 건은 `ORDER_STATE`, 모르는 건은 `NOT_FOUND`.
+  - 풀리는 때(`on_report_applied`가 맨 앞에서 `_detached_applied`를 부름): 버튼이 낸 보고의 답이 오면 `_detached`에서 빼고 `_revived`에서도 뺀다. 끝 보고였으면 최종 집합에 넣고 SHIPPED · PARTIAL이면 `shipped`를 올린다. RECEIVED였으면 확정된 뺀 수를 `_carry_missing`에 두어 다시 묶일 때 이어 간다. 그 뒤 호출을 다시 맞춘다(다시 배정).
+    - 되살린 보류(`_revived`)는 답이 `APPLIED` · `DUPLICATE`일 때만 푼다. `LATE_REPORT`(빈 값 포함)면 보류를 그대로 두고 최종 집합에 넣지 않으며 `pending`만 비워 다시 누를 수 있게 한다(5-2 6번).
+    - 치움 · 격리 보류(되살린 것 아님)는 어느 답이든 푼다(C-05 수동 출고와 같은 규칙).
+    - `report_queue.take_applied`는 끝 보고와 RECEIVED 보고의 답을 넘긴다. HELD · 진행 보고는 넘기지 않는다.
+- 운반 건 명령 `on_trip_command(command, trip_id, mark_missing) -> (accepted, code, why)` (`/fleet/force_partial` · `/fleet/abort_trip` · `/fleet/resume_fill` · `/fleet/requeue_trip`. 다른 이름은 `NOT_IMPLEMENTED`):
+  - `force_partial` · `requeue_trip`이고 떨어진 보류(`_detached`)면 위 "떨어진 보류의 버튼"으로 간다.
   - `abort_trip`이고 재배정 대기 목록에 있으면 `_cancel_parked`: 로봇이 없으므로 `ArmResetCmd` · `ReleaseCmd` 없이 `ReportOrderCmd(CANCELED, 끝 사유 OPERATOR_ABORT)`만 내고 최종 집합에 넣는다. 받아들인다.
   - 그 밖에는 이 주문을 묶은 로봇을 찾는다. 없으면 주문판에 있으면 `ORDER_STATE`, 아니면 `UNKNOWN_ORDER`. 재배정 대기 건의 `force_partial`도 여기서 로봇이 없어 `ORDER_STATE`로 거절된다.
   - 보류(`ARM_FAULT`)이고 교환 중이면 팔만 `ArmResetCmd`하고 다음 `step`에서 교환을 다시 묻는다. 끝은 담은 수와 상관없이 일부 출고(`force_partial`은 `FORCED_PARTIAL`, `abort_trip`은 `OPERATOR_ABORT`).
