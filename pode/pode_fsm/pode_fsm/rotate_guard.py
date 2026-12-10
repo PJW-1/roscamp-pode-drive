@@ -501,6 +501,7 @@ class RotateGuard:
         x, y, yaw = (float(v) for v in pose[:3])
         while fx.ends and math.dist((x, y), fx.ends[0]) < _PIECE_MIN_M:
             fx.ends.pop(0)
+            fx.aims = 0  # 다음 조각의 AIM 수는 처음부터
         if not fx.ends:
             return self._go_done(g, now, pose)
         end = fx.ends[0]

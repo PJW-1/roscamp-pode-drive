@@ -567,6 +567,17 @@ def test_aims_that_never_settle_on_a_piece_hold_blocked():
     assert not paths(cmds) and logs(cmds, "why=aim_unsettled") and fsm.state() == BLOCKED
 
 
+def test_the_aim_count_starts_again_on_a_skipped_to_piece():
+    # Codex 재검토(12-11): 돌다 조각 끝에 닿아 그 조각을 건너뛰면 다음 조각의 AIM 수는 0부터다
+    fsm, near, cart, _ = bent_fix()
+    fsm._active.fix.aims = 2  # 앞 조각에서 이미 두 번 돈 것으로 둔다
+    g = fsm._active
+    g.fix.ends = [(1.25, 0.30), BEND, (1.30, 0.45)]
+    g.fix.held = False
+    cmds = real(fsm._next_piece(g, 1.3, (1.25, 0.30, math.pi / 2), after_aim=True))
+    assert not logs(cmds, "aim_unsettled") and paths(cmds)
+
+
 def test_reaching_the_cap_from_hold_is_logged():
     # Codex 검토(12-11): no_spot로 선 뒤 다시 찾다 상한을 넘으면 why=max_fixes도 남긴다(3회차 기준에서 센다)
     boxed = seen([(0.90, 1.70, 0.43, 0.44), (0.90, 1.70, 0.60, 0.61)])
