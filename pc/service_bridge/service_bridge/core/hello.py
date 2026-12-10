@@ -97,8 +97,8 @@ def _hold_active(conn: psycopg.Connection, epoch: int) -> None:
     - ASSIGNED: RECEIVED로 되돌리고 robot_id를 비운다 (이력 사유 FLEET_RESTART, actor SYSTEM).
     - 로봇 없는 FILLING_PAUSE(재배정 대기): 잠그지도 바꾸지도 않는다.
     - 나머지(FILLING · 로봇 있는 FILLING_PAUSE · TRANSPORTING): HELD.
-    번호를 (새 epoch, 0)으로 두면 죽은 fleet의 옛 epoch 보고는 DUPLICATE로 걸러지고,
-    새 fleet의 첫 보고 (새 epoch, 1)부터 반영된다.
+    죽은 fleet의 옛 epoch 보고는 reports.py의 세대 막기(STALE_EPOCH)가 먼저 막는다.
+    번호를 (새 epoch, 0)으로 두면 새 fleet의 첫 보고 (새 epoch, 1)부터 반영된다.
     잠금은 bridge_session → 주문(order_id 순) → trip(trip_id 순). 원장에 쓰지 않아 7001은 없다.
     """
     # 주문을 잠그는 사이 다른 트랜잭션이 새로 ACTIVE로 만든 건이 있을 수 있다.
@@ -149,4 +149,4 @@ def _hold_active(conn: psycopg.Connection, epoch: int) -> None:
         log.warning("fleet 재시작: 배정됨 운반 건 %d개를 접수됨으로 되돌림 (epoch %d)",
                     reverted, epoch)
     if parked:
-        log.warning("fleet 재시작: 재배정 대기 운반 건 %d개는 그대로 (epoch %d)", parked, epoch)
+        log.warning("fleet 재시작: 재배정 대기 운반 건 (전체) %d개는 그대로 (epoch %d)", parked, epoch)

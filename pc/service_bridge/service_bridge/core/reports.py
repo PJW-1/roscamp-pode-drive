@@ -72,7 +72,7 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
         "WHERE trip_id = %s FOR UPDATE", (rep.trip_id,)).fetchone()
 
     # 3. 번호 비교 (SB-01): 같거나 작은 (epoch, n)은 아무것도 바꾸지 않고 DUPLICATE.
-    # 재전송이나 재시작 전의 늦은 보고다. 번호가 아직 없으면(NULL) 무엇보다 작다
+    # 같은 epoch 안의 재전송이다(옛 epoch 보고는 앞의 세대 막기가 이미 막았다). 번호가 아직 없으면(NULL) 무엇보다 작다
     if last_epoch is not None and (rep.epoch, rep.n) <= (last_epoch, last_n):
         return ReportOut(True, "DUPLICATE")
 

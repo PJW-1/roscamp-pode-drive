@@ -211,12 +211,12 @@ def test_restart_logs_counts_by_kind(pool, conn, seeded, log_of):
     assert sorted(warns) == sorted([
         "fleet 재시작: 진행 중 운반 건 1개를 보류 (epoch 2)",
         "fleet 재시작: 배정됨 운반 건 1개를 접수됨으로 되돌림 (epoch 2)",
-        "fleet 재시작: 재배정 대기 운반 건 1개는 그대로 (epoch 2)"])
+        "fleet 재시작: 재배정 대기 운반 건 (전체) 1개는 그대로 (epoch 2)"])
     with log_of("service_bridge.core.hello", logging.WARNING) as caplog:
         caplog.clear()
         apply_hello(pool, HelloIn("fleet", "b3"), D())  # 보류 · 접수됨은 대상이 아니고 대기만 남음
     assert [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING] == [
-        "fleet 재시작: 재배정 대기 운반 건 1개는 그대로 (epoch 3)"]
+        "fleet 재시작: 재배정 대기 운반 건 (전체) 1개는 그대로 (epoch 3)"]
 
 
 def test_restart_without_trips_logs_no_warning(pool, conn, seeded, log_of):

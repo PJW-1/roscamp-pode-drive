@@ -10,7 +10,7 @@ T = TypeVar("T")
 
 # 다시 해서 풀릴 수 있는 것만: 40P01(교착) · 55P03(lock_timeout 초과) · 40001(직렬화 실패)
 # 40001: REPEATABLE READ인 목록 트랜잭션이 FOR SHARE로 기다린 줄을 Hello가 바꿔 커밋하면 나며,
-# 처음부터 다시 하면 새 번호를 본다. 지금 REPEATABLE READ는 board_trips._read뿐이다
+# 처음부터 다시 하면 새 번호를 본다. 지금 SET TRANSACTION REPEATABLE READ는 board_trips.py의 두 진입점 list_board_trips · list_open_trips에 있다
 _RETRYABLE = (errors.DeadlockDetected, errors.LockNotAvailable, errors.SerializationFailure)
 
 
