@@ -68,7 +68,8 @@ G0(판정할 수 없음): 필드 빠짐, `truth` · `cmd` · `states` · `footpr
 - **준비**:
   ```bash
   cd <roscamp-pode-drive 저장소> && git fetch origin
-  git worktree add ~/ros2camp/wt/person-model-gz origin/exp/person-model-gz-2026-12-10   # 이미 있으면 그 worktree에서 git pull
+  git worktree add --track -b exp/person-model-gz-2026-12-10 ~/ros2camp/wt/person-model-gz origin/exp/person-model-gz-2026-12-10
+  # 로컬 브랜치가 이미 있으면: git worktree add ~/ros2camp/wt/person-model-gz exp/person-model-gz-2026-12-10 (뒤에 git pull)
   ```
   ROS 2 Jazzy · Gazebo Harmonic, 있으면 `~/pinky_deps_ws/install/setup.bash`를 go.sh가 읽는다.
 - **한 번에(권장)**: `bash tools/person_model_gz/go.sh <CTL 폴더>` (CTL은 저장소 밖, 예 `~/ros2camp/person_model_gz_run/<날짜>`).
@@ -82,7 +83,8 @@ G0(판정할 수 없음): 필드 빠짐, `truth` · `cmd` · `states` · `footpr
   (앞 시도의 판도 같은 실패 두 번에 센다). "같은 실패 두 번"으로 멈춘 폴더에는 다시 돌리지 않는다(판정 보고만 다시 남기고 끝 코드 6).
 - **규칙**: 같은 기준이 한 칸에서 두 판 실패하면 판 전체를 멈추고 보고한다(끝 코드 6). main 병합 · 배포는 하지 않는다.
 - **지금 상태(12-10 21:13)**: 여섯째 시도 확인 판에서 `p_leave_rpp` G3(비키면 가던 길)이 두 판 실패해 규칙대로 멈췄다.
-  판 도구는 정상(G0 통과, Gazebo 호출 최대 12.6 ms). 사람이 비키는 때(선 뒤 1.5 s, 0.15 m/s)와 `wait_s` 3 s 사이 여유가
-  0.2 s 남짓이라 두 판 모두 다시 가지 않고 우회했다. 자세한 기록 · 원인 · 사용자 결정 거리는 실행 브랜치
+  판 도구는 정상(G0 통과, Gazebo 호출 최대 12.6 ms). 판 0은 다시 가자마자 다시 섰고 판 1은 다시 가지 않아 두 판 모두 우회했다.
+  추정 원인: nav_goal 다리에서 기다리는 폭이 0.12 + `plan_bend_m` 0.15 = 0.27 m인데 장면은 사람을 길 옆 0.30 m까지만 옮긴다
+  (확인 못 함). 자세한 기록 · 원인 · 사용자 결정 거리는 실행 브랜치
   `results/2026-12-10/README_person_model_gz.md`.
 - **남은 칸**: 26칸 모두(확인 판부터). `p_leave` 처리를 사용자가 정한 뒤 돈다.
