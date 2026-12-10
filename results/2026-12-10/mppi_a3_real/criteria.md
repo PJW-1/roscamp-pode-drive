@@ -2,14 +2,26 @@
 
 이 파일은 판을 돌리기 전에 커밋한다. 판 뒤에 문턱이나 정의를 바꾸지 않는다. 계획 · 시뮬과 다른 점은 `docs/mppi_a3_real_plan_2026-12-10.md`, 명령은 실행서(`docs/real-runbook-2026-12-10` 브랜치 `docs/real_runbook_2026-12-10.md` 7.5절)에 있다.
 
+## 12-10 저녁 사용자 결정 (판 전)
+
+- **controller는 A3f다(A3e 아님).** A3f는 시뮬 V4s_hall 회전 평균 하나만 미달이었다(7.93 s, 한도 6.65 s = RPP 5.65 + 1.0).
+  - MPPI 세션 분석: 10판 가운데 7판에서, 출발 직후 keeper가 틈 길을 "막힘"(`blocked`)으로 보고 남쪽 긴 길로 돌아갔다. 같은 길끼리 견주면 A3e와 거의 같다(짧은 길 5.2 s, 긴 길 9.1 s).
+  - V4s_wide(3.22 s)와 V4s_two(3.46 s)에서는 A3f의 회전이 가장 짧았다. 회전 가속 3.2는 RPP와 같은 값이다.
+  - **예외로 적는다:** "시뮬 hall 회전 항목 미달(길 선택 차이), 사용자 판단으로 실물 확인(A3f)". 판정 기준은 바꾸지 않는다.
+- **오늘 도는 칸은 rpp_navfn → mppi_navfn(A3f) 둘뿐이다**(`CELLS=navfn`). 라티스 칸 둘은 돌지 않는다. 라티스 4차가 미달이어서(M_E → Q2 5판 가운데 1판이 진열대 모서리에 닿음) 라티스는 시연에서 빠졌다.
+- **최종 규칙:**
+  - 실물에서 mppi_navfn(A3f)이 아래 판정의 통과를 채우면, 시연은 MPPI(A3f) + NavFn으로 확정한다.
+  - 못 채우면(미달 또는 판정 못 함), 시연은 RPP + NavFn으로 확정한다.
+- **판마다 요약에 함께 적는 것(판정 밖):** 구간마다 keeper가 길을 바꿨는지, 특히 출발 직후에 바꿨는지다. 정의는 아래 "기록만"에 있다.
+
 ## 칸과 쓰는 controller · 계획기
 
 | 칸 | controller | 전역 계획기 | 판정 | 돌리는 조건 |
 |---|---|---|---|---|
 | rpp_navfn | RPP(`FollowPathGoal`) | NavFn | 비교 기준(판정 안 함) | 다른 칸을 돌릴 때 함께(같은 배포에서 먼저) |
 | mppi_navfn | A3f 또는 A3e(아래) | NavFn | 판정 | 아래 MPPI 조건 |
-| rpp_lattice | RPP | Lattice `lattice_r005_noae_pad001` | 판정 | 라티스 4차(RPP) 시뮬이 통과일 때만 |
-| mppi_lattice | A3f 또는 A3e | Lattice `lattice_r005_noae_pad001` | 판정 | MPPI(A3f) + 라티스 합친 시뮬 확인이 통과일 때만 |
+| rpp_lattice | RPP | Lattice `lattice_r005_noae_pad001` | 판정 | 라티스 4차(RPP) 시뮬이 통과일 때만. **12-10: 돌지 않음(라티스 4차 미달)** |
+| mppi_lattice | A3f 또는 A3e | Lattice `lattice_r005_noae_pad001` | 판정 | MPPI(A3f) + 라티스 합친 시뮬 확인이 통과일 때만. **12-10: 돌지 않음(합친 확인 안 돎)** |
 
 - **MPPI controller(사용자 지시 12-10 오후):**
   - 기본 **A3f** = `FollowPathMPPI_G_settle_A3_e_f`. A3e에 RotationShim `max_angular_accel` 2.0 → 3.2(RPP와 같은 값)를 더한 것이다. A3f가 시뮬 세 장면(V4s_wide · V4s_two · V4s_hall)을 모두 통과하면 A3f로 돈다.
@@ -71,6 +83,8 @@
 - 휘청임: 10.2절 정의(넘김 뒤 2.0 s 동안 명령 w의 부호가 바뀐 수).
 - "Control loop missed its desired rate" 경고 수: launch 로그, 구간 창마다.
 - 계산 시간: MPPI 블록 `compute_ms`의 p50 · p95 · 최대 · 50 ms 초과 수(`tools/mppi_timing/timing_report.py`).
+- keeper가 길을 바꿈(판마다 요약에 적는다): `/pode2/plan_keep/decision` 판단 가운데 `had_kept`와 `took_new`가 모두 참이고, 까닭이 새 goal(`goal_changed`)이 아닌 판단이다. 구간마다 그 수, 판단(`verdict`) · 까닭(`why`), goal을 보낸 뒤 걸린 시간을 적는다.
+  - **출발 직후:** 그 구간 goal을 보낸 뒤, 로봇(AMCL)이 출발 자리에서 0.05 m 넘게 움직이기 전에 나온 바꿈이다. 시뮬 V4s_hall에서 본 경우(goal 뒤 1.1 ~ 2.1 s, 출발점에서 제자리 회전하는 동안 `blocked`)가 여기에 든다.
 - 전역 경로 통로: 카트 다리마다 `/pode2/plan` · `/pode2/plan_kept`가 카트 x 범위에서 지나는 통로(남쪽 · 가운데)와 그것이 바뀐 횟수, 같은 창의 keeper 판단(`/pode2/plan_keep/decision`) 줄. 카트가 남쪽 통로에만 있어 전역 경로가 두 통로를 오가는지 보려는 것이다.
 - 칸마다 확인한 파라미터: `runs/params_<TAG>.csv`(controller 목록, MPPI 블록 풀림 문턱 · 회전 가속, 트리, 계획기 플러그인, 조각 파일, 해석적 확장 길이, 전역 padding · 몸 모양).
 - CPU · 온도 · 쓰로틀: `cpu_log.py`가 초마다 남긴 보드 줄, 판 시작 · 끝과 칸마다의 `vcgencmd measure_temp` · `get_throttled`.
