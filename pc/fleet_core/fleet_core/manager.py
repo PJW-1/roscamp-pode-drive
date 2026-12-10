@@ -338,20 +338,22 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         return (REJECT_NOT_READY, problem) if problem else ("", "")
 
     # ---- 재시작 복구: 브리지 목록(list_open_trips)을 주문 코어에 넣고, 보류 건의 Pode는 바구니 확인 대기 ----
-    def on_open_trips(self, trips) -> None:
+    def on_open_trips(self, trips) -> bool:
         """trips: adapters.open_trips_answer의 dict 목록(RQ-F1 4 · 6번, C-01 ③).
 
         HELD 건의 원래 Pode만 바구니 확인 대기로 둔다(F-2). 청소 로봇 · 모르는 이름은 걸지 않는다.
-        RECEIVED 건에 적힌 Pode는 걸지 않아 빈 로봇으로 다시 일을 받는다."""
+        RECEIVED 건에 적힌 Pode는 걸지 않아 빈 로봇으로 다시 일을 받는다. 받았으면 True."""
         self._input("on_open_trips", trips)
         problem = checked(open_trips_problem, trips)
         if problem:
             self._reject(f"open trips refused: {problem}")
-            return
+            self._pump()
+            return False
         for robot in self.orchestrator.on_open_trips(trips):
             if robot in self.traffic.robots and robot not in self.cleaners:
                 self.traffic.set_basket_check(robot, True)
         self._pump()
+        return True
 
     # ---- 락이 풀린 Pode는 새 운반 건에서 뺀다 (W-34) ----
     def set_lock_released(self, robot, released, detail="") -> None:

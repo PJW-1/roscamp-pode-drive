@@ -172,6 +172,9 @@ class OrderOrchestrator:
         # 주문판에서 잠시 빠져도 지우지 않는다(on_order_board의 _holds 정리와 수명이 다름, RQ-F1 주의).
         # 푸는 관리자 처리(F-14 버튼)는 아직 없다(C-01 ② 묶음)
         self._revived = {}
+        # 목록으로 되살린 재배정 대기 · 뺀 수 가운데 아직 주문판에서 못 본 id. 목록이 주문판보다
+        # 먼저 와도 주문판 정리가 지우지 않게, 한 번 볼 때까지 남긴다
+        self._listed = set()
         # 확정된 뺀 수([보충 불가])를 다시 묶을 때까지 지니는 곳: 주문 id -> {상품: 수}. 재배정 대기에서
         # 꺼낼 때와 다시 묶인 Pode를 첫 담기 전에 치울 때 넣고, _bind가 꺼내 새 _Bound에 채운다.
         # 주문판에 없는 id는 on_order_board가 지운다(C-03 설계 4-1).
@@ -211,10 +214,12 @@ class OrderOrchestrator:
         # 최종 보고 집합, 보류 목록, 재배정 대기 목록에서 지운다.
         # (안 지우면 같은 id가 다시 올 때 이미 끝난 주문으로 오해하고, 집합도 끝없이 커짐)
         on_board = {o.order_id for o in self._board}
+        self._listed -= on_board
+        keep = on_board | self._listed
         self._final &= on_board
         self._holds = {k: v for k, v in self._holds.items() if k in on_board}
-        self._parked = {k: v for k, v in self._parked.items() if k in on_board}
-        self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in on_board}
+        self._parked = {k: v for k, v in self._parked.items() if k in keep}
+        self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in keep}
         # ---- 설계 4.6: held 로봇의 주문이 빠지면 로봇의 주문만 비움 ----
         # 로봇은 붙잡은 채 둔다. 풀기는 2차의 치움 몫이라 여기서 하지 않는다.
         for rec in self._robots.values():
@@ -251,8 +256,10 @@ class OrderOrchestrator:
             elif status == TRIP_FILLING_PAUSE and not robot:
                 self._parked[trip_id] = _Bound(trip_id, dict(t["items"]), dict(t["placed"]),
                                                dict(t["missing"]), {}, False)
+                self._listed.add(trip_id)
             elif status == TRIP_RECEIVED and t["missing"]:
                 self._carry_missing[trip_id] = dict(t["missing"])
+                self._listed.add(trip_id)
         self._match_calls()
         return held_robots
 

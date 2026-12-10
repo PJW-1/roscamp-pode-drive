@@ -55,6 +55,9 @@ class OpenTripsCall:
         """accepted None은 답 없음 · 예외. DONE · RETRY, 지금 요청이 아니면 STALE."""
         if self.done or key != self._key:
             return STALE
+        if now - self._sent_at >= self._reply_limit_s:
+            self._fail(now)  # 한도를 넘겨 온 답: 만료 검사보다 먼저 꺼내져도 쓰지 않는다
+            return STALE
         if accepted:
             self._key = None
             self.done = True
@@ -62,8 +65,14 @@ class OpenTripsCall:
         self._fail(now)
         return RETRY
 
+    def refused(self, now: float) -> None:
+        """받은 목록을 코어가 거절함: 끝을 되돌리고 실패처럼 다시 부른다."""
+        self.done = False
+        self._fail(now)
+
     def _fail(self, now: float) -> None:
         interval = min(self._first_s * 2 ** self._step, self._max_s)
         self._key = None
         self._next_at = now + interval * _factor(self._rand)
-        self._step += 1
+        if interval < self._max_s:
+            self._step += 1  # 상한에 닿으면 더 키우지 않는다(오래 실패해도 넘치지 않게)

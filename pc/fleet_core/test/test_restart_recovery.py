@@ -179,3 +179,22 @@ def test_the_list_is_recorded_as_an_input():
     core.on_open_trips([HELD_R1])
     [line] = [json.loads(x) for x in lines if '"in"' in x]
     assert line["in"] == "on_open_trips" and line["args"] == [[HELD_R1]]
+
+
+def test_a_board_without_the_listed_trips_does_not_drop_their_recovery():
+    """목록이 주문판보다 먼저 와도 재배정 대기 · 확정된 뺀 수가 남는다."""
+    core, _ = make({"r1": "P-1"}, [])
+    core.on_open_trips([trip("O-001", "FILLING_PAUSE", "", "RECOGNITION_ERROR"),
+                        trip("O-003", "RECEIVED", items={"A": 2}, missing={"A": 1})])
+    core.on_order_board("RUN", [])
+    core.on_order_board("RUN", [O1, SHORT])
+    out = drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-003")
+    assert core.orchestrator.parked_orders() == ["O-001"]
+    [assigned] = [c for c in cmds(out, "ReportTripCmd") if c.status == "ASSIGNED"]
+    assert assigned.missing == {"A": 1}
+
+
+def test_on_open_trips_says_whether_it_took_the_list():
+    core, _ = make({"r1": "P-1"})
+    assert core.on_open_trips([HELD_R1]) is True
+    assert core.on_open_trips([{"trip_id": ""}]) is False

@@ -70,3 +70,33 @@ def test_jitter_stays_within_20_percent():
         call.answer(key, 0.0, False)
         assert call.due(gap - 0.01, 7, True) is None
         assert call.due(gap + 1e-9, 7, True) is not None
+
+
+def test_an_answer_that_comes_after_the_limit_is_thrown_away_even_before_expire():
+    call = new_call()
+    key = call.due(0.0, 7, True)
+    assert call.answer(key, 3.2, True) == STALE
+    assert not call.done
+    assert call.due(3.2 + 1.0, 7, True) is not None, "called again after the first interval"
+
+
+def test_a_list_the_core_refused_is_called_again():
+    call = new_call()
+    key = call.due(0.0, 7, True)
+    assert call.answer(key, 0.5, True) == DONE
+    call.refused(0.5)
+    assert not call.done
+    assert call.due(1.49, 7, True) is None
+    assert call.due(1.5, 7, True) is not None
+
+
+def test_the_interval_stays_capped_after_many_failures():
+    call = new_call()
+    now = 0.0
+    for _ in range(1100):
+        key = call.due(now, 7, True)
+        assert key is not None
+        assert call.answer(key, now, False) == RETRY
+        now += 10.0 * 1.2 + 0.01  # 상한 10 s에 흔들림 +20 %를 더한 것보다 늦게
+    key = call.due(now, 7, True)
+    assert call.answer(key, now + 0.5, True) == DONE

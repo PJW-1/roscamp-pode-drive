@@ -1025,7 +1025,11 @@ class FleetManagerNode(Node):
             else:
                 self.get_logger().info(f"list_open_trips not taken ({reason}), will call again")
             return
-        self.core.on_open_trips(trips)
+        if not self.core.on_open_trips(trips):
+            self._open_trips.refused(time.monotonic())
+            self.get_logger().error(f"list_open_trips epoch {epoch}: the core refused the list "
+                                    "(see INPUT_REJECTED); dispatch stays closed, calling again")
+            return
         self._gate.discard(GATE_RECOVERY)
         self.core.set_dispatch_gate(self._gate)
         held = sorted({t["robot_id"] for t in trips if t["status"] == "HELD" and t["robot_id"]})
