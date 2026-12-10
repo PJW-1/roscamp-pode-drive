@@ -284,7 +284,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
-          amcl_offset: tuple[float, float, float] | None = None) -> list:
+          amcl_offset: tuple[float, float, float] | None = None,
+          nav_planner: dict | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -299,6 +300,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
+    nav_planner: nav2.launch.py 전역 계획기 인자(global_planner 등) 문자열 dict. 비면 그 파일 기본값.
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -334,6 +336,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                     max_speed=nav_max_speed, overrides=nav_overrides,
                     fixed_line_check=fixed_line_check,
                     avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi)),
+                **(nav_planner or {}),
             }.items()),
     ]
     if fsm:

@@ -1018,6 +1018,19 @@ def test_global_planner_lattice_loads_smac_lattice_with_the_installed_primitives
     assert block["rotation_penalty"] == 0.5
 
 
+def test_global_planner_smac2d_loads_smac_2d_with_the_navfn_tolerance():
+    block = _planner_block(_planner_node(global_planner="smac2d"))
+    assert block["plugin"] == "nav2_smac_planner::SmacPlanner2D"
+    assert block["tolerance"] == 0.05
+    assert block["cost_travel_multiplier"] == 2.0
+    assert block["smoother"]["w_smooth"] == 0.3
+
+
+def test_smac2d_with_follow_wall_stops_the_launch():
+    with pytest.raises(ValueError, match="cleaner"):
+        _planner_node(global_planner="smac2d", follow_wall="true")
+
+
 def test_global_footprint_poly_with_zero_padding_reaches_the_planner_costmap():
     node = _planner_node(global_footprint="poly", global_footprint_padding="0")
     glob = _global_costmap(node)
@@ -1081,3 +1094,21 @@ def test_mppi_a3_and_lattice_go_together(variant):
     assert block["analytic_expansion_max_length"] == 0.0
     glob = _global_costmap(node)
     assert glob["footprint"].startswith("[[0.040, 0.021]") and glob["footprint_padding"] == 0.01
+
+
+# ---- 길 유지 노드 로그 수준(판 기록용, 라티스 브랜치 e7f15bdf에서 옮김) ----
+def _level(context, node):
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    given = [perform_substitutions(context, normalize_to_list_of_substitutions(a))
+             for a in node._Node__arguments]
+    return given[given.index("--log-level") + 1]
+
+
+def test_plan_keep_log_level_changes_only_the_plan_keep_node():
+    context, found = _expand("false", plan_keep="true", log_level="warn")
+    nodes = {n.node_name: n for n, _ in found if isinstance(n, Node)}
+    assert _level(context, nodes["/pode1/plan_keep"]) == "warn"
+    context, found = _expand("false", plan_keep="true", log_level="warn", plan_keep_log_level="info")
+    nodes = {n.node_name: n for n, _ in found if isinstance(n, Node)}
+    assert _level(context, nodes["/pode1/plan_keep"]) == "info"
+    assert _level(context, nodes["/pode1/planner_server"]) == "warn"

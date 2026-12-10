@@ -1,4 +1,6 @@
 import argparse
+import array
+import base64
 import json
 import math
 import os
@@ -8,10 +10,11 @@ from pathlib import Path
 
 import rclpy
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
+from geometry_msgs.msg import PolygonStamped, PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from nav_msgs.msg import Path as NavPath
+from rcl_interfaces.msg import Log
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -90,6 +93,12 @@ class Bench(Node):
         self.last_t = None
         self.gz = GzNode()
         self.world = cfg["world"]
+        # 장면 선택(기본 끔): 길 유지 기록(plan_kept + 길 유지 노드 로그 줄), 서 있는 장애물을 판 사이에도 둠
+        self.record_kept = bool(cfg.get("record_kept", False))
+        self.static_always = bool(cfg.get("static_always", False))
+        self.keep_logger = f"{ns}.plan_keep"
+        # 장면 선택(기본 끔): costmap 칸 값과 그때의 몸 다각형(같은 프레임). {"costmap": 토픽, "footprint": 토픽}
+        self.record_costmap = dict(cfg.get("record_costmap") or {})
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.select_pub = self.create_publisher(String, f"/{ns}/controller_selector", latched)
@@ -100,6 +109,14 @@ class Bench(Node):
         self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 50)
         self.create_subscription(LaserScan, f"/{ns}/scan", self._on_scan, qos_profile_sensor_data)
         self.create_subscription(NavPath, f"/{ns}/plan", self._on_plan, 10)
+        if self.record_kept:
+            self.create_subscription(NavPath, f"/{ns}/plan_kept", self._on_kept, 10)
+            self.create_subscription(Log, "/rosout", self._on_rosout, 100)
+        if self.record_costmap:
+            self.create_subscription(OccupancyGrid, f"/{ns}/{self.record_costmap['costmap']}",
+                                     self._on_costmap, latched)
+            self.create_subscription(PolygonStamped, f"/{ns}/{self.record_costmap['footprint']}",
+                                     self._on_footprint, 10)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -140,7 +157,8 @@ class Bench(Node):
     def place(self, on: bool):
         for i, m in enumerate(self.active):
             self.travelled[m.name] = 0.0
-            self.poses[m.name] = mv.pose_at(m, 0.0) if on else self._park(i)
+            stay = self.static_always and m.speed == 0.0  # 서 있는 장애물은 치우지 않는다
+            self.poses[m.name] = mv.pose_at(m, 0.0) if on or stay else self._park(i)
         self.moving = on
         self.push_poses()
 
@@ -172,6 +190,31 @@ class Bench(Node):
         if self.rec is not None and msg.poses:
             pts = [[q.pose.position.x, q.pose.position.y] for q in msg.poses]
             self.rec["plans"].append([self.now(), pts])
+
+    def _on_kept(self, msg):
+        if self.rec is not None and msg.poses:
+            pts = [[q.pose.position.x, q.pose.position.y] for q in msg.poses]
+            self.rec["kept_plans"].append([self.now(), pts])
+
+    def _on_rosout(self, msg):
+        # 길 유지 노드의 판단 줄("kept the route" · "changed the route")만 남긴다
+        if (self.rec is not None and msg.name == self.keep_logger
+                and msg.msg.startswith(("kept the route", "changed the route"))):
+            self.rec["keep_log"].append([self.now(), msg.msg])
+
+    def _on_costmap(self, msg):
+        # [시각, 프레임, 원점 x, y, 칸 m, 가로, 세로, 칸 값(int8, base64)]. 값 100 = 치명, -1 = 모름
+        if self.rec is not None:
+            info = msg.info
+            data = base64.b64encode(array.array("b", msg.data).tobytes()).decode()
+            self.rec["costmaps"].append([self.now(), msg.header.frame_id, info.origin.position.x,
+                                         info.origin.position.y, info.resolution, info.width,
+                                         info.height, data])
+
+    def _on_footprint(self, msg):
+        if self.rec is not None:
+            pts = [[q.x, q.y] for q in msg.polygon.points]
+            self.rec["footprints"].append([self.now(), msg.header.frame_id, pts])
 
     def _on_scan(self, msg):
         if self.rec is not None:
@@ -255,9 +298,13 @@ class Bench(Node):
         self.get_logger().info(f"leg {name}: {status} {t1 - t0:.1f} s")
         return status
 
-    @staticmethod
-    def new_rec():
-        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": []}
+    def new_rec(self):
+        rec = {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": []}
+        if self.record_kept:
+            rec.update(kept_plans=[], keep_log=[])
+        if self.record_costmap:
+            rec.update(costmaps=[], footprints=[])
+        return rec
 
     def pose(self):
         return None if self.robot is None else [*self.robot, self.robot_yaw]

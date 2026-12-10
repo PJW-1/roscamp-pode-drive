@@ -144,8 +144,8 @@ def with_mppi_a3(data: dict, overlay: dict, name: str) -> dict:
     return data
 
 
-# ---- 전역 계획기 고르기: navfn(기본) 또는 Smac State Lattice(운반 로봇만) ----
-PLANNERS = ("navfn", "lattice")
+# ---- 전역 계획기 고르기: navfn(기본), Smac State Lattice 또는 Smac 2D(운반 로봇만) ----
+PLANNERS = ("navfn", "lattice", "smac2d")
 PLANNER_ID = "GridBased"  # 행동 트리와 관제가 부르는 이름은 그대로 둔다
 LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
 # 막힌 goal 대체점 범위는 NavFn과 같게 둔다
@@ -156,10 +156,31 @@ LATTICE_ROTATION_PENALTY = 0.5
 LATTICE_NO_ANALYTIC = {"analytic_expansion_max_length": 0.0}
 
 
+# Smac 2D(12-10 판 전 결정). 8방향은 Jazzy SmacPlanner2D 고정이라 값이 없다. 길 다듬기는 2D에서 늘 켜진다
+SMAC2D_PLUGIN = "nav2_smac_planner::SmacPlanner2D"
+SMAC2D = {
+    # 1 cm 전역 지도를 그대로 쓴다(좁은 틈 때문에 1 cm로 바꿈)
+    "downsample_costmap": False,
+    "downsampling_factor": 1,
+    # 장애물 비용 반영: Nav2 기본 2.0. 통로 가운데는 전역 inflation(15.0/0.15)이 정하고, 키우면 빈 곳에서 길이 늘어난다
+    "cost_travel_multiplier": 2.0,
+    # 제자리 회전 로봇: 도착 방향은 RPP가 맞춘다(NavFn처럼 방향을 보지 않음)
+    "use_final_approach_orientation": False,
+    "max_iterations": 1000000,
+    "max_on_approach_iterations": 1000,
+    "max_planning_time": 2.0,
+    "terminal_checking_interval": 5000,
+    # 길 다듬기: Nav2 기본값
+    "smoother": {"max_iterations": 1000, "w_smooth": 0.3, "w_data": 0.2, "tolerance": 1.0e-10,
+                 "do_refinement": True, "refinement_num": 2},
+}
+
+
 def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = False,
                  analytic_expansion: bool = True) -> dict:
-    """planner가 lattice면 GridBased를 SmacPlannerLattice로 바꾼다(lattice_file = 움직임 조각 json).
-    운반 로봇만 대상이라 청소 로봇(cleaner)과 함께면 거절한다. analytic_expansion=False면 해석적 확장을 끈다."""
+    """planner가 lattice면 GridBased를 SmacPlannerLattice로(lattice_file = 움직임 조각 json), smac2d면
+    SmacPlanner2D로 바꾼다. 운반 로봇만 대상이라 청소 로봇(cleaner)과 함께면 거절한다.
+    analytic_expansion=False면 해석적 확장을 끈다(lattice만)."""
     if planner not in PLANNERS:
         raise ValueError(f"global_planner must be one of {PLANNERS}, got {planner!r}")
     if planner == "navfn":
@@ -167,11 +188,20 @@ def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = Fa
             raise ValueError("lattice_analytic_expansion:=false needs global_planner:=lattice")
         return data
     if cleaner:
-        raise ValueError("global_planner:=lattice is for transport robots only, not the cleaner "
+        raise ValueError(f"global_planner:={planner} is for transport robots only, not the cleaner "
                          "(follow_wall:=true)")
+    server = data["planner_server"]["ros__parameters"]
+    if planner == "smac2d":
+        if not analytic_expansion:
+            raise ValueError("lattice_analytic_expansion:=false needs global_planner:=lattice")
+        old = server[PLANNER_ID]
+        block = {"plugin": SMAC2D_PLUGIN, **copy.deepcopy(SMAC2D)}
+        # 막힌 goal 대체점 범위와 모르는 칸은 NavFn과 같게 둔다
+        block.update({k: old[k] for k in LATTICE_KEEP if k in old})
+        server[PLANNER_ID] = block
+        return data
     if not lattice_file:
         raise ValueError("lattice needs a motion primitive file")
-    server = data["planner_server"]["ros__parameters"]
     old = server[PLANNER_ID]
     block = {"plugin": LATTICE_PLUGIN, "lattice_filepath": lattice_file,
              "allow_reverse_expansion": False, "rotation_penalty": LATTICE_ROTATION_PENALTY}

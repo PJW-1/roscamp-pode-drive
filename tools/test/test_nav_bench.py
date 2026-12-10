@@ -496,3 +496,70 @@ def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_l
         w.writerows(rows)
     unknown, _ = run("--truth-band")
     assert unknown.endswith("| 판정 불가 |")
+
+
+# ---- 장면 선택(12-10 Lattice 3차 판, 기본 끔) ----
+def _bench(record_kept=False, static_always=False, record_costmap=None):
+    from types import SimpleNamespace
+    bn = pytest.importorskip("bench_node")  # rclpy · gz 파이썬 모듈이 있어야 한다
+    b = bn.Bench.__new__(bn.Bench)
+    cart = mv.Mover("cart", "box", (0.12, 0.10, 0.25), ((0.86, 0.1375),), 0.0)
+    walker = mv.Mover("walker", "cylinder", (0.04, 0.25), ((1.0, 0.3), (1.0, 0.6)), 0.1)
+    b.cfg = {"park": {"x": 5.0, "y": 5.0}}
+    b.active = [cart, walker]
+    b.travelled = {"cart": 0.0, "walker": 0.0}
+    b.poses = {}
+    b.record_kept, b.static_always, b.keep_logger = record_kept, static_always, "pode1.plan_keep"
+    b.record_costmap = dict(record_costmap or {})
+    b.push_poses = lambda: None
+    b.now = lambda: 12.5
+    b.rec = None
+    return b, SimpleNamespace
+
+
+def test_by_default_every_mover_is_parked_between_legs_and_no_keep_record_is_made():
+    b, _ = _bench()
+    b.place(False)
+    assert b.poses["cart"] == (5.0, 5.0, 0.0) and b.poses["walker"] == (5.5, 5.0, 0.0)
+    assert set(b.new_rec()) == {"truth", "cmd", "scan_min", "movers", "plans"}
+
+
+def test_static_always_keeps_only_standing_movers_in_place_between_legs():
+    b, _ = _bench(static_always=True)
+    b.place(False)
+    assert b.poses["cart"] == (0.86, 0.1375, 0.0)
+    assert b.poses["walker"] == (5.5, 5.0, 0.0)
+    b.place(True)
+    assert b.poses["cart"] == (0.86, 0.1375, 0.0)
+
+
+def test_record_kept_keeps_only_the_plan_keep_lines_and_the_kept_plans():
+    b, ns = _bench(record_kept=True)
+    b.rec = b.new_rec()
+    b._on_rosout(ns(name="pode1.plan_keep", msg="kept the route: new plan 0.62 m by another way, kept 0.39 m"))
+    b._on_rosout(ns(name="pode1.controller_server", msg="Passing new path"))
+    b._on_rosout(ns(name="pode2.plan_keep", msg="changed the route: other robot"))
+    b._on_rosout(ns(name="pode1.plan_keep", msg="the global costmap is not received yet"))
+    pose = ns(pose=ns(position=ns(x=0.1, y=0.2)))
+    b._on_kept(ns(poses=[pose, pose]))
+    b._on_kept(ns(poses=[]))
+    assert b.rec["keep_log"] == [[12.5, "kept the route: new plan 0.62 m by another way, kept 0.39 m"]]
+    assert b.rec["kept_plans"] == [[12.5, [[0.1, 0.2], [0.1, 0.2]]]]
+
+
+def test_record_costmap_keeps_cell_values_and_the_footprint_in_their_frame():
+    import array
+    import base64
+    b, ns = _bench(record_costmap={"costmap": "local_costmap/costmap",
+                                   "footprint": "local_costmap/published_footprint"})
+    assert set(b.new_rec()) >= {"costmaps", "footprints"}
+    assert "costmaps" not in _bench()[0].new_rec()
+    b.rec = b.new_rec()
+    grid = ns(header=ns(frame_id="odom"), data=array.array("b", [0, 100, -1, 99]),
+              info=ns(origin=ns(position=ns(x=-1.5, y=-1.0)), resolution=0.025, width=2, height=2))
+    b._on_costmap(grid)
+    t, frame, ox, oy, res, w, h, data = b.rec["costmaps"][0]
+    assert (t, frame, ox, oy, res, w, h) == (12.5, "odom", -1.5, -1.0, 0.025, 2, 2)
+    assert list(array.array("b", base64.b64decode(data))) == [0, 100, -1, 99]
+    b._on_footprint(ns(header=ns(frame_id="odom"), polygon=ns(points=[ns(x=0.1, y=0.2), ns(x=0.3, y=0.4)])))
+    assert b.rec["footprints"] == [[12.5, "odom", [[0.1, 0.2], [0.3, 0.4]]]]

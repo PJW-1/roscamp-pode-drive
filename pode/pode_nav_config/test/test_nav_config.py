@@ -1020,7 +1020,43 @@ def test_lattice_swaps_only_the_gridbased_plugin_and_keeps_the_navfn_tolerance()
     assert rest == base
 
 
-@pytest.mark.parametrize("planner", ["", "smac", "Lattice", "navfn "])
+def test_smac2d_swaps_only_the_gridbased_plugin_with_the_values_fixed_before_the_runs():
+    data = owners.with_planner(copy.deepcopy(PARAMS), "smac2d", "")
+    block = _planner(data)
+    assert block["plugin"] == "nav2_smac_planner::SmacPlanner2D"
+    # 막힌 goal 대체점 범위와 모르는 칸은 NavFn과 같다
+    assert block["tolerance"] == _planner(PARAMS)["tolerance"] == 0.05
+    assert block["allow_unknown"] == _planner(PARAMS)["allow_unknown"]
+    # 12-10 판 전 결정: 1 cm 지도 그대로, 장애물 비용 2.0, 도착 방향 안 봄, 길 다듬기 Nav2 기본
+    assert block["downsample_costmap"] is False and block["downsampling_factor"] == 1
+    assert block["cost_travel_multiplier"] == 2.0
+    assert block["use_final_approach_orientation"] is False
+    assert block["smoother"] == {"max_iterations": 1000, "w_smooth": 0.3, "w_data": 0.2,
+                                 "tolerance": 1.0e-10, "do_refinement": True, "refinement_num": 2}
+    assert set(block) == {"plugin", "tolerance", "allow_unknown", "downsample_costmap",
+                          "downsampling_factor", "cost_travel_multiplier",
+                          "use_final_approach_orientation", "max_iterations",
+                          "max_on_approach_iterations", "max_planning_time",
+                          "terminal_checking_interval", "smoother"}
+    rest = copy.deepcopy(data)
+    del rest["planner_server"]
+    base = copy.deepcopy(PARAMS)
+    del base["planner_server"]
+    assert rest == base
+    # 한 번 고른 값이 다음 고르기에 새지 않는다
+    again = owners.with_planner(copy.deepcopy(PARAMS), "smac2d", "")
+    _planner(data)["smoother"]["w_smooth"] = 9.0
+    assert _planner(again)["smoother"]["w_smooth"] == 0.3
+
+
+def test_smac2d_on_the_cleaner_or_without_analytic_expansion_is_refused():
+    with pytest.raises(ValueError, match="cleaner"):
+        owners.with_planner(copy.deepcopy(PARAMS), "smac2d", "", cleaner=True)
+    with pytest.raises(ValueError, match="lattice_analytic_expansion"):
+        owners.with_planner(copy.deepcopy(PARAMS), "smac2d", "", analytic_expansion=False)
+
+
+@pytest.mark.parametrize("planner", ["", "smac", "Lattice", "navfn ", "smac2D", "2d"])
 def test_an_unknown_planner_is_refused(planner):
     with pytest.raises(ValueError, match="global_planner"):
         owners.with_planner(copy.deepcopy(PARAMS), planner, "/x.json")

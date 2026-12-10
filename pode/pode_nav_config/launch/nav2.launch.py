@@ -157,6 +157,18 @@ def lattice_file_for(planner: str, primitives: str, lattice_file: str) -> str:
     return str(SHARE / LATTICE_R005)
 
 
+class OrDefault(Substitution):
+    """value가 비면 default(예: 길 유지 노드 로그 수준이 비면 Nav2 로그 수준)."""
+    def __init__(self, value, default):
+        super().__init__()
+        self._value = normalize_to_list_of_substitutions(value)
+        self._default = normalize_to_list_of_substitutions(default)
+
+    def perform(self, context) -> str:
+        return (perform_substitutions(context, self._value).strip()
+                or perform_substitutions(context, self._default))
+
+
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
                  mppi_a3, planner, lattice_file, footprint, padding, analytic, primitives):
@@ -239,6 +251,8 @@ def generate_launch_description():
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
+    # 길 유지 노드만 로그 수준을 따로 줄 수 있다(판에서 "kept/changed the route" 줄 기록용)
+    keep_level = OrDefault(arg("plan_keep_log_level"), arg("log_level"))
     keep = Flag("plan_keep", arg("plan_keep"))
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
 
@@ -353,7 +367,7 @@ def generate_launch_description():
     keep_delay = arg("plan_keep_delay_s")
     plan_keep = Node(
         package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
-        arguments=log, respawn=True,
+        arguments=["--ros-args", "--log-level", keep_level], respawn=True,
         condition=IfCondition(AndSubstitution(
             keep_node, PythonExpression(["float('", keep_delay, "') <= 0"]))))
 
@@ -363,7 +377,7 @@ def generate_launch_description():
         if seconds <= 0 or keep_node.perform(context) != "true":
             return []
         ns, sim, level = (perform_substitutions(context, [a]) for a in
-                          (namespace, arg("use_sim_time"), arg("log_level")))
+                          (namespace, arg("use_sim_time"), keep_level))
         return [TimerAction(period=seconds, actions=[GroupAction([
             PushRosNamespace(ns), SetParameter("use_sim_time", sim),
             Node(package="pode_plan_keep", executable="plan_keep", name="plan_keep",
@@ -437,8 +451,8 @@ def generate_launch_description():
                                           " 그것으로 바꾼 트리 사본을 쓴다. mppi_timed와 함께 켜지"
                                           " 않는다. pode_timing_shim과 pode_delay_comp이 깔려 있어야"),
         DeclareLaunchArgument("global_planner", default_value="navfn",
-                              description="전역 계획기: navfn(기본) | lattice(Smac State Lattice,"
-                                          " 운반 로봇만. 청소 로봇에는 주지 않는다)"),
+                              description="전역 계획기: navfn(기본) | lattice(Smac State Lattice)"
+                                          " | smac2d(Smac 2D). 둘 다 운반 로봇만, 청소 로봇에는 주지 않는다"),
         DeclareLaunchArgument("lattice_file", default_value=str(SHARE / LATTICE_R005),
                               description="lattice 움직임 조각 json(2.5 cm, 차동, 제자리 회전, 후진 없음,"
                                           " 최소 회전 반지름 0.05 m)"),
@@ -448,6 +462,8 @@ def generate_launch_description():
         DeclareLaunchArgument("lattice_primitives", default_value="",
                               description="Lattice 움직임 조각: 비면 lattice_file, r005면 0.05 m 조각"
                                           "(global_planner:=lattice일 때만)"),
+        DeclareLaunchArgument("plan_keep_log_level", default_value="",
+                              description="길 유지 노드(pode_plan_keep)의 로그 수준. 비면 log_level과 같다"),
         DeclareLaunchArgument("global_footprint", default_value="box",
                               description="전역 costmap 몸 모양: box(기본 사각형) | poly(local과 같은 14점)"),
         DeclareLaunchArgument("global_footprint_padding", default_value="",
