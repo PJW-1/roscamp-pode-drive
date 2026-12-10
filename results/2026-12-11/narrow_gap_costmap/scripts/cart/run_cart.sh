@@ -49,7 +49,13 @@ check_install() {  # 설치가 시험할 코드 트리의 것인지
            pode/pode_nav_config/launch/nav2.launch.py:pode_nav_config \
            pode/pode_nav_config/launch/pode_nav_params.py:pode_nav_config \
            pode/pode_nav_config/params/nav2_params.yaml:pode_nav_config; do
-    inst=$(find "$BUILD_DIR/${f#*:}" -name "$(basename "${f%%:*}")" -print -quit)
+    if [ "$(basename "${f%%:*}")" = launch_parts.py ]; then
+      # 파이썬 꾸러미는 --symlink-install에서 install 밖(build 쪽)에 있다: 실제로 불러오는 파일과 비교한다
+      inst=$(python3 -c 'import fleet_gz_sim.launch_parts as m; print(m.__file__)' 2>/dev/null)
+    else
+      inst=$(find -L "$BUILD_DIR/${f#*:}" -name "$(basename "${f%%:*}")" -print -quit)
+    fi
+    [ -n "$inst" ] || { say "installed $(basename "${f%%:*}") not found under $BUILD_DIR"; return 1; }
     cmp -s "$SRC_ROOT/${f%%:*}" "$inst" || { say "installed $(basename "${f%%:*}") differs from $SRC_ROOT (rebuild)"; return 1; }
   done
   say "install check ok: $BUILD_DIR matches $SRC_ROOT"
