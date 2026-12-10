@@ -654,3 +654,27 @@ def test_v4s_two_gate():
     stn = _two_stats()
     stn["v4s_two"][A3]["passby_n"] = None
     assert va.stage_v4s_two(va.judge_all(stn, {}, sc, demo=True), stn, sc)["pick"] is None
+
+
+def test_cart_pass_aisle_recorded_without_pass():
+    # 남쪽 통로로 들어가 카트 x 범위 안에서 멈춘 판: 통과 아님, 쓴 통로는 남쪽
+    stuck = _line(0.12, 0.5, 0.85, 40)
+    r = va.cart_pass(stuck, CARTS2, SQ)
+    assert not r["pass_by"] and r["aisle"] == "남쪽"
+    back = _line(0.52, 0.5, 0.85, 40) + [(10 + i * 0.1, 0.85 - i * 0.01, 0.52, 0.0) for i in range(40)]
+    assert va.cart_pass(back, CARTS2, SQ)["aisle"] == "가운데"
+
+
+def test_v4s_two_gate_waits_for_fill_when_runs_short():
+    sc = ("v4s_two",)
+    # 실시간 비로 3판이 빠져 7판만 있고 모두 통과: 아직 판정하지 않고 보충 칸
+    st = _two_stats()
+    s = st["v4s_two"][A3]
+    s.update(legs=7, passby_n=7, complete=False)
+    r = va.stage_v4s_two(va.judge_all(st, {}, sc, demo=True), st, sc)
+    assert not r["stop"] and r["pick"] is None and va.needs_fill("V4s_two", r) is True
+    # 7판 중 4판만 통과면 보충해도 8을 못 넘으므로 판정 못 함 · 멈춤
+    st2 = _two_stats()
+    st2["v4s_two"][A3].update(legs=7, passby_n=4, complete=False)
+    r2 = va.stage_v4s_two(va.judge_all(st2, {}, sc, demo=True), st2, sc)
+    assert r2["stop"] and va.needs_fill("V4s_two", r2) is False

@@ -297,9 +297,12 @@ def cart_pass(truth, carts, body):
     mv = sa.mt.mv
     pts = [(p[1], p[2]) for p in truth]
     passed = [aisle for _, aisle, (x0, _y0, x1, _y1), (lo, hi) in carts if _traversed(pts, x0, x1, lo, hi)]
+    # 쓴 통로: 통과 여부와 따로, 카트 x 범위 안에서 그 통로 띠에 들어간 점이 있으면
+    used = [aisle for _, aisle, (x0, _y0, x1, _y1), (lo, hi) in carts
+            if aisle in passed or any(x0 <= x <= x1 and lo <= y <= hi for x, y in pts)]
     gap = min((mv.poly_dist(mv.to_world(body, x, y, yaw), mv.rect(*r)) for _, x, y, yaw in truth for _, _, r, _ in carts),
               default=None)
-    aisle = "없음" if not passed else (passed[0] if len(passed) == 1 else "둘 다")
+    aisle = "없음" if not used else (used[0] if len(used) == 1 else "둘 다")
     return {"pass_by": bool(passed), "aisle": aisle, "cart_gap_m": gap}
 
 
@@ -661,21 +664,25 @@ def stage_v4s_two(cands, stats, scenes):
     if j is None:
         res.update(text=f"판정 못 함({short(V4S_MAIN)} 없음)", unsure=True)
         return res
-    lack = []
+    lack, wait = [], []
     for sc in scenes:
         for c in (V4S_MAIN, RPP):
             s = stats.get(sc, {}).get(c)
             if s is None:
                 continue  # 칸 · controller가 없으면 judge_cand가 판정 못 함으로 둔다(보충 칸)
-            n = s.get("passby_n")
-            if n is None or n < PASS_MIN:
+            n, missing = s.get("passby_n"), max(0, REPS - s["legs"])
+            if n is None or n + missing < PASS_MIN:  # 보충해도 문턱을 못 넘으면 확정
                 lack.append(f"{sc} {short(c)} {'모름' if n is None else str(n) + '/' + str(s['legs'])}")
+            elif n < PASS_MIN:  # 판이 모자라 아직 모름: 보충 칸 먼저
+                wait.append(f"{sc} {short(c)} {n}/{s['legs']}")
     fail = f" (못 채움 {', '.join(j['failed'])})" if j["failed"] else ""
     if lack:
         j["grade"] = f"판정 못 함(카트 옆 통과 판 {PASS_MIN}/10 미만: {', '.join(lack)})"
         res.update(text=f"{short(V4S_MAIN)} {j['grade']}" + (f"; 본 실패{fail}" if j["failed"] else "") + " → 멈추고 보고(11.3절)",
                    unsure=False, stop=True)
         return res
+    if wait:
+        j["grade"] = f"판정 못 함(카트 옆 통과 판을 보충 뒤 다시 셈: {', '.join(wait)})"
     if j["grade"] == "통과":
         res["pick"] = V4S_MAIN
     res.update(text=f"{short(V4S_MAIN)} {j['grade']}{fail}", unsure=j["grade"].startswith("판정 못 함"))
