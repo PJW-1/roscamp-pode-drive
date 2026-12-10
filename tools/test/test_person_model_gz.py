@@ -469,3 +469,22 @@ def test_the_trials_override_refuses_zero_and_junk(n):
                           "--trials", n, "--only", "p_leave_rpp"],
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 2
+
+
+# ---- 검토 뒤 더함: gz 호출 동안에도 판 노드가 받기를 계속한다 ----
+def test_a_slow_gz_call_keeps_the_node_spinning():
+    import time as _t
+    import person_run as pr
+    ticks = []
+    out = pr.call_while(lambda: (_t.sleep(0.3), 7)[1], lambda: (ticks.append(1), _t.sleep(0.01)))
+    assert out == 7
+    assert len(ticks) >= 10  # 기다리는 동안 spin이 돈다
+
+
+def test_a_failing_gz_call_raises_on_the_caller():
+    import person_run as pr
+
+    def boom():
+        raise RuntimeError("gz")
+    with pytest.raises(RuntimeError):
+        pr.call_while(boom, lambda: None)

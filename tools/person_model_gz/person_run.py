@@ -85,6 +85,26 @@ class Heartbeat:
         self._thread.join(timeout=2.0)
 
 
+def call_while(call, idle):
+    """call을 따로 된 스레드에서 부르고, 끝날 때까지 idle을 되풀이한다(판 노드 spin).
+    gz 서비스 응답이 늦어도 상태 · cmd · 시계 받기가 멈추지 않게 한다. 예외는 부른 쪽으로 넘긴다."""
+    box = {}
+
+    def run():
+        try:
+            box["out"] = call()
+        except BaseException as error:  # noqa: BLE001  부른 쪽에서 다시 던진다
+            box["error"] = error
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    while thread.is_alive():
+        idle()
+    thread.join()
+    if "error" in box:
+        raise box["error"]
+    return box["out"]
+
+
 def wall_limit(sim_s: float) -> float:
     """시뮬 시간 기다림의 벽시계 상한. 시뮬 시계가 멈춰도(Gazebo 죽음) 끝나게 한다."""
     return max(10.0, 5.0 * sim_s)
@@ -202,14 +222,11 @@ def _runner_class():
             contract = load_contract(get_package_share_directory("fleet_interfaces")
                                      + "/contract.yaml")
             ns = self.robot
-            # 장면 gz 호출(최대 2 s) 동안 spin이 멈춰도 상태가 버려지지 않게 큐를 넉넉히
-            state_qos = to_ros_qos(contract.qos("robot_state"))
-            state_qos.depth = max(state_qos.depth, 100)
             self.create_subscription(RobotState, contract.name("robot_state", pode=ns),
-                                     self._on_state, state_qos)
+                                     self._on_state, to_ros_qos(contract.qos("robot_state")))
             self.create_subscription(Odometry, f"/{ns}/sim/truth", self._on_odom_truth,
                                      qos_profile_sensor_data)
-            self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 200)
+            self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 50)
             self.create_subscription(NavPath, f"/{ns}/plan", lambda m: self._on_plan(m, "plans"),
                                      10)
             self.create_subscription(NavPath, f"/{ns}/plan_kept",
@@ -307,9 +324,13 @@ def _runner_class():
 
         # ---- 물체 ----
         def gz_call(self, service, req, req_t, timeout_ms=3000):
+            import rclpy
             w = time.monotonic()
-            ok, rep = self.gz.request(f"/world/{self.world}/{service}", req, req_t,
-                                      self._msgs["Boolean"], timeout_ms)
+            # 응답을 기다리는 동안에도 받기를 계속한다(장면 루프는 콜백 밖이라 다시 spin해도 된다)
+            ok, rep = call_while(
+                lambda: self.gz.request(f"/world/{self.world}/{service}", req, req_t,
+                                        self._msgs["Boolean"], timeout_ms),
+                lambda: rclpy.spin_once(self, timeout_sec=0.01))
             if self.rec is not None:  # 판 안 호출은 걸린 시간을 남긴다(원인 기록)
                 self.rec["events"].setdefault("gz_calls", []).append(
                     [self.now(), service, bool(ok and rep.data),
