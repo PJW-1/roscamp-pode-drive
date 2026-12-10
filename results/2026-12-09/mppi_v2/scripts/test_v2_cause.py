@@ -49,8 +49,8 @@ def test_cmd_sources_rpp_none():
 
 # (b) shim 각도 구간
 def test_band_counts():
-    assert vc.band_counts([0.15, 0.16, 0.25, 0.26, 0.3925, 0.4, 0.0]) == {
-        "le_0.15": 2, "0.15_0.25": 2, "0.25_0.3925": 2, "gt_0.3925": 1}
+    assert vc.band_counts([0.15, 0.16, 0.20, 0.21, 0.25, 0.26, 0.3925, 0.4, 0.0]) == {
+        "le_0.15": 2, "0.15_0.20": 2, "0.20_0.25": 2, "0.25_0.3925": 2, "gt_0.3925": 1}
 
 
 def test_shim_angles_skip_goal():
@@ -142,6 +142,14 @@ def test_real_a3_8():
     a = vc.shim_angles(rec, rec["t_start"] + 11, rec["t_start"] + 77)
     assert len(a) == 59
     b = vc.band_counts(a)
-    assert b["le_0.15"] + b["0.15_0.25"] == 31
+    assert b["le_0.15"] + b["0.15_0.20"] + b["0.20_0.25"] == 31
     assert b["0.25_0.3925"] == 27
     assert b["gt_0.3925"] == 1
+
+
+def test_an_error_before_fresh_is_not_a_planner_failure():
+    msgs = [(10.0, _d("fresh", True, "no_kept")),
+            (11.0, _d("error", False, "IndexError")),
+            (12.0, _d("fresh", True, "no_kept"))]   # 앞이 error → 그 밖(앞 계획 요청 실패가 아님)
+    k = vc.keeper_leg(vc.parse_decisions(msgs))
+    assert k["cleared"] == 0 and k["other"] == 1 and k["other_detail"] == {"fresh/no_kept": 1}

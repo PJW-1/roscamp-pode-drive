@@ -786,3 +786,10 @@ def test_gate_writes_the_skip_file(monkeypatch, tmp_path):
     assert (tmp_path / "skip.txt").read_text().split() == ["V4s_two_e", "V4s_hall_e"]
     monkeypatch.delenv("GATE_SKIP_FILE")
     assert vg.main(["V4s_wide_e"]) == 3  # 건너뜀 파일 없이는 오류(멈춤과 다른 값)
+
+
+def test_gate_stops_when_the_last_scene_is_still_unknown():
+    import v2_gate as vg
+    assert vg.settle("V4s_e", "V4s_hall_e", "go") == "stop"  # 세 장면 뒤 모름 → 다음 후보로 가지 않고 멈추고 보고
+    assert vg.settle("V4s_e", "V4s_two_e", "go") == "go"
+    assert vg.settle("V4s_e", "V4s_hall_e", "pass") == "pass"

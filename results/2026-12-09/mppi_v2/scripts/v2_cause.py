@@ -29,8 +29,9 @@ GOAL_TOL = 0.05
 ENGAGE = 0.25
 RELEASE = 0.3925
 RELEASE_A3D = 0.15
-BANDS = (0.15, ENGAGE, RELEASE)
-BAND_KEYS = ("le_0.15", "0.15_0.25", "0.25_0.3925", "gt_0.3925")
+RELEASE_A3E = 0.20  # A3e · A3f(11.6절)
+BANDS = (0.15, RELEASE_A3E, ENGAGE, RELEASE)
+BAND_KEYS = ("le_0.15", "0.15_0.20", "0.20_0.25", "0.25_0.3925", "gt_0.3925")
 LANE_X = (0.6, 1.6)
 LANE_Y = 0.364
 DECISION = "/pode1/plan_keep/decision"
@@ -187,7 +188,7 @@ def keeper_leg(decs, kept=(), plans=()) -> dict:
         prev = decs[k - 1][1].get("verdict")
         if v == "blocked":
             reasons["막힘"] += 1
-        elif v == "fresh" and d.get("why") == "no_kept" and prev in ("abort", "error"):
+        elif v == "fresh" and d.get("why") == "no_kept" and prev == "abort":  # 앞 계획 요청 실패만(error는 그 밖)
             reasons["지킨 길 지움"] += 1
         else:
             reasons["그 밖"] += 1
@@ -266,7 +267,7 @@ def _keep_cells(k):
 
 
 HEAD_SRC = ["shim 회전", "MPPI 회전", "한 주기 끼어듦 (길이1/조각)"]
-HEAD_BAND = ["각도 n", "≤0.15", "0.15~0.25", "0.25~0.3925", ">0.3925", "가운데값"]
+HEAD_BAND = ["각도 n", "≤0.15", "0.15~0.20", "0.20~0.25", "0.25~0.3925", ">0.3925", "가운데값"]
 HEAD_KEEP = ["길 바꿈/판단", "막힘", "지킨 길 지움", "그 밖 (verdict/why)", "통로 바뀜", "abort"]
 
 
@@ -279,16 +280,17 @@ def render(cells: dict) -> str:
            f"- 제자리 회전 명령 = v == 0, |w| >= {SPOT_W}. shim = label rot, MPPI = label mppi. "
            "한 주기 끼어듦 = 길이 1 rot 조각 가운데 앞뒤가 mppi인 것. compute 없는 controller는 해당 없음.",
            f"- shim 각도 = kept 항목마다 |shim_angle(길, 도착 + {ARRIVE_DT} s 참값 자세)|, goal {GOAL_TOL} m 안 뺌. "
-           f"걸림 {ENGAGE}, 풀림 {RELEASE} (controller 이름에 A3_d가 있으면 풀림 {RELEASE_A3D}).",
+           f"걸림 {ENGAGE}, 풀림 {RELEASE} (controller 이름에 A3_d가 있으면 {RELEASE_A3D}, A3_e가 있으면 {RELEASE_A3E}).",
            "- 길 바꿈 = took_new 참, verdict != same, 판 첫 판단 아님. 지킨 길 지움 = fresh/no_kept이고 바로 앞 판단이 "
-           f"abort/error. 통로 = 0.6 < x < 1.6 점의 최소 y < {LANE_Y}이면 남쪽, 아니면 가운데.", ""]
+           f"abort(planner_down · rejected · planner_failed). 통로 = 0.6 < x < 1.6 점의 최소 y < {LANE_Y}이면 남쪽, 아니면 가운데.", ""]
     for cell, c in cells.items():
         out += [f"## {cell}", ""]
         if c["keeper_note"]:
             out += [f"- keeper 판단: {c['keeper_note']}", ""]
-        a3d = [ctl for ctl in c["sum"] if "A3_d" in ctl]
-        if a3d:
-            out += [f"- 풀림 문턱 {RELEASE_A3D}: {', '.join(a3d)} (걸림 {ENGAGE}는 같다)", ""]
+        for tag, rel in (("A3_d", RELEASE_A3D), ("A3_e", RELEASE_A3E)):
+            hit = [ctl for ctl in c["sum"] if tag in ctl]
+            if hit:
+                out += [f"- 풀림 문턱 {rel}: {', '.join(hit)} (걸림 {ENGAGE}는 같다)", ""]
         out += ["### controller별 합", ""]
         rows = []
         for ctl, s in c["sum"].items():

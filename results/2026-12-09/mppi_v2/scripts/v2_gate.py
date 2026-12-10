@@ -39,6 +39,11 @@ def verdict(summary, stage) -> str:
     return "go"
 
 
+def settle(stage, cell, v) -> str:
+    """마지막 장면까지 돌았는데 모르면 다음 후보로 가지 않고 멈추고 보고(보충 판은 사용자와)."""
+    return "stop" if v == "go" and cell == va.STAGE_CELLS[stage][-1] else v
+
+
 def decide(summary, stage="V4s_d") -> int:
     """V4s_d용(11.5절): 멈추면 1."""
     return 1 if verdict(summary, stage) in ("fail", "stop") else 0
@@ -73,6 +78,7 @@ def main(argv=None):
     if not skip_file:
         print("GATE_SKIP_FILE이 없다", file=sys.stderr)
         return 3
+    v = settle(stage, args[0], v)
     skip = to_skip(stage, args[0], v)
     if skip:
         with open(skip_file, "a", encoding="utf-8") as f:
