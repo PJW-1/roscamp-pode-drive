@@ -490,3 +490,62 @@ def test_run_cell_off_refuses_pode_fsm_overrides_only():
     r = run_cell("lap", "off", "1", GZ_LAUNCH_EXTRA="fsm_set:=rotate_guard=true")
     assert r.returncode == 2 and "cell off takes no fsm_ launch args" in r.stdout
 
+
+def test_bag_records_the_guard_path_and_both_costmaps(tmp_path):
+    # 12-11 사용자 결정 1a · 2: pode_fsm이 보낸 옮기기 경로와 전역 · 지역 costmap을 bag에 넣는다
+    (tmp_path / "p.yaml").write_text("clean_max_laps: 0\nclean_edge_every: 3\n")
+    env = dict(BUILD_DIR=str(tmp_path), PARAMS_SRC=str(tmp_path / "p.yaml"), RUNS_DIR=str(tmp_path / "runs"))
+    for scene, robots in (("cartq", ["pode3"]), ("tfix", ["pode1", "pode2"])):
+        r = run_cell(scene, "main", "1", **env)
+        assert r.returncode == 0, r.stdout + r.stderr
+        [bag] = [ln for ln in r.stdout.splitlines() if "ros2 bag record" in ln]
+        topics = bag.split(" mcap ", 1)[1].rstrip(" &").split()
+        for rb in robots:
+            for t in ("state", "sim/truth", "cmd_vel", "odom", "plan", "rotate_guard/path",
+                      "local_costmap/costmap", "global_costmap/costmap"):
+                assert f"/{rb}/{t}" in topics, (rb, t, topics)
+
+
+# ---- 12-11 사용자 결정 4: 카트 놓인 시각을 "놓기 시도 뒤 첫 모델 기록"으로(다음 판부터, 12-10 판정은 그대로) ----
+def late_ok_mover(xy):
+    """cartq_new_4(12-10): 놓기 응답이 9.45 ~ 44.28 s에 ok: false, 72.85 s에야 ok: true. 모델은 9.5 s부터 제자리."""
+    mv = [{"t": 9.45 + 5 * k, "ev": "place", "ok": False, "x": xy[0], "y": xy[1]} for k in range(8)]
+    mv += [{"t": 9.5 + k, "ev": "model", "tm": 9.5 + k, "x": xy[0], "y": xy[1], "z": 0.0} for k in range(100)]
+    mv += [{"t": 72.85, "ev": "place", "ok": True, "x": xy[0], "y": xy[1]}, {"t": 290.0, "ev": "end", "why": "laps_end"}]
+    return sorted(mv, key=lambda r: r["t"])
+
+
+def test_placed_time_rule_first_model_record_after_the_place_attempt():
+    import box_judge as bj
+    mv = late_ok_mover((CX, CY))
+    assert bj.box_present(mv, (CX, CY))[0] == 72.85  # 12-10까지의 규칙(기본값, 지난 판정 그대로)
+    assert bj.box_present(mv, (CX, CY), rule="first_model")[0] == 9.5
+    truth = {"pode3": still(CX, 0.30)}
+    st = {"pode3": states_of((0, 50, "MOVING"), (50, 55, "BLOCKED"), (55, 300, "MOVING"))}
+    old = rj.facts_of("cartn_new_1", truth, clean_events(), pairs(), mv, st, (), lines=None,
+                      end_why="laps_end", fp=FP)
+    new = rj.facts_of("cartn_new_1", truth, clean_events(), pairs(), mv, st, (), lines=None,
+                      end_why="laps_end", fp=FP, placed_rule="first_model")
+    assert old["n_false_blocked"] == 1 and old["cart"]["placed_rule"] == "first_ok"
+    assert new["n_false_blocked"] == 0 and new["n_blocked_at_cart"] == 1
+    assert new["cart"]["placed"] == 9.5 and new["cart"]["placed_rule"] == "first_model"
+    with pytest.raises(ValueError):
+        bj.box_present(mv, (CX, CY), rule="soon")
+
+
+def test_round3_queue_runs_only_the_cleaner_cart_cells_with_the_new_placed_rule():
+    q = (HERE / "../../../2026-12-11/rotate_safe_gz/run_round3.sh").resolve().read_text(encoding="utf-8")
+    cells = [ln.split()[1:4] for ln in q.splitlines() if ln.startswith("cell ")]
+    assert cells == [["cartq", "new", "5"], ["cartw", "new", "5"], ["cartn", "new", "5"]]  # 운반 칸 없음(사용자 결정)
+    assert "export RS_PLACED=first_model" in q and "R=$HOME/gz_runs/rs1211" in q
+    assert 'flock "$HEAVY" bash "$S/build_ws.sh"' in q
+
+
+def test_judge_takes_the_placed_rule_from_the_environment():
+    r = subprocess.run([sys.executable, str(HERE / "rs_judge.py"), "--help"], capture_output=True, text=True,
+                       env={**os.environ, "RS_PLACED": "first_model"})
+    assert r.returncode == 0 and "--placed" in r.stdout and "first_model" in r.stdout
+    r = subprocess.run([sys.executable, str(HERE / "rs_judge.py"), "x_new_1"], capture_output=True, text=True,
+                       env={**os.environ, "RS_PLACED": "soon"})
+    assert r.returncode == 2 and "RS_PLACED" in r.stderr
+

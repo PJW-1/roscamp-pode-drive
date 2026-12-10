@@ -39,14 +39,22 @@ POSE_TOL = 0.01
 CLEANER = scenes.CLEANER
 
 
-def box_present(mover, box_xy):
+PLACED_RULES = ("first_ok", "first_model")
+
+
+def box_present(mover, box_xy, rule="first_ok"):
     """board_mover 기록에서 (놓인 시각, 치운 시각, 모델 기록이 있나, 자세 오차 최댓값, 첫 모델 자세).
-    놓인 시각은 ok: true인 첫 놓기 응답, 없으면 첫 놓기 시도 뒤 첫 모델 기록. 치운 시각은 ok: true인 첫 치우기
-    응답(판 끝 뒤 치움 포함). 놓기 시도 전 모델 기록은 이 판의 상자가 아니므로 넣지 않는다(G9와 같다)."""
+    놓인 시각(rule): first_ok(12-10까지)는 ok: true인 첫 놓기 응답, 없으면 첫 놓기 시도 뒤 첫 모델 기록.
+    first_model(12-11 사용자 결정, 다음 판부터)은 첫 놓기 시도 뒤 첫 모델 기록(응답이 늦어도 모델은 이미 있다).
+    치운 시각은 ok: true인 첫 치우기 응답(판 끝 뒤 치움 포함). 놓기 시도 전 모델 기록은 이 판의 상자가 아니므로
+    넣지 않는다(G9와 같다)."""
+    if rule not in PLACED_RULES:
+        raise ValueError(f"placed rule {rule!r} is not one of {PLACED_RULES}")
     tries = [r["t"] for r in mover if r.get("ev") == "place"]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok")]
     models = [r for r in mover if r.get("ev") == "model" and r["t"] >= tries[0]] if tries else []
-    placed = oks[0] if oks else next((r["t"] for r in models), None)
+    first_model = next((r["t"] for r in models), None)
+    placed = first_model if rule == "first_model" else oks[0] if oks else first_model
     removed = None if placed is None else next(
         (r["t"] for r in mover if r.get("ev") == "remove" and r.get("ok") and r["t"] >= placed), None)
     err = max((math.hypot(r["x"] - box_xy[0], r["y"] - box_xy[1]) for r in models), default=None)

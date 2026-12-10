@@ -5,6 +5,8 @@
     python3 rs_judge.py --check <판 폴더>                 # 무효 판이면 까닭을 찍고 끝 코드 3
     python3 rs_judge.py --early <판 폴더>...              # 같은 장면 · 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5
 
+카트 놓인 시각 규칙: --placed 또는 환경 변수 RS_PLACED. first_ok(기본, 12-10 판정)는 ok: true인 첫 놓기 응답,
+first_model(12-11 3회차부터)은 놓기 시도 뒤 첫 모델 기록(box_judge.box_present).
 판 이름 <장면>_<칸>_<번호>(scenes.RS_SCENES, scenes.RS_CELLS). 판정하는 로봇은 장면의 robots(청소 장면 pode3, 운반 장면 pode1 · pode2).
 항목(합격 True · 불합격 False · 판정 못 함 None). 셈은 ahead_judge.py(12-09)와 같다(접촉 · BLOCKED 틈 · 자료 끊김):
 - V 유효: 실시간 비 ≥ 0.9, 카트 장면은 카트 모델 자세 기록이 있고 놓은 자리와 0.01 m 안. 실시간 비 < 0.9만 무효(같은 이름으로
@@ -27,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 from collections import Counter
@@ -119,9 +122,11 @@ def exact_gap(rect, x, y, yaw, fp=None):
     return gc.poly_gap(gc.body_poly(x, y, yaw, fp), [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
 
 
-def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None, end_why=None, fp=None):
+def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None, end_why=None, fp=None,
+             placed_rule="first_ok"):
     """truth: {로봇: [(t, x, y, yaw)]}, events: [(t, code, source, detail)], states: {로봇: [(t, state)]},
-    mover: board_mover.jsonl 줄들, log_lines: launch.log 줄들, lines: 청소 줄(None이면 참 덮음을 재지 않음)."""
+    mover: board_mover.jsonl 줄들, log_lines: launch.log 줄들, lines: 청소 줄(None이면 참 덮음을 재지 않음),
+    placed_rule: 카트 놓인 시각 규칙(box_judge.box_present, 12-11 3회차부터 first_model)."""
     scene, cell, _ = scenes.rs_run(run)
     sc = scenes.RS_SCENES[scene]
     f = {"run": run, "scene": scene, "cell": cell, "rtf": gc.rtf(pairs), "end_why": end_why}
@@ -135,9 +140,9 @@ def facts_of(run, truth, events, pairs, mover, states, log_lines=(), lines=None,
     f["cart"] = None
     rect = None
     if sc.cart is not None:
-        placed, removed, seen, err, pose = bj.box_present(mover, sc.cart)
+        placed, removed, seen, err, pose = bj.box_present(mover, sc.cart, placed_rule)
         f["cart"] = {"xy": list(sc.cart), "placed": placed, "removed": removed, "model_seen": seen,
-                     "model_err": err, "model_xy": pose}
+                     "model_err": err, "model_xy": pose, "placed_rule": placed_rule}
         if pose is not None and placed is not None:
             rect = gc.box_rect(pose, scenes.CART.half, scenes.CART.hy)
             t1 = removed if removed is not None else end
@@ -275,7 +280,7 @@ def judge(f):
     return {"checks": c, "pass": v is True, "verdict": {True: "pass", False: "fail", None: "undetermined"}[v]}
 
 
-def load(run_dir: Path) -> dict:
+def load(run_dir: Path, placed_rule="first_ok") -> dict:
     scene, _, _ = scenes.rs_run(run_dir.name)
     sc = scenes.RS_SCENES[scene]
     truth, events, pairs = gc.load_bag(run_dir, sc.robots, sc.robots[0])
@@ -287,7 +292,8 @@ def load(run_dir: Path) -> dict:
     log = run_dir / "launch.log"
     log_lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
     return facts_of(run_dir.name, truth, events, pairs, mover, states, log_lines,
-                    lines=gc.clean_plan().lines if sc.cleaner else None, end_why=gc.end_record(run_dir))
+                    lines=gc.clean_plan().lines if sc.cleaner else None, end_why=gc.end_record(run_dir),
+                    placed_rule=placed_rule)
 
 
 def summary(rows):
@@ -336,6 +342,13 @@ def main():
     ap.add_argument("--json", type=Path)
     ap.add_argument("--check", action="store_true", help="무효 판이면 끝 코드 3")
     ap.add_argument("--early", action="store_true", help="같은 장면 · 칸에서 같은 항목이 두 판 깨졌으면 끝 코드 5")
+    # 카트 놓인 시각 규칙. 기본은 환경 변수 RS_PLACED(판 도구가 --check · --early에도 넘기게), 없으면 first_ok(12-10)
+    placed = os.environ.get("RS_PLACED", "first_ok")
+    if placed not in bj.PLACED_RULES:
+        print(f"RS_PLACED={placed!r} is not one of {bj.PLACED_RULES}", file=sys.stderr)
+        sys.exit(2)
+    ap.add_argument("--placed", choices=bj.PLACED_RULES, default=placed,
+                    help=f"카트 놓인 시각 규칙(지금 {placed}): first_ok 첫 ok 응답, first_model 놓기 시도 뒤 첫 모델 기록")
     a = ap.parse_args()
     names = [r.resolve().name for r in a.runs]
     if len(set(names)) != len(names):
@@ -343,7 +356,7 @@ def main():
         sys.exit(2)
     rows = []
     for run in a.runs:
-        f = load(run)
+        f = load(run, a.placed)
         if a.check:
             why = invalid(f)
             print(json.dumps({"run": run.name, "rtf": f["rtf"], "end_why": f["end_why"], "invalid": why},

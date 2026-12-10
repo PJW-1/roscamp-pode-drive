@@ -7,9 +7,9 @@
 | 파일 | 내용 |
 |---|---|
 | `build_ws.sh <커밋> <이름> [저장소]` | `git archive`로 커밋 트리만 꺼내 `~/gg_build/rs1210/<이름>/src`에 `colcon build --symlink-install`. 설치본 `.../src/install`, 기록 `.../out/` |
-| `run_cell.sh <장면> <칸> <N> [첫 번호]` | 회전 안전 판 실행(판 이름 `<장면>_<칸>_<번호>`, 판 폴더 `~/gz_runs/rs1210/`) |
+| `run_cell.sh <장면> <칸> <N> [첫 번호]` | 회전 안전 판 실행(판 이름 `<장면>_<칸>_<번호>`, 판 폴더 `~/gz_runs/rs1210/`). bag 토픽은 로봇마다 `state` · `sim/truth` · `cmd_vel` · `odom` · `plan`, 12-11부터 `rotate_guard/path` · `local_costmap/costmap` · `global_costmap/costmap`도 |
 | `cart_mover.py` | 카트 놓기와 판 끝(청소 장면 `CLEAN_LAPS_END`, 운반 장면 `ORDER_SHIPPED` 수, 또는 시뮬 900 s). 기록 `board_mover.jsonl` |
-| `rs_judge.py` | 판정 R1 ~ R5와 적기만 하는 사실(3절) |
+| `rs_judge.py` | 판정 R1 ~ R5와 적기만 하는 사실(3절). 카트 놓인 시각 규칙은 `--placed`/`RS_PLACED`(`first_ok` 기본, 12-11 3회차부터 `first_model`) |
 | `scenes.py` | 12-09 장면 + `RS_SCENES` · `RS_CELLS`(좌표와 틈 근거는 주석) |
 | `gzrun_lib.sh` | 12-09 실행 함수. 경로를 환경 변수로, 무거운 작업 잠금을 더함(2절) |
 | `precheck.sh` · `simenv.sh` | 집 PC판 판 전 확인(도메인이 비었나) · 판 환경(도메인, `LOCALHOST`, 고유 `GZ_PARTITION`, `GALLIUM_DRIVER=d3d12`) |

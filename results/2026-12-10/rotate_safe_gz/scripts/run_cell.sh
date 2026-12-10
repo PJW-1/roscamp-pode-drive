@@ -2,6 +2,7 @@
 # 회전 안전 판(2026-12-10, 집 PC WSL): 장면 lap · cartw · cartn · tfix · tnav(scenes.RS_SCENES), 칸 main · new.
 # 사용(WSL 안): run_cell.sh <장면> <칸> <N> [첫 번호]     예: run_cell.sh cartn new 5     판 이름 <장면>_<칸>_<번호>
 #   RUNS_DIR 기본 ~/gz_runs/rs1210. 그 밖의 환경 변수(BUILD_DIR, DOMAIN 74, HEAVY_LOCK, GZ_LOCK, A, DRY_RUN)는 gzrun_lib.sh.
+#   RS_PLACED  카트 놓인 시각 규칙(rs_judge.py가 읽음): first_ok(기본, 12-10까지) · first_model(12-11 3회차부터)
 #   칸 main: 설치본 기본값 그대로(새 동작 끔). 아래 덮어쓰기 환경 변수를 주면 사용법 오류.
 #   칸 new: 아래 덮어쓰기를 받는다(값은 영문 · 숫자 · _ . - 만).
 #     FLEET_PARAM_OVERRIDES="키=값 ..."  관제 파라미터 사본에서 바꿀 키(원본에 없는 키면 멈춤, 공통 값
@@ -35,7 +36,11 @@ SCEN=$HERE/$SCEN
 [ -f "$SCEN" ] || { echo "no scenario $SCEN"; exit 2; }
 mapfile -t LAUNCH_ARGS < <(scenes_py "print('\n'.join(scenes.rs_launch_args('$SCENE')))")
 TOPICS="/central/events"
-for r in ${ROBOTS//,/ }; do TOPICS="$TOPICS /$r/state /$r/sim/truth /$r/cmd_vel /$r/odom /$r/plan"; done
+# 12-11: 회전 안전이 보낸 옮기기 경로(pode_fsm rotate_guard/path, 켤 때만 나옴)와 전역 · 지역 costmap도 넣는다
+for r in ${ROBOTS//,/ }; do
+  TOPICS="$TOPICS /$r/state /$r/sim/truth /$r/cmd_vel /$r/odom /$r/plan"
+  TOPICS="$TOPICS /$r/rotate_guard/path /$r/local_costmap/costmap /$r/global_costmap/costmap"
+done
 
 # 칸 new 덮어쓰기
 ok_kv() { case $1 in *=*) ;; *) return 1 ;; esac; case $1 in *[!A-Za-z0-9_.=-]*|=*|*=) return 1 ;; esac; }
@@ -96,7 +101,7 @@ done_dirs() {
   done
 }
 if [ -n "$DRY_RUN" ]; then
-  dry "scene $SCENE cell $CELL robots $ROBOTS; overrides: ${PARAM_DIFF:-none}"
+  dry "scene $SCENE cell $CELL robots $ROBOTS; overrides: ${PARAM_DIFF:-none}; cart placed rule: ${RS_PLACED:-first_ok}"
   dry_params "$CELL" || exit 1
   for i in $(seq "$FIRST" $((FIRST + N - 1))); do dry_name "${KEY}_$i" "$CELL" "$SCEN"; done
   [ "$CELL" = new ] && dry "after each run: python3 $JUDGE --early <done $KEY runs>  (rc 5 -> STOP_$KEY, stop)"
@@ -117,7 +122,7 @@ early_cell() {
 }
 status=0
 batch_lock || exit 1
-log "== rs $KEY start $(date -Is) overrides: ${PARAM_DIFF:-none}"
+log "== rs $KEY start $(date -Is) overrides: ${PARAM_DIFF:-none}; cart placed rule: ${RS_PLACED:-first_ok}"
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   run_name "${KEY}_$i" "$CELL" "$SCEN" "$KEY"; rc=$?
   [ $rc = 1 ] && exit 1
