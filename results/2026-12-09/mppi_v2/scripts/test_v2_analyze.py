@@ -584,3 +584,73 @@ def test_v4s_fill_follows_a3_only():
     # 다른 단계는 예전처럼 문장으로 본다
     assert va.needs_fill("V3", {"text": "판정 못 함(x)"}) is True and va.needs_fill("V3", {"text": "A3 통과"}) is False
     assert va.needs_fill("V2", {"text": "판정 못 함(x)"}) is False  # 4절 단계는 대상 아님
+
+
+# ---- V4s_two (11.3절, 카트 둘) ----
+CARTS2 = [("v4s_cart", "가운데", (0.79, 0.634, 0.91, 0.734), (0.404, 0.754)),
+          ("v4s_cart_south", "남쪽", (0.799, 0.244, 0.919, 0.344), (0.0, 0.364))]
+SQ = [(-0.05, -0.05), (0.05, -0.05), (0.05, 0.05), (-0.05, 0.05)]  # 시험용 몸 0.1 m 사각형
+
+
+def _line(y, x0=0.5, x1=1.3, n=81):
+    return [(i * 0.1, x0 + (x1 - x0) * i / (n - 1), y, 0.0) for i in range(n)]
+
+
+def test_v4s_two_registered():
+    assert va.STAGE_SCENES["V4s_two"] == ("v4s_two",) and va.STAGE_CELLS["V4s_two"] == ["V4s_two"]
+    assert "V4s_two" in va.DEMO_STAGES and va.sa.SCENES["v4s_two"].name == "mppi_v2_v4s_two_2026-12-10.yaml"
+    names = [c[0] for c in va.v4s_two_carts("v4s_two")]
+    assert names == ["v4s_cart", "v4s_cart_south"]
+    assert va.v4s_two_carts("v4s_two")[1][2] == (0.799, 0.244, 0.919, 0.344)
+
+
+def test_cart_pass_by_aisle():
+    mid = va.cart_pass(_line(0.52), CARTS2, SQ)
+    assert mid["pass_by"] and mid["aisle"] == "가운데" and abs(mid["cart_gap_m"] - (0.634 - 0.57)) < 1e-9
+    south = va.cart_pass(_line(0.12), CARTS2, SQ)
+    assert south["pass_by"] and south["aisle"] == "남쪽" and abs(south["cart_gap_m"] - (0.244 - 0.17)) < 1e-9
+    # 북쪽 급행 차선(y 0.88)으로 지나가면 통과 아님
+    north = va.cart_pass(_line(0.88), CARTS2, SQ)
+    assert not north["pass_by"] and north["aisle"] == "없음"
+    # x 범위에 들어갔다가 되돌아 나오면 통과 아님
+    back = _line(0.52, 0.5, 0.85, 40) + [(10 + i * 0.1, 0.85 - i * 0.01, 0.52, 0.0) for i in range(40)]
+    assert not va.cart_pass(back, CARTS2, SQ)["pass_by"]
+    # x 범위 안에서 띠를 벗어나면(카트 높이에서 진열대 위로 넘어가는 꼴) 통과 아님
+    out = [(i * 0.1, 0.5 + 0.01 * i, 0.52 if not (0.82 <= 0.5 + 0.01 * i <= 0.86) else 0.39, 0.0) for i in range(81)]
+    assert not va.cart_pass(out, CARTS2, SQ)["pass_by"]
+    # 표본 하나가 x 범위를 건너뛰어도 앞뒤 두 점이 띠 안이면 통과
+    jump = [(0.0, 0.6, 0.52, 0.0), (1.0, 0.7, 0.52, 0.0), (2.0, 1.0, 0.52, 0.0), (3.0, 1.2, 0.52, 0.0)]
+    assert va.cart_pass(jump, CARTS2, SQ)["aisle"] == "가운데"
+
+
+def _two_stats(a3_pass=10, rpp_pass=10, a3=None):
+    rows = [_row(RPP, "", r) for r in range(10)] + [_row(A3, "", r, **(a3 or {})) for r in range(10)]
+    for r in rows:
+        k = a3_pass if r["controller"] == A3 else rpp_pass
+        r.update(pass_by=r["repeat"] < k, aisle="남쪽" if r["repeat"] < k else "없음", cart_gap_m=0.06)
+    return {"v4s_two": _stats([A3], scene="v4s_two", rows=rows)}
+
+
+def test_v4s_two_gate():
+    sc = ("v4s_two",)
+    st = _two_stats()
+    assert st["v4s_two"][A3]["passby_n"] == 10 and st["v4s_two"][A3]["aisles"] == {"남쪽": 10}
+    assert st["v4s_two"][A3]["cart_gap_min"] == 0.06
+    r = va.stage_v4s_two(va.judge_all(st, {}, sc, demo=True), st, sc)
+    assert r["pick"] == A3 and r["text"].startswith("G_settle_A3 통과") and va.needs_fill("V4s_two", r) is False
+    # 8/10은 넘김, 7/10은 판정 못 함(보충 칸이 아니라 멈추고 보고)
+    st8 = _two_stats(a3_pass=8)
+    assert va.stage_v4s_two(va.judge_all(st8, {}, sc, demo=True), st8, sc)["pick"] == A3
+    for st7 in (_two_stats(a3_pass=7), _two_stats(rpp_pass=7)):
+        c7 = va.judge_all(st7, {}, sc, demo=True)
+        r7 = va.stage_v4s_two(c7, st7, sc)
+        assert r7["pick"] is None and r7["text"].startswith("G_settle_A3 판정 못 함(카트 옆 통과 판") and r7["stop"]
+        assert va.needs_fill("V4s_two", r7) is False and c7[A3]["grade"].startswith("판정 못 함(카트 옆 통과 판")
+    # 통과 판이 모자라도 본 실패(접촉)는 함께 적는다
+    stc = _two_stats(a3_pass=7, a3={"contact": True})
+    rc = va.stage_v4s_two(va.judge_all(stc, {}, sc, demo=True), stc, sc)
+    assert "본 실패" in rc["text"] and "v4s_two:2" in rc["text"]
+    # 통과 판 기록이 없으면(분석 전) 판정 못 함
+    stn = _two_stats()
+    stn["v4s_two"][A3]["passby_n"] = None
+    assert va.stage_v4s_two(va.judge_all(stn, {}, sc, demo=True), stn, sc)["pick"] is None

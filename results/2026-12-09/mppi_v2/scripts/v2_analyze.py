@@ -1,5 +1,5 @@
 """MPPI v2 시뮬 칸 판정(docs/mppi_v2_criteria_2026-12-09.md 2 ~ 5절). 칸 폴더는 바꾸지 않는다.
-  python3 v2_analyze.py --root <원자료>/sim --out <폴더> --stage V1|V2|V1b|V3|V4|V4s [--cells 칸...] [--prev V2/summary.json]
+  python3 v2_analyze.py --root <원자료>/sim --out <폴더> --stage V1|V2|V1b|V3|V4|V4s|V4s_two [--cells 칸...] [--prev V2/summary.json]
   python3 v2_analyze.py --pick-v4 V2/summary.json V1b/summary.json [V3/summary.json]   # 10.3절 3번 V4 후보
                         [--no-handoff]
 - 칸: V1~V3는 <단계>_oe3 · <단계>_e3box, V4는 V4_c_moving · V4_e_corridor · V4_f_cart. controller 이름은 cell.txt에서 읽는다.
@@ -38,17 +38,24 @@ ODOM = "/pode1"
 NAV = REPO / "tools" / "nav_bench"
 STAGE_CELLS = {"V1": ["V1_oe3", "V1_e3box"], "V2": ["V2_oe3", "V2_e3box"], "V1b": ["V1b_oe3", "V1b_e3box"],
                "V3": ["V3_oe3", "V3_e3box"],
-               "V4": ["V4_c_moving", "V4_e_corridor", "V4_f_cart"], "V4s": ["V4s_hall", "V4s_wide"]}
+               "V4": ["V4_c_moving", "V4_e_corridor", "V4_f_cart"], "V4s": ["V4s_hall", "V4s_wide"],
+               "V4s_two": ["V4s_two"]}
 STAGE_SCENES = {"V1": ("oe3", "e3_box"), "V2": ("oe3", "e3_box"), "V1b": ("oe3", "e3_box"), "V3": ("oe3", "e3_box"),
-                "V4": ("c_moving", "e_corridor", "f_cart"), "V4s": ("v4s_hall", "v4s_wide")}
+                "V4": ("c_moving", "e_corridor", "f_cart"), "V4s": ("v4s_hall", "v4s_wide"),
+                "V4s_two": ("v4s_two",)}
 sa.SCENES.update({"c_moving": NAV / "scenarios.yaml", "e_corridor": NAV / "scenarios.yaml",
                   "f_cart": REPO / "docs" / "mppi_light_2026-11-27" / "gz_demo.yaml",
                   "v4s_hall": REPO / "docs" / "mppi_v2_v4s_2026-12-10.yaml",
-                  "v4s_wide": REPO / "docs" / "mppi_v2_v4s_2026-12-10.yaml"})
+                  "v4s_wide": REPO / "docs" / "mppi_v2_v4s_2026-12-10.yaml",
+                  "v4s_two": REPO / "docs" / "mppi_v2_v4s_two_2026-12-10.yaml"})
 
 short, f2, mean, quant = sa.short, sa.f2, sa.mean, sa.quant
-DEMO_STAGES = ("V1b", "V3", "V4", "V4s")  # 10절 시연 기준으로 판정하는 단계
+DEMO_STAGES = ("V1b", "V3", "V4", "V4s", "V4s_two")  # 10절 시연 기준으로 판정하는 단계
 V4S_MAIN, V4S_REF = BASE + "_A3", BASE + "_A2_40"  # 11절: 판정은 A3만, A2_40은 참고
+# 11.3절: 카트마다 그 카트가 있는 통로 띠(y), 카트 옆 통과 판이 controller당 이만큼 안 되면 판정 못 함
+V4S_TWO_SCENES = ("v4s_two",)
+V4S_TWO_BANDS = {"v4s_cart": ("가운데", (0.404, 0.754)), "v4s_cart_south": ("남쪽", (0.0, 0.364))}
+PASS_MIN = 8
 DEMO_TURN_MARGIN_S, DEMO_OVER_MAX_DEG = 1.0, 15.0  # 10.2절 4 · 5번
 WOB_WIN_S, WOB_DEAD = 2.0, 0.02  # 10.2절 휘청임
 ASK07_WOB_MAX = 0.5  # 10.3절 5번(이 세션이 정한 수)
@@ -154,6 +161,10 @@ def ctl_stats(rows, scen, handoffs=None, skips=None):
              "times": [r["time_s"] for r in rs if r["ok"]],
              "gap_min": min(gaps) if (gaps := [r["body_min_m"] for r in rs if r["body_min_m"] is not None]) else None,
              "gap_max": max(gaps) if gaps else None,
+             "passby_n": None if any("pass_by" not in r for r in rs) else sum(bool(r["pass_by"]) for r in rs),
+             "aisles": dict(collections.Counter(r["aisle"] for r in rs if "aisle" in r)),
+             "cart_gap_min": min(cg) if (cg := [r["cart_gap_m"] for r in rs if r.get("cart_gap_m") is not None]) else None,
+             "cart_gap_max": max(cg) if cg else None,
              "reint_mean": mean(r["reint_s"] for r in rs) if mppi else None,
              "missed": None if any(r.get("missed_loops") is None for r in fast) else sum(r["missed_loops"] for r in fast),
              "missed_legs": len(fast),
@@ -248,6 +259,50 @@ def fill_missing(root: Path, cell: str, used, info):
     return used
 
 
+def v4s_two_carts(scen):
+    """장면 파일의 정적 카트 → [(이름, 통로, (x0, y0, x1, y1), 띠)]."""
+    import yaml
+    d = yaml.safe_load(Path(sa.SCENES[scen]).read_text(encoding="utf-8"))
+    out = []
+    for name in d["scenarios"][scen]:
+        m = d["movers"][name]
+        (x, y), = m["path"]
+        sx, sy = m["size"][:2]
+        aisle, band = V4S_TWO_BANDS[name]
+        out.append((name, aisle, tuple(round(v, 6) for v in (x - sx / 2, y - sy / 2, x + sx / 2, y + sy / 2)), band))
+    return out
+
+
+def _traversed(pts, x0, x1, lo, hi):
+    """참값 점들이 x 범위 [x0, x1]을 한쪽에서 들어와 반대쪽으로 나가고, 그 안의 점이 모두 띠 [lo, hi] 안이면 참."""
+    n, i = len(pts), 0
+    cross = lambda a, b: (a < x0 and b > x1) or (a > x1 and b < x0)  # noqa: E731
+    while i < n:
+        if x0 <= pts[i][0] <= x1:
+            j = i
+            while j < n and x0 <= pts[j][0] <= x1:
+                j += 1
+            if 0 < i and j < n and cross(pts[i - 1][0], pts[j][0]) and all(lo <= y <= hi for _, y in pts[i:j]):
+                return True
+            i = j
+            continue
+        if i + 1 < n and cross(pts[i][0], pts[i + 1][0]) and all(lo <= p[1] <= hi for p in pts[i:i + 2]):
+            return True  # 표본 하나가 범위를 건너뜀
+        i += 1
+    return False
+
+
+def cart_pass(truth, carts, body):
+    """11.3절 카트 옆 통과(참값 궤적만). truth = [(t, x, y, yaw)] 구간 안."""
+    mv = sa.mt.mv
+    pts = [(p[1], p[2]) for p in truth]
+    passed = [aisle for _, aisle, (x0, _y0, x1, _y1), (lo, hi) in carts if _traversed(pts, x0, x1, lo, hi)]
+    gap = min((mv.poly_dist(mv.to_world(body, x, y, yaw), mv.rect(*r)) for _, x, y, yaw in truth for _, _, r, _ in carts),
+              default=None)
+    aisle = "없음" if not passed else (passed[0] if len(passed) == 1 else "둘 다")
+    return {"pass_by": bool(passed), "aisle": aisle, "cart_gap_m": gap}
+
+
 def cell_rows(root: Path, cell: str):
     """settle_analyze.cell_rows와 같고, 모자란 판 보충(fill_missing)을 더함."""
     scen = sa.cell_scene(root / cell)
@@ -265,6 +320,8 @@ def cell_rows(root: Path, cell: str):
                              if c[1] == rec["controller"] and rec["t_start"] <= c[0] <= rec["t_end"]]
         row["source"] = src
         row["wobble"] = wobble(rec.get("cmd") or [])
+        if scen in V4S_TWO_SCENES:
+            row.update(cart_pass(sa.mt.within(rec["truth"], rec["t_start"], rec["t_end"]), v4s_two_carts(scen), body))
         rows.append(row)
     return scen, rows, info, used
 
@@ -597,6 +654,34 @@ def stage_v4s(cands, scenes):
     return res
 
 
+def stage_v4s_two(cands, stats, scenes):
+    """11.3절: 시연 기준 1 ~ 5(A3만) + 카트 옆 통과 판(A3 · RPP 각 PASS_MIN 이상, 아니면 판정 못 함 · 멈춤)."""
+    res = {"rule": "V4s_two 시연 기준 + 카트 옆 통과 판(11.3절)", "pick": None, "stop": False}
+    j = cands.get(V4S_MAIN)
+    if j is None:
+        res.update(text=f"판정 못 함({short(V4S_MAIN)} 없음)", unsure=True)
+        return res
+    lack = []
+    for sc in scenes:
+        for c in (V4S_MAIN, RPP):
+            s = stats.get(sc, {}).get(c)
+            if s is None:
+                continue  # 칸 · controller가 없으면 judge_cand가 판정 못 함으로 둔다(보충 칸)
+            n = s.get("passby_n")
+            if n is None or n < PASS_MIN:
+                lack.append(f"{sc} {short(c)} {'모름' if n is None else str(n) + '/' + str(s['legs'])}")
+    fail = f" (못 채움 {', '.join(j['failed'])})" if j["failed"] else ""
+    if lack:
+        j["grade"] = f"판정 못 함(카트 옆 통과 판 {PASS_MIN}/10 미만: {', '.join(lack)})"
+        res.update(text=f"{short(V4S_MAIN)} {j['grade']}" + (f"; 본 실패{fail}" if j["failed"] else "") + " → 멈추고 보고(11.3절)",
+                   unsure=False, stop=True)
+        return res
+    if j["grade"] == "통과":
+        res["pick"] = V4S_MAIN
+    res.update(text=f"{short(V4S_MAIN)} {j['grade']}{fail}", unsure=j["grade"].startswith("판정 못 함"))
+    return res
+
+
 def needs_fill(stage, res):
     """10.2절 보충 칸 지시. V4s는 A3 상태만(stage_v4s의 unsure), 다른 시연 단계는 판정 문장으로."""
     if stage not in DEMO_STAGES:
@@ -642,7 +727,21 @@ def demo_table(cands, title):
     return L + [""]
 
 
-def tables(stage, headline, cells, cands, valid, stalls, demo_ref=None):
+def pass_table(cell, st, runs):
+    """11.3절 카트 옆 통과: controller 요약과 판마다 줄."""
+    L = ["", f"카트 옆 통과 (11.3절, 참값 궤적만, controller당 {PASS_MIN}/10 이상이어야 판정):", "",
+         "| controller | 통과 판 | 쓴 통로 | 카트 · 몸 최소 거리 m (최소 ~ 최대) |", "|---|---|---|---|"]
+    for c, x in st.items():
+        L.append(f"| {short(c)} | {x['passby_n']}/{x['legs']} | {', '.join(f'{k} {v}' for k, v in x['aisles'].items())}"
+                 f" | {f2(x['cart_gap_min'], 3)} ~ {f2(x['cart_gap_max'], 3)} |")
+    L += ["", "| controller | 판 | 성공 | 카트 옆 통과 | 쓴 통로 | 카트 · 몸 최소 m | 시간 s |", "|---|---|---|---|---|---|---|"]
+    for r in runs:
+        L.append(f"| {short(r['controller'])} | {r['repeat']} | {'예' if r['ok'] else '아니오'} | {'예' if r['pass_by'] else '아니오'}"
+                 f" | {r['aisle']} | {f2(r['cart_gap_m'], 3)} | {f2(r['time_s'], 1)} |")
+    return L
+
+
+def tables(stage, headline, cells, cands, valid, stalls, demo_ref=None, passruns=None):
     demo = stage in DEMO_STAGES
     L = [f"**판정: {headline}**", "", f"# MPPI v2 {stage} 칸 요약 (v2_analyze.py가 만든다)", "",
          "- 기준: `docs/mppi_v2_criteria_2026-12-09.md` " + ("10절(시연 기준)." if demo else "2 ~ 5절."), ""]
@@ -689,6 +788,8 @@ def tables(stage, headline, cells, cands, valid, stalls, demo_ref=None):
         L += ["", f"- 실시간 비: 버린 판 {len(info['dropped'])}개 {info['dropped'] or ''}, 붙인 판 {info['added'] or '없음'},"
               f" 못 채운 판 {dict(info['short']) or '없음'}, 실시간 비를 모르는 구간 {info['legs_without_rtf']}",
               f"- 모자란 판 보충: {info.get('filled') or '없음'}, 짝 없는 판(채우지 않음) {info.get('orphans') or '없음'}"]
+        if (passruns or {}).get(cell):
+            L += pass_table(cell, st, passruns[cell])
         if stalls.get(cell):
             L += ["", "10 s 멈춤 구간 (자리 = 멈춤 창 가운데 시각의 참값, 목표 앞 = E-3 목표 0.30 m 안):", "",
                   "| controller | 방향 | 판 | x | y | goal까지 m | E-3 목표 앞 | 멈춤 s | BLOCKED |", "|---|---|---|---|---|---|---|---|---|"]
@@ -720,12 +821,14 @@ def main(argv=None):
         ap.error("--root, --out, --stage가 필요하다")
     root, out, stage = a.root.resolve(), a.out.resolve(), a.stage
     scenes = STAGE_SCENES[stage]
-    cells, stats, valid, stalls, listed = {}, {}, {}, {}, []
+    cells, stats, valid, stalls, listed, passruns = {}, {}, {}, {}, [], {}
     for cell in a.cells or STAGE_CELLS[stage]:
         if not (root / cell / "legs").is_dir():
             print(f"{cell}: 칸 원본 없음, 건너뜀")
             continue
         scen, rows, info, used = cell_rows(root, cell)
+        passruns[cell] = [{k: r.get(k) for k in ("controller", "repeat", "ok", "pass_by", "aisle", "cart_gap_m", "time_s")}
+                          for r in sorted(rows, key=lambda r: (r["controller"] != RPP, r["controller"], r["repeat"])) if "pass_by" in r]
         listed += [c for c in sa.cell_ctls(root / cell) if c != RPP and c not in listed]
         co = out / cell
         co.mkdir(parents=True, exist_ok=True)
@@ -764,16 +867,18 @@ def main(argv=None):
         res = stage_v3(cands, prev, v1b)
     elif stage == "V4s":
         res = stage_v4s(cands, scenes)
+    elif stage == "V4s_two":
+        res = stage_v4s_two(cands, stats, scenes)
     else:
         res = stage_v4(cands, scenes)
     if a.after_fill is False and needs_fill(stage, res):
         res["text"] += " → 보충 칸 먼저(10.2절)"
     headline = f"{stage} {res['rule']}: {res['text']}"
-    L = tables(stage, headline, cells, {} if stage == "V1" else cands, valid, stalls, demo_ref)
+    L = tables(stage, headline, cells, {} if stage == "V1" else cands, valid, stalls, demo_ref, passruns)
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     dump = {"stage": stage, "after_fill": a.after_fill, "verdict": {"headline": headline, "stage": res, "cands": cands, "demo_ref": demo_ref}, "valid": valid,
-            "stalls": stalls,
+            "stalls": stalls, "passruns": passruns,
             "cells": {k: {"scen": s, "merge": i, "stats": st} for k, (s, st, i) in cells.items()}}
     (out / "summary.json").write_text(json.dumps(dump, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print("\n".join(L))
