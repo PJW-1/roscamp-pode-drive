@@ -22,8 +22,8 @@ from probe import Probe  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from vision_msgs.msg import Detection3D, Detection3DArray, ObjectHypothesisWithPose  # noqa: E402
 
-START, END = (0.35, 1.55), (0.35, 2.65)
-SPOT = (0.35, 2.15)  # 길 위 사람 자리(시작에서 0.60)
+START, END = (0.35, 1.55), (0.35, 2.85)
+SPOT = (0.35, 2.35)  # 길 위 사람 자리(시작에서 0.80, stop_m 0.65 밖)
 FOV_RAD, RANGE_M = math.radians(35.0), 1.0  # 대역과 같은 70도, 1 m
 WAIT_S = 2.0
 
@@ -141,7 +141,7 @@ def test_a_person_who_leaves_within_the_wait_lets_the_robot_go_on_the_same_path(
     h = probe.send(line_goal(mode))
     assert blocked_with(probe, RobotState.OBSTACLE_PERSON)
     t_stop = time.monotonic()
-    assert fake.v == 0.0 and track.min >= 0.30, "stopped by vision before the lidar gap 0.25"
+    assert fake.v == 0.0 and track.min >= 0.50, "stopped by vision before the lidar gap 0.25"
     time.sleep(1.0)
     remove(fake, vision)
     res = probe.result(h, timeout=15.0)

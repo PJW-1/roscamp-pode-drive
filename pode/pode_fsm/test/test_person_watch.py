@@ -150,7 +150,7 @@ def test_a_person_on_the_path_within_reach_stops_the_leg_at_once():
 
 
 def test_a_person_farther_than_the_reach_or_beside_the_path_is_left_alone():
-    for spot in [(0.35, 2.10), (0.50, 2.00)]:
+    for spot in [(0.35, 2.30), (0.50, 2.00)]:
         fsm = make()
         assert stopped_for(fsm, items=person(*spot)) == []
         assert fsm.state() == MOVING
