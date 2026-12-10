@@ -212,3 +212,25 @@ def test_summary_counts_complete_points_only():
     it = _it(blockers=[{"d_surface": 0.05}], outside=[{"points": pts}], controller="FollowPathGoal", run=0, t=1.0,
              w_at_decision=1.0, label="나")
     assert "1/1(6)" in bc.summary_row(it)
+
+
+# ---- Codex 재검토 2(12-10) 지적 시험 ----
+def test_failed_cell_wins_over_missing_cell():
+    out = [{"d_surface": 0.05}, {"d_surface": 0.06}]
+    bad = {"points": [_pt(truth_d=0.05)] * 3}
+    nodata = {"points": [_pt(w=None)] * 3}
+    assert bc.classify(_it(blockers=out, outside=[bad, nodata])) == "둘 다 아님"
+    assert bc.classify(_it(blockers=out, outside=[nodata, bad])) == "둘 다 아님"
+
+
+def test_first_plan_strictly_from_goal():
+    it = _world({(34, 25): 100}, plans=[(-1e-7, None), (1.0, None)])
+    assert it["first_plan_t"] == 1.0
+
+
+def test_summary_table_columns_match(tmp_path):
+    head = bc.TABLE_HEAD
+    assert head[0].count("|") == head[1].count("|")
+    it = _it(blockers=[{"d_surface": 0.05}], outside=[{"points": [_pt()]}], controller="FollowPathGoal", run=0,
+             t=1.0, w_at_decision=1.0, label="나")
+    assert bc.summary_row(it).count("|") == head[0].count("|")

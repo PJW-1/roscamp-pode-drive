@@ -223,9 +223,11 @@ def classify(it):
     if any(x["d_surface"] <= ON_SURFACE_M for x in b):
         return "가"
     states = [cell_state(c.get("points") or []) for c in it.get("outside") or []]
-    if not states or any(s is None for s in states):
+    if not states:
         return "모름"
-    return "나" if all(states) else "둘 다 아님"
+    if any(s is False for s in states):  # 기준 차례: 둘 다 아님이 모름보다 먼저
+        return "둘 다 아님"
+    return "모름" if any(s is None for s in states) else "나"
 
 
 def conclude(labels, decision_topic=True):
@@ -359,7 +361,7 @@ def one_decision(rec, t_d, bx, by, data, tf, cart, yaw0=None):
     grids, odom = data["costmap"], data["odom"]
     t0 = rec["t_start"]
     it = {"t": round(t_d - t0, 2), "at": [bx, by], "w_at_decision": odom_w(odom, t_d)}
-    plans = [t for t, _ in rec.get("plans", []) if t >= t0 - 1e-6]  # goal 뒤 계획만
+    plans = [t for t, _ in rec.get("plans", []) if t >= t0]  # goal 뒤 계획만
     it["first_plan_t"] = None if not plans else round(plans[0] - t0, 2)
     gk = grid_before(grids, t_d)
     blocked = None if gk is None else gk.pick_blocked(bx, by)
@@ -413,6 +415,10 @@ def analyse_cell(root, cell, cart):
     return rows, missing, have
 
 
+TABLE_HEAD = ["| controller | 판 | 판단 s | 첫 계획 때 그 칸 | 처음 막힌 costmap s | 앞뒤 2 s 그 칸 값 | 막은 칸 표면 위/전체 | 막은 칸 표면 거리 최대 m | 바깥 칸마다 밀린 점/자료 다 있는 점(전체) | TF↔참값 차이 가운데 m | 참값 표면 거리 가운데 m | 그때 각속도 크기 가운데 | 맞춘 τ 가운데 s | 시간 몫 가운데 m | 남는 몫 가운데 m | 정지 yaw 오차 rad | 판단 때 ω | 나눔 |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+
+
 def summary_row(it):
     b = it.get("blockers") or []
     on = sum(x["d_surface"] <= ON_SURFACE_M for x in b)
@@ -440,8 +446,7 @@ def main(argv=None):
     cfg = ks.va.sa.mt_cfg(SCENE)
     m = cfg["movers"][ks.placed(SCENE)[0]]
     cart = (m.path[0][0], m.path[0][1], m.size[0], m.size[1])
-    res, L = {}, ["| controller | 판 | 판단 s | 첫 계획 때 그 칸 | 처음 막힌 costmap s | 앞뒤 2 s 그 칸 값 | 막은 칸 표면 위/전체 | 막은 칸 표면 거리 최대 m | 바깥 칸마다 밀린 점/자료 다 있는 점(전체) | TF↔참값 차이 가운데 m | 참값 표면 거리 가운데 m | 그때 |ω| 가운데 | 맞춘 τ 가운데 s | 시간 몫 가운데 m | 남는 몫 가운데 m | 정지 yaw 오차 rad | 판단 때 ω | 나눔 |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    res, L = {}, list(TABLE_HEAD)
     for cell in a.cells:
         if not (a.root / cell / "legs").is_dir():
             continue
