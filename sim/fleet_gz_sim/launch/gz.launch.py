@@ -120,6 +120,8 @@ ARGS = {
     "scan_filter_aisles": ("", "true면 스캔 거르개의 띠에 진열대 옆 좁은 통로(폭 0.45 m 이하)도 넣는다:"
                                " 통로의 벽·진열대 면에 붙은 라이다 점이 costmap에서 빠진다."
                                " 비면 cleaners가 있을 때 true, 없으면 false"),
+    "lidar_near_filter": ("false", "시뮬 전용. true면 모든 로봇의 Gazebo 라이다 값 중 0.09 m보다"
+                                   " 가까운 것을 실물 pode2 측정(12-10)처럼 눌러 읽게 바꾼다"),
 }
 # 청소 로봇이 있으면 운반 로봇이 붙어 선 청소 로봇 옆을 나란히 지난다: 인자가 비었을 때 (그때 값, 아닐 때 값)
 PASS_DEFAULTS = {"peer_standing_shape": ("footprint", "disc"), "peer_lane_m": ("0.30", "0.0"),
@@ -425,8 +427,11 @@ def _start(context):
     battery = has_low_battery(data, scenario_seed)
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in ("follow_watch_s", "follow_resend_max")
                  if value(f"fsm_{name}").strip()}
+    near = flag(value("lidar_near_filter"), "lidar_near_filter")
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
-               launch_parts.bridge(robots)]
+               launch_parts.bridge(robots, near)]
+    if near:
+        actions += [launch_parts.lidar_near_filter(robot) for robot in robots]
     for robot, (x, y, yaw) in poses.items():
         actions += launch_parts.pode(robot, x, y, yaw,
                                       nav_map=arena.nav_map, nav_map_fine=arena.nav_map_fine,
