@@ -1,0 +1,23 @@
+     72 [planner_server-9] [WARN]  [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+      1 [scan_filter-17] [WARN]  [pode1.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 0.560000 but the earliest data is at time 1.300000, when look
+      1 [map_server-14] [WARN]  [pode1.keepout_mask_server.rclcpp]: failed to send response to /pode1/keepout_mask_server/change_state (timeout): client will not receive response, at ./src/rmw_response.cpp:15
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Parameter controller_server.verbose not found
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning w
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 77.556000 but the latest data is at time 77.540000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 76.556000 but the latest data is at time 76.540000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 75.556000 but the latest data is at time 75.540000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 45.656000 but the latest data is at time 45.640000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 44.656000 but the latest data is at time 44.640000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 43.656000 but the latest data is at time 43.640000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 16.352000 but the latest data is at time 16.340000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 15.348000 but the latest data is at time 15.340000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 14.352000 but the latest data is at time 14.340000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 136.056000 but the latest data is at time 136.040000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 135.056000 but the latest data is at time 135.040000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 134.056000 but the latest data is at time 134.040000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 107.572000 but the latest data is at time 107.560000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 106.572000 but the latest data is at time 106.560000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 105.576000 but the latest data is at time 105.560000, when 
+      1 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+      1 [ERROR] [lifecycle_manager-16]: process[lifecycle_manager-16] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+      1 [ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

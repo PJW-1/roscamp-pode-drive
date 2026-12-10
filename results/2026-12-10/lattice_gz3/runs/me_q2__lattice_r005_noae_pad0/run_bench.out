@@ -1,0 +1,4 @@
+me_q2 start 2026-12-10T14:38:48+09:00 avail 9787MB domain 75 args global_planner:=lattice global_footprint:=poly global_footprint_padding:=0 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info  lidar_noise:=0.003
+me_q2: exit 0, bench me_q2: 5/5 repeats, 5 resets
+/home/ane/ros2camp/wt/lattice-1209/tools/nav_bench/run_bench.sh: line 57: 2470038 Killed                  BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario ros2 launch fleet_gz_sim one_pode.launch.py gui:=false rviz:=false fsm:=false start:=O_IN $ovr ${BENCH_LAUNCH_ARGS:-} > "launch_$try.out" 2>&1
+me_q2 end 2026-12-10T14:41:44+09:00

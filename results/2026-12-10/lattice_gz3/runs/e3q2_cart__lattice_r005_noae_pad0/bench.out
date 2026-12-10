@@ -1,0 +1,22 @@
+[WARN] [1796886803.169368851] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796886803.169395665] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [1796886803.280480029] [nav_bench]: controller_server pid 2670217
+[INFO] [1796886803.772251733] [nav_bench]: spawn demo_cart: True
+[WARN] [1796886808.688230861] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796886820.152621117] [nav_bench]: leg e3q2_cart_FollowPathGoal_0.json: SUCCEEDED 11.0 s
+[WARN] [1796886862.909621448] [nav_bench]: back to the start: ABORTED after 40.8 s
+[WARN] [1796886894.911108482] [nav_bench]: back to the start: ABORTED after 32.0 s
+[WARN] [1796886926.902423555] [nav_bench]: back to the start: ABORTED after 32.0 s
+[WARN] [1796886929.900268884] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796886967.908973913] [nav_bench]: leg e3q2_cart_FollowPathGoal_1.json: ABORTED 35.5 s
+[WARN] [1796886984.320267598] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796887018.907471366] [nav_bench]: leg e3q2_cart_FollowPathGoal_2.json: ABORTED 34.1 s
+[WARN] [1796887033.760394634] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796887069.908214123] [nav_bench]: leg e3q2_cart_FollowPathGoal_3.json: ABORTED 35.6 s
+[WARN] [1796887093.272347933] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1796887130.760452809] [nav_bench]: leg e3q2_cart_FollowPathGoal_4.json: ABORTED 37.0 s
+[WARN] [1796887133.834487076] [nav_bench]: back to the start: ABORTED after 1.1 s
+[WARN] [1796887133.876097147] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796887133.917502978] [nav_bench]: back to the start: ABORTED after 0.0 s
+[WARN] [1796887136.916217875] [nav_bench]: teleported to the start (reset 6)
+bench e3q2_cart: 5/5 repeats, 6 resets

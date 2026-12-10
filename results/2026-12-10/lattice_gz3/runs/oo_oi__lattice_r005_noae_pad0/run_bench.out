@@ -1,0 +1,3 @@
+oo_oi start 2026-12-10T14:36:25+09:00 avail 9617MB domain 75 args global_planner:=lattice global_footprint:=poly global_footprint_padding:=0 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info  lidar_noise:=0.003
+oo_oi: exit 0, bench oo_oi: 5/5 repeats, 5 resets
+oo_oi end 2026-12-10T14:38:45+09:00

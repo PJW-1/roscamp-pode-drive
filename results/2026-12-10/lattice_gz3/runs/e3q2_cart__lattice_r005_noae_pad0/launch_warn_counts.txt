@@ -1,0 +1,59 @@
+   2234 [controller_server-8] [WARN]  [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+     98 [controller_server-8] [WARN]  [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+     98 [controller_server-8] [ERROR]  [pode1.controller_server]: Controller patience exceeded
+     24 [planner_server-9] [WARN]  [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+     18 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.0000 Hz.
+     10 [bt_navigator-11] [WARN]  [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+     10 [bt_navigator-11] [ERROR]  [pode1.bt_navigator]: Goal failed
+      8 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.2083 Hz.
+      7 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.3191 Hz.
+      6 [planner_server-9] [WARN]  [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+      5 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.5556 Hz.
+      4 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.6026 Hz
+      4 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.5823 Hz
+      3 [planner_server-9] [WARN]  [pode1.planner_server]: GridBased plugin failed to plan from (0.88, 0.26) to (0.64, 0.24): "Start occupied"
+      2 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.6129 Hz
+      2 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.5924 Hz
+      2 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.7568 Hz.
+      1 [scan_filter-17] [WARN]  [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.4348 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.0984 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.3148 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.2936 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.9231 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.7241 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.5337 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.2626 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.0870 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.0417 Hz
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: GridBased plugin failed to plan from (0.81, 0.26) to (0.64, 0.24): "no valid path found"
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: GridBased plugin failed to plan from (0.80, 0.27) to (0.64, 0.24): "no valid path found"
+      1 [planner_server-9] [WARN]  [pode1.planner_server]: GridBased plugin failed to plan from (0.79, 0.27) to (0.64, 0.24): "no valid path found"
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Parameter controller_server.verbose not found
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning w
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.3333 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.5789 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.2500 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.9524 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2308 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.8889 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.3636 Hz.
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.0000 Hz.
+      1 [bt_navigator-11] [ERROR]  [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 297.976000 but the latest data is at time 297.960000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 296.976000 but the latest data is at time 296.960000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 295.976000 but the latest data is at time 295.960000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 238.464000 but the latest data is at time 238.460000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 237.464000 but the latest data is at time 237.460000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 236.464000 but the latest data is at time 236.460000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 189.024000 but the latest data is at time 189.020000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 188.024000 but the latest data is at time 188.020000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 187.024000 but the latest data is at time 187.020000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 134.604000 but the latest data is at time 134.600000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 133.604000 but the latest data is at time 133.600000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 132.604000 but the latest data is at time 132.600000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 13.396000 but the latest data is at time 13.380000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 12.392000 but the latest data is at time 12.380000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 11.392000 but the latest data is at time 11.380000, when lo
+      1 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+      1 [ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

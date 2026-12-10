@@ -1,0 +1,14 @@
+      1 [scan_filter-17] [WARN]  [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: Parameter controller_server.verbose not found
+      1 [controller_server-8] [WARN]  [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning w
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 82.312000 but the latest data is at time 82.300000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 81.316000 but the latest data is at time 81.300000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 80.312000 but the latest data is at time 80.300000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 45.808000 but the latest data is at time 45.800000, when lo
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 150.756000 but the latest data is at time 150.740000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 149.756000 but the latest data is at time 149.740000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 148.756000 but the latest data is at time 148.740000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 116.460000 but the latest data is at time 116.440000, when 
+      1 [amcl-7] [WARN]  [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 114.464000 but the latest data is at time 114.460000, when 
+      1 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+      1 [ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

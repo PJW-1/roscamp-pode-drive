@@ -73,6 +73,8 @@ Nav2 기본값을 그대로 쓰고 다섯만 준다.
 
 ## 4. Pi 4 측정 순서 (실물 세션, 사용자)
 
+**3차 Gazebo 결과(12-10 16:19): Lattice `lattice_r005_noae_pad0`(반지름 0.05 m 조각) 실패**([결과 README](../results/2026-12-10/lattice_gz3/README.md)). O_OUT→O_IN 고리는 없어졌다(5판 통과). M_E→Q2에서 1판이 진열대 모서리에 닿았고(0.35 cm), 카트 장면에서는 4판이 RPP 충돌 검사로 통로에서 서서 10 s 멈춤 · ABORTED였다. 같은 실패가 두 번 넘게 나와 사슬이 멈췄고 카트 장면 NavFn 칸은 돌리지 않았다. 고칠지는 사용자가 정한다. 실물은 12-14에 본다.
+
 **2차 Gazebo 결과(12-10 00:29): Lattice `lattice_noae_pad0` 실패**([결과 README](../results/2026-12-09/lattice_gz/README.md)). O_OUT→O_IN 5판 가운데 1판이 10 s 멈춤을 어겼다(목표 남쪽 0.24 m에서 제자리 회전을 오감). 나머지 두 장면과 NavFn 세 칸은 통과했다. 판 기준대로 실물 주행 짧은 판 순서는 넣지 않았다. 아래 Pi 4 측정은 Lattice를 더 볼 때(결과 README "판 뒤" 제안 2 · 3)만 한다.
 
 측정 로봇은 **pode3**(192.168.0.202, 자리 P-3)이다. pode2는 오늘 FollowWall 판에 쓴다. 로봇에 새로 설치하지 않은 상태에서 시작한다. 갈래는 셋이다: NavFn(비교 기준), 지금 Lattice 설정(padding 0), 2차 후보 고르기에서 고른 설정(해석적 확장 끔, padding 0). 고른 까닭은 결과 README의 "2차 후보 고르기" 절에 있다. Lattice 갈래는 `rotation_penalty` 0.5로 잰다. 0.5는 Lattice를 고르면 저절로 들어간다. 바퀴는 움직이지 않는다. ComputePathToPose만 부르고 Nav2 goal은 보내지 않으며, 관제(fleet)도 띄우지 않는다.
