@@ -740,3 +740,30 @@ def test_resend_after_accepted_legs_when_only_known_goals_are_on_the_robot(tmp_p
     assert run.returncode == 0, run.stdout + run.stderr
     assert len(_sent(calls)) == 5 + 1
     assert (tmp_path / "runs" / "resent_dup.txt").read_text().split() == ["2"]
+
+
+# ---- ORDER=abba: 한 launch 안에서 묶음마다 MPPI · RPP 순서를 바꾼다(MPPI 먼저) ----
+def _block_cells(tmp_path):
+    with open(tmp_path / "runs" / "legs_dup.csv") as f:
+        rows = [r for r in csv.DictReader(f) if r["kind"] != "start"]
+    assert len(rows) % 4 == 0
+    return [rows[i]["cell"] for i in range(0, len(rows), 4)]
+
+
+def test_abba_alternates_blocks_and_checks_each_cell_once(tmp_path):
+    run, _ = _run(tmp_path, CELLS="navfn", BLOCKS="3", ORDER="abba")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _block_cells(tmp_path) == ["mppi_navfn", "rpp_navfn", "rpp_navfn", "mppi_navfn", "mppi_navfn", "rpp_navfn"]
+    assert run.stdout.count("== mppi_navfn 변수 확인") == 1 and run.stdout.count("== rpp_navfn 변수 확인") == 1
+
+
+def test_seq_order_stays_as_before(tmp_path):
+    run, _ = _run(tmp_path, CELLS="navfn", BLOCKS="2")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _block_cells(tmp_path) == ["rpp_navfn", "rpp_navfn", "mppi_navfn", "mppi_navfn"]
+
+
+def test_bad_order_exits_2():
+    r = subprocess.run(["bash", str(SCRIPT)], env={**os.environ, "DRY": "1", "MPPI_A3": "f", "ORDER": "zz"},
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "bad ORDER" in r.stdout

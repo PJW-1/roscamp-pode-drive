@@ -11,6 +11,7 @@
 # controller는 로봇이 멈춘 동안 /<ns>/controller_selector로 고른다.
 # 칸이 도는 동안 로봇 ssh를 하지 않는다(칸 사이 · 띄울 때 · 정리 때만, ControlMaster 연결 하나를 다시 쓴다).
 # 끝나면(실패 · Ctrl+C 포함) RPP로 되돌리고 Nav2 PAUSE → stop.sh → CPU 기록 · bag 끔 → 가져오기.
+# ORDER=abba: 한 launch에서 두 칸을 묶음마다 번갈아(MPPI RPP, RPP MPPI, ...). 기본 seq는 칸마다 묶음을 몰아서
 # 다르게: TAG=.. RVIZ=0 BLOCKS=n(칸마다 앞 n묶음) DRY=1(명령만 출력) DRY_TEMP=72.5(DRY · PC_SIM의 가짜 온도)
 #   TEMP_POLL_S=30(칸 사이 식기 기다림 간격) FETCH_DIR=<가져올 폴더>
 #   WAIT_GO=1: 첫 launch가 IDLE이 된 뒤 runs/go_<TAG> 파일이 생길 때까지 goal을 보내지 않는다(카트 신호)
@@ -30,6 +31,8 @@ case $CELLS in
   rpp_lattice|mppi_lattice) LAUNCHES=(lattice); WANT=$CELLS ;;
   *) echo "bad CELLS: $CELLS (navfn|lattice|all|rpp_navfn|mppi_navfn|rpp_lattice|mppi_lattice)"; exit 2 ;;
 esac
+ORDER=${ORDER-seq}
+[[ $ORDER == seq || $ORDER == abba ]] || { echo "bad ORDER: '$ORDER' (seq|abba)"; exit 2; }
 WAIT_GO=${WAIT_GO-0}
 [[ $WAIT_GO == [01] ]] || { echo "bad WAIT_GO: '$WAIT_GO' (0|1)"; exit 2; }
 BAG_COSTMAP=${BAG_COSTMAP-0}
@@ -466,9 +469,9 @@ wait_go() {
   say "카트 신호 받음: $(head -c 200 "$go" 2> /dev/null | tr '\n' ' ')"
 }
 # ---- 한 칸 주행: 이 안에서는 로봇 ssh 없음 ----
-drive_cell() {  # 칸 계획기 controller
-  local cell=$1 L=$2 c=$3 b
-  for ((b = 1; b <= BLOCKS; b++)); do
+drive_cell() {  # 칸 계획기 controller [묶음 수]
+  local cell=$1 L=$2 c=$3 n=${4:-$BLOCKS} b
+  for ((b = 1; b <= n; b++)); do
     select_ctl "$c"
     leg "$cell" "$L" "$c" trip O_OUT E-3
     pause 2
@@ -499,18 +502,33 @@ for L in "${LAUNCHES[@]}"; do
   launch "$L"
   [ -n "$prev" ] || wait_go
   first=1
+  here=()
   for ctl in "$RPP" "$BLK"; do
     if [ "$ctl" = "$RPP" ]; then cell=rpp_$L; else cell=mppi_$L; fi
     [[ " $WANT " == *" $cell "* ]] || continue
+    here+=("$cell:$ctl")
+  done
+  # 걸음 = 칸:controller:묶음 수
+  steps=()
+  if [ "$ORDER" = abba ] && [ ${#here[@]} = 2 ]; then
+    for ((b = 1; b <= BLOCKS; b++)); do
+      if ((b % 2)); then steps+=("${here[1]}:1" "${here[0]}:1"); else steps+=("${here[0]}:1" "${here[1]}:1"); fi
+    done
+  else
+    for x in "${here[@]}"; do steps+=("$x:$BLOCKS"); done
+  fi
+  checked=" "
+  for x in "${steps[@]}"; do
+    IFS=: read -r cell ctl n <<<"$x"
     cool_down "$cell"
-    check_cell "$cell" "$L"
+    [[ $checked == *" $cell "* ]] || { check_cell "$cell" "$L"; checked+="$cell "; }
     if [ $first = 1 ]; then
       select_ctl "$RPP"
       leg - "$L" "$RPP" start P-1 O_OUT
       pause 2
       first=0
     fi
-    drive_cell "$cell" "$L" "$ctl"
+    drive_cell "$cell" "$L" "$ctl" "$n"
   done
   prev=$L
 done
