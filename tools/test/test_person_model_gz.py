@@ -381,3 +381,17 @@ def test_the_warm_up_waits_for_gazebo_pose_initialpose_subscriber_and_amcl():
     assert pr.not_ready(gz_seen=True, init_subs=1, at_start=True, amcl_err=None) == "amcl"
     assert pr.not_ready(gz_seen=True, init_subs=1, at_start=True, amcl_err=0.05) == "amcl"
     assert pr.not_ready(gz_seen=True, init_subs=1, at_start=True, amcl_err=0.02) == ""
+
+
+def test_waits_have_a_wall_clock_cap_when_the_sim_clock_stops():
+    import person_run as pr
+    assert pr.wall_limit(2.0) == 10.0
+    assert pr.wall_limit(10.0) == 50.0
+
+
+def test_only_an_amcl_pose_received_after_the_initialpose_counts():
+    import person_run as pr
+    assert pr.fresh_amcl_error(None, None, (0.2, 0.4), after=1.0) is None
+    assert pr.fresh_amcl_error((0.2, 0.4), 5.0, (0.2, 0.41), after=6.0) is None
+    assert pr.fresh_amcl_error((0.2, 0.4), 5.0, None, after=4.0) is None
+    assert abs(pr.fresh_amcl_error((0.2, 0.4), 5.0, (0.2, 0.41), after=4.0) - 0.01) < 1e-9
