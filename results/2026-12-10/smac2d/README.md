@@ -10,7 +10,7 @@
 |---|---|---|
 | (가) 헤드리스 25 다리 × 20회 | 끝(20:4x, 도메인 74) | **Smac 2D 실패 다리 0 → (나)로 감**. 아래 표 |
 | (나) Gazebo 장면 다섯 × 둘 × 5판 | **시작 안 함**(열 칸 모두 남음) | 12-11 집 PC 잠금 순서 4번이었으나, 좁은 틈 costmap이 main에 들어가지 않아(`feat/narrow-gap-costmap-2026-12-11` README, H4 불합격) 사용자 규칙대로 돌리지 않았다 |
-| 12-11 준비 | 끝(04:0x) | costmap 설정 커밋 c66b51f09를 cherry-pick(1585835a7, 충돌 둘은 주석만). 빌드 WSL `~/gg_build/smac2d-1211`(위 1번의 `smac2d-1210` 대신 이 경로). 단위 시험 1285 passed, 2 failed(`test_real_pode.py`의 배포 시험 둘: WSL에서 worktree `.git`이 Windows 경로라 `git ls-files`가 실패. 코드 결함 아님) |
+| 12-11 준비 | 끝(04:0x) | costmap 설정 커밋 c66b51f09를 cherry-pick(1585835a7, 충돌 둘은 주석만). 빌드 WSL `~/gg_build/smac2d-1211`(위 1번의 `smac2d-1210` 대신 이 경로. `run_gz.sh`의 기본 설치 경로가 `smac2d-1210`이므로 4번 실행 때 `GZ_INSTALL=~/gg_build/smac2d-1211/install`을 함께 준다). 단위 시험 1285 passed, 2 failed(`test_real_pode.py`의 배포 시험 둘: WSL에서 worktree `.git`이 Windows 경로라 `git ls-files`가 실패. 코드 결함 아님) |
 
 (나)를 시작하지 않은 까닭은 두 가지다. 잠금 차례상 사람 모형 Gazebo(ba)가 먼저였고, ba는 21:05에 두 잠금을 잡아 26칸 판을 돌리고 있었다. 그사이 사용자가 퇴근했고(실물 세션 ros2camp-38이 전한 지시), "돌고 있는 판만 끝까지 돌리고 대기 중인 큐는 끈다"는 지시에 따라 새 사슬을 띄우지 않았다. 학원 PC에는 이 일로 띄운 Gazebo · ROS 노드 · 대기 큐가 없다.
 
