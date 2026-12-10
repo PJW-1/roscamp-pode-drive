@@ -197,7 +197,7 @@ class BoardTripsStub(Node):
             response.accepted, response.reason = False, "DB_ERROR"
             response.trips = []
             return response
-        if self._list_wrong_epoch or request.epoch != self._epoch:
+        if self._list_wrong_epoch or self._epoch == 0 or request.epoch != self._epoch:
             self.get_logger().warning(
                 f"list_open_trips 거절: 받은 epoch {request.epoch}, 지금 epoch "
                 f"{self._epoch if self._epoch else '없음'} (INVALID_REQUEST)")

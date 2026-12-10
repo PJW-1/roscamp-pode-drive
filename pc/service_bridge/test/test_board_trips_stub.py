@@ -447,3 +447,11 @@ def test_stub_cli_list_options():
     d = build_parser().parse_args([])
     assert (d.open_trips, d.list_delay, d.list_reject, d.list_no_reply, d.list_wrong_epoch) == (
         None, 0.0, 0, False, False)
+
+
+@pytest.mark.parametrize("epoch", [0, 1])
+def test_open_trips_rejected_before_hello(stub_env, tmp_path, epoch):
+    # 세션이 없으면(Hello 전) 요청 번호와 상관없이 거절 (진짜 브리지와 같음)
+    c = stub_env(_trip_file(tmp_path / "t.json", "T-1"))
+    r = _list_open(c, epoch)
+    assert (r.accepted, r.reason, list(r.trips)) == (False, "INVALID_REQUEST", [])
