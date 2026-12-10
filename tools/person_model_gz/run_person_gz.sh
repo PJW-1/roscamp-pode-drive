@@ -7,12 +7,13 @@
 #   --mppi-overrides  MPPI 칸 nav_overrides(기본 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml)
 #   --only            이 칸 id나 장면 이름만(예: --only base p_stay_rpp)
 #   --dry-run         칸 · 판 수 · 명령만 출력하고 아무것도 띄우지 않는다
+#   --trials N        칸마다 판 수를 N으로(짧은 확인 판용, 판정은 기록만 본다)
 # 종료 코드: 0 모두 돌고 판정 통과, 1 판정 실패, 2 인자 · 준비 잘못, 4 같은 칸이 두 번 못 끝남, 5 실물 토픽 보임,
 #   6 같은 기준이 한 칸에서 두 판 실패해 멈춤(사용자 규칙, 그때까지 판정을 남김)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-DOMAIN="" OUT="" DRY=0 ONLY=()
+DOMAIN="" OUT="" DRY=0 ONLY=() TRIALS=""
 OVR=$REPO/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
 while [ $# -gt 0 ]; do
   case $1 in
@@ -20,8 +21,9 @@ while [ $# -gt 0 ]; do
     --out) OUT=$2; shift 2 ;;
     --mppi-overrides) OVR=$2; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    --trials) TRIALS=$2; shift 2 ;;
     --only) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do ONLY+=("$1"); shift; done ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -34,6 +36,8 @@ ROBOT=pode1
 # ---- 칸 목록(차례 · 판 수 · launch 인자는 person_cells.py 한 곳) ----
 mapfile -t CELLS < <(python3 "$HERE/person_cells.py" --mppi-overrides "$OVR" --only "${ONLY[@]}")
 [ ${#CELLS[@]} -gt 0 ] || { echo "no cells" >&2; exit 2; }
+case $TRIALS in "") ;; *[!0-9]*|0) echo "--trials must be a positive number" >&2; exit 2 ;; *)
+  for i in "${!CELLS[@]}"; do read -r c _ rest <<< "${CELLS[$i]}"; CELLS[$i]="$c $TRIALS $rest"; done ;; esac
 if [ $DRY = 1 ]; then
   echo "dry run: domain $DOMAIN out $OUT mppi-overrides $OVR"
   for line in "${CELLS[@]}"; do

@@ -5,7 +5,7 @@
 # 1~3이 실패하거나 CTL/NO_GO가 생기면 4를 돌지 않는다. GO 뒤에도 지킬 경로가 빌드한 커밋과 같아야 4를 돈다.
 #   go.sh CTL_DIR      (CTL_DIR: 사슬 기록 go.log · 빌드 · 시험 기록과 GO 파일 자리, 저장소 밖)
 # 환경 변수: BUILD(기본 ~/gg_build/person-model-gz), HEADLESS_DOMAIN(기본 143), GZ_DOMAIN(기본 97, 시뮬은 43~101만 받음)
-# 끝 코드: 4의 끝 코드(run_person_gz.sh), 그 전에 멈추면 2 · 8 · 9
+# 끝 코드: 4의 끝 코드(run_person_gz.sh), 그 전에 멈추면 2 · 8 · 9 · 10(확인 판 실패)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -71,6 +71,22 @@ while [ ! -e "$CTL/GO" ] && [ ! -e "$CTL/NO_GO" ]; do sleep 10; done
 [ -z "$(changed)" ] || finish "빌드 뒤 코드가 바뀜($(changed | tr '\n' ' ')): go.sh를 다시 돌린다" 9
 OUT=$ROOT/results/$(date +%F)/person_model_gz
 say "GO: $(cat "$CTL/GO") (커밋 $(git -C "$ROOT" rev-parse --short HEAD)) -> $OUT"
+
+# 짧은 확인 판: 장면 호출이 있는 두 칸을 2판씩. 판정할 수 없는 판(G0)이 하나라도 있으면 전체 판을 돌지 않는다
+SMOKE=$OUT/../person_model_gz_check_$(date +%H%M)
+say "4a 확인 판(p_leave_rpp · v_cut_rpp 2판씩) -> $SMOKE"
+bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$SMOKE" --trials 2 --only p_leave_rpp v_cut_rpp
+rc=$?
+bad=$(PYTHONPATH=$HERE:${PYTHONPATH:-} python3 -c '
+import json, sys
+from pathlib import Path
+import person_judge as pj
+recs = [json.loads(f.read_text()) for f in sorted(Path(sys.argv[1]).glob("*/trial_*.json"))]
+gone = [m for r in recs for m in [pj.missing(r)] if m]
+print(f"{len(recs)} trials, G0 {len(gone)} {gone[:2]}" if (gone or len(recs) < 4) else "")
+' "$SMOKE")
+[ -z "$bad" ] || finish "확인 판 실패(rc $rc): $bad, $SMOKE" 10
+say "확인 판 통과(rc $rc, G0 0)"
 
 say "4 Gazebo 판(도메인 $GD)"
 bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$OUT"
