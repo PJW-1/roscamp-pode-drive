@@ -563,3 +563,23 @@ def test_current_epoch_rules_unchanged(pool, conn, seeded):
     assert apply_report(pool, rep(1, "ASSIGNED", epoch=2), D()) == ReportOut(True, "DUPLICATE")
     assert apply_report(pool, rep(2, "FILLING", epoch=2, placed={"mentos": 5}), D()) == \
         ReportOut(True, "LATE_REPORT", "INVALID_REPORT")
+
+
+# ---- 세대 막기 뒤에도 필요한 (epoch, n) 사전식 비교 (SB-01) ----
+def test_old_epoch_big_n_stored_then_current_epoch_small_n_applies(pool, conn, seeded):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    conn.execute("UPDATE trip SET report_epoch = %s, report_n = 9 WHERE trip_id = %s", (E - 1, t))
+    rep = rep_for(t)
+    assert apply_report(pool, rep(1, "ASSIGNED"), D()) == ReportOut(True, "APPLIED")
+    assert trip_state(conn, t)[:3] == ("ASSIGNED", E, 1)
+    assert apply_report(pool, rep(1, "ASSIGNED"), D()) == ReportOut(True, "DUPLICATE")
+
+
+def test_parked_pause_reassigned_in_new_epoch_applies(pool, conn, seeded):
+    _set_epoch(conn, 2)
+    t = trip_of(seeded, conn, {"mentos": 1})
+    conn.execute("UPDATE trip SET status = 'FILLING_PAUSE', robot_id = NULL, report_epoch = 1, "
+                 "report_n = 5 WHERE trip_id = %s", (t,))
+    assert apply_report(pool, rep_for(t)(1, "ASSIGNED", epoch=2, robot_id="pode2"), D()) == \
+        ReportOut(True, "APPLIED")
+    assert trip_state(conn, t)[:3] == ("ASSIGNED", 2, 1)
