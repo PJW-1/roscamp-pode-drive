@@ -8,15 +8,17 @@ from psycopg_pool import ConnectionPool, PoolClosed, PoolTimeout
 
 T = TypeVar("T")
 
-# 다시 해서 풀릴 수 있는 것만: 40P01(교착) · 55P03(lock_timeout 초과)
-_RETRYABLE = (errors.DeadlockDetected, errors.LockNotAvailable)
+# 다시 해서 풀릴 수 있는 것만: 40P01(교착) · 55P03(lock_timeout 초과) · 40001(직렬화 실패)
+# 40001: REPEATABLE READ인 목록 트랜잭션이 FOR SHARE로 기다린 줄을 Hello가 바꿔 커밋하면 나며,
+# 처음부터 다시 하면 새 번호를 본다. 지금 REPEATABLE READ는 board_trips._read뿐이다
+_RETRYABLE = (errors.DeadlockDetected, errors.LockNotAvailable, errors.SerializationFailure)
 
 
 # ---- 다시 하기 한 번 ----
 def run_tx(pool: ConnectionPool, fn: Callable[[psycopg.Connection], T], deadline: float) -> T:
     """`pool.connection()` 한 번을 트랜잭션 한 번으로 `fn`을 실행한다(정상 종료면 커밋).
 
-    40P01 · 55P03이면 `deadline`(time.monotonic 기준) 전일 때 한 번만 다시 한다.
+    40P01 · 55P03 · 40001이면 `deadline`(time.monotonic 기준) 전일 때 한 번만 다시 한다.
     두 번째 예외와 그 밖의 예외는 그대로 올린다.
     """
     # 첫 시도는 롤백되므로 트랜잭션 전체를 처음부터 다시 한다.
