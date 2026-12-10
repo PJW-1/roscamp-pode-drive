@@ -59,6 +59,50 @@ def test_query_canceled_is_transient():
     assert not LogWriter._is_transient(TypeError("x"))
 
 
+@pytest.mark.parametrize("error", [E.DiskFull, E.InsufficientPrivilege])
+def test_failed_db_write_keeps_rows_until_recovery(error):
+    class FailingConn(FakeConn):
+        writable = False
+        committed = []
+
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def executemany(self, query, params):
+            if not self.writable:
+                raise error("DB 쓰기 실패")
+            self.committed.extend(p[3] for p in params)
+
+        def execute(self, *_, **__):
+            raise error("DB 쓰기 실패")
+
+        def rollback(self):
+            pass
+
+        def commit(self):
+            pass
+
+    writer = mk_writer()
+    writer._conn = conn = FailingConn()
+    rows = [Row(i, "recv", i, f"/event/{i}", None, "pkg/msg/T", "NORMAL", {})
+            for i in range(3)]
+
+    with pytest.raises(error):
+        writer._write_rows(rows)
+    assert writer._held == rows
+
+    conn.writable = True
+    writer._write_rows(writer._held)
+    assert conn.committed == [r.topic for r in rows]
+    assert not writer._held
+
+
 @pytest.mark.parametrize("err, state", [
     (E.InvalidPassword(), "28P01"),
     (E.InvalidCatalogName(), "3D000"),

@@ -2,7 +2,10 @@
 
 - ROS 콜백과는 RowBuffer로만 만난다(IR-31). 이 스레드가 DB를 기다려도 콜백은 막히지 않는다.
 - DB가 끊기면 꺼낸 묶음을 들고 다시 붙기를 기다린다. 붙으면 그 묶음부터 쓰고 GAP 한 줄을 남긴다.
-- 값 문제로 묶음이 실패하면 한 줄씩 다시 넣고, 실패한 줄은 버리며 BAD_ROW를 남긴다.
+- 값 문제로 묶음이 실패하면 한 줄씩 다시 넣고, 값이 잘못된 줄만 BAD_ROW로 남긴다.
+- 시간 초과 · 디스크 부족 · 권한 오류는 미기록 줄을 보존하고 기다렸다 다시 쓴다.
+  그 줄을 버리지 않으므로 늘 시간 초과가 나는 줄이 있으면 쓰기가 그 자리에서 멈추고,
+  그동안 새 줄은 RowBuffer가 넘치는 만큼 버리며 수를 센다(DROP · GAP에 남음).
 - log_writer는 INSERT만 할 수 있으므로 RETURNING이나 되읽기를 하지 않는다.
 - 끊겨 있는 동안은 still_down_log_s(기본 60초)마다 WARN 한 줄(끊긴 지 얼마 · 들고 있는 줄 · 버린 수).
 - 어떤 예외도 프로세스를 죽이지 않는다.
@@ -28,7 +31,6 @@ UNEXPECTED_LOG_EVERY_S = 10.0
 STILL_DOWN_LOG_S = 60.0  # 끊겨 있는 동안 WARN을 다시 남기는 간격
 # 500줄 묶음 + TimescaleDB 청크 만들기가 5초를 넘을 수 있어 15초(계획의 5000ms에서 올림)
 STATEMENT_TIMEOUT_MS = 15000
-CANCEL_ROW_TRIES = 3  # 한 줄씩 넣을 때 같은 줄이 연속으로 취소되면 이 횟수 뒤 BAD_ROW
 HELD_TRIES = 3  # 같은 묶음을 묶어서 다시 보내는 횟수 한도, 넘으면 한 줄씩
 _LOST_SQLSTATES = ("57P01", "57P02", "57P03", "57P04", "57P05")  # 서버 종료 · 재시작 등
 # 다시 붙기로 풀리지 않는 접속 실패: 사람이 고쳐야 함(멈추지는 않고 계속 다시 시도)
@@ -107,8 +109,6 @@ class LogWriter(threading.Thread):
         self._last_drop_mono = float("-inf")
         self._retry_i = 0
         self._held_tries = 0
-        self._cancel_row: Row | None = None
-        self._cancel_n = 0
         self._last_unexpected: tuple[str, float] | None = None
 
     # ── 밖에서 부르는 것 ──────────────────────────────────────────
@@ -293,7 +293,7 @@ class LogWriter(threading.Thread):
         return s
 
     def _is_lost(self, e: BaseException) -> bool:
-        """연결 끊김인가. 아니면 값 문제로 보고 한 줄씩 다시 넣는다.
+        """같은 연결에서 롤백할 수 없는 접속 오류인지 확인한다.
 
         psycopg는 QueryCanceled(57014) · ProgramLimitExceeded(54xxx)도 OperationalError로
         묶으므로 타입만 보지 않고 SQLSTATE를 본다: 08xxx(연결) · 57P0x(서버 종료 등),
@@ -318,17 +318,32 @@ class LogWriter(threading.Thread):
         self._conn.commit()
         self._retry_i = 0  # 실제로 써졌을 때만 다시 붙기 간격을 처음으로
 
-    def _rollback_quiet(self) -> None:
-        try:
-            self._conn.rollback()
-        except Exception:
-            pass
-
     def _rollback(self) -> None:
         try:
             self._conn.rollback()
         except Exception as e:
             raise _Lost() from e
+
+    def _isolate_row_error(self, e: Exception) -> None:
+        """쓰기 실패를 나눈다. 돌아오면(예외 없음) 그 줄만 BAD_ROW로 보낼 값 오류다.
+
+        - 연결 끊김 → _Lost (다시 붙은 뒤 들고 있던 줄부터 씀)
+        - 문장 시간 초과(57014) → 롤백 뒤 _Transient (기다렸다 같은 줄을 다시 씀)
+        - 값 오류(DataError · IntegrityError · 파라미터 변환 TypeError/ValueError/OverflowError)
+          → 롤백 뒤 돌아옴
+        - 그 밖(디스크 부족 · 권한 등) → 롤백 뒤 원래 예외를 올림. run()이 연결을 닫고
+          기다렸다 다시 붙으며, 줄은 self._held에 남아 있다.
+        """
+        if self._is_lost(e):
+            raise _Lost() from e
+        self._rollback()
+        if self._is_transient(e):
+            raise _Transient() from e
+        # DB의 데이터·제약 오류와 클라이언트의 값 변환 오류만 행을 격리한다.
+        # 권한·디스크 등 다른 오류는 쓰기 루프로 올려 미기록 묶음을 재시도한다.
+        if not isinstance(e, (psycopg.DataError, psycopg.IntegrityError,
+                              TypeError, ValueError, OverflowError)):
+            raise e
 
     # ── 쓰기 ────────────────────────────────────────────────────
     def _params(self, r: Row) -> tuple:
@@ -336,12 +351,16 @@ class LogWriter(threading.Thread):
                 r.system_mode, self.run_id, Jsonb(r.data))
 
     def _write_rows(self, rows: list[Row]) -> None:
-        """묶음을 쓴다. 끊기면 _Lost를 내고 못 쓴 줄은 self._held에 남는다."""
-        if rows is self._held:
-            self._held_tries += 1
-        else:
-            self._held, self._held_tries = rows, 1
-        if self._held_tries <= HELD_TRIES:
+        """묶음을 쓰고, DB 오류가 나면 미기록 줄을 self._held에 보존한다.
+
+        1) 묶음으로 넣기(executemany). 연결 끊김으로 HELD_TRIES번 실패하면 한 줄씩으로 바꾼다.
+        2) 값 오류가 나면 바로 한 줄씩 넣기로 넘어간다.
+        3) 한 줄씩: 커밋했거나 BAD_ROW로 남긴 줄만 앞에서 뺀다. 도중에 예외가 나면 남은 줄
+           (self._held와 같은 리스트)을 들고 위로 올려, 다음 시도는 그 줄부터 이어 쓴다.
+        """
+        if rows is not self._held:
+            self._held, self._held_tries = rows, 0
+        if self._held_tries < HELD_TRIES:
             try:
                 with self._conn.cursor() as cur:
                     cur.executemany(_INSERT_TOPIC, [self._params(r) for r in rows])
@@ -349,42 +368,28 @@ class LogWriter(threading.Thread):
                 self._held, self._held_tries = [], 0
                 return
             except Exception as e:
-                if self._is_lost(e):
-                    raise _Lost() from e
-                if self._is_transient(e):
-                    self._rollback_quiet()
-                    self._held_tries -= 1  # 취소는 값 문제가 아니므로 한 줄씩 넘어가기에 세지 않음
-                    raise _Transient() from e
-            # 값 문제: 묶음을 되돌리고 한 줄씩 다시 넣는다(한 번만)
-            self._rollback()
-        elif self._held_tries == HELD_TRIES + 1:
+                try:
+                    self._isolate_row_error(e)
+                except _Lost:
+                    # 연결이 끊긴 경우만 기존 한 줄씩 쓰기 한도에 센다.
+                    self._held_tries += 1
+                    raise
+        elif self._held_tries == HELD_TRIES:
             self._log.warning("같은 묶음(%d줄)을 %d번 보내지 못해 한 줄씩 넣습니다",
                               len(rows), HELD_TRIES)
+            self._held_tries += 1
         rest = list(rows)
+        self._held = rest
         while rest:
             r = rest[0]
             try:
                 self._conn.execute(_INSERT_TOPIC, self._params(r))
                 self._commit()
-                self._cancel_row, self._cancel_n = None, 0
             except Exception as e:
-                if self._is_lost(e):
-                    self._held = rest
-                    raise _Lost() from e
-                if self._is_transient(e):
-                    self._rollback_quiet()
-                    self._held = rest
-                    self._cancel_n = self._cancel_n + 1 if self._cancel_row is r else 1
-                    self._cancel_row = r
-                    if self._cancel_n < CANCEL_ROW_TRIES:
-                        raise _Transient() from e
-                    # 같은 줄이 계속 취소되면 그 줄 하나가 모두를 막지 않게 버린다
-                    self._cancel_row, self._cancel_n = None, 0
-                else:
-                    self._rollback()
+                self._isolate_row_error(e)
                 self._bad_row(r, e)
+            # 커밋하거나 값 오류를 기록한 줄만 빼서 재시도 때 앞줄을 다시 쓰지 않는다.
             rest.pop(0)
-            self._held = rest
         self._held, self._held_tries = [], 0
 
     def _bad_row(self, r: Row, e: BaseException) -> None:
@@ -400,13 +405,8 @@ class LogWriter(threading.Thread):
                 Jsonb(detail) if detail is not None else None))
             self._commit()
         except Exception as e:
-            if self._is_lost(e):
-                raise _Lost() from e
-            if self._is_transient(e):
-                self._rollback_quiet()
-                raise _Transient() from e
-            # 기록 줄은 놓쳐도 되돌아가며 다시 시도하지 않는다(끝없는 반복 막기)
-            self._rollback()
+            self._isolate_row_error(e)
+            # 자체 값 오류인 집계 줄은 재시도를 반복하지 않고 로컬 로그에 남긴다.
             self._log.error("recorder_log %s 기록 실패: %s", kind, str(e).strip()[:ERROR_TEXT_MAX])
 
     def _handle_counts(self, force: bool = False) -> None:

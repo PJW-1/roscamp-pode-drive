@@ -111,6 +111,37 @@ def test_first_run_skips_existing(env):
     assert b'"seq":4' in f.bodies[0] and b'"seq":1,' not in f.bodies[0]
 
 
+@pytest.mark.parametrize("missing", [True, False])
+def test_initialization_waits_for_readable_log_dir(env, monkeypatch, missing):
+    f = Fake()
+    state = state_of(env)
+    if missing:
+        env.comm_log_dir.rmdir()
+        assert not run_once(env, state, f, time.time())
+        env.comm_log_dir.mkdir()
+    else:
+        iterdir = type(env.comm_log_dir).iterdir
+
+        def denied(path):
+            if path == env.comm_log_dir:
+                raise PermissionError("기록 폴더를 읽을 수 없음")
+            return iterdir(path)
+
+        with monkeypatch.context() as m:
+            m.setattr(type(env.comm_log_dir), "iterdir", denied)
+            assert not run_once(env, state, f, time.time())
+    assert not state.initialized
+    assert not env.state_file.exists()
+
+    write(env, "a.jsonl", 2)
+    assert run_once(env, state, f, time.time())
+    assert f.bodies == []
+    write(env, "a.jsonl", 1, start=3, mode="a")
+    assert go(env, f)
+    assert f.line_counts() == [1]
+    assert b'"seq":3' in f.bodies[0]
+
+
 def test_new_file_after_start(env):
     write(env, "a.jsonl", 1)
     start(env)

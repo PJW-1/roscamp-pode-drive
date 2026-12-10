@@ -408,23 +408,36 @@ def _process_file(ctx: _Ctx, path: Path, now: float, stale_s: float) -> bool:
                 return True
 
 
-def _initialize(cfg: SenderConfig, state: State) -> None:
-    """처음 켜기: since가 없으면 이미 있는 줄을 보냄으로 표시한다(검토 1)."""
+def _initialize(cfg: SenderConfig, state: State, files: List[Path]) -> None:
+    """처음 켜기: since가 없으면 이미 있는 줄을 보냄으로 표시한다(검토 1).
+
+    files는 run_once가 폴더를 읽는 데 성공한 목록이다. 폴더가 없거나 읽히지 않으면
+    run_once가 여기 오기 전에 실패로 끝나므로 initialized가 켜지지 않는다. 그래서
+    나중에 보이는 옛 파일을 새 파일로 알고 통째로 보내는 일이 없다.
+    새 상태를 먼저 디스크에 저장하고, 성공한 뒤에만 실행 중인 상태에 옮긴다
+    (저장이 실패하면 메모리 상태도 처음 켜기 전 그대로).
+    """
+    initial = State(state.path, initialized=True, files=state.files.copy())
     if cfg.since is None:
-        for p in _files(cfg):
+        for p in files:
             st = os.stat(p)
             off = _last_line_end(p, st.st_size)
-            state.files[p.name] = {"dev": st.st_dev, "ino": st.st_ino,
-                                   "head": _head_of(p), "offset": off}
+            initial.files[p.name] = {"dev": st.st_dev, "ino": st.st_ino,
+                                     "head": _head_of(p), "offset": off}
             log.info("처음 켬: %s의 기존 줄은 보내지 않음(바이트 %d까지)", p.name, off)
+    initial.save()
+    state.files = initial.files
     state.initialized = True
-    state.save()
 
 
 def _files(cfg: SenderConfig) -> List[Path]:
-    if not cfg.comm_log_dir.is_dir():
-        return []
-    return sorted(p for p in cfg.comm_log_dir.glob("*.jsonl") if p.is_file())
+    """보낼 대상: comm_log_dir 바로 아래의 *.jsonl 파일, 이름 순.
+
+    폴더가 없거나 권한이 없으면 OSError를 그대로 올린다. run_once가 그 주기를 실패로 세고
+    (연속 5번이면 5분 쉬기), --once는 종료 코드 1. 빈 폴더는 정상(보낼 것 없음).
+    """
+    return sorted(p for p in cfg.comm_log_dir.iterdir()
+                  if p.name.endswith(".jsonl") and p.is_file())
 
 
 def run_once(cfg: SenderConfig, state: State, send: Send, now: float,
@@ -432,9 +445,10 @@ def run_once(cfg: SenderConfig, state: State, send: Send, now: float,
     """모든 파일의 보낼 줄을 끝까지 보냈으면 True. 하나라도 못 보내면 False."""
     try:
         ctx = _Ctx(cfg, state, send, load_private_key(cfg.private_key))
+        files = _files(cfg)
         if not state.initialized:
-            _initialize(cfg, state)
-        for p in _files(cfg):
+            _initialize(cfg, state, files)
+        for p in files:
             if not _process_file(ctx, p, now, stale_s):
                 return False
         return True

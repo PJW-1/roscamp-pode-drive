@@ -1,11 +1,13 @@
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 
+from log_ingest import store as store_module
 from log_ingest.lines import FIELDS
 from log_ingest.store import InsertResult, Store, StoreUnavailable
 
@@ -68,6 +70,54 @@ def test_permission_error_is_unavailable(log_db_v2):
     finally:
         s.close()
     assert count(log_db_v2) == 0
+
+
+def test_lock_timeout_rolls_back_whole_request_and_allows_retry(log_db_v2, store):
+    # 청크를 먼저 만들어 둬 첫 줄은 쓸 수 있고 두 번째 줄만 유일성 확인에서 잠긴다.
+    store.insert([mkrow(3)], "control")
+    batch = [mkrow(1), mkrow(2)]
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        with psycopg.connect(log_db_v2) as blocker:
+            blocker.execute(
+                "INSERT INTO comm_log (ts, v, host, node, boot_id, seq, system_mode, "
+                "kind, side, name, phase, result, sender) "
+                "VALUES (%(ts)s, %(v)s, %(host)s, %(node)s, %(boot_id)s, %(seq)s, "
+                "%(system_mode)s, %(kind)s, %(side)s, %(name)s, %(phase)s, %(result)s, 'control')",
+                batch[1],
+            )
+            pending = worker.submit(store.insert, batch, "control")
+            with pytest.raises(StoreUnavailable) as failed:
+                pending.result(timeout=4)
+            assert isinstance(failed.value.__cause__, psycopg.errors.LockNotAvailable)
+            assert count(log_db_v2) == 1
+            blocker.rollback()
+    assert store.insert(batch, "control").inserted == [0, 1]
+    assert count(log_db_v2) == 3
+
+
+@pytest.mark.parametrize(("setting", "limit", "db_error"), [
+    ("STATEMENT_TIMEOUT_MS", 100, psycopg.errors.QueryCanceled),
+    ("WRITE_BUDGET_S", 0.1, type(None)),
+])
+def test_slow_write_rolls_back_request(log_db_v2, store, monkeypatch, setting, limit, db_error):
+    with psycopg.connect(log_db_v2) as admin:
+        admin.execute("""
+            CREATE FUNCTION slow_comm_log() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                PERFORM pg_sleep(0.25);
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER slow_insert BEFORE INSERT ON comm_log
+                FOR EACH ROW EXECUTE FUNCTION slow_comm_log();
+        """)
+    with monkeypatch.context() as m:
+        m.setattr(store_module, setting, limit)
+        with pytest.raises(StoreUnavailable) as failed:
+            store.insert([mkrow(1)], "control")
+        assert isinstance(failed.value.__cause__, db_error)
+    assert count(log_db_v2) == 0
+    assert store.insert([mkrow(1)], "control").inserted == [0]
 
 
 def test_overlapping_requests(log_db_v2, store):
