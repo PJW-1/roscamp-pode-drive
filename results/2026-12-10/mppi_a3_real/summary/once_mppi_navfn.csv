@@ -1,0 +1,5 @@
+idx,kind,구간,controller,상태 CSV/bag,끝 거리 m,성공,turn_s,10 s 멈춤,지나침 평균 (잰 수),keeper 바꿈 (출발 직후),카트 최소 거리 m,카트 옆 통과,t0,t1
+0,trip,O_OUT→E-3,FollowPathMPPI_G_settle_A3_e_f,SUCCEEDED/SUCCEEDED,0.026,예,7.3,아니오,14.7° (3),0 (0),0.111,,1796900947.696,1796900961.378
+1,cart,E-3→Q2,FollowPathMPPI_G_settle_A3_e_f,SUCCEEDED/SUCCEEDED,0.040,예,9.5,아니오,5.4° (8),0 (0),0.046,예,1796900965.703,1796900992.247
+2,return,Q2→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.019,예,4.4,아니오,143.3° (1),0 (0),0.049,,1796901002.956,1796901018.387
+3,trip,E-3→O_OUT,FollowPathMPPI_G_settle_A3_e_f,SUCCEEDED/SUCCEEDED,0.052,예,2.1,아니오,19.8° (2),0 (0),0.087,,1796901029.693,1796901037.577
