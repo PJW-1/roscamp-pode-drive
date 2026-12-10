@@ -6,7 +6,7 @@
 - 이 문서는 Gazebo 판 전에 정한 것을 적는다. 판 결과는 판을 돈 뒤 아래에 더한다.
 - **지금 상태(12-11 03:41): Gazebo 판(확인 판 4판 → 26칸, 잠금 순서 2번)은 돌지 않았다.** 집 PC Gazebo 잠금 순서(사용자 12-11)는 "좁은 틈 costmap이 main에 들어가기 전에는 Gazebo 판을 시작하지 않는다"이다. 창 3의 좁은 틈 costmap 회귀(잠금 1번)가 12-11 03:37에 H4 셋째 판의 판 전 항목 "pode_fsm 죽음 0"으로 불합격 처리되어(실행기가 판을 끝낼 때 보낸 SIGINT로 끝 코드 −2가 남은 것으로 보이나 판 전 기준대로 불합격) main에 병합되지 않았다. 그래서 이 판은 사용자 결정 전까지 돌지 않는다. 판 전 준비는 끝났다: 행동 브랜치 `2d198434`, 이 브랜치 `6fd38b15`, 순수 · 헤드리스 시험 통과, Codex 검토 반영(아래).
   재생 시험으로 본 예상: 12-10 판 0 꼴은 우회 없이 가던 길을 가고, 판 1 꼴은 여전히 `PERSON_PLAN`이다(아래 "재생" 절, 여유 1 mm). 그래도 사용자가 정한 차례(결정 1 고침 → 확인 판)대로 돌고, 같은 실패가 두 번이면 멈춘다.
-  돌리는 법(집 PC): WSL git은 Windows에서 만든 worktree를 읽지 못하므로(`.git`이 `C:/...`를 가리킴) `git clone --shared /mnt/c/Users/pjw/ros2camp/pode-drive/.git <WSL 폴더> -b exp/person-model-gz-2026-12-10`으로 받은 WSL 클론에서 `bash tools/person_model_gz/go.sh <CTL>`를 돌리고, 결과 폴더를 이 worktree로 옮겨 커밋한다. gz.lock 폴더 `~/ros2camp/academy_1207_pm/`은 만들어 두었다.
+  돌리는 법(집 PC): WSL git은 Windows에서 만든 worktree를 읽지 못하므로(`.git`이 `C:/...`를 가리킴) `git clone --shared /mnt/c/Users/pjw/ros2camp/pode-drive/.git <WSL 폴더> -b exp/person-model-gz-2026-12-10`으로 받은 WSL 클론에서 `bash tools/person_model_gz/go.sh <CTL>`를 돌린다(CTL은 저장소 밖 폴더). go.sh는 두 잠금을 잡고 빌드 · 순수 시험 · 헤드리스를 마친 뒤 잠금을 쥔 채 `<CTL>/GO`를 기다린다: 판 전 Codex 검토와 사용자 결정을 확인한 뒤 `echo "<확인 내용>" > <CTL>/GO`로 판을 시작하고, 멈추려면 `<CTL>/NO_GO`를 만든다(GO 파일을 미리 만들어 두어도 된다). 판이 끝나면 결과 폴더를 이 worktree로 옮겨 커밋한다. gz.lock 폴더 `~/ros2camp/academy_1207_pm/`은 만들어 두었다.
 
 ## 판 전 결정
 
