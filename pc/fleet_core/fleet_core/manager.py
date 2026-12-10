@@ -373,8 +373,9 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
             self._reject(f"dispatch gate refused: reasons must be names, not {reasons!r}")
             return
         self._dispatch_gate = frozenset(names)
-        if self.traffic.set_dispatch_open(not self._dispatch_gate):
-            self._pump()
+        self.traffic.set_dispatch_open(not self._dispatch_gate)
+        self.orchestrator.on_dispatch_gate(self._dispatch_gate)
+        self._pump()
 
     # ---- 로봇 모드가 맞기 전에는 그 Pode에 새 goal을 내지 않는다 (RQ-F2, IR-72) ----
     def set_mode_wait(self, robot, waiting) -> None:

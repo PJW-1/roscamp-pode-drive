@@ -21,7 +21,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 | 구분 | 이름 |
 |---|---|
 | 생성 | `OrderOrchestrator(stations, params, robots, clock)`. stations에서 action이 FILL인 곳이 WORK, SWAP인 곳이 OUTBOUND |
-| 입력 | `on_order_board(run_mode, orders)`, `on_dispatch_feedback(goal_id, robot_id, phase)`, `on_dispatch_result(goal_id, success, robot_id, reason="")`, `on_arm_report(report)`, `on_robot_removed(robot)`, `on_robot_reinstated(robot, basket)`, `on_robot_isolated(robot, reason)`, `on_force_ship(order_id) -> (accepted, reason)`, `on_manual_ship(robot) -> (accepted, reason, text)`, `on_report_applied(order_id, result)`, `step(robot)` |
+| 입력 | `on_order_board(run_mode, orders)`, `on_dispatch_feedback(goal_id, robot_id, phase)`, `on_dispatch_result(goal_id, success, robot_id, reason="")`, `on_arm_report(report)`, `on_robot_removed(robot)`, `on_robot_reinstated(robot, basket)`, `on_robot_isolated(robot, reason)`, `on_force_ship(order_id) -> (accepted, reason)`, `on_manual_ship(robot) -> (accepted, reason, text)`, `on_dispatch_gate(reasons)`, `on_report_applied(order_id, result)`, `step(robot)` |
 | 출력 | `take_output()`: 쌓인 명령 목록을 주고 비운다 |
 | 읽기 속성 | `service_paused`: 마지막 `run_mode`가 `PAUSE`이면 True, `RUN` · `STOP`이면 False |
 | 조회 | `order_of(robot)`: 묶인 주문 id, 없으면 `""`. `robot_view(robot)`: `stage`, `basket`, `order`, `placed`. 모르는 로봇이면 `{}`. `shipped`: 내보낸 주문 수 |
@@ -127,6 +127,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   `step` → 교통 `step` → `step` 순서로 부른다. `STOP`에서는 `step`이 불리지 않고, `PAUSE`에서는 주문 코어에 `service_paused`가 있어 불린다(`FleetManager.tick`).
 - `STOP`으로 바뀌면 ArmJobs가 진행 중인 팔 goal을 취소한다. 이렇게 취소된 결과는 시도로 세지 않고, `RUN`이 오면 다시 묻는다.
 - 주문판 검사는 FleetManager가 한다. 모드가 틀리면 주문판 전체를 버리고, 주문이 틀리면 모드만 받고 주문은 앞의 것을 쓴다.
+- 배정 닫힘(`reasons`가 비어 있지 않음): 정지와 같이 열린 WORK 호출을 0으로 맞추고 닿은 Pode는 묶지 않고 놓는다. 열리면 다시 맞춘다. `recovery` · `mode_switch`가 있으면 `on_force_ship` · `on_trip_command` · `on_manual_ship`은 `NOT_READY`(Q-17).
 
 ## 5. 고장 처리
 

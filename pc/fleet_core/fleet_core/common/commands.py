@@ -234,6 +234,21 @@ class CancelDispatchCmd:
     goal_id: int
 
 
+# ---- 배정 열림 · 복구 입력 (C-01 ②) ----
+# 배정 닫힘 이유 이름. FleetManager.set_dispatch_gate가 주문 코어에 그대로 넘긴다. fleet 노드의
+# GATE_MODE와 같은 값이다.
+GATE_MODE = "mode"
+GATE_RECOVERY = "recovery"
+GATE_MODE_SWITCH = "mode_switch"
+
+
+@dataclass(frozen=True)
+class DispatchGate:
+    """배정 닫힘 이유 집합. 비어 있으면 열림(F-10)."""
+
+    reasons: frozenset
+
+
 @dataclass(frozen=True)
 class ReleaseCmd:
     robot: str

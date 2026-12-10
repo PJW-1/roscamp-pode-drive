@@ -28,6 +28,8 @@ from fleet_core.common.commands import (
     FORCE_ROBOT_FAULT,
     FORCE_UNKNOWN_ORDER,
     FORCED_PARTIAL,
+    GATE_MODE_SWITCH,
+    GATE_RECOVERY,
     HELD,
     HOLD_ARM_FAULT,
     HOLD_ROBOT_FAULT,
@@ -182,6 +184,10 @@ class OrderOrchestrator:
         # 가리는 데 쓴다. 메모리에만 있다.
         self._last_final = {}
         self._blocked = {}  # 막힌 스테이션 id -> 막힘 글(설계 4.5). ArmStationBlocked가 넣고 뺀다
+        # 배정 닫힘 이유(C-01 ②). 비어 있으면 열림(F-10). set_dispatch_gate가 on_dispatch_gate로 넘긴다.
+        self._gate = frozenset()
+        # 배정이 닫혀 거둔 WORK 호출 id. 거두기 전에 닿은 Pode의 늦은 답을 묶지 않고 놓아 주려고 둔다.
+        self._withdrawn = set()
         self._out = []
 
     @property
@@ -192,6 +198,17 @@ class OrderOrchestrator:
         이미 묶인 주문을 끝까지 진행시킨다.
         """
         return self._run_mode == "PAUSE"
+
+    def _recovering(self) -> bool:
+        """fleet 재시작 복구 중(또는 모드 바꾸는 중)인지. 이때 관리자 버튼은 NOT_READY(Q-17)."""
+        return bool(self._gate & {GATE_RECOVERY, GATE_MODE_SWITCH})
+
+    def on_dispatch_gate(self, reasons) -> None:
+        """배정 닫힘 이유가 바뀔 때 불린다. 닫히면 정지처럼 열린 WORK 호출을 거두고, 열리면 다시 맞춘다."""
+        self._gate = frozenset(reasons)
+        if not self._gate:
+            self._withdrawn.clear()
+        self._match_calls()
 
     # ---- 주문판, 배차, 팔 보고 입력 ----
     def on_order_board(self, run_mode, orders) -> None:
@@ -267,6 +284,13 @@ class OrderOrchestrator:
                     orec.dispatch_reason = reason
                 return
         # ---- 열린 호출이 아닌 답은 무시 ----
+        if goal_id in self._withdrawn:
+            # 배정이 닫혀 거둔 호출에 거두기 전 닿은 Pode의 답이 늦게 옴: 묶지 않고 놓아 준다.
+            self._withdrawn.discard(goal_id)
+            rec = self._robots.get(robot_id)
+            if success and self._gate and rec is not None and self._can_bind(rec):
+                self._out.append(ReleaseCmd(robot_id))
+            return
         if goal_id not in self._open_calls:
             return
         self._open_calls.remove(goal_id)
@@ -278,7 +302,7 @@ class OrderOrchestrator:
             # 설계 4.8 방어 코드: 정지가 되면 _match_calls가 열린 호출을 모두 거두므로 정상
             # 흐름에서는 여기 안 온다. 거두기 전에 닿은 답이 같은 틱에 늦게 오는 경우만 막으려고
             # 묶지 않고 놓아 준다.
-            if waiting and not self.service_paused:
+            if waiting and not self.service_paused and not self._gate:
                 self._bind(robot_id, waiting[0])
             else:
                 # pseudocode 2단계: 묶을 주문이 그새 사라졌으면 놓아 준다. 안 놓으면 작업대 구역을
@@ -473,6 +497,8 @@ class OrderOrchestrator:
         담는 중 보류에 담은 것이 없으면 거절한다(FORCE_NOT_HELD, C-04 P1-3).
         낼 수 있는 출력: ArmResetCmd, DispatchCmd, ReportTripCmd.
         """
+        if self._recovering():
+            return False, REJECT_NOT_READY
         # pseudocode 5장: 보류 목록에 없으면 거절. 주문판이나 로봇에 있으면 NOT_HELD, 없으면 UNKNOWN.
         hold = self._holds.get(order_id)
         if hold is None:
@@ -515,6 +541,8 @@ class OrderOrchestrator:
         """
         if command not in ("force_partial", "abort_trip", "resume_fill"):
             return False, FORCE_NOT_IMPLEMENTED, "주문 쪽 미구현"
+        if self._recovering():
+            return False, REJECT_NOT_READY, "recovering after a fleet restart"
         if command == "resume_fill":
             return self._resume_fill(trip_id, mark_missing)
         abort = command == "abort_trip"
@@ -763,6 +791,8 @@ class OrderOrchestrator:
         rec = self._robots.get(robot)
         if rec is None:
             return False, REJECT_ORDER_STATE, f"{robot} is not a transport robot"
+        if self._recovering():
+            return False, REJECT_NOT_READY, "recovering after a fleet restart"
         if robot in self._manual:
             return False, REJECT_NOT_READY, "manual ship pending"
         b = rec.order
@@ -1026,14 +1056,18 @@ class OrderOrchestrator:
         # 스테이션의 막힘만 보고하고 `_goal_allowed`도 같은 server의 막힘만 보므로, 교환 요청은
         # 막힘으로 거절되지 않는다. 교환 중 팔이 ERROR가 되면 ArmLost 뒤 ArmFault로 HELD가
         # 되고, 작업이 없을 때 ERROR가 되면 다음 교환 요청이 그대로 ArmSwapCmd로 나간다.
-        closed = self.service_paused or self._work in self._blocked
+        # 배정 닫힘(C-01 ②): 이유가 하나라도 있으면 정지와 같이 0으로 맞춘다.
+        closed = self.service_paused or self._work in self._blocked or bool(self._gate)
         want = 0 if closed else len(self._waiting_orders())
         while len(self._open_calls) < want:
             self._open_calls.append(self._next_call)
             self._out.append(DispatchCmd(self._next_call, self._work))
             self._next_call += 1
         while len(self._open_calls) > want:
-            self._out.append(CancelDispatchCmd(self._open_calls.pop()))
+            goal = self._open_calls.pop()
+            if self._gate:
+                self._withdrawn.add(goal)
+            self._out.append(CancelDispatchCmd(goal))
 
     def order_of(self, robot) -> str:
         """로봇에 묶인 주문 id. 없거나 모르는 로봇이면 ""."""
