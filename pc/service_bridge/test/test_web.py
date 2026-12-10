@@ -16,6 +16,7 @@ warnings.filterwarnings("ignore", message=".*httpx.*starlette.testclient.*")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from conftest import revived_hold  # noqa: E402
 from service_bridge.core.events import Outgoing  # noqa: E402
 from service_bridge.core.run_mode import RunModeView  # noqa: E402
 from service_bridge.core.snapshot import SERVICE_PAUSED_NOTICE, customer_notice  # noqa: E402
@@ -545,6 +546,17 @@ def test_admin_command_202(client, conn, seeded):
                         "result": "SENT", "reason": "", "final_result": None}
     assert client.wake_cmd.count == 1
     assert client.wake.count == 1  # 주문 접수 때의 한 번 그대로
+
+
+def test_admin_command_order_state_is_409(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    revived_hold(conn, trip, "TRANSPORTING", 2)
+    r = _cmd(client, seeded, trip_id=trip)  # force_partial
+    assert r.status_code == 409
+    assert r.json()["code"] == "ORDER_STATE"
+    assert r.json()["detail"] == {"allowed": ["force_ship"]}
+    assert client.wake_cmd.count == 0
+    assert _admin_actions(conn) == 0
 
 
 def test_admin_command_replay_same_answer_wakes_once(client, conn, seeded):

@@ -7,6 +7,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
 from service_bridge.core.commands import write_final
+from service_bridge.core.hold_buttons import HOLD_COMMANDS, HoldView, hold_buttons
 from service_bridge.core.types import CommandIn, PlaceError
 
 
@@ -144,6 +145,13 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
             return PlaceError(404, "UNKNOWN_TRIP", "모르는 운반 건")
         order_id, robot_id = row
         trip_id = req.target
+        if req.command in HOLD_COMMANDS:
+            # 로봇에서 떨어진 보류는 5-1 표 밖의 명령을 접수 때 거른다. 잠그지 않는다(fleet이 다시 판단)
+            data = conn.execute("SELECT trip_event_data(%s)", (req.target,)).fetchone()[0]
+            allowed = hold_buttons(HoldView.of(data))
+            if allowed is not None and req.command not in allowed:
+                return PlaceError(409, "ORDER_STATE", "보류 직전 상태 · 담은 수로는 받을 수 없는 명령",
+                                  {"allowed": list(allowed)})
     else:
         if req.target not in spec.targets:
             return PlaceError(404, "UNKNOWN_ROBOT",

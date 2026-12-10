@@ -14,7 +14,7 @@ from service_bridge.core.admin_commands import (
     read_command, record_not_sent, record_reply, record_unconfirmed)
 from service_bridge.core.commands import apply_command
 from service_bridge.core.types import CommandIn, CommandOut, OrderLine, OrderRequest, PlaceError
-from conftest import REPO
+from conftest import REPO, revived_hold
 
 K1 = str(uuid.uuid4())
 
@@ -412,3 +412,49 @@ def test_reinstate_same_key_other_basket_is_409(conn, seeded, admin):
 def test_pending_sends_carries_the_basket(conn, seeded, admin):
     place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="NONE"))
     assert pending_sends(conn, 15.0) == [SendItem(K1, "reinstate", "pode1", False, {}, "NONE")]
+
+
+# ---- 떨어진 보류는 접수 때 5-1 표로 거른다 (C-01 ④) ----
+def test_detached_hold_rejects_a_command_off_the_table(conn, seeded, admin, held):
+    revived_hold(conn, held.trip_id, "TRANSPORTING", 2)
+    out = place_command(conn, AdminCommandIn("force_partial", K1, admin, held.trip_id))
+    assert out == PlaceError(409, "ORDER_STATE", "보류 직전 상태 · 담은 수로는 받을 수 없는 명령",
+                             {"allowed": ["force_ship"]})
+    assert rows(conn) == []
+
+
+def test_detached_hold_accepts_the_table_command(conn, seeded, admin, held):
+    revived_hold(conn, held.trip_id, "TRANSPORTING", 2)
+    v = place_command(conn, AdminCommandIn("force_ship", K1, admin, held.trip_id))
+    assert v.result == "SENT"
+    assert [r[1] for r in rows(conn)] == ["FORCE_SHIP"]
+
+
+def test_requeue_with_zero_placed_is_sent_core_decides_uncertain(conn, seeded, admin, held):
+    revived_hold(conn, held.trip_id, "FILLING", 0)
+    v = place_command(conn, AdminCommandIn("requeue_trip", K1, admin, held.trip_id))
+    assert v.result == "SENT"
+    assert [r[1] for r in rows(conn)] == ["REQUEUE_TRIP"]
+
+
+def test_robot_fault_hold_accepts_force_ship_from_filling(conn, seeded, admin, held):
+    revived_hold(conn, held.trip_id, "FILLING", 1, reason="ROBOT_FAULT", number=(2, 1))
+    k2 = str(uuid.uuid4())
+    assert place_command(conn, AdminCommandIn("force_ship", K1, admin, held.trip_id)).result == "SENT"
+    out = place_command(conn, AdminCommandIn("requeue_trip", k2, admin, held.trip_id))
+    assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "ORDER_STATE")
+    assert out.detail == {"allowed": ["force_ship", "force_partial"]}
+
+
+def test_bound_hold_is_not_checked(conn, seeded, admin, held):
+    v = place_command(conn, AdminCommandIn("requeue_trip", K1, admin, held.trip_id))
+    assert v.result == "SENT"
+
+
+def test_replay_is_answered_before_the_hold_check(conn, seeded, admin, held):
+    revived_hold(conn, held.trip_id, "TRANSPORTING", 2)
+    first = place_command(conn, AdminCommandIn("force_ship", K1, admin, held.trip_id))
+    conn.execute("UPDATE trip SET status = 'SHIPPED' WHERE trip_id = %s", (held.trip_id,))
+    again = place_command(conn, AdminCommandIn("force_ship", K1, admin, held.trip_id))
+    assert again.replayed is True and again.request_id == first.request_id
+    assert len(rows(conn)) == 1
