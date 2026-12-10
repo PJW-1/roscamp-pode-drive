@@ -2,180 +2,285 @@
  {
   "cell": "D_hall_f",
   "run": 0,
+  "replaced": false,
   "g0_t": -1.14,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.86,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "남쪽",
   "first_cart_m": 0.29
  },
  {
   "cell": "D_hall_f",
   "run": 1,
+  "replaced": true,
   "g0_t": -1.93,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.07,
-   3
+   3,
+   7
   ],
+  "plan0_from_start_m": 0.015,
   "first_lane": "가운데",
   "first_cart_m": 0.063
  },
  {
   "cell": "D_hall_f",
   "run": 2,
+  "replaced": false,
   "g0_t": -0.7,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    1.29,
-   3
+   3,
+   11
   ],
+  "plan0_from_start_m": 0.017,
   "first_lane": "가운데",
   "first_cart_m": 0.065
  },
  {
   "cell": "D_hall_f",
   "run": 3,
+  "replaced": false,
   "g0_t": -0.79,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    1.21,
-   3
+   3,
+   8
   ],
+  "plan0_from_start_m": 0.018,
   "first_lane": "가운데",
   "first_cart_m": 0.059
  },
  {
   "cell": "D_hall_f",
   "run": 4,
+  "replaced": true,
   "g0_t": -1.76,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.24,
-   3
+   3,
+   7
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "가운데",
   "first_cart_m": 0.059
  },
  {
   "cell": "D_hall_f",
   "run": 5,
+  "replaced": true,
   "g0_t": -0.27,
   "cart_at_g0": 3,
+  "ring_at_g0": [
+   7,
+   0
+  ],
   "next": [
    1.73,
-   1
+   1,
+   5
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "남쪽",
   "first_cart_m": 0.29
  },
  {
   "cell": "D_hall_f",
   "run": 6,
+  "replaced": true,
   "g0_t": -1.19,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.81,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "남쪽",
   "first_cart_m": 0.29
  },
  {
   "cell": "D_hall_f",
   "run": 7,
+  "replaced": true,
   "g0_t": -1.71,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.29,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "가운데",
   "first_cart_m": 0.059
  },
  {
   "cell": "D_hall_f",
   "run": 8,
+  "replaced": true,
   "g0_t": -0.83,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    1.17,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "가운데",
   "first_cart_m": 0.059
  },
  {
   "cell": "D_hall_f",
   "run": 9,
+  "replaced": true,
   "g0_t": -0.1,
   "cart_at_g0": 3,
+  "ring_at_g0": [
+   8,
+   0
+  ],
   "next": [
    1.9,
-   1
+   1,
+   9
   ],
+  "plan0_from_start_m": 0.015,
   "first_lane": "남쪽",
   "first_cart_m": 0.315
  },
  {
   "cell": "D_hall_rpp",
   "run": 0,
+  "replaced": false,
   "g0_t": -0.31,
   "cart_at_g0": 3,
+  "ring_at_g0": [
+   7,
+   0
+  ],
   "next": [
    1.69,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "남쪽",
   "first_cart_m": 0.29
  },
  {
   "cell": "D_hall_rpp",
   "run": 1,
+  "replaced": true,
   "g0_t": -1.28,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.72,
-   1
+   1,
+   5
   ],
+  "plan0_from_start_m": 0.015,
   "first_lane": "가운데",
   "first_cart_m": 0.116
  },
  {
   "cell": "D_hall_rpp",
   "run": 2,
+  "replaced": true,
   "g0_t": -0.86,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    1.14,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "가운데",
   "first_cart_m": 0.059
  },
  {
   "cell": "D_hall_rpp",
   "run": 3,
+  "replaced": true,
   "g0_t": -0.58,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    1.42,
-   2
+   2,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "가운데",
   "first_cart_m": 0.064
  },
  {
   "cell": "D_hall_rpp",
   "run": 4,
+  "replaced": true,
   "g0_t": -1.05,
   "cart_at_g0": 0,
+  "ring_at_g0": [
+   0,
+   0
+  ],
   "next": [
    0.95,
-   1
+   1,
+   6
   ],
+  "plan0_from_start_m": 0.01,
   "first_lane": "가운데",
   "first_cart_m": 0.115
  }
