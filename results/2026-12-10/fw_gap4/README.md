@@ -15,12 +15,12 @@
 
 - 브랜치 `exp/fw-gap4-2026-12-10`(PJW-1/roscamp-pode-drive)에 모두 push했다. 학원 PC 작업 트리는 `~/ros2camp/wt/fw-gap4-1210`이다.
 - 12-10 판(칸 O · N)은 판정 "못 채움"으로 끝났고, 다시 돌리지 않는다.
-- 다음 판은 계획서 8절(칸 N2, 벽-벽 안쪽 모서리를 반지름 0.12 m 원호로 보내기)이다. 이 설정과 칸 N2는 아직 코드에 없다. 아래 3 ~ 6은 판 도구 쓰는 법이고, 지금 그대로 부르면 12-10의 O · N 판을 다시 돈다. 그래서 먼저 계획서 8.5의 1 · 2를 만들고(시험 먼저, Codex 검토), 그다음 아래 순서로 돈다.
+- 다음 판은 계획서 8절(칸 N2, 벽-벽 안쪽 모서리를 반지름 0.12 m 원호로 보내기)이다. 12-11 집 PC에서 계획서 8.5의 1 · 2를 만들었다(관제 설정 `clean_edge_corner_radius_m`, 칸 N2, 기준 파일 `scripts/criteria_gap4_corner.json`) [확정]. 판 도구는 `--corner`를 주면 8절 판(칸 O · N2)을, 주지 않으면 12-10 판(칸 O · N)을 돈다. 헤드리스까지의 결과는 `results/2026-12-11/fw_gap4_corner/README.md`에 적는다.
 
 ### 0.1 남은 일 (12-10 밤 기준)
 
-1. 계획서 8절 코드 만들기(8.5의 1 · 2): 관제 설정 `clean_edge_corner_radius_m`, 계획기의 벽-벽 안쪽 모서리 원호, 칸 N2, 새 기준 파일 `criteria_gap4_corner.json`. 시험을 먼저 쓰고, Codex 검토를 받는다.
-2. 그 뒤 아래 5의 순서로 빌드 → 단위 시험 → 헤드리스 → Gazebo(O 5판, N2 5판)를 집 PC에서 돈다. 결과는 새 결과 폴더에 적는다.
+1. (12-11 끝) 계획서 8절 코드 만들기(8.5의 1 · 2). 헤드리스까지 돌렸다(`results/2026-12-11/fw_gap4_corner/README.md`). Codex 검토는 메인 세션이 맡는다.
+2. 아래 5의 순서로 Gazebo(O 5판, N2 5판)를 집 PC에서 돈다(`chain_gap4.sh --corner`). 결과는 새 결과 폴더 `results/2026-12-11/fw_gap4_corner/`에 적는다.
 3. 사용자가 정할 것: 8절 안을 그대로 돌릴지, main 기본값(3 cm → 4 cm), 실물 판(로봇 · 날짜, 6.3절 스크립트), 12-10 bag(학원 PC, 114 MB)을 집으로 옮길지.
 4. 판 도구 고침(빌드 기록, 나눠 보기 띠)은 Codex 재검토를 세 번 받고 멈췄다(아래 0.2). 더 고칠지는 사용자가 정한다.
 
@@ -45,7 +45,11 @@ git worktree add ~/ros2camp/wt/fw-gap4-1210 exp/fw-gap4-2026-12-10   # 이미 �
 
 ### 2. 있어야 하는 것
 
-- ROS 2 Jazzy(`/opt/ros/jazzy`), 겹쳐 쓰는 설치 둘: `~/pinky_pro/install`, `~/ros2_ws/install`. 스크립트가 이 경로를 고정으로 `source`한다. 없으면 사슬이 빌드에서 멈춘다.
+- ROS 2 Jazzy(`/opt/ros/jazzy`)와 겹쳐 쓰는 설치. 스크립트는 `scripts/env_gap4.sh`의 `source_deps`로 읽는다(시험 `test_env_gap4.py`) [확정]:
+  - 학원 PC: `~/pinky_pro/install`이 있으면 예전 그대로 `~/pinky_pro/install`, `~/ros2_ws/install`.
+  - 집 PC: 없으면 `~/ros2_deps_ws/install`, `~/pinky_deps_ws/install`, `~/ort_probe`(`wt/w6_env.sh`와 같은 것).
+  - 하나라도 못 읽으면 빌드 · 헤드리스 · 판을 시작하지 않는다.
+- 집 PC의 작업 트리는 윈도 git으로 만든 것이라(`.git` 파일의 gitdir가 `C:/...`) WSL git이 그대로는 못 읽는다. 스크립트와 판정 도구는 이때 `/mnt/c/...`로 바꾼 `--git-dir`와 `--work-tree`로 읽는다(`env_gap4.sh`의 `rgit`, `analyze_gap4.py`의 `git_cmd`) [확정]. WSL git으로 처음 `status`를 읽을 때는 색인을 새로 읽느라 1 ~ 2분 걸린다(12-11 집 PC에서 98 s) [확정].
 - Gazebo(`gz sim`), Python의 numpy와 pytest. bag은 ROS의 `rosbag2_py`로 읽는다(ROS를 `source`한 셸에서만 된다).
 - GPU 렌더링은 집 PC 기본 설정을 그대로 쓴다. 바꾸면 판 전 기준 문서에 적는다.
 
@@ -62,27 +66,31 @@ mkdir -p ~/gg_build/fw-gap4-1210
 - 사슬은 두 잠금을 줄 서서 잡는다(경로 고정): `~/ros2camp/.heavy_run.lock`, `~/ros2camp/academy_1207_pm/gz.lock`. 집 PC에 `~/ros2camp/academy_1207_pm`이 없으면 먼저 `mkdir -p`로 만든다(잠금 파일은 `flock`이 만든다).
 - 집 PC의 다른 세션이 같은 두 경로를 쓰는지 먼저 물어 맞춘다. 잠금을 잡고 놓을 때 다른 세션에 한 줄 알린다. Gazebo를 띄우기 전에 대화창에 알린다.
 - 판 스크립트를 따로 부를 때는 `HEAVY`, `GZLOCK`으로 경로를 바꿀 수 있다(비어 있을 때만 잡는다).
-- 도메인: Gazebo 판 61(`DOMAIN`), 단위 시험 · 헤드리스 63, 둘 다 localhost. 사용자가 쓰는 도메인(집 PC에서 57을 쓴 적 있음)과 겹치지 않는지 본다.
+- 도메인(12-11 바꿈): Gazebo 판 44(`DOMAIN`), 단위 시험 · 헤드리스 38, 모두 localhost [확정]. 집 PC에서 다른 창이 쓰는 도메인을 피한 값이다: `pc/central` 시험이 고정으로 쓰는 57 ~ 66, 다른 창의 31 ~ 36 · 39 · 41 · 43 · 100 ~ 125, fleet_manager 시험 50 ~ 59, 메인 세션 Gazebo 85 · 86 · 94 · 95. 시험 `test_env_gap4.py::test_domain_defaults_stay_off_the_busy_ones`가 이 목록을 본다. 돌리기 전에 그새 다른 창이 38 · 44를 쓰는지 묻는다.
+- 집 PC의 `~/ros2camp`는 `/mnt/c/Users/pjw/ros2camp`를 가리키는 링크라 무거운 작업 잠금은 `/mnt/c/Users/pjw/ros2camp/.heavy_run.lock`(flock 파일)이다 [확정].
 
 ### 5. 돌리는 순서
 
+집 PC(WSL)에서 8절 판(칸 O · N2):
+
 ```bash
-cd ~/ros2camp/wt/fw-gap4-1210
-mkdir -p ~/gz_runs
-export R=~/gz_runs/fw_gap4_corner_$(date +%m%d)   # 새 판은 새 폴더(12-10 판 폴더와 겹치지 않게)
-bash results/2026-12-10/fw_gap4/scripts/chain_gap4.sh 2>&1 | tee ~/gz_runs/chain_$(date +%m%d_%H%M).log
+cd ~/ros2camp/wt/fw-gap4-1210        # = /mnt/c/Users/pjw/ros2camp/wt/fw-gap4-1210
+mkdir -p ~/gz_runs ~/gg_build/fw-gap4-1210 ~/ros2camp/academy_1207_pm
+bash results/2026-12-10/fw_gap4/scripts/chain_gap4.sh --corner 2>&1 | tee ~/gz_runs/chain_corner_$(date +%m%d_%H%M).log
 ```
 
-- `R`을 내보내지 않으면 판 스크립트는 기본 폴더 `~/gz_runs/fw_gap4_1210`(12-10 판 폴더 이름)을 쓴다. 사슬은 `R`을 바꾸지 않고 판 스크립트에 그대로 넘긴다.
+- `--corner`면 헤드리스는 N2 설정(틈 0.04, 모서리 0.12)과 O 설정(틈 0.03, 모서리 0) 각 1판, Gazebo 판은 O N2 N2 O O N2 N2 O O N2, 기준은 `criteria_gap4_corner.json`(8.4절, 5절과 같고 낮춘 것 없음)이다.
+- `R`을 내보내지 않으면 판 폴더는 `--corner`일 때 `~/gz_runs/fw_gap4_corner_1211`, 아닐 때 `~/gz_runs/fw_gap4_1210`(12-10 판 폴더 이름)이다. 사슬은 `R`을 바꾸지 않고 판 스크립트에 그대로 넘긴다.
+- 사슬 없이 단계를 따로 돌릴 때(집 PC, 메인 세션이 잠금 순서를 정할 때): `W=$PWD B=~/gg_build/fw-gap4-1210 bash results/2026-12-10/fw_gap4/scripts/build_gap4.sh` → 단위 시험(사슬의 세 묶음과 같게) → `bash results/2026-12-10/fw_gap4/scripts/headless_gap4.sh --corner` → 잠금을 쥔 뒤 `bash results/2026-12-10/fw_gap4/scripts/run_gap4.sh --corner`.
 - 순서는 `docs/시험_단계_안내.md`와 같다: 두 잠금 → 빌드 → 단위 시험(관제 · 시뮬 · nav 설정 · 판 도구, 도구 시험 제한 600 s) → 헤드리스 → Gazebo 판. 앞 단계를 못 채우면 그 자리에서 멈춘다.
 - 작업 트리가 깨끗해야 시작한다. 판이 도는 동안 작업 트리를 고치지 않는다.
 - 판 하나는 15분이 상한이다(12-10 판은 launch 191 s, 판 사이 간격까지 한 판에 약 4분).
 
 ### 6. 폴더 규칙
 
-- 단위 시험 결과 `~/gz_runs/fw_gap4_1210_unit_<REV>`, 헤드리스 `~/gz_runs/fw_gap4_1210_headless_<REV>`, Gazebo 판 `R`(기본 `~/gz_runs/fw_gap4_1210`) 아래 `<번호>_<칸>`. 헤드리스 폴더와 판 폴더가 이미 있으면 덮어쓰지 않고 멈춘다. 새 계획의 판은 새 `R`을 쓴다.
+- 단위 시험 결과 `~/gz_runs/<TAG>_unit_<REV>`, 헤드리스 `~/gz_runs/<TAG>_headless_<REV>`(`TAG`는 `--corner`일 때 `fw_gap4_corner_1211`, 아닐 때 `fw_gap4_1210`), Gazebo 판 `R` 아래 `<번호>_<칸>`(칸 O · N 또는 O · N2). 헤드리스 폴더와 판 폴더가 이미 있으면 덮어쓰지 않고 멈춘다. 새 계획의 판은 새 `R`을 쓴다.
 - `R`에 `STOP_ALL`이 있으면 새 판을 시작하지 않는다. 감시가 죽었거나, 판을 멈춘 뒤 무리가 남았거나, 기준 파일이 바뀐 때 남는다. 까닭을 읽고 사용자에게 알린 뒤, 그 폴더를 지우지 말고 다른 이름으로 옮겨 둔다.
-- 판정 다시 보기: `python3 results/2026-12-10/fw_gap4/scripts/analyze_gap4.py judge <R>/analysis.jsonl`. 기준 파일(`criteria_gap4.json`)이 HEAD와 다르면 셈도 판정도 하지 않는다.
+- 판정 다시 보기: `python3 results/2026-12-10/fw_gap4/scripts/analyze_gap4.py [--corner] judge <R>/analysis.jsonl`. 기준 파일(`criteria_gap4.json`, `--corner`면 `criteria_gap4_corner.json`)이 HEAD와 다르면 셈도 판정도 하지 않는다. `--corner` 판의 셈 줄에는 적기만 하는 값 `leg2_east`(2번 다리 동쪽 벽 2b 표본 수, 참 · 라이다 띠 안 비율, 참 틈 최솟값)와 `fleet_edge_corner_m`이 더 있다.
 
 ### 7. 12-10 판 데이터
 
