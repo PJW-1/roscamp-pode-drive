@@ -21,11 +21,11 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 | 구분 | 이름 |
 |---|---|
 | 생성 | `OrderOrchestrator(stations, params, robots, clock)`. stations에서 action이 FILL인 곳이 WORK, SWAP인 곳이 OUTBOUND |
-| 입력 | `on_order_board(run_mode, orders)`, `on_dispatch_feedback(goal_id, robot_id, phase)`, `on_dispatch_result(goal_id, success, robot_id, reason="")`, `on_arm_report(report)`, `on_robot_removed(robot)`, `on_robot_reinstated(robot, basket)`, `on_robot_isolated(robot, reason)`, `on_force_ship(order_id) -> (accepted, reason)`, `step(robot)` |
+| 입력 | `on_order_board(run_mode, orders)`, `on_dispatch_feedback(goal_id, robot_id, phase)`, `on_dispatch_result(goal_id, success, robot_id, reason="")`, `on_arm_report(report)`, `on_robot_removed(robot)`, `on_robot_reinstated(robot, basket)`, `on_robot_isolated(robot, reason)`, `on_force_ship(order_id) -> (accepted, reason)`, `on_manual_ship(robot) -> (accepted, reason, text)`, `on_report_applied(order_id, result)`, `step(robot)` |
 | 출력 | `take_output()`: 쌓인 명령 목록을 주고 비운다 |
 | 읽기 속성 | `service_paused`: 마지막 `run_mode`가 `PAUSE`이면 True, `RUN` · `STOP`이면 False |
 | 조회 | `order_of(robot)`: 묶인 주문 id, 없으면 `""`. `robot_view(robot)`: `stage`, `basket`, `order`, `placed`. 모르는 로봇이면 `{}`. `shipped`: 내보낸 주문 수 |
-| 내는 명령 | DispatchCmd, CancelDispatchCmd, ReleaseCmd, ArmFillCmd, ArmSwapCmd, ArmResetCmd, ReportOrderCmd(HELD일 때 `hold_reason`), RobotFaultCmd(출고 배차 재시도 한도 초과만), EventOut, 그리고 고장 처리용 ArmFailedCmd, ArmStopCmd, ArmDropCmd |
+| 내는 명령 | DispatchCmd, CancelDispatchCmd, ReleaseCmd, ArmFillCmd, ArmSwapCmd, ArmResetCmd, ReportOrderCmd(HELD일 때 `hold_reason`), RobotFaultCmd(출고 배차 재시도 한도 초과만), ManualShipReleaseCmd(수동 출고 끝 보고 승인 뒤, C-05), EventOut, 그리고 고장 처리용 ArmFailedCmd, ArmStopCmd, ArmDropCmd |
 | 받는 팔 보고 | ArmDeclined, ArmFillResult, ArmSwapResult, ArmLost, ArmLate, ArmFault |
 
 모르는 로봇 이름은 무시한다. 다만 열린 WORK 호출의 결과는 로봇과 상관없이 그 호출을 닫고 호출 수를 다시 맞춘다.

@@ -86,6 +86,7 @@ from fleet_manager.order_goals import apply_overrides
 from fleet_manager.report_queue import (
     COMMAND,
     HELLO,
+    LATE_REPORT,
     NOT_READY,
     ORDER,
     TRIP,
@@ -918,7 +919,7 @@ class FleetManagerNode(Node):
             if send.kind == HELLO:
                 accepted, epoch = adapters.hello_answer(response)
             elif send.kind == TRIP:
-                accepted = adapters.report_trip_accepted(response)
+                accepted, reason = adapters.report_trip_answer(response)
             elif send.kind == COMMAND:
                 # 브리지는 DB에 쓴 뒤 답한다. 처음 반영 · 같은 결과 다시 옴 · 늦은 결과는 모두
                 # accepted=true이고(판정은 브리지 로그 · DB에만), false는 DB 오류 · 브리지 내부 예외뿐이다.
@@ -940,6 +941,12 @@ class FleetManagerNode(Node):
                     f"ReportOrder {order_id} answered NOT_READY: central is not running yet, will send again")
         first = self._reports.epoch is None  # 처음 epoch를 받은 때만 INFO 한 줄
         refused = self._reports.answer(send.key, now, accepted, epoch, reason)
+        for order_id, result in self._reports.take_applied():
+            if result == LATE_REPORT:
+                self.get_logger().warning(
+                    f"ReportTrip {order_id} answered LATE_REPORT: not applied in DB, "
+                    f"not sent to central (Q-29)")
+            self.core.on_report_applied(order_id, result)
         if first and self._reports.epoch is not None:
             self.get_logger().info(
                 f"bridge epoch {self._reports.epoch} (boot_id {self._fleet_boot_id})")
