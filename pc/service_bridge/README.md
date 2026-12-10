@@ -30,7 +30,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
 | 운반 건 직접 넘기기 | `python -m service_bridge.tools.submit_trip --items mentos:1,mygummy:1` (central만 손으로 볼 때는 `board_trips_stub`과 함께: `python -m service_bridge.tools.board_trips_stub [--trips FILE.json]`. 2단계부터는 브리지가 직접 넘기므로 브리지와 같이 쓰면 같은 건을 두고 겹칠 수 있음) |
 | 개발자 강제 종료 (로드맵 #7) | `python3 pc/service_bridge/service_bridge/tools/abort_trip.py --account <관리자 계정> [--url http://<브리지 PC>:8000]` |
-| fleet 대역 | `python -m service_bridge.tools.fake_fleet` |
+| fleet 대역 | `python -m service_bridge.tools.fake_fleet` (주문판 `run_mode`가 `RUN`일 때만 새 운반 건을 묶고, 정지 중에는 묶은 건만 끝냄) |
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
 
