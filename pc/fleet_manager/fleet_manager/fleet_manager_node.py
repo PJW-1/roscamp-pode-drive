@@ -1045,7 +1045,11 @@ class FleetManagerNode(Node):
               or now - self._recovery_wait_logged_at >= RECOVERY_WAIT_LOG_S):
             level, kind, line = wait
             self._recovery_wait_logged_at, self._recovery_wait_kind = now, kind
-            getattr(self.get_logger(), level)(f"RECOVERY_WAIT {kind}: {line}")
+            # rclpy는 한 호출 자리에서 등급이 바뀌면 ValueError를 던지므로 등급마다 자리를 따로 둔다
+            if level == "error":
+                self.get_logger().error(f"RECOVERY_WAIT {kind}: {line}")
+            else:
+                self.get_logger().info(f"RECOVERY_WAIT {kind}: {line}")
 
     def _recovery_wait(self, now: float):
         """(로그 등급, 무엇을 기다리나, 글) 또는 None. 기다림이 바뀌면 바로 한 줄, 그 뒤 5초마다."""

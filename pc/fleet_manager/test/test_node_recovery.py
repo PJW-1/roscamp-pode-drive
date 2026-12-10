@@ -470,3 +470,21 @@ def test_a_held_trip_off_any_robot_is_skipped_quietly(graph):
     assert graph.checks == []
     warned = [t for t in texts(graph, "warning") if "not a transport Pode" in t]
     assert len(warned) == 1 and "T-7" in warned[0], warned
+
+
+# ---- 진짜 rclpy 로거: 한 호출 자리에서 등급이 바뀌면 rclpy가 ValueError를 던진다 (재검토) ----
+def test_the_wait_log_goes_from_info_to_error_on_the_real_logger():
+    rclpy.init(args=["--ros-args", "-p", f"robots:=[{', '.join(ROBOTS)}]"])
+    try:
+        fms = FleetManagerNode()
+        try:
+            now = time.monotonic()
+            fms._step_recovery(now)  # 아직 Hello 답이 없음: RECOVERY_WAIT hello (INFO)
+            assert fms._recovery_wait_kind == "hello"
+            fms._recovery_rejected = True  # 되살리기가 거절된 뒤: RECOVERY_WAIT rejected (ERROR)
+            fms._step_recovery(now + 0.1)
+            assert fms._recovery_wait_kind == "rejected"
+        finally:
+            fms.destroy_node()
+    finally:
+        rclpy.shutdown()
