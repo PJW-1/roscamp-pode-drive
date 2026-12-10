@@ -63,6 +63,23 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 python -m service_bridge.tools.board_trips_stub --open-trips open.json --list-reject 2 --list-delay 1
 ```
 
+### 대역의 모드 전환 · 가짜 `/central/state` 옵션 (모드 전환 리셋 시험용)
+
+| 옵션 | 뜻 | 예 |
+|---|---|---|
+| `--no-mode` | 시작 때 `/system/mode`를 내지 않음 | `--no-mode` |
+| `--switch-mode MODE:SECONDS` | 시작 SECONDS초 뒤 `/system/mode`를 MODE(`TEST` · `NORMAL`)로 다시 냄(여러 번 가능) | `--switch-mode NORMAL:40` |
+| `--fake-central-state` | 가짜 `/central/state`를 1초마다 냄(시작 `SYNCING` → `RUNNING`). 진짜 · 가짜 central이 이 토픽을 내면 쓰지 말 것 | `--fake-central-state` |
+| `--central-lead SEC` | 전환보다 SEC초 먼저 `SYNCING`(기본 0) | `--central-lead 3` |
+| `--central-sync SEC` | `SYNCING`에서 `RUNNING`까지 걸리는 초(기본 1.0) | `--central-sync 2` |
+| `--central-stuck` | 전환 뒤 `RUNNING`을 내지 않음(30초 미완 시험) | `--central-stuck` |
+
+대역은 자기 가짜 상태에는 `set_run_mode`를 보내지 않습니다.
+
+```
+python -m service_bridge.tools.board_trips_stub --fake-central-state --switch-mode NORMAL:40 --switch-mode TEST:90
+```
+
 ## 관제 fleet과 붙일 때
 
 `fake_fleet`은 관제의 `fleet_manager_node`를 대신하므로 진짜 fleet과 같이 켜지 않습니다. `sim/fake_robots` 런치도 `fake_central:=false`로 띄웁니다(central은 `pc/central`의 것을 씀).
