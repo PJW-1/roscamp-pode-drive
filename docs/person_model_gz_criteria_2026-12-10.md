@@ -15,10 +15,10 @@
    - 판마다 JSON 기록: Gazebo 참 자세(50 Hz), `cmd_vel`, `RobotState`, pode_fsm 로그의 `PERSON_*` 줄, 접촉, 실시간 비(RTF).
    - 판정 도구는 판 전에 가짜 기록 넷(정상 우회, 접촉, 기다림 없이 우회, 구역 밖)으로 돌려 보고, 틀린 셋만 걸리는지 확인한다.
 2. 라이다 근거리 흉내: `wip/lidar-near-1210`(9b11d221, `lidar_near_filter`, 0.09 m 안 값을 눌러 읽음)을 이 브랜치에 가져오고 `one_pode.launch.py`에도 잇는다. 모든 칸에서 켠다.
-3. MPPI 칸 컨트롤러: 판 날 MPPI 세션이 넘겨준 A3 계열 최종 후보 하나(12-10 지금 후보 A3 · A3d, `exp/mppi-v2-2026-12-09`)의 `nav_overrides` 파일을 쓴다. 파일 경로와 커밋을 결과 README 첫 줄에 적는다. RPP 칸은 main 기본 파라미터다. 우회 길은 `final_goal=false`라 두 칸 모두 through 컨트롤러(`FollowPathThrough`, RPP)가 따른다. 판마다 원래 다리와 우회 길 FollowPath 요청의 `controller_id`를 기록해 이를 확인한다.
+3. MPPI 칸 컨트롤러: 판 날 MPPI 세션이 넘겨준 A3 계열 최종 후보 하나(12-10 지금 후보 A3 · A3d, `exp/mppi-v2-2026-12-09`)의 `nav_overrides` 파일을 쓴다. 파일 경로와 커밋을 결과 README 첫 줄에 적는다. RPP 칸은 main 기본 파라미터다. 우회 길은 두 칸 모두 `person_detour_controller_id` 기본 `FollowPathGoal`(충돌 검사 켜짐)이 따른다. 판마다 원래 다리와 우회 길 FollowPath 요청의 `controller_id`를 기록해 이를 확인한다.
 4. 렌더링: Gazebo는 NVIDIA GPU로 그린다(12-10 사용자 지시). 소프트웨어 렌더 덮어쓰기를 쓰지 않는다.
 5. 도메인 140번대, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, 디스커버리 서버 변수 해제. 무거운 작업 잠금 안에서 돌고, 실물 토픽이 보이면 멈춘다. 판 직전에 이 worktree 소스로 빌드한다(잠금 안).
-6. pode_fsm 파라미터는 설계 9절 기본값 그대로다. 단 `person_wait_s`는 사용자가 정한 값을 쓰고, 정하기 전이면 제안값 3.0 s로 돈다(README에 적음).
+6. pode_fsm 파라미터는 설계 9절 기본값 그대로다(`person_wait_s` 3.0 s, `person_stop_m` 0.65 m는 사용자 12-10 결정).
 
 ## 2. 장면
 
@@ -81,3 +81,4 @@
 ## 바꾼 기록
 
 - 12-10 17:1x, 판을 하나도 돌리기 전(Codex 문서 검토 뒤): 헤드리스 상태 문구를 최신 기록으로 고침. 우회 길이 두 칸 모두 RPP(through)로 달린다는 점과 `controller_id` 기록을 더함. `v_cut` 장면 · 칸과 G10을 더함. G2를 "다리 시작부터 처음 설 때까지 옆 이탈"과 "선 뒤 계속 서 있음"으로 넓힘(조임). G4 · G5의 아래쪽을 `wait_s` · `cart_settle_s` 이상으로 바꿈(조임, 전에는 `wait_s` − 0.5 s도 통과). G6이 지도 구역 판정임을 밝힘.
+- 12-10 저녁, 판을 하나도 돌리기 전(사용자 결정 뒤): 우회 길 controller를 `FollowPathGoal`로 바꾼 코드에 맞춰 1절 3번 문구를 고침. `wait_s` · `stop_m`이 결정값임을 적음.

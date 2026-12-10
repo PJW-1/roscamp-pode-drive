@@ -28,13 +28,14 @@ def declare_person_params(node) -> tuple[PersonParams, dict[str, str]]:
     words = {field: _words(declare(f"person_{key}", " ".join(getattr(d, field))).value)
              for key, field in _WORDS.items()}
     tries = int(declare("person_detour_tries", d.detour_tries).value)
+    controller = str(declare("person_detour_controller_id", d.detour_controller).value)
     zones = parse_zones(declare("person_detour_zones", "").value)
     names = {"vision": declare("person_vision_topic", "vision/detections").value,
              "plan": declare("person_plan_topic", "plan").value,
              "planner": declare("person_planner_action", "compute_path_to_pose").value,
              "planner_id": declare("person_planner_id", "GridBased").value}
-    return (PersonParams(enabled=on, detour_tries=tries, zones=zones, **values, **words),
-            names)
+    return (PersonParams(enabled=on, detour_tries=tries, zones=zones,
+                         detour_controller=controller, **values, **words), names)
 
 
 # ---- 비전 감지와 Nav2 길을 받아 상태 기계에 넣는다 ----
@@ -51,6 +52,8 @@ class PersonInputs:
         self._names = names
         self._warned: set[str] = set()
         self._pending = None  # 감지 시각의 TF가 아직 없어 기다리는 메시지
+        # 비전을 못 쓴 감지 수: TF 늦음으로 버림, TF를 기다리다 다음 감지에 덮임, 틀을 못 풂
+        self.unused = {"tf_late": 0, "replaced": 0, "no_tf": 0}
         owner.create_subscription(Detection3DArray, names["vision"], self._on_vision, 5)
         owner.create_subscription(Path, names["plan"], self._on_plan, 1)
         side = client_node or owner
@@ -80,9 +83,20 @@ class PersonInputs:
         q, t = tf.transform.rotation, tf.transform.translation
         return (t.x, t.y, quaternion_yaw(q.x, q.y, q.z, q.w))
 
+    # 받기와 tick이 겹쳐도 새 감지를 잃지 않게 잠금 안에서 바꾼다
     def _on_vision(self, msg) -> None:
-        self._pending = msg
-        self.poll()
+        with self._lock:
+            if self._pending is not None:
+                self._count("replaced")
+            self._pending = msg
+            self._poll()
+
+    def _count(self, cause: str) -> None:
+        self.unused[cause] += 1
+        u = self.unused
+        self._owner.get_logger().info(
+            f"person watch: vision unused tf_late={u['tf_late']} replaced={u['replaced']} "
+            f"no_tf={u['no_tf']} (lidar only meanwhile)", throttle_duration_sec=5.0)
 
     # 노드 tick마다도 부른다: 기다리던 메시지의 TF가 왔으면 넣는다
     def poll(self) -> None:
@@ -116,6 +130,7 @@ class PersonInputs:
                 if age <= self.p.stale_s:
                     return  # TF를 더 기다린다
             if not tf:
+                self._count("tf_late" if tf is None else "no_tf")
                 self._pending = None
                 return  # 넣지 않는다: stale_s 뒤 끊김으로 본다
             tx, ty, yaw = tf

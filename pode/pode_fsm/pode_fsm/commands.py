@@ -14,6 +14,7 @@ class SendPath:
     final_goal: bool = True
     reverse: bool = False
     free_heading: bool = False
+    controller: str = ""  # 비면 다리 종류로 고른다(우회 길만 따로 준다)
 
 
 @dataclass(frozen=True)

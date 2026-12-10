@@ -459,6 +459,7 @@ def _start(context):
                                       peer_layer=peers, nav_overrides=nav_overrides,
                                       avoidance_package=value("avoidance_package"),
                                       vision_stand_in=stand_in, vision_detections=detections,
+                                      peer_robots=",".join(robots),
                                       fsm_params=fsm_params,
                                       plan_keep=keep, plan_keep_node=False, bt_xml=bt_xml,
                                       navigation_delay_s=late.get(robot, 0.0),

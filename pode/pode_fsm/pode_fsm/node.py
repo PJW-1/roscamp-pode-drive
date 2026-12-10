@@ -522,7 +522,7 @@ class PodeFsmNode(Node):
         for cmd in cmds:
             if isinstance(cmd, SendPath):
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
-                                         cmd.free_heading):
+                                         cmd.free_heading, cmd.controller):
                     self.get_logger().warn("follow_path server is not available")
                     self._late.append((cmd.seq, "unavailable"))
                 else:

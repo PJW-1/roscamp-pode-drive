@@ -291,7 +291,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           fixed_line_check: bool = True, narrow_strips: str = "",
           wall_band_m: float = 0.05, peer_layer: bool = False,
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
-          vision_detections: bool = False,
+          vision_detections: bool = False, peer_robots: str = "",
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
@@ -313,6 +313,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     vision_detections: 비전 대역이 vision/detections도 낸다(대역은 저절로 켜짐).
+    peer_robots: vision_detections일 때 대역이 robot 종류로 낼 로봇 이름들(쉼표, 자기는 대역이 뺌).
     fsm_params: pode_fsm 노드 파라미터 {이름: 값}. launch 인자가 없는 것을 pode_fsm 무리 안에서만 바꾼다.
     """
     nav = share("pode_nav_config")
@@ -336,6 +337,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "avoidance_package": avoidance_package,
                 "vision_stand_in": "true" if vision_stand_in or vision_detections else "false",
                 "vision_detections": "true" if vision_detections else "false",
+                "peer_robots": peer_robots if vision_detections else "",
                 "plan_keep": "true" if plan_keep else "false",
                 "plan_keep_node": "true" if plan_keep_node else "false",
                 "bt_xml": bt_xml,

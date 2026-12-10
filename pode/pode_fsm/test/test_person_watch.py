@@ -66,6 +66,11 @@ def person(x=PERSON_AT[0], y=PERSON_AT[1], kind="person"):
     return [Seen(kind, x, y)]
 
 
+def logged(fsm, head):
+    """take_person_logs에 head로 시작하는 줄이 있다(뒤에 횟수가 붙는다)."""
+    return any(line.startswith(head + " ") for line in fsm.take_person_logs())
+
+
 def old_seq(cmds):
     return [c.seq for c in cmds if isinstance(c, (SendPath, SendNavGoal))][-1]
 
@@ -203,7 +208,7 @@ def test_after_the_person_leaves_lidar_still_seeing_something_hands_over_to_lida
     stopped_for(fsm)
     cmds = run(fsm, 1.05, 1.6, [], obstacle=blocked)
     assert cmds == [] and fsm.person_obstacle() is None
-    assert "PERSON_FALLBACK why=lidar_only" in fsm.take_person_logs()
+    assert logged(fsm, "PERSON_FALLBACK why=lidar_only")
     assert fsm._active.waiting_since is not None
     cmds = run(fsm, 1.65, 3.0, [])  # 라이다 흐름: 트이면 남은 길을 다시 보낸다
     assert len(of(cmds, SendPath)) == 1
@@ -334,7 +339,7 @@ def test_vision_lost_while_waiting_hands_over_to_the_lidar_flow():
     stopped_for(fsm)
     assert run(fsm, 1.05, 1.5, ..., obstacle=blocked) == []
     run(fsm, 1.55, 1.6, ..., obstacle=blocked)
-    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
     assert fsm.person_obstacle() is None
     cmds = run(fsm, 1.65, 4.0, ..., obstacle=blocked)
     assert of(cmds, BackUp) or of(cmds, ClearCostmap), "the old lidar self-recovery runs"
@@ -345,7 +350,7 @@ def test_a_lost_marker_in_the_message_also_hands_over():
     stopped_for(fsm)
     fsm.see(1.1, [], lost=True)
     fsm.tick(1.1, POSE, STILL, clear)
-    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
 
 
 def test_while_standing_for_a_person_lidar_never_starts_a_backup():
@@ -478,7 +483,7 @@ def test_vision_lost_while_planning_hands_over_to_lidar():
     stopped_for(fsm)
     [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
     run(fsm, 2.05, 2.7, ...)
-    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
     assert fsm.plan_result(ask.seq, DETOUR, 2.75, POSE, clear) == []
 
 
@@ -561,7 +566,7 @@ def test_vision_lost_during_the_detour_stops_it_and_hands_over_to_lidar():
     assert "CancelNav" in kinds(run(fsm, 2.1, 2.7, ..., speed=DRIVING))
     fsm.nav_result(seq, "canceled", 2.75, POSE, clear)
     run(fsm, 2.8, 2.9, ...)
-    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
 
 
 def test_after_a_failed_detour_nothing_is_sent_until_the_robot_stands():
@@ -571,3 +576,27 @@ def test_after_a_failed_detour_nothing_is_sent_until_the_robot_stands():
     cmds = run(fsm, 2.55, 4.0, person(), speed=DRIVING)
     assert of(cmds, PlanPath) == [] and of(cmds, SendPath) == []
     assert len(of(run(fsm, 4.05, 4.1, person()), PlanPath)) == 1
+
+
+# ---- 사용자 12-10 결정 뒤 더한 경우 ----
+def test_the_detour_is_driven_by_the_detour_controller_whose_collision_check_stays_on():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    assert send.controller == "FollowPathGoal" and send.final_goal is False
+    other = make(wait_s=1.0, detour_controller="FollowPathMPPI")
+    stopped_for(other)
+    [ask] = of(run(other, 1.05, 2.0, person()), PlanPath)
+    assert other.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)[0].controller == "FollowPathMPPI"
+
+
+def test_each_hand_over_to_lidar_is_counted_in_the_log():
+    fsm = make()
+    stopped_for(fsm)
+    run(fsm, 1.05, 1.6, ...)
+    assert "PERSON_FALLBACK why=vision_lost count=1" in fsm.take_person_logs()
+    fsm.see(2.0, [])
+    stopped_for(fsm, t=3.0)
+    run(fsm, 3.05, 3.6, ...)
+    assert "PERSON_FALLBACK why=vision_lost count=2" in fsm.take_person_logs()

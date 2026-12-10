@@ -24,7 +24,9 @@
 
 ## 3. 동작 표 (종류 × 다리 × 컨트롤러)
 
-컨트롤러 칸을 따로 나누지 않은 까닭: 멈춤은 pode_fsm이 Nav2 동작을 **취소**하는 것이라 컨트롤러와 상관이 없다. 취소된 controller_server는 0 속도를 내고, MPPI도 궤적을 더 내지 않는다. 우회 길은 `final_goal=false` FollowPath로 보내므로 `through_controller_id`가 따른다. main과 sim의 through는 `FollowPathThrough`(RPP)라, **MPPI로 달리는 설정에서도 우회 길은 RPP가 따른다**. 청소 로봇은 through가 비어 있어 `controller_id`(FollowWall)가 따른다.
+컨트롤러 칸을 따로 나누지 않은 까닭: 멈춤은 pode_fsm이 Nav2 동작을 **취소**하는 것이라 컨트롤러와 상관이 없다. 취소된 controller_server는 0 속도를 내고, MPPI도 궤적을 더 내지 않는다. 우회 길은 `final_goal=false` FollowPath로 보내되, controller를 `person_detour_controller_id`(기본 `FollowPathGoal`)로 따로 정해 보낸다.
+
+**컨트롤러 충돌 검사(사용자 확인 요청 12-10)**: 실물(`tools/real_pode/make_params.py`, `--fixed-line-check` 없을 때)과 sim(`fixed_line_collision_check:=false` 기본) 모두 고정 경로 controller 셋(`FollowPath`, `FollowPathThrough`, `FollowPathReverse`)의 RPP `use_collision_detection`을 끈다. 처음 판에서는 우회 길이 through(`FollowPathThrough`)로 가서 **우회하는 동안 충돌 검사가 꺼져 있었다**. 그래서 우회 길을 넓은 구역 goal controller `FollowPathGoal`로 보내게 고쳤다. 이 controller는 실물 · sim 모두 늘 실리고 충돌 검사도 늘 켜져 있다(`launch_parts.py` "마당 goal(FollowPathGoal)은 늘 켠다", `avoidance.yaml` `use_collision_detection: true`). 나머지 구간은 이 기능이 바꾸지 않는다. 서 있는 동안은 Nav2 동작을 취소해 주행 명령이 없다. 다시 가는 원래 길은 그 다리의 controller(고정 경로 다리는 main 설정 그대로 고정 경로 셋, nav_goal 다리는 Nav2 행동 트리의 controller)가 따른다. pode_fsm은 어디서도 controller 파라미터를 바꾸지 않는다. MPPI 설정에서도 우회는 `FollowPathGoal`이 따르고, MPPI로 우회하려면 이 파라미터를 `FollowPathMPPI`로 바꾼다. 청소 로봇에서도 우회 길은 `FollowPathGoal`이 따른다(청소 줄은 우회하지 않음).
 
 | 종류 | Nav2 goal 다리 (RPP · MPPI) | 고정 경로 다리 (RPP · MPPI) | 청소 줄 (`clean_line_*`) |
 |---|---|---|---|
@@ -95,7 +97,10 @@ v7에서 보면:
 - 서 있거나 우회하는 동안 기존 자가 복구(후진 · 지도 비우기)와 로봇단 양보는 돌지 않는다(5절). 우회가 막히면 다시 서고, 사람이 비켰는데 라이다가 막혔다고 하면 그때 라이다 흐름(복구 포함)으로 넘긴다. 사람이 계속 보이면 고정 경로 다리는 `block_timeout_s`로 끝나고, nav_goal 다리는 시간 한도 없이 `BLOCKED`로 서서 관제의 막힘 표시 · 경로 바꾸기(10 s)에 맡긴다.
 - 정지 확인(`_motion_ended`)은 goal 넘겨받기와 같은 규칙이다: 취소가 수락된 뒤 `nav_result_grace_s`(2 s)가 지나도록 결과가 없으면, 속도가 0이면 선 것으로 본다.
 - nav_goal 다리의 우회 뒤에는 Nav2가 목표까지 새로 계획한다. 그 길은 구역 검사를 받지 않는다(지금 main과 같다).
-- 감지 입력(`person_ros.py`)에 Codex 3회차가 지적한 세 가지가 남았다(고치기 세 번을 넘겨 사용자 판단 대기): 구독 콜백과 tick이 겹치면 감지 한 프레임을 잃을 수 있다. 신선도를 받은 시각으로 세어 늦게 도착한 감지도 `stale_s` 동안 새것으로 본다(이 동작은 첫 판부터 같았다). TF가 감지보다 늘 한 프레임(0.1 s) 넘게 늦으면 기다리던 감지가 다음 감지로 계속 덮여 비전을 못 쓰고 라이다 흐름으로 간다.
+- 감지 입력(`person_ros.py`)의 Codex 3회차 지적 처리(사용자 12-10 결정):
+  - 구독 콜백과 tick이 겹쳐 감지 한 프레임을 잃던 것: 고쳤다(받은 감지를 잠금 안에서 바꾸고 바로 옮김).
+  - **신선도는 받은 시각으로 센다(그대로 둠)**. 늦게 도착한 감지도 `stale_s`(0.5 s) 동안 새것으로 본다. 감지 시각으로 세려면 비전 PC와 로봇 시계가 맞아야 하는데, 아직 시계 맞추기(chrony)를 하지 않았다. 시계가 0.5 s 넘게 어긋난 채 감지 시각으로 세면 비전이 늘 끊긴 것으로 보인다. chrony를 맞춘 뒤 다시 정한다.
+  - **TF가 감지보다 늘 0.1 s 넘게 늦으면 비전을 못 쓰고 라이다 흐름으로 간다(그대로 둠, 안전 쪽)**. 대신 비전을 못 쓴 감지 수를 원인별로 세어 남긴다: `person watch: vision unused tf_late=… replaced=… no_tf=…`(5 s에 한 번까지). 사람 판단을 끝내고 라이다 흐름으로 넘긴 횟수는 `PERSON_FALLBACK why=… count=N`에 붙는다.
 - 청소 로봇 FollowWall 컨트롤러가 우회 길을 따르는지 확인하지 않았다. 청소 FollowWall 판(잠금 순서 5번) 뒤로 미룬다.
 - 실제 비전 토픽 이름 · 종류 이름 · 틀은 도킹 · 비전 팀원 답을 받은 뒤 맞춘다(파라미터만 바꾸면 된다). 팀 podeamr의 `sensor_fusion_avoid_learn_fleet.py`는 다른 사람 몫이라 읽기만 했다(YOLO, `person`이면 0.20 m 안에서 멈춤, 나머지는 라이다 회피).
 
@@ -106,9 +111,9 @@ v7에서 보면:
 | `person_watch` | false | 켜기 |
 | `person_vision_topic` | `vision/detections` | Detection3DArray 토픽 |
 | `person_classes` / `person_cart_classes` / `person_lost_classes` | `person` / `cart` / `camera_lost scan_lost` | 종류 이름(빈칸 · 쉼표로 여럿) |
-| `person_wait_s` | **3.0 (제안, 사용자가 정할 값)** | 사람 모형 앞에서 기다리는 초. 처음 선 때부터 센다(카트로 섰다가 사람 모형이 보여도 처음 선 때부터) |
+| `person_wait_s` | **3.0 (사용자 12-10 결정)** | 사람 모형 앞에서 기다리는 초. 처음 선 때부터 센다(카트로 섰다가 사람 모형이 보여도 처음 선 때부터) |
 | `person_cart_settle_s` | 1.2 | 카트 앞에서 서는 초 |
-| `person_stop_m` | 0.65 | 길을 따라 이 안이면 선다 |
+| `person_stop_m` | 0.65 (사용자 12-10 결정, 월요일에 controller가 RPP로 정해지면 0.45로 다시 정함) | 길을 따라 이 안이면 선다 |
 | `person_corridor_m` | 0.12 | 길 옆 이 안이면 길 위 |
 | `person_clear_s` | 0.5 | 이만큼 안 보이면 비킨 것 |
 | `person_stale_s` | 0.5 | 비전 끊김 판정 |
@@ -116,6 +121,7 @@ v7에서 보면:
 | `person_rejoin_m` | 0.30 | 물체 너머 돌아올 거리 |
 | `person_detour_max_m` | 1.5 | 우회 길 길이 상한 |
 | `person_detour_tries` / `person_retry_s` | 2 / 1.0 | 우회 묻기 횟수와 간격 |
+| `person_detour_controller_id` | `FollowPathGoal` | 우회 길을 따를 controller(충돌 검사가 늘 켜진 것) |
 | `person_plan_timeout_s` | 2.0 | 계획 답 기다림 |
 | `person_detour_zones` | "" (비면 우회 안 함) | 허용 구역 사각형 |
 | `person_no_detour_prefixes` | `clean_line_` | 우회하지 않는 다리 |
@@ -137,11 +143,9 @@ v7에서 보면:
 
 **추천: 이 브랜치 안** — (나)의 "모든 다리에서 먼저 멈춤"은 받되, (나)의 라이다 앞길 검사 대신 비전 위치를 쓰고(근거리 구간 문제 없음), (가)의 "층 켜기"가 아니라 구역을 검사한 우회 길을 직접 따른다. (가)는 먼저 멈춤이 없고 구역 밖 우회와 층 끄기 완화가 있어 그대로 쓰기 어렵다. (나)는 우회가 없어 사용자의 "그래도 있으면 회피"를 채우지 못한다.
 
-## 11. 사용자가 정할 것
+## 11. 사용자 결정 (12-10)
 
-1. `person_wait_s` 기본값: 제안 3 s (범위 2 ~ 5 s, 관제 `blocked_mark_s` 10 s보다 충분히 짧게).
-2. 후보: 추천은 이 브랜치 안(10절). (가) · (나)를 고르면 그 브랜치를 옮기는 일이 따로 든다.
-3. `person_stop_m`: 제안 0.65 m(MPPI 지평 기준). 실물처럼 RPP만 쓰면 0.45 m로 줄일 수 있다.
-4. 모름 · 비전 끊김: 지금 그대로 두면 RPP는 라이다로 서지만 MPPI는 서지 않고 피한다. MPPI에서도 "라이다만으로 멈춤"이어야 하면 따로 고쳐야 한다.
-5. 우회 길 컨트롤러: 지금은 through(`FollowPathThrough`, RPP)가 따른다. MPPI 설정에서 우회도 MPPI로 달려야 하면 따로 정해야 한다.
-6. Gazebo 판 시점: 잠금 순서 4번(지금 MPPI A3d → 라티스 3차 다음).
+1. `person_wait_s` 3 s, `person_stop_m` 0.65 m. 둘 다 파라미터이고 기능은 기본 꺼짐 그대로다. 월요일에 controller가 RPP로 정해지면 `stop_m`을 0.45로 다시 정한다.
+2. 후보: 이 브랜치 안. 서 있거나 우회하는 동안 controller 충돌 검사가 켜져 있어야 한다: 우회 길을 `FollowPathGoal`로 보내게 고쳤다(3절).
+3. Codex 3회차: 감지 경쟁은 고침, 신선도 기준은 chrony 전까지 그대로, TF 늦음은 그대로 두고 횟수를 셈(8절). 대역 비전 launch가 `peer_robots`를 넘기게 고침.
+4. 아직 열린 것: 모름 · 비전 끊김에서 MPPI는 지금처럼 서지 않고 피한다(3절 표). Gazebo 판은 잠금 순서에 따라 나중에, 사용자 말이 있을 때 돈다.

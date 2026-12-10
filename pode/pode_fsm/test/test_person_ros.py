@@ -1,6 +1,7 @@
 """PersonInputs 감지 변환: ROS 그래프 없이 가짜 TF · 시계로 본다."""
 import math
 import threading
+import time
 
 from builtin_interfaces.msg import Time as TimeMsg
 from geometry_msgs.msg import TransformStamped
@@ -25,7 +26,7 @@ class Clock:
 class Owner:
     def __init__(self, sec=100.05):
         self.clock = Clock(sec)
-        self.warned = []
+        self.warned, self.infos = [], []
 
     def get_clock(self):
         return self.clock
@@ -36,6 +37,9 @@ class Owner:
         class Log:
             def warn(self, text):
                 owner.warned.append(text)
+
+            def info(self, text, **_throttle):
+                owner.infos.append(text)
         return Log()
 
 
@@ -72,6 +76,7 @@ def inputs(tf, owner=None):
     p._owner, p.p, p._fsm, p._lock = owner or Owner(), PersonParams(enabled=True), Fsm(), \
         threading.RLock()
     p._tf, p._map, p._warned, p._pending = tf, "map", set(), None
+    p.unused = {"tf_late": 0, "replaced": 0, "no_tf": 0}
     return p
 
 
@@ -132,3 +137,46 @@ def test_lost_and_empty_messages_need_no_transform():
     empty.header.stamp, empty.header.frame_id = STAMP, "base_footprint"
     p._on_vision(empty)
     assert p._fsm.seen == [([], True), ([], False)] and tf.asked == []
+
+
+class SlowTf(Tf):
+    """첫 조회에서 멈춰 다른 스레드가 끼어들 틈을 만든다."""
+
+    def __init__(self):
+        super().__init__()
+        self.started, self.go = threading.Event(), threading.Event()
+
+    def lookup_transform(self, target, source, stamp):
+        if not self.started.is_set():
+            self.started.set()
+            self.go.wait(2.0)
+        return super().lookup_transform(target, source, stamp)
+
+
+def test_a_detection_arriving_while_the_tick_converts_another_is_not_lost():
+    tf = SlowTf()
+    p = inputs(tf)
+    first = threading.Thread(target=p.poll)
+    p._pending = message("person", 0.5, 0.0)  # tick이 이 메시지를 옮기는 중
+    first.start()
+    assert tf.started.wait(2.0)
+    second = threading.Thread(target=p._on_vision, args=(message("cart", 0.4, 0.1),))
+    second.start()
+    time.sleep(0.05)
+    tf.go.set()
+    first.join(2.0)
+    second.join(2.0)
+    kinds = [[s.kind for s in items] for items, _ in p._fsm.seen]
+    assert kinds == [["person"], ["cart"]]
+
+
+def test_unusable_detections_are_counted_by_cause():
+    late = inputs(Tf(misses=99))
+    late._on_vision(message())
+    late._on_vision(message())  # TF를 기다리던 앞 메시지를 덮는다
+    late._owner.clock.sec = 100.6
+    late.poll()  # stale_s 넘게 TF가 없어 버린다
+    assert late.unused == {"tf_late": 1, "replaced": 1, "no_tf": 0}
+    missing = inputs(Tf(error=LookupException("no frame")))
+    missing._on_vision(message())
+    assert missing.unused == {"tf_late": 0, "replaced": 0, "no_tf": 1}

@@ -63,6 +63,7 @@ class PersonMoves:
         self._vision: tuple[float, tuple[Seen, ...], bool] | None = None
         self._nav_plan: tuple[float, list[Point]] | None = None
         self._person_logs: list[str] = []
+        self._fallbacks = 0  # 사람 판단을 끝내고 라이다 흐름으로 넘긴 횟수
 
     # ---- 노드가 넣는 입력: 비전 감지(map 틀), nav_goal 다리의 Nav2 길 ----
     def see(self, now: float, items: Sequence[Seen], lost: bool = False) -> None:
@@ -298,7 +299,7 @@ class PersonMoves:
         self._stopped_since = None
         self._log(f"PERSON_DETOUR kind={h.kind} length={h.detour.length:.2f}")
         return [SendPath(h.seq, poses_along(pts, h.goal_yaw, self.p.path_step_m),
-                         final_goal=False)]
+                         final_goal=False, controller=self.pp.detour_controller)]
 
     # 우회 중: 비전이 우회 길 위 물체를 보거나, 선 채로 라이다가 앞을 막히게 보면 그만두고 선다
     def _watch_detour(self, h: Hold, now: float, pose, speed, obstacle: Obstacle) -> list:
@@ -365,7 +366,8 @@ class PersonMoves:
 
     def _person_fallback(self, g, now: float, pose, why: str) -> list:
         self._hold = None
-        self._log(f"PERSON_FALLBACK why={why}")
+        self._fallbacks += 1
+        self._log(f"PERSON_FALLBACK why={why} count={self._fallbacks}")
         if isinstance(g, Move):
             g.waiting_since = now  # 라이다 흐름: 길이 트이면 남은 길을 다시 보낸다
             return []

@@ -43,7 +43,7 @@ class FollowPathRunner(GoalRunner):
 
     # ---- Path 메시지를 만들고 컨트롤러를 골라 goal 보내기 ----
     def send(self, seq: int, poses, final_goal: bool, reverse: bool,
-             free_heading: bool = False) -> bool:
+             free_heading: bool = False, controller_id: str = "") -> bool:
         if not self._client.server_is_ready():
             return False
         path = Path()
@@ -58,6 +58,8 @@ class FollowPathRunner(GoalRunner):
         controller, checker, progress = self._nav_ids
         if self._through_id and not final_goal:
             controller = self._through_id
+        if controller_id:
+            controller = controller_id
         if free_heading and self._free_id:
             checker = self._free_id
         if reverse:

@@ -37,6 +37,8 @@ class PersonParams:
     cart_classes: tuple[str, ...] = (CART,)
     lost_classes: tuple[str, ...] = ("camera_lost", "scan_lost")
     rejoin_m: float = 0.30  # 물체 너머 이만큼에서 원래 길로 돌아온다
+    # 우회 길을 따를 controller: 충돌 검사가 늘 켜진 넓은 구역 goal controller
+    detour_controller: str = "FollowPathGoal"
     detour_max_m: float = 1.5
     detour_tries: int = 2
     retry_s: float = 1.0

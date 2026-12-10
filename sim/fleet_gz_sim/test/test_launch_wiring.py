@@ -600,6 +600,10 @@ def test_vision_detections_is_off_by_default_and_turns_the_stand_in_on_for_every
     navs = includes(run(made, vision_detections="true"), "nav2.launch.py")
     assert [launch_args(nav)["vision_detections"] for nav in navs] == ["true"] * 3
     assert [launch_args(nav)["vision_stand_in"] for nav in navs] == ["true"] * 3
+    # 대역 비전이 다른 로봇도 robot 종류로 내도록 로봇 이름을 모두 넘긴다(자기는 대역이 뺌)
+    assert [launch_args(nav)["peer_robots"] for nav in navs] == ["pode1,pode2,pode3"] * 3
+    off = includes(run(made), "nav2.launch.py")
+    assert [launch_args(nav).get("peer_robots", "") for nav in off] == [""] * 3
     with pytest.raises(ValueError, match="vision_detections"):
         run(made, vision_detections="on")
 
