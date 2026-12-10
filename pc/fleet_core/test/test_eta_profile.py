@@ -56,10 +56,13 @@ def test_rpp_values_are_the_values_before_profiles():
         1.0, 1.0, 0.05)
 
 
-def test_an_old_file_without_profile_keys_loads_the_same_params(tmp_path):
-    old = load_params(write(tmp_path, old_file()))
-    assert old == load_params()
-    assert old.eta_profile == "rpp"
+@pytest.mark.parametrize("path", [DEFAULT_PARAMS, REAL])
+def test_an_old_file_without_profile_keys_loads_the_same_params(tmp_path, path):
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    old = {k: v for k, v in data.items() if k not in ("eta_profile", "eta_profiles")}
+    loaded = load_params(write(tmp_path, old))
+    assert loaded == load_params(path)
+    assert loaded.eta_profile == "rpp"
 
 
 def test_naming_rpp_or_not_gives_the_same_params(tmp_path):
@@ -81,8 +84,8 @@ def test_the_default_profile_keeps_the_fleet_eta_of_main(tmp_path):
     now = replace(load_params(), use_order_model=True)
     assert eta_after_feed(now) == eta_after_feed(replace(old, use_order_model=True))
     left, from_plan = eta_after_feed(now)
-    assert left == pytest.approx(MAIN_ETA_S["left_s"], abs=1e-9)
-    assert from_plan == pytest.approx(MAIN_ETA_S["eta_left_s"], abs=1e-9)
+    assert left == MAIN_ETA_S["left_s"]
+    assert from_plan == MAIN_ETA_S["eta_left_s"]
 
 
 # ---- 프로필을 바꾸면 그 값으로 ----
