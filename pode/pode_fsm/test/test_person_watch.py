@@ -720,3 +720,77 @@ def test_a_long_lidar_obstacle_is_placed_at_the_end_of_the_search_not_its_middle
     assert kinds(fsm.tick(1.0, POSE, DRIVING, wall)) == ["CancelNav"]
     x, y, _ = fsm.person_obstacle()
     assert y >= 1.60 + 0.65 + 0.30 - 0.05, y  # 찾은 끝(stop_m + rejoin_m)까지 막혔다
+
+
+# ---- 사용자 12-11 결정 1: 기다리는 동안 폭 corridor_m, 멀어지는 사람은 우회 물음을 미룸, 로그에 폭 ----
+CURVE = [(0.35, 1.60), (0.35, 1.80), (0.70, 1.80), (0.70, 2.65), (0.35, 2.65)]
+
+
+def walk(fsm, t0, t1, at, dt=0.05):
+    """t0~t1을 돌며 시각마다 at(t)에 사람을 둔다. (명령, [(시각, 로그 줄)])."""
+    cmds, logs, t = [], [], t0
+    while t <= t1 + 1e-9:
+        fsm.see(t, person(*at(t)))
+        cmds += fsm.tick(t, POSE, STILL, clear)
+        logs += [(t, line) for line in fsm.take_person_logs()]
+        t = round(t + dt, 6)
+    return cmds, logs
+
+
+def test_waiting_after_a_stop_on_the_widened_nav2_path_uses_the_narrow_corridor():
+    fsm = make()
+    [goal] = of(go(fsm, mode=MODE_NAV_GOAL), SendNavGoal)
+    fsm.nav_plan(0.9, CURVE)
+    fsm.see(1.0, person(0.35, 1.95))  # Nav2 길에서 0.15 m: 넓힌 폭 0.27 안, corridor_m 0.12 밖
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+    [stop] = fsm.take_person_logs()
+    assert stop.endswith(" width=0.27"), stop
+    assert fsm.nav_goal_result(goal.seq, "canceled", 1.05, POSE) == []
+    cmds, logs = walk(fsm, 1.1, 1.5, lambda t: (0.35, 1.95))
+    assert len(of(cmds, SendNavGoal)) == 1 and not of(cmds, PlanPath)
+    assert logs == [(1.5, "PERSON_RESUME kind=person after=0.5s width=0.12")]
+    # 결정 1만으로는: 다시 간 뒤 주행 판단은 아직 새 Nav2 길에 넓힌 폭을 쓰므로 곧바로 다시 선다(12-10 판 0의 모양)
+    cmds, logs = walk(fsm, 1.55, 1.55, lambda t: (0.35, 1.95))
+    assert kinds(cmds) == ["CancelNavGoal"]
+    assert logs == [(1.55, "PERSON_STOP kind=person along=0.20 at=(0.35,1.95) width=0.27")]
+
+
+def test_the_stop_line_names_the_narrow_width_off_a_nav2_path():
+    fsm = make()
+    go(fsm)
+    fsm.see(1.0, person())
+    fsm.tick(1.0, POSE, DRIVING, clear)
+    [stop] = fsm.take_person_logs()
+    assert stop == "PERSON_STOP kind=person along=0.40 at=(0.35,2.00) width=0.12"
+
+
+def test_a_person_who_stays_still_is_asked_around_after_the_wait_without_deferring():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    jitter = lambda t: (0.35 + 0.01 * (round(t / 0.05) % 2), 2.00)  # noqa: E731  1 cm 흔들림
+    cmds, _ = walk(fsm, 1.05, 3.95, jitter)
+    assert not of(cmds, PlanPath)
+    cmds, logs = walk(fsm, 4.0, 4.0, jitter)
+    assert len(of(cmds, PlanPath)) == 1
+    assert [line.split()[0] for _, line in logs] == ["PERSON_PLAN"]
+
+
+def test_a_person_moving_away_who_leaves_the_corridor_after_the_wait_is_not_detoured():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    away = lambda t: (0.35 + max(0.0, 0.15 * (t - 3.3)), 2.00)  # noqa: E731  약 4.1 s에 0.12 밖
+    cmds, logs = walk(fsm, 1.05, 5.5, away)
+    assert not of(cmds, PlanPath), logs
+    assert len(of(cmds, SendPath)) == 1
+    assert [line.split()[0] for _, line in logs] == ["PERSON_STOP", "PERSON_DEFER", "PERSON_RESUME"]
+    assert logs[1] == (4.0, "PERSON_DEFER kind=person why=leaving max=2.0s")
+
+
+def test_a_person_moving_away_who_stops_inside_the_corridor_is_detoured_after_the_cap():
+    fsm = make(wait_s=3.0, leave_defer_s=2.0)
+    stopped_for(fsm)
+    away = lambda t: (0.35 + min(0.09, max(0.0, 0.06 * (t - 2.0))), 2.00)  # noqa: E731  0.09에서 섬
+    cmds, _ = walk(fsm, 1.05, 5.95, away)
+    assert not of(cmds, PlanPath)
+    cmds, _ = walk(fsm, 6.0, 6.0, away)
+    assert len(of(cmds, PlanPath)) == 1

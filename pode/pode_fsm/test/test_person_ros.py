@@ -197,3 +197,22 @@ def test_the_last_unused_count_reaches_the_log_after_the_throttle():
     assert p._owner.infos[-1].startswith("person watch: vision unused tf_late=0 replaced=0 no_tf=2")
     p.poll()
     assert len(p._owner.infos) == 2
+
+
+class ParamNode:
+    def __init__(self, overrides=None):
+        self.overrides, self.declared = overrides or {}, {}
+
+    def declare_parameter(self, name, default):
+        self.declared[name] = default
+        return type("P", (), {"value": self.overrides.get(name, default)})()
+
+
+def test_the_leaving_deferral_is_declared_as_parameters():
+    from pode_fsm.person_ros import declare_person_params
+    node = ParamNode({"person_leave_defer_s": 1.5, "person_leave_mps": 0.08})
+    params, _ = declare_person_params(node)
+    assert node.declared["person_leave_defer_s"] == 2.0
+    assert node.declared["person_leave_mps"] == 0.05
+    assert (params.leave_defer_s, params.leave_mps) == (1.5, 0.08)
+    assert not params.enabled  # 사람 모형은 그대로 기본 꺼짐

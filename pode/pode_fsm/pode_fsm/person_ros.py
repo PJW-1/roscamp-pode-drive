@@ -9,7 +9,8 @@ from pode_fsm.person_watch import PersonParams, Seen, kind_of, parse_zones
 
 # ---- ROS 파라미터 이름 ----
 _FLOAT = ("wait_s", "cart_settle_s", "stop_m", "corridor_m", "plan_bend_m", "clear_s", "stale_s",
-          "score_min", "rejoin_m", "detour_max_m", "retry_s", "plan_timeout_s", "plan_fresh_s")
+          "score_min", "rejoin_m", "detour_max_m", "retry_s", "plan_timeout_s", "plan_fresh_s",
+          "leave_defer_s", "leave_mps")
 UNUSED_LOG_S = 5.0  # 비전을 못 쓴 횟수를 남기는 가장 짧은 간격
 _WORDS = {"classes": "person_classes", "cart_classes": "cart_classes",
           "lost_classes": "lost_classes", "no_detour_prefixes": "no_detour_prefixes"}

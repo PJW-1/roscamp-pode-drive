@@ -215,6 +215,51 @@ def test_g3_needs_the_person_to_leave_and_the_robot_to_restart():
     assert pj.judge_trial(rec, BASE_MEAN)["G3"][0] is False
 
 
+# ---- pode_fsm 12-11 로그 형식(폭 width=, 미룸 PERSON_DEFER)도 판정 코드(2f7704bb)가 그대로 읽는다 ----
+def with_width(rec):
+    def new(text):
+        if "by=lidar" in text:
+            return text.replace(" by=lidar", " width=0.12 by=lidar")
+        return text + " width=0.27" if text.startswith("PERSON_STOP ") else text
+    rec["logs"] = [[t, w, new(text)] for t, w, text in rec["logs"]]
+    return rec
+
+
+def test_the_width_field_parses_beside_the_old_fields():
+    head, f = pj.parse_line("PERSON_STOP kind=person along=0.54 at=(0.95,0.39) width=0.27 by=lidar")
+    assert head == "PERSON_STOP"
+    assert f == {"kind": "person", "along": "0.54", "at": "(0.95,0.39)", "width": "0.27",
+                 "by": "lidar"}
+    head, f = pj.parse_line("PERSON_RESUME kind=person after=2.3s width=0.12")
+    assert (head, f["after"], f["width"]) == ("PERSON_RESUME", "2.3s", "0.12")
+
+
+@pytest.mark.parametrize("scene,leg,kw", [("p_stay", "nav_goal", {}),
+                                         ("v_off_fp", "follow_path", {"by_lidar": True}),
+                                         ("v_cut", "nav_goal", {"cut": True})])
+def test_the_width_field_changes_no_verdict(scene, leg, kw):
+    old = pj.judge_trial(make(scene, leg=leg, **kw), BASE_MEAN)
+    rec = with_width(make(scene, leg=leg, **kw))
+    assert any("width=" in text for _, _, text in rec["logs"])
+    new = pj.judge_trial(rec, BASE_MEAN)
+    assert new == old and pj.failed(new) == []
+
+
+def test_g3_reads_the_new_resume_line_and_ignores_a_defer_line():
+    rec = make("p_leave")
+    rec["logs"] = [r for r in rec["logs"] if "PERSON_STOP" in r[2]]
+    rec["logs"] += [log(4.45, "PERSON_DEFER kind=person why=leaving max=2.0s"),
+                    log(5.0, "PERSON_RESUME kind=person after=3.5s width=0.12")]
+    rec = with_width(rec)
+    rec["truth"] = track([(0.20, 0.40), (0.35, 0.40), ("wait", 5.0 - 1.5), (1.70, 0.40)])
+    rec["t1"] = rec["truth"][-1][0]
+    rec["events"] = {"leave_start": STOP_T + 1.5, "leave_end": STOP_T + 3.5}
+    rec["object_track"] = [[STOP_T + 1.5 + k * 0.1, 1.0, 0.40 + 0.015 * k] for k in range(21)]
+    v = pj.judge_trial(rec, BASE_MEAN)
+    assert v["G3"][0] is True, v["G3"]
+    assert v["G2"][0] is True, v["G2"]
+
+
 # ---- 칸 목록 ----
 def test_every_cell_and_trial_count_of_section_3():
     got = {c.id: c.trials for c in cl.cells()}

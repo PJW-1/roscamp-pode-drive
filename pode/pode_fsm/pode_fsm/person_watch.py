@@ -32,6 +32,12 @@ class PersonParams:
     corridor_m: float = 0.12  # 길에서 옆으로 이 거리 안이면 길 위로 본다
     plan_bend_m: float = 0.15  # Nav2 길에는 폭을 이만큼 더 넓힌다: 전역 코스트맵 팽창 반지름
     clear_s: float = 0.5  # 이만큼 길 위에 안 보이면 비켰다고 본다
+    # 서 있는 동안 사람이 길에서 멀어지는 것을 보았으면(옆 거리가 leave_mps보다 빨리 늚)
+    # 기다림이 끝난 뒤 우회 물음을 이만큼까지 미룬다. 2.0 s: p_leave 장면(0.15 m/s)에서 길 가운데부터
+    # corridor_m 0.12 밖까지 0.8 s + clear_s 0.5 s + 감지 늦음 약 0.2 s = 1.5 s에 여유를 둔 값
+    # (사용자 12-11 결정 1, 판 전에 정함)
+    leave_defer_s: float = 2.0
+    leave_mps: float = 0.05  # 이보다 빨리 길에서 멀어져야 멀어지는 중으로 본다(감지 흔들림 2.5 cm/0.5 s를 넘는 값)
     stale_s: float = 0.5  # 비전 메시지가 이만큼 없으면 끊김
     score_min: float = 0.5
     person_classes: tuple[str, ...] = (PERSON,)
