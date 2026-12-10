@@ -290,6 +290,8 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         released = self.traffic.confirm_clear(robot, zone_ids, note)
         self.last_clear_reason = self.traffic.clear_reason
         self.last_clear_code = "" if released is not None else self._clear_code(robot, zone_ids)
+        if released is not None:
+            self.traffic.set_manual_hold(robot, False)  # 치운 Pode는 수동 출고 승인을 더 기다리지 않는다
         if released is not None and robot not in self.cleaners:
             self.orchestrator.on_robot_removed(robot)
         self._pump()
@@ -304,6 +306,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
             return False
         name, basket = text(robot), text(basket)
         self.traffic.reinstate(name)
+        self.traffic.set_manual_hold(name, False)  # 다시 넣은 Pode는 붙잡지 않는다
         if name not in self.cleaners:
             self.orchestrator.on_robot_reinstated(name, basket)
         self._out.append(EventOut("INFO", "ROBOT_REINSTATED",
@@ -440,6 +443,8 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
             return False, reason, detail
         self._manual_order[name] = order
         self.arm.stop_swap(name)
+        # 승인을 기다리는 동안 도크로 가지 않고 지금 자리에 선다. 풀기(manager_route)가 거둔다
+        self.traffic.set_manual_hold(name, True)
         self._pump()
         return True, "", detail
 
