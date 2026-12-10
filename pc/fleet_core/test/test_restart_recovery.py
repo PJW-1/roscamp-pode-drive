@@ -198,3 +198,23 @@ def test_on_open_trips_says_whether_it_took_the_list():
     core, _ = make({"r1": "P-1"})
     assert core.on_open_trips([HELD_R1]) is True
     assert core.on_open_trips([{"trip_id": ""}]) is False
+
+
+def test_a_restored_paused_trip_aborted_before_the_board_shows_it_is_not_dispatched_later():
+    """목록 → 강제 종료 → id 없는 주문판 → 취소 반영 전 주문판에서도 다시 배정하지 않는다."""
+    core, _ = make({"r1": "P-1"}, [])
+    core.on_open_trips([trip("O-001", "FILLING_PAUSE", "", "RECOGNITION_ERROR")])
+    assert core.orchestrator.on_trip_command("abort_trip", "O-001", {})[0]
+    core.on_order_board("RUN", [])
+    core.on_order_board("RUN", [O1, SHORT])
+    drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-003")
+    assert "O-001" not in [r.order_id for r in core.orchestrator._waiting_orders()]
+
+
+def test_a_listed_trip_already_seen_on_the_board_is_pruned_once_it_leaves():
+    core, _ = make({"r1": "P-1"}, [O1, SHORT])
+    core.on_open_trips([trip("O-001", "FILLING_PAUSE", "", "RECOGNITION_ERROR"),
+                        trip("O-003", "RECEIVED", items={"A": 2}, missing={"A": 1})])
+    core.on_order_board("RUN", [])
+    assert core.orchestrator.parked_orders() == []
+    assert core.orchestrator._carry_missing == {}

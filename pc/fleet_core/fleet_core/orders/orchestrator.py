@@ -216,7 +216,7 @@ class OrderOrchestrator:
         on_board = {o.order_id for o in self._board}
         self._listed -= on_board
         keep = on_board | self._listed
-        self._final &= on_board
+        self._final &= keep  # 목록 건을 주문판에 나오기 전에 끝냈어도 그 표시를 남긴다
         self._holds = {k: v for k, v in self._holds.items() if k in on_board}
         self._parked = {k: v for k, v in self._parked.items() if k in keep}
         self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in keep}
@@ -247,6 +247,7 @@ class OrderOrchestrator:
         낼 수 있는 출력: DispatchCmd, CancelDispatchCmd.
         """
         held_robots = []
+        seen = {o.order_id for o in self._board}  # 이미 주문판에서 본 id는 정리에 맡긴다
         for t in trips:
             trip_id, status, robot = t["trip_id"], t["status"], t["robot_id"]
             if status == HELD:
@@ -256,10 +257,10 @@ class OrderOrchestrator:
             elif status == TRIP_FILLING_PAUSE and not robot:
                 self._parked[trip_id] = _Bound(trip_id, dict(t["items"]), dict(t["placed"]),
                                                dict(t["missing"]), {}, False)
-                self._listed.add(trip_id)
+                self._listed |= {trip_id} - seen
             elif status == TRIP_RECEIVED and t["missing"]:
                 self._carry_missing[trip_id] = dict(t["missing"])
-                self._listed.add(trip_id)
+                self._listed |= {trip_id} - seen
         self._match_calls()
         return held_robots
 
