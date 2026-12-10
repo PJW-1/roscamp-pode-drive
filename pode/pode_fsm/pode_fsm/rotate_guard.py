@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import pairwise
 
 from pode_fsm.commands import CancelNav, SendPath
 from pode_fsm.geometry import Point, Polyline, joined_rest, poses_along, poses_backing
@@ -20,6 +21,8 @@ _PASS_M = 0.02  # 회전 자리를 이만큼 지나면 본 것으로 친다
 _NO_PLAN_S = 2.0  # Nav2 goal을 보낸 뒤 이만큼 계획이 없으면 기록(no_plan)
 _PLAN_END_M = 0.10  # 받은 계획의 끝이 goal에서 이만큼 안이어야 그 goal의 계획으로 받는다
 _WAY_STEP_M = 0.01  # 옮기는 길 감시 표본 간격(곧은 길 자리 찾기와 같음)
+_BEND_TOL_M = 0.01  # 옮기는 길을 곧은 조각으로 끊을 때, 조각에서 이 안의 계획 점은 꺾는 점으로 치지 않는다
+_PIECE_MIN_M = 0.01  # 지금 자리에서 이보다 가까운 조각 끝은 건너뛴다
 
 
 # ---- 진행 중 옮기기 기록 ----
@@ -36,8 +39,8 @@ class TurnFix:
     way_yaw: float | None = None  # 그 길에서 몸 방향(None이면 길 방향)
     way_side: float = 1.0  # 가는 쪽(+1 앞, -1 뒤)
     turn_to: float | None = None  # 앞 자리(corner · end)에서 돌 방향
-    aim_to: float | None = None  # AIM: GO 길 첫 방향
-    go_next: tuple | None = None  # AIM 뒤 보낼 GO 길 (poses, 길이)
+    aim_to: float | None = None  # AIM: 다음 곧은 조각 방향
+    ends: list = field(default_factory=list)  # 남은 곧은 조각 끝(꺾는 점들과 옮길 자리)
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
 
@@ -48,6 +51,41 @@ def _yaw_text(v: float | None) -> str:
 
 def _xy(p: Sequence[float] | None) -> str:
     return "none" if p is None else f"({float(p[0]):.3f},{float(p[1]):.3f})"
+
+
+def _upto(line: Polyline, s1: float) -> list[Point]:
+    """line의 처음부터 s1까지(꼭짓점을 지킴: 고르게 다시 뽑으면 꺾는 점이 깎인다)."""
+    out, s = [line.points[0]], 0.0
+    for a, b in pairwise(line.points):
+        d = math.dist(a, b)
+        if s + d >= s1:
+            out.append(line.point_at(s1))
+            break
+        s += d
+        out.append(b)
+    return out
+
+
+def _seg_dist(p: Point, a: Point, b: Point) -> float:
+    ax, ay = a
+    dx, dy = b[0] - ax, b[1] - ay
+    n = dx * dx + dy * dy
+    f = 0.0 if n <= 0.0 else min(1.0, max(0.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / n))
+    return math.dist(p, (ax + f * dx, ay + f * dy))
+
+
+def _bends(pts: Sequence[Point], tol: float = _BEND_TOL_M) -> list[Point]:
+    """곧은 조각들의 꼭짓점(처음 · 꺾는 점들 · 끝). 계획 점이 조각에서 tol 안이면 한 조각으로 친다(Douglas-Peucker)."""
+    if len(pts) <= 2:
+        return list(pts)
+    keep, todo = {0, len(pts) - 1}, [(0, len(pts) - 1)]
+    while todo:
+        i, j = todo.pop()
+        far, k = max(((_seg_dist(pts[m], pts[i], pts[j]), m) for m in range(i + 1, j)), default=(0.0, -1))
+        if far > tol:
+            keep.add(k)
+            todo += [(i, k), (k, j)]
+    return [pts[m] for m in sorted(keep)]
 
 
 class RotateGuard:
@@ -135,7 +173,7 @@ class RotateGuard:
         if found is None:
             return None
         st, hit = found
-        return self._begin_fix(g, now, st, hit, nav=False)
+        return self._begin_fix(g, now, st, hit, nav=False, pose=pose)
 
     # ---- Nav2 goal 보내기(모든 NavGoal 보내기가 여기를 지난다): 출발 자리 한 바퀴 검사(R4) ----
     def _send_goal(self, g: NavGoal, now: float, pose: Sequence[float] | None,
@@ -149,7 +187,7 @@ class RotateGuard:
             if self._hit(hit):
                 st = Site("nav_start", 0.0, float(pose[0]), float(pose[1]), float(pose[2]),
                           float(pose[2]), float(pose[2]))
-                return self._begin_fix(g, now, st, hit, nav=True)
+                return self._begin_fix(g, now, st, hit, nav=True, pose=pose)
         return self._goals.send(g, now, pose)
 
     # ---- Nav2 계획 받기(노드의 plan 구독) ----
@@ -168,28 +206,37 @@ class RotateGuard:
                    if self._guard_on(g) else [])
 
     # ---- 옮기기 시작: 달리던 것을 취소하고 멈추기를 기다린다 ----
-    def _begin_fix(self, g, now: float, st: Site, hit, nav: bool) -> list:
-        label = {"start": "R1", "corner": "R2", "end": "R3", "nav_start": "R4"}[st.kind]
-        if nav and st.kind in ("start", "corner", "end"):
-            label = {"start": "R7", "corner": "R5", "end": "R6"}[st.kind]
+    def _begin_fix(self, g, now: float, st: Site, hit, nav: bool, pose=None, label: str = "") -> list:
+        if not label:
+            label = {"start": "R1", "corner": "R2", "end": "R3", "nav_start": "R4"}[st.kind]
+            if nav and st.kind in ("start", "corner", "end"):
+                label = {"start": "R7", "corner": "R5", "end": "R6"}[st.kind]
         fx = TurnFix(st.kind, label, STOP, now, hit=hit)
         g.fix = fx
+        # 옮기기는 종류(서서 다시 보니 빔 · 이미 지난 자리 · 옮겨 돎)와 상관없이 다리마다 rotate_guard_max_fixes번까지
+        g.fixes += 1
         r = self._recovery
         if r is not None and r.backup_seq is None:
-            # 기다림 · 다시 주행 단계의 복구는 접는다: 옮기는 동안 그 시간이 흘러 옮긴 뒤 보낸 길을 끊지 않게
+            # 기다림 · 다시 주행 단계의 복구는 접는다: 옮기는 동안 그 시간이 흘러 옮긴 뒤 보낸 길을 끊지 않게.
+            # 접은 복구의 시도 횟수는 돌려준다(남으면 새 복구를 막는다). 되풀이는 옮기기 횟수가 막는다
             self._recovery = None
+            self._refund_attempt()
         to = _yaw_text(st.yaw_to if st.kind != "nav_start" else None)
         cmds: list = [self._glog(g, "blocked", label, f"at={_xy((st.x, st.y))} from={st.yaw_from:.2f} "
                                                       f"to={to} hit={_xy(hit)}")]
+        if g.fixes > self.p.rotate_guard_max_fixes:
+            return cmds + self._hold_fix(g, now, pose, "max_fixes")
         return cmds + self._stop_motion(g)
+
+    def _over_fixes(self, g) -> bool:
+        """옮길 자리를 찾기 전: 서 있다가(HOLD) 다시 옮기는 것도 새 옮기기로 센다. 상한을 넘었나."""
+        if g.fix.held:
+            g.fixes += 1
+        return g.fixes > self.p.rotate_guard_max_fixes
 
     def _r7_fix(self, g, now: float, pose, b: float, hit) -> list:
         st = Site("start", 0.0, float(pose[0]), float(pose[1]), float(pose[2]), b, float(pose[2]))
-        cmds = self._begin_fix(g, now, st, hit, nav=self._is_nav(g))
-        g.fix.site = "R7"
-        cmds[0] = self._glog(g, "blocked", "R7", f"at={_xy(pose)} from={float(pose[2]):.2f} "
-                                                 f"to={b:.2f} hit={_xy(hit)}")
-        return cmds
+        return self._begin_fix(g, now, st, hit, nav=self._is_nav(g), pose=pose, label="R7")
 
     def _stop_motion(self, g) -> list:
         cmds: list = []
@@ -283,7 +330,7 @@ class RotateGuard:
         found = self._blocked_site(g.sites, s_now, self.p.rotate_guard_look_m)
         if found is not None:
             st, hit = found
-            return self._begin_fix(g, now, st, hit, nav=self._is_nav(g))
+            return self._begin_fix(g, now, st, hit, nav=self._is_nav(g), pose=pose)
         lin, ang = speed
         if abs(lin) >= self.p.stopped_speed_mps or abs(ang) < self.p.stopped_turn_rps:
             return []
@@ -349,7 +396,7 @@ class RotateGuard:
 
         if turns == [] or free_turn(x, y):
             return self._resume_fix(g, now, pose)
-        if g.fixes >= self.p.rotate_guard_max_fixes:
+        if self._over_fixes(g):
             return self._hold_fix(g, now, pose, "max_fixes")
 
         def free_body(qx: float, qy: float, side: float) -> bool:
@@ -412,7 +459,7 @@ class RotateGuard:
         if blocked is None:
             return self._resume_fix(g, now, pose)
         st, fx.hit = blocked
-        if g.fixes >= self.p.rotate_guard_max_fixes:
+        if self._over_fixes(g):
             return self._hold_fix(g, now, pose, "max_fixes")
         limit = self.p.rotate_guard_shift_max_m
         if st.kind == "end":  # 돈 뒤에도 도착 허용 안에 들어야 한다(0.05는 앞 경로 목표 확인 xy 허용)
@@ -434,34 +481,53 @@ class RotateGuard:
             fx.s_after = g.route.project(past, s_min=g.s)[0]
         if spot.d <= 0.0:
             s_q = st.s + spot.d
-            pts = line.sample(0.0, s_q, self.p.path_step_m) if s_q > 0.01 else []
+            pts = _upto(line, s_q) if s_q > 0.01 else []
         else:
-            pts = [*line.sample(0.0, st.s, self.p.path_step_m), (spot.x, spot.y)]
+            pts = [*_upto(line, st.s), (spot.x, spot.y)]
         log = self._glog(g, "shift", fx.site, f"d={spot.d:+.3f} spot={_xy((spot.x, spot.y))}")
         if len(pts) < 2:
             return [log] + self._turn_here(g, now, pose)
-        fx.way, fx.way_yaw, fx.way_side = Polyline(pts), None, 1.0
-        poses = poses_along(pts, st.u, self.p.path_step_m)
-        length = Polyline(pts).length
-        return [log] + self._aim_or_go(g, now, pose, poses, length)
+        fx.ends = _bends(pts)[1:]
+        return [log] + self._next_piece(g, now, pose)
 
-    def _aim_or_go(self, g, now: float, pose, poses, length: float) -> list:
-        """GO 길 첫 방향이 몸 방향과 크게 다르면 먼저 그 자리에서 회전 영역을 보고 돈다(AIM).
-        RPP는 rotate_to_heading_min_angle 아래에서 돌며 나아가 호를 그리고, GO 길 감시는 몸이 길 위에 있다고 본다."""
+    # ---- 옮기는 길(앞 자리): 꺾는 점마다 끊어 "제자리 돌기(AIM) → 곧은 조각(GO)"을 차례로 보낸다 ----
+    # RPP는 rotate_to_heading_min_angle 아래에서 돌며 나아가 호를 그리고, GO 길 감시는 몸이 길 위에 있다고 본다
+    # (12-10 cartq 두 번 접촉). 곧은 조각만 보내면 꺾는 점에서 호가 생기지 않고, 도는 자리마다 회전 영역을 본다.
+    def _next_piece(self, g, now: float, pose) -> list:
         fx = g.fix
         x, y, yaw = (float(v) for v in pose[:3])
-        head = fx.way.heading_at(0.0)
+        while fx.ends and math.dist((x, y), fx.ends[0]) < _PIECE_MIN_M:
+            fx.ends.pop(0)
+        if not fx.ends:
+            return self._go_done(g, now, pose)
+        end = fx.ends[0]
+        head = math.atan2(end[1] - y, end[0] - x)
         diff = abs(math.remainder(head - yaw, math.tau))
         if diff > self.p.rotate_guard_aim_rad:
             hit = self._sweep("turn", x, y, yaw, head)
             if self._hit(hit):
                 fx.hit = hit
                 return self._hold_fix(g, now, pose, "aim_blocked")
-            fx.aim_to, fx.go_next = head, (poses, length)
+            fx.aim_to = head
             return self._send_fix_path(g, now, [(x, y, head)], reverse=False, free_heading=False,
                                        phase=AIM, allowance=diff / 0.5 + 6.0)
-        return self._send_fix_path(g, now, poses, reverse=False, free_heading=True,
-                                   phase=GO, allowance=length / 0.03 + 8.0)
+        return self._send_piece(g, now, pose)
+
+    def _send_piece(self, g, now: float, pose) -> list:
+        """실제 자리에서 다음 조각 끝까지 곧은 길(GO). 감시(_fix_way_hit)는 이 조각을 몸 모양으로 본다."""
+        fx = g.fix
+        here = (float(pose[0]), float(pose[1]))
+        end = fx.ends[0]
+        head = math.atan2(end[1] - here[1], end[0] - here[0])
+        pts = [here, end]
+        fx.way, fx.way_yaw, fx.way_side = Polyline(pts), None, 1.0
+        return self._send_fix_path(g, now, poses_along(pts, head, self.p.path_step_m), reverse=False,
+                                   free_heading=True, phase=GO, allowance=fx.way.length / 0.03 + 8.0)
+
+    def _go_done(self, g, now: float, pose) -> list:
+        if g.fix.kind in ("start", "nav_start"):
+            return self._resume_fix(g, now, pose)
+        return self._turn_here(g, now, pose)
 
     # ---- 옮기기 경로 보내기와 결과 ----
     def _send_fix_path(self, g, now: float, poses, reverse: bool, free_heading: bool, phase: str,
@@ -469,27 +535,30 @@ class RotateGuard:
         fx = g.fix
         self._seq += 1
         fx.seq, fx.phase, fx.phase_since, fx.allowance = self._seq, phase, now, allowance
-        if phase == GO:
-            g.fixes += 1
         if fx.held:
             self._unblock_fix(g)
         self._nav_running = True
         self._nav_live[fx.seq] = math.inf
-        return [SendPath(fx.seq, poses, final_goal=True, reverse=reverse, free_heading=free_heading)]
+        # guard가 있는 경로는 노드가 기록용 토픽(rotate_guard/path)으로도 낸다: bag으로 보낸 길을 확인한다
+        return [self._glog(g, "path", fx.site, f"phase={phase} seq={fx.seq} n={len(poses)} "
+                                               f"end={_xy(poses[-1])}"),
+                SendPath(fx.seq, poses, final_goal=True, reverse=reverse, free_heading=free_heading,
+                         guard=phase)]
 
     def _fix_result(self, g, now: float, pose, outcome: str) -> list:
         fx = g.fix
         if outcome != "succeeded" or pose is None:
             return self._hold_fix(g, now, pose, f"{fx.phase}_{outcome}")
         if fx.phase == AIM:
-            poses, length = fx.go_next
-            fx.aim_to, fx.go_next = None, None
-            return self._send_fix_path(g, now, poses, reverse=False, free_heading=True,
-                                       phase=GO, allowance=length / 0.03 + 8.0)
+            fx.aim_to = None
+            if math.dist(pose[:2], fx.ends[0]) < _PIECE_MIN_M:  # 돌다 조각 끝에 닿았으면 다음 조각으로
+                fx.ends.pop(0)
+                return self._next_piece(g, now, pose)
+            return self._send_piece(g, now, pose)
         if fx.phase == GO:
-            if fx.kind in ("start", "nav_start"):
-                return self._resume_fix(g, now, pose)
-            return self._turn_here(g, now, pose)
+            if fx.ends:
+                fx.ends.pop(0)
+            return self._next_piece(g, now, pose)
         if fx.kind == "end":
             if math.dist(pose[:2], g.target[:2]) <= self.p.arrival_tolerance_m:
                 g.fix = None
@@ -535,7 +604,7 @@ class RotateGuard:
         first = not fx.held
         # 보낸 옮기기 경로는 버린다: 늦게 온 그 결과(성공 포함)가 HOLD를 풀지 못하게
         fx.phase, fx.phase_since, fx.held, fx.seq = HOLD, now, True, -1
-        fx.aim_to, fx.go_next = None, None
+        fx.aim_to, fx.ends = None, []
         cmds: list = []
         if first:
             cmds.append(self._glog(g, "no_spot", fx.site, f"why={why} at={_xy(pose)}"))

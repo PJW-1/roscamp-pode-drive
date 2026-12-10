@@ -480,3 +480,117 @@ def test_nav_goal_plan_fix_aims_first_like_cartq_new_1():
     end = (go.poses[-1][0], go.poses[-1][1], math.pi / 2)
     [turn] = paths(real(fsm.nav_result(go.seq, "succeeded", 4.0, end, cart)))
     assert len(turn.poses) == 1 and abs(turn.poses[0][2] - math.pi) < 1e-9
+
+
+# ---- 12-11 사용자 결정 1: GO 길을 꺾는 점마다 끊어 "제자리 돌기 → 곧은 길"로 보낸다(cartq 두 번 불합격) ----
+BEND = (1.30, 0.30)
+
+
+def bent_fix(target=(1.30, 0.53, math.pi)):
+    """Nav2 goal 계획이 동쪽으로 가다 BEND에서 북쪽으로 꺾여 카트 남서 모서리 아래 끝(서쪽으로 돎)에 닿는다.
+    끝 회전(R6)이 카트에 걸려 멈춘 자세에서 옮기는 길은 로봇 → BEND → 옮길 자리로 한 번 꺾인다."""
+    start = (1.10, 0.30, 0.0)
+    cart = seen([CART])
+    fsm = fsm_at(start, cart, **ON)
+    assert [c for c in real(fsm.move("g", 0.1, "clean_start_9", target, [], start, mode="nav_goal"))
+            if isinstance(c, SendNavGoal)]
+    east = [(1.10 + 0.01 * k, 0.30) for k in range(21)]
+    north = [(1.30, 0.30 + 0.01 * k) for k in range(1, 24)]
+    fsm.nav_plan(east + north + [target[:2]])
+    near = (1.25, 0.30, 0.0)
+    cmds = tick(fsm, 1.0, near, cart, speed=DRIVING)
+    assert any(isinstance(c, CancelNavGoal) for c in cmds) and logs(cmds, "site=R6")
+    assert not [c for c in fsm.nav_goal_result(1, "canceled", 1.1, near) if isinstance(c, Finish)]
+    return fsm, near, cart, target
+
+
+def straight(path, yaw):
+    return all(abs(math.remainder(p[2] - yaw, math.tau)) < 1e-6 for p in path.poses[:-1])
+
+
+def test_go_path_with_a_bend_is_sent_as_straight_pieces_with_a_turn_in_place_between():
+    fsm, near, cart, target = bent_fix()
+    [go1] = paths(tick(fsm, 1.2, near, cart))
+    # 첫 조각: 지금 자리에서 꺾는 점까지만, 몸 방향(동쪽) 그대로
+    assert go1.free_heading and not go1.reverse and straight(go1, 0.0)
+    assert math.dist(go1.poses[-1][:2], BEND) < 1e-6
+    assert all(abs(p[1] - 0.30) < 1e-9 for p in go1.poses)
+    # 꺾는 점: 제자리에서 다음 조각 방향(북쪽)으로 돈다
+    at_bend = (BEND[0], BEND[1], 0.0)
+    [aim] = paths(real(fsm.nav_result(go1.seq, "succeeded", 3.0, at_bend, cart)))
+    assert len(aim.poses) == 1 and not aim.free_heading and abs(aim.poses[0][2] - math.pi / 2) < 1e-6
+    # 다음 조각: 꺾는 점에서 옮길 자리까지 곧게 북쪽
+    [go2] = paths(real(fsm.nav_result(aim.seq, "succeeded", 4.0, (*BEND, math.pi / 2), cart)))
+    assert go2.free_heading and straight(go2, math.pi / 2)
+    stop_at = go2.poses[-1]
+    assert abs(stop_at[0] - 1.30) < 1e-6 and stop_at[1] < target[1] and target[1] - stop_at[1] <= 0.10 + 1e-6
+    # 옮긴 자리에서 끝 방향으로 돌고 끝난다. 옮기기는 조각 수와 상관없이 한 번으로 센다
+    end = (stop_at[0], stop_at[1], math.pi / 2)
+    [turn] = paths(real(fsm.nav_result(go2.seq, "succeeded", 6.0, end, cart)))
+    assert len(turn.poses) == 1 and abs(turn.poses[0][2] - math.pi) < 1e-9
+    assert fsm._active.fixes == 1
+
+
+def test_the_turn_at_a_bend_keeps_the_rotation_area_check():
+    fsm, near, cart, _ = bent_fix()
+    [go1] = paths(tick(fsm, 1.2, near, cart))
+    at_bend = (BEND[0], BEND[1], 0.0)
+    asked = []
+    assert not tick(fsm, 2.9, at_bend, turn_hit_at(cart, BEND, asked))  # 곧은 조각 감시는 돌기를 묻지 않는다
+    cmds = real(fsm.nav_result(go1.seq, "succeeded", 3.0, at_bend, cart))
+    assert not paths(cmds) and logs(cmds, "why=aim_blocked") and fsm.state() == BLOCKED
+    assert asked and abs(asked[0][0]) < 1e-9 and abs(asked[0][1] - math.pi / 2) < 1e-6
+
+
+def test_a_go_piece_a_little_off_the_heading_still_turns_in_place_first():
+    # cartq_new_4: 첫 마디가 몸 방향과 약 0.2 rad 달라 돌지 않고 호를 그렸다고 본다. 목표 확인 yaw(0.12)보다 크면 돈다
+    fsm, near, cart, _ = r3_skewed(0.15)
+    [aim] = paths(tick(fsm, 1.2, near, cart))
+    assert len(aim.poses) == 1 and abs(aim.poses[0][2] - math.pi / 2) < 1e-6
+
+
+def test_fix_paths_are_marked_for_recording_and_leg_paths_are_not():
+    fsm, near, cart, _ = r3_skewed(0.96)
+    [aim] = paths(tick(fsm, 1.2, near, cart))
+    [go] = paths(real(fsm.nav_result(aim.seq, "succeeded", 2.0, (near[0], near[1], math.pi / 2), cart)))
+    assert (aim.guard, go.guard) == ("aim", "go")
+    fsm2 = fsm_at(BOXQ5, CLEAR, **ON)
+    [leg] = paths(fsm2.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5))
+    assert leg.guard == ""
+
+
+# ---- 12-11 사용자 결정 3: 한 다리에서 옮기기는 종류와 상관없이 3번까지, 넘으면 서서 BLOCKED ----
+def test_relocations_of_any_kind_are_capped_per_leg():
+    # 12-10 cartn_new_3 · tfix_new_2: GO 길을 보내지 않는 옮기기(서서 다시 보면 빔 등)는 세지 않아 수십 번 되풀이됐다
+    pose = (1.314, 0.523, -0.37)
+    far = (pose[0] + 0.6 * math.cos(-0.37), pose[1] + 0.6 * math.sin(-0.37))
+    fsm = fsm_at(pose, CLEAR, **ON)
+    fsm.move("g", 0.1, "E-1", (*far, -0.37), [pose[:2], far], pose)
+    turned = (pose[0], pose[1], -1.2)
+    t = 0.5
+    for k in range(3):
+        cmds = tick(fsm, t, turned, speed=(0.0, 0.8))
+        assert logs(cmds, "kind=blocked site=R7"), k
+        cmds = tick(fsm, t + 4.0, turned, CLEAR)
+        assert logs(cmds, "kind=done site=R7") and paths(cmds), k
+        t += 5.0
+    cmds = tick(fsm, t, turned, speed=(0.0, 0.8))
+    assert logs(cmds, "kind=blocked site=R7") and logs(cmds, "why=max_fixes")
+    assert any(isinstance(c, CancelNav) for c in cmds) and fsm.state() == BLOCKED
+    # 서서 다시 봐도 옮기지 않는다(막혀 있으면 그대로 BLOCKED)
+    assert not paths(tick(fsm, t + 4.0, turned))
+    assert fsm.state() == BLOCKED
+
+
+def test_a_fix_that_folds_a_recovery_gives_its_attempt_back():
+    # Codex P1(12-10): 접은 복구의 시도 횟수가 남아 새 복구를 막았다. 그 몫은 옮기기 횟수로 센다
+    from pode_fsm.records import Recovery
+    fsm = fsm_at(BOXQ5, CLEAR, **ON)
+    fsm.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
+    tick(fsm, 0.2, BOXQ5, CARTED)
+    g = fsm._active
+    fsm._count_attempt(BOXQ5)
+    r = fsm._recovery = Recovery(stuck_s=0.0)
+    cmds = real(fsm._follow_again(g, r, 0.3, BOXQ5))
+    assert logs(cmds, "kind=blocked site=R1") and fsm._recovery is None
+    assert fsm.recovery_attempts_used == 0 and g.fixes == 1

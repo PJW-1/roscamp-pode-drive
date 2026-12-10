@@ -14,6 +14,7 @@ class SendPath:
     final_goal: bool = True
     reverse: bool = False
     free_heading: bool = False
+    guard: str = field(default="", compare=False)  # 회전 안전 옮기기 단계(aim · go · turn): 노드가 기록 토픽으로도 낸다
 
 
 @dataclass(frozen=True)

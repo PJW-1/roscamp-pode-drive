@@ -19,6 +19,20 @@ OnSeq = Callable[[int], None]
 FED_KEEP = 16
 
 
+# ---- (x, y, yaw) 자세 목록을 Path 메시지로(FollowPath goal과 회전 안전 기록 토픽이 함께 쓴다) ----
+def path_msg(poses, frame: str, stamp) -> Path:
+    path = Path()
+    path.header.frame_id, path.header.stamp = frame, stamp
+    for x, y, yaw in poses:
+        ps = PoseStamped()
+        ps.header = path.header
+        ps.pose.position.x, ps.pose.position.y = float(x), float(y)
+        _, _, qz, qw = yaw_quaternion(yaw)
+        ps.pose.orientation.z, ps.pose.orientation.w = qz, qw
+        path.poses.append(ps)
+    return path
+
+
 # ---- FollowPath 액션 클라이언트 생성 ----
 class FollowPathRunner(GoalRunner):
     _label = "follow_path"
@@ -46,15 +60,7 @@ class FollowPathRunner(GoalRunner):
              free_heading: bool = False) -> bool:
         if not self._client.server_is_ready():
             return False
-        path = Path()
-        path.header.frame_id, path.header.stamp = self._frame, self._node.get_clock().now().to_msg()
-        for x, y, yaw in poses:
-            ps = PoseStamped()
-            ps.header = path.header
-            ps.pose.position.x, ps.pose.position.y = float(x), float(y)
-            qx, qy, qz, qw = yaw_quaternion(yaw)
-            ps.pose.orientation.z, ps.pose.orientation.w = qz, qw
-            path.poses.append(ps)
+        path = path_msg(poses, self._frame, self._node.get_clock().now().to_msg())
         controller, checker, progress = self._nav_ids
         if self._through_id and not final_goal:
             controller = self._through_id

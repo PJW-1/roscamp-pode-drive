@@ -40,7 +40,7 @@ from pode_fsm.costmap import (
     obstacle_on,
     to_frame,
 )
-from pode_fsm.follow_ros import FollowPathRunner
+from pode_fsm.follow_ros import FollowPathRunner, path_msg
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
@@ -73,6 +73,7 @@ from pode_fsm.server_ros import GoalServers
 UNKNOWN_BATTERY = -1.0
 MARKER_PERIOD_S = 0.5
 START_CHECK_PERIOD_S = 0.5
+GUARD_PATH_TOPIC = "rotate_guard/path"  # 노드 이름공간 안(시뮬 /pode3/rotate_guard/path). rotate_guard가 켜질 때만 만든다
 
 
 def emit_logs(logger, out) -> None:
@@ -201,6 +202,9 @@ class PodeFsmNode(Node):
         self._state_pub = self.create_publisher(
             RobotState, contract.name("robot_state", pode=self.robot_id),
             to_ros_qos(contract.qos("robot_state")))
+        # 회전 안전이 보낸 옮기기 경로(AIM · GO · TURN)를 기록용으로 낸다(판 bag에서 보낸 길을 확인)
+        self._guard_path_pub = (self.create_publisher(Path, GUARD_PATH_TOPIC, 10)
+                                if fsm_params.rotate_guard else None)
         # nav_goal 구간 길 보고: 길은 보조 노드(FrequentInputs)가 받는다
         self._plan: PlanReport | None = None
         plan_input = None
@@ -558,6 +562,9 @@ class PodeFsmNode(Node):
     def _run(self, cmds) -> None:
         for cmd in cmds:
             if isinstance(cmd, SendPath):
+                if cmd.guard and self._guard_path_pub is not None:
+                    self._guard_path_pub.publish(path_msg(cmd.poses, self._map_frame,
+                                                          self.get_clock().now().to_msg()))
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
                                          cmd.free_heading):
                     self.get_logger().warn("follow_path server is not available")
