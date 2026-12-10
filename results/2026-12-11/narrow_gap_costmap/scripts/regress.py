@@ -8,23 +8,26 @@ R은 run_all.sh의 판 폴더(R/g4/judge.jsonl, R/h4/judge.jsonl, R/lap/analysis
   pass          원래 기준(1절) 합격이고 기존 값 대비 허용 범위(2절) 안
   fail_original 원래 기준을 어김(옛 main 판으로 구제하지 않음)
   fail_bound    원래 기준은 합격이나 시간 · 덮음이 기존 값 허용 범위를 넘음(옛 main 3판과 견줘야 함)
-  undetermined  판이 모자라거나 판정 불가
---base를 주면 fail_bound 장면을 옛 main 판(같은 구조의 폴더)과 같은 허용 범위로 다시 본다.
-끝 코드: 0 모두 pass, 4 fail_original 있음, 5 fail_bound만 있음(--base 없이), 3 undetermined 있음(4가 우선).
+  undetermined  판이 모자라거나, 판정 불가인 판이 있거나, 판정에 쓰는 값이 빠진 판이 있음
+--base를 주면 fail_bound 장면을 옛 main 판(같은 구조의 폴더, 유효 판 3개 · 값이 모두 있어야 함)과 같은 허용 범위로 다시 본다.
+끝 코드: 0 모두 pass, 4 fail_original 있음, 5 fail_bound만 있음(--base 없이), 3 undetermined 있음(4가 우선) 또는 입력을 읽지 못함.
+허용 범위는 criteria.md 2절 표에 적은 값과 (기존 값 × 1.05) 가운데 더 엄격한 쪽이다.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+import traceback
 from pathlib import Path
 
 N = 3
 SLACK = 1.05  # 시간 허용 5 %
 COVER_SLACK = 0.005  # 덮음 평균 허용
-# criteria.md 2절 표의 기존 값
-BOUND = {"g4_time_s": 224.6 * SLACK, "lap_done_s": 132.1 * SLACK, "lap_cover_mean": 0.8960 - COVER_SLACK,
-         "h4_o_in_s": 91.2 * SLACK, "cart_time_mean_s": 12.9 * SLACK}
+# criteria.md 2절 표: (기존 값, 표에 적은 상한 · 하한). 둘 가운데 더 엄격한 쪽을 쓴다
+BOUND = {"g4_time_s": min(224.6 * SLACK, 235.8), "lap_done_s": min(132.1 * SLACK, 138.7),
+         "lap_cover_mean": max(0.8960 - COVER_SLACK, 0.8910), "h4_o_in_s": min(91.2 * SLACK, 95.8),
+         "cart_time_mean_s": min(12.9 * SLACK, 13.5)}
 
 
 def lines(path: Path) -> list[dict]:
@@ -33,32 +36,39 @@ def lines(path: Path) -> list[dict]:
     return [json.loads(t) for t in path.read_text(encoding="utf-8").splitlines() if t.strip()]
 
 
-def mean(vals):
-    vals = [v for v in vals if v is not None]
-    return sum(vals) / len(vals) if vals else None
+def full(vals: list) -> bool:
+    """판정에 쓰는 값이 판마다 모두 있는가(N판 이상)."""
+    return len(vals) >= N and all(v is not None for v in vals)
+
+
+def worst_max(vals: list):
+    return max(vals) if full(vals) else None
+
+
+def mean_all(vals: list):
+    return sum(vals) / len(vals) if full(vals) else None
 
 
 def g4(r: Path) -> dict:
-    runs = [x for x in lines(r / "g4" / "judge.jsonl")]
+    runs = lines(r / "g4" / "judge.jsonl")
     valid = [x for x in runs if x.get("verdict") in ("PASS", "FAIL")]
     times = [((x.get("record") or {}).get("orders") or {}).get("duration_s") for x in valid]
     return {"original": None if len(valid) < N else all(x["verdict"] == "PASS" for x in valid),
             "failed_original": any(x["verdict"] == "FAIL" for x in valid),
-            "values": {"time_s": times}, "worst": {"time_s": max((t for t in times if t is not None), default=None)},
-            "valid": len(valid)}
+            "values": {"time_s": times}, "worst": {"time_s": worst_max(times)}, "valid": len(valid)}
 
 
 def lap(r: Path) -> dict:
     runs = lines(r / "lap" / "analysis_lap_main.jsonl")
-    valid = [x for x in runs if x.get("verdict") in ("pass", "fail")]
-    done = [x["facts"].get("lap_done") for x in valid]
-    cover = [x["facts"].get("coverage_truth") for x in valid]
-    return {"original": None if len(valid) < N else all(x["verdict"] == "pass" for x in valid),
+    judged = [x for x in runs if x.get("verdict") in ("pass", "fail", "undetermined")]
+    valid = [x for x in judged if x["verdict"] in ("pass", "fail")]
+    done = [(x.get("facts") or {}).get("lap_done") for x in valid]
+    cover = [(x.get("facts") or {}).get("coverage_truth") for x in valid]
+    undetermined = any(x["verdict"] == "undetermined" for x in judged)
+    return {"original": None if len(valid) < N or undetermined else all(x["verdict"] == "pass" for x in valid),
             "failed_original": any(x["verdict"] == "fail" for x in valid),
             "values": {"lap_done_s": done, "cover": cover},
-            "worst": {"lap_done_s": max((t for t in done if t is not None), default=None),
-                      "cover_mean": mean(cover)},
-            "valid": len(valid)}
+            "worst": {"lap_done_s": worst_max(done), "cover_mean": mean_all(cover)}, "valid": len(valid)}
 
 
 def h4(r: Path) -> dict:
@@ -69,8 +79,7 @@ def h4(r: Path) -> dict:
     verdict = total and total.get("verdict")
     return {"original": None if verdict not in ("pass", "fail") or len(runs) < N else verdict == "pass",
             "failed_original": verdict == "fail",
-            "values": {"o_in_s": o_in}, "worst": {"o_in_s": max((v for v in o_in if v is not None), default=None)},
-            "valid": len(runs)}
+            "values": {"o_in_s": o_in}, "worst": {"o_in_s": worst_max(o_in)}, "valid": len(runs)}
 
 
 def cart(r: Path) -> dict:
@@ -79,8 +88,11 @@ def cart(r: Path) -> dict:
     runs = [x for x in found if not x.get("summary") and x.get("valid")]
     times = [x.get("time_s") for x in runs]
     verdict = total and total.get("verdict")
-    return {"original": {"통과": True, "실패": False}.get(verdict), "failed_original": verdict == "실패",
-            "values": {"time_s": times}, "worst": {"time_mean_s": mean(times)}, "valid": len(runs)}
+    original = {"통과": True, "실패": False}.get(verdict)
+    if original is True and len(runs) < N:
+        original = None
+    return {"original": original, "failed_original": verdict == "실패",
+            "values": {"time_s": times}, "worst": {"time_mean_s": mean_all(times)}, "valid": len(runs)}
 
 
 READ = {"g4": g4, "lap": lap, "h4": h4, "cart": cart}
@@ -91,25 +103,28 @@ def bounds_against(scene: str, new: dict, base: dict | None) -> dict:
     w, out = new["worst"], {}
     bw = base["worst"] if base else None
 
+    def ref_le(key, table_key):
+        if base is None:
+            return BOUND[table_key]
+        return bw[key] * SLACK if bw[key] is not None else None
+
     def le(name, value, ref):
         out[name] = {"value": value, "bound": ref, "ok": None if value is None or ref is None else value <= ref}
 
     if scene == "g4":
-        le("time_s", w["time_s"], (bw["time_s"] * SLACK if bw and bw["time_s"] else None) if base
-           else BOUND["g4_time_s"])
+        le("time_s", w["time_s"], ref_le("time_s", "g4_time_s"))
     elif scene == "lap":
-        le("lap_done_s", w["lap_done_s"], (bw["lap_done_s"] * SLACK if bw and bw["lap_done_s"] else None) if base
-           else BOUND["lap_done_s"])
-        ref = ((bw["cover_mean"] - COVER_SLACK) if bw and bw["cover_mean"] is not None else None) if base \
-            else BOUND["lap_cover_mean"]
+        le("lap_done_s", w["lap_done_s"], ref_le("lap_done_s", "lap_done_s"))
+        if base is None:
+            ref = BOUND["lap_cover_mean"]
+        else:
+            ref = bw["cover_mean"] - COVER_SLACK if bw["cover_mean"] is not None else None
         v = w["cover_mean"]
         out["cover_mean"] = {"value": v, "bound": ref, "ok": None if v is None or ref is None else v >= ref}
     elif scene == "h4":
-        le("o_in_s", w["o_in_s"], (bw["o_in_s"] * SLACK if bw and bw["o_in_s"] else None) if base
-           else BOUND["h4_o_in_s"])
+        le("o_in_s", w["o_in_s"], ref_le("o_in_s", "h4_o_in_s"))
     elif scene == "cart":
-        le("time_mean_s", w["time_mean_s"], (bw["time_mean_s"] * SLACK if bw and bw["time_mean_s"] else None)
-           if base else BOUND["cart_time_mean_s"])
+        le("time_mean_s", w["time_mean_s"], ref_le("time_mean_s", "cart_time_mean_s"))
     return out
 
 
@@ -134,8 +149,10 @@ def judge(scene: str, r: Path, base_r: Path | None) -> dict:
     if base_r is not None:
         base = READ[scene](base_r)
         res["base_values"] = base["values"]
-        if base["original"] is None and base["valid"] < N:
-            res["base_result"] = "base runs missing"
+        res["base_valid_runs"] = base["valid"]
+        if base["valid"] < N or any(v is None for v in base["worst"].values()):
+            res["base_result"] = "base runs missing or incomplete"
+            res["result"] = "undetermined"
             return res
         res["bounds_vs_base"] = bounds_against(scene, new, base)
         oks = [b["ok"] for b in res["bounds_vs_base"].values()]
@@ -154,7 +171,11 @@ def main(argv=None) -> int:
     ap.add_argument("--base", type=Path)
     ap.add_argument("--json", type=Path)
     a = ap.parse_args(argv)
-    found = [judge(s, a.runs, a.base) for s in a.scene]
+    try:
+        found = [judge(s, a.runs, a.base) for s in a.scene]
+    except Exception:  # 입력을 읽지 못하면 판정 불가(3): 큐를 멈춘다
+        traceback.print_exc()
+        return 3
     for f in found:
         print(json.dumps(f, ensure_ascii=False))
     if a.json:

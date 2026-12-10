@@ -104,7 +104,7 @@ def run_row(row: dict) -> dict:
                default=None)
     fc = row.get("fleet_check") or {}
     samples = row.get("truth_samples") or {}
-    if not (samples.get("pode1") and samples.get("pode3")):  # 참 자세가 없으면 만남 구간 엇갈림 0은 셈이 아니다
+    if {"pode1", "pode3"} & set(thin_truth(samples)):  # 참 자세가 없거나 짧으면 만남 구간 엇갈림 0은 셈이 아니다
         win = {**win, "touch_n": None, "gap_m": None}
     return {"scene": "h4", "run": row["run"], "rtf": fc.get("real_time_factor"),
             "record_last_t": row["record_last_t"], "orders_shipped": row["orders_shipped"],
@@ -116,13 +116,19 @@ def run_row(row: dict) -> dict:
             "clean_yield": row["clean_yield"]["all"]}
 
 
+def thin_truth(samples: dict) -> list[str]:
+    """참 자세 표본이 없거나 가장 많은 로봇의 절반에 못 미치는 로봇(판 전체를 보지 못한 로봇)."""
+    best = max((samples.get(r) or 0 for r in ROBOTS), default=0)
+    return [r for r in ROBOTS if not samples.get(r) or samples[r] < 0.5 * best]
+
+
 def whole_touch(found, samples: dict) -> dict:
     """판 전체 세 쌍의 발자국 엇갈린 표본 수와 최소 틈. 참 자세가 빠진 로봇이 있거나 쌍 값이 없으면 touch_n은 None."""
     found = found or {}
     pairs = {k: found.get(k) or {} for k in TOUCH_PAIRS}
     ns = [p.get("touch_n") for p in pairs.values()]
     gaps = [p.get("gap_m") for p in pairs.values() if p.get("gap_m") is not None]
-    missing = [r for r in ROBOTS if not samples.get(r)]
+    missing = thin_truth(samples)
     return {"touch_n": None if missing or None in ns else sum(ns), "min_gap_m": min(gaps, default=None),
             "truth_missing": missing, "truth_samples": samples,
             "by_pair": {k: (p.get("touch_n"), p.get("gap_m")) for k, p in pairs.items()}}
