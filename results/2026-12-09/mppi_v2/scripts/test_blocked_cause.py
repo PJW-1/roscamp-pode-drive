@@ -72,7 +72,8 @@ def _it(**kw):
 
 
 def _pt(truth_d=0.01, w=1.0, time_m=0.03, rest_m=0.005, still_m=0.002):
-    return {"shift": time_m, "truth_d": truth_d, "w": w, "time_m": time_m, "rest_m": rest_m, "still_m": still_m}
+    return {"shift": time_m, "truth_d": truth_d, "w": w, "tau": -0.05, "time_m": time_m, "rest_m": rest_m,
+            "still_m": still_m}
 
 
 def test_classify_common_rules():
@@ -130,7 +131,7 @@ CART = (0.85, 0.684, 0.12, 0.10)  # 남쪽 면 y 0.634
 LIDAR = (-0.017, 0.0, math.pi)
 
 
-def _world(lethal, delay=0.0, offset=(0.0, 0.0)):
+def _world(lethal, delay=0.0, offset=(0.0, 0.0), plans=None):
     """0.5 s까지 멈춤, 뒤로 제자리 1.5 rad/s. TF odom→base = 참값(t - delay), map→odom = offset. 판단 5.0 s."""
     ts = [i * 0.01 for i in range(601)]
     truth = [(t, 0.49, 0.625, 1.5 * max(0.0, t - 0.5), 0.0 if t < 0.5 else 1.5) for t in ts]
@@ -161,7 +162,7 @@ def _world(lethal, delay=0.0, offset=(0.0, 0.0)):
     scan += [(t, "laser", 0.0, 0.01, [], 0.05, 8.0) for t in (0.1, 0.2, 0.3)]
     scan.sort(key=lambda q: q[0])
     data = {"costmap": grids, "scan": scan, "truth": [q[:4] for q in truth], "odom": odom}
-    rec = {"t_start": 0.0, "t_end": 6.0, "plans": [(1.0, None)]}
+    rec = {"t_start": 0.0, "t_end": 6.0, "plans": plans or [(1.0, None)]}
     yaw0 = bc.still_yaw(data, tf, 0.0, 6.0)
     return bc.one_decision(rec, 5.0, 0.86, 0.585, data, tf, CART, yaw0)  # 면에서 0.049 m
 
@@ -183,3 +184,31 @@ def test_one_decision_pose_offset_is_neither():
     pts = it["outside"][0]["points"]
     assert pts and pts[0]["rest_m"] > pts[0]["time_m"]
     assert it["label"] == "둘 다 아님", it
+
+
+# ---- Codex 재검토(12-10) 지적 시험 ----
+def test_time_fit_needs_full_window():
+    ts = [1.4 + i * 0.01 for i in range(41)]  # 1.4~1.8 s만 있음 = 1.5 s ±0.3 못 덮음
+    truth = [(0.5, 0.5, 1.5 * t) for t in ts]
+    Tm = bc.compose(truth[10], LIDAR)
+    assert bc.time_fit(ts, truth, LIDAR, Tm, 1.5) == (None, None)
+
+
+def test_boundaries_use_raw_values():
+    it = _world({(34, 24): 100}, delay=0.05)
+    b = it["blockers"][0]
+    assert b["d_surface"] == bc.ks.box_dist(0.8625, 0.6125, *CART)  # 반올림하지 않음
+    p = it["outside"][0]["points"][0]
+    assert p["time_m"] != round(p["time_m"], 4) or p["time_m"] == 0.0
+
+
+def test_first_plan_not_before_goal():
+    it = _world({(34, 25): 100}, plans=[(-0.3, None), (1.0, None)])
+    assert it["first_plan_t"] == 1.0
+
+
+def test_summary_counts_complete_points_only():
+    pts = [_pt()] + [_pt(w=None)] * 5
+    it = _it(blockers=[{"d_surface": 0.05}], outside=[{"points": pts}], controller="FollowPathGoal", run=0, t=1.0,
+             w_at_decision=1.0, label="나")
+    assert "1/1(6)" in bc.summary_row(it)

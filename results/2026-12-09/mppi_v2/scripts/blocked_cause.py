@@ -172,13 +172,13 @@ def pose_res(Ta, Tb_):
 
 
 def time_fit(ts, vals, Tb, Tm, st):
-    """TF 라이다 자세 Tm에 가장 가까운 참값 라이다 자세의 시각 차이: (τ, 남는 차이 m)."""
+    """TF 라이다 자세 Tm에 가장 가까운 참값 라이다 자세의 시각 차이: (τ, 남는 차이 m). 참값이 ±TAU_MAX를 못 덮으면 (None, None)."""
     best = (None, None)
     n = int(round(TAU_MAX / TAU_STEP))
     for k in range(-n, n + 1):
         tp = interp(ts, vals, st + k * TAU_STEP)
         if tp is None:
-            continue
+            return None, None
         res = pose_res(Tm, compose(tp, Tb))
         if best[1] is None or res < best[1]:
             best = (k * TAU_STEP, res)
@@ -345,12 +345,12 @@ def cell_points(oc, gk, t_mark, data, tf, cart, t0, yaw0):
             mx, my = apply(Tm, lx, ly)
             ux, uy = apply(Tt, lx, ly)
             qx, qy = (None, None) if Tq is None else apply(Tq, lx, ly)
-            pts.append({"t": round(st - t0, 3), "tf": [round(mx, 4), round(my, 4)], "truth": [round(ux, 4), round(uy, 4)],
-                        "shift": round(math.hypot(mx - ux, my - uy), 4), "tf_d": round(ks.box_dist(mx, my, *cart), 4),
-                        "truth_d": round(ks.box_dist(ux, uy, *cart), 4), "w": w, "tau": tau,
-                        "time_m": None if Tq is None else round(math.hypot(qx - ux, qy - uy), 4),
-                        "rest_m": None if Tq is None else round(math.hypot(mx - qx, my - qy), 4),
-                        "still_m": None if yaw0 is None else round(yaw0 * math.hypot(lx, ly), 4),
+            pts.append({"t": st - t0, "tf": [mx, my], "truth": [ux, uy],  # 경계 비교는 원래 값으로
+                        "shift": math.hypot(mx - ux, my - uy), "tf_d": ks.box_dist(mx, my, *cart),
+                        "truth_d": ks.box_dist(ux, uy, *cart), "w": w, "tau": tau,
+                        "time_m": None if Tq is None else math.hypot(qx - ux, qy - uy),
+                        "rest_m": None if Tq is None else math.hypot(mx - qx, my - qy),
+                        "still_m": None if yaw0 is None else yaw0 * math.hypot(lx, ly),
                         "fit_edge": tau is not None and abs(tau) >= TAU_MAX - 1e-9})
     return pts
 
@@ -359,7 +359,7 @@ def one_decision(rec, t_d, bx, by, data, tf, cart, yaw0=None):
     grids, odom = data["costmap"], data["odom"]
     t0 = rec["t_start"]
     it = {"t": round(t_d - t0, 2), "at": [bx, by], "w_at_decision": odom_w(odom, t_d)}
-    plans = [t for t, _ in rec.get("plans", []) if t >= t0 - 0.5]
+    plans = [t for t, _ in rec.get("plans", []) if t >= t0 - 1e-6]  # goal 뒤 계획만
     it["first_plan_t"] = None if not plans else round(plans[0] - t0, 2)
     gk = grid_before(grids, t_d)
     blocked = None if gk is None else gk.pick_blocked(bx, by)
@@ -377,8 +377,7 @@ def one_decision(rec, t_d, bx, by, data, tf, cart, yaw0=None):
     first = next((g for g in upto if (g.value(cx, cy) or 0) >= BLOCKED), None)
     it["first_blocked_t"] = None if first is None else round(first.t - t0, 2)
     near = gk.lethal_near_cell(blocked, INSCRIBED_M)
-    it["blockers"] = [{"cell": c, "c": [round(x, 4), round(y, 4)], "dist": round(d, 4),
-                       "d_surface": round(ks.box_dist(x, y, *cart), 4)} for c, x, y, d in near]
+    it["blockers"] = [{"cell": c, "c": [x, y], "dist": d, "d_surface": ks.box_dist(x, y, *cart)} for c, x, y, d in near]
     it["outside"] = []
     if not any(b["d_surface"] <= ON_SURFACE_M for b in it["blockers"]):
         for bl in it["blockers"]:
@@ -421,11 +420,11 @@ def summary_row(it):
     comp = [p for p in pts if complete(p)]
     med = (lambda xs: round(statistics.median(xs), 3) if xs else "-")  # noqa: E731
     cells = " ".join(f"{sum(point_ok(p) for p in c['points'] if complete(p))}/"
-                     f"{len(c['points'])}" for c in it.get("outside") or []) or "-"
+                     f"{sum(complete(p) for p in c['points'])}({len(c['points'])})" for c in it.get("outside") or []) or "-"
     return (f"| {it['controller'].replace('FollowPathMPPI_G_settle_', '')} | {it['run']} | {it['t']} | "
             f"{it.get('first_plan_value')} | {it.get('first_blocked_t')} | "
             f"{' '.join(f'{t}:{v}' for t, v in it.get('series', []))} | {on}/{len(b)} | "
-            f"{max((x['d_surface'] for x in b), default='-')} | {cells} | {med([p['shift'] for p in comp])} | "
+            f"{max((round(x['d_surface'], 4) for x in b), default='-')} | {cells} | {med([p['shift'] for p in comp])} | "
             f"{med([p['truth_d'] for p in comp])} | {med([abs(p['w']) for p in comp])} | "
             f"{med([p['tau'] for p in comp])} | {med([p['time_m'] for p in comp])} | {med([p['rest_m'] for p in comp])} | "
             f"{it.get('still_yaw_rad') if it.get('still_yaw_rad') is None else round(it['still_yaw_rad'], 4)} | {it['w_at_decision']} | "
@@ -441,7 +440,7 @@ def main(argv=None):
     cfg = ks.va.sa.mt_cfg(SCENE)
     m = cfg["movers"][ks.placed(SCENE)[0]]
     cart = (m.path[0][0], m.path[0][1], m.size[0], m.size[1])
-    res, L = {}, ["| controller | 판 | 판단 s | 첫 계획 때 그 칸 | 처음 막힌 costmap s | 앞뒤 2 s 그 칸 값 | 막은 칸 표면 위/전체 | 막은 칸 표면 거리 최대 m | 바깥 칸마다 밀린 점/점 | TF↔참값 차이 가운데 m | 참값 표면 거리 가운데 m | 그때 |ω| 가운데 | 맞춘 τ 가운데 s | 시간 몫 가운데 m | 남는 몫 가운데 m | 정지 yaw 오차 rad | 판단 때 ω | 나눔 |",
+    res, L = {}, ["| controller | 판 | 판단 s | 첫 계획 때 그 칸 | 처음 막힌 costmap s | 앞뒤 2 s 그 칸 값 | 막은 칸 표면 위/전체 | 막은 칸 표면 거리 최대 m | 바깥 칸마다 밀린 점/자료 다 있는 점(전체) | TF↔참값 차이 가운데 m | 참값 표면 거리 가운데 m | 그때 |ω| 가운데 | 맞춘 τ 가운데 s | 시간 몫 가운데 m | 남는 몫 가운데 m | 정지 yaw 오차 rad | 판단 때 ω | 나눔 |",
                   "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for cell in a.cells:
         if not (a.root / cell / "legs").is_dir():
