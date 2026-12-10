@@ -32,6 +32,7 @@ HEARTBEAT_PERIOD_S = 0.5
 START_TOL_M, START_TOL_DEG = 0.03, 5.0
 AMCL_TOL_M, AMCL_WAIT_S = 0.03, 10.0
 SETTLE_S = 2.0
+WARM_UP_S = 60.0  # 첫 판 전 준비(벽시계): gz 자세 · initialpose 구독자 · 예비 텔레포트 뒤 AMCL
 MODEL = "person_model"
 RUN_ENV = "PERSON_GZ_RUN"
 
@@ -54,6 +55,19 @@ def route_poses(route, step=0.05):
                 for k in range(n)]
     a, b = route[-2], route[-1]
     return out + [(b[0], b[1], math.atan2(b[1] - a[1], b[0] - a[0]))]
+
+
+def not_ready(gz_seen: bool, init_subs: int, at_start: bool, amcl_err) -> str:
+    """첫 판 전 준비가 안 된 단계. 빈 문자열이면 준비됨(판으로 세지 않는다)."""
+    if not gz_seen:
+        return "gz pose"
+    if init_subs <= 0:
+        return "initialpose subscriber"
+    if not at_start:
+        return "at start"
+    if amcl_err is None or amcl_err > AMCL_TOL_M:
+        return "amcl"
+    return ""
 
 
 def stand_in_pids(tag: str) -> list[int]:
@@ -156,8 +170,9 @@ def _runner_class():
                                      10)
             self.create_subscription(NavPath, f"/{ns}/plan_kept",
                                      lambda m: self._on_plan(m, "plans_kept"), 10)
+            # AMCL은 amcl_pose를 transient_local로 낸다: 마지막 값도 받는다
             self.create_subscription(PoseWithCovarianceStamped, f"/{ns}/amcl_pose",
-                                     self._on_amcl, 10)
+                                     self._on_amcl, latched)
             self.create_subscription(Log, "/rosout", self._on_log,
                                      QoSProfile(depth=1000, reliability=ReliabilityPolicy.RELIABLE))
             self.move = ActionClient(self, MoveTo, contract.name("move_to", pode=ns))
@@ -416,6 +431,25 @@ def _runner_class():
             return math.dist(self.truth_now[1:3], (x, y)) <= START_TOL_M and \
                 math.degrees(dyaw) <= START_TOL_DEG
 
+        def warm_up(self) -> str:
+            """첫 판 전 예비 텔레포트(기록 안 함). 막 뜬 노드의 첫 호출 · 첫 initialpose가
+            빠져 첫 판이 G0가 되던 것을 막는다(12-10 첫 시도). 못 되면 그 단계 이름."""
+            end, why = time.monotonic() + WARM_UP_S, "gz pose"
+            while time.monotonic() < end:
+                at = False
+                if self.gz_seen and self.init_pub.get_subscription_count() > 0:
+                    at = self.teleport()
+                    t = self.now()
+                    while self.now() - t < AMCL_WAIT_S and time.monotonic() < end and \
+                            (self.amcl_error() is None or self.amcl_error() > AMCL_TOL_M):
+                        self.spin(TICK_S)
+                why = not_ready(self.gz_seen, self.init_pub.get_subscription_count(), at,
+                                self.amcl_error())
+                if not why:
+                    return ""
+                self.spin(0.5)
+            return why
+
         def amcl_error(self):
             if self.amcl is None or self.truth_now is None:
                 return None
@@ -518,6 +552,10 @@ def _runner_class():
                 self.select_pub.publish(self._msgs["String"](data=cl.MPPI_CONTROLLER))
             if self.cell.scene.motion == cl.VISION_CUT and not stand_in_pids(self.tag):
                 self.get_logger().error(f"no vision_stand_in with {RUN_ENV}={self.tag}")
+                return 2
+            why = self.warm_up()
+            if why:
+                self.get_logger().error(f"warm-up failed at {why}")
                 return 2
             params = self.fsm_params()
             base = pj.base_mean_of(pj.load_cell(self.out.parent / cl.base_cell_id(self.cell.ctl))) \

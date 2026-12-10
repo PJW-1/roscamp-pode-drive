@@ -369,3 +369,15 @@ def test_a_rerun_refuses_after_a_same_failure_twice_stop(tmp_path):
                           "--out", str(tmp_path)], capture_output=True, text=True, timeout=120)
     assert out.returncode == 6
     assert "same failure twice" in out.stdout + out.stderr
+
+
+# ---- 12-10 19:26 첫 Gazebo 시도 뒤 더함: 칸마다 첫 판이 시작 자리를 못 잡음(G0) ----
+def test_the_warm_up_waits_for_gazebo_pose_initialpose_subscriber_and_amcl():
+    import person_run as pr
+    assert pr.not_ready(gz_seen=False, init_subs=1, at_start=True, amcl_err=0.01) == "gz pose"
+    assert pr.not_ready(gz_seen=True, init_subs=0, at_start=True, amcl_err=0.01) == \
+        "initialpose subscriber"
+    assert pr.not_ready(gz_seen=True, init_subs=1, at_start=False, amcl_err=0.01) == "at start"
+    assert pr.not_ready(gz_seen=True, init_subs=1, at_start=True, amcl_err=None) == "amcl"
+    assert pr.not_ready(gz_seen=True, init_subs=1, at_start=True, amcl_err=0.05) == "amcl"
+    assert pr.not_ready(gz_seen=True, init_subs=1, at_start=True, amcl_err=0.02) == ""
