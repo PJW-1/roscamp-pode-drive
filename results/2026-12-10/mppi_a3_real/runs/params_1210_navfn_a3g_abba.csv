@@ -1,0 +1,17 @@
+run_id,cell,node,param,value,ok
+1796903087336376307,mppi_navfn,/pode2/controller_server,controller_plugins,"['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f_g']",1
+1796903087336376307,mppi_navfn,/pode2/controller_server,FollowPathMPPI_G_settle_A3_e_f_g.angular_disengage_threshold,"0.2",1
+1796903087336376307,mppi_navfn,/pode2/controller_server,FollowPathMPPI_G_settle_A3_e_f_g.max_angular_accel,"3.2",1
+1796903087336376307,mppi_navfn,/pode2/controller_server,FollowPathMPPI_G_settle_A3_e_f_g.angular_dist_threshold,"0.5",1
+1796903087336376307,mppi_navfn,/pode2/bt_navigator,default_nav_to_pose_bt_xml,"/tmp/nav2_tree_mppi_a3g_4bo9aj3q.xml",1
+1796903087336376307,mppi_navfn,/pode2/planner_server,GridBased.plugin,"nav2_navfn_planner::NavfnPlanner",1
+1796903087336376307,mppi_navfn,/pode2/global_costmap/global_costmap,footprint_padding,"0.01",1
+1796903087336376307,mppi_navfn,/pode2/global_costmap/global_costmap,footprint,"[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]",rec
+1796903087336376307,rpp_navfn,/pode2/controller_server,controller_plugins,"['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f_g']",1
+1796903087336376307,rpp_navfn,/pode2/controller_server,FollowPathMPPI_G_settle_A3_e_f_g.angular_disengage_threshold,"0.2",1
+1796903087336376307,rpp_navfn,/pode2/controller_server,FollowPathMPPI_G_settle_A3_e_f_g.max_angular_accel,"3.2",1
+1796903087336376307,rpp_navfn,/pode2/controller_server,FollowPathMPPI_G_settle_A3_e_f_g.angular_dist_threshold,"0.5",1
+1796903087336376307,rpp_navfn,/pode2/bt_navigator,default_nav_to_pose_bt_xml,"/tmp/nav2_tree_mppi_a3g_4bo9aj3q.xml",1
+1796903087336376307,rpp_navfn,/pode2/planner_server,GridBased.plugin,"nav2_navfn_planner::NavfnPlanner",1
+1796903087336376307,rpp_navfn,/pode2/global_costmap/global_costmap,footprint_padding,"0.01",1
+1796903087336376307,rpp_navfn,/pode2/global_costmap/global_costmap,footprint,"[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]",rec

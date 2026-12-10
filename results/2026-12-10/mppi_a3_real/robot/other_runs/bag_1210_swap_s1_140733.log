@@ -1,0 +1,21 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796879258.874605820] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796879258.874669411] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1796879258.897931327] [rosbag2_recorder]: Starting recording to 'bags/1210_swap_s1_140733'
+[INFO] [1796879258.932001588] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796879258.932169990] [rosbag2_recorder]: Recording...
+[INFO] [1796879258.932420038] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1796879264.998301852] [rosbag2_recorder]: Subscribed to topic '/pode2/scan'
+[INFO] [1796879265.070585202] [rosbag2_recorder]: Subscribed to topic '/pode2/tf'
+[INFO] [1796879265.078583236] [rosbag2_recorder]: Subscribed to topic '/pode2/tf_static'
+[INFO] [1796879267.259086498] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1796879269.863421533] [rosbag2_recorder]: Subscribed to topic '/pode2/plan_kept'
+[INFO] [1796879271.123275560] [rosbag2_recorder]: Subscribed to topic '/pode2/particle_cloud'
+[INFO] [1796879271.161719474] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1796879271.708314946] [rosbag2_recorder]: Subscribed to topic '/pode2/odom'
+[INFO] [1796879273.799378081] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1796879273.848117832] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[INFO] [1796879312.509666640] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1796879312.510797927] [rosbag2_recorder]: Pausing recording.
+[INFO] [1796879312.511240749] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796879312.537815261] [rosbag2_recorder]: Recording stopped
+[INFO] [1796879312.594276165] [rosbag2_recorder]: Event publisher thread: Exited

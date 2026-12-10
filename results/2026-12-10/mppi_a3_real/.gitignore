@@ -1,0 +1,3 @@
+# 판 bag은 100 MB를 넘어 git에 올리지 않는다(학원 PC robot/<TAG>/ · ~/real_1210/bags/)
+robot/1210_*/
+*.pid

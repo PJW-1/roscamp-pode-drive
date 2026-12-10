@@ -1,0 +1,162 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-10-15-13-37-446736-raspi-15276
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [robot_state_publisher-1]: process started with pid [15516]
+[INFO] [joint_state_publisher-2]: process started with pid [15517]
+[INFO] [sllidar_node-3]: process started with pid [15518]
+[INFO] [bringup-4]: process started with pid [15519]
+[INFO] [battery_publisher-5]: process started with pid [15520]
+[INFO] [cmd_watchdog-6]: process started with pid [15521]
+[INFO] [component_container_isolated-7]: process started with pid [15522]
+[INFO] [plan_keep-8]: process started with pid [15523]
+[INFO] [pode_fsm_node-9]: process started with pid [15524]
+[robot_state_publisher-1] [INFO] [1796883225.168842918] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1796883225.347244061] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-3] [INFO] [1796883225.874591614] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1796883225.874766463] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1796883225.874809869] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1796883225.877695180] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1796883225.877857954] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1796883226.262755016] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796883228.702178725] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1796883228.710556812] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1796883228.715003479] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1796883228.721183630] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1796883228.731588674] [pode2.pinky_bringup]: 2. Initializing motors...
+[cmd_watchdog-6] [INFO] [1796883229.084624376] [cmd_watchdog]: watching /pode2/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode2/lifecycle_manager_navigation waits
+[bringup-4] [INFO] [1796883229.812490397] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[bringup-4] [INFO] [1796883230.835135991] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1796883230.884570789] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1796883230.920756933] [pode2.pinky_bringup]: Initial Encoder read: L=2559, R=675. Controller is responsive.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796883231.603952178] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[joint_state_publisher-2] [INFO] [1796883231.896310407] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[joint_state_publisher-2] [INFO] [1796883232.021563184] [pode2.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 10.8 s, starting /pode2/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[pode_fsm_node-9] [INFO] [1796883236.395525483] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[pode_fsm_node-9] [INFO] [1796883237.528153059] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[INFO] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-9] [INFO] [1796883251.391122036] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-9] [INFO] [1796883253.851038102] [pode2.pode_fsm]: start pose trusted: score 0.92 over 39 beams at (0.12, 0.10, 90 deg)
+[component_container_isolated-7] [WARN] [1796883288.813841777] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.7407 Hz
+[component_container_isolated-7] [WARN] [1796883288.928293531] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.2346 Hz
+[component_container_isolated-7] [WARN] [1796883289.005457900] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.9297 Hz
+[component_container_isolated-7] [WARN] [1796883289.099250891] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6069 Hz
+[component_container_isolated-7] [WARN] [1796883289.189485470] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.0827 Hz
+[component_container_isolated-7] [WARN] [1796883289.272628354] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.3883 Hz
+[component_container_isolated-7] [WARN] [1796883289.364065298] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.0642 Hz
+[component_container_isolated-7] [WARN] [1796883289.446829560] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3585 Hz
+[component_container_isolated-7] [WARN] [1796883289.525647398] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7236 Hz
+[component_container_isolated-7] [WARN] [1796883289.603890006] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.1346 Hz
+[component_container_isolated-7] [WARN] [1796883289.696322209] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.3724 Hz
+[component_container_isolated-7] [WARN] [1796883289.777032177] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.4171 Hz
+[component_container_isolated-7] [WARN] [1796883289.860627014] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.4993 Hz
+[component_container_isolated-7] [WARN] [1796883289.966147852] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.5659 Hz
+[component_container_isolated-7] [WARN] [1796883290.039097527] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.4049 Hz
+[component_container_isolated-7] [WARN] [1796883290.117855719] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.2358 Hz
+[component_container_isolated-7] [WARN] [1796883290.207814102] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.2129 Hz
+[component_container_isolated-7] [WARN] [1796883290.304123249] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.3947 Hz
+[component_container_isolated-7] [WARN] [1796883290.383160029] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.1808 Hz
+[component_container_isolated-7] [WARN] [1796883290.461946962] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.6890 Hz
+[component_container_isolated-7] [WARN] [1796883290.574364111] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2048 Hz
+[component_container_isolated-7] [WARN] [1796883290.640829635] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.8881 Hz
+[component_container_isolated-7] [WARN] [1796883290.703848985] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.9721 Hz
+[component_container_isolated-7] [WARN] [1796883290.777310077] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2943 Hz
+[component_container_isolated-7] [WARN] [1796883290.856866772] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.6493 Hz
+[component_container_isolated-7] [WARN] [1796883290.931611895] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.5270 Hz
+[component_container_isolated-7] [WARN] [1796883291.102772720] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3289 Hz
+[component_container_isolated-7] [WARN] [1796883291.282373716] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0217 Hz
+[component_container_isolated-7] [WARN] [1796883291.344280330] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7182 Hz
+[component_container_isolated-7] [WARN] [1796883291.460260190] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.5251 Hz
+[component_container_isolated-7] [WARN] [1796883291.573590620] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1391 Hz
+[component_container_isolated-7] [WARN] [1796883291.692763808] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1492 Hz
+[component_container_isolated-7] [WARN] [1796883292.109944436] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9722 Hz
+[component_container_isolated-7] [WARN] [1796883292.172461780] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4220 Hz
+[component_container_isolated-7] [WARN] [1796883292.744564114] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5273 Hz
+[component_container_isolated-7] [WARN] [1796883292.809045123] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4116 Hz
+[component_container_isolated-7] [WARN] [1796883292.890690411] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4787 Hz
+[component_container_isolated-7] [WARN] [1796883292.957773759] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7794 Hz
+[component_container_isolated-7] [WARN] [1796883293.081470714] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6838 Hz
+[component_container_isolated-7] [WARN] [1796883293.706662975] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4653 Hz
+[component_container_isolated-7] [WARN] [1796883293.783745556] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.4639 Hz
+[component_container_isolated-7] [WARN] [1796883293.904784174] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.5953 Hz
+[component_container_isolated-7] [WARN] [1796883293.974744504] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7655 Hz
+[component_container_isolated-7] [WARN] [1796883294.052900417] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7798 Hz
+[component_container_isolated-7] [WARN] [1796883294.129598637] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.1367 Hz
+[component_container_isolated-7] [WARN] [1796883294.198470545] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.8864 Hz
+[component_container_isolated-7] [WARN] [1796883294.281298072] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.1441 Hz
+[component_container_isolated-7] [WARN] [1796883294.370316645] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.9359 Hz
+[component_container_isolated-7] [WARN] [1796883294.447701926] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.5293 Hz
+[component_container_isolated-7] [WARN] [1796883294.523416071] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9194 Hz
+[component_container_isolated-7] [WARN] [1796883294.607243875] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.9050 Hz
+[component_container_isolated-7] [WARN] [1796883294.681068224] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6520 Hz
+[component_container_isolated-7] [WARN] [1796883294.748968040] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.7629 Hz
+[component_container_isolated-7] [WARN] [1796883294.836282295] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.6681 Hz
+[component_container_isolated-7] [WARN] [1796883294.937494985] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.4289 Hz
+[component_container_isolated-7] [WARN] [1796883295.005235229] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.5701 Hz
+[component_container_isolated-7] [WARN] [1796883295.101672976] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.2139 Hz
+[component_container_isolated-7] [WARN] [1796883295.183572096] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.0488 Hz
+[component_container_isolated-7] [WARN] [1796883295.258054471] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6922 Hz
+[component_container_isolated-7] [WARN] [1796883295.795590764] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.2708 Hz
+[component_container_isolated-7] [WARN] [1796883295.862121108] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4217 Hz
+[component_container_isolated-7] [WARN] [1796883295.969060910] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.3259 Hz
+[component_container_isolated-7] [WARN] [1796883296.048648354] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.9529 Hz
+[component_container_isolated-7] [WARN] [1796883296.118602521] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2536 Hz
+[component_container_isolated-7] [WARN] [1796883296.195885084] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2203 Hz
+[component_container_isolated-7] [WARN] [1796883296.296337811] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.4920 Hz
+[component_container_isolated-7] [WARN] [1796883296.361355259] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1721 Hz
+[component_container_isolated-7] [WARN] [1796883296.438682876] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.7139 Hz
+[component_container_isolated-7] [WARN] [1796883296.506346902] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6138 Hz
+[component_container_isolated-7] [WARN] [1796883296.578753967] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6981 Hz
+[component_container_isolated-7] [WARN] [1796883296.653984958] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7824 Hz
+[component_container_isolated-7] [WARN] [1796883296.806193833] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.6333 Hz
+[component_container_isolated-7] [WARN] [1796883296.911020382] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.1101 Hz
+[component_container_isolated-7] [WARN] [1796883297.001873091] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3462 Hz
+[component_container_isolated-7] [WARN] [1796883297.075152399] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.8931 Hz
+[component_container_isolated-7] [WARN] [1796883297.140780892] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1853 Hz
+[component_container_isolated-7] [WARN] [1796883297.208970298] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.7100 Hz
+[component_container_isolated-7] [WARN] [1796883297.300153427] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.5511 Hz
+[component_container_isolated-7] [WARN] [1796883297.906793795] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.8476 Hz
+[component_container_isolated-7] [WARN] [1796883298.022344603] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4359 Hz
+[component_container_isolated-7] [WARN] [1796883298.102436392] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7185 Hz
+[component_container_isolated-7] [WARN] [1796883298.169970886] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4341 Hz
+[component_container_isolated-7] [WARN] [1796883298.238301273] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2885 Hz
+[component_container_isolated-7] [WARN] [1796883298.300352835] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3765 Hz
+[component_container_isolated-7] [WARN] [1796883298.371761940] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6211 Hz
+[component_container_isolated-7] [WARN] [1796883298.431376291] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5795 Hz
+[component_container_isolated-7] [WARN] [1796883298.502274831] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.1455 Hz
+[component_container_isolated-7] [WARN] [1796883298.683658964] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.8039 Hz
+[component_container_isolated-7] [WARN] [1796883298.755447191] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.0625 Hz
+[component_container_isolated-7] [WARN] [1796883298.826135088] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.5057 Hz
+[component_container_isolated-7] [WARN] [1796883298.924082162] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.2818 Hz
+[component_container_isolated-7] [WARN] [1796883299.172682743] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4051 Hz
+[component_container_isolated-7] [WARN] [1796883301.654420465] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.2791 Hz
+[component_container_isolated-7] [WARN] [1796883301.853438861] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0962 Hz
+[component_container_isolated-7] [WARN] [1796883302.155250524] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4793 Hz
+[component_container_isolated-7] [WARN] [1796883302.281866277] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9055 Hz
+[component_container_isolated-7] [WARN] [1796883302.541886024] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0168 Hz
+[component_container_isolated-7] [WARN] [1796883302.774811624] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5315 Hz
+[component_container_isolated-7] [WARN] [1796883304.887454613] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5696 Hz
+[component_container_isolated-7] [WARN] [1796883305.141317989] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2178 Hz
+[component_container_isolated-7] [WARN] [1796883305.340426916] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6700 Hz
+[component_container_isolated-7] [WARN] [1796883305.413785751] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2574 Hz
+[component_container_isolated-7] [WARN] [1796883305.475967116] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4553 Hz
+[component_container_isolated-7] [WARN] [1796883305.659491749] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3381 Hz
+[component_container_isolated-7] [WARN] [1796883305.886384662] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9329 Hz
+[component_container_isolated-7] [WARN] [1796883306.061192389] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3057 Hz
+[component_container_isolated-7] [WARN] [1796883306.128606654] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8179 Hz

@@ -1,0 +1,61 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-10-17-59-44-367185-raspi-27225
+[INFO] [launch]: Default logging verbosity is set to INFO
+/opt/ros/jazzy/lib/python3.12/site-packages/launch/conditions/launch_configuration_equals.py:53: UserWarning: The 'LaunchConfigurationEquals' and 'LaunchConfigurationNotEquals' Conditions are  deprecated. Use the 'EqualsSubstitution' and 'NotEqualsSubstitution' substitutions instead! E.g.:
+  IfCondition(
+  	EqualsSubstitution(LaunchConfiguration('some_launch_arg'), "some_equality_check")
+  )
+  warnings.warn(
+[INFO] [launch.user]: real_pode: MPPI A3f on, Nav2 goals use that block, FollowPathGoal stays selectable
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [robot_state_publisher-1]: process started with pid [27249]
+[INFO] [joint_state_publisher-2]: process started with pid [27250]
+[INFO] [sllidar_node-3]: process started with pid [27251]
+[INFO] [bringup-4]: process started with pid [27252]
+[INFO] [battery_publisher-5]: process started with pid [27253]
+[INFO] [cmd_watchdog-6]: process started with pid [27254]
+[INFO] [component_container_isolated-7]: process started with pid [27255]
+[INFO] [plan_keep-8]: process started with pid [27256]
+[INFO] [pode_fsm_node-9]: process started with pid [27257]
+[sllidar_node-3] [INFO] [1796893191.423788511] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1796893191.603514666] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1796893191.941203166] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1796893191.941348700] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1796893191.941422495] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1796893191.942830082] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1796893191.942965080] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1796893192.147237828] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[cmd_watchdog-6] [INFO] [1796893194.667703135] [cmd_watchdog]: watching /pode2/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[joint_state_publisher-2] [INFO] [1796893195.085101905] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[joint_state_publisher-2] [INFO] [1796893195.215204657] [pode2.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1796893195.442742096] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1796893195.457813021] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1796893195.469011365] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1796893195.474920374] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1796893195.484609947] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 5.8 s, starting /pode2/lifecycle_manager_navigation
+[bringup-4] [INFO] [1796893196.519693599] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[bringup-4] [INFO] [1796893197.527302429] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1796893197.537491735] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1796893197.545176102] [pode2.pinky_bringup]: Initial Encoder read: L=2551, R=653. Controller is responsive.
+[bringup-4] [INFO] [1796893197.681151734] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-9] [INFO] [1796893199.204837496] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[component_container_isolated-7] [WARN] [1796893199.427798736] [pode2.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-9] [INFO] [1796893199.659899540] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[INFO] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-9] [INFO] [1796893201.462361278] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-9] [WARN] [1796893205.819768536] [pode2.pode_fsm]: START_POSE_SUSPECT score=0.11<0.60 at (0.12, 0.10, 90 deg); stays LOCALIZING, no goals
+[pode_fsm_node-9] [WARN] [1796893205.822978055] [pode2.pode_fsm]: start pose recovery refused: no slot above 0.60 (P-3=0.30 P-1=0.21 P-2=0.15); stays stopped, operator must place it
+[component_container_isolated-7] [WARN] [1796893371.115371864] [pode2.controller_server.rclcpp]: failed to send response to /pode2/controller_server/get_parameters (timeout): client will not receive response, at ./src/rmw_response.cpp:153, at ./src/rcl/service.c:400

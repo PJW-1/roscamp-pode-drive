@@ -95,7 +95,7 @@ A3g = A3f + RotationShim `angular_dist_threshold` 0.25 → 0.5(블록 `FollowPat
 | ABBA | `1210_navfn_a3g_abba` | P-1에서 띄움, A3g · RPP · RPP · A3g(4바퀴째 뒤 사용자 지시로 멈춤, 계획 6바퀴) | G12 · G11 합격(score 0.86) | 시작 40.9 %(사용자 결정으로 50 % 문턱 풂), 끝 14.7 % |
 | 한 바퀴 | `1210_navfn_a3g_full` | O_OUT에서 띄움, 네 구간 모두 A3g(`RETURN=same`), 사용자가 동적 장애물을 넣음 | G12 합격(G11은 O_OUT 출발이라 쓰지 않음) | 시작 24.3 % |
 
-- ABBA 3바퀴째(RPP, 구간 9 ~ 12)에는 사용자가 장애물을 하나 더 두었다. 구간 11(RPP return)에서 "collision ahead" 30줄(20:50:09 ~ 11, 약 2 s 멈춤)과 keeper 길 바꿈 2번이 남았고 구간 12는 9.6 s → 16.7 s였다. **이 바퀴는 판정에서 뺀다**(장애물 자리 조건이 다름). 넣어도 판정은 같다(아래).
+- ABBA 3바퀴째(RPP, 구간 9 ~ 12)에는 사용자가 장애물을 하나 더 두었다. 구간 11(RPP return)에서 "collision ahead" 30줄(20:50:09 ~ 11, 약 2 s 멈춤)과 keeper 길 바꿈 2번이 남았고 구간 12는 9.6 s → 16.7 s였다. **이 바퀴는 판정에서 뺀다**(장애물 자리 조건이 다름). 넣어도 판정은 같다(아래). 사용자 말("3번째 바퀴에서는 내가 임의로 장애물 한번 둬봤어")로는 3바퀴째에만 두었다. 4바퀴째(구간 13 · 14 · 16) 시간 13.5 · 17.6 · 10.1 s가 1바퀴째 12.8 · 16.2 · 10.3 s와 거의 같아 치운 것과 맞지만, 치웠다는 사용자 확인은 받지 않았다.
 - 구간별 값: `summary/a3g_abba_mppi_navfn.csv` · `a3g_abba_rpp_navfn.csv` · `a3g_full_mppi_navfn.csv`(같은 이름 .md는 `cell_summary.py` 출력).
 
 ### 구간 (ABBA, 판정에 쓰는 바퀴)
@@ -125,6 +125,7 @@ return 구간(3 · 7 · 15, 모두 RPP)은 판정 밖이다. 성공했고 10 s �
 | 5 지나침 평균 ≤ 15° | 0.7° (4) 통과 | 0.0° (2) 통과 |
 
 - **A3g는 이 거르기 판에서 실물 기준 다섯을 채웠다.** 규칙대로 시연은 RPP+NavFn 그대로이고, 월요일(12-14)에 2바퀴 이상 다시 확인해 통과하면 그때 바꾼다.
+- **묶음 수가 기준 기본보다 적다:** 계획은 칸마다 3묶음(6바퀴)이었으나 사용자가 4바퀴째를 마지막으로 정해(20:51) A3g 2묶음 · RPP 2묶음만 돌았고, RPP는 3바퀴째를 빼 1묶음으로 판정했다. 오늘 A3f 판정도 MPPI 2묶음이었지만 기준 기본(3묶음)보다 적은 것은 같다. 월요일 재확인은 칸마다 3묶음 이상을 채운다.
 - 3바퀴째(구간 9 ~ 12)를 넣어도 RPP 평균은 trip 4.58 s · cart 3.40 s라 결론이 같다.
 - 같은 날 A3f와 견주면(같은 키트 · 같은 장애물): trip turn_s 4.28 → 3.35 s, 지나침 25.6° (9) → 0.7° (4) · cart turn_s 6.50 → 3.00 s, 지나침 8.9° (10) → 0.0° (2). 잰 수(shim → MPPI 넘김 수)가 구간마다 1로 줄었다. 새 경로마다 shim이 0.25 rad에서 다시 끼어든다는 사용자 판단과 맞는다.
 
@@ -155,3 +156,57 @@ return 구간(3 · 7 · 15, 모두 RPP)은 판정 밖이다. 성공했고 10 s �
 
 - 배터리가 낮은 판이다(40.9 % → 14.7 %). 낮은 전압이 바퀴 응답에 준 영향은 따로 보지 않았다.
 - A3g 판정 바퀴는 2바퀴(trip 4 · cart 2 구간)다. 월요일 재확인이 이 수를 늘린다.
+
+### 장애물 옆 감속: 첫 확인 (bag에서 뽑은 CSV, 기록만)
+
+`scripts/speed_vs_clearance.py`로 controller마다 "라이다 최솟값(전 방향, base_link 기준)" 구간별 명령 전진 속도 평균(m/s, 표본 수)을 냈다. 주행 중(cmd vx > 0.01)만 센다.
+
+| 판 | controller | < 0.10 m | 0.10 ~ 0.15 | 0.15 ~ 0.20 | 0.20 ~ 0.30 | ≥ 0.30 m |
+|---|---|---|---|---|---|---|
+| A3g (abba + 한 바퀴) | A3g | 0.105 (212) | **0.086** (630) | 0.104 (575) | 0.112 (228) | 0.119 (99) |
+| | RPP | 0.116 (181) | 0.108 (434) | 0.103 (869) | 0.101 (189) | 0.112 (67) |
+| A3f (abba + once) | A3f | 0.097 (92) | 0.099 (209) | 0.105 (289) | 0.114 (169) | 0.119 (74) |
+| | RPP | 0.119 (94) | 0.110 (279) | 0.102 (575) | 0.103 (108) | 0.117 (36) |
+
+- A3g는 가까운 것이 10 ~ 15 cm에 있을 때 0.086 m/s로, 같은 거리의 RPP 0.108보다 20 % 느리다. 30 cm 넘으면 0.119로 RPP보다 빠르다. 사용자가 본 "장애물 옆 감속"과 맞는 방향이다.
+- 한계: 라이다 최솟값은 벽 · 진열대까지 포함한 전 방향 값이라 "장애물 옆"만 골라낸 것이 아니다. 10 cm 아래 칸이 다시 빨라지는 까닭은 보지 않았다. costmap 비용과 맞춰 보는 확인은 bag이 있는 학원 PC에서 한다.
+
+## 지금 상태 · 남은 일 · 집 PC에서 이어 하는 법 (12-10 21시, 학원 PC는 이번 주 마지막)
+
+### 지금 상태
+
+- 브랜치 `exp/mppi-a3-real-2026-12-10`(main에 병합 안 함). 오늘의 주요 커밋: c9defb04 좁은 틈 costmap · b4b50866 A3g 블록과 재전송 뺌 · 479fc2a0 `RETURN=same` · 3ec9b183 요약 안내문 · 4e5b70bf A3g 판정 기록, 그리고 이 절을 더한 커밋.
+- 결론: **시연은 RPP+NavFn 확정.** A3f는 실물 기준 미달(cart 4번 · trip 5번). A3g는 거르기 판에서 다섯을 채웠다(묶음 수는 기준보다 적음). 월요일 재확인 전에는 바꾸지 않는다.
+- **pode2는 b4b50866(A3g 키트, 좁은 틈 costmap 포함)이 올라간 채로 전원을 끈다.** "배포하지 마" 지시로 main(ab591b4f)으로 되돌리지 않았다. pode1 · pode3는 손대지 않았다.
+- 로봇 기록: 오늘 bag 15개와 로그 68개를 모두 학원 PC로 가져왔다(bag 크기는 로봇과 바이트까지 같음). bag은 `robot/<TAG>/`(git 밖, 423 MB)와 `~/real_1210/bags/`에 있다. 파일 하나가 100 MB를 넘어 git에 올리지 않았다. 그 밖의 로그 · CPU · 판 기록은 이 브랜치에 있다: `robot/*.log` · `robot/cpu_*.csv` · `robot/other_runs/`(오후 swap · lattice 판과 A3f 초기 시도 로그) · `runs/`.
+- 시작 판정 하루 집계(`~/real_1210/judge.log` 끝 줄): pode2 시작 17번. G12 합격 16 · 판정 못 함 1(basic3, local 창 1.5가 정수가 아니라 controller_server가 뜨지 않음). G11은 센 10번 모두 합격, 안 셈 6(swap 3 · O_OUT 출발 2 · 몸을 P-1에 두지 않은 a3f_deploy 1), 판정 못 함 1.
+- 띄운 것: 학원 PC의 discovery server · RViz · 실행 창은 모두 내렸다. 무거운 판 잠금은 이 세션이 쥐지 않는다.
+
+### 남은 일 (순서)
+
+1. **월요일(12-14) 학원, A3g 재확인**: `scripts/wrappers/run_a3g.sh`(P-1, ABBA, 칸마다 3묶음, 배터리 50 % 문턱). pode2의 `~/nav2fleet_ws/src/SOURCE_COMMIT`이 b4b50866이면 배포할 것이 없다. 같은 장애물 3개, 판정 기준 그대로. 통과면 시연 controller를 바꾸고, 미달이면 MPPI는 시연 후보에서 닫는다(criteria.md 규칙).
+   - 제안(사용자 판단 대기): 동적 장애물 장면을 두 controller에 같은 구간 · 같은 자리 · 같은 시점으로 넣어 통과 · 멈춘 시간 · 접촉 · 구간 시간을 견준다.
+2. 재확인 뒤 pode2를 main(ab591b4f)으로 되돌린다(실행서 7.5.5, 사용자 말 뒤).
+3. 장애물 옆 감속 원인 확인(위 절): costmap 비용과 cmd_vel을 bag으로 맞춰 본다(학원 PC). 후보는 CostCritic 가중치 낮추기(MPPI만) 또는 local inflation 기울기 3 → 15(RPP도 바뀜). 새 후보(A3h)는 사용자가 정한다.
+4. shim 더 줄이기 후보(문턱 0.5 → 1.0, 도착 방향 맞추기 끄기): 진열대 옆 곡선 회전 접촉 위험을 함께 본다. 사용자가 정한다.
+5. 마지막 한 바퀴(A3g만, 동적 장애물)의 접촉 값을 사용자에게 받는다(`summary/a3g_full_mppi_navfn.csv`는 "사용자 값 기다림").
+6. "RPP 시연 설정 후보"(좁은 틈 costmap)를 main에 넣을지 사용자가 정한다.
+
+### 집 PC에서 이어 하는 법
+
+```bash
+cd ~/ros2camp/podedrive_ws/src/roscamp-pode-drive && git fetch origin
+git worktree add ../../../wt/mppi-a3-real-1210 exp/mppi-a3-real-2026-12-10   # 이미 있으면 git -C <그 폴더> pull
+cd ../../../wt/mppi-a3-real-1210 && source /opt/ros/jazzy/setup.bash
+# 시험(로봇 · bag 없이 돎)
+python3 -m pytest -q results/2026-12-10/mppi_a3_real/scripts/ pode/pode_nav_config/test/test_nav_config.py \
+  tools/test/test_bag_record.py tools/test/test_real_pode.py
+# bag 없이 할 수 있는 분석: 판 구간 · 요약 · 움직임 CSV
+cd results/2026-12-10/mppi_a3_real
+python3 scripts/speed_vs_clearance.py motion/1210_navfn_a3g_abba motion/1210_navfn_a3g_full
+```
+
+- bag 없이 볼 수 있는 것: `runs/legs_<TAG>.csv`(구간 시간 · 상태) · `summary/*.csv`(cell_summary 결과) · `motion/<TAG>/`(cmd_vel · odom · AMCL · 라이다 구역 최솟값 · controller 고름, `scripts/export_motion_csv.py`로 뽑음) · `robot/cpu_*.csv`.
+- bag이 있어야 하는 것(`cell_summary.py` 다시 돌리기, costmap 비용 확인)은 학원 PC에서 한다.
+- 실물 판 도구: `scripts/wrappers/`(오늘 쓴 그대로: env_rb.sh · deploy_a3g.sh · run_a3g.sh · run_a3g_full.sh · run_abba2.sh · run_once.sh). 학원 PC 경로를 쓰고, `env_rb.sh`는 실행서 브랜치 `docs/real-runbook-2026-12-10`(7caef043, worktree `wt/rw-runbook-1210`)의 stack_check.sh · start_judge.py · kit_check.sh를 부른다. `deploy_a3g.sh`는 배포이므로 사용자 말이 있어야 돌린다.
+- `run_a3.sh` 스위치(오늘 더함): `ORDER=abba` · `TEMP_MAX`(≤ 80) · `START=O_OUT` · `RETURN=same` · `MPPI_A3=f|e|g`.

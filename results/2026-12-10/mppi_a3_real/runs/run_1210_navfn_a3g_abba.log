@@ -1,0 +1,85 @@
+20:44:47 시작 온도: 55.0 °C
+20:44:48 == 1210_navfn_a3g_abba 시작: pode2 속도 0.12, MPPI_A3=g (FollowPathMPPI_G_settle_A3_e_f_g), CELLS=navfn, 칸마다 묶음 3개 (DRY=0), 실행 번호 1796903087336376307
+20:44:48 로봇 코드: b4b50866
+20:44:48 throttle 시작: throttled=0x80000 
+20:44:54 Nav2가 뜨기를 기다린다(최대 180 s, navfn)
+20:45:26 배터리: 29.559999465942383
+20:45:26 mppi_navfn 앞 온도 61.8 °C, throttle 0x80000
+20:45:26 == mppi_navfn 변수 확인
+20:45:28 변수 /pode2/controller_server controller_plugins = ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f_g'] (in: 1)
+20:45:30 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f_g.angular_disengage_threshold = 0.2 (num: 1)
+20:45:32 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f_g.max_angular_accel = 3.2 (num: 1)
+20:45:33 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f_g.angular_dist_threshold = 0.5 (num: 1)
+20:45:35 변수 /pode2/bt_navigator default_nav_to_pose_bt_xml = /tmp/nav2_tree_mppi_a3g_4bo9aj3q.xml (base: 1)
+20:45:37 변수 /pode2/planner_server GridBased.plugin = nav2_navfn_planner::NavfnPlanner (str: 1)
+20:45:39 변수 /pode2/global_costmap/global_costmap footprint_padding = 0.01 (num: 1)
+20:45:40 변수 /pode2/global_costmap/global_costmap footprint = [[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]] (rec: rec)
+20:45:40 고름: FollowPathGoal
+20:45:47 구간 0 칸 - navfn FollowPathGoal start P-1 -> O_OUT (0.18, 0.62)
+20:45:55 구간 0 끝: 7.3 s SUCCEEDED (compute_ms 확인 ok)
+20:45:57 고름: FollowPathMPPI_G_settle_A3_e_f_g
+20:46:03 구간 1 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f_g trip O_OUT -> E-3 (0.64, 0.24)
+20:46:16 구간 1 끝: 12.8 s SUCCEEDED (compute_ms 확인 ok)
+20:46:18 구간 2 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f_g cart E-3 -> Q2 (1.66, 0.15)
+20:46:35 구간 2 끝: 16.2 s SUCCEEDED (compute_ms 확인 ok)
+20:46:37 고름: FollowPathGoal
+20:46:43 구간 3 칸 mppi_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+20:47:01 구간 3 끝: 17.4 s SUCCEEDED (compute_ms 확인 ok)
+20:47:03 고름: FollowPathMPPI_G_settle_A3_e_f_g
+20:47:09 구간 4 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f_g trip E-3 -> O_OUT (0.18, 0.62)
+20:47:20 구간 4 끝: 10.3 s SUCCEEDED (compute_ms 확인 ok)
+20:47:22 rpp_navfn 앞 온도 69.1 °C, throttle 0x80000
+20:47:22 == rpp_navfn 변수 확인
+20:47:23 변수 /pode2/controller_server controller_plugins = ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f_g'] (in: 1)
+20:47:26 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f_g.angular_disengage_threshold = 0.2 (num: 1)
+20:47:28 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f_g.max_angular_accel = 3.2 (num: 1)
+20:47:29 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f_g.angular_dist_threshold = 0.5 (num: 1)
+20:47:31 변수 /pode2/bt_navigator default_nav_to_pose_bt_xml = /tmp/nav2_tree_mppi_a3g_4bo9aj3q.xml (base: 1)
+20:47:34 변수 /pode2/planner_server GridBased.plugin = nav2_navfn_planner::NavfnPlanner (str: 1)
+20:47:36 변수 /pode2/global_costmap/global_costmap footprint_padding = 0.01 (num: 1)
+20:47:37 변수 /pode2/global_costmap/global_costmap footprint = [[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]] (rec: rec)
+20:47:37 고름: FollowPathGoal
+20:47:45 구간 5 칸 rpp_navfn navfn FollowPathGoal trip O_OUT -> E-3 (0.64, 0.24)
+20:47:59 구간 5 끝: 13.8 s SUCCEEDED (compute_ms 확인 ok)
+20:48:01 구간 6 칸 rpp_navfn navfn FollowPathGoal cart E-3 -> Q2 (1.66, 0.15)
+20:48:18 구간 6 끝: 16.7 s SUCCEEDED (compute_ms 확인 ok)
+20:48:20 고름: FollowPathGoal
+20:48:26 구간 7 칸 rpp_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+20:48:46 구간 7 끝: 19.2 s SUCCEEDED (compute_ms 확인 ok)
+20:48:48 고름: FollowPathGoal
+20:48:55 구간 8 칸 rpp_navfn navfn FollowPathGoal trip E-3 -> O_OUT (0.18, 0.62)
+20:49:04 구간 8 끝: 9.6 s SUCCEEDED (compute_ms 확인 ok)
+20:49:06 rpp_navfn 앞 온도 71.5 °C, throttle 0x80000
+20:49:06 고름: FollowPathGoal
+20:49:13 구간 9 칸 rpp_navfn navfn FollowPathGoal trip O_OUT -> E-3 (0.64, 0.24)
+20:49:28 구간 9 끝: 14.3 s SUCCEEDED (compute_ms 확인 ok)
+20:49:30 구간 10 칸 rpp_navfn navfn FollowPathGoal cart E-3 -> Q2 (1.66, 0.15)
+20:49:46 구간 10 끝: 16.1 s SUCCEEDED (compute_ms 확인 ok)
+20:49:48 고름: FollowPathGoal
+20:49:55 구간 11 칸 rpp_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+20:50:16 구간 11 끝: 20.6 s SUCCEEDED (compute_ms 확인 ok)
+20:50:18 고름: FollowPathGoal
+20:50:24 구간 12 칸 rpp_navfn navfn FollowPathGoal trip E-3 -> O_OUT (0.18, 0.62)
+20:50:41 구간 12 끝: 16.7 s SUCCEEDED (compute_ms 확인 ok)
+20:50:43 mppi_navfn 앞 온도 73.0 °C, throttle 0x80000
+20:50:43 고름: FollowPathMPPI_G_settle_A3_e_f_g
+20:50:51 구간 13 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f_g trip O_OUT -> E-3 (0.64, 0.24)
+20:51:04 구간 13 끝: 13.5 s SUCCEEDED (compute_ms 확인 ok)
+20:51:06 구간 14 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f_g cart E-3 -> Q2 (1.66, 0.15)
+20:51:24 구간 14 끝: 17.6 s SUCCEEDED (compute_ms 확인 ok)
+20:51:26 고름: FollowPathGoal
+20:51:32 구간 15 칸 mppi_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+20:51:51 구간 15 끝: 18.8 s SUCCEEDED (compute_ms 확인 ok)
+20:51:53 고름: FollowPathMPPI_G_settle_A3_e_f_g
+20:52:00 구간 16 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f_g trip E-3 -> O_OUT (0.18, 0.62)
+20:52:10 구간 16 끝: 10.1 s SUCCEEDED (compute_ms 확인 ok)
+20:52:12 Ctrl+C
+20:52:12 == 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지
+still alive after 20 s: 48736 joint_state_pub 
+20:52:48 stop.sh가 실패했다. 한 번 더 내린다
+group 48683 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+20:52:49 !!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+20:52:50 throttle 끝: throttled=0x80000 temp=72.0'C 
+20:52:59 가져온 navfn launch 로그: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_204454.log
+20:52:59 가져온 곳: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot
+20:52:59 == 기록만(판정 밖, criteria.md): FollowPathMPPI_G_settle_A3_e_f_g 계산 시간

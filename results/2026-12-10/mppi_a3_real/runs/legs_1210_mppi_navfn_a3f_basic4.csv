@@ -1,0 +1,6 @@
+tag,idx,cell,planner,ctl,kind,from,to,cli_s,status,compute_ms
+1210_mppi_navfn_a3f_basic4,0,-,navfn,FollowPathGoal,start,P-1,O_OUT,7.7,SUCCEEDED,ok
+1210_mppi_navfn_a3f_basic4,1,mppi_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f,trip,O_OUT,E-3,13.9,SUCCEEDED,ok
+1210_mppi_navfn_a3f_basic4,2,mppi_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f,cart,E-3,Q2,23.6,SUCCEEDED,ok
+1210_mppi_navfn_a3f_basic4,3,mppi_navfn,navfn,FollowPathGoal,return,Q2,E-3,17.6,SUCCEEDED,ok
+1210_mppi_navfn_a3f_basic4,4,mppi_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f,trip,E-3,O_OUT,12.3,SUCCEEDED,ok

@@ -1,0 +1,56 @@
+20:08:02 시작 온도: 61.8 °C
+20:08:03 == 1210_navfn_a3f_once 시작: pode2 속도 0.12, MPPI_A3=f (FollowPathMPPI_G_settle_A3_e_f), CELLS=navfn, 칸마다 묶음 1개 (DRY=0), 실행 번호 1796900881879828213
+20:08:03 로봇 코드: c9defb04
+20:08:03 throttle 시작: throttled=0x80000 
+20:08:09 Nav2가 뜨기를 기다린다(최대 180 s, navfn)
+20:08:45 배터리: 32.97999954223633
+20:08:45 mppi_navfn 앞 온도 67.6 °C, throttle 0x80000
+20:08:45 == mppi_navfn 변수 확인
+20:08:47 변수 /pode2/controller_server controller_plugins = ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f'] (in: 1)
+20:08:48 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f.angular_disengage_threshold = 0.2 (num: 1)
+20:08:50 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f.max_angular_accel = 3.2 (num: 1)
+20:08:52 변수 /pode2/bt_navigator default_nav_to_pose_bt_xml = /tmp/nav2_tree_mppi_a3f_4tqbodtd.xml (base: 1)
+20:08:55 변수 /pode2/planner_server GridBased.plugin = nav2_navfn_planner::NavfnPlanner (str: 1)
+20:08:57 변수 /pode2/global_costmap/global_costmap footprint_padding = 0.01 (num: 1)
+20:08:59 변수 /pode2/global_costmap/global_costmap footprint = [[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]] (rec: rec)
+20:08:59 고름: FollowPathMPPI_G_settle_A3_e_f
+20:09:05 구간 0 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f trip O_OUT -> E-3 (0.64, 0.24)
+20:09:21 구간 0 끝: 15.8 s SUCCEEDED (compute_ms 확인 ok)
+20:09:23 구간 1 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f cart E-3 -> Q2 (1.66, 0.15)
+20:09:52 구간 1 끝: 28.8 s SUCCEEDED (compute_ms 확인 ok)
+20:09:54 고름: FollowPathGoal
+20:10:01 구간 2 칸 mppi_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+20:10:18 구간 2 끝: 17.5 s SUCCEEDED (compute_ms 확인 ok)
+20:10:20 고름: FollowPathMPPI_G_settle_A3_e_f
+20:10:27 구간 3 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f trip E-3 -> O_OUT (0.18, 0.62)
+20:10:37 구간 3 끝: 10.4 s SUCCEEDED (compute_ms 확인 ok)
+20:10:39 rpp_navfn 앞 온도 72.0 °C, throttle 0x80000
+20:10:39 == rpp_navfn 변수 확인
+20:10:41 변수 /pode2/controller_server controller_plugins = ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f'] (in: 1)
+20:10:43 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f.angular_disengage_threshold = 0.2 (num: 1)
+20:10:45 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f.max_angular_accel = 3.2 (num: 1)
+20:10:47 변수 /pode2/bt_navigator default_nav_to_pose_bt_xml = /tmp/nav2_tree_mppi_a3f_4tqbodtd.xml (base: 1)
+20:10:49 변수 /pode2/planner_server GridBased.plugin = nav2_navfn_planner::NavfnPlanner (str: 1)
+20:10:50 변수 /pode2/global_costmap/global_costmap footprint_padding = 0.01 (num: 1)
+20:10:52 변수 /pode2/global_costmap/global_costmap footprint = [[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]] (rec: rec)
+20:10:52 고름: FollowPathGoal
+20:10:59 구간 4 칸 rpp_navfn navfn FollowPathGoal trip O_OUT -> E-3 (0.64, 0.24)
+20:11:13 구간 4 끝: 13.7 s SUCCEEDED (compute_ms 확인 ok)
+20:11:15 구간 5 칸 rpp_navfn navfn FollowPathGoal cart E-3 -> Q2 (1.66, 0.15)
+20:11:30 구간 5 끝: 15.1 s SUCCEEDED (compute_ms 확인 ok)
+20:11:32 고름: FollowPathGoal
+20:11:39 구간 6 칸 rpp_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+20:11:56 구간 6 끝: 16.8 s SUCCEEDED (compute_ms 확인 ok)
+20:11:58 고름: FollowPathGoal
+20:12:05 구간 7 칸 rpp_navfn navfn FollowPathGoal trip E-3 -> O_OUT (0.18, 0.62)
+20:12:15 구간 7 끝: 10.4 s SUCCEEDED (compute_ms 확인 ok)
+20:12:17 1210_navfn_a3f_once 끝: 칸 rpp_navfn mppi_navfn, 칸마다 묶음 1개 모두 SUCCEEDED
+20:12:29 == 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지
+still alive after 20 s: 44615 joint_state_pub 
+20:13:07 stop.sh가 실패했다. 한 번 더 내린다
+group 44566 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+20:13:07 !!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+20:13:09 throttle 끝: throttled=0x80000 temp=72.5'C 
+20:13:14 가져온 navfn launch 로그: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_200809.log
+20:13:14 가져온 곳: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot
+20:13:14 == 기록만(판정 밖, criteria.md): FollowPathMPPI_G_settle_A3_e_f 계산 시간

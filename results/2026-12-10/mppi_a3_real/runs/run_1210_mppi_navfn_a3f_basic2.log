@@ -1,0 +1,37 @@
+18:45:12 시작 온도: 58.4 °C
+18:45:13 == 1210_mppi_navfn_a3f_basic2 시작: pode2 속도 0.12, MPPI_A3=f (FollowPathMPPI_G_settle_A3_e_f), CELLS=mppi_navfn, 칸마다 묶음 1개 (DRY=0), 실행 번호 1796895911920352273
+18:45:13 로봇 코드: a9305be9
+18:45:13 throttle 시작: throttled=0x80000 
+18:45:19 RViz: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/runs/rviz_1210_mppi_navfn_a3f_basic2.log (판이 끝나도 남는다. 창을 닫아 끈다)
+18:45:19 Nav2가 뜨기를 기다린다(최대 180 s, navfn)
+18:45:57 배터리: 63.13999938964844
+18:45:57 mppi_navfn 앞 온도 67.2 °C, throttle 0x80000
+18:45:57 == mppi_navfn 변수 확인
+18:45:59 변수 /pode2/controller_server controller_plugins = ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e_f'] (in: 1)
+18:46:01 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f.angular_disengage_threshold = 0.2 (num: 1)
+18:46:04 변수 /pode2/controller_server FollowPathMPPI_G_settle_A3_e_f.max_angular_accel = 3.2 (num: 1)
+18:46:06 변수 /pode2/bt_navigator default_nav_to_pose_bt_xml = /tmp/nav2_tree_mppi_a3f_fj4ztp4c.xml (base: 1)
+18:46:07 변수 /pode2/planner_server GridBased.plugin = nav2_navfn_planner::NavfnPlanner (str: 1)
+18:46:09 변수 /pode2/global_costmap/global_costmap footprint_padding = 0.01 (num: 1)
+18:46:11 변수 /pode2/global_costmap/global_costmap footprint = [[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]] (rec: rec)
+18:46:11 고름: FollowPathGoal
+18:46:18 구간 0 칸 - navfn FollowPathGoal start P-1 -> O_OUT (0.18, 0.62)
+18:46:25 구간 0 끝: 7.3 s SUCCEEDED (compute_ms 확인 ok)
+18:46:27 고름: FollowPathMPPI_G_settle_A3_e_f
+18:46:34 구간 1 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f trip O_OUT -> E-3 (0.64, 0.24)
+18:46:46 구간 1 끝: 12.5 s SUCCEEDED (compute_ms 확인 ok)
+18:46:48 구간 2 칸 mppi_navfn navfn FollowPathMPPI_G_settle_A3_e_f cart E-3 -> Q2 (1.66, 0.15)
+18:47:37 구간 2 끝: 49.0 s SUCCEEDED (compute_ms 확인 ok)
+18:47:39 고름: FollowPathGoal
+18:47:46 구간 3 칸 mppi_navfn navfn FollowPathGoal return Q2 -> E-3 (0.64, 0.24)
+18:48:32 구간 3 끝: 45.3 s ABORTED (compute_ms 확인 ok)
+18:48:32 멈춤: 구간 3이 ABORTED
+18:48:32 == 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지
+still alive after 20 s: 34776 joint_state_pub 
+18:49:09 stop.sh가 실패했다. 한 번 더 내린다
+group 34727 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+18:49:09 !!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+18:49:11 throttle 끝: throttled=0x80000 temp=71.1'C 
+18:49:14 가져온 navfn launch 로그: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_184519.log
+18:49:14 가져온 곳: /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot
+18:49:14 == 기록만(판정 밖, criteria.md): FollowPathMPPI_G_settle_A3_e_f 계산 시간
