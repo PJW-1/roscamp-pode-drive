@@ -57,6 +57,18 @@ def route_poses(route, step=0.05):
     return out + [(b[0], b[1], math.atan2(b[1] - a[1], b[0] - a[0]))]
 
 
+def wall_limit(sim_s: float) -> float:
+    """시뮬 시간 기다림의 벽시계 상한. 시뮬 시계가 멈춰도(Gazebo 죽음) 끝나게 한다."""
+    return max(10.0, 5.0 * sim_s)
+
+
+def fresh_amcl_error(amcl, amcl_t, truth_xy, after: float):
+    """after(initialpose를 보낸 시각) 뒤에 받은 AMCL 자세와 참 자세 사이 거리. 아니면 None."""
+    if amcl is None or amcl_t is None or truth_xy is None or amcl_t < after:
+        return None
+    return math.dist(amcl, truth_xy)
+
+
 def not_ready(gz_seen: bool, init_subs: int, at_start: bool, amcl_err) -> str:
     """첫 판 전 준비가 안 된 단계. 빈 문자열이면 준비됨(판으로 세지 않는다)."""
     if not gz_seen:
@@ -153,7 +165,8 @@ def _runner_class():
             self.gz_last = -math.inf
             self.gz_seen = False
             self.truth_now = None
-            self.amcl = None
+            self.amcl = self.amcl_t = None
+            self.init_t = math.inf
             self.stop_t = None
             self.obj_xy = None
             self.obj_on = False
@@ -203,8 +216,8 @@ def _runner_class():
             return self.get_clock().now().nanoseconds * 1e-9
 
         def wait(self, sim_s):
-            end = self.now() + sim_s
-            while rclpy_ok() and self.now() < end:
+            end, wall = self.now() + sim_s, time.monotonic() + wall_limit(sim_s)
+            while rclpy_ok() and self.now() < end and time.monotonic() < wall:
                 self.spin(TICK_S)
 
         def spin(self, timeout):
@@ -251,7 +264,7 @@ def _runner_class():
 
         def _on_amcl(self, msg):
             p = msg.pose.pose.position
-            self.amcl = (p.x, p.y)
+            self.amcl, self.amcl_t = (p.x, p.y), self.now()
 
         def _on_log(self, msg):
             if "pode_fsm" not in msg.name or not msg.msg.startswith("PERSON_"):
@@ -413,6 +426,7 @@ def _runner_class():
             init.pose.pose.orientation.z, init.pose.pose.orientation.w = z, w
             init.pose.covariance[0] = init.pose.covariance[7] = 0.0025
             init.pose.covariance[35] = 0.01
+            self.init_t = self.now()
             for _ in range(3):
                 init.header.stamp = self.get_clock().now().to_msg()
                 self.init_pub.publish(init)
@@ -451,9 +465,10 @@ def _runner_class():
             return why
 
         def amcl_error(self):
-            if self.amcl is None or self.truth_now is None:
-                return None
-            return math.dist(self.amcl, self.truth_now[1:3])
+            """마지막 initialpose 뒤에 받은 AMCL 자세만 센다(지난 값으로 통과하지 않게)."""
+            return fresh_amcl_error(self.amcl, self.amcl_t,
+                                    None if self.truth_now is None else self.truth_now[1:3],
+                                    self.init_t)
 
         # ---- pode_fsm 파라미터(기다림 · 카트) ----
         def fsm_params(self):
@@ -494,8 +509,8 @@ def _runner_class():
             if not self.spawn_object():
                 raise RuntimeError("Gazebo did not create the object")
             start_ok = self.teleport() or self.teleport()
-            t_amcl = self.now()
-            while self.now() - t_amcl < AMCL_WAIT_S and \
+            t_amcl, wall = self.now(), time.monotonic() + wall_limit(AMCL_WAIT_S)
+            while self.now() - t_amcl < AMCL_WAIT_S and time.monotonic() < wall and \
                     (self.amcl_error() is None or self.amcl_error() > AMCL_TOL_M):
                 self.spin(TICK_S)
             shape, size = cl.obj_shape(s.obj)
