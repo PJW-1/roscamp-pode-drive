@@ -16,13 +16,13 @@
 
 ```bash
 source /opt/ros/jazzy/setup.bash; source <이 worktree>/install/setup.bash
-tools/person_model_gz/run_person_gz.sh --domain 141 --dry-run          # 칸 · 판 수 · 명령만
-tools/person_model_gz/run_person_gz.sh --domain 141                    # 26칸 모두
-tools/person_model_gz/run_person_gz.sh --domain 141 --only base p_stay_rpp
+tools/person_model_gz/run_person_gz.sh --domain 97 --dry-run          # 칸 · 판 수 · 명령만
+tools/person_model_gz/run_person_gz.sh --domain 97                    # 26칸 모두
+tools/person_model_gz/run_person_gz.sh --domain 97 --only base p_stay_rpp
 python3 tools/person_model_gz/person_judge.py results/<날>/person_model_gz # 다시 판정
 ```
 
-- 도메인은 140번대만 받는다. `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, 디스커버리 서버 · Fast DDS 설정 변수 해제,
+- 도메인은 96~99만 받는다(시뮬 launch가 43~101만 받고, 그 안에서 다른 세션이 쓰지 않는 칸). `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, 디스커버리 서버 · Fast DDS 설정 변수 해제,
   소프트웨어 렌더 변수 해제 + NVIDIA 렌더 변수. 시작 전에 그 도메인에 토픽이 보이면 멈춘다(종료 5).
 - 끄기는 스크립트가 띄운 launch 프로세스 묶음(PID)에만 한다.
 - 모든 칸 `lidar_near_filter:=true`. MPPI 칸은 `--mppi-overrides`(기본 `sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml`,

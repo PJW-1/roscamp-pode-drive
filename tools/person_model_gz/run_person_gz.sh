@@ -2,7 +2,7 @@
 # 사람 모형 · 카트 Gazebo 판(docs/person_model_gz_criteria_2026-12-10.md). 칸마다 one_pode를 한 번 띄우고
 # person_run.py가 그 칸의 판을 이어 돈다. 끝나면 person_judge.py로 판정한다.
 # 무거운 작업 잠금은 부르는 사람이 잡는다(이 스크립트는 잡지 않는다).
-#   run_person_gz.sh --domain 14x [--out DIR] [--mppi-overrides FILE] [--only 칸|장면 ...] [--dry-run]
+#   run_person_gz.sh --domain 96~99 [--out DIR] [--mppi-overrides FILE] [--only 칸|장면 ...] [--dry-run]
 #   --out             결과 위(기본 <저장소>/results/<오늘>/person_model_gz). 칸은 DIR/<칸>/
 #   --mppi-overrides  MPPI 칸 nav_overrides(기본 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml)
 #   --only            이 칸 id나 장면 이름만(예: --only base p_stay_rpp)
@@ -25,7 +25,8 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
-case $DOMAIN in 14[0-9]) ;; *) echo "--domain must be 140~149, got '$DOMAIN'" >&2; exit 2 ;; esac
+# 시뮬 launch(isolation.py)는 43~101만 받는다. 그 안에서 다른 세션이 쓰지 않는 96~99를 이 판이 쓴다
+case $DOMAIN in 9[6-9]) ;; *) echo "--domain must be 96~99, got '$DOMAIN'" >&2; exit 2 ;; esac
 OUT=${OUT:-$REPO/results/$(date +%F)/person_model_gz}
 case $OVR in /*) ;; *) OVR=$PWD/$OVR ;; esac
 ROBOT=pode1
