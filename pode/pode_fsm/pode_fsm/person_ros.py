@@ -50,6 +50,7 @@ class PersonInputs:
         self._tf, self._map = tf, map_frame
         self._names = names
         self._warned: set[str] = set()
+        self._pending = None  # 감지 시각의 TF가 아직 없어 기다리는 메시지
         owner.create_subscription(Detection3DArray, names["vision"], self._on_vision, 5)
         owner.create_subscription(Path, names["plan"], self._on_plan, 1)
         side = client_node or owner
@@ -58,28 +59,42 @@ class PersonInputs:
                                     owner.resolve_topic_name(names["planner"]))
         self.on_plan_result = None  # (seq, 점 목록) -> None, 노드가 넣는다
 
-    def _to_map(self, frame: str):
+    # 감지 시각의 TF로 옮긴다(최신 TF를 쓰면 도는 동안 물체 자리가 돈다)
+    # 아직 없으면 None, 못 풀면 False
+    def _to_map(self, header):
         from rclpy.time import Time
-        from tf2_ros import TransformException
+        from tf2_ros import ExtrapolationException, TransformException
+        frame = header.frame_id
         if not frame or frame == self._map:
             return (0.0, 0.0, 0.0)
+        stamp = Time.from_msg(header.stamp)
         try:
-            tf = self._tf.lookup_transform(self._map, frame, Time())
+            tf = self._tf.lookup_transform(self._map, frame, stamp)
+        except ExtrapolationException:
+            return None
         except TransformException:
             if frame not in self._warned:
                 self._warned.add(frame)
                 self._owner.get_logger().warn(f"person watch: no transform {self._map} <- {frame}")
-            return None
+            return False
         q, t = tf.transform.rotation, tf.transform.translation
         return (t.x, t.y, quaternion_yaw(q.x, q.y, q.z, q.w))
 
     def _on_vision(self, msg) -> None:
-        tf = self._to_map(msg.header.frame_id)
-        if tf is None:
-            return  # 틀을 못 풀면 넣지 않는다: stale_s 뒤 끊김으로 본다
-        tx, ty, yaw = tf
-        c, s = math.cos(yaw), math.sin(yaw)
-        items, lost = [], False
+        self._pending = msg
+        self.poll()
+
+    # 노드 tick마다도 부른다: 기다리던 메시지의 TF가 왔으면 넣는다
+    def poll(self) -> None:
+        with self._lock:
+            self._poll()
+
+    def _poll(self) -> None:
+        from rclpy.time import Time
+        msg = self._pending
+        if msg is None:
+            return
+        found, lost = [], False
         for det in msg.detections:
             if not det.results:
                 continue
@@ -91,10 +106,23 @@ class PersonInputs:
             kind = kind_of(name, self.p)
             if kind is None or best.hypothesis.score < self.p.score_min:
                 continue
-            px, py = det.bbox.center.position.x, det.bbox.center.position.y
-            items.append(Seen(kind, tx + c * px - s * py, ty + s * px + c * py))
-        with self._lock:
-            self._fsm.see(time.monotonic(), items, lost)
+            found.append((kind, det.bbox.center.position.x, det.bbox.center.position.y))
+        items = []
+        if found and not lost:
+            tf = self._to_map(msg.header)
+            if tf is None:
+                age = (self._owner.get_clock().now().nanoseconds
+                       - Time.from_msg(msg.header.stamp).nanoseconds) * 1e-9
+                if age <= self.p.stale_s:
+                    return  # TF를 더 기다린다
+            if not tf:
+                self._pending = None
+                return  # 넣지 않는다: stale_s 뒤 끊김으로 본다
+            tx, ty, yaw = tf
+            c, s = math.cos(yaw), math.sin(yaw)
+            items = [Seen(k, tx + c * px - s * py, ty + s * px + c * py) for k, px, py in found]
+        self._pending = None
+        self._fsm.see(time.monotonic(), items, lost)
 
     def _on_plan(self, msg) -> None:
         if msg.header.frame_id and msg.header.frame_id != self._map:

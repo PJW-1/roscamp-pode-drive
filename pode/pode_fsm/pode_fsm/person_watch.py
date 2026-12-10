@@ -20,7 +20,6 @@ TOO_LONG = "too_long"
 NOT_JOINED = "not_joined"
 TOO_CLOSE = "too_close"
 COSTMAP = "costmap"
-ZONE_STEP_M = 0.01
 
 
 # ---- 사람 모형 판단 설정(기본 꺼짐) ----
@@ -85,6 +84,31 @@ def _inside(rect: Rect, p: Sequence[float]) -> bool:
     return x0 <= p[0] <= x1 and y0 <= p[1] <= y1
 
 
+# 선분 a→b 가운데 사각형 안인 구간 [t0, t1] (Liang-Barsky), 없으면 None
+def _clip(a: Point, b: Point, rect: Rect) -> tuple[float, float] | None:
+    t0, t1 = 0.0, 1.0
+    for p0, d, lo, hi in ((a[0], b[0] - a[0], rect[0], rect[2]),
+                          (a[1], b[1] - a[1], rect[1], rect[3])):
+        if d == 0.0:
+            if p0 < lo or p0 > hi:
+                return None
+            continue
+        u0, u1 = sorted(((lo - p0) / d, (hi - p0) / d))
+        t0, t1 = max(t0, u0), min(t1, u1)
+    return (t0, t1) if t0 <= t1 else None
+
+
+# 선분 전체가 사각형들의 합집합 안인가(틈 없이 이어져야 함)
+def _covered(a: Point, b: Point, rects: Sequence[Rect]) -> bool:
+    spans = sorted(s for r in rects if (s := _clip(a, b, r)) is not None)
+    reach = 0.0
+    for t0, t1 in spans:
+        if t0 > reach + 1e-9:
+            return False
+        reach = max(reach, t1)
+    return reach >= 1.0 - 1e-9
+
+
 # 원래 길이 지나는 구역만 허용한다(그 구역은 관제가 이 다리에 내준 곳)
 def zones_on(zones: Sequence[Zone], points: Sequence[Point]) -> list[Rect]:
     rects: list[Rect] = []
@@ -112,9 +136,7 @@ def detour_problem(points: Sequence[Point], start: Point, goal: Point, rects: Se
     if math.dist(points[0], start) > join_m or math.dist(points[-1], goal) > join_m:
         return NOT_JOINED
     line = Polyline(points)
-    # 점 사이 선분도 본다: 촘촘히 뽑아 모두 구역 안이어야 한다
-    dense = line.sample(0.0, line.length, ZONE_STEP_M)
-    if not all(any(_inside(r, q) for r in rects) for q in dense):
+    if not all(_covered(a, b, rects) for a, b in zip(points, points[1:])):
         return LEAVES_ZONE
     if line.length > p.detour_max_m:
         return TOO_LONG

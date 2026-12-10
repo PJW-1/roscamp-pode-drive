@@ -374,6 +374,7 @@ class FakeNav(Node):
 
     def _publish_motion(self, x, y, yaw, v):
         stamp = self.get_clock().now().to_msg()
+        self.stamped_pose = (stamp, x, y, yaw)  # TF로 낸 자세와 그 시각(대역 감지가 쓴다)
         if self.publish_tf:
             t = TransformStamped()
             t.header.stamp, t.header.frame_id, t.child_frame_id = stamp, "odom", "base_footprint"

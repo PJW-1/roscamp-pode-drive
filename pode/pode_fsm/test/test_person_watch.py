@@ -524,3 +524,50 @@ def test_a_detour_near_any_seen_object_is_refused():
     assert detour_problem(DETOUR, start, goal, rects, [PERSON_AT], p, 0.15) == ""
     assert detour_problem(DETOUR, start, goal, rects, [PERSON_AT, (0.475, 1.80)], p,
                           0.15) == TOO_CLOSE
+
+
+# ---- Codex 2차 검토 뒤 더한 경우 ----
+def test_a_zone_gap_narrower_than_any_sample_step_is_refused():
+    p = PersonParams(enabled=True, detour_max_m=5.0)
+    rects = [(0.0, 0.0, 1.0, 0.5), (0.0, 0.505, 1.0, 1.0)]  # 5 mm 틈
+    pts = [(0.5, 0.25), (0.5, 0.75)]
+    assert detour_problem(pts, pts[0], pts[1], rects, [(5.0, 5.0)], p, 0.15) == LEAVES_ZONE
+    touching = [(0.0, 0.0, 1.0, 0.5), (0.0, 0.5, 1.0, 1.0)]
+    assert detour_problem(pts, pts[0], pts[1], touching, [(5.0, 5.0)], p, 0.15) == ""
+
+
+def detouring(fsm):
+    """사람 앞에서 서고, 기다리고, 우회 길을 받아 달리기 시작한 상태(시각 2.05)."""
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    return send.seq
+
+
+def test_an_object_between_the_robot_off_the_path_and_the_path_keeps_it_standing():
+    fsm = make(wait_s=1.0)
+    seq = detouring(fsm)
+    off = (0.58, 1.97, 1.0)  # 우회 길 위, 원래 길에서 0.23 m 옆
+    cart = person(0.50, 1.97, kind="cart")  # 원래 길에서 0.15 m(길 밖), 돌아가는 길 위
+    assert "CancelNav" in kinds(run(fsm, 2.1, 2.1, person() + cart, pose=off, speed=DRIVING))
+    fsm.nav_result(seq, "canceled", 2.15, off, clear)
+    cmds = run(fsm, 2.2, 4.0, cart, pose=off)  # 원래 사람은 비켰다
+    assert of(cmds, SendPath) == [] and fsm.state() == BLOCKED
+
+
+def test_vision_lost_during_the_detour_stops_it_and_hands_over_to_lidar():
+    fsm = make(wait_s=1.0)
+    seq = detouring(fsm)
+    assert "CancelNav" in kinds(run(fsm, 2.1, 2.7, ..., speed=DRIVING))
+    fsm.nav_result(seq, "canceled", 2.75, POSE, clear)
+    run(fsm, 2.8, 2.9, ...)
+    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+
+
+def test_after_a_failed_detour_nothing_is_sent_until_the_robot_stands():
+    fsm = make(wait_s=1.0)
+    seq = detouring(fsm)
+    fsm.nav_result(seq, "aborted", 2.5, POSE, clear)
+    cmds = run(fsm, 2.55, 4.0, person(), speed=DRIVING)
+    assert of(cmds, PlanPath) == [] and of(cmds, SendPath) == []
+    assert len(of(run(fsm, 4.05, 4.1, person()), PlanPath)) == 1

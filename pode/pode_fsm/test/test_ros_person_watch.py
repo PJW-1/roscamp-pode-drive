@@ -49,12 +49,15 @@ class Vision(Node):
             item, on = self.item, self.on
         if not on:
             return
+        # 실물 카메라처럼 찍은 시각(그때 TF로 나간 자세)을 감지 시각으로 쓴다
+        seen = getattr(self.fake, "stamped_pose", None)
+        if seen is None:
+            return
+        stamp, x, y, yaw = seen
         msg = Detection3DArray()
-        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.stamp = stamp
         msg.header.frame_id = "base_footprint"
         if item is not None:
-            with self.fake.lock:
-                x, y, yaw = self.fake.pose
             kind, ox, oy = item
             dx, dy = ox - x, oy - y
             bx = math.cos(yaw) * dx + math.sin(yaw) * dy
@@ -141,7 +144,8 @@ def test_a_person_who_leaves_within_the_wait_lets_the_robot_go_on_the_same_path(
     h = probe.send(line_goal(mode))
     assert blocked_with(probe, RobotState.OBSTACLE_PERSON)
     t_stop = time.monotonic()
-    assert fake.v == 0.0 and track.min >= 0.50, "stopped by vision before the lidar gap 0.25"
+    assert wait_until(lambda: fake.v == 0.0, 0.5), "cancel reached FakeNav"
+    assert track.min >= 0.50, "stopped by vision before the lidar gap 0.25"
     time.sleep(1.0)
     remove(fake, vision)
     res = probe.result(h, timeout=15.0)

@@ -178,9 +178,17 @@ class PersonMoves:
             return self._detour_failed(h, now, "plan_timeout")
         return []
 
-    # 원래 길 위 물체를 다시 보면 자리와 본 시각을 고친다
+    # 다시 갈 길: 원래 길 밖(우회 중 섬)이면 지금 자리에서 원래 길로 돌아가는 줄부터
+    def _wait_line(self, h: Hold, pose) -> Polyline:
+        rest = h.ref.rest(self._ref_s(h, pose))
+        here = (float(pose[0]), float(pose[1]))
+        if math.dist(here, rest[0]) > self.p.connect_tolerance_m / 10.0:
+            rest = [here, *rest]
+        return Polyline(rest)
+
+    # 다시 갈 길 위 물체를 다시 보면 자리와 본 시각을 고친다
     def _note_seen(self, h: Hold, now: float, pose) -> list[tuple[float, Seen]]:
-        ways = self._in_way(now, h.ref, self._ref_s(h, pose))
+        ways = self._in_way(now, self._wait_line(h, pose), 0.0)
         if ways:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
@@ -222,16 +230,15 @@ class PersonMoves:
     def _watch_wait(self, g, h: Hold, now: float, pose, obstacle: Obstacle) -> list:
         if not self._vision_fresh(now):
             return self._person_fallback(g, now, pose, "vision_lost")
-        here_s = self._ref_s(h, pose)
         ways = self._note_seen(h, now, pose)
         if ways:
             if now >= h.next_try and h.tries < self.pp.detour_tries:
-                return self._ask_detour(g, h, now, pose, here_s, ways[0][0])
+                return self._ask_detour(g, h, now, pose)
             return []
         if now - h.seen_at < self.pp.clear_s:
             return []
         # 비전에 없어도 라이다가 길 위에 무언가를 보면 판단 없음: 라이다 흐름으로
-        if obstacle(h.ref.sample(here_s, here_s + self.pp.stop_m, self.p.block_sample_m)):
+        if obstacle(self._wait_line(h, pose).sample(0.0, self.pp.stop_m, self.p.block_sample_m)):
             return self._person_fallback(g, now, pose, "lidar_only")
         self._log(f"PERSON_RESUME kind={h.kind} after={now - h.since:.1f}s")
         return self._person_resume(g, now, pose)
@@ -244,14 +251,15 @@ class PersonMoves:
             return "no_detour_leg"
         return ""
 
-    def _ask_detour(self, g, h: Hold, now: float, pose, here_s: float, along: float) -> list:
+    def _ask_detour(self, g, h: Hold, now: float, pose) -> list:
         why = self._no_detour(g)
         if why:
             h.tries = self.pp.detour_tries
             self._log(f"PERSON_HOLD kind={h.kind} why={why}")
             return []
         h.tries += 1
-        join_s = min(here_s + along + self.pp.rejoin_m, h.ref.length)
+        far_s = max(self._ref_s(h, pose), h.ref.project(h.point)[0])
+        join_s = min(far_s + self.pp.rejoin_m, h.ref.length)
         h.goal, h.goal_yaw = h.ref.point_at(join_s), h.ref.heading_at(join_s)
         h.rects = tuple(zones_on(self.pp.zones,
                                  h.ref.sample(0.0, join_s, self.p.block_sample_m)))
@@ -294,6 +302,8 @@ class PersonMoves:
 
     # 우회 중: 비전이 우회 길 위 물체를 보거나, 선 채로 라이다가 앞을 막히게 보면 그만두고 선다
     def _watch_detour(self, h: Hold, now: float, pose, speed, obstacle: Obstacle) -> list:
+        if not self._vision_fresh(now):
+            return self._stop_detour(h, now, "vision_lost")  # 선 뒤 라이다 흐름으로 넘긴다
         s, _ = h.detour.project(pose[:2])
         ways = self._in_way(now, Polyline(h.detour.rest(s)), 0.0)
         if ways:
@@ -331,6 +341,7 @@ class PersonMoves:
         if outcome == "succeeded":
             self._log(f"PERSON_REJOIN kind={h.kind} after={now - h.since:.1f}s")
             return self._person_resume(self._active, now, pose)
+        h.settled, h.stop_at = False, now  # 로봇이 설 때까지 다시 묻지 않는다
         return self._detour_failed(h, now, f"follow_{outcome}")
 
     def _detour_failed(self, h: Hold, now: float, why: str) -> list:

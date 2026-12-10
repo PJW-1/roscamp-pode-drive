@@ -651,6 +651,8 @@ class PodeFsmNode(Node):
 
     # ---- 제어 주기: 미뤄 둔 결과 처리 후 tick ----
     def _tick(self) -> None:
+        if self._person is not None:
+            self._person.poll()
         with self._lock:
             if not self._alive:
                 return
