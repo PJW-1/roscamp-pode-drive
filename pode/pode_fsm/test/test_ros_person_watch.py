@@ -169,6 +169,7 @@ def test_a_person_who_stays_is_passed_by_a_detour_after_the_wait(harness, mode):
     assert res.result.success is True
     assert len(fake.plans) == 1
     assert 0.15 <= track.min, track.min  # 코스트맵 팽창 0.15 밖으로 지났다
+    assert "FollowPathGoal" in fake.controller_ids  # 우회 길은 충돌 검사가 켜진 controller로
     track.on = False
 
 
@@ -184,6 +185,7 @@ def test_a_cart_is_passed_by_a_detour_without_the_person_wait(harness, mode):
     assert asked < 5.0 - 2.0, asked  # 카트는 사람 기다림(5 s)보다 훨씬 먼저 묻는다
     res = probe.result(h, timeout=20.0)
     assert res.result.success is True and track.min >= 0.15
+    assert "FollowPathGoal" in fake.controller_ids
     track.on = False
 
 
