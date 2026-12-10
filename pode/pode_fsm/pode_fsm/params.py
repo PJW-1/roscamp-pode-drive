@@ -61,6 +61,9 @@ class FsmParams:
     local_backup_m: float = 0.10
     local_peer_near_m: float = 0.20
     peers_timeout_s: float = 3.0
+    follow_lost_detect_s: float = 1.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 H2 기록(0이면 감지 끔)
+    follow_watch_s: float = 0.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 다시 보냄(0이면 끔)
+    follow_resend_max: int = 2  # 한 목표에 다시 보내기 상한
 
     # ---- 통신 끊김 정책 값 검사 ----
     def __post_init__(self):

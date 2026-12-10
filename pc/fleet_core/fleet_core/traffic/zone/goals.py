@@ -221,7 +221,7 @@ class Goals:
         eta = {}
         for lane in lanes:
             index = next(i for i in range(start, end) if route.edges[i].lane == lane)
-            eta[lane] = self._left_s(m, route, index, ARRIVE)
+            eta[lane] = self._eta_left_s(m, route, index, ARRIVE)
         want = Want(tuple(zones), tuple(nodes), lanes, since, eta)
         entered = [lane for lane in lanes if m.name not in grants.holders(lane)]
         for lane in entered:

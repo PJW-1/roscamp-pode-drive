@@ -5,6 +5,7 @@
 # 도킹 대역을 PC에서 돌리면 DOCK_STUB=1 start.sh ...  (pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다)
 # 고정 경로 충돌 검사는 기본 꺼짐(시뮬과 같다). 켜 두려면 FIXED_LINE_CHECK=1 start.sh ...
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
+# 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
@@ -70,6 +71,13 @@ case $keep in
   1) keep=true ;;
   *) echo "bad PLAN_KEEP: use 0 (or unset/1)"; exit 2 ;;
 esac
+# LOC_TRUST는 0이면 끄고(loc_trust:=false), 비었거나 1이면 launch 기본(켬). 그 밖의 값은 거절한다
+loc=${LOC_TRUST:-1}
+case $loc in
+  0) loc=false ;;
+  1) loc= ;;
+  *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
+esac
 # CLEANER는 1이면 청소 로봇(follow_wall:=true), 비었거나 0이면 운반 로봇. 그 밖의 값은 거절한다
 wall=${CLEANER:-0}
 case $wall in
@@ -111,9 +119,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "$8" ] || extra+=(plan_keep:="$8")
   [ -z "$9" ] || extra+=(follow_wall:=true)
   [ -z "${10}" ] || extra+=(mppi_timed:=true)
+  [ -z "${11}" ] || extra+=(loc_trust:="${11}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" "$loc" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done

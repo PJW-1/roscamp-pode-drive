@@ -25,6 +25,7 @@ from std_msgs.msg import Header
 from fake_robots import fake_admin
 from fake_robots.ahead import seen, where_now, yields
 from fake_robots.battery import Battery
+from fake_robots.beat_watch import BeatWatch
 from fake_robots.common import (
     TRUTH_TOPIC,
     ScenarioClock,
@@ -60,6 +61,8 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         scenario = load_scenario_param(self, site)
         cfg = scenario.robots[self.robot_id]
         self._cfg, self._dock_cfg = cfg, scenario.dock
+        # 스테이션(dock_id)마다 처음 실패할 도킹 수
+        self._dock_fails_left = dict(scenario.dock.fails.get(self.robot_id, {}))
         self._rng = random.Random(f"{scenario.seed}-{self.robot_id}")
         self._faults = FaultSchedule(scenario.faults, self.robot_id)
         # 충전 자리는 주차 지점이다. low_battery가 없으면 늘 90
@@ -84,7 +87,9 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         self._active: _Goal | None = None
         self._goals: dict[bytes, _Goal] = {}
         self._rest = RobotState.STATE_IDLE
-        self._admin = fake_admin.FakeAdmin(self.robot_id, str(uuid.uuid4()))  # 락 · 모드 · 요청 번호
+        # 락 · 모드 · 요청 번호 · 강제 입력(nav_fail · ERROR)
+        self._admin = fake_admin.FakeAdmin(self.robot_id, str(uuid.uuid4()),
+                                           keys=fake_admin.PODE_KEYS)
         self._last_t = self._sc.now()
         params = load_params_param(self)
         timeout = float(self.get_parameter("heartbeat_timeout_s").value)
@@ -95,7 +100,7 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         # pass_m), 아니면 끝에 서서 이 각속도로 목표 방향으로 돈다(RPP). 값은 관제 파일에서 읽는다
         self._pass_m = float(params["nav_pass_m"])
         self._turn_rps = float(params["nav_turn_rps"])
-        self._last_beat = time.monotonic()
+        self._beats = BeatWatch(self._beat_timeout, time.monotonic())
 
         self._state_pub = self.create_publisher(
             RobotState, contract.name("robot_state", pode=self.robot_id),
@@ -186,11 +191,11 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
 
     def _on_heartbeat(self, _msg) -> None:
         if not self._faults.comms_down(self._sc.now()):
-            self._last_beat = time.monotonic()
+            self._beats.beat(time.monotonic())
 
     def _heartbeat_lost(self) -> bool:
         """실제 시계. 프로세스를 감시하는 것이고, 부하가 걸리면 시뮬 시간이 앞서가기 때문이다."""
-        return 0 < self._beat_timeout < time.monotonic() - self._last_beat
+        return self._beats.lost(time.monotonic())
 
     # ---- 목표 처리 ----
 
@@ -207,6 +212,7 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
 
     def _tick(self) -> None:
         with self._lock:
+            self._beats.tick(time.monotonic())
             t = self._sc.now()
             dt, self._last_t = t - self._last_t, t
             goal = self._active
@@ -215,6 +221,8 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
                 return
             if self._removed:
                 self._put_back(self._faults.put_back(t))
+            if fake_admin.ERROR in self._admin.forced_values:
+                return  # 강제 ERROR: 바퀴만 멈춘다. 목표 취소는 관제 격리가 한다
             # order는 조각을 달릴 때만 가는 중이다(base 끝 대기는 서 있는 로봇). 물체 자리는
             # 조각을 시작할 때 잡는다(pode_order._start_segment)
             moving = (goal is not None and not goal.done.is_set() and goal.kind == "move"
@@ -234,11 +242,15 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
                     self._end(goal, *out)
             elif goal.kind == "retreat":
                 self._retreat_step(t, dt, goal)
-            elif t >= goal.end_at:
+            elif t >= goal.end_at and not goal.handle.is_cancel_requested:
+                # 취소를 받은 도킹은 실행 쪽이 CANCELED로 끝낸다(실패 수를 쓰지 않음)
                 e = self._dock_cfg.error_cm
                 goal.error = (self._rng.gauss(e, 0.1 * e), self._rng.gauss(e, 0.1 * e),
                               self._rng.gauss(0.5, 0.1))
-                self._end(goal, True)
+                fails = self._dock_fails_left.get(goal.target_id, 0) > 0
+                if fails:
+                    self._dock_fails_left[goal.target_id] -= 1
+                self._end(goal, not fails)
 
     def _move_step(self, t: float, dt: float, goal: _Goal):
         """이동 한 틱. 끝나면 (성공, 이유), 아니면 None. order 조각도 이것으로 달린다."""

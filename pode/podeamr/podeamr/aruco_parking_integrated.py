@@ -27,7 +27,7 @@ CAMERA_MATRIX_PATH = os.path.join(
     "camera_params.npz"
 )
 
-MARKER_IDS = (3, 1, 2)
+MARKER_IDS = (1, 2, 3)
 MARKER_LENGTH = 0.05
 CAMERA_PORT = 4002
 SHOW_VIDEO = True
@@ -401,7 +401,7 @@ class ArucoParking(Node):
         # Forward 거리 조정
         self.TARGET_FORWARD = 0.15
         self.ID3_APPROACH_FORWARD = 0.10
-        self.ID3_TARGET_FORWARD = 0.20
+        self.ID3_TARGET_FORWARD = 0.18
         self.ID3_SIDE_SKIP_TOLERANCE = 0.005
         self.FORWARD_TOLERANCE = 0.005
         self.FORWARD_ALIGN_TIME = 0.5
@@ -753,6 +753,15 @@ class ArucoParking(Node):
         # =========================
 
         if self.state in ("HOLDING", "ABORTED"):
+
+            self.get_logger().info(
+                f"STOP STATE: {self.state} | "
+                f"ID: {self.active_marker_id} | "
+                f"Forward: {self.forward} | "
+                f"Target: {self.ID3_TARGET_FORWARD} | "
+                f"Heading: {self.heading}",
+                throttle_duration_sec=1.0
+            )
 
             self.cmd_pub.publish(cmd)
             return

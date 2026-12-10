@@ -20,26 +20,36 @@ cat > "$root/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
 host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 [ "$h" = "${FAKE_DOWN:-}" ] && { echo "ssh: connect to host $h: No route to host" >&2; exit 255; }
-HOME="$FAKE_ROOT/$h" exec bash -c "$cmd"
+[[ $cmd == *"bag_record.sh start"* ]] && sleep "${FAKE_START_ARRIVE:-0}"   # 시작 명령만 늦게 닿게 한다
+# 실제 ssh처럼 PC의 LOC_TRUST는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST bash -c "$cmd"
 EOF
-chmod +x "$root/bin/ssh"
+# 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
+cat > "$root/bin/ros2" <<'EOF'
+#!/usr/bin/env bash
+ns=${3#/}; ns=${ns%%/*}; st=$(cat "$FAKE_ROOT/state_$ns" 2>/dev/null || echo IDLE)
+if [ "$st" = IDLE ]; then echo "idle $ns" >> "$FAKE_ROOT/order"; fi
+printf 'state: %s\nreason: x\n---\n' "$st"
+EOF
+chmod +x "$root/bin/ssh" "$root/bin/ros2"
 H=(robot-a robot-b robot-c)
 setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
   local h k
+  rm -f "$root/order" "$root"/state_*
   chmod -R u+w "$root"/robot-* 2>/dev/null
   for h in "${H[@]}"; do
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && exit 1; sleep "${FAKE_START_DELAY:-0}"; echo x >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo started\n' > "$k/start.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
     chmod +x "$k"/*.sh
   done
 }
 ALL="pode1=pinky@robot-a pode2=pinky@robot-b pode3=pinky@robot-c"
-run() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="${FAKE_HOSTS-$ALL}" bash "$target" "$@"; }
+run() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="${FAKE_HOSTS-$ALL}" IDLE_POLL=0.2 bash "$target" "$@"; }
 fails=0
 check() {  # 이름 조건(0이면 통과)
   if [ "$2" = 0 ]; then echo "통과: $1"; else echo "실패: $1"; fails=$((fails + 1)); fi
@@ -65,7 +75,7 @@ run stop > /dev/null 2>&1
 
 # 4. bag 준비를 기다리는 동안 stop하면 세 대 모두 출발하지 않는다
 setup
-FAKE_BAG_DELAY=2 run start t4 > "$root/out4" 2>&1 & sp=$!
+PARALLEL=1 FAKE_BAG_DELAY=2 run start t4 > "$root/out4" 2>&1 & sp=$!
 sleep 0.7; w=$(ls "$root"/robot-*/nav2fleet_real/logs/bag_waiting 2>/dev/null | wc -l)
 run stop > /dev/null 2>&1; src=$?; wait $sp; rc=$?
 check "bag 대기 중 비상 정지 뒤 출발 안 함(대기 $w대, start rc $rc, stop rc $src)" \
@@ -156,8 +166,8 @@ check "시작 중 정지가 바로 닿는다(stop.sh $c대, 그때 끝난 start.
 
 # 14. 잠금을 기다리던 다른 시작은 그 사이의 정지 뒤에 출발하지 않는다
 setup
-FAKE_START_DELAY=2 run start t14a > /dev/null 2>&1 & sa=$!
-sleep 0.5; run start t14b > "$root/out14" 2>&1 & sb=$!
+PARALLEL=1 FAKE_START_DELAY=2 run start t14a > /dev/null 2>&1 & sa=$!
+sleep 0.5; PARALLEL=1 run start t14b > "$root/out14" 2>&1 & sb=$!
 sleep 0.5; run stop > /dev/null 2>&1; src=$?
 wait $sa; wait $sb; rcb=$?
 n=$(cat "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l)
@@ -177,19 +187,268 @@ run start t16 > "$root/out" 2>&1
 check "시작 실패 뒤 stop을 안내한다" "$(grep -q 'robots.sh stop' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
-# 17. 정지 표시가 이 시작보다 옛것일 때만 지우고 출발한다. 시각이 같거나 새것이면 출발하지 않고 표시를 남긴다
+# 17. 이 시작보다 옛 정지 기록은 무시하고 출발한다. 같거나 새 정지 기록이 있으면 출발하지 않는다. 어느 쪽도 기록을 지우지 않는다
 setup
-for h in "${H[@]}"; do touch -d '1 hour ago' "$root/$h/nav2fleet_real/logs/estop.flag"; done
+for h in "${H[@]}"; do echo 1 > "$root/$h/nav2fleet_real/logs/estop.log"; done
 run start t17a > /dev/null 2>&1; rc=$?
-check "옛 정지 표시는 지우고 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
+left=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
+check "옛 정지 기록은 무시하고 출발하며 기록을 지우지 않는다(rc $rc, 기록 $left줄)" "$([ $rc = 0 ] && ! none_started && [ "$left" = 3 ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup
-for h in "${H[@]}"; do touch -d '1 hour' "$root/$h/nav2fleet_real/logs/estop.flag"; done
-run start t17b > "$root/out" 2>&1; rc=$?
-left=$(ls "$root"/robot-*/nav2fleet_real/logs/estop.flag 2>/dev/null | wc -l)
-junk=$(ls "$root"/robot-*/nav2fleet_real/logs/ 2>/dev/null | grep -c 'start_req')
-check "옛것이 아닌 정지 표시면 출발하지 않고 표시를 남긴다(rc $rc, 표시 $left대, 남은 요청 파일 $junk)" \
-  "$([ $rc != 0 ] && none_started && [ "$left" = 3 ] && [ "$junk" = 0 ] && echo 0 || echo 1)"
+for h in "${H[@]}"; do echo 4000000000000000000 > "$root/$h/nav2fleet_real/logs/estop.log"; done
+PARALLEL=1 run start t17b > "$root/out" 2>&1; rc=$?
+left=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | wc -l)
+check "더 새 정지 기록이 있으면 출발하지 않고 기록을 남긴다(rc $rc, 기록 $left줄)"   "$([ $rc != 0 ] && none_started && [ "$left" = 3 ] && [ "$(grep -c '출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+
+# 20. 결함 1: 정지보다 먼저 내렸지만 로봇에 늦게 닿은 시작은 정지 뒤에 출발하지 않는다
+#     (시작을 먼저 부르고 0.3 s 뒤 정지를 부르는데, 시작 명령만 1.5 s 늦게 닿게 한다)
+late() { awk -v t="$1" '$1 > t' "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l; }
+setup
+PARALLEL=1 FAKE_START_ARRIVE=1.5 run start t20 > "$root/out20" 2>&1 & sp=$!
+sleep 0.3; st=$(date +%s.%N); run stop > /dev/null 2>&1; src=$?
+wait $sp; rc=$?; l=$(late "$st")
+check "먼저 부른 시작이 정지 뒤에 닿아도 출발 안 함(정지 뒤 출발 $l대, start rc $rc, stop rc $src)" \
+  "$([ "$l" = 0 ] && [ $rc != 0 ] && [ $src = 0 ] && none_started && [ "$(grep -c '출발하지 않음' "$root/out20")" = 3 ] && echo 0 || echo 1)"
+# 정지를 부른 뒤에 부른 시작은 새 시작이라 출발한다
+run start t20b > /dev/null 2>&1; rc=$?
+check "정지 뒤에 부른 시작은 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 가짜 flock · date: FAKE_FLOCK_SYNC가 있으면 시작의 잠금 기다리기("flock 8")만 시험이 풀어 줄 때까지 붙잡는다(정지의 "flock -w"는 그대로).
+# FAKE_DATE_BAD가 있으면 date가 숫자가 아닌 것을 낸다
+cat > "$root/bin/flock" <<'EOF'
+#!/usr/bin/env bash
+[ -n "${FAKE_FLOCK_FAIL:-}" ] && [ "$1" = -w ] && exit 1   # 정지의 잠금 기다리기 시간 초과를 흉내
+if [ -n "${FAKE_FLOCK_SYNC:-}" ] && [ "$1" = 8 ]; then
+  touch logs/flock_waiting; for _ in $(seq 400); do [ -e logs/flock_go ] && break; sleep 0.05; done
+  [ -e logs/flock_go ] || touch logs/flock_timeout
+fi
+exec /usr/bin/flock "$@"
+EOF
+cat > "$root/bin/date" <<'EOF'
+#!/usr/bin/env bash
+[ -n "${FAKE_DATE_BAD:-}" ] && { echo oops; exit 0; }
+exec /bin/date "$@"
+EOF
+chmod +x "$root/bin/flock" "$root/bin/date"
+all_have() { local h; for h in "${H[@]}"; do [ -e "$root/$h/nav2fleet_real/logs/$1" ] || return 1; done; }
+wait_all() { local i; for i in $(seq 100); do all_have "$1" && return 0; sleep 0.1; done; return 1; }
+trun() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" timeout "$1" bash "$target" "${@:2}"; }
+logs_of() { local h; for h in "${H[@]}"; do echo "$root/$h/nav2fleet_real/logs"; done; }
+
+# 21. start가 잠금을 기다리는 동안 stop이 기록을 남기고 끝나면, 그 start는 기록을 보고 출발하지 않는다
+#     (가짜 flock이 start를 잠금 앞에서 붙잡고, 시험이 "붙잡힘"을 확인한 뒤에만 stop을 부르고 start를 푼다. sleep에 기대지 않음)
+setup
+export FAKE_FLOCK_SYNC=1
+PARALLEL=1 run start t21 > "$root/out21" 2>&1 & s=$!
+wait_all flock_waiting; w=$?
+run stop > /dev/null 2>&1; src=$?
+recs=$(cat "$root"/robot-*/nav2fleet_real/logs/estop.log 2>/dev/null | grep -c .)   # 빈 줄 말고 기록 줄
+for h in "${H[@]}"; do touch "$root/$h/nav2fleet_real/logs/flock_go"; done
+wait $s; rc=$?; unset FAKE_FLOCK_SYNC
+tmo=$(ls "$root"/robot-*/nav2fleet_real/logs/flock_timeout 2>/dev/null | wc -l)
+n=$(cat "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l)
+check "잠금 대기 중 stop이 기록을 남기면 start가 출발 안 함(붙잡힘 $w, 기록 $recs줄, stop rc $src, start rc $rc, 대기 시간 초과 $tmo대, start.sh $n번)" \
+  "$([ $w = 0 ] && [ "$tmo" = 0 ] && [ "$recs" = 3 ] && [ $src = 0 ] && [ $rc != 0 ] && [ "$n" = 0 ] && none_started \
+     && [ "$(grep -c '이 시작보다 새 정지 기록' "$root/out21")" = 3 ] && echo 0 || echo 1)"
+
+# 22. date가 숫자를 못 내면 start · stop 모두 로봇에 닿지 않고 2로 끝난다
+setup
+FAKE_DATE_BAD=1 run start t22 > "$root/out" 2>&1; rc=$?
+check "date 실패에 start가 2로 끝난다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+FAKE_DATE_BAD=1 run stop > "$root/out" 2>&1; rc=$?
+check "date 실패에 stop이 2로 끝난다(rc $rc, stop.sh $(called)대)" "$([ $rc = 2 ] && [ "$(called)" = 0 ] && echo 0 || echo 1)"
+
+# 23. 정지 기록 경로가 보통 파일이 아니거나(디렉터리 · FIFO) 열리지 않으면 정지가 있는 것으로 보고 출발하지 않는다(막히지도 않는다)
+for kind in dir fifo noperm; do
+  [ $kind = noperm ] && [ "$(id -u)" = 0 ] && continue
+  setup
+  for d in $(logs_of); do
+    case $kind in dir) mkdir "$d/estop.log" ;; fifo) mkfifo "$d/estop.log" ;; noperm) : > "$d/estop.log"; chmod 000 "$d/estop.log" ;; esac
+  done
+  PARALLEL=1 trun 15 start t23 > "$root/out" 2>&1; rc=$?
+  n=$(cat "$root"/robot-*/nav2fleet_real/logs/start_count 2>/dev/null | wc -l)
+  check "정지 기록이 $kind면 start.sh를 한 번도 부르지 않고 정지 기록 때문이라고 알린다(rc $rc, 124면 막힘, start.sh $n번)"     "$([ $rc != 0 ] && [ $rc != 124 ] && none_started && [ "$n" = 0 ] && ! all_have start_ran        && [ "$(grep -c '이 시작보다 새 정지 기록이 있어 출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+done
+
+# 24. 정지 기록 경로가 읽는 쪽 없는 FIFO여도 stop은 막히지 않고 바로 stop.sh에 닿는다(기록은 못 남기므로 실패로 알린다)
+setup
+for d in $(logs_of); do mkfifo "$d/estop.log"; done
+trun 8 stop > "$root/out" 2>&1; rc=$?
+check "FIFO 정지 기록에도 stop이 제때 끝나고 세 대에 stop.sh가 닿는다(rc $rc, 124면 막힘, stop.sh $(called)대)" \
+  "$([ $rc = 1 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+
+# 26. 정지 기록 자리가 심볼릭 링크면(보통 파일을 가리켜도) 덧붙이지 않고 실패로 알리며 바로 내린다
+setup
+for d in $(logs_of); do : > "$d/real_target"; ln -s real_target "$d/estop.log"; done
+trun 8 stop > "$root/out" 2>&1; rc=$?
+grown=$(cat "$root"/robot-*/nav2fleet_real/logs/real_target 2>/dev/null | wc -c)   # 줄바꿈 없이 덧붙어도 잡게 바이트로 센다
+check "심볼릭 링크 정지 기록에는 덧붙이지 않고 알린다(rc $rc, 대상 $grown바이트, stop.sh $(called)대)"   "$([ $rc = 1 ] && [ "$grown" = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+
+# 27. 정지의 잠금 기다리기가 시간 초과로 실패하면 stop은 0이 아닌 값으로 돌아오지만 첫 stop.sh는 이미 닿았다
+setup
+FAKE_FLOCK_FAIL=1 run stop > "$root/out" 2>&1; rc=$?
+check "잠금 시간 초과면 stop이 실패로 돌아온다(rc $rc, stop.sh $(called)대)" "$([ $rc != 0 ] && [ "$(called)" -ge 3 ] && echo 0 || echo 1)"
+
+# 28. 정지 기록 끝에 줄바꿈 없는 줄(쓰다 끊긴 줄)이 있어도 새 정지 시각이 그 줄에 붙지 않는다:
+#     정지보다 먼저 불렀지만 늦게 닿은 시작은 출발하지 않고, 끊긴 줄은 그대로 남는다
+for part in x 17; do
+  setup
+  for d in $(logs_of); do printf %s "$part" > "$d/estop.log"; done
+  PARALLEL=1 FAKE_START_ARRIVE=1.5 run start t28 > "$root/out28" 2>&1 & sp=$!
+  sleep 0.3; st=$(date +%s.%N); run stop > /dev/null 2>&1; src=$?
+  wait $sp; rc=$?; l=$(late "$st")
+  kept=$(for d in $(logs_of); do head -n 1 "$d/estop.log"; done | grep -cxF "$part")
+  check "끊긴 줄($part) 뒤 정지에도 늦게 닿은 시작이 출발 안 함(정지 뒤 출발 $l대, start rc $rc, stop rc $src, 끊긴 줄 그대로 $kept대)" \
+    "$([ "$l" = 0 ] && [ $rc != 0 ] && [ $src = 0 ] && none_started && [ "$kept" = 3 ] \
+       && [ "$(grep -c '출발하지 않음' "$root/out28")" = 3 ] && echo 0 || echo 1)"
+done
+
+# 29. 읽는 쪽은 빈 줄을 견딘다: 빈 줄 사이에 새 정지 기록이 있으면 출발하지 않고, 옛 기록뿐이면 출발한다
+setup
+for d in $(logs_of); do printf '\n\n4000000000000000000\n\n' > "$d/estop.log"; done
+PARALLEL=1 run start t29a > "$root/out" 2>&1; rc=$?
+check "빈 줄 사이의 새 정지 기록에 출발 안 함(rc $rc)" \
+  "$([ $rc != 0 ] && none_started && [ "$(grep -c '출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+setup
+for d in $(logs_of); do printf '\n1\n\n' > "$d/estop.log"; done
+run start t29b > /dev/null 2>&1; rc=$?
+check "빈 줄과 옛 정지 기록뿐이면 출발한다(rc $rc)" "$([ $rc = 0 ] && ! none_started && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 30. 정지 기록의 마지막 줄이 이 시작 이후 시각이고 줄바꿈이 없어도 읽어서 출발하지 않는다
+setup
+for d in $(logs_of); do printf '1\n4000000000000000000' > "$d/estop.log"; done
+PARALLEL=1 run start t30 > "$root/out" 2>&1; rc=$?
+check "줄바꿈 없는 마지막 줄의 새 정지 기록에 출발 안 함(rc $rc)" \
+  "$([ $rc != 0 ] && none_started && [ "$(grep -c '출발하지 않음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 25. start.sh가 실패하면 올라온 것을 내리고(stop.sh) 실패로 끝난다
+setup; touch "$k2/fail_start"
+run start t25 > "$root/out" 2>&1; rc=$?
+check "start.sh 실패 뒤 그 로봇의 stop.sh · bag 정지가 불리고 띄운 것이 정리된다(rc $rc)"   "$([ $rc != 0 ] && [ -e "$k2/logs/stop_called" ] && [ -e "$k2/logs/bag_stop_called" ] && [ ! -e "$k2/logs/started" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 31. 기본 start는 한 대씩: 청소 pode2(P-1) → pode1 → pode3, 앞 로봇이 IDLE이 된 뒤에 다음을 켠다(pode2는 처음에 STARTING)
+setup; echo STARTING > "$root/state_pode2"
+( sleep 1; echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+run start t31 > "$root/out" 2>&1; rc=$?
+got=$(grep -E '^(start|idle) ' "$root/order" | uniq | tr '\n' ',')
+check "start가 한 대씩 IDLE을 기다려 순서대로 켠다(rc $rc, $got)" \
+  "$([ $rc = 0 ] && [ "$got" = 'start pode2,idle pode2,start pode1,idle pode1,start pode3,idle pode3,' ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 32. 앞 로봇이 시간 안에 IDLE이 안 되면 뒤 로봇은 켜지 않고 0이 아닌 값으로 끝나며, 켠 로봇은 그대로 둔다
+setup; echo STARTING > "$root/state_pode2"
+IDLE_TIMEOUT=2 run start t32 > "$root/out" 2>&1; rc=$?
+check "IDLE 시간 초과면 뒤 로봇을 안 켜고 실패하며 앞 로봇은 그대로(rc $rc)" \
+  "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && [ ! -e "$root/robot-c/nav2fleet_real/logs/started" ] \
+     && grep -q '그대로' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 33. 순서 대기 중 stop하면 남은 로봇은 켜지지 않는다(앞 로봇이 나중에 IDLE이 되어도)
+setup; echo STARTING > "$root/state_pode2"
+IDLE_TIMEOUT=20 run start t33 > "$root/out33" 2>&1 & sp=$!
+sleep 1.5; run stop > /dev/null 2>&1; src=$?
+echo IDLE > "$root/state_pode2"; wait $sp; rc=$?
+check "순서 대기 중 비상 정지 뒤 남은 로봇은 안 켬(start rc $rc, stop rc $src)" \
+  "$([ $rc != 0 ] && [ $src = 0 ] && none_started && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 34. 한 대씩 켤 때 ros2가 없으면(pc_env.sh를 안 한 터미널) 아무 로봇도 켜지 않고 바로 2로 끝난다
+setup; mkdir -p "$root/bin_noros"; ln -sf "$root/bin/ssh" "$root/bin_noros/ssh"
+PATH="$root/bin_noros:/usr/bin:/bin" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 IDLE_TIMEOUT=2 bash "$target" start t34 > "$root/out" 2>&1; rc=$?
+check "ros2가 없으면 켜기 전에 멈춘다(rc $rc)" \
+  "$([ $rc = 2 ] && none_started && [ ! -e "$root/order" ] && grep -q 'pc_env.sh' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 35. 앞 로봇의 정지 기록을 확인하는 ssh가 실패하면(기록이 있는지 모름) 다음 로봇을 켜지 않는다
+setup
+mkdir -p "$root/bin35"; ln -sf "$root/bin/ros2" "$root/bin35/ros2"
+cat > "$root/bin35/ssh" <<'EOS'
+#!/usr/bin/env bash
+host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
+# pode2(robot-b)가 IDLE이 된 뒤의 정지 기록 확인만 실패시킨다(시작 · 정지 명령은 start.gate를 쓴다)
+if [ "$h" = robot-b ] && [[ $cmd == *estop.log* ]] && [[ $cmd != *start.gate* ]] && grep -q 'idle pode2' "$FAKE_ROOT/order" 2>/dev/null; then
+  echo "estop_check_failed $h" >> "$FAKE_ROOT/order"; echo "ssh: connect to host $h: Connection timed out" >&2; exit 255; fi
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST bash -c "$cmd"
+EOS
+chmod +x "$root/bin35/ssh"
+PATH="$root/bin35:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 IDLE_TIMEOUT=5 bash "$target" start t35 > "$root/out" 2>&1; rc=$?
+check "정지 기록 확인 ssh가 실패하면 다음 로봇을 안 켬(rc $rc)" \
+  "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && ! grep -q 'start pode1' "$root/order" \
+     && grep -q '^idle pode2' "$root/order" && grep -q '^estop_check_failed robot-b' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 36. 앞 로봇의 logs 폴더를 읽을 수 없으면(정지 기록이 있는지 모름) 다음 로봇을 켜지 않는다
+setup; echo STARTING > "$root/state_pode2"
+( sleep 1; chmod 000 "$k2/logs"; echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+IDLE_TIMEOUT=8 run start t36 > "$root/out" 2>&1; rc=$?
+chmod 755 "$k2/logs"
+check "앞 로봇 logs를 읽지 못하면 다음 로봇을 안 켬(rc $rc)" \
+  "$([ $rc != 0 ] && grep -q '^idle pode2' "$root/order" && ! grep -q 'start pode1' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 37. 앞 로봇에 이 시작 뒤의 정지 기록이 있으면(다음 로봇에는 정지가 닿지 않았어도) 다음 로봇을 켜지 않는다
+setup; echo STARTING > "$root/state_pode2"
+( sleep 1; printf '\n%s\n' "$(date +%s%N)" >> "$k2/logs/estop.log"; echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+IDLE_TIMEOUT=8 run start t37 > "$root/out" 2>&1; rc=$?
+check "앞 로봇의 새 정지 기록을 보면 다음 로봇을 안 켬(rc $rc)" \
+  "$([ $rc != 0 ] && grep -q '^idle pode2' "$root/order" && ! grep -q 'start pode1' "$root/order" && grep -q '정지 기록이 있거나' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 38. PARALLEL=1이면 예전처럼 동시에 켜고 상태를 보지 않는다(start.sh 1.5 s 셋이 겹쳐 3 s 안에 끝남)
+setup
+s0=$(date +%s%N); PARALLEL=1 FAKE_START_DELAY=1.5 run start t38 > "$root/out" 2>&1; rc=$?; ms=$(( ($(date +%s%N) - s0) / 1000000 ))
+check "PARALLEL=1은 세 대를 상태 확인 없이 동시에 켠다(rc $rc, ${ms} ms)" \
+  "$([ $rc = 0 ] && [ "$(grep -c '^start ' "$root/order")" = 3 ] && ! grep -q '^idle ' "$root/order" && [ "$ms" -lt 3000 ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 39. 앞 로봇의 정지 기록이 보통 파일이 아니거나 열리지 않으면(디렉터리 · FIFO · 권한 없음) 다음 로봇을 켜지 않는다(막히지도 않는다)
+for kind in dir fifo noperm; do
+  [ $kind = noperm ] && [ "$(id -u)" = 0 ] && continue
+  setup; echo STARTING > "$root/state_pode2"
+  ( sleep 1; case $kind in dir) mkdir "$k2/logs/estop.log" ;; fifo) mkfifo "$k2/logs/estop.log" ;; noperm) : > "$k2/logs/estop.log"; chmod 000 "$k2/logs/estop.log" ;; esac
+    echo IDLE > "$root/state_pode2" ) > /dev/null 2>&1 &
+  IDLE_TIMEOUT=8 trun 20 start t39 > "$root/out" 2>&1; rc=$?
+  check "앞 로봇 정지 기록이 $kind면 다음 로봇을 안 켬(rc $rc, 124면 막힘)" \
+    "$([ $rc != 0 ] && [ $rc != 124 ] && grep -q '^idle pode2' "$root/order" && ! grep -q 'start pode1' "$root/order" && grep -q '정지 기록이 있거나' "$root/out" && echo 0 || echo 1)"
+  chmod -R u+rwx "$k2/logs" 2>/dev/null; rm -rf "$k2/logs/estop.log"
+  run stop > /dev/null 2>&1
+done
+
+# 40. 정지가 첫 로봇에만 닿아도(둘째 로봇이 켜진 뒤) 셋째 로봇은 켜지 않는다: 켠 로봇을 모두 본다
+setup; echo STARTING > "$root/state_pode1"
+( for _ in $(seq 50); do grep -q 'start pode1' "$root/order" 2>/dev/null && break; sleep 0.1; done
+  printf '\n%s' "$(date +%s%N)" >> "$k2/logs/estop.log"; echo IDLE > "$root/state_pode1" ) > /dev/null 2>&1 &
+IDLE_TIMEOUT=8 run start t40 > "$root/out" 2>&1; rc=$?
+check "첫 로봇에만 남은 새 정지 기록(줄바꿈 없음)에도 셋째 로봇을 안 켬(rc $rc)" \
+  "$([ $rc != 0 ] && grep -q '^idle pode1' "$root/order" && ! grep -q 'start pode3' "$root/order" && grep -q 'pode2에 이 시작 뒤의 정지 기록' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 41~43. LOC_TRUST: 0이면 로봇 start.sh 명령에 LOC_TRUST=0을 붙이고, 없으면 붙이지 않는다. 그 밖의 값은 아무 로봇도 켜지 않는다
+lt() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/loc_trust" 2>/dev/null || echo none) "; done; echo "${out% }"; }
+setup; run start t41 > "$root/out" 2>&1; rc=$?
+check "LOC_TRUST가 없으면 로봇에 넘기지 않는다(rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "unset unset unset" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; LOC_TRUST=0 run start t42 > "$root/out" 2>&1; rc=$?
+check "LOC_TRUST=0을 세 로봇 start.sh에 넘긴다(한 대씩, rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "0 0 0" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; PARALLEL=1 LOC_TRUST=0 run start t42b > "$root/out" 2>&1; rc=$?
+check "LOC_TRUST=0을 세 로봇 start.sh에 넘긴다(PARALLEL=1, rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "0 0 0" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+for bad in yes 2 false " 0"; do
+  setup; LOC_TRUST=$bad run start t43 > "$root/out" 2>&1; rc=$?
+  check "잘못된 LOC_TRUST('$bad')는 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+done
+# 설정 파일의 LOC_TRUST보다 명령행이 앞선다(conf.sh: 환경에 준 값이 이긴다)
+printf 'LOC_TRUST=1\n' > "$root/lt.conf"
+setup; LOC_TRUST=0 PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/lt.conf" HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t43c > "$root/out" 2>&1; rc=$?
+check "설정 파일 LOC_TRUST=1보다 명령행 LOC_TRUST=0이 앞선다(rc $rc, $(lt))" "$([ $rc = 0 ] && [ "$(lt)" = "0 0 0" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
+check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh

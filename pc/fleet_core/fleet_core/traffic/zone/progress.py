@@ -13,6 +13,7 @@ from fleet_core.traffic.mission import (
     NOT_PLACEABLE,
     OUT_OF_SERVICE,
     PARKED,
+    ROBOT_ERROR,
     SELF_RECOVERING,
 )
 
@@ -29,7 +30,7 @@ def release_gap(p) -> float:
 # ---- 상태 보고 받아 배치, 복구, 추적으로 나누기 ----
 class Progress:
     def on_robot_state(self, robot, x, y, yaw, state, battery=0.0, obstacle=None,
-                       local_yield="") -> None:
+                       local_yield="", detail="") -> None:
         m = self._robots.get(robot)
         if m is None:
             return
@@ -57,8 +58,10 @@ class Progress:
             self._settle_lost(m, now, state)  # 들은 그 순간 정한다. 통신이 끊겼던 로봇은 복구가 끝낸다
         if m.health.fault == OUT_OF_SERVICE:
             return
+        self._fail_on_error(m, state, detail)
         if not m.placed:
             self._place(m)
+            self._fail_on_error(m, state, detail)  # 이 보고로 올랐으면 바로 본다
         elif m.health.comm == COMM_LOST:
             self._begin_recovery(m)
         elif not m.health.fault and not m.health.comm and robot in self._cleaners:
@@ -72,6 +75,11 @@ class Progress:
                 self._watch_blocked(m, now)
         elif m.health.fault == ERROR and not m.health.comm and m.goal is None:
             self._return_unreached(m)
+
+    # ---- 지도에 오른 로봇이 ERROR를 처음 보고하면 격리한다. 격리 뒤의 ERROR 보고는 다시 세지 않는다 (RQ-F3) ----
+    def _fail_on_error(self, m, state: str, detail: str) -> None:
+        if state == ERROR and m.placed and not m.health.fault:
+            self._fail(m, ROBOT_ERROR, detail)
 
     # ---- 지나간 edge만큼 route 진행 ----
     def _track(self, m) -> None:
@@ -118,7 +126,7 @@ class Progress:
         zones, nodes = self._still_needed(m) if keep_route else (set(), set())
         if m.phase == AT_STATION and m.node in site.nodes and not p.zone_clear_m:
             (x, y), gap = site.node_pose(m.node), p.footprint_radius_m + m.dock_error_m
-        elif (m.node in site.nodes and not p.zone_clear_m
+        elif (m.node in site.nodes and not p.zone_clear_m and not self._leaving(m)
               and self._gap(m, m.node) <= p.release_margin_m):
             (x, y), gap = site.node_pose(m.node), release_gap(p)
         else:
@@ -135,6 +143,12 @@ class Progress:
             if self._counted(m, NODE_KEY + node, clear):
                 grants.release_node(m.name, node)
         return released
+
+    # 허락받은 다음 edge가 남았으면 노드를 떠나는 중으로 본다(애매하면 보고 위치로 잰다)
+    @staticmethod
+    def _leaving(m) -> bool:
+        route = m.route
+        return route is not None and route.done < route.granted
 
     def _in_bay(self, m, node: str) -> bool:
         apart = math.dist(self.site.node_pose(m.node), self.site.node_pose(node))

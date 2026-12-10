@@ -6,7 +6,7 @@ if [ -n "${CONF:-}" ] && [ ! -e "$_tc_conf" ]; then
   echo "conf.sh: 설정 파일이 없다: $_tc_conf"; return 2
 fi
 if [ -f "$_tc_conf" ]; then
-  _tc_keep=$(for _v in HOSTS CLEANER ROBOTS OUT NAV2FLEET_WS_SETUP CLEAN_MAX_LAPS; do
+  _tc_keep=$(for _v in HOSTS CLEANER ROBOTS OUT NAV2FLEET_WS_SETUP CLEAN_MAX_LAPS LOC_TRUST; do
     [ -n "${!_v+x}" ] && printf '%s=%q\n' "$_v" "${!_v}"; done)
   # shellcheck disable=SC1090
   source "$_tc_conf" || { echo "conf.sh: 설정 파일을 못 읽음: $_tc_conf"; return 2; }

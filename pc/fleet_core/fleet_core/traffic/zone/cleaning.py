@@ -93,6 +93,7 @@ class CleanJob:
     back_nav: bool = False
     not_home_warned: bool = False
     laps_end_noted: bool = False
+    work_wait_noted: bool = False
     # 비키기(4-6): 비켜 준 운반 로봇, 처음 만난 시각, 집 자리 피난, 막힘 경고
     yield_for: str = ""
     escape_from: str = ""  # 비킬 곳이 없어 집으로 갈 때 피하는 운반 로봇
@@ -338,15 +339,9 @@ class Cleaning:
         limit = self.params.clean_max_laps
         return limit > 0 and job.lap >= limit
 
-    def _clean_start_lap(self, m, job, now: float) -> bool:
+    def _clean_placed(self, m, job) -> bool:
+        """집 자리나 청소 격자 위에 있다. 아니면 CLEAN_NOT_HOME을 한 번 알리고 False."""
         plan = self._clean_plan
-        if self.params.clean_wait_run_mode and not self._run_mode_seen:
-            return False
-        if self._clean_laps_done(job):
-            if not job.laps_end_noted:
-                job.laps_end_noted = True
-                self._event("INFO", "CLEAN_LAPS_END", f"{job.lap} laps done, stays at {job.home}", m.name)
-            return False
         at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
         cell = plan.grid.cell((m.x, m.y))
         on_grid = cell is not None and plan.free[cell[1], cell[0]]
@@ -356,6 +351,28 @@ class Cleaning:
                 self._event("WARN", "CLEAN_NOT_HOME", f"at ({m.x:.2f}, {m.y:.2f}), neither at "
                             f"{job.home} nor on the clean grid, waits", m.name)
             return False
+        return True
+
+    def _clean_start_lap(self, m, job, now: float) -> bool:
+        plan = self._clean_plan
+        if self.params.clean_wait_run_mode and not self._run_mode_seen:
+            return False
+        if self.params.clean_wait_first_order and not self._work_seen:
+            if not self._clean_placed(m, job):
+                return False
+            if not job.work_wait_noted:
+                job.work_wait_noted = True
+                self._event("INFO", "CLEAN_WAIT_ORDER", f"waits at {job.home} for the first order",
+                            m.name)
+            return False
+        if self._clean_laps_done(job):
+            if not job.laps_end_noted:
+                job.laps_end_noted = True
+                self._event("INFO", "CLEAN_LAPS_END", f"{job.lap} laps done, stays at {job.home}", m.name)
+            return False
+        if not self._clean_placed(m, job):
+            return False
+        at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
         job.lap += 1
         job.lap_since = now
         # 지난 바퀴에 우회로 못 쓴 구간은 짧은 줄로 뒤에 붙인다
@@ -869,8 +886,8 @@ class Cleaning:
     def _clean_make_way(self, m, other, why: str) -> bool:
         """청소 로봇 m을 운반 로봇 other의 길에서 비키게 한다. 비켰거나 비키러 가면 True."""
         job, now, p = self._cleaners[m.name], self._clock(), self.params
-        if not self.running or not m.available or self._localizing(m):
-            return False
+        if not self.running or not m.available or m.mode_wait or self._localizing(m):
+            return False  # 모드가 맞기 전 청소 로봇에는 비킬 goal도 내지 않는다 (RQ-F2)
         if job.stage not in (LINES, BACK, EDGE):
             return False
         if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
@@ -1370,6 +1387,8 @@ class Cleaning:
 
     # ---- 보내기 ----
     def _clean_send(self, m, job, leg) -> None:
+        if m.mode_wait:
+            return  # 모드가 맞기 전에는 청소 goal을 내지 않는다. 맞은 뒤 다음 차례에 다시 고른다 (RQ-F2)
         goal_id = self._next_goal_id()
         self._tuck_drop(job)
         if leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:
@@ -1575,8 +1594,8 @@ class Cleaning:
             # 보고만 잠시 남은 것(hold): 진행점이 나아갔으니 기다림을 끝낸다
             job.blocked_since, job.blocked_at = now, s
             return
-        if now - job.blocked_since < self.params.clean_blocked_s:
-            return
+        if now - job.blocked_since < self.params.clean_blocked_s or m.mode_wait:
+            return  # 모드가 맞기 전에는 우회 goal을 내지 않고 그대로 기다린다 (RQ-F2)
         self._clean_cancel(m, job)
         why = f"blocked for {self.params.clean_blocked_s:.0f} s"
         if leg.kind == LINE:

@@ -6,6 +6,7 @@ heartbeat 끊김. 피드백은 같은 값이 이어지면 하나로 묶어 순�
 일부러 다른 점은 KNOWN_DIFFERENCES에 두고 시험으로 못 박는다.
 """
 import math
+import threading
 import time
 
 import pytest
@@ -19,7 +20,7 @@ from conftest import CONTRACT, Harness, wait_until  # noqa: E402
 from fleet_core.traffic.site import load_site  # noqa: E402
 from fleet_interfaces.action import Dock, MoveTo, Retreat  # noqa: E402
 from fleet_interfaces.msg import RobotState, Segment  # noqa: E402
-from fleet_interfaces.srv import CheckClear  # noqa: E402
+from fleet_interfaces.srv import CheckClear, SetMode  # noqa: E402
 from geometry_msgs.msg import Point, Pose, Pose2D, PoseStamped  # noqa: E402
 from pode_fsm.contract import load_contract, to_ros_qos  # noqa: E402
 from rclpy.action import ActionClient  # noqa: E402
@@ -111,36 +112,64 @@ def retreat_goal(distance, speed, *nodes):
 
 
 # ---- 관제 흉내 ----
+def stamp_s(msg):
+    """로봇이 상태를 만든 때(로봇 시계). 받은 때는 부하에 따라 늦는다."""
+    return msg.stamp.sec + msg.stamp.nanosec * 1e-9
+
+
 class Fleet(Node):
     def __init__(self, beat_hz=0.0):
         super().__init__("no_motion_probe")
         self.states: list[tuple[float, RobotState]] = []
+        # 받는 쪽이 늦게 깨어도 상태를 잃지 않게 큐를 깊게(best_effort는 그대로)
+        qos = to_ros_qos(C.qos("robot_state"))
+        qos.depth = 500
         self.create_subscription(RobotState, C.name("robot_state", pode="pode1"),
-                                 lambda m: self.states.append((time.monotonic(), m)),
-                                 to_ros_qos(C.qos("robot_state")))
+                                 lambda m: self.states.append((time.monotonic(), m)), qos)
         self.move = ActionClient(self, MoveTo, C.name("move_to", pode="pode1"))
         self.dock = ActionClient(self, Dock, C.name("dock", pode="pode1"))
         self.retreat = ActionClient(self, Retreat, C.name("retreat", pode="pode1"))
         self.check = self.create_client(CheckClear, C.name("check_clear", pode="pode1"))
+        self._mode = self.create_client(SetMode, C.name("robot_set_mode", robot="pode1"))
         self._beat = self.create_publisher(Header, C.name("heartbeat"),
                                            to_ros_qos(C.qos("heartbeat")))
         self.beating = beat_hz > 0
         self.last_beat = 0.0
+        self._beat_lock = threading.Lock()
         if beat_hz > 0:
             self.create_timer(1.0 / beat_hz, self._send_beat)
 
+    def now(self):
+        """로봇 상태 stamp와 같은 시계(같은 PC의 ROS 시계)."""
+        return self.get_clock().now().nanoseconds * 1e-9
+
     def _send_beat(self):
-        if self.beating:
-            self._beat.publish(Header(frame_id="fleet_manager"))
-            self.last_beat = time.monotonic()
+        with self._beat_lock:
+            if self.beating:
+                stamp = self.get_clock().now()
+                self._beat.publish(Header(frame_id="fleet_manager", stamp=stamp.to_msg()))
+                self.last_beat = stamp.nanoseconds * 1e-9
+
+    def stop_beating(self):
+        """끊고 마지막으로 보낸 때. 보내는 중인 박동과 엇갈리지 않게 잠근다."""
+        with self._beat_lock:
+            self.beating = False
+            return self.last_beat
 
     def ready(self):
         return all(c.wait_for_server(10.0) for c in (self.move, self.dock, self.retreat))
 
+    def set_mode(self, mode):
+        """관제처럼 목표 전에 운영 모드를 보낸다(IR-72). 받았는지 돌려준다."""
+        assert self._mode.wait_for_service(10.0)
+        fut = self._mode.call_async(SetMode.Request(request_id=f"probe-{mode}", mode=mode))
+        assert wait_until(fut.done, 5.0)
+        return fut.result().accepted
+
     def send(self, goal, client=None):
         """보내고 (핸들, 피드백 목록, 보내기 직전 시각)."""
         feedback = []
-        t0 = time.monotonic()
+        t0 = self.now()
         fut = (client or self.move).send_goal_async(
             goal, feedback_callback=lambda m: feedback.append(m.feedback))
         assert wait_until(fut.done, 5.0), "goal not answered"
@@ -156,10 +185,26 @@ class Fleet(Node):
     def last(self):
         return self.states[-1][1] if self.states else None
 
+    def stamped(self):
+        return sorted((m for _, m in list(self.states)), key=stamp_s)
+
     def states_between(self, t0, t1):
-        """t0 직전의 마지막 상태부터 t1까지."""
-        before = [m for t, m in self.states if t < t0][-1:]
-        return before + [m for t, m in self.states if t0 <= t <= t1]
+        """로봇 시계로 t0 직전의 마지막 상태부터 t1까지."""
+        seen = self.stamped()
+        before = [m for m in seen if stamp_s(m) < t0][-1:]
+        return before + [m for m in seen if t0 <= stamp_s(m) <= t1]
+
+    def wait_stamped(self, t, timeout=10.0):
+        """로봇 시계로 t 이후에 만든 상태가 올 때까지."""
+        assert wait_until(lambda: any(stamp_s(m) >= t for _, m in list(self.states)),
+                          timeout), "no state after"
+
+    def wait_moving(self, sent, goal, timeout=10.0):
+        """보낸 뒤 그 목표로 가는 상태가 올 때까지(정해진 잠 대신)."""
+        t0 = sent[2]
+        assert wait_until(lambda: any(
+            stamp_s(m) >= t0 and m.state == RobotState.STATE_MOVING and m.current_goal == goal
+            for _, m in list(self.states)), timeout), f"never moving to {goal}"
 
 
 def collapse(items):
@@ -179,9 +224,9 @@ def finish(fleet, sent, target=None):
     """한 목표의 비교 값: 결과, 묶은 피드백, 묶은 상태, 달리는 동안의 current_goal, 끝 자세."""
     handle, feedback, t0 = sent
     res = fleet.result(handle)
-    t1 = time.monotonic()
-    time.sleep(0.5)  # 끝난 뒤 상태도 본다
-    seen = fleet.states_between(t0, time.monotonic())
+    t1 = fleet.now()
+    fleet.wait_stamped(t1 + 0.5)  # 끝난 뒤 0.5 s 상태도 본다(로봇 시계)
+    seen = fleet.states_between(t0, t1 + 0.5)
     out = {"result": tuple(getattr(res, k) for k in ("success", "reason", "last_done_seq_id")
                            if hasattr(res, k)),
            "states": collapse([m.state for m in seen]),
@@ -243,6 +288,7 @@ def run(rclpy_session, tmp_path, make, steps, heartbeat_timeout_s=0.0, beat_hz=0
         make(harness, tmp_path, heartbeat_timeout_s, **over)
         fleet = harness.add(Fleet(beat_hz))
         assert fleet.ready()
+        assert fleet.set_mode("NORMAL")
         assert wait_until(lambda: (s := fleet.last()) is not None
                           and s.state == RobotState.STATE_IDLE, 10.0)
         return steps(fleet)
@@ -256,12 +302,12 @@ def zone_steps(fleet):
     out["follow"] = finish(fleet, fleet.send(follow_goal("P-1", "E-1")), "E-1")
     out["nav"] = finish(fleet, fleet.send(nav_goal("O_OUT")), "O_OUT")
     first = fleet.send(nav_goal("O_IN"))
-    time.sleep(0.3)
+    fleet.wait_moving(first, "O_IN")
     second = fleet.send(nav_goal("E-1"))
     out["replaced"] = finish(fleet, first)
     out["replacing"] = finish(fleet, second, "E-1")
     h = fleet.send(nav_goal("E-2"))
-    time.sleep(0.4)
+    fleet.wait_moving(h, "E-2")
     h[0].cancel_goal_async()
     out["canceled"] = finish(fleet, h)
     out["not_connected"] = finish(fleet, fleet.send(follow_goal("Q2", "Q1")))
@@ -283,15 +329,18 @@ def order_steps(fleet):
                                                              "O_OUT")],
         [seg(3, Segment.MODE_NAV_GOAL, "O_OUT", "O_IN")]))
     assert wait_until(lambda: any(f.waiting_at_base_end for f in first[1]), 20.0)
-    out["waiting_state"] = fleet.last().state
-    out["waiting_goal"] = fleet.last().current_goal
+    tw = fleet.now()
+    fleet.wait_stamped(tw)  # 기다린다는 피드백 뒤에 만든 상태
+    waiting = [m for m in fleet.stamped() if stamp_s(m) >= tw][0]
+    out["waiting_state"] = waiting.state
+    out["waiting_goal"] = waiting.current_goal
     second = fleet.send(order_goal([seg(3, Segment.MODE_NAV_GOAL, "O_OUT", "O_IN")],
                                    update=1, stitch="O_OUT"))
     out["superseded"] = finish(fleet, first)
     out["stitched"] = finish(fleet, second, "O_IN")
     h = fleet.send(order_goal([seg(1, Segment.MODE_NAV_GOAL, "O_IN", "E-2")],
                               order_id="pode1-2"))
-    time.sleep(0.4)
+    fleet.wait_moving(h, "E-2")
     h[0].cancel_goal_async()
     out["order_canceled"] = finish(fleet, h)
     return out
@@ -301,10 +350,13 @@ def heartbeat_steps(fleet):
     assert wait_until(lambda: fleet.last_beat > 0.0, 5.0)
     sent = fleet.send(nav_goal("E-3"))
     time.sleep(0.5)
-    fleet.beating = False
-    stopped_at = fleet.last_beat
+    stopped_at = fleet.stop_beating()
     rec = finish(fleet, sent)
-    rec["lost_after_s"] = rec["ended_at"] - stopped_at
+    # 멈춘 때: 결과를 받은 때와 끊긴 뒤 처음 MOVING이 아닌 상태의 stamp 중 이른 쪽.
+    # 둘 다 로봇이 멈춘 뒤라 늦게 받은 결과만으로 길어지지 않는다
+    stopped = [m for m in fleet.stamped()
+               if stamp_s(m) > stopped_at and m.state != RobotState.STATE_MOVING]
+    rec["lost_after_s"] = min(rec["ended_at"], stamp_s(stopped[0])) - stopped_at
     last = fleet.last()
     rec["pose"] = (last.pose.x, last.pose.y)
     time.sleep(1.5)  # 멈춘 뒤에 기다리던 일이 끝나도 자세가 바뀌지 않는다
@@ -453,7 +505,7 @@ def test_default_waits_are_two_two_and_three_seconds(rclpy_session):
                 ("dock", fleet.dock, Dock.Goal(dock_id="WORK"))):
             handle, _, t0 = fleet.send(goal, client)
             assert fleet.result(handle).success
-            out[name] = time.monotonic() - t0
+            out[name] = fleet.now() - t0
         return out
 
     took = _fsm_alone(rclpy_session, check, short=False)
@@ -493,3 +545,10 @@ def test_a_job_due_in_the_tick_that_finds_the_heartbeat_lost_ends_heartbeat_lost
     finally:
         node_mod.time.monotonic = real_monotonic
         node.destroy_node()
+
+
+def test_no_motion_skips_the_start_check_even_when_loc_trust_is_on(rclpy_session, tmp_path):
+    # 동작 없음은 라이다 · AMCL이 없다: 시작 자리 확인을 켜도 기다리지 않고 IDLE
+    state = run(rclpy_session, tmp_path, no_motion, lambda fleet: fleet.last().state,
+                loc_trust=True)
+    assert state == RobotState.STATE_IDLE

@@ -77,8 +77,8 @@ def test_callbacks_sit_in_the_core_or_the_inbox_group(node):
     timers = list(node.timers)
     assert len(timers) == 3 and all(t.callback_group is core for t in timers)
     served = [s for s in node.services if s.srv_name.startswith("/fleet/")]
-    # 관리 명령 14개: 치우기 · 다시 투입 · 운반 건 7개 · 로봇 명령 5개
-    assert len(served) == 14 and all(s.callback_group is core for s in served)
+    # 관리 명령 15개: 치우기 · 다시 투입 · 운반 건 7개 · 로봇 명령 5개 · 수동 출고 완료
+    assert len(served) == 15 and all(s.callback_group is core for s in served)
     subs = list(node.subscriptions)
     assert subs and all(s.callback_group is inbox for s in subs)
     clients = list(node.clients)
@@ -120,9 +120,11 @@ def test_drained_events_are_recorded_in_order_and_replay_the_same(tmp_path):
     finally:
         node.destroy_node()
         rclpy.shutdown()
-    assert '"in"' not in before
+    # 켜질 때 배정 닫기 · 모드 대기(RQ-F2)만 먼저 남고, 주문판은 틱에서 꺼낼 때 남는다
+    opening = [e["in"] for e in map(json.loads, before.splitlines()) if "in" in e]
+    assert opening == ["set_dispatch_gate", "set_mode_wait"]
     inputs = [e for e in map(json.loads, record.read_text(encoding="utf-8").splitlines())
-              if "in" in e]
+              if "in" in e][len(opening):]
     assert [e["in"] for e in inputs[:3]] == ["on_order_board"] * 3
     assert [e["args"][0] for e in inputs[:3]] == ["PAUSE", "RUN", "RUN"]
     assert "O-1" in json.dumps(inputs[1]["args"]) and "O-2" in json.dumps(inputs[2]["args"])

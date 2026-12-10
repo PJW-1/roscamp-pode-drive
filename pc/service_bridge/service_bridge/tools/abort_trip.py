@@ -215,7 +215,7 @@ def wait_result(base, request_id, limit_s=45.0, step_s=1.0, sleep=time.sleep, cl
         sleep(step_s)
     if accepted:
         return 3, (f"fleet은 받았으나 DB는 아직 {last_ts or 'HELD'}. 교환 중이던 건은 교환이 끝날 때까지 HELD일 수 있음 — "
-                   "잠시 뒤 --status로 다시 확인. 계속 HELD면 알림(LATE_REPORT)을 확인(설계 검토 사항 Q-28). "
+                   "잠시 뒤 --status로 다시 확인. 계속 HELD면 알림(LATE_REPORT)을 확인(설계 검토 사항 Q-29). "
                    f"request_id {request_id}. {_hint(request_id)}")
     now = f"지금 상태 {seen}" if seen else "결과를 읽지 못했습니다"
     return 3, f"결과 모름: {now}. request_id {request_id}. {_hint(request_id)}"
