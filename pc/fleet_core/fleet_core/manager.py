@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import asdict, is_dataclass
 
 from fleet_core.arm.jobs import ArmJobs
 from fleet_core.common.cancel_skip import NAV_CMD_LOST, CancelSkip
@@ -38,7 +39,7 @@ from fleet_core.manager_record import ManagerRecord
 from fleet_core.manager_route import ManagerRoute
 from fleet_core.manager_views import ManagerViews
 from fleet_core.orders.orchestrator import OrderOrchestrator
-from fleet_core.orders.validate import orders_problem, reinstate_problem
+from fleet_core.orders.validate import orders_problem, recover_problem, reinstate_problem
 from fleet_core.traffic.mission import LOCALIZING
 from fleet_core.traffic.modes import build_traffic
 
@@ -376,6 +377,30 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self.traffic.set_dispatch_open(not self._dispatch_gate)
         self.orchestrator.on_dispatch_gate(self._dispatch_gate)
         self._pump()
+
+    # ---- 다시 켠 뒤 열린 운반 건 되살리기 · 주문 리셋 (C-01) ----
+    def recover_trips(self, board_ids, trips) -> None:
+        recorded_ids = sorted(board_ids) if isinstance(board_ids, (set, frozenset)) else board_ids
+        recorded_trips = ([asdict(t) if is_dataclass(t) and not isinstance(t, type) else t
+                           for t in trips]
+                          if isinstance(trips, (list, tuple)) else trips)
+        self._input("recover_trips", recorded_ids, recorded_trips)
+        problem = checked(recover_problem, board_ids, trips)
+        if problem:
+            self._reject(f"recover_trips refused: {problem}")
+            return
+        self.orchestrator.on_recover(frozenset(board_ids), tuple(trips))
+        self._pump()
+
+    def reset_orders(self) -> None:
+        self._input("reset_orders")
+        self.orchestrator.on_reset()
+        self._pump()
+
+    def has_revived_hold(self, robot) -> bool:
+        if checked(robot_problem, robot, self.traffic.robots) or text(robot) in self.cleaners:
+            return False
+        return self.orchestrator.has_revived_hold(text(robot))
 
     # ---- 로봇 모드가 맞기 전에는 그 Pode에 새 goal을 내지 않는다 (RQ-F2, IR-72) ----
     def set_mode_wait(self, robot, waiting) -> None:

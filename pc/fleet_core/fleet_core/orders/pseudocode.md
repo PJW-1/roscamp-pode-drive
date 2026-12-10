@@ -227,7 +227,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 
 ## 6. 재시작 · 모드 전환 복구
 
-설계 C-01 4-1 · 5-2 2 · 3번(2026-12-10, C-01 ②). 몸통은 `orders/recovery.py`다. 입력은 넷이고 모두 `FleetManager._input`을 거쳐 기록 · 재생된다(조회 `has_revived_hold`만 기록하지 않음).
+설계 C-01 4-1 · 5-2 2 · 3번(2026-12-10, C-01 ②). 몸통은 `orders/recovery.py`다. 입력은 넷이다. `set_dispatch_gate` · `recover_trips` · `reset_orders`는 `FleetManager._input`을 거쳐 기록 · 재생되고, `on_basket_checked`는 기록되는 `reinstate` 안에서 불러(PR 3) 따로 공개 입력을 두지 않는다. 조회 `has_revived_hold`만 기록하지 않는다. 매니저는 `recover_trips`에서 `recover_problem`으로 모양을 검사해 틀리면 `INPUT_REJECTED`로 거절한다.
 
 - 배정 열림 `on_dispatch_gate(reasons)`(`DispatchGate`): 이유(`mode` · `recovery` · `mode_switch`)가 하나라도 있으면 열린 WORK 호출을 거두고 새로 열지 않는다. 복구 중(`recovery` · `mode_switch`)에는 관리자 버튼이 `NOT_READY`. 비면 한 번 다시 맞춘다.
 - 되살리기 `on_recover(board_ids, trips)`(`RecoverTrips`, `trips`는 브리지 열린 운반 건 목록 `OpenTripIn`):

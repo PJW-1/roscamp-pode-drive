@@ -14,7 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "pc" / "fleet_core"))
 
-from fleet_core.common.commands import OrderRecord  # noqa: E402
+from fleet_core.common.commands import OpenTripIn, OrderRecord  # noqa: E402
 from fleet_core.common.params import FleetParams  # noqa: E402
 from fleet_core.manager import FleetManager  # noqa: E402
 from fleet_core.traffic.modes import NoZoneTraffic  # noqa: E402
@@ -49,6 +49,11 @@ def _arguments(entry: dict) -> list:
         if isinstance(orders, list):  # 주문이 아니던 원소는 기록에 문자열로 남아 그대로 둔다
             orders = [OrderRecord(**o) if isinstance(o, dict) else o for o in orders]
         return [mode, orders]
+    if entry["in"] == "recover_trips":
+        ids, trips = entry["args"]
+        if isinstance(trips, list):
+            trips = [OpenTripIn(**t) if isinstance(t, dict) else t for t in trips]
+        return [ids, trips]
     return entry["args"]
 
 
