@@ -103,10 +103,15 @@ class OrderRecovery:
         로봇마다 묶인 주문 · held · asked를 비우고 담는 중(FILLING)이면 쉼으로 돌린다. basket ·
         bound · SWAPPING · outbound_goal · `_manual` · `_board`는 둔다. 새 DB 목록은 뒤이은
         on_recover가 다시 채운다.
-        팔 작업도 버린다(최종 리뷰 I1): 담기를 묻는 중 · 일시 중지 · [복구] 대기(asked fill · paused ·
-        resume_wait)면 ArmDropCmd로 목표를 취소하고 그 늦은 결과를 버리게 하며, 그 로봇과 held ·
-        FILLING이던 로봇은 ArmResetCmd로 팔 쪽 막힘 · 재시도 수 · 교환 고장 표시(swap_failed)를 지운다
-        (안 지우면 새 담기가 끝없이 ArmDeclined. swap_failed는 [강제 출고]의 교환 고장 갈래와 같이 지워짐). 교환 중(asked swap)은 asked를 두어 결과를 기다린다(다시 물으면 ArmDeclined 되풀이).
+        팔 작업도 버린다(최종 리뷰 I1). 로봇마다:
+        - 담기를 묻는 중 · 일시 중지 · [복구] 대기(asked fill · paused · resume_wait): ArmDropCmd로 팔 목표를
+          취소하고 그 늦은 결과를 버리게 한다. 리셋 뒤에는 그 담기 결과를 받을 주문이 없다.
+        - 위 로봇과 held · FILLING이던 로봇: ArmResetCmd로 팔 쪽 막힘 · 재시도 수 · 교환 고장 표시
+          (swap_failed)를 지운다. 안 지우면 되살린 뒤의 새 담기가 끝없이 ArmDeclined로 거절된다.
+          swap_failed가 지워지는 것은 [강제 출고]의 교환 고장 갈래와 같다. 그래서 교환 실패로 보류됐던
+          Pode는 리셋 뒤 팔이 교환을 다시 시도한다.
+        - 교환 중(asked swap): asked를 그대로 두어 교환 결과를 기다린다. 지우고 다시 물으면 팔이 이미
+          교환 중이라 ArmDeclined가 되풀이된다.
         낼 수 있는 출력: ArmDropCmd, ArmResetCmd, DispatchCmd, CancelDispatchCmd(_match_calls).
         """
         from fleet_core.orders.orchestrator import ASK_SWAP, FILLING

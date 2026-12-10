@@ -25,6 +25,13 @@ _SYNCING, _RUNNING = "SYNCING", "RUNNING"
 
 
 class ModeSwitch:
+    """전환 한 번의 진행을 기억한다. 새 start가 오면 앞 전환은 버리고 새로 센다.
+
+    상태: 쉼(active False) → start → [보고 대기열 기다림(waiting_queue) → resume] → 되살림 기다림 →
+    on_recovered → check가 MODE_SWITCHED를 내면 쉼. 30초 안에 못 끝나면 check가 MODE_SWITCH_INCOMPLETE를
+    한 번 내고, 그 뒤에도 끝나면 MODE_SWITCHED를 낸다.
+    """
+
     def __init__(self, limit_s: float = SWITCH_LIMIT_S, lead_s: float = CENTRAL_LEAD_S):
         self._limit_s, self._lead_s = limit_s, lead_s
         self._seq = 0
@@ -61,12 +68,14 @@ class ModeSwitch:
 
     # ---- 입력 ----
     def on_central_state(self, state: str, now: float) -> None:
+        """/central/state 하나. 직전과 같은 값(1초마다 다시 내는 것)은 버리고 바뀜만 순번을 붙여 둔다."""
         if self._states and self._states[-1][2] == state:
             return
         self._seq += 1
         self._states.append((self._seq, now, state))
 
     def on_board(self, now: float) -> None:
+        """주문 코어가 받아들인 주문판 하나. 마지막 것만 순번과 함께 둔다(central_ready가 RUNNING 뒤인지 본다)."""
         self._seq += 1
         self._board = (self._seq, now)
 
@@ -91,12 +100,18 @@ class ModeSwitch:
         self._timer_at, self._notified = now, False
 
     def on_recovered(self, epoch: int, open_trips: int) -> None:
+        """노드가 되살리기 입력을 넣은 뒤 부른다. 전환 중이고 멈춤이 아닐 때만 기록한다(켜질 때 복구는 무시)."""
         if self._active and not self._waiting_queue:
             self._recovered, self._epoch, self._open_trips = True, epoch, open_trips
 
     # ---- 판단 ----
     def central_ready(self) -> bool:
-        """이번 전환의 SYNCING 뒤 RUNNING이 있고, 그 뒤 주문판이 있다."""
+        """이번 전환의 SYNCING 뒤 RUNNING이 있고, 그 뒤 주문판이 있다.
+
+        이번 전환의 SYNCING은 보관한 바뀜 가운데 (가) 시작 뒤 · (나) 시작 lead_s 안쪽 · (다) 시작 때 이미
+        SYNCING이던 것 중 가장 이른 것이다. 그보다 앞의 순환(앞 전환의 SYNCING → RUNNING)과 그 뒤 주문판은
+        리셋 앞의 DB 상태를 보여 줄 수 있어 쓰지 않는다.
+        """
         if not self._active:
             return False
         syncing_seq = None
@@ -116,6 +131,9 @@ class ModeSwitch:
         return max((s for s, _, _ in self._states if s < self._start_seq), default=-1)
 
     def board_usable(self) -> bool:
+        """지금 온 주문판을 목록 부르기(판정용 주문판, F-1)에 넘겨도 되나.
+        전환 중이 아니면 늘 True. 보고 대기열을 기다리는 중이면 False(아직 리셋 전).
+        전환 중이면 central_ready일 때만 True. 노드는 on_board 다음에 부른다."""
         if not self._active:
             return True
         if self._waiting_queue:
@@ -123,6 +141,14 @@ class ModeSwitch:
         return self.central_ready()
 
     def check(self, now: float, dispatch_open: bool, unsettled: list[str], offline: list[str]) -> EventOut | None:
+        """틱마다 부른다. 끝났으면 MODE_SWITCHED(INFO), 시작(또는 멈춤 풀림) 뒤 limit_s를 넘겼으면
+        MODE_SWITCH_INCOMPLETE(WARN) 한 번, 아니면 None.
+
+        끝 = 되살리기가 들어감 + 배정이 열림 + 켜진 채 새 모드를 보고하지 않은 로봇(unsettled)이 없음.
+        꺼진 로봇(offline)은 끝을 막지 않고 MODE_SWITCHED에 이름만 적는다.
+        INCOMPLETE의 missing: central(이번 순환을 못 봄) · list(되살리기 전) · 못 맞춘 로봇 이름 ·
+        dispatch(다른 까닭으로 배정이 닫혀 있음).
+        """
         if not self._active or self._waiting_queue:
             return None
         if self._recovered and dispatch_open and not unsettled:

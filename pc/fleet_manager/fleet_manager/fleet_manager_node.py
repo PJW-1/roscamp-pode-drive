@@ -537,7 +537,22 @@ class FleetManagerNode(Node):
         self._push_mode_waits()
 
     # ---- 모드 전환 리셋 (C-01 ⑤ RQ-F7 · F-20) ----
+    # 시스템 모드(TEST ↔ NORMAL)가 바뀌면 central은 주문 DB를 새 모드 쪽으로 다시 맞춘다(SYNCING → RUNNING).
+    # fleet은 프로세스를 다시 켜지 않고 "켜진 직후"와 같은 상태로 돌아가 재시작 복구 길을 한 번 더 탄다.
+    #   1. _start_mode_switch: 배정을 닫는다(GATE_MODE_SWITCH). 보낼 운반 건 · 끝 상태 보고가 남았으면
+    #      경고(MODE_SWITCH_INCOMPLETE "report queue not empty") 하나를 내고 멈춘다. 남은 보고가 DB에
+    #      들어가기 전에 리셋하면 받아 올 목록이 그 보고 앞의 상태이고, 남은 보고는 옛 epoch로 나간다.
+    #   2. _reset_for_switch: 주문 코어 리셋 → 새 boot_id로 Hello → 목록 부르기 · 첫 위치를 처음부터.
+    #      Pode 주행은 그대로 둔다. 팔의 담기 작업은 주문 코어가 취소한다(orders/recovery.on_reset).
+    #   3. 새 epoch를 받으면 재시작 복구(_step_recovery)가 그대로 목록을 부르고 되살린다. 다만 목록에 묶는
+    #      주문판은 이번 전환의 central SYNCING → RUNNING 뒤에 온 것만 쓴다(_on_order_board, F-20).
+    #      켜질 때와 같이 대기 자리 밖에 있던 Pode는 바구니 확인 대기가 된다(설계 5-5 5번).
+    #   4. _step_mode_switch: 되살리기가 들어가면 GATE_MODE_SWITCH를 지우고, 배정이 열리고 켜진 로봇이 모두
+    #      새 모드를 보고하면 MODE_SWITCHED(INFO). 30초 안에 못 끝나면 무엇이 빠졌는지 MODE_SWITCH_INCOMPLETE(WARN) 한 번.
+    # 판단(같은 전환의 central 순환인지, 끝 · 30초)은 ROS를 모르는 ModeSwitch가 하고 노드는 입력과 출력만 잇는다.
+    # 알려진 한계: 5초 안에 모드를 두 번 바꾸면 앞 전환의 central 순환이 뒤 전환의 판단에 쓰일 수 있다(설계 5-6 4번).
     def _on_central_state(self, msg: CentralState) -> None:
+        # 전환 중이 아니어도 늘 넣는다: 새 모드를 받기 직전 central이 먼저 SYNCING으로 바뀌는 경우를 잡으려고
         self._switch.on_central_state(msg.state, time.monotonic())
 
     def _start_mode_switch(self, mode: str) -> None:
@@ -552,7 +567,12 @@ class FleetManagerNode(Node):
         self._reset_for_switch(self._switch_from, mode)
 
     def _reset_for_switch(self, prev: str | None, mode: str) -> None:
-        """주문 코어 리셋 → 새 boot_id로 Hello → 새 epoch를 받으면 PR 3 복구 길(목록 부르기)로 다시 받는다."""
+        """주문 코어 리셋 → 새 boot_id로 Hello → 새 epoch를 받으면 PR 3 복구 길(목록 부르기)로 다시 받는다.
+
+        새 boot_id를 쓰는 까닭: 새 boot_id로 Hello하면 브리지가 새 epoch를 준다. 그 epoch로 부른 목록만
+        리셋 뒤의 DB 상태라고 믿을 수 있다. 옛 Hello · 옛 목록 요청의 늦은 답은 요청 번호가 달라 버려진다.
+        """
+        # 켜진 직후처럼 GATE_RECOVERY도 다시 건다(되살리기가 끝나야 지워짐)
         self._gate.add(GATE_RECOVERY)
         self.core.set_dispatch_gate(self._gate)
         self.core.reset_orders()
@@ -582,6 +602,7 @@ class FleetManagerNode(Node):
 
     def _step_mode_switch(self, now: float) -> None:
         """틱마다: 멈춘 전환 이어 하기 → 되살렸으면 mode_switch 지우기 → 끝 · 30초 판단."""
+        # 보고 대기열이 비기를 기다리던 전환: 비는 첫 틱에 이어 하고 30초는 이때부터 다시 센다
         if self._switch.waiting_queue and self._reports.idle():
             self._switch.resume(now)
             self.get_logger().info(
@@ -590,6 +611,8 @@ class FleetManagerNode(Node):
         if self._switch.recovered and GATE_MODE_SWITCH in self._gate:
             self._gate.discard(GATE_MODE_SWITCH)
             self.core.set_dispatch_gate(self._gate)
+        # 꺼진 로봇은 끝을 막지 않고 MODE_SWITCHED의 offline에 이름만 적는다. 켜진 채 새 모드를 보고하지 않은
+        # 로봇은 끝을 막고, 30초가 지나면 MODE_SWITCH_INCOMPLETE의 missing에 이름이 들어간다
         unsettled, offline = self._mode_sync.switch_gaps(now)
         event = self._switch.check(now, not self.core.dispatch_gate, unsettled, offline)
         if event is not None:
@@ -1105,7 +1128,8 @@ class FleetManagerNode(Node):
     #      요청을 보내는 순간의 주문판을 그 요청에 묶는다: 목록에 없는 주문판 건 = 끝난 건으로 가르는 근거(F-1).
     #   3. 3초 안에 답이 없거나 거절되면 report_queue와 같은 간격(1 → 2 → 4 … 상한)으로 다시 부른다.
     #      INVALID_REQUEST(epoch 불일치)만 ERROR로 남긴다: 다른 fleet이 Hello해 epoch가 바뀌었을 수 있다(F-11).
-    #   4. 목록을 받으면 운반 Pode의 첫 위치가 다 올 때까지 켜진 뒤 startup_wait_s(10초)까지 기다린다(Ruling F12).
+    #   4. 목록을 받으면 운반 Pode의 첫 위치가 다 올 때까지 켜진 뒤(모드 전환 리셋 뒤에는 리셋한 뒤)
+    #      startup_wait_s(10초)까지 기다린다(Ruling F12 · M2).
     #   5. 주문 코어에 되살리기 입력(recover_trips) → 바구니 확인 대기 표시 → GATE_RECOVERY를 지워 배정을 연다.
     #      코어가 목록을 거절하면 배정을 닫은 채 두고 ERROR 로그만 5초마다 낸다(Ruling F11, 다시 켜야 풀림).
     # 기다리는 동안 무엇을 기다리는지 RECOVERY_WAIT 로그를 바뀔 때 한 줄, 그 뒤 5초마다 낸다.
@@ -1254,7 +1278,8 @@ class FleetManagerNode(Node):
                 check.add(robot)
         for robot in sorted(check):
             self.core.set_basket_check(robot, True)
-        # GATE_RECOVERY만 지운다. 모드를 아직 못 받았으면(GATE_MODE) 배정은 그대로 닫혀 있다
+        # GATE_RECOVERY만 지운다. 모드를 아직 못 받았거나(GATE_MODE) 모드 전환 중이면(GATE_MODE_SWITCH,
+        # 다음 틱 _step_mode_switch가 지움) 배정은 그대로 닫혀 있다
         self._gate.discard(GATE_RECOVERY)
         self.core.set_dispatch_gate(self._gate)
         shown = self._reports.epoch if epoch is None else epoch
