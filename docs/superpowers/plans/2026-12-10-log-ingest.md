@@ -18,6 +18,7 @@
 - 실제 IP · 호스트 이름 · 공개키 · 개인키 · 비밀번호를 저장소에 넣지 않는다. 예시는 자리표시(`<서버 주소>`, `/home/<계정>/...`)만.
 - 비밀번호를 명령 인자 · 환경 변수에 싣지 않는다(표준 입력 또는 파일). 토큰 · `Authorization` 머리를 로그 · 응답에 남기지 않는다.
 - 로그 DB 포트는 `127.0.0.1:55433`만. 볼륨 `ifp_logdb_data`를 지우거나 새로 만들지 않는다(`docker compose down -v` 금지). 기존 볼륨에 스키마를 적용하기 전에 `pg_dump`.
+- 보내는 도구 다시 시도: 연속 실패 1 ~ 4번째는 5초에서 두 배씩 최대 60초, **연속 5번 실패부터 5분(300초)마다 한 번**(설정 `pause_after_failures` · `pause_s`), 성공하면 5초로(사용자 2026-12-10).
 - 받는 서비스: `POST /v1/comm_log`, `Authorization: Bearer <토큰>`, `Content-Type: application/x-ndjson`, `GET /v1/health`. 기본 포트 **8090**. `0.0.0.0`에 묶지 않음. uvicorn 워커 1.
 - 한도: 본문 **1,048,576 바이트**, 한 요청 **1,000줄**, 한 줄 **4,096 바이트**(줄바꿈 뺀 길이), 글자 칸 **200자**.
 - 토큰 칸 `sub` · `iat` · `exp` · `jti` · `bh` 모두 필수. `exp = iat + 60`, `exp - iat ≤ 60`, `leeway = 10`, `algorithms=["EdDSA"]`, `jti` = 무작위 128비트 16진수(32자), `bh` = 본문 SHA-256 소문자 16진수(64자). `jti`는 `exp + 10`초까지 기억.
@@ -363,11 +364,13 @@ def test_config_rejects_any_addr(tmp_path):  # listen ["0.0.0.0"] → ValueError
 **Interfaces:**
 - Consumes: `make_token`(Task 1), `load_private_key`(Task 1), `MAX_LINES` · `MAX_BODY`(Task 3 상수만. `lines.py`는 표준 라이브러리만 쓰므로 import해도 됨)
 - Produces:
-  - `@dataclass class SenderConfig: server_url: str; sub: str; private_key: Path; comm_log_dir: Path; state_file: Path; interval_s: float = 5.0; since: datetime | None = None; until: datetime | None = None`, `load_sender_config(path: Path) -> SenderConfig` (TOML, 기본값은 설계 4-6: `comm_log_dir` `~/iponic_logs/comm`, `state_file` `~/.local/state/iponic/log_ingest_sender.json`, `~` 펼침. `since` · `until`은 시간대 있는 ISO 8601)
+  - `@dataclass class SenderConfig: server_url: str; sub: str; private_key: Path; comm_log_dir: Path; state_file: Path; interval_s: float = 5.0; pause_after_failures: int = 5; pause_s: float = 300.0; since: datetime | None = None; until: datetime | None = None`, `load_sender_config(path: Path) -> SenderConfig` (TOML, 기본값은 설계 4-6: `comm_log_dir` `~/iponic_logs/comm`, `state_file` `~/.local/state/iponic/log_ingest_sender.json`, `~` 펼침. `since` · `until`은 시간대 있는 ISO 8601)
   - `class StateError(Exception)`
   - `class State`: `load(path: Path) -> State` (없으면 빈 상태, 있는데 JSON이 아니거나 모양이 틀리면 `StateError`), `save() -> None`(임시 파일 + `os.replace` + fsync), 파일 이름마다 `{"dev": int, "ino": int, "head": str, "offset": int}`, `initialized: bool`
   - `Send = Callable[[bytes, str], tuple[int, dict | None]]` (본문, 토큰 → 상태 코드, JSON 또는 `None`). 실제 구현 `http_send(server_url: str, timeout_s: float = 10.0) -> Send`(`urllib.request`로 `<server_url>/v1/comm_log`에 POST, 머리 `Authorization: Bearer` · `Content-Type: application/x-ndjson`, `URLError` · 시간 초과는 상태 코드 0)
+  - `next_delay(cfg: SenderConfig, failures: int) -> float` (연속 실패 수 → 다음 시도까지 초. 0이면 `interval_s`, 1 ~ `pause_after_failures - 1`이면 `min(interval_s * 2**failures, 60)`, `pause_after_failures` 이상이면 `pause_s`)
   - `run_once(cfg: SenderConfig, state: State, send: Send, now: float, *, stale_s: float = 300.0) -> bool` (모든 파일의 보낼 줄을 끝까지 보냈으면 `True`)
+  - `run_forever(cfg: SenderConfig, state: State, send: Send, *, sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.time, cycles: int | None = None) -> None` (계속 모드 루프. `cycles`는 시험용 주기 수 상한)
   - `main(argv: list[str] | None = None) -> int` — `--config`, `--once`, `--from-start`. 종료 코드: 0 정상, 1 `--once`에서 못 보낸 묶음이 남음, 2 설정 · 상태 · 잠금 오류.
 - 동작(설계 4-6, 검토 1 · 2 반영):
   - 처음 켤 때(상태 파일 없음, `--from-start` 아님) `since`가 없으면 폴더의 모든 `*.jsonl`을 "현재 끝까지 보냄"(마지막 완성 줄 끝)으로 적고 `initialized=True`를 저장한 뒤 시작. `since`가 있으면 위치 0부터 읽되 `ts`가 `[since, until)` 밖인 줄은 보내지 않고 위치만 넘김.
@@ -376,7 +379,7 @@ def test_config_rejects_any_addr(tmp_path):  # listen ["0.0.0.0"] → ValueError
   - 읽기: `offset`부터. 머리 줄(`"kind":"header"` · `seq` 0)은 건너뛰고 위치만 넘김. 끝에 `\n` 없는 마지막 줄: 파일 `st_mtime`이 `now - stale_s`보다 최근이면 미룸, 아니면 보내지 않고 `rejected.jsonl`에 `incomplete_line`으로 적고 위치를 넘김.
   - 묶기: `MAX_LINES`줄 · `MAX_BODY`바이트까지. 요청마다 `make_token(key, sub, body, time.time())`.
   - 결과: 200이고 JSON이 `inserted` · `duplicate` · `rejected`를 갖고 `inserted + duplicate + len(rejected)`가 보낸 줄 수와 같을 때만 처리됨. 거절 줄을 `rejected.jsonl`(`state_file`과 같은 폴더)에 `{"file", "offset", "reason", "line"}`으로 쓰고 flush · fsync한 뒤 위치를 넘기고 상태를 저장. 413이면 묶음을 반으로(1줄이면 그 줄을 `rejected.jsonl`에 `too_large`로). 401 `clock`이면 WARN 한 줄(서버 시각 포함). 그 밖(0 · 401 · 400 · 5xx · 모양 틀린 200)은 위치를 그대로 두고 이번 주기를 끝냄.
-  - 계속 모드: 실패한 주기 뒤 대기 시간을 두 배로(최대 60초), 성공하면 `interval_s`로.
+  - 계속 모드: `run_once`가 `False`면 연속 실패 수를 1 늘리고, `True`면 0으로. 다음 시도까지 `next_delay`만큼 쉼. 413으로 묶음을 줄이는 것은 한 주기 안의 일이라 실패로 세지 않음. 연속 실패가 `pause_after_failures`에 닿는 순간 WARN 한 줄(`연속 N번 실패, M분 뒤 다시 시도`, 마지막 실패 사유), 쉬는 동안 같은 실패는 다시 적지 않음, 성공으로 돌아오면 INFO 한 줄(사용자 2026-12-10: 계속된 시도 막기).
   - 잠금: `<state_file>.lock`에 `fcntl.flock(LOCK_EX | LOCK_NB)`. 못 얻으면 종료 코드 2.
   - 로그: 토큰을 남기지 않음.
 
@@ -399,6 +402,9 @@ def test_count_mismatch_keeps_offset(tmp_path):  # 200인데 inserted+duplicate+
 def test_bad_200_body_keeps_offset(tmp_path):    # 200인데 JSON None → offset 그대로   (Review Focus 3)
 def test_connection_error_then_recover(tmp_path):# 상태 0 → offset 그대로; 다음 run_once 200 → 같은 줄 보내고 offset 끝  (Review Focus 4)
 def test_replaced_same_name(tmp_path):           # 같은 이름을 새 내용(크기 같거나 큼, 첫 줄 다름)으로 교체 → 0부터 다시 (검토 1)
+def test_next_delay():                           # interval 5, after 5, pause 300: 실패 0 → 5, 1 → 10, 2 → 20, 3 → 40, 4 → 60, 5 → 300, 9 → 300
+def test_pause_after_failures(tmp_path, caplog): # 계속 모드 루프를 가짜 sleep · 늘 상태 0인 send로 7주기 돌림 → sleep 값 [10,20,40,60,300,300,300],
+                                                 # "연속 5번 실패" WARN이 정확히 1번; 8번째 주기에 200 → 다음 sleep 5, INFO 1번
 def test_once_sends_all_batches(tmp_path):       # main(["--once"]) → 2,500줄 모두, 종료 코드 0
 def test_once_exit_code_on_failure(tmp_path):    # 두 번째 묶음에서 503 → 종료 코드 1
 def test_corrupt_state_stops(tmp_path):          # 상태 파일 "{" → main 종료 코드 2, 아무것도 안 보냄  (Review Focus 1)
@@ -442,7 +448,7 @@ def test_no_server_libs():                       # 새 파이썬(subprocess)에�
 - Create: `pc/log_ingest/README.md`
 - Modify: `design/logdb/README.md`, `docs/로그_서버_연결_및_comm_log_사용_안내.md`, `CLAUDE.md`, `AGENTS.md`, `docs/개발_규칙.md`, `pc/requirements.txt`
 
-- [ ] **Step 1: `pc/log_ingest/README.md`를 쓴다.** 무엇(받는 서비스 · 보내는 도구) · 설치(관제 PC: venv, `colcon build --packages-select log_ingest`, `setup_logdb_secrets.sh` → `migrate.sh`, 서버 설정 · 등록 목록 예시(자리표시), 전용 OS 계정 · systemd 설치와 `systemd-analyze verify`, 12-12에는 터미널 실행 가능하나 그때는 관리자 계정 자격증명이 같은 계정에 있다는 점; fleet PC: apt `python3-jwt` · `python3-cryptography`, 키 쌍 만들기 · 지문 말로 대조 · 공개키 전달(저장소 밖, 메신저 가능), 보내는 설정 예시, 시험 뒤 `since`를 시험 시작 전으로 적고 `--once`, **12-27 전에**) · 실행 명령 · 응답 · 오류 코드 표 · 12-12 절차(시험용 `comm_log_dir` · 상태 파일, 시작 전 폴더 비우기, 끝난 뒤 파일 줄 수 − 머리 줄 = DB 줄 수 대조 질의) · 방화벽(K-8, LAN을 열 때 ufw 예, 자리표시) · `rejected.jsonl` 읽는 법.
+- [ ] **Step 1: `pc/log_ingest/README.md`를 쓴다.** 무엇(받는 서비스 · 보내는 도구) · 설치(관제 PC: venv, `colcon build --packages-select log_ingest`, `setup_logdb_secrets.sh` → `migrate.sh`, 서버 설정 · 등록 목록 예시(자리표시), 전용 OS 계정 · systemd 설치와 `systemd-analyze verify`, 12-12에는 터미널 실행 가능하나 그때는 관리자 계정 자격증명이 같은 계정에 있다는 점; fleet PC: apt `python3-jwt` · `python3-cryptography`, 키 쌍 만들기 · 지문 말로 대조 · 공개키 전달(저장소 밖, 메신저 가능), 보내는 설정 예시, 시험 뒤 `since`를 시험 시작 전으로 적고 `--once`, **12-27 전에**) · 실행 명령 · 응답 · 오류 코드 표 · 다시 시도 규칙(연속 5번 실패면 5분마다 한 번, 설정으로 바꾸는 법, 그 WARN 줄이 보이면 볼 곳, 12-12에는 받는 서비스를 먼저 띄운 뒤 보내는 도구를 띄움 — 늦게 띄우면 첫 전송이 최대 5분 늦어짐) · 12-12 절차(시험용 `comm_log_dir` · 상태 파일, 시작 전 폴더 비우기, 끝난 뒤 파일 줄 수 − 머리 줄 = DB 줄 수 대조 질의) · 방화벽(K-8, LAN을 열 때 ufw 예, 자리표시) · `rejected.jsonl` 읽는 법.
 - [ ] **Step 2: 다른 문서를 고친다.**
   - `design/logdb/README.md`: `comm_log` 표 · `comm_ingest` · `ifp_log_ingest` · `migrate.sh` · 스키마 판.
   - 안내 문서: 0 · 0-1 · 3절의 "아직 안 만듦"을 "있음(`pc/log_ingest`)"으로, 3절에 경로 · 포트 · 응답 · 오류 코드(설계 4-2)와 지난 15일 · 12-27 · 줄 기준 고르기를 적고 판을 v0.2로, 판 기록 한 줄.
