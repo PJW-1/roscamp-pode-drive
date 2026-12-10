@@ -3,7 +3,8 @@
   person_run.py --cell p_stay_rpp --out ROOT [--trials N]
 판마다: 물체를 놓고, 로봇을 시작 자리로 옮기고(텔레포트 + initialpose), MoveTo를 보내고, 장면 사건
 (비키기 · 지우기 · 비전 끊기)을 일으키며 기록해 ROOT/<칸>/trial_<k>.json에 쓴다.
-판마다 person_judge로 조기 종료(5절)를 본다. 종료 코드: 0 끝남, 3 조기 종료(ROOT/<칸>/EARLY_STOP), 2 준비 실패.
+판마다 person_judge로 조기 종료(5절)를 본다. 종료 코드: 0 끝남, 3 조기 종료(ROOT/<칸>/EARLY_STOP), 6 같은 실패 두 번(판 전체를 멈춤),
+2 준비 실패.
 """
 from __future__ import annotations
 
@@ -541,7 +542,7 @@ def _runner_class():
                     (self.out / "EARLY_STOP").write_text(f"{why}\nloadavg {load}\n",
                                                          encoding="utf-8")
                     print(f"{self.cell.id}: early stop: {why}", flush=True)
-                    return 3
+                    return 6 if why.startswith(pj.SAME_TWICE) else 3
             print(f"{self.cell.id}: {len(verdicts)} trials, {discards} discarded", flush=True)
             return 0
 

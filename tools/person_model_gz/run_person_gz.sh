@@ -7,7 +7,8 @@
 #   --mppi-overrides  MPPI 칸 nav_overrides(기본 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml)
 #   --only            이 칸 id나 장면 이름만(예: --only base p_stay_rpp)
 #   --dry-run         칸 · 판 수 · 명령만 출력하고 아무것도 띄우지 않는다
-# 종료 코드: 0 모두 돌고 판정 통과, 1 판정 실패, 2 인자 · 준비 잘못, 4 같은 칸이 두 번 못 끝남, 5 실물 토픽 보임
+# 종료 코드: 0 모두 돌고 판정 통과, 1 판정 실패, 2 인자 · 준비 잘못, 4 같은 칸이 두 번 못 끝남, 5 실물 토픽 보임,
+#   6 같은 기준이 한 칸에서 두 판 실패해 멈춤(사용자 규칙, 그때까지 판정을 남김)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
@@ -131,6 +132,8 @@ for line in "${CELLS[@]}"; do
     case $rc in
       0) touch "$OUT/$cell/DONE"; break ;;
       3) say "$cell: early stop ($(head -1 "$OUT/$cell/EARLY_STOP")), next cell"; break ;;
+      6) say "$cell: $(head -1 "$OUT/$cell/EARLY_STOP"): stop all and report"
+         python3 "$HERE/person_judge.py" "$OUT" --partial | tee -a "$LOG"; exit 6 ;;
     esac
     tries=$((tries + 1))
     [ $tries -ge 2 ] && { say "$cell did not finish twice (rc $rc): stop"; exit 4; }

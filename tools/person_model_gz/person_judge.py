@@ -423,16 +423,23 @@ def failed(verdict) -> list[str]:
 
 
 # ---- 조기 종료(5절) ----
+SAME_TWICE = "same failure twice"  # 사용자 규칙: 판 전체를 멈추고 보고한다
+
+
 def early_stop(verdicts, discards: int, discarded_verdicts=()) -> str:
     """칸을 멈출 까닭. 없으면 빈 문자열. verdicts는 버리지 않은 판의 판정(차례대로).
     접촉은 RTF로 버린 판(discarded_verdicts)에서 나와도 멈춘다."""
     if any("G1" in failed(v) and "contact" in v["G1"][1]
            for v in [*verdicts, *discarded_verdicts]):
         return "contact"
-    if len(verdicts) >= 3:
-        common = set(failed(verdicts[0])) & set(failed(verdicts[1])) & set(failed(verdicts[2]))
-        if common:
-            return "first 3 failed " + ",".join(sorted(common))
+    # 한 칸에서 같은 기준이 두 판 실패(앞 3판 규칙보다 먼저 걸린다)
+    count: dict[str, int] = {}
+    for v in verdicts:
+        for name in failed(v):
+            count[name] = count.get(name, 0) + 1
+    twice = sorted(name for name, n in count.items() if n >= 2)
+    if twice:
+        return f"{SAME_TWICE} " + ",".join(twice)
     if discards > 3:
         return "more than 3 discarded (RTF)"
     return ""

@@ -188,13 +188,15 @@ def test_a_cell_with_fewer_trials_than_planned_does_not_pass():
     assert pj.judge_cell("p_stay_rpp", [make()] * 5, BASE_MEAN)["pass"] is False
 
 
-def test_early_stop_on_contact_and_on_three_same_failures():
+def test_early_stop_on_contact_and_on_the_same_failure_twice():
     ok = pj.judge_trial(make(), BASE_MEAN)
     hit = pj.judge_trial(make(detour_y=0.44), BASE_MEAN)
     nowait = pj.judge_trial(make(plan_gap=0.5), BASE_MEAN)
     assert pj.early_stop([ok, hit], 0) == "contact"
-    assert pj.early_stop([nowait] * 3, 0) == "first 3 failed G4"
-    assert pj.early_stop([ok, nowait, nowait], 0) == ""
+    assert pj.early_stop([ok, nowait], 0) == ""
+    # 사용자 12-10 저녁: 같은 실패가 두 번이면 판 전체를 멈추고 보고한다
+    assert pj.early_stop([nowait, ok, nowait], 0) == "same failure twice G4"
+    assert pj.early_stop([nowait, ok, nowait], 0).startswith(pj.SAME_TWICE)
     assert pj.early_stop([ok], 4).startswith("more than 3")
 
 
