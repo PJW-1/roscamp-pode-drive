@@ -13,6 +13,8 @@
 # 끝나면(실패 · Ctrl+C 포함) RPP로 되돌리고 Nav2 PAUSE → stop.sh → CPU 기록 · bag 끔 → 가져오기.
 # 다르게: TAG=.. RVIZ=0 BLOCKS=n(칸마다 앞 n묶음) DRY=1(명령만 출력) DRY_TEMP=72.5(DRY · PC_SIM의 가짜 온도)
 #   TEMP_POLL_S=30(칸 사이 식기 기다림 간격) FETCH_DIR=<가져올 폴더>
+#   WAIT_GO=1: 첫 launch가 IDLE이 된 뒤 runs/go_<TAG> 파일이 생길 때까지 goal을 보내지 않는다(카트 신호)
+#   BAG_COSTMAP=1: 판 bag에 전역 · 지역 costmap을 더한다(기록만)
 # PC_SIM=1: 로봇 명령은 출력만, PC 명령은 실제로 보낸다(PC Gazebo 스택용, CELLS=all 안 됨). OUT_DIR=<기록 폴더> 필요
 set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
@@ -28,6 +30,10 @@ case $CELLS in
   rpp_lattice|mppi_lattice) LAUNCHES=(lattice); WANT=$CELLS ;;
   *) echo "bad CELLS: $CELLS (navfn|lattice|all|rpp_navfn|mppi_navfn|rpp_lattice|mppi_lattice)"; exit 2 ;;
 esac
+WAIT_GO=${WAIT_GO-0}
+[[ $WAIT_GO == [01] ]] || { echo "bad WAIT_GO: '$WAIT_GO' (0|1)"; exit 2; }
+BAG_COSTMAP=${BAG_COSTMAP-0}
+[[ $BAG_COSTMAP == [01] ]] || { echo "bad BAG_COSTMAP: '$BAG_COSTMAP' (0|1)"; exit 2; }
 TAG=${TAG:-1210_${CELLS}_a3$V}
 # 실행 번호: 표식에 적어 실행서 7.5.4가 이번 실행의 표식인지 가린다(비면 지금 시각)
 RUN_ID=${RUN_ID-$(date +%s%N)}
@@ -49,6 +55,7 @@ runs=${OUT_DIR:-$plan/runs}
 log="$runs/run_$TAG.log"
 legs="$runs/legs_$TAG.csv"
 params="$runs/params_$TAG.csv"
+go="$runs/go_$TAG"  # 카트 신호 파일(WAIT_GO=1)
 # 시작 판정 표식(실행서 7.5.4), 띄움마다: IDLE을 본 시각, 이 판에서 가져온 새 launch 로그 경로
 mark() { echo "$runs/$1_${TAG}_$2.txt"; }
 
@@ -207,7 +214,7 @@ trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 시작 전 확인: 맨 처음 온도. 넘으면 아무것도 띄우지 않고 2 ----
 if ! dry && ! sim; then
-  for f in "$out/$TAG" "$legs" "$params" "$(mark idle navfn)" "$(mark idle lattice)" \
+  for f in "$out/$TAG" "$legs" "$params" "$go" "$(mark idle navfn)" "$(mark idle lattice)" \
     "$(mark launch navfn)" "$(mark launch lattice)"; do
     [ ! -e "$f" ] || die "PC에 $f가 이미 있다. TAG를 바꾼다"
   done
@@ -415,6 +422,14 @@ end_launch() {
   launch_after[$L]=$newest
   cur_L=
 }
+# ---- 카트 신호: 신호 파일이 생길 때까지 goal을 보내지 않는다(Ctrl+C면 정리) ----
+wait_go() {
+  [ "$WAIT_GO" = 1 ] || return 0
+  if dry || sim; then echo "[pc] 기다림: 카트 신호 $go"; return 0; fi
+  say "== 카트 신호를 기다린다: 카트를 놓은 뒤 touch $go (goal은 그 뒤에 보낸다)"
+  while [ ! -e "$go" ]; do sleep 1; done
+  say "카트 신호 받음: $(head -c 200 "$go" 2> /dev/null | tr '\n' ' ')"
+}
 # ---- 한 칸 주행: 이 안에서는 로봇 ssh 없음 ----
 drive_cell() {  # 칸 계획기 controller
   local cell=$1 L=$2 c=$3 b
@@ -435,7 +450,8 @@ drive_cell() {  # 칸 계획기 controller
 
 # ---- 기록 켜기: bag이 켜진 뒤에야 정리 대상(started=1) ----
 rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
-rs "BAG_MPPI_A3=$V BAG_IMU=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
+cm=; [ "$BAG_COSTMAP" = 1 ] && cm="BAG_COSTMAP=1 "
+rs "${cm}BAG_MPPI_A3=$V BAG_IMU=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
 started=1
 rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 \
     --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
@@ -446,6 +462,7 @@ prev=
 for L in "${LAUNCHES[@]}"; do
   [ -z "$prev" ] || end_launch "$prev"
   launch "$L"
+  [ -n "$prev" ] || wait_go
   first=1
   for ctl in "$RPP" "$BLK"; do
     if [ "$ctl" = "$RPP" ]; then cell=rpp_$L; else cell=mppi_$L; fi

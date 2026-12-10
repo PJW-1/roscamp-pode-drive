@@ -92,6 +92,11 @@ BASE_TOPICS = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_s
 A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
 
 
+# 전역 · 지역 costmap(전체 · 갱신), 기록만
+COSTMAP_TOPICS = ("global_costmap/costmap|global_costmap/costmap_updates|"
+                  "local_costmap/costmap|local_costmap/costmap_updates")
+
+
 def _a3_topics(v):
     # 계산 시간 · 예측 · 고른 controller · 구간 창(숨은 action 상태 토픽) · keeper 판단
     b = A3_BLOCKS[v]
@@ -106,6 +111,10 @@ def _a3_topics(v):
     ({"BAG_IMU": "1", "BAG_MPPI_A3": "f"}, ["--include-hidden-topics"],
      BASE_TOPICS + "|imu_raw|" + _a3_topics("f")),
     ({"BAG_IMU": "0", "BAG_MPPI_A3": ""}, [], BASE_TOPICS),
+    ({"BAG_COSTMAP": "1"}, [], BASE_TOPICS + "|" + COSTMAP_TOPICS),
+    ({"BAG_COSTMAP": "0"}, [], BASE_TOPICS),
+    ({"BAG_IMU": "1", "BAG_MPPI_A3": "f", "BAG_COSTMAP": "1"}, ["--include-hidden-topics"],
+     BASE_TOPICS + "|imu_raw|" + _a3_topics("f") + "|" + COSTMAP_TOPICS),
 ])
 def test_imu_and_a3_switches_add_their_topics(tmp_path, extra, flags, topics):
     # A3 판: 계산 시간 · 예측 · 고른 controller · 구간 창(숨은 action 상태 토픽), IMU
@@ -123,7 +132,7 @@ def test_imu_and_a3_switches_add_their_topics(tmp_path, extra, flags, topics):
             os.kill(pid, 9)
 
 
-@pytest.mark.parametrize("name, value", [(n, v) for n in ("BAG_IMU", "BAG_MPPI_A3")
+@pytest.mark.parametrize("name, value", [(n, v) for n in ("BAG_IMU", "BAG_MPPI_A3", "BAG_COSTMAP")
                                          for v in ("yes", "true", "2", " 1")]
                          + [("BAG_MPPI_A3", v) for v in ("1", "F", "ef", "f;x")])
 def test_bad_imu_or_a3_switch_starts_nothing(tmp_path, name, value):

@@ -5,6 +5,7 @@ import csv
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -500,7 +501,7 @@ def _goals_before(calls):
 
 
 def test_old_marks_refuse_a_rerun_with_the_same_tag(tmp_path):
-    for name in ("idle_dup_navfn.txt", "idle_dup_lattice.txt", "launch_dup_navfn.txt",
+    for name in ("go_dup", "idle_dup_navfn.txt", "idle_dup_lattice.txt", "launch_dup_navfn.txt",
                  "launch_dup_lattice.txt", "legs_dup.csv", "params_dup.csv"):
         case = tmp_path / name.split(".")[0]
         case.mkdir()
@@ -628,3 +629,49 @@ def test_single_cell_runs_only_that_cell_on_its_planner():
         assert len(starts) == 1 and ("PLANNER=lattice" in starts[0]) is (planner == "lattice")
         assert any(f"== {cell} 변수 확인" in ln for ln in lines)
         assert any(f"1210_{cell}_a3f" in ln for ln in lines)
+
+
+# ---- 카트 신호(WAIT_GO=1): 띄운 뒤 신호 파일이 생길 때까지 goal을 보내지 않는다 ----
+def test_wait_go_waits_after_launch_and_before_the_first_goal():
+    _, lines = _dry(CELLS="mppi_navfn", WAIT_GO="1")
+    start = _at(lines, "./start.sh")
+    wait = _at(lines, "[pc] 기다림: 카트 신호")
+    goal = _at(lines, "ros2 action send_goal")
+    assert start < wait < goal
+    assert wait < _at(lines, "== mppi_navfn 변수 확인")
+    _, lines = _dry(CELLS="mppi_navfn")
+    assert not [ln for ln in lines if "카트 신호" in ln]
+
+
+def test_bad_wait_go_or_bag_costmap_exits_2():
+    for name in ("WAIT_GO", "BAG_COSTMAP"):
+        for v in ("", "2", "yes", " 1"):
+            run, _ = _dry(**{name: v})
+            assert run.returncode == 2 and f"bad {name}" in run.stdout, (name, v)
+
+
+def test_bag_costmap_adds_the_switch_to_the_bag_start_only_when_on():
+    _, lines = _dry(CELLS="mppi_navfn", BAG_COSTMAP="1")
+    assert "[robot] BAG_COSTMAP=1 BAG_MPPI_A3=f BAG_IMU=1 ./bag_record.sh start pode2 1210_mppi_navfn_a3f" in lines
+    _, lines = _dry(CELLS="mppi_navfn")
+    assert "[robot] BAG_MPPI_A3=f BAG_IMU=1 ./bag_record.sh start pode2 1210_mppi_navfn_a3f" in lines
+
+
+def test_real_wait_go_sends_no_goal_until_the_signal_file(tmp_path):
+    env = {**_fake_robot(tmp_path), "CELLS": "mppi_navfn", "BLOCKS": "1", "WAIT_GO": "1"}
+    proc = subprocess.Popen(["bash", str(SCRIPT)], env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    idle = tmp_path / "runs" / "idle_dup_navfn.txt"
+    end = time.monotonic() + 60
+    while not idle.exists() and time.monotonic() < end and proc.poll() is None:
+        time.sleep(0.05)
+    assert idle.exists()
+    time.sleep(0.5)
+    calls = (tmp_path / "calls.log").read_text().splitlines()
+    assert not [c for c in calls if c.startswith("ros2 action send_goal")]
+    (tmp_path / "runs" / "go_dup").write_text("카트 놓음\n")
+    out, _ = proc.communicate(timeout=120)
+    assert proc.returncode == 0, out
+    calls = (tmp_path / "calls.log").read_text().splitlines()
+    assert len([c for c in calls if c.startswith("ros2 action send_goal")]) == 1 + 4
+    assert "카트 신호 받음" in out

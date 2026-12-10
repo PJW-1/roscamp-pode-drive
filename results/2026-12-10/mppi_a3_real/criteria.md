@@ -8,17 +8,20 @@
   - MPPI 세션 분석: 10판 가운데 7판에서, 출발 직후 keeper가 틈 길을 "막힘"(`blocked`)으로 보고 남쪽 긴 길로 돌아갔다. 같은 길끼리 견주면 A3e와 거의 같다(짧은 길 5.2 s, 긴 길 9.1 s).
   - V4s_wide(3.22 s)와 V4s_two(3.46 s)에서는 A3f의 회전이 가장 짧았다. 회전 가속 3.2는 RPP와 같은 값이다.
   - **예외로 적는다:** "시뮬 hall 회전 항목 미달(길 선택 차이), 사용자 판단으로 실물 확인(A3f)". 판정 기준은 바꾸지 않는다.
-- **오늘 도는 칸은 rpp_navfn → mppi_navfn(A3f) 둘뿐이다**(`CELLS=navfn`). 라티스 칸 둘은 돌지 않는다. 라티스 4차가 미달이어서(M_E → Q2 5판 가운데 1판이 진열대 모서리에 닿음) 라티스는 시연에서 빠졌다.
+- **오늘 도는 칸은 mppi_navfn(A3f) → rpp_navfn 둘뿐이다.** 칸마다 따로 띄운다(`CELLS=mppi_navfn`, 뒤에 `CELLS=rpp_navfn`). 순서는 사용자 결정(12-10 18:1x)으로 MPPI 칸을 먼저 돈다. 회전 한도(4번)의 RPP 값은 뒤에 도는 rpp_navfn 칸에서 가져온다. rpp_navfn 칸은 사용자가 시작하라고 할 때 돈다. 라티스 칸 둘은 돌지 않는다. 라티스 4차가 미달이어서(M_E → Q2 5판 가운데 1판이 진열대 모서리에 닿음) 라티스는 시연에서 빠졌다.
 - **최종 규칙:**
   - 실물에서 mppi_navfn(A3f)이 아래 판정의 통과를 채우면, 시연은 MPPI(A3f) + NavFn으로 확정한다.
   - 못 채우면(미달 또는 판정 못 함), 시연은 RPP + NavFn으로 확정한다.
+- **경기장 조건:** 카트 말고 정적 장애물이 3개쯤 있다. 지도에는 넣지 않았고, 로봇이 라이다로 보고 피한다(사용자 12-10 18:1x). 자리는 판 bag의 scan · costmap으로 남긴다. 판정 기준은 그대로다(카트 다리가 카트 옆이 아닌 통로로 돌면 판정 못 함).
+- **카트:** 사용자가 판 직전에 놓는다. 스택이 IDLE이 된 뒤, 사용자가 "카트 놓았다"고 하면 그때 첫 goal을 보낸다(`WAIT_GO=1`).
+- **bag 더함(기록만):** 전역 · 지역 costmap(`costmap`, `costmap_updates`, `BAG_COSTMAP=1`). scan은 원래 기본 토픽이다. 이것 때문에 토픽이 빠지거나 판이 느려지면 다음 판부터 costmap만 뺀다.
 - **판마다 요약에 함께 적는 것(판정 밖):** 구간마다 keeper가 길을 바꿨는지, 특히 출발 직후에 바꿨는지다. 정의는 아래 "기록만"에 있다.
 
 ## 칸과 쓰는 controller · 계획기
 
 | 칸 | controller | 전역 계획기 | 판정 | 돌리는 조건 |
 |---|---|---|---|---|
-| rpp_navfn | RPP(`FollowPathGoal`) | NavFn | 비교 기준(판정 안 함) | 다른 칸을 돌릴 때 함께(같은 배포에서 먼저) |
+| rpp_navfn | RPP(`FollowPathGoal`) | NavFn | 비교 기준(판정 안 함) | 다른 칸을 돌릴 때 함께(같은 배포에서). 12-10은 mppi_navfn 뒤 |
 | mppi_navfn | A3f 또는 A3e(아래) | NavFn | 판정 | 아래 MPPI 조건 |
 | rpp_lattice | RPP | Lattice `lattice_r005_noae_pad001` | 판정 | 라티스 4차(RPP) 시뮬이 통과일 때만. **12-10: 돌지 않음(라티스 4차 미달)** |
 | mppi_lattice | A3f 또는 A3e | Lattice `lattice_r005_noae_pad001` | 판정 | MPPI(A3f) + 라티스 합친 시뮬 확인이 통과일 때만. **12-10: 돌지 않음(합친 확인 안 돎)** |
@@ -45,7 +48,7 @@
   3. RPP로 Q2 → E-3(되돌아오기, 판정 밖)
   4. C로 E-3 → O_OUT(왕복)
 - **칸마다 묶음 3개:** 왕복 6구간과 카트 3구간이다.
-- **칸 순서(사용자 지시):** rpp_navfn → mppi_navfn → rpp_lattice → mppi_lattice. 앞서 적었던 ABBA 순서는 이 칸 순서로 바꿨다.
+- **칸 순서(사용자 지시):** rpp_navfn → mppi_navfn → rpp_lattice → mppi_lattice. 앞서 적었던 ABBA 순서는 이 칸 순서로 바꿨다. 12-10에는 사용자 결정으로 mppi_navfn → rpp_navfn이다(위 12-10 저녁 결정).
 - **그 밖의 진행:**
   - 계획기마다 스택을 한 번 띄운다(NavFn 칸 둘, Lattice 칸 둘). launch마다 처음 자리 잡기(P-1 → O_OUT)는 RPP로 하고 세지 않는다.
   - 네 칸을 한 번에 돌면, NavFn 칸 뒤에 RPP로 P-1로 돌아가(세지 않음) 스택을 내리고 Lattice로 다시 띄운다.
@@ -60,7 +63,7 @@
 1. **성공 전부:** 왕복 6/6, 카트 3/3. 성공은 Nav2 SUCCEEDED이고, 끝 자리(AMCL, map→odom∘odom)가 goal에서 0.10 m 안인 구간이다.
 2. **접촉 0:** 사용자가 눈으로 본 접촉 수다. 몸이나 바퀴가 카트 · 진열대 · 벽에 닿으면 접촉이다. 라이다는 몸 옆 약 3 cm 안쪽을 못 재므로 라이다 값으로 세지 않는다. 사용자가 판 뒤에 알려 준 값(다리 번호와 함께)을 적는다.
 3. **10 s 멈춤 0:** goal에서 0.10 m 밖에서 10 s 동안 위치(AMCL)가 0.05 m 미만 움직인 구간이다. `tools/nav_bench/shim_metrics.py`의 `stall_far`(v2 브랜치)와 같은 정의다.
-4. **제자리 회전 시간 평균 ≤ 같은 장면 rpp_navfn 평균 + 1.0 s:** `turn_s`는 cmd_vel 명령이 \|v\| < 0.005 m/s이고 \|w\| ≥ 0.3 rad/s인 채로 이어진 시간이다(`tools/nav_bench/metrics.py` `time_split`과 같은 정의). 장면마다 구간 평균으로 견준다. RPP 값은 같은 배포에서 돈 rpp_navfn 칸의 값이다.
+4. **제자리 회전 시간 평균 ≤ 같은 장면 rpp_navfn 평균 + 1.0 s:** `turn_s`는 cmd_vel 명령이 \|v\| < 0.005 m/s이고 \|w\| ≥ 0.3 rad/s인 채로 이어진 시간이다(`tools/nav_bench/metrics.py` `time_split`과 같은 정의). 장면마다 구간 평균으로 견준다. RPP 값은 같은 배포에서 돈 rpp_navfn 칸의 값이다(앞이든 뒤든).
 5. **지나침 평균 ≤ 15°:** `results/2026-12-02/mppi_pi4_real/analysis/handoff_classify.py`(v2 브랜치)를 구간 창으로 bag에 돌린 `overshoot_size`의 잰 넘김 평균이다. 그 칸의 잰 넘김이 0개면 그 장면의 5번은 모름이고, 통과로 치지 않는다.
 
 - **통과:** 그 칸이 두 장면 모두 1 ~ 5를 채운다. 이때 "실물 <칸> 시연 기준 통과"로 적는다.
@@ -88,7 +91,8 @@
 - 전역 경로 통로: 카트 다리마다 `/pode2/plan` · `/pode2/plan_kept`가 카트 x 범위에서 지나는 통로(남쪽 · 가운데)와 그것이 바뀐 횟수, 같은 창의 keeper 판단(`/pode2/plan_keep/decision`) 줄. 카트가 남쪽 통로에만 있어 전역 경로가 두 통로를 오가는지 보려는 것이다.
 - 칸마다 확인한 파라미터: `runs/params_<TAG>.csv`(controller 목록, MPPI 블록 풀림 문턱 · 회전 가속, 트리, 계획기 플러그인, 조각 파일, 해석적 확장 길이, 전역 padding · 몸 모양).
 - CPU · 온도 · 쓰로틀: `cpu_log.py`가 초마다 남긴 보드 줄, 판 시작 · 끝과 칸마다의 `vcgencmd measure_temp` · `get_throttled`.
-- 로봇 쪽 bag(판마다): 기본 토픽(scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state)에 `BAG_IMU=1`(`/pode2/imu_raw`)과 `BAG_MPPI_A3=f|e`(블록 compute_ms · delay_comp_pred, controller_selector, navigate_to_pose 상태, plan_keep/decision)를 더한다.
+- 로봇 쪽 bag(판마다): 기본 토픽(scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state)에 `BAG_IMU=1`(`/pode2/imu_raw`)과 `BAG_MPPI_A3=f|e`(블록 compute_ms · delay_comp_pred, controller_selector, navigate_to_pose 상태, plan_keep/decision)를 더한다. 12-10에는 `BAG_COSTMAP=1`(전역 · 지역 costmap과 갱신)도 더한다.
+- 카트까지 몸 최소 거리: 구간마다, AMCL 자세에 놓은 local 다각형 발자국(14점)과 카트 사각형(x 0.799 ~ 0.919, y 0.264 ~ 0.364) 사이의 최소 거리다(겹치면 0). 판정에는 쓰지 않는다(접촉은 사용자 눈).
 - 시작 판정: launch마다(NavFn, Lattice) `start_judge.py`로 G12 · G11 맞는 자리(P-1)를 판정해 `~/real_1210/judge.log`에 쌓는다(12-10 규칙).
 
 ## 온도 · 쓰로틀 규칙

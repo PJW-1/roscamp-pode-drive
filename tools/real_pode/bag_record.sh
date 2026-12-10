@@ -6,6 +6,7 @@
 # BAG_IMU=1이면 imu_raw를 더한다(기본 끔)
 # BAG_MPPI_A3=f(A3f) 또는 e(A3e)면 MPPI 판 토픽을 더한다(기본 끔): <블록>/compute_ms, <블록>/delay_comp_pred,
 #   controller_selector, navigate_to_pose/_action/status(숨은 토픽이라 함께 켠다), plan_keep/decision(keeper 판단)
+# BAG_COSTMAP=1이면 전역 · 지역 costmap(costmap, costmap_updates)을 더한다(기본 끔, 기록만)
 # 새 토픽을 잡는 데 몇 초 걸리므로 start.sh보다 먼저 켠다. 디스커버리 서버를 쓰면 SUPER=1로 전체 그래프를 본다
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 mkdir -p logs bags || exit 1
@@ -61,6 +62,12 @@ case $1 in
          topics+='|controller_selector|navigate_to_pose/_action/status|plan_keep/decision'
          hidden=--include-hidden-topics ;;
       *) echo "bad BAG_MPPI_A3: use f or e (or unset/0)"; exit 2 ;;
+    esac
+    case ${BAG_COSTMAP:-0} in
+      0) ;;
+      1) topics+='|global_costmap/costmap|global_costmap/costmap_updates'
+         topics+='|local_costmap/costmap|local_costmap/costmap_updates' ;;
+      *) echo "bad BAG_COSTMAP: use 1 (or unset/0)"; exit 2 ;;
     esac
     lock
     if cur=$(ours); then
