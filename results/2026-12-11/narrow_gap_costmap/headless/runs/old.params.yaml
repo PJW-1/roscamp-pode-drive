@@ -1,0 +1,58 @@
+pode1:
+  map_server:
+    ros__parameters:
+      topic_name: map
+      frame_id: map
+      yaml_filename: /mnt/c/Users/pjw/ros2camp/wt/ngc-1211/tools/real_pode/maps/arena_v7_a.yaml
+  keepout_mask_server:
+    ros__parameters:
+      topic_name: keepout_filter_mask
+      frame_id: map
+      yaml_filename: /mnt/c/Users/pjw/ros2camp/wt/ngc-1211/tools/real_pode/maps/arena_v7_keepout.yaml
+  costmap_filter_info_server:
+    ros__parameters:
+      type: 0
+      filter_info_topic: costmap_filter_info
+      mask_topic: /pode1/keepout_filter_mask
+      base: 0.0
+      multiplier: 1.0
+  planner_server:
+    ros__parameters:
+      expected_planner_frequency: 20.0
+      costmap_update_timeout: 1.0
+      planner_plugins:
+      - GridBased
+      GridBased:
+        plugin: nav2_navfn_planner::NavfnPlanner
+        tolerance: 0.05
+        use_astar: false
+        allow_unknown: true
+  global_costmap:
+    global_costmap:
+      ros__parameters:
+        update_frequency: 1.0
+        publish_frequency: 1.0
+        global_frame: map
+        robot_base_frame: base_footprint
+        footprint: '[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]'
+        footprint_padding: 0.01
+        resolution: 0.025
+        track_unknown_space: true
+        plugins:
+        - static_layer
+        - inflation_layer
+        static_layer:
+          plugin: nav2_costmap_2d::StaticLayer
+          map_subscribe_transient_local: true
+          map_topic: /pode1/map
+        inflation_layer:
+          plugin: nav2_costmap_2d::InflationLayer
+          cost_scaling_factor: 15.0
+          inflation_radius: 0.15
+        always_send_full_costmap: true
+        filters:
+        - keepout_filter
+        keepout_filter:
+          plugin: nav2_costmap_2d::KeepoutFilter
+          enabled: true
+          filter_info_topic: /pode1/costmap_filter_info
