@@ -28,6 +28,13 @@ START_END_M = 0.15
 CORNER_M = 0.25
 
 
+def band_of(v: float, lo: float, hi: float) -> str:
+    """판정 도구 ratio_in(lo <= v <= hi)과 같은 띠 가르기. 유한하지 않은 값은 띠 안이 아니다."""
+    if not math.isfinite(v):
+        return "nonfinite"
+    return "below" if v < lo else ("above" if v > hi else "in")
+
+
 def position_class(s: float, total: float) -> str:
     """다리 안 위치: 시작 · 가운데 · 끝."""
     if s < START_END_M:
@@ -99,7 +106,7 @@ def samples(run: Path) -> list[dict]:
                 "wall": wall, "x": round(p[1], 3), "y": round(p[2], 3),
                 "truth_gap_mm": round(tgap * 1000, 1), "lidar_gap_mm": round(lidar * 1000, 1),
                 # 띠는 그 판 칸의 라이다 띠로, 반올림 전 값으로 판정 도구와 같게 가른다
-                "band": "below" if lidar < llo else ("above" if lidar > lhi else "in"),
+                "band": band_of(lidar, llo, lhi),
                 "lidar_band_mm": f"{llo * 1000:.0f}-{lhi * 1000:.0f}",
                 "error_mm": round(st.error * 1000, 1), "filtered_error_mm": round(st.filtered_error * 1000, 1),
                 "applied_shift_mm": round(st.applied_shift * 1000, 2), "angle_diff_deg": round(math.degrees(st.angle_diff), 2),

@@ -1,4 +1,5 @@
 """build_gap4.sh 시험: 빌드가 성공했을 때만 빌드 기록(built_commit.txt, built_dirty.txt)을 남긴다.
+진짜 build_gap4.sh가 /opt/ros/jazzy/setup.bash를 고정으로 읽으므로 Jazzy가 없는 PC에서는 건너뛴다(사슬은 Jazzy를 먼저 읽어 건너뛰지 않는다).
 
 가짜 colcon(PATH 앞)과 빈 겹쳐 쓰기 설치(가짜 HOME)로 돌린다. 작업 트리 W는 이 저장소다.
 """
@@ -13,14 +14,17 @@ REPO = HERE.parents[3]
 SCRIPT = HERE / "build_gap4.sh"
 
 
-def _run(tmp_path: Path, colcon_rc: int, before: str | None = None) -> tuple[int, Path]:
+def _run(tmp_path: Path, colcon_rc: int, before: str | None = None, overlays=True) -> tuple[int, Path]:
     home = tmp_path / "home"
     for sub in ("pinky_pro/install", "ros2_ws/install"):
         (home / sub).mkdir(parents=True, exist_ok=True)
-        (home / sub / "local_setup.bash").write_text("", encoding="utf-8")
+        if overlays:
+            (home / sub / "local_setup.bash").write_text("", encoding="utf-8")
     fake = tmp_path / "bin"
     fake.mkdir(exist_ok=True)
-    (fake / "colcon").write_text(f"#!/bin/sh\nexit {colcon_rc}\n", encoding="utf-8")
+    # 가짜 colcon이 불렸는지 표시를 남긴다(진짜 colcon이 잡히면 시험이 틀린다)
+    (fake / "colcon").write_text(f"#!/bin/sh\ntouch '{tmp_path}/fake_colcon_ran'\nexit {colcon_rc}\n",
+                                 encoding="utf-8")
     (fake / "colcon").chmod(0o755)
     b = tmp_path / "b"
     b.mkdir(exist_ok=True)
@@ -42,6 +46,16 @@ def _head() -> str:
 def test_failed_build_leaves_no_record(tmp_path):
     rc, b = _run(tmp_path, colcon_rc=1, before="0" * 40 + "\n")
     assert rc != 0
+    assert (tmp_path / "fake_colcon_ran").exists()
+    assert not (b / "built_commit.txt").exists()
+    assert not (b / "built_dirty.txt").exists()
+
+
+@pytest.mark.skipif(not Path("/opt/ros/jazzy/setup.bash").exists(), reason="ROS 2 Jazzy 없음")
+def test_failed_setup_leaves_no_record(tmp_path):
+    rc, b = _run(tmp_path, colcon_rc=0, before=_head() + "\n", overlays=False)
+    assert rc != 0
+    assert not (tmp_path / "fake_colcon_ran").exists()
     assert not (b / "built_commit.txt").exists()
     assert not (b / "built_dirty.txt").exists()
 
@@ -50,5 +64,9 @@ def test_failed_build_leaves_no_record(tmp_path):
 def test_successful_build_records_head(tmp_path):
     rc, b = _run(tmp_path, colcon_rc=0)
     assert rc == 0
+    assert (tmp_path / "fake_colcon_ran").exists()
     assert (b / "built_commit.txt").read_text(encoding="utf-8").strip() == _head()
-    assert (b / "built_dirty.txt").exists()
+    status = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain"], capture_output=True, text=True,
+                            check=True).stdout
+    assert (b / "built_dirty.txt").read_text(encoding="utf-8") == status
+    assert not list(b.glob("*.tmp"))
