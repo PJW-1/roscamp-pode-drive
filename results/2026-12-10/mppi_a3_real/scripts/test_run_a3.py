@@ -501,7 +501,7 @@ def _goals_before(calls):
 
 
 def test_old_marks_refuse_a_rerun_with_the_same_tag(tmp_path):
-    for name in ("go_dup", "idle_dup_navfn.txt", "idle_dup_lattice.txt", "launch_dup_navfn.txt",
+    for name in ("idle_dup_navfn.txt", "idle_dup_lattice.txt", "launch_dup_navfn.txt",
                  "launch_dup_lattice.txt", "legs_dup.csv", "params_dup.csv"):
         case = tmp_path / name.split(".")[0]
         case.mkdir()
@@ -675,3 +675,15 @@ def test_real_wait_go_sends_no_goal_until_the_signal_file(tmp_path):
     calls = (tmp_path / "calls.log").read_text().splitlines()
     assert len([c for c in calls if c.startswith("ros2 action send_goal")]) == 1 + 4
     assert "카트 신호 받음" in out
+
+
+def test_old_cart_signal_refuses_only_when_waiting(tmp_path):
+    for wait, rc in (("1", 1), ("0", 0)):
+        case = tmp_path / f"w{wait}"
+        case.mkdir()
+        (case / "runs").mkdir()
+        (case / "runs" / "go_dup").write_text("old\n")
+        run, calls = _run(case, WAIT_GO=wait, CELLS="mppi_navfn", BLOCKS="1")
+        assert run.returncode == rc, run.stdout + run.stderr
+        if rc:
+            assert "이미 있다" in run.stdout and "go_dup" in run.stdout and not calls

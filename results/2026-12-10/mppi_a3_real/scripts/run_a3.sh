@@ -214,10 +214,11 @@ trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 시작 전 확인: 맨 처음 온도. 넘으면 아무것도 띄우지 않고 2 ----
 if ! dry && ! sim; then
-  for f in "$out/$TAG" "$legs" "$params" "$go" "$(mark idle navfn)" "$(mark idle lattice)" \
+  for f in "$out/$TAG" "$legs" "$params" "$(mark idle navfn)" "$(mark idle lattice)" \
     "$(mark launch navfn)" "$(mark launch lattice)"; do
     [ ! -e "$f" ] || die "PC에 $f가 이미 있다. TAG를 바꾼다"
   done
+  [ "$WAIT_GO" = 0 ] || [ ! -e "$go" ] || die "PC에 $go가 이미 있다(옛 카트 신호). TAG를 바꾼다"
   mkdir -p "$runs"
 fi
 if sim; then
@@ -425,7 +426,8 @@ end_launch() {
 # ---- 카트 신호: 신호 파일이 생길 때까지 goal을 보내지 않는다(Ctrl+C면 정리) ----
 wait_go() {
   [ "$WAIT_GO" = 1 ] || return 0
-  if dry || sim; then echo "[pc] 기다림: 카트 신호 $go"; return 0; fi
+  # PC_SIM도 PC 명령을 실제로 보내므로 기다린다
+  if dry; then echo "[pc] 기다림: 카트 신호 $go"; return 0; fi
   say "== 카트 신호를 기다린다: 카트를 놓은 뒤 touch $go (goal은 그 뒤에 보낸다)"
   while [ ! -e "$go" ]; do sleep 1; done
   say "카트 신호 받음: $(head -c 200 "$go" 2> /dev/null | tr '\n' ' ')"
