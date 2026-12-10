@@ -2,3 +2,38 @@
 2026-12-10 17:43:13 시작(judged) 5c51ecaa 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
 2026-12-10 17:43:13 me_q2:lattice_r005_noae_pad001 launch 시작 (여유 9877 MB, 부하 7.64 10.03 8.91) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info
 2026-12-10 17:46:13 me_q2:lattice_r005_noae_pad001 끝 rc 0, 판 기록 5개 (me_q2 end 2026-12-10T17:46:10+09:00)
+2026-12-10 19:27:44 판 전 확인: navfn: 카트 옆을 지남 (길이 1.375 m, 카트 x 범위 안 점 10개(y 0.110 ~ 0.112), 가장 북쪽 y 0.250) lattice_r005_noae_pad001: 카트 옆을 지남 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240) 
+2026-12-10 19:27:44 시작(judged) 7cb3bb69 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
+2026-12-10 19:27:44 me_q2:lattice_r005_noae_pad001 이미 끝남, 건너뜀
+2026-12-10 19:27:46 me_q2:navfn launch 시작 (여유 9655 MB, 부하 1.20 2.01 4.22) 인자: plan_keep_log_level:=info
+2026-12-10 19:30:14 me_q2:navfn 끝 rc 0, 판 기록 5개 (me_q2 end 2026-12-10T19:30:13+09:00)
+2026-12-10 19:30:15 e3q2_cart_side:navfn launch 시작 (여유 9515 MB, 부하 2.17 2.36 4.03) 인자: plan_keep_log_level:=info
+2026-12-10 19:33:38 e3q2_cart_side:navfn 끝 rc 0, 판 기록 5개 (e3q2_cart_side end 2026-12-10T19:33:35+09:00)
+2026-12-10 19:47:23 판 전 확인: navfn: 카트 옆을 지남 (길이 1.375 m, 카트 x 범위 안 점 10개(y 0.110 ~ 0.112), 가장 북쪽 y 0.250) lattice_r005_noae_pad001: 카트 옆을 지남 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240) 
+2026-12-10 19:47:23 시작(judged) 7cb3bb69 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
+2026-12-10 19:47:23 me_q2:lattice_r005_noae_pad001 이미 끝남, 건너뜀
+2026-12-10 19:47:25 me_q2:navfn 이미 끝남, 건너뜀
+2026-12-10 19:47:26 e3q2_cart_side:navfn 이미 끝남, 건너뜀
+2026-12-10 19:47:29 e3q2_cart_side:lattice_r005_noae_pad001 launch 시작 (여유 9680 MB, 부하 2.64 5.11 4.79) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info
+2026-12-10 19:50:49 e3q2_cart_side:lattice_r005_noae_pad001 끝 rc 0, 판 기록 5개 (e3q2_cart_side end 2026-12-10T19:50:46+09:00)
+2026-12-10 19:50:52 oo_oi:lattice_r005_noae_pad001 launch 시작 (여유 9611 MB, 부하 12.35 8.83 6.33) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info
+2026-12-10 19:53:42 oo_oi:lattice_r005_noae_pad001 끝 rc 0, 판 기록 5개 (oo_oi end 2026-12-10T19:53:40+09:00)
+2026-12-10 19:53:43 oo_oi:navfn launch 시작 (여유 9478 MB, 부하 4.24 7.22 6.18) 인자: plan_keep_log_level:=info
+2026-12-10 19:56:03 oo_oi:navfn 끝 rc 0, 판 기록 5개 (oo_oi end 2026-12-10T19:56:01+09:00)
+2026-12-10 20:01:03 판 전 확인: navfn: 카트 옆을 지남 (길이 1.375 m, 카트 x 범위 안 점 10개(y 0.110 ~ 0.112), 가장 북쪽 y 0.250) lattice_r005_noae_pad001: 카트 옆을 지남 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240) 
+2026-12-10 20:01:03 시작(judged) 7cb3bb69 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
+2026-12-10 20:01:03 me_q2:lattice_r005_noae_pad001 이미 끝남, 건너뜀
+2026-12-10 20:01:06 me_q2:navfn 이미 끝남, 건너뜀
+2026-12-10 20:01:07 e3q2_cart_side:navfn 이미 끝남, 건너뜀
+2026-12-10 20:01:10 e3q2_cart_side:lattice_r005_noae_pad001 이미 끝남, 건너뜀
+2026-12-10 20:01:12 oo_oi:lattice_r005_noae_pad001 이미 끝남, 건너뜀
+2026-12-10 20:01:14 oo_oi:navfn 이미 끝남, 건너뜀
+2026-12-10 20:01:15 oi_me:navfn launch 시작 (여유 9581 MB, 부하 6.86 4.79 5.22) 인자: plan_keep_log_level:=info
+2026-12-10 20:04:37 oi_me:navfn 끝 rc 0, 판 기록 5개 (oi_me end 2026-12-10T20:04:35+09:00)
+2026-12-10 20:04:39 oi_me:lattice_r005_noae_pad001 launch 시작 (여유 9501 MB, 부하 7.45 7.26 6.20) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info
+2026-12-10 20:08:06 oi_me:lattice_r005_noae_pad001 끝 rc 0, 판 기록 5개 (oi_me end 2026-12-10T20:08:03+09:00)
+2026-12-10 20:08:47 모두 끝. 요약 /home/ane/gz_runs/lattice_gz4_2026-12-10/summary.md
+2026-12-10 20:08:49 시작(ref) 7cb3bb69 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
+2026-12-10 20:08:49 e3q2_cart_aisle:navfn launch 시작 (여유 9493 MB, 부하 7.19 7.99 6.77) 인자: plan_keep_log_level:=info
+2026-12-10 20:17:52 e3q2_cart_aisle:navfn 끝 rc 0, 판 기록 5개 (e3q2_cart_aisle end 2026-12-10T20:17:50+09:00)
+2026-12-10 20:18:40 모두 끝. 요약 /home/ane/gz_runs/lattice_gz4_2026-12-10/summary_ref.md

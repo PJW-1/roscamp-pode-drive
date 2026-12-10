@@ -1,0 +1,25 @@
+[WARN] [1796900943.768086053] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796900943.768113680] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [1796900943.886786618] [nav_bench]: controller_server pid 3603216
+[INFO] [1796900946.574744539] [nav_bench]: spawn demo_cart: True
+[WARN] [1796900951.593763883] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796900974.118332914] [nav_bench]: leg e3q2_cart_aisle_FollowPathGoal_0.json: SUCCEEDED 22.0 s
+[WARN] [1796901017.344772757] [nav_bench]: back to the start: ABORTED after 41.2 s
+[WARN] [1796901049.346364627] [nav_bench]: back to the start: ABORTED after 32.0 s
+[WARN] [1796901081.347846942] [nav_bench]: back to the start: ABORTED after 32.0 s
+[WARN] [1796901084.347730684] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796901121.274978524] [nav_bench]: leg e3q2_cart_aisle_FollowPathGoal_1.json: ABORTED 34.4 s
+[WARN] [1796901136.263828634] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796901158.836405110] [nav_bench]: leg e3q2_cart_aisle_FollowPathGoal_2.json: SUCCEEDED 22.1 s
+[WARN] [1796901203.244295644] [nav_bench]: back to the start: ABORTED after 42.4 s
+[WARN] [1796901235.339240840] [nav_bench]: back to the start: ABORTED after 32.1 s
+[WARN] [1796901267.331022177] [nav_bench]: back to the start: ABORTED after 32.0 s
+[WARN] [1796901270.333509394] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796901309.413887670] [nav_bench]: leg e3q2_cart_aisle_FollowPathGoal_3.json: ABORTED 36.5 s
+[WARN] [1796901322.599491618] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1796901345.383623335] [nav_bench]: leg e3q2_cart_aisle_FollowPathGoal_4.json: SUCCEEDED 22.3 s
+[WARN] [1796901389.341196010] [nav_bench]: back to the start: ABORTED after 42.0 s
+[WARN] [1796901421.342819090] [nav_bench]: back to the start: ABORTED after 32.0 s
+[WARN] [1796901454.434871592] [nav_bench]: back to the start: ABORTED after 33.1 s
+[WARN] [1796901457.434138331] [nav_bench]: teleported to the start (reset 6)
+bench e3q2_cart_aisle: 5/5 repeats, 6 resets

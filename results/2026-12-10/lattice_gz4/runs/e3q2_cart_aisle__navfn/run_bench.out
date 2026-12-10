@@ -1,0 +1,3 @@
+e3q2_cart_aisle start 2026-12-10T20:08:49+09:00 avail 9492MB domain 75 args plan_keep_log_level:=info  lidar_noise:=0.003
+e3q2_cart_aisle: exit 0, bench e3q2_cart_aisle: 5/5 repeats, 6 resets
+e3q2_cart_aisle end 2026-12-10T20:17:50+09:00

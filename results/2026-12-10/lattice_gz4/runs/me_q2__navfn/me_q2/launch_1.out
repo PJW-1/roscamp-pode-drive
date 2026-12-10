@@ -1,0 +1,147 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-10-19-27-46-690860-ane-GP75-Leopard-10SEK-3359355
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[WARN] [1796898467.207143966] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796898467.207160946] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [gz_server-1]: process started with pid [3359451]
+[INFO] [parameter_bridge-2]: process started with pid [3359452]
+[INFO] [robot_state_publisher-3]: process started with pid [3359453]
+[INFO] [create-4]: process started with pid [3359454]
+[INFO] [map_server-5]: process started with pid [3359459]
+[INFO] [map_server-6]: process started with pid [3359462]
+[INFO] [amcl-7]: process started with pid [3359463]
+[INFO] [controller_server-8]: process started with pid [3359464]
+[INFO] [planner_server-9]: process started with pid [3359465]
+[INFO] [behavior_server-10]: process started with pid [3359466]
+[INFO] [bt_navigator-11]: process started with pid [3359467]
+[INFO] [lifecycle_manager-12]: process started with pid [3359468]
+[INFO] [lifecycle_manager-13]: process started with pid [3359471]
+[INFO] [map_server-14]: process started with pid [3359489]
+[INFO] [costmap_filter_info_server-15]: process started with pid [3359501]
+[INFO] [lifecycle_manager-16]: process started with pid [3359509]
+[INFO] [scan_filter-17]: process started with pid [3359525]
+[INFO] [plan_keep-18]: process started with pid [3359530]
+[parameter_bridge-2] [WARN] [1796898467.384429060] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[parameter_bridge-2] [WARN] [1796898467.384439776] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[robot_state_publisher-3] [WARN] [1796898467.348459154] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[robot_state_publisher-3] [WARN] [1796898467.348468668] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[robot_state_publisher-3] [INFO] [1796898467.382729230] [pode1.robot_state_publisher]: Robot initialized
+[create-4] [WARN] [1796898467.365284946] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[create-4] [WARN] [1796898467.365299787] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[create-4] [INFO] [1796898467.385571441] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[map_server-5] [WARN] [1796898467.402845647] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-5] [WARN] [1796898467.402861551] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-6] [WARN] [1796898467.400429947] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-6] [WARN] [1796898467.400444552] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[amcl-7] [WARN] [1796898467.383829138] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[amcl-7] [WARN] [1796898467.383840242] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[controller_server-8] [WARN] [1796898467.390054887] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[controller_server-8] [WARN] [1796898467.390068739] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[planner_server-9] [WARN] [1796898467.390912532] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[planner_server-9] [WARN] [1796898467.390922681] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[behavior_server-10] [WARN] [1796898467.392563044] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[behavior_server-10] [WARN] [1796898467.392576003] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[bt_navigator-11] [WARN] [1796898467.405183001] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[bt_navigator-11] [WARN] [1796898467.405196898] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-12] [WARN] [1796898467.390070496] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-12] [WARN] [1796898467.390080989] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-13] [WARN] [1796898467.395363890] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-13] [WARN] [1796898467.395376703] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[parameter_bridge-2] [INFO] [1796898467.421362047] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796898467.428706114] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796898467.433378567] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796898467.435951440] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[lifecycle_manager-16] [WARN] [1796898467.427844891] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-16] [WARN] [1796898467.427859253] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[costmap_filter_info_server-15] [INFO] [1796898467.432565620] [costmap_filter_info_server]: This is costmap filter info publisher
+[costmap_filter_info_server-15] [WARN] [1796898467.433589189] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[costmap_filter_info_server-15] [WARN] [1796898467.433595553] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-14] [WARN] [1796898467.435732929] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-14] [WARN] [1796898467.435749525] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[parameter_bridge-2] [INFO] [1796898467.438539304] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796898467.440116488] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796898467.443536078] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[scan_filter-17] [WARN] [1796898467.923766445] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[scan_filter-17] [WARN] [1796898467.923775210] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[create-4] [INFO] [1796898467.944542525] [pode1.ros_gz_sim]: Entity creation successful.
+[plan_keep-18] [WARN] [1796898468.005889138] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[plan_keep-18] [WARN] [1796898468.005898912] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [create-4]: process has finished cleanly [pid 3359454]
+[plan_keep-18] [INFO] [1796898468.151006019] [pode1.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 79: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 79: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.3 s, starting /pode1/lifecycle_manager_navigation
+[scan_filter-17] [WARN] [1796898471.237914681] [pode1.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 0.660000 but the earliest data is at time 1.400000, when looking up transform from frame [rplidar_link] to frame [map]
+[controller_server-8] [WARN] [1796898471.519033739] [pode1.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[amcl-7] [WARN] [1796898485.177277444] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 14.528000 but the latest data is at time 14.520000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898486.169873503] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 15.524000 but the latest data is at time 15.520000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898487.170020287] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 16.524000 but the latest data is at time 16.520000, when looking up transform from frame [base_footprint] to frame [odom])
+[controller_server-8] [WARN] [1796898488.701391557] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[parameter_bridge-2] [INFO] [1796898488.701909570] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[amcl-7] [WARN] [1796898531.354177839] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 60.708000 but the latest data is at time 60.700000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898532.353938613] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 61.708000 but the latest data is at time 61.700000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898533.353965087] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 62.708000 but the latest data is at time 62.700000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898554.522181340] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 83.876000 but the latest data is at time 83.860000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898555.521957566] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 84.876000 but the latest data is at time 84.860000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898556.521817573] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 85.876000 but the latest data is at time 85.860000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898579.438219006] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 108.792000 but the latest data is at time 108.780000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898580.437827132] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 109.792000 but the latest data is at time 109.780000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796898581.437852466] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 110.792000 but the latest data is at time 110.780000, when looking up transform from frame [base_footprint] to frame [odom])
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [plan_keep-18]: sending signal 'SIGINT' to process[plan_keep-18]
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 3359452]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 3359453]
+[INFO] [map_server-6]: process has finished cleanly [pid 3359462]
+[INFO] [costmap_filter_info_server-15]: process has finished cleanly [pid 3359501]
+[INFO] [lifecycle_manager-16]: process has finished cleanly [pid 3359509]
+[INFO] [map_server-5]: process has finished cleanly [pid 3359459]
+[INFO] [map_server-14]: process has finished cleanly [pid 3359489]
+[INFO] [amcl-7]: process has finished cleanly [pid 3359463]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 3359471]
+[INFO] [behavior_server-10]: process has finished cleanly [pid 3359466]
+[INFO] [lifecycle_manager-12]: process has finished cleanly [pid 3359468]
+[INFO] [bt_navigator-11]: process has finished cleanly [pid 3359467]
+[INFO] [gz_server-1]: process has finished cleanly [pid 3359451]
+[INFO] [plan_keep-18]: process has finished cleanly [pid 3359530]
+[INFO] [scan_filter-17]: process has finished cleanly [pid 3359525]
+[INFO] [controller_server-8]: process has finished cleanly [pid 3359464]
+[INFO] [planner_server-9]: process has finished cleanly [pid 3359465]
+[parameter_bridge-2] [INFO] [1796898603.051955661] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-3] [INFO] [1796898603.051957598] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[scan_filter-17] Exception in thread Thread-1 (run_func):
+[scan_filter-17] Traceback (most recent call last):
+[scan_filter-17]   File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+[scan_filter-17]     self.run()
+[scan_filter-17]   File "/usr/lib/python3.12/threading.py", line 1010, in run
+[scan_filter-17]     self._target(*self._args, **self._kwargs)
+[scan_filter-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/tf2_ros/transform_listener.py", line 109, in run_func
+[scan_filter-17]     self.executor.spin()
+[scan_filter-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[scan_filter-17]     self._spin_once_impl()
+[scan_filter-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[scan_filter-17]     handler, entity, node = self.wait_for_ready_callbacks(
+[scan_filter-17]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[scan_filter-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[scan_filter-17]     return next(self._cb_iter)
+[scan_filter-17]            ^^^^^^^^^^^^^^^^^^^
+[scan_filter-17]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[scan_filter-17]     wait_set = _rclpy.WaitSet(
+[scan_filter-17]                ^^^^^^^^^^^^^^^
+[scan_filter-17] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

@@ -1,0 +1,15 @@
+[WARN] [1796899664.112985909] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796899664.113024546] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [1796899664.214161559] [nav_bench]: controller_server pid 3434809
+[INFO] [1796899666.466577671] [nav_bench]: spawn side_cart: True
+[WARN] [1796899671.480069416] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796899683.505288544] [nav_bench]: leg e3q2_cart_side_FollowPathGoal_0.json: SUCCEEDED 11.5 s
+[WARN] [1796899704.508127575] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796899716.495765431] [nav_bench]: leg e3q2_cart_side_FollowPathGoal_1.json: SUCCEEDED 11.5 s
+[WARN] [1796899736.897293358] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796899748.929757088] [nav_bench]: leg e3q2_cart_side_FollowPathGoal_2.json: SUCCEEDED 11.5 s
+[WARN] [1796899770.732650999] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796899784.300815732] [nav_bench]: leg e3q2_cart_side_FollowPathGoal_3.json: SUCCEEDED 13.0 s
+[WARN] [1796899804.663940367] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1796899816.697354495] [nav_bench]: leg e3q2_cart_side_FollowPathGoal_4.json: SUCCEEDED 11.5 s
+bench e3q2_cart_side: 5/5 repeats, 5 resets

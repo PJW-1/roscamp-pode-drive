@@ -1,0 +1,14 @@
+[WARN] [1796900041.107825827] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796900041.107855103] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [1796900041.210543732] [nav_bench]: controller_server pid 3496055
+[WARN] [1796900048.974265951] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1796900054.886519687] [nav_bench]: leg oo_oi_FollowPathGoal_0.json: SUCCEEDED 5.4 s
+[WARN] [1796900068.841888153] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1796900074.753889522] [nav_bench]: leg oo_oi_FollowPathGoal_1.json: SUCCEEDED 5.4 s
+[WARN] [1796900092.758008679] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1796900098.819749609] [nav_bench]: leg oo_oi_FollowPathGoal_2.json: SUCCEEDED 5.6 s
+[WARN] [1796900113.077958870] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1796900118.891003101] [nav_bench]: leg oo_oi_FollowPathGoal_3.json: SUCCEEDED 5.3 s
+[WARN] [1796900133.046094952] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1796900139.007616578] [nav_bench]: leg oo_oi_FollowPathGoal_4.json: SUCCEEDED 5.5 s
+bench oo_oi: 5/5 repeats, 5 resets
