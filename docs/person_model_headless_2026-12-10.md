@@ -22,7 +22,7 @@ pode_fsm 노드를 실제로 띄우고, 가짜 Nav2(`test/fake_nav.py`, FollowPa
 |---|---|---|---|---|
 | 1 | 16:11:36 ~ 16:13:08 | 5902acdd | 141 | `test_ros_person_watch.py` 10 passed (90.7 s) |
 | 2 | 16:22:29 ~ 16:27:23 | c1015cc1(Codex 1차 지적 고침) | 142 | pode_fsm ROS 시험 15파일을 하나씩: 14파일 모두 통과(`test_ros_matches_fake_pode`는 파일 전체에 skip 표시가 있어 6 skipped, 이 브랜치에서 바꾸지 않음), `test_ros_person_watch.py` 8 passed · 2 failed |
-| 3 | 잠금 대기 | 사용자 결정 반영 뒤 head | | `test_ros_person_watch.py`만 다시 돈다. 잠금 순서(16:40 사용자 순서표): MPPI 후보 판정 → 라티스 4차 → MPPI V3 확인 → 사람 모형 |
+| 3 | 17:49:45 ~ 17:51:17 | d292bbb5(사용자 결정 반영 · Codex 지적 고침 뒤) | 143 | `test_ros_person_watch.py` 10 passed (91.1 s). 우회 · 카트 시험은 `through_controller_id=FollowPathThrough`로 돌고 우회 길이 `FollowPathGoal`로 갔다 |
 
 2차 15파일 결과(파일, 통과 수, 걸린 시간): action_node 7 · 4 s, battery 3 · 3 s, emit_logs 2 · 1 s, follow_watch 3 · 10 s, fsm 41 · 54 s, loc_trust 5 · 13 s, local_yield 2 · 13 s, matches_fake_pode 6 skipped, move_plan 2 · 6 s, nav_goal 6 · 10 s, no_motion 10 · 77 s, order 3 · 6 s, person_watch 8/10 · 84 s, qos 4 · 2 s, side_node 2 · 1 s.
 
