@@ -233,7 +233,9 @@ def test_speed_limit_topic_stays_for_version_2():
 def test_local_costmap_is_fine_and_sent_whole_for_blocked():
     local = params("local_costmap", "local_costmap")
     assert local["resolution"] == 0.0125
-    assert local["width"] == local["height"] == 1.5
+    # Nav2는 width · height를 정수(m)로 선언한다. 소수면 controller_server가 뜨지 않는다
+    assert type(local["width"]) is int and type(local["height"]) is int
+    assert local["width"] == local["height"] == 2
     assert local["always_send_full_costmap"] is True  # pode_fsm이 칸 값으로 BLOCKED를 판단한다
     assert "obstacle_layer" in local["plugins"]
 

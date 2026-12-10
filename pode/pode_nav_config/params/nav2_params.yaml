@@ -315,9 +315,9 @@ local_costmap:
       global_frame: odom
       robot_base_frame: base_footprint
       rolling_window: true
-      # 좁은 틈: 칸 1.25 cm(장애물 부풂 절반), 창 1.5 m(칸 수는 3 m · 2.5 cm와 같음)
-      width: 1.5
-      height: 1.5
+      # 좁은 틈: 칸 1.25 cm(장애물 부풂 절반), 창 2 m(Nav2는 정수 m만 받음, 칸 수는 3 m · 2.5 cm의 1.8배)
+      width: 2
+      height: 2
       resolution: 0.0125
       # 몸 모양에 가까운 다각형(base_footprint 틀). 회전 중심이 앞쪽이라 뒤 모서리까지 0.0845 m이다.
       # FollowPath 셋의 충돌 검사가 이 발자국을 쓴다. pode_fsm은 이 costmap에서 비용 99(내접) 이상을 막힘으로 본다.
