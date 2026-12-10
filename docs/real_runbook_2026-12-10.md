@@ -489,15 +489,19 @@ ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode
 
 ### 7.5.3 판
 
-- **NavFn 칸 둘**(rpp_navfn → mppi_navfn, 어림 30 ~ 35분):
+- **고를 것:** `C`는 돌 칸이다. 처음은 `C=navfn`(rpp_navfn → mppi_navfn, 어림 30 ~ 35분)이다. 라티스 칸은 시뮬 조건을 채운 칸만 같은 배포에서 돈다: `C=rpp_lattice`(라티스 4차만 통과) 또는 `C=lattice`(둘 다 통과). NavFn 칸과 한 번에 돌려면 `C=all`이다. `R`은 같은 칸을 다시 돌 때만 붙이는 꼬리(`b`, `c` …)이고, 처음은 비운다.
+- **판 사이:** 앞 판은 O_OUT에서 끝난다. 다음 판 전에 pode2를 손으로 P-1에 북쪽으로 옮겨 둔다(스크립트가 P-1을 시작 자세로 준다).
 
 ```bash
-C=navfn; T=1210_${C}_a3$V
-jlog "== START a3_$T $(date +%H:%M:%S) 실물 4칸 판 $C: pode2 몸 P-1, 카트 (0.859, 0.314), MPPI 블록 $V, 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
-export RUN_ID=$(date +%s%N); MPPI_A3=$V CELLS=$C $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID"
+C=navfn; R=   # 다음 판에서는 이 줄만 바꾼다(예: C=rpp_lattice; R=)
 ```
 
-- **라티스 칸**(시뮬 조건을 채운 칸만, 같은 배포에서): `C=rpp_lattice`(라티스 4차만 통과), `C=lattice`(둘 다 통과)로 위 세 줄을 다시 돈다. NavFn 칸과 한 번에 돌려면 `C=all`이다.
+```bash
+T=1210_${C}_a3$V$R
+jlog "== START a3_$T $(date +%H:%M:%S) 실물 4칸 판 $C: pode2 몸 P-1, 카트 (0.859, 0.314), MPPI 블록 $V, 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+export RUN_ID=$(date +%s%N); TAG=$T MPPI_A3=$V CELLS=$C $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID TAG=$T"
+```
+
 - 접촉이 보이면 그 터미널에서 Ctrl+C로 끊는다(정리 단계가 RPP로 되돌리고 내린다). 접촉은 다리 번호와 함께 알려 준다. 판정의 접촉은 이 값으로 센다.
 - 한 구간이라도 SUCCEEDED가 아니거나, 칸 앞 파라미터 확인이 다르면 스크립트가 멈추고 정리한다. 다시 돌릴지는 사용자가 정한다.
 - 기록:
@@ -509,7 +513,7 @@ export RUN_ID=$(date +%s%N); MPPI_A3=$V CELLS=$C $A3/results/2026-12-10/mppi_a3_
 - 스크립트가 launch마다 표식을 남긴다(`L` = navfn 또는 lattice):
   - `runs/launch_<T>_<L>.txt`: 이 판에서 새로 생긴 launch 로그의 경로다.
   - `runs/idle_<T>_<L>.txt`: IDLE을 본 시각이다.
-- 같은 TAG의 표식이 이미 있으면 스크립트가 아무것도 띄우지 않고 멈춘다. 다시 돌릴 때는 `T=…b`처럼 TAG를 바꿔(`TAG=$T` 환경 변수) 돌리고, 7.5.4도 그 TAG로 한 번 한다.
+- 같은 TAG의 표식이 이미 있으면 스크립트가 아무것도 띄우지 않고 멈춘다. 같은 칸을 다시 돌 때는 7.5.3의 `R`을 바꿔 새 TAG로 돌고, 7.5.4도 그 판 바로 뒤에 한 번 한다(`T`는 7.5.3에서 정한 값을 그대로 쓴다).
 - 표식 첫 칸의 실행 번호가 이번 실행(7.5.3의 `RUN_ID`)과 같을 때만 판정한다.
 
 ```bash
@@ -536,7 +540,7 @@ done
   && $WT/rw-main/tools/real_pode/deploy.sh $P2 \
   && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
   && ssh $P2 "echo ab591b4f > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
-  && ssh $P2 'S=~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params; rm -f $S/mppi_a3.yaml $S/lattice/diff_r005_res0025.json $S/lattice/diff_r005_res0025_config.json && rmdir $S/lattice 2> /dev/null; true' \
+  && ssh $P2 'S=~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params; rm -f $S/mppi_a3.yaml $S/lattice/diff_r005_res0025.json $S/lattice/diff_r005_res0025_config.json && { [ ! -d $S/lattice ] || rmdir $S/lattice; }' \
   && $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 main 되돌리기가 한 단계에서 실패했다. 위 출력을 보고 처음부터 다시 한다(pode2는 아직 main이 아닐 수 있다)"
 ssh $P2 'S=pode_nav_config/share/pode_nav_config/params; ls ~/nav2fleet_ws/src/pode/pode_nav_config/params/mppi_a3.yaml ~/nav2fleet_ws/install/$S/mppi_a3.yaml ~/nav2fleet_ws/install/$S/lattice 2>&1; grep -c "MPPI_A3\|PLANNER" ~/nav2fleet_real/start.sh'
 ```
@@ -625,3 +629,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 오후(Codex 2차 재검토 뒤): 7.5.4는 이번 실행(`A3T0`) 뒤에 생긴 표식만 센다. 스크립트는 IDLE을 보자마자 표식을 쓰고, 지난 launch 로그 조회가 실패하면 띄우지 않으며, 이 판에서 새로 가져온 로그만 표식에 적는다.
 - 2026-12-10 오후(Codex 3차 검토 뒤, 사용자 결정 "세 개 고치고 끝"): 7.5.4는 시각 대신 실행 번호(`RUN_ID`)로 이번 실행의 표식을 가린다. 스크립트는 IDLE을 읽은 조회에서 바로 표식을 쓰고, launch 로그 가져오기가 성공했을 때만 표식에 적는다.
 - 2026-12-10 저녁(사용자 지시): 7.5절을 MPPI(A3f · A3e) · 라티스 실물 4칸으로 바꿨다. 배포 신호 셋, 칸 조건, `CELLS`로 칸 고르기, launch마다 시작 판정, 되돌릴 때 r005 조각 설치본도 지운다.
+- 2026-12-10 저녁(Codex 검토 뒤): 7.5.3은 칸(`C`) · 꼬리(`R`)를 따로 정하고 TAG를 스크립트에 넘긴다. 판 사이에 pode2를 P-1로 옮긴다. 되돌림의 설치본 지우기 실패가 체인을 멈춘다.
