@@ -56,6 +56,7 @@ for f in "$OUT"/*/EARLY_STOP; do
   [ -e "$f" ] || continue
   if head -1 "$f" | grep -q "^same failure twice"; then
     echo "$(dirname "$f"): $(head -1 "$f"): stopped all before, report first (new --out to run again)" >&2
+    python3 "$HERE/person_judge.py" "$OUT" --partial | tee -a "$OUT/run.log" >&2  # 보고가 빠졌을 때를 위해 판정을 다시 남긴다
     exit 6
   fi
 done
