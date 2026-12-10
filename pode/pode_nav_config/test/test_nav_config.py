@@ -232,7 +232,8 @@ def test_speed_limit_topic_stays_for_version_2():
 
 def test_local_costmap_is_fine_and_sent_whole_for_blocked():
     local = params("local_costmap", "local_costmap")
-    assert local["resolution"] == 0.025
+    assert local["resolution"] == 0.0125
+    assert local["width"] == local["height"] == 1.5
     assert local["always_send_full_costmap"] is True  # pode_fsm이 칸 값으로 BLOCKED를 판단한다
     assert "obstacle_layer" in local["plugins"]
 
@@ -1033,7 +1034,7 @@ def _global(data):
 
 
 def test_box_is_the_default_global_footprint_and_box_changes_nothing():
-    assert _global(PARAMS)["footprint"] == "[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]"
+    assert _global(PARAMS)["footprint"] == "[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]"
     assert _global(PARAMS)["footprint_padding"] == 0.01
     assert owners.with_global_footprint(copy.deepcopy(PARAMS), "box", "") == PARAMS
 

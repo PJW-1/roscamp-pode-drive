@@ -1005,7 +1005,7 @@ def test_by_default_the_planner_is_navfn_and_the_global_footprint_is_the_box():
     node = _planner_node()
     assert _planner_block(node)["plugin"] == "nav2_navfn_planner::NavfnPlanner"
     glob = _global_costmap(node)
-    assert glob["footprint"].startswith("[[0.06, 0.06]")
+    assert glob["footprint"].startswith("[[0.056, 0.056]")
     assert glob["footprint_padding"] == 0.01
 
 
