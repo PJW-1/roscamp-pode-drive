@@ -5,6 +5,7 @@ import time
 
 import psycopg
 import pytest
+from psycopg import errors
 from conftest import _dsn
 from test_reports import D
 
@@ -160,10 +161,28 @@ def test_hello_waits_for_list_that_holds_the_session(pool, conn, seeded, test_db
     assert result["hello"] == HelloOut(True, 2)
 
 
-def test_list_waits_for_uncommitted_hello_then_rejects_old_epoch(pool, conn, seeded, test_db):
-    """Hello가 세션 줄을 바꾸고 커밋하기 전에 온 목록은 기다렸다가 40001을 다시 시도해 거절된다."""
+def test_list_waits_for_uncommitted_hello_then_rejects_old_epoch(pool, conn, seeded, test_db,
+                                                                 monkeypatch):
+    """Hello가 세션 줄을 바꾸고 커밋하기 전에 온 목록은 기다렸다가 40001을 받고, 다시 시도해 거절된다.
+
+    잠금 대기에 들어간 것을 보고 바로 커밋해 lock_timeout(500ms)보다 먼저 풀어 주므로 55P03 경로가 아니다.
+    첫 시도가 SerializationFailure였음도 단언한다.
+    """
     apply_hello(pool, HelloIn("fleet", "b1"), D())
     _trip(conn, seeded, {"mentos": 1})
+    seen = []
+    real_guarded = board_trips.run_tx_guarded
+
+    def spy(p, fn, deadline, on_error):
+        def wrapped(c):
+            try:
+                return fn(c)
+            except Exception as e:
+                seen.append(type(e))
+                raise
+        return real_guarded(p, wrapped, deadline, on_error)
+
+    monkeypatch.setattr(board_trips, "run_tx_guarded", spy)
     result = {}
     with psycopg.connect(_dsn(test_db)) as other:
         other.execute("SELECT epoch FROM bridge_session WHERE node = 'fleet' FOR UPDATE")
@@ -171,9 +190,17 @@ def test_list_waits_for_uncommitted_hello_then_rejects_old_epoch(pool, conn, see
         t = threading.Thread(
             target=lambda: result.update(out=list_open_trips(pool, 1, time.monotonic() + 20)))
         t.start()
-        t.join(0.5)
+        stop = time.monotonic() + 5
+        while time.monotonic() < stop:   # 목록 연결이 줄 잠금을 기다리는 것을 확인
+            if conn.execute("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                            "AND query LIKE '%FOR SHARE%'").fetchone():
+                break
+            time.sleep(0.01)
+        else:
+            pytest.fail("목록이 잠금 대기에 들어가지 않음")
         assert t.is_alive()
-        other.commit()
+        other.commit()       # lock_timeout 500ms 안에 풀어 준다
     t.join(10)
     assert not t.is_alive()
+    assert seen == [errors.SerializationFailure]   # 55P03이 아니라 40001 경로
     assert result["out"] == BoardTripsOut(False, [], "INVALID_REQUEST")   # DB_ERROR가 아님
