@@ -455,6 +455,14 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
                                         f"{self._outbound} dock or queue")
         return self.arm.manual_ship_refusal(name)
 
+    # ---- 끝 보고 승인 입력: 브리지가 받아들인 TRIP 답 (C-05) ----
+    def on_report_applied(self, order_id, result) -> None:
+        self._input("on_report_applied", order_id, result)
+        handler = getattr(self.orchestrator, "on_report_applied", None)
+        if handler is not None:
+            handler(text(order_id), text(result))
+        self._pump()
+
     # ---- 운영자 조작: 운반 건 명령 (resume_fill 등). 판단은 주문 쪽 몫 ----
     def on_trip_command(self, command, trip_id, mark_missing=None) -> tuple[bool, str, str]:
         """(받음, 거절 코드, 까닭). 주문 쪽에 on_trip_command가 없으면 NOT_IMPLEMENTED."""

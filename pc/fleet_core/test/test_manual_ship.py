@@ -324,6 +324,8 @@ def test_the_new_input_is_recorded_and_plays_back_the_same(tmp_path, monkeypatch
     core.on_swap_result(goal, False, False, False, "CANCELED")
     out = core.tick()
     assert codes(out).count(MANUAL_SHIP_DONE) == 1
+    core.on_report_applied("O-001", "APPLIED")
+    assert any('"in": "on_report_applied"' in line for line in lines)
     assert any('"in": "on_manual_ship"' in line for line in lines)
     assert any('"inside": "ManualShipReleaseCmd"' in line for line in lines)
     path = tmp_path / "run.jsonl"
