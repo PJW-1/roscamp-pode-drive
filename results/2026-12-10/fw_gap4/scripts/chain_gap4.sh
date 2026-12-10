@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# 12-10 gap4 사슬(계획서 5.1 순서): 두 잠금을 줄 서서 잡고 빌드 → 새 빌드로 단위 시험 → 헤드리스 → Gazebo 판.
+# 앞 단계를 못 채우면 그 자리에서 멈춘다. 잠금은 판이 끝날 때까지 쥐고, 판 스크립트에 fd로 물려준다.
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+W=$(cd "$HERE/../../../.." && pwd)
+B=${B:-$HOME/gg_build/fw-gap4-1210}
+L=${L:-$HOME/gz_runs/fw_gap4_1210_unit}
+step() { echo "== $1 $(date -Is)"; }
+step "wait locks"
+exec 8> "$HOME/ros2camp/.heavy_run.lock" || exit 1
+flock 8
+exec 7> "$HOME/ros2camp/academy_1207_pm/gz.lock" || exit 1
+flock 7
+step "locks held"
+[ -z "$(git -C "$W" status --porcelain)" ] || { echo "worktree dirty; stop"; exit 1; }
+step "build"
+bash "$B/build.sh" || { echo "build failed; stop"; exit 1; }
+step "unit tests"
+mkdir -p "$L"
+(
+  set +u
+  source /opt/ros/jazzy/setup.bash
+  source "$HOME/pinky_pro/install/local_setup.bash"
+  source "$HOME/ros2_ws/install/local_setup.bash"
+  source "$B/install/local_setup.bash"
+  export ROS_DOMAIN_ID=63 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+  cd "$W" || exit 1
+  rc=0
+  PYTHONPATH=$W/pc/fleet_core:$PYTHONPATH timeout 1500 python3 -m pytest -q -p no:cacheprovider pc/fleet_core/test \
+    > "$L/fleet_core.txt" 2>&1 || rc=1
+  timeout 600 python3 -m pytest -q -p no:cacheprovider sim/fleet_gz_sim/test/test_lidar_near.py \
+    sim/fleet_gz_sim/test/test_launch_wiring.py pode/pode_nav_config/test/test_nav_config.py \
+    tools/test/test_real_pode.py > "$L/sim_nav_tools.txt" 2>&1 || rc=1
+  PYTHONPATH=$W/pc/fleet_core:$PYTHONPATH timeout 120 python3 -m pytest -q -p no:cacheprovider \
+    results/2026-12-10/fw_gap4/scripts/test_analyze_gap4.py > "$L/tools.txt" 2>&1 || rc=1
+  tail -n 2 "$L"/*.txt
+  exit $rc
+) || { echo "unit tests failed; stop (see $L)"; exit 1; }
+step "headless"
+bash "$HERE/headless_gap4.sh" || { echo "headless failed; stop"; exit 1; }
+step "gazebo"
+LOCKS_INHERITED=1 bash "$HERE/run_gap4.sh"
+rc=$?
+step "end rc $rc"
+exit $rc

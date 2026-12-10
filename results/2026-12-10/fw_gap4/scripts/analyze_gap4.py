@@ -277,7 +277,8 @@ def judge(runs: list[dict]) -> dict:
     n = [r for r in runs if r["cell"] == "N"]
     items = {k: all(run_items(r)[k] for r in n) if n else False for k in ("2a", "2b", "3", "4", "lap")}
     # 판 수: N 칸 5판, O 칸 1판 이상(O 칸은 5.4로 일찍 멈출 수 있다)
-    items["runs"] = len(n) == N_RUNS and bool(o)
+    # 같은 판이 두 번 들어가면 세지 않는다(서로 다른 판 이름 5개)
+    items["runs"] = len(n) == N_RUNS and len({r["run"] for r in n}) == N_RUNS and bool(o)
     # 판이 맞는가 · 5: 모든 판(두 칸)
     items["valid"] = bool(runs) and all(run_items(r)["valid"] for r in runs)
     items["5"] = bool(runs) and all(run_items(r)["5"] for r in runs)

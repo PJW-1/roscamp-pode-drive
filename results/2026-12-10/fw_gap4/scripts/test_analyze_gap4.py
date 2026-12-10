@@ -165,3 +165,13 @@ def test_headless_check():
     assert not H.check(_hrows(0.04, legs=3), 0.04, box)["pass"]
     assert not H.check(_hrows(0.04, skipped="skipped [2]"), 0.04, box)["pass"]
     assert not H.check(_hrows(0.04, end=False), 0.04, box)["pass"]
+
+
+def test_a_duplicated_new_run_does_not_count_twice():
+    rows = [good(n) for n in FULL if n != "10_N"] + [good("2_N")]
+    assert G.judge(rows)["items"]["runs"] is False
+
+
+def test_no_runs_do_not_pass():
+    out = G.judge([])
+    assert not out["pass"] and out["items"]["runs"] is False and out["items"]["valid"] is False

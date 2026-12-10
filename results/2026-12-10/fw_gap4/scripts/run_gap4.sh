@@ -34,10 +34,15 @@ for n in "${picks[@]}"; do
   [ ! -e "$R/${n}_${ORDER[$((n - 1))]}" ] || { echo "run folder exists, not overwriting: $R/${n}_${ORDER[$((n - 1))]}"; exit 2; }
 done
 
-exec 8> "$HEAVY" || exit 1
-flock -n 8 || { echo "heavy lock busy: $HEAVY"; exit 1; }
-exec 7> "$GZLOCK" || exit 1
-flock -n 7 || { echo "gz lock busy: $GZLOCK"; exit 1; }
+if [ "${LOCKS_INHERITED:-0}" = 1 ]; then
+  # 부른 쪽(chain_gap4.sh)이 fd 8 · 7로 두 잠금을 이미 쥐고 있다. 같은 열린 파일이라 -n이 바로 된다
+  { flock -n 8 && flock -n 7; } 2>/dev/null || { echo "LOCKS_INHERITED=1 but fd 8/7 do not hold the locks"; exit 1; }
+else
+  exec 8> "$HEAVY" || exit 1
+  flock -n 8 || { echo "heavy lock busy: $HEAVY"; exit 1; }
+  exec 7> "$GZLOCK" || exit 1
+  flock -n 7 || { echo "gz lock busy: $GZLOCK"; exit 1; }
+fi
 # 다른 gz sim이 돌면 겹치지 않게 물러난다(명령 줄이 gz sim으로 시작하는 프로세스만)
 if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then echo "gz sim already running; abort"; exit 1; fi
 
@@ -107,7 +112,15 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
   cd "$R" || return 1
 }
 
+# 판정 파일은 비어 있어도 만든다(첫 판부터 멈춰도 judge가 못 채움을 낸다)
+touch "$R/analysis.jsonl"
+# 앞선 호출의 일찍 멈춤을 이어받는다: 접촉 등으로 모두 멈췄으면 새 판을 시작하지 않는다
 skip_o=0
+prev=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl")
+case $prev in
+  all) echo "earlier runs stopped all (5.4); not starting new runs"; exit 3 ;;
+  O) skip_o=1 ;;
+esac
 for n in "${picks[@]}"; do
   cell=${ORDER[$((n - 1))]}
   name=${n}_$cell
