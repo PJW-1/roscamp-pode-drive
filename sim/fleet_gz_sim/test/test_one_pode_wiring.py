@@ -462,3 +462,21 @@ def test_one_pode_rejects_a_misspelt_lidar_near_filter(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     with pytest.raises(ValueError, match="lidar_near_filter"):
         run(one, lidar_near_filter="ture")
+
+
+# ---- pode_fsm controller_id(시뮬 비교용, 사람 모형 MPPI 칸) ----
+def test_fsm_controller_id_is_empty_by_default_and_changes_nothing(one, monkeypatch):
+    assert one.ARGS["fsm_controller_id"][0] == ""
+    default, default_nodes = pode_call(one, monkeypatch)
+    off, off_nodes = pode_call(one, monkeypatch, fsm_controller_id="  ")
+    assert default["fsm_params"] is None
+    assert off == default and off_nodes == default_nodes
+
+
+def test_fsm_controller_id_reaches_pode_fsm_with_and_without_person_watch(one, monkeypatch):
+    only, _ = pode_call(one, monkeypatch, fsm_controller_id="FollowPathMPPI_X")
+    assert only["fsm_params"] == {"controller_id": "FollowPathMPPI_X"}
+    both, _ = pode_call(one, monkeypatch, fsm_controller_id="FollowPathMPPI_X",
+                        fsm_person_watch="true")
+    assert both["fsm_params"]["controller_id"] == "FollowPathMPPI_X"
+    assert both["fsm_params"]["person_watch"] is True
