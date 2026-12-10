@@ -21,7 +21,7 @@ set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
 NS=${NS:-pode2}
 V=${MPPI_A3:-}
-[[ $V == f || $V == e ]] || { echo "bad MPPI_A3: '${V}' (f|e)"; exit 2; }
+[[ $V == f || $V == e || $V == g ]] || { echo "bad MPPI_A3: '${V}' (f|e|g)"; exit 2; }
 CELLS=${CELLS:-navfn}
 case $CELLS in
   navfn) LAUNCHES=(navfn); WANT="rpp_navfn mppi_navfn" ;;
@@ -68,7 +68,11 @@ go="$runs/go_$TAG"  # 카트 신호 파일(WAIT_GO=1)
 # 시작 판정 표식(실행서 7.5.4), 띄움마다: IDLE을 본 시각, 이 판에서 가져온 새 launch 로그 경로
 mark() { echo "$runs/$1_${TAG}_$2.txt"; }
 
-if [ "$V" = f ]; then BLK=FollowPathMPPI_G_settle_A3_e_f; MAX_ACC=3.2; else BLK=FollowPathMPPI_G_settle_A3_e; MAX_ACC=2.0; fi
+case $V in
+  f) BLK=FollowPathMPPI_G_settle_A3_e_f; MAX_ACC=3.2; SHIM_DIST=0.25 ;;
+  g) BLK=FollowPathMPPI_G_settle_A3_e_f_g; MAX_ACC=3.2; SHIM_DIST=0.5 ;;
+  *) BLK=FollowPathMPPI_G_settle_A3_e; MAX_ACC=2.0; SHIM_DIST=0.25 ;;
+esac
 RPP=FollowPathGoal
 MPPI_CTLS=("$BLK")
 declare -A LAUNCH_ENV=([navfn]="MPPI_A3=$V"
@@ -294,42 +298,28 @@ leg() {  # 칸 계획기 controller kind 출발 도착
     echo "[pc] timeout --foreground -s INT -k 10 $LEG_TIMEOUT_S ros2 action send_goal /$NS/navigate_to_pose nav2_msgs/action/NavigateToPose \"$goal\""
     idx=$((idx + 1)); return 0
   fi
-  local tmp pids try=1
-  while :; do
-    tmp=$(mktemp -d); pids=(); watch=ok
-    for c in "${MPPI_CTLS[@]}"; do
-      # --foreground: 스크립트 그룹에 남아 바깥 신호가 닿게
-      timeout --foreground -s INT $((LEG_TIMEOUT_S + 30)) ros2 topic echo --once "/$NS/$c/compute_ms" std_msgs/msg/Float32 \
-        > "$tmp/$c" 2>&1 &
-      pids+=($!)
-    done
-    t0=$(date +%s.%N)
-    res=$(timeout --foreground -s INT -k 10 "$LEG_TIMEOUT_S" ros2 action send_goal "/$NS/navigate_to_pose" \
-      nav2_msgs/action/NavigateToPose "$goal" 2>&1)
-    t1=$(date +%s.%N)
-    st=$(sed -n 's/.*Goal finished with status: \([A-Z_]*\).*/\1/p' <<<"$res" | tail -1)
-    [ -n "$st" ] || st=$(grep -q rejected <<<"$res" && echo REJECTED || echo NO_RESULT)
-    secs=$(printf '%.1f' "$(echo "$t1 - $t0" | bc)")
-    stop_watches "${pids[@]}"
-    # MPPI 다리는 MPPI compute_ms가 와야 하고, RPP 다리는 오지 않아야 한다
-    for c in "${MPPI_CTLS[@]}"; do
-      if grep -q "data:" "$tmp/$c"; then [ "$c" = "$ctl" ] || watch="extra:$c"
-      elif [ "$c" = "$ctl" ]; then watch="missing:$c"; fi
-    done
-    rm -rf -- "$tmp"
-    known_ids+=" $(sed -n 's/.*Goal accepted with ID: \([0-9a-f]*\).*/\1/p' <<<"$res" | head -1)"
-    # goal 응답이 없으면 로봇이 시작하지 않은 goal이다(12-10 기본 주행 구간 1: 응답 보내기 시간 초과).
-    # 로봇에 실행 중 goal이 없을 때만 한 번 다시 보낸다
-    if [ $try = 1 ] && [ "$st" = NO_RESULT ] && ! grep -q -e "Goal accepted" -e "Goal finished" <<<"$res"; then
-      if safe_to_resend; then
-        say "구간 $idx: goal 응답이 없어 로봇이 시작하지 않았다. 한 번 다시 보낸다"
-        echo "$idx" >> "$runs/resent_$TAG.txt"
-        try=2; continue
-      fi
-      say "구간 $idx: goal 응답이 없고 로봇에 실행 중이거나 모르는 goal이 있다(또는 확인하지 못했다). 다시 보내지 않는다"
-    fi
-    break
+  local tmp pids=()
+  tmp=$(mktemp -d)
+  for c in "${MPPI_CTLS[@]}"; do
+    # --foreground: 스크립트 그룹에 남아 바깥 신호가 닿게
+    timeout --foreground -s INT $((LEG_TIMEOUT_S + 30)) ros2 topic echo --once "/$NS/$c/compute_ms" std_msgs/msg/Float32 \
+      > "$tmp/$c" 2>&1 &
+    pids+=($!)
   done
+  t0=$(date +%s.%N)
+  res=$(timeout --foreground -s INT -k 10 "$LEG_TIMEOUT_S" ros2 action send_goal "/$NS/navigate_to_pose" \
+    nav2_msgs/action/NavigateToPose "$goal" 2>&1)
+  t1=$(date +%s.%N)
+  st=$(sed -n 's/.*Goal finished with status: \([A-Z_]*\).*/\1/p' <<<"$res" | tail -1)
+  [ -n "$st" ] || st=$(grep -q rejected <<<"$res" && echo REJECTED || echo NO_RESULT)
+  secs=$(printf '%.1f' "$(echo "$t1 - $t0" | bc)")
+  stop_watches "${pids[@]}"
+  # MPPI 다리는 MPPI compute_ms가 와야 하고, RPP 다리는 오지 않아야 한다
+  for c in "${MPPI_CTLS[@]}"; do
+    if grep -q "data:" "$tmp/$c"; then [ "$c" = "$ctl" ] || watch="extra:$c"
+    elif [ "$c" = "$ctl" ]; then watch="missing:$c"; fi
+  done
+  rm -rf -- "$tmp"
   echo "$TAG,$idx,$cell,$L,$ctl,$kind,$from,$to,$secs,$st,$watch" >> "$legs"
   say "구간 $idx 끝: $secs s $st (compute_ms 확인 $watch)"
   idx=$((idx + 1))
@@ -337,24 +327,6 @@ leg() {  # 칸 계획기 controller kind 출발 도착
   [ "$watch" = ok ] || die "구간 $((idx - 1))에서 고른 controller와 계산 기록이 맞지 않는다($watch)"
 }
 
-# ---- 다시 보내도 되는지: 로봇 action 상태의 goal이 모두 이번 판에서 받아들여진 것(known_ids)이고
-#      실행 중(ACCEPTED · EXECUTING · CANCELING)이 없으면 0. 모르는 goal이 있거나 읽지 못하면 1 ----
-known_ids=
-safe_to_resend() {
-  local s g id st
-  s=$(timeout 15 ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable \
-    "/$NS/navigate_to_pose/_action/status" action_msgs/msg/GoalStatusArray 2> /dev/null) || return 1
-  g=$(python3 -c 'import sys, yaml
-d = next(yaml.safe_load_all(sys.stdin.read()))
-for x in d["status_list"] or []:
-    print(bytes(x["goal_info"]["goal_id"]["uuid"]).hex(), x["status"])' <<<"$s") || return 1
-  while read -r id st; do
-    [ -n "$id" ] || continue
-    [[ $st == [123] ]] && return 1
-    [[ " $known_ids " == *" $id "* ]] || return 1
-  done <<<"$g"
-  return 0
-}
 # ---- 칸 사이(로봇 멈춤): 온도 · throttle을 적고, 70 °C 넘으면 식을 때까지 기다린다(시간 제한 없음) ----
 cool_down() {
   local raw t thr
@@ -408,6 +380,7 @@ check_cell() {  # 칸 계획기
   pcheck "$cell" "$cs" controller_plugins in "$BLK $RPP"
   pcheck "$cell" "$cs" "$BLK.angular_disengage_threshold" num 0.2
   pcheck "$cell" "$cs" "$BLK.max_angular_accel" num "$MAX_ACC"
+  pcheck "$cell" "$cs" "$BLK.angular_dist_threshold" num "$SHIM_DIST"
   pcheck "$cell" "/$NS/bt_navigator" default_nav_to_pose_bt_xml base "nav2_tree_mppi_a3${V}_"
   pcheck "$cell" "$ps" GridBased.plugin str "${PLANNER[$L]}"
   if [ "$L" = lattice ]; then

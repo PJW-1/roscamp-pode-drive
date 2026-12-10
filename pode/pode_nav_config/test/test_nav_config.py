@@ -893,7 +893,8 @@ def test_a_tree_without_the_goal_controller_selector_is_refused():
 
 
 # ---- 실물 A3 판(MPPI_A3=f|e): 시뮬 v2 후보 A3f(기본) · A3e(예비)를 값 그대로 ----
-A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
+A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e",
+             "g": "FollowPathMPPI_G_settle_A3_e_f_g"}
 A3_FILE = yaml.safe_load((PKG / "params" / "mppi_a3.yaml").read_text(encoding="utf-8"))
 # 바탕 FollowPathMPPI와 값이 달라도 되는 키: L1 크기 둘, shim 사슬, 지연 보상 · settle · arrive 스위치,
 # RotationShim 풀림 문턱(A3e · A3f), 회전 가속(A3f만)
@@ -901,7 +902,7 @@ A3_ONLY = {"time_steps", "batch_size", "primary_controller", "timed_controller",
            "summary_period_s", "slow_ms", "summary_level", "delay_comp_enabled",
            "delay_comp_delay_s", "delay_comp_tau_s", "delay_comp_use_stamp_age",
            "delay_comp_settle_enabled", "delay_comp_arrive_enabled", "angular_disengage_threshold"}
-VARIANTS = pytest.mark.parametrize("variant", ["f", "e"])
+VARIANTS = pytest.mark.parametrize("variant", ["f", "e", "g"])
 
 
 def _block(variant):
@@ -913,7 +914,7 @@ def _a3(variant, data=None):
                                A3_BLOCKS[variant])["controller_server"]["ros__parameters"]
 
 
-def test_the_owners_name_the_two_blocks_and_the_file_holds_only_them():
+def test_the_owners_name_the_blocks_and_the_file_holds_only_them():
     assert owners.MPPI_A3_BLOCKS == A3_BLOCKS
     assert set(A3_FILE["controller_server"]["ros__parameters"]) == set(A3_BLOCKS.values())
 
@@ -922,7 +923,7 @@ def test_the_owners_name_the_two_blocks_and_the_file_holds_only_them():
 def test_the_a3_files_are_g_with_settle_and_arrive_behind_the_025_rad_rotation_shim(variant):
     block = _block(variant)
     assert block["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
-    assert block["angular_dist_threshold"] == 0.25
+    assert block["angular_dist_threshold"] == (0.5 if variant == "g" else 0.25)
     assert block["angular_disengage_threshold"] == 0.20
     assert block["primary_controller"] == "pode_timing_shim::TimingShim"
     assert block["timed_controller"] == "pode_delay_comp::DelayCompShim"
@@ -942,11 +943,19 @@ def test_a3f_is_a3e_with_the_rpp_rotation_accel():
     assert f["max_angular_accel"] == params("controller_server")["FollowPathGoal"]["max_angular_accel"]
 
 
+def test_a3g_is_a3f_with_the_050_rotation_shim_threshold():
+    # 사용자 결정 12-10 저녁: A3g = A3f + angular_dist_threshold 0.25 → 0.5, 나머지는 A3f 그대로
+    f, g = _block("f"), _block("g")
+    assert {k for k in set(f) | set(g) if f.get(k) != g.get(k)} == {"angular_dist_threshold"}
+    assert (f["angular_dist_threshold"], g["angular_dist_threshold"]) == (0.25, 0.5)
+
+
 @VARIANTS
 def test_the_a3_files_differ_from_the_base_mppi_only_in_the_allowed_keys(variant):
     base = params("controller_server")["FollowPathMPPI"]
     block = _block(variant)
-    allowed = A3_ONLY | ({"max_angular_accel"} if variant == "f" else set())
+    allowed = A3_ONLY | ({"max_angular_accel"} if variant in ("f", "g") else set()) \
+        | ({"angular_dist_threshold"} if variant == "g" else set())
     assert {k for k in set(base) | set(block) if base.get(k) != block.get(k)} == allowed
 
 

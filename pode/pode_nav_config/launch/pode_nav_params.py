@@ -126,8 +126,9 @@ def with_mppi_timed(data: dict) -> dict:
 
 
 # ---- 실물 A3 판(MPPI_A3=1): 시뮬 v2 후보를 params/mppi_a3.yaml 그대로 ----
-# 실물 MPPI 판의 controller: f = A3f(기본), e = A3e(예비). 값은 params/mppi_a3.yaml
-MPPI_A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
+# 실물 MPPI 판의 controller: f = A3f(기본), e = A3e(예비), g = A3g(A3f + shim 문턱 0.5). 값은 params/mppi_a3.yaml
+MPPI_A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e",
+                  "g": "FollowPathMPPI_G_settle_A3_e_f_g"}
 
 
 def with_mppi_a3(data: dict, overlay: dict, name: str) -> dict:

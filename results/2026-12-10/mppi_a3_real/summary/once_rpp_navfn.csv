@@ -1,5 +1,5 @@
-idx,kind,구간,controller,상태 CSV/bag,끝 거리 m,성공,turn_s,10 s 멈춤,지나침 평균 (잰 수),keeper 바꿈 (출발 직후),카트 최소 거리 m,카트 옆 통과,t0,t1
-4,trip,O_OUT→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.044,예,5.6,아니오,6.3° (2),0 (0),0.128,,1796901061.482,1796901072.696
-5,cart,E-3→Q2,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.092,예,2.8,아니오,65.5° (3),0 (0),0.064,예,1796901076.983,1796901090.038
-6,return,Q2→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.037,예,4.7,아니오,32.4° (5),0 (0),0.042,,1796901101.554,1796901116.051
-7,trip,E-3→O_OUT,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.044,예,1.5,아니오,12.2° (2),0 (0),0.098,,1796901127.616,1796901135.329
+idx,kind,구간,controller,상태 CSV/bag,끝 거리 m,성공,turn_s,10 s 멈춤,지나침 평균 (잰 수),keeper 바꿈 (출발 직후),접촉,카트 최소 거리 m,카트 옆 통과,t0,t1
+4,trip,O_OUT→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.044,예,5.6,아니오,6.3° (2),0 (0),없음(사용자 확인),0.128,,1796901061.482,1796901072.696
+5,cart,E-3→Q2,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.092,예,2.8,아니오,65.5° (3),0 (0),없음(사용자 확인),0.064,예,1796901076.983,1796901090.038
+6,return,Q2→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.037,예,4.7,아니오,32.4° (5),0 (0),없음(사용자 확인),0.042,,1796901101.554,1796901116.051
+7,trip,E-3→O_OUT,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.044,예,1.5,아니오,12.2° (2),0 (0),없음(사용자 확인),0.098,,1796901127.616,1796901135.329

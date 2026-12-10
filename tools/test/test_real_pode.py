@@ -1522,6 +1522,7 @@ def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
 @pytest.mark.parametrize("extra, want", [({}, []),
                                          ({"MPPI_A3": "f"}, ["mppi_a3:=f"]),
                                          ({"MPPI_A3": "e"}, ["mppi_a3:=e"]),
+                                         ({"MPPI_A3": "g"}, ["mppi_a3:=g"]),
                                          ({"MPPI_A3": "f", "MPPI": "0", "MPPI_G": "0",
                                            "CLEANER": "0"}, ["mppi_a3:=f"])])
 def test_start_mppi_a3(tmp_path, extra, want):

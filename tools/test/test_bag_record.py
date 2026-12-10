@@ -89,7 +89,8 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
 
 
 BASE_TOPICS = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
-A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
+A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e",
+             "g": "FollowPathMPPI_G_settle_A3_e_f_g"}
 
 
 # 전역 · 지역 costmap(전체 · 갱신), 기록만
@@ -108,6 +109,7 @@ def _a3_topics(v):
     ({"BAG_IMU": "1"}, [], BASE_TOPICS + "|imu_raw"),
     ({"BAG_MPPI_A3": "f"}, ["--include-hidden-topics"], BASE_TOPICS + "|" + _a3_topics("f")),
     ({"BAG_MPPI_A3": "e"}, ["--include-hidden-topics"], BASE_TOPICS + "|" + _a3_topics("e")),
+    ({"BAG_MPPI_A3": "g"}, ["--include-hidden-topics"], BASE_TOPICS + "|" + _a3_topics("g")),
     ({"BAG_IMU": "1", "BAG_MPPI_A3": "f"}, ["--include-hidden-topics"],
      BASE_TOPICS + "|imu_raw|" + _a3_topics("f")),
     ({"BAG_IMU": "0", "BAG_MPPI_A3": ""}, [], BASE_TOPICS),

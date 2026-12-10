@@ -431,7 +431,7 @@ def generate_launch_description():
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
         DeclareLaunchArgument("mppi_a3", default_value="false",
-                              description="f면 A3f(FollowPathMPPI_G_settle_A3_e_f), e면 A3e"
+                              description="f면 A3f(FollowPathMPPI_G_settle_A3_e_f), e면 A3e, g면 A3g(A3f + shim 문턱 0.5)"
                                           "(FollowPathMPPI_G_settle_A3_e)를 params/mppi_a3.yaml에서"
                                           " 더하고(시뮬 v2 후보 그대로), Nav2 goal의 기본 controller를"
                                           " 그것으로 바꾼 트리 사본을 쓴다. mppi_timed와 함께 켜지"

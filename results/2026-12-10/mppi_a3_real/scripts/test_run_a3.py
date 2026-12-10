@@ -10,8 +10,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "run_a3.sh"
-BLK = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
-ACC = {"f": "3.2", "e": "2.0"}
+BLK = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e", "g": "FollowPathMPPI_G_settle_A3_e_f_g"}
+ACC = {"f": "3.2", "e": "2.0", "g": "3.2"}
+SHIM = {"f": "0.25", "e": "0.25", "g": "0.5"}
 RPP = "FollowPathGoal"
 LEG = re.compile(r"(?:\d\d:\d\d:\d\d )?구간 (\d+) 칸 (\S+) (\S+) (\S+) (\S+) (\S+) -> (\S+) ")
 NAVFN_START = "[robot] MPPI_A3={v} ./start.sh pode2 0.12 0.10 1.5708 0.12"
@@ -53,7 +54,7 @@ def test_dry_run_touches_nothing_and_exits_zero():
 
 
 def test_bad_or_missing_mppi_a3_exits_2():
-    for v in (None, "", "1", "F", "ef", "g"):
+    for v in (None, "", "1", "F", "ef", "h"):
         run, _ = _dry(MPPI_A3=v)
         assert run.returncode == 2, v
         assert "bad MPPI_A3" in run.stdout, v
@@ -194,13 +195,14 @@ def _param_lines(lines, cell):
 
 
 def test_params_checked_before_each_cell_with_cell_values():
-    for v in ("f", "e"):
+    for v in ("f", "e", "g"):
         _, lines = _dry(CELLS="all", MPPI_A3=v)
         b = BLK[v]
         common = [
             f"[pc] ros2 param get /pode2/controller_server controller_plugins (in {b} {RPP})",
             f"[pc] ros2 param get /pode2/controller_server {b}.angular_disengage_threshold (num 0.2)",
             f"[pc] ros2 param get /pode2/controller_server {b}.max_angular_accel (num {ACC[v]})",
+            f"[pc] ros2 param get /pode2/controller_server {b}.angular_dist_threshold (num {SHIM[v]})",
             f"[pc] ros2 param get /pode2/bt_navigator default_nav_to_pose_bt_xml (base nav2_tree_mppi_a3{v}_)",
         ]
         navfn = common + [
@@ -461,6 +463,7 @@ case "$*" in
       controller_plugins) echo "String values are: ['FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e', 'FollowPathMPPI_G_settle_A3_e_f']" ;;
       *.angular_disengage_threshold) echo "Double value is: 0.2" ;;
       *.max_angular_accel) echo "Double value is: ${FAKE_ACC:-3.2}" ;;
+      *.angular_dist_threshold) echo "Double value is: 0.25" ;;
       default_nav_to_pose_bt_xml) echo "String value is: /tmp/x/nav2_tree_mppi_a3${FAKE_TREE:-f}_123.xml" ;;
       GridBased.plugin) if [ "$(cat $S/planner)" = lattice ]; then echo "String value is: nav2_smac_planner::SmacPlannerLattice"
         else echo "String value is: nav2_navfn_planner::NavfnPlanner"; fi ;;
@@ -565,7 +568,7 @@ def test_real_all_cells_with_fake_robot(tmp_path):
         prow = list(csv.DictReader(f))
     assert list(prow[0].keys()) == ["run_id", "cell", "node", "param", "value", "ok"]
     per = {c: [r for r in prow if r["cell"] == c] for c in CELL_ORDER["all"]}
-    assert [len(per[c]) for c in CELL_ORDER["all"]] == [7, 7, 10, 10]
+    assert [len(per[c]) for c in CELL_ORDER["all"]] == [8, 8, 11, 11]  # shim 문턱 확인 하나 더
     assert all(r["run_id"] == "r9" and r["ok"] in ("1", "rec") for r in prow)
     assert any(r["param"] == "controller_plugins" and "'FollowPathGoal'" in r["value"] for r in prow)
     assert [r["ok"] for r in per["rpp_lattice"] if r["param"] == "footprint"] == ["rec", "1"]
@@ -702,44 +705,17 @@ def test_old_cart_signal_refuses_only_when_waiting(tmp_path):
             assert "이미 있다" in run.stdout and "go_dup" in run.stdout and not calls
 
 
-# ---- goal 응답이 없으면(로봇이 시작하지 않음) 실행 중 goal이 없을 때만 한 번 다시 보낸다 ----
+# ---- goal 응답이 없으면 다시 보내지 않고 멈춘다(재전송은 12-10 사용자 결정으로 뺌) ----
 def _sent(calls):
     return [c for c in calls if c.startswith("ros2 action send_goal")]
 
 
-def test_unaccepted_goal_is_resent_once(tmp_path):
+def test_unaccepted_goal_is_not_resent(tmp_path):
     run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1")
-    assert run.returncode == 0, run.stdout + run.stderr
-    assert len(_sent(calls)) == 5 + 1
-    assert any("_action/status" in c for c in calls)
-    assert "다시 보낸다" in run.stdout
-    assert (tmp_path / "runs" / "resent_dup.txt").read_text().split() == ["0"]
-
-
-def test_twice_unaccepted_goal_stops(tmp_path):
-    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="2")
     assert run.returncode == 1
-    assert len(_sent(calls)) == 2 and "NO_RESULT" in run.stdout
-
-
-def test_no_resend_while_the_robot_has_an_active_goal(tmp_path):
-    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1", FAKE_ACTIVE="1")
-    assert run.returncode == 1
-    assert len(_sent(calls)) == 1 and "다시 보내지 않는다" in run.stdout
-
-
-def test_no_resend_when_the_robot_ran_the_goal_but_the_answer_was_lost(tmp_path):
-    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1", FAKE_LOST="1")
-    assert run.returncode == 1
-    assert len(_sent(calls)) == 1 and "다시 보내지 않는다" in run.stdout
-
-
-def test_resend_after_accepted_legs_when_only_known_goals_are_on_the_robot(tmp_path):
-    # 구간 0 · 1은 받아들여지고, 구간 2 첫 시도만 응답 없음
-    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="0", FAKE_NOACCEPT_AT="2")
-    assert run.returncode == 0, run.stdout + run.stderr
-    assert len(_sent(calls)) == 5 + 1
-    assert (tmp_path / "runs" / "resent_dup.txt").read_text().split() == ["2"]
+    assert len(_sent(calls)) == 1 and "NO_RESULT" in run.stdout
+    assert not any("_action/status" in c for c in calls)
+    assert not (tmp_path / "runs" / "resent_dup.txt").exists()
 
 
 # ---- ORDER=abba: 한 launch 안에서 묶음마다 MPPI · RPP 순서를 바꾼다(MPPI 먼저) ----
@@ -799,3 +775,19 @@ def test_default_start_stays_p1_and_bad_start_is_refused():
     assert any(" 0.12 0.10 1.5708 " in ln for ln in lines if "./start.sh" in ln)
     run, _ = _dry(START="Q2")
     assert run.returncode == 2 and "bad START" in run.stdout
+
+
+# ---- MPPI_A3=g: A3g 블록 이름 · shim 문턱 0.5 확인(사용자 결정 12-10 저녁) ----
+def test_a3g_drives_its_own_block_and_checks_the_050_shim_threshold():
+    run, lines = _dry(MPPI_A3="g", CELLS="mppi_navfn", BLOCKS="1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    text = "\n".join(lines)
+    assert "FollowPathMPPI_G_settle_A3_e_f_g" in text and "MPPI_A3=g ./start.sh" in text
+    assert "FollowPathMPPI_G_settle_A3_e_f_g.angular_dist_threshold" in text
+    assert "BAG_MPPI_A3=g" in text
+
+
+def test_a3f_checks_the_025_shim_threshold():
+    run, lines = _dry(MPPI_A3="f", CELLS="mppi_navfn", BLOCKS="1")
+    assert run.returncode == 0
+    assert "FollowPathMPPI_G_settle_A3_e_f.angular_dist_threshold" in "\n".join(lines)

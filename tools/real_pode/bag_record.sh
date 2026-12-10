@@ -57,11 +57,11 @@ case $1 in
     esac
     case ${BAG_MPPI_A3:-0} in
       0) ;;
-      f|e) block=FollowPathMPPI_G_settle_A3_e; [ "$BAG_MPPI_A3" = f ] && block+=_f
+      f|e|g) block=FollowPathMPPI_G_settle_A3_e; [ "$BAG_MPPI_A3" = f ] && block+=_f; [ "$BAG_MPPI_A3" = g ] && block+=_f_g
          topics+="|$block/compute_ms|$block/delay_comp_pred"
          topics+='|controller_selector|navigate_to_pose/_action/status|plan_keep/decision'
          hidden=--include-hidden-topics ;;
-      *) echo "bad BAG_MPPI_A3: use f or e (or unset/0)"; exit 2 ;;
+      *) echo "bad BAG_MPPI_A3: use f, e or g (or unset/0)"; exit 2 ;;
     esac
     case ${BAG_COSTMAP:-0} in
       0) ;;

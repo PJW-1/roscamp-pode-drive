@@ -137,8 +137,8 @@ fi
 a3=
 if [ -n "${MPPI_A3+x}" ]; then
   case $MPPI_A3 in
-    f|e) a3=$MPPI_A3 ;;
-    *) echo "bad MPPI_A3: use f or e (or leave it unset)"; exit 2 ;;
+    f|e|g) a3=$MPPI_A3 ;;
+    *) echo "bad MPPI_A3: use f, e or g (or leave it unset)"; exit 2 ;;
   esac
 fi
 # 한 번에 시험 controller 하나: MPPI · MPPI_G · CLEANER · RL_POLICY와 함께 받지 않는다
