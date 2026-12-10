@@ -36,13 +36,14 @@ source install/setup.bash
 
 ```bash
 bash tools/db/setup_logdb_secrets.sh                    # 1) comm_ingest 비밀번호 · ~/.pgpass · ~/.pg_service.conf [ifp_log_ingest]
-docker compose -f design/logdb/compose.yaml up -d        # 2) 로그 DB가 떠 있어야 함(이미 떠 있으면 그대로)
+docker compose -f design/logdb/compose.yaml up -d        # 2) 로그 DB가 떠 있어야 함. 1에서 비밀번호 파일이 늘었으면 여기서 컨테이너만 다시 만듦(볼륨은 그대로)
 bash tools/logdb/migrate.sh                              # 3) 이미 돌고 있는 볼륨에 002 적용(먼저 pg_dump 백업, 행 수 대조)
 docker compose -f design/logdb/compose.yaml up -d        # 4) 새 비밀번호 파일이 컨테이너에 보이도록 한 번 더(볼륨은 그대로)
 ```
 
 - `migrate.sh`는 컨테이너 안에서 `psql` · `pg_dump`를 돌리므로 **컨테이너가 먼저 떠 있어야** 합니다. 새 볼륨이면 2)에서 compose가 002를 알아서 적용하므로 3)은 필요 없습니다.
 - 기존 볼륨에는 `migrate.sh`를 씁니다. 백업은 `~/iponic_backups/logdb/`에 남습니다.
+- compose는 명령을 돌린 체크아웃(저장소 폴더)의 `design/logdb/secrets/` · SQL 파일을 컨테이너에 묶습니다. 1) · 2) · 4)는 **같은 체크아웃에서** 돌리고, 지울 수 있는 작업용 폴더(worktree)가 아닌 늘 남는 체크아웃을 씁니다. 다른 체크아웃에서 띄운 컨테이너가 떠 있으면 1)은 비밀번호를 `~/.pgpass` 줄에서 가져와 파일을 만들고, 2)에서 컨테이너가 이 체크아웃 기준으로 다시 만들어집니다(볼륨은 그대로).
 - `docker compose ... down -v`는 쓰지 않습니다(로그를 모두 지움).
 
 ### 1-2. 설정 파일 (저장소 밖)
@@ -206,7 +207,7 @@ PYTHONPATH=pc/log_ingest python3 -m log_ingest.sender --config <설정> --from-s
 | 401 | `reason: signature` | 서명이 안 맞음. 등록된 공개키와 개인키가 짝인지 지문으로 확인 |
 | 401 | `reason: claims` | 토큰 칸이 빠졌거나 `exp - iat > 60` |
 | 401 | `reason: clock` (+ `server_time`) | 시계가 10초 넘게 어긋남. chrony 확인 |
-| 401 | `reason: replay` | 같은 `jti` 재사용, 또는 서비스를 띄우기 전에 만든 토큰. 새 토큰으로 다시 보내면 됩니다 |
+| 401 | `reason: replay` | 같은 `jti` 재사용, 또는 서비스를 띄우기 전에 만든 토큰(`iat`가 초 단위라 띄운 그 초 안에 만든 토큰도 해당). 새 토큰으로 다시 보내면 됩니다 |
 | 401 | `reason: body_hash` | 본문 SHA-256이 `bh`와 다름 |
 | 400 | `{"error":"body","reason":...}` | `empty`(빈 본문) · `utf8` · `no_newline`(끝에 `\n` 없음) · `too_many_lines`(1,000줄 초과) |
 | 413 | `{"error":"too_large"}` | 본문 1 MiB 초과. 보내는 도구가 묶음을 반으로 줄입니다 |
