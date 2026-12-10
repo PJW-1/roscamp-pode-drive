@@ -30,7 +30,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
 | 운반 건 직접 넘기기 | `python -m service_bridge.tools.submit_trip --items mentos:1,mygummy:1` (central만 손으로 볼 때는 `board_trips_stub`과 함께: `python -m service_bridge.tools.board_trips_stub [--trips FILE.json]`. 2단계부터는 브리지가 직접 넘기므로 브리지와 같이 쓰면 같은 건을 두고 겹칠 수 있음) |
 | 개발자 강제 종료 (로드맵 #7) | `python3 pc/service_bridge/service_bridge/tools/abort_trip.py --account <관리자 계정> [--url http://<브리지 PC>:8000]` |
-| fleet 대역 | `python -m service_bridge.tools.fake_fleet` |
+| fleet 대역 | `python -m service_bridge.tools.fake_fleet` (주문판 `run_mode`가 `RUN`일 때만 새 운반 건을 묶고, 정지 중에는 묶은 건만 끝냄) |
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
 
@@ -142,6 +142,14 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
 - 칸(`v = 1`, 한 줄 = JSON 하나, 이 순서): `v`(칸 표 판) · `ts`(보낸 시각, 벽시계 ISO 8601) · `seq`(파일 안 줄 번호, 1부터) · `host` · `node` · `boot_id` · `up_s`(노드가 뜬 뒤 초) · `system_mode`(`NORMAL` · `TEST` · 받기 전 `UNKNOWN`) · `kind`(`srv` · `action`) · `side`(`client` · `server`) · `name`(contract key) · `target`(로봇 · 팔 이름. 브리지 · central이거나 대상이 주문(`trip_id`)인 관리 명령은 빈 값) · `ref`(`request_id`, 없으면 `trip_id`) · `attempt`(같은 요청의 몇 번째 보냄, 답을 받으면 1로 되돌림) · `phase`(`answer` · `drop` · `ready`) · `result` · `reason`(200자 상한) · `ms`(보낸 뒤 걸린 시간, `NOT_READY`는 빔) · `limit_ms`(그때 쓴 응답 한도).
 - `result` 값: `OK` · `REJECTED`(답을 받음, `accepted` 참 · 거짓) · `TIMEOUT`(한도를 넘겨 버림) · `SUPERSEDED`(같은 요청의 다른 시도 · 새 요청에 밀려 버림) · `CONFIRMED`(답 없이 상태 관측으로 확정) · `NOT_READY`(서버가 없어 안 보냄, 준비 상태가 false로 바뀔 때만) · `ERROR`(예외 · 취소된 호출) · `LOST`(버린다는 알림 없이 `max(limit_ms x 10, 120초)`가 지난 줄).
 - 자세한 배경은 설계안(`reports/` 사본, git에는 없음)에 있으나, 위 표만으로 읽을 수 있습니다.
+
+## Hello 로그
+
+fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> boot_id=<id> -> 첫 세션 | 같은 boot_id 다시 보냄 | 새 세션 (이전 boot_id=<id>, epoch <n>), epoch <n>`(뒤의 epoch가 fleet에 돌려준 값). 진행 중 건이 있어 보류하면 WARN(`fleet 재시작: …`)이 바로 앞에 붙습니다. 거절 · DB 오류는 이 줄 없이 ERROR만 남습니다.
+
+`bridge`는 시작할 때 `service_bridge` 로거를 INFO로 stderr에 내보냅니다(`[INFO] [시각] [로거]: 내용`, 이 로거만 설정하고 `propagate`는 끔). 이 설정이 없으면 INFO가 버려집니다.
+
+`늦은 보고 <사유>: …` WARN은 알림(`LATE_REPORT`)이 커밋된 뒤에만 한 번 찍히고 끝에 `알림 저장 event_id=LATE:<trip>:<epoch>:<n>`이 붙습니다. 알림 저장이 실패하면 WARN 없이 같은 (trip, epoch, n)으로 ERROR `보고 반영 실패`만 남습니다.
 
 ## 작업 모드 (로드맵 #9)
 
