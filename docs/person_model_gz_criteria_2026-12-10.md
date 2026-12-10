@@ -2,20 +2,20 @@
 
 - 코드: 브랜치 `feat/person-model-behavior-2026-12-10`. 설계는 `docs/design_person_model_2026-12-10.md`.
 - 이 문서는 사람 모형 Gazebo 판을 하나도 돌리기 전에 커밋한다. 판을 본 뒤에는 숫자와 규칙을 바꾸지 않는다. 바꿔야 하면 까닭과 바꾸기 전 판정을 맨 아래 "바꾼 기록"에 함께 남긴다.
-- 상태(12-10): 판은 돌리지 않았다. Gazebo 잠금 순서 4번(MPPI A3d → 라티스 3차 → **사람 모형** → 청소 FollowWall)에 따라 나중에 돈다.
-- 왜 Gazebo인가: 멈춤 판단 · 기다림 · 우회 검사 · 재개는 순수 단위 시험과 헤드리스(FakeNav)로 본다. 판 전에 최신 코드로 헤드리스 10개가 모두 통과해야 한다(12-10 기록: 5902acdd 10/10, c1015cc1 8/10 → 254f584a에서 고침, 다시 돌기는 잠금 대기, `docs/person_model_headless_2026-12-10.md`). 남은 것은 (1) 취소한 뒤 RPP · MPPI가 실제로 서는지, MPPI가 서기 전에 비켜 가지 않는지, (2) 사람 모형 · 카트가 라이다로 전역 코스트맵에 실려 planner가 그것을 돌아가는 길을 주는지, (3) 몸이 닿지 않는지다. 셋 다 Nav2 · 라이다 · 몸 접촉이 결과를 바꾸므로 Gazebo에서만 볼 수 있다.
+- 상태(12-10 저녁): 판은 돌리지 않았다. 사용자 18:1x 잠금 순서 2번(청소 → **사람 모형** → MPPI A3f + 라티스 → hall costmap 확인 → 라티스 기록 칸)이다. 준비가 끝났을 때 다른 판이 돌고 있으면 그 판이 놓을 때까지 기다리고, 오늘 밤 차례가 안 오면 주말 첫 판으로 돈다.
+- 왜 Gazebo인가: 멈춤 판단 · 기다림 · 우회 검사 · 재개는 순수 단위 시험과 헤드리스(FakeNav)로 본다. 판 전에 판에 쓰는 코드로 헤드리스 사람 모형 파일(`test_ros_person_watch.py`)이 모두 통과해야 한다(기록 `docs/person_model_headless_2026-12-10.md`). 남은 것은 (1) 취소한 뒤 RPP · MPPI가 실제로 서는지, MPPI가 서기 전에 비켜 가지 않는지, (2) 사람 모형 · 카트가 라이다로 전역 코스트맵에 실려 planner가 그것을 돌아가는 길을 주는지, (3) 몸이 닿지 않는지다. 셋 다 Nav2 · 라이다 · 몸 접촉이 결과를 바꾸므로 Gazebo에서만 볼 수 있다.
 
 ## 1. 판 전에 갖출 것 (못 갖추면 판을 시작하지 않는다)
 
-1. 판 도구 `results/<판 날>/person_model_gz/run_person_gz.sh`와 판정 `person_judge.py`를 만든다. 도구가 할 일:
+1. 판 도구 `tools/person_model_gz/run_person_gz.sh`와 판정 `tools/person_model_gz/person_judge.py`를 만들고, 결과는 `results/<판 날>/person_model_gz/`에 둔다. 도구가 할 일:
    - `one_pode.launch.py fsm_person_watch:=true vision_detections:=true gui:=false rviz:=false`(칸에 맞는 `layout` · `nav_overrides`)로 한 번 띄우고, 칸 안의 판은 로봇을 시작 자리로 되돌려(텔레포트 + `initialpose`) 이어 돈다.
    - 사람 모형: 반지름 0.04 m, 높이 0.25 m 원기둥(11-26 RL `person`과 같은 크기). Gazebo 모델을 `set_pose`로 움직이고, `tools/vision_stand_in/person_stand_in.py`로 `/sim/person_markers`를 낸다(대역 비전이 `person`으로 낸다).
    - 카트: 0.12 m(길에 가로) × 0.10 m × 0.25 m 상자(시연 카트 폭 안). `/sim/obstacle_markers` 상자라 대역 비전이 `object`로 내고, sim 배선이 `object`를 카트 종류로 넘긴다.
    - MoveTo를 `/pode1/move_to`에 보낸다(칸에 따라 `nav_goal` 또는 `follow_path`).
-   - 판마다 JSON 기록: Gazebo 참 자세(50 Hz), `cmd_vel`, `RobotState`, pode_fsm 로그의 `PERSON_*` 줄, 접촉, 실시간 비(RTF).
-   - 판정 도구는 판 전에 가짜 기록 넷(정상 우회, 접촉, 기다림 없이 우회, 구역 밖)으로 돌려 보고, 틀린 셋만 걸리는지 확인한다.
+   - 판마다 JSON 기록: Gazebo 참 자세(50 Hz), `cmd_vel`, `RobotState`, Nav2 전역 `plan`, pode_fsm 로그의 `PERSON_*` 줄, 접촉, 실시간 비(RTF), 장면 사건 시각(비키기 시작, 모델 지움, 비전 끊음).
+   - 판정 도구는 판 전에 가짜 기록으로 돌려 본다. 넷(정상 우회, 접촉, 기다림 없이 우회, 구역 밖)에서는 틀린 셋만 걸려야 하고, 비전 끊김 넷(v_cut 정상 · `PERSON_FALLBACK`이 난 v_cut, `by=lidar`로 선 v_off_fp · 서지 않고 지나간 v_off_fp)에서는 실패 둘만 걸려야 한다.
 2. 라이다 근거리 흉내: `wip/lidar-near-1210`(9b11d221, `lidar_near_filter`, 0.09 m 안 값을 눌러 읽음)을 이 브랜치에 가져오고 `one_pode.launch.py`에도 잇는다. 모든 칸에서 켠다.
-3. MPPI 칸 컨트롤러: 판 날 MPPI 세션이 넘겨준 A3 계열 최종 후보 하나(12-10 지금 후보 A3 · A3d, `exp/mppi-v2-2026-12-09`)의 `nav_overrides` 파일을 쓴다. 파일 경로와 커밋을 결과 README 첫 줄에 적는다. RPP 칸은 main 기본 파라미터다. 우회 길은 두 칸 모두 `person_detour_controller_id` 기본 `FollowPathGoal`(충돌 검사 켜짐)이 따른다. 판마다 원래 다리와 우회 길 FollowPath 요청의 `controller_id`를 기록해 이를 확인한다.
+3. MPPI 칸 컨트롤러: 판 날 MPPI 세션이 넘겨준 A3 계열 최종 후보 하나(12-10 지금 후보 A3 · A3d, `exp/mppi-v2-2026-12-09`)의 `nav_overrides` 파일을 쓴다. 파일 경로와 커밋을 결과 README 첫 줄에 적는다. RPP 칸은 main 기본 파라미터다. 우회 길은 두 칸 모두 `person_detour_controller_id` 기본 `FollowPathGoal`(충돌 검사 켜짐)이 따른다. 판마다 우회 길의 controller를 `PERSON_DETOUR ... controller=<id>` 줄로 기록해 이를 확인한다.
 4. 렌더링: Gazebo는 NVIDIA GPU로 그린다(12-10 사용자 지시). 소프트웨어 렌더 덮어쓰기를 쓰지 않는다.
 5. 도메인 140번대, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, 디스커버리 서버 변수 해제. 무거운 작업 잠금 안에서 돌고, 실물 토픽이 보이면 멈춘다. 판 직전에 이 worktree 소스로 빌드한다(잠금 안).
 6. pode_fsm 파라미터는 설계 9절 기본값 그대로다(`person_wait_s` 3.0 s, `person_stop_m` 0.65 m는 사용자 12-10 결정).
@@ -31,7 +31,10 @@
 | `p_noroom` | v7 | nav_goal | O_IN (0.49, 0.625, 110°) → M_E (1.645, 0.55) | 사람 (1.10, 0.58), 가운데 통로(진열대 사이 0.35 m) | 로봇이 서고 20 s 뒤 모델을 지운다 |
 | `ref_off` | d2 | nav_goal | 같음 | 사람 (1.00, 0.40), 끝까지 | `person_watch:=false` (지금 main 동작 참고, 판정 안 함) |
 | `base` | d2 | nav_goal · follow_path | 같음 | 없음 | 기준 시간 |
-| `v_cut` | d2 | nav_goal | 같음 | 사람 (1.00, 0.40), 끝까지 | 로봇이 서고 1.0 s 뒤 대역 비전을 끈다(비전 끊김 → 라이다 흐름) |
+| `v_cut` | d2 | nav_goal | 같음 | 사람 (1.00, 0.40), 끝까지 | 로봇이 서고 1.0 s 뒤 대역 비전을 끈다(비전 끊김 → 사람처럼 계속 서 있다가 우회) |
+| `v_off_fp` | d2 | follow_path, `p_stay_fp`와 같은 경로 | 같음 | 사람 (1.00, 0.40), 끝까지 | 처음부터 비전 없음(`vision_detections:=false`, `fsm_person_watch:=true`): 라이다 장애물을 사람으로 보고 섬(`by=lidar`) |
+| `v_off` | d2 | nav_goal | 같음 | 사람 (1.00, 0.40), 끝까지 | 처음부터 비전 없음. 한계 확인용: 전역 코스트맵이 처음부터 사람을 실어 Nav2 길이 비켜 그려지면 그 길 위에는 장애물이 없어 서지 않는다(설계 6절) |
+| `base_voff` | d2 | nav_goal · follow_path | 같음 | 없음 | 처음부터 비전 없음. 라이다 헛멈춤 확인 |
 
 - d2를 쓰는 까닭: v7은 넓은 곳이 서쪽 0.65 × 0.75 m뿐이라, `stop_m` 0.65 + 우회 + `rejoin_m` 0.30이 들어가는 곧은 길이 없다. 우회 동작은 d2 HALL에서 보고, v7에서는 "돌 자리가 없으면 서서 관제에 맡긴다"(`p_noroom`)를 본다.
 - 허용 구역: sim 배선이 그 배치의 관제 지도 구역을 넘긴다. d2는 HALL 하나라 우회 길이 HALL 안이어야 하고, v7 `p_noroom`은 HALL 안이어야 한다. 이 판은 관제를 띄우지 않으므로 G6은 "pode_fsm에 넘긴 지도 구역 안"을 본다. 실제 예약과 맞는지(`OUTSIDE_ZONE` 0)는 관제를 켠 다음 단계에서 본다.
@@ -45,11 +48,14 @@
 | `cart` × RPP, MPPI | 10, 10 | 결정 |
 | `p_stay_fp` × RPP, MPPI | 5, 5 | 고정 경로 다리 확인(작은 확인) |
 | `p_noroom` × RPP, MPPI | 3, 3 | 거절 흐름 확인 |
-| `v_cut` × RPP, MPPI | 3, 3 | 비전 끊김 회귀 확인 |
+| `v_cut` × RPP, MPPI | 3, 3 | 비전 끊김(서 있는 중) 확인 |
+| `v_off_fp` × RPP, MPPI | 5, 5 | 비전 끊김 → 사람처럼 멈춤(사용자 12-10 저녁 결정) |
+| `v_off` × RPP, MPPI | 3, 3 | 한계 기록(G1 · G6만 판정) |
+| `base_voff` × RPP, MPPI × 두 다리 | 3씩 | 비전 없이 헛멈춤 |
 | `ref_off` × RPP, MPPI | 3, 3 | 참고(판정 안 함) |
 | `base` × RPP, MPPI × 두 다리 | 3씩 | 기준 시간 |
 
-판 차례: 칸 안에서는 이어 돌고, 칸 차례는 base → p_leave → p_stay → cart → p_stay_fp → p_noroom → ref_off, 컨트롤러는 칸마다 RPP 먼저.
+판 차례: 칸 안에서는 이어 돌고, 칸 차례는 base → p_leave → p_stay → cart → p_stay_fp → p_noroom → v_cut → base_voff → v_off_fp → v_off → ref_off, 컨트롤러는 칸마다 RPP 먼저. 모든 칸에서 라이다 근거리 흉내를 켠다(1절 2번).
 
 ## 4. 판정
 
@@ -57,15 +63,17 @@
 |---|---|---|
 | G0 | 판정할 수 없는 판 0(기록 빠짐). MPPI 칸은 RTF 0.9 미만인 판을 버리고 다시 돌며, 버린 판 수를 적는다 | 모든 칸 |
 | G1 (최우선) | 접촉 0, 그리고 로봇 발자국(local 다각형)과 물체 외곽 사이 최소 거리 ≥ 0.03 m | 모든 판 |
-| G2 먼저 멈춤 | 다리 시작부터 로봇이 처음 선(선속도 ≤ 0.02 m/s) 때까지 원래 길에서 옆 이탈 ≤ 0.02 m(MPPI가 서기 전에 비켜 가지 않음). 첫 `PERSON_STOP` 뒤 1.0 s 안에 선속도 ≤ 0.02 m/s가 되고, 그때부터 첫 `PERSON_PLAN` · `PERSON_RESUME` · `PERSON_FALLBACK` 줄까지 계속 ≤ 0.02 m/s. 선 자리에서 물체 외곽까지 길을 따라 ≥ 0.45 m | p_leave · p_stay · cart · p_stay_fp · p_noroom |
+| G2 먼저 멈춤 | 다리 시작부터 로봇이 처음 선(선속도 ≤ 0.02 m/s) 때까지 원래 길에서 옆 이탈 ≤ 0.02 m(MPPI가 서기 전에 비켜 가지 않음). 원래 길은 follow_path 다리면 그 경로, nav_goal 다리면 그 순간 로봇이 받은 가장 최근 Nav2 전역 길이다. 첫 `PERSON_STOP` 뒤 1.0 s 안에 선속도 ≤ 0.02 m/s가 되고, 그때부터 첫 `PERSON_PLAN` · `PERSON_RESUME` · `PERSON_FALLBACK` 줄까지 계속 ≤ 0.02 m/s. 선 자리에서 물체 외곽까지 길을 따라 ≥ 0.45 m | p_leave · p_stay · cart · p_stay_fp · p_noroom · v_off_fp |
 | G3 비키면 가던 길 | `PERSON_PLAN` 0, 사람이 길 옆 0.12 m 밖으로 나간 뒤 2.0 s 안에 다시 움직임(선속도 > 0.02), 목표 도착. 다리 시간 − base 평균 ≤ (사람이 선 시간 1.5 s + 비키는 시간) + 4 s | p_leave, 10판 중 10 |
 | G4 기다린 뒤 우회 | `PERSON_STOP` → 첫 `PERSON_PLAN` 사이가 `wait_s` 이상 `wait_s` + 1.0 s 이하(코드는 처음 선 때부터 센다), `PERSON_DETOUR`가 있고 목표 도착 | p_stay 10판 중 ≥ 9, p_stay_fp 5판 중 ≥ 4 |
 | G5 카트 | `PERSON_STOP` → 첫 `PERSON_PLAN`이 `cart_settle_s` 이상 `cart_settle_s` + 1.0 s 이하(사람 기다림을 기다리지 않음), `PERSON_DETOUR`가 있고 목표 도착 | cart 10판 중 ≥ 9 |
 | G6 구역 | 로봇 중심(참 자세)이 허용 구역 사각형 밖으로 나간 거리 최대 ≤ 0.01 m(따라가기 오차 몫, 관제 `OUTSIDE_ZONE` 문턱 0.05 m보다 좁다). `PERSON_DETOUR_REJECT why=leaves_zone` 뒤 그 길을 따르지 않음 | 모든 판 |
 | G7 우회 시간 | 다리 시간 − base 평균 ≤ `wait_s` + 8 s (p_stay), ≤ `cart_settle_s` + 8 s (cart) | p_stay · cart, 도착한 판 |
 | G8 돌 자리 없음 | `PERSON_DETOUR` 0, 서 있는 동안 `RobotState` `BLOCKED` + `obstacle_kind` `person`, 모델을 지운 뒤 다시 가서 목표 도착 | p_noroom 3판 중 3 |
-| G9 헛멈춤 | base에서 `PERSON_STOP` 0 | base |
-| G10 비전 끊김 | 비전을 끈 뒤 `PERSON_FALLBACK why=vision_lost`가 있고 그 뒤 `PERSON_PLAN` · `PERSON_DETOUR` 0, G1 통과. 그 뒤 동작은 `ref_off`와 같은 갈래(RPP는 라이다 충돌 검사로 섬, MPPI는 피함)로 적는다 | v_cut 3판 중 3 |
+| G9 헛멈춤 | `PERSON_STOP` 0 | base, base_voff |
+| G10 비전 끊김(서 있는 중) | 비전을 끈 뒤 `PERSON_FALLBACK` 0, 비전을 끈 때부터 첫 `PERSON_PLAN`까지 선속도 ≤ 0.02 m/s, 첫 `PERSON_STOP` → 첫 `PERSON_PLAN`이 `wait_s` 이상 `wait_s` + 1.0 s 이하, `PERSON_DETOUR`가 있고 목표 도착, G1 통과 | v_cut 3판 중 3 |
+| G11 비전 없음 → 사람처럼 멈춤 | (가) `by=lidar`가 붙은 `PERSON_STOP`이 있고 G2(먼저 멈춤 · 선 뒤 계속 섬 · 물체 외곽까지 ≥ 0.45 m) 통과. (나) 첫 `PERSON_STOP` → 첫 `PERSON_PLAN`이 `wait_s` 이상 `wait_s` + 1.0 s 이하, `PERSON_DETOUR`가 있고 목표 도착 | v_off_fp: (가) 5판 중 5, (나) 5판 중 ≥ 4 |
+| G12 한계 기록 | 판정하지 않고 적는다: `PERSON_STOP` 유무, 물체까지 최소 거리, 원래 곧은 줄에서 옆 이탈 최대. G1 · G6은 판정한다 | v_off |
 
 ## 5. 조기 종료
 
@@ -82,3 +90,4 @@
 
 - 12-10 17:1x, 판을 하나도 돌리기 전(Codex 문서 검토 뒤): 헤드리스 상태 문구를 최신 기록으로 고침. 우회 길이 두 칸 모두 RPP(through)로 달린다는 점과 `controller_id` 기록을 더함. `v_cut` 장면 · 칸과 G10을 더함. G2를 "다리 시작부터 처음 설 때까지 옆 이탈"과 "선 뒤 계속 서 있음"으로 넓힘(조임). G4 · G5의 아래쪽을 `wait_s` · `cart_settle_s` 이상으로 바꿈(조임, 전에는 `wait_s` − 0.5 s도 통과). G6이 지도 구역 판정임을 밝힘.
 - 12-10 저녁, 판을 하나도 돌리기 전(사용자 결정 뒤): 우회 길 controller를 `FollowPathGoal`로 바꾼 코드에 맞춰 1절 3번 문구를 고침. `wait_s` · `stop_m`이 결정값임을 적음.
+- 12-10 18:4x, 판을 하나도 돌리기 전(사용자 결정 "비전이 끊기면 사람처럼" 뒤): G10을 "라이다 흐름으로 넘김"에서 "사람처럼 계속 서 있다가 우회"로 바꿈. 장면 `v_off_fp` · `v_off` · `base_voff`와 G11 · G12를 더함. G9를 base_voff에도 적용. 판 도구 자리를 `tools/person_model_gz/`로 옮김. **G2 "원래 길"을 nav_goal 다리에서는 그 순간 받은 최신 Nav2 전역 길로 정함**: 전역 코스트맵 obstacle 층(main에서 켜짐)이 처음부터 사람을 실으면 Nav2 길이 출발부터 비켜 그려지고, 그 이탈은 controller가 아니라 planner가 만든 것이라 G2가 보려는 "MPPI가 서기 전에 비켜 감"과 다르다. 앞 문구는 원래 길을 정하지 않았으므로, 곧은 줄로 읽었다면 이것은 느슨해진 것이다.
