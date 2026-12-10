@@ -46,6 +46,15 @@ if [ $DRY = 1 ]; then
   exit 0
 fi
 
+# ---- 같은 실패 두 번으로 멈춘 결과 위에서는 다시 돌지 않는다(보고가 먼저) ----
+for f in "$OUT"/*/EARLY_STOP; do
+  [ -e "$f" ] || continue
+  if head -1 "$f" | grep -q "^same failure twice"; then
+    echo "$(dirname "$f"): $(head -1 "$f"): stopped all before, report first (new --out to run again)" >&2
+    exit 6
+  fi
+done
+
 # ---- 환경: 이 PC 안, 디스커버리 서버 없음, NVIDIA 렌더 ----
 export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE FASTDDS_DEFAULT_PROFILES_FILE \
