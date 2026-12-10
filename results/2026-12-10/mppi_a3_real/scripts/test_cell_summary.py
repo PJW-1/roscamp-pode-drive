@@ -139,3 +139,16 @@ def test_overshoot_drops_a_handoff_with_no_path_at_a_cmd_time():
     kept = [(0.0, path), (th + 0.012, []), (th + 0.03, path)]
     assert cs.leg_overshoots([th], 0.0, 5.0, 10.0, kept, _P()) != []
     assert cs.leg_overshoots([th], 0.0, 5.0, 10.0, kept, _P(), cmd_t=[th + 0.02]) == []
+
+
+def test_gap_reason_looks_only_inside_the_window():
+    assert cs.gap_reason([9.9], 10.0, 11.0, 3.0)  # 창 안 표본 없음
+    dense = [9.51] + [10.02 + i * 0.03 for i in range(330)]
+    assert cs.gap_reason(dense, 10.0, 19.9, 0.5) is None  # 창 밖 표본 틈은 보지 않음
+
+
+def test_overshoot_drops_a_handoff_whose_window_has_no_pose():
+    path = [(0.0, 0.0), (1.0, 0.0)]
+    kept = [(0.0, path)]
+    assert cs.leg_overshoots([1.0], 0.0, 5.0, 10.0, kept, _P(), pose_cover=lambda a, b: None) != []
+    assert cs.leg_overshoots([1.0], 0.0, 5.0, 10.0, kept, _P(), pose_cover=lambda a, b: "틈") == []

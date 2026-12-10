@@ -234,14 +234,11 @@ def side_pass(track: list, xr=(CART[0], CART[1]), band=BAND) -> tuple[bool, str]
 
 
 def gap_reason(ts: list, t0: float, t1: float, gap: float):
-    """[t0, t1]을 표본이 틈 gap 안으로 덮으면 None, 아니면 까닭."""
-    lo, hi = bisect.bisect_left(ts, t0 - gap), bisect.bisect_right(ts, t1 + gap)
-    w = ts[lo:hi]
+    """[t0, t1] 안 표본이 창 시작 · 끝과 서로 사이를 틈 gap 안으로 덮으면 None, 아니면 까닭."""
+    w = ts[bisect.bisect_left(ts, t0):bisect.bisect_right(ts, t1)]
     if not w:
         return "창 안 표본 없음"
-    if w[0] > t0 + gap or w[-1] < t1 - gap:
-        return "창 앞이나 끝 표본 없음"
-    big = max((b - a for a, b in zip(w, w[1:])), default=0.0)
+    big = max(b - a for a, b in zip([t0] + w, w + [t1]))
     return f"표본 틈 {big:.1f} s" if big > gap else None
 
 
@@ -356,7 +353,7 @@ class Poses:
 
 
 def leg_overshoots(hand_t: list, t0: float, t1: float, t_last: float, kept: list, P: Poses,
-                   cmd_t: list = ()) -> list[float]:
+                   cmd_t: list = (), pose_cover=None) -> list[float]:
     """구간 창 안 넘김마다 overshoot_size(rad). 창 1.5 s가 bag 끝을 넘거나 경로가 없으면 뺀다.
     경로는 격자와 창 안 cmd 시각 모두에서 있어야 한다(원본과 같음)."""
     kt = [t for t, _ in kept]
@@ -370,6 +367,9 @@ def leg_overshoots(hand_t: list, t0: float, t1: float, t_last: float, kept: list
         if not (t0 <= th <= t1) or th + WINDOW > t_last:
             continue
         if not all(has_path(t) for t in cmd_t if th <= t <= th + WINDOW + EPS):
+            continue
+        # 넘김 창(구간 끝을 넘을 수 있음)에도 자세가 끊기지 않아야 한다
+        if pose_cover is not None and pose_cover(th, th + WINDOW):
             continue
         e = []
         for k in range(GRID_N):
@@ -453,8 +453,9 @@ def summarize(legs_csv: Path, bag: Path, cell: str, ns: str = "/pode2") -> tuple
             o["turn_s"] = turn_s([c for c in cmd if t0 <= c[0] <= t1], t0, t1)
         else:
             o["why"].append(f"turn_s 모름({cmd_cover})")
-        if cmd is not None and kept is not None and tr:
-            o["ov"] = leg_overshoots(hand, t0, t1, t_last, kept, P, cmd_t)
+        if cmd_cover is None and kept is not None and tr:
+            o["ov"] = leg_overshoots(hand, t0, t1, t_last, kept, P, cmd_t,
+                                     lambda a, b: gap_reason(P.ot, a, b, ODOM_GAP_S) or gap_reason(P.mt, a, b, MAP_GAP_S))
         else:
             o["why"].append(f"넘김 모름({T['cmd_vel']} · {T['plan_kept']} · 자세)")
         if dec is not None and tr:
