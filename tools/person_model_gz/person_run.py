@@ -621,6 +621,9 @@ def _runner_class():
             base = pj.base_mean_of(pj.load_cell(self.out.parent / cl.base_cell_id(self.cell.ctl))) \
                 if (self.out.parent / cl.base_cell_id(self.cell.ctl)).is_dir() else None
             prior = pj.prior_verdicts(self.out.parent, self.cell.id, base)
+            why = pj.early_stop([], 0, (), prior)  # 앞 시도만으로 이미 멈출 때는 한 판도 안 돈다
+            if why:
+                return pj.record_early_stop(self.out, why)
             verdicts, dropped, discards, k = [], [], 0, 0
             while len(verdicts) < want:
                 rec = self.trial(k, params)
@@ -637,11 +640,7 @@ def _runner_class():
                                        f"failed {pj.failed(v) if v else 'discarded'}")
                 why = pj.early_stop(verdicts, discards, dropped, prior)
                 if why:
-                    load = Path("/proc/loadavg").read_text().strip()
-                    (self.out / "EARLY_STOP").write_text(f"{why}\nloadavg {load}\n",
-                                                         encoding="utf-8")
-                    print(f"{self.cell.id}: early stop: {why}", flush=True)
-                    return 6 if why.startswith(pj.SAME_TWICE) else 3
+                    return pj.record_early_stop(self.out, why)
             print(f"{self.cell.id}: {len(verdicts)} trials, {discards} discarded", flush=True)
             return 0
 

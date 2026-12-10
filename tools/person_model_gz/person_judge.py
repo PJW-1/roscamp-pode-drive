@@ -457,12 +457,24 @@ def early_stop(verdicts, discards: int, discarded_verdicts=(), prior=()) -> str:
     return ""
 
 
-def prior_verdicts(root: Path, cell_id: str, base_mean=None) -> list[dict]:
-    """끝나지 못해 다시 도는 칸의 앞 시도(ROOT/aborted_<칸>_<시각>/)에서 버리지 않은 판의 판정."""
+def prior_records(root: Path, cell_id: str) -> list[dict]:
+    """끝나지 못해 다시 도는 칸의 앞 시도(ROOT/aborted_<칸>_<시각>/)에서 버리지 않은 판의 기록."""
     out = []
     for d in sorted(Path(root).glob(f"aborted_{cell_id}_*")):
-        out += [judge_trial(r, base_mean) for r in load_cell(d) if not discarded(r)]
+        out += [r for r in load_cell(d) if not discarded(r)]
     return out
+
+
+def prior_verdicts(root: Path, cell_id: str, base_mean=None) -> list[dict]:
+    return [judge_trial(r, base_mean) for r in prior_records(root, cell_id)]
+
+
+def record_early_stop(out_dir: Path, why: str) -> int:
+    """EARLY_STOP을 남기고 종료 코드를 돌려준다(같은 실패 두 번 6, 그 밖 3)."""
+    load = Path("/proc/loadavg").read_text().strip()
+    (Path(out_dir) / "EARLY_STOP").write_text(f"{why}\nloadavg {load}\n", encoding="utf-8")
+    print(f"{Path(out_dir).name}: early stop: {why}", flush=True)
+    return 6 if why.startswith(SAME_TWICE) else 3
 
 
 # ---- 칸 ----
@@ -480,17 +492,26 @@ def base_mean_of(recs) -> float | None:
     return sum(times) / len(times) if times else None
 
 
-def judge_cell(cell_id: str, recs: list[dict], base_mean=None) -> dict:
+def judge_cell(cell_id: str, recs: list[dict], base_mean=None, prior_recs=()) -> dict:
+    """prior_recs는 같은 칸의 앞 시도(aborted_*)에서 버리지 않은 판의 기록.
+    조기 종료 판단과 prior 목록에만 쓰고, 통과 판정(fails · pass)은 이번 시도만 본다."""
     cell = cl.cell_by_id(cell_id)
+    prior = [judge_trial(r, base_mean) for r in prior_recs]
     kept = [r for r in recs if not discarded(r)]
     trials = [judge_trial(r, base_mean) for r in kept]
     dropped = [judge_trial(r, base_mean) for r in recs if discarded(r)]
     out = {"cell": cell_id, "planned": cell.trials, "judged": len(trials),
            "discarded": len(recs) - len(kept), "criteria": {}, "trials": [],
-           "early_stop": early_stop(trials, len(recs) - len(kept), dropped)}
+           "early_stop": early_stop(trials, len(recs) - len(kept), dropped, prior),
+           "prior": [{"file": r.get("_file"), "verdict": v}
+                     for r, v in zip(prior_recs, prior, strict=True)]}
     for r, v in zip(kept, trials, strict=True):
         out["trials"].append({"file": r.get("_file"), "verdict": v})
     unjudged = sum(1 for v in trials if failed(v) == ["G0"])
+    out["prior_fails"] = {}
+    for v in prior:
+        for name in failed(v):
+            out["prior_fails"][name] = out["prior_fails"].get(name, 0) + 1
     out["criteria"]["G0"] = {"pass": unjudged == 0, "fails": unjudged}
     for name, allow in RULES[cell.scene.name]:
         if allow is None:
@@ -536,9 +557,10 @@ def judge_root(root: Path) -> dict:
     bases = {ctl: base_mean_of(found.get(cl.base_cell_id(ctl), [])) for ctl in (cl.RPP, cl.MPPI)}
     cells = {}
     for c in cl.cells():
-        if c.id in found:
-            cells[c.id] = judge_cell(c.id, found[c.id], bases[c.ctl])
-    missing_cells = [c.id for c in cl.cells() if c.id not in found]
+        prior = prior_records(root, c.id)
+        if c.id in found or prior:
+            cells[c.id] = judge_cell(c.id, found.get(c.id, []), bases[c.ctl], prior)
+    missing_cells = [c.id for c in cl.cells() if c.id not in cells]
     return {"base_mean_s": bases, "cells": cells, "missing": missing_cells}
 
 
