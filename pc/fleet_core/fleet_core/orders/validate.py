@@ -68,6 +68,9 @@ def recover_problem(board_ids, trips) -> str:
         if trip.trip_id in seen:
             return f"trip {trip.trip_id} is listed twice"
         seen.add(trip.trip_id)
+        for field in ("status", "reason", "robot_id"):
+            if not isinstance(getattr(trip, field), str):
+                return f"trip {trip.trip_id} has the {field} {shown(getattr(trip, field))}"
         if not isinstance(trip.items, dict) or not trip.items or not _counts(trip.items, 1):
             return f"trip {trip.trip_id} has bad items"
         if not _counts(trip.placed, 0) or not _counts(trip.missing, 0):

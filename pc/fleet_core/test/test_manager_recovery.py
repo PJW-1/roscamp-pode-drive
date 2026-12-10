@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from core_helpers import codes
@@ -67,8 +68,10 @@ def test_bad_recovery_inputs_are_refused(tmp_path, monkeypatch):
     core.recover_trips({"O-009"}, (bad_items,))
     core.recover_trips({"O-001"}, (_held(), _held()))
     core.recover_trips({1, "a"}, ())  # 순서를 못 매기는 섞인 종류
+    for bad in ({"status": None}, {"reason": 3}, {"robot_id": None}):  # 글자가 아닌 칸(M3)
+        core.recover_trips({"O-001"}, (replace(_held(), **bad),))
     out = core.tick()
-    assert codes(out).count("INPUT_REJECTED") == 4
+    assert codes(out).count("INPUT_REJECTED") == 7
     assert not any("unrecordable" in line for line in lines)
     assert core.has_revived_hold("r1") is True
     assert core.has_revived_hold("zz") is False

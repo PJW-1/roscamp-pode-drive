@@ -529,7 +529,8 @@ class OrderOrchestrator(OrderRecovery):
     def _isolated_report(self, rec, report) -> None:
         """격리된 로봇의 팔 답. 성공 · 실패 · ArmFailedCmd · 보류 갈래로 가지 않고 격리 뒤 판단으로 간다.
 
-        ArmFillPaused · ArmFillPlaced · ArmFillResumed · 치움 · 격리로 버린 ArmLost(cleared)는 무시한다.
+        ArmFillPlaced(팔 재시작)는 담은 수로 더하고 판단한다. ArmFillPaused · ArmFillResumed · 치움 ·
+        격리로 버린 ArmLost(cleared)는 무시한다.
         """
         robot = report.robot
         b = rec.order
@@ -543,6 +544,20 @@ class OrderOrchestrator(OrderRecovery):
             b.progress = {}
             for item, n in report.uncertain.items():
                 b.uncertain[item] = b.uncertain.get(item, 0) + n
+        elif isinstance(report, ArmFillPlaced):
+            # 격리 중 팔 재시작: 결과는 오지 않고 ArmJobs는 [복구]를 기다린다. 보통 길처럼 담은 수를
+            # 더하고, [복구] 대기를 버린 뒤(ArmDropCmd) 판단한다. 쥔 상품의 행방을 모르면(held) 담은
+            # 것이 없어도 보류로 가게 로봇에 묶인 보류로 적어 둔다(최종 리뷰 I1).
+            if b is None or rec.asked != ASK_FILL:
+                return
+            for item, n in report.placed.items():
+                b.placed[item] = b.placed.get(item, 0) + n
+            b.progress = {}
+            if report.held:
+                self._holds[b.order_id] = (robot, HOLD_ARM_FAULT)
+            else:
+                self._out.append(ArmDropCmd(robot, True, b.order_id, rec.bound))
+            rec.asked = ""
         elif isinstance(report, ArmSwapResult):
             rec.asked = ""
             if report.took_full and rec.basket == FULL:
@@ -1271,6 +1286,15 @@ class OrderOrchestrator(OrderRecovery):
         """로봇에 묶인 주문 id. 없거나 모르는 로봇이면 ""."""
         rec = self._robots.get(robot)
         return rec.order.order_id if rec and rec.order else ""
+
+    def bound_order_while_isolated(self, robot) -> str:
+        """격리된 채 주문이 아직 묶인(격리 뒤 판단이 팔 답 · 늦은 결과를 기다리는) 주문 id. 없으면 "".
+
+        조회라 기록하지 않는다. [다시 투입] 검사용: 이 주문을 둔 채 다시 넣으면 주문이 보고 없이
+        다른 Pode에 묶이므로 먼저 [치움]으로 판단하게 한다(최종 리뷰 I2, Ruling R5).
+        """
+        rec = self._robots.get(robot)
+        return rec.order.order_id if rec and rec.isolated and rec.order else ""
 
     def robot_view(self, robot) -> dict:
         """로봇 한 대의 주문 쪽 상태. 모르는 로봇이면 {}.

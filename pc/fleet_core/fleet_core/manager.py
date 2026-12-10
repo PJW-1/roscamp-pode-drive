@@ -335,6 +335,10 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         name = text(robot)
         if self.traffic.lock_released(name):
             return REJECT_LOCK_RELEASED, f"{name} has its lock released, lock it first"
+        # 격리된 채 주문이 묶여 있으면 [치움]으로 먼저 판단한다(최종 리뷰 I2)
+        order = "" if name in self.cleaners else self.orchestrator.bound_order_while_isolated(name)
+        if order:
+            return REJECT_ORDER_STATE, f"{name} is isolated with {order} bound, clear it first"
         problem = self.traffic.reinstate_refusal(name)
         return (REJECT_NOT_READY, problem) if problem else ("", "")
 

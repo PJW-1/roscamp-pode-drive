@@ -254,3 +254,51 @@ def test_manual_ship_is_refused_for_an_isolated_robot_waiting_for_a_swap():
     ok, code, _text = o.on_manual_ship("r1")
     assert (ok, code) == (False, "ORDER_STATE")
     assert o.take_output() == [] and rec.asked == "swap" and "r1" not in o._manual
+
+
+# ---- 격리 중 팔 재시작(ArmFillPlaced)도 담은 수로 받고 판단한다 (최종 리뷰 I1) ----
+def test_an_arm_restart_while_isolated_counts_the_placed_items_and_holds():
+    from fleet_core.common.commands import ArmFillPlaced, ArmFillProgress, ArmFillResumed
+    o = filling(A2)
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.take_output()
+    bound_no = o._robots["r1"].bound
+    o.on_arm_report(ArmFillPlaced("r1", {"A": 1}))
+    out = o.take_output()
+    # ArmJobs의 [복구] 대기(resume_wait)를 버린다
+    assert ArmDropCmd("r1", True, "T-1", bound_no) in out
+    assert ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, "robot isolated: NAV_ABORTED",
+                          "ROBOT_FAULT") in out
+    o.on_arm_report(ArmFillResumed("r1"))
+    assert reports(o.take_output()) == []
+    assert o.order_of("r1") == "" and o._detached["T-1"].placed == {"A": 1}
+    assert o._robots["r1"].asked == ""
+
+
+def test_an_arm_restart_holding_an_item_while_isolated_holds_even_with_nothing_placed():
+    from fleet_core.common.commands import ArmFillPlaced
+    o = filling(A2)
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.take_output()
+    o.on_arm_report(ArmFillPlaced("r1", {}, held=True))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "restarted holding an item"))
+    out = o.take_output()
+    assert [c.hold_reason for c in out if isinstance(c, ReportOrderCmd)] == ["ROBOT_FAULT"]
+    assert "ORDER_REQUEUED" not in codes(out) and "T-1" in o._detached
+    assert o.order_of("r1") == ""
+
+
+# ---- 주문이 묶인 채 격리된 Pode 조회 (최종 리뷰 I2, Ruling R5) ----
+def test_bound_order_while_isolated_names_the_order_only_while_it_waits():
+    o = filling(A2)
+    assert o.bound_order_while_isolated("r1") == ""  # 격리 전
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    assert o.bound_order_while_isolated("r1") == "T-1"  # 담기 결과를 기다림
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "PICK_FAILED"))
+    assert o.bound_order_while_isolated("r1") == ""  # 판단이 떨어진 보류로 옮김
+    assert o.bound_order_while_isolated("nobody") == ""
+    o2 = isolated_waiting_on_a_lost_fill()
+    assert o2.bound_order_while_isolated("r1") == "T-1"
+    o2.on_robot_removed("r1")
+    assert o2.bound_order_while_isolated("r1") == ""

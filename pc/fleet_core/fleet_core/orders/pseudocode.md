@@ -22,10 +22,10 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 | 구분 | 이름 |
 |---|---|
 | 생성 | `OrderOrchestrator(stations, params, robots, clock)`. stations에서 action이 FILL인 곳이 WORK, SWAP인 곳이 OUTBOUND |
-| 입력 | `on_order_board(run_mode, orders)`, `on_dispatch_feedback(goal_id, robot_id, phase)`, `on_dispatch_result(goal_id, success, robot_id, reason="")`, `on_arm_report(report)`, `on_robot_removed(robot)`, `on_robot_reinstated(robot, basket)`, `on_robot_isolated(robot, reason)`, `on_force_ship(order_id) -> (accepted, reason)`, `on_manual_ship(robot) -> (accepted, reason, text)`, `on_dispatch_gate(reasons)`, `on_report_applied(order_id, result)`, `step(robot)` |
+| 입력 | `on_order_board(run_mode, orders)`, `on_dispatch_feedback(goal_id, robot_id, phase)`, `on_dispatch_result(goal_id, success, robot_id, reason="")`, `on_arm_report(report)`, `on_robot_removed(robot)`, `on_robot_reinstated(robot, basket)`, `on_robot_isolated(robot, reason)`, `on_force_ship(order_id) -> (accepted, reason)`, `on_manual_ship(robot) -> (accepted, reason, text)`, `on_dispatch_gate(reasons)`, `on_recover(board_ids, trips)`, `on_reset()`, `on_basket_checked(robot, basket)`, `on_report_applied(order_id, result)`, `step(robot)` |
 | 출력 | `take_output()`: 쌓인 명령 목록을 주고 비운다 |
 | 읽기 속성 | `service_paused`: 마지막 `run_mode`가 `PAUSE`이면 True, `RUN` · `STOP`이면 False |
-| 조회 | `order_of(robot)`: 묶인 주문 id, 없으면 `""`. `robot_view(robot)`: `stage`, `basket`, `order`, `placed`. 모르는 로봇이면 `{}`. `shipped`: 내보낸 주문 수 |
+| 조회 | `order_of(robot)`: 묶인 주문 id, 없으면 `""`. `bound_order_while_isolated(robot)`: 격리된 채 아직 묶인 주문 id, 없으면 `""`. `has_revived_hold(robot)`: 그 로봇이 원래 Pode인 되살린 보류가 남았는지. 둘 다 기록하지 않는 조회다. `robot_view(robot)`: `stage`, `basket`, `order`, `placed`. 모르는 로봇이면 `{}`. `shipped`: 내보낸 주문 수 |
 | 내는 명령 | DispatchCmd, CancelDispatchCmd, ReleaseCmd, ArmFillCmd, ArmSwapCmd, ArmResetCmd, ReportOrderCmd(HELD일 때 `hold_reason`), RobotFaultCmd(출고 배차 재시도 한도 초과만), ManualShipReleaseCmd(수동 출고 끝 보고 승인 뒤, C-05), EventOut, 그리고 고장 처리용 ArmFailedCmd, ArmStopCmd, ArmDropCmd |
 | 받는 팔 보고 | ArmDeclined, ArmFillResult, ArmSwapResult, ArmLost, ArmLate, ArmFault |
 
@@ -89,7 +89,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
      `missing`은 실제로 못 담은 것(`order.missing`)만 싣고, 남은 상품을 `missing`으로 싣지 않는다.
    - 담은 수 판단(담은 것이 있는지 · 0개인지)은 늘 담은 수 + `uncertain`(+ 아직 placed에 안 옮긴 진행 수)으로 센다(C-01 설계 5-1). 쥐고 있던 상품은 바구니에 있을 수 있어 0개로 보지 않는다.
    - 남은 것이 없으면 마무리: `ArmResetCmd(robot)`, missing = items - placed, 그다음
-     - 하나도 못 담았으면 CANCELED 보고("nothing could be placed, missing ..."), stage `""`, `ReleaseCmd`.
+     - 담은 수 + `uncertain`이 0이면 CANCELED 보고("nothing could be placed, missing ..."), stage `""`, `ReleaseCmd`.
      - 그 밖(다 담았거나 일부만 담았거나)이면 basket `FULL`, stage `""`, 5단계로 간다. 모자라도 늘 내보낸다.
        v2.4에는 `ship_partial`이 없다(팀 params의 `ship_partial`을 지울지는 주문 담당이 정한다).
    - 팔 답(`on_arm_report`):
@@ -155,7 +155,8 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - ArmSwapResult: asked를 비운다. took_full이고 basket이 `FULL`이면 basket `NONE`과 7단계 끝 보고, put_empty_done이고 basket이 `NONE`이면 `EMPTY`. `ArmResetCmd` · `ReleaseCmd`는 내지 않는다.
     - ArmFault · ArmDeclined: asked를 비운다. held를 두지 않고 HELD 보고도 내지 않는다.
     - ArmLost: 치움 · 격리로 버린 것(cleared)이면 무시. 아니면 asked를 비우고 잃은 작업으로 적는다(그 늦은 결과를 기다리게 됨).
-    - ArmFillPaused · ArmFillPlaced · ArmFillResumed는 무시한다. 진행(ArmFillProgress)은 보통 길이다.
+    - ArmFillPlaced(팔 재시작, asked `fill`일 때만): placed에 더하고 progress와 asked를 비운다. 쥔 상품의 행방을 모르면(`held`) 로봇에 묶인 보류(`_holds`, `ARM_FAULT`)로 적어 담은 것이 0이어도 보류로 가게 하고, 아니면 ArmJobs의 [복구] 대기를 버리게 `ArmDropCmd(robot, True, 주문 id, bound)`를 낸다(최종 리뷰 I1. 무시하면 asked `fill`이 남아 판단이 끝없이 기다림).
+    - ArmFillPaused · ArmFillResumed는 무시한다. 진행(ArmFillProgress)은 보통 길이다.
   - 주문이 있으면 progress를 placed로 옮긴 뒤
     - 그 id가 이미 로봇에서 떨어진 보류(`_detached`, 답을 기다리는 버튼 보고 포함)면 보고를 다시 내지 않는다.
     - 이미 로봇에 묶인 보류(`_holds`, `ARM_FAULT`)면 담은 수와 상관없이 사유만 바꾼다: `_holds`에서 빼 떨어진 보류(`ROBOT_FAULT`)로 옮기고 HELD(`ROBOT_FAULT`, "robot isolated: 이유", missing = 주문 − 담음) 보고.
@@ -163,7 +164,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - 아니면 `EventOut(INFO, ORDER_REQUEUED, "id: robot was isolated (이유)", robot)`, 확정된 뺀 수가 있으면 `_carry_missing`에 두고 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`. 대기 주문으로 돌아간다.
     - 로봇의 주문을 비운다.
   - 주문 유무와 상관없이 held를 지우고 basket `NONE`, stage `""`, OUTBOUND 기록을 지우고 열린 호출을 다시 맞춘다.
-  - 격리된 로봇은 묶을 자격이 없고(`_can_bind`) 빈 바구니를 받으러 가지도 않는다(1단계). 묶인 보류의 `on_force_ship`도 `NOT_HELD`이고, `on_trip_command`(판단을 기다리는 동안 묶인 건) · `on_manual_ship`은 `ORDER_STATE`로 거절한다(복구 중 `NOT_READY` 검사가 먼저). [다시 투입]으로 풀린다.
+  - 격리된 로봇은 묶을 자격이 없고(`_can_bind`) 빈 바구니를 받으러 가지도 않는다(1단계). 묶인 보류의 `on_force_ship`도 `NOT_HELD`이고, `on_trip_command`(판단을 기다리는 동안 묶인 건) · `on_manual_ship`은 `ORDER_STATE`로 거절한다(복구 중 `NOT_READY` 검사가 먼저). [다시 투입]으로 풀린다. 다만 판단을 기다리며 주문이 묶여 있는 동안은 [다시 투입]도 `ORDER_STATE`로 거절되므로 [치움]으로 먼저 판단한다(최종 리뷰 I2).
 - 팔 고장 ArmFault(robot, kind, server, reason) (ArmJobs가 재시도 한도를 넘거나 답이 없을 때 보낸다):
   - 교통 층에는 알리지 않는다. 그래서 Pode는 격리되지 않고 사용 가능 상태로 작업대 구역을 잡고 있다.
   - asked를 비운다. 이미 격리된 로봇이면 held 없이 "격리 뒤 판단"의 조건을 따진다(남은 작업이 있으면 기다린다).
@@ -211,11 +212,12 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - 첫 담기 전에 치운 다시 묶인 Pode(`on_robot_removed`, 담은 것 0개)도 `b.missing`을 `_carry_missing`에 되돌리고 접수됨 보고에 싣는다.
   - 재배정 대기 `_park(robot, reason=HOLD_ARM_FAULT)`의 사유 기본값은 `ARM_FAULT`이고, 0개 인식 부족에서는 `RECOGNITION_ERROR`를 싣는다. 보고의 missing은 `b.missing`이며 기록(`_parked`)에 남아 꺼낼 때 이어진다. 작업대 대기에서 온 길이라 `asked`도 비운다.
   - 담기 실패 결과(`ArmFillResult`)의 `reason == RECOGNITION_ERROR`이면 `EventOut(WARN, RECOGNITION_SHORT, "주문 id: need 품목=수 …, short 품목=수 …", robot)`을 낸다(품목 이름순, 0개 · 1개 이상 모두). need는 담기 요청 때 `b.asked_items`에 둔 `_remaining` 값, short는 결과의 `missing`이다. 이 수는 확정된 뺀 수가 아니라 `b.missing`에 넣지 않는다.
-  - `ArmFillPaused`의 사유가 `RECOGNITION_ERROR`이고 담은 합계(placed + progress)가 0이면 `_park(robot, RECOGNITION_ERROR)`(`ArmResetCmd`, 로봇 없는 `FILLING_PAUSE`, `ReleaseCmd`). 1개 이상이거나 다른 사유면 `asked = paused`와 `FILLING_PAUSE` 보고(Pode 작업대 대기)다.
+  - `ArmFillPaused`의 사유가 `RECOGNITION_ERROR`이고 담은 합계(placed + progress + `uncertain`)가 0이면 `_park(robot, RECOGNITION_ERROR)`(`ArmResetCmd`, 로봇 없는 `FILLING_PAUSE`, `ReleaseCmd`). 1개 이상이거나 다른 사유면 `asked = paused`와 `FILLING_PAUSE` 보고(Pode 작업대 대기)다.
   - 모든 운반 건 보고(FILLING · FILLING_PAUSE · RECEIVED · TRANSPORTING 등)가 확정된 뺀 수 `b.missing`을 `missing`으로 싣는다.
   - 재배정 대기 `_park(robot, reason)`(H-6): `ArmResetCmd(robot)`, 로봇 없는 `ReportTrip(FILLING_PAUSE, 담은 수, 사유 reason)`(기본 `ARM_FAULT`, 0개 인식 부족은 `RECOGNITION_ERROR`), 주문을 `_parked`로 옮기고 보류 기록 · 로봇의 주문 · stage를 비운 뒤 `ReleaseCmd(robot)`로 Pode를 푼다. 주문은 끝나지 않았으므로 최종 집합에 넣지 않는다. 접수됨으로 되돌리지 않아 같은 Pode에 바로 다시 묶이지 않는다(12-04 R-2). 브리지는 이 보고의 `HELD → FILLING_PAUSE`를 로봇 빈 값일 때만 받는다(`transitions.rejection`, SB-03).
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.
   `ArmResetCmd(robot, forget=True)`. basket이 `NONE`이면 1단계대로 빈 바구니를 받으러 간다.
+  격리된 채 주문이 아직 묶여 있으면(`bound_order_while_isolated`, 격리 뒤 판단이 팔 답 · 늦은 결과를 기다림) `FleetManager.reinstate`가 `ORDER_STATE`로 거절하고 이 입력을 부르지 않는다. 먼저 [치움]으로 판단한다(최종 리뷰 I2, 그대로 부르면 주문이 보고 없이 다른 Pode에 묶임).
 - 늦은 팔 결과:
   1. 치움 · 격리로 버린 것(cleared)이 아닌 ArmLost가 주문이 묶인 로봇에 오면 goal id별로 잃은 작업을 적는다(`_lost[goal] = (로봇, 주문 id, bound)`). asked는 위 ArmLost 줄대로 비운다.
      로봇 치움 · 다시 투입은 그 로봇 것을, 리셋은 전부를 지운다.
