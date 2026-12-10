@@ -344,7 +344,7 @@ def g9(rec):
 
 def g10(rec):
     cut = rec["events"].get("vision_cut")
-    if cut is None or not rec["events"].get("vision_cut_pids"):
+    if cut is None or (rec["events"].get("vision_cut_pids") or 0) <= 0:
         return False, "vision not cut"
     if first(rec, "PERSON_FALLBACK", cut):
         return False, "PERSON_FALLBACK after the cut"
@@ -398,12 +398,22 @@ def discarded(rec) -> bool:
     return rec.get("ctl") == cl.MPPI and (rec.get("rtf") or 0.0) < MPPI_RTF_MIN
 
 
+def touched(rec) -> bool:
+    """몸이 물체에 닿았는지. 기록이 모자라 셀 수 없으면 거짓(그 판은 G0로 걸린다)."""
+    try:
+        return any(d <= G1_CONTACT_M for _, d in gaps(rec))
+    except (KeyError, TypeError, ValueError, IndexError):
+        return False
+
+
 def judge_trial(rec, base_mean=None) -> dict:
-    """{기준: [통과, 까닭]}. 기록이 빠지면 G0만."""
+    """{기준: [통과, 까닭]}. 기록이 빠지면 G0와 접촉 기록만."""
     gone = missing(rec)
+    # 접촉은 G0 판 · 참고 칸에서도 센다(조기 종료용, 통과 판정에는 안 씀)
+    hit = touched(rec)
     if gone:
-        return {"G0": [False, "missing " + ",".join(gone)]}
-    out = {"G0": [True, ""]}
+        return {"G0": [False, "missing " + ",".join(gone)], "contact": [None, hit]}
+    out = {"G0": [True, ""], "contact": [None, hit]}
     funcs = {"G1": g1, "G2": g2, "G3": lambda r: g3(r, base_mean), "G4": g4, "G5": g5,
              "G6": g6, "G7": lambda r: g7(r, base_mean), "G8": g8, "G9": g9, "G10": g10,
              "G11a": g11a, "G11b": lambda r: _wait_detour(r, r["params"]["wait_s"])}
@@ -429,7 +439,8 @@ SAME_TWICE = "same failure twice"  # 사용자 규칙: 판 전체를 멈추고 �
 def early_stop(verdicts, discards: int, discarded_verdicts=()) -> str:
     """칸을 멈출 까닭. 없으면 빈 문자열. verdicts는 버리지 않은 판의 판정(차례대로).
     접촉은 RTF로 버린 판(discarded_verdicts)에서 나와도 멈춘다."""
-    if any("G1" in failed(v) and "contact" in v["G1"][1]
+    if any(v.get("contact", [None, False])[1]
+           or ("G1" in failed(v) and "contact" in v["G1"][1])
            for v in [*verdicts, *discarded_verdicts]):
         return "contact"
     # 한 칸에서 같은 기준이 두 판 실패(앞 3판 규칙보다 먼저 걸린다)
@@ -481,7 +492,10 @@ def judge_cell(cell_id: str, recs: list[dict], base_mean=None) -> dict:
         out["criteria"][name] = {"pass": fails <= allow and len(trials) >= cell.trials,
                                  "fails": fails, "allow": allow}
     judged = [c["pass"] for c in out["criteria"].values() if c["pass"] is not None]
-    out["pass"] = None if not RULES[cell.scene.name] else all(judged)
+    if RULES[cell.scene.name]:
+        out["pass"] = all(judged)
+    else:  # 참고 칸: 판정은 안 하지만 판정할 수 없는 판(G0)은 실패로 센다
+        out["pass"] = False if unjudged else None
     return out
 
 
