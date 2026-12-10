@@ -1,0 +1,30 @@
+# G5-2 (C-05 경우 2, 락 풀림 쪽): 가짜 출고 팔에는 오래 남는 ERROR 강제 키가 없어(fake_admin SHIP_ARM_KEYS는
+# swap_fail뿐) 락 풀림으로 만든다. 운영자(--case lock)가 Pode가 담는 동안 /fleet/set_lock으로 arm_ship 락을 풀고,
+# 그 Pode의 첫 SWAP_RETRY나 출고 도킹 + 지연 가운데 먼저 오는 때에 [수동 출고 완료]를 누른다. 한 대, 한 건.
+map: v7
+speed_factor: 5.0
+timeout_s: 900
+stock: {arm_left: {A: 6, B: 6}, arm_right: {C: 6, D: 6}}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+seed: 22
+orders:
+  - {at_s: 5, id: O-001, items: {A: 1, C: 1}}
+robots:
+  pode1: {start: P-1, speed_scale: 1.0, pose_noise_m: 0.0}
+faults: []
+expect:
+  robot_idle: null  # 기록만(G5 판정은 g5_check.py)
+  all_orders_finished: true
+  orders_shipped: 1
+  orders_partial: 0
+  orders_held: 0
+  robots_isolated: 0
+  fifo_violations: 0
+  zone_holder_max: 1
+  released_without_position_check: 0
+  unheld_zone_pose: 0
+  timed_out: false
+  events_include: [MANUAL_SHIP_DONE]
+  event_counts: {MANUAL_SHIP_DONE: 1, ROBOT_ISOLATED: 0}
+  order_results: {O-001: SHIPPED}

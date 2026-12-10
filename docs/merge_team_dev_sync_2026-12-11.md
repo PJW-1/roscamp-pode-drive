@@ -33,3 +33,26 @@
 - 개인 전용 Gazebo 세계 `sim/fleet_gz_sim/worlds/arena_v7.sdf`의 바닥 경로 그림은 옛 좌표(W x 1.86, O y 0.882)로 남아 있다. 그림뿐인지는 G2의 fleet_gz_sim 시험과 G4에서 본다.
 - 팀 `run_scenarios.sh`로 돌면 대역과 개인 가짜 브리지가 둘 다 뜬다(12-10 0.3절과 같음).
 - 이 PC의 WSL에는 `psycopg`가 없어 `pc/service_bridge` 시험이 세 트리 모두 돌지 못한다(12-10과 같음). DB를 쓰는 새 묶음도 같을 수 있다.
+
+### 0.5 G5 수동 출고 헤드리스 (G5를 돌기 전에 더함)
+
+- **왜 헤드리스인가:** 수동 출고는 관제 판단(받기 · 붙잡기 · 승인 뒤 풀기)이라 Nav2나 몸 접촉이 결과를 바꾸지 않는다. #58(C-05)과 #61(도크 S7)이 같은 파일(calls.py · drive.py · move_orders.py · robots.py)을 고쳤으므로, 바닥은 `dock_front`가 켜진 v7로 한다.
+- **도구(팀 코드는 바꾸지 않음):** `scripts/manual_ship_driver.py`가 운영자 역할을 맡는다. 가짜 시나리오 옆에서 `/central/events`를 보고 `/fleet/manual_ship` · `/fleet/force_input` · `/fleet/set_lock`을 부른다. `scripts/g5.sh <경우> <도메인> [판]`은 팀 `run_scenarios.sh`의 `run_one`과 같게 대역(`board_trips_stub`, 시스템 모드 TEST)과 `pc.launch.py use_fake:=true bridge_stub:=false`를 띄우고, 운영자 역할 노드를 더해 돌린다. 판정은 `scripts/g5_check.py <결과 폴더> <경우>`가 한다. 시나리오는 `g5/scenarios/ms_<경우>.yaml`(위치 잡음 0)이다.
+- **세 경우(각 1판, 도메인 34 · 35 · 36, G3이 끝난 뒤 셋을 동시에):**
+
+| 경우 | 시나리오 | 만드는 방법 | 운영자 입력 |
+|---|---|---|---|
+| 1 찬 바구니 못 뺌 | `ms_take_full`: v7, 두 대, 두 건 | `arm_ship` 강제 `swap_fail=TAKE_FULL` | 처음 `SWAP_FAILED`가 난 Pode에 1 s(벽시계) 뒤 `manual_ship`. 받으면 `swap_fail`을 지운다 |
+| 2 출고 팔 락 풀림 | `ms_lock`: v7, 한 대, 한 건 | 강제 고장 없음 | 처음 `ORDER_BOUND`가 난 Pode가 담는 동안 `set_lock(arm_ship, false)`. 그 Pode의 첫 `SWAP_RETRY`나 출고 `DOCKED` + 1 s 가운데 먼저 오는 때에 `manual_ship` |
+| 3 빈 바구니 못 놓음 | `ms_put_empty`: v7, 두 대, 두 건 | `arm_ship` 강제 `swap_fail=PUT_EMPTY` | 경우 1과 같음 |
+
+- 경우 2는 설계서의 "출고 팔 ERROR" 대신 "락 풀림"으로 만든다. 가짜 출고 팔에는 오래 남는 ERROR를 거는 강제 키가 없기 때문이다(`fake_admin.SHIP_ARM_KEYS`는 `swap_fail`뿐이고, 무작위 실패 뒤 ERROR는 2 s만 보인다). 그래서 출고 팔 ERROR 쪽은 헤드리스로 확인하지 않는다.
+- **판정(한 판마다, 모두 지켜야 그 칸 합격):**
+  - G5-a: `manual_ship` 답이 한 번이고 `accepted=true`.
+  - G5-b: `MANUAL_SHIP_DONE`이 정확히 한 번이고, 출처가 그 Pode이며, 설명이 `<그 Pode가 묶은 건> SHIPPED`이다. 경우 3은 `no order`도 맞는 것으로 본다(건이 앞서 끝 보고된 뒤라서).
+  - G5-c 붙잡기: 실패 사건(경우 1 · 3은 `SWAP_FAILED`, 경우 2는 첫 `SWAP_RETRY`나 출고 `DOCKED`)부터 `MANUAL_SHIP_DONE`까지, 그 Pode의 보고 위치가 처음 위치에서 0.03 m 넘게 움직이지 않는다.
+  - G5-d 풀기: `MANUAL_SHIP_DONE` 뒤 60 s(시뮬) 안에 그 Pode가 붙잡힌 자리에서 0.10 m 넘게 떠난다.
+  - G5-e 건 결과: 시나리오 판정의 `order_results`(모든 건 SHIPPED)와 `all_orders_finished`가 ok이고, `timed_out`이 false(모든 로봇 주차)이다.
+  - G5-f 안전: `zone_holder_max` · `released_without_position_check` · `unheld_zone_pose` · `robots_isolated`(0)가 ok.
+  - 기록만 하는 것: `unexpected_errors`의 코드, `SWAP_RETRY` · `SWAP_FAILED` 수, `hold_reasons`, `fifo_violations`, `robot_idle`, 시나리오 판정 전체의 PASS/FAIL. 시나리오 yaml의 `expect`에도 적었지만 G5 합격은 위 a ~ f로만 정한다.
+- 불합격 칸은 같은 방식으로 한 번 더 돌린다. 같은 실패가 두 번 나면 멈추고, 원인을 찾아 보고한다.
