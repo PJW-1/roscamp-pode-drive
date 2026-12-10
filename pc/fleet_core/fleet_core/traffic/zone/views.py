@@ -74,6 +74,7 @@ class ZoneViews:
         return {
             "fsm_state": m.report.robot_state,
             "fault": m.health.fault or m.health.comm or NO_FAULT,
+            # 고장 · 통신 까닭이 먼저다. 둘 다 없을 때만 BASKET_CHECK를 보여 관리 화면이 확인 대기를 알게 한다
             "fault_reason": (m.health.fault_reason or _COMM_REASON.get(m.health.comm, "")
                              or (BASKET_CHECK if m.basket_check and not m.health.fault
                                  and not m.health.comm else "")),

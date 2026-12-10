@@ -159,6 +159,8 @@ class Calls:
 
     def _robot_info(self, m, stopped: bool) -> RobotInfo:
         node = m.route.goal if m.route is not None and m.phase == TO_PARK else m.node
+        # 새 호출을 받을 수 있는 Pode. 붙잡기류 표시(hold · mode_blocked · mode_wait · manual_hold ·
+        # basket_check · lock_released) 가운데 하나라도 있으면 뺀다. basket_check는 재시작 뒤 바구니 확인 전 (C-01 F-18)
         eligible = (self.available(m.name) and not m.hold and not m.mode_blocked
                     and not m.mode_wait and not m.manual_hold and not m.basket_check
                     and self._dispatch_open and not m.lock_released

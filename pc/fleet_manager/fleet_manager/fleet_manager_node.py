@@ -434,7 +434,9 @@ class FleetManagerNode(Node):
 
     # ---- 받은 사건 처리: 큐에서 꺼낸 뒤 코어 그룹에서만 돈다 ----
     def _on_robot_state(self, robot, msg: RobotState) -> None:
-        # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18)
+        # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).
+        # 바구니 확인 대기는 "켜진 순간 어디 있었나"로 가르므로 첫 값만 두고 뒤에 움직여도 바꾸지 않는다.
+        # LOCALIZING 위치는 아직 믿을 수 없어 건너뛴다
         if (robot not in self._first_pose and robot in self._transports
                 and msg.state != RobotState.STATE_LOCALIZING):
             self._first_pose[robot] = (msg.pose.x, msg.pose.y)
@@ -1003,7 +1005,8 @@ class FleetManagerNode(Node):
         if first and self._reports.epoch is not None:
             self.get_logger().info(
                 f"bridge epoch {self._reports.epoch} (boot_id {self._fleet_boot_id})")
-            # 처음 epoch를 받으면 열린 운반 건 목록을 부르기 시작한다 (RQ-F1)
+            # 처음 epoch를 받으면 열린 운반 건 목록을 부르기 시작한다 (RQ-F1). 목록 요청은 이 epoch를 싣는다.
+            # 브리지는 자기가 준 최신 epoch와 다르면 INVALID_REQUEST로 거절한다(다른 fleet이 Hello한 경우)
             self._open_trips.start(self._reports.epoch, time.monotonic())
         if refused is not None:
             self._dispatch(EventOut("ERROR", "ORDER_REPORT_REFUSED",
@@ -1013,9 +1016,23 @@ class FleetManagerNode(Node):
                                     refused.robot), now)
 
     # ---- 재시작 복구: 열린 운반 건 목록 부르기 · 되살리기 · 바구니 확인 대기 (C-01 RQ-F1 · F-18) ----
+    # fleet이 다시 켜지면 메모리에 있던 주문 상태(어느 Pode가 어느 운반 건을 들고 있었는지)가 모두 사라진다.
+    # 그래서 켜진 직후에는 배정을 닫아 두고(GATE_RECOVERY) 아래 순서로 DB 쪽 사실을 다시 받아 온다.
+    #   1. Hello 답으로 첫 epoch를 받으면(_report_answered) 목록 부르기를 시작한다.
+    #   2. 주문 코어가 받아들인 주문판이 한 번이라도 와 있어야 첫 요청을 보낸다(_on_order_board → on_board).
+    #      요청을 보내는 순간의 주문판을 그 요청에 묶는다: 목록에 없는 주문판 건 = 끝난 건으로 가르는 근거(F-1).
+    #   3. 3초 안에 답이 없거나 거절되면 report_queue와 같은 간격(1 → 2 → 4 … 상한)으로 다시 부른다.
+    #      INVALID_REQUEST(epoch 불일치)만 ERROR로 남긴다: 다른 fleet이 Hello해 epoch가 바뀌었을 수 있다(F-11).
+    #   4. 목록을 받으면 운반 Pode의 첫 위치가 다 올 때까지 켜진 뒤 startup_wait_s(10초)까지 기다린다(Ruling F12).
+    #   5. 주문 코어에 되살리기 입력(recover_trips) → 바구니 확인 대기 표시 → GATE_RECOVERY를 지워 배정을 연다.
+    #      코어가 목록을 거절하면 배정을 닫은 채 두고 ERROR 로그만 5초마다 낸다(Ruling F11, 다시 켜야 풀림).
+    # 기다리는 동안 무엇을 기다리는지 RECOVERY_WAIT 로그를 바뀔 때 한 줄, 그 뒤 5초마다 낸다.
     # 이 로그들은 EventOut으로 내지 않는다(WARN 이상 사건은 모두 브리지 알림이 되므로 알림 홍수가 남)
     def _step_recovery(self, now: float) -> None:
+        """틱마다(코어 그룹): 시간 넘긴 요청 정리 → 보낼 때가 된 요청 보내기 → 첫 위치 기다림 판단 → 대기 로그."""
         caller = self._open_trips
+        # 3초(REPORT_REPLY_LIMIT_S)를 넘긴 요청은 ListCaller가 실패로 셈하고 번호를 돌려준다.
+        # 그 future를 rclpy 클라이언트에서도 지워야 답이 영영 안 와도 대기 목록에 쌓이지 않는다
         number = caller.expire(now)
         if number is not None:
             ask, future = self._list_pending or (None, None)
@@ -1025,6 +1042,7 @@ class FleetManagerNode(Node):
                 self.get_logger().info(
                     f"list_open_trips epoch={ask.epoch} got no reply in "
                     f"{REPORT_REPLY_LIMIT_S:.0f} s, will ask again")
+        # 시작 전 · 끝남 · 기다리는 요청 있음 · 주문판 없음 · 서버 없음 · 다시 부를 때 전이면 None
         ask = caller.due(now, self._list_client.service_is_ready())
         if ask is not None:
             try:
@@ -1032,10 +1050,12 @@ class FleetManagerNode(Node):
             except Exception as exc:
                 self.get_logger().info(
                     f"list_open_trips epoch={ask.epoch} was not sent: {exc}, will ask again")
-                caller.answer(ask.number, now, None)
+                caller.answer(ask.number, now, None)  # 보내지 못한 것도 실패로 셈해 간격을 늘린다
             else:
                 self._list_pending = (ask, future)
+                # 답은 받은 편지함 그룹에서 오므로 _post로 큐에 넣어 코어 그룹에서 처리한다 (IR-30)
                 future.add_done_callback(partial(self._post, self._list_answered, ask))
+        # 목록은 받았는데 첫 위치를 기다리는 중이면, 위치가 다 왔거나 시간이 지났는지 틱마다 본다
         if self._recovery_found is not None:
             self._try_finish_recovery(now)
         wait = self._recovery_wait(now)
@@ -1052,7 +1072,12 @@ class FleetManagerNode(Node):
                 self.get_logger().info(f"RECOVERY_WAIT {kind}: {line}")
 
     def _recovery_wait(self, now: float):
-        """(로그 등급, 무엇을 기다리나, 글) 또는 None. 기다림이 바뀌면 바로 한 줄, 그 뒤 5초마다."""
+        """(로그 등급, 무엇을 기다리나, 글) 또는 None. 기다림이 바뀌면 바로 한 줄, 그 뒤 5초마다.
+
+        무엇을 기다리나(kind)는 늦은 단계부터 본다:
+        rejected(코어가 목록을 거절, ERROR) → pose(목록은 받고 첫 위치 기다림) →
+        board(주문판을 아직 못 받음) · list(목록 답 기다림) → hello(아직 epoch 없음).
+        복구가 끝났으면(GATE_RECOVERY 없음) None."""
         closed = "dispatch closed until the open trips are back (RQ-F1)"
         if self._recovery_rejected:
             return ("error", "rejected", "open trips were refused, dispatch stays closed; "
@@ -1067,10 +1092,13 @@ class FleetManagerNode(Node):
         return None
 
     def _pose_missing(self) -> list[str]:
+        """켜진 뒤 LOCALIZING이 아닌 위치를 한 번도 보고하지 않은 운반 Pode (청소 로봇은 세지 않음)."""
         return [robot for robot in self._transports if robot not in self._first_pose]
 
     def _try_finish_recovery(self, now: float) -> None:
-        # 첫 위치가 없는 운반 Pode가 있으면 켜진 지 startup_wait_s까지 기다린다. 지나면 위치 없음 = 확인 대기
+        # 첫 위치가 없는 운반 Pode가 있으면 켜진 지 startup_wait_s까지 기다린다. 지나면 위치 없음 = 확인 대기.
+        # 목록 답이 먼저 와도 Pode 위치를 모르면 "대기 자리에 있나"를 가를 수 없어서 기다린다(Ruling F12).
+        # 꺼진 Pode가 있으면 배정이 그만큼(켜진 뒤 최대 10초) 늦게 열린다
         found, epoch = self._recovery_found
         if self._pose_missing() and now - self._started_at < self.core.params.startup_wait_s:
             return
@@ -1078,7 +1106,8 @@ class FleetManagerNode(Node):
         self._finish_recovery(found, epoch)
 
     def _list_answered(self, ask, future) -> None:
-        # _post로 코어 그룹에서 돈다. 시간을 넘겨 버린 요청의 늦은 답은 ListCaller가 번호로 버린다
+        # _post로 코어 그룹에서 돈다. 시간을 넘겨 버린 요청의 늦은 답은 ListCaller가 번호로 버린다.
+        # current: 이 답이 지금 기다리는 요청의 답인가. 아니면(이미 시간 넘김 처리) 로그도 남기지 않는다
         current = self._list_pending is not None and self._list_pending[0].number == ask.number
         if current:
             self._list_pending = None
@@ -1099,6 +1128,7 @@ class FleetManagerNode(Node):
             else:
                 self.get_logger().info(
                     f"list_open_trips epoch={ask.epoch} refused {reason}, will ask again")
+        # accepted가 True면 묶어 둔 주문판과 목록을 Recovered로 돌려받는다. False · None이면 다시 부를 때를 잡는다
         found = self._open_trips.answer(ask.number, now, accepted, trips if accepted else ())
         if found is not None:
             self._recovery_found = (found, ask.epoch)
@@ -1106,7 +1136,18 @@ class FleetManagerNode(Node):
 
     def _finish_recovery(self, found: Recovered, epoch: int | None = None) -> None:
         """되살리기 입력 → 바구니 확인 대기 표시 → 배정 열기 순서. recovery는 앞 둘을 넣은 뒤에만 지운다.
-        주문 코어가 되살리기를 거절하면 표시도 걸지 않고 배정을 닫아 둔다(목록도 다시 부르지 않음, Ruling F11)."""
+        주문 코어가 되살리기를 거절하면 표시도 걸지 않고 배정을 닫아 둔다(목록도 다시 부르지 않음, Ruling F11).
+
+        순서가 중요하다: 배정을 먼저 열면 확인 대기 표시가 걸리기 전의 틱에서 바구니에 무엇이 들었는지
+        모르는 Pode가 새 운반 건을 받을 수 있다. 한 콜백 안에서 셋을 잇달아 하므로 그 사이에 틱이 끼지 않는다.
+
+        바구니 확인 대기(F-18)를 거는 Pode:
+        - 되살린 HELD 건이 이름을 댄 운반 Pode: 담다가 멈춘 바구니를 들고 있을 수 있다.
+        - 첫 위치가 대기 · 충전 자리 밖인 운반 Pode: 출고대를 오가거나 작업대에 서 있던 중이라
+          바구니가 비었는지 알 수 없다.
+        - 첫 위치가 없는 운반 Pode: 어디 있는지 모른다.
+        표시된 Pode는 새 호출만 받지 않고, 관리자가 바구니를 확인한 뒤 [다시 투입]하면 풀린다
+        (FleetManager.reinstate의 확인 대기 길)."""
         trips = adapters.open_trips_in(found.trips)
         if not self.core.recover_trips(found.board_ids, trips):
             self._recovery_rejected = True
@@ -1122,6 +1163,7 @@ class FleetManagerNode(Node):
                 self.get_logger().warning(
                     f"recovered HELD trip {t.trip_id} names {t.robot_id!r}, not a transport Pode "
                     "here; no basket check for it")
+        # 대기 자리 안인지는 도착 판정과 같은 허용 거리로 가른다
         tolerance = self.core.params.arrival_tolerance_m
         for robot in self._transports:
             pose = self._first_pose.get(robot)
@@ -1129,6 +1171,7 @@ class FleetManagerNode(Node):
                 check.add(robot)
         for robot in sorted(check):
             self.core.set_basket_check(robot, True)
+        # GATE_RECOVERY만 지운다. 모드를 아직 못 받았으면(GATE_MODE) 배정은 그대로 닫혀 있다
         self._gate.discard(GATE_RECOVERY)
         self.core.set_dispatch_gate(self._gate)
         state = f"closed by {', '.join(sorted(self._gate))}" if self._gate else "opens"
