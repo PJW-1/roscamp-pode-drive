@@ -13,14 +13,14 @@ R=${R:-$HOME/gz_runs/ngc1211}
 HEAVY_LOCK=${HEAVY_LOCK:-$HOME/ros2camp/.heavy_run.lock}
 W6_ENV=${W6_ENV:-/mnt/c/Users/pjw/ros2camp/wt/w6_env.sh}
 export R HEAVY_LOCK W6_ENV
+# shellcheck disable=SC1091
+. "$NGC_DIR/heavy_lock.sh"
 
-# 무거운 작업 잠금이 바깥에서 쥐어져 있는가. flock -n이 잡히면(아무도 안 쥠) 멈춘다. 잡혔으면 바로 놓인다
+# 무거운 작업 잠금을 이 실행의 조상(flock $HEAVY_LOCK ...)이 쥐고 있는가. 남이 쥔 잠금이나 안 쥔 잠금이면 멈춘다
 heavy_check() {
   [ "${HEAVY_LOCK_HELD:-}" = 1 ] || { echo "HEAVY_LOCK_HELD=1 is not set: run inside flock $HEAVY_LOCK"; return 1; }
   [ -f "$HEAVY_LOCK" ] || { echo "no lock file $HEAVY_LOCK"; return 1; }
-  if flock -n "$HEAVY_LOCK" true; then
-    echo "$HEAVY_LOCK is not held: take it outside first (flock $HEAVY_LOCK ...)"; return 1
-  fi
+  heavy_lock_mine "$HEAVY_LOCK" || { echo "$HEAVY_LOCK is not held by this run's flock (free or held by another job)"; return 1; }
 }
 
 need_build() {
