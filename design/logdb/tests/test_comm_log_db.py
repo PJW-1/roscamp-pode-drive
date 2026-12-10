@@ -35,7 +35,10 @@ def test_tables(log_db_v2):
                         "WHERE hypertable_name='comm_log'") == 1
     assert q(log_db_v2, "SELECT array_agg(version ORDER BY version) FROM log_schema_version") == [1, 2]
     assert q(log_db_v2, "SELECT tableowner FROM pg_tables WHERE tablename='comm_log'") == "log_owner"
-    assert q(log_db_v2, "SELECT rolcanlogin FROM pg_roles WHERE rolname='comm_ingest'") is False
+    # 계정은 클러스터 전체라 실제 DB에서 로그인이 켜졌을 수 있으므로 LOGIN 여부는 보지 않는다
+    assert q(log_db_v2, "SELECT count(*) FROM pg_roles WHERE rolname='comm_ingest'") == 1
+    for role in ("comm_ingest", "log_reader"):
+        assert q(log_db_v2, "SELECT has_database_privilege(%s, current_database(), 'CONNECT')", (role,)) is True
 
 
 def test_reapply_same(log_db_v2):
