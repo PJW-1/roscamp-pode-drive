@@ -1,0 +1,408 @@
+{
+ "stage": "V4s_two",
+ "after_fill": false,
+ "verdict": {
+  "headline": "V4s_two V4s_two 시연 기준 + 카트 옆 통과 판(11.3절): G_settle_A3 미달 (못 채움 v4s_two:3)",
+  "stage": {
+   "rule": "V4s_two 시연 기준 + 카트 옆 통과 판(11.3절)",
+   "pick": null,
+   "stop": false,
+   "text": "G_settle_A3 미달 (못 채움 v4s_two:3)",
+   "unsure": false
+  },
+  "cands": {
+   "FollowPathMPPI_G_settle_A3": {
+    "scenes": {
+     "v4s_two": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": false,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.9700000000000037,
+        3.231999999999986
+       ],
+       "over": [
+        1.126307701272725,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 1,
+      "contact": 0,
+      "wob_mean": 0.9333333333333333,
+      "wob_n": 45
+     }
+    },
+    "why": [],
+    "failed": [
+     "v4s_two:3"
+    ],
+    "failed_items": [
+     "3"
+    ],
+    "mode": "demo",
+    "grade": "미달"
+   }
+  },
+  "demo_ref": null
+ },
+ "valid": {
+  "v4s_two": {
+   "V4s_two": {
+    "FollowPathGoal": {
+     "odom": true
+    },
+    "FollowPathMPPI_G_settle_A3": {
+     "dc": true,
+     "settle": true,
+     "arrive": true
+    }
+   }
+  }
+ },
+ "stalls": {
+  "V4s_two": [
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "leg": "",
+    "trial": 8,
+    "x": 0.56,
+    "y": 0.45,
+    "goal_m": 1.09,
+    "e3_front": false,
+    "how": "stall",
+    "stall_s": 52.91999999999996,
+    "blocked": 6,
+    "source": "V4s_two"
+   }
+  ]
+ },
+ "passruns": {
+  "V4s_two": [
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 0,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06428269002164191,
+    "time_s": 14.228000000000002
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 1,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06458333697804164,
+    "time_s": 14.903999999999996
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 2,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06333245589032747,
+    "time_s": 14.859999999999985
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 3,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05670866245728777,
+    "time_s": 14.308000000000021
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 4,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05910621786446672,
+    "time_s": 13.95999999999998
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 5,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05938370211892064,
+    "time_s": 14.507999999999981
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 6,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.058763393756648165,
+    "time_s": 15.408000000000015
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 7,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06202581632988402,
+    "time_s": 14.107999999999947
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 8,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05817646521726116,
+    "time_s": 14.307999999999993
+   },
+   {
+    "controller": "FollowPathGoal",
+    "repeat": 9,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06412860074223745,
+    "time_s": 13.807999999999993
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 0,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.03649442335697929,
+    "time_s": 15.647999999999996
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 1,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.03440332710959795,
+    "time_s": 14.120000000000005
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 2,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.07039117264062021,
+    "time_s": 15.207999999999998
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 3,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.051538626131086084,
+    "time_s": 15.007999999999981
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 4,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.059906429406434876,
+    "time_s": 14.659999999999968
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 5,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.0581371148886796,
+    "time_s": 14.807999999999993
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 6,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.03469458759645811,
+    "time_s": 13.767999999999972
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 7,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.06157193967908976,
+    "time_s": 14.259999999999991
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 8,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.05626652539653267,
+    "time_s": 87.0
+   },
+   {
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 9,
+    "ok": true,
+    "pass_by": true,
+    "aisle": "가운데",
+    "cart_gap_m": 0.04801873207796464,
+    "time_s": 20.548000000000002
+   }
+  ]
+ },
+ "cells": {
+  "V4s_two": {
+   "scen": "v4s_two",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0,
+    "filled": {},
+    "orphans": {}
+   },
+   "stats": {
+    "FollowPathGoal": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 3.231999999999986,
+     "over_mean": 6.282633001976617,
+     "handoff_n": 38,
+     "handoff_skip": 0,
+     "wob_n": 38,
+     "wob_mean": 1.605263157894737,
+     "wob_any": 0.9736842105263158,
+     "times": [
+      14.228000000000002,
+      14.903999999999996,
+      14.859999999999985,
+      14.308000000000021,
+      13.95999999999998,
+      14.507999999999981,
+      15.408000000000015,
+      14.107999999999947,
+      14.307999999999993,
+      13.807999999999993
+     ],
+     "gap_min": 0.039347516097849256,
+     "gap_max": 0.05619147543215103,
+     "passby_n": 10,
+     "aisles": {
+      "가운데": 10
+     },
+     "cart_gap_min": 0.05670866245728777,
+     "cart_gap_max": 0.06458333697804164,
+     "reint_mean": null,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": null,
+     "comp_p95": null,
+     "comp_max": null,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        14.228000000000002,
+        14.903999999999996,
+        14.859999999999985,
+        14.308000000000021,
+        13.95999999999998,
+        14.507999999999981,
+        15.408000000000015,
+        14.107999999999947,
+        14.307999999999993,
+        13.807999999999993
+       ],
+       "reint_mean": null
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A3": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 1,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 3.9700000000000037,
+     "over_mean": 1.126307701272725,
+     "handoff_n": 45,
+     "handoff_skip": 0,
+     "wob_n": 45,
+     "wob_mean": 0.9333333333333333,
+     "wob_any": 0.6444444444444445,
+     "times": [
+      15.647999999999996,
+      14.120000000000005,
+      15.207999999999998,
+      15.007999999999981,
+      14.659999999999968,
+      14.807999999999993,
+      13.767999999999972,
+      14.259999999999991,
+      87.0,
+      20.548000000000002
+     ],
+     "gap_min": 0.021562341432550963,
+     "gap_max": 0.055436334431964385,
+     "passby_n": 10,
+     "aisles": {
+      "가운데": 10
+     },
+     "cart_gap_min": 0.03440332710959795,
+     "cart_gap_max": 0.07039117264062021,
+     "reint_mean": 1.4435999999999984,
+     "missed": 3,
+     "missed_legs": 10,
+     "comp_p50": 1.6655830144882202,
+     "comp_p95": 2.5767030715942383,
+     "comp_max": 8.534875869750977,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        15.647999999999996,
+        14.120000000000005,
+        15.207999999999998,
+        15.007999999999981,
+        14.659999999999968,
+        14.807999999999993,
+        13.767999999999972,
+        14.259999999999991,
+        87.0,
+        20.548000000000002
+       ],
+       "reint_mean": 1.4435999999999984
+      }
+     }
+    }
+   }
+  }
+ }
+}

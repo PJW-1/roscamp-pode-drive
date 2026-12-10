@@ -11,7 +11,8 @@
 #   PRIORITY    1이면 우선 모드(기준 11.4절): 지금 잠금을 쥔 일이 끝나기를 기다려(flock) 두 잠금을 잡고,
 #               사슬이 끝날 때까지 놓지 않는다. 300 s 빈 시간 · load 기다림 · 칸 사이 쉼은 건너뛴다(0)
 #   HOLD_FILE   우선 모드에서 "chain done" 뒤 이 파일이 생길 때까지 잠금을 쥐고 기다린다(없으면 바로 놓음)
-#   HOLD_MAX_S  HOLD_FILE을 기다리는 최대 초(1800, 넘으면 놓음)
+#   HOLD_MAX_S  HOLD_FILE을 기다리는 최대 초(1800, 넘으면 놓음). 사슬을 시작할 때 옛 HOLD_FILE은 지운다
+#   FOREIGN_MAX_S 우선 모드에서 잠금을 잡은 뒤 남의 Gazebo가 끝나기를 기다리는 최대 초(900, 넘으면 놓고 멈춤)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
@@ -27,6 +28,7 @@ REST_S=${REST_S:-120}
 PRIORITY=${PRIORITY:-0}
 HOLD_FILE=${HOLD_FILE:-}
 HOLD_MAX_S=${HOLD_MAX_S:-1800}
+FOREIGN_MAX_S=${FOREIGN_MAX_S:-900}
 HELD=
 LOCK_A=$HOME/ros2camp/.heavy_run.lock
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
@@ -59,13 +61,16 @@ foreign() {  # 이 사슬 밖의 Gazebo 서버(명령줄이 gz sim · 경로/gz 
 }
 release() { flock -u 8 2>/dev/null; flock -u 9 2>/dev/null; exec 8>&- 9>&-; HELD=; }
 take_turn_priority() {  # 우선 모드: 잠금 둘을 기다려 잡고(남의 일은 끊지 않음), 남의 Gazebo가 끝나기를 기다림
-  local noted=0
+  local noted=0 t0
   [ -n "$HELD" ] && return 0
   [ -e "$GZ_GUARD_DIR/STOP" ] && { say "STOP set: $(cat "$GZ_GUARD_DIR/STOP")"; return 75; }
   say "priority: waiting for both locks (current holder finishes first)"
   exec 8>>"$LOCK_A" 9>>"$LOCK_B"
   flock 8 && flock 9 || { release; say "priority: flock failed"; return 75; }
+  t0=$(date +%s)
   while [ -n "$(foreign)" ]; do
+    [ -e "$GZ_GUARD_DIR/STOP" ] && { release; say "STOP set: $(cat "$GZ_GUARD_DIR/STOP")"; return 75; }
+    [ $(( $(date +%s) - t0 )) -ge "$FOREIGN_MAX_S" ] && { release; say "priority: other gz sim still running after ${FOREIGN_MAX_S} s, stop"; return 75; }
     [ $noted = 0 ] && say "priority: other gz sim still running ($(foreign | tr '\n' ' ')), waiting"
     noted=1; sleep 15
   done
@@ -168,6 +173,7 @@ if [ $DRY = 1 ]; then
   for c in "${cells[@]}"; do split "$c"; set -- "${F[@]}"; echo "cell $1 cfg $2 scen $3 ctls [$4] reps $5 ovr $6"; done
   exit 0
 fi
+[ "$PRIORITY" = 1 ] && [ -n "$HOLD_FILE" ] && rm -f "$HOLD_FILE"  # 옛 실행의 HOLD_FILE로 바로 놓지 않게
 set +u; source "$V2_ENV"; source "$V2_INSTALL/local_setup.bash"; set -u
 source "$HERE/gz_guard.sh"
 CELL_PID=
@@ -201,7 +207,7 @@ for c in "${cells[@]}"; do
     [ $rc = 75 ] && exit 75
     [ $rc = 0 ] || [ $rc = 3 ] && break
     say "$cell did not finish (rc $rc), run again after a rest"
-    [ "$PRIORITY" = 1 ] || release; sleep "$REST_S"
+    if [ "$PRIORITY" = 1 ]; then :; else release; sleep "$REST_S"; fi
   done
   [ "$PRIORITY" = 1 ] || release
   [ $rc = 3 ] && early=$((early + 1))
