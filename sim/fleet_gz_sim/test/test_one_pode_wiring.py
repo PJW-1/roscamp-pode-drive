@@ -429,3 +429,36 @@ def test_aisle_first_params_differ_only_in_the_global_obstacle_layer(tmp_path):
     assert plain_layer["enabled"] is True
     layer["enabled"] = True
     assert aisle == plain
+
+
+# ---- 라이다 근거리 필터(시뮬 전용): gz.launch.py와 같은 뜻 ----
+def _bridge_and_filters(one, monkeypatch, **overrides):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    made = []
+    monkeypatch.setattr(launch_parts, "Node", lambda *a, **kw: made.append(kw) or kw)
+    run(one, **overrides)
+    [bridge] = [kw for kw in made if kw["executable"] == "parameter_bridge"]
+    return bridge, [kw for kw in made if kw["executable"] == "lidar_near_filter"]
+
+
+def test_the_lidar_near_filter_is_off_by_default_in_one_pode(one, monkeypatch):
+    assert one.ARGS["lidar_near_filter"][0] == "false"
+    bridge, filters = _bridge_and_filters(one, monkeypatch)
+    assert filters == []
+    assert ("/model/pode1/scan", "/pode1/scan") in bridge["remappings"]
+
+
+def test_the_lidar_near_filter_reaches_one_pode(one, monkeypatch):
+    bridge, filters = _bridge_and_filters(one, monkeypatch, namespace="pode3",
+                                          lidar_near_filter="true")
+    [node] = filters
+    assert node["namespace"] == "pode3" and node["parameters"] == [{"use_sim_time": True}]
+    assert ("/model/pode3/scan", "/pode3/scan_gz") in bridge["remappings"]
+    assert ("/model/pode3/scan", "/pode3/scan") not in bridge["remappings"]
+
+
+def test_one_pode_rejects_a_misspelt_lidar_near_filter(one):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    with pytest.raises(ValueError, match="lidar_near_filter"):
+        run(one, lidar_near_filter="ture")
