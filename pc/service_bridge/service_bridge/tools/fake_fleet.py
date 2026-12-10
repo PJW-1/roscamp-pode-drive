@@ -1,11 +1,14 @@
 # ---- 가짜 fleet: fleet_manager_node가 브리지 · central을 부르는 방식만 흉내 낸다 ----
 # 배정 · 로봇은 없다. 서비스 호출은 작업 스레드 하나에서 기다리고, 실행기 스레드는 막지 않는다.
 # fleet_manager_node와 같이 켜지 않는다(둘 다 같은 주문판을 보고 보고함).
+# 서비스 정지: 주문판 run_mode가 RUN이 아니면 새 운반 건을 묶지 않고, 이미 묶은 건은 끝까지 보고한다
+# (진짜 fleet orchestrator의 service_paused와 같은 뜻, 6회차 C-15 · 마감 설계 9-1).
 from __future__ import annotations
 
-import queue
 import threading
+import time
 import uuid
+from collections import deque
 
 import rclpy
 from fleet_core.common.contract import to_ros_qos
@@ -28,6 +31,53 @@ TIMEOUT_SEC = 3.0
 FIRST_GAP_SEC = 1.0
 MAX_GAP_SEC = 10.0
 QUEUE_POLL_SEC = 0.2
+RUN = OrderBoard.MODE_RUN
+
+
+# ---- 주문판에서 받은 운반 건 줄 (ROS 없이 시험) ----
+class TripInbox:
+    """새 운반 건을 처음 본 순서로 쌓고, 마지막 주문판이 RUN일 때만 하나씩 내준다.
+
+    주문판을 받기 전 · PAUSE · 그 밖의 값(STOP 등)이면 내주지 않는다. 기다리는 사이 주문판에서
+    빠진 건(정지 중 취소 등)은 버린다. 한 번 본 운반 건은 다시 쌓지 않는다. 어느 스레드에서 불러도 됨.
+    """
+
+    def __init__(self) -> None:
+        self._cv = threading.Condition()
+        self._todo: deque[tuple[str, dict[str, int]]] = deque()
+        self._seen: set[str] = set()
+        self._on_board: set[str] = set()
+        self._run_mode = ""
+
+    @property
+    def paused(self) -> bool:
+        with self._cv:
+            return self._run_mode != RUN
+
+    def on_board(self, run_mode: str, orders: list[tuple[str, dict[str, int]]]) -> None:
+        """orders: (order_id, {kind: count}) 주문판 순서."""
+        with self._cv:
+            self._run_mode = run_mode
+            self._on_board = {order_id for order_id, _ in orders}
+            for order_id, items in orders:
+                if order_id not in self._seen:
+                    self._seen.add(order_id)
+                    self._todo.append((order_id, items))
+            self._cv.notify_all()
+
+    def take(self, timeout: float) -> tuple[str, dict[str, int]] | None:
+        """묶을 다음 운반 건. RUN이 아니거나 줄이 비면 timeout초까지 기다리고 None."""
+        end = time.monotonic() + timeout
+        with self._cv:
+            while True:
+                while self._run_mode == RUN and self._todo:
+                    order_id, items = self._todo.popleft()
+                    if order_id in self._on_board:
+                        return order_id, items
+                left = end - time.monotonic()
+                if left <= 0:
+                    return None
+                self._cv.wait(left)
 
 
 # ---- 노드 만들기 ----
@@ -51,8 +101,8 @@ class FakeFleetNode(Node):
         self.duplicates = 0      # 브리지가 DUPLICATE로 답한 수 (시험용)
         self.order_reports = 0   # central이 받은 ReportOrder 수 (시험용)
         self._n = 0              # 노드 전체에서 1씩 늘림 (운반 건마다 따로 세지 않음)
-        self._seen: set[str] = set()
-        self._todo: queue.Queue = queue.Queue()
+        self._inbox = TripInbox()
+        self._last_mode = ""     # 작업 모드가 바뀔 때만 로그를 남긴다 (실행기 스레드만 씀)
         self._stop = threading.Event()
         self._worker = threading.Thread(target=self._work, name="fake_fleet_worker", daemon=True)
         self._worker.start()
@@ -62,12 +112,15 @@ class FakeFleetNode(Node):
         self._worker.join(timeout=TIMEOUT_SEC + 1.0)
         return super().destroy_node()
 
-    # 실행기 스레드: 새 운반 건을 줄에 넣기만 한다
+    # 실행기 스레드: 작업 모드와 새 운반 건을 줄에 넣기만 한다
     def _on_board(self, msg: OrderBoard) -> None:
-        for order in msg.orders:
-            if order.order_id not in self._seen:
-                self._seen.add(order.order_id)
-                self._todo.put((order.order_id, {i.kind: i.count for i in order.items}))
+        if msg.run_mode != self._last_mode:
+            self._last_mode = msg.run_mode
+            what = "새 운반 건을 묶음" if msg.run_mode == RUN else "새 운반 건을 묶지 않음(묶은 건은 끝까지)"
+            self.get_logger().info(f"작업 모드 {msg.run_mode}: {what}")
+        self._inbox.on_board(
+            msg.run_mode,
+            [(o.order_id, {i.kind: i.count for i in o.items}) for o in msg.orders])
 
     # ---- 작업 스레드: Hello 뒤 운반 건을 하나씩 끝까지 보고 ----
     def _work(self) -> None:
@@ -79,11 +132,10 @@ class FakeFleetNode(Node):
         self.epoch = response.epoch
         self.get_logger().info(f"Hello 받음: epoch={self.epoch} boot_id={self.boot_id}")
         while not self._stop.is_set():
-            try:
-                trip_id, items = self._todo.get(timeout=QUEUE_POLL_SEC)
-            except queue.Empty:
-                continue
-            self._run_trip(trip_id, items)
+            # 정지 중에는 여기서 기다린다. 묶은 건(_run_trip 안)은 정지가 와도 끝까지 간다
+            nxt = self._inbox.take(QUEUE_POLL_SEC)
+            if nxt is not None:
+                self._run_trip(*nxt)
 
     def _run_trip(self, trip_id: str, items: dict[str, int]) -> None:
         # 못 담을 수는 매개변수 missing으로 정한다. 하나라도 못 담으면 PARTIAL
