@@ -34,11 +34,11 @@ if [ -n "$nomo" ]; then
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
-    # 로봇별 기본 시작 자리: fleet_map_v7 주차 P-1~P-3 (x y yaw)
+    # 로봇별 기본 시작 자리: fleet_map_v7 주차 P-1~P-3 (x y yaw, dock_markers가 만든 자리)
     case $1 in
-      pode1) set -- pode1 0.12 0.10 1.5708 ;;
-      pode2) set -- pode2 0.38 0.10 1.5708 ;;
-      pode3) set -- pode3 0.64 0.10 1.5708 ;;
+      pode1) set -- pode1 0.12 0.103 1.5708 ;;
+      pode2) set -- pode2 0.38 0.103 1.5708 ;;
+      pode3) set -- pode3 0.64 0.103 1.5708 ;;
       *) echo "no default start pose for $1; give X Y YAW"; exit 2 ;;
     esac
   fi

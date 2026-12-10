@@ -33,7 +33,7 @@ KIT_MAP_SHA256 = {
     "arena_v7_a.pgm": "c81b10325779080bfcc38970dbc7d84e63eeff39e1e1fdc8a3380e09b2ecc8df",
     "arena_v7_a1.pgm": "feac937f80c535fdd37d1397181b57a69a721f662285fca957c7e8d7aceb4e51",
     "arena_v7_fine.pgm": "feac937f80c535fdd37d1397181b57a69a721f662285fca957c7e8d7aceb4e51",
-    "arena_v7_keepout.pgm": "6783b8bc1de5c1cb4e4efec931234910119381d30e6b3cc9af92566a9b83246c",
+    "arena_v7_keepout.pgm": "9e1d0a7d4e51246283e0dfde283c5a29d9798928bc1617b16c7e89d61fce49cd",
     "arena_real_slam.pgm": "553e4be9dee15d25f480b5b5dfbb29c94b8f9d981cf7859d4f6a213ec78643d1",
 }
 
@@ -1317,10 +1317,11 @@ def _no_motion_argv(ns, x, y, yaw):
 
 
 def _parking(name):
-    site = yaml.safe_load((ROOT / "pc" / "fleet_core" / "fleet_core" / "data"
-                           / "fleet_map_v7.yaml").read_text())
-    node = site["nodes"][name]
-    return node["x"], node["y"], math.radians(node["yaw_deg"])
+    # 충전 칸(P-n)은 지도의 dock_markers가 만든다(팀 #61): 노드 표가 아니라 불러온 지도에서 읽는다
+    sys.path.insert(0, str(ROOT / "pc" / "fleet_core"))
+    from fleet_core.fleet_map import load_fleet_map
+    node = load_fleet_map("v7").nodes[name]
+    return node.x, node.y, node.yaw
 
 
 @pytest.mark.parametrize("ns,parking", [("pode1", "P-1"), ("pode2", "P-2"), ("pode3", "P-3")])
