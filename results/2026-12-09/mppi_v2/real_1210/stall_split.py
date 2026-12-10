@@ -80,6 +80,28 @@ def pieces(cmd: list, ok) -> list[tuple[int, int]]:
     return out
 
 
+def leg_pieces(cmd: list, ok, t0: float, t1: float) -> list[tuple[int, int]]:
+    """구간 창 [t0, t1] 안 명령만으로 만든 조각(창 밖 명령은 잇지도 세지도 않음)."""
+    return pieces(cmd, lambda k: t0 <= cmd[k][0] <= t1 and ok(k))
+
+
+def busy_at(ta: float, spans: list) -> bool:
+    """ta가 어느 회전 조각의 첫 명령 ~ 마지막 명령 사이(양 끝 포함)에 있으면 참."""
+    return any(a <= ta <= b for a, b in spans)
+
+
+def trig_after(ta: float, starts: list) -> bool:
+    """ta 뒤(같은 시각 포함) NEW_PATH_S 안에 회전 조각이 시작했으면 참. starts는 정렬된 시작 시각."""
+    u = bisect.bisect_left(starts, ta)
+    return u < len(starts) and starts[u] - ta <= NEW_PATH_S + 1e-9
+
+
+def prev_piece(th: float, spans: list):
+    """넘김 th 바로 앞에서 끝난 조각(cell_summary.find_handoffs가 쓰는 v == 0, w != 0 조각)."""
+    cand = [s for s in spans if s[1] < th]
+    return cand[-1] if cand else None
+
+
 def rot_class(t: float, goal_d: float, arrivals: list, first_t: float) -> tuple[str, float | None]:
     """(분류, 그 경로 도착 시각). arrivals는 정렬된 plan_kept 시각."""
     if goal_d <= cs.XY_TOL:
@@ -210,7 +232,6 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
     cpu = read_cpu(root / "robot" / f"cpu_{tag}.csv")
     hand = cs.find_handoffs(cmd)
     cmd_t = [c[0] for c in cmd]
-    rot_all = pieces(cmd, lambda k: lab[k] == "rot")
     t_last = min(cmd[-1][0], P.ot[-1])
     legs = []
     for r, g in pairs:
@@ -226,9 +247,8 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
         first = arr[0] if arr else t0
         # (a) 제자리 회전 조각
         rots = []
-        for i, j in rot_all:
-            if not (t0 <= cmd[i][0] <= t1):
-                continue
+        rot_leg = leg_pieces(cmd, lambda k: lab[k] == "rot", t0, t1)
+        for i, j in rot_leg:
             pose = P.map_pose(cmd[i][0])
             gd = math.hypot(goal[0] - pose[0], goal[1] - pose[1])
             cls, at = rot_class(cmd[i][0], gd, arr, first)
@@ -244,25 +264,21 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
                          "scan_min_m": sm[0], "scan_dir_deg": sm[1]})
         lo["rot"] = rots
         # 새 경로가 올 때마다 shim 각도(구간 첫 경로 · goal XY_TOL 안 뺌). busy = 그때 이미 회전 중
-        starts = [cmd[i][0] for i, _ in rot_all]
+        starts = [cmd[i][0] for i, _ in rot_leg]
+        spans = [(cmd[i][0], cmd[j][0]) for i, j in rot_leg]
         arrs = []
         for ta in arr[1:]:
             pose = P.map_pose(ta + 0.05)
             q = bisect.bisect_right(kt, ta) - 1
             if math.hypot(goal[0] - pose[0], goal[1] - pose[1]) <= cs.XY_TOL or len(kept[q][1]) < 2:
                 continue
-            k = bisect.bisect_right(cmd_t, ta) - 1
-            busy = k >= 0 and lab[k] == "rot" and ta - cmd_t[k] < cs.JOIN
-            u = bisect.bisect_right(starts, ta)
-            trig = u < len(starts) and starts[u] - ta <= NEW_PATH_S
+            busy, trig = busy_at(ta, spans), trig_after(ta, starts)
             arrs.append({"t": ta - t0, "angle": cs.shim_angle(kept[q][1], pose), "busy": busy, "trig": trig})
         lo["arrivals"] = arrs
         lo["arrival_gaps"] = [b - a for a, b in zip(arr, arr[1:])]
         # (b) 후진
         revs = []
-        for i, j in pieces(cmd, lambda k: cmd[k][1] < -REV_V):
-            if not (t0 <= cmd[i][0] <= t1):
-                continue
+        for i, j in leg_pieces(cmd, lambda k: cmd[k][1] < -REV_V, t0, t1):
             ts = [cmd[k][0] for k in range(i, j + 1)]
             dmin = min(cs.poly_rect_dist(cs.place(cs.FOOTPRINT, P.map_pose(t))) for t in ts)
             sm = [scan_min(scans, sct, t) for t in ts]
@@ -308,12 +324,23 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
         lo["overshoot"] = cs.leg_overshoots(hand, t0, t1, t_last, kept, P, cmd_t, cover)
         # 넘김마다 지나침과 그 앞 회전 조각의 분류
         byc = []
+        any_rot = leg_pieces(cmd, lambda k: cs.is_rot(cmd[k][1], cmd[k][2]), t0, t1)
+        any_spans = [(cmd[i][0], cmd[j][0]) for i, j in any_rot]
         for th in hand:
             v = cs.leg_overshoots([th], t0, t1, t_last, kept, P, cmd_t, cover)
             if not v:
                 continue
-            prev = [x for x in rots if x["t_end"] < th]
-            byc.append({"t": th - t0, "cls": prev[-1]["cls"] if prev else "모름", "ov": v[0], **probe(th, kept, kt, P)})
+            pp = prev_piece(th, any_spans)
+            if pp is None:
+                cls = "모름"
+            else:
+                i0 = any_rot[any_spans.index(pp)][0]
+                if not any(lab[k] == "rot" for k in range(i0, any_rot[any_spans.index(pp)][1] + 1)):
+                    cls = "MPPI v = 0 회전"
+                else:
+                    ps = P.map_pose(pp[0])
+                    cls = rot_class(pp[0], math.hypot(goal[0] - ps[0], goal[1] - ps[1]), arr, first)[0]
+            byc.append({"t": th - t0, "cls": cls, "ov": v[0], **probe(th, kept, kt, P)})
         lo["overshoot_by"] = byc
         lo["turn_s"] = cs.turn_s([cmd[i] for i in idx], t0, t1)
         legs.append(lo)

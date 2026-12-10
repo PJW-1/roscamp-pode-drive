@@ -46,3 +46,28 @@ def test_near_angle_uses_point_ahead_of_robot():
     pose = (0.19, 0.01, 0.0)
     assert ss.sample_point(path) == (0.2, 0.0)
     assert abs(ss.near_angle(path, pose)) < abs(__import__("cell_summary_f285bdd0").shim_angle(path, pose))
+
+
+def test_leg_pieces_clip_to_window():
+    cmd = [(0.90, 0.0, 0.5), (0.95, 0.0, 0.5), (1.00, 0.0, 0.5), (1.05, 0.0, 0.5), (2.05, 0.0, 0.5)]
+    # 창 [1.0, 2.0]: 창 앞에서 시작한 조각은 창 안 부분만, 창 뒤 명령은 빠진다
+    assert ss.leg_pieces(cmd, lambda k: True, 1.0, 2.0) == [(2, 3)]
+
+
+def test_busy_at_uses_piece_span():
+    spans = [(1.0, 1.0), (2.0, 2.2)]
+    assert ss.busy_at(1.0, spans) and ss.busy_at(2.1, spans)
+    assert not ss.busy_at(1.05, spans)  # 한 명령짜리 조각이 끝난 뒤는 회전 중이 아니다
+    assert not ss.busy_at(2.25, spans)
+
+
+def test_trig_after_counts_start_at_same_time():
+    assert ss.trig_after(2.0, [2.0])
+    assert ss.trig_after(2.0, [2.3]) and not ss.trig_after(2.0, [2.31])
+    assert not ss.trig_after(2.0, [1.9])
+
+
+def test_prev_piece_takes_the_rotation_right_before_handoff():
+    spans = [(1.0, 1.2), (3.0, 3.1), (4.0, 4.1)]
+    assert ss.prev_piece(3.2, spans) == (3.0, 3.1)
+    assert ss.prev_piece(0.9, spans) is None

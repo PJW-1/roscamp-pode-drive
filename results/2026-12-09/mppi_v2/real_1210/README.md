@@ -12,6 +12,9 @@
 
 - 명령 가르기: cmd_vel 바로 앞 15 ms 안에 MPPI `compute_ms`가 있으면 mppi, 아니고 v = 0 · w ≠ 0이면 rot, v = w = 0이면 zero. 실물 Nav2에는 velocity smoother가 없어서 MPPI 구간의 rot는 RotationShim이 낸 명령이다. RPP(`FollowPathGoal`)는 RotationShim 없이 RPP 혼자 돌고(`pode_avoidance/params/avoidance.yaml`), RPP 구간의 rot는 RPP 자신의 제자리 회전이다.
 - (a) 회전 조각(0.15 s 안 간격으로 이음)의 분류: 시작 때 goal까지 0.10 m 안이면 goal 방향, 아니고 시작 전 0.3 s 안에 `plan_kept`가 왔으면 새 경로(구간 첫 경로면 첫, 아니면 중간), 나머지는 그 밖이다. 각도는 그 경로와 도착 + 0.05 s 자세로 다시 잰 shim 각도다.
+- 조각(회전 · 후진)은 구간 창(goal 처음 상태 ~ 끝 상태) 안 명령만으로 만든다. 창 밖 명령은 잇지도 세지도 않는다.
+- 새 경로 도착표: "그때 이미 회전 중"은 도착 시각이 어느 shim 회전 조각의 첫 명령 ~ 마지막 명령 사이(양 끝 포함)에 있는 경우다. "0.3 s 안 회전 시작"은 같은 구간 안에서 도착 시각(같은 시각 포함) 뒤 0.3 s 안에 shim 회전 조각이 시작한 경우다.
+- 넘김마다 앞 회전: `cell_summary.find_handoffs`와 같은 조각(v = 0, w ≠ 0, MPPI 명령이어도 포함) 가운데 넘김 바로 앞에서 끝난 것을 짝으로 삼는다. 그 조각에 shim 명령이 하나도 없으면 "MPPI v = 0 회전"으로 적는다.
 - (b) 후진: v < −0.005 m/s 명령을 이은 조각이다. v < 0인 명령 수도 따로 센다. 카트까지 거리는 발자국 다각형과 카트 상자(`cell_summary` 방식) 사이 거리이고, scan 최소 거리는 벽 · 장애물 · 카트를 가리지 않은 가장 가까운 점이다.
 - (c) 주기 놓침: launch 로그의 `controller_server ... Control loop missed its desired rate` 줄이다. CPU는 그 초의 보드 CPU다. CPU 기록 시각 0은 녹화기 `Recording...` + 1.0 s로 추정했다(±2 s 안팎: 두 판 모두 container가 CPU 기록에 처음 나온 초와 container 첫 launch 줄 사이가 10.3 · 10.4 s로 같았다).
 - MPPI가 몰 때 머리 방향 차이: mppi 명령(v ≥ 0.05, goal 0.15 m 밖)마다 최근 `plan_kept`와 그 시각 자세로 잰 shim 각도의 크기다.
