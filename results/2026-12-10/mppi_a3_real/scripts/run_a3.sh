@@ -137,9 +137,8 @@ cleanup() {
     "$R:nav2fleet_real/$launch" "$out/"
   close_master
   say "가져온 곳: $out ($(basename "$launch"))"
-  say "== 판정 재료(계산 시간: p95 25 ms 이하, 50 ms 초과 0번)"
-  pc python3 "$REPO/tools/mppi_timing/timing_report.py" --bag "$out/$TAG" --controller "$A3" \
-    --max-p95 25 --max-over-slow 0
+  say "== 기록만(판정 밖, criteria.md): A3 계산 시간"
+  pc python3 "$REPO/tools/mppi_timing/timing_report.py" --bag "$out/$TAG" --controller "$A3"
 }
 trap cleanup EXIT
 trap 'say "Ctrl+C"; exit 130' INT TERM

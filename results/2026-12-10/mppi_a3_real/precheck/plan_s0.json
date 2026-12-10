@@ -1,0 +1,75 @@
+{
+ "case": "s0",
+ "carts": [],
+ "start": [
+  0.64,
+  0.24,
+  90.0
+ ],
+ "goal": [
+  1.66,
+  0.15,
+  0.0
+ ],
+ "error_code": 0,
+ "planned": true,
+ "n_points": 87,
+ "length_m": 1.112,
+ "keepout_on": true,
+ "lane_x_band": [
+  0.799,
+  0.919
+ ],
+ "lane": [
+  "south"
+ ],
+ "lane_y_range": [
+  0.1646,
+  0.1647
+ ],
+ "cart_ref": [
+  0.799,
+  0.264,
+  0.919,
+  0.364
+ ],
+ "min_dist_to_cart": 0.0993,
+ "gaps": {
+  "cart_south(남쪽 벽까지)": {
+   "cells_across": 11,
+   "column_mins": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "bottleneck": 0,
+   "blocked_ge253": false,
+   "center_column": {
+    "x": 0.8625,
+    "min": 0,
+    "costs_south_to_north": [
+     253,
+     253,
+     233,
+     160,
+     110,
+     75,
+     0,
+     0,
+     75,
+     110,
+     160
+    ]
+   }
+  }
+ },
+ "costmap_meta": {
+  "resolution": 0.02500000037252903,
+  "ox": -0.15,
+  "oy": -0.15,
+  "size_x": 92,
+  "size_y": 52
+ }
+}

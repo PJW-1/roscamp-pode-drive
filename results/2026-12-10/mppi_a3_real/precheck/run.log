@@ -1,0 +1,21 @@
+prep s0: carts 0 painted cells []
+prep s1: carts 1 painted cells [30]
+prep s1r: carts 1 painted cells [30]
+prep m1: carts 1 painted cells [30]
+case s0 launch pid 2554821
+costmap ok after 1 tries: 254 cells 1690, 253 931, 255 0
+case s0: code 0 planned True n 87 len 1.112 lane ['south'] y [0.1646, 0.1647] dist 0.0993 keepout True gaps(bottleneck, blocked) {'cart_south': (0, False)}
+case s1 launch pid 2555120
+costmap ok after 1 tries: 254 cells 1714, 253 945, 255 0
+case s1: code 0 planned True n 109 len 1.3749 lane ['south'] y [0.1098, 0.112] dist 0.1497 keepout True gaps(bottleneck, blocked) {'cart_south': (110, False)}
+case s1r launch pid 2555505
+costmap ok after 1 tries: 254 cells 1714, 253 945, 255 0
+case s1r: code 0 planned True n 87 len 1.1085 lane ['south'] y [0.111, 0.1152] dist 0.1299 keepout True gaps(bottleneck, blocked) {'cart_south': (110, False)}
+case m1 launch pid 2555829
+costmap ok after 1 tries: 254 cells 1708, 253 951, 255 0
+case m1: code 0 planned True n 121 len 1.5284 lane ['middle'] y [0.5249, 0.5258] dist 0.1261 keepout True gaps(bottleneck, blocked) {'cart_south': (110, False)}
+| s0 | True (code 0) | south [0.1646, 0.1647] | 1.112 | 0.0993 | 0 |
+| s1 | True (code 0) | south [0.1098, 0.112] | 1.3749 | 0.1497 | 110 |
+| s1r | True (code 0) | south [0.111, 0.1152] | 1.1085 | 0.1299 | 110 |
+| m1 | True (code 0) | middle [0.5249, 0.5258] | 1.5284 | 0.1261 | 110 |
+done
