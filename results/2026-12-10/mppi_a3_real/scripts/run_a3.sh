@@ -16,6 +16,7 @@
 #   TEMP_POLL_S=30(칸 사이 식기 기다림 간격) FETCH_DIR=<가져올 폴더>
 #   WAIT_GO=1: 첫 launch가 IDLE이 된 뒤 runs/go_<TAG> 파일이 생길 때까지 goal을 보내지 않는다(카트 신호)
 #   BAG_COSTMAP=1: 판 bag에 전역 · 지역 costmap을 더한다(기록만)
+#   RETURN=same: 돌아오는 구간도 칸 controller로(기본 rpp)
 # PC_SIM=1: 로봇 명령은 출력만, PC 명령은 실제로 보낸다(PC Gazebo 스택용, CELLS=all 안 됨). OUT_DIR=<기록 폴더> 필요
 set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
@@ -35,6 +36,9 @@ ORDER=${ORDER-seq}
 # START=O_OUT: 앞 판이 O_OUT에서 끝난 로봇을 그 자리(E-3에서 온 방향)에서 띄우고 자리 잡기 구간을 뺀다
 START=${START-P-1}
 [[ $START == P-1 || $START == O_OUT ]] || { echo "bad START: '$START' (P-1|O_OUT)"; exit 2; }
+# RETURN=same: 돌아오는 구간(Q2 → E-3)도 칸 controller로. 기본 rpp는 지금과 같다
+RETURN=${RETURN-rpp}
+[[ $RETURN == rpp || $RETURN == same ]] || { echo "bad RETURN: '$RETURN' (rpp|same)"; exit 2; }
 [[ $ORDER == seq || $ORDER == abba ]] || { echo "bad ORDER: '$ORDER' (seq|abba)"; exit 2; }
 WAIT_GO=${WAIT_GO-0}
 [[ $WAIT_GO == [01] ]] || { echo "bad WAIT_GO: '$WAIT_GO' (0|1)"; exit 2; }
@@ -461,8 +465,9 @@ drive_cell() {  # 칸 계획기 controller [묶음 수]
     pause 2
     leg "$cell" "$L" "$c" cart E-3 Q2
     pause 2
-    select_ctl "$RPP"
-    leg "$cell" "$L" "$RPP" return Q2 E-3
+    local r=$RPP; [ "$RETURN" = same ] && r=$c
+    select_ctl "$r"
+    leg "$cell" "$L" "$r" return Q2 E-3
     pause 2
     select_ctl "$c"
     leg "$cell" "$L" "$c" trip E-3 O_OUT

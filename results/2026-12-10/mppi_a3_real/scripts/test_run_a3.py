@@ -791,3 +791,25 @@ def test_a3f_checks_the_025_shim_threshold():
     run, lines = _dry(MPPI_A3="f", CELLS="mppi_navfn", BLOCKS="1")
     assert run.returncode == 0
     assert "FollowPathMPPI_G_settle_A3_e_f.angular_dist_threshold" in "\n".join(lines)
+
+
+# ---- RETURN=same: 돌아오는 구간도 칸 controller로(12-10 21시 사용자: 마지막 바퀴는 MPPI만) ----
+def _return_legs(lines):
+    return [ln for ln in lines if " return Q2 -> E-3" in ln and LEG.match(ln)]
+
+
+def test_return_same_drives_the_return_leg_with_the_cell_controller():
+    run, lines = _dry(MPPI_A3="g", CELLS="mppi_navfn", BLOCKS="1", RETURN="same")
+    assert run.returncode == 0, run.stdout + run.stderr
+    legs = _return_legs(lines)
+    assert len(legs) == 1 and "FollowPathMPPI_G_settle_A3_e_f_g" in legs[0], legs
+
+
+def test_return_default_stays_rpp_and_bad_return_is_refused():
+    run, lines = _dry(MPPI_A3="g", CELLS="mppi_navfn", BLOCKS="1")
+    assert run.returncode == 0
+    legs = _return_legs(lines)
+    assert len(legs) == 1 and f" {RPP} return" in legs[0], legs
+    for v in ("", "mppi", "SAME"):
+        run, _ = _dry(MPPI_A3="g", CELLS="mppi_navfn", BLOCKS="1", RETURN=v)
+        assert run.returncode == 2 and "bad RETURN" in run.stdout, v
