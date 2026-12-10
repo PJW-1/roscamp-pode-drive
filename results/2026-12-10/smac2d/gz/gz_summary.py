@@ -244,12 +244,16 @@ def scene_means(rows: list[dict]) -> tuple | None:
 def overall(verdicts: dict, means: dict) -> dict:
     """전체 판정. verdicts: (장면, 설정) -> 칸 판정(돌지 않은 칸은 없음), means: (장면, 설정) -> scene_means.
     Smac 2D 칸 하나라도 실패면 NavFn 그대로. 다섯 칸이 모두 통과가 아니면(판정 불가 · 돌지 않음) 판정 불가.
+    NavFn 칸이 돌지 않았거나 판정 불가여도 판정 불가.
     모두 통과면 NavFn 칸에 성공한 판이 있는 장면만 더한 구간 시간 합 · 제자리 회전 합이 둘 다 NavFn 이하일 때만 Smac 2D 후보."""
     smac = [verdicts.get((s, SMAC)) for s in SCENES]
     res = {"sums": None, "left_out": []}
     if "실패" in smac:
         return dict(res, text="NavFn 그대로")
     if any(v != "통과" for v in smac):
+        return dict(res, text="판정 불가")
+    # NavFn 칸이 돌지 않았거나 판정 불가면 비교를 못 한다(그 장면을 빼지 않는다)
+    if any(verdicts.get((s, "navfn")) not in ("통과", "실패") for s in SCENES):
         return dict(res, text="판정 불가")
     sums = {v: [0.0, 0.0] for v in VARIANTS}
     for s in SCENES:

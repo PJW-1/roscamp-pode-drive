@@ -275,6 +275,25 @@ def test_overall_is_undecided_when_a_smac_cell_is_undecided_or_not_run_and_navfn
     assert gs.overall(v, {})["text"] == "NavFn 그대로"
 
 
+def test_overall_is_undecided_when_a_navfn_cell_did_not_run_or_is_undecided():
+    # 판 전 검토 뒤에 조임: 빼는 장면은 NavFn 칸이 끝까지 돌아 판정이 난 경우뿐이다
+    v, m = all_pass()
+    del v[("oi_me", "navfn")]
+    m[("oi_me", "navfn")] = None
+    assert gs.overall(v, m)["text"] == "판정 불가"
+    v, m = all_pass()
+    v[("oi_me", "navfn")] = "판정 불가"
+    m[("oi_me", "navfn")] = None
+    assert gs.overall(v, m)["text"] == "판정 불가"
+    # 모든 장면에서 NavFn이 끝까지 돌고 성공이 없으면 다섯 장면을 모두 뺀다(Smac 2D만 통과)
+    v, m = all_pass()
+    for sc in gs.SCENES:
+        v[(sc, "navfn")] = "실패"
+        m[(sc, "navfn")] = None
+    res = gs.overall(v, m)
+    assert res["text"] == "Smac 2D 후보" and res["left_out"] == list(gs.SCENES)
+
+
 def test_scene_means_use_successful_valid_runs_only():
     good = row("oi_me")
     slow = row("oi_me", slow=2.0)

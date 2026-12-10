@@ -203,6 +203,28 @@ def test_the_leg_values_are_medians_over_successful_calls(tmp_path):
     assert shapes["A->B"]["calls"] == 3
 
 
+def test_the_committed_gzipped_paths_give_the_same_summary(tmp_path):
+    import gzip
+    import shutil
+    _write(tmp_path, "navfn", {"A->B": [(True, 5.0, FREE)] * 2})
+    _write(tmp_path, "smac2d", {"A->B": [(True, 9.0, FREE)] * 2})
+    plain, _ = sm.report(tmp_path)
+    for v in ("navfn", "smac2d"):
+        src = tmp_path / f"{v}.paths.jsonl"
+        with open(src, "rb") as f, gzip.open(f"{src}.gz", "wb") as g:
+            shutil.copyfileobj(f, g)
+        src.unlink()
+    zipped, _ = sm.report(tmp_path)
+    assert zipped == plain
+
+
+def test_the_committed_runs_reproduce_the_committed_summary():
+    runs = HERE / "runs"
+    text, code = sm.report(runs)
+    assert code == 0
+    assert text.strip() == (runs / "summary.md").read_text(encoding="utf-8").strip()
+
+
 def test_the_real_legs_are_25():
     import yaml
     assert len(pc.legs(yaml.safe_load(pc.V7_MAP.read_text(encoding="utf-8")))) == 25

@@ -162,7 +162,7 @@ SMAC2D = {
     # 1 cm 전역 지도를 그대로 쓴다(좁은 틈 때문에 1 cm로 바꿈)
     "downsample_costmap": False,
     "downsampling_factor": 1,
-    # 장애물 비용 반영: Nav2 기본 2.0. 통로 가운데는 전역 inflation(15.0/0.15)이 정하고, 키우면 빈 곳에서 길이 늘어난다
+    # 장애물 비용 반영: Nav2 설정 안내 예시 값 2.0(Jazzy 코드 기본은 1.0). 1.0보다 비싼 칸을 더 피해 통로 가운데 쪽을 고른다
     "cost_travel_multiplier": 2.0,
     # 제자리 회전 로봇: 도착 방향은 RPP가 맞춘다(NavFn처럼 방향을 보지 않음)
     "use_final_approach_orientation": False,

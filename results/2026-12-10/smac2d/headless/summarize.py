@@ -5,6 +5,7 @@
 끝 코드: 0 = Smac 2D 실패 다리 0(Gazebo (나)로 감), 1 = Smac 2D 실패 다리 있음(멈춤), 2 = 갈래가 끝까지 못 돎.
 """
 import csv
+import gzip
 import json
 import math
 import statistics
@@ -32,8 +33,10 @@ def load(folder: Path, variant: str):
         r["ok"] = r["ok"] == "True"
     paths = []
     jp = folder / f"{variant}.paths.jsonl"
-    if jp.exists():
-        paths = [json.loads(line) for line in jp.read_text(encoding="utf-8").splitlines() if line.strip()]
+    gz = folder / f"{variant}.paths.jsonl.gz"  # 커밋한 원자료는 압축본이다
+    text = (jp.read_text(encoding="utf-8") if jp.exists()
+            else gzip.decompress(gz.read_bytes()).decode("utf-8") if gz.exists() else "")
+    paths = [json.loads(line) for line in text.splitlines() if line.strip()]
     rc = folder / f"{variant}.rc"
     done = rc.exists() and rc.read_text().strip() == "0"
     return rows, paths, done
