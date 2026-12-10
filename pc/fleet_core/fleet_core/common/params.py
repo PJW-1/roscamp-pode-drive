@@ -17,10 +17,14 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
-                       "swap_timeout_by_arm", "report_retry_max_s"})
+                       "swap_timeout_by_arm", "report_retry_max_s", "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
+# ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
+# 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
+ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
+BASE_ETA_PROFILE = "rpp"
 # 값의 단위를 나타내는 키 끝말
 MEASURE_SUFFIXES = ("_s", "_m", "_mps", "_rps", "_pct", "_deg")
 # Pode 기본 blocked_after_s(계약에 없어 값을 따로 적는다)
@@ -173,6 +177,8 @@ class FleetParams:
     queue_spot_wait_max_s: float = 20.0  # 이만큼 기다려도 안 비면 지금 규칙(다른 자리, 주차)으로
     # 팔 서버 이름(arm_ship) -> swap 제한 시간(s). 없는 팔은 swap_timeout_s. 기본은 비어 있다
     swap_timeout_by_arm: dict = field(default_factory=dict)
+    # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
+    eta_profile: str = BASE_ETA_PROFILE
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
@@ -203,6 +209,7 @@ def load_params(path=None) -> FleetParams:
     data = yaml.safe_load(source.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"{source}: expected a mapping of parameters")
+    data = apply_eta_profile(data, source)
     names = {f.name for f in fields(FleetParams)}
     missing = sorted(names - OPTIONAL - set(data))
     unknown = sorted(set(data) - names)
@@ -212,6 +219,38 @@ def load_params(path=None) -> FleetParams:
     params = FleetParams(**data)
     check_measures(params, source)
     return params
+
+
+# ---- ETA 프로필 고르기: eta_profile 값으로 ETA_PROFILE_KEYS를 덮고 eta_profiles는 뺀다 ----
+# 고른 프로필에 빈 값(null · 빠짐)이 있으면 rpp 값으로 대신하지 않고 거절한다(잘못된 ETA로 돌지 않게)
+def apply_eta_profile(data: dict, source="params") -> dict:
+    data = dict(data)
+    profiles = data.pop("eta_profiles", {})
+    name = data.get("eta_profile", BASE_ETA_PROFILE)
+    if not isinstance(profiles, dict) or not all(
+            isinstance(k, str) and isinstance(v, dict) for k, v in profiles.items()):
+        raise ValueError(f"{source}: eta_profiles must map profile names to their values, "
+                         f"got {profiles!r}")
+    if BASE_ETA_PROFILE in profiles:
+        raise ValueError(f"{source}: eta_profiles must not list {BASE_ETA_PROFILE!r}: "
+                         f"its values are the top-level keys {list(ETA_PROFILE_KEYS)}")
+    for profile, values in profiles.items():
+        extra = sorted(map(str, set(values) - set(ETA_PROFILE_KEYS)))
+        if extra:
+            raise ValueError(f"{source}: eta_profiles.{profile} may hold only "
+                             f"{list(ETA_PROFILE_KEYS)}, got {extra}")
+    known = [BASE_ETA_PROFILE, *profiles]
+    if not isinstance(name, str) or name not in known:
+        raise ValueError(f"{source}: unknown eta_profile {name!r}, known {known}")
+    if name == BASE_ETA_PROFILE:
+        return data
+    values = profiles[name]
+    empty = [key for key in ETA_PROFILE_KEYS if values.get(key) is None]
+    if empty:
+        raise ValueError(f"{source}: eta_profile {name!r} has no value for {empty}: "
+                         f"measure and fill them, or pick eta_profile {BASE_ETA_PROFILE!r}")
+    data.update(values)
+    return data
 
 
 def _finite(value) -> bool:

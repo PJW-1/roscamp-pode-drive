@@ -1,0 +1,58 @@
+# ETA 프로필 (`eta_profile`)
+
+관제 ETA 가운데 Nav2 goal controller(RPP · MPPI)에 따라 달라지는 값을 프로필 하나로 고른다.
+controller를 바꾸면 `fleet_params*.yaml`의 `eta_profile` 이름 하나만 바꾼다.
+코드: `pc/fleet_core/fleet_core/common/params.py`의 `ETA_PROFILE_KEYS` · `apply_eta_profile`.
+
+## 키와 값
+
+| 키 | 뜻 | rpp(기본) | mppi |
+| --- | --- | --- | --- |
+| `nav_eta_speed_ratio` | Nav2 goal 조각 순항 속도 = `nav_speed_mps` x 이 비율 (가감속 · 감속 구간을 뭉뚱그린 몫) | 1.0 | 빈 값 |
+| `nav_turn_rps` | 조각 끝에서 서서 끝 방향으로 도는 각속도 (RPP `rotate_to_heading_angular_vel`) | 1.0 | 빈 값 |
+| `nav_goal_tolerance_m` | 끝 노드에서 이만큼 안이면 이미 닿은 것으로 본다 (Nav2 goal checker) | 0.05 | 빈 값 |
+
+- rpp 값은 yaml 맨 위 키 그대로다. 다른 프로필은 `eta_profiles.<이름>`에 세 키를 모두 적고, 고르면 맨 위 값을 덮는다.
+- `eta_profile`이 없는 옛 파일은 rpp다. 결과는 프로필이 생기기 전 main(2c2475de)과 같다.
+- 고른 프로필에 빈 값(null · 빠짐)이 있으면 파일을 읽을 때 오류를 내고 관제가 시작하지 않는다.
+  rpp 값으로 대신 쓰지 않는다. 재지 않은 값으로 ETA를 내면 차선 차례 · 주문 늘리기 · 대기 자리 결정이 말없이 틀어지기 때문이다.
+- 알 수 없는 이름, `eta_profiles`에 `rpp`를 다시 적는 것, 세 키 밖의 키는 거절한다.
+  값 검사(비율은 0 초과 1 이하, 거리 · 각속도는 0 이상 등)는 맨 위 키와 같다.
+
+프로필에 넣지 않은 값:
+- `nav_speed_mps`: 길 비용에도 쓴다. ETA 몫은 `nav_eta_speed_ratio`로만 바꾼다.
+- `nav_pass_m`: 로봇 `pode_fsm`의 `pass_m`과 맞추는 값이라 controller와 관계없다.
+- `follow_speed_mps` · `retreat_speed_mps`: 고정 경로(FollowPath) · 후진 조각은 MPPI로 바꾸는 대상(FollowPathGoal)이 아니다. `retreat_speed_mps`는 로봇에 보내는 명령 값이기도 하다.
+
+## ETA 오차 항목과 지금 계산
+
+| 항목 | 지금 ETA에 있나 | controller에 달렸나 | 프로필 |
+| --- | --- | --- | --- |
+| 출발 회전 | 없음 | 예 | 자리 없음 |
+| 가감속 | 따로 없음 (`nav_eta_speed_ratio`에 섞임) | 예 | `nav_eta_speed_ratio` |
+| 직진 속도 | 있음 (`nav_speed_mps` x 비율) | 예 | `nav_eta_speed_ratio` |
+| 꺾는 곳 회전 | 없음 (경로 길이만 잰다) | 예 | 자리 없음 |
+| 도착 마무리 | 있음 (끝 방향 회전, 닿음 판정) | 예 | `nav_turn_rps`, `nav_goal_tolerance_m` |
+| 구역 기다림 | ETA에는 없음 (길 비용의 `lane_follow_gap_s` 등) | 아니오 | 넣지 않음 |
+
+ETA는 경로의 회전 횟수 · 각도를 세지 않는다. Nav2 goal 조각은 곧은 선 또는 보고받은 경로(`move_plan`) 길이 / 속도이고,
+회전은 조각 끝에서 서서 도는 몫(`nav_turn_rps`)만 더한다. 계획기를 바꿔(예: 라티스) 경로 모양이 바뀌면
+길이는 보고 경로로 따라오지만 꺾는 곳에서 늦어지는 몫은 `nav_eta_speed_ratio`에 섞여 있으므로 다시 잰다.
+
+## controller가 바뀌면 할 일
+
+1. 시연 controller의 프로필 이름을 고른다(`rpp` 또는 `mppi`). rpp면 끝이다.
+2. 그 프로필의 세 값을 잰다.
+   - `nav_eta_speed_ratio`: Nav2 goal 조각에서 (실제 걸린 시간에서 끝 회전을 뺀 시간)으로 낸 평균 속도 / `nav_speed_mps`.
+   - `nav_turn_rps`: controller 설정의 제자리 회전 각속도(MPPI는 RotationShim의 `rotate_to_heading_angular_vel`)를 출발점으로, 끝에서 도는 데 걸린 시간으로 확인한다.
+   - `nav_goal_tolerance_m`: 그 controller가 쓰는 goal checker의 `xy_goal_tolerance`.
+3. 두 yaml(`fleet_params.yaml`, `fleet_params_real.yaml`)의 `eta_profiles.<이름>`에 적고 `eta_profile`을 바꾼다.
+4. 아래 두 칸에 기록을 남긴다. 2026-12-10 RPP 기준 평균 오차 3.07 s는 견줄 참고 값이다.
+
+## 값 맞추기 기록
+
+(비워 둠)
+
+## 검증 기록
+
+(비워 둠)

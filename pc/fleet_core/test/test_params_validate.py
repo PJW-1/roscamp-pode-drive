@@ -43,7 +43,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "skip_cancel_before_move",
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
-                                  "report_retry_max_s"})
+                                  "report_retry_max_s", "eta_profile"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
