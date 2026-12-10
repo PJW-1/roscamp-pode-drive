@@ -44,6 +44,8 @@ for gap in 0.04 0.03; do
   kill -INT -- "-$lpid" 2>/dev/null
   for i in $(seq 1 20); do kill -0 -- "-$lpid" 2>/dev/null || break; sleep 1; done
   kill -KILL -- "-$lpid" 2>/dev/null
-  python3 "$HERE/headless_check.py" "$out" "$gap" | tee "$out/check.json" || rc_all=1
+  python3 "$HERE/headless_check.py" "$out" "$gap" > "$out/check.json"; crc=$?
+  cat "$out/check.json"
+  [ $crc = 0 ] || rc_all=1
 done
 exit $rc_all

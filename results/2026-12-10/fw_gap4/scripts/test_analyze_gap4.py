@@ -52,6 +52,23 @@ def test_spins_add_up_for_a_re_sent_leg():
     assert G.spins_by_leg([("edge 0", 1.0), ("edge 1", 0.5), ("edge 0", 2.5)]) == {"edge 0": 3.5, "edge 1": 0.5}
 
 
+def test_a_leg_with_no_cmd_vel_is_not_measured():
+    assert G.spins_by_leg([("edge 0", 1.0), ("edge 0", None), ("edge 1", 0.5)]) == {"edge 0": None, "edge 1": 0.5}
+    assert G.spin_max({"edge 0": None, "edge 1": 0.5}) is None
+    assert G.spin_max({"edge 0": 2.0, "edge 1": 0.5}) == 2.0
+    assert G.spin_max({}) is None
+
+
+@pytest.mark.parametrize("row, want", [({"rtf": 0.95, "contact": False}, "keep"),
+                                       ({"rtf": 0.5, "contact": False}, "retry"),
+                                       ({"rtf": None, "contact": False}, "retry"),
+                                       ({"rtf": 0.5, "contact": True}, "keep"),
+                                       ({"rtf": 0.5, "contact": None}, "keep"),
+                                       ({"rtf": 0.5, "contact": False, "memstop": True}, "keep")])
+def test_contact_and_memstop_runs_are_kept_even_when_rtf_is_low(row, want):
+    assert G.disposition(row) == want
+
+
 def test_rtf():
     assert G.rtf_of([(10.0, 0.0), (20.0, 9.5)]) == 0.95
     assert G.rtf_of([(10.0, 0.0)]) is None
@@ -67,9 +84,25 @@ def good(name, **kw):
     return r
 
 
+FULL = ["1_O", "2_N", "3_N", "4_O", "5_O", "6_N", "7_N", "8_O", "9_O", "10_N"]
+
+
+def full(**bad_by_run):
+    return [good(n, **bad_by_run.get(n, {})) for n in FULL]
+
+
 def test_all_good_runs_pass():
-    out = G.judge([good("1_O"), good("2_N"), good("3_N"), good("4_O")])
+    out = G.judge(full())
     assert out["pass"] and all(out["items"].values())
+
+
+def test_fewer_than_five_new_runs_fail():
+    out = G.judge([good(n) for n in FULL if n != "10_N"])
+    assert out["items"]["runs"] is False and not out["pass"]
+
+
+def test_an_invalid_old_run_fails_validity():
+    assert G.judge(full(**{"1_O": {"filter_ok": False}}))["items"]["valid"] is False
 
 
 @pytest.mark.parametrize("bad, item", [({"edge_truth_in_band": 0.89}, "2a"),
@@ -86,17 +119,17 @@ def test_all_good_runs_pass():
                                        ({"setting_ok": False}, "valid"),
                                        ({"rtf": 0.89}, "valid")])
 def test_one_bad_new_run_fails_its_item(bad, item):
-    out = G.judge([good("1_O"), good("2_N", **bad), good("3_N")])
+    out = G.judge(full(**{"2_N": bad}))
     assert out["items"][item] is False and not out["pass"]
 
 
 def test_the_old_cell_does_not_decide_the_band_items():
-    out = G.judge([good("1_O", edge_truth_in_band=0.1, edge_lidar_in_band=0.1), good("2_N")])
+    out = G.judge(full(**{"1_O": {"edge_truth_in_band": 0.1, "edge_lidar_in_band": 0.1}}))
     assert out["items"]["2a"] and out["items"]["2b"] and out["pass"]
 
 
 def test_contact_in_any_cell_fails():
-    assert G.judge([good("1_O", contact=True), good("2_N")])["items"]["5"] is False
+    assert G.judge(full(**{"1_O": {"contact": True}}))["items"]["5"] is False
 
 
 def test_stuck_mean_new_must_not_exceed_old():

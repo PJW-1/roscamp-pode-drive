@@ -4,7 +4,8 @@
 # 두 칸 모두 청소 로봇 혼자, FollowWall + amcl 후보, 라이다 근거리 필터 켬. 다른 것은 같다.
 # 사용: run_gap4.sh [번호...]  (번호 1~10, 비면 모두). 집 PC에서는 B · R · DOMAIN을 바꾼다.
 # 잠금 둘(무거운 작업, gz.lock)을 비어 있을 때만 잡고(-n), 판을 다 돌 때까지 쥔다.
-# 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discard_<시각>으로 옮기고 다시 돈다(두 번까지).
+# 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discard_<시각>으로 옮기고 다시 돈다(두 번까지, 세 번째도 못 채우면 멈춤).
+# 접촉이나 메모리 멈춤이 난 판은 실시간 비와 상관없이 남긴다.
 # 판마다 analyze_gap4.py로 셈해 analysis.jsonl에 더하고, 5.4절 일찍 멈춤 규칙을 본다.
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
@@ -119,13 +120,15 @@ for n in "${picks[@]}"; do
     [ -n "$row" ] || { echo "$name ANALYZE FAILED, stopping (see analyze.err) $(date -Is)" | tee -a "$R/runs.txt"; exit 4; }
     rtf=$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(r.get("rtf"))' "$row" 2>/dev/null)
     echo "$name try $try rtf $rtf | $(grep 'launch exit' "$R/$name/run_meta.txt")" | tee -a "$R/runs.txt"
-    if python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if (r.get("rtf") or 0) >= 0.9 else 1)' "$row" 2>/dev/null; then
+    # 접촉 · 메모리 멈춤 판은 실시간 비가 낮아도 버리지 않는다
+    if [ "$(python3 "$HERE/analyze_gap4.py" disposition "$row")" = keep ]; then
       echo "$row" >> "$R/analysis.jsonl"; kept=1; break
     fi
     echo "$name try $try DISCARDED (rtf below 0.9 or not measured)" | tee -a "$R/runs.txt"
     mv "$R/$name" "$R/$name.discard_$(date +%H%M%S)"
   done
-  [ $kept = 1 ] || { echo "$name NO VALID RUN after 3 tries" | tee -a "$R/runs.txt"; continue; }
+  # 세 번 모두 실시간 비를 못 채우면 PC 문제로 보고 멈춘다(판 수가 모자라 판정은 못 채움)
+  [ $kept = 1 ] || { echo "$name NO VALID RUN after 3 tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; break; }
   verdict=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl")
   case $verdict in
     all) echo "STOP all after $name (5.4) $(date -Is)" | tee -a "$R/runs.txt"; break ;;

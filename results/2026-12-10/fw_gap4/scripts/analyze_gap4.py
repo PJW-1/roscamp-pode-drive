@@ -3,6 +3,7 @@
   python3 analyze_gap4.py run <판 폴더>...        판마다 한 줄 JSON(판 폴더 이름 끝이 _O 또는 _N)
   python3 analyze_gap4.py judge <analysis.jsonl>  5절 판정
   python3 analyze_gap4.py stop <analysis.jsonl>   5.4절 일찍 멈춤: 'all', 'O' 또는 빈 줄을 찍는다
+  python3 analyze_gap4.py disposition '<한 줄 JSON>'  'keep' 또는 'retry'(실시간 비 재시도)
 
 빌드한 작업공간(rosbag2_py, pode_follow_wall 메시지)을 source한 뒤 돈다. 판정 값은 반올림하지 않는다.
 """
@@ -33,6 +34,7 @@ STUCK_RUN_MAX = 5
 EDGE_LEGS = 4
 NEAR_READ_MIN = 0.0848  # 필터를 켜면 /pode3/scan에 range_min 이상 이 값 미만인 값이 없어야 한다
 RTF_MIN = 0.9
+N_RUNS = 5  # N 칸 유효 판 수(모자라면 못 채움)
 NS = "pode3"
 
 
@@ -85,11 +87,27 @@ def rtf_of(pairs):
 
 
 def spins_by_leg(rows):
-    """[(다리 이름, 돌기 s)] -> 다리마다 합(같은 다리를 다시 보냈으면 더함)."""
-    out: dict[str, float] = {}
+    """[(다리 이름, 돌기 s 또는 None)] -> 다리마다 합(같은 다리를 다시 보냈으면 더함). 한 번이라도 None이면 None."""
+    out: dict[str, float | None] = {}
     for name, s in rows:
-        out[name] = out.get(name, 0.0) + s
+        prev = out.get(name, 0.0)
+        out[name] = None if prev is None or s is None else prev + s
     return out
+
+
+def spin_max(spins):
+    """다리 최대. 다리가 없거나 잴 수 없는 다리가 있으면 None."""
+    if not spins or any(v is None for v in spins.values()):
+        return None
+    return max(spins.values())
+
+
+def disposition(row):
+    """판을 남길지(keep) 버리고 다시 돌지(retry). 접촉 · 메모리 멈춤 판은 실시간 비와 상관없이 남긴다."""
+    if row.get("contact") is not False or row.get("memstop"):
+        return "keep"
+    rtf = row.get("rtf")
+    return "keep" if rtf is not None and rtf >= RTF_MIN else "retry"
 
 
 # ---- 판 하나 ----
@@ -202,7 +220,9 @@ def analyze(run: Path) -> dict:
                 if pr is not None:
                     seen_n += 1
                     lidar.append(st.measured_dist - pr)
-            spin_rows.append((name, A.spin_time(A.within(bag[f"/{NS}/cmd_vel"], a, b), b)))
+            cv = A.within(bag[f"/{NS}/cmd_vel"], a, b)
+            # 다리 동안 cmd_vel 기록이 없으면 0 s가 아니라 잴 수 없음
+            spin_rows.append((name, A.spin_time(cv, b) if cv else None))
         elif kind == "line":
             for t, st in A.within(states, a, b):
                 p = pose_at(t)
@@ -223,8 +243,8 @@ def analyze(run: Path) -> dict:
     res["edge_lidar_mm_p0_50_100"] = ([round(float(np.percentile(lidar, q)) * 1000, 1) for q in (0, 50, 100)]
                                       if lidar else None)
     spins = spins_by_leg(spin_rows)
-    res["edge_spin_s"] = {k: round(v, 2) for k, v in spins.items()}
-    res["edge_spin_max_s"] = max(spins.values()) if spins else None
+    res["edge_spin_s"] = {k: (None if v is None else round(v, 2)) for k, v in spins.items()}
+    res["edge_spin_max_s"] = spin_max(spins)
     res["far_line_samples"] = far_n
     res["far_line_shift_nonzero_frac"] = far_nz / far_n if far_n else None
     return res
@@ -255,8 +275,11 @@ def run_items(r: dict) -> dict:
 def judge(runs: list[dict]) -> dict:
     o = [r for r in runs if r["cell"] == "O"]
     n = [r for r in runs if r["cell"] == "N"]
-    items = {k: all(run_items(r)[k] for r in n) if n else False for k in ("valid", "2a", "2b", "3", "4", "lap")}
-    # 5: 모든 판(두 칸)
+    items = {k: all(run_items(r)[k] for r in n) if n else False for k in ("2a", "2b", "3", "4", "lap")}
+    # 판 수: N 칸 5판, O 칸 1판 이상(O 칸은 5.4로 일찍 멈출 수 있다)
+    items["runs"] = len(n) == N_RUNS and bool(o)
+    # 판이 맞는가 · 5: 모든 판(두 칸)
+    items["valid"] = bool(runs) and all(run_items(r)["valid"] for r in runs)
     items["5"] = bool(runs) and all(run_items(r)["5"] for r in runs)
     # 1: 갇힘 판당 평균 N ≤ O(O 판이 없으면 못 채움)
     mean = lambda rs: sum(r["clean_stuck"] for r in rs) / len(rs)  # noqa: E731
@@ -299,6 +322,9 @@ def main(argv=None) -> int:
         return 0
     if cmd == "judge":
         print(json.dumps(judge(_rows(Path(rest[0]))), ensure_ascii=False, indent=1))
+        return 0
+    if cmd == "disposition":
+        print(disposition(json.loads(rest[0])))
         return 0
     if cmd == "stop":
         print(stop_after(_rows(Path(rest[0]))))
