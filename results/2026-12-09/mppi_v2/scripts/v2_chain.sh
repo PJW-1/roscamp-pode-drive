@@ -12,6 +12,7 @@
 #               사슬이 끝날 때까지 놓지 않는다. 300 s 빈 시간 · load 기다림 · 칸 사이 쉼은 건너뛴다(0)
 #   HOLD_FILE   우선 모드에서 "chain done" 뒤 이 파일이 생길 때까지 잠금을 쥐고 기다린다(없으면 바로 놓음)
 #   HOLD_MAX_S  HOLD_FILE을 기다리는 최대 초(1800, 넘으면 놓음). 사슬을 시작할 때 옛 HOLD_FILE은 지운다
+#   GATE_CMD    칸이 끝날 때마다 "GATE_CMD 칸"을 돌려 0이 아니면 뒤 칸을 돌지 않고 끝낸다(기준 11.5절)
 #   FOREIGN_MAX_S 우선 모드에서 잠금을 잡은 뒤 남의 Gazebo가 끝나기를 기다리는 최대 초(900, 넘으면 놓고 멈춤)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -29,12 +30,13 @@ PRIORITY=${PRIORITY:-0}
 HOLD_FILE=${HOLD_FILE:-}
 HOLD_MAX_S=${HOLD_MAX_S:-1800}
 FOREIGN_MAX_S=${FOREIGN_MAX_S:-900}
+GATE_CMD=${GATE_CMD:-}
 HELD=
 LOCK_A=$HOME/ros2camp/.heavy_run.lock
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072
 export ODOM_HZ=30 ANGULAR_ACCEL=20
-export BENCH_BAG_REGEX='^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'
+export BENCH_BAG_REGEX='^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'
 export GZ_CHAIN=mppiv2_$$ GZ_GUARD_DIR=$V2_ROOT/guard
 export GZ_MIN_WSL_MB=4500 GZ_WATCH_WSL_MB=1500 GZ_PRE_TRIES=10 GZ_PRE_WAIT_S=60
 unset GIT_DIR GIT_WORK_TREE
@@ -212,6 +214,11 @@ for c in "${cells[@]}"; do
   [ "$PRIORITY" = 1 ] || release
   [ $rc = 3 ] && early=$((early + 1))
   [ $early -ge 2 ] && { say "early stop in two cells: stage stops"; exit 1; }
+  if [ -n "$GATE_CMD" ] && [ $rc = 0 ]; then
+    say "gate: $GATE_CMD $cell"
+    if $GATE_CMD "$cell" >> "$V2_ROOT/gate_$cell.out" 2>&1; then say "gate: $cell passed or unknown, go on"
+    else say "gate: $cell failed (rc $?), later cells are not run"; say "chain done (gate stop after $cell)"; exit 0; fi
+  fi
   [ "$PRIORITY" = 1 ] || sleep "$REST_S"
 done
 say "chain done"

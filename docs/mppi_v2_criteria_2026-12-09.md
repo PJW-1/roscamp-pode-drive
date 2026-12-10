@@ -254,3 +254,16 @@
 - **잠금(6절 대신):** `v2_chain.sh`의 우선 모드(`PRIORITY=1`)로 돈다. 지금 잠금을 쥔 일(라티스 launch · 다른 세션의 헤드리스 판)은 끊지 않고 끝나기를 기다려(`flock`) 두 잠금을 잡고, 두 칸이 끝날 때까지 놓지 않는다. 6절의 "남의 Gazebo 뒤 300 s 빈 시간", "load 8 초과면 기다림", "칸 사이 120 s 쉼"은 건너뛴다. load가 높아 실시간 비가 0.9 아래로 떨어진 판은 10.2절 규칙(버리고 보충 칸)으로 처리한다.
 - **끝난 뒤:** "chain done"을 남기고, 두 칸의 결과 표를 먼저 보고할 때까지 잠금을 쥐고 있다가(`HOLD_FILE`, 최대 30분) 놓아 라티스 칸이 이어서 돌게 한다. 칸 목록은 `results/2026-12-09/mppi_v2/plan_V4s_prio.txt`다(`plan_V4s.txt`의 V4s_wide 줄과 `plan_V4s_two.txt`를 대신함).
 - **6절과 실제 사슬의 차이(기록):** 6절은 "잠금을 남이 쥐고 있으면 60 s 뒤 다시 본다"이지만, 12-09 ~ 12-10 사슬(`take_turn`)은 잠금이 쥐어진 것을 볼 때마다 300 s 빈 시간을 다시 기다렸다. 더 양보하는 쪽이라 판정에는 영향이 없다.
+
+### 11.5 A3d: RotationShim 풀림 문턱 (사용자 결정 12-10 15:4x, 판 전)
+
+- **후보 A3d = A3 + RotationShim `angular_disengage_threshold: 0.15`.** 그 밖은 A3와 같다(`tools/nav_bench/mppi_tune.py`의 `d`, 덮어쓰기 `sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_d.yaml`, controller `FollowPathMPPI_G_settle_A3_d`. A3 블록과 다른 키가 이것 하나뿐임을 시험 `test_a3d_differs_from_a3_only_in_the_shim_disengage_threshold`로 확인). 까닭: V4s_two 판 8에서 A3의 RotationShim이 걸림 0.25 rad, 풀림 기본 0.3925 rad라 새 길마다 한 주기씩 끼어들었다는 추정(README "V4s_two 판 8 멈춤 원인").
+- **칸 · 순서:** V4s_two → V4s_wide → V4s_hall, 각 A3d 10판(칸 `V4s_two_d` · `V4s_wide_d` · `V4s_hall_d`, `results/2026-12-09/mppi_v2/plan_V4s_d.txt`). 앞 장면에서 미달이 확정되면 뒤 장면은 돌리지 않는다(사슬이 칸마다 `v2_gate.py`로 판정해 멈춘다).
+- **판정:** 10.2절 시연 기준 그대로(성공 전부 · 접촉 0 · 10 s 멈춤 0, 회전 ≤ RPP + 1.0 s, 지나침 평균 ≤ 15°; 휘청임 · 최소 거리 · 시간은 기록만). V4s_two는 11.3절의 카트 옆 통과 판(A3d 8/10 이상, 아니면 판정 못 함)도 그대로 본다. 실시간 비 0.9 미만 판은 10.2절 규칙(버리고 보충 칸)대로 한다.
+- **RPP는 다시 쓴다(시간 때문):** RPP 줄은 오늘 같은 빌드(`~/gg_build/mppi-v2/install`, 같은 덮어쓰기의 FollowPathGoal) · 같은 장면으로 돈 칸 `V4s_two` · `V4s_wide` · `V4s_hall`의 RPP 10판씩을 쓴다. 이번 판과 다른 점은 keeper가 판단 기록 토픽(아래)을 하나 더 내는 것뿐이고, 길 고르기 동작은 같다(keeper 시험 52개 통과).
+- **판마다 남기는 기록(동작은 바꾸지 않음):**
+  1. 명령 출처: 제자리 회전 명령(v = 0, |w| ≥ 0.02)마다 그 주기에 TimingShim 호출(`compute_ms`)이 있으면 MPPI, 없으면 RotationShim(`tools/nav_bench/shim_metrics.py`의 `label_cmds`). 한 주기 끼어듦 = 길이 한 주기인 shim 회전 조각.
+  2. shim이 본 각도 오차: 새 길(plan_kept)마다 RotationShim과 같은 계산(경로 첫 점에서 0.15 m 이상 떨어진 첫 점을 몸 틀로 옮긴 atan2, `shim_angle`)을 bag의 길과 Gazebo 참값 자세로 다시 한다. shim이 쓰는 AMCL 자세 대신 참값을 쓰므로 근사다.
+  3. keeper가 길을 바꾼 이유: keeper가 요청마다 `plan_keep/decision`(판단 · 까닭 · 지킨 길이 있었는지 · 새 길을 냈는지, JSON)을 내고, 사슬이 bag에 남긴다(`BENCH_BAG_REGEX`에 더함). 길 바꿈의 까닭을 막힘(blocked) / 앞 계획 요청 실패로 지킨 길을 지움(abort 뒤 fresh) / 그 밖으로 가른다(`scripts/v2_cause.py`).
+- **보고:** A3d 판정과 keeper 문제(RPP와 실물에도 걸림)를 따로 적는다.
+- **잠금:** 우선 모드(11.4절)로, 지금 잠금을 쥔 칸이 끝나면 바로 잡고 칸 사이에 놓지 않는다. 판 중간에는 끊지 않는다. 끝나면 결과 보고를 기다리지 않고 바로 놓는다.

@@ -565,3 +565,11 @@ def test_v2_candidates_change_only_their_values_over_g_settle(spec, changed):
     diff = {k: v for k, v in cand.items() if base.get(k) != v}
     # 바탕에 없던 키는 후보 값 키뿐이다(A3)
     assert diff == changed and set(cand) == set(base) | set(changed)
+
+
+def test_a3d_differs_from_a3_only_in_the_shim_disengage_threshold():
+    text = tune.render(["G+settle+A3", "G+settle+A3+d"])
+    body = yaml.safe_load(text)["controller_server"]["ros__parameters"]
+    a3, a3d = body["FollowPathMPPI_G_settle_A3"], body["FollowPathMPPI_G_settle_A3_d"]
+    assert {k for k in set(a3) | set(a3d) if a3.get(k) != a3d.get(k)} == {"angular_disengage_threshold"}
+    assert a3d["angular_disengage_threshold"] == 0.15 < a3d["angular_dist_threshold"] == 0.25
