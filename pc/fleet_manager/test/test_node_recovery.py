@@ -29,7 +29,7 @@ from fleet_interfaces.msg import (  # noqa: E402
     RobotStatusArray,
     SystemMode,
 )
-from fleet_interfaces.srv import Hello, ListOpenTrips, ReportTrip, SetMode  # noqa: E402
+from fleet_interfaces.srv import Hello, ListOpenTrips, Reinstate, ReportTrip, SetMode  # noqa: E402
 from fleet_manager.fleet_manager_node import FleetManagerNode  # noqa: E402
 from fleet_manager.open_trips import ListCaller  # noqa: E402
 from rclpy.action import ActionServer  # noqa: E402
@@ -395,6 +395,57 @@ def test_a_pode_on_its_spot_after_localizing_is_free(graph):
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
     assert graph.checks == []
     assert graph.fms._first_pose["pode2"] == pytest.approx(graph.site.node_pose("P-2"))
+
+
+# ---- F-18 보완 (Codex 교차 확인): 첫 위치를 지키는지 · 빈 목록 · ROS [다시 투입] ----
+def status_of(world, robot):
+    rows = world.bridge.robots[-1].robots if world.bridge.robots else []
+    return next(((r.fault, r.fault_reason) for r in rows if r.robot_id == robot), None)
+
+
+def test_the_first_pose_is_kept_when_the_pode_moves_off_before_the_list(graph):
+    placed_all(graph)  # pode2의 첫 위치는 대기 자리 P-2
+    graph.pode.pose["pode2"] = graph.site.node_pose("W")  # 목록이 오기 전에 작업대로 옮겨짐
+    time.sleep(0.5)
+    graph.bridge.board([])
+    assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
+    assert graph.checks == []  # 마지막 위치(W)가 아니라 첫 위치(P-2)로 판정한다
+    assert graph.fms._first_pose["pode2"] == pytest.approx(graph.site.node_pose("P-2"))
+
+
+@pytest.mark.parametrize("graph", [{"at": {"pode2": ("P-2", 0.0, 0.3)}}], indirect=True)
+def test_an_empty_list_still_checks_a_pode_off_its_spot(graph):
+    placed_all(graph)
+    graph.bridge.board([])
+    assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
+    assert graph.recovered == [(frozenset(), ())]
+    assert graph.checks == [("pode2", True)]
+
+
+@pytest.mark.parametrize("graph", [{"at": {"pode2": ("E-2", 0.0, 0.0)}}], indirect=True)
+def test_reinstate_service_frees_a_basket_check_pode(graph):
+    placed_all(graph)
+    graph.bridge.board([])
+    assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
+    assert graph.checks == [("pode2", True)]  # 칸 입구 E-2는 대기 자리 밖
+    assert wait_for(lambda: status_of(graph, "pode2") == ("NONE", "BASKET_CHECK"), 5.0), (
+        status_of(graph, "pode2"))
+    client = graph.bridge.create_client(Reinstate, graph.fms.contract.name("reinstate"))
+    assert client.wait_for_service(timeout_sec=5.0)
+
+    def reinstate(request_id):
+        future = client.call_async(Reinstate.Request(
+            robot_id="pode2", basket=Reinstate.Request.BASKET_EMPTY, note="checked",
+            request_id=request_id))
+        assert wait_for(future.done, 5.0)
+        return future.result()
+    reply = reinstate("R-1")
+    assert (reply.accepted, reply.reason, reply.request_id) == (True, "", "R-1"), reply
+    assert graph.fms.core.traffic.robot_view("pode2")["basket_check"] is False
+    assert wait_for(lambda: status_of(graph, "pode2") == ("NONE", ""), 5.0), (
+        status_of(graph, "pode2"))
+    again = reinstate("R-2")  # 이미 풀린 Pode: 확인 대기 길 · 격리 길 어느 쪽도 아니라 거절
+    assert again.accepted is False
 
 
 # ---- Hello 답 전 대기 로그 (Ruling F9) ----

@@ -170,3 +170,25 @@ def test_outside_rest_spot_on_v7(xy, outside):
     site = load_fleet_map("v7")
     tol = load_params().arrival_tolerance_m
     assert outside_rest_spot(site, *xy, tol) is outside
+
+
+# ---- F-18 (가) 경계: 가장 가까운 노드가 P-n이고 0.15 m 이내일 때만 안 (Codex 교차 확인 보완) ----
+@pytest.mark.parametrize("node, dx, dy, outside", [
+    ("P-2", 0.0, 0.0, False),      # P-2 · P-3 위도 안
+    ("P-3", 0.0, 0.0, False),
+    ("E-1", 0.0, 0.0, True),       # 칸 입구 E-n 위: P-n에서 0.137 m지만 가장 가까운 노드가 E-n이라 밖
+    ("E-2", 0.0, 0.0, True),
+    ("E-3", 0.0, 0.0, True),
+    ("P-2", 0.0, 0.06, False),     # P-2와 E-2 사이 P 쪽: 가장 가까운 노드가 P-2
+    ("P-2", 0.0, 0.08, True),      # P-2와 E-2 사이 E 쪽: 가장 가까운 노드가 E-2
+    ("P-1", 0.0, -0.149, False),   # 허용 거리 0.15 m 경계 (가장 가까운 노드는 그대로 P-1)
+    ("P-1", 0.0, -0.151, True),
+    ("P-3", 0.149, 0.0, False),
+    ("P-3", 0.151, 0.0, True),
+])
+def test_rest_spot_boundaries_on_v7(node, dx, dy, outside):
+    site = load_fleet_map("v7")
+    tol = load_params().arrival_tolerance_m
+    assert tol == pytest.approx(0.15)
+    x, y = site.node_pose(node)
+    assert outside_rest_spot(site, x + dx, y + dy, tol) is outside
