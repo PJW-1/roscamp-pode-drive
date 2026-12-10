@@ -43,6 +43,16 @@ def _count(lines: list[str], key: str) -> int:
     return sum(key in json.loads(line) for line in lines[1:])
 
 
+def _trip(value):
+    """기록된 운반 건 dict를 되돌린다. 모양이 틀려 거절됐던 것은 dict 그대로 두어 같은 검사에서 거절된다."""
+    if not isinstance(value, dict):
+        return value
+    try:
+        return OpenTripIn(**value)
+    except TypeError:
+        return value
+
+
 def _arguments(entry: dict) -> list:
     if entry["in"] == "on_order_board":
         mode, orders = entry["args"]
@@ -52,7 +62,7 @@ def _arguments(entry: dict) -> list:
     if entry["in"] == "recover_trips":
         ids, trips = entry["args"]
         if isinstance(trips, list):
-            trips = [OpenTripIn(**t) if isinstance(t, dict) else t for t in trips]
+            trips = [_trip(t) for t in trips]
         return [ids, trips]
     return entry["args"]
 

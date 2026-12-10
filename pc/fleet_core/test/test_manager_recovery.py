@@ -22,6 +22,14 @@ def _core(lines=None):
     return core
 
 
+def _replay(path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("replay_tool", REPLAY)
+    tool = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, tool)
+    spec.loader.exec_module(tool)
+    return tool.replay(path)
+
+
 def _held():
     return OpenTripIn("O-001", "HELD", "FLEET_RESTART", "r1", {"A": 1}, {"A": 1}, {})
 
@@ -42,19 +50,15 @@ def test_recovery_inputs_are_recorded_and_play_back_the_same(tmp_path, monkeypat
     assert "has_revived_hold" not in ins and not any("unrecordable" in line for line in lines)
     path = tmp_path / "run.jsonl"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    spec = importlib.util.spec_from_file_location("replay_tool", REPLAY)
-    tool = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, spec.name, tool)
-    spec.loader.exec_module(tool)
-    result = tool.replay(path)
+    result = _replay(path, monkeypatch)
     assert result.compared and result.same, (result.line, result.recorded, result.produced)
 
 
-def test_bad_recovery_inputs_are_refused():
-    core = _core()
+def test_bad_recovery_inputs_are_refused(tmp_path, monkeypatch):
+    lines = []
+    core = _core(lines)
     core.on_order_board("RUN", [O1])
     core.recover_trips(frozenset({"O-001"}), (_held(),))
-    before = core.has_revived_hold("r1")
     core.recover_trips("O-001", ())
     out = core.tick()
     assert codes(out).count("INPUT_REJECTED") == 1
@@ -62,10 +66,16 @@ def test_bad_recovery_inputs_are_refused():
     bad_items = OpenTripIn("O-009", "HELD", "FLEET_RESTART", "r1", {"A": 0}, {}, {})
     core.recover_trips({"O-009"}, (bad_items,))
     core.recover_trips({"O-001"}, (_held(), _held()))
+    core.recover_trips({1, "a"}, ())  # 순서를 못 매기는 섞인 종류
     out = core.tick()
-    assert codes(out).count("INPUT_REJECTED") == 3
-    assert core.has_revived_hold("r1") is before is True
+    assert codes(out).count("INPUT_REJECTED") == 4
+    assert not any("unrecordable" in line for line in lines)
+    assert core.has_revived_hold("r1") is True
     assert core.has_revived_hold("zz") is False
+    path = tmp_path / "bad.jsonl"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    result = _replay(path, monkeypatch)
+    assert result.compared and result.same, (result.line, result.recorded, result.produced)
 
 
 def test_the_gate_reaches_the_order_core_through_the_manager():

@@ -380,7 +380,12 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
 
     # ---- 다시 켠 뒤 열린 운반 건 되살리기 · 주문 리셋 (C-01) ----
     def recover_trips(self, board_ids, trips) -> None:
-        recorded_ids = sorted(board_ids) if isinstance(board_ids, (set, frozenset)) else board_ids
+        recorded_ids = board_ids
+        if isinstance(board_ids, (set, frozenset)):
+            try:
+                recorded_ids = sorted(board_ids)
+            except TypeError:  # 섞인 종류는 순서를 못 매기니 repr 순으로 기록하고 곧 거절된다
+                recorded_ids = sorted(board_ids, key=repr)
         recorded_trips = ([asdict(t) if is_dataclass(t) and not isinstance(t, type) else t
                            for t in trips]
                           if isinstance(trips, (list, tuple)) else trips)
