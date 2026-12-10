@@ -713,6 +713,8 @@ def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
                for path in (repo / top).rglob("*.py")
                if path.resolve() != Path(__file__).resolve()
                and path.resolve() != (repo / "tools" / "nav_bench" / "bench_node.py").resolve()
+               # 사람 모형 Gazebo 판 도구: MPPI 칸에서 bench_node처럼 controller를 고른다
+               and path.resolve() != (repo / "tools" / "person_model_gz" / "person_run.py").resolve()
                and "controller_selector" in path.read_text(encoding="utf-8", errors="ignore")]
     assert talkers == []
 
