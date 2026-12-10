@@ -75,7 +75,8 @@ class ZoneViews:
             "fsm_state": m.report.robot_state,
             "fault": m.health.fault or m.health.comm or NO_FAULT,
             "fault_reason": (m.health.fault_reason or _COMM_REASON.get(m.health.comm, "")
-                             or (BASKET_CHECK if m.basket_check else "")),
+                             or (BASKET_CHECK if m.basket_check and not m.health.fault
+                                 and not m.health.comm else "")),
             "wait_zone": m.watch.wait.key[0] if m.watch.wait.key else "",
             "wait_robots": tuple(sorted({name for group in blockers.values() for name in group})),
             "battery": m.report.battery, "x": m.x, "y": m.y, "yaw": m.yaw,

@@ -40,7 +40,7 @@ from fleet_core.manager_route import ManagerRoute
 from fleet_core.manager_views import ManagerViews
 from fleet_core.orders.orchestrator import OrderOrchestrator
 from fleet_core.orders.validate import orders_problem, recover_problem, reinstate_problem
-from fleet_core.traffic.mission import BASKET_CHECK_MOVING, LOCALIZING, OUT_OF_SERVICE
+from fleet_core.traffic.mission import LOCALIZING, OUT_OF_SERVICE
 from fleet_core.traffic.modes import build_traffic
 
 # 로봇이 보고하는 경로(move_plan)의 점 수 상한. 로봇은 40개까지 줄여 보낸다
@@ -135,20 +135,23 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
             self.traffic.on_clear_check(robot, check_id, text(answer))
             self._pump()
 
-    def on_order_board(self, run_mode, orders) -> None:
+    def on_order_board(self, run_mode, orders) -> bool:
+        """주문까지 받아들였으면 True. run_mode나 주문이 검사에 걸리면 False(노드가 판정용 주문판으로 쓰지 않는다)."""
         self._input("on_order_board", run_mode, orders)
         mode_problem = checked(run_mode_problem, run_mode)
         if mode_problem:
             self._topic_rejected(("order_board",), mode_problem, "order board dropped")
-            return
-        if not self._topic_rejected(("order_board",), checked(orders_problem, orders),
-                                    f"run_mode {text(run_mode)} taken, orders kept as they were"):
+            return False
+        taken = not self._topic_rejected(("order_board",), checked(orders_problem, orders),
+                                         f"run_mode {text(run_mode)} taken, orders kept as they were")
+        if taken:
             self._board = list(orders)
         self.traffic.on_run_mode(run_mode)
         self.traffic.on_work_seen(bool(self._board))
         self.arm.on_run_mode(run_mode)
         self.orchestrator.on_order_board(run_mode, self._board)
         self._pump()
+        return taken
 
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
         self._input("on_move_result", robot, goal_id, success, reason, last_done_seq)
@@ -317,7 +320,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
             return False
         name, basket = text(robot), text(basket)
         if path == _BASKET_CHECK:
-            # 공개 입력 basket_checked를 부르면 재생 때 두 번 들어가므로 주문 코어를 바로 부른다
+            # 공개 입력 on_basket_checked를 부르면 재생 때 두 번 들어가므로 주문 코어를 바로 부른다
             self.orchestrator.on_basket_checked(name, basket)
             self.traffic.set_basket_check(name, False)
             detail = f"basket check cleared, basket {basket}, keeps its route: {text(note)}"
@@ -366,7 +369,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         # 확인 대기 표시가 있고 아직 운행 제외가 아니면 확인 대기의 까닭을, 아니면 격리 길의 까닭을 보인다
         view = self.traffic.robot_view(name)
         if view.get("basket_check") and view.get("fault") != OUT_OF_SERVICE:
-            code = REJECT_NOT_STOPPED if BASKET_CHECK_MOVING in waiting else REJECT_NOT_READY
+            code = REJECT_NOT_STOPPED if self.traffic.basket_check_moving else REJECT_NOT_READY
             return code, waiting, ""
         return REJECT_NOT_READY, isolated, ""
 
@@ -411,7 +414,8 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self._pump()
 
     # ---- 다시 켠 뒤 열린 운반 건 되살리기 · 주문 리셋 (C-01) ----
-    def recover_trips(self, board_ids, trips) -> None:
+    def recover_trips(self, board_ids, trips) -> bool:
+        """받아들였으면 True, 검사에 걸려 거절했으면 False(노드가 배정을 닫아 둔다, Ruling F11)."""
         recorded_ids = board_ids
         if isinstance(board_ids, (set, frozenset)):
             try:
@@ -425,9 +429,10 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         problem = checked(recover_problem, board_ids, trips)
         if problem:
             self._reject(f"recover_trips refused: {problem}")
-            return
+            return False
         self.orchestrator.on_recover(frozenset(board_ids), tuple(trips))
         self._pump()
+        return True
 
     def reset_orders(self) -> None:
         self._input("reset_orders")

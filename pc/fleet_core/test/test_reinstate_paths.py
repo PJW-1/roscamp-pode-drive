@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
 from core_helpers import codes
 from fleet_core.common.commands import OpenTripIn
 from fleet_core.common.params import load_params
@@ -119,8 +120,36 @@ def test_a_moving_pode_is_refused_not_stopped():
     core.set_basket_check("r1", True)
     assert core.reinstate("r1", "EMPTY", "too early") is False
     assert core.last_reinstate_code == "NOT_STOPPED"
+    assert core.last_reinstate_reason == "r1 is moving"
     assert core.traffic._robots["r1"].basket_check is True
     assert len(rejected(core.tick())) == 1
+
+
+def test_a_pode_reporting_moving_is_refused_not_stopped():
+    """fleet goal이 없어도 Pode가 주행 중이라 보고하면 NOT_STOPPED(F-18, Ruling F10)."""
+    core, _ = make({"r1": "P-1"})
+    core.set_basket_check("r1", True)
+    report(core, "r1", "P-1", state="MOVING")
+    assert core.reinstate("r1", "EMPTY", "too early") is False
+    assert (core.last_reinstate_code, core.last_reinstate_reason) == ("NOT_STOPPED", "r1 is moving")
+    assert core.traffic._robots["r1"].basket_check is True
+    assert len(rejected(core.tick())) == 1
+
+
+@pytest.mark.parametrize("state", [None, "LOCALIZING"])
+def test_a_pode_not_on_the_map_yet_is_refused_not_ready(state):
+    """보고가 없거나 LOCALIZING뿐인 Pode는 어디 있는지 모르니 확인 대기 길로 풀지 않는다(Ruling F10)."""
+    core = FleetManager(SITE, load_params(), ["r1"], lambda: 0.0)
+    if state:
+        report(core, "r1", "P-1", state=state)
+    core.on_order_board("RUN", [])
+    core.set_basket_check("r1", True)
+    assert core.reinstate("r1", "EMPTY", "checked") is False
+    assert core.last_reinstate_code == "NOT_READY"
+    assert core.last_reinstate_reason == "r1 is not on the map yet, wait until it reports"
+    assert core.traffic._robots["r1"].basket_check is True
+    out = core.tick()
+    assert len(rejected(out)) == 1 and not events(out, "ROBOT_REINSTATED")
 
 
 def test_a_faulted_waiting_pode_is_refused_until_it_is_cleared():
@@ -211,3 +240,25 @@ def test_replay_gives_the_same_output(tmp_path, monkeypatch):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     result = _replay(path, monkeypatch)
     assert result.compared and result.same, (result.line, result.recorded, result.produced)
+
+
+def test_recover_trips_says_whether_it_took_the_trips():
+    """받아들였으면 True, 검사에 걸려 거절했으면 False (Ruling F11). 기록은 둘 다 남는다."""
+    lines = []
+    core = FleetManager(SITE, load_params(), ["r1"], lambda: 0.0)
+    core.record_to(lines.append)
+    assert core.recover_trips(frozenset({"T-1"}), (HELD_R1, HELD_R1)) is False  # 같은 건 두 번
+    assert core.recover_trips(frozenset({"T-1"}), (HELD_R1,)) is True
+    ins = [json.loads(line).get("in") for line in lines[1:]]
+    assert ins.count("recover_trips") == 2
+
+
+def test_on_order_board_says_whether_it_took_the_orders():
+    """주문판을 받아들였으면 True. run_mode나 주문이 검사에 걸리면 False (Ruling F11)."""
+    from fleet_core.common.commands import OrderRecord
+    core = FleetManager(SITE, load_params(), ["r1"], lambda: 0.0)
+    good = [OrderRecord("O-1", {"A": 1})]
+    assert core.on_order_board("RUN", good) is True
+    assert core.on_order_board("RUN", []) is True
+    assert core.on_order_board("NOPE", good) is False
+    assert core.on_order_board("RUN", good + good) is False  # 같은 주문 두 번

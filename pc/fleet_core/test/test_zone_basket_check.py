@@ -1,5 +1,7 @@
 """재시작 뒤 바구니 확인 대기 표시(C-01 F-18): 새 호출만 받지 않고 길 · 목표 · 점유는 그대로, 고장이 있으면 고장 사유가 먼저 보인다."""
-from test_manager import call, drive, make
+from fleet_core.common.params import load_params
+from fleet_core.manager import FleetManager
+from test_manager import SITE, call, drive, make, report
 from test_mode_block import moves_to, ticks
 
 
@@ -68,7 +70,11 @@ def test_basket_check_refusal_while_moving():
         if core.traffic.robot_view("r1")["goal_id"] is not None:
             break
     core.traffic.set_basket_check("r1", True)
-    assert core.traffic.basket_check_refusal("r1").endswith("is moving")
+    assert core.traffic.basket_check_refusal("r1") == "r1 is moving"
+    assert core.traffic.basket_check_moving is True
+    core.traffic.set_basket_check("r1", False)
+    assert "not waiting" in core.traffic.basket_check_refusal("r1")
+    assert core.traffic.basket_check_moving is False  # 거절마다 새로 정한다
 
 
 def test_basket_check_refusal_while_faulted():
@@ -85,3 +91,33 @@ def test_basket_check_refusal_while_out_of_contact():
     now[0] += core.params.comm_timeout_s + 1.0
     core.tick()
     assert "COMM_LOST" in core.traffic.basket_check_refusal("r1")
+
+
+def test_an_isolated_pode_without_a_note_does_not_show_basket_check():
+    """운행 제외(OUT_OF_SERVICE)면 메모가 비어도 BASKET_CHECK를 보이지 않는다."""
+    core, _ = make({"r1": "P-1"})
+    core.traffic.set_basket_check("r1", True)
+    assert core.confirm_clear("r1", core.zones.held_by("r1"), "") is not None
+    v = core.traffic.status_view("r1")
+    assert (v["fault"], v["fault_reason"]) == ("OUT_OF_SERVICE", "")
+
+
+def test_basket_check_refusal_before_the_pode_is_on_the_map():
+    """보고가 없거나 LOCALIZING뿐이라 지도에 없는 Pode는 위치를 모르므로 풀지 않는다(F-18)."""
+    core = FleetManager(SITE, load_params(), ["r1", "r2"], lambda: 0.0)
+    report(core, "r2", "P-2", state="LOCALIZING")
+    for robot in ("r1", "r2"):
+        core.traffic.set_basket_check(robot, True)
+        assert core.traffic.basket_check_refusal(robot) == (
+            f"{robot} is not on the map yet, wait until it reports")
+        assert core.traffic.basket_check_moving is False
+
+
+def test_basket_check_refusal_while_it_reports_driving():
+    """fleet goal이 없어도 Pode가 MOVING 등 주행 중이라 보고하면 움직이는 중으로 거절한다."""
+    core, _ = make({"r1": "P-1"})
+    core.traffic.set_basket_check("r1", True)
+    report(core, "r1", "P-1", state="MOVING")
+    assert core.traffic._robots["r1"].goal is None
+    assert core.traffic.basket_check_refusal("r1") == "r1 is moving"
+    assert core.traffic.basket_check_moving is True
