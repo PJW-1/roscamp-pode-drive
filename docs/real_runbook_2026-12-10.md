@@ -464,6 +464,9 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py judge
 - **칸 조건(criteria.md):** rpp_lattice는 라티스 4차(RPP) 시뮬 통과, mppi_lattice는 MPPI(A3f) + 라티스 합친 시뮬 확인 통과일 때만 돈다. 조건을 채운 칸만 `CELLS=<칸>`으로 돈다.
 - **오늘(12-10 저녁 사용자 결정):** "A3f로 배포해". `V=f`, 칸은 `C=navfn`(rpp_navfn → mppi_navfn) 둘뿐이다. 라티스 칸 둘은 돌지 않는다(라티스 4차 미달: M_E → Q2 5판 가운데 1판이 진열대 모서리에 닿음, 라티스는 시연에서 빠짐).
   - 순서: 7.5.1 배포 → 7.5.1b 시작 판정(띄우기만) → 보고하고 멈춤 → 사용자가 "시작해"라고 하면 7.5.2 · 7.5.3.
+  - **18:1x 사용자 결정:** 칸 순서를 mppi_navfn → rpp_navfn으로 바꾼다. 칸마다 따로 띄운다: 먼저 `C=mppi_navfn`, rpp_navfn은 사용자가 시작하라고 할 때 `C=rpp_navfn`. 회전 한도의 RPP 값은 뒤의 rpp_navfn에서 가져온다.
+  - 판마다 `WAIT_GO=1 BAG_COSTMAP=1`을 준다. 스택이 IDLE이 된 뒤 사용자가 "카트 놓았다"고 하면 `echo "카트 놓음 $(date +%T)" > $R3/go_$T`로 첫 goal을 보내게 한다. costmap 때문에 토픽이 빠지거나 판이 느려지면 다음 판은 `BAG_COSTMAP=0`.
+  - 경기장에 정적 장애물이 3개쯤 있다. 지도에 넣지 않고 라이다로 보고 피한다.
   - 최종 규칙(criteria.md): A3f가 실물 기준을 채우면 시연은 MPPI(A3f) + NavFn, 못 채우면 RPP + NavFn이다.
 
 ### 7.5.1 [사용자 확인] pode2에 4칸 키트 배포
@@ -525,13 +528,13 @@ else cat $OUT/ps_before_$T0.txt; echo "멈춤: pode2에 스택이 이미 있거�
 - **판 사이:** 앞 판은 O_OUT에서 끝난다. 다음 판 전에 pode2를 손으로 P-1에 북쪽으로 옮겨 둔다(스크립트가 P-1을 시작 자세로 준다).
 
 ```bash
-C=navfn; R=   # 다음 판에서는 이 줄만 바꾼다(예: C=rpp_lattice; R=)
+C=navfn; R=   # 다음 판에서는 이 줄만 바꾼다(예: C=rpp_lattice; R=). 12-10 저녁: C=mppi_navfn; R=; export WAIT_GO=1 BAG_COSTMAP=1
 ```
 
 ```bash
 T=1210_${C}_a3$V$R
 jlog "== START a3_$T $(date +%H:%M:%S) 실물 4칸 판 $C: pode2 몸 P-1, 카트 (0.859, 0.314), MPPI 블록 $V, 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
-export RUN_ID=$(date +%s%N); TAG=$T MPPI_A3=$V CELLS=$C $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID TAG=$T"
+export RUN_ID=$(date +%s%N); TAG=$T MPPI_A3=$V CELLS=$C WAIT_GO=${WAIT_GO:-0} BAG_COSTMAP=${BAG_COSTMAP:-0} $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID TAG=$T"
 ```
 
 - 접촉이 보이면 그 터미널에서 Ctrl+C로 끊는다(정리 단계가 RPP로 되돌리고 내린다). 접촉은 다리 번호와 함께 알려 준다. 판정의 접촉은 이 값으로 센다.
@@ -663,3 +666,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 저녁(사용자 지시): 7.5절을 MPPI(A3f · A3e) · 라티스 실물 4칸으로 바꿨다. 배포 신호 셋, 칸 조건, `CELLS`로 칸 고르기, launch마다 시작 판정, 되돌릴 때 r005 조각 설치본도 지운다.
 - 2026-12-10 저녁(Codex 검토 뒤): 7.5.3은 칸(`C`) · 꼬리(`R`)를 따로 정하고 TAG를 스크립트에 넘긴다. 판 사이에 pode2를 P-1로 옮긴다. 되돌림의 설치본 지우기 실패가 체인을 멈춘다.
 - 2026-12-10 저녁(사용자 결정 "A3f로 배포해"): 7.5절에 오늘 칸(NavFn 둘), 최종 규칙, 7.5.1b 배포 뒤 시작 판정(띄우기만)을 더했다.
+- 2026-12-10 18:2x(사용자 결정): 칸 순서 mppi_navfn → rpp_navfn(칸마다 따로), 카트 신호 대기(`WAIT_GO=1`), costmap bag(`BAG_COSTMAP=1`), 정적 장애물 3개는 지도에 넣지 않음.
