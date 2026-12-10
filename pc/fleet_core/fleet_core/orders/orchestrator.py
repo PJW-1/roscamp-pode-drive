@@ -783,6 +783,7 @@ class OrderOrchestrator:
         if last is not None and not last.acked and last.status in (SHIPPED, PARTIAL):
             self._manual[robot] = (last.order_id, last.status)
             return True, "", f"{last.order_id} {last.status} pending"
+        self._free_after_manual(rec)
         self._out.append(ManualShipReleaseCmd(robot, "", ""))
         return True, "", "no order"
 
@@ -799,16 +800,24 @@ class OrderOrchestrator:
         for robot, (pending, status) in list(self._manual.items()):
             if pending != order_id:
                 continue
-            rec = self._robots[robot]
-            rec.basket = EMPTY
-            rec.stage = rec.asked = rec.held = ""
-            rec.outbound_goal = None
-            rec.dispatch_failures = 0
-            rec.dispatch_retry_at = None
-            rec.dispatch_reason = ""
+            self._free_after_manual(self._robots[robot])
             del self._manual[robot]
             self._out.append(ManualShipReleaseCmd(robot, order_id, status))
             self._match_calls()
+
+    @staticmethod
+    def _free_after_manual(rec) -> None:
+        """수동 출고로 풀 Pode를 빈 바구니의 쉬는 로봇으로 되돌리고 출고 호출 기록도 비운다.
+
+        풀기(end_manual_hold)가 거둔 출고 호출의 DispatchResult(CANCELED)는 outbound_goal이 비어
+        있어야 실패로 세지 않는다(설계 3-1 · 4-3). 승인 뒤 풀기와 건 없는 즉시 풀기가 함께 쓴다.
+        """
+        rec.basket = EMPTY
+        rec.stage = rec.asked = rec.held = ""
+        rec.outbound_goal = None
+        rec.dispatch_failures = 0
+        rec.dispatch_retry_at = None
+        rec.dispatch_reason = ""
 
     # ---- tick마다 로봇별 진행 ----
     def step(self, robot) -> None:

@@ -1,6 +1,6 @@
 # 스프린트 6 C-05 설계: [수동 출고 완료] 주문·운영 관제 몫
 
-- 상태: 초안 2판 (2026-12-09, 검토자 확인 반영 · 11장 검토 의견 반영, 12장에 대응표). 2장은 사용자가 정함. "내 판단"으로 적은 것은 고칠 수 있음.
+- 상태: 초안 2판 (2026-12-09, 검토자 확인 반영 · 11장 검토 의견 반영, 12장에 대응표. 2026-12-10 최종 리뷰 반영: 3-1 표 마지막 줄에 출고 호출 기록 비움). 2장은 사용자가 정함. "내 판단"으로 적은 것은 고칠 수 있음.
 - 근거: `reports/스프린트_6회차/주문-운영-로드맵.md` C-05 · 4-2 줄 C, fleet 개발 요청(사람용) 14판 RQ-F8 · F-15 · F-21, P0 설계(`2026-12-08-sprint6-p0-contract-1.7-design.md`), Q-11 결정(2026-12-07).
 - 기준: fleet 몫은 팀 `dev` `846e985`(#44 RQ-F8). 지금 `dev`는 `e175296`(#52 ~ #56 도킹 · 시뮬 · 시험 안정화 · RQ-F4 모드 거절 · F-25 ①, 2026-12-10 이 브랜치에 합침)이고 `orders/` · `report_queue.py` · 브리지는 그 사이 바뀌지 않음. 주문 코어 · 브리지 · 웹은 `feat/sprint6-order-manage` `b1a1e53`(C-04 · C-03 끝).
 - 크기: 중간 ~ 큼 (주문 코어 · `report_queue` · fleet 노드 연결 몇 줄 · 브리지 · DB CHECK · 관리자 화면 · 문서). **contract · 메시지 형 변경 없음** (`/fleet/manual_ship` `RobotCommand`, `MANUAL_SHIP_DONE`은 1.7에 있음).
@@ -51,7 +51,7 @@ fleet `FleetManager.on_manual_ship`이 위치(출고 도크 · 출고 대기 노
 | 실은 건 있음, 단계가 교환 대기 · 교환 중(운반 중) 또는 보류 | 결과 = 교환 출고와 같은 규칙(`PARTIAL if missing or aborted or forced else SHIPPED`). `_report_final(robot, 결과, …)`로 끝 보고. 보류면 보류 기록도 지움(`_report_final`이 함). 그 Pode를 승인 대기(`_manual[robot] = (건, 결과)`)로 둠 | `(True, "", "<건> <결과>")` |
 | 실은 건 있음, 단계가 담는 중 등 출고 쪽이 아닌 단계 | 아무것도 안 함(fleet 위치 확인이 먼저 막지만 주문 코어도 지킴) | `(False, ORDER_STATE, …)` |
 | 실은 건 없음, 마지막 끝 보고가 승인 전(경우 3에서 브리지 답이 아직 안 옴) | 끝 보고를 새로 만들지 않음. 바구니 `EMPTY`, 단계 · 팔 물음 · `held` 비움. 승인 대기(`_manual[robot] = (마지막 끝 보고의 건, 결과)`)로 두고 그 끝 보고의 승인을 기다림 | `(True, "", "<건> <결과> pending")` |
-| 실은 건 없음, 마지막 끝 보고가 승인됨 또는 없음(경우 3) | 바구니 `EMPTY`, 단계 · 팔 물음 · **보류 표시(`held`)** 비움(교환 실패가 한도를 넘으면 `ArmFault`로 `held = ARM_FAULT`가 남아 있음), `ManualShipReleaseCmd(robot, "", "")`를 바로 냄 | `(True, "", "no order")` |
+| 실은 건 없음, 마지막 끝 보고가 승인됨 또는 없음(경우 3) | 바구니 `EMPTY`, 단계 · 팔 물음 · **보류 표시(`held`)** 비움(교환 실패가 한도를 넘으면 `ArmFault`로 `held = ARM_FAULT`가 남아 있음). 승인 뒤 풀기(3-2)와 같이 출고 호출 기록(`outbound_goal` · `dispatch_failures` · `dispatch_retry_at` · `dispatch_reason`)도 비움(풀기가 거둔 출고 호출의 `CANCELED`를 실패로 세어 `DISPATCH_RETRY`로 다시 부르지 않게). `ManualShipReleaseCmd(robot, "", "")`를 바로 냄 | `(True, "", "no order")` |
 
 - 승인 대기 Pode는 바구니가 `EMPTY`여도(위 표 마지막 두 줄) 새 운반 건을 받지 않습니다. 주문 코어 `_can_bind`가 `_manual`을 검사하기 때문입니다(`not self._is_manual(rec)`).
 - **로봇마다 마지막 끝 보고** `_last_final[robot] = (order_id, 결과, acked)`(이름은 내 판단): `_report_final`이 끝 보고를 낼 때 `acked=False`로 적고, 4-1 표에서 "Pode 풂"인 답이 오면 `acked=True`. 보통 출고 흐름은 이 기록을 읽지 않음. fleet 재시작 때 되살리지 않음(RQ-F1).
