@@ -133,3 +133,65 @@
 |---|---|---|
 | 작업 스레드가 `halt`를 본 뒤 강제 ERROR가 들어오고, 스레드가 `_error_until == inf`를 읽은 바로 뒤 강제 값 지우기(CLEAR)와 `fault_resolved`까지 처리되면 `_forced_err`가 비어 ARM_FAULT로 끝난다 | [확정] 논리로는 맞음. 강제 ERROR · CLEAR · fault_resolved 세 서비스 호출이 인접한 두 줄 사이에 모두 들어가야 하므로 실제로는 거의 나지 않는다. 재현 시험은 만들지 않았다 | 같은 변경의 고침 · 검토 세 번째라 전역 규칙대로 더 고치지 않고 사용자에게 묻는다. 고칠 방안: `halt`와 `_error_until`을 `_state_lock` 한 구간에서 같이 읽는다. 강제 ERROR는 같은 잠금 안에서 `halt`를 세우고 `halt`는 지워지지 않으므로, 잠금 안에서 본 `halt`가 서 있으면 CANCELED, 아니면 그때의 `_error_until`로 판단한다 |
 | 2회차 새 시험은 작업 스레드 함수를 바로 불러 `halt` 설정과 최종 CANCELED는 보지 않는다 | 시험의 범위 지적 | 끝까지의 결과(CANCELED, 집지 않음)는 `test_a_fill_sent_during_a_forced_error_ends_canceled_without_picking`이 본다. 고치지 않음 |
+
+## 2. 결과 (세 번째 판 차례, 12-10 11:49:43 ~ 13:36:26, 집 PC WSL)
+
+- 꺼낸 커밋: main `a3c92276`, team `e175296c`, merged `6b9d4842`(`results/2026-12-10/team_dev_sync/g2/env_*.txt`). 판 차례 전체가 무거운 실행 잠금 안에서 돌았다(보관자 11:49:21에 잡음, 차례 끝 13:36:26에 놓음).
+- 결과 요약: `results/2026-12-10/team_dev_sync/`(`chain.log`, `g2/` · `g3/` · `g4/`). 멈춘 두 차례의 차례 기록은 `aborted/`에 있고 판정에 쓰지 않는다.
+
+### 2.1 G1 빌드: 지킴
+
+| 트리 | 패키지 | rc |
+|---|---|---|
+| merged | 22 | 0 |
+| main | 22 | 0 |
+| team | 19 | 0 |
+
+### 2.2 G2 전체 시험: 지킴 (합친 트리에서만 실패 0)
+
+| 묶음 | merged | main | team |
+|---|---|---|---|
+| central | 40 | 40 | 40 |
+| fleet_core | 2243 (xfail 5) | 2193 (xfail 5) | 2156 (xfail 5) |
+| fleet_manager | 412 | 389 | 370 |
+| pode_fsm | 748 (건너뜀 6) | 747 (건너뜀 6) | 748 (건너뜀 6) |
+| pode_nav_config | 188 | 188 | 188 (건너뜀 2) |
+| pode 나머지 넷(avoidance · peer_obstacles · plan_keep · scan_filter) | 137 | 137 | 122 |
+| pode_compute_bench | 13 | 13 | 없음 |
+| fake_robots | 1324 (건너뜀 1, xfail 30) | 1265 (건너뜀 1, xfail 30) | 932 (건너뜀 3) |
+| fleet_gz_sim | 699 | 699 | 없음 |
+| tools/test | 545 (건너뜀 1) | 545 (건너뜀 1) | 없음 |
+| fpcr_bench · bridge_unit · storyboard · design | 21 · 25 · 32 · 11 | 21 · 25 · 32 · 11 | 없음 · 25 · 32 · 11 |
+| `test_robots.sh` | 통과 | 통과 | 통과 |
+| C++ gtest | 220 | 220 | 62 |
+| service_bridge | rc=4 | rc=4 | rc=4 |
+
+- 숫자는 통과 수다. 실패는 세 트리 모두 service_bridge 하나뿐이다: 이 PC의 WSL에 `psycopg`가 없어 `conftest.py`를 읽지 못한다(rc=4, 12-08과 같음). `compare.py`: main 6553개 · team 4701개 · merged 6686개, 합친 트리에서 한 번이라도 실패한 시험 1개(service_bridge, 세 트리 모두 실패 = BASE-ALSO), **합친 트리에서만 실패 0 → G2 PASS**. 합친 트리에서만 실패한 시험이 없어 다시 돌기(`rerun.sh`)는 하지 않았다.
+- `shared_lane_failure` 번갈아 3판씩(`g2/slf_alt.txt`): main 3/3, merged 3/3 통과.
+- 이름이 빠진 시험 [확정](`git log -S`로 추적):
+  - main에만 있고 merged에 없는 7개: 모두 팀 변경이 이름을 바꾸거나 동작 변경에 맞춰 대체한 것이다. `test_force_on_one_arm_needs_the_test_mode_and_shows_in_its_state` → 1.3절의 양팔 시험으로 바꿈. `test_with_the_mode_gate_a_fill_before_set_mode_aborts_with_mode_mismatch` → 팀 #56이 `test_by_default_a_fill_before_set_mode_aborts_with_mode_mismatch`로 바꿈. `test_the_contract_is_version_1_6` → `..._1_7`(contract 1.7). `test_a_fill_goes_at_once_while_the_system_mode_is_unknown` → 팀 `7e09c4b7`(RQ-F2: 모드 전 담기 보류)이 `test_a_fill_waits_while_the_system_mode_is_unknown`으로 대체. `test_node_wiring::test_nothing_is_asked_before_the_system_mode_comes` → 같은 커밋이 `test_nothing_is_asked_and_no_trip_goes_before_the_system_mode_comes`로 바꿈. `test_a_robot_that_refuses_the_mode_gets_no_new_trip` · `test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working` → 팀 판에서 `graph` 매개변수가 붙어 `[graph0]` 이름으로 돌고 통과했다.
+  - team에만 있고 merged에 없는 3개(`pode_nav_config`의 MPPI 비교 셋): 12-02에 팀 레포용으로 시뮬 파일 없이 고친 판이다. 개인 레포는 시뮬 파일을 쓰는 원래 판(`test_the_mppi_limits_match_the_goal_controller_isaac_and_gazebo` 등)을 갖고, `pode/pode_nav_config`는 병합 전 main과 차이가 없다.
+
+### 2.3 G3 팀 시나리오: 지킴 (19/19)
+
+- `tools/sim/run_scenarios.sh -j 3 -d 100`, 13:24:51 ~ 13:32:18, rc=0. `real_two_orders` · `real_three_orders`를 뺀 시나리오 19개가 모두 `scenario PASS`다(`g3/summary.txt`). 12-08은 11개였고, 늘어난 8개는 팀의 Dock 실패 둘(`dock_fail_isolation` · `dock_fail_retry`, S7-6)과 강제 입력 여섯(`force_arm_error` · `force_nav_fail_2` · `force_nav_fail_3` · `force_pode_error` · `force_swap_fail` · `force_unknown_key`, RQ-F4)이다(12-08 `g3/summary.txt`와 대조).
+- `force_pode_error` · `force_swap_fail`은 600 s(시간 상한)까지 돌았다. 두 시나리오의 `expect`가 `timed_out: true`(격리된 Pode · 출고 도크에 남은 Pode는 주차하지 않음)라 설계대로다.
+- 브리지가 둘인 상태(0.3절)로 돌았다. 대역(`board_trips_stub`)과 가짜 브리지가 모두 `/system/mode` TEST를 낸다.
+
+### 2.4 G4 Gazebo 1판: 지킴 (6/6)
+
+- `gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true gui:=false rviz:=none`, 13:32:19 시작(`g4/`).
+- 3대 IDLE, `START_POSE_SUSPECT` 0, `Error loading XML` 0, pode_fsm 죽음 0(셋 모두 깨끗이 끝남), 주문 8/8(출고 8, 부분 0, 보류 0, 222.2 s), 접촉 0(near 0, 가장 가까운 간격 0.207 m). 실시간 비 1.0이라 무효 규칙에 걸리지 않는다.
+
+### 2.5 판정과 병합
+
+- G1 ~ G4를 모두 지켰다. 0.2절대로 개인 `main`을 이 브랜치 끝으로 fast-forward하고 개인 레포(origin)에만 push한다. 팀 레포에는 push하지 않는다.
+- 병합에 넣지 않은 것(사용자 지시): 청소 · MPPI · 라티스 · rotate-safe 브랜치는 건드리지 않았다. `fix/ros-tests-slow-pc-2026-12-09`은 코드를 팀 #55 · #56 판으로 들이고 기록 문서만 살렸다(1.3절).
+
+## 3. 사용자 결정 거리
+
+1. 개인 시험 훅 아홉을 `/force` 키 표의 확장 키로 둘지(1.4절, Codex 1회차 넷째 지적). 지금은 팀 요청서 2-1의 "표에 없는 키는 NOT_FOUND"보다 넓다. 다른 길: 훅을 `/force`가 아닌 개인 시험 전용 서비스로 옮긴다.
+2. Codex 3회차가 짚은 좁은 경합(1.7절)을 고칠지. 강제 ERROR · CLEAR · fault_resolved가 작업 스레드의 인접한 두 줄 사이에 모두 들어올 때만 CANCELED 대신 ARM_FAULT가 된다. 고칠 방안은 1.7절에 적었다.
+3. 팀 `run_scenarios.sh`로 돌 때의 브리지 이중(0.3절). 개인 판 `pc.launch.py`에 `fake_bridge:=false`를 넘기도록 팀 스크립트를 바꿀지, 지금처럼 둘지.
+4. `mkdir` 잠금을 쓰는 옛 스크립트(12-08 `gz1.sh`, 12-02 `run_h4.sh`)를 `flock`으로 바꿀지(1.4절).
+5. 하트비트 정지 시험의 상한이 "첫 MOVING부터"로 바뀐 것(팀 #55, 1.5절)을 그대로 받을지. 요청 뒤 MOVING까지 늦어지는 회귀는 이 시험이 잡지 못한다.

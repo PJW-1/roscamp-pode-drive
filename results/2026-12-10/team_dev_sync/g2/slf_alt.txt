@@ -1,0 +1,7 @@
+main run 1 rc=0 1 passed in 56.35s
+merged run 1 rc=0 1 passed in 55.86s
+main run 2 rc=0 1 passed in 56.18s
+merged run 2 rc=0 1 passed in 59.53s
+main run 3 rc=0 1 passed in 58.91s
+merged run 3 rc=0 1 passed in 56.22s
+done
