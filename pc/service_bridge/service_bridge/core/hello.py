@@ -26,11 +26,18 @@ def apply_hello(pool: ConnectionPool, hello: HelloIn, deadline: float) -> HelloO
         log.error("Hello 반영 실패 (DB 오류): %s %s: %s", hello.node, hello.boot_id, e)
         return HelloOut(False, reason="DB_ERROR")
 
-    return run_tx_guarded(pool, lambda conn: _apply(conn, hello), deadline, on_error)
+    kind: list[str] = []  # _apply가 채운다: 처음 · 새 시작 · 다시 보냄
+
+    out = run_tx_guarded(pool, lambda conn: _apply(conn, hello, kind), deadline, on_error)
+    # 커밋된 뒤에만 한 줄 남긴다 (R-10: 브리지 로그에서 fleet 연결이 보이게)
+    if out.accepted and kind:
+        log.info("Hello 받음: %s boot_id=%s -> %s, epoch %d", hello.node, hello.boot_id,
+                 kind[-1], out.epoch)
+    return out
 
 
 # ---- epoch 정하기 ----
-def _apply(conn: psycopg.Connection, hello: HelloIn) -> HelloOut:
+def _apply(conn: psycopg.Connection, hello: HelloIn, kind: list[str]) -> HelloOut:
     # 세션 줄을 가장 먼저 잠가 Hello끼리 줄을 세운다.
     # 줄이 없으면 epoch 1로 만들고, 동시에 만든 쪽이 있으면 그 줄을 잠근다
     row = _lock_session(conn, hello.node)
@@ -41,6 +48,7 @@ def _apply(conn: psycopg.Connection, hello: HelloIn) -> HelloOut:
         ).fetchone()
         if inserted is not None:
             _hold_active(conn, inserted[0])
+            kind.append("첫 세션")
             return HelloOut(True, inserted[0])
         row = _lock_session(conn, hello.node)
     epoch, boot_id = row
@@ -48,6 +56,7 @@ def _apply(conn: psycopg.Connection, hello: HelloIn) -> HelloOut:
     # 같은 boot_id: 응답을 못 받아 다시 보낸 Hello(재연결). epoch를 올리면 그 뒤 보고가
     # 옛 epoch로 버려지므로 그대로 돌려준다 (F-06, TODO(Q-09))
     if boot_id == hello.boot_id:
+        kind.append("같은 boot_id 다시 보냄")
         return HelloOut(True, epoch)
 
     # 다른 boot_id: fleet이 새로 켜짐. 새 epoch
@@ -57,6 +66,7 @@ def _apply(conn: psycopg.Connection, hello: HelloIn) -> HelloOut:
         (new_epoch, hello.boot_id, hello.node))
     # 죽은 fleet이 몰던 진행 중 건 보류 (F-06)
     _hold_active(conn, new_epoch)
+    kind.append(f"새 세션 (이전 boot_id={boot_id}, epoch {epoch})")
     return HelloOut(True, new_epoch)
 
 

@@ -84,3 +84,16 @@ def test_order_that_turns_active_between_queries_is_locked_and_held(pool, conn, 
     for t in (t1, t2):
         assert trip_state(conn, t)[:3] == ("HELD", 2, 0)
         assert order_status(conn, t) == "HELD"
+
+
+def test_hello_logs_one_info_line_per_hello(pool, log_of):  # R-10
+    import logging
+    with log_of("service_bridge.core.hello", logging.INFO) as caplog:
+        apply_hello(pool, HelloIn("fleet", "b1"), D())
+        apply_hello(pool, HelloIn("fleet", "b1"), D())
+        apply_hello(pool, HelloIn("fleet", "b2"), D())
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Hello 받음")]
+    assert len(lines) == 3
+    assert "boot_id=b1 -> 첫 세션, epoch 1" in lines[0]
+    assert "boot_id=b1 -> 같은 boot_id 다시 보냄, epoch 1" in lines[1]
+    assert "boot_id=b2 -> 새 세션" in lines[2] and lines[2].endswith("epoch 2")
