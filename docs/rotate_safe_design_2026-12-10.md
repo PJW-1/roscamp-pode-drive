@@ -111,6 +111,7 @@
 | `rotate_guard_step_m` | 0.005 | 옮길 자리 찾기 간격 |
 | `rotate_guard_shift_max_m` | 0.20 | 옮길 자리 찾기 상한(앞뒤 각각). 끝 자리는 `arrival_tolerance_m − 0.05` = 0.10으로 더 줄인다. 단위 시험에서 `boxq_2`는 보수적 칸 모델로 칸 정렬 40가지 중 절반이 0.145~0.175 m를 물러나야 해서 0.10에서 0.20으로 올렸다 |
 | `rotate_guard_max_fixes` | 3 | 한 다리에서 옮기기 상한 |
+| `rotate_guard_aim_rad` | 0.20 | 옮기는 길(GO) 첫 방향이 몸 방향과 이보다 크게 다르면 먼저 제자리에서 돈다(17절) |
 | `ahead_all_legs` | false | B 켜기(`ahead_stop` · `ahead_footprint`와 함께) |
 | `guard_skip_ids` | `W O P-1 P-2 P-3` | A · B를 끄는 목표 이름 |
 
@@ -187,3 +188,9 @@
 - 고치지 않은 것: 속도(odom)가 끊겨 마지막 값이 남는 경우는 따로 보지 않는다. 기존 물러나기 · 넘겨받기의 멈춤 판정(`_motion_ended`)과 같은 가정이고, 자세가 끊기면 goal을 끝낸다(`NAV_ABORTED`).
 - 고치지 않은 것: HOLD에서 `block_clear_s`마다 다시 계획하는 것은 그대로 둔다. 다시 계획이 곧 다시 검사이고(회전 영역이 비었을 때만 이어 감), 옮기기 횟수는 `rotate_guard_max_fixes`로 묶인다.
 
+## 17. Gazebo 판 뒤 고침: GO 앞 제자리 돌기(AIM) (12-10 오후, 사용자 결정)
+
+- 까닭: 1회차 판 `cartq_new_1`에서 회전 안전이 꺾는 점 앞으로 옮기는 GO 길을 보냈다. 이 길은 로봇 자리에서 남은 계획을 따라가는데, 첫 방향이 몸 방향과 0.96 rad 달랐다. RPP는 `rotate_to_heading_min_angle`(0.70) 아래로 줄 때까지만 제자리에서 돌고 그 뒤로는 돌며 나아가므로 호를 그렸다. 로봇은 계획 길(카트와 참 몸 틈 32 mm)보다 약 4 cm 카트 쪽으로 붙어 −1.4 mm 닿았다. GO 길 감시는 몸이 길 위에 길 방향으로 있다고 보므로 이 호를 보지 못했다(`results/2026-12-10/rotate_safe_gz/README.md` 3절).
+- 고침: `_plan_ahead`가 만든 GO 길의 첫 방향과 몸 방향 차이가 `rotate_guard_aim_rad`보다 크면, 먼저 그 자리에서 회전 영역(`turn`)을 본다. 걸리면 서서 BLOCKED(`why=aim_blocked`)이다. 비면 한 자세 경로(방향 고정)로 돌고(AIM 단계), 도는 동안 남은 회전 영역을 감시한다. 다 돌면 GO 길을 보낸다. AIM은 옮기기 횟수(`rotate_guard_max_fixes`)에 세지 않는다(뒤의 GO가 센다).
+- 고치지 않은 것: AIM 뒤 남는 방향 차이(목표 확인 0.12 rad 안)와 GO 길 중간 꺾임에서 RPP가 안쪽으로 붙는 것. 두 경우 모두 호가 0.96 rad 출발보다 훨씬 작다고 보았으나 재지는 않았다 [추측].
+- 1회차 `tfix`의 거짓 BLOCKED(W 북쪽 길, 회전 안전이 동쪽 벽 안쪽 칸에 걸린다고 봄)은 이 고침과 다른 결함이다. 사용자 결정 전에는 고치지 않는다.

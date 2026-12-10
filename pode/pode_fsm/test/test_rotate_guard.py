@@ -384,3 +384,68 @@ def test_no_costmap_note_names_the_goal_that_was_checked():
     fsm.move("g2", 0.15, "E-2", (*far, -0.37), [BOXQ5[:2], far], BOXQ5)
     notes = logs(tick(fsm, 0.2, BOXQ5, CLEAR, DRIVING), "no_costmap")
     assert "ROTATE_GUARD kind=no_costmap leg=E-1" in notes
+
+
+# ---- GO 길 첫 방향이 몸 방향과 크게 다르면 먼저 제자리에서 돈다(12-10 cartq_new_1) ----
+def r3_skewed(yaw_off):
+    """test_r3 장면에서 선 자세의 방향만 길에서 yaw_off 어긋남(cartq_new_1은 0.96 rad)."""
+    start = (1.30, 0.20, math.pi / 2)
+    target = (1.30, 0.53, math.pi)
+    cart = seen([CART])
+    fsm = fsm_at(start, cart, **ON)
+    [leg] = paths(fsm.move("g", 0.1, "clean_start_9", target, [start[:2], target[:2]], start))
+    near = (1.30, 0.30, math.pi / 2 + yaw_off)
+    cmds = tick(fsm, 1.0, near, cart, speed=DRIVING)
+    assert logs(cmds, "kind=blocked site=R3")
+    assert not real(fsm.nav_result(leg.seq, "canceled", 1.15, near, cart))
+    return fsm, near, cart, target
+
+
+def turn_hit_at(base, spot):
+    """base와 같되, spot에서 제자리로 도는 질의만 걸리는 costmap."""
+    def sweep(op, x, y, a=0.0, b=0.0, margin=0.0, extra=0.0, centre=False, side=0.0):
+        if op == "turn" and math.dist((x, y), spot) < 1e-6:
+            return (x + 0.07, y)
+        return base.sweep(op, x, y, a, b, margin, extra, centre, side)
+    return CostmapQuery(base, base.lethal_in, sweep)
+
+
+def test_go_path_far_off_the_heading_aims_in_place_first_then_goes():
+    fsm, near, cart, target = r3_skewed(0.96)
+    [aim] = paths(tick(fsm, 1.2, near, cart))
+    assert len(aim.poses) == 1 and not aim.free_heading and not aim.reverse
+    assert math.dist(aim.poses[0][:2], near[:2]) < 1e-9 and abs(aim.poses[0][2] - math.pi / 2) < 1e-6
+    here = (near[0], near[1], math.pi / 2)
+    [go] = paths(real(fsm.nav_result(aim.seq, "succeeded", 2.0, here, cart)))
+    assert go.free_heading and not go.reverse and len(go.poses) > 1
+    stop_at = go.poses[-1]
+    assert stop_at[1] < target[1] and target[1] - stop_at[1] <= 0.10 + 1e-6
+    end = (stop_at[0], stop_at[1], math.pi / 2)
+    [turn] = paths(real(fsm.nav_result(go.seq, "succeeded", 4.0, end, cart)))
+    assert len(turn.poses) == 1 and abs(turn.poses[0][2] - math.pi) < 1e-9
+    done = real(fsm.nav_result(turn.seq, "succeeded", 6.0, (end[0], end[1], math.pi), cart))
+    assert [c for c in done if isinstance(c, Finish)] == [Finish("g", True, "")]
+
+
+def test_go_path_close_to_the_heading_goes_without_aiming():
+    fsm, near, cart, _ = r3_skewed(0.10)
+    [go] = paths(tick(fsm, 1.2, near, cart))
+    assert go.free_heading and len(go.poses) > 1
+
+
+def test_aim_turn_into_something_holds_blocked():
+    fsm, near, cart, _ = r3_skewed(0.96)
+    cmds = tick(fsm, 1.2, near, turn_hit_at(cart, near[:2]))
+    assert not paths(cmds) and logs(cmds, "why=aim_blocked")
+    assert fsm.state() == BLOCKED
+
+
+def test_aim_turn_is_watched_and_holds_on_a_new_obstacle():
+    fsm, near, cart, _ = r3_skewed(0.96)
+    [aim] = paths(tick(fsm, 1.2, near, cart))
+    mid = (near[0], near[1], near[2] - 0.3)
+    cmds = tick(fsm, 1.3, mid, turn_hit_at(cart, near[:2]), speed=(0.0, -0.5))
+    assert any(isinstance(c, CancelNav) for c in cmds) and logs(cmds, "why=aim_blocked")
+    assert fsm.state() == BLOCKED
+    # 늦게 온 돌기 성공은 HOLD를 풀지 못한다
+    assert not paths(real(fsm.nav_result(aim.seq, "succeeded", 1.4, mid, cart)))

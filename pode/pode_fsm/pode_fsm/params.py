@@ -53,6 +53,10 @@ class FsmParams:
     rotate_guard_step_m: float = 0.005  # 옮길 자리 찾기 간격
     rotate_guard_shift_max_m: float = 0.20  # 옮길 자리 찾기 상한(앞뒤 각각)
     rotate_guard_max_fixes: int = 3  # 한 다리에서 옮기기 상한
+    # 옮기는 길(GO) 첫 방향이 몸 방향과 이보다 크게 다르면 먼저 제자리에서 돈다. RPP는
+    # rotate_to_heading_min_angle(0.70) 아래에서는 돌며 나아가 호를 그린다(12-10 cartq_new_1: 0.96 rad 차이로
+    # 길보다 4 cm 카트 쪽으로 붙어 닿음)
+    rotate_guard_aim_rad: float = 0.20
     guard_skip_ids: str = "W O P-1 P-2 P-3"  # 회전 안전과 넓힌 앞길 검사를 끄는 목표(일부러 붙는 다리)
     path_step_m: float = 0.05
     turn_radius_m: float = 0.10

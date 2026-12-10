@@ -15,6 +15,7 @@ from pode_fsm.results import IDLE, Finish
 from pode_fsm.sweep import Site, Spot, _carrot, find_spot, turn_sites
 
 STOP, GO, TURN, HOLD = "stop", "go", "turn", "hold"
+AIM = "aim"  # GO 길 첫 방향으로 제자리에서 돌기(GO 앞)
 _PASS_M = 0.02  # 회전 자리를 이만큼 지나면 본 것으로 친다
 _NO_PLAN_S = 2.0  # Nav2 goal을 보낸 뒤 이만큼 계획이 없으면 기록(no_plan)
 _PLAN_END_M = 0.10  # 받은 계획의 끝이 goal에서 이만큼 안이어야 그 goal의 계획으로 받는다
@@ -35,6 +36,8 @@ class TurnFix:
     way_yaw: float | None = None  # 그 길에서 몸 방향(None이면 길 방향)
     way_side: float = 1.0  # 가는 쪽(+1 앞, -1 뒤)
     turn_to: float | None = None  # 앞 자리(corner · end)에서 돌 방향
+    aim_to: float | None = None  # AIM: GO 길 첫 방향
+    go_next: tuple | None = None  # AIM 뒤 보낼 GO 길 (poses, 길이)
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
 
@@ -219,7 +222,7 @@ class RotateGuard:
             if now - fx.phase_since > 3.0 * wait:
                 return self._hold_fix(g, now, pose, "not_stopped")
             return []
-        if fx.phase in (GO, TURN):
+        if fx.phase in (GO, TURN, AIM):
             if now - fx.phase_since > fx.allowance:
                 return self._hold_fix(g, now, pose, f"{fx.phase}_timeout")
             hit = self._fix_way_hit(fx, pose)
@@ -240,6 +243,8 @@ class RotateGuard:
         x, y, yaw = (float(v) for v in pose[:3])
         if fx.phase == TURN:
             return None if fx.turn_to is None else self._sweep("turn", x, y, yaw, fx.turn_to)
+        if fx.phase == AIM:
+            return None if fx.aim_to is None else self._sweep("turn", x, y, yaw, fx.aim_to)
         line = fx.way
         if line is None or line.length <= 0.0:
             return None
@@ -438,8 +443,25 @@ class RotateGuard:
         fx.way, fx.way_yaw, fx.way_side = Polyline(pts), None, 1.0
         poses = poses_along(pts, st.u, self.p.path_step_m)
         length = Polyline(pts).length
-        return [log] + self._send_fix_path(g, now, poses, reverse=False, free_heading=True,
-                                           phase=GO, allowance=length / 0.03 + 8.0)
+        return [log] + self._aim_or_go(g, now, pose, poses, length)
+
+    def _aim_or_go(self, g, now: float, pose, poses, length: float) -> list:
+        """GO 길 첫 방향이 몸 방향과 크게 다르면 먼저 그 자리에서 회전 영역을 보고 돈다(AIM).
+        RPP는 rotate_to_heading_min_angle 아래에서 돌며 나아가 호를 그리고, GO 길 감시는 몸이 길 위에 있다고 본다."""
+        fx = g.fix
+        x, y, yaw = (float(v) for v in pose[:3])
+        head = fx.way.heading_at(0.0)
+        diff = abs(math.remainder(head - yaw, math.tau))
+        if diff > self.p.rotate_guard_aim_rad:
+            hit = self._sweep("turn", x, y, yaw, head)
+            if self._hit(hit):
+                fx.hit = hit
+                return self._hold_fix(g, now, pose, "aim_blocked")
+            fx.aim_to, fx.go_next = head, (poses, length)
+            return self._send_fix_path(g, now, [(x, y, head)], reverse=False, free_heading=False,
+                                       phase=AIM, allowance=diff / 0.5 + 6.0)
+        return self._send_fix_path(g, now, poses, reverse=False, free_heading=True,
+                                   phase=GO, allowance=length / 0.03 + 8.0)
 
     # ---- 옮기기 경로 보내기와 결과 ----
     def _send_fix_path(self, g, now: float, poses, reverse: bool, free_heading: bool, phase: str,
@@ -459,6 +481,11 @@ class RotateGuard:
         fx = g.fix
         if outcome != "succeeded" or pose is None:
             return self._hold_fix(g, now, pose, f"{fx.phase}_{outcome}")
+        if fx.phase == AIM:
+            poses, length = fx.go_next
+            fx.aim_to, fx.go_next = None, None
+            return self._send_fix_path(g, now, poses, reverse=False, free_heading=True,
+                                       phase=GO, allowance=length / 0.03 + 8.0)
         if fx.phase == GO:
             if fx.kind in ("start", "nav_start"):
                 return self._resume_fix(g, now, pose)
@@ -508,6 +535,7 @@ class RotateGuard:
         first = not fx.held
         # 보낸 옮기기 경로는 버린다: 늦게 온 그 결과(성공 포함)가 HOLD를 풀지 못하게
         fx.phase, fx.phase_since, fx.held, fx.seq = HOLD, now, True, -1
+        fx.aim_to, fx.go_next = None, None
         cmds: list = []
         if first:
             cmds.append(self._glog(g, "no_spot", fx.site, f"why={why} at={_xy(pose)}"))

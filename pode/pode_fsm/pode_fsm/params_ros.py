@@ -23,7 +23,7 @@ _FLOAT_PARAMS = (
     "rotate_guard_margin_m", "rotate_guard_extra_rad", "rotate_guard_min_rad",
     "rotate_guard_nav_min_rad", "rotate_guard_goal_yaw_rad", "rotate_guard_lookahead_min_m",
     "rotate_guard_lookahead_max_m", "rotate_guard_look_m", "rotate_guard_step_m",
-    "rotate_guard_shift_max_m")
+    "rotate_guard_shift_max_m", "rotate_guard_aim_rad")
 _INT_PARAMS = ("recovery_attempts", "follow_resend_max", "rotate_guard_max_fixes")
 _ORDER_PARAMS = ("join_m", "pass_m")
 
