@@ -187,3 +187,51 @@ def test_watchers_stay_in_run_group():
     src = SCRIPT.read_text()
     assert re.search(r"timeout --foreground -s INT .+? ros2 topic echo --once", src)
     assert 'stop_watches "${pids[@]}"' in src
+
+
+# ---- 시작 판정 표식: 한 TAG에 한 판, 이 판에서 본 것만 ----
+def _fake_robot(tmp_path):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    for tool in ("ssh", "scp", "ros2", "ss"):
+        (fake / tool).write_text(f'#!/bin/bash\necho "{tool} $*" >> "{tmp_path}/calls.log"\nexit 0\n')
+        (fake / tool).chmod(0o755)
+    return {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "OUT_DIR": str(tmp_path / "runs"),
+            "TAG": "dup"}
+
+
+def test_old_marks_refuse_a_rerun_with_the_same_tag(tmp_path):
+    for mark in ("idle_dup.txt", "launch_dup.txt"):
+        case = tmp_path / mark.split(".")[0]
+        case.mkdir()
+        env = _fake_robot(case)
+        (case / "runs").mkdir()
+        (case / "runs" / mark).write_text("old\n")
+        run = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
+        assert run.returncode == 1, run.stdout + run.stderr
+        assert "이미 있다" in run.stdout and mark in run.stdout
+        assert not (case / "calls.log").exists()
+
+
+def test_idle_mark_is_written_after_the_stack_check_and_before_driving():
+    src = SCRIPT.read_text()
+    check = src.index('  check_stack\n  date +%T > "$idle_mark"\n')
+    drive = src.index('select_ctl "$RPP"\nleg 0 ')
+    assert check < drive
+
+
+def test_launch_mark_names_only_a_new_launch_log_of_this_run():
+    src = SCRIPT.read_text()
+    before = src.index("launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1')")
+    launched = src.index("\nlaunched=1\n")
+    start = src.index('rs "MPPI_A3=1 ./start.sh')
+    assert before < launched < start
+    body = src[src.index("cleanup() {"):src.index("trap cleanup EXIT")]
+    assert '[ "$launched" = 1 ] && [ "$launch" != "$launch_before" ]' in body
+    assert body.index("scp") < body.index('> "$launch_mark"')
+
+
+def test_dry_run_leaves_no_marks():
+    _, lines = _dry()
+    assert not any("idle_" in ln or "launch_dup" in ln for ln in lines)
+    assert not list((HERE.parent / "runs").glob("idle_*")) if (HERE.parent / "runs").exists() else True

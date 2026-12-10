@@ -29,6 +29,9 @@ runs=${OUT_DIR:-$plan/runs}
 [ "$PC_SIM" = 1 ] && { runs=${OUT_DIR:?PC_SIM=1 needs OUT_DIR}; RVIZ=0; }
 log="$runs/run_$TAG.log"
 legs="$runs/legs_$TAG.csv"
+# 시작 판정 표식(실행서 7.5.4): IDLE을 본 시각, 이 판에서 가져온 새 launch 로그 경로
+idle_mark="$runs/idle_$TAG.txt"
+launch_mark="$runs/launch_$TAG.txt"
 
 A3=FollowPathMPPI_G_settle_A3
 RPP=FollowPathGoal
@@ -104,6 +107,8 @@ pause() { dry || sleep "$1"; }
 
 # ---- 끝낼 때 (Ctrl+C, 실패 포함) ----
 started=0
+launched=0
+launch_before=
 cleanup() {
   trap - EXIT
   trap '' INT TERM
@@ -135,6 +140,13 @@ cleanup() {
   pc setsid -w scp -q "${SSH_OPTS[@]}" -r "$R:nav2fleet_real/bags/$TAG" "$out/"
   pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" \
     "$R:nav2fleet_real/$launch" "$out/"
+  if ! dry; then
+    if [ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ -s "$out/$(basename "$launch")" ]; then
+      echo "$out/$(basename "$launch")" > "$launch_mark"
+    else
+      say "!!! 이 판의 새 launch 로그가 없다(start.sh 전에 멈췄거나 못 가져옴). 시작 판정은 손으로 한다 !!!"
+    fi
+  fi
   close_master
   say "가져온 곳: $out ($(basename "$launch"))"
   say "== 기록만(판정 밖, criteria.md): A3 계산 시간"
@@ -145,7 +157,9 @@ trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 시작 전 확인: 맨 처음 온도. 넘으면 아무것도 띄우지 않고 2 ----
 if ! dry && ! sim; then
-  [ ! -e "$out/$TAG" ] && [ ! -e "$legs" ] || die "PC에 $out/$TAG 또는 $legs가 이미 있다. TAG를 바꾼다"
+  for f in "$out/$TAG" "$legs" "$idle_mark" "$launch_mark"; do
+    [ ! -e "$f" ] || die "PC에 $f가 이미 있다. TAG를 바꾼다"
+  done
   mkdir -p "$runs"
 fi
 sim && { [ ! -e "$legs" ] || die "$legs가 이미 있다. TAG를 바꾼다"; mkdir -p "$runs"; }
@@ -244,6 +258,8 @@ rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv -
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
 
 # ---- 띄우기 ----
+dry || launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1')
+launched=1
 rs "MPPI_A3=1 ./start.sh $NS ${PX[P-1]} ${PY[P-1]} 1.5708 $SPEED" || die "start.sh 실패"
 if [ "$RVIZ" = 1 ]; then
   if dry; then echo "[pc] RVIZ_MPPI=1 $REPO/tools/real_pode/rviz_pc.sh $NS &"
@@ -282,6 +298,7 @@ else
   done
   [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
   check_stack
+  date +%T > "$idle_mark"
   say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
 fi
 
