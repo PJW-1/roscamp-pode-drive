@@ -8,7 +8,8 @@
 #   flock ~/ros2camp/.heavy_run.lock env HEAVY_LOCK_HELD=1 BUILD_DIR=<install> bash run_all.sh
 # 환경 변수: BUILD_DIR(꼭), R(기본 ~/gz_runs/ngc1211), N(기본 3), SCENES(기본 "g4 h4 lap cart"),
 #   SRC_ROOT · GZ_CHECK_INSTALL(cart 설치 확인), CODE(run_meta에 적을 커밋), HEAVY_LOCK, W6_ENV
-# 장면 하나가 설정 · precheck · 가드로 멈추면(끝 코드 1 · 2) 큐를 멈춘다. 판정 결과(합격 · 불합격 · 판정 못 함)는 큐를 멈추지 않는다.
+# 장면 하나가 설정 · precheck · 가드로 멈추거나(끝 코드 1 · 2) 판정 못 함으로 끝나면(3) 큐를 멈춘다. 그 밖에는 regress.py로
+# 장면을 판정해 원래 기준 불합격(4) · 판정 불가(3)면 멈추고, 시간 · 덮음 허용 범위만 넘으면(5) 다음 장면으로 간다.
 # 끝에 summary.py가 R/summary.md(네 장면 판 결과와 기존 값)를 쓴다. 기록 R/run_all.log, 다 돈 큐는 R/QUEUE_DONE.
 S=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
@@ -40,8 +41,9 @@ for s in $SCENES; do
   gz_guard_post >> "$LOG" 2>&1
   say "scene $s end rc=$rc"
   RCS="$RCS $s=$rc"
-  if [ "$rc" = 1 ] || [ "$rc" = 2 ] || [ -e "$GZ_GUARD_DIR/STOP" ]; then
-    say "scene $s could not run (rc=$rc) or guard STOP: stop the queue"
+  # 끝 코드 3은 장면 실행기가 판정 못 함(무효 판 세 번 · 끝나지 않은 launch 등)으로 끝난 것이다: 남은 판정 파일로 넘어가지 않는다
+  if [ "$rc" = 1 ] || [ "$rc" = 2 ] || [ "$rc" = 3 ] || [ -e "$GZ_GUARD_DIR/STOP" ]; then
+    say "scene $s could not run or is undetermined (rc=$rc) or guard STOP: stop the queue"
     python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
     exit 3
   fi

@@ -13,14 +13,14 @@ R=${R:-$HOME/gz_runs/ngc1211}
 HEAVY_LOCK=${HEAVY_LOCK:-$HOME/ros2camp/.heavy_run.lock}
 W6_ENV=${W6_ENV:-/mnt/c/Users/pjw/ros2camp/wt/w6_env.sh}
 export R HEAVY_LOCK W6_ENV
+# shellcheck disable=SC1091
+. "$NGC_DIR/heavy_lock.sh"
 
-# 무거운 작업 잠금이 바깥에서 쥐어져 있는가. flock -n이 잡히면(아무도 안 쥠) 멈춘다. 잡혔으면 바로 놓인다
+# 무거운 작업 잠금을 바깥 flock $HEAVY_LOCK ...이 잠근 fd(물려받음)로 쥐고 있는가(heavy_lock.sh). 남이 쥔 잠금이나 바깥 flock 없음이면 멈춘다
 heavy_check() {
   [ "${HEAVY_LOCK_HELD:-}" = 1 ] || { echo "HEAVY_LOCK_HELD=1 is not set: run inside flock $HEAVY_LOCK"; return 1; }
   [ -f "$HEAVY_LOCK" ] || { echo "no lock file $HEAVY_LOCK"; return 1; }
-  if flock -n "$HEAVY_LOCK" true; then
-    echo "$HEAVY_LOCK is not held: take it outside first (flock $HEAVY_LOCK ...)"; return 1
-  fi
+  heavy_lock_mine "$HEAVY_LOCK" || { echo "$HEAVY_LOCK is not held through this run's flock fd (no outer flock, or another job holds it)"; return 1; }
 }
 
 need_build() {
@@ -56,3 +56,12 @@ guard_on() {
 precheck() { bash "$NGC_DIR/lap/precheck.sh" "$1"; }
 
 say() { echo "$(date '+%F %T') $*" | tee -a "${LOG:-/dev/null}"; }
+
+# move_aside <판 폴더> <꼬리>: 판 폴더를 <판 폴더>.<꼬리>_<시각>으로 옮긴다. 그 이름이 이미 있거나 옮기기에 실패하면 1
+# (mv가 있는 폴더 안으로 옮기거나, 옮기지 못한 폴더를 다음 시도가 지우지 않게)
+move_aside() {
+  local dest
+  dest="$1.$2_$(date +%m%d_%H%M%S)"
+  [ -e "$dest" ] && { echo "move_aside: $dest exists"; return 1; }
+  mv -T "$1" "$dest"
+}

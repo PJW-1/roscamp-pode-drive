@@ -3,7 +3,7 @@
 # 바꾼 것(경로 · 도메인 · 잠금만, 판정 · 재시도 · 메모리 규칙은 그대로):
 #   - BUILD_DIR는 꼭 준다(기본값 없음), DOMAIN 기본 78(70 ~ 79만), gz.lock 기본 ~/gz_runs/ngc1211/lap/gz.lock
 #   - 무거운 작업 잠금을 잡지 않는다: 부르는 사람이 바깥에서 flock으로 쥐고 HEAVY_LOCK_HELD=1을 준다.
-#     heavy_take는 그것이 쥐어져 있는지 flock -n으로 확인만 하고, 아니면 멈춘다. heavy_release는 남은 gz sim만 기다린다
+#     heavy_take는 바깥 flock이 잠근 fd(물려받음)로 쥐고 있는지 확인만 하고, 아니면 멈춘다. heavy_release는 남은 gz sim만 기다린다
 #   - 판 뒤 정리에 gz_guard_post(../gz_guard.sh, GZ_CHAIN이 있을 때)를 더했다: 이 사슬의 남은 판 프로세스를 정리
 # 12-09 학원 PC 판(results/2026-12-09/cleaner_simplify_gz/scripts/gzrun_lib.sh)을 집 PC(Windows + WSL2 Ubuntu 24.04)로 옮겼다.
 # 경로만 환경 변수로 바꾸고 기본값을 집 PC 값으로 했다. 판정 규칙과 재시도 · 멈춤 규칙은 그대로다.
@@ -23,6 +23,13 @@ A=${A:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 # 판 뒤 정리용 메모리 안전장치(GZ_CHAIN이 없으면 gz_guard_post는 아무것도 하지 않는다)
 # shellcheck disable=SC1091
 . "$(dirname "${BASH_SOURCE[0]}")/../gz_guard.sh"
+# shellcheck disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/../heavy_lock.sh"
+# 혼자 돌릴 때(run_all.sh 밖)도 판 뒤 정리가 돌게 사슬 표지를 정한다
+if [ -z "${GZ_CHAIN:-}" ] || [ -z "${GZ_GUARD_DIR:-}" ]; then
+  export GZ_CHAIN=${GZ_CHAIN:-ngc1211_lap_$$} GZ_GUARD_DIR=${GZ_GUARD_DIR:-${R:-$HOME/gz_runs/ngc1211/lap}/guard}
+  mkdir -p "$GZ_GUARD_DIR"
+fi
 BUILD_DIR=${BUILD_DIR:-}
 DOMAIN=${DOMAIN:-78}
 LOCK=${GZ_LOCK:-$HOME/gz_runs/ngc1211/lap/gz.lock}
@@ -74,13 +81,13 @@ setup_env() {
   export GZ_PARTITION GZ_IP
 }
 
-# 무거운 작업 잠금(HEAVY_LOCK): 부르는 사람이 바깥에서 flock으로 쥔다(HEAVY_LOCK_HELD=1). 여기서는 잡지 않고 쥐어져 있는지만 본다:
-# 파일이 있고, flock -n이 실패해야(남이 쥠) 한다. flock -n이 잡히면 아무도 안 쥔 것이므로 바로 놓고 멈춘다
+# 무거운 작업 잠금(HEAVY_LOCK): 부르는 사람이 바깥에서 flock으로 쥔다(HEAVY_LOCK_HELD=1). 여기서는 새로 잡지 않고, 바깥 flock이
+# 잠근 fd(물려받음)로 쥐고 있는지 본다(../heavy_lock.sh). 남이 쥐었거나 바깥 flock이 없으면 멈춘다
 heavy_take() {
   [ -n "$HEAVY_LOCK" ] || return 0
   [ "${HEAVY_LOCK_HELD:-}" = 1 ] || { log "[$KIND] HEAVY_LOCK_HELD=1 is not set: run inside flock $HEAVY_LOCK"; return 1; }
   [ -f "$HEAVY_LOCK" ] || { log "[$KIND] no lock file $HEAVY_LOCK"; return 1; }
-  if flock -n "$HEAVY_LOCK" true; then log "[$KIND] $HEAVY_LOCK is not held: take it outside first"; return 1; fi
+  heavy_lock_mine "$HEAVY_LOCK" || { log "[$KIND] $HEAVY_LOCK is not held through this run's flock fd (no outer flock, or another job)"; return 1; }
   log "[$KIND] heavy lock is held outside $(date +%T)"
 }
 heavy_release() {
@@ -230,7 +237,11 @@ one() {
   stop_group $wpid; stop_group $bpid; stop_group $lpid
   wpid=""; bpid=""; lpid=""
   sleep 3
-  gz_guard_post >> "$R/wrapper.log" 2>&1
+  # 정리가 실패하면(남은 프로세스가 KILL에도 살아남음) 가드가 STOP을 쓴다: 다음 판을 시작하지 않게 STOP_ALL도 쓴다
+  # 이 판도 끝난 것으로 치지 않는다(1 = 설정 실패로 다뤄 다음 시도가 STOP_ALL에서 멈춤)
+  if ! gz_guard_post >> "$R/wrapper.log" 2>&1; then
+    echo "guard post failed after $n" > "$R/STOP_ALL"; log "[$n] guard post failed: stop"; return 1
+  fi
   ps -eo pid,pgid,args | grep -E "gz sim|ros2 launch|ros2 bag|controller_server|component_container|parameter_bridge" \
     | grep -v grep >> "$out/leftover_ps.txt"
   # 판 뒤 남은 진짜 gz sim(집 PC 메모리 안전장치): 있으면 적는다. 다음 판은 one()이 그것이 끝나기를 기다린다
@@ -289,6 +300,8 @@ run_name() {
   [ -e "$R/$n" ] && { mv "$R/$n" "$R/$n.aborted_$(date +%m%d_%H%M%S)"; log "[$n] unfinished folder moved aside"; }
   for try in 1 2 3 4 5; do
     check=""; rc=""
+    [ -e "$R/STOP_ALL" ] && { log "STOP_ALL: $(cat "$R/STOP_ALL")"; return 1; }
+    [ -e "$GZ_GUARD_DIR/STOP" ] && { log "guard STOP: $(cat "$GZ_GUARD_DIR/STOP")"; return 1; }
     pre_run "$n" || { echo "precheck rc != 0 before $n" > "$R/STOP_ALL"; log "[$n] precheck failed: stop"; return 1; }
     log "[$n] run start (try $try) $(date -Is)"
     if one "$n" "$cell" "$scen"; then

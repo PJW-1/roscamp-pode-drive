@@ -50,14 +50,28 @@ say "g4 start: N=$N first=$FIRST build=$BUILD_DIR domain=$DOMAIN partition=$GZ_P
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   RUN=$OUT/run$i
   [ -e "$RUN/DONE" ] && { say "run$i done before, skip"; continue; }
-  [ -e "$RUN" ] && { mv "$RUN" "$RUN.aborted_$(date +%m%d_%H%M%S)"; say "run$i unfinished folder moved aside"; }
+  if [ -e "$RUN" ]; then
+    move_aside "$RUN" aborted || { say "cannot move run$i aside: stop"; exit 1; }
+    say "run$i unfinished folder moved aside"
+  fi
   for try in 1 2 3; do
     say "run$i try $try start"
     one "$RUN"; rc=$?
     say "run$i try $try rc=$rc ($(tail -n 1 "$RUN/verdict.txt" 2>/dev/null))"
     case $rc in
-      0|1) date -Is > "$RUN/DONE"; cat "$RUN/verdict.json" >> "$OUT/judge.jsonl"; break ;;
-      2) mv "$RUN" "$RUN.invalid_$try"
+      0|1)
+         # 판정기 예외도 끝 코드 1이다: PASS · FAIL이 든 verdict.json이 있어야 판이 끝난 것이다
+         if ! python3 -c 'import json, sys; sys.exit(json.load(open(sys.argv[1]))["verdict"] not in ("PASS", "FAIL"))' \
+              "$RUN/verdict.json" 2>/dev/null; then
+           say "run$i judge rc=$rc without a PASS/FAIL verdict.json: stop"; exit 1
+         fi
+         date -Is > "$RUN/DONE"; cat "$RUN/verdict.json" >> "$OUT/judge.jsonl"
+         # criteria.md 멈춤 규칙: 실패한 판이 둘이면 이 장면은 이미 불합격이다. 남은 판을 돌지 않는다
+         if [ "$(grep -c '"verdict": "FAIL"' "$OUT/judge.jsonl")" -ge 2 ]; then
+           say "two failed runs: stop the scene"; say "g4 end status=4"; exit 4
+         fi
+         break ;;
+      2) move_aside "$RUN" "invalid_$try" || { say "cannot move run$i aside: stop"; exit 1; }
          if [ "$try" = 3 ]; then
            say "run$i invalid 3 times: undetermined"; status=3
            echo "{\"scene\": \"g4\", \"run\": \"run$i\", \"verdict\": \"INVALID\", \"note\": \"invalid 3 times\"}" >> "$OUT/judge.jsonl"
