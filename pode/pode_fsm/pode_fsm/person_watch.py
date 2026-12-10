@@ -30,6 +30,7 @@ class PersonParams:
     cart_settle_s: float = 1.2  # 카트: 전역 코스트맵(1 Hz)에 실릴 때까지만 선다
     stop_m: float = 0.65  # 길을 따라 이 안이면 선다: MPPI 지평 약 0.50 + 팽창 0.15
     corridor_m: float = 0.12  # 길에서 옆으로 이 거리 안이면 길 위로 본다
+    plan_bend_m: float = 0.15  # Nav2 길에는 폭을 이만큼 더 넓힌다: 전역 코스트맵 팽창 반지름
     clear_s: float = 0.5  # 이만큼 길 위에 안 보이면 비켰다고 본다
     stale_s: float = 0.5  # 비전 메시지가 이만큼 없으면 끊김
     score_min: float = 0.5

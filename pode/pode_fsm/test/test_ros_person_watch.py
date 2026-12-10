@@ -194,33 +194,52 @@ def test_a_cart_is_passed_by_a_detour_without_the_person_wait(harness, mode):
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_without_vision_only_the_lidar_stops_the_robot_as_before(harness, mode):
-    fake, vision, probe = start(harness)
+def test_without_vision_a_lidar_obstacle_on_the_path_is_taken_for_a_person(harness, mode):
+    """비전이 처음부터 없음: 고정 경로는 라이다 장애물을 사람으로 보고 서고, 기다린 뒤 우회한다.
+    nav_goal은 Nav2 길(plan)이 있어야 라이다로 보는데 FakeNav는 길을 내지 않아 지금처럼 라이다 틈에서 선다.
+    """
+    fake, vision, probe = start(harness, through_controller_id="FollowPathThrough")
     vision.on = False
     track = place(fake, vision)
     h = probe.send(line_goal(mode))
-    assert wait_until(lambda: probe.last_state().state == RobotState.STATE_BLOCKED, 10.0)
-    assert probe.last_state().obstacle_kind != RobotState.OBSTACLE_PERSON
-    assert track.min == pytest.approx(0.25, abs=0.03), "the FakeNav lidar gap stopped it"
-    assert fake.plans == []
-    remove(fake, vision)
-    res = probe.result(h, timeout=15.0)
-    assert res.result.success is True
+    if mode:
+        assert wait_until(lambda: probe.last_state().state == RobotState.STATE_BLOCKED, 10.0)
+        assert probe.last_state().obstacle_kind != RobotState.OBSTACLE_PERSON
+        assert track.min == pytest.approx(0.25, abs=0.03), "the FakeNav lidar gap stopped it"
+        assert fake.plans == []
+        remove(fake, vision)
+        assert probe.result(h, timeout=15.0).result.success is True
+        track.on = False
+        return
+    assert blocked_with(probe, RobotState.OBSTACLE_PERSON)
+    t_stop = time.monotonic()
+    assert wait_until(lambda: fake.v == 0.0, 0.5)
+    assert track.min >= 0.50, track.min
+    assert wait_until(lambda: fake.plans, WAIT_S + 3.0)
+    asked = fake.plans[0][0] - t_stop
+    assert WAIT_S - 0.3 <= asked <= WAIT_S + 1.0, asked
+    res = probe.result(h, timeout=20.0)
+    assert res.result.success is True and track.min >= 0.15
+    assert "FollowPathGoal" in fake.controller_ids
+    assert "FollowPathThrough" not in fake.controller_ids
     track.on = False
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_vision_cut_while_waiting_hands_the_stop_back_to_the_lidar(harness, mode):
-    fake, vision, probe = start(harness, person_wait_s=5.0)
+def test_vision_cut_while_waiting_keeps_standing_then_detours_like_for_a_person(harness, mode):
+    fake, vision, probe = start(harness, through_controller_id="FollowPathThrough")
     track = place(fake, vision)
     h = probe.send(line_goal(mode))
     assert blocked_with(probe, RobotState.OBSTACLE_PERSON)
+    t_stop = time.monotonic()
+    time.sleep(0.5)
     vision.on = False
-    time.sleep(2.0)
-    assert fake.plans == []
-    assert track.min >= 0.24, "never closer than the lidar gap"
-    assert not h.get_result_async().done()
-    remove(fake, vision)
-    res = probe.result(h, timeout=15.0)
+    assert wait_until(lambda: fake.plans, WAIT_S + 3.0)
+    asked = fake.plans[0][0] - t_stop
+    assert WAIT_S - 0.3 <= asked <= WAIT_S + 1.0, asked
+    assert probe.last_state().obstacle_kind == RobotState.OBSTACLE_PERSON
+    res = probe.result(h, timeout=20.0)
     assert res.result.success is True
+    assert track.min >= 0.15, track.min
+    assert "FollowPathGoal" in fake.controller_ids
     track.on = False

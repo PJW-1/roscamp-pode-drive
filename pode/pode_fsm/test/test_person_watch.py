@@ -41,6 +41,11 @@ def blocked(_points):
     return True
 
 
+def lidar_at(x=PERSON_AT[0], y=PERSON_AT[1], r=0.08):
+    """라이다 코스트맵: (x, y)에서 r 안의 점이 막혔다(inscribed 이상)."""
+    return lambda points: any(math.dist(p, (x, y)) <= r for p in points)
+
+
 def kinds(cmds):
     return [type(c).__name__ for c in cmds]
 
@@ -175,7 +180,7 @@ def test_a_person_farther_than_the_reach_or_beside_the_path_is_left_alone():
         assert fsm.state() == MOVING
 
 
-def test_no_vision_means_no_new_stop():
+def test_no_vision_and_no_lidar_obstacle_means_no_new_stop():
     fsm = make()
     go(fsm)
     assert run(fsm, 0.0, 2.0, speed=DRIVING) == []
@@ -333,24 +338,32 @@ def test_a_cart_that_turns_out_to_be_a_person_waits_the_person_wait():
     assert len(of(run(fsm, 4.0, 4.0, person()), PlanPath)) == 1
 
 
-# ---- 모름: 비전이 끊기면 지금처럼 라이다만 ----
-def test_vision_lost_while_waiting_hands_over_to_the_lidar_flow():
+# ---- 비전 끊김: 길 위 stop_m 안 라이다 장애물을 사람으로 보고 똑같이 한다(사용자 12-10 저녁) ----
+def test_vision_lost_while_waiting_keeps_standing_for_the_lidar_object_as_a_person():
     fsm = make(wait_s=3.0, stale_s=0.5)
     stopped_for(fsm)
-    assert run(fsm, 1.05, 1.5, ..., obstacle=blocked) == []
-    run(fsm, 1.55, 1.6, ..., obstacle=blocked)
-    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
-    assert fsm.person_obstacle() is None
-    cmds = run(fsm, 1.65, 4.0, ..., obstacle=blocked)
-    assert of(cmds, BackUp) or of(cmds, ClearCostmap), "the old lidar self-recovery runs"
+    cmds = run(fsm, 1.05, 3.95, ..., obstacle=lidar_at())
+    assert of(cmds, PlanPath) == [] and not (of(cmds, BackUp) or of(cmds, ClearCostmap))
+    assert not logged(fsm, "PERSON_FALLBACK")
+    assert fsm.person_obstacle()[2] == "person" and fsm.state() == BLOCKED
+    assert len(of(run(fsm, 4.0, 4.0, ..., obstacle=lidar_at()), PlanPath)) == 1
 
 
-def test_a_lost_marker_in_the_message_also_hands_over():
+def test_vision_lost_and_the_lidar_object_gone_lets_the_robot_go_on():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    # 마지막 감지(1.0)는 stale_s 0.5 동안 쓰고, 그 뒤 라이다가 clear_s 0.5 동안 비면 간다
+    assert run(fsm, 1.05, 1.95, ..., obstacle=clear) == []
+    [send] = of(run(fsm, 2.0, 2.1, ..., obstacle=clear), SendPath)
+    assert send.poses[-1][:2] == pytest.approx(END) and fsm.state() == MOVING
+
+
+def test_a_lost_marker_in_the_message_is_vision_lost_too():
     fsm = make()
     stopped_for(fsm)
     fsm.see(1.1, [], lost=True)
-    fsm.tick(1.1, POSE, STILL, clear)
-    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
+    assert fsm.tick(1.1, POSE, STILL, lidar_at()) == []
+    assert not logged(fsm, "PERSON_FALLBACK") and fsm.person_obstacle() is not None
 
 
 def test_while_standing_for_a_person_lidar_never_starts_a_backup():
@@ -427,10 +440,25 @@ def test_a_nav_goal_leg_watches_the_nav2_path_when_one_is_fresh():
     fsm = make()
     go(fsm, mode=MODE_NAV_GOAL)
     fsm.nav_plan(0.9, curve)
-    fsm.see(1.0, person(0.35, 1.95))  # 곧은 줄 위지만 Nav2 길 밖
+    fsm.see(1.0, person(0.35, 2.15))  # 곧은 줄 위지만 Nav2 길에서 0.35 m
     assert fsm.tick(1.0, POSE, DRIVING, clear) == []
     fsm.see(1.1, person(0.60, 1.80))  # Nav2 길 위 0.45 안
     assert kinds(fsm.tick(1.1, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+
+
+def test_a_nav_goal_leg_stops_for_a_person_the_nav2_path_already_bends_around():
+    # 전역 코스트맵이 사람을 실어 Nav2 길이 팽창(0.15)만큼 비켜 그려진 경우
+    curve = [(0.35, 1.60), (0.35, 1.80), (0.70, 1.80), (0.70, 2.65), (0.35, 2.65)]
+    fsm = make()
+    go(fsm, mode=MODE_NAV_GOAL)
+    fsm.nav_plan(0.9, curve)
+    fsm.see(1.0, person(0.35, 1.95))  # Nav2 길에서 0.15 m: corridor_m 0.12 + plan_bend_m 0.15 안
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+    narrow = make(plan_bend_m=0.0)
+    go(narrow, mode=MODE_NAV_GOAL)
+    narrow.nav_plan(0.9, curve)
+    narrow.see(1.0, person(0.35, 1.95))
+    assert narrow.tick(1.0, POSE, DRIVING, clear) == []
 
 
 # ---- Codex 1차 검토 뒤 더한 경우 ----
@@ -478,13 +506,14 @@ def test_a_slow_planner_answer_is_kept_while_the_person_is_still_seen():
     assert isinstance(send, SendPath)
 
 
-def test_vision_lost_while_planning_hands_over_to_lidar():
+def test_vision_lost_while_planning_keeps_the_detour_with_lidar():
     fsm = make(wait_s=1.0)
     stopped_for(fsm)
     [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
-    run(fsm, 2.05, 2.7, ...)
-    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
-    assert fsm.plan_result(ask.seq, DETOUR, 2.75, POSE, clear) == []
+    assert run(fsm, 2.05, 2.7, ..., obstacle=lidar_at()) == []
+    assert not logged(fsm, "PERSON_FALLBACK")
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.75, POSE, lidar_at())
+    assert isinstance(send, SendPath) and send.controller == "FollowPathGoal"
 
 
 def test_nothing_new_is_sent_until_the_stopped_action_has_answered():
@@ -560,13 +589,21 @@ def test_an_object_between_the_robot_off_the_path_and_the_path_keeps_it_standing
     assert of(cmds, SendPath) == [] and fsm.state() == BLOCKED
 
 
-def test_vision_lost_during_the_detour_stops_it_and_hands_over_to_lidar():
+def test_vision_lost_during_the_detour_drives_on_with_lidar_watching_the_detour():
     fsm = make(wait_s=1.0)
     seq = detouring(fsm)
-    assert "CancelNav" in kinds(run(fsm, 2.1, 2.7, ..., speed=DRIVING))
-    fsm.nav_result(seq, "canceled", 2.75, POSE, clear)
-    run(fsm, 2.8, 2.9, ...)
-    assert logged(fsm, "PERSON_FALLBACK why=vision_lost")
+    assert run(fsm, 2.1, 2.7, ..., speed=DRIVING, obstacle=lidar_at()) == []
+    fsm.take_person_logs()
+    fsm.nav_result(seq, "succeeded", 3.0, (0.35, 2.30, NORTH), lidar_at())
+    assert logged(fsm, "PERSON_REJOIN")
+
+
+def test_without_vision_a_lidar_object_on_the_detour_stops_it():
+    fsm = make(wait_s=1.0)
+    detouring(fsm)
+    on_detour = lidar_at(0.53, 1.89)  # 우회 길 위 0.34 m
+    assert run(fsm, 2.1, 2.5, ..., speed=DRIVING, obstacle=on_detour) == [], "vision still fresh"
+    assert "CancelNav" in kinds(run(fsm, 2.55, 2.55, ..., speed=DRIVING, obstacle=on_detour))
 
 
 def test_after_a_failed_detour_nothing_is_sent_until_the_robot_stands():
@@ -594,9 +631,72 @@ def test_the_detour_is_driven_by_the_detour_controller_whose_collision_check_sta
 def test_each_hand_over_to_lidar_is_counted_in_the_log():
     fsm = make()
     stopped_for(fsm)
-    run(fsm, 1.05, 1.6, ...)
-    assert "PERSON_FALLBACK why=vision_lost count=1" in fsm.take_person_logs()
+    run(fsm, 1.05, 1.6, [], obstacle=blocked)
+    assert "PERSON_FALLBACK why=lidar_only count=1" in fsm.take_person_logs()
     fsm.see(2.0, [])
     stopped_for(fsm, t=3.0)
-    run(fsm, 3.05, 3.6, ...)
-    assert "PERSON_FALLBACK why=vision_lost count=2" in fsm.take_person_logs()
+    run(fsm, 3.05, 3.6, [], obstacle=blocked)
+    assert "PERSON_FALLBACK why=lidar_only count=2" in fsm.take_person_logs()
+
+
+# ---- 사용자 12-10 저녁 결정: 비전이 끊기면 라이다 장애물을 사람으로 ----
+def test_without_vision_a_lidar_obstacle_on_the_path_is_taken_for_a_person():
+    fsm = make()
+    go(fsm)
+    cmds = fsm.tick(1.0, POSE, DRIVING, lidar_at())
+    assert kinds(cmds) == ["CancelNav"] and fsm.state() == BLOCKED
+    [line] = fsm.take_person_logs()
+    assert line.startswith("PERSON_STOP kind=person along=0.3") and line.endswith(" by=lidar")
+    x, y, kind = fsm.person_obstacle()
+    assert kind == "person" and (x, y) == pytest.approx(PERSON_AT, abs=0.02)
+
+
+def test_without_vision_the_lidar_object_is_waited_for_then_detoured():
+    fsm = make(wait_s=3.0)
+    seq = old_seq(go(fsm))
+    fsm.tick(1.0, POSE, DRIVING, lidar_at())
+    assert cancelled(fsm, seq, 1.01) == []
+    assert of(run(fsm, 1.05, 3.95, ..., obstacle=lidar_at()), PlanPath) == []
+    [ask] = of(run(fsm, 4.0, 4.0, ..., obstacle=lidar_at()), PlanPath)
+    [send] = fsm.plan_result(ask.seq, DETOUR, 4.05, POSE, lidar_at())
+    assert send.controller == "FollowPathGoal"
+    assert logged(fsm, "PERSON_DETOUR")
+
+
+def test_a_stale_vision_message_counts_as_vision_lost():
+    fsm = make(stale_s=0.5)
+    go(fsm)
+    fsm.see(0.2, [])
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, lidar_at())) == ["CancelNav"]
+
+
+def test_with_vision_alive_an_unclassified_lidar_obstacle_starts_nothing():
+    fsm = make()
+    go(fsm)
+    assert run(fsm, 0.0, 1.0, [], speed=DRIVING, obstacle=lidar_at()) == []
+    assert fsm.person_obstacle() is None and not fsm.take_person_logs()
+
+
+def test_switched_off_a_lidar_obstacle_without_vision_starts_no_person_stop():
+    fsm = PodeFsm(FsmParams(local_yield=False, heartbeat_timeout_s=0.0))
+    fsm.tick(0.0, POSE, STILL, clear)
+    go(fsm)
+    assert fsm.tick(1.0, POSE, DRIVING, lidar_at()) == []
+    assert fsm.person_obstacle() is None and not fsm.take_person_logs()
+
+
+def test_a_nav_goal_leg_without_vision_watches_only_the_nav2_path():
+    fsm = make()
+    go(fsm, mode=MODE_NAV_GOAL)
+    # Nav2 길이 없으면 곧은 줄 · 바라보는 쪽 줄은 라이다로 보지 않는다(진열대를 지난다)
+    assert fsm.tick(1.0, POSE, DRIVING, lidar_at()) == []
+    fsm.nav_plan(1.05, [(0.35, 1.60), (0.35, 2.65)])
+    assert kinds(fsm.tick(1.1, POSE, DRIVING, lidar_at())) == ["CancelNavGoal"]
+
+
+def test_a_cart_hold_waits_the_person_wait_once_vision_is_lost():
+    fsm = make(wait_s=3.0, cart_settle_s=1.2)
+    stopped_for(fsm, items=person(kind="cart"))
+    assert of(run(fsm, 1.05, 3.95, ..., obstacle=lidar_at()), PlanPath) == []
+    assert fsm.person_obstacle()[2] == "person"
+    assert len(of(run(fsm, 4.0, 4.0, ..., obstacle=lidar_at()), PlanPath)) == 1

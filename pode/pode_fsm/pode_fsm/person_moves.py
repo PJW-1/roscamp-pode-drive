@@ -54,6 +54,7 @@ class Hold:
     detour: Polyline | None = None
     settled: bool = False  # 멈춘 Nav2 동작이 답하고 로봇이 섰다
     stop_at: float = 0.0  # 마지막으로 Nav2 동작을 멈춘 시각
+    corridor: float = 0.0  # ref 옆으로 이 안이면 ref 위로 본다
 
 
 class PersonMoves:
@@ -98,22 +99,59 @@ class PersonMoves:
         v = self._vision
         return v is not None and not v[2] and now - v[0] <= self.pp.stale_s
 
-    def _in_way(self, now: float, line: Polyline, here_s: float) -> list[tuple[float, Seen]]:
+    def _in_way(self, now: float, line: Polyline, here_s: float,
+                corridor: float) -> list[tuple[float, Seen]]:
         if not self._vision_fresh(now):
             return []
         out = []
         for d in self._vision[1]:
-            along = along_on(line, here_s, (d.x, d.y), self.pp.corridor_m, self.pp.stop_m)
+            along = along_on(line, here_s, (d.x, d.y), corridor, self.pp.stop_m)
             if along is not None:
                 out.append((along, d))
         out.sort(key=lambda t: t[0])
         return out
 
-    # 지금 달리는 길: 고정 경로는 경로, nav_goal은 새 Nav2 길
-    # Nav2 길이 없거나 안 맞으면 목표까지 곧은 줄과 바라보는 쪽 줄을 함께 본다
-    def _live_lines(self, g, pose, now: float) -> list[tuple[Polyline, float]]:
+    # 길 위 stop_m 안 물체: 비전이 살아 있으면 비전 감지, 끊겼으면 라이다 장애물을 사람으로 본다
+    def _ways(self, now: float, line: Polyline, here_s: float, corridor: float,
+              obstacle: Obstacle) -> list[tuple[float, Seen]]:
+        if self._vision_fresh(now):
+            return self._in_way(now, line, here_s, corridor)
+        hit = self._lidar_way(line, here_s, obstacle)
+        return [hit] if hit is not None else []
+
+    # 막힌 표본이 stop_m 안에서 시작하면 그 막힌 줄의 가운데를 물체 자리로 본다
+    def _lidar_way(self, line: Polyline, here_s: float,
+                   obstacle: Obstacle) -> tuple[float, Seen] | None:
+        reach = min(here_s + self.pp.stop_m, line.length)
+        if reach <= here_s:
+            return None
+        step = self.p.block_sample_m
+        near = line.sample(here_s, reach, step)
+        if not obstacle(near):
+            return None
+        lo, hi = 0, len(near) - 1  # 처음 막힌 표본을 반씩 나눠 찾는다
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if obstacle(near[:mid + 1]):
+                hi = mid
+            else:
+                lo = mid + 1
+        first = here_s + (reach - here_s) * lo / max(1, len(near) - 1)
+        last, s = first, first + step
+        far = min(reach + self.pp.rejoin_m, line.length)
+        while s <= far + 1e-9 and obstacle([line.point_at(s)]):
+            last, s = s, s + step
+        x, y = line.point_at((first + last) / 2.0)
+        return (first - here_s, Seen(PERSON, x, y))
+
+    # 지금 달리는 길과 판단 폭: 고정 경로는 경로, nav_goal은 새 Nav2 길
+    # Nav2 길은 전역 코스트맵이 실은 물체를 팽창만큼 비켜 그려지므로 폭을 plan_bend_m만큼 넓힌다
+    # Nav2 길이 없거나 안 맞으면 목표까지 곧은 줄과 바라보는 쪽 줄을 본다(path_only면 안 봄)
+    def _live_lines(self, g, pose, now: float,
+                    path_only: bool = False) -> list[tuple[Polyline, float, float]]:
+        corridor = self.pp.corridor_m
         if isinstance(g, Move):
-            return [(g.route, g.s)]
+            return [(g.route, g.s, corridor)]
         here = (float(pose[0]), float(pose[1]))
         plan = self._nav_plan
         if plan is not None and now - plan[0] <= self.pp.plan_fresh_s:
@@ -121,11 +159,13 @@ class PersonMoves:
             if math.dist(line.points[-1], g.target[:2]) <= self.p.arrival_tolerance_m:
                 s, off = line.project(here)
                 if off <= self.p.connect_tolerance_m:
-                    return [(line, s)]
+                    return [(line, s, corridor + self.pp.plan_bend_m)]
+        if path_only:
+            return []
         reach = self.pp.stop_m + self.pp.rejoin_m
         ahead = (here[0] + reach * math.cos(pose[2]), here[1] + reach * math.sin(pose[2]))
-        return [(Polyline([here, (float(g.target[0]), float(g.target[1]))]), 0.0),
-                (Polyline([here, ahead]), 0.0)]
+        return [(Polyline([here, (float(g.target[0]), float(g.target[1]))]), 0.0, corridor),
+                (Polyline([here, ahead]), 0.0, corridor)]
 
     def _person_can_start(self, g) -> bool:
         if self._recovery is not None or self._handing_over(g):
@@ -142,10 +182,12 @@ class PersonMoves:
         if h is None:
             if not isinstance(g, (Move, NavGoal)) or not self._person_can_start(g):
                 return []
-            for line, here_s in self._live_lines(g, pose, now):
-                ways = self._in_way(now, line, here_s)
+            # 라이다는 실제로 달리는 길(고정 경로, Nav2 길)에서만 본다: 곧은 줄은 진열대를 지난다
+            lines = self._live_lines(g, pose, now, path_only=not self._vision_fresh(now))
+            for line, here_s, corridor in lines:
+                ways = self._ways(now, line, here_s, corridor, obstacle)
                 if ways:
-                    return self._person_stop(g, now, line, here_s, ways)
+                    return self._person_stop(g, now, line, here_s, ways, corridor)
             return []
         if not isinstance(g, (Move, NavGoal)):
             self._hold = None
@@ -153,16 +195,16 @@ class PersonMoves:
         if h.phase == DETOUR:
             return self._watch_detour(h, now, pose, speed, obstacle)
         if not h.settled:
-            cmds = self._watch_settle(h, now, pose, speed)
+            cmds = self._watch_settle(h, now, pose, speed, obstacle)
             if not h.settled or self._hold is not h:
                 return cmds
         if h.phase == PLAN:
-            return self._watch_plan(g, h, now, pose)
+            return self._watch_plan(h, now, pose, obstacle)
         return self._watch_wait(g, h, now, pose, obstacle)
 
     # 멈춘 동작이 답하고 로봇이 설 때까지는 아무것도 새로 보내지 않는다
-    def _watch_settle(self, h: Hold, now: float, pose, speed) -> list:
-        self._note_seen(h, now, pose)
+    def _watch_settle(self, h: Hold, now: float, pose, speed, obstacle: Obstacle) -> list:
+        self._note_seen(h, now, pose, obstacle)
         if self._motion_ended(now, speed):
             h.settled = True
             return []
@@ -171,10 +213,8 @@ class PersonMoves:
             return self._end_active(TIMEOUT, stop=True)
         return []
 
-    def _watch_plan(self, g, h: Hold, now: float, pose) -> list:
-        if not self._vision_fresh(now):
-            return self._person_fallback(g, now, pose, "vision_lost")
-        self._note_seen(h, now, pose)
+    def _watch_plan(self, h: Hold, now: float, pose, obstacle: Obstacle) -> list:
+        self._note_seen(h, now, pose, obstacle)
         if now - h.asked_at >= self.pp.plan_timeout_s:
             return self._detour_failed(h, now, "plan_timeout")
         return []
@@ -187,9 +227,10 @@ class PersonMoves:
             rest = [here, *rest]
         return Polyline(rest)
 
-    # 다시 갈 길 위 물체를 다시 보면 자리와 본 시각을 고친다
-    def _note_seen(self, h: Hold, now: float, pose) -> list[tuple[float, Seen]]:
-        ways = self._in_way(now, self._wait_line(h, pose), 0.0)
+    # 다시 갈 길 위 물체를 다시 보면 자리와 본 시각을 고친다(비전이 끊기면 라이다로, 사람으로 본다)
+    def _note_seen(self, h: Hold, now: float, pose,
+                   obstacle: Obstacle) -> list[tuple[float, Seen]]:
+        ways = self._ways(now, self._wait_line(h, pose), 0.0, h.corridor, obstacle)
         if ways:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
@@ -199,17 +240,18 @@ class PersonMoves:
         return ways
 
     def _person_stop(self, g, now: float, line: Polyline, here_s: float,
-                     ways: list[tuple[float, Seen]]) -> list:
+                     ways: list[tuple[float, Seen]], corridor: float) -> list:
         along, first = ways[0]
         kind = PERSON if any(d.kind == PERSON for _, d in ways) else CART
         wait = self.pp.wait_s if kind == PERSON else self.pp.cart_settle_s
         self._hold = Hold(kind, now, (first.x, first.y), Polyline(line.rest(here_s)),
-                          seen_at=now, next_try=now + wait, stop_at=now)
+                          seen_at=now, next_try=now + wait, stop_at=now, corridor=corridor)
         self._stopped_since = None
         if isinstance(g, Move) and g.blocked_since is None:
             g.blocked_since = now  # 라이다 막힘과 같은 시간 한도(block_timeout_s)
+        by = "" if self._vision_fresh(now) else " by=lidar"
         self._log(f"PERSON_STOP kind={kind} along={along:.2f} "
-                  f"at=({first.x:.2f},{first.y:.2f})")
+                  f"at=({first.x:.2f},{first.y:.2f}){by}")
         return self._pause_leg(g)
 
     # 주행만 멈추고 goal은 열어 둔다. 늦게 오는 취소 결과는 seq가 달라 흘려보낸다
@@ -229,17 +271,17 @@ class PersonMoves:
         return h.ref.project(pose[:2], s_max=self.pp.detour_max_m)[0]
 
     def _watch_wait(self, g, h: Hold, now: float, pose, obstacle: Obstacle) -> list:
-        if not self._vision_fresh(now):
-            return self._person_fallback(g, now, pose, "vision_lost")
-        ways = self._note_seen(h, now, pose)
+        ways = self._note_seen(h, now, pose, obstacle)
         if ways:
             if now >= h.next_try and h.tries < self.pp.detour_tries:
                 return self._ask_detour(g, h, now, pose)
             return []
         if now - h.seen_at < self.pp.clear_s:
             return []
-        # 비전에 없어도 라이다가 길 위에 무언가를 보면 판단 없음: 라이다 흐름으로
-        if obstacle(self._wait_line(h, pose).sample(0.0, self.pp.stop_m, self.p.block_sample_m)):
+        # 비전은 살아 있는데 비전에 없고 라이다가 길 위에 무언가를 보면 판단 없음: 라이다 흐름으로
+        line = self._wait_line(h, pose)
+        if self._vision_fresh(now) and obstacle(
+                line.sample(0.0, self.pp.stop_m, self.p.block_sample_m)):
             return self._person_fallback(g, now, pose, "lidar_only")
         self._log(f"PERSON_RESUME kind={h.kind} after={now - h.since:.1f}s")
         return self._person_resume(g, now, pose)
@@ -276,15 +318,15 @@ class PersonMoves:
         h = self._hold
         if h is None or h.phase != PLAN or seq != h.seq or pose is None:
             return []
-        if not self._vision_fresh(now):
-            return []  # 다음 tick이 라이다 흐름으로 넘긴다
-        self._note_seen(h, now, pose)
+        self._note_seen(h, now, pose, obstacle)
         if now - h.seen_at >= self.pp.clear_s:
             h.phase = WAIT  # 그사이 비켰다: 기다림 감시가 이어 간다
             return []
         pts = [(float(x), float(y)) for x, y in points]
         start = (float(pose[0]), float(pose[1]))
-        seen = [h.point] + [(d.x, d.y) for d in self._vision[1]]
+        seen = [h.point]
+        if self._vision_fresh(now):
+            seen += [(d.x, d.y) for d in self._vision[1]]
         why = detour_problem(pts, start, h.goal, h.rects, seen, self.pp,
                              self.p.connect_tolerance_m)
         if not why:
@@ -297,16 +339,16 @@ class PersonMoves:
         self._nav_running = True
         self._nav_live[h.seq] = math.inf
         self._stopped_since = None
-        self._log(f"PERSON_DETOUR kind={h.kind} length={h.detour.length:.2f}")
+        self._log(f"PERSON_DETOUR kind={h.kind} length={h.detour.length:.2f} "
+                  f"controller={self.pp.detour_controller}")
         return [SendPath(h.seq, poses_along(pts, h.goal_yaw, self.p.path_step_m),
                          final_goal=False, controller=self.pp.detour_controller)]
 
-    # 우회 중: 비전이 우회 길 위 물체를 보거나, 선 채로 라이다가 앞을 막히게 보면 그만두고 선다
+    # 우회 중: 우회 길 위 stop_m 안에 물체를 보거나(비전, 끊겼으면 라이다),
+    # 선 채로 라이다가 앞을 막히게 보면 그만두고 선다
     def _watch_detour(self, h: Hold, now: float, pose, speed, obstacle: Obstacle) -> list:
-        if not self._vision_fresh(now):
-            return self._stop_detour(h, now, "vision_lost")  # 선 뒤 라이다 흐름으로 넘긴다
         s, _ = h.detour.project(pose[:2])
-        ways = self._in_way(now, Polyline(h.detour.rest(s)), 0.0)
+        ways = self._ways(now, Polyline(h.detour.rest(s)), 0.0, self.pp.corridor_m, obstacle)
         if ways:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
