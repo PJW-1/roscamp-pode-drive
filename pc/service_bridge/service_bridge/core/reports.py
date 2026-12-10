@@ -36,7 +36,12 @@ def apply_report(pool: ConnectionPool, rep: ReportIn, deadline: float) -> Report
                   rep.trip_id, rep.epoch, rep.n, rep.status, e)
         return ReportOut(False, reason="DB_ERROR")
 
-    return run_tx_guarded(pool, lambda conn: _apply(conn, rep), deadline, on_error)
+    out = run_tx_guarded(pool, lambda conn: _apply(conn, rep), deadline, on_error)
+    # 알림 INSERT가 커밋된 뒤에만, 한 번 (다시 시도했거나 실패한 트랜잭션에서는 찍지 않는다)
+    if out.accepted and out.result == "LATE_REPORT":
+        log.warning("늦은 보고 %s: %s (%s, %s) %s — 알림 저장 event_id=%s",
+                    out.reason, rep.trip_id, rep.epoch, rep.n, rep.status, _late_event_id(rep))
+    return out
 
 
 # ---- 보고 판정과 반영 (한 트랜잭션) ----
@@ -194,6 +199,10 @@ def _history_reason(rep: ReportIn) -> tuple[str | None, Jsonb | None]:
 
 
 # ---- 늦은 보고 알림 ----
+def _late_event_id(rep: ReportIn) -> str:
+    return f"LATE:{rep.trip_id}:{rep.epoch}:{rep.n}"
+
+
 def _late(conn: psycopg.Connection, rep: ReportIn, order_id: str | None,
           why: str) -> ReportOut:
     """LATE_REPORT 알림을 연다. 상태 · 수량 · 번호는 그대로.
@@ -204,12 +213,11 @@ def _late(conn: psycopg.Connection, rep: ReportIn, order_id: str | None,
     """
     found = order_id is not None
     detail = {**dataclasses.asdict(rep), "late_reason": why}
-    log.warning("늦은 보고 %s: %s (%s, %s) %s", why, rep.trip_id, rep.epoch, rep.n, rep.status)
     conn.execute(
         "INSERT INTO alert (level, code, event_id, source, robot_id, order_id, trip_id, "
         "message, detail) VALUES ('WARN', 'LATE_REPORT', %s, 'fleet', %s, %s, %s, %s, %s) "
         "ON CONFLICT (event_id) DO NOTHING",
-        (f"LATE:{rep.trip_id}:{rep.epoch}:{rep.n}", rep.robot_id or None, order_id,
+        (_late_event_id(rep), rep.robot_id or None, order_id,
          rep.trip_id if found else None,
          f"반영하지 않은 운반 건 보고 ({why}): {rep.trip_id} {rep.status}", Jsonb(detail)))
     return ReportOut(True, "LATE_REPORT", why)
