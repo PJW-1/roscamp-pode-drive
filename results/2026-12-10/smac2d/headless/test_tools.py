@@ -89,6 +89,13 @@ def _line(a, b, n=50):
     return [[a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n] for i in range(n + 1)]
 
 
+def test_interior_drops_10_cm_at_each_end_by_path_length():
+    path = _line((0, 0), (1, 0), n=100)
+    mid = geo.interior(path)
+    assert min(p[0] for p in mid) == pytest.approx(0.10) and max(p[0] for p in mid) == pytest.approx(0.90)
+    assert geo.interior(_line((0, 0), (0.15, 0))) == []
+
+
 def test_a_straight_path_has_no_bends():
     assert geo.bends(_line((0, 0), (1, 0))) == (0, 0.0)
 
@@ -154,6 +161,7 @@ def test_smac2d_with_no_failed_leg_goes_on_and_values_are_shown(tmp_path):
     assert "Smac 2D 실패 다리 0" in text
     assert "| NavFn | 예 | 3 | 0 | 0 / 1 |" in text
     assert "| Smac 2D | 예 | 3 | 0 | 0 / 1 |" in text
+    assert "판 뒤에 더한 기록" in text
 
 
 def test_a_smac2d_leg_with_no_successful_call_stops(tmp_path):

@@ -63,6 +63,18 @@ def min_obstacle_distance(points, centers: np.ndarray, res: float) -> float:
     return best
 
 
+def interior(points, margin: float = 0.10) -> list:
+    """길 양 끝에서 길 위 거리 margin m 안의 점을 뺀다(판 뒤에 더한 기록: 끝점이 최소 거리를 정하지 않게)."""
+    pts = [tuple(p) for p in points]
+    if len(pts) < 2:
+        return []
+    acc = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        acc.append(acc[-1] + math.dist(a, b))
+    total = acc[-1]
+    return [p for p, s in zip(pts, acc, strict=True) if margin <= s <= total - margin]
+
+
 def _seg_dist(p, a, b) -> float:
     ax, ay = a
     bx, by = b

@@ -48,12 +48,14 @@ def leg_shapes(paths: list[dict], centers, res) -> dict:
         pts = p["points"]
         n, ang = geo.bends(pts)
         per.setdefault(p["leg"], []).append((pc.path_length([tuple(q) for q in pts]),
-                                             geo.min_obstacle_distance(pts, centers, res), n, ang))
+                                             geo.min_obstacle_distance(pts, centers, res), n, ang,
+                                             geo.min_obstacle_distance(geo.interior(pts), centers, res)))
     out = {}
     for leg, vals in per.items():
         cols = list(zip(*vals, strict=True))
         out[leg] = {"length_m": statistics.median(cols[0]), "clear_m": statistics.median(cols[1]),
                     "bends": statistics.median(cols[2]), "bend_deg": statistics.median(cols[3]),
+                    "clear_mid_m": statistics.median(cols[4]),
                     "calls": len(vals)}
     return out
 
@@ -71,7 +73,12 @@ def totals(rows: list[dict], shapes: dict) -> dict:
             "length_m": sum(s["length_m"] for s in sh),
             "clear_min_m": min((s["clear_m"] for s in sh), default=math.nan),
             "clear_mean_m": statistics.mean([s["clear_m"] for s in sh]) if sh else math.nan,
-            "bends": sum(s["bends"] for s in sh), "bend_deg": sum(s["bend_deg"] for s in sh)}
+            "bends": sum(s["bends"] for s in sh), "bend_deg": sum(s["bend_deg"] for s in sh),
+            "clear_mid_min_m": min((s["clear_mid_m"] for s in sh if math.isfinite(s["clear_mid_m"])),
+                                   default=math.nan),
+            "clear_mid_mean_m": (statistics.mean(v) if (v := [s["clear_mid_m"] for s in sh
+                                                              if math.isfinite(s["clear_mid_m"])])
+                                 else math.nan)}
 
 
 def _f(x, fmt):
@@ -87,25 +94,26 @@ def report(folder: Path) -> tuple[str, int]:
             data[v] = (rows, leg_shapes(paths, centers, res))
         done[v] = ok
     lines = ["| 갈래 | 끝까지 | 호출 | 실패 호출 | 실패 다리 | p50 ms | p95 ms | 최대 ms | 길이 합 m | "
-             "장애물까지 최소 m(다리 최소 · 평균) | 꺾임 수 합 | 꺾임 각 합 ° |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "장애물까지 최소 m(다리 최소 · 평균) | 끝 10 cm 뺀 장애물까지 m(다리 최소 · 평균)* | 꺾임 수 합 | 꺾임 각 합 ° |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     tot = {}
     for v in VARIANTS:
         if v not in data:
-            lines.append(f"| {NAME[v]} | 아니오(기록 없음) | - | - | - | - | - | - | - | - | - | - |")
+            lines.append(f"| {NAME[v]} | 아니오(기록 없음) | - | - | - | - | - | - | - | - | - | - | - |")
             continue
         t = tot[v] = totals(*data[v])
         lines.append(f"| {NAME[v]} | {'예' if done[v] else '아니오'} | {t['calls']} | {t['fail_calls']} | "
                      f"{len(t['failed_legs'])} / {t['legs']} | {_f(t['p50_ms'], '.1f')} | "
                      f"{_f(t['p95_ms'], '.1f')} | {_f(t['max_ms'], '.1f')} | {_f(t['length_m'], '.3f')} | "
                      f"{_f(t['clear_min_m'], '.3f')} · {_f(t['clear_mean_m'], '.3f')} | "
+                     f"{_f(t['clear_mid_min_m'], '.3f')} · {_f(t['clear_mid_mean_m'], '.3f')} | "
                      f"{_f(t['bends'], '.0f')} | {_f(t['bend_deg'], '.0f')} |")
     lines += ["", "### 다리마다(성공한 호출의 중앙값, NavFn · Smac 2D)", "",
-              "| 다리 | 실패 호출 | p95 ms | 길이 m | 장애물까지 m | 꺾임 수 | 꺾임 각 ° |",
-              "|---|---|---|---|---|---|---|"]
+              "| 다리 | 실패 호출 | p95 ms | 길이 m | 장애물까지 m | 끝 10 cm 뺀 장애물까지 m* | 꺾임 수 | 꺾임 각 ° |",
+              "|---|---|---|---|---|---|---|---|"]
     legs = list(dict.fromkeys(r["leg"] for v in data for r in data[v][0]))
     for leg in legs:
-        cells = {k: [] for k in ("fail", "p95", "len", "clear", "bends", "deg")}
+        cells = {k: [] for k in ("fail", "p95", "len", "clear", "mid", "bends", "deg")}
         for v in VARIANTS:
             if v not in data:
                 for k in cells:
@@ -119,6 +127,7 @@ def report(folder: Path) -> tuple[str, int]:
             cells["p95"].append(_f(pc.percentile(ms, 95), ".1f"))
             cells["len"].append(_f(s.get("length_m", math.nan), ".3f"))
             cells["clear"].append(_f(s.get("clear_m", math.nan), ".3f"))
+            cells["mid"].append(_f(s.get("clear_mid_m", math.nan), ".3f"))
             cells["bends"].append(_f(s.get("bends", math.nan), ".0f"))
             cells["deg"].append(_f(s.get("bend_deg", math.nan), ".0f"))
         lines.append(f"| {leg} | " + " | ".join(" · ".join(cells[k]) for k in cells) + " |")
@@ -129,7 +138,9 @@ def report(folder: Path) -> tuple[str, int]:
                          f"({', '.join(tot['smac2d']['failed_legs'])}): Gazebo (나)로 가지 않고 멈춤"), 1
     else:
         verdict, code = "Smac 2D 실패 다리 0: Gazebo (나)로 감(나머지 값은 기록만)", 0
-    lines += ["", f"헤드리스 판정: **{verdict}**"]
+    lines += ["", "\\* 판 뒤에 더한 기록(판정과 무관): 길 양 끝 10 cm 안의 점을 뺀 최소 거리. "
+              "끝점(노드 자리)이 최소 거리를 정해 두 계획기가 같게 나오는 것을 피하려고 더했다.",
+              "", f"헤드리스 판정: **{verdict}**"]
     return "\n".join(lines), code
 
 
