@@ -1,7 +1,7 @@
 # MPPI A3h: 장애물 옆 감속 줄이기 (2026-12-11, 판 전 준비)
 
 - 기준(판 전 고정): `docs/mppi_a3h_criteria_2026-12-11.md`. 판(Gazebo)은 돌리지 않았다. 도는 조건 · 명령은 기준 5절.
-- 12-11 04시 상태: 좁은 틈 costmap 설정 커밋 c66b51f09를 cherry-pick했다(1e758c3bc, 충돌 없음). 빌드 WSL `~/gg_build/a3h`, `run_a3h.sh check` 통과(칸 여섯 dry). 단위 시험 1150 passed, 2 failed(`test_real_pode.py`의 배포 시험 둘: WSL에서 worktree `.git`이 Windows 경로라 `git ls-files`가 실패. 코드 결함 아님). 판은 집 PC 잠금 순서 5번이었으나, 좁은 틈 costmap이 main에 들어가지 않아(`feat/narrow-gap-costmap-2026-12-11` README, H4 불합격) 사용자 규칙대로 돌리지 않았다.
+- 12-11 04시 상태: 좁은 틈 costmap 설정 커밋 c66b51f09를 cherry-pick했다(1e758c3bc, 충돌 없음). 빌드 WSL `~/gg_build/a3h`, `run_a3h.sh check` 통과(설정 확인과 사슬 dry 출력). 단위 시험 1150 passed, 2 failed(`test_real_pode.py`의 배포 시험 둘: WSL에서 worktree `.git`이 Windows 경로라 `git ls-files`가 실패. 코드 결함 아님). 판은 집 PC 잠금 순서 5번이었으나, 좁은 틈 costmap이 main에 들어가지 않아(`feat/narrow-gap-costmap-2026-12-11` README, H4 불합격) 사용자 규칙대로 돌리지 않았다.
 - 후보: A3h1 = A3g + CostCritic 무게 0.5, A3h2 = A3g + local 팽창 기울기 15.0(계산표 기준 3절). 덮어쓰기 `sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml` · `mppi_a3h2.yaml`.
 - 실물 원인 확인(bag 없이): `real_1210_speed/`(goal 앞 0.3 m를 뺀 표 `speed_end_skip_0.3.md`). 요약은 기준 2절.
 
