@@ -1207,7 +1207,8 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+            "pode/pode_delay_comp")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1515,6 +1516,59 @@ def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
     assert len(decl) == 1
     assert "".join(t.text for t in decl[0].default_value) == "false"
     assert "mppi_timed" in _constant("NAV2_ARGS")
+
+
+# ---- 실물 A3 판: MPPI_A3=1 -> mppi_a3:=true (FollowPathMPPI_G_settle_A3) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"MPPI_A3": ""}, []), ({"MPPI_A3": "0"}, []),
+                                         ({"MPPI_A3": "1"}, ["mppi_a3:=true"]),
+                                         ({"MPPI_A3": "1", "MPPI": "0", "MPPI_G": "0",
+                                           "CLEANER": "0"}, ["mppi_a3:=true"])])
+def test_start_mppi_a3(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("mppi_a3:=")] == want
+    assert not [a for a in args if a.startswith(("mppi_timed:=", "follow_wall:="))]
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+def test_start_refuses_bad_mppi_a3(tmp_path, value):
+    run, args = _start_args(tmp_path, {"MPPI_A3": value})
+    assert run.returncode == 2 and "bad MPPI_A3" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("other", ["MPPI", "MPPI_G", "CLEANER"])
+def test_start_refuses_mppi_a3_with_another_controller_test(tmp_path, other):
+    # 한 번에 시험 controller 하나: 함께 주면 아무것도 띄우지 않는다
+    run, args = _start_args(tmp_path, {"MPPI_A3": "1", other: "1"})
+    assert run.returncode == 2 and "MPPI_A3=1" in run.stdout and other in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_mppi_a3(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_A3="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr and "MPPI_A3" in run.stdout + run.stderr
+
+
+def test_launch_declares_mppi_a3_default_false_and_passes_it_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch_a3", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = [a for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument) and a.name == "mppi_a3"]
+    assert len(decl) == 1
+    assert "".join(t.text for t in decl[0].default_value) == "false"
+    assert "mppi_a3" in _constant("NAV2_ARGS")
+
+
+def test_deploy_copies_the_delay_comp_package():
+    # A3의 DelayCompShim(pode_delay_comp)이 로봇에 가야 한다
+    assert "pode/pode_delay_comp" in _deploy_packages()
 
 
 def test_deploy_copies_the_timing_shim_package():

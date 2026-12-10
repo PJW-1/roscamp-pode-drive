@@ -33,10 +33,12 @@ from nav2_common.launch import ReplaceString, RewrittenYaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
     MPPI,
+    MPPI_A3,
     merge,
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
+    with_mppi_a3,
     with_mppi_timed,
     with_peers,
 )
@@ -54,6 +56,8 @@ AVOIDANCE_LAUNCH = "/launch/avoidance.launch.py"
 BT_DEFAULT = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml"
 BT_KEEP = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
 FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"  # pode_follow_wall 안
+# A3 블록은 이 launch 파일 옆 params에서 읽는다(설치본과 소스 모두 launch/와 params/가 이웃)
+A3_PARAMS = Path(__file__).resolve().parent.parent / "params" / "mppi_a3.yaml"
 
 
 # ---- 파라미터 읽기와 launch 치환 클래스 ----
@@ -74,23 +78,35 @@ class Flag(Substitution):
         return text
 
 
+def _test_controller(context, mppi, mppi_a3):
+    """Nav2 goal을 몰 시험 controller 이름(없으면 None). 둘을 함께 켜면 멈춘다."""
+    timed, a3 = (s.perform(context) == "true" for s in (mppi, mppi_a3))
+    if timed and a3:
+        raise ValueError("mppi_timed and mppi_a3 cannot both be true (one test controller)")
+    return MPPI if timed else MPPI_A3 if a3 else None
+
+
 class BtXml(Substitution):
     """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
-    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다."""
+    mppi_timed나 mppi_a3면 그 트리의 사본에서 Nav2 goal의 기본 controller만
+    FollowPathMPPI나 FollowPathMPPI_G_settle_A3로 바꾼다."""
 
-    def __init__(self, given, keep, mppi):
+    def __init__(self, given, keep, mppi, mppi_a3):
         super().__init__()
         self._given = normalize_to_list_of_substitutions(given)
         self._keep = keep
         self._mppi = mppi
+        self._mppi_a3 = mppi_a3
 
     def perform(self, context) -> str:
         given = perform_substitutions(context, self._given).strip()
         tree = given or str(BT_KEEP if self._keep.perform(context) == "true" else BT_DEFAULT)
-        if self._mppi.perform(context) != "true":
+        controller = _test_controller(context, self._mppi, self._mppi_a3)
+        if controller is None:
             return tree
-        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), MPPI)
-        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_mppi_",
+        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), controller)
+        prefix = "nav2_tree_mppi_a3_" if controller == MPPI_A3 else "nav2_tree_mppi_"
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix=prefix,
                                          delete=False, encoding="utf-8") as out:
             out.write(text)
         return out.name
@@ -111,7 +127,8 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
+                 mppi_a3):
         super().__init__()
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -120,9 +137,11 @@ class WithOverlays(Substitution):
         self._strips = normalize_to_list_of_substitutions(strips)
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
-        self._mppi = normalize_to_list_of_substitutions(mppi)
+        self._mppi = mppi
+        self._mppi_a3 = mppi_a3
 
     def perform(self, context) -> str:
+        controller = _test_controller(context, self._mppi, self._mppi_a3)
         data = _read(perform_substitutions(context, self._source))
         avoidance = _read(perform_substitutions(context, self._avoidance))
         vision = perform_substitutions(context, self._vision).lower() == "true"
@@ -136,8 +155,10 @@ class WithOverlays(Substitution):
         if perform_substitutions(context, self._follow_wall) == "true":
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
-        if perform_substitutions(context, self._mppi) == "true":
+        if controller == MPPI:
             with_mppi_timed(data)
+        elif controller == MPPI_A3:
+            with_mppi_a3(data, _read(A3_PARAMS))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -153,6 +174,7 @@ def generate_launch_description():
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
+    mppi_a3_on = Flag("mppi_a3", arg("mppi_a3"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -160,7 +182,7 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, mppi_on, mppi_a3_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -225,7 +247,7 @@ def generate_launch_description():
         ("nav2_behaviors", "behavior_server", "behavior_server::BehaviorServer",
          "behavior_server", [], None),
         ("nav2_bt_navigator", "bt_navigator", "nav2_bt_navigator::BtNavigator", "bt_navigator",
-         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on)}], None),
+         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on, mppi_a3_on)}], None),
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",
@@ -355,6 +377,12 @@ def generate_launch_description():
                                           " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
+        DeclareLaunchArgument("mppi_a3", default_value="false",
+                              description="true면(실물 A3 판) FollowPathMPPI_G_settle_A3"
+                                          "(params/mppi_a3.yaml, 시뮬 v2 후보 그대로)를 더하고,"
+                                          " Nav2 goal의 기본 controller를 그것으로 바꾼 트리"
+                                          " 사본을 쓴다. mppi_timed와 함께 켜지 않는다."
+                                          " pode_timing_shim과 pode_delay_comp이 깔려 있어야"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

@@ -37,7 +37,7 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed", "bt_after_plan_keep")
+             "follow_wall", "mppi_timed", "mppi_a3", "bt_after_plan_keep")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -129,6 +129,11 @@ def generate_launch_description():
                               description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
                                           " TimingShim)로(nav2_mppi_controller와"
                                           " pode_timing_shim이 깔려 있어야)"),
+        DeclareLaunchArgument("mppi_a3", default_value="false",
+                              description="true면 실물 A3 판: Nav2 goal을 FollowPathMPPI_G_settle_A3"
+                                          "(시뮬 v2 후보 그대로)로. RPP(FollowPathGoal)는 남아"
+                                          " controller_selector로 고른다(pode_timing_shim과"
+                                          " pode_delay_comp이 깔려 있어야)"),
         DeclareLaunchArgument("loc_trust", default_value="true",
                               description="시작 자리 확인(pode_fsm). false면 끈다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
@@ -152,6 +157,9 @@ def generate_launch_description():
             launch_arguments=nav2_given.items()),
         LogInfo(msg="real_pode: MPPI measure on, Nav2 goals use FollowPathMPPI (L1 + TimingShim)",
                 condition=IfCondition(arg("mppi_timed"))),
+        LogInfo(msg="real_pode: MPPI A3 on, Nav2 goals use FollowPathMPPI_G_settle_A3,"
+                    " FollowPathGoal stays selectable",
+                condition=IfCondition(arg("mppi_a3"))),
         # ---- pode_fsm ----
         OpaqueFunction(function=_fsm),
         # ---- 하나라도 끝나면 모두 내린다 ----

@@ -24,7 +24,8 @@ RL_NAMES = ("FollowPathRL", "FollowPathRLAlone")
 # RL 선택 전 deploy.sh가 보내던 패키지(기본 배포 비교의 기준)
 OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
                 "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+                "pode/pode_delay_comp")
 
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -568,6 +569,14 @@ def test_start_rl_scan_mask_passes_the_value(tmp_path):
     assert run.returncode == 0, run.stdout + run.stderr
     assert mp_args == ["--speed", "0.12", "--out", "params", "--rl-policy", "store_arena_acd3",
                        "--rl-scan-mask", MASK]
+
+
+# ---- MPPI_A3=1과 RL_POLICY도 함께 받지 않는다(한 번에 시험 controller 하나) ----
+@needs_bash
+def test_start_rl_policy_rejects_mppi_a3(tmp_path):
+    run, mp_args, ros_args = _start(tmp_path, RL_POLICY="store_arena_acd3", MPPI_A3="1")
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "MPPI_A3=1 does not take RL_POLICY" in run.stdout
 
 
 # ---- MPPI=1과 RL_POLICY는 함께 받지 않는다: 시작 메시지와 실제 기본 controller가 어긋난다 ----

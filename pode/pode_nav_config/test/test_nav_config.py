@@ -884,3 +884,66 @@ def test_the_mppi_tree_differs_only_in_the_default_goal_controller(tree):
 def test_a_tree_without_the_goal_controller_selector_is_refused():
     with pytest.raises(ValueError, match="FollowPathGoal"):
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
+
+
+# ---- 실물 A3 판(MPPI_A3=1): 시뮬 v2 후보 FollowPathMPPI_G_settle_A3를 값 그대로 ----
+A3 = "FollowPathMPPI_G_settle_A3"
+A3_FILE = yaml.safe_load((PKG / "params" / "mppi_a3.yaml").read_text(encoding="utf-8"))
+# 바탕 FollowPathMPPI와 값이 달라도 되는 키: L1 크기 둘, shim 사슬, 지연 보상 · settle · arrive 스위치
+A3_ONLY = {"time_steps", "batch_size", "primary_controller", "timed_controller", "inner_controller",
+           "summary_period_s", "slow_ms", "summary_level", "delay_comp_enabled",
+           "delay_comp_delay_s", "delay_comp_tau_s", "delay_comp_use_stamp_age",
+           "delay_comp_settle_enabled", "delay_comp_arrive_enabled"}
+
+
+def _a3(data=None):
+    return owners.with_mppi_a3(copy.deepcopy(data or PARAMS), copy.deepcopy(A3_FILE))[
+        "controller_server"]["ros__parameters"]
+
+
+def test_the_a3_file_is_g_with_settle_and_arrive_behind_the_025_rad_rotation_shim():
+    block = A3_FILE["controller_server"]["ros__parameters"][A3]
+    assert block["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
+    assert block["angular_dist_threshold"] == 0.25
+    assert block["primary_controller"] == "pode_timing_shim::TimingShim"
+    assert block["timed_controller"] == "pode_delay_comp::DelayCompShim"
+    assert block["inner_controller"] == "nav2_mppi_controller::MPPIController"
+    assert (block["batch_size"], block["time_steps"], block["model_dt"]) == (500, 56, 0.05)
+    assert (block["delay_comp_delay_s"], block["delay_comp_tau_s"]) == (0.055, 0.065)
+    for key in ("delay_comp_enabled", "delay_comp_use_stamp_age", "delay_comp_settle_enabled",
+                "delay_comp_arrive_enabled"):
+        assert block[key] is True, key
+    assert block["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
+
+
+def test_the_a3_file_differs_from_the_base_mppi_only_in_l1_and_the_shim_keys():
+    base = params("controller_server")["FollowPathMPPI"]
+    block = A3_FILE["controller_server"]["ros__parameters"][A3]
+    assert {k for k in set(base) | set(block) if base.get(k) != block.get(k)} == A3_ONLY
+
+
+def test_mppi_a3_adds_a3_last_and_leaves_the_other_controllers():
+    before = params("controller_server")
+    after = _a3()
+    assert after["controller_plugins"] == [*before["controller_plugins"], A3]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", A3)} \
+        == {k: v for k, v in before.items() if k != "controller_plugins"}
+    want = dict(A3_FILE["controller_server"]["ros__parameters"][A3])
+    want["vx_max"] = before["FollowPath"]["desired_linear_vel"]
+    assert after[A3] == want
+
+
+def test_the_real_a3_follows_a_lower_followpath_speed_and_keeps_the_file_untouched():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"]["desired_linear_vel"] = 0.08
+    overlay = copy.deepcopy(A3_FILE)
+    owners.with_mppi_a3(data, overlay)
+    assert data["controller_server"]["ros__parameters"][A3]["vx_max"] == 0.08
+    assert overlay == A3_FILE
+
+
+def test_adding_mppi_a3_twice_lists_it_once():
+    data = copy.deepcopy(PARAMS)
+    owners.with_mppi_a3(data, A3_FILE)
+    again = owners.with_mppi_a3(data, A3_FILE)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count(A3) == 1

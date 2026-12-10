@@ -125,6 +125,22 @@ def with_mppi_timed(data: dict) -> dict:
     return data
 
 
+# ---- 실물 A3 판(MPPI_A3=1): 시뮬 v2 후보를 params/mppi_a3.yaml 그대로 ----
+MPPI_A3 = "FollowPathMPPI_G_settle_A3"
+
+
+def with_mppi_a3(data: dict, overlay: dict) -> dict:
+    """overlay(params/mppi_a3.yaml)의 A3 블록을 controller 목록 끝에 더한다.
+    vx_max만 이 data의 FollowPath 속도로 바꾼다(기본 0.12는 시뮬 값과 같다)."""
+    controllers = data["controller_server"]["ros__parameters"]
+    block = copy.deepcopy(overlay["controller_server"]["ros__parameters"][MPPI_A3])
+    block["vx_max"] = controllers[FOLLOW_PATH]["desired_linear_vel"]
+    controllers[MPPI_A3] = block
+    if MPPI_A3 not in controllers["controller_plugins"]:
+        controllers["controller_plugins"] = [*controllers["controller_plugins"], MPPI_A3]
+    return data
+
+
 def tree_with_goal_controller(text: str, controller: str) -> str:
     """행동 트리 글에서 ControllerSelector의 기본값 FollowPathGoal만 controller로 바꾼다."""
     if text.count(GOAL_SELECTOR) != 1:

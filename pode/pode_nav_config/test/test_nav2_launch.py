@@ -929,3 +929,53 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- 실물 A3 판(mppi_a3): FollowPathMPPI_G_settle_A3와 그것을 고르는 트리 ----
+A3 = "FollowPathMPPI_G_settle_A3"
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_mppi_a3_there_is_no_a3(value):
+    more = {} if value is None else {"mppi_a3": value}
+    _, found = _expand("false", **more)
+    server = _controllers(found)
+    assert A3 not in server["controller_plugins"] and A3 not in server
+    assert _selector(_bt_xml(found)) == "FollowPathGoal"
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_mppi_a3_adds_a3_and_the_goal_tree_drives_with_it(composition, keep):
+    _, found = _expand(composition, plan_keep=keep, mppi_a3="true")
+    tree = _bt_xml(found)
+    assert _selector(tree) == A3
+    assert Path(tree).name.startswith("nav2_tree_mppi_a3_")
+    keep_server = 'server_name="compute_path_keep"' in Path(tree).read_text(encoding="utf-8")
+    assert keep_server is (keep == "true")
+    if composition == "false":
+        server = _controllers(found)
+        assert server["controller_plugins"][-1] == A3
+        assert "FollowPathMPPI" not in server["controller_plugins"]
+        assert "FollowPathGoal" in server["controller_plugins"]  # 번갈아 돌 RPP가 남는다
+        assert server[A3]["timed_controller"] == "pode_delay_comp::DelayCompShim"
+        assert server[A3]["delay_comp_arrive_enabled"] is True
+        assert server[A3]["vx_max"] == server["FollowPath"]["desired_linear_vel"]
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        server = {r.node_name: _params(r) for r in requests}["controller_server"]
+        assert server["controller_plugins"][-1] == A3
+        assert server[f"{A3}.timed_controller"] == "pode_delay_comp::DelayCompShim"
+        assert server[f"{A3}.inner_controller"] == "nav2_mppi_controller::MPPIController"
+
+
+def test_a_mppi_a3_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_a3 must be true or false"):
+        _expand("false", mppi_a3="1")
+
+
+def test_mppi_timed_and_mppi_a3_together_stop_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed and mppi_a3"):
+        _expand("false", mppi_timed="true", mppi_a3="true")
