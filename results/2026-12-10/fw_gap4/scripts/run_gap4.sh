@@ -87,31 +87,8 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
       /pode3/amcl_pose /pode3/is_rotating_to_heading /pode3/scan /pode3/scan_gz /pode3/plan \
       /pode3/received_global_plan /pode3/tf /pode3/tf_static /tf /tf_static > "$out/bag.log" 2>&1 &
   bpid=$!
-  # 메모리 안전장치: 10 s마다 MemAvailable(MB)과 gz sim RSS 합(MB). 1500 MB 밑이면 판을 멈춘다
-  echo "# t_s mem_available_mb gz_rss_mb load1" > "$out/mem.txt"
-  gpu_done=0; param_done=0
-  while kill -0 $lpid 2>/dev/null; do
-    avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-    rss=$(ps -eo rss,args | awk '/gz sim/ && !/awk/ {s+=$1} END {print int(s/1024)}')
-    el=$(( $(date +%s) - t0 ))
-    echo "$el $avail $rss $(cut -d' ' -f1 /proc/loadavg)" >> "$out/mem.txt"
-    # GPU를 쓰는지 한 번 남긴다(gz sim이 G 프로세스로 보여야 한다)
-    if [ $gpu_done = 0 ] && [ $el -ge 60 ]; then nvidia-smi pmon -c 1 > "$out/gpu.txt" 2>&1; gpu_done=1; fi
-    # 그 칸의 설정이 실제로 들어갔는지: FollowWall 목표 틈과 AMCL update_min_d를 읽어 둔다(읽힐 때까지 10 s마다)
-    if [ $param_done = 0 ] && [ $el -ge 60 ]; then
-      tg=$(timeout 20 ros2 param get --no-daemon /pode3/controller_server FollowWall.target_gap 2>&1 | tr '\n' ' ')
-      um=$(timeout 20 ros2 param get --no-daemon /pode3/amcl update_min_d 2>&1 | tr '\n' ' ')
-      printf 'target_gap %s\nupdate_min_d %s\n' "$tg" "$um" > "$out/params_live.txt"
-      case "$tg" in *"Double value is"*) case "$um" in *"Double value is"*) param_done=1 ;; esac ;; esac
-    fi
-    if [ "$avail" -lt 1500 ]; then
-      echo "[$1] MEMSTOP MemAvailable ${avail} MB at ${el}s" | tee -a "$out/run_meta.txt"
-      touch "$out/MEMSTOP"
-      stop_group $lpid
-      break
-    fi
-    sleep 10
-  done
+  # 판 도중 감시: 메모리 안전장치(10 s마다, 1500 MB 밑이면 멈춤), GPU 한 번, 칸 설정 값 읽기(백그라운드)
+  bash "$HERE/watch_run.sh" "$lpid" "$out" "$t0" "$1"
   wait $lpid; rc=$?
   echo "[$1] launch exit $rc after $(( $(date +%s) - t0 ))s $(date -Is)" | tee -a "$out/run_meta.txt"
   stop_group $bpid

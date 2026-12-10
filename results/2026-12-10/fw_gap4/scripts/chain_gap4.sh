@@ -34,7 +34,8 @@ mkdir -p "$L"
     pode/pode_nav_config/test/test_nav2_launch.py \
     tools/test/test_real_pode.py > "$L/sim_nav_tools.txt" 2>&1 || rc=1
   PYTHONPATH=$W/pc/fleet_core:$PYTHONPATH timeout 120 python3 -m pytest -q -p no:cacheprovider \
-    results/2026-12-10/fw_gap4/scripts/test_analyze_gap4.py > "$L/tools.txt" 2>&1 || rc=1
+    results/2026-12-10/fw_gap4/scripts/test_analyze_gap4.py results/2026-12-10/fw_gap4/scripts/test_watch_run.py \
+    > "$L/tools.txt" 2>&1 || rc=1
   tail -n 2 "$L"/*.txt
   exit $rc
 ) || { echo "unit tests failed; stop (see $L)"; exit 1; }
