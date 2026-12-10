@@ -3,7 +3,7 @@ import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  tripButtons, holdButtons, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
+  tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -159,7 +159,7 @@ test("admin: 거절 사유 말", () => {
   let s = applyMessage(sent(), cmsg("R-1", "REJECTED", "ORDER_STATE"));
   eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
   s = applyMessage(sent(), cmsg("R-1", "REJECTED", ""));
-  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: fleet 연결 안 됨");
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 로봇 관제와 연결 안 됨");
 });
 test("admin: UNCONFIRMED는 결과 모름", () => {
   const s = applyMessage(sent(), cmsg("R-1", "UNCONFIRMED"));
@@ -168,7 +168,7 @@ test("admin: UNCONFIRMED는 결과 모름", () => {
 });
 test("admin: 30초 확인", () => {
   const txt = (view) => commandView(applyCommandCheck(sent(), "T-1", view), "T-1", "trip", "HELD").text;
-  eq(txt({ result: "ACCEPTED", final_result: null }), "fleet이 받음 · 결과 기다림");
+  eq(txt({ result: "ACCEPTED", final_result: null }), "로봇 관제가 받음 · 결과 기다림");
   eq(txt({ result: "SENT", final_result: null }), "결과 모름 (확인 필요)");
   eq(txt({ result: "REJECTED", final_result: "REJECTED", reason: "NOT_FOUND" }), "거절: 운반 건 없음(NOT_FOUND)");
   eq(txt({ result: "ACCEPTED", final_result: "ACCEPTED" }), "처리됨");
@@ -865,4 +865,20 @@ test("admin: 새 창 글", () => {
   for (const k of ["force_ship", "requeue_trip", "detached_partial", "reinstate_empty", "reinstate_none"]) {
     ok(confirmOf(k).check !== null, k); ok(confirmOf(k).lines.length >= 2, k);
   }
+});
+
+test("admin: [다시 투입] 보류 건 안내 줄(C3)", () => {
+  const line = "이 Pode에 끝나지 않은 보류 건이 있습니다. 그 건을 먼저 끝내야 다시 투입할 수 있습니다.";
+  const st = (t) => heldState({ ...heldTrip({}, 1), ...t });
+  eq(reinstateBlockedByHold(st({ robot_id: "pode1" }), "pode1"), true);
+  eq(reinstateBlockedByHold(st({ robot_id: "pode2" }), "pode1"), false);        // 다른 Pode
+  eq(reinstateBlockedByHold(st({ robot_id: "pode1", status: "TRANSPORTING" }), "pode1"), false); // HELD 아님
+  eq(reinstateBlockedByHold(st({ robot_id: null }), "pode1"), false);
+  eq(reinstateBlockedByHold(initialState(), "pode1"), false);
+  for (const k of ["reinstate_empty", "reinstate_none"]) {
+    eq(confirmOf(k, null, true).lines.pop(), line);
+    eq(confirmOf(k, null, false).lines.includes(line), false);
+    eq(confirmOf(k).lines.includes(line), false);
+  }
+  eq(confirmOf("force_ship", null, true).lines.includes(line), false);
 });

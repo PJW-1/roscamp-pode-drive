@@ -225,14 +225,15 @@ function heldGet(ctx, requestId) {
   return c ? reply(200, { ...c, trip_status: null }) : reply(404, { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null });
 }
 
-// ---- recovery: fleet 재시작 뒤 모습. 떨어진 보류 넷(revived) · 로봇에 묶인 보류 · 재배정 대기, 바구니 확인 대기 · 서비스 불가 Pode ----
+// ---- recovery: 로봇 관제 재시작 뒤 모습. 떨어진 보류 넷(revived) · 로봇에 묶인 보류 · 재배정 대기, 바구니 확인 대기 · 서비스 불가 Pode ----
 function recoveryAdmin() {
   const m = adminModel(), d = m.data;
   const od = (n, status, h) => ({ order_id: orderNo(n), status, created_at: at(h), items: [{ product_id: 1, qty: 2 }] });
-  const rv = (n, held_from, placed) => ({ ...trip(tripNo(orderNo(n), 1), orderNo(n), "HELD", null, [[1, 2, placed]]), hold_reason: "FLEET_RESTART", held_from, revived: true });
+  // 실제 브리지(Hello)는 되살린 보류에도 원래 robot_id를 남김. requeue_trip 뒤에만 null
+  const rv = (n, held_from, placed, robot_id) => ({ ...trip(tripNo(orderNo(n), 1), orderNo(n), "HELD", robot_id, [[1, 2, placed]]), hold_reason: "FLEET_RESTART", held_from, revived: true });
   d.orders = [od(1, "HELD", "09:00"), od(2, "HELD", "09:10"), od(3, "HELD", "09:20"), od(4, "HELD", "09:30"), od(5, "HELD", "09:40"), od(6, "FILLING_PAUSE", "09:50")];
   d.trips = [
-    rv(1, "TRANSPORTING", 2), rv(2, "FILLING", 0), rv(3, "FILLING", 1), rv(4, null, 0),
+    rv(1, "TRANSPORTING", 2, "pode1"), rv(2, "FILLING", 0, "pode1"), rv(3, "FILLING", 1, "pode2"), rv(4, null, 0, "pode2"),
     { ...trip(tripNo(orderNo(5), 1), orderNo(5), "HELD", "pode3", [[1, 2, 1]]), hold_reason: "ARM_FAULT", held_from: "FILLING", revived: false },
     { ...trip(tripNo(orderNo(6), 1), orderNo(6), "FILLING_PAUSE", null, [[1, 2, 1]]), pause_reason: "PICK_FAILED", revived: false },
   ];
@@ -326,7 +327,7 @@ export const SCENES = {
     postCommand: async (ctx, command, body, key) => heldPost(ctx, command, body, key),
     getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
   },
-  // fleet 재시작 뒤: 떨어진 보류 버튼 · 바구니 확인 대기 Pode [다시 투입]
+  // 로봇 관제 재시작 뒤: 떨어진 보류 버튼 · 바구니 확인 대기 Pode [다시 투입]
   recovery: {
     views: ["admin"],
     init: () => recoveryAdmin(),

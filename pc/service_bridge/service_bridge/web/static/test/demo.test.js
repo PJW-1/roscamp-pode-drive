@@ -239,6 +239,8 @@ test("demo: recovery 장면 버튼과 흐름", async () => {
   const dd = d.msgs[0].data;
   const rv = dd.trips.filter(t => t.revived);
   eq(rv.length, 4);
+  // C5: 되살린 보류도 원래 Pode를 남김(실제 Hello처럼)
+  eq(rv.map(t => t.robot_id), ["pode1", "pode1", "pode2", "pode2"]);
   for (const t of rv) ok(Array.isArray(holdButtons(t)), t.trip_id);
   const arm = dd.trips.find(t => t.hold_reason === "ARM_FAULT");
   eq(holdButtons(arm), null);

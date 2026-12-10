@@ -1,12 +1,12 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
 import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
-  CONFIRM_TEXT, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
+  CONFIRM_TEXT, REINSTATE_HOLD_LINE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
 export const OUTBOUND_WAIT_MS = 30000;              // 반출 창이 뺀 수 반영을 이만큼 기다려도 안 되면 [다시 읽기]
-export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // fleet fault_resolved가 받는 대상(contract.yaml)
+export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // 로봇 관제 fault_resolved가 받는 대상(contract.yaml)
 export const MANUAL_SHIP_ARM = "arm_ship";          // [수동 출고 완료]가 붙는 출고 팔 카드 키(명령 칸 키 · 본문 대상은 고른 Pode)
 
 export function initialState() {
@@ -82,7 +82,7 @@ export function applyCommandReply(s, key, status, body) {
   const c = s.commands[key];
   if (!c || c.phase !== "sending") return s;
   if (status === 202) return setCommand(s, key, { phase: "waiting", reason: "", retry: false });
-  // 접수 때 5-1 표로 거절(떨어진 보류): fleet 거절과 같은 글로 보이고 버튼은 그대로 남는다
+  // 접수 때 5-1 표로 거절(떨어진 보류): 로봇 관제 거절과 같은 글로 보이고 버튼은 그대로 남는다
   if (status === 409 && body && body.code === "ORDER_STATE") return setCommand(s, key, { phase: "rejected", reason: "ORDER_STATE", detail: "", retry: false });
   return setCommand(s, key, { phase: "error", reason: String((body && body.code) || status), retry: status === 0 || status === 503 });
 }
@@ -238,7 +238,13 @@ function afterText(t, rows) {
 }
 
 // 창 글: {lines, check(확인 상자 글, 없으면 null)}. [담기 재개]는 확인 상자 없음
-export function confirmOf(kind, card) {
+// 그 Pode에 끝나지 않은 보류(HELD) 건이 묶여 있나. 있으면 [다시 투입] 전에 그 건을 먼저 끝내야 함
+export function reinstateBlockedByHold(s, robotId) {
+  return Object.values(s.trips).some(t => t.status === "HELD" && t.robot_id === robotId);
+}
+
+// holdBlocked: [다시 투입] 창에서만 쓰는 뜻(보류 건 안내 줄을 덧붙임)
+export function confirmOf(kind, card, holdBlocked = false) {
   if (kind === "resume_fill") {
     const lines = [RESUME_FILL_TEXT.base];
     if (card && !card.robotId) lines.push(RESUME_FILL_TEXT.reassign);
@@ -247,6 +253,7 @@ export function confirmOf(kind, card) {
   }
   if (kind === "mark_missing") return { lines: [...MARK_MISSING_TEXT.lines], check: null };
   const c = CONFIRM_TEXT[kind];
+  if (c && holdBlocked && (kind === "reinstate_empty" || kind === "reinstate_none")) return { lines: [...c.lines, REINSTATE_HOLD_LINE], check: c.check || null };
   return c ? { lines: [...c.lines], check: c.check || null } : { lines: [], check: null };
 }
 

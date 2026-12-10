@@ -43,11 +43,11 @@ test("words: fault가 없으면 정상으로 본다", () => {
 });
 
 test("words: 명령 거절 사유 말", () => {
-  eq(commandRejectText(""), "fleet 연결 안 됨");
+  eq(commandRejectText(""), "로봇 관제와 연결 안 됨");
   eq(commandRejectText("ORDER_STATE"), "상태가 맞지 않음(ORDER_STATE)");
   eq(commandRejectText("WHATEVER"), "WHATEVER");
   eq(commandText({ phase: "error", reason: "BUSY" }), "보내지 못함: BUSY");
-  eq(commandText({ phase: "accepted" }), "fleet이 받음 · 결과 기다림");
+  eq(commandText({ phase: "accepted" }), "로봇 관제가 받음 · 결과 기다림");
 });
 
 test("words: 거절 까닭(detail)은 사유 글 뒤에 붙임", () => {
