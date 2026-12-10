@@ -237,3 +237,14 @@ def test_without_names_only_variants_run_in_that_folder_are_read(tmp_path):
     _write(tmp_path, "navfn", rows, "0")
     (tmp_path / "lattice_pad0.rc").write_text("not_active\n")
     assert sm.variants_in(tmp_path) == ["navfn", "lattice_pad0"]
+
+
+def test_the_package_r005_file_has_the_same_primitives_as_the_diagnosis_copy():
+    # 12-10부터 bench는 패키지 사본을 쓴다. 12-09 판(raw_v3)과 같은 조각이어야 한다
+    import json
+    pkg = json.loads(bp.LATTICE_R005.read_text(encoding="utf-8"))
+    diag = json.loads((HERE / "diag_r005" / "diff_r005_res0025.json").read_text(encoding="utf-8"))
+    assert bp.LATTICE_R005.parent.name == "lattice" and bp.LATTICE_R005.parents[1].name == "params"
+    assert pkg.pop("date_generated") == "2026-12-10"
+    assert diag.pop("date_generated") == "2026-12-09"
+    assert pkg == diag

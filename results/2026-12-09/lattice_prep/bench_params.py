@@ -14,8 +14,9 @@ REPO = Path(__file__).resolve().parents[3]
 PKG = REPO / "pode" / "pode_nav_config"
 MAPS = REPO / "tools" / "real_pode" / "maps"
 LATTICE = PKG / "params" / "lattice" / "diff_r015_res0025.json"
-# 2차 후보(진단에서 만든 반지름 0.05 m 조각, 같은 생성 도구)
-LATTICE_R005 = Path(__file__).resolve().parent / "diag_r005" / "diff_r005_res0025.json"
+# 반지름 0.05 m 조각(같은 생성 도구). 12-10부터 패키지 사본을 쓴다. 진단 사본 diag_r005/와
+# 조각은 같고 생성 날짜 한 줄만 다르다(test_tools.py가 확인)
+LATTICE_R005 = PKG / "params" / "lattice" / "diff_r005_res0025.json"
 # 해석적 확장 끄기: Smac에 끄는 값이 없어 최대 길이를 0으로 둔다(거리 > 0이면 시도하지 않음)
 NO_AE = {"analytic_expansion_max_length": 0.0}
 # 갈래: (계획기, 전역 몸 모양, padding — 비면 파일 값 0.01, 조각 파일, Lattice에 더 줄 값)

@@ -888,6 +888,8 @@ def test_a_tree_without_the_goal_controller_selector_is_refused():
 
 # ---- 전역 계획기 Lattice 고르기와 전역 costmap 다각형(12-09 1차 준비, 기본은 그대로) ----
 LATTICE_FILE = PKG / "params" / "lattice" / "diff_r015_res0025.json"
+# 3차 후보(12-10): 같은 생성 도구 · 설정에 최소 회전 반지름만 0.05 m
+LATTICE_R005 = PKG / "params" / "lattice" / "diff_r005_res0025.json"
 
 
 def _planner(data):
@@ -958,10 +960,14 @@ def test_a_bad_global_footprint_or_padding_is_refused(shape, padding):
         owners.with_global_footprint(copy.deepcopy(PARAMS), shape, padding)
 
 
-def test_the_primitive_file_is_diff_drive_at_2_5_cm_with_in_place_turns_and_no_reverse():
+@pytest.mark.parametrize("path, radius", [(LATTICE_FILE, 0.15), (LATTICE_R005, 0.05)])
+def test_the_primitive_file_is_diff_drive_at_2_5_cm_with_in_place_turns_and_no_reverse(path, radius):
     import json
-    data = json.loads(LATTICE_FILE.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
     meta = data["lattice_metadata"]
+    assert meta["turning_radius"] == radius
+    config = json.loads(path.with_name(path.stem + "_config.json").read_text(encoding="utf-8"))
+    assert {k: meta[k] for k in config} == config
     assert meta["motion_model"] == "diff"
     assert meta["grid_resolution"] == 0.025
     assert meta["grid_resolution"] == _global(PARAMS)["resolution"]
