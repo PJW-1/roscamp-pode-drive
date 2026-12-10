@@ -485,7 +485,7 @@ ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode
 ### 7.5.3 판 (어림 25 ~ 30분: 구간 31개, 고르기, 띄우기 · 내리기)
 
 ```bash
-jlog "== START a3_1210 $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+jlog "== START a3_${TAG:-1210_a3} $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
 $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$?"
 ```
 
@@ -495,13 +495,19 @@ $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$?
 
 ### 7.5.4 시작 판정 (판 뒤, 오늘 규칙)
 
+- 스크립트가 남기는 표식으로 판정한다. `runs/launch_<TAG>.txt`는 이 판에서 새로 생긴 launch 로그의 경로이고, `runs/idle_<TAG>.txt`는 IDLE과 controller · 트리 확인을 통과한 시각이다.
+- 같은 TAG의 표식이 이미 있으면 스크립트가 아무것도 띄우지 않고 멈춘다. 그래서 TAG 하나에는 띄운 판이 하나뿐이다. 다시 돌릴 때는 `TAG=1210_a3b`처럼 TAG를 바꾸고, 7.5.4도 그 TAG로 한 번 한다.
+
 ```bash
-L=$(ls -t $A3/results/2026-12-10/mppi_a3_real/robot/launch_*.log | head -1); echo "$L"
-python3 $RB/tools/real_pode/start_judge.py "$L" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
-# 구간 기록에 한 줄이라도 있으면 스크립트가 IDLE을 보고 다리를 시작했다(IDLE=0), 없으면 1
-LEGS=$A3/results/2026-12-10/mppi_a3_real/runs/legs_1210_a3.csv
-i=1; [ -s "$LEGS" ] && [ "$(wc -l < "$LEGS")" -ge 2 ] && i=0
-jlog "== CELL a3_1210 pode2 IDLE=$i JUDGE=$j"
+T=${TAG:-1210_a3}; R3=$A3/results/2026-12-10/mppi_a3_real/runs
+if [ -s $R3/launch_$T.txt ]; then
+  L=$(cat $R3/launch_$T.txt); echo "$L"
+  python3 $RB/tools/real_pode/start_judge.py "$L" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
+  i=1; [ -e $R3/idle_$T.txt ] && i=0
+  jlog "== CELL a3_$T pode2 IDLE=$i JUDGE=$j"
+else
+  echo "판 $T: 새 launch 로그 표식이 없다(start.sh 전에 멈췄거나 가져오기 실패). $R3/run_$T.log를 보고 띄웠으면 로봇 logs/에서 launch 로그를 찾아 손으로 판정한다"
+fi
 ```
 
 ### 7.5.5 [사용자 확인] pode2를 main `ab591b4f`로 되돌리기 (판이 끝나거나 그만둔 뒤 바로)
@@ -597,3 +603,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 오후(학원, 사용자 지시): `pode_down`이 `stop.sh` · `bag_record.sh stop` 뒤 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 pid 파일 그룹이 살아 있음) 신호를 더 보내지 않고 3 s마다 `pode_ps`로 최대 30 s 더 본 뒤, 그래도 남으면 실패한다. 4절 자리 바꿈 세 판 모두 pid 파일 그룹의 `joint_state_publisher`가 로봇 `stop.sh`의 20 s 대기를 넘겨 남았다가 곧 스스로 끝나, 내리기 확인이 실패로 서던 것이다. 로봇의 `stop.sh`는 바꾸지 않았다.
 - 2026-12-10 오후(Codex 검토 뒤, 지적 3건 중 2건 고침): 그룹 줄은 끝 코드 3일 때만 본다(줄을 찍은 뒤 ssh가 끊겨도 기다리던 것). 다시 보는 조회는 남은 시간을 시간 제한으로 써서 모두 30 s 안에 끝낸다(마지막 조회가 최대 20 s 더 걸려 늦은 0을 받을 수 있던 것). 옛 pid 번호를 다른 프로세스가 다시 쓴 경우에도 기다리지만, 0은 다시 본 조회가 `스택 없음`일 때만 나오므로 고치지 않았다.
 - 2026-12-10 오후(학원, 사용자 지시): 7.5절 MPPI A3 실물 판 실행 순서(배포 [사용자 확인] → 판 → main 되돌림 [사용자 확인]). V4s_two에서 A3가 통과일 때만 돈다.
+- 2026-12-10 오후(Codex 재검토 뒤): 7.5.4는 스크립트가 남기는 표식(`launch_<TAG>.txt`, `idle_<TAG>.txt`)으로 판정한다. 이전 판의 기록이나, 첫 구간 기록 전에 멈춘 판을 잘못 세지 않게 했다.
