@@ -38,7 +38,7 @@
 
 - **왜 헤드리스인가:** 수동 출고는 관제 판단(받기 · 붙잡기 · 승인 뒤 풀기)이라 Nav2나 몸 접촉이 결과를 바꾸지 않는다. #58(C-05)과 #61(도크 S7)이 같은 파일(calls.py · drive.py · move_orders.py · robots.py)을 고쳤으므로, 바닥은 `dock_front`가 켜진 v7로 한다.
 - **도구(팀 코드는 바꾸지 않음):** `scripts/manual_ship_driver.py`가 운영자 역할을 맡는다. 가짜 시나리오 옆에서 `/central/events`를 보고 `/fleet/manual_ship` · `/fleet/force_input` · `/fleet/set_lock`을 부른다. `scripts/g5.sh <경우> <도메인> [판]`은 팀 `run_scenarios.sh`의 `run_one`과 같게 대역(`board_trips_stub`, 시스템 모드 TEST)과 `pc.launch.py use_fake:=true bridge_stub:=false`를 띄우고, 운영자 역할 노드를 더해 돌린다. 판정은 `scripts/g5_check.py <결과 폴더> <경우>`가 한다. 시나리오는 `g5/scenarios/ms_<경우>.yaml`(위치 잡음 0)이다.
-- **세 경우(각 1판, 도메인 34 · 35 · 36, G3이 끝난 뒤 셋을 동시에):**
+- **세 경우(각 1판, 도메인 34 · 35 · 36, 셋을 동시에):** 처음에는 G3 뒤에 돌리려 했으나, 종료 시각을 앞당기려고 G2 팀 트리 시험이 도는 동안 돌린다(판 전에 바꿈, 판정 기준은 그대로).
 
 | 경우 | 시나리오 | 만드는 방법 | 운영자 입력 |
 |---|---|---|---|
