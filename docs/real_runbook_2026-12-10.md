@@ -453,66 +453,81 @@ python3 results/2026-12-04/fw_amcl_real/scripts/summarize.py judge
   - 회전이 나는 세 곳(출발 방향 맞추기 · 크게 꺾이는 곳 · 도착 방향 맞추기)을 보는 짧은 장면과 판 기준(판 전에 커밋).
   - **[사용자 확인]** main `ab591b4f`로 되돌림.
 
-## 7.5 MPPI A3 실물 판 (MPPI 세션의 V4s_two에서 A3가 통과일 때만)
+## 7.5 MPPI(A3f · A3e) · 라티스 실물 4칸 (사용자 배포 신호로만)
 
-- 계획 · 시뮬과 다른 점: `exp/mppi-a3-real-2026-12-10`의 `docs/mppi_a3_real_plan_2026-12-10.md`. 판정 기준(판 전 고정): 같은 브랜치 `results/2026-12-10/mppi_a3_real/criteria.md`.
+- 계획 · 시뮬과 다른 점: `exp/mppi-a3-real-2026-12-10`의 `docs/mppi_a3_real_plan_2026-12-10.md`. 판정 기준과 칸마다 돌리는 조건(판 전 고정): 같은 브랜치 `results/2026-12-10/mppi_a3_real/criteria.md`.
 - 작업 폴더: `A3=$WT/mppi-a3-real-1210`(그 브랜치). 로봇 pode2, 몸은 P-1 (0.12, 0.10, 북쪽).
-- V4s_two가 미달이거나 판정 못 함이면 이 절 전체를 건너뛴다.
+- **배포 신호(사용자)와 MPPI 블록 `V`:**
+  - "4칸 배포해": `V=f`(A3f, 사용자가 A3e를 말하면 `V=e`). NavFn 칸 둘부터 돌고, 라티스 칸은 시뮬 결과가 와서 조건을 채우면 돈다.
+  - "A3f로 배포해": `V=f`. NavFn 칸 둘.
+  - "A3e로 배포해": `V=e`. NavFn 칸 둘. 기록에 "시뮬 hall 회전 미달, 사용자 결정으로 실물 확인"을 적는다.
+- **칸 조건(criteria.md):** rpp_lattice는 라티스 4차(RPP) 시뮬 통과, mppi_lattice는 MPPI(A3f) + 라티스 합친 시뮬 확인 통과일 때만 돈다. 조건을 채운 칸만 `CELLS=<칸>`으로 돈다.
 
-### 7.5.1 [사용자 확인] pode2에 A3 배포
+### 7.5.1 [사용자 확인] pode2에 4칸 키트 배포
 
 ```bash
-A3=$WT/mppi-a3-real-1210; A3C=$(git -C $A3 rev-parse --short=8 HEAD); echo "배포할 커밋 $A3C"
+A3=$WT/mppi-a3-real-1210; V=f   # 신호가 "A3e로 배포해"면 V=e
+A3C=$(git -C $A3 rev-parse --short=8 HEAD); echo "배포할 커밋 $A3C, MPPI 블록 $V"
 ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT'   # 배포 전 표식: ab591b4f여야 한다(적어 둔다)
 { pode_down $P2 \
   && [ -z "$(git -C $A3 status --porcelain)" ] \
   && $A3/tools/real_pode/deploy.sh $P2 \
   && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
   && ssh $P2 "echo $A3C > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
-  && $RB/tools/real_pode/kit_check.sh $P2 $A3; } || echo "멈춤: pode2 A3 배포 · 빌드 · 확인 중 한 단계가 실패했다(pode2는 main도 A3도 아닐 수 있다. 7.5.5로 되돌린다)"
-ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp && ls $(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params/mppi_a3.yaml && grep -c MPPI_A3 ~/nav2fleet_real/start.sh'
+  && $RB/tools/real_pode/kit_check.sh $P2 $A3; } || echo "멈춤: pode2 배포 · 빌드 · 확인 중 한 단계가 실패했다(pode2는 main도 이 키트도 아닐 수 있다. 7.5.5로 되돌린다)"
+ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp && S=$(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params && ls $S/mppi_a3.yaml $S/lattice/diff_r005_res0025.json && grep -c "FollowPathMPPI_G_settle_A3_e" $S/mppi_a3.yaml && grep -c "MPPI_A3\|PLANNER" ~/nav2fleet_real/start.sh && grep -c plan_keep/decision $(ros2 pkg prefix pode_plan_keep)/lib/python3*/site-packages/pode_plan_keep/node.py'
 ```
 
-- 확인할 출력: `판정: 스택 없음`, `kit_check.sh`의 `같음: 로봇 소스 = <A3C>`(패키지 목록에 `pode/pode_delay_comp`가 들어 있다), 경로 두 줄과 0보다 큰 수 한 줄.
+- 확인할 출력: `판정: 스택 없음`, `kit_check.sh`의 `같음: 로봇 소스 = <A3C>`(패키지 목록에 `pode/pode_delay_comp`가 들어 있다), 경로 세 줄, 그리고 0보다 큰 수 세 줄(블록 이름 2, start.sh, keeper 판단).
 
 ### 7.5.2 판 전
 
-1. 시연 카트(0.12 × 0.10 × 0.25 m)를 놓는다. map x 0.799 ~ 0.919, y 0.264 ~ 0.364(가운데 (0.859, 0.314))다. 0.12 m 면을 x 방향으로, 남쪽 서쪽 진열대(W) 남쪽 면에 붙이고, 진열대 양 끝에서 0.095 m씩 안쪽에 둔다. 남은 틈(카트 남쪽 면 ~ 남쪽 벽)은 0.264 m다.
-2. pode2 몸을 P-1에 북쪽으로 둔다. 디스커버리 서버(1.3절)가 떠 있어야 한다.
-3. 온도: `ssh $P2 vcgencmd measure_temp`가 70 °C 이하여야 한다(넘으면 스크립트가 띄우지 않는다. 식힌 뒤 다시).
-4. 명령 순서만 본다: `DRY=1 $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh | less`
+1. 시연 카트(0.12 × 0.10 × 0.25 m)를 놓는다. map x 0.799 ~ 0.919, y 0.264 ~ 0.364(가운데 (0.859, 0.314))다. 0.12 m 면을 동서(x) 방향으로, 남쪽 서쪽 진열대(W) 남쪽 면에 붙이고, 진열대 양 끝에서 0.095 m씩 안쪽에 둔다. 남은 틈(카트 남쪽 면 ~ 남쪽 벽)은 0.264 m다.
+2. pode2 몸을 P-1에 북쪽으로 둔다. 디스커버리 서버(1.3절)가 떠 있어야 한다. 충전기는 뺀다.
+3. 온도: `ssh $P2 vcgencmd measure_temp`가 70 °C 이하여야 한다(넘으면 스크립트가 띄우지 않는다. 식힌 뒤 다시). 칸 사이에는 스크립트가 온도를 보고 70 °C 아래로 내려갈 때까지 기다린다.
+4. 명령 순서만 본다: `DRY=1 MPPI_A3=$V CELLS=navfn $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh | less`
 
-### 7.5.3 판 (어림 25 ~ 30분: 구간 31개, 고르기, 띄우기 · 내리기)
+### 7.5.3 판
+
+- **NavFn 칸 둘**(rpp_navfn → mppi_navfn, 어림 30 ~ 35분):
 
 ```bash
-jlog "== START a3_${TAG:-1210_a3} $(date +%H:%M:%S) A3 실물 판: pode2 몸 P-1, 카트 (0.859, 0.314), 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
-export RUN_ID=$(date +%s%N); $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID"
+C=navfn; T=1210_${C}_a3$V
+jlog "== START a3_$T $(date +%H:%M:%S) 실물 4칸 판 $C: pode2 몸 P-1, 카트 (0.859, 0.314), MPPI 블록 $V, 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
+export RUN_ID=$(date +%s%N); MPPI_A3=$V CELLS=$C $A3/results/2026-12-10/mppi_a3_real/scripts/run_a3.sh; echo "== A3_RUN_END rc=$? RUN_ID=$RUN_ID"
 ```
 
+- **라티스 칸**(시뮬 조건을 채운 칸만, 같은 배포에서): `C=rpp_lattice`(라티스 4차만 통과), `C=lattice`(둘 다 통과)로 위 세 줄을 다시 돈다. NavFn 칸과 한 번에 돌려면 `C=all`이다.
 - 접촉이 보이면 그 터미널에서 Ctrl+C로 끊는다(정리 단계가 RPP로 되돌리고 내린다). 접촉은 다리 번호와 함께 알려 준다. 판정의 접촉은 이 값으로 센다.
-- 한 구간이라도 SUCCEEDED가 아니면 스크립트가 멈추고 정리한다. 다시 돌릴지는 사용자가 정한다.
-- 기록: 구간 기록 `$A3/results/2026-12-10/mppi_a3_real/runs/`, 가져온 bag · CPU · launch 로그 `$A3/results/2026-12-10/mppi_a3_real/robot/`.
+- 한 구간이라도 SUCCEEDED가 아니거나, 칸 앞 파라미터 확인이 다르면 스크립트가 멈추고 정리한다. 다시 돌릴지는 사용자가 정한다.
+- 기록:
+  - 구간 · 파라미터 · 표식: `$A3/results/2026-12-10/mppi_a3_real/runs/`(`legs_<T>.csv`, `params_<T>.csv`).
+  - 가져온 bag · CPU · launch 로그: `$A3/results/2026-12-10/mppi_a3_real/robot/`.
 
-### 7.5.4 시작 판정 (판 뒤, 오늘 규칙)
+### 7.5.4 시작 판정 (판마다, 오늘 규칙)
 
-- 스크립트가 남기는 표식으로 판정한다. `runs/launch_<TAG>.txt`는 이 판에서 새로 생긴 launch 로그의 경로이고, `runs/idle_<TAG>.txt`는 IDLE과 controller · 트리 확인을 통과한 시각이다.
-- 같은 TAG의 표식이 이미 있으면 스크립트가 아무것도 띄우지 않고 멈춘다. 그래서 TAG 하나에는 띄운 판이 하나뿐이다. 다시 돌릴 때는 `TAG=1210_a3b`처럼 TAG를 바꾸고, 7.5.4도 그 TAG로 한 번 한다.
-- 표식 첫 칸의 실행 번호가 이번 실행(7.5.3의 `RUN_ID`)과 같을 때만 판정한다. 거절된 재실행은 표식을 건드리지 않으므로, 이전 판의 표식으로 새 줄을 적지 않는다.
+- 스크립트가 launch마다 표식을 남긴다(`L` = navfn 또는 lattice):
+  - `runs/launch_<T>_<L>.txt`: 이 판에서 새로 생긴 launch 로그의 경로다.
+  - `runs/idle_<T>_<L>.txt`: IDLE을 본 시각이다.
+- 같은 TAG의 표식이 이미 있으면 스크립트가 아무것도 띄우지 않고 멈춘다. 다시 돌릴 때는 `T=…b`처럼 TAG를 바꿔(`TAG=$T` 환경 변수) 돌리고, 7.5.4도 그 TAG로 한 번 한다.
+- 표식 첫 칸의 실행 번호가 이번 실행(7.5.3의 `RUN_ID`)과 같을 때만 판정한다.
 
 ```bash
-T=${TAG:-1210_a3}; R3=$A3/results/2026-12-10/mppi_a3_real/runs
+R3=$A3/results/2026-12-10/mppi_a3_real/runs
 mine() { [ -s "$1" ] && [ "$(cut -d' ' -f1 "$1")" = "${RUN_ID:?7.5.3의 RUN_ID가 없다}" ]; }
-if mine $R3/launch_$T.txt; then
-  L=$(cut -d' ' -f2- $R3/launch_$T.txt); echo "$L"
-  python3 $RB/tools/real_pode/start_judge.py "$L" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
-  i=1; mine $R3/idle_$T.txt && i=0
-  jlog "== CELL a3_$T pode2 IDLE=$i JUDGE=$j"
-else
-  echo "판 $T: 이번 실행에서 생긴 launch 로그 표식이 없다(거절됐거나 start.sh 전에 멈췄거나 가져오기 실패). $R3/run_$T.log를 보고 띄웠으면 로봇 logs/에서 launch 로그를 찾아 손으로 판정한다"
-fi
+for L in navfn lattice; do
+  if mine $R3/launch_${T}_$L.txt; then
+    F=$(cut -d' ' -f2- $R3/launch_${T}_$L.txt); echo "$F"
+    python3 $RB/tools/real_pode/start_judge.py "$F" --ns pode2 --slot P-1 | tee -a $OUT/judge.log; j=${PIPESTATUS[0]}
+    i=1; mine $R3/idle_${T}_$L.txt && i=0
+    jlog "== CELL a3_${T}_$L pode2 IDLE=$i JUDGE=$j"
+  else
+    echo "판 $T $L: 이번 실행에서 생긴 launch 로그 표식이 없다(그 계획기를 띄우지 않았거나, 거절 · start.sh 전 멈춤 · 가져오기 실패). $R3/run_$T.log를 보고, 띄웠으면 로봇 logs/에서 launch 로그를 찾아 손으로 판정한다"
+  fi
+done
 ```
 
-### 7.5.5 [사용자 확인] pode2를 main `ab591b4f`로 되돌리기 (판이 끝나거나 그만둔 뒤 바로)
+### 7.5.5 [사용자 확인] pode2를 main `ab591b4f`로 되돌리기 (판을 다 돌았거나 그만둔 뒤)
 
 ```bash
 { pode_down $P2 \
@@ -521,13 +536,14 @@ fi
   && $WT/rw-main/tools/real_pode/deploy.sh $P2 \
   && ssh $P2 'source /opt/ros/jazzy/setup.bash && cd ~/nav2fleet_ws && colcon build' \
   && ssh $P2 "echo ab591b4f > ~/nav2fleet_ws/src/SOURCE_COMMIT" \
-  && ssh $P2 'rm -f ~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params/mppi_a3.yaml' \
+  && ssh $P2 'S=~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params; rm -f $S/mppi_a3.yaml $S/lattice/diff_r005_res0025.json $S/lattice/diff_r005_res0025_config.json && rmdir $S/lattice 2> /dev/null; true' \
   && $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-main; } || echo "멈춤: pode2 main 되돌리기가 한 단계에서 실패했다. 위 출력을 보고 처음부터 다시 한다(pode2는 아직 main이 아닐 수 있다)"
-ssh $P2 'ls ~/nav2fleet_ws/src/pode/pode_nav_config/params/mppi_a3.yaml ~/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params/mppi_a3.yaml 2>&1; grep -c MPPI_A3 ~/nav2fleet_real/start.sh'
+ssh $P2 'S=pode_nav_config/share/pode_nav_config/params; ls ~/nav2fleet_ws/src/pode/pode_nav_config/params/mppi_a3.yaml ~/nav2fleet_ws/install/$S/mppi_a3.yaml ~/nav2fleet_ws/install/$S/lattice 2>&1; grep -c "MPPI_A3\|PLANNER" ~/nav2fleet_real/start.sh'
 ```
 
-- 확인할 출력: `판정: 스택 없음`, `같음: 로봇 소스 = ab591b4f`, `ls` 두 줄 모두 `No such file`, 마지막 수 `0`.
-- `colcon build`는 소스에서 사라진 파일을 설치 폴더에서 지우지 않는다(12-10 라티스 되돌리기에서 `params/lattice` json 4개가 남았다). 그래서 `mppi_a3.yaml` 설치본을 손으로 지운다.
+- 확인할 출력: `판정: 스택 없음`, `같음: 로봇 소스 = ab591b4f`, `ls` 세 줄 모두 `No such file`, 마지막 수 `0`.
+- `colcon build`는 소스에서 사라진 파일을 설치 폴더에서 지우지 않는다(12-10 라티스 되돌리기에서 `params/lattice` json 4개가 남았다). 그래서 `mppi_a3.yaml`과 r005 조각 설치본을 손으로 지운다.
+- `pode_plan_keep`은 main 배포가 main 판으로 덮는다(keeper 판단 토픽이 없어진다).
 - main `deploy.sh`는 `pode_delay_comp`를 보내지 않으므로 이 브랜치의 `pode_delay_comp` 소스 · 설치본은 남는다. main은 그것을 쓰지 않는다(12-03 G 묶음 뒤에도 옛 소스가 남아 있었다).
 - 되돌리기: 없다(이것이 되돌리기다).
 
@@ -608,3 +624,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
 - 2026-12-10 오후(Codex 재검토 뒤): 7.5.4는 스크립트가 남기는 표식(`launch_<TAG>.txt`, `idle_<TAG>.txt`)으로 판정한다. 이전 판의 기록이나, 첫 구간 기록 전에 멈춘 판을 잘못 세지 않게 했다.
 - 2026-12-10 오후(Codex 2차 재검토 뒤): 7.5.4는 이번 실행(`A3T0`) 뒤에 생긴 표식만 센다. 스크립트는 IDLE을 보자마자 표식을 쓰고, 지난 launch 로그 조회가 실패하면 띄우지 않으며, 이 판에서 새로 가져온 로그만 표식에 적는다.
 - 2026-12-10 오후(Codex 3차 검토 뒤, 사용자 결정 "세 개 고치고 끝"): 7.5.4는 시각 대신 실행 번호(`RUN_ID`)로 이번 실행의 표식을 가린다. 스크립트는 IDLE을 읽은 조회에서 바로 표식을 쓰고, launch 로그 가져오기가 성공했을 때만 표식에 적는다.
+- 2026-12-10 저녁(사용자 지시): 7.5절을 MPPI(A3f · A3e) · 라티스 실물 4칸으로 바꿨다. 배포 신호 셋, 칸 조건, `CELLS`로 칸 고르기, launch마다 시작 판정, 되돌릴 때 r005 조각 설치본도 지운다.
