@@ -134,6 +134,19 @@
 | 작업 스레드가 `halt`를 본 뒤 강제 ERROR가 들어오고, 스레드가 `_error_until == inf`를 읽은 바로 뒤 강제 값 지우기(CLEAR)와 `fault_resolved`까지 처리되면 `_forced_err`가 비어 ARM_FAULT로 끝난다 | [확정] 논리로는 맞음. 강제 ERROR · CLEAR · fault_resolved 세 서비스 호출이 인접한 두 줄 사이에 모두 들어가야 하므로 실제로는 거의 나지 않는다. 재현 시험은 만들지 않았다 | 같은 변경의 고침 · 검토 세 번째라 전역 규칙대로 더 고치지 않고 사용자에게 묻는다. 고칠 방안: `halt`와 `_error_until`을 `_state_lock` 한 구간에서 같이 읽는다. 강제 ERROR는 같은 잠금 안에서 `halt`를 세우고 `halt`는 지워지지 않으므로, 잠금 안에서 본 `halt`가 서 있으면 CANCELED, 아니면 그때의 `_error_until`로 판단한다 |
 | 2회차 새 시험은 작업 스레드 함수를 바로 불러 `halt` 설정과 최종 CANCELED는 보지 않는다 | 시험의 범위 지적 | 끝까지의 결과(CANCELED, 집지 않음)는 `test_a_fill_sent_during_a_forced_error_ends_canceled_without_picking`이 본다. 고치지 않음 |
 
+### 1.8 팀 #55 · #56에서 함께 들어온 완화 (병합 뒤 Codex 기록 검토로 보탬) [확정]
+
+느린 PC 시험 고침은 지시대로 코드를 팀 판으로 들였다. 그 판이 바꾼 검사 중 기준이 느슨해진 곳은 [느린 PC 시험 기록](ros_tests_slow_pc_2026-12-09/README.md) 4절의 8가지이고, 이 병합으로 개인 main에도 들어왔다. **느슨해진 검사(이름을 밝힘):**
+
+1. `test_move_to_publishes_state_feedback_and_succeeds`: 기다림 상한 15 s → 약 23.8 s(`move_wait`, 사용자 결정).
+2. 시간 상한을 받는 쪽 시각이 아니라 로봇 stamp의 첫 보고부터 잰다. 요청부터 첫 보고까지의 지연은 상한에서 빠진다: `test_a_move_stops_when_no_heartbeat_comes`(1.5절), `test_an_obstacle_at_the_path_start_gives_no_back_up`(BLOCKED까지 3.0 ± 0.6 s) 등.
+3. RECOVERING 길이와 회전 시간은 안쪽 · 바깥쪽 표본으로 잰다. 표본이 성기면 표본이 증명하는 만큼만 본다.
+4. 늦은 보고 시험은 가장 덜 늦게 받은 보고 하나로 지연을 본다.
+5. 끝에서 돌기 시험의 "방향 표본 10개 넘게" 검사를 빼고 회전 속도 검사로 바꿨다.
+6. `test_progress_feedback_runs_on_sim_time`: 시뮬 시계 4배속에서 실제 초당 소식 수를 보던 시험을, 0.25배속에서 소식 사이 시뮬 시간 간격(남은 거리 차 ÷ 속도)을 보는 시험으로 바꿨다. 새 조건 기다림(최대 6.8 s)도 생겼다. 4배속에서 소식 처리량이 유지되는지는 이제 보지 않는다.
+7. 가짜 Pode는 스스로 멈췄다 깬 뒤 기한이 지났으면 0.25 s 더 기다린다(멈춤 뒤 끊김 판정이 최대 0.25 s 늦을 수 있음).
+8. pode_fsm heartbeat 비교의 멈춘 때는 결과 받은 때와 첫 비MOVING stamp 중 이른 쪽이다.
+
 ## 2. 결과 (세 번째 판 차례, 12-10 11:49:43 ~ 13:36:26, 집 PC WSL)
 
 - 꺼낸 커밋: main `a3c92276`, team `e175296c`, merged `6b9d4842`(`results/2026-12-10/team_dev_sync/g2/env_*.txt`). 판 차례 전체가 무거운 실행 잠금 안에서 돌았다(보관자 11:49:21에 잡음, 차례 끝 13:36:26에 놓음).
@@ -194,4 +207,4 @@
 2. Codex 3회차가 짚은 좁은 경합(1.7절)을 고칠지. 강제 ERROR · CLEAR · fault_resolved가 작업 스레드의 인접한 두 줄 사이에 모두 들어올 때만 CANCELED 대신 ARM_FAULT가 된다. 고칠 방안은 1.7절에 적었다.
 3. 팀 `run_scenarios.sh`로 돌 때의 브리지 이중(0.3절). 개인 판 `pc.launch.py`에 `fake_bridge:=false`를 넘기도록 팀 스크립트를 바꿀지, 지금처럼 둘지.
 4. `mkdir` 잠금을 쓰는 옛 스크립트(12-08 `gz1.sh`, 12-02 `run_h4.sh`)를 `flock`으로 바꿀지(1.4절).
-5. 하트비트 정지 시험의 상한이 "첫 MOVING부터"로 바뀐 것(팀 #55, 1.5절)을 그대로 받을지. 요청 뒤 MOVING까지 늦어지는 회귀는 이 시험이 잡지 못한다.
+5. 팀 #55 · #56에서 함께 들어온 완화 8가지(1.8절, 하트비트 정지 시험의 "첫 MOVING부터" 상한 포함)를 그대로 받을지. 예를 들어 요청 뒤 첫 보고까지 늦어지는 회귀와 4배속에서의 소식 처리량은 이제 이 시험들이 잡지 못한다.
