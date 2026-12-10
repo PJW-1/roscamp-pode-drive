@@ -402,9 +402,12 @@ def test_marks_carry_the_run_id_and_bad_ids_are_refused():
 
 
 def test_dry_run_leaves_no_marks():
+    # 실물 판이 남긴 표식은 그대로 두고, DRY가 새 표식을 만들지 않는지만 본다
+    runs = HERE.parent / "runs"
+    before = sorted(runs.glob("idle_*")) if runs.exists() else []
     _, lines = _dry(CELLS="all")
     assert not any("idle_" in ln for ln in lines)
-    assert not list((HERE.parent / "runs").glob("idle_*")) if (HERE.parent / "runs").exists() else True
+    assert (sorted(runs.glob("idle_*")) if runs.exists() else []) == before
 
 
 # ---- 가짜 로봇(ssh · scp · ros2 · ss · sleep)으로 실제 흐름 ----
@@ -442,7 +445,10 @@ case "$*" in
     [ "$(cat $S/sel 2> /dev/null)" = "$b" ] && echo "data: 1.0" ;;
   *"/pode2/state"*) echo IDLE ;;
   *battery*) echo 90.0 ;;
-  *send_goal*) echo "Goal finished with status: ${FAKE_STATUS:-SUCCEEDED}" ;;
+  *_action/status*) echo "status_list:"; [ -n "${FAKE_ACTIVE:-}" ] && echo "  status: 2"; echo "---" ;;
+  *send_goal*) n=$(cat $S/sent 2> /dev/null || echo 0); echo $((n + 1)) > $S/sent
+    if [ "$n" -lt "${FAKE_NOACCEPT:-0}" ]; then echo "Waiting for an action server to become available..."; echo "Sending goal:"; exit 124; fi
+    echo "Goal accepted with ID: 1"; echo "Goal finished with status: ${FAKE_STATUS:-SUCCEEDED}" ;;
   "param get "*)
     case "$4" in
       controller_plugins) echo "String values are: ['FollowPathGoal', 'FollowPathMPPI_G_settle_A3_e', 'FollowPathMPPI_G_settle_A3_e_f']" ;;
@@ -687,3 +693,29 @@ def test_old_cart_signal_refuses_only_when_waiting(tmp_path):
         assert run.returncode == rc, run.stdout + run.stderr
         if rc:
             assert "이미 있다" in run.stdout and "go_dup" in run.stdout and not calls
+
+
+# ---- goal 응답이 없으면(로봇이 시작하지 않음) 실행 중 goal이 없을 때만 한 번 다시 보낸다 ----
+def _sent(calls):
+    return [c for c in calls if c.startswith("ros2 action send_goal")]
+
+
+def test_unaccepted_goal_is_resent_once(tmp_path):
+    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert len(_sent(calls)) == 5 + 1
+    assert any("_action/status" in c for c in calls)
+    assert "다시 보낸다" in run.stdout
+    assert (tmp_path / "runs" / "resent_dup.txt").read_text().split() == ["0"]
+
+
+def test_twice_unaccepted_goal_stops(tmp_path):
+    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="2")
+    assert run.returncode == 1
+    assert len(_sent(calls)) == 2 and "NO_RESULT" in run.stdout
+
+
+def test_no_resend_while_the_robot_has_an_active_goal(tmp_path):
+    run, calls = _run(tmp_path, CELLS="mppi_navfn", BLOCKS="1", FAKE_NOACCEPT="1", FAKE_ACTIVE="1")
+    assert run.returncode == 1
+    assert len(_sent(calls)) == 1 and "다시 보내지 않는다" in run.stdout
