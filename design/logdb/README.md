@@ -7,20 +7,33 @@
 |---|---|
 | 이미지 | `timescale/timescaledb:2.32.2-pg16` |
 | 접속 | `127.0.0.1:55433` (이 PC만), DB `ifp_log` |
-| 계정 | `log_writer`(INSERT만) · `log_reader`(SELECT만) · `postgres`(관리). `log_owner`는 표 주인이며 로그인 못 함 |
-| 표 | `topic_log`(hypertable, ts 기준 1일 chunk) · `recorder_log`(보통 표) |
+| 계정 | `log_writer`(INSERT만, 기록 노드) · `comm_ingest`(`comm_log`에 INSERT만, 받는 서비스) · `log_reader`(SELECT만) · `postgres`(관리). `log_owner`는 표 주인이며 로그인 못 함 |
+| 표 | `topic_log`(hypertable, ts 기준 1일 chunk) · `recorder_log`(보통 표) · `comm_log`(통신 기록, hypertable 1일 chunk, 유일 색인 `(boot_id, node, seq, ts)`) · `log_schema_version`(스키마 판) |
+| pg 서비스 이름 | `ifp_log`(기록 노드) · `ifp_log_reader` · `ifp_log_admin` · `ifp_log_ingest`(받는 서비스, `comm_ingest`) |
+| 스키마 판 | 1 = `log_db.sql`, 2 = `migrations/002_comm_log.sql`(`comm_log` · `comm_ingest`). `SELECT * FROM log_schema_version`으로 봅니다 |
 
 ## 켜기 · 끄기
 
 ```bash
-bash tools/db/setup_logdb_secrets.sh        # 처음 한 번: 비밀번호 · ~/.pgpass · ~/.pg_service.conf
+bash tools/db/setup_logdb_secrets.sh        # 처음 한 번: 비밀번호 · ~/.pgpass · ~/.pg_service.conf (comm_ingest 포함)
 docker compose -f design/logdb/compose.yaml up -d
 export IPONIC_LOGDB_DSN=service=ifp_log IFP_LOGDB_ADMIN_DSN=service=ifp_log_admin
 
 docker compose -f design/logdb/compose.yaml down   # 끄기: 기록은 남음
 ```
 
-`~/.pg_service.conf`의 `[ifp_log]` · `[ifp_log_reader]` · `[ifp_log_admin]`으로 접속합니다. 비밀번호는 `design/logdb/secrets/*_password`(폴더 700, 파일 644, git 제외)와 `~/.pgpass`에만 있고 소스 · SQL에는 없습니다.
+`~/.pg_service.conf`의 `[ifp_log]` · `[ifp_log_reader]` · `[ifp_log_admin]` · `[ifp_log_ingest]`로 접속합니다. 비밀번호는 `design/logdb/secrets/*_password`(폴더 700, 파일 644, git 제외)와 `~/.pgpass`에만 있고 소스 · SQL에는 없습니다.
+
+## 이미 돌고 있는 DB에 `comm_log` 더하기 (`migrate.sh`)
+
+새 볼륨은 compose가 `002_comm_log.sql`을 알아서 적용하고 `comm_ingest` 비밀번호도 넣습니다. **기존 볼륨**(`ifp_logdb_data`)에는 아래를 한 번 돌립니다.
+
+```bash
+bash tools/db/setup_logdb_secrets.sh     # comm_ingest 비밀번호 파일이 없으면 먼저
+bash tools/logdb/migrate.sh
+```
+
+순서: `pg_dump` 백업(`~/iponic_backups/logdb/`) → `topic_log` · `recorder_log` 행 수 기록 → 002 적용 → `comm_ingest` 로그인 켜기 → 행 수 대조(다르면 오류). 002는 다시 돌려도 같은 결과입니다(`IF NOT EXISTS`). 받는 서비스 · 보내는 도구 안내는 `pc/log_ingest/README.md`입니다.
 
 ## 경고: 기록을 모두 지우는 명령
 
