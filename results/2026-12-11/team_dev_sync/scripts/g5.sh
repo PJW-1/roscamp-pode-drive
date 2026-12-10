@@ -2,7 +2,6 @@
 # G5: 수동 출고 헤드리스 판 하나. 팀 run_scenarios.sh의 run_one과 같은 방식(대역 + pc.launch.py use_fake)에
 # 운영자 역할(manual_ship_driver.py)을 더한다. 시나리오는 g5/scenarios/ms_<경우>.yaml(파일 경로로 넘김).
 #   bash g5.sh <take_full|lock|put_empty> <도메인> [판 번호]
-set -u
 CASE=$1 DOM=$2 RUN=${3:-1}
 R=/mnt/c/Users/pjw/ros2camp/wt/sync-1211/results/2026-12-11/team_dev_sync
 SRC=$HOME/gg_build/s1211/merged/src
