@@ -198,7 +198,7 @@ def test_overall_fails_on_any_failure_and_passes_only_with_four_passes():
 STUB = """#!/usr/bin/env bash
 out=$1; scene=$2
 n=$(cat "$BROKEN_FILE" 2>/dev/null || echo 0)
-echo "$scene|$BENCH_LAUNCH_ARGS|$BENCH_OVERRIDES" >> "$ARGS_FILE"
+echo "$scene|$BENCH_LAUNCH_ARGS|$BENCH_OVERRIDES|${BENCH_LIDAR_NOISE-unset}|${BENCH_REPEATS-unset}|${BENCH_CONTROLLERS-unset}" >> "$ARGS_FILE"
 if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$BROKEN_FILE"; echo "bench: Nav2 did not come up"; exit 1; fi
 mkdir -p "$out/legs"
 python3 "$WRITE_RECS" "$scene" "$out/legs"
@@ -248,11 +248,18 @@ def test_chain_runs_the_four_scenes_in_the_user_order_with_the_fourth_planner_an
     rc, out, lines = chain(tmp_path)
     assert rc == 0
     assert [ln[0] for ln in lines] == ["me_q2", "e3q2_cart_side", "oo_oi", "oi_me"]
-    for _, args, ovr in lines:
+    for _, args, ovr, noise, repeats, ctls in lines:
         assert args == f"{PLANNER} {SIM}"
         assert ovr == str(ROOT / "sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml")
+        assert (noise, repeats, ctls) == ("0.003", "unset", "unset")
     assert "실험 판정: **통과**" in (out / "summary.md").read_text()
     assert not (out / "STOPPED").exists()
+
+
+def test_bench_settings_from_the_caller_environment_do_not_reach_the_runs(tmp_path):
+    rc, _, lines = chain(tmp_path, STALL_me_q2="12", BENCH_LIDAR_NOISE="0.02", BENCH_REPEATS="2",
+                         BENCH_CONTROLLERS="FollowPathGoal")
+    assert rc == 4 and [ln[3:] for ln in lines] == [["0.003", "unset", "unset"]]
 
 
 def test_a_failed_first_scene_stops_the_chain_and_closes_the_lattice(tmp_path):

@@ -103,8 +103,10 @@ run_cell() {
   done
   mkdir -p "$cell"
   say "$scene launch 시작 (여유 $(avail_mb) MB, 부하 $(cut -d' ' -f1-3 /proc/loadavg)) 인자: $LAUNCH_ARGS 덮어쓰기: $OVERRIDES"
-  BENCH_LOCK="" BENCH_DOMAIN=$DOMAIN BENCH_CONFIG="$HERE/scenes/$scene.yaml" BENCH_LAUNCH_ARGS="$LAUNCH_ARGS" \
-    BENCH_OVERRIDES="$ROOT/$OVERRIDES" \
+  # 바깥 환경의 BENCH_ 값이 판 조건을 바꾸지 않게 고정한다(라이다 잡음 0.003 = 4차와 같음, 판 수 · controller는 장면 파일)
+  env -u BENCH_REPEATS -u BENCH_CONTROLLERS -u BENCH_BAG_REGEX -u BENCH_LOCK_GAP_S \
+    BENCH_LIDAR_NOISE=0.003 BENCH_LOCK="" BENCH_DOMAIN=$DOMAIN BENCH_CONFIG="$HERE/scenes/$scene.yaml" \
+    BENCH_LAUNCH_ARGS="$LAUNCH_ARGS" BENCH_OVERRIDES="$ROOT/$OVERRIDES" \
     timeout -s INT -k 60 3000 bash "$RUN_BENCH" "$cell" "$scene" > "$cell/run_bench.out" 2>&1 &
   bench=$!
   while kill -0 $bench 2>/dev/null; do
