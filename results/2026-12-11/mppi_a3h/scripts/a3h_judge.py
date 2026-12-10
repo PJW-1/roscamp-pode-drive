@@ -103,10 +103,36 @@ def unseen(used):
     return out
 
 
+def unseen_why(used_all, c):
+    """후보 c를 판정 못 함으로 만드는 '카트 안 보임' 까닭: c 자신과 비교 기준(RPP 회전 · A3g 안전 · 속도)의 구간."""
+    why = []
+    for sc, used in used_all.items():
+        n = unseen(used)
+        why += [f"{sc} {va.short(k)} 카트가 costmap에 안 보인 채 보낸 구간 {n[k]}개" for k in (c, RPP, A3G) if n.get(k)]
+    return list(dict.fromkeys(why))
+
+
+def bad_cond_cells(root: Path, used):
+    """판정에 쓴 기록이 나온 칸(보충 칸 포함) 가운데 1 cm 지도 인자가 없는 칸."""
+    return sorted({src for _, src in used if not cell_cond_ok(root / src)})
+
+
+def grade(demo, s_ok, r_ok):
+    """4.3절 등급: 본 실패가 먼저, 다음 모르는 값, 다음 바꿀 이유."""
+    if demo == "미달" or s_ok is False:
+        return "미달"
+    if demo == "판정 못 함" or s_ok is None or r_ok is None:
+        return "판정 못 함"
+    return "바꿀 이유 없음" if r_ok is False else "통과"
+
+
 def same_fail_twice(cands):
-    """4.5절: 같은 후보가 같은 꼭 채울 항목(1 성공 · 2 접촉 · 3 10 s 멈춤)을 두 장면에서 못 채움 → [(후보, 항목)]."""
+    """4.5절: 같은 후보가 같은 꼭 채울 항목(1 성공 · 2 접촉 · 3 10 s 멈춤)을 두 장면에서 못 채움 → [(후보, 항목)].
+    A3g는 비교 기준이라 세지 않는다."""
     out = []
     for c, j in cands.items():
+        if c not in CANDS:
+            continue
         for item in ("1", "2", "3"):
             if sum(1 for f in j["failed"] if f.endswith(f":{item}")) >= 2:
                 out.append((c, item))
@@ -137,9 +163,9 @@ def gather(root: Path, out: Path, handoff: bool):
             continue
         valid[sc] = {}
         for cell in cells:
-            if not cell_cond_ok(root / cell):
-                valid[sc][f"{cell}_cond"] = {c: {"narrow_gap_map": False} for c in (RPP, A3G, *CANDS)}
             _, r, _, u = va.cell_rows(root, cell)
+            for bad in bad_cond_cells(root, u):
+                valid[sc][f"{bad}_cond"] = {c: {"narrow_gap_map": False} for c in (RPP, A3G, *CANDS)}
             rows, used = rows + r, used + u
             co = out / cell
             co.mkdir(parents=True, exist_ok=True)
@@ -164,10 +190,7 @@ def judge(stats, valid, used_all, samples):
         lack, wait, unknown = va.passby_check(stats, scenes, (c, RPP))
         if lack or wait or unknown:
             j["why"].append(f"카트 옆 통과 판 {PASS_MIN}/{REPS} 미만 또는 모름: {', '.join(lack + wait + unknown)}")
-        for sc in scenes:
-            n = unseen(used_all[sc]).get(c, 0)
-            if n:
-                j["why"].append(f"{sc} {va.short(c)} 카트가 costmap에 안 보인 채 보낸 구간 {n}개")
+        j["why"] += unseen_why({sc: used_all[sc] for sc in scenes}, c)
         times = [t for sc in scenes if c in stats[sc] for t in stats[sc][c]["times"]]
         turns = [stats[sc][c]["turn_mean"] for sc in scenes if c in stats[sc] and stats[sc][c]["turn_mean"] is not None]
         v = {"demo": j, "time_mean": statistics.fmean(times) if times else None,
@@ -179,15 +202,7 @@ def judge(stats, valid, used_all, samples):
     for c in CANDS:
         v, j = res[c], res[c]["demo"]
         demo = "미달" if j["failed"] else ("판정 못 함" if j["why"] else "통과")
-        s_ok, r_ok = v["safety"][0], v["reason"][0]
-        if demo == "미달" or s_ok is False:
-            v["grade"] = "미달"
-        elif r_ok is False:
-            v["grade"] = "바꿀 이유 없음"
-        elif demo == "판정 못 함" or s_ok is None or r_ok is None:
-            v["grade"] = "판정 못 함"
-        else:
-            v["grade"] = "통과"
+        v["grade"] = grade(demo, v["safety"][0], v["reason"][0])
     return res
 
 

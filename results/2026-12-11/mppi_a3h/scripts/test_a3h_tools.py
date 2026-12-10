@@ -115,6 +115,37 @@ def test_the_same_must_item_failing_in_two_scenes_stops():
     assert aj.same_fail_twice({aj.H1: {"failed": ["v4s_wide:4", "v4s_two:4"]}}) == []  # 넉넉한 상한은 세지 않음
 
 
+def test_a3g_failing_twice_does_not_stop_the_chain():
+    """4.5절의 멈춤 대상은 후보(A3h1 · A3h2)다. A3g는 비교 기준."""
+    assert aj.same_fail_twice({aj.A3G: {"failed": ["v4s_wide:1", "v4s_two:1"]}}) == []
+
+
+def test_an_unknown_value_outranks_no_reason():
+    assert aj.grade("판정 못 함", True, False) == "판정 못 함"
+    assert aj.grade("통과", None, False) == "판정 못 함"
+    assert aj.grade("통과", True, False) == "바꿀 이유 없음"
+    assert aj.grade("미달", None, None) == "미달" and aj.grade("통과", False, None) == "미달"
+    assert aj.grade("통과", True, True) == "통과"
+
+
+def test_an_unseen_cart_in_the_reference_runs_blocks_the_candidate():
+    used = {"v4s_two": [({"controller": aj.RPP, "cart_seen": False}, "A3h_two"),
+                        ({"controller": aj.H1, "cart_seen": True}, "A3h_two")],
+            "v4s_side": [({"controller": aj.A3G, "cart_seen": True}, "A3h_side")]}
+    assert aj.unseen_why(used, aj.H1) and aj.unseen_why(used, aj.H2)
+    used["v4s_two"][0][0]["cart_seen"] = True
+    assert aj.unseen_why(used, aj.H1) == []
+
+
+def test_a_supplement_cell_without_the_1cm_map_is_flagged(tmp_path):
+    for name, extra in (("A3h_two", True), ("A3h_two_r1", False)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "cell.txt").write_text(
+            "cell x\n" + ("launch_extra nav_map_variant:=a1\n" if extra else ""), encoding="utf-8")
+    assert aj.bad_cond_cells(tmp_path, [({}, "A3h_two"), ({}, "A3h_two_r1")]) == ["A3h_two_r1"]
+    assert aj.bad_cond_cells(tmp_path, [({}, "A3h_two")]) == []
+
+
 def test_pick_the_faster_passing_candidate_or_a3g():
     final = {aj.H1: {"grade": "통과", "time_mean": 12.0, "turn_mean": 3.0},
              aj.H2: {"grade": "통과", "time_mean": 11.5, "turn_mean": 3.5}}

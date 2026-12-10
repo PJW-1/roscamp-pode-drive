@@ -199,7 +199,8 @@ class Bench(Node):
 
     def _on_gcm(self, msg):
         info = msg.info
-        self.gcm = (self.now(), (info.resolution, info.origin.position.x, info.origin.position.y,
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9  # 받은 때가 아니라 만든 때(sim 시각)
+        self.gcm = (stamp, (info.resolution, info.origin.position.x, info.origin.position.y,
                                  info.width, info.height, msg.data))
 
     def wait_seen(self):
