@@ -1,0 +1,246 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-10-17-43-14-040380-ane-GP75-Leopard-10SEK-2878066
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[WARN] [1796892194.667882386] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796892194.667900865] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [gz_server-1]: process started with pid [2878092]
+[INFO] [parameter_bridge-2]: process started with pid [2878093]
+[INFO] [robot_state_publisher-3]: process started with pid [2878094]
+[INFO] [create-4]: process started with pid [2878095]
+[INFO] [map_server-5]: process started with pid [2878098]
+[INFO] [map_server-6]: process started with pid [2878099]
+[INFO] [amcl-7]: process started with pid [2878100]
+[INFO] [controller_server-8]: process started with pid [2878103]
+[INFO] [planner_server-9]: process started with pid [2878104]
+[INFO] [behavior_server-10]: process started with pid [2878105]
+[INFO] [bt_navigator-11]: process started with pid [2878108]
+[INFO] [lifecycle_manager-12]: process started with pid [2878109]
+[INFO] [lifecycle_manager-13]: process started with pid [2878111]
+[INFO] [map_server-14]: process started with pid [2878143]
+[INFO] [costmap_filter_info_server-15]: process started with pid [2878146]
+[INFO] [lifecycle_manager-16]: process started with pid [2878147]
+[INFO] [scan_filter-17]: process started with pid [2878150]
+[INFO] [plan_keep-18]: process started with pid [2878192]
+[parameter_bridge-2] [WARN] [1796892194.883323161] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[parameter_bridge-2] [WARN] [1796892194.883331602] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[robot_state_publisher-3] [WARN] [1796892194.838862751] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[robot_state_publisher-3] [WARN] [1796892194.838875844] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[robot_state_publisher-3] [INFO] [1796892194.873612116] [pode1.robot_state_publisher]: Robot initialized
+[create-4] [WARN] [1796892194.864179018] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[create-4] [WARN] [1796892194.864192627] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-6] [WARN] [1796892194.897797315] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-6] [WARN] [1796892194.897812908] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[amcl-7] [WARN] [1796892194.871797367] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[amcl-7] [WARN] [1796892194.871812228] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[controller_server-8] [WARN] [1796892194.889262082] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[controller_server-8] [WARN] [1796892194.889275170] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[planner_server-9] [WARN] [1796892194.882654562] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[planner_server-9] [WARN] [1796892194.882669209] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[behavior_server-10] [WARN] [1796892194.880415587] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[behavior_server-10] [WARN] [1796892194.880429397] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-12] [WARN] [1796892194.891291407] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-12] [WARN] [1796892194.891302627] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[create-4] [INFO] [1796892194.904138785] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[bt_navigator-11] [WARN] [1796892194.910515354] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[bt_navigator-11] [WARN] [1796892194.910529846] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-13] [WARN] [1796892194.913507855] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-13] [WARN] [1796892194.913521450] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-5] [WARN] [1796892194.932513577] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-5] [WARN] [1796892194.932532363] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[costmap_filter_info_server-15] [INFO] [1796892194.956786016] [costmap_filter_info_server]: This is costmap filter info publisher
+[costmap_filter_info_server-15] [WARN] [1796892194.957924217] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[costmap_filter_info_server-15] [WARN] [1796892194.957931551] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[map_server-14] [WARN] [1796892194.964956076] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[map_server-14] [WARN] [1796892194.964972745] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[lifecycle_manager-16] [WARN] [1796892194.991837991] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[lifecycle_manager-16] [WARN] [1796892194.991853533] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[parameter_bridge-2] [INFO] [1796892195.136733722] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796892195.151625924] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796892195.170203668] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796892195.185409770] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796892195.212791577] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796892195.228497237] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796892195.229922752] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[create-4] [INFO] [1796892195.584614435] [pode1.ros_gz_sim]: Entity creation successful.
+[scan_filter-17] [WARN] [1796892195.617744896] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[scan_filter-17] [WARN] [1796892195.617757293] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [create-4]: process has finished cleanly [pid 2878095]
+[plan_keep-18] [WARN] [1796892195.743089097] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[plan_keep-18] [WARN] [1796892195.743100068] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[plan_keep-18] [INFO] [1796892195.951295275] [pode1.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 79: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 79: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] 
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.0 s, starting /pode1/lifecycle_manager_navigation
+[scan_filter-17] [WARN] [1796892198.806752120] [pode1.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 0.360000 but the earliest data is at time 1.100000, when looking up transform from frame [rplidar_link] to frame [map]
+[controller_server-8] [WARN] [1796892200.892476327] [pode1.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[amcl-7] [WARN] [1796892217.282070364] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 18.784000 but the latest data is at time 18.780000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796892218.281423939] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 19.784000 but the latest data is at time 19.780000, when looking up transform from frame [base_footprint] to frame [odom])
+[controller_server-8] [WARN] [1796892219.830336671] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[parameter_bridge-2] [INFO] [1796892219.831197975] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[controller_server-8] [WARN] [1796892247.112017766] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.162077859] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.212056570] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.312120467] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.362139700] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.412036991] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.462050684] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.512005284] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.562034375] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.613160347] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.662111979] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.711984693] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.762043997] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.811986735] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.862059705] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.912034092] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892247.962029395] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.012119913] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.062032332] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.112049684] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.162063765] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.212052036] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.262045146] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.312015108] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [ERROR] [1796892248.312110535] [pode1.controller_server]: Controller patience exceeded
+[controller_server-8] [WARN] [1796892248.314669224] [pode1.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892248.319555012] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892248.319659271] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892248.357435238] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[controller_server-8] [WARN] [1796892248.493028774] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.493116567] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.2500 Hz.
+[controller_server-8] [WARN] [1796892248.493235736] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.543294276] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.593309405] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.643321756] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.693277239] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.743293480] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.793292658] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.843318094] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.893282027] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.943290756] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892248.993292906] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[planner_server-9] [WARN] [1796892249.014844063] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892249.014912732] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892249.067336138] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892250.014680539] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892250.014790658] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892250.055897314] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892251.013190571] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892251.013256209] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892256.158614571] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892256.158705566] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892256.205352173] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892257.011449795] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892257.011513977] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892257.066336123] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892258.015903491] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892258.015984302] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892258.069749237] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892259.019535031] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892259.019660188] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892264.072563331] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892264.072621346] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892264.118232197] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892265.026248127] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892265.026372039] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892265.076643673] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892266.019240745] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892266.019336884] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892266.071157221] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892267.020509265] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892267.020613961] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892272.182653030] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892272.182728709] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892272.224746391] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[planner_server-9] [WARN] [1796892273.012555327] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.66, 0.15): "no valid path found"
+[planner_server-9] [WARN] [1796892273.012619533] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [WARN] [1796892273.040996018] [pode1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-11] [ERROR] [1796892273.041226137] [pode1.bt_navigator]: Goal failed
+[controller_server-8] [WARN] [1796892275.321925755] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892275.371889235] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892275.422171717] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892275.623782238] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892275.671804277] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892275.971903132] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.021872612] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.071802542] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[planner_server-9] [WARN] [1796892276.088868728] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.32) to (1.65, 0.55): "no valid path found"
+[planner_server-9] [WARN] [1796892276.088935313] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892276.134828759] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[controller_server-8] [WARN] [1796892276.271796721] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.322217064] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.371798564] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.421972218] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.471894220] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.821855564] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892276.872037298] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[planner_server-9] [WARN] [1796892277.008134993] [pode1.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1211 Hz
+[controller_server-8] [WARN] [1796892277.121865026] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.171779622] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.221856311] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.271783559] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.671856167] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.771870125] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.821782450] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.872048354] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.921777427] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892277.972016583] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.021848533] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.071850539] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.121847416] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.171833549] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.221828374] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.271898045] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.921745837] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892278.971772867] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[controller_server-8] [WARN] [1796892279.021766529] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[planner_server-9] [WARN] [1796892280.119702550] [pode1.planner_server]: GridBased plugin failed to plan from (1.65, 0.61) to (1.65, 0.55): "no valid path found"
+[planner_server-9] [WARN] [1796892280.120169353] [pode1.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-9] [WARN] [1796892280.168005339] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[bt_navigator-11] [ERROR] [1796892280.662414227] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[amcl-7] [WARN] [1796892282.663791108] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 84.132000 but the latest data is at time 84.120000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796892283.661725901] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 85.132000 but the latest data is at time 85.120000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796892284.664045442] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 86.132000 but the latest data is at time 86.120000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796892331.326009846] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 132.776000 but the latest data is at time 132.760000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796892332.327724602] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 133.776000 but the latest data is at time 133.760000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796892333.327937313] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 134.776000 but the latest data is at time 134.760000, when looking up transform from frame [base_footprint] to frame [odom])
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [plan_keep-18]: sending signal 'SIGINT' to process[plan_keep-18]
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 2878093]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 2878094]
+[INFO] [map_server-6]: process has finished cleanly [pid 2878099]
+[INFO] [map_server-5]: process has finished cleanly [pid 2878098]
+[INFO] [costmap_filter_info_server-15]: process has finished cleanly [pid 2878146]
+[INFO] [lifecycle_manager-16]: process has finished cleanly [pid 2878147]
+[INFO] [map_server-14]: process has finished cleanly [pid 2878143]
+[INFO] [behavior_server-10]: process has finished cleanly [pid 2878105]
+[INFO] [amcl-7]: process has finished cleanly [pid 2878100]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 2878111]
+[INFO] [lifecycle_manager-12]: process has finished cleanly [pid 2878109]
+[INFO] [bt_navigator-11]: process has finished cleanly [pid 2878108]
+[INFO] [plan_keep-18]: process has finished cleanly [pid 2878192]
+[INFO] [controller_server-8]: process has finished cleanly [pid 2878103]
+[INFO] [gz_server-1]: process has finished cleanly [pid 2878092]
+[INFO] [scan_filter-17]: process has finished cleanly [pid 2878150]
+[INFO] [planner_server-9]: sending signal 'SIGINT' to process[planner_server-9]
+[parameter_bridge-2] [INFO] [1796892360.034868216] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-3] [INFO] [1796892360.034865826] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[plan_keep-18] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[INFO] [planner_server-9]: process has finished cleanly [pid 2878104]

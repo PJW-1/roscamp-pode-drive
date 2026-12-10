@@ -1,0 +1,4 @@
+2026-12-10 17:43:13 판 전 확인: navfn: 카트 옆을 지남 (길이 1.375 m, 카트 x 범위 안 점 10개(y 0.110 ~ 0.112), 가장 북쪽 y 0.250) lattice_r005_noae_pad001: 카트 옆을 지남 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240) 
+2026-12-10 17:43:13 시작(judged) 5c51ecaa 도메인 75 설치 /home/ane/gg_build/lattice-1209/install
+2026-12-10 17:43:13 me_q2:lattice_r005_noae_pad001 launch 시작 (여유 9877 MB, 부하 7.64 10.03 8.91) 인자: global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01 lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info
+2026-12-10 17:46:13 me_q2:lattice_r005_noae_pad001 끝 rc 0, 판 기록 5개 (me_q2 end 2026-12-10T17:46:10+09:00)

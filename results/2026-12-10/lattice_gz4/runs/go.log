@@ -1,0 +1,15 @@
+2026-12-10 16:51:09 기다림: MPPI 놓음 줄 2개째
+2026-12-10 17:42:25 기다림: MPPI 놓음 줄 2개째
+2026-12-10 17:42:25 MPPI 놓음 확인: 2026-12-10 17:41:22 hold: v2 holder released both locks (next: lattice)
+2026-12-10 17:42:25 LOCKS TAKEN (both, held until the 4th-stage verdict; next: 사람 모형 헤드리스)
+2026-12-10 17:42:25 plan_check rc=1: 
+2026-12-10 17:42:25 PLAN CHECK STOP: 첫 계획이 카트 옆을 지나지 않거나 확인 실패, Gazebo 판 안 돌림
+2026-12-10 17:42:25 LOCKS RELEASED (next: 사람 모형 헤드리스)
+2026-12-10 17:42:44 기다림: MPPI 놓음 줄 2개째
+2026-12-10 17:42:44 MPPI 놓음 확인: 2026-12-10 17:41:22 hold: v2 holder released both locks (next: lattice)
+2026-12-10 17:42:44 LOCKS TAKEN (both, held until the 4th-stage verdict; next: 사람 모형 헤드리스)
+2026-12-10 17:43:11 plan_check rc=0: navfn: 카트 옆을 지남 (길이 1.375 m, 카트 x 범위 안 점 10개(y 0.110 ~ 0.112), 가장 북쪽 y 0.250) lattice_r005_noae_pad001: 카트 옆을 지남 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240) 
+2026-12-10 17:43:11 CHAIN START 5c51ecaa
+2026-12-10 17:45:31 HOLD: 지금 launch가 끝나면 MPPI A3f 화면 보기에 두 잠금을 넘김(사용자)
+2026-12-10 17:46:18 LOCKS RELEASED for MPPI A3f display (launch 1개 끝, 다음: MPPI, 그 뒤 라티스 남은 칸)
+2026-12-10 17:47:21 판정 남(me_q2 Lattice 실패 1판): 사용자 잠금 규칙(판정이 끝나면 보고하고 놓음)대로 다시 잡지 않고 사슬을 HOLD 자리에서 멈춤(launch 중 아님). 남은 칸은 같은 폴더에서 이어 돌 수 있음

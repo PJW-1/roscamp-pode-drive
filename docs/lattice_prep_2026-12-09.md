@@ -73,6 +73,8 @@ Nav2 기본값을 그대로 쓰고 다섯만 준다.
 
 ## 4. Pi 4 측정 순서 (실물 세션, 사용자)
 
+**4차 Gazebo 결과(12-10 17:46): Lattice `lattice_r005_noae_pad001`(3차 후보 + 전역 padding 0.01) 미달**([결과 README](../results/2026-12-10/lattice_gz4/README.md)). 사용자 순서의 첫 칸 M_E→Q2에서 5판 중 1판이 3차와 같은 진열대 모서리에 닿아 25 s 서 있다 ABORTED였다. 판정이 첫 칸에서 났으므로 남은 칸(기록용)과 참고 칸은 돌지 않았다. 사용자 규칙대로 시연은 NavFn으로 가고, 라티스는 더 고치지 않고 결과 정리로 넘어간다.
+
 **3차 Gazebo 결과(12-10 16:19): Lattice `lattice_r005_noae_pad0`(반지름 0.05 m 조각) 실패**([결과 README](../results/2026-12-10/lattice_gz3/README.md)). O_OUT→O_IN 고리는 없어졌다(5판 통과). M_E→Q2에서 1판이 진열대 모서리에 닿았고(0.35 cm), 카트 장면에서는 4판이 RPP 충돌 검사로 통로에서 서서 10 s 멈춤 · ABORTED였다. 같은 실패가 두 번 넘게 나와 사슬이 멈췄고 카트 장면 NavFn 칸은 돌리지 않았다. 고칠지는 사용자가 정한다. 실물은 12-14에 본다.
 
 **2차 Gazebo 결과(12-10 00:29): Lattice `lattice_noae_pad0` 실패**([결과 README](../results/2026-12-09/lattice_gz/README.md)). O_OUT→O_IN 5판 가운데 1판이 10 s 멈춤을 어겼다(목표 남쪽 0.24 m에서 제자리 회전을 오감). 나머지 두 장면과 NavFn 세 칸은 통과했다. 판 기준대로 실물 주행 짧은 판 순서는 넣지 않았다. 아래 Pi 4 측정은 Lattice를 더 볼 때(결과 README "판 뒤" 제안 2 · 3)만 한다.

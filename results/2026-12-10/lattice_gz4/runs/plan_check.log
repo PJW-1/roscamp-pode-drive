@@ -1,0 +1,9 @@
+map 92x52, cart cells 30
+[WARN] [1796892173.962120084] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796892173.962138325] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+navfn error 0 points 109
+[WARN] [1796892188.776715804] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1796892188.776733885] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+lattice_r005_noae_pad001 error 0 points 59
+navfn: 카트 옆을 지남 (길이 1.375 m, 카트 x 범위 안 점 10개(y 0.110 ~ 0.112), 가장 북쪽 y 0.250)
+lattice_r005_noae_pad001: 카트 옆을 지남 (길이 1.082 m, 카트 x 범위 안 점 5개(y 0.113 ~ 0.123), 가장 북쪽 y 0.240)
