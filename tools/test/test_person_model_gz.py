@@ -426,3 +426,46 @@ def test_the_run_takes_a_trials_override_for_a_short_check():
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     assert "cell p_leave_rpp trials 2" in out.stdout and "cell v_cut_rpp trials 2" in out.stdout
+
+
+# ---- 검토 뒤 더함: 확인 판 검사 ----
+def _smoke(tmp_path, per_cell=2, **extra):
+    for c in ("p_leave_rpp", "v_cut_rpp"):
+        (tmp_path / c).mkdir()
+        for k in range(per_cell):
+            rec = make("v_cut", cut=True) if c.startswith("v_cut") else make("p_leave")
+            (tmp_path / c / f"trial_{k}.json").write_text(json.dumps(rec), encoding="utf-8")
+    return tmp_path
+
+
+def test_a_clean_short_check_passes(tmp_path):
+    assert pj.smoke_problems(_smoke(tmp_path), ["p_leave_rpp", "v_cut_rpp"], 2) == []
+
+
+def test_a_short_check_counts_only_finished_trials_of_each_cell(tmp_path):
+    root = _smoke(tmp_path, per_cell=1)
+    (root / "aborted_p_leave_rpp_200000").mkdir()
+    (root / "aborted_p_leave_rpp_200000" / "trial_0.json").write_text(
+        json.dumps(make("p_leave")), encoding="utf-8")
+    probs = pj.smoke_problems(root, ["p_leave_rpp", "v_cut_rpp"], 2)
+    assert any("p_leave_rpp" in p and "1/2" in p for p in probs)
+
+
+def test_a_short_check_fails_on_g0_early_stop_or_a_broken_record(tmp_path):
+    root = _smoke(tmp_path)
+    bad = make("p_leave")
+    bad["scene_errors"] = 3
+    (root / "p_leave_rpp" / "trial_1.json").write_text(json.dumps(bad), encoding="utf-8")
+    (root / "v_cut_rpp" / "EARLY_STOP").write_text("contact\n", encoding="utf-8")
+    probs = pj.smoke_problems(root, ["p_leave_rpp", "v_cut_rpp"], 2)
+    assert any("G0" in p for p in probs) and any("EARLY_STOP" in p for p in probs)
+    (root / "p_leave_rpp" / "trial_0.json").write_text("{not json", encoding="utf-8")
+    assert any("read" in p for p in pj.smoke_problems(root, ["p_leave_rpp"], 2))
+
+
+@pytest.mark.parametrize("n", ["0", "00", "x", "-1"])
+def test_the_trials_override_refuses_zero_and_junk(n):
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "97",
+                          "--trials", n, "--only", "p_leave_rpp"],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 2

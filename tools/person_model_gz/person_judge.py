@@ -508,6 +508,28 @@ def judge_cell(cell_id: str, recs: list[dict], base_mean=None) -> dict:
     return out
 
 
+def smoke_problems(root: Path, cell_ids, trials: int) -> list[str]:
+    """짧은 확인 판의 문제. 칸마다 ROOT/<칸>/trial_*.json(aborted_* 제외)이 꼭 trials개이고,
+    판정할 수 없는 판(G0) · 조기 종료가 없어야 한다. 빈 목록이면 통과."""
+    out = []
+    for cid in cell_ids:
+        d = Path(root) / cid
+        if (d / "EARLY_STOP").exists():
+            out.append(f"{cid} EARLY_STOP {(d / 'EARLY_STOP').read_text().splitlines()[:1]}")
+        files = sorted(d.glob("trial_*.json"))
+        if len(files) != trials:
+            out.append(f"{cid} trials {len(files)}/{trials}")
+        for f in files:
+            try:
+                gone = missing(json.loads(f.read_text(encoding="utf-8")))
+            except (OSError, ValueError) as error:
+                out.append(f"{cid}/{f.name} read {type(error).__name__}")
+                continue
+            if gone:
+                out.append(f"{cid}/{f.name} G0 {gone}")
+    return out
+
+
 def judge_root(root: Path) -> dict:
     found = {d.name: load_cell(d) for d in sorted(root.iterdir())
              if d.is_dir() and any(d.glob("trial_*.json"))}
