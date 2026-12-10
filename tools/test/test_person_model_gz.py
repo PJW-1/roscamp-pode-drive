@@ -217,19 +217,18 @@ def test_g3_needs_the_person_to_leave_and_the_robot_to_restart():
 
 # ---- pode_fsm 12-11 로그 형식(폭 width=, 미룸 PERSON_DEFER)도 판정 코드(2f7704bb)가 그대로 읽는다 ----
 def with_width(rec):
-    def new(text):
+    def new(text):  # 라이다로 선 줄은 by=lidar만(폭 없음), 비전으로 선 줄 끝에 width=
         if "by=lidar" in text:
-            return text.replace(" by=lidar", " width=0.12 by=lidar")
+            return text
         return text + " width=0.27" if text.startswith("PERSON_STOP ") else text
     rec["logs"] = [[t, w, new(text)] for t, w, text in rec["logs"]]
     return rec
 
 
 def test_the_width_field_parses_beside_the_old_fields():
-    head, f = pj.parse_line("PERSON_STOP kind=person along=0.54 at=(0.95,0.39) width=0.27 by=lidar")
+    head, f = pj.parse_line("PERSON_STOP kind=person along=0.54 at=(0.95,0.39) width=0.27")
     assert head == "PERSON_STOP"
-    assert f == {"kind": "person", "along": "0.54", "at": "(0.95,0.39)", "width": "0.27",
-                 "by": "lidar"}
+    assert f == {"kind": "person", "along": "0.54", "at": "(0.95,0.39)", "width": "0.27"}
     head, f = pj.parse_line("PERSON_RESUME kind=person after=2.3s width=0.12")
     assert (head, f["after"], f["width"]) == ("PERSON_RESUME", "2.3s", "0.12")
 
@@ -240,7 +239,7 @@ def test_the_width_field_parses_beside_the_old_fields():
 def test_the_width_field_changes_no_verdict(scene, leg, kw):
     old = pj.judge_trial(make(scene, leg=leg, **kw), BASE_MEAN)
     rec = with_width(make(scene, leg=leg, **kw))
-    assert any("width=" in text for _, _, text in rec["logs"])
+    assert any("width=" in text for _, _, text in rec["logs"]) or kw.get("by_lidar")
     new = pj.judge_trial(rec, BASE_MEAN)
     assert new == old and pj.failed(new) == []
 
