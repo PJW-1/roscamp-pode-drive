@@ -197,7 +197,9 @@ def test_no_token_in_logs(env, caplog):
 
 
 def test_config_rejects_any_addr(tmp_path):
-    for bad in ('["0.0.0.0"]', '["127.0.0.1", "::"]'):
+    bads = ('["0.0.0.0"]', '["127.0.0.1", "::"]', '["0"]', '["0.0"]', '["0x0"]',
+            '["::0"]', '["0:0:0:0:0:0:0:0"]', '["localhost"]', '[""]')
+    for bad in bads:
         p = tmp_path / "s.toml"
         p.write_text(f'listen = {bad}\nregistry = "r.toml"\n')
         with pytest.raises(ValueError):
@@ -211,3 +213,9 @@ def test_config_defaults(tmp_path):
     assert cfg == ServerConfig(listen=["127.0.0.1"], port=8090,
                                registry=cfg.registry, pg_service="ifp_log_ingest")
     assert str(cfg.registry) == "/x/r.toml"
+
+
+def test_config_accepts_ip_literals(tmp_path):
+    p = tmp_path / "s.toml"
+    p.write_text('listen = ["127.0.0.1", "::1"]\nregistry = "r.toml"\n')
+    assert load_server_config(p).listen == ["127.0.0.1", "::1"]

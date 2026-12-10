@@ -4,6 +4,7 @@
 토큰 · Authorization 머리 · 본문은 로그와 응답에 남기지 않는다.
 """
 import argparse
+import ipaddress
 import logging
 import socket
 import sys
@@ -26,7 +27,6 @@ from .token import JtiCache, TokenError, check_body_hash, check_token
 log = logging.getLogger("log_ingest.server")
 
 DEFAULT_CONFIG = "/etc/iponic/log_ingest/server.toml"
-_ANY_ADDR = ("0.0.0.0", "::")
 
 
 class _TooLarge(Exception):
@@ -146,7 +146,12 @@ def load_server_config(path: Path) -> ServerConfig:
             or not all(isinstance(a, str) for a in listen)):
         raise ValueError("listen은 주소 문자열 목록이어야 함")
     for a in listen:
-        if a in _ANY_ADDR:
+        # 호스트 이름 · 줄여 쓴 꼴("0", "0x0")은 받지 않고 IP 글자만 받는다.
+        try:
+            ip = ipaddress.ip_address(a)
+        except ValueError:
+            raise ValueError(f"listen은 IP 주소 글자여야 함: {a!r}") from None
+        if ip.is_unspecified:
             raise ValueError(f"listen에 모든 주소({a})를 쓸 수 없음")
     if "registry" not in data:
         raise ValueError("registry가 없음")
