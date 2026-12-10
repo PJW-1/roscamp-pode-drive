@@ -28,13 +28,14 @@ def call(node, srv_type, name, req, timeout=5.0):
 
 @pytest.fixture
 def stub_env(tmp_path):
-    """같은 프로세스에 대역 노드 + 클라이언트 노드. make(trips_file=None)로 대역을 띄운다."""
+    """같은 프로세스에 대역 노드 + 클라이언트 노드. make(trips_file=None)로 대역을 띄운다.
+    trips_file이 없으면 --trips를 주지 않은 것과 같다(None)."""
     from service_bridge.tools.board_trips_stub import BoardTripsStub, load_trips
     rclpy.init(domain_id=DOMAIN)
     made = []
 
     def make(trips_file=None, **kw):
-        trips = load_trips(trips_file) if trips_file else []
+        trips = load_trips(trips_file) if trips_file else None
         stub = BoardTripsStub(trips, **kw)
         client = rclpy.create_node("stub_test_client")
         ex = SingleThreadedExecutor()
@@ -418,7 +419,7 @@ def test_open_trips_wrong_epoch_option(stub_env, tmp_path):
 
 
 def test_open_trips_reject_n_times(stub_env):
-    c = stub_env(list_reject=2)
+    c = stub_env(open_trips=[], list_reject=2)
     assert hello(c, "b1") == (True, 1)
     for _ in range(2):
         r = _list_open(c, 1)
@@ -427,7 +428,7 @@ def test_open_trips_reject_n_times(stub_env):
 
 
 def test_open_trips_delay(stub_env):
-    c = stub_env(list_delay=1.0)
+    c = stub_env(open_trips=[], list_delay=1.0)
     assert hello(c, "b1") == (True, 1)
     t0 = time.monotonic()
     r = _list_open(c, 1)
@@ -507,10 +508,13 @@ def _open_ids(client, epoch):
 
 
 def _wait_open(client, epoch, want, timeout=5.0):
+    # 대역이 주문판을 받기 전에는 DB_ERROR로 거절하므로 받아들일 때까지 다시 묻는다
     end = time.monotonic() + timeout
     got = None
     while time.monotonic() < end:
-        got = _open_ids(client, epoch)
+        r = _list_open(client, epoch)
+        got = ([(t.trip_id, t.status, {i.kind: i.count for i in t.items}) for t in r.trips]
+               if r.accepted else (r.accepted, r.reason))
         if got == want:
             return got
         time.sleep(0.1)
@@ -520,7 +524,9 @@ def _wait_open(client, epoch, want, timeout=5.0):
 def test_open_list_mirrors_the_board_without_files(stub_env):
     c = stub_env()
     assert hello(c, "b1") == (True, 1)
-    assert _open_ids(c, 1) == []   # 주문판을 아직 못 봄
+    # 주문판을 아직 못 봄: 빈 목록이 아니라 DB_ERROR(fleet이 다시 묻는다, Ruling F13)
+    r = _list_open(c, 1)
+    assert (r.accepted, r.reason, list(r.trips)) == (False, "DB_ERROR", [])
     pub = _publish_board(c, ["O-1"])
     assert _wait_open(c, 1, [("O-1", "RECEIVED", {"A": 1})]) == [("O-1", "RECEIVED", {"A": 1})]
     # central용 목록은 그대로 빈 목록
@@ -545,4 +551,16 @@ def test_open_list_uses_trips_file_not_the_board(stub_env, tmp_path):
     pub = _publish_board(c, ["O-1"])
     time.sleep(1.0)
     assert [t[0] for t in _open_ids(c, 1)] == ["T-1"]
+    del pub
+
+
+def test_an_empty_trips_file_is_not_mirrored(stub_env, tmp_path):
+    """--trips를 줬으면 빈 파일이어도 주문판을 따라 하지 않는다(따라 하기는 파일을 안 줬을 때만)."""
+    f = tmp_path / "empty.json"
+    f.write_text("[]")
+    c = stub_env(str(f))
+    assert hello(c, "b1") == (True, 1)
+    pub = _publish_board(c, ["O-1"])
+    time.sleep(1.0)
+    assert _open_ids(c, 1) == []
     del pub

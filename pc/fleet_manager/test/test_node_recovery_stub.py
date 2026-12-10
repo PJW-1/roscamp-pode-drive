@@ -121,7 +121,7 @@ def graph(request, tmp_path):
     logger = fms.get_logger()
     for level in ("info", "warning", "error"):
         setattr(logger, level, partial(_keep, logged, level))
-    stub = BoardTripsStub([], open_trips=open_trips, **opts)
+    stub = BoardTripsStub(None, open_trips=open_trips, **opts)  # --trips 없음
     watcher = Watcher(fms.contract)
     pode = Pode(fms.contract, fms.site.node_pose(HOME["pode1"]))
     executors = [MultiThreadedExecutor(num_threads=4), MultiThreadedExecutor(num_threads=8)]
