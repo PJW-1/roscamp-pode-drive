@@ -83,3 +83,19 @@ def test_none_means_no_fake_robots():
     actions = _setup(fake_robots="none", dock_wait_robots="pode1 pode2")
     assert "fake_pode_node" not in _executables(actions)
     assert _executables(actions).count("real_dock_wait_node") == 1
+
+
+def test_the_central_stand_in_comes_with_the_bridge_stand_in():
+    """fleet_manager는 Hello 뒤 ReportTrip이 받아들여져야 ReportOrder를 보낸다(report_queue.py).
+    브리지 대역이 없으면 central 대역에 끝 보고가 가지 않는다."""
+    assert "fake_bridge_node" in _executables(_setup())
+    assert "fake_bridge_node" not in _executables(_setup(fake_central="false"))
+
+
+def test_the_bridge_stand_in_can_be_switched_off_for_a_real_bridge():
+    declared = {a.name: a.default_value for a in _module().generate_launch_description().entities
+                if hasattr(a, "default_value")}
+    assert "fake_bridge" in declared
+    actions = _setup(fake_bridge="false")
+    assert "fake_bridge_node" not in _executables(actions)
+    assert "fake_central_node" in _executables(actions)

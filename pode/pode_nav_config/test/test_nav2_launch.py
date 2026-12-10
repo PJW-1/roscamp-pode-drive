@@ -5,6 +5,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 
 launch = pytest.importorskip("launch")
 launch_ros = pytest.importorskip("launch_ros")
@@ -42,8 +43,9 @@ def _walk(entities, context, found):
         condition = getattr(entity, "condition", None)
         if condition is not None and not condition.evaluate(context):
             continue
-        if isinstance(entity, launch.actions.TimerAction):
-            # 타이머는 펼치지 않고 그대로 모은다
+        if isinstance(entity, launch.actions.TimerAction) or (
+                type(entity).__name__ == "StartAfterServer"):
+            # 타이머와 켜는 순서 action은 실행하지 않고 그대로 모은다
             found.append((entity, []))
             continue
         if isinstance(entity, Node):
@@ -438,11 +440,16 @@ def test_the_lane_of_a_standing_robot_is_a_source_of_the_global_costmap_only():
     """선 로봇에서 늘인 띠는 계획만 본다: local costmap에 넣으면 운반 로봇이 그 앞에서 선다."""
     _, found = _expand("false", peer_obstacles="true", peer_robots="pode1,pode2,pode3")
     costmaps = _costmaps(found)
+    assert costmaps["local"]["peer_layer"]["observation_sources"] == "peers sweep"
+    assert "lane" not in costmaps["local"]["peer_layer"]
+    avoidance = yaml.safe_load((PKG.parent / "pode_avoidance" / "params" / "avoidance.yaml")
+                               .read_text(encoding="utf-8"))
+    if "lane" not in avoidance["peer_layer"]:  # 띠 관측원은 회피 담당 파일에 있을 때만 쓴다
+        assert costmaps["global"]["peer_layer"]["observation_sources"] == "peers sweep"
+        return
     assert costmaps["global"]["peer_layer"]["observation_sources"] == "peers sweep lane"
     lane = costmaps["global"]["peer_layer"]["lane"]
     assert lane["topic"] == "/pode1/peer_lane" and lane["marking"] and not lane["clearing"]
-    assert costmaps["local"]["peer_layer"]["observation_sources"] == "peers sweep"
-    assert "lane" not in costmaps["local"]["peer_layer"]
 
 
 def test_the_composed_container_carries_the_peer_layer_for_the_costmap_sub_nodes():
@@ -578,7 +585,7 @@ def test_another_avoidance_package_swaps_the_goal_controller_and_the_nodes(tmp_p
     assert _controller_server(found)["FollowPath"]["plugin"], "the user's controllers stay"
     for layer in _obstacle_layers(found).values():
         assert layer["vision"]["obstacle_max_range"] == 3.0
-    [team] = [n for n, _ in found if n.node_name == "/pode1/team_vision"]
+    [team] = [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/team_vision"]
     given = _given(team)
     assert set(given) >= set(AVOIDANCE_ARGS)
     assert given["namespace"] == "pode1"
@@ -612,7 +619,7 @@ def test_the_peer_layer_comes_from_the_chosen_package(tmp_path, monkeypatch):
                        peer_robots="pode1,pode2")
     for costmap in _costmaps(found).values():
         assert costmap["peer_layer"]["enabled"] is False
-    [team] = [n for n, _ in found if n.node_name == "/pode1/team_vision"]
+    [team] = [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/team_vision"]
     assert _given(team)["peer_robots"] == "pode1,pode2"
 
 
@@ -633,7 +640,8 @@ def test_without_the_vision_stand_in_nothing_changes(value):
 
 def test_the_vision_stand_in_starts_its_node_and_turns_the_vision_source_on():
     _, found = _expand("false", vision_stand_in="true")
-    [stand_in] = [n for n, _ in found if n.node_name == "/pode1/vision_stand_in"]
+    [stand_in] = [n for n, _ in found
+                  if isinstance(n, Node) and n.node_name == "/pode1/vision_stand_in"]
     assert stand_in.node_package == "pode_avoidance"
     assert stand_in.node_executable == "vision_stand_in"
     for layer in _obstacle_layers(found).values():
@@ -651,7 +659,7 @@ def test_a_vision_switch_that_is_not_true_or_false_stops_the_launch(name):
 # ---- 길 유지(pode_plan_keep): 기본 켬(11-26 실물 확인 뒤) ----
 
 def _plan_keep(found):
-    [node] = [n for n, _ in found if n.node_name == "/pode1/plan_keep"]
+    [node] = [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/plan_keep"]
     return node
 
 
@@ -666,7 +674,8 @@ def _respawn(node, context):
 
 
 def _bt_xml(found):
-    navigator = [n for n, _ in found if n.node_name == "/pode1/bt_navigator"]
+    navigator = [n for n, _ in found
+                 if isinstance(n, Node) and n.node_name == "/pode1/bt_navigator"]
     if navigator:
         import yaml
         trees = []
@@ -687,7 +696,7 @@ def _bt_xml(found):
 @pytest.mark.parametrize("composition", ["false", "true"])
 def test_plan_keep_false_runs_no_node_and_the_default_tree_plans(composition):
     _, found = _expand(composition, plan_keep="false")
-    assert not [n for n, _ in found if n.node_name == "/pode1/plan_keep"]
+    assert not [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/plan_keep"]
     assert _bt_xml(found).endswith("bt/navigate_to_pose_w_replanning_and_recovery_goal.xml")
 
 
@@ -701,8 +710,11 @@ def test_by_default_the_plan_keep_node_runs_with_the_keep_tree(composition):
 
 
 def test_plan_keep_node_false_leaves_the_node_to_another_process():
+    # 다른 프로세스가 낸 compute_path_keep도 행동 트리가 쓰므로 그것을 기다리는 노드는 뜬다
     _, found = _expand("false", plan_keep="true", plan_keep_node="false")
-    assert [n.node_name for n, _ in found] == [f"/pode1/{name}" for name in NAMES]
+    assert [n.node_name for n, _ in found if isinstance(n, Node)] == [
+        f"/pode1/{name}" for name in NAMES]
+    assert _gate(found)["server"] == "/pode1/compute_path_keep"
     assert _bt_xml(found).endswith("_keep.xml")
 
 
@@ -779,6 +791,118 @@ def test_a_plan_keep_switch_that_is_not_true_or_false_stops_the_launch(name):
     more = {"plan_keep": "true"} if name == "plan_keep_node" else {}
     with pytest.raises((ValueError, SubstitutionFailure), match=f"{name} must be true or false"):
         _expand("false", **{**more, name: "ture"})
+
+
+# ---- 켜는 순서(12-06 G12): bt_navigator는 compute_path_keep 서버가 보인 뒤에 켠다 ----
+# 행동 트리를 읽을 때 BT 노드가 action 서버를 1초(wait_for_service_timeout) 기다리고 없으면
+# "Error loading XML"로 bt_navigator activate가 실패해 lifecycle manager가 bringup을 멈춘다.
+def _gate(found):
+    """StartAfterServer(launch 프로세스 안에서 기다린다. 프로세스를 늘리지 않는다)의 값."""
+    gates = [e for e, _ in found if type(e).__name__ == "StartAfterServer"]
+    if not gates:
+        return None
+    [gate] = gates
+    return {"server": gate.server, "manager": gate.manager, "delay_s": gate.delay_s,
+            "name": gate.name}
+
+
+def _nav_autostart(found, composition):
+    if composition == "true":
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        return {r.node_name: _params(r) for r in requests}[
+            "lifecycle_manager_navigation"]["autostart"]
+    import yaml
+    [node] = [n for n, _ in found if isinstance(n, Node)
+              and n.node_name == "/pode1/lifecycle_manager_navigation"]
+    [path] = [p for p, is_file in node._Node__expanded_parameter_arguments if is_file]
+    [body] = yaml.unsafe_load(Path(path).read_text(encoding="utf-8")).values()
+    return body["ros__parameters"]["autostart"]
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_by_default_navigation_starts_only_after_the_plan_keep_server_is_up(composition):
+    _, found = _expand(composition, plan_keep=None)
+    assert _nav_autostart(found, composition) is False
+    assert _gate(found) == {"server": "/pode1/compute_path_keep",
+                            "manager": "/pode1/lifecycle_manager_navigation",
+                            "delay_s": 0.0, "name": "pode1.start_after_plan_keep"}
+    assert not _timers(found)
+    # 프로세스는 늘지 않는다(Gazebo 세 대의 LOCALHOST DDS 참여자 한도)
+    assert len([n for n, _ in found if isinstance(n, Node)]) == len(
+        [n for n, _ in _expand(composition, plan_keep=None, bt_after_plan_keep="false")[1]
+         if isinstance(n, Node)])
+
+
+def test_the_gate_names_are_fixed_and_valid_without_a_namespace():
+    context, found = _expand("false", plan_keep="true", namespace="")
+    assert _gate(found)["server"] == "/compute_path_keep"
+    assert _gate(found)["manager"] == "/lifecycle_manager_navigation"
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_bt_after_plan_keep_false_restores_the_old_order(composition):
+    _, found = _expand(composition, plan_keep="true", bt_after_plan_keep="false")
+    assert _nav_autostart(found, composition) is True
+    assert _gate(found) is None
+
+
+@pytest.mark.parametrize("plan_keep", ["false", "true"])
+def test_nothing_waits_without_plan_keep_or_without_autostart(plan_keep):
+    more = {} if plan_keep == "false" else {"autostart": "false"}
+    _, found = _expand("true", plan_keep=plan_keep, **more)
+    assert _gate(found) is None
+    assert _nav_autostart(found, "true") is (plan_keep == "false")
+
+
+def test_a_navigation_delay_is_kept_by_the_gate_instead_of_a_second_startup_call():
+    """둘이 함께 STARTUP을 부르면 이미 켠 노드를 다시 configure하려다 실패한다."""
+    _, found = _expand("true", plan_keep="true", navigation_delay_s="40")
+    assert not _timers(found)
+    assert _gate(found)["delay_s"] == 40.0
+    assert _nav_autostart(found, "true") is False
+
+
+def test_a_bt_after_plan_keep_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure),
+                       match="bt_after_plan_keep must be true or false"):
+        _expand("false", plan_keep="true", bt_after_plan_keep="ture")
+
+
+# ---- 시험용: 길 유지 노드를 일부러 늦게 띄워 위 경합을 재현한다 ----
+@pytest.mark.parametrize("delay", [None, "0", "0.0"])
+def test_the_plan_keep_node_starts_at_once_by_default(delay):
+    more = {} if delay is None else {"plan_keep_delay_s": delay}
+    _, found = _expand("false", plan_keep="true", **more)
+    assert _plan_keep(found).node_package == "pode_plan_keep"
+    assert not _timers(found)
+
+
+def test_a_plan_keep_delay_starts_the_node_later_with_its_own_namespace():
+    context, found = _expand("false", plan_keep="true", plan_keep_delay_s="15",
+                             log_level="debug")
+    assert not [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/plan_keep"]
+    [timer] = _timers(found)
+    # include 인자는 밖으로 새어 다음 로봇 값이 된다. 타이머 안은 읽을 때 값을 지킨다
+    context.launch_configurations.update({"plan_keep_delay_s": "0", "namespace": "pode3",
+                                          "log_level": "info"})
+    assert _seconds(context, timer) == 15.0
+    later = []
+    _walk(timer.actions, context, later)
+    [node] = [n for n, _ in later]
+    assert node.node_name == "/pode1/plan_keep"
+    assert node.node_package == "pode_plan_keep"
+    assert _respawn(node, context) is True
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    given = [perform_substitutions(context, normalize_to_list_of_substitutions(a))
+             for a in node._Node__arguments]
+    assert given[-2:] == ["--log-level", "debug"]
+
+
+def test_a_plan_keep_delay_starts_nothing_when_another_process_runs_the_node():
+    _, found = _expand("false", plan_keep="true", plan_keep_node="false",
+                       plan_keep_delay_s="15")
+    assert not _timers(found)
 
 
 # ---- 실물 MPPI 측정(mppi_timed): FollowPathMPPI(L1 + TimingShim)와 그것을 고르는 트리 ----

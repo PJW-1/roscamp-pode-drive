@@ -1,0 +1,6 @@
+main_1: 1 passed in 56.01s
+main_2: 1 passed in 55.99s
+main_3: 1 passed in 56.36s
+merged_1: 1 passed in 56.09s
+merged_2: 1 passed in 55.71s
+merged_3: 1 passed in 55.27s

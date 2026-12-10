@@ -1,0 +1,51 @@
+a1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+a1 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+a1 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== a1: ok
+a2 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+a2 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+a2 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== a2: ok
+a3 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+a3 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+a3 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== a3: ok
+b1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+b1 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+b1 pode3: [('on', None), ('suspect', None), ('recover', 'P-1'), ('suspect', None), ('trust', (1.0, 50, 0.12, 0.1, 90.0))]
+== b1: ok
+b2 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+b2 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+b2 pode3: [('on', None), ('suspect', None), ('recover', 'P-1'), ('suspect', None), ('trust', (1.0, 50, 0.12, 0.1, 90.0))]
+== b2: ok
+bb1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+bb1 pode2: [('on', None), ('suspect', None), ('recover', 'P-2'), ('trust', (1.0, 69, 0.38, 0.1, 90.0))]
+bb1 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== bb1: ok
+bb2 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+bb2 pode2: [('on', None), ('suspect', None), ('recover', 'P-2'), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+bb2 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== bb2: ok
+c10a pode1: [('on', None), ('suspect', None), ('recover', 'P-3'), ('trust', (0.96, 84, 0.64, 0.1, 90.0))]
+c10a pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c10a pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c10a: ok
+c10b pode1: [('on', None), ('suspect', None), ('recover', 'P-3'), ('suspect', None), ('trust', (0.99, 84, 0.64, 0.1, 90.0))]
+c10b pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c10b pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c10b: ok
+c20 pode1: [('on', None), ('suspect', None), ('recover', 'P-3'), ('trust', (0.98, 84, 0.64, 0.1, 90.0))]
+c20 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c20 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c20: ok
+c30 pode1: [('on', None), ('suspect', None), ('recover', 'P-3'), ('suspect', None), ('trust', (0.96, 84, 0.64, 0.1, 90.0))]
+c30 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c30 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c30: ok
+d1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+d1 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+d1 pode3: [('on', None), ('suspect', None)]
+== d1: ok
+== runs used ['a1', 'a2', 'a3', 'b1', 'b2', 'bb1', 'bb2', 'c10a', 'c10b', 'c20', 'c30', 'd1']; discarded []; valid _r ignored (original valid) []; missing []; discarded twice (stop, criteria 3) []
+== L0 wrong-slot recoveries 0; failed runs []
+== G11: 합격

@@ -3,7 +3,13 @@ import pytest
 
 pytest.importorskip("fleet_interfaces.srv")
 
-from fake_robots.fake_admin import ARM_STOPPED, FakeAdmin  # noqa: E402
+from fake_robots.fake_admin import (  # noqa: E402
+    ARM_STOPPED,
+    PAIR_ARM_KEYS,
+    PODE_KEYS,
+    SHIP_ARM_KEYS,
+    FakeAdmin,
+)
 from fleet_interfaces.srv import ForceInput  # noqa: E402
 from pode_fsm import admin as pode_admin  # noqa: E402
 
@@ -134,3 +140,118 @@ def test_a_reboot_brings_back_the_boot_values():
         "boot-2", True, "UNKNOWN", [], "")
     a.mode = "TEST"
     assert a.force("f1", "arm_left", "CLEAR", "", "", 1.0).accepted, "request ids forgotten"
+
+
+def test_a_reboot_keeps_a_shared_forced_dict_shared():
+    # 양팔은 두 admin이 강제 값 사전 하나를 나눠 쓴다. 재시작 뒤에도 그대로 나눠 쓴다
+    left, right = FakeAdmin("arm_left", "b1", keys=PAIR_ARM_KEYS), \
+        FakeAdmin("arm_right", "b1", keys=PAIR_ARM_KEYS)
+    right.forced_values = left.forced_values
+    left.forced_values["ERROR"] = "x"
+    left.reboot("b2")
+    right.reboot("b2")
+    assert left.forced_values == {} and left.forced_values is right.forced_values
+    left.mode = "TEST"
+    assert left.force("f1", "arm_left", "STATE", "ERROR", "x", 0.0).accepted
+    assert right.forced == ["ERROR"]
+
+
+def test_a_keyed_admin_still_takes_hooks_after_the_key_check():
+    hooked = FakeAdmin("arm_left", "b1", keys={**PAIR_ARM_KEYS, "fill_fail": ("CONDITION",
+                                                                              lambda v: True)})
+    hooked.mode = "TEST"
+    seen = []
+
+    def hook(kind, key, value):
+        seen.append(key)
+        return "bad value" if value == "x" else ""
+
+    assert hooked.force_hooked("f1", "arm_left", "CONDITION", "other", "1", 0.0, hook).reason \
+        == "NOT_FOUND" and seen == [], "the key table answers before the hook"
+    assert not hooked.force_hooked("f2", "arm_left", "CONDITION", "fill_fail", "x", 0.0, hook) \
+        .accepted and hooked.forced == []
+    assert hooked.force_hooked("f3", "arm_left", "CONDITION", "fill_fail", "ok", 0.0, hook) \
+        .accepted and hooked.forced == ["fill_fail"]
+
+
+def test_fault_resolved_is_refused_while_a_forced_error_key_is_kept():
+    a = FakeAdmin("arm_left", "b1", keys=PAIR_ARM_KEYS)
+    a.mode = "TEST"
+    cleared = []
+    assert a.force("f1", "arm_left", "STATE", "ERROR", "x", 0.0).accepted
+    reply = a.fault_resolved("r1", "arm_left", 0.0, lambda: cleared.append(1))
+    assert (reply.accepted, reply.reason, cleared) == (False, "NOT_READY", [])
+    assert a.force("f2", "arm_left", "CLEAR", "ERROR", "", 0.0).accepted
+    assert a.fault_resolved("r2", "arm_left", 0.0, lambda: cleared.append(1)).accepted
+    assert cleared == [1]
+
+
+# ---- 키 표가 있는 강제 입력 (요청서 2-1 · 2-2, RQ-F4) ----
+
+def keyed(keys, mode="TEST", **kw):
+    a = FakeAdmin("pode1", "boot-1", keys=keys, **kw)
+    a.mode = mode
+    return a
+
+
+def test_a_keyed_admin_refuses_an_unknown_key_or_value_and_keeps_forced():
+    a = keyed(PODE_KEYS)
+    assert a.force("f1", "pode1", "CONDITION", "nav_fail", "2", 0.0).accepted
+    for rid, kind, key, value in (("f2", "CONDITION", "battery", "20"),
+                                  ("f3", "CONDITION", "nav_fail", "0"),
+                                  ("f4", "CONDITION", "nav_fail", "two"),
+                                  ("f8", "CONDITION", "nav_fail", "²"),
+                                  ("f5", "STATE", "nav_fail", "2"),
+                                  ("f6", "CONDITION", "ERROR", "x"),
+                                  ("f7", "TOGGLE", "ERROR", "x")):
+        assert a.force(rid, "pode1", kind, key, value, 0.0).reason == "NOT_FOUND", key
+    assert a.forced_values == {"nav_fail": "2"}
+
+
+def test_the_order_of_checks_is_target_then_mode_then_key():
+    a = keyed(PODE_KEYS, mode="NORMAL")
+    assert a.force("f1", "pode2", "CONDITION", "bogus", "", 0.0).reason == "UNKNOWN_TARGET"
+    assert a.force("f2", "pode1", "CONDITION", "bogus", "", 0.0).reason == "NOT_TEST_MODE"
+
+
+def test_clear_needs_no_key_check_and_an_empty_key_clears_all():
+    a = keyed(PODE_KEYS)
+    a.force("f1", "pode1", "CONDITION", "nav_fail", "1", 0.0)
+    a.force("f2", "pode1", "STATE", "ERROR", "test", 0.0)
+    assert a.force("f3", "pode1", "CLEAR", "never_set", "", 0.0).accepted
+    assert a.force("f4", "pode1", "CLEAR", "", "", 0.0).accepted
+    assert a.forced == []
+
+
+def test_normal_mode_clears_the_forced_values_once_per_request_id():
+    a = keyed(PODE_KEYS)
+    a.force("f1", "pode1", "STATE", "ERROR", "x", 0.0)
+    assert a.set_mode("m1", "NORMAL", 0.0).accepted and a.forced == []
+    a.mode = "TEST"
+    a.force("f2", "pode1", "STATE", "ERROR", "x", 1.0)
+    assert a.set_mode("m1", "NORMAL", 2.0).accepted
+    assert a.forced == ["ERROR"], "the same request_id does not clear again"
+    assert a.set_mode("m2", "TEST", 3.0).accepted and a.forced == ["ERROR"]
+
+
+def test_nav_fail_counts_down_and_clears_itself():
+    a = keyed(PODE_KEYS)
+    a.force("f1", "pode1", "CONDITION", "nav_fail", "2", 0.0)
+    assert a.take_nav_fail() and a.forced_values == {"nav_fail": "1"}
+    assert a.take_nav_fail() and a.forced == []
+    assert not a.take_nav_fail()
+
+
+def test_the_test_mode_check_and_the_hook_can_be_given():
+    seen = []
+    both = [False]
+    a = keyed(PAIR_ARM_KEYS, testing=lambda: both[0],
+              on_force=lambda *args: seen.append(args))
+    assert a.force("f1", "pode1", "STATE", "ERROR", "r", 0.0).reason == "NOT_TEST_MODE"
+    both[0] = True
+    assert a.force("f2", "pode1", "STATE", "ERROR", "r", 0.0).accepted
+    assert a.force("f3", "pode1", "CLEAR", "ERROR", "", 0.0).accepted
+    assert seen == [("STATE", "ERROR", "r"), ("CLEAR", "ERROR", "")]
+    s = keyed(SHIP_ARM_KEYS)
+    assert s.force("s1", "pode1", "CONDITION", "swap_fail", "TAKE_FULL", 0.0).accepted
+    assert s.force("s2", "pode1", "CONDITION", "swap_fail", "BOTH", 0.0).reason == "NOT_FOUND"

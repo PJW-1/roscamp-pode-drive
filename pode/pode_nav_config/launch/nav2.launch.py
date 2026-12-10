@@ -41,6 +41,7 @@ from pode_nav_params import (  # noqa: E402
     with_mppi_timed,
     with_peers,
 )
+from start_order import StartAfterServer  # noqa: E402
 
 # ---- 경로와 노드 그룹 상수 ----
 SHARE = Path(get_package_share_directory("pode_nav_config"))
@@ -169,24 +170,42 @@ def generate_launch_description():
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
     keep = Flag("plan_keep", arg("plan_keep"))
+    keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
     def manager_params(nodes, autostart=None):
         return {"autostart": ParameterValue(autostart or arg("autostart"), value_type=bool),
                 "node_names": nodes}
 
+    # ---- 켜는 순서: 행동 트리가 쓰는 compute_path_keep 서버가 보인 뒤에 주행 쪽을 켠다 ----
+    # bt_navigator가 트리를 읽을 때 서버가 없으면 "Error loading XML"로 bringup이 멈춘다(G12).
+    # 그래서 주행 쪽 manager는 autostart 없이 띄우고 StartAfterServer(start_order.py)가
+    # 서버를 본 뒤 켠다.
+    # bt_after_plan_keep:=false면 예전 순서(manager autostart, 기다리지 않음)
+    autostart_on = PythonExpression(["'", arg("autostart"), "'.lower() in ('true', '1')"])
+    gate_on = AndSubstitution(AndSubstitution(autostart_on, keep),
+                              Flag("bt_after_plan_keep", arg("bt_after_plan_keep")))
     # ---- 시험용: 주행 쪽만 늦게 켜기(위치는 먼저 뜬다) ----
     delay = arg("navigation_delay_s")
-    nav_autostart = PythonExpression(["'", arg("autostart"), "'.lower() in ('true', '1') and "
-                                      "float('", delay, "') <= 0"])
+    nav_autostart = PythonExpression([autostart_on, " and float('", delay, "') <= 0 and '",
+                                      gate_on, "' != 'true'"])
+
+    def absolute(context, name):
+        ns = perform_substitutions(context, [namespace]).strip("/")
+        return "/" + "/".join(p for p in (ns, name) if p)
 
     def late_navigation(context):
         # 지연과 이름은 읽을 때 숫자·글자로 고정한다(include 인자는 밖으로 새어 다음 로봇 값이 된다)
         seconds = float(perform_substitutions(context, [delay]))
+        if gate_on.perform(context) == "true":  # 서버를 기다린 뒤 켠다. 지연도 거기서 지킨다
+            return [StartAfterServer(server=absolute(context, "compute_path_keep"),
+                                     manager=absolute(context, "lifecycle_manager_navigation"),
+                                     delay_s=max(0.0, seconds),
+                                     name=absolute(context, "start_after_plan_keep")
+                                     .lstrip("/").replace("/", "."))]
         if seconds <= 0:
             return []
-        ns = perform_substitutions(context, [namespace]).strip("/")
-        service = "/" + "/".join(p for p in (ns, "lifecycle_manager_navigation/manage_nodes") if p)
+        service = absolute(context, "lifecycle_manager_navigation/manage_nodes")
         return [TimerAction(period=seconds, actions=[ExecuteProcess(output="screen", cmd=[
             "ros2", "service", "call", service,
             "nav2_msgs/srv/ManageLifecycleNodes", "{command: 0}"])])]
@@ -261,11 +280,25 @@ def generate_launch_description():
         output="screen", arguments=log, remappings=TF_REMAPS, condition=filtered,
         parameters=[{"wall_band_m": ParameterValue(arg("wall_band_m"), value_type=float),
                      "strips": ParameterValue(arg("narrow_strips"), value_type=str)}])
+    keep_delay = arg("plan_keep_delay_s")
     plan_keep = Node(
         package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
         arguments=log, respawn=True,
-        condition=IfCondition(AndSubstitution(keep, Flag("plan_keep_node",
-                                                         arg("plan_keep_node")))))
+        condition=IfCondition(AndSubstitution(
+            keep_node, PythonExpression(["float('", keep_delay, "') <= 0"]))))
+
+    def late_plan_keep(context):
+        # 시험용(경합 재현): 길 유지 노드를 이만큼 늦게 띄운다. 값은 읽을 때 고정한다
+        seconds = float(perform_substitutions(context, [keep_delay]))
+        if seconds <= 0 or keep_node.perform(context) != "true":
+            return []
+        ns, sim, level = (perform_substitutions(context, [a]) for a in
+                          (namespace, arg("use_sim_time"), arg("log_level")))
+        return [TimerAction(period=seconds, actions=[GroupAction([
+            PushRosNamespace(ns), SetParameter("use_sim_time", sim),
+            Node(package="pode_plan_keep", executable="plan_keep", name="plan_keep",
+                 output="screen", arguments=["--ros-args", "--log-level", level],
+                 respawn=True)])])]
     avoidance = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([FindPackageShare(arg("avoidance_package")),
                                        AVOIDANCE_LAUNCH]),
@@ -344,6 +377,14 @@ def generate_launch_description():
         DeclareLaunchArgument("plan_keep_node", default_value="true",
                               description="plan_keep:=true일 때 false면 길 유지 노드를 띄우지"
                                           " 않는다(다른 프로세스가 compute_path_keep을 낸다)"),
+        DeclareLaunchArgument("bt_after_plan_keep", default_value="true",
+                              description="plan_keep:=true일 때 true(기본)면 controller·planner·"
+                                          "behavior·bt_navigator를 compute_path_keep 서버가 보인"
+                                          " 뒤에 켠다(bt_navigator가 트리를 읽다 실패하지 않게)."
+                                          " false면 예전 순서(기다리지 않고 바로 켬)"),
+        DeclareLaunchArgument("plan_keep_delay_s", default_value="0",
+                              description="시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를"
+                                          " 이만큼(초) 늦게 띄운다"),
         DeclareLaunchArgument("initial_x", default_value="0.0"),
         DeclareLaunchArgument("initial_y", default_value="0.0"),
         DeclareLaunchArgument("initial_yaw", default_value="0.0"),
@@ -373,4 +414,5 @@ def generate_launch_description():
             avoidance,
         ]),
         OpaqueFunction(function=late_navigation),
+        OpaqueFunction(function=late_plan_keep),
     ])

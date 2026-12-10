@@ -6,13 +6,15 @@ import time
 
 from fleet_interfaces.action import Dock, MoveTo, Retreat
 from fleet_interfaces.msg import RobotState
+from pode_fsm.admin import BOOT_MODE, MODE_MISMATCH
 from rclpy.action import CancelResponse, GoalResponse
 
 from fake_robots.ahead import PathWatch
+from fake_robots.dock_wait import dock_phases_between
 from fake_robots.motion import abort_at_shutdown, drifted, finish_action, noisy_pose, path_gap
 from fake_robots.nav_goal_drive import NavGoalDrive
 from fake_robots.pode_goal import NAV_ABORT_DELAY_S, _Goal
-from fake_robots.pode_order import order_cmd
+from fake_robots.pode_order import FOLLOW_PATH, NAV_GOAL, order_cmd
 
 FEEDBACK_PERIOD_S = 0.2  # 시뮬 초
 RETREAT_REASONS = (Retreat.Result.REASON_OBSTACLE_BEHIND, Retreat.Result.REASON_TIMEOUT,
@@ -52,6 +54,13 @@ class PodeGoals:
         cmd = order_cmd(key, handle.request) if kind == "move" else None
         with self._lock:
             t = self._sc.now()
+            if kind != "retreat" and self._admin.mode == BOOT_MODE:
+                # 모드를 받기 전 업무 목표(주행 · 도킹)는 하던 일을 건드리지 않고 거절한다(IR-72)
+                goal.start_at = t
+                goal.finish(False, MODE_MISMATCH)
+                self._goals[key] = goal
+                handle.execute()
+                return
             if cmd is not None and cmd.update_id > 0:
                 # order update: 하던 goal을 끝내지 않고 붙이거나 거절한다
                 goal.start_at = t
@@ -62,9 +71,13 @@ class PodeGoals:
             if self._active is not None:
                 self._end(self._active, False, MoveTo.Result.REASON_CANCELED)
             self._active = goal
-            self._last_beat = time.monotonic()  # 목표가 왔으면 누군가 있다는 뜻
+            self._beats.beat(time.monotonic())  # 목표가 왔으면 누군가 있다는 뜻
             goal.start_at = t
-            if cmd is not None:
+            if kind == "move" and self._moves(cmd) and self._admin.take_nav_fail():
+                # 강제 nav_fail: 움직이지 않고 그 자리에서 Nav2 중단으로 끝낸다
+                self._motion.clear_target()
+                self._end(goal, False, MoveTo.Result.REASON_NAV_ABORTED)
+            elif cmd is not None:
                 self._start_order(goal, cmd)
             elif kind == "move":
                 pose = handle.request.target_pose
@@ -96,6 +109,11 @@ class PodeGoals:
                 goal.end_at = t + self._dock_cfg.duration_s
             self._goals[key] = goal
         handle.execute()
+
+    @staticmethod
+    def _moves(cmd) -> bool:
+        """nav_fail이 세는 이동 목표인가: 보통 이동이거나 이동 조각이 있는 order."""
+        return cmd is None or any(seg.mode in (FOLLOW_PATH, NAV_GOAL) for seg in cmd.base)
 
     def _nothing_ahead(self, goal: _Goal, t: float, step: float, others) -> bool:
         """다른 로봇이 바로 앞에 있으면 이번 틱은 나아가지 않는다. 후진은 뒤를 따로 본다."""
@@ -161,10 +179,10 @@ class PodeGoals:
                                 last_done_seq_id=order.done_seq if order is not None else 0,
                                 waiting_at_base_end=order is not None and order.waiting))
                 elif goal.kind == "dock":
-                    phase = self._dock_phase(goal)
-                    if phase != last_phase:
-                        last_phase = phase
+                    # 마지막으로 낸 단계 다음부터 지금 단계까지 차례대로(늦게 깨도 건너뛰지 않음)
+                    for phase in dock_phases_between(last_phase, self._dock_phase(goal)):
                         handle.publish_feedback(Dock.Feedback(phase=phase))
+                        last_phase = phase
             time.sleep(0.02)
         if handle.is_cancel_requested and not goal.done.is_set():
             with self._lock:
@@ -174,6 +192,10 @@ class PodeGoals:
         if not self._running():
             abort_at_shutdown(handle)
             return action_type.Result()
+        if goal.kind == "dock" and goal.success:
+            # 루프보다 도킹이 먼저 끝났으면 남은 단계를 결과 전에 차례대로 낸다
+            for phase in dock_phases_between(last_phase, "DONE"):
+                handle.publish_feedback(Dock.Feedback(phase=phase))
         self._goals.pop(bytes(handle.goal_id.uuid), None)
         result = self._result(goal, action_type)
         finish_action(handle, goal.success)

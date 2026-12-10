@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from fleet_core.common.commands import (
     HELD,
     HOLD_ROBOT_FAULT,
+    TRIP_RECEIVED,
     TRIP_STATUSES,
     FillCmd,
     OrderRecord,
@@ -36,6 +37,8 @@ class Central:
         self.reports: list[ReportOrderCmd] = []  # 최종 보고만(SHIPPED, PARTIAL, CANCELED)
         self.held: dict[str, ReportOrderCmd] = {}  # 지금 보류 중인 주문(최종 보고가 오면 지움)
         self.hold_reports: list[ReportOrderCmd] = []  # 받은 보류 보고 전부, 도착 순
+        # RECEIVED로 되돌린 주문 -> 그때의 len(hold_reports). 같은 사유 반복은 그 뒤만 센다
+        self._put_back: dict[str, int] = {}
         self._new_reports: list[ReportOrderCmd] = []
         self.trip_reports: list[tuple[float, ReportTripCmd]] = []  # 진행 단계 보고, 도착 순
         self._violation = violation
@@ -55,7 +58,8 @@ class Central:
 
         단계 순서는 보지 않는다(IR-25). 대기열로 되돌린 주문은 다시 ASSIGNED가 된다.
         """
-        if cmd.status not in TRIP_STATUSES:
+        # RECEIVED: 주문 코어가 대기로 되돌린 건(팀 주문 코어 Q-03, ReportTrip STATUS_RECEIVED)
+        if cmd.status not in (*TRIP_STATUSES, TRIP_RECEIVED):
             self._violation(f"{cmd.trip_id} trip report with status {cmd.status}")
             return
         if cmd.trip_id in {r.order_id for r in self.reports}:
@@ -68,6 +72,10 @@ class Central:
         if hold is not None and hold.hold_reason == HOLD_ROBOT_FAULT:
             self._violation(f"{cmd.trip_id} {cmd.status} after a ROBOT_FAULT hold")
             return
+        if cmd.status == TRIP_RECEIVED:
+            # 대기로 되돌림(강제 출고 0개 등): 보류가 풀린다. 다시 묶여 보류되면 새 보류다
+            self.held.pop(cmd.trip_id, None)
+            self._put_back[cmd.trip_id] = len(self.hold_reports)
         self.trip_reports.append((t, cmd))
 
     def take_report(self, t: float, cmd: ReportOrderCmd) -> None:
@@ -84,8 +92,9 @@ class Central:
             return
         if cmd.status == HELD:  # 보류는 끝이 아니다. 판에 남고 최종 보고를 한 번 더 받는다
             # 사유가 바뀌는 것(ARM_FAULT 뒤 담은 채 격리)은 된다. 같은 사유의 반복은 위반이다
+            since = self._put_back.get(cmd.order_id, 0)
             if any(r.order_id == cmd.order_id and r.hold_reason == cmd.hold_reason
-                   for r in self.hold_reports):
+                   for r in self.hold_reports[since:]):
                 self._violation(f"{cmd.order_id} held twice for {cmd.hold_reason}")
                 return
             self.held[cmd.order_id] = cmd

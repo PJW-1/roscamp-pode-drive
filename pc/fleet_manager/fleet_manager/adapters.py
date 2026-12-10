@@ -6,7 +6,11 @@ import math
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Time
 from fleet_core.common.cancel_skip import NAV_CMD_LOST
-from fleet_core.common.commands import OrderRecord, ReportTripCmd
+from fleet_core.common.commands import (
+    START_POSE_RECOVERED,
+    START_POSE_SUSPECT,
+    OrderRecord,
+)
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket
 from fleet_interfaces.msg import (
     ArmState,
@@ -26,7 +30,6 @@ from fleet_interfaces.srv import (
     CheckStock,
     Hello,
     ReportCommand,
-    ReportEvent,
     ReportOrder,
     ReportTrip,
     TripCommand,
@@ -157,10 +160,17 @@ def robot_local_yield(msg) -> str:
     return msg.local_yield
 
 
+# ERROR일 때만 사유를 넘긴다(격리 사건 글, RQ-F3). 다른 상태의 detail은 빈 문자열
+def robot_error_detail(msg) -> str:
+    return msg.detail if msg.state == msg.STATE_ERROR else ""
+
+
 # 명령 유실(H1 · H2) 사유 코드만 넘긴다. 다른 detail은 빈 문자열
 def robot_lost_note(msg) -> str:
     detail = msg.detail
-    return detail if detail.startswith(NAV_CMD_LOST) else ""
+    # 명령 유실(H1 · H2)과 시작 자리 확인(G11) 글만 넘긴다
+    return detail if detail.startswith((NAV_CMD_LOST, START_POSE_SUSPECT,
+                                        START_POSE_RECOVERED)) else ""
 
 
 # ---- CheckClear 요청과 답, 액션 결과와 feedback 변환 ----
@@ -186,6 +196,14 @@ def move_result(result) -> tuple[bool, str, int]:
 def move_feedback(feedback) -> tuple[int, bool, str, float]:
     return (int(feedback.last_done_seq_id), bool(feedback.waiting_at_base_end),
             feedback.horizon_warning, float(feedback.distance_remaining))
+
+
+def fill_feedback(feedback) -> tuple[str, str, int, dict[str, int]]:
+    # FillBasket feedback → FleetManager.on_fill_feedback의 (arm, phase, placed_total, placed)
+    # placed는 이 목표에서 두 팔이 담은 종류별 누적 (contract 1.5). Phody가 아직 채우지 않아
+    # 빈 목록이면 None이 아니라 {}를 넘긴다: 코어가 그것을 보고 FILL_PLACED_KINDS_MISSING을 낸다
+    return (feedback.arm_id, feedback.phase, int(feedback.placed_total),
+            from_order_items(feedback.placed))
 
 
 def retreat_result(result) -> tuple[bool, str]:
@@ -335,8 +353,8 @@ def swap_goal(cmd) -> SwapBasket.Goal:
 
 
 # ---- 주문 보고 서비스 변환 ----
-def report_accepted(response) -> bool:
-    return response.accepted
+def report_answer(response) -> tuple[bool, str]:
+    return response.accepted, response.reason
 
 
 def report_request(cmd) -> ReportOrder.Request:
@@ -355,61 +373,54 @@ def report_request(cmd) -> ReportOrder.Request:
 NOTHING_TO_FILL = "NOTHING_TO_FILL"
 
 
-def trip_status(status: str, hold_reason: str = "") -> tuple[str, str]:
+def trip_status(status: str, hold_reason: str = "", end_reason: str = "") -> tuple[str, str]:
+    # 설계 5.3: 취소는 끝 사유가 있으면 그것(개발자 강제 종료), 없으면 NOTHING_TO_FILL.
+    # 보류는 hold_reason. 그 밖의 끝 상태(SHIPPED · PARTIAL)는 end_reason을 그대로 사유로 씀
     if status == ReportOrder.Request.STATUS_CANCELED:
-        return ReportTrip.Request.STATUS_CANCELLED, NOTHING_TO_FILL
+        return ReportTrip.Request.STATUS_CANCELLED, end_reason or NOTHING_TO_FILL
     if status == ReportOrder.Request.STATUS_HELD:
         return ReportTrip.Request.STATUS_HELD, hold_reason
-    return status, ""
+    return status, end_reason
 
 
-# ---- 브리지 보고 요청: 번호(epoch, n)는 보낼 때 노드가 채운다 ----
-BRIDGE_SOURCE = "fleet"  # ReportEvent.source, Hello.node
-DELIVERED_RESULTS = ("DUPLICATE", "LATE_REPORT")
-
-
-def trip_report_request(cmd, stamp_s: float) -> ReportTrip.Request:
-    # 진행 단계(ReportTripCmd)는 그대로, 끝 상태(ReportOrderCmd)는 CANCELLED 철자와 사유로 바꾼다
-    if isinstance(cmd, ReportTripCmd):
-        trip_id, status, reason = cmd.trip_id, cmd.status, cmd.reason
-    else:
-        trip_id = cmd.order_id
-        status, reason = trip_status(cmd.status, cmd.hold_reason)
-    return ReportTrip.Request(trip_id=trip_id, status=status, reason=reason, robot_id=cmd.robot,
-                              placed=to_order_items(cmd.placed),
-                              missing=to_order_items(cmd.missing), stamp=to_time(stamp_s))
-
-
-def trip_report_delivered(response) -> tuple[bool, bool]:
-    # (전달됨, 늦은 보고). DUPLICATE · LATE_REPORT도 전달된 것이다
-    late = response.result == "LATE_REPORT"
-    return bool(response.accepted) or response.result in DELIVERED_RESULTS, late
-
-
-def report_event_request(event, event_id: str, stamp_s: float, robots) -> ReportEvent.Request:
-    robot = event.robot if event.robot in robots else ""
-    return ReportEvent.Request(event_id=event_id, level=event.level,
-                               source=event.robot or BRIDGE_SOURCE, code=event.code,
-                               robot_id=robot, trip_id="", detail=event.detail,
-                               stamp=to_time(stamp_s))
-
-
-def report_command_request(request_id: str, command: str, target: str, result: str,
-                           reason: str, detail: str, stamp_s: float) -> ReportCommand.Request:
-    return ReportCommand.Request(request_id=request_id, command=command, target=target,
-                                 result=result, reason=reason, detail=detail,
-                                 stamp=to_time(stamp_s))
-
-
+# ---- 켜질 때 인사와 운반 건 보고 변환 ----
 def hello_request(boot_id: str) -> Hello.Request:
-    return Hello.Request(node=BRIDGE_SOURCE, boot_id=boot_id)
+    return Hello.Request(node="fleet", boot_id=boot_id)
 
 
-def open_trips(response) -> list[dict]:
-    # TODO(orders): 주문 층이 받을 타입을 정하면 바꾼다. 지금은 값만 옮긴다
-    return [{"trip_id": t.trip_id, "order_id": t.order_id, "trip_index": int(t.trip_index),
-             "trip_count": int(t.trip_count), "items": from_order_items(t.items),
-             "status": t.status, "reason": t.reason, "robot_id": t.robot_id,
-             "placed": from_order_items(t.placed), "missing": from_order_items(t.missing),
-             "report_epoch": int(t.report_epoch), "report_n": int(t.report_n)}
-            for t in response.trips]
+def hello_answer(response) -> tuple[bool, int]:
+    return bool(response.accepted), int(response.epoch)
+
+
+def report_trip_request(report) -> ReportTrip.Request:
+    return ReportTrip.Request(
+        trip_id=report.trip_id,
+        report_epoch=int(report.epoch),
+        report_n=int(report.n),
+        status=report.status,
+        reason=report.reason,
+        robot_id=report.robot,
+        placed=to_order_items(report.placed),
+        missing=to_order_items(report.missing),
+        stamp=to_time(report.stamp),
+    )
+
+
+def report_trip_accepted(response) -> bool:
+    return bool(response.accepted)
+
+
+def report_command_request(report) -> ReportCommand.Request:
+    return ReportCommand.Request(
+        request_id=report.request_id,
+        command=report.command,
+        target=report.target,
+        result=report.result,
+        reason=report.reason,
+        detail=report.detail,
+        stamp=to_time(report.stamp),
+    )
+
+
+def report_command_accepted(response) -> bool:
+    return bool(response.accepted)

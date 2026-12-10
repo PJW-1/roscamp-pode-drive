@@ -1,8 +1,8 @@
 """실패한 출고 배차는 다시 보낸다(바구니가 찬 로봇도)."""
 from dataclasses import replace
 
-from core_helpers import cmds, codes
-from fleet_core.common.commands import DispatchCmd, OrderRecord, RobotFaultCmd
+from core_helpers import cmds
+from fleet_core.common.commands import DispatchCmd, OrderRecord
 from fleet_core.common.params import load_params
 from orders_and_arm import OrdersAndArm
 from stations import STATIONS
@@ -70,45 +70,6 @@ def test_a_success_resets_the_count():
         goal = outbound(core.take_output())[0]
     core.on_dispatch_result(goal.goal_id, True, "r1")
     assert core._robots["r1"].dispatch_failures == 0
-
-
-def test_failures_past_the_limit_are_an_error_like_the_other_retry_limits():
-    core, now, goal = full_basket()
-    for _ in range(PARAMS.dispatch_retry_limit):
-        fail(core, goal)
-        now[0] += PARAMS.dispatch_retry_wait_s
-        core.step("r1")
-        goal = outbound(core.take_output())[0]
-    fail(core, goal, "BUSY")
-    now[0] += PARAMS.dispatch_retry_wait_s
-    core.step("r1")
-    out = core.take_output()
-    assert not outbound(out), "no fifth try"
-    errors = [e for e in cmds(out, "EventOut") if e.code == "DISPATCH_FAILED"]
-    assert len(errors) == 1 and errors[0].level == "ERROR" and "BUSY" in errors[0].detail
-    assert [c.robot for c in out if isinstance(c, RobotFaultCmd)] == ["r1"]
-    assert not cmds(out, "ReportOrderCmd"), "the isolation decides"
-    core.on_robot_isolated("r1", errors[0].detail)
-    after = core.take_output()
-    held = cmds(after, "ReportOrderCmd")
-    assert [(r.status, r.hold_reason) for r in held] == [("HELD", "ROBOT_FAULT")]
-    assert "ORDER_REQUEUED" not in codes(after), "a full basket is held, not requeued"
-    now[0] += PARAMS.dispatch_retry_wait_s
-    core.step("r1")
-    assert not core.take_output(), "said once"
-
-
-def test_an_isolated_robot_is_not_sent_again():
-    """교통이 배차를 실패시킨 뒤 같은 배치에서 로봇을 격리한다."""
-    core, now, goal = full_basket()
-    fail(core, goal, "GOAL_FAILED")
-    core.on_robot_isolated("r1", "GOAL_FAILED")
-    core.take_output()
-    now[0] += PARAMS.dispatch_retry_wait_s
-    core.step("r1")
-    out = core.take_output()
-    assert not outbound(out)
-    assert "DISPATCH_RETRY" not in codes(out) and "DISPATCH_FAILED" not in codes(out)
 
 
 def test_a_cleared_robot_is_not_sent_again():

@@ -11,6 +11,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
+from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_interfaces.msg import (  # noqa: E402
     ArmState,
@@ -76,8 +77,8 @@ def test_callbacks_sit_in_the_core_or_the_inbox_group(node):
     timers = list(node.timers)
     assert len(timers) == 3 and all(t.callback_group is core for t in timers)
     served = [s for s in node.services if s.srv_name.startswith("/fleet/")]
-    # 관리 명령 13개: 치우기 · 다시 투입 · 운반 건 6개 · 로봇 명령 5개
-    assert len(served) == 13 and all(s.callback_group is core for s in served)
+    # 관리 명령 15개: 치우기 · 다시 투입 · 운반 건 7개 · 로봇 명령 5개 · 수동 출고 완료
+    assert len(served) == 15 and all(s.callback_group is core for s in served)
     subs = list(node.subscriptions)
     assert subs and all(s.callback_group is inbox for s in subs)
     clients = list(node.clients)
@@ -119,9 +120,11 @@ def test_drained_events_are_recorded_in_order_and_replay_the_same(tmp_path):
     finally:
         node.destroy_node()
         rclpy.shutdown()
-    assert '"in"' not in before
+    # 켜질 때 배정 닫기 · 모드 대기(RQ-F2)만 먼저 남고, 주문판은 틱에서 꺼낼 때 남는다
+    opening = [e["in"] for e in map(json.loads, before.splitlines()) if "in" in e]
+    assert opening == ["set_dispatch_gate", "set_mode_wait"]
     inputs = [e for e in map(json.loads, record.read_text(encoding="utf-8").splitlines())
-              if "in" in e]
+              if "in" in e][len(opening):]
     assert [e["in"] for e in inputs[:3]] == ["on_order_board"] * 3
     assert [e["args"][0] for e in inputs[:3]] == ["PAUSE", "RUN", "RUN"]
     assert "O-1" in json.dumps(inputs[1]["args"]) and "O-2" in json.dumps(inputs[2]["args"])
@@ -144,9 +147,15 @@ def test_core_calls_happen_only_inside_core_callbacks_while_running():
     threads = [threading.Thread(target=e.spin, daemon=True) for e in executors]
     for thread in threads:
         thread.start()
+    system = world.create_publisher(SystemMode, node.contract.name("system_mode"),
+                                    to_ros_qos(node.contract.qos("system_mode")))
+    need = {"tick", "on_order_board", "on_robot_state", "set_mode_blocked"}
     try:
         publish(world, "RUN", {"A": 1, "C": 2})
-        assert wait_for(lambda: world.reports), f"fills {world.fills}, swaps {world.swaps}"
+        system.publish(SystemMode(mode="TEST"))
+        # 주문 층이 배정하지 않아도 보드 · 상태 · 모드 · 틱은 코어에 닿아야 한다
+        assert wait_for(lambda: need <= {name for name, _ in list(spy.calls)}, 20.0), \
+            sorted({name for name, _ in spy.calls})
     finally:
         for executor, thread in zip(executors, threads, strict=True):
             executor.shutdown()
@@ -155,7 +164,7 @@ def test_core_calls_happen_only_inside_core_callbacks_while_running():
         node.destroy_node()
         rclpy.shutdown()
     names = {name for name, _ in spy.calls}
-    assert {"tick", "on_robot_state", "on_move_result"} <= names, sorted(names)
+    assert need <= names, sorted(names)
     outside = [name for name, inside in spy.calls if not inside]
     assert outside == []
 

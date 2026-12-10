@@ -1,0 +1,22 @@
+# d1: 원본 WSL ~/gz_runs/loc_trust_gz/d1/launch.log (278 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true fsm_loc_trust_recover:=false amcl_start_offset:=pode3:0.26,0,0
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-11-25-11-387316-DESKTOP-6OULORO-16356
+## start pose check on (JUDGING_NOTES 1)
+64:[pode_fsm_node-7] [INFO] [1796610314.521973401] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover False, slots P-1(0.12, 0.10), P-2(0.3
+65:[pode_fsm_node-12] [INFO] [1796610314.526726800] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover False, slots P-1(0.12, 0.10), P-2(0.
+66:[pode_fsm_node-17] [INFO] [1796610314.545390300] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover False, slots P-1(0.12, 0.10), P-2(0.
+## 시작 확인 사건 ~ wait_ready 결과
+114: [pode_fsm_node-17] [INFO] [1796610321.018268286] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-12] [INFO] [1796610321.205512089] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-7] [INFO] [1796610321.347019391] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-7] [INFO] [1796610323.600055630] [pode1.pode_fsm]: start pose trusted: score 0.96 over 85 beams at (0.64, 0.10, 90 deg)
+118: [pode_fsm_node-17] [WARN] [1796610323.619548730] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.29<0.60 at (0.38, 0.10, 90 deg); stays LOCALIZING, no goals
+119: [pode_fsm_node-12] [INFO] [1796610324.109214139] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+120: [wait_ready-19] [ERROR] [1796610494.341780298] [wait_ready]: robots not IDLE after 180 s: {'pode1': 'IDLE', 'pode3': 'LOCALIZING', 'pode2': 'IDLE'}
+## 1회차 결함 흔적 수(launch.log 전체): 'Logger severity cannot be changed' 0, 'ValueError' 0, 'Traceback' 0, pode_fsm 'process has died' 0
+## wait_ready 결과 줄 120, 첫 SIGINT 줄 139(240 s INT)
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## Traceback 줄과 끝 예외 줄(모두 INT 뒤인지 줄 번호로 비교)
+## pode_fsm process has died(launch.log)
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-11-25-11-387316-DESKTOP-6OULORO-16356/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)

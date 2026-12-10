@@ -18,7 +18,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_core.common.commands import EventOut, MoveCmd, ReportOrderCmd, RetreatCmd  # noqa: E402
+from fleet_core.common.commands import EventOut, MoveCmd, RetreatCmd  # noqa: E402
 from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket  # noqa: E402
@@ -37,18 +37,20 @@ from fleet_interfaces.msg import (  # noqa: E402
 )
 from fleet_interfaces.srv import (  # noqa: E402
     ConfirmClear,
+    Hello,
     Reinstate,
     ReportOrder,
+    ReportTrip,
     SetMode,
     TripCommand,
 )
+from fleet_manager import fleet_manager_node  # noqa: E402
 from fleet_manager.fleet_manager_node import FleetManagerNode, make_executor  # noqa: E402
-from fleet_manager.goal_tracker import GoalTracker, ReportOutbox  # noqa: E402
+from fleet_manager.goal_tracker import GoalTracker  # noqa: E402
 from rclpy.action import ActionServer, CancelResponse  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.node import Node  # noqa: E402
-from rclpy.task import Future  # noqa: E402
 from std_msgs.msg import Header  # noqa: E402
 
 REPLAY = Path(__file__).parents[3] / "tools" / "replay.py"
@@ -111,13 +113,16 @@ class World(Node):
         self.create_timer(0.02, self._publish_state, callback_group=group)
         # 작업대 두 팔도 실물처럼 상태를 낸다 (3 s 없으면 상태 모름으로 작업대가 막힘)
         self.arm_mode = ""
-        self.arm_states = {"arm_left", "arm_right"} if arms else set()
+        self.arm_states = {"arm_left", "arm_right", "arm_ship"} if arms else set()
         self._arm_pubs = {arm: self.create_publisher(ArmState, name("arm_state", arm=arm),
                                                      to_ros_qos(contract.qos("arm_state")))
-                          for arm in ("arm_left", "arm_right")}
+                          for arm in ("arm_left", "arm_right", "arm_ship")}
         self.create_timer(0.1, self._publish_arms, callback_group=group)
         self.create_service(ReportOrder, name("report_order"), self._on_report,
                             callback_group=group)
+        # 브리지 자리: ReportOrder는 Hello 뒤 ReportTrip이 받아들여진 다음에만 간다(report_queue.py)
+        self.create_service(Hello, name("hello"), self._on_hello, callback_group=group)
+        self.create_service(ReportTrip, name("report_trip"), self._on_trip, callback_group=group)
         self._servers = [
             ActionServer(self, FillBasket, name("fill_basket"), self._on_fill,
                          callback_group=group, cancel_callback=self._on_fill_cancel),
@@ -164,6 +169,8 @@ class World(Node):
         return Retreat.Result(success=True)
 
     def _on_dock(self, handle):
+        for phase in ("SEARCH", "SETTLE"):
+            handle.publish_feedback(Dock.Feedback(phase=phase))
         handle.succeed()
         return Dock.Result(success=True)
 
@@ -193,6 +200,16 @@ class World(Node):
         return SwapBasket.Result(success=True, took_full=handle.request.take_full,
                                  put_empty_done=True)
 
+    @staticmethod
+    def _on_hello(_request, response):
+        response.accepted, response.epoch = True, 1
+        return response
+
+    @staticmethod
+    def _on_trip(_request, response):
+        response.accepted, response.result = True, "APPLIED"
+        return response
+
     def _on_report(self, request, response):
         self.reports.append(request)
         time.sleep(self.report_delay_s)
@@ -202,17 +219,23 @@ class World(Node):
 
 @pytest.fixture
 def graph(request):
-    # indirect param {"arms": False}: 작업대 팔 상태를 처음부터 내지 않는다
+    # indirect param {"arms": False}: 팔 상태를 처음부터 내지 않는다
+    # {"mode": ""}: /system/mode를 내지 않고 로봇 · 팔도 모드 없이 시작한다(기본은 브리지 대역처럼 TEST)
     opts = getattr(request, "param", {})
     rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]", "-p", "tick_hz:=50.0"])
     node = FleetManagerNode()
     world = World(node.contract, load_fleet_map("d2"), "P-1", arms=opts.get("arms", True))
     world.fms = node
+    mode = opts.get("mode", "TEST")
+    if mode:
+        world.mode = world.arm_mode = mode
     executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(node)
     executor.add_node(world)
     thread = threading.Thread(target=executor.spin, daemon=True)
     thread.start()
+    if mode:
+        world.system_pub = send_system_mode(world, mode)
     yield world
     world.hold_fill.clear()  # 서버 스레드를 멈춘다
     executor.shutdown()
@@ -368,12 +391,14 @@ def test_a_record_of_the_running_node_plays_back_to_the_same_commands(tmp_path):
     rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]", "-p", "tick_hz:=50.0"])
     node = FleetManagerNode(record=record)
     world = World(node.contract, load_fleet_map("d2"), "P-1")
+    world.fms, world.mode, world.arm_mode = node, "TEST", "TEST"
     executors = [make_executor(), MultiThreadedExecutor(num_threads=4)]
     executors[0].add_node(node)
     executors[1].add_node(world)
     threads = [threading.Thread(target=e.spin, daemon=True) for e in executors]
     for thread in threads:
         thread.start()
+    world.system_pub = send_system_mode(world, "TEST")
     try:
         publish(world, "RUN", {"A": 1, "C": 2})
         assert wait_for(lambda: world.reports), f"fills {world.fills}, swaps {world.swaps}"
@@ -475,6 +500,19 @@ def test_a_move_plan_of_a_robot_reaches_the_core(graph, monkeypatch):
     assert got[0] == ("pode1", "O-7", 3, [(0.5, 1.25), (1.0, 1.25)])
 
 
+def test_the_dock_phases_of_a_robot_reach_the_core(graph, monkeypatch):
+    seen = []
+    real = graph.fms.core.on_dock_feedback
+
+    def spy(robot, goal_id, phase):
+        seen.append((robot, phase))
+        real(robot, goal_id, phase)
+    monkeypatch.setattr(graph.fms.core, "on_dock_feedback", spy)
+    publish(graph, "RUN", {"A": 1})
+    assert wait_for(lambda: ("pode1", "SETTLE") in seen), seen
+    assert seen.index(("pode1", "SEARCH")) < seen.index(("pode1", "SETTLE"))
+
+
 def test_a_move_plan_with_a_core_that_has_no_handler_yet_is_dropped():
     """on_move_plan이 없는 코어여도 노드는 죽지 않는다."""
     node = SimpleNamespace(core=SimpleNamespace(), silent=lambda: False,
@@ -491,12 +529,42 @@ def test_a_command_loss_note_reaches_the_core_once_per_new_code():
     node = SimpleNamespace(core=core, silent=lambda: False, _reachable=lambda _r: True,
                            _pode_states={}, _lost_notes={},
                            _mode_sync=SimpleNamespace(on_state=lambda *a: None),
-                           _observe_lock=lambda *a: None)
+                           _observe_lock=lambda *a: None, _push_mode_waits=lambda: None,
+                           _open_after_settle=lambda now: None)
     for detail in ("", "NAV_CMD_LOST H2 seq=7", "NAV_CMD_LOST H2 seq=7", "",
                    "NAV_CMD_LOST H1 seq=9", "LOW_BATTERY"):
         FleetManagerNode._on_robot_state(node, "pode1", RobotState(robot_id="pode1",
                                                                     detail=detail))
     assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
+
+
+def test_two_dock_servers_for_one_robot_that_last_are_an_error_once_until_it_is_fixed():
+    """S7-5: 대역과 도킹 노드, 또는 DOCK_STUB=1 없이 뜬 로봇 쪽 서버가 같이 있으면 Dock 서버가 둘이 된다.
+    재시작 직후 DDS에 옛 서버가 잠깐 남는 것은 알리지 않도록 DOCK_SERVER_DUP_S 동안 이어질 때만 알린다."""
+    counts = {"/pode1/dock/_action/send_goal": 2, "/pode2/dock/_action/send_goal": 1}
+    events = []
+    node = SimpleNamespace(
+        count_services=lambda name: counts.get(name, 0), _dock={"pode1": None, "pode2": None},
+        contract=SimpleNamespace(name=lambda key, pode: f"/{pode}/{key}"),
+        _dock_dupes={}, _dock_told=set(), _dock_checked_at=None,
+        _command_event=lambda level, code, detail, source: events.append((level, code, source)))
+    check, last = FleetManagerNode._check_dock_servers, fleet_manager_node.DOCK_SERVER_DUP_S
+    check(node, 0.0)
+    check(node, last - 1.0)
+    assert events == [], "a short overlap is not told"
+    check(node, last)
+    check(node, last + 3.0)
+    assert events == [("ERROR", "DOCK_SERVER_DUPLICATE", "pode1")], "once while it lasts"
+    counts["/pode1/dock/_action/send_goal"] = 1
+    check(node, last + 6.0)
+    counts["/pode1/dock/_action/send_goal"] = 2
+    check(node, last + 7.0)
+    assert len(events) == 1, "not looked at again within the interval"
+    check(node, last + 9.0)
+    check(node, 2 * last + 8.0)
+    assert len(events) == 1, "the clock starts again after it was fixed"
+    check(node, 2 * last + 10.0)
+    assert events[1:] == [("ERROR", "DOCK_SERVER_DUPLICATE", "pode1")], "again after it was fixed"
 
 
 class _Tracker:
@@ -834,145 +902,6 @@ def test_a_refused_cancel_is_sent_again_and_warned_about_once_until_the_result_c
     assert len(events_of(graph, "CANCEL_UNCONFIRMED")) == 1
 
 
-def test_a_report_with_no_reply_yet_is_sent_again_and_ends_with_the_reply(graph):
-    """central이 매번 재전송보다 늦게(응답 한도 3 s 안) 답해도 보고는 끝난다(IR-41)."""
-    graph.report_delay_s = 2.5  # report_retry_s × 1.2보다 길고 응답 한도 3 s보다 짧다
-    publish(graph, "RUN", {"A": 1, "C": 2})
-    assert wait_for(lambda: len(graph.reports) >= 2), f"reports {graph.reports}"
-    assert {r.order_id for r in graph.reports} == {"O-001"}
-    assert wait_for(lambda: not graph.fms._reports._items, 10.0), "the reply ended nothing"
-    sent = len(graph.reports)
-    time.sleep(2.5)
-    assert len(graph.reports) == sent, "the reply came, so nothing goes out again"
-    assert not events_of(graph, "ORDER_REPORT_REFUSED")
-
-
-def test_an_accepted_report_is_sent_once(graph):
-    publish(graph, "RUN", {"A": 1, "C": 2})
-    assert wait_for(lambda: graph.reports), f"fills {graph.fills}, swaps {graph.swaps}"
-    assert wait_for(lambda: not graph.fms._reports._items, 5.0), "the reply ended nothing"
-    time.sleep(2.5)
-    assert len(graph.reports) == 1
-
-
-def test_a_refused_report_is_dropped_with_one_error_naming_the_order(graph):
-    graph.report_accepted = False
-    publish(graph, "RUN", {"A": 1, "C": 2})
-    assert wait_for(lambda: events_of(graph, "ORDER_REPORT_REFUSED")), f"{graph.reports}"
-    event = events_of(graph, "ORDER_REPORT_REFUSED")[0]
-    assert event.level == "ERROR" and "O-001" in event.detail
-    assert not graph.fms._reports._items
-    time.sleep(2.5)
-    assert len(graph.reports) == 1, "a refusal is an answer, so it does not go out again"
-    assert len(events_of(graph, "ORDER_REPORT_REFUSED")) == 1
-
-
-def test_a_failed_reply_keeps_the_report_for_sending_again():
-    report = SimpleNamespace(order_id="O-001")
-    outbox = ReportOutbox(rand=lambda: 0.5)
-    outbox.add(report)
-    [(report_id, _)] = outbox.due(0.0, True, 2.0, 4)
-    future = Future()
-    future.set_exception(RuntimeError("central went away"))
-    node = SimpleNamespace(_reports=outbox, get_logger=lambda: SimpleNamespace(warning=print))
-    FleetManagerNode._report_answered(node, report_id, report, future)
-    assert outbox.due(2.0, True, 2.0, 4) == [(report_id, report)]
-
-
-class _ReportClient:
-    """call_async가 답 없는 future를 내고 지운 요청을 적는다."""
-
-    def __init__(self):
-        self.sent = []
-        self.removed = []
-
-    def service_is_ready(self):
-        return True
-
-    def call_async(self, request):
-        future = Future()
-        self.sent.append(future)
-        return future
-
-    def remove_pending_request(self, future):
-        self.removed.append(future)
-
-
-def report_node(limit=4):
-    outbox = ReportOutbox(rand=lambda: 0.5)
-    events = []
-    node = SimpleNamespace(
-        _reports=outbox, _report_client=_ReportClient(),
-        core=SimpleNamespace(params=SimpleNamespace(report_retry_s=2.0,
-                                                    report_max_in_flight=limit)),
-        get_logger=lambda: SimpleNamespace(warning=print),
-        _now=lambda: 0.0, _dispatch=lambda command, now: events.append(command.code),
-        _post=lambda handler, *args: handler(*args))  # 받은 편지함을 바로 비운 것과 같다
-    node._report_answered = partial(FleetManagerNode._report_answered, node)
-    return node, events
-
-
-def report_cmd(order_id):
-    return ReportOrderCmd(order_id, "pode1", "SHIPPED", {"A": 1}, {}, "")
-
-
-def answer(future, accepted):
-    future.set_result(ReportOrder.Response(accepted=accepted))
-
-
-def test_a_resent_report_removes_only_requests_past_the_reply_limit():
-    """IR-41: 응답 한도(3 s)를 넘긴 요청만 클라이언트에서 지워 대기 표가 늘지 않는다."""
-    node, _ = report_node()
-    node._reports.add(report_cmd("O-001"))
-    client = node._report_client
-    FleetManagerNode._flush_reports(node, 0.0)
-    FleetManagerNode._flush_reports(node, 2.0)
-    assert client.removed == [], "the first request is still inside the reply limit"
-    FleetManagerNode._flush_reports(node, 4.0)
-    assert client.removed == client.sent[:1]
-    answer(client.sent[1], True)  # 한도 안에 남은 앞선 요청의 답이 끝낸다
-    assert not node._reports._items
-    assert client.removed == [client.sent[0], client.sent[2]], "the other waiting request goes"
-
-
-def test_a_request_past_the_reply_limit_is_dropped_without_a_resend():
-    node, _ = report_node()
-    node.core.params.report_retry_s = 10.0
-    node._reports.add(report_cmd("O-001"))
-    client = node._report_client
-    FleetManagerNode._flush_reports(node, 0.0)
-    FleetManagerNode._flush_reports(node, 2.9)
-    assert client.removed == []
-    FleetManagerNode._flush_reports(node, 3.0)
-    assert client.removed == client.sent[:1] and len(client.sent) == 1
-
-
-def test_a_late_answer_to_a_done_report_is_harmless():
-    node, events = report_node()
-    node._reports.add(report_cmd("O-001"))
-    client = node._report_client
-    FleetManagerNode._flush_reports(node, 0.0)
-    FleetManagerNode._flush_reports(node, 2.0)
-    answer(client.sent[1], True)
-    answer(client.sent[0], False)  # 지웠어도 늦게 끝난 future
-    assert events == [] and not node._reports._items
-    assert client.removed == client.sent[:1]
-    FleetManagerNode._flush_reports(node, 10.0)
-    assert len(client.sent) == 2
-
-
-def test_the_node_keeps_reports_over_the_limit_for_a_later_flush():
-    node, _ = report_node(limit=1)
-    for order in ("O-001", "O-002"):
-        node._reports.add(report_cmd(order))
-    client = node._report_client
-    FleetManagerNode._flush_reports(node, 0.0)
-    assert len(client.sent) == 1
-    answer(client.sent[0], True)
-    FleetManagerNode._flush_reports(node, 0.1)
-    assert len(client.sent) == 2
-
-
 # ---- 운영 모드 (IR-73) ----
 def serve_set_mode(world, accept=True):
     """pode1의 set_mode 서버. 받아들이면 그 모드를 상태에 싣는다."""
@@ -1009,13 +938,21 @@ def event_codes(world):
     return [e.code for e in list(world.events)]
 
 
-def test_nothing_is_asked_before_the_system_mode_comes(graph):
+@pytest.mark.parametrize("graph", [{"mode": ""}], indirect=True)
+def test_nothing_is_asked_and_no_trip_goes_before_the_system_mode_comes(graph):
+    """RQ-F2: 모드를 받기 전에는 배정을 닫고 로봇에 아무것도 부르지 않는다. 모드가 오면 열린다."""
     asked = serve_set_mode(graph)
+    arms_report_mode(graph, "TEST")
     publish(graph, "RUN", {"A": 1})
-    assert wait_for(lambda: graph.fills, 20.0), "the robot still takes trips without a mode"
-    assert asked == []
+    time.sleep(5.0)
+    assert graph.fills == [] and asked == []
+    pub = send_system_mode(graph, "TEST")
+    assert wait_for(lambda: asked == ["TEST"], 10.0), asked
+    assert wait_for(lambda: graph.fills, 30.0), "the trip goes once the robot reports the mode"
+    del pub
 
 
+@pytest.mark.parametrize("graph", [{"mode": ""}], indirect=True)
 def test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working(graph):
     asked = serve_set_mode(graph)
     arms_report_mode(graph, "TEST")
@@ -1027,6 +964,7 @@ def test_the_system_mode_is_sent_to_the_robot_and_it_keeps_working(graph):
     assert "ROBOT_MODE_MISMATCH" not in event_codes(graph)
 
 
+@pytest.mark.parametrize("graph", [{"mode": ""}], indirect=True)
 def test_a_robot_that_refuses_the_mode_gets_no_new_trip(graph):
     asked = serve_set_mode(graph, accept=False)
     send_system_mode(graph, "TEST")

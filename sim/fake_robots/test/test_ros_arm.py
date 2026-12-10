@@ -16,7 +16,8 @@ from rclpy.action import ActionClient  # noqa: E402
 C = load_contract(CONTRACT)
 
 
-def start_arm(harness, tmp_path, **scenario):
+def start_arm(harness, tmp_path, mode="NORMAL", **scenario):
+    """mode: 관제처럼 목표 전에 보낼 운영 모드(IR-72). None이면 보내지 않는다."""
     import rclpy.node
     from fake_robots.fake_arm_node import FakeArmNode
     scn = write_scenario(tmp_path, **scenario)
@@ -25,7 +26,17 @@ def start_arm(harness, tmp_path, **scenario):
     probe = harness.add(rclpy.node.Node("arm_probe"))
     client = ActionClient(probe, SwapBasket, C.name("swap_basket", arm="arm_ship"))
     assert client.wait_for_server(10.0)
+    if mode is not None:
+        assert ship_mode(probe, mode, "start-mode").accepted
     return client
+
+
+def ship_mode(node, mode, request_id=""):
+    client = node.create_client(SetMode, C.name("robot_set_mode", robot="arm_ship"))
+    assert client.wait_for_service(10.0)
+    fut = client.call_async(SetMode.Request(request_id=request_id, mode=mode))
+    assert wait_until(fut.done, 5.0)
+    return fut.result()
 
 
 def send(client, take_full=True, put_empty=True):
@@ -150,8 +161,13 @@ def test_sim_clock_runs_at_speed_factor(harness):
     probe.create_subscription(Clock, "/clock", lambda m: stamps.append(
         (time.monotonic(), m.clock.sec + m.clock.nanosec * 1e-9)), 10)
     assert wait_until(lambda: stamps, 5.0)
-    time.sleep(1.0)
-    (w0, s0), (w1, s1) = stamps[0], stamps[-1]
+    assert wait_until(lambda: stamps[-1][0] - stamps[0][0] >= 1.0, 10.0)
+    # 받은 시각은 실행기가 밀린 만큼 늦다. 앞뒤 삼분의 일에서 가장 덜 늦게 받은 것끼리 견준다
+    third = max(len(stamps) // 3, 1)
+
+    def least_late(part):
+        return min(part, key=lambda ws: ws[0] - ws[1] / 10.0)
+    (w0, s0), (w1, s1) = least_late(stamps[:third]), least_late(stamps[-third:])
     assert (s1 - s0) / (w1 - w0) == pytest.approx(10.0, rel=0.25)
 
 
@@ -173,9 +189,25 @@ def test_sim_clock_holds_zero_during_the_start_delay(harness):
 
 
 
+def test_a_swap_before_set_mode_ends_with_mode_mismatch_without_moving(harness, tmp_path):
+    """IR-72: 모드를 받기 전 교환 목표는 팔을 움직이지 않고 MODE_MISMATCH로 끝낸다."""
+    from action_msgs.msg import GoalStatus
+    client = start_arm(harness, tmp_path, mode=None)
+    handle, fb = send(client)
+    fut = handle.get_result_async()
+    assert wait_until(fut.done, 20.0)
+    assert fut.result().status == GoalStatus.STATUS_ABORTED
+    result = fut.result().result
+    assert (result.success, result.took_full, result.put_empty_done) == (False, False, False)
+    assert result.reason == "MODE_MISMATCH" and fb == []
+    assert ship_mode(client._node, "NORMAL", "m1").accepted
+    result, _ = swap(client)
+    assert result.success is True and result.took_full is True
+
+
 def test_arm_ship_starts_unknown_and_takes_a_mode(harness, tmp_path):
     import rclpy.node
-    start_arm(harness, tmp_path)
+    start_arm(harness, tmp_path, mode=None)
     probe = harness.add(rclpy.node.Node("arm_mode_probe"))
     seen = []
     probe.create_subscription(ArmState, C.name("arm_state", arm="arm_ship"), seen.append,
@@ -280,13 +312,15 @@ def test_arm_ship_force_needs_the_test_mode_and_shows_in_its_state(harness, tmp_
         assert wait_until(fut.done, 5.0)
         return fut.result()
 
-    def force(request_id, kind="CONDITION", value="1"):
+    def force(request_id, kind="CONDITION", key="swap_fail", value="TAKE_FULL"):
         return ask(ForceInput, request_id=request_id, robot_id="arm_ship", kind=kind,
-                   key="grip_fail", value=value)
+                   key=key, value=value)
 
+    # 키 표는 팀 요청서 2-1 · 2-2(출고 팔 swap_fail TAKE_FULL | PUT_EMPTY). 그 밖의 키는 NOT_FOUND
     assert force("f1").reason == "NOT_TEST_MODE"
     assert ask(SetMode, request_id="m1", mode="TEST").accepted
-    assert force("f2").accepted
-    assert wait_until(lambda: list(seen[-1].forced) == ["grip_fail"], 5.0)
-    assert force("f3", kind="CLEAR", value="").accepted
+    assert force("f2", key="grip_fail", value="1").reason == "NOT_FOUND"
+    assert force("f3").accepted
+    assert wait_until(lambda: list(seen[-1].forced) == ["swap_fail"], 5.0)
+    assert force("f4", kind="CLEAR", value="").accepted
     assert wait_until(lambda: list(seen[-1].forced) == [], 5.0)

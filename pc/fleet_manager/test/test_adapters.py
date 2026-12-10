@@ -19,7 +19,6 @@ from fleet_core.common.commands import (  # noqa: E402
     MoveOrderCmd,
     OrderRecord,
     ReportOrderCmd,
-    ReportTripCmd,
     RetreatCmd,
     RobotStatusView,
     SegmentOut,
@@ -40,17 +39,14 @@ from fleet_interfaces.msg import (  # noqa: E402
     MovePlan,
     Order,
     OrderBoard,
-    OpenTrip,
     OrderItem,
     RobotState,
     RobotStatus,
 )
 from fleet_interfaces.srv import (
     ConfirmClear,  # noqa: E402
-    ListOpenTrips,  # noqa: E402
     Reinstate,  # noqa: E402
     ReportOrder,  # noqa: E402
-    ReportTrip,  # noqa: E402
     TripCommand,  # noqa: E402
 )
 from fleet_manager import adapters  # noqa: E402
@@ -163,6 +159,12 @@ def test_the_robot_state_step_is_read_and_the_status_shows_the_priority():
     assert adapters.robot_local_yield(RobotState()) == ""
 
 
+def test_the_error_detail_goes_only_with_the_error_state():
+    msg = RobotState(state=RobotState.STATE_ERROR, detail="FORCED motor test")
+    assert adapters.robot_error_detail(msg) == "FORCED motor test"
+    assert adapters.robot_error_detail(RobotState(state="IDLE", detail="START_POSE_SUSPECT x")) == ""
+
+
 def test_robot_lost_note_passes_only_the_command_loss_code():
     """pode_fsm 감지 기록(NAV_CMD_LOST)만 넘기고 다른 detail은 버린다."""
     assert adapters.robot_lost_note(RobotState(detail="NAV_CMD_LOST H2 seq=7")) == (
@@ -172,6 +174,13 @@ def test_robot_lost_note_passes_only_the_command_loss_code():
     view = RobotStatusView("pode1", "MOVING", "", "", "NONE", "", "", (), 90.0, 0.0, 0.0, 0.0,
                            priority=4)
     assert adapters.robots_to_msg([view], 0.0).robots[0].priority == 4
+
+
+def test_robot_note_also_passes_the_start_pose_codes():
+    """시작 자리 확인(G11)의 의심 · 복구 글도 코어에 넘긴다."""
+    for detail in ("START_POSE_SUSPECT score=0.31<0.60 at (0.12, 0.10, 90 deg)",
+                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)"):
+        assert adapters.robot_lost_note(RobotState(detail=detail)) == detail
 
 
 def test_a_straight_retreat_goal_copies_distance_and_speed_and_sends_no_path():
@@ -385,9 +394,11 @@ def test_confirm_clear_for_an_unknown_robot_is_refused():
     assert response.accepted is False and list(response.released_zones) == []
 
 
-@pytest.mark.parametrize("accepted", [True, False])
-def test_the_reply_to_a_report_is_read_here_too(accepted):
-    assert adapters.report_accepted(ReportOrder.Response(accepted=accepted)) is accepted
+@pytest.mark.parametrize("accepted, reason",
+                         [(True, ""), (False, "NOT_READY"), (False, "ORDER_STATE")])
+def test_the_reply_to_a_report_is_read_here_too(accepted, reason):
+    assert adapters.report_answer(ReportOrder.Response(accepted=accepted, reason=reason)) \
+        == (accepted, reason)
 
 
 def _finished(action, status, **fields):
@@ -526,77 +537,13 @@ def test_move_feedback_values_are_the_order_fields_and_the_distance_left():
     assert isinstance(adapters.move_feedback(feedback)[3], float)
 
 
-@pytest.mark.parametrize("status, hold, out", [
-    ("CANCELED", "", ("CANCELLED", "NOTHING_TO_FILL")),
-    ("HELD", "ARM_FAULT", ("HELD", "ARM_FAULT")),
-    ("SHIPPED", "", ("SHIPPED", "")),
-    ("PARTIAL", "", ("PARTIAL", "")),
+@pytest.mark.parametrize("status, hold, end, out", [
+    ("CANCELED", "", "", ("CANCELLED", "NOTHING_TO_FILL")),
+    ("CANCELED", "", "OPERATOR_ABORT", ("CANCELLED", "OPERATOR_ABORT")),
+    ("PARTIAL", "", "OPERATOR_ABORT", ("PARTIAL", "OPERATOR_ABORT")),
+    ("PARTIAL", "", "", ("PARTIAL", "")),
+    ("SHIPPED", "", "", ("SHIPPED", "")),
+    ("HELD", "ARM_FAULT", "", ("HELD", "ARM_FAULT")),
 ])
-def test_a_trip_report_spells_cancelled_with_two_l_outside(status, hold, out):
-    assert adapters.trip_status(status, hold) == out
-
-
-# ---- 브리지 보고 요청 만들기 (ReportTrip · ReportEvent · ReportCommand) ----
-def _counts(items):
-    return {i.kind: i.count for i in items}
-
-
-def test_a_progress_report_goes_as_a_trip_report_with_the_full_state():
-    req = adapters.trip_report_request(
-        ReportTripCmd("T-1", "pode1", "TRANSPORTING", {"A": 1}, {"B": 2}), 12.5)
-    assert (req.trip_id, req.robot_id, req.status, req.reason) == (
-        "T-1", "pode1", "TRANSPORTING", "")
-    assert _counts(req.placed) == {"A": 1} and _counts(req.missing) == {"B": 2}
-    assert (req.stamp.sec, req.stamp.nanosec) == (12, 500_000_000)
-
-
-def test_an_order_end_goes_as_a_trip_report_with_cancelled_and_its_reason():
-    req = adapters.trip_report_request(
-        ReportOrderCmd("O-1", "pode2", "CANCELED", {}, {"A": 1}, "nothing could be placed"), 1.0)
-    assert (req.trip_id, req.robot_id, req.status, req.reason) == (
-        "O-1", "pode2", "CANCELLED", "NOTHING_TO_FILL")
-    held = adapters.trip_report_request(
-        ReportOrderCmd("O-1", "pode2", "HELD", {"A": 1}, {}, "", "ROBOT_FAULT"), 1.0)
-    assert (held.status, held.reason) == ("HELD", "ROBOT_FAULT")
-
-
-@pytest.mark.parametrize("accepted, result, out", [
-    (True, "APPLIED", (True, False)),
-    (True, "DUPLICATE", (True, False)),
-    (True, "LATE_REPORT", (True, True)),
-    (False, "LATE_REPORT", (True, True)),
-    (False, "DUPLICATE", (True, False)),
-    (False, "", (False, False)),
-])
-def test_duplicate_and_late_count_as_delivered(accepted, result, out):
-    assert adapters.trip_report_delivered(
-        ReportTrip.Response(accepted=accepted, result=result)) == out
-
-
-def test_a_warning_goes_as_a_report_event_with_its_id_and_robot():
-    req = adapters.report_event_request(
-        EventOut("WARN", "CANCEL_UNCONFIRMED", "goal 3", "pode1"), "u-1", 2.0, {"pode1"})
-    assert (req.event_id, req.level, req.source, req.code, req.robot_id, req.trip_id,
-            req.detail) == ("u-1", "WARN", "pode1", "CANCEL_UNCONFIRMED", "pode1", "", "goal 3")
-    station = adapters.report_event_request(EventOut("ERROR", "X", "d", "workcell"), "u-2", 2.0,
-                                            {"pode1"})
-    assert (station.source, station.robot_id) == ("workcell", "")
-    fleet = adapters.report_event_request(EventOut("ERROR", "X", "d"), "u-3", 2.0, {"pode1"})
-    assert fleet.source == "fleet"
-
-
-def test_a_command_result_goes_as_a_report_command():
-    req = adapters.report_command_request("r-1", "set_lock", "pode1", "REJECTED",
-                                          "NOT_STOPPED", "moving", 3.0)
-    assert (req.request_id, req.command, req.target, req.result, req.reason, req.detail,
-            req.stamp.sec) == ("r-1", "set_lock", "pode1", "REJECTED", "NOT_STOPPED", "moving", 3)
-
-
-def test_open_trips_come_out_as_plain_values():
-    trip = OpenTrip(trip_id="T-1", order_id="O-1", trip_index=1, trip_count=2,
-                    items=[OrderItem(kind="A", count=2)], status="FILLING", robot_id="pode1",
-                    placed=[OrderItem(kind="A", count=1)], report_epoch=3, report_n=9)
-    [out] = adapters.open_trips(ListOpenTrips.Response(accepted=True, trips=[trip]))
-    assert out["trip_id"] == "T-1" and out["items"] == {"A": 2} and out["placed"] == {"A": 1}
-    assert (out["status"], out["robot_id"], out["report_epoch"], out["report_n"]) == (
-        "FILLING", "pode1", 3, 9)
+def test_a_trip_report_spells_cancelled_with_two_l_outside(status, hold, end, out):
+    assert adapters.trip_status(status, hold, end) == out

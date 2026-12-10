@@ -14,6 +14,7 @@ from fleet_core.common.commands import (
     TRIP_ASSIGNED,
     TRIP_FILLING,
     TRIP_FILLING_PAUSE,
+    TRIP_RECEIVED,
     TRIP_STATUSES,
     TRIP_TRANSPORTING,
     ReportOrderCmd,
@@ -113,6 +114,10 @@ def _srv_statuses():
 def test_trip_statuses_are_report_trip_srv_constants():
     statuses = _srv_statuses()
     assert set(TRIP_STATUSES) <= set(statuses)
-    # 끝 상태는 ReportOrder가, RECEIVED는 central이 맡는다
+    # 끝 상태는 ReportOrder가, RECEIVED는 central 주문판과 fleet HELD 되돌림(Q-03)이 맡는다
     assert set(statuses) - set(TRIP_STATUSES) == {
         "RECEIVED", "SHIPPED", "PARTIAL", "HELD", "CANCELLED"}
+
+
+def test_received_is_a_rollback_status_outside_trip_statuses():
+    assert TRIP_RECEIVED == "RECEIVED" and TRIP_RECEIVED not in TRIP_STATUSES

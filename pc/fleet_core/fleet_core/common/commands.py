@@ -23,6 +23,10 @@ REJECT_NOT_READY = "NOT_READY"
 REJECT_ORDER_STATE = "ORDER_STATE"
 REJECT_LOCK_RELEASED = "LOCK_RELEASED"
 
+# 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
+START_POSE_SUSPECT = "START_POSE_SUSPECT"
+START_POSE_RECOVERED = "START_POSE_RECOVERED"
+
 
 @dataclass(frozen=True)
 class OrderRecord:
@@ -144,6 +148,13 @@ class ReportOrderCmd:
     missing: dict[str, int]
     detail: str
     hold_reason: str = ""  # HELD일 때만 채움
+    end_reason: str = ""  # 끝 보고(SHIPPED · PARTIAL · CANCELED)가 개발자 강제 종료 때문이면 OPERATOR_ABORT
+
+
+# 개발자 강제 종료로 담기가 끝났을 때의 이유(팔 쪽 fill_outcome.ABORT와 같은 값)
+OPERATOR_ABORT = "OPERATOR_ABORT"
+# 관리자 force_partial로 일부만 담고 출고했을 때의 끝 보고 이유 (D-05f-4)
+FORCED_PARTIAL = "FORCED_PARTIAL"
 
 
 # ---- 운반 건 진행 보고: 끝 상태는 ReportOrderCmd가 맡는다 ----
@@ -151,6 +162,7 @@ TRIP_ASSIGNED = "ASSIGNED"
 TRIP_FILLING = "FILLING"
 TRIP_TRANSPORTING = "TRANSPORTING"
 TRIP_FILLING_PAUSE = "FILLING_PAUSE"  # 관리자 [담기 재개] · [보충 불가] 대기
+TRIP_RECEIVED = "RECEIVED"  # HELD · 치움 0개 되돌림 (Q-03). TRIP_STATUSES에는 넣지 않음
 TRIP_STATUSES = (TRIP_ASSIGNED, TRIP_FILLING, TRIP_TRANSPORTING, TRIP_FILLING_PAUSE)
 
 
@@ -158,7 +170,7 @@ TRIP_STATUSES = (TRIP_ASSIGNED, TRIP_FILLING, TRIP_TRANSPORTING, TRIP_FILLING_PA
 class ReportTripCmd:
     trip_id: str  # 주문판 Order.order_id 값
     robot: str
-    status: str  # TRIP_STATUSES 중 하나
+    status: str  # TRIP_STATUSES 중 하나 또는 RECEIVED(TRIP_RECEIVED)
     placed: dict[str, int]  # 누적
     missing: dict[str, int]
     reason: str = ""  # 사유 코드, 이번 주에는 비움
@@ -230,6 +242,29 @@ class ReleaseCmd:
 class RobotFaultCmd:
     robot: str
     reason: str
+
+
+# ---- 수동 출고 완료 (RQ-F8, Q-11 · F-15) ----
+MANUAL_SHIP_DONE = "MANUAL_SHIP_DONE"  # 계약 reason_codes.event
+
+
+@dataclass(frozen=True)
+class ManualShipReleaseCmd:
+    """수동 출고 뒤 Pode 풀기. 주문 코어가 내고 FleetManager가 받는다.
+
+    주문 코어가 내는 때: FleetManager.on_manual_ship이 넘긴 건(orchestrator.on_manual_ship)의
+    끝 보고 승인을 받은 뒤 한 번. 승인은 브리지 답 APPLIED, 앞선 보고가 이미 반영돼 같은
+    (epoch, n)으로 다시 보낸 보고의 accepted=true · DUPLICATE, 또는 이미 끝난 건이다.
+    승인 전 · 실패(DB_ERROR 등) · 불확실이면 내지 않고 다시 확인한다.
+    주문 코어가 이 명령과 함께 할 일: 바구니 EMPTY, 단계 · 보류 · 팔 물음 비우기
+    (fleet은 주문 코어 상태를 바꾸지 않는다). ReleaseCmd는 따로 내지 않는다.
+    fleet이 하는 일: 진행 중 교환이 끝나길 기다린 뒤 팔 작업 리셋, 교통 층 on_release,
+    사건 MANUAL_SHIP_DONE 한 번. 수동 출고 중이 아닌 Pode에 온 것은 버린다.
+    order_id: 건 id, result: 출고 결과(SHIPPED · PARTIAL).
+    """
+    robot: str
+    order_id: str = ""
+    result: str = ""
 
 
 # ---- 팔 작업 종류와 팔 명령 ----
@@ -356,7 +391,9 @@ class ArmFillPaused:
 @dataclass(frozen=True)
 class ArmFillProgress:
     robot: str
-    placed: dict[str, int]  # 이번 목표에서 담은 것 (goal items 순서대로 placed_total만큼)
+    # 이번 목표에서 담은 것: 마지막 feedback의 종류별 값을 목표로 자름
+    # (종류별 값이 비면 goal items 순서대로 placed_total만큼)
+    placed: dict[str, int]
 
 
 @dataclass(frozen=True)

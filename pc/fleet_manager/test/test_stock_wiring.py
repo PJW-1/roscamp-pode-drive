@@ -17,8 +17,8 @@ from fleet_manager.stock_check import LIMIT_S, StockChecks  # noqa: E402
 FILL = FillCmd(goal_id=7, robot="pode1", station_id="WORK", order_id="T-1",
                items={"choco_bar": 2})
 METHODS = ("_check_then_send", "_stock_arrived", "_stock_answered", "_stock_unanswered",
-           "_step_stock_checks", "_drop_stock_future", "_drop_held_fill", "_fill_or_hold",
-           "_release_fills")
+           "_step_stock_checks", "_drop_stock_future", "_drop_held_arm_goal",
+           "_arm_goal_or_hold", "_release_arm_goals", "_send_arm_goal")
 
 
 class Future:
@@ -65,9 +65,10 @@ def node_with(client, waiting=None):
     core = SimpleNamespace(
         on_fill_result=lambda goal_id, success, placed, missing, reason="", **kw:
         results.append((goal_id, success, placed, missing, reason)),
-        arm=SimpleNamespace(holds=lambda goal_id: goal_id not in given_up))
+        arm=SimpleNamespace(holds=lambda goal_id: goal_id not in given_up),
+        on_arm_goal_held=lambda goal_id, held: None)
     node = SimpleNamespace(
-        _stock_client=client, _stock=StockChecks(), _held_fills=[], core=core,
+        _stock_client=client, _stock=StockChecks(), _held_arm_goals=[], core=core,
         site=SimpleNamespace(stations={"WORK": SimpleNamespace(server="workcell")}),
         _send_fill=lambda command: sent.append(command.goal_id),
         _dispatch=lambda command, now: events.append(command.code),
@@ -161,7 +162,7 @@ def test_a_held_fill_that_is_canceled_ends_as_canceled():
     node, sent, results, _, _ = node_with(client)
     node._check_then_send(FILL)
     node._step_stock_checks(1e9)
-    assert node._drop_held_fill(CancelCmd("workcell", 7)) is True
+    assert node._drop_held_arm_goal(CancelCmd("workcell", 7)) is True
     assert results == [(7, False, {}, {}, "CANCELED")] and 7 not in node._stock
 
 
@@ -169,7 +170,7 @@ def test_a_fill_canceled_while_asking_drops_the_request_and_ignores_the_answer()
     client = Client()
     node, sent, results, _, _ = node_with(client)
     node._check_then_send(FILL)
-    assert node._drop_held_fill(CancelCmd("workcell", 7)) is True
+    assert node._drop_held_arm_goal(CancelCmd("workcell", 7)) is True
     assert client.dropped == [client.futures[0]]
     client.futures[0].finish(answer(("choco_bar", 2)))
     assert sent == [] and results == [(7, False, {}, {}, "CANCELED")]
@@ -179,7 +180,7 @@ def test_a_cancel_for_another_server_leaves_the_check():
     client = Client()
     node, _, results, _, _ = node_with(client)
     node._check_then_send(FILL)
-    assert node._drop_held_fill(CancelCmd("pode1", 7)) is False
+    assert node._drop_held_arm_goal(CancelCmd("pode1", 7)) is False
     assert results == [] and 7 in node._stock
 
 
@@ -222,7 +223,7 @@ def test_a_mode_change_during_the_check_holds_the_fill_until_the_arms_report():
     node._check_then_send(FILL)
     waiting.append("arm_left")  # 확인 중 시스템 모드가 바뀌고 팔이 아직 새 모드를 보고하지 않음
     client.futures[0].finish(answer(("choco_bar", 2)))
-    assert sent == [] and node._held_fills == [FILL] and 7 not in node._stock
+    assert sent == [] and node._held_arm_goals == [FILL] and 7 not in node._stock
 
 
 def test_a_fill_held_for_the_mode_is_checked_again_and_sent_once_the_arms_report():
@@ -232,8 +233,8 @@ def test_a_fill_held_for_the_mode_is_checked_again_and_sent_once_the_arms_report
     waiting.append("arm_left")
     client.futures[0].finish(answer(("choco_bar", 2)))
     waiting.clear()
-    node._release_fills()
-    assert len(client.futures) == 2 and node._held_fills == [] and sent == []
+    node._release_arm_goals()
+    assert len(client.futures) == 2 and node._held_arm_goals == [] and sent == []
     client.futures[1].finish(answer(("choco_bar", 2)))
     assert sent == [7]
 

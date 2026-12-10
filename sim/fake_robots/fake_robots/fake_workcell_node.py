@@ -4,6 +4,8 @@
 잠금 하나로 바구니 공간(PLACING)에는 한 팔만 들어간다.
 
 시험 훅은 팔의 /{arm}/force(시험 모드, kind CONDITION)로 건다. 키는 HOOK_* 상수.
+강제 입력은 두 팔이 모두 TEST일 때만 받는다. 양팔 키(ERROR, 요청서 2-2)는 어느 팔로 받아도
+두 팔 모두에 걸고 지운다. 시험 훅 값은 받은 팔에만 남는다.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import FillBasket
 from fleet_interfaces.msg import ArmState, OrderItem
 from fleet_interfaces.srv import SetMode
-from pode_fsm.admin import MODE_MISMATCH, Reply
+from pode_fsm.admin import FORCE_CLEAR, FORCE_CONDITION, FORCE_STATE, MODE_MISMATCH, Reply
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -37,6 +39,7 @@ from fake_robots.common import (
     load_site_param,
     station_with_action,
 )
+from fake_robots.fake_admin import ERROR, PAIR_ARM_KEYS, any_value
 from fake_robots.motion import ArmFaults, abort_at_shutdown, finish_action
 
 ERROR_HOLD_S = 2.0
@@ -47,6 +50,7 @@ REASON_CANCELED = _R.REASON_CANCELED
 # fill_fail 훅으로 낼 수 있는 결과 사유
 FAIL_REASONS = (_R.REASON_PICK_FAILED, _R.REASON_RECOGNITION_ERROR, _R.REASON_OUT_OF_STOCK,
                 _R.REASON_ARM_FAULT)
+REASON_OPERATOR_ABORT = _R.REASON_OPERATOR_ABORT  # 개발자 강제 종료 (contract 1.3)
 LOCK_POLL_S = 0.01
 STATE_IDLE = ArmState.STATE_IDLE
 STATE_PICKING = ArmState.STATE_PICKING
@@ -55,6 +59,7 @@ STATE_PAUSED = ArmState.STATE_PAUSED
 STATE_ERROR = ArmState.STATE_ERROR
 STATE_PERIOD_S = 0.2  # IR-34: 초당 5번
 RESULT_FIRST_S = 0.1  # 실제 초. 고장 결과가 관제에 먼저 닿은 뒤 ERROR를 보인다
+ERROR_FIRST_S = 0.5  # 실제 초. 강제 ERROR는 상태가 관제에 먼저 닿은 뒤 결과를 낸다
 
 # ---- 시험 훅 키 (/{arm}/force value) ----
 HOOK_FILL_FAIL = "fill_fail"        # "<사유>[@k]": 이 팔이 k개 담은 뒤 그 사유로 목표 끝
@@ -66,6 +71,10 @@ HOOK_RESTART = "restart"            # [초기화]: "gap=1.0,holding=1,late_resul
 HOOK_APP_UNLOCK = "app_unlock"      # Phody 앱 락 해제 버튼
 HOOK_ERROR = "error"                # 복구할 수 없는 고장: fault_resolved까지 ERROR
 HOOK_STATE_LOSS = "state_loss"      # "[초]": 이 팔 상태 발행을 그만큼 멈춤
+HOOK_KEYS = (HOOK_FILL_FAIL, HOOK_NOT_READY, HOOK_UNKNOWN, HOOK_SELF_STOP, HOOK_RECOVER,
+             HOOK_RESTART, HOOK_APP_UNLOCK, HOOK_ERROR, HOOK_STATE_LOSS)
+# 양팔 강제 입력 키 표: 명세 키(PAIR_ARM_KEYS) + 시험 훅(값은 훅이 확인한다)
+WORKCELL_KEYS = {**PAIR_ARM_KEYS, **{k: (FORCE_CONDITION, any_value) for k in HOOK_KEYS}}
 
 STOCK_QOS = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                        durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -119,6 +128,8 @@ class _Run:
         self.workers_done = threading.Event()
         self.restart_at = 0.0
         self.late_result: float | None = None
+        self.abort = threading.Event()  # 운영자 강제 종료: 두 팔 모두 멈추고 팔은 ERROR가 아니다
+        self.halt = threading.Event()  # 강제 ERROR: 두 팔이 쥔 채 멈추고 목표는 CANCELED
         self.lock = threading.Lock()
 
     def fail(self, reason: str, arm: str, hold: float | None, show: bool = True) -> None:
@@ -134,9 +145,9 @@ class _Run:
 class FakeWorkcellNode(Node):
     def __init__(self, parameter_overrides=None, **kwargs):
         super().__init__("fake_workcell", parameter_overrides=parameter_overrides, **kwargs)
-        # true면 실물 Phody처럼 두 팔 모드가 UNKNOWN이거나 서로 다를 때 담기를 MODE_MISMATCH로 끝낸다.
-        # 가짜 실행에는 /system/mode를 내는 브리지가 없어 기본은 false
-        self.declare_parameter("mode_gate", False)
+        # true면 실물 Phody처럼 두 팔 모드가 UNKNOWN이거나 서로 다를 때
+        # 담기를 MODE_MISMATCH로 끝낸다(IR-72)
+        self.declare_parameter("mode_gate", True)
         self._mode_gate = bool(self.get_parameter("mode_gate").value)
         # 시험 훅 기본값: 모르는 상품 코드(쉼표), 재시작 · 상태 끊김 · 고장 해결 시간
         self.declare_parameter("unknown_items", "")
@@ -174,6 +185,7 @@ class FakeWorkcellNode(Node):
         self._holding = dict.fromkeys(self._arms, False)
         self._dropped = dict.fromkeys(self._arms, False)  # 락 해제로 쥔 상품을 놓음
         self._silent_until = dict.fromkeys(self._arms, 0.0)
+        self._forced_err: set[str] = set()  # 강제 ERROR로 멈춘 팔. fault_resolved까지 남는다
         self._rebooting = False
         self._run: _Run | None = None
         self._dropped_goals: set[bytes] = set()
@@ -181,8 +193,13 @@ class FakeWorkcellNode(Node):
         self._boot_id = str(uuid.uuid4())
         self._order_id = ""
         self._placed_total = 0
-        # 팔마다 pode_fsm과 같은 규칙의 락 · 운영 모드 · 요청 번호 기억(IR-72)
-        self._admin = {arm: fake_admin.FakeAdmin(arm, self._boot_id) for arm in self._arms}
+        # 팔마다 pode_fsm과 같은 규칙의 락 · 운영 모드 · 요청 번호 기억(IR-72).
+        # 강제 입력은 두 팔이 모두 TEST일 때만 받는다
+        self._admin = {
+            arm: fake_admin.FakeAdmin(
+                arm, self._boot_id, keys=WORKCELL_KEYS, testing=self._both_test,
+                on_force=lambda kind, key, value, a=arm: self._on_pair_force(a, kind, key, value))
+            for arm in self._arms}
         self._admin_lock = threading.Lock()
         group = ReentrantCallbackGroup()
         for arm in self._arms:
@@ -194,7 +211,7 @@ class FakeWorkcellNode(Node):
                 lambda a=arm: self._stopped(a),
                 holding=lambda a=arm: self._held(a),
                 on_fault_resolved=lambda a=arm: self._clear_error(a),
-                on_force=lambda kind, key, value, a=arm: self._on_force(a, key, value),
+                on_force=lambda kind, key, value, a=arm: self._on_hook(a, key, value),
                 on_unlock=lambda a=arm: self._let_go_now(a),
                 set_pause=lambda paused, a=arm: self._apply_pause(a, paused))
         self._state_pubs = {
@@ -231,7 +248,8 @@ class FakeWorkcellNode(Node):
 
     def _set_state(self, arm: str, state: str) -> None:
         with self._state_lock:
-            self._state[arm] = state
+            if arm not in self._forced_err:
+                self._state[arm] = state
 
     def _shown(self, arm: str) -> str:
         state = self._state[arm]
@@ -268,6 +286,8 @@ class FakeWorkcellNode(Node):
                 if self._fault_gen[arm] != asked:  # 요청 뒤 새로 난 고장
                     return
                 self._error_until[arm] = 0.0
+                self._forced_err.discard(arm)
+                self._holding[arm] = False
                 if self._state[arm] == STATE_ERROR:
                     self._state[arm] = STATE_IDLE
         if self._resolve_delay <= 0:
@@ -286,6 +306,38 @@ class FakeWorkcellNode(Node):
         response.detail = reply.detail
         response.request_id = request.request_id
         return response
+
+    def _both_test(self) -> bool:
+        """두 팔 모두 TEST인가. _admin_lock 안에서 불린다."""
+        return all(self._admin[arm].mode == "TEST" for arm in self._arms)
+
+    def _on_pair_force(self, arm: str, kind: str, key: str, value: str) -> None:
+        """받은 강제 값 반영(_admin_lock 안). 양팔 키는 다른 팔에도 걸고 지운다(요청서 2-2).
+
+        강제 ERROR: 두 팔을 ERROR로 두고 쥔 채 멈춘다. 지워도 fault_resolved까지 남는다.
+        """
+        others = [self._admin[a] for a in self._arms if a != arm]
+        if kind == FORCE_CLEAR:
+            for other in others:
+                for k in ([key] if key else PAIR_ARM_KEYS):
+                    if k in PAIR_ARM_KEYS:
+                        other.forced_values.pop(k, None)
+            return
+        if key not in PAIR_ARM_KEYS:
+            return
+        for other in others:
+            other.forced_values[key] = value
+        if kind != FORCE_STATE or key != ERROR:
+            return
+        with self._state_lock:
+            for a in self._arms:
+                self._forced_err.add(a)
+                # 그 전에 요청해 늦게 반영되는 fault_resolved는 이 고장을 풀지 않는다
+                self._fault_gen[a] += 1
+                self._error_until[a] = math.inf
+                self._state[a] = STATE_ERROR
+            if self._run is not None:  # 결과 직전 _run 비우기와 같은 잠금
+                self._run.halt.set()
 
     def _modes_match(self) -> bool:
         with self._admin_lock:
@@ -339,7 +391,7 @@ class FakeWorkcellNode(Node):
 
     # ---- 시험 훅 (_admin_lock 안에서 불린다) ----
 
-    def _on_force(self, arm: str, key: str, value: str) -> str:
+    def _on_hook(self, arm: str, key: str, value: str) -> str:
         """훅 키면 값을 확인하고 바로 할 일은 한다. 거절 사유를 돌려준다(받으면 빈 값)."""
         forced = self._admin[arm].forced_values
         try:
@@ -472,6 +524,7 @@ class FakeWorkcellNode(Node):
                 self._error_until[arm] = 0.0
                 self._paused[arm] = self._holding[arm] = self._dropped[arm] = False
                 self._silent_until[arm] = 0.0
+            self._forced_err.clear()
         self._order_id = ""
         self._placed_total = 0
         self._run = None
@@ -517,6 +570,16 @@ class FakeWorkcellNode(Node):
                 left[arm][item.kind] -= 1
                 units[arm].append(item.kind)
         return units, missing
+
+    def _plan_aborts(self, units: dict[str, list[str]]) -> dict[str, tuple[int, bool]]:
+        """이 목표에서 강제 종료로 멈출 팔과 (몇 번째 물건 전인지, 집은 채인지)."""
+        t = self._sc.now()
+        aborts = {}
+        for arm in self._arms:
+            at = self._faults.take_operator_abort(arm, t, len(units[arm]))
+            if at is not None:
+                aborts[arm] = at
+        return aborts
 
     def _plan_failures(self, units: dict[str, list[str]]) -> dict[str, int]:
         """이 목표에서 실패할 팔과, 그 팔의 몇 번째 물건 전인지."""
@@ -590,10 +653,15 @@ class FakeWorkcellNode(Node):
         self._placed_total = 0
         units, missing = self._plan(handle.request.items)
         fail_at = self._plan_failures(units)
+        abort_at = self._plan_aborts(units)
         run = _Run(handle)
-        self._run = run
+        with self._state_lock:
+            self._run = run
+            if self._forced_err:
+                run.halt.set()  # 강제 ERROR 중에 온 목표는 담지 않는다
         workers = [threading.Thread(target=self._work,
-                                    args=(run, arm, units[arm], fail_at.get(arm)), daemon=True)
+                                    args=(run, arm, units[arm], fail_at.get(arm),
+                                          abort_at.get(arm)), daemon=True)
                    for arm in self._arms if units[arm]]
         for worker in workers:
             worker.start()
@@ -608,22 +676,30 @@ class FakeWorkcellNode(Node):
             self._sc.sleep_until(self._cancel_at + self._cfg.cancel_seconds, self._running)
             if run.dropped.is_set():  # 취소를 기다리는 동안 재시작
                 return self._dropped_result(handle, run)
+        with self._state_lock:
+            if self._run is run:
+                self._run = None  # 이 뒤에 온 강제 ERROR는 끝난 목표 뒤의 일이다
+        if run.halt.is_set():
+            time.sleep(ERROR_FIRST_S)  # ERROR를 본 관제에는 늦은 결과다
 
         planned = sum(len(u) for u in units.values())
         complete = sum(run.placed.values()) + run.let_go == planned
         success = complete and not run.fault.is_set()
         reason = ""
-        if run.fault.is_set():
+        if run.abort.is_set():
+            reason = REASON_OPERATOR_ABORT  # 강제 종료 > 팔 고장 > 취소
+            success = False
+        elif run.fault.is_set():
             reason = run.reason
-        elif not complete:
-            reason = REASON_CANCELED
+        elif not complete or run.halt.is_set():
+            reason = REASON_CANCELED  # 강제 ERROR로 멈춘 목표도 취소다
+            success = False
         # `missing`은 서버가 시도를 마쳤을 때만 확정이다. 재시도하면 다시 계산한다.
         result = FillBasket.Result(
             success=success, placed=order_items(run.placed),
             missing=order_items(missing) if success else [], reason=reason,
             placed_confirmed=order_items(run.placed), uncertain=order_items(run.uncertain))
         self._order_id = ""
-        self._run = None
         with self._state_lock:
             for arm in self._arms:
                 self._paused[arm] = self._dropped[arm] = False
@@ -646,8 +722,8 @@ class FakeWorkcellNode(Node):
         return self._running() and not run.dropped.is_set()
 
     def _go_on(self, run: _Run) -> bool:
-        return (self._alive_run(run) and not run.fault.is_set()
-                and not run.handle.is_cancel_requested)
+        return (self._alive_run(run) and not run.fault.is_set() and not run.abort.is_set()
+                and not run.halt.is_set() and not run.handle.is_cancel_requested)
 
     def _feedback(self, run: _Run, arm: str, phase: str, total: int | None = None) -> None:
         # 두 팔의 placed_total이 거꾸로 가지 않게 run.lock 안에서 낸다(total을 주면 이미 안)
@@ -659,7 +735,9 @@ class FakeWorkcellNode(Node):
 
     def _publish_feedback(self, run: _Run, arm: str, phase: str, total: int) -> None:
         if not run.dropped.is_set():
-            run.handle.publish_feedback(_F(arm_id=arm, phase=phase, placed_total=total))
+            # contract 1.5: placed = 이 목표의 종류별 누적(두 팔 합). 부르는 쪽이 run.lock을 쥐고 있다
+            run.handle.publish_feedback(_F(arm_id=arm, phase=phase, placed_total=total,
+                                           placed=order_items(Counter(run.placed))))
 
     def _unpaused(self, run: _Run, arm: str) -> bool:
         """멈춘 동안 기다린다. 목표가 끝나면 False."""
@@ -672,7 +750,10 @@ class FakeWorkcellNode(Node):
     def _wait(self, run: _Run, arm: str, seconds: float, cancel_ok: bool = True) -> bool:
         """seconds 동안 움직인다. 멈춘 동안은 시간이 가지 않는다. 다 움직이면 True."""
         def move_on():
-            return self._go_on(run) if cancel_ok else self._alive_run(run)
+            # 취소로는 멈추지 않는 동작(놓기)도 강제 ERROR에는 멈춘다
+            if cancel_ok:
+                return self._go_on(run)
+            return self._alive_run(run) and not run.halt.is_set()
         left = seconds
         while True:
             if self._dropped[arm] or not self._unpaused(run, arm):
@@ -700,28 +781,42 @@ class FakeWorkcellNode(Node):
                 run.uncertain[kind] += 1
         return False
 
-    def _work(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None) -> None:
+    def _work(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None,
+              abort: tuple[int, bool] | None = None) -> None:
         with run.lock:
             run.working.add(arm)
         try:
-            self._work_items(run, arm, kinds, fail_at)
+            self._work_items(run, arm, kinds, fail_at, abort)
         finally:
             with run.lock:
                 run.working.discard(arm)
             if not run.dropped.is_set():
-                self._holding[arm] = False
+                with self._state_lock:
+                    if arm not in self._forced_err:
+                        self._holding[arm] = False
                 if self._state[arm] != STATE_ERROR:
                     self._set_state(arm, STATE_IDLE)
 
-    def _work_items(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None) -> None:
+    def _work_items(self, run: _Run, arm: str, kinds: list[str], fail_at: int | None,
+                    abort: tuple[int, bool] | None = None) -> None:
         # 상품마다 CAPTURING → PICKING → TO_BASKET → PLACING → RETURNING
         q = self._cfg.seconds_per_item / 4
+        if run.halt.is_set():
+            return  # 강제 ERROR 중에 온 목표: 집지 않고 CANCELED로 끝난다(팀 RQ-F4)
         if kinds and self._error_until[arm] == math.inf:
-            run.fail(REASON_ARM_FAULT, arm, None, show=False)  # fault_resolved 전
+            with self._state_lock:
+                # 강제 ERROR는 _forced_err와 _error_until을 한 구간에서 바꾼다. halt를 본 뒤에
+                # 끼어든 강제 ERROR도 fault_resolved 전 고장이 아니라 CANCELED 쪽이다
+                forced = arm in self._forced_err
+            if not forced:
+                run.fail(REASON_ARM_FAULT, arm, None, show=False)  # fault_resolved 전
             return
         done = 0
         for i, kind in enumerate(kinds):
             if not self._go_on(run):
+                return
+            if abort is not None and abort[0] == i and not abort[1]:
+                run.abort.set()  # 놓은 것만 남기고 두 팔이 함께 멈춘다. 팔은 idle로 돌아간다
                 return
             fail = self._take_item_hooks(arm, done)
             if fail is not None:
@@ -748,8 +843,15 @@ class FakeWorkcellNode(Node):
                     self._holding[arm] = True
                 else:
                     self._dropped[arm] = True
+            if abort is not None and abort[0] == i:
+                with run.lock:
+                    run.uncertain[kind] += 1  # 집은 채 멈췄다
+                run.abort.set()
+                return
             self._feedback(run, arm, _F.PHASE_TO_BASKET)
             if not self._enter_basket_space(run, arm):
+                if self._halted(run, arm, kind):
+                    return  # 바구니 공간을 기다리다 강제 ERROR: 쥔 채 멈춘다
                 if self._let_go(run, arm, kind, put_back=True):
                     continue
                 return
@@ -763,6 +865,8 @@ class FakeWorkcellNode(Node):
             finally:
                 self._basket_space.release()
             if not placed:
+                if self._halted(run, arm, kind):
+                    return  # 놓기 전에 강제 ERROR: 쥔 채 멈춘다
                 if self._let_go(run, arm, kind, put_back=False):
                     continue
                 return
@@ -774,6 +878,18 @@ class FakeWorkcellNode(Node):
             done += 1
             if not self._wait(run, arm, q):
                 return
+
+    def _halted(self, run: _Run, arm: str, kind: str) -> bool:
+        """강제 ERROR로 멈췄으면 쥔 상품을 쥔 채 남기고(불확실) True."""
+        if not run.halt.is_set():
+            return False
+        with self._state_lock:
+            # 그새 fault_resolved로 풀렸거나 락 해제로 놓았으면 쥔 것으로 남기지 않는다
+            if arm in self._forced_err and not self._dropped[arm]:
+                self._holding[arm] = True
+        with run.lock:
+            run.uncertain[kind] += 1
+        return True
 
     def _enter_basket_space(self, run: _Run, arm: str) -> bool:
         while self._go_on(run) and not self._dropped[arm]:

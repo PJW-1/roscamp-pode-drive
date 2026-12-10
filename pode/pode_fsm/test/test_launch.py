@@ -59,3 +59,14 @@ def test_the_follow_watch_args_default_to_the_fsm_params():
     assert float(d["follow_lost_detect_s"]) == p.follow_lost_detect_s == 1.0
     assert float(d["follow_watch_s"]) == p.follow_watch_s == 0.0
     assert int(d["follow_resend_max"]) == p.follow_resend_max == 2
+
+
+def test_the_start_pose_check_is_on_by_default_and_reaches_the_node():
+    """시작 자리 확인(G11)은 기본 켬(12-07), loc_trust:=false로 끈다."""
+    d = defaults()
+    assert d["loc_trust"] == "true" and d["loc_trust_recover"] == "true"
+    text = LAUNCH.read_text(encoding="utf-8")
+    for name, kind in (("loc_trust", "bool"), ("loc_trust_recover", "bool"),
+                       ("loc_trust_slots", "str"), ("loc_trust_threshold", "float")):
+        assert f'"{name}": ParameterValue(LaunchConfiguration("{name}"), value_type={kind})' \
+            in text

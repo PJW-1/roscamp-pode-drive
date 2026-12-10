@@ -1,0 +1,22 @@
+build rc=0 packages=20 Summary: 20 packages finished [1min 48s]
+central absent
+fleet_core rc=0 2095 passed, 5 xfailed in 147.38s (0:02:27)
+fleet_manager rc=0 361 passed in 963.18s (0:16:03)
+service_bridge absent
+pode_avoidance rc=0 26 passed in 1.39s
+pode_compute_bench rc=0 13 passed in 0.08s
+pode_fsm rc=0 746 passed, 6 skipped in 211.68s (0:03:31)
+pode_nav_config rc=0 188 passed in 81.54s (0:01:21)
+pode_peer_obstacles rc=0 38 passed in 3.78s
+pode_plan_keep rc=0 50 passed in 4.44s
+pode_scan_filter rc=0 23 passed in 2.89s
+fake_robots rc=0 1254 passed, 1 skipped, 30 xfailed in 1127.48s (0:18:47)
+fleet_gz_sim rc=0 698 passed in 50.93s
+tools_test rc=1 9 failed, 526 passed, 11 skipped, 1 warning in 406.66s (0:06:46)
+fpcr_bench rc=0 21 passed in 0.66s
+bridge_unit absent
+storyboard_tools absent
+design_tools absent
+test_robots rc=1 통과: md5_check가 파일 → 링크 바꿈을 잡는다(rc 128) 실패 1 
+gtest(pode_follow_wall pode_timing_shim pode_rl_controller pode_compute_bench) rc=0 Summary: 220 tests, 0 errors, 0 failures, 0 skipped
+done

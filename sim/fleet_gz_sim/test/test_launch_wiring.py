@@ -412,8 +412,9 @@ def test_the_fleet_runs_the_layout_map_after_every_pode_is_ready(made):
         if "map_file" in params(node):
             assert params(node)["map_file"] == "d", node.kw["executable"]
     fakes = sorted(n.kw["executable"] for n in nodes(fleet) if n.kw["package"] == "fake_robots")
+    # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐 central에 간다(fleet_manager report_queue.py)
     assert fakes == sorted(["fake_workcell_node", "fake_arm_node", "fake_central_node",
-                            "scenario_monitor_node"])
+                            "fake_bridge_node", "scenario_monitor_node"])
 
 
 def test_the_fleet_params_must_run_the_zone_traffic(gz, tmp_path):
@@ -514,6 +515,17 @@ def test_the_fleet_record_is_kept_in_the_result_folder_only_when_asked(made, tmp
     with pytest.raises(ValueError, match="fleet_record"):
         run(made, fleet_record="yes")
 
+
+
+def test_the_bridge_stand_in_runs_with_the_fake_central_unless_switched_off(made):
+    """진짜 브리지(service_bridge)를 따로 띄울 때는 fake_bridge:=false로 대역을 끈다."""
+    assert made.ARGS["fake_bridge"][0] == "true"
+    on = after_wait(run(made, layout="d", scenario=scenario("gz_d")))
+    assert len(nodes(on, "fake_bridge_node")) == 1 and nodes(on, "fake_central_node")
+    off = after_wait(run(made, layout="d", scenario=scenario("gz_d"), fake_bridge="false"))
+    assert not nodes(off, "fake_bridge_node") and nodes(off, "fake_central_node")
+    with pytest.raises(ValueError, match="fake_bridge"):
+        run(made, fake_bridge="yes")
 
 def test_the_bodies_of_other_robots_stay_out_of_the_costmaps_when_switched_off(made):
     actions = run(made, peer_obstacles="false")
@@ -869,6 +881,40 @@ def test_follow_watch_args_reach_every_pode_fsm_only_when_given(made):
                      "pode_fsm.launch.py")
     assert given and all(launch_args(i)["follow_watch_s"] == "1.0"
                          and launch_args(i)["follow_resend_max"] == "2" for i in given)
+
+
+# ---- 시작 자리 확인(G11) 시험용: pode_fsm 인자와 AMCL 시작 자세만 옮기기 ----
+def test_loc_trust_args_reach_every_pode_fsm_only_when_given(made):
+    plain = includes(run(made, layout="v7"), "pode_fsm.launch.py")
+    assert plain and all("loc_trust" not in launch_args(i)
+                         and "loc_trust_recover" not in launch_args(i) for i in plain)
+    given = includes(run(made, layout="v7", fsm_loc_trust="true",
+                         fsm_loc_trust_recover="false"), "pode_fsm.launch.py")
+    assert given and all(launch_args(i)["loc_trust"] == "true"
+                         and launch_args(i)["loc_trust_recover"] == "false" for i in given)
+
+
+def test_amcl_start_offset_moves_only_the_amcl_start(made):
+    actions = run(made, layout="v7", amcl_start_offset="pode1:0.26,0,0;pode2:0,0,-20")
+    spawned = {}
+    for create in nodes(actions, "create"):
+        a = create.kw["arguments"]
+        spawned[a[a.index("-name") + 1]] = tuple(float(a[a.index(k) + 1])
+                                                 for k in ("-x", "-y", "-Y"))
+    navs = {launch_args(i)["namespace"]: tuple(float(launch_args(i)[k]) for k in
+                                                ("initial_x", "initial_y", "initial_yaw"))
+            for i in includes(actions, "nav2.launch.py")}
+    x, y, yaw = spawned["pode1"]
+    assert navs["pode1"] == pytest.approx((x + 0.26, y, yaw))
+    x, y, yaw = spawned["pode2"]
+    assert navs["pode2"] == pytest.approx((x, y, yaw - math.radians(20)))
+    assert navs["pode3"] == pytest.approx(spawned["pode3"])
+
+
+@pytest.mark.parametrize("text", ["pode9:0.26,0,0", "pode1:0.26,0", "pode1=0.26,0,0"])
+def test_a_wrong_amcl_start_offset_stops_the_launch(made, text):
+    with pytest.raises(ValueError, match="amcl_start_offset"):
+        run(made, layout="v7", amcl_start_offset=text)
 
 
 def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):

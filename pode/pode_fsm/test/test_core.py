@@ -111,6 +111,23 @@ def test_a_retreat_before_nav2_is_ready_ends_as_unavailable_without_moving():
     assert fsm.current_goal() == ""
 
 
+def test_a_start_pose_hold_keeps_localizing_and_refuses_goals():
+    """시작 자리 확인(G11)이 막는 동안은 IDLE이 아니고 goal을 받지 않는다."""
+    fsm = PodeFsm(FsmParams())
+    fsm.set_start_hold(True)
+    fsm.tick(0.0, (*P3, NORTH), STILL, no_obstacle)
+    assert fsm.state() == LOCALIZING
+    assert move(fsm, "g1", 0.1) == [Finish("g1", False, NAV_UNAVAILABLE)]
+    assert Finish("r1", False, NAV_UNAVAILABLE) in fsm.retreat("r1", 0.1, 0.3, 0.1)
+    assert fsm.current_goal() == ""
+    assert fsm.dock_wait("d1", 0.1, "W") == [Finish("d1", False, NAV_UNAVAILABLE)]
+    assert fsm.current_goal() == ""
+    fsm.set_start_hold(False)
+    fsm.tick(0.2, (*P3, NORTH), STILL, no_obstacle)
+    assert fsm.state() == IDLE
+    assert sends(move(fsm, "g2", 0.3))
+
+
 def test_a_path_the_server_was_not_there_for_ends_as_unavailable():
     fsm = ready()
     [send] = sends(move(fsm, "g1", 0.0))

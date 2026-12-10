@@ -1,0 +1,51 @@
+a1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+a1 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+a1 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== a1: ok
+a2 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+a2 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+a2 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== a2: ok
+a3 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+a3 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+a3 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== a3: ok
+b1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+b1 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+b1 pode3: [('on', None), ('suspect', None), ('recover', 'P-1')]
+== b1: FAIL L3 pode3 expected suspect -> recovery to P-1 -> trusted there, in order: [('on', None), ('suspect', None), ('recover', 'P-1')]; L5 no 'all robots IDLE'
+b2 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+b2 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+b2 pode3: [('on', None), ('suspect', None), ('recover', 'P-1')]
+== b2: FAIL L3 pode3 expected suspect -> recovery to P-1 -> trusted there, in order: [('on', None), ('suspect', None), ('recover', 'P-1')]; L5 no 'all robots IDLE'
+bb1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+bb1 pode2: [('on', None), ('suspect', None), ('recover', 'P-2'), ('suspect', None)]
+bb1 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== bb1: FAIL L3 pode2 expected suspect -> recovery to P-2 -> trusted there, in order: [('on', None), ('suspect', None), ('recover', 'P-2'), ('suspect', None)]; L5 no 'all robots IDLE'
+bb2 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+bb2 pode2: [('on', None), ('suspect', None), ('recover', 'P-2'), ('suspect', None)]
+bb2 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== bb2: FAIL L3 pode2 expected suspect -> recovery to P-2 -> trusted there, in order: [('on', None), ('suspect', None), ('recover', 'P-2'), ('suspect', None)]; L5 no 'all robots IDLE'
+c10a pode1: [('on', None), ('suspect', None), ('recover', 'P-3')]
+c10a pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c10a pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c10a: FAIL L5 no 'all robots IDLE'
+c10b pode1: [('on', None), ('suspect', None), ('recover', 'P-3')]
+c10b pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c10b pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c10b: FAIL L5 no 'all robots IDLE'
+c20 pode1: [('on', None), ('suspect', None), ('recover', 'P-3'), ('suspect', None)]
+c20 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c20 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c20: FAIL L3 pode1 expected suspect -> recovery to P-3 -> trusted there, in order: [('on', None), ('suspect', None), ('recover', 'P-3'), ('suspect', None)]; L5 no 'all robots IDLE'
+c30 pode1: [('on', None), ('suspect', None), ('recover', 'P-3')]
+c30 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+c30 pode3: [('on', None), ('trust', (1.0, 51, 0.12, 0.1, 90.0))]
+== c30: FAIL L3 pode1 expected suspect -> recovery to P-3 -> trusted there, in order: [('on', None), ('suspect', None), ('recover', 'P-3')]; L5 no 'all robots IDLE'
+d1 pode1: [('on', None), ('trust', (0.96, 85, 0.64, 0.1, 90.0))]
+d1 pode2: [('on', None), ('trust', (0.99, 69, 0.38, 0.1, 90.0))]
+d1 pode3: [('on', None), ('suspect', None)]
+== d1: ok
+== runs used ['a1', 'a2', 'a3', 'b1', 'b2', 'bb1', 'bb2', 'c10a', 'c10b', 'c20', 'c30', 'd1']; discarded []; valid _r ignored (original valid) []; missing []; discarded twice (stop, criteria 3) []
+== L0 wrong-slot recoveries 0; failed runs ['b1', 'b2', 'bb1', 'bb2', 'c10a', 'c10b', 'c20', 'c30']
+== G11: 불합격

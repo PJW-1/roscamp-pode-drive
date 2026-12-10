@@ -330,11 +330,41 @@ def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
     assert reports(graph, "T-1") == [("T-1", "resume_fill", "O-1", "REJECTED",
                                       "NOT_IMPLEMENTED", "주문 쪽 미구현")]
     reply = call(graph, TripCommand, "force_ship", request_id="T-2", trip_id="O-NOPE")
+    # 강제 출고 판단은 주문 층 몫이다(모르는 주문은 NOT_FOUND)
     assert (reply.accepted, reply.reason) == (False, "NOT_FOUND")
     assert results(graph, "T-2") == ["REJECTED"]
-    for key in ("force_partial", "return_to_shelf", "resume_held", "requeue_trip"):
+    # force_partial은 주문 코어가 받는다(모르는 주문은 NOT_FOUND)
+    assert call(graph, TripCommand, "force_partial", request_id="T-fp", trip_id="O-1").reason == \
+        "NOT_FOUND"
+    for key in ("return_to_shelf", "resume_held", "requeue_trip", "abort_trip"):
         assert call(graph, TripCommand, key, request_id=f"T-{key}", trip_id="O-1").reason == \
             "NOT_IMPLEMENTED"
+    # 개발자 강제 종료는 주문 코어가 받기 전까지 미구현으로 한 번만 보고한다(U-02, 줄 B에서 받음)
+    assert results(graph, "T-abort_trip") == ["REJECTED"]
+
+
+# ---- [수동 출고 완료] (RQ-F8): 접수 판단만 ReportCommand, 같은 번호는 한 번 ----
+def test_manual_ship_is_not_implemented_until_the_order_side_takes_it(graph):
+    reply = call(graph, RobotCommand, "manual_ship", request_id="M-1", robot_id="pode1")
+    assert (reply.accepted, reply.reason, reply.request_id) == (False, "NOT_IMPLEMENTED", "M-1")
+    assert reports(graph, "M-1") == [("M-1", "manual_ship", "pode1", "REJECTED",
+                                      "NOT_IMPLEMENTED", "주문 쪽 미구현")]
+
+
+def test_manual_ship_judges_the_place_and_answers_a_repeat_the_same(graph):
+    asked = []
+    graph.fms.core.orchestrator.on_manual_ship = lambda robot: asked.append(robot) or (
+        True, "", "")
+    reply = call(graph, RobotCommand, "manual_ship", request_id="M-2", robot_id="pode1")
+    assert (reply.accepted, reply.reason) == (False, "ORDER_STATE")
+    again = call(graph, RobotCommand, "manual_ship", request_id="M-2", robot_id="pode1")
+    assert (again.accepted, again.reason, again.detail) == (False, "ORDER_STATE", reply.detail)
+    assert results(graph, "M-2") == ["REJECTED"] and asked == []
+    graph.fms.core.on_manual_ship = lambda robot: asked.append(robot) or (True, "", "")
+    first = call(graph, RobotCommand, "manual_ship", request_id="M-3", robot_id="pode1")
+    second = call(graph, RobotCommand, "manual_ship", request_id="M-3", robot_id="pode1")
+    assert first.accepted and second.accepted and asked == ["pode1"]
+    assert results(graph, "M-3") == ["ACCEPTED"]
 
 
 def test_fault_resolved_on_an_arm_not_in_error_is_not_confirmed_by_its_state(graph):
@@ -456,6 +486,16 @@ def test_one_arm_refusing_set_pause_makes_the_resume_rejected(graph):
     assert wait_for(lambda: results(graph, "U-4") == ["REJECTED"], 5.0), reports(graph, "U-4")
     r = reports(graph, "U-4")[0]
     assert r[4] == "ROBOT_REJECTED" and r[5].startswith("arm_right:"), r
+
+
+def test_a_resume_on_a_paused_arm_with_no_fill_goes_to_both_arms(graph):
+    """실제 코어: 담기 없는 작업대의 PAUSED 팔도 [복구]로 두 팔에 set_pause(false) (B-01 1-3 ①)."""
+    graph.arm.state = ArmState.STATE_PAUSED
+    assert wait_for(lambda: graph.fms._paused("arm_left"), 5.0)
+    reply = call(graph, RobotCommand, "resume_arm", request_id="U-6", robot_id="arm_left")
+    assert (reply.accepted, reply.reason) == (True, "")
+    assert wait_for(lambda: sorted(graph.paused) == [("arm_left", False), ("arm_right", False)],
+                    5.0), graph.paused
 
 
 def test_an_unanswered_set_pause_is_confirmed_when_the_paused_arm_leaves_paused(graph):

@@ -58,7 +58,9 @@ def _nodes(context):
         parameters=[params], remappings=TF)
     kin = ExecuteProcess(cmd=["python3", str(HERE / "kinematic.py"), "--ros-args",
                               "-r", f"__ns:=/{ns}"], output="screen")
-    fsm_params = [{"robot_id": ns, "through_controller_id": "FollowPathThrough"}]
+    # 스캔이 없는 판이라 시작 자리 확인(기본 켬)은 끈다
+    fsm_params = [{"robot_id": ns, "through_controller_id": "FollowPathThrough",
+                   "loc_trust": False}]
     if get("fsm_params"):
         fsm_params.append(get("fsm_params"))
     fsm = Node(package="pode_fsm", executable="pode_fsm_node", name="pode_fsm", namespace=ns,

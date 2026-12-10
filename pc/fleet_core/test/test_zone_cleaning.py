@@ -10,7 +10,8 @@ import math
 from types import SimpleNamespace
 
 import pytest
-from fleet_core.common.commands import CancelCmd, DispatchResult, EventOut, MoveCmd, MoveOrderCmd
+from fleet_core.common.commands import (CancelCmd, DispatchResult, EventOut, MoveCmd, MoveOrderCmd,
+                                      OrderRecord)
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
 from fleet_core.manager import FleetManager
@@ -616,3 +617,163 @@ def test_without_clean_wait_run_mode_the_lap_starts_before_any_run_mode():
     assert w.params.clean_wait_run_mode is False
     w.step()
     assert len(w.events("CLEAN_LAP_START")) == 1
+
+
+# ---- clean_wait_first_order: 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다 ----
+ORDER = OrderRecord("O-1", {"mentos": 1})
+
+
+def test_with_clean_wait_first_order_the_lap_waits_for_the_first_order():
+    from dataclasses import replace
+    w = World(params=replace(load_params(), clean_wait_first_order=True))
+    for _ in range(5):
+        w.step()
+    assert not w.events("CLEAN_LAP_START") and not w.moves()
+    assert len(w.events("CLEAN_WAIT_ORDER")) == 1
+    w.t.on_work_seen(False)
+    w.step()
+    assert not w.events("CLEAN_LAP_START")
+    w.t.on_work_seen(True)
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and w.moves()
+
+
+def test_the_first_order_is_remembered_after_the_board_empties():
+    from dataclasses import replace
+    w = World(params=replace(load_params(), clean_wait_first_order=True))
+    w.t.on_work_seen(True)
+    w.t.on_work_seen(False)
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and not w.events("CLEAN_WAIT_ORDER")
+
+
+def test_the_first_order_does_not_start_a_lap_under_stop():
+    from dataclasses import replace
+    w = World(params=replace(load_params(), clean_wait_first_order=True))
+    w.t.on_run_mode("STOP")
+    w.t.on_work_seen(True)
+    w.step()
+    assert not w.events("CLEAN_LAP_START")
+    w.t.on_run_mode("RUN")
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1
+
+
+def test_without_clean_wait_first_order_the_lap_starts_with_an_empty_board():
+    w = World()
+    assert w.params.clean_wait_first_order is False
+    w.t.on_work_seen(False)
+    w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and not w.events("CLEAN_WAIT_ORDER")
+
+
+def test_the_manager_hands_the_order_board_to_the_first_order_wait():
+    from dataclasses import replace
+    site = load_fleet_map("v7")
+    core = FleetManager(site, replace(load_params(), clean_wait_first_order=True),
+                        [CLEANER_NAME], lambda: 0.0, (CLEANER_NAME,))
+    x, y = site.node_pose("P-1")
+
+    def codes(orders):
+        core.on_order_board("RUN", orders)
+        core.on_robot_state(CLEANER_NAME, x, y, 0.0, "IDLE")
+        return [o.code for o in core.tick() if isinstance(o, EventOut)]
+
+    assert "CLEAN_LAP_START" not in codes([])
+    assert "CLEAN_LAP_START" in codes([ORDER])
+
+
+def test_a_rejected_order_board_does_not_end_the_first_order_wait():
+    """검증에서 버린 주문판은 첫 주문으로 치지 않는다(관제는 앞 주문판을 그대로 둔다)."""
+    from dataclasses import replace
+    site = load_fleet_map("v7")
+    core = FleetManager(site, replace(load_params(), clean_wait_first_order=True),
+                        [CLEANER_NAME], lambda: 0.0, (CLEANER_NAME,))
+    x, y = site.node_pose("P-1")
+
+    def codes(orders):
+        core.on_order_board("RUN", orders)
+        core.on_robot_state(CLEANER_NAME, x, y, 0.0, "IDLE")
+        return [o.code for o in core.tick() if isinstance(o, EventOut)]
+
+    assert "CLEAN_LAP_START" not in codes([])
+    after_bad = codes([ORDER, ORDER])  # 같은 주문이 두 번: 버림
+    assert "INPUT_REJECTED" in after_bad and "CLEAN_LAP_START" not in after_bad
+    assert "CLEAN_LAP_START" in codes([ORDER])
+
+
+def _first_order_core():
+    from dataclasses import replace
+    site = load_fleet_map("v7")
+    core = FleetManager(site, replace(load_params(), clean_wait_first_order=True),
+                        [CLEANER_NAME], lambda: 0.0, (CLEANER_NAME,))
+    x, y = site.node_pose("P-1")
+
+    def codes(run_mode, orders):
+        core.on_order_board(run_mode, orders)
+        core.on_robot_state(CLEANER_NAME, x, y, 0.0, "IDLE")
+        return [o.code for o in core.tick() if isinstance(o, EventOut)]
+
+    return codes
+
+
+def test_a_restart_that_finds_an_open_order_starts_the_lap_at_once():
+    """관제를 다시 띄우면 열린(HELD) 옛 주문이 첫 주문판에 들어온다. 기다리지 않고 바로 출발한다(12-04 5차 판)."""
+    first = _first_order_core()("RUN", [ORDER])
+    assert "CLEAN_LAP_START" in first and "CLEAN_WAIT_ORDER" not in first
+
+
+def test_an_order_board_with_a_bad_run_mode_does_not_end_the_first_order_wait():
+    codes = _first_order_core()
+    assert "CLEAN_LAP_START" not in codes("RUN", [])
+    after_bad = codes("BOGUS", [ORDER])
+    assert "INPUT_REJECTED" in after_bad and "CLEAN_LAP_START" not in after_bad
+    assert "CLEAN_LAP_START" in codes("RUN", [ORDER])
+
+
+def test_a_new_manager_waits_again_even_after_an_earlier_one_saw_an_order():
+    """첫 주문을 봤다는 기억은 관제 안에만 있다(다시 띄우면 처음부터)."""
+    assert "CLEAN_LAP_START" in _first_order_core()("RUN", [ORDER])
+    assert "CLEAN_LAP_START" not in _first_order_core()("RUN", [])
+
+
+def _off_home_world(**changed):
+    from dataclasses import replace
+    w = World({CLEANER_NAME: "P-3"}, replace(load_params(), **changed))
+    for _ in range(3):
+        w.step()
+    return w
+
+
+def test_off_home_the_cleaner_says_not_home_with_or_without_the_first_order_wait():
+    off = _off_home_world()
+    assert len(off.events("CLEAN_NOT_HOME")) == 1 and not off.events("CLEAN_LAP_START")
+    wait = _off_home_world(clean_wait_first_order=True)
+    assert len(wait.events("CLEAN_NOT_HOME")) == 1
+    assert not wait.events("CLEAN_WAIT_ORDER") and not wait.events("CLEAN_LAP_START")
+
+
+# ---- 모드가 맞기 전(RQ-F2): 막혀도 우회 goal을 내지 않고 기다린다. 모드가 맞으면 우회한다 ----
+def test_a_blocked_cleaner_waiting_for_its_mode_does_not_detour_until_it_matches():
+    w = World()
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    seen = w.at(a, b, 0.25)
+    assert w.t.set_mode_wait(CLEANER_NAME, True)
+    _blocked(w, 5.0, obstacle=(*seen, "unknown"))
+    assert not [o for o in w.out if isinstance(o, CancelCmd)]
+    assert w.moves("nav_goal") == [] and not w.events("CLEAN_DETOUR")
+    w.t.set_mode_wait(CLEANER_NAME, False)
+    _blocked(w, 0.5, obstacle=(*seen, "unknown"))
+    assert len(w.moves("nav_goal")) == 1 and w.events("CLEAN_DETOUR")
+
+
+def test_a_cleaner_waiting_for_its_mode_gets_no_cleaning_goal():
+    w = World()
+    w.t.set_mode_wait(CLEANER_NAME, True)
+    for _ in range(50):
+        w.step()
+    assert w.moves() == []
+    w.t.set_mode_wait(CLEANER_NAME, False)
+    w.step()
+    assert len(w.moves()) == 1

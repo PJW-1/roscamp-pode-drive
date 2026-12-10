@@ -1,0 +1,12 @@
+HEAD 585836c00edb795d1613418622ac40dfbd596b51 ws ws_zone1
+run1 rc=0  1 passed in 73.27s (0:01:13)
+run2 rc=0  1 passed in 72.21s (0:01:12)
+run3 rc=0  1 passed in 72.61s (0:01:12)
+run4 rc=0  1 passed in 72.37s (0:01:12)
+run5 rc=0  1 passed in 72.03s (0:01:12)
+run6 rc=0  1 passed in 72.15s (0:01:12)
+run7 rc=0  1 passed in 72.44s (0:01:12)
+run8 rc=0  1 passed in 72.35s (0:01:12)
+run9 rc=0  1 passed in 72.29s (0:01:12)
+run10 rc=0  1 passed in 72.13s (0:01:12)
+done

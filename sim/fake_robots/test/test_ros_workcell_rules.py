@@ -241,6 +241,7 @@ def test_a_restart_drops_the_goal_silently_and_comes_back_fresh(harness, tmp_pat
     assert list(cancel.result().goals_canceling) == [], "the new process does not know it"
     time.sleep(1.0)
     assert not done.done(), "no result for the dropped goal"
+    enter_test_mode(cell)  # 관제처럼 켜진 팔에 모드를 다시 보낸다(IR-72, mode_gate 기본 켬)
     result, _ = cell.fill(A=1)
     assert result.success is True and counts(result.placed) == {"A": 1}
     assert not done.done()
@@ -256,6 +257,7 @@ def test_a_late_result_finishes_the_old_goal_after_the_restart(harness, tmp_path
     t0 = time.monotonic()
     assert force(cell, "arm_right", "restart", "gap=0.5,late_result=1.5").accepted
     assert wait_until(lambda: states.last("arm_left").boot_id != old_boot, 5.0)
+    enter_test_mode(cell)  # 관제처럼 켜진 팔에 모드를 다시 보낸다(IR-72, mode_gate 기본 켬)
     second, _ = cell.send(A=1)
     assert second.accepted, "takes a new goal after the restart"
     old = handle.get_result_async()
@@ -390,3 +392,66 @@ def test_state_loss_silences_one_arm_without_a_restart(harness, tmp_path):
     right = [at for at, _ in states.since("arm_right", t_quiet) if at < back]
     assert len(right) >= 3, "the other arm keeps publishing"
     assert states.last("arm_left").boot_id == boot
+
+
+# ---- 팀 강제 ERROR(RQ-F4)와 개인 판 규칙이 만나는 곳 (12-10 동기화) ----
+
+def force_error(cell, arm, request_id=None):
+    return call(cell.probe, ForceInput, C.name("robot_force", robot=arm),
+                request_id=request_id or f"e{next(_ids)}", robot_id=arm, kind="STATE",
+                key="ERROR", value="test")
+
+
+def clear_error(cell, arm):
+    return call(cell.probe, ForceInput, C.name("robot_force", robot=arm),
+                request_id=f"c{next(_ids)}", robot_id=arm, kind="CLEAR", key="ERROR", value="")
+
+
+def test_a_fill_sent_during_a_forced_error_ends_canceled_without_picking(harness, tmp_path):
+    # 팀 판처럼 강제 ERROR 중에 온 담기는 CANCELED. fault_resolved 전 팔의 ARM_FAULT가 아니다
+    cell = slow_cell(harness, tmp_path)
+    states = States(cell)
+    enter_test_mode(cell)
+    assert force_error(cell, "arm_left").accepted
+    assert states.wait("arm_left", lambda m: m.state == ArmState.STATE_ERROR)
+    result, _ = cell.fill(A=1)
+    assert (result.success, result.reason) == (False, R.REASON_CANCELED)
+    assert counts(result.placed) == {} and counts(result.uncertain) == {}
+    assert cell.shelf("arm_left") == {"A": 6}, "nothing was picked"
+
+
+def test_a_late_fault_resolved_does_not_clear_a_newer_forced_error(harness, tmp_path):
+    # fault_resolved가 늦게 반영되는 동안 새로 건 강제 ERROR는 그 반영으로 지워지지 않는다
+    cell = slow_cell(harness, tmp_path, node_params={"fault_resolved_delay_s": 1.0})
+    states = States(cell)
+    enter_test_mode(cell)
+    assert force_error(cell, "arm_left").accepted
+    assert clear_error(cell, "arm_left").accepted
+    assert fault_resolved(cell, "arm_left").accepted  # 1초 뒤 반영
+    assert force_error(cell, "arm_left").accepted  # 그 사이 다시 강제 ERROR
+    time.sleep(1.5)
+    last = states.last("arm_left")
+    assert last.state == ArmState.STATE_ERROR and list(last.forced) == ["ERROR"]
+    assert "arm_left" in cell.node._forced_err
+
+
+def test_a_worker_that_sees_a_forced_error_before_its_halt_does_not_call_it_an_arm_fault(
+        harness, tmp_path):
+    # 작업 스레드가 halt를 본 바로 뒤 강제 ERROR가 끼어든 경우: _error_until은 inf인데 halt는
+    # 아직 못 봤다. 강제 ERROR는 fault_resolved 전 고장(ARM_FAULT)이 아니라 CANCELED 쪽이다
+    from fake_robots.fake_workcell_node import _Run
+    cell = slow_cell(harness, tmp_path)
+    node = cell.node
+    with node._state_lock:
+        node._forced_err.add("arm_left")
+        node._error_until["arm_left"] = float("inf")
+    run = _Run(handle=None)
+    node._work_items(run, "arm_left", ["A"], None)
+    assert not run.fault.is_set() and run.reason == ""
+    assert cell.shelf("arm_left") == {"A": 6}, "nothing was picked"
+    # 강제가 아닌 fault_resolved 전 고장은 그대로 ARM_FAULT
+    with node._state_lock:
+        node._forced_err.discard("arm_left")
+    other = _Run(handle=None)
+    node._work_items(other, "arm_left", ["A"], None)
+    assert other.fault.is_set() and other.reason == R.REASON_ARM_FAULT

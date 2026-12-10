@@ -1,0 +1,31 @@
+# b2: 원본 WSL ~/gz_runs/loc_trust_gz/b2/launch.log (298 줄). 앞 숫자는 원본 줄 번호.
+# args.txt: layout:=v7 fleet:=false monitor:=false gui:=false rviz:=none fsm_loc_trust:=true amcl_start_offset:=pode3:0.26,0,0
+## 첫 줄(ROS 로그 폴더)
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-07-11-04-10-860177-DESKTOP-6OULORO-9628
+## start pose check on (JUDGING_NOTES 1)
+66:[pode_fsm_node-17] [INFO] [1796609053.979361760] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+67:[pode_fsm_node-12] [INFO] [1796609053.991244560] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.3
+70:[pode_fsm_node-7] [INFO] [1796609054.061330360] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38
+## 시작 확인 사건 ~ wait_ready 결과
+105: [scan_filter-11] [WARN] [1796609057.203333455] [pode2.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation at time 0.200000, but only time 1.100000 is in the buffer, when looking up transform from frame [rplidar_link] to frame [map]
+108: [scan_filter-6] [WARN] [1796609057.308884355] [pode1.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation at time 0.260000, but only time 1.100000 is in the buffer, when looking up transform from frame [rplidar_link] to frame [map]
+114: [pode_fsm_node-7] [INFO] [1796609060.840476949] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+115: [pode_fsm_node-12] [INFO] [1796609060.953640549] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+116: [pode_fsm_node-17] [INFO] [1796609061.043735449] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+117: [pode_fsm_node-12] [INFO] [1796609063.057432646] [pode2.pode_fsm]: start pose trusted: score 0.99 over 69 beams at (0.38, 0.10, 90 deg)
+118: [pode_fsm_node-7] [INFO] [1796609063.642668545] [pode1.pode_fsm]: start pose trusted: score 0.96 over 85 beams at (0.64, 0.10, 90 deg)
+119: [component_container_isolated-15] [WARN] [1796609063.894396544] [pode3.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 3.012000 but the latest data is at time 3.000000, when looking up transform from frame [base_footprint] to 
+120: [pode_fsm_node-17] [WARN] [1796609063.896172144] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.29<0.60 at (0.38, 0.10, 90 deg); stays LOCALIZING, no goals
+121: [pode_fsm_node-17] [WARN] [1796609063.896504644] [pode3.pode_fsm]: start pose recovery: AMCL set to P-1 (0.12, 0.10, 90 deg), best P-1 (P-1=1.00 P-2=0.38 P-3=0.16)
+122: [pode_fsm_node-17] [WARN] [1796609066.044506641] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.36<0.60 at (0.33, 0.10, 90 deg); stays LOCALIZING, no goals
+123: [pode_fsm_node-17] [INFO] [1796609067.545860639] [pode3.pode_fsm]: start pose trusted: score 1.00 over 50 beams at (0.12, 0.10, 90 deg)
+124: [pode_fsm_node-17] [INFO] [1796609067.546147439] [pode3.pode_fsm]: START_POSE_RECOVERED score=1.00 at (0.12, 0.10, 90 deg)
+125: [wait_ready-19] [INFO] [1796609068.665731937] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+## 1회차 결함 흔적 수(launch.log 전체): 'Logger severity cannot be changed' 0, 'ValueError' 0, 'Traceback' 1, pode_fsm 'process has died' 0
+## wait_ready 결과 줄 125, 첫 SIGINT 줄 145(240 s INT)
+## pode_fsm 비정상 종료(wait_ready 결과 전)
+## Traceback 줄과 끝 예외 줄(모두 INT 뒤인지 줄 번호로 비교)
+180:[scan_filter-16] Traceback (most recent call last):
+201:[scan_filter-16] RuntimeError: Unable to convert call argument '0' to Python object (#define PYBIND11_DETAILED_ERROR_MESSAGES or compile in debug mode for d
+## pode_fsm process has died(launch.log)
+## 시각이 찍힌 ROS 로그 /home/pjw/.ros/log/2026-12-07-11-04-10-860177-DESKTOP-6OULORO-9628/launch.log 의 pode_fsm 죽음(벽시계 epoch 초)

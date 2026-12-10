@@ -49,8 +49,11 @@ from fleet_interfaces.srv import (
     CheckStock,
     ConfirmClear,
     ForceInput,
+    Hello,
     Reinstate,
+    ReportCommand,
     ReportOrder,
+    ReportTrip,
     RobotCommand,
     SetLock,
     SetMode,
@@ -77,11 +80,20 @@ from fleet_manager.admin import (
     judge_target,
     judge_test_only,
 )
-from fleet_manager.goal_tracker import GoalTracker, ReportOutbox
+from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
 from fleet_manager.mode_sync import ModeSync
 from fleet_manager.order_goals import apply_overrides
-from fleet_manager.reports import BridgeReports
+from fleet_manager.report_queue import (
+    COMMAND,
+    HELLO,
+    NOT_READY,
+    ORDER,
+    TRIP,
+    CommandReport,
+    ReportQueue,
+    Send,
+)
 from fleet_manager.robot_calls import (
     ACCEPTED,
     REJECTED,
@@ -93,13 +105,28 @@ from fleet_manager.robot_calls import (
 from fleet_manager.stock_check import LIMIT_S as STOCK_LIMIT_S
 from fleet_manager.stock_check import StockChecks, shortfall
 
-
 SLOW_TICK_WARN_S = 5.0  # 느린 틱 경고 사이 최소 간격
-COMMAND_REPORTS_KEPT = 100  # 브리지 송신기를 잇기 전 기억하는 ReportCommand 수
+GATE_MODE = "mode"  # 배정을 닫는 이유: /system/mode를 아직 못 받음 (RQ-F2)
+MODE_WAIT_LOG_S = 5.0  # 모드를 받기 전 MODE_WAIT 로그 간격
+MODE_SETTLE_S = 2.0  # 모드를 받은 뒤 Pode가 모두 맞추길 기다리는 한도. 지나면 배정을 연다 (RQ-F2)
+DOCK_SERVER_CHECK_S = 2.0  # 로봇마다 Dock 서버가 하나인지 보는 간격 (S7-5)
+# 겹침이 이만큼 이어져야 알린다. 꺼진 노드가 DDS 그래프에 남는 시간(Fast DDS 기본 lease 20 s)보다 길게
+DOCK_SERVER_DUP_S = 30.0
+COMMAND_REPORTS_KEPT = 100  # 최근 관리 명령 결과를 기억하는 수(시험 · 확인용). 브리지 송신은 보고 대기열이 맡음
 POD_MOVING = (RobotState.STATE_MOVING, RobotState.STATE_DOCKING, RobotState.STATE_RECOVERING)
 ARM_STOPPED = (ArmState.STATE_IDLE, ArmState.STATE_PAUSED, ArmState.STATE_ERROR)
 TRIP_COMMANDS = ("resume_fill", "force_ship", "force_partial", "return_to_shelf", "resume_held",
-                 "requeue_trip")
+                 "requeue_trip", "abort_trip")
+# 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd,
+# COMMAND는 CommandReport). 받는 쪽: HELLO · TRIP · COMMAND는 브리지, ORDER는 central.
+# COMMAND(관리 명령 결과, 로드맵 #7)는 report_command()가 넣은 그대로 보낸다. request_id · stamp를
+# 대기열이 새로 만들지 않으므로 다시 보내도 같은 요청이다.
+_REQUEST = {
+    HELLO: adapters.hello_request,
+    TRIP: adapters.report_trip_request,
+    ORDER: adapters.report_request,
+    COMMAND: adapters.report_command_request,
+}
 
 
 def _core_callback(method):
@@ -160,8 +187,17 @@ class FleetManagerNode(Node):
             self.core.record_to(lambda line: self._record_file.write(line + "\n"))
 
         self._goals = GoalTracker()
-        self._reports = ReportOutbox()
+        # 보고: Hello 뒤 ReportTrip, 끝 상태 · HELD는 브리지가 받은 뒤 ReportOrder
+        self._fleet_boot_id = str(uuid.uuid4())
+        self._reports = ReportQueue(self._fleet_boot_id, params.report_retry_s,
+                                    params.report_retry_max_s, REPORT_REPLY_LIMIT_S,
+                                    params.report_max_in_flight)
+        self._pending = {}  # 요청 번호 → (종류, 답을 기다리는 future)
+        self._not_ready_logged = set()  # central가 NOT_READY로 답한 ReportOrder의 order_id (INFO는 처음 한 번만)
         self._reached = set()
+        self._dock_dupes: dict[str, float] = {}  # Dock 서버가 둘 이상으로 보이기 시작한 시각
+        self._dock_told: set[str] = set()  # 그 겹침을 이미 알린 로봇
+        self._dock_checked_at: float | None = None
         self._last_zones = None
         self._last_assignments = None
         self._pode_states = {}
@@ -253,16 +289,31 @@ class FleetManagerNode(Node):
                 self._swap[station.id] = ActionClient(
                     self, SwapBasket, name("swap_basket", arm=station.server),
                     callback_group=inbox)
-        self._report_client = self.create_client(ReportOrder, name("report_order"),
-                                                 callback_group=inbox)
         # 담기 전 결품 확인: 브리지에 서버가 없으면 확인 없이 보낸다 (W-40)
         self._stock_client = self.create_client(CheckStock, name("check_stock"),
                                                 callback_group=inbox)
         self._stock = StockChecks()
+        # 순서 HELLO · TRIP · ORDER · COMMAND. Node가 이미 self._clients를 쓰므로 다른 이름.
+        # COMMAND는 /bridge/report_command(관리 명령 결과 2단계, IR-60). 다른 보고와 같이 Hello로
+        # epoch를 받은 뒤에만 보내고, 답을 기다리는 요청 수 한도(IR-41)에는 세지 않는다.
+        # 시간 한도 · 다시 보내기 간격은 ReportTrip 값을 따른다(통신 규칙 IR-40 표)
+        self._report_clients = {
+            HELLO: self.create_client(Hello, name("hello"), callback_group=inbox),
+            TRIP: self.create_client(ReportTrip, name("report_trip"), callback_group=inbox),
+            ORDER: self.create_client(ReportOrder, name("report_order"), callback_group=inbox),
+            COMMAND: self.create_client(
+                ReportCommand, name("report_command"), callback_group=inbox),
+        }
         # 운영 모드: 브리지가 내면 로봇마다 set_mode, 받기 전에는 아무것도 하지 않는다 (IR-73)
         arms = list(self.contract.placeholders.get("arm", []))
         self._mode_sync = ModeSync(robots, arms)
-        self._held_fills: list[FillCmd] = []  # 작업대 팔의 모드 보고를 기다리는 담기 목표
+        # 모드를 받기 전에는 배정을 닫고, 로봇 모드가 맞기 전에는 그 Pode에 새 goal을 내지 않는다 (RQ-F2)
+        self._gate = {GATE_MODE}
+        self.core.set_dispatch_gate(self._gate)
+        self._push_mode_waits()
+        self._mode_wait_logged_at: float | None = None
+        self._mode_came_at: float | None = None  # 시스템 모드를 받거나 바뀐 때 (배정 열기 기다림)
+        self._held_arm_goals: list[FillCmd | SwapCmd] = []  # 팔의 모드 보고를 기다리는 담기 · 교환 목표
         self._set_mode = {r: self.create_client(SetMode, name("robot_set_mode", robot=r),
                                                 callback_group=inbox)
                           for r in list(robots) + arms}
@@ -278,9 +329,6 @@ class FleetManagerNode(Node):
             self.create_service(TripCommand, name(key), partial(self._on_trip_command, key),
                                 callback_group=core)
         self._create_admin_interfaces()
-        # 브리지 보고(IR-22·23·12): Hello로 epoch를 받기 전에는 쌓아 둔다
-        self._bridge = BridgeReports(self, self.core.params, list(robots) + arms, self._post,
-                                     getattr(self.core, "on_open_trips", None))
 
     # ---- 관리 명령: 판단, 같은 번호, 로봇 부르기 (W-30 ~ W-34) ----
     def _setup_admin(self, robots) -> None:
@@ -337,6 +385,8 @@ class FleetManagerNode(Node):
                             callback_group=core)
         self.create_service(RobotCommand, name("resume_arm"), self._on_resume_arm,
                             callback_group=core)
+        self.create_service(RobotCommand, name("manual_ship"), self._on_manual_ship,
+                            callback_group=core)
 
     def _command(self, key, **fields) -> str:
         """ReportCommand의 command: 계약 서비스 이름의 끝 (예: set_lock)."""
@@ -359,10 +409,13 @@ class FleetManagerNode(Node):
         self._mode_sync.on_state(robot, msg.mode, msg.boot_id, time.monotonic())
         self._observe_lock(robot, msg)
         if not self.silent() and self._reachable(robot):
+            self._push_mode_waits()  # 모드가 맞은 보고에서 바로 푼다
             self.core.on_robot_state(robot, *adapters.robot_report(msg),
                                      adapters.robot_report_id(msg),
                                      *adapters.robot_obstacle(msg),
-                                     adapters.robot_local_yield(msg))
+                                     adapters.robot_local_yield(msg),
+                                     adapters.robot_error_detail(msg))
+            self._open_after_settle(time.monotonic())  # 마지막 Pode가 맞춘 보고에서 바로 연다
             # 같은 사유는 3 s 동안 실려 오므로 바뀔 때 한 번만 넘긴다
             note = adapters.robot_lost_note(msg)
             if note and note != self._lost_notes.get(robot):
@@ -421,7 +474,36 @@ class FleetManagerNode(Node):
 
     def _on_system_mode(self, msg: SystemMode) -> None:
         if self._mode_sync.on_system_mode(msg.mode):
-            self.get_logger().info(f"system mode {msg.mode}, telling the robots")
+            # 받거나 바뀌면 Pode가 모두 맞출 때까지(최대 MODE_SETTLE_S) 배정을 닫는다
+            self._mode_came_at = time.monotonic()
+            if GATE_MODE not in self._gate:
+                self._gate.add(GATE_MODE)
+                self.core.set_dispatch_gate(self._gate)
+            self.get_logger().info(f"system mode {msg.mode}, telling the robots; dispatch waits "
+                                   f"until every Pode reports it or {MODE_SETTLE_S:.0f} s")
+        self._push_mode_waits()
+
+    def _open_after_settle(self, now: float) -> None:
+        """모드를 받은 뒤 Pode가 모두 그 모드를 보고하거나 MODE_SETTLE_S가 지나면 배정을 연다.
+
+        먼저 맞춘 로봇이 첫 건을 다 가져가지 않게, 시작 배정은 모두가 맞춘 뒤에 한다 (RQ-F2).
+        """
+        mode = self._mode_sync.system_mode
+        if mode is None or GATE_MODE not in self._gate or self._mode_came_at is None:
+            return
+        settled = self._mode_sync.pods_settled(now)
+        if not settled and now - self._mode_came_at < MODE_SETTLE_S:
+            return
+        self._gate.discard(GATE_MODE)
+        self.core.set_dispatch_gate(self._gate)
+        state = f"closed by {', '.join(sorted(self._gate))}" if self._gate else "opens"
+        why = ("every Pode reports it" if settled
+               else f"not every Pode reports it after {MODE_SETTLE_S:.0f} s")
+        self.get_logger().info(f"system mode {mode} came, dispatch {state} ({why})")
+
+    def _push_mode_waits(self) -> None:
+        for robot, waiting in self._mode_sync.wait_changes():
+            self.core.set_mode_wait(robot, waiting)
 
     def _arm_rows(self) -> list:
         rows = []
@@ -430,6 +512,26 @@ class FleetManagerNode(Node):
             fresh = at is not None and time.monotonic() - at <= self.core.params.comm_timeout_s
             rows.append((arm, msg, fresh, *self.core.arm_task(arm)))
         return rows
+
+    # ---- 로봇마다 Dock 서버는 하나: 대역과 도킹 노드, 또는 DOCK_STUB 없는 로봇 쪽 서버가 겹치면 알린다 ----
+    def _check_dock_servers(self, now: float) -> None:
+        if self._dock_checked_at is not None and now - self._dock_checked_at < DOCK_SERVER_CHECK_S:
+            return
+        self._dock_checked_at = now
+        for robot in self._dock:
+            name = self.contract.name("dock", pode=robot)
+            count = self.count_services(f"{name}/_action/send_goal")
+            if count <= 1:
+                self._dock_dupes.pop(robot, None)
+                self._dock_told.discard(robot)
+                continue
+            since = self._dock_dupes.setdefault(robot, now)
+            if robot not in self._dock_told and now - since >= DOCK_SERVER_DUP_S:
+                self._dock_told.add(robot)
+                self._command_event(
+                    "ERROR", "DOCK_SERVER_DUPLICATE",
+                    f"{count} Dock servers on {name}: run either the dock stand-in or the dock "
+                    "node, and start the robot with DOCK_STUB=1", robot)
 
     def _reachable(self, robot) -> bool:
         if (robot not in self._reached and self._move[robot].server_is_ready()
@@ -551,6 +653,18 @@ class FleetManagerNode(Node):
                 # 남은 상품의 새 담기 목표는 코어가 이미 냈다
                 self.report_command(rid, command, target, ACCEPTED, "", f"{how[0]} queued")
         return _answer(response, rid, self._admin.robot(command, rid, target, judge, send))
+
+    @_core_callback
+    def _on_manual_ship(self, request, response):
+        """관리자 [수동 출고 완료] (RQ-F8): 접수 판단만 곧바로 ReportCommand. 완료는 MANUAL_SHIP_DONE."""
+        self._drain()
+        rid, robot = _request_id(request), request.robot_id
+
+        def apply():
+            accepted, reason, detail = self.core.on_manual_ship(robot)
+            return Reply(accepted, "" if accepted else reason, detail)
+        return _answer(response, rid, self._admin.local(
+            self._command("manual_ship"), rid, robot, apply))
 
     def _send_set_pause_off(self, rid, target) -> None:
         """두 팔에 set_pause(false). 같은 번호의 끝 상태는 한 번이라 두 결과를 모아 알린다."""
@@ -688,7 +802,7 @@ class FleetManagerNode(Node):
 
     @_core_callback
     def _on_trip_command(self, key, request, response):
-        """운반 건 명령 6개: 판단은 주문 쪽, 처리 직후 ReportCommand 한 번 (W-32)."""
+        """운반 건 명령 7개: 판단은 주문 쪽, 처리 직후 ReportCommand 한 번 (W-32)."""
         self._drain()
         command = self._command(key)
 
@@ -713,14 +827,14 @@ class FleetManagerNode(Node):
         if now > 0.0 and not self.silent():
             self._sync_modes(time.monotonic())
             self._check_arms_lost()
+            self._check_dock_servers(time.monotonic())
             for command in self.core.tick():
                 self._dispatch(command, now)
             # 코어가 낸 취소 · 타임아웃을 먼저 처리한 뒤 보낸다
-            self._release_fills()
+            self._release_arm_goals()
             self._step_stock_checks(time.monotonic())
             self._retry_cancels(now)
             self._flush_reports(now)
-            self._bridge.flush()
             self._publish_snapshots(now)
         ended = time.monotonic()
         took = ended - started
@@ -730,9 +844,16 @@ class FleetManagerNode(Node):
                 f"tick took {took * 1000:.1f} ms, over the {self._tick_period_s * 1000:.0f} ms "
                 f"period ({waiting} events waited, inbox peak {self._inbox.peak})")
 
-    # ---- 운영 모드: set_mode 부르기, 모드가 다른 Pode를 코어에 알리기 ----
+    # ---- 운영 모드: set_mode 부르기, 모드가 다른 Pode · 팔을 코어에 알리기 ----
     def _sync_modes(self, now: float) -> None:
         mode = self._mode_sync.system_mode
+        if mode is None and (self._mode_wait_logged_at is None
+                             or now - self._mode_wait_logged_at >= MODE_WAIT_LOG_S):
+            self._mode_wait_logged_at = now
+            self.get_logger().info("MODE_WAIT no /system/mode yet: dispatch closed, "
+                                   "no goals to the robots (IR-73)")
+        self._push_mode_waits()
+        self._open_after_settle(now)
         missing = set(self._mode_sync.no_server)
         ready = lambda r: self._set_mode[r].service_is_ready()  # noqa: E731
         calls = self._mode_sync.due(now, ready)
@@ -752,6 +873,8 @@ class FleetManagerNode(Node):
             self.get_logger().warning(f"{robot} has no set_mode server, mode {mode} not told")
         for robot, blocked, detail in self._mode_sync.changes():
             self.core.set_mode_blocked(robot, blocked, detail)
+        for arm, blocked, detail in self._mode_sync.arm_changes():
+            self.core.set_arm_mode_blocked(arm, blocked, detail)
 
     def _mode_answered(self, robot, request_id, future) -> None:
         try:
@@ -779,36 +902,60 @@ class FleetManagerNode(Node):
             self.core.on_goal_lost(robot, goal_id)
 
     def _flush_reports(self, now: float) -> None:
-        params = self.core.params
-        # IR-41: 응답 한도를 넘긴 요청은 클라이언트에서 버린다
-        for old in self._reports.expire(now, REPORT_REPLY_LIMIT_S):
-            self._report_client.remove_pending_request(old)
-        for report_id, command in self._reports.due(now, self._report_client.service_is_ready(),
-                                                    params.report_retry_s,
-                                                    params.report_max_in_flight):
-            future = self._report_client.call_async(adapters.report_request(command))
-            self._reports.track(report_id, future)
-            future.add_done_callback(partial(self._post, self._report_answered, report_id,
-                                             command))
+        # IR-41: 응답 한도를 넘긴 요청은 그 클라이언트에서 버린다 (대기열이 다시 보낼 때를 정함)
+        for key in self._reports.expire(now):
+            pending = self._pending.pop(key, None)
+            if pending is not None:
+                kind, future = pending
+                self._report_clients[kind].remove_pending_request(future)
+        ready = {kind: client.service_is_ready() for kind, client in self._report_clients.items()}
+        for send in self._reports.due(now, ready):
+            future = self._report_clients[send.kind].call_async(_REQUEST[send.kind](send.payload))
+            self._pending[send.key] = (send.kind, future)
+            future.add_done_callback(partial(self._post, self._report_answered, send))
 
-    def _report_answered(self, report_id, command, future) -> None:
+    def _report_answered(self, send: Send, future) -> None:
+        # _post로 코어 그룹에서 돈다. 한도를 넘겨 버린 요청의 늦은 답은 대기열이 무시한다
+        self._pending.pop(send.key, None)
+        now = self._now()
+        epoch = 0
+        reason = ""
         try:
-            accepted = adapters.report_accepted(future.result())
+            response = future.result()
+            if send.kind == HELLO:
+                accepted, epoch = adapters.hello_answer(response)
+            elif send.kind == TRIP:
+                accepted = adapters.report_trip_accepted(response)
+            elif send.kind == COMMAND:
+                # 브리지는 DB에 쓴 뒤 답한다. 처음 반영 · 같은 결과 다시 옴 · 늦은 결과는 모두
+                # accepted=true이고(판정은 브리지 로그 · DB에만), false는 DB 오류 · 브리지 내부 예외뿐이다.
+                # 그래서 false · 답 없음은 대기열이 포기하지 않고 같은 요청을 다시 보낸다
+                accepted = adapters.report_command_accepted(response)
+            else:
+                accepted, reason = adapters.report_answer(response)
         except Exception as exc:
-            self.get_logger().warning(f"report of {command.order_id} got no reply: {exc}")
-            self._reports.forget(report_id, future)
+            self.get_logger().warning(f"{send.kind} report {send.key} got no reply: {exc}")
+            self._reports.answer(send.key, now, None)
             return
-        others = self._reports.finish(report_id, future)
-        if others is None:
-            return
-        # 끝난 보고의 다른 요청은 답을 기다리지 않는다
-        for old in others:
-            self._report_client.remove_pending_request(old)
-        if not accepted:
+        if send.kind == ORDER:
+            order_id = send.payload.order_id
+            if accepted:
+                self._not_ready_logged.discard(order_id)
+            elif reason == NOT_READY and order_id not in self._not_ready_logged:
+                self._not_ready_logged.add(order_id)
+                self.get_logger().info(
+                    f"ReportOrder {order_id} answered NOT_READY: central is not running yet, will send again")
+        first = self._reports.epoch is None  # 처음 epoch를 받은 때만 INFO 한 줄
+        refused = self._reports.answer(send.key, now, accepted, epoch, reason)
+        if first and self._reports.epoch is not None:
+            self.get_logger().info(
+                f"bridge epoch {self._reports.epoch} (boot_id {self._fleet_boot_id})")
+        if refused is not None:
             self._dispatch(EventOut("ERROR", "ORDER_REPORT_REFUSED",
-                                    f"{command.order_id} {command.status} refused by central, "
-                                    "nobody will work or report it now", command.robot),
-                           self._now())
+                                    f"{refused.order_id} {refused.status} refused by central "
+                                    f"{f'(reason={reason}) ' if reason else ''}"
+                                    f"nobody will work or report it now",
+                                    refused.robot), now)
 
     def _publish_snapshots(self, now: float) -> None:
         zones = self.core.zones_view()
@@ -848,61 +995,66 @@ class FleetManagerNode(Node):
                            self._move_done, self._robot_rejected,
                            feedback=partial(self._post, self._on_move_feedback, key))
             case DockCmd():
-                self._send(self._dock[command.robot], adapters.dock_goal(command),
-                           (command.robot, command.goal_id), self._dock_done,
-                           self._robot_rejected)
+                key = (command.robot, command.goal_id)
+                self._send(self._dock[command.robot], adapters.dock_goal(command), key,
+                           self._dock_done, self._robot_rejected,
+                           feedback=partial(self._post, self._on_dock_feedback, key))
             case RetreatCmd():
                 self._send(self._retreat[command.robot], adapters.retreat_goal(command),
                            (command.robot, command.goal_id), self._retreat_done,
                            self._robot_rejected)
-            case FillCmd():
-                self._fill_or_hold(command)
-            case SwapCmd():
-                self._send(self._swap[command.station_id], adapters.swap_goal(command),
-                           (command.arm, command.goal_id), self._swap_done,
-                           self._swap_rejected)
+            case FillCmd() | SwapCmd():
+                self._arm_goal_or_hold(command)
             case CheckClearCmd():
                 self._ask_clear(command)
             case CancelCmd():
-                if not self._drop_held_fill(command):
+                if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
-            case ReportOrderCmd():
+            case ReportTripCmd() | ReportOrderCmd():
                 self._reports.add(command)
-                self._bridge.trip(command)
-            case ReportTripCmd():
-                self._bridge.trip(command)
             case EventOut():
                 self._events_pub.publish(adapters.event_to_msg(command, now))
-                self._bridge.event(command)
                 self._log_event(command)
 
-    # ---- 담기: 작업대 팔이 시스템 모드를 보고하기 전에는 보내지 않는다 (IR-72, PI-20) ----
+    # ---- 담기 · 교환: 그 팔이 시스템 모드를 보고하기 전에는 보내지 않는다 (IR-72, PI-20, RQ-F2) ----
     def _arms_waiting(self, command) -> list[str]:
-        arms = self.site.stations[command.station_id].arms
+        arms = (command.arm,) if isinstance(command, SwapCmd) else (
+            self.site.stations[command.station_id].arms)
         return [arm for arm in arms if not self._mode_sync.settled(arm)]
 
-    def _fill_or_hold(self, command) -> None:
+    def _arm_goal_or_hold(self, command) -> None:
         waiting = self._arms_waiting(command)
         if not waiting:
-            self._check_then_send(command)
+            self._send_arm_goal(command)
             return
-        self._held_fills.append(command)
+        self._held_arm_goals.append(command)
+        self.core.on_arm_goal_held(command.goal_id, True)  # 들고 있는 동안 시간 초과를 세지 않는다
+        kind = "swap" if isinstance(command, SwapCmd) else "fill"
         self.get_logger().info(
-            f"fill goal {command.goal_id} waits until {', '.join(waiting)} report mode "
+            f"{kind} goal {command.goal_id} waits until {', '.join(waiting)} report mode "
             f"{self._mode_sync.system_mode}")
 
-    def _release_fills(self) -> None:
-        if not self._held_fills:
+    def _release_arm_goals(self) -> None:
+        if not self._held_arm_goals:
             return
         # 팔 ERROR · 초기화로 코어가 이미 포기한 목표는 취소 명령 없이 버린다
-        for command in self._held_fills:
+        for command in self._held_arm_goals:
             if not self.core.arm.holds(command.goal_id):
-                self.get_logger().info(f"held fill goal {command.goal_id} dropped: "
+                self.get_logger().info(f"held arm goal {command.goal_id} dropped: "
                                        "the core gave the job up")
-        live = [c for c in self._held_fills if self.core.arm.holds(c.goal_id)]
+        live = [c for c in self._held_arm_goals if self.core.arm.holds(c.goal_id)]
         ready = [c for c in live if not self._arms_waiting(c)]
-        self._held_fills = [c for c in live if all(c is not r for r in ready)]
+        self._held_arm_goals = [c for c in live if all(c is not r for r in ready)]
         for command in ready:
+            self.core.on_arm_goal_held(command.goal_id, False)
+            self._send_arm_goal(command)
+
+    def _send_arm_goal(self, command) -> None:
+        # 담기는 보내기 전에 결품을 확인한다(W-40). 교환은 바로 보낸다
+        if isinstance(command, SwapCmd):
+            self._send(self._swap[command.station_id], adapters.swap_goal(command),
+                       (command.arm, command.goal_id), self._swap_done, self._swap_rejected)
+        else:
             self._check_then_send(command)
 
     def _send_fill(self, command) -> None:
@@ -912,13 +1064,17 @@ class FleetManagerNode(Node):
                    self._fill_done, self._fill_rejected,
                    feedback=partial(self._post, self._on_fill_feedback, key))
 
-    def _drop_held_fill(self, command) -> bool:
-        """보내기 전에 취소된 담기 목표는 버리고 취소된 결과로 끝낸다."""
-        for held in self._held_fills:
-            server = self.site.stations[held.station_id].server
+    def _drop_held_arm_goal(self, command) -> bool:
+        """보내기 전에 취소된 담기 · 교환 목표는 버리고 취소된 결과로 끝낸다."""
+        for held in self._held_arm_goals:
+            swap = isinstance(held, SwapCmd)
+            server = held.arm if swap else self.site.stations[held.station_id].server
             if (server, held.goal_id) == (command.robot, command.goal_id):
-                self._held_fills.remove(held)
-                self.core.on_fill_result(held.goal_id, False, {}, {}, CANCELED)
+                self._held_arm_goals.remove(held)
+                if swap:
+                    self.core.on_swap_result(held.goal_id, False, False, False, CANCELED)
+                else:
+                    self.core.on_fill_result(held.goal_id, False, {}, {}, CANCELED)
                 return True
         checked = self._stock.command(command.goal_id)
         if checked is None or self.site.stations[checked.station_id].server != command.robot:
@@ -969,7 +1125,7 @@ class FleetManagerNode(Node):
         if not short:
             if self._arms_waiting(command):
                 # 확인 중 모드가 바뀌면 팔이 새 모드를 보고할 때까지 다시 잡아 둔다 (PI-20)
-                self._fill_or_hold(command)
+                self._arm_goal_or_hold(command)
                 return
             self._send_fill(command)
             return
@@ -1006,11 +1162,22 @@ class FleetManagerNode(Node):
 
     def report_command(self, request_id: str, command: str, target: str, result: str,
                        reason: str = "", detail: str = "") -> None:
-        """관리 명령 결과를 브리지에 보고한다(ReportCommand). 코어 그룹에서만 부른다."""
+        """관리 명령 결과를 남기고 브리지에 ReportCommand로 보낸다. 코어 그룹에서만 부른다.
+
+        - 부르는 곳: 관리 명령 판단(AdminCommands) · 로봇 부르기(RobotCalls) · [복구] 처리.
+          로봇에 보내지 않는 명령도 처리 직후 한 번 부른다(IR-60).
+        - 같은 request_id로 잠정 결과(UNCONFIRMED) 뒤에 최종 결과가 다시 올 수 있다.
+          대기열은 request_id마다 칸 하나라, 보내는 중이면 최종 결과를 기다리는 자리에 두었다가
+          앞 요청의 답이 온 뒤에 보낸다.
+        - stamp는 여기서 한 번 정한다(결과가 생긴 시각). 다시 보낼 때도 바꾸지 않는다.
+        - 빈 request_id는 대기열이 받지 않는다(브리지가 기록할 수 없음). 로그에는 남는다.
+        """
         self.command_reports.append((request_id, command, target, result, reason, detail))
         self.get_logger().info(
             f"command {command} {request_id} on {target}: {result} {reason} {detail}".rstrip())
-        self._bridge.command(request_id, command, target, result, reason, detail)
+        # 보내기는 _flush_reports가 Hello 뒤에 한다(보고 대기열, report_queue.py 머리 설명)
+        self._reports.add_command(CommandReport(
+            request_id, command, target, result, reason, detail, self._now()))
 
     def _ask_clear(self, command) -> None:
         client = self._check_clear[command.robot]
@@ -1046,9 +1213,12 @@ class FleetManagerNode(Node):
     def _on_move_feedback(self, key, msg) -> None:
         self.core.on_move_feedback(key[0], key[1], *adapters.move_feedback(msg.feedback))
 
+    def _on_dock_feedback(self, key, msg) -> None:
+        self.core.on_dock_feedback(key[0], key[1], msg.feedback.phase)
+
     def _on_fill_feedback(self, key, msg) -> None:
-        fb = msg.feedback
-        self.core.on_fill_feedback(key[1], fb.arm_id, fb.phase, int(fb.placed_total))
+        # key[1] = goal_id. 메시지 → 값 바꾸기는 adapters.fill_feedback 한 곳에 둔다(종류별 placed 포함)
+        self.core.on_fill_feedback(key[1], *adapters.fill_feedback(msg.feedback))
 
     # ---- 취소를 뺀 새 이동이 못 가면 그 앞 이동 goal을 그때 취소한다 ----
     def _hold_replaced(self, command) -> None:
