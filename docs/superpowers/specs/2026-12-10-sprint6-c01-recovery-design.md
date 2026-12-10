@@ -3,6 +3,8 @@
 - 1판(2026-12-10): 사용자와 정한 범위 · 방식(A안)으로 씀. "제안"이라 적은 것은 이 문서를 쓰며 내가 정한 것이고, 사용자 승인 때 함께 확인받음.
 - 2판(2026-12-10): Codex 교차 검토 여섯 지적을 코드로 확인하고 반영(사용자 승인, F-22는 뺌). 1 접수됨 건의 뺀 수 이어 가기, 2 로봇에서 떨어진 보류(수량 기록)로 `ROBOT_FAULT` 강제 출고, 3 `uncertain`을 담은 수에 셈, 4 브리지 `revived` 칸, 5 F-20 원문대로 판정용 주문판, 6 확인 대기 Pode의 [다시 투입] 길 분리.
 - 3판(2026-12-10): 커밋 전 점검 뒤 사용자 결정 두 가지. 5-2의 6번(되살린 보류는 `LATE_REPORT`에 풀지 않음)을 확정하고 Q-29에 한 줄 적음(정리 방법은 계속 열림). fleet 개발 요청 16판은 PR 3 전에 씀(6장).
+- 4판(2026-12-10): 사용자 진행 순서 안내 반영. C-09a(fleet 사건 알림, `feat/sprint6-c09a-report-event`)가 ① 바로 뒤 · PR 1 앞에 병합(6장). 모드 전환 전 보고 대기열 판단에서 사건은 뺌(5-6의 3번). `MODE_SWITCH_INCOMPLETE`는 C-09a로 관리자 알림도 뜸(4-4). 바구니 확인 대기는 알림이 아니라 로봇 카드 표시(4-3).
+- 5판(2026-12-10): 구현 계획 네 개를 쓰며 코드와 맞춤. 재시도 간격은 `report_queue`의 식(이미 ±20%, 상한 10초)을 그대로 씀(5-5의 2번). PR 3은 `base.py` 대신 `robots.py` · `views.py`를 고침(6장). `BasketChecked`는 `FleetManager` 공개 입력이 아니라 기록되는 `reinstate` 안에서 주문 코어에 넘김(4-1). 사용자 결정 넷: 되살린 보류가 남은 격리 Pode의 [다시 투입]도 `ORDER_STATE`(5-5의 6번), 모드 전환이 대기열 때문에 멈추면 대기열이 빌 때 한 번 이어서 함(5-6의 3번), C-15 전 진짜 central과의 모드 전환은 `MODE_SWITCH_INCOMPLETE`로 끝나도 그대로 둠(8장), 대역은 목록 파일이 없으면 주문판을 열린 건으로 돌려줌(5-6의 7번).
 - 브랜치: `feat/sprint6-c01-recovery` (`feat/sprint6-c01-bridge` 795e25b 위, 그 안에 C-05 PR #58 커밋 포함)
 - 앞 묶음: [C-01 ① 브리지 설계](2026-12-10-sprint6-c01-bridge-design.md) (`list_open_trips` · `Hello` 상태별 처리 · `STALE_EPOCH` · 대역)
 - 근거: fleet 개발 요청 15판(RQ-F1 · RQ-F7 · 4장), 로드맵 C-01 · C-02 · 4-3, 설계 검토 사항 Q-04 · Q-17 · Q-27, 5회차 로드맵 8장 L-08
@@ -45,7 +47,7 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 | `RecoverTrips` | `board_ids: frozenset[str]`, `trips: tuple[OpenTripIn, ...]` | `on_recover(board_ids, trips)` |
 | `OpenTripIn` | `trip_id, status, reason, robot_id, items: dict[str,int], placed: dict[str,int], missing: dict[str,int]` (`adapters.from_order_items`로 바꿈) | — |
 | `ResetOrders` | 칸 없음 | `on_reset()` |
-| `BasketChecked` | `robot: str`, `basket: str` | `on_basket_checked(robot, basket)` (5-5의 6번) |
+| `BasketChecked` | `robot: str`, `basket: str` | `on_basket_checked(robot, basket)` (5-5의 6번). 따로 기록하는 공개 입력은 두지 않고, 이미 기록되는 `FleetManager.reinstate`의 확인 대기 길 안에서 부름(재생 때 두 번 들어가지 않게) |
 
 - 이미 있는 `manager.set_dispatch_gate(reasons)`는 교통 층에 넘기던 것을 그대로 하고, 같은 값을 `DispatchGate`로 주문 코어에도 넘깁니다. 주문 코어 기본값은 빈 집합(열림, F-10).
 - 조회(입력 아님, 기록하지 않음): `orchestrator.has_revived_hold(robot: str) -> bool`. `manager._reinstate_problem`이 부릅니다.
@@ -60,13 +62,13 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 ### 4-3. Pode 바구니 확인 대기 표시 (사용자 정함 12-10)
 
 - fleet은 확인 대기 Pode의 `RobotStatus.fault_reason`을 `BASKET_CHECK`로 냅니다. `fault` 칸은 건드리지 않습니다. 격리(`OUT_OF_SERVICE`) · `ERROR`와 겹치면 고장 사유를 보이고 확인 대기는 가려집니다(어차피 둘 다 [다시 투입]으로 풀림).
-- 브리지 · 웹은 이 값을 보고 로봇 카드에 "바구니 확인 대기"와 [다시 투입] 버튼을 보입니다.
+- 브리지 · 웹은 이 값을 보고 로봇 카드에 "바구니 확인 대기"와 [다시 투입] 버튼을 보입니다. 관리자 알림(C-09a)으로는 띄우지 않습니다(사용자 12-10, 로드맵 U-06을 이에 맞춤).
 - **contract는 자주 바꾸지 않습니다 (사용자 요청 12-10).** 새 이름 `BASKET_CHECK`는 contract 사유 표의 새 묶음 `robot_status: [BASKET_CHECK]`(`RobotStatus.fault_reason`, 기존 `robot_state`는 `RobotState.detail`용)에 넣되, 판을 따로 올리지 않고 아직 `dev`에 들어가지 않은 **1.8에 함께 넣습니다**(① 브랜치 `feat/sprint6-c01-bridge`에 커밋 하나 더함). 칸 · 타입은 그대로라 다시 빌드할 필요가 없습니다.
 - 이 설계의 PR 1 ~ 4는 contract를 더 바꾸지 않습니다. 구현 중 새 이름이 필요해지면 PR을 내기 전에 모아 사용자에게 묻습니다.
 
 ### 4-4. 사건
 
-`MODE_SWITCHED` · `MODE_SWITCH_INCOMPLETE`는 이미 있는 `/central/events`(`FleetEvent`)로 냅니다. `/bridge/report_event`(C-09a)는 쓰지 않습니다. 브리지가 이를 읽어 "전환 완료"로 판정하는 일은 C-15입니다.
+`MODE_SWITCHED` · `MODE_SWITCH_INCOMPLETE`는 이미 있는 `/central/events`(`FleetEvent`)로 냅니다. 이 설계가 `/bridge/report_event`를 따로 부르지는 않습니다. 다만 C-09a가 먼저 들어가면 fleet이 WARN 이상 사건을 모두 `ReportEvent`로 브리지에 보내므로 `MODE_SWITCH_INCOMPLETE`(WARN)는 관리자 알림으로도 뜹니다(C-09a 알림 코드 9개에 포함, 이 설계가 따로 할 일 없음). 브리지가 이를 읽어 "전환 완료"로 판정하는 일은 C-15입니다.
 
 ## 5. 동작
 
@@ -131,12 +133,12 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 ### 5-5. fleet 노드 (③, PR 3)
 
 1. **켜질 때:** gate 초기값 `{"mode", "recovery"}`.
-2. **목록 부르기:** Hello 답으로 epoch를 받으면(`_report_answered`) `/bridge/list_open_trips(epoch)`를 부릅니다. 3초 안에 답이 없거나 `accepted=false`면 1 → 2 → 4 → 8 → 10초(±20%) 간격으로 다시 부릅니다. 다시 부른 뒤 온 옛 답은 요청 번호로 버립니다. `INVALID_REQUEST`는 ERROR 로그 뒤 같은 간격. 자동 Hello는 하지 않습니다(F-11). `report_queue`의 간격(`first_s * 2**step`, report_queue.py:45)에는 ±20%가 없으므로, 상한 10초와 ±20%를 더한 간격 함수를 새로 두고 시험에서는 난수를 주입합니다.
+2. **목록 부르기:** Hello 답으로 epoch를 받으면(`_report_answered`) `/bridge/list_open_trips(epoch)`를 부릅니다. 3초 안에 답이 없거나 `accepted=false`면 1 → 2 → 4 → 8 → 10초(±20%) 간격으로 다시 부릅니다. 다시 부른 뒤 온 옛 답은 요청 번호로 버립니다. `INVALID_REQUEST`는 ERROR 로그 뒤 같은 간격. 자동 Hello는 하지 않습니다(F-11). 간격은 `report_queue`와 같은 식(`min(first_s * 2**step, max_s) * goal_tracker._factor`, 이미 ±20% · 상한 10초)과 같은 파라미터를 다시 쓰고, 시험에서는 난수를 주입합니다(1 · 2판의 "±20%가 없음"은 코드를 잘못 읽은 것, 5판에서 바로잡음).
 3. **판정용 주문판 (F-1):** 요청을 보내기 직전에 가진 가장 최근 주문판을 판정용으로 잡고, 그 뒤에 보낸 요청의 답만 씁니다. 주문판을 아직 못 받았으면 받을 때까지 요청을 미룹니다.
 4. **변환:** `OpenTrip` → `OpenTripIn`(`adapters.py`) → `manager.recover_trips(...)` → `RecoverTrips` 입력.
 5. **바구니 확인 대기 (F-18):** 되살린 보류의 `robot_id` Pode와, 대기 · 충전 자리 밖의 모든 Pode(가장 가까운 노드가 `P-n`이고 0.15 m 이내가 아니면 밖, `LOCALIZING`을 벗어난 뒤 첫 위치로 판정, 배정을 열 때까지 위치가 없으면 확인 대기)에 교통 층 `set_basket_check(robot, True)`를 겁니다. 이 표시는 `calls.py` `eligible`에서만 씁니다.
 6. **[다시 투입] 넓히기 (Codex 검토 6 반영):** `/fleet/reinstate` 안에서 길을 나눕니다.
-   - 격리된(`OUT_OF_SERVICE`) Pode: 지금 길 그대로(`traffic.reinstate`로 새 로봇 객체, 쥔 구역이 있으면 거절).
+   - 격리된(`OUT_OF_SERVICE`) Pode: 지금 길 그대로(`traffic.reinstate`로 새 로봇 객체, 쥔 구역이 있으면 거절). 단 되살린 보류가 남았으면 `ORDER_STATE`로 거절(RQ-F3 끝 줄, 사용자 12-10).
    - 확인 대기 Pode(격리 아님): `traffic.reinstate`를 부르지 않습니다. 그 Pode는 지도 위에서 자리를 쥐고 있어 지금 길로는 거절되고, 받더라도 로봇 객체를 새로 만들어 길 · 목표를 잃기 때문입니다. 대신 `has_revived_hold(robot)`이 거짓이고 Pode가 멈춰 있는지 확인한 뒤, 바구니 상태만 주문 코어에 넣고(새 입력 `on_basket_checked(robot, basket)`, `_input` 경유) 교통 층 확인 대기 표시를 끕니다. 길 · 목표 · 점유는 그대로 둡니다.
    - 지금 `manager.reinstate`는 교통 층 결과를 보지 않고 주문 · 팔 기록을 리셋하므로(manager.py:307-316), 두 길 모두 교통 층 결과를 확인한 뒤에만 다음을 하도록 고칩니다.
 7. **배정 열기:** 되살리기 입력을 넣은 뒤 `recovery`를 지웁니다.
@@ -147,7 +149,7 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 
 1. **감지:** 이전 모드가 있고 새 `/system/mode` 값이 다르면 리셋을 시작합니다. 처음 받는 값은 리셋이 아닙니다(F-13).
 2. gate에 `mode_switch`를 더합니다.
-3. 보고 대기열이 비어 있는지 봅니다. 남아 있으면 리셋하지 않고 `MODE_SWITCH_INCOMPLETE`(`detail`에 `report queue not empty`)를 내고 멈춥니다(fleet 요청 AI용 RQ-F7, gate는 닫힌 채). 비어 있으면 `ResetOrders`를 넣고 새 `boot_id`로 Hello를 합니다.
+3. 보고 대기열이 비어 있는지 봅니다. 사건 칸(C-09a `ReportEvent`, `EVENT`)은 세지 않습니다(사용자 12-10, 세면 사건 하나로 전환이 막힘). 남아 있으면 리셋하지 않고 `MODE_SWITCH_INCOMPLETE`(`detail`에 `report queue not empty`)를 내고 멈춥니다(fleet 요청 AI용 RQ-F7, gate는 닫힌 채). 그 뒤 대기열이 비는 순간 같은 전환의 리셋을 한 번 이어서 합니다(사용자 12-10, 원문과 다름 — 16판에 적음). 비어 있으면 `ResetOrders`를 넣고 새 `boot_id`로 Hello를 합니다.
 4. 5-5의 2 ~ 7을 그대로 합니다. 판정용 주문판은 F-20 원문(fleet 요청 AI용 187행)대로 고릅니다(Codex 검토 5 반영).
    - `/central/state`(contract 키 `central_state`, LATCHED)를 늘 구독해 두고, 받은 상태 바뀜과 그 뒤 주문판을 시각과 함께 잠깐 보관합니다.
    - 이번 전환의 `SYNCING`으로 세는 것: 리셋 시작 뒤 본 것, 리셋 시작 때 이미 `SYNCING`인 것, **새 `/system/mode`를 받기 직전 5초 안에 본 것**(central이 먼저 전환하는 정상 순서).
@@ -155,22 +157,22 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
    - 그 밖의 주문판과 이전 전환의 응답(`list_open_trips` 목록 포함)은 쓰지 않습니다.
 5. 로봇에는 새 모드로 `set_mode`하고, 켜진 로봇이 맞출 때까지 기다립니다(지금 `ModeSync` 그대로).
 6. 끝나면 `mode_switch` · `recovery`를 지우고 `MODE_SWITCHED`(INFO, `detail="mode=… epoch=… open_trips=… offline=…"`)를 냅니다. 30초 안에 끝나지 않으면 `MODE_SWITCH_INCOMPLETE`(WARN, 빠진 것을 `detail`에)를 냅니다.
-7. **대역:** `board_trips_stub.py`에 `--no-mode`, `--switch-mode MODE:SECONDS`, 가짜 `/central/state` 발행을 더합니다.
+7. **대역:** `board_trips_stub.py`에 `--no-mode`, `--switch-mode MODE:SECONDS`, 가짜 `/central/state` 발행을 더합니다. 목록 파일 없이 켜면 주문판을 열린 건(`RECEIVED`)으로 돌려줍니다(PR 3, 사용자 12-10).
 
 ## 6. PR 나누기와 순서
 
 | PR | 묶음 | 주요 파일 | 앞에 와야 할 것 |
 |---|---|---|---|
-| (선행) | C-05 #58, C-01 ①(+ contract 1.8에 `BASKET_CHECK` 한 커밋) | `contract.yaml`, 명세 2.2 · 3.1, `test_contract.py` | #58 → ① 순서로 병합 |
+| (선행) | C-05 #58, C-01 ①(+ contract 1.8에 `BASKET_CHECK` 한 커밋), C-09a | `contract.yaml`, 명세 2.2 · 3.1, `test_contract.py` / C-09a: `report_queue.py`(`EVENT`), `fleet_manager_node.py`(`report_event` 클라이언트), `commands.py`(`EventOut.trip_id`), `arm/jobs.py` | #58 → ① → C-09a 순서로 병합(사용자 12-10). PR 1 ~ 4는 C-09a 위에서 맞춤 |
 | PR 1 | ② + C-02 + L-08 시험 | `orchestrator.py`, `commands.py`, `pseudocode.md`, `manager.py`(입력 통과), `report_queue.py`(RECEIVED · `DUPLICATE` 승인), 브리지 L-08 시험 | ① |
 | PR 2 | ④ | `admin_commands.py`, `command_sender.py`, `convert.py`, `snapshot.py`, 웹 3 파일, `order_db_extra.sql` + 바꿈 파일, 명세 3.1 | ①, PR 1과 나란히 (5-1 표만 공유) |
-| PR 3 | ③ | `fleet_manager_node.py`, `adapters.py`, `manager.py`, `traffic/zone/calls.py` · `health.py` · `base.py` (contract 변경 없음, `BASKET_CHECK`는 ①의 1.8에 미리 넣음) | PR 1 |
-| PR 4 | ⑤ | `fleet_manager_node.py`, `mode_sync.py`, `board_trips_stub.py` | PR 3 |
+| PR 3 | ③ | `fleet_manager_node.py`, 새 `open_trips.py`, `adapters.py`, `manager.py`, `traffic/zone/calls.py` · `health.py` · `robots.py` · `views.py` · `traffic/api.py`, `board_trips_stub.py` (contract 변경 없음, `BASKET_CHECK`는 ①의 1.8에 미리 넣음) | PR 1 |
+| PR 4 | ⑤ | `fleet_manager_node.py`, 새 `mode_switch.py`, `mode_sync.py`, `report_queue.py`(`idle` · `restart`), `board_trips_stub.py` | PR 3 |
 
 - 박정욱 님 `feat/s7-dock-front`(미병합)도 `calls.py`를 고칩니다(179행 근처 2줄). PR 3 전에 병합 순서를 박정욱 님과 맞춥니다.
 - PR 1 · PR 3 · PR 4는 fleet 파일을 고치므로 박정욱 님 리뷰를 받습니다. PR 2는 브리지 · 웹 · DB만 고칩니다.
 - 각 PR이 들어갈 때 fleet 개발 요청 문서와 로드맵에 상태를 적습니다(문서 담당은 그 회차 문서).
-- **fleet 개발 요청 16판 (사용자 12-10):** PR 3을 시작하기 전에 "상황 | 제안" 초안으로 씁니다. 담을 것은 확인 대기 Pode의 [다시 투입] 길(5-5의 6번, 요청서 RQ-F1 6단계와 다름), `manager.reinstate`의 교통 결과 확인, 새 입력 넷(`DispatchGate` · `RecoverTrips` · `ResetOrders` · `BasketChecked`), `calls.py` 병합 순서(`feat/s7-dock-front`), F-22 이월입니다. F-22 이월은 같은 판으로 신초희 님(Phody H-10)께도 알립니다. contract 1.8의 `BASKET_CHECK` 한 줄도 이 판에 적습니다.
+- **fleet 개발 요청 16판 (사용자 12-10):** PR 3을 시작하기 전에 "상황 | 제안" 초안으로 씁니다. 담을 것은 확인 대기 Pode의 [다시 투입] 길(5-5의 6번, 요청서 RQ-F1 6단계와 다름), `manager.reinstate`의 교통 결과 확인, 새 입력 넷(`DispatchGate` · `RecoverTrips` · `ResetOrders` · `BasketChecked`), `calls.py` 병합 순서(`feat/s7-dock-front`), F-22 이월입니다. F-22 이월은 같은 판으로 신초희 님(Phody H-10)께도 알립니다. contract 1.8의 `BASKET_CHECK` 한 줄도 이 판에 적습니다. 계획에서 나온 박정욱 님 확인 거리도 함께 적습니다: 배정이 닫히면 열린 WORK 호출을 거둠, 리셋 때 담는 중이던 Pode를 쉼으로 돌림, 사건 `source`를 `fleet_manager`로 씀(RQ-F7 예시는 `fleet`), 모드 전환 멈춤 뒤 한 번 이어서 함, 대역 새 옵션 이름.
 
 ## 7. 시험
 
@@ -185,6 +187,7 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 - 담기가 시작됐는데 DB가 배정됨이던 건은 접수됨으로 되돌려져 다른 Pode가 다시 담을 수 있습니다(① 설계, 사용자 수용). F-18 확인 대기와 [다시 투입]으로 운영 처리합니다.
 - 옛 fleet 프로세스가 남으면 두 fleet이 같은 주문판으로 배정합니다. 브리지는 `STALE_EPOCH` 알림으로만 드러냅니다(12-04 R-5, 박정욱 님 몫).
 - F-18 위치 판정은 실물에서만 제대로 확인됩니다.
+- **C-15 전 모드 전환 (사용자 12-10, 그대로 둠):** 진짜 central은 모드가 바뀌어도 `SYNCING`으로 돌아가지 않아, PR 4만 들어간 상태에서 진짜 central과 모드를 바꾸면 30초 뒤 `MODE_SWITCH_INCOMPLETE`가 나고 배정이 닫힌 채 남습니다. C-15 전까지 모드 전환 시험은 대역으로만 하고, 실물에서는 모드를 바꾼 뒤 fleet을 다시 켭니다.
 - **F-22(범위 밖, 사용자 12-10):** 팔 ERROR 뒤 늦게 온 결과의 `placed_confirmed`는 주문 코어에 오지 않습니다(arm/jobs.py 늦은 결과 길). 마지막 feedback이 0이고 `uncertain`도 비었는데 늦게 1개가 확인되는 경우, 그 건을 다른 Pode에 다시 배정할 수 있습니다. F-22 결정 뒤 따로 다룹니다.
 - `orchestrator.py`가 1000줄을 넘습니다. 되살리기 · 리셋 · 버튼 처리를 새 모듈(`orders/recovery.py`)로 떼는 것은 빌더 판단에 맡깁니다(입력 함수 이름은 4-1 그대로).
 
