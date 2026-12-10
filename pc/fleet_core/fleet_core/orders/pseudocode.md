@@ -12,7 +12,8 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 
 이 문서는 v2.4의 목표 동작이다. 1차는 주문판 처리, 작업대 호출 · 배정, 채우기, 출고 이동, 교환, 끝 상태 · 진행 보고, contract 1.0 팔 보고(일시 중지 · 재시작 · 작업대 막힘 · 늦은 결과 무시), ArmFault 보류(HELD), 서비스 정지를 구현한다.
 2026-12-02(PR-1)에 치움(`on_robot_removed`), 다시 투입(`on_robot_reinstated`), 강제 출고(`on_force_ship`, 팔 고장 보류만)를 더했다. 운반 건 명령(trip command)은 `contract.yaml` 0.9부터 `TripCommand`로 있고, 주문 쪽 입력 `on_trip_command`는 2026-12-08(C-04)에 더했다.
-아직 뼈대인 2차: 격리(`on_robot_isolated`), 늦은 결과의 수량 반영(ArmLate는 무시)(로드맵 #15, D-20). 5장의 해당 부분이다. 치움으로 생긴 Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고는 2026-12-10(C-01 ② · C-02)에 더했다.
+격리(`on_robot_isolated`)와 격리된 로봇의 늦은 결과(`ArmLate`) 수량 반영은 2026-12-10(C-02)에 더했다(5장 "격리" · "늦은 팔 결과"). 치움 · 격리로 생긴 Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고도 같은 날(C-01 ② · C-02) 더했다.
+아직 남은 2차: 격리되지 않은 로봇의 늦은 결과 수량(`ArmLate`는 무시, 늦은 `placed_confirmed`는 F-22).
 - `on_force_ship`은 로봇에 묶인 보류(`ARM_FAULT`)와 로봇에서 떨어진 보류(`_detached`, 치움으로 생긴 `ROBOT_FAULT` 포함)를 받는다. 떨어진 보류에는 끝 보고만 낸다(2026-12-10, C-01 ② · C-02, 5장 "떨어진 보류의 버튼").
 - 2026-12-08(C-04)에 재배정 대기(`_parked`, H-6 · U-02), 운반 건 명령 `on_trip_command`(`force_partial` · `abort_trip`)를 더했다. 5장의 "재배정 대기"와 "운반 건 명령" 줄이다. 재배정 대기 주문은 끝나지 않아 central 주문판에 남지만 `_waiting_orders`에서 빠져 다시 배정되지 않고, 주문판에서 id가 빠지면 `on_order_board`가 지운다(되살린 것은 빼고). fleet을 다시 켜면 브리지 목록(`on_recover`)으로 되살린다(2026-12-10, C-01 ②, 6장).
 
@@ -108,7 +109,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
    - 아니면 asked=`swap`, `ArmSwapCmd(robot, OUTBOUND, last_order_id, take_full=(basket이 FULL), put_empty=True)`.
    - ArmSwapResult(took_full, put_empty_done): asked를 비운 뒤 차례로
      - took_full이고 basket이 `FULL`이면 basket `NONE`, 7단계 보고.
-     - 격리된 로봇이면 아래 "격리"의 되돌리기를 하고 끝낸다.
+     - 격리된 로봇이면 put_empty_done이고 basket이 `NONE`일 때 basket `EMPTY`로 두고, `ArmResetCmd` · `ReleaseCmd` 없이 5장 "격리 뒤 판단"으로 간다.
      - put_empty_done이고 basket이 `NONE`이면 basket `EMPTY`, `ArmResetCmd`, stage `""`, `ReleaseCmd`. 1단계로 간다.
      - 그 밖에는 `ArmFailedCmd(robot)`. 다음 `step`에서 남은 일만 다시 묻는다(이미 뺐으면 take_full=False).
      - 재시도 한도를 넘으면 ArmJobs가 ArmFault를 보낸다(5절).
@@ -135,30 +136,37 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 
 - 이동 실패 재시도: OUTBOUND 호출 실패는 5단계대로 다시 보낸다. 이동 goal 자체의 재시도는 교통 층의 일이다.
 - 로봇 치움 `on_robot_removed(robot)` (운영자의 구역 풀기가 받아들여졌을 때):
-  1. 격리 표시를 지운다. asked가 있으면 `ArmDropCmd(robot, False, 주문 id, bound)`를 내고 asked를 비운다.
+  1. 격리 표시와 이 로봇의 결과를 잃은 작업 기록(`_lost`)을 지운다. asked가 있으면 `ArmDropCmd(robot, False, 주문 id, bound)`를 내고 asked를 비운다.
      기다리던 팔 작업은 버리고, 그때까지 담은 것으로 판단한다.
   2. 주문이 묶여 있고 담은 것 + `uncertain`이 있으면 HELD(`ROBOT_FAULT`, "robot cleared") 보고를 하고 로봇의 주문을 비운다. 다시 배정하지 않는다. 주문은 로봇에서 떨어진 보류(`_detached`)로 품목별 수와 함께 남긴다(로봇에 묶인 보류 `_holds`에서는 뺀다).
   3. 주문이 묶여 있고 담은 것 + `uncertain`이 없으면 `EventOut(INFO, ORDER_REQUEUED, ...)`을 내고 주문을 놓는다. 대기 주문으로 돌아간다.
   4. held, stage `""`, outbound_goal과 OUTBOUND 실패 기록을 지우고 열린 호출을 다시 맞춘다. basket은 그대로 둔다.
 - 격리 `on_robot_isolated(robot, reason)` (교통 층이 주행 고장이나 무응답으로 격리하면 온다. 팔 고장으로는 오지 않는다):
-  1. isolated에 이유를 적는다.
-  2. asked가 비어 있고, 결과를 잃은 팔 작업(ARM_NO_RESULT)이 남아 있으면 그 늦은 결과나 치움을 기다린다.
-     남은 작업으로 치는 것: 이 로봇의 작업이고, 치움으로 버린 것이 아니고, 주문이 묶여 있을 때 잃은 것이고, 그 주문 id와 bound가 지금도 같은 것.
-  3. 교환을 묻는 중이고 주문이 있으면 `ArmStopCmd(robot)`만 내고 교환 답을 기다린다.
+  1. 모르는 로봇이면 끝. 수동 출고 대기를 지우고 isolated에 이유를 적는다.
+  2. 주문이 묶여 있지 않으면 주문을 다시 처리하지 않는다(치움 · 앞선 격리 판단이 이미 처리함, C-02 8번). asked가 있으면 `ArmDropCmd(robot, True, "", bound)`를 내고 asked를 비운 뒤 끝낸다. basket · stage는 그대로 둔다.
+  3. 교환을 묻는 중이면 `ArmStopCmd(robot)`만 내고 교환 답을 기다린다.
   4. 채우기를 묻는 중이면 채우기 결과를 기다린다.
-  5. 그 밖에 asked가 있으면 `ArmDropCmd(robot, True, 주문 id, bound)`를 내고 asked를 비운다.
-  6. 2~4번에서 기다리지 않으면 바로 "격리 뒤 판단"을 한다(asked가 없고 남은 작업도 없을 때 포함).
-- 격리 뒤 판단:
-  - 들어오는 곳과 조건
-    - 격리 중에 4단계 채우기 결과나 6단계 교환 결과가 오면 곧바로 한다.
-    - ArmFault나 늦은 결과 뒤에는 asked가 없고 위 2번의 남은 작업도 없을 때만 한다. 남아 있으면 계속 기다린다.
-      예: 답이 없어 ArmLost 다음 ArmFault가 오면, 그 늦은 결과나 치움을 기다린다.
-  - 주문이 있고 담은 것이 있으면 HELD(`ROBOT_FAULT`, "robot isolated: 이유") 보고를 하고 로봇의 주문을 비운다. 되돌리지 않는다.
-  - 주문이 있고 담은 것이 없으면 ORDER_REQUEUED를 내고 놓는다(예전과 같음).
-  - 그다음 held를 지우고 basket `NONE`, stage `""`, OUTBOUND 기록을 지우고 열린 호출을 다시 맞춘다.
+  5. 그 밖에 asked가 있으면(`paused` · `resume_wait`) `ArmDropCmd(robot, True, 주문 id, bound)`를 내고 asked를 비운다.
+  6. 그다음 "격리 뒤 판단"의 조건을 따진다(조건이 안 맞으면 기다림).
+- 격리 뒤 판단(`_judge_isolated`):
+  - 조건: 격리됐고, asked가 없고, 결과를 잃은 작업(`_lost`) 가운데 이 로봇 · 지금 주문 id · 지금 bound인 것이 없다. 안 맞으면 기다린다.
+  - 들어오는 곳: 격리 입력, 격리된 로봇의 팔 답, 늦은 결과(`ArmLate`). 격리된 로봇의 팔 답은 보통 갈래(성공 · 실패 · `ArmFailedCmd` · `RECOGNITION_SHORT` · HELD 보고)로 가지 않는다.
+    - ArmFillResult(asked `fill`일 때만): placed · uncertain에 더하고 progress와 asked를 비운다.
+    - ArmSwapResult: asked를 비운다. took_full이고 basket이 `FULL`이면 basket `NONE`과 7단계 끝 보고, put_empty_done이고 basket이 `NONE`이면 `EMPTY`. `ArmResetCmd` · `ReleaseCmd`는 내지 않는다.
+    - ArmFault · ArmDeclined: asked를 비운다. held를 두지 않고 HELD 보고도 내지 않는다.
+    - ArmLost: 치움 · 격리로 버린 것(cleared)이면 무시. 아니면 asked를 비우고 잃은 작업으로 적는다(그 늦은 결과를 기다리게 됨).
+    - ArmFillPaused · ArmFillPlaced · ArmFillResumed는 무시한다. 진행(ArmFillProgress)은 보통 길이다.
+  - 주문이 있으면 progress를 placed로 옮긴 뒤
+    - 그 id가 이미 로봇에서 떨어진 보류(`_detached`, 답을 기다리는 버튼 보고 포함)면 보고를 다시 내지 않는다.
+    - 이미 로봇에 묶인 보류(`_holds`, `ARM_FAULT`)면 담은 수와 상관없이 사유만 바꾼다: `_holds`에서 빼 떨어진 보류(`ROBOT_FAULT`)로 옮기고 HELD(`ROBOT_FAULT`, "robot isolated: 이유", missing = 주문 − 담음) 보고.
+    - 아니고 담은 것 + `uncertain`이 있으면 같은 HELD 보고와 떨어진 보류. 되돌리지 않는다.
+    - 아니면 `EventOut(INFO, ORDER_REQUEUED, "id: robot was isolated (이유)", robot)`, 확정된 뺀 수가 있으면 `_carry_missing`에 두고 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`. 대기 주문으로 돌아간다.
+    - 로봇의 주문을 비운다.
+  - 주문 유무와 상관없이 held를 지우고 basket `NONE`, stage `""`, OUTBOUND 기록을 지우고 열린 호출을 다시 맞춘다.
+  - 격리된 로봇은 묶을 자격이 없고(`_can_bind`) 빈 바구니를 받으러 가지도 않는다(1단계). 묶인 보류의 `on_force_ship`도 `NOT_HELD`다. [다시 투입]으로 풀린다.
 - 팔 고장 ArmFault(robot, kind, server, reason) (ArmJobs가 재시도 한도를 넘거나 답이 없을 때 보낸다):
   - 교통 층에는 알리지 않는다. 그래서 Pode는 격리되지 않고 사용 가능 상태로 작업대 구역을 잡고 있다.
-  - asked를 비운다. 이미 격리된 로봇이면 "격리 뒤 판단"의 조건을 따진다(남은 작업이 있으면 기다린다).
+  - asked를 비운다. 이미 격리된 로봇이면 held 없이 "격리 뒤 판단"의 조건을 따진다(남은 작업이 있으면 기다린다).
   - 아니면 held = `ARM_FAULT`. 주문이 있으면 HELD(`ARM_FAULT`, reason) 보고를 한다. 주문은 로봇에 묶인 채로 둔다.
   - 출고 보고 뒤 빈 바구니를 넣다가 고장 나면 주문이 없으므로 Pode만 붙잡는다.
 - 강제 출고 `on_force_ship(order_id) -> (accepted, reason)` (운영자가 `/fleet/force_ship`을 부르면 manager를 거쳐 온다):
@@ -209,14 +217,13 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 - 다시 투입 `on_robot_reinstated(robot, basket)`: 로봇 기록을 새로 만들고 basket(`EMPTY` 또는 `NONE`)을 넣는다.
   `ArmResetCmd(robot, forget=True)`. basket이 `NONE`이면 1단계대로 빈 바구니를 받으러 간다.
 - 늦은 팔 결과:
-  1. ArmLost가 오면 goal id별로 잃은 작업을 적는다(로봇, 서버, 종류, 주문 id, bound, 치움 여부, 격리 여부).
-     치움에서 온 것이 아니면 asked를 비우고 지금 주문과 bound를 적는다.
-  2. ArmLate(goal id, 종류)가 오면 같은 종류의 잃은 작업을 한 번만 꺼낸다. 없으면 무시한다.
-     치움에서 온 작업이고 팔이 아무것도 안 했으면 조용히 끝낸다.
-  3. 아니면 `EventOut(WARN, ARM_LATE_RESULT, ...)`. 주문 id와 bound가 지금도 같으면
-     채우기는 placed에 더하고 missing을 다시 계산한다. 교환은 took_full이고 basket이 `FULL`일 때 basket을 `EMPTY`(빈 바구니도 놓음) 또는 `NONE`으로 두고 7단계 보고를 한다.
-     격리된 로봇이면 그 뒤 "격리 뒤 판단"의 조건을 따진다(asked가 없고 남은 작업도 없을 때만 판단).
-  4. 늦은 결과로는 `ReleaseCmd`를 내지 않는다. 주문이 이미 다른 로봇으로 돌아갔으면 두 번 채우거나 내보낼 수 있다는 경고만 낸다.
+  1. 치움 · 격리로 버린 것(cleared)이 아닌 ArmLost가 주문이 묶인 로봇에 오면 goal id별로 잃은 작업을 적는다(`_lost[goal] = (로봇, 주문 id, bound)`). asked는 위 ArmLost 줄대로 비운다.
+     로봇 치움 · 다시 투입은 그 로봇 것을, 리셋은 전부를 지운다.
+  2. ArmLate(goal id, 종류)가 오면 그 잃은 작업을 한 번만 꺼낸다. 없으면 무시한다.
+  3. 로봇이 격리되지 않았으면 꺼내기만 하고 무시한다(수량 반영 없음, F-22 범위 밖).
+  4. 격리됐고 주문 id와 bound가 지금도 같으면 채우기는 placed · uncertain에 더한다. 교환은 took_full이고 basket이 `FULL`일 때 7단계 끝 보고를 하고 basket을 `EMPTY`(빈 바구니도 놓음) 또는 `NONE`으로 둔다.
+     그다음 `EventOut(WARN, ARM_LATE_RESULT, ...)`을 내고 "격리 뒤 판단"의 조건을 따진다. 주문 id나 bound가 다르면 무시한다.
+  5. 늦은 결과로는 `ReleaseCmd`를 내지 않는다.
 
 ## 6. 재시작 · 모드 전환 복구
 
@@ -234,7 +241,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 - 되살린 보류 · 재배정 대기의 수명: `on_order_board`의 주문판 정리와 뗀다. 주문판이 늦거나 한 번 비어 와도 `_revived`에 있는 id는 `_detached` · `_parked`에서 지우지 않는다(지우면 다시 들어올 때 새 주문으로 다른 Pode에 묶임). 푸는 때는 5장 "떨어진 보류의 버튼"의 풀리는 때(`APPLIED` · `DUPLICATE`만, `LATE_REPORT`면 유지)와, 재배정 대기를 꺼내는 `resume_fill` · `abort_trip`이다. 꺼낼 때 `_revived`에서도 뺀다.
 - 되살린 보류 조회 `has_revived_hold(robot)`: `_revived`에 있는 `_detached` 가운데 원래 로봇이 `robot`인 것이 있는지. 매니저의 [다시 투입] 검사가 쓴다.
 - 바구니 확인 `on_basket_checked(robot, basket)`(`BasketChecked`): 확인 대기 Pode의 [다시 투입] 안에서 매니저가 부른다. 아는 로봇이고 basket이 `EMPTY` · `NONE`이면 `rec.basket`에 넣는다. 그 밖은 무시. 출력 없음(`NONE`이면 다음 `step`이 1단계대로 빈 바구니를 받으러 감).
-- 리셋 `on_reset()`(`ResetOrders`, 모드 전환): `_holds` · `_detached` · `_revived` · `_parked` · 최종 집합 · `_last_final` · `_carry_missing`을 비운다. 로봇마다 묶인 주문 · held · asked를 비우고 stage가 FILLING이면 `""`로 돌린다. basket · bound · SWAPPING · outbound_goal · 수동 출고(`_manual`) · 주문판은 둔다. 새 DB의 값은 뒤이은 `on_recover`가 다시 채운다. 끝에 호출을 다시 맞춘다.
+- 리셋 `on_reset()`(`ResetOrders`, 모드 전환): `_holds` · `_detached` · `_revived` · `_parked` · 최종 집합 · `_last_final` · `_carry_missing` · 결과를 잃은 작업(`_lost`)을 비운다. 로봇마다 묶인 주문 · held · asked를 비우고 stage가 FILLING이면 `""`로 돌린다. basket · bound · SWAPPING · outbound_goal · 수동 출고(`_manual`) · 주문판은 둔다. 새 DB의 값은 뒤이은 `on_recover`가 다시 채운다. 끝에 호출을 다시 맞춘다.
 
 ## 7. 구현 확인
 

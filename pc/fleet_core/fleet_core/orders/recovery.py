@@ -49,8 +49,8 @@ class OrderRecovery:
     """OrderOrchestrator의 복구 쪽 입력을 모으는 믹스인.
 
     쓰는 OrderOrchestrator 칸: `_detached` · `_revived` · `_final` · `_carry_missing` · `_holds` ·
-    `_parked` · `_last_final` · `_board` · `_robots` · `_out` · `shipped`, 함수 `_remaining_of` ·
-    `_report_received` · `_match_calls`.
+    `_parked` · `_lost` · `_last_final` · `_board` · `_robots` · `_out` · `shipped`, 함수
+    `_remaining_of` · `_report_received` · `_match_calls`.
     """
 
     # ---- 재시작 · 모드 전환 복구 입력 (설계 4-1, 5-2 2 · 3번) ----
@@ -112,6 +112,7 @@ class OrderRecovery:
         self._final.clear()
         self._last_final.clear()
         self._carry_missing.clear()
+        self._lost.clear()
         for rec in self._robots.values():
             rec.order = None
             rec.held = rec.asked = ""
