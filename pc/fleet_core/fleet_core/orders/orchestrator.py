@@ -734,6 +734,7 @@ class OrderOrchestrator:
         if robot not in self._robots:
             return
         self._manual.pop(robot, None)
+        # _last_final은 일부러 지우지 않는다: 승인 전 끝 보고는 승인될 때까지 report_queue가 다시 보낸다.
         # pseudocode 5장: 기록을 새로 만든다. bound는 이어 가야 치우기 전 묶음의 늦은 결과가
         # 새 묶음과 헷갈리지 않는다.
         old = self._robots[robot]
@@ -790,7 +791,7 @@ class OrderOrchestrator:
 
         어느 값이든 승인이다(APPLIED · DUPLICATE · LATE_REPORT). 수동 출고를 기다리던 Pode면 비우고
         ManualShipReleaseCmd를 한 번 낸다.
-        낼 수 있는 출력: ManualShipReleaseCmd, DispatchCmd.
+        낼 수 있는 출력: ManualShipReleaseCmd, DispatchCmd, CancelDispatchCmd(_match_calls가 열린 호출을 맞출 때).
         """
         for last in self._last_final.values():
             if last.order_id == order_id:
@@ -978,7 +979,11 @@ class OrderOrchestrator:
         """묶을 자격(설계 4.3): 주문이 없고, held가 아니고, 쉬는 중(stage "")이고, 바구니가 비어
         있다."""
         return (rec.order is None and rec.held == "" and rec.stage == ""
-                and rec.basket == EMPTY)
+                and rec.basket == EMPTY and not self._is_manual(rec))
+
+    def _is_manual(self, rec) -> bool:
+        """수동 출고 승인을 기다리는 로봇의 기록인지(C-05). 기다리는 동안은 새 주문을 묶지 않는다."""
+        return any(self._robots[r] is rec for r in self._manual)
 
     def _bind(self, robot, order) -> None:
         """대기 주문 하나를 로봇에 묶고 알린다(설계 4.3, pseudocode 2단계)."""
