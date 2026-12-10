@@ -40,10 +40,12 @@ def share(package: str) -> Path:
     return Path(get_package_share_directory(package))
 
 
-def bridge_args(ns: str) -> tuple[list[str], list[tuple[str, str]]]:
-    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다)."""
+def bridge_args(ns: str, near_filter: bool = False) -> tuple[list[str], list[tuple[str, str]]]:
+    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다).
+    near_filter면 라이다를 /<ns>/scan_gz로 내고 lidar_near_filter()가 /<ns>/scan을 낸다."""
     pairs = [
-        ("scan", "scan", "sensor_msgs/msg/LaserScan", "[", "gz.msgs.LaserScan"),
+        ("scan", "scan_gz" if near_filter else "scan", "sensor_msgs/msg/LaserScan", "[",
+         "gz.msgs.LaserScan"),
         ("odom", "odom", "nav_msgs/msg/Odometry", "[", "gz.msgs.Odometry"),
         ("tf", "tf", "tf2_msgs/msg/TFMessage", "[", "gz.msgs.Pose_V"),
         ("joint_states", "joint_states", "sensor_msgs/msg/JointState", "[", "gz.msgs.Model"),
@@ -78,16 +80,22 @@ def world(gui: bool, world_file: str) -> list:
     return actions
 
 
-def bridge(robots) -> Node:
+def bridge(robots, near_filter: bool = False) -> Node:
     """Gazebo 시계와 모든 로봇의 토픽을 잇는 브리지 프로세스 하나. /clock은 한 번만 넣는다."""
     args, remaps = ["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"], []
     for ns in robots:
-        robot_args, robot_remaps = bridge_args(ns)
+        robot_args, robot_remaps = bridge_args(ns, near_filter)
         args += robot_args
         remaps += robot_remaps
     return Node(package="ros_gz_bridge", executable="parameter_bridge", name="gz_bridge",
                 output="screen", arguments=args, remappings=remaps,
                 parameters=[{"use_sim_time": True}])
+
+
+def lidar_near_filter(ns: str) -> Node:
+    """시뮬 전용: /<ns>/scan_gz의 근거리 값을 실물처럼 바꿔 /<ns>/scan으로 낸다."""
+    return Node(package="fleet_gz_sim", executable="lidar_near_filter", name="lidar_near_filter",
+                namespace=ns, output="screen", parameters=[{"use_sim_time": True}])
 
 
 def _rviz_config(ns: str) -> str:
