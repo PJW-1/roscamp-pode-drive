@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from fleet_core.common.commands import ZoneView
-from fleet_core.traffic.mission import _COMM_REASON, NO_FAULT, OUT_OF_SERVICE
+from fleet_core.traffic.mission import _COMM_REASON, BASKET_CHECK, NO_FAULT, OUT_OF_SERVICE
 
 
 class ZoneViews:
@@ -73,7 +73,8 @@ class ZoneViews:
         return {
             "fsm_state": m.report.robot_state,
             "fault": m.health.fault or m.health.comm or NO_FAULT,
-            "fault_reason": m.health.fault_reason or _COMM_REASON.get(m.health.comm, ""),
+            "fault_reason": (m.health.fault_reason or _COMM_REASON.get(m.health.comm, "")
+                             or (BASKET_CHECK if m.basket_check else "")),
             "wait_zone": m.watch.wait.key[0] if m.watch.wait.key else "",
             "wait_robots": tuple(sorted({name for group in blockers.values() for name in group})),
             "battery": m.report.battery, "x": m.x, "y": m.y, "yaw": m.yaw,

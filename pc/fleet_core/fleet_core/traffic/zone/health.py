@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fleet_core.common.commands import DispatchResult
 from fleet_core.common.validate import checked, clear_problem, text
-from fleet_core.traffic.mission import COMM_LOST, LOCALIZING, OUT_OF_SERVICE, RECOVERING
+from fleet_core.traffic.mission import BASKET_CHECK_MOVING, COMM_LOST, LOCALIZING, OUT_OF_SERVICE, RECOVERING
 
 from .robots import Report, Robot
 
@@ -118,6 +118,18 @@ class Health:
         held = self.grants.held_by(robot)
         if held:
             return f"{robot} still holds {list(held)}, confirm_clear them first"
+        return ""
+
+    def basket_check_refusal(self, robot) -> str:
+        """바구니 확인 대기 길로 다시 투입할 수 없는 까닭. 풀 수 있으면 빈 글."""
+        m = self._robots.get(robot)
+        if m is None or not m.basket_check:
+            return f"{robot} is not waiting for a basket check"
+        fault = m.health.fault
+        if fault:
+            return f"{robot} is {fault}, clear it first"
+        if m.goal is not None:
+            return f"{robot} {BASKET_CHECK_MOVING}"
         return ""
 
     def reinstate(self, robot) -> bool:

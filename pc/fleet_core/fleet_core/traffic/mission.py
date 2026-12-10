@@ -19,6 +19,8 @@ COMM_LOST = "COMM_LOST"
 RECOVERING = "RECOVERING"
 PLACEMENT_CONFLICT = "PLACEMENT_CONFLICT"
 NO_FAULT = "NONE"
+BASKET_CHECK = "BASKET_CHECK"  # 바구니 확인 대기 표시의 fault_reason 값 (C-01 F-18)
+BASKET_CHECK_MOVING = "is moving"  # basket_check_refusal 문장 꼬리: 움직이는 중이라 거절 (NOT_STOPPED로 가름)
 # ---- 로봇이 보고하는 주행 상태와 묶음 ----
 SELF_RECOVERING = "RECOVERING"
 ON_A_GOAL = ("MOVING", "DOCKING", SELF_RECOVERING)

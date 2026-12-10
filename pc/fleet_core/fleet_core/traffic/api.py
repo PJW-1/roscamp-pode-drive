@@ -92,6 +92,12 @@ class TrafficApi(Protocol):
     def set_manual_hold(self, robot, held: bool) -> bool:
         """수동 출고 승인을 기다리는 Pode를 붙잡는다(새 goal · order 늘리기 · 새 호출 · 비키기에서 뺌). 바뀌었으면 True."""
 
+    def set_basket_check(self, robot, on: bool) -> None:
+        """재시작 뒤 바구니 확인 대기 표시를 켜고 끈다. 새 호출만 받지 않고 길 · 목표 · 점유는 그대로. 모르는 로봇은 무시."""
+
+    def basket_check_refusal(self, robot) -> str:
+        """확인 대기 길로 다시 투입할 수 없는 까닭(표시 없음 · 고장 · 움직이는 중). 풀 수 있으면 빈 글."""
+
     def end_manual_hold(self, robot) -> None:
         """붙잡기를 끄고, 출고 배차가 있으면 CANCELED로 거두고, 스테이션 붙잡기를 푼다. 이후 보통 흐름이 대기 자리로 보낸다."""
 
