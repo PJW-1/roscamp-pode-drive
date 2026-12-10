@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # 12-10 FollowWall 목표 틈 비교 Gazebo 판(계획서 docs/follow_wall_gap4_plan_2026-12-10.md 4 · 5절), headless.
 # 칸 O(지금 목표 3 cm, 띠 2~4 cm)와 N(새 목표 4 cm, 띠 3~5 cm)을 O N N O O N N O O N 순서로 돈다.
+# --corner: 계획서 8절 판. 칸 O(모서리 0)와 N2(새 목표 4 cm + 벽-벽 안쪽 모서리 원호 0.12 m)를
+#   O N2 N2 O O N2 N2 O O N2 순서로, 기준은 criteria_gap4_corner.json(8.4절), 기본 폴더 ~/gz_runs/fw_gap4_corner_1211.
 # 두 칸 모두 청소 로봇 혼자, FollowWall + amcl 후보, 라이다 근거리 필터 켬. 다른 것은 같다.
-# 사용: run_gap4.sh [번호...]  (번호 1~10, 비면 모두). 집 PC에서는 B · R · DOMAIN을 바꾼다.
+# 사용: run_gap4.sh [--corner] [번호...]  (번호 1~10, 비면 모두). B · R · DOMAIN(기본 44)을 바꿀 수 있다.
 # 잠금 둘(무거운 작업, gz.lock)을 비어 있을 때만 잡고(-n), 판을 다 돌 때까지 쥔다.
 # 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discard_<시각>으로 옮기고 다시 돈다(두 번까지, 세 번째도 못 채우면 멈춤).
 # 접촉이나 메모리 멈춤이 난 판은 실시간 비와 상관없이 남긴다.
@@ -14,12 +16,22 @@ HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 HEAVY=${HEAVY:-$HOME/ros2camp/.heavy_run.lock}
 GZLOCK=${GZLOCK:-$HOME/ros2camp/academy_1207_pm/gz.lock}
-R=${R:-$HOME/gz_runs/fw_gap4_1210}
 B=${B:-$HOME/gg_build/fw-gap4-1210}
-DOMAIN=${DOMAIN:-61}
+# 도메인 44: pc/central 시험의 57 ~ 66, 다른 창의 31 ~ 36 · 39 · 41 · 43 · 100 ~ 125, 메인 Gazebo 85 · 86 · 94 · 95 밖
+DOMAIN=${DOMAIN:-44}
 SCEN=$HERE/gz_v7_cleaner_solo.yaml
-ORDER=(O N N O O N N O O N)
-CRIT=$HERE/criteria_gap4.json
+if [ "$1" = --corner ]; then
+  shift
+  ORDER=(O N2 N2 O O N2 N2 O O N2)
+  CRIT=$HERE/criteria_gap4_corner.json
+  AN=(python3 "$HERE/analyze_gap4.py" --corner)
+  R=${R:-$HOME/gz_runs/fw_gap4_corner_1211}
+else
+  ORDER=(O N N O O N N O O N)
+  CRIT=$HERE/criteria_gap4.json
+  AN=(python3 "$HERE/analyze_gap4.py")
+  R=${R:-$HOME/gz_runs/fw_gap4_1210}
+fi
 lpid=""; bpid=""
 # shellcheck source=run_lib.sh
 source "$HERE/run_lib.sh"
@@ -41,7 +53,9 @@ mkdir -p "$R"
 CRIT_SNAP=$R/criteria_used_$(date +%H%M%S).json
 snapshot_criteria "$W" "$CRIT" "$CRIT_SNAP" || exit 2
 read_criteria "$CRIT_SNAP" || { echo "cannot read criteria from $CRIT_SNAP"; exit 2; }
-CRIT_LINE="criteria sha256 $CRIT_SHA: mem_min_mb $C_MEM_MIN_MB, watch_interval_s $C_WATCH_INTERVAL_S, run_timeout_min $C_RUN_TIMEOUT_MIN, rtf_retries $C_RTF_RETRIES, gap O $C_GAP_O N $C_GAP_N"
+# 판 순서는 기준 파일의 것과 같아야 한다(12-10 파일은 order 키가 없어 5.2절 순서)
+[ "${ORDER[*]}" = "$C_ORDER" ] || { echo "run order ${ORDER[*]} differs from the criteria order $C_ORDER"; exit 2; }
+CRIT_LINE="criteria $(basename "$CRIT") sha256 $CRIT_SHA: mem_min_mb $C_MEM_MIN_MB, watch_interval_s $C_WATCH_INTERVAL_S, run_timeout_min $C_RUN_TIMEOUT_MIN, rtf_retries $C_RTF_RETRIES, gap O $C_GAP_O $C_CELL_N $C_GAP_N, corner O $C_CORNER_O $C_CELL_N $C_CORNER_N"
 echo "$CRIT_LINE"
 
 if [ "${LOCKS_INHERITED:-0}" = 1 ]; then
@@ -61,28 +75,29 @@ if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then echo "gz sim already runnin
 
 mkdir -p "$R"
 set +u
-source /opt/ros/jazzy/setup.bash
-source "$HOME/pinky_pro/install/local_setup.bash"
-source "$HOME/ros2_ws/install/local_setup.bash"
+# 학원 PC · 집 PC의 겹쳐 쓰는 설치(env_gap4.sh, run_lib.sh가 source)
+source_deps || { echo "cannot source the ROS environment"; exit 1; }
 source "$B/install/local_setup.bash"
 export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 export GZ_PARTITION=fleet_gz_$DOMAIN GZ_IP=127.0.0.1
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS LIBGL_ALWAYS_SOFTWARE
-[ "$(cat "$B/built_commit.txt")" = "$(git -C "$W" rev-parse HEAD)" ] && [ ! -s "$B/built_dirty.txt" ] \
-  || { echo "build $B is not HEAD $(git -C "$W" rev-parse --short HEAD) (or was dirty); rebuild first"; exit 1; }
-{ echo "code $(git -C "$W" rev-parse HEAD)"; echo "built $(cat "$B/built_commit.txt")"; echo "$CRIT_LINE"; } > "$R/code_$(date +%H%M%S).txt"
+[ "$(cat "$B/built_commit.txt")" = "$(rgit "$W" rev-parse HEAD)" ] && [ ! -s "$B/built_dirty.txt" ] \
+  || { echo "build $B is not HEAD $(rgit "$W" rev-parse --short HEAD) (or was dirty); rebuild first"; exit 1; }
+{ echo "code $(rgit "$W" rev-parse HEAD)"; echo "built $(cat "$B/built_commit.txt")"; echo "$CRIT_LINE"; } > "$R/code_$(date +%H%M%S).txt"
 
-one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
+one() {  # $1 = 판 폴더 이름, $2 = 칸(O | N · N2)
   out=$R/$1
   mkdir -p "$out"
   cd "$out" || return 1
-  # 관제 설정: 기본 파일에서 clean_edge_every 1, N 칸은 clean_edge_gap_m 0.04
-  gap=$C_GAP_O; opts="amcl"
-  [ "$2" = N ] && { gap=$C_GAP_N; opts="amcl gap4"; }
+  # 관제 설정: 기본 파일에서 clean_edge_every 1, 판정 칸은 clean_edge_gap_m 0.04(N2는 모서리 원호 0.12도)
+  gap=$C_GAP_O; corner=$C_CORNER_O; opts="amcl"
+  [ "$2" = "$C_CELL_N" ] && { gap=$C_GAP_N; corner=$C_CORNER_N; opts="amcl gap4"; }
   sed -e 's/^clean_edge_every: 0 /clean_edge_every: 1 /' -e "s/^clean_edge_gap_m: 0.03 /clean_edge_gap_m: $gap /" \
+    -e "s/^clean_edge_corner_radius_m: 0 /clean_edge_corner_radius_m: $corner /" \
     "$W/pc/fleet_core/fleet_core/data/fleet_params.yaml" > "$out/fleet_params.yaml"
   grep -q '^clean_edge_every: 1 ' "$out/fleet_params.yaml" && grep -q "^clean_edge_gap_m: $gap " "$out/fleet_params.yaml" \
+    && grep -qF "clean_edge_corner_radius_m: $corner " "$out/fleet_params.yaml" \
     || { echo "[$1] params copy failed"; return 1; }
   t0=$(date +%s)
   args=(layout:=v7 scenario:="$SCEN" sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none
@@ -124,13 +139,13 @@ stop_all() {  # $1 = 까닭. 다음 호출도 새 판을 시작하지 않게 표
   finish 6
 }
 finish() {  # $1 = 끝 코드. 어느 길로 끝나든 판정을 다시 쓴다
-  python3 "$HERE/analyze_gap4.py" judge "$R/analysis.jsonl" > "$R/judge.json" 2>> "$R/analyze.err"
+  "${AN[@]}" judge "$R/analysis.jsonl" > "$R/judge.json" 2>> "$R/analyze.err"
   echo "all done rc $1 $(date -Is)" | tee -a "$R/runs.txt"
   exit "$1"
 }
 # 앞선 호출의 일찍 멈춤을 이어받는다: 접촉 등으로 모두 멈췄으면 새 판을 시작하지 않는다
 skip_o=0
-prev=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl") || { echo "cannot read $R/analysis.jsonl; stop"; finish 3; }
+prev=$("${AN[@]}" stop "$R/analysis.jsonl") || { echo "cannot read $R/analysis.jsonl; stop"; finish 3; }
 case $prev in
   all) echo "earlier runs stopped all (5.4); not starting new runs"; finish 3 ;;
   O) skip_o=1 ;;
@@ -146,7 +161,7 @@ for n in "${picks[@]}"; do
     if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then stop_all "gz sim running before $name"; fi
     one "$name" "$cell"; orc=$?
     [ "$orc" != 8 ] || stop_all "leftover process groups after $name"
-    row=$(python3 "$HERE/analyze_gap4.py" run "$R/$name" 2>> "$R/analyze.err")
+    row=$("${AN[@]}" run "$R/$name" 2>> "$R/analyze.err")
     # 셈이 깨지면 판을 더 돌지 않는다(같은 판을 버리고 다시 돌지 않게)
     [ -n "$row" ] || { echo "$name ANALYZE FAILED, stopping (see analyze.err) $(date -Is)" | tee -a "$R/runs.txt"; finish 4; }
     rtf=$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(r.get("rtf"))' "$row" 2>/dev/null)
@@ -155,7 +170,7 @@ for n in "${picks[@]}"; do
     [ "$rsha" = "$CRIT_SHA" ] || stop_all "analysis of $name used other criteria ($rsha)"
     echo "$name try $try rtf $rtf | $(grep 'launch exit' "$R/$name/run_meta.txt")" | tee -a "$R/runs.txt"
     # 접촉 · 메모리 멈춤 · 감시 멈춤 판은 실시간 비가 낮아도 버리지 않는다
-    if [ "$(python3 "$HERE/analyze_gap4.py" disposition "$row")" = keep ]; then
+    if [ "$("${AN[@]}" disposition "$row")" = keep ]; then
       echo "$row" >> "$R/analysis.jsonl"; kept=1; break
     fi
     # 감시 없이 돈 판은 버리지 않는다(위에서 keep). 여기 오면 안 되지만, 와도 다시 돌지 않는다
@@ -167,7 +182,7 @@ for n in "${picks[@]}"; do
   [ $kept = 1 ] || { echo "$name NO VALID RUN after $((C_RTF_RETRIES + 1)) tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; finish 5; }
   # 감시가 죽은 판 뒤에는 남은 판을 돌지 않는다
   [ "$orc" != 7 ] || stop_all "watcher died in $name (WATCHSTOP)"
-  verdict=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl") \
+  verdict=$("${AN[@]}" stop "$R/analysis.jsonl") \
     || { echo "STOP: cannot read analysis.jsonl after $name" | tee -a "$R/runs.txt"; finish 4; }
   case $verdict in
     all) echo "STOP all after $name (5.4) $(date -Is)" | tee -a "$R/runs.txt"; break ;;

@@ -1,0 +1,133 @@
+"""env_gap4.sh: 학원 PC · 집 PC의 ROS 환경 읽기, 윈도에서 만든 작업 트리의 git, 판 도구의 도메인 기본값."""
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+ENV = HERE / "env_gap4.sh"
+JAZZY = Path("/opt/ros/jazzy/setup.bash").exists()
+
+
+def sh(script: str, env=None) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", "-c", f'source "{ENV}"\n{script}'], env=env or dict(os.environ),
+                          capture_output=True, text=True, timeout=120)
+
+
+# ---- source_deps: 학원 PC 경로가 있으면 그것(예전 그대로), 없으면 집 PC 경로 ----
+def _home(tmp_path: Path, academy: bool, home: bool, ros2_ws: bool = True) -> Path:
+    h = tmp_path / "home"
+    files = []
+    if academy:
+        files.append("pinky_pro/install/local_setup.bash")
+        if ros2_ws:
+            files.append("ros2_ws/install/local_setup.bash")
+    if home:
+        files += ["ros2_deps_ws/install/setup.bash", "pinky_deps_ws/install/local_setup.bash"]
+        (h / "ort_probe/x/opt/ros/jazzy").mkdir(parents=True)
+    for f in files:
+        p = h / f
+        p.parent.mkdir(parents=True, exist_ok=True)
+        # 읽힌 파일을 SOURCED에 남긴다
+        p.write_text(f'SOURCED="$SOURCED {f.split("/")[0]}"\n', encoding="utf-8")
+    h.mkdir(exist_ok=True)
+    return h
+
+
+def _deps(home: Path) -> subprocess.CompletedProcess:
+    return sh('SOURCED=""; set +u; source_deps; rc=$?; echo "rc=$rc sourced=$SOURCED"; echo "ament=$AMENT_PREFIX_PATH"',
+              env=dict(os.environ, HOME=str(home)))
+
+
+@pytest.mark.skipif(not JAZZY, reason="ROS 2 Jazzy 없음")
+def test_the_academy_overlays_are_used_when_present(tmp_path):
+    home = _home(tmp_path, academy=True, home=True)
+    r = _deps(home)
+    assert "rc=0 sourced= pinky_pro ros2_ws" in r.stdout, r.stdout + r.stderr
+    assert f"{home}/ort_probe" not in r.stdout
+
+
+@pytest.mark.skipif(not JAZZY, reason="ROS 2 Jazzy 없음")
+def test_the_home_overlays_are_used_without_the_academy_ones(tmp_path):
+    home = _home(tmp_path, academy=False, home=True)
+    r = _deps(home)
+    assert "rc=0 sourced= ros2_deps_ws pinky_deps_ws" in r.stdout, r.stdout + r.stderr
+    assert f"ament={home}/ort_probe/x/opt/ros/jazzy:" in r.stdout
+
+
+@pytest.mark.skipif(not JAZZY, reason="ROS 2 Jazzy 없음")
+@pytest.mark.parametrize("academy, home, ros2_ws", [(True, False, False), (False, False, True)])
+def test_missing_overlays_fail(tmp_path, academy, home, ros2_ws):
+    r = _deps(_home(tmp_path, academy=academy, home=home, ros2_ws=ros2_ws))
+    assert "rc=0" not in r.stdout, r.stdout
+
+
+def test_no_script_sources_the_academy_paths_directly():
+    for name in ("build_gap4.sh", "headless_gap4.sh", "run_gap4.sh", "chain_gap4.sh"):
+        text = (HERE / name).read_text(encoding="utf-8")
+        assert "pinky_pro/install" not in text and "ros2_ws/install" not in text, name
+        assert "source_deps" in text, name
+
+
+# ---- rgit: 윈도에서 만든 작업 트리(.git 파일의 gitdir가 X:/...)도 읽는다 ----
+def test_wsl_gitdir_maps_a_windows_gitdir(tmp_path):
+    wt, mnt = tmp_path / "wt", tmp_path / "mnt"
+    wt.mkdir()
+    (mnt / "c").mkdir(parents=True)
+    (wt / ".git").write_text("gitdir: C:/Users/u/repo/.git/worktrees/wt\r\n", encoding="utf-8")
+    r = sh(f'wsl_gitdir "{wt}" "{mnt}"')
+    assert r.returncode == 0 and r.stdout.strip() == f"{mnt}/c/Users/u/repo/.git/worktrees/wt"
+    (wt / ".git").write_text("gitdir: /home/u/repo/.git/worktrees/wt\n", encoding="utf-8")
+    assert sh(f'wsl_gitdir "{wt}" "{mnt}"').returncode != 0
+    (wt / ".git").write_text("gitdir: D:/x\n", encoding="utf-8")
+    assert sh(f'wsl_gitdir "{wt}" "{mnt}"').returncode != 0  # /mnt/d 없음
+    (wt / ".git").unlink()
+    (wt / ".git").mkdir()
+    assert sh(f'wsl_gitdir "{wt}" "{mnt}"').returncode != 0
+
+
+def _git(*args, cwd=None):
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    return subprocess.run([*g, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_rgit_reads_a_worktree_whose_gitdir_is_a_windows_path(tmp_path):
+    repo = tmp_path / "repo"
+    _git("init", "-q", str(repo))
+    (repo / "a.txt").write_text("a\n")
+    _git("-C", str(repo), "add", "a.txt")
+    _git("-C", str(repo), "commit", "-qm", "a")
+    wt = tmp_path / "wt"
+    _git("-C", str(repo), "worktree", "add", "-q", str(wt))
+    head = _git("-C", str(wt), "rev-parse", "HEAD")
+    # 윈도 git이 쓴 꼴로 바꾼다: gitdir: Z:/<절대 경로>, 드라이브 z는 / 를 가리키게
+    real = (wt / ".git").read_text().split("gitdir: ", 1)[1].strip()
+    (wt / ".git").write_text(f"gitdir: Z:{real}\n")
+    mnt = tmp_path / "mnt"
+    mnt.mkdir()
+    (mnt / "z").symlink_to("/")
+    env = dict(os.environ, RGIT_MNT=str(mnt))
+    r = sh(f'rgit "{wt}" rev-parse HEAD', env=env)
+    assert r.returncode == 0 and r.stdout.strip() == head, r.stdout + r.stderr
+    r = sh(f'rgit "{wt}" status --porcelain', env=env)
+    assert r.returncode == 0 and r.stdout == ""
+    # 보통 작업 트리는 git -C 그대로
+    assert sh(f'rgit "{repo}" rev-parse HEAD').stdout.strip() == head
+
+
+# ---- 도메인 기본값: 헤드리스 · 단위 시험 38, Gazebo 44(pc/central 시험의 57 ~ 66, 다른 창의 31 ~ 36 · 39 · 41 · 43 밖) ----
+def test_domain_defaults_stay_off_the_busy_ones():
+    head = (HERE / "headless_gap4.sh").read_text(encoding="utf-8")
+    run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    assert "DOMAIN=${DOMAIN:-38}" in head
+    assert "DOMAIN=${DOMAIN:-44}" in run
+    assert "ROS_DOMAIN_ID=38" in chain
+    busy = {*range(31, 37), 39, 41, 43, *range(50, 67), 85, 86, 94, 95, *range(100, 126)}
+    for text in (head, run, chain):
+        for m in re.findall(r"DOMAIN(?:_ID)?=\$\{DOMAIN:-(\d+)\}|ROS_DOMAIN_ID=(\d+)", text):
+            for v in m:
+                assert not v or int(v) not in busy, v

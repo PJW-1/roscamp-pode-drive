@@ -37,9 +37,15 @@ def _run(tmp_path: Path, colcon_rc: int, before: str | None = None, overlays=Tru
     return rc, b
 
 
+def _rgit(*args: str) -> str:
+    """빌드 스크립트와 같은 길(env_gap4.sh의 rgit)로 작업 트리의 git을 읽는다(윈도에서 만든 작업 트리도)."""
+    cmd = f'source "{HERE / "env_gap4.sh"}"\nrgit "$0" "$@"'
+    return subprocess.run(["bash", "-c", cmd, str(REPO), *args], capture_output=True, text=True,
+                          check=True).stdout
+
+
 def _head() -> str:
-    return subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
-                          check=True).stdout.strip()
+    return _rgit("rev-parse", "HEAD").strip()
 
 
 @pytest.mark.skipif(not Path("/opt/ros/jazzy/setup.bash").exists(), reason="ROS 2 Jazzy 없음")
@@ -66,8 +72,7 @@ def test_successful_build_records_head(tmp_path):
     assert rc == 0
     assert (tmp_path / "fake_colcon_ran").exists()
     assert (b / "built_commit.txt").read_text(encoding="utf-8").strip() == _head()
-    status = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain"], capture_output=True, text=True,
-                            check=True).stdout
+    status = _rgit("status", "--porcelain")
     assert (b / "built_dirty.txt").read_text(encoding="utf-8") == status
     assert not list(b.glob("*.tmp"))
 

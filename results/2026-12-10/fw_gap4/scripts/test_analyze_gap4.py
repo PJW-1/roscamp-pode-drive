@@ -232,3 +232,151 @@ def test_the_judge_refuses_criteria_that_differ_from_the_commit(monkeypatch):
     monkeypatch.setattr(G, "_CRIT_BYTES", G._CRIT_BYTES + b" ")
     for cmd in (["stop", "/nonexistent"], ["judge", "/nonexistent"], ["run", "/nonexistent"]):
         assert G.main(cmd) == 2
+
+
+def test_git_reads_a_worktree_made_on_windows_through_the_mount(tmp_path):
+    """윈도에서 만든 작업 트리(.git 파일의 gitdir가 C:/...)를 WSL git이 읽게 --git-dir를 바꾼다."""
+    wt, mnt = tmp_path / "wt", tmp_path / "mnt"
+    wt.mkdir()
+    (mnt / "c").mkdir(parents=True)
+    (wt / ".git").write_text("gitdir: C:/Users/u/repo/.git/worktrees/wt\r\n", encoding="utf-8")
+    assert G.git_cmd(wt, str(mnt)) == ["git", f"--git-dir={mnt}/c/Users/u/repo/.git/worktrees/wt",
+                                       f"--work-tree={wt}", "-C", str(wt)]
+    (wt / ".git").write_text("gitdir: /home/u/repo/.git/worktrees/wt\n", encoding="utf-8")
+    assert G.git_cmd(wt, str(mnt)) == ["git", "-C", str(wt)]
+    (wt / ".git").write_text("gitdir: D:/x\n", encoding="utf-8")
+    assert G.git_cmd(wt, str(mnt)) == ["git", "-C", str(wt)]
+
+
+# ---- 계획서 8절 모서리 원호 판(칸 O · N2, 기준 criteria_gap4_corner.json) ----
+def _corner_module():
+    """기준을 모서리 판 파일로 바꾼 analyze_gap4 사본(위 G는 12-10 기준 그대로 둔다)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("analyze_gap4_corner_t", Path(G.__file__))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.use_criteria("corner")
+    return mod
+
+
+CORNER_FULL = ["1_O", "2_N2", "3_N2", "4_O", "5_O", "6_N2", "7_N2", "8_O", "9_O", "10_N2"]
+
+
+def test_the_corner_criteria_file_holds_the_plan_8_4_values():
+    import json
+    here = Path(G.__file__).parent
+    c = json.loads((here / "criteria_gap4_corner.json").read_text(encoding="utf-8"))
+    old = json.loads((here / "criteria_gap4.json").read_text(encoding="utf-8"))
+    assert c["cells"] == {
+        "O": {"band": [0.020, 0.040], "lidar_band": [0.031, 0.040], "pick_m": 0.12, "gap_m": 0.03,
+              "corner_m": 0.0},
+        "N2": {"band": [0.030, 0.050], "lidar_band": [0.033, 0.050], "pick_m": 0.13, "gap_m": 0.04,
+               "corner_m": 0.12}}
+    assert c["order"] == ["O", "N2", "N2", "O", "O", "N2", "N2", "O", "O", "N2"]
+    # 그 밖의 문턱은 5절(12-10 기준 파일)과 같다: 낮춘 것 없음
+    assert {k: v for k, v in c.items() if k not in ("source", "cells", "order")} == \
+        {k: v for k, v in old.items() if k not in ("source", "cells")}
+    assert old["cells"]["N"] == {"band": [0.030, 0.050], "lidar_band": [0.033, 0.050], "pick_m": 0.13,
+                                 "gap_m": 0.04}
+
+
+def test_the_corner_judge_judges_the_n2_cell():
+    C = _corner_module()
+    assert C.JUDGED == "N2" and G.JUDGED == "N"
+    assert C.cell_of("2_N2") == "N2" and C.cell_of("1_O") == "O"
+    with pytest.raises(ValueError):
+        C.cell_of("2_N")  # 이 판의 칸이 아니다
+    with pytest.raises(ValueError):
+        G.cell_of("2_N2")  # 12-10 판에는 N2가 없다
+    assert C.CRITERIA_SHA256 != G.CRITERIA_SHA256
+
+
+def test_corner_runs_pass_and_fail_like_section_5():
+    C = _corner_module()
+
+    def row(name, **kw):
+        r = good("1_O", criteria_sha256=C.CRITERIA_SHA256)
+        r.update(run=name, cell=C.cell_of(name), **kw)
+        return r
+
+    rows = [row(n) for n in CORNER_FULL]
+    out = C.judge(rows)
+    assert out["pass"] and out["n_runs"] == 5 and out["o_runs"] == 5
+    bad = [row(n, **({"edge_lidar_in_band": 0.899} if n == "2_N2" else {})) for n in CORNER_FULL]
+    assert C.judge(bad)["items"]["2b"] is False
+    # O 칸의 띠 항목은 판정에 쓰지 않는다
+    o_bad = [row(n, **({"edge_truth_in_band": 0.1} if n == "1_O" else {})) for n in CORNER_FULL]
+    assert C.judge(o_bad)["pass"]
+    assert C.stop_after([row("2_N2", edge_spin_max_s=4), row("3_N2", edge_spin_max_s=5)]) == "all"
+    assert C.stop_after([row("1_O", edge_truth_in_band=0.5), row("4_O", edge_truth_in_band=0.5)]) == "O"
+    # 다른 기준(12-10 파일)으로 셈한 판은 판이 맞지 않는다
+    old = [row(n, criteria_sha256=G.CRITERIA_SHA256) for n in CORNER_FULL]
+    assert C.judge(old)["items"]["valid"] is False
+
+
+def test_the_fleet_copy_gives_gap_and_corner_with_a_missing_corner_as_0():
+    text = "clean_edge_gap_m: 0.04        # x\nclean_edge_corner_radius_m: 0.12  # y\n"
+    assert G.fleet_setting(text) == (0.04, 0.12)
+    assert G.fleet_setting("clean_edge_gap_m: 0.03 \n") == (0.03, 0.0)
+    assert G.fleet_setting("") == (None, 0.0)
+
+
+def test_the_corner_setting_is_part_of_is_the_run_right():
+    C = _corner_module()
+    meta = "args: lidar_near_filter:=true"
+    n2, o = C.CELLS["N2"], C.CELLS["O"]
+    assert C.setting_matches(n2, 0.04, 0.05, 0.04, 0.12, meta)
+    assert not C.setting_matches(n2, 0.04, 0.05, 0.04, 0.0, meta)
+    assert C.setting_matches(o, 0.03, 0.05, 0.03, 0.0, meta)
+    assert not C.setting_matches(o, 0.03, 0.05, 0.03, 0.12, meta)
+    assert not C.setting_matches(n2, 0.04, 0.05, 0.04, 0.12, "args: lidar_near_filter:=false")
+    assert not C.setting_matches(n2, 0.03, 0.05, 0.04, 0.12, meta)
+    # 12-10 칸(corner_m 없음)은 모서리 설정을 보지 않는다(12-10 판 셈 그대로)
+    assert G.setting_matches(G.CELLS["N"], 0.04, 0.05, 0.04, 0.12, meta)
+
+
+def test_leg_2_east_wall_samples_are_recorded_not_judged():
+    samples = [("edge 2", "E", 0.031, 0.032), ("edge 2", "E", 0.040, 0.041),
+               ("edge 2", "S", 0.020, 0.020), ("edge 1", "E", 0.010, 0.010)]
+    out = G.leg2_east(samples, (0.030, 0.050), (0.033, 0.050))
+    assert out == {"n": 2, "truth_in_band": 1.0, "lidar_in_band": 0.5, "truth_min_m": 0.031}
+    empty = {"n": 0, "truth_in_band": None, "lidar_in_band": None, "truth_min_m": None}
+    assert G.leg2_east([], (0.03, 0.05), (0.033, 0.05)) == empty
+    assert G.run_items(good("2_N", leg2_east=out)) == G.run_items(good("2_N", leg2_east=empty))
+
+
+# ---- 헤드리스 8.4: N2 설정 판의 2번 다리는 원호 점을 담고 모서리 점 (1.884, 0.096)이 없다 ----
+V7_BOX = (0.0, 0.0, 1.98, 0.98)
+
+
+def _corner_rows(radius, with_corner=False):
+    gap = 0.04
+    want = 0.056 + gap
+    cx, cy = 1.98 - want, want
+    if radius > 0:
+        c = (cx - radius, cy + radius)
+        n = 19
+        arc = [[c[0] + radius * math.cos(-math.pi / 2 + math.pi / 2 * i / n),
+                c[1] + radius * math.sin(-math.pi / 2 + math.pi / 2 * i / n), 0.0] for i in range(n + 1)]
+    else:
+        arc = [[cx, cy, 0.0]]
+    leg2 = [[1.5, 0.14, 0.0], [1.55, want, 0.0], *arc, [cx, 0.22, 0.0], [1.86, 0.29, 0.0]]
+    if with_corner:
+        leg2.insert(2, [cx, cy, 0.0])
+    rows = [r for r in _hrows(gap) if r.get("target_id") != "clean_edge_2"]
+    rows.append({"out": "MoveCmd", "robot": "pode3", "target_id": "clean_edge_2", "path": leg2})
+    return rows
+
+
+def test_headless_corner_check():
+    import headless_check as H
+    assert H.corner_of(V7_BOX, 0.04) == pytest.approx((1.884, 0.096))
+    ok = H.check(_corner_rows(0.12), 0.04, V7_BOX, 0.12)
+    assert ok["pass"] and not ok["corner_point_sent"] and ok["corner_arc_points"] >= 3
+    assert ok["edge_path_wall_min_m"] == pytest.approx(0.096, abs=1e-3)
+    assert not H.check(_corner_rows(0.12, with_corner=True), 0.04, V7_BOX, 0.12)["pass"]
+    sharp = H.check(_corner_rows(0.0), 0.04, V7_BOX, 0.12)
+    assert not sharp["pass"] and sharp["corner_point_sent"] and sharp["corner_arc_points"] == 0
+    # 모서리 0 설정(5.1)은 모서리 점이 있어도 합격
+    zero = H.check(_corner_rows(0.0), 0.04, V7_BOX)
+    assert zero["pass"] and zero["corner_point_sent"]

@@ -4,9 +4,12 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 LIB = HERE / "run_lib.sh"
 CRIT = HERE / "criteria_gap4.json"
+CORNER = HERE / "criteria_gap4_corner.json"
 CLEAN_ENV = {k: v for k, v in os.environ.items()
              if k not in ("ROS2", "NVIDIA_SMI", "MEMINFO", "PARAM_AFTER_S", "GPU_AFTER_S", "STOP_WAIT_S",
                           "WATCH_INTERVAL", "MEM_MIN_MB")}
@@ -86,6 +89,30 @@ guard_run "{w}" "$lp" "$out" "$(date +%s)" t1 10 1500
 def test_criteria_are_read_from_the_committed_file():
     r = sh(f'read_criteria "{CRIT}" && echo "$C_MEM_MIN_MB $C_WATCH_INTERVAL_S $C_RUN_TIMEOUT_MIN $C_RTF_RETRIES $C_GAP_O $C_GAP_N"')
     assert r.returncode == 0 and r.stdout.split() == ["1500", "10", "15", "2", "0.03", "0.04"], r.stdout + r.stderr
+    # 12-10 파일: 판정 칸 N, 모서리 둘 다 0(키 없음), 순서는 5.2절
+    r = sh(f'read_criteria "{CRIT}" && echo "$C_CELL_N $C_CORNER_O $C_CORNER_N $C_ORDER"')
+    assert r.stdout.split() == ["N", "0.0", "0.0", *"O N N O O N N O O N".split()], r.stdout + r.stderr
+
+
+def test_the_corner_criteria_give_cell_n2_with_its_radius_and_order():
+    r = sh(f'read_criteria "{CORNER}" && echo "$C_GAP_O $C_GAP_N $C_CELL_N $C_CORNER_O $C_CORNER_N $C_ORDER"')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.stdout.split() == ["0.03", "0.04", "N2", "0.0", "0.12", *"O N2 N2 O O N2 N2 O O N2".split()]
+
+
+@pytest.mark.parametrize("edit", [
+    lambda c: c["cells"]["N2"].update(corner_m=0.10),
+    lambda c: c["cells"]["O"].update(corner_m=0.12),
+    lambda c: c["cells"]["N2"].update(gap_m=0.05),
+    lambda c: c.update(order=["O", "N2"]),
+    lambda c: c.update(order=["O", "N", "N", "O", "O", "N", "N", "O", "O", "N"]),
+])
+def test_corner_criteria_other_than_the_plan_are_refused(tmp_path, edit):
+    c = json.loads(CORNER.read_text(encoding="utf-8"))
+    edit(c)
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps(c))
+    assert sh(f'read_criteria "{p}"').returncode != 0
 
 
 def test_bad_criteria_values_are_refused(tmp_path):
@@ -98,7 +125,7 @@ def test_bad_criteria_values_are_refused(tmp_path):
 
 def test_environment_overrides_are_refused():
     for var in ("WATCH_INTERVAL", "MEM_MIN_MB", "MEMINFO", "ROS2", "NVIDIA_SMI", "PARAM_AFTER_S", "GPU_AFTER_S",
-                "STOP_WAIT_S", "BASH_ENV", "ENV"):
+                "STOP_WAIT_S", "BASH_ENV", "ENV", "RGIT_MNT"):
         r = sh("refuse_overrides", env=dict(CLEAN_ENV, **{var: "1"}))
         assert r.returncode != 0 and var in r.stdout, var
     assert sh("refuse_overrides").returncode == 0
