@@ -8,6 +8,7 @@
 # 환경 변수:
 #   WAIT_PIDS   이 프로세스들이 모두 끝난 뒤 시작한다(비면 바로)
 #   GZ_INSTALL  이 브랜치 설치(기본 ~/gg_build/smac2d-1210/install)
+#   SIMENV      도메인을 묶는 스크립트(기본 학원 simenv.sh, 없으면 이 폴더의 ../simenv_academy.sh)
 #   LOCK_A · LOCK_B · RUN_BENCH · MIN_START_MB · GZ_CHECK_INSTALL=0  시험용(기본은 실제 잠금, nav_bench run_bench.sh,
 #               6000 MB, 설치 확인 켬)
 # 설치 확인: fleet_gz_sim · pode_nav_config · pode_plan_keep이 GZ_INSTALL에서 오고, 설치된 launch 파일이 작업 트리와 같은지 본다(2).
@@ -25,7 +26,10 @@ OUT=$(readlink -f "${1:?OUT_DIR}")
 mkdir -p "$OUT"
 LOG=$OUT/runs.txt
 LOCK_A=${LOCK_A:-$HOME/ros2camp/.heavy_run.lock}
-LOCK_B=${LOCK_B:-$HOME/ros2camp/academy_1207_pm/gz.lock}
+# 학원 PC에는 두 번째 잠금 gz.lock이 있다. 그 폴더가 없는 PC(집)는 잠금 하나(LOCK_A)만 잡는다
+if [ -d "$HOME/ros2camp/academy_1207_pm" ]; then LOCK_B=${LOCK_B:-$HOME/ros2camp/academy_1207_pm/gz.lock}; else LOCK_B=${LOCK_B:-$LOCK_A}; fi
+SIMENV=${SIMENV:-$HOME/ros2camp/academy_1207_pm/simenv.sh}   # 없으면 이 폴더의 ../simenv_academy.sh
+[ -f "$SIMENV" ] || SIMENV=$HERE/../simenv_academy.sh
 RUN_BENCH=${RUN_BENCH:-$ROOT/tools/nav_bench/run_bench.sh}   # 시험에서만 바꾼다
 DOMAIN=75
 MIN_START_MB=${MIN_START_MB:-6000}   # launch 전 여유 메모리
@@ -52,7 +56,7 @@ take_locks() {  # 둘 다 잡을 때까지(하나만 쥐고 기다리지 않는�
   while :; do
     while [ -e "$OUT/HOLD" ]; do sleep 30; done
     exec 8>>"$LOCK_A" 9>>"$LOCK_B"
-    if flock -n 8 && flock -n 9; then
+    if flock -n 8 && { [ "$LOCK_B" = "$LOCK_A" ] || flock -n 9; }; then
       [ -e "$OUT/HOLD" ] || return 0
     fi
     release
@@ -76,7 +80,7 @@ set +u
 source /opt/ros/jazzy/setup.bash || { say "ROS source 실패"; exit 2; }
 source "$HOME/pinky_deps_ws/install/setup.bash" || { say "pinky_deps_ws source 실패"; exit 2; }
 source "$INSTALL/setup.bash" || { say "$INSTALL source 실패"; exit 2; }
-source "$HOME/ros2camp/academy_1207_pm/simenv.sh" "$DOMAIN" > /dev/null || { say "simenv source 실패"; exit 2; }
+source "$SIMENV" "$DOMAIN" > /dev/null || { say "simenv source 실패"; exit 2; }
 set -u
 check_install() {  # 설치가 이 작업 트리 코드인지
   local pkg f inst

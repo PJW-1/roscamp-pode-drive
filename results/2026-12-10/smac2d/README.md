@@ -55,8 +55,8 @@
    ```
 2. 사슬 스크립트가 읽는 두 파일을 갖춘다.
    - `~/pinky_deps_ws/install/setup.bash`: 학원 PC와 같은 의존 작업공간. 집 PC 경로가 다르면 링크를 건다.
-   - `~/ros2camp/academy_1207_pm/simenv.sh`: 이 폴더의 [`simenv_academy.sh`](simenv_academy.sh)를 그 자리에 복사한다(도메인을 지역 전용으로 묶고 실물 도메인 6을 거절한다).
-3. 잠금. 사슬은 launch마다 두 잠금을 잡는다. 집 PC 잠금 파일이 다르면 `LOCK_A` · `LOCK_B`로 준다.
+   - `~/ros2camp/academy_1207_pm/simenv.sh`: 학원 PC에만 있다. 그 폴더가 없으면(집 PC) 사슬이 이 폴더의 [`simenv_academy.sh`](simenv_academy.sh)를 바로 읽는다(복사 필요 없음. 도메인을 지역 전용으로 묶고 실물 도메인 6을 거절한다). 다른 파일을 쓰려면 `SIMENV`로 준다.
+3. 잠금. 학원 PC는 launch마다 두 잠금(`~/ros2camp/.heavy_run.lock`, `~/ros2camp/academy_1207_pm/gz.lock`)을 잡는다. `academy_1207_pm` 폴더가 없는 집 PC는 `~/ros2camp/.heavy_run.lock` 하나만 잡는다(`LOCK_A` · `LOCK_B`로 바꿀 수도 있다).
 4. 실행(Gazebo는 한 PC에 하나, 도메인 75)
    ```bash
    cd ~/ros2camp/wt/smac2d-1210
