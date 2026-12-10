@@ -8,17 +8,22 @@
 판정(끝까지 돌린 판 모두, 판정 대상은 H4 켬):
 - 접촉: 만남이 생긴 판에서 Q2 주문 뒤 35 s 동안 pode1-pode3 발자국 변이 엇갈린 표본 0
 - 만남의 최소 발자국 틈: 같은 구간 pode1-pode3 최소 틈 > 0.034 m
-  두 만남 항목은 만남이 생긴 판이 3판 이상이고 모두 지키면 합격, 하나라도 어기면 불합격, 그 밖(만남 3판 미만)은 판정 못 함.
-  기준은 만남 3판을 채울 때까지 짧은 판을 더 돌린다(조건마다 8판까지). 이 도구는 더 돌리지 않고 만남 판 수를 적는다.
+  두 만남 항목은 만남이 생긴 판에만 걸린다(회귀 기준 criteria.md 1절): 만남 판이 하나라도 어기면 불합격, 아니면 합격이다.
+  만남 판이 없으면 "해당 판 없음"(n/a)으로 적고 합격으로 센다. 원본 기준은 만남 3판을 채울 때까지 짧은 판을
+  더 돈다(조건마다 8판까지). 이 회귀는 끝까지 도는 3판만 돌고, 로봇 사이 안전은 아래 판 전체 접촉으로 판정한다.
 - 출고: 판마다 8/8
 - CLEAN_STUCK: 판 합 0
 - 청소 로봇이 O_IN 앞에 선 초(시뮬 245 s까지, o_in_wait.py): 판 합 274.5 s 이하
 - 벽 · 진열대 최소 틈: 판마다 0 초과
-더해 G4 판정기(../g4/judge_gz.py)를 그 판 폴더에 돌려 세 항목을 판 전체에 대해 같이 낸다(코디네이터 12-11):
+- 판 전체 로봇 사이 접촉 0: 원본 analyze_h4가 내는 whole_run_touch(참 자세에 놓은 Nav2 발자국, 세 쌍
+  pode1-pode3 · pode2-pode3 · pode1-pode2)의 엇갈린 표본 0, 판마다. 세 로봇 가운데 하나라도 bag에 참 자세
+  표본이 없으면 판정 못 함(None). analyze_h4는 표본이 없는 쌍도 엇갈림 0으로 내므로 여기서 따로 센다
+더해 G4 판정기(../g4/judge_gz.py)를 그 판 폴더에 돌려 두 항목을 판 전체에 대해 같이 낸다(회귀 기준 12-11):
 - 모든 로봇 IDLE: launch.log의 "all robots IDLE: ['pode1', 'pode2', 'pode3']"(시작 때 wait_ready가 찍음), 판마다
 - pode_fsm 죽음 0: launch.log의 "[pode_fsm_node-N]: process has died" 줄 0, 판마다
-- 접촉 0: safety.json near 0이고 min_gap_m이 있음, 판마다. safety.json은 scenario_monitor가 주문이 끝났을 때(_finish)
-  쓴다. 그 전에 판을 멈추면(메모리 · 25분 한도 · 실행기 끝 규칙) 없으므로 그 판은 판정 못 함(None)으로 둔다
+- G4의 접촉 항목(safety.json near 0)은 기록만 한다. near는 두 로봇 중심이 반지름 두 배(0.16 m)보다 가까워진
+  횟수(서 있는 청소 로봇은 몸 폭 캡슐)라 실제 접촉이 아니고, 청소 로봇이 비켜 서는 H4 장면에서는 옛 코드에서도
+  나온다(12-01 H4형 4_on: near 1, 중심 거리 0.134 m).
 출고 수는 G4 항목(주문 8/8) 대신 위 H4 값(fleet_record의 SHIPPED 수)을 쓴다.
 무효(--check): fleet_record.jsonl 없음, run_meta.txt에 MEMSTOP, fleet_check.json 실시간 비 없음 또는 < 0.9
 (원본 판 도구에는 무효 규칙이 없다. 실시간 비 기준은 같은 gz_v7 장면의 G4 판정과 같게 했다).
@@ -38,7 +43,6 @@ REPO = HERE.parents[4]
 GAP_MIN_M = 0.034
 O_IN_SUM_MAX_S = 274.5
 SHIPS = 8
-MEET_RUNS = 3
 RTF_MIN = 0.9
 
 
@@ -58,6 +62,24 @@ def invalid(run: Path) -> list[str]:
 
 G4_ITEMS = {"all_robots_idle": "1 all robots IDLE", "pode_fsm_deaths_0": "4 pode_fsm deaths 0",
             "contact_0_safety": "6 contact 0 (safety.json near 0, min_gap_m observed)"}
+G4_JUDGED = ("all_robots_idle", "pode_fsm_deaths_0")  # contact_0_safety(near)는 기록만
+TOUCH_PAIRS = ("pode1-pode3", "pode2-pode3", "pode1-pode2")
+ROBOTS = ("pode1", "pode2", "pode3")
+TRUTH_SAMPLES: dict[str, dict[str, int]] = {}  # bag 경로 -> 로봇별 참 자세 표본 수(analyze_gz.truth를 감싸 센다)
+
+
+def count_truth(gz) -> None:
+    """analyze_gz.truth를 감싸 로봇마다 표본 수를 남긴다(값은 그대로 돌려준다)."""
+    if getattr(gz.truth, "_counted", False):
+        return
+    orig = gz.truth
+
+    def truth(path, *args, **kwargs):
+        tr = orig(path, *args, **kwargs)
+        TRUTH_SAMPLES[str(path)] = {k: len(v) for k, v in (tr or {}).items()}
+        return tr
+    truth._counted = True
+    gz.truth = truth
 
 
 def g4_items(run: Path) -> dict:
@@ -81,13 +103,29 @@ def run_row(row: dict) -> dict:
     wall = min((gaps[k]["gap_m"] for k in ("wall", "shelf") if k in gaps and gaps[k]["gap_m"] is not None),
                default=None)
     fc = row.get("fleet_check") or {}
+    samples = row.get("truth_samples") or {}
+    if not (samples.get("pode1") and samples.get("pode3")):  # 참 자세가 없으면 만남 구간 엇갈림 0은 셈이 아니다
+        win = {**win, "touch_n": None, "gap_m": None}
     return {"scene": "h4", "run": row["run"], "rtf": fc.get("real_time_factor"),
             "record_last_t": row["record_last_t"], "orders_shipped": row["orders_shipped"],
             "clean_stuck": len(row["clean_stuck"]), "met": bool(enc.get("met")), "q2_order_t": enc.get("order_t"),
             "q2_gap_m": win.get("gap_m"), "q2_touch_n": win.get("touch_n"),
             "cleaner_o_in_s": row["o_in_wait"]["cleaner_s"], "transport_o_in_s": row["o_in_wait"]["transport_s"],
             "wall_shelf_gap_m": wall, "o_in_stops_over_10s": len(row["o_in_stops_over_10s"]),
+            "whole_run_touch": whole_touch(row.get("whole_run_touch"), row.get("truth_samples") or {}),
             "clean_yield": row["clean_yield"]["all"]}
+
+
+def whole_touch(found, samples: dict) -> dict:
+    """판 전체 세 쌍의 발자국 엇갈린 표본 수와 최소 틈. 참 자세가 빠진 로봇이 있거나 쌍 값이 없으면 touch_n은 None."""
+    found = found or {}
+    pairs = {k: found.get(k) or {} for k in TOUCH_PAIRS}
+    ns = [p.get("touch_n") for p in pairs.values()]
+    gaps = [p.get("gap_m") for p in pairs.values() if p.get("gap_m") is not None]
+    missing = [r for r in ROBOTS if not samples.get(r)]
+    return {"touch_n": None if missing or None in ns else sum(ns), "min_gap_m": min(gaps, default=None),
+            "truth_missing": missing, "truth_samples": samples,
+            "by_pair": {k: (p.get("touch_n"), p.get("gap_m")) for k, p in pairs.items()}}
 
 
 def overall(rows: list[dict]) -> dict:
@@ -98,7 +136,7 @@ def overall(rows: list[dict]) -> dict:
         vals = [ok(r) for r in met]
         if any(v is False for v in vals):
             return False
-        return True if len(met) >= MEET_RUNS and all(v is True for v in vals) else None
+        return True if all(v is True for v in vals) else None  # 만남 판 없음 = 해당 판 없음(합격으로 셈)
 
     def known(v, test):
         return None if v is None else test(v)
@@ -114,8 +152,11 @@ def overall(rows: list[dict]) -> dict:
                                       else sum(o_in) <= O_IN_SUM_MAX_S),
         "wall_shelf_gap_over_0": (False if any(w is not None and w <= 0 for w in walls)
                                   else None if not rows or any(w is None for w in walls) else True),
+        "whole_run_touch_0": (False if any(r["whole_run_touch"]["touch_n"] for r in rows)
+                              else None if not rows or any(r["whole_run_touch"]["touch_n"] is None for r in rows)
+                              else True),
     }
-    for k in G4_ITEMS:  # 판마다 G4 세 항목: 하나라도 어기면 불합격, 모르는 판이 있으면 판정 못 함
+    for k in G4_JUDGED:  # 판마다 G4 두 항목: 하나라도 어기면 불합격, 모르는 판이 있으면 판정 못 함
         v = [r["g4"][k] for r in rows]
         items[k] = False if False in v else None if not rows or None in v else True
     vals = list(items.values())
@@ -136,9 +177,12 @@ def main():
         sys.exit(3 if why else 0)
     sys.path.insert(0, str(REPO / "results" / "2026-12-02" / "cleaner_h4" / "gz"))
     import analyze_h4  # noqa: E402 - 원본 그대로(analyze_gz.py · o_in_wait.py도 원본 자리에서)
+    count_truth(analyze_h4.gz)
     rows = []
     for run in sorted(a.runs, key=lambda p: int(p.name.split("_")[0])):
-        rows.append({**run_row(analyze_h4.analyze(run)), "g4": g4_items(run)})
+        found = analyze_h4.analyze(run)
+        found["truth_samples"] = TRUTH_SAMPLES.get(str(run / "bag"), {})
+        rows.append({**run_row(found), "g4": g4_items(run)})
         print(json.dumps(rows[-1], ensure_ascii=False))
     total = overall(rows)
     print(json.dumps(total, ensure_ascii=False))

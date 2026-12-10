@@ -14,7 +14,7 @@ S=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
 . "$S/common.sh"
 N=${N:-3}
-SCENES=${SCENES:-"g4 h4 lap cart"}
+SCENES=${SCENES:-"cart lap g4 h4"}  # criteria.md: 짧은 장면부터
 mkdir -p "$R"
 LOG=$R/run_all.log
 heavy_check || exit 1
@@ -40,11 +40,27 @@ for s in $SCENES; do
   gz_guard_post >> "$LOG" 2>&1
   say "scene $s end rc=$rc"
   RCS="$RCS $s=$rc"
-  # cart 끝 코드 7(판 전 첫 계획 확인 미통과)은 그 장면만 돌지 않은 것이다: 큐를 멈추지 않는다
   if [ "$rc" = 1 ] || [ "$rc" = 2 ] || [ -e "$GZ_GUARD_DIR/STOP" ]; then
     say "scene $s could not run (rc=$rc) or guard STOP: stop the queue"
     python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
     exit 3
+  fi
+  # criteria.md: 옆면 카트 판 전 첫 계획 확인 미통과(cart 끝 코드 7)는 회귀를 멈춘다(판정 불가, 병합 안 함)
+  if [ "$s" = cart ] && [ "$rc" = 7 ]; then
+    say "cart first-plan check did not pass: stop the queue"
+    python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
+    exit 7
+  fi
+  # 장면 판정(criteria.md 1 · 2절): 원래 기준 불합격(4)이나 판정 불가(3)면 큐를 멈춘다.
+  # 시간 · 덮음 허용 범위만 넘으면(5) 옛 main 판과 견줘야 하므로 다음 장면으로 간다
+  python3 "$S/regress.py" "$R" --scene "$s" --json "$R/regress_$s.json" >> "$LOG" 2>&1
+  jrc=$?
+  say "scene $s regress rc=$jrc"
+  RCS="$RCS($jrc)"
+  if [ "$jrc" = 4 ] || [ "$jrc" = 3 ]; then
+    say "scene $s failed the original criteria or is undetermined (regress rc=$jrc): stop the queue"
+    python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
+    exit 4
   fi
 done
 python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
