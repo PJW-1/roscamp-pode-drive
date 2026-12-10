@@ -182,7 +182,7 @@ def test_speed_of_without_params_says_what_to_run(tmp_path):
 
 # ---- real_pode.launch.py: 지금 패키지의 인자 이름 ----
 def _declared(path):
-    return set(re.findall(r'DeclareLaunchArgument\(\s*"([a-z_]+)"', path.read_text("utf-8")))
+    return set(re.findall(r'DeclareLaunchArgument\(\s*"([a-z0-9_]+)"', path.read_text("utf-8")))
 
 
 def _constant(name):
