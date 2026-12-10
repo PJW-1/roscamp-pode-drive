@@ -36,7 +36,7 @@ def south(path):
 
 def lane(path):
     s = south(path)
-    return "?" if s is None else ("남쪽" if s else "틈")
+    return "?" if s is None else ("남쪽" if s else "가운데")
 
 
 def box_dist(x, y, cx, cy, sx, sy):
@@ -50,10 +50,16 @@ def rect_dist(x, y, poly):
     return box_dist(x, y, (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys))
 
 
+def placed(scen):
+    """그 장면에 실제로 놓이는 카트 이름(장면 파일 scenarios)."""
+    cfg = va.sa.mt_cfg(scen)
+    return [n for n in cfg["scenarios"].get(scen, []) if n in cfg["movers"]]
+
+
 def things(scen):
     cfg = va.sa.mt_cfg(scen)
     out = [(name, (lambda m: (lambda x, y: box_dist(x, y, m.path[0][0], m.path[0][1], m.size[0], m.size[1])))(m))
-           for name, m in cfg["movers"].items()]
+           for name, m in cfg["movers"].items() if name in placed(scen)]
     for i, poly in enumerate(mt.arena_rects()):
         out.append(("벽" if i < 4 else f"진열대{i - 4}", (lambda q: (lambda x, y: rect_dist(x, y, q)))(poly)))
     return out
@@ -141,7 +147,7 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     objs = things("v4s_hall")
-    carts = {n for n in va.sa.mt_cfg("v4s_hall")["movers"]}
+    carts = set(placed("v4s_hall"))
     res = {}
     L = ["| 후보 | 판 | 출발점을 떠난 시각 s | 그때까지 계획기 길: 시각 s:통로(카트까지 최소 m) | 출발 6 s 안 지킨 길 통로 바뀜 | keeper 막힘 판단(점 → 가장 가까운 것) | 끝난 길 | 회전 s |",
          "|---|---|---|---|---|---|---|---|"]
@@ -156,11 +162,11 @@ def main(argv=None):
             L.append(fmt_row(lab, k, rows[k]))
         res[lab] = rows
     a.out.mkdir(parents=True, exist_ok=True)
-    note = (f"막힘 점의 '가장 가까운 것'은 장면 파일의 카트 상자(v4s_cart (0.85, 0.684), v4s_cart_hall (0.60, 0.44), "
+    note = (f"막힘 점의 '가장 가까운 것'은 V4s_hall에 놓이는 카트 상자({', '.join(sorted(carts))}: (0.85, 0.684), "
             f"0.12 × 0.10 m)와 지도 진열대 · 벽 중 표면까지 가장 가까운 것이다. cost ≥ 99 칸은 장애물 칸에서 inscribed "
             f"{INSCRIBED_M} m(+ 칸 반올림) 안이므로, {NEAR_M:.3f} m 안이면 그것이 막은 것으로 본다. "
             "계획기 길은 구간 기록의 plans(/plan), 지킨 길은 kept(/plan_kept)이고, 통로는 0.6 < x < 1.6 점의 최소 y < 0.364면 남쪽이다. "
-            "'카트까지 최소'는 길 점에서 두 카트 상자 표면까지의 가장 짧은 거리다.")
+            "'카트까지 최소'는 길 점에서 카트 상자 표면까지의 가장 짧은 거리다.")
     (a.out / "keeper_start.md").write_text("\n".join(["# V4s_hall 출발 직후 keeper 길 바꿈", "", note, "", *L, ""]),
                                            encoding="utf-8")
     (a.out / "keeper_start.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
