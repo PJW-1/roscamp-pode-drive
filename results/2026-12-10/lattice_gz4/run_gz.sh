@@ -10,6 +10,7 @@
 #   LOCK_A · LOCK_B · RUN_BENCH · MIN_START_MB · GZ_CHECK_INSTALL=0  시험용(기본은 실제 잠금, nav_bench run_bench.sh,
 #               6000 MB, 설치 확인 켬)
 # 설치 확인: launch 전에 fleet_gz_sim · pode_nav_config가 GZ_INSTALL에서 오고, 설치된 launch 파일이 작업 트리와 같은지 본다(2).
+# 판 전 확인: OUT_DIR/plan_check(plan_check.sh 결과)에서 두 첫 계획이 모두 카트 옆을 지나야 시작한다(아니면 7).
 # OUT_DIR/HOLD 파일이 있으면 다음 launch를 시작하지 않고 기다린다(다른 세션 판에 양보).
 # 칸이 끝나면 OUT_DIR/<장면>__<설정>/done을 남기고, 다시 돌리면 done인 칸은 건너뛴다.
 # 멈춤: 판정 칸 하나에 같은 실패가 두 번(4, 참고 칸은 세지 않음), 불완전 launch(Nav2가 안 뜸 · 판 기록 5개 못 채움)가 사슬 전체에서 두 번(3),
@@ -86,6 +87,11 @@ for p in ${WAIT_PIDS:-}; do
   while [ -d "/proc/$p" ]; do sleep 30; done
 done
 if [ "${GZ_CHECK_INSTALL:-1}" != 0 ]; then check_install || exit 2; fi
+if ! plan=$(python3 "$HERE/plan_check.py" judge "$OUT/plan_check" 2>&1); then
+  say "판 전 확인 미통과, launch 안 함: $(echo "$plan" | tr '\n' ' ')"
+  exit 7
+fi
+say "판 전 확인: $(echo "$plan" | tr '\n' ' ')"
 say "시작 $(git -C "$ROOT" rev-parse --short HEAD) 도메인 $DOMAIN 설치 $INSTALL"
 
 # launch 하나: 끝 코드 0 = 판 5개 기록, 1 = 불완전(Nav2가 안 뜸 · 판 기록 모자람 · bench 실패), 5 = 메모리
@@ -118,11 +124,18 @@ run_cell() {
   return 1
 }
 
+check_repeated() {  # 판정 칸에 같은 실패가 두 번이면 멈춘다(참고 칸은 세지 않음)
+  local rep
+  case " $REF " in *" $1 "*) return 0 ;; esac
+  rep=$(python3 "$HERE/gz_summary.py" "$OUT" --repeated "$2" "$3") || stop_chain 4 "$1 같은 실패 두 번: $rep"
+}
+
 broken=$(find "$OUT" -maxdepth 1 -name '*.try*' -type d | wc -l)
 for item in $ORDER $REF; do
   scene=${item%%:*}; var=${item#*:}
   cell=$OUT/${scene}__$var
-  [ -f "$cell/done" ] && { say "$item 이미 끝남, 건너뜀"; continue; }
+  # 이미 끝난 칸도 같은 실패를 다시 본다(done을 남긴 뒤 검사 전에 끊겼을 수 있다)
+  [ -f "$cell/done" ] && { say "$item 이미 끝남, 건너뜀"; check_repeated "$item" "$scene" "$var"; continue; }
   args=$(launch_args "$var") || { say "모르는 설정 $var"; exit 2; }
   if [ -d "$cell" ]; then  # done 없이 남은 칸 = 앞 사슬이 launch 도중 끊김. 불완전 launch로 센다
     broken=$((broken + 1))
@@ -139,12 +152,8 @@ for item in $ORDER $REF; do
     say "$item 불완전 launch, 기록을 ${cell}.try$broken 로 옮기고 이 칸을 한 번 더 돌린다"
     mv "$cell" "${cell}.try$broken"
   done
-  touch "$cell/done"  # launch가 끝까지 돌았다(판정과 무관). 같은 실패 두 번이면 아래에서 멈춘다
-  case " $REF " in *" $item "*) continue ;; esac
-  rep=$(python3 "$HERE/gz_summary.py" "$OUT" --repeated "$scene" "$var")
-  if [ $? != 0 ]; then
-    stop_chain 4 "$item 같은 실패 두 번: $rep"
-  fi
+  touch "$cell/done"  # launch가 끝까지 돌았다(판정과 무관)
+  check_repeated "$item" "$scene" "$var"
 done
 python3 "$HERE/gz_summary.py" "$OUT" > "$OUT/summary.md" 2>&1
 say "모두 끝. 요약 $OUT/summary.md"

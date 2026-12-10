@@ -304,9 +304,23 @@ for i in range(5):
 """
 
 
-def chain(tmp_path, broken, **extra):
+PASS_PLAN = [[0.64, 0.24], [0.70, 0.15], [0.86, 0.13], [1.2, 0.14], [1.66, 0.15]]
+DETOUR_PLAN = [[0.64, 0.24], [0.70, 0.50], [1.2, 0.50], [1.66, 0.15]]
+
+
+def write_plans(folder, lattice_points=PASS_PLAN):
+    """판 전 확인 결과(plan_check.py call이 남기는 꼴)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for v in pc.VARIANTS:
+        pts = lattice_points if v != "navfn" else PASS_PLAN
+        (folder / f"{v}.path.json").write_text(json.dumps({"variant": v, "error_code": 0, "points": pts}))
+
+
+def chain(tmp_path, broken, plans="pass", **extra):
     import os
     import subprocess
+    if plans:
+        write_plans(tmp_path / "out" / "plan_check", PASS_PLAN if plans == "pass" else DETOUR_PLAN)
     stub, writer = tmp_path / "stub.sh", tmp_path / "write.py"
     stub.write_text(STUB)
     writer.write_text(WRITER % str(HERE))
@@ -334,6 +348,25 @@ def test_chain_runs_eight_cells_then_the_reference_cell_with_the_planner_args(tm
            " lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info")
     assert args == [nav, lat, lat, nav, nav, lat, lat, nav, nav]
     assert "Lattice 갈래 판정: **통과**" in (out / "summary.md").read_text()
+
+
+def test_the_chain_does_not_launch_without_a_passed_plan_check(tmp_path):
+    (tmp_path / "none").mkdir()
+    (tmp_path / "detour").mkdir()
+    rc, out, args = chain(tmp_path / "none", broken=0, plans=None)
+    assert rc == 7 and args == []
+    rc, out, args = chain(tmp_path / "detour", broken=0, plans="detour")
+    assert rc == 7 and args == []
+
+
+def test_a_done_cell_left_unchecked_by_an_interrupt_is_still_checked_for_repeated_failures(tmp_path):
+    legs = gs.cell_dir(tmp_path / "out", "oo_oi", "navfn") / "legs"  # done은 남겼지만 같은 실패 검사 전에 끊긴 칸
+    legs.mkdir(parents=True)
+    for i in range(5):
+        (legs / f"oo_oi_FollowPathGoal_{i}.json").write_text(json.dumps(rec_for("oo_oi", stall_s=12.0)))
+    (legs.parent / "done").touch()
+    rc, out, args = chain(tmp_path, broken=0)
+    assert rc == 4 and "같은 실패 두 번" in (out / "STOPPED").read_text() and args == []
 
 
 def test_the_same_failure_twice_in_a_judged_cell_stops_after_marking_the_launch_done(tmp_path):
