@@ -62,9 +62,10 @@ def wall_limit(sim_s: float) -> float:
     return max(10.0, 5.0 * sim_s)
 
 
-def fresh_amcl_error(amcl, amcl_t, truth_xy, after: float):
-    """after(initialpose를 보낸 시각) 뒤에 받은 AMCL 자세와 참 자세 사이 거리. 아니면 None."""
-    if amcl is None or amcl_t is None or truth_xy is None or amcl_t < after:
+def fresh_amcl_error(amcl, amcl_seq, truth_xy, after):
+    """AMCL 자세와 참 자세 사이 거리. amcl_seq(받은 순번)가 after(initialpose를 보낼 때의
+    순번)보다 클 때만 센다(시계가 멈춰도 지난 값을 세지 않게). 아니면 None."""
+    if amcl is None or amcl_seq is None or truth_xy is None or amcl_seq <= after:
         return None
     return math.dist(amcl, truth_xy)
 
@@ -165,8 +166,7 @@ def _runner_class():
             self.gz_last = -math.inf
             self.gz_seen = False
             self.truth_now = None
-            self.amcl = self.amcl_t = None
-            self.init_t = math.inf
+            self.amcl, self.amcl_seq, self.init_seq = None, 0, math.inf
             self.stop_t = None
             self.obj_xy = None
             self.obj_on = False
@@ -264,7 +264,7 @@ def _runner_class():
 
         def _on_amcl(self, msg):
             p = msg.pose.pose.position
-            self.amcl, self.amcl_t = (p.x, p.y), self.now()
+            self.amcl, self.amcl_seq = (p.x, p.y), self.amcl_seq + 1
 
         def _on_log(self, msg):
             if "pode_fsm" not in msg.name or not msg.msg.startswith("PERSON_"):
@@ -426,7 +426,7 @@ def _runner_class():
             init.pose.pose.orientation.z, init.pose.pose.orientation.w = z, w
             init.pose.covariance[0] = init.pose.covariance[7] = 0.0025
             init.pose.covariance[35] = 0.01
-            self.init_t = self.now()
+            self.init_seq = self.amcl_seq
             for _ in range(3):
                 init.header.stamp = self.get_clock().now().to_msg()
                 self.init_pub.publish(init)
@@ -466,9 +466,9 @@ def _runner_class():
 
         def amcl_error(self):
             """마지막 initialpose 뒤에 받은 AMCL 자세만 센다(지난 값으로 통과하지 않게)."""
-            return fresh_amcl_error(self.amcl, self.amcl_t,
+            return fresh_amcl_error(self.amcl, self.amcl_seq,
                                     None if self.truth_now is None else self.truth_now[1:3],
-                                    self.init_t)
+                                    self.init_seq)
 
         # ---- pode_fsm 파라미터(기다림 · 카트) ----
         def fsm_params(self):
@@ -530,13 +530,15 @@ def _runner_class():
             t0, w0 = self.now(), time.monotonic()
             self.rec["t0"] = t0
             fut = self.move.send_goal_async(self.goal())
-            while not fut.done() and self.now() - t0 < 10.0:
+            while not fut.done() and self.now() - t0 < 10.0 and \
+                    time.monotonic() - w0 < wall_limit(10.0):
                 self.spin(TICK_S)
             handle = fut.result() if fut.done() else None
             result = {"done": False, "success": False, "reason": "NOT_ACCEPTED"}
             if handle is not None and handle.accepted:
                 res = handle.get_result_async()
-                while not res.done() and self.now() - t0 < self.leg_timeout:
+                while not res.done() and self.now() - t0 < self.leg_timeout and \
+                        time.monotonic() - w0 < wall_limit(self.leg_timeout):
                     self.spin(TICK_S)
                 if res.done():
                     r = res.result().result
