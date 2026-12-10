@@ -568,3 +568,19 @@ def test_ctl_stats_body_gap_range():
     st = va.ctl_stats(rows, "v4s_hall", None)
     assert st[RPP]["gap_min"] == 0.05 and st[RPP]["gap_max"] == 0.07
     assert st[A3]["gap_min"] == 0.0 and st[A3]["gap_max"] == 0.05
+
+
+def test_v4s_fill_follows_a3_only():
+    # A2_40(참고)만 판정 못 함이면 보충 칸을 지시하지 않는다
+    st = {sc: _v4s(sc, ref={}) for sc in V4S}
+    st["v4s_wide"] = _v4s("v4s_wide", ctls=(A3,))
+    r = va.stage_v4s(va.judge_all(st, {}, V4S, demo=True), V4S)
+    assert "참고 G_settle_A2_40 판정 못 함" in r["text"] and r["pick"] == A3
+    assert va.needs_fill("V4s", r) is False
+    # A3가 판정 못 함이면 보충 칸
+    st2 = {"v4s_hall": _v4s("v4s_hall")}
+    r2 = va.stage_v4s(va.judge_all(st2, {}, V4S, demo=True), V4S)
+    assert va.needs_fill("V4s", r2) is True
+    # 다른 단계는 예전처럼 문장으로 본다
+    assert va.needs_fill("V3", {"text": "판정 못 함(x)"}) is True and va.needs_fill("V3", {"text": "A3 통과"}) is False
+    assert va.needs_fill("V2", {"text": "판정 못 함(x)"}) is False  # 4절 단계는 대상 아님

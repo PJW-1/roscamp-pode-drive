@@ -584,6 +584,7 @@ def stage_v4s(cands, scenes):
     """11절: 정적 시연 카트 두 장면. 판정은 A3 하나, A2_40은 참고로 등급만 적는다."""
     res = {"rule": "V4s 시연 기준(정적 시연 카트, RPP와)", "pick": None}
     j = cands.get(V4S_MAIN)
+    res["unsure"] = j is None or j["grade"].startswith("판정 못 함")  # 보충 칸은 A3만 보고 정한다
     if j is None:
         res["text"] = f"판정 못 함({short(V4S_MAIN)} 없음)"
     else:
@@ -594,6 +595,13 @@ def stage_v4s(cands, scenes):
     if ref is not None:
         res["text"] += f"; 참고 {short(V4S_REF)} {ref['grade']}" + (f" (못 채움 {', '.join(ref['failed'])})" if ref["failed"] else "")
     return res
+
+
+def needs_fill(stage, res):
+    """10.2절 보충 칸 지시. V4s는 A3 상태만(stage_v4s의 unsure), 다른 시연 단계는 판정 문장으로."""
+    if stage not in DEMO_STAGES:
+        return False
+    return bool(res["unsure"]) if "unsure" in res else "판정 못 함" in res["text"]
 
 
 def _summary_cand(summ):
@@ -758,7 +766,7 @@ def main(argv=None):
         res = stage_v4s(cands, scenes)
     else:
         res = stage_v4(cands, scenes)
-    if demo and a.after_fill is False and "판정 못 함" in res["text"]:
+    if a.after_fill is False and needs_fill(stage, res):
         res["text"] += " → 보충 칸 먼저(10.2절)"
     headline = f"{stage} {res['rule']}: {res['text']}"
     L = tables(stage, headline, cells, {} if stage == "V1" else cands, valid, stalls, demo_ref)
