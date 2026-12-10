@@ -397,3 +397,32 @@ def test_only_an_amcl_pose_received_after_the_initialpose_counts():
     assert abs(pr.fresh_amcl_error((0.2, 0.4), 5.0, (0.2, 0.41), after=4.0) - 0.01) < 1e-9
     # 순번으로 센다: initialpose 때 순번과 같으면 그 전에 받은 값이다
     assert pr.fresh_amcl_error((0.2, 0.4), 5, (0.2, 0.41), after=5) is None
+
+
+# ---- 12-10 19:46 셋째 시도 뒤 더함: 장면 호출이 판 노드를 붙잡아 heartbeat가 끊김 ----
+def test_the_heartbeat_keeps_beating_while_the_main_thread_blocks():
+    import time as _t
+    import person_run as pr
+    beats = []
+    hb = pr.Heartbeat(lambda: beats.append(_t.monotonic()), period_s=0.05)
+    hb.start()
+    _t.sleep(0.5)  # gz 호출로 막힌 판 노드 흉내
+    hb.stop()
+    n = len(beats)
+    assert n >= 7
+    assert max(b - a for a, b in zip(beats, beats[1:])) < 0.2
+    _t.sleep(0.15)
+    assert len(beats) == n  # 멈춘 뒤에는 더 내지 않는다
+
+
+def test_scene_calls_wait_as_long_as_the_robot_teleport():
+    import person_run as pr
+    assert pr.SCENE_CALL_MS == pr.TELEPORT_CALL_MS == 2000
+
+
+def test_the_run_takes_a_trials_override_for_a_short_check():
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "97",
+                          "--trials", "2", "--only", "p_leave_rpp", "v_cut_rpp"],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert "cell p_leave_rpp trials 2" in out.stdout and "cell v_cut_rpp trials 2" in out.stdout

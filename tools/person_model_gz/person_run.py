@@ -14,6 +14,7 @@ import math
 import os
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -29,6 +30,8 @@ TRUTH_DT = 0.02  # Gazebo 참 자세 50 Hz
 TICK_S = 0.05
 MARKER_PERIOD_S = 1.0
 HEARTBEAT_PERIOD_S = 0.5
+# Gazebo 서비스 응답이 0.5 s를 넘을 때가 있다(12-10 셋째 시도): 장면 호출도 텔레포트와 같게 기다린다
+TELEPORT_CALL_MS = SCENE_CALL_MS = 2000
 START_TOL_M, START_TOL_DEG = 0.03, 5.0
 AMCL_TOL_M, AMCL_WAIT_S = 0.03, 10.0
 SETTLE_S = 2.0
@@ -55,6 +58,31 @@ def route_poses(route, step=0.05):
                 for k in range(n)]
     a, b = route[-2], route[-1]
     return out + [(b[0], b[1], math.atan2(b[1] - a[1], b[0] - a[0]))]
+
+
+class Heartbeat:
+    """판 노드 spin과 따로 도는 heartbeat. gz 호출이 판 노드를 붙잡아도 로봇 이동이
+    HEARTBEAT_LOST로 끊기지 않게 한다(시뮬 heartbeat_timeout_s 1.5 s)."""
+
+    def __init__(self, beat, period_s: float = HEARTBEAT_PERIOD_S):
+        self._beat, self._period = beat, period_s
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self):
+        while not self._stop.is_set():
+            try:
+                self._beat()
+            except Exception:  # noqa: BLE001  끝날 때 rclpy가 먼저 닫혀도 조용히
+                pass
+            self._stop.wait(self._period)
+
+    def start(self):
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join(timeout=2.0)
 
 
 def wall_limit(sim_s: float) -> float:
@@ -122,6 +150,7 @@ def main(argv=None) -> int:
     finally:
         run.vision(True)
         run.remove_object()
+        run.heartbeat.stop()
         run.destroy_node()
         rclpy.try_shutdown()
 
@@ -145,7 +174,6 @@ def _runner_class():
     from rcl_interfaces.msg import Log
     from rcl_interfaces.srv import GetParameters
     from rclpy.action import ActionClient
-    from rclpy.clock import Clock, ClockType
     from rclpy.node import Node
     from rclpy.parameter import Parameter
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -195,9 +223,8 @@ def _runner_class():
             self.box_pub = self.create_publisher(MarkerArray, "/sim/obstacle_markers", latched)
             beat = self.create_publisher(Header, contract.name("heartbeat"),
                                          to_ros_qos(contract.qos("heartbeat")))
-            self.create_timer(HEARTBEAT_PERIOD_S,
-                              lambda: beat.publish(Header(frame_id="person_gz_run")),
-                              clock=Clock(clock_type=ClockType.STEADY_TIME))
+            self.heartbeat = Heartbeat(lambda: beat.publish(Header(frame_id="person_gz_run")))
+            self.heartbeat.start()
             self.clears = [self.create_client(ClearEntireCostmap, f"/{ns}/{c}_costmap/"
                                               f"clear_entirely_{c}_costmap")
                            for c in ("global", "local")]
@@ -277,8 +304,13 @@ def _runner_class():
 
         # ---- 물체 ----
         def gz_call(self, service, req, req_t, timeout_ms=3000):
+            w = time.monotonic()
             ok, rep = self.gz.request(f"/world/{self.world}/{service}", req, req_t,
                                       self._msgs["Boolean"], timeout_ms)
+            if self.rec is not None:  # 판 안 호출은 걸린 시간을 남긴다(원인 기록)
+                self.rec["events"].setdefault("gz_calls", []).append(
+                    [self.now(), service, bool(ok and rep.data),
+                     round((time.monotonic() - w) * 1000.0, 1)])
             return ok and rep.data
 
         def spawn_object(self):
@@ -302,7 +334,7 @@ def _runner_class():
             p.name = f"bench_{MODEL}"
             p.position.x, p.position.y = x, y
             p.orientation.w = 1.0
-            if not self.gz_call("set_pose_vector", req, self._msgs["Pose_V"], 500):
+            if not self.gz_call("set_pose_vector", req, self._msgs["Pose_V"], SCENE_CALL_MS):
                 self.scene_error("set_pose_vector")
                 return False
             self.obj_xy = (x, y)
@@ -314,7 +346,7 @@ def _runner_class():
                 return True
             req = self._msgs["Entity"]()
             req.name, req.type = f"bench_{MODEL}", self._msgs["Entity"].MODEL
-            if not self.gz_call("remove", req, self._msgs["Entity"]):
+            if not self.gz_call("remove", req, self._msgs["Entity"], SCENE_CALL_MS):
                 self.scene_error("remove")
                 return False
             self.obj_on = False
@@ -418,7 +450,7 @@ def _runner_class():
             p.name = self.robot
             p.position.x, p.position.y, p.position.z = x, y, 0.01
             p.orientation.z, p.orientation.w = z, w
-            if not self.gz_call("set_pose_vector", req, self._msgs["Pose_V"], 2000):
+            if not self.gz_call("set_pose_vector", req, self._msgs["Pose_V"], TELEPORT_CALL_MS):
                 return False
             init = self._msgs["PoseWithCovarianceStamped"]()
             init.header.frame_id = "map"
