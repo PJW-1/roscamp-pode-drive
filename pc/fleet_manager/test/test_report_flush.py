@@ -279,7 +279,7 @@ def test_command_result_without_request_id_is_kept_locally_only():
 def _trip_answered(response):
     node = report_node()
     seen = []
-    node._dispatch = lambda command, now: seen.append((command.level, command.code, command.source))
+    node._dispatch = lambda command, now: seen.append((command.level, command.code, command.robot))
     hello(node)
     FleetManagerNode._dispatch(node, ReportTripCmd("T-1", "pode1", "ASSIGNED", {}, {}), 0.1)
     FleetManagerNode._flush_reports(node, 0.1)

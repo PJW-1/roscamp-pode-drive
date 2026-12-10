@@ -130,6 +130,9 @@ FILL = FillCmd(goal_id=7, robot="pode1", station_id="WORK", order_id="O-1", item
 def node_with_spied_sends():
     rclpy.init(args=["--ros-args", "-p", "robots:=[pode1]"])
     fms = FleetManagerNode()
+    # 재시작 복구 목록은 이미 받은 것으로 둔다(이 파일은 모드 대기 RQ-F2만 본다)
+    fms._gate.discard("recovery")
+    fms.core.set_dispatch_gate(fms._gate)
     sent, results, given_up = [], [], set()
     fms._send = lambda client, goal, key, *args, **kwargs: sent.append(key)
     fms.core.arm.holds = lambda goal_id: goal_id not in given_up
