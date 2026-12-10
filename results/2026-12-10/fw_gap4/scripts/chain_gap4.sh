@@ -4,7 +4,10 @@
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 B=${B:-$HOME/gg_build/fw-gap4-1210}
-L=${L:-$HOME/gz_runs/fw_gap4_1210_unit}
+# 단위 시험 기록과 헤드리스 결과는 커밋마다 새 폴더(앞 커밋의 결과를 덮지 않는다)
+REV=$(git -C "$W" rev-parse --short HEAD) || exit 1
+L=${L:-$HOME/gz_runs/fw_gap4_1210_unit_$REV}
+HR=${HR:-$HOME/gz_runs/fw_gap4_1210_headless_$REV}
 step() { echo "== $1 $(date -Is)"; }
 step "wait locks"
 exec 8> "$HOME/ros2camp/.heavy_run.lock" || exit 1
@@ -33,7 +36,8 @@ mkdir -p "$L"
     sim/fleet_gz_sim/test/test_launch_wiring.py pode/pode_nav_config/test/test_nav_config.py \
     pode/pode_nav_config/test/test_nav2_launch.py \
     tools/test/test_real_pode.py > "$L/sim_nav_tools.txt" 2>&1 || rc=1
-  PYTHONPATH=$W/pc/fleet_core:$PYTHONPATH timeout 120 python3 -m pytest -q -p no:cacheprovider \
+  # 도구 시험은 약 165 s(무리 멈춤 시험이 INT 뒤 30 s를 기다림)
+  PYTHONPATH=$W/pc/fleet_core:$PYTHONPATH timeout 600 python3 -m pytest -q -p no:cacheprovider \
     results/2026-12-10/fw_gap4/scripts/test_analyze_gap4.py results/2026-12-10/fw_gap4/scripts/test_watch_run.py \
     results/2026-12-10/fw_gap4/scripts/test_run_lib.py \
     > "$L/tools.txt" 2>&1 || rc=1
@@ -41,7 +45,7 @@ mkdir -p "$L"
   exit $rc
 ) || { echo "unit tests failed; stop (see $L)"; exit 1; }
 step "headless"
-bash "$HERE/headless_gap4.sh" || { echo "headless failed; stop"; exit 1; }
+R=$HR bash "$HERE/headless_gap4.sh" || { echo "headless failed; stop (see $HR)"; exit 1; }
 step "gazebo"
 LOCKS_INHERITED=1 bash "$HERE/run_gap4.sh"
 rc=$?
