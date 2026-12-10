@@ -571,12 +571,12 @@ def test_start_rl_scan_mask_passes_the_value(tmp_path):
                        "--rl-scan-mask", MASK]
 
 
-# ---- MPPI_A3=1과 RL_POLICY도 함께 받지 않는다(한 번에 시험 controller 하나) ----
+# ---- MPPI_A3와 RL_POLICY도 함께 받지 않는다(한 번에 시험 controller 하나) ----
 @needs_bash
 def test_start_rl_policy_rejects_mppi_a3(tmp_path):
-    run, mp_args, ros_args = _start(tmp_path, RL_POLICY="store_arena_acd3", MPPI_A3="1")
+    run, mp_args, ros_args = _start(tmp_path, RL_POLICY="store_arena_acd3", MPPI_A3="f")
     assert run.returncode == 2, run.stdout + run.stderr
-    assert "MPPI_A3=1 does not take RL_POLICY" in run.stdout
+    assert "MPPI_A3 does not take RL_POLICY" in run.stdout
 
 
 # ---- MPPI=1과 RL_POLICY는 함께 받지 않는다: 시작 메시지와 실제 기본 controller가 어긋난다 ----

@@ -1,44 +1,61 @@
 #!/usr/bin/env bash
-# MPPI 후보 A3 · RPP 번갈아 실물 판(pode2). 로봇을 P-1 (0.12, 0.10)에 북쪽으로 놓은 뒤 PC에서:  run_a3.sh
+# MPPI A3 · RPP 실물 칸 판(pode2). 로봇을 P-1 (0.12, 0.10)에 북쪽으로 놓은 뒤 PC에서:  MPPI_A3=f run_a3.sh
 # 바탕: 12-03 run_g.sh(c2ee1dc3). 디스커버리 서버가 PC에서 먼저 돌아야 한다.
-# 온도 확인(70 °C 넘으면 끝 코드 2) → 판 bag · CPU 기록 → MPPI_A3=1로 띄움 → 자리 잡기(RPP, P-1 → O_OUT)
-# → 묶음 6개(ABBA: A3 RPP RPP A3 A3 RPP). 한 묶음(controller C) =
+# 칸 = controller(RPP, MPPI) × 전역 계획기(NavFn, Lattice). 순서는 고정(사용자 지시):
+#   CELLS=navfn: rpp_navfn, mppi_navfn | lattice: rpp_lattice, mppi_lattice | all: 넷 다(NavFn 먼저)
+# 온도 확인(70 °C 넘으면 끝 코드 2) → 판 bag · CPU 기록 → 계획기마다 한 번 띄움
+# → 자리 잡기(RPP, P-1 → O_OUT) → 칸마다 [온도 · 변수 확인 → 묶음 3개]. 한 묶음(controller C) =
 #   C: O_OUT → E-3 (trip), E-3 → Q2 (cart) | RPP: Q2 → E-3 (return, 판정 밖) | C: E-3 → O_OUT (trip)
-# controller는 로봇이 멈춘 동안 /<ns>/controller_selector로 고른다. 스택은 다시 띄우지 않는다.
-# 다리 중간에는 로봇 ssh를 하지 않는다(시작 · 정리 때만, ControlMaster 연결 하나를 다시 쓴다).
+# all: NavFn 칸 뒤 RPP로 P-1에 돌아가 PAUSE → stop.sh → Lattice로 다시 띄움(bag · CPU 기록은 이어 감)
+# controller는 로봇이 멈춘 동안 /<ns>/controller_selector로 고른다.
+# 칸이 도는 동안 로봇 ssh를 하지 않는다(칸 사이 · 띄울 때 · 정리 때만, ControlMaster 연결 하나를 다시 쓴다).
 # 끝나면(실패 · Ctrl+C 포함) RPP로 되돌리고 Nav2 PAUSE → stop.sh → CPU 기록 · bag 끔 → 가져오기.
-# 다르게: TAG=.. RVIZ=0 BLOCKS=n(앞 n묶음만) DRY=1(명령만 출력) DRY_TEMP=72.5(DRY · PC_SIM의 가짜 온도)
-# PC_SIM=1: 로봇 명령은 출력만, PC 명령은 실제로 보낸다(PC Gazebo 스택용). OUT_DIR=<기록 폴더> 필요
+# 다르게: TAG=.. RVIZ=0 BLOCKS=n(칸마다 앞 n묶음) DRY=1(명령만 출력) DRY_TEMP=72.5(DRY · PC_SIM의 가짜 온도)
+#   TEMP_POLL_S=30(칸 사이 식기 기다림 간격) FETCH_DIR=<가져올 폴더>
+# PC_SIM=1: 로봇 명령은 출력만, PC 명령은 실제로 보낸다(PC Gazebo 스택용, CELLS=all 안 됨). OUT_DIR=<기록 폴더> 필요
 set -uo pipefail
 R=${ROBOT_HOST:-pinky@192.168.0.201}
 NS=${NS:-pode2}
-TAG=${TAG:-1210_a3}
+V=${MPPI_A3:-}
+[[ $V == f || $V == e ]] || { echo "bad MPPI_A3: '${V}' (f|e)"; exit 2; }
+CELLS=${CELLS:-navfn}
+case $CELLS in
+  navfn) LAUNCHES=(navfn) ;;
+  lattice) LAUNCHES=(lattice) ;;
+  all) LAUNCHES=(navfn lattice) ;;
+  *) echo "bad CELLS: $CELLS (navfn|lattice|all)"; exit 2 ;;
+esac
+TAG=${TAG:-1210_${CELLS}_a3$V}
 # 실행 번호: 표식에 적어 실행서 7.5.4가 이번 실행의 표식인지 가린다(비면 지금 시각)
 RUN_ID=${RUN_ID-$(date +%s%N)}
 DRY=${DRY:-0}
 PC_SIM=${PC_SIM:-0}
 RVIZ=${RVIZ:-1}
-BLOCKS=${BLOCKS:-6}
+BLOCKS=${BLOCKS:-3}
 DRY_TEMP=${DRY_TEMP:-50.0}
 SPEED=${SPEED:-0.12}
+TEMP_POLL_S=${TEMP_POLL_S:-30}
 TEMP_MAX=70.0
 LEG_TIMEOUT_S=120
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")
 REPO=$(cd "$here/../../../.." && pwd)
-out="$plan/robot"
+out=${FETCH_DIR:-$plan/robot}
 runs=${OUT_DIR:-$plan/runs}
 [ "$PC_SIM" = 1 ] && { runs=${OUT_DIR:?PC_SIM=1 needs OUT_DIR}; RVIZ=0; }
 log="$runs/run_$TAG.log"
 legs="$runs/legs_$TAG.csv"
-# 시작 판정 표식(실행서 7.5.4): IDLE을 본 시각, 이 판에서 가져온 새 launch 로그 경로
-idle_mark="$runs/idle_$TAG.txt"
-launch_mark="$runs/launch_$TAG.txt"
+params="$runs/params_$TAG.csv"
+# 시작 판정 표식(실행서 7.5.4), 띄움마다: IDLE을 본 시각, 이 판에서 가져온 새 launch 로그 경로
+mark() { echo "$runs/$1_${TAG}_$2.txt"; }
 
-A3=FollowPathMPPI_G_settle_A3
+if [ "$V" = f ]; then BLK=FollowPathMPPI_G_settle_A3_e_f; MAX_ACC=3.2; else BLK=FollowPathMPPI_G_settle_A3_e; MAX_ACC=2.0; fi
 RPP=FollowPathGoal
-MPPI_CTLS=("$A3")
-ORDER=("$A3" "$RPP" "$RPP" "$A3" "$A3" "$RPP")
+MPPI_CTLS=("$BLK")
+declare -A LAUNCH_ENV=([navfn]="MPPI_A3=$V"
+  [lattice]="MPPI_A3=$V PLANNER=lattice LATTICE_PRIM=r005 LATTICE_AE=off GLOBAL_FOOTPRINT=poly GLOBAL_PAD=0.01")
+declare -A PLANNER=([navfn]=nav2_navfn_planner::NavfnPlanner [lattice]=nav2_smac_planner::SmacPlannerLattice)
+LATTICE_FILE=params/lattice/diff_r005_res0025.json
 # 자리(map, m). yaw: 도 또는 dir(지난 자리 → 이 자리 방향, run_g.sh와 같다)
 declare -A PX=([P-1]=0.12 [O_OUT]=0.18 [E-3]=0.64 [Q2]=1.66)
 declare -A PY=([P-1]=0.10 [O_OUT]=0.62 [E-3]=0.24 [Q2]=0.15)
@@ -47,14 +64,15 @@ declare -A PYAW=([P-1]=90 [O_OUT]=dir [E-3]=90 [Q2]=0)
 [[ $DRY == 0 || $DRY == 1 ]] || { echo "bad DRY: $DRY"; exit 2; }
 [[ $PC_SIM == 0 || $PC_SIM == 1 ]] || { echo "bad PC_SIM: $PC_SIM"; exit 2; }
 [[ $DRY == 1 && $PC_SIM == 1 ]] && { echo "DRY=1 and PC_SIM=1 do not go together"; exit 2; }
-[[ $BLOCKS =~ ^[0-9]+$ ]] && (( BLOCKS >= 1 && BLOCKS <= ${#ORDER[@]} )) || { echo "bad BLOCKS: $BLOCKS"; exit 2; }
+[[ $PC_SIM == 1 && $CELLS == all ]] && { echo "PC_SIM=1 cannot restart the PC stack: CELLS=navfn or lattice"; exit 2; }
+[[ $BLOCKS =~ ^[0-9]+$ ]] && (( BLOCKS >= 1 && BLOCKS <= 3 )) || { echo "bad BLOCKS: $BLOCKS"; exit 2; }
 [[ $NS =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NS: $NS"; exit 2; }
-ORDER=("${ORDER[@]:0:$BLOCKS}")
 [[ $RVIZ == 0 || $RVIZ == 1 ]] || { echo "bad RVIZ: $RVIZ"; exit 2; }
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 [[ $RUN_ID =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad RUN_ID: $RUN_ID"; exit 2; }
 [[ $DRY_TEMP =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad DRY_TEMP: $DRY_TEMP"; exit 2; }
 [[ $SPEED =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "bad SPEED: $SPEED"; exit 2; }
+[[ $TEMP_POLL_S =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "bad TEMP_POLL_S: $TEMP_POLL_S"; exit 2; }
 dry() { [ "$DRY" = 1 ]; }
 sim() { [ "$PC_SIM" = 1 ]; }
 
@@ -107,11 +125,39 @@ quiet() {
   "$@" > /dev/null
 }
 pause() { dry || sleep "$1"; }
+# 로봇의 가장 새 launch 로그 이름 → $newest. 미리 돌리기 · PC_SIM은 $1을 이름으로 쓴다
+newest=
+newest_launch() {
+  if dry || sim; then echo "[robot] ls -t logs/launch_*.log 2> /dev/null | head -1"; newest=$1; return 0; fi
+  newest=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1')
+}
+pause_nav2() {
+  quiet timeout 30 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
+    nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
+}
 
 # ---- 끝낼 때 (Ctrl+C, 실패 포함) ----
 started=0
-launched=0
-launch_before=
+cur_L=          # 지금 떠 있는 계획기(없으면 빈칸)
+launched_L=()   # 이 판에서 start.sh를 부른 계획기
+declare -A launch_before=() launch_after=()
+fetch_launch() {  # 계획기 L의 새 launch 로그를 따로 가져와, 이 판 것이 확실할 때만 표식
+  local L=$1 name=${launch_after[$1]:-} dst fresh=0 fetched=0
+  if [ -z "$name" ] || [ "$name" = "${launch_before[$L]:-}" ]; then
+    say "!!! $L: 이 판의 새 launch 로그가 없다(start.sh 전에 멈췄거나 이름을 못 읽음). 시작 판정은 손으로 한다 !!!"
+    return
+  fi
+  dst="$out/$(basename "$name")"
+  dry || [ -e "$dst" ] || fresh=1
+  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/$name" "$out/" && fetched=1
+  dry && return
+  if [ "$fresh" = 1 ] && [ "$fetched" = 1 ] && [ -s "$dst" ]; then
+    echo "$RUN_ID $dst" > "$(mark launch "$L")"
+    say "가져온 $L launch 로그: $dst"
+  else
+    say "!!! $L: launch 로그를 새로 가져오지 못했다($dst). 시작 판정은 손으로 한다 !!!"
+  fi
+}
 cleanup() {
   trap - EXIT
   trap '' INT TERM
@@ -120,8 +166,7 @@ cleanup() {
   say "== 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지"
   quiet timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local \
     --qos-reliability reliable "/$NS/controller_selector" std_msgs/msg/String "{data: $RPP}"
-  quiet timeout 30 ros2 service call "/$NS/lifecycle_manager_navigation/manage_nodes" \
-    nav2_msgs/srv/ManageLifecycleNodes "{command: 1}" || say "PAUSE 실패: 요약 줄이 없을 수 있다"
+  pause_nav2
   pause 3
   if sim; then
     rs './stop.sh'; rs "./bag_record.sh stop"
@@ -137,39 +182,35 @@ cleanup() {
       for _ in \$(seq 20); do kill -0 \$pid 2> /dev/null || exit 0; sleep 0.5; done; kill -TERM \$pid"
   rs './bag_record.sh stop'
   say "throttle 끝: $(rs 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
-  local launch=logs/launch_LATEST.log
-  dry || launch=$(rs 'ls -t logs/launch_*.log | head -1')
-  pc mkdir -p "$out"
-  local fresh=0
-  dry || [ -e "$out/$(basename "$launch")" ] || fresh=1
-  pc setsid -w scp -q "${SSH_OPTS[@]}" -r "$R:nav2fleet_real/bags/$TAG" "$out/"
-  local fetched=0
-  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
-  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/$launch" "$out/" && fetched=1
-  if ! dry; then
-    if [ "$launched" = 1 ] && [ "$launch" != "$launch_before" ] && [ "$fresh" = 1 ] \
-      && [ "$fetched" = 1 ] && [ -s "$out/$(basename "$launch")" ]; then
-      echo "$RUN_ID $out/$(basename "$launch")" > "$launch_mark"
-    else
-      say "!!! 이 판의 새 launch 로그가 없다(start.sh 전에 멈췄거나 못 가져옴). 시작 판정은 손으로 한다 !!!"
-    fi
+  if [ -n "$cur_L" ]; then
+    newest_launch "logs/launch_$cur_L.log" && launch_after[$cur_L]=$newest \
+      || say "!!! $cur_L launch 로그 이름을 읽지 못했다 !!!"
   fi
+  pc mkdir -p "$out"
+  pc setsid -w scp -q "${SSH_OPTS[@]}" -r "$R:nav2fleet_real/bags/$TAG" "$out/"
+  pc setsid -w scp -q "${SSH_OPTS[@]}" "$R:nav2fleet_real/logs/cpu_$TAG.*" "$R:nav2fleet_real/logs/bag_$TAG*.log" "$out/"
+  local L
+  for L in "${launched_L[@]}"; do fetch_launch "$L"; done
   close_master
-  say "가져온 곳: $out ($(basename "$launch"))"
-  say "== 기록만(판정 밖, criteria.md): A3 계산 시간"
-  pc python3 "$REPO/tools/mppi_timing/timing_report.py" --bag "$out/$TAG" --controller "$A3"
+  say "가져온 곳: $out"
+  say "== 기록만(판정 밖, criteria.md): $BLK 계산 시간"
+  pc python3 "$REPO/tools/mppi_timing/timing_report.py" --bag "$out/$TAG" --controller "$BLK"
 }
 trap cleanup EXIT
 trap 'say "Ctrl+C"; exit 130' INT TERM
 
 # ---- 시작 전 확인: 맨 처음 온도. 넘으면 아무것도 띄우지 않고 2 ----
 if ! dry && ! sim; then
-  for f in "$out/$TAG" "$legs" "$idle_mark" "$launch_mark"; do
+  for f in "$out/$TAG" "$legs" "$params" "$(mark idle navfn)" "$(mark idle lattice)" \
+    "$(mark launch navfn)" "$(mark launch lattice)"; do
     [ ! -e "$f" ] || die "PC에 $f가 이미 있다. TAG를 바꾼다"
   done
   mkdir -p "$runs"
 fi
-sim && { [ ! -e "$legs" ] || die "$legs가 이미 있다. TAG를 바꾼다"; mkdir -p "$runs"; }
+if sim; then
+  for f in "$legs" "$params"; do [ ! -e "$f" ] || die "$f가 이미 있다. TAG를 바꾼다"; done
+  mkdir -p "$runs"
+fi
 open_master || die "로봇 $R에 ssh가 안 된다"
 if dry || sim; then
   echo "[robot] vcgencmd measure_temp"; temp_raw="temp=$DRY_TEMP'C"
@@ -184,17 +225,19 @@ if ! awk -v t="$temp" -v m="$TEMP_MAX" 'BEGIN { exit !(t <= m) }'; then
 fi
 say "시작 온도: $temp °C"
 
+LEGS_HEAD="tag,idx,cell,planner,ctl,kind,from,to,cli_s,status,compute_ms"
+PARAMS_HEAD="run_id,cell,node,param,value,ok"
 if sim; then
-  echo "tag,idx,block,ctl,kind,from,to,cli_s,status,compute_ms" > "$legs"
+  echo "$LEGS_HEAD" > "$legs"; echo "$PARAMS_HEAD" > "$params"
 elif ! dry; then
   ss -lun | grep -q ':11811 ' || die "PC 디스커버리 서버(11811)가 없다. tools/real_pode/discovery_server.sh 먼저"
   rs '[ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null' && die "로봇에서 launch가 이미 돈다(stop.sh 먼저)"
   rs "[ ! -e bags/$TAG ]" || die "로봇에 bags/$TAG가 이미 있다. TAG를 바꾼다"
   SUPER=1 source "$REPO/tools/real_pode/pc_env.sh" || die "pc_env.sh"
   [ "${ROS_DOMAIN_ID:-}" = 6 ] || die "ROS_DOMAIN_ID가 6이 아니다(${ROS_DOMAIN_ID:-없음})"
-  echo "tag,idx,block,ctl,kind,from,to,cli_s,status,compute_ms" > "$legs"
+  echo "$LEGS_HEAD" > "$legs"; echo "$PARAMS_HEAD" > "$params"
 fi
-say "== $TAG 시작: $NS 속도 $SPEED, 묶음 ${#ORDER[@]}개 (DRY=$DRY), 실행 번호 $RUN_ID"
+say "== $TAG 시작: $NS 속도 $SPEED, MPPI_A3=$V ($BLK), CELLS=$CELLS, 칸마다 묶음 $BLOCKS개 (DRY=$DRY), 실행 번호 $RUN_ID"
 dry || sim || say "로봇 코드: $(rs 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
 say "throttle 시작: $(rs 'vcgencmd get_throttled' | tr '\n' ' ')"
 
@@ -207,7 +250,7 @@ select_ctl() {
   pause 2
 }
 
-# ---- 한 다리: goal을 보내고, 그동안 A3 compute_ms를 지켜 고른 controller가 돌았는지 본다 ----
+# ---- 한 다리: goal을 보내고, 그동안 MPPI compute_ms를 지켜 고른 controller가 돌았는지 본다 ----
 idx=0
 quat() {  # yaw(도 또는 dir) 시작x 시작y 끝x 끝y
   python3 -c "import math,sys
@@ -215,13 +258,13 @@ y=sys.argv[1]
 a=math.atan2(float(sys.argv[5])-float(sys.argv[3]),float(sys.argv[4])-float(sys.argv[2])) if y=='dir' else math.radians(float(y))
 print(round(math.sin(a/2),6), round(math.cos(a/2),6))" "$@"
 }
-leg() {  # 묶음 controller kind 출발 도착
-  local block=$1 ctl=$2 kind=$3 from=$4 to=$5 qz qw t0 t1 res st secs watch=ok c
+leg() {  # 칸 계획기 controller kind 출발 도착
+  local cell=$1 L=$2 ctl=$3 kind=$4 from=$5 to=$6 qz qw t0 t1 res st secs watch=ok c
   local fx=${PX[$from]} fy=${PY[$from]} tx=${PX[$to]} ty=${PY[$to]}
   read -r qz qw < <(quat "${PYAW[$to]}" "$fx" "$fy" "$tx" "$ty")
   [ -n "${qw:-}" ] || die "quaternion failed"
   local goal="{pose: {header: {frame_id: map}, pose: {position: {x: $tx, y: $ty}, orientation: {z: $qz, w: $qw}}}}"
-  say "구간 $idx 묶음 $block $ctl $kind $from -> $to ($tx, $ty)"
+  say "구간 $idx 칸 $cell $L $ctl $kind $from -> $to ($tx, $ty)"
   if dry; then
     for c in "${MPPI_CTLS[@]}"; do echo "[pc] 지켜봄: ros2 topic echo --once /$NS/$c/compute_ms std_msgs/msg/Float32"; done
     echo "[pc] timeout --foreground -s INT -k 10 $LEG_TIMEOUT_S ros2 action send_goal /$NS/navigate_to_pose nav2_msgs/action/NavigateToPose \"$goal\""
@@ -243,91 +286,174 @@ leg() {  # 묶음 controller kind 출발 도착
   [ -n "$st" ] || st=$(grep -q rejected <<<"$res" && echo REJECTED || echo NO_RESULT)
   secs=$(printf '%.1f' "$(echo "$t1 - $t0" | bc)")
   stop_watches "${pids[@]}"
-  # A3 다리는 A3 compute_ms가 와야 하고, RPP 다리는 오지 않아야 한다
+  # MPPI 다리는 MPPI compute_ms가 와야 하고, RPP 다리는 오지 않아야 한다
   for c in "${MPPI_CTLS[@]}"; do
     if grep -q "data:" "$tmp/$c"; then [ "$c" = "$ctl" ] || watch="extra:$c"
     elif [ "$c" = "$ctl" ]; then watch="missing:$c"; fi
   done
   rm -rf -- "$tmp"
-  echo "$TAG,$idx,$block,$ctl,$kind,$from,$to,$secs,$st,$watch" >> "$legs"
+  echo "$TAG,$idx,$cell,$L,$ctl,$kind,$from,$to,$secs,$st,$watch" >> "$legs"
   say "구간 $idx 끝: $secs s $st (compute_ms 확인 $watch)"
   idx=$((idx + 1))
   [ "$st" = SUCCEEDED ] || die "구간 $((idx - 1))이 $st"
   [ "$watch" = ok ] || die "구간 $((idx - 1))에서 고른 controller와 계산 기록이 맞지 않는다($watch)"
 }
 
+# ---- 칸 사이(로봇 멈춤): 온도 · throttle을 적고, 70 °C 넘으면 식을 때까지 기다린다(시간 제한 없음) ----
+cool_down() {
+  local raw t thr
+  while :; do
+    if dry || sim; then
+      echo "[robot] vcgencmd measure_temp; vcgencmd get_throttled"; raw="temp=$DRY_TEMP'C"
+    else
+      raw=$(rs 'vcgencmd measure_temp; vcgencmd get_throttled') || die "로봇 온도를 읽지 못했다(ssh?)"
+    fi
+    t=$(sed -n "s/.*temp=\([0-9.]*\).*/\1/p" <<<"$raw" | head -1)
+    thr=$(sed -n 's/.*throttled=\(0x[0-9a-fA-F]*\).*/\1/p' <<<"$raw" | head -1)
+    [ -n "$t" ] || die "로봇 온도를 읽지 못했다: $raw"
+    say "$1 앞 온도 $t °C, throttle ${thr:-?}"
+    awk -v t="$t" -v m="$TEMP_MAX" 'BEGIN { exit !(t <= m) }' && return 0
+    say "온도 $t °C가 $TEMP_MAX °C를 넘는다. ${TEMP_POLL_S} s 뒤 다시 본다(Ctrl+C면 정리)"
+    sleep "$TEMP_POLL_S"
+  done
+}
+
+# ---- 칸 시작(로봇 멈춤): 변수를 PC에서 읽어 params CSV에 적고, 다르거나 못 읽으면 멈춤 ----
+pv=
+csvq() { local s=${1//\"/\"\"}; echo "\"$s\""; }
+prow() { echo "$RUN_ID,$1,$2,$3,$(csvq "$4"),$5" >> "$params"; }
+num_eq() {
+  [[ $1 =~ ^-?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$ ]] \
+    && awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; exit !(d < 1e-9 && d > -1e-9) }'
+}
+pcheck() {  # 칸 노드 변수 방식 기대. 방식: num(수로 같음) str(같음) in(목록에 모두) base(파일 이름 앞) end(끝) same(빈칸 빼고 같음) rec(적기만)
+  local cell=$1 node=$2 name=$3 how=$4 want=$5 raw ok=1 w
+  if dry; then echo "[pc] ros2 param get $node $name ($how $want)"; pv="$node $name"; return 0; fi
+  raw=$(timeout 15 ros2 param get "$node" "$name" 2>&1) \
+    && pv=$(sed -n 's/^.*[Vv]alues\{0,1\} \(is\|are\): //p' <<<"$raw" | head -1) && [ -n "$pv" ] \
+    || { prow "$cell" "$node" "$name" "$(head -1 <<<"$raw")" 0; die "$node $name를 읽지 못했다: $raw"; }
+  case $how in
+    num) num_eq "$pv" "$want" || ok=0 ;;
+    str) [ "$pv" = "$want" ] || ok=0 ;;
+    in) for w in $want; do grep -q "'$w'" <<<"$pv" || ok=0; done ;;
+    base) [[ $(basename "$pv") == "$want"* ]] || ok=0 ;;
+    end) [[ $pv == *"$want" ]] || ok=0 ;;
+    same) [ "${pv//[[:space:]]/}" = "${want//[[:space:]]/}" ] || ok=0 ;;
+    rec) ok=rec ;;
+  esac
+  prow "$cell" "$node" "$name" "$pv" "$ok"
+  say "변수 $node $name = $pv ($how: $ok)"
+  [ "$ok" != 0 ] || die "$node $name 값 $pv가 기대($how $want)와 다르다"
+}
+check_cell() {  # 칸 계획기
+  local cell=$1 L=$2 cs=/$NS/controller_server ps=/$NS/planner_server
+  local gc=/$NS/global_costmap/global_costmap lc=/$NS/local_costmap/local_costmap
+  say "== $cell 변수 확인"
+  pcheck "$cell" "$cs" controller_plugins in "$BLK $RPP"
+  pcheck "$cell" "$cs" "$BLK.angular_disengage_threshold" num 0.2
+  pcheck "$cell" "$cs" "$BLK.max_angular_accel" num "$MAX_ACC"
+  pcheck "$cell" "/$NS/bt_navigator" default_nav_to_pose_bt_xml base "nav2_tree_mppi_a3${V}_"
+  pcheck "$cell" "$ps" GridBased.plugin str "${PLANNER[$L]}"
+  if [ "$L" = lattice ]; then
+    pcheck "$cell" "$ps" GridBased.lattice_filepath end "$LATTICE_FILE"
+    pcheck "$cell" "$ps" GridBased.analytic_expansion_max_length num 0.0
+    pcheck "$cell" "$gc" footprint_padding num 0.01
+    pcheck "$cell" "$lc" footprint rec -
+    pcheck "$cell" "$gc" footprint same "$pv"
+  else
+    pcheck "$cell" "$gc" footprint_padding rec -
+    pcheck "$cell" "$gc" footprint rec -
+  fi
+}
+
+# ---- 띄우기(계획기 L): 지난 launch 로그 이름 → start.sh → IDLE까지 ----
+launch() {
+  local L=$1 ok=0 st end
+  newest_launch "logs/launch_before_$L.log" || die "로봇의 지난 launch 로그를 읽지 못했다(ssh?)"
+  launch_before[$L]=$newest
+  cur_L=$L; launched_L+=("$L")
+  rs "${LAUNCH_ENV[$L]} ./start.sh $NS ${PX[P-1]} ${PY[P-1]} 1.5708 $SPEED" || die "start.sh 실패($L)"
+  if [ "$RVIZ" = 1 ] && [ "${#launched_L[@]}" = 1 ]; then
+    if dry; then echo "[pc] RVIZ_MPPI=1 $REPO/tools/real_pode/rviz_pc.sh $NS &"
+    else RVIZ_MPPI=1 setsid "$REPO/tools/real_pode/rviz_pc.sh" "$NS" > "$runs/rviz_$TAG.log" 2>&1 < /dev/null &
+      say "RViz: $runs/rviz_$TAG.log (판이 끝나도 남는다. 창을 닫아 끈다)"
+    fi
+  fi
+  say "Nav2가 뜨기를 기다린다(최대 180 s, $L)"
+  if sim; then return 0; fi
+  if dry; then echo "[pc] ros2 topic echo /$NS/state --once (IDLE까지)"; return 0; fi
+  end=$((SECONDS + 180))
+  while [ $SECONDS -lt $end ]; do
+    st=$(timeout 8 ros2 topic echo "/$NS/state" --once --qos-reliability best_effort --field state 2> /dev/null | head -1)
+    [ "$st" = IDLE ] && echo "$RUN_ID $(date +%T)" > "$(mark idle "$L")"
+    rs 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && die "launch 로그에 실패 줄이 있다"
+    [ "$st" = IDLE ] && { ok=1; break; }
+    sleep 5
+  done
+  [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다($L). 마지막 상태: ${st:-없음}"
+  say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
+}
+# ---- 계획기 바꾸기 전: RPP로 P-1에 돌아가(세지 않음) PAUSE → stop.sh → 새 launch 로그 이름 ----
+end_launch() {
+  local L=$1
+  select_ctl "$RPP"
+  leg - "$L" "$RPP" park O_OUT P-1
+  pause 12  # TimingShim 요약 창 하나가 더 지나게
+  say "== $L 내림: Nav2 PAUSE(요약 줄), stop.sh"
+  pause_nav2
+  pause 3
+  rs './stop.sh' 2>&1 | { dry && cat || tee -a "$log"; }
+  [ "${PIPESTATUS[0]}" = 0 ] || die "stop.sh 실패($L)"
+  newest_launch "logs/launch_$L.log" || die "$L launch 로그 이름을 읽지 못했다(ssh?)"
+  launch_after[$L]=$newest
+  cur_L=
+}
+# ---- 한 칸 주행: 이 안에서는 로봇 ssh 없음 ----
+drive_cell() {  # 칸 계획기 controller
+  local cell=$1 L=$2 c=$3 b
+  for ((b = 1; b <= BLOCKS; b++)); do
+    select_ctl "$c"
+    leg "$cell" "$L" "$c" trip O_OUT E-3
+    pause 2
+    leg "$cell" "$L" "$c" cart E-3 Q2
+    pause 2
+    select_ctl "$RPP"
+    leg "$cell" "$L" "$RPP" return Q2 E-3
+    pause 2
+    select_ctl "$c"
+    leg "$cell" "$L" "$c" trip E-3 O_OUT
+    pause 2
+  done
+}
+
 # ---- 기록 켜기: bag이 켜진 뒤에야 정리 대상(started=1) ----
 rs "rm -f logs/cpu_$TAG.pid" || die "로봇의 옛 pid 파일을 지우지 못했다"
-rs "BAG_MPPI_A3=1 BAG_IMU=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
+rs "BAG_MPPI_A3=$V BAG_IMU=1 ./bag_record.sh start $NS $TAG" || die "판 bag을 켜지 못했다"
 started=1
 rs "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 \
     --match component_container --match pode_fsm > logs/cpu_$TAG.log 2>&1 < /dev/null &
     echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
 
-# ---- 띄우기 ----
-dry || launch_before=$(rs 'ls -t logs/launch_*.log 2> /dev/null | head -1') \
-  || die "로봇의 지난 launch 로그를 읽지 못했다(ssh?)"
-launched=1
-rs "MPPI_A3=1 ./start.sh $NS ${PX[P-1]} ${PY[P-1]} 1.5708 $SPEED" || die "start.sh 실패"
-if [ "$RVIZ" = 1 ]; then
-  if dry; then echo "[pc] RVIZ_MPPI=1 $REPO/tools/real_pode/rviz_pc.sh $NS &"
-  else RVIZ_MPPI=1 setsid "$REPO/tools/real_pode/rviz_pc.sh" "$NS" > "$runs/rviz_$TAG.log" 2>&1 < /dev/null &
-    say "RViz: $runs/rviz_$TAG.log (판이 끝나도 남는다. 창을 닫아 끈다)"
-  fi
-fi
-
-# ---- 준비될 때까지: IDLE, controller 목록, 트리는 A3 사본(확인 실패면 멈춤) ----
-say "Nav2가 뜨기를 기다린다(최대 180 s)"
-check_stack() {
-  local plugins tree
-  plugins=$(timeout 15 ros2 param get "/$NS/controller_server" controller_plugins 2>&1) \
-    || die "controller 목록을 읽지 못했다: $plugins"
-  say "controller: $plugins"
-  grep -q "'$A3'" <<<"$plugins" && grep -q "'$RPP'" <<<"$plugins" || die "controller 목록에 $A3 · $RPP가 없다"
-  tree=$(timeout 15 ros2 param get "/$NS/bt_navigator" default_nav_to_pose_bt_xml 2>&1) \
-    || die "행동 트리를 읽지 못했다: $tree"
-  say "트리: $tree"
-  grep -q nav2_tree_mppi_a3_ <<<"$tree" || die "트리가 A3 사본(nav2_tree_mppi_a3_)이 아니다"
-}
-if sim; then
-  check_stack
-elif dry; then
-  echo "[pc] ros2 topic echo /$NS/state --once (IDLE까지)"
-  echo "[pc] ros2 param get /$NS/controller_server controller_plugins ($A3, $RPP 포함)"
-  echo "[pc] ros2 param get /$NS/bt_navigator default_nav_to_pose_bt_xml (nav2_tree_mppi_a3_ 포함, 실패면 멈춤)"
-else
-  ok=0
-  end=$((SECONDS + 180))
-  while [ $SECONDS -lt $end ]; do
-    st=$(timeout 8 ros2 topic echo "/$NS/state" --once --qos-reliability best_effort --field state 2> /dev/null | head -1)
-    [ "$st" = IDLE ] && echo "$RUN_ID $(date +%T)" > "$idle_mark"
-    rs 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && die "launch 로그에 실패 줄이 있다"
-    [ "$st" = IDLE ] && { ok=1; break; }
-    sleep 5
+# ---- 주행: 계획기마다 띄우고, 칸마다 온도 · 변수 확인 뒤 묶음. 첫 칸 앞에 자리 잡기(RPP, 세지 않음) ----
+prev=
+for L in "${LAUNCHES[@]}"; do
+  [ -z "$prev" ] || end_launch "$prev"
+  launch "$L"
+  first=1
+  for ctl in "$RPP" "$BLK"; do
+    if [ "$ctl" = "$RPP" ]; then cell=rpp_$L; else cell=mppi_$L; fi
+    cool_down "$cell"
+    check_cell "$cell" "$L"
+    if [ $first = 1 ]; then
+      select_ctl "$RPP"
+      leg - "$L" "$RPP" start P-1 O_OUT
+      pause 2
+      first=0
+    fi
+    drive_cell "$cell" "$L" "$ctl"
   done
-  [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다. 마지막 상태: ${st:-없음}"
-  check_stack
-  say "배터리: $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1)"
-fi
-
-# ---- 주행: 자리 잡기(RPP, 세지 않음) 뒤 묶음. 이 아래로는 로봇 ssh 없음 ----
-select_ctl "$RPP"
-leg 0 "$RPP" start P-1 O_OUT
-pause 2
-for b in "${!ORDER[@]}"; do
-  ctl=${ORDER[$b]}
-  select_ctl "$ctl"
-  leg $((b + 1)) "$ctl" trip O_OUT E-3
-  pause 2
-  leg $((b + 1)) "$ctl" cart E-3 Q2
-  pause 2
-  select_ctl "$RPP"
-  leg $((b + 1)) "$RPP" return Q2 E-3
-  pause 2
-  select_ctl "$ctl"
-  leg $((b + 1)) "$ctl" trip E-3 O_OUT
-  pause 2
+  prev=$L
 done
-say "$TAG 끝: 묶음 ${#ORDER[@]}개 모두 SUCCEEDED"
+say "$TAG 끝: 칸 $((2 * ${#LAUNCHES[@]}))개, 칸마다 묶음 $BLOCKS개 모두 SUCCEEDED"
 pause 12  # TimingShim 요약 창 하나가 더 지나게
 exit 0

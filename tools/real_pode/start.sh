@@ -12,7 +12,10 @@
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
-# 실물 A3 판은 MPPI_A3=1 start.sh ...  (Nav2 goal을 FollowPathMPPI_G_settle_A3로. RPP는 남아 고를 수 있다.
+# 전역 계획기 Lattice(운반 로봇만)는 PLANNER=lattice start.sh ...  (nav2_smac_planner가 깔려 있어야)
+#   전역 costmap 몸 모양을 local 다각형으로: GLOBAL_FOOTPRINT=poly, 여유: GLOBAL_PAD=0 ~ 0.05(비우면 파일 값)
+#   Lattice 해석적 확장 끄기: LATTICE_AE=off, 조각 r005(이 키트에는 이것뿐): LATTICE_PRIM=r005 (PLANNER=lattice일 때만)
+# 실물 MPPI 판은 MPPI_A3=f(A3f) 또는 e(A3e) start.sh ...  (Nav2 goal을 그 블록으로. RPP는 남아 고를 수 있다.
 #   pode_timing_shim과 pode_delay_comp이 깔려 있어야. docs/mppi_a3_real_plan_2026-12-10.md)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -32,7 +35,10 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI MPPI_A3; do
+  [ -z "${PLANNER:-}${GLOBAL_FOOTPRINT:-}${GLOBAL_PAD:-}${LATTICE_AE:-}${LATTICE_PRIM:-}" ] ||
+    { echo "NO_MOTION=1 does not take PLANNER/GLOBAL_FOOTPRINT/GLOBAL_PAD/LATTICE_AE/LATTICE_PRIM (no Nav2, no wheels)"; exit 2; }
+  [ -z "${MPPI_A3+x}" ] || { echo "NO_MOTION=1 does not take MPPI_A3 (no Nav2, no wheels)"; exit 2; }
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -127,19 +133,58 @@ fi
 if [ -n "$mppi" ] && [ -n "$rlp" ]; then
   echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
 fi
-# MPPI_A3는 1이면 실물 A3 판(mppi_a3:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
-a3=${MPPI_A3:-0}
-case $a3 in
-  0) a3= ;;
-  1) a3=true ;;
-  *) echo "bad MPPI_A3: use 1 (or unset/0)"; exit 2 ;;
-esac
+# MPPI_A3는 f면 A3f, e면 A3e로 실물 MPPI 판(mppi_a3:=f|e). 없으면 끈다. 빈 값 · 그 밖의 값은 거절한다
+a3=
+if [ -n "${MPPI_A3+x}" ]; then
+  case $MPPI_A3 in
+    f|e) a3=$MPPI_A3 ;;
+    *) echo "bad MPPI_A3: use f or e (or leave it unset)"; exit 2 ;;
+  esac
+fi
 # 한 번에 시험 controller 하나: MPPI · MPPI_G · CLEANER · RL_POLICY와 함께 받지 않는다
 if [ -n "$a3" ]; then
   for v in MPPI MPPI_G CLEANER; do
-    case ${!v:-} in ''|0) ;; *) echo "MPPI_A3=1 does not take $v (one test controller at a time)"; exit 2 ;; esac
+    case ${!v:-} in ''|0) ;; *) echo "MPPI_A3 does not take $v (one test controller at a time)"; exit 2 ;; esac
   done
-  [ -z "$rlp" ] || { echo "MPPI_A3=1 does not take RL_POLICY (one test controller at a time)"; exit 2; }
+  [ -z "$rlp" ] || { echo "MPPI_A3 does not take RL_POLICY (one test controller at a time)"; exit 2; }
+fi
+# PLANNER는 navfn(비었을 때와 같음) 또는 lattice. 그 밖의 값은 거절한다(MPPI_A3와는 함께 받는다)
+planner=${PLANNER:-navfn}
+case $planner in
+  navfn|lattice) ;;
+  *) echo "bad PLANNER: use lattice (or unset/navfn)"; exit 2 ;;
+esac
+# 청소 로봇은 Nav2 goal 경로를 쓰지 않아 Lattice 대상이 아니다(운반 로봇만)
+if [ "$planner" = lattice ] && [ -n "$wall" ]; then
+  echo "PLANNER=lattice does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+gfoot=${GLOBAL_FOOTPRINT:-box}
+case $gfoot in
+  box|poly) ;;
+  *) echo "bad GLOBAL_FOOTPRINT: use poly (or unset/box)"; exit 2 ;;
+esac
+gpad=${GLOBAL_PAD:-}
+case $gpad in
+  ''|0|0.0|0.0[0-5]|0.0[0-4][0-9]|0.05) ;;
+  *) echo "bad GLOBAL_PAD: use 0 ~ 0.05 (m) or unset"; exit 2 ;;
+esac
+# LATTICE_AE는 on(비었을 때와 같음) 또는 off. off는 Lattice일 때만 뜻이 있다
+lae=${LATTICE_AE:-on}
+case $lae in
+  on|off) ;;
+  *) echo "bad LATTICE_AE: use off (or unset/on)"; exit 2 ;;
+esac
+if [ "$lae" = off ] && [ "$planner" != lattice ]; then
+  echo "LATTICE_AE=off needs PLANNER=lattice"; exit 2
+fi
+# LATTICE_PRIM은 비었을 때(파일 값과 같음) 또는 r005. r005는 Lattice일 때만 받는다
+lprim=${LATTICE_PRIM:-}
+case $lprim in
+  ''|r005) ;;
+  *) echo "bad LATTICE_PRIM: use r005 (or unset)"; exit 2 ;;
+esac
+if [ -n "$lprim" ] && [ "$planner" != lattice ]; then
+  echo "LATTICE_PRIM=r005 needs PLANNER=lattice"; exit 2
 fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
@@ -167,11 +212,17 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
   [ -z "${12}" ] || extra+=(loc_trust:="${12}")
-  [ -z "${13}" ] || extra+=(mppi_a3:=true)
+  [ -z "${13}" ] || extra+=(mppi_a3:="${13}")
+  # 기본(navfn · box · 파일 값)이면 인자를 넘기지 않아 옛 명령과 같다
+  [ "${14}" = navfn ] || extra+=(global_planner:="${14}")
+  [ "${15}" = box ] || extra+=(global_footprint:="${15}")
+  [ -z "${16}" ] || extra+=(global_footprint_padding:="${16}")
+  [ "${17}" = on ] || extra+=(lattice_analytic_expansion:=false)
+  [ -z "${18}" ] || extra+=(lattice_primitives:="${18}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
   _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$a3" \
-  > "$log" 2>&1 < /dev/null 9>&- &
+  "$planner" "$gfoot" "$gpad" "$lae" "$lprim" > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
 if [ ! -s logs/launch.pid ]; then

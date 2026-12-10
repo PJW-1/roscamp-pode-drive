@@ -889,25 +889,38 @@ def test_a_tree_without_the_goal_controller_selector_is_refused():
         owners.tree_with_goal_controller("<root/>", "FollowPathMPPI")
 
 
-# ---- 실물 A3 판(MPPI_A3=1): 시뮬 v2 후보 FollowPathMPPI_G_settle_A3를 값 그대로 ----
-A3 = "FollowPathMPPI_G_settle_A3"
+# ---- 실물 A3 판(MPPI_A3=f|e): 시뮬 v2 후보 A3f(기본) · A3e(예비)를 값 그대로 ----
+A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
 A3_FILE = yaml.safe_load((PKG / "params" / "mppi_a3.yaml").read_text(encoding="utf-8"))
-# 바탕 FollowPathMPPI와 값이 달라도 되는 키: L1 크기 둘, shim 사슬, 지연 보상 · settle · arrive 스위치
+# 바탕 FollowPathMPPI와 값이 달라도 되는 키: L1 크기 둘, shim 사슬, 지연 보상 · settle · arrive 스위치,
+# RotationShim 풀림 문턱(A3e · A3f), 회전 가속(A3f만)
 A3_ONLY = {"time_steps", "batch_size", "primary_controller", "timed_controller", "inner_controller",
            "summary_period_s", "slow_ms", "summary_level", "delay_comp_enabled",
            "delay_comp_delay_s", "delay_comp_tau_s", "delay_comp_use_stamp_age",
-           "delay_comp_settle_enabled", "delay_comp_arrive_enabled"}
+           "delay_comp_settle_enabled", "delay_comp_arrive_enabled", "angular_disengage_threshold"}
+VARIANTS = pytest.mark.parametrize("variant", ["f", "e"])
 
 
-def _a3(data=None):
-    return owners.with_mppi_a3(copy.deepcopy(data or PARAMS), copy.deepcopy(A3_FILE))[
-        "controller_server"]["ros__parameters"]
+def _block(variant):
+    return A3_FILE["controller_server"]["ros__parameters"][A3_BLOCKS[variant]]
 
 
-def test_the_a3_file_is_g_with_settle_and_arrive_behind_the_025_rad_rotation_shim():
-    block = A3_FILE["controller_server"]["ros__parameters"][A3]
+def _a3(variant, data=None):
+    return owners.with_mppi_a3(copy.deepcopy(data or PARAMS), copy.deepcopy(A3_FILE),
+                               A3_BLOCKS[variant])["controller_server"]["ros__parameters"]
+
+
+def test_the_owners_name_the_two_blocks_and_the_file_holds_only_them():
+    assert owners.MPPI_A3_BLOCKS == A3_BLOCKS
+    assert set(A3_FILE["controller_server"]["ros__parameters"]) == set(A3_BLOCKS.values())
+
+
+@VARIANTS
+def test_the_a3_files_are_g_with_settle_and_arrive_behind_the_025_rad_rotation_shim(variant):
+    block = _block(variant)
     assert block["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
     assert block["angular_dist_threshold"] == 0.25
+    assert block["angular_disengage_threshold"] == 0.20
     assert block["primary_controller"] == "pode_timing_shim::TimingShim"
     assert block["timed_controller"] == "pode_delay_comp::DelayCompShim"
     assert block["inner_controller"] == "nav2_mppi_controller::MPPIController"
@@ -919,34 +932,174 @@ def test_the_a3_file_is_g_with_settle_and_arrive_behind_the_025_rad_rotation_shi
     assert block["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
 
 
-def test_the_a3_file_differs_from_the_base_mppi_only_in_l1_and_the_shim_keys():
+def test_a3f_is_a3e_with_the_rpp_rotation_accel():
+    e, f = _block("e"), _block("f")
+    assert {k for k in set(e) | set(f) if e.get(k) != f.get(k)} == {"max_angular_accel"}
+    assert (e["max_angular_accel"], f["max_angular_accel"]) == (2.0, 3.2)
+    assert f["max_angular_accel"] == params("controller_server")["FollowPathGoal"]["max_angular_accel"]
+
+
+@VARIANTS
+def test_the_a3_files_differ_from_the_base_mppi_only_in_the_allowed_keys(variant):
     base = params("controller_server")["FollowPathMPPI"]
-    block = A3_FILE["controller_server"]["ros__parameters"][A3]
-    assert {k for k in set(base) | set(block) if base.get(k) != block.get(k)} == A3_ONLY
+    block = _block(variant)
+    allowed = A3_ONLY | ({"max_angular_accel"} if variant == "f" else set())
+    assert {k for k in set(base) | set(block) if base.get(k) != block.get(k)} == allowed
 
 
-def test_mppi_a3_adds_a3_last_and_leaves_the_other_controllers():
+@VARIANTS
+def test_mppi_a3_adds_only_the_chosen_block_last_and_leaves_the_other_controllers(variant):
     before = params("controller_server")
-    after = _a3()
-    assert after["controller_plugins"] == [*before["controller_plugins"], A3]
-    assert {k: v for k, v in after.items() if k not in ("controller_plugins", A3)} \
+    after = _a3(variant)
+    name = A3_BLOCKS[variant]
+    assert after["controller_plugins"] == [*before["controller_plugins"], name]
+    assert {k: v for k, v in after.items() if k not in ("controller_plugins", name)} \
         == {k: v for k, v in before.items() if k != "controller_plugins"}
-    want = dict(A3_FILE["controller_server"]["ros__parameters"][A3])
+    want = dict(_block(variant))
     want["vx_max"] = before["FollowPath"]["desired_linear_vel"]
-    assert after[A3] == want
+    assert after[name] == want
 
 
 def test_the_real_a3_follows_a_lower_followpath_speed_and_keeps_the_file_untouched():
     data = copy.deepcopy(PARAMS)
     data["controller_server"]["ros__parameters"]["FollowPath"]["desired_linear_vel"] = 0.08
     overlay = copy.deepcopy(A3_FILE)
-    owners.with_mppi_a3(data, overlay)
-    assert data["controller_server"]["ros__parameters"][A3]["vx_max"] == 0.08
+    owners.with_mppi_a3(data, overlay, A3_BLOCKS["f"])
+    assert data["controller_server"]["ros__parameters"][A3_BLOCKS["f"]]["vx_max"] == 0.08
     assert overlay == A3_FILE
 
 
 def test_adding_mppi_a3_twice_lists_it_once():
     data = copy.deepcopy(PARAMS)
-    owners.with_mppi_a3(data, A3_FILE)
-    again = owners.with_mppi_a3(data, A3_FILE)["controller_server"]["ros__parameters"]
-    assert again["controller_plugins"].count(A3) == 1
+    owners.with_mppi_a3(data, A3_FILE, A3_BLOCKS["f"])
+    again = owners.with_mppi_a3(data, A3_FILE, A3_BLOCKS["f"])["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count(A3_BLOCKS["f"]) == 1
+
+
+def test_mppi_a3_refuses_a_block_that_is_not_one_of_the_two():
+    with pytest.raises(ValueError, match="FollowPathMPPI_G_settle_A3"):
+        owners.with_mppi_a3(copy.deepcopy(PARAMS), A3_FILE, "FollowPathMPPI_G_settle_A3")
+
+
+# ---- 전역 계획기 Lattice 고르기와 전역 costmap 다각형(라티스 실물 브랜치에서 옮김, 기본은 그대로) ----
+# 이 키트에는 최소 회전 반지름 0.05 m 조각(r005)만 있다
+LATTICE_R005 = PKG / "params" / "lattice" / "diff_r005_res0025.json"
+
+
+def _planner(data):
+    return data["planner_server"]["ros__parameters"]["GridBased"]
+
+
+def test_navfn_is_the_default_and_with_planner_navfn_changes_nothing():
+    assert _planner(PARAMS)["plugin"] == "nav2_navfn_planner::NavfnPlanner"
+    data = copy.deepcopy(PARAMS)
+    assert owners.with_planner(data, "navfn", "") == PARAMS
+
+
+def test_lattice_swaps_only_the_gridbased_plugin_and_keeps_the_navfn_tolerance():
+    data = owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x/prims.json")
+    block = _planner(data)
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert block["lattice_filepath"] == "/x/prims.json"
+    assert block["allow_reverse_expansion"] is False
+    assert block["tolerance"] == _planner(PARAMS)["tolerance"] == 0.05
+    assert block["allow_unknown"] == _planner(PARAMS)["allow_unknown"]
+    # 나머지는 Nav2 기본값: 다른 키를 넣지 않는다
+    # 제자리 회전 후 직진(NavFn + RotationShim과 같은 주행)이 되게 회전 벌점을 낮춘다
+    assert block["rotation_penalty"] == 0.5
+    assert set(block) == {"plugin", "lattice_filepath", "allow_reverse_expansion", "tolerance",
+                          "allow_unknown", "rotation_penalty"}
+    assert data["planner_server"]["ros__parameters"]["planner_plugins"] == ["GridBased"]
+    rest = copy.deepcopy(data)
+    del rest["planner_server"]
+    base = copy.deepcopy(PARAMS)
+    del base["planner_server"]
+    assert rest == base
+
+
+@pytest.mark.parametrize("planner", ["", "smac", "Lattice", "navfn "])
+def test_an_unknown_planner_is_refused(planner):
+    with pytest.raises(ValueError, match="global_planner"):
+        owners.with_planner(copy.deepcopy(PARAMS), planner, "/x.json")
+
+
+def test_lattice_without_a_primitive_file_is_refused():
+    with pytest.raises(ValueError, match="primitive"):
+        owners.with_planner(copy.deepcopy(PARAMS), "lattice", "")
+
+
+def _global(data):
+    return data["global_costmap"]["global_costmap"]["ros__parameters"]
+
+
+def test_box_is_the_default_global_footprint_and_box_changes_nothing():
+    assert _global(PARAMS)["footprint"] == "[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]"
+    assert _global(PARAMS)["footprint_padding"] == 0.01
+    assert owners.with_global_footprint(copy.deepcopy(PARAMS), "box", "") == PARAMS
+
+
+@pytest.mark.parametrize("padding, want", [("", 0.01), ("0", 0.0), ("0.01", 0.01), (" 0.0 ", 0.0)])
+def test_poly_uses_the_local_14_point_polygon_and_the_given_padding(padding, want):
+    data = owners.with_global_footprint(copy.deepcopy(PARAMS), "poly", padding)
+    local = PARAMS["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    assert _global(data)["footprint"] == local
+    assert len(yaml.safe_load(local)) == 14
+    assert _global(data)["footprint_padding"] == want
+
+
+@pytest.mark.parametrize("shape, padding", [("polygon", ""), ("", ""), ("poly", "0.2"),
+                                            ("poly", "-0.01"), ("box", "x")])
+def test_a_bad_global_footprint_or_padding_is_refused(shape, padding):
+    with pytest.raises(ValueError):
+        owners.with_global_footprint(copy.deepcopy(PARAMS), shape, padding)
+
+
+@pytest.mark.parametrize("path, radius", [(LATTICE_R005, 0.05)])
+def test_the_primitive_file_is_diff_drive_at_2_5_cm_with_in_place_turns_and_no_reverse(path, radius):
+    import json
+    data = json.loads(path.read_text(encoding="utf-8"))
+    meta = data["lattice_metadata"]
+    assert meta["turning_radius"] == radius
+    config = json.loads(path.with_name(path.stem + "_config.json").read_text(encoding="utf-8"))
+    assert {k: meta[k] for k in config} == config
+    assert meta["motion_model"] == "diff"
+    assert meta["grid_resolution"] == 0.025
+    assert meta["grid_resolution"] == _global(PARAMS)["resolution"]
+    assert meta["num_of_headings"] == 16
+    assert meta["number_of_trajectories"] == len(data["primitives"])
+    turns = [p for p in data["primitives"] if p["arc_length"] == 0 and p["straight_length"] == 0]
+    assert turns, "제자리 회전 조각이 있어야 한다"
+    angles = meta["heading_angles"]
+    for prim in data["primitives"]:
+        x0, y0, _ = prim["poses"][0]
+        x1, y1, _ = prim["poses"][-1]
+        heading = angles[prim["start_angle_index"]]
+        # 끝점이 시작 방향 앞쪽(후진 없음)
+        assert (x1 - x0) * math.cos(heading) + (y1 - y0) * math.sin(heading) >= -1e-9, prim["trajectory_id"]
+
+
+def test_lattice_on_the_cleaner_is_refused():
+    # 운반 로봇만: 청소 로봇(follow_wall)과 함께면 launch가 멈춘다
+    with pytest.raises(ValueError, match="cleaner"):
+        owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json", cleaner=True)
+    assert owners.with_planner(copy.deepcopy(PARAMS), "navfn", "", cleaner=True) == PARAMS
+
+
+def test_lattice_without_analytic_expansion_sets_only_its_max_length_to_zero():
+    # 해석적 확장 끄기(12-09 2차 후보): Smac에 끄는 값이 없어 최대 길이를 0으로 둔다
+    on = owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json")
+    off = owners.with_planner(copy.deepcopy(PARAMS), "lattice", "/x.json", analytic_expansion=False)
+    a, b = dict(_planner(on)), dict(_planner(off))
+    assert b.pop("analytic_expansion_max_length") == 0.0
+    assert a == b
+    assert "analytic_expansion_max_length" not in _planner(on)
+
+
+def test_analytic_expansion_off_needs_lattice():
+    with pytest.raises(ValueError, match="lattice_analytic_expansion"):
+        owners.with_planner(copy.deepcopy(PARAMS), "navfn", "", analytic_expansion=False)
+
+
+def test_the_kit_holds_only_the_r005_primitive_pair():
+    assert sorted(f.name for f in (PKG / "params" / "lattice").iterdir()) == [
+        "diff_r005_res0025.json", "diff_r005_res0025_config.json"]

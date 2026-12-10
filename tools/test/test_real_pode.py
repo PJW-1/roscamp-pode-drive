@@ -1518,11 +1518,12 @@ def test_launch_declares_mppi_timed_default_false_and_passes_it_to_nav2():
     assert "mppi_timed" in _constant("NAV2_ARGS")
 
 
-# ---- 실물 A3 판: MPPI_A3=1 -> mppi_a3:=true (FollowPathMPPI_G_settle_A3) ----
-@pytest.mark.parametrize("extra, want", [({}, []), ({"MPPI_A3": ""}, []), ({"MPPI_A3": "0"}, []),
-                                         ({"MPPI_A3": "1"}, ["mppi_a3:=true"]),
-                                         ({"MPPI_A3": "1", "MPPI": "0", "MPPI_G": "0",
-                                           "CLEANER": "0"}, ["mppi_a3:=true"])])
+# ---- 실물 A3 판: MPPI_A3=f|e -> mppi_a3:=f|e (A3f 기본 · A3e 예비) ----
+@pytest.mark.parametrize("extra, want", [({}, []),
+                                         ({"MPPI_A3": "f"}, ["mppi_a3:=f"]),
+                                         ({"MPPI_A3": "e"}, ["mppi_a3:=e"]),
+                                         ({"MPPI_A3": "f", "MPPI": "0", "MPPI_G": "0",
+                                           "CLEANER": "0"}, ["mppi_a3:=f"])])
 def test_start_mppi_a3(tmp_path, extra, want):
     run, args = _start_args(tmp_path, extra)
     assert run.returncode == 0, run.stdout + run.stderr
@@ -1530,8 +1531,9 @@ def test_start_mppi_a3(tmp_path, extra, want):
     assert not [a for a in args if a.startswith(("mppi_timed:=", "follow_wall:="))]
 
 
-@pytest.mark.parametrize("value", ["yes", "true", "2", "1;rm", " 1"])
+@pytest.mark.parametrize("value", ["", "0", "1", "F", "a3f", "ef", "f;rm", " f", "true"])
 def test_start_refuses_bad_mppi_a3(tmp_path, value):
+    # 비었거나 f · e가 아니면 거절한다(없을 때만 지금과 같다)
     run, args = _start_args(tmp_path, {"MPPI_A3": value})
     assert run.returncode == 2 and "bad MPPI_A3" in run.stdout and args is None
     assert "params ok" not in run.stdout
@@ -1540,13 +1542,13 @@ def test_start_refuses_bad_mppi_a3(tmp_path, value):
 @pytest.mark.parametrize("other", ["MPPI", "MPPI_G", "CLEANER"])
 def test_start_refuses_mppi_a3_with_another_controller_test(tmp_path, other):
     # 한 번에 시험 controller 하나: 함께 주면 아무것도 띄우지 않는다
-    run, args = _start_args(tmp_path, {"MPPI_A3": "1", other: "1"})
-    assert run.returncode == 2 and "MPPI_A3=1" in run.stdout and other in run.stdout
+    run, args = _start_args(tmp_path, {"MPPI_A3": "f", other: "1"})
+    assert run.returncode == 2 and "MPPI_A3" in run.stdout and other in run.stdout
     assert args is None and "params ok" not in run.stdout
 
 
 def test_no_motion_start_refuses_mppi_a3(tmp_path):
-    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_A3="1")
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", MPPI_A3="f")
     assert run.returncode == 2 and argv == []
     assert "NO_MOTION" in run.stdout + run.stderr and "MPPI_A3" in run.stdout + run.stderr
 
@@ -1721,3 +1723,130 @@ def test_launch_hands_loc_trust_to_pode_fsm(value):
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["loc_trust"] == value
+
+
+# ---- 전역 계획기 Lattice(PLANNER=lattice, 운반 로봇만)와 전역 costmap 다각형 ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []),
+    ({"PLANNER": "navfn", "GLOBAL_FOOTPRINT": "box"}, []),
+    ({"PLANNER": "lattice"}, ["global_planner:=lattice"]),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0"},
+     ["global_planner:=lattice", "global_footprint:=poly", "global_footprint_padding:=0"]),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0.01"},
+     ["global_planner:=lattice", "global_footprint:=poly", "global_footprint_padding:=0.01"]),
+])
+def test_start_planner_and_global_footprint(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("global_")] == want
+
+
+@pytest.mark.parametrize("extra, word", [({"PLANNER": "smac"}, "bad PLANNER"),
+                                         ({"PLANNER": "Lattice"}, "bad PLANNER"),
+                                         ({"GLOBAL_FOOTPRINT": "round"}, "bad GLOBAL_FOOTPRINT"),
+                                         ({"GLOBAL_PAD": "0.2"}, "bad GLOBAL_PAD"),
+                                         ({"GLOBAL_PAD": "-0.01"}, "bad GLOBAL_PAD"),
+                                         ({"GLOBAL_PAD": "1;rm"}, "bad GLOBAL_PAD")])
+def test_start_refuses_bad_planner_values(tmp_path, extra, word):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and word in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_start_refuses_lattice_on_the_cleaner(tmp_path):
+    # 청소 로봇은 Lattice 대상이 아니다(운반 로봇만)
+    run, args = _start_args(tmp_path, {"PLANNER": "lattice", "CLEANER": "1"})
+    assert run.returncode == 2 and "PLANNER=lattice" in run.stdout and "CLEANER" in run.stdout
+    assert args is None
+
+
+def test_no_motion_start_refuses_planner_choices(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", PLANNER="lattice")
+    assert run.returncode == 2 and argv == []
+
+
+@pytest.mark.parametrize("extra, want", [
+    ({"PLANNER": "lattice"}, []),
+    ({"PLANNER": "lattice", "LATTICE_AE": "on"}, []),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0", "LATTICE_AE": "off"},
+     ["lattice_analytic_expansion:=false"]),
+])
+def test_start_lattice_analytic_expansion(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("lattice_")] == want
+
+
+@pytest.mark.parametrize("extra, word", [({"LATTICE_AE": "off"}, "LATTICE_AE=off needs PLANNER=lattice"),
+                                         ({"PLANNER": "lattice", "LATTICE_AE": "0"}, "bad LATTICE_AE"),
+                                         ({"PLANNER": "lattice", "LATTICE_AE": "OFF"}, "bad LATTICE_AE")])
+def test_start_refuses_bad_lattice_ae_values(tmp_path, extra, word):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and word in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_lattice_ae(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", LATTICE_AE="off")
+    assert run.returncode == 2 and argv == []
+
+
+# LATTICE_PRIM=r005: Lattice 조각을 최소 회전 반지름 0.05 m 판으로 고른다(12-10 Pi 4 측정)
+@pytest.mark.parametrize("extra, want", [
+    ({"PLANNER": "lattice", "LATTICE_PRIM": ""}, []),
+    ({"PLANNER": "lattice", "LATTICE_PRIM": "r005"}, ["lattice_primitives:=r005"]),
+    ({"PLANNER": "lattice", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0", "LATTICE_AE": "off", "LATTICE_PRIM": "r005"},
+     ["lattice_analytic_expansion:=false", "lattice_primitives:=r005"]),
+])
+def test_start_lattice_primitives(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("lattice_")] == want
+
+
+@pytest.mark.parametrize("extra, word", [({"LATTICE_PRIM": "r005"}, "LATTICE_PRIM=r005 needs PLANNER=lattice"),
+                                         ({"PLANNER": "navfn", "LATTICE_PRIM": "r005"},
+                                          "LATTICE_PRIM=r005 needs PLANNER=lattice"),
+                                         ({"PLANNER": "lattice", "LATTICE_PRIM": "r015"}, "bad LATTICE_PRIM"),
+                                         ({"PLANNER": "lattice", "LATTICE_PRIM": "R005"}, "bad LATTICE_PRIM"),
+                                         ({"PLANNER": "lattice", "LATTICE_PRIM": "r005;x"}, "bad LATTICE_PRIM")])
+def test_start_refuses_bad_lattice_prim_values(tmp_path, extra, word):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and word in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_lattice_prim(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", LATTICE_PRIM="r005")
+    assert run.returncode == 2 and "LATTICE_PRIM" in run.stdout and argv == []
+
+
+def test_launch_declares_planner_args_with_today_s_defaults_and_passes_them_to_nav2():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch_lat", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    decl = {a.name: "".join(t.text for t in a.default_value)
+            for a in mod.generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument)}
+    assert decl["global_planner"] == "navfn"
+    assert decl["global_footprint"] == "box"
+    assert decl["global_footprint_padding"] == ""
+    assert decl["lattice_analytic_expansion"] == "true"
+    assert decl["lattice_primitives"] == ""
+    for name in ("global_planner", "global_footprint", "global_footprint_padding", "lattice_analytic_expansion",
+                 "lattice_primitives"):
+        assert name in _constant("NAV2_ARGS")
+
+
+# ---- 실물 4칸: Lattice와 MPPI A3를 한 launch에 함께 줄 수 있다 ----
+@pytest.mark.parametrize("variant", ["f", "e"])
+def test_start_takes_lattice_together_with_mppi_a3(tmp_path, variant):
+    run, args = _start_args(tmp_path, {"MPPI_A3": variant, "PLANNER": "lattice", "LATTICE_PRIM": "r005",
+                                       "LATTICE_AE": "off", "GLOBAL_FOOTPRINT": "poly", "GLOBAL_PAD": "0.01"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith(("mppi_a3:=", "global_", "lattice_"))] == [
+        f"mppi_a3:={variant}", "global_planner:=lattice", "global_footprint:=poly",
+        "global_footprint_padding:=0.01", "lattice_analytic_expansion:=false", "lattice_primitives:=r005"]

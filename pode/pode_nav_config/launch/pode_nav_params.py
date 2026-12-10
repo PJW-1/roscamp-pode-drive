@@ -126,18 +126,79 @@ def with_mppi_timed(data: dict) -> dict:
 
 
 # ---- 실물 A3 판(MPPI_A3=1): 시뮬 v2 후보를 params/mppi_a3.yaml 그대로 ----
-MPPI_A3 = "FollowPathMPPI_G_settle_A3"
+# 실물 MPPI 판의 controller: f = A3f(기본), e = A3e(예비). 값은 params/mppi_a3.yaml
+MPPI_A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
 
 
-def with_mppi_a3(data: dict, overlay: dict) -> dict:
-    """overlay(params/mppi_a3.yaml)의 A3 블록을 controller 목록 끝에 더한다.
+def with_mppi_a3(data: dict, overlay: dict, name: str) -> dict:
+    """overlay(params/mppi_a3.yaml)에서 name 블록 하나만 controller 목록 끝에 더한다.
     vx_max만 이 data의 FollowPath 속도로 바꾼다(기본 0.12는 시뮬 값과 같다)."""
+    if name not in MPPI_A3_BLOCKS.values():
+        raise ValueError(f"mppi_a3 block must be one of {sorted(MPPI_A3_BLOCKS.values())}, got {name!r}")
     controllers = data["controller_server"]["ros__parameters"]
-    block = copy.deepcopy(overlay["controller_server"]["ros__parameters"][MPPI_A3])
+    block = copy.deepcopy(overlay["controller_server"]["ros__parameters"][name])
     block["vx_max"] = controllers[FOLLOW_PATH]["desired_linear_vel"]
-    controllers[MPPI_A3] = block
-    if MPPI_A3 not in controllers["controller_plugins"]:
-        controllers["controller_plugins"] = [*controllers["controller_plugins"], MPPI_A3]
+    controllers[name] = block
+    if name not in controllers["controller_plugins"]:
+        controllers["controller_plugins"] = [*controllers["controller_plugins"], name]
+    return data
+
+
+# ---- 전역 계획기 고르기: navfn(기본) 또는 Smac State Lattice(운반 로봇만) ----
+PLANNERS = ("navfn", "lattice")
+PLANNER_ID = "GridBased"  # 행동 트리와 관제가 부르는 이름은 그대로 둔다
+LATTICE_PLUGIN = "nav2_smac_planner::SmacPlannerLattice"
+# 막힌 goal 대체점 범위는 NavFn과 같게 둔다
+LATTICE_KEEP = ("tolerance", "allow_unknown")
+# 제자리 회전 후 직진(NavFn + RotationShim 주행)에 맞춘다. Nav2 기본 5.0은 돌지 않고 크게 돈다
+LATTICE_ROTATION_PENALTY = 0.5
+# 해석적 확장 끄기(12-09 2차 후보): 끄는 값이 없어 최대 길이를 0으로 둔다(거리 > 0이면 시도 안 함)
+LATTICE_NO_ANALYTIC = {"analytic_expansion_max_length": 0.0}
+
+
+def with_planner(data: dict, planner: str, lattice_file: str, cleaner: bool = False,
+                 analytic_expansion: bool = True) -> dict:
+    """planner가 lattice면 GridBased를 SmacPlannerLattice로 바꾼다(lattice_file = 움직임 조각 json).
+    운반 로봇만 대상이라 청소 로봇(cleaner)과 함께면 거절한다. analytic_expansion=False면 해석적 확장을 끈다."""
+    if planner not in PLANNERS:
+        raise ValueError(f"global_planner must be one of {PLANNERS}, got {planner!r}")
+    if planner == "navfn":
+        if not analytic_expansion:
+            raise ValueError("lattice_analytic_expansion:=false needs global_planner:=lattice")
+        return data
+    if cleaner:
+        raise ValueError("global_planner:=lattice is for transport robots only, not the cleaner "
+                         "(follow_wall:=true)")
+    if not lattice_file:
+        raise ValueError("lattice needs a motion primitive file")
+    server = data["planner_server"]["ros__parameters"]
+    old = server[PLANNER_ID]
+    block = {"plugin": LATTICE_PLUGIN, "lattice_filepath": lattice_file,
+             "allow_reverse_expansion": False, "rotation_penalty": LATTICE_ROTATION_PENALTY}
+    block.update({k: old[k] for k in LATTICE_KEEP if k in old})
+    if not analytic_expansion:
+        block.update(LATTICE_NO_ANALYTIC)
+    server[PLANNER_ID] = block
+    return data
+
+
+# ---- 전역 costmap 몸 모양: box(기본 사각형) 또는 poly(local과 같은 다각형) ----
+FOOTPRINTS = ("box", "poly")
+
+
+def with_global_footprint(data: dict, shape: str, padding: str = "") -> dict:
+    """shape가 poly면 global_costmap 발자국을 local_costmap 다각형으로 바꾼다.
+    padding이 비면 파일 값 그대로, 아니면 그 값(m)으로 둔다."""
+    if shape not in FOOTPRINTS:
+        raise ValueError(f"global_footprint must be one of {FOOTPRINTS}, got {shape!r}")
+    glob = data["global_costmap"]["global_costmap"]["ros__parameters"]
+    if shape == "poly":
+        glob["footprint"] = data["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    if str(padding).strip():
+        value = float(padding)
+        if not 0.0 <= value <= 0.05:
+            raise ValueError(f"global_footprint_padding must be 0 ~ 0.05 m, got {value}")
+        glob["footprint_padding"] = value
     return data
 
 

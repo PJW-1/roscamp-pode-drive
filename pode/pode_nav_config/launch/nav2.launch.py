@@ -33,14 +33,16 @@ from nav2_common.launch import ReplaceString, RewrittenYaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
     MPPI,
-    MPPI_A3,
+    MPPI_A3_BLOCKS,
     merge,
     tree_with_goal_controller,
     with_avoidance,
     with_follow_wall,
+    with_global_footprint,
     with_mppi_a3,
     with_mppi_timed,
     with_peers,
+    with_planner,
 )
 from start_order import StartAfterServer  # noqa: E402
 
@@ -58,6 +60,9 @@ BT_KEEP = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.x
 FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"  # pode_follow_wall 안
 # A3 블록은 이 launch 파일 옆 params에서 읽는다(설치본과 소스 모두 launch/와 params/가 이웃)
 A3_PARAMS = Path(__file__).resolve().parent.parent / "params" / "mppi_a3.yaml"
+# Lattice 움직임 조각: 이 키트에는 최소 회전 반지름 0.05 m(r005) 하나뿐이라 기본도 그것
+LATTICE_R005 = Path("params") / "lattice" / "diff_r005_res0025.json"
+LATTICE_CHOICES = ("", "r005")
 
 
 # ---- 파라미터 읽기와 launch 치환 클래스 ----
@@ -78,18 +83,32 @@ class Flag(Substitution):
         return text
 
 
+class A3Choice(Substitution):
+    """mppi_a3 값: false(끔) | f(A3f) | e(A3e). 그 밖의 값은 launch를 멈춘다."""
+    def __init__(self, value):
+        super().__init__()
+        self._value = normalize_to_list_of_substitutions(value)
+
+    def perform(self, context) -> str:
+        text = perform_substitutions(context, self._value)
+        if text != "false" and text not in MPPI_A3_BLOCKS:
+            raise ValueError(f"mppi_a3 must be false, e or f, got {text!r}")
+        return text
+
+
 def _test_controller(context, mppi, mppi_a3):
     """Nav2 goal을 몰 시험 controller 이름(없으면 None). 둘을 함께 켜면 멈춘다."""
-    timed, a3 = (s.perform(context) == "true" for s in (mppi, mppi_a3))
-    if timed and a3:
-        raise ValueError("mppi_timed and mppi_a3 cannot both be true (one test controller)")
-    return MPPI if timed else MPPI_A3 if a3 else None
+    timed = mppi.perform(context) == "true"
+    a3 = mppi_a3.perform(context)
+    if timed and a3 != "false":
+        raise ValueError("mppi_timed and mppi_a3 cannot both be on (one test controller)")
+    return MPPI if timed else MPPI_A3_BLOCKS.get(a3)
 
 
 class BtXml(Substitution):
     """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
     mppi_timed나 mppi_a3면 그 트리의 사본에서 Nav2 goal의 기본 controller만
-    FollowPathMPPI나 FollowPathMPPI_G_settle_A3로 바꾼다."""
+    FollowPathMPPI나 고른 A3 블록(A3f · A3e)으로 바꾼다."""
 
     def __init__(self, given, keep, mppi, mppi_a3):
         super().__init__()
@@ -105,7 +124,8 @@ class BtXml(Substitution):
         if controller is None:
             return tree
         text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), controller)
-        prefix = "nav2_tree_mppi_a3_" if controller == MPPI_A3 else "nav2_tree_mppi_"
+        variant = {v: k for k, v in MPPI_A3_BLOCKS.items()}.get(controller)
+        prefix = f"nav2_tree_mppi_a3{variant}_" if variant else "nav2_tree_mppi_"
         with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix=prefix,
                                          delete=False, encoding="utf-8") as out:
             out.write(text)
@@ -126,10 +146,27 @@ class AvoidanceFile(Substitution):
         return str(Path(get_package_share_directory(package)) / AVOIDANCE_PARAMS)
 
 
+def lattice_file_for(planner: str, primitives: str, lattice_file: str) -> str:
+    """lattice_primitives 값으로 조각 파일을 고른다. r005는 Lattice일 때만 받는다."""
+    if primitives not in LATTICE_CHOICES:
+        raise ValueError(f"lattice_primitives must be one of {LATTICE_CHOICES}, got {primitives!r}")
+    if primitives != "r005":
+        return lattice_file
+    if planner != "lattice":
+        raise ValueError("lattice_primitives:=r005 needs global_planner:=lattice")
+    return str(SHARE / LATTICE_R005)
+
+
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
-                 mppi_a3):
+                 mppi_a3, planner, lattice_file, footprint, padding, analytic, primitives):
         super().__init__()
+        self._planner = normalize_to_list_of_substitutions(planner)
+        self._primitives = normalize_to_list_of_substitutions(primitives)
+        self._analytic = normalize_to_list_of_substitutions(analytic)
+        self._lattice_file = normalize_to_list_of_substitutions(lattice_file)
+        self._footprint = normalize_to_list_of_substitutions(footprint)
+        self._padding = normalize_to_list_of_substitutions(padding)
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
         self._mask = normalize_to_list_of_substitutions(mask)
@@ -152,13 +189,24 @@ class WithOverlays(Substitution):
             merge(data, _read(SHARE / "params" / "scan_filter.yaml"))
         if perform_substitutions(context, self._peers) == "true":
             with_peers(data, avoidance)
-        if perform_substitutions(context, self._follow_wall) == "true":
+        cleaner = perform_substitutions(context, self._follow_wall) == "true"
+        if cleaner:
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if controller == MPPI:
             with_mppi_timed(data)
-        elif controller == MPPI_A3:
-            with_mppi_a3(data, _read(A3_PARAMS))
+        elif controller in MPPI_A3_BLOCKS.values():
+            with_mppi_a3(data, _read(A3_PARAMS), controller)
+        analytic = perform_substitutions(context, self._analytic).strip()
+        if analytic not in ("true", "false"):
+            raise ValueError(f"lattice_analytic_expansion must be true or false, got {analytic!r}")
+        planner = perform_substitutions(context, self._planner).strip()
+        lattice_file = lattice_file_for(planner,
+                                        perform_substitutions(context, self._primitives).strip(),
+                                        perform_substitutions(context, self._lattice_file).strip())
+        with_planner(data, planner, lattice_file, cleaner, analytic == "true")
+        with_global_footprint(data, perform_substitutions(context, self._footprint).strip(),
+                              perform_substitutions(context, self._padding))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -174,7 +222,7 @@ def generate_launch_description():
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
-    mppi_a3_on = Flag("mppi_a3", arg("mppi_a3"))
+    mppi_a3_on = A3Choice(arg("mppi_a3"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -182,7 +230,12 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on, mppi_a3_on),
+                                                           wall_on, mppi_on, mppi_a3_on,
+                                                           arg("global_planner"), arg("lattice_file"),
+                                                           arg("global_footprint"),
+                                                           arg("global_footprint_padding"),
+                                                           arg("lattice_analytic_expansion"),
+                                                           arg("lattice_primitives")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -378,11 +431,27 @@ def generate_launch_description():
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
         DeclareLaunchArgument("mppi_a3", default_value="false",
-                              description="true면(실물 A3 판) FollowPathMPPI_G_settle_A3"
-                                          "(params/mppi_a3.yaml, 시뮬 v2 후보 그대로)를 더하고,"
-                                          " Nav2 goal의 기본 controller를 그것으로 바꾼 트리"
-                                          " 사본을 쓴다. mppi_timed와 함께 켜지 않는다."
-                                          " pode_timing_shim과 pode_delay_comp이 깔려 있어야"),
+                              description="f면 A3f(FollowPathMPPI_G_settle_A3_e_f), e면 A3e"
+                                          "(FollowPathMPPI_G_settle_A3_e)를 params/mppi_a3.yaml에서"
+                                          " 더하고(시뮬 v2 후보 그대로), Nav2 goal의 기본 controller를"
+                                          " 그것으로 바꾼 트리 사본을 쓴다. mppi_timed와 함께 켜지"
+                                          " 않는다. pode_timing_shim과 pode_delay_comp이 깔려 있어야"),
+        DeclareLaunchArgument("global_planner", default_value="navfn",
+                              description="전역 계획기: navfn(기본) | lattice(Smac State Lattice,"
+                                          " 운반 로봇만. 청소 로봇에는 주지 않는다)"),
+        DeclareLaunchArgument("lattice_file", default_value=str(SHARE / LATTICE_R005),
+                              description="lattice 움직임 조각 json(2.5 cm, 차동, 제자리 회전, 후진 없음,"
+                                          " 최소 회전 반지름 0.05 m)"),
+        DeclareLaunchArgument("lattice_analytic_expansion", default_value="true",
+                              description="false면 Lattice 해석적 확장을 끈다(analytic_expansion_max_length 0,"
+                                          " global_planner:=lattice일 때만)"),
+        DeclareLaunchArgument("lattice_primitives", default_value="",
+                              description="Lattice 움직임 조각: 비면 lattice_file, r005면 0.05 m 조각"
+                                          "(global_planner:=lattice일 때만)"),
+        DeclareLaunchArgument("global_footprint", default_value="box",
+                              description="전역 costmap 몸 모양: box(기본 사각형) | poly(local과 같은 14점)"),
+        DeclareLaunchArgument("global_footprint_padding", default_value="",
+                              description="비우면 파일 값(0.01), 아니면 그 값(m). 예: 0 또는 0.01"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

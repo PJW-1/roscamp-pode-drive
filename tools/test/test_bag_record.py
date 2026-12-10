@@ -89,15 +89,22 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
 
 
 BASE_TOPICS = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
-A3_TOPICS = ("FollowPathMPPI_G_settle_A3/compute_ms|FollowPathMPPI_G_settle_A3/delay_comp_pred|"
-             "controller_selector|navigate_to_pose/_action/status")
+A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
+
+
+def _a3_topics(v):
+    # 계산 시간 · 예측 · 고른 controller · 구간 창(숨은 action 상태 토픽) · keeper 판단
+    b = A3_BLOCKS[v]
+    return (f"{b}/compute_ms|{b}/delay_comp_pred|controller_selector|navigate_to_pose/_action/status|"
+            "plan_keep/decision")
 
 
 @pytest.mark.parametrize("extra, flags, topics", [
     ({"BAG_IMU": "1"}, [], BASE_TOPICS + "|imu_raw"),
-    ({"BAG_MPPI_A3": "1"}, ["--include-hidden-topics"], BASE_TOPICS + "|" + A3_TOPICS),
-    ({"BAG_IMU": "1", "BAG_MPPI_A3": "1"}, ["--include-hidden-topics"],
-     BASE_TOPICS + "|imu_raw|" + A3_TOPICS),
+    ({"BAG_MPPI_A3": "f"}, ["--include-hidden-topics"], BASE_TOPICS + "|" + _a3_topics("f")),
+    ({"BAG_MPPI_A3": "e"}, ["--include-hidden-topics"], BASE_TOPICS + "|" + _a3_topics("e")),
+    ({"BAG_IMU": "1", "BAG_MPPI_A3": "f"}, ["--include-hidden-topics"],
+     BASE_TOPICS + "|imu_raw|" + _a3_topics("f")),
     ({"BAG_IMU": "0", "BAG_MPPI_A3": ""}, [], BASE_TOPICS),
 ])
 def test_imu_and_a3_switches_add_their_topics(tmp_path, extra, flags, topics):
@@ -116,8 +123,9 @@ def test_imu_and_a3_switches_add_their_topics(tmp_path, extra, flags, topics):
             os.kill(pid, 9)
 
 
-@pytest.mark.parametrize("name", ["BAG_IMU", "BAG_MPPI_A3"])
-@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+@pytest.mark.parametrize("name, value", [(n, v) for n in ("BAG_IMU", "BAG_MPPI_A3")
+                                         for v in ("yes", "true", "2", " 1")]
+                         + [("BAG_MPPI_A3", v) for v in ("1", "F", "ef", "f;x")])
 def test_bad_imu_or_a3_switch_starts_nothing(tmp_path, name, value):
     kit, env = _kit(tmp_path)
     env[name] = value

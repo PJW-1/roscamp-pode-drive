@@ -931,8 +931,8 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
         _expand("false", mppi_timed="1")
 
 
-# ---- 실물 A3 판(mppi_a3): FollowPathMPPI_G_settle_A3와 그것을 고르는 트리 ----
-A3 = "FollowPathMPPI_G_settle_A3"
+# ---- 실물 A3 판(mppi_a3:=f|e): A3f · A3e 가운데 고른 블록과 그것을 고르는 트리 ----
+A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e"}
 
 
 @pytest.mark.parametrize("value", [None, "false"])
@@ -940,42 +940,144 @@ def test_without_mppi_a3_there_is_no_a3(value):
     more = {} if value is None else {"mppi_a3": value}
     _, found = _expand("false", **more)
     server = _controllers(found)
-    assert A3 not in server["controller_plugins"] and A3 not in server
+    for name in A3_BLOCKS.values():
+        assert name not in server["controller_plugins"] and name not in server
     assert _selector(_bt_xml(found)) == "FollowPathGoal"
 
 
+@pytest.mark.parametrize("variant", ["f", "e"])
 @pytest.mark.parametrize("composition", ["false", "true"])
 @pytest.mark.parametrize("keep", ["false", "true"])
-def test_mppi_a3_adds_a3_and_the_goal_tree_drives_with_it(composition, keep):
-    _, found = _expand(composition, plan_keep=keep, mppi_a3="true")
+def test_mppi_a3_adds_the_chosen_block_and_the_goal_tree_drives_with_it(variant, composition, keep):
+    name, other = A3_BLOCKS[variant], A3_BLOCKS["e" if variant == "f" else "f"]
+    _, found = _expand(composition, plan_keep=keep, mppi_a3=variant)
     tree = _bt_xml(found)
-    assert _selector(tree) == A3
-    assert Path(tree).name.startswith("nav2_tree_mppi_a3_")
+    assert _selector(tree) == name
+    assert Path(tree).name.startswith(f"nav2_tree_mppi_a3{variant}_")
     keep_server = 'server_name="compute_path_keep"' in Path(tree).read_text(encoding="utf-8")
     assert keep_server is (keep == "true")
     if composition == "false":
         server = _controllers(found)
-        assert server["controller_plugins"][-1] == A3
+        assert server["controller_plugins"][-1] == name
+        assert other not in server["controller_plugins"] and other not in server
         assert "FollowPathMPPI" not in server["controller_plugins"]
         assert "FollowPathGoal" in server["controller_plugins"]  # 번갈아 돌 RPP가 남는다
-        assert server[A3]["timed_controller"] == "pode_delay_comp::DelayCompShim"
-        assert server[A3]["delay_comp_arrive_enabled"] is True
-        assert server[A3]["vx_max"] == server["FollowPath"]["desired_linear_vel"]
+        assert server[name]["timed_controller"] == "pode_delay_comp::DelayCompShim"
+        assert server[name]["delay_comp_arrive_enabled"] is True
+        assert server[name]["angular_disengage_threshold"] == 0.20
+        assert server[name]["max_angular_accel"] == (3.2 if variant == "f" else 2.0)
+        assert server[name]["vx_max"] == server["FollowPath"]["desired_linear_vel"]
     else:
         [(_, requests)] = [(n, r) for n, r in found if r]
         server = {r.node_name: _params(r) for r in requests}["controller_server"]
-        assert server["controller_plugins"][-1] == A3
-        assert server[f"{A3}.timed_controller"] == "pode_delay_comp::DelayCompShim"
-        assert server[f"{A3}.inner_controller"] == "nav2_mppi_controller::MPPIController"
+        assert server["controller_plugins"][-1] == name
+        assert other not in server["controller_plugins"]
+        assert server[f"{name}.timed_controller"] == "pode_delay_comp::DelayCompShim"
+        assert server[f"{name}.inner_controller"] == "nav2_mppi_controller::MPPIController"
+        assert server[f"{name}.angular_disengage_threshold"] == 0.20
 
 
-def test_a_mppi_a3_switch_that_is_not_true_or_false_stops_the_launch():
+@pytest.mark.parametrize("value", ["true", "1", "", "F", "a3f", "ef"])
+def test_a_mppi_a3_value_other_than_false_e_or_f_stops_the_launch(value):
     from launch.substitutions.substitution_failure import SubstitutionFailure
-    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_a3 must be true or false"):
-        _expand("false", mppi_a3="1")
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_a3 must be false, e or f"):
+        _expand("false", mppi_a3=value)
 
 
-def test_mppi_timed_and_mppi_a3_together_stop_the_launch():
+@pytest.mark.parametrize("variant", ["f", "e"])
+def test_mppi_timed_and_mppi_a3_together_stop_the_launch(variant):
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed and mppi_a3"):
-        _expand("false", mppi_timed="true", mppi_a3="true")
+        _expand("false", mppi_timed="true", mppi_a3=variant)
+
+
+# ---- 전역 계획기 고르기와 전역 costmap 다각형(12-09, 기본은 navfn · box 그대로) ----
+def _planner_block(node):
+    return _param_files(node)["pode1"]["planner_server"]["ros__parameters"]["GridBased"]
+
+
+def _planner_node(**more):
+    _, found = _expand("false", **more)
+    return {node.node_name.split("/")[-1]: node for node, _ in found}["planner_server"]
+
+
+def test_by_default_the_planner_is_navfn_and_the_global_footprint_is_the_box():
+    node = _planner_node()
+    assert _planner_block(node)["plugin"] == "nav2_navfn_planner::NavfnPlanner"
+    glob = _global_costmap(node)
+    assert glob["footprint"].startswith("[[0.06, 0.06]")
+    assert glob["footprint_padding"] == 0.01
+
+
+def test_global_planner_lattice_loads_smac_lattice_with_the_installed_primitives():
+    node = _planner_node(global_planner="lattice")
+    block = _planner_block(node)
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert block["lattice_filepath"].endswith("params/lattice/diff_r005_res0025.json")
+    assert block["tolerance"] == 0.05
+    assert block["rotation_penalty"] == 0.5
+
+
+def test_global_footprint_poly_with_zero_padding_reaches_the_planner_costmap():
+    node = _planner_node(global_footprint="poly", global_footprint_padding="0")
+    glob = _global_costmap(node)
+    assert glob["footprint"].startswith("[[0.040, 0.021]")
+    assert glob["footprint_padding"] == 0.0
+
+
+def test_lattice_with_follow_wall_stops_the_launch():
+    with pytest.raises(ValueError, match="cleaner"):
+        _planner_node(global_planner="lattice", follow_wall="true")
+
+
+def test_lattice_analytic_expansion_false_reaches_the_planner():
+    off = _planner_block(_planner_node(global_planner="lattice", lattice_analytic_expansion="false"))
+    assert off["analytic_expansion_max_length"] == 0.0
+    assert "analytic_expansion_max_length" not in _planner_block(_planner_node(global_planner="lattice"))
+
+
+def test_lattice_analytic_expansion_takes_only_true_or_false():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="lattice_analytic_expansion"):
+        _planner_node(global_planner="lattice", lattice_analytic_expansion="off")
+
+
+
+# ---- Lattice 조각 고르기: 이 키트에는 r005만 있어 기본도 r005 ----
+def test_lattice_primitives_r005_and_the_default_both_load_the_0_05_m_file():
+    for value in (None, "", "r005"):
+        more = {} if value is None else {"lattice_primitives": value}
+        block = _planner_block(_planner_node(global_planner="lattice", **more))
+        assert block["lattice_filepath"].endswith("params/lattice/diff_r005_res0025.json")
+        assert Path(block["lattice_filepath"]).is_file()
+
+
+@pytest.mark.parametrize("more, word", [
+    ({"lattice_primitives": "r005"}, "needs global_planner:=lattice"),
+    ({"global_planner": "lattice", "lattice_primitives": "r05"}, "lattice_primitives must be"),
+    ({"global_planner": "lattice", "lattice_primitives": "R005"}, "lattice_primitives must be"),
+    ({"global_planner": "lattice", "lattice_primitives": "r015"}, "lattice_primitives must be"),
+])
+def test_lattice_primitives_refuses_navfn_and_unknown_values(more, word):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match=word):
+        _planner_node(**more)
+
+
+# ---- 실물 4칸: MPPI A3와 Lattice를 한 launch에 ----
+@pytest.mark.parametrize("variant", ["f", "e"])
+def test_mppi_a3_and_lattice_go_together(variant):
+    name = A3_BLOCKS[variant]
+    _, found = _expand("false", mppi_a3=variant, global_planner="lattice", lattice_primitives="r005",
+                       lattice_analytic_expansion="false", global_footprint="poly",
+                       global_footprint_padding="0.01")
+    server = _controllers(found)
+    assert server["controller_plugins"][-1] == name
+    assert _selector(_bt_xml(found)) == name
+    node = {n.node_name.split("/")[-1]: n for n, _ in found}["planner_server"]
+    block = _planner_block(node)
+    assert block["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert block["lattice_filepath"].endswith("params/lattice/diff_r005_res0025.json")
+    assert block["analytic_expansion_max_length"] == 0.0
+    glob = _global_costmap(node)
+    assert glob["footprint"].startswith("[[0.040, 0.021]") and glob["footprint_padding"] == 0.01
