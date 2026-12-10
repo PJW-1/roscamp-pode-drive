@@ -52,6 +52,7 @@ class ZoneViews:
             "route": nodes, "path": nodes, "base": nodes[:granted], "horizon": nodes[granted:],
             "destination": m.dest, "goal_id": m.goal.id if m.goal else None,
             "attempts": m.attempts, "blocked_lane": None, "x": m.x, "y": m.y,
+            "basket_check": m.basket_check,
         }
 
     # ---- 남은 경로 계산과 상태 보기 ----

@@ -76,3 +76,12 @@ def test_basket_check_refusal_while_faulted():
     core.traffic.set_basket_check("r1", True)
     core.traffic.on_robot_fault("r1", "ROBOT_ERROR")
     assert "clear it first" in core.traffic.basket_check_refusal("r1")
+
+
+def test_basket_check_refusal_while_out_of_contact():
+    """통신이 끊기면 멈춰 있는지 알 수 없어 풀지 않는다."""
+    core, now = make({"r1": "P-1"})
+    core.traffic.set_basket_check("r1", True)
+    now[0] += core.params.comm_timeout_s + 1.0
+    core.tick()
+    assert "COMM_LOST" in core.traffic.basket_check_refusal("r1")

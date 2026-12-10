@@ -128,6 +128,8 @@ class Health:
         fault = m.health.fault
         if fault:
             return f"{robot} is {fault}, clear it first"
+        if m.health.comm:  # 통신이 끊겼거나 막 돌아와 위치를 확인하는 중: 멈춰 있는지 알 수 없다
+            return f"{robot} is {m.health.comm}, wait until it reports again"
         if m.goal is not None:
             return f"{robot} {BASKET_CHECK_MOVING}"
         return ""
