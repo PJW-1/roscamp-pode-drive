@@ -13,12 +13,27 @@ import blocked_cause as bc  # noqa: E402
 import keeper_start as ks  # noqa: E402
 
 
+def span(g, x0, y0, x1, y1):
+    """(x0, y0)~(x1, y1)을 덮는 칸 번호 범위, costmap 안으로 자름."""
+    def idx(x, y):
+        mx = min(max(math.floor((x - g.ox) / g.res), 0), g.w - 1)
+        my = min(max(math.floor((y - g.oy) / g.res), 0), g.h - 1)
+        return mx, my
+    return idx(x0, y0), idx(x1, y1)
+
+
+def start_dist(path, sp):
+    """첫 계획 시작점과 출발 자세 거리(m). 둘 중 하나가 없으면 None."""
+    if not path or not sp:
+        return None
+    return math.hypot(path[0][0] - sp[0], path[0][1] - sp[1])
+
+
 def cart_cells(g, cart):
     """칸 중심이 카트 상자 안인 칸 가운데 장애물(100) 칸 수(상자 끝에 걸친 진열대 칸은 빼려고 중심으로 셈)."""
     cx, cy, sx, sy = cart
     n = 0
-    mx0, my0 = g.cell(cx - sx / 2, cy - sy / 2)
-    mx1, my1 = g.cell(cx + sx / 2, cy + sy / 2)
+    (mx0, my0), (mx1, my1) = span(g, cx - sx / 2, cy - sy / 2, cx + sx / 2, cy + sy / 2)
     for my in range(my0, my1 + 1):
         for mx in range(mx0, mx1 + 1):
             x, y = g.center(mx, my)
@@ -34,8 +49,7 @@ def ring_cells(g, cart, r=RING_M):
     """카트 상자와 서 · 남 · 동쪽 r 안(북쪽은 진열대라 상자 끝까지), 칸 중심 기준 (장애물 수, 미지 수)."""
     cx, cy, sx, sy = cart
     leth = unk = 0
-    mx0, my0 = g.cell(cx - sx / 2 - r, cy - sy / 2 - r)
-    mx1, my1 = g.cell(cx + sx / 2 + r, cy + sy / 2)
+    (mx0, my0), (mx1, my1) = span(g, cx - sx / 2 - r, cy - sy / 2 - r, cx + sx / 2 + r, cy + sy / 2)
     for my in range(my0, my1 + 1):
         for mx in range(mx0, mx1 + 1):
             x, y = g.center(mx, my)
@@ -69,11 +83,11 @@ def main(argv=None):
             path = plans[0][1]
             lane = ks.lane(path)
             near = min(ks.box_dist(x, y, *cart) for x, y in path) if path else None
-            sp = rec["start_pose"]
+            sp = rec.get("start_pose")
             row = {"cell": cell, "run": rec["repeat"], "replaced": rec.get("replaced"), "g0_t": round(g0.t - t0, 2),
                    "cart_at_g0": cart_cells(g0, cart), "ring_at_g0": ring_cells(g0, cart),
                    "next": None if nxt is None else [round(nxt.t - t0, 2), cart_cells(nxt, cart), ring_cells(nxt, cart)[0]],
-                   "plan0_from_start_m": round(math.hypot(path[0][0] - sp[0], path[0][1] - sp[1]), 3) if path else None,
+                   "plan0_from_start_m": None if start_dist(path, sp) is None else round(start_dist(path, sp), 3),
                    "first_lane": lane, "first_cart_m": None if near is None else round(near, 3)}
             out.append(row)
             nx = row["next"]
