@@ -60,6 +60,12 @@ ARGS = {
                                " r005면 0.05 m(lattice일 때만)"),
     # 판 기록용: 길 유지 노드만 로그 수준을 따로 준다(비면 nav_log_level)
     "plan_keep_log_level": ("", "길 유지 노드 로그 수준. 비면 nav_log_level과 같다"),
+    "cmd_response": ("", "시뮬 전용. 비면 끔. v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06,"
+                         "v_deadband=0 형식(초, m/s; 적지 않은 키는 0)이면 /<ns>/cmd_vel을"
+                         " 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를 Gazebo에 넘긴다"),
+    "sim_angular_accel": ("", "시뮬 전용. 비면 모델 기본(DiffDrive 각가속도 한계 = 선가속도 한계 2.0)."
+                              " rad/s² 값이면 각가속도 한계만 그 값으로(응답 노드가 실물 회전 반응을 맡을 때)"),
+    "sim_odom_hz": ("", "시뮬 전용. 비면 DiffDrive 기본(odom 50 Hz). Hz 값이면 odom · odom TF 주기를 그 값으로(실물 30 Hz 비교)"),
 }
 PLANNER_ARGS = ("global_planner", "global_footprint", "global_footprint_padding",
                 "lattice_analytic_expansion", "lattice_primitives", "plan_keep_log_level")
@@ -133,8 +139,10 @@ def _start(context):
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
+    response = launch_parts.cmd_response_nodes(ns, value("cmd_response"))
     actions = [*launch_parts.world(on["gui"], arena.world),
-               launch_parts.bridge([ns]),
+               launch_parts.bridge([ns], cmd_response=bool(response)),
+               *response,
                *launch_parts.pode(ns, x, y, yaw, nav_map=arena.nav_map,
                                    nav_map_fine=arena.nav_map_fine,
                                    keepout_mask=((mask_file or arena.keepout_mask)
@@ -153,7 +161,11 @@ def _start(context):
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None),
-                                   nav_planner={k: value(k) for k in PLANNER_ARGS})]
+                                   nav_planner={k: value(k) for k in PLANNER_ARGS},
+                                   angular_accel=(float(value("sim_angular_accel"))
+                                                  if value("sim_angular_accel") else None),
+                                   odom_hz=(float(value("sim_odom_hz"))
+                                            if value("sim_odom_hz") else None))]
     if aisle in ("true", "1"):
         actions.append(launch_parts.aisle_first(ns))
     if obstacles_file:

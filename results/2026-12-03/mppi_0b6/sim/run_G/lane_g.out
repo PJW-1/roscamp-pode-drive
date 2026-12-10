@@ -1,0 +1,14 @@
+git 9e07a5e5 15:37:09
+oe3 start 2026-12-03T15:37:09+09:00 avail 8234MB domain 65 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 nav_overrides:=/home/ane/ros2camp/wt/mppi-0b6-run/sim/fleet_gz_sim/nav_overrides/mppi_0b6.yaml lidar_noise:=0.003
+oe3: exit 0, bench oe3: 1/1 repeats, 1 resets
+oe3 end 2026-12-03T15:38:16+09:00
+G_smoke exit 0 15:38:17
+G_smoke valid exit 0
+oe3 start 2026-12-03T15:39:33+09:00 avail 8502MB domain 65 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 nav_overrides:=/home/ane/ros2camp/wt/mppi-0b6-run/sim/fleet_gz_sim/nav_overrides/mppi_0b6.yaml lidar_noise:=0.003
+oe3: exit 0, bench oe3: 10/10 repeats, 30 resets
+oe3 end 2026-12-03T15:57:37+09:00
+G_oe3 exit 0 15:57:38
+e3_box start 2026-12-03T15:58:53+09:00 avail 8450MB domain 65 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 nav_overrides:=/home/ane/ros2camp/wt/mppi-0b6-run/sim/fleet_gz_sim/nav_overrides/mppi_0b6.yaml lidar_noise:=0.003
+e3_box: exit 0, bench e3_box: 10/10 repeats, 20 resets
+e3_box end 2026-12-03T16:12:03+09:00
+G_e3box exit 0 16:12:04

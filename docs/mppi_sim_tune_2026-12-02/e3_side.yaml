@@ -1,0 +1,126 @@
+# 장면 e3_side: goal E-3 (0.64, 0.24, 가는 방향)에서 길 방향으로 0.20 m 앞, 오른쪽으로 5 · 7 · 9 cm 비킨 세 출발점.
+# 머리는 goal 방향(실물 12-02 once 판 멈춤 자세: goal이 몸 왼쪽 7~10 cm). 매 판 출발점으로 옮긴다(teleport).
+# 기준 문서 4절.
+world: arena
+robot: pode1
+repeats: 10
+leg_timeout_s: 40.0  # 12-02 G 칸부터(0c는 90). 정상 구간은 5 s 안팎이라 40 s를 넘기면 이미 10 s 넘는 멈춤이다
+flake_s: 3.0
+settle_s: 2.0
+park:
+  x: 5.0
+  y: 5.0
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.1
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band:
+- 0.405
+- 0.77
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+movers:
+  box:
+    shape: box
+    size:
+    - 0.1
+    - 0.1
+    - 0.25
+    path:
+    - - 1.1
+      - 0.66
+    speed: 0.0
+  person:
+    shape: cylinder
+    size:
+    - 0.04
+    - 0.25
+    path:
+    - - 1.12
+      - 0.28
+    - - 1.12
+      - 0.7
+    speed: 0.1
+  cart:
+    shape: box
+    size:
+    - 0.14
+    - 0.09
+    - 0.2
+    path:
+    - - 0.8
+      - 0.68
+    - - 1.45
+      - 0.68
+    speed: 0.06
+  robot:
+    shape: box
+    size:
+    - 0.12
+    - 0.112
+    - 0.2
+    path:
+    - - 1.62
+      - 0.7
+    - - 0.5
+      - 0.7
+    speed: 0.12
+    once: true
+    yield_m: 0.25
+  e_box:
+    shape: box
+    size:
+    - 0.06
+    - 0.06
+    - 0.25
+    path:
+    - - 0.9
+      - 0.735
+    speed: 0.0
+  e_cart:
+    shape: box
+    size:
+    - 0.1
+    - 0.06
+    - 0.2
+    path:
+    - - 1.15
+      - 0.735
+    - - 1.45
+      - 0.735
+    speed: 0.05
+controllers:
+- FollowPathGoal
+- FollowPathMPPI_L1
+back_controller: FollowPathGoal  # 출발점으로 돌아가기(재지 않음)는 늘 RPP
+start: &id001
+  x: 0.454
+  y: 0.3288
+  yaw_deg: -39.5597
+goal: &id002
+  x: 0.64
+  y: 0.24
+  yaw_deg: -39.5597
+legs:
+- name: side5
+  start: *id001
+  goal: *id002
+  teleport: true
+- name: side7
+  start:
+    x: 0.4412
+    y: 0.3134
+    yaw_deg: -39.5597
+  goal: *id002
+  teleport: true
+- name: side9
+  start:
+    x: 0.4285
+    y: 0.298
+    yaw_deg: -39.5597
+  goal: *id002
+  teleport: true
+scenarios:
+  e3_side: []

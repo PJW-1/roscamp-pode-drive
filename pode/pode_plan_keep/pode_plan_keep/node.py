@@ -1,5 +1,6 @@
 # ---- 계획 요청과 planner 사이에서 길을 지키는 노드 ----
 import copy
+import json
 import math
 import threading
 import time
@@ -14,10 +15,12 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
 
 from . import route
 from .route import (
     BLOCKED,
+    FRESH,
     KEEP,
     OFF,
     OPEN,
@@ -38,6 +41,7 @@ SERVER = "compute_path_keep"
 PLANNER = "compute_path_to_pose"
 COSTMAP = "global_costmap/costmap"
 KEPT = "plan_kept"  # 돌려준 경로(로봇이 따라가는 길). 시각화와 뒤집힘 세기용
+DECISION = "plan_keep/decision"  # 요청마다 판단과 까닭(JSON 문자열). 원인 기록용, 동작에는 안 씀
 COSTMAP_QOS = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                          reliability=ReliabilityPolicy.RELIABLE)
 POLL_S = 0.005
@@ -71,6 +75,7 @@ class PlanKeep(Node):
         self._grid_s = 0.0
         self.create_subscription(OccupancyGrid, COSTMAP, self._on_costmap, COSTMAP_QOS)
         self.kept_pub = self.create_publisher(Path, KEPT, 10)
+        self.decision_pub = self.create_publisher(String, DECISION, 10)
         self.planner = ActionClient(self, ComputePathToPose, PLANNER,
                                     callback_group=ReentrantCallbackGroup())
         self.server = ActionServer(self, ComputePathToPose, SERVER, self.execute,
@@ -100,7 +105,8 @@ class PlanKeep(Node):
     def execute(self, handle):
         try:
             return self._execute(handle)
-        except Exception:
+        except Exception as error:
+            self._decide("error", type(error).__name__, took_new=False)
             self._remember(None, None)
             raise
         finally:
@@ -111,7 +117,8 @@ class PlanKeep(Node):
     def _execute(self, handle):
         if not self.planner.wait_for_server(timeout_sec=PLANNER_WAIT_S):
             self.get_logger().warn(f"{PLANNER} is not up")
-            return self._abort(handle, ComputePathToPose.Result(error_code=UNKNOWN_ERROR))
+            return self._abort(handle, ComputePathToPose.Result(error_code=UNKNOWN_ERROR),
+                               "planner_down")
         sending = self.planner.send_goal_async(handle.request)
         sent = self._wait(sending, handle)
         if sent is None:
@@ -119,7 +126,8 @@ class PlanKeep(Node):
             handle.canceled()
             return ComputePathToPose.Result()
         if not sent.accepted:
-            return self._abort(handle, ComputePathToPose.Result(error_code=UNKNOWN_ERROR))
+            return self._abort(handle, ComputePathToPose.Result(error_code=UNKNOWN_ERROR),
+                               "rejected")
         got = self._wait(sent.get_result_async(), handle)
         if got is None:
             self._cancel_inner(sent)
@@ -127,7 +135,7 @@ class PlanKeep(Node):
             return ComputePathToPose.Result()
         result = got.result
         if got.status != GoalStatus.STATUS_SUCCEEDED:
-            return self._abort(handle, result)
+            return self._abort(handle, result, "planner_failed")
         goal = handle.request.goal.pose.position
         remember = None
         if self.keep:
@@ -141,7 +149,8 @@ class PlanKeep(Node):
         self.kept_pub.publish(result.path)
         return result
 
-    def _abort(self, handle, result):
+    def _abort(self, handle, result, why):
+        self._decide("abort", why, took_new=False)
         self._remember(None, None)
         handle.abort()
         return result
@@ -168,6 +177,8 @@ class PlanKeep(Node):
         kept = _points(kept_path) if kept_path is not None else []
         look, start = first_look(kept, kept_goal, new, goal_xy, self.rules)
         if look not in (OFF, OTHER):
+            why = _fresh_why(kept, kept_goal, new, goal_xy, self.rules) if look == FRESH else ""
+            self._decide(look, why, took_new=True, new=new, old=kept[start:])
             return new_path, goal_xy
         rest = kept[start:]
         reason = None
@@ -187,6 +198,8 @@ class PlanKeep(Node):
                 where = "outside the costmap" if cost is None else f"cost {cost}"
                 reason = f"the kept route is blocked at ({x:.2f}, {y:.2f}) {where}"
         lengths = f"new plan {length(new):.2f} m"
+        self._decide(verdict, reason or ("" if verdict == KEEP else REASONS[verdict]),
+                     took_new=verdict != KEEP, new=new, old=rest)
         if verdict == KEEP:
             self.get_logger().info(f"kept the route: {lengths} by another way, "
                                    f"kept {length(rest):.2f} m")
@@ -194,6 +207,21 @@ class PlanKeep(Node):
         self.get_logger().info(f"changed the route: {lengths}, old {length(rest):.2f} m "
                                f"({reason or REASONS[verdict]})")
         return new_path, goal_xy
+
+    def _decide(self, verdict, why, took_new, new=None, old=None):
+        # 기록만 한다: 실패해도 길 고르기는 그대로
+        try:
+            with self._lock:
+                had_kept = self._kept is not None
+            msg = String()
+            msg.data = json.dumps({"verdict": verdict, "why": why, "had_kept": had_kept,
+                                   "took_new": took_new,
+                                   "new_m": None if new is None else round(length(new), 3),
+                                   "old_m": None if not old else round(length(old), 3)})
+            self.decision_pub.publish(msg)
+        except Exception as error:  # noqa: BLE001
+            self.get_logger().warn(f"decision record failed: {error!r}",
+                                   throttle_duration_sec=10.0)
 
     def _remember(self, path, goal_xy):
         with self._lock:
@@ -218,6 +246,17 @@ def _cancel_when_accepted(future):
 
 
 # ---- 경로 점 ----
+def _fresh_why(kept, kept_goal, new, goal_xy, rules) -> str:
+    """first_look이 FRESH를 낸 까닭(기록용)."""
+    if not kept or kept_goal is None:
+        return "no_kept"
+    if not new:
+        return "empty_new"
+    if math.dist(kept_goal, goal_xy) >= rules.same_goal_m:
+        return "goal_changed"
+    return "short_rest"
+
+
 def _points(path) -> list:
     return [(p.pose.position.x, p.pose.position.y) for p in path.poses]
 

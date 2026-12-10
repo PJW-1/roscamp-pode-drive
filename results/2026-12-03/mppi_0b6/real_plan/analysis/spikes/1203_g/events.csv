@@ -1,0 +1,2454 @@
+t,t_local,cat,label
+1796293298.000,19:21:38.00,run_log,"== 1203_g 시작: pode2 속도 0.12, 묶음 15개 x 2구간 (DRY=0)"
+1796293299.000,19:21:39.00,run_log,"로봇 코드: 1f7cf743 (main ae89155d + MPPI G bundle, exp/mppi-g-real-bundle-2026-12-03)"
+1796293300.000,19:21:40.00,run_log,throttle 시작: throttled=0x0 temp=58.9'C 
+1796293304.834,19:21:44.83,bag_rec,Event publisher thread: Started
+1796293304.849,19:21:44.84,bag_rec,Starting recording to 'bags/1203_g'
+1796293304.857,19:21:44.85,bag_rec,Listening for topics...
+1796293304.857,19:21:44.85,bag_rec,Topics discovery started.
+1796293304.858,19:21:44.85,bag_rec,Recording...
+1796293308.000,19:21:48.00,run_log,RViz: /home/ane/ros2camp/wt/mppi-0b6-run/results/2026-12-03/mppi_0b6/real_plan/runs/rviz_1
+1796293308.000,19:21:48.00,run_log,Nav2가 뜨기를 기다린다(최대 180 s)
+1796293315.109,19:21:55.10,log_other_node,INFO Robot initialized
+1796293315.449,19:21:55.44,others_bump,그 밖 330 코어 % (보드 100 %)
+1796293315.514,19:21:55.51,log_sllidar_node,"INFO SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0"
+1796293315.721,19:21:55.72,bag_rec,Subscribed to topic '/pode2/tf'
+1796293315.737,19:21:55.73,bag_rec,Subscribed to topic '/pode2/tf_static'
+1796293316.030,19:21:56.03,log_sllidar_node,INFO SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+1796293316.030,19:21:56.03,log_sllidar_node,INFO Firmware Ver: 1.02
+1796293316.030,19:21:56.03,log_sllidar_node,INFO Hardware Rev: 18
+1796293316.031,19:21:56.03,log_sllidar_node,INFO SLLidar health status : 0
+1796293316.032,19:21:56.03,log_sllidar_node,INFO SLLidar health status : OK.
+1796293316.042,19:21:56.04,bag_rec,Subscribed to topic '/pode2/scan'
+1796293316.310,19:21:56.31,log_sllidar_node,"INFO current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10"
+1796293316.449,19:21:56.44,others_bump,그 밖 344 코어 % (보드 100 %)
+1796293317.449,19:21:57.44,others_bump,그 밖 342 코어 % (보드 100 %)
+1796293318.449,19:21:58.44,others_bump,그 밖 326 코어 % (보드 100 %)
+1796293319.449,19:21:59.44,others_bump,그 밖 314 코어 % (보드 100 %)
+1796293320.360,19:22:00.36,bag_rec,Subscribed to topic '/pode2/cmd_vel'
+1796293320.449,19:22:00.44,others_bump,그 밖 337 코어 % (보드 100 %)
+1796293320.659,19:22:00.65,log_pinky_bringup,INFO Initializing Pinky Bringup Node with Dynamixel...
+1796293320.668,19:22:00.66,log_pinky_bringup,INFO Wheel radius: 0.027
+1796293320.671,19:22:00.67,log_pinky_bringup,INFO Wheel separation: 0.0961
+1796293320.674,19:22:00.67,log_pinky_bringup,INFO 1. Opening serial port...
+1796293320.680,19:22:00.68,log_pinky_bringup,INFO 2. Initializing motors...
+1796293320.757,19:22:00.75,log_cmd_watchdog,INFO watching /pode2/cmd_vel
+1796293321.253,19:22:01.25,log_other_node,INFO Waiting for robot_description to be published on the robot_description topic...
+1796293321.454,19:22:01.45,others_bump,그 밖 300 코어 % (보드 100 %)
+1796293321.520,19:22:01.52,bag_rec,Subscribed to topic '/pode2/plan_kept'
+1796293321.721,19:22:01.72,log_pinky_bringup,INFO Waiting for motors to be ready...
+1796293321.737,19:22:01.73,log_other_node,"INFO Got description, configuring robot"
+1796293322.141,19:22:02.14,bag_rec,Subscribed to topic '/pode2/particle_cloud'
+1796293322.182,19:22:02.18,bag_rec,Subscribed to topic '/pode2/amcl_pose'
+1796293322.459,19:22:02.45,others_bump,그 밖 251 코어 % (보드 98 %)
+1796293322.739,19:22:02.73,log_pinky_bringup,INFO 3. Setting initial RPM to zero...
+1796293322.746,19:22:02.74,log_pinky_bringup,INFO 4. Reading initial encoder values...
+1796293322.755,19:22:02.75,log_pinky_bringup,"INFO Initial Encoder read: L=2897, R=272. Controller is responsive."
+1796293322.879,19:22:02.87,bag_rec,Subscribed to topic '/pode2/odom'
+1796293322.990,19:22:02.98,bag_rec,Subscribed to topic '/pode2/local_costmap/published_footprint'
+1796293323.067,19:22:03.06,log_pinky_bringup,INFO Pinky Bringup with Dynamixel has been started successfully.
+1796293323.118,19:22:03.11,bag_rec,Subscribed to topic '/pode2/local_costmap/costmap'
+1796293323.459,19:22:03.45,others_bump,그 밖 289 코어 % (보드 100 %)
+1796293323.483,19:22:03.48,gap,odom 수신 끊김 175 ms
+1796293323.586,19:22:03.58,amcl,amcl_pose
+1796293324.459,19:22:04.45,others_bump,그 밖 245 코어 % (보드 100 %)
+1796293325.637,19:22:05.63,bag_rec,Subscribed to topic '/pode2/transformed_global_plan'
+1796293325.685,19:22:05.68,bag_rec,Subscribed to topic '/pode2/FollowPathMPPI/compute_ms'
+1796293325.696,19:22:05.69,bag_rec,Subscribed to topic '/pode2/optimal_trajectory'
+1796293325.998,19:22:05.99,bag_rec,Subscribed to topic '/pode2/state'
+1796293326.459,19:22:06.45,others_bump,그 밖 268 코어 % (보드 100 %)
+1796293326.600,19:22:06.60,bag_rec,Subscribed to topic '/pode2/FollowPathMPPI_G/delay_comp_pred'
+1796293326.609,19:22:06.60,bag_rec,Subscribed to topic '/pode2/FollowPathMPPI_G/compute_ms'
+1796293327.459,19:22:07.45,others_bump,그 밖 248 코어 % (보드 99 %)
+1796293327.721,19:22:07.72,bag_rec,Subscribed to topic '/pode2/plan'
+1796293327.895,19:22:07.89,log_pode_fsm,INFO pode_fsm for pode2 ready
+1796293328.459,19:22:08.45,others_bump,그 밖 245 코어 % (보드 98 %)
+1796293328.873,19:22:08.87,bag_rec,Message definition for topic '/pode2/navigate_to_pose/_action/status' with type 'action_ms
+1796293328.890,19:22:08.89,bag_rec,Subscribed to topic '/pode2/navigate_to_pose/_action/status'
+1796293329.454,19:22:09.45,costmap,local costmap
+1796293329.459,19:22:09.45,others_bump,그 밖 187 코어 % (보드 78 %)
+1796293329.459,19:22:09.45,log_controller_server,WARN Parameter controller_server.verbose not found
+1796293330.053,19:22:10.05,costmap,local costmap
+1796293330.661,19:22:10.66,costmap,local costmap
+1796293331.260,19:22:11.26,costmap,local costmap
+1796293331.459,19:22:11.45,others_bump,그 밖 275 코어 % (보드 99 %)
+1796293331.864,19:22:11.86,costmap,local costmap
+1796293332.345,19:22:12.34,log_pode_fsm,INFO follow_path and navigate_to_pose servers are ready and Nav2 is active
+1796293332.456,19:22:12.45,costmap,local costmap
+1796293332.459,19:22:12.45,others_bump,그 밖 193 코어 % (보드 80 %)
+1796293333.052,19:22:13.05,costmap,local costmap
+1796293333.654,19:22:13.65,costmap,local costmap
+1796293334.253,19:22:14.25,costmap,local costmap
+1796293334.854,19:22:14.85,costmap,local costmap
+1796293335.457,19:22:15.45,costmap,local costmap
+1796293336.053,19:22:16.05,costmap,local costmap
+1796293336.652,19:22:16.65,costmap,local costmap
+1796293337.253,19:22:17.25,costmap,local costmap
+1796293337.853,19:22:17.85,costmap,local costmap
+1796293338.452,19:22:18.45,costmap,local costmap
+1796293339.052,19:22:19.05,costmap,local costmap
+1796293339.459,19:22:19.45,others_bump,그 밖 213 코어 % (보드 86 %)
+1796293339.654,19:22:19.65,costmap,local costmap
+1796293340.253,19:22:20.25,costmap,local costmap
+1796293340.459,19:22:20.45,others_bump,그 밖 215 코어 % (보드 84 %)
+1796293340.855,19:22:20.85,costmap,local costmap
+1796293341.455,19:22:21.45,costmap,local costmap
+1796293342.000,19:22:22.00,run_log,"controller: String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'F"
+1796293342.052,19:22:22.05,costmap,local costmap
+1796293342.653,19:22:22.65,costmap,local costmap
+1796293343.256,19:22:23.25,costmap,local costmap
+1796293343.855,19:22:23.85,costmap,local costmap
+1796293344.000,19:22:24.00,run_log,트리: String value is: /home/pinky/nav2fleet_ws/install/pode_nav_config/share/pode_nav_confi
+1796293344.453,19:22:24.45,costmap,local costmap
+1796293345.052,19:22:25.05,costmap,local costmap
+1796293345.654,19:22:25.65,costmap,local costmap
+1796293346.252,19:22:26.25,costmap,local costmap
+1796293346.869,19:22:26.86,costmap,local costmap
+1796293347.456,19:22:27.45,costmap,local costmap
+1796293348.053,19:22:28.05,costmap,local costmap
+1796293348.653,19:22:28.65,costmap,local costmap
+1796293349.256,19:22:29.25,costmap,local costmap
+1796293349.852,19:22:29.85,costmap,local costmap
+1796293350.000,19:22:30.00,run_log,배터리: 83.1500015258789
+1796293350.000,19:22:30.00,run_log,고름: FollowPathGoal
+1796293350.461,19:22:30.46,costmap,local costmap
+1796293351.054,19:22:31.05,costmap,local costmap
+1796293351.653,19:22:31.65,costmap,local costmap
+1796293352.254,19:22:32.25,costmap,local costmap
+1796293352.905,19:22:32.90,costmap,local costmap
+1796293352.913,19:22:32.91,bag_rec,Subscribed to topic '/pode2/controller_selector'
+1796293353.037,19:22:33.03,selector,controller FollowPathGoal
+1796293353.454,19:22:33.45,costmap,local costmap
+1796293354.052,19:22:34.05,costmap,local costmap
+1796293354.653,19:22:34.65,costmap,local costmap
+1796293355.253,19:22:35.25,costmap,local costmap
+1796293355.869,19:22:35.86,costmap,local costmap
+1796293356.452,19:22:36.45,costmap,local costmap
+1796293357.054,19:22:37.05,costmap,local costmap
+1796293357.654,19:22:37.65,costmap,local costmap
+1796293358.000,19:22:38.00,run_log,"구간 0 묶음 0 FollowPathGoal start -> (0.18, 0.62)"
+1796293358.255,19:22:38.25,costmap,local costmap
+1796293358.857,19:22:38.85,costmap,local costmap
+1796293359.457,19:22:39.45,costmap,local costmap
+1796293360.066,19:22:40.06,costmap,local costmap
+1796293360.652,19:22:40.65,costmap,local costmap
+1796293360.883,19:22:40.88,nav_goal,goal a30950 EXECUTING
+1796293360.936,19:22:40.93,plan,plan 44 poses
+1796293360.962,19:22:40.96,plan_kept,plan_kept 44 poses
+1796293360.987,19:22:40.98,log_controller_server,WARN No progress checker was specified in parameter 'current_progress_checker'. Server will use
+1796293361.256,19:22:41.25,costmap,local costmap
+1796293361.513,19:22:41.51,amcl,amcl_pose
+1796293361.688,19:22:41.68,amcl,amcl_pose
+1796293361.855,19:22:41.85,costmap,local costmap
+1796293361.899,19:22:41.89,amcl,amcl_pose
+1796293362.013,19:22:42.01,plan,plan 37 poses
+1796293362.046,19:22:42.04,plan_kept,plan_kept 37 poses
+1796293362.178,19:22:42.17,amcl,amcl_pose
+1796293362.454,19:22:42.45,costmap,local costmap
+1796293362.907,19:22:42.90,amcl,amcl_pose
+1796293363.055,19:22:43.05,costmap,local costmap
+1796293363.091,19:22:43.09,plan,plan 25 poses
+1796293363.115,19:22:43.11,plan_kept,plan_kept 25 poses
+1796293363.178,19:22:43.17,amcl,amcl_pose
+1796293363.586,19:22:43.58,amcl,amcl_pose
+1796293363.656,19:22:43.65,costmap,local costmap
+1796293364.154,19:22:44.15,plan,plan 14 poses
+1796293364.184,19:22:44.18,plan_kept,plan_kept 14 poses
+1796293364.256,19:22:44.25,costmap,local costmap
+1796293364.852,19:22:44.85,costmap,local costmap
+1796293364.970,19:22:44.96,amcl,amcl_pose
+1796293365.224,19:22:45.22,plan,plan 6 poses
+1796293365.248,19:22:45.24,plan_kept,plan_kept 6 poses
+1796293365.454,19:22:45.45,costmap,local costmap
+1796293366.000,19:22:46.00,run_log,구간 0 끝: 8.5 s SUCCEEDED (compute_ms 확인 ok)
+1796293366.053,19:22:46.05,costmap,local costmap
+1796293366.297,19:22:46.29,plan,plan 3 poses
+1796293366.323,19:22:46.32,plan_kept,plan_kept 3 poses
+1796293366.349,19:22:46.34,nav_goal,goal a30950 SUCCEEDED
+1796293366.656,19:22:46.65,costmap,local costmap
+1796293367.253,19:22:47.25,costmap,local costmap
+1796293367.852,19:22:47.85,costmap,local costmap
+1796293368.453,19:22:48.45,costmap,local costmap
+1796293369.053,19:22:49.05,costmap,local costmap
+1796293369.469,19:22:49.46,others_bump,그 밖 200 코어 % (보드 82 %)
+1796293369.656,19:22:49.65,costmap,local costmap
+1796293370.273,19:22:50.27,costmap,local costmap
+1796293370.469,19:22:50.46,others_bump,그 밖 240 코어 % (보드 91 %)
+1796293370.856,19:22:50.85,costmap,local costmap
+1796293371.000,19:22:51.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=68.6'C"
+1796293371.000,19:22:51.00,run_log,고름: FollowPathMPPI
+1796293371.468,19:22:51.46,costmap,local costmap
+1796293371.469,19:22:51.46,others_bump,그 밖 201 코어 % (보드 82 %)
+1796293372.054,19:22:52.05,costmap,local costmap
+1796293372.653,19:22:52.65,costmap,local costmap
+1796293373.228,19:22:53.22,selector,controller FollowPathMPPI
+1796293373.252,19:22:53.25,costmap,local costmap
+1796293373.852,19:22:53.85,costmap,local costmap
+1796293374.453,19:22:54.45,costmap,local costmap
+1796293375.057,19:22:55.05,costmap,local costmap
+1796293375.652,19:22:55.65,costmap,local costmap
+1796293376.253,19:22:56.25,costmap,local costmap
+1796293376.855,19:22:56.85,costmap,local costmap
+1796293377.456,19:22:57.45,costmap,local costmap
+1796293378.000,19:22:58.00,run_log,"구간 1 묶음 1 FollowPathMPPI to_e3 -> (0.64, 0.24)"
+1796293378.052,19:22:58.05,costmap,local costmap
+1796293378.656,19:22:58.65,costmap,local costmap
+1796293379.256,19:22:59.25,costmap,local costmap
+1796293379.858,19:22:59.85,costmap,local costmap
+1796293380.469,19:23:00.46,costmap,local costmap
+1796293381.002,19:23:01.00,nav_goal,goal f4950e EXECUTING
+1796293381.048,19:23:01.04,plan,plan 48 poses
+1796293381.053,19:23:01.05,costmap,local costmap
+1796293381.087,19:23:01.08,plan_kept,plan_kept 48 poses
+1796293381.684,19:23:01.68,costmap,local costmap
+1796293381.859,19:23:01.85,amcl,amcl_pose
+1796293382.111,19:23:02.11,plan,plan 48 poses
+1796293382.148,19:23:02.14,plan_kept,plan_kept 48 poses
+1796293382.164,19:23:02.16,amcl,amcl_pose
+1796293382.283,19:23:02.28,costmap,local costmap
+1796293382.360,19:23:02.35,amcl,amcl_pose
+1796293382.561,19:23:02.56,amcl,amcl_pose
+1796293382.758,19:23:02.75,amcl,amcl_pose
+1796293382.887,19:23:02.88,costmap,local costmap
+1796293382.966,19:23:02.96,amcl,amcl_pose
+1796293383.060,19:23:03.06,amcl,amcl_pose
+1796293383.173,19:23:03.17,plan,plan 48 poses
+1796293383.209,19:23:03.20,plan_kept,plan_kept 48 poses
+1796293383.266,19:23:03.26,amcl,amcl_pose
+1796293383.362,19:23:03.36,amcl,amcl_pose
+1796293383.481,19:23:03.48,costmap,local costmap
+1796293383.561,19:23:03.56,amcl,amcl_pose
+1796293383.657,19:23:03.65,amcl,amcl_pose
+1796293383.865,19:23:03.86,amcl,amcl_pose
+1796293383.966,19:23:03.96,amcl,amcl_pose
+1796293383.996,19:23:03.99,timing_window,창 줄(늦게 찍힘) n=1 max=11.0 over=0 win=54.5
+1796293384.065,19:23:04.06,costmap,local costmap
+1796293384.167,19:23:04.16,amcl,amcl_pose
+1796293384.233,19:23:04.23,plan,plan 48 poses
+1796293384.277,19:23:04.27,plan_kept,plan_kept 48 poses
+1796293384.351,19:23:04.35,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8004 Hz.
+1796293384.369,19:23:04.36,amcl,amcl_pose
+1796293384.554,19:23:04.55,amcl,amcl_pose
+1796293384.652,19:23:04.65,costmap,local costmap
+1796293384.756,19:23:04.75,amcl,amcl_pose
+1796293384.963,19:23:04.96,amcl,amcl_pose
+1796293385.156,19:23:05.15,amcl,amcl_pose
+1796293385.255,19:23:05.25,costmap,local costmap
+1796293385.324,19:23:05.32,plan,plan 39 poses
+1796293385.362,19:23:05.36,plan_kept,plan_kept 39 poses
+1796293385.458,19:23:05.45,amcl,amcl_pose
+1796293385.756,19:23:05.75,amcl,amcl_pose
+1796293385.860,19:23:05.86,costmap,local costmap
+1796293385.920,19:23:05.92,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1758 Hz.
+1796293386.391,19:23:06.39,plan,plan 37 poses
+1796293386.430,19:23:06.42,plan_kept,plan_kept 37 poses
+1796293386.457,19:23:06.45,costmap,local costmap
+1796293387.052,19:23:07.05,costmap,local costmap
+1796293387.157,19:23:07.15,amcl,amcl_pose
+1796293387.452,19:23:07.45,amcl,amcl_pose
+1796293387.469,19:23:07.46,plan,plan 39 poses
+1796293387.509,19:23:07.50,plan_kept,plan_kept 39 poses
+1796293387.657,19:23:07.65,costmap,local costmap
+1796293387.658,19:23:07.65,amcl,amcl_pose
+1796293387.860,19:23:07.85,amcl,amcl_pose
+1796293388.053,19:23:08.05,amcl,amcl_pose
+1796293388.254,19:23:08.25,amcl,amcl_pose
+1796293388.258,19:23:08.25,costmap,local costmap
+1796293388.465,19:23:08.46,amcl,amcl_pose
+1796293388.538,19:23:08.53,plan,plan 32 poses
+1796293388.576,19:23:08.57,plan_kept,plan_kept 32 poses
+1796293388.667,19:23:08.66,amcl,amcl_pose
+1796293388.854,19:23:08.85,costmap,local costmap
+1796293388.872,19:23:08.87,amcl,amcl_pose
+1796293389.256,19:23:09.25,amcl,amcl_pose
+1796293389.458,19:23:09.45,costmap,local costmap
+1796293389.627,19:23:09.62,plan,plan 24 poses
+1796293389.661,19:23:09.66,plan_kept,plan_kept 24 poses
+1796293390.057,19:23:10.05,costmap,local costmap
+1796293390.354,19:23:10.35,amcl,amcl_pose
+1796293390.655,19:23:10.65,costmap,local costmap
+1796293390.662,19:23:10.66,amcl,amcl_pose
+1796293390.694,19:23:10.69,plan,plan 24 poses
+1796293390.724,19:23:10.72,plan_kept,plan_kept 24 poses
+1796293390.862,19:23:10.86,amcl,amcl_pose
+1796293390.925,19:23:10.92,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9626 Hz.
+1796293391.061,19:23:11.06,amcl,amcl_pose
+1796293391.257,19:23:11.25,costmap,local costmap
+1796293391.258,19:23:11.25,amcl,amcl_pose
+1796293391.458,19:23:11.45,amcl,amcl_pose
+1796293391.659,19:23:11.65,amcl,amcl_pose
+1796293391.767,19:23:11.76,plan,plan 21 poses
+1796293391.800,19:23:11.79,plan_kept,plan_kept 21 poses
+1796293391.859,19:23:11.85,costmap,local costmap
+1796293391.863,19:23:11.86,amcl,amcl_pose
+1796293392.053,19:23:12.05,amcl,amcl_pose
+1796293392.347,19:23:12.34,amcl,amcl_pose
+1796293392.456,19:23:12.45,costmap,local costmap
+1796293392.884,19:23:12.88,plan,plan 20 poses
+1796293392.925,19:23:12.92,plan_kept,plan_kept 20 poses
+1796293393.055,19:23:13.05,costmap,local costmap
+1796293393.659,19:23:13.65,costmap,local costmap
+1796293393.979,19:23:13.97,amcl,amcl_pose
+1796293393.980,19:23:13.97,plan,plan 19 poses
+1796293394.014,19:23:14.01,plan_kept,plan_kept 19 poses
+1796293394.162,19:23:14.16,amcl,amcl_pose
+1796293394.253,19:23:14.25,costmap,local costmap
+1796293394.359,19:23:14.35,amcl,amcl_pose
+1796293394.516,19:23:14.51,timing_window,창 줄(늦게 찍힘) n=69 max=25.08 over=0 win=10.5
+1796293394.546,19:23:14.54,amcl,amcl_pose
+1796293394.753,19:23:14.75,amcl,amcl_pose
+1796293394.866,19:23:14.86,costmap,local costmap
+1796293394.868,19:23:14.86,amcl,amcl_pose
+1796293394.970,19:23:14.97,amcl,amcl_pose
+1796293395.063,19:23:15.06,plan,plan 16 poses
+1796293395.100,19:23:15.09,plan_kept,plan_kept 16 poses
+1796293395.161,19:23:15.16,amcl,amcl_pose
+1796293395.353,19:23:15.35,amcl,amcl_pose
+1796293395.458,19:23:15.45,costmap,local costmap
+1796293395.558,19:23:15.55,amcl,amcl_pose
+1796293395.756,19:23:15.75,amcl,amcl_pose
+1796293396.058,19:23:16.05,amcl,amcl_pose
+1796293396.065,19:23:16.06,costmap,local costmap
+1796293396.163,19:23:16.16,plan,plan 5 poses
+1796293396.188,19:23:16.18,plan_kept,plan_kept 5 poses
+1796293396.458,19:23:16.45,amcl,amcl_pose
+1796293396.658,19:23:16.65,costmap,local costmap
+1796293397.224,19:23:17.22,plan,plan 5 poses
+1796293397.239,19:23:17.23,plan_kept,plan_kept 5 poses
+1796293397.254,19:23:17.25,costmap,local costmap
+1796293397.553,19:23:17.55,amcl,amcl_pose
+1796293397.859,19:23:17.85,costmap,local costmap
+1796293397.861,19:23:17.86,amcl,amcl_pose
+1796293398.048,19:23:18.04,amcl,amcl_pose
+1796293398.260,19:23:18.25,amcl,amcl_pose
+1796293398.285,19:23:18.28,plan,plan 5 poses
+1796293398.312,19:23:18.31,plan_kept,plan_kept 5 poses
+1796293398.453,19:23:18.45,amcl,amcl_pose
+1796293398.458,19:23:18.45,costmap,local costmap
+1796293398.658,19:23:18.65,amcl,amcl_pose
+1796293398.902,19:23:18.90,amcl,amcl_pose
+1796293399.060,19:23:19.05,costmap,local costmap
+1796293399.063,19:23:19.06,amcl,amcl_pose
+1796293399.258,19:23:19.25,amcl,amcl_pose
+1796293399.358,19:23:19.35,plan,plan 2 poses
+1796293399.377,19:23:19.37,plan_kept,plan_kept 2 poses
+1796293399.552,19:23:19.55,amcl,amcl_pose
+1796293399.655,19:23:19.65,costmap,local costmap
+1796293400.254,19:23:20.25,costmap,local costmap
+1796293400.418,19:23:20.41,plan,plan 2 poses
+1796293400.448,19:23:20.44,plan_kept,plan_kept 2 poses
+1796293400.755,19:23:20.75,amcl,amcl_pose
+1796293400.854,19:23:20.85,costmap,local costmap
+1796293401.000,19:23:21.00,run_log,구간 1 끝: 22.9 s SUCCEEDED (compute_ms 확인 ok)
+1796293401.050,19:23:21.04,amcl,amcl_pose
+1796293401.120,19:23:21.11,nav_goal,goal f4950e SUCCEEDED
+1796293401.258,19:23:21.25,amcl,amcl_pose
+1796293401.454,19:23:21.45,costmap,local costmap
+1796293402.052,19:23:22.05,costmap,local costmap
+1796293402.653,19:23:22.65,costmap,local costmap
+1796293403.000,19:23:23.00,run_log,"구간 2 묶음 1 FollowPathMPPI to_oout -> (0.18, 0.62)"
+1796293403.254,19:23:23.25,costmap,local costmap
+1796293403.852,19:23:23.85,costmap,local costmap
+1796293404.454,19:23:24.45,costmap,local costmap
+1796293405.054,19:23:25.05,costmap,local costmap
+1796293405.653,19:23:25.65,costmap,local costmap
+1796293406.156,19:23:26.15,nav_goal,goal 74e9b3 EXECUTING
+1796293406.183,19:23:26.18,plan,plan 51 poses
+1796293406.216,19:23:26.21,plan_kept,plan_kept 51 poses
+1796293406.305,19:23:26.30,costmap,local costmap
+1796293406.886,19:23:26.88,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9422 Hz.
+1796293406.919,19:23:26.91,costmap,local costmap
+1796293407.236,19:23:27.23,amcl,amcl_pose
+1796293407.262,19:23:27.26,plan,plan 51 poses
+1796293407.304,19:23:27.30,plan_kept,plan_kept 51 poses
+1796293407.483,19:23:27.48,costmap,local costmap
+1796293407.528,19:23:27.52,amcl,amcl_pose
+1796293407.734,19:23:27.73,amcl,amcl_pose
+1796293407.951,19:23:27.95,amcl,amcl_pose
+1796293408.080,19:23:28.08,costmap,local costmap
+1796293408.136,19:23:28.13,amcl,amcl_pose
+1796293408.330,19:23:28.32,plan,plan 51 poses
+1796293408.354,19:23:28.35,amcl,amcl_pose
+1796293408.379,19:23:28.37,plan_kept,plan_kept 51 poses
+1796293408.437,19:23:28.43,amcl,amcl_pose
+1796293408.643,19:23:28.64,amcl,amcl_pose
+1796293408.679,19:23:28.67,costmap,local costmap
+1796293408.733,19:23:28.73,amcl,amcl_pose
+1796293408.947,19:23:28.94,amcl,amcl_pose
+1796293409.034,19:23:29.03,amcl,amcl_pose
+1796293409.232,19:23:29.23,amcl,amcl_pose
+1796293409.280,19:23:29.27,costmap,local costmap
+1796293409.330,19:23:29.32,amcl,amcl_pose
+1796293409.410,19:23:29.40,plan,plan 51 poses
+1796293409.455,19:23:29.45,plan_kept,plan_kept 51 poses
+1796293409.539,19:23:29.53,amcl,amcl_pose
+1796293409.737,19:23:29.73,amcl,amcl_pose
+1796293409.881,19:23:29.88,costmap,local costmap
+1796293409.943,19:23:29.94,amcl,amcl_pose
+1796293410.000,19:23:30.00,timing_window,창 줄(늦게 찍힘) n=57 max=22.27 over=0 win=15.5
+1796293410.005,19:23:30.00,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.5269 Hz.
+1796293410.056,19:23:30.05,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5245 Hz.
+1796293410.146,19:23:30.14,amcl,amcl_pose
+1796293410.339,19:23:30.33,amcl,amcl_pose
+1796293410.457,19:23:30.45,costmap,local costmap
+1796293410.498,19:23:30.49,plan,plan 43 poses
+1796293410.543,19:23:30.54,amcl,amcl_pose
+1796293410.550,19:23:30.55,plan_kept,plan_kept 43 poses
+1796293410.734,19:23:30.73,amcl,amcl_pose
+1796293410.947,19:23:30.94,amcl,amcl_pose
+1796293411.060,19:23:31.05,costmap,local costmap
+1796293411.136,19:23:31.13,amcl,amcl_pose
+1796293411.432,19:23:31.43,amcl,amcl_pose
+1796293411.594,19:23:31.59,plan,plan 34 poses
+1796293411.637,19:23:31.63,plan_kept,plan_kept 34 poses
+1796293411.653,19:23:31.65,costmap,local costmap
+1796293411.734,19:23:31.73,amcl,amcl_pose
+1796293412.129,19:23:32.12,amcl,amcl_pose
+1796293412.253,19:23:32.25,costmap,local costmap
+1796293412.667,19:23:32.66,plan,plan 31 poses
+1796293412.701,19:23:32.70,plan_kept,plan_kept 31 poses
+1796293412.859,19:23:32.85,costmap,local costmap
+1796293413.222,19:23:33.22,amcl,amcl_pose
+1796293413.454,19:23:33.45,costmap,local costmap
+1796293413.538,19:23:33.53,amcl,amcl_pose
+1796293413.725,19:23:33.72,amcl,amcl_pose
+1796293413.735,19:23:33.73,plan,plan 31 poses
+1796293413.773,19:23:33.77,plan_kept,plan_kept 31 poses
+1796293413.955,19:23:33.95,amcl,amcl_pose
+1796293414.057,19:23:34.05,costmap,local costmap
+1796293414.133,19:23:34.13,amcl,amcl_pose
+1796293414.346,19:23:34.34,amcl,amcl_pose
+1796293414.531,19:23:34.53,amcl,amcl_pose
+1796293414.653,19:23:34.65,costmap,local costmap
+1796293414.744,19:23:34.74,amcl,amcl_pose
+1796293414.807,19:23:34.80,plan,plan 22 poses
+1796293414.852,19:23:34.85,plan_kept,plan_kept 22 poses
+1796293414.930,19:23:34.93,amcl,amcl_pose
+1796293415.124,19:23:35.12,amcl,amcl_pose
+1796293415.256,19:23:35.25,costmap,local costmap
+1796293415.627,19:23:35.62,amcl,amcl_pose
+1796293415.856,19:23:35.85,costmap,local costmap
+1796293415.903,19:23:35.90,plan,plan 23 poses
+1796293415.962,19:23:35.96,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.0510 Hz.
+1796293415.989,19:23:35.98,plan_kept,plan_kept 23 poses
+1796293416.218,19:23:36.21,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1463 Hz.
+1796293416.452,19:23:36.45,costmap,local costmap
+1796293416.725,19:23:36.72,amcl,amcl_pose
+1796293417.032,19:23:37.03,amcl,amcl_pose
+1796293417.033,19:23:37.03,plan,plan 22 poses
+1796293417.055,19:23:37.05,costmap,local costmap
+1796293417.068,19:23:37.06,plan_kept,plan_kept 22 poses
+1796293417.245,19:23:37.24,amcl,amcl_pose
+1796293417.426,19:23:37.42,amcl,amcl_pose
+1796293417.639,19:23:37.63,amcl,amcl_pose
+1796293417.654,19:23:37.65,costmap,local costmap
+1796293417.838,19:23:37.83,amcl,amcl_pose
+1796293418.025,19:23:38.02,amcl,amcl_pose
+1796293418.112,19:23:38.11,plan,plan 15 poses
+1796293418.142,19:23:38.14,plan_kept,plan_kept 15 poses
+1796293418.225,19:23:38.22,amcl,amcl_pose
+1796293418.256,19:23:38.25,costmap,local costmap
+1796293418.523,19:23:38.52,amcl,amcl_pose
+1796293418.857,19:23:38.85,costmap,local costmap
+1796293419.172,19:23:39.17,plan,plan 14 poses
+1796293419.195,19:23:39.19,plan_kept,plan_kept 14 poses
+1796293419.454,19:23:39.45,costmap,local costmap
+1796293419.939,19:23:39.93,amcl,amcl_pose
+1796293420.028,19:23:40.02,timing_window,창 줄(늦게 찍힘) n=79 max=37.29 over=0 win=10.0
+1796293420.053,19:23:40.05,costmap,local costmap
+1796293420.129,19:23:40.12,amcl,amcl_pose
+1796293420.239,19:23:40.23,plan,plan 11 poses
+1796293420.264,19:23:40.26,plan_kept,plan_kept 11 poses
+1796293420.323,19:23:40.32,amcl,amcl_pose
+1796293420.518,19:23:40.51,amcl,amcl_pose
+1796293420.656,19:23:40.65,costmap,local costmap
+1796293420.818,19:23:40.81,amcl,amcl_pose
+1796293421.220,19:23:41.21,amcl,amcl_pose
+1796293421.257,19:23:41.25,costmap,local costmap
+1796293421.293,19:23:41.29,plan,plan 2 poses
+1796293421.311,19:23:41.31,plan_kept,plan_kept 2 poses
+1796293421.858,19:23:41.85,costmap,local costmap
+1796293422.000,19:23:42.00,run_log,구간 2 끝: 19.0 s SUCCEEDED (compute_ms 확인 ok)
+1796293422.335,19:23:42.33,amcl,amcl_pose
+1796293422.363,19:23:42.36,plan,plan 2 poses
+1796293422.373,19:23:42.37,nav_goal,goal 74e9b3 SUCCEEDED
+1796293422.457,19:23:42.45,costmap,local costmap
+1796293423.053,19:23:43.05,costmap,local costmap
+1796293423.653,19:23:43.65,costmap,local costmap
+1796293424.254,19:23:44.25,costmap,local costmap
+1796293424.856,19:23:44.85,costmap,local costmap
+1796293425.472,19:23:45.47,costmap,local costmap
+1796293425.489,19:23:45.48,others_bump,그 밖 221 코어 % (보드 87 %)
+1796293426.058,19:23:46.05,costmap,local costmap
+1796293426.489,19:23:46.48,others_bump,그 밖 225 코어 % (보드 87 %)
+1796293426.659,19:23:46.65,costmap,local costmap
+1796293427.000,19:23:47.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=72.0'C"
+1796293427.000,19:23:47.00,run_log,고름: FollowPathMPPI_G
+1796293427.253,19:23:47.25,costmap,local costmap
+1796293427.489,19:23:47.48,others_bump,그 밖 198 코어 % (보드 82 %)
+1796293427.853,19:23:47.85,costmap,local costmap
+1796293428.454,19:23:48.45,costmap,local costmap
+1796293429.052,19:23:49.05,costmap,local costmap
+1796293429.652,19:23:49.65,costmap,local costmap
+1796293429.764,19:23:49.76,selector,controller FollowPathMPPI_G
+1796293430.253,19:23:50.25,costmap,local costmap
+1796293430.855,19:23:50.85,costmap,local costmap
+1796293431.454,19:23:51.45,costmap,local costmap
+1796293432.055,19:23:52.05,costmap,local costmap
+1796293432.652,19:23:52.65,costmap,local costmap
+1796293433.253,19:23:53.25,costmap,local costmap
+1796293433.855,19:23:53.85,costmap,local costmap
+1796293434.000,19:23:54.00,run_log,"구간 3 묶음 2 FollowPathMPPI_G to_e3 -> (0.64, 0.24)"
+1796293434.454,19:23:54.45,costmap,local costmap
+1796293435.056,19:23:55.05,costmap,local costmap
+1796293435.654,19:23:55.65,costmap,local costmap
+1796293436.252,19:23:56.25,costmap,local costmap
+1796293436.857,19:23:56.85,costmap,local costmap
+1796293437.454,19:23:57.45,costmap,local costmap
+1796293438.053,19:23:58.05,costmap,local costmap
+1796293438.176,19:23:58.17,nav_goal,goal d4d0d1 EXECUTING
+1796293438.193,19:23:58.19,plan,plan 48 poses
+1796293438.219,19:23:58.21,plan_kept,plan_kept 48 poses
+1796293438.544,19:23:58.54,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2194 Hz.
+1796293438.678,19:23:58.67,costmap,local costmap
+1796293439.265,19:23:59.26,plan,plan 48 poses
+1796293439.287,19:23:59.28,costmap,local costmap
+1796293439.327,19:23:59.32,plan_kept,plan_kept 48 poses
+1796293439.511,19:23:59.51,amcl,amcl_pose
+1796293439.551,19:23:59.55,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4798 Hz.
+1796293439.709,19:23:59.70,amcl,amcl_pose
+1796293439.856,19:23:59.85,costmap,local costmap
+1796293439.924,19:23:59.92,amcl,amcl_pose
+1796293440.116,19:24:00.11,amcl,amcl_pose
+1796293440.309,19:24:00.30,amcl,amcl_pose
+1796293440.364,19:24:00.36,plan,plan 48 poses
+1796293440.414,19:24:00.41,amcl,amcl_pose
+1796293440.414,19:24:00.41,plan_kept,plan_kept 48 poses
+1796293440.481,19:24:00.48,costmap,local costmap
+1796293440.513,19:24:00.51,amcl,amcl_pose
+1796293440.716,19:24:00.71,amcl,amcl_pose
+1796293440.816,19:24:00.81,amcl,amcl_pose
+1796293440.922,19:24:00.92,amcl,amcl_pose
+1796293441.014,19:24:01.01,amcl,amcl_pose
+1796293441.054,19:24:01.05,costmap,local costmap
+1796293441.111,19:24:01.11,amcl,amcl_pose
+1796293441.313,19:24:01.31,amcl,amcl_pose
+1796293441.459,19:24:01.45,plan,plan 46 poses
+1796293441.508,19:24:01.50,plan_kept,plan_kept 46 poses
+1796293441.517,19:24:01.51,amcl,amcl_pose
+1796293441.654,19:24:01.65,costmap,local costmap
+1796293441.716,19:24:01.71,amcl,amcl_pose
+1796293441.817,19:24:01.81,amcl,amcl_pose
+1796293441.913,19:24:01.91,amcl,amcl_pose
+1796293442.089,19:24:02.08,timing_window,창 줄(늦게 찍힘) n=1 max=14.23 over=0 win=112.6
+1796293442.089,19:24:02.08,g_leg,G 구간 0 첫 호출
+1796293442.146,19:24:02.14,amcl,amcl_pose
+1796293442.230,19:24:02.22,amcl,amcl_pose
+1796293442.259,19:24:02.25,costmap,local costmap
+1796293442.405,19:24:02.40,amcl,amcl_pose
+1796293442.536,19:24:02.53,plan,plan 46 poses
+1796293442.572,19:24:02.57,plan_kept,plan_kept 46 poses
+1796293442.618,19:24:02.61,amcl,amcl_pose
+1796293442.657,19:24:02.65,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3624 Hz.
+1796293442.808,19:24:02.80,amcl,amcl_pose
+1796293442.855,19:24:02.85,costmap,local costmap
+1796293443.011,19:24:03.01,amcl,amcl_pose
+1796293443.316,19:24:03.31,amcl,amcl_pose
+1796293443.454,19:24:03.45,costmap,local costmap
+1796293443.630,19:24:03.63,plan,plan 40 poses
+1796293443.678,19:24:03.67,plan_kept,plan_kept 40 poses
+1796293444.055,19:24:04.05,costmap,local costmap
+1796293444.652,19:24:04.65,costmap,local costmap
+1796293444.732,19:24:04.73,plan,plan 41 poses
+1796293444.763,19:24:04.76,plan_kept,plan_kept 41 poses
+1796293444.817,19:24:04.81,amcl,amcl_pose
+1796293445.015,19:24:05.01,amcl,amcl_pose
+1796293445.256,19:24:05.25,costmap,local costmap
+1796293445.305,19:24:05.30,amcl,amcl_pose
+1796293445.603,19:24:05.60,amcl,amcl_pose
+1796293445.811,19:24:05.81,plan,plan 32 poses
+1796293445.858,19:24:05.85,costmap,local costmap
+1796293445.872,19:24:05.87,plan_kept,plan_kept 32 poses
+1796293446.015,19:24:06.01,amcl,amcl_pose
+1796293446.453,19:24:06.45,costmap,local costmap
+1796293446.605,19:24:06.60,amcl,amcl_pose
+1796293446.956,19:24:06.95,plan,plan 24 poses
+1796293447.011,19:24:07.01,plan_kept,plan_kept 24 poses
+1796293447.057,19:24:07.05,costmap,local costmap
+1796293447.410,19:24:07.41,amcl,amcl_pose
+1796293447.653,19:24:07.65,costmap,local costmap
+1796293448.049,19:24:08.04,plan,plan 21 poses
+1796293448.091,19:24:08.09,plan_kept,plan_kept 21 poses
+1796293448.253,19:24:08.25,costmap,local costmap
+1796293448.856,19:24:08.85,costmap,local costmap
+1796293449.150,19:24:09.15,plan,plan 20 poses
+1796293449.169,19:24:09.16,plan_kept,plan_kept 20 poses
+1796293449.195,19:24:09.19,amcl,amcl_pose
+1796293449.454,19:24:09.45,costmap,local costmap
+1796293449.497,19:24:09.49,amcl,amcl_pose
+1796293449.800,19:24:09.80,amcl,amcl_pose
+1796293450.055,19:24:10.05,costmap,local costmap
+1796293450.224,19:24:10.22,amcl,amcl_pose
+1796293450.232,19:24:10.23,plan,plan 15 poses
+1796293450.254,19:24:10.25,plan_kept,plan_kept 15 poses
+1796293450.656,19:24:10.65,costmap,local costmap
+1796293451.256,19:24:11.25,costmap,local costmap
+1796293451.303,19:24:11.30,plan,plan 9 poses
+1796293451.327,19:24:11.32,plan_kept,plan_kept 9 poses
+1796293451.855,19:24:11.85,costmap,local costmap
+1796293452.369,19:24:12.36,plan,plan 9 poses
+1796293452.394,19:24:12.39,plan_kept,plan_kept 9 poses
+1796293452.399,19:24:12.39,amcl,amcl_pose
+1796293452.455,19:24:12.45,costmap,local costmap
+1796293452.699,19:24:12.69,amcl,amcl_pose
+1796293452.908,19:24:12.90,amcl,amcl_pose
+1796293453.053,19:24:13.05,costmap,local costmap
+1796293453.094,19:24:13.09,amcl,amcl_pose
+1796293453.250,19:24:13.25,timing_window,창 줄(늦게 찍힘) n=144 max=30.94 over=0 win=11.2
+1796293453.299,19:24:13.29,amcl,amcl_pose
+1796293453.442,19:24:13.44,plan,plan 8 poses
+1796293453.459,19:24:13.45,plan_kept,plan_kept 8 poses
+1796293453.506,19:24:13.50,amcl,amcl_pose
+1796293453.656,19:24:13.65,costmap,local costmap
+1796293453.701,19:24:13.70,amcl,amcl_pose
+1796293454.002,19:24:14.00,amcl,amcl_pose
+1796293454.255,19:24:14.25,costmap,local costmap
+1796293454.518,19:24:14.51,plan,plan 4 poses
+1796293454.541,19:24:14.54,plan_kept,plan_kept 4 poses
+1796293454.855,19:24:14.85,costmap,local costmap
+1796293455.397,19:24:15.39,amcl,amcl_pose
+1796293455.455,19:24:15.45,costmap,local costmap
+1796293455.471,19:24:15.47,g_leg,G 구간 0 끝 호출
+1796293455.575,19:24:15.57,plan,plan 4 poses
+1796293455.598,19:24:15.59,plan_kept,plan_kept 4 poses
+1796293455.694,19:24:15.69,amcl,amcl_pose
+1796293455.910,19:24:15.91,amcl,amcl_pose
+1796293456.052,19:24:16.05,costmap,local costmap
+1796293456.095,19:24:16.09,amcl,amcl_pose
+1796293456.297,19:24:16.29,amcl,amcl_pose
+1796293456.492,19:24:16.49,amcl,amcl_pose
+1796293456.638,19:24:16.63,plan,plan 4 poses
+1796293456.652,19:24:16.65,costmap,local costmap
+1796293456.671,19:24:16.67,log_other_node,ERROR Failed to get result for compute_path_keep in node halt!
+1796293456.672,19:24:16.67,nav_goal,goal d4d0d1 SUCCEEDED
+1796293456.783,19:24:16.78,amcl,amcl_pose
+1796293457.000,19:24:17.00,run_log,구간 3 끝: 21.9 s SUCCEEDED (compute_ms 확인 ok)
+1796293457.253,19:24:17.25,costmap,local costmap
+1796293457.855,19:24:17.85,costmap,local costmap
+1796293458.453,19:24:18.45,costmap,local costmap
+1796293459.000,19:24:19.00,run_log,"구간 4 묶음 2 FollowPathMPPI_G to_oout -> (0.18, 0.62)"
+1796293459.054,19:24:19.05,costmap,local costmap
+1796293459.653,19:24:19.65,costmap,local costmap
+1796293460.253,19:24:20.25,costmap,local costmap
+1796293460.853,19:24:20.85,costmap,local costmap
+1796293461.453,19:24:21.45,costmap,local costmap
+1796293461.499,19:24:21.49,others_bump,그 밖 198 코어 % (보드 85 %)
+1796293461.783,19:24:21.78,nav_goal,goal 70e527 EXECUTING
+1796293461.824,19:24:21.82,plan,plan 46 poses
+1796293461.882,19:24:21.88,plan_kept,plan_kept 46 poses
+1796293462.052,19:24:22.05,costmap,local costmap
+1796293462.385,19:24:22.38,amcl,amcl_pose
+1796293462.655,19:24:22.65,costmap,local costmap
+1796293462.788,19:24:22.78,amcl,amcl_pose
+1796293462.948,19:24:22.94,plan,plan 48 poses
+1796293463.018,19:24:23.01,plan_kept,plan_kept 48 poses
+1796293463.091,19:24:23.09,amcl,amcl_pose
+1796293463.253,19:24:23.25,costmap,local costmap
+1796293463.292,19:24:23.29,amcl,amcl_pose
+1796293463.488,19:24:23.48,amcl,amcl_pose
+1796293463.695,19:24:23.69,amcl,amcl_pose
+1796293463.855,19:24:23.85,costmap,local costmap
+1796293463.898,19:24:23.89,amcl,amcl_pose
+1796293464.012,19:24:24.01,amcl,amcl_pose
+1796293464.023,19:24:24.02,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9695 Hz.
+1796293464.059,19:24:24.05,plan,plan 44 poses
+1796293464.092,19:24:24.09,amcl,amcl_pose
+1796293464.108,19:24:24.10,plan_kept,plan_kept 44 poses
+1796293464.288,19:24:24.28,amcl,amcl_pose
+1796293464.391,19:24:24.39,amcl,amcl_pose
+1796293464.454,19:24:24.45,costmap,local costmap
+1796293464.492,19:24:24.49,amcl,amcl_pose
+1796293464.689,19:24:24.68,amcl,amcl_pose
+1796293464.783,19:24:24.78,amcl,amcl_pose
+1796293464.992,19:24:24.99,amcl,amcl_pose
+1796293465.053,19:24:25.05,costmap,local costmap
+1796293465.145,19:24:25.14,plan,plan 51 poses
+1796293465.191,19:24:25.19,plan_kept,plan_kept 51 poses
+1796293465.194,19:24:25.19,amcl,amcl_pose
+1796293465.387,19:24:25.38,amcl,amcl_pose
+1796293465.492,19:24:25.49,amcl,amcl_pose
+1796293465.587,19:24:25.58,amcl,amcl_pose
+1796293465.618,19:24:25.61,timing_window,창 줄(늦게 찍힘) n=46 max=19.14 over=0 win=12.4
+1796293465.618,19:24:25.61,g_leg,G 구간 1 첫 호출
+1796293465.661,19:24:25.66,costmap,local costmap
+1796293465.790,19:24:25.78,amcl,amcl_pose
+1796293466.011,19:24:26.01,amcl,amcl_pose
+1796293466.197,19:24:26.19,amcl,amcl_pose
+1796293466.230,19:24:26.23,plan,plan 42 poses
+1796293466.258,19:24:26.25,costmap,local costmap
+1796293466.275,19:24:26.27,plan_kept,plan_kept 42 poses
+1796293466.387,19:24:26.38,amcl,amcl_pose
+1796293466.601,19:24:26.60,amcl,amcl_pose
+1796293466.854,19:24:26.85,costmap,local costmap
+1796293466.904,19:24:26.90,amcl,amcl_pose
+1796293467.325,19:24:27.32,plan,plan 33 poses
+1796293467.353,19:24:27.35,plan_kept,plan_kept 33 poses
+1796293467.385,19:24:27.38,amcl,amcl_pose
+1796293467.456,19:24:27.45,costmap,local costmap
+1796293468.057,19:24:28.05,costmap,local costmap
+1796293468.394,19:24:28.39,plan,plan 30 poses
+1796293468.453,19:24:28.45,plan_kept,plan_kept 30 poses
+1796293468.585,19:24:28.58,amcl,amcl_pose
+1796293468.657,19:24:28.65,costmap,local costmap
+1796293468.902,19:24:28.90,amcl,amcl_pose
+1796293468.924,19:24:28.92,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 25.1402 Hz.
+1796293469.188,19:24:29.18,amcl,amcl_pose
+1796293469.253,19:24:29.25,costmap,local costmap
+1796293469.505,19:24:29.50,plan,plan 22 poses
+1796293469.528,19:24:29.52,plan_kept,plan_kept 22 poses
+1796293469.691,19:24:29.69,amcl,amcl_pose
+1796293469.855,19:24:29.85,costmap,local costmap
+1796293470.455,19:24:30.45,costmap,local costmap
+1796293470.562,19:24:30.56,plan,plan 10 poses
+1796293470.600,19:24:30.60,plan_kept,plan_kept 10 poses
+1796293471.000,19:24:31.00,run_log,구간 4 끝: 12.5 s SUCCEEDED (compute_ms 확인 ok)
+1796293471.053,19:24:31.05,costmap,local costmap
+1796293471.387,19:24:31.38,amcl,amcl_pose
+1796293471.432,19:24:31.43,g_leg,G 구간 1 끝 호출
+1796293471.452,19:24:31.45,nav_goal,goal 70e527 SUCCEEDED
+1796293471.656,19:24:31.65,costmap,local costmap
+1796293472.257,19:24:32.25,costmap,local costmap
+1796293472.855,19:24:32.85,costmap,local costmap
+1796293473.455,19:24:33.45,costmap,local costmap
+1796293474.052,19:24:34.05,costmap,local costmap
+1796293474.499,19:24:34.49,others_bump,그 밖 203 코어 % (보드 84 %)
+1796293474.655,19:24:34.65,costmap,local costmap
+1796293475.254,19:24:35.25,costmap,local costmap
+1796293475.499,19:24:35.49,others_bump,그 밖 236 코어 % (보드 89 %)
+1796293475.854,19:24:35.85,costmap,local costmap
+1796293476.000,19:24:36.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=72.0'C"
+1796293476.000,19:24:36.00,run_log,고름: FollowPathGoal
+1796293476.464,19:24:36.46,costmap,local costmap
+1796293476.499,19:24:36.49,others_bump,그 밖 201 코어 % (보드 82 %)
+1796293477.053,19:24:37.05,costmap,local costmap
+1796293477.653,19:24:37.65,costmap,local costmap
+1796293478.206,19:24:38.20,selector,controller FollowPathGoal
+1796293478.258,19:24:38.25,costmap,local costmap
+1796293478.853,19:24:38.85,costmap,local costmap
+1796293479.456,19:24:39.45,costmap,local costmap
+1796293480.054,19:24:40.05,costmap,local costmap
+1796293480.655,19:24:40.65,costmap,local costmap
+1796293481.252,19:24:41.25,costmap,local costmap
+1796293481.853,19:24:41.85,costmap,local costmap
+1796293482.453,19:24:42.45,costmap,local costmap
+1796293483.000,19:24:43.00,run_log,"구간 5 묶음 3 FollowPathGoal to_e3 -> (0.64, 0.24)"
+1796293483.053,19:24:43.05,costmap,local costmap
+1796293483.652,19:24:43.65,costmap,local costmap
+1796293484.254,19:24:44.25,costmap,local costmap
+1796293484.858,19:24:44.85,costmap,local costmap
+1796293485.454,19:24:45.45,costmap,local costmap
+1796293485.509,19:24:45.50,others_bump,그 밖 198 코어 % (보드 87 %)
+1796293485.676,19:24:45.67,nav_goal,goal 0393a1 EXECUTING
+1796293485.722,19:24:45.72,plan,plan 46 poses
+1796293485.753,19:24:45.75,plan_kept,plan_kept 46 poses
+1796293486.053,19:24:46.05,costmap,local costmap
+1796293486.464,19:24:46.46,amcl,amcl_pose
+1796293486.653,19:24:46.65,costmap,local costmap
+1796293486.662,19:24:46.66,amcl,amcl_pose
+1796293486.809,19:24:46.80,plan,plan 46 poses
+1796293486.932,19:24:46.93,amcl,amcl_pose
+1796293486.970,19:24:46.97,plan_kept,plan_kept 46 poses
+1796293487.012,19:24:47.01,amcl,amcl_pose
+1796293487.160,19:24:47.15,amcl,amcl_pose
+1796293487.254,19:24:47.25,costmap,local costmap
+1796293487.357,19:24:47.35,amcl,amcl_pose
+1796293487.458,19:24:47.45,amcl,amcl_pose
+1796293487.562,19:24:47.56,amcl,amcl_pose
+1796293487.660,19:24:47.66,amcl,amcl_pose
+1796293487.853,19:24:47.85,costmap,local costmap
+1796293487.862,19:24:47.86,amcl,amcl_pose
+1796293488.049,19:24:48.04,plan,plan 46 poses
+1796293488.070,19:24:48.06,amcl,amcl_pose
+1796293488.105,19:24:48.10,plan_kept,plan_kept 46 poses
+1796293488.169,19:24:48.16,amcl,amcl_pose
+1796293488.363,19:24:48.36,amcl,amcl_pose
+1796293488.452,19:24:48.45,costmap,local costmap
+1796293488.572,19:24:48.57,amcl,amcl_pose
+1796293488.765,19:24:48.76,amcl,amcl_pose
+1796293488.873,19:24:48.87,amcl,amcl_pose
+1796293488.965,19:24:48.96,amcl,amcl_pose
+1796293489.058,19:24:49.05,costmap,local costmap
+1796293489.149,19:24:49.14,plan,plan 46 poses
+1796293489.169,19:24:49.16,amcl,amcl_pose
+1796293489.195,19:24:49.19,plan_kept,plan_kept 46 poses
+1796293489.359,19:24:49.35,amcl,amcl_pose
+1796293489.654,19:24:49.65,costmap,local costmap
+1796293489.660,19:24:49.65,amcl,amcl_pose
+1796293489.971,19:24:49.97,amcl,amcl_pose
+1796293490.222,19:24:50.22,plan,plan 37 poses
+1796293490.253,19:24:50.25,costmap,local costmap
+1796293490.257,19:24:50.25,plan_kept,plan_kept 37 poses
+1796293490.270,19:24:50.27,amcl,amcl_pose
+1796293490.770,19:24:50.76,amcl,amcl_pose
+1796293490.860,19:24:50.86,costmap,local costmap
+1796293491.298,19:24:51.29,plan,plan 25 poses
+1796293491.321,19:24:51.32,plan_kept,plan_kept 25 poses
+1796293491.453,19:24:51.45,costmap,local costmap
+1796293492.054,19:24:52.05,costmap,local costmap
+1796293492.359,19:24:52.35,plan,plan 15 poses
+1796293492.384,19:24:52.38,plan_kept,plan_kept 15 poses
+1796293492.456,19:24:52.45,amcl,amcl_pose
+1796293492.652,19:24:52.65,costmap,local costmap
+1796293492.859,19:24:52.85,amcl,amcl_pose
+1796293493.064,19:24:53.06,amcl,amcl_pose
+1796293493.253,19:24:53.25,costmap,local costmap
+1796293493.360,19:24:53.35,amcl,amcl_pose
+1796293493.418,19:24:53.41,plan,plan 12 poses
+1796293493.445,19:24:53.44,plan_kept,plan_kept 12 poses
+1796293493.861,19:24:53.86,costmap,local costmap
+1796293494.453,19:24:54.45,costmap,local costmap
+1796293494.494,19:24:54.49,plan,plan 3 poses
+1796293494.516,19:24:54.51,plan_kept,plan_kept 3 poses
+1796293494.558,19:24:54.55,amcl,amcl_pose
+1796293495.000,19:24:55.00,run_log,구간 5 끝: 12.2 s SUCCEEDED (compute_ms 확인 ok)
+1796293495.054,19:24:55.05,costmap,local costmap
+1796293495.361,19:24:55.36,amcl,amcl_pose
+1796293495.514,19:24:55.51,nav_goal,goal 0393a1 SUCCEEDED
+1796293495.615,19:24:55.61,amcl,amcl_pose
+1796293495.653,19:24:55.65,costmap,local costmap
+1796293496.252,19:24:56.25,costmap,local costmap
+1796293496.855,19:24:56.85,costmap,local costmap
+1796293497.000,19:24:57.00,run_log,"구간 6 묶음 3 FollowPathGoal to_oout -> (0.18, 0.62)"
+1796293497.453,19:24:57.45,costmap,local costmap
+1796293498.052,19:24:58.05,costmap,local costmap
+1796293498.653,19:24:58.65,costmap,local costmap
+1796293499.255,19:24:59.25,costmap,local costmap
+1796293499.852,19:24:59.85,costmap,local costmap
+1796293500.184,19:25:00.18,nav_goal,goal ef318e EXECUTING
+1796293500.201,19:25:00.20,plan,plan 50 poses
+1796293500.230,19:25:00.22,plan_kept,plan_kept 50 poses
+1796293500.459,19:25:00.45,costmap,local costmap
+1796293500.550,19:25:00.54,amcl,amcl_pose
+1796293500.868,19:25:00.86,amcl,amcl_pose
+1796293501.061,19:25:01.06,amcl,amcl_pose
+1796293501.065,19:25:01.06,costmap,local costmap
+1796293501.255,19:25:01.25,amcl,amcl_pose
+1796293501.272,19:25:01.27,plan,plan 50 poses
+1796293501.318,19:25:01.31,plan_kept,plan_kept 50 poses
+1796293501.461,19:25:01.46,amcl,amcl_pose
+1796293501.549,19:25:01.54,amcl,amcl_pose
+1796293501.653,19:25:01.65,costmap,local costmap
+1796293501.755,19:25:01.75,amcl,amcl_pose
+1796293501.855,19:25:01.85,amcl,amcl_pose
+1796293502.061,19:25:02.06,amcl,amcl_pose
+1796293502.255,19:25:02.25,costmap,local costmap
+1796293502.264,19:25:02.26,amcl,amcl_pose
+1796293502.353,19:25:02.35,amcl,amcl_pose
+1796293502.358,19:25:02.35,plan,plan 52 poses
+1796293502.414,19:25:02.41,plan_kept,plan_kept 52 poses
+1796293502.558,19:25:02.55,amcl,amcl_pose
+1796293502.752,19:25:02.75,amcl,amcl_pose
+1796293502.861,19:25:02.86,costmap,local costmap
+1796293502.963,19:25:02.96,amcl,amcl_pose
+1796293503.064,19:25:03.06,amcl,amcl_pose
+1796293503.262,19:25:03.26,amcl,amcl_pose
+1796293503.462,19:25:03.46,costmap,local costmap
+1796293503.466,19:25:03.46,amcl,amcl_pose
+1796293503.476,19:25:03.47,plan,plan 46 poses
+1796293503.519,19:25:03.51,plan_kept,plan_kept 46 poses
+1796293503.860,19:25:03.86,amcl,amcl_pose
+1796293504.053,19:25:04.05,costmap,local costmap
+1796293504.258,19:25:04.25,amcl,amcl_pose
+1796293504.558,19:25:04.55,amcl,amcl_pose
+1796293504.564,19:25:04.56,plan,plan 34 poses
+1796293504.616,19:25:04.61,plan_kept,plan_kept 34 poses
+1796293504.657,19:25:04.65,costmap,local costmap
+1796293504.751,19:25:04.75,amcl,amcl_pose
+1796293505.059,19:25:05.05,amcl,amcl_pose
+1796293505.254,19:25:05.25,costmap,local costmap
+1796293505.670,19:25:05.67,plan,plan 27 poses
+1796293505.696,19:25:05.69,plan_kept,plan_kept 27 poses
+1796293505.858,19:25:05.85,costmap,local costmap
+1796293506.458,19:25:06.45,costmap,local costmap
+1796293506.725,19:25:06.72,plan,plan 15 poses
+1796293506.755,19:25:06.75,amcl,amcl_pose
+1796293506.764,19:25:06.76,plan_kept,plan_kept 15 poses
+1796293507.058,19:25:07.05,costmap,local costmap
+1796293507.658,19:25:07.65,costmap,local costmap
+1796293507.793,19:25:07.79,plan,plan 7 poses
+1796293507.812,19:25:07.81,plan_kept,plan_kept 7 poses
+1796293508.254,19:25:08.25,costmap,local costmap
+1796293508.857,19:25:08.85,plan,plan 4 poses
+1796293508.866,19:25:08.86,costmap,local costmap
+1796293508.901,19:25:08.90,plan_kept,plan_kept 4 poses
+1796293508.915,19:25:08.91,nav_goal,goal ef318e SUCCEEDED
+1796293509.000,19:25:09.00,run_log,구간 6 끝: 11.2 s SUCCEEDED (compute_ms 확인 ok)
+1796293509.454,19:25:09.45,costmap,local costmap
+1796293510.053,19:25:10.05,costmap,local costmap
+1796293510.656,19:25:10.65,costmap,local costmap
+1796293511.254,19:25:11.25,costmap,local costmap
+1796293511.865,19:25:11.86,costmap,local costmap
+1796293512.454,19:25:12.45,costmap,local costmap
+1796293512.519,19:25:12.51,others_bump,그 밖 240 코어 % (보드 91 %)
+1796293513.000,19:25:13.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=73.0'C"
+1796293513.000,19:25:13.00,run_log,고름: FollowPathMPPI_G
+1796293513.053,19:25:13.05,costmap,local costmap
+1796293513.519,19:25:13.51,others_bump,그 밖 223 코어 % (보드 86 %)
+1796293513.660,19:25:13.66,costmap,local costmap
+1796293514.253,19:25:14.25,costmap,local costmap
+1796293514.855,19:25:14.85,costmap,local costmap
+1796293515.116,19:25:15.11,selector,controller FollowPathMPPI_G
+1796293515.454,19:25:15.45,costmap,local costmap
+1796293516.054,19:25:16.05,costmap,local costmap
+1796293516.656,19:25:16.65,costmap,local costmap
+1796293517.254,19:25:17.25,costmap,local costmap
+1796293517.856,19:25:17.85,costmap,local costmap
+1796293518.453,19:25:18.45,costmap,local costmap
+1796293519.000,19:25:19.00,run_log,"구간 7 묶음 4 FollowPathMPPI_G to_e3 -> (0.64, 0.24)"
+1796293519.054,19:25:19.05,costmap,local costmap
+1796293519.654,19:25:19.65,costmap,local costmap
+1796293520.254,19:25:20.25,costmap,local costmap
+1796293520.855,19:25:20.85,costmap,local costmap
+1796293521.469,19:25:21.46,costmap,local costmap
+1796293521.519,19:25:21.51,others_bump,그 밖 189 코어 % (보드 84 %)
+1796293521.835,19:25:21.83,nav_goal,goal 67d3a7 EXECUTING
+1796293521.898,19:25:21.89,plan,plan 45 poses
+1796293521.986,19:25:21.98,plan_kept,plan_kept 45 poses
+1796293522.077,19:25:22.07,costmap,local costmap
+1796293522.676,19:25:22.67,costmap,local costmap
+1796293522.743,19:25:22.74,amcl,amcl_pose
+1796293523.020,19:25:23.01,plan,plan 45 poses
+1796293523.056,19:25:23.05,plan_kept,plan_kept 45 poses
+1796293523.145,19:25:23.14,amcl,amcl_pose
+1796293523.276,19:25:23.27,costmap,local costmap
+1796293523.351,19:25:23.35,amcl,amcl_pose
+1796293523.544,19:25:23.54,amcl,amcl_pose
+1796293523.752,19:25:23.75,amcl,amcl_pose
+1796293523.875,19:25:23.87,costmap,local costmap
+1796293523.945,19:25:23.94,amcl,amcl_pose
+1796293524.048,19:25:24.04,amcl,amcl_pose
+1796293524.101,19:25:24.10,plan,plan 47 poses
+1796293524.143,19:25:24.14,plan_kept,plan_kept 47 poses
+1796293524.156,19:25:24.15,amcl,amcl_pose
+1796293524.349,19:25:24.34,amcl,amcl_pose
+1796293524.454,19:25:24.45,amcl,amcl_pose
+1796293524.478,19:25:24.47,costmap,local costmap
+1796293524.550,19:25:24.55,amcl,amcl_pose
+1796293524.650,19:25:24.65,amcl,amcl_pose
+1796293524.856,19:25:24.85,amcl,amcl_pose
+1796293524.949,19:25:24.94,amcl,amcl_pose
+1796293525.077,19:25:25.07,costmap,local costmap
+1796293525.148,19:25:25.14,amcl,amcl_pose
+1796293525.192,19:25:25.19,plan,plan 50 poses
+1796293525.222,19:25:25.22,plan_kept,plan_kept 50 poses
+1796293525.346,19:25:25.34,amcl,amcl_pose
+1796293525.532,19:25:25.53,amcl,amcl_pose
+1796293525.677,19:25:25.67,costmap,local costmap
+1796293525.748,19:25:25.74,amcl,amcl_pose
+1796293525.852,19:25:25.85,amcl,amcl_pose
+1796293525.951,19:25:25.95,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.0496 Hz.
+1796293525.956,19:25:25.95,amcl,amcl_pose
+1796293526.008,19:25:26.00,timing_window,창 줄(늦게 찍힘) n=97 max=34.19 over=0 win=60.4
+1796293526.008,19:25:26.00,g_leg,G 구간 2 첫 호출
+1796293526.012,19:25:26.01,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.4211 Hz.
+1796293526.080,19:25:26.08,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9372 Hz.
+1796293526.154,19:25:26.15,amcl,amcl_pose
+1796293526.258,19:25:26.25,costmap,local costmap
+1796293526.288,19:25:26.28,plan,plan 47 poses
+1796293526.329,19:25:26.32,plan_kept,plan_kept 47 poses
+1796293526.347,19:25:26.34,amcl,amcl_pose
+1796293526.549,19:25:26.54,amcl,amcl_pose
+1796293526.757,19:25:26.75,amcl,amcl_pose
+1796293526.857,19:25:26.85,costmap,local costmap
+1796293526.953,19:25:26.95,amcl,amcl_pose
+1796293527.160,19:25:27.16,amcl,amcl_pose
+1796293527.376,19:25:27.37,plan,plan 37 poses
+1796293527.415,19:25:27.41,plan_kept,plan_kept 37 poses
+1796293527.451,19:25:27.45,amcl,amcl_pose
+1796293527.460,19:25:27.46,costmap,local costmap
+1796293527.745,19:25:27.74,amcl,amcl_pose
+1796293527.981,19:25:27.98,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0085 Hz.
+1796293528.080,19:25:28.07,costmap,local costmap
+1796293528.459,19:25:28.45,plan,plan 39 poses
+1796293528.497,19:25:28.49,plan_kept,plan_kept 39 poses
+1796293528.680,19:25:28.67,costmap,local costmap
+1796293529.145,19:25:29.14,amcl,amcl_pose
+1796293529.282,19:25:29.28,costmap,local costmap
+1796293529.443,19:25:29.44,amcl,amcl_pose
+1796293529.525,19:25:29.52,plan,plan 40 poses
+1796293529.560,19:25:29.55,plan_kept,plan_kept 40 poses
+1796293529.635,19:25:29.63,amcl,amcl_pose
+1796293529.841,19:25:29.84,amcl,amcl_pose
+1796293529.924,19:25:29.92,costmap,local costmap
+1796293529.932,19:25:29.93,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.8584 Hz.
+1796293530.034,19:25:30.03,amcl,amcl_pose
+1796293530.230,19:25:30.22,amcl,amcl_pose
+1796293530.444,19:25:30.44,amcl,amcl_pose
+1796293530.460,19:25:30.45,costmap,local costmap
+1796293530.610,19:25:30.60,plan,plan 31 poses
+1796293530.642,19:25:30.64,amcl,amcl_pose
+1796293530.670,19:25:30.67,plan_kept,plan_kept 31 poses
+1796293530.843,19:25:30.84,amcl,amcl_pose
+1796293531.033,19:25:31.03,amcl,amcl_pose
+1796293531.107,19:25:31.10,costmap,local costmap
+1796293531.236,19:25:31.23,amcl,amcl_pose
+1796293531.534,19:25:31.53,amcl,amcl_pose
+1796293531.706,19:25:31.70,costmap,local costmap
+1796293531.732,19:25:31.73,plan,plan 31 poses
+1796293531.753,19:25:31.75,plan_kept,plan_kept 31 poses
+1796293532.278,19:25:32.27,costmap,local costmap
+1796293532.784,19:25:32.78,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5928 Hz.
+1796293532.807,19:25:32.80,plan,plan 31 poses
+1796293532.834,19:25:32.83,plan_kept,plan_kept 31 poses
+1796293532.885,19:25:32.88,costmap,local costmap
+1796293533.231,19:25:33.23,amcl,amcl_pose
+1796293533.424,19:25:33.42,amcl,amcl_pose
+1796293533.483,19:25:33.48,costmap,local costmap
+1796293533.630,19:25:33.63,amcl,amcl_pose
+1796293533.829,19:25:33.82,amcl,amcl_pose
+1796293533.899,19:25:33.89,plan,plan 31 poses
+1796293533.939,19:25:33.93,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5699 Hz.
+1796293533.955,19:25:33.95,plan_kept,plan_kept 31 poses
+1796293533.994,19:25:33.99,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2941 Hz.
+1796293534.042,19:25:34.04,amcl,amcl_pose
+1796293534.062,19:25:34.06,costmap,local costmap
+1796293534.227,19:25:34.22,amcl,amcl_pose
+1796293534.433,19:25:34.43,amcl,amcl_pose
+1796293534.645,19:25:34.64,amcl,amcl_pose
+1796293534.661,19:25:34.66,costmap,local costmap
+1796293534.835,19:25:34.83,amcl,amcl_pose
+1796293535.011,19:25:35.01,plan,plan 23 poses
+1796293535.065,19:25:35.06,plan_kept,plan_kept 23 poses
+1796293535.070,19:25:35.07,amcl,amcl_pose
+1796293535.283,19:25:35.28,costmap,local costmap
+1796293535.332,19:25:35.33,amcl,amcl_pose
+1796293535.887,19:25:35.88,costmap,local costmap
+1796293536.116,19:25:36.11,plan,plan 21 poses
+1796293536.139,19:25:36.13,plan_kept,plan_kept 21 poses
+1796293536.153,19:25:36.15,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7844 Hz.
+1796293536.453,19:25:36.45,costmap,local costmap
+1796293537.045,19:25:37.04,amcl,amcl_pose
+1796293537.052,19:25:37.05,costmap,local costmap
+1796293537.188,19:25:37.18,plan,plan 21 poses
+1796293537.218,19:25:37.21,plan_kept,plan_kept 21 poses
+1796293537.230,19:25:37.22,amcl,amcl_pose
+1796293537.348,19:25:37.34,timing_window,창 줄(늦게 찍힘) n=73 max=43.85 over=0 win=11.3
+1796293537.434,19:25:37.43,amcl,amcl_pose
+1796293537.643,19:25:37.64,amcl,amcl_pose
+1796293537.654,19:25:37.65,costmap,local costmap
+1796293537.839,19:25:37.83,amcl,amcl_pose
+1796293538.060,19:25:38.06,amcl,amcl_pose
+1796293538.258,19:25:38.25,costmap,local costmap
+1796293538.280,19:25:38.28,plan,plan 17 poses
+1796293538.303,19:25:38.30,plan_kept,plan_kept 17 poses
+1796293538.336,19:25:38.33,amcl,amcl_pose
+1796293538.853,19:25:38.85,costmap,local costmap
+1796293539.346,19:25:39.34,plan,plan 16 poses
+1796293539.364,19:25:39.36,plan_kept,plan_kept 16 poses
+1796293539.480,19:25:39.48,costmap,local costmap
+1796293539.931,19:25:39.93,amcl,amcl_pose
+1796293540.071,19:25:40.07,costmap,local costmap
+1796293540.124,19:25:40.12,amcl,amcl_pose
+1796293540.329,19:25:40.32,amcl,amcl_pose
+1796293540.396,19:25:40.39,plan,plan 12 poses
+1796293540.421,19:25:40.42,plan_kept,plan_kept 12 poses
+1796293540.527,19:25:40.52,amcl,amcl_pose
+1796293540.654,19:25:40.65,costmap,local costmap
+1796293540.730,19:25:40.73,amcl,amcl_pose
+1796293540.946,19:25:40.94,amcl,amcl_pose
+1796293541.130,19:25:41.12,amcl,amcl_pose
+1796293541.252,19:25:41.25,costmap,local costmap
+1796293541.271,19:25:41.27,g_leg,G 구간 2 끝 호출
+1796293541.426,19:25:41.42,amcl,amcl_pose
+1796293541.462,19:25:41.46,plan,plan 3 poses
+1796293541.484,19:25:41.48,plan_kept,plan_kept 3 poses
+1796293541.855,19:25:41.85,costmap,local costmap
+1796293542.452,19:25:42.45,costmap,local costmap
+1796293542.523,19:25:42.52,plan,plan 3 poses
+1796293542.546,19:25:42.54,plan_kept,plan_kept 3 poses
+1796293542.624,19:25:42.62,amcl,amcl_pose
+1796293542.824,19:25:42.82,amcl,amcl_pose
+1796293543.000,19:25:43.00,run_log,구간 7 끝: 23.4 s SUCCEEDED (compute_ms 확인 ok)
+1796293543.032,19:25:43.03,amcl,amcl_pose
+1796293543.054,19:25:43.05,costmap,local costmap
+1796293543.146,19:25:43.14,nav_goal,goal 67d3a7 SUCCEEDED
+1796293543.248,19:25:43.24,amcl,amcl_pose
+1796293543.654,19:25:43.65,costmap,local costmap
+1796293544.253,19:25:44.25,costmap,local costmap
+1796293544.854,19:25:44.85,costmap,local costmap
+1796293545.000,19:25:45.00,run_log,"구간 8 묶음 4 FollowPathMPPI_G to_oout -> (0.18, 0.62)"
+1796293545.453,19:25:45.45,costmap,local costmap
+1796293546.052,19:25:46.05,costmap,local costmap
+1796293546.654,19:25:46.65,costmap,local costmap
+1796293547.255,19:25:47.25,costmap,local costmap
+1796293547.864,19:25:47.86,costmap,local costmap
+1796293548.398,19:25:48.39,nav_goal,goal 5f4612 EXECUTING
+1796293548.428,19:25:48.42,plan,plan 51 poses
+1796293548.457,19:25:48.45,costmap,local costmap
+1796293548.461,19:25:48.46,plan_kept,plan_kept 51 poses
+1796293548.985,19:25:48.98,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9101 Hz.
+1796293549.027,19:25:49.02,amcl,amcl_pose
+1796293549.080,19:25:49.08,costmap,local costmap
+1796293549.422,19:25:49.42,amcl,amcl_pose
+1796293549.521,19:25:49.52,plan,plan 51 poses
+1796293549.559,19:25:49.55,plan_kept,plan_kept 51 poses
+1796293549.626,19:25:49.62,amcl,amcl_pose
+1796293549.680,19:25:49.68,costmap,local costmap
+1796293549.825,19:25:49.82,amcl,amcl_pose
+1796293550.030,19:25:50.03,amcl,amcl_pose
+1796293550.223,19:25:50.22,amcl,amcl_pose
+1796293550.281,19:25:50.28,costmap,local costmap
+1796293550.424,19:25:50.42,amcl,amcl_pose
+1796293550.521,19:25:50.52,amcl,amcl_pose
+1796293550.595,19:25:50.59,plan,plan 51 poses
+1796293550.646,19:25:50.64,plan_kept,plan_kept 51 poses
+1796293550.724,19:25:50.72,amcl,amcl_pose
+1796293550.917,19:25:50.91,costmap,local costmap
+1796293550.942,19:25:50.94,amcl,amcl_pose
+1796293550.992,19:25:50.99,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.8750 Hz.
+1796293551.036,19:25:51.03,amcl,amcl_pose
+1796293551.124,19:25:51.12,amcl,amcl_pose
+1796293551.324,19:25:51.32,amcl,amcl_pose
+1796293551.419,19:25:51.41,amcl,amcl_pose
+1796293551.483,19:25:51.48,costmap,local costmap
+1796293551.627,19:25:51.62,amcl,amcl_pose
+1796293551.695,19:25:51.69,plan,plan 46 poses
+1796293551.718,19:25:51.71,amcl,amcl_pose
+1796293551.751,19:25:51.75,plan_kept,plan_kept 46 poses
+1796293551.925,19:25:51.92,amcl,amcl_pose
+1796293551.999,19:25:51.99,timing_window,창 줄(늦게 찍힘) n=38 max=26.51 over=0 win=14.7
+1796293551.999,19:25:51.99,g_leg,G 구간 3 첫 호출
+1796293552.000,19:25:52.00,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2969 Hz.
+1796293552.086,19:25:52.08,costmap,local costmap
+1796293552.128,19:25:52.12,amcl,amcl_pose
+1796293552.151,19:25:52.15,amcl,amcl_pose
+1796293552.326,19:25:52.32,amcl,amcl_pose
+1796293552.524,19:25:52.52,amcl,amcl_pose
+1796293552.653,19:25:52.65,costmap,local costmap
+1796293552.726,19:25:52.72,amcl,amcl_pose
+1796293552.795,19:25:52.79,plan,plan 41 poses
+1796293552.848,19:25:52.84,plan_kept,plan_kept 41 poses
+1796293553.048,19:25:53.04,amcl,amcl_pose
+1796293553.255,19:25:53.25,costmap,local costmap
+1796293553.423,19:25:53.42,amcl,amcl_pose
+1796293553.857,19:25:53.85,costmap,local costmap
+1796293553.897,19:25:53.89,plan,plan 30 poses
+1796293553.973,19:25:53.97,plan_kept,plan_kept 30 poses
+1796293554.471,19:25:54.47,costmap,local costmap
+1796293554.624,19:25:54.62,amcl,amcl_pose
+1796293555.032,19:25:55.03,plan,plan 19 poses
+1796293555.059,19:25:55.05,costmap,local costmap
+1796293555.087,19:25:55.08,plan_kept,plan_kept 19 poses
+1796293555.116,19:25:55.11,amcl,amcl_pose
+1796293555.155,19:25:55.15,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2644 Hz.
+1796293555.654,19:25:55.65,costmap,local costmap
+1796293556.126,19:25:56.12,plan,plan 9 poses
+1796293556.152,19:25:56.15,plan_kept,plan_kept 9 poses
+1796293556.258,19:25:56.25,costmap,local costmap
+1796293556.667,19:25:56.66,g_leg,G 구간 3 끝 호출
+1796293556.749,19:25:56.74,nav_goal,goal 5f4612 SUCCEEDED
+1796293556.847,19:25:56.84,amcl,amcl_pose
+1796293556.853,19:25:56.85,costmap,local costmap
+1796293557.000,19:25:57.00,run_log,구간 8 끝: 11.3 s SUCCEEDED (compute_ms 확인 ok)
+1796293557.454,19:25:57.45,costmap,local costmap
+1796293558.053,19:25:58.05,costmap,local costmap
+1796293558.653,19:25:58.65,costmap,local costmap
+1796293559.253,19:25:59.25,costmap,local costmap
+1796293559.860,19:25:59.85,costmap,local costmap
+1796293560.457,19:26:00.45,costmap,local costmap
+1796293560.529,19:26:00.52,others_bump,그 밖 228 코어 % (보드 88 %)
+1796293561.000,19:26:01.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=74.5'C"
+1796293561.000,19:26:01.00,run_log,고름: FollowPathGoal
+1796293561.070,19:26:01.06,costmap,local costmap
+1796293561.529,19:26:01.52,others_bump,그 밖 236 코어 % (보드 91 %)
+1796293561.655,19:26:01.65,costmap,local costmap
+1796293562.254,19:26:02.25,costmap,local costmap
+1796293562.852,19:26:02.85,costmap,local costmap
+1796293563.453,19:26:03.45,costmap,local costmap
+1796293564.057,19:26:04.05,costmap,local costmap
+1796293564.136,19:26:04.13,selector,controller FollowPathGoal
+1796293564.653,19:26:04.65,costmap,local costmap
+1796293565.255,19:26:05.25,costmap,local costmap
+1796293565.855,19:26:05.85,costmap,local costmap
+1796293566.455,19:26:06.45,costmap,local costmap
+1796293567.056,19:26:07.05,costmap,local costmap
+1796293567.654,19:26:07.65,costmap,local costmap
+1796293568.253,19:26:08.25,costmap,local costmap
+1796293568.852,19:26:08.85,costmap,local costmap
+1796293569.000,19:26:09.00,run_log,"구간 9 묶음 5 FollowPathGoal to_e3 -> (0.64, 0.24)"
+1796293569.452,19:26:09.45,costmap,local costmap
+1796293570.052,19:26:10.05,costmap,local costmap
+1796293570.652,19:26:10.65,costmap,local costmap
+1796293571.253,19:26:11.25,costmap,local costmap
+1796293571.529,19:26:11.52,others_bump,그 밖 188 코어 % (보드 80 %)
+1796293571.862,19:26:11.86,costmap,local costmap
+1796293571.976,19:26:11.97,nav_goal,goal ffbbce EXECUTING
+1796293572.017,19:26:12.01,plan,plan 45 poses
+1796293572.036,19:26:12.03,plan_kept,plan_kept 45 poses
+1796293572.452,19:26:12.45,costmap,local costmap
+1796293572.790,19:26:12.78,amcl,amcl_pose
+1796293573.002,19:26:13.00,amcl,amcl_pose
+1796293573.052,19:26:13.05,costmap,local costmap
+1796293573.079,19:26:13.07,plan,plan 45 poses
+1796293573.125,19:26:13.12,plan_kept,plan_kept 45 poses
+1796293573.196,19:26:13.19,amcl,amcl_pose
+1796293573.399,19:26:13.39,amcl,amcl_pose
+1796293573.492,19:26:13.49,amcl,amcl_pose
+1796293573.655,19:26:13.65,costmap,local costmap
+1796293573.699,19:26:13.69,amcl,amcl_pose
+1796293573.918,19:26:13.91,amcl,amcl_pose
+1796293574.011,19:26:14.01,amcl,amcl_pose
+1796293574.158,19:26:14.15,plan,plan 49 poses
+1796293574.199,19:26:14.19,plan_kept,plan_kept 49 poses
+1796293574.209,19:26:14.20,amcl,amcl_pose
+1796293574.256,19:26:14.25,costmap,local costmap
+1796293574.298,19:26:14.29,amcl,amcl_pose
+1796293574.495,19:26:14.49,amcl,amcl_pose
+1796293574.699,19:26:14.69,amcl,amcl_pose
+1796293574.792,19:26:14.79,amcl,amcl_pose
+1796293574.858,19:26:14.85,costmap,local costmap
+1796293575.026,19:26:15.02,amcl,amcl_pose
+1796293575.194,19:26:15.19,amcl,amcl_pose
+1796293575.238,19:26:15.23,plan,plan 50 poses
+1796293575.293,19:26:15.29,plan_kept,plan_kept 50 poses
+1796293575.308,19:26:15.30,amcl,amcl_pose
+1796293575.392,19:26:15.39,amcl,amcl_pose
+1796293575.458,19:26:15.45,costmap,local costmap
+1796293575.599,19:26:15.59,amcl,amcl_pose
+1796293576.056,19:26:16.05,costmap,local costmap
+1796293576.328,19:26:16.32,plan,plan 37 poses
+1796293576.364,19:26:16.36,plan_kept,plan_kept 37 poses
+1796293576.593,19:26:16.59,amcl,amcl_pose
+1796293576.657,19:26:16.65,costmap,local costmap
+1796293577.090,19:26:17.09,amcl,amcl_pose
+1796293577.261,19:26:17.26,costmap,local costmap
+1796293577.397,19:26:17.39,plan,plan 28 poses
+1796293577.424,19:26:17.42,plan_kept,plan_kept 28 poses
+1796293577.861,19:26:17.86,costmap,local costmap
+1796293577.997,19:26:17.99,amcl,amcl_pose
+1796293578.460,19:26:18.45,costmap,local costmap
+1796293578.467,19:26:18.46,plan,plan 20 poses
+1796293578.502,19:26:18.50,plan_kept,plan_kept 20 poses
+1796293579.053,19:26:19.05,costmap,local costmap
+1796293579.192,19:26:19.19,amcl,amcl_pose
+1796293579.387,19:26:19.38,amcl,amcl_pose
+1796293579.532,19:26:19.53,plan,plan 11 poses
+1796293579.550,19:26:19.54,plan_kept,plan_kept 11 poses
+1796293579.592,19:26:19.59,amcl,amcl_pose
+1796293579.659,19:26:19.65,costmap,local costmap
+1796293580.256,19:26:20.25,costmap,local costmap
+1796293580.293,19:26:20.29,amcl,amcl_pose
+1796293580.590,19:26:20.58,plan,plan 5 poses
+1796293580.617,19:26:20.61,plan_kept,plan_kept 5 poses
+1796293580.787,19:26:20.78,amcl,amcl_pose
+1796293580.855,19:26:20.85,costmap,local costmap
+1796293581.188,19:26:21.18,amcl,amcl_pose
+1796293581.458,19:26:21.45,costmap,local costmap
+1796293581.658,19:26:21.65,plan,plan 3 poses
+1796293581.681,19:26:21.68,plan_kept,plan_kept 3 poses
+1796293581.786,19:26:21.78,amcl,amcl_pose
+1796293582.000,19:26:22.00,run_log,구간 9 끝: 13.3 s SUCCEEDED (compute_ms 확인 ok)
+1796293582.023,19:26:22.02,amcl,amcl_pose
+1796293582.054,19:26:22.05,costmap,local costmap
+1796293582.195,19:26:22.19,amcl,amcl_pose
+1796293582.230,19:26:22.23,nav_goal,goal ffbbce SUCCEEDED
+1796293582.388,19:26:22.38,amcl,amcl_pose
+1796293582.653,19:26:22.65,costmap,local costmap
+1796293583.255,19:26:23.25,costmap,local costmap
+1796293583.855,19:26:23.85,costmap,local costmap
+1796293584.000,19:26:24.00,run_log,"구간 10 묶음 5 FollowPathGoal to_oout -> (0.18, 0.62)"
+1796293584.454,19:26:24.45,costmap,local costmap
+1796293585.055,19:26:25.05,costmap,local costmap
+1796293585.653,19:26:25.65,costmap,local costmap
+1796293586.254,19:26:26.25,costmap,local costmap
+1796293586.871,19:26:26.87,costmap,local costmap
+1796293587.471,19:26:27.47,costmap,local costmap
+1796293587.534,19:26:27.53,nav_goal,goal 29d0f4 EXECUTING
+1796293587.561,19:26:27.56,plan,plan 50 poses
+1796293587.598,19:26:27.59,plan_kept,plan_kept 50 poses
+1796293588.052,19:26:28.05,costmap,local costmap
+1796293588.194,19:26:28.19,amcl,amcl_pose
+1796293588.394,19:26:28.39,amcl,amcl_pose
+1796293588.594,19:26:28.59,amcl,amcl_pose
+1796293588.646,19:26:28.64,plan,plan 50 poses
+1796293588.655,19:26:28.65,costmap,local costmap
+1796293588.698,19:26:28.69,plan_kept,plan_kept 50 poses
+1796293588.702,19:26:28.70,amcl,amcl_pose
+1796293588.793,19:26:28.79,amcl,amcl_pose
+1796293589.000,19:26:28.99,amcl,amcl_pose
+1796293589.190,19:26:29.19,amcl,amcl_pose
+1796293589.257,19:26:29.25,costmap,local costmap
+1796293589.391,19:26:29.39,amcl,amcl_pose
+1796293589.586,19:26:29.58,amcl,amcl_pose
+1796293589.734,19:26:29.73,plan,plan 51 poses
+1796293589.790,19:26:29.78,amcl,amcl_pose
+1796293589.793,19:26:29.79,plan_kept,plan_kept 51 poses
+1796293589.853,19:26:29.85,costmap,local costmap
+1796293589.894,19:26:29.89,amcl,amcl_pose
+1796293590.086,19:26:30.08,amcl,amcl_pose
+1796293590.287,19:26:30.28,amcl,amcl_pose
+1796293590.452,19:26:30.45,costmap,local costmap
+1796293590.492,19:26:30.49,amcl,amcl_pose
+1796293590.688,19:26:30.68,amcl,amcl_pose
+1796293590.833,19:26:30.83,plan,plan 47 poses
+1796293590.893,19:26:30.89,amcl,amcl_pose
+1796293590.905,19:26:30.90,plan_kept,plan_kept 47 poses
+1796293591.001,19:26:31.00,amcl,amcl_pose
+1796293591.053,19:26:31.05,costmap,local costmap
+1796293591.653,19:26:31.65,costmap,local costmap
+1796293591.961,19:26:31.96,plan,plan 35 poses
+1796293592.001,19:26:32.00,amcl,amcl_pose
+1796293592.040,19:26:32.04,plan_kept,plan_kept 35 poses
+1796293592.256,19:26:32.25,costmap,local costmap
+1796293592.392,19:26:32.39,amcl,amcl_pose
+1796293592.695,19:26:32.69,amcl,amcl_pose
+1796293592.852,19:26:32.85,costmap,local costmap
+1796293592.987,19:26:32.98,amcl,amcl_pose
+1796293593.090,19:26:33.08,plan,plan 30 poses
+1796293593.127,19:26:33.12,plan_kept,plan_kept 30 poses
+1796293593.454,19:26:33.45,costmap,local costmap
+1796293594.052,19:26:34.05,costmap,local costmap
+1796293594.179,19:26:34.17,plan,plan 18 poses
+1796293594.206,19:26:34.20,plan_kept,plan_kept 18 poses
+1796293594.653,19:26:34.65,costmap,local costmap
+1796293594.684,19:26:34.68,amcl,amcl_pose
+1796293595.248,19:26:35.24,plan,plan 10 poses
+1796293595.258,19:26:35.25,costmap,local costmap
+1796293595.282,19:26:35.28,plan_kept,plan_kept 10 poses
+1796293595.852,19:26:35.85,costmap,local costmap
+1796293596.321,19:26:36.32,plan,plan 4 poses
+1796293596.349,19:26:36.34,plan_kept,plan_kept 4 poses
+1796293596.454,19:26:36.45,costmap,local costmap
+1796293596.690,19:26:36.68,amcl,amcl_pose
+1796293597.055,19:26:37.05,costmap,local costmap
+1796293597.397,19:26:37.39,plan,plan 3 poses
+1796293597.416,19:26:37.41,plan_kept,plan_kept 3 poses
+1796293597.570,19:26:37.57,amcl,amcl_pose
+1796293597.576,19:26:37.57,nav_goal,goal 29d0f4 SUCCEEDED
+1796293597.655,19:26:37.65,costmap,local costmap
+1796293598.000,19:26:38.00,run_log,구간 10 끝: 12.9 s SUCCEEDED (compute_ms 확인 ok)
+1796293598.253,19:26:38.25,costmap,local costmap
+1796293598.855,19:26:38.85,costmap,local costmap
+1796293599.454,19:26:39.45,costmap,local costmap
+1796293600.053,19:26:40.05,costmap,local costmap
+1796293600.652,19:26:40.65,costmap,local costmap
+1796293601.252,19:26:41.25,costmap,local costmap
+1796293601.539,19:26:41.53,others_bump,그 밖 236 코어 % (보드 89 %)
+1796293601.855,19:26:41.85,costmap,local costmap
+1796293602.453,19:26:42.45,costmap,local costmap
+1796293602.539,19:26:42.53,others_bump,그 밖 207 코어 % (보드 84 %)
+1796293603.000,19:26:43.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=75.4'C"
+1796293603.000,19:26:43.00,run_log,고름: FollowPathMPPI
+1796293603.055,19:26:43.05,costmap,local costmap
+1796293603.656,19:26:43.65,costmap,local costmap
+1796293604.254,19:26:44.25,costmap,local costmap
+1796293604.838,19:26:44.83,selector,controller FollowPathMPPI
+1796293604.856,19:26:44.85,costmap,local costmap
+1796293605.453,19:26:45.45,costmap,local costmap
+1796293606.054,19:26:46.05,costmap,local costmap
+1796293606.652,19:26:46.65,costmap,local costmap
+1796293607.254,19:26:47.25,costmap,local costmap
+1796293607.867,19:26:47.86,costmap,local costmap
+1796293608.452,19:26:48.45,costmap,local costmap
+1796293609.053,19:26:49.05,costmap,local costmap
+1796293609.654,19:26:49.65,costmap,local costmap
+1796293610.000,19:26:50.00,run_log,"구간 11 묶음 6 FollowPathMPPI to_e3 -> (0.64, 0.24)"
+1796293610.253,19:26:50.25,costmap,local costmap
+1796293610.852,19:26:50.85,costmap,local costmap
+1796293611.457,19:26:51.45,costmap,local costmap
+1796293611.993,19:26:51.99,log_pinky_bringup,WARN Failed to read motor data. Skipping update cycle.
+1796293612.063,19:26:52.06,gap,odom 수신 끊김 185 ms
+1796293612.079,19:26:52.07,costmap,local costmap
+1796293612.652,19:26:52.65,costmap,local costmap
+1796293612.874,19:26:52.87,nav_goal,goal 9cdc68 EXECUTING
+1796293612.934,19:26:52.93,plan,plan 45 poses
+1796293612.973,19:26:52.97,plan_kept,plan_kept 45 poses
+1796293613.282,19:26:53.28,costmap,local costmap
+1796293613.885,19:26:53.88,costmap,local costmap
+1796293614.035,19:26:54.03,plan,plan 45 poses
+1796293614.083,19:26:54.08,plan_kept,plan_kept 45 poses
+1796293614.359,19:26:54.35,amcl,amcl_pose
+1796293614.479,19:26:54.47,costmap,local costmap
+1796293614.577,19:26:54.57,amcl,amcl_pose
+1796293614.759,19:26:54.75,amcl,amcl_pose
+1796293614.967,19:26:54.96,amcl,amcl_pose
+1796293615.084,19:26:55.08,costmap,local costmap
+1796293615.124,19:26:55.12,plan,plan 45 poses
+1796293615.158,19:26:55.15,plan_kept,plan_kept 45 poses
+1796293615.169,19:26:55.16,amcl,amcl_pose
+1796293615.375,19:26:55.37,amcl,amcl_pose
+1796293615.562,19:26:55.56,amcl,amcl_pose
+1796293615.667,19:26:55.66,amcl,amcl_pose
+1796293615.683,19:26:55.68,costmap,local costmap
+1796293615.757,19:26:55.75,amcl,amcl_pose
+1796293615.956,19:26:55.95,amcl,amcl_pose
+1796293616.159,19:26:56.15,amcl,amcl_pose
+1796293616.202,19:26:56.20,plan,plan 46 poses
+1796293616.242,19:26:56.24,plan_kept,plan_kept 46 poses
+1796293616.256,19:26:56.25,amcl,amcl_pose
+1796293616.277,19:26:56.27,costmap,local costmap
+1796293616.455,19:26:56.45,amcl,amcl_pose
+1796293616.653,19:26:56.65,amcl,amcl_pose
+1796293616.857,19:26:56.85,amcl,amcl_pose
+1796293616.878,19:26:56.87,costmap,local costmap
+1796293616.962,19:26:56.96,amcl,amcl_pose
+1796293617.026,19:26:57.02,timing_window,창 줄(늦게 찍힘) n=24 max=16.62 over=0 win=197.0
+1796293617.182,19:26:57.18,amcl,amcl_pose
+1796293617.281,19:26:57.28,plan,plan 48 poses
+1796293617.324,19:26:57.32,plan_kept,plan_kept 48 poses
+1796293617.360,19:26:57.36,amcl,amcl_pose
+1796293617.392,19:26:57.39,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6766 Hz.
+1796293617.461,19:26:57.46,costmap,local costmap
+1796293617.565,19:26:57.56,amcl,amcl_pose
+1796293617.765,19:26:57.76,amcl,amcl_pose
+1796293617.989,19:26:57.98,amcl,amcl_pose
+1796293618.059,19:26:58.05,costmap,local costmap
+1796293618.170,19:26:58.16,amcl,amcl_pose
+1796293618.357,19:26:58.35,plan,plan 40 poses
+1796293618.372,19:26:58.37,amcl,amcl_pose
+1796293618.413,19:26:58.41,plan_kept,plan_kept 40 poses
+1796293618.565,19:26:58.56,amcl,amcl_pose
+1796293618.681,19:26:58.68,costmap,local costmap
+1796293618.758,19:26:58.75,amcl,amcl_pose
+1796293619.060,19:26:59.05,amcl,amcl_pose
+1796293619.279,19:26:59.27,costmap,local costmap
+1796293619.458,19:26:59.45,plan,plan 38 poses
+1796293619.495,19:26:59.49,plan_kept,plan_kept 38 poses
+1796293619.881,19:26:59.88,costmap,local costmap
+1796293620.476,19:27:00.47,costmap,local costmap
+1796293620.524,19:27:00.52,plan,plan 41 poses
+1796293620.574,19:27:00.57,plan_kept,plan_kept 41 poses
+1796293620.764,19:27:00.76,amcl,amcl_pose
+1796293621.060,19:27:01.06,amcl,amcl_pose
+1796293621.081,19:27:01.08,costmap,local costmap
+1796293621.255,19:27:01.25,amcl,amcl_pose
+1796293621.463,19:27:01.46,amcl,amcl_pose
+1796293621.614,19:27:01.61,plan,plan 41 poses
+1796293621.657,19:27:01.65,costmap,local costmap
+1796293621.664,19:27:01.66,plan_kept,plan_kept 41 poses
+1796293621.677,19:27:01.67,amcl,amcl_pose
+1796293621.865,19:27:01.86,amcl,amcl_pose
+1796293622.076,19:27:02.07,amcl,amcl_pose
+1796293622.262,19:27:02.26,costmap,local costmap
+1796293622.267,19:27:02.26,amcl,amcl_pose
+1796293622.458,19:27:02.45,amcl,amcl_pose
+1796293622.671,19:27:02.67,amcl,amcl_pose
+1796293622.699,19:27:02.69,plan,plan 29 poses
+1796293622.730,19:27:02.73,plan_kept,plan_kept 29 poses
+1796293622.857,19:27:02.85,amcl,amcl_pose
+1796293622.879,19:27:02.87,costmap,local costmap
+1796293623.059,19:27:03.05,amcl,amcl_pose
+1796293623.357,19:27:03.35,amcl,amcl_pose
+1796293623.481,19:27:03.48,costmap,local costmap
+1796293623.764,19:27:03.76,plan,plan 27 poses
+1796293623.799,19:27:03.79,plan_kept,plan_kept 27 poses
+1796293624.079,19:27:04.07,costmap,local costmap
+1796293624.679,19:27:04.67,costmap,local costmap
+1796293624.842,19:27:04.84,plan,plan 27 poses
+1796293624.872,19:27:04.87,plan_kept,plan_kept 27 poses
+1796293625.060,19:27:05.06,amcl,amcl_pose
+1796293625.283,19:27:05.28,costmap,local costmap
+1796293625.356,19:27:05.35,amcl,amcl_pose
+1796293625.560,19:27:05.56,amcl,amcl_pose
+1796293625.755,19:27:05.75,amcl,amcl_pose
+1796293625.876,19:27:05.87,costmap,local costmap
+1796293625.934,19:27:05.93,plan,plan 27 poses
+1796293625.961,19:27:05.96,amcl,amcl_pose
+1796293625.996,19:27:05.99,plan_kept,plan_kept 27 poses
+1796293626.092,19:27:06.09,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0700 Hz.
+1796293626.161,19:27:06.16,amcl,amcl_pose
+1796293626.352,19:27:06.35,amcl,amcl_pose
+1796293626.457,19:27:06.45,amcl,amcl_pose
+1796293626.461,19:27:06.46,costmap,local costmap
+1796293626.654,19:27:06.65,amcl,amcl_pose
+1796293626.855,19:27:06.85,amcl,amcl_pose
+1796293627.036,19:27:07.03,plan,plan 19 poses
+1796293627.054,19:27:07.05,timing_window,창 줄(늦게 찍힘) n=76 max=22.38 over=0 win=10.0
+1796293627.061,19:27:07.06,costmap,local costmap
+1796293627.072,19:27:07.07,amcl,amcl_pose
+1796293627.089,19:27:07.08,plan_kept,plan_kept 19 poses
+1796293627.258,19:27:07.25,amcl,amcl_pose
+1796293627.456,19:27:07.45,amcl,amcl_pose
+1796293627.656,19:27:07.65,amcl,amcl_pose
+1796293627.681,19:27:07.68,costmap,local costmap
+1796293627.856,19:27:07.85,amcl,amcl_pose
+1796293628.125,19:27:08.12,plan,plan 18 poses
+1796293628.151,19:27:08.15,amcl,amcl_pose
+1796293628.155,19:27:08.15,plan_kept,plan_kept 18 poses
+1796293628.282,19:27:08.28,costmap,local costmap
+1796293628.883,19:27:08.88,costmap,local costmap
+1796293628.995,19:27:08.99,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0317 Hz.
+1796293629.199,19:27:09.19,plan,plan 18 poses
+1796293629.218,19:27:09.21,plan_kept,plan_kept 18 poses
+1796293629.478,19:27:09.47,costmap,local costmap
+1796293629.967,19:27:09.96,amcl,amcl_pose
+1796293630.081,19:27:10.08,costmap,local costmap
+1796293630.153,19:27:10.15,amcl,amcl_pose
+1796293630.265,19:27:10.26,plan,plan 20 poses
+1796293630.292,19:27:10.29,plan_kept,plan_kept 20 poses
+1796293630.351,19:27:10.35,amcl,amcl_pose
+1796293630.548,19:27:10.54,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9456 Hz.
+1796293630.558,19:27:10.55,amcl,amcl_pose
+1796293630.680,19:27:10.67,costmap,local costmap
+1796293630.756,19:27:10.75,amcl,amcl_pose
+1796293630.965,19:27:10.96,amcl,amcl_pose
+1796293631.058,19:27:11.05,amcl,amcl_pose
+1796293631.253,19:27:11.25,amcl,amcl_pose
+1796293631.278,19:27:11.27,costmap,local costmap
+1796293631.322,19:27:11.32,plan,plan 21 poses
+1796293631.351,19:27:11.35,plan_kept,plan_kept 21 poses
+1796293631.360,19:27:11.35,amcl,amcl_pose
+1796293631.450,19:27:11.44,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4850 Hz.
+1796293631.550,19:27:11.55,amcl,amcl_pose
+1796293631.753,19:27:11.75,amcl,amcl_pose
+1796293631.853,19:27:11.85,costmap,local costmap
+1796293631.857,19:27:11.85,amcl,amcl_pose
+1796293632.063,19:27:12.06,amcl,amcl_pose
+1796293632.252,19:27:12.25,amcl,amcl_pose
+1796293632.391,19:27:12.39,plan,plan 14 poses
+1796293632.425,19:27:12.42,plan_kept,plan_kept 14 poses
+1796293632.458,19:27:12.45,amcl,amcl_pose
+1796293632.478,19:27:12.47,costmap,local costmap
+1796293632.658,19:27:12.65,amcl,amcl_pose
+1796293632.853,19:27:12.85,amcl,amcl_pose
+1796293633.052,19:27:13.05,costmap,local costmap
+1796293633.150,19:27:13.14,amcl,amcl_pose
+1796293633.257,19:27:13.25,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.5107 Hz.
+1796293633.464,19:27:13.46,plan,plan 17 poses
+1796293633.497,19:27:13.49,plan_kept,plan_kept 17 poses
+1796293633.554,19:27:13.55,amcl,amcl_pose
+1796293633.656,19:27:13.65,costmap,local costmap
+1796293634.254,19:27:14.25,costmap,local costmap
+1796293634.541,19:27:14.54,plan,plan 17 poses
+1796293634.565,19:27:14.56,plan_kept,plan_kept 17 poses
+1796293634.857,19:27:14.85,costmap,local costmap
+1796293634.958,19:27:14.95,amcl,amcl_pose
+1796293635.258,19:27:15.25,amcl,amcl_pose
+1796293635.454,19:27:15.45,costmap,local costmap
+1796293635.459,19:27:15.45,amcl,amcl_pose
+1796293635.596,19:27:15.59,plan,plan 13 poses
+1796293635.617,19:27:15.61,plan_kept,plan_kept 13 poses
+1796293635.657,19:27:15.65,amcl,amcl_pose
+1796293635.850,19:27:15.84,amcl,amcl_pose
+1796293636.053,19:27:16.05,costmap,local costmap
+1796293636.057,19:27:16.05,amcl,amcl_pose
+1796293636.250,19:27:16.24,amcl,amcl_pose
+1796293636.454,19:27:16.45,amcl,amcl_pose
+1796293636.657,19:27:16.65,costmap,local costmap
+1796293636.660,19:27:16.65,amcl,amcl_pose
+1796293636.673,19:27:16.67,plan,plan 7 poses
+1796293636.697,19:27:16.69,plan_kept,plan_kept 7 poses
+1796293636.855,19:27:16.85,amcl,amcl_pose
+1796293637.059,19:27:17.05,amcl,amcl_pose
+1796293637.255,19:27:17.25,costmap,local costmap
+1796293637.349,19:27:17.34,amcl,amcl_pose
+1796293637.747,19:27:17.74,plan,plan 4 poses
+1796293637.775,19:27:17.77,plan_kept,plan_kept 4 poses
+1796293637.854,19:27:17.85,costmap,local costmap
+1796293638.456,19:27:18.45,costmap,local costmap
+1796293638.819,19:27:18.81,plan,plan 4 poses
+1796293638.841,19:27:18.84,plan_kept,plan_kept 4 poses
+1796293639.055,19:27:19.05,costmap,local costmap
+1796293639.153,19:27:19.15,amcl,amcl_pose
+1796293639.349,19:27:19.34,amcl,amcl_pose
+1796293639.548,19:27:19.54,amcl,amcl_pose
+1796293639.553,19:27:19.55,nav_goal,goal 9cdc68 SUCCEEDED
+1796293639.655,19:27:19.65,costmap,local costmap
+1796293639.749,19:27:19.74,amcl,amcl_pose
+1796293640.000,19:27:20.00,run_log,구간 11 끝: 29.7 s SUCCEEDED (compute_ms 확인 ok)
+1796293640.254,19:27:20.25,costmap,local costmap
+1796293640.853,19:27:20.85,costmap,local costmap
+1796293641.454,19:27:21.45,costmap,local costmap
+1796293642.000,19:27:22.00,run_log,"구간 12 묶음 6 FollowPathMPPI to_oout -> (0.18, 0.62)"
+1796293642.052,19:27:22.05,costmap,local costmap
+1796293642.652,19:27:22.65,costmap,local costmap
+1796293643.257,19:27:23.25,costmap,local costmap
+1796293643.896,19:27:23.89,costmap,local costmap
+1796293644.455,19:27:24.45,costmap,local costmap
+1796293644.721,19:27:24.72,nav_goal,goal d8c4e5 EXECUTING
+1796293644.761,19:27:24.76,plan,plan 44 poses
+1796293644.791,19:27:24.79,plan_kept,plan_kept 44 poses
+1796293644.917,19:27:24.91,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0659 Hz.
+1796293645.054,19:27:25.05,costmap,local costmap
+1796293645.652,19:27:25.65,costmap,local costmap
+1796293645.825,19:27:25.82,plan,plan 44 poses
+1796293645.877,19:27:25.87,plan_kept,plan_kept 44 poses
+1796293646.035,19:27:26.03,amcl,amcl_pose
+1796293646.254,19:27:26.25,costmap,local costmap
+1796293646.350,19:27:26.35,amcl,amcl_pose
+1796293646.546,19:27:26.54,amcl,amcl_pose
+1796293646.747,19:27:26.74,amcl,amcl_pose
+1796293646.855,19:27:26.85,costmap,local costmap
+1796293646.924,19:27:26.92,plan,plan 47 poses
+1796293646.961,19:27:26.96,amcl,amcl_pose
+1796293646.981,19:27:26.98,plan_kept,plan_kept 47 poses
+1796293647.142,19:27:27.14,amcl,amcl_pose
+1796293647.346,19:27:27.34,amcl,amcl_pose
+1796293647.435,19:27:27.43,amcl,amcl_pose
+1796293647.455,19:27:27.45,costmap,local costmap
+1796293647.646,19:27:27.64,amcl,amcl_pose
+1796293647.732,19:27:27.73,amcl,amcl_pose
+1796293647.949,19:27:27.94,amcl,amcl_pose
+1796293648.044,19:27:28.04,plan,plan 45 poses
+1796293648.062,19:27:28.06,costmap,local costmap
+1796293648.076,19:27:28.07,amcl,amcl_pose
+1796293648.106,19:27:28.10,plan_kept,plan_kept 45 poses
+1796293648.145,19:27:28.14,amcl,amcl_pose
+1796293648.344,19:27:28.34,amcl,amcl_pose
+1796293648.448,19:27:28.44,amcl,amcl_pose
+1796293648.542,19:27:28.54,amcl,amcl_pose
+1796293648.642,19:27:28.64,amcl,amcl_pose
+1796293648.659,19:27:28.65,costmap,local costmap
+1796293648.749,19:27:28.74,amcl,amcl_pose
+1796293648.848,19:27:28.84,amcl,amcl_pose
+1796293648.940,19:27:28.94,amcl,amcl_pose
+1796293648.955,19:27:28.95,timing_window,창 줄(늦게 찍힘) n=45 max=19.98 over=0 win=21.9
+1796293649.149,19:27:29.14,plan,plan 45 poses
+1796293649.160,19:27:29.15,amcl,amcl_pose
+1796293649.209,19:27:29.20,plan_kept,plan_kept 45 poses
+1796293649.252,19:27:29.25,costmap,local costmap
+1796293649.343,19:27:29.34,amcl,amcl_pose
+1796293649.545,19:27:29.54,amcl,amcl_pose
+1796293649.740,19:27:29.74,amcl,amcl_pose
+1796293649.853,19:27:29.85,costmap,local costmap
+1796293649.953,19:27:29.95,amcl,amcl_pose
+1796293650.149,19:27:30.14,amcl,amcl_pose
+1796293650.260,19:27:30.25,plan,plan 35 poses
+1796293650.293,19:27:30.29,plan_kept,plan_kept 35 poses
+1796293650.334,19:27:30.33,amcl,amcl_pose
+1796293650.453,19:27:30.45,costmap,local costmap
+1796293650.643,19:27:30.64,amcl,amcl_pose
+1796293651.058,19:27:31.05,costmap,local costmap
+1796293651.225,19:27:31.22,amcl,amcl_pose
+1796293651.327,19:27:31.32,plan,plan 31 poses
+1796293651.354,19:27:31.35,plan_kept,plan_kept 31 poses
+1796293651.655,19:27:31.65,costmap,local costmap
+1796293652.253,19:27:32.25,costmap,local costmap
+1796293652.323,19:27:32.32,amcl,amcl_pose
+1796293652.385,19:27:32.38,plan,plan 31 poses
+1796293652.426,19:27:32.42,plan_kept,plan_kept 31 poses
+1796293652.631,19:27:32.63,amcl,amcl_pose
+1796293652.843,19:27:32.84,amcl,amcl_pose
+1796293652.854,19:27:32.85,costmap,local costmap
+1796293653.049,19:27:33.04,amcl,amcl_pose
+1796293653.231,19:27:33.23,amcl,amcl_pose
+1796293653.440,19:27:33.44,amcl,amcl_pose
+1796293653.464,19:27:33.46,plan,plan 27 poses
+1796293653.472,19:27:33.47,costmap,local costmap
+1796293653.513,19:27:33.51,plan_kept,plan_kept 27 poses
+1796293653.620,19:27:33.61,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1397 Hz.
+1796293653.637,19:27:33.63,amcl,amcl_pose
+1796293653.963,19:27:33.96,amcl,amcl_pose
+1796293654.060,19:27:34.05,costmap,local costmap
+1796293654.248,19:27:34.24,amcl,amcl_pose
+1796293654.541,19:27:34.54,amcl,amcl_pose
+1796293654.578,19:27:34.57,plan,plan 16 poses
+1796293654.604,19:27:34.60,plan_kept,plan_kept 16 poses
+1796293654.654,19:27:34.65,costmap,local costmap
+1796293655.037,19:27:35.03,amcl,amcl_pose
+1796293655.254,19:27:35.25,costmap,local costmap
+1796293655.655,19:27:35.65,plan,plan 15 poses
+1796293655.674,19:27:35.67,plan_kept,plan_kept 15 poses
+1796293655.853,19:27:35.85,costmap,local costmap
+1796293656.044,19:27:36.04,amcl,amcl_pose
+1796293656.334,19:27:36.33,amcl,amcl_pose
+1796293656.453,19:27:36.45,costmap,local costmap
+1796293656.525,19:27:36.52,amcl,amcl_pose
+1796293656.726,19:27:36.72,plan,plan 15 poses
+1796293656.732,19:27:36.73,amcl,amcl_pose
+1796293656.755,19:27:36.75,plan_kept,plan_kept 15 poses
+1796293656.822,19:27:36.82,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3407 Hz.
+1796293656.938,19:27:36.93,amcl,amcl_pose
+1796293657.054,19:27:37.05,costmap,local costmap
+1796293657.126,19:27:37.12,amcl,amcl_pose
+1796293657.321,19:27:37.32,amcl,amcl_pose
+1796293657.526,19:27:37.52,amcl,amcl_pose
+1796293657.652,19:27:37.65,costmap,local costmap
+1796293657.721,19:27:37.72,amcl,amcl_pose
+1796293657.802,19:27:37.80,plan,plan 10 poses
+1796293657.825,19:27:37.82,plan_kept,plan_kept 10 poses
+1796293658.032,19:27:38.03,amcl,amcl_pose
+1796293658.253,19:27:38.25,costmap,local costmap
+1796293658.422,19:27:38.42,amcl,amcl_pose
+1796293658.855,19:27:38.85,costmap,local costmap
+1796293658.880,19:27:38.88,plan,plan 7 poses
+1796293658.908,19:27:38.90,plan_kept,plan_kept 7 poses
+1796293658.923,19:27:38.92,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1173 Hz.
+1796293659.452,19:27:39.45,costmap,local costmap
+1796293659.721,19:27:39.72,amcl,amcl_pose
+1796293659.990,19:27:39.99,plan,plan 7 poses
+1796293660.015,19:27:40.01,plan_kept,plan_kept 7 poses
+1796293660.051,19:27:40.05,amcl,amcl_pose
+1796293660.066,19:27:40.06,costmap,local costmap
+1796293660.224,19:27:40.22,amcl,amcl_pose
+1796293660.243,19:27:40.24,timing_window,창 줄(늦게 찍힘) n=87 max=31.47 over=0 win=11.3
+1796293660.422,19:27:40.42,amcl,amcl_pose
+1796293660.621,19:27:40.62,amcl,amcl_pose
+1796293660.653,19:27:40.65,costmap,local costmap
+1796293660.822,19:27:40.82,amcl,amcl_pose
+1796293661.000,19:27:41.00,run_log,구간 12 끝: 19.1 s SUCCEEDED (compute_ms 확인 ok)
+1796293661.037,19:27:41.03,nav_goal,goal d8c4e5 SUCCEEDED
+1796293661.044,19:27:41.04,amcl,amcl_pose
+1796293661.254,19:27:41.25,costmap,local costmap
+1796293661.854,19:27:41.85,costmap,local costmap
+1796293662.455,19:27:42.45,costmap,local costmap
+1796293663.054,19:27:43.05,costmap,local costmap
+1796293663.653,19:27:43.65,costmap,local costmap
+1796293664.259,19:27:44.25,costmap,local costmap
+1796293664.559,19:27:44.55,others_bump,그 밖 218 코어 % (보드 87 %)
+1796293664.852,19:27:44.85,costmap,local costmap
+1796293665.456,19:27:45.45,costmap,local costmap
+1796293665.559,19:27:45.55,others_bump,그 밖 230 코어 % (보드 88 %)
+1796293666.000,19:27:46.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=75.9'C"
+1796293666.000,19:27:46.00,run_log,고름: FollowPathGoal
+1796293666.057,19:27:46.05,costmap,local costmap
+1796293666.654,19:27:46.65,costmap,local costmap
+1796293667.255,19:27:47.25,costmap,local costmap
+1796293667.869,19:27:47.86,costmap,local costmap
+1796293668.041,19:27:48.04,selector,controller FollowPathGoal
+1796293668.454,19:27:48.45,costmap,local costmap
+1796293669.054,19:27:49.05,costmap,local costmap
+1796293669.653,19:27:49.65,costmap,local costmap
+1796293670.255,19:27:50.25,costmap,local costmap
+1796293670.852,19:27:50.85,costmap,local costmap
+1796293671.454,19:27:51.45,costmap,local costmap
+1796293672.055,19:27:52.05,costmap,local costmap
+1796293672.654,19:27:52.65,costmap,local costmap
+1796293673.000,19:27:53.00,run_log,"구간 13 묶음 7 FollowPathGoal to_e3 -> (0.64, 0.24)"
+1796293673.255,19:27:53.25,costmap,local costmap
+1796293673.855,19:27:53.85,costmap,local costmap
+1796293674.453,19:27:54.45,costmap,local costmap
+1796293675.053,19:27:55.05,costmap,local costmap
+1796293675.559,19:27:55.55,others_bump,그 밖 192 코어 % (보드 86 %)
+1796293675.652,19:27:55.65,costmap,local costmap
+1796293675.878,19:27:55.87,nav_goal,goal f5936b EXECUTING
+1796293675.948,19:27:55.94,plan,plan 48 poses
+1796293675.979,19:27:55.97,plan_kept,plan_kept 48 poses
+1796293676.256,19:27:56.25,costmap,local costmap
+1796293676.414,19:27:56.41,amcl,amcl_pose
+1796293676.814,19:27:56.81,amcl,amcl_pose
+1796293676.852,19:27:56.85,costmap,local costmap
+1796293677.034,19:27:57.03,amcl,amcl_pose
+1796293677.053,19:27:57.05,plan,plan 46 poses
+1796293677.105,19:27:57.10,plan_kept,plan_kept 46 poses
+1796293677.212,19:27:57.21,amcl,amcl_pose
+1796293677.406,19:27:57.40,amcl,amcl_pose
+1796293677.454,19:27:57.45,costmap,local costmap
+1796293677.618,19:27:57.61,amcl,amcl_pose
+1796293677.717,19:27:57.71,amcl,amcl_pose
+1796293677.920,19:27:57.91,amcl,amcl_pose
+1796293678.017,19:27:58.01,amcl,amcl_pose
+1796293678.053,19:27:58.05,costmap,local costmap
+1796293678.142,19:27:58.14,plan,plan 48 poses
+1796293678.175,19:27:58.17,plan_kept,plan_kept 48 poses
+1796293678.217,19:27:58.21,amcl,amcl_pose
+1796293678.419,19:27:58.41,amcl,amcl_pose
+1796293678.617,19:27:58.61,amcl,amcl_pose
+1796293678.652,19:27:58.65,costmap,local costmap
+1796293678.817,19:27:58.81,amcl,amcl_pose
+1796293678.928,19:27:58.92,amcl,amcl_pose
+1796293679.022,19:27:59.02,amcl,amcl_pose
+1796293679.217,19:27:59.21,amcl,amcl_pose
+1796293679.243,19:27:59.24,plan,plan 47 poses
+1796293679.259,19:27:59.25,costmap,local costmap
+1796293679.295,19:27:59.29,plan_kept,plan_kept 47 poses
+1796293679.417,19:27:59.41,amcl,amcl_pose
+1796293679.608,19:27:59.60,amcl,amcl_pose
+1796293679.854,19:27:59.85,costmap,local costmap
+1796293680.019,19:28:00.01,amcl,amcl_pose
+1796293680.307,19:28:00.30,amcl,amcl_pose
+1796293680.329,19:28:00.32,plan,plan 37 poses
+1796293680.358,19:28:00.35,plan_kept,plan_kept 37 poses
+1796293680.453,19:28:00.45,costmap,local costmap
+1796293681.056,19:28:01.05,costmap,local costmap
+1796293681.401,19:28:01.40,plan,plan 25 poses
+1796293681.427,19:28:01.42,plan_kept,plan_kept 25 poses
+1796293681.507,19:28:01.50,amcl,amcl_pose
+1796293681.653,19:28:01.65,costmap,local costmap
+1796293682.254,19:28:02.25,costmap,local costmap
+1796293682.485,19:28:02.48,plan,plan 16 poses
+1796293682.506,19:28:02.50,plan_kept,plan_kept 16 poses
+1796293682.854,19:28:02.85,costmap,local costmap
+1796293682.907,19:28:02.90,amcl,amcl_pose
+1796293683.301,19:28:03.30,amcl,amcl_pose
+1796293683.454,19:28:03.45,costmap,local costmap
+1796293683.545,19:28:03.54,plan,plan 8 poses
+1796293683.565,19:28:03.56,plan_kept,plan_kept 8 poses
+1796293684.019,19:28:04.01,amcl,amcl_pose
+1796293684.054,19:28:04.05,costmap,local costmap
+1796293684.598,19:28:04.59,amcl,amcl_pose
+1796293684.645,19:28:04.64,plan,plan 3 poses
+1796293684.655,19:28:04.65,costmap,local costmap
+1796293684.672,19:28:04.67,plan_kept,plan_kept 3 poses
+1796293685.255,19:28:05.25,costmap,local costmap
+1796293685.609,19:28:05.60,amcl,amcl_pose
+1796293685.725,19:28:05.72,plan,plan 3 poses
+1796293685.759,19:28:05.75,nav_goal,goal f5936b SUCCEEDED
+1796293685.860,19:28:05.85,costmap,local costmap
+1796293685.861,19:28:05.86,amcl,amcl_pose
+1796293686.000,19:28:06.00,run_log,구간 13 끝: 12.7 s SUCCEEDED (compute_ms 확인 ok)
+1796293686.004,19:28:06.00,amcl,amcl_pose
+1796293686.453,19:28:06.45,costmap,local costmap
+1796293687.053,19:28:07.05,costmap,local costmap
+1796293687.653,19:28:07.65,costmap,local costmap
+1796293688.000,19:28:08.00,run_log,"구간 14 묶음 7 FollowPathGoal to_oout -> (0.18, 0.62)"
+1796293688.252,19:28:08.25,costmap,local costmap
+1796293688.853,19:28:08.85,costmap,local costmap
+1796293689.453,19:28:09.45,costmap,local costmap
+1796293690.055,19:28:10.05,costmap,local costmap
+1796293690.569,19:28:10.56,others_bump,그 밖 195 코어 % (보드 85 %)
+1796293690.652,19:28:10.65,costmap,local costmap
+1796293691.029,19:28:11.02,nav_goal,goal f01819 EXECUTING
+1796293691.062,19:28:11.06,plan,plan 51 poses
+1796293691.103,19:28:11.10,plan_kept,plan_kept 51 poses
+1796293691.257,19:28:11.25,costmap,local costmap
+1796293691.799,19:28:11.79,amcl,amcl_pose
+1796293691.852,19:28:11.85,costmap,local costmap
+1796293692.040,19:28:12.03,amcl,amcl_pose
+1796293692.127,19:28:12.12,plan,plan 51 poses
+1796293692.181,19:28:12.18,plan_kept,plan_kept 51 poses
+1796293692.207,19:28:12.20,amcl,amcl_pose
+1796293692.397,19:28:12.39,amcl,amcl_pose
+1796293692.453,19:28:12.45,costmap,local costmap
+1796293692.594,19:28:12.59,amcl,amcl_pose
+1796293692.800,19:28:12.79,amcl,amcl_pose
+1796293693.003,19:28:13.00,amcl,amcl_pose
+1796293693.056,19:28:13.05,costmap,local costmap
+1796293693.194,19:28:13.19,amcl,amcl_pose
+1796293693.221,19:28:13.22,plan,plan 52 poses
+1796293693.272,19:28:13.27,plan_kept,plan_kept 52 poses
+1796293693.393,19:28:13.39,amcl,amcl_pose
+1796293693.597,19:28:13.59,amcl,amcl_pose
+1796293693.654,19:28:13.65,costmap,local costmap
+1796293693.695,19:28:13.69,amcl,amcl_pose
+1796293693.896,19:28:13.89,amcl,amcl_pose
+1796293694.098,19:28:14.09,amcl,amcl_pose
+1796293694.254,19:28:14.25,costmap,local costmap
+1796293694.293,19:28:14.29,amcl,amcl_pose
+1796293694.325,19:28:14.32,plan,plan 51 poses
+1796293694.374,19:28:14.37,plan_kept,plan_kept 51 poses
+1796293694.500,19:28:14.50,amcl,amcl_pose
+1796293694.696,19:28:14.69,amcl,amcl_pose
+1796293694.855,19:28:14.85,costmap,local costmap
+1796293695.097,19:28:15.09,amcl,amcl_pose
+1796293695.405,19:28:15.40,amcl,amcl_pose
+1796293695.427,19:28:15.42,plan,plan 35 poses
+1796293695.456,19:28:15.45,costmap,local costmap
+1796293695.457,19:28:15.45,plan_kept,plan_kept 35 poses
+1796293696.015,19:28:16.01,amcl,amcl_pose
+1796293696.057,19:28:16.05,costmap,local costmap
+1796293696.502,19:28:16.50,plan,plan 27 poses
+1796293696.527,19:28:16.52,plan_kept,plan_kept 27 poses
+1796293696.653,19:28:16.65,costmap,local costmap
+1796293697.253,19:28:17.25,costmap,local costmap
+1796293697.394,19:28:17.39,amcl,amcl_pose
+1796293697.582,19:28:17.58,plan,plan 15 poses
+1796293697.614,19:28:17.61,plan_kept,plan_kept 15 poses
+1796293697.856,19:28:17.85,costmap,local costmap
+1796293698.454,19:28:18.45,costmap,local costmap
+1796293698.649,19:28:18.64,plan,plan 7 poses
+1796293698.674,19:28:18.67,plan_kept,plan_kept 7 poses
+1796293699.060,19:28:19.06,costmap,local costmap
+1796293699.651,19:28:19.65,nav_goal,goal f01819 SUCCEEDED
+1796293699.669,19:28:19.66,costmap,local costmap
+1796293699.789,19:28:19.78,amcl,amcl_pose
+1796293700.000,19:28:20.00,run_log,구간 14 끝: 11.4 s SUCCEEDED (compute_ms 확인 ok)
+1796293700.253,19:28:20.25,costmap,local costmap
+1796293700.853,19:28:20.85,costmap,local costmap
+1796293701.452,19:28:21.45,costmap,local costmap
+1796293702.052,19:28:22.05,costmap,local costmap
+1796293702.653,19:28:22.65,costmap,local costmap
+1796293703.255,19:28:23.25,costmap,local costmap
+1796293703.569,19:28:23.56,others_bump,그 밖 221 코어 % (보드 88 %)
+1796293703.857,19:28:23.85,costmap,local costmap
+1796293704.000,19:28:24.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=75.9'C"
+1796293704.000,19:28:24.00,run_log,고름: FollowPathMPPI
+1796293704.484,19:28:24.48,costmap,local costmap
+1796293704.574,19:28:24.57,others_bump,그 밖 220 코어 % (보드 86 %)
+1796293705.055,19:28:25.05,costmap,local costmap
+1796293705.654,19:28:25.65,costmap,local costmap
+1796293706.253,19:28:26.25,costmap,local costmap
+1796293706.853,19:28:26.85,costmap,local costmap
+1796293706.964,19:28:26.96,selector,controller FollowPathMPPI
+1796293707.454,19:28:27.45,costmap,local costmap
+1796293708.053,19:28:28.05,costmap,local costmap
+1796293708.653,19:28:28.65,costmap,local costmap
+1796293709.253,19:28:29.25,costmap,local costmap
+1796293709.852,19:28:29.85,costmap,local costmap
+1796293710.453,19:28:30.45,costmap,local costmap
+1796293711.052,19:28:31.05,costmap,local costmap
+1796293711.652,19:28:31.65,costmap,local costmap
+1796293712.000,19:28:32.00,run_log,"구간 15 묶음 8 FollowPathMPPI to_e3 -> (0.64, 0.24)"
+1796293712.253,19:28:32.25,costmap,local costmap
+1796293712.857,19:28:32.85,costmap,local costmap
+1796293713.453,19:28:33.45,costmap,local costmap
+1796293714.106,19:28:34.10,costmap,local costmap
+1796293714.579,19:28:34.57,others_bump,그 밖 187 코어 % (보드 80 %)
+1796293714.660,19:28:34.66,costmap,local costmap
+1796293715.253,19:28:35.25,costmap,local costmap
+1796293715.439,19:28:35.43,nav_goal,goal 92c294 EXECUTING
+1796293715.461,19:28:35.46,plan,plan 46 poses
+1796293715.501,19:28:35.50,plan_kept,plan_kept 46 poses
+1796293715.856,19:28:35.85,costmap,local costmap
+1796293716.452,19:28:36.45,costmap,local costmap
+1796293716.475,19:28:36.47,amcl,amcl_pose
+1796293716.548,19:28:36.54,plan,plan 46 poses
+1796293716.595,19:28:36.59,plan_kept,plan_kept 46 poses
+1796293716.771,19:28:36.77,amcl,amcl_pose
+1796293717.054,19:28:37.05,costmap,local costmap
+1796293717.073,19:28:37.07,amcl,amcl_pose
+1796293717.282,19:28:37.28,amcl,amcl_pose
+1796293717.467,19:28:37.46,amcl,amcl_pose
+1796293717.629,19:28:37.62,plan,plan 48 poses
+1796293717.659,19:28:37.65,costmap,local costmap
+1796293717.675,19:28:37.67,plan_kept,plan_kept 48 poses
+1796293717.688,19:28:37.68,amcl,amcl_pose
+1796293717.867,19:28:37.86,amcl,amcl_pose
+1796293718.079,19:28:38.07,amcl,amcl_pose
+1796293718.256,19:28:38.25,costmap,local costmap
+1796293718.270,19:28:38.26,amcl,amcl_pose
+1796293718.370,19:28:38.37,amcl,amcl_pose
+1796293718.477,19:28:38.47,amcl,amcl_pose
+1796293718.671,19:28:38.67,amcl,amcl_pose
+1796293718.716,19:28:38.71,plan,plan 52 poses
+1796293718.755,19:28:38.75,plan_kept,plan_kept 52 poses
+1796293718.776,19:28:38.77,amcl,amcl_pose
+1796293718.852,19:28:38.85,costmap,local costmap
+1796293718.879,19:28:38.87,amcl,amcl_pose
+1796293718.985,19:28:38.98,amcl,amcl_pose
+1796293719.176,19:28:39.17,amcl,amcl_pose
+1796293719.247,19:28:39.24,timing_window,창 줄(늦게 찍힘) n=14 max=15.87 over=0 win=59.0
+1796293719.320,19:28:39.32,amcl,amcl_pose
+1796293719.323,19:28:39.32,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 23.0756 Hz.
+1796293719.383,19:28:39.38,amcl,amcl_pose
+1796293719.453,19:28:39.45,costmap,local costmap
+1796293719.577,19:28:39.57,amcl,amcl_pose
+1796293719.777,19:28:39.77,amcl,amcl_pose
+1796293719.804,19:28:39.80,plan,plan 43 poses
+1796293719.846,19:28:39.84,plan_kept,plan_kept 43 poses
+1796293720.012,19:28:40.01,amcl,amcl_pose
+1796293720.070,19:28:40.07,costmap,local costmap
+1796293720.174,19:28:40.17,amcl,amcl_pose
+1796293720.365,19:28:40.36,amcl,amcl_pose
+1796293720.659,19:28:40.65,costmap,local costmap
+1796293720.676,19:28:40.67,amcl,amcl_pose
+1796293720.877,19:28:40.87,plan,plan 33 poses
+1796293720.917,19:28:40.91,plan_kept,plan_kept 33 poses
+1796293720.994,19:28:40.99,amcl,amcl_pose
+1796293721.256,19:28:41.25,costmap,local costmap
+1796293721.364,19:28:41.36,amcl,amcl_pose
+1796293721.860,19:28:41.85,costmap,local costmap
+1796293721.985,19:28:41.98,plan,plan 31 poses
+1796293722.036,19:28:42.03,plan_kept,plan_kept 31 poses
+1796293722.452,19:28:42.45,costmap,local costmap
+1796293722.665,19:28:42.66,amcl,amcl_pose
+1796293723.052,19:28:43.05,costmap,local costmap
+1796293723.089,19:28:43.08,amcl,amcl_pose
+1796293723.119,19:28:43.11,plan,plan 28 poses
+1796293723.129,19:28:43.12,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3832 Hz.
+1796293723.157,19:28:43.15,plan_kept,plan_kept 28 poses
+1796293723.293,19:28:43.29,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.7934 Hz.
+1796293723.461,19:28:43.46,amcl,amcl_pose
+1796293723.660,19:28:43.66,costmap,local costmap
+1796293723.865,19:28:43.86,amcl,amcl_pose
+1796293724.198,19:28:44.19,plan,plan 24 poses
+1796293724.234,19:28:44.23,plan_kept,plan_kept 24 poses
+1796293724.262,19:28:44.26,costmap,local costmap
+1796293724.348,19:28:44.34,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4200 Hz.
+1796293724.764,19:28:44.76,amcl,amcl_pose
+1796293724.864,19:28:44.86,costmap,local costmap
+1796293725.289,19:28:45.28,plan,plan 8 poses
+1796293725.320,19:28:45.32,plan_kept,plan_kept 8 poses
+1796293725.480,19:28:45.48,costmap,local costmap
+1796293725.949,19:28:45.94,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2455 Hz.
+1796293726.077,19:28:46.07,costmap,local costmap
+1796293726.163,19:28:46.16,amcl,amcl_pose
+1796293726.363,19:28:46.36,plan,plan 5 poses
+1796293726.389,19:28:46.38,plan_kept,plan_kept 5 poses
+1796293726.460,19:28:46.46,amcl,amcl_pose
+1796293726.661,19:28:46.66,costmap,local costmap
+1796293726.761,19:28:46.76,amcl,amcl_pose
+1796293726.972,19:28:46.97,amcl,amcl_pose
+1796293727.157,19:28:47.15,amcl,amcl_pose
+1796293727.252,19:28:47.25,costmap,local costmap
+1796293727.423,19:28:47.42,plan,plan 3 poses
+1796293727.445,19:28:47.44,plan_kept,plan_kept 3 poses
+1796293727.471,19:28:47.47,amcl,amcl_pose
+1796293727.862,19:28:47.86,costmap,local costmap
+1796293728.460,19:28:48.46,costmap,local costmap
+1796293728.488,19:28:48.48,plan,plan 2 poses
+1796293728.513,19:28:48.51,plan_kept,plan_kept 2 poses
+1796293728.961,19:28:48.96,amcl,amcl_pose
+1796293729.000,19:28:49.00,run_log,구간 15 끝: 17.5 s SUCCEEDED (compute_ms 확인 ok)
+1796293729.063,19:28:49.06,costmap,local costmap
+1796293729.163,19:28:49.16,amcl,amcl_pose
+1796293729.357,19:28:49.35,amcl,amcl_pose
+1796293729.439,19:28:49.43,nav_goal,goal 92c294 SUCCEEDED
+1796293729.559,19:28:49.55,amcl,amcl_pose
+1796293729.653,19:28:49.65,costmap,local costmap
+1796293730.253,19:28:50.25,costmap,local costmap
+1796293730.853,19:28:50.85,costmap,local costmap
+1796293731.000,19:28:51.00,run_log,"구간 16 묶음 8 FollowPathMPPI to_oout -> (0.18, 0.62)"
+1796293731.456,19:28:51.45,costmap,local costmap
+1796293732.052,19:28:52.05,costmap,local costmap
+1796293732.654,19:28:52.65,costmap,local costmap
+1796293733.254,19:28:53.25,costmap,local costmap
+1796293733.855,19:28:53.85,costmap,local costmap
+1796293734.455,19:28:54.45,costmap,local costmap
+1796293734.493,19:28:54.49,nav_goal,goal f92961 EXECUTING
+1796293734.568,19:28:54.56,plan,plan 51 poses
+1796293734.592,19:28:54.59,plan_kept,plan_kept 51 poses
+1796293735.056,19:28:55.05,costmap,local costmap
+1796293735.356,19:28:55.35,amcl,amcl_pose
+1796293735.638,19:28:55.63,plan,plan 51 poses
+1796293735.658,19:28:55.65,costmap,local costmap
+1796293735.684,19:28:55.68,plan_kept,plan_kept 51 poses
+1796293735.687,19:28:55.68,amcl,amcl_pose
+1796293735.858,19:28:55.85,amcl,amcl_pose
+1796293736.056,19:28:56.05,amcl,amcl_pose
+1796293736.257,19:28:56.25,costmap,local costmap
+1796293736.259,19:28:56.25,amcl,amcl_pose
+1796293736.458,19:28:56.45,amcl,amcl_pose
+1796293736.657,19:28:56.65,amcl,amcl_pose
+1796293736.720,19:28:56.71,plan,plan 51 poses
+1796293736.758,19:28:56.75,plan_kept,plan_kept 51 poses
+1796293736.852,19:28:56.85,costmap,local costmap
+1796293736.864,19:28:56.86,amcl,amcl_pose
+1796293736.963,19:28:56.96,amcl,amcl_pose
+1796293737.061,19:28:57.06,amcl,amcl_pose
+1796293737.261,19:28:57.26,amcl,amcl_pose
+1796293737.357,19:28:57.35,amcl,amcl_pose
+1796293737.454,19:28:57.45,costmap,local costmap
+1796293737.558,19:28:57.55,amcl,amcl_pose
+1796293737.757,19:28:57.75,amcl,amcl_pose
+1796293737.800,19:28:57.79,plan,plan 49 poses
+1796293737.850,19:28:57.85,plan_kept,plan_kept 49 poses
+1796293737.858,19:28:57.85,amcl,amcl_pose
+1796293738.058,19:28:58.05,costmap,local costmap
+1796293738.088,19:28:58.08,amcl,amcl_pose
+1796293738.191,19:28:58.19,timing_window,창 줄(늦게 찍힘) n=115 max=40.16 over=0 win=18.9
+1796293738.263,19:28:58.26,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8375 Hz.
+1796293738.269,19:28:58.26,amcl,amcl_pose
+1796293738.450,19:28:58.45,amcl,amcl_pose
+1796293738.648,19:28:58.64,amcl,amcl_pose
+1796293738.655,19:28:58.65,costmap,local costmap
+1796293738.855,19:28:58.85,amcl,amcl_pose
+1796293738.903,19:28:58.90,plan,plan 41 poses
+1796293738.971,19:28:58.97,plan_kept,plan_kept 41 poses
+1796293739.057,19:28:59.05,amcl,amcl_pose
+1796293739.068,19:28:59.06,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3647 Hz.
+1796293739.258,19:28:59.25,amcl,amcl_pose
+1796293739.260,19:28:59.25,costmap,local costmap
+1796293739.456,19:28:59.45,amcl,amcl_pose
+1796293739.656,19:28:59.65,amcl,amcl_pose
+1796293739.855,19:28:59.85,costmap,local costmap
+1796293739.966,19:28:59.96,amcl,amcl_pose
+1796293740.040,19:29:00.03,plan,plan 34 poses
+1796293740.118,19:29:00.11,plan_kept,plan_kept 34 poses
+1796293740.256,19:29:00.25,amcl,amcl_pose
+1796293740.456,19:29:00.45,costmap,local costmap
+1796293740.753,19:29:00.75,amcl,amcl_pose
+1796293741.057,19:29:01.05,costmap,local costmap
+1796293741.167,19:29:01.16,plan,plan 32 poses
+1796293741.194,19:29:01.19,plan_kept,plan_kept 32 poses
+1796293741.654,19:29:01.65,costmap,local costmap
+1796293741.859,19:29:01.85,amcl,amcl_pose
+1796293742.157,19:29:02.15,amcl,amcl_pose
+1796293742.225,19:29:02.22,plan,plan 32 poses
+1796293742.261,19:29:02.26,costmap,local costmap
+1796293742.270,19:29:02.27,plan_kept,plan_kept 32 poses
+1796293742.454,19:29:02.45,amcl,amcl_pose
+1796293742.653,19:29:02.65,amcl,amcl_pose
+1796293742.852,19:29:02.85,amcl,amcl_pose
+1796293742.862,19:29:02.86,costmap,local costmap
+1796293743.063,19:29:03.06,amcl,amcl_pose
+1796293743.256,19:29:03.25,amcl,amcl_pose
+1796293743.318,19:29:03.31,plan,plan 25 poses
+1796293743.349,19:29:03.34,plan_kept,plan_kept 25 poses
+1796293743.454,19:29:03.45,amcl,amcl_pose
+1796293743.458,19:29:03.45,costmap,local costmap
+1796293743.657,19:29:03.65,amcl,amcl_pose
+1796293743.853,19:29:03.85,amcl,amcl_pose
+1796293744.058,19:29:04.05,costmap,local costmap
+1796293744.079,19:29:04.07,amcl,amcl_pose
+1796293744.256,19:29:04.25,amcl,amcl_pose
+1796293744.395,19:29:04.39,plan,plan 16 poses
+1796293744.419,19:29:04.41,plan_kept,plan_kept 16 poses
+1796293744.556,19:29:04.55,amcl,amcl_pose
+1796293744.654,19:29:04.65,costmap,local costmap
+1796293744.963,19:29:04.96,amcl,amcl_pose
+1796293745.023,19:29:05.02,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0539 Hz.
+1796293745.253,19:29:05.25,costmap,local costmap
+1796293745.464,19:29:05.46,plan,plan 17 poses
+1796293745.492,19:29:05.49,plan_kept,plan_kept 17 poses
+1796293745.856,19:29:05.85,costmap,local costmap
+1796293746.254,19:29:06.25,amcl,amcl_pose
+1796293746.453,19:29:06.45,costmap,local costmap
+1796293746.522,19:29:06.52,plan,plan 17 poses
+1796293746.553,19:29:06.55,plan_kept,plan_kept 17 poses
+1796293746.556,19:29:06.55,amcl,amcl_pose
+1796293746.845,19:29:06.84,amcl,amcl_pose
+1796293747.054,19:29:07.05,amcl,amcl_pose
+1796293747.062,19:29:07.06,costmap,local costmap
+1796293747.252,19:29:07.25,amcl,amcl_pose
+1796293747.450,19:29:07.44,amcl,amcl_pose
+1796293747.605,19:29:07.60,plan,plan 17 poses
+1796293747.643,19:29:07.64,plan_kept,plan_kept 17 poses
+1796293747.651,19:29:07.65,amcl,amcl_pose
+1796293747.655,19:29:07.65,costmap,local costmap
+1796293747.750,19:29:07.74,amcl,amcl_pose
+1796293747.963,19:29:07.96,amcl,amcl_pose
+1796293748.154,19:29:08.15,amcl,amcl_pose
+1796293748.234,19:29:08.23,timing_window,창 줄(늦게 찍힘) n=92 max=45.4 over=0 win=10.0
+1796293748.254,19:29:08.25,costmap,local costmap
+1796293748.349,19:29:08.34,amcl,amcl_pose
+1796293748.555,19:29:08.55,amcl,amcl_pose
+1796293748.682,19:29:08.68,plan,plan 9 poses
+1796293748.716,19:29:08.71,plan_kept,plan_kept 9 poses
+1796293748.747,19:29:08.74,amcl,amcl_pose
+1796293748.856,19:29:08.85,costmap,local costmap
+1796293748.952,19:29:08.95,amcl,amcl_pose
+1796293749.249,19:29:09.24,amcl,amcl_pose
+1796293749.454,19:29:09.45,costmap,local costmap
+1796293749.760,19:29:09.75,plan,plan 8 poses
+1796293749.782,19:29:09.78,plan_kept,plan_kept 8 poses
+1796293750.058,19:29:10.05,costmap,local costmap
+1796293750.654,19:29:10.65,costmap,local costmap
+1796293750.824,19:29:10.82,plan,plan 6 poses
+1796293750.847,19:29:10.84,plan_kept,plan_kept 6 poses
+1796293751.060,19:29:11.06,amcl,amcl_pose
+1796293751.254,19:29:11.25,costmap,local costmap
+1796293751.349,19:29:11.34,amcl,amcl_pose
+1796293751.544,19:29:11.54,amcl,amcl_pose
+1796293751.743,19:29:11.74,amcl,amcl_pose
+1796293751.855,19:29:11.85,costmap,local costmap
+1796293751.883,19:29:11.88,plan,plan 6 poses
+1796293751.909,19:29:11.90,plan_kept,plan_kept 6 poses
+1796293751.937,19:29:11.93,amcl,amcl_pose
+1796293752.160,19:29:12.16,amcl,amcl_pose
+1796293752.351,19:29:12.35,amcl,amcl_pose
+1796293752.454,19:29:12.45,costmap,local costmap
+1796293752.549,19:29:12.54,amcl,amcl_pose
+1796293752.753,19:29:12.75,amcl,amcl_pose
+1796293752.959,19:29:12.95,amcl,amcl_pose
+1796293752.993,19:29:12.99,plan,plan 4 poses
+1796293753.042,19:29:13.04,plan_kept,plan_kept 4 poses
+1796293753.064,19:29:13.06,costmap,local costmap
+1796293753.147,19:29:13.14,amcl,amcl_pose
+1796293753.349,19:29:13.34,amcl,amcl_pose
+1796293753.545,19:29:13.54,amcl,amcl_pose
+1796293753.655,19:29:13.65,costmap,local costmap
+1796293753.847,19:29:13.84,amcl,amcl_pose
+1796293754.098,19:29:14.09,plan,plan 3 poses
+1796293754.112,19:29:14.11,plan_kept,plan_kept 3 poses
+1796293754.255,19:29:14.25,costmap,local costmap
+1796293754.854,19:29:14.85,costmap,local costmap
+1796293755.149,19:29:15.14,plan,plan 2 poses
+1796293755.165,19:29:15.16,plan_kept,plan_kept 2 poses
+1796293755.454,19:29:15.45,costmap,local costmap
+1796293755.540,19:29:15.53,amcl,amcl_pose
+1796293755.746,19:29:15.74,amcl,amcl_pose
+1796293755.944,19:29:15.94,amcl,amcl_pose
+1796293756.052,19:29:16.05,costmap,local costmap
+1796293756.148,19:29:16.14,amcl,amcl_pose
+1796293756.198,19:29:16.19,plan,plan 2 poses
+1796293756.214,19:29:16.21,plan_kept,plan_kept 2 poses
+1796293756.343,19:29:16.34,amcl,amcl_pose
+1796293756.379,19:29:16.37,nav_goal,goal f92961 SUCCEEDED
+1796293756.530,19:29:16.53,amcl,amcl_pose
+1796293756.652,19:29:16.65,costmap,local costmap
+1796293757.000,19:29:17.00,run_log,구간 16 끝: 24.6 s SUCCEEDED (compute_ms 확인 ok)
+1796293757.253,19:29:17.25,costmap,local costmap
+1796293757.856,19:29:17.85,costmap,local costmap
+1796293758.455,19:29:18.45,costmap,local costmap
+1796293759.052,19:29:19.05,costmap,local costmap
+1796293759.589,19:29:19.58,others_bump,그 밖 195 코어 % (보드 82 %)
+1796293759.695,19:29:19.69,costmap,local costmap
+1796293760.253,19:29:20.25,costmap,local costmap
+1796293760.589,19:29:20.58,others_bump,그 밖 231 코어 % (보드 88 %)
+1796293760.857,19:29:20.85,costmap,local costmap
+1796293761.000,19:29:21.00,run_log,"확인: throttled=0x0, 50 ms 넘은 창 0개, 온도 temp=76.4'C"
+1796293761.000,19:29:21.00,run_log,고름: FollowPathMPPI_G
+1796293761.453,19:29:21.45,costmap,local costmap
+1796293761.589,19:29:21.58,others_bump,그 밖 214 코어 % (보드 84 %)
+1796293762.053,19:29:22.05,costmap,local costmap
+1796293762.654,19:29:22.65,costmap,local costmap
+1796293763.266,19:29:23.26,costmap,local costmap
+1796293763.503,19:29:23.50,selector,controller FollowPathMPPI_G
+1796293763.853,19:29:23.85,costmap,local costmap
+1796293764.453,19:29:24.45,costmap,local costmap
+1796293765.052,19:29:25.05,costmap,local costmap
+1796293765.653,19:29:25.65,costmap,local costmap
+1796293766.253,19:29:26.25,costmap,local costmap
+1796293766.854,19:29:26.85,costmap,local costmap
+1796293767.455,19:29:27.45,costmap,local costmap
+1796293768.000,19:29:28.00,run_log,"구간 17 묶음 9 FollowPathMPPI_G to_e3 -> (0.64, 0.24)"
+1796293768.052,19:29:28.05,costmap,local costmap
+1796293768.655,19:29:28.65,costmap,local costmap
+1796293769.254,19:29:29.25,costmap,local costmap
+1796293769.852,19:29:29.85,costmap,local costmap
+1796293770.453,19:29:30.45,costmap,local costmap
+1796293771.053,19:29:31.05,costmap,local costmap
+1796293771.516,19:29:31.51,nav_goal,goal d96086 EXECUTING
+1796293771.547,19:29:31.54,plan,plan 47 poses
+1796293771.574,19:29:31.57,plan_kept,plan_kept 47 poses
+1796293771.678,19:29:31.67,costmap,local costmap
+1796293772.276,19:29:32.27,costmap,local costmap
+1796293772.624,19:29:32.62,plan,plan 47 poses
+1796293772.664,19:29:32.66,plan_kept,plan_kept 47 poses
+1796293772.715,19:29:32.71,amcl,amcl_pose
+1796293772.868,19:29:32.86,costmap,local costmap
+1796293773.027,19:29:33.02,amcl,amcl_pose
+1796293773.219,19:29:33.21,amcl,amcl_pose
+1796293773.413,19:29:33.41,amcl,amcl_pose
+1796293773.478,19:29:33.47,costmap,local costmap
+1796293773.625,19:29:33.62,amcl,amcl_pose
+1796293773.703,19:29:33.70,plan,plan 48 poses
+1796293773.756,19:29:33.75,plan_kept,plan_kept 48 poses
+1796293773.816,19:29:33.81,amcl,amcl_pose
+1796293774.020,19:29:34.01,amcl,amcl_pose
+1796293774.078,19:29:34.07,costmap,local costmap
+1796293774.121,19:29:34.12,amcl,amcl_pose
+1796293774.215,19:29:34.21,amcl,amcl_pose
+1796293774.425,19:29:34.42,amcl,amcl_pose
+1796293774.515,19:29:34.51,amcl,amcl_pose
+1796293774.677,19:29:34.67,costmap,local costmap
+1796293774.716,19:29:34.71,amcl,amcl_pose
+1796293774.805,19:29:34.80,plan,plan 47 poses
+1796293774.822,19:29:34.82,amcl,amcl_pose
+1796293774.859,19:29:34.85,plan_kept,plan_kept 47 poses
+1796293774.919,19:29:34.91,amcl,amcl_pose
+1796293775.117,19:29:35.11,amcl,amcl_pose
+1796293775.278,19:29:35.27,costmap,local costmap
+1796293775.315,19:29:35.31,amcl,amcl_pose
+1796293775.515,19:29:35.51,amcl,amcl_pose
+1796293775.591,19:29:35.59,g_leg,G 구간 4 첫 호출
+1796293775.592,19:29:35.59,timing_window,창 줄(늦게 찍힘) n=93 max=30.33 over=0 win=223.6
+1796293775.696,19:29:35.69,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.6945 Hz.
+1796293775.742,19:29:35.74,amcl,amcl_pose
+1796293775.863,19:29:35.86,costmap,local costmap
+1796293775.899,19:29:35.89,plan,plan 47 poses
+1796293775.940,19:29:35.93,amcl,amcl_pose
+1796293775.961,19:29:35.96,plan_kept,plan_kept 47 poses
+1796293776.052,19:29:36.05,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5714 Hz.
+1796293776.117,19:29:36.11,amcl,amcl_pose
+1796293776.320,19:29:36.31,amcl,amcl_pose
+1796293776.456,19:29:36.45,costmap,local costmap
+1796293776.519,19:29:36.51,amcl,amcl_pose
+1796293776.729,19:29:36.72,amcl,amcl_pose
+1796293777.026,19:29:37.02,amcl,amcl_pose
+1796293777.054,19:29:37.05,costmap,local costmap
+1796293777.059,19:29:37.05,plan,plan 36 poses
+1796293777.121,19:29:37.12,plan_kept,plan_kept 36 poses
+1796293777.517,19:29:37.51,amcl,amcl_pose
+1796293777.656,19:29:37.65,costmap,local costmap
+1796293778.172,19:29:38.17,plan,plan 35 poses
+1796293778.212,19:29:38.21,plan_kept,plan_kept 35 poses
+1796293778.255,19:29:38.25,costmap,local costmap
+1796293778.614,19:29:38.61,amcl,amcl_pose
+1796293778.877,19:29:38.87,costmap,local costmap
+1796293778.912,19:29:38.91,amcl,amcl_pose
+1796293779.124,19:29:39.12,amcl,amcl_pose
+1796293779.244,19:29:39.24,plan,plan 35 poses
+1796293779.296,19:29:39.29,plan_kept,plan_kept 35 poses
+1796293779.315,19:29:39.31,amcl,amcl_pose
+1796293779.465,19:29:39.46,costmap,local costmap
+1796293779.621,19:29:39.62,amcl,amcl_pose
+1796293779.931,19:29:39.93,amcl,amcl_pose
+1796293780.057,19:29:40.05,costmap,local costmap
+1796293780.321,19:29:40.32,amcl,amcl_pose
+1796293780.354,19:29:40.35,plan,plan 25 poses
+1796293780.390,19:29:40.38,plan_kept,plan_kept 25 poses
+1796293780.653,19:29:40.65,costmap,local costmap
+1796293780.820,19:29:40.82,amcl,amcl_pose
+1796293781.255,19:29:41.25,costmap,local costmap
+1796293781.426,19:29:41.42,plan,plan 18 poses
+1796293781.460,19:29:41.46,plan_kept,plan_kept 18 poses
+1796293781.853,19:29:41.85,costmap,local costmap
+1796293781.913,19:29:41.91,amcl,amcl_pose
+1796293782.312,19:29:42.31,amcl,amcl_pose
+1796293782.454,19:29:42.45,costmap,local costmap
+1796293782.500,19:29:42.50,plan,plan 16 poses
+1796293782.540,19:29:42.53,plan_kept,plan_kept 16 poses
+1796293782.618,19:29:42.61,amcl,amcl_pose
+1796293782.918,19:29:42.91,amcl,amcl_pose
+1796293783.052,19:29:43.05,costmap,local costmap
+1796293783.119,19:29:43.11,amcl,amcl_pose
+1796293783.413,19:29:43.41,amcl,amcl_pose
+1796293783.586,19:29:43.58,plan,plan 7 poses
+1796293783.616,19:29:43.61,plan_kept,plan_kept 7 poses
+1796293783.652,19:29:43.65,costmap,local costmap
+1796293784.215,19:29:44.21,g_leg,G 구간 4 끝 호출
+1796293784.254,19:29:44.25,costmap,local costmap
+1796293784.659,19:29:44.65,plan,plan 3 poses
+1796293784.685,19:29:44.68,plan_kept,plan_kept 3 poses
+1796293784.854,19:29:44.85,costmap,local costmap
+1796293785.000,19:29:45.00,run_log,구간 17 끝: 16.7 s SUCCEEDED (compute_ms 확인 ok)
+1796293785.105,19:29:45.10,amcl,amcl_pose
+1796293785.154,19:29:45.15,nav_goal,goal d96086 SUCCEEDED
+1796293785.408,19:29:45.40,amcl,amcl_pose
+1796293785.454,19:29:45.45,costmap,local costmap
+1796293786.054,19:29:46.05,costmap,local costmap
+1796293786.653,19:29:46.65,costmap,local costmap
+1796293787.000,19:29:47.00,run_log,"구간 18 묶음 9 FollowPathMPPI_G to_oout -> (0.18, 0.62)"
+1796293787.255,19:29:47.25,costmap,local costmap
+1796293787.853,19:29:47.85,costmap,local costmap
+1796293788.455,19:29:48.45,costmap,local costmap
+1796293789.052,19:29:49.05,costmap,local costmap
+1796293789.657,19:29:49.65,costmap,local costmap
+1796293790.253,19:29:50.25,costmap,local costmap
+1796293790.615,19:29:50.61,nav_goal,goal 49b0af EXECUTING
+1796293790.685,19:29:50.68,plan,plan 52 poses
+1796293790.716,19:29:50.71,plan_kept,plan_kept 52 poses
+1796293790.882,19:29:50.88,costmap,local costmap
+1796293791.477,19:29:51.47,costmap,local costmap
+1796293791.597,19:29:51.59,amcl,amcl_pose
+1796293791.756,19:29:51.75,plan,plan 48 poses
+1796293791.807,19:29:51.80,plan_kept,plan_kept 48 poses
+1796293791.916,19:29:51.91,amcl,amcl_pose
+1796293791.988,19:29:51.98,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0461 Hz.
+1796293792.075,19:29:52.07,costmap,local costmap
+1796293792.114,19:29:52.11,amcl,amcl_pose
+1796293792.311,19:29:52.31,amcl,amcl_pose
+1796293792.511,19:29:52.51,amcl,amcl_pose
+1796293792.677,19:29:52.67,costmap,local costmap
+1796293792.709,19:29:52.70,amcl,amcl_pose
+1796293792.852,19:29:52.85,plan,plan 48 poses
+1796293792.902,19:29:52.90,plan_kept,plan_kept 48 poses
+1796293792.910,19:29:52.90,amcl,amcl_pose
+1796293793.102,19:29:53.10,amcl,amcl_pose
+1796293793.278,19:29:53.27,costmap,local costmap
+1796293793.301,19:29:53.30,amcl,amcl_pose
+1796293793.503,19:29:53.50,amcl,amcl_pose
+1796293793.609,19:29:53.60,amcl,amcl_pose
+1796293793.699,19:29:53.69,amcl,amcl_pose
+1796293793.885,19:29:53.88,costmap,local costmap
+1796293793.902,19:29:53.90,amcl,amcl_pose
+1796293793.947,19:29:53.94,plan,plan 48 poses
+1796293794.024,19:29:54.02,plan_kept,plan_kept 48 poses
+1796293794.122,19:29:54.12,amcl,amcl_pose
+1796293794.309,19:29:54.30,amcl,amcl_pose
+1796293794.483,19:29:54.48,costmap,local costmap
+1796293794.500,19:29:54.49,amcl,amcl_pose
+1796293794.599,19:29:54.59,amcl,amcl_pose
+1796293794.616,19:29:54.61,g_leg,G 구간 5 첫 호출
+1796293794.616,19:29:54.61,timing_window,창 줄(늦게 찍힘) n=119 max=36.18 over=0 win=19.0
+1796293794.750,19:29:54.75,amcl,amcl_pose
+1796293794.801,19:29:54.80,amcl,amcl_pose
+1796293795.025,19:29:55.02,amcl,amcl_pose
+1796293795.069,19:29:55.06,costmap,local costmap
+1796293795.107,19:29:55.10,plan,plan 49 poses
+1796293795.156,19:29:55.15,plan_kept,plan_kept 49 poses
+1796293795.198,19:29:55.19,amcl,amcl_pose
+1796293795.413,19:29:55.41,amcl,amcl_pose
+1796293795.655,19:29:55.65,costmap,local costmap
+1796293795.705,19:29:55.70,amcl,amcl_pose
+1796293796.196,19:29:56.19,plan,plan 31 poses
+1796293796.230,19:29:56.23,plan_kept,plan_kept 31 poses
+1796293796.252,19:29:56.25,costmap,local costmap
+1796293796.857,19:29:56.85,costmap,local costmap
+1796293797.280,19:29:57.27,plan,plan 22 poses
+1796293797.309,19:29:57.30,amcl,amcl_pose
+1796293797.316,19:29:57.31,plan_kept,plan_kept 22 poses
+1796293797.456,19:29:57.45,costmap,local costmap
+1796293798.061,19:29:58.06,costmap,local costmap
+1796293798.297,19:29:58.29,amcl,amcl_pose
+1796293798.362,19:29:58.36,plan,plan 12 poses
+1796293798.384,19:29:58.38,plan_kept,plan_kept 12 poses
+1796293798.491,19:29:58.49,log_controller_server,WARN Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1977 Hz.
+1796293798.657,19:29:58.65,costmap,local costmap
+1796293799.255,19:29:59.25,costmap,local costmap
+1796293799.425,19:29:59.42,plan,plan 4 poses
+1796293799.450,19:29:59.44,plan_kept,plan_kept 4 poses
+1796293799.857,19:29:59.85,costmap,local costmap
+1796293800.000,19:30:00.00,run_log,구간 18 끝: 12.5 s SUCCEEDED (compute_ms 확인 ok)
+1796293800.058,19:30:00.05,g_leg,G 구간 5 끝 호출
+1796293800.143,19:30:00.14,nav_goal,goal 49b0af SUCCEEDED
+1796293800.463,19:30:00.46,costmap,local costmap
+1796293801.000,19:30:01.00,run_log,Ctrl+C
+1796293801.000,19:30:01.00,run_log,"== 내리는 중: RPP로 되돌리고 Nav2 PAUSE(요약 줄), 스택 정지"
+1796293801.053,19:30:01.05,costmap,local costmap
+1796293801.655,19:30:01.65,costmap,local costmap
+1796293802.254,19:30:02.25,costmap,local costmap
+1796293802.855,19:30:02.85,costmap,local costmap
+1796293803.004,19:30:03.00,selector,controller FollowPathGoal
+1796293803.452,19:30:03.45,costmap,local costmap
+1796293804.055,19:30:04.05,costmap,local costmap
+1796293804.653,19:30:04.65,costmap,local costmap
+1796293805.253,19:30:05.25,costmap,local costmap
+1796293805.856,19:30:05.85,costmap,local costmap
+1796293806.455,19:30:06.45,costmap,local costmap
+1796293807.052,19:30:07.05,costmap,local costmap
+1796293807.654,19:30:07.65,costmap,local costmap
+1796293808.274,19:30:08.27,costmap,local costmap
+1796293808.854,19:30:08.85,costmap,local costmap
+1796293809.453,19:30:09.45,costmap,local costmap
+1796293810.053,19:30:10.05,costmap,local costmap
+1796293810.654,19:30:10.65,costmap,local costmap
+1796293811.254,19:30:11.25,costmap,local costmap
+1796293811.853,19:30:11.85,costmap,local costmap
+1796293812.455,19:30:12.45,costmap,local costmap
+1796293813.053,19:30:13.05,costmap,local costmap
+1796293813.654,19:30:13.65,costmap,local costmap
+1796293814.256,19:30:14.25,costmap,local costmap
+1796293814.854,19:30:14.85,costmap,local costmap
+1796293815.455,19:30:15.45,costmap,local costmap
+1796293816.055,19:30:16.05,costmap,local costmap
+1796293816.653,19:30:16.65,costmap,local costmap
+1796293817.255,19:30:17.25,costmap,local costmap
+1796293817.852,19:30:17.85,costmap,local costmap
+1796293818.456,19:30:18.45,costmap,local costmap
+1796293819.054,19:30:19.05,costmap,local costmap
+1796293819.652,19:30:19.65,costmap,local costmap
+1796293820.252,19:30:20.25,costmap,local costmap
+1796293820.853,19:30:20.85,costmap,local costmap
+1796293821.457,19:30:21.45,costmap,local costmap
+1796293822.054,19:30:22.05,costmap,local costmap
+1796293822.654,19:30:22.65,costmap,local costmap
+1796293823.257,19:30:23.25,costmap,local costmap
+1796293823.854,19:30:23.85,costmap,local costmap
+1796293824.455,19:30:24.45,costmap,local costmap
+1796293825.057,19:30:25.05,costmap,local costmap
+1796293825.653,19:30:25.65,costmap,local costmap
+1796293826.252,19:30:26.25,costmap,local costmap
+1796293826.854,19:30:26.85,costmap,local costmap
+1796293827.453,19:30:27.45,costmap,local costmap
+1796293828.052,19:30:28.05,costmap,local costmap
+1796293828.652,19:30:28.65,costmap,local costmap
+1796293829.254,19:30:29.25,costmap,local costmap
+1796293829.852,19:30:29.85,costmap,local costmap
+1796293830.455,19:30:30.45,costmap,local costmap
+1796293831.052,19:30:31.05,costmap,local costmap
+1796293831.652,19:30:31.65,costmap,local costmap
+1796293832.254,19:30:32.25,costmap,local costmap
+1796293832.853,19:30:32.85,costmap,local costmap
+1796293833.453,19:30:33.45,costmap,local costmap
+1796293834.054,19:30:34.05,costmap,local costmap
+1796293834.655,19:30:34.65,costmap,local costmap
+1796293835.256,19:30:35.25,costmap,local costmap
+1796293835.853,19:30:35.85,costmap,local costmap
+1796293836.000,19:30:36.00,run_log,PAUSE 실패: 요약 줄이 없을 수 있다
+1796293836.453,19:30:36.45,costmap,local costmap
+1796293837.056,19:30:37.05,costmap,local costmap
+1796293837.654,19:30:37.65,costmap,local costmap
+1796293838.252,19:30:38.25,costmap,local costmap
+1796293838.853,19:30:38.85,costmap,local costmap
+1796293839.453,19:30:39.45,costmap,local costmap
+1796293840.066,19:30:40.06,costmap,local costmap
+1796293840.609,19:30:40.60,others_bump,그 밖 270 코어 % (보드 91 %)
+1796293840.652,19:30:40.65,costmap,local costmap
+1796293841.153,19:30:41.15,costmap,local costmap
+1796293841.609,19:30:41.60,others_bump,그 밖 319 코어 % (보드 100 %)
+1796293841.657,19:30:41.65,costmap,local costmap
+1796293842.308,19:30:42.30,costmap,local costmap
+1796293842.614,19:30:42.61,others_bump,그 밖 376 코어 % (보드 100 %)
+1796293867.000,19:31:07.00,run_log,stop.sh가 실패했다. 한 번 더 내린다
+1796293868.000,19:31:08.00,run_log,!!! 로봇에 launch 프로세스가 남았을 수 있다. 로봇을 들고 ssh로 확인한다 !!!
+1796293870.968,19:31:10.96,bag_rec,Topics discovery stopped.
+1796293870.968,19:31:10.96,bag_rec,Pausing recording.
+1796293870.969,19:31:10.96,bag_rec,Writing remaining messages from cache to the bag. It may take a while
+1796293871.004,19:31:11.00,bag_rec,Recording stopped
+1796293871.037,19:31:11.03,bag_rec,Event publisher thread: Exited
+1796293872.000,19:31:12.00,run_log,throttle 끝: throttled=0x0 temp=74.0'C 
+1796293883.000,19:31:23.00,run_log,가져온 곳: /home/ane/ros2camp/wt/mppi-0b6-run/results/2026-12-03/mppi_0b6/real_plan/robot (lau
+1796293883.000,19:31:23.00,run_log,"== 판정 재료(계산 시간: p95 25 ms 이하, 50 ms 초과 0번 · 설계 9절)"

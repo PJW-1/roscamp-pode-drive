@@ -1,0 +1,3 @@
+# V1 보충: 실시간 비 0.9 미만으로 버린 판 채우기(기준 5절). 판 수 = controller 가운데 가장 많이 모자란 수
+V1_oe3_r1 docs/mppi_sim_tune_2026-12-02/oe3.yaml oe3 "FollowPathGoal FollowPathMPPI_G_settle FollowPathMPPI_G_settle_A1" 7 sim/fleet_gz_sim/nav_overrides/mppi_v2_V1.yaml
+V1_e3box_r1 docs/mppi_sim_tune_2026-12-02/e3_box.yaml e3_box "FollowPathGoal FollowPathMPPI_G_settle FollowPathMPPI_G_settle_A1" 8 sim/fleet_gz_sim/nav_overrides/mppi_v2_V1.yaml

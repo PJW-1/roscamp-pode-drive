@@ -1,0 +1,4 @@
+cell FG_e3side_once domain 66 config /home/ane/ros2camp/wt/mppi-0b6-run/docs/mppi_sim_tune_2026-12-02/e3_side.yaml scenario e3_side controllers FollowPathMPPI_S_once FollowPathMPPI_G_S_once repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 odom_hz 30 overrides /home/ane/ros2camp/wt/mppi-0b6-run/sim/fleet_gz_sim/nav_overrides/mppi_0b6_once.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$ lock 
+git 87538554

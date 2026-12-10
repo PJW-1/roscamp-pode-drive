@@ -1,0 +1,2 @@
+# V4s_two(기준 11.3절): 가운데 · 남쪽 통로에 시연 카트가 하나씩, RPP · A3를 칸 안에서 ABBA로 controller당 10판. 판정은 시연 기준 1 ~ 5(A3만) + 카트 옆 통과 판
+V4s_two docs/mppi_v2_v4s_two_2026-12-10.yaml v4s_two "FollowPathGoal FollowPathMPPI_G_settle_A3" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s.yaml

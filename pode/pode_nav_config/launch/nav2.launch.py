@@ -38,6 +38,7 @@ from pode_nav_params import (  # noqa: E402
     with_avoidance,
     with_follow_wall,
     with_global_footprint,
+    with_mppi_g,
     with_mppi_timed,
     with_peers,
     with_planner,
@@ -140,7 +141,7 @@ def lattice_file_for(planner: str, primitives: str, lattice_file: str) -> str:
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, mppi_g,
                  planner, lattice_file, footprint, padding, analytic, primitives=""):
         super().__init__()
         self._planner = normalize_to_list_of_substitutions(planner)
@@ -157,6 +158,7 @@ class WithOverlays(Substitution):
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
+        self._mppi_g = normalize_to_list_of_substitutions(mppi_g)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -185,6 +187,8 @@ class WithOverlays(Substitution):
         with_planner(data, planner, lattice_file, cleaner, analytic == "true")
         with_global_footprint(data, perform_substitutions(context, self._footprint).strip(),
                               perform_substitutions(context, self._padding))
+        if perform_substitutions(context, self._mppi_g) == "true":
+            with_mppi_g(data)
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -200,6 +204,7 @@ def generate_launch_description():
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
+    mppi_g_on = Flag("mppi_g", arg("mppi_g"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -207,7 +212,7 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on,
+                                                           wall_on, mppi_on, mppi_g_on,
                                                            arg("global_planner"), arg("lattice_file"),
                                                            arg("global_footprint"),
                                                            arg("global_footprint_padding"),
@@ -426,6 +431,11 @@ def generate_launch_description():
                               description="전역 costmap 몸 모양: box(기본 사각형) | poly(local과 같은 14점)"),
         DeclareLaunchArgument("global_footprint_padding", default_value="",
                               description="비우면 파일 값(0.01), 아니면 그 값(m). 예: 0 또는 0.01"),
+        DeclareLaunchArgument("mppi_g", default_value="false",
+                              description="true면(실물 G 판) FollowPathMPPI(L1 + TimingShim)와"
+                                          " FollowPathMPPI_G(L1 + TimingShim + DelayCompShim)를"
+                                          " 더한다. 트리는 그대로(기본 RPP)이고 트리의 ControllerSelector로"
+                                          " 고른다. pode_delay_comp도 깔려 있어야"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

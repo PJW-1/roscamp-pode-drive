@@ -1,0 +1,126 @@
+{
+ "median": {
+  "FollowPathGoal": {
+   "repeat": 6,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 10.952,
+     "rtf": 0.994
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 8.756,
+     "rtf": 0.993
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A2_40": {
+   "repeat": 4,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 9.508,
+     "rtf": 1.0
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 9.42,
+     "rtf": 1.0
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A2_30": {
+   "repeat": 2,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 9.608,
+     "rtf": 1.0
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 8.708,
+     "rtf": 1.0
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A2p": {
+   "repeat": 1,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 9.296,
+     "rtf": 0.998
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 9.508,
+     "rtf": 1.0
+    }
+   }
+  }
+ },
+ "worst": {
+  "FollowPathGoal": {
+   "repeat": 5,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 11.46,
+     "rtf": 0.995
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 8.928,
+     "rtf": 0.996
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A2_40": {
+   "repeat": 1,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 12.752,
+     "rtf": 0.998
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 9.396,
+     "rtf": 0.997
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A2_30": {
+   "repeat": 7,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 10.296,
+     "rtf": 0.994
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 14.1,
+     "rtf": 0.992
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_A2p": {
+   "repeat": 7,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 9.364,
+     "rtf": 0.995
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 39.508,
+     "rtf": 0.997
+    }
+   }
+  }
+ }
+}

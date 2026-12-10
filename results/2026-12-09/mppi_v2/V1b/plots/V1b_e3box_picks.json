@@ -1,0 +1,66 @@
+{
+ "median": {
+  "FollowPathGoal": {
+   "repeat": 8,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 11.56,
+     "rtf": 1.0
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 8.96,
+     "rtf": 1.0
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_V1b": {
+   "repeat": 0,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 11.96,
+     "rtf": 1.0
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 8.26,
+     "rtf": 1.0
+    }
+   }
+  }
+ },
+ "worst": {
+  "FollowPathGoal": {
+   "repeat": 1,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 11.26,
+     "rtf": 1.0
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 10.06,
+     "rtf": 1.0
+    }
+   }
+  },
+  "FollowPathMPPI_G_settle_V1b": {
+   "repeat": 5,
+   "legs": {
+    "to_e3": {
+     "status": "SUCCEEDED",
+     "time_s": 11.06,
+     "rtf": 1.0
+    },
+    "to_oout": {
+     "status": "SUCCEEDED",
+     "time_s": 12.36,
+     "rtf": 1.0
+    }
+   }
+  }
+ }
+}

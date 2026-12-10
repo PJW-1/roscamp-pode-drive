@@ -1,0 +1,1950 @@
+{
+ "V4s_two_d": {
+  "keeper_note": "",
+  "sum": {
+   "FollowPathMPPI_G_settle_A3_d": {
+    "legs": 10,
+    "dur_s": 165.5,
+    "src": {
+     "spot_shim": 1078,
+     "spot_mppi": 117,
+     "rot_eps": 34,
+     "rot_single": 0,
+     "interject": 0
+    },
+    "shim_n": 154,
+    "bands": {
+     "le_0.15": 64,
+     "0.15_0.25": 39,
+     "0.25_0.3925": 20,
+     "gt_0.3925": 31
+    },
+    "shim_med": 0.172,
+    "keeper": {
+     "decisions": 163,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "lane_switch": 0,
+     "abort": 0,
+     "other_detail": {
+      "fresh/short_rest": 1
+     }
+    }
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 19.53,
+    "src": {
+     "spot_shim": 143,
+     "spot_mppi": 22,
+     "rot_eps": 6,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 144,
+      "mppi": 246,
+      "zero": 1
+     }
+    },
+    "shim_n": 18,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 5,
+     "0.25_0.3925": 4,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.224,
+    "keeper": {
+     "decisions": 19,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 17,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 16.18,
+    "src": {
+     "spot_shim": 110,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 111,
+      "mppi": 216,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 3,
+     "0.15_0.25": 6,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.235,
+    "keeper": {
+     "decisions": 16,
+     "switch": 1,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 1,
+     "other_detail": {
+      "fresh/short_rest": 1
+     },
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 2,
+      "same": 13,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 15.94,
+    "src": {
+     "spot_shim": 103,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 108,
+      "mppi": 211,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.17,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 16.79,
+    "src": {
+     "spot_shim": 119,
+     "spot_mppi": 13,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 122,
+      "mppi": 213,
+      "zero": 1
+     }
+    },
+    "shim_n": 16,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.164,
+    "keeper": {
+     "decisions": 17,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 15.53,
+    "src": {
+     "spot_shim": 84,
+     "spot_mppi": 10,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 86,
+      "mppi": 224,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.141,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 15.47,
+    "src": {
+     "spot_shim": 96,
+     "spot_mppi": 6,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 97,
+      "mppi": 211,
+      "other": 1,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 5,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.17,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 15.54,
+    "src": {
+     "spot_shim": 92,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 93,
+      "mppi": 219,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.142,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 17.24,
+    "src": {
+     "spot_shim": 109,
+     "spot_mppi": 20,
+     "rot_eps": 5,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 109,
+      "mppi": 235,
+      "zero": 1
+     }
+    },
+    "shim_n": 17,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.186,
+    "keeper": {
+     "decisions": 17,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 17.0,
+    "src": {
+     "spot_shim": 107,
+     "spot_mppi": 10,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 112,
+      "mppi": 227,
+      "zero": 1
+     }
+    },
+    "shim_n": 16,
+    "bands": {
+     "le_0.15": 4,
+     "0.15_0.25": 5,
+     "0.25_0.3925": 4,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.185,
+    "keeper": {
+     "decisions": 17,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15,
+      "keep": 1
+     }
+    }
+   },
+   {
+    "cell": "V4s_two_d",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 16.24,
+    "src": {
+     "spot_shim": 115,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 116,
+      "mppi": 208,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.132,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13,
+      "keep": 2
+     }
+    }
+   }
+  ]
+ },
+ "V4s_wide_d": {
+  "keeper_note": "",
+  "sum": {
+   "FollowPathMPPI_G_settle_A3_d": {
+    "legs": 10,
+    "dur_s": 151.2,
+    "src": {
+     "spot_shim": 930,
+     "spot_mppi": 112,
+     "rot_eps": 29,
+     "rot_single": 0,
+     "interject": 0
+    },
+    "shim_n": 139,
+    "bands": {
+     "le_0.15": 74,
+     "0.15_0.25": 24,
+     "0.25_0.3925": 10,
+     "gt_0.3925": 31
+    },
+    "shim_med": 0.142,
+    "keeper": {
+     "decisions": 148,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "lane_switch": 0,
+     "abort": 0,
+     "other_detail": {}
+    }
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 13.46,
+    "src": {
+     "spot_shim": 67,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 70,
+      "mppi": 198,
+      "zero": 1
+     }
+    },
+    "shim_n": 12,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.146,
+    "keeper": {
+     "decisions": 13,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 12
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 14.21,
+    "src": {
+     "spot_shim": 83,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 84,
+      "mppi": 199,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.133,
+    "keeper": {
+     "decisions": 14,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 16.16,
+    "src": {
+     "spot_shim": 111,
+     "spot_mppi": 14,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 112,
+      "mppi": 210,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.199,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 16.11,
+    "src": {
+     "spot_shim": 108,
+     "spot_mppi": 18,
+     "rot_eps": 4,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 111,
+      "mppi": 210,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.144,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 15.41,
+    "src": {
+     "spot_shim": 93,
+     "spot_mppi": 10,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 93,
+      "mppi": 214,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.153,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 15.46,
+    "src": {
+     "spot_shim": 108,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 109,
+      "mppi": 199,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.123,
+    "keeper": {
+     "decisions": 15,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 14
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 14.17,
+    "src": {
+     "spot_shim": 79,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 81,
+      "mppi": 202,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.12,
+    "keeper": {
+     "decisions": 14,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 13
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 13.6,
+    "src": {
+     "spot_shim": 77,
+     "spot_mppi": 7,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 79,
+      "mppi": 192,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.144,
+    "keeper": {
+     "decisions": 13,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 12
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 16.51,
+    "src": {
+     "spot_shim": 109,
+     "spot_mppi": 22,
+     "rot_eps": 5,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 109,
+      "mppi": 220,
+      "zero": 1
+     }
+    },
+    "shim_n": 16,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.131,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   },
+   {
+    "cell": "V4s_wide_d",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3_d",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 16.06,
+    "src": {
+     "spot_shim": 95,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 99,
+      "mppi": 221,
+      "zero": 1
+     }
+    },
+    "shim_n": 15,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.174,
+    "keeper": {
+     "decisions": 16,
+     "switch": 0,
+     "blocked": 0,
+     "cleared": 0,
+     "other": 0,
+     "other_detail": {},
+     "lane_switch": 0,
+     "abort": 0,
+     "verdicts": {
+      "fresh": 1,
+      "same": 15
+     }
+    }
+   }
+  ]
+ },
+ "V4s_two": {
+  "keeper_note": "v4s_two: 기록 없음 (/pode1/plan_keep/decision 토픽 없음 또는 bag 못 읽음)",
+  "sum": {
+   "FollowPathGoal": {
+    "legs": 10,
+    "dur_s": 144.4,
+    "src": null,
+    "shim_n": 135,
+    "bands": {
+     "le_0.15": 64,
+     "0.15_0.25": 24,
+     "0.25_0.3925": 13,
+     "gt_0.3925": 34
+    },
+    "shim_med": 0.154,
+    "keeper": null
+   },
+   "FollowPathMPPI_G_settle_A3": {
+    "legs": 10,
+    "dur_s": 225.0,
+    "src": {
+     "spot_shim": 988,
+     "spot_mppi": 119,
+     "rot_eps": 58,
+     "rot_single": 34,
+     "interject": 31
+    },
+    "shim_n": 208,
+    "bands": {
+     "le_0.15": 79,
+     "0.15_0.25": 51,
+     "0.25_0.3925": 36,
+     "gt_0.3925": 42
+    },
+    "shim_med": 0.199,
+    "keeper": null
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 14.23,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 4,
+     "0.15_0.25": 6,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.156,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 14.9,
+    "src": null,
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 3,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.239,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 14.86,
+    "src": null,
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.139,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 14.31,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.052,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 13.96,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.109,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 14.51,
+    "src": null,
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 4
+    },
+    "shim_med": 0.218,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 15.41,
+    "src": null,
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.122,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 14.11,
+    "src": null,
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.18,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 14.31,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.25": 0,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.125,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathGoal",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 13.81,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.149,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 15.65,
+    "src": {
+     "spot_shim": 88,
+     "spot_mppi": 12,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 90,
+      "mppi": 222,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 3,
+     "0.15_0.25": 5,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.223,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 14.12,
+    "src": {
+     "spot_shim": 71,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 73,
+      "mppi": 208,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 9,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.104,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 15.21,
+    "src": {
+     "spot_shim": 77,
+     "spot_mppi": 11,
+     "rot_eps": 4,
+     "rot_single": 2,
+     "interject": 2,
+     "labels": {
+      "rot": 78,
+      "mppi": 225,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.159,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 15.01,
+    "src": {
+     "spot_shim": 77,
+     "spot_mppi": 11,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 79,
+      "mppi": 220,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.155,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 14.66,
+    "src": {
+     "spot_shim": 80,
+     "spot_mppi": 8,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 81,
+      "mppi": 211,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 4,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.176,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 14.81,
+    "src": {
+     "spot_shim": 84,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 85,
+      "mppi": 210,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.107,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 13.77,
+    "src": {
+     "spot_shim": 68,
+     "spot_mppi": 9,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 68,
+      "mppi": 206,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.162,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 14.26,
+    "src": {
+     "spot_shim": 65,
+     "spot_mppi": 9,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 65,
+      "mppi": 219,
+      "zero": 1
+     }
+    },
+    "shim_n": 14,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.115,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 87.0,
+    "src": {
+     "spot_shim": 194,
+     "spot_mppi": 27,
+     "rot_eps": 34,
+     "rot_single": 29,
+     "interject": 26,
+     "labels": {
+      "rot": 199,
+      "mppi": 1432,
+      "zero": 6
+     }
+    },
+    "shim_n": 80,
+    "bands": {
+     "le_0.15": 19,
+     "0.15_0.25": 25,
+     "0.25_0.3925": 28,
+     "gt_0.3925": 8
+    },
+    "shim_med": 0.232,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_two",
+    "scenario": "v4s_two",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 20.55,
+    "src": {
+     "spot_shim": 184,
+     "spot_mppi": 16,
+     "rot_eps": 3,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 188,
+      "mppi": 222,
+      "zero": 1
+     }
+    },
+    "shim_n": 20,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 10
+    },
+    "shim_med": 0.329,
+    "keeper": null
+   }
+  ]
+ },
+ "V4s_wide": {
+  "keeper_note": "v4s_wide: 기록 없음 (/pode1/plan_keep/decision 토픽 없음 또는 bag 못 읽음)",
+  "sum": {
+   "FollowPathGoal": {
+    "legs": 10,
+    "dur_s": 137.1,
+    "src": null,
+    "shim_n": 130,
+    "bands": {
+     "le_0.15": 57,
+     "0.15_0.25": 32,
+     "0.25_0.3925": 17,
+     "gt_0.3925": 24
+    },
+    "shim_med": 0.166,
+    "keeper": null
+   },
+   "FollowPathMPPI_G_settle_A3": {
+    "legs": 10,
+    "dur_s": 146.4,
+    "src": {
+     "spot_shim": 896,
+     "spot_mppi": 82,
+     "rot_eps": 24,
+     "rot_single": 4,
+     "interject": 4
+    },
+    "shim_n": 125,
+    "bands": {
+     "le_0.15": 74,
+     "0.15_0.25": 15,
+     "0.25_0.3925": 6,
+     "gt_0.3925": 30
+    },
+    "shim_med": 0.108,
+    "keeper": null
+   }
+  },
+  "rows": [
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 14.91,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 4,
+     "gt_0.3925": 2
+    },
+    "shim_med": 0.16,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 13.41,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 2
+    },
+    "shim_med": 0.155,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 13.71,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.197,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 13.11,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.151,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 13.8,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.169,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 14.26,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 4,
+     "0.15_0.25": 6,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.189,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 13.52,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 2
+    },
+    "shim_med": 0.17,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 13.56,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 2
+    },
+    "shim_med": 0.133,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 13.46,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 3,
+     "gt_0.3925": 2
+    },
+    "shim_med": 0.163,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathGoal",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 13.36,
+    "src": null,
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 6,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 2
+    },
+    "shim_med": 0.164,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 0,
+    "status": "SUCCEEDED",
+    "dur_s": 14.56,
+    "src": {
+     "spot_shim": 92,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 93,
+      "mppi": 197,
+      "zero": 1
+     }
+    },
+    "shim_n": 12,
+    "bands": {
+     "le_0.15": 5,
+     "0.15_0.25": 3,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.205,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 1,
+    "status": "SUCCEEDED",
+    "dur_s": 16.11,
+    "src": {
+     "spot_shim": 118,
+     "spot_mppi": 8,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 119,
+      "mppi": 202,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 4,
+     "0.15_0.25": 4,
+     "0.25_0.3925": 2,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.173,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 2,
+    "status": "SUCCEEDED",
+    "dur_s": 14.94,
+    "src": {
+     "spot_shim": 93,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 95,
+      "mppi": 203,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.094,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 3,
+    "status": "SUCCEEDED",
+    "dur_s": 14.61,
+    "src": {
+     "spot_shim": 85,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 86,
+      "mppi": 205,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 2,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.123,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 4,
+    "status": "SUCCEEDED",
+    "dur_s": 14.11,
+    "src": {
+     "spot_shim": 79,
+     "spot_mppi": 8,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 81,
+      "mppi": 200,
+      "zero": 1
+     }
+    },
+    "shim_n": 12,
+    "bands": {
+     "le_0.15": 7,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.095,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 5,
+    "status": "SUCCEEDED",
+    "dur_s": 14.69,
+    "src": {
+     "spot_shim": 92,
+     "spot_mppi": 8,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 93,
+      "mppi": 199,
+      "zero": 1
+     }
+    },
+    "shim_n": 12,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 0,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.061,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 6,
+    "status": "SUCCEEDED",
+    "dur_s": 14.7,
+    "src": {
+     "spot_shim": 89,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 90,
+      "mppi": 203,
+      "zero": 1
+     }
+    },
+    "shim_n": 12,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.11,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 7,
+    "status": "SUCCEEDED",
+    "dur_s": 14.16,
+    "src": {
+     "spot_shim": 82,
+     "spot_mppi": 8,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 84,
+      "mppi": 198,
+      "zero": 1
+     }
+    },
+    "shim_n": 12,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.091,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 8,
+    "status": "SUCCEEDED",
+    "dur_s": 14.05,
+    "src": {
+     "spot_shim": 79,
+     "spot_mppi": 9,
+     "rot_eps": 3,
+     "rot_single": 1,
+     "interject": 1,
+     "labels": {
+      "rot": 81,
+      "mppi": 199,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 8,
+     "0.15_0.25": 1,
+     "0.25_0.3925": 1,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.11,
+    "keeper": null
+   },
+   {
+    "cell": "V4s_wide",
+    "scenario": "v4s_wide",
+    "controller": "FollowPathMPPI_G_settle_A3",
+    "repeat": 9,
+    "status": "SUCCEEDED",
+    "dur_s": 14.5,
+    "src": {
+     "spot_shim": 87,
+     "spot_mppi": 9,
+     "rot_eps": 2,
+     "rot_single": 0,
+     "interject": 0,
+     "labels": {
+      "rot": 88,
+      "mppi": 201,
+      "zero": 1
+     }
+    },
+    "shim_n": 13,
+    "bands": {
+     "le_0.15": 10,
+     "0.15_0.25": 0,
+     "0.25_0.3925": 0,
+     "gt_0.3925": 3
+    },
+    "shim_med": 0.044,
+    "keeper": null
+   }
+  ]
+ }
+}

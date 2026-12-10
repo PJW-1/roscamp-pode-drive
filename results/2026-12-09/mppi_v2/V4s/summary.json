@@ -1,0 +1,493 @@
+{
+ "stage": "V4s",
+ "after_fill": false,
+ "verdict": {
+  "headline": "V4s V4s 시연 기준(정적 시연 카트, RPP와): G_settle_A3 통과; 참고 G_settle_A2_40 미달 (못 채움 v4s_hall:3)",
+  "stage": {
+   "rule": "V4s 시연 기준(정적 시연 카트, RPP와)",
+   "pick": "FollowPathMPPI_G_settle_A3",
+   "unsure": false,
+   "text": "G_settle_A3 통과; 참고 G_settle_A2_40 미달 (못 채움 v4s_hall:3)"
+  },
+  "cands": {
+   "FollowPathMPPI_G_settle_A3": {
+    "scenes": {
+     "v4s_hall": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        6.39639999999995,
+        5.6464000000000665
+       ],
+       "over": [
+        2.9955665923927266,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.5,
+      "wob_n": 40
+     },
+     "v4s_wide": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.419600000000004,
+        2.6087999999999822
+       ],
+       "over": [
+        11.085914824645528,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.5,
+      "wob_n": 14
+     }
+    },
+    "why": [],
+    "failed": [],
+    "failed_items": [],
+    "mode": "demo",
+    "grade": "통과"
+   },
+   "FollowPathMPPI_G_settle_A2_40": {
+    "scenes": {
+     "v4s_hall": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": false,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        5.114800000000071,
+        5.6464000000000665
+       ],
+       "over": [
+        8.847816492808454,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "10/10",
+      "stalled": 1,
+      "contact": 0,
+      "wob_mean": 0.7058823529411765,
+      "wob_n": 34
+     }
+    },
+    "why": [
+     "v4s_wide 칸에 G_settle_A2_40 없음"
+    ],
+    "failed": [
+     "v4s_hall:3"
+    ],
+    "failed_items": [
+     "3"
+    ],
+    "mode": "demo",
+    "grade": "미달"
+   }
+  },
+  "demo_ref": null
+ },
+ "valid": {
+  "v4s_hall": {
+   "V4s_hall": {
+    "FollowPathGoal": {
+     "odom": true
+    },
+    "FollowPathMPPI_G_settle_A3": {
+     "dc": true,
+     "settle": true,
+     "arrive": true
+    },
+    "FollowPathMPPI_G_settle_A2_40": {
+     "dc": true,
+     "settle": true
+    }
+   }
+  },
+  "v4s_wide": {
+   "V4s_wide": {
+    "FollowPathGoal": {
+     "odom": true
+    },
+    "FollowPathMPPI_G_settle_A3": {
+     "dc": true,
+     "settle": true,
+     "arrive": true
+    }
+   }
+  }
+ },
+ "stalls": {
+  "V4s_hall": [
+   {
+    "controller": "FollowPathMPPI_G_settle_A2_40",
+    "leg": "",
+    "trial": 8,
+    "x": 1.568,
+    "y": 0.203,
+    "goal_m": 0.355,
+    "e3_front": false,
+    "how": "stall",
+    "stall_s": 16.307999999999993,
+    "blocked": 2,
+    "source": "V4s_hall"
+   }
+  ],
+  "V4s_wide": []
+ },
+ "passruns": {
+  "V4s_hall": [],
+  "V4s_wide": []
+ },
+ "cells": {
+  "V4s_hall": {
+   "scen": "v4s_hall",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0,
+    "filled": {},
+    "orphans": {}
+   },
+   "stats": {
+    "FollowPathGoal": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 5.6464000000000665,
+     "over_mean": 4.661932488417136,
+     "handoff_n": 56,
+     "handoff_skip": 0,
+     "wob_n": 56,
+     "wob_mean": 1.5178571428571428,
+     "wob_any": 0.8035714285714286,
+     "times": [
+      16.152,
+      24.50800000000001,
+      18.348000000000013,
+      16.40799999999996,
+      15.720000000000027,
+      16.20799999999997,
+      16.29200000000003,
+      24.660000000000082,
+      14.568000000000211,
+      25.160000000000082
+     ],
+     "gap_min": 0.03625355936848812,
+     "gap_max": 0.06893359275819642,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": null,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": null,
+     "comp_p95": null,
+     "comp_max": null,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        16.152,
+        24.50800000000001,
+        18.348000000000013,
+        16.40799999999996,
+        15.720000000000027,
+        16.20799999999997,
+        16.29200000000003,
+        24.660000000000082,
+        14.568000000000211,
+        25.160000000000082
+       ],
+       "reint_mean": null
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A2_40": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 1,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 5.114800000000071,
+     "over_mean": 8.847816492808454,
+     "handoff_n": 34,
+     "handoff_skip": 0,
+     "wob_n": 34,
+     "wob_mean": 0.7058823529411765,
+     "wob_any": 0.5588235294117647,
+     "times": [
+      15.060000000000002,
+      14.808000000000021,
+      16.960000000000036,
+      14.360000000000014,
+      20.208000000000084,
+      14.155999999999949,
+      17.351999999999975,
+      14.668000000000006,
+      53.6880000000001,
+      34.24800000000005
+     ],
+     "gap_min": 0.03326486100594397,
+     "gap_max": 0.07561144552871057,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": 1.5469999999999846,
+     "missed": 1,
+     "missed_legs": 10,
+     "comp_p50": 1.1977529525756836,
+     "comp_p95": 2.1990180015563965,
+     "comp_max": 8.70046615600586,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        15.060000000000002,
+        14.808000000000021,
+        16.960000000000036,
+        14.360000000000014,
+        20.208000000000084,
+        14.155999999999949,
+        17.351999999999975,
+        14.668000000000006,
+        53.6880000000001,
+        34.24800000000005
+       ],
+       "reint_mean": 1.5469999999999846
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A3": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 6.39639999999995,
+     "over_mean": 2.9955665923927266,
+     "handoff_n": 40,
+     "handoff_skip": 0,
+     "wob_n": 40,
+     "wob_mean": 0.5,
+     "wob_any": 0.45,
+     "times": [
+      15.700000000000003,
+      25.204000000000008,
+      31.548000000000002,
+      17.360000000000014,
+      27.25999999999999,
+      15.508000000000038,
+      32.096000000000004,
+      28.56000000000006,
+      15.988000000000056,
+      18.6400000000001
+     ],
+     "gap_min": 0.034564227645885,
+     "gap_max": 0.06898706336606235,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": 2.0787999999999895,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": 1.696107029914856,
+     "comp_p95": 3.2124240398406982,
+     "comp_max": 8.867670059204102,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        15.700000000000003,
+        25.204000000000008,
+        31.548000000000002,
+        17.360000000000014,
+        27.25999999999999,
+        15.508000000000038,
+        32.096000000000004,
+        28.56000000000006,
+        15.988000000000056,
+        18.6400000000001
+       ],
+       "reint_mean": 2.0787999999999895
+      }
+     }
+    }
+   }
+  },
+  "V4s_wide": {
+   "scen": "v4s_wide",
+   "merge": {
+    "dropped": [],
+    "added": {},
+    "short": {},
+    "legs_without_rtf": 0,
+    "filled": {},
+    "orphans": {}
+   },
+   "stats": {
+    "FollowPathGoal": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 2.6087999999999822,
+     "over_mean": 1.9968725075899452,
+     "handoff_n": 25,
+     "handoff_skip": 0,
+     "wob_n": 25,
+     "wob_mean": 1.6,
+     "wob_any": 1.0,
+     "times": [
+      14.912000000000003,
+      13.408000000000001,
+      13.707999999999998,
+      13.108000000000004,
+      13.799999999999955,
+      14.259999999999991,
+      13.51600000000002,
+      13.563999999999965,
+      13.460000000000036,
+      13.360000000000014
+     ],
+     "gap_min": 0.04925099702984975,
+     "gap_max": 0.05946035626086694,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": null,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": null,
+     "comp_p95": null,
+     "comp_max": null,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        14.912000000000003,
+        13.408000000000001,
+        13.707999999999998,
+        13.108000000000004,
+        13.799999999999955,
+        14.259999999999991,
+        13.51600000000002,
+        13.563999999999965,
+        13.460000000000036,
+        13.360000000000014
+       ],
+       "reint_mean": null
+      }
+     }
+    },
+    "FollowPathMPPI_G_settle_A3": {
+     "legs": 10,
+     "ok": 10,
+     "complete": true,
+     "extra": false,
+     "stalled": 0,
+     "contact": 0,
+     "unknown": 0,
+     "turn_mean": 3.419600000000004,
+     "over_mean": 11.085914824645528,
+     "handoff_n": 14,
+     "handoff_skip": 0,
+     "wob_n": 14,
+     "wob_mean": 0.5,
+     "wob_any": 0.5,
+     "times": [
+      14.56000000000001,
+      16.108000000000004,
+      14.944000000000017,
+      14.608000000000004,
+      14.112000000000023,
+      14.687999999999988,
+      14.696000000000026,
+      14.159999999999968,
+      14.048000000000002,
+      14.504000000000019
+     ],
+     "gap_min": 0.0458703755412362,
+     "gap_max": 0.05944517010257435,
+     "passby_n": null,
+     "aisles": {},
+     "cart_gap_min": null,
+     "cart_gap_max": null,
+     "reint_mean": 0.02,
+     "missed": 0,
+     "missed_legs": 10,
+     "comp_p50": 1.6581469774246216,
+     "comp_p95": 2.5343639850616455,
+     "comp_max": 7.092599868774414,
+     "comp_over50": 0,
+     "dir": {
+      "": {
+       "n": 10,
+       "times": [
+        14.56000000000001,
+        16.108000000000004,
+        14.944000000000017,
+        14.608000000000004,
+        14.112000000000023,
+        14.687999999999988,
+        14.696000000000026,
+        14.159999999999968,
+        14.048000000000002,
+        14.504000000000019
+       ],
+       "reint_mean": 0.02
+      }
+     }
+    }
+   }
+  }
+ }
+}

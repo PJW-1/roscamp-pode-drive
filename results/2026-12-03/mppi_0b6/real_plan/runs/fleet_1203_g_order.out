@@ -1,0 +1,21 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-03-19-36-32-288968-ane-GP75-Leopard-10SEK-1682928
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [fleet_manager_node-1]: process started with pid [1682998]
+[INFO] [fake_workcell_node-2]: process started with pid [1682999]
+[INFO] [fake_arm_node-3]: process started with pid [1683000]
+[INFO] [fake_central_node-4]: process started with pid [1683002]
+[INFO] [real_dock_wait_node-5]: process started with pid [1683003]
+[real_dock_wait_node-5] [WARN] [1796294193.774089676] [real_dock_wait]: REAL DOCK WAIT for ['pode2']: dock = wait 3.0 s, then the robot's own pose must be near the dock. The robots must run with DOCK_STUB=1.
+[fleet_manager_node-1] [INFO] [1796294213.730688389] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1796294213.732116178] [fleet_manager]: ORDER_SENT pode2-1: base to Q2, horizon to W
+[fleet_manager_node-1] [INFO] [1796294214.892057606] [fleet_manager]: SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-1
+[fleet_manager_node-1] [INFO] [1796294227.492251936] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1796294227.494210932] [fleet_manager]: ORDER_UPDATED pode2-1 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1796294229.290392990] [fleet_manager]: SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1796294229.291032702] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1796294229.295222785] [fleet_manager]: ORDER_UPDATED pode2-1 update 2: base to W
+[fleet_manager_node-1] [INFO] [1796294233.391853773] [fleet_manager]: SEGMENT_DONE pode2-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1796294236.091630560] [fleet_manager]: SEGMENT_DONE pode2-1 seq 4 (follow_path) to W
+[real_dock_wait_node-5] [INFO] [1796294239.113134030] [real_dock_wait]: pode2: dock WORK ok (2.1, -5.7) cm
+[fleet_manager_node-1] [INFO] [1796294239.191730211] [fleet_manager]: DOCKED at WORK: x 2.1 cm, y -5.7 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1796294239.192742386] [fleet_manager]: ORDER_BOUND R-001

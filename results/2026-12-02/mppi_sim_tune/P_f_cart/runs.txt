@@ -1,0 +1,3 @@
+f_cart start 2026-12-02T19:23:13+09:00 avail 7673MB domain 64 args mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 nav_overrides:=/home/ane/ros2camp/wt/mppi-sim-tune/sim/fleet_gz_sim/nav_overrides/mppi_tune_p.yaml lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 10/10 repeats, 69 resets
+f_cart end 2026-12-02T20:22:11+09:00

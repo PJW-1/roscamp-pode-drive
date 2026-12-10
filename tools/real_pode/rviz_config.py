@@ -18,7 +18,8 @@ def _qos(durability, reliability):
             "Reliability Policy": reliability}
 
 
-def overview(robots, map_robot=None):
+def overview(robots, map_robot=None, mppi=False):
+    """mppi=True면 MPPI 판용 경로 표시(plan_kept, transformed_global_plan)를 더한다."""
     map_robot = map_robot or robots[0]
     displays = [
         {"Class": "rviz_default_plugins/Grid", "Name": "Grid", "Enabled": True,
@@ -46,6 +47,17 @@ def overview(robots, map_robot=None):
              "Color": color, "Line Style": "Lines", "Alpha": 1,
              "Topic": {"Value": f"/{ns}/plan", **_qos("Volatile", "Reliable")}},
         ]
+        if mppi:
+            # plan_kept: controller가 받는 경로. transformed_global_plan: MPPI visualize를 켠 판에서만 나온다
+            displays += [
+                {"Class": "rviz_default_plugins/Path", "Name": f"{ns} plan_kept", "Enabled": True,
+                 "Color": color, "Line Style": "Billboards", "Line Width": 0.015, "Alpha": 1,
+                 "Topic": {"Value": f"/{ns}/plan_kept", **_qos("Volatile", "Reliable")}},
+                {"Class": "rviz_default_plugins/Path", "Name": f"{ns} transformed_global_plan",
+                 "Enabled": True, "Color": "255; 255; 255", "Line Style": "Lines", "Alpha": 1,
+                 "Topic": {"Value": f"/{ns}/transformed_global_plan",
+                           **_qos("Volatile", "Reliable")}},
+            ]
     displays.append({"Class": "rviz_default_plugins/MarkerArray", "Name": "fleet markers",
                      "Enabled": True, "Namespaces": {},
                      "Topic": {"Value": "/fleet_view/markers", **_qos("Volatile", "Reliable")}})
@@ -67,6 +79,8 @@ def overview(robots, map_robot=None):
 
 
 if __name__ == "__main__":
-    # 사용: rviz_config.py per <ns> | overview <ns>...
+    # 사용: rviz_config.py per <ns> | overview [--mppi] <ns>...
     mode, rest = sys.argv[1], sys.argv[2:]
-    sys.stdout.write(per_robot(rest[0]) if mode == "per" else overview(rest))
+    mppi = mode == "overview" and rest[:1] == ["--mppi"]
+    rest = rest[1:] if mppi else rest
+    sys.stdout.write(per_robot(rest[0]) if mode == "per" else overview(rest, mppi=mppi))

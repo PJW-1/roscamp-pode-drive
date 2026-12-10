@@ -10,6 +10,8 @@
 #   BENCH_LAUNCH_ARGS  one_pode.launch.py에 더 줄 인자(예: plan_keep:=true). 비면 없음
 #   BENCH_LIDAR_NOISE  라이다 거리 잡음(m, 기본 0.003 = 학습·실물 맞춤 값). 비우면 모델 기본값 0.02
 #   BENCH_LOCK_GAP_S 잠금을 놓은 뒤 다음 시나리오 전에 쉬는 초(180 이상만 받는다. 기다리는 다른 작업이 잡게)
+#   BENCH_BAG_REGEX  비지 않으면 Nav2가 뜬 뒤 이 정규식에 맞는 토픽을 OUT_DIR/<시나리오>/bag에 sim 시각으로 녹화한다
+#                    (구간 기록 legs/*.json의 시각과 같은 시계). 시나리오가 끝날 때 INT로 닫는다
 # 시나리오마다 잠금을 잡고 놓는다(다른 작업이 오래 굶지 않게). 판마다의 기록은 OUT_DIR/legs/*.json이다.
 # 어느 시나리오든 bench_node가 실패하거나 Nav2가 뜨지 않으면 끝에 1로 끝난다.
 set -u
@@ -26,8 +28,10 @@ HAVE_LOCK=0
 FAILED=0
 mine() { for p in /proc/[0-9]*; do { tr '\0' '\n' < "$p/environ"; } 2>/dev/null | grep -qx "BENCH_RUN=$$" && echo "${p#/proc/}"; done; }
 unlock() { [ "$HAVE_LOCK" = 1 ] && rm -rf "$LOCKD"; HAVE_LOCK=0; }
-stop_keep_lock() {
-  rest=$(mine); [ -n "$rest" ] && { kill -INT $rest 2>/dev/null; sleep 10; }
+stop_keep_lock() {  # INT 뒤 모두 끝날 때까지 BENCH_STOP_WAIT_S(40) 기다림: bag 녹화기가 metadata를 쓸 시간
+  local i
+  rest=$(mine); [ -n "$rest" ] && kill -INT $rest 2>/dev/null
+  for i in $(seq "${BENCH_STOP_WAIT_S:-40}"); do [ -z "$(mine)" ] && break; sleep 1; done
   rest=$(mine); [ -n "$rest" ] && { kill -9 $rest 2>/dev/null; sleep 1; }
 }
 stop_all() { stop_keep_lock; unlock; }
@@ -67,6 +71,13 @@ for scenario in "$@"; do
   done
   if [ $ok = 1 ]; then
     sleep 5
+    if [ -n "${BENCH_BAG_REGEX:-}" ]; then
+      # 백그라운드로 띄운 셸 아래에서는 INT가 무시된 채 물려받아져 녹화기가 metadata를 못 쓴다: 기본 처리로 되돌림
+      ( BENCH_RUN=$$ env --default-signal=INT ros2 bag record -s mcap --use-sim-time -o "$R/bag" -e "$BENCH_BAG_REGEX" > "$R/bag.out" 2>&1 ) &
+      bagpid=$!
+      sleep 3
+      kill -0 "$bagpid" 2>/dev/null || { echo "$scenario: bag record exited early, see $R/bag.out" | tee -a "$OUT/runs.txt"; FAILED=1; }
+    fi
     BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario python3 "$HERE/bench_node.py" \
       --config "${BENCH_CONFIG:-$HERE/scenarios.yaml}" --scenario "$scenario" --out "$OUT/legs" \
       ${BENCH_REPEATS:+--repeats $BENCH_REPEATS} ${BENCH_CONTROLLERS:+--controllers $BENCH_CONTROLLERS} \

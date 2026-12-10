@@ -1,0 +1,4 @@
+cell PG_f_cart domain 66 config /home/ane/ros2camp/wt/mppi-0b6-run/docs/mppi_light_2026-11-27/gz_demo.yaml scenario f_cart controllers FollowPathGoal FollowPathMPPI_L1 FollowPathMPPI_G repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 odom_hz 30 overrides /home/ane/ros2camp/wt/mppi-0b6-run/sim/fleet_gz_sim/nav_overrides/mppi_0b6.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$ lock 
+git c8865bdf

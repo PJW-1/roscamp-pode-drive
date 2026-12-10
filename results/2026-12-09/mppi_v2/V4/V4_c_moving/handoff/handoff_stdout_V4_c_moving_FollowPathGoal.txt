@@ -1,0 +1,1 @@
+{"n_found": 188, "n": 78, "skipped": {"window_short": 0, "no_path": 0, "outside_windows": 110}, "class_count": {"attach": 57, "overshoot": 5, "slow": 5, "wrong_way": 0, "wobble": 1, "other": 10}, "verdicts": {"a": ["배제", "추정"], "b": ["지지", "추정"], "c": ["배제", "확인"], "d": ["약함", "추정"], "e": ["배제", "추정"]}}

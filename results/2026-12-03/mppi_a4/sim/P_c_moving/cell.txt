@@ -1,0 +1,4 @@
+cell P_c_moving domain 62 config /mnt/c/Users/pjw/ros2camp/wt/mppi-a4/tools/nav_bench/scenarios.yaml scenario c_moving controllers FollowPathMPPI_L1 FollowPathMPPI_P_a035w3 repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 overrides /mnt/c/Users/pjw/ros2camp/wt/mppi-a4/sim/fleet_gz_sim/nav_overrides/mppi_a4.yaml
+bag ^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|[A-Za-z0-9_]+/compute_ms)$ lock 
+git  (dirty)

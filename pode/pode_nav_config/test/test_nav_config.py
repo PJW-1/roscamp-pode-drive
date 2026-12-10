@@ -709,10 +709,13 @@ def test_the_tree_still_drives_with_the_goal_controller_unless_told_otherwise():
     assert controller.get("default_controller") == "FollowPathGoal"
     assert controller.get("topic_name") == "controller_selector"
     repo = PKG.parents[1]
+    # bench_node는 시뮬에서 고르고, test_bag_record는 G 실물 판 bag에 그 토픽을 담는지만 본다
+    allowed = {(repo / "tools" / "nav_bench" / "bench_node.py").resolve(),
+               (repo / "tools" / "test" / "test_bag_record.py").resolve()}
     talkers = [path for top in ("pc", "pode", "sim", "tools")
                for path in (repo / top).rglob("*.py")
                if path.resolve() != Path(__file__).resolve()
-               and path.resolve() != (repo / "tools" / "nav_bench" / "bench_node.py").resolve()
+               and path.resolve() not in allowed
                and "controller_selector" in path.read_text(encoding="utf-8", errors="ignore")]
     assert talkers == []
 
@@ -1005,3 +1008,61 @@ def test_lattice_without_analytic_expansion_sets_only_its_max_length_to_zero():
 def test_analytic_expansion_off_needs_lattice():
     with pytest.raises(ValueError, match="lattice_analytic_expansion"):
         owners.with_planner(copy.deepcopy(PARAMS), "navfn", "", analytic_expansion=False)
+# ---- 실물 G 판(MPPI_G=1): L1(FollowPathMPPI)과 지연 보상 G(FollowPathMPPI_G)를 함께, 기본은 RPP ----
+SIM_G = yaml.safe_load((REPO / "sim" / "fleet_gz_sim" / "nav_overrides" / "mppi_0b6.yaml")
+                       .read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][
+    "FollowPathMPPI_G"]
+
+
+def _g(data=None):
+    return owners.with_mppi_g(copy.deepcopy(data or PARAMS))["controller_server"][
+        "ros__parameters"]
+
+
+def test_mppi_g_adds_l1_then_g_last_and_leaves_the_other_controllers():
+    before = params("controller_server")
+    after = _g()
+    assert after["controller_plugins"] == [*before["controller_plugins"], "FollowPathMPPI",
+                                           "FollowPathMPPI_G"]
+    names = ("controller_plugins", "FollowPathMPPI", "FollowPathMPPI_G")
+    assert {k: v for k, v in after.items() if k not in names} \
+        == {k: v for k, v in before.items() if k not in names}
+
+
+def test_mppi_g_keeps_the_l1_block_of_the_l1_run():
+    # L1 값은 12-02 실물 L1(MPPI=1)과 같다
+    assert _g()["FollowPathMPPI"] == _timed()["FollowPathMPPI"]
+
+
+def test_the_real_g_differs_from_the_real_l1_only_in_the_delay_comp_keys():
+    server = _g()
+    l1, g = server["FollowPathMPPI"], server["FollowPathMPPI_G"]
+    assert set(g) - set(l1) == {"inner_controller", "delay_comp_enabled", "delay_comp_delay_s",
+                                "delay_comp_tau_s", "delay_comp_use_stamp_age"}
+    assert {k for k in l1 if l1[k] != g[k]} == {"timed_controller"}
+    assert g["primary_controller"] == "pode_timing_shim::TimingShim"
+    assert g["timed_controller"] == "pode_delay_comp::DelayCompShim"
+    assert g["inner_controller"] == "nav2_mppi_controller::MPPIController"
+    assert (g["delay_comp_enabled"], g["delay_comp_delay_s"], g["delay_comp_tau_s"],
+            g["delay_comp_use_stamp_age"]) == (True, 0.055, 0.065, True)
+    assert g["summary_level"] == "warn"  # 실물 launch 로그 수준이 warn이라 요약 줄이 남게
+
+
+def test_the_real_g_is_the_sim_g_block():
+    assert _g()["FollowPathMPPI_G"] == SIM_G
+
+
+def test_the_real_g_follows_a_lower_followpath_speed():
+    data = copy.deepcopy(PARAMS)
+    data["controller_server"]["ros__parameters"]["FollowPath"]["desired_linear_vel"] = 0.08
+    server = _g(data)
+    assert server["FollowPathMPPI"]["vx_max"] == server["FollowPathMPPI_G"]["vx_max"] == 0.08
+
+
+def test_adding_mppi_g_twice_lists_each_once():
+    data = copy.deepcopy(PARAMS)
+    owners.with_mppi_g(data)
+    again = owners.with_mppi_g(data)["controller_server"]["ros__parameters"]
+    assert again["controller_plugins"].count("FollowPathMPPI") == 1
+    assert again["controller_plugins"].count("FollowPathMPPI_G") == 1
+    assert again["FollowPathMPPI"]["timed_controller"] == "nav2_mppi_controller::MPPIController"

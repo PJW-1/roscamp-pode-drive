@@ -1,0 +1,19 @@
+19:46:09 == 1203_g_order3 시작: pode2 주문 판(G), 시나리오 real_one_order_pode2.yaml (DRY=0)
+19:46:10 로봇 코드: 1f7cf743 (main ae89155d + MPPI G bundle, exp/mppi-g-real-bundle-2026-12-03)
+19:46:10 !!! 50 ms 초과에 멈추지 않는다(OVER_SLOW_STOP=0, 사용자 결정). 쓰로틀 비트에는 멈춘다 !!!
+19:46:11 throttle 시작: throttled=0x0 temp=69.1'C 
+19:46:19 Nav2가 뜨기를 기다린다(최대 180 s)
+19:46:54 controller: String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal', 'FollowPathMPPI', 'FollowPathMPPI_G']
+19:46:56 트리: String value is: /home/pinky/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml
+19:47:02 배터리: 68.9800033569336
+19:47:02 고름: FollowPathMPPI_G
+19:47:07 == 관제 시작(작업공간 /home/ane/gg_build/real-tc). 20 s 뒤 주문 R-001. 로봇이 P-1에 서면 Ctrl+C
+19:47:34 G 확인: FollowPathMPPI_G/compute_ms가 왔다(G가 Nav2 goal을 몬다)
+19:47:58 기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 1개). OVER_SLOW_STOP=0이라 계속 간다
+19:49:05 기록: MPPI 호출이 50 ms를 넘었다(over_slow 창 2개). OVER_SLOW_STOP=0이라 계속 간다
+19:50:26 Ctrl+C
+19:50:26 == 내리는 중: Nav2 PAUSE(controller가 멈추고 요약 줄이 남는다) 뒤 바로 스택 정지
+stopped
+19:50:38 throttle 끝: throttled=0x0 temp=74.0'C 
+19:50:44 가져온 곳: /home/ane/ros2camp/wt/mppi-0b6-run/results/2026-12-03/mppi_0b6/real_plan/robot (launch_194619.log)
+19:50:44 == 기록(계산 시간. G가 Nav2 goal 구간을 몰았으면 호출 수가 0보다 크다)

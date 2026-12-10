@@ -1019,3 +1019,36 @@ def test_plan_keep_log_level_changes_only_the_plan_keep_node():
     nodes = {n.node_name: n for n, _ in found if isinstance(n, Node)}
     assert _level(context, nodes["/pode1/plan_keep"]) == "info"
     assert _level(context, nodes["/pode1/planner_server"]) == "warn"
+# ---- 실물 G 판: mppi_g면 L1과 G를 더하고 트리(기본 RPP)는 패키지 파일 그대로 ----
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_mppi_g_adds_l1_and_g_and_keeps_the_rpp_tree(composition, keep):
+    _, found = _expand(composition, plan_keep=keep, mppi_g="true")
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt"  # 사본이 아니다
+    assert _selector(tree) == "FollowPathGoal"
+    if composition == "false":
+        server = _controllers(found)
+        assert server["controller_plugins"][-2:] == ["FollowPathMPPI", "FollowPathMPPI_G"]
+        assert server["FollowPathMPPI"]["timed_controller"] == "nav2_mppi_controller::MPPIController"
+        assert server["FollowPathMPPI_G"]["timed_controller"] == "pode_delay_comp::DelayCompShim"
+        assert server["FollowPathMPPI_G"]["delay_comp_enabled"] is True
+    else:
+        [(_, requests)] = [(n, r) for n, r in found if r]
+        server = {r.node_name: _params(r) for r in requests}["controller_server"]
+        assert server["controller_plugins"][-2:] == ["FollowPathMPPI", "FollowPathMPPI_G"]
+        assert server["FollowPathMPPI_G.timed_controller"] == "pode_delay_comp::DelayCompShim"
+        assert server["FollowPathMPPI_G.inner_controller"] == "nav2_mppi_controller::MPPIController"
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_mppi_g_there_is_no_g(value):
+    more = {} if value is None else {"mppi_g": value}
+    _, found = _expand("false", **more)
+    assert "FollowPathMPPI_G" not in _controllers(found)["controller_plugins"]
+
+
+def test_a_mppi_g_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="mppi_g must be true or false"):
+        _expand("false", mppi_g="1")

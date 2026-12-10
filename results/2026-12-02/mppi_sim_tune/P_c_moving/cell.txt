@@ -1,0 +1,3 @@
+cell P_c_moving domain 63 config /home/ane/ros2camp/wt/mppi-sim-tune/tools/nav_bench/scenarios.yaml scenario c_moving controllers FollowPathGoal FollowPathMPPI_L1 FollowPathMPPI_S_open FollowPathMPPI_S_open_P_follow10 FollowPathMPPI_S_open_P_align7 FollowPathMPPI_S_open_P_angle5 FollowPathMPPI_S_open_P_cost2 repeats 10
+cmd_response v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 angular_accel 20 overrides /home/ane/ros2camp/wt/mppi-sim-tune/sim/fleet_gz_sim/nav_overrides/mppi_tune_p.yaml
+git 28b317aa

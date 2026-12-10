@@ -1,0 +1,3 @@
+cell 0c_e3side domain 63 config /home/ane/ros2camp/wt/mppi-sim-tune/docs/mppi_sim_tune_2026-12-02/e3_side.yaml scenario e3_side controllers FollowPathMPPI_L1 FollowPathMPPI_S_once repeats 5
+cmd_response off angular_accel model overrides /home/ane/ros2camp/wt/mppi-sim-tune/sim/fleet_gz_sim/nav_overrides/mppi_tune_sg.yaml
+git b634df7c

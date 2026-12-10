@@ -1,0 +1,38 @@
+{
+ "FollowPathMPPI": {
+  "n": 6,
+  "succeeded": 6,
+  "cli_s_mean": 22.133333333333336,
+  "cli_s_sd": 4.569755646275484,
+  "rot_odom_s_sum": 55.0,
+  "rot_odom_s_mean": 9.166666666666666,
+  "mid_reint_cmd_s_mean": 8.254333877563477,
+  "stall_over_10s": 0,
+  "missed": 26,
+  "selection_bad": 0
+ },
+ "FollowPathMPPI_G": {
+  "n": 6,
+  "succeeded": 6,
+  "cli_s_mean": 16.383333333333333,
+  "cli_s_sd": 5.210918025325927,
+  "rot_odom_s_sum": 36.0,
+  "rot_odom_s_mean": 6.0,
+  "mid_reint_cmd_s_mean": 2.9093084494272863,
+  "stall_over_10s": 0,
+  "missed": 22,
+  "selection_bad": 0
+ },
+ "FollowPathGoal": {
+  "n": 6,
+  "succeeded": 6,
+  "cli_s_mean": 12.283333333333333,
+  "cli_s_sd": 0.8424171571535489,
+  "rot_odom_s_sum": 22.0,
+  "rot_odom_s_mean": 3.6666666666666665,
+  "mid_reint_cmd_s_mean": null,
+  "stall_over_10s": 0,
+  "missed": 0,
+  "selection_bad": 0
+ }
+}
