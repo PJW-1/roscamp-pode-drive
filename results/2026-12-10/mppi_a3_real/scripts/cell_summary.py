@@ -509,11 +509,13 @@ def scene(legs: list[dict], kind: str) -> list[str]:
 
 
 def render(legs: list[dict], notes: list[str], cell: str) -> str:
+    # 돌아오는 구간 controller: 기본 RPP, RETURN=same이면 칸 controller
+    rets = ", ".join(sorted({o["ctl"] for o in legs if o["kind"] == "return"})) or "없음"
     out = [f"## 칸 {cell} 구간별 요약", ""]
     out += ["| " + " | ".join(HEAD) + " |", "|" + "---|" * len(HEAD)]
     out += ["| " + " | ".join(leg_cells(o)) + " |" for o in legs]
     out += ["", "- 끝 거리 · 멈춤 · 카트 거리 · 옆 통과는 AMCL 자세(tf map→odom ∘ odom)다. 지나침은 도(°)다.",
-            "- return(RPP 되돌아오기)은 판정 밖이다. 장면 합계에 넣지 않는다."]
+            f"- return(Q2 → E-3, {rets})은 판정 밖이다. 장면 합계에 넣지 않는다."]
     sw = [(o, s) for o in legs for s in (o.get("switches") or [])]
     if sw:
         out += ["", "### keeper 길 바꿈", ""]

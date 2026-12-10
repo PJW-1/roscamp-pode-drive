@@ -152,3 +152,18 @@ def test_overshoot_drops_a_handoff_whose_window_has_no_pose():
     kept = [(0.0, path)]
     assert cs.leg_overshoots([1.0], 0.0, 5.0, 10.0, kept, _P(), pose_cover=lambda a, b: None) != []
     assert cs.leg_overshoots([1.0], 0.0, 5.0, 10.0, kept, _P(), pose_cover=lambda a, b: "틈") == []
+
+
+def _leg_row(idx, kind, ctl):
+    return {"idx": idx, "kind": kind, "ctl": ctl, "from": "Q2", "to": "E-3", "status": "SUCCEEDED",
+            "bag_status": "SUCCEEDED", "end_d": 0.01, "ok": True, "turn_s": 1.0, "stall": [], "over": None,
+            "switches": [], "why": []}
+
+
+def test_render_names_the_controller_that_drove_the_return_leg():
+    # RETURN=same(12-10 21시)이면 돌아오는 구간도 MPPI다. 안내문이 RPP라고 단정하지 않는다
+    text = cs.render([_leg_row("2", "return", "FollowPathMPPI_G_settle_A3_e_f_g")], [], "mppi_navfn")
+    assert "RPP 되돌아오기" not in text
+    assert "return(Q2 → E-3, FollowPathMPPI_G_settle_A3_e_f_g)은 판정 밖이다" in text
+    text = cs.render([_leg_row("2", "return", "FollowPathGoal")], [], "mppi_navfn")
+    assert "return(Q2 → E-3, FollowPathGoal)은 판정 밖이다" in text
