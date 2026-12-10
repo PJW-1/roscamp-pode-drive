@@ -1,5 +1,5 @@
 """MPPI v2 시뮬 칸 판정(docs/mppi_v2_criteria_2026-12-09.md 2 ~ 5절). 칸 폴더는 바꾸지 않는다.
-  python3 v2_analyze.py --root <원자료>/sim --out <폴더> --stage V1|V2|V1b|V3|V4 [--cells 칸...] [--prev V2/summary.json]
+  python3 v2_analyze.py --root <원자료>/sim --out <폴더> --stage V1|V2|V1b|V3|V4|V4s [--cells 칸...] [--prev V2/summary.json]
   python3 v2_analyze.py --pick-v4 V2/summary.json V1b/summary.json [V3/summary.json]   # 10.3절 3번 V4 후보
                         [--no-handoff]
 - 칸: V1~V3는 <단계>_oe3 · <단계>_e3box, V4는 V4_c_moving · V4_e_corridor · V4_f_cart. controller 이름은 cell.txt에서 읽는다.
@@ -38,14 +38,17 @@ ODOM = "/pode1"
 NAV = REPO / "tools" / "nav_bench"
 STAGE_CELLS = {"V1": ["V1_oe3", "V1_e3box"], "V2": ["V2_oe3", "V2_e3box"], "V1b": ["V1b_oe3", "V1b_e3box"],
                "V3": ["V3_oe3", "V3_e3box"],
-               "V4": ["V4_c_moving", "V4_e_corridor", "V4_f_cart"]}
+               "V4": ["V4_c_moving", "V4_e_corridor", "V4_f_cart"], "V4s": ["V4s_hall", "V4s_wide"]}
 STAGE_SCENES = {"V1": ("oe3", "e3_box"), "V2": ("oe3", "e3_box"), "V1b": ("oe3", "e3_box"), "V3": ("oe3", "e3_box"),
-                "V4": ("c_moving", "e_corridor", "f_cart")}
+                "V4": ("c_moving", "e_corridor", "f_cart"), "V4s": ("v4s_hall", "v4s_wide")}
 sa.SCENES.update({"c_moving": NAV / "scenarios.yaml", "e_corridor": NAV / "scenarios.yaml",
-                  "f_cart": REPO / "docs" / "mppi_light_2026-11-27" / "gz_demo.yaml"})
+                  "f_cart": REPO / "docs" / "mppi_light_2026-11-27" / "gz_demo.yaml",
+                  "v4s_hall": REPO / "docs" / "mppi_v2_v4s_2026-12-10.yaml",
+                  "v4s_wide": REPO / "docs" / "mppi_v2_v4s_2026-12-10.yaml"})
 
 short, f2, mean, quant = sa.short, sa.f2, sa.mean, sa.quant
-DEMO_STAGES = ("V1b", "V3", "V4")  # 10절 시연 기준으로 판정하는 단계
+DEMO_STAGES = ("V1b", "V3", "V4", "V4s")  # 10절 시연 기준으로 판정하는 단계
+V4S_MAIN, V4S_REF = BASE + "_A3", BASE + "_A2_40"  # 11절: 판정은 A3만, A2_40은 참고
 DEMO_TURN_MARGIN_S, DEMO_OVER_MAX_DEG = 1.0, 15.0  # 10.2절 4 · 5번
 WOB_WIN_S, WOB_DEAD = 2.0, 0.02  # 10.2절 휘청임
 ASK07_WOB_MAX = 0.5  # 10.3절 5번(이 세션이 정한 수)
@@ -149,6 +152,8 @@ def ctl_stats(rows, scen, handoffs=None, skips=None):
              "wob_mean": mean(wob) if wob else None,
              "wob_any": sum(n > 0 for n in wob) / len(wob) if wob else None,
              "times": [r["time_s"] for r in rs if r["ok"]],
+             "gap_min": min(gaps) if (gaps := [r["body_min_m"] for r in rs if r["body_min_m"] is not None]) else None,
+             "gap_max": max(gaps) if gaps else None,
              "reint_mean": mean(r["reint_s"] for r in rs) if mppi else None,
              "missed": None if any(r.get("missed_loops") is None for r in fast) else sum(r["missed_loops"] for r in fast),
              "missed_legs": len(fast),
@@ -575,6 +580,22 @@ def stage_v4(cands, scenes):
     return res
 
 
+def stage_v4s(cands, scenes):
+    """11절: 정적 시연 카트 두 장면. 판정은 A3 하나, A2_40은 참고로 등급만 적는다."""
+    res = {"rule": "V4s 시연 기준(정적 시연 카트, RPP와)", "pick": None}
+    j = cands.get(V4S_MAIN)
+    if j is None:
+        res["text"] = f"판정 못 함({short(V4S_MAIN)} 없음)"
+    else:
+        if j["grade"] == "통과":
+            res["pick"] = V4S_MAIN
+        res["text"] = f"{short(V4S_MAIN)} {j['grade']}" + (f" (못 채움 {', '.join(j['failed'])})" if j["failed"] else "")
+    ref = cands.get(V4S_REF)
+    if ref is not None:
+        res["text"] += f"; 참고 {short(V4S_REF)} {ref['grade']}" + (f" (못 채움 {', '.join(ref['failed'])})" if ref["failed"] else "")
+    return res
+
+
 def _summary_cand(summ):
     """summary.json(cells = {칸: {stats: {controller: 통계}}})에서 (고른 후보, 구간 시간 평균, 회전 평균)."""
     c = ((summ or {}).get("verdict", {}).get("stage") or {}).get("pick")
@@ -644,8 +665,8 @@ def tables(stage, headline, cells, cands, valid, stalls, demo_ref=None):
         L += ["", f"## {cell} ({scen})", "",
               "| controller | 구간 | 성공 | 10 s 멈춤 | 접촉 | 모르는 구간 | 완비 | 회전 s 평균 | 지나침 ° 평균 (넘김 수)"
               " | 시간 s (방향별 평균 ± SE) | 재개입 s/구간 | compute ms p50 · p95 · 최대 (> 50) | 주기 놓침 (합 / rtf ≥ 0.9 구간)"
-              " | 휘청임 넘김당 (넘김 수, 1회 이상 비율) |",
-              "|" + "---|" * 14]
+              " | 휘청임 넘김당 (넘김 수, 1회 이상 비율) | 몸 · 장애물 거리 m (최소 ~ 최대) |",
+              "|" + "---|" * 15]
         for c, s in st.items():
             tt = ", ".join(f"{d} {f2(a4.mean_se(x['times'])[0], 1)} ± {f2(a4.mean_se(x['times'])[1], 1)}"
                            for d, x in s["dir"].items())
@@ -655,7 +676,8 @@ def tables(stage, headline, cells, cands, valid, stalls, demo_ref=None):
                      f" | {f2(s['turn_mean'])} | {ov} | {tt} | {f2(s['reint_mean'])}"
                      f" | {f2(s['comp_p50'])} · {f2(s['comp_p95'])} · {f2(s['comp_max'])} ({s['comp_over50']})"
                      f" | {s['missed'] if s['missed'] is not None else '모름'} / {s['missed_legs']}"
-                     f" | {f2(s.get('wob_mean'))} ({s.get('wob_n')}, {f2(s.get('wob_any'))}) |")
+                     f" | {f2(s.get('wob_mean'))} ({s.get('wob_n')}, {f2(s.get('wob_any'))})"
+                     f" | {f2(s.get('gap_min'), 3)} ~ {f2(s.get('gap_max'), 3)} |")
         L += ["", f"- 실시간 비: 버린 판 {len(info['dropped'])}개 {info['dropped'] or ''}, 붙인 판 {info['added'] or '없음'},"
               f" 못 채운 판 {dict(info['short']) or '없음'}, 실시간 비를 모르는 구간 {info['legs_without_rtf']}",
               f"- 모자란 판 보충: {info.get('filled') or '없음'}, 짝 없는 판(채우지 않음) {info.get('orphans') or '없음'}"]
@@ -717,6 +739,8 @@ def main(argv=None):
                         if (p := sx.stall_place(rec, row, cfg)) is not None]
     if stage == "V2":
         listed = expect_v2(listed)
+    if stage == "V4s":
+        listed = list(dict.fromkeys([V4S_MAIN, V4S_REF] + listed))
     demo = stage in DEMO_STAGES
     cands = judge_all(stats, valid, scenes, listed, demo=demo)
     demo_ref = judge_all(stats, valid, scenes, listed, demo=True) if stage == "V2" else None
@@ -730,6 +754,8 @@ def main(argv=None):
     elif stage == "V3":
         v1b = json.loads(a.prev_v1b.read_text(encoding="utf-8")) if a.prev_v1b else None
         res = stage_v3(cands, prev, v1b)
+    elif stage == "V4s":
+        res = stage_v4s(cands, scenes)
     else:
         res = stage_v4(cands, scenes)
     if demo and a.after_fill is False and "판정 못 함" in res["text"]:

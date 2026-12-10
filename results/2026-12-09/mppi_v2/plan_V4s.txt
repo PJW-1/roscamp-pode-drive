@@ -1,0 +1,3 @@
+# V4s(기준 11절): 정적 시연 카트(0.12 × 0.10 × 0.25 m) 두 장면, RPP · A3(본 후보) · A2_40(참고)을 칸 안에서 번갈아 controller당 10판. 판정은 시연 기준 1 ~ 5(A3만)
+V4s_hall docs/mppi_v2_v4s_2026-12-10.yaml v4s_hall "FollowPathGoal FollowPathMPPI_G_settle_A3 FollowPathMPPI_G_settle_A2_40" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s.yaml
+V4s_wide docs/mppi_v2_v4s_2026-12-10.yaml v4s_wide "FollowPathGoal FollowPathMPPI_G_settle_A3 FollowPathMPPI_G_settle_A2_40" 10 sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s.yaml

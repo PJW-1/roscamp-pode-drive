@@ -519,3 +519,52 @@ def test_v3_same_twice_needs_definite_v1b_fail():
     # V1b 미달로 확정이면 멈춤
     bad = {"verdict": {"stage": {"pick": None, "cand": V1B}, "cands": {V1B: {"grade": "미달"}}}}
     assert va.stage_v3(v3, prev, bad).get("same_twice")
+
+
+# ---- V4s (11절, 정적 시연 카트) ----
+def _v4s(scene, a3=None, ref=None, ctls=(A3, C1)):
+    rows = [_row(RPP, "", r) for r in range(10)]
+    for c, kw in ((A3, a3), (C1, ref)):
+        if c in ctls:
+            rows += [_row(c, "", r, **(kw or {})) for r in range(10)]
+    return _stats([c for c in ctls], scene=scene, rows=rows)
+
+
+V4S = ("v4s_hall", "v4s_wide")
+
+
+def test_v4s_registered():
+    assert va.STAGE_SCENES["V4s"] == V4S and va.STAGE_CELLS["V4s"] == ["V4s_hall", "V4s_wide"]
+    assert "V4s" in va.DEMO_STAGES
+    assert va.sa.SCENES["v4s_hall"].name == va.sa.SCENES["v4s_wide"].name == "mppi_v2_v4s_2026-12-10.yaml"
+
+
+def test_v4s_verdict_is_a3_only():
+    # A3 통과면 A2_40(참고)이 떨어져도 통과
+    st = {sc: _v4s(sc, ref={"contact": True}) for sc in V4S}
+    r = va.stage_v4s(va.judge_all(st, {}, V4S, demo=True), V4S)
+    assert r["pick"] == A3 and r["text"].startswith("G_settle_A3 통과"), r
+    assert "참고 G_settle_A2_40 미달" in r["text"]
+    # A3가 한 장면에서 접촉이면 미달, A2_40이 통과해도 고르지 않음
+    st2 = {"v4s_hall": _v4s("v4s_hall", a3={"contact": True}), "v4s_wide": _v4s("v4s_wide")}
+    r2 = va.stage_v4s(va.judge_all(st2, {}, V4S, demo=True), V4S)
+    assert r2["pick"] is None and r2["text"].startswith("G_settle_A3 미달") and "참고 G_settle_A2_40 통과" in r2["text"]
+
+
+def test_v4s_unknown_cases():
+    # A3가 없으면 판정 못 함
+    st = {sc: _v4s(sc, ctls=(C1,)) for sc in V4S}
+    assert va.stage_v4s(va.judge_all(st, {}, V4S, demo=True), V4S)["text"].startswith("판정 못 함")
+    # 한 장면 칸이 없으면 판정 못 함(통과로 치지 않음)
+    st2 = {"v4s_hall": _v4s("v4s_hall")}
+    r = va.stage_v4s(va.judge_all(st2, {}, V4S, demo=True), V4S)
+    assert r["pick"] is None and "판정 못 함" in r["text"] and "v4s_wide" in r["text"]
+
+
+def test_ctl_stats_body_gap_range():
+    rows = [_row(RPP, "", r) for r in range(10)] + [_row(A3, "", r, contact=(r == 3)) for r in range(10)]
+    rows[0]["body_min_m"] = 0.07
+    rows[15]["body_min_m"] = None
+    st = va.ctl_stats(rows, "v4s_hall", None)
+    assert st[RPP]["gap_min"] == 0.05 and st[RPP]["gap_max"] == 0.07
+    assert st[A3]["gap_min"] == 0.0 and st[A3]["gap_max"] == 0.05
