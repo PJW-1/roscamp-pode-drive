@@ -151,6 +151,16 @@ def test_iat_before_start():
                      STARTED, iat + 5) == "replay"
 
 
+def test_iat_same_second_as_start():
+    # iat는 초 단위. 서비스를 띄운 그 초에 만든 토큰은 받고, 앞 초에 만든 토큰은 replay
+    t = int(NOW)
+    started = t + 0.7
+    c = check_token(raw(base_claims(t)), key_for, JtiCache(), started, t + 1)
+    assert c.iat == t
+    assert reason_of(check_token, raw(base_claims(t - 1, jti="b" * 32)), key_for,
+                     JtiCache(), started, t + 1) == "replay"
+
+
 def test_garbage_token():
     assert reason_of(check_token, "abc", key_for, JtiCache(), STARTED, NOW) == "format"
 

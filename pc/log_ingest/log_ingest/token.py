@@ -1,5 +1,6 @@
 """요청 토큰(EdDSA JWT) 만들기와 검사. ROS에 기대지 않는다."""
 import hashlib
+import math
 import secrets
 import threading
 from dataclasses import dataclass
@@ -104,7 +105,8 @@ def check_token(token: str, key_for: Callable[[str], Ed25519PublicKey],
     # 4) 시각
     if now < iat - LEEWAY_S or now > exp + LEEWAY_S:
         raise TokenError("clock")
-    if iat < started_at:
+    # iat는 초 단위라 시작 시각도 초로 내려 비교한다(띄운 그 초에 만든 토큰은 받음)
+    if iat < math.floor(started_at):
         raise TokenError("replay", "서비스 시작 전 발급")
 
     # 5) 재사용

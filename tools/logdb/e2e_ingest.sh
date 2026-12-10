@@ -125,8 +125,6 @@ start_server() {
         fail "health 응답이 다름: $body"
         exit 1
       fi
-      # 서비스를 띄운 그 초에 만든 토큰(iat는 초 단위)은 replay로 거절되므로 한 초 넘게 기다린다
-      sleep 1.2
       return 0
     fi
     sleep 0.2

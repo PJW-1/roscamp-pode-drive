@@ -207,7 +207,7 @@ PYTHONPATH=pc/log_ingest python3 -m log_ingest.sender --config <설정> --from-s
 | 401 | `reason: signature` | 서명이 안 맞음. 등록된 공개키와 개인키가 짝인지 지문으로 확인 |
 | 401 | `reason: claims` | 토큰 칸이 빠졌거나 `exp - iat > 60` |
 | 401 | `reason: clock` (+ `server_time`) | 시계가 10초 넘게 어긋남. chrony 확인 |
-| 401 | `reason: replay` | 같은 `jti` 재사용, 또는 서비스를 띄우기 전에 만든 토큰(`iat`가 초 단위라 띄운 그 초 안에 만든 토큰도 해당). 새 토큰으로 다시 보내면 됩니다 |
+| 401 | `reason: replay` | 같은 `jti` 재사용, 또는 서비스를 띄우기 전에 만든 토큰. 새 토큰으로 다시 보내면 됩니다 |
 | 401 | `reason: body_hash` | 본문 SHA-256이 `bh`와 다름 |
 | 400 | `{"error":"body","reason":...}` | `empty`(빈 본문) · `utf8` · `no_newline`(끝에 `\n` 없음) · `too_many_lines`(1,000줄 초과) |
 | 413 | `{"error":"too_large"}` | 본문 1 MiB 초과. 보내는 도구가 묶음을 반으로 줄입니다 |
