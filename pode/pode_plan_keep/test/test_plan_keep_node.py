@@ -392,3 +392,32 @@ def test_a_new_goal_is_published_as_goal_changed(ros):
         assert time.monotonic() < end, "decisions were not published"
         time.sleep(0.01)
     assert (seen[1]["verdict"], seen[1]["why"], seen[1]["took_new"]) == ("fresh", "goal_changed", True)
+
+
+def test_a_failing_decision_record_does_not_change_the_route_choice(ros):
+    """판단 기록을 내다 예외가 나도 길 고르기 · 지움 · 답은 기록이 없을 때와 같다."""
+    keeper, fake, client = ros()
+
+    def broken(_msg):
+        raise RuntimeError("publish failed")
+
+    keeper.decision_pub.publish = broken
+    fake.costmap(keeper)
+    fake.plans.extend([EAST, NORTH])
+    status, result = ask(client)  # 지킨 길 없음 → 새 계획
+    assert status == GoalStatus.STATUS_SUCCEEDED and points_of(result.path) == rounded(EAST)
+    status, result = ask(client)  # 다른 길 → 지킴
+    assert status == GoalStatus.STATUS_SUCCEEDED and points_of(result.path) == rounded(EAST)
+    fake.plans.extend([NO_VALID_PATH, NORTH])
+    status, _ = ask(client)  # planner 실패 → 실패를 넘기고 지킨 길을 지움
+    assert status == GoalStatus.STATUS_ABORTED
+    status, result = ask(client)
+    assert status == GoalStatus.STATUS_SUCCEEDED and points_of(result.path) == rounded(NORTH)
+    fake.costmap(keeper, broken=True)  # 판정 예외 → error 기록도 실패해도 지킨 길을 지움
+    fake.plans.extend([EAST])
+    status, _ = ask(client)
+    assert status == GoalStatus.STATUS_ABORTED
+    fake.costmap(keeper)
+    fake.plans.extend([EAST])
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(EAST), "nothing kept after the error"

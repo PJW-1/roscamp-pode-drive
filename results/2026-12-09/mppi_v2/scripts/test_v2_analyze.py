@@ -692,7 +692,7 @@ def test_v4s_two_unknown_pass_is_not_called_short():
 def test_v4s_d_registered_with_rpp_reuse():
     assert va.STAGE_CELLS["V4s_d"] == ["V4s_two_d", "V4s_wide_d", "V4s_hall_d"]
     assert va.STAGE_SCENES["V4s_d"] == ("v4s_two", "v4s_wide", "v4s_hall")
-    assert va.REF_RPP == {"V4s_two_d": "V4s_two", "V4s_wide_d": "V4s_wide", "V4s_hall_d": "V4s_hall"}
+    assert {k: va.REF_RPP[k] for k in va.STAGE_CELLS["V4s_d"]} == {"V4s_two_d": "V4s_two", "V4s_wide_d": "V4s_wide", "V4s_hall_d": "V4s_hall"}
     assert "V4s_d" in va.DEMO_STAGES and va.V4SD_MAIN.endswith("_A3_d")
 
 
@@ -730,3 +730,59 @@ def test_gate_stops_on_fail_or_stop():
     assert vg.decide(summ({"stop": True}, _d_cand())) == 1
     assert vg.decide(summ({"stop": False}, _d_cand(["v4s_two:3"], "미달"))) == 1
     assert vg.decide(summ({"stop": False}, _d_cand(grade="판정 못 함(x)"))) == 0
+
+
+# ---- 11.6절 A3e · A3f ----
+def test_v4s_e_f_registered_in_order_with_rpp_reuse():
+    for st, x, main in (("V4s_e", "e", "_A3_e"), ("V4s_f", "f", "_A3_e_f")):
+        assert va.STAGE_CELLS[st] == [f"V4s_wide_{x}", f"V4s_two_{x}", f"V4s_hall_{x}"]
+        assert va.STAGE_SCENES[st] == ("v4s_wide", "v4s_two", "v4s_hall")
+        assert st in va.DEMO_STAGES and va.CAND_STAGES[st][0] == va.BASE + main
+        assert [va.REF_RPP[c] for c in va.STAGE_CELLS[st]] == ["V4s_wide", "V4s_two", "V4s_hall"]
+
+
+def test_v4s_e_judges_its_own_candidate():
+    m = va.CAND_STAGES["V4s_e"][0]
+    cands = {m: {"grade": "통과", "failed": [], "why": [], "scenes": {}}}
+    st = {"v4s_two": {m: {"passby_n": 10, "legs": 10}, va.RPP: {"passby_n": 10, "legs": 10}}}
+    ok = va.stage_v4s_d(cands, st, ("v4s_wide", "v4s_two", "v4s_hall"), "V4s_e")
+    assert ok["pick"] == m and "A3e" in ok["rule"] and "11.6절" in ok["rule"]
+    assert va.stage_v4s_d(_d_cand(), st, ("v4s_two",), "V4s_e")["unsure"]  # A3d만 있으면 판정 못 함
+
+
+def _summ(stage, failed=(), grade="통과", stop=False, pick=True):
+    m = va.CAND_STAGES[stage][0]
+    return {"verdict": {"stage": {"stop": stop, "pick": m if pick else None}, "headline": "",
+                        "cands": {m: {"grade": grade, "failed": list(failed)}}}}
+
+
+def test_gate_moves_to_the_next_candidate_on_fail_and_stops_after_a_pass():
+    import v2_gate as vg
+    assert vg.verdict(_summ("V4s_e", ["v4s_wide:4"], "미달", stop=True, pick=False), "V4s_e") == "fail"
+    assert vg.to_skip("V4s_e", "V4s_wide_e", "fail") == ["V4s_two_e", "V4s_hall_e"]
+    assert vg.to_skip("V4s_e", "V4s_hall_e", "pass") == ["V4s_wide_f", "V4s_two_f", "V4s_hall_f"]
+    assert vg.to_skip("V4s_f", "V4s_two_f", "fail") == ["V4s_hall_f"]
+    assert vg.to_skip("V4s_f", "V4s_hall_f", "pass") == []
+    assert vg.verdict(_summ("V4s_e", grade="판정 못 함(x)", pick=False), "V4s_e") == "go"
+    assert vg.verdict(_summ("V4s_e", grade="판정 못 함(카트 옆 통과 판 8/10 미만)", stop=True, pick=False), "V4s_e") == "stop"
+    assert vg.verdict(_summ("V4s_e"), "V4s_e") == "pass"
+    assert vg.stage_of("V4s_two_f") == "V4s_f" and vg.stage_of("V4s_two") is None
+
+
+def test_gate_writes_the_skip_file(monkeypatch, tmp_path):
+    import json
+    import v2_gate as vg
+    monkeypatch.setattr(vg, "OUT", tmp_path)
+    monkeypatch.setenv("GATE_SKIP_FILE", str(tmp_path / "skip.txt"))
+
+    def fake_main(argv):
+        out = Path(argv[argv.index("--out") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "summary.json").write_text(json.dumps(_summ("V4s_e", ["v4s_wide:4"], "미달", stop=True, pick=False)))
+        return 0
+
+    monkeypatch.setattr(vg.va, "main", fake_main)
+    assert vg.main(["V4s_wide_e"]) == 0
+    assert (tmp_path / "skip.txt").read_text().split() == ["V4s_two_e", "V4s_hall_e"]
+    monkeypatch.delenv("GATE_SKIP_FILE")
+    assert vg.main(["V4s_wide_e"]) == 3  # 건너뜀 파일 없이는 오류(멈춤과 다른 값)

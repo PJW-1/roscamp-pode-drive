@@ -39,10 +39,12 @@ NAV = REPO / "tools" / "nav_bench"
 STAGE_CELLS = {"V1": ["V1_oe3", "V1_e3box"], "V2": ["V2_oe3", "V2_e3box"], "V1b": ["V1b_oe3", "V1b_e3box"],
                "V3": ["V3_oe3", "V3_e3box"],
                "V4": ["V4_c_moving", "V4_e_corridor", "V4_f_cart"], "V4s": ["V4s_hall", "V4s_wide"],
-               "V4s_two": ["V4s_two"], "V4s_d": ["V4s_two_d", "V4s_wide_d", "V4s_hall_d"]}
+               "V4s_two": ["V4s_two"], "V4s_d": ["V4s_two_d", "V4s_wide_d", "V4s_hall_d"],
+               "V4s_e": ["V4s_wide_e", "V4s_two_e", "V4s_hall_e"], "V4s_f": ["V4s_wide_f", "V4s_two_f", "V4s_hall_f"]}
 STAGE_SCENES = {"V1": ("oe3", "e3_box"), "V2": ("oe3", "e3_box"), "V1b": ("oe3", "e3_box"), "V3": ("oe3", "e3_box"),
                 "V4": ("c_moving", "e_corridor", "f_cart"), "V4s": ("v4s_hall", "v4s_wide"),
-                "V4s_two": ("v4s_two",), "V4s_d": ("v4s_two", "v4s_wide", "v4s_hall")}
+                "V4s_two": ("v4s_two",), "V4s_d": ("v4s_two", "v4s_wide", "v4s_hall"),
+                "V4s_e": ("v4s_wide", "v4s_two", "v4s_hall"), "V4s_f": ("v4s_wide", "v4s_two", "v4s_hall")}
 sa.SCENES.update({"c_moving": NAV / "scenarios.yaml", "e_corridor": NAV / "scenarios.yaml",
                   "f_cart": REPO / "docs" / "mppi_light_2026-11-27" / "gz_demo.yaml",
                   "v4s_hall": REPO / "docs" / "mppi_v2_v4s_2026-12-10.yaml",
@@ -50,9 +52,12 @@ sa.SCENES.update({"c_moving": NAV / "scenarios.yaml", "e_corridor": NAV / "scena
                   "v4s_two": REPO / "docs" / "mppi_v2_v4s_two_2026-12-10.yaml"})
 
 short, f2, mean, quant = sa.short, sa.f2, sa.mean, sa.quant
-DEMO_STAGES = ("V1b", "V3", "V4", "V4s", "V4s_two", "V4s_d")  # 10절 시연 기준으로 판정하는 단계
+DEMO_STAGES = ("V1b", "V3", "V4", "V4s", "V4s_two", "V4s_d", "V4s_e", "V4s_f")  # 10절 시연 기준으로 판정하는 단계
 V4SD_MAIN = BASE + "_A3_d"  # 11.5절: A3 + RotationShim 풀림 문턱 0.15
-REF_RPP = {"V4s_two_d": "V4s_two", "V4s_wide_d": "V4s_wide", "V4s_hall_d": "V4s_hall"}  # 11.5절: RPP는 오늘 칸을 다시 씀
+# 후보 단계: 판정할 controller와 기준 절(11.5 · 11.6절). RPP는 오늘 같은 빌드 칸을 다시 씀
+CAND_STAGES = {"V4s_d": (V4SD_MAIN, "A3d", "11.5절"), "V4s_e": (BASE + "_A3_e", "A3e", "11.6절"),
+               "V4s_f": (BASE + "_A3_e_f", "A3f", "11.6절")}
+REF_RPP = {f"V4s_{sc}_{x}": f"V4s_{sc}" for sc in ("two", "wide", "hall") for x in "def"}
 V4S_MAIN, V4S_REF = BASE + "_A3", BASE + "_A2_40"  # 11절: 판정은 A3만, A2_40은 참고
 # 11.3절: 카트마다 그 카트가 있는 통로 띠(y), 카트 옆 통과 판이 controller당 이만큼 안 되면 판정 못 함
 V4S_TWO_SCENES = ("v4s_two",)
@@ -701,27 +706,28 @@ def passby_check(stats, scenes, ctls):
     return lack, wait, unknown
 
 
-def stage_v4s_d(cands, stats, scenes):
-    """11.5절: A3d 하나를 10.2절 시연 기준으로, 카트 둘 장면은 카트 옆 통과 판도. 본 실패나 통과 판 확정 미달이면 stop."""
-    res = {"rule": "V4s_d 시연 기준(A3d, RPP는 오늘 칸, 11.5절)", "pick": None, "stop": False}
-    j = cands.get(V4SD_MAIN)
+def stage_v4s_d(cands, stats, scenes, stage="V4s_d"):
+    """11.5 · 11.6절: 후보 하나를 10.2절 시연 기준으로, 카트 둘 장면은 카트 옆 통과 판도. 본 실패나 통과 판 확정 미달이면 stop."""
+    main, name, sec = CAND_STAGES[stage]
+    res = {"rule": f"{stage} 시연 기준({name}, RPP는 오늘 칸, {sec})", "pick": None, "stop": False}
+    j = cands.get(main)
     if j is None:
-        res.update(text=f"판정 못 함({short(V4SD_MAIN)} 없음)", unsure=True)
+        res.update(text=f"판정 못 함({short(main)} 없음)", unsure=True)
         return res
-    lack, wait, unknown = passby_check(stats, scenes, (V4SD_MAIN, RPP))
+    lack, wait, unknown = passby_check(stats, scenes, (main, RPP))
     fail = f" (못 채움 {', '.join(j['failed'])})" if j["failed"] else ""
     if lack or unknown:
         why = ([f"카트 옆 통과 판 {PASS_MIN}/10 미만: {', '.join(lack)}"] if lack else []) + \
               ([f"카트 옆 통과 판 모름: {', '.join(unknown)}"] if unknown else [])
         j["grade"] = f"판정 못 함({'; '.join(why)})"
-        res.update(text=f"{short(V4SD_MAIN)} {j['grade']}" + (f"; 본 실패{fail}" if j["failed"] else "") + " → 멈추고 보고",
+        res.update(text=f"{short(main)} {j['grade']}" + (f"; 본 실패{fail}" if j["failed"] else "") + " → 멈추고 보고",
                    unsure=False, stop=True)
         return res
     if wait:
         j["grade"] = f"판정 못 함(카트 옆 통과 판을 보충 뒤 다시 셈: {', '.join(wait)})"
     if j["grade"] == "통과":
-        res["pick"] = V4SD_MAIN
-    res.update(text=f"{short(V4SD_MAIN)} {j['grade']}{fail}", unsure=j["grade"].startswith("판정 못 함"),
+        res["pick"] = main
+    res.update(text=f"{short(main)} {j['grade']}{fail}", unsure=j["grade"].startswith("판정 못 함"),
                stop=bool(j["failed"]))
     return res
 
@@ -907,8 +913,8 @@ def main(argv=None):
         listed = expect_v2(listed)
     if stage == "V4s":
         listed = list(dict.fromkeys([V4S_MAIN, V4S_REF] + listed))
-    if stage == "V4s_d":
-        listed = list(dict.fromkeys([V4SD_MAIN] + listed))
+    if stage in CAND_STAGES:
+        listed = list(dict.fromkeys([CAND_STAGES[stage][0]] + listed))
     demo = stage in DEMO_STAGES
     cands = judge_all(stats, valid, scenes, listed, demo=demo)
     demo_ref = judge_all(stats, valid, scenes, listed, demo=True) if stage == "V2" else None
@@ -926,8 +932,8 @@ def main(argv=None):
         res = stage_v4s(cands, scenes)
     elif stage == "V4s_two":
         res = stage_v4s_two(cands, stats, scenes)
-    elif stage == "V4s_d":
-        res = stage_v4s_d(cands, stats, scenes)
+    elif stage in CAND_STAGES:
+        res = stage_v4s_d(cands, stats, scenes, stage)
     else:
         res = stage_v4(cands, scenes)
     if a.after_fill is False and needs_fill(stage, res):

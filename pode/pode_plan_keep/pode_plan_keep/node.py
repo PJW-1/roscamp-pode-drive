@@ -209,14 +209,19 @@ class PlanKeep(Node):
         return new_path, goal_xy
 
     def _decide(self, verdict, why, took_new, new=None, old=None):
-        with self._lock:
-            had_kept = self._kept is not None
-        msg = String()
-        msg.data = json.dumps({"verdict": verdict, "why": why, "had_kept": had_kept,
-                               "took_new": took_new,
-                               "new_m": None if new is None else round(length(new), 3),
-                               "old_m": None if not old else round(length(old), 3)})
-        self.decision_pub.publish(msg)
+        # 기록만 한다: 실패해도 길 고르기는 그대로
+        try:
+            with self._lock:
+                had_kept = self._kept is not None
+            msg = String()
+            msg.data = json.dumps({"verdict": verdict, "why": why, "had_kept": had_kept,
+                                   "took_new": took_new,
+                                   "new_m": None if new is None else round(length(new), 3),
+                                   "old_m": None if not old else round(length(old), 3)})
+            self.decision_pub.publish(msg)
+        except Exception as error:  # noqa: BLE001
+            self.get_logger().warn(f"decision record failed: {error!r}",
+                                   throttle_duration_sec=10.0)
 
     def _remember(self, path, goal_xy):
         with self._lock:

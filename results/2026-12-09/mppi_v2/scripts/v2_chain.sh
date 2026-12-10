@@ -12,7 +12,9 @@
 #               사슬이 끝날 때까지 놓지 않는다. 300 s 빈 시간 · load 기다림 · 칸 사이 쉼은 건너뛴다(0)
 #   HOLD_FILE   우선 모드에서 "chain done" 뒤 이 파일이 생길 때까지 잠금을 쥐고 기다린다(없으면 바로 놓음)
 #   HOLD_MAX_S  HOLD_FILE을 기다리는 최대 초(1800, 넘으면 놓음). 사슬을 시작할 때 옛 HOLD_FILE은 지운다
-#   GATE_CMD    칸이 끝날 때마다 "GATE_CMD 칸"을 돌려 0이 아니면 뒤 칸을 돌지 않고 끝낸다(기준 11.5절)
+#   GATE_CMD    칸이 끝날 때마다(일찍 끝난 칸 · 다시 시작할 때 이미 끝난 칸도) "GATE_CMD 칸"을 돌린다(기준 11.5 · 11.6절).
+#               0 = 뒤 칸을 돈다(GATE_SKIP_FILE에 적힌 칸은 건너뜀), 0이 아니면 뒤 칸을 돌지 않고 끝낸다(잠금 쥠은 HOLD_FILE대로)
+#   NEXT_HOLDER 우선 모드에서 HOLD_FILE 뒤 잠금을 놓을 때 알리는 다음 차례(chain.log "hold: v2 holder released both locks")
 #   FOREIGN_MAX_S 우선 모드에서 잠금을 잡은 뒤 남의 Gazebo가 끝나기를 기다리는 최대 초(900, 넘으면 놓고 멈춤)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -31,6 +33,8 @@ HOLD_FILE=${HOLD_FILE:-}
 HOLD_MAX_S=${HOLD_MAX_S:-1800}
 FOREIGN_MAX_S=${FOREIGN_MAX_S:-900}
 GATE_CMD=${GATE_CMD:-}
+NEXT_HOLDER=${NEXT_HOLDER:-?}
+export GATE_SKIP_FILE=${GATE_SKIP_FILE:-$V2_ROOT/gate_skip.txt}
 HELD=
 LOCK_A=$HOME/ros2camp/.heavy_run.lock
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
@@ -176,6 +180,7 @@ if [ $DRY = 1 ]; then
   exit 0
 fi
 [ "$PRIORITY" = 1 ] && [ -n "$HOLD_FILE" ] && rm -f "$HOLD_FILE"  # 옛 실행의 HOLD_FILE로 바로 놓지 않게
+[ -n "$GATE_CMD" ] && rm -f "$GATE_SKIP_FILE"  # 건너뛸 칸은 이번 사슬의 판정이 다시 적는다
 set +u; source "$V2_ENV"; source "$V2_INSTALL/local_setup.bash"; set -u
 source "$HERE/gz_guard.sh"
 CELL_PID=
@@ -191,40 +196,49 @@ for pkg in fleet_gz_sim pode_delay_comp pode_timing_shim; do
   case "$pre" in "$V2_INSTALL"/*) ;; *) say "$pkg comes from '$pre', not $V2_INSTALL: stop"; exit 2 ;; esac
 done
 # run_cell 반환: 0 끝남(DONE), 3 조기 종료(다시 돌지 않음), 75 환경 멈춤, 그 밖 = 못 끝남(옮기고 다시, 두 번이면 멈춤)
-early=0
+early=0; gate_stop=
 for c in "${cells[@]}"; do
   split "$c"; set -- "${F[@]}"
   cell=$1; d=$V2_ROOT/sim/$1
   cfg=$2; case "$cfg" in /*) ;; *) cfg=$REPO/$cfg ;; esac
   ovr=$6; case "$ovr" in /*) ;; *) ovr=$REPO/$ovr ;; esac
+  if [ -n "$GATE_CMD" ] && [ -e "$GATE_SKIP_FILE" ] && grep -qxF "$cell" "$GATE_SKIP_FILE"; then
+    say "$cell skipped by the gate"; continue
+  fi
   tries=0
-  while :; do
-    { [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ]; } && { say "$cell already finished, skip"; continue 2; }
-    if [ "$PRIORITY" = 1 ]; then take_turn_priority || exit 75; else take_turn || exit 75; fi
-    if [ -e "$d" ]; then mv "$d" "$V2_ROOT/aborted_${cell}_$(date +%H%M%S)"; say "$cell unfinished before: moved aside"; fi
-    n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_${cell}_*" | wc -l)
-    [ "$n" -ge 2 ] || [ "$tries" -ge 2 ] && { say "$cell did not finish twice: stop"; exit 1; }
-    tries=$((tries + 1))
-    run_cell "$cell" "$cfg" "$3" "$4" "$5" "$ovr"; rc=$?
-    [ $rc = 75 ] && exit 75
-    [ $rc = 0 ] || [ $rc = 3 ] && break
-    say "$cell did not finish (rc $rc), run again after a rest"
-    if [ "$PRIORITY" = 1 ]; then :; else release; sleep "$REST_S"; fi
-  done
-  [ "$PRIORITY" = 1 ] || release
-  [ $rc = 3 ] && early=$((early + 1))
-  [ $early -ge 2 ] && { say "early stop in two cells: stage stops"; exit 1; }
-  if [ -n "$GATE_CMD" ] && [ $rc = 0 ]; then
+  if [ -e "$d/DONE" ]; then say "$cell already finished, skip"; rc=0
+  elif [ -e "$d/EARLY_STOP" ]; then say "$cell already finished (early stop), skip"; rc=3
+  else
+    while :; do
+      if [ "$PRIORITY" = 1 ]; then take_turn_priority || exit 75; else take_turn || exit 75; fi
+      if [ -e "$d" ]; then mv "$d" "$V2_ROOT/aborted_${cell}_$(date +%H%M%S)"; say "$cell unfinished before: moved aside"; fi
+      n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_${cell}_*" | wc -l)
+      [ "$n" -ge 2 ] || [ "$tries" -ge 2 ] && { say "$cell did not finish twice: stop"; exit 1; }
+      tries=$((tries + 1))
+      run_cell "$cell" "$cfg" "$3" "$4" "$5" "$ovr"; rc=$?
+      [ $rc = 75 ] && exit 75
+      [ $rc = 0 ] || [ $rc = 3 ] && break
+      say "$cell did not finish (rc $rc), run again after a rest"
+      if [ "$PRIORITY" = 1 ]; then :; else release; sleep "$REST_S"; fi
+    done
+    [ "$PRIORITY" = 1 ] || release
+  fi
+  if [ -n "$GATE_CMD" ]; then  # 일찍 끝난 칸도 판정한다(후보마다 판정이 멈춤을 정함)
     say "gate: $GATE_CMD $cell"
-    if $GATE_CMD "$cell" >> "$V2_ROOT/gate_$cell.out" 2>&1; then say "gate: $cell passed or unknown, go on"
-    else say "gate: $cell failed (rc $?), later cells are not run"; say "chain done (gate stop after $cell)"; exit 0; fi
+    $GATE_CMD "$cell" >> "$V2_ROOT/gate_$cell.out" 2>&1; g=$?
+    if [ $g = 0 ]; then say "gate: $cell → $(tail -1 "$V2_ROOT/gate_$cell.out" | cut -c1-200)"
+    else say "gate: $cell stop (rc $g), later cells are not run"; gate_stop=$cell; break; fi
+  else
+    [ $rc = 3 ] && early=$((early + 1))
+    [ $early -ge 2 ] && { say "early stop in two cells: stage stops"; exit 1; }
   fi
   [ "$PRIORITY" = 1 ] || sleep "$REST_S"
 done
-say "chain done"
-if [ "$PRIORITY" = 1 ] && [ -n "$HOLD_FILE" ] && [ -n "$HELD" ]; then  # 결과 표를 먼저 보고할 때까지 잠금을 쥠
+if [ -n "$gate_stop" ]; then say "chain done (gate stop after $gate_stop)"; else say "chain done"; fi
+if [ "$PRIORITY" = 1 ] && [ -n "$HOLD_FILE" ] && [ -n "$HELD" ]; then  # 결과를 먼저 보고할 때까지 잠금을 쥠
   say "priority: holding locks until $HOLD_FILE exists (max ${HOLD_MAX_S} s)"
   t0=$(date +%s)
   while [ ! -e "$HOLD_FILE" ] && [ $(( $(date +%s) - t0 )) -lt "$HOLD_MAX_S" ]; do sleep 10; done
-  say "priority: locks released"
+  release
+  say "hold: v2 holder released both locks (next: $NEXT_HOLDER)"
 fi

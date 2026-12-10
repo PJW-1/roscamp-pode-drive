@@ -63,6 +63,9 @@ CANDIDATES = {
     "A3": {"delay_comp_arrive_enabled": True},
     # 12-10 A3d(기준 문서 11.5절): RotationShim 풀림 문턱을 걸림 문턱(0.25)보다 작게
     "d": {"angular_disengage_threshold": 0.15},
+    # 12-10 A3e · A3f(기준 문서 11.6절): 풀림 문턱 0.20, 그 위에 회전 가속 RPP와 같게
+    "e": {"angular_disengage_threshold": 0.20},
+    "f": {"max_angular_accel": 3.2},
     # V1b(기준 문서 10절, 사용자 결정): RotationShim 넘김 각도 넓히기 + 회전 가속 RPP와 같게
     "V1b": {"angular_dist_threshold": 0.5, "max_angular_accel": 3.2},
 }

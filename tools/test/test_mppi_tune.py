@@ -573,3 +573,13 @@ def test_a3d_differs_from_a3_only_in_the_shim_disengage_threshold():
     a3, a3d = body["FollowPathMPPI_G_settle_A3"], body["FollowPathMPPI_G_settle_A3_d"]
     assert {k for k in set(a3) | set(a3d) if a3.get(k) != a3d.get(k)} == {"angular_disengage_threshold"}
     assert a3d["angular_disengage_threshold"] == 0.15 < a3d["angular_dist_threshold"] == 0.25
+
+
+def test_a3e_and_a3f_change_only_the_shim_values_they_name():
+    text = tune.render(["G+settle+A3", "G+settle+A3+e", "G+settle+A3+e+f"])
+    body = yaml.safe_load(text)["controller_server"]["ros__parameters"]
+    a3, a3e, a3f = (body["FollowPathMPPI_G_settle_A3" + s] for s in ("", "_e", "_e_f"))
+    assert {k for k in set(a3) | set(a3e) if a3.get(k) != a3e.get(k)} == {"angular_disengage_threshold"}
+    assert a3e["angular_disengage_threshold"] == 0.20 < a3e["angular_dist_threshold"] == 0.25
+    assert {k for k in set(a3e) | set(a3f) if a3e.get(k) != a3f.get(k)} == {"max_angular_accel"}
+    assert a3f["max_angular_accel"] == 3.2 and a3f["angular_dist_threshold"] == 0.25
