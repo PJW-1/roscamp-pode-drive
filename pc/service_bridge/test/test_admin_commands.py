@@ -8,7 +8,7 @@ import yaml
 
 from service_bridge.core import intake
 from service_bridge.core.admin_commands import (
-    ADMIN_ROLES, ARMS, COMMANDS, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
+    ADMIN_ROLES, ARMS, COMMANDS, PODES, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
     AdminCommandIn, AdminCommandView, SendItem, check_key, pending_sends, place_command,
     read_command, record_not_sent, record_reply, record_unconfirmed)
 from service_bridge.core.commands import apply_command
@@ -160,6 +160,42 @@ def test_commands_and_arms_match_contract():
     for key, spec in COMMANDS.items():
         assert services[key]["type"] == f"fleet_interfaces/srv/{spec.srv}"
     assert ADMIN_ROLES == {"ADMIN", "DEV"}
+
+
+def test_podes_match_the_robots_config():
+    robots = yaml.safe_load((REPO / "config/robots.yaml").read_text())
+    assert {n for n, r in robots.items() if r["type"] == "pode"} == PODES
+
+
+def test_manual_ship_is_placed_for_a_pode(conn, seeded, admin):
+    v = place_command(conn, AdminCommandIn("manual_ship", K1, admin, "pode2"))
+    assert (v.command, v.target, v.result) == ("manual_ship", "pode2", "SENT")
+    assert rows(conn, K1) == [(admin, "MANUAL_SHIP", None, None, "pode2", "SENT", None,
+                               {"via": "button", "confirm": None})]
+
+
+def test_manual_ship_to_an_arm_is_unknown_robot(conn, seeded, admin):
+    err = place_command(conn, AdminCommandIn("manual_ship", K1, admin, "arm_ship"))
+    assert (err.status, err.code) == (404, "UNKNOWN_ROBOT")
+    assert rows(conn) == []
+
+
+def test_fault_resolved_to_a_pode_is_still_unknown_robot(conn, seeded, admin):
+    err = place_command(conn, AdminCommandIn("fault_resolved", K1, admin, "pode1"))
+    assert (err.status, err.code) == (404, "UNKNOWN_ROBOT")
+    assert rows(conn) == []
+
+
+def test_the_same_request_id_replays_manual_ship(conn, seeded, admin):
+    first = place_command(conn, AdminCommandIn("manual_ship", K1, admin, "pode1"))
+    second = place_command(conn, AdminCommandIn("manual_ship", K1, admin, "pode1"))
+    assert second.body() == first.body() and second.replayed is True
+    assert len(rows(conn)) == 1
+
+
+def test_pending_sends_returns_manual_ship_for_the_pode(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("manual_ship", K1, admin, "pode3"))
+    assert pending_sends(conn, 15.0) == [SendItem(K1, "manual_ship", "pode3", False)]
 
 
 def test_abort_trip_is_recorded_as_abort_trip_once(conn, seeded, admin, held):
