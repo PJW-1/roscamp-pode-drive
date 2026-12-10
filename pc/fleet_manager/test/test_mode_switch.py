@@ -112,3 +112,40 @@ def test_a_second_switch_replaces_the_first():
     assert not sw.recovered
     assert sw.check(135.0, True, [], []) is None            # 앞 전환의 30초(130)로 세지 않음
     assert sw.check(140.0, True, [], []).detail == "mode=TEST missing=central,list"
+
+
+# ---- 5초 안에 두 번 전환: 앞 전환이 고른 SYNCING의 순환은 새 전환의 (나)로 세지 않음 (최종 리뷰 M8) ----
+def test_the_first_switchs_cycle_does_not_count_for_a_quick_second_switch():
+    sw = ModeSwitch()
+    sw.on_central_state(R, 90.0)
+    started(sw, at=100.0)                                   # A
+    sw.on_central_state(S, 100.5); sw.on_central_state(R, 102.0); sw.on_board(102.5)
+    assert sw.central_ready()
+    assert sw.start("TEST", 103.0, True) is None            # B, central은 아직 A의 순환
+    sw.on_board(103.1)
+    assert sw.central_ready() is False
+    sw.on_central_state(S, 104.0); sw.on_central_state(R, 105.0); sw.on_board(105.5)
+    assert sw.central_ready() is True
+
+
+def test_a_finished_first_switch_does_not_lend_its_cycle_either():
+    sw = ModeSwitch()
+    sw.on_central_state(R, 90.0)
+    sw.on_central_state(S, 99.8)                            # central이 A보다 먼저 움직임 ((나))
+    started(sw, at=100.0)
+    sw.on_central_state(R, 101.0); sw.on_board(101.5)
+    sw.on_recovered(2, 0)
+    assert sw.check(102.0, True, [], []).code == "MODE_SWITCHED"
+    sw.start("TEST", 104.0, True)
+    sw.on_board(104.2)
+    assert sw.central_ready() is False
+
+
+def test_a_second_switch_while_central_still_syncing_can_finish():
+    sw = ModeSwitch()
+    sw.on_central_state(R, 90.0)
+    started(sw, at=100.0)
+    sw.on_central_state(S, 100.5)
+    sw.start("TEST", 103.0, True)                           # (다): 시작 때 이미 SYNCING
+    sw.on_central_state(R, 104.0); sw.on_board(104.5)
+    assert sw.central_ready() is True

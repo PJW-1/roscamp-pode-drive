@@ -13,6 +13,7 @@ import rclpy
 from ament_index_python.packages import get_package_share_directory
 from fleet_core.common.commands import (
     CANCELED,
+    GATE_MODE_SWITCH,
     GATE_RECOVERY,
     HELD,
     NO_ANSWER,
@@ -115,9 +116,8 @@ from fleet_manager.robot_calls import (
 
 SLOW_TICK_WARN_S = 5.0  # 느린 틱 경고 사이 최소 간격
 GATE_MODE = "mode"  # 배정을 닫는 이유: /system/mode를 아직 못 받음 (RQ-F2)
-# 배정을 닫는 이유: 시스템 모드가 바뀌어 주문 코어를 리셋하고 새 epoch로 열린 운반 건을 다시 받는 중
-# (C-01 ⑤ RQ-F7). 되살리기 입력이 들어간 뒤 지운다
-GATE_MODE_SWITCH = "mode_switch"
+# 배정을 닫는 이유 GATE_MODE_SWITCH("mode_switch", 코어와 같은 이름): 시스템 모드가 바뀌어 주문 코어를
+# 리셋하고 새 epoch로 열린 운반 건을 다시 받는 중 (C-01 ⑤ RQ-F7). 되살리기 입력이 들어간 뒤 지운다
 MODE_WAIT_LOG_S = 5.0  # 모드를 받기 전 MODE_WAIT 로그 간격
 # 배정을 닫는 또 하나의 이유 GATE_RECOVERY("recovery", 코어와 같은 이름): 켜진 뒤 열린 운반 건을
 # 아직 못 되살림 (RQ-F1). 이때 관리자 버튼은 주문 코어가 NOT_READY로 거절한다(Q-17)
@@ -563,7 +563,9 @@ class FleetManagerNode(Node):
             if pending is not None:
                 kind, future = pending
                 self._report_clients[kind].remove_pending_request(future)
-        # 목록 부르기를 시작 전으로. 새 epoch의 Hello 답이 _report_answered에서 다시 시작한다
+        # 목록 부르기를 시작 전으로. 새 epoch의 Hello 답이 _report_answered에서 다시 시작한다.
+        # stop은 보관한 주문판도 지워 리셋 전에 온 판정용 주문판은 버려진다: central이 RUNNING 동안
+        # 1초마다 다시 내므로 최대 1초 늦을 뿐이다(설계 5-6 4번 "리셋 전에 왔어도 씀"과 다른 점, 최종 리뷰)
         self._open_trips.stop()
         if self._list_pending is not None:
             self._list_client.remove_pending_request(self._list_pending[1])

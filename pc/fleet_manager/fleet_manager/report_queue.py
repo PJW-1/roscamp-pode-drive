@@ -288,7 +288,8 @@ class ReportQueue:
         """모드 전환 리셋: epoch를 비우고 새 boot_id로 Hello 칸을 새로 만든다(바로 보낼 수 있음).
         답을 기다리던 Hello 요청은 지우고 그 번호를 돌려준다(노드가 remove_pending_request).
         옛 Hello의 늦은 답은 모르는 번호라 answer가 버린다. report_n은 이어 센다(IR-22).
-        COMMAND · EVENT 칸과 그 요청은 그대로 둔다(epoch를 싣지 않아 새 epoch를 받은 뒤 다시 나감)."""
+        COMMAND · EVENT 칸과 그 요청은 그대로 둔다(epoch를 싣지 않아 새 epoch를 받은 뒤 다시 나감).
+        idle()일 때만 부를 것: TRIP · ORDER가 남아 있으면 그 보고를 옛 epoch로 다시 보낸다."""
         self._epoch = None
         old = [k for k, r in self._requests.items() if r.slot_id[0] == HELLO]
         for key in old:

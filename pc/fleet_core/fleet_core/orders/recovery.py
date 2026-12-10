@@ -20,6 +20,8 @@ from fleet_core.common.commands import (
     SHIPPED,
     TRIP_FILLING_PAUSE,
     TRIP_RECEIVED,
+    ArmDropCmd,
+    ArmResetCmd,
     EventOut,
     ReportOrderCmd,
 )
@@ -101,9 +103,13 @@ class OrderRecovery:
         로봇마다 묶인 주문 · held · asked를 비우고 담는 중(FILLING)이면 쉼으로 돌린다. basket ·
         bound · SWAPPING · outbound_goal · `_manual` · `_board`는 둔다. 새 DB 목록은 뒤이은
         on_recover가 다시 채운다.
-        낼 수 있는 출력: DispatchCmd, CancelDispatchCmd(_match_calls).
+        팔 작업도 버린다(최종 리뷰 I1): 담기를 묻는 중 · 일시 중지 · [복구] 대기(asked fill · paused ·
+        resume_wait)면 ArmDropCmd로 목표를 취소하고 그 늦은 결과를 버리게 하며, 그 로봇과 held ·
+        FILLING이던 로봇은 ArmResetCmd로 팔 쪽 막힘 · 재시도 수를 지운다(안 지우면 새 담기가 끝없이
+        ArmDeclined). 교환 중(asked swap)은 asked를 두어 결과를 기다린다(다시 물으면 ArmDeclined 되풀이).
+        낼 수 있는 출력: ArmDropCmd, ArmResetCmd, DispatchCmd, CancelDispatchCmd(_match_calls).
         """
-        from fleet_core.orders.orchestrator import FILLING
+        from fleet_core.orders.orchestrator import ASK_SWAP, FILLING
 
         self._holds.clear()
         self._detached.clear()
@@ -113,9 +119,17 @@ class OrderRecovery:
         self._last_final.clear()
         self._carry_missing.clear()
         self._lost.clear()
-        for rec in self._robots.values():
+        for robot, rec in self._robots.items():
+            drop = rec.asked not in ("", ASK_SWAP)
+            if drop:
+                b = rec.order
+                self._out.append(ArmDropCmd(robot, False, b.order_id if b else "", rec.bound))
+            if drop or rec.held or rec.stage == FILLING:
+                self._out.append(ArmResetCmd(robot))
             rec.order = None
-            rec.held = rec.asked = ""
+            rec.held = ""
+            if rec.asked != ASK_SWAP:
+                rec.asked = ""
             if rec.stage == FILLING:
                 rec.stage = ""
         self._match_calls()
