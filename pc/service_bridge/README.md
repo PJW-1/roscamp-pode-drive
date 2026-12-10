@@ -147,6 +147,10 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
 
 fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> boot_id=<id> -> 첫 세션 | 같은 boot_id 다시 보냄 | 새 세션 (이전 boot_id=<id>, epoch <n>), epoch <n>`(뒤의 epoch가 fleet에 돌려준 값). 진행 중 건이 있어 보류하면 WARN(`fleet 재시작: …`)이 바로 앞에 붙습니다. 거절 · DB 오류는 이 줄 없이 ERROR만 남습니다.
 
+`bridge`는 시작할 때 `service_bridge` 로거를 INFO로 stderr에 내보냅니다(`[INFO] [시각] [로거]: 내용`, 이 로거만 설정하고 `propagate`는 끔). 이 설정이 없으면 INFO가 버려집니다.
+
+`늦은 보고 <사유>: …` WARN은 알림(`LATE_REPORT`)이 커밋된 뒤에만 한 번 찍히고 끝에 `알림 저장 event_id=LATE:<trip>:<epoch>:<n>`이 붙습니다. 알림 저장이 실패하면 WARN 없이 같은 (trip, epoch, n)으로 ERROR `보고 반영 실패`만 남습니다.
+
 ## 작업 모드 (로드맵 #9)
 
 - 값: `RUN` · `PAUSE`만(`STOP`을 보내는 길은 없음). 원본은 DB `run_state`(한 줄, 처음 `PAUSE`, 줄이 없으면 코드도 `PAUSE`). `setup_db`의 seed는 `RUN`이라 시험 DB는 바로 흐르고, seed 없이 만든 DB는 [작업 시작]을 누르기 전까지 배정 · 주문이 멈춘다.

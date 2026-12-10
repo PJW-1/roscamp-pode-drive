@@ -1,4 +1,5 @@
 """apply_report (F-09, 설계 6.4) 시험: 실제 PostgreSQL 시험 DB."""
+import logging
 import time
 
 import psycopg
@@ -463,3 +464,40 @@ def test_invalid_reports_1207_sequence_open_two_alerts(pool, conn, seeded):
                         "order by event_id", (t,)).fetchall()
     assert rows == [("WARN", "LATE_REPORT", f"LATE:{t}:{E}:6"),
                     ("WARN", "LATE_REPORT", f"LATE:{t}:{E}:7")]
+
+
+# ---- 늦은 보고 WARN은 알림이 커밋된 뒤에만 (C-08 Codex 검토) ----
+def _late_warns(caplog, t):
+    return [r.getMessage() for r in caplog.records
+            if r.name == "service_bridge.core.reports" and r.levelno == logging.WARNING
+            and r.getMessage().startswith("늦은 보고") and t in r.getMessage()]
+
+
+def test_late_report_warn_once_after_commit_with_event_id(pool, conn, seeded, log_of):
+    t = trip_of(seeded, conn, {"mentos": 1})
+    with log_of("service_bridge.core.reports", logging.WARNING) as caplog:
+        assert apply_report(pool, rep_for(t)(1, "FILLING", placed={"mentos": 5}), D()) == \
+            ReportOut(True, "LATE_REPORT", "INVALID_REPORT")
+    warns = _late_warns(caplog, t)
+    assert len(warns) == 1
+    assert "INVALID_REPORT" in warns[0] and f"event_id=LATE:{t}:{E}:1" in warns[0]
+    assert conn.execute("select count(*) from alert where event_id = %s",
+                        (f"LATE:{t}:{E}:1",)).fetchone()[0] == 1
+
+
+def test_late_report_warn_absent_when_alert_insert_fails(pool, conn, seeded, log_of):
+    # alert INSERT가 트리거로 실패하면 WARN은 없고, ERROR "보고 반영 실패"가 같은 번호로 하나
+    conn.execute(
+        "create function fn_test_block_alert() returns trigger language plpgsql as $$ begin "
+        "raise exception '시험 알림 실패' using errcode = 'check_violation'; end $$")
+    conn.execute("create trigger tg_test_block_alert before insert on alert "
+                 "for each row execute function fn_test_block_alert()")
+    t = trip_of(seeded, conn, {"mentos": 1})
+    with log_of("service_bridge.core.reports", logging.WARNING) as caplog:
+        assert apply_report(pool, rep_for(t)(1, "FILLING", placed={"mentos": 5}), D()) == \
+            ReportOut(False, reason="DB_ERROR")
+    assert _late_warns(caplog, t) == []
+    errs = [r.getMessage() for r in caplog.records
+            if r.name == "service_bridge.core.reports" and r.levelno == logging.ERROR
+            and r.getMessage().startswith("보고 반영 실패")]
+    assert len(errs) == 1 and f"{t} ({E}, 1)" in errs[0]

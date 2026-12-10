@@ -97,3 +97,39 @@ def test_hello_logs_one_info_line_per_hello(pool, log_of):  # R-10
     assert "boot_id=b1 -> 첫 세션, epoch 1" in lines[0]
     assert "boot_id=b1 -> 같은 boot_id 다시 보냄, epoch 1" in lines[1]
     assert "boot_id=b2 -> 새 세션" in lines[2] and lines[2].endswith("epoch 2")
+
+
+# ---- 브리지 기본 실행의 로그 설정 (C-08 Codex 검토) ----
+@pytest.fixture
+def clean_bridge_logger():
+    import logging
+    lg = logging.getLogger("service_bridge")
+    saved = (list(lg.handlers), lg.level, lg.propagate)
+    lg.handlers[:] = []
+    lg.setLevel(logging.NOTSET)
+    yield lg
+    lg.handlers[:], lg.level, lg.propagate = saved[0], saved[1], saved[2]
+
+
+def test_main_logging_emits_hello_info_without_raising_level(pool, clean_bridge_logger,
+                                                              monkeypatch):
+    import io
+    import logging
+    import logging.config
+    import uvicorn.config
+    from service_bridge.main import _setup_logging
+    # 시험 환경(launch 플러그인)은 로거를 propagate=False로 만든다. 실제 브리지 프로세스에서는
+    # 켜져 있으므로 그 상태로 맞춰 둔다
+    monkeypatch.setattr(logging.getLogger("service_bridge.core.hello"), "propagate", True)
+    monkeypatch.setattr(logging.getLogger(), "level", logging.WARNING)  # 기본 실행의 루트 수준
+    _setup_logging()
+    # uvicorn.Config 기본 설정(dictConfig)을 적용해도 그대로여야 한다
+    logging.config.dictConfig(uvicorn.config.LOGGING_CONFIG)
+    _setup_logging()  # 두 번 불러도 핸들러는 하나
+    assert len(clean_bridge_logger.handlers) == 1
+    assert clean_bridge_logger.propagate is False
+    buf = io.StringIO()
+    clean_bridge_logger.handlers[0].setStream(buf)
+    apply_hello(pool, HelloIn("fleet", "b1"), D())
+    out = buf.getvalue()
+    assert "Hello 받음: fleet boot_id=b1" in out and "[INFO]" in out
