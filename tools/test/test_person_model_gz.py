@@ -1,6 +1,7 @@
 """사람 모형 Gazebo 판 도구: 칸 목록, 판정(가짜 기록), 실행 스크립트 --dry-run."""
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -471,20 +472,63 @@ def test_the_trials_override_refuses_zero_and_junk(n):
     assert out.returncode == 2
 
 
-# ---- 검토 뒤 더함: gz 호출 동안에도 판 노드가 받기를 계속한다 ----
-def test_a_slow_gz_call_keeps_the_node_spinning():
+# ---- 12-10 20:24 다섯째 시도 뒤 더함: gz 요청이 GIL을 쥔 채 기다려 판 노드 전체가 멈춤 ----
+def _beats_during(hb_beats, w, d):
+    got = [b for b in hb_beats if w <= b <= w + d]
+    return len(got), max((b - a for a, b in zip(got, got[1:])), default=math.inf)
+
+
+def _call_with_heartbeat(client, timeout_ms, req=None):
     import time as _t
     import person_run as pr
-    ticks = []
-    out = pr.call_while(lambda: (_t.sleep(0.3), 7)[1], lambda: (ticks.append(1), _t.sleep(0.01)))
-    assert out == 7
-    assert len(ticks) >= 10  # 기다리는 동안 spin이 돈다
+    from gz.msgs10.boolean_pb2 import Boolean
+    from gz.msgs10.pose_v_pb2 import Pose_V
+    beats, ticks = [], []
+    hb = pr.Heartbeat(lambda: beats.append(_t.monotonic()), period_s=0.05)
+    hb.start()
+    w = _t.monotonic()
+    ok, rep = client.request("/world/nope_person_test/set_pose_vector", req or Pose_V(), Boolean,
+                             timeout_ms, idle=lambda: (ticks.append(_t.monotonic()), _t.sleep(0.01)))
+    d = _t.monotonic() - w
+    hb.stop()
+    return ok, rep, d, _beats_during(beats, w, d), _beats_during(ticks, w, d)
 
 
-def test_a_failing_gz_call_raises_on_the_caller():
-    import person_run as pr
+def test_a_gz_call_held_for_2_s_keeps_heartbeat_and_spin_going():
+    import fake_gz_helper
+    import gz_helper
+    client = gz_helper.GzClient(target=fake_gz_helper.hold, args=(2.0,))
+    try:
+        ok, rep, d, (n_beat, gap_beat), (n_tick, gap_tick) = _call_with_heartbeat(client, 3000)
+    finally:
+        client.close()
+    assert ok and rep.data and d >= 1.9
+    assert n_beat >= 30 and gap_beat < 0.2   # heartbeat 0.05 s 주기가 끊기지 않는다
+    assert n_tick >= 100 and gap_tick < 0.2  # 받기(spin)도 계속 돈다
 
-    def boom():
-        raise RuntimeError("gz")
-    with pytest.raises(RuntimeError):
-        pr.call_while(boom, lambda: None)
+
+def test_the_real_gz_binding_holding_the_gil_stays_in_the_helper(monkeypatch):
+    import gz_helper
+    monkeypatch.setenv("GZ_PARTITION", f"person_gz_test_{os.getpid()}")
+    monkeypatch.setenv("GZ_IP", "127.0.0.1")
+    client = gz_helper.GzClient()
+    try:  # 없는 서비스: 실제 바인딩이 GIL을 쥔 채 1.5 s를 다 기다린다
+        ok, _, d, (n_beat, gap_beat), (n_tick, gap_tick) = _call_with_heartbeat(client, 1500)
+    finally:
+        client.close()
+    assert not ok and d >= 1.4
+    assert n_beat >= 20 and gap_beat < 0.2
+    assert n_tick >= 70 and gap_tick < 0.2
+
+
+def test_a_mute_helper_is_replaced_and_the_call_fails():
+    import fake_gz_helper
+    import gz_helper
+    client = gz_helper.GzClient(target=fake_gz_helper.mute)
+    try:
+        first = client.pid
+        ok, _, d, _, (n_tick, _) = _call_with_heartbeat(client, 200)
+        assert not ok and d < 6.0 and n_tick > 50
+        assert client.pid != first and client.alive()
+    finally:
+        client.close()

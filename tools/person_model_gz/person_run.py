@@ -20,6 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "nav_bench")]
+import gz_helper  # noqa: E402
 import movers as mv  # noqa: E402
 import person_cells as cl  # noqa: E402
 import person_judge as pj  # noqa: E402
@@ -83,26 +84,6 @@ class Heartbeat:
     def stop(self):
         self._stop.set()
         self._thread.join(timeout=2.0)
-
-
-def call_while(call, idle):
-    """call을 따로 된 스레드에서 부르고, 끝날 때까지 idle을 되풀이한다(판 노드 spin).
-    gz 서비스 응답이 늦어도 상태 · cmd · 시계 받기가 멈추지 않게 한다. 예외는 부른 쪽으로 넘긴다."""
-    box = {}
-
-    def run():
-        try:
-            box["out"] = call()
-        except BaseException as error:  # noqa: BLE001  부른 쪽에서 다시 던진다
-            box["error"] = error
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    while thread.is_alive():
-        idle()
-    thread.join()
-    if "error" in box:
-        raise box["error"]
-    return box["out"]
 
 
 def wall_limit(sim_s: float) -> float:
@@ -171,6 +152,7 @@ def main(argv=None) -> int:
         run.vision(True)
         run.remove_object()
         run.heartbeat.stop()
+        run.gzc.close()
         run.destroy_node()
         rclpy.try_shutdown()
 
@@ -249,7 +231,8 @@ def _runner_class():
                                               f"clear_entirely_{c}_costmap")
                            for c in ("global", "local")]
             self.params_cli = self.create_client(GetParameters, f"/{ns}/pode_fsm/get_parameters")
-            self.gz = GzNode()
+            self.gz = GzNode()  # 구독만. 서비스 호출은 도우미 프로세스(gz_helper)
+            self.gzc = gz_helper.GzClient()
             self.gz.subscribe(Pose_V, f"/world/{self.world}/dynamic_pose/info", self._on_gz_pose)
             self._msgs = dict(Boolean=Boolean, EntityFactory=EntityFactory, Entity=Entity,
                               Pose_V=Pose_V, MoveTo=MoveTo, Pose2D=Pose2D, Pose=Pose,
@@ -266,6 +249,13 @@ def _runner_class():
             end, wall = self.now() + sim_s, time.monotonic() + wall_limit(sim_s)
             while rclpy_ok() and self.now() < end and time.monotonic() < wall:
                 self.spin(TICK_S)
+
+        def _idle(self):
+            import rclpy
+            if rclpy_ok():
+                rclpy.spin_once(self, timeout_sec=0.01)
+            else:  # 끝낼 때(rclpy가 먼저 닫힘)의 정리 호출
+                time.sleep(0.01)
 
         def spin(self, timeout):
             import rclpy
@@ -324,13 +314,10 @@ def _runner_class():
 
         # ---- 물체 ----
         def gz_call(self, service, req, req_t, timeout_ms=3000):
-            import rclpy
             w = time.monotonic()
-            # 응답을 기다리는 동안에도 받기를 계속한다(장면 루프는 콜백 밖이라 다시 spin해도 된다)
-            ok, rep = call_while(
-                lambda: self.gz.request(f"/world/{self.world}/{service}", req, req_t,
-                                        self._msgs["Boolean"], timeout_ms),
-                lambda: rclpy.spin_once(self, timeout_sec=0.01))
+            # 도우미 응답을 기다리는 동안에도 받기를 계속한다(장면 루프는 콜백 밖이라 다시 spin해도 된다)
+            ok, rep = self.gzc.request(f"/world/{self.world}/{service}", req,
+                                       self._msgs["Boolean"], timeout_ms, idle=self._idle)
             if self.rec is not None:  # 판 안 호출은 걸린 시간을 남긴다(원인 기록)
                 self.rec["events"].setdefault("gz_calls", []).append(
                     [self.now(), service, bool(ok and rep.data),
@@ -634,6 +621,9 @@ def _runner_class():
             base = pj.base_mean_of(pj.load_cell(self.out.parent / cl.base_cell_id(self.cell.ctl))) \
                 if (self.out.parent / cl.base_cell_id(self.cell.ctl)).is_dir() else None
             prior = pj.prior_verdicts(self.out.parent, self.cell.id, base)
+            why = pj.early_stop([], 0, (), prior)  # 앞 시도만으로 이미 멈출 때는 한 판도 안 돈다
+            if why:
+                return pj.record_early_stop(self.out, why)
             verdicts, dropped, discards, k = [], [], 0, 0
             while len(verdicts) < want:
                 rec = self.trial(k, params)
@@ -650,11 +640,7 @@ def _runner_class():
                                        f"failed {pj.failed(v) if v else 'discarded'}")
                 why = pj.early_stop(verdicts, discards, dropped, prior)
                 if why:
-                    load = Path("/proc/loadavg").read_text().strip()
-                    (self.out / "EARLY_STOP").write_text(f"{why}\nloadavg {load}\n",
-                                                         encoding="utf-8")
-                    print(f"{self.cell.id}: early stop: {why}", flush=True)
-                    return 6 if why.startswith(pj.SAME_TWICE) else 3
+                    return pj.record_early_stop(self.out, why)
             print(f"{self.cell.id}: {len(verdicts)} trials, {discards} discarded", flush=True)
             return 0
 
