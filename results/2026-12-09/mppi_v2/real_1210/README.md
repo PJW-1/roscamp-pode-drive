@@ -1,0 +1,35 @@
+# 12-10 실물 MPPI(A3f) 멈칫 나누기 (판정 밖, 사용자 지시 12-10 20:3x)
+
+실물 판정 판 두 개(`1210_navfn_a3f_abba`, `1210_navfn_a3f_once`)의 bag · 구간 CSV · launch 로그 · CPU 기록을 읽기만 해서 셌다. 실물 기록 폴더(`~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real`, 브랜치 `exp/mppi-a3-real-2026-12-10` f285bdd0)는 고치지 않았다. 결론과 해석은 `docs/mppi_summary_2026-12-10.md`에 있다.
+
+## 파일
+
+- `stall_split.py`: 나누는 도구. `stall_split.md` · `stall_split.json`을 쓴다.
+- `cell_summary_f285bdd0.py`: 실물 판 요약 도구 사본(f285bdd0 그대로). 구간 창 · 넘김 · 지나침 · turn_s · 자세 계산을 이 사본에서 그대로 부른다.
+- `test_stall_split.py`: 단위 시험(`python3 -m pytest -q test_stall_split.py`).
+
+## 정의 (12-02 실물 분석 `rotshim_timeline.py`와 같음)
+
+- 명령 가르기: cmd_vel 바로 앞 15 ms 안에 MPPI `compute_ms`가 있으면 mppi, 아니고 v = 0 · w ≠ 0이면 rot, v = w = 0이면 zero. 실물 Nav2에는 velocity smoother가 없어서 MPPI 구간의 rot는 RotationShim이 낸 명령이다. RPP(`FollowPathGoal`)는 RotationShim 없이 RPP 혼자 돌고(`pode_avoidance/params/avoidance.yaml`), RPP 구간의 rot는 RPP 자신의 제자리 회전이다.
+- (a) 회전 조각(0.15 s 안 간격으로 이음)의 분류: 시작 때 goal까지 0.10 m 안이면 goal 방향, 아니고 시작 전 0.3 s 안에 `plan_kept`가 왔으면 새 경로(구간 첫 경로면 첫, 아니면 중간), 나머지는 그 밖이다. 각도는 그 경로와 도착 + 0.05 s 자세로 다시 잰 shim 각도다.
+- (b) 후진: v < −0.005 m/s 명령을 이은 조각이다. v < 0인 명령 수도 따로 센다. 카트까지 거리는 발자국 다각형과 카트 상자(`cell_summary` 방식) 사이 거리이고, scan 최소 거리는 벽 · 장애물 · 카트를 가리지 않은 가장 가까운 점이다.
+- (c) 주기 놓침: launch 로그의 `controller_server ... Control loop missed its desired rate` 줄이다. CPU는 그 초의 보드 CPU다. CPU 기록 시각 0은 녹화기 `Recording...` + 1.0 s로 추정했다(±2 s 안팎: 두 판 모두 container가 CPU 기록에 처음 나온 초와 container 첫 launch 줄 사이가 10.3 · 10.4 s로 같았다).
+- MPPI가 몰 때 머리 방향 차이: mppi 명령(v ≥ 0.05, goal 0.15 m 밖)마다 최근 `plan_kept`와 그 시각 자세로 잰 shim 각도의 크기다.
+- 지나침: `cell_summary.leg_overshoots` 그대로다(판정 정의). 표의 "참고 정의"는 판정에 쓰지 않는 비교값이다. 경로 첫 점 기준 표본점 대신, 로봇에 가장 가까운 경로 점에서 경로를 따라 0.15 m 앞 점을 쓴다.
+
+## 다시 돌리기 · A3g와 나란히
+
+```bash
+source /opt/ros/jazzy/setup.bash
+R=~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real
+cd ~/ros2camp/wt/mppi-v2-1209/results/2026-12-09/mppi_v2/real_1210
+python3 stall_split.py --root $R \
+  --run 1210_navfn_a3f_abba robot/launch_195107.log \
+  --run 1210_navfn_a3f_once robot/launch_200809.log \
+  --out .
+# A3g 판이 오면 같은 호출에 줄을 더한다(세 번째 값 = controller 이름, 표는 controller별 줄로 나뉨)
+#   --run <A3g TAG> robot/launch_<시각>.log FollowPathMPPI_G_settle_A3_e_f_g --out a3g
+```
+
+- 구간 CSV(`runs/legs_<TAG>.csv`)의 줄 수와 bag의 goal 수가 다르면 `cell_summary.map_legs`가 멈춘다(짝짓지 않음).
+- launch 로그는 판마다 실물 세션 `runs/launch_<TAG>_navfn.txt`에 적힌 경로의 것을 쓴다.
