@@ -143,7 +143,7 @@ def test_a_stop_without_by_lidar_fails_g11a_only():
 def test_a_missing_field_is_g0_only():
     rec = make()
     del rec["truth"]
-    assert pj.judge_trial(rec) == {"G0": [False, "missing truth"]}
+    assert pj.judge_trial(rec) == {"G0": [False, "missing truth"], "contact": [None, False]}
 
 
 def test_a_nav_goal_leg_without_plans_is_g0():
@@ -307,3 +307,32 @@ def test_missing_cells_fail_the_whole_judgement_unless_partial(tmp_path):
     assert "base_nav_rpp" in result["missing"] and len(result["missing"]) == 25
     assert pj.main([str(tmp_path)]) == 1
     assert pj.main([str(tmp_path), "--partial"]) == 0
+
+
+# ---- 검토 2회차 뒤 더함: G0 판의 접촉, 참고 칸의 G0, 음수 PID ----
+def test_a_contact_in_a_trial_that_is_also_g0_still_stops_the_cell():
+    rec = make(detour_y=0.44)
+    rec["scene_errors"] = 1
+    v = pj.judge_trial(rec, BASE_MEAN)
+    assert pj.failed(v) == ["G0"]
+    assert pj.early_stop([v], 0) == "contact"
+    assert pj.early_stop([], 1, [v]) == "contact"
+
+
+def test_a_contact_in_the_reference_cell_stops_it():
+    rec = make("ref_off", detour_y=0.44)
+    assert pj.early_stop([pj.judge_trial(rec, BASE_MEAN)], 0) == "contact"
+
+
+def test_a_g0_trial_fails_the_reference_cell():
+    good = [make("ref_off") for _ in range(3)]
+    assert pj.judge_cell("ref_off_rpp", good, BASE_MEAN)["pass"] is None
+    bad = [make("ref_off") for _ in range(3)]
+    bad[1]["start_ok"] = False
+    assert pj.judge_cell("ref_off_rpp", bad, BASE_MEAN)["pass"] is False
+
+
+def test_a_negative_pid_count_fails_g10():
+    rec = make("v_cut", cut=True)
+    rec["events"]["vision_cut_pids"] = -1
+    assert failed(rec) == {"G10"}
