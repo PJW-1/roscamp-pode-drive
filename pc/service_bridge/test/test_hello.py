@@ -117,6 +117,8 @@ def test_main_logging_emits_hello_info_without_raising_level(pool, clean_bridge_
     import logging
     import logging.config
     import uvicorn.config
+    # main.py가 rclpy를 불러오므로 ROS 없는 CI pytest 작업에서는 건너뜀(ros 작업의 colcon test에서 돎)
+    pytest.importorskip("rclpy")
     from service_bridge.main import _setup_logging
     # 시험 환경(launch 플러그인)은 로거를 propagate=False로 만든다. 실제 브리지 프로세스에서는
     # 켜져 있으므로 그 상태로 맞춰 둔다
