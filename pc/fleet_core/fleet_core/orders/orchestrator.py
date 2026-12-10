@@ -68,6 +68,7 @@ from fleet_core.common.commands import (
     ReportTripCmd,
     RobotFaultCmd,
 )
+from fleet_core.orders.recovery import OrderRecovery, _count, _DetachedHold
 
 # ---- 다른 모듈이 가져다 쓰는 상태 이름 ----
 FILLING = "FILLING"
@@ -111,6 +112,9 @@ class _Bound:
     forced: bool = False
     # 지금 담기 목표로 팔에 요청한 품목별 수(_remaining 값). RECOGNITION_SHORT 사건의 need에 쓴다.
     asked_items: dict[str, int] = field(default_factory=dict)
+    # 담기 결과(ArmFillResult)의 쥐고 있던 상품(행방을 모름), 품목별 누적. 보고에는 싣지 않고
+    # 담은 수 판단(_count(placed, progress, uncertain) > 0)에만 쓴다(설계 5-1).
+    uncertain: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -140,7 +144,7 @@ class _RobotRecord:
     held: str = ""  # 팔 고장으로 붙잡혔으면 "ARM_FAULT"
 
 
-class OrderOrchestrator:
+class OrderOrchestrator(OrderRecovery):
     def __init__(self, stations, params, robots, clock):
         """FleetManager가 시작할 때 한 번 만든다.
 
@@ -165,7 +169,10 @@ class OrderOrchestrator:
         # 설계 4.1: 로봇별 기록. 예전 `_bound`(로봇 -> OrderRecord)는 `_robots[...].order`로 옮겼다.
         self._robots = {name: _RobotRecord() for name in robots}
         self._final = set()  # 최종 보고(SHIPPED/PARTIAL/CANCELED)를 낸 주문 id
-        self._holds = {}  # 보류 주문 id -> (로봇, 사유)
+        self._holds = {}  # 로봇에 묶인 보류: 주문 id -> (로봇, 사유)
+        # 로봇에서 떨어진 보류(설계 5-1): 주문 id -> _DetachedHold(품목별 주문 · 담은 · 뺀 · uncertain 수).
+        # 치움(on_robot_removed)이 담은 것이 있는 주문을 Pode에서 떼며 넣는다.
+        self._detached = {}
         # 재배정 대기(C-04, H-6): 로봇에서 뗀 주문 id -> 떼어 낸 주문 기록(items · placed 그대로).
         # 끝나지 않은 주문이라 central 주문판에 남으므로 _waiting_orders에서 따로 뺀다. 메모리에만
         # 있어 fleet을 다시 켜면 사라진다(되살리기는 RQ-F1).
@@ -226,6 +233,7 @@ class OrderOrchestrator:
         on_board = {o.order_id for o in self._board}
         self._final &= on_board
         self._holds = {k: v for k, v in self._holds.items() if k in on_board}
+        self._detached = {k: v for k, v in self._detached.items() if k in on_board}
         self._parked = {k: v for k, v in self._parked.items() if k in on_board}
         self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in on_board}
         # ---- 설계 4.6: held 로봇의 주문이 빠지면 로봇의 주문만 비움 ----
@@ -361,6 +369,9 @@ class OrderOrchestrator:
             for item, n in report.placed.items():
                 b.placed[item] = b.placed.get(item, 0) + n
             b.progress = {}
+            # 쥐고 있던 상품은 담은 수 판단에만 더한다(설계 5-1). 보고 · missing에는 넣지 않는다.
+            for item, n in report.uncertain.items():
+                b.uncertain[item] = b.uncertain.get(item, 0) + n
             if report.success:
                 # pseudocode 4단계: 성공이면 못 담은 것을 확정한다(없으면 빈 dict라 전량 출고).
                 b.missing = self._remaining_of(b.items, b.placed)
@@ -404,9 +415,9 @@ class OrderOrchestrator:
             b = rec.order
             if b is not None:
                 # C-03: 인식 부족인데 하나도 못 담았으면 Pode를 붙잡아 두지 않고 재배정 대기로
-                # 보낸다(담은 합계 = placed + progress). 그 밖에는 Pode 작업대 대기다.
+                # 보낸다(담은 합계 = placed + progress + uncertain). 그 밖에는 Pode 작업대 대기다.
                 if (report.reason == "RECOGNITION_ERROR"
-                        and sum(b.placed.values()) + sum(b.progress.values()) == 0):
+                        and _count(b.placed, b.progress, b.uncertain) == 0):
                     self._park(report.robot, report.reason)
                 else:
                     self._report_trip(report.robot, TRIP_FILLING_PAUSE, report.reason)
@@ -502,7 +513,11 @@ class OrderOrchestrator:
         # pseudocode 5장: 보류 목록에 없으면 거절. 주문판이나 로봇에 있으면 NOT_HELD, 없으면 UNKNOWN.
         hold = self._holds.get(order_id)
         if hold is None:
-            known = (any(o.order_id == order_id for o in self._board)
+            if order_id in self._detached:
+                # 로봇에서 떨어진 보류(치움): 보고만 내는 버튼 길은 아직 없어 거절한다(설계 5-1).
+                return False, FORCE_ROBOT_FAULT
+            known = (order_id in self._detached
+                     or any(o.order_id == order_id for o in self._board)
                      or any(r.order is not None and r.order.order_id == order_id
                             for r in self._robots.values()))
             return False, FORCE_NOT_HELD if known else FORCE_UNKNOWN_ORDER
@@ -661,7 +676,7 @@ class OrderOrchestrator:
         b = self._robots[robot].order
         if abort:
             b.aborted = True
-        elif sum(b.placed.values()) >= 1:
+        elif _count(b.placed, b.progress, b.uncertain) >= 1:
             b.forced = True
         else:
             self._park(robot)
@@ -729,9 +744,13 @@ class OrderOrchestrator:
             for item, n in b.progress.items():
                 b.placed[item] = b.placed.get(item, 0) + n
             b.progress = {}
-            if sum(b.placed.values()) > 0:
-                # 2. 담은 것이 있으면 보류(ROBOT_FAULT)로 보고하고 주문을 비운다. 다시 배정하지 않는다.
-                self._holds[b.order_id] = (robot, HOLD_ROBOT_FAULT)
+            if _count(b.placed, b.uncertain) > 0:
+                # 2. 담은 것(쥐고 있던 상품 포함)이 있으면 보류(ROBOT_FAULT)로 보고하고 주문을 비운다.
+                # 다시 배정하지 않는다. 로봇에서 떨어진 보류라 수량과 함께 _detached에 둔다(설계 5-1).
+                self._holds.pop(b.order_id, None)
+                self._detached[b.order_id] = _DetachedHold(
+                    robot, HOLD_ROBOT_FAULT, dict(b.items), dict(b.placed), dict(b.missing),
+                    dict(b.uncertain))
                 self._out.append(ReportOrderCmd(
                     b.order_id, robot, HELD, dict(b.placed),
                     self._remaining_of(b.items, b.placed), "robot cleared", HOLD_ROBOT_FAULT))
@@ -968,7 +987,7 @@ class OrderOrchestrator:
         b = rec.order
         self._out.append(ArmResetCmd(robot))
         b.missing = self._remaining_of(b.items, b.placed)
-        if sum(b.placed.values()) == 0:
+        if _count(b.placed, b.uncertain) == 0:
             # 하나도 못 담음(담은 합계 0. {"A": 0}처럼 0으로 실려 온 품목이 있어도 빈 바구니로
             # 판정): CANCELED는 최종 보고(7단계)라 최종 집합에 넣고 보류 목록에서 빼며
             # 로봇의 주문과 held를 비운다. shipped는 올리지 않는다(내보낸 주문이 아님).
@@ -1044,7 +1063,8 @@ class OrderOrchestrator:
         bound = {r.order.order_id for r in self._robots.values() if r.order is not None}
         return [o for o in self._board
                 if o.order_id not in bound and o.order_id not in self._final
-                and o.order_id not in self._holds and o.order_id not in self._parked
+                and o.order_id not in self._holds and o.order_id not in self._detached
+                and o.order_id not in self._parked
                 and o.order_id not in self._over_capacity]
 
     def _match_calls(self) -> None:

@@ -48,7 +48,8 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 코어 전체로는 아래를 둔다.
 - 주문판 목록
 - 최종 보고(SHIPPED, PARTIAL, CANCELED)한 주문 id 집합
-- 보류 중인 주문: 주문 id → (로봇, 사유 `ROBOT_FAULT` 또는 `ARM_FAULT`)
+- 로봇에 묶인 보류(`_holds`): 주문 id → (로봇, 사유 `ARM_FAULT`). 주문은 로봇의 `order`에 그대로 묶여 있다.
+- 로봇에서 떨어진 보류(`_detached`): 주문 id → 원래 로봇, 사유(`ROBOT_FAULT`), 품목별 주문 · 담은 · 뺀 · `uncertain` 수(`orders/recovery.py`의 `_DetachedHold`). 로봇의 `order`에는 묶이지 않는다. 주문판에서 빠지면 지운다.
 - 용량 초과를 이미 알린 주문 id 집합
 - 열어 둔 WORK 호출 id 목록, 결과를 잃은 팔 작업 목록
 호출 id는 코어 안의 일련번호다.
@@ -62,7 +63,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
      - 그 밖에는 아무것도 하지 않는다. 다음 일은 교통 층이 열린 호출에 이 로봇을 고를 때 온다.
 2. 주문 묶음
    - `on_order_board(run_mode, orders)`: 주문판을 통째로 바꾼다.
-     - 최종 보고 집합, 보류 목록, 용량 초과 집합은 새 주문판에 있는 id만 남긴다.
+     - 최종 보고 집합, 보류 목록(로봇에 묶인 것 · 로봇에서 떨어진 것), 용량 초과 집합은 새 주문판에 있는 id만 남긴다.
      - held 로봇의 주문이 주문판에서 빠지면 로봇의 주문만 비운다. 로봇은 계속 붙잡혀 있고 운영자의 치움으로 풀린다.
      - 품목 수 합이 `basket_capacity`(4)보다 큰 주문은 배정하지 않는다. ReportOrder는 보내지 않는다.
        처음 넘을 때 `EventOut(WARN, ORDER_OVER_CAPACITY, "O-xxx: N items exceed the basket capacity of 4")`를 한 번 낸다.
@@ -85,13 +86,14 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
    - 남은 것 = items에서 placed와 missing을 뺀 것. 남은 것이 있으면 asked=`fill`, `ArmFillCmd(robot, WORK, 주문 id, 남은 것)`.
    - 진행 보고: 주문마다 첫 `ArmFillCmd`에서 `ReportTripCmd(FILLING)`을 한 번만 낸다(재요청에서는 다시 내지 않음). 담기 일시 중지는 `FILLING_PAUSE`, 찬 바구니를 싣고 출고로 갈 때는 `TRANSPORTING`을 낸다.
      `missing`은 실제로 못 담은 것(`order.missing`)만 싣고, 남은 상품을 `missing`으로 싣지 않는다.
+   - 담은 수 판단(담은 것이 있는지 · 0개인지)은 늘 담은 수 + `uncertain`(+ 아직 placed에 안 옮긴 진행 수)으로 센다(C-01 설계 5-1). 쥐고 있던 상품은 바구니에 있을 수 있어 0개로 보지 않는다.
    - 남은 것이 없으면 마무리: `ArmResetCmd(robot)`, missing = items - placed, 그다음
      - 하나도 못 담았으면 CANCELED 보고("nothing could be placed, missing ..."), stage `""`, `ReleaseCmd`.
      - 그 밖(다 담았거나 일부만 담았거나)이면 basket `FULL`, stage `""`, 5단계로 간다. 모자라도 늘 내보낸다.
        v2.4에는 `ship_partial`이 없다(팀 params의 `ship_partial`을 지울지는 주문 담당이 정한다).
    - 팔 답(`on_arm_report`):
      - ArmDeclined: asked를 비운다. 다음 `step`에서 다시 묻는다.
-     - ArmFillResult: asked를 비우고 placed에 더한다. 격리된 로봇이면 5절 "격리 뒤 판단"으로 간다.
+     - ArmFillResult: asked를 비우고 placed에 더한다. `uncertain`(쥐고 있던 상품)은 주문의 `uncertain`에 품목별로 더한다(보고에는 싣지 않음). 격리된 로봇이면 5절 "격리 뒤 판단"으로 간다.
        성공이면 missing = items - placed. 실패면 `ArmFailedCmd(robot)`.
        횟수 세기와 `arm_retry_wait_s` 대기는 ArmJobs가 한다. `move_retry_limit`을 넘거나 답이 없으면 ArmJobs가 ArmFault를 보낸다(5절).
 5. OUTBOUND로 이동
@@ -135,8 +137,8 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 - 로봇 치움 `on_robot_removed(robot)` (운영자의 구역 풀기가 받아들여졌을 때):
   1. 격리 표시를 지운다. asked가 있으면 `ArmDropCmd(robot, False, 주문 id, bound)`를 내고 asked를 비운다.
      기다리던 팔 작업은 버리고, 그때까지 담은 것으로 판단한다.
-  2. 주문이 묶여 있고 담은 것이 있으면 HELD(`ROBOT_FAULT`, "robot cleared") 보고를 하고 로봇의 주문을 비운다. 다시 배정하지 않는다.
-  3. 주문이 묶여 있고 담은 것이 없으면 `EventOut(INFO, ORDER_REQUEUED, ...)`을 내고 주문을 놓는다. 대기 주문으로 돌아간다.
+  2. 주문이 묶여 있고 담은 것 + `uncertain`이 있으면 HELD(`ROBOT_FAULT`, "robot cleared") 보고를 하고 로봇의 주문을 비운다. 다시 배정하지 않는다. 주문은 로봇에서 떨어진 보류(`_detached`)로 품목별 수와 함께 남긴다(로봇에 묶인 보류 `_holds`에서는 뺀다).
+  3. 주문이 묶여 있고 담은 것 + `uncertain`이 없으면 `EventOut(INFO, ORDER_REQUEUED, ...)`을 내고 주문을 놓는다. 대기 주문으로 돌아간다.
   4. held, stage `""`, outbound_goal과 OUTBOUND 실패 기록을 지우고 열린 호출을 다시 맞춘다. basket은 그대로 둔다.
 - 격리 `on_robot_isolated(robot, reason)` (교통 층이 주행 고장이나 무응답으로 격리하면 온다. 팔 고장으로는 오지 않는다):
   1. isolated에 이유를 적는다.
@@ -160,6 +162,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 아니면 held = `ARM_FAULT`. 주문이 있으면 HELD(`ARM_FAULT`, reason) 보고를 한다. 주문은 로봇에 묶인 채로 둔다.
   - 출고 보고 뒤 빈 바구니를 넣다가 고장 나면 주문이 없으므로 Pode만 붙잡는다.
 - 강제 출고 `on_force_ship(order_id) -> (accepted, reason)` (운영자가 `/fleet/force_ship`을 부르면 manager를 거쳐 온다):
+  - 로봇에서 떨어진 보류(`_detached`)는 아직 `ROBOT_FAULT`(`NOT_READY`)로 거절한다(보고만 내는 버튼 길은 C-01 설계 5-1).
   - 보류 목록에 없으면 거절. 주문판이나 로봇에 있는 주문이면 `NOT_HELD`, 없으면 `UNKNOWN_ORDER`.
   - 사유가 `ROBOT_FAULT`면 `ROBOT_FAULT`로 거절한다.
   - 로봇이 격리됐거나, held가 아니거나, 그 주문이 더는 로봇에 없거나, stage가 FILLING·SWAPPING이 아니면 `NOT_HELD`로 거절한다.

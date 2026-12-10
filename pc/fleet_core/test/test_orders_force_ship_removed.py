@@ -159,7 +159,9 @@ def test_removed_held_robot_clears_the_hold():
     assert o._robots["r1"].held == ""
     assert any(isinstance(c, ReportOrderCmd) and c.status == HELD
                and c.hold_reason == "ROBOT_FAULT" for c in out)
-    assert o._holds["T-1"] == ("r1", "ROBOT_FAULT")
+    h = o._detached["T-1"]
+    assert (h.robot, h.reason, h.placed) == ("r1", "ROBOT_FAULT", {"A": 1})
+    assert "T-1" not in o._holds
 
 
 def test_removed_robot_late_fill_result_is_ignored():
