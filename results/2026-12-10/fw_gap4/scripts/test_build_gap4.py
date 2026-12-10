@@ -44,7 +44,7 @@ def _head() -> str:
 
 @pytest.mark.skipif(not Path("/opt/ros/jazzy/setup.bash").exists(), reason="ROS 2 Jazzy 없음")
 def test_failed_build_leaves_no_record(tmp_path):
-    rc, b = _run(tmp_path, colcon_rc=1, before="0" * 40 + "\n")
+    rc, b = _run(tmp_path, colcon_rc=1, before=_head() + "\n")
     assert rc != 0
     assert (tmp_path / "fake_colcon_ran").exists()
     assert not (b / "built_commit.txt").exists()
@@ -70,3 +70,10 @@ def test_successful_build_records_head(tmp_path):
                             check=True).stdout
     assert (b / "built_dirty.txt").read_text(encoding="utf-8") == status
     assert not list(b.glob("*.tmp"))
+
+
+def test_chain_runs_the_repo_build_script():
+    """사슬은 복사본($B/build.sh)이 아니라 저장소의 build_gap4.sh를 돌린다(복사본이 낡아도 고침이 빠지지 않게)."""
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    assert '"$HERE/build_gap4.sh"' in chain
+    assert "$B/build.sh" not in chain

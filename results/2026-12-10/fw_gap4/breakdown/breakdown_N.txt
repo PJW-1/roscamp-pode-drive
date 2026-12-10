@@ -15,7 +15,7 @@ by wall:
   E          n  45  below  35  above   0  below share 78%
   S          n 222  below   0  above   4  below share 0%
   W          n  60  below   0  above   0  below share 0%
-total n 327, below 35, above 4
+total n 327, below 35, above 4, nonfinite 0
 episodes (band, run, leg, t s, s m / leg m, pos, corner, wall, n, lidar min, truth min, err range mm, shift mm, w range):
   above 2_N edge 2 t 3.8-3.9 s 0.14/0.62 start corner=False wall=S n=4 lidar 51.3 truth 48.1 err 19.7..21.5 shift 18.3..18.84 w 0.219..0.265
   below 2_N edge 2 t 7.9-8.4 s 0.47/0.62 middle corner=True wall=E n=10 lidar 31.6 truth 32.0 err 5.7..10.2 shift 0.0..5.61 w 0.48..0.484

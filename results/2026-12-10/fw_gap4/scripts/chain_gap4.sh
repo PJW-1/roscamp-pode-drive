@@ -19,7 +19,8 @@ L=${L:-$HOME/gz_runs/fw_gap4_1210_unit_$REV}
 HR=${HR:-$HOME/gz_runs/fw_gap4_1210_headless_$REV}
 echo "rev $REV unit $L headless $HR"
 step "build"
-bash "$B/build.sh" || { echo "build failed; stop"; exit 1; }
+# 저장소의 빌드 스크립트를 그대로 돌린다(B에 복사한 낡은 사본을 쓰지 않게)
+W="$W" B="$B" bash "$HERE/build_gap4.sh" || { echo "build failed; stop"; exit 1; }
 step "unit tests"
 mkdir -p "$L"
 (

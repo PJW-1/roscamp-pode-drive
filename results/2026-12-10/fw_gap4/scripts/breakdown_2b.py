@@ -129,10 +129,12 @@ def summarize(rows: list[dict]) -> str:
         for g, rs in sorted(groups.items(), key=lambda kv: str(kv[0])):
             b = [r for r in rs if r["band"] == "below"]
             a = [r for r in rs if r["band"] == "above"]
+            nf = sum(r["band"] == "nonfinite" for r in rs)
             lines.append(f"  {str(g):10s} n {len(rs):3d}  below {len(b):3d}  above {len(a):3d}  "
-                         f"below share {len(b) / len(rs):.0%}")
+                         f"below share {len(b) / len(rs):.0%}" + (f"  nonfinite {nf}" if nf else ""))
     lines.append(f"total n {n}, below {sum(r['band'] == 'below' for r in rows)}, "
-                 f"above {sum(r['band'] == 'above' for r in rows)}")
+                 f"above {sum(r['band'] == 'above' for r in rows)}, "
+                 f"nonfinite {sum(r['band'] == 'nonfinite' for r in rows)}")
     return "\n".join(lines)
 
 

@@ -25,7 +25,7 @@ git fetch origin
 git worktree add ~/ros2camp/wt/fw-gap4-1210 exp/fw-gap4-2026-12-10   # 이미 있으면 그 작업 트리에서 git pull --ff-only
 ```
 
-- 작업 트리는 `~/ros2camp/wt/fw-gap4-1210`에 두는 것이 가장 쉽다(빌드 스크립트 기본값, 아래 명령도 이 경로를 쓴다). 다른 자리에 두면 아래 명령의 경로를 모두 그 자리로 바꾸고, 사슬을 부르기 전에 같은 셸에서 `export W=<작업 트리>`를 한다. 내보내지 않으면 빌드 스크립트는 기본 경로를 빌드한다.
+- 아래 명령은 작업 트리를 `~/ros2camp/wt/fw-gap4-1210`에 둔다고 보고 쓴 것이다. 다른 자리에 두면 명령의 경로를 그 자리로 바꾼다. 사슬은 자기가 들어 있는 작업 트리를 빌드 스크립트에 `W`로 넘긴다. 빌드 스크립트를 사슬 없이 따로 부를 때만 `W=<작업 트리>`를 준다(주지 않으면 `~/ros2camp/wt/fw-gap4-1210`).
 
 ### 2. 있어야 하는 것
 
@@ -37,10 +37,9 @@ git worktree add ~/ros2camp/wt/fw-gap4-1210 exp/fw-gap4-2026-12-10   # 이미 �
 
 ```bash
 mkdir -p ~/gg_build/fw-gap4-1210
-cp ~/ros2camp/wt/fw-gap4-1210/results/2026-12-10/fw_gap4/scripts/build_gap4.sh ~/gg_build/fw-gap4-1210/build.sh
 ```
 
-- 사슬이 `$B/build.sh`를 부른다(`B` 기본 `~/gg_build/fw-gap4-1210`). 빌드는 `fleet_gz_sim`, `pode_follow_wall`, `iponic_bringup`까지다. 빌드가 성공한 뒤에만 `built_commit.txt`(빌드를 시작할 때의 HEAD)와 `built_dirty.txt`를 남기고, 실패하면 두 기록을 지운다. 헤드리스 · 판 스크립트는 이 값이 HEAD가 아니거나 작업 트리가 깨끗하지 않았으면 시작하지 않는다.
+- 사슬이 저장소의 `scripts/build_gap4.sh`를 그대로 부른다(`B` 기본 `~/gg_build/fw-gap4-1210`, 빌드 폴더는 미리 있어야 한다). 학원 PC 때처럼 `$B/build.sh`로 복사하지 않는다. 빌드는 `fleet_gz_sim`, `pode_follow_wall`, `iponic_bringup`까지다. 빌드가 성공한 뒤에만 `built_commit.txt`(빌드를 시작할 때의 HEAD)와 `built_dirty.txt`를 남기고, 실패하면 두 기록을 지운다. 헤드리스 · 판 스크립트는 이 값이 HEAD가 아니거나 작업 트리가 깨끗하지 않았으면 시작하지 않는다.
 
 ### 4. 잠금과 도메인
 
