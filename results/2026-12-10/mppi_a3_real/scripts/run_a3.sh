@@ -32,6 +32,9 @@ case $CELLS in
   *) echo "bad CELLS: $CELLS (navfn|lattice|all|rpp_navfn|mppi_navfn|rpp_lattice|mppi_lattice)"; exit 2 ;;
 esac
 ORDER=${ORDER-seq}
+# START=O_OUT: 앞 판이 O_OUT에서 끝난 로봇을 그 자리(E-3에서 온 방향)에서 띄우고 자리 잡기 구간을 뺀다
+START=${START-P-1}
+[[ $START == P-1 || $START == O_OUT ]] || { echo "bad START: '$START' (P-1|O_OUT)"; exit 2; }
 [[ $ORDER == seq || $ORDER == abba ]] || { echo "bad ORDER: '$ORDER' (seq|abba)"; exit 2; }
 WAIT_GO=${WAIT_GO-0}
 [[ $WAIT_GO == [01] ]] || { echo "bad WAIT_GO: '$WAIT_GO' (0|1)"; exit 2; }
@@ -426,7 +429,12 @@ launch() {
   newest_launch "logs/launch_before_$L.log" || die "로봇의 지난 launch 로그를 읽지 못했다(ssh?)"
   launch_before[$L]=$newest
   cur_L=$L; launched_L+=("$L")
-  rs "${LAUNCH_ENV[$L]} ./start.sh $NS ${PX[P-1]} ${PY[P-1]} 1.5708 $SPEED" || die "start.sh 실패($L)"
+  local sx=${PX[P-1]} sy=${PY[P-1]} syaw=1.5708
+  if [ "$START" = O_OUT ] && [ -z "$prev" ]; then
+    sx=${PX[O_OUT]}; sy=${PY[O_OUT]}
+    syaw=$(awk -v a="${PY[O_OUT]}" -v b="${PY[E-3]}" -v c="${PX[O_OUT]}" -v d="${PX[E-3]}" 'BEGIN { printf "%.4f", atan2(a - b, c - d) }')
+  fi
+  rs "${LAUNCH_ENV[$L]} ./start.sh $NS $sx $sy $syaw $SPEED" || die "start.sh 실패($L)"
   if [ "$RVIZ" = 1 ] && [ "${#launched_L[@]}" = 1 ]; then
     if dry; then echo "[pc] RVIZ_MPPI=1 $REPO/tools/real_pode/rviz_pc.sh $NS &"
     else RVIZ_MPPI=1 setsid "$REPO/tools/real_pode/rviz_pc.sh" "$NS" > "$runs/rviz_$TAG.log" 2>&1 < /dev/null &
@@ -505,6 +513,7 @@ for L in "${LAUNCHES[@]}"; do
   launch "$L"
   [ -n "$prev" ] || wait_go
   first=1
+  [ "$START" = O_OUT ] && [ -z "$prev" ] && first=0
   here=()
   for ctl in "$RPP" "$BLK"; do
     if [ "$ctl" = "$RPP" ]; then cell=rpp_$L; else cell=mppi_$L; fi

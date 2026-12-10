@@ -783,3 +783,19 @@ def test_bad_temp_max_is_refused():
     for v in ("x", "80.5", "90", ""):
         run, _ = _dry(TEMP_MAX=v)
         assert run.returncode == 2 and "bad TEMP_MAX" in run.stdout, v
+
+
+# ---- START=O_OUT: 앞 판이 O_OUT에서 끝났으면 그 자리에서 띄우고 자리 잡기 구간을 뺀다(사용자 12-10 20시) ----
+def test_start_at_o_out_launches_there_and_skips_the_start_leg():
+    run, lines = _dry(START="O_OUT", CELLS="mppi_navfn", BLOCKS="1")
+    assert run.returncode == 0, run.stdout + run.stderr
+    starts = [ln for ln in lines if "./start.sh" in ln]
+    assert starts and all(" 0.18 0.62 2.4511 " in ln for ln in starts), starts
+    assert not any("start P-1 -> O_OUT" in ln for ln in lines)
+
+
+def test_default_start_stays_p1_and_bad_start_is_refused():
+    run, lines = _dry(CELLS="mppi_navfn", BLOCKS="1")
+    assert any(" 0.12 0.10 1.5708 " in ln for ln in lines if "./start.sh" in ln)
+    run, _ = _dry(START="Q2")
+    assert run.returncode == 2 and "bad START" in run.stdout
