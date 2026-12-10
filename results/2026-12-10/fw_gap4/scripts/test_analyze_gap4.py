@@ -175,3 +175,11 @@ def test_a_duplicated_new_run_does_not_count_twice():
 def test_no_runs_do_not_pass():
     out = G.judge([])
     assert not out["pass"] and out["items"]["runs"] is False and out["items"]["valid"] is False
+
+
+def test_live_parameter_values_are_read_from_ros2_param_get_output():
+    txt = "target_gap Double value is: 0.04 \nupdate_min_d Double value is: 0.05 \n"
+    assert G.param_value(txt, "target_gap") == 0.04
+    assert G.param_value(txt, "update_min_d") == 0.05
+    assert G.param_value("target_gap Parameter not set. \n", "target_gap") is None
+    assert G.param_value("", "target_gap") is None

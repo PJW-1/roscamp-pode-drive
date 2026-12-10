@@ -36,6 +36,7 @@ NEAR_READ_MIN = 0.0848  # 필터를 켜면 /pode3/scan에 range_min 이상 이 �
 RTF_MIN = 0.9
 N_RUNS = 5  # N 칸 유효 판 수(모자라면 못 채움)
 NS = "pode3"
+AMCL_UPDATE_MIN_D = 0.05  # 두 칸 모두 amcl 후보
 
 
 def _load(name: str, path: Path):
@@ -61,6 +62,12 @@ def protrusion(line_start, line_end, footprint):
     if nx * line_start[0] + ny * line_start[1] < 0:
         nx, ny = -nx, -ny
     return max(px * nx + py * ny for px, py in footprint)
+
+
+def param_value(txt: str, key: str):
+    """params_live.txt(줄마다 '<키> <ros2 param get 출력>')에서 실수 값. 없거나 못 읽었으면 None."""
+    m = re.search(rf"^{re.escape(key)} Double value is: ([-0-9.eE]+)", txt, re.M)
+    return float(m.group(1)) if m else None
 
 
 def ratio_in(values, lo, hi):
@@ -122,14 +129,15 @@ def analyze(run: Path) -> dict:
     res["timeout_s_in_meta"] = "launch exit 124" in meta
     summ = run / "summary.json"
     res["monitor_pass"] = json.loads(summ.read_text(encoding="utf-8")).get("pass") if summ.exists() else None
-    # 설정이 그 칸의 것인가: FollowWall이 띄울 때 찍는 목표 틈, 관제 설정 사본
-    log = (run / "launch.log").read_text(encoding="utf-8", errors="replace") if (run / "launch.log").exists() else ""
-    gaps_seen = sorted(set(re.findall(r"FollowWall: wrapping .*?\(gap ([0-9.]+), max correction", log)))
-    res["follow_wall_gap_seen"] = gaps_seen
+    # 설정이 그 칸의 것인가: 판 도중 ros2 param get으로 읽은 값(시뮬 nav2 로그엔 INFO가 안 남는다), 관제 설정 사본
+    live = (run / "params_live.txt").read_text(encoding="utf-8") if (run / "params_live.txt").exists() else ""
+    tg, um = param_value(live, "target_gap"), param_value(live, "update_min_d")
+    res["target_gap_live"], res["amcl_update_min_d_live"] = tg, um
     params = (run / "fleet_params.yaml").read_text(encoding="utf-8") if (run / "fleet_params.yaml").exists() else ""
     m = re.search(r"^clean_edge_gap_m:\s*([0-9.]+)", params, re.M)
     res["fleet_edge_gap_m"] = float(m.group(1)) if m else None
-    res["setting_ok"] = (gaps_seen == [f"{c['gap_m']:.3f}"] and res["fleet_edge_gap_m"] == c["gap_m"]
+    res["setting_ok"] = (tg is not None and math.isclose(tg, c["gap_m"]) and um is not None
+                         and math.isclose(um, AMCL_UPDATE_MIN_D) and res["fleet_edge_gap_m"] == c["gap_m"]
                          and "lidar_near_filter:=true" in meta)
 
     topics = ["/central/events", f"/{NS}/FollowWall/state", f"/{NS}/cmd_vel", f"/{NS}/sim/truth",

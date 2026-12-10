@@ -8,11 +8,12 @@ L=${L:-$HOME/gz_runs/fw_gap4_1210_unit}
 step() { echo "== $1 $(date -Is)"; }
 step "wait locks"
 exec 8> "$HOME/ros2camp/.heavy_run.lock" || exit 1
-flock 8
+flock 8 || { echo "heavy lock failed; stop"; exit 1; }
 exec 7> "$HOME/ros2camp/academy_1207_pm/gz.lock" || exit 1
-flock 7
+flock 7 || { echo "gz lock failed; stop"; exit 1; }
 step "locks held"
-[ -z "$(git -C "$W" status --porcelain)" ] || { echo "worktree dirty; stop"; exit 1; }
+st=$(git -C "$W" status --porcelain) || { echo "git status failed; stop"; exit 1; }
+[ -z "$st" ] || { echo "worktree dirty; stop"; exit 1; }
 step "build"
 bash "$B/build.sh" || { echo "build failed; stop"; exit 1; }
 step "unit tests"
@@ -30,6 +31,7 @@ mkdir -p "$L"
     > "$L/fleet_core.txt" 2>&1 || rc=1
   timeout 600 python3 -m pytest -q -p no:cacheprovider sim/fleet_gz_sim/test/test_lidar_near.py \
     sim/fleet_gz_sim/test/test_launch_wiring.py pode/pode_nav_config/test/test_nav_config.py \
+    pode/pode_nav_config/test/test_nav2_launch.py \
     tools/test/test_real_pode.py > "$L/sim_nav_tools.txt" 2>&1 || rc=1
   PYTHONPATH=$W/pc/fleet_core:$PYTHONPATH timeout 120 python3 -m pytest -q -p no:cacheprovider \
     results/2026-12-10/fw_gap4/scripts/test_analyze_gap4.py > "$L/tools.txt" 2>&1 || rc=1

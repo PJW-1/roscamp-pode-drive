@@ -122,7 +122,7 @@ HALL 바닥(진열대 밖, 1.434 m²)을 5 mm 평가 격자로 다시 쟀다(계
 | 5 | 접촉 | 참 자세 몸 발자국과 바깥 벽 · `sim_shelves`의 최소 틈(둘레 1 mm, 진열대 꼭짓점이 몸 안이면 0) | **모든 판(두 칸)** 0 mm 초과 |
 | 1 | 갇힘 | `fleet_record.jsonl`의 `CLEAN_STUCK` 수 | N 칸 판당 평균 ≤ O 칸 판당 평균 |
 | — | 바퀴 끝 | 모니터 PASS, `CLEAN_LAP_DONE` 상세에 `skipped []`, `CLEAN_EDGE_DONE` 상세 끝 `skipped []`, 가장자리 다리 4개를 보냄, `CLEAN_STUCK` 5번 이하 | 판마다 |
-| — | 판이 맞는가 | launch 기록의 FollowWall 목표 틈(O 0.030, N 0.040), 판 폴더 관제 설정의 `clean_edge_gap_m`, 필터 켬(`/pode3/scan_gz`가 있고 `/pode3/scan`에 0.05 이상 0.0848 미만 값이 없음), 메모리 멈춤 없음, 실시간 비 ≥ 0.9 | **모든 판(두 칸)** |
+| — | 판이 맞는가 | 판 도중 `ros2 param get`으로 읽은 `/pode3/controller_server` `FollowWall.target_gap`(O 0.030, N 0.040)과 `/pode3/amcl` `update_min_d`(두 칸 0.05, 시뮬 nav2 로그에는 INFO 줄이 남지 않아 값을 직접 읽는다), 판 폴더 관제 설정의 `clean_edge_gap_m`, 필터 켬(`/pode3/scan_gz`가 있고 `/pode3/scan`에 0.05 이상 0.0848 미만 값이 없음), 메모리 멈춤 없음, 실시간 비 ≥ 0.9 | **모든 판(두 칸)** |
 | — | 판 수 | 남긴 판 수 | N 칸 5판, O 칸 1판 이상 |
 
 - 표본 고르기 `pick`: O 0.12 m(옛 기준과 같음), N 0.13 m. 띠 바깥 끝(몸 중심 거리 0.096 · 0.106 m)보다 똑같이 0.024 m 더 본다. N에 0.12 m를 쓰면 띠 밖 표본을 덜 보게 되어 비율이 좋게 나온다.

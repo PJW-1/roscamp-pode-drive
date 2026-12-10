@@ -36,6 +36,9 @@ done
 
 if [ "${LOCKS_INHERITED:-0}" = 1 ]; then
   # 부른 쪽(chain_gap4.sh)이 fd 8 · 7로 두 잠금을 이미 쥐고 있다. 같은 열린 파일이라 -n이 바로 된다
+  # fd가 그 잠금 파일인지 먼저 본다(다른 파일이면 -n이 엉뚱한 잠금을 잡는다)
+  [ "$(readlink -f /proc/$$/fd/8)" = "$(readlink -f "$HEAVY")" ] && [ "$(readlink -f /proc/$$/fd/7)" = "$(readlink -f "$GZLOCK")" ] \
+    || { echo "LOCKS_INHERITED=1 but fd 8/7 are not $HEAVY / $GZLOCK"; exit 1; }
   { flock -n 8 && flock -n 7; } 2>/dev/null || { echo "LOCKS_INHERITED=1 but fd 8/7 do not hold the locks"; exit 1; }
 else
   exec 8> "$HEAVY" || exit 1
@@ -86,7 +89,7 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
   bpid=$!
   # 메모리 안전장치: 10 s마다 MemAvailable(MB)과 gz sim RSS 합(MB). 1500 MB 밑이면 판을 멈춘다
   echo "# t_s mem_available_mb gz_rss_mb load1" > "$out/mem.txt"
-  gpu_done=0
+  gpu_done=0; param_done=0
   while kill -0 $lpid 2>/dev/null; do
     avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
     rss=$(ps -eo rss,args | awk '/gz sim/ && !/awk/ {s+=$1} END {print int(s/1024)}')
@@ -94,6 +97,13 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
     echo "$el $avail $rss $(cut -d' ' -f1 /proc/loadavg)" >> "$out/mem.txt"
     # GPU를 쓰는지 한 번 남긴다(gz sim이 G 프로세스로 보여야 한다)
     if [ $gpu_done = 0 ] && [ $el -ge 60 ]; then nvidia-smi pmon -c 1 > "$out/gpu.txt" 2>&1; gpu_done=1; fi
+    # 그 칸의 설정이 실제로 들어갔는지: FollowWall 목표 틈과 AMCL update_min_d를 읽어 둔다(읽힐 때까지 10 s마다)
+    if [ $param_done = 0 ] && [ $el -ge 60 ]; then
+      tg=$(timeout 20 ros2 param get --no-daemon /pode3/controller_server FollowWall.target_gap 2>&1 | tr '\n' ' ')
+      um=$(timeout 20 ros2 param get --no-daemon /pode3/amcl update_min_d 2>&1 | tr '\n' ' ')
+      printf 'target_gap %s\nupdate_min_d %s\n' "$tg" "$um" > "$out/params_live.txt"
+      case "$tg" in *"Double value is"*) case "$um" in *"Double value is"*) param_done=1 ;; esac ;; esac
+    fi
     if [ "$avail" -lt 1500 ]; then
       echo "[$1] MEMSTOP MemAvailable ${avail} MB at ${el}s" | tee -a "$out/run_meta.txt"
       touch "$out/MEMSTOP"
@@ -114,11 +124,16 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
 
 # 판정 파일은 비어 있어도 만든다(첫 판부터 멈춰도 judge가 못 채움을 낸다)
 touch "$R/analysis.jsonl"
+finish() {  # $1 = 끝 코드. 어느 길로 끝나든 판정을 다시 쓴다
+  python3 "$HERE/analyze_gap4.py" judge "$R/analysis.jsonl" > "$R/judge.json" 2>> "$R/analyze.err"
+  echo "all done rc $1 $(date -Is)" | tee -a "$R/runs.txt"
+  exit "$1"
+}
 # 앞선 호출의 일찍 멈춤을 이어받는다: 접촉 등으로 모두 멈췄으면 새 판을 시작하지 않는다
 skip_o=0
-prev=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl")
+prev=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl") || { echo "cannot read $R/analysis.jsonl; stop"; finish 3; }
 case $prev in
-  all) echo "earlier runs stopped all (5.4); not starting new runs"; exit 3 ;;
+  all) echo "earlier runs stopped all (5.4); not starting new runs"; finish 3 ;;
   O) skip_o=1 ;;
 esac
 for n in "${picks[@]}"; do
@@ -130,7 +145,7 @@ for n in "${picks[@]}"; do
     one "$name" "$cell"
     row=$(python3 "$HERE/analyze_gap4.py" run "$R/$name" 2>> "$R/analyze.err")
     # 셈이 깨지면 판을 더 돌지 않는다(같은 판을 버리고 다시 돌지 않게)
-    [ -n "$row" ] || { echo "$name ANALYZE FAILED, stopping (see analyze.err) $(date -Is)" | tee -a "$R/runs.txt"; exit 4; }
+    [ -n "$row" ] || { echo "$name ANALYZE FAILED, stopping (see analyze.err) $(date -Is)" | tee -a "$R/runs.txt"; finish 4; }
     rtf=$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(r.get("rtf"))' "$row" 2>/dev/null)
     echo "$name try $try rtf $rtf | $(grep 'launch exit' "$R/$name/run_meta.txt")" | tee -a "$R/runs.txt"
     # 접촉 · 메모리 멈춤 판은 실시간 비가 낮아도 버리지 않는다
@@ -141,12 +156,12 @@ for n in "${picks[@]}"; do
     mv "$R/$name" "$R/$name.discard_$(date +%H%M%S)"
   done
   # 세 번 모두 실시간 비를 못 채우면 PC 문제로 보고 멈춘다(판 수가 모자라 판정은 못 채움)
-  [ $kept = 1 ] || { echo "$name NO VALID RUN after 3 tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; break; }
-  verdict=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl")
+  [ $kept = 1 ] || { echo "$name NO VALID RUN after 3 tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; finish 5; }
+  verdict=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl") \
+    || { echo "STOP: cannot read analysis.jsonl after $name" | tee -a "$R/runs.txt"; finish 4; }
   case $verdict in
     all) echo "STOP all after $name (5.4) $(date -Is)" | tee -a "$R/runs.txt"; break ;;
     O) [ $skip_o = 1 ] || echo "STOP O cell after $name (5.4) $(date -Is)" | tee -a "$R/runs.txt"; skip_o=1 ;;
   esac
 done
-python3 "$HERE/analyze_gap4.py" judge "$R/analysis.jsonl" > "$R/judge.json" 2>> "$R/analyze.err"
-echo "all done $(date -Is)" | tee -a "$R/runs.txt"
+finish 0
