@@ -5,6 +5,7 @@
 - 3판(2026-12-10): 커밋 전 점검 뒤 사용자 결정 두 가지. 5-2의 6번(되살린 보류는 `LATE_REPORT`에 풀지 않음)을 확정하고 Q-29에 한 줄 적음(정리 방법은 계속 열림). fleet 개발 요청 16판은 PR 3 전에 씀(6장).
 - 4판(2026-12-10): 사용자 진행 순서 안내 반영. C-09a(fleet 사건 알림, `feat/sprint6-c09a-report-event`)가 ① 바로 뒤 · PR 1 앞에 병합(6장). 모드 전환 전 보고 대기열 판단에서 사건은 뺌(5-6의 3번). `MODE_SWITCH_INCOMPLETE`는 C-09a로 관리자 알림도 뜸(4-4). 바구니 확인 대기는 알림이 아니라 로봇 카드 표시(4-3).
 - 5판(2026-12-10): 구현 계획 네 개를 쓰며 코드와 맞춤. 재시도 간격은 `report_queue`의 식(이미 ±20%, 상한 10초)을 그대로 씀(5-5의 2번). PR 3은 `base.py` 대신 `robots.py` · `views.py`를 고침(6장). `BasketChecked`는 `FleetManager` 공개 입력이 아니라 기록되는 `reinstate` 안에서 주문 코어에 넘김(4-1). 사용자 결정 넷: 되살린 보류가 남은 격리 Pode의 [다시 투입]도 `ORDER_STATE`(5-5의 6번), 모드 전환이 대기열 때문에 멈추면 대기열이 빌 때 한 번 이어서 함(5-6의 3번), C-15 전 진짜 central과의 모드 전환은 `MODE_SWITCH_INCOMPLETE`로 끝나도 그대로 둠(8장), 대역은 목록 파일이 없으면 주문판을 열린 건으로 돌려줌(5-6의 7번).
+- 6판(2026-12-10): PR 2 구현 중 9장 "`held_from`을 스냅샷 SQL · 뷰" 질문을 DB 함수 `trip_event_data`로 닫음.
 - 브랜치: `feat/sprint6-c01-recovery` (`feat/sprint6-c01-bridge` 795e25b 위, 그 안에 C-05 PR #58 커밋 포함)
 - 앞 묶음: [C-01 ① 브리지 설계](2026-12-10-sprint6-c01-bridge-design.md) (`list_open_trips` · `Hello` 상태별 처리 · `STALE_EPOCH` · 대역)
 - 근거: fleet 개발 요청 15판(RQ-F1 · RQ-F7 · 4장), 로드맵 C-01 · C-02 · 4-3, 설계 검토 사항 Q-04 · Q-17 · Q-27, 5회차 로드맵 8장 L-08
@@ -196,4 +197,4 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 - `_revived` 같은 내부 이름, 새 모듈로 뗄지 여부.
 - 시험 파일 배치와 픽스처.
 - 로그 문구(본보기는 `MODE_WAIT`).
-- `held_from`을 스냅샷 SQL로 구할지, 뷰로 둘지.
+- ~~`held_from`을 스냅샷 SQL로 구할지, 뷰로 둘지.~~ 정함(6판): DB 함수 `trip_event_data(trip_id)` 하나를 트리거(`trip_changed`) · 관리자 스냅샷 · 관리 명령 접수가 함께 씀(PR 2 계획 "빌더 판단" 1).
