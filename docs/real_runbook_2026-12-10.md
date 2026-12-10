@@ -500,7 +500,7 @@ if pode_ps $P2 > $OUT/ps_before_$T0.txt; then
   B=FollowPathMPPI_G_settle_A3_e; [ $V = f ] && B+=_f
   for q in "controller_server controller_plugins" "controller_server $B.angular_disengage_threshold" "controller_server $B.max_angular_accel" \
            "bt_navigator default_nav_to_pose_bt_xml" "planner_server GridBased.plugin" "global_costmap/global_costmap footprint_padding"; do
-    set -- $q; echo "$2 = $(timeout 15 ros2 param get /pode2/$1 $2 2>&1 | tail -1)"; done
+    set -- $q; echo "$2 = $(timeout 15 ros2 param get /pode2/$1 $2 2>&1 | tr -s "\n" " ")"; done
   ssh $P2 'vcgencmd measure_temp; vcgencmd get_throttled'
   pode_down $P2
 else cat $OUT/ps_before_$T0.txt; echo "멈춤: pode2에 스택이 이미 있거나 확인하지 못했다. 띄우지 않았다"; fi
