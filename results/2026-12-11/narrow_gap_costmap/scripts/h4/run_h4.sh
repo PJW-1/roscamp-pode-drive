@@ -103,7 +103,7 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   RUN=$OUT/${i}_on
   [ -e "$RUN/DONE" ] && { say "${i}_on done before, skip"; continue; }
   if [ -e "$RUN" ]; then
-    mv "$RUN" "$RUN.aborted_$(date +%m%d_%H%M%S)" || { say "cannot move ${i}_on aside: stop"; exit 1; }
+    move_aside "$RUN" aborted || { say "cannot move ${i}_on aside: stop"; exit 1; }
     say "${i}_on unfinished folder moved aside"
   fi
   for try in 1 2 3; do
@@ -114,7 +114,7 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
     say "${i}_on try $try check rc=$crc $check"
     if [ $crc = 0 ]; then date -Is > "$RUN/DONE"; break; fi
     # 다음 시도의 one()이 판 폴더를 지우므로 옮기기에 실패하면 멈춘다
-    mv "$RUN" "$RUN.invalid_${try}_$(date +%m%d_%H%M%S)" || { say "cannot move ${i}_on aside: stop"; exit 1; }
+    move_aside "$RUN" "invalid_$try" || { say "cannot move ${i}_on aside: stop"; exit 1; }
     [ "$try" = 3 ] && { say "${i}_on invalid 3 times: undetermined"; status=3; }
   done
 done
@@ -125,8 +125,15 @@ if [ ${#dirs[@]} -gt 0 ]; then
   python3 "$HERE/h4_judge.py" "${dirs[@]}" --json "$OUT/judge.jsonl" > "$OUT/judge.txt" 2> "$OUT/judge.err"
   jrc=$?
   say "h4 judged ${#dirs[@]} runs rc=$jrc -> $OUT/judge.txt"
-  # 0 합격 · 4 불합격 · 3 판정 못 함. 그 밖(예외)은 판정 못 함으로 끝낸다
-  case $jrc in 0|3|4) ;; *) say "h4 judge error rc=$jrc (see judge.err)"; status=3 ;; esac
+  # 0 합격 · 4 불합격 · 3 판정 못 함. 그 밖(예외)은 판정 못 함으로 끝낸다. 끝 코드는 더 나쁜 쪽(4 > 3 > 0)
+  case $jrc in
+    0) ;;
+    4) status=4 ;;
+    3) [ "$status" = 4 ] || status=3 ;;
+    *) say "h4 judge error rc=$jrc (see judge.err)"; [ "$status" = 4 ] || status=3 ;;
+  esac
+else
+  say "h4: no finished run to judge"; [ "$status" = 4 ] || status=3
 fi
 say "h4 end status=$status"
 exit $status

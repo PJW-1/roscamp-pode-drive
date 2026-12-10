@@ -238,7 +238,10 @@ one() {
   wpid=""; bpid=""; lpid=""
   sleep 3
   # 정리가 실패하면(남은 프로세스가 KILL에도 살아남음) 가드가 STOP을 쓴다: 다음 판을 시작하지 않게 STOP_ALL도 쓴다
-  gz_guard_post >> "$R/wrapper.log" 2>&1 || { echo "guard post failed after $n" > "$R/STOP_ALL"; log "[$n] guard post failed: stop"; }
+  # 이 판도 끝난 것으로 치지 않는다(1 = 설정 실패로 다뤄 다음 시도가 STOP_ALL에서 멈춤)
+  if ! gz_guard_post >> "$R/wrapper.log" 2>&1; then
+    echo "guard post failed after $n" > "$R/STOP_ALL"; log "[$n] guard post failed: stop"; return 1
+  fi
   ps -eo pid,pgid,args | grep -E "gz sim|ros2 launch|ros2 bag|controller_server|component_container|parameter_bridge" \
     | grep -v grep >> "$out/leftover_ps.txt"
   # 판 뒤 남은 진짜 gz sim(집 PC 메모리 안전장치): 있으면 적는다. 다음 판은 one()이 그것이 끝나기를 기다린다

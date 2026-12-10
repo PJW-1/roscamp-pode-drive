@@ -51,7 +51,7 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   RUN=$OUT/run$i
   [ -e "$RUN/DONE" ] && { say "run$i done before, skip"; continue; }
   if [ -e "$RUN" ]; then
-    mv "$RUN" "$RUN.aborted_$(date +%m%d_%H%M%S)" || { say "cannot move run$i aside: stop"; exit 1; }
+    move_aside "$RUN" aborted || { say "cannot move run$i aside: stop"; exit 1; }
     say "run$i unfinished folder moved aside"
   fi
   for try in 1 2 3; do
@@ -71,7 +71,7 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
            say "two failed runs: stop the scene"; say "g4 end status=4"; exit 4
          fi
          break ;;
-      2) mv "$RUN" "$RUN.invalid_${try}_$(date +%m%d_%H%M%S)" || { say "cannot move run$i aside: stop"; exit 1; }
+      2) move_aside "$RUN" "invalid_$try" || { say "cannot move run$i aside: stop"; exit 1; }
          if [ "$try" = 3 ]; then
            say "run$i invalid 3 times: undetermined"; status=3
            echo "{\"scene\": \"g4\", \"run\": \"run$i\", \"verdict\": \"INVALID\", \"note\": \"invalid 3 times\"}" >> "$OUT/judge.jsonl"

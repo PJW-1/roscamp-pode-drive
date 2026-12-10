@@ -56,3 +56,12 @@ guard_on() {
 precheck() { bash "$NGC_DIR/lap/precheck.sh" "$1"; }
 
 say() { echo "$(date '+%F %T') $*" | tee -a "${LOG:-/dev/null}"; }
+
+# move_aside <판 폴더> <꼬리>: 판 폴더를 <판 폴더>.<꼬리>_<시각>으로 옮긴다. 그 이름이 이미 있거나 옮기기에 실패하면 1
+# (mv가 있는 폴더 안으로 옮기거나, 옮기지 못한 폴더를 다음 시도가 지우지 않게)
+move_aside() {
+  local dest
+  dest="$1.$2_$(date +%m%d_%H%M%S)"
+  [ -e "$dest" ] && { echo "move_aside: $dest exists"; return 1; }
+  mv -T "$1" "$dest"
+}
