@@ -56,9 +56,10 @@ class Hold:
     detour: Polyline | None = None
     settled: bool = False  # 멈춘 Nav2 동작이 답하고 로봇이 섰다
     stop_at: float = 0.0  # 마지막으로 Nav2 동작을 멈춘 시각
+    corridor: float = 0.0  # 선 때 폭: 카트로 선 동안 이 안의 사람을 보면 사람 기다림으로 올린다
     off_mark: tuple[float, float] | None = None  # (시각, 다시 갈 길에서 옆 거리): 멀어지는지 재는 기준
-    leaving: bool = False  # 이 서기 동안 길에서 멀어지는 것을 보았다
-    deferred: bool = False  # 멀어지는 사람이라 우회 물음을 미뤘다(로그 한 번)
+    leaving: bool = False  # 이 서기 동안 사람이 길에서 멀어지는 것을 비전으로 보았다
+    defer_end: float | None = None  # 우회 물음을 미루는 끝(처음 미룰 때 정하고 다시 늘리지 않는다)
 
 
 class PersonMoves:
@@ -243,8 +244,14 @@ class PersonMoves:
         if ways:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
-            self._note_leaving(h, now, line.project(h.point)[1])
-            if h.kind == CART and any(d.kind == PERSON for _, d in ways):
+            if self._vision_fresh(now) and first.kind == PERSON:
+                self._note_leaving(h, now, line.project(h.point)[1])
+            else:
+                h.off_mark = None  # 라이다 자리 · 카트는 멀어짐을 재지 않는다
+        if h.kind == CART:  # 카트로 선 동안 선 때 폭 안의 사람은 사람 기다림으로 올린다(좁히지 않음)
+            wide = ways if h.corridor <= self.pp.corridor_m else self._ways(
+                now, line, 0.0, h.corridor, obstacle)
+            if any(d.kind == PERSON for _, d in wide):
                 h.kind = PERSON
                 h.next_try = max(h.next_try, h.since + self.pp.wait_s)
         return ways
@@ -262,12 +269,12 @@ class PersonMoves:
 
     # 멀어지는 사람이면 우회 물음을 leave_defer_s까지 미룬다: 그사이 비키면 우회 없이 간다
     def _leave_deferred(self, h: Hold, now: float) -> bool:
-        if not h.leaving or now >= h.next_try + self.pp.leave_defer_s:
+        if not h.leaving or h.kind != PERSON or not self._vision_fresh(now):
             return False
-        if not h.deferred:
-            h.deferred = True
+        if h.defer_end is None:
+            h.defer_end = now + self.pp.leave_defer_s
             self._log(f"PERSON_DEFER kind={h.kind} why=leaving max={self.pp.leave_defer_s:.1f}s")
-        return True
+        return now < h.defer_end
 
     def _person_stop(self, g, now: float, line: Polyline, here_s: float,
                      ways: list[tuple[float, Seen]], corridor: float) -> list:
@@ -275,13 +282,14 @@ class PersonMoves:
         kind = PERSON if any(d.kind == PERSON for _, d in ways) else CART
         wait = self.pp.wait_s if kind == PERSON else self.pp.cart_settle_s
         self._hold = Hold(kind, now, (first.x, first.y), Polyline(line.rest(here_s)),
-                          seen_at=now, next_try=now + wait, stop_at=now)
+                          seen_at=now, next_try=now + wait, stop_at=now, corridor=corridor)
         self._stopped_since = None
         if isinstance(g, Move) and g.blocked_since is None:
             g.blocked_since = now  # 라이다 막힘과 같은 시간 한도(block_timeout_s)
-        by = "" if self._vision_fresh(now) else " by=lidar"
+        # 폭은 비전 판단에만 쓴다: 라이다는 길 위 표본만 보므로 by=lidar만 남긴다
+        how = f" width={corridor:.2f}" if self._vision_fresh(now) else " by=lidar"
         self._log(f"PERSON_STOP kind={kind} along={along:.2f} "
-                  f"at=({first.x:.2f},{first.y:.2f}) width={corridor:.2f}{by}")
+                  f"at=({first.x:.2f},{first.y:.2f}){how}")
         return self._pause_leg(g)
 
     # 주행만 멈추고 goal은 열어 둔다. 늦게 오는 취소 결과는 seq가 달라 흘려보낸다
@@ -314,8 +322,8 @@ class PersonMoves:
         if self._vision_fresh(now) and obstacle(
                 line.sample(0.0, self.pp.stop_m, self.p.block_sample_m)):
             return self._person_fallback(g, now, pose, "lidar_only")
-        self._log(f"PERSON_RESUME kind={h.kind} after={now - h.since:.1f}s "
-                  f"width={self.pp.corridor_m:.2f}")
+        how = f"width={self.pp.corridor_m:.2f}" if self._vision_fresh(now) else "by=lidar"
+        self._log(f"PERSON_RESUME kind={h.kind} after={now - h.since:.1f}s {how}")
         return self._person_resume(g, now, pose)
 
     # ---- 우회: 길을 묻고, 검사하고, 고정 경로처럼 따른다 ----

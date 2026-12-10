@@ -794,3 +794,55 @@ def test_a_person_moving_away_who_stops_inside_the_corridor_is_detoured_after_th
     assert not of(cmds, PlanPath)
     cmds, _ = walk(fsm, 6.0, 6.0, away)
     assert len(of(cmds, PlanPath)) == 1
+
+
+# ---- 12-11 Codex 검토 뒤 ----
+def test_after_a_failed_detour_the_retry_is_not_deferred_again():
+    fsm = make(wait_s=3.0, leave_defer_s=2.0)
+    stopped_for(fsm)
+    away = lambda t: (0.35 + min(0.09, max(0.0, 0.06 * (t - 2.0))), 2.00)  # noqa: E731
+    [ask] = of(walk(fsm, 1.05, 6.0, away)[0], PlanPath)
+    assert fsm.plan_result(ask.seq, [], 6.05, POSE, clear) == []  # 길 없음: 우회 실패
+    cmds, _ = walk(fsm, 6.1, 7.0, away)
+    assert not of(cmds, PlanPath)
+    cmds, _ = walk(fsm, 7.05, 7.1, away)  # retry_s 1.0 뒤 다시 묻는다(상한 2.0 s를 또 더하지 않음)
+    assert len(of(cmds, PlanPath)) == 1
+
+
+def test_a_cart_hold_on_a_widened_nav2_path_still_turns_into_a_person_wait():
+    # 카트가 Nav2 길 위, 사람은 그 길에서 0.15 m(넓힌 폭 0.27 안): 전처럼 사람 기다림을 지킨다
+    fsm = make(wait_s=3.0)
+    [goal] = of(go(fsm, mode=MODE_NAV_GOAL), SendNavGoal)
+    fsm.nav_plan(0.9, CURVE)
+    cart, man = Seen("cart", 0.60, 1.82), Seen("person", 0.50, 1.95)
+    fsm.see(1.0, [cart])
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+    assert fsm.nav_goal_result(goal.seq, "canceled", 1.05, POSE) == []
+    assert of(run(fsm, 1.1, 3.95, [cart, man]), PlanPath) == []
+    assert len(of(run(fsm, 4.0, 4.0, [cart, man]), PlanPath)) == 1
+
+
+def test_a_cart_seen_moving_aside_is_not_deferred():
+    fsm = make(cart_settle_s=1.2)
+    stopped_for(fsm, items=person(kind="cart"))
+    t, cmds = 1.05, []
+    while t <= 2.2 + 1e-9:
+        fsm.see(t, person(0.35 + min(0.09, 0.08 * (t - 1.0)), 2.00, kind="cart"))
+        cmds += fsm.tick(t, POSE, STILL, clear)
+        t = round(t + 0.05, 6)
+    assert len(of(cmds, PlanPath)) == 1
+    assert not logged(fsm, "PERSON_DEFER")
+
+
+def test_vision_coming_back_beside_a_lidar_stop_is_not_taken_for_leaving():
+    # 라이다로 선 자리는 길 위(옆 0), 돌아온 비전은 같은 사람을 길 옆 0.10 m로 본다: 움직임이 아니다
+    fsm = make(wait_s=3.0)
+    seq = old_seq(go(fsm))
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, lidar_at())) == ["CancelNav"]
+    assert cancelled(fsm, seq, 1.01) == []
+    [stop] = fsm.take_person_logs()
+    assert stop.endswith(" by=lidar") and "width=" not in stop
+    run(fsm, 1.05, 1.45, ..., obstacle=lidar_at())
+    assert of(run(fsm, 1.5, 3.95, person(0.45, 2.00)), PlanPath) == []
+    assert len(of(run(fsm, 4.0, 4.0, person(0.45, 2.00)), PlanPath)) == 1
+    assert not logged(fsm, "PERSON_DEFER")
