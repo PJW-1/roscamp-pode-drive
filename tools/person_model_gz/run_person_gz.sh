@@ -121,6 +121,7 @@ run_cell() {  # 칸 판수 인자... ; 반환 = person_run 종료 코드(2 = 준
 for line in "${CELLS[@]}"; do
   read -r cell trials scene leg ctl args <<< "$line"
   [ -e "$OUT/$cell/DONE" ] && { say "$cell already done, skip"; continue; }
+  [ -e "$OUT/$cell/EARLY_STOP" ] && { say "$cell stopped early before, skip"; continue; }
   tries=0
   while :; do
     [ -d "$OUT/$cell" ] && [ -n "$(ls -A "$OUT/$cell" 2>/dev/null)" ] && \
